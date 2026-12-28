@@ -274,7 +274,7 @@ function degisiklik(v) {
 function videoIstegi(v) {
   return {
     is: "video_ekle", ...sozu(v), tarz: String(v.tarz || ""), ...ayarlari(v),
-    ...(v.karakter ? { karakter: v.karakter } : {}), ...(v.kimlik ? { kimlik: v.kimlik } : {}), ...(v.surum ? { surum: v.surum } : {}),
+    ...(v.karakter ? { karakter: v.karakter } : {}), ...(v.foto ? { foto: v.foto } : {}), ...(v.kimlik ? { kimlik: v.kimlik } : {}), ...(v.surum ? { surum: v.surum } : {}),
   };
 }
 
@@ -548,8 +548,8 @@ const ISLER = {
       const ayar = ayarlari({ sure: eski.sure, kalite: eski.cozunurluk, bicim: eski.yayin_turu, altyazi: eski.altyazi });
       return {
         metin: `🔁 ${tirnak(k.baslik)} isteğine göre yeniden yazılıyor${sureNotu(v)}`,
-        // Hikâyeye dokunmadıysa kahraman da aynı kalsın.
-        uzun: videoIstegi({ konu: eski.konu, tarz: eski.tarz, ...ayar, ...ek, istek: birlestir(eski.istek, metin).slice(-SOZ_HARF), karakter: metin || ek.tarz ? "" : eski.karakter }),
+        // Hikâyeye dokunmadıysa kahraman da aynı kalsın; fotoğraftaki kahraman (foto.js) hikâye değişse de aynıdır.
+        uzun: videoIstegi({ konu: eski.konu, tarz: eski.tarz, ...ayar, ...ek, istek: birlestir(eski.istek, metin).slice(-SOZ_HARF), karakter: !eski.foto && (metin || ek.tarz) ? "" : eski.karakter, foto: eski.foto }),
       };
     },
   },
@@ -638,7 +638,7 @@ async function uzunIs(o, v, butce) {
       tarz ||= karar.tarz;
     }
     const sure = v.sure || karar.sure || kayitli.sure;
-    const ayar = { ...kayitli, sure, yayin: v.bicim || karar.yayin || kayitli.yayin, sahne: Math.ceil(sure / 5), ...(v.karakter ? { karakter: v.karakter } : {}), ...(v.konu ? { istek: v.istek || konu, baglam: v.onceki, sureSerbest: !v.sure } : {}) };
+    const ayar = { ...kayitli, sure, yayin: v.bicim || karar.yayin || kayitli.yayin, sahne: Math.ceil(sure / 5), ...(v.karakter ? { karakter: v.karakter } : {}), ...(v.foto ? { foto: v.foto, konusma: "kapali" } : {}), ...(v.konu ? { istek: v.istek || konu, baglam: v.onceki, sureSerbest: !v.sure } : {}) };
     const paket = await a.uretimPaketi(env, konu, tarz, ayar);
     const son = Number(await oku(o, `asistan_surum:${kimlik}`, 0));
     if (son > (v.surum || 0)) return gonder(o, son === VAZGECILDI ? `🗑 Vazgeçildi, kuyruğa eklenmedi.\n🎬 ${konu}` : `🪄 Bu taslağın yerine düzelttiğin hâli yazılıyor.\n🎬 ${konu}`, null, kart);
@@ -817,7 +817,7 @@ export async function asistanYanitla(o, yazi) {
     const ek = { ekleniyor: liste.some((v) => v?.is === "video_ekle"), ...(yazilacak === 1 ? { soz: metin.trim(), onceki: oncekiSozler(gecmis, basla) } : {}) };
     const sahneler = yazilacak === 1 ? yazilanSahne(metin) : 0;
     for (const ham of liste.slice(0, IS_SINIRI)) {
-      const { istek, kimlik, surum, karakter, soz, onceki, yazilan, ...v } = ham || {}; // iç alanlar, yapay zekâdan alınmaz
+      const { istek, kimlik, surum, karakter, foto, soz, onceki, yazilan, ...v } = ham || {}; // iç alanlar, yapay zekâdan alınmaz
       if (sahneler && v.is === "video_ekle" && !(v.sure > 0)) Object.assign(v, { sure: 5 * sahneler, yazilan: sahneler });
       const h = await hazirla(o, { ...v, ...ek }, d);
       if (h.uzun && h.uzun.is !== "senaryo_degistir") h.uzun.kimlik ||= yeniKimlik();

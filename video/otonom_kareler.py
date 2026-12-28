@@ -347,10 +347,12 @@ DIZI_KIMLIK = ("New episode of the same film series, set in a completely new loc
                "image: same face, age, body proportions, clothes and hair, with the same colors and materials. Only the "
                "character comes from the reference image; the location, objects, weather, light and background are new, as described here.")
 
-# Mert'in telefonla çektiği fotoğraftaki evcil hayvan, oyuncak, eşya ya da çizim.
-FOTO_KIMLIK = ("The reference image is an ordinary photo of the main character. Exactly the same individual in a brand new film scene: same face, "
-               "markings, colors, body proportions, size and materials. Only the character comes from the photo; its background, its pose, its light "
-               "and everything else in it are gone, and the location, action, weather and light are new, as described here.")
+# Mert'in telefonla çektiği fotoğraftaki evcil hayvan, oyuncak, eşya ya da çizim. Önce filmin tarzında düz fonda portresi çizilir, ana görsel ona
+# bakar: fotoğraftan doğrudan orman sahnesine çizilince çocuk çizimindeki canavarın üçüncü gözü burun oldu, portreden geçince iki tohumda da üç göz
+# ve iki kol çıktı (28 Aralık denemesi).
+FOTO_PORTRE = ("The reference image is a photo or drawing of the main character: exactly the same individual, same shape, face, markings, colors and "
+               "materials, now as a real solid character; everything else in it is gone. {}, alone, the whole body visible, on a plain light grey "
+               "studio background, soft even light. {}")
 
 # Aynı filmde başka yerde geçen sahne. KIMLIK burada işe yaramıyor: "fenerin lamba odasında" diyen sahne, dünya tarifi ve
 # "same location" yüzünden hep rıhtımda çizildi; yer açıkça yazılıp dünya tarifi çıkarılınca oda çizildi (23 Aralık denemesi).
@@ -2724,11 +2726,14 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
         yan_metin |= {"portre": postlu(portre, bool(_insan(bas))), "yer": BOS_YER.format(silinen)}
     onarim = {(i, n): m for i, soru in enumerate(sorular) for n, x in enumerate(soru)
               if denetci and (m := onarim_metni(baslar[i - 1] if i else bas, x, ikinciler[i - 1] if i else ""))}
-    metinler = ([postlu(f"{FOTO_KIMLIK if foto else DIZI_KIMLIK} {ana_metin}", bool(_insan(bas))) if referans else ana_metin] + [
+    fotodaki = (_cumleler(bas) or ["The main character"])[0]
+    metinler = ([postlu(f"{DIZI_KIMLIK} {ana_metin}", bool(_insan(bas))) if referans else ana_metin] + [
         postlu(sahne_promptu(b, o if y or yalniz else arkada_ayni(b, o), son, YER_KIMLIK if ilk or yalniz else KIMLIK, ikinci, nesne), bool(_insan(b)))
         for o, b, y, ilk, yalniz, ikinci, nesne in zip(ozel, baslar, yerler, ilk_kez, tek_ikinci, ikinciler, nesneler)] + [p for _, p in ek.values()]
-        + list(bitis.values()) + list(yan_metin.values()) + list(onarim.values()))
+        + list(bitis.values()) + list(yan_metin.values()) + list(onarim.values())
+        + ([FOTO_PORTRE.format(fotodaki.rstrip("."), son)] if foto else []))
     kodlar = promptlari_kodla([tabela_resmi(yas_sayisi(m)) for m in metinler], cihaz)
+    foto_kod = kodlar.pop() if foto else None
     onarim = dict(zip(onarim, kodlar[len(kodlar) - len(onarim):]))
     bitis = dict(zip(bitis, kodlar[1 + len(ozel) + len(ek):]))
     yan_kod = dict(zip(yan_metin, kodlar[1 + len(ozel) + len(ek) + len(bitis):]))
@@ -2736,26 +2741,32 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
     pipe = cizici_yukle(cihaz)
     olc = olcer_yukle(cihaz)
     denet = denetci(cihaz) if denetci else None
-    ek_gorsel = {}
-    for n, ((tarif, (tur, _)), kod) in enumerate(zip(ek.items(), kodlar[1 + len(ozel):])):
-        # Tohum tariften: aynı kişi ve aynı nesne dizinin sonraki bölümünde de aynı çizilir. Kusuru geçtiği bütün sahnelere kopyalanır,
-        # kusurluysa sıradaki tohumla baştan çizilir.
-        soru, en = (ana_sorulari(tarif) if tur == "ikinci" else portre_sorulari(tarif)), -1.0
+
+    def portre_ciz(kod, tarif: str, soru: list, ad: str, bakilan=None):
+        """Tohum tariften: aynı kişi ve aynı nesne dizinin sonraki bölümünde de aynı çizilir. Kusuru geçtiği bütün sahnelere kopyalanır,
+        kusurluysa sıradaki tohumla baştan çizilir."""
+        gorsel, en = None, -1.0
         for j in range(deneme):
-            aday = ciz(pipe, kod, w, h, zlib.crc32(tarif.encode()) + j, cihaz)
+            aday = ciz(pipe, kod, w, h, zlib.crc32(tarif.encode()) + j, cihaz, bakilan)
             puan, kusurlu = incele(aday, soru)
-            if kusurlu is None or puan > en:
-                ek_gorsel[tarif], en = aday, puan
+            if gorsel is None or kusurlu is None or puan > en:
+                gorsel, en = aday, puan
             if kusurlu is None:
                 break
-            print(f"[otonom_kareler] Portre {tur}_{n:02d}, {j + 1}. deneme: not {puan:.2f}, kusur: {soru[kusurlu][0]}", flush=True)
-        ek_gorsel[tarif].save(os.path.join(klasor, f"{tur}_{n:02d}.png"))
+            print(f"[otonom_kareler] Portre {ad}, {j + 1}. deneme: not {puan:.2f}, kusur: {soru[kusurlu][0]}", flush=True)
+        gorsel.save(os.path.join(klasor, f"{ad}.png"))
+        return gorsel
+
+    ek_gorsel = {tarif: portre_ciz(kod, tarif, ana_sorulari(tarif) if tur == "ikinci" else portre_sorulari(tarif), f"{tur}_{n:02d}")
+                 for n, ((tarif, (tur, _)), kod) in enumerate(zip(ek.items(), kodlar[1 + len(ozel):]))}
     nesne_ref = [ek_gorsel[ana_esya]] if ana_esya else []
     kahraman = None
     if referans:
         from PIL import Image, ImageOps
 
         kahraman = ImageOps.exif_transpose(Image.open(referans)).convert("RGB")     # belge olarak gelen telefon fotoğrafı yan durur
+        if foto:
+            kahraman = portre_ciz(foto_kod, fotodaki, ana_sorulari(fotodaki), "kahraman", [kahraman])
     ana, en, bozuk = None, -1.0, None
     for j in range(deneme):
         # Çizilen kare kusurluysa sıradaki deneme onu düzeltir, o da olmazsa kare başka tohumla baştan çizilir

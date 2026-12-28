@@ -84,23 +84,22 @@ def test_ana_gorsel_fotografa_bakar_dizide_ilk_bolumun_gorseli_onceliklidir(tmp_
     assert ciz("d", str(dizi)) == {"--referans": str(dizi)}
 
 
-def test_ana_gorselin_metni_fotografa_gore_degisir(tmp_path, monkeypatch):
-    """Fotoğrafın arka planı ve duruşu filme geçmemeli; dizinin görseli için yazılan metin aynen kalmalı."""
+@pytest.mark.parametrize("foto", [True, False])
+def test_fotograftan_once_portre_cizilir_ana_gorsel_ona_bakar(tmp_path, monkeypatch, foto):
+    """Fotoğraftan doğrudan sahneye çizilince ayrıntılar kayboluyordu; dizinin saklanan görselinden ise portre çizilmez."""
     Image = pytest.importorskip("PIL.Image")
-    foto = tmp_path / "foto.jpg"
-    Image.new("RGB", (40, 30), "red").save(foto)
-    gelen = []
-
-    class Dur(Exception):
-        pass
-
-    def kodla(metinler, cihaz):
-        gelen.append(metinler[0])
-        raise Dur
-
-    monkeypatch.setattr(k, "promptlari_kodla", kodla)
-    for ek in ({"foto": True}, {}):
-        with pytest.raises(Dur):
-            k.kareleri_uret(["A white cat with black ears. A snowy pier. It runs. Film still."] * 2, 64, 64, 1, 1, str(tmp_path / "k"), "cpu", str(foto), **ek)
-    assert gelen[0].startswith(k.FOTO_KIMLIK) and gelen[1].startswith("New episode of the same film series")
-    assert gelen[0].split("as described here.")[1] == gelen[1].split("as described here.")[1] != ""
+    yol, metinler, cizilen = tmp_path / "foto.jpg", [], []
+    Image.new("RGB", (40, 30), "white").save(yol)
+    monkeypatch.setattr(k, "promptlari_kodla", lambda p, c: metinler.extend(p) or list(range(len(p))))
+    monkeypatch.setattr(k, "cizici_yukle", lambda c: None)
+    monkeypatch.setattr(k, "olcer_yukle", lambda c: lambda ana, a: [0.7] * len(a))
+    monkeypatch.setattr(k, "ciz", lambda pipe, kod, w, h, t, c, ref=None: cizilen.append((metinler[kod], ref[0].getpixel((0, 0))[0]))
+                        or Image.new("RGB", (w, h), (len(cizilen), 0, 0)))
+    k.kareleri_uret([f"A white cat with black ears. A snowy pier. {o}. Film still." for o in ("It runs", "It jumps")], 64, 64, 1, 1, str(tmp_path / "k"), "cpu", str(yol), foto=foto)
+    if foto:
+        portre, bakti = cizilen.pop(0)
+        assert bakti == 255 and "A white cat with black ears, alone" in portre and portre.endswith("Film still.") and "pier" not in portre
+        assert (tmp_path / "k" / "kahraman.png").exists()
+    ana, *sahneler = cizilen
+    assert ana[0].startswith(k.postlu(k.DIZI_KIMLIK, False)) and "pier" in ana[0] and ana[1] == (1 if foto else 255)
+    assert [r for _, r in sahneler] == [2 if foto else 1] * 2 and not any(m.startswith("New episode") for m, _ in sahneler)
