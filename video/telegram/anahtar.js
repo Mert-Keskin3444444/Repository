@@ -9,6 +9,7 @@ import { GROQ } from "./model.js";
 import { podListesi } from "./runpod.js";
 
 const KAYIT = "anahtarlar";
+const ESKI_ANAHTAR_MS = 12 * 3600000; // açık podun taşıdığı eski RunPod anahtarı bu kadar daha geçer
 const BELLEK_MS = 60000;
 const IZIN_SN = 3600;
 const YT_IZNI = "https://www.googleapis.com/auth/youtube.force-ssl"; // yükleme, kapak, altyazı, yorum ve sayılar: hepsi bu tek izinle olur
@@ -38,7 +39,7 @@ const ANAHTARLAR = {
     yol: ['RunPod\'da "API Keys" bölümünü aç, "Create API Key"e bas, yetki olarak "All" seç.', "Çıkan <code>rpa_</code> ile başlayan anahtarı kopyala ve buraya gönder."],
     dene: async (env) => {
       const acik = (await podListesi(env)).pods.filter((p) => p.desiredStatus === "RUNNING");
-      return acik.length ? "⚠️ Şu an açık olan pod eski anahtarla çalışıyor, kuyruktan yeni iş alamaz. İşi bitince Podlar ekranından kapat." : "";
+      return acik.length ? "⚠️ Şu an açık olan pod eski anahtarla çalışıyor. İşini bitirir ve haber verir; eski anahtarı RunPod'da sildiysen kendini kapatamaz, onu ben kapatırım." : "";
     },
   },
   github: {
@@ -83,6 +84,16 @@ export async function coz(env, kayit) {
 }
 const iz = async (sir) => b64(await ozet(`iz:${sir || ""}`)).slice(0, 12);
 
+const istekAnahtari = (istek) => istek.headers.get("x-mert-key") || "";
+/** İstek üretim podundan mı? RunPod anahtarı pod açıkken yenilendiyse podun taşıdığı eskisi de geçer, yoksa biten videonun haberi ve kopyası kaybolur. */
+export const podMu = (env, istek) => Boolean(env.RUNPOD_API_KEY) && [env.RUNPOD_API_KEY, env.POD_ESKI_ANAHTAR].filter(Boolean).includes(istekAnahtari(istek));
+/**
+ * Bottan yeniden bağlanan YouTube oturumu: açık pod onu kuyrukla birlikte alır, açılırken aldığı eskisiyle yüklemez.
+ * Eski RunPod anahtarıyla verilmez: anahtar sızdığı için yenilenmiş olabilir.
+ */
+export const podunJetonu = (env, istek) =>
+  istekAnahtari(istek) === env.RUNPOD_API_KEY && env.HAM_ENV && env.YOUTUBE_REFRESH_TOKEN !== env.HAM_ENV.YOUTUBE_REFRESH_TOKEN ? env.YOUTUBE_REFRESH_TOKEN : undefined;
+
 const bellek = new WeakMap(); // KV → { ts, degerler }: her istekte yeniden okunup çözülmesin
 
 async function kayitCoz(env) {
@@ -92,6 +103,7 @@ async function kayitCoz(env) {
     if (k.iz !== (await iz(env[ad]))) continue; // sır Cloudflare'de sonradan yenilenmiş
     const acik = await coz(env, k.v);
     if (acik) degerler[ad] = acik;
+    if (acik && k.eski && Date.now() - k.ts < ESKI_ANAHTAR_MS) degerler.POD_ESKI_ANAHTAR = await coz(env, k.eski);
   }
   return degerler;
 }
@@ -107,12 +119,14 @@ export async function anahtarliEnv(ham, env) {
   return { ...env, ...b.degerler, HAM_ENV: ham, ESKI_POD_OLMAZ: Boolean(b.degerler.RUNPOD_API_KEY || b.degerler.YOUTUBE_REFRESH_TOKEN) };
 }
 
-async function sakla(env, ad, deger) {
+/** podda: açık pod şu anki anahtarla çalışıyor, bir süre o da geçerli kalsın. */
+async function sakla(env, ad, deger, podda = false) {
   const ham = env.HAM_ENV;
+  const eski = podda ? env[ad] : undefined;
   const kayit = (await env.CHAT_MEMORY.get(KAYIT, { type: "json" })) || {};
-  await env.CHAT_MEMORY.put(KAYIT, JSON.stringify({ ...kayit, [ad]: { v: await sifrele(env, deger), iz: await iz(ham[ad]), ts: Date.now() } }));
+  await env.CHAT_MEMORY.put(KAYIT, JSON.stringify({ ...kayit, [ad]: { v: await sifrele(env, deger), iz: await iz(ham[ad]), ts: Date.now(), ...(eski && { eski: await sifrele(env, eski) }) } }));
   // KV başka bölgede bir dakika eski kalabilir: burada yeni değer hemen geçerli olsun.
-  bellek.set(ham.CHAT_MEMORY, { ts: Date.now(), degerler: { ...bellek.get(ham.CHAT_MEMORY)?.degerler, [ad]: deger } });
+  bellek.set(ham.CHAT_MEMORY, { ts: Date.now(), degerler: { ...bellek.get(ham.CHAT_MEMORY)?.degerler, [ad]: deger, ...(ad === "RUNPOD_API_KEY" && { POD_ESKI_ANAHTAR: eski }) } });
   env[ad] = deger;
 }
 
@@ -220,7 +234,7 @@ export async function anahtarYaniti(o, metin, mesajNo) {
   const uyari = silindi ? null : "🧹 Mesajını silemedim, içinde anahtar olduğu için sen sil.";
   try {
     const not = await x.dene({ ...env, [x.sir]: metin }, o);
-    await sakla(env, x.sir, metin);
+    await sakla(env, x.sir, metin, x === ANAHTARLAR.runpod && Boolean(not));
     await ciz(o, ["✅ <b>ANAHTAR YENİLENDİ</b>", `${x.ad} artık yeni anahtarla çalışıyor.`, not || null, uyari], [[dugme("🩺 Sistem", "+/sistem"), ANA]]);
   } catch (h) {
     await ciz(o, ["⚠️ <b>ANAHTAR DEĞİŞMEDİ</b>", `${x.ad}: ${e(kisa(hataYazisi(h), 120))}. Eskisi duruyor.`, uyari], [[dugme("🔑 Anahtarlar", "+/anahtarlar"), ANA]]);

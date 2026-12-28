@@ -66,7 +66,10 @@ def _pick_python() -> str:
 
 def fetch_queue() -> dict:
     # Oto-Fabrika aciksa Worker bu cagrida senaryo yazar; 20 sn yetmez
-    return _http_json(f"{WORKER_BASE}/kuyruk_api", headers={"x-mert-key": RUNPOD_API_KEY}, timeout=60)
+    veri = _http_json(f"{WORKER_BASE}/kuyruk_api", headers={"x-mert-key": RUNPOD_API_KEY}, timeout=60)
+    if veri.get("yt_jeton"):        # Mert YouTube'u pod açıkken yeniden bağladı: yükleme yeni oturumla yapılır
+        os.environ["YOUTUBE_REFRESH_TOKEN"] = str(veri["yt_jeton"])
+    return veri
 
 
 def bildir(payload: dict, deneme: int = 3) -> bool:

@@ -1,0 +1,140 @@
+// Konu tohumları. Eski listeler "rüyaların satıldığı dükkân", "gölgesini kaybetmiş adam", "zamanı durduran anahtar" gibi kameranın çekemeyeceği
+// sözlerle doluydu: ilham diye verilince model de onlar gibi yazıyordu, yapay zekâya ulaşılamayınca rastgele birleşimleri doğrudan konu
+// oluyordu ("Kör bir haritacı, sular altında kalmış bir sarayda rüyaların satıldığı bir dükkâna giriyor."). Buradaki her kişi, yer ve olay
+// gerçektir; hangi üçü yan yana gelse çekilebilen, anlamlı bir cümle çıkar.
+const KAHRAMANLAR = [
+  "Yaşlı bir saat ustası", "Genç bir dağ rehberi", "Emekli bir deniz feneri bekçisi", "Gece vardiyasındaki bir makinist", "Köyün genç veterineri",
+  "Küçük bir çoban kızı", "Yaşlı bir fırıncı", "Genç bir postacı", "Tek başına yaşayan bir balıkçı kadın", "Sirkten emekli bir cambaz",
+  "Yaşlı bir marangoz", "Genç bir itfaiyeci kadın", "On iki yaşında bir arıcı çırağı", "Yaşlı bir değirmenci", "Köy okulunun genç öğretmeni",
+  "Yorgun bir teleferik bakıcısı", "Eski bir kuklacı", "Genç bir sünger dalgıcı", "Gezici bir dondurmacı", "Yaşlı bir bahçıvan kadın",
+  "Gecikmiş genç bir kurye", "Emekli bir tren makasçısı", "Cam üfleyen bir usta", "Kasabanın tek terzisi",
+];
+const MEKANLAR = [
+  "buz tutmuş bir iskelede", "sel sularının dövdüğü taş bir köprüde", "kum fırtınasına tutulan bir çöl yolunda", "karla kaplı bir dağ geçidinde",
+  "dalgaların vurduğu kayalık bir sahilde", "sisli, küçük bir tren garında", "Kapadokya'nın dar bir vadisinde", "yanardağın eteğindeki bir köyde",
+  "rüzgâr değirmenleriyle dolu bir ovada", "yağmur altındaki bir gece pazarında", "terk edilmiş bir lunaparkta", "kurumuş bir gölün çatlak tabanında",
+  "eski bir saat kulesinin tepesinde", "çamura batmış bir orman yolunda", "gün doğarken bomboş bir meydanda", "camları kırık, eski bir serada",
+  "yoğun sisin bastığı bir göl kıyısında", "kar altında kalmış bir yaylada", "paslı gemilerle dolu bir tersanede", "dar bir maden tünelinde",
+  "sallanan bir asma köprünün ortasında", "kutup ışıklarının altındaki donmuş bir gölde", "çatıları birbirine değen eski bir mahallede", "taşkın bir derenin kıyısında",
+];
+const OLAYLAR = [
+  "mahsur kalan yavru köpeği atkısıyla sırtına bağlayıp çıkarmaya çalışıyor", "kopmak üzere olan halatı kendi ağırlığıyla tutmaya çalışıyor",
+  "yolu kapatan devrilmiş direği tek başına kaldırmaya çalışıyor", "kalasların altında sıkışan yaşlı adamı çekip çıkarmaya çalışıyor",
+  "arkasına kadar cam dolu el arabasını devirmeden geçirmeye çalışıyor", "sönmek üzere olan son feneri kendi gövdesiyle rüzgârdan koruyor",
+  "devrilen arabayı bir kalası kaldıraç yapıp doğrultmaya çalışıyor", "kaçan kırmızı balonun ipine yetişmek için koşuyor",
+  "paslanıp sıkışan demir kapıyı uzun bir çubukla zorluyor", "kaybolan küçük çocuğu elindeki fenerle arıyor",
+  "kanadı kırık bir kartalı paltosuna sarıp taşımaya çalışıyor", "çöken zemine sıkışan ayağını kurtarmaya çalışıyor",
+  "kocaman bir bronz çanı iple yukarı çekmeye çalışıyor", "üstüne yuvarlanan dev fıçıyı omzuyla durdurmaya çalışıyor",
+  "ürküp kaçan beyaz bir atı sakinleştirmeye çalışıyor", "boş sandıkları üst üste dizip yükseğe tırmanıyor",
+  "kırılan araba tekerleğini tahta parçalarıyla onarmaya çalışıyor", "ağa dolanmış bir kuşu çırpınırken kurtarmaya çalışıyor",
+  "eski bir piyanoyu yuvarlak kütüklerin üstünde yürütüyor", "iki yavru kediyi şapkasında taşıyıp annelerine ulaştırmaya çalışıyor",
+  "uçup giden uçurtmasının ipini yakalamak için tırmanıyor", "rüzgârın açtığı devasa kapıyı iterek kapatmaya çalışıyor",
+  "yanan lambayı söndürmeden karşı tarafa geçirmeye çalışıyor", "yere saçılan yumurtaları ezilmeden toplamaya çalışıyor",
+];
+const rastgele = (dizi) => dizi[Math.floor(Math.random() * dizi.length)];
+/** 24 x 24 x 24 = 13.824 birleşim: yapay zekâya ulaşılamasa da konu bitmez. kim verilirse kahraman odur. */
+export const tohumKonu = (kim = "") => `${kim || rastgele(KAHRAMANLAR)}, ${rastgele(MEKANLAR)} ${rastgele(OLAYLAR)}.`;
+
+// Kaydırmayı durduran şey uydurma dünya değil, ilk bakışta yanlış görünen ama gerçekten işe yarayan iştir. Hepsi bilinen, gerçek yöntemlerdir.
+// Model bunları kendisi bulmaya bırakılınca olmayacak iş uyduruyordu ("kapıyı açmak için altın heykeli kilide fırlatır").
+export const HAMLELER = [
+  "orman yangınının önüne kendi ateşini yakar; büyük yangın yakacak bir şey bulamayınca durur",
+  "alevler çevresini sarınca nehre koşmaz, yangının yakıp geçtiği siyah toprağa sığınır",
+  "çatlayan buzda koşmaz, yüzüstü uzanıp sürünür; ağırlığı yayılınca buz onu taşır",
+  "ince buzdaki köpeğe yürüyerek değil, yere yatırdığı merdivenin üstünde sürünerek ulaşır",
+  "buzun ortasında sıkışan tekneyi kurtarmak için önündeki buzu testereyle kesip denize kanal açar",
+  "buzlu yokuşta kaymamak için çizmesinin üstüne yün çorap geçirir",
+  "kaygan buzda yürüyemeyen atının nallarına çuval parçaları bağlar",
+  "tipide yürümeyi bırakıp karın içine oyuk kazar; kar onu rüzgârdan korur",
+  "dağda donmamak için ateşin közünü toprağa gömüp üstünde uyur",
+  "kum fırtınasında kaçmaz, devesini yere yatırıp arkasına sığınır",
+  "çölde suyu kendisi aramaz, yükünü indirdiği develeri salıp peşlerinden gider",
+  "kuyunun suyuna yetişmeyen ipi, başındaki uzun sarığı çözüp ekleyerek uzatır",
+  "bataklıkta debelenmez, sırtüstü uzanıp bastonunu altına koyar ve yavaşça sıyrılır",
+  "derin bir yarıktan çıkmak için sırtını bir duvara, ayaklarını karşı duvara dayayıp yükselir",
+  "batan kayığı hafifletmek için bütün gün tuttuğu balığı denize döker",
+  "su alan sandalda kürek çekmeyi bırakıp suyu kendi çizmesiyle boşaltır",
+  "teknedeki deliği içeriden değil, yelken bezini dıştan gererek kapatır",
+  "kırılan dümenin yerine kamara kapısını bağlayıp tekneyi onunla çevirir",
+  "yırtılan yelkenin yerine yatağındaki battaniyeyi gerer",
+  "rüzgârsız kalan tekneyi, demiri ileri atıp ipinden çeke çeke yürütür",
+  "fırtınada tekneyi limana değil açık denize sürer, çünkü asıl tehlike kıyıdaki kayalardır",
+  "sönen fenerin yerine kıyıda kendi sandalını yakıp gemilere yol gösterir",
+  "kıyıya ip ulaştırmak için ucunu boş bir fıçıya bağlayıp dalgaya bırakır",
+  "taşkın nehri geçerken atının sırtında kalmaz, suya inip kuyruğuna tutunur",
+  "su basan evden çıkmak için kapıyı söküp sal yapar",
+  "selin bastığı evde çatıyı içeriden baltayla delip çıkar",
+  "taşan dereyi durdurmak için kum bitince kendi un çuvallarını üst üste yığar",
+  "patlayan su kanalını kapatmaz, hendek kazıp suyu kuruyan tarlaya çevirir",
+  "kurak tarladaki fidanı yaşatmak için dibine toprak testi gömüp içini suyla doldurur",
+  "don vuracak bağı kurtarmak için gece asmaların arasında küçük ateşler yakar",
+  "donacak elma çiçeklerinin üstüne su püskürtür; ince buz kabuğu çiçeği ayazdan korur",
+  "kayan vagonu durdurmak için tekerleklerin önüne, rayın üstüne kum döker",
+  "çamura saplanan arabayı çıkarmak için tekerleğin altına evinin kilimini serer",
+  "uçurumun öbür yakasına ilk ipi bir uçurtmayla geçirir",
+  "yıkılan köprünün yerine kıyıdaki en uzun ağacı devirip karşıya düşürür",
+  "uçurumda asılı kalan arkadaşını çekemeyince ipi ağaca dolayıp ağırlığı ağaca taşıtır",
+  "dümdüz direğe, beline ve direğe doladığı kemerle adım adım tırmanır",
+  "koca kayayı kırmak için çatlağına kuru tahta çakıp ıslatır; şişen tahta kayayı ikiye ayırır",
+  "tonlarca taşı altına yuvarlak kütükler koyup tek başına yürütür",
+  "ağır kayığı karadan geçirmek için altına yağlanmış kalaslar döşer",
+  "kuleye çıkaramadığı ağır çanın altına her gün kum yığıp onu yavaş yavaş yükseltir",
+  "dev çarkın içine girip yürür, onu kendi ağırlığıyla döndürür",
+  "ağacın altında sıkışan adamı kurtarmak için ağacı kaldırmaz, altındaki toprağı kazar",
+  "karanlık tünelde çıkışı, mumunun alevinin eğildiği yöne yürüyerek bulur",
+  "yanan ahırdan çıkmayan atın gözlerini ceketiyle bağlar, at ancak o zaman yürür",
+  "çukura düşen yavrunun yanına toprak döker; yavru yükselen toprağa basa basa çıkar",
+  "karda mahsur kalan koyunlara ulaşmaz, karı tekmeleyip onlara merdiven yapar",
+  "kaçan sürünün peşinden koşmaz, tuz torbasını açıp onları kendine getirir",
+  "arıları kovalamaz, tüten bir bezle sakinleştirip kovanı kucağında taşır",
+  "tele takılan tilkinin başını ceketiyle örter; karanlıkta sakinleşen tilkiyi öyle kurtarır",
+  "yuvadan düşen baykuş yavrusunu saklamaz, sepetle ağaca asıp annesini bekler",
+  "kıyıya vuran balinayı itmez, çevresine hendek kazıp denizin gelmesini bekler",
+  "kıyıda kalan yunusun üstüne ıslak çarşaf örter, güneşe karşı kendi bedeniyle gölge yapar",
+  "ağaçtan inemeyen kediyi tutmaya çalışmaz, dala uzun bir halı asar",
+  "ekmekler yetişsin diye sönen fırını kendi sandalyesiyle yakar",
+  "uçuruma sarkan arabadan hemen inmez, önce arka koltuğa taş yığıp dengeler",
+];
+// Doğa belgeselinin ilhamı: gerçekten görülen davranışlar.
+export const DOGA_ANLARI = [
+  "ateş karıncaları selde birbirine tutunup canlı bir sal olur", "okçu balığı daldaki böceği ağzından püskürttüğü suyla düşürür",
+  "ahtapot, hindistan cevizinin iki yarısını taşıyıp içine saklanır", "beyaz yanaklı kaz yavrusu daha uçamadan kayalıktan aşağı atlar",
+  "dağ keçisi tuz yalamak için dimdik baraj duvarına tırmanır", "tilki karın altındaki fareyi duyup tepeüstü kara dalar",
+  "kambur balinalar balıkların çevresine kabarcıktan ağ örer", "imparator penguen yumurtasını ayaklarının üstünde taşır",
+  "filler yavruyu ortalarına alıp aslana karşı halka olur", "kunduz, suyun yardığı barajı gece boyunca dal taşıyıp kapatır",
+  "erkek balon balığı eş bulmak için kuma günlerce kusursuz bir daire kazar", "yılan balığı ıslak çimenin üstünden sürünüp başka suya geçer",
+  "somon şelaleyi atlayarak aşarken ayı tam tepede bekler", "yavru deniz kaplumbağası yengeçlerin arasından denize koşar",
+  "çardak kuşu eşini etkilemek için yuvasının önüne mavi eşyalar dizer", "deniz samuru uyurken sürüklenmemek için yosuna sarınır",
+  "dokumacı kuş yuvasını tek gagasıyla düğüm atarak örer", "çöl böceği sırtında topladığı sis damlasını içer",
+  "sıçrayan örümcek kendi ipine güvenip boşluğa atlar", "kutup ayısı ince buzda bacaklarını açıp karnının üstünde sürünür",
+];
+
+// Olayın iskeleti. Serbest bırakılınca AI her konuyu "…den önce …meli" kalıbına sokuyordu; her adaya ayrı iskelet verilir.
+export const KALIPLAR = [
+  "kovalamaca: biri kaçar, biri peşindedir, son anda roller değişir", "kurtarma: tehlikedeki birine ulaşmanın yolu her adımda kapanır",
+  "ters yön: herkes dışarı kaçarken o içeri girer", "ters köşe: tehdit sanılan şey aslında yardıma gelmiştir",
+  "yarış: iki rakip aynı hedefe koşar, biri beklenmedik bir seçim yapar", "akla aykırı çözüm: herkes yanlış yaptığını sanır, doğrusu odur",
+  "inşa: parçalar tek tek birleşir, ortaya kimsenin beklemediği bir şey çıkar", "kaçış: kapalı bir yerden zekâyla çıkılır",
+  "imkânsız dostluk: birbirinden korkan iki canlı aynı sorunu birlikte çözer", "kendi malını harcama: işi kurtarmak için en sevdiği eşyayı yakar, keser ya da denize atar",
+  "bedel: karşıya geçmek için elindeki en değerli eşyayı bırakması gerekir", "zincirleme kaza: ufak bir hata büyüyerek çığ olur",
+  "ilk deneme: hiç yapmadığı bir şeyi herkesin gözü önünde dener", "geri dönen iyilik: kurtardığı canlı sonunda onu kurtarır",
+  "saklanan gerçek: peşinden koşulan şeyin örtüsü düşer, altından bambaşka bir şey çıkar", "doğaya karşı: dev bir güç yaklaşır, küçük bir fikir onu yener",
+  "taşıma: kırılgan bir şeyi zorlu bir yoldan düşürmeden geçirir", "nöbet: tek başına korunan şeye beklenmedik bir misafir gelir",
+  "büyük plan: ince bir düzen son adımda bozulur, doğaçlama başlar", "son geçit: ilerledikçe arkasındaki yol yıkılır, geri dönüş kalmaz",
+  "yanlış alet: elindeki sıradan eşya bambaşka bir işe yarar", "sessiz kahramanlık: kimsenin görmediği iyilik sonunda ortaya çıkar",
+  "yanlış kişi: bir karışıklık onu başkasının macerasına sokar", "son parça: yıllardır aranan şey en yakın yerden çıkar",
+];
+/** Tarzına uyan tohum: doğa belgeselinin konusu gerçek bir hayvan davranışıdır, fenerin kahramanı hep Pıt'tır. */
+export const tarzTohumu = (tarz) => (tarz === "doga" ? `${rastgele(DOGA_ANLARI)}.`.replace(/^\p{L}/u, (x) => x.toLocaleUpperCase("tr")) : tohumKonu(tarz === "fener" ? "Küçük robot Pıt" : ""));
+export const karistir = (dizi) => [...dizi].map((x) => [Math.random(), x]).sort((a, b) => a[0] - b[0]).map(([, x]) => x);
+
+// "Yaşlı bir sokak köpeği, küçük bir kuşu kanatları altına alarak taşıyor" editörün dört sorusundan da geçmişti (25 Aralık): köpeğin kanadı yoktur.
+export const GERCEKLIK =
+  "Her canlı kendi gerçek bedeniyle iş görür (köpeğin kanadı, kuşun eli yoktur), her eşya kendi ağırlığındadır, sebep ile sonuç gerçek hayattaki gibi tutar. " +
+  "Soyut şey (zaman, sessizlik, gölge, rüya, umut) alınmaz, tutulmaz, toplanmaz. Masal, robot ve efsane konusunda tek bir olağanüstü şey olur, gerisi gerçektir. ";
+/** Her adayın çekirdeği olan gerçek yöntem; sonuncu aday serbesttir. doga: istenen tarzlar arasında doğa belgeseli var. */
+export const hamleCekirdegi = (adet, doga) =>
+  `Kaydırmayı durduran şey, ilk bakışta yanlış görünen ama gerçekten işe yarayan iştir. İlk ${adet - 1} adayın çekirdeği sırayla şu gerçek yöntemdir; yöntemi değiştirme, onu yapmaya mecbur kalan kahramanı, yeri, dönemi ve kaybedeceği şeyi sen bul (el ya da alet isteyen işi insan veya robot yapar):\n` +
+  karistir(HAMLELER).slice(0, adet - 1).map((x, i) => `${i + 1}. ${x}`).join("\n") +
+  `\n${adet}. adayda bunlar kadar şaşırtıcı ve gerçek bir yöntemi kendin bul.\n` +
+  (doga ? `Doğa belgeseli seçersen çekirdeği hayvanın gerçek davranışıdır (örnek: ${karistir(DOGA_ANLARI).slice(0, 2).join("; ")}).\n` : "");

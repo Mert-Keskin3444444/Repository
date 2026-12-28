@@ -23,9 +23,10 @@ import {
 } from "./konusma.js";
 import { onizlemeKomutu } from "./onizleme.js";
 import { gorunumKomutu, kapakGeldi, kapakZamanlayici } from "./gorunum.js";
+import { GERCEKLIK, hamleCekirdegi, HAMLELER, KALIPLAR, karistir, tarzTohumu, tohumKonu } from "./konu.js";
 import { takvimBildirimi, takvimKomutu } from "./takvim.js";
 import { cfSor, groqSor } from "./model.js";
-import { anahtarKomutu, anahtarliEnv, anahtarMi, anahtarYaniti, gizliMi, ytOturum } from "./anahtar.js";
+import { anahtarKomutu, anahtarliEnv, anahtarMi, anahtarYaniti, gizliMi, podMu, podunJetonu, ytOturum } from "./anahtar.js";
 import { menuKomutu } from "./menu.js";
 import { nobetTut, onKontrol } from "./nobetci.js";
 import { bostaKalaniKapat, bostaSn, kapanmaKomutu, kapanmaYaniti, sureOku } from "./kapanma.js";
@@ -335,53 +336,11 @@ const OTO_TARZLAR = Object.assign(Object.create(null), TARZLAR, { fener: undefin
 const tarzAnahtari = (stil) => Object.keys(TARZLAR).find((k) => TARZLAR[k].ad === stil?.ad);
 const tarzBul = (t) => TARZLAR[t] || Object.values(TARZLAR).find((x) => x.ad === t) || null;
 
-// Konu tohumları: 24 kahraman x 24 mekân x 24 olay = 13.824 kombinasyon. AI bunlardan ilham alır;
-// AI'ya ulaşılamazsa cümle doğrudan konu olur, yani konu hiçbir zaman bitmez.
-const KAHRAMANLAR = [
-  "Yaşlı bir saat ustası", "Kayıp bir astronot", "Küçük bir tilki yavrusu", "Paslı bir temizlik robotu", "Gece nöbetçisi bir kız",
-  "Emekli bir deniz feneri bekçisi", "Rüzgârdan korkan bir ejderha", "Uykusuz bir postacı", "Kör bir haritacı", "Yalnız bir balıkçı",
-  "Çöpten oyuncak yapan bir çocuk", "Son arı kovanının bekçisi", "Konuşamayan bir orkestra şefi", "Gölgesini kaybetmiş bir adam", "Cam üfleyen bir usta",
-  "Kanadı kırık bir baykuş", "Zamanda takılı kalmış bir garson", "Tohum toplayan bir gezgin", "Hafızası silinen bir android", "Dev bir kaplumbağa",
-  "Yıldız tamir eden bir teknisyen", "Eski bir kuklacı", "Sokak köpeği Karamel", "Buz üstünde yaşayan bir dansçı",
-];
-const MEKANLAR = [
-  "sisli bir tren garında", "okyanusun dibindeki bir kütüphanede", "yüzen bir adada", "terk edilmiş bir lunaparkta", "bulutların üstündeki bir şehirde",
-  "kızıl bir çölde", "buzdan bir mağarada", "neon ışıklı bir gece pazarında", "yanardağın eteğindeki bir köyde", "dev bir ağacın içinde",
-  "sular altında kalmış bir sarayda", "uzaydaki eski bir istasyonda", "aynalarla dolu bir evde", "yağmurun hiç dinmediği bir sokakta", "Kapadokya vadisinde",
-  "terk edilmiş bir sinemada", "mercanlardan yapılmış bir kasabada", "rüzgâr değirmenleriyle dolu bir ovada", "eski bir saat kulesinde", "kutup ışıklarının altında",
-  "bir çay bardağının içindeki minik dünyada", "yeraltındaki bir laboratuvarda", "ayın karanlık yüzünde", "sonsuz merdivenli bir binada",
-];
-const OLAYLAR = [
-  "zamanı durduran bir anahtar buluyor", "duvarın içinden çıkan paslı bir merdivene tırmanıyor", "gökyüzünde açılan bir kapı görüyor", "kapanan taş kapının altından son anda kayıyor",
-  "kaybolan renkleri geri getirmeye çalışıyor", "sönen son ışığı yeniden yakıyor", "geleceğini gösteren bir ayna keşfediyor", "dev bir yaratıkla dost oluyor",
-  "düşen bir yıldızı evine götürüyor", "rüyaların satıldığı bir dükkâna giriyor", "yerçekiminin tersine döndüğünü fark ediyor", "kendi çocukluğuyla karşılaşıyor",
-  "bir gecede büyüyen bir orman yetiştiriyor", "raylardan kopan boş bir vagonu durdurmaya çalışıyor", "taş kesilmiş bir devi uyandırıyor", "yağmuru geriye doğru yağdırıyor",
-  "dev bir çarkı tek başına çevirip kapıları açıyor", "ışıktan yapılmış bir kuş yakalıyor", "kopan bir köprünün iki yakasını iple bağlıyor", "suyun altında yanan bir ateş buluyor",
-  "gölgelerin canlandığını görüyor", "bozuk bir pusulayla doğru yeri buluyor", "dünyanın son çiçeğini koruyor", "bir fotoğrafın içine giriyor",
-];
-const tohumKonu = () => `${rastgele(KAHRAMANLAR)}, ${rastgele(MEKANLAR)} ${rastgele(OLAYLAR)}.`;
-
-// Olayın iskeleti. Serbest bırakılınca AI her konuyu "…den önce …meli" kalıbına sokuyordu; her adaya ayrı iskelet verilir.
-const KALIPLAR = [
-  "kovalamaca: biri kaçar, biri peşindedir, son anda roller değişir", "kurtarma: tehlikedeki birine ulaşmanın yolu her adımda kapanır",
-  "keşif: sıradan bir şeyin içinden bambaşka bir dünya çıkar", "ters köşe: tehdit sanılan şey aslında yardıma gelmiştir",
-  "yarış: iki rakip aynı hedefe koşar, biri beklenmedik bir seçim yapar", "iz sürme: her ipucu daha tuhaf bir yere götürür",
-  "inşa: parçalar tek tek birleşir, ortaya kimsenin beklemediği bir şey çıkar", "kaçış: kapalı bir yerden zekâyla çıkılır",
-  "imkânsız dostluk: birbirinden korkan iki canlı aynı sorunu birlikte çözer", "dönüşüm: küçük bir dokunuş bütün mekânı değiştirir",
-  "bedel: karşıya geçmek için elindeki en değerli eşyayı bırakması gerekir", "zincirleme kaza: ufak bir hata büyüyerek çığ olur",
-  "ilk deneme: hiç yapmadığı bir şeyi herkesin gözü önünde dener", "eve dönüş: tanıdık yol artık eskisi gibi değildir",
-  "saklanan gerçek: peşinden koşulan şeyin örtüsü düşer, altından bambaşka bir şey çıkar", "doğaya karşı: dev bir güç yaklaşır, küçük bir fikir onu yener",
-  "taşıma: kırılgan bir şeyi zorlu bir yoldan düşürmeden geçirir", "nöbet: tek başına korunan şeye beklenmedik bir misafir gelir",
-  "büyük plan: ince bir düzen son adımda bozulur, doğaçlama başlar", "son geçit: ilerledikçe arkasındaki yol yıkılır, geri dönüş kalmaz",
-  "devler ve minikler: ölçek bir anda tersine döner", "sessiz kahramanlık: kimsenin görmediği iyilik sonunda ortaya çıkar",
-  "yanlış kişi: bir karışıklık onu başkasının macerasına sokar", "son parça: yıllardır aranan şey en yakın yerden çıkar",
-];
-const karistir = (dizi) => [...dizi].map((x) => [Math.random(), x]).sort((a, b) => a[0] - b[0]).map(([, x]) => x);
 const COK_KULLANILAN = /m[ae]d[ae]n önce|zaman daral|ne olur\?|(?:m[ae]l[ıi]|gerekiyor)[.!]*$/iu;
 // Konu baştan çekilemez kurulursa senaryo onu kurtaramaz: 0x158io7'de olay ekrandaki rakama dayanıyordu, model çizemedi.
 const KONU_OLCUSU =
   "Konu gerçek kamerayla çekilebilsin: olay, bütün bedenle yapılan ve gözle görülen işlerle ilerlesin (tırmanmak, kürek çekmek, ipe asılmak, sürünmek gibi; her konuda başka bir iş). Beklemek, bakmak, fark etmek, duraksamak olay değildir: cümlenin yüklemi kahramanın engele karşı yaptığı zor iş olsun. " +
-  "En çok iki kişi, en çok iki mekân ve biçimi belli tek bir ana nesne olsun. Dönüm noktasını ses kapalıyken izleyen de anlasın: mektup, mesaj, şifre, rakam, ses veya anıyla değil, birinin yaptığı ya da bir nesnenin başına gelen şeyle gelsin. ";
+  "En çok iki kişi, en çok iki mekân ve biçimi belli tek bir ana nesne olsun. Dönüm noktasını ses kapalıyken izleyen de anlasın: mektup, mesaj, şifre, rakam, ses veya anıyla değil, birinin yaptığı ya da bir nesnenin başına gelen şeyle gelsin. " + GERCEKLIK;
 // Uyarıya rağmen okunacak şeye dayanan aday, çekilebilir olana yenilir.
 // Küçük harfe Türkçe çevrilmiş metinde aranır: /i bayrağı "ŞİFRE"deki İ'yi tanımaz.
 const OKUNAN_KONU = /(?<!\p{L})(?:mektu[bp](?!çu)|mesaj|şifre(?!siz)|yazıt|tabela|el ?yazma|günlüğü|gazete(?!ci)|(?:gizli|kayıp|eski) formül|yazıyı|yazısı|notu|rakam)/u;
@@ -397,6 +356,7 @@ const ANLATIMLI_KONU = {
   fikir: "belirli kahraman, belirli mekân, somut AMAÇ, görünür ENGEL veya zamana karşı yarış, sonunu merak ettiren dönüm noktası; koşma, tırmanma, kaçma, kurtarma gibi görünür olay",
   cekim: "yazısız ve sözsüz, yalnız hareketle anlatılabilirlik",
   sorgu: "Amaç, engel ve dönüm noktası gözle görülüyor, bütün bedenle yapılan işlerle çekilebiliyor mu?",
+  cekirdek: hamleCekirdegi,
 };
 const konuTarifi = (ayar) => (konusmali(ayar) ? KONUSMALI_KONU : ANLATIMLI_KONU);
 
@@ -455,12 +415,12 @@ async function fikirUret(env, tarzKey, adet, sure) {
   const tarif = konuTarifi(TARZLAR[tarzKey] && !konusurMu(ayar, tarzKey) ? {} : ayar);
   const anahtarlar = Object.keys(TARZLAR).filter((k) => k !== "fener" && (!konusmali(ayar) || konusurMu(ayar, k)));
   const tarzlar = Array.from({ length: adet }, () => (TARZLAR[tarzKey] ? tarzKey : rastgele(anahtarlar)));
-  const kaliplar = karistir(tarif.kaliplar);
+  const [kaliplar, hamleler] = [tarif.kaliplar, HAMLELER].map(karistir);
   const p = await groqJson(
     env,
     "Milyonlarca izlenen kısa videoların yaratıcı yönetmenisin. Klişe fikir vermezsin; Türkçen kusursuz ve doğaldır. SADECE geçerli JSON döndür.",
     `${adet} ayrı video konusu bul. Sırasıyla tarzları:\n` +
-      tarzlar.map((t, i) => `${i + 1}. ${TARZLAR[t].ad}: ${TARZLAR[t].yon}. Olay iskeleti: ${kaliplar[i % kaliplar.length]}. İlham (aynen kullanma): ${tohumKonu()}`).join("\n") +
+      tarzlar.map((t, i) => `${i + 1}. ${TARZLAR[t].ad}: ${TARZLAR[t].yon}. ${tarif.cekirdek && t !== "doga" && i % 2 ? `Çekirdeği şu gerçek yöntem olsun, kahramanı ve yeri sen bul: ${hamleler[i % hamleler.length]}` : `Olay iskeleti: ${kaliplar[i % kaliplar.length]}. İlham (aynen kullanma): ${tarzTohumu(t)}`}`).join("\n") +
       `\n\nHer konu: 12-28 kelimelik tek cümle; belirli bir kahraman, belirli bir mekân, kahramanın ulaşmak istediği somut bir AMAÇ, önüne çıkan gözle görülür bir ENGEL veya zamana karşı yarış ve sonunu merak ettiren bir dönüm noktası içersin. ${sure} saniyede tamamen görüntüyle anlatılabilsin. ` +
       "Gerçek kişi, marka, telifli karakter ve ekranda okunması gereken yazı olmasın. Konular birbirine benzemesin. " + tarif.olcu + tarif.fark + "\n" +
       `Şu eski konulara da benzemesin:\n${gecmis.slice(-25).join("\n") || "-"}\n\nJSON: {"fikirler":["...", ...]}`,
@@ -478,7 +438,7 @@ async function fikirUret(env, tarzKey, adet, sure) {
     if (kelimeSay(fikir) >= 6 && yeniMi(fikir)) ekle({ fikir, tarz: tarzlar[i] });
   });
   for (let i = 0; secilen.length < adet && i < 200; i++) {
-    const fikir = tarzKey === "fener" ? `Küçük robot Pıt, ${rastgele(MEKANLAR)} ${rastgele(OLAYLAR)}.` : tohumKonu();
+    const fikir = tarzTohumu(tarzKey === "fener" || i < 40 ? tarzlar[secilen.length] : ""); // yirmi hayvan konusu biterse insanlı tohum
     if (yeniMi(fikir) || (i > 150 && ![...gecmis, ...secilen.map((x) => x.fikir)].includes(fikir))) ekle({ fikir, tarz: tarzlar[secilen.length] });
   }
   await konuHatirla(env, hafiza, secilen.map((x) => x.fikir));
@@ -540,6 +500,7 @@ async function konuJurisi(env, adaylar, butce, iz, sorgu) {
     `Kısa video için ${adaylar.length} konu adayı:\n${adaylar.map((a, i) => `${i + 1}. ${a.fikir}`).join("\n")}\n\n` +
       'Her adayı şu sorularla sına; ötekilerle kıyaslama, her adayı tek başına düşün ve yalnız "evet" ya da "hayır" de:\n' +
       '"yarar": kahramanın yaptığı iş istediği şeye gerçekten yarıyor, sebep ile sonuç tutuyor mu? (HAYIR: karşı kıyıya geçmek için pusulasını kuyuya atan balıkçı)\n' +
+      '"beden": her canlı ve her eşya gerçekten sahip olduğu bedenle, kendi ağırlığında mı iş görüyor? (HAYIR: kuşu kanatlarının altına alan köpek; köpeğin kanadı yoktur)\n' +
       '"acik": on yaşındaki çocuk tek okuyuşta anlıyor, gözünde tek bir somut olay canlanıyor mu? Anlamsız, soyut, uydurma ya da yanlış ekli sözcük varsa hayır.\n' +
       `"cekim": ${sorgu}\n` +
       '"merak": kaybedilecek şey belli mi, izleyici sonunu bekler mi?\n' +
@@ -547,8 +508,8 @@ async function konuJurisi(env, adaylar, butce, iz, sorgu) {
       '"kusur": adayın en büyük kusuru, en çok 10 kelime.\n' +
       '"fikir": cümlesi sağlamsa ""; mantığı ya da Türkçesi bozuksa kahramanı, yeri, eşyayı ve olayı koruyup yalnız o kusuru gideren 15-30 kelimelik tek akıcı Türkçe cümle; sürpriz sonu söylemez.\n' +
       '"neden": bu video neden sonuna kadar izlenir, tek kısa cümle.\n' +
-      `JSON: {"oylar": [aynı sırayla ${adaylar.length} aday, her biri {"no", "yarar", "acik", "cekim", "merak", "kusur", "fikir", "neden"}]}`,
-    { maxTokens: 1300, temperature: 0.3, butce, iz, modeller: [CF_GEMMA, "qwen/qwen3.8-27b", "openai/gpt-oss-120b"], gecerli: (p) => (Array.isArray(p?.oylar) && p.oylar.length ? p.oylar : null) }
+      `JSON: {"oylar": [aynı sırayla ${adaylar.length} aday, her biri {"no", "yarar", "beden", "acik", "cekim", "merak", "kusur", "fikir", "neden"}]}`,
+    { maxTokens: 300 + 260 * adaylar.length, temperature: 0.3, butce, iz, modeller: [CF_GEMMA, "qwen/qwen3.8-27b", "openai/gpt-oss-120b"], gecerli: (p) => (Array.isArray(p?.oylar) && p.oylar.length ? p.oylar : null) }
   );
   if (!x) return null;
   const asil = adaylar.map((a) => kokler(a.fikir));
@@ -563,7 +524,7 @@ async function konuJurisi(env, adaylar, butce, iz, sorgu) {
       const no = duzeltilmis ? benzer : adaylar[Number(a?.no) - 1] ? Number(a.no) - 1 : i;
       return { ...a, secim: no + 1, fikir: duzeltilmis ? a.fikir : adaylar[no]?.fikir, puan: ["yarar", "acik", "cekim", "merak"].filter((k) => evet(a?.[k])).length };
     })
-    .filter((a) => a.fikir && evet(a.yarar) && evet(a.acik))
+    .filter((a) => a.fikir && evet(a.yarar) && evet(a.acik) && !/^(?:hayır|false)/i.test(tekSatir(a.beden)))
     .sort((a, b) => b.puan - a.puan || a.secim - b.secim);
   return en || { secim: 0 };
 }
@@ -573,7 +534,6 @@ async function kararVer(env, butce, yayin, iz = []) {
   const { gecmis, dizin } = hafiza;
   const ayar = await sihirbazAyar(env);
   const tarif = konuTarifi(ayar);
-  const kaliplar = karistir(tarif.kaliplar).slice(0, 4);
   const [sonTarzlar, ders] = await Promise.all([kvGet(env, "son_tarzlar", [], "json"), kvGet(env, "kanal_dersi", null, "json")]);
   // Hepsi eskilere benziyorsa null döner, groqJson sıradaki modele yeni aday yazdırır.
   const yeniAdaylar = (x) => {
@@ -582,20 +542,27 @@ async function kararVer(env, butce, yayin, iz = []) {
       .filter((a) => kelimeSay(a.fikir) >= 6 && konuYeni(dizin, a.fikir));
     return uygun.length ? uygun : null;
   };
-  const adaylar = await groqJson(
+  const adayYaz = (modeller, kaliplar) => groqJson(
     env,
     "Sen milyonluk kanallar büyüten bir sosyal medya ajansının içerik direktörüsün. Klişeyi elersin, kararı kendin verirsin, kimseye seçenek sormazsın; Türkçen kusursuz ve doğaldır. SADECE geçerli JSON döndür.",
-    `Türk izleyici için, bugün yayınlansa kaydırmayı durduracak 4 çok farklı ${yayin === "video" ? "yatay (16:9) YouTube videosu" : "dikey (9:16) YouTube Short"} adayı üret ve her birini acımasızca puanla.\nİlham (aynen kullanma): ${tohumKonu()} ${tohumKonu()}\n` +
+    `Türk izleyici için, bugün yayınlansa kaydırmayı durduracak 4 çok farklı ${yayin === "video" ? "yatay (16:9) YouTube videosu" : "dikey (9:16) YouTube Short"} adayı üret ve her birini acımasızca puanla.\n` +
+      (tarif.cekirdek ? tarif.cekirdek(4, !sonTarzlar.includes("doga")) : `İlham (aynen kullanma): ${tohumKonu()} ${tohumKonu()}\n`) +
       "Tarz anahtarları:\n" + Object.entries(OTO_TARZLAR).filter(([k, t]) => t && !sonTarzlar.includes(k) && (!konusmali(ayar) || konusurMu(ayar, k))).map(([k, t]) => `- ${k}: ${t.yon}`).join("\n") +
-      `\nHer aday: {"fikir": 15-30 kelimelik tek Türkçe cümle (${tarif.fikir}), ` +
+      `\nHer aday: {"kayip": kahraman başaramazsa kimin neyi kaybedeceği (en çok 8 kelime), "fikir": 15-30 kelimelik tek Türkçe cümle (${tarif.fikir}), ` +
       '"tarz": anahtarlardan biri, "sure": tek engel ve tek dönüş varsa 15, araya ikinci bir engel giriyorsa 20, engel iki kez büyüyüp beklenmedik biçimde çözülüyorsa 30 (hikâyenin taşımadığı süreyi seçme), ' +
       '"neden": bu videonun neden sonuna kadar izleneceğini anlatan tek kısa cümle, "puan": {"kanca","merak","duygu","gorsellik","paylasim","cekim": ' + tarif.cekim + "} her biri 1-10}.\n" +
-      `Adayların olay iskeletleri sırasıyla:\n${kaliplar.map((k, i) => `${i + 1}. ${k}`).join("\n")}\n${tarif.fark} ${tarif.olcu}Her adayın tarzı da farklı olsun.\n` +
+      (tarif.cekirdek ? "" : `Adayların olay iskeletleri sırasıyla:\n${kaliplar.map((k, i) => `${i + 1}. ${k}`).join("\n")}\n`) +
+      `${tarif.fark} ${tarif.olcu}Her adayın tarzı da farklı olsun.\n` +
       "Gerçek kişi, marka, telifli karakter, ekranda okunması gereken yazı ve uydurma bilgi olmasın.\n" +
       (ders?.metin || "") +
       `Şu eski konulara benzemesin:\n${gecmis.slice(-25).join("\n") || "-"}\n\nJSON: {"adaylar":[...]}`,
-    { maxTokens: 1600, temperature: 1, butce, iz, modeller: butce > SABIR_MS ? ["openai/gpt-oss-120b", CF_GEMMA, "qwen/qwen3.8-27b"] : KONU_MODELLER, gecerli: yeniAdaylar }
+    { maxTokens: 1900, temperature: 1, butce, iz, modeller, gecerli: yeniAdaylar }
   );
+  const kaliplar = karistir(tarif.kaliplar);
+  // Acelesi olmayan işte iki ayrı model, ayrı iskelet ve örneklerle dörder konu yazar: tek modelin dört adayı birbirine benziyordu.
+  const adaylar = butce > SABIR_MS
+    ? (await Promise.all([adayYaz(["openai/gpt-oss-120b", "qwen/qwen3.8-27b"], kaliplar.slice(0, 4)), adayYaz([CF_GEMMA], kaliplar.slice(4, 8))])).flatMap((x) => x || [])
+    : await adayYaz(KONU_MODELLER, kaliplar.slice(0, 4));
   const kalip = (a) => COK_KULLANILAN.test(a.fikir);
   const okunur = (a) => OKUNAN_KONU.test(a.fikir.toLocaleLowerCase("tr"));
   const toplam = (a) => KARAR_PUANLARI.reduce((t, k) => t + (Number(a?.puan?.[k]) || 0), 0) - (kalip(a) ? 15 : 0) - (okunur(a) ? 15 : 0);
@@ -758,7 +725,7 @@ const sahneYeri = (stil, ikinci) => Math.max(380, PROMPT_MAX_HARF - 12 - (stil.g
 const sahneBoyu = (stil, ikinci = false) => `${Math.round(sahneYeri(stil, ikinci) / 7.1)}-${Math.round(sahneYeri(stil, ikinci) / 6.1)} kelime`;
 // 5 sn'lik sahneye rahat sığan en uzun Türkçe cümle, boşluklarıyla (VoxCPM2 ile her ton okutulup ölçüldü). Uzunu son kareyi
 // dondurur ya da okumayı hızlandırır, çok kısası 2 sn sessizlik bırakır.
-const SES_HARF = { masal: 62, korku: 68, belgesel: 70, huzun: 72, eglence: 72, huzur: 76, macera: 80, sinematik: 80, konusma: 64 };
+const SES_HARF = { __proto__: null, masal: 62, korku: 68, belgesel: 70, huzun: 72, eglence: 72, huzur: 76, macera: 80, sinematik: 80, konusma: 64 };
 const SES_HARF_OTO = 72;
 // Videonun ilk 0,6 ve son 0,9 saniyesi sessizdir; o cümlelere bu kadar az harf sığar.
 const SES_UC_PAYI = 8;
@@ -4907,8 +4874,7 @@ export default {
     const onarim = await onarimIstegi(request, env, { guncellemeIsle, tgCall });
     if (onarim) return onarim;
     if (reqUrl.pathname === "/kuyruk_api" || reqUrl.pathname === "/kuyruk_api/done") {
-      const key = request.headers.get("x-mert-key") || "";
-      if (!env.RUNPOD_API_KEY || key !== env.RUNPOD_API_KEY) {
+      if (!podMu(env, request)) {
         return new Response(JSON.stringify({ ok: false, error: "unauthorized" }), {
           status: 401,
           headers: { "Content-Type": "application/json" },
@@ -4924,7 +4890,7 @@ export default {
         if (!queue) return Response.json({ ok: false, error: "kuyruk okunamadi" }, { status: 503 });
         const [bosta_sn, mod] = await Promise.all([bostaSn(env, kvGet), yayinModu(env)]);
         // Yarım emoji (metin sınırında kesilen) podda UTF-8'e çevrilemez: video üretilip yayında düşerdi.
-        return new Response(JSON.stringify({ ok: true, yt_upload_mode: mod, bosta_sn, queue }, tamHarfli), {
+        return new Response(JSON.stringify({ ok: true, yt_upload_mode: mod, bosta_sn, yt_jeton: podunJetonu(env, request), queue }, tamHarfli), {
           status: 200,
           headers: { "Content-Type": "application/json" },
         });
@@ -4940,8 +4906,8 @@ export default {
       return new Response(JSON.stringify({ ok: false, error: "method_not_allowed" }), { status: 405 });
     }
     if (request.method === "GET" && reqUrl.pathname === "/saglik") {
-      const [koruma, dogrulandi, yayin_modu, hazir, runpod, yazar, ortak, koc] = await Promise.all([kvGet(env, "webhook_koruma", "kurulmadi"), kvGet(env, "webhook_dogrulandi"), yayinModu(env), hazirOku(env), kvGet(env, "runpod_yol", ""), kvGet(env, "yazar_gun", ""), ortakCalisiyor(env), kvGet(env, "koc", null, "json")]);
-      return Response.json({ ok: true, webhook_koruma: koruma, telegram_anahtarla_ulasti: Boolean(dogrulandi), yayin_modu, runpod, yazar, ortak, koc: kocDurumu(koc), hazir_senaryo: hazir.liste.length, hazir_puan: hazir.liste.map((x) => x.puan ?? null), hazirlik: `${hazir.gun} ${hazir.deneme}. deneme: ${hazir.son}` });
+      const [koruma, dogrulandi, yayin_modu, hazir, runpod, yazar, ortak, koc, nobet] = await Promise.all([kvGet(env, "webhook_koruma", "kurulmadi"), kvGet(env, "webhook_dogrulandi"), yayinModu(env), hazirOku(env), kvGet(env, "runpod_yol", ""), kvGet(env, "yazar_gun", ""), ortakCalisiyor(env), kvGet(env, "koc", null, "json"), kvGet(env, "nobetci", null, "json")]);
+      return Response.json({ ok: true, webhook_koruma: koruma, telegram_anahtarla_ulasti: Boolean(dogrulandi), yayin_modu, runpod, yazar, ortak, koc: kocDurumu(koc), nobet: nobet ? new Date(nobet.ts).toISOString() : "", hazir_senaryo: hazir.liste.length, hazir_puan: hazir.liste.map((x) => x.puan ?? null), hazirlik: `${hazir.gun} ${hazir.deneme}. deneme: ${hazir.son}` });
     }
     if (request.method !== "POST") {
       return new Response("Mert Engine Telegram Worker OK", { status: 200 });
