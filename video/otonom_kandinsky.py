@@ -131,10 +131,10 @@ def sirttan(sahneler: list[str]) -> set[str]:
 
     farkli = list(dict.fromkeys(sahneler))
     kahraman, bas, ozel, _, _ = h.sahneleri_ayir(farkli)
-    ad = k._ad(kahraman) if kahraman else ""
+    adlar = k.adlari(kahraman) if kahraman else []
     return {s for s, o, ikinci in zip(farkli, ozel, h.ikinci_ayir(farkli)[1])
             if kahraman and not _DONER.search(o) and not k.yalniz_ikinci(bas, o, ikinci)
-            and ("seen from behind" in k.kadraj(k.tek_olcek(o, bas), bas) or any(k.KAMERA.search(c) and kapak._arkadan(c, ad) for c in k._cumleler(o)))}
+            and ("seen from behind" in k.kadraj(k.tek_olcek(o, bas), bas) or any(k.KAMERA.search(c) and kapak._arkadan(c, adlar) for c in k._cumleler(o)))}
 
 
 def uydurulan_yuzler(yuzler: list, parca_sn: float, arkadan: list[bool]) -> list[int]:

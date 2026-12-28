@@ -11,7 +11,7 @@ from __future__ import annotations
 import os
 import re
 
-from otonom_kareler import (AYRINTI, BASKA_YER, IKINCI, NESNE, _ad, _dunya, _gecer, _kadraj_no, bakilan_ikinci, cikani_yaz, ikinci_ayir, nesne_ayir, tek_olcek, yalniz_ikinci,
+from otonom_kareler import (AYRINTI, BASKA_YER, IKINCI, NESNE, adlari, _dunya, _gecer, _kadraj_no, bakilan_ikinci, cikani_yaz, ikinci_ayir, nesne_ayir, tek_olcek, yalniz_ikinci,
                             yana_donuk_yer, yerlere_ayir)
 
 NEGATIF = "慢动作，慢镜头，升格镜头，动作迟缓，slow motion"
@@ -212,7 +212,7 @@ def _ozne(kahraman: str) -> re.Pattern:
     kahraman = re.sub(r"\s+(?:about |nearly )?(?:\d[\d.,]*|an?|one|two|three|half a)[ -](?:met(?:er|re)s?|centimet(?:er|re)s?|cm|m|feet|foot|inch(?:es)?|hand)\b[^,.]*", ",", kahraman, count=1)     # "turtle one metre long"
     bas = re.split(r",|\b(?:with|in|of|wearing|holding|and)\b", kahraman)[0]      # "A young android woman" sahnede "The android" da olur
     turler = [m[0] for m in re.finditer(rf"{_INSAN.pattern}|\b(?:android|robot|cyborg|humanoid|creature|alien)\b", bas, re.I)]
-    adlar = "|".join(re.escape(x) for x in (_ad(kahraman), "" if ilk.lower() in ("a", "an", "the") else ilk, *turler) if x) or "-"
+    adlar = "|".join(re.escape(x) for x in (*adlari(kahraman), "" if ilk.lower() in ("a", "an", "the") else ilk, *turler) if x) or "-"
     insan = _INSAN.search(bas) or re.search(r"\b(?:He|She|His|Her)\b", kahraman)     # insan kahramanda "it" bir eşyadır
     return re.compile(rf"(?:He|She|They{'' if insan else '|It'})\b|(?:His|Her|Their{'' if insan else '|Its'}) [\w-]+|(?:The |An? )?(?:[\w-]+ ){{0,3}}?(?:{adlar}|man|woman|boy|girl)\b(?!['’-])", re.I)
 

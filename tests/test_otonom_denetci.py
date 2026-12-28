@@ -190,6 +190,23 @@ def test_giydirilen_montun_altinda_kalan_sorulmaz(olay, sorulmaz, sorulur):
     assert not [x for x in sorulmaz if x in sorular] and not [x for x in sorulur if x not in sorular]
 
 
+@pytest.mark.parametrize("tarif, tur, sorulan", [
+    ("The captain, an old grey cat with one eye, wearing a blue jacket.", "cat", "a cat"), ("the innkeeper, a badger with a green vest.", "badger", "a badger"),
+    ("the old teacher, a slow tortoise with round glasses.", "tortoise", "a tortoise"), ("The tailor, a robot with thin silver fingers.", "robot", "a robot"), ("A young wizard, a frog in a purple hat.", "frog", "a frog"),
+    ("A fluffy yellow chick.", "chick", "a chick"), ("A white pony with a long mane.", "pony", "a pony"),
+    ("the old caretaker, a tall man of seventy with a grey moustache.", "", ""), ("The young man, a wolf at heart, in a grey coat.", "", ""), ("The rider, a dragon hunter in his forties.", "", "")])
+def test_isiyle_anilan_hayvan_insan_sayilmaz(tarif, tur, sorulan):
+    """"The captain, an old grey cat" insan sayılıyordu: iki el, iki ayak ve "tek kişi" soruluyor, her kare boşuna eleniyordu."""
+    sorular = [s for t, s, _ in d.ana_sorulari(f"{tarif} {DUNYA}.")]
+    assert d._tur(tarif) == tur and d._insan(tarif) == (0 if tur else 1)
+    assert (f"Is the main character in this image {sorulan}?" in sorular) == bool(tur) and ("Is there exactly one person in this image?" in sorular) != bool(tur)
+
+
+@pytest.mark.parametrize("isi", ["bird watcher", "luthier", "piano tuner", "chimney sweep", "stonemason", "cartographer", "gondolier", "bell ringer", "kite maker", "outlaw", "drifter"])
+def test_seyrek_meslek_insan_sayilir(isi):
+    assert d._insan(f"A {isi} with white hair, wearing a khaki vest.") == 1
+
+
 def test_tek_goz_sahnelerde_iki_goz_diye_sorulur():
     """Ana görselde tek olan göz sahnede ikilenince soran yoktu; yandan görünen doğru kareye "exactly one eye" 0,36 verdi."""
     bas = f"A small tin robot with one round blue glass eye and a red scarf. {DUNYA}."

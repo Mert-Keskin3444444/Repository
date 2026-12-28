@@ -79,7 +79,7 @@ _IKILI = re.compile(r"(?:guinea|sea|prairie|red|flying|bearded|komodo|mountain|h
                     r"stone|wooden|clay|skelet\w+|ghost\w*)$")
 _YARATIK = "dragon unicorn griffin gryphon phoenix pegasus centaur minotaur golem yeti troll goblin fairy mermaid robot android snowman scarecrow turtle tortoise frog " \
            "octopus whale dolphin shark fish seahorse crab snail bee beetle butterfly dragonfly ant spider dinosaur elephant monkey gorilla giraffe zebra kangaroo " \
-           "koala panda crocodile lizard snake pig boar"
+           "koala panda crocodile lizard snake pig boar toad seal walrus lobster bumblebee ladybug moth rhino rhinoceros hippo hippopotamus chimpanzee orangutan lemur sloth piglet mole bat"
 _TURLER = set(f"{_YARATIK} {' '.join(adlar for *_, adlar in k.HAYVANLAR)}".split())
 # Kişinin üstündeki eşya: tarifte "a single" ile yazılan ikiye katlanıyor (tek tüy iki kulakta birer tüy oldu), tek örgü koşarken ikileniyor
 # ("tek"); kahramanın çantası ikinci kişinin omzuna, tüyü ara plandaki kristale geçiyor ("sizma")
@@ -261,7 +261,9 @@ _YANINDA = re.compile(rf"\b(?:and|with|holding|carrying|hugging|beside)\s+(?:his
 # metninde "a tracker" ya da "the brewer" başka bir şey olabilir
 _YASI_BELLI = re.compile(r"\bin (?:his|her|their) (?:(?:early|mid|late|middle)(?:\s+to\s+late)?[\s-]+)?(?:teens|(?:twen|thir|for|fif|six|seven|eigh|nine)ties|[1-9]0s)\b", re.I)
 _KENDI_ISI = _adlar("rider bellhop editor dj fencer whaler harpooner carrier streamer vlogger influencer scout restorer calligrapher tanner miller brewer confectioner stranger "
-                    "neighbor neighbour pastor kickboxer judoka karateka breakdancer freediver driller tracker valet toddler")
+                    "neighbor neighbour pastor kickboxer judoka karateka breakdancer freediver driller tracker valet toddler watcher maker master tuner ringer bearer sweep mason goatherd "
+                    "hatter perfumer vintner cartographer bookbinder stationmaster forester luthier charioteer gondolier croupier bellboy dockworker crabber distiller chocolatier huntress "
+                    "outlaw gunslinger guerrilla scribe tinkerer ragpicker scavenger drifter loner exile")
 
 
 def _insan(tarif: str) -> int:
@@ -389,7 +391,7 @@ def _tur(bas: str) -> str:
     *once, ad = re.findall(r"\w+", k._ad_obegi(bas).lower()) or [""]
     if k.COGUL.match(bas) or not (ad in _TURLER or ad in k.YAVRU and once and once[-1] in _TURLER):
         return ""
-    return f"{once[-1]} {ad}" if once and (ad in k.YAVRU or _IKILI.match(once[-1])) else ad
+    return f"{once[-1]} {ad}" if once and (ad in k.YAVRU and once[-1] in _TURLER or _IKILI.match(once[-1])) else ad
 
 
 def _ikiz_sorulari(bas: str, ozel: str, ikinci: str = "") -> list[tuple[str, str | int, bool]]:
@@ -778,7 +780,7 @@ def _yalniz_yonu(bas: str, ozel: str, ikinci: str) -> bool:
     Tek yüzlü doğru kareye "tam iki kişi" sorulunca kare geri çevrilir, yakın plana ikinci bir yüz sığdırılan kare seçilirdi."""
     if not ikinci or k._kadraj_no(ozel, bas) != k.YAKIN_YUZ or re.search(r"\b(?:both|two|together|each other|one another|faces)\b", ozel, re.I):
         return False
-    adi = re.escape(k._ad(ikinci))
+    adi = f"(?:{'|'.join(map(re.escape, k.adlari(ikinci)))})"
     anan = [c for c in k._cumleler(ozel) if re.search(rf"\b{adi}\b", c, re.I)]
     yonu = re.compile(rf"\b(?:towards?|at|past|from|after|behind|beside|near|for)\s+(?:the|her|his|its|their|an?)\s+(?:[\w-]+\s+){{0,3}}?{adi}\b", re.I)
     return bool(anan) and not any(re.search(rf"\b{adi}\b", yonu.sub(" ", c), re.I) for c in anan)
@@ -794,7 +796,7 @@ def sahne_sorulari(bas: str, ozel: str, ikinci: str = "", nesne: str = "") -> li
         eylem = k._ustu(eylem) or eylem
     s = [("eylem", EYLEM.format(_GORUNMEZ_IS.sub("", eylem).replace('"', "'")), True)] if eylem else []
     if k._kadraj_no(ozel, bas) == k.AYRINTI:
-        kahramanin = re.match(rf"(?:\w+,?\s+)?(?:he|she|they|it|the\s+(?:[\w-]+\s+)?{re.escape(k._ad(bas))})\b", eylem, re.I)
+        kahramanin = re.match(rf"(?:\w+,?\s+)?(?:he|she|they|it|the\s+(?:[\w-]+\s+)?(?:{'|'.join(map(re.escape, k.adlari(bas)))}))\b", eylem, re.I)
         return ([] if kahramanin else s) + _nesne_sorulari(ozel, nesne, True) + _sizma_sorulari(bas, ozel, "", True)
     sayi, ek = _insan(bas), _insan(ikinci) if ikinci else 0
     if uzakta := _yalniz_yonu(bas, ozel, ikinci):

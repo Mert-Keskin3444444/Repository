@@ -2050,6 +2050,24 @@ def test_sapkasini_atanin_klip_metninde_sapkasi_giyili_yazmaz():
     assert "wearing a straw hat" in yurur and "wearing a straw hat" not in atar and "blue checkered shirt" in atar and "throws his straw hat" in atar
 
 
+@pytest.mark.parametrize("tarif, tur", [
+    ("The captain, an old grey cat with one eye.", "cat"), ("A fluffy yellow chick.", "chick"), ("A newborn calf with a pink nose.", "newborn calf"), ("A brown wolf cub.", "wolf cub"),
+    ("A baby elephant calf.", ""), ("A small seal pup.", ""), ("The young man, a wolf at heart.", "")])
+def test_gercek_beden_isiyle_anilan_ve_yavru(tarif, tur):
+    beden = k.gercek_beden(tarif)
+    assert (f"A real living {tur} photographed" in beden) if tur else not beden
+
+
+def test_isiyle_anilan_hayvan_sahnede_isiyle_taninir():
+    import otonom_kapak as kapak
+
+    bas = "The captain, an old grey cat with one eye, wearing a blue jacket. The captain has a torn left ear. A foggy harbor at dawn."
+    ozne = otonom_hareket._ozne(bas)
+    assert k.adlari(bas) == ["cat", "captain"] and all(ozne.match(x) for x in ("The captain jumps down.", "The old cat yawns.")) and not ozne.match("The bell rings.")
+    assert kapak._arkadan("The camera follows from behind the captain.", k.adlari(bas)) and not kapak._arkadan("Seen from behind the glass.", k.adlari(bas))
+    assert k._ad(bas) == "cat" and "captain" in k._ozel_ad(bas) and k._dunya(k._cumleler(bas)) == ["A foggy harbor at dawn."]
+
+
 def test_tabela_resmi_cizilen_metinde(tmp_path, monkeypatch):
     cizimler = _yan_cizim(monkeypatch)
     k.kareleri_uret([re.sub(r"(?<=\. )(?=[A-Z])", "A red neon pharmacy sign glows above. ", x, count=1) for x in YAN_SAHNELER], 16, 32, 42, 1, str(tmp_path), "cpu")

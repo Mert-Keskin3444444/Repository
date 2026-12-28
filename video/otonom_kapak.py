@@ -78,10 +78,10 @@ _ARDINDAN = re.compile(r"\bfrom (?:directly |right |just )?behind\b(?: (the|an?|
 _ISIK = re.compile(r"\b(?:back)?(?:lit|light\w*|glow\w*|shin\w+|sun\w*|moon\w*|illuminat\w+|silhouett\w+)\s+$", re.I)
 
 
-def _arkadan(cumle: str, ad: str) -> bool:
+def _arkadan(cumle: str, adlar: list[str]) -> bool:
     """Kamera kahramanın arkasında mı? "lit from behind" ışıktır, "from behind the glass" camın ardından önden çekimdir."""
     return bool(_ARKADAN.search(cumle)) or any(
-        not _ISIK.search(cumle[:m.start()]) and (not m[1] or bool(ad) and m[1].lower() == "the" and ad.lower() in m[2].lower())
+        not _ISIK.search(cumle[:m.start()]) and (not m[1] or m[1].lower() == "the" and any(ad in m[2].lower() for ad in adlar))
         for m in _ARDINDAN.finditer(cumle))
 
 
@@ -118,11 +118,11 @@ def cekim_puani(promptlar: list[str]) -> list[float]:
 
     farkli = list(dict.fromkeys(promptlar))         # bir sahne iki parçaya yayılabilir
     _, bas, ozel, _, _ = ok.yerlere_ayir(farkli)
-    ad = ok._ad(bas) if bas else ""
+    adlar = ok.adlari(bas) if bas else []
     olcek = {None: .4, 0: 0.0, ok.AYRINTI: 0.0, 2: .8, 3: 1.0, ok.TAM_BOY: .6}        # KADRAJLAR: omuz üstü, ayrıntı, bel üstü, yakın, tam boy, geniş
 
     def puan(o: str) -> float:
-        if any(ok.KAMERA.search(c) and _arkadan(c, ad) for c in ok._cumleler(o)):
+        if any(ok.KAMERA.search(c) and _arkadan(c, adlar) for c in ok._cumleler(o)):
             return 0.0
         return olcek.get(ok._kadraj_no(ok.tek_olcek(o, bas), bas), .3) * (.75 if re.search(r"\bprofile\b", o, re.I) else 1)
     sonuc = dict(zip(farkli, map(puan, ozel)))

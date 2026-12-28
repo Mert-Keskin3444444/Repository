@@ -137,10 +137,11 @@ _TUTULAN_YOK = re.compile(rf"\s+(?:(?:up|down|out)\s+)?(?:(?:its|his|her|their)\
 YAVRU = {"cub", "pup", "chick", "calf", "kit", "kid", "duckling", "owlet", "eaglet", "hatchling"}
 HAYVANLAR = (
     ("feathers", "", "eagle hawk falcon owl raven crow parrot swan pigeon dove sparrow seagull gull crane heron stork penguin robin "
-     "vulture magpie rooster hen duck goose peacock hummingbird"),
+     "vulture magpie rooster hen duck goose peacock hummingbird finch canary macaw toucan pelican flamingo chicken chick duckling ostrich kingfisher woodpecker nightingale"),
     ("fur", ", standing on all fours", "wolf fox dog puppy cat kitten lion lioness tiger tigress bear horse stallion mare foal deer stag "
      "doe fawn rabbit hare mouse rat squirrel hedgehog leopard panther cheetah lynx badger otter raccoon goat sheep ram lamb cow bull "
-     "bison camel donkey hyena jackal coyote husky moose elk"),
+     "bison camel donkey hyena jackal coyote husky moose elk pony mule llama alpaca buffalo reindeer antelope gazelle calf hamster gerbil chipmunk weasel ferret skunk "
+     "beaver poodle terrier corgi"),
     # Duruşu yazılmaz: "low horizontal body on four clawed legs" sahneye ikinci, küçük bir ejderha çizdirdi
     ("scales", "", "dragon lizard crocodile alligator gecko iguana chameleon"),
     ("leathery skin under a hard shell", "", "turtle tortoise"),
@@ -824,12 +825,34 @@ def _virgulsuz(tarif: str) -> str:
     return tarif
 
 
+# "The captain, an old grey cat with one eye": işiyle anılan hayvan insan sayılıyordu; denetçi iki eldeki parmağı, "tek kişi"yi soruyor, metin hayvanın
+# gerçek bedenini istemiyordu. "The young man, a wolf at heart" insandır.
+_ISIYLE = re.compile(r"^(?:an?|the)\s+(?:(?!(?:and|with|in|of)\b)[\w'’-]+\s+){0,3}?([\w'’-]+),\s+(?=an?\s)", re.I)
+_YARATIKLAR = set("dragon unicorn griffin gryphon phoenix pegasus golem yeti robot android droid automaton snowman scarecrow frog toad octopus whale dolphin shark fish seahorse seal walrus "
+                  "crab lobster snail bee bumblebee beetle ladybug butterfly moth dragonfly ant spider snake dinosaur elephant rhino rhinoceros hippo hippopotamus monkey gorilla chimpanzee "
+                  "orangutan lemur sloth giraffe zebra kangaroo koala panda pig piglet boar mole bat".split())
+
+
+def _isiyle_anilan(ilk: str) -> tuple[str, str]:
+    """("captain", "an old grey cat with one eye") ya da ("", "")."""
+    if (m := _ISIYLE.match(ilk)) and (isi := m[1].lower()) not in _HAYVAN_ADI | YAVRU | _YARATIKLAR | {"man", "woman", "boy", "girl", "child", "kid"}:
+        if _ad(ilk[m.end():]) in _HAYVAN_ADI | _YARATIKLAR:
+            return isi, ilk[m.end():]
+    return "", ""
+
+
+def adlari(tarif: str) -> list[str]:
+    """Tarif edilenin türü ya da mesleği, işiyle anılıyorsa işi de: "The captain, an old grey cat" -> ["cat", "captain"]."""
+    return [x for x in (_ad(tarif), _isiyle_anilan((_cumleler(tarif) or [""])[0])[0]) if x]
+
+
 def _ad_obegi(kahraman: str) -> str:
     """Tarifin ilk cümlesinde kahramanın ne olduğunu söyleyen baş kısım: "A small copper robot made of ..." -> "A small copper robot". Ölçü
     ad değildir: "a grey wolf one metre tall at the shoulder" kurttur."""
     ilk = re.sub(r"^((?:an?|the)\b)?[\s,]+", r"\1 ", OLCU.sub(" ", (_cumleler(kahraman) or [""])[0]), flags=re.I).strip()
     # "Selin is a young android ...", "Pıt, a small copper robot ...": ne olduğu özel addan sonra yazar
     ilk = re.sub(r"^(?!(?:An?|The)\b)[A-ZÇĞİÖŞÜ][\w'’-]*(?:\s+[A-ZÇĞİÖŞÜ][\w'’-]*){0,3}(?:\s+is\s+|(?:\s*\(\d+\))?,\s+(?:(?:aged\s+)?\d+(?:\s+years\s+old)?,\s+)?)(?=an?\s)", "", ilk)
+    ilk = _isiyle_anilan(ilk)[1] or ilk
     ilk = re.sub(r"^(?:an?|the)\s+(?:[\w-]+\s+)?(?:pair|couple|trio|group|family|pack)\s+of\s+", "", ilk, flags=re.I)
     ilk = _virgulsuz(ilk)
     bas = re.match(r"\s*(?:(?:an?|the|one|two|three)\s+)?[\w-]+", ilk, re.I)
@@ -880,7 +903,7 @@ def _ozel_ad(kahraman: str) -> set[str]:
     """Tarifin ilk cümlesindeki özel adlar; en baştaki sözcük yalnız ad gibi kullanıldıysa ("Selin is a ...", "Selin, a ...")."""
     ilk = (_cumleler(kahraman) or [""])[0]
     bastaki = re.match(r"(?!(?:He|She|It|They|This|There|A|An|The)\b)([A-ZÇĞİÖŞÜ]\w+)(?=,\s+(?:an?|the|who)\b|\s+(?:is|has|wears|stands)\b|['’]s\b)", ilk)
-    return {w.lower() for w in re.findall(r"(?<=\s)[A-ZÇĞİÖŞÜ]\w+", ilk)} | ({bastaki[1].lower()} if bastaki else set())
+    return {w.lower() for w in re.findall(r"(?<=\s)[A-ZÇĞİÖŞÜ]\w+", ilk)} | ({bastaki[1].lower()} if bastaki else set()) | {_isiyle_anilan(ilk)[0]} - {""}
 
 
 _HAL_SOZU = set("tiny small lone lonely tired exhausted weary wounded injured frightened scared determined curious brave".split())
@@ -924,7 +947,7 @@ def alcak_olay(kahraman: str, ozel: str) -> str:
 
 # "The robin rises into the air": portresinde duran kuş havada da kanatları kapalı, asılı gibi çizildi. Tarifteki "wings folded against its body" de
 # (senaryoda ejderhaya ve kartala yazılıyor) uçan karede kalıyordu (27 Aralık).
-_KANATLI = re.compile(rf"\b({'|'.join(sorted(set(HAYVANLAR[0][2].split()) - {'penguin', 'rooster', 'hen', 'peacock'}))}|bird|finch|swallow|wren|canary|nightingale|"
+_KANATLI = re.compile(rf"\b({'|'.join(sorted(set(HAYVANLAR[0][2].split()) - {'penguin', 'rooster', 'hen', 'peacock', 'chicken', 'chick', 'duckling', 'ostrich'}))}|bird|finch|swallow|wren|canary|nightingale|"
                       r"kingfisher|jay|bat|dragon|phoenix|griffin|pegasus)(?:\s+(?:hatchling|fledgling|chick|mother|father|king|queen|guardian|spirit))?$", re.I)
 _UCUS = (r"(?:fl(?:y|ies|ying)|soar(?:s|ing)?|glid(?:es?|ing)|hover(?:s|ing)?|swoop(?:s|ing)?|circl(?:es?|ing)\s+(?:\w+\s+)?(?:above|over|overhead|high|in the (?:air|sky))|"
          r"(?:beats?|beating|flaps?|flapping)\s+(?:its|his|her|both)\s+(?:\w+\s+)?wings|(?:takes?|taking)\s+(?:off|flight|wing|to the (?:air|sky))|lifts?\s+off|"
@@ -943,8 +966,8 @@ def ucan_kus(bas: str, ozel: str, ikinci: str = "") -> str:
         if COGUL.match(tarif) or not (tur := _KANATLI.search(_ad_obegi(tarif)) or _KANATLI.search(_ad_obegi(re.sub(r"^the\s[^,]+,\s+(?=an?\s)", "", tarif)))):
             continue
         adlar = "|".join(re.escape(x) for x in {_ad(tarif), tur[1].lower(), *_ozel_ad(tarif)} if x)
-        if re.search(rf"\b(?:{adlar})\s+(?:\w+ly\s+)?{_UCUS}", olay, re.I) or tarif == bas and _ozne_isi(bas, _UCUS, olay):
-            return _ad(tarif)
+        if (m := re.search(rf"\b({adlar})\s+(?:\w+ly\s+)?{_UCUS}", olay, re.I)) or tarif == bas and _ozne_isi(bas, _UCUS, olay):
+            return m[1].lower() if tarif != bas and m[1].lower() in adlari(tarif) else _ad(tarif)
     return ""
 
 
@@ -997,7 +1020,7 @@ def gercek_beden(kahraman: str, son: str = "", yakin: bool = False, tutar: bool 
                                       kahraman, re.I):
         return ""
     tur = ad = _ad(kahraman)
-    if ad in YAVRU and (m := re.search(rf"(\w+)\s+{ad}\b", kahraman, re.I)):       # "tiger cub"
+    if ad in YAVRU and (m := re.search(rf"(\w+)\s+{ad}\b", kahraman, re.I)) and (m[1].lower() in _HAYVAN_ADI | _YARATIKLAR or ad not in _HAYVAN_ADI):       # "tiger cub"
         tur = m[1].lower()
         ad = f"{tur} {ad}"
     elif m := re.search(r"\b(?:hatchling|newborn|infant|baby)\b(?!-)", _ad_obegi(kahraman), re.I):
