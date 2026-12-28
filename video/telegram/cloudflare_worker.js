@@ -634,7 +634,7 @@ const kodIzi = () => {
   if (kodIziHafiza) return kodIziHafiza;
   const kurallar = [
     paketDogrula, hikayeIstegi, goruntuIstegi, YONETMEN, SENARIST, KONU_OLCUSU, JSON.stringify(TARZLAR), hikayeDogrula, tutarlilikDenetimi, goruntuyuDuzelt, siralayan, listesiz, SAHIPLI, GOSTERI, JSON.stringify(COZUM), IC_MEKAN, KISA_AD, FIILLI, EDATLI, sozleriDuzelt, sesKusurlari, BEYLIK_ACILIS, BEYLIK_BASLIK, DOLGU_SOZ, aslindasiz, acilisSec, anlatimKusurlari, baslikKusuru, finaliSoyler, ornekHikaye,
-    sahnePromptu, yerleriKur, baskaYerinEsyasi, DEMIRBAS, BITISIK, ADSIZ_SEY, oradaGecen, yerSozleri, YERI_SOYLEMEYEN, anaMekan, boyaCevir, ejderhaBedeni, biyiksiz, insanBedenli, giysisiz, adsiz, TARIF_HAREKETI, belsiz, BOYAYAN, anilmayanHayvan, anilmayanYakin, JSON.stringify(YAKIN_ADLARI.map(String)), anaYeriAnan, gecenYapi, ayCumlesi, AYSIZ, YAPI, YAPI_ESI, YAPI_DEGIL, merdivenYeri, DURAGAN, gercekHiz, HIZ_SOZU, OZNESIZ_YUKLEM, tarifKisalt, araPlanlari, cevreHareketi, CEVRE_CARPAN, tamlikEkle, yanKisiVar, cinsiyetiAc, sifatBirlestir, ikinciKisi, cekimPlani, anaNesne, ASILI_AD, HAVADA_KONU, tekVakit, sudaMi, suYeri, SUDA, SUYA, EYLEM, EYLEMSIZ_AD, HAYVAN, hayvanMi, hayvanYapar, ISLAK_GOVDE,
+    sahnePromptu, yerleriKur, baskaYerinEsyasi, DEMIRBAS, BITISIK, ADSIZ_SEY, oradaGecen, yerSozleri, YERI_SOYLEMEYEN, anaMekan, boyaCevir, ejderhaBedeni, biyiksiz, insanBedenli, giysisiz, adsiz, TARIF_HAREKETI, belsiz, BOYAYAN, anilmayanHayvan, anilmayanYakin, JSON.stringify(YAKIN_ADLARI.map(String)), anaYeriAnan, gecenYapi, ayCumlesi, AYSIZ, YAPI, YAPI_ESI, YAPI_DEGIL, merdivenYeri, DURAGAN, gercekHiz, HIZ_SOZU, OZNESIZ_YUKLEM, tarifKisalt, araPlanlari, cevreHareketi, CEVRE_CARPAN, tamlikEkle, yanKisiVar, cinsiyetiAc, sifatBirlestir, ikinciKisi, cekimPlani, anaNesne, ASILI_AD, HAVADA_KONU, tekVakit, sudaMi, suYeri, SUDA, SUYA, EYLEM, EYLEMSIZ_AD, HAYVAN, hayvanMi, hayvanYapar, KUS_DOKUNUS, ISLAK_GOVDE,
     ifadesiz, kahramanOzne, kahramanOne, renkleriAdla, RENK_MALZEME, kamerayaBakis, ONDEN_KAMERA, YEDEK_KAMERA, yakinEkle, yaninZamiri, yanAdi, araEsasi, duygusuz, yonDuzelt, hedefinYani, YANI, HEDEFE, HEDEF_SONU, yineler, kapakYazisi, DUYGU, DUYGU_SIFAT, BOS_YUZ, DUYGULU_BAS, cekimiNetle, KAMERA_YORUMU, giysiDuzelt, sigdir, tarifiKisa, zamiri,
     ...KONUSMA_KURALLARI,
   ].join("");
@@ -1290,6 +1290,8 @@ const EL_ISI = /\b(?:plac(?:es|ing)|hand(?:s|ing)|giv(?:es|ing)|hold(?:s|ing) ou
 // "Pulls the wire with its beak" yakın planda dokuz karenin dokuzunda teli tutan bir el çizdirdi; tam boyda çizdirmiyor.
 const TUTMA = /\b(?:pull|tug|drag|hold|grip|carr(?:y|ie)|clutch|grab|snatch|lift|haul|clasp|clamp)(?:s|es|ing)?\b/gi;
 const hayvanaElIsi = (sahne) => hayvanYapar(sahne, EL_ISI);
+// Kuş birine ya da bir şeye "dokununca" ve "destek olunca" göğsünden üçüncü bir kol çıktı (28 Aralık); gagası ya da ayağı yazılınca çıkmıyor.
+const KUS_DOKUNUS = /(?<!\b(?:claws|talons|feet|toes|beak|wings?|tips?|feathers)\s+)\b(?:touch(?:es|ing)|stead(?:ies|ying))\s+(?:the|an?|him|her|his|its|it)\b(?![^.;]*\bwith (?:its|the|his|her|one)\s+(?:\w+\s+){0,2}(?:beak|bill|talons?|claws?|feet|foot|head)\b)/gi;
 const hayvanYapar = (sahne, isler) =>
   cumlele(sahne).some((c) =>
     [...c.matchAll(isler)].some((m) => {
@@ -1516,10 +1518,10 @@ function yakinEkle(promptlar, hayvan) {
   return promptlar.map((x, i) => (i === at ? x.replace(/\b(?:waist-?up medium|medium waist-?up|waist-?up|medium)\s+((?:handheld|tracking|steadicam|dolly)\s+)?(?:[\w-]+\s+)?shot\b/gi, (m, akan) => `${/^[A-Z]/.test(m) ? "C" : "c"}lose-up ${akan || ""}shot`) : x));
 }
 const YEDEK_KAMERA = [
-  "An over-the-shoulder shot follows the action from close behind, focus on what lies ahead",
+  "A tracking shot from a three-quarter front angle keeps pace with the action, the subject in sharp focus",
   "A close-up shot pushes in on the action, shallow depth of field",
   "A waist-up medium shot moves alongside the action at chest height, the subject in sharp focus",
-  "A medium profile shot drifts with the action, the background softly blurred",
+  "An over-the-shoulder shot follows the action from close behind, focus on what lies ahead",
 ];
 // Kameraya koşan arkadan çekilmez. Bel üstü kadraj koşan bacakları karenin dışında bırakır; deneme videosunda boydan çekim gerçek koştu.
 const ONDEN_KAMERA = "A full-body tracking shot moves back in front of the action at the same speed, eye-level";
@@ -2005,7 +2007,7 @@ function paketDogrula(ham0, sahneSayisi, secilenStil, konu = "") {
   if (hayvan) {
     if (/\byears?[- ]old\b/i.test(karakter)) kusurlar.push("hayvana insan yaşı yazılmış");
     if (insanBedenli(karakter, stil, konu)) kusurlar.push("hayvanda insan bedeni, zırhı veya giysisi");
-    bak(hayvanaElIsi, "hayvana el işi yaptırılmış (konmak, kanadını kapatmak, başını eğmek gibi kendi hareketi olsun)");
+    bak((x) => hayvanaElIsi(x) || (KUS.test(tarifBasi(karakter)) && hayvanYapar(x, KUS_DOKUNUS)), "hayvana el işi yaptırılmış (konmak, kanadını kapatmak, başını eğmek gibi kendi hareketi olsun, kuş işini gagasıyla ya da ayaklarıyla yapsın)");
     // İkinci kişinin eli kendi elidir: onun anıldığı cümle sayılmaz.
     const uzuvlu = (x) => cumlele(x).find((c) => INSAN_UZVU.test(c) && !(ikinci && (ikinci.geciyor(c) || KISI.test(c))))?.match(INSAN_UZVU);
     const uzvu = karakter.match(INSAN_UZVU);
@@ -2255,12 +2257,13 @@ async function kapakYaz(env, konu, paket, butce, iz, kurgu) {
 }
 
 // "Her çekim farklı olsun" yetmedi: fener videosunda altı sahnenin altısı da tam boy ve ortada çıktı. Ölçekler sahne sahne verilir.
-// Koşan kahramanda bel üstü istense de kare tam boya yakın çıkıyor (gerçek görüntü modeliyle denendi): açılış omuz üstünden takip.
+// Koşan kahramanda bel üstü istense de kare tam boya yakın çıkıyor (gerçek görüntü modeliyle denendi): açılış takip çekimidir. Omuz üstünden
+// açılışta dört filmin dördünde kahramanın yüzü hiç görünmedi, önden üç çeyrekte hepsinde göründü (28 Aralık): izleyici önce kişiyi görür.
 // Bütün sahneler göz hizasından istenince altı sahnenin arka planı aynı çıkıyordu. Geniş çekim yukarıdan: beş denemenin beşinde yer gerçekten yukarıdan
 // çizildi; "low angle" ise hiçbirinde bir şey değiştirmedi (27 Aralık).
-const CEKIMLER = ["over-the-shoulder tracking shot", "close-up of the face", "waist-up medium shot", "high-angle wide full-body shot", "medium profile shot", "close-up of the work being done"];
+const CEKIMLER = ["three-quarter front tracking shot showing the whole face", "close-up of the face", "waist-up medium shot", "high-angle wide full-body shot", "over-the-shoulder shot", "close-up of the work being done"];
 const cekimPlani = (n) =>
-  `Çekim ölçekleri sırayla: ${Array.from({ length: n }, (_, i) => `${i + 1}) ${CEKIMLER[i % CEKIMLER.length]}`).join(", ")}; yüzü olmayan kahramanda yüz yerine en önemli ayrıntı; hikâye gerektirirse yerlerini değiştir ama aynı ölçek art arda gelmesin. Tam boy veya geniş çekim en çok ${genisSinir(n)} sahnede olsun, gerisi bel üstü ya da daha yakın: uzakta kalan yüzün gözleri boş çizilir. Bel üstü ve medium çekimi kollar ve gövdeyle yapılan işe ver (halat çekmek, kapı itmek); koşan veya yürüyen kahramanda over-the-shoulder ya da wide yaz. Yüz yakınında ayakları ve bastığı yeri anlatma.`;
+  `Çekim ölçekleri sırayla: ${Array.from({ length: n }, (_, i) => `${i + 1}) ${CEKIMLER[i % CEKIMLER.length]}`).join(", ")}; yüzü olmayan kahramanda yüz yerine en önemli ayrıntı; hikâye gerektirirse yerlerini değiştir ama aynı ölçek art arda gelmesin. Tam boy veya geniş çekim en çok ${genisSinir(n)} sahnede olsun, gerisi bel üstü ya da daha yakın: uzakta kalan yüzün gözleri boş çizilir. Bel üstü ve medium çekimi kollar ve gövdeyle yapılan işe ver (halat çekmek, kapı itmek); koşan veya yürüyen kahramanda tracking ya da wide yaz. Yüz yakınında ayakları ve bastığı yeri anlatma.`;
 
 // Senaryo iki turda yazılır: önce hikâye ve sözler, sonra o hikâyenin görüntüsü. Tek istekte yazarken model iki işin kurallarını
 // birden taşıyamıyor, istek de Groq'un dakikalık sınırına dayanıyordu. Her tur ayrı modelle: biri ötekinin hakkını yemez.
@@ -2379,7 +2382,7 @@ function goruntuIstegi(konu, hikaye, stil, ayar) {
     '"nesne": hikâyedeki ipucu ya da olayın döndüğü tek eşya: {"ad": prompt\'larda hep aynen kullanacağın kısa ad ("the bank card"), "tarif": 10-20 kelimelik görünüm: biçimi, malzemesi, rengi, aşınması ve gerçek boyu ("a thin deep blue plastic card with scratched edges and a small silver chip"; "palm-sized", "backpack-sized", büyük eşyada "arm-long", "man-high"; taşınan eşya insan boyunda olmaz)}. Bütünü tek başına kadraja sığan eşya veya araç olsun, yapı, yer ya da kahramanın kendisi değil. Yazı ve rakam yok; sonradan değişecek hâlini (yanık, açık, kırık) buraya yazma, onu prompt söyler; ipucu eşyanın bir parçasıysa (üstündeki örtü) o parçayı ne kadar yer kapladığı ve biçimiyle yaz, yoksa çizilmez; bu tarifi dunya\'da tekrarlama. Geçtiği sahnelere otomatik eklenir; ilk sahnede ve finalde görünsün. Yoksa null.\n' +
     (hikaye.sahneler.some((x) => konusanMi(x.konusan)) ? goruntuTuru(n, sahneBoyu(stil, true), kadraj) :
     `"sahneler": tam ${n} öğelik dizi; i. öğe hikâyenin i. olayını gösterir: {"yer","prompt"${sade ? "" : ',"ara"'}}.\n` +
-    '- yer: sahne ana mekânda geçiyorsa "". Başka yerde veya bir binanın içinde geçiyorsa o yeri malzemesiyle anlatan, "Inside" ya da "Elsewhere" ile başlayan noktasız tek cümle ("Inside the small round lantern room of the lighthouse, tall panes in iron frames, one massive glass lens"); iki sahnede geçiyorsa cümle harfi harfine aynı olsun. Düşerken, uçarken, su altında ya da suya, çamura veya kara gömülüyken zemin değil orası yazılır ("Elsewhere, in open air between the glass towers"; suda "Elsewhere, out in the [su ve dalgası] below the [ana mekân]"): boş bırakılırsa ana mekânın zemini kopyalanır, suya giren kahraman iskelede çizilir. Tırmanılan merdiven, üstünde durulan köprü dunya\'da yoksa buraya yazılır. İlk sahne ve en az bir sahne daha ana mekânda geçsin.\n' +
+    '- yer: sahne ana mekânda geçiyorsa "". Başka yerde veya bir binanın içinde geçiyorsa o yeri malzemesiyle anlatan, "Inside" ya da "Elsewhere" ile başlayan noktasız tek cümle ("Inside the small round lantern room of the lighthouse, tall panes in iron frames"); iki sahnede geçiyorsa cümle harfi harfine aynı olsun. Düşerken, uçarken, su altında ya da suya, çamura veya kara gömülüyken zemin değil orası yazılır ("Elsewhere, in open air between the glass towers"; suda "Elsewhere, out in the [su ve dalgası] below the [ana mekân]"): boş bırakılırsa ana mekânın zemini kopyalanır, suya giren kahraman iskelede çizilir. Tırmanılan merdiven, üstünde durulan köprü dunya\'da yoksa buraya yazılır. İlk sahne ve en az bir sahne daha ana mekânda geçsin.\n' +
     `- prompt: ${sahneBoyu(stil)} (ikinci kişinin geçtiği sahnede ${sahneBoyu(stil, true)}), 7 kısa ve tam cümlelik akıcı paragraf; uzunu atılır. En uzun cümle HAREKET, 3-6. maddeler en çok 12'şer kelime. Cümle sırası:\n` +
     "  1) HAREKET: ilk cümle, o sahnenin olayını taşıyan TEK ve sürekli eylem; bütün bedenle, gerçek hızında ve 5 saniye durmadan (\"He runs up the wet steps, legs driving, boots striking step after step\"; \"She hauls the rope hand over hand, shoulders heaving, heels digging into the sand\"; örnekleri kopyalama, hikâyenin kendi işini yaz). Önceki sahnenin sonucuyla başlar; kahraman ıslandıysa, çamurlandıysa, eşya taşıyorsa bu cümlede kısaca yazılır (\"soaked, she ...\")." +
     (sulu ? 'Suda yürüyen (sudan çıkmıyorsa) "Waist-deep in the water, [he]" diye başlar, 2. cümlesi "The water stays around [his] waist and hides [his] legs" olur; yoksa sahnenin içinde dizine kadar yükselir. ' : "") +

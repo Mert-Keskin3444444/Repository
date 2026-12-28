@@ -1354,7 +1354,11 @@ test("hayvana el işi yaptırılmaz; bir sahnede tek çekim ölçeği kalır", a
     "The eagle lands on a flat stone ledge and folds its wings beside the boy.",
     "The eagle lowers its head while the shepherd boy hugs its neck.",
     "The eagle lands hard as the old bridge gives way.",
+    "The eagle swoops down, its talons touching the ledge beside the boy.",
+    "The eagle turns and touches the frayed rope with its curved beak.",
   ]) assert.doesNotMatch((await uret(kartalli(metin))).son, /⚠️/, metin);
+  // Gerçek çizimde kuşun göğsünden üçüncü bir kol çıktı.
+  for (const metin of ["The eagle leans in, touching the boy on the shoulder.", "The eagle steadies the boy as the bridge sways."]) assert.match((await uret(kartalli(metin))).son, /el işi/, metin);
 
   const cekim = (ilk, ek) => (p) => { p.sahneler[1].prompt = `${ilk} ${p.sahneler[1].prompt} ${ek}`; };
   const { son, is } = await uret(cekim("It climbs over the wet stones.", "Close-up of the glowing amber eye. An over-the-shoulder tracking shot follows it."));
@@ -1775,7 +1779,7 @@ test("kamera cümlesi doğru tanınır: elde taşınan fener ve fışkıran su k
     cumleler.forEach((x, i) => { p.sahneler[i].prompt = p.sahneler[i].prompt + x; });
     const b = kur({ groq: () => p });
     await b.dokun("/uret kapı");
-    return b.kuyruk()[0].sahne_promptlari.map((x) => /over-the-shoulder shot|close-up shot/i.test(x) ? "sıradaki" : /tracking shot moves back in front/.test(x) ? "önden" : "");
+    return b.kuyruk()[0].sahne_promptlari.map((x) => /from a three-quarter front angle|close-up shot/i.test(x) ? "sıradaki" : /tracking shot moves back in front/.test(x) ? "önden" : "");
   };
   assert.deepEqual(await eklenen(["It swings a handheld lantern.", "Water shot out of the wall as it ran.", "A fast tracking move follows it."]), ["sıradaki", "sıradaki", ""]);
   // Kameraya doğru koşmak ve elindeki kamera eylemdir: sahne çekim ölçeksiz kalmasın.
@@ -1795,7 +1799,7 @@ test("gerçekçi oyunculuk: kameraya bakış ve hiç yakın çekim olmaması yen
   assert.match(a.metin, /hiç yakın çekim yok/);
   // Bel üstü çekim varsa kod onu yakına çevirir; yüze yaklaşan kamera da yakın çekimdir.
   for (const son of ["A medium shot drifts.", "The camera pushes in slowly on her face."]) assert.doesNotMatch((await uret([genis[0], genis[1], son])).metin, /⚠️/, son);
-  assert.match(a.istek, /1\) over-the-shoulder tracking shot, 2\) close-up of the face, 3\) waist-up medium shot;/);
+  assert.match(a.istek, /1\) three-quarter front tracking shot showing the whole face, 2\) close-up of the face, 3\) waist-up medium shot;/);
   assert.doesNotMatch((await uret(["A wide shot tracks it.", "A close-up shot pushes in.", "A medium shot drifts."])).metin, /⚠️/);
   assert.match((await uret(["A wide shot tracks it.", "A close-up shot pushes in.", "A full-body shot drifts."])).metin, /çok fazla tam boy çekim/);
   assert.doesNotMatch((await uret(["A wide shot tracks it.", "A close-up shot pushes in.", "A medium-wide shot drifts."])).metin, /⚠️/);
