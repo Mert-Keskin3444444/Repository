@@ -202,9 +202,51 @@ test("tek ses saklanan günlerden kalan kayıt ve kuyruktaki işi çalışmayı 
   assert.deepEqual([(await b.podIstegi("")).status, kayitlar(b).length], [404, 2]);
 });
 
+test("okunuş defteri: yazılan kelime pod her sorduğunda gider, yenisi eskisinin yerine geçer, silinince gider", async () => {
+  const b = kur();
+  assert.deepEqual((await b.kuyruk()).okunus, []);
+  await b.dokun("/video_ayar anlatici");
+  await b.bas("Okunuş Defteri");
+  await b.bas("Okunuş Ekle");
+  const istem = { reply_to_message: { text: b.son().text } };
+  await b.mesaj({ text: "Shakespeare = Şekspir\nNew  York → Nüv York\n<b>x</b> yanlış satır\nAI = 5", ...istem });
+  assert.match(b.son().text, /2 okunuş kaydedildi[\s\S]*Shakespeare → <b>Şekspir/);
+  await b.mesaj({ text: "SHAKESPEARE = Şeyksipir", ...istem });
+  assert.deepEqual((await b.kuyruk()).okunus, [["New York", "Nüv York"], ["SHAKESPEARE", "Şeyksipir"]]);
+  await b.mesaj({ text: "Merhaba", ...istem });
+  assert.match(b.son().text, /anlayamadım, kaydetmedim/);
+  await b.bas("New York");
+  assert.deepEqual((await b.kuyruk()).okunus, [["SHAKESPEARE", "Şeyksipir"]]);
+  await b.mesaj({ text: Array.from({ length: 40 }, (_, i) => `kelime${i} = okunuş`).join("\n"), ...istem });
+  assert.equal((await b.kuyruk()).okunus.length, 30);
+  assert.ok(b.dugmeler().every((d) => Buffer.byteLength(d.callback_data) <= 64) && !b.dugmeler().some((d) => /Ekle/.test(d.text)));
+});
+
 test("söz benzerliği sıraya bakar", () => {
   assert.equal(sozTutuyor(METIN, METIN.toLocaleUpperCase("tr")), 1);
   assert.ok(sozTutuyor(METIN, `${METIN} ${METIN}`) < 0.6);
   assert.ok(sozTutuyor(METIN, METIN.split(" ").reverse().join(" ")) < 0.5);
   assert.equal(sozTutuyor(METIN, ""), 0);
+});
+
+test("kuyruktaki tek video kendi sesini seçer: genel ayar ve öteki iş değişmez, silinmiş ses seçilemez, konuşmalı videoda düğme yok", async () => {
+  const is = (id, ek = {}) => ({ id, konu: `konu ${id}`, baslik: `Başlık ${id}`, seslendirmeler: ["Merhaba."], sahne_promptlari: ["A cat."], prompt: "A cat.", anlatici: "masal", ...ek });
+  const ses = (id, ad) => ({ id, ad, soz: `${ad} okudu.`, sn: 9, ts: 1 });
+  const b = kur({ kv: { sesim: JSON.stringify({ acik: false, secili: "", sesler: [ses("s1", "Ayşe"), ses("s2", "Baba <3")] }), uret_kuyruk: JSON.stringify([is("a"), is("b"), is("c", { konusanlar: [{ kim: "kahraman", ses: "kadin_1" }] })]) } });
+  const isler = () => JSON.parse(b.store.get("uret_kuyruk"));
+  const sesler = () => isler().map((x) => x.anlatici_kayit?.ses);
+  await b.dokun("/is_anlatici a");
+  await b.bas("Klon Ses Seç");
+  assert.match(b.son().text, /hazır anlatıcı/);
+  await b.bas("Baba <3");
+  assert.deepEqual([sesler(), isler()[0].anlatici_kayit.soz], [["s2", undefined, undefined], "Baba <3 okudu."]);
+  assert.match(b.son().text, /✅ Anlatan: 🎤 Baba &lt;3[^]*🎤 Klon ses/);
+  assert.equal((await b.ayar()).sesim, undefined);
+  await b.dokun("/is_anlatici a klon");
+  await b.bas("Hazır Anlatıcı");
+  assert.deepEqual(sesler(), [undefined, undefined, undefined]);
+  await b.dokun("/is_anlatici b klon:yok");
+  assert.match(b.son().text, /artık kayıtlı değil/);
+  await b.dokun("/is_anlatici c");
+  assert.ok(!b.dugmeler().some((d) => d.text.includes("Klon")));
 });
