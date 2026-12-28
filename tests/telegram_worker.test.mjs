@@ -3282,15 +3282,54 @@ test("hazırlıkta iki hikâye ayrı ayrı okunur: az kusurlusu, eşitse puanı 
     const goruntu = b.kayit.groq.map((g) => g.messages[1].content).find((m) => m.includes("\nHikâye:\n"));
     return [YOL.findIndex((x) => goruntu.includes(x)) + 1, havuz(b).liste[0].paket.ai_izi.match(/hikâye kusuru [^;]+/)[0]];
   };
-  assert.deepEqual(await dene(kusurlu, SAGLAM), [2, "hikâye kusuru 2/0, puanı 46/30: 2. seçildi"]);
-  assert.deepEqual(await dene(SAGLAM, kusurlu), [1, "hikâye kusuru 0/2, puanı 30/46: 1. seçildi"]);
+  assert.deepEqual(await dene(kusurlu, SAGLAM), [2, "hikâye kusuru unutulan istek+olmaz iş / yok, söz kusuru 0/0, puanı 46/30: 2. seçildi"]);
+  assert.deepEqual(await dene(SAGLAM, kusurlu), [1, "hikâye kusuru yok / unutulan istek+olmaz iş, söz kusuru 0/0, puanı 30/46: 1. seçildi"]);
   assert.equal((await dene(SAGLAM, { ...SAGLAM, puan: { ...SAGLAM.puan, duygu: "7" } }))[0], 2);
   assert.equal((await dene(SAGLAM, SAGLAM))[0], 1);
   assert.equal((await dene(SAGLAM, { ...SAGLAM, yeni: "" }))[0], 1);
-  assert.match((await dene({ ...SAGLAM, olmaz: "Yok, olay gerçekçi", sans: null, ayni: false }, { ...SAGLAM, olmaz: "Yok olan köprüde koşuyor", yeni: "Yok, son söz görüneni söylüyor" }))[1], /kusuru 0\/2/);
+  assert.match((await dene({ ...SAGLAM, olmaz: "Yok, olay gerçekçi", sans: null, ayni: false }, { ...SAGLAM, olmaz: "Yok olan köprüde koşuyor", yeni: "Yok, son söz görüneni söylüyor" }))[1], /kusuru yok \/ olmaz iş\+bilinen final,/);
   // Okunamayan hikâye geride kalır; ikisi de okunamazsa ilkiyle sürer.
-  assert.deepEqual(await dene(null, kusurlu), [2, "hikâye kusuru ?/2, puanı ?/46: 2. seçildi"]);
+  assert.deepEqual(await dene(null, kusurlu), [2, "hikâye kusuru ? / unutulan istek+olmaz iş, söz kusuru 0/0, puanı ?/46: 2. seçildi"]);
   assert.equal((await dene())[0], 1);
+});
+
+test("seçilen hikâyede mantık kusuru kalırsa yazar onu kusuruyla bir kez daha yazar; yenisi ancak daha iyi okunursa kalır", async () => {
+  const kusurlu = { ...SAGLAM, sans: "Dalga kapıyı kendiliğinden açar" };
+  const YOL = ["Robot sisin içine koşar ve feneri birden söner.", "Robot elindeki feneri kapıya yaslar ve kilidi açar."];
+  const dene = async (ilk, sonraki) => {
+    const onarim = [];
+    const yaz = (g) => {
+      const tekrar = g.messages[1].content.includes("İzleyen editör şu kusurları buldu:");
+      if (tekrar) onarim.push(g);
+      if (tekrar && !sonraki) return {};
+      return { ...paket(6), sahneler: paket(6).sahneler.map((x, i) => (i === 1 ? { ...x, olay: YOL[Number(tekrar)] } : x)) };
+    };
+    const b = hazirKur({
+      groq: (g) => (kararIstegi(g) ? { adaylar: [aday("Yaşlı balıkçı kopan halata asılıp batan kayığı buz tutmuş iskeleye çekerken iskele çöker", 9)] } : juriIstegi(g) ? JURI : g.messages[1].content.includes("Şimdi SENİN konun") ? yaz(g) : elestiriIstegi(g) ? {} : paket(6)),
+    });
+    b.env.AI = {
+      run: async (model, g) => {
+        if (!elestiriIstegi(g)) throw new Error("3040: kapasite yok");
+        return { response: (g.messages[1].content.includes(YOL[1]) ? sonraki : ilk) || {} };
+      },
+    };
+    await zaman(b);
+    const goruntu = b.kayit.groq.map((g) => g.messages[1].content).find((m) => m.includes("\nHikâye:\n"));
+    return { onarim, kalan: YOL.findIndex((x) => goruntu.includes(x)), iz: havuz(b).liste[0].paket.ai_izi };
+  };
+  const duzelen = await dene(kusurlu, SAGLAM);
+  assert.equal(duzelen.onarim.length, 1);
+  assert.deepEqual([duzelen.kalan, duzelen.onarim[0].model], [1, "openai/gpt-oss-120b"]);
+  const istek = duzelen.onarim[0].messages[1].content;
+  assert.ok(istek.includes(YOL[0]) && istek.includes("Dönüşü kahraman getirmiyor: Dalga kapıyı kendiliğinden açar"));
+  assert.match(duzelen.iz, /hikâye kusuru şans \/ şans, söz kusuru 0\/0, puanı 30\/30: 1\. seçildi;.* yeniden yazılan hikâyenin kusuru yok, söz kusuru 0, puanı 30: yenisi kaldı/);
+  assert.doesNotMatch(duzelen.iz, /Dalga/, "herkese açık günlükte hikâyeden söz edilmez");
+  // Daha iyi okunmayan, okunamayan ya da yazılamayan yenisi eskisinin yerini alamaz.
+  for (const sonraki of [kusurlu, { ...kusurlu, olmaz: "Robot kapıyı eliyle söker" }, {}, null]) {
+    const x = await dene(kusurlu, sonraki);
+    assert.deepEqual([x.kalan, x.onarim.length], [0, 1]);
+  }
+  assert.equal((await dene(SAGLAM, SAGLAM)).onarim.length, 0, "sağlam hikâyeye dokunulmaz");
 });
 
 test("hazırlıkta hikâye üç kez yazılır, editör sağlamını seçer; dakikalık hakkı dolan model beklenir", async () => {
