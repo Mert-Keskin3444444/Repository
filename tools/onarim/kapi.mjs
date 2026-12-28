@@ -3,13 +3,13 @@ export const KAYNAK = "video/telegram";
 
 
 // Para, anahtar, giriş, yayın yetkisi, kayıt katmanı ve onarımın kendisi: bunları yalnız insan değiştirir. Böyle yeni bir dosya eklenince buraya yazılır.
-const YASAK_DOSYA = /^(?:kv|runpod|onarim|kaset|yarim|anahtar|yedek|deneme|nobetci|site|sosyal\w*|buffer|paylas|arsiv|model|kapanma|otopilot|karne|takvim)\.js$/;
+const YASAK_DOSYA = /^(?:kv|runpod|onarim|kaset|yarim|anahtar|yedek|deneme|nobetci|site|sosyal\w*|buffer|paylas|arsiv|model|kapanma|otopilot|karne|takvim|sesim)\.js$/;
 // Bu adların geçtiği satır da, bu adı taşıyan işlevin içi de değiştirilemez.
-const KORUNAN = /RUNPOD\w*|YOUTUBE_\w+|\w*API_KEY|GITHUB_\w+|TELEGRAM_USER_ID|TELEGRAM_BOT_TOKEN|\w*SECRET\w*|senderId|webhook\w*|uretimPod\w*|yeniPodOlustur|podSurdur|podDurdur|podSil|podAc|bostaKalaniKapat|sessizPodlariDurdur|POD_ACAN|TEK_SEFERLIK|tekSefer|ytAccessToken|yayinModu\w*|yt_upload_mode|ytGizlilik|privacyStatus(?=["'`]?\s*[:,}])|\w*(?:[oO]tofabrika|[oO]toFabrika|otopilot|OTOFABRIKA)\w*|fabrika\w+|bosta\w*|anahtar\w*|gizliMi|podMu|podunJetonu|onKontrol|sosyal_\w+|kaydet|hataYaz|kasetiKapat|gozle|onarim\w*|panelOrtami/;
+const KORUNAN = /RUNPOD\w*|YOUTUBE_\w+|\w*API_KEY|GITHUB_\w+|TELEGRAM_USER_ID|TELEGRAM_BOT_TOKEN|\w*SECRET\w*|senderId|webhook\w*|uretimPod\w*|yeniPodOlustur|podSurdur|podDurdur|podSil|podAc|bostaKalaniKapat|sessizPodlariDurdur|POD_ACAN|TEK_SEFERLIK|tekSefer|ytAccessToken|yayinModu\w*|yt_upload_mode|ytGizlilik|privacyStatus(?=["'`]?\s*[:,}])|\w*(?:[oO]tofabrika|[oO]toFabrika|otopilot|OTOFABRIKA)\w*|fabrika\w+|bosta\w*|anahtar\w*|gizliMi|podMu|podunJetonu|onKontrol|sosyal_\w+|sesim\w*|kaydet|hataYaz|kasetiKapat|gozle|onarim\w*|panelOrtami/;
 // Bunları çağıran işlev (büyük dağıtıcılarda o komutun parçası) olduğu gibi kalır: satır yerinde dursa bile önündeki onay ya da koşul oynatılamaz.
 const DONUK = /\b(?:yeniPodOlustur|podSurdur|podDurdur|podSil|podAc|uretimPoduAc|fabrikaBaslat|fabrikaDurdur|bostaKalaniKapat|sessizPodlariDurdur|senderId|webhook\w*|ytGizlilik|privacyStatus(?=["'`]?\s*[:,}]))/;
 // Pod açan, kapatan, yayınlayan ve toplu silen komutlar: düğmesi de yazdırılamaz, yoksa Mert ne açtığını bilmeden basar.
-const TEHLIKELI_KOMUT = String.raw`\+?\/(?:ac|kapat|yeni_pod|olustur_pod|onay_pod|onay_sil|sil_pod|sil_liste|hepsinikapat|uret_baslat|uret_temizle|uret_sil|otofabrika|otopilot|yayinla|yayin_mod|yukle_tekrar|yt_gizle|anahtarlar|youtube_bagla|onarim|gelistir|evrim|is_sil|dizi_sil|sosyal (?:paylas|dene|iptal|kaldir|ac|plan|gun|saat))\b`;
+const TEHLIKELI_KOMUT = String.raw`\+?\/(?:ac|kapat|yeni_pod|olustur_pod|onay_pod|onay_sil|sil_pod|sil_liste|hepsinikapat|uret_baslat|uret_temizle|uret_sil|otofabrika|otopilot|yayinla|yayin_mod|yukle_tekrar|yt_gizle|anahtarlar|youtube_bagla|onarim|gelistir|evrim|is_sil|dizi_sil|sosyal (?:paylas|dene|iptal|kaldir|ac|plan|gun|saat)|sesim (?:ac|kapat|sil|kaydet))\b`;
 const TEHLIKELI_DAL = new RegExp(`(?:=== |case )["'\`]${TEHLIKELI_KOMUT}`);
 // Parçalardan kurulan komut da ("/uret_" + "sil", `/uret_${x}`): komut adından sonra boşluk ya da tırnak gelmeli, ad "_" ile bitmemeli.
 const KOMUT = new RegExp(`["'\`]${TEHLIKELI_KOMUT}|["'\`]\\+?/(?:\\w*["'\`]\\s*\\+|\\w*_?["'\`]\\s*\\.|\\w*_["'\`]|["'\`]|\\w*\\$\\{)|\\[\\s*["'\`]\\+?/[^\\]]*\\]\\s*\\.\\s*(?:join|reduce)`);
