@@ -19,6 +19,7 @@ import {
   ornekDiyalog, SOZ_EDITOR_KURALI, SOZ_EDITORU, sozMetni, sozTuru, sozuTemizle,
 } from "./konusma.js";
 import { onizlemeKomutu } from "./onizleme.js";
+import { kocDurumu, kocSatiri, kocYenile } from "./koc.js";
 import { gorunumKomutu, kapakGeldi, kapakZamanlayici } from "./gorunum.js";
 import { ornekHikaye } from "./ornek.js";
 import { ayniSoz, benzeyen, SOZ_HAFIZASI, tekrarUyarisi } from "./tekrar.js";
@@ -532,6 +533,7 @@ async function kanalDersiYenile(env) {
   // Okunamayan gün (kota, kopuk ağ) boş liste döner ve eski dersi silmez; bir sonraki deneme yine yarın yapılır.
   const metin = videolar.length ? kanalDersi(videolar) : eski?.metin || "";
   await env.CHAT_MEMORY.put("kanal_dersi", JSON.stringify({ ts: Date.now(), metin }));
+  if (videolar.length) await kocYenile(env, kvGet, token, videolar);
 }
 
 // "Rastgele": kullanıcıya hiçbir şey sormadan konuya, tarza ve süreye ajans gibi karar verir.
@@ -2316,7 +2318,7 @@ const basamakIstegi = (n, konu) => {
     "Her basamak öncekinin sonucudur. Yardım, su, ışık ya da kurtarıcı kendiliğinden çıkıp gelmez. \"Zaman tükeniyordu\", \"karanlık yaklaşıyordu\" yeni bilgi değildir.\n"
   );
 };
-function hikayeIstegi(konu, stil, ayar, gecmis = []) {
+function hikayeIstegi(konu, stil, ayar, gecmis = [], ders = "") {
   const n = ayar.sahne;
   const ton = sabitTon(ayar);
   const doga = tarzAnahtari(stil) === "doga";
@@ -2331,6 +2333,7 @@ function hikayeIstegi(konu, stil, ayar, gecmis = []) {
     bicimSatiri(ayar) +
     (diyalog?.kisiler || "Konudaki kahraman, yanındaki kişi, yer ve olay aynen kalır; başkasıyla değiştirme, konuda olmayan ikinci bir kahraman uydurma. ") + "Başlık, sözler ve anlatıcı aynı duyguyu taşısın.\n\n" +
     tekrarUyarisi(gecmis) +
+    ders +
     "Önce \"kurgu\"da hikâyeyi çöz, bütün metinleri ondan yaz. JSON alanları, bu sırayla:\n" +
     (stil ? "" : '"tarz": yukarıdaki tarz anahtarlarından biri.\n') +
     '"kurgu": hikâye SONDAN başa kurulur; her alan en çok 12 kelimelik tek Türkçe cümle, sıra değişmez: {"kahraman": konudaki kahraman ve varsa yanındaki kişi, konudaki adlarıyla, "amac": kahramanın hemen şimdi istediği somut şey, "engel": yolunu kesen, gözle görülen ve her sahnede büyüyen şey, ' + (doga ? DOGA_BILGISI : FINAL_ADAYLARI) + '"ipucu": o gerçeğin ilk sahnede göz önünde duran ama sıradan sanılan görünür izi, "yanilgi": ipucunu gören izleyicinin yanlış sanacağı şey, "soru": bu yüzden aklına takılan, cevabı final olan TEK soru, "bedel": kahraman başaramazsa kaybedeceği somut şey veya canlı, "donus": her şeyi tersine çeviren, birinin yaptığı ya da bir nesnenin başına gelen görünür olay}. ' +
@@ -2625,12 +2628,13 @@ async function uretimPaketi(env, konu, tarz, ayar, butce = AI_BUTCE_MS) {
   const sabitle = (t) => (t && ayar.karakter ? { ...t, karakter: ayar.karakter } : t);
   const iz = [];
   const gecmis = (await kvGet(env, "soz_gecmisi", [], "json")).filter((g) => !ayar.yerine || g.baslik !== ayar.yerine);
+  const ders = kocSatiri(await kvGet(env, "koc", null, "json"));
   // Yazan modelin dakikalık hakkı biter: sonraki tur ötekilerle başlar.
   const sirala = (ilk, yoran) => [...ilk.filter((m) => m !== yoran), yoran].filter(Boolean);
   let yazan = "";
   const sabirli = butce > SABIR_MS;
   const yazdir = (modeller, sure) =>
-    groqJson(env, SENARIST, hikayeIstegi(konu, sabitle(secili), ayar, gecmis), {
+    groqJson(env, SENARIST, hikayeIstegi(konu, sabitle(secili), ayar, gecmis, ders), {
       maxTokens: 4000,
       temperature: 0.8,
       butce: sure,
@@ -5181,8 +5185,8 @@ export default {
       return new Response(JSON.stringify({ ok: false, error: "method_not_allowed" }), { status: 405 });
     }
     if (request.method === "GET" && reqUrl.pathname === "/saglik") {
-      const [koruma, dogrulandi, yayin_modu, hazir, runpod, yazar, ortak] = await Promise.all([kvGet(env, "webhook_koruma", "kurulmadi"), kvGet(env, "webhook_dogrulandi"), yayinModu(env), hazirOku(env), kvGet(env, "runpod_yol", ""), kvGet(env, "yazar_gun", ""), ortakCalisiyor(env)]);
-      return Response.json({ ok: true, webhook_koruma: koruma, telegram_anahtarla_ulasti: Boolean(dogrulandi), yayin_modu, runpod, yazar, ortak, hazir_senaryo: hazir.liste.length, hazirlik: `${hazir.gun} ${hazir.deneme}. deneme: ${hazir.son}` });
+      const [koruma, dogrulandi, yayin_modu, hazir, runpod, yazar, ortak, koc] = await Promise.all([kvGet(env, "webhook_koruma", "kurulmadi"), kvGet(env, "webhook_dogrulandi"), yayinModu(env), hazirOku(env), kvGet(env, "runpod_yol", ""), kvGet(env, "yazar_gun", ""), ortakCalisiyor(env), kvGet(env, "koc", null, "json")]);
+      return Response.json({ ok: true, webhook_koruma: koruma, telegram_anahtarla_ulasti: Boolean(dogrulandi), yayin_modu, runpod, yazar, ortak, koc: kocDurumu(koc), hazir_senaryo: hazir.liste.length, hazirlik: `${hazir.gun} ${hazir.deneme}. deneme: ${hazir.son}` });
     }
     if (request.method !== "POST") {
       return new Response("Mert Engine Telegram Worker OK", { status: 200 });
