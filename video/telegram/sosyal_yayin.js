@@ -5,7 +5,8 @@
  * Her adımın sonucu hemen yazılır: bot arada kesilirse kaldığı yerden sürer, aynı video aynı hesaba iki kez yüklenmez.
  * Kayıtlar (kv.js ORTAK): sosyal_hesap { baglantilar: [{ id, sahip, gizli }], hesaplar: [{ id, b, org, kanal, platform, ad, acik, plan }] }
  * (doğrudan bağlı YouTube kanalında b ve org yerine kendi izni durur: gizli),
- * sosyal_is [{ id, v: videonun kimliği (paylas.js), h: hesap, durum, ts, medya, gonderi, link, hata }].
+ * sosyal_is [{ id, v: videonun kimliği (paylas.js), h: hesap, durum, ts, medya, gonderi, link, hata, son: kapandığı an }].
+ * kimlikler { kanal: hesap no }: kaldırılıp yeniden bağlanan hesap eski numarasını alır, gitmiş videolar ona yeniden gitmez.
  */
 import { coz } from "./anahtar.js";
 import { YuklemeHatasi, gonderiAra, gonderiKur, gonderiOku, videoHazirMi, videoyuVer } from "./buffer.js";
@@ -23,6 +24,7 @@ const EN_COK_DENEME = 5;
 const SUSKUN_MS = 2 * 3600000;
 const TUR_ISI = 6; // Cloudflare bir çalışmada 50 dış isteğe izin verir, bir iş en çok altı ister; kalanı 15 dakika sonraki tur alır
 const SAKLANAN_IS = 60;
+const ANI_MS = 31 * 86400000; // videonun kopyası 30 gün durur: o sürede hangi hesaba gittiği unutulursa ikinci kez yüklenirdi
 const KOPYA_YOK = "videonun kopyası artık botta yok (30 gün saklanır)";
 const SUREN = ["bekler", "planli", "gonderildi"];
 
@@ -31,16 +33,23 @@ const ANA_KANAL = { id: "ana", platform: "youtube", ad: "ana kanalın", acik: tr
 const hesapBul = (hesaplar, id) => (id === ANA_KANAL.id ? ANA_KANAL : hesaplar.find((h) => h.id === id));
 const hesaplari = (hesaplar, meta) => (meta?.kendi ? [ANA_KANAL, ...hesaplar] : hesaplar);
 /** İngilizce sürüm (dil.js) yalnız dili İngilizce olan hesaba, Türkçesi ötekilere gider; Mert'in kendi videosu hepsine. */
-const diliUyar = (h, meta) => Boolean(meta?.kendi) || (h.dil || "tr") === (meta?.dil || "tr");
+export const diliUyar = (h, meta) => Boolean(meta?.kendi) || (h.dil || "tr") === (meta?.dil || "tr");
 
 const oku = (o, k, v = null) => o.a.kvGet(o.env, k, v, "json");
-export const hesapOku = async (o) => ({ baglantilar: [], hesaplar: [], ...(await oku(o, "sosyal_hesap", {})) });
+export const hesapOku = async (o) => {
+  const kayit = { baglantilar: [], hesaplar: [], ...(await oku(o, "sosyal_hesap", {})) };
+  return { ...kayit, kimlikler: { ...Object.fromEntries(kayit.hesaplar.map((h) => [h.kanal, h.id])), ...kayit.kimlikler } };
+};
 export const hesapYaz = (o, v) => o.env.CHAT_MEMORY.put("sosyal_hesap", JSON.stringify(v));
 export const isOku = (o) => oku(o, "sosyal_is", []);
 export const olcumOku = (o) => oku(o, "sosyal_olcum", { ts: 0, isler: {} });
-const isYaz = (o, isler) => {
-  const biten = isler.filter((i) => !SUREN.includes(i.durum)).slice(-SAKLANAN_IS);
-  return o.env.CHAT_MEMORY.put("sosyal_is", JSON.stringify(isler.filter((i) => SUREN.includes(i.durum) || biten.includes(i))));
+/** Kapanan işlerin son 60'ı bütünüyle, eskileri yalnız "bu video bu hesaba gitti" bilgisiyle saklanır. */
+export const isYaz = (o, isler) => {
+  const simdi = Date.now();
+  for (const i of isler) i.son = SUREN.includes(i.durum) ? undefined : i.son || simdi;
+  const tam = new Set([...isler.filter((i) => i.son).slice(-SAKLANAN_IS), ...isler.filter((i) => !i.son || i.durum === "hata")]);
+  const kalan = isler.filter((i) => tam.has(i) || i.son > simdi - ANI_MS).map((i) => (tam.has(i) ? i : { id: i.id, v: i.v, h: i.h, durum: i.durum, ts: i.ts, bitti: i.bitti, son: i.son }));
+  return o.env.CHAT_MEMORY.put("sosyal_is", JSON.stringify(kalan));
 };
 /** Yazmadan hemen önce yeniden okur: yükleme sürerken Mert'in ya da zamanlayıcının değiştirdiği öteki işler korunur. */
 async function guncelle(o, id, degisen) {
@@ -63,7 +72,7 @@ export const bekleyenVideolar = async (o) => new Set((await isOku(o)).filter((i)
 
 // ───────── Zaman ─────────
 /** Hesabın kendi günleri ve saatlerinde, dolu olmayan ilk an. Planı yoksa hemen. */
-function vakti(hesap, isler, simdi = Date.now()) {
+export function vakti(hesap, isler, simdi = Date.now()) {
   if (!hesap.plan) return simdi;
   const dolu = isler.filter((i) => i.h === hesap.id && ["planli", "gonderildi"].includes(i.durum));
   return bosSaatler(hesap.plan.saatler, dolu, 200, simdi).find((ts) => hesap.plan.gunler.includes(new Date(`${gun(ts)}T00:00:00Z`).getUTCDay())) ?? simdi;
