@@ -233,7 +233,7 @@ test("senaryo yazılamazsa kuyruğa girmez, Tekrar Dene aynı isteği sürdürü
   const k = b.dugmeler().find((d) => d.startsWith("/asistan_yap")).split(" ")[1];
   const { kimlik, ...saklanan } = b.json(`asistan_is:${k}`);
   assert.ok(kimlik);
-  assert.deepEqual(saklanan, { is: "video_ekle", konu: "Kayıp kedi", tarz: "", sure: 20, kalite: "4K60", istek: "kayıp kedi videosu ekle 20 saniye 4k" });
+  assert.deepEqual(saklanan, { is: "video_ekle", konu: "Kayıp kedi", tarz: "", sure: 20, kalite: "4K60", istek: "kayıp kedi videosu ekle 20 saniye 4k", onceki: "" });
 });
 
 test("internetten okunan metin iş başlatamaz: aynı mesajdaki işler düğmeye döner", async () => {
@@ -599,8 +599,25 @@ test("kaç sahne istediği sayıdan ya da sıra numarasından anlaşılır, baş
   ]) assert.equal(yazilanSahne(yazi), n, yazi);
 });
 
+test("birkaç mesaja bölünen fikir senariste Mert'in kendi sözleriyle gider; önceki videonun sözleri ve yapay zekânın özeti karışmaz", async () => {
+  const video = (konu) => yap({ is: "video_ekle", konu });
+  const b = kur({ senaryo: paket(3), yanitlar: [video("Robot"), "Anlat bakalım, dinliyorum.", video("Balıkçı ve onu kurtaran denizkızı")] });
+  b.env.YAZAR = nesneTaklit(SenaryoYazari, b.env);
+  b.env.ORTAK = nesneTaklit(OrtakDeger, b.env);
+  for (const yazi of ["çölde yürüyen paslı robot videosu yap", "aklımda beyaz sakallı bi balıkçı var", "fırtınada denize açılıyo tekne devriliyo ama kurtuluyo"]) {
+    await b.yaz(yazi);
+    await b.env.YAZAR.calistir();
+  }
+  const emir = b.kayit.senaryo.filter((x) => x.includes("Bunu iş emrine çevir")).at(-1);
+  assert.match(emir, /"""\nfırtınada denize açılıyo[^"]*"""\n\nBundan önce konuşulan[^:]*: "aklımda beyaz sakallı bi balıkçı var"/);
+  assert.doesNotMatch(emir, /robot|denizkızı/);
+});
+
 test("yapay zekâ düzeltmenin hangi videoya ait olduğunu bilir: en son istenen videonun konusu DURUM'dadır", async () => {
-  const b = kur({ kv: { uret_kuyruk: [is("a1"), { ...is("a2"), konu: "karlı dağda kaybolan çocuk ve beyaz kurt" }] }, yanitlar: ["Tamam"] });
+  const b = kur({ kv: { uret_kuyruk: [{ ...is("a2"), konu: "karlı dağda kaybolan çocuk ve beyaz kurt", istek: "çocuk ve kurt", tarih: "2026-12-28 11:20" }, { ...is("a1"), istek: "robot", tarih: "2026-12-28 09:05" }, { ...is("a3"), tarih: "2026-12-28 11:30" }] }, yanitlar: ["Tamam"] });
   await b.yaz("naber");
   assert.match(b.kayit.ai[0].messages[0].content, /en son istediği video, düzeltmeleri bunun içindir: a2 "karlı dağda kaybolan çocuk ve beyaz kurt"/);
+  const bos = kur({ kv: { uret_kuyruk: [is("a3")] }, yanitlar: ["Tamam"] });
+  await bos.yaz("naber");
+  assert.doesNotMatch(bos.kayit.ai[0].messages[0].content, /en son istediği video, düzeltmeleri/);
 });

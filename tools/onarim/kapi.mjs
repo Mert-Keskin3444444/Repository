@@ -99,6 +99,16 @@ export function yamaOku(metin) {
   return bloklar;
 }
 
+/** Dosyada olmayan BUL satırlarına en çok benzeyen gerçek satırlar: yapay zekâ kopyalarken bozduğu yeri görsün. */
+function enYakin(satirlar, aranan) {
+  const ikili = (s) => new Set(Array.from({ length: Math.max(0, s.length - 1) }, (_, i) => s.slice(i, i + 2)));
+  const olan = new Set(satirlar.map((s) => s.trim()));
+  return aranan.filter((a) => a.length > 3 && !olan.has(a)).slice(0, 3).map((a) => {
+    const x = ikili(a);
+    return satirlar.map((s) => { const y = ikili(s.trim()); return [[...x].filter((h) => y.has(h)).length / Math.max(1, x.size, y.size), s]; }).reduce((m, k) => (k[0] > m[0] ? k : m), [0.4, ""])[1];
+  }).filter(Boolean);
+}
+
 /** Birebir bulunamazsa satır sonu ve girinti farkı bağışlanır. Tek yere uymuyorsa hata yazısı döner. */
 function yerlestir(kod, { bul, koy }) {
   if (!bul.trim()) return { hata: "BUL bloğu boş" };
@@ -108,7 +118,7 @@ function yerlestir(kod, { bul, koy }) {
   const duz = (s) => s.trim();
   const satirlar = kod.split("\n"), aranan = bul.replace(/^\n+|\n+$/g, "").split("\n").map(duz);
   const yerler = satirlar.flatMap((_, i) => (aranan.every((a, j) => duz(satirlar[i + j] ?? "\0") === a) ? [i] : []));
-  if (yerler.length !== 1) return { hata: yerler.length ? `BUL bloğu dosyada ${yerler.length} yerde var, birkaç satır daha ekle` : "BUL bloğu dosyada yok, kodu birebir kopyala" };
+  if (yerler.length !== 1) return { hata: yerler.length ? `BUL bloğu dosyada ${yerler.length} yerde var, birkaç satır daha ekle` : ["BUL bloğu dosyada yok, kodu birebir kopyala.", ...enYakin(satirlar, aranan)].join(" Dosyadaki gerçek satır:\n") };
   const girinti = (s) => s.match(/^\s*/)[0].length;
   const fark = girinti(satirlar[yerler[0]]) - girinti(bul.replace(/^\n+/, "").split("\n")[0]);
   const yeni = koy.split("\n").map((s) => (fark > 0 && s ? " ".repeat(fark) + s : s.slice(Math.min(-Math.min(fark, 0), girinti(s)))));
@@ -184,8 +194,8 @@ export function kapidanGecir(dosyalar, bloklar, tur = "hata") {
 /** Yamalı bot, yamasız botun yaptığı her işi yapmaya devam etmeli: hatayı "işi atlayarak" kapatan yama geçmez. */
 export const eksikIs = (once, sonra) => eksilt(once, sonra);
 
-// Hata yamasında kuyruk ve plan yazımı serbesttir: hatanın yarıda kestiği iş şimdi tamamlanıyordur, yeni yazma satırı ise kapıdan geçemez.
-const RISKLI = { hata: /^anahtar:|^dis:(?!GET)\S+ \S*runpod|^kv:(?:oto|yt_|anahtar|onarim)/, istek: /^anahtar:|^dis:(?!GET)|^kv:(?!ozellik_)/ };
+// Hata yamasında kuyruk, plan ve otopilotun günlük sayacı serbesttir: hatanın yarıda kestiği iş şimdi tamamlanıyordur, yeni yazma satırı ise kapıdan geçemez.
+const RISKLI = { hata: /^anahtar:|^dis:(?!GET)\S+ \S*runpod|^kv:(?:oto(?!pilot_gun)|yt_|anahtar|onarim)/, istek: /^anahtar:|^dis:(?!GET)|^kv:(?!ozellik_)/ };
 /** Eskiden yapılmayan tehlikeli iş: RunPod'a emir, ana kayda yazma, anahtarın görünmesi. */
 export const fazlaIs = (once, sonra, tur) => eksilt(sonra, once).filter((x) => RISKLI[tur].test(x));
 
