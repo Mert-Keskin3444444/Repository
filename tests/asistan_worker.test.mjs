@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import { test } from "node:test";
-import { asistanZamanlayici } from "../video/telegram/asistan.js";
+import { asistanZamanlayici, yazilanSahne } from "../video/telegram/asistan.js";
 import { VIDEO_AYAR } from "../video/telegram/ayar.js";
 import { nesneTaklit } from "./nesne_taklit.mjs";
 import { degistiren, runpodTaklit } from "./runpod_taklit.mjs";
@@ -327,14 +327,86 @@ test("Mert'in kendi cümlesi senaryo yazarına eksiksiz gider ve işte saklanır
   assert.ok(!c.kayit.senaryo[0].includes("bir de kedi") && !c.kayit.senaryo[0].includes("yapay zekânın eki"));
 });
 
-test("konu ve söz uzunsa senaryo isteği sınırı aşmaz: sığmayan ilk söz gitmez, düzeltmede en yeni söz kalır", async () => {
-  const uzun = "çok ayrıntılı bir anlatım ".repeat(60);
-  const b = kur({ yanitlar: [yap({ is: "video_ekle", konu: "Kedi", sure: 10 })] });
+test("uzun yazı kaybolmaz: yazar özeti değil Mert'in yazdığını okur, sığmayan yerde cümle ortasından başlamaz, düzeltmede en yeni söz kalır", async () => {
+  const uzun = Array.from({ length: 60 }, (_, i) => `${i + 1}. ayrıntı dükkânda duruyor.`).join(" ");
+  const b = kur({ yanitlar: [yap({ is: "video_ekle", konu: `Saatçi ${"ö".repeat(700)}`, sure: 10 })] });
+  b.env.YAZAR = nesneTaklit(SenaryoYazari, b.env);
   await b.yaz(uzun);
-  assert.ok(!b.kayit.senaryo[0].includes("Mert'in kendi sözleri"));
-  const c = kur({ kv: { "asistan_is:x": { is: "video_ekle", konu: "K".repeat(1400), sure: 10, kimlik: "k1", istek: `ESKİSÖZ ${"a".repeat(1400)} YENİSÖZ` } } });
-  await c.dokun("/asistan_yap x");
-  assert.ok(c.kayit.senaryo[0].includes("YENİSÖZ") && !c.kayit.senaryo[0].includes("ESKİSÖZ"));
+  await b.env.YAZAR.calistir();
+  assert.ok(uzun.length > 1500 && b.kayit.senaryo[0].includes(uzun), "yazının tamamı senariste gitmeli");
+  assert.equal(b.kuyruk()[0].istek, uzun);
+  const c = kur({ yanitlar: [yap({ is: "video_ekle", konu: "Saatçi", sure: 10 })] }); // yazar nesnesi yok: 25 saniyelik kısa yol
+  await c.yaz(uzun);
+  const [, giden] = c.kayit.senaryo[0].match(/hikâyeye girmez\): ([^"]*)"/);
+  assert.match(giden, /^\d+\. ayrıntı.* 60\. ayrıntı dükkânda duruyor\.$/);
+  const d = kur({ kv: { "asistan_is:x": { is: "video_ekle", konu: "K".repeat(1400), sure: 10, kimlik: "k1", istek: `ESKİSÖZ ${"a".repeat(1400)} YENİSÖZ` } } });
+  await d.dokun("/asistan_yap x");
+  assert.ok(d.kayit.senaryo[0].includes("YENİSÖZ") && !d.kayit.senaryo[0].includes("KKK"));
+});
+
+test("Telegram'ın böldüğü çok uzun yazı tek istek gibi okunur, ayrı ayrı iki video açmaz", async () => {
+  const [ilk, son] = ["Dağ köyünde bir saatçi yaşıyor. ".repeat(127), "En sonda dedesine sarılıyor."];
+  const b = kur({ yanitlar: [yap({ is: "video_ekle", konu: "Saatçi", sure: 10 }), yap({ is: "video_ekle", konu: "İKİNCİ", sure: 10 })] });
+  const bir = b.yaz(ilk);
+  await new Promise((r) => setTimeout(r, 300));
+  await Promise.all([bir, b.yaz(son)]);
+  assert.deepEqual(b.kuyruk().map((k) => k.konu), ["Saatçi"]);
+  assert.equal(b.kayit.ai.length, 1);
+  assert.match(b.kayit.ai[0].messages.at(-1).content, /^Dağ köyünde[^]*sarılıyor\.$/);
+  assert.ok(b.kuyruk()[0].istek.startsWith(ilk.slice(0, 500)));
+  // Devamı gelmeyen uzun yazı da yanıtsız kalmaz.
+  const c = kur({ yanitlar: [yap({ is: "video_ekle", konu: "Tek", sure: 10 })] });
+  await c.yaz(ilk);
+  assert.equal(c.kuyruk().length, 1);
+});
+
+test("sahneleri tek tek yazdıysa video o kadar sahne olur; süre söylediyse onun dediği geçerlidir", async () => {
+  for (const [soz, ek, sure, desen] of [
+    ["1. sahne robot çölde yürüyo 2. sahnede çiçek buluyo 3. sahne suyunu veriyo 4. sahne yağmur yağıyo", {}, 20, /Yazdığın 4 sahneye göre 20 sn/],
+    ["ilk sahne köyde geçsin ikinci sahnede yağmur yağsın üçüncü sahnede kavuşsunlar", {}, 15, /Yazdığın 3 sahneye göre 15 sn/],
+    ["8 sahne olsun köyde geçen bi saatçi hikayesi", {}, 30, /en çok 6 sahne/],
+    ["1. sahne robot çölde yürüyo 2. sahnede çiçek buluyo 15 saniye olsun", { sure: 15 }, 15, null],
+    ["saatçinin 1. sahnede yaşlı göründüğü bi köy hikayesi yaz", {}, 15, null],
+  ]) {
+    const b = kur({ senaryo: paket(6), yanitlar: [yap({ is: "video_ekle", konu: "Kedi", ...ek })] });
+    await b.yaz(soz);
+    assert.deepEqual([b.kuyruk()[0].sure, b.kuyruk()[0].sahneler], [sure, sure / 5], soz);
+    if (desen) assert.match(b.metinler(), desen);
+    else assert.doesNotMatch(b.metinler(), /Yazdığın/);
+  }
+});
+
+test("yapay zekâya ulaşılamazsa anlatılan hikâye sohbette kaybolmaz: düğmeyle senaryosu yazılır, soru ve yakınma düğme çıkarmaz", async () => {
+  const hikaye = "yaşlı bi balıkçı fırtınada denize açılıyo dalgalar tekneyi deviriyo ama ipi bırakmıyo sonunda kıyıya varıyo";
+  const b = kur({ senaryo: paket(3) });
+  await b.yaz(hikaye);
+  assert.equal(b.kuyruk().length, 0);
+  await b.dokun(b.dugmeler().find((x) => x.startsWith("/asistan_yap")));
+  assert.equal(b.kuyruk()[0].konu, hikaye);
+  assert.ok(b.zararsiz());
+  for (const x of ["bugün hava çok soğuktu dışarı çıkmadım evde oturdum bütün gün öyle", "video neden bu kadar uzun sürüyor acaba bot mu bozuldu yoksa pod mu çalışmıyor?"]) {
+    const c = kur();
+    await c.yaz(x);
+    assert.ok(!c.dugmeler().some((y) => y?.startsWith("/asistan_yap")), x);
+  }
+});
+
+test("Groq'un üç modeli de doluysa Cloudflare'deki yedek model işi anlar; qwen'den dakikalık hakkını aşan yanıt istenmez", async () => {
+  const b = kur();
+  const istekler = [];
+  b.env.AI = { run: async (model, g) => (istekler.push({ model, ...g }), { choices: [{ message: yap({ is: "video_ekle", konu: "Yedek kedi", sure: 10 }) }] }) };
+  await b.yaz("bana karda kalan bir kedi videosu yapar mısın");
+  assert.deepEqual(b.kuyruk().map((k) => k.konu), ["Yedek kedi"]);
+  assert.equal(istekler[0].tools[0].function.name, "yap");
+  assert.equal(new Set(b.kayit.ai.map((x) => x.model)).size, 3);
+  assert.ok(b.kayit.ai.find((x) => x.model.startsWith("qwen/")).max_completion_tokens < 1000);
+});
+
+test("diziyi ve iki yollu bölümü de Mert'in kendi sözleriyle kurar", async () => {
+  const soz = "sol kulağı yırtık yaşlı bi robotun dizisini başlat her bölümde birini kurtarsın";
+  const b = kur({ senaryo: { ...paket(3), fikir: "Küçük robot sisli ormanda sönen feneri gece bitmeden yakmaya çalışır", ad: "Son Işık", tarz: "pixar" }, yanitlar: [yap({ is: "dizi_baslat", konu: "Robotun dizisi" })] });
+  await b.yaz(soz);
+  assert.ok(b.kayit.senaryo[0].includes(soz));
 });
 
 test("tutulamayan süre sessizce kısaltılmaz", async () => {
@@ -488,4 +560,47 @@ test("dizi de o mesajda söylenen süre ve yönle yazılır, ortak ayar değişm
   const [k] = b.kuyruk();
   assert.deepEqual([k.sure, k.yayin_turu, k.altyazi, k.dizi.bolum], [20, "video", "neon", 1]);
   assert.ok(![...b.store.keys()].some((x) => x.startsWith("wiz_")));
+});
+
+test("yapay zekâ anlatılan hikâyeye \"video mu istiyorsun\" derse Mert'e sorulmaz, video yazılır; başka soru aynen gider", async () => {
+  const fikir = "karlı dağda kaybolan kırmızı montlu küçük bi çocuk ve onu bulan beyaz kurt";
+  for (const soru of ["Video mu istiyorsun?", "Bunun için video hazırlayayım mı?", "Bu hikâyeden yeni bir video yapmamı ister misin?"]) {
+    const b = kur({ senaryo: paket(3), yanitlar: [soru] });
+    await b.yaz(fikir);
+    assert.deepEqual(b.kuyruk().map((k) => k.konu), [fikir], soru);
+    assert.ok(!b.metinler().includes(soru), soru);
+  }
+  const kibar = "Kuyrukta iş yok. Yeni bir video yapmamı ister misin?";
+  for (const [soru, yazi] of [
+    [kibar, "kuyrukta ne var göster bana hemen"], [kibar, "adam gemiyle denize açılıyo fırtına çıkıyo"], ["Yeni bir video yapmamı ister misin?", "bakiyem ne durumda söyle bakalım bana"],
+    ["Video mu istiyorsun?", "selam nasılsın bugün keyifler nasıl bakalım"], ["Yeni bir video hazırlayayım mı?", "dünkü video hiç olmamış ya çok karanlık çıkmış"],
+    ["Hangi videoyu silmemi istiyorsun?", "şu eski olanı kaldır artık listede görmek istemiyorum"], ["Videoyu yeniden üreteyim mi?", "ya dünkü video çok kötü çıkmış adamın yüzü bozuk"], ["Video mu istiyorsun?", "peki sen bana karlı dağda geçen bi hikaye anlatır mısın?"], ["Video mu istiyorsun?", "kedi falan"],
+  ]) {
+    const b = kur({ senaryo: paket(3), yanitlar: [soru] });
+    await b.yaz(yazi);
+    assert.equal(b.kuyruk().length, 0, soru);
+    assert.ok(b.metinler().includes(soru), soru);
+  }
+});
+
+test("yarım kalan araç çağrısında sıradaki model denenir, işi anahtar olarak yazan yanıt da anlaşılır", async () => {
+  const b = kur({ senaryo: paket(3), yanitlar: [arac("yap", '{"islemler":[{"video_ekle":{"konu":"Kırmızı montlu ço'), arac("yap", { islemler: [{ video_ekle: { konu: "Kaybolan çocuk ve kurt", bicim: "video" } }] })] });
+  await b.yaz("karlı dağda kaybolan kırmızı montlu çocuk ve onu bulan kurt yatay olsun");
+  assert.equal(b.kayit.ai.length, 2);
+  assert.notEqual(b.kayit.ai[0].model, b.kayit.ai[1].model);
+  assert.deepEqual(b.kuyruk().map((k) => [k.konu, k.yayin_turu]), [["Kaybolan çocuk ve kurt", "video"]]);
+});
+
+test("kaç sahne istediği sayıdan ya da sıra numarasından anlaşılır, başka sayılar karışmaz", () => {
+  for (const [yazi, n] of [
+    ["1. sahne çöl 2. sahnede robot 3. sahne su 4. sahne yağmur", 4], ["sahne 1 çöl sahne 2 robot çiçek buluyo sahne 3: yağmur", 3], ["birinci sahnede deniz ikinci sahnede ada", 2],
+    ["1 sahnede çöl var 2 sahnede robot", 2], ["dört sahnelik olsun", 4], ["iki sahne yeter", 2], ["8 sahne olsun", 8], ["her sahne 5 saniye olsun, 3 sahne", 3],
+    ["her sahne 4K olsun", 0], ["sahne 60 fps olsun", 0], ["son sahne 10 yaşındaki çocuk koşsun", 0], ["sahne 3 kişilik", 0], ["son iki sahne karanlık olsun", 0], ["ilk 2 sahnede yağmur yağsın", 0], ["ikinci sahne karanlık olsun", 0], ["tek sahne", 0], ["", 0],
+  ]) assert.equal(yazilanSahne(yazi), n, yazi);
+});
+
+test("yapay zekâ düzeltmenin hangi videoya ait olduğunu bilir: en son istenen videonun konusu DURUM'dadır", async () => {
+  const b = kur({ kv: { uret_kuyruk: [is("a1"), { ...is("a2"), konu: "karlı dağda kaybolan çocuk ve beyaz kurt" }] }, yanitlar: ["Tamam"] });
+  await b.yaz("naber");
+  assert.match(b.kayit.ai[0].messages[0].content, /en son istediği video, düzeltmeleri bunun içindir: a2 "karlı dağda kaybolan çocuk ve beyaz kurt"/);
 });
