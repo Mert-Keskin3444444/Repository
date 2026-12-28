@@ -1194,7 +1194,7 @@ def kaldirdigi_yaz(bas: str, ozel: str, ikinci: str, yakin: bool = False) -> str
     ad = "|".join(re.escape(x) for x in {*adlari(ikinci), *_ozel_ad(ikinci)})
     kalip = re.compile(rf"{_KALDIRIR}(?P<once>\s+up)?\s+(?P<kim>(?:(?:the|his|her)\s+(?:(?!(?:and|from|of)\b)[\w-]+\s+){{0,3}}?)?(?:{ad})|him|her)\b(?!['’])(?P<yer>{_KALKAN_YER})"
                        r"(?P<omuz>\s+(?:up\s+)?(?:onto|on|to)\s+(?:his|her)\s+(?:broad\s+|own\s+)?shoulders)?(?P<hedef>\s+(?:to|toward|towards)\s+(?:the|a|an|his|her)(?:\s+(?!(?:and|so|while|as|until|who|that)\b)[\w-]+){1,4})?"
-                       r"(?=\s*(?:[,.;]|$|(?:and|so|while|as|until)\b))", re.I)
+                       r"(?=\s*(?:[,.;]|$|(?:and|so|while|as|until|to\s+(?!(?:the|an?|his|her|its)\b)\w+)\b))", re.I)
 
     def yaz(m: re.Match) -> str:
         if not (m["once"] or m["yer"] or m["omuz"] or m["hedef"]):       # "lifts her": saçını, elini de kaldırıyor olabilir
