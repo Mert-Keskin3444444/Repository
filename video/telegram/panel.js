@@ -12,9 +12,8 @@ import { diziAyari, diziKonusu, diziUygula, diziyiYenile } from "./dizi.js";
 import { secimKonusu, secimUygula } from "./etkilesim.js";
 import { altyaziAdi, altyaziEkrani, altyaziMi } from "./gorunum.js";
 import { GROQ, modelDurumu } from "./model.js";
-import { takvimBosaldi } from "./takvim.js";
 
-const SURUM = "7"; // komut listesi veya alt klavye değişince artır: Telegram'a yeniden kaydedilir
+const SURUM = "6"; // komut listesi veya alt klavye değişince artır: Telegram'a yeniden kaydedilir
 const A40_SAAT = 0.59;
 const GECMIS_SINIRI = 200;
 const YEDEK_SURESI = 30 * 86400;
@@ -36,7 +35,6 @@ const KOMUTLAR = [
   ["kuyruk", "📋 Üretim kuyruğu"],
   ["gecmis", "🎞 Üretilen videolar"],
   ["onaylar", "🔔 Yayın onayı bekleyenler"],
-  ["takvim", "🗓 Yayın takvimi"],
   ["videolar", "📺 YouTube videolarını yönet"],
   ["yorumlar", "💬 Yorumlara AI ile yanıt"],
   ["istatistik", "📊 Üretim ve kanal istatistiği"],
@@ -59,7 +57,7 @@ const ALT_KLAVYE = {
 };
 
 // ───────── Küçük yardımcılar ─────────
-export const e = (x) => String(x ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+const e = (x) => String(x ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 export const kisa = (x, n) => {
   const h = [...String(x ?? "").replace(/\s+/g, " ").trim()];
   return h.length > n ? `${h.slice(0, n - 1).join("")}…` : h.join("");
@@ -80,9 +78,9 @@ const isaretli = (n) => (n > 0 ? `+${say(n)}` : say(n));
 const parcala = (d, n) => Array.from({ length: Math.ceil(d.length / n) }, (_, i) => d.slice(i * n, i * n + n));
 const topla = (d, f) => d.reduce((t, x) => t + (Number(f(x)) || 0), 0);
 const ist = (ts = Date.now()) => new Date(ts + 3 * 3600000); // Türkiye yıl boyu UTC+3; alanlar getUTC* ile okunur
-export const gun = (ts) => ist(ts).toISOString().slice(0, 10);
+const gun = (ts) => ist(ts).toISOString().slice(0, 10);
 const saatDk = (ts) => ist(ts).toISOString().slice(11, 16);
-export const tarih = (ts) => `${gun(ts).slice(8)}.${gun(ts).slice(5, 7)} ${saatDk(ts)}`;
+const tarih = (ts) => `${gun(ts).slice(8)}.${gun(ts).slice(5, 7)} ${saatDk(ts)}`;
 const cubuk = (oran, n = 10) => {
   const dolu = Math.round(Math.min(1, Math.max(0, oran)) * n);
   return "▰".repeat(dolu) + "▱".repeat(n - dolu);
@@ -261,7 +259,6 @@ const GIZLILIK_ADI = { public: "Herkese açık", private: "Gizli", unlisted: "Li
 const ytKopuk = (o) => ciz(o, ["📺 <b>YouTube'a bağlanılamadı</b>", "Oturum yenilenemedi. Birazdan tekrar dene; sürerse Sistem Sağlığı ekranı nedeni gösterir."], [[dugme("🩺 Sistem Sağlığı", "/sistem"), ANA]]);
 
 // ───────── Ekranlar ─────────
-const MOD_ADI = { auto: "🟢 otomatik", takvim: "🗓 takvimle", manuel: "⚪ onayınla" };
 async function anaEkran(o) {
   const [h, durum, kuyruk, gecmis, mod, fabrika, kalan, plan, panelDurum] = await Promise.all([
     hesap(o),
@@ -301,12 +298,11 @@ async function anaEkran(o) {
       `💰 Bakiye: <b>${para(h.bakiye)}</b>${h.bakiye === null ? "" : ort?.usd ? ` • yaklaşık ${Math.floor(h.bakiye / ort.usd)} video` : ` • ${(h.bakiye / A40_SAAT).toFixed(1)} sa A40`}`
     );
   } else s.push("🖥 RunPod şu an yanıt vermiyor");
-  s.push(`🚀 Yayın: ${MOD_ADI[mod]}`);
+  s.push(`🚀 Yayın: ${mod === "auto" ? "🟢 otomatik" : "⚪ onayınla"}`);
   await ciz(o, s, [
     [dugme("🎲 Rastgele", "/uret_rastgele", "primary"), dugme("🪄 Yeni Video", "/kat_video")],
     kuyruk?.length && h && !h.uretim.length ? [dugme(`▶️ Podu Aç ve Üret (${kuyruk.length})`, "/uret_baslat", "success")] : null,
     onay ? [dugme(`🔔 Onay Bekleyen (${onay})`, "/onaylar", "success")] : null,
-    plan.length || mod === "takvim" ? [dugme(`🗓 Yayın Takvimi${plan.length ? ` (${plan.length})` : ""}`, "/takvim")] : null,
     [dugme(`📋 Kuyruk${kuyruk?.length ? ` (${kuyruk.length})` : ""}`, "/kuyruk"), dugme("🎞 Geçmiş", "/gecmis")],
     [dugme("📺 YouTube", "/kat_yt"), dugme("📊 İstatistik", "/istatistik")],
     [dugme("🖥 Podlar", "/podlar"), dugme("💰 Finans", "/bakiye")],
@@ -579,7 +575,7 @@ async function onayEkrani(o) {
     const z = plan.find((p) => p.videoId === k.videoId);
     s.push("", `<b>${i + 1}.</b> ${e(kisa(k.baslik, 90))}`, `     ${z ? `⏰ ${tarih(z.ts)} yayınlanacak` : once(k.ts)}`);
   });
-  await ciz(o, s, [...parcala(d.map((k, i) => dugme(`${i + 1}`, `/yt ${k.videoId}`)), 5), [dugme("🗓 Yayın Takvimi", "/takvim"), dugme("🔄 Yenile", "/onaylar")], [ANA]]);
+  await ciz(o, s, [...parcala(d.map((k, i) => dugme(`${i + 1}`, `/yt ${k.videoId}`)), 5), [dugme("🔄 Yenile", "/onaylar"), ANA]]);
 }
 
 async function videolarEkrani(o) {
@@ -735,7 +731,7 @@ async function ayarEkrani(o) {
       "",
       `🎛 Yeni videolar: <b>${ayarOzeti(video)}</b>`,
       `🎙 Anlatıcı: <b>${anlaticiAdi(video.anlatici)}</b> • 🔤 Altyazı: <b>${altyaziAdi(video.altyazi)}</b>`,
-      `🚀 Yayın modu: <b>${MOD_ADI[mod]}</b>`,
+      `🚀 Yayın modu: <b>${mod === "auto" ? "otomatik" : "onayınla"}</b>`,
       `🗞 Günlük rapor: <b>${saatAdi(ay.rapor)}</b>`,
       `🔔 Düşük bakiye uyarısı: <b>${ay.uyari ? `${para(ay.uyari)} altında` : "kapalı"}</b>`,
       `⏰ Üretim hatırlatması: <b>${saatAdi(ay.hatirlat)}</b>`,
@@ -867,7 +863,6 @@ const yardimEkrani = (o) =>
       "<b>📺 YouTube</b>",
       "/videolar yönet • /onaylar yayın bekleyenler",
       "/yorumlar AI yanıt • /ceviri 8 dil • /yayin_mod",
-      "/takvim biten videolar her gün seçtiğin saatte çıksın",
       "",
       "<b>💰 Para ve podlar</b>",
       "/bakiye • /gpulist • /depolama",
@@ -1150,7 +1145,6 @@ export async function panelZamanlayici(o, bakiye, acikPod = null) {
     // Önce plandan düş: yayın yarıda kalırsa bot aynı videoyu her 15 dakikada yeniden denemesin, "Tekrar Dene" düğmesi gelir.
     await yaz(o, "yayin_plani", plan.filter((p) => p.ts > simdi));
     for (const p of vakti) isler.push(() => a.runCommand(`/yayinla ${p.videoId}`, env, o.chatId, null));
-    if (vakti.length === plan.length) isler.push(() => takvimBosaldi(o));
   }
   // Pod "bitti" demeden kapanmışsa (çökme, RunPod kesintisi) iş 40 dakika "üretiliyor" görünür ve kilitli kalırdı.
   // İki tur üst üste aranır: yeni biten işin kaydı KV'de bir dakika daha görünebilir.

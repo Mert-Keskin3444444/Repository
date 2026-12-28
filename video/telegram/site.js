@@ -10,7 +10,6 @@ import { VIDEO_AYAR, acikAyarlar } from "./ayar.js";
 import { diziBaslat, dizileriOku, diziSurdur, diziYaniti, yasayanBolumler } from "./dizi.js";
 import { acikSecimler, kazanan, oySay, secimBaslat } from "./etkilesim.js";
 import { bolumler as filmBolumleri, yenisiVar } from "./film.js";
-import { TAKVIM_SAATLERI, takvimSaatleri } from "./takvim.js";
 import { gundemOku, trendFikirleri } from "./trend.js";
 import { ALANLAR, asamaYazisi, ayarlar, basariliMi, birlesikHarf, duzenlemeYaniti, hataYazisi, hesap, kanalOku, kisa, nedeni, ortalama, sonVideolar, uretimOku, uretiyorMu, yuzde } from "./panel.js";
 
@@ -26,7 +25,7 @@ const degerler = (alan) => Object.keys(VIDEO_AYAR[alan].degerler).join("|");
 const IZINLI = [
   `/is_tasi ${KIMLIK} (bas|yukari|asagi)`, `/is_kalite ${KIMLIK} (720p60|1080p60|4K60)`, `/uret_sil ${KIMLIK}`, "/uret_temizle evet",
   `/uret_yenile ${KIMLIK}`, "/uret_baslat", `/tekrar ${KIMLIK}`, `/devam ${KIMLIK}`, `/yukle_tekrar ${KIMLIK}`,
-  `/kapat ${KIMLIK} evet`, "/hepsinikapat", "/link", "/sistem", "/yayin_mod (auto|manuel|takvim)", `/takvim (saat (${TAKVIM_SAATLERI.join("|")})|diz)`, "/otofabrika (ac [135]|kapat)",
+  `/kapat ${KIMLIK} evet`, "/hepsinikapat", "/link", "/sistem", "/yayin_mod (auto|manuel)", "/otofabrika (ac [135]|kapat)",
   `/yayinla ${VIDEO}`, `/yt_gizle ${VIDEO} evet`, `/zamanla ${VIDEO} (iptal|\\d{10})`,
   `/altyazi (${degerler("altyazi")})`, `/is_altyazi ${KIMLIK} (${degerler("altyazi")})`, `/is_anlatici ${KIMLIK} (${degerler("anlatici")})`,
   `/is_kurgu ${KIMLIK} (${degerler("kurgu")})`, ...acikAyarlar().map(([k]) => `/video_ayar ${k} (${degerler(k)})`),
@@ -106,10 +105,10 @@ export async function siteKomutu(cmd, parts, o) {
 async function durum(o) {
   const { env, a } = o;
   const oku = (k, v) => a.kvGet(env, k, v, "json");
-  const [h, u, kuyruk, gecmis, mod, fabrika, kalan, plan, ayar, wiz, gunluk, yazilan, fabrikaYazari, saatler] = await Promise.all([
+  const [h, u, kuyruk, gecmis, mod, fabrika, kalan, plan, ayar, wiz, gunluk, yazilan, fabrikaYazari] = await Promise.all([
     hesap(o), uretimOku(o), a.kuyrukOku(env), oku("uretim_gecmis", []), a.yayinModu(env), a.kvGet(env, "otofabrika_mode"),
     a.kvGet(env, "otofabrika_kalan", "0"), oku("yayin_plani", []), ayarlar(o), a.sihirbazAyar(env), oku("kanal_gunluk", []),
-    yazimlar(o), a.yazarDurumu(env, "fabrika"), takvimSaatleri(o),
+    yazimlar(o), a.yazarDurumu(env, "fabrika"),
   ]);
   const uretiyor = uretiyorMu(u) && (!h || h.uretim.length > 0); // pod kapandıysa son aşama artık geçerli değil
   return {
@@ -134,7 +133,6 @@ async function durum(o) {
     fabrikaYaziyor: Boolean(fabrikaYazari.suruyor && fabrikaYazari.is.fabrika.ac), // bitince podu kendisi açar
     yazimlar: yazilan,
     plan,
-    takvim: { saatler, secenek: TAKVIM_SAATLERI },
     ayar,
     wiz: Object.fromEntries(acikAyarlar().map(([k]) => [k, wiz[k]])),
     secenek: Object.fromEntries(acikAyarlar().map(([k, t]) => [k, Object.entries(t.degerler).map(([id, x]) => ({ id: k === "sure" ? Number(id) : id, ad: adi(x.ad), ne: x.ne || "" }))])),

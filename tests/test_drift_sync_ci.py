@@ -29,3 +29,25 @@ def test_drift_sync_guncellenen_dal_icin_ci_baslatir():
     assert "'ci.yml'" in betik and "'kontrol.yml'" in betik
     # CI yalnız dal gerçekten güncellendiyse (yeni HEAD) başlatılır
     assert "yeniSha === eskiSha" in betik
+
+
+def test_ci_parcalari_hicbir_testi_atlamaz(monkeypatch):
+    """Dört makine testleri paylaşır: her test tam bir parçada koşar ve birleştirenin baktığı satır dördünü de bekler."""
+    from types import SimpleNamespace as N
+
+    from conftest import pytest_collection_modifyitems as bol
+
+    ci = yaml.safe_load((WF / "ci.yml").read_text(encoding="utf-8"))["jobs"]
+    parcalar = ci["parca"]["strategy"]["matrix"]["sira"]
+    adlar = [f"tests/a.py::t[{i}]" for i in range(41)]
+    kosan = []
+    for no in parcalar:
+        monkeypatch.setenv("PARCA", f"{no}/{len(parcalar)}")
+        testler = [N(nodeid=x) for x in (adlar if no % 2 else adlar[::-1])]
+        atlanan = []
+        bol(N(hook=N(pytest_deselected=lambda items: atlanan.extend(items))), testler)
+        assert len(testler) + len(atlanan) == len(adlar)
+        kosan += [x.nodeid for x in testler]
+    assert sorted(kosan) == sorted(adlar)
+    assert f"/{len(parcalar)}" in next(x for x in ci["parca"]["steps"] if x.get("env", {}).get("PARCA"))["env"]["PARCA"]
+    assert ci["denetim"]["needs"] == "parca" and ci["denetim"]["if"] == "always()"

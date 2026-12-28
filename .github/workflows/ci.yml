@@ -27,9 +27,14 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  denetim:
-    name: Lint & Kural Denetimleri (GPU'suz)
+  # Testler tek makinede 14 dakika sürüyordu: dört makinede yan yana koşar (tests/conftest.py, PARCA), hiçbir test atlanmaz.
+  parca:
+    name: Testler ${{ matrix.sira }}/4
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        sira: [1, 2, 3, 4]
 
     steps:
       - name: Kodu al
@@ -57,7 +62,10 @@ jobs:
           # get_logger() with incompatible arguments, breaking TestClient-based tests.
 
       - name: Denetimleri çalıştır
-        run: pytest tests/ -v --tb=short --color=yes -rs
+        env:
+          PARCA: ${{ matrix.sira }}/4
+          PYTHONHASHSEED: "0"   # kümeden türeyen test adları dört makinede de aynı olsun
+        run: pytest tests/ -v --tb=short --color=yes -rs --durations=10
 
       - name: shellcheck (hata seviyesi)
         if: always()
@@ -68,3 +76,13 @@ jobs:
           else
             echo "[i] shellcheck kurulu değil, bash -n ile test edildi"
           fi
+
+  # PR'ı birleştirenin baktığı tek satır: dört parçanın dördü de yeşilse yeşildir.
+  denetim:
+    name: Lint & Kural Denetimleri (GPU'suz)
+    runs-on: ubuntu-latest
+    needs: parca
+    if: always()
+    steps:
+      - name: Dört parça da geçti mi?
+        run: test "${{ needs.parca.result }}" = success

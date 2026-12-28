@@ -601,12 +601,6 @@ async function isAc(id, sessiz) {
   );
 }
 
-const YAYIN_MODU = {
-  auto: { ad: "Hemen yayınla", ne: "Üretim bitince YouTube'da hemen herkese açılır.", oldu: "Biten videolar hemen yayınlanacak." },
-  takvim: { ad: "Takvimle", ne: "Gizli yüklenir, seçtiğin saatlerin ilk boşunda kendiliğinden herkese açılır.", oldu: "Biten videolar takvimdeki sıradaki saatte yayınlanacak." },
-  manuel: { ad: "Onayımı bekle", ne: "YouTube'a gizli yüklenir, sen onaylayınca açılır.", oldu: "Biten videolar onayını bekleyecek." },
-};
-
 /** Şimdiden sonraki ilk 6 yayın saati, İstanbul (yıl boyu UTC+3). */
 function yayinSaatleri() {
   const gece = Date.parse(`${gun(Date.now())}T00:00:00+03:00`);
@@ -810,9 +804,7 @@ function ayarlar() {
   };
   return [h(".bolum-bas", null, h("h2", null, "Ayarlar")), h(".ayarlar", null,
     h("section", null, h("h2.orta", null, "Yayın ve bildirim"),
-      satir("Biten video", YAYIN_MODU[D.mod].ne, secim("Yayın modu", Object.entries(YAYIN_MODU).map(([k, x]) => [k, x.ad]), D.mod, (v) => komut(null, `/yayin_mod ${v}`, YAYIN_MODU[v].oldu))),
-      D.mod === "takvim" ? satir("Yayın saatleri", "Her gün seçili her saatte bir video çıkar. Değişiklik yeni bitenlere uygulanır.", h(".secim", { role: "group", "aria-label": "Yayın saatleri" }, D.takvim.secenek.map((s) =>
-        h("button", { type: "button", "aria-pressed": String(D.takvim.saatler.includes(s)), onclick: (e) => komut(e.currentTarget, `/takvim saat ${s}`, "Saatler değişti.") }, String(s).padStart(2, "0"))))) : null,
+      satir("Biten video", D.mod === "auto" ? "Üretim bitince YouTube'da hemen herkese açılır." : "YouTube'a gizli yüklenir, sen onaylayınca açılır.", secim("Yayın modu", [["auto", "Hemen yayınla"], ["manuel", "Onayımı bekle"]], D.mod, (v) => komut(null, `/yayin_mod ${v}`, v === "auto" ? "Biten videolar hemen yayınlanacak." : "Biten videolar onayını bekleyecek."))),
       satir("Günlük rapor", "Üretim, harcama ve kanal özeti Telegram'a gelir.", ayarSec("Günlük rapor saati", saatler, D.ayar.rapor, "/rapor_ayar")),
       satir("Üretim hatırlatması", "Telegram'a başlatma düğmesi gelir; pod kendiliğinden açılmaz.", ayarSec("Hatırlatma saati", saatler, D.ayar.hatirlat, "/hatirlat")),
       satir("Düşük bakiye uyarısı", "Bakiye bu tutarın altına inince bir kez haber verir.", ayarSec("Uyarı sınırı", [[1, "$1"], [2, "$2"], [5, "$5"], [10, "$10"], [null, "Kapalı"]], D.ayar.uyari, "/uyari"))),

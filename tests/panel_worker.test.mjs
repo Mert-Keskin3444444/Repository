@@ -128,7 +128,7 @@ test("paneldeki her düğme çalışan bir ekrana gider ve Telegram'ın kabul ed
       assert.ok(!/^Hata:/m.test(metin), `${komut}: ${metin}`);
       for (const m of b.kayit.tg) for (const v of veri(m)) if (!/^\/(uret_(sec|tarz)|olustur_pod|evrim)/.test(v)) gorulen.add(v);
     }
-    for (const k of ["/is a1", "/kayit g0", `/yt ${VID}`, "/sistem", "/onaylar", "/rapor", "/hatirlat 18", "/is_sil a1", "/takvim", "/takvim ac", "/takvim saat 12"]) assert.ok(gorulen.has(k), `${k} hiçbir ekrandan açılamıyor`);
+    for (const k of ["/is a1", "/kayit g0", `/yt ${VID}`, "/sistem", "/onaylar", "/rapor", "/hatirlat 18", "/is_sil a1"]) assert.ok(gorulen.has(k), `${k} hiçbir ekrandan açılamıyor`);
     assert.ok(gorulen.size > 70, String(gorulen.size));
   }
 });
