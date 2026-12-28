@@ -208,8 +208,9 @@ const PLAN = { fikir: "Küçük bakır robot, sisli ormanda arkadaşını ararke
 const secimAi = (s) => (s.startsWith("İzleyicinin yön") ? PLAN : paket);
 
 test("etkileşimli bölüm: son cümle, açıklama ve ilk yorum aynı iki seçeneği sorar, kahraman saklanır", async () => {
-  const b = kur({ json: secimAi });
+  const b = kur({ json: secimAi, kv: { koc: { ts: Date.now(), ders: "İlk söz soruyla başlasın.", videolar: {} } } });
   await b.dokun("/secim");
+  assert.ok(b.k.ai.some((x) => x.u.includes("ölçülen ders: İlk söz soruyla başlasın.\n") && x.u.includes("ETKİLEŞİMLİ")));
   const [is] = b.json("uret_kuyruk");
   assert.equal(is.seslendirmeler.at(-1), "Karar senin: A, kapıyı açsın. B, köprüden atlasın.");
   assert.ok(is.seslendirmeler.at(-1).length <= 90 && is.seslendirmeler.length === 3);
