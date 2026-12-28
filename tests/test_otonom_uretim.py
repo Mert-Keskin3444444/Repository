@@ -8,6 +8,7 @@ import subprocess
 import sys
 import threading
 import types
+import wave
 from pathlib import Path
 
 import numpy as np
@@ -398,6 +399,79 @@ def test_her_tonun_anlaticisi_ve_muzigi_var():
         assert len(ruh.muzik) >= 3 and {m + ".opus" for m in ruh.muzik} <= var, ad
         assert (oa.ANLATICILAR / f"{ad}.wav").stat().st_size > 100_000, ad
     assert {m + ".opus" for ruh in oa.RUHLAR.values() for m in ruh.muzik} == var           # depoda hiç çalınmayan parça durmaz
+
+
+def test_anlaticinin_cinsi_hikayeyi_kim_anlatiyorsa_ondan(tmp_path, monkeypatch):
+    kadin = "A woman in her thirties with short black hair. She wears a red coat. {} Real live-action film frame shot on 35mm."
+    film = " ||| ".join(kadin.format(x) for x in ("A dark hall. She locks the door.", "A dark hall. She looks up.", "A dark hall. She runs."))
+    ben = ["Gece yarısı kapıyı kilitledim.", "Sabah onu açık buldum.", "Peki bu evde benden başka kim var?"]
+    uc = ["Kadın gece yarısı kapıyı kilitledi.", "Sabah masada bir not buldu: beni sakın bekleme, eve dönmeyeceğim.", "Bir adım attı, eğitim salonu tamamen boştu."]
+    assert oa.cins_bul(ben, film, "korku") == "kadin" and oa.cins_bul(uc, film, "korku") == "erkek"
+    assert oa.cins_bul(ben, film.replace("woman", "man").replace("She", "He"), "masal") == "erkek"
+    assert oa.cins_bul(ben, "A silver robot. It walks. ||| A silver robot. It stops.", "masal") == "kadin"       # cinsi yazmıyor: tonun kendi sesi
+    assert oa.cins_bul(uc, film, "korku", "kadin") == "kadin" and oa.cins_bul(ben, film, "korku", "erkek") == "erkek"       # elle seçim önde
+    assert oa.cins_bul([], film, "huzun") == "kadin" and oa.cins_bul(uc, "", "korku", "bilinmeyen") == "erkek"
+
+
+def test_her_tonun_iki_anlaticisi_var_eski_is_degismez(tmp_path, monkeypatch):
+    for ad, asil in oa.ASIL_CINS.items():
+        oteki = {"kadin": "erkek", "erkek": "kadin"}[asil]
+        assert oa.anlatici_kaydi(ad) == oa.anlatici_kaydi(ad, asil) == oa.ANLATICILAR / f"{ad}.wav"
+        assert oa.anlatici_kaydi(ad, oteki) == oa.ANLATICILAR / f"{ad}_{oteki}.wav", ad
+        with wave.open(str(oa.anlatici_kaydi(ad, oteki))) as f:
+            assert f.getframerate() == 48000 and f.getnchannels() == 1 and 5 < f.getnframes() / 48000 < 13, ad
+            x = np.frombuffer(f.readframes(f.getnframes()), "<i2").astype(float)
+        kare = np.abs(x[:len(x) // 480 * 480]).reshape(-1, 480).max(1)
+        assert (kare[20:-40] == 0).sum() >= 5 and not kare[-30:].any(), ad                 # araları tam sessiz: hışırtı okumaya da geçer, satırlar ayrılmaz
+    assert set(oa.ASIL_CINS) == set(oa.RUHLAR)
+    monkeypatch.setattr(oa.os.path, "exists", lambda y: True)
+    isler = []
+
+    def calistir(cmd, sure, ortam):
+        isler.append(json.loads(Path(cmd[3]).read_text(encoding="utf-8")))
+        Path(cmd[5]).write_text(json.dumps({"sureler": [2.0, 2.0], "uyarilar": []}))
+        return 0, ""
+    notlar = [oa.seslendirme_hazirla(["Kapı açıldı.", "Işık söndü."], "korku", "voxcpm2", str(tmp_path), calistir, 1, **k)[1][0]
+              for k in ({}, {"cins": "kadin"})]
+    assert [Path(x["kayit"]).name for x in isler] == ["korku.wav", "korku_kadin.wav"] and all("kayit" not in s for x in isler for s in x["satirlar"])
+    assert "korku (erkek)" in notlar[0] and "korku (kadın)" in notlar[1]
+
+
+def test_kendi_sesiyle_anlatim_bozuk_kayitta_hazir_anlaticiya_doner(tmp_path, monkeypatch):
+    soz = oa.RUHLAR["masal"].soz
+    kayit, sessiz, bos = tmp_path / "telefon.ogg", tmp_path / "sessiz.wav", tmp_path / "bos.ogg"
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(oa.ANLATICILAR / "masal.wav"), "-af", "volume=-15dB,adelay=1500,apad=pad_dur=2", "-c:a", "libopus",
+                    "-ar", "48000", str(kayit)], check=True)                              # Telegram'ın ses mesajı: kısık, başı sonu boş
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "anullsrc=r=48000:cl=mono", "-t", "9", str(sessiz)], check=True)
+    bos.write_bytes(b"")
+    yol, okunan = oa.kendi_kaydi((str(kayit), soz), str(tmp_path))
+    with wave.open(yol) as f:
+        x = np.frombuffer(f.readframes(f.getnframes()), "<i2") / 32768
+        assert (f.getframerate(), f.getnchannels()) == (48000, 1) and okunan == soz
+    with wave.open(str(oa.ANLATICILAR / "masal.wav")) as f:
+        assert abs(len(x) - f.getnframes()) / 48000 < 0.4                                   # baştaki ve sondaki boşluk gitti
+    assert abs(20 * np.log10(np.sqrt(np.mean(x ** 2))) + 22) < 0.6 and not x[-int(0.3 * 48000):].any()
+    t = np.arange(48000) / 48000
+    soz_ = np.sin(2 * np.pi * 200 * t).astype(np.float32) * 0.3
+    zemin = np.random.default_rng(1).normal(0, 0.002, 4 * 48000).astype(np.float32)
+    x = zemin + np.concatenate([soz_, soz_ * 0, soz_, soz_ * 0])
+    y = oa.duraklari_sustur(x)
+    assert not y[int(1.1 * 48000):int(1.9 * 48000)].any() and np.allclose(y[4800:43200], x[4800:43200])     # yalnız sözün arası susar
+    monkeypatch.setattr(oa.os.path, "exists", lambda y: True)
+    isler = []
+
+    def calistir(cmd, sure, ortam):
+        isler.append(json.loads(Path(cmd[3]).read_text(encoding="utf-8")))
+        Path(cmd[5]).write_text(json.dumps({"sureler": [2.0], "uyarilar": []}))
+        return 0, ""
+
+    def okut(kendi):
+        return oa.seslendirme_hazirla(["Kapı açıldı."], "korku", "voxcpm2", str(tmp_path), calistir, 1, kendi=kendi)[1]
+    assert "anlatıcı kendi sesin" in okut((str(kayit), "Kısa söz " + soz))[0] and isler[-1]["kayit"] == yol and isler[-1]["kayit_sozu"].startswith("Kısa söz")
+    for bozuk in ((str(sessiz), soz), (str(bos), soz), (str(tmp_path / "yok.ogg"), soz), (str(kayit), ""), (str(kayit), "Kısa."), ("tek",)):
+        notlar = okut(bozuk)
+        assert "kendi sesin kullanılamadı" in notlar[0] and "korku (erkek)" in notlar[1], bozuk
+        assert Path(isler[-1]["kayit"]).name == "korku.wav" and isler[-1]["kayit_sozu"] == oa.RUHLAR["korku"].soz
 
 
 def test_satirlar_okunabilir_hale_gelir():

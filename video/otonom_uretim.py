@@ -648,14 +648,17 @@ def _paralel_ses_olur() -> bool:
 
 def uret_video(is_id: str, prompt: str, seslendirme: str, sure: int, res: str, tts: str, dikey: bool, konu: str,
                py: str, calistir, asama, anlatici: str = "", tarz: str = "", altyazi: str = "oto", kapak: str = "",
-               dizi: dict | None = None, ara_cekimler: list | None = None, kurgu: str = "", konusanlar: list | None = None) -> dict:
+               dizi: dict | None = None, ara_cekimler: list | None = None, kurgu: str = "", konusanlar: list | None = None,
+               anlatici_cins: str = "", anlatici_kayit: tuple[str, str] | None = None) -> dict:
     """{"yol": son mp4 | None, "ses_ok": bool, "parcalar": [...], "notlar": [...]}
 
     calistir(cmd, zaman_asimi, ek_ortam) -> (rc, çıktı kuyruğu). ses_ok yalnız anlatım gerçekten videodaysa True.
     altyazi: otonom_altyazi.STILLER anahtarı ya da "oto". kapak: kapak yazısı; kapak <yol>.kapak.jpg dosyasına yazılır.
     dizi: {"id", "bolum"}; aynı dizinin bölümleri aynı kahraman görselinden çizilir.
     ara_cekimler: [{"sahne": 1'den sayılır, "prompt"}], kurgu: "sade" ise hiçbiri çizilmez (otonom_kurgu).
-    konusanlar: seslendirme satırı başına, sözü ekranda söyleyen kişi ya da null (otonom_konusma)."""
+    konusanlar: seslendirme satırı başına, sözü ekranda söyleyen kişi ya da null (otonom_konusma).
+    anlatici_cins: "kadin", "erkek" ya da "" (otonom_audio.cins_bul). anlatici_kayit: kullanıcının kendi sesi, (ses dosyası, okuduğu söz);
+    verilince ton yalnız müziği seçer (otonom_audio.kendi_kaydi)."""
     notlar: list[str] = []
     if (net := netlestir(prompt)) != prompt:
         prompt = net
@@ -683,12 +686,14 @@ def uret_video(is_id: str, prompt: str, seslendirme: str, sure: int, res: str, t
 
     anlar = [("", time.time())]         # aşama süreleri nota yazılır: hız işinde darboğaz ölçümle seçilsin
     ruh = oa.ruh_bul(f"{konu} {seslendirme}", prompt, anlatici, tarz)
+    # Dizinin bölümleri tek sesle sürsün: bir bölüm birinci, öteki üçüncü ağızdan yazılınca anlatıcı değişmesin
+    cins = oa.cins_bul([] if dizi else metinler, prompt, ruh, anlatici_cins)
     baslar = sahne_baslari(len(metinler), parca)
 
     def seslendir(kart: int | None = None):
         ortam = {} if kart is None else {"CUDA_VISIBLE_DEVICES": str(kart), "MERT_SES_BELLEK_GB": "9"}
         return oa.seslendirme_hazirla(metinler, ruh, tts, klasor, lambda c, z, o: calistir(c, z, {**(o or {}), **ortam}), tohum,
-                                      [otonom_konusma.kayit(k) for k in kisiler])
+                                      [otonom_konusma.kayit(k) for k in kisiler], cins, anlatici_kayit)
 
     def yerlestir(satirlar) -> oa.Yerlesim:
         return oa.yerlesim_hesapla([baslar[no] for no, _, _ in satirlar], [d for _, _, d in satirlar], video_sn,
