@@ -11,8 +11,8 @@ const YANIT = { c1: "Köprüdeki o an bizi de çok uğraştırdı, fark etmene s
 const ISTEK = "Fırtınada batan denizaltısından kurtulmaya çalışan yaşlı bir kaptan son hava tüpünü arar";
 const GUN = 86400000;
 
-const yorum = (id, metin, { kim = "izleyici", yanitlayan = [], gun = 0, video = "v1" } = {}) => ({
-  snippet: { videoId: video, topLevelComment: { id, snippet: { authorDisplayName: `<${kim}>`, authorChannelId: { value: kim }, textOriginal: metin, publishedAt: new Date(Date.now() - gun * GUN).toISOString() } } },
+const yorum = (id, metin, { kim = "izleyici", yanitlayan = [], toplam = yanitlayan.length, gun = 0, video = "v1" } = {}) => ({
+  snippet: { videoId: video, totalReplyCount: toplam, topLevelComment: { id, snippet: { authorDisplayName: `<${kim}>`, authorChannelId: { value: kim }, textOriginal: metin, publishedAt: new Date(Date.now() - gun * GUN).toISOString() } } },
   replies: { comments: yanitlayan.map((k) => ({ snippet: { authorChannelId: { value: k } } })) },
 });
 const UC = () => [yorum("c1", "Köprü sahnesi <harika>"), yorum("c2", "Sonu çok hızlı bitti"), yorum("c3", "Denizaltı videosu da yapın")];
@@ -23,7 +23,7 @@ const YAZ = (istek) => ({
 
 function kur({ yorumlar = UC(), yaz = YAZ, kv = {}, bagli = true } = {}) {
   const store = new Map(Object.entries(kv)), tg = [], giden = [], istekler = [], yazar = [];
-  const b = { yorumlar, yaz, hata: {} };
+  const b = { yorumlar, yaz, hata: {}, kopan: {}, altinda: {}, arada: {} };
   const env = {
     TELEGRAM_BOT_TOKEN: "T", TELEGRAM_USER_ID: "42", RUNPOD_API_KEY: "K", GROQ_API_KEY: "G", ...(bagli ? { YOUTUBE_CLIENT_ID: "a", YOUTUBE_CLIENT_SECRET: "b", YOUTUBE_REFRESH_TOKEN: "c" } : {}),
     CHAT_MEMORY: { get: async (k, o) => { const v = store.get(k) ?? null; return v && (o?.type || o) === "json" ? JSON.parse(v) : v; }, put: async (k, v) => void store.set(k, v), delete: async (k) => void store.delete(k) },
@@ -36,12 +36,19 @@ function kur({ yorumlar = UC(), yaz = YAZ, kv = {}, bagli = true } = {}) {
     else if (url.includes("groq.com")) {
       const g = JSON.parse(init.body).messages.map((m) => m.content).join("\n");
       istekler.push(g);
+      await b.arada.yaz?.();
       return Response.json({ choices: [{ message: { content: JSON.stringify(b.yaz(g) ?? "yok") } }] });
     } else if (url.includes("/channels")) return Response.json({ items: [{ id: "KANAL", snippet: { title: "Mert Studio" }, statistics: {}, contentDetails: {} }] });
     else if (url.includes("commentThreads")) return Response.json(b.yorumlar ? { items: b.yorumlar } : { error: { message: "quota <exceeded>" } });
-    else if (url.includes("/comments?")) {
+    else if (url.includes("/comments?") && !init.body) {
+      const id = new URL(url).searchParams.get("parentId");
+      if (b.altinda[id] === null) throw new TypeError("Network connection lost.");
+      return Response.json({ items: (b.altinda[id] || []).map((k) => ({ snippet: { authorChannelId: { value: k } } })) });
+    } else if (url.includes("/comments?")) {
       const s = JSON.parse(init.body).snippet;
-      if (b.hata[s.parentId]) return Response.json({ error: { message: b.hata[s.parentId] } }, { status: 403 });
+      if (b.hata[s.parentId]) return Response.json({ error: { code: 403, message: b.hata[s.parentId] } }, { status: 403 });
+      await b.arada.gonder?.(s.parentId);
+      if (b.kopan[s.parentId]) throw new DOMException("The operation was aborted due to timeout", "TimeoutError");
       giden.push([s.parentId, s.textOriginal]);
       return Response.json({ id: `y${giden.length}` });
     } else if (url.includes("/videos?")) return Response.json({ items: [{ id: "v1", snippet: { title: "Köprüdeki Son Adım" } }] });
@@ -107,6 +114,55 @@ test("gönderilemeyen yanıtın taslağı durur, nedeni yazılır, yeniden denen
   b.hata = {};
   await b.dokun(b.tus("✅ Yanıtı Gönder"));
   assert.deepEqual(b.giden.map(([id]) => id), ["c1", "c3", "c2"]);
+});
+
+test("yanıt gelmeden kopan gönderim: YouTube'a bakılır, yazılmışsa bir daha gitmez, bakılamıyorsa gönderilmez", async () => {
+  const b = kur();
+  b.kopan = { c1: true, c2: true };
+  b.altinda = { c1: ["ali", "KANAL"], c2: null }; // c1 yazılmış ama yanıtı bize ulaşmamış, c2 bilinmiyor
+  await b.dokun("/yorumlar");
+  await b.dokun(b.tus("3 Yanıtı da Gönder"));
+  assert.match(b.son().text, /✅ 2 yanıt YouTube'da\.\n❌ Yanıt gönderilemedi: [^\n]+\nYeniden gönderirsen önce YouTube'a bakarım/);
+  assert.deepEqual([b.kayit().liste.map((y) => y.id), b.giden.map(([id]) => id)], [["c2"], ["c3"]]);
+  b.kopan = {};
+  await b.dokun("/yorumlar"); // yenilenince de unutulmaz
+  await b.dokun(b.tus("✅ Yanıtı Gönder"));
+  assert.deepEqual([b.kayit().liste.length, b.giden.length], [1, 1]);
+  b.altinda = { c2: ["KANAL"] };
+  await b.dokun(b.tus("✅ Yanıtı Gönder"));
+  assert.match(b.son().text, /YouTube'da[^]*Yanıt bekleyen yorum yok/);
+  assert.equal(b.giden.length, 1);
+});
+
+test("liste yenilenirken ya da başka yanıt yazılırken gönderilen yorum geri gelmez", async () => {
+  const b = kur();
+  await b.dokun("/yorumlar");
+  b.yorumlar = [yorum("c9", "Yeni gelen"), ...UC()];
+  b.arada.yaz = async () => { b.arada = {}; await b.dokun("/yorum"); await b.dokun(b.tus("3 Yanıtı da Gönder")); };
+  await b.dokun("/yorumlar"); // eski liste okunmuş, yapay zekâ beklenirken üçü gitti
+  assert.deepEqual([b.giden.length, b.kayit().liste.map((y) => y.id), b.kayit().biten], [3, ["c9"], ["c1", "c2", "c3"]]);
+
+  const c = kur();
+  await c.dokun("/yorumlar");
+  c.arada.yaz = async () => { c.arada = {}; await c.dokun("/yorum ac c1"); await c.dokun(c.tus("✅ Gönder")); };
+  c.yaz = () => ({ yanitlar: [{ no: 1, yanit: "Bambaşka bir yanıt", istek: "" }] });
+  await c.dokun("/yorum baska c1");
+  assert.match(c.son().text, /artık listede değil/);
+  assert.deepEqual([c.kayit().liste.map((y) => y.id), c.kayit().biten], [["c2", "c3"], ["c1"]]);
+
+  const d = kur(); // gönderim sürerken yenilenen liste, yoldakini bekliyor göstermez
+  await d.dokun("/yorumlar");
+  const hepsi = d.tus("3 Yanıtı da Gönder");
+  d.arada.gonder = async (id) => { if (id === "c2") { await d.dokun("/yorumlar"); assert.match(d.son().text, /Yanıt bekleyen yorum yok/); } };
+  await d.dokun(hepsi);
+  assert.deepEqual([d.giden.length, d.kayit().liste, d.kayit().yolda], [3, [], {}]);
+});
+
+test("kalabalık yorumda kanalın yanıtı aranır: YouTube listede yalnız birkaç yanıtı verir", async () => {
+  const b = kur({ yorumlar: [yorum("c1", "Köprü sahnesi", { yanitlayan: ["ali"], toplam: 9 }), yorum("c2", "Sonu çok hızlı bitti", { yanitlayan: ["ali"], toplam: 7 })] });
+  b.altinda = { c1: ["ali", "KANAL"], c2: ["ali"] };
+  await b.dokun("/yorumlar");
+  assert.deepEqual(b.kayit().liste.map((y) => y.id), ["c2"]);
 });
 
 test("tek yorum: başka yanıt, kendi yanıtı, geçme; değişmiş taslağın eski düğmesi göndermez", async () => {

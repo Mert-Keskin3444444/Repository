@@ -5,45 +5,73 @@
  * Hiçbir yanıt kendiliğinden yazılmaz: YouTube'un geliştirici kuralları kullanıcı adına yazılan her şey için önceden açık onay ister.
  * Yorum yabancının yazısıdır: yapay zekâya veri diye verilir, dönen taslağı Mert görmeden hiçbir yere gitmez. Düğmedeki damga, gösterilen
  * taslağın damgasıdır: liste sonradan değiştiyse gönderilmez, yenisi gösterilir.
- * Kayıtlar: yorum_taslak { ts: damga, kanal, kalan, liste: [{ id, kisi, metin, baslik, yanit, istek }], biten: [id] }, yorum_gun, yorum_kapali "1".
+ * İzleyiciye aynı yanıt iki kez yazılmaz: gönderilmekte olan (yolda) ve giden (biten) yorum listeye dönmez; YouTube yanıt vermeden kopan
+ * gönderim "belirsiz" kalır, yeniden denenmeden önce yorumun altına bakılır.
+ * Kayıtlar: yorum_taslak { ts: damga, kanal, kalan, liste: [{ id, kisi, metin, baslik, yanit, istek, belirsiz }], biten: [id], yolda: { id: an } },
+ * yorum_gun, yorum_kapali "1".
  */
 import { fikirEkle } from "./fikir.js";
-import { ANA, ciz, dugme, e, gun, hataYazisi, ist, kanalOku, kisa, parcala, yt } from "./panel.js";
+import { ANA, ciz, dugme, e, gun, ist, kanalOku, kisa, parcala, yt } from "./panel.js";
 
 const KAYIT = "yorum_taslak";
 const EKRANDA = 5;
 const BITEN = 200;
+const YOLDA_MS = 120000; // bundan eskisi yarıda kesilmiştir, gidip gitmediğini YouTube söyler
 const ESKI_MS = 30 * 86400000; // aylar önceki yoruma yanıt yazılmaz
 const HABER_SAATI = 19; // İstanbul
 const YANIT_HARF = 300, KENDI_HARF = 1000;
-const ISTEM = "💬 Yoruma yanıtın";
+const ISTEM = "💬 Yoruma yanıtın", YOK = "Bu yorum artık listede değil.";
 const UYGUNSUZ = /https?:|www\.|\.(?:com|net|org)\b|@\w/i;
 
-const bosKayit = { ts: 0, kanal: "", kalan: 0, liste: [], biten: [] };
+const bosKayit = { ts: 0, kanal: "", kalan: 0, liste: [], biten: [], yolda: {} };
 const kayitOku = async (o) => ({ ...bosKayit, ...(await o.a.kvGet(o.env, KAYIT, null, "json")) });
-/** Her yazılışta damga değişir: eski ekrandaki "gönder" başka bir taslağı göndermesin. */
-async function kayitYaz(o, k) {
-  const yeni = { ...k, ts: Math.max(Date.now(), k.ts + 1), biten: k.biten.slice(-BITEN) };
+/**
+ * Kaydı o anki hâlinden değiştirir: YouTube ve yapay zekâ beklenirken Mert başka bir yanıtı göndermiş olabilir.
+ * Her yazılışta damga değişir: eski ekrandaki "gönder" başka bir taslağı göndermesin.
+ */
+async function guncelle(o, degisen) {
+  const k = await kayitOku(o), yeni = { ...k, ...degisen(k), ts: Math.max(Date.now(), k.ts + 1) };
+  yeni.biten = yeni.biten.slice(-BITEN);
   await o.env.CHAT_MEMORY.put(KAYIT, JSON.stringify(yeni));
   return yeni;
 }
 const damga = (k) => k.ts.toString(36);
+const yoldakiler = (k) => Object.entries(k.yolda).filter(([, an]) => an > Date.now() - YOLDA_MS);
+/** Listeye dönmeyecek yorumlar. */
+const dusenler = (k) => new Set([...k.biten, ...yoldakiler(k).map(([id]) => id)]);
 
 // ───────── YouTube ─────────
-/** Kanalın yanıtlamadığı yorumlar, yeniden eskiye. */
-function bekleyenler(items, kanal, biten) {
-  const bizden = (y) => y?.snippet?.authorChannelId?.value === kanal;
-  return items
-    .filter((c) => !bizden(c.snippet?.topLevelComment) && !(c.replies?.comments || []).some(bizden))
-    .map(({ snippet: { videoId, topLevelComment: { id, snippet: s = {} } = {} } = {} }) => ({ id, videoId, kisi: kisa(s.authorDisplayName || "İzleyici", 40), metin: String(s.textOriginal || s.textDisplay || "").trim().slice(0, 500), ts: Date.parse(s.publishedAt) || Date.now() }))
-    // Tek harf etkileşimli bölümün oyudur (/oylar), yalnız simgeden oluşana yazılacak söz yoktur.
-    .filter((y) => /^[\w-]{1,40}$/.test(y.id || "") && /\p{L}{2}/u.test(y.metin) && y.ts > Date.now() - ESKI_MS && !biten.includes(y.id));
+const yazani = (y) => y?.snippet?.authorChannelId?.value;
+/** Kanal bu yoruma yanıt vermiş mi; okunamazsa null. */
+async function yanitlandi(token, kanal, id) {
+  const r = await yt(token, `comments?part=snippet&parentId=${id}&maxResults=100`);
+  return Array.isArray(r?.items) ? r.items.some((y) => yazani(y) === kanal) : null;
 }
 
-/** Yanıtı YouTube'a yazar; olmazsa nedeni, olursa boş döner. */
-async function gonder(token, id, metin) {
-  const r = await yt(token, "comments?part=snippet", { method: "POST", body: JSON.stringify({ snippet: { parentId: id, textOriginal: metin } }) });
-  return r?.id ? "" : r?.error?.message || "YouTube yanıt vermedi";
+/** Kanalın yanıtlamadığı yorumlar, yeniden eskiye. */
+async function bekleyenler(token, items, kanal) {
+  const adaylar = items
+    .filter((c) => yazani(c.snippet?.topLevelComment) !== kanal && !(c.replies?.comments || []).some((y) => yazani(y) === kanal))
+    .map(({ replies, snippet: { videoId, totalReplyCount = 0, topLevelComment: { id, snippet: s = {} } = {} } = {} }) => ({ id, videoId, gizliYanit: totalReplyCount > (replies?.comments || []).length, kisi: kisa(s.authorDisplayName || "İzleyici", 40), metin: String(s.textOriginal || s.textDisplay || "").trim().slice(0, 500), ts: Date.parse(s.publishedAt) || Date.now() }))
+    // Tek harf etkileşimli bölümün oyudur (/oylar), yalnız simgeden oluşana yazılacak söz yoktur.
+    .filter((y) => /^[\w-]{1,40}$/.test(y.id || "") && /\p{L}{2}/u.test(y.metin) && y.ts > Date.now() - ESKI_MS);
+  // YouTube kalabalık yorumun yanıtlarından birkaçını verir, bizimki aralarında olmayabilir.
+  let hak = 15; // Cloudflare bir istekte en çok 50 adrese gidilmesine izin veriyor
+  const yanitli = await Promise.all(adaylar.map((y) => y.gizliYanit && hak-- > 0 && yanitlandi(token, kanal, y.id)));
+  return adaylar.filter((_, i) => !yanitli[i]);
+}
+
+/** Yanıtı YouTube'a yazar: { oldu } ya da { hata, belirsiz: yanıt yine de yazılmış olabilir }. */
+async function gonder(token, kanal, y) {
+  if (y.belirsiz) {
+    const bakildi = await yanitlandi(token, kanal, y.id);
+    if (bakildi !== false) return bakildi ? { oldu: true } : { hata: "YouTube yanıt vermedi", belirsiz: true };
+  }
+  const r = await yt(token, "comments?part=snippet", { method: "POST", body: JSON.stringify({ snippet: { parentId: y.id, textOriginal: y.yanit } }) });
+  if (r?.id) return { oldu: true };
+  const hata = r?.error?.message || "YouTube yanıt vermedi", kod = r?.error?.code;
+  if (kod >= 400 && kod < 500) return { hata };
+  return (await yanitlandi(token, kanal, y.id)) ? { oldu: true } : { hata, belirsiz: true };
 }
 
 // ───────── Taslaklar ─────────
@@ -80,7 +108,7 @@ async function yenile(o) {
   if (!kanal) return { hata: token ? "YouTube şu an yanıt vermedi." : "YouTube bağlantısı eksik.", kopuk: !token };
   const cevap = await yt(token, `commentThreads?part=snippet,replies&allThreadsRelatedToChannelId=${kanal.id}&maxResults=50&order=time&textFormat=plainText`);
   if (!Array.isArray(cevap?.items)) return { hata: `Yorumlar okunamadı: ${cevap?.error?.message || "YouTube yanıt vermedi"}` };
-  const bekleyen = bekleyenler(cevap.items, kanal.id, eski.biten);
+  const dusen = dusenler(eski), bekleyen = await bekleyenler(token, cevap.items.filter((c) => !dusen.has(c.snippet?.topLevelComment?.id)), kanal.id);
   const liste = bekleyen.slice(0, EKRANDA).map((y) => eski.liste.find((x) => x.id === y.id && x.yanit !== null) || y);
   const yeniler = liste.filter((y) => y.yanit === undefined);
   if (yeniler.length) {
@@ -90,7 +118,14 @@ async function yenile(o) {
     const taslak = await taslakYaz(o, kanal.ad, yeniler);
     yeniler.forEach((y, i) => Object.assign(y, { yanit: null, istek: "" }, taslak[i]));
   }
-  return kayitYaz(o, { ...eski, kanal: kanal.ad, kalan: bekleyen.length - liste.length, liste: liste.map(({ id, kisi, metin, baslik, yanit, istek }) => ({ id, kisi, metin, baslik, yanit, istek })) });
+  return guncelle(o, (k) => {
+    const dustu = dusenler(k), duran = liste.filter((y) => !dustu.has(y.id)).map((y) => k.liste.find((x) => x.id === y.id && x.yanit !== null) || y);
+    return {
+      kanal: kanal.ad,
+      kalan: bekleyen.filter((y) => !dustu.has(y.id)).length - duran.length,
+      liste: duran.map(({ id, kisi, metin, baslik, yanit, istek, belirsiz }) => ({ id, kisi, metin, baslik, yanit, istek, belirsiz })),
+    };
+  });
 }
 
 // ───────── Ekranlar ─────────
@@ -135,26 +170,36 @@ const kart = (o, k, y, not = "") =>
     ]
   );
 
-const taslakDegis = async (o, k, yeni) => kart(o, await kayitYaz(o, { ...k, liste: k.liste.map((x) => (x.id === yeni.id ? yeni : x)) }), yeni);
+async function taslakDegis(o, yeni) {
+  const k = await guncelle(o, ({ liste }) => ({ liste: liste.map((x) => (x.id === yeni.id ? yeni : x)) }));
+  await (k.liste.includes(yeni) ? kart(o, k, yeni) : ekran(o, k, { not: YOK }));
+}
 
 const hataEkrani = (o, { hata, kopuk }) =>
   ciz(o, ["💬 <b>YORUMLAR</b>", `⚠️ ${e(hata)}`], [[kopuk ? dugme("🔑 YouTube'u Bağla", "/youtube_bagla") : dugme("🔄 Tekrar Dene", "/yorumlar"), ANA]]);
 
-/** Verilen yanıtları gönderir. Kayıttan önce düşerler: yarıda kesilirse gitmeyenleri YouTube yeniden "bekliyor" gösterir, giden iki kez gitmez. */
-async function yolla(o, k, gidecek) {
-  const token = await o.a.ytAccessToken(o.env);
-  if (!token) return hataEkrani(o, { hata: "YouTube bağlantısı eksik.", kopuk: true });
-  k = await kayitYaz(o, { ...k, liste: k.liste.filter((y) => !gidecek.some((g) => g.id === y.id)) });
-  const kalan = [], nedenler = new Set();
+/** Verilen yanıtları gönderir. Listeden önce düşerler: yarıda kesilirse gitmeyenleri YouTube yeniden "bekliyor" gösterir. */
+async function yolla(o, gidecek) {
+  const token = await o.a.ytAccessToken(o.env), kanal = token && (await kanalOku(o, token));
+  if (!kanal) return hataEkrani(o, { hata: token ? "YouTube şu an yanıt vermedi, göndermedim." : "YouTube bağlantısı eksik.", kopuk: !token });
+  const digerleri = (liste) => liste.filter((y) => !gidecek.some((g) => g.id === y.id));
+  await guncelle(o, (k) => ({ liste: digerleri(k.liste), yolda: Object.fromEntries([...yoldakiler(k), ...gidecek.map((y) => [y.id, Date.now()])]) }));
+  const giden = [], kalan = [], nedenler = new Set();
   for (const y of gidecek) {
-    const hata = await gonder(token, y.id, y.yanit).catch(hataYazisi);
-    if (!hata) continue;
-    kalan.push(y);
-    nedenler.add(hata);
+    const { oldu, hata, belirsiz } = await gonder(token, kanal.id, y);
+    if (oldu) giden.push(y);
+    else kalan.push({ ...y, belirsiz }), nedenler.add(hata);
   }
-  const giden = gidecek.filter((y) => !kalan.includes(y));
-  k = await kayitYaz(o, { ...k, liste: [...kalan, ...k.liste], biten: [...k.biten, ...giden.map((y) => y.id)] });
-  const not = [giden.length ? `✅ ${giden.length > 1 ? `${giden.length} yanıt` : `${e(giden[0].kisi)} için yanıtın`} YouTube'da.` : "", kalan.length ? `❌ ${kalan.length > 1 ? `${kalan.length} yanıt` : "Yanıt"} gönderilemedi: ${e(kisa([...nedenler].join(" / "), 200))}` : ""].filter(Boolean).join("\n");
+  const k = await guncelle(o, (x) => ({
+    liste: [...kalan, ...digerleri(x.liste)],
+    biten: [...x.biten, ...giden.map((y) => y.id)],
+    yolda: Object.fromEntries(yoldakiler(x).filter(([id]) => !gidecek.some((y) => y.id === id))),
+  }));
+  const not = [
+    giden.length ? `✅ ${giden.length > 1 ? `${giden.length} yanıt` : `${e(giden[0].kisi)} için yanıtın`} YouTube'da.` : "",
+    kalan.length ? `❌ ${kalan.length > 1 ? `${kalan.length} yanıt` : "Yanıt"} gönderilemedi: ${e(kisa([...nedenler].join(" / "), 200))}` : "",
+    kalan.some((y) => y.belirsiz) ? "Yeniden gönderirsen önce YouTube'a bakarım, aynı yanıt iki kez yazılmaz." : "",
+  ].filter(Boolean).join("\n");
   await ekran(o, k, { not });
 }
 
@@ -163,10 +208,10 @@ export async function yorumYaniti(o, istem, metin, sesli) {
   const [, id] = String(istem || "").match(new RegExp(`^${ISTEM} • #([\\w-]+)\n`)) || [];
   if (!id || metin.startsWith("/")) return false;
   const k = await kayitOku(o), y = k.liste.find((x) => x.id === id), yanit = metin.trim();
-  if (!y) await ekran(o, k, { not: "Bu yorum artık listede değil." });
+  if (!y) await ekran(o, k, { not: YOK });
   else if (yanit.length > KENDI_HARF) await kart(o, k, y, `⚠️ ${yanit.length} harf yazdın, sınır ${KENDI_HARF}. Kısaltıp yeniden yaz.`);
-  else if (sesli) await taslakDegis(o, k, { ...y, yanit });
-  else await yolla(o, k, [{ ...y, yanit }]);
+  else if (sesli) await taslakDegis(o, { ...y, yanit });
+  else await yolla(o, [{ ...y, yanit }]);
   return true;
 }
 
@@ -191,13 +236,13 @@ export async function yorumKomutu(cmd, parts, o) {
   const k = await kayitOku(o), y = k.liste.find((x) => x.id === id);
   if (is === "hepsi") {
     const hazir = k.liste.filter((x) => x.yanit);
-    await (id === damga(k) && hazir.length ? yolla(o, k, hazir) : ekran(o, k, { not: "ℹ️ Liste değişmiş, göndermedim. Şu an bekleyenler bunlar." }));
-  } else if (!is || !y) await ekran(o, k, { not: is ? "Bu yorum artık listede değil." : "" });
-  else if (is === "gonder" && y.yanit) await (gosterilen === damga(k) ? yolla(o, k, [y]) : kart(o, k, y, "ℹ️ Yanıt değişmiş, göndermedim. Şu anki bu:"));
+    await (id === damga(k) && hazir.length ? yolla(o, hazir) : ekran(o, k, { not: "ℹ️ Liste değişmiş, göndermedim. Şu an bekleyenler bunlar." }));
+  } else if (!is || !y) await ekran(o, k, { not: is ? YOK : "" });
+  else if (is === "gonder" && y.yanit) await (gosterilen === damga(k) ? yolla(o, [y]) : kart(o, k, y, "ℹ️ Yanıt değişmiş, göndermedim. Şu anki bu:"));
   else if (is === "baska") {
     const { 0: t } = await taslakYaz(o, k.kanal, [y], true);
     if (!t) await kart(o, k, y, "⚠️ Şu an başka bir yanıt yazamadım, birazdan yeniden dene.");
-    else await taslakDegis(o, k, { ...y, yanit: t.yanit, istek: y.istek || t.istek });
+    else await taslakDegis(o, { ...y, yanit: t.yanit, istek: y.istek || t.istek });
   } else if (is === "yaz") {
     await a.tgCall(env.TELEGRAM_BOT_TOKEN, "sendMessage", {
       chat_id: o.chatId,
@@ -205,7 +250,7 @@ export async function yorumKomutu(cmd, parts, o) {
       reply_markup: { force_reply: true, input_field_placeholder: "Yanıtın" },
     });
   } else if (is === "fikir" && y.istek) await fikirEkle(o, y.istek);
-  else if (is === "gec") await ekran(o, await kayitYaz(o, { ...k, liste: k.liste.filter((x) => x !== y), biten: [...k.biten, y.id] }), { not: "⏭ Geçtim, bir daha göstermem." });
+  else if (is === "gec") await ekran(o, await guncelle(o, (x) => ({ liste: x.liste.filter((z) => z.id !== y.id), biten: [...x.biten, y.id] })), { not: "⏭ Geçtim, bir daha göstermem." });
   else await kart(o, k, y);
   return true;
 }
