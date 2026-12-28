@@ -624,30 +624,35 @@ def _bas_ciz(boru, cihaz: str, resim, ham, baslar, portreler):
                                                                  np.minimum(yy, kenar - yy) if y > 0 and y + kenar < kare.shape[0] else kenar) / (0.04 * kenar), 0, 1)
         # Çizim gökyüzünün rengini de kaydırır (başın yanında mavi hale, turuncu şimşek kaldı): arka plan videodaki kalır
         eski = ham[y:y + kenar, x:x + kenar]
-        m = (m * m * (3 - 2 * m) * _on_plan(eski, yeni, uzak, np.hypot((sag + donuk) / 0.30, alt / 0.46))).astype(np.float32)
-        yeni *= _ten_isigi(eski, yeni, b, x, y).astype(np.float32)
+        yer, isik = _on_plan(eski, yeni, uzak, np.hypot((sag + donuk) / 0.30, alt / 0.46), _ten_isigi(eski, yeni, b, x, y).astype(np.float32))
+        m, yeni = (m * m * (3 - 2 * m) * yer).astype(np.float32), yeni * isik
         kare[y:y + kenar, x:x + kenar] += m[..., None] * (yeni - kare[y:y + kenar, x:x + kenar])
         maske[y:y + kenar, x:x + kenar, sira] = m
     return Image.fromarray(kare.clip(0, 255).round().astype(np.uint8)), maske
 
 
-def _on_plan(eski, yeni, uzak, yuz):
-    """Eski ve yeni başın kapladığı yer (0..1, kenarı yumuşak). uzak: başın elipsine uzaklık (kenarında 1), yuz: başın kendisine;
-    aradaki yer arka plan sayılarak başlanır, geniş başlayınca yanağın yanındaki şimşek de baş sayıldı ve ten rengine boyandı."""
+def _on_plan(eski, yeni, uzak, yuz, ten):
+    """(eski ve yeni başın kapladığı yer 0..1, yeni resmin orada çarpılacağı ışık). uzak: başın elipsine uzaklık (kenarında 1), yuz: başın
+    kendisine; aradaki yer arka plan sayılarak başlanır, geniş başlayınca yanağın yanındaki şimşek de baş sayıldı ve ten rengine boyandı.
+    ten: yüzün ışığı. Küçülen saçtan açılan yere çizimin arka planı gelir, onun ışığı hemen yanındaki gökyüzünden ölçülür."""
     try:
         import cv2                      # denetci_kurulum.sh kurar; kurulamadıysa elipsin bütünü
     except ImportError:
-        return np.ones(uzak.shape, np.float32)
-    n, boy = 192, uzak.shape[::-1]
+        return np.ones(uzak.shape, np.float32), ten
+    n, boy, resimler = 192, uzak.shape[::-1], [np.asarray(x).clip(0, 255).astype(np.uint8) for x in (eski, yeni)]
+    resimler = [cv2.resize(x, (n, n), interpolation=cv2.INTER_AREA) for x in resimler]
     u, v = (cv2.resize(x.astype(np.float32), (n, n)) for x in (uzak, yuz))
-    bas = np.zeros((n, n), np.uint8)
-    for resim in (eski, yeni):
+    baslar = []
+    for resim, pay in zip(resimler, (7, 3)):                  # eski başın kenarı ince bir çizgi hâlinde kalmasın
         yer = np.select([u > 1.08, v < 0.62, v < 0.9], [cv2.GC_BGD, cv2.GC_FGD, cv2.GC_PR_FGD], cv2.GC_PR_BGD).astype(np.uint8)
-        cv2.grabCut(cv2.resize(np.asarray(resim).clip(0, 255).astype(np.uint8), (n, n), interpolation=cv2.INTER_AREA), yer, None,
-                    np.zeros((1, 65)), np.zeros((1, 65)), 4, cv2.GC_INIT_WITH_MASK)
-        bas |= yer & 1                  # GC_FGD ve GC_PR_FGD tek sayıdır
-    bas = cv2.dilate(cv2.morphologyEx(bas, cv2.MORPH_OPEN, np.ones((5, 5), np.uint8)), np.ones((3, 3), np.uint8))
-    return cv2.GaussianBlur(cv2.resize(bas.astype(np.float32), boy, interpolation=cv2.INTER_LINEAR), (0, 0), max(1, boy[0] / 160))
+        cv2.grabCut(resim, yer, None, np.zeros((1, 65)), np.zeros((1, 65)), 4, cv2.GC_INIT_WITH_MASK)
+        bas = cv2.morphologyEx(yer & 1, cv2.MORPH_OPEN, np.ones((5, 5), np.uint8))         # GC_FGD ve GC_PR_FGD tek sayıdır
+        baslar.append(cv2.dilate(bas, np.ones((pay, pay), np.uint8)))
+    arka = 1 - cv2.dilate(baslar[0] | baslar[1], np.ones((3, 3), np.uint8)).astype(np.float32)[..., None]
+    e, y = (cv2.GaussianBlur(x * arka, (0, 0), n / 16) + 0.02 * x.mean((0, 1)) for x in resimler)
+    yumusat = lambda x: cv2.GaussianBlur(cv2.resize(x.astype(np.float32), boy, interpolation=cv2.INTER_LINEAR), (0, 0), max(1, boy[0] / 160))      # noqa: E731
+    bas = yumusat(baslar[1])[..., None]
+    return yumusat(baslar[0] | baslar[1]), bas * ten + (1 - bas) * yumusat((e / np.maximum(y, 0.1)).clip(0.5, 1.6))
 
 
 def _ten_isigi(eski, yeni, b, x: int, y: int):
@@ -659,7 +664,7 @@ def _ten_isigi(eski, yeni, b, x: int, y: int):
     if ten.sum() < 0.1 * yuz.sum():                           # mavi ay ışığında ten sıcak görünmez
         ten = yuz
     k = (eski[ten].mean(0) / np.maximum(yeni[ten].mean(0), 1)) if ten.any() else np.ones(3)
-    return (k.mean() * (k / k.mean()).clip(0.92, 1.08)).clip(0.5, 1.5)
+    return (k.mean() * (k / k.mean()).clip(0.92, 1.08)).clip(0.25, 1.5)
 
 
 def ciz(klasor: str, cihaz: str = "cuda", sure: float = SURE, boru=None) -> tuple[int, int]:
