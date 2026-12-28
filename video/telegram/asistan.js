@@ -111,7 +111,8 @@ function durumMetni(d) {
 /** Başlık konuyu söylemez: "yok kurt olmasın ayı olsun" sözünün hangi videoya ait olduğu buradan anlaşılır. */
 function sonIstenen(d) {
   const t = d.taslaklar.at(-1)?.v;
-  const k = d.kuyruk.at(-1);
+  // Sıra değişebilir, sonda seri üretimin ya da otopilotun işi durabilir: Mert'in kendi sözü yalnız onun istediği işte saklanır.
+  const k = d.kuyruk.filter((x) => x.istek).sort((x, y) => String(x.tarih || "").localeCompare(String(y.tarih || ""))).at(-1);
   const [id, konu] = t?.konu ? [t.kimlik, t.konu] : k ? [k.id, k.konu] : [];
   return konu ? `Mert'in en son istediği video, düzeltmeleri bunun içindir: ${id} ${tirnak(kisa(konu, 200))}` : "";
 }

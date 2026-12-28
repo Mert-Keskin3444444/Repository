@@ -614,7 +614,10 @@ test("birkaç mesaja bölünen fikir senariste Mert'in kendi sözleriyle gider; 
 });
 
 test("yapay zekâ düzeltmenin hangi videoya ait olduğunu bilir: en son istenen videonun konusu DURUM'dadır", async () => {
-  const b = kur({ kv: { uret_kuyruk: [is("a1"), { ...is("a2"), konu: "karlı dağda kaybolan çocuk ve beyaz kurt" }] }, yanitlar: ["Tamam"] });
+  const b = kur({ kv: { uret_kuyruk: [{ ...is("a2"), konu: "karlı dağda kaybolan çocuk ve beyaz kurt", istek: "çocuk ve kurt", tarih: "2026-12-28 11:20" }, { ...is("a1"), istek: "robot", tarih: "2026-12-28 09:05" }, { ...is("a3"), tarih: "2026-12-28 11:30" }] }, yanitlar: ["Tamam"] });
   await b.yaz("naber");
   assert.match(b.kayit.ai[0].messages[0].content, /en son istediği video, düzeltmeleri bunun içindir: a2 "karlı dağda kaybolan çocuk ve beyaz kurt"/);
+  const bos = kur({ kv: { uret_kuyruk: [is("a3")] }, yanitlar: ["Tamam"] });
+  await bos.yaz("naber");
+  assert.doesNotMatch(bos.kayit.ai[0].messages[0].content, /en son istediği video, düzeltmeleri/);
 });
