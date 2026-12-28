@@ -4,7 +4,7 @@ import { createHmac } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { girisBaglantisi } from "../video/telegram/site.js";
-import { TAKVIM_SAATLERI, bosSaatler, gunluSaat } from "../video/telegram/takvim.js";
+import { TAKVIM_SAATLERI, bosSaatler, gunluSaat, yayinOku, yayinsiz } from "../video/telegram/takvim.js";
 import { degistiren, runpodTaklit } from "./runpod_taklit.mjs";
 
 const worker = (await import("../video/telegram/cloudflare_worker.js")).default;
@@ -221,4 +221,46 @@ test("site takvimi açar, saatlerini değiştirir ve durumda gösterir", async (
   assert.deepEqual(d.plan.map((p) => p.videoId), [V1]);
   assert.ok(!(await site("komut", { komut: "/takvim saat 7" })).ok);
   assert.equal(b.tg.filter((m) => m.text).length, 0); // sohbete mesaj düşmez
+});
+
+test("yayın saati yazıdan okunur; hikâyedeki saat ve saatsiz söz yayın sayılmaz", () => {
+  const simdi = an("2026-12-28T19:10:00"); // pazartesi
+  for (const [yazi, beklenen] of [
+    ["yaşlı bi balıkçı fırtınada denize açılıyo yarın 18'de çıksın", "2026-12-29T18:00:00"], ["Yarın akşam 8de yayınlansın", "2026-12-29T20:00:00"],
+    ["kedi videosu yap cuma 18:30da youtubeye yükle", "2027-01-01T18:30:00"], ["saat 21 de yayınla", "2026-12-28T21:00:00"],
+    ["18de çıksın", "2026-12-29T18:00:00"], ["çıksın yarın 18de", "2026-12-29T18:00:00"], ["yarın 6da çıksın", "2026-12-29T18:00:00"],
+    ["gece 12de yayına girsin", "2026-12-29T00:00:00"], ["öbür gün sabah 9 da yayınlansın", "2026-12-30T09:00:00"],
+    ["pazartesi 18de çıksın", "2027-01-04T18:00:00"], ["pazartesi günü 21de çıksın", "2026-12-28T21:00:00"], ["yarın öğlen 1de paylaş", "2026-12-29T13:00:00"],
+    ["yarın akşam sekizde yayınla", "2026-12-29T20:00:00"], ["saat yirmi birde paylaş", "2026-12-28T21:00:00"], ["sabah dokuz buçukta yayınlansın", "2026-12-29T09:30:00"], ["yarın akşam 8 buçukta çıksın", "2026-12-29T20:30:00"],
+  ]) assert.equal(yayinOku(yazi, simdi), an(beklenen), yazi);
+  for (const yazi of ["adam saat 8de evden çıkar yolda kedi bulur", "asker akşam 8de nöbete gider", "5 çocuk ormana gitsin", "15 saniye olsun yayınla", "2 video yap yayınla", "4k olsun yayınla", "yarın yayınla", "dün 18de yayınlandı bu", "bugün 15de çıksın", "bunu birde yayınla", "on kere yayınla", "onda çıksın", "saat 12de kapıdan hayalet çıksın", "ses on saniye sonra çıksın", "kedi yarın sabah 7de çıkar evden", "yarın 25te çıksın"])
+    assert.equal(yayinOku(yazi, simdi), 0, yazi);
+  assert.equal(yayinsiz("Yaşlı balıkçı denize açılsın, yarın 18'de çıksın 20 saniye"), "Yaşlı balıkçı denize açılsın, 20 saniye");
+  assert.equal(yayinsiz("Adam saat 8de evden çıkar"), "Adam saat 8de evden çıkar");
+});
+
+test("istenirken saati söylenen video gizli bekler ve saatinde açılır; 'Onayımla' modunda saat düğmesini bekler", async () => {
+  const ts = Math.floor(Date.now() / 60000) * 60000 + 5 * 3600000, is = { id: "a", baslik: "Video a", yayin_ani: ts };
+  const oto = kur({ kv: { yt_upload_mode: "auto", uret_kuyruk: [is] } });
+  await oto.bitti("a", V1);
+  assert.deepEqual(oto.json("yayin_plani"), [{ videoId: V1, ts }]);
+  assert.match(oto.son().text, new RegExp(gunluSaat(ts)));
+  assert.doesNotMatch(oto.son().text, /ONAYINI BEKLİYOR/);
+  await oto.bitti("a", V1); // pod aynı haberi yineledi
+  assert.deepEqual(oto.json("yayin_plani"), [{ videoId: V1, ts }]);
+  assert.doesNotMatch(oto.son().text, /ONAYINI BEKLİYOR/);
+  await oto.zaman();
+  assert.deepEqual(oto.yayin, []);
+  oto.store.set("yayin_plani", JSON.stringify([{ videoId: V1, ts: Date.now() - 1000 }]));
+  await oto.zaman();
+  assert.deepEqual(oto.yayin, [V1]);
+  assert.equal(oto.store.get("yt_upload_mode"), "auto");
+
+  const elle = kur({ kv: { yt_upload_mode: "manuel", uret_kuyruk: [is] } });
+  await elle.bitti("a", V1);
+  assert.equal(elle.json("yayin_plani"), null);
+  const dugme = veri(elle.son())[0];
+  assert.equal(dugme, `/zamanla ${V1} ${ts / 1000}`);
+  await elle.dokun(dugme);
+  assert.deepEqual(elle.json("yayin_plani"), [{ videoId: V1, ts }]);
 });

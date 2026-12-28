@@ -4677,7 +4677,7 @@ async function uretimBildirimi(env, body) {
         [{ text: "⏰ Zamanla", callback_data: `+/zamanla ${videoId}` }, { text: "✏️ Düzenle", callback_data: `+/yt ${videoId}` }],
       ],
     };
-    const takvim = await takvimBildirimi(panelOrtami(env, chat_id), videoId, mesaj.text).catch(() => null); // takvime konamazsa onay düğmeleri kalır
+    const takvim = await takvimBildirimi(panelOrtami(env, chat_id), videoId, mesaj.text, is?.yayin_ani).catch(() => null); // takvime konamazsa onay düğmeleri kalır
     if (takvim) {
       mesaj.text = takvim.text;
       mesaj.reply_markup.inline_keyboard = [mesaj.reply_markup.inline_keyboard[0], ...takvim.tuslar];
