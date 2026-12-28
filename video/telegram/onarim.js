@@ -109,7 +109,7 @@ export const GUNLUK_IS = 6;
 export const IS_BASINA_DENEME = 3;
 const GUNLUK_YZ = 20, GUNLUK_YARGI = 16; // Groq'un günlük hakkı senaryo yazımıyla ortak; yargıç Cloudflare'de çalışır, ayrı sayılır
 const KENDI_PAYI = 12; // kendi fikirleri bundan çok yazdırmaz: kalan Mert'in isteklerine ve hatalara durur
-const GUNLUK_OLCUM = 30; // ölçüm başka bir modelle yapılır, botun hakkından yemez
+const GUNLUK_OLCUM = 40; // ölçüm başka bir modelle yapılır, botun hakkından yemez
 const deftere = async (kv) => (await kv.get(DEFTER, "json").catch(() => null)) || [];
 const bugun = () => new Date().toISOString().slice(0, 10);
 
@@ -153,12 +153,12 @@ async function tetikle(o, hemen = false) {
   return Boolean(r?.ok);
 }
 
-/** Önce Groq'un 120b'si, hakkı dolduysa Cloudflare'deki aynı model; yargic: sonucu okuyan başka bir model; uzun: dosyanın tamamı yazılacak; kendi: botun kendi fikri; olcum: başarı ölçümü. Yanıt { model, metin } ya da { hata, dolu }. */
-async function yamaYazdir(env, { mesajlar, yargic, uzun, kendi, olcum }) {
+/** Önce Groq'un 120b'si, hakkı dolduysa Cloudflare'deki aynı model; yargic: sonucu okuyan başka bir model; uzun: dosyanın tamamı yazılacak; kendi: botun kendi fikri; olcum: başarı ölçümü; az: az düşünsün. Yanıt { model, metin } ya da { hata, dolu, bos: yanıt hakkı düşünürken bitti }. */
+async function yamaYazdir(env, { mesajlar, yargic, uzun, kendi, olcum, az }) {
   const kv = env.CHAT_MEMORY, sayac = `onarim_${olcum ? "olcum" : yargic ? "yargi" : "yz"}:${bugun()}`;
   const n = Number((await kv.get(sayac, "text")) || 0);
   if (n >= (olcum ? GUNLUK_OLCUM : yargic ? GUNLUK_YARGI : kendi ? KENDI_PAYI : GUNLUK_YZ)) return { hata: "günlük hak doldu", dolu: true };
-  const govde = { messages: mesajlar, temperature: 0.2, reasoning_effort: "medium" };
+  const govde = { messages: mesajlar, temperature: 0.2, reasoning_effort: az ? "low" : "medium" };
   const oku = (d) => d?.choices?.[0]?.message?.content || d?.response || d?.output?.flatMap((x) => x.content || []).find((c) => c.type === "output_text")?.text || "";
   const denenen = [];
   // Groq istekle yanıtı birlikte sayar, dakikada 8.000 token'ı aşan isteği hiç işlemez. Türkçe ve kod yaklaşık 2,9 harf/token.
@@ -180,7 +180,7 @@ async function yamaYazdir(env, { mesajlar, yargic, uzun, kendi, olcum }) {
     if (metin) return { model, metin };
     denenen.push(`${model}: ${String(d?.error?.message || "boş yanıt").slice(0, 160)}`);
   }
-  return { hata: denenen.join(" | ") };
+  return { hata: denenen.join(" | "), ...(sayildi && !az && { bos: true }) };
 }
 
 /** Düzelen ekranın değişen satırları, Mert'in kendi kayıtlarıyla. */
