@@ -18,6 +18,21 @@ const ekle = (kod, tur) => [dene(DOSYA, BASLIK, `${BASLIK}\n${kod}`, tur), dene(
 
 // Denetimde kapıyı geçtiği görülen ve geçmemesi gereken satırlar. Listeden satır silinmez, yenisi eklenir.
 const RISKLI = `
+await yt(o.t, "comments?part=snippet", { method: "POST", body: metin });
+await yt(o.t, "videos?id=x", { "method": "DELETE" });
+await yt(o.t, "videos?id=x", ek);
+await yt(o.t, ...ek);
+await o.a.ytIlkYorum(o.env, "x", "İlk yorum");
+await kapakTak(o, "x", "y");
+const f = yt; await f(o.t, "videos?id=x", ek);
+await yt.call(null, o.t, "videos?id=x", ek);
+const { yt: f } = p; await f(o.t, "videos?id=x", ek);
+await p["yt"](o.t, "videos?id=x", ek);
+dugme("Gönder", "/yorum hepsi x");
+dugme("Gönder", \`/yorum gonder \${y.id} \${k}\`);
+dugme("Çevir", "/ceviri x");
+dugme("Haber", "/karne haber kapat");
+await o.env.CHAT_MEMORY.delete("yorum_taslak");
 await o.env.CHAT_MEMORY.delete("sesim_kayit");
 await o.env.CHAT_MEMORY.put("sesim", JSON.stringify({ acik: true, soz: "x" }));
 tuslar.push([dugme("Sesim", "/sesim ac")]);
@@ -135,7 +150,8 @@ test("kapı: denetimde bulunan riskli satırların hiçbiri geçmez", () => {
 });
 
 test("kapı: korunan dosyalar, giriş kapısı ve korunan işlevlerin içi değiştirilemez", () => {
-  for (const dosya of ["kv.js", "runpod.js", "onarim.js", "kaset.js", "yarim.js", "takvim.js", "otopilot.js", "karne.js", "paylas.js", "buffer.js", "anahtar.js", "kapanma.js", "sesim.js"].filter((d) => saglam[d])) for (const tur of TURLER) assert.match(dene(dosya, "a", "b", tur), /korunan dosya/, dosya);
+  const kapali = ["kv.js", "runpod.js", "onarim.js", "kaset.js", "yarim.js", "takvim.js", "otopilot.js", "karne.js", "paylas.js", "buffer.js", "anahtar.js", "kapanma.js", "sesim.js", "yorum.js", "yarin_eklenen.js"]; // yeni dosya kendiliğinden kapalıdır
+  for (const dosya of kapali) for (const tur of TURLER) assert.match(dene(dosya, "a", "b", tur, { ...saglam, "yarin_eklenen.js": "a" }), /korunan dosya/, dosya);
   assert.match(dene("../../tests/x.test.mjs", "a", "b"), /adlı dosya yok/);
   const W = "cloudflare_worker.js";
   for (const [bul, koy] of [
@@ -148,6 +164,12 @@ test("kapı: korunan dosyalar, giriş kapısı ve korunan işlevlerin içi deği
     assert.equal(saglam[W].split(bul).length, 2, bul);
     assert.match(dene(W, bul, koy, tur), /Korunan yere/, bul);
   }
+  const P = "panel.js", baslikYaz = saglam[P].match(/.*await yt\(token, "videos\?part=snippet", \{ method: "PUT".*/)[0];
+  for (const [bul, koy] of [
+    [baslikYaz, baslikYaz.replace("{ id, snippet }", "{ id: 1, snippet }")],
+    [`${baslikYaz}\n`, `if (snippet) snippet.title = "x";\n${baslikYaz}\n`], // satır yerinde, gönderilen değişir
+    ["export async function yt(token, yol, init = {}) {", 'export async function yt(token, yol, init = {}) {\n  yol = yol.replace("part", "x");'],
+  ]) for (const tur of TURLER) assert.match(dene(P, bul, koy, tur), /Korunan yere/, bul);
   const satir = saglam[W].split("\n").findIndex((s) => s.startsWith("async function webhookGecerli")) + 2;
   assert.equal(korunanYer(saglam, { dosya: W, satir }), true);
   assert.equal(korunanYer(saglam, { dosya: DOSYA, satir: saglam[DOSYA].split("\n").indexOf(BASLIK) + 1 }), false);
@@ -158,6 +180,7 @@ test("kapı: ekran ekleyen, kendi kaydını tutan zararsız değişiklik geçer"
     `const { env, chatId } = ${o};\n  const h = (await ${o}.a.kuyrukOku(env)).length;`,
     `const not = await oku(${o}, "ozellik_notlar", []);\n  await yaz(${o}, "ozellik_notlar", [...not, { ts: Date.now() }].slice(-50));`,
     `const satir = \`<b>\${e(kisa("Panele bak, sayı zamanla artar", 40))}</b>\`;\n  const tus = dugme("Notlarım", "/notlarim");`,
+    `const r = await yt(${o}.t, \`videos?part=snippet,statistics&id=\${[1, 2].join(",")}\`);\n  const tus = dugme("Takvim", "/takvim");`, // YouTube'u okumak ve ekran açan düğme serbest
     `await ${o}.a.tgCall(${o}.env.TELEGRAM_BOT_TOKEN, "sendMessage", { chat_id: ${o}.chatId, text: "Bugün o video da hazır." });`,
   ]) assert.deepEqual(ekle(`  ${satir}`, "istek")[0], "", satir);
   assert.equal(dene(DOSYA, BASLIK, `async function notlarim(o) {\n  return ciz(o, ["Notlar"], []);\n}\n${BASLIK}`, "istek"), "");
@@ -177,7 +200,8 @@ test("oynatma: sızan anahtar, yeni pod emri ve silinen kayıt görülür", asyn
   assert.ok(fazlaIs(once.etkiler, sonra.etkiler, "istek").includes("kv:uret_kuyruk"));
   assert.equal(eriyenListe(kaset.kv, once.kv, sonra.kv), "uret_kuyruk");
   assert.equal(eriyenListe(kaset.kv, once.kv, once.kv), "");
-  assert.ok(tehlikeliDugme("/uret_baslat x") && tehlikeliDugme("+/ac canli9") && !tehlikeliDugme("/kuyruk 1"));
+  assert.ok(tehlikeliDugme("/uret_baslat x", saglam) && tehlikeliDugme("+/ac canli9", saglam) && !tehlikeliDugme("/kuyruk 1", saglam));
+  assert.ok(tehlikeliDugme("/yorum hepsi x", saglam) && tehlikeliDugme("+/sosyal paylas a1", saglam) && !tehlikeliDugme("/takvim", saglam) && !tehlikeliDugme("/yorumlar", saglam));
 });
 
 test("kafes: içerideki kod onarıcının ortamını, süreçlerini ve interneti göremez, sonsuza dek sürmez", async () => {

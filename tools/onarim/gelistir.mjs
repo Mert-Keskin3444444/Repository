@@ -1,5 +1,5 @@
 // Bota yeni özellik: Mert'in isteği ya da onarıcının günlük fikri. Önce okunacak yerler seçilir, sonra kod yazılır, denenir ve başka bir model sonucu okur.
-import { ekranlariCek, kopyada, oynat, aciklama, DENEME_HAKKI } from "./is.mjs";
+import { dosyalariOku, ekranlariCek, kopyada, oynat, aciklama, DENEME_HAKKI } from "./is.mjs";
 import { bicim, islevParcasi } from "./istem.mjs";
 import { eriyenListe, fazlaIs, kapidanGecir, tehlikeliDugme, yamaOku } from "./kapi.mjs";
 import { guncelleme, ornekKaset, ornekKayit } from "./ornek.mjs";
@@ -102,7 +102,7 @@ export async function ozellikDene(eskiKlasor, yeniKlasor, { adimlar, beklenen },
   const bozulan = Object.entries(simdi).find(([ad, x]) => (x.hata && !eskiEkranlar[ad].hata) || x.mesajlar.some((m) => m.kusur));
   if (bozulan) return { hata: `${bozulan[0]} ekranı bozuldu: ${bozulan[1].hata || "Telegram'ın kabul etmeyeceği mesaj"}` };
   const kalan = tuslari({ ...simdi, deneme: sonra }), onceki = tuslari({ ...eskiEkranlar, deneme: once }), giden = [...onceki].filter((t) => !kalan.has(t) && !t.startsWith("deneme "));
-  const tehlikeli = [...kalan].find((t) => !onceki.has(t) && tehlikeliDugme(t.replace(/^\S+ /, "")));
+  const eski = dosyalariOku(eskiKlasor), tehlikeli = [...kalan].find((t) => !onceki.has(t) && tehlikeliDugme(t.replace(/^\S+ /, ""), eski));
   if (tehlikeli) return { hata: `Pod, yayın ya da silme işi başlatan yeni düğme eklenemez: ${tehlikeli}` };
   if (giden.length && !cikarma) return { hata: `Var olan düğme kayboldu: ${giden.slice(0, 3).join(", ")}` };
   return { once, sonra };

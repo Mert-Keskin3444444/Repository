@@ -48,6 +48,20 @@ def test_kayitlarin_hepsi_yerinde_ve_yazili():
         assert len(soz) > 40 and soz[-1] in ".?!…", ad
 
 
+@pytest.mark.parametrize("dosya", sorted([*ko.KAYITLAR.glob("*.wav"), *oa.ANLATICILAR.glob("*.wav")]), ids=lambda y: y.stem)
+def test_kaydin_duraklari_sessiz_ve_sozun_hemen_ardinda_biter(dosya):
+    """Model kaydı sürdürür: sonunda uzun sessizlik olan kayıtta ilk hece yutuluyor, duraklarında hışırtı olanda satırlar ayrılamıyordu."""
+    x = oa._wav_oku(str(dosya))
+    pen = oa.SR // 100
+    guc = np.sqrt(np.mean(x[:len(x) // pen * pen].reshape(-1, pen).astype(np.float64) ** 2, axis=1) + 1e-14)
+    db = 20 * np.log10(guc / np.percentile(guc, 99))
+    sesli = np.flatnonzero(db > -30)
+    assert len(db) - 1 - sesli[-1] <= 25 and db[-2:].max() < -45
+    for a, b in zip(sesli[:-1], sesli[1:]):
+        if b - a >= 20:                                     # 0,2 sn'den uzun durak
+            assert np.median(db[a + 3:b - 3]) < -45, f"{a / 100} sn"
+
+
 def test_taninmayan_kisi_anlaticiya_kalir(sesler):
     kisiler = ko.kisiler([KAHRAMAN, None, {**IKINCI, "ses": "kayitsiz"}, {**IKINCI, "kim": "ucuncu"}, "bozuk", {**IKINCI, "ad": " the  old man "}], 6)
     assert [bool(x) for x in kisiler] == [True, False, False, False, False, True] and kisiler[5]["ad"] == "the old man"
