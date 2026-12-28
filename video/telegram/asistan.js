@@ -17,6 +17,7 @@ import { ALTYAZILAR, altyaziAdi, altyaziMi } from "./gorunum.js";
 import { hataYaz } from "./kaset.js";
 import { groqSor } from "./model.js";
 import { asamaYazisi, basariliMi, duzenlemeYaniti, hesap, kanalOku, kisa, nedeni, ortalama, sonVideolar, uretimOku, uretiyorMu, yuzde } from "./panel.js";
+import { TAKVIM_SAATLERI, kalanPlanNotu } from "./takvim.js";
 
 const MODELLER = [["openai/gpt-oss-20b", "medium"], ["qwen/qwen3.8-27b", "none"], ["openai/gpt-oss-120b", "low"]];
 const OMUR_MS = 28000;
@@ -88,7 +89,7 @@ function durumMetni(d) {
     d.h ? `Bakiye: ${d.h.bakiye === null ? "okunamadı" : para(d.h.bakiye)}. Podlar: ${d.h.pods.map((p) => `${p.id} ${p.name} ${p.desiredStatus !== "RUNNING" ? "kapalı" : d.h.uretim.includes(p) ? "AÇIK" : "AÇIK (kuyruğu üretmiyor)"}`).join("; ") || "yok"}` : "Bakiye ve podlar şu an okunamadı.",
     d.u ? `Şu an üretiliyor: ${d.u.id} ${tirnak(d.u.baslik)} %${yuzde(d.u.asama)} (${asamaYazisi(d.u)})` : "Şu an üretim yok.",
     ort ? `Video başına ortalama: ${ort.dk.toFixed(0)} dk, ${para(ort.usd)}` : "",
-    `Yayın modu: ${d.mod === "auto" ? "otomatik (biten video herkese açılır)" : "onaylı"}. Seri üretim: ${d.fabrika ? `${d.fabrika} video kaldı` : "kapalı"}.`,
+    `Yayın modu: ${{ auto: "otomatik (biten video herkese açılır)", takvim: "takvim (biten video sıradaki boş saatte herkese açılır)", manuel: "onaylı" }[d.mod]}. Seri üretim: ${d.fabrika ? `${d.fabrika} video kaldı` : "kapalı"}.`,
     `Yeni video ayarı: ${d.wiz.sure} sn, ${d.wiz.res}, ${d.wiz.yayin}, altyazı ${d.wiz.altyazi}, ses ${d.wiz.anlatici}.`,
     `Kuyruk (${d.kuyruk.length} iş; sıra. id başlık):`,
     ...d.kuyruk.slice(0, 30).map((k, i) => `${i + 1}. ${k.id} ${kisa(k.baslik || k.konu, 45)} | ${k.sure || 15}sn ${k.cozunurluk || ""}`),
@@ -274,7 +275,7 @@ async function isDuzelt(o, id, alanlar) {
 }
 
 const AYARLAR = {
-  yayin_modu: { ad: "Yayın modu", komut: "/yayin_mod", degerler: ["auto", "manuel"] },
+  yayin_modu: { ad: "Yayın modu", komut: "/yayin_mod", degerler: ["auto", "takvim", "manuel"] },
   gunluk_rapor: { ad: "Günlük rapor saati", komut: "/rapor_ayar", degerler: ["9", "12", "18", "21", "kapat"] },
   hatirlatma: { ad: "Üretim hatırlatması", komut: "/hatirlat", degerler: ["9", "12", "18", "21", "kapat"] },
   bakiye_uyarisi: { ad: "Bakiye uyarısı ($)", komut: "/uyari", degerler: ["1", "2", "5", "10", "kapat"] },
@@ -284,7 +285,7 @@ const AYARLAR = {
 const EKRANLAR = {
   panel: "/panel", kuyruk: "/kuyruk", gecmis: "/gecmis", onaylar: "/onaylar", videolar: "/videolar", yorumlar: "/yorumlar", istatistik: "/istatistik",
   bakiye: "/bakiye", podlar: "/podlar", rapor: "/rapor", ayarlar: "/ayarlar", sistem: "/sistem", pod_sil: "/sil_liste", yeni_pod: "/yeni_pod", yeni_video: "/kat_video",
-  dizi: "/dizi", konusma: "/konusma", altyazi: "/altyazi", trend: "/trend", film: "/film", oylar: "/oylar", seri_uretim: "/otofabrika", pod_videolari: "/link", site: "/site", yardim: "/yardim",
+  dizi: "/dizi", konusma: "/konusma", altyazi: "/altyazi", takvim: "/takvim", trend: "/trend", film: "/film", oylar: "/oylar", seri_uretim: "/otofabrika", pod_videolari: "/link", site: "/site", yardim: "/yardim",
 };
 
 const kimligi = (v) => (v.kimlik ? { kimlik: v.kimlik } : {});
@@ -439,6 +440,14 @@ const ISLER = {
       return { metin: `⏰ ${saat(ts)} saatinde (en geç 15 dk içinde) herkese açılacak: ${r.ad}`, komut: `/zamanla ${v.id} ${ts / 1000}`, onay: `⏰ ${saat(ts)} İçin Kur` };
     },
   },
+  yayin_takvimi: {
+    ne: `her gün belirli saatlerde sırayla yayın ister (deger: ${TAKVIM_SAATLERI.join(",")} saatlerinden istedikleri, virgülle)`,
+    hazirla: (o, v) => {
+      const saatler = TAKVIM_SAATLERI.filter((s) => (String(v.deger || "").match(/\d+(?=[:.]00|\D|$)/g) || []).map(Number).includes(s));
+      if (!saatler.length) return { hata: `Yayın takvimi şu saatlerde çalışır: ${TAKVIM_SAATLERI.map((s) => `${s}:00`).join(", ")}.` };
+      return { metin: `🗓 Biten her video, her gün ${saatler.map((s) => `${s}:00`).join(" ve ")} saatlerinin ilk boşunda sormadan herkese açılacak`, komut: `/takvim ac ${saatler.join(",")}`, onay: "🗓 Yayın Takvimini Aç" };
+    },
+  },
   gizle: {
     ne: "yayındaki videoyu gizliye alır (id: videoId)",
     hazirla: async (o, v) => {
@@ -502,12 +511,14 @@ const ISLER = {
   },
   ayar: {
     ne: `ayar değiştirir (alan yerine id: ${Object.entries(AYARLAR).map(([k, a]) => `${k}=${a.degerler.join("/")}`).join(", ")}; deger)`,
-    hazirla: (o, v) => {
+    hazirla: (o, v, d) => {
       const a = Object.hasOwn(AYARLAR, v.id) && AYARLAR[v.id];
       if (!a) return { hata: "Böyle bir ayar yok." };
       if (!a.degerler.includes(String(v.deger))) return { hata: `${a.ad} için seçenekler: ${a.degerler.join(", ")}.` };
       if (v.id === "yayin_modu" && v.deger === "auto") return { metin: "🚀 Bundan sonra biten her video sormadan herkese açılacak", komut: "/yayin_mod auto", onay: "🚀 Otomatik Yayını Aç" };
-      return { metin: `⚙️ ${a.ad}: ${v.deger}`, komut: `${a.komut} ${v.deger}` };
+      if (v.id === "yayin_modu" && v.deger === "takvim") return { metin: "🗓 Bundan sonra biten her video takvimdeki ilk boş saatte sormadan herkese açılacak", komut: "/takvim ac", onay: "🗓 Yayın Takvimini Aç" };
+      const kalan = v.id === "yayin_modu" && kalanPlanNotu(v.deger, d.plan);
+      return { metin: `⚙️ ${a.ad}: ${v.deger}${kalan ? `. ${kalan} Boşaltmak için: /takvim` : ""}`, komut: `${a.komut} ${v.deger}` };
     },
   },
   ekran: {

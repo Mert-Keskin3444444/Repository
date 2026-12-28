@@ -23,6 +23,7 @@ import {
 } from "./konusma.js";
 import { onizlemeKomutu } from "./onizleme.js";
 import { gorunumKomutu, kapakGeldi, kapakZamanlayici } from "./gorunum.js";
+import { takvimBildirimi, takvimKomutu } from "./takvim.js";
 import { cfSor, groqSor } from "./model.js";
 import { ornekHikaye } from "./ornek.js";
 import { ayniSoz, benzeyen, SOZ_HAFIZASI, tekrarUyarisi } from "./tekrar.js";
@@ -175,7 +176,8 @@ async function kvGet(env, key, varsayilan = null, type = "text") {
 
 // Panel, daemon ve kuyruk aynı varsayılanı okur: ayarlanmamışsa MANUEL (onaysız herkese açık yayın yok).
 async function yayinModu(env) {
-  return (await kvGet(env, "yt_upload_mode")) === "auto" ? "auto" : "manuel";
+  const mod = await kvGet(env, "yt_upload_mode");
+  return ["auto", "takvim"].includes(mod) ? mod : "manuel";
 }
 
 async function kuyrukOku(env) {
@@ -196,7 +198,7 @@ async function isBitti(env, id) {
 }
 
 // Para harcatan, iş ekleyen veya YouTube'a yazan düğmeler: iş sürerken aynı düğmeye ikinci dokunuş yok sayılır (çift iş, çift pod, çift yorum olmasın).
-const TEK_SEFERLIK = /^\+?\/(?:yayinla|yorum_gonder|ceviri|uret_sec|uret_rastgele|uret_tarz karisik|uret_yenile|yukle_tekrar|asistan_yap|trend|film_kur|secim|secim_yaz|secim_devam|devam|dizi_yeni|dizi_bolum|dizi_yaz)\b/;
+const TEK_SEFERLIK = /^\+?\/(?:yayinla|yorum_gonder|ceviri|uret_sec|uret_rastgele|uret_tarz karisik|uret_yenile|yukle_tekrar|asistan_yap|trend|film_kur|secim|secim_yaz|secim_devam|devam|dizi_yeni|dizi_bolum|dizi_yaz|takvim diz)\b/;
 const POD_ACAN = /^\+?\/(?:uret_baslat|ac|olustur_pod|otofabrika ac)\b/;
 const suren = new Set();
 async function tekSefer(env, anahtar, calis) {
@@ -2823,7 +2825,7 @@ async function paketleVeKuyrugaEkle(env, chatId, messageId, konu, tarz, wizKey, 
       karar ? `🎲 HER ŞEYE KARAR VERDİM (sıra ${sira})` : `✅ KUYRUĞA EKLENDİ (sıra ${sira})`,
       ...(karar?.neden ? [`💡 ${karar.neden}`] : []),
       `${yayinAdi(is.yayin_turu)} • ${is.sure} sn • ${is.cozunurluk} • Ses: ${is.tts}`,
-      `Yayın: ${mod === "auto" ? "🟢 otomatik, herkese açık" : "⚪ gizli yüklenir, sen onaylayınca yayınlanır"}`,
+      `Yayın: ${{ auto: "🟢 otomatik, herkese açık", takvim: "🗓 takvimdeki ilk boş saatte herkese açılır", manuel: "⚪ gizli yüklenir, sen onaylayınca yayınlanır" }[mod]}`,
       "",
       `🎯 Konu: ${is.konu.slice(0, 300)}`,
       `🎨 Tarz: ${paket.stil.ad}${is.anlatici ? ` • Anlatıcı: ${ANLATICILAR[is.anlatici].split(";")[0]}` : ""}`,
@@ -3073,6 +3075,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
   if (await konusmaKomutu(cmd, parts, panelOrtami(env, chatId, messageId), diziBaslat)) return;
   if (await ayarKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await gorunumKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
+  if (await takvimKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await onizlemeKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await onarimKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
 
@@ -4649,6 +4652,11 @@ async function uretimBildirimi(env, body) {
         [{ text: "⏰ Zamanla", callback_data: `+/zamanla ${videoId}` }, { text: "✏️ Düzenle", callback_data: `+/yt ${videoId}` }],
       ],
     };
+    const takvim = await takvimBildirimi(panelOrtami(env, chat_id), videoId, mesaj.text).catch(() => null); // takvime konamazsa onay düğmeleri kalır
+    if (takvim) {
+      mesaj.text = takvim.text;
+      mesaj.reply_markup.inline_keyboard = [mesaj.reply_markup.inline_keyboard[0], ...takvim.tuslar];
+    }
   }
   if (body.tekrar?.hazir_video) {
     await env.CHAT_MEMORY.put(`yt_tekrar:${id}`, JSON.stringify(body.tekrar), { expirationTtl: 2592000 });
