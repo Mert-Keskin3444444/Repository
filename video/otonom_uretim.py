@@ -649,7 +649,7 @@ def _paralel_ses_olur() -> bool:
 def uret_video(is_id: str, prompt: str, seslendirme: str, sure: int, res: str, tts: str, dikey: bool, konu: str,
                py: str, calistir, asama, anlatici: str = "", tarz: str = "", altyazi: str = "oto", kapak: str = "",
                dizi: dict | None = None, ara_cekimler: list | None = None, kurgu: str = "", konusanlar: list | None = None,
-               anlatici_cins: str = "", anlatici_kayit: tuple[str, str] | None = None) -> dict:
+               imza: str | None = None, anlatici_cins: str = "", anlatici_kayit: tuple[str, str] | None = None) -> dict:
     """{"yol": son mp4 | None, "ses_ok": bool, "parcalar": [...], "notlar": [...]}
 
     calistir(cmd, zaman_asimi, ek_ortam) -> (rc, çıktı kuyruğu). ses_ok yalnız anlatım gerçekten videodaysa True.
@@ -657,6 +657,7 @@ def uret_video(is_id: str, prompt: str, seslendirme: str, sure: int, res: str, t
     dizi: {"id", "bolum"}; aynı dizinin bölümleri aynı kahraman görselinden çizilir.
     ara_cekimler: [{"sahne": 1'den sayılır, "prompt"}], kurgu: "sade" ise hiçbiri çizilmez (otonom_kurgu).
     konusanlar: seslendirme satırı başına, sözü ekranda söyleyen kişi ya da null (otonom_konusma).
+    imza: köşedeki kanal adı; None ise otonom_altyazi.IMZA, boşsa imzasız.
     anlatici_cins: "kadin", "erkek" ya da "" (otonom_audio.cins_bul). anlatici_kayit: kullanıcının kendi sesi, (ses dosyası, okuduğu söz);
     verilince ton yalnız müziği seçer (otonom_audio.kendi_kaydi)."""
     notlar: list[str] = []
@@ -765,7 +766,7 @@ def uret_video(is_id: str, prompt: str, seslendirme: str, sure: int, res: str, t
     notlar.append(oa.miks_yaz(satirlar, yer, ruh, kesmeler, ses_wav, tohum, render.parca_promptlari(prompt, parca), parcalar))
     kelimeler = altyazi_kelimeleri(satirlar, metinler, yer, hiza_isi.result()) if hiza_isi else []
     stil, renk_ = altyazi_stili.stil_sec(altyazi, ruh)
-    altyazi_stili.yaz(kelimeler, w, h, os.environ.get("MERT_WATERMARK", "SessizKazanç").strip(), yer.sure, ass, stil, renk_)
+    altyazi_stili.yaz(kelimeler, w, h, altyazi_stili.imza_yaz(imza), yer.sure, ass, stil, renk_)
     notlar.append(f"altyazı: {stil}")
     out = os.path.abspath(os.path.join(CIKTI, f"otonom_{is_id}_{coz}60.mp4"))
     ok, bilgi = son_kodla(goruntu, ses_wav, ass, w, h, yer, out, calistir)

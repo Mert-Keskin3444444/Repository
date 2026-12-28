@@ -22,7 +22,7 @@ import {
   ornekDiyalog, SOZ_EDITOR_KURALI, SOZ_EDITORU, sozMetni, sozTuru, sozuTemizle,
 } from "./konusma.js";
 import { onizlemeKomutu } from "./onizleme.js";
-import { gorunumKomutu, kapakGeldi, kapakZamanlayici } from "./gorunum.js";
+import { gorunumKomutu, kapakGeldi, kapakZamanlayici, imzaYaniti } from "./gorunum.js";
 import { GERCEKLIK, hamleCekirdegi, HAMLELER, KALIPLAR, karistir, tarzTohumu, tohumKonu } from "./konu.js";
 import { takvimBildirimi, takvimKomutu } from "./takvim.js";
 import { karneKomutu, tutanDersi } from "./karne.js";
@@ -2491,6 +2491,14 @@ async function goruntuyuDuzelt(env, ham, konu, ayar, paket, butce, iz, modeller)
 // İki hikâyeyi yan yana okuyan hakem hikâyeye değil sıraya bakıyordu: dört çiftin dördünde, yerleri değişince de 1. sıradakini seçti.
 // Her hikâye tek başına, ilk kez izleyen biri gibi okunur. "Not ver" deyince model anlatıcı sesini kaldırmayı ve konunun kendisini
 // değiştirmeyi önerdi: soruları tek tek cevaplar, kusuru kod sayar.
+// Sorunun alanı: günlükteki kısa adı ve kusuru yazara anlatan cümle.
+const HIKAYE_KUSURU = {
+  sonuc: ["unutulan istek", (x) => `Son sahne kahramanın istediğini (${x}) unutuyor. Son sahnede onu elde etsin ya da daha değerli bir şey için bile bile vazgeçsin.`],
+  olmaz: ["olmaz iş", (x) => `Gerçekte olmaz: ${x} Yerine gerçekten yapılabilen, sade bir iş koy.`],
+  sans: ["şans", (x) => `Dönüşü kahraman getirmiyor: ${x} Dönüş, kahramanın bile bile yaptığı ve bedeninin gerçekten yapabildiği bir iş olsun; ipucu ilk sahnede dursun, yeni eşya ekleme.`],
+  ayni: ["yineleme", (x) => `Sahne öncekini yineliyor: ${x} O sahnede durum değişsin.`],
+  yeni: ["bilinen final", () => "Son söz zaten görüneni söylüyor. İzleyicinin ancak orada öğreneceği, izi ilk sahnede duran bir gerçeği söylesin."],
+};
 async function hikayeOku(env, konu, hikaye, tarz, iz, butce) {
   const n = hikaye.sahneler.length;
   const x = await groqJson(
@@ -2511,21 +2519,37 @@ async function hikayeOku(env, konu, hikaye, tarz, iz, butce) {
   if (!x) return null;
   // "Yok, olay gerçekçi" kusur değildir, "Yok olan köprüde koşuyor" kusurdur.
   const dolu = (k) => !/^(?:(?:yok|hayır|hiçbiri|null|none|-)\s*(?:[.,;:(]|$)|$)/i.test(tekSatir(x[k]));
-  const kusur = [/^boş/i.test(tekSatir(x.sonuc)), dolu("olmaz"), dolu("sans"), dolu("ayni"), !dolu("yeni")].filter(Boolean).length;
+  const kusurlar = Object.keys(HIKAYE_KUSURU).filter((k) => (k === "sonuc" ? /^boş/i.test(tekSatir(x.sonuc)) : k === "yeni" ? !dolu(k) : dolu(k)));
   const puan = ["kanca", "merak", "surpriz", "duygu", "akis"].reduce((t, k) => t + Math.min(10, Math.max(0, Number(x.puan?.[k]) || 0)), 0);
-  return { kusur, puan };
+  return { kusurlar, puan, notlar: kusurlar.map((k) => HIKAYE_KUSURU[k][1](tekSatir(k === "sonuc" ? x.istek : x[k]).slice(0, 200))) };
 }
 
-const okumaPuani = (okunan, yuk) => Math.round(okunan.puan * 2 - 100 * okunan.kusur - 50 * yuk);
-// Kusuru az olan, eşitse puanı yüksek olan hikâye seçilir; okunamayan geride kalır. (Kusuru yazara geri verip yeniden yazdırmak denendi,
-// konmadı: beş denemenin yalnız birinde yenisi daha iyiydi, birinde postacı oyun kartını pusula gibi kullanmaya başladı.)
-async function hikayeSec(env, konu, hikayeler, iz, tarz) {
-  const okunan = await Promise.all(hikayeler.map((h) => hikayeOku(env, konu, h, tarz, iz, SABIR_MS + 1000)));
-  const yuk = (h) => kusurYuku({ kusurlar: [...sesKusurlari(h.sahneler.map((x) => x.seslendirme), tekSatir(h.anlatici).toLowerCase(), h.kurgu, konu)].map(([ad]) => ad) });
-  const puan = okunan.map((x, i) => (x ? okumaPuani(x, yuk(hikayeler[i])) : -Infinity));
-  const no = puan.indexOf(Math.max(...puan)); // eşitlikte önce yazılan kalır: ilki düşünen modelindir
-  iz.push(`hikâye kusuru ${okunan.map((x) => x?.kusur ?? "?").join("/")}, puanı ${okunan.map((x) => x?.puan ?? "?").join("/")}: ${no + 1}. seçildi`);
-  return hikayeler[no];
+const okumaPuani = (okunan, yuk) => Math.round(okunan.puan * 2 - 100 * okunan.kusurlar.length - 50 * yuk);
+// Puanı en yüksek hikâye seçilir (her mantık kusuru 100, söz kusuru 50 puan götürür); okunamayan geride kalır. Seçilende mantık kusuru varsa
+// yazar onu kusuruyla birlikte bir kez daha yazar. Yeniden yazım her zaman düzeltmiyor (denemede postacı oyun kartını pusula gibi kullanmaya
+// başladı): aynı sorularla okunur, ancak eskisini geçerse kalır.
+async function hikayeSec(env, konu, hikayeler, iz, tarz, yenidenYaz) {
+  const oku = async (hikaye) => {
+    const okunan = await hikayeOku(env, konu, hikaye, tarz, iz, SABIR_MS + 1000);
+    const yuk = kusurYuku({ kusurlar: [...sesKusurlari(hikaye.sahneler.map((x) => x.seslendirme), tekSatir(hikaye.anlatici).toLowerCase(), hikaye.kurgu, konu)].map(([ad]) => ad) });
+    return { hikaye, okunan, yuk, puan: okunan ? okumaPuani(okunan, yuk) : -Infinity };
+  };
+  // /saglik herkese açık: kusurun yalnız adı yazılır, hikâyeden söz edilmez.
+  const yaz = (l) =>
+    `${l.map((x) => x.okunan?.kusurlar.map((k) => HIKAYE_KUSURU[k][0]).join("+") ?? "?").map((x) => x || "yok").join(" / ")}, söz kusuru ${l.map((x) => x.yuk).join("/")}, puanı ${l.map((x) => x.okunan?.puan ?? "?").join("/")}`;
+  const okunanlar = await Promise.all(hikayeler.map(oku));
+  const iyi = okunanlar.reduce((a, b) => (b.puan > a.puan ? b : a)); // eşitlikte önce yazılan kalır: ilki düşünen modelindir
+  iz.push(`hikâye kusuru ${yaz(okunanlar)}: ${okunanlar.indexOf(iyi) + 1}. seçildi`);
+  if (!iyi.okunan?.kusurlar.length) return iyi.hikaye;
+  const yazilan = await yenidenYaz(
+    `\n\nBu konudan yazılan hikâye şuydu:\n${iyi.hikaye.sahneler.map((x, i) => `${i + 1}. ${x.olay} Söz: ${x.seslendirme}`).join("\n")}\n` +
+      `İzleyen editör şu kusurları buldu:\n${iyi.okunan.notlar.map((x) => `- ${x}`).join("\n")}\n` +
+      "Sağlam yerlerini koru, kusurları gider ve bütün JSON'u baştan yaz."
+  );
+  const yeni = yazilan && (await oku(yazilan));
+  if (!yeni) return iyi.hikaye;
+  iz.push(`yeniden yazılan hikâyenin kusuru ${yaz([yeni])}: ${yeni.puan > iyi.puan ? "yenisi" : "eskisi"} kaldı`);
+  return (yeni.puan > iyi.puan ? yeni : iyi).hikaye;
 }
 
 // Desenler yalnız bilinen bozukluğu yakalar: ilk canlı hazırlıkta "Bu çatlak sesi, mağaranın derinlerini sarsıyor mu?" sıfır kusurla yayına gitti.
@@ -2627,8 +2651,8 @@ async function uretimPaketi(env, konu, tarz, ayar, butce = AI_BUTCE_MS) {
   const sirala = (ilk, yoran) => [...ilk.filter((m) => m !== yoran), yoran].filter(Boolean);
   let yazan = "";
   const sabirli = butce > SABIR_MS;
-  const yazdir = (modeller, sure) =>
-    groqJson(env, SENARIST, hikayeIstegi(konu, sabitle(secili), ayar, gecmis, ders), {
+  const yazdir = (modeller, sure, ek = "") =>
+    groqJson(env, SENARIST, hikayeIstegi(konu, sabitle(secili), ayar, gecmis, ders) + ek, {
       maxTokens: 4000,
       temperature: 0.8,
       butce: sure,
@@ -2646,7 +2670,9 @@ async function uretimPaketi(env, konu, tarz, ayar, butce = AI_BUTCE_MS) {
       return [ilk, ilk && (await yazdir(YAZAR_MODELLER, butce / 4))];
     };
     const adaylar = (await Promise.all([yazdir([CF_120B], butce / 3), groqla()])).flat().filter(Boolean);
-    hikaye = adaylar.length > 1 ? await hikayeSec(env, konu, adaylar, iz, tarzAnahtari(secili)) : adaylar[0];
+    // Görüntü turuna süre kalsın diye geç kalan hazırlıkta yeniden yazılmaz. Türkçesi en temiz model yazar, yedeği yoktur: hakem dili değil hikâyeyi okur.
+    const yenidenYaz = (ek) => (bitis - Date.now() > butce * 0.6 ? yazdir(YAZAR_MODELLER.slice(0, 1), butce / 6, ek) : null);
+    if (adaylar.length) hikaye = await hikayeSec(env, konu, adaylar, iz, tarzAnahtari(secili), yenidenYaz);
   } else hikaye = await yazdir(YAZAR_MODELLER, Math.max(butce - 8000, butce / 2)); // görüntü turuna en az 8 sn kalsın
   // Kahraman konuşamıyorsa (hayvan, robot) hikâye anlatıcının kurallarıyla baştan yazılır: diyalog talimatıyla yazılan söz anlatıcıya uymaz.
   if (hikaye && konusmali(ayar) && hikaye.sahneler.every((x) => x.konusan === "anlatici")) {
@@ -2739,6 +2765,7 @@ function isKur(konu, tarz, ayar, paket) {
     ...(paket.dersler ? { dersler: paket.dersler } : {}), // hangi derslerle yazıldı: video bitince ders tuttu mu bakılır
     ...(paket.elle ? { elle: true } : {}), // başlığını ya da kahramanını Mert yazdı: kusurluyuYenile dokunmaz
     altyazi: ayar.altyazi || "oto",
+    ...(ayar.imza === undefined ? {} : { imza: ayar.imza }), // köşedeki kanal adı; boşsa imzasız
     sure: ayar.sure,
     sahneler: ayar.sahne,
     cozunurluk: ayar.res,
@@ -4758,6 +4785,7 @@ async function guncellemeIsle(hamEnv, update) {
     if (await diziYaniti(panelOrtami(env, chatId), istem, metin)) return;
     if (await otopilotYaniti(panelOrtami(env, chatId), istem, metin)) return;
     if (await kapanmaYaniti(panelOrtami(env, chatId), istem, metin)) return;
+    if (await imzaYaniti(panelOrtami(env, chatId), istem, metin)) return;
     const yanitKomutu = !metin.startsWith("/") && { [KONU_ISTEMI]: "/uret", [GELISTIR_ISTEMI]: "/gelistir" }[String(istem || "").split("\n")[0]];
     const komut = yanitKomutu ? `${yanitKomutu} ${metin}` : metin;
     // Düz yazıyla ya da sesle istenen "rastgele video" da yazara gider.

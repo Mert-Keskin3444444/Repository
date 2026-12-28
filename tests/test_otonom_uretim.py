@@ -855,13 +855,15 @@ def _kostur(tmp_path, monkeypatch, sureler, tts_rc=0):
     monkeypatch.setattr(oa, "VOXCPM_PY", sys.executable)
     monkeypatch.setattr(u, "hedef_boyut", lambda coz, dikey: (144, 256))
     return u.uret_video("42", "a ||| b", "İlk sahne. ||| Son sahne.", 10, "720p60", "oto", True, "Deniz", sys.executable,
-                        _calistir(sureler, tts_rc), lambda _: None, kapak="Bak Şuna!", dizi={"id": "d1", "bolum": 2})
+                        _calistir(sureler, tts_rc), lambda _: None, kapak="Bak Şuna!", dizi={"id": "d1", "bolum": 2}, imza="Yeni Ad")
 
 
 @FFMPEG
 def test_uctan_uca_60fps_ve_kesilmeyen_son(tmp_path, monkeypatch):
     for ek in ("", ".kapak.jpg", ".srt"):                      # işin önceki senaryosundan kalan video
         (tmp_path / f"otonom_42_720p60.mp4{ek}").write_bytes(b"eski" + ek.encode())
+    imzalar, yaz = [], u.altyazi_stili.yaz
+    monkeypatch.setattr(u.altyazi_stili, "yaz", lambda *a: imzalar.append(a[3]) or yaz(*a))
     s = _kostur(tmp_path, monkeypatch, [5.2, 5.4])
     assert s["ses_ok"], s["notlar"]
     eski, = tmp_path.glob("otonom_42-eski-*_720p60.mp4")
@@ -871,6 +873,7 @@ def test_uctan_uca_60fps_ve_kesilmeyen_son(tmp_path, monkeypatch):
     assert "İlk sahne." in srt and "Son sahne." in srt and srt.count("-->") == 2
     kapak = Path(s["yol"] + ".kapak.jpg").read_bytes()
     assert kapak[:2] == b"\xff\xd8" and "altyazı: parlak" in s["notlar"]
+    assert imzalar == ["Yeni Ad"]
     assert "ses" in s["notlar"][-1] and "son kurgu" in s["notlar"][-1]
     o = u.olc(s["yol"])
     assert o["fps"] == 60 and o["sure"] > 10 and (o["w"], o["h"]) == (144, 256)
