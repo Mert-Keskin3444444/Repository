@@ -49,12 +49,14 @@ export function gunluSaat(ts, simdi = Date.now()) {
 
 const GUN_ADI = ["pazar", "pazartesi", "salı", "çarşamba", "perşembe", "cuma", "cumartesi"];
 // "Saat 8de evden çıkar" hikâyedir: araya yalnız videoyu ya da kanalı anan söz girebilir.
-const YAYIN_FIILI = "(?:yayınla(?!n?d|n?m)|yayına\\s+(?:gir|al|ver)|yayında\\s+ol|çıksın|paylaş(?!t|ıld|ıyo)|yükle(?!n?d|n?m|n?iyo))";
-const YAYIN_GUNU = `(?:(?<gunu>bugün|yarın|öbür gün|ertesi gün|(?:${[...GUN_ADI].sort((x, y) => y.length - x.length).join("|")})(?:\\s+gün[üu])?)\\s+)?`;
-const SAYI_ADI = ["sıfır", "bir", "iki", "üç", "dört", "beş", "altı", "yedi", "sekiz", "dokuz"];
-const YAYIN_SAATI = `${YAYIN_GUNU}(?:(?<vakit>sabah|öğlen?|öğleden sonra|akşam|gece)\\p{L}*\\s+)?(?<saatli>saat\\s+)?(?:(?<sa>\\d{1,2})|(?<on>on|yirmi)?\\s*(?<bir>${SAYI_ADI.slice(1).join("|")})?(?<=\\p{L}{2}))(?:[:.](?<dk>\\d{2})|(?<bucuk>\\s*buçuk))?(?!\\d|\\s*(?:saniye|sn|sahne|video|dakika|dk|yaş|kişi|tane|\\.))`;
-const SAATTE = "\\s*'?(?<eki>[dt][ea]|y?[ae]|[iıuü])?(?!\\p{L})";
-const YAYIN_SOZU = [`${YAYIN_SAATI}${SAATTE}(?:\\s+(?:gibi|civarı|olunca|için|bu|bunu|onu|video|youtube|kanal|herkese|otomatik|kendiliğinden)\\p{L}*)*\\s+${YAYIN_FIILI}`, `${YAYIN_FIILI}\\p{L}*\\s+${YAYIN_SAATI}${SAATTE}`].map((r) => new RegExp(`(?<!\\p{L})${r}`, "u"));
+const YAYIN_FIILI = "(?:yayınla(?!n?d|n?m)|yayına\\s+(?:gir|al|ver)|yayında\\s+ol|herkese\\s+(?:açık\\s+olsun|aç(?!t|ıld|ıyo))|çıksın|paylaş(?!t|ıld|ıyo)|yükle(?!n?d|n?m|n?iyo))";
+const SAYI_ADI = ["sıfır", "bir", "iki", "üç", "dört", "beş", "altı", "yedi", "sekiz", "dokuz"], SAYILAR = SAYI_ADI.slice(1).join("|");
+const AY_ADI = ["ocak", "şubat", "mart", "nisan", "mayıs", "haziran", "temmuz", "ağustos", "eylül", "ekim", "kasım", "aralık"];
+const HAFTANIN_GUNU = `(?:${[...GUN_ADI].sort((x, y) => y.length - x.length).join("|")})(?:\\s+gün[üu])?`;
+const YAYIN_GUNU = `(?:(?<gunu>bugün|yarın|(?:öbür|ertesi) gün|(?<sonra>\\d{1,2}|${SAYILAR}) gün sonra|(?<ayin>\\d{1,2})\\s+(?<ay>${AY_ADI.join("|")})(?:['’]?[dt][ae])?|haftaya(?:\\s+${HAFTANIN_GUNU})?|${HAFTANIN_GUNU})\\s+)?`;
+const YAYIN_SAATI = `${YAYIN_GUNU}(?:(?:bu\\s+)?(?<vakit>sabah|öğlen?|öğleden sonra|akşam|gece)\\p{L}*\\s+)?(?<saatli>saat\\s+)?(?:(?<sa>\\d{1,2})|(?<on>on|yirmi)?\\s*(?<bir>${SAYILAR})?(?<=\\p{L}{2}))(?:[:.](?<dk>\\d{2})|(?<bucuk>\\s*buçuk))?(?!\\d|\\s*(?:saniye|sn|sahne|video|dakika|dk|yaş|kişi|tane|gün|hafta|${AY_ADI.join("|")}|\\.))`;
+const SAATTE = "\\s*['’]?(?<eki>[dt][ea]|y?[ae]|[iıuü])?(?!\\p{L})";
+const YAYIN_SOZU = [`${YAYIN_SAATI}${SAATTE}(?:\\s+(?:gibi|civarı|olunca|için|bu|bunu|onu|video|youtube|instagram|tiktok|kanal|herkese|otomatik|kendiliğinden)['’]?\\p{L}*)*\\s+${YAYIN_FIILI}`, `${YAYIN_FIILI}\\p{L}*\\s+${YAYIN_SAATI}${SAATTE}`].map((r) => new RegExp(`(?<!\\p{L})${r}`, "u"));
 /** "Akşam sekizde" saattir; "bir de yayınla", "onda çıksın" değildir: yazıyla söylenen saatin önünde gün, vakit ya da "saat", sonunda -de aranır. */
 const yayinSozu = (metin) => YAYIN_SOZU.map((r) => String(metin).toLocaleLowerCase("tr").match(r)).find((m) => m && (m.groups.sa || (/^[dt]/.test(m.groups.eki || "") && (m.groups.gunu || m.groups.vakit || m.groups.saatli))));
 /** Yayın sözü çıkarılmış yazı: "yarın 18'de çıksın" senaryoya girmesin. */
@@ -72,11 +74,22 @@ export function yayinOku(metin, simdi = Date.now()) {
   if (vakit === "gece" && saat === 12) saat = 24;
   else if (saat < 12 && (/^(?:akşam|öğleden)/.test(vakit) || (vakit === "gece" && saat > 5) || (/^öğle/.test(vakit) && saat < 6) || (!vakit && saat && saat < 8))) saat += 12; // "yarın 6da çıksın" sabaha karşı değildir
   const gece = Date.parse(`${gun(simdi)}T00:00:00+03:00`), an = gece + saat * 3600000 + Number(dk) * 60000;
-  if (/^(?:öbür|ertesi)/.test(gunu)) return an + 2 * GUN;
-  if (gunu === "yarın") return an + GUN;
+  if (gunu.startsWith("öbür")) return an + 2 * GUN;
+  if (gunu === "yarın" || gunu.startsWith("ertesi")) return an + GUN;
+  const { sonra, ayin, ay } = m.groups, bugun = new Date(`${gun(simdi)}T00:00:00Z`);
+  if (sonra) return an + (Number(sonra) || SAYI_ADI.indexOf(sonra)) * GUN;
+  if (ay) {
+    const tarih = (yil) => Date.UTC(yil, AY_ADI.indexOf(ay), Number(ayin)) - bugun, fark = tarih(bugun.getUTCFullYear());
+    if (new Date(+bugun + fark).getUTCDate() !== Number(ayin) || (an + fark <= simdi && fark > -60 * GUN)) return 0; // 30 şubat ya da geçen haftanın günü
+    return an + (fark < 0 ? tarih(bugun.getUTCFullYear() + 1) : fark);
+  }
+  if (gunu.startsWith("haftaya")) {
+    const h = GUN_ADI.indexOf(gunu.split(/\s+/)[1]), pazartesi = (8 - bugun.getUTCDay()) % 7 || 7;
+    return an + (h < 0 ? 7 : pazartesi + ((h + 6) % 7)) * GUN;
+  }
   const hafta = GUN_ADI.indexOf(gunu.split(" ")[0]);
   if (hafta >= 0) {
-    const fark = (hafta - new Date(`${gun(simdi)}T00:00:00Z`).getUTCDay() + 7) % 7;
+    const fark = (hafta - bugun.getUTCDay() + 7) % 7;
     return an + (fark || (an > simdi ? 0 : 7)) * GUN;
   }
   if (an > simdi) return an;

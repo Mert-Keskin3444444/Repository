@@ -937,6 +937,9 @@ test("'yedeğini al' yapay zekâya sorulmadan yapılır; 'ne demek istedin' diye
   await b.yaz("botun yedeğini alsana şimdi ne olur ne olmaz");
   assert.equal(b.kayit.ai.length, 0);
   assert.match(b.metinler(), /yede/i);
+  const g = kur({ yanitlar: [yap({ is: "ekran", deger: "yedek" })] });
+  await g.yaz("geçen haftaki yedeği geri al bakalım");
+  assert.equal(g.kayit.ai.length, 1); // geri yüklemek yeni yedek almak değildir
   const n = kur({ yanitlar: ["Ne demek istediğini netleştirir misin?", yap({ is: "ekran", deger: "karne" })] });
   await n.yaz("şu karne olayını bi açsana ne yapmışız orda görelim");
   assert.equal(n.kayit.ai.length, 2);
@@ -979,11 +982,17 @@ test("adı uydurulan ayar Mert'in sözünden bulunur; iş hata verince söylenen
 });
 
 test("açıkça söylenen kapatma işi yapay zekâya sorulmaz; hikâyedeki söz ayar kapatmaz", async () => {
-  for (const [yazi, anahtar] of [["şu özel günleri hatırlatıp durma bana yazma artık onu", "gun_kapali"], ["videoları başka dillere çevirmesin artık kendi kendine kapat onu", "ceviri_kapali"], ["oynatma listesine ekleme işini kapat ya istemiyorum", "liste_kapali"]]) {
+  for (const [yazi, anahtar] of [["şu özel günleri hatırlatıp durma bana yazma artık onu", "gun_kapali"], ["videoları başka dillere çevirmesin artık kendi kendine kapat onu", "ceviri_kapali"], ["oynatma listesine ekleme işini kapat ya istemiyorum", "liste_kapali"], ["özel günleri bana hatırlatma artık", "gun_kapali"], ["özel gün haberi istemiyorum", "gun_kapali"]]) {
     const b = kur();
     await b.yaz(yazi);
     assert.equal(b.store.get(anahtar), "1", yazi);
     assert.equal(b.kayit.ai.length, 0, yazi);
+  }
+  // Aynı sözcük işin adı da olur: açmak, sormak, saatini değiştirmek isteyen sözle ayar kapanmaz.
+  for (const yazi of ["özel gün hatırlatma aç", "özel gün hatırlatma açık mı", "özel gün hatırlatma saat kaçta geliyor", "oynatma listesi istemiyorum demedim aç", "özel gün filmini istemiyorum başka konu bul"]) {
+    const b = kur({ yanitlar: ["Tamamdır."] });
+    await b.yaz(yazi);
+    for (const k of ["gun_kapali", "liste_kapali"]) assert.equal(b.store.get(k), undefined, yazi);
   }
   for (const yazi of ["cadı çocuğu kurda çevirmesin ormanda dilek ağacı olsun", "bayram sabahı dedesi gelmesin çocuk üzülsün tek başına kalsın", "bu videoda özel gün istemiyorum düz bi gün olsun"]) {
     const b = kur({ yanitlar: ["Tamamdır."] });

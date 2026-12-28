@@ -1011,16 +1011,22 @@ const OLDU_MU = /^(?:(?:peki|şimdi|e|ee|yani)\s)*(?:oldu|bağland[ıi]|bağl[ı
 // Google'da izin verdikten sonra açılmayan sayfayı hata sanan söz: doğrusu adresi kopyalamaktır, model "izinleri kontrol et" diyor.
 const IZIN_TAKILDI = /izin ver(?:dim|dik|ince)|(?:boş|beyaz|hatal[ıi]) (?:bir |bi )?(?:sayfa|ekran|yer)|(?:sayfa|site|link|bağlant[ıi]|adres)\p{L}* (?:\p{L}+ )?(?:aç[ıi]lm|gelm[ie]|yok|ulaş|bulunam|bağlanam|kopya)|localhost|(?:nereye|neyi|neresini|hangisini) (?:yap[ıi]şt[ıi]r|kopyal)/u;
 // "Hatırlatıp durma", "artık yazma" küçük modele tersini söyletebiliyor: kapatma sözü ve ayarın adı açıksa ona sorulmaz.
-const KAPAT_SOZU = /(?<!\p{L})(?:kapat(?:[ıi]ver|sana|al[ıi]m)?|yazma|atma|gönderme|hat[ıi]rlatma|haber verme|(?:hat[ıi]rlat|yaz|at|gönder)[ıi]p durma(?:s[ıi]n)?|istemiyorum)(?!\p{L})/u;
+const KAPAT_SOZU = /(?<!\p{L})(?:kapat(?:[ıi]ver|sana|al[ıi]m)?|(?:hat[ıi]rlat|yaz|at|gönder)[ıi]p durma(?:s[ıi]n)?|istemiyorum)(?!\p{L})/u;
+// "Özel gün hatırlatma" işin adı da olabilir: yalnız "artık", "bana", "bir daha" gibi bir sözle birlikte emirdir.
+const EMIR_ADI = /(?<!\p{L})(?:yazma|atma|gönderme|hat[ıi]rlatma|haber verme)(?!\p{L})/u;
+const EMIR_YANI = /(?<!\p{L})(?:art[ıi]k|bana|bir? daha|sak[ıi]n|lütfen)(?!\p{L})/u;
+// "Aç", "açık mı", "saatini değiştir", "başka konu bul" denince kapatılacak ayar yoktur.
+const KAPATMA_DEGIL = /(?<!\p{L})(?:aç(?:[ıi]k|[ıi]ls[ıi]n|sana|ar)?|m[ıiuü](?:s[ıi]n)?|saat(?:i|te|e|ini|inde|ine)?|kaç\p{L}*|nas[ıi]l|nere\p{L}*|neden|niye|değiştir\p{L}*|değil|deme(?:dim|miştim)|konu\p{L}*|film\p{L}*|bul|öner\p{L}*)(?!\p{L})/u;
+const kapatDiyor = (x) => (KAPAT_SOZU.test(x) || (EMIR_ADI.test(x) && EMIR_YANI.test(x))) && !KAPATMA_DEGIL.test(x);
 /** Açılacak ekranın ya da kapatılacak ayarın komutu; söz kısa ve açık değilse "". */
 async function kisaYol(o, metin, gecmis) {
   const x = metin.toLocaleLowerCase("tr").replace(/[^\p{L}\d]+/gu, " ").trim();
   if (x.length < 80 && /(?:yaklaşan|s[ıi]radaki|hangi)\s(?:bayram|özel gün|kandil).*(?:var|göster|ne zaman)|(?:bayram|özel gün)(?:lar|ler)?\s(?:seyran\s)?(?:neler|ne)\svar/.test(x)) return "/gunler";
-  const kapanan = x.length < 100 && KAPAT_SOZU.test(x) && !/sahne|hik[aâ]ye|(?:bu|şu|son|o) video/.test(x) && AYARLAR[yakinAyar(x)];
+  const kapanan = x.length < 100 && kapatDiyor(x) && !/sahne|hik[aâ]ye|(?:bu|şu|son|o) video/.test(x) && AYARLAR[yakinAyar(x)];
   if (kapanan && kapanan.degerler.includes("kapat")) return `${kapanan.komut} kapat`;
   if (x.length > 120 || /video|sahne|hik[aâ]ye/.test(x)) return "";
   if (IZIN_TAKILDI.test(x) && (await bekleyenIzin(o.env))) return "/youtube_bagla durum";
-  if (/(?<!\p{L})yede[kğ]/u.test(x) && /(?<!\p{L})(?:al|ver|indir|gönder|çıkar)(?!an|[ıi]p)/u.test(x)) return "/yedek al";
+  if (/(?<!\p{L})yede[kğ]/u.test(x) && !/(?<!\p{L})geri/u.test(x) && /(?<!\p{L})(?:al|ver|indir|gönder|çıkar)(?!an|[ıi]p)/u.test(x)) return "/yedek al";
   if (/para kazan(?!an)/.test(x) && /ne zaman|ne kadar|kaç|kald[ıi]|başla/.test(x)) return "/kazanc";
   if (x.length > 60) return "";
   const [platform] = x.match(PLATFORM) || [];

@@ -381,6 +381,26 @@ def test_turkce_altyazi_ayri_parca_olarak_yuklenir(monkeypatch, tmp_path, hata):
     assert s["ok"] and any("altyazı" in u for u in s["uyarilar"]) is bool(hata)
 
 
+@pytest.mark.parametrize("yanitlar, sonuc, istek_sayisi", [
+    ([TimeoutError("zaman aşımı"), None], "", 2), ([503, 500, None], "", 3),
+    ([TimeoutError("yanıt yolda kayboldu"), 409], "", 2),       # ilk istek aslında gitmiş: aynı altyazı ikinci kez eklenmez, uyarı da yazılmaz
+    ([503] * 3, "HTTP 503: kota", 3), ([403], "HTTP 403: kota", 1)])
+def test_altyazi_gecici_hatada_yinelenir(monkeypatch, yanitlar, sonuc, istek_sayisi):
+    giden = []
+
+    def istek(url, token, data=None, method="GET", tur="", ek=None, timeout=30):
+        giden.append(data)
+        if isinstance(y_ := yanitlar[len(giden) - 1], int):
+            raise urllib.error.HTTPError(url, y_, "x", {}, io.BytesIO(b'{"error": {"message": "kota"}}'))
+        if y_:
+            raise y_
+        return _Yanit()
+
+    monkeypatch.setattr(y, "_istek", istek)
+    assert y.altyazi_ekle("VID", "t", b"1", bekle=lambda s: None) == sonuc
+    assert len(giden) == istek_sayisi and len(set(giden)) == 1
+
+
 def test_etiketler_youtube_toplam_sinirinda():
     metin = {"baslik": "B", "aciklama": "a", "etiketler": [f"{i}" + "x" * 90 for i in range(8)] + ["kisa"]}
     t = y.youtube_snippet(metin, True)["tags"]
