@@ -2484,6 +2484,10 @@ _BAYKUS, _BAYKUSLU = "An old owl with ragged white feathers and amber eyes. A ru
     ("It pushes the pebble over the ice.", "It leans forward with both wings folded at its sides, the tip of its beak touching the pebble as it slides over the ice."),
     ("The owl leans in, touching the boy on the shoulder.", "The owl leans in with both wings folded at its sides, its head lowered onto the boy's shoulder."),
     ("The owl taps him on the left shoulder.", "The owl stands beside him with both wings folded at its sides, its head lowered onto his left shoulder."),      # gagasını sürünce oğlanın elini tuttu
+    ("The owl touches the boy's back.", "The owl stands beside the boy with both wings folded at its sides, its head lowered onto the boy's back."),
+    ("The owl touches the horse's neck.", "The owl leans forward with both wings folded at its sides, the tip of its beak touching the horse's neck."),
+    ("The owl sits on the old man's arm, touching his chest.", "The owl sits on the old man's arm with both wings folded at its sides, its head resting against his chest."),
+    ("The owl perches on the boy's shoulder. It touches his cheek.", "The owl perches on the boy's shoulder. It leans forward with both wings folded at its sides, its head resting against his cheek."),   # omuzdaki kuş yanında durmaz
     ("The owl gently strokes the old man's cheek.", "The owl stands beside the old man with both wings folded at its sides, its head resting against the old man's cheek."),
     ("The owl touches the button on the wall.", "The owl leans forward with both wings folded at its sides, the tip of its beak touching the button on the wall."),
     *((x, "") for x in ("The boy pulls the rope.", "The owl holds the key in its beak.", "The owl grips the branch with its talons.", "The owl holds still on the branch.",

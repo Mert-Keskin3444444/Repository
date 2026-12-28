@@ -1081,7 +1081,7 @@ _KUSUN_ISI = re.compile(
     rf"(?P<nasil>\b\w+ly\s+)?\b(?P<fiil>{'|'.join(_KUS_ISI)})\s+(?:up\s+|(?<!lays )(?<!laying )(?:at|on)\s+)?(?P<nesne>(?:the|an?|one|two|both|his|her|another|its(?!\s+(?:own\s+)?(?:[\w-]+\s+){{0,2}}{_UZVU}\b))(?!\s+(?:own\s+)?(?:[\w-]+\s+){{0,2}}"
     # "raises one wing", "places a foot on the stone": kuşun kendi uzvu eşya değildir ("treasure chest" ve "silver feather" eşyadır)
     r"(?:wings?|wingtips?|foot|feet|legs?|claws?|talons?|tail|head|neck|beak|bill)\b)\s+"
-    r"(?:(?!(?:and|on|onto|in|into|to|toward|towards|from|with|at|out|over|across|through|against|up|down|back|open|shut|closed|loose|free|off|away|under|beside|near|before|one|again|until|for)\b)[\w'’-]+\s*)+?"
+    r"(?:(?!(?:and|on|onto|in|into|to|toward|towards|from|with|at|out|over|across|through|against|up|down|(?<!his )(?<!her )(?<!['’]s )back|open|shut|closed|loose|free|off|away|under|beside|near|before|one|again|until|for)\b)[\w'’-]+\s*)+?"
     r"(?:\s+of\s+(?:the|an?|its|his|her)\s+(?:[\w-]+\s+){0,2}?[\w-]+)?|it|them)(?=\s*[,.;]|\s*$|\s+(?:and|on|onto|in|into|to|toward|towards|from|with|at|out|over|across|through|against|up|"
     r"down|back|open|shut|closed|loose|free|off|away|under|beside|near|before|one|again|until|for)\b)", re.I)
 _TUNEK = re.compile(r"\b(?:branch|bark|trunk|ledge|edge|rock|stone|cliff|rail|railing|fence|beam|girder|roof|perch|wall|post|pole|mast|wire|cable|ground)\s*$", re.I)     # pençeyle tutunulan yer
@@ -1091,6 +1091,8 @@ _YOKUS = re.compile(r"\s*(?:up|down|into|through)\s+(?:the|a|an|its)\s+(?:[\w-]+
 _KISININ = re.compile(r"(?P<kim>his|her|the\s+(?:[\w-]+\s+){0,2}?[\w-]+(?=['’]s))(?:['’]s)?\s+(?:(?!and\b)[\w-]+\s+)?(?:(?P<ust>shoulder|arm|hand|knee|lap|back)|cheek|face|head|forehead|hair|chest|neck)$", re.I)
 _OMZUNA = re.compile(r"\b(?:touch(?:es|ing)|tap(?:s|ping)|strok(?:es|ing))\s+(?P<kim>him|her|the\s+(?:[\w-]+\s+){0,2}?[\w-]+)\s+on\s+(?:the|his|her)\s+"
                      r"(?P<yer>(?:left\s+|right\s+)?(?:shoulder|arm|hand|knee|back|cheek|face|head|forehead|chest|neck))\b", re.I)
+_UZERINDE = re.compile(r"\b(?:perch|sit|land|settl|rest|ride|riding|stand|alight)\w*\b[^.,;]*\b(?:on|onto)\s+(?:his|her|the\s+(?:[\w-]+\s+){0,3}?[\w-]+['’]s)\s+(?:[\w-]+\s+){0,2}?"
+                       r"(?:shoulder|arm|forearm|hand|glove|wrist|fist|lap|knee|back|head)\b", re.I)
 _SOYUT = re.compile(r"\b(?:gaze|breath|attention|balance|pose|position|alarm|cry|call|silence|moment|line|scent|ground|floor|earth|air|sky|horizon|light|sunlight|moonlight|shadows?|wind|mist|pace|speed|chase|watch|song|tune|weight|promise|secret|hope|courage|"
                     r"fog|snow|water|dust|flight)\s*$", re.I)                      # "holds the pose", "touches the ground": gagaya bir şey konmaz
 _BASKA_OZNE = re.compile(r";|,?\s+(?:(?:while|as|when|until|because|so|where|who|which|that)\b|and\s+(?:the|an?|his|her|its|he|she|they|it)\b)", re.I)
@@ -1102,9 +1104,11 @@ _KUS_KISIYI = re.compile(r"\b(?:(?P<koyar>places|puts|lays|sets|lowers)|steadies
 _UCUYOR = re.compile(r"\b(?:flight|mid-?air|airborne|fl(?:ies|ying)|soar\w*|glid(?:es|ing)|swoop\w*|hover\w*|in the (?:air|sky))\b", re.I)
 
 
-def _gagayla(m: re.Match, cumle: str, once: str, kapali: str, kendi: bool) -> str:
+def _gagayla(m: re.Match, cumle: str, once: str, kapali: str, kendi: bool, uzerinde: bool = False) -> str:
     """Kuşun eşyaya yaptığı işin yeni yazımı. once: cümlenin fiilden önceki kısmı; kendi: kanatlarının kapalı olduğu orada yazıyor; kapali: boşsa
-    cümle kanatlarını açtırıyor, kapalı yazılmaz."""
+    cümle kanatlarını açtırıyor, kapalı yazılmaz; uzerinde: kuş dokunduğu kişinin omzunda, kolunda."""
+    from otonom_denetci import _insan
+
     tur, kok, surer = _KUS_ISI[m["fiil"].lower()]
     kalan, nesne = cumle[m.end():].rstrip(" ."), re.sub(r"\s+(?:tight|hard|\w+ly)$", "", m["nesne"].strip())
     if tur == "tut" and re.match(r"\s*(?:off|from|out of)\b", kalan) or tur in ("cek", "tut") and kalan.strip() in ("up", "down", "free", "loose") or tur == "cek" and kalan.strip() in ("away", "back"):
@@ -1122,7 +1126,10 @@ def _gagayla(m: re.Match, cumle: str, once: str, kapali: str, kendi: bool) -> st
     isi = {"dokun": f"the tip of its beak touching {nesne}{kalan}", "tut": f"{agizda}{kalan}",
            "cek": f"{agizda}{kalan}", "it": f"the tip of its beak touching {nesne}{f' as it slides{kalan}' if kalan else ''}",
            "koy": f"laying {nesne}{kalan} with its beak"}[tur]
-    if kisi := tur == "dokun" and not kalan and _KISININ.match(nesne):
+    kisi = _KISININ.match(nesne) if tur == "dokun" and not kalan else None
+    if kisi and kisi["kim"].lower() not in ("his", "her") and not _insan(kisi["kim"]):
+        kisi = None                                                         # atın sırtına başını koyamaz
+    if kisi:
         isi = f"its head {'lowered onto' if kisi['ust'] else 'resting against'} {nesne}"
     if yari:                                                                # alnını dayayınca ön ayak, kapının kenarını gagasına alınca kol çıktı
         isi = f"its feathered shoulder against {nesne}, {yari}"
@@ -1141,7 +1148,7 @@ def _gagayla(m: re.Match, cumle: str, once: str, kapali: str, kendi: bool) -> st
         return f"{once}bends down{ile} and lays {nesne}{kalan} with its beak"
     if yari:
         return f"{once}leans its feathered shoulder against {nesne}{ile}, {yari}"
-    if kisi and not kendi:
+    if kisi and not kendi and not uzerinde:
         return f"{once}stands beside {dict(his='him', her='her').get(kisi['kim'].lower(), kisi['kim'])}{ile}, {isi}"
     return f"{once}{egilir}, {isi}"
 
@@ -1179,7 +1186,7 @@ def kusun_isi(bas: str, ozel: str, son: str = "", ikinci: str = "", yanda: bool 
                 tur == "tut" and _TUNEK.search(m["nesne"]) and re.match("hold|grip|grasp|clutch", m["fiil"], re.I)):
             parca = re.search(r"[,.]|\s+and\b", ilk[m.end():])       # yan cümle ("..., sealing the new destiny") yerinde kalır
             uc = m.end() + parca.start() if parca else len(ilk)
-            yeni = _gagayla(m, ilk[:uc], ilk[:m.start()], kapali if kendi or not re.search(r"\bwings?\b", c) else "", kendi) + ("," if ilk[uc:uc + 1].isspace() else "") + ilk[uc:].rstrip(".")
+            yeni = _gagayla(m, ilk[:uc], ilk[:m.start()], kapali if kendi or not re.search(r"\bwings?\b", c) else "", kendi, bool(_UZERINDE.search(ozel))) + ("," if ilk[uc:uc + 1].isspace() else "") + ilk[uc:].rstrip(".")
         elif kendi:
             yeni = ilk.rstrip(".")
         else:
