@@ -574,8 +574,26 @@ _ORGU = re.compile(r"\b(?P<on>with|has|and|,)\s+an?\s+(?P<sifat>(?:(?!(?:and|wit
 _ORGU_SIFATI = re.compile(r"(?:very\s+)?(?:long|short|thick|thin|loose|tight|neat|messy|heavy|simple|high|low|fat|slim|intricate|french|fishtail|side|waist|[\w]+-length)$", re.I)
 
 
+# "With a long black ponytail" üç tohumda da saçı iki yandan sarkan iki tutama böldü, "hair pulled back into a high ponytail" tek at kuyruğu verdi (28 Aralık)
+_AT_KUYRUGU = re.compile(r"\b(?P<on>with|has|and|,)\s+an?\s+(?P<sifat>(?:(?!(?:and|with|of|single|one)\b)[\w-]+,?\s+){0,4})ponytail\b|"
+                         r"\bhair\s+(?:(?:tied|pulled|drawn|gathered|swept|worn|combed)\s+(?:back\s+|up\s+)?)?in(?:to)?\s+an?\s+(?P<sifat2>(?:(?!(?:and|with|of)\b)[\w-]+\s+){0,3})ponytail\b", re.I)
+_KUYRUK_SIFATI = re.compile(r"(?:short|thick|thin|loose|tight|neat|messy|heavy|simple|high|low|slim|side|sleek|single|small|bouncy)$", re.I)
+
+
+def _at_kuyrugu(metin: str) -> str:
+    def yaz(m: re.Match) -> str:
+        sozler = (m["sifat"] or m["sifat2"] or "").replace(",", " ").split()
+        kuyruk = [x for x in sozler if m["sifat2"] is not None or _KUYRUK_SIFATI.match(x)]
+        if re.search(r"\b(?:girl|wom[ae]n|she|her|female)\b", metin[:m.start()], re.I) and not {"high", "low", "side"} & {x.lower() for x in kuyruk}:
+            kuyruk.append("high")
+        sac = " ".join([m["on"], *[x for x in sozler if x not in kuyruk], "hair"]) if m["on"] else "hair"
+        return f"{sac} pulled back into a {' '.join([*kuyruk, 'ponytail'])}"
+
+    return _AT_KUYRUGU.sub(yaz, metin)
+
+
 def tek_orgu(metin: str) -> str:
-    """Tek örgünün sayısını ve saç rengini ayrı ayrı söyleyen metin."""
+    """Tek örgünün ya da at kuyruğunun sayısını ve saç rengini ayrı ayrı söyleyen metin."""
     def yaz(m: re.Match) -> str:
         sozler = (m["sifat"] or m["sifat2"] or "").replace(",", " ").split()
         orgu = [x for x in sozler if _ORGU_SIFATI.match(x)]
@@ -583,7 +601,7 @@ def tek_orgu(metin: str) -> str:
             return f"hair {m['bag']} one single {' '.join([*sozler, m['ad2']])}"
         return f"{m['on']} {' '.join([x for x in sozler if x not in orgu] + ['hair in one single', *orgu, m['ad']])}"
 
-    return _ORGU.sub(yaz, metin)
+    return _at_kuyrugu(_ORGU.sub(yaz, metin))
 
 
 # "In her thirties" yazan postacı ellisinde, "in her forties" yazan saatçi altmışına yakın çizildi. Söz dururken yanına yazılan "smooth firm skin" az
@@ -661,6 +679,11 @@ _NEON_TABELALAR = re.compile(rf"\bneon\s+(?:(?:shop|store|street|bar|advertising
 _TAKSI = re.compile(r"\ban?\s+(?:(?!the\b|and\b|with\b|of\b|in\b)[\w-]+\s+){0,3}?(?:taxi(?:\s?cab)?|cab)\b(?!\s+(?:driver|stand|rank|stop|door|station|meter|sign|with)\b|['’])", re.I)
 
 
+# Atın alnındaki akıtmaya "star" denir; model "a white star on its forehead" yazan taya beş köşeli yıldız çizdi, öteki yazım doğal leke verdi (28 Aralık).
+_AKITMA = re.compile(r"\b(an?|the|one|its|his|her)\s+(?:(?:small|tiny|little|single|bright|pure|faint|perfect|snow-white)\s+)*(?:white\s+)?star(?:\s+marking)?(?=\s+(?:on|between|in the (?:middle|center) of)\s+(?:its|his|her|the|their)\s+(?:\w+\s+)?(?:forehead|brow|face|eyes|head)\b)", re.I)
+_AKITMALI = re.compile(r"\b(?:foal|colt|filly|horse|mare|stallion|pony|donkey|mule|cow|calf|bull|ox|goat|kid|lamb|deer|fawn|dog|puppy|cat|kitten)\b(?![\s-]+(?:rider|trainer|keeper|breeder)\b)", re.I)
+
+
 def tabela_resmi(metin: str) -> str:
     """Tabelalarında harf yerine resim olan metin; ne göstereceği yazılmış tabelaya dokunulmaz. Yalnız çizilen metinde."""
     def tek(m: re.Match) -> str:
@@ -671,6 +694,8 @@ def tabela_resmi(metin: str) -> str:
     metin = _NEON_TABELALAR.sub("neon pictures of a fish, a star and a teacup on the shopfronts", metin, count=1)
     metin = _BOYALI_TABELALAR.sub(r"\1 that show only a loaf of bread, a key and a boot", metin, count=1)
     metin = _YON_LEVHASI.sub(r"\1 with blank arrow boards", metin, count=1)
+    if _AKITMALI.search(metin):
+        metin = _AKITMA.sub(lambda m: f"{'a' if m[1].lower() == 'an' else m[1]} small irregular patch of white hair", metin)
     metin = _AFIS.sub(lambda m: f"{m[1]}picture of a mountain" if m[1] else "pictures of a mountain and a ship", metin)
     return _TAKSI.sub(lambda m: f'{m[0]} with a roof light that reads "TAXI"', metin, count=1)
 

@@ -1932,6 +1932,20 @@ def test_tek_orgu_iki_orgu_cizilmez(metin, yeni):
         assert any("braid" in str(x[1]) for x in ana_sorulari(f"{yeni} A yard."))
 
 
+@pytest.mark.parametrize("metin, yeni", [
+    ("A teenage girl with a long black ponytail, a yellow raincoat and blue jeans.", "A teenage girl with long black hair pulled back into a high ponytail, a yellow raincoat and blue jeans."),
+    ("A woman with red hair tied back in a tight ponytail, tall.", "A woman with red hair pulled back into a tight high ponytail, tall."),
+    ("A woman with blond hair in a low ponytail.", "A woman with blond hair pulled back into a low ponytail."), ("An old sailor with a thin grey ponytail.", "An old sailor with grey hair pulled back into a thin ponytail."),
+    ("A girl with two blond ponytails.", None), ("Her ponytail swings behind her.", None), ("A man with long black hair pulled back into a ponytail.", None)])
+def test_at_kuyrugu_iki_tutam_cizilmez(metin, yeni):
+    """"With a long black ponytail" saçı iki yandan sarkan iki tutama böldü; "pulled back into a high ponytail" tek at kuyruğu verdi."""
+    from otonom_denetci import ana_sorulari
+
+    assert k.tek_orgu(metin) == (yeni or metin) and k.tek_orgu(k.tek_orgu(metin)) == (yeni or metin)
+    if yeni:
+        assert any("two ponytails" in str(x[1]) for x in ana_sorulari(f"{yeni} A yard."))
+
+
 @pytest.mark.parametrize("olay, yan", [
     ("She runs down the hallway away from the staircase. Full-body tracking shot.", "sol"), ("She runs toward the staircase. Full-body tracking shot.", "sag"),
     ("She backs away from the old clock. Full-body shot.", "sag"), ("She kneels in front of the grandfather clock. Waist-up medium shot.", "sag"),
@@ -1980,6 +1994,16 @@ def test_otuzlu_kirkli_yas_sayiyla_cizdirilir(metin, yeni):
 def test_tabelada_harf_yerine_resim(metin, yeni):
     """Kuryenin sokağında eczane tabelasında "PAIHIKEN", taksicininkinde her tabelada anlamsız harfler vardı; boyalı tabelada, levhada, afişte de çıktı."""
     assert k.tabela_resmi(metin) == (yeni or metin) and k.tabela_resmi(k.tabela_resmi(metin)) == (yeni or metin)
+
+
+@pytest.mark.parametrize("metin, yeni", [
+    ("a newborn brown foal with a white star on its forehead and long thin legs", "a newborn brown foal with a small irregular patch of white hair on its forehead and long thin legs"),
+    ("a black mare with one small white star between her eyes.", "a black mare with one small irregular patch of white hair between her eyes."),
+    ("A pirate with a white star on his hat.", ""), ("A clown with a white star on his face.", ""), ("A foal looks up at the white star in the sky.", ""),
+    ("a unicorn horse with a glowing star on its forehead", ""), ("a horse with a star-shaped scar on its forehead", ""), ("A horse rider with a white star on his face.", "")])
+def test_atin_akitmasi_yildiz_cizilmez(metin, yeni):
+    """Taya beş köşeli yıldız çizildi; atın akıtması alnındaki beyaz kıldır."""
+    assert k.tabela_resmi(metin) == (yeni or metin)
 
 
 def test_tabela_resmi_cizilen_metinde(tmp_path, monkeypatch):
