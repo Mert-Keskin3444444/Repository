@@ -137,6 +137,8 @@ test("YouTube Telegram'dan yeniden bağlanır: adres yapıştırılır, yeni otu
   assert.equal(adres.searchParams.get("redirect_uri"), "http://127.0.0.1:8765/");
   assert.equal(adres.searchParams.get("access_type"), "offline");
   const durum = adres.searchParams.get("state");
+  const podaGiden = async () => (await (await b.api("/kuyruk_api")).json()).yt_jeton;
+  assert.equal(await podaGiden(), undefined);
   await b.yaz(`http://127.0.0.1:8765/?state=baskasi&code=4/abc&scope=x`);
   assert.match(b.son().text, /BAĞLANMADI/);
   await b.yaz(`http://127.0.0.1:8765/?state=${durum}&code=4%2Fabc&scope=x`);
@@ -148,6 +150,7 @@ test("YouTube Telegram'dan yeniden bağlanır: adres yapıştırılır, yeni otu
   assert.ok(![...b.store.values()].some((v) => v.includes("yeni_gizli")), "oturum KV'de açık yazılmaz");
   await b.yaz(`http://127.0.0.1:8765/?state=${durum}&code=4%2Fabc&scope=x`);
   assert.match(b.son().text, /BAĞLANMADI/, "aynı adres ikinci kez geçmez");
+  assert.equal(await podaGiden(), "yeni_gizli", "açık pod yeni oturumla yükler");
   await b.dokun("/uret_baslat");
   const acilan = b.kayit.runpod.filter(podAcan);
   assert.deepEqual(acilan.map((g) => g.islem), ["ac"], "eski oturumu taşıyan durmuş pod sürdürülmez");
@@ -184,15 +187,41 @@ test("yapıştırılan anahtar denenir, çalışıyorsa geçerli olur ve mesaj s
   assert.deepEqual([...new Set(b.kayit.anahtar)], [`Bearer ${iyi}`]);
 });
 
-test("yenilenen RunPod anahtarıyla pod kuyruğa, arşive ve paylaşım kopyasına ulaşır, eskisi reddedilir", async () => {
-  const yeni = "rpa_" + "C".repeat(40);
+test("RunPod anahtarı pod açıkken yenilenirse eskisi 12 saat daha geçer ama YouTube oturumunu alamaz; pod kapalıysa hemen reddedilir", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: Date.parse("2026-12-28T09:00:00Z") });
+  const [bir, iki] = ["C", "D"].map((h) => "rpa_" + h.repeat(40));
+  const uclar = [["/kuyruk_api"], ["/arsiv/kare"], ["/paylas/is1", { boyut: 9, parca: 1 }]];
   const b = kur({ pods: [pod()] });
-  await b.yaz(yeni);
+  const gecen = async (anahtar) => {
+    const sonuc = [];
+    for (const [yol, govde] of uclar) sonuc.push((await b.api(yol, govde, anahtar)).status !== 401);
+    assert.equal(new Set(sonuc).size, 1, "üç uç da aynı anahtarı kabul eder");
+    return sonuc[0];
+  };
+  const baskaKopya = () => (b.env.CHAT_MEMORY = { ...b.env.CHAT_MEMORY }); // belleği boş başka bir Worker kopyası
+  await b.yaz(bir);
   assert.match(b.son().text, /YENİLENDİ[\s\S]*eski anahtarla/);
-  for (const [yol, govde] of [["/kuyruk_api"], ["/arsiv/kare"], ["/paylas/is1", { boyut: 9, parca: 1 }]]) {
-    assert.notEqual((await b.api(yol, govde, yeni)).status, 401, yol);
-    assert.equal((await b.api(yol, govde)).status, 401, yol);
-  }
+  for (let i = 0; i < 2; i++, baskaKopya()) assert.deepEqual([await gecen(bir), await gecen("K"), await gecen("baska"), await gecen("")], [true, true, false, false]);
+  await b.yaz(iki); // pod bu kez "bir"i taşıyor
+  for (let i = 0; i < 2; i++, baskaKopya()) assert.deepEqual([await gecen(iki), await gecen(bir), await gecen("K")], [true, true, false]);
+  assert.ok(![...b.store.values()].some((v) => v.includes(bir) || v.includes(iki)), "eskisi de KV'de açık yazılmaz");
+  zaman(t, 13 * 60 * DK);
+  assert.deepEqual([await gecen(iki), await gecen(bir)], [true, false]);
+
+  const kapali = kur({ pods: [pod({ desiredStatus: "EXITED" })] });
+  await kapali.yaz(bir);
+  assert.equal((await kapali.api("/kuyruk_api")).status, 401);
+});
+
+test("eski RunPod anahtarına yenilenen YouTube oturumu verilmez", async () => {
+  const yeni = "rpa_" + "C".repeat(40);
+  const b = kur({ pods: [pod()], google: (f) => (f.grant_type === "authorization_code" ? { access_token: "t", refresh_token: "yeni_gizli" } : { access_token: "t" }) });
+  await b.dokun("/youtube_bagla");
+  const durum = new URL(tuslar(b.son()).find((d) => d.url).url).searchParams.get("state");
+  await b.yaz(`http://127.0.0.1:8765/?state=${durum}&code=4%2Fabc`);
+  await b.yaz(yeni);
+  const jeton = async (anahtar) => (await (await b.api("/kuyruk_api", null, anahtar)).json()).yt_jeton;
+  assert.deepEqual([await jeton(yeni), await jeton("K")], ["yeni_gizli", undefined]);
 });
 
 test("GitHub jetonu yalnız depoya yazabiliyorsa saklanır", async () => {

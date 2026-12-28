@@ -2,6 +2,7 @@
 import http.client
 import io
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -714,3 +715,13 @@ def test_paylasilan_adres_bicime_uyar(monkeypatch, tmp_path, dikey, adres):
     monkeypatch.setattr(y, "_parcali_yukle", lambda *a: "VID")
     monkeypatch.setattr(y, "kapak_uret", lambda *a: False)
     assert y.youtube_yayinla(str(tmp_path / "v.mp4"), y.is_metinleri(YENI), dikey, False)["url"] == adres
+
+
+def test_pod_acikken_yenilenen_youtube_oturumu_kuyrukla_gelir(monkeypatch):
+    monkeypatch.setenv("YOUTUBE_REFRESH_TOKEN", "eski")
+    yanitlar = iter([{"ok": True, "queue": []}, {"ok": True, "queue": [], "yt_jeton": "yeni"}])
+    monkeypatch.setattr(d, "_http_json", lambda *a, **k: next(yanitlar))
+    d.fetch_queue()
+    assert os.environ["YOUTUBE_REFRESH_TOKEN"] == "eski"
+    d.fetch_queue()
+    assert os.environ["YOUTUBE_REFRESH_TOKEN"] == "yeni"
