@@ -45,6 +45,7 @@ ERISIM_YOK_STOP_SEC = int(os.environ.get("MERT_ERISIM_YOK_STOP_SEC", "600"))
 EN_FAZLA_DENEME = 2
 # Takilan render/ffmpeg podu saatlerce acik tutmasin: bir isin toplam sure siniri
 IS_SINIRI_SEC = int(os.environ.get("MERT_IS_SINIRI_SEC", "10800"))
+SES_ORNEGI_SEC = 1500
 NABIZ_SEC = 600
 _is_bitis = float("inf")
 _yazilamayan: dict = {}      # disk dolu/salt okunurken yazılamayan iş durumları
@@ -115,8 +116,9 @@ def _durum_yaz(durum: dict) -> None:
 def _bekleyen_is_var() -> bool:
     """Kapanmadan hemen önce kuyruğa son bakış. Bitmiş ama listeden henüz düşmemiş işler sayılmaz."""
     try:
-        durum = _durum_oku()
-        return any(not durum.get(str(j.get("id", "")), {}).get("bitti") for j in fetch_queue().get("queue") or [])
+        durum, veri = _durum_oku(), fetch_queue()
+        return bool(otonom_sesim.bekleyen_ornekler(veri.get("ses_ornek"))) or any(
+            not durum.get(str(j.get("id", "")), {}).get("bitti") for j in veri.get("queue") or [])
     except Exception:
         return False
 
@@ -492,6 +494,12 @@ def process_job(job: dict, yt_mode: str, dil: str = "") -> None:
         otonom_dil.sil(kurgu)
 
 
+def ses_ornegi(istek: dict) -> None:
+    global _is_bitis
+    _is_bitis = time.time() + SES_ORNEGI_SEC
+    otonom_sesim.ornek_yap(istek, _run_step)
+
+
 def kapagi_gonder(mp4_path: str, video_id: str, baslik: str, dikey: bool) -> None:
     """Kapağı bota yollar: Mert Telegram'da görür. YouTube, Short'un kapağını video işlenmeden önce kabul etmeyebilir; bunu
     pod açık bekleyerek değil, bot sonradan yapar."""
@@ -630,6 +638,9 @@ def main() -> None:
         try:
             data = fetch_queue()
             sinir = bosta = int(data.get("bosta_sn") or IDLE_STOP_SEC)      # Mert'in bottan yazdığı süre
+            for istek in otonom_sesim.bekleyen_ornekler(data.get("ses_ornek")):       # Mert botta "Klonu Dene"ye bastı
+                ses_ornegi(istek)
+                son_is = time.time()
             job = siradaki_is([*(data.get("queue") or []), *diskteki_isler()])
             if job:
                 print(f"[daemon] is basladi: #{job.get('id')} {job.get('baslik') or job.get('konu')}", flush=True)

@@ -34,7 +34,7 @@ import { fotoDosyasi, fotoKomutu, fotoSakla, fotoYaniti, isFotosu, kahramanTusu 
 import { otopilotKomutu, otopilotYaniti } from "./otopilot.js";
 import { incelemeDersi, incelemeGeldi, incelemeKomutu } from "./inceleme.js";
 import { haftalikYedek, yedekDosyasi, yedekKomutu } from "./yedek.js";
-import { sesDosyasi, sesimDuyuldu, sesimKaydi, sesimKomutu, sesimYaniti } from "./sesim.js";
+import { bekleyenOrnekler, sesDosyasi, sesimDuyuldu, sesimKaydi, sesimKomutu, sesimOrnegi, sesimYaniti } from "./sesim.js";
 import { yorumHaberi, yorumKomutu, yorumYaniti } from "./yorum.js";
 import { ceviriKomutu, siradakiniCevir } from "./ceviri.js";
 import { listeKomutu, listeleriTamamla } from "./oynatma.js";
@@ -3505,16 +3505,17 @@ async function runCommand(cmdText, env, chatId, messageId) {
 
   if (cmd === "/uret_baslat") {
     const kuyruk = await kuyrukOku(env);
-    const { ok, not, ikinci } = kuyruk.length ? await uretimPoduAc(env, parts[1] === "ikinci") : { ok: false, not: "Kuyruk boş, önce bir video ekle." };
+    const ornek = (await bekleyenOrnekler(env, kvGet)).length ? "🎤 Klonlanan sesin örneği hazırlanıyor, birkaç dakikada buraya gelir.\n" : "";
+    const { ok, not, ikinci } = kuyruk.length || ornek ? await uretimPoduAc(env, parts[1] === "ikinci") : { ok: false, not: "Kuyruk boş, önce bir video ekle." };
     await tgRender(
       env.TELEGRAM_BOT_TOKEN,
       chatId,
       null,
-      ok ? `${not}\n🎬 Sıradaki: ${kuyruk[0].baslik || kuyruk[0].konu}\nÜretim başlayınca haber vereceğim; kuyruk bitince pod kendini kapatır.` : not,
+      ok ? `${not}\n${ornek}${kuyruk.length ? `🎬 Sıradaki: ${kuyruk[0].baslik || kuyruk[0].konu}\nÜretim başlayınca haber vereceğim; kuyruk bitince pod kendini kapatır.` : "İşi bitince pod kendini kapatır."}` : not,
       {
         inline_keyboard: [
           [
-            ok || !kuyruk.length
+            ok || !(kuyruk.length || ornek)
               ? { text: "🪄 Yeni Video", callback_data: "/uret_sihirbaz" }
               : { text: "🔄 Tekrar Dene", callback_data: "/uret_baslat" },
             { text: "📋 Kuyruk", callback_data: "/uret_liste" },
@@ -4825,14 +4826,15 @@ export default {
           return yeni ? [yeni] : liste;
         });
         if (!queue) return Response.json({ ok: false, error: "kuyruk okunamadi" }, { status: 503 });
-        const [bosta_sn, mod, dil] = await Promise.all([bostaSn(env, kvGet), yayinModu(env), queue.length ? ikinciDil(panelOrtami(env, env.TELEGRAM_USER_ID)).catch(() => "") : ""]);
+        const [bosta_sn, mod, ses_ornek, dil] = await Promise.all([bostaSn(env, kvGet), yayinModu(env), bekleyenOrnekler(env, kvGet).catch(() => []), queue.length ? ikinciDil(panelOrtami(env, env.TELEGRAM_USER_ID)).catch(() => "") : ""]);
         // Yarım emoji (metin sınırında kesilen) podda UTF-8'e çevrilemez: video üretilip yayında düşerdi.
-        return new Response(JSON.stringify({ ok: true, yt_upload_mode: mod, bosta_sn, ...(dil ? { dil } : {}), yt_jeton: podunJetonu(env, request), queue }, tamHarfli), {
+        return new Response(JSON.stringify({ ok: true, yt_upload_mode: mod, bosta_sn, ...(ses_ornek.length ? { ses_ornek } : {}), ...(dil ? { dil } : {}), yt_jeton: podunJetonu(env, request), queue }, tamHarfli), {
           status: 200,
           headers: { "Content-Type": "application/json" },
         });
       }
       if (reqUrl.pathname === "/kuyruk_api/sesim" && request.method === "GET") return sesimKaydi(env, reqUrl.searchParams.get("ses"));
+      if (reqUrl.pathname === "/kuyruk_api/sesim" && request.method === "POST") return new Response(null, { status: (await sesimOrnegi(panelOrtami(env, env.TELEGRAM_USER_ID), reqUrl.searchParams.get("ses"), request)) ? 204 : 502 });
       if (reqUrl.pathname === "/kuyruk_api/foto" && request.method === "GET") return fotoDosyasi(env, tgCall, reqUrl.searchParams.get("dosya"));
       if (reqUrl.pathname === "/kuyruk_api/dil" && request.method === "POST") return new Response(JSON.stringify(await dilIstegi(panelOrtami(env, env.TELEGRAM_USER_ID), await request.json().catch(() => null)), tamHarfli), { headers: { "Content-Type": "application/json" } });
       if (reqUrl.pathname === "/kuyruk_api/done" && request.method === "POST") {
@@ -4904,7 +4906,7 @@ export default {
       // Üretim sürerken alarm verme; 40 dk'dır ses çıkmıyorsa pod unutulmuş/takılmış demektir.
       const uretiyor = uretiyorMu(await uretimDurumu(kvGet, env));
       const sesli = await sessizPodlariDurdur(env, me.pods || []);
-      const isVar = uretiyor || (await kuyrukOku(env)).length > 0 || (await fabrikaKalan(env)) > 0;
+      const isVar = uretiyor || (await kuyrukOku(env)).length > 0 || (await fabrikaKalan(env)) > 0 || (await bekleyenOrnekler(env, kvGet, NABIZ_SINIR_MS)).length > 0;
       const acik = await bostaKalaniKapat(panelOrtami(env, env.TELEGRAM_USER_ID), sesli, isVar);
       // Yeni açılan pod modelleri yüklerken ses çıkarmaz: ilk 25 dakikada unutulmuş sayılmaz.
       const yasi = await Promise.all(acik.map(async (p) => Date.now() - Number(await kvGet(env, `pod_ilk:${p.id}`, "0"))));

@@ -27,6 +27,11 @@ function kur({ duyulan = METIN, dosya = true, kv = {} } = {}) {
     if (url.includes("/file/botT/")) { indirme++; if (!b.dosya && indirme > 1) throw new Error(`indirilemedi ${url}`); return new Response(b.bayt); }
     if (url.includes("audio/transcriptions")) return Response.json(b.duyulan ? { text: b.duyulan } : { error: { message: "dolu" } });
     if (url.endsWith("/getFile")) return Response.json({ ok: true, result: { file_path: "voice/f.oga" } });
+    if (init.body instanceof FormData) {
+      const f = Object.fromEntries(init.body);
+      tg.push({ metod: url.split("/").at(-1), ...f, boy: f.voice.size, reply_markup: JSON.parse(f.reply_markup) });
+      return b.sesGitmez ? Response.json({ ok: false }) : Response.json({ ok: true, result: { message_id: 9, voice: { file_id: "KLON" } } });
+    }
     if (url.includes("api.telegram.org")) tg.push({ metod: url.split("/").at(-1), ...JSON.parse(init.body || "{}") });
     return Response.json({ ok: true, result: { message_id: 9 } });
   };
@@ -52,6 +57,8 @@ function kur({ duyulan = METIN, dosya = true, kv = {} } = {}) {
       await mesaj({ voice: { file_id: "V", duration: 12, file_size: 20000, ...ses }, reply_to_message: { text: son().text }, ...ek });
     },
     ayar: () => videoAyari(env, async (_, k, v = null, tur) => { const x = store.get(k); return x === undefined ? v : tur === "json" ? JSON.parse(x) : x; }),
+    kuyruk: async () => (await worker.fetch(new Request("https://w/kuyruk_api", { headers: { "x-mert-key": "K" } }), env, {})).json(),
+    podYolla: async (ses, body, tur, anahtar = "K") => (await worker.fetch(new Request(`https://w/kuyruk_api/sesim?ses=${ses}`, { method: "POST", body, headers: { "x-mert-key": anahtar, "content-type": tur } }), env, {})).status,
     podIstegi: (ses, anahtar = "K") => worker.fetch(new Request(`https://w/kuyruk_api/sesim${ses ? `?ses=${ses}` : ""}`, { headers: { "x-mert-key": anahtar } }), env, {}),
   });
 }
@@ -152,6 +159,37 @@ test("kelimesi değişmişse gerçekten söylenen saklanır; altıncı ses alın
   assert.match(b.son().text, /En çok 5 ses/);
   const { sesler } = JSON.parse(b.store.get("sesim"));
   assert.deepEqual([sesler.length, new Set(sesler.map((s) => s.ad)).size, sesler[0].soz, kayitlar(b).length], [5, 5, b.duyulan, 6]);
+});
+
+test("Klonu Dene: istek poda gider, örnek sohbete gelir ve bir daha okutulmadan dinlenir; okunamazsa nedeni yazar", async () => {
+  const b = kur();
+  await b.oku();
+  assert.equal("ses_ornek" in (await b.kuyruk()), false, "Mert istemeden örnek okunmaz");
+  await b.bas("Klonu Dene");
+  assert.match(b.son().text, /Kuyrukta video yok[\s\S]*Şimdi açmazsan örnek, ilk videon üretilirken/);
+  assert.equal(b.dugmeler()[0].callback_data, "/uret_baslat");
+  const [{ ses, soz, an }] = (await b.kuyruk()).ses_ornek;
+  assert.ok(soz === METIN && an > 0);
+  assert.equal(await b.podYolla(ses, KAYIT, "audio/ogg", "ESKI"), 401);
+  b.sesGitmez = true;
+  assert.equal(await b.podYolla(ses, KAYIT, "audio/ogg"), 502, "Telegram almadıysa pod yeniden yollar");
+  assert.ok("ses_ornek" in (await b.kuyruk()));
+  b.sesGitmez = false;
+  assert.equal(await b.podYolla(ses, KAYIT, "audio/ogg"), 204);
+  const klon = b.tg.at(-1);
+  assert.deepEqual([klon.metod, klon.boy, klon.reply_markup.inline_keyboard[0][0].callback_data], ["sendVoice", KAYIT.length, `+/sesim ac ${ses}`]);
+  assert.equal("ses_ornek" in (await b.kuyruk()), false);
+  await b.dokun(`/sesim ses ${ses}`);
+  await b.bas("Klonu Dinle");
+  assert.deepEqual([b.tg.at(-1).metod, b.tg.at(-1).voice], ["sendVoice", "KLON"]);
+
+  await b.oku();
+  await b.bas("Klonu Dene");
+  const [ikinci] = (await b.kuyruk()).ses_ornek;
+  assert.equal(await b.podYolla(ikinci.ses, JSON.stringify({ hata: "kayıt <sessiz>" }), "application/json"), 204);
+  assert.match(b.son().text, /hazırlanamadı: kayıt <sessiz>/);
+  assert.equal("ses_ornek" in (await b.kuyruk()), false);
+  assert.equal(await b.podYolla("silinmis", KAYIT, "audio/ogg"), 204);
 });
 
 test("tek ses saklanan günlerden kalan kayıt ve kuyruktaki işi çalışmayı sürdürür", async () => {

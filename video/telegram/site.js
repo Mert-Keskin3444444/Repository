@@ -54,7 +54,7 @@ const ARAC = [
   "/karne", "/karne (30|uygula|geri)", "/karne (haber|ogren) (ac|kapat)", "/kazanc", "/kazanc yenile", "/inceleme", "/inceleme (ogren|haber|sifirla)",
   "/yorumlar", "/yorum", "/yorum haber (ac|kapat)", `/yorum (ac|baska|fikir|gec|yaz) ${YORUM}`, `/yorum gonder ${YORUM} [\\w-]{1,20}`, "/yorum hepsi [\\w-]{1,20}",
 ].map((k) => new RegExp(`^${k}$`));
-const TELEGRAMDA = /^\/(?:youtube_bagla|foto ekle|sesim (?:kaydet|sil|dinle|ad)|sosyal (?:bagla|anahtar|kaldir|video)(?: |$))/;
+const TELEGRAMDA = /^\/(?:youtube_bagla|foto ekle|sesim (?:kaydet|sil|dinle|dene|ornek|ad)|sosyal (?:bagla|anahtar|kaldir|video)(?: |$))/;
 const siteden = (metin) => [...IZINLI, ...ARAC].some((k) => k.test(metin));
 
 const yanit = (veri, status = 200) => Response.json(veri, { status, headers: { "Cache-Control": "no-store" } });
