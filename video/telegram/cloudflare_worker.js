@@ -474,6 +474,8 @@ async function kanalDersiYenile(env) {
   if (!env.CHAT_MEMORY || !env.YOUTUBE_REFRESH_TOKEN) return;
   const eski = await kvGet(env, "kanal_dersi", null, "json");
   if (Date.now() - Number(eski?.ts || 0) < GUN_MS) return;
+  // 50 video ile iş yedeklerini ayrıştırmak zamanlayıcının 10 ms işlemci hakkına sığmaz: yazar varken orada çalışır.
+  if (await yazaraVer(env, "olcum", { olcum: true })) return;
   const token = await ytAccessToken(env);
   const kanal = token ? await kanalOku({ env }, token) : null;
   const videolar = kanal ? await sonVideolar(token, kanal.liste, 50) : [];
@@ -4957,6 +4959,7 @@ export class SenaryoYazari {
             await asistanYaz(o, v);
           }
         } else if (is.update.hazirla) await hazirla(env);
+        else if (is.update.olcum) await kanalDersiYenile(env);
         else if (is.update.yedek) await haftalikYedek(o);
         else if (is.update.asistan) await asistanYaz(o, is.update.asistan);
         else if (fabrika) await fabrikaYaz(env, fabrika);
@@ -4967,7 +4970,7 @@ export class SenaryoYazari {
         await hataYaz(env, h);
       }
       await kasetiKapat(env);
-    } else if ((!is.update.bekleyen || is.update.asistan) && !is.update.hazirla && !is.update.yedek && !site && (!fabrika || fabrika.ac)) {
+    } else if ((!is.update.bekleyen || is.update.asistan) && !is.update.hazirla && !is.update.olcum && !is.update.yedek && !site && (!fabrika || fabrika.ac)) {
       const { cb, chatId, messageId, text } = guncellemeOku(is.update);
       const tus = cb && { inline_keyboard: [[{ text: "🔄 Tekrar Dene", callback_data: text }]] };
       await tgRender(env.TELEGRAM_BOT_TOKEN, chatId || env.TELEGRAM_USER_ID, messageId, `⚠️ ${text?.startsWith("/onizle") ? "Sahneler çizilirken" : text?.startsWith("/yedek") ? "Yedek hazırlanırken" : "Senaryo yazılırken"} bot iki kez yeniden başladı, iş tamamlanamadı. Bir daha dener misin?` + (is.update.asistan?.konu ? `\n🎬 ${is.update.asistan.konu}` : ""), tus || (fabrika && { inline_keyboard: [[{ text: "🏭 Oto-Fabrika", callback_data: "/otofabrika" }]] }));
