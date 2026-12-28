@@ -684,14 +684,15 @@ async function hazirla(env) {
   const ayar = await sihirbazAyar(env);
   const ayarla = (karar) => ({ ...ayar, sure: karar.sure, yayin: karar.yayin, sahne: Math.ceil(karar.sure / PARCA_SN) });
   const h = await hazirOku(env);
-  // Yeni kurallardan geçirilen liste bir kez yazılır; işlemci hakkı dolmasın diye bu tur başka iş yapmaz.
-  if (h.eskidi) return env.CHAT_MEMORY.put("hazir_rastgele", JSON.stringify({ gun: h.gun, deneme: h.deneme, son: h.son, liste: h.liste }));
+  // Yeni kurallardan geçirilen liste bir kez yazılır; zamanlayıcının işlemci hakkı dolmasın diye orada bu tur başka iş yapılmaz.
+  const guncelle = () => h.eskidi && env.CHAT_MEMORY.put("hazir_rastgele", JSON.stringify({ gun: h.gun, deneme: h.deneme, son: h.son, liste: h.liste }));
+  if (h.eskidi && !env.YAZIM_NOTU) return guncelle();
   const gun = new Date().toISOString().slice(0, 10);
   const deneme = h.gun === gun ? h.deneme : 0;
   // Son gününe giren senaryo yer tutmaz: o silinmeden yenisi eklenir, havuz bir an bile üçün altına inmez.
   const uyan = (x) => x.imza === hazirImza(ayarla(x.karar)) && Date.now() - x.ts < HAZIR_OMUR_MS - GUN_MS;
   const dolu = h.liste.filter(uyan).length >= HAZIR_ADET;
-  if (deneme >= (dolu && new Date().getUTCHours() < HAZIR_ARTAN_SAAT ? HAZIR_YENILEME : HAZIR_GUNLUK_DENEME)) return;
+  if (deneme >= (dolu && new Date().getUTCHours() < HAZIR_ARTAN_SAAT ? HAZIR_YENILEME : HAZIR_GUNLUK_DENEME)) return guncelle();
   const iz = [];
   const puanlar = new Map();
   const puanla = async (x, izi) => puanlar.set(x.ts, await hazirPuan(env, x, izi).catch(() => undefined));
@@ -4843,7 +4844,8 @@ export class SenaryoYazari {
             await this.kayit.put("is", { update: { bekleyen: true, asistan: v }, deneme: is.deneme + 1, ts: Date.now() });
             await asistanYaz(o, v);
           }
-        } else if (is.update.asistan) await asistanYaz(o, is.update.asistan);
+        } else if (is.update.hazirla) await hazirla(env);
+        else if (is.update.asistan) await asistanYaz(o, is.update.asistan);
         else if (fabrika) await fabrikaYaz(env, fabrika);
         else if (site) sonuc = await siteYaz(o, site);
         else await guncellemeIsle(env, is.update);
@@ -4852,7 +4854,7 @@ export class SenaryoYazari {
         await hataYaz(env, h);
       }
       await kasetiKapat(env);
-    } else if ((!is.update.bekleyen || is.update.asistan) && !site && (!fabrika || fabrika.ac)) {
+    } else if ((!is.update.bekleyen || is.update.asistan) && !is.update.hazirla && !site && (!fabrika || fabrika.ac)) {
       const { cb, chatId, messageId, text } = guncellemeOku(is.update);
       const tus = cb && { inline_keyboard: [[{ text: "🔄 Tekrar Dene", callback_data: text }]] };
       await tgRender(env.TELEGRAM_BOT_TOKEN, chatId || env.TELEGRAM_USER_ID, messageId, `⚠️ ${text?.startsWith("/onizle") ? "Sahneler çizilirken" : "Senaryo yazılırken"} bot iki kez yeniden başladı, iş tamamlanamadı. Bir daha dener misin?` + (is.update.asistan?.konu ? `\n🎬 ${is.update.asistan.konu}` : ""), tus || (fabrika && { inline_keyboard: [[{ text: "🏭 Oto-Fabrika", callback_data: "/otofabrika" }]] }));
@@ -5001,7 +5003,9 @@ export default {
     if (!(await yazaraVer(env, "bekleyen", { bekleyen: true }))) await asistanZamanlayici(panelOrtami(env, env.TELEGRAM_USER_ID)).catch(yakala);
     await kanalDersiYenile(env).catch(yakala);
     await nobetTut(panelOrtami(env, env.TELEGRAM_USER_ID)).catch(yakala);
-    await hazirla(env).catch(yakala); // dakikalar sürebilir: en sonda
+    // Dakikalar sürebilir: en sonda. Zamanlayıcının 10 ms işlemci hakkı hazır senaryoları yeni kurallardan geçirmeye yetmiyor, tur yazmadan
+    // kesiliyordu (28 Aralık: havuz yenilenmedi); yazarın hakkı 30 saniyedir.
+    if (!(await yazaraVer(env, "hazir", { hazirla: true }))) await hazirla(env).catch(yakala);
     await kasetiKapat(env);
   },
 };

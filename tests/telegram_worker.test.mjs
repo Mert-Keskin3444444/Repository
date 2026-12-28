@@ -3370,6 +3370,35 @@ const havuzKonulari = (b) => havuz(b).liste.map((x) => x.karar.fikir);
 const okuyan = (puan, x = {}) => (g) =>
   kararIstegi(g) ? { adaylar: [aday("Yaşlı balıkçı kopan halata asılıp batan kayığı buz tutmuş iskeleye çekerken iskele çöker", 9)] } : juriIstegi(g) ? JURI : elestiriIstegi(g) ? { ...SAGLAM, puan: { kanca: puan, merak: puan, surpriz: puan, duygu: puan, akis: puan }, ...x } : paket(6);
 
+test("hazırlık yazarın kendi işlemci hakkıyla çalışır: kurallar değişse de aynı turda yeni aday yazılır, bot güncellenirse Mert'e mesaj gitmez", async () => {
+  const eski = [{ puan: 80, kod: "eski" }, { puan: 40, kod: "eski" }, { puan: 70, kod: "eski" }];
+  const b = await doluHavuz(eski, okuyan(9));
+  b.env.YAZAR = nesneTaklit(SenaryoYazari, b.env);
+  await zaman(b);
+  assert.ok(havuz(b).liste.every((x) => x.kod === "eski"), "zamanlayıcı işi yalnız yazara verir");
+  await zaman(b); // yazım sürerken gelen ikinci tur yeni iş başlatmaz
+  await b.env.YAZAR.calistir();
+  assert.equal(havuz(b).deneme, 1);
+  assert.equal(havuz(b).liste.length, 3);
+  assert.ok(havuz(b).liste.every((x) => x.kod !== "eski"));
+  assert.ok(!havuzKonulari(b).includes("1. hazır konu"), "en zayıfın yerine yenisi geçer");
+  assert.equal(b.env.YAZAR.depo("hazir").has("is"), false);
+  // Yazar yoksa zamanlayıcı kendi turunda yalnız eskileri yeni kurallardan geçirir.
+  const c = await doluHavuz(eski, okuyan(9));
+  await zaman(c);
+  assert.deepEqual([havuz(c).deneme, havuz(c).liste.some((x) => x.kod === "eski")], [1, false]);
+  // İki kez kesilen hazırlık sessizce bırakılır, sonraki tur baştan alır.
+  const d = await doluHavuz(eski, okuyan(9));
+  d.env.YAZAR = nesneTaklit(SenaryoYazari, d.env);
+  await zaman(d);
+  const depo = d.env.YAZAR.depo("hazir");
+  depo.set("is", { ...depo.get("is"), deneme: 2 });
+  const once = d.kayit.tg.length;
+  await d.env.YAZAR.calistir();
+  assert.equal(d.kayit.tg.length, once);
+  assert.equal(depo.has("is"), false);
+});
+
 test("dolu havuz da yenilenir: kusursuz aday yalnız puanı en düşük senaryoyu geçerse onun yerine girer, sayı hiç azalmaz", async () => {
   const uc = [{ puan: 80 }, { puan: 40 }, { puan: 70 }];
   const guclu = await doluHavuz(uc, okuyan(9));
