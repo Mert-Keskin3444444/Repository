@@ -7,11 +7,14 @@
 const API = "https://api.buffer.com";
 const YUKLEME = "https://uploads.buffer.com/uploads/url";
 
-/** kalici: aynı istek yeniden denense de geçmez. anahtar: anahtar geçersiz ya da yetkisi eksik. bekle: yeniden denemeden önce beklenecek saniye. */
+/**
+ * kalici: aynı istek yeniden denense de geçmez. anahtar: anahtar geçersiz ya da yetkisi eksik. bekle: yeniden denemeden önce beklenecek saniye.
+ * red: kurulmuş gönderiyi platform geri çevirdi, yeniden kurulabilir. yok: sorulan kayıt silinmiş.
+ */
 export class YuklemeHatasi extends Error {
-  constructor(mesaj, { kalici = false, anahtar = false, bekle = 0 } = {}) {
+  constructor(mesaj, { kalici = false, anahtar = false, bekle = 0, red = false, yok = false } = {}) {
     super(mesaj);
-    Object.assign(this, { kalici: kalici || anahtar, anahtar, bekle });
+    Object.assign(this, { kalici: kalici || anahtar || red || yok, anahtar, bekle, red, yok });
   }
 }
 const GECERSIZ = "Buffer anahtarı geçersiz ya da süresi dolmuş";
@@ -32,7 +35,7 @@ async function sorgu(anahtar, query, variables, sure = 15000) {
   if (r.status === 401 || kod === "UNAUTHORIZED") throw new YuklemeHatasi(GECERSIZ, { anahtar: true });
   if (r.status === 403 || kod === "FORBIDDEN") throw new YuklemeHatasi(YETKISIZ, { anahtar: true });
   if (kod === "RATE_LIMIT_EXCEEDED") throw yogun(r);
-  if (hata || !v.data) throw new YuklemeHatasi(hata?.message || `Buffer yanıt vermedi (HTTP ${r.status})`, { kalici: kod === "NOT_FOUND" || (r.status >= 400 && r.status < 500) });
+  if (hata || !v.data) throw new YuklemeHatasi(hata?.message || `Buffer yanıt vermedi (HTTP ${r.status})`, { yok: kod === "NOT_FOUND", kalici: r.status >= 400 && r.status < 500 });
   return v.data;
 }
 

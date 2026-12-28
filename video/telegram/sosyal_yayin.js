@@ -186,8 +186,9 @@ async function yukle(o, is, hesap, anahtar) {
 
 async function sor(is, anahtar) {
   const g = await gonderiOku(anahtar, is.gonderi);
+  if (!g) return { durum: "iptal" };
   if (g.status === "sent") return { durum: "yayinda", link: g.externalLink || "", bitti: Date.now() };
-  if (g.status === "error") throw new YuklemeHatasi(g.error?.message || "platform videoyu kabul etmedi", { kalici: true });
+  if (g.status === "error") throw new YuklemeHatasi(g.error?.message || "platform videoyu kabul etmedi", { red: true });
   // Gönderi hâlâ Buffer'da: yeniden kurulursa video iki kez çıkardı, "Yeniden Dene" yalnız durumunu sorar.
   if (Date.now() - is.ts > SUSKUN_MS) return { durum: "hata", suskun: true, hata: "Buffer iki saattir yayınlamadı, hesabın sırası Buffer'da durdurulmuş olabilir" };
   return {};
@@ -224,7 +225,7 @@ async function kanalAdimi(o, is, hesap) {
   }
   const v = await kanaldaSor(token, is.gonderi);
   if (!v) return { durum: "iptal" };
-  if (v.red) throw new YuklemeHatasi(`YouTube videoyu geri çevirdi (${v.red})`, { kalici: true });
+  if (v.red) throw new YuklemeHatasi(`YouTube videoyu geri çevirdi (${v.red})`, { red: true });
   if (!v.islendi && Date.now() - is.ts < SUSKUN_MS) return {}; // kapak işlenen videoya takılır
   if (v.gizlilik !== "public") return Date.now() - is.ts < SUSKUN_MS ? {} : { durum: "hata", suskun: true, hata: "video kanalda gizli kaldı, YouTube Studio'dan bak" };
   return { durum: "yayinda", link: await kanaldaBitir(o.env, token, is.gonderi, is.v, meta || {}), bitti: Date.now() };
@@ -241,8 +242,10 @@ async function adim(o, is) {
     return is.durum === "planli" ? await yukle(o, is, hesap, anahtar) : await sor(is, anahtar);
   } catch (h) {
     await hataYaz(o.env, h); // yalnız kod hatası deftere girer, hesabın ve ağın sorunu Mert'in kartında görünür
+    const kuruldu = is.durum === "gonderildi" && !h.red; // durumu okunamadı ama gönderi duruyor: yeniden kurulursa video iki kez çıkar
+    if (kuruldu && h.yok) return { durum: "iptal" };
     const deneme = is.deneme + 1;
-    if (h.kalici || deneme >= EN_COK_DENEME) return { durum: "hata", hata: hataYazisi(h), anahtar: Boolean(h.anahtar) };
+    if (h.kalici || deneme >= EN_COK_DENEME) return { durum: "hata", hata: hataYazisi(h), anahtar: Boolean(h.anahtar), suskun: kuruldu };
     return { deneme, hata: hataYazisi(h), sonra: Date.now() + Math.max((h.bekle || 0) * 1000, 2 ** deneme * DAKIKA) };
   }
 }

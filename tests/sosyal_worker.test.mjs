@@ -91,6 +91,7 @@ function kur({ kv = {}, kanallar = KANALLAR(), buffer = {}, youtube = {}, simdi 
         if (durum.yanitKaybolur) { durum.yanitKaybolur = false; throw new Error("fetch failed"); }
         return j({ data: { createPost: { post: g } } });
       }
+      if (q.includes("post(") && durum.sorguHatasi) return durum.sorguHatasi();
       if (q.includes("post(")) return j({ data: { post: { ...kayit.gonderiler.find((g) => g.id === v.id), ...durum.sonuc } } });
       if (q.includes("posts(") && durum.bozukYanit) return j({ data: { posts: {} } });
       if (q.includes("posts(")) return j({ data: { posts: { edges: kayit.gonderiler.filter((g) => v.girdi.filter.channelIds.includes(g.girdi.channelId)).map((node) => ({ node: { ...node, metrics: q.includes("metrics") ? durum.olcum?.[node.id] : undefined } })) } } });
@@ -132,6 +133,7 @@ function kur({ kv = {}, kanallar = KANALLAR(), buffer = {}, youtube = {}, simdi 
       return yt.alinan.length === 6 ? j({ id: yt.video }) : bos(308, yt.alinan.length ? { range: `bytes=0-${yt.alinan.length - 1}` } : {});
     }
     if (url.includes("/channels?")) return j({ items: [{ id: yt.kanal || "UC2", snippet: { title: "İkinci <Kanal>" }, statistics: {} }] });
+    if (yt.sorguHatasi && url.includes("part=status")) return j({ error: { message: "x" } }, yt.sorguHatasi);
     if (url.includes("part=statistics")) return j({ items: [{ id: "yeni1", statistics: { viewCount: "9500", likeCount: "80", commentCount: "4" } }] });
     if (url.includes("/videos?")) return j({ items: yt.silindi ? [] : [{ status: { privacyStatus: yt.gizli ? "private" : "public" }, processingDetails: { processingStatus: yt.isleniyor ? "processing" : "succeeded" } }] });
     throw new Error("beklenmeyen YouTube isteği: " + url);
@@ -344,6 +346,66 @@ test("yüklemedeki kod hatası hata defterine düşer, video yeniden denenir; a�
   a.saat.t += 15 * DK;
   await a.zaman();
   assert.deepEqual([a.isler()[0].durum, a.kayit.gonderiler.length], ["gonderildi", 1]);
+});
+
+test("kurulan gönderinin durumu okunamayınca ikinci gönderi kurulmaz: anahtar yenilenince ve Yeniden Dene'de yalnız durumu sorulur", async (t) => {
+  const iki = { kv: { yt_upload_mode: "auto" }, buffer: { yeniAnahtar: "buf_yenisi1234567890abc" } };
+  const surdur = async (a, n) => { for (; n; n--) { a.saat.t += 60 * DK; await a.zaman(); } };
+  const bitir = async (a, neden) => {
+    assert.deepEqual([a.kayit.gonderiler.length, a.isler().map((i) => i.durum).join()], [2, "gonderildi,gonderildi"], neden);
+    a.durum.sonuc = { status: "sent", externalLink: "https://x.com/1" };
+    await surdur(a, 1);
+    assert.deepEqual([a.kayit.gonderiler.length, a.isler().map((i) => i.durum).join()], [2, "yayinda,yayinda"], neden);
+    t.mock.restoreAll();
+  };
+  let a = await bagli(t, iki);
+  await a.birak();
+  a.durum.gecerli = false;
+  await surdur(a, 1);
+  assert.equal(a.isler().map((i) => i.durum).join(), "hata,hata");
+  await a.yaz(a.durum.yeniAnahtar, "🔑 Buffer anahtarını yapıştır\nx");
+  await bitir(a, "anahtar yenilendi");
+  for (const komut of ["/sosyal dene is1", "/sosyal paylas is1"]) {
+    a = await bagli(t, iki);
+    await a.birak();
+    a.durum.sorguHatasi = () => new Response("bad gateway", { status: 502 });
+    await surdur(a, 8);
+    assert.equal(a.isler().map((i) => i.durum).join(), "hata,hata");
+    a.durum.sorguHatasi = null;
+    await a.dokun(komut);
+    await bitir(a, komut);
+  }
+  a = await bagli(t, iki);
+  await a.birak();
+  a.durum.sorguHatasi = () => Response.json({ data: { post: null }, errors: [{ message: "yok", extensions: { code: "NOT_FOUND" } }] });
+  await surdur(a, 1);
+  assert.equal(a.isler().map((i) => i.durum).join(), "iptal,iptal", "Buffer'dan silinen gönderi");
+  t.mock.restoreAll();
+  a = await bagli(t, iki);
+  await a.birak();
+  a.durum.sonuc = { status: "error", error: { message: "Video çok kısa" } };
+  await surdur(a, 1);
+  a.durum.sonuc = null;
+  await a.dokun("/sosyal dene is1");
+  assert.equal(a.kayit.gonderiler.length, 4, "platformun geri çevirdiği gönderi yeniden kurulur");
+});
+
+test("ek kanalda durumu okunamayan video yeniden yüklenmez", async (t) => {
+  for (const kusur of [{ sorguHatasi: 403 }, { izin: false }]) {
+    const a = await kanalli(t);
+    await a.birak();
+    assert.equal(a.isler()[0].durum, "gonderildi");
+    Object.assign(a.yt, kusur);
+    a.saat.t += 15 * DK;
+    await a.zaman();
+    assert.equal(a.isler()[0].durum, "hata");
+    Object.assign(a.yt, { sorguHatasi: 0, izin: true, oturumOldu: true });
+    await a.dokun("/sosyal dene is1");
+    a.saat.t += 15 * DK;
+    await a.zaman();
+    assert.deepEqual([a.isler()[0].durum, a.yt.istekler.length], ["yayinda", 1]);
+    t.mock.restoreAll();
+  }
 });
 
 test("Buffer iki saat susarsa haber verilir; Şimdi Paylaş ya da Yeniden Dene ikinci gönderi kurmaz, durumu sorar", async (t) => {
