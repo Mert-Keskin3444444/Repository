@@ -146,6 +146,27 @@ test("isteğe uymayan hikâye değil uyan seçilir; ikisi de uymuyorsa yalnız e
   assert.ok(!is.kusurlar.some((k) => /aynen söylenmesini/.test(k)));
 });
 
+test("aynen söylensin dediği cümleyi son düzeltme turları bozamaz; yalnız yanına ekleyebilir", async () => {
+  const soylenen = [...SOZLER.slice(0, 4), "Ben sözümü tuttum!", SOZLER[5]]; // kısa: sözleri düzelten tur onu uzatmak ister
+  const dene = async (yeni) => {
+    const sozler = SOZLER.map((x, i) => (i === 4 ? yeni : x));
+    const oteki = (m) =>
+      m.includes('"okuma"') ? { okuma: sozler.map((x, i) => ({ kusur: i === 4 ? "bozuk" : "yok", yer: "", yeni: i === 4 ? yeni : "" })) }
+      : m.includes('"seslendirmeler"') ? { baslik: "Yaşlı Balıkçı Fırtınaya Neden Açıldı?", seslendirmeler: sozler }
+      : m.includes("Paketin TAMAMINI") ? senaryo(5, sozler) : undefined;
+    const b = kur({ yanit: { hikaye: () => senaryo(5, soylenen), goruntu: () => senaryo(5, soylenen), oteki } });
+    await b.yaz(`/uret ${YAZI}`);
+    const istenen = b.tur("oteki").filter((x) => x.metin.includes('"seslendirmeler"'));
+    assert.ok(istenen.length && istenen[0].metin.includes('("ben sözümü tuttum" sözü harfi harfine kalır'));
+    assert.ok(b.tur("oteki").some((x) => x.metin.includes("Paketin TAMAMINI")));
+    return (await b.kuyruk())[0];
+  };
+  const bozan = await dene("Verdiği sözü o gece tutmuş oldu.");
+  assert.equal(bozan.seslendirmeler[4], "Ben sözümü tuttum!");
+  assert.ok(!bozan.kusurlar.some((k) => /aynen söylenmesini/.test(k)));
+  assert.equal((await dene("Ben sözümü tuttum diye bağırdı kıyıya.")).seslendirmeler[4], "Ben sözümü tuttum diye bağırdı kıyıya.");
+});
+
 test("istenen ayrıntı görüntüye girmediyse kusur sayılır ve düzeltme turuna gider", async () => {
   const b = kur({ yanit: { goruntu: () => senaryo(6, SOZLER, false) } });
   await b.yaz(`/uret ${YAZI}`);

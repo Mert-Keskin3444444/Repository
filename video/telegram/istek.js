@@ -155,6 +155,10 @@ export const eksikSozler = (emir, seslendirmeler) => {
   const hepsi = yalin(seslendirmeler.join(" "));
   return (emir?.sozler || []).filter((x) => !hepsi.includes(yalin(x)));
 };
+/** Bu seslendirmede geçen, Mert'in aynen istediği sözler. */
+export const istenenSozler = (emir, soz) => (emir?.sozler || []).filter((x) => yalin(soz || "").includes(yalin(x)));
+/** Son düzeltme turları cümleyi uzatabilir ama onun sözünü bozamaz: bozduysa eski cümle kalır. */
+export const sozuKoru = (emir, eski, yeni) => (istenenSozler(emir, eski).every((x) => yalin(yeni || "").includes(yalin(x))) ? yeni : eski);
 
 // ───────── Hikâye denetimi ─────────
 const maddeler = (e) => [

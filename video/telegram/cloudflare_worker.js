@@ -38,7 +38,7 @@ import { bostaKalaniKapat, bostaSn, kapanmaKomutu, kapanmaYaniti, sureOku } from
 import { sosyalKomutu, sosyalYaniti, sosyalZamanlayici } from "./sosyal.js";
 import { videoMesaji, videosu } from "./sosyal_video.js";
 import { ornekHikaye } from "./ornek.js";
-import { adaysizOrnek, EMIR_ACIK_FINAL, EMIR_ACIK_SON, emirBasamak, emirDenetle, emirEksigi, emirGoruntu, EMIR_FINALI, EMIR_KISI_YER, emirKonusu, emirMetni, EMIR_SONU, emreUydur, eksikKusuru, eksikSozler, istekCoz, sigacakSahne, sozluKonu } from "./istek.js";
+import { adaysizOrnek, EMIR_ACIK_FINAL, EMIR_ACIK_SON, emirBasamak, emirDenetle, emirEksigi, emirGoruntu, EMIR_FINALI, EMIR_KISI_YER, emirKonusu, emirMetni, EMIR_SONU, emreUydur, eksikKusuru, eksikSozler, istekCoz, istenenSozler, sigacakSahne, sozluKonu, sozuKoru } from "./istek.js";
 import { kocDurumu, kocSatiri, kocYenile } from "./koc.js";
 import { ayniSoz, benzeyen, SOZ_HAFIZASI, tekrarUyarisi } from "./tekrar.js";
 import { agDiskleri, EN_AZ_BELLEK_GB, gpuFiyatlari, podDurdur, podListesi, podSil, podSurdur, runpodHesap, yeniPodOlustur } from "./runpod.js";
@@ -2059,7 +2059,7 @@ const eksigiTamamla = (p, ham) => ({
   ikinci: p?.ikinci?.tarif ? { ...p.ikinci, tarif: uzunu(p.ikinci.tarif, ham.ikinci?.tarif) } : ham.ikinci,
   sahneler: (Array.isArray(p?.sahneler) ? p.sahneler : []).map((x, i) => {
     const eski = ham.sahneler[i];
-    return { ...eski, ...x, konusan: eski?.konusan, prompt: uzunu(x?.prompt ?? eski?.prompt, eski?.prompt), yer: uzunu(x?.yer ?? eski?.yer, eski?.yer), ara: x?.ara || eski?.ara };
+    return { ...eski, ...x, konusan: eski?.konusan, seslendirme: sozuKoru(ham.emir, eski?.seslendirme, x?.seslendirme ?? eski?.seslendirme), prompt: uzunu(x?.prompt ?? eski?.prompt, eski?.prompt), yer: uzunu(x?.yer ?? eski?.yer, eski?.yer), ara: x?.ara || eski?.ara };
   }),
 });
 
@@ -2134,7 +2134,7 @@ async function tutarlilikDenetimi(env, ham, konu, ayar, onceki, butce, iz, model
 }
 
 // Son pakette kalan söz ve başlık kusurları için kısa istek: yalnız cümleler yeniden yazılır, görüntü promptlarına dokunulmaz.
-async function sozleriDuzelt(env, konu, paket, butce, iz, kurgu, gecmis = []) {
+async function sozleriDuzelt(env, konu, paket, butce, iz, kurgu, gecmis = [], emir = null) {
   const sozler = paket.sahneler.map((x) => x.seslendirme);
   const ton = sesTonu(paket);
   const kimin = (i) => (paket.konusanlar ? ` (${{ kahraman: "kahraman", ikinci: "karşısındaki" }[paket.konusanlar[i]?.kim] || "anlatıcı"} söylüyor)` : "");
@@ -2194,7 +2194,7 @@ async function sozleriDuzelt(env, konu, paket, butce, iz, kurgu, gecmis = []) {
     env,
     paket.konusanlar ? SOZ_EDITORU : "Sen anadili Türkçe olan bir belgesel ve kısa film metin yazarısın. SADECE geçerli JSON döndür.",
     `Konu: "${konu}"\nHikâye: ${JSON.stringify(kurgu || {})}\nBaşlık: "${paket.baslik}"${eskiBaslik(paket.baslik) ? ` (ÖNCEKİ VİDEONUN BAŞLIĞINA BENZİYOR: "${eskiBaslik(paket.baslik)}"; başka kalıpla ve başka sözcüklerle yaz)` : ""}\nSahneler (görüntüde olan ve şimdiki söz):\n` +
-      paket.sahneler.map((x, i) => `${i + 1}. Görüntü: ${x.eylem.slice(0, 220)}\n   Söz${kimin(i)}: ${x.seslendirme}${boy(x.seslendirme, i)}`).join("\n") +
+      paket.sahneler.map((x, i) => `${i + 1}. Görüntü: ${x.eylem.slice(0, 220)}\n   Söz${kimin(i)}: ${x.seslendirme}${boy(x.seslendirme, i)}${istenenSozler(emir, x.seslendirme).map((soz) => ` ("${soz}" sözü harfi harfine kalır, yanına eklenebilir)`).join("")}`).join("\n") +
       `\n\nKusurlar: ${[...kusur.map(([ad]) => ad), ...(baslikBozuk ? [baslikBozuk] : []), ...(paket.kapak ? [] : ["kapak yazısı yok"])].join(", ")}.\n` +
       `{"baslik": 30-60 karakterlik, merak uyandıran, yalnız videodaki olayı anlatan, sonucunu ele vermeyen doğal Türkçe başlık, "seslendirmeler": tam ${sozler.length} cümlelik dizi${paket.kapak ? "" : ', "kapak": kapak resmine yazılacak 2-4 kelime (en çok 28 harf); videodaki eşyayı ya da olayı anar, sonu ele vermez'}} döndür.\n` +
       `${sozSiniri(ton, sozler.length)} ` +
@@ -2214,7 +2214,7 @@ async function sozleriDuzelt(env, konu, paket, butce, iz, kurgu, gecmis = []) {
       // Kısa istek: hikâyeyi yazan 120b'nin kalan hakkına sığar ve Türkçesi en iyi odur.
       modeller: YAZAR_MODELLER,
       gecerli: (p) => {
-        const s = (Array.isArray(p?.seslendirmeler) ? p.seslendirmeler : []).map((x) => buyukI(paket.konusanlar ? sozuTemizle(tekSatir(x)) : tekSatir(x)));
+        const s = (Array.isArray(p?.seslendirmeler) ? p.seslendirmeler : []).map((x, i) => ((y) => y && sozuKoru(emir, sozler[i], y))(buyukI(paket.konusanlar ? sozuTemizle(tekSatir(x)) : tekSatir(x))));
         const b = baslikHarfi(buyukI(tekSatir(p?.baslik)).replace(/\s*#\S+/g, "").trim());
         if (baslikBozuk && (baslikKusuru(paket.baslik, kurgu, konu) ? !baslikKusuru(b, kurgu, konu) : !baslikBul(b)) && b.length <= BASLIK_ENCOK) iyiBaslik ||= b;
         if (!paket.kapak) iyiKapak ||= kapakYazisi(p?.kapak, kurgu, konu, [paket.baslik, paket.aciklama, ...sozler].join(" "));
@@ -2538,7 +2538,7 @@ async function hikayeSec(env, konu, hikayeler, iz, tarz) {
 // Desenler yalnız bilinen bozukluğu yakalar: ilk canlı hazırlıkta "Bu çatlak sesi, mağaranın derinlerini sarsıyor mu?" sıfır kusurla yayına gitti.
 // Yazan model kendi cümlesini beğeniyor; bu turda başka bir model sözleri izleyici gibi sırayla okur, yalnız takıldığı cümleyi baştan yazar.
 const EDITOR = "Sen anadili Türkçe olan, titiz bir metin editörüsün. SADECE geçerli JSON döndür.";
-async function sonOkuma(env, konu, paket, butce, iz, kurgu, gecmis = []) {
+async function sonOkuma(env, konu, paket, butce, iz, kurgu, gecmis = [], emir = null) {
   const sozler = paket.sahneler.map((x) => x.seslendirme);
   const n = sozler.length;
   // Dizinin ve seçimli bölümün son sözü bilerek cevapsızdır.
@@ -2580,7 +2580,7 @@ async function sonOkuma(env, konu, paket, butce, iz, kurgu, gecmis = []) {
           // Ünlemi düşen söz "tekdüze anlatım" sayılıp düzeltmesi geri çevrilmesin.
           const y = buyukI(tekSatir(k?.yeni)).replace(/\.$/, /!$/.test(s[i]) ? "!" : ".");
           const ad = tekSatir(k?.kusur).toLowerCase();
-          if (!y || y === s[i] || !/^(?:bozuk|kopuk|tekrar|amaçs[ıi]z|amacs[ıi]z|cevaps[ıi]z)$/.test(ad)) return;
+          if (!y || y === s[i] || sozuKoru(emir, s[i], y) !== y || !/^(?:bozuk|kopuk|tekrar|amaçs[ıi]z|amacs[ıi]z|cevaps[ıi]z)$/.test(ad)) return;
           if ((/^ama/.test(ad) && i !== 1) || (/^cevap/.test(ad) && i < n - 1)) return;
           if ((!i || i === n - 1) && benzeyen(y, gecmis.map((g) => (i ? g.son : g.ilk)), konu)) return;
           const yeni = kusur(s.map((e, j) => (j === i ? y : e)));
@@ -2710,10 +2710,10 @@ async function uretimPaketi(env, konu, tarz, ayar, butce = AI_BUTCE_MS) {
     if (!x) break;
     al(x);
   }
-  let son = await sozleriDuzelt(env, konu, paket, bitis - Date.now(), iz, hikaye.kurgu, gecmis);
-  for (let i = 0; sabirli && son.kusurlar.length && i < 2; i++) son = await sozleriDuzelt(env, konu, son, bitis - Date.now(), iz, hikaye.kurgu, gecmis);
+  let son = await sozleriDuzelt(env, konu, paket, bitis - Date.now(), iz, hikaye.kurgu, gecmis, emir);
+  for (let i = 0; sabirli && son.kusurlar.length && i < 2; i++) son = await sozleriDuzelt(env, konu, son, bitis - Date.now(), iz, hikaye.kurgu, gecmis, emir);
   // Son okuma tek anlatıcının metni içindir: karşılıklı konuşmada cevaplar bilerek yarım ve kesiktir.
-  if (sabirli && !son.konusanlar) son = await sonOkuma(env, konu, son, bitis - Date.now(), iz, hikaye.kurgu, gecmis);
+  if (sabirli && !son.konusanlar) son = await sonOkuma(env, konu, son, bitis - Date.now(), iz, hikaye.kurgu, gecmis, emir);
   son = await kapakYaz(env, konu, son, bitis - Date.now(), iz, hikaye.kurgu);
   // AI düzeltmeye yetişemezse soru olmayan cümle yine de soru tonuyla okunmasın.
   const sonluk = (soz, i, d) => (i && i >= d.length - finalPayi(konu) ? aslindasiz(soz, sesSiniri(sesTonu(son), i, d.length)) : soz);
