@@ -19,6 +19,7 @@ import { karneZamanlayici } from "./karne.js";
 import { otopilotZamanlayici, podSaati } from "./otopilot.js";
 import { yedekZamanlayici } from "./yedek.js";
 import { yorumZamanlayici } from "./yorum.js";
+import { ceviriSiraya, ceviriZamanlayici, cevrilmis } from "./ceviri.js";
 import { GROQ, modelDurumu } from "./model.js";
 import { bostaSn, sureAdi } from "./kapanma.js";
 
@@ -187,6 +188,7 @@ export async function gecmiseYaz(o, is, body) {
     kayit.usd += asil.usd;
   }
   await yaz(o, "uretim_gecmis", [kayit, ...gecmis.filter((k) => k.id !== kayit.id && k !== asil)].slice(0, GECMIS_SINIRI));
+  if (kayit.durum === "yayinda") await ceviriSiraya(o, videoId);
 }
 
 export async function gecmisDurumu(o, videoId, durum) {
@@ -195,6 +197,7 @@ export async function gecmisDurumu(o, videoId, durum) {
   if (k && k.durum !== durum) {
     k.durum = durum;
     await yaz(o, "uretim_gecmis", g);
+    if (durum === "yayinda") await ceviriSiraya(o, videoId);
   }
   const plan = await oku(o, "yayin_plani", []);
   if (plan.some((p) => p.videoId === videoId)) await yaz(o, "yayin_plani", plan.filter((p) => p.videoId !== videoId));
@@ -597,6 +600,7 @@ async function videolarEkrani(o) {
     ...parcala(v.map((x, i) => dugme(`${i + 1}`, `/yt ${x.id}`)), 5),
     [dugme("💬 Yorumlar", "/yorumlar"), dugme("📊 İstatistik", "/istatistik")],
     [dugme("🔔 Onaylar", "/onaylar"), dugme("🚀 Yayın Modu", "/yayin_mod")],
+    [dugme("🌍 Dünyaya Aç: 8 Dile Çeviri", "/ceviri")],
     [dugme("🔄 Yenile", "/videolar"), ANA],
   ]);
 }
@@ -880,7 +884,7 @@ const yardimEkrani = (o) =>
       "",
       "<b>📺 YouTube</b>",
       "/videolar yönet • /onaylar yayın bekleyenler",
-      "/yorumlar izleyiciye hazır yanıtlar • /ceviri 8 dil • /yayin_mod",
+      "/yorumlar izleyiciye hazır yanıtlar • /ceviri 8 dile çeviri • /yayin_mod",
       "/takvim biten videolar her gün seçtiğin saatte çıksın",
       "/hesaplar bağlı hesapların: TikTok, Instagram ve başka YouTube kanalı bağla",
       "",
@@ -960,7 +964,7 @@ export async function duzenlemeYaniti(o, istem, metin) {
     await isKarti(o, id, `✅ ${t.ad} değişti.`);
   } else {
     const token = await o.a.ytAccessToken(o.env);
-    const s = token && (await yt(token, `videos?part=snippet&id=${encodeURIComponent(id)}`))?.items?.[0]?.snippet;
+    const v = token && (await yt(token, `videos?part=snippet,localizations&id=${encodeURIComponent(id)}`))?.items?.[0], s = v?.snippet;
     if (!s) await ytKopuk(o);
     else {
       // videos.update gönderilmeyen alanları siler: mevcut değerlerin hepsi geri yollanır.
@@ -968,7 +972,8 @@ export async function duzenlemeYaniti(o, istem, metin) {
       for (const alan of ["defaultLanguage", "defaultAudioLanguage"]) if (s[alan]) snippet[alan] = s[alan];
       snippet[t.alan] = yeni;
       const r = await yt(token, "videos?part=snippet", { method: "PUT", body: JSON.stringify({ id, snippet }) });
-      await videoKarti(o, id, r?.id ? `✅ ${t.ad} değişti.` : `❌ Değiştirilemedi: ${e(r?.error?.message || "bilinmeyen hata")}`);
+      const yenilenir = r?.id && cevrilmis(v) && (await ceviriSiraya(o, id, true));
+      await videoKarti(o, id, r?.id ? `✅ ${t.ad} değişti.${yenilenir ? " Çevirilerini de birazdan yenilerim." : ""}` : `❌ Değiştirilemedi: ${e(r?.error?.message || "bilinmeyen hata")}`);
     }
   }
   return true;
@@ -1215,6 +1220,7 @@ export async function panelZamanlayici(o, bakiye, acikPod = null) {
   isler.push(() => otopilotZamanlayici(o, bakiye, acikPod));
   isler.push(() => yedekZamanlayici(o));
   isler.push(() => yorumZamanlayici(o));
+  isler.push(() => ceviriZamanlayici(o));
   if (d.komut !== SURUM) {
     isler.push(async () => {
       const r = await a.tgCall(env.TELEGRAM_BOT_TOKEN, "setMyCommands", { commands: KOMUTLAR.map(([command, description]) => ({ command, description })) });
