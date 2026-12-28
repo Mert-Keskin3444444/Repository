@@ -7,6 +7,7 @@ import { test } from "node:test";
 import { kafeste } from "../tools/onarim/kafes.mjs";
 import { kopyada, oynat } from "../tools/onarim/is.mjs";
 import { eriyenListe, fazlaIs, kapidanGecir, korunanYer, ozellikKusuru, tehlikeliDugme, yamaOku } from "../tools/onarim/kapi.mjs";
+import { denemeOku } from "../tools/onarim/gelistir.mjs";
 import { ornekKaset } from "../tools/onarim/ornek.mjs";
 import { listeKur, ORNEK } from "../tools/onarim/ozellik_yaz.mjs";
 import { hataAra } from "../tools/onarim/tara.mjs";
@@ -274,4 +275,17 @@ test("boş vakitte arama: eski kayıtta kapanan ekran bulunur, sağlam ekranda h
   const b = await hataAra({ ...saglam, [DOSYA]: boz(saglam[DOSYA]) }, 0, [], ["/kuyruk"]);
   assert.match(b?.yer || "", /^\/kuyruk \(uret_kuyruk\.seslendirmeler yok\)/);
   assert.equal(await hataAra(saglam, 0, [], ["/kuyruk"]), null);
+});
+
+// Ölçümde gerçek modelin yazdığı biçimler: doğru yazılmış kod, adımları başka biçimde yazdığı için geri çevriliyordu.
+test("deneme adımları tek başlık altında, tek satırda ya da kod kutusunda da okunur", () => {
+  const beklenen = { adimlar: [{ dokun: "/liste ekle" }, { yaz: "süt \"al\"" }, { zaman: "09:00" }], beklenen: "Dün 1 video, süt" };
+  const A = '{"dokun":"/liste ekle"}', B = '{ "yaz": "süt \\"al\\"" }', C = '{"zaman":"09:00"}';
+  for (const yanit of [
+    `DENEME: ${A}\nDENEME: ${B}\nDENEME: ${C}\nBEKLENEN: Dün 1 video, süt`,
+    `DENEME:\n${A}\n${B}\n${C}\n\nBEKLENEN: "Dün 1 video, süt"  `,
+    `**DENEME:** ${A} ${B} ${C}\n**BEKLENEN:** Dün 1 video, süt`,
+    `DENEME:  \r\n\`\`\`json\r\n${A}\r\n${B}\r\n${C}\r\n\`\`\`\r\nBEKLENEN:  \r\n\`\`\`\r\nDün 1 video, süt\r\n\`\`\``,
+  ]) assert.deepEqual(denemeOku(yanit), beklenen, yanit);
+  assert.deepEqual(denemeOku("DENEME: {\"baska\":\"x\"}"), { adimlar: [], beklenen: "" });
 });
