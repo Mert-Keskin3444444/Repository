@@ -143,7 +143,7 @@ export async function onizlemeKomutu(cmd, parts, o) {
     `🖼 <b>${gonderilen.length === toplam ? "Sahneler hazır" : `${toplam} sahnenin ${gonderilen.length} tanesi`}</b>`,
     "Bunlar hızlı taslak. Videoda kareler daha net çizilir, tek tek denetlenir ve bunlardan farklı olabilir.",
     "Hikâyede hoşuna gitmeyen bir şey varsa şimdi değiştirebilirsin.",
-  ], [[dugme("🪄 Şunu Değiştir", `/duzenle istek ${is.id}`), dugme("🔁 Yeniden Yaz", `/uret_yenile ${is.id}`)], geri]);
+  ], [[dugme("▶️ Podu Aç ve Üret", "/uret_baslat", "success")], [dugme("🪄 Şunu Değiştir", `/duzenle istek ${is.id}`), dugme("🔁 Yeniden Yaz", `/uret_yenile ${is.id}`)], geri]);
   // "Çiziliyor" yazan mesaj eski ekranına döner.
   if (o.messageId) await o.a.runCommand(`/is ${is.id}`, env, o.chatId, o.messageId);
   return true;
