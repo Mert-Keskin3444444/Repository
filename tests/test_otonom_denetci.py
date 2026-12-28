@@ -490,6 +490,9 @@ def test_sahipsiz_el_ucuncu_kolu_yakalar():
     iki = [[0, 0, 20, 20], [10, 0, 30, 20]]
     assert d.sahipsiz_el(iki, [(15, 5, 0.9), (200, 200, 0.9)]) and not d.sahipsiz_el(iki, [(15, 5, 0.9), (0, 5, 0.9)])
     assert not d.sahipsiz_el(iki, [(15, 5, 0.9), (200, 200, 0.1)]) and not d.sahipsiz_el([], [])
+    # Dalgıcın beyaz paleti 0,44 ile el sanıldı: ayak bileğinin ucunda; yeri bilinmeyen ayak bileği elin yerini tutmaz
+    palet, el, bilek = [240, 274, 287, 313], [130, 395, 144, 409], [(140, 406, 0.91), (149, 401, 0.58)]
+    assert d.sahipsiz_el([palet, el], bilek) and not d.sahipsiz_el([palet, el], bilek, [(238, 312, 0.8)]) and d.sahipsiz_el([palet, el], bilek, [(238, 312, 0.1)])
 
 
 def test_kisi_kutulari_ufak_ve_yinelenen_kisiyi_saymaz():
@@ -501,7 +504,7 @@ def test_kisi_kutulari_ufak_ve_yinelenen_kisiyi_saymaz():
 
 @pytest.mark.parametrize("kisi, en_cok, bilekler, dogru", [
     (2, 4, [(20, 20), (120, 20), (220, 20), (900, 900)], 1.0), (2, 4, [(20, 20), (120, 20), (900, 900), (950, 900)], 0.0),
-    (1, 2, [(20, 20), (120, 20)], 1.0), (1, 2, [(20, 20), (900, 900)], 0.0),
+    (1, 2, [(20, 20), (120, 20)], 1.0), (1, 2, [(20, 20), (900, 900)], 0.0), (1, 2, [(20, 20), (120, 20), "uzakta"], 1.0),
     (1, 4, [(900, 900)] * 4, 1.0),              # ikinci kişi görünmüyor: elin kimin olduğu bilinmez
     (2, 4, None, 1.0), (2, 4, "düştü", 1.0)])   # poz modeli yok ya da ölçüm düştü: eller yalnız sayılır, denetim sürer
 def test_her_el_bir_bilege_dusmeli(monkeypatch, kisi, en_cok, bilekler, dogru):
@@ -511,6 +514,9 @@ def test_her_el_bir_bilege_dusmeli(monkeypatch, kisi, en_cok, bilekler, dogru):
     from PIL import Image
 
     eller = [[x, 0.0, x + 40, 40] for x in (0, 100, 200)[:3 if kisi == 2 else 2]]
+    if bilekler and bilekler[-1] == "uzakta":           # kişinin kutusu dışındaki el (robotun eli) onun üçüncü eli değildir
+        bilekler = bilekler[:-1]
+        eller.append([600.0, 1000.0, 640.0, 1040.0])
 
     class Isle:
         tokenizer = SimpleNamespace(encode=lambda x, add_special_tokens: [0])
@@ -532,7 +538,7 @@ def test_her_el_bir_bilege_dusmeli(monkeypatch, kisi, en_cok, bilekler, dogru):
         assert len(kisiler) == kisi and g.size == (704, 1280)
         if bilekler == "düştü":
             raise RuntimeError("bellek")
-        return [[(x, y, 0.9) for x, y in bilekler]] * 2
+        return [([(x, y, 0.9) for x, y in bilekler], [])] * 2
     yuklenen = []
     monkeypatch.setattr(d, "_modeller", lambda c: (Isle(), None, Isle(), lambda **_: None))
     monkeypatch.setattr(d, "bilek_yukle", lambda c: yuklenen.append(c) or (olc if bilekler else None))
@@ -550,7 +556,8 @@ def test_bilekler_karedeki_yerine_doner(monkeypatch):
         """Bilek, karedeki beyaz lekenin olduğu yerdir; ikincisi hiçbir yerde görünmez."""
         assert pixel_values.shape[1:] == (3, 256, 192) and len(dataset_index) == len(pixel_values)
         isi = torch.zeros(len(pixel_values), 17, 64, 48)
-        isi[:, 9] = torch.nn.functional.avg_pool2d(pixel_values.mean(1, keepdim=True), 4)[:, 0].clamp(min=0) / 3
+        isi[:, [9, 16]] = torch.nn.functional.avg_pool2d(pixel_values.mean(1, keepdim=True), 4).clamp(min=0) / 3
+        isi[:, 5] = 9                   # omuz: yalnız bilekler ve ayak bilekleri okunmalı
         return SimpleNamespace(heatmaps=isi)
 
     model.to, model.eval = lambda c: model, lambda: model
@@ -560,7 +567,8 @@ def test_bilekler_karedeki_yerine_doner(monkeypatch):
     kare.paste((255, 255, 255), (600, 400, 630, 430))
     olcumler = d.bilek_yukle("cpu")(kare, [[50, 300, 300, 1100], [450, 200, 700, 1270]])       # ikinci kişi karenin kenarına taşıyor
     assert len(olcumler) == 2
-    for (sol, gizli, sag, _) in olcumler:
+    for (sol, gizli, sag, _), ayaklar in olcumler:
+        assert ayaklar[1] == sol and ayaklar[3] == sag and ayaklar[0][2] == 0
         assert sol[:2] == pytest.approx((105, 615), abs=16) and sag[:2] == pytest.approx((615, 415), abs=16) and sol[2] > 0.3 and gizli[2] == 0
 
 

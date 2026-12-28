@@ -24,8 +24,9 @@ EL_SURUM = "12bdfa3120f3e7ec7b434d90674b3396eccf88eb"
 SAYIM = {"el": ("a human hand. a person.", re.compile("hand"), 0.33, 0.2, 0.08),
          "ayak": ("a foot. a shoe. a boot. a person.", re.compile("foot|shoe|boot"), 0.22, 0.15, 0.03)}
 # Üçüncü kol: iki kişilik sahnede birinin üç eli, ötekinin görünmeyen eliyle toplam dördü geçmez; Qwen'in "ikiden çok kolu mu var" cevabı da
-# bozukla sağlamı ayırmadı. Poz modelinin bilekleri ayırıyor (28 Aralık): bileğine en uzak el, el boyunun katı olarak, 45 sağlam karede en çok
-# 0,55, üç kollu 10 karenin 7'sinde 1,35 ve üstü. Eller SAYIM'dan düşük eşikle aranır: sarkan fazla eller 0,28-0,30 alıyor.
+# bozukla sağlamı ayırmadı. Poz modelinin bilekleri ayırıyor (28 Aralık): bileğine en uzak el, el boyunun katı olarak, iki kişilik 45 sağlam
+# karede en çok 0,55, üç kollu 10 karenin 7'sinde 1,35 ve üstü; tek kişilik karelerde üç elli bisikletliyle dalgıcı da buldu. Eller SAYIM'dan
+# düşük eşikle aranır: sarkan fazla eller 0,28-0,30 alıyor.
 POZ_MODEL = "usyd-community/vitpose-plus-base"          # Apache 2.0, 0,5 GB
 POZ_SURUM = "92be54d7a29e42fad47b6e2ca01dd9e685a61e0d"
 BILEK = {"el": 0.22, "gizli": 0.2, "uzak": 0.9}
@@ -1162,13 +1163,15 @@ def kisi_kutulari(kutular: list[tuple[float, list[float], str]], h: int) -> list
     return kisiler
 
 
-def sahipsiz_el(eller: list[list[float]], bilekler: list[tuple[float, float, float]]) -> bool:
-    """Eller birer bileğe dağıtılınca biri açıkta kalıyor mu? bilekler: (x, y, güven). Yeri bilinmeyen (gizli) bilek her elin sahibi olabilir."""
-    def uzaklik(el, bilek):
-        x, y, guven = bilek
-        return 0 if guven < BILEK["gizli"] else math.hypot(max(el[0] - x, 0, x - el[2]), max(el[1] - y, 0, y - el[3])) / max(el[2] - el[0], el[3] - el[1])
+def sahipsiz_el(eller: list[list[float]], bilekler: list[tuple[float, float, float]], ayaklar=()) -> bool:
+    """Eller birer bileğe dağıtılınca biri açıkta kalıyor mu? bilekler ve ayaklar (ayak bilekleri): (x, y, güven). Yeri bilinmeyen (gizli) bilek
+    her elin sahibi olabilir; ayak bileğinin ucundaki "el" dalgıcın beyaz paletidir."""
+    def ucunda(el, eklem):
+        x, y, _ = eklem
+        return math.hypot(max(el[0] - x, 0, x - el[2]), max(el[1] - y, 0, y - el[3])) <= BILEK["uzak"] * max(el[2] - el[0], el[3] - el[1])
 
-    yakin = [[j for j, b in enumerate(bilekler) if uzaklik(el, b) <= BILEK["uzak"]] for el in eller]
+    eller = [el for el in eller if not any(a[2] >= BILEK["gizli"] and ucunda(el, a) for a in ayaklar)]
+    yakin = [[j for j, b in enumerate(bilekler) if b[2] < BILEK["gizli"] or ucunda(el, b)] for el in eller]
     sahibi = {}
 
     def bagla(i: int, bakilan: set) -> bool:
@@ -1184,7 +1187,8 @@ def sahipsiz_el(eller: list[list[float]], bilekler: list[tuple[float, float, flo
 
 
 def bilek_yukle(cihaz: str):
-    """(görsel, kişi kutuları) -> iki ayrı kırpışta kişilerin bilekleri [(x, y, güven)]. Poz modeli yoksa None: eller eskisi gibi yalnız sayılır."""
+    """(görsel, kişi kutuları) -> iki ayrı kırpışta kişilerin (bilekleri, ayak bilekleri), [(x, y, güven)]. Poz modeli yoksa None: eller eskisi
+    gibi yalnız sayılır."""
     try:
         import numpy as np
         import torch
@@ -1197,7 +1201,7 @@ def bilek_yukle(cihaz: str):
         print(f"[otonom_denetci] bilekler ölçülmeyecek: {type(exc).__name__}: {str(exc)[:160]}", flush=True)
         return None
 
-    def bilekler(g, kisiler: list[list[float]]) -> list[list[tuple[float, float, float]]]:
+    def olc(g, kisiler: list[list[float]]) -> list[tuple[list, list]]:
         yer, kesik = [], []
         for pay in (1.25, 1.1):             # raslantıyla yanlış ele oturan bilek öteki kırpışta yerini buluyor: tek kırpış 10 karenin 5'ini yakaladı
             for x0, y0, x1, y1 in kisiler:
@@ -1206,14 +1210,14 @@ def bilek_yukle(cihaz: str):
                 yer.append((x, y, en, boy))
                 kesik.append(np.asarray(g.crop((round(x), round(y), round(x + en), round(y + boy))).resize((192, 256), Image.Resampling.BICUBIC)))
         girdi = (torch.from_numpy(np.stack(kesik)).to(cihaz).permute(0, 3, 1, 2) / 255 - orta) / yayilim
-        isi = model(pixel_values=girdi, dataset_index=torch.zeros(len(girdi), dtype=torch.long, device=cihaz)).heatmaps[:, 9:11]       # iki bilek
+        isi = model(pixel_values=girdi, dataset_index=torch.zeros(len(girdi), dtype=torch.long, device=cihaz)).heatmaps[:, [9, 10, 15, 16]]    # COCO sırası
         guven, nerede = (t.tolist() for t in isi.flatten(2).max(-1))
         satir, sutun = isi.shape[-2:]
         hepsi = [[(x + (n % sutun + 0.5) / sutun * en, y + (n // sutun + 0.5) / satir * boy, p) for n, p in zip(*kisi)]
                  for (x, y, en, boy), *kisi in zip(yer, nerede, guven)]
-        return [sum(hepsi[i:i + len(kisiler)], []) for i in range(0, len(hepsi), len(kisiler))]
+        return [tuple([p for kisi in hepsi[i:i + len(kisiler)] for p in kisi[uc]] for uc in (slice(2), slice(2, 4))) for i in range(0, len(hepsi), len(kisiler))]
 
-    return bilekler
+    return olc
 
 
 def _modeller(cihaz: str):
@@ -1252,9 +1256,11 @@ def denetci_yukle(cihaz: str):
         kisiler = kisi_kutulari(kutular, g.height) if tur == "el" else []
         if not kisiler or 2 * len(kisiler) != en_cok or not bilekci():      # kişi sayısı tutmuyorsa hangi elin kimin olduğu bilinmez
             return True
-        eller = uzuv_kutulari([x for x in kutular if "person" not in x[2]], *g.size, tur, BILEK["el"])
+        # Kişinin kutusu dışındaki el onun değildir: robotun kendi eli, tezgâhtaki balıkların kuyrukları
+        eller = [(a, b, c, e) for a, b, c, e in uzuv_kutulari([x for x in kutular if "person" not in x[2]], *g.size, tur, BILEK["el"])
+                 if any(x0 <= (a + c) / 2 <= x1 and y0 <= (b + e) / 2 <= y1 for x0, y0, x1, y1 in kisiler)]
         try:
-            return not any(sahipsiz_el(eller, b) for b in bilekci()(g, kisiler))
+            return not any(sahipsiz_el(eller, *uclar) for uclar in bilekci()(g, kisiler))
         except Exception as exc:        # ek ölçüm düşerse bütün denetim onunla düşmesin
             print(f"[otonom_denetci] bilekler ölçülemedi: {type(exc).__name__}: {str(exc)[:160]}", flush=True)
             return True
