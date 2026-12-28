@@ -93,7 +93,7 @@ def test_gorunebilecek_baska_kisi_varsa_sayi_sorulmaz(bas, ozel):
     *((f"{x} with a soot-streaked face. {DUNYA}.", "He runs along the wall.") for x in (
         "A young surgeon", "An old wizard", "A tired policeman", "A 40-year-old photographer"))])
 def test_tek_kahramanda_sayi_sorulur(bas, ozel):
-    assert {"kisi", "el", "ayak"} <= set(_turler(bas, ozel)) and {"kisi", "el", "ayak"} == {t for t, *_ in d.ana_sorulari(bas)} - {"gorunum", "yas", "orta"}
+    assert {"kisi", "el", "ayak"} <= set(_turler(bas, ozel)) and {"kisi", "el", "ayak"} == {t for t, *_ in d.ana_sorulari(bas)} - {"gorunum", "yas", "orta", "cins"}
 
 
 @pytest.mark.parametrize("bas", ["A Viking longship with a red sail", "An old oak tree 300 years old", "A tiny dragon, 300 years old, with green scales",
@@ -132,7 +132,7 @@ def test_ana_gorselin_sorulari():
     robot = [("tur", "Is the main character in this image a robot?", True), ("ikiz", "Can you see more than one robot in this image?", False)]
     assert d.ana_sorulari(f"{tek}. {DUNYA}.") == [("goz", "Does the robot have exactly one eye?", True), *robot]
     assert d.ana_sorulari(f"{tek} and one blue eye. {DUNYA}.") == robot
-    kisi = [("kisi", d.KAC_KISI[1], True), ("el", 2, True), ("ayak", 2, True)]
+    kisi = [("kisi", d.KAC_KISI[1], True), ("el", 2, True), ("ayak", 2, True), ("cins", "Is this person a woman?", False)]
     assert [x for x in d.ana_sorulari(f"{ADAM}. {DUNYA}.") if x[0] != "gorunum"] == kisi
     assert [x for x in d.ana_sorulari(f"{ADAM}. A camp full of soldiers.") if x[0] != "gorunum"] == []
     assert d.ana_sorulari(f"A grey wolf. {DUNYA}.")[0] == ("tur", "Is the main character in this image a wolf?", True)
@@ -814,6 +814,18 @@ def test_otuzlu_kirkli_kahraman_elliyi_gecmis_gorunmez(tarif, var):
     s = d._yas_sorulari(tarif)
     assert s == ([("orta", d.YAS.format("older than 50"), False)] if var else [])
     assert not var or d.onarim_metni(tarif, s[0]) == "" and 1 - 0.78 < d.ESIK["orta"] < 1 - 0.71
+
+
+@pytest.mark.parametrize("tarif, oteki", [
+    ("A village doctor in her forties, slim, with grey eyes.", "man"), ("A female boxer, muscular, with brown skin.", "man"), ("A girl of seven, small and slim.", "man"),
+    ("A tall man in a brown suit.", "woman"), ("A male retired tram driver of seventy-eight, stooped.", "woman"), ("Male, mid-30s, 180 cm, lean build.", "woman"),
+    ("A street magician in his forties, slim.", "woman"), ("A male child of nine with red hair.", "woman"), ("A retired tram driver of seventy-eight, stooped.", ""),
+    ("A male teenager with red hair.", ""), ("Two women in their forties.", ""), ("A female fox with a white chest.", ""), ("A male lion with a dark mane.", ""), ("A small copper robot.", "")])
+def test_ana_gorselde_karsi_cins_sorulur(tarif, oteki):
+    """Kadın doktor ana görselde erkek çizildi, ilk sahneye öyle geçti; hiçbir soru cinsini sormuyordu."""
+    s = [x for x in d.ana_sorulari(f"{tarif} {DUNYA}.") if x[0] == "cins"]
+    assert s == ([("cins", d.CINS.format(oteki), False)] if oteki else [])
+    assert not s or d.onarim_metni(tarif, s[0]) == "" and 1 - 0.68 < d.ESIK["cins"] < 1 - 0.04
 
 
 @pytest.mark.parametrize("olay, kalan", [

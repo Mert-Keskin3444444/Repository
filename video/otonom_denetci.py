@@ -144,7 +144,7 @@ _RENKLI = re.compile(rf"(?:dark|light|bright|pale|deep|striped|checkered|plaid|t
 KIL, GIYSILI = "Does the {} have {}?", "Is the {} wearing {}?"
 KAYMA = ("Are the feet of the {} visible in this image?", "Is this image split into two or more separate pictures side by side?")
 ESIK = {"eylem": 0.45, "kisi": 0.60, "kol": 0.25, "goz": 0.50, "el": 0.5, "ayak": 0.5, "kayma": 0.50, "tur": 0.50, "tek": 0.60, "ikiz": 0.35, "sizma": 0.50, "nesne": 0.55, "cift": 0.20, "bos": 0.50, "ters": 0.50, "iki": 0.35,
-        "gorunum": 0.40, "yas": 0.60, "orta": 0.25, "bas": 0.80}
+        "gorunum": 0.40, "yas": 0.60, "orta": 0.25, "bas": 0.80, "cins": 0.50}
 # Boşta duran ayakkabı ayak sayılır: "steps over a pair of old shoes", "muddy boots by the door". Giyilen ayakkabıda sayım yapılır.
 _AYAKKABI = r"(?:shoe|boot|sandal|slipper|sneaker|skate)s?"
 _BOS_AYAKKABI = re.compile(
@@ -421,7 +421,10 @@ def _cinsi(tarif: str) -> str:
     """"woman", "man", "girl", "boy"; tarif söylemiyorsa "". Meslek adıyla sorulunca ("the restorer") denetçi iki kişiyi karıştırdı."""
     if m := re.search(r"\b(woman|man|girl|boy)$", k._ad_obegi(tarif), re.I) or re.search(r"^[^,]+,\s+an?\s[^,]*?\b(woman|man|girl|boy)\b", (k._cumleler(tarif) or [""])[0], re.I):
         return m[1].lower()
-    yas = _YASI_BELLI.search((k._cumleler(tarif) or [""])[0])
+    ilk = (k._cumleler(tarif) or [""])[0]
+    if (m := re.match(r"(?:an?\s+|the\s+)?(fe)?male\b(?:\s+(?:[\w-]+\s+){0,2}?(child|kid|toddler|teen\w*)\b)?", ilk, re.I)) and _insan(tarif):
+        return "" if m[2] and "teen" in m[2].lower() else ("girl" if m[1] else "boy") if m[2] else "woman" if m[1] else "man"
+    yas = _YASI_BELLI.search(ilk)
     return "" if not yas or "teens" in yas[0].lower() else {"his": "man", "her": "woman"}.get(yas[0].split()[1].lower(), "")
 
 
@@ -549,6 +552,15 @@ def _yas_sorulari(kahraman: str) -> list[tuple[str, str | int, bool]]:
     return [("yas", YAS.format("younger than 35" if genc else "older than 50"), True)] if genc != yasli else []
 
 
+# Kadın doktor ana görselde erkek çizildi, ilk sahneye öyle geçti, sonrakilerde kadın oldu; soran yoktu. Karşı cins sorulur: "a man" sekiz erkeğe ve bir
+# oğlana 0,82-0,96, dört kadına ve bir kıza en çok 0,04; "a woman" kadınlara 0,68-0,92, erkeklere en çok 0,03 (28 Aralık). "Look like a man" 0,13'e çıktı.
+CINS = "Is this person a {}?"
+
+
+def _cins_sorusu(tarif: str) -> list[tuple[str, str | int, bool]]:
+    return [("cins", CINS.format("woman" if c in ("man", "boy") else "man"), False)] if _insan(tarif) == 1 and (c := _cinsi(tarif)) else []
+
+
 # Portre bütün yana dönük sahnelere referanstır: sihirbazın başındaki tüyler yakın plana da geçti (28 Aralık). Tüylü üç portre 0,93'ten, kafasının arkasından
 # kara bir uç çıkan 0,41 evet aldı, temiz yedi portre en çok 0,01.
 PORTRE_BASI = "Does this person have feathers, fur or horns on the head?"
@@ -565,6 +577,7 @@ def ana_sorulari(bas: str) -> list[tuple[str, str | int, bool]]:
     soru, en çok kaç el ya da ayak görünebileceğidir."""
     kahraman = (k._cumleler(bas) or [""])[0]
     s = _kisi_sorulari(n, ayak=_ayak_sayilir(bas, "")) if (n := _insan(bas)) and not _baskasi(bas, "") else []
+    s += _cins_sorusu(kahraman) if s else []            # kalabalığın içinde "this person" kahraman olmayabilir
     if k._makine(k.ANATOMI, bas) != k.ANATOMI and k.TEK_GOZ.search(kahraman) and len(re.findall(r"\beyes?\b", bas, re.I)) == 1:
         s.append(("goz", TEK_GOZ.format(k._ad(bas)), True))
     if tur := _tur(bas):
@@ -877,7 +890,7 @@ def onarim_metni(bas: str, soru: tuple[str, str | int, bool], ikinci: str = "") 
         return (f"The {kim} in {_ART.sub('the ', biz)} has bare hands with natural skin. Change only {o} hands: take the {esya} off {'her' if o == 'her' else 'him'}. "
                 f"The {_cinsi(ikinci)} in {_ART.sub('the ', onun)} keeps {onun_} {esya}. Keep everything else exactly the same: the same faces, the same clothes, "
                 "the same poses, the same objects, the same background and the same light.")
-    elif tur in ("tur", "tek", "ikiz", "nesne", "cift", "yas", "orta", "iki", "ters", "bas"):
+    elif tur in ("tur", "tek", "ikiz", "nesne", "cift", "yas", "orta", "cins", "iki", "ters", "bas"):
         # Düzeltilen kedi kanatsız, iki ayaklı bir kertenkele oldu; iki tüyden birini sildiren cümleler üç denemede ikisini de sildi; "remove the
         # other eagle" kahramanı silip kadrajın köşesindeki kanadı bıraktı, ikinci ejderhayla birlikte kahramanın tüyü de gitti
         return ""

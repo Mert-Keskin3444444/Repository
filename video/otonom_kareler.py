@@ -517,8 +517,8 @@ KAMERA = re.compile(r"\b(?:camera|close-?up|\d+ ?mm|shot|dolly|push-in|focus)\b"
 ISIK = re.compile(r"\b(?:light\w*|lit|glow\w*|sun\w*|moon\w*|lamps?|shadows?)\b", re.I)
 
 # Modelin metin sınırı 512 token, 13'ü sohbet kalıbı; bu metinlerde bir token en az 4,46 harf ölçüldü:
-# 2220 harf sığar. Son 14 harf metne sonradan giren söze ayrılır (postlu, yas_sayisi).
-PROMPT_HARF = 2206
+# 2220 harf sığar. Uzunluk metnin çizilecek hâlinde ölçülür (postlu, yas_sayisi).
+PROMPT_HARF = 2220
 
 
 # "He sprints straight toward the camera", "She lifts her old camera": çekim tarifi değil, eylemdir
@@ -586,10 +586,17 @@ def tek_orgu(metin: str) -> str:
 # "In her thirties" yazan postacı ellisinde, "in her forties" yazan saatçi altmışına yakın çizildi. Söz dururken yanına yazılan "smooth firm skin" az
 # değiştirdi, yaş sayıyla söylenince ikisi de yaşında çıktı (28 Aralık). Kırklarındakini aynı söz yirmi sekizinde gösterdi, ona yalnız sayı yazılır;
 # "young" yirminin altına indiriyor. Otuzlarındaki erkek zaten yaşında çiziliyor, bu yazımla yirmi ikisinde göründü: yalnız kadına yazılır. Yüzü
-# yıpranmış ya da saçı ağarmış yazan kahramana dokunulmaz.
+# yıpranmış ya da saçı ağarmış yazan kahramana dokunulmaz. "A village doctor in her forties" kadın olduğunu yalnız "her" ile söylüyordu, o söz çıkınca
+# doktor ana görselde erkek çizildi, sonraki sahnede kadın oldu (28 Aralık): adı cinsini söylemeyenin yanına "a woman" yazılır.
 _ORTA_YAS = re.compile(r"\bin her (?:(?P<ne>early|mid|late)[- ])?(?P<on>thirties|forties|30s|40s)\b(?=[,.]|\s+(?!and\b)|$)", re.I)
 _YIPRANMIS = re.compile(r"\b(?:wrinkl\w*|weather(?:ed|[- ]?(?:worn|beaten))|leathery|craggy|haggard|gaunt|rugged|tired|sunken|elderly|(?:gr[ae]y|white|silver|pepper)[- ](?:hair|beard)\w*|"
                         r"(?:lined|aged|rough|cracked) (?:[\w-]+ ){0,2}(?:face|skin|forehead|cheeks))\b", re.I)
+
+
+_KADIN_ADI = r"(?:\w*wom[ae]n|girl|lady|\w*mother|sister|daughter|wife|widow|queen|princess|duchess|actress|waitress|nun|heroine|female)"
+# "In her thirties" kadını, "his" erkeği söyler; "human", "German", "shaman" söylemez
+_CINSI_YAZILI = re.compile(rf"\b(?:{_KADIN_ADI}|(?!(?:hu|ger|ro|sha|talis|otto)m[ae]n)\w*m[ae]n|boy|\w*father|brother|son|husband|widower|king|prince|monk|male|"
+                           r"his|her|he|she|him)\b", re.I)
 
 
 def postlu(metin: str, insan: bool) -> str:
@@ -607,9 +614,26 @@ def yas_sayisi(metin: str) -> str:
             return c
         otuz = m["on"].lower() in ("thirties", "30s")
         yas = {"early": 1, "mid": 5, "late": 7}.get((m["ne"] or "").lower(), 2 if otuz else 6) + (30 if otuz else 40)
-        return f"{c[:m.start()]}of {yas}{' with smooth firm skin' if otuz else ''}{re.sub(r'^ with ', ', ', c[m.end():]) if otuz else c[m.end():]}"
+        on = c[:m.start()] if re.search(rf"\b{_KADIN_ADI}\b", c[:m.start()], re.I) else f"{c[:m.start()].rstrip()}, a woman "
+        return f"{on}of {yas}{' with smooth firm skin' if otuz else ''}{re.sub(r'^ with ', ', ', c[m.end():]) if otuz else c[m.end():]}"
 
     return re.sub(r"[^.!?]+", lambda m: yaz(m[0]), metin) if _ORTA_YAS.search(metin) else metin
+
+
+def cinsini_yaz(sahneler: list[str]) -> list[str]:
+    """Tarifi cinsini söylemeyen kahramanın sahneleri, cinsi zamirlerden alınıp yazılmış: "A retired tram driver of seventy-eight ..." hep "he" diye anılıyorsa
+    "A male retired tram driver ...". Ana görsel yalnız tariften çizilir, orada yazmayan cinsi model kendisi seçer."""
+    from otonom_denetci import _insan
+
+    _, bas, ozel, *_ = yerlere_ayir(sahneler)
+    ad = _ad_obegi(bas)
+    if _insan(bas) != 1 or _CINSI_YAZILI.search(_cumleler(bas)[0]) or not re.match(r"an?\s", ad, re.I):
+        return sahneler
+    zamir = {z.lower() in ("she", "her") for o, t in zip(ozel, ikinci_ayir(sahneler)[1]) if not t for z in re.findall(r"\b(?:she|her|he|his|him)\b", o, re.I)}
+    if len(zamir) != 1:
+        return sahneler
+    yeni = re.sub(r"^an?\s", f"{ad[0]} {'fe' if zamir.pop() else ''}male ", ad, flags=re.I)
+    return [s.replace(ad, yeni, 1) for s in sahneler]
 
 
 def yerlere_ayir(sahneler: list[str]) -> tuple[str, str, list[str], str, list[str]]:
@@ -1615,7 +1639,9 @@ def sahne_promptu(bas: str, ozel: str, son: str, kimlik: str = KIMLIK, ikinci: s
             olcek = f"The {_ad(bas)} are seen from behind at a three-quarter angle{', the second character from the front' if ikinci else ''}."
         ozel = re.sub(r"\b(an? )?over[- ]the[- ]shoulder\b", lambda m: "a rear three-quarter" if m[1] else "rear three-quarter",
                       ozel, flags=re.I)
-    yakin = "outside the frame" in olcek
+    from otonom_denetci import _insan
+
+    yakin, insan = "outside the frame" in olcek, bool(_insan(bas))
     if no == YAKIN_YUZ:
         ozel = on_plansiz(ozel, nesne)
     gizli = GIZLI_ALT.search(ozel) if no is not None and no >= TAM_BOY else None
@@ -1686,7 +1712,7 @@ def sahne_promptu(bas: str, ozel: str, son: str, kimlik: str = KIMLIK, ikinci: s
         elif durgun:
             metin = (metin.replace(DOGAL, DURGUN).replace("in mid-action, weight shifting,", "in a quiet moment, settled in place,")
                      .replace("in mid-action,", "in a quiet moment, settled in place,").replace(" and separate in mid-motion", ""))
-        if len(metin) <= PROMPT_HARF:
+        if len(postlu(yas_sayisi(metin), insan)) <= PROMPT_HARF:
             return metin
         ortak_no, onemli = _dusecek(ortak, ozel) if len(ortak) > 2 else (None, False)
         if kimlik in KISA:
@@ -2021,7 +2047,7 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
         return kare if bozulan else yakin
 
     os.makedirs(klasor, exist_ok=True)
-    sahneler = [tek_orgu(s) for s in sahneler]
+    sahneler = cinsini_yaz([tek_orgu(s) for s in sahneler])
     kahraman_metni, bas, ozel, son, yerler = yerlere_ayir(sahneler)
     ozel = [tek_an(o) for o in ozel]
     ayrinti = [_kadraj_no(tek_olcek(o, bas), bas) == AYRINTI for o in ozel]
