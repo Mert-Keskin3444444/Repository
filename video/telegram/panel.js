@@ -12,6 +12,7 @@ import { diziAyari, diziKonusu, diziUygula, diziyiYenile } from "./dizi.js";
 import { secimKonusu, secimUygula } from "./etkilesim.js";
 import { altyaziAdi, altyaziEkrani, altyaziMi } from "./gorunum.js";
 import { izlenmeSatiri } from "./koc.js";
+import { GROQ, modelDurumu } from "./model.js";
 
 const SURUM = "6"; // komut listesi veya alt klavye değişince artır: Telegram'a yeniden kaydedilir
 const A40_SAAT = 0.59;
@@ -57,7 +58,7 @@ const ALT_KLAVYE = {
 };
 
 // ───────── Küçük yardımcılar ─────────
-const e = (x) => String(x ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+export const e = (x) => String(x ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 export const kisa = (x, n) => {
   const h = [...String(x ?? "").replace(/\s+/g, " ").trim()];
   return h.length > n ? `${h.slice(0, n - 1).join("")}…` : h.join("");
@@ -831,7 +832,12 @@ async function sistemEkrani(o) {
       if (!k) throw new Error("kanal okunamadı (günlük kota dolmuş olabilir)");
       return k.ad;
     }),
-    olc("Groq (senaryo)", async () => `${(await http("https://api.groq.com/openai/v1/models", { Authorization: `Bearer ${env.GROQ_API_KEY}` })).data?.length || 0} model`),
+    olc("Groq (senaryo)", async () => {
+      const liste = (await http(`${GROQ}/models`, { Authorization: `Bearer ${env.GROQ_API_KEY}` })).data || [];
+      const kalkan = await modelDurumu(env, liste);
+      const adi = (x) => x.split("/").at(-1);
+      return kalkan.length ? kalkan.map((x) => `${adi(x.model)} kaldırılmış, ${x.yerine ? `yerine ${adi(x.yerine)}` : "öteki modeller yazıyor"}`).join("; ") : `${liste.length} model`;
+    }),
     olc("Bot güncellemesi", async () => {
       const r = (await http(`https://api.github.com/repos/${a.GITHUB_REPO}/actions/workflows/deploy-worker.yml/runs?per_page=1`, env.GITHUB_TOKEN ? { Authorization: `Bearer ${env.GITHUB_TOKEN}` } : {})).workflow_runs?.[0];
       if (r?.conclusion === "failure") throw new Error("son güncelleme başarısız, bot eski sürümde");

@@ -25,7 +25,7 @@ tests/
 tests/README.md
 tools/
   test_endpoints.sh        — pod üzerinde HTTP smoke test
-.github/workflows/ci.yml   — GitHub Actions (her PR'de otomatik)
+.github/workflows/ci.yml   — GitHub Actions (her PR'de otomatik; testler dört makineye bölünür, bkz. conftest.py PARCA)
 ```
 
 ## Denetim türleri ve buldukları hata desenleri

@@ -1,0 +1,92 @@
+"""Biten videonun paylaşım kopyası (paylasim_gonder.py): biçim, sıra, yeniden deneme."""
+import base64
+import hashlib
+import json
+import os
+import subprocess
+import sys
+
+import pytest
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "video"))
+
+import paylasim_gonder as p  # noqa: E402
+
+METIN = {"baslik": "Başlık", "aciklama": "Açıklama", "etiketler": ["deniz"], "ilk_yorum": "Yorum", "gercekci": True, "prompt": "uzun"}
+
+
+def _video(yol, boyut="540x960", ek=()):
+    subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", f"testsrc2=s={boyut}:r=30:d=1", "-f", "lavfi", "-i", "sine=d=1",
+                    "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "256k", *ek, str(yol)], check=True)
+    return str(yol)
+
+
+@pytest.fixture
+def ag(tmp_path, monkeypatch):
+    monkeypatch.setattr(p, "SIRA", str(tmp_path / "sira"))
+    monkeypatch.setattr(p, "PARCA", 40_000)
+    giden = []
+    monkeypatch.setattr(p, "_istek", lambda yol, metod, veri: giden.append((yol, metod, veri)))
+    return giden
+
+
+def _akislar(yol):
+    return json.loads(subprocess.check_output(["ffprobe", "-v", "error", "-show_entries", "stream=codec_name,width,height,bit_rate", "-of", "json", yol]))["streams"]
+
+
+def test_video_parcalar_halinde_bilgisiyle_gider(tmp_path, ag):
+    video = _video(tmp_path / "otonom_is1_1080p60.mp4")
+    (tmp_path / "otonom_is1_1080p60.mp4.kapak.jpg").write_bytes(b"JPG")
+    (tmp_path / "otonom_is1_1080p60.mp4.kapak.jpg.an").write_text("0.500")
+    p.siraya_koy({"id": "is1"}, METIN, video, True, "abcdefghijk")
+    assert p.bekleyenleri_gonder() == 1
+    (ilk, *parcalar, son) = ag
+    assert ilk[:2] == ("is1", "POST") and son[:2] == ("is1", "POST")
+    bilgi = json.loads(son[2])
+    dosya = b"".join(v for _, _, v in parcalar)
+    assert [y for y, _, _ in parcalar] == [f"is1/{i}" for i in range(len(parcalar))]
+    assert json.loads(ilk[2]) == {"boyut": len(dosya), "parca": len(parcalar)}
+    assert bilgi["tamam"] and bilgi["sha256"] == hashlib.sha256(dosya).hexdigest() and bilgi["parca_boyu"] == 40_000
+    assert (bilgi["en"], bilgi["boy"], bilgi["dikey"], bilgi["youtube"]) == (540, 960, True, "abcdefghijk")
+    assert base64.b64decode(bilgi["kapak"]) == b"JPG" and bilgi["kapak_an"] == 0.5
+    assert "prompt" not in bilgi and bilgi["etiketler"] == ["deniz"]
+    (tmp_path / "gelen.mp4").write_bytes(dosya)
+    assert [a["codec_name"] for a in _akislar(str(tmp_path / "gelen.mp4"))] == ["h264", "aac"]
+    assert dosya.index(b"moov") < dosya.index(b"mdat"), "platform dosyayı inerken okuyabilsin"
+    assert not os.listdir(p.SIRA) and os.path.isfile(video)
+
+
+def test_uygun_goruntu_yeniden_kodlanmaz_4k_kuculur(tmp_path):
+    olcu = {"kodek": "h264", "en": 1080, "boy": 1920, "sure": 24}
+    assert "copy" in p.kopya_komutu("a", "b", olcu, 17_000_000)
+    assert "libx264" in p.kopya_komutu("a", "b", {**olcu, "en": 2160, "boy": 3840}, 60_000_000)
+    assert "libx264" in p.kopya_komutu("a", "b", {**olcu, "kodek": "hevc"}, 17_000_000)
+    assert "libx264" in p.kopya_komutu("a", "b", {**olcu, "sure": 5}, 60_000_000), "saniyede 25 Mbit'ten fazlasını Instagram almaz"
+    kaynak = _video(tmp_path / "4k.mp4", "2160x3840")
+    cikti = str(tmp_path / "k.mp4")
+    subprocess.run(p.kopya_komutu(kaynak, cikti, p._olc(kaynak), os.path.getsize(kaynak)), check=True)
+    assert (p._olc(cikti)["en"], p._olc(cikti)["boy"]) == (1080, 1920)
+
+
+def test_gonderilemeyen_kopya_sonra_denenir_bes_kezde_birakilir(tmp_path, ag, monkeypatch, capsys):
+    video = _video(tmp_path / "v.mp4")
+    monkeypatch.setenv("RUNPOD_API_KEY", "gizli-anahtar")
+    monkeypatch.setattr(p, "_istek", lambda *a: (_ for _ in ()).throw(OSError("ağ yok")))
+    p.siraya_koy({"id": "is1"}, METIN, video, True)
+    for _ in range(p.EN_COK_DENEME):
+        assert p.bekleyenleri_gonder() == 0 and os.listdir(p.SIRA) == ["is1.json"]
+    p.bekleyenleri_gonder()
+    assert os.listdir(p.SIRA) == [] and os.path.isfile(video)
+    assert "gizli-anahtar" not in capsys.readouterr().out
+
+
+def test_yuklemesi_tekrarlanan_is_ilk_kimligiyle_gider(tmp_path, ag):
+    p.siraya_koy({"id": "is1y", "asil_id": "is1"}, METIN, str(tmp_path / "v.mp4"), True)
+    assert os.listdir(p.SIRA) == ["is1.json"]
+    assert p.bekleyenleri_gonder() == 0 and os.listdir(p.SIRA) == [], "dosyası silinmiş kayıt sırada kalmaz"
+
+
+def test_siraya_konamayan_kopya_uretimi_dusurmez(monkeypatch):
+    monkeypatch.setattr(p, "SIRA", "/proc/olmaz")
+    p.siraya_koy({"id": "is1"}, METIN, "/yok.mp4", True)
+    p.siraya_koy({}, {}, "/yok.mp4", True)

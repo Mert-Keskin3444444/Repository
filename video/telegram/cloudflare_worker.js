@@ -11,6 +11,7 @@ import { asistanKomutu, asistanSiradaki, asistanYanitla, asistanYaz, asistanZama
 import { dayanikliKv, ortakCalisiyor } from "./kv.js";
 export { OrtakDeger } from "./kv.js";
 import { siteIstegi, siteKomutu, siteYaz } from "./site.js";
+import { paylasIstegi } from "./paylas.js";
 import { trendKomutu } from "./trend.js";
 import { filmKomutu, filmZamanlayici } from "./film.js";
 import { secimKomutu, secimZamanlayici } from "./etkilesim.js";
@@ -21,11 +22,11 @@ import {
 } from "./konusma.js";
 import { onizlemeKomutu } from "./onizleme.js";
 import { gorunumKomutu, kapakGeldi, kapakZamanlayici } from "./gorunum.js";
+import { cfSor, groqSor } from "./model.js";
 import { ornekHikaye } from "./ornek.js";
 import { ayniSoz, benzeyen, SOZ_HAFIZASI, tekrarUyarisi } from "./tekrar.js";
 import { agDiskleri, EN_AZ_BELLEK_GB, gpuFiyatlari, podDurdur, podListesi, podSil, podSurdur, runpodHesap, yeniPodOlustur } from "./runpod.js";
 
-const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
 // Cloudflare waitUntil yanittan sonra en fazla 30 sn calisir; AI cagrilari bu butcenin altinda kalmali.
 const AI_BUTCE_MS = 24000;
 const PARCA_SN = 5;
@@ -247,31 +248,26 @@ const uyu = (ms) => new Promise((r) => setTimeout(r, ms));
 // yoksa iş kuyruğa girer ama ekranda "yazılıyor" kalırdı. Sayaç yalnız yazarda vardır.
 const DIS_ISTEK_SINIRI = 40;
 async function modelCagir(env, govde, ms) {
-  if (env.DIS_ISTEK) env.DIS_ISTEK.n++;
   if (!govde.model.startsWith("@cf/")) {
-    const r = await fetch(GROQ_URL, {
-      method: "POST",
-      signal: AbortSignal.timeout(ms),
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${env.GROQ_API_KEY}` },
-      body: JSON.stringify(govde),
-    });
-    const d = await r.json();
+    const { r, d, vekil } = await groqSor(env, govde, ms);
     // "/saglik" herkese açık: iletideki hesap numarası değil, yalnız dolan hak ("(TPD): Limit 200000, Used 199000") yazılır.
     const neden = r.ok === false ? String(d?.error?.message || "").match(/\([A-Z]{3,5}\): Limit \d+(?:, Used \d+)?(?:, Requested \d+)?/)?.[0] || String(d?.error?.code || "").slice(0, 40) : "";
     // qwen'in dakikalık yanıt hakkı 1000 token (OTPM): ondan uzun istek beklemekle geçmez, canlı hazırlık iki kez 60 sn boşuna bekledi.
     const [sinir, istenen] = [/Limit (\d+)/, /Requested (\d+)/].map((k) => Number(neden.match(k)?.[1]) || 0);
-    return { metin: d?.choices?.[0]?.message?.content, hata: r.ok === false ? `${r.status} ${neden}`.trim() : "", dolu: r.status === 429 && !(sinir && istenen > sinir), bekle: Number(r.headers?.get?.("retry-after")) || 0 };
+    return { metin: d?.choices?.[0]?.message?.content, vekil, hata: r.ok === false ? `${r.status} ${neden}`.trim() : "", dolu: r.status === 429 && !(sinir && istenen > sinir), bekle: Number(r.headers?.get?.("retry-after")) || 0 };
   }
   const { model, messages, temperature, max_tokens, response_format } = govde;
-  const cevap = env.AI.run(model, model === CF_120B
+  if (env.DIS_ISTEK) env.DIS_ISTEK.n++;
+  const cevap = cfSor(env, model, model === CF_120B
     ? { messages, temperature, max_tokens: 12000 }
-    : { messages, temperature, response_format, max_completion_tokens: max_tokens, chat_template_kwargs: { enable_thinking: false } });
+    : { messages, temperature, response_format, max_completion_tokens: max_tokens, chat_template_kwargs: { enable_thinking: false } },
+  { messages, temperature, max_tokens });
   let sayac;
   const sure = new Promise((_, red) => { sayac = setTimeout(() => red(Object.assign(new Error("süre"), { name: "TimeoutError" })), ms); });
-  const d = await Promise.race([cevap, sure]).finally(() => clearTimeout(sayac));
+  const { d, vekil } = await Promise.race([cevap, sure]).finally(() => clearTimeout(sayac));
   // Modele göre üç ayrı yanıt biçimi var; düz metin JSON'un çevresine çit ya da açıklama koyabiliyor.
   const metin = d?.choices?.[0]?.message?.content ?? d?.response ?? d?.output?.flatMap((x) => (x?.type === "message" ? x.content || [] : [])).map((x) => x?.text || "").join("");
-  return { metin: typeof metin === "string" ? metin.slice(metin.indexOf("{"), metin.lastIndexOf("}") + 1) : JSON.stringify(metin ?? null), harcanan: d?.usage?.completion_tokens };
+  return { metin: typeof metin === "string" ? metin.slice(metin.indexOf("{"), metin.lastIndexOf("}") + 1) : JSON.stringify(metin ?? null), vekil, harcanan: d?.usage?.completion_tokens };
 }
 // Groq'tan JSON ister; model/süre hatasında sıradakine geçer, toplam bütçeyi aşmaz.
 async function groqJson(env, system, user, { maxTokens = 3000, temperature = 0.7, gecerli = Boolean, butce = AI_BUTCE_MS, modeller = YARDIMCI_MODELLER, iz = [], basaran = () => {} } = {}) {
@@ -286,9 +282,10 @@ async function groqJson(env, system, user, { maxTokens = 3000, temperature = 0.7
     const kalan = bitis - Date.now();
     if (kalan < 2000 || env.DIS_ISTEK?.n >= DIS_ISTEK_SINIRI) break;
     const bas = Date.now();
-    const yaz = (sonuc) => iz.push(`${model.split("/").at(-1)} ${((Date.now() - bas) / 1000).toFixed(1)}sn ${sonuc}`);
+    let yazan = model;
+    const yaz = (sonuc) => iz.push(`${yazan.split("/").at(-1)} ${((Date.now() - bas) / 1000).toFixed(1)}sn ${sonuc}`);
     try {
-      const { metin, hata, dolu, bekle, harcanan } = await modelCagir(env, {
+      const { metin, hata, dolu, bekle, harcanan, vekil } = await modelCagir(env, {
         model,
         messages: [
           { role: "system", content: system },
@@ -301,6 +298,7 @@ async function groqJson(env, system, user, { maxTokens = 3000, temperature = 0.7
         reasoning_effort: model.startsWith("qwen/") ? "none" : "low",
         // Cloudflare yavaşladığı gün, beklemeye tahammülü olmayan işte sıradaki modele de süre kalsın.
       }, Math.min(sabirli ? 150000 : 14000, model.startsWith("@cf/") && sira.length && !sabirli ? kalan * 0.6 : kalan));
+      if (vekil) yazan = `${model}→${vekil.split("/").at(-1)}`;
       // Groq aynı isteği ikinci sayışta daha büyük buluyor: canlıda 4 sn beklenip 37 token'la yine reddedildi, görüntüyü yedek model yazdı.
       if (dolu && sabirli && (beklenen[model] || 0) < 2 && bekle <= 65 && kalan > 70000) {
         beklenen[model] = (beklenen[model] || 0) + 1;
@@ -663,6 +661,10 @@ const kusurYuku = (paket) => paket.kusurlar.reduce((t, k) => t + ([SIRALI, TARIF
 // Bir deneme Cloudflare'in günlük 10.000 ücretsiz biriminden en çok ~1.400, Groq 120b'nin 200.000 token'ından ~12.000 harcar: canlı işe
 // ve aynı birimi kullanan fotoğraf okuma ile sesli komut yedeğine de pay kalır.
 const HAZIR_GUNLUK_DENEME = 4; // havuz boşsa yazar aynı özenle yazar: birimin kalanı ona
+// Havuz dolunca günlük hak kullanılmadan siliniyordu (26-28 Aralık: üç gün tek deneme yok, havuzda aynı üç senaryo). Dolu havuza da aday
+// yazılır; gün içinde Rastgele'ye basılırsa boşalan yere iki deneme kalır, o da basılmadıysa hak silinmeden önce adaya harcanır.
+const HAZIR_YENILEME = 2;
+const HAZIR_ARTAN_SAAT = 21; // UTC, hak 00:00'da yenilenir
 const HAZIR_OMUR_MS = 7 * GUN_MS;
 const hazirOku = async (env) => {
   const [h, verilen] = await Promise.all([kvGet(env, "hazir_rastgele", null, "json"), kvGet(env, "hazir_verilen", [], "json")]);
@@ -693,6 +695,23 @@ const kodIzi = () => {
   for (let i = 0; i < kurallar.length; i++) t = (Math.imul(t, 31) + kurallar.charCodeAt(i)) | 0;
   return (kodIziHafiza = t.toString(36));
 };
+/** Hazır senaryonun hikâyesini, iki hikâyeden birini seçen hakem okur; okunamazsa undefined. */
+async function hazirPuan(env, x, iz) {
+  const { ham, sahneler, kusurlar, stil } = x.paket;
+  // İlk hazırlananların olay cümlesi saklanmadı: onlarda görüntü tarifinin başı okunur.
+  const olay = (e, i) => ham?.sahneler?.[i]?.olay || cumlele(e.prompt).slice(0, 2).join(" ");
+  const okunan = await hikayeOku(env, x.karar.fikir, { sahneler: sahneler.map((e, i) => ({ olay: olay(e, i), seslendirme: e.seslendirme })) }, tarzAnahtari(stil), iz, SABIR_MS + 1000);
+  return okunan ? okumaPuani(okunan, kusurYuku({ kusurlar })) : undefined;
+}
+// Boş yer varsa aday eklenir. Dolu havuza yalnız kusursuz aday girer ve puanı en düşük senaryonun yerine, ancak onu geçerse: sayı hiç azalmaz.
+function havuzaKat(liste, aday, uyan, iz) {
+  const esit = liste.filter(uyan);
+  if (esit.length < HAZIR_ADET) return [...(liste.length < 2 * HAZIR_ADET ? liste : liste.filter((x) => x !== (liste.find((y) => !uyan(y)) || liste[0]))), aday];
+  const [zayif] = esit.filter((x) => Number.isFinite(x.puan)).sort((a, b) => a.puan - b.puan);
+  const gecti = Boolean(zayif) && !aday.paket.kusurlar.length && aday.puan > zayif.puan;
+  iz.push(`aday ${aday.puan ?? "?"}, en zayıf ${zayif?.puan ?? "?"}: ${gecti ? "yerine geçti" : "havuz aynı kaldı"}`);
+  return gecti ? [...liste.filter((x) => x !== zayif), aday] : liste;
+}
 // Senaryoyu değiştiren ayarlar; biri farklıysa hazır senaryonun yalnız konusu kullanılır.
 const hazirImza = (ayar) => JSON.stringify([ayar.yayin, Number(ayar.sure), ayar.sahne, ayar.karakter || "", sabitTon(ayar), ayar.kurgu || "", ...(konusmali(ayar) ? [ayar.konusma] : [])]);
 const hazirPaketler = new Map(); // konu → {imza, paket}: ajansKarari'nin verdiği konunun senaryosu aynı istekte hemen istenir
@@ -700,7 +719,7 @@ async function hazirKarar(env, yayin) {
   if (!env.CHAT_MEMORY) return null;
   const [h, ayar] = await Promise.all([hazirOku(env), sihirbazAyar(env)]);
   // Anlatıcı için seçilmiş konu (hayvan, tek başına kahraman) konuşmalı videoya, konuşmalınınki anlatıcıya verilmez.
-  const [x] = h.liste.filter((k) => k.karar.yayin === yayin && (k.imza || "").endsWith(',"acik"]') === konusmali(ayar)).sort((a, b) => kusurYuku(a.paket) - kusurYuku(b.paket) || a.ts - b.ts);
+  const [x] = h.liste.filter((k) => k.karar.yayin === yayin && (k.imza || "").endsWith(',"acik"]') === konusmali(ayar)).sort((a, b) => kusurYuku(a.paket) - kusurYuku(b.paket) || (b.puan ?? -1e9) - (a.puan ?? -1e9) || a.ts - b.ts);
   if (!x) return null;
   const { verilen, eskidi, ...kalan } = h;
   try {
@@ -722,19 +741,31 @@ async function hazirla(env) {
   if (h.eskidi) return env.CHAT_MEMORY.put("hazir_rastgele", JSON.stringify({ gun: h.gun, deneme: h.deneme, son: h.son, liste: h.liste }));
   const gun = new Date().toISOString().slice(0, 10);
   const deneme = h.gun === gun ? h.deneme : 0;
-  if (h.liste.filter((x) => x.imza === hazirImza(ayarla(x.karar))).length >= HAZIR_ADET || deneme >= HAZIR_GUNLUK_DENEME) return;
-  const yaz = async (son, yeni = []) => {
+  // Son gününe giren senaryo yer tutmaz: o silinmeden yenisi eklenir, havuz bir an bile üçün altına inmez.
+  const uyan = (x) => x.imza === hazirImza(ayarla(x.karar)) && Date.now() - x.ts < HAZIR_OMUR_MS - GUN_MS;
+  const dolu = h.liste.filter(uyan).length >= HAZIR_ADET;
+  if (deneme >= (dolu && new Date().getUTCHours() < HAZIR_ARTAN_SAAT ? HAZIR_YENILEME : HAZIR_GUNLUK_DENEME)) return;
+  const iz = [];
+  const puanlar = new Map();
+  const puanla = async (x, izi) => puanlar.set(x.ts, await hazirPuan(env, x, izi).catch(() => undefined));
+  const yaz = async (son, aday) => {
     const simdi = await hazirOku(env); // yazılırken Rastgele'ye basılmış olabilir
-    await env.CHAT_MEMORY.put("hazir_rastgele", JSON.stringify({ gun, deneme: deneme + 1, son, liste: [...simdi.liste, ...yeni].slice(-2 * HAZIR_ADET) }));
+    const liste = simdi.liste.map((x) => ({ ...x, puan: x.puan ?? puanlar.get(x.ts) }));
+    const yeni = aday ? havuzaKat(liste, { ...aday, puan: puanlar.get(aday.ts) }, uyan, iz) : liste;
+    await env.CHAT_MEMORY.put("hazir_rastgele", JSON.stringify({ gun, deneme: deneme + 1, son: [son, ...iz].filter(Boolean).join("; "), liste: yeni }));
   };
   await yaz("yazılıyor");
-  const iz = [];
+  // Puansız eskiler konu aranırken okunur: zamanlayıcının 15 dakikası yazıma kalsın.
+  const eskiler = Promise.all(h.liste.filter((x) => uyan(x) && x.puan === undefined).map((x) => puanla(x, [])));
   // Editörün hepsini elemesi seyrek ve ucuzdur (canlıda 20 sn, 126 token): günün altı denemesinden biri boşa gitmesin diye bir kez daha aranır.
   const karar = (await kararVer(env, 150000, ayar.yayin, iz)) || (await kararVer(env, 150000, ayar.yayin, iz));
-  if (!karar) return yaz(`konu çıkmadı; ${iz.join("; ")}`);
+  await eskiler;
+  if (!karar) return yaz("konu çıkmadı");
   const paket = await uretimPaketi(env, karar.fikir, karar.tarz, ayarla(karar), SENARYO_SABIR_MS);
-  const ozet = `${paket ? `${paket.kusurlar.length} kusur${paket.kusurlar.length ? ` (${paket.kusurlar.join(", ")})` : ""}` : "senaryo çıkmadı"}; ${[...iz, paket?.ai_izi].filter(Boolean).join("; ")}`;
-  await yaz(ozet, paket && kusurYuku(paket) <= 1 ? [{ ts: Date.now(), kod: kodIzi(), imza: hazirImza(ayarla(karar)), karar, paket }] : []);
+  if (paket?.ai_izi) iz.push(paket.ai_izi);
+  const aday = paket && kusurYuku(paket) <= 1 ? { ts: Date.now(), kod: kodIzi(), imza: hazirImza(ayarla(karar)), karar, paket } : null;
+  if (aday) await puanla(aday, iz);
+  await yaz(paket ? `${paket.kusurlar.length} kusur${paket.kusurlar.length ? ` (${paket.kusurlar.join(", ")})` : ""}` : "senaryo çıkmadı", aday);
 }
 
 const PROMPT_MIN_KELIME = 150;
@@ -997,7 +1028,7 @@ const kahramanAdlari = (tarif) => {
 const kendiIsi = (sahne, tarif) => kahramanAdlari(tarif).some((ad) => new RegExp(`\\b${ad}\\b`, "i").test(sahne));
 const kahramansiz = (sahne, tarif) => !kendiIsi(sahne, tarif) && ![INSAN, KISI, MESLEK, ...(COGUL.test(tarifBasi(tarif)) ? [ONLAR] : [])].some((r) => r.test(sahne));
 // Hikâyenin ikinci kişisi tarif edilmeyince her sahnede başka biri çizilir (0sv9t17v: dört sahnede üç ayrı çocuk) ya da hiç çizilmez
-// (3fx2t8g5: "the boy" köprüden geçerken yerinde kahraman var). 39 gerçek pakette bu kusur yalnız bu ikisinde çıktı.
+// (3fx2t8g5: "the boy" köprüden geçerken yerinde kahraman var). 13 gerçek senaryoda bu kusur yalnız bu ikisinde çıktı.
 const TARIFSIZ_KISI = "ikinci kişi var ama ikinci alanında tarifi yok";
 const COCUK = /\b(?:boy|girl|child|kid|toddler|son|daughter)\b/i;
 const KADIN = /\b(?:woman|mother|grandmother|wife|lady)\b/i;
@@ -2523,12 +2554,13 @@ async function hikayeOku(env, konu, hikaye, tarz, iz, butce) {
   return { kusur, puan };
 }
 
+const okumaPuani = (okunan, yuk) => Math.round(okunan.puan * 2 - 100 * okunan.kusur - 50 * yuk);
 // Kusuru az olan, eşitse puanı yüksek olan hikâye seçilir; okunamayan geride kalır. (Kusuru yazara geri verip yeniden yazdırmak denendi,
 // konmadı: beş denemenin yalnız birinde yenisi daha iyiydi, birinde postacı oyun kartını pusula gibi kullanmaya başladı.)
 async function hikayeSec(env, konu, hikayeler, iz, tarz) {
   const okunan = await Promise.all(hikayeler.map((h) => hikayeOku(env, konu, h, tarz, iz, SABIR_MS + 1000)));
   const yuk = (h) => kusurYuku({ kusurlar: [...sesKusurlari(h.sahneler.map((x) => x.seslendirme), tekSatir(h.anlatici).toLowerCase(), h.kurgu, konu)].map(([ad]) => ad) });
-  const puan = okunan.map((x, i) => (x ? x.puan / 50 - x.kusur - yuk(hikayeler[i]) / 2 : -Infinity));
+  const puan = okunan.map((x, i) => (x ? okumaPuani(x, yuk(hikayeler[i])) : -Infinity));
   const no = puan[1] > puan[0] ? 1 : 0;
   iz.push(`hikâye kusuru ${okunan.map((x) => x?.kusur ?? "?").join("/")}, puanı ${okunan.map((x) => x?.puan ?? "?").join("/")}: ${no + 1}. seçildi`);
   return hikayeler[no];
@@ -2709,7 +2741,7 @@ async function uretimPaketi(env, konu, tarz, ayar, butce = AI_BUTCE_MS) {
   // Yazım dakikalar sürebilir: arada biten öteki senaryonun sözü silinmesin.
   await env.CHAT_MEMORY?.put("soz_gecmisi", JSON.stringify([...(await kvGet(env, "soz_gecmisi", [], "json")), { ilk: sahneler[0].seslendirme, son: sahneler.at(-1).seslendirme, baslik: son.baslik }].slice(-SOZ_HAFIZASI))).catch(() => {});
   // Hazır senaryo ham hâliyle saklanır: kurallar değişince yeniden kurulur (kuralaUydur).
-  const saklanan = sabirli ? { ham: { ...ham, baslik: son.baslik, kapak: son.kapak || ham.kapak, anlatici: son.anlatici, sahneler: ham.sahneler.map((x, i) => ({ ...x, seslendirme: sahneler[i]?.seslendirme || x.seslendirme })) } } : {};
+  const saklanan = sabirli ? { ham: { ...ham, baslik: son.baslik, kapak: son.kapak || ham.kapak, anlatici: son.anlatici, sahneler: ham.sahneler.map((x, i) => ({ ...x, olay: hikaye.sahneler[i]?.olay, seslendirme: sahneler[i]?.seslendirme || x.seslendirme })) } } : {};
   return { ...son, ai_izi: iz.join("; "), sahneler, ...saklanan };
 }
 
@@ -4102,31 +4134,23 @@ async function runSelfEvolution(env, requestText, otomatikBirlestir = true) {
       }
     }
     const snippet = content.slice(winStart, winStart + 16000);
-    const patchRes = await fetch("https://api.groq.com/openai/v1/chat/completions", {
-      method: "POST",
-      signal: AbortSignal.timeout(20000),
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${env.GROQ_API_KEY}`,
-      },
-      body: JSON.stringify({
-        model: "openai/gpt-oss-120b",
-        messages: [
-          {
-            role: "system",
-            content:
-              "Sen kıdemli bir Cloudflare Worker mühendisisin. Kullanıcının isteğine göre verilen JavaScript kodunda TEK bir cerrahi find/replace yaması üret. " +
-              'SADECE geçerli tek bir JSON objesi döndür: {"summary":"kısa Türkçe özet","find":"dosyada BİREBİR geçen benzersiz kod bloğu","replace":"yeni kod bloğu"}',
-          },
-          {
-            role: "user",
-            content: `İstek: "${requestText}"\n\nKod (ilk bölüm):\n\`\`\`js\n${snippet}\n\`\`\``,
-          },
-        ],
-        temperature: 0.1,
-        max_tokens: 900,
-      }),
-    }).then((r) => r.json());
+    const { d: patchRes } = await groqSor(env, {
+      model: "openai/gpt-oss-120b",
+      messages: [
+        {
+          role: "system",
+          content:
+            "Sen kıdemli bir Cloudflare Worker mühendisisin. Kullanıcının isteğine göre verilen JavaScript kodunda TEK bir cerrahi find/replace yaması üret. " +
+            'SADECE geçerli tek bir JSON objesi döndür: {"summary":"kısa Türkçe özet","find":"dosyada BİREBİR geçen benzersiz kod bloğu","replace":"yeni kod bloğu"}',
+        },
+        {
+          role: "user",
+          content: `İstek: "${requestText}"\n\nKod (ilk bölüm):\n\`\`\`js\n${snippet}\n\`\`\``,
+        },
+      ],
+      temperature: 0.1,
+      max_tokens: 900,
+    }, 20000);
 
     const raw = patchRes?.choices?.[0]?.message?.content?.trim() || "";
     const jm = raw.match(/\{[\s\S]*\}/);
@@ -4396,22 +4420,13 @@ async function askGroq(env, userText, history) {
 
   for (const model of ["openai/gpt-oss-120b", "qwen/qwen3.8-27b"]) {
     try {
-      const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
-        method: "POST",
-        signal: AbortSignal.timeout(12000), // yanıt gelmezse sıradaki modele geçilsin
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${env.GROQ_API_KEY}`,
-        },
-        body: JSON.stringify({
-          model,
-          messages,
-          reasoning_effort: model.startsWith("qwen/") ? "none" : "low", // düşünme metni cevaba (yorum taslağına) karışmasın
-          temperature: 0.7,
-          max_tokens: 700,
-        }),
-      });
-      const data = await res.json().catch(() => ({}));
+      const { d: data } = await groqSor(env, {
+        model,
+        messages,
+        reasoning_effort: model.startsWith("qwen/") ? "none" : "low", // düşünme metni cevaba (yorum taslağına) karışmasın
+        temperature: 0.7,
+        max_tokens: 700,
+      }, 12000); // yanıt gelmezse sıradaki modele geçilsin
       const txt = data?.choices?.[0]?.message?.content?.trim();
       if (txt) return txt;
     } catch {
@@ -4618,8 +4633,8 @@ async function analyzeTelegramPhoto(env, fileId, captionText, chatId = null) {
 
   if (env.AI) {
     const imgDataUrl = `data:image/jpeg;base64,${b64}`;
-    // 1) OpenAI-uyumlu messages formatı (Llama 4 Scout & Mistral Small 3.1)
-    for (const model of ["@cf/meta/llama-4-scout-17b-16e-instruct", "@cf/mistralai/mistral-small-3.1-24b-instruct"]) {
+    // 1) OpenAI-uyumlu messages formatı. Eski ikisi kaldırılırsa Gemma görseli de okur.
+    for (const model of ["@cf/meta/llama-4-scout-17b-16e-instruct", "@cf/mistralai/mistral-small-3.1-24b-instruct", CF_GEMMA]) {
       const payload = {
         messages: [
           {
@@ -5151,6 +5166,8 @@ export default {
     const reqUrl = new URL(request.url);
     const arsiv = await arsivIstegi(request, hamEnv); // büyük parçalar: her anahtara bir kez yazar
     if (arsiv) return arsiv;
+    const paylas = await paylasIstegi(request, hamEnv, ctx, panelOrtami);
+    if (paylas) return paylas;
     const site = await siteIstegi(request, env, panelOrtami);
     if (site) return site;
     if (reqUrl.pathname === "/kuyruk_api" || reqUrl.pathname === "/kuyruk_api/done") {
@@ -5186,7 +5203,7 @@ export default {
     }
     if (request.method === "GET" && reqUrl.pathname === "/saglik") {
       const [koruma, dogrulandi, yayin_modu, hazir, runpod, yazar, ortak, koc] = await Promise.all([kvGet(env, "webhook_koruma", "kurulmadi"), kvGet(env, "webhook_dogrulandi"), yayinModu(env), hazirOku(env), kvGet(env, "runpod_yol", ""), kvGet(env, "yazar_gun", ""), ortakCalisiyor(env), kvGet(env, "koc", null, "json")]);
-      return Response.json({ ok: true, webhook_koruma: koruma, telegram_anahtarla_ulasti: Boolean(dogrulandi), yayin_modu, runpod, yazar, ortak, koc: kocDurumu(koc), hazir_senaryo: hazir.liste.length, hazirlik: `${hazir.gun} ${hazir.deneme}. deneme: ${hazir.son}` });
+      return Response.json({ ok: true, webhook_koruma: koruma, telegram_anahtarla_ulasti: Boolean(dogrulandi), yayin_modu, runpod, yazar, ortak, koc: kocDurumu(koc), hazir_senaryo: hazir.liste.length, hazir_puan: hazir.liste.map((x) => x.puan ?? null), hazirlik: `${hazir.gun} ${hazir.deneme}. deneme: ${hazir.son}` });
     }
     if (request.method !== "POST") {
       return new Response("Mert Engine Telegram Worker OK", { status: 200 });
