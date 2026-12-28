@@ -231,6 +231,7 @@ export async function kanalOku(o, token) {
   if (!k) return null;
   const s = k.statistics || {};
   return {
+    id: k.id,
     ad: k.snippet?.title || "Kanal",
     liste: k.contentDetails?.relatedPlaylists?.uploads || "",
     abone: Number(s.subscriberCount || 0),
@@ -870,6 +871,7 @@ const yardimEkrani = (o) =>
       "/videolar yönet • /onaylar yayın bekleyenler",
       "/yorumlar AI yanıt • /ceviri 8 dil • /yayin_mod",
       "/takvim biten videolar her gün seçtiğin saatte çıksın",
+      "/sosyal TikTok, Instagram ve başka YouTube kanalına da yükle",
       "",
       "<b>💰 Para ve podlar</b>",
       "/bakiye • /gpulist • /depolama",

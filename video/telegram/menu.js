@@ -41,7 +41,7 @@ async function yayin(o) {
       onay ? [dugme(`🔔 Onay Bekleyen (${onay})`, "/onaylar", "success")] : null,
       [dugme("🗓 Yayın Takvimi", "/takvim"), dugme("🚀 Yayın Modu", "/yayin_mod")],
       [dugme("📺 YouTube Videolarım", "/videolar"), dugme("🎞 Üretilenler", "/gecmis")],
-      [dugme("📊 İstatistik", "/istatistik"), dugme("🏅 Karne", "/karne")],
+      [dugme("📲 Sosyal Medya", "/sosyal"), dugme("📊 İstatistik ve Karne", "/istatistik")],
       [ANA],
     ]
   );
