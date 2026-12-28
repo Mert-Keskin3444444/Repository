@@ -28,7 +28,7 @@ import { takvimBildirimi, takvimKomutu } from "./takvim.js";
 import { karneKomutu, tutanDersi } from "./karne.js";
 import { otopilotKomutu, otopilotYaniti } from "./otopilot.js";
 import { incelemeDersi, incelemeGeldi, incelemeKomutu } from "./inceleme.js";
-import { yedekDosyasi, yedekKomutu } from "./yedek.js";
+import { haftalikYedek, yedekDosyasi, yedekKomutu } from "./yedek.js";
 import { cfSor, groqSor } from "./model.js";
 import { izle, yarimKomutu, yarimZamanlayici } from "./yarim.js";
 import { anahtarKomutu, anahtarliEnv, anahtarMi, anahtarYaniti, gizliMi, podMu, podunJetonu, ytOturum } from "./anahtar.js";
@@ -4804,6 +4804,8 @@ async function guncellemeIsle(hamEnv, update) {
 const SENARYO_YAZAN = /^\/(?:uret|uret_sec|uret_rastgele|uret_yenile|asistan_yap|konusma|secim|secim_yaz|secim_devam|devam|dizi_yeni|dizi_bolum|dizi_yaz|onizle)(?=[@\s]|$)/i;
 // Aynı işi yazdıran düğme birden çok mesajda durur (kart, bildirim, liste): hepsinin yazarı tektir, aynı bölüm iki kez yazılmasın.
 const TEK_YAZAR = /^\/(?:uret_yenile|devam|secim_devam|dizi_bolum|onizle) \S+/;
+// Dolu geçmişin yedeği 13-19 ms işlemci ister, geri yükleme bunu iki kez yapar; botun hakkı 10 ms, yazarınki 30 saniye.
+const YEDEK_ISI = /^\/yedek (?:al|dosya|geri)\b/;
 const YAZIM_NOTU = "\n\n⏱ Özenle yazılıyor, 3-7 dakika sürebilir. Bitince burada görünür, beklerken başka iş yapabilirsin.";
 async function yazaraVer(env, ad, update) {
   if (!env.YAZAR || env.YAZIM_NOTU) return false;
@@ -4874,6 +4876,7 @@ export class SenaryoYazari {
             await asistanYaz(o, v);
           }
         } else if (is.update.hazirla) await hazirla(env);
+        else if (is.update.yedek) await haftalikYedek(o);
         else if (is.update.asistan) await asistanYaz(o, is.update.asistan);
         else if (fabrika) await fabrikaYaz(env, fabrika);
         else if (site) sonuc = await siteYaz(o, site);
@@ -4883,10 +4886,10 @@ export class SenaryoYazari {
         await hataYaz(env, h);
       }
       await kasetiKapat(env);
-    } else if ((!is.update.bekleyen || is.update.asistan) && !is.update.hazirla && !site && (!fabrika || fabrika.ac)) {
+    } else if ((!is.update.bekleyen || is.update.asistan) && !is.update.hazirla && !is.update.yedek && !site && (!fabrika || fabrika.ac)) {
       const { cb, chatId, messageId, text } = guncellemeOku(is.update);
       const tus = cb && { inline_keyboard: [[{ text: "🔄 Tekrar Dene", callback_data: text }]] };
-      await tgRender(env.TELEGRAM_BOT_TOKEN, chatId || env.TELEGRAM_USER_ID, messageId, `⚠️ ${text?.startsWith("/onizle") ? "Sahneler çizilirken" : "Senaryo yazılırken"} bot iki kez yeniden başladı, iş tamamlanamadı. Bir daha dener misin?` + (is.update.asistan?.konu ? `\n🎬 ${is.update.asistan.konu}` : ""), tus || (fabrika && { inline_keyboard: [[{ text: "🏭 Oto-Fabrika", callback_data: "/otofabrika" }]] }));
+      await tgRender(env.TELEGRAM_BOT_TOKEN, chatId || env.TELEGRAM_USER_ID, messageId, `⚠️ ${text?.startsWith("/onizle") ? "Sahneler çizilirken" : text?.startsWith("/yedek") ? "Yedek hazırlanırken" : "Senaryo yazılırken"} bot iki kez yeniden başladı, iş tamamlanamadı. Bir daha dener misin?` + (is.update.asistan?.konu ? `\n🎬 ${is.update.asistan.konu}` : ""), tus || (fabrika && { inline_keyboard: [[{ text: "🏭 Oto-Fabrika", callback_data: "/otofabrika" }]] }));
     }
     if (site) await this.kayit.put("sonuc", { ...sonuc, yazim: site.id, ts: Date.now() });
     if (is.update.bekleyen && is.update.asistan) kalan = true; // kesilip yeniden ele alınan iş bitti, sıradakine bakılır
@@ -4975,7 +4978,7 @@ export default {
     }
 
     // Senaryo yazdıran düğme, komut ve isteme verilen yanıt ("konunu yaz") yazara verilir; ona ulaşılamazsa iş burada, kısa sürede yapılır.
-    const uzun = SENARYO_YAZAN.test(text) || (!cb && msg.reply_to_message && !docImg && !video && !photos?.length && !gizliMi(text, msg.reply_to_message.text));
+    const uzun = SENARYO_YAZAN.test(text) || YEDEK_ISI.test(text) || (!cb && msg.reply_to_message && !docImg && !video && !photos?.length && !gizliMi(text, msg.reply_to_message.text));
     const [tek] = (cb && text.match(TEK_YAZAR)) || [];
     const yazar = uzun && (await yazaraVer(env, tek || (cb ? `${messageId}:${text}` : `mesaj:${update.update_id}`), update));
     if (yazar === "baska_mesajda") await tgCall(env.TELEGRAM_BOT_TOKEN, "sendMessage", { chat_id: chatId, text: text.startsWith("/onizle") ? "⏳ Sahneler zaten çiziliyor, bitince buraya gelir." : "⏳ Bu senaryo zaten yazılıyor, bitince ilk istediğin mesajda görünür." });

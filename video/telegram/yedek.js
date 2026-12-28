@@ -168,12 +168,12 @@ export async function yedekKomutu(cmd, parts, o) {
   } else if (is === "geri") {
     const { dosya } = (await o.a.kvGet(o.env, "yedek_bekleyen", null, "json")) || {};
     if (!dosya) return ciz(o, ["Bu isteğin süresi doldu. Yedek dosyasını yeniden gönder."], [[dugme("💾 Yedek", "/yedek"), ANA]]).then(() => true);
-    await kv.delete("yedek_bekleyen"); // ikinci dokunuş boşa gitsin
     const { hata, ts, veri } = await indir(o, dosya);
     if (hata) return ciz(o, [`⚠️ ${hata}`], [[dugme("💾 Yedek", "/yedek"), ANA]]).then(() => true);
     await gonder(o, "Geri yüklemeden önceki hâlin. Pişman olursan bu dosyayı gönder.");
     const { yazilacak, satirlar } = await farki(o, veri);
     for (const [k, x] of Object.entries(yazilacak)) await kv.put(k, x);
+    await kv.delete("yedek_bekleyen"); // en sonda: yarıda kesilen geri yükleme yazarda baştan yapılabilsin
     await ciz(o, [`✅ <b>${tarih(ts)} yedeği geri yüklendi</b>`, "", ...satirlar], [[dugme("📋 Kuyruk", "/kuyruk"), dugme("⚙️ Ayarlar", "/ayarlar")], [ANA]]);
   } else if (is === "vazgec") {
     await kv.delete("yedek_bekleyen");
@@ -182,12 +182,17 @@ export async function yedekKomutu(cmd, parts, o) {
   return true;
 }
 
-/** Zamanlayıcıdan 15 dakikada bir çağrılır: pazar 20:00'den sonra haftada bir dosya. */
+/** Zamanlayıcıdan 15 dakikada bir çağrılır: pazar 20:00'den sonra haftada bir dosya. İşlemci isteyen kısmı yazar yapar. */
 export async function yedekZamanlayici(o) {
   const t = ist();
   if (t.getUTCDay() !== 0 || t.getUTCHours() < 20) return;
   const ayar = await ayari(o);
   if (!ayar.oto || Date.now() - ayar.ts < 2 * 86400000) return;
-  await ayarYaz(o, { ...ayar, ts: Date.now() }); // önce kayıt: gönderim düşerse dakikada bir yeniden denenmez
+  if (!(await o.a.yazaraVer(o.env, "yedek", { yedek: true }))) await haftalikYedek(o);
+}
+
+/** Tarih ancak dosya gidince yazılır: kesilen ya da düşen gönderim aynı akşam 15 dakika sonra yeniden denenir. */
+export async function haftalikYedek(o) {
   await gonder(o, "Haftalık yedeğin.");
+  await ayarYaz(o, { ...(await ayari(o)), ts: Date.now() });
 }

@@ -3,8 +3,9 @@ import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import { test } from "node:test";
 import { yedekZamanlayici } from "../video/telegram/yedek.js";
+import { nesneTaklit } from "./nesne_taklit.mjs";
 
-const worker = (await import("../video/telegram/cloudflare_worker.js")).default;
+const { default: worker, SenaryoYazari } = await import("../video/telegram/cloudflare_worker.js");
 const BASLIK = { "X-Telegram-Bot-Api-Secret-Token": createHmac("sha256", "T").update("mert-engine-webhook-v1").digest("hex") };
 const SAAT = 3600000;
 const ESKI = () => ({
@@ -39,9 +40,10 @@ function kur(kv = {}) {
     await p;
   };
   return Object.assign(b, {
+    env,
     dokun: (data) => yolla({ callback_query: { id: "1", data, from: { id: 42 }, message: { message_id: 7, chat: { id: 42 } } } }),
     dosyaGonder: (gelen, file_name = "mert_yedek_2026-12-28.json", kim = 42) => { b.gelen = gelen; return yolla({ update_id: 1, message: { message_id: 8, from: { id: kim }, chat: { id: kim }, document: { file_id: "F", file_name, file_size: 1000, mime_type: "application/json" } } }); },
-    o: { env, chatId: "42", messageId: null, a: { kvGet: async (_, k, v = null) => (store.has(k) ? JSON.parse(store.get(k)) : v) } },
+    o: { env, chatId: "42", messageId: null, a: { kvGet: async (_, k, v = null) => (store.has(k) ? JSON.parse(store.get(k)) : v), yazaraVer: async () => false } },
     json: (k) => JSON.parse(store.get(k) || "null"),
     son: () => tg.filter((m) => m.text).at(-1),
     tuslar: () => tg.filter((m) => m.text).at(-1).reply_markup.inline_keyboard.flat().map((t) => t.callback_data),
@@ -164,4 +166,53 @@ test("haftalık yedek pazar akşamı bir kez gelir, kapatılınca gelmez", async
   t.mock.timers.setTime(Date.parse("2027-01-10T17:10:00Z"));
   await yedekZamanlayici(b.o);
   assert.equal(b.dosyalar.length, 2);
+});
+
+test("yedek işleri yazarda yapılır: botun işlemci hakkı dolu geçmişe yetmez; kesilen iş yarım kalmaz", async () => {
+  const b = kur(ESKI());
+  const yazar = (b.env.YAZAR = nesneTaklit(SenaryoYazari, b.env));
+  await b.dokun("/yedek");
+  assert.match(b.son().text, /Henüz yok|henüz yok/); // ekran yazarı beklemez
+  await b.dokun("/yedek al");
+  assert.equal(b.dosyalar.length, 0);
+  await yazar.calistir();
+  assert.equal(b.dosyalar.length, 1);
+
+  const c = kur(), dosya = b.dosyalar[0].icerik;
+  const yazarC = (c.env.YAZAR = nesneTaklit(SenaryoYazari, c.env));
+  await c.dosyaGonder(dosya);
+  assert.equal(c.store.has("yedek_bekleyen"), false);
+  await yazarC.calistir();
+  assert.match(c.son().text, /Geri yüklersem/);
+  const asil = c.env.CHAT_MEMORY.put;
+  let kalan = 2; // iki kayıt yazıldıktan sonra bot güncellenir
+  c.env.CHAT_MEMORY.put = async (...x) => (kalan-- > 0 ? asil(...x) : new Promise(() => {}));
+  await c.dokun("/yedek geri");
+  void yazarC.calistir();
+  await new Promise((r) => setTimeout(r, 50));
+  c.env.CHAT_MEMORY.put = asil;
+  yazarC.yinele("7:/yedek geri");
+  await yazarC.calistir();
+  assert.match(c.son().text, /geri yüklendi/);
+  assert.deepEqual([c.json("uret_kuyruk").length, c.json("uretim_gecmis").length, c.store.get("yt_upload_mode"), c.store.has("yedek_bekleyen")], [1, 2, "takvim", false]);
+});
+
+test("haftalık yedek de yazarda gider; Telegram düşerse aynı akşam yeniden denenir, senaryo uyarısı çıkmaz", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: Date.parse("2026-12-27T17:10:00Z") });
+  const b = kur(ESKI());
+  const yazar = (b.env.YAZAR = nesneTaklit(SenaryoYazari, b.env));
+  b.o.a.yazaraVer = async (env, ad, is) => (await env.YAZAR.get(ad).fetch("https://yazar/", { method: "POST", body: JSON.stringify(is) })).text();
+  b.dosyaOk = false;
+  await yedekZamanlayici(b.o);
+  await yazar.calistir();
+  assert.equal(b.json("yedek"), null);
+  b.dosyaOk = true;
+  t.mock.timers.setTime(Date.parse("2026-12-27T17:25:00Z"));
+  await yedekZamanlayici(b.o);
+  await yazar.calistir();
+  assert.equal(b.json("yedek").ts, Date.parse("2026-12-27T17:25:00Z"));
+  await yedekZamanlayici(b.o);
+  await yazar.calistir();
+  assert.equal(b.dosyalar.length, 2); // biri düştü, biri gitti
+  assert.equal(b.tg.filter((m) => m.text).length, 0);
 });
