@@ -823,7 +823,7 @@ test("bağlama kısa sözle başlar, \"oldu mu\" kalan adımı söyler; yapay ze
   await basi.yaz("oldu mu");
   await basi.yaz("youtubeye bağlanan çocuk");
   await basi.dokun("/youtube_bagla");
-  await basi.yaz("google da izin verdim boş sayfa çıktı şimdi ne yapmam lazım");
+  await basi.yaz("google bu izni neden istiyo anlamadım ki bi anlat");
   assert.equal(basi.kayit.ai.length, 3);
   assert.match(basi.kayit.ai[0].messages[0].content, /YouTube kanalı: BAĞLI DEĞİL/);
   assert.match(basi.kayit.ai[2].messages[0].content, /Yarım kalan adım: YouTube bağlama/);
@@ -908,13 +908,13 @@ test("video istenirken söylenen yayın saati işle gider, senaryoya girmez; kuy
 
 test("iş çalıştırmadan 'yaptım', 'yapmayacağım' diyen model uyarılır; yine boş söz verirse ilgili ekran açılır", async () => {
   const b = kur({ yanitlar: ["Tamam, bundan sonra özel günleri hatırlatmayacağım.", yap({ is: "ayar", id: "ozel_gun_haberi", deger: "kapat" })] });
-  await b.yaz("şu özel günleri hatırlatıp durma bana yazma artık onu");
+  await b.yaz("özel günler gelince bana haber verip durmasan olur mu");
   assert.equal(b.store.get("gun_kapali"), "1");
   assert.match(b.kayit.ai[1].messages.at(-1).content, /Hiçbir iş çalışmadı/);
   assert.doesNotMatch(b.metinler(), /hatırlatmayacağım/);
 
   const e = kur({ yanitlar: ["Kapattım.", "Tamam, kapattım."] });
-  await e.yaz("şu özel günleri hatırlatıp durma bana yazma artık onu");
+  await e.yaz("özel günler gelince bana haber verip durmasan olur mu");
   assert.doesNotMatch(e.metinler(), /apattım/);
   assert.match(e.metinler(), /ÖZEL GÜN/);
 });
@@ -937,6 +937,9 @@ test("'yedeğini al' yapay zekâya sorulmadan yapılır; 'ne demek istedin' diye
   await b.yaz("botun yedeğini alsana şimdi ne olur ne olmaz");
   assert.equal(b.kayit.ai.length, 0);
   assert.match(b.metinler(), /yede/i);
+  const g = kur({ yanitlar: [yap({ is: "ekran", deger: "yedek" })] });
+  await g.yaz("geçen haftaki yedeği geri al bakalım");
+  assert.equal(g.kayit.ai.length, 1); // geri yüklemek yeni yedek almak değildir
   const n = kur({ yanitlar: ["Ne demek istediğini netleştirir misin?", yap({ is: "ekran", deger: "karne" })] });
   await n.yaz("şu karne olayını bi açsana ne yapmışız orda görelim");
   assert.equal(n.kayit.ai.length, 2);
@@ -963,7 +966,7 @@ test("işin adını araç sanıp doğrudan çağıran modelin işi kaybolmaz", a
 
 test("adı uydurulan ayar Mert'in sözünden bulunur; iş hata verince söylenen 'kapatıldı' Mert'e gitmez", async () => {
   const b = kur({ yanitlar: [yap({ is: "ayar", id: "hatırlat", deger: "kapat" })] });
-  await b.yaz("şu özel günleri hatırlatıp durma bana yazma artık onu");
+  await b.yaz("özel günler gelince bana haber verip durmasan olur mu");
   assert.equal(b.store.get("gun_kapali"), "1");
   assert.match(b.metinler(), /Özel gün haberi: kapatıldı/);
 
@@ -976,4 +979,102 @@ test("adı uydurulan ayar Mert'in sözünden bulunur; iş hata verince söylenen
   await g.yaz("yaklaşan bayram seyran neler var video için göster bakalım");
   assert.equal(g.kayit.ai.length, 0);
   assert.match(g.metinler(), /ÖZEL GÜN/);
+});
+
+test("açıkça söylenen kapatma işi yapay zekâya sorulmaz; hikâyedeki söz ayar kapatmaz", async () => {
+  for (const [yazi, anahtar] of [["şu özel günleri hatırlatıp durma bana yazma artık onu", "gun_kapali"], ["videoları başka dillere çevirmesin artık kendi kendine kapat onu", "ceviri_kapali"], ["oynatma listesine ekleme işini kapat ya istemiyorum", "liste_kapali"], ["özel günleri bana hatırlatma artık", "gun_kapali"], ["özel gün haberi istemiyorum", "gun_kapali"]]) {
+    const b = kur();
+    await b.yaz(yazi);
+    assert.equal(b.store.get(anahtar), "1", yazi);
+    assert.equal(b.kayit.ai.length, 0, yazi);
+  }
+  // Aynı sözcük işin adı da olur: açmak, sormak, saatini değiştirmek isteyen sözle ayar kapanmaz.
+  for (const yazi of ["özel gün hatırlatma aç", "özel gün hatırlatma açık mı", "özel gün hatırlatma saat kaçta geliyor", "oynatma listesi istemiyorum demedim aç", "özel gün filmini istemiyorum başka konu bul"]) {
+    const b = kur({ yanitlar: ["Tamamdır."] });
+    await b.yaz(yazi);
+    for (const k of ["gun_kapali", "liste_kapali"]) assert.equal(b.store.get(k), undefined, yazi);
+  }
+  for (const yazi of ["cadı çocuğu kurda çevirmesin ormanda dilek ağacı olsun", "bayram sabahı dedesi gelmesin çocuk üzülsün tek başına kalsın", "bu videoda özel gün istemiyorum düz bi gün olsun"]) {
+    const b = kur({ yanitlar: ["Tamamdır."] });
+    await b.yaz(yazi);
+    for (const k of ["gun_kapali", "ceviri_kapali", "liste_kapali"]) assert.equal(b.store.get(k), undefined, yazi);
+  }
+});
+
+test("yapay zekâ yanlış ekranı seçse de Mert'in açıkça anlattığı ekran açılır; genel söz seçimi değiştirmez", async () => {
+  const b = kur({ yanitlar: [yap({ is: "bagla", deger: "runpod" })] });
+  await b.yaz("kedimin fotoğrafından film yapcaktık nereden yapıyoduk onu aç");
+  assert.match(b.metinler(), /FOTOĞRAF/);
+  const v = kur({ yanitlar: [yap({ is: "ekran", deger: "karne" })] });
+  await v.yaz("şu yeni videolar ne durumda bi göstersene bakalım nasıl gidiyolar");
+  assert.match(v.metinler(), /KARNE/i);
+});
+
+test("Google'da izin verip açılmayan sayfada takılan Mert'e kalan adım söylenir; yarım bağlama yoksa söz yapay zekâya gider", async () => {
+  const b = kur({ ytKapali: true });
+  await b.dokun("/youtube_bagla");
+  for (const yazi of ["google da izin verdim boş sayfa çıktı bi sıkıntı mı var", "sayfa açılmıyor kanka ya ne yapcam", "siteye ulaşılamıyor yazıyo", "neyi kopyalıcam anlamadım"]) {
+    b.kayit.tg.length = 0;
+    await b.yaz(yazi);
+    assert.match(b.metinler(), /tek adım kaldı[\s\S]*kopyala/, yazi);
+  }
+  assert.equal(b.kayit.ai.length, 0);
+  const y = kur({ yanitlar: ["Hangi sayfa?"] });
+  await y.yaz("sayfa açılmıyor kanka ya ne yapcam");
+  assert.equal(y.kayit.ai.length, 1);
+});
+
+test("işi araç yerine yazı olarak gönderen modelin işi yapılır, kod Mert'e gitmez", async () => {
+  for (const yanit of ['{"islemler":[{"is":"video_ekle","konu":"Terk edilmiş hastanede kedisini arayan küçük kız","sure":10}]}', 'Tamam: yap({"islemler":[{"is":"video_ekle","konu":"Terk edilmiş hastanede kedisini arayan küçük kız","sure":10}]})', '{"is":"video_ekle","konu":"Terk edilmiş hastanede kedisini arayan küçük kız","sure":10}']) {
+    const b = kur({ yanitlar: [yanit] });
+    await b.yaz("terk edilmiş hastanede kaybolan kedisini arayan küçük kız olsun yarın 18de çıksın");
+    assert.equal(b.kuyruk().length, 1, yanit);
+    assert.ok(b.kuyruk()[0].yayin_ani > Date.now());
+    assert.doesNotMatch(b.metinler(), /islemler|"is"/);
+  }
+  const y = kur({ yanitlar: ['{"islemler":[{"is":"ekran","de', yap({ is: "ekran", deger: "karne" })] });
+  await y.yaz("şu karne olayını bi açsana ne yapmışız orda görelim");
+  assert.match(y.metinler(), /KARNE/i);
+  assert.doesNotMatch(y.metinler(), /islemler/);
+});
+
+test("biten videonun yalnız sesi, altyazısı ya da müziği değişecekse görüntü yeniden çizilmez; sıraya koymak Mert'e kalır", async () => {
+  const kayit = { uretim_gecmis: [{ id: "g1", videoId: VID, durum: "yayinda", baslik: "V", dk: 20, usd: 0.2, ts: Date.now() }], "is_yedek:g1": is("g1", { anlatici_kayit: undefined }) };
+  const kv = { ...kayit, kurgu_sakli: [{ id: "g1", ts: Date.now(), cins: "erkek", ruh: "huzun" }] };
+  const yeniden = (ek) => ({ is: "yeniden_uret", id: VID, ...ek });
+  for (const [soz, v, secilen, ekran = /ÇİZMEDEN DÜZELT/] of [
+    ["son videonun altyazısı karaoke olsun", yeniden({ altyazi: "karaoke", metin: "altyazısı karaoke olsun" }), { altyazi: "karaoke" }],
+    ["son videoyu korku sesiyle okusun", yeniden({ ses: "korku" }), { ton: "korku" }],
+    ["son videoyu kadın sesiyle yap", yeniden({ metin: "kadın sesiyle" }), { ses: "kadin" }],
+    ["son videoyu kadın değil erkek okusun", yeniden({ deger: "erkek" }), { ses: "erkek" }],
+    ["son videoyu benim sesimle okut", yeniden({ metin: "benim sesimle" }), { ses: "klon" }],
+    ["son videoyu aynı sesle baştan okut", yeniden({ metin: "aynı sesle baştan okut" }), { ses: "ayni" }],
+    ["son videonun sesini değiştir", yeniden({ metin: "sesini değiştir" }), null, /Aynı Sesle Baştan Okut/],
+    ["son videonun altyazısını değiştir", yeniden({ metin: "altyazıyı değiştir" }), null, /ALTYAZI STİLİ/],
+    ["son videonun müziğini kaldır", yeniden({}), { muzik: "yok" }],
+    ["son videonun müziğini biraz kıs, neon altyazı koy, kadın okusun", { is: "cizmeden_duzelt", id: VID, altyazi: "neon" }, { ses: "kadin", altyazi: "neon", muzik: "kisik" }],
+    ["son videoda ufak bir düzeltme yapacağım", { is: "cizmeden_duzelt", id: "g1" }, null],
+  ]) {
+    const b = kur({ kv, yanitlar: [yap(v), yap(v)] });
+    await b.yaz(soz);
+    assert.match(b.metinler() + JSON.stringify(b.kayit.tg), ekran, soz);
+    assert.deepEqual(b.json("cizmeden_taslak") ?? null, secilen && { id: "g1", ...secilen }, soz);
+    assert.equal(b.kuyruk().length, 0, soz);
+    assert.ok(b.zararsiz());
+    if (secilen?.ses) {
+      await b.yaz(soz);
+      assert.equal(b.json("cizmeden_taslak").ses, secilen.ses, "aynı söz ikinci kez seçimi kaldırmaz");
+    }
+  }
+  // Görüntü saklı değilse ya da hikâye de değişecekse eski yol sürer.
+  for (const [soz, v, alan] of [["son videonun altyazısı karaoke olsun", { altyazi: "karaoke" }, { altyazi: "karaoke" }], ["son videoyu kadın okusun", { deger: "kadin" }, { anlatici_cins: "kadin" }]]) {
+    const y = kur({ kv: kayit, yanitlar: [yap(yeniden(v))] });
+    await y.yaz(soz);
+    assert.equal(y.kuyruk().length, 1, soz);
+    for (const [a, x] of Object.entries(alan)) assert.equal(y.kuyruk()[0][a], x);
+  }
+  const h = kur({ kv, senaryo: paket(2), yanitlar: [yap(yeniden({ metin: "sonunda kedi eve dönsün", ses: "korku" }))] });
+  await h.yaz("son videonun hikâyesi değişsin, kedi eve dönsün, korku sesiyle okusun");
+  assert.equal(h.kuyruk().length, 1);
+  assert.ok(YAZIYLA_BASILAN.test("/cizmeden g1 ses kadin") && !YAZIYLA_BASILAN.test("/cizmeden g1 sirala"));
 });

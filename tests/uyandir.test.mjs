@@ -58,9 +58,10 @@ async function kos(cf, neden = "", betik = "uyandir") {
       return res.writeHead(typeof y === "number" ? y : y.success ? 200 : 401).end(JSON.stringify(y));
     }
     if (req.url === "/tatbikat_izleme") {
-      kaydet("https://bot/tatbikat_izleme", 401);
-      kaydet("https://bot/onarim/yama", 200); // onarıcının isteği kullanım sayılmaz
-      if (cf.kullaniliyor) kaydet("https://bot/", 200);
+      const adres = `http://${req.headers.host}`;
+      kaydet(`${adres}/tatbikat_izleme`, 401);
+      for (const ic of [`${adres}/onarim/yama`, "https://yazar/", "https://ortak/kuyruk"]) kaydet(ic, 200); // onarıcının ve botun kendi istekleri kullanım sayılmaz
+      if (cf.kullaniliyor) kaydet(`${adres}/`, 200);
       return res.writeHead(401).end();
     }
     const d = oku(), kod = d.canli ? d.surumler[d.canli] : 404;

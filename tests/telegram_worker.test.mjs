@@ -8,7 +8,7 @@ import { afterEach, test } from "node:test";
 import { nesneTaklit } from "./nesne_taklit.mjs";
 import { degistiren, podAcan, runpodTaklit } from "./runpod_taklit.mjs";
 import { GERCEK_NOTU, gercekOlay } from "../video/telegram/gercek.js";
-import { GRUPLAR, ornekResmi, tarzAdaylari, tarzAgirligi, TARZLAR, TURLER } from "../video/telegram/tarz.js";
+import { cizgiDunyasi, GRUPLAR, ornekResmi, tarzAdaylari, tarzAgirligi, TARZLAR, TURLER } from "../video/telegram/tarz.js";
 
 const { default: worker, SenaryoYazari, OrtakDeger } = await import(process.env.WORKER_JS || "../video/telegram/cloudflare_worker.js");
 const { ornekHikaye } = await import("../video/telegram/ornek.js");
@@ -2350,7 +2350,7 @@ test("Gerçekten Yaşanmış düğmesi beş olay listeler; seçilen olay kendi b
   await b.dokun("/uret_tarz yasanmis cizim");
   await b.dokun(dugmeler(b.son()).find((d) => d.callback_data.startsWith("/uret_sec ")).callback_data);
   const is = b.kuyruk()[1];
-  assert.ok(gercekOlay(is.konu) && TARZLAR[is.tarz].malzeme && is.sahne_promptlari.every((x) => x.includes(TARZLAR[is.tarz].gorsel.split(",")[0])));
+  assert.ok(gercekOlay(is.konu) && cizgiDunyasi(is.tarz) && is.sahne_promptlari.every((x) => x.includes(TARZLAR[is.tarz].gorsel.split(",")[0])));
   assert.ok(!b.kayit.groq.some((g) => g.messages.at(-1).content.includes(is.konu) && g.messages.at(-1).content.includes("dünyanın tek garip kuralını")));
 });
 

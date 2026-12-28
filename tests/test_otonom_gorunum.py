@@ -381,3 +381,14 @@ def test_oteki_kapaklar_cizilemezse_asil_kapak_durur(tmp_path, monkeypatch):
         raise subprocess.CalledProcessError(1, "ffmpeg")
     monkeypatch.setattr(k, "pano", bozuk)
     assert k.uret(v, "Kapıda Kim Var?", kapak, secenek=3) and Path(kapak).stat().st_size > 1000
+
+
+@pytest.mark.parametrize("ham, ekranda", [
+    ("Fenerin içinde ne vardı 😮, onu da anlat", "Fenerin içinde ne vardı, onu da anlat"),
+    ("😮 , sonra ne oldu?", "sonra ne oldu?"),
+    ("Sonunu anlat 🙏 !", "Sonunu anlat!"),
+    ("Pilin %50 si bitti 😂", "Pilin %50 si bitti"),
+    ("😮😮", ""),
+])
+def test_silinen_emoji_yorumda_bosluk_birakmaz(ham, ekranda):
+    assert a.yorum_yaz(ham) == ekranda

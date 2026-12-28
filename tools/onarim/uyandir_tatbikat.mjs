@@ -52,11 +52,12 @@ async function sessizlikBekle() {
     kalan = olaylar.pop();
     for (const olay of olaylar) {
       const { request, response } = olayOku(olay);
-      const yol = request && new URL(request.url).pathname;
+      const { host, pathname: yol } = new URL(request?.url || "yok:");
+      if (host !== new URL(ADRES).host) continue; // botun kendi nesnelerine yazdığı istek (https://yazar/, https://ortak/) 15 dakikada bir gelir
       if (yol === "/tatbikat_izleme") {
         yoklama = Date.now();
         sessizlikBasi ||= yoklama;
-      } else if (yol && !yol.startsWith("/onarim/") && response?.status !== 401) sessizlikBasi = Date.now();
+      } else if (!yol.startsWith("/onarim/") && response?.status !== 401) sessizlikBasi = Date.now();
     }
   });
   for (;;) {
