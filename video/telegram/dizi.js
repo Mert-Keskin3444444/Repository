@@ -5,12 +5,12 @@
  * kahraman görselini saklayıp sonraki bölümleri ona bakarak çizer (video/otonom_uretim.py dizi_gorseli).
  * Yer, vakit ve öteki kişiler film setindeki devamlılık defteri gibi tutulur: her bölüm nerede, hangi ışıkta ve hangi anda
  * bittiğini devreder, sıradaki bölüm ne kadar sonra ve nerede geçtiğini baştan söyler.
- * Kuyruktaki iş kendi kendine yeter: is.dizi = { id, ad, bolum, karakter, anlatici, onceki, gecis }. Pod açılmaz, yayın yapılmaz.
+ * Kuyruktaki iş kendi kendine yeter: is.dizi = { id, ad, bolum, karakter, anlatici, okur, onceki, gecis }. Pod açılmaz, yayın yapılmaz.
  * Konuşmalı dizinin (konusma.js) kaydında konusma, tur ve kişilerin sesleri (sesler) de durur.
  */
-import { diziKalibi, konusmali, konusurMu, sesDefteri, sesleriSabitle, sozMetni } from "./konusma.js";
+import { diziKalibi, konusmali, konusurMu, okuruSabitle, sesDefteri, sesleriSabitle, sozMetni } from "./konusma.js";
 
-const KAYIT = "diziler"; // [{ id, ad, tarz, karakter, anlatici, bolumler: [{ no, id, baslik, ozet, son, dunya, kisiler, esyalar, ts }] }]
+const KAYIT = "diziler"; // [{ id, ad, tarz, karakter, anlatici, okur, bolumler: [{ no, id, baslik, ozet, son, dunya, kisiler, esyalar, ts }] }]
 const EN_COK_DIZI = 40;
 const EN_COK_BOLUM = 60;
 const EN_AZ_SURE = 10; // tek sahnelik videoda kahraman görseli çizilmez
@@ -97,7 +97,8 @@ export function kisileriSabitle(is, taninan = []) {
 const taninanlar = (bolumler) => ({ kisiler: tekler(bolumler.flatMap((b) => b.kisiler || [])), esyalar: tekler(bolumler.flatMap((b) => b.esyalar || [])) });
 
 /** Senaryosu yazılmış işi dizinin bölümü yapar. */
-export function diziUygula(is, d) {
+export function diziUygula(yazilan, d) {
+  const { is, okur } = okuruSabitle(yazilan, d);
   const ek = ` | Bölüm ${d.bolum}`;
   const karakter = d.karakter || is.karakter || "";
   const anlatici = d.anlatici || is.anlatici || "";
@@ -107,7 +108,7 @@ export function diziUygula(is, d) {
     anlatici,
     baslik: `${kisa(is.baslik.replace(/ \| Bölüm \d+$/, ""), 95 - ek.length)}${ek}`,
     aciklama: `${is.aciklama}\n\n"${d.ad}" dizisi, ${d.bolum}. bölüm.`,
-    dizi: { id: d.id, ad: d.ad, bolum: d.bolum, karakter, anlatici, ...(d.onceki ? { onceki: d.onceki } : {}), ...(d.gecis ? { gecis: d.gecis } : {}) },
+    dizi: { id: d.id, ad: d.ad, bolum: d.bolum, karakter, anlatici, ...okur, ...(d.onceki ? { onceki: d.onceki } : {}), ...(d.gecis ? { gecis: d.gecis } : {}) },
   };
 }
 
@@ -128,7 +129,7 @@ export async function diziyeIsle(o, is, guncel = []) {
   const d = liste.find((x) => x.id === is.dizi?.id);
   if (!d) return;
   d.bolumler = [...d.bolumler.filter((b) => b.no < is.dizi.bolum).map((b) => guncel.find((x) => x.id === b.id) || b), bolumKaydi(is)].slice(-EN_COK_BOLUM);
-  Object.assign(d, { karakter: is.dizi.karakter, anlatici: is.dizi.anlatici, tarz: is.tarz, ...(is.konusanlar ? { sesler: sesDefteri(is.konusanlar, d.sesler) } : {}) });
+  Object.assign(d, { karakter: is.dizi.karakter, anlatici: is.dizi.anlatici, okur: is.dizi.okur, tarz: is.tarz, ...(is.konusanlar ? { sesler: sesDefteri(is.konusanlar, d.sesler) } : {}) });
   await dizileriYaz(o, liste);
 }
 
@@ -139,7 +140,7 @@ export async function diziyiYenile(o, is) {
   const i = d ? d.bolumler.findIndex((b) => b.id === is.id) : -1;
   if (i < 0) return;
   d.bolumler[i] = bolumKaydi(is);
-  if (d.bolumler.length === 1 && is.dizi.bolum === 1) Object.assign(d, { karakter: is.dizi.karakter, anlatici: is.dizi.anlatici, tarz: is.tarz, ...(is.konusanlar ? { sesler: sesDefteri(is.konusanlar) } : {}) });
+  if (d.bolumler.length === 1 && is.dizi.bolum === 1) Object.assign(d, { karakter: is.dizi.karakter, anlatici: is.dizi.anlatici, okur: is.dizi.okur, tarz: is.tarz, ...(is.konusanlar ? { sesler: sesDefteri(is.konusanlar) } : {}) });
   await dizileriYaz(o, liste);
 }
 
@@ -240,7 +241,7 @@ async function bolumYaz(o, d, konu, butce = OMUR_MS) {
   d.tarz ||= plan?.tarz || "";
   await de(o, `⏳ "${d.ad}" ${no}. bölümün senaryosu yazılıyor...\n🎬 ${fikir}${env.YAZIM_NOTU || ""}`);
   const sure = Math.max(EN_AZ_SURE, kayitli.sure);
-  const bolum = { id: d.id, ad: d.ad, bolum: no, karakter: d.karakter, anlatici: d.anlatici, onceki, gecis: plan?.gecis || "", ...taninanlar(d.bolumler), sesler: d.sesler };
+  const bolum = { id: d.id, ad: d.ad, bolum: no, karakter: d.karakter, anlatici: d.anlatici, okur: d.okur, onceki, gecis: plan?.gecis || "", ...taninanlar(d.bolumler), sesler: d.sesler };
   // Kahramanı sabitlemek için tarz da belli olmalı (uretimPaketi).
   const tarz = d.tarz || (d.karakter ? "sinematik" : "");
   // ton: cümle uzunluğu, bölümü okuyacak sesin hızına göre yazılır
@@ -286,7 +287,7 @@ async function devamYaz(o, is) {
   const karakter = is.dizi?.karakter || is.karakter || String(is.sahne_promptlari?.[0] || "").split(/\.\s/)[0].trim();
   const tarz = Object.hasOwn(o.a.TARZLAR, is.tarz) ? is.tarz : Object.keys(o.a.TARZLAR).find((k) => o.a.TARZLAR[k].ad === is.tarz) || "";
   const ilk = { no: is.dizi?.bolum || 1, id: is.id, baslik: is.baslik || kisa(is.konu, 90), ...bolumNotu(is, karakter), ts: Date.now() };
-  return bolumYaz(o, yeniDizi({ ...(is.dizi ? { id: is.dizi.id, ad: is.dizi.ad } : {}), tarz, karakter, anlatici: is.anlatici || "", ...(is.foto ? { foto: is.foto } : {}), bolumler: [ilk] }), "");
+  return bolumYaz(o, yeniDizi({ ...(is.dizi ? { id: is.dizi.id, ad: is.dizi.ad } : {}), tarz, karakter, anlatici: is.anlatici || "", ...okuruSabitle(is, {}).okur, ...(is.foto ? { foto: is.foto } : {}), bolumler: [ilk] }), "");
 }
 
 // ───────── Ekranlar ─────────
