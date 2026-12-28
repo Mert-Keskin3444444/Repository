@@ -767,11 +767,13 @@ def test_paylasilan_adres_bicime_uyar(monkeypatch, tmp_path, dikey, adres):
     assert y.youtube_yayinla(str(tmp_path / "v.mp4"), y.is_metinleri(YENI), dikey, False)["url"] == adres
 
 
-def test_pod_acikken_yenilenen_youtube_oturumu_kuyrukla_gelir(monkeypatch):
+def test_pod_acikken_yenilenen_youtube_oturumu_ve_okunus_defteri_kuyrukla_gelir(monkeypatch):
     monkeypatch.setenv("YOUTUBE_REFRESH_TOKEN", "eski")
-    yanitlar = iter([{"ok": True, "queue": []}, {"ok": True, "queue": [], "yt_jeton": "yeni"}])
+    monkeypatch.setenv("MERT_OKUNUS", "")
+    yanitlar = iter([{"ok": True, "queue": []}, {"ok": True, "queue": [], "yt_jeton": "yeni", "okunus": [["York", "Yörk"]]}])
     monkeypatch.setattr(d, "_http_json", lambda *a, **k: next(yanitlar))
     d.fetch_queue()
     assert os.environ["YOUTUBE_REFRESH_TOKEN"] == "eski"
     d.fetch_queue()
     assert os.environ["YOUTUBE_REFRESH_TOKEN"] == "yeni"
+    assert json.loads(os.environ["MERT_OKUNUS"]) == [["York", "Yörk"]]          # sesi okuyan ve altyazıyı hizalayan adımlar bunu bilir

@@ -74,6 +74,7 @@ def fetch_queue() -> dict:
     veri = _http_json(f"{WORKER_BASE}/kuyruk_api", headers={"x-mert-key": RUNPOD_API_KEY}, timeout=60)
     if veri.get("yt_jeton"):        # Mert YouTube'u pod açıkken yeniden bağladı: yükleme yeni oturumla yapılır
         os.environ["YOUTUBE_REFRESH_TOKEN"] = str(veri["yt_jeton"])
+    os.environ["MERT_OKUNUS"] = json.dumps(veri.get("okunus") or [])        # okuyan ve altyazıyı hizalayan adımlar bunu bilir (runpod/tts.py)
     return veri
 
 

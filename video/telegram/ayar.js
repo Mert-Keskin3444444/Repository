@@ -134,7 +134,7 @@ export async function secenekEkrani(o, alan, secili, komut, geri, ust = "", ek =
 function alanEkrani(o, ayar, alan, not = "") {
   const k = VIDEO_AYAR[alan].ust || alan;
   const cins = Object.entries(VIDEO_AYAR.cins.degerler).map(([d, x]) => dugme(`${d === ayar.cins ? "✅ " : ""}${x.ad}`, `/video_ayar cins ${d}`));
-  const ek = k === "anlatici" ? [cins, [sesDugmesi(ayar)]] : [];
+  const ek = k === "anlatici" ? [cins, [sesDugmesi(ayar), dugme("🗣 Okunuş Defteri", "/telaffuz")]] : [];
   return secenekEkrani(o, k, ayar[k], `/video_ayar ${k}`, dugme("⬅ Video Ayarları", "/video_ayar"), not, ek);
 }
 

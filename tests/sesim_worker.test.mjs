@@ -202,6 +202,26 @@ test("tek ses saklanan günlerden kalan kayıt ve kuyruktaki işi çalışmayı 
   assert.deepEqual([(await b.podIstegi("")).status, kayitlar(b).length], [404, 2]);
 });
 
+test("okunuş defteri: yazılan kelime pod her sorduğunda gider, yenisi eskisinin yerine geçer, silinince gider", async () => {
+  const b = kur();
+  assert.deepEqual((await b.kuyruk()).okunus, []);
+  await b.dokun("/video_ayar anlatici");
+  await b.bas("Okunuş Defteri");
+  await b.bas("Okunuş Ekle");
+  const istem = { reply_to_message: { text: b.son().text } };
+  await b.mesaj({ text: "Shakespeare = Şekspir\nNew  York → Nüv York\n<b>x</b> yanlış satır\nAI = 5", ...istem });
+  assert.match(b.son().text, /2 okunuş kaydedildi[\s\S]*Shakespeare → <b>Şekspir/);
+  await b.mesaj({ text: "SHAKESPEARE = Şeyksipir", ...istem });
+  assert.deepEqual((await b.kuyruk()).okunus, [["New York", "Nüv York"], ["SHAKESPEARE", "Şeyksipir"]]);
+  await b.mesaj({ text: "Merhaba", ...istem });
+  assert.match(b.son().text, /anlayamadım, kaydetmedim/);
+  await b.bas("New York");
+  assert.deepEqual((await b.kuyruk()).okunus, [["SHAKESPEARE", "Şeyksipir"]]);
+  await b.mesaj({ text: Array.from({ length: 40 }, (_, i) => `kelime${i} = okunuş`).join("\n"), ...istem });
+  assert.equal((await b.kuyruk()).okunus.length, 30);
+  assert.ok(b.dugmeler().every((d) => Buffer.byteLength(d.callback_data) <= 64) && !b.dugmeler().some((d) => /Ekle/.test(d.text)));
+});
+
 test("söz benzerliği sıraya bakar", () => {
   assert.equal(sozTutuyor(METIN, METIN.toLocaleUpperCase("tr")), 1);
   assert.ok(sozTutuyor(METIN, `${METIN} ${METIN}`) < 0.6);
