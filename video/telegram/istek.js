@@ -21,23 +21,24 @@ const cozIstegi = (metin, baglam) =>
   "- Kendini düzelttiyse (\"yok öyle değil\", \"dur\", \"olmasın\") yalnız en son söylediği geçerlidir; vazgeçtiği şey hiçbir alanda geçmez.\n" +
   "- Bota söylediği sözler, selam, geçen videodan yakınma ve süre, kalite, yön, altyazı, müzik, kuyruk, pod sözleri iş emrine girmez.\n" +
   "- Söylemediğini ekleme, tahmin etme, süsleme: o konuda bir şey demediyse alan boş kalır (\"\" ya da []).\n" +
+  "- \"O\", \"ikisi\", \"sarılıyorlar\" gibi sözlerin kimi anlattığını yanındaki cümlelerden çöz, adını yaz (\"ikisi oturuyor, çocuk uzaktan bakıyor\" dediyse oturanlardan biri çocuk değildir).\n" +
   "- Düzgün, tam cümleli Türkçe yaz; özel adlar ve sayılar aynen kalır.\n" +
   "JSON alanları, bu sırayla:\n" +
   '"kisiler": hikâyedeki kişiler ya da hayvanlar, en önemlisi başta, en çok 3 (dizi): {"ad": kısa adı, birinin yakınıysa bağıyla ("saatçi Hasan Usta", "köpeğin asker sahibi"), "gorunus": söylediği yaş, saç, giysi, eşya; söylemediyse ""}\n' +
   '"yer": söylediği yer, mevsim, vakit ve hava, tek cümle; söylemediyse ""\n' +
-  '"olaylar": anlattığı olaylar, anlattığı sırayla (dizi); her öğe ekranda görülen tek an, en çok 18 kelimelik tam cümle, kimin yaptığı yazılı. Sahne sahne yazdıysa her sahne bir öğedir. Bakmak, düşünmek gibi küçük işler ayrı öğe olmaz, yanındaki olaya katılır. Yalnız bir fikir verdiyse, sırayla olay anlatmadıysa []\n' +
+  '"olaylar": anlattığı olaylar, anlattığı sırayla (dizi); her öğe ekranda görülen tek an, en çok 18 kelimelik tam cümle, kimin yaptığı yazılı. Sahne sahne yazdıysa her sahne bir öğedir. Bakmak, düşünmek gibi küçük işler ayrı öğe olmaz, yanındaki olaya katılır. İzleyicinin sonda anlayacağını söylediği bilgi olaylarda geçmez, yalnız görünen kısmı yazılır ("mektubu görünce elleri titrer"); bilginin kendisi son alanına girer. Yalnız bir fikir verdiyse, sırayla olay anlatmadıysa []\n' +
   '"son": hikâyenin nasıl bittiği ve izleyicinin sonda ne öğreneceği, söylediyse tek cümle; söylemediyse ""\n' +
   '"ayrinti": mutlaka görünmesini istediği somut eşya ya da özellik, en çok 6 (dizi): {"ne": Türkçesi ("kapağı ezik gümüş cep saati"), "en": İngilizcesi, 1-4 kelime, son kelimesi eşyanın adı ("dented silver pocket watch")}; kişilerin giysisi kisiler alanında kalır\n' +
-  '"sozler": videoda aynen söylenmesini istediği sözler, harfi harfine (dizi)\n' +
+  '"sozler": yalnız "aynen", "bu lafı koy", "şöyle desin" diye istediği ya da tırnak içinde yazdığı sözler, harfi harfine (dizi); olayı anlatırken geçen konuşma ("diyor ki ...") buraya değil olaylara girer\n' +
   '"istemez": olmasını istemediği şeyler (dizi)\n' +
   '"duygu": istediği duygu ve anlatım ("duygulu, masal gibi"); söylemediyse ""\n' +
   '"gorunum": istediği görüntü tarzı ve kamera, İngilizce, en çok 10 kelime ("black-and-white old film look, slow aerial shot"); söylemediyse ""\n' +
-  '"baslik": başlık ya da kapak yazısı için istediği; söylemediyse ""\n' +
+  '"baslik": başlık ya da kapak yazısı için ne istediği, cümleyle ("içinde deniz geçsin"); söylemediyse ""\n' +
   '"ozet": bütün bunların özü, 15-45 kelime: kim, nerede, ne istiyor, ne oluyor ve söylediyse nasıl bitiyor.';
 
 // Süre, yön, kalite, altyazı ve müzik işin kendi ayarıdır; hikâyeye karışırsa görüntüye "4k" diye yazılıyordu.
 const AYAR_SOZU = /altyaz[ıi]|müzik|kalite|çözünürlük|saniye|(?<!\p{L})(?:yatay|dikey)(?!\p{L})/iu;
-const AYAR_INGILIZCE = /\b(?:horizontal|vertical|landscape format|portrait format|widescreen|[248]k|\d{3,4}p\d*|\d+ ?fps|16:9|9:16)\b[\s,]*/gi;
+const AYAR_INGILIZCE = /\b(?:horizontal|vertical|widescreen|subtitles?|captions?|music|short video|[248]k|\d{3,4}p\d*|\d+ ?fps|16:9|9:16)\b/i;
 /** Yapay zekânın yanıtını temizler; işe yaramıyorsa null. */
 export function emirDogrula(p) {
   const ozet = dolu(p?.ozet, 500);
@@ -46,7 +47,7 @@ export function emirDogrula(p) {
   // İngilizce adı olmayan ayrıntı yine istenir, yalnız görüntüde aranmaz.
   const ayrinti = (Array.isArray(p.ayrinti) ? p.ayrinti : []).map((x) => ({ ne: dolu(x?.ne ?? x, 100), en: /^[a-z][a-z' -]{2,60}$/i.test(satir(x?.en)) ? satir(x.en).toLowerCase() : "" })).filter((x) => x.ne).slice(0, 6);
   return {
-    ozet, kisiler, ayrinti, yer: dolu(p.yer, 250), son: dolu(p.son, 250), duygu: dolu(p.duygu, 120), gorunum: dolu(p.gorunum, 120).replace(AYAR_INGILIZCE, "").replace(/[\s,]+$/, ""), baslik: dolu(p.baslik, 120),
+    ozet, kisiler, ayrinti, yer: dolu(p.yer, 250), son: dolu(p.son, 250), duygu: dolu(p.duygu, 120), gorunum: dolu(p.gorunum, 120).replace(/\.$/, "").split(/,\s*/).filter((x) => !AYAR_INGILIZCE.test(x)).join(", "), baslik: dolu(p.baslik, 120),
     olaylar: satirlar(p.olaylar, OLAY_ENCOK, 220), sozler: satirlar(p.sozler, 4, 160), istemez: satirlar(p.istemez, 8, 100).filter((x) => !AYAR_SOZU.test(x)).slice(0, 6),
   };
 }
