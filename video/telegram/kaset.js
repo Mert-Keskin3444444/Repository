@@ -84,6 +84,7 @@ export function kaydet(env, tur, veri = null) {
         yazilan.add(ad);
         return kv.delete(ad);
       },
+      list: (ek) => kv.list(ek), // adları kasete girmez; ardından okunan kayıtlar girer
     },
     ...(env.AI && {
       AI: {
@@ -157,11 +158,15 @@ async function defterle(env, hata) {
 
 // Mert'in sohbete yapıştırdığı, henüz env'de olmayan anahtarlar: Groq, RunPod, GitHub, Google, Hugging Face, Telegram ve Google dönüş adresi.
 const ANAHTAR_BICIMI = /\b(?:gsk_|rpa_|rps_|github_pat_|gh[pousr]_|hf_|sk-|AIza|ya29\.|GOCSPX-|1\/\/0)[\w-]{8,}|\b\d{8,10}:[\w-]{30,}|(?<=[?&]code=)[^&\s"\\]+/g;
-/** Botun kendi anahtarları kasette hiç geçmesin. */
+// Ön eki olmayan anahtar (Buffer gibi): sohbete yazılmış, içinde rakam olan boşluksuz uzun söz.
+const yapistirilan = (veri) => String(veri?.message?.text || "").match(/(?<!\S)(?=\S*\d)(?!https?:)[\w.~+/=-]{20,}(?!\S)/g) || [];
+/** Botun kendi anahtarları ve sohbete yapıştırılanlar kasette hiç geçmesin. */
 const gizle = (env, metin) =>
   Object.entries(env)
     .filter(([ad, d]) => typeof d === "string" && d.length >= 8 && !/^\d+$/.test(d) && !["YAZIM_NOTU", "SURUM"].includes(ad))
-    .reduce((m, [, d]) => m.replaceAll(JSON.stringify(d).slice(1, -1), "GIZLI"), metin)
+    .map(([, d]) => d)
+    .concat(yapistirilan(env.KASET.veri))
+    .reduce((m, d) => m.replaceAll(JSON.stringify(d).slice(1, -1), "GIZLI"), metin)
     .replace(ANAHTAR_BICIMI, "GIZLI");
 
 async function kasetSakla(env, kayit, hata) {

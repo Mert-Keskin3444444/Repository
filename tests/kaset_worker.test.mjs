@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { createHash, createHmac } from "node:crypto";
 import { test } from "node:test";
-import { kodHatasi } from "../video/telegram/kaset.js";
+import { kaydet, kodHatasi } from "../video/telegram/kaset.js";
 import { GELISTIR_ISTEMI } from "../video/telegram/onarim.js";
 
 const { default: worker } = await import("../video/telegram/cloudflare_worker.js");
@@ -109,8 +109,8 @@ test("anahtarlar ve oturum yanıtı kasete girmez", async () => {
 });
 
 test("Mert'in sohbete yapıştırdığı yeni anahtar ve podun ortamı kasete girmez", async () => {
-  const anahtarlar = ["gsk_YENI1234567890abcdef", "rpa_YENI1234567890ABCDEF", "github_pat_YENI1234567890_abc", "ghp_YENI1234567890abcdef", "1//0YENIyenile-anahtari_12", "4/0YENIkod-abc_123"];
-  for (const metin of [...anahtarlar.slice(0, 5).map((a) => `/kuyruk ${a}`), `/kuyruk https://localhost/?state=x&code=${anahtarlar[5]}&scope=y`]) {
+  const anahtarlar = ["gsk_YENI1234567890abcdef", "rpa_YENI1234567890ABCDEF", "github_pat_YENI1234567890_abc", "ghp_YENI1234567890abcdef", "1//0YENIyenile-anahtari_12", "Zx9YENIonEkiOlmayan_0123456789", "4/0YENIkod-abc_123"];
+  for (const metin of [...anahtarlar.slice(0, 6).map((a) => `/kuyruk ${a}`), `/kuyruk https://localhost/?state=x&code=${anahtarlar[6]}&scope=y`]) {
     const b = kur(bozuk, (url) => (url.includes("runpod.io") && url.endsWith("/pods") ? { pods: [{ id: "p1", name: "mert-engine", status: "EXITED", env: { GROQ_API_KEY: "POD-ICINDEKI-ANAHTAR" } }] } : null));
     await b.yaz(metin);
     const kaset = b.kaset();
@@ -119,6 +119,11 @@ test("Mert'in sohbete yapıştırdığı yeni anahtar ve podun ortamı kasete gi
     assert.match(kaset, /mert-engine/);
     for (const a of [...anahtarlar, "POD-ICINDEKI-ANAHTAR"]) assert.ok(!kaset.includes(a), a);
   }
+});
+
+test("kasetli ortamda kayıt adları listelenebilir", async () => {
+  const kv = { get: async () => null, list: async ({ prefix }) => ({ keys: [{ name: `${prefix}1` }] }) };
+  assert.deepEqual(await kaydet({ TELEGRAM_BOT_TOKEN: BOT, CHAT_MEMORY: kv }, "mesaj").CHAT_MEMORY.list({ prefix: "a:" }), { keys: [{ name: "a:1" }] });
 });
 
 test("Telegram'ın reddettiği ekran biçimsiz gider ve deftere yazılır", async () => {

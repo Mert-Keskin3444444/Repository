@@ -48,7 +48,7 @@ async function ekranDene(env, isle, ekran) {
     KASET_DENE: true, // hata kaydı açıkken: Mert'in her dokunuşu o yoldan geçer
     YAZAR: undefined,
     AI: undefined,
-    CHAT_MEMORY: { get: (ad, tur) => kv.get(ad, tur), put: async () => {}, delete: async () => {} },
+    CHAT_MEMORY: { get: (ad, tur) => kv.get(ad, tur), list: (ek) => kv.list(ek), put: async () => {}, delete: async () => {} },
     TELEGRAM_BOT_TOKEN: async (metod, veri) => {
       if (veri?.text) mesajlar.push(veri);
       return { ok: true, result: { message_id: 1 } };
@@ -60,7 +60,7 @@ async function ekranDene(env, isle, ekran) {
   if (!mesajlar.length) return "ekran hiç mesaj göndermedi";
   // Dış bağlantı kopukluğu sürümün kusuru değildir: eski sürüme dönmek onu düzeltmez.
   const hata = mesajlar.map((m) => String(m.text)).find((t) => /^Hata:/.test(t) && !/bağlantı kurulamadı/.test(t));
-  return hata ? hata.slice(0, 200) : mesajlar.map(ekranKusuru).find(Boolean) || "";
+  return hata ? hata.split("\n")[0].slice(0, 200) : mesajlar.map(ekranKusuru).find(Boolean) || "";
 }
 
 // ───────── Onarıcının uçları ─────────
@@ -106,8 +106,8 @@ async function yamaYazdir(env, { mesajlar, yargic }) {
 const SONUC_YAZISI = {
   onarildi: (k) =>
     k.ad === "istek"
-      ? `✅ <b>İstediğin değişiklik yayında</b>\n${e(k.yer)}\n\n${e(k.not || "")}`
-      : `✅ <b>Bir hatamı kendim onardım</b>\n${e(k.yer)} artık çalışıyor. Hatayı yeniden kurup denedim, bütün testler geçti, yeni sürüm yayında.`,
+      ? `✅ <b>${k.kendi ? "Kendimi geliştirdim" : "İstediğin değişiklik yayında"}</b>\n${e(k.yer)}\n\n${e(k.not || "")}`
+      : `✅ <b>Bir hatamı kendim onardım</b>\n${e(k.yer)} artık çalışıyor. ${e(k.not || "")}\nDenedim, bütün testler geçti, yeni sürüm yayında.`,
   birakildi: (k) =>
     k.ad === "istek"
       ? `⚠️ <b>İstediğin değişikliği yapamadım</b>\n${e(k.yer)}\n\n${e(k.not || "")}\nBot eski hâliyle çalışıyor.`
@@ -128,7 +128,7 @@ async function sonucUcu(env, { imza, durum, not = "", commit = "", yeni }, tgCal
     await tgCall(env.TELEGRAM_BOT_TOKEN, "sendMessage", { chat_id: env.TELEGRAM_USER_ID, text: `⚠️ <b>Geri alamadım</b>\n${e(k.yer)}\n${e(kisa(not, 300))}`, parse_mode: "HTML" });
     return { ok: true };
   }
-  Object.assign(k, { durum, not: kisa(not, 300), degisti: Date.now(), ...(commit ? { commit } : {}), ...(durum === "deneniyor" ? { tur: (k.tur || 0) + 1 } : {}) });
+  Object.assign(k, { durum, not: kisa(not, 300), degisti: Date.now(), ...(commit ? { commit } : {}), tur: (k.tur || 0) + ({ deneniyor: 1, yeni: -1 }[durum] || 0) }); // yapay zekâ yanıt vermediyse deneme sayılmaz
   await kv.put(DEFTER, JSON.stringify(defter.slice(-DEFTER_BOYU)));
   if (durum === "geri_alindi") await kv.delete("onarim_geri");
   // Kendi aradığı işte başarısız deneme Mert'i ilgilendirmez.
