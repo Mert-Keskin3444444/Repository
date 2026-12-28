@@ -135,6 +135,8 @@ _GORUNUM = re.compile(rf"((?:an?|his|her|one)\s+)?(?:(?:single|lone)\s+)?((?:(?!
 # "salt-and-pepper hair cropped short": "hair"dan sonra söz gelince saç hiç sorulmuyordu, bir sahnede omuza inen saç geçti (3fx2t8g5). Kesimi soran cümle
 # altı sağlam kareye 0,84-0,97, o kareye 0,01 verdi; yalnız rengi soran 0,84. Yakın planda görünmeyen uç ("falling to her waist") sorulmaz.
 _SAC_UCU = re.compile(r"\b(hair|curls|beard)\s+(?:falling|flowing|reaching|hanging|cascading|spilling|tumbling|slicked|combed|swept|brushed|parted|(?:cropped|cut|trimmed)(?!\s+(?:very\s+)?(?:short|close)\b))\b[^,;.]*", re.I)
+# "Slicked black hair" sorusu geriye taranmış siyah saçlı üç kareye 0,18-0,44 verdi, yalnız "black hair" 0,57-0,71: tarayış sorulmaz
+_TARANMIS = re.compile(r"\b(?:neatly\s+|carefully\s+)?(?:slicked|combed|swept|brushed|side-parted|parted)(?:-(?:back|over|down|aside))?,?\s+(?=(?:[\w-]+,?\s+){0,3}(?:hair|curls)\b)", re.I)
 # Giysi sorusunda yalnız rengi ve adı kalır
 _RENK = (r"red|crimson|scarlet|burgundy|maroon|ruby|pink|coral|salmon|orange|amber|rust|yellow|mustard|ochre|gold|golden|green|olive|emerald|teal|turquoise|cyan|aqua|blue|"
          r"navy|cobalt|sapphire|azure|indigo|purple|violet|lavender|magenta|brown|tan|beige|khaki|cream|ivory|white|black|gr[ae]y|silver|charcoal|copper|bronze|brass")
@@ -142,7 +144,7 @@ _RENKLI = re.compile(rf"(?:dark|light|bright|pale|deep|striped|checkered|plaid|t
 KIL, GIYSILI = "Does the {} have {}?", "Is the {} wearing {}?"
 KAYMA = ("Are the feet of the {} visible in this image?", "Is this image split into two or more separate pictures side by side?")
 ESIK = {"eylem": 0.45, "kisi": 0.60, "kol": 0.25, "goz": 0.50, "el": 0.5, "ayak": 0.5, "kayma": 0.50, "tur": 0.50, "tek": 0.60, "ikiz": 0.35, "sizma": 0.50, "nesne": 0.55, "cift": 0.20, "bos": 0.50, "ters": 0.50, "iki": 0.35,
-        "gorunum": 0.40, "yas": 0.60, "orta": 0.25}
+        "gorunum": 0.40, "yas": 0.60, "orta": 0.25, "bas": 0.80}
 # Boşta duran ayakkabı ayak sayılır: "steps over a pair of old shoes", "muddy boots by the door". Giyilen ayakkabıda sayım yapılır.
 _AYAKKABI = r"(?:shoe|boot|sandal|slipper|sneaker|skate)s?"
 _BOS_AYAKKABI = re.compile(
@@ -500,6 +502,8 @@ def _gorunum_sorulari(tarif: str, kim: str, ozel: str = "", arkadan: bool = Fals
     if k.COGUL.match(tarif) or _GORUNMEZ.search(ozel):
         return []
     g, insan, hayvan = _gorunum(tarif), _insan(tarif), _tur(tarif)
+    if "sac" in g:
+        g["sac"] = _TARANMIS.sub("", g["sac"])
     if arkadan:
         g = {tur: x for tur, x in g.items() if tur in ("sac", "ust")}
     if genis:       # geniş planda kahraman küçüktür: sakal, saç ve gözlük seçilmez
@@ -543,6 +547,17 @@ def _yas_sorulari(kahraman: str) -> list[tuple[str, str | int, bool]]:
         cocuk = ad & {"boy", "girl", "child", "kid", "toddler"}
         genc, yasli = bool(ad & {"teen", "teenage", "teenaged", "teenager"} or "young" in ad and not cocuk), bool(ad & {"old", "elderly"} and not cocuk)
     return [("yas", YAS.format("younger than 35" if genc else "older than 50"), True)] if genc != yasli else []
+
+
+# Portre bütün yana dönük sahnelere referanstır: sihirbazın başındaki tüyler yakın plana da geçti (28 Aralık). Tüylü üç portre 0,93'ten, kafasının arkasından
+# kara bir uç çıkan 0,41 evet aldı, temiz yedi portre en çok 0,01.
+PORTRE_BASI = "Does this person have feathers, fur or horns on the head?"
+
+
+def yan_portre_sorulari(bas: str) -> list[tuple[str, str | int, bool]]:
+    """Yana dönük sahnelerin portresine ana görselin sorularından başka sorulan."""
+    tarif = _tarifi(bas)
+    return [("bas", PORTRE_BASI, False)] if _insan(tarif) == 1 and not re.search(r"\b(?:feather\w*|plume\w*|fur(?:ry)?|horn(?:s|ed)?|antlers?|headdress|masked|mask|costume|ears)\b", tarif, re.I) else []
 
 
 def ana_sorulari(bas: str) -> list[tuple[str, str | int, bool]]:
@@ -862,7 +877,7 @@ def onarim_metni(bas: str, soru: tuple[str, str | int, bool], ikinci: str = "") 
         return (f"The {kim} in {_ART.sub('the ', biz)} has bare hands with natural skin. Change only {o} hands: take the {esya} off {'her' if o == 'her' else 'him'}. "
                 f"The {_cinsi(ikinci)} in {_ART.sub('the ', onun)} keeps {onun_} {esya}. Keep everything else exactly the same: the same faces, the same clothes, "
                 "the same poses, the same objects, the same background and the same light.")
-    elif tur in ("tur", "tek", "ikiz", "nesne", "cift", "yas", "orta", "iki", "ters"):
+    elif tur in ("tur", "tek", "ikiz", "nesne", "cift", "yas", "orta", "iki", "ters", "bas"):
         # Düzeltilen kedi kanatsız, iki ayaklı bir kertenkele oldu; iki tüyden birini sildiren cümleler üç denemede ikisini de sildi; "remove the
         # other eagle" kahramanı silip kadrajın köşesindeki kanadı bıraktı, ikinci ejderhayla birlikte kahramanın tüyü de gitti
         return ""

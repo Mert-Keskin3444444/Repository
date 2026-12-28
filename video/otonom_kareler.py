@@ -331,29 +331,29 @@ def tek_an(metin: str) -> str:
 
 
 KIMLIK = ("Candid frame from the middle of a take of the same film, from a clearly different camera position and angle than the "
-          f"reference image. {DOGAL} Exactly the same character: same face, age, body, clothes, hair, fur or feathers. {ANATOMI} Same "
+          f"reference image. {DOGAL} Exactly the same character: same face, age, body, clothes and hair. {ANATOMI} Same "
           "objects, location, weather, time of day, light direction and color palette. Every object exists only once in the image.")
 
 # Metin sınırı aşılınca KIMLIK'in yerine: kahraman ve mekân cümlelerine yer açar. Aynı tohumla yedi karede sonuç aynı kaldı.
 KISA_KIMLIK = ("Candid frame from the middle of a take of the same film as the reference image, from a clearly different camera position "
                "and angle. The character is caught unposed in mid-action, weight shifting, gaze on what is happening. Exactly the same "
-               "character: same face, age, body, clothes, hair, fur or feathers, with an anatomically correct body. Same place, weather, "
+               "character: same face, age, body, clothes and hair, with an anatomically correct body. Same place, weather, "
                "time of day, light and colors. Every object exists only once.")
 
 # Dizinin yeni bölümü: yalnız kahraman taşınır, mekân ve ışık yeni metinden gelir (KIMLIK eski mekânı da taşırdı).
 DIZI_KIMLIK = ("New episode of the same film series, set in a completely new location. Exactly the same character as in the reference "
-               "image: same face, age, body proportions, clothes, hair, fur or feathers, with the same colors and materials. Only the "
+               "image: same face, age, body proportions, clothes and hair, with the same colors and materials. Only the "
                "character comes from the reference image; the location, objects, weather, light and background are new, as described here.")
 
 # Aynı filmde başka yerde geçen sahne. KIMLIK burada işe yaramıyor: "fenerin lamba odasında" diyen sahne, dünya tarifi ve
 # "same location" yüzünden hep rıhtımda çizildi; yer açıkça yazılıp dünya tarifi çıkarılınca oda çizildi (23 Aralık denemesi).
 YER_KIMLIK = ("Next shot of the same film, now in a completely different place. Exactly the same character as in the reference image: "
-              "same face, age, body, clothes, hair, fur or feathers, with the same colors and materials. Only the character, the color "
+              "same face, age, body, clothes and hair, with the same colors and materials. Only the character, the color "
               "palette and the time of day come from the reference image; the place and everything in the background are new, as described "
               f"here. {DOGAL} {ANATOMI} Every object exists only once in the image.")
 # YER_KIMLIK'in metin sınırı aşılınca kullanılan kısa hâli
 KISA_YER_KIMLIK = ("Next shot of the same film, now in a completely different place. Exactly the same character as in the reference image: "
-                   "same face, age, body, clothes, hair, fur or feathers, with an anatomically correct body, caught unposed in "
+                   "same face, age, body, clothes and hair, with an anatomically correct body, caught unposed in "
                    "mid-action, gaze on what is happening. Only the character, the color palette and the time of day come from the "
                    "reference image; the place and everything in the background are new, as described here. Every object exists only once.")
 # Ayrıntı planı (sahnenin ortasına kesilen "Macro insert shot of the bank card"): kahramanın yüzü ve duruşu istenmez. "The rest of the scene is a
@@ -366,15 +366,15 @@ AYRINTI_KIMLIK = ("Detail shot of the same film as the reference image, taken fr
 # döndü; yer, kişi ve ışık aynı kaldı (27 Aralık, dört sahnenin dördü).
 # Yerin görseli en sonda: başta durunca iki kişilik sahnede işler yer değiştirdi, süpürge kıza, şemsiye adama geçti.
 YAN_KIMLIK = (f"Candid frame from the middle of a take. {DOGAL} The first reference image shows the main character: exactly the same face, age, "
-              f"body, clothes, hair, fur or feathers as in that image; its plain background is not in this shot. {ANATOMI} The last reference image "
+              f"body, clothes and hair as in that image; its plain background is not in this shot. {ANATOMI} The last reference image "
               "shows the place behind the action in this shot: everything happens inside that place, lit by its light. Same weather, time of day, "
               "light direction and color palette. Every object exists only once in the image.")
 KISA_YAN_KIMLIK = ("Candid frame from the middle of a take. The character is caught unposed in mid-action, weight shifting, gaze on what is happening. "
-                   "The first reference image shows the main character: exactly the same face, age, body, clothes, hair, fur or feathers, with an "
+                   "The first reference image shows the main character: exactly the same face, age, body, clothes and hair, with an "
                    "anatomically correct body, without its plain background. The last reference image shows the place behind the action, lit by its "
                    "light. Same weather, time of day, light and colors. Every object exists only once.")
 YAN_PORTRE = ("The same {0} as in the reference image, alone, the whole body visible, {1}, on a plain light grey studio background, "
-              "soft even light. Exactly the same face, age, body, clothes, hair, fur or feathers, with the same colors and materials.")
+              "soft even light. Exactly the same face, age, body, clothes and hair, with the same colors and materials.")
 BOS_YER = ("The same place with nobody in it: remove the {0}. The ground and the background continue naturally where the {0} was. Keep "
            "everything else exactly the same: same camera, buildings, objects, light, weather and colors.")
 YAN_PAY, YAN_UST = 0.42, 0.30           # ana görselden kesilen parçanın eni ve boyu, üstten başladığı yer
@@ -516,8 +516,9 @@ YUZ_TARIFI = re.compile(r"\b(?:eyes?|eyed|face|hair|beard|wears?|wearing|dressed
 KAMERA = re.compile(r"\b(?:camera|close-?up|\d+ ?mm|shot|dolly|push-in|focus)\b", re.I)
 ISIK = re.compile(r"\b(?:light\w*|lit|glow\w*|sun\w*|moon\w*|lamps?|shadows?)\b", re.I)
 
-# Modelin metin sınırı 512 token, 13'ü sohbet kalıbı; bu metinlerde bir token en az 4,46 harf ölçüldü.
-PROMPT_HARF = 2220
+# Modelin metin sınırı 512 token, 13'ü sohbet kalıbı; bu metinlerde bir token en az 4,46 harf ölçüldü:
+# 2220 harf sığar. Son 14 harf metne sonradan giren söze ayrılır (postlu, yas_sayisi).
+PROMPT_HARF = 2206
 
 
 # "He sprints straight toward the camera", "She lifts her old camera": çekim tarifi değil, eylemdir
@@ -589,6 +590,12 @@ def tek_orgu(metin: str) -> str:
 _ORTA_YAS = re.compile(r"\bin her (?:(?P<ne>early|mid|late)[- ])?(?P<on>thirties|forties|30s|40s)\b(?=[,.]|\s+(?!and\b)|$)", re.I)
 _YIPRANMIS = re.compile(r"\b(?:wrinkl\w*|weather(?:ed|[- ]?(?:worn|beaten))|leathery|craggy|haggard|gaunt|rugged|tired|sunken|elderly|(?:gr[ae]y|white|silver|pepper)[- ](?:hair|beard)\w*|"
                         r"(?:lined|aged|rough|cracked) (?:[\w-]+ ){0,2}(?:face|skin|forehead|cheeks))\b", re.I)
+
+
+def postlu(metin: str, insan: bool) -> str:
+    """İnsan olmayan kahramanın kimlik cümlesine postunu ve tüyünü ekler. Her kahramana ortak yazılınca "hair, fur or feathers" sözü sihirbazın portresinde
+    başına tüy, yeninin ucuna kürk çizdirdi, o portre de bütün yana dönük sahnelere referanstır (28 Aralık)."""
+    return metin if insan else re.sub(r"\b(body(?: proportions)?, clothes) and hair\b", r"\1, hair, fur or feathers", metin)
 
 
 def yas_sayisi(metin: str) -> str:
@@ -1342,6 +1349,16 @@ def esyasiz_yer(bas: str, ad: str) -> str:
     return " ".join([kahraman, *(aranan.sub("", c) for c in dunya)]) if ad else bas
 
 
+def esyali_olay(bas: str, ozel: str, ad: str) -> str:
+    """Eşya dünya tarifinden çıkınca rengini ve biçimini olay cümlesi söyler: "the side mirror of the truck" -> "the side mirror of the small old red mail
+    truck"."""
+    tanim = ad and re.search(rf"\ban?\s+((?:(?!(?:and|with|of|in|on|an?|the)\b)[\w-]+\s+){{1,5}}){ad}\b", " ".join(_dunya(_cumleler(bas))), re.I)
+    olay = next(iter(olaylar(ozel)), "")
+    ek = r"the|an?|and|with|of|in|on|to|from|at|by|inside|into|under|over|near|behind|beside|before|against"
+    yeni = re.sub(rf"\bthe\s+(?:(?!(?:{ek})\b)[\w-]+\s+){{0,3}}?{ad}\b", lambda m: f"{m[0][:3]} {tanim[1]}{ad}", olay, count=1, flags=re.I) if tanim else olay
+    return ozel.replace(olay, yeni, 1) if olay else ozel
+
+
 def yan_bakislar(bas: str, ozel: list[str], uygun: list[bool]) -> list[str]:
     """Her sahnede kamera ana görselin hangi yanına dönük: "sol", "sag" ya da "" (karşıdan). Sahnenin andığı yana bakılır ("toward the school steps"),
     kaçtığı ya da önünde durduğu şeyin karşısına; ikisini de anmıyorsa önceki dönük sahnenin karşısına."""
@@ -1966,7 +1983,7 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
     None: yalnız benzerliğe bakılır. son_kare: yakın planların birkaç saniye sonrası da çizilir ("sonlar"); klip
     ikisinin arasını doldurur."""
     from otonom_denetci import (_insan, ana_sorulari, boy_plani, cift_sorulari, kayma_sorulari, kesince_bozulan, kusur, notu, onarim_metni, portre_orani,
-                                portre_sorulari, sahne_sorulari, son_kare_metinleri, yakin_plan, yerinde_duruyor)
+                                portre_sorulari, sahne_sorulari, son_kare_metinleri, yakin_plan, yerinde_duruyor, yan_portre_sorulari)
 
     denet = None
 
@@ -2041,17 +2058,18 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
     if not bas or COGUL.match(bas) or minik_olcek(bas, son) or melez_beden(bas):
         uygun = [False] * len(ozel)
     bakis = yan_bakislar(bas, ozel, uygun)
-    yan_metin = {i: sahne_promptu(esyasiz_yer(yana_donuk_yer(baslar[i]), onundeki(bas, ozel[i])), _AY_ISIGI.sub(_gece_isigi, ozel[i]), son, YAN_KIMLIK, ikinciler[i], nesneler[i])
-                 for i, y in enumerate(bakis) if y}
+    onde = [onundeki(bas, o) if y else "" for o, y in zip(ozel, bakis)]
+    yan_metin = {i: postlu(sahne_promptu(esyasiz_yer(yana_donuk_yer(baslar[i]), onde[i]), _AY_ISIGI.sub(_gece_isigi, esyali_olay(bas, ozel[i], onde[i])), son, YAN_KIMLIK,
+                                  ikinciler[i], nesneler[i]), bool(_insan(baslar[i]))) for i, y in enumerate(bakis) if y}
     if yan_metin:
         # "Remove the clock restorer" kadını bırakıp duvardaki saati sildi: insan mesleğiyle değil "person" diye anılır
         silinen = "person" if _insan(bas) and _ad(bas) not in KISI else _kisa_ad(bas)
         durus = "standing at a three-quarter angle" if gercek_beden(bas) else "facing the camera"        # karşıdan çizilen penguenin yüzü bozuktu
-        yan_metin |= {"portre": YAN_PORTRE.format(_kisa_ad(bas), durus), "yer": BOS_YER.format(silinen)}
+        yan_metin |= {"portre": postlu(YAN_PORTRE.format(_kisa_ad(bas), durus), bool(_insan(bas))), "yer": BOS_YER.format(silinen)}
     onarim = {(i, n): m for i, soru in enumerate(sorular) for n, x in enumerate(soru)
               if denetci and (m := onarim_metni(baslar[i - 1] if i else bas, x, ikinciler[i - 1] if i else ""))}
-    metinler = ([f"{DIZI_KIMLIK} {ana_metin}" if referans else ana_metin] + [
-        sahne_promptu(b, o if y or yalniz else arkada_ayni(b, o), son, YER_KIMLIK if ilk or yalniz else KIMLIK, ikinci, nesne)
+    metinler = ([postlu(f"{DIZI_KIMLIK} {ana_metin}", bool(_insan(bas))) if referans else ana_metin] + [
+        postlu(sahne_promptu(b, o if y or yalniz else arkada_ayni(b, o), son, YER_KIMLIK if ilk or yalniz else KIMLIK, ikinci, nesne), bool(_insan(b)))
         for o, b, y, ilk, yalniz, ikinci, nesne in zip(ozel, baslar, yerler, ilk_kez, tek_ikinci, ikinciler, nesneler)] + [p for _, p in ek.values()]
         + list(bitis.values()) + list(yan_metin.values()) + list(onarim.values()))
     kodlar = promptlari_kodla([yas_sayisi(m) for m in metinler], cihaz)
@@ -2107,7 +2125,7 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
         # Boş yerde kahraman kalmışsa ya da portre başkasıysa sahneler eskisi gibi ana görselden çizilir
         kim = _ad_obegi(bas)
         kim = "a person" if silinen == "person" else kim[:1].lower() + kim[1:]
-        for ad, soru in (("portre", sorular[0]), ("yer", [("bos", f"Can you see {kim} in this image?", False)])):
+        for ad, soru in (("portre", sorular[0] + yan_portre_sorulari(bas)), ("yer", [("bos", f"Can you see {kim} in this image?", False)])):
             for j in range(YAN_DENEME):
                 aday = ciz(pipe, yan_kod[ad], w, h, tohum + 60 + j, cihaz, [ana])
                 puan, kusurlu = incele(aday, soru)
