@@ -14,10 +14,10 @@ import { acikAyarlar, VIDEO_AYAR } from "./ayar.js";
 import { dizileriOku, diziBaslat, diziSurdur } from "./dizi.js";
 import { secimBaslat } from "./etkilesim.js";
 import { ALTYAZILAR, altyaziAdi, altyaziMi } from "./gorunum.js";
+import { groqSor } from "./model.js";
 import { asamaYazisi, basariliMi, duzenlemeYaniti, hesap, kanalOku, kisa, nedeni, ortalama, sonVideolar, uretimOku, uretiyorMu, yuzde } from "./panel.js";
 import { TAKVIM_SAATLERI, kalanPlanNotu } from "./takvim.js";
 
-const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
 const MODELLER = [["openai/gpt-oss-20b", "medium"], ["qwen/qwen3.8-27b", "none"], ["openai/gpt-oss-120b", "low"]];
 const OMUR_MS = 28000;
 const DUSUNME_MS = 11000;
@@ -630,13 +630,8 @@ async function sor(env, messages, tools, bitis) {
   for (const [model, reasoning_effort] of MODELLER) {
     const kalan = bitis - Date.now();
     if (kalan < 1500) return null;
-    const r = await fetch(GROQ_URL, {
-      method: "POST",
-      signal: AbortSignal.timeout(Math.min(7000, kalan)),
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${env.GROQ_API_KEY}` },
-      body: JSON.stringify({ model, reasoning_effort, messages, temperature: 0.3, max_completion_tokens: YANIT_TOKEN, ...(tools ? { tools: tools.map((f) => ({ type: "function", function: f })), tool_choice: "auto" } : {}) }),
-    })
-      .then((x) => x.json())
+    const r = await groqSor(env, { model, reasoning_effort, messages, temperature: 0.3, max_completion_tokens: YANIT_TOKEN, ...(tools ? { tools: tools.map((f) => ({ type: "function", function: f })), tool_choice: "auto" } : {}) }, Math.min(7000, kalan))
+      .then((x) => x.d)
       .catch(() => null);
     const m = r?.choices?.[0]?.message;
     if (m?.tool_calls?.length || String(m?.content || "").trim()) return m;
