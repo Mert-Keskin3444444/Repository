@@ -11,7 +11,7 @@ from __future__ import annotations
 import os
 import re
 
-from otonom_kareler import (AYRINTI, BASKA_YER, IKINCI, NESNE, adlari, _dunya, _gecer, _kadraj_no, bakilan_ikinci, cikani_yaz, ikinci_ayir, nesne_ayir, tek_olcek, yalniz_ikinci,
+from otonom_kareler import (AYRINTI, BASKA_YER, IKINCI, NESNE, adlari, _dunya, _gecer, _kadraj_no, bakilan_ikinci, cikani_yaz, ic_hava, ikinci_ayir, nesne_ayir, tek_olcek, yalniz_ikinci,
                             yana_donuk_yer, yerlere_ayir)
 
 NEGATIF = "慢动作，慢镜头，升格镜头，动作迟缓，slow motion"
@@ -280,9 +280,10 @@ def hareket_metni(sahneler: list[str], kare: bool = True, tam_yer: bool = False,
     sirttan: kahramanın sırttan göründüğü sahneler; tarifinde yüzü yazılmaz (Kandinsky).
     donuk: kameranın yana döndüğü ya da yukarıdan baktığı sahneler; ilk karede olmayan ay ve "solda kule, sağda çeşme" düzeni yazılmaz."""
     farkli = list(dict.fromkeys(sahneler))
-    kahraman, bas, ozel, son, yerler = sahneleri_ayir(farkli)
-    kisiler = ikinci_ayir(farkli)[1]
-    nesneler = nesne_ayir(farkli)[1] if os.environ.get("MERT_NESNE_METNI", "").strip() == "1" else [""] * len(farkli)
+    yazilan = [ic_hava(s) for s in farkli]          # ilk karede pencerenin dışında kalan yağmur klipte de içeri yağmasın
+    kahraman, bas, ozel, son, yerler = sahneleri_ayir(yazilan)
+    kisiler = ikinci_ayir(yazilan)[1]
+    nesneler = nesne_ayir(yazilan)[1] if os.environ.get("MERT_NESNE_METNI", "").strip() == "1" else [""] * len(farkli)
     stil = _temizle(_DURAGAN.sub("film footage", son))
     sonuc = {}
     for s, o, yer, ikinci, nesne in zip(farkli, ozel, yerler, kisiler, nesneler):
@@ -292,7 +293,7 @@ def hareket_metni(sahneler: list[str], kare: bool = True, tam_yer: bool = False,
         if not kahraman:                            # eylem hangi cümle belli değil: hızlı bir cümle varsa odur
             eylem = next((x for x in _cumleler(eylem) if _hizli(x)), eylem)
         if not kare or not kahraman or not eylem:
-            sonuc[s] = f'{_temizle(_DURAGAN.sub("film footage", s))} {_tempo(eylem)}'
+            sonuc[s] = f'{_temizle(_DURAGAN.sub("film footage", ic_hava(s)))} {_tempo(eylem)}'
             continue
         eylem = _eylem(eylem)
         ayrinti = _kadraj_no(tek_olcek(o, kahraman), kahraman) == AYRINTI

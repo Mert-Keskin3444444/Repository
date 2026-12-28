@@ -1918,6 +1918,34 @@ def test_yalniz_bir_yani_yazilan_duzen_yana_donuk_sahnede_cikar():
     assert k._yan_adlari(virgullu) == ("A last puddle of murky water", "a cluster of withered, grey shrubs") and k.yana_donuk_yer(virgullu) == "A frog. A dry pond."
 
 
+_KISI = "A tall man in a grey coat. "
+
+
+@pytest.mark.parametrize("yer, yazilan", [
+    ("Interior of a small stone village library on a rainy evening, tall wooden shelves. Steady rain, warm brown and green palette. He reads.",
+     "Interior of a small stone village library in the evening, tall wooden shelves, rain running down the closed window. "
+     "Steady rain outside the closed window, warm brown and green palette. He reads."),
+    ("A small café on a cold snowy winter night, a long counter and red stools. He sits.",
+     "A small café on a cold winter night, a long counter and red stools, snow falling outside the closed window. He sits."),
+    ("Interior of a barn during a fierce storm, hay bales. He waits.", "Interior of a barn, hay bales, a storm raging outside the closed window. He waits."),
+    ("He walks home. Inside the small kitchen on a stormy night, a wooden table. The lamp swings.",
+     "He walks home. Inside the small kitchen at night, a wooden table, a storm raging outside the closed window. The lamp swings."),
+    ("Interior of a small cabin at night, a stove. Slow heavy snowflakes, blue and amber palette. He sits.",
+     "Interior of a small cabin at night, a stove. Slow heavy snowflakes outside the closed window, blue and amber palette. He sits."),
+    # dışarıda geçen, içini anlatmayan ya da havası olmayan yer aynen kalır
+    ("A narrow street on a rainy evening, a small café with red stools. He walks.", ""),
+    ("A lighthouse on a stormy night, a tall white tower. He climbs.", ""),
+    ("A bookshop window on a rainy night, shelves of books. He looks in.", ""),
+    ("An office worker on a rainy night, a wooden desk. He writes.", ""),
+    ("Inside a jagged ice cave on a snowy night. He crawls.", ""),
+    ("A library in the rain forest, wooden shelves. He reads.", ""),
+    ("Interior of a small bakery before dawn, a long counter. Rain begins as he opens the door and steps into the street.", ""),
+])
+def test_ic_mekanda_yagmur_pencerenin_disinda(yer, yazilan):
+    assert k.ic_hava(_KISI + yer) == _KISI + (yazilan or yer)
+    assert k.ic_hava(k.ic_hava(_KISI + yer)) == k.ic_hava(_KISI + yer)
+
+
 @pytest.mark.parametrize("metin, yeni", [
     ("A restorer with a long silver-streaked black braid, tall.", "A restorer with silver-streaked black hair in one single long braid, tall."),
     ("A girl with a braid.", "A girl with hair in one single braid."), ("A woman with red hair in a long braid.", "A woman with red hair in one single long braid."),

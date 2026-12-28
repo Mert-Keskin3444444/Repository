@@ -1424,6 +1424,64 @@ def minik_olcek(bas: str, son: str = "") -> str:
             f"{iyelik} {'heads' if COGUL.match(bas) else 'head'}.")
 
 
+# "Interior of a small stone village library on a rainy evening" iki tohumda da avluda, yağmurun altında çizildi; "corner café on a snowy night" içeriye kar
+# yağdırdı, taburelerin altı karla kaplandı (28 Aralık). Hava pencerenin dışına yazılınca ikisi de kuru ve kapalı çıktı.
+_IC_ODA = r"(?:attic|loft|basement|cellar|kitchen|pantry|bedroom|nursery|bathroom|hallway|corridor|apartment|classroom|office|library|(?:living|dining|waiting|engine|control|hotel|hospital|reading|break) room)"
+_IC_YAPI = (rf"(?:{_IC_ODA}|room|flat|studio|\w*shop|\w*store|bakery|caf[eé]|coffee ?house|diner|restaurant|tavern|inn|pub|bar|tea ?house|school|hospital|clinic|museum|gallery|theat(?:re|er)|cinema|"
+            r"church|chapel|temple|mosque|\w*house|cottage|cabin|hut|mansion|palace|castle|barn|stable|garage|forge|smithy|laboratory|lab|mill|observatory|station|hotel|lobby|hall)")
+_IC_ESYA = re.compile(r"\b(?:\w*shel(?:f|ves)|counter|stools?|table|desk|bed|sofa|armchairs?|cupboards?|cabinets?|ceiling|chandelier|carpet|rug|wallpaper|fireplace|stove|oven|workbench|floorboards|"
+                      r"wooden floor|tiled floor|hanging lamps?|staircase)\b", re.I)
+_DISARISI = re.compile(r"\b(?:streets?|road|alley|lane|courtyard|garden|yard|square|pavement|sidewalk|cobble\w*|roof(?:top)?s?|sky|trees?|forest|field|meadow|beach|pier|harbou?r|shore|porch|terrace|balcony|"
+                       r"facade|front of|outside|exterior|mountain|hills?|market|platform|train|tent|cave|cavern|ship|boat)\b", re.I)
+# Yapı adından sonra yer cümlesi sürer; "an office worker", "a bookshop window" yapının içi değildir
+_YER_SURER = r"(?=\s*(?:[,.;:]|$)|\s+(?:on|in|at|by|with|of|during|under|full|filled|lined|lit|crowded|bathed|packed|glowing|where|inside|above|near|late|just|deep)\b)"
+_DISARIDA_HAVA = {"rain": "rain running down the closed window", "snow": "snow falling outside the closed window", "storm": "a storm raging outside the closed window"}
+_HAVALI_VAKIT = re.compile(r",?\s+(?:on|during|in)\s+an?\s+(?P<once>(?:[\w-]+,?\s+){0,2}?)(?P<hava>rain|snow|storm)y\s+(?P<ara>(?:[\w-]+\s+){0,2}?)(?P<vakit>night|evening|morning|afternoon|day|dusk|dawn|midnight)\b", re.I)
+_HAVADA = re.compile(r",?\s+(?:during|in|under)\s+(?:an?\s+|the\s+)?(?:(?:heavy|light|pouring|falling|fierce|violent|wild|thick|steady)\s+)?(?:thunder)?(?P<hava>rain|snow|storm)(?:storm|fall)?\b(?!\s+\w)", re.I)
+_HAVA_SOZU = re.compile(r"^(?:[\w-]+\s+){0,3}?(?:rain|snow|snowflakes|raindrops|drizzle|downpour|blizzard|sleet|hail)(?:\s+fall(?:s|ing))?$", re.I)
+
+
+def _ic_mekan(cumle: str) -> bool:
+    """Yer cümlesi bir yapının içini mi anlatıyor: "Interior of a ...", "Inside a small café ...", "An old attic room ..."."""
+    if re.match(rf"(?:Interior of|Inside)\s+(?:an?|the)\s+(?:[\w'’-]+\s+){{0,5}}?{_IC_YAPI}\b{_YER_SURER}", cumle, re.I):
+        return True
+    m = re.match(rf"(?:An?|The)\s+(?:[\w'’-]+\s+){{0,5}}?(?:(?P<oda>{_IC_ODA})|{_IC_YAPI})\b{_YER_SURER}", cumle, re.I)
+    return bool(m and not _DISARISI.search(cumle) and (m["oda"] or _IC_ESYA.search(cumle)))
+
+
+def ic_hava(sahne: str) -> str:
+    """İç mekândaki yağmuru, karı, fırtınayı pencerenin dışına taşıyan yazım; dışarıda geçen sahne aynen döner."""
+    cumleler = _cumleler(sahne)
+    n = next((i for i, c in enumerate(cumleler) if _ic_mekan(c)), None)
+    if n is None:
+        return sahne
+    hava = ""
+
+    def vakit(m: re.Match) -> str:
+        nonlocal hava
+        hava, sifat = m["hava"].lower(), f"{m['once']}{m['ara']}".strip(" ,")
+        if sifat:
+            return f" on {'an' if sifat[0].lower() in 'aeiou' else 'a'} {sifat} {m['vakit']}"
+        return {"day": " by day"}.get(m["vakit"].lower(), f" {'in the' if m['vakit'].lower() in ('evening', 'morning', 'afternoon') else 'at'} {m['vakit']}")
+
+    def altinda(m: re.Match) -> str:
+        nonlocal hava
+        hava = m["hava"].lower()
+        return ""
+
+    yeni = _HAVADA.sub(altinda, _HAVALI_VAKIT.sub(vakit, cumleler[n], count=1), count=1)
+    if hava:
+        yeni = f"{yeni.rstrip('.!? ')}, {_DISARIDA_HAVA[hava]}."
+    # "Steady rain, grey and gold palette.": dünya tarifinin hava sözü de dışarıdadır
+    cumleler[n] = yeni
+    for i in range(n + 1, min(n + 4, len(cumleler))):
+        parcalar = cumleler[i].rstrip(".").split(", ")
+        if len(parcalar) > 1 and any(map(_HAVA_SOZU.match, parcalar)) and re.search(r"\bpalette\b", cumleler[i], re.I):
+            cumleler[i] = ", ".join(f"{x} outside the closed window" if _HAVA_SOZU.match(x) else x for x in parcalar) + "."
+    sonuc = " ".join(cumleler)
+    return sonuc if sonuc != " ".join(_cumleler(sahne)) else sahne
+
+
 def _dunyadan_cikar(bas: str, nesne: str) -> str:
     """Elde taşınacak eşyayı tam adıyla anan dünya sözü çıkmış hâli: "The cavern is dim, the only light pulsing from the crystal fragment." ->
     "The cavern is dim." O söz kalınca kristal ana karede yere çizildi, onu eline alan ejderhanın karesinde iki kristal oldu (2tzx9lmn,
@@ -2309,7 +2367,7 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
         return kare if bozulan else yakin
 
     os.makedirs(klasor, exist_ok=True)
-    sahneler = cinsini_yaz([tek_orgu(s) for s in sahneler])
+    sahneler = cinsini_yaz([tek_orgu(ic_hava(s)) for s in sahneler])
     kahraman_metni, bas, ozel, son, yerler = yerlere_ayir(sahneler)
     ozel = [tek_an(o) for o in ozel]
     ayrinti = [_kadraj_no(tek_olcek(o, bas), bas) == AYRINTI for o in ozel]
