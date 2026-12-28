@@ -17,6 +17,7 @@ import urllib.request
 EN_COK_SAHNE = 6
 ANLAR = (.15, .5, .85)              # sahnenin başı, ortası, sonu
 HUCRE = {True: (360, 640), False: (512, 288)}
+KALITE = "7"                        # göze 4 ile aynı, üçte bir küçük (~0,4 MB): botun 10 ms işlemci hakkı okumaya yetsin
 NOT = re.compile(r"UYARI|DİKKAT|geçiremediği|yeniden çizildi")
 
 
@@ -39,7 +40,7 @@ def tablolar(video: str, sure: float, n: int, dikey: bool, klasor: str) -> tuple
         parca += ["".join(f"[k{3 * r + j}]" for j in range(3)) + f"hstack=3[s{r}]" for r in range(len(ikili))]
         parca.append("[s0][s1]vstack[v]" if len(ikili) == 2 else "[s0]null[v]")
         yol = os.path.join(klasor, f"{k}.jpg")
-        subprocess.run(["ffmpeg", "-y", "-v", "error", *girdi, "-filter_complex", ";".join(parca), "-map", "[v]", "-frames:v", "1", "-q:v", "4", yol],
+        subprocess.run(["ffmpeg", "-y", "-v", "error", *girdi, "-filter_complex", ";".join(parca), "-map", "[v]", "-frames:v", "1", "-q:v", KALITE, yol],
                        check=True, timeout=90)
         yollar.append(yol)
     return sahneler, yollar

@@ -15,6 +15,7 @@ import { izlenmeSatiri } from "./koc.js";
 import { takvimBosaldi } from "./takvim.js";
 import { karneZamanlayici } from "./karne.js";
 import { otopilotZamanlayici, podSaati } from "./otopilot.js";
+import { yedekZamanlayici } from "./yedek.js";
 import { GROQ, modelDurumu } from "./model.js";
 import { bostaSn, sureAdi } from "./kapanma.js";
 
@@ -886,7 +887,7 @@ const yardimEkrani = (o) =>
       "",
       "<b>📊 Takip ve ayar</b>",
       "/istatistik • /karne • /inceleme • /rapor • /ayarlar • /video_ayar • /sistem",
-      "/anahtarlar YouTube, Groq, RunPod bağlantısını yenile",
+      "/anahtarlar YouTube, Groq, RunPod bağlantısını yenile • /yedek",
       "",
       "<b>🧠 Diğer</b>",
       "/ara &lt;soru&gt; internette ara • /unut sohbeti unut",
@@ -1206,6 +1207,7 @@ export async function panelZamanlayici(o, bakiye, acikPod = null) {
   isler.push(() => karneZamanlayici(o));
   isler.push(() => podSaati(o, acikPod));
   isler.push(() => otopilotZamanlayici(o, bakiye, acikPod));
+  isler.push(() => yedekZamanlayici(o));
   if (d.komut !== SURUM) {
     isler.push(async () => {
       const r = await a.tgCall(env.TELEGRAM_BOT_TOKEN, "setMyCommands", { commands: KOMUTLAR.map(([command, description]) => ({ command, description })) });
