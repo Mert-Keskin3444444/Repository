@@ -1,4 +1,4 @@
-"""Mert'in kendi sesi: kayıt bottan geçici klasöre iner; alınamazsa video hazır anlatıcıyla sürer."""
+"""Klonlanan ses: kayıt bottan geçici klasöre iner; alınamazsa video hazır anlatıcıyla sürer."""
 import os
 import sys
 import threading
@@ -43,11 +43,13 @@ def test_kayit_gecici_klasore_iner_ve_silinince_iz_kalmaz(bot, tmp_path):
     assert Path(ses).read_bytes() == b"OggS" * 5000 and tmp_path in Path(ses).parents
     s.sil((ses, soz))
     assert os.listdir(tmp_path) == []
+    s.sil(s.kayit_al({"soz": "Merhaba.", "ses": "m3k&9"})[0])                # hangi ses olduğu bota söylenir
+    assert bot["istekler"][-1][0] == "/kuyruk_api/sesim?ses=m3k%269"
 
 
 def test_kayit_alinamazsa_neden_yazilir_ve_iz_kalmaz(bot, tmp_path, monkeypatch):
     kayit, uyari = s.kayit_al({"soz": "Merhaba."})
-    assert kayit is None and uyari.startswith("UYARI: kendi ses kaydın bottan alınamadı") and "404" in uyari
+    assert kayit is None and uyari.startswith("UYARI: klonlanan sesin kaydı bottan alınamadı") and "404" in uyari
     bot.update(gelen=(200, b"OggS" * 500), boy=9000)                    # bağlantı yarıda koptu
     kayit, uyari = s.kayit_al({"soz": "Merhaba."})
     assert kayit is None and "IncompleteRead" in uyari
