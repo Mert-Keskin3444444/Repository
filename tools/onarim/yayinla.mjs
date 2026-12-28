@@ -35,7 +35,7 @@ async function kirikEkranlar(ekranlar) {
       const d = await sor(yol);
       const ad = decodeURIComponent(yol.split("=")[1] || yol);
       delete kirik[ad];
-      if (!d?.hata) break;
+      if (!d?.hata || (ad === "zamanlayici" && d.hata === "HTTP 503")) break; // işlemci hakkı doldu: tur, düğme gibi kısa sürmez
       kirik[ad] = d.hata;
       if (i < 2) await bekle();
     }

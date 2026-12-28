@@ -9,6 +9,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { koy } from "../tools/onarim/olcum.mjs";
 import { ornekKayit } from "../tools/onarim/ornek.mjs";
 import { BASLIK, BOZUK, DOSYA, DUZGUN, ISLEV, boz, o, saglam, yama } from "./onarici_ornegi.mjs";
 
@@ -42,11 +43,12 @@ const canliBot = async () => {
   globalThis.fetch = dis;
   return (await import(pathToFileURL(join(klasor, "cloudflare_worker.js")).href)).default;
 };
-async function dokun(komut) {
+const dokun = (komut) => yolla({ callback_query: { id: "1", data: komut, from: { id: 42 }, message: { message_id: 7, chat: { id: 42 } } } });
+const soyle = (text) => yolla({ update_id: 1, message: { message_id: 8, text, from: { id: 42 }, chat: { id: 42 } } });
+async function yolla(guncelleme) {
   mesajlar = [];
   const bitecek = [];
-  const kisi = { from: { id: 42 }, message: { message_id: 7, chat: { id: 42 } } };
-  const istek = new Request("https://w/", { method: "POST", headers: { "X-Telegram-Bot-Api-Secret-Token": createHmac("sha256", "T").update("mert-engine-webhook-v1").digest("hex") }, body: JSON.stringify({ callback_query: { id: "1", data: komut, ...kisi } }) });
+  const istek = new Request("https://w/", { method: "POST", headers: { "X-Telegram-Bot-Api-Secret-Token": createHmac("sha256", "T").update("mert-engine-webhook-v1").digest("hex") }, body: JSON.stringify(guncelleme) });
   await (await canliBot()).fetch(istek, env, { waitUntil: (p) => bitecek.push(p) });
   await Promise.all(bitecek);
   return mesajlar.filter((m) => m.text).map((m) => m.text).join("\n");
@@ -206,6 +208,35 @@ test("istenen özellik yazılır: ikinci model beğenmezse yeniden yazılır, ya
   assert.match(g.gecmis[0], /^Revert "Bota istenen/);
   assert.match(g.soylenen, /geri alındı/);
   assert.ok(!(await dokun("/kuyruk")).includes("6 ses var"));
+});
+
+test("yanlış gösteren ekran: Mert söyler, bot nedenini bulur; yapay zekâ başlıkları görmez, içerik dışarı çıkmaz", async () => {
+  const YANLIS = [DOSYA, "Math.round(topla(tahmin, (t) => t.dk))", "Math.round(tahmin[0].dk)"];
+  kaynakKoy(koy(YANLIS, saglam)[DOSYA]);
+  kv.delete("hata_defteri");
+  kuyrukVer((x) => x);
+  kv.set("uretim_gecmis", JSON.stringify(ornekKayit().uretim_gecmis));
+  assert.match(await dokun("/kuyruk"), /Tahmini: 20 dk/);
+  await soyle(`hata var: ${GIZLI} ile öteki iki işin süresi kuyrukta toplanmıyor`);
+  assert.match(mesajlar[0].text, /Deftere yazdım[\s\S]*Ekran: \/kuyruk/);
+  const [k] = deftere();
+  assert.deepEqual([k.ad, k.ekran, k.durum], ["yanlis", "/kuyruk", "yeni"]);
+  assert.match(kv.get(`hata_kaset:${k.imza}`), /uret_kuyruk/);
+
+  yz = [yama(YANLIS[2], "60"), "HAYIR: değer koda yazılmış", yama(YANLIS[2], YANLIS[1]), "EVET"];
+  const s = await onarici();
+  assert.equal(deftere()[0].durum, "onarildi", s.cikti + sorulan.at(-1));
+  assert.ok(!sorulan.join("").includes(GIZLI), "başlık yapay zekâya gitti");
+  assert.match(sorulan[0], /COMPLAINT \(data\)[\s\S]*Xxxxxxx xxxxx/); // hangi işten söz edildiği maskeli de olsa görünür
+  assert.match(sorulan[2], /YOUR LAST ANSWER FAILED: Sonucu okuyan ikinci model beğenmedi/);
+  assert.match(s.soylenen, /Yazdığın hatayı düzelttim[\s\S]*Önce:[\s\S]*20 dk[\s\S]*Şimdi:[\s\S]*60 dk/);
+  assert.match(s.gecmis[0], /^Bot, yanlış gösterdiği söylenen ekranı düzeltti$/);
+  assert.match(await dokun("/kuyruk"), /Tahmini: 60 dk/);
+
+  await soyle("hata var: kuyrukta fiyatlar yanlış");
+  yz = ["OLMAZ: Fiyatlar kayıtlarla aynı."];
+  assert.match((await onarici()).soylenen, /düzeltemedim[\s\S]*Fiyatlar kayıtlarla aynı/);
+  assert.equal(deftere()[1].durum, "birakildi");
 });
 
 test("kendi değişikliği hata çıkardıysa üstüne yama yazılmaz, değişiklik geri alınır", async () => {

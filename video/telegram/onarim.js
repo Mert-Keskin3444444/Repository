@@ -9,7 +9,7 @@
  * defteri tutar ve Mert'e haber verir. Pod gerekmez.
  */
 import { ANA, baglanti, ciz, dugme, e, kisa, tarih, uretimDurumu, uretiyorMu } from "./panel.js";
-import { DEFTER, DEFTER_BOYU, kasetAdi, onariciCalisiyor, ozet } from "./kaset.js";
+import { DEFTER, DEFTER_BOYU, GIZLI_KAYIT, KASET_SN, kasetAdi, kasetYazisi, kaydet, onariciCalisiyor, ozet } from "./kaset.js";
 import { cfSor, groqSor } from "./model.js";
 import { sirYedegi } from "./sir_yedegi.js";
 
@@ -41,13 +41,18 @@ export function ekranKusuru(m) {
   return "";
 }
 
-/** Ekranı canlı kayıtla açar; mesajlar Telegram'a gitmez, kayıt değişmez. */
-async function ekranDene(env, isle, ekran) {
+/** Ekranı canlı kayıtla açar; mesajlar Telegram'a gitmez, kayıt değişmez. Dönen ortamın kaseti ekranın okuduğu her şeyi taşır. */
+async function kuruAc(env, isle, ekran) {
   const mesajlar = [];
   const kv = env.CHAT_MEMORY;
-  const denemeEnv = {
+  const id = Number(env.TELEGRAM_USER_ID);
+  const chat = { id }, from = { id };
+  const istek = ekran.startsWith("/") ? { callback_query: { data: ekran, from, message: { message_id: 1, chat } } } : { message: { text: ekran, from, chat } };
+  const kuru = kaydet({
     ...env,
+    KASET: undefined,
     KASET_DENE: true, // hata kaydı açıkken: Mert'in her dokunuşu o yoldan geçer
+    YAZIM_NOTU: undefined,
     YAZAR: undefined,
     AI: undefined,
     CHAT_MEMORY: { get: (ad, tur) => kv.get(ad, tur), list: (ek) => kv.list(ek), put: async () => {}, delete: async () => {} },
@@ -55,14 +60,46 @@ async function ekranDene(env, isle, ekran) {
       if (veri?.text) mesajlar.push(veri);
       return { ok: true, result: { message_id: 1 } };
     },
-  };
-  const id = Number(env.TELEGRAM_USER_ID);
-  const chat = { id }, from = { id };
-  await isle(denemeEnv, ekran.startsWith("/") ? { callback_query: { data: ekran, from, message: { message_id: 1, chat } } } : { message: { text: ekran, from, chat } });
+  }, "mesaj", istek);
+  await isle(kuru, istek);
+  return { mesajlar, kuru };
+}
+
+/** Ekranın şimdiki hâlinin kaseti: onarıcı aynı ekranı aynı kayıtlarla yeniden açar. */
+const ekranKaydi = async (env, isle, ekran) => kasetYazisi((await kuruAc(env, isle, ekran)).kuru);
+
+/** Ekran açılıyorsa "", açılmıyorsa kusuru. */
+async function ekranDene(env, isle, ekran) {
+  const { mesajlar } = await kuruAc(env, isle, ekran);
   if (!mesajlar.length) return "ekran hiç mesaj göndermedi";
   // Dış bağlantı kopukluğu sürümün kusuru değildir: eski sürüme dönmek onu düzeltmez.
   const hata = mesajlar.map((m) => String(m.text)).find((t) => /^Hata:/.test(t) && !/bağlantı kurulamadı/.test(t));
   return hata ? hata.split("\n")[0].slice(0, 200) : mesajlar.map(ekranKusuru).find(Boolean) || "";
+}
+
+const ZAMANLAYICI = "zamanlayici";
+/**
+ * 15 dakikalık zamanlayıcının bir turu, canlı kayıtla. Ortam sıfırdan kurulur: anahtar, yapay zekâ ve ortak kayıt verilmez, bu yüzden dışarıda
+ * hiçbir şeyi değiştiremez. Zamanlayıcı kod hatasını yutup deftere yazar; deneme onu orada görür. Yalnız adı döner: yayın günlüğü herkese açık.
+ */
+async function zamanlayiciDene(env, zamanla) {
+  const kv = env.CHAT_MEMORY;
+  let hata = "";
+  await zamanla({}, {
+    KASET_DENE: true, SURUM: env.SURUM, TELEGRAM_USER_ID: env.TELEGRAM_USER_ID,
+    TELEGRAM_BOT_TOKEN: async () => ({ ok: true, result: { message_id: 1 } }),
+    YAZAR: { idFromName: (ad) => ad, get: () => ({ fetch: async () => new Response("alindi") }) },
+    CHAT_MEMORY: {
+      get: async (ad, tur) => (GIZLI_KAYIT.test(ad) ? null : kv.get(ad, tur)),
+      list: (ek) => kv.list(ek),
+      delete: async () => {},
+      put: async (ad, deger) => {
+        const k = ad === DEFTER && JSON.parse(deger).at(-1);
+        if (k) hata ||= `${k.ad} (${k.islev})`;
+      },
+    },
+  });
+  return hata;
 }
 
 // ───────── Onarıcının uçları ─────────
@@ -128,19 +165,26 @@ async function yamaYazdir(env, { mesajlar, yargic }) {
   return { hata: denenen.join(" | ") };
 }
 
+/** Düzelen ekranın değişen satırları, Mert'in kendi kayıtlarıyla. */
+const farkYazisi = (fark) =>
+  [["Önce", fark?.once], ["Şimdi", fark?.simdi]].filter(([, s]) => s?.length).map(([ad, s]) => `\n\n<b>${ad}:</b>\n${s.slice(0, 4).map((x) => e(kisa(x, 160))).join("\n")}`).join("");
 const SONUC_YAZISI = {
-  onarildi: (k) =>
-    k.ad === "istek"
+  onarildi: (k, fark) =>
+    k.ad === "yanlis"
+      ? `✅ <b>Yazdığın hatayı düzelttim</b>\n${e(k.yer)}\n\n${e(k.not || "")}${farkYazisi(fark)}`
+      : k.ad === "istek"
       ? `✅ <b>${k.kendi ? "Kendimi geliştirdim" : "İstediğin değişiklik yayında"}</b>\n${e(k.yer)}\n\n${e(k.not || "")}`
       : `✅ <b>Bir hatamı kendim onardım</b>\n${e(k.yer)} artık çalışıyor. ${e(k.not || "")}\nDenedim, bütün testler geçti, yeni sürüm yayında.`,
   birakildi: (k) =>
-    k.ad === "istek"
+    k.ad === "yanlis"
+      ? `⚠️ <b>Yazdığın hatayı düzeltemedim</b>\n${e(k.yer)}\n\n${e(k.not || "")}\nEkran eski hâliyle duruyor.`
+      : k.ad === "istek"
       ? `⚠️ <b>İstediğin değişikliği yapamadım</b>\n${e(k.yer)}\n\n${e(k.not || "")}\nBot eski hâliyle çalışıyor.`
       : `⚠️ <b>Bir hatamı onaramadım</b>\nYer: ${e(k.yer)}. ${e(k.not || "")}\nBotun geri kalanı çalışıyor, kod değişmedi. Hata defterde duruyor.`,
   geri_alindi: (k) => `↩️ <b>Değişiklik geri alındı</b>\n${e(k.yer)} önceki hâline döndü.`,
 };
 /** Onarıcının sonucu deftere işlenir; Mert'e yalnız iş bitince yazılır. */
-async function sonucUcu(env, { imza, durum, not = "", commit = "", yeni }, tgCall) {
+async function sonucUcu(env, { imza, durum, not = "", commit = "", yeni, fark }, tgCall) {
   const kv = env.CHAT_MEMORY;
   const defter = await deftere(kv);
   // yeni: onarıcının boş vakitte kendi bulduğu iş; Mert'in defterinde de görünsün.
@@ -158,22 +202,25 @@ async function sonucUcu(env, { imza, durum, not = "", commit = "", yeni }, tgCal
   if (durum === "geri_alindi") await kv.delete("onarim_geri");
   // Kendi aradığı işte başarısız deneme Mert'i ilgilendirmez.
   if (SONUC_YAZISI[durum] && !(k.kendi && durum === "birakildi")) {
-    const tuslar = [durum === "onarildi" && [dugme("↩️ Geri Al", `/onarim geri ${imza}`)], [dugme("🔧 Hata Defteri", "+/onarim")]].filter(Boolean);
-    await tgCall(env.TELEGRAM_BOT_TOKEN, "sendMessage", { chat_id: env.TELEGRAM_USER_ID, text: SONUC_YAZISI[durum](k), parse_mode: "HTML", reply_markup: { inline_keyboard: tuslar } });
+    const tuslar = [durum === "onarildi" && [dugme("↩️ Geri Al", `/onarim geri ${imza}`)], [k.ekran && dugme("👀 Ekranı Aç", `+${k.ekran}`), dugme("🔧 Hata Defteri", "+/onarim")].filter(Boolean)].filter(Boolean);
+    await tgCall(env.TELEGRAM_BOT_TOKEN, "sendMessage", { chat_id: env.TELEGRAM_USER_ID, text: SONUC_YAZISI[durum](k, fark), parse_mode: "HTML", reply_markup: { inline_keyboard: tuslar } });
   }
   return { ok: true };
 }
 
 /** Yalnız yayın işinin ve onarıcının bildiği anahtarla açılır: botta anahtarın kendisi değil özeti durur (ONARIM_OZET). */
-export async function onarimIstegi(request, env, { guncellemeIsle, tgCall }) {
+export async function onarimIstegi(request, env, { guncellemeIsle, tgCall, zamanla }) {
   const url = new URL(request.url);
   if (!url.pathname.startsWith("/onarim/")) return null;
   if (!env.ONARIM_OZET || (await ozet(request.headers.get("x-onarim") || "")) !== env.ONARIM_OZET) return new Response("unauthorized", { status: 401 });
   const uc = `${request.method} ${url.pathname.slice("/onarim/".length)}`;
   if (uc === "GET durum") return Response.json(await durumUcu(env));
   if (uc === "GET kaset") {
-    const kaset = await env.CHAT_MEMORY.get(kasetAdi(url.searchParams.get("imza")), "text");
-    return new Response(kaset, { status: kaset ? 200 : 404 });
+    const imza = url.searchParams.get("imza"), kaset = await env.CHAT_MEMORY.get(kasetAdi(imza), "text");
+    if (kaset) return new Response(kaset);
+    // Mert yazdığında ekranın kaydı saklanamadıysa ekran şimdi açılır.
+    const k = (await deftere(env.CHAT_MEMORY)).find((x) => x.imza === imza && x.ad === "yanlis");
+    return k ? new Response(await ekranKaydi(env, guncellemeIsle, k.ekran)) : new Response(null, { status: 404 });
   }
   if (uc === "GET sir") return new Response(await sirYedegi(env)); // mühürlü: yalnız yayın işi açabilir
   if (uc === "POST yama") return Response.json(await yamaYazdir(env, await request.json()));
@@ -181,9 +228,12 @@ export async function onarimIstegi(request, env, { guncellemeIsle, tgCall }) {
   if (uc !== "GET deneme") return new Response("", { status: 404 });
   const surum = env.SURUM || "";
   const ekran = url.searchParams.get("ekran");
-  if (!ekran) return Response.json({ surum, ekranlar: DENENEN_EKRANLAR });
-  if (!DENENEN_EKRANLAR.includes(ekran)) return new Response("", { status: 404 });
-  const hata = await ekranDene(env, guncellemeIsle, ekran).catch((h) => String(h?.message || h).slice(0, 200));
+  const ekranlar = zamanla ? [...DENENEN_EKRANLAR, ZAMANLAYICI] : DENENEN_EKRANLAR;
+  if (!ekran) return Response.json({ surum, ekranlar });
+  if (!ekranlar.includes(ekran)) return new Response("", { status: 404 });
+  const hata = ekran === ZAMANLAYICI
+    ? await zamanlayiciDene(env, zamanla).catch((h) => String(h?.name || "Hata"))
+    : await ekranDene(env, guncellemeIsle, ekran).catch((h) => String(h?.message || h).slice(0, 200));
   return Response.json({ surum, ekran, hata });
 }
 
@@ -191,6 +241,7 @@ export async function onarimIstegi(request, env, { guncellemeIsle, tgCall }) {
 export const GELISTIR_ISTEMI = "🧬 Bota ne eklensin ya da botta ne değişsin?";
 const DURUMLAR = { yeni: "⏳ sırada", deneniyor: "🔧 üzerinde çalışılıyor", onarildi: "✅ yayında", birakildi: "⚠️ yapamadım", yetmedi: "⚠️ onarım yetmedi", geri_alindi: "↩️ geri alındı" };
 const SINIRLAR = [
+  "<b>Yanlış gösteren ekran görürsen</b> o mesaja yanıt ver ve yaz: <code>hata var: süre yanlış</code>. Nedenini bulup düzeltirim, önceki ve yeni hâlini yazarım.",
   "<b>Yapabildiğim:</b> bu botun kendi kodundaki hataları onarmak, istediğin küçük ekran özelliğini yazmak. Pod açılmaz, para harcanmaz.",
   "<b>Dokunmadığım:</b> pod açma ve kapatma, para, anahtarlar, giriş ve yayın izinleri, YouTube'a yazılan her şey, testler, video üretim motoru. Yazdığım yeni özellik kuyruğu, videoları ve planı yalnız gösterir, değiştiremez.",
   "<b>Elimden gelmeyen:</b> YouTube, RunPod ya da yapay zekâ servisi çökerse onu düzeltemem. Büyük ya da belirsiz isteği yapamayabilirim. Ölçüldü: bilerek konan 10 hatanın 8'ini kendi başıma kapattım.",
@@ -210,12 +261,32 @@ export async function onarimNobeti(o) {
   await ciz(o, ["🟡 <b>KENDİNİ ONARMA DURMUŞ</b>", "İki gündür defterime bakılmıyor. Bot çalışıyor, yalnız hatalarını kendisi onaramaz.", "", "Açmak için aşağıdaki sayfada <b>Enable workflow</b> düğmesine bas."], [[baglanti("🔧 Sayfayı Aç", IS_SAYFASI)], [dugme("📒 Hata Defteri", "+/onarim")]]);
 }
 
-async function istekEkle(kv, istek) {
+/** Mert'in yazdığı iş: yeni özellik ya da (ekran verilirse) yanlış gösteren ekran. Aynısı sıradaysa ikinci kez yazılmaz. */
+async function defterEkle(kv, istek, ekran) {
   const defter = await deftere(kv);
-  if (defter.some((k) => k.istek === istek && ["yeni", "deneniyor"].includes(k.durum))) return;
+  const ayni = defter.find((k) => k.istek === istek && k.ekran === ekran && ["yeni", "deneniyor"].includes(k.durum));
+  if (ayni) return ayni;
   const simdi = Date.now();
-  defter.push({ imza: `i${simdi.toString(36)}`, ad: "istek", istek, yer: kisa(istek, 90), ilk: simdi, son: simdi, durum: "yeni" });
-  await kv.put(DEFTER, JSON.stringify(defter.slice(-DEFTER_BOYU)));
+  const k = { imza: `${ekran ? "y" : "i"}${simdi.toString(36)}`, ad: ekran ? "yanlis" : "istek", istek, ...(ekran && { ekran }), yer: ekran ? `${ekran} • ${kisa(istek, 90)}` : kisa(istek, 90), ilk: simdi, son: simdi, durum: "yeni" };
+  await kv.put(DEFTER, JSON.stringify([...defter, k].slice(-DEFTER_BOYU)));
+  return k;
+}
+
+/** Yanlış gösteren ekran deftere yazılır, Mert'e söylenir; sonra ekranın şimdiki kaydı saklanır ve onarıcı çağrılır. */
+export async function yanlisBildir(o, isle, ekran, soz) {
+  const kv = o.env.CHAT_MEMORY;
+  const [k, kapali] = await Promise.all([defterEkle(kv, soz, ekran), kv.get("onarim_kapali", "text")]);
+  await ciz(
+    o,
+    [
+      "📒 <b>Deftere yazdım</b>", `Ekran: ${ekran}`, `Yanlış olan: ${e(soz)}`, "",
+      kapali ? "⏸ Kendimi onarmam kapalı. Açarsan başlarım." : "Bu ekranı şimdiki kayıtlarınla yeniden açıp düzeltmeyi deneyeceğim. Bitince önceki ve yeni hâlini buraya yazarım.",
+    ],
+    [[kapali && dugme("▶️ Aç", "+/onarim ac"), dugme("🔧 Hata Defteri", "+/onarim")].filter(Boolean)]
+  );
+  const kaset = await ekranKaydi(o.env, isle, ekran).catch(() => null);
+  if (kaset) await kv.put(kasetAdi(k.imza), kaset, { expirationTtl: KASET_SN }).catch(() => {});
+  if (!kapali) await tetikle(o, true);
 }
 
 /** /onarim: defter, açma kapama ve geri alma. /gelistir <istek> (eski adıyla /evrim): bota yeni özellik. */
@@ -229,7 +300,7 @@ export async function onarimKomutu(cmd, parts, o) {
     return true;
   }
   const [, is, imza] = gelistir ? [] : parts;
-  if (istek) await istekEkle(kv, istek);
+  if (istek) await defterEkle(kv, istek);
   if (is === "kapat") await kv.put("onarim_kapali", "1");
   if (is === "ac") await kv.delete("onarim_kapali");
   const defter = await deftere(kv);
@@ -250,7 +321,7 @@ export async function onarimKomutu(cmd, parts, o) {
       tetik && `\n🔑 GitHub anahtarı ${tetik === "yok" ? "yok" : `kabul edilmedi (${e(tetik)})`}: işe GitHub'ın saatiyle, bazen saatler sonra başlıyorum. Anahtarı eklersen dakikalar içinde başlarım.`,
       "",
       "📒 <b>Defter</b>",
-      ...(defter.length ? defter.slice(-8).reverse().map((k) => `${DURUMLAR[k.durum] || k.durum} • ${k.ad === "istek" ? "🧬 " : ""}${e(k.yer)} • ${tarih(k.degisti || k.son)}`) : ["Boş, bilinen hata yok."]),
+      ...(defter.length ? defter.slice(-8).reverse().map((k) => `${DURUMLAR[k.durum] || k.durum} • ${{ istek: "🧬 ", yanlis: "🔎 " }[k.ad] || ""}${e(k.yer)} • ${tarih(k.degisti || k.son)}`) : ["Boş, bilinen hata yok."]),
       "",
       ...SINIRLAR,
     ],

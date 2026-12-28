@@ -12,11 +12,11 @@ export const DEFTER = "hata_defteri";
 export const kasetAdi = (imza) => `hata_kaset:${imza}`;
 export const DEFTER_BOYU = 20; // en eski hata düşer; günde en çok bu kadar yeni hata yazılır (KV günde 1.000 yazma verir)
 const SAAT = 3600000;
-const KASET_SN = 14 * 86400;
+export const KASET_SN = 14 * 86400;
 const OMUR_MS = 16 * 60000; // yazarın alarmı en çok 15 dakika sürer: bundan eski kaset kapanmadan kalmıştır
 const GOVDE_SINIRI = 300000;
 // Anahtar taşıyan kayıt ve adres kasete hiç girmez.
-const GIZLI_KAYIT = /anahtar|token|secret|sifre|parola|jeton|oturum|giris|izin|(?:^|_)key/i;
+export const GIZLI_KAYIT = /anahtar|token|secret|sifre|parola|jeton|oturum|giris|izin|(?:^|_)key/i;
 const GIZLI_ADRES = /oauth2|\/token\b/i;
 
 const acik = new Set(); // süren işlerin kasetleri
@@ -162,6 +162,8 @@ const ANAHTAR_BICIMI = /\b(?:gsk_|rpa_|rps_|github_pat_|gh[pousr]_|hf_|sk-|AIza|
 // Ön eki olmayan anahtar (Buffer gibi): sohbete yazılmış, içinde rakam olan boşluksuz uzun söz.
 const yapistirilan = ({ text, reply_to_message } = {}) =>
   String(text || "").match(gizliMi(text || "", reply_to_message?.text) ? /\S{8,}/g : /(?<!\S)(?=\S*\d)(?!https?:)[\w.~+/=-]{20,}(?!\S)/g) || [];
+/** Biçiminden anahtar olduğu anlaşılan sözler süzülür. */
+export const anahtarsiz = (metin) => String(metin).replace(ANAHTAR_BICIMI, "GIZLI");
 /** Botun kendi anahtarları ve sohbete yapıştırılanlar kasette hiç geçmesin. */
 const gizle = (env, metin) =>
   Object.entries(env)
@@ -171,16 +173,18 @@ const gizle = (env, metin) =>
     .reduce((m, d) => m.replaceAll(JSON.stringify(d).slice(1, -1), "GIZLI"), metin)
     .replace(ANAHTAR_BICIMI, "GIZLI");
 
-async function kasetSakla(env, kayit, hata) {
+/** Kasetin saklanacak yazısı: anahtarlar süzülmüştür. */
+export function kasetYazisi(env, ek = {}) {
   const { asil, red, ...kaset } = env.KASET;
   const ag = kaset.ag.map((x) => {
     if (GIZLI_ADRES.test(x.url)) return { ...x, url: x.url.split("?")[0], govde: '{"access_token":"GIZLI","expires_in":3600}' };
     if (String(x.govde).length > GOVDE_SINIRI) return { ...x, govde: null };
     return x.url.includes("runpod.io") ? { ...x, govde: x.govde?.replace(/"env"\s*:\s*(?:\{[^{}]*\}|\[[^\[\]]*\])/g, '"env":{}') } : x; // podun ortamında anahtarlar durur
   });
-  const metin = JSON.stringify({ ...kaset, ag, surum: env.SURUM || "", hata: { imza: kayit.imza, ad: hata.name, mesaj: hata.message, islev: kayit.islev, yigin: String(hata.stack).slice(0, 3000) } });
-  await asil.put(kasetAdi(kayit.imza), gizle(env, metin), { expirationTtl: KASET_SN });
+  return gizle(env, JSON.stringify({ ...kaset, ag, surum: env.SURUM || "", ...ek }));
 }
+const kasetSakla = async (env, kayit, hata) =>
+  env.KASET.asil.put(kasetAdi(kayit.imza), kasetYazisi(env, { hata: { imza: kayit.imza, ad: hata.name, mesaj: hata.message, islev: kayit.islev, yigin: String(hata.stack).slice(0, 3000) } }), { expirationTtl: KASET_SN });
 
 const NOTLAR = {
   yeni: "🔧 Hatayı deftere yazdım, kendim onarmayı deneyeceğim.",

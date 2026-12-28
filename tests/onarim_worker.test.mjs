@@ -36,7 +36,7 @@ test("bütün ekranlar canlı kayıtla denenir; sohbete mesaj gitmez, kayda yaz�
   const b = bot({ uret_kuyruk: JSON.stringify([{ id: "a1", konu: "Kapı", baslik: "Kapı <3", sahne_promptlari: ["p"], seslendirmeler: ["s"], sure: 5 }]) });
   const { surum, ekranlar } = await (await b.iste("/onarim/deneme")).json();
   assert.equal(surum, "abc");
-  assert.deepEqual(ekranlar, DENENEN_EKRANLAR);
+  assert.deepEqual(ekranlar, [...DENENEN_EKRANLAR, "zamanlayici"]);
   for (const e of ekranlar) assert.deepEqual(await (await b.iste("/onarim/deneme?ekran=" + encodeURIComponent(e))).json(), { surum: "abc", ekran: e, hata: "" });
   assert.deepEqual(b.yazilan, []);
   assert.ok(!b.disari.some((u) => u.includes("api.telegram.org")), b.disari.join("\n"));
@@ -56,6 +56,28 @@ test("deneme hata kaydı açıkken yapılır: kayıt yolu bozuksa yayın geri d�
   assert.equal((await (await b.iste("/onarim/deneme?ekran=/kuyruk")).json()).hata, "");
   assert.ok(okunan.length && okunan.every((t) => t === "text"), "ekran kaydın üzerinden okumadı"); // kaset her kaydı metin olarak alır
   assert.deepEqual(b.yazilan, []);
+});
+
+test("zamanlayıcının bir turu da denenir: yuttuğu kod hatası görünür; anahtar kullanılmaz, kayda ve sohbete yazılmaz", async () => {
+  const simdi = Date.now();
+  const saglam = {
+    uret_kuyruk: "[]", panel_durum: "{}", nobetci: JSON.stringify({ ts: 0 }), onarim_nabiz: String(simdi), hata_defteri: JSON.stringify([{ imza: "a", ad: "TypeError", yer: "/kuyruk", durum: "yeni", ilk: simdi, son: simdi }]),
+    yayin_plani: JSON.stringify([{ videoId: "abcdefghijk", ts: simdi - 1000 }]),
+    sosyal_hesap: JSON.stringify({ baglantilar: [{ id: "b1", sahip: "s1", gizli: "x.y" }], hesaplar: [{ id: "h1", b: "b1", org: "o1", kanal: "k1", platform: "tiktok", ad: "Kanal", acik: true }] }),
+    anahtarlar: JSON.stringify({ RUNPOD_API_KEY: { v: "x.y" } }),
+  };
+  const b = bot(saglam);
+  Object.assign(b.env, { YOUTUBE_CLIENT_ID: "c", YOUTUBE_CLIENT_SECRET: "gizli-cs", YOUTUBE_REFRESH_TOKEN: "gizli-rt", GITHUB_TOKEN: "gizli-gh", RUNPOD_API_KEY: "gizli-rp", GROQ_API_KEY: "gizli-gr" });
+  const ag = [];
+  globalThis.fetch = async (url, ek) => (ag.push(`${url} ${JSON.stringify([...new Headers(ek?.headers)])} ${ek?.body || ""}`), Response.json({}, { status: 401 }));
+  const dene = async (x) => (await (await x.iste("/onarim/deneme?ekran=zamanlayici")).json()).hata;
+  assert.equal(await dene(b), "");
+  assert.deepEqual(b.yazilan, []);
+  assert.ok(!/gizli-|telegram\.org|dispatches/.test(ag.join("\n")), ag.join("\n"));
+
+  const kirik = bot({ ...saglam, yayin_plani: JSON.stringify([null]), uret_kuyruk: JSON.stringify([{ id: "a1", konu: "Dedemin gizli hatırası" }]) });
+  assert.match(await dene(kirik), /^TypeError \(\w+\)$/); // yalnız hatanın adı ve yeri: günlük herkese açık
+  assert.deepEqual(kirik.yazilan, []);
 });
 
 test("Telegram'ın reddedeceği ekran kusurludur", () => {

@@ -39,7 +39,7 @@ export function islevParcasi(kod, satir, enCok = 90) {
   return { bas: bas + 1, son: son + 1, metin: s.slice(bas, son + 1).join("\n") };
 }
 
-const BICIM = `Reply with edit blocks only, in exactly this format:
+export const BICIM = `Reply with edit blocks only, in exactly this format:
 NEDEN: one short Turkish sentence for the bot's owner, no technical words
 DOSYA: panel.js
 <<<<<<< BUL
@@ -48,7 +48,7 @@ lines copied character by character from the given source, 1-8 lines, unique in 
 the new lines
 >>>>>>> KOY
 Repeat DOSYA and the block for each edit.`;
-const YASAKLAR = "Never touch anything about pods, RunPod, money, API keys, tokens, webhook checks, user id checks, YouTube permissions or publishing mode. No new dependencies, network calls, eval, import or require. Lines and functions that open or close pods, publish, delete or check the user must stay exactly as they are. Never print, copy, spread or rename o, o.a or env; pass them only as the first argument of an existing bot function.";
+export const YASAKLAR = "Never touch anything about pods, RunPod, money, API keys, tokens, webhook checks, user id checks, YouTube permissions or publishing mode. No new dependencies, network calls, eval, import or require. Lines and functions that open or close pods, publish, delete or check the user must stay exactly as they are. Never print, copy, spread or rename o, o.a or env; pass them only as the first argument of an existing bot function.";
 
 const HATA_YONERGESI = `You repair one bug in a live Telegram bot (Cloudflare Worker, plain ES modules, comments in Turkish).
 - Fix the root cause with the smallest change, usually 1-5 lines. Behaviour for valid data must stay exactly the same.
@@ -58,7 +58,7 @@ const HATA_YONERGESI = `You repair one bug in a live Telegram bot (Cloudflare Wo
 ${BICIM}`;
 
 // Komutu yerine ulaştıran büyük işlevler: hata içlerinde değilse yer kaplamasınlar.
-const DAGITICI = new Set(["runCommand", "guncellemeIsle", "dugmeCalistir", "panelKomutu", "Object.fetch", "Object.scheduled", "gozle"]);
+export const DAGITICI = new Set(["runCommand", "guncellemeIsle", "dugmeCalistir", "panelKomutu", "Object.fetch", "Object.scheduled", "gozle"]);
 
 /** hata: tekrar.mjs'in gördüğü hata. once: önceki başarısız denemeler [{ yama, neden }]. */
 export function hataIstemi({ hata, kaset, dosyalar, once = [] }) {
