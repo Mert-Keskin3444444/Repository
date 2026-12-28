@@ -1142,6 +1142,29 @@ def test_short_basa_donerken_kararmaz(tmp_path, monkeypatch, w, h, bolum, kuyruk
 
 
 @FFMPEG
+def test_muzik_ya_da_altyazi_dusse_de_video_cikar(tmp_path, monkeypatch):
+    """Süs hatası, bir saatte çizilmiş videoyu düşürmez: sözü kalır, nedeni notlarda yazar."""
+    import muzik_kutuphanesi as mk
+    goruntu, soz, out = (str(tmp_path / ad) for ad in ("g.mp4", "s.wav", "son.mp4"))
+    subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=0x808080:s=180x320:r=60:d=4", goruntu], check=True)
+    subprocess.run(["ffmpeg", "-v", "error", "-f", "f32le", "-ar", str(oa.SR), "-ac", "1", "-i", "-", soz], input=_soz(oa.SR, (.12, 0), (2, 1)).tobytes(), check=True)
+
+    def calistir(cmd, *_):
+        s = subprocess.run(cmd, capture_output=True, text=True)
+        return s.returncode, s.stderr
+
+    def dus(*_):
+        raise ValueError("bozuk kayıt")
+    monkeypatch.setattr(oa, "muzik_sec", dus)
+    k = u.Kurgu(*[None] * len(u.Kurgu._fields))._replace(klasor=str(tmp_path), goruntu=goruntu, prompt="a", parca=1, boyut=(180, 320), imza="", stil="klasik",
+                                                       ruh="sinematik", tohum=1, parcalar=[], muzik="")
+    yer, notlar = oa.yerlesim_hesapla([0], [2.12], 4), []
+    assert u.kurgula(k, [(0, soz, 2.12)], ["Bir iki üç"], yer, dus, out, calistir, notlar), notlar
+    assert any("UYARI: müzik konamadı" in n for n in notlar) and any("UYARI: altyazı yazılamadı" in n for n in notlar)
+    assert np.abs(mk.oku(out)).max() > .05 and not os.path.exists(out + ".srt")
+
+
+@FFMPEG
 def test_piksel_sanati_son_videoda_gercek_izgaraya_oturur(tmp_path):
     """Yumuşak gelen piksel görüntüsü: her kare tek renktir, altyazı ızgaraya girmez, gerçekçi videonun yolu değişmez."""
     piksel = "A fox. It runs. Animated 16-bit pixel art scene from a retro adventure game"

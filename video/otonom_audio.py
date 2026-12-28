@@ -532,12 +532,15 @@ def miks_yaz(satirlar, yer: Yerlesim, ruh: str, sahne_kesmeleri: list[float], ou
         b = int(bas * SR)
         x = x[:n - b]
         ses[b:b + len(x)] += x
-    muzik, bilgi = muzik_sec(ruh, yer.sure, tohum, sahne_kesmeleri, SON_SONME * basa_don)
     pay, not_ = MUZIK_PAYI.get(muzik_duzeyi, (1.0, ""))
-    bilgi = "müziksiz" if not pay else bilgi + not_
-    # Müzik vuruşla girer ve kesmedeki vuruşu duyulsun diye sözden ancak 0,1 sn önce kısılmaya başlar
-    muzik = sm.muzik_izi(ses, n, bool(satirlar), muzik, MUZIK_ARA_DB, giris=0.01, once=0.1, son=SON_DONUS,
-                         cikis=SON_SONME * (not basa_don)) * np.float32(pay)
+    try:
+        muzik, bilgi = muzik_sec(ruh, yer.sure, tohum, sahne_kesmeleri, SON_SONME * basa_don)
+        bilgi = "müziksiz" if not pay else bilgi + not_
+        # Müzik vuruşla girer ve kesmedeki vuruşu duyulsun diye sözden ancak 0,1 sn önce kısılmaya başlar
+        muzik = sm.muzik_izi(ses, n, bool(satirlar), muzik, MUZIK_ARA_DB, giris=0.01, once=0.1, son=SON_DONUS,
+                             cikis=SON_SONME * (not basa_don)) * np.float32(pay)
+    except Exception as exc:        # ortam sesi gibi: bozuk kayıt, bir saatte çizilmiş videoyu düşürmez
+        muzik, bilgi = np.zeros((n, 2), np.float32), f"UYARI: müzik konamadı ({type(exc).__name__}: {str(exc)[:80]})"
     nefes = son_nefes(ses, sahne_kesmeleri) if satirlar else None
     if nefes is not None:
         muzik *= nefes[:, None]
