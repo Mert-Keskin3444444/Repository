@@ -468,7 +468,7 @@ test("her video ayarı ekrandan değişir, işe yazılır ve varsayılana döner
     assert.equal(secenek.length, Object.keys(t.degerler).length);
     await b.dokun(secenek.at(-1));
     assert.equal(b.store.get(t.kv), Object.keys(t.degerler).at(-1));
-    assert.match(b.son().text, t.ust ? /\n✅ 👤 Anlatan: 👨 Erkek/ : /^✅/);
+    assert.match(b.son().text, t.ust ? { cins: /\n✅ 👤 Anlatan: 👨 Erkek/, muzik: /\n✅ 🎵 Müzik: 🔇 Müziksiz/ }[alan] : /^✅/);
   }
   const once = b.kayit.yazma;
   for (const k of ["/video_ayar res 8K", "/video_ayar sure constructor", "/uret_res 8K", "/uret_sure 7", "/uret_tts espeak"]) {
@@ -480,7 +480,7 @@ test("her video ayarı ekrandan değişir, işe yazılır ve varsayılana döner
   await b.dokun("/uret_res 4k");
   await b.dokun("/uret kayıp yıldız");
   const [k] = b.json("uret_kuyruk");
-  assert.deepEqual([k.sure, k.cozunurluk, k.kurgu, k.anlatici, k.anlatici_elle, k.tts, k.yayin_turu, k.anlatici_cins], [10, "4K60", "sade", "sinematik", true, "chatterbox", "video", "erkek"]);
+  assert.deepEqual([k.sure, k.cozunurluk, k.kurgu, k.anlatici, k.anlatici_elle, k.tts, k.yayin_turu, k.anlatici_cins, k.muzik], [10, "4K60", "sade", "sinematik", true, "chatterbox", "video", "erkek", "yok"]);
   await b.dokun("/video_ayar sifirla");
   for (const [alan, t] of Object.entries(VIDEO_AYAR)) assert.ok((b.store.get(t.kv) ?? t.varsayilan) === t.varsayilan || b.store.get(t.kv) === "8K", alan);
   assert.ok(!veri(b.son()).includes("/video_ayar sifirla"));

@@ -27,6 +27,7 @@ KESME_PAY = 0.08        # sığıyorsa: kaydın başındaki 0,12 sn sessizlikle 
 KONUSAN_PAY, KONUSAN_SON = 0.15, 0.1        # ekrandaki kişinin sözü kesmeden bu kadar sonra başlar, sonraki kesmeden bu kadar önce biter
 ARA_PAY = 0.25          # iki satır arasında en az bu kadar nefes
 SON_PAY = 0.9           # son sözden sonra videonun kendiliğinden bitmesi için
+MUZIK_PAYI = {"kisik": (10 ** (-7 / 20), " kısık"), "yok": (0.0, "")}      # Mert'in bottan seçtiği düzey (işteki "muzik"); boşsa olduğu gibi
 MUZIK_ARA_DB = -9.0     # uzun boşlukta müzik sözün bu kadar altına yükselir; söz sürerken seviye değişmez (-20)
 # Son sözün ardında SON_PAY kadar yer var: müzik ve ortam sesi hemen geri gelir, görüntüyle birlikte (son_kodla) söner; video sessizce bitmez
 SON_DONUS, SON_SONME = (0.1, 0.12), 0.45
@@ -54,7 +55,10 @@ _AD_DEGIL = r"(?!\w*(?:['’]|\s+(?:bey|han[ıi]m)\b))"
 # Telegram'daki görsel tarz anahtarlarının duygusu (listede olmayanlar konuşmaz).
 _TARZ_RUHU = {
     "korku": "korku", "duygu": "huzun", "pixar": "masal", "fener": "masal", "mini": "masal", "viral": "eglence", "doga": "belgesel",
-    "bilimkurgu": "belgesel", "tarih": "belgesel", "mitoloji": "macera", "fantastik": "macera", "asmr": "huzur",
+    "bilimkurgu": "belgesel", "tarih": "belgesel", "mitoloji": "macera", "fantastik": "macera", "asmr": "huzur", "noir": "korku", "seksen": "huzun",
+    **dict.fromkeys(("western", "kiyamet", "neon", "cizgiroman"), "macera"), **dict.fromkeys(("baski", "lowpoly", "kum"), "huzur"),
+    **dict.fromkeys(("kil", "kece", "ahsap", "izometrik", "suluboya", "kagit", "golge", "minyatur", "origami", "nakis", "tebesir"), "masal"),
+    **dict.fromkeys(("cizgi", "retro", "popart", "tugla", "balon", "piksel", "pikselfilm", "gameboy", "kup"), "eglence"),
 }
 
 
@@ -164,13 +168,45 @@ def anlatici_kaydi(ruh: str, cins: str = "") -> Path:
 SON_BOSLUK = 0.03
 
 
-def duraklari_sustur(x: np.ndarray) -> np.ndarray:
+def gurultuyu_sil(x: np.ndarray, kat: float = 2.5, taban: float = 0.1) -> np.ndarray:
+    """Odanın gürültüsünü kaydın en sessiz anlarından ölçüp her bantta onun kat katını düşer (en çok taban'a kadar kısar). ffmpeg'in afftdn'i
+    gürültüyü ölçmüyor, tertemiz kaydın bile tizini pesine göre 4-8 dB kısıyordu. Bu, sessiz yerde okunan kayda dokunmaz."""
+    n, adim = 2048, 512
+    pencere = np.sqrt(np.hanning(n + 1)[:-1])
+    bant = np.fft.rfft(np.lib.stride_tricks.sliding_window_view(np.pad(x, (n, n + adim)), n)[::adim] * pencere, axis=1)
+    guc = np.abs(bant) ** 2
+    ic = guc[n // adim:max(n // adim + 1, len(x) // adim)]                  # baştaki ve sondaki boş dolgu gürültü ölçüsüne girmesin
+    toplam = ic.sum(axis=1)
+    gurultu = ic[toplam <= np.percentile(toplam, 12)].mean(axis=0)
+
+    def yay(a):                                                              # tek tek bantlar açılıp kapanmasın: çınlama duyulur
+        b = np.pad(a, 1, mode="edge")
+        return sum(b[i:i + a.shape[0], j:j + a.shape[1]] for i in range(3) for j in range(3)) / 9
+
+    kazanc = yay(np.maximum(np.sqrt(np.maximum(1 - kat * gurultu / np.maximum(yay(guc), 1e-12), 0)), taban))
+    y = np.zeros(len(bant) * adim + n)
+    for i, k in enumerate(np.fft.irfft(bant * kazanc, n, axis=1) * pencere):
+        y[i * adim:i * adim + n] += k / 2                                    # dörtte bir adımlı Hann pencerelerinin toplamı 2
+    return y[n:n + len(x)].astype(np.float32)
+
+
+def soz_araligi(olcu: np.ndarray) -> tuple[int, int]:
+    """Sözün başladığı ve bittiği örnek; baştaki ve sondaki kısa tıkırtı (telefona dokunma, oda sesi) söz sayılmaz."""
+    pen = SR // 100
+    guc = np.sqrt(np.mean(olcu[:len(olcu) // pen * pen].reshape(-1, pen).astype(np.float64) ** 2, axis=1) + 1e-12)
+    sesli = np.flatnonzero(20 * np.log10(guc / guc.max()) > -35.0)
+    obekler = [k for k in np.split(sesli, np.flatnonzero(np.diff(sesli) > 20) + 1) if len(k) >= 15] or [sesli]
+    return max(0, obekler[0][0] * pen - SR // 20), min(len(olcu), (obekler[-1][-1] + 1) * pen + SR * 3 // 100)
+
+
+def duraklari_sustur(x: np.ndarray, olcu: np.ndarray | None = None) -> np.ndarray:
     """Anlatıcı kaydının cümle aralarındaki dip gürültüsünü ve soluğu siler. Model kaydın zeminini de sürdürür: aralarında hışırtı kalan
-    kayıtla okunan hikâyede durak tam susmuyor, hikâye satırlarına ayrılamıyordu."""
+    kayıtla okunan hikâyede durak tam susmuyor, hikâye satırlarına ayrılamıyordu. olcu: durakların arandığı, gürültüsü sert silinmiş eşi."""
+    olcu = x if olcu is None else olcu
     pen, kare = SR // 100, len(x) // (SR // 100)
     if kare < 20:
         return x
-    guc = np.sqrt(np.mean(x[:kare * pen].reshape(kare, pen).astype(np.float64) ** 2, axis=1) + 1e-12)
+    guc = np.sqrt(np.mean(olcu[:kare * pen].reshape(kare, pen).astype(np.float64) ** 2, axis=1) + 1e-12)
     db, acik = 20 * np.log10(guc / np.percentile(guc, 99)), np.ones(len(x), np.float32)
     for esik, en_az in ((-36.0, 6), (-27.0, 20)):                           # uzun boşlukta soluk da silinir; kısa boşluk sözün kendi kapanışıdır
         sesli = np.flatnonzero(db > esik)
@@ -181,20 +217,23 @@ def duraklari_sustur(x: np.ndarray) -> np.ndarray:
 
 
 def kendi_kaydi(kayit, klasor: str) -> tuple[str, str]:
-    """Klonlanacak sesin sahibinin okuduğu (dosya, söz), anlatıcı kayıtlarının biçiminde: 48 kHz tek kanal, uğultusuz, aynı düzeyde, sonu
+    """Klonlanacak sesin sahibinin okuduğu (dosya, söz), anlatıcı kayıtlarının biçiminde: 48 kHz tek kanal, gürültüsüz, aynı düzeyde, sonu
     sözün hemen ardında (bkz. SON_BOSLUK). Kullanılamayacak kayıtta ValueError."""
-    from ses_profilleri import parca_kirp
-
     dosya, soz = kayit
     if not str(soz or "").strip():
         raise ValueError("kayıtta okunan söz yazmıyor")
-    r = subprocess.run(["ffmpeg", "-v", "error", "-i", str(dosya), "-t", "40", "-af", "highpass=f=70,afftdn=nf=-30", "-f", "f32le", "-ar", str(SR),
-                        "-ac", "1", "-"], capture_output=True)
-    x = parca_kirp(np.frombuffer(r.stdout, np.float32), SR, -35.0, 0.05).copy() if r.returncode == 0 and r.stdout else np.zeros(0, np.float32)
-    duzey = float(np.sqrt(np.mean(x ** 2))) if len(x) else 0.0
+    r = subprocess.run(["ffmpeg", "-v", "error", "-i", str(dosya), "-t", "40", "-af", "highpass=f=70", "-f", "f32le", "-ar", str(SR), "-ac", "1", "-"],
+                       capture_output=True)
+    ham = np.frombuffer(r.stdout if r.returncode == 0 else b"", np.float32)
+    if len(ham) < SR or not np.any(ham):
+        raise ValueError("kayıt okunamadı ya da okunan sözle uyuşmuyor")
+    olcu = gurultuyu_sil(ham, 6.0, 0.01)
+    kes = slice(*soz_araligi(olcu))
+    x, olcu = gurultuyu_sil(ham)[kes], olcu[kes]
+    duzey = float(np.sqrt(np.mean(x ** 2)))
     if duzey < 1e-3 or not 7 <= len(soz) / (len(x) / SR) <= 24:             # sessiz, yarım kalmış ya da sözüne uymayan kayıt
         raise ValueError("kayıt okunamadı ya da okunan sözle uyuşmuyor")
-    x = duraklari_sustur(x) * np.float32(10 ** (-22 / 20) / duzey)
+    x = duraklari_sustur(x, olcu) * np.float32(10 ** (-22 / 20) / duzey)
     x = np.concatenate([np.zeros(SR // 20, np.float32), x, np.zeros(int(SON_BOSLUK * SR), np.float32)])
     yol = os.path.join(klasor, "kendi_sesi.wav")
     with wave.open(yol, "wb") as f:
@@ -477,11 +516,11 @@ def son_nefes(ses: np.ndarray, kesmeler: list[float]) -> np.ndarray | None:
 
 
 def miks_yaz(satirlar, yer: Yerlesim, ruh: str, sahne_kesmeleri: list[float], out_wav: str, tohum: int = 0,
-             parca_promptlari: list[str] = (), klipler: list[str] = ()) -> str:
+             parca_promptlari: list[str] = (), klipler: list[str] = (), muzik_duzeyi: str = "") -> str:
     """satirlar: [(no, wav, süre)]. Tam `yer.sure` uzunlukta, stereo, HEDEF_LUFS düzeyinde wav yazar; kullanılan müziği ve ortam sesini döndürür.
     parca_promptlari: 5 sn'lik parçaların promptları; sahnenin yerine uyan ortam sesi bunlardan seçilir.
     klipler: parça başına görüntü; yürüyen insanın adım sesleri görüntüyle aynı anda konur (otonom_ayak); çarpan kapı, düşen taş,
-    çatlayan duvar ve kırılan camın sesi de (otonom_olay)."""
+    çatlayan duvar ve kırılan camın sesi de (otonom_olay). muzik_duzeyi: MUZIK_PAYI'ndaki ad; ortam ve olay sesleri ondan etkilenmez."""
     import muzik_kutuphanesi as mk
     import sfx_miks as sm
 
@@ -492,8 +531,10 @@ def miks_yaz(satirlar, yer: Yerlesim, ruh: str, sahne_kesmeleri: list[float], ou
         x = x[:n - b]
         ses[b:b + len(x)] += x
     muzik, bilgi = muzik_sec(ruh, yer.sure, tohum, sahne_kesmeleri)
+    pay, not_ = MUZIK_PAYI.get(muzik_duzeyi, (1.0, ""))
+    bilgi = "müziksiz" if not pay else bilgi + not_
     # Müzik vuruşla girer ve kesmedeki vuruşu duyulsun diye sözden ancak 0,1 sn önce kısılmaya başlar
-    muzik = sm.muzik_izi(ses, n, bool(satirlar), muzik, MUZIK_ARA_DB, giris=0.01, once=0.1, son=SON_DONUS, cikis=SON_SONME)
+    muzik = sm.muzik_izi(ses, n, bool(satirlar), muzik, MUZIK_ARA_DB, giris=0.01, once=0.1, son=SON_DONUS, cikis=SON_SONME) * np.float32(pay)
     nefes = son_nefes(ses, sahne_kesmeleri) if satirlar else None
     if nefes is not None:
         muzik *= nefes[:, None]

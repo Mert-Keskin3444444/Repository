@@ -421,6 +421,17 @@ NESNE_KIMLIK = ("The {sira} reference image shows the key object: {tarif} Same s
                 "natural size; the plain background of that image is not in this shot.")
 KISA_NESNE = ("The {sira} reference image shows the key object: {tarif} Same shape, color and material as there, at its real size, "
               "without its plain background.")
+# Ana karede kişi boydandır, yüzü boyun %6-10'udur: 1280 piksellik karede yüz portrelere bakılmadan çizilince aynı kurye üç sahnede üç ayrı adam oldu
+# (28 Aralık). Kişi başına bir kez yakın portre çizilir, yüzün göründüğü sahnelere ek referans olur (bkz. otonom_kimlik).
+YUZ_PORTRE = ("Close-up portrait photograph of the same person as in the reference image, the head and shoulders fill the frame. Exactly the same person: same face "
+              "shape, eyes, eyebrows, nose, lips, jaw, skin, facial hair, hairline and age. {tarif} The person faces the camera with a calm, natural expression, both "
+              "eyes open and clearly visible. Even soft daylight, plain light grey studio background. Realistic photograph, 85mm lens, sharp focus on the eyes, "
+              "natural skin texture with visible pores.")
+# Kişi başına ayrı cümle, iki kişilik sahnede yerin ve ışığın tarifini metin sınırının dışına itiyordu
+YUZ_KIMLIK = "The {sira} reference image is the face of {kim} up close{ikinci}: exactly these eyes, eyebrows, nose, lips, jaw and skin."
+KISA_YUZ = "The {sira} reference image is the face of {kim}{ikinci}: exactly this face."
+YUZ_KIMLIK_2 = ", the {sira} is the face of {kim}"
+_SIRA = ("first", "second", "third", "fourth", "fifth", "sixth")
 KISA = {KIMLIK: KISA_KIMLIK, YER_KIMLIK: KISA_YER_KIMLIK, YAN_KIMLIK: KISA_YAN_KIMLIK}
 
 # "Hugging the brown puppy tight against his chest" üç kol çizdirdi: biri köpeği sarıyor, biri yanda sarkıyordu. Kolların sayısı ve işi
@@ -2311,8 +2322,9 @@ def _sirala(x: list[str]) -> str:
     return " and ".join(filter(None, (", ".join(x[:-1]), x[-1])))
 
 
-def sahne_promptu(bas: str, ozel: str, son: str, kimlik: str = KIMLIK, ikinci: str = "", nesne: str = "") -> str:
-    """Model sınırı aşan metnin sonunu, yani stili keser; onun yerine burada sırayla kısalır: kimlik cümleleri kısa hâline geçer,
+def sahne_promptu(bas: str, ozel: str, son: str, kimlik: str = KIMLIK, ikinci: str = "", nesne: str = "", yuzler: tuple[str, ...] = ()) -> str:
+    """yuzler: yüz portresi referans verilen kişilerin adları, kişi ve eşya portrelerinden sonraki sırayla ("the main character", "the old woman").
+    Model sınırı aşan metnin sonunu, yani stili keser; onun yerine burada sırayla kısalır: kimlik cümleleri kısa hâline geçer,
     kahramanın genel tarifi ve anılmayan mekân ayrıntısı düşer (referans görsel gösteriyor), sahnenin doku ve ön plan cümleleri
     düşer, en son kahramanın göz, saç ve giysisi."""
     ozel = tek_olcek(ozel, bas)
@@ -2364,9 +2376,13 @@ def sahne_promptu(bas: str, ozel: str, son: str, kimlik: str = KIMLIK, ikinci: s
         dunya = _dunya(ortak)
         ortak = [y for y in (c if c in dunya else _ustu(c) for c in ortak) if y] or ortak
 
-    def ek_metni(ikinci_kalip: str, nesne_kalip: str) -> str:
+    def ek_metni(ikinci_kalip: str, nesne_kalip: str, yuz_kalibi: str) -> str:
         return " ".join(x for x in (ikinci_kalip.format(tarif=ikinci) if ikinci else "",
-                                    nesne_kalip.format(sira="third" if ikinci else "second", tarif=nesne) if nesne else "") if x)
+                                    nesne_kalip.format(sira="third" if ikinci else "second", tarif=nesne) if nesne else "",
+                                    yuz_kalibi.format(sira=yuz_sira[0], kim=yuzler[0], ikinci="".join(
+                                        YUZ_KIMLIK_2.format(sira=s, kim=x) for s, x in zip(yuz_sira[1:], yuzler[1:]))) if yuzler else "") if x)
+
+    yuz_sira = _SIRA[1 + bool(ikinci) + bool(nesne):]
 
     kollar = _iki_kol(bas, ozel, ikinci) if ikinci and no != AYRINTI else ""
     ucan = ucan_kus(bas, ozel, ikinci) if no != AYRINTI else ""
@@ -2381,7 +2397,7 @@ def sahne_promptu(bas: str, ozel: str, son: str, kimlik: str = KIMLIK, ikinci: s
     uzun, kisa = (x.format(tarif="{tarif}", **hayvan) for x in (IKINCI_HAYVAN, KISA_IKINCI_HAYVAN)) if hayvan else (IKINCI_KIMLIK, KISA_IKINCI)
     ek, kisa_ek = (" ".join(x for x in (y, kollar, UCAN.format(ucan).strip() if ucan else "", YUZEN.format(yuzen) if yuzen else "",
                                       MERDIVEN.format(*yon, cikan) if cikan else "") if x)
-                     for y in (ek_metni(uzun, NESNE_KIMLIK + boyu), ek_metni(kisa, KISA_NESNE + boyu)))
+                     for y in (ek_metni(uzun, NESNE_KIMLIK + boyu, YUZ_KIMLIK), ek_metni(kisa, KISA_NESNE + boyu, KISA_YUZ)))
     # Ana karede yazılmaz: orada beden zaten doğruydu, bu cümle yüzü maskeye çevirdi
     melez = "" if (yakin and not ikinci) or gizli or no == AYRINTI else melez_beden(bas, ikinci)
     # Yüzün yakın planında ölçeği referans görsel gösterir; başka bir yerin içinde (kibrit kutusundaki fırın) eşyalar onun boyundadır
@@ -2561,6 +2577,36 @@ def boydan_yaklastir(kare, kutular, kisiler: list[tuple[str, int]], esya: list[s
     return kare.crop(kutu).resize((w, h), Image.LANCZOS) if kutu else None
 
 
+# Yüzü bütünüyle örten başlık: portresi yüzü açık çizilir, sahnede maskesini çıkarmış olurdu
+_YUZ_ORTULU = re.compile(r"\b(?:masks?|masked|balaclava|visor|space ?suit|spacesuit|astronaut|cosmonaut|diving helmet|(?:closed|full-face|great) helm(?:et)?|veil(?:ed)?|faceless)\b", re.I)
+# Sırtı dönük kişinin yüzü örnek verilirse model onu kameraya çevirir
+_SIRTI_DONUK = re.compile(r"\b(?:seen|viewed|shot|filmed|framed|follow\w*|him|her|them) from behind\b|\bback view\b|\b(?:his|her|their|the) backs? (?:turned )?(?:to(?:ward)?s? |facing )?(?:the camera|us)\b|"
+                          r"\baway from (?:the camera|us)\b|\b(?:walk|run|rid|strid|hurr|wander|gallop|sail|driv|disappear)\w* (?:slowly |quickly |off )?(?:away|into the distance)\b", re.I)
+
+
+def yuzu_olan(tarif: str, son: str) -> bool:
+    """Yüz portresi çizilecek kişi mi: gerçekçi filmde, yüzü açık, tek bir insan."""
+    from otonom_denetci import _insan
+    return bool(tarif) and _insan(tarif) == 1 and not (COGUL.match(tarif) or CIZIM.search(son) or melez_beden(tarif) or _YUZ_ORTULU.search(tarif))
+
+
+_YUZDE = re.compile(
+    r"\b(?:hair\w*|curls?|dreadlocks|afro|braid(?:s|ed)?|ponytails?|pigtails?|bun|beards?|bearded|mo?usta(?:che|ches|ched|chioed)|stubble\w*|goatee|sideburns|clean-shaven|bald\w*|shaved|eyes?|eyed|"
+    r"eyebrows?|brows?|lashes|face|faced|cheeks?|cheekbones|jaw\w*|chin|nose|lips?|forehead|skin\w*|complexion|scars?|freckle\w*|wrinkle\w*|moles?|dimples?|ears?|glasses|"
+    r"spectacles|years?|in (?:his|her|their) \w+|aged?|elderly|teenage\w*)\b", re.I)
+_SAC_BOYU = re.compile(r"\b(?:to|down|past|over|at) (?:his|her|the) (?:waist|hips?|knees?|back)\b.*", re.I)
+
+
+def yuz_tarifi(tarif: str) -> str:
+    """Tarifin kişiyi ve yüzünü anlatan parçaları. Giysi kırpılmış referansta zaten görünür; elindeki eşya yazılınca omuzlarında iki baston, "gold tooth"
+    yazılınca kapalı dudağında altın bir leke çizildi."""
+    ilk, *kalan = re.split(r",\s+(?:and\s+)?|\s+and\s+(?!(?:pepper|white|gr[ae]y|silver)\b)", _cumleler(tarif)[0].rstrip("."))
+    kisi = next((i for i, x in enumerate([ilk, *kalan]) if re.search(rf"\b(?:{'|'.join(KISI)})\b", x, re.I)), 0)
+    parcalar = [ilk, *(_SAC_BOYU.sub("", x).strip() for i, x in enumerate(kalan, 1) if i <= kisi or _YUZDE.search(x))]
+    # "with a lean, weathered build" ortasından bölünür
+    return ", ".join(re.sub(r"\s+with an? [\w-]+$", lambda m: m[0] if _YUZDE.search(m[0]) else "", x) for x in parcalar) + "."
+
+
 def promptlari_kodla(promptlar: list[str], cihaz: str) -> list:
     """Metin kodlayıcı yalnız kodlama sırasında bellekte durur."""
     import torch
@@ -2708,8 +2754,10 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
     """denetci: otonom_denetci.denetci_yukle; metnine uymayan karenin önce yalnız kusuru düzeltilir, olmazsa kare baştan çizilir.
     None: yalnız benzerliğe bakılır. son_kare: yakın planların birkaç saniye sonrası da çizilir ("sonlar"); klip
     ikisinin arasını doldurur. foto: referans dizinin görseli değil, kahramanın fotoğrafıdır."""
-    from otonom_denetci import (_insan, ana_sorulari, boy_plani, cift_sorulari, kayma_sorulari, kesince_bozulan, kusur, notu, onarim_metni, portre_orani,
-                                portre_sorulari, sahne_sorulari, son_kare_metinleri, yakin_plan, yerinde_duruyor, yan_portre_sorulari)
+    import otonom_kimlik as kimlik
+    from otonom_denetci import (_insan, _tarifi, ana_sorulari, boy_plani, cift_sorulari, kayma_sorulari, kesince_bozulan, kusur, notu, onarim_metni, portre_orani,
+                                portre_sorulari, sahne_sorulari, son_kare_metinleri, yakin_plan, yerinde_duruyor, yan_portre_sorulari, yuz_onarim_metni,
+                                yuz_portre_sorulari)
 
     denet = None
 
@@ -2785,8 +2833,22 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
         uygun = [False] * len(ozel)
     bakis = yan_bakislar(bas, ozel, uygun)
     onde = [onundeki(bas, o) if y else "" for o, y in zip(ozel, bakis)]
-    yan_metin = {i: postlu(sahne_promptu(esyasiz_yer(yana_donuk_yer(baslar[i]), onde[i]), _AY_ISIGI.sub(_gece_isigi, esyali_olay(bas, ozel[i], onde[i])), son, YAN_KIMLIK,
-                                  ikinciler[i], nesneler[i]), bool(_insan(baslar[i]))) for i, y in enumerate(bakis) if y}
+    # Sahnede yüzü görünenler, referans sırasıyla: {tarifi: metindeki adı}. Arkadan çekimde ve el ayrıntısında yüz yoktur; insan başlı melezin
+    # uzun tarifi yüz cümlesine yer bırakmaz.
+    kisiler = [{} if not kimlik.acik() or melez_beden(bas) or a or kal or _kadraj_no(tek_olcek(o, b), b) == 0 or _SIRTI_DONUK.search(o) else
+               {x: ad for x, ad in ((t or _tarifi(bas), "the main character"), (i, _ad_obegi(i).lower() if i else "")) if yuzu_olan(x, son)}
+               for a, kal, o, b, t, i in zip(ayrinti, kalabalik, ozel, baslar, tek_ikinci, ikinciler)]
+
+    def yan_metni(i: int, yuzler=()) -> str:
+        return postlu(sahne_promptu(esyasiz_yer(yana_donuk_yer(baslar[i]), onde[i]), _AY_ISIGI.sub(_gece_isigi, esyali_olay(bas, ozel[i], onde[i])), son, YAN_KIMLIK,
+                                    ikinciler[i], nesneler[i], tuple(yuzler)), bool(_insan(baslar[i])))
+
+    def sahne_metni(i: int, yuzler=()) -> str:
+        yalniz, b, o = tek_ikinci[i], baslar[i], ozel[i]
+        return postlu(sahne_promptu(b, o if yerler[i] or yalniz else arkada_ayni(b, o), son, YER_KIMLIK if ilk_kez[i] or yalniz else KIMLIK, ikinciler[i], nesneler[i],
+                                    tuple(yuzler)), bool(_insan(b)))
+
+    yan_metin = {i: yan_metni(i) for i, y in enumerate(bakis) if y}
     if yan_metin:
         # "Remove the clock restorer" kadını bırakıp duvardaki saati sildi: insan mesleğiyle değil "person" diye anılır
         silinen = "person" if _insan(bas) and _ad(bas) not in KISI else _kisa_ad(bas)
@@ -2798,15 +2860,18 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
     onarim = {(i, n): m for i, soru in enumerate(sorular) for n, x in enumerate(soru)
               if denetci and (m := onarim_metni(baslar[i - 1] if i else bas, x, ikinciler[i - 1] if i else ""))}
     fotodaki = (_cumleler(bas) or ["The main character"])[0]
+    yuz_metin = {("portre", x): YUZ_PORTRE.format(tarif=yuz_tarifi(x[:1].upper() + x[1:])) for y in kisiler for x in y}
+    yuz_metin |= {("sahne", i): sahne_metni(i, y.values()) for i, y in enumerate(kisiler) if y} | {("yan", i): yan_metni(i, kisiler[i].values()) for i, y in enumerate(bakis) if y and kisiler[i]}
+    yuz_metin |= {("onar", i, x): yuz_onarim_metni(x) for i, y in enumerate(kisiler) for x in y}
     # Sonrakiler çizilmiş karenin düzeltmesidir, görünümü o kareden alır
-    metinler = ([cizim_dili(m, son) for m in [postlu(f"{DIZI_KIMLIK} {ana_metin}", bool(_insan(bas))) if referans else ana_metin] + [
-        postlu(sahne_promptu(b, o if y or yalniz else arkada_ayni(b, o), son, YER_KIMLIK if ilk or yalniz else KIMLIK, ikinci, nesne), bool(_insan(b)))
-        for o, b, y, ilk, yalniz, ikinci, nesne in zip(ozel, baslar, yerler, ilk_kez, tek_ikinci, ikinciler, nesneler)] + [p for _, p in ek.values()]]
+    metinler = ([cizim_dili(m, son) for m in [postlu(f"{DIZI_KIMLIK} {ana_metin}", bool(_insan(bas))) if referans else ana_metin,
+                                              *map(sahne_metni, range(len(ozel))), *[p for _, p in ek.values()]]]
         + list(bitis.values()) + list(yan_metin.values()) + list(onarim.values())
         + ([FOTO_PORTRE.format(fotodaki.rstrip("."), son)] if foto else []))
-    kodlar = promptlari_kodla([tabela_resmi(yas_sayisi(m)) for m in metinler], cihaz)
+    kodlar = promptlari_kodla([tabela_resmi(yas_sayisi(m)) for m in [*metinler, *yuz_metin.values()]], cihaz)
+    kodlar, yuz_kod = kodlar[:len(metinler)], dict(zip(yuz_metin, kodlar[len(metinler):]))
     foto_kod = kodlar.pop() if foto else None
-    onarim = dict(zip(onarim, kodlar[len(kodlar) - len(onarim):]))
+    onarim = dict(zip(onarim, kodlar[len(kodlar) - len(onarim):])) | {(k[1] + 1, ("yuz", k[2])): x for k, x in yuz_kod.items() if k[0] == "onar"}
     bitis = dict(zip(bitis, kodlar[1 + len(ozel) + len(ek):]))
     yan_kod = dict(zip(yan_metin, kodlar[1 + len(ozel) + len(ek) + len(bitis):]))
     gc.collect()
@@ -2828,6 +2893,42 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
             print(f"[otonom_kareler] Portre {ad}, {j + 1}. deneme: not {puan:.2f}, kusur: {soru[kusurlu][0]}", flush=True)
         gorsel.save(os.path.join(klasor, f"{ad}.png"))
         return gorsel
+
+    def yuz_portresi(kod, tarif: str, kaynak, ad: str) -> dict | None:
+        """{"gorsel", "yol", "yuz": yüzün izi}. Kaynaktaki yüze benzeyen ve tarifine uyan ilk çizim, yoksa benzeyenlerin en iyisi; hiçbiri benzemiyorsa None."""
+        if not (asil := next(iter(yuz_puani(kaynak)), None)):
+            return None
+        en, soru = None, yuz_portre_sorulari(tarif)
+        for j in range(deneme):
+            aday = ciz(pipe, kod, kimlik.PORTRE, kimlik.PORTRE, zlib.crc32(tarif.encode()) + 40 + j, cihaz, [kimlik.yuz_kirp(kaynak, asil)])
+            yuz = next(iter(yuz_puani(aday)), None)
+            benzer = kimlik.benzerlik(yuz, asil) if yuz and yuz["boy"] >= 0.2 else -1.0
+            puan, kusurlu = incele(aday, soru)
+            print(f"[otonom_kareler] Yüz portresi {ad}, {j + 1}. deneme: asıl yüze benzerlik {benzer:.2f}, not {puan:.2f}, kusur: {soru[kusurlu][0] if kusurlu is not None else 'yok'}", flush=True)
+            if benzer < kimlik.PORTRE_KABUL:
+                continue
+            if en is None or (kusurlu is None, benzer) > en[0]:
+                en = (kusurlu is None, benzer), aday, yuz
+            if kusurlu is None:
+                break
+        if en is None:
+            return None
+        yol = os.path.join(klasor, f"yuz_{ad}.png")
+        en[1].save(yol)
+        return {"gorsel": en[1], "yol": yol, "yuz": en[2]}
+
+    def yuz_farki(kare, kimler) -> tuple[str, float]:
+        """(portresine en az benzeyen kişinin tarifi, benzerliğinin sınırdan ne kadar aşağıda olduğu); hepsi tutuyorsa ya da yüz okunmuyorsa ("", 0)."""
+        try:
+            gorunen = [y for y in yuz_puani(kare) if y["boy"] >= kimlik.EN_KUCUK]
+        except Exception as exc:
+            print(f"[otonom_kareler] yüz ölçülemedi: {type(exc).__name__}: {str(exc)[:160]}", flush=True)
+            return "", 0.0
+        if len(kimler) == 1:            # yandan görünen kahramanın yerine arkadan geçenin yüzü ölçülmesin
+            gorunen = gorunen[:1]
+        eslesen = kimlik.eslestir([y for y in gorunen if y["donuk"] <= kimlik.DONUK], [yuzler[x]["yuz"] for x in kimler])
+        fark, kim = max(((kimlik.KABUL - y[1], x) for x, y in zip(kimler, eslesen) if y), default=(0.0, ""))
+        return (kim, fark) if fark > 0 else ("", 0.0)
 
     ek_gorsel = {tarif: portre_ciz(kod, tarif, ana_sorulari(tarif) if tur == "ikinci" else portre_sorulari(tarif), f"{tur}_{n:02d}")
                  for n, ((tarif, (tur, _)), kod) in enumerate(zip(ek.items(), kodlar[1 + len(ozel):]))}
@@ -2859,6 +2960,17 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
             break
     ana_yol, bozuk_ana = os.path.join(klasor, "ana.png"), bozuk
     ana.save(ana_yol)
+    yuzler, yuz_puani = {}, None
+    adlar = {x: "kahraman" if x == _tarifi(bas) else f"ikinci_{n:02d}" for n, x in enumerate(dict.fromkeys(x for y in kisiler for x in y))}
+    if adlar:
+        try:
+            yuz_puani = kimlik.kiyas_yukle()
+            for x, ad in adlar.items():
+                if portre := yuz_portresi(yuz_kod["portre", x], x, ek_gorsel.get(x, ana), ad):
+                    yuzler[x] = portre
+        except Exception as exc:        # indirme ya da kart belleği hatası işi durdurmaz: kareler yüz portresi olmadan, eskisi gibi çizilir
+            print(f"[otonom_kareler] yüz portresi çizilemedi: {type(exc).__name__}: {str(exc)[:160]}", flush=True)
+            yuzler = {}
     yanlar = {}
     if yan_kod:
         # Boş yerde kahraman kalmışsa ya da portre başkasıysa sahneler eskisi gibi ana görselden çizilir
@@ -2887,13 +2999,20 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
         sinir = AYRINTI_KABUL if ayrinti[i] else (0.0, KABUL[1]) if yeni_yer[i] or portreler[i] or kalabalik[i] else KABUL
         benzer = [bakilan] + [ek_gorsel[t] for t in ikinciler[i:i + 1] if t and not ayrinti[i]]
         gecti = False
+        # Portrelerden biri eksikse hiçbiri verilmez: metin hepsini sırasıyla anar
+        portreli = [yuzler[x] for x in kisiler[i]] if kisiler[i] and all(x in yuzler for x in kisiler[i]) else []
+        referanslar += [x["gorsel"] for x in portreli]
+        kod, yan = (yuz_kod["sahne", i], yuz_kod.get(("yan", i))) if portreli else (kod, yan_kod.get(i))
         yan_ref = [yanlar["portre"], *referanslar[1:], yan_kesim(yanlar["yer"], bakis[i])] if bakis[i] else []
         for j in range(deneme):
             en, tohumu = n.index(max(n)) if n else 0, tohum + 100 * i + j
-            kaynak = adaylar[en] if j % 2 and (i + 1, bozuk) in onarim else None
+            # Yüzü düzeltmek kimliği tutturur ama bakışı kameraya çevirir, ağlayan ya da bağıran yüzü dondurur: önce başka tohumlar denenir
+            sira = j == deneme - 1 if isinstance(bozuk, tuple) else j % 2
+            kaynak = adaylar[en] if sira and (i + 1, bozuk) in onarim else None
             yandan.append(yandan[en] if kaynak else bool(yan_ref) and j < YAN_DENEME)
-            adaylar.append(rengi_koru(ciz(pipe, onarim[i + 1, bozuk], w, h, tohumu, cihaz, [kaynak]), kaynak) if kaynak
-                           else ciz(pipe, yan_kod[i] if yandan[-1] else kod, w, h, tohumu, cihaz, yan_ref if yandan[-1] else referanslar))
+            asil = [yuzler[bozuk[1]]["gorsel"]] if kaynak and isinstance(bozuk, tuple) else []
+            adaylar.append(rengi_koru(ciz(pipe, onarim[i + 1, bozuk], w, h, tohumu, cihaz, [kaynak, *asil]), kaynak) if kaynak
+                           else ciz(pipe, yan if yandan[-1] else kod, w, h, tohumu, cihaz, yan_ref if yandan[-1] else referanslar))
             p.append(max(olc(g, adaylar[-1:])[0] for g in benzer))
             # Yeni yerin ve ayrıntının rengi ana kareninkine benzemek zorunda değildir
             renk = 0.0 if yeni_yer[i] or kahramansiz[i] else renk_orani(adaylar[-1], bakilan)
@@ -2906,8 +3025,12 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
                 print(f"{iz}, elendi", flush=True)
                 continue
             puan, kusurlu = incele(adaylar[-1], sorular[i + 1])
-            kusurlar.append(sorular[i + 1][kusurlu][0] if kusurlu is not None else "renk" if renk > RENK_KABUL else "")
-            print(f"{iz}, not {puan:.2f}, kusur: {kusurlar[-1] or 'yok'}", flush=True)
+            benzemeyen, fark = yuz_farki(adaylar[-1], kisiler[i]) if portreli else ("", 0.0)
+            kusurlar.append(sorular[i + 1][kusurlu][0] if kusurlu is not None else "renk" if renk > RENK_KABUL else "yuz" if benzemeyen else "")
+            print(f"{iz}, not {puan:.2f}, kusur: {kusurlar[-1] or 'yok'}{f', yüz sınırın {fark:.2f} altında' if benzemeyen else ''}", flush=True)
+            puan = max(0.0, puan - fark)
+            if kusurlu is None and benzemeyen:
+                kusurlu = "yuz", benzemeyen
             if renk > RENK_KABUL:
                 # Havai fişek ya da neon rengi gerçekten yayabilir: hiçbir deneme sınırı tutmazsa yine de metne en çok uyan seçilsin, benzerliğe
                 # kalmasın. Düzeltmeye kaynak olmaz.
@@ -2944,6 +3067,9 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
               f"{sec + 1}/{len(p)}. deneme)", flush=True)
     return {"ana": ana_yol, "kareler": kareler, "sonlar": sonlar, "benzerlik": puanlar, "yeni_yer": yeni_yer, "ayrinti": ayrinti, "uyum": notlar,
             "yaklasan": yaklasan, "donuk": donuk, "denetim_dustu": bool(denetci and not denet),
+            # Klip yolu da bakar: kimin portresi nerede, hangi sahnede kimlerin yüzü görünüyor
+            "yuzler": [{"kim": adlar[x], "tarif": x, "yol": y["yol"]} for x, y in yuzler.items()],
+            "kisiler": [[adlar[x] for x in y if x in yuzler] for y in kisiler],
             "gecmeyen": gecmeyen, "ana_gecmeyen": "" if bozuk_ana is None else sorular[0][bozuk_ana][0]}
 
 

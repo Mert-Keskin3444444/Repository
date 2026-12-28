@@ -1,4 +1,5 @@
 // Telegram Worker uçtan uca testleri: gerçek fetch() girişi, sahte Telegram/RunPod/Groq/YouTube.
+import { dayanikliKv } from "../video/telegram/kv.js";
 import { DOGA_ANLARI, HAMLELER, tarzTohumu, tohumKonu } from "../video/telegram/konu.js";
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
@@ -4139,6 +4140,14 @@ test("KV başka bölgede eski kalsa da kuyruk doğru okunur; ortak kayda ulaşı
   assert.deepEqual((await b.kuyrukta()).map((x) => x.id), ["b2"]);
   b.env.ORTAK.get = () => ({ fetch: async () => { throw new Error("overloaded"); } });
   assert.deepEqual((await b.kuyrukta()).map((x) => x.id), ["a1", "b2"]);
+});
+
+test("botun kendi yazdığı özelliğin kaydı da ortaktır: zamanlayıcı bir dakika önce eklenen satırı ezmez", async () => {
+  const b = nesneli();
+  const kv = dayanikliKv(b.env).CHAT_MEMORY;
+  await kv.put("ozellik_hatirlatici", "yeni");
+  b.store.set("ozellik_hatirlatici", "eski");
+  assert.equal(await kv.get("ozellik_hatirlatici"), "yeni");
 });
 
 test("Oto-Fabrika'nın ilk senaryosu pod açılmadan, sonrakiler pod üretirken yazılır; pod hiçbirini beklemez", async () => {

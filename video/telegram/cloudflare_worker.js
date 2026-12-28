@@ -6,6 +6,7 @@
 import { arsivIstegi } from "./arsiv.js";
 import { GELISTIR_ISTEMI, onarimIstegi, onarimKomutu, onarimNobeti } from "./onarim.js";
 import { yanlisYaniti } from "./yanlis.js";
+import { ozellikKomutu, ozellikYaniti, ozellikZamani, SAATLI } from "./ozellik.js";
 import { gozle, hataYaz, kasetiKapat, kaydet, reddiKurtar } from "./kaset.js";
 import { ayarKomutu, fabrikaCiz, videoAyari } from "./ayar.js";
 import { bildirimTuru, birlesikHarf, duzenlemeYaniti, gecmisDurumu, gecmiseYaz, hataYazisi, ilerlemeMesaji, izlemeAdresi, kanalOku, kusurluyuYenile, panelKomutu, panelZamanlayici, podEkrani, sonVideolar, tahminiBitis, uretimDurumu, uretiyorMu, videoAdresi } from "./panel.js";
@@ -41,6 +42,7 @@ import { yorumHaberi, yorumKomutu, yorumYaniti } from "./yorum.js";
 import { ceviriKomutu, siradakiniCevir } from "./ceviri.js";
 import { baslikKomutu } from "./baslik.js";
 import { rehberKomutu } from "./rehber.js";
+import { devirKomutu, diskZamanlayici } from "./devir.js";
 import { listeKomutu, listeleriTamamla } from "./oynatma.js";
 import { cfSor, groqSor } from "./model.js";
 import { izle, yarimKomutu, yarimZamanlayici } from "./yarim.js";
@@ -49,6 +51,7 @@ import { menuKomutu } from "./menu.js";
 import { araOku, sessizKomutu, sessizMi, sessizYaniti } from "./sessiz.js";
 import { nobetTut, onKontrol } from "./nobetci.js";
 import { bostaKalaniKapat, bostaSn, kapanmaKomutu, kapanmaYaniti, sureOku } from "./kapanma.js";
+import { okunusOku, telaffuzKomutu, telaffuzYaniti } from "./telaffuz.js";
 import { sosyalKomutu, sosyalYaniti, sosyalZamanlayici } from "./sosyal.js";
 import { videoMesaji, videosu } from "./sosyal_video.js";
 import { ornekHikaye } from "./ornek.js";
@@ -2961,6 +2964,7 @@ function isKur(konu, tarz, ayar, paket) {
     altyazi: ayar.altyazi || "oto",
     ...(ayar.imza === undefined ? {} : { imza: ayar.imza }), // köşedeki kanal adı; boşsa imzasız
     ...(["kadin", "erkek"].includes(ayar.cins) ? { anlatici_cins: ayar.cins } : {}),
+    ...(["kisik", "yok"].includes(ayar.muzik) ? { muzik: ayar.muzik } : {}),
     ...(ayar.foto ? { foto: ayar.foto } : {}), // kahramanı Mert'in fotoğrafındaki (foto.js); resmi pod bottan alır
     ...(ayar.sesim ? { anlatici_kayit: { soz: ayar.sesim.soz, ses: ayar.sesim.ses } } : {}), // klonlanan ses (sesim.js); kaydı pod bottan alır
     sure: paket.sure || ayar.sure,
@@ -3280,6 +3284,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
   if (await gunKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await incelemeKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await yedekKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
+  if (await telaffuzKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await sesimKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await fotoKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await yorumKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
@@ -3287,9 +3292,11 @@ async function runCommand(cmdText, env, chatId, messageId) {
   if (await listeKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await baslikKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await rehberKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
+  if (await devirKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await onizlemeKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await sosyalKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await onarimKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
+  if (await ozellikKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await yarimKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
 
   if (cmd === "/yeni_pod") {
@@ -4233,6 +4240,22 @@ const KONUSUZ = /^(?:yap|yaz|ver|uret|olustur|hazirla|cek|ekle|bul|at|soyle|et|b
 
 // Pod açan ve kapatan söz yalnız bunlardan oluşur. Başka kelime varsa söz pod hakkında değildir: "bütün işleri bitir" üretimi
 // bitirmek, "bütün sesleri kapat" videonun sesi, "gpu on dakika çalışsın" süredir; onları asistan okur.
+// Ekranın adı tek başına yazılınca doğrudan açılır.
+const EKRAN_ADLARI = Object.entries({
+  "/kazanc": "kazanc(?:im)?|para kazanma(?: yolu)?",
+  "/gunler": "ozel gun(?:ler)?",
+  "/listeler": "oynatma liste(?:si|leri|lerim)(?:n?i)?",
+  "/ceviri": "ceviri(?:ler|si)?",
+  "/foto": "fotograftan (?:film|video)",
+  "/sesim": "(?:kendi |benim )?ses(?:im|lerim)|ses klonlama",
+  "/karne": "karne(?:m)?",
+  "/imza": "(?:kanal )?imza(?:si|m)?",
+  "/rehber": "rehber",
+  "/basliklar": "(?:yeni )?basliklar",
+}).map(([komut, ad]) => [komut, new RegExp(`^(?:${ad})(?: ekrani(?:ni)?|yi|n?i)?(?: (?:ac|goster|bak|gor)\\w*)?$`)]);
+// "Para bulan kedi" bakiye, "rapor getiren robot" özet ekranı değildir: tek sözcüğe bakan eşleşme, sözün geri kalanı da soru sözüyse geçerlidir.
+const BILGI_SOZU = /^(?:ne|nedir|neler|kadar|kac|kaldi|kalan|kalmis|var|yok|m[iu](?:y[iu]m)?|bitti|bitiyor|doldu|dolu|bos|yeter\w*|yetiyor|goster\w*|gor|bak\w*|ac|soyle|ver|at|cek|getir|listele|su|an|simdi|hemen|son|en|yeni|hangi|bu|o|bir|bi|bana|benim|bizim|toplam|guncel|durum\w*|hesap\w*|bakiye\w*|bky|para\w*|dolar\w*|cuzdan\w*|kredi\w*|ucuz|pahali|depol\w*|disk\w*|dsk|hafiza\w*|volum\w*|alan\w*|yer\w*|gb|gpu\w*|ekran|kart\w*|fiyat\w*|fyt|ucret\w*|saatlik|saat\w*|pod\w*|runpod\w*|sunucu\w*|makine\w*|a40|arge|radar|modeller|model|hugging|face|wan2|vllm|tara|github\w*|repo\w*|commit\w*|kod\w*|ozet\w*|ozt|rapor\w*|gunluk|gunun|bugun\w*|haftalik|gec|link\w*|indir\w*|video\w*|url|mp4|lutfen|acaba|abi|kanka|ya|hadi|zaman|youtube\w*|kanal\w*|kazan\w*|basla\w*)$/;
+
 const POD_ADI = "pod(?:u|lar|lari|larin|larimi|umu)?|pdl|pd|sunucu(?:yu|lar|lari)?|makine(?:yi|ler|leri)?|vds(?:yi|ler|leri)?|gpu(?:yu|lar|lari)?|a40";
 const POD_SOZU = new RegExp(
   `^(?:${POD_ADI}|kpt|kapa|kapat(?:in|ir|sana)?|durdur(?:un|sana)?|off|stop|kes|bitir|ac|acar|acin|acsana|baslat(?:in|ir|sana)?|calistir(?:in|ir|sana)?|on|start|` +
@@ -4267,6 +4290,8 @@ function detectNaturalIntent(text) {
   if (/^sessiz (saat|mod)\w*( (ac|ayarla|goster))?$/.test(t)) return "/sessiz";
   if (/^sessiz (saat|mod)\w* (kapat|kaldir)$/.test(t)) return "/sessiz kapat";
   if (/\bsessiz (saat|mod)|\b(otme|sessiz(e al| ol| kal)|ses cikarma|rahatsiz etme)\w*$/.test(t) && araOku(text)) return `/sessiz ${text}`;
+  const [acilan] = EKRAN_ADLARI.find(([, ad]) => ad.test(t)) || [];
+  if (acilan) return acilan;
   if (/^youtube(u|yu| u| yu)? (yeniden |tekrar )?bagla$/.test(t)) return "/youtube_bagla";
   if (/^(sosyal( medya)?|(sosyal medya|tiktok|instagram)( hesab\w*)? (bagla|ekle)|hesap (bagla|ekle)|(bagli )?(olan )?(sosyal medya )?hesaplar(im)?[ia]?( (goster|gor|bak|listele|neler)\w*)?|hangi (sosyal medya )?hesaplar(im)? bagli|hesaplar(im)? bagli mi)$/.test(t)) return "/sosyal";
   if (t === "kuyruk") return "/uret_liste";
@@ -4309,12 +4334,15 @@ function detectNaturalIntent(text) {
   if (/\b(pod|pdl|pd|sunucu|makine|vds|aktif|calisan)\b/.test(t) && /\b(gost|list|durm|durum|ne|var|acik|kapali|bak|kac)/.test(t)) return "/podlar";
   // "Para bulsun sonda" videoya dair bir dilektir, bakiye ekranı değil: asistan yanıtlar. "Yapabilirsin", "misin" dilek değildir.
   if (t.split(" ").some((k) => /..s[iu]n(?:lar|ler)?$/.test(k) && !/^(?:m[iu]s[iu]n|nasilsin|degilsin|\w*[aeiou]\w+[aeiou]rs[iu]n|\w+yorsun)$/.test(k))) return null;
-  if (/\b(bakiy\w*|bky|para|dolar|cuzdan|kredi|hesap)\b/.test(t)) return "/bakiye";
-  if (/\b(depol|disk|dsk|hafiz|volum|alan|gb)\b/.test(t)) return "/depolama";
-  if (/\b(gpu|ekran\s*kart|fiyat|fyt|ucret|kac\s*dolar|saatlik)\b/.test(t)) return "/gpulist";
-  if (/\b(arge|radar|yeni\s*model|hugging|wan2|vllm|tara)\b/.test(t)) return "/arge";
-  if (/\b(github|repo|commit|son\s*kod)\b/.test(t)) return "/repo";
-  if (/\b(ozet|ozt|rapor|durum\s*ne)\b/.test(t)) return "/ozet";
+  if (t.split(" ").every((k) => BILGI_SOZU.test(k))) {
+    if (/\bpara\w* kazan(?!an)|\bkazanc/.test(t)) return "/kazanc";
+    if (/\b(bakiy\w*|bky|para(?:m|miz)?|dolar|cuzdan|kredi|hesap)\b/.test(t)) return "/bakiye";
+    if (/\b(depol|disk|dsk|hafiz|volum|alan|gb)\b/.test(t)) return "/depolama";
+    if (/\b(gpu|ekran\s*kart|fiyat|fyt|ucret|kac\s*dolar|saatlik)\b/.test(t)) return "/gpulist";
+    if (/\b(arge|radar|yeni\s*model|hugging|wan2|vllm|tara)\b/.test(t)) return "/arge";
+    if (/\b(github|repo|commit|son\s*kod)\b/.test(t)) return "/repo";
+    if (/\b(ozet|ozeti|ozt|rapor|durum\s*ne)\b/.test(t)) return "/ozet";
+  }
   if (/^(kanal|yt|youtube|abone|izlenme|istatistik)$/.test(t)) return "/kanal";
   if (/^(son videolar|videolarim|videolar|son video|en son video|en son videom|son videom|benim son video|benim son videom|shorts|begeniler)$/.test(t) || /\b(benim|kanalimin|son yukledigim)\b.*\b(video|videom|shorts)\b/.test(t)) return "/sonvideolar";
   if (/^(yorum|yorumlar|son yorumlar)$/.test(t)) return "/yorumlar";
@@ -4781,7 +4809,9 @@ async function guncellemeIsle(hamEnv, update) {
     if (await kapanmaYaniti(panelOrtami(env, chatId), istem, metin)) return;
     if (await sessizYaniti(panelOrtami(env, chatId), istem, metin)) return;
     if (await imzaYaniti(panelOrtami(env, chatId), istem, metin)) return;
+    if (await telaffuzYaniti(panelOrtami(env, chatId), istem, metin)) return;
     if (await fotoYaniti(panelOrtami(env, chatId), istem, metin)) return;
+    if (await ozellikYaniti(panelOrtami(env, chatId), istem, metin)) return;
     if (await yanlisYaniti(panelOrtami(env, chatId), msg, metin, guncellemeIsle)) return;
     const yanitKomutu = !metin.startsWith("/") && { [KONU_ISTEMI]: "/uret", [GELISTIR_ISTEMI]: "/gelistir" }[String(istem || "").split("\n")[0]];
     const komut = yanitKomutu ? `${yanitKomutu} ${metin}` : metin;
@@ -4919,6 +4949,7 @@ export class SenaryoYazari {
         else if (is.update.ceviri) await siradakiniCevir(o);
         else if (is.update.liste) await listeleriTamamla(o);
         else if (is.update.ozelGun) await gunHaberi(o, is.update.ozelGun);
+        else if (is.update.ozellik) await ozellikZamani(o, (h) => hataYaz(env, h));
         else if (is.update.asistan) await asistanYaz(o, is.update.asistan);
         else if (fabrika) await fabrikaYaz(env, fabrika);
         else if (site) sonuc = await siteYaz(o, site);
@@ -4972,9 +5003,9 @@ export default {
           return yeni ? [yeni] : liste;
         });
         if (!queue) return Response.json({ ok: false, error: "kuyruk okunamadi" }, { status: 503 });
-        const [bosta_sn, mod, ses_ornek, dil] = await Promise.all([bostaSn(env, kvGet), yayinModu(env), bekleyenOrnekler(env, kvGet).catch(() => []), queue.length ? ikinciDil(panelOrtami(env, env.TELEGRAM_USER_ID)).catch(() => "") : ""]);
+        const [bosta_sn, mod, okunus, ses_ornek, dil] = await Promise.all([bostaSn(env, kvGet), yayinModu(env), okunusOku(env, kvGet), bekleyenOrnekler(env, kvGet).catch(() => []), queue.length ? ikinciDil(panelOrtami(env, env.TELEGRAM_USER_ID)).catch(() => "") : ""]);
         // Yarım emoji (metin sınırında kesilen) podda UTF-8'e çevrilemez: video üretilip yayında düşerdi.
-        return new Response(JSON.stringify({ ok: true, yt_upload_mode: mod, bosta_sn, ...(ses_ornek.length ? { ses_ornek } : {}), ...(dil ? { dil } : {}), yt_jeton: podunJetonu(env, request), queue }, tamHarfli), {
+        return new Response(JSON.stringify({ ok: true, yt_upload_mode: mod, bosta_sn, okunus, ...(ses_ornek.length ? { ses_ornek } : {}), ...(dil ? { dil } : {}), yt_jeton: podunJetonu(env, request), queue }, tamHarfli), {
           status: 200,
           headers: { "Content-Type": "application/json" },
         });
@@ -5079,6 +5110,7 @@ export default {
     }
     // Para güvenliği yukarıda bitti; rapor ve hatırlatmalar ondan sonra.
     await panelZamanlayici(panelOrtami(env, env.TELEGRAM_USER_ID), liste ? liste.bakiye : null, liste ? (await uretimPodlari(env, liste.pods)).length : null).catch(yakala);
+    await diskZamanlayici(panelOrtami(env, env.TELEGRAM_USER_ID), liste?.bakiye).catch(yakala);
     await yarimZamanlayici(panelOrtami(env, env.TELEGRAM_USER_ID)).catch(yakala);
     await onarimNobeti(panelOrtami(env, env.TELEGRAM_USER_ID)).catch(yakala);
     await filmZamanlayici(panelOrtami(env, env.TELEGRAM_USER_ID)).catch(yakala);
@@ -5091,6 +5123,7 @@ export default {
     // Dakikalar sürebilir: en sonda. Zamanlayıcının 10 ms işlemci hakkı hazır senaryoları yeni kurallardan geçirmeye yetmiyor, tur yazmadan
     // kesiliyordu (28 Aralık: havuz yenilenmedi); yazarın hakkı 30 saniyedir.
     if (!(await yazaraVer(env, "hazir", { hazirla: true }))) await hazirla(env).catch(yakala);
+    if (SAATLI && !(await yazaraVer(env, "ozellik", { ozellik: true }))) await ozellikZamani(panelOrtami(env, env.TELEGRAM_USER_ID), yakala).catch(yakala);
     await kasetiKapat(env);
   },
 };

@@ -11,6 +11,7 @@ import { after, before, test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { koy } from "../tools/onarim/olcum.mjs";
 import { ornekKayit } from "../tools/onarim/ornek.mjs";
+import { ORNEK, ORNEK_DENEMESI } from "../tools/onarim/ozellik_yaz.mjs";
 import { BASLIK, BOZUK, DOSYA, DUZGUN, ISLEV, boz, o, saglam, yama } from "./onarici_ornegi.mjs";
 
 const KOK = fileURLToPath(new URL("../", import.meta.url));
@@ -56,6 +57,7 @@ async function yolla(guncelleme) {
 
 /** Zamanlanmış iş gibi: depoyu taze indirir, onarıcıyı bir kez çalıştırır. */
 async function onarici(betik = "onar.mjs", ek = {}) {
+  for (const ad of kv.keys()) if (/^onarim_(?:yz|yargi):/.test(ad)) kv.delete(ad); // her deneme ayrı gün sayılır
   const depo = `${mkdtempSync(join(kok, "is-"))}/`;
   git(kok, "clone", "-q", "-b", "feat/evrim-motoru", uzak, depo);
   mesajlar = [];
@@ -237,6 +239,84 @@ test("yanlış gösteren ekran: Mert söyler, bot nedenini bulur; yapay zekâ ba
   yz = ["OLMAZ: Fiyatlar kayıtlarla aynı."];
   assert.match((await onarici()).soylenen, /düzeltemedim[\s\S]*Fiyatlar kayıtlarla aynı/);
   assert.equal(deftere()[1].durum, "birakildi");
+});
+
+test("yeni özellik kendi dosyasında yazılır, kullanılır, geliştirilir, bölünür ve kaldırılır", async () => {
+  kaynakKoy(saglam[DOSYA]);
+  kv.delete("hata_defteri");
+  const ajanda = (s) => s.replaceAll("/hatirlatici", "/ajanda_deneme").replace("⏰ Hatırlatıcı", "🗒 Ajanda");
+  const yazim = (kod, deneme = ORNEK_DENEMESI) => `NEDEN: Yazdığın saatte haber verir.\nKOD:\n\`\`\`js\n${ajanda(kod)}\`\`\`\n${ajanda(deneme)}`;
+  await dokun("/gelistir Yazdığım saatte bana haber veren bir ajanda ekle");
+  yz = ["YENI", yazim(ORNEK.replace("b.vakit(metin)", "b.saat(metin)")), yazim(ORNEK.replace("async zaman(b) {", "async zaman(b) {\n    await fetch(\"x\");")), yazim(ORNEK), "EVET"];
+  let s = await onarici();
+  assert.equal(deftere()[0].durum, "onarildi", s.cikti + sorulan.at(-1));
+  assert.match(sorulan[2], /YOUR LAST ANSWER FAILED: Deneme hata verdi: TypeError: b\.saat is not a function/);
+  assert.match(sorulan[3], /YOUR LAST ANSWER FAILED: İzin verilmeyen kod: dış bağlantı/);
+  const [k] = deftere();
+  assert.equal(k.ekran, "/ajanda_deneme");
+  assert.match(s.soylenen, /İstediğin değişiklik yayında/);
+  assert.match(await dokun("/ajanda_deneme"), /🗒 Ajanda[\s\S]*Bekleyen hatırlatma yok/);
+  assert.match(await dokun("/ozellikler"), /Ajanda/);
+
+  // Var olan özellik değişir; ikinci bir iş ("büyük istek") parçalara bölünür, parçalar sırayla yapılır.
+  await dokun("/gelistir Ajandada liste boşken Ajandan boş yazsın, sonra da onu kaldır");
+  yz = ["ADIM: Ajandada liste boşken Ajandan boş yazsın\nADIM: Ajanda özelliğini kaldır", "DEGISTIR: ajanda_deneme", yazim(ORNEK.replace("Bekleyen hatırlatma yok.", "Ajandan boş."), 'DENEME: {"dokun":"/hatirlatici ekle"}\nDENEME: {"yaz":"18:30 x"}\nDENEME: {"zaman":"18:30"}\nDENEME: {"dokun":"/hatirlatici"}\nBEKLENEN: Ajandan boş'), "EVET"];
+  s = await onarici();
+  assert.match(s.soylenen, /değişiklik yayında[\s\S]*Sırada:<\/b> Ajanda özelliğini kaldır/, s.cikti + sorulan.at(-1));
+  assert.match(await dokun("/ajanda_deneme"), /Ajandan boş/);
+  assert.deepEqual([deftere().at(-1).durum, deftere().at(-1).parca], ["yeni", true]);
+  yz = ["KALDIR: ajanda_deneme"];
+  s = await onarici();
+  assert.match(s.soylenen, /Ajanda özelliğini kaldırdım/, s.cikti);
+  assert.ok(!(await dokun("/ozellikler")).includes("Ajanda"));
+  assert.equal(git(uzak, "ls-tree", "--name-only", "feat/evrim-motoru", "video/telegram/ozellik_ajanda_deneme.js"), "");
+
+  await dokun("/gelistir Podu her sabah aç");
+  yz = ["OLMAZ: Podu yalnız sen açarsın."];
+  assert.match((await onarici()).soylenen, /yapamadım[\s\S]*yalnız sen açarsın/);
+});
+
+test("eklenen özellik, üstüne başkası eklense de geri alınır; hatası onarılır, özellik kaybolmaz", async () => {
+  kv.delete("hata_defteri");
+  const yazim = (ad, kod = ORNEK) => `NEDEN: x\nKOD:\n\`\`\`js\n${kod.replaceAll("/hatirlatici", `/${ad}`).replace("⏰ Hatırlatıcı", ad)}\`\`\`\n${ORNEK_DENEMESI.replaceAll("/hatirlatici", `/${ad}`)}`;
+  const BOZUK_SATIR = 'b.e(b.kisa(x.metin, 120))', kirik = ORNEK.replace(BOZUK_SATIR, "b.e(x.metin.slice(0, 120))");
+  for (const [ad, kod] of [["birinci_oz", kirik], ["ikinci_oz", ORNEK]]) {
+    await dokun(`/gelistir ${ad} ekle`);
+    yz = ["YENI", yazim(ad, kod), "EVET"];
+    const s = await onarici();
+    assert.equal(deftere().at(-1).durum, "onarildi", s.cikti + sorulan.at(-1));
+  }
+  kv.set("ozellik_birinci_oz", JSON.stringify([{ no: 1, ts: Date.now() + 1e8 }])); // eski kayıtta metin yok
+  assert.match(await dokun("/birinci_oz"), /Hata/);
+  yz = [`NEDEN: Yazısız kayıt da gösterilir.\nDOSYA: ozellik_birinci_oz.js\n<<<<<<< BUL\nb.e(x.metin.slice(0, 120))\n=======\nb.e(b.kisa(x.metin || "", 120))\n>>>>>>> KOY`];
+  const s = await onarici();
+  assert.match(s.soylenen, /kendim onardım/, s.cikti + sorulan.at(-1));
+  assert.match(await dokun("/birinci_oz"), /birinci_oz[\s\S]*1\./);
+  await dokun(`/onarim geri ${deftere()[0].imza}`);
+  const g = await onarici();
+  assert.equal(deftere()[0].durum, "geri_alindi", g.cikti);
+  const liste = await dokun("/ozellikler");
+  assert.ok(!liste.includes("birinci_oz") && liste.includes("ikinci_oz"));
+});
+
+test("botun kendi fikri: yeni özellik ekler, Mert'in beğendiğine benzetir, geri aldığını tekrarlamaz", async () => {
+  kv.delete("hata_defteri");
+  const FIKIR = "Fikir ajandası: yazdığın saatte haber verir";
+  yz = [`FIKIR: ${FIKIR}`, "YENI", `NEDEN: x\nKOD:\n\`\`\`js\n${ORNEK.replaceAll("/hatirlatici", "/fikir_ajandasi")}\`\`\`\n${ORNEK_DENEMESI.replaceAll("/hatirlatici", "/fikir_ajandasi")}`, "EVET"];
+  const s = await onarici("onar.mjs", { FIKIR_TURU: "yeni" });
+  const k = deftere().at(-1);
+  assert.deepEqual([k.durum, k.kendi, k.ekran], ["onarildi", true, "/fikir_ajandasi"], s.cikti + sorulan.at(-1));
+  assert.match(s.soylenen, /Kendimi geliştirdim/);
+  assert.match(await dokun(`/onarim begen ${k.imza}`), /Not ettim: Fikir ajandası/);
+  assert.deepEqual(JSON.parse(kv.get("onarim_zevk")), { begenilen: [k.yer], istenmeyen: [] });
+  defterYaz(deftere().filter((x) => x !== k).map((x) => (x.imza === k.imza ? { ...x, imza: "f0" } : x))); // ertesi gün
+  yz = ["fikrim yok"];
+  await onarici("onar.mjs", { FIKIR_TURU: "eski" });
+  assert.match(sorulan[0], /THE OWNER LIKED THESE[^\n]*\nFikir ajandası/);
+  await dokun("/onarim geri f0");
+  assert.deepEqual(JSON.parse(kv.get("onarim_zevk")), { begenilen: [], istenmeyen: [k.yer] });
+  assert.equal((await onarici()).cikti.includes("undefined"), false);
+  assert.equal(deftere().at(-1).durum, "geri_alindi");
 });
 
 test("kendi değişikliği hata çıkardıysa üstüne yama yazılmaz, değişiklik geri alınır", async () => {

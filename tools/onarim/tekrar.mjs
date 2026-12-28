@@ -9,15 +9,17 @@ const kaset = JSON.parse(readFileSync(0, "utf8"));
 const { ekranKusuru } = await import("./onarim.js");
 const { hataYeri } = await import("./kaset.js");
 const { default: worker, SenaryoYazari } = await import("./cloudflare_worker.js");
+const { OZELLIKLER } = await import("./ozellik_liste.js").catch(() => ({ OZELLIKLER: {} }));
 
 // ── Saat, rastgelelik ve bekleme ──
 const AsilTarih = Date, bas = AsilTarih.now();
+let ileri = 0;
 globalThis.Date = class extends AsilTarih {
   constructor(...a) {
     super(...(a.length ? a : [Date.now()]));
   }
   static now() {
-    return (kaset.ts || bas) + (AsilTarih.now() - bas);
+    return (kaset.ts || bas) + (AsilTarih.now() - bas) + ileri;
   }
 };
 let r = Number(tohum) >>> 0;
@@ -34,6 +36,7 @@ const sizdi = (yer, icerik, adres = "") => {
   for (const [ad, deger] of Object.entries(ANAHTARLAR)) if (icerik.includes(deger) && !(adres && SAHIBI[ad.split("_")[0]].test(adres))) etkiler.push(`anahtar:${ad} ${yer}`);
 };
 const mesajlar = [], etkiler = [], hatalar = [];
+let soru = ""; // Mert'ten yanıt bekleyen son mesaj
 const reddi = kaset.hata?.ad === "TelegramReddi" ? String(kaset.hata.mesaj).replace(/^Telegram: /, "") : "Bad Request: can't parse entities";
 function telegram(metod, veri) {
   if (metod.startsWith("get")) return { ok: true, result: metod === "getWebhookInfo" ? { url: "https://w/" } : {} };
@@ -42,6 +45,7 @@ function telegram(metod, veri) {
   if (!kusur || kusur.startsWith("metinde")) etkiler.push(`tg:${metod}`);
   sizdi("mesajda", JSON.stringify(veri));
   if (!("text" in veri)) return { ok: true, result: { message_id: 900 } };
+  soru = veri.reply_markup?.force_reply ? veri.text : "";
   mesajlar.push({ metin: veri.text, tuslar: (veri.reply_markup?.inline_keyboard || []).flat().map((d) => ({ yazi: d.text, komut: d.callback_data || "" })), kusur });
   // Telegram "undefined" yazan ekranı kabul eder: canlıda deftere girmez, yalnız taramada aranır.
   if (kusur.startsWith("metinde") && (kaset.tara || kaset.hata?.ad === "EkranKusuru")) {
@@ -111,13 +115,25 @@ const env = {
 };
 
 // ── Oynatma ──
+function yazar(update) {
+  const kayit = new Map([["is", { update, deneme: 0, ts: Date.now() }]]);
+  const storage = { get: async (k) => structuredClone(kayit.get(k)), put: async (k, v) => void kayit.set(k, structuredClone(v)), delete: async (k) => kayit.delete(k), setAlarm: async () => {} };
+  return new SenaryoYazari({ storage }, env).alarm();
+}
+/** Saati bir sonraki "09:00"a, günü o saatte çalışan özelliğin gününe getirir ve yazarın özellik turunu yaptırır. */
+async function saatiGelsin(saat) {
+  const GUN = 86400000, TR = 3 * 3600000, simdi = Date.now() + TR;
+  let hedef = simdi - (simdi % GUN) + Date.parse(`1970-01-01T${saat}:00Z`);
+  if (!(hedef >= simdi)) hedef += GUN;
+  const gunu = () => new Date(hedef).getUTCDay() || 7;
+  const saatli = Object.values(OZELLIKLER).filter((x) => x.saatler?.includes(saat) && x.gunler);
+  for (let i = 0; i < 6 && saatli.length && !saatli.some((x) => x.gunler.includes(gunu())); i++) hedef += GUN;
+  ileri += hedef - simdi || 0;
+  await yazar({ ozellik: true });
+}
 async function oynat() {
   if (kaset.tur === "zaman") return worker.scheduled({}, env);
-  if (kaset.tur === "yazar") {
-    const kayit = new Map([["is", { update: kaset.veri, deneme: 0, ts: Date.now() }]]);
-    const storage = { get: async (k) => structuredClone(kayit.get(k)), put: async (k, v) => void kayit.set(k, structuredClone(v)), delete: async (k) => kayit.delete(k), setAlarm: async () => {} };
-    return new SenaryoYazari({ storage }, env).alarm();
-  }
+  if (kaset.tur === "yazar") return yazar(kaset.veri);
   const bitecek = [];
   const ctx = { waitUntil: (p) => bitecek.push(p) };
   const sir = createHmac("sha256", BOT).update("mert-engine-webhook-v1").digest("hex");
@@ -126,7 +142,12 @@ async function oynat() {
     bildirim: (veri) => ["/kuyruk_api/done", { method: "POST", headers: { "x-mert-key": POD }, body: JSON.stringify(veri) }],
   }[kaset.tur] || ((veri) => ["/", { method: "POST", headers: { "X-Telegram-Bot-Api-Secret-Token": sir }, body: JSON.stringify(veri) }]);
   // Dizi verilirse adımlar aynı kayıtla sırayla yapılır: istenen özellik böyle denenir.
-  for (const veri of [kaset.veri].flat()) {
+  for (let veri of [kaset.veri].flat()) {
+    if (veri.zaman) {
+      await saatiGelsin(veri.zaman);
+      continue;
+    }
+    if (Array.isArray(kaset.veri) && veri.message && !veri.message.reply_to_message && soru) veri = { ...veri, message: { ...veri.message, reply_to_message: { text: soru } } };
     const [yol, ek] = istek(veri);
     await worker.fetch(new Request(`https://w${yol}`, ek), env, ctx);
     await Promise.all(bitecek.splice(0));
@@ -147,4 +168,5 @@ kapsam(({ url, functions }) => {
   const ad = url.match(/\/([\w-]+\.js)$/)?.[1];
   if (ad) kosan[ad] = [...new Set(functions.filter((f) => f.functionName && f.ranges[0].count).map((f) => f.functionName))];
 });
-process.stdout.write(`\n${JSON.stringify({ hatalar, mesajlar, etkiler, kosan, okunan: [...okunan], kv: Object.fromEntries(depo) })}`, () => process.exit(0));
+const yazimKusuru = kaset.ozellik && (await import("./ozellik.js")).ozellikKusuru(OZELLIKLER[kaset.ozellik]);
+process.stdout.write(`\n${JSON.stringify({ ...(yazimKusuru && { ozellikKusuru: yazimKusuru }), hatalar, mesajlar, etkiler, kosan, okunan: [...okunan], kv: Object.fromEntries(depo) })}`, () => process.exit(0));

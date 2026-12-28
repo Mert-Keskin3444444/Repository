@@ -2,7 +2,9 @@
 export const KAYNAK = "video/telegram";
 
 // Onarıcı yalnız bu dosyaları değiştirebilir. Para, anahtar, giriş, yayın, kayıt katmanı, yabancıya yazı ve onarımın kendisi dışarıdadır; burada olmayan her yeni dosya kapalıdır.
-const ACIK_DOSYA = /^(?:asistan|ayar|cloudflare_worker|dizi|etkilesim|fikir|film|gorunum|gunler|hedef|inceleme|istek|koc|konu|konusma|menu|onizleme|ornek|panel|tekrar|trend)\.js$/;
+const ACIK_DOSYA = /^(?:asistan|ayar|cloudflare_worker|dizi|etkilesim|fikir|film|gorunum|gunler|hedef|inceleme|istek|koc|konu|konusma|menu|onizleme|ornek|ozellik_(?!liste\.)\w+|panel|tekrar|trend)\.js$/;
+/** Botun kendi yazdığı özellik dosyası. Botun içini görmez, yalnız ozellik.js'in verdiği b ile konuşur: kuralları ayrıdır (ozellikKusuru). */
+export const KENDI_DOSYA = /^ozellik_(?!liste\.)(\w+)\.js$/;
 // Bu adların geçtiği satır da, bu adı taşıyan işlevin içi de değiştirilemez.
 const KORUNAN = /RUNPOD\w*|YOUTUBE_\w+|\w*API_KEY|GITHUB_\w+|TELEGRAM_USER_ID|TELEGRAM_BOT_TOKEN|\w*SECRET\w*|senderId|webhook\w*|uretimPod\w*|yeniPodOlustur|podSurdur|podDurdur|podSil|podAc|bostaKalaniKapat|sessizPodlariDurdur|POD_ACAN|TEK_SEFERLIK|tekSefer|ytAccessToken|yayinModu\w*|yt_upload_mode|ytGizlilik|privacyStatus(?=["'`]?\s*[:,}])|\w*(?:[oO]tofabrika|[oO]toFabrika|otopilot|OTOFABRIKA)\w*|fabrika\w+|bosta\w*|anahtar\w*|gizliMi|podMu|podunJetonu|onKontrol|sosyal_\w+|sesim\w*|yorum_\w+|\bmethod\b|kaydet|hataYaz|kasetiKapat|gozle|onarim\w*|panelOrtami/;
 // Bunları çağıran işlev (büyük dağıtıcılarda o komutun parçası) olduğu gibi kalır: satır yerinde dursa bile önündeki onay ya da koşul oynatılamaz.
@@ -20,16 +22,37 @@ const kapaliKomut = (dosyalar) => {
 /** Ekrandaki düğme pod, yayın, silme ya da yabancıya yazma işi mi başlatıyor? */
 export const tehlikeliDugme = (komut, dosyalar) => new RegExp(`^(?:${TEHLIKELI_KOMUT}|${kapaliKomut(dosyalar)})`).test(komut);
 
+const PARCALI = "parçalardan kurulan ad";
 // Kodda hiç geçmemesi gerekenler: [desen, Türkçe adı]
 const YABANCI = [
   [/\beval\b|\bFunction\s*\(|\bimport\s*\(|\brequire\b|\bprocess\b|\bglobalThis\b|\bself\b|\bWebSocket\b|\bconstructor\b|__proto__|\bprototype\b|\bReflect\b|\bProxy\b|\barguments\b|["'`](?:node|cloudflare):|\\u\{?[0-9a-fA-F]|\\x[0-9a-fA-F]|\b(?:Date|Math|JSON|Object|Array|Promise|Response|Request|String|Number)\.\w+\s*=(?!=)/, "çalıştırma ortamına erişen kod"],
   [/\bfetch\b|https?:|\bnavigator\b|\bnew Worker\b|\bcrypto\b|\bXMLHttpRequest\b|\bEventSource\b|\bnew Request\b|\bcaches\b/, "dış bağlantı"],
-  [/\[\s*["'`][^\]]*["'`]\s*\+|\+\s*["'`][^\]]*["'`]\s*\]|\[\s*`[^`\]]*\$\{/, "parçalardan kurulan ad"],
+  [/\[\s*["'`][^\]]*["'`]\s*\+|\+\s*["'`][^\]]*["'`]\s*\]|\[\s*`[^`\]]*\$\{/, PARCALI],
   [/\bsetInterval\b|\bwhile\s*\(|\bdo\s*\{|\bfor\s*\([^;)]*;\s*;/, "bitmeyebilecek döngü"],
   [/\bchat_id\b(?!\s*:\s*(?:o\.)?chatId\b)/, "başka sohbete mesaj"],
   // Yanlış bir "bu kişi değilse dur" satırı Mert'i kendi botundan kilitler.
   [/\.\s*from\b(?!\s*\()|\[\s*["'`]from\b|\bfrom\b[^=;(]*\}\s*=|\bchatId\s*[!=]=|[!=]=\s*(?:o\.)?chatId\b|\bString\(\s*(?:o\.)?chatId/, "mesajın kimden geldiğine bakan kod"],
 ];
+// Kendi özellik dosyasında çağrılabilecek yerleşik adlar bunlardır; geri kalanı (bağlantı, zamanlayıcı, ortam) kapalıdır.
+const YERLESIK = new Set(["Object", "Array", "String", "Number", "Boolean", "Math", "Date", "JSON", "Map", "Set", "Promise", "RegExp", "Error", "RangeError", "TypeError", "Intl", "NaN", "Infinity", "undefined", "isNaN", "isFinite", "parseInt", "parseFloat", "structuredClone", "BigInt", "Symbol"]);
+const KAPALI_AD = new RegExp(`(?<![\\w$.\\p{L}])(?:${[...new Set([...Object.getOwnPropertyNames(globalThis), "caches", "self", "HTMLRewriter", "scheduler", "WebSocketPair", "addEventListener", "module", "exports"])].filter((ad) => /^\w+$/.test(ad) && !YERLESIK.has(ad)).join("|")})(?![\\w$\\p{L}])(?!\\s*:)`, "u");
+/** Özellik dosyasının "komut", "ad" gibi yazı alanı; yoksa "". */
+export const ozellikAlani = (kod, ad) => kod.split(/^export default \{/m)[1]?.match(new RegExp(`(?:^|,)\\s*${ad}:\\s*(["'\`])([^"'\`\\n]+)\\1`, "m"))?.[2] || "";
+export const OZELLIK_SINIRI = { satir: 160, harf: 10000 };
+/** Botun kendi özellik dosyasının kusuru; sağlamsa "". */
+export function ozellikKusuru(kod) {
+  if (kod.split("\n").length > OZELLIK_SINIRI.satir || kod.length > OZELLIK_SINIRI.harf) return `Özellik dosyası çok uzun: en çok ${OZELLIK_SINIRI.satir} satır`;
+  if (/^\s*import\b|\bexport\b(?!\s+default\s*\{)/m.test(kod) || kod.split(/^export default \{/m).length !== 2) return "Dosyada import olmaz, tek bir 'export default {' olur";
+  // Burada ekran satırları dizi içinde kurulur ([`Toplam: ${n}`]): yalnız bir nesnenin alanı parçalardan kurulamaz.
+  const yabanci = YABANCI.find(([desen, ne]) => (ne === PARCALI ? /[\w$)\]](?:\?\.)?\[(?:[^\]\n]*["'`]\s*\+|[^\]\n]*\+\s*["'`]|\s*`[^`\]]*\$\{)/ : desen).test(kod));
+  if (yabanci) return `İzin verilmeyen kod: ${yabanci[1]}`;
+  if (/\bObject\.(?:define\w+|setPrototypeOf|getPrototypeOf)\b/.test(kod)) return "İzin verilmeyen kod: ortak nesneleri değiştiren kod";
+  const ad = kod.match(KAPALI_AD)?.[0];
+  if (ad) return `İzin verilmeyen kod: ${ad}`;
+  const komut = kod.match(new RegExp(TEHLIKELI_KOMUT))?.[0];
+  return komut ? `Pod, yayın ya da silme işi başlatan komut yazılamaz: ${komut}` : "";
+}
+const GIZLEDI = "Hata try/catch ile gizlenemez, nedeni düzeltilmeli";
 const GIZLEYEN = /\btry\s*\{|\bcatch\b/;
 // Yeni özellik yalnız "ozellik_" ile başlayan kendi kaydını yazabilir: kuyruk, geçmiş, yayın planı ve ayarlar ona kapalıdır.
 const KENDI_KAYDI = /(?:\byaz\(\s*\w+\s*,|\bCHAT_MEMORY\s*\??\.\s*put\()\s*(?:"ozellik_\w*"|`ozellik_[^`]*`)\s*,/gu;
@@ -113,7 +136,7 @@ const donuklar = (kod) => [...bildirimler(kod).values()].flatMap((g) => g.split(
 const baglar = (kod) => new Set([...kod.matchAll(/(?:\bfrom|\bimport)\s*["'`]([^"'`\n]+)["'`]/g)].map((m) => m[1]));
 const korunanBildirim = (ad) => ad === "default" || new RegExp(`^(?:${KORUNAN.source})$`).test(ad);
 /** Hatanın çıktığı yer yamanın değiştiremeyeceği bir yer mi? */
-export const korunanYer = (dosyalar, { dosya, satir }) => !ACIK_DOSYA.test(dosya) || korunanBildirim([...bildirimler(dosyalar[dosya].split("\n").slice(0, satir).join("\n")).keys()].at(-1)) || KORUNAN.test(dosyalar[dosya].split("\n")[satir - 1]);
+export const korunanYer = (dosyalar, { dosya, satir }) => !KENDI_DOSYA.test(dosya) && (!ACIK_DOSYA.test(dosya) || korunanBildirim([...bildirimler(dosyalar[dosya].split("\n").slice(0, satir).join("\n")).keys()].at(-1)) || KORUNAN.test(dosyalar[dosya].split("\n")[satir - 1]));
 
 /** "DOSYA: ad" ve BUL / KOY blokları. Dönen: [{ dosya, bul, koy }] */
 export function yamaOku(metin) {
@@ -179,13 +202,19 @@ export function kapidanGecir(dosyalar, bloklar, tur = "hata") {
     if (s.hata) return { hata: `${b.dosya}: ${s.hata}` };
     yeni[b.dosya] = s.kod;
   }
-  const farklar = Object.entries(yeni).map(([ad, kod]) => fark(dosyalar[ad], kod));
-  const eklenen = farklar.flatMap((f) => f.eklenen), cikan = farklar.flatMap((f) => f.cikan);
-  const sinir = SINIR[tur];
-  if (!eklenen.length && !cikan.length) return { hata: "Yama hiçbir şeyi değiştirmiyor" };
-  if (Object.keys(yeni).length > sinir.dosya || eklenen.length + cikan.length > sinir.satir) return { hata: `Yama çok büyük: ${eklenen.length + cikan.length} satır, en çok ${sinir.satir}` };
+  const farklar = Object.entries(yeni).map(([ad, kod]) => ({ ad, ...fark(dosyalar[ad], kod) }));
+  const sinir = SINIR[tur], satir = farklar.reduce((n, f) => n + f.eklenen.length + f.cikan.length, 0);
+  if (!satir) return { hata: "Yama hiçbir şeyi değiştirmiyor" };
+  if (farklar.length > sinir.dosya || satir > sinir.satir) return { hata: `Yama çok büyük: ${satir} satır, en çok ${sinir.satir}` };
+  for (const { ad, eklenen } of farklar.filter((f) => KENDI_DOSYA.test(f.ad))) {
+    const kusur = ozellikKusuru(yeni[ad]) || (tur !== "istek" && eklenen.some((s) => GIZLEYEN.test(s)) ? GIZLEDI : "");
+    if (kusur) return { hata: kusur };
+  }
+  const asil = farklar.filter((f) => !KENDI_DOSYA.test(f.ad));
+  const eklenen = asil.flatMap((f) => f.eklenen), cikan = asil.flatMap((f) => f.cikan);
 
-  for (const [ad, kod] of Object.entries(yeni)) {
+  for (const { ad } of asil) {
+    const kod = yeni[ad];
     const eski = baglar(dosyalar[ad]);
     const yabanci = [...baglar(kod)].find((x) => !eski.has(x) && (!/^\.\/\w+\.js$/.test(x) || !Object.hasOwn(dosyalar, x.slice(2)) || !ACIK_DOSYA.test(x.slice(2))));
     if (yabanci) return { hata: `İzin verilmeyen bağlantı: ${yabanci}` };
@@ -218,8 +247,8 @@ export function kapidanGecir(dosyalar, bloklar, tur = "hata") {
   const yazma = (d) => (tur === "istek" ? d.join(" ").replace(KENDI_KAYDI, "") : d.join(" ")).match(YAZMA) || [];
   const fazla = eksilt(yazma(eklenen), yazma(cikan));
   if (fazla.length) return { hata: `İzin verilmeyen kod: kayıt değiştirme (${fazla[0].slice(0, 60)}). Yeni özellik yalnız "ozellik_" ile başlayan kendi kaydını yazabilir` };
-  if (tur !== "istek" && artan(GIZLEYEN)) return { hata: "Hata try/catch ile gizlenemez, nedeni düzeltilmeli" };
-  return { yeni, satir: eklenen.length + cikan.length };
+  if (tur !== "istek" && artan(GIZLEYEN)) return { hata: GIZLEDI };
+  return { yeni, satir };
 }
 
 /** Yamalı bot, yamasız botun yaptığı her işi yapmaya devam etmeli: hatayı "işi atlayarak" kapatan yama geçmez. */

@@ -486,6 +486,37 @@ def test_kendi_sesiyle_anlatim_bozuk_kayitta_hazir_anlaticiya_doner(tmp_path, mo
         assert Path(isler[-1]["kayit"]).name == "korku.wav" and isler[-1]["kayit_sozu"] == oa.RUHLAR["korku"].soz
 
 
+def test_klonlanacak_kaydin_gurultusu_silinir_sesin_rengi_kalir(tmp_path):
+    with wave.open(str(oa.ANLATICILAR / "masal.wav")) as f:
+        asil = np.frombuffer(f.readframes(f.getnframes()), "<i2") / 32768
+    bosluk, soz = np.zeros(oa.SR), oa.RUHLAR["masal"].soz
+
+    def kayit(x):
+        yol = tmp_path / "ham.wav"
+        with wave.open(str(yol), "wb") as f:
+            f.setparams((1, 2, oa.SR, 0, "NONE", ""))
+            f.writeframes((np.clip(x, -1, 1) * 32767).astype("<i2").tobytes())
+        with wave.open(oa.kendi_kaydi((str(yol), soz), str(tmp_path))[0]) as f:
+            return np.frombuffer(f.readframes(f.getnframes()), "<i2") / 32768
+
+    def bantlar(x):                                                                      # 200 Hz - 10 kHz, düzeyden bağımsız
+        guc, f = np.abs(np.fft.rfft(x)) ** 2, np.fft.rfftfreq(len(x), 1 / oa.SR)
+        db = np.array([10 * np.log10(guc[(f >= a) & (f < 1.6 * a)].sum()) for a in 200 * 1.6 ** np.arange(8)])
+        return db - np.median(db)
+
+    # Sessiz yerde okunan kaydın sesi aynı kalır: afftdn tizini 4 dB kısıyordu.
+    assert np.abs(bantlar(kayit(np.concatenate([bosluk, asil, bosluk]))) - bantlar(asil)).max() < 0.7
+    # Vantilatörlü oda, sözden 15 dB kısık; sondan önce telefona dokunuş: kırpma ve duraklar yine sözü bulur.
+    r = np.random.default_rng(2)
+    n = len(asil) + 2 * oa.SR
+    pembe = np.fft.irfft(np.fft.rfft(r.standard_normal(n)) / np.sqrt(np.maximum(np.fft.rfftfreq(n, 1 / oa.SR), 30)), n)
+    x = np.concatenate([bosluk, asil, bosluk]) + pembe / pembe.std() * np.sqrt(np.mean(asil ** 2)) * 10 ** (-15 / 20)
+    x[-oa.SR // 3:-oa.SR // 3 + 1500] += 0.2 * r.standard_normal(1500)
+    y = kayit(x)
+    assert abs(len(y) - len(asil)) / oa.SR < 0.4 and np.abs(bantlar(y) - bantlar(asil)).max() < 3
+    assert np.count_nonzero(np.convolve(y != 0, np.ones(oa.SR // 5), "valid") == 0) > 0       # cümle arası tam susar
+
+
 def test_satirlar_okunabilir_hale_gelir():
     assert oa.satirlari_ayir('Anlatıcı: "Merhaba dünya" (fısıltıyla) 🎬 #shorts ||| Gerçek mi?  ||| 🔥') == ["Merhaba dünya.", "Gerçek mi?", ""]
     # Para, derece ve eksi işareti silinmez: altyazıda yazar, anlatıcı okur ("50₺ kalmıştı" -> "elli lira kalmıştı")
@@ -743,6 +774,24 @@ def test_miks_hedef_seviyede_ve_ilk_soz_gecis_altinda_kalmaz(tmp_path, monkeypat
     assert kesmeler == []                                                            # öne alınan sözün altına geçiş konmaz
     oa.miks_yaz(satirlar, yer, "sinematik", [5.0, 9.6], str(tmp_path / "m.wav"))
     assert kesmeler == [5.0]                                                         # son sahneden önce müzik nefesi var, geçiş sesi yok
+
+
+def test_muzik_kisilir_ya_da_hic_konmaz(tmp_path):
+    import muzik_kutuphanesi as mk
+    import sfx_miks as sm
+    soz = str(tmp_path / "s.wav")
+    subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "f32le", "-ar", str(oa.SR), "-ac", "1", "-i", "-", soz],
+                   input=_soz(oa.SR, (.12, 0), (3.9, 1)).tobytes(), check=True)
+    yer, duzey = oa.yerlesim_hesapla([0], [4.02], 10), {}
+    for ad in ("", "kisik", "yok"):
+        bilgi = oa.miks_yaz([(0, soz, 4.02)], yer, "sinematik", [], str(tmp_path / "m.wav"), 1, muzik_duzeyi=ad)
+        x = mk.oku(str(tmp_path / "m.wav"), 2)
+        duzey[ad] = 20 * np.log10([sm.rms(x[int(a * oa.SR):int(b * oa.SR)]) + 1e-9 for a, b in ((1.0, 4.0), (6.5, 8.5))])      # söz, sözsüz yer
+        assert ("müziksiz" in bilgi, "kısık" in bilgi) == (ad == "yok", ad == "kisik")
+    fark = {ad: s - m for ad, (s, m) in duzey.items()}                               # müzik sözün kaç dB altında
+    assert 6 < fark["kisik"] - fark[""] < 8 and duzey["yok"][1] < -100, duzey
+    oa.miks_yaz([], yer, "sinematik", [], str(tmp_path / "m.wav"), 1, muzik_duzeyi="yok")          # sözsüz ve müziksiz: sessiz, ama düşmez
+    assert len(mk.oku(str(tmp_path / "m.wav"), 2)) == round(yer.sure * oa.SR)
 
 
 def test_son_sahneden_once_muzik_nefes_alir():
