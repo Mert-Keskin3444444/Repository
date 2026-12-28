@@ -22,8 +22,8 @@ import {
 } from "./konusma.js";
 import { onizlemeKomutu } from "./onizleme.js";
 import { gorunumKomutu, kapakGeldi, kapakZamanlayici } from "./gorunum.js";
-import { cfSor, groqSor } from "./model.js";
 import { takvimBildirimi, takvimKomutu } from "./takvim.js";
+import { cfSor, groqSor } from "./model.js";
 import { anahtarKomutu, anahtarliEnv, anahtarMi, anahtarYaniti, gizliMi, ytOturum } from "./anahtar.js";
 import { menuKomutu } from "./menu.js";
 import { nobetTut, onKontrol } from "./nobetci.js";
@@ -3928,7 +3928,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
   // Kısa söz doğrudan ekrana gider. Uzun cümlede tek kelimeye bakmak yanıltır ("para kazanmayı anlatan video ekle"
   // bakiye, "hepsini bitir demiştim" pod kapatma değildir): onu asistan okur.
   const natural = cmd.startsWith("/") ? null : detectNaturalIntent(cmdText);
-  const hemen = parts.length <= 3 || natural === "/uret_rastgele" || /^\/kapanma \d/.test(natural);
+  const hemen = parts.length <= 3 || natural === "/uret_rastgele" || /^\/kapanma/.test(natural);
   if (natural && hemen) {
     await runCommand(natural, env, chatId, messageId);
     return;
@@ -4483,8 +4483,11 @@ function detectNaturalIntent(text) {
   if (/^(onay|onaylar|onay bekleyen|onay bekleyenler)$/.test(t)) return "/onaylar";
   if (/^(sistem|saglik|sistem sagligi)$/.test(t)) return "/sistem";
   if (/^anahtar(lar)?$/.test(t)) return "/anahtarlar";
-  const kapanma = t.match(/^(?:pod(?:un|u)? |gpu |vds )?(?:bosta )?kapan(?:ma|is) (?:sure|zaman)\w* ?(.*)$/);
-  if (kapanma) return `/kapanma ${sureOku(kapanma[1]) ? kapanma[1] : ""}`.trim();
+  // Süre özgün yazıdan okunur: yukarıdaki sadeleştirme "1,5 dk"daki virgülü siler.
+  const sure = sureOku(text);
+  const kapanma = /^((pod|gpu|vds|bosta|otomatik|oto)\w* |[iu]n? )*kapa(nma|nis|tma) (sure|zaman)/.test(t)
+    || (sure !== null && /^((pod|gpu|vds)\w* )?([iu]n? )?((bosta|bos|is\w* bit(ince|tikten sonra)) .*\b(bekle|kapan|kapat|kals|dur)\w*$|oto(matik)? kapa(n|t)ma)/.test(t));
+  if (kapanma && !/\b(video|uret|konu|senaryo|kuyru|yayin)/.test(t)) return `/kapanma ${sure === null ? "" : `${sure} sn`}`.trim();
   if (/^youtube(u|yu| u| yu)? (yeniden |tekrar )?bagla$/.test(t)) return "/youtube_bagla";
   if (/^(sosyal( medya)?|(sosyal medya|tiktok|instagram)( hesab\w*)? (bagla|ekle)|hesap (bagla|ekle)|(bagli )?hesaplar(im)?)$/.test(t)) return "/sosyal";
   if (t === "kuyruk") return "/uret_liste";

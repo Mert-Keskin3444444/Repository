@@ -161,6 +161,10 @@ def sahne_kareleri(prompt, dikey, tohum, klasor, calistir, notlar, referans: str
                 notlar.append(f"{yakin} yakın plan yüze yaklaştırıldı")
             if uyum := [x for x in cizim.get("uyum") or [] if x is not None]:
                 notlar.append(f"kareler metinle denetlendi (uyum {min(uyum):.2f}-{max(uyum):.2f})")
+            # Bot sonraki senaryoyu buna göre kurar (inceleme.js): biçimi ondan habersiz değişmez
+            if kusurlu := [f"{ad} {k}" for ad, k in [("ana görsel", cizim.get("ana_gecmeyen")),
+                                                     *((f"{i + 1}. sahne", k) for i, k in enumerate(cizim.get("gecmeyen") or []))] if k]:
+                notlar.append("denetçinin geçiremediği: " + ", ".join(kusurlu))
             if cizim.get("denetim_dustu") and not any("kare denetçisi" in n for n in notlar):       # model açılamadı ya da kartta düştü
                 notlar.append("UYARI: kare denetçisi çalışmadı, kareler yalnız benzerlikle seçildi")
             return sonuc
