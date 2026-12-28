@@ -27,6 +27,7 @@ const cozIstegi = (metin, baglam) =>
   '"kisiler": hikâyedeki kişiler ya da hayvanlar, en önemlisi başta, en çok 3 (dizi): {"ad": kısa adı, birinin yakınıysa bağıyla ("saatçi Hasan Usta", "köpeğin asker sahibi"), "gorunus": söylediği yaş, saç, giysi, eşya; söylemediyse ""}\n' +
   '"yer": söylediği yer, mevsim, vakit ve hava, tek cümle; söylemediyse ""\n' +
   '"olaylar": anlattığı olaylar, anlattığı sırayla (dizi); her öğe ekranda görülen tek an, en çok 18 kelimelik tam cümle, kimin yaptığı yazılı. Sahne sahne yazdıysa her sahne bir öğedir. Bakmak, düşünmek gibi küçük işler ayrı öğe olmaz, yanındaki olaya katılır. İzleyicinin sonda anlayacağını söylediği bilgi olaylarda geçmez, yalnız görünen kısmı yazılır ("mektubu görünce elleri titrer"); bilginin kendisi son alanına girer. Yalnız bir fikir verdiyse, sırayla olay anlatmadıysa []\n' +
+  '"bilgi": görüntüde olmayan ama hikâyeyi anlamlı kılan, onun yazdığı geçmiş, neden ya da ilişki, en çok 3 kısa cümle (dizi): "İki arkadaş küsüp yirmi yıl konuşmadı."\n' +
   '"son": hikâyenin nasıl bittiği ve izleyicinin sonda ne öğreneceği, söylediyse tek cümle; söylemediyse ""\n' +
   '"ayrinti": mutlaka görünmesini istediği somut eşya ya da özellik, en çok 6 (dizi): {"ne": Türkçesi ("kapağı ezik gümüş cep saati"), "en": İngilizcesi, 1-4 kelime, son kelimesi eşyanın adı ("dented silver pocket watch")}; kişilerin giysisi kisiler alanında kalır\n' +
   '"sozler": yalnız "aynen", "bu lafı koy", "şöyle desin" diye istediği ya da tırnak içinde yazdığı sözler, harfi harfine (dizi); olayı anlatırken geçen konuşma ("diyor ki ...") buraya değil olaylara girer\n' +
@@ -54,7 +55,7 @@ export function emirDogrula(p, metin) {
   const ayrinti = (Array.isArray(p.ayrinti) ? p.ayrinti : []).map((x) => ({ ne: dolu(x?.ne ?? x, 100), en: /^[a-z][a-z' -]{2,60}$/i.test(satir(x?.en)) ? satir(x.en).toLowerCase() : "" })).filter((x) => x.ne).slice(0, 6);
   return {
     ozet, kisiler, ayrinti, yer: dolu(p.yer, 250), son: dolu(p.son, 250), duygu: dolu(p.duygu, 120), gorunum: dolu(p.gorunum, 120).replace(/\.$/, "").split(/,\s*/).filter((x) => !AYAR_INGILIZCE.test(x)).join(", "), baslik: dolu(p.baslik, 120),
-    olaylar: satirlar(p.olaylar, OLAY_ENCOK, 220), sozler: satirlar(p.sozler, 4, 160).filter(metin === undefined ? Boolean : istenenSoz(metin)), istemez: satirlar(p.istemez, 8, 100).filter((x) => !AYAR_SOZU.test(x)).slice(0, 6),
+    olaylar: satirlar(p.olaylar, OLAY_ENCOK, 220), bilgi: satirlar(p.bilgi, 3, 160), sozler: satirlar(p.sozler, 4, 160).filter(metin === undefined ? Boolean : istenenSoz(metin)), istemez: satirlar(p.istemez, 8, 100).filter((x) => !AYAR_SOZU.test(x)).slice(0, 6),
   };
 }
 
@@ -94,10 +95,11 @@ export function emirMetni(e) {
     e.kisiler.length ? `Kişiler: ${e.kisiler.map((k) => k.ad + (k.gorunus ? ` (${k.gorunus})` : "")).join("; ")}` : "",
     e.yer ? `Yer ve hava: ${e.yer}` : "",
     e.olaylar.length ? `Olaylar, bu sırayla:\n${e.olaylar.map((x, i) => `${i + 1}) ${x}`).join("\n")}` : "",
+    e.bilgi?.length ? `Görüntüde olmaz, bir sahnenin sözü söyler: ${e.bilgi.join(" ")}` : "",
     e.son ? `Son: ${e.son}` : "",
     e.ayrinti.length ? `Görünecek ayrıntılar: ${e.ayrinti.map((x) => x.ne).join("; ")}` : "",
     e.sozler.length ? `Harfi harfine söylenecek: ${e.sozler.map((x) => `"${x}"`).join("; ")} (bir sahnenin seslendirmesi yalnız bu sözdür ya da onu tırnaksız, aynen içerir)` : "",
-    e.duygu ? `Duygu ve anlatım: ${e.duygu}` : "",
+    e.duygu ? `Duygu ve anlatım: ${e.duygu} (anlatıcının sesi ve sözlerin dili buna uyar)` : "",
     e.baslik ? `Başlık ve kapak için isteği: ${e.baslik}` : "",
     e.istemez.length ? `İstemedikleri (hiçbir alanda geçmez): ${e.istemez.join("; ")}` : "",
   ].filter(Boolean).join("\n") + "\n";
@@ -152,6 +154,7 @@ export const eksikSozler = (emir, seslendirmeler) => {
 // ───────── Hikâye denetimi ─────────
 const maddeler = (e) => [
   ...e.olaylar.map((x) => `Olay: ${x}`),
+  ...(e.bilgi || []).map((x) => `Sözlerde geçecek bilgi: ${x}`),
   ...(e.son ? [`Son: ${e.son}`] : []),
   ...e.kisiler.map((x) => `Kişi: ${x.ad}`),
   ...e.ayrinti.map((x) => `Ayrıntı: ${x.ne}`),

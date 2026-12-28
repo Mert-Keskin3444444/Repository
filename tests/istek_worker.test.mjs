@@ -16,6 +16,7 @@ const EMIR = {
   olaylar: ["Yaşlı balıkçı hasta torununu evde bırakıp tekneye koşar.", "Fırtınada denize açılır.", "Dev dalga tekneyi devirir.", "Balıkçı ipe tutunup tekneye çıkar.", "Karşı kıyıya varır."],
   son: "Torunu iyileşmiş, kıyıda onu bekliyor.",
   ayrinti: [{ ne: "pirinç fener", en: "old brass lantern" }],
+  bilgi: ["Karısı bu denizde kaybolmuştu."],
   sozler: ["ben sözümü tuttum"], istemez: [], duygu: "", gorunum: "", baslik: "",
   ozet: "Yaşlı bir balıkçı hasta torununa ilaç almak için fırtınada denize açılır, devrilen teknesine tutunur, karşıya varınca torununu iyileşmiş bulur.",
 };
@@ -120,6 +121,8 @@ test("anlatılan hikâye: iş emri çıkar, bütün istemlere girer, süre olayl
   assert.ok(b.tur("emir")[0].metin.includes(YAZI));
   const [h] = b.tur("hikaye");
   assert.ok(h.metin.includes("Dev dalga tekneyi devirir.") && h.metin.includes("Son: Torunu iyileşmiş") && h.metin.includes('"ben sözümü tuttum"'));
+  assert.ok(h.metin.includes("bir sahnenin sözü söyler: Karısı bu denizde kaybolmuştu."));
+  assert.ok(b.tur("denetim")[0].metin.includes("Sözlerde geçecek bilgi: Karısı bu denizde kaybolmuştu."));
   assert.ok(h.metin.includes("Sonu kanal sahibi yazdı") && !h.metin.includes('"final_adaylari"'));
   assert.match(h.metin, /1\. sahne: olay 1; 2\. sahne: olay 2/);
   assert.ok(b.tur("goruntu")[0].metin.includes('"old brass lantern" (pirinç fener)'));
@@ -130,7 +133,7 @@ test("anlatılan hikâye: iş emri çıkar, bütün istemlere girer, süre olayl
 });
 
 test("isteğe uymayan hikâye değil uyan seçilir; ikisi de uymuyorsa yalnız eksik sahne düzeltilir", async () => {
-  const eksik = (no) => ({ maddeler: Array.from({ length: 9 }, (_, i) => ({ no: i + 1, durum: no.includes(i + 1) ? "yok" : "var", sahne: 3, cozum: "tekne devrilsin" })) });
+  const eksik = (no) => ({ maddeler: Array.from({ length: 10 }, (_, i) => ({ no: i + 1, durum: no.includes(i + 1) ? "yok" : "var", sahne: 3, cozum: "tekne devrilsin" })) });
   const b = kur({ yanit: { denetim: (m, k) => eksik(k === 1 ? [3, 4] : [3]), duzeltme: () => ({ sahneler: [{ no: 3, olay: "Dev dalga tekneyi devirir, adam suya düşer.", seslendirme: "Ben sözümü tuttum diye bağırdı adam suda." }, { no: 4, olay: "Balıkçı ipe tutunur.", seslendirme: `${"Çok uzun bir söz ".repeat(20)}oldu.` }] }) } });
   await b.yaz(`/uret ${YAZI}`);
   assert.equal(b.tur("denetim").length, 2);
@@ -187,7 +190,7 @@ test("botun kendi bulduğu konuya iş emri uygulanmaz", async () => {
 test("en dolu iş emriyle de istek Groq'un 8000 token'lık dakikasına sığar", async () => {
   const uzun = (n) => "Usta titreyen elleriyle küçük gümüş saatin kapağını açar ve içine uzun uzun bakar ".repeat(9).slice(0, n);
   const dolu = {
-    ...EMIR, olaylar: Array(8).fill(uzun(130)), yer: uzun(160), son: uzun(140), ozet: uzun(300), kisiler: Array(3).fill({ ad: "saatçi Hasan Usta", gorunus: uzun(110) }),
+    ...EMIR, olaylar: Array(8).fill(uzun(130)), bilgi: Array(3).fill(uzun(120)), yer: uzun(160), son: uzun(140), ozet: uzun(300), kisiler: Array(3).fill({ ad: "saatçi Hasan Usta", gorunus: uzun(110) }),
     ayrinti: Array(6).fill({ ne: "kapağı ezik gümüş cep saati", en: "dented silver pocket watch" }), istemez: Array(4).fill("adamın konuşması"), duygu: "masal gibi yumuşak", gorunum: "slow warm candle light", baslik: "içinde saat geçsin",
   };
   const b = kur({ yanit: { emir: () => dolu } });
