@@ -25,6 +25,7 @@ KOK = Path(__file__).resolve().parent
 sys.path[:0] = [str(KOK), str(KOK / "runpod")]
 
 import arsiv_gonder  # noqa: E402
+import buyutme_denetimi  # noqa: E402
 import kodlayici  # noqa: E402
 import otonom_altyazi as altyazi_stili  # noqa: E402
 import otonom_audio as oa  # noqa: E402
@@ -431,6 +432,39 @@ def yeniden_ciz(kaynak: str, klasor: str, calistir, notlar, kesmeler=(), doku: b
 
 # Bu dosya son_kodla'da bir kez daha kodlanır, boyu önemsizdir. crf 16 iken son videodan ~1 dB götürüyordu (24 Aralık, aynı son boyut)
 ARA_CRF = {"720p": "8", "1080p": "8", "4k": "12"}
+SON_ADIMLAR_SN = 1200       # 60 fps'ten sonra kalan ses, son kurgu ve yüklemeye bırakılan süre
+
+
+def _buyutme_sapmasi(kaynak: str, cikan: str, o: dict, ad: str, notlar) -> tuple[int, str]:
+    """(derece, ölçüm): buyutme_denetimi'nin gördüğü; denetim çalışmazsa video durmaz."""
+    try:
+        derece, olcum = buyutme_denetimi.denetle(kaynak, cikan, o["fps"], FPS, o["w"] > o["h"])
+    except Exception as exc:
+        notlar.append(f"büyütme denetimi çalışmadı: {type(exc).__name__}: {exc}"[:200])
+        return 0, ""
+    if not derece:
+        notlar.append(f"büyütme denetimi: {ad} kaynağıyla aynı ({olcum})")
+    return derece, olcum
+
+
+def _buyutme_notlari(cikti: str, klasor: str, notlar) -> None:
+    """hd60'ın son satırlarından: hangi ek adım kaç karede çalıştı, ne atlandı, ne kadar sürdü."""
+    if m := re.search(r"YUZ_NET=(-?\d+)", cikti):
+        notlar.append(f"küçük yüz netleştirildi: {m[1]} kare" if int(m[1]) >= 0 else "DİKKAT: küçük yüz netleştirme çalışmadı")
+    if m := re.search(r"HAREKET_NET=(-?\d+),(\d+)", cikti):
+        notlar.append("DİKKAT: hareket netleştirme çalışmadı" if int(m[1]) < 0 else f"hareket bulanıklığı giderildi: {m[1]} kare"
+                      + (f" (süreye sığmayan {m[2]} sahne olduğu gibi)" if int(m[2]) else ""))
+    if m and int(m[1]) > 0 and (c := Path(klasor, "hizli", "sonuc.json")).is_file():       # netleştirme düştüyse çizim de konmadı
+        c = json.loads(c.read_text(encoding="utf-8"))
+        notlar.append(f"DİKKAT: en hızlı yerlerin çizimi videoya konulamadı: {c['hata']}" if c.get("hata") else
+                      f"en hızlı yerler yeniden çizildi: {c['kare']} kare" + (f" (tutmayan {c['atilan']} çizim atıldı)" if c["atilan"] else ""))
+    if m := re.search(r"\bDOKU=(-?\d+)(?:,(\d+))?", cikti):
+        notlar.append("DİKKAT: doku tazeleme çalışmadı" if int(m[1]) < 0 else f"ten ve kumaş dokusu tazelendi: {m[1]} kare"
+                      + (f" (tutmayan {m[2]} çizim kullanılmadı)" if int(m[2] or 0) else ""))
+    if m := re.search(r"^ATLANAN=(.+)", cikti, re.M):
+        notlar.append(f"büyütme adımında atlanan: {m[1]}")
+    if m := re.search(r"^ADIM_SN=(.+)", cikti, re.M):
+        notlar.append(f"büyütme adımı: {m[1]}")
 
 
 def altmis_fps(kaynak: str, coz: str, klasor: str, calistir, notlar, kesmeler=(), gercekci: bool = False) -> str | None:
@@ -438,46 +472,57 @@ def altmis_fps(kaynak: str, coz: str, klasor: str, calistir, notlar, kesmeler=()
     çizer, 720p siparişte de büyütülmezse son kodlamadaki düz büyütme görüntüyü yumuşak bırakır. Wan 720p'yi 704x1280 çizer, büyütülmez.
     kesmeler: sahnelerin başladığı kare numaraları; iki sahne arasında ara kare uydurulmaz.
     gercekci: uzaktaki küçük insan yüzleri büyütülürken netleştirilir (yuz_netlik); çizgi filmde ağ gerçek deri ekler, istenmez.
-    Hareket bulanıklığı da yalnız gerçekçi görüntüde giderilir (hareket_netlik): ağ gerçek kamera görüntüsüyle eğitildi."""
+    Hareket bulanıklığı da yalnız gerçekçi görüntüde giderilir (hareket_netlik): ağ gerçek kamera görüntüsüyle eğitildi.
+    Çıkan görüntü kaynağıyla kıyaslanır (buyutme_denetimi): saparsa önce ek adımlar olmadan yeniden büyütülür, yine saparsa düz 60 fps yapılır."""
     kes = ["--kesmeler", ",".join(map(str, kesmeler))]
-    o, out = olc(kaynak), os.path.join(klasor, "altmis.mp4")
+    o, out, yedek = olc(kaynak), os.path.join(klasor, "altmis.mp4"), os.path.join(klasor, "altmis_sapan.mp4")
     sure, buyut = o["sure"], coz != "720p" or min(o["w"], o["h"]) < 0.9 * 720
     pyler = [p for p in dict.fromkeys(GPU_PYTHONLARI) if os.path.exists(p)]
     netlik = (["--yuz-net"] if yuz_netlik_acik() else []) + (["--hareket-net"] if hareket_netlik_acik() else []) if gercekci else []
-    adaylar = []
+    adaylar = []                    # (ad, ek adımları var mı, komut)
     if buyut:
         _buyutme_hazirla(coz, calistir, notlar)
         netlik += yeniden_ciz(kaynak, klasor, calistir, notlar, kesmeler, coz != "4k") if gercekci else []
-        adaylar += [(f"ESRGAN+RIFE {coz}", [py, str(KOK / "runpod/hd60.py"), "--video", kaynak, "--hedef", coz,
-                                            "--fps", str(FPS), "--crf", ARA_CRF[coz], *kes, *netlik, "--out", out]) for py in pyler]
-    adaylar += [("RIFE", [py, str(KOK / "runpod/rife_interp.py"), "--video", kaynak, "--fps", str(FPS), "--crf", "10",
-                          "--preset", "fast", *kes, "--out", out]) for py in pyler]
-    hatalar = []
-    for ad, cmd in adaylar:
+        adaylar += [(f"ESRGAN+RIFE {coz}", bool(ek), [py, str(KOK / "runpod/hd60.py"), "--video", kaynak, "--hedef", coz,
+                                                      "--fps", str(FPS), "--crf", ARA_CRF[coz], *kes, *ek, "--out", out])
+                    for ek in ([netlik, []] if netlik else [[]]) for py in pyler]
+    adaylar += [("RIFE", False, [py, str(KOK / "runpod/rife_interp.py"), "--video", kaynak, "--fps", str(FPS), "--crf", "10",
+                                 "--preset", "fast", *kes, "--out", out]) for py in pyler]
+    hatalar, sapan, ilk, gecen = [], None, None, 0.0
+    yeter = lambda: float(os.environ.get("MERT_IS_BITIS", "inf")) - time.time() > 2 * gecen + SON_ADIMLAR_SN       # noqa: E731
+    for ad, ekli, cmd in adaylar:
+        # Aynı iş başka python'da da aynı görüntüyü verir. İkinci büyütme işin süresini doldurup videoyu düşürmesin
+        if sapan == (ad, ekli) or hatalar and ad != "RIFE" and not yeter():
+            continue
         Path(out).unlink(missing_ok=True)
+        bas = time.time()
         rc, cikti = calistir(cmd, 3600, None)
+        gecen = time.time() - bas
         if rc == 0 and _altmis_mi(out, sure):
+            derece, olcum = _buyutme_sapmasi(kaynak, out, o, ad, notlar)
+            if derece > (0 if ekli and yeter() else 1):         # yalnız ayrıntı değiştiyse düz büyütmeye düşmek daha da bulanık yapardı
+                sapan = ad, ekli
+                hatalar.append(f"{ad}: görüntü kaynağından saptı, {olcum}")
+                if not ilk:
+                    ilk = ad, cikti
+                    os.replace(out, yedek)
+                continue
+            Path(yedek).unlink(missing_ok=True)
             if hatalar and buyut and ad == "RIFE":
                 notlar.append(f"DİKKAT: {coz} ESRGAN büyütme çalışmadı, düz büyütüldü (" + " / ".join(hatalar)[-400:] + ")")
+            elif hatalar and netlik and not ekli:
+                notlar.append("DİKKAT: yüz, hareket ve doku adımları bırakıldı, görüntü onlarsız yeniden büyütüldü (" + " / ".join(hatalar)[-400:] + ")")
+            if derece:
+                notlar.append(f"DİKKAT: büyütme denetimi: {ad}: {olcum}")
             notlar.append(f"60 fps {ad}")
-            if m := re.search(r"YUZ_NET=(-?\d+)", cikti):
-                notlar.append(f"küçük yüz netleştirildi: {m[1]} kare" if int(m[1]) >= 0 else "DİKKAT: küçük yüz netleştirme çalışmadı")
-            if m := re.search(r"HAREKET_NET=(-?\d+),(\d+)", cikti):
-                notlar.append("DİKKAT: hareket netleştirme çalışmadı" if int(m[1]) < 0 else f"hareket bulanıklığı giderildi: {m[1]} kare"
-                              + (f" (süreye sığmayan {m[2]} sahne olduğu gibi)" if int(m[2]) else ""))
-            if m and int(m[1]) > 0 and (c := Path(klasor, "hizli", "sonuc.json")).is_file():       # netleştirme düştüyse çizim de konmadı
-                c = json.loads(c.read_text(encoding="utf-8"))
-                notlar.append(f"DİKKAT: en hızlı yerlerin çizimi videoya konulamadı: {c['hata']}" if c.get("hata") else
-                              f"en hızlı yerler yeniden çizildi: {c['kare']} kare" + (f" (tutmayan {c['atilan']} çizim atıldı)" if c["atilan"] else ""))
-            if m := re.search(r"\bDOKU=(-?\d+)(?:,(\d+))?", cikti):
-                notlar.append("DİKKAT: doku tazeleme çalışmadı" if int(m[1]) < 0 else f"ten ve kumaş dokusu tazelendi: {m[1]} kare"
-                              + (f" (tutmayan {m[2]} çizim kullanılmadı)" if int(m[2] or 0) else ""))
-            if m := re.search(r"^ATLANAN=(.+)", cikti, re.M):
-                notlar.append(f"büyütme adımında atlanan: {m[1]}")
-            if m := re.search(r"^ADIM_SN=(.+)", cikti, re.M):
-                notlar.append(f"büyütme adımı: {m[1]}")
+            _buyutme_notlari(cikti, klasor, notlar)
             return out
         hatalar.append(f"{ad}: {cikti[-120:]}")
+    if ilk:         # hangi yoldan gidilse sapma görülüyor: denetim yanılıyordur, en iyi yolun çıktısı kullanılır
+        os.replace(yedek, out)
+        notlar += ["DİKKAT: büyütme denetimi her yolda sapma gördü, ilk çıktı kullanıldı (" + " / ".join(hatalar)[:400] + ")", f"60 fps {ilk[0]}"]
+        _buyutme_notlari(ilk[1], klasor, notlar)
+        return out
     notlar.append("RIFE kullanılamadı (" + " / ".join(hatalar)[-300:] + ")")
     Path(out).unlink(missing_ok=True)
     if _ncnn_rife(kaynak, out, sure, klasor, calistir) and _altmis_mi(out, sure):
