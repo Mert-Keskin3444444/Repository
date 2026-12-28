@@ -576,9 +576,12 @@ def _giydirilen(oteki: str, ozel: str) -> set[str]:
 
 def _gorunum_sorulari(tarif: str, kim: str, ozel: str = "", arkadan: bool = False, genis: bool = False, altta: set[str] | frozenset = frozenset()) -> list[tuple[str, str | int, bool]]:
     """Kişinin saçı, sakalı, giysisi ve başlığı tarifteki gibi mi. Hayvanda ve robotta yalnız giydiği, şapkalıda saçı sorulmaz."""
-    if k.COGUL.match(tarif) or _GORUNMEZ.search(ozel):
+    orten = {m[0].lower() for m in _GORUNMEZ.finditer(ozel)}
+    if k.COGUL.match(tarif) or orten - {"helmet", "visor", "mask"}:
         return []
     g, insan, hayvan = _gorunum(tarif), _insan(tarif), _tur(tarif)
+    if orten:       # maske ve miğfer yalnız başı örter: dalgıcın giysisi "bubbles rise from his mask" yazan sahnede hiç sorulmuyordu
+        g = {tur: x for tur, x in g.items() if tur == "ust"}
     if "sac" in g:
         g["sac"] = _TARANMIS.sub("", g["sac"])
     elif m := _ORGU_RENGI.search(tarif):
