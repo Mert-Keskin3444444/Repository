@@ -115,7 +115,7 @@ export function nottanKusur(notlar) {
     const nolar = (n.match(/parça ([\d, ]+)/)?.[1] || "").split(",").map(Number).filter(Boolean);
     for (const [, kod] of bulunan) for (const no of nolar.length ? nolar : [0]) ekle(k, kod, no);
     // Ayraçtan sonrası ölçüm ve hata dökümüdür, Mert'e yazılmaz; bütünü üretim notlarında durur.
-    if (!bulunan.length && /UYARI|DİKKAT/.test(n)) teknik.push(n.replace(/^(?:UYARI|DİKKAT): /, "").split(/ \(|: /)[0].slice(0, 160));
+    if (!bulunan.length && /UYARI|DİKKAT|^klonladığın ses kullanılamadı/.test(n)) teknik.push(n.replace(/^(?:UYARI|DİKKAT): /, "").replace(/ \([^)]*\), /, ", ").split(/ \(|: /)[0].slice(0, 160));
   }
   return { k, teknik };
 }
@@ -273,9 +273,9 @@ export async function incelemeGeldi(o, v) {
     disable_notification: true,
     text: [
       `🔎 <b>VİDEO İNCELEMESİ</b>${puan === null ? "" : `  •  ${notYazisi(puan)}`}\n${e(video.b)}\n`,
-      ...(satirlar.length ? satirlar : [gorulen ? `✅ ${video.n} sahneye baktım, göze batan kusur yok.` : "✅ Üretim notlarında kusur yok."]),
-      gorulen ? null : "<i>Kareler bu kez okunamadı, yalnız üretim notlarına baktım.</i>",
+      ...(satirlar.length ? satirlar : [gorulen ? `✅ ${video.n} sahneye baktım, göze batan kusur yok.` : video.t ? "✅ Görüntüde kusur yazmıyor, üretimde aksayan bir şey var:" : "✅ Üretim notlarında kusur yok."]),
       ...(video.t || []).map((x) => `🔧 ${e(x)}`),
+      gorulen ? null : "<i>Kareler bu kez okunamadı, yalnız üretim notlarına baktım.</i>",
       degisim.length ? "" : null,
       ...degisim,
     ].filter((x) => x !== null).join("\n"),

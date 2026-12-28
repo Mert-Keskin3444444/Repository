@@ -216,4 +216,4 @@ def onar(pipe, kareler, kod, tohum: int, cihaz) -> tuple[np.ndarray, str]:
         yerine_koy(k8, yeniden_ciz(pipe, kirpik, kod, tohum, cihaz), kirpik, yol, guc)
         return k8, f"yüz {boy:.0f} piksel, onarıldı ({time.time() - t0:.0f} sn)"
     except Exception as exc:        # onarım hiçbir koşulda hazır klibi düşürmesin
-        return kareler, f"UYARI: onarım atlandı: {type(exc).__name__}: {exc}"[:200]
+        return kareler, f"UYARI: bozuk yüzlerin onarımı atlandı: {type(exc).__name__}: {exc}"[:200]

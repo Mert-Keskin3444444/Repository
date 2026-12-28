@@ -197,4 +197,4 @@ def test_yeniden_buyutme_is_suresini_asmaz(kos):
     komutlar, _, cikan = kos([2, 0], kalan=600)
     assert (komutlar, cikan) == (["hd60+ek", "rife_interp"], "rife_interp")
     komutlar, notlar, cikan = kos([1], kalan=600)
-    assert (komutlar, cikan) == (["hd60+ek"], "hd60+ek") and "DİKKAT: büyütme denetimi: ESRGAN+RIFE 1080p: ölçüm 1" in notlar
+    assert (komutlar, cikan) == (["hd60+ek"], "hd60+ek") and "DİKKAT: büyütme ince ayrıntıları değiştirmiş olabilir (büyütme denetimi, ESRGAN+RIFE 1080p: ölçüm 1)" in notlar

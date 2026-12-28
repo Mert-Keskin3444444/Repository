@@ -554,7 +554,7 @@ def altmis_fps(kaynak: str, coz: str, klasor: str, calistir, notlar, kesmeler=()
             elif hatalar and netlik and not ekli:
                 notlar.append("DİKKAT: yüz, hareket ve doku adımları bırakıldı, görüntü onlarsız yeniden büyütüldü (" + " / ".join(hatalar)[-400:] + ")")
             if derece:
-                notlar.append(f"DİKKAT: büyütme denetimi: {ad}: {olcum}")
+                notlar.append(f"DİKKAT: büyütme ince ayrıntıları değiştirmiş olabilir (büyütme denetimi, {ad}: {olcum})")
             notlar.append(f"60 fps {ad}")
             _buyutme_notlari(cikti, klasor, notlar)
             return out
@@ -564,7 +564,7 @@ def altmis_fps(kaynak: str, coz: str, klasor: str, calistir, notlar, kesmeler=()
         notlar += ["DİKKAT: büyütme denetimi her yolda sapma gördü, ilk çıktı kullanıldı (" + " / ".join(hatalar)[:400] + ")", f"60 fps {ilk[0]}"]
         _buyutme_notlari(ilk[1], klasor, notlar)
         return out
-    notlar.append("RIFE kullanılamadı (" + " / ".join(hatalar)[-300:] + ")")
+    notlar.append("DİKKAT: büyütme ve 60 fps adımı kartta çalışmadı, görüntü yedek yolla hazırlandı (" + " / ".join(hatalar)[-300:] + ")")
     Path(out).unlink(missing_ok=True)
     if _ncnn_rife(kaynak, out, sure, klasor, calistir) and _altmis_mi(out, sure):
         notlar.append("60 fps RIFE (ncnn)")

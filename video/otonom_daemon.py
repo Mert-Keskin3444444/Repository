@@ -623,7 +623,8 @@ def _yayinla_ve_bitir(job: dict, metin: dict, yt_mode: str, mp4_path: str | None
         satirlar = [f"⚠️ VİDEO HAZIR, YOUTUBE'A YÜKLENEMEDİ: {metin['baslik']}", f"Neden: {engel}", f"Dosya: {os.path.abspath(mp4_path)}", ayrinti]
     else:
         satirlar = _yayin_satirlari(metin["baslik"], yayin["url"], yt_mode == "auto")
-    satirlar += [f"⚠️ {u}" for u in yayin.get("uyarilar", [])]
+    # Eksik bölümle yayınlanan filmde "YAYINDA" mesajı bunu söylemiyordu
+    satirlar += [f"⚠️ {u}" for u in [*yayin.get("uyarilar", []), *(n for n in notes if yayin.get("ok") and n.startswith("bölüm atlandı"))]]
     satirlar.append(f"{'📱 Short' if is_vertical else '🖥 Video'} • {sure} sn • {res} • {elapsed / 60:.0f} dk sürdü • ~${est_cost:.2f}{bal_txt}")
     payload = {"id": jid, "message": "\n".join(satirlar)}
     if yayin.get("ok") and yt_mode != "auto":

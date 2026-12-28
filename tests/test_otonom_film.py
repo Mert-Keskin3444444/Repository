@@ -123,14 +123,14 @@ def test_bolum_listesi_youtube_kuralina_uyar():
     assert f.bolum_listesi(k[:2]) == "" and f.bolum_listesi([*k, {"baslik": "Kısa", "sure": 9}]) == ""
 
 
-def _daemon(monkeypatch, tmp_path, sureler, is_ek=None):
+def _daemon(monkeypatch, tmp_path, sureler, is_ek=None, eksik=()):
     giden, yayin = [], []
     monkeypatch.setattr(d, "DURUM_DOSYASI", str(tmp_path / "durum.json"))
     monkeypatch.setattr(d, "bildir", lambda p, deneme=3: giden.append(p) or True)
     monkeypatch.setattr(d, "fetch_queue", lambda: {})
     monkeypatch.setattr(d, "_fetch_runpod_balance", lambda: None)
     monkeypatch.setattr(d, "_latest_mp4_fps", lambda y: 60.0)
-    monkeypatch.setattr(f, "bolumleri_bul", lambda b, n: [{"yol": "x", "baslik": f"B{i}", "sure": s} for i, s in enumerate(sureler)])
+    monkeypatch.setattr(f, "bolumleri_bul", lambda b, n: n.extend(eksik) or [{"yol": "x", "baslik": f"B{i}", "sure": s} for i, s in enumerate(sureler)])
     film = tmp_path / "film_1_720p60.mp4"
     film.write_bytes(b"x")
     monkeypatch.setattr(f, "film_yap", lambda *a: str(film))
@@ -148,6 +148,12 @@ def test_daemon_filmi_uretmeden_birlestirip_yukler(monkeypatch, tmp_path):
     metin, dikey = yayin[0]
     assert "0:00 B0\n1:00 B1\n2:10 B2" in metin["aciklama"] and dikey is False      # 3 dakikayı aşan dikey video Short değildir
     assert giden[-1]["yayin"]["videoId"] == "abcdefghijk" and "210 sn" in giden[-1]["message"]
+
+
+def test_filme_giremeyen_bolum_yayin_mesajinda_yazar(monkeypatch, tmp_path):
+    giden, _ = _daemon(monkeypatch, tmp_path, [60, 70, 80], eksik=["bölüm atlandı, dosyası yok ya da bozuk: Fener", "3 bölüm, kopyalandı"])
+    mesaj = giden[-1]["message"]
+    assert "⚠️ bölüm atlandı, dosyası yok ya da bozuk: Fener" in mesaj and mesaj.count("⚠️") == 1 and "kopyalandı" not in mesaj
 
 
 def test_kisa_dikey_film_short_kalir_ve_hazir_film_bolumleriyle_yuklenir(monkeypatch, tmp_path):
