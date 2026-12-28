@@ -411,6 +411,20 @@ def test_basin_yanindaki_arka_plan_videodaki_kalir(monkeypatch):
     assert fark[merkez[1], merkez[0]] > 40 and fark[159, 148:160].max() <= 2 and maske[..., 0][merkez[1], merkez[0]] == 1
 
 
+def test_kuculen_sactan_acilan_yer_gokyuzu_olur(monkeypatch):
+    """Kabarık saç portredeki kısa saça dönünce eski başın izi, ten rengine boyanmış bir hale gibi gökyüzünde kalıyordu."""
+    from PIL import Image
+    ham = np.full((416, 240, 3), (40, 70, 120), np.uint8) + np.random.default_rng(3).integers(0, 9, (416, 240, 3), np.uint8)
+    yeni, b = (ham * 1.4).astype(np.uint8), _yuz(80, 120, en=60)
+    x, y, k = (round(v) for v in d._bas_kutusu(b, 240, 416))
+    cv2.ellipse(ham, (110, 157), (40, 50), 0, 0, 360, (60, 45, 35), -1)
+    cv2.ellipse(yeni, (110, 157), (30, 40), 0, 0, 360, (190, 150, 130), -1)
+    monkeypatch.setattr(d, "yaridan_ciz", lambda boru, kod, n, *a, **kw: Image.fromarray(yeni[y:y + k, x:x + k]).resize((n, n)))
+    kare = np.asarray(d._bas_ciz(None, "cpu", Image.fromarray(ham), Image.fromarray(ham), [[0, 0.96, *b[:14]]], [(None, None)])[0], float)
+    acilan = kare[150:165, [*range(72, 77), *range(144, 149)]]                # eski başın içinde, yenisinin dışında
+    assert np.abs(acilan.mean((0, 1)) - (44, 74, 124)).max() < 8 and np.abs(kare[157, 110] - (60, 45, 35)).max() < 12, acilan.mean((0, 1))
+
+
 def test_yarisi_golgede_kalan_yuz_kizarmaz():
     """Işık burnun çevresinde ölçülürken gölge oraya düşünce yüz kızarıyordu; mavi ay ışığındaki yüz de ölçülür."""
     b = _yuz(20, 20, en=60)
