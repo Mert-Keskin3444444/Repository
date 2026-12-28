@@ -203,6 +203,21 @@ def test_isiyle_anilan_hayvan_insan_sayilmaz(tarif, tur, sorulan):
     assert (f"Is the main character in this image {sorulan}?" in sorular) == bool(tur) and ("Is there exactly one person in this image?" in sorular) != bool(tur)
 
 
+def test_isini_gagasiyla_yapan_kusa_cizilen_cumle_ve_kol_sorulur():
+    """Senaryonun cümlesi sorulunca doğru kuş geri çevriliyor, göğsünden kol çıkan kuş geçiyordu."""
+    bas, son, kol = "A large brown owl with golden eyes and mottled feathers. A ruined city.", "Photorealistic film.", ("kol", "Is the owl reaching forward with a limb?", False)
+    iten = "The owl pushes the wooden door open. Full-body shot, 35mm lens."
+    s = d.sahne_sorulari(bas, iten, son=son)
+    eylem = next(x for t, x, _ in s if t == "eylem")
+    assert "leans its feathered shoulder against the wooden door" in eylem and "pushes" not in eylem and kol in s
+    assert "leans its feathered shoulder" in d.onarim_metni(bas, ("eylem", eylem, True)) and d.onarim_metni(bas, kol) == ""
+    assert 0.16 < d.ESIK["kol"] < 0.70                                          # kollu kareler 0,84 ve üstü, kolsuzlar en çok 0,30 verdi
+    for b, o, n in [(bas, "The owl flies over the city and holds a key. Full-body shot, 35mm lens.", son), (bas, "The owl walks along the wall. Full-body shot, 35mm lens.", son),
+                    (bas, iten, "2D cartoon animation."), ("A tall man in a grey coat. A street.", "The man pushes the wooden door open. Full-body shot, 35mm lens.", son)]:
+        s = d.sahne_sorulari(b, o, son=n)
+        assert not any(t == "kol" for t, *_ in s) and ("eylem", d.EYLEM.format(next(iter(d.k.olaylar(o)))), True) in s
+
+
 def test_balikta_insan_bacagi_sorulur():
     soru = ("uzuv", "Does the carp have human arms or legs?", False)
     bas = "A red and white koi carp with long whiskers. A clear garden pond in autumn."

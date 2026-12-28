@@ -670,6 +670,10 @@ def _tek_gozlu(bas: str) -> bool:
 UZUV = "Does the {} have human arms or legs?"
 
 
+# İşini gagasıyla yapması istenen kuşun göğsünden çıkan kol (28 Aralık): kollu on bir karenin dokuzuna 0,84-0,95, kolsuz on üç kareye en çok 0,30 verdi.
+KUS_KOLU = "Is the {} reaching forward with a limb?"
+
+
 def _uzuv_sorusu(bas: str, ikinci: str = "") -> list[tuple[str, str | int, bool]]:
     return [("uzuv", UZUV.format(k._ad(bas)), False)] if k._uzuvsuz(bas) and not ikinci and not k.COGUL.match(bas) else []
 
@@ -817,11 +821,16 @@ def _yalniz_yonu(bas: str, ozel: str, ikinci: str) -> bool:
     return bool(anan) and not any(re.search(rf"\b{adi}\b", yonu.sub(" ", c), re.I) for c in anan)
 
 
-def sahne_sorulari(bas: str, ozel: str, ikinci: str = "", nesne: str = "") -> list[tuple[str, str | int, bool]]:
+def sahne_sorulari(bas: str, ozel: str, ikinci: str = "", nesne: str = "", son: str = "") -> list[tuple[str, str | int, bool]]:
     """Sahnenin soruları. Ayrıntı planında kahraman görünmeyebilir: yalnız ayrıntının kendi hareketi sorulur, kahramanın koşusu değil."""
     if not bas:         # tek sahnelik işte tarif olaydan ayrılamaz: ilk cümle kahramanın boyunu anlatır
         return []
     ozel = k.tek_olcek(ozel, bas)
+    kus = []
+    if k._kadraj_no(ozel, bas) != k.AYRINTI and (gagayla := k.kusun_isi(bas, ozel, son, ikinci)) != ozel:
+        # Kare bu cümleyle çizilir. Senaryonun cümlesi ("The owl pushes the door open") sorulunca omzuyla iten doğru kuş 0,13, kollu üç kuş 0,65-0,96 aldı;
+        # çizilen cümleyle doğru kuş 0,71, o üçü 0,05-0,16.
+        ozel, kus = gagayla, [("kol", KUS_KOLU.format(k._ad(bas)), False)]
     eylem = next(iter(k.olaylar(ozel)), "")
     if yakin := "outside the frame" in k.kadraj(ozel, bas):          # yakın kadrajda görünmeyen ayaklar ve zemin sorulmaz
         eylem = k._ustu(eylem) or eylem
@@ -845,7 +854,7 @@ def sahne_sorulari(bas: str, ozel: str, ikinci: str = "", nesne: str = "") -> li
         # anıyorsa görünmesi gerekir: "lies beside the amber acorn" karesinde palamut yoktu (0,01), eşyası görünen 16 kare 0,85-0,98 aldı.
         gorunur = not yakin or k._kadraj_no(ozel, bas) != k.YAKIN_YUZ and k._gecer(nesne, next(iter(k.olaylar(ozel)), ""))
         s += (esya if gorunur else []) + cift_sorulari(bas, ozel, nesne)
-    return (s + _uzuv_sorusu(bas, ikinci) + _kimse_sorusu(bas, ozel, ikinci) + ([] if uzakta else _cikan_sorusu(bas, ozel, ikinci)) + _iki_sorulari(bas, ozel) + ([] if uzakta or not ikinci else _ters_sorulari(bas, ozel, ikinci)) + _karisik_sorulari(bas, ikinci) + _ikiz_sorulari(bas, ozel, ikinci)
+    return (s + kus + _uzuv_sorusu(bas, ikinci) + _kimse_sorusu(bas, ozel, ikinci) + ([] if uzakta else _cikan_sorusu(bas, ozel, ikinci)) + _iki_sorulari(bas, ozel) + ([] if uzakta or not ikinci else _ters_sorulari(bas, ozel, ikinci)) + _karisik_sorulari(bas, ikinci) + _ikiz_sorulari(bas, ozel, ikinci)
             + ([] if uzakta or not ikinci else _ikiz_sorulari(ikinci, ozel, bas)) + _tek_sorulari(bas) + _sizma_sorulari(bas, ozel, "" if uzakta else ikinci, False)
             + _gorunum_sorulari(_tarifi(bas), _anilan(bas, ikinci) or _tur(bas) or k._ad(bas) or "character", ozel, k._kadraj_no(ozel, bas) == 0,
                                 k._kadraj_no(ozel, bas) == len(k.KADRAJLAR) - 1, _giydirilen(ikinci, ozel))
@@ -1025,6 +1034,8 @@ def onarim_metni(bas: str, soru: tuple[str, str | int, bool], ikinci: str = "") 
         kalan = f"The {ad} and the {k._ad(ikinci)}" if ikinci else f"The two {ad}"
         ne_olsun = (f"{kalan} both stay exactly where they are. Erase only the third person." if iki else
                     f"The {ad} is the only person in the image. Remove every other person.")
+    elif tur == "kol" and ne == KUS_KOLU.format(ad):
+        return ""
     elif tur == "kol":
         ne_olsun = (f"The {ad} holds {re.search(r'holds (.+?)[.] Is ', ne)[1]} with both arms, both hands clasped over it. "
                     "Remove the third arm that hangs down at the side of the body.")
