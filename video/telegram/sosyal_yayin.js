@@ -14,6 +14,7 @@ import { hataYaz } from "./kaset.js";
 import { ciz, dugme, e, gun, hataYazisi, kisa } from "./panel.js";
 import { hazirYazi, paylasAdresi, paylasMeta, yapayMi } from "./paylas.js";
 import { hesapAdi, PLATFORMLAR } from "./sosyal_platform.js";
+import { yaziHazirla } from "./sosyal_yazi.js";
 import { kanaldaBitir, kanaldaSor, kanalaYukle, kanalJetonu } from "./sosyal_youtube.js";
 import { bosSaatler, gunluSaat } from "./takvim.js";
 
@@ -93,8 +94,9 @@ export function gonderi(platform, meta) {
     facebook: () => ({ type: meta.dikey && meta.sure <= 90 ? "reel" : "post" }),
     twitter: () => ({ isAiGenerated: yapay }),
   }[platform];
+  const kendi = meta.yazilar?.[platform]; // sosyal_yazi.js; yoksa ortak yazı
   return {
-    text: platform === "youtube" ? temiz(hazirYazi({ ...meta, baslik: `${meta.aciklama || meta.baslik}${beyan}`, aciklama: "" }, sinir)) : hazirYazi(meta, sinir),
+    text: platform === "youtube" ? temiz(hazirYazi({ ...meta, baslik: `${meta.aciklama || meta.baslik}${beyan}`, aciklama: "" }, sinir)) : hazirYazi(kendi ? { ...meta, baslik: kendi.yazi, aciklama: "", etiketler: kendi.etiketler } : meta, sinir),
     aiAssisted: yapay,
     video: kapakli ? { metadata: { thumbnailOffset: Math.round(meta.kapak_an * 1000) } } : {},
     ...(alan ? { metadata: { [platform]: alan() } } : {}),
@@ -131,6 +133,7 @@ export async function videoGeldi(o, v, meta) {
   const bekler = (h) => mod === "manuel" || (mod === "takvim" && !h.plan && meta.youtube);
   await isAc(o, v, acik.filter(bekler), "bekler");
   await isAc(o, v, acik.filter((h) => !bekler(h)), "planli");
+  await yaziHazirla(o, v, meta, acik.map((h) => h.platform));
   await kartGonder(o, v);
   await sosyalIlerlet(o);
   return true;
@@ -176,7 +179,8 @@ async function yukle(o, is, hesap, anahtar) {
     }
     await guncelle(o, is.id, { hazir: true });
   }
-  const { video, ...girdi } = gonderi(hesap.platform, meta);
+  // Kurulmuş olabilecek gönderinin yazısı değişmez: Buffer'da o yazıyla aranır.
+  const { video, ...girdi } = gonderi(hesap.platform, is.kuruluyor ? meta : await yaziHazirla(o, is.v, meta, [hesap.platform]));
   // Önceki kurma isteği hata verdiyse de gönderi Buffer'da duruyor olabilir (kaybolan yanıt, HTTP 502): ikincisi kurulmadan önce bakılır.
   let g = is.kuruluyor ? await gonderiAra(anahtar, hesap.org, hesap.kanal, is.yazi, is.kuruluyor) : null;
   if (!g) {
@@ -304,6 +308,7 @@ async function videoKarti(o, v, not) {
       meta ? null : "\nVideonun kopyası artık botta yok (30 gün saklanır).",
       meta && !meta.baslik ? "\n✏️ Paylaşmadan önce başlığını ve açıklamasını yaz." : null,
       meta?.kendi && !yapayMi(meta) ? "\n🤖 Yapay zekâ ile üretildiyse aşağıdan \"evet\" yap." : null,
+      satirlar.some(({ h }) => meta?.yazilar?.[h.platform]) ? "\n✍️ TikTok ve Instagram'a kendi kısa yazısı gider. Yazıyı Değiştir'de görürsün." : null,
       tekler.length ? "\nYalnız birinde paylaşmak için adına dokun." : null,
     ],
     [

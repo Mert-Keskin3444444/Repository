@@ -5,6 +5,7 @@
 
 import { arsivIstegi } from "./arsiv.js";
 import { GELISTIR_ISTEMI, onarimIstegi, onarimKomutu, onarimNobeti } from "./onarim.js";
+import { yanlisYaniti } from "./yanlis.js";
 import { gozle, hataYaz, kasetiKapat, kaydet, reddiKurtar } from "./kaset.js";
 import { ayarKomutu, fabrikaCiz, videoAyari } from "./ayar.js";
 import { bildirimTuru, birlesikHarf, duzenlemeYaniti, gecmisDurumu, gecmiseYaz, hataYazisi, ilerlemeMesaji, izlemeAdresi, kanalOku, kusurluyuYenile, panelKomutu, panelZamanlayici, podEkrani, sonVideolar, tahminiBitis, uretimDurumu, uretiyorMu, videoAdresi } from "./panel.js";
@@ -22,7 +23,7 @@ import {
   diyalogKusurlari, EDITOR_KURALI, goruntuTuru, KONUSMA_KURALLARI, konusanAdi, konusanKusurlari, konusanlariKur, konusanMetin, konusanMi, KONUSMALI_KONU, konusmali, konusmaKomutu, konusurMu,
   ornekDiyalog, SOZ_EDITOR_KURALI, SOZ_EDITORU, sozMetni, sozTuru, sozuTemizle,
 } from "./konusma.js";
-import { onizlemeKomutu } from "./onizleme.js";
+import { onizlemeKomutu, sahneYaniti } from "./onizleme.js";
 import { gorunumKomutu, kapakGeldi, kapakZamanlayici, imzaYaniti } from "./gorunum.js";
 import { GERCEKLIK, hamleCekirdegi, HAMLELER, KALIPLAR, karistir, tarzTohumu, tohumKonu } from "./konu.js";
 import { takvimBildirimi, takvimKomutu } from "./takvim.js";
@@ -50,7 +51,7 @@ import { bostaKalaniKapat, bostaSn, kapanmaKomutu, kapanmaYaniti, sureOku } from
 import { sosyalKomutu, sosyalYaniti, sosyalZamanlayici } from "./sosyal.js";
 import { videoMesaji, videosu } from "./sosyal_video.js";
 import { ornekHikaye } from "./ornek.js";
-import { adaysizOrnek, EMIR_ACIK_FINAL, EMIR_ACIK_SON, emirBasamak, emirDenetle, emirEksigi, emirGoruntu, EMIR_FINALI, EMIR_KISI_YER, emirKonusu, emirMetni, EMIR_SONU, emreUydur, eksikKusuru, eksikSozler, istekCoz, istenenSozler, sigacakSahne, sozluKonu, sozuKoru } from "./istek.js";
+import { adaysizOrnek, EMIR_ACIK_FINAL, EMIR_ACIK_SON, emirBasamak, emirDenetle, emirEksigi, emirGoruntu, EMIR_FINALI, EMIR_KISI_YER, emirKonusu, emirMetni, EMIR_SONU, emreUydur, eksikKusuru, eksikSozler, istekCoz, istenenSozler, istenenTekSoz, sahneIstegi, sahneleriAyir, sigacakSahne, sozluKonu, sozuKoru } from "./istek.js";
 import { kocDurumu, kocSatiri, kocYenile } from "./koc.js";
 import { ayniSoz, benzeyen, SOZ_HAFIZASI, tekrarUyarisi } from "./tekrar.js";
 import { agDiskleri, EN_AZ_BELLEK_GB, gpuFiyatlari, podDurdur, podListesi, podSil, podSurdur, runpodHesap, yeniPodOlustur } from "./runpod.js";
@@ -2814,6 +2815,132 @@ async function emreUyan(env, emir, hikayeler, iz, sec, dogrula, ayar) {
   return yeni || hikaye;
 }
 
+// ───────── Tek sahne değişikliği ─────────
+const YER_VAKTI = { gece: "at night", alaca: "at dusk", gunduz: "in daylight" };
+/** Mert'in isteğiyle değişen yer cümlesi. Ana mekâna benzese de kalır (yerleriKur onu silerdi): orası artık yağmurlu ya da gecedir. */
+function yeniYer(ham, dunya, konu) {
+  const duz = renkleriAdla(tekSatir(ham)).replace(/^interior of\b/i, "Inside").replaceAll("|", " ").replace(/[.!?;]+/g, ",").replace(/, (The|An?)\b/g, (a) => a.toLowerCase()).replace(/[,\s]+$/, "").trim();
+  if (kelimeSay(duz) < 4) return "";
+  const icerisi = /^inside\b/i.test(duz) || (!/^elsewhere\b/i.test(duz) && (IC_MEKAN.test(duz) || IC_DUNYA.test(duz)));
+  const govde = tarifKisalt(duz.replace(YER_BASI, "").replace(/^(The|An?|On|In|At)\b/, (a) => a.toLowerCase()), DUNYA_MAX);
+  const yer = `${icerisi ? "Inside " : "Elsewhere, "}${simsekKonusu(konu) ? govde : parcaAt(govde, (x) => SIMSEK.test(x))}`.replace(/[.\s]+$/, "");
+  const [vakit] = vakitler(dunya);
+  return !vakit || vakitler(yer).length || /\b(?:sun|day|star|moon|dark)\w*/i.test(yer) ? yer : `${yer}, ${YER_VAKTI[vakit]}`;
+}
+
+/**
+ * Yazılmış işin yalnız bir sahnesini Mert'in isteğine göre değiştirir; öteki sahnelere harfi harfine dokunmaz. Kuyruğa yazmaz, verilen
+ * işi değiştirmez: { senaryo, goruntu, soz } döner (goruntu ve soz: neyi değişti), olmazsa { hata }. sira 0'dan sayılır.
+ */
+async function sahneDegistir(env, is, sira, istek, { butce = env.YAZIM_NOTU ? 150000 : 20000, iz = [] } = {}) {
+  const metin = tekSatir(istek).slice(0, 1000);
+  const n = is?.sahne_promptlari?.length || 0;
+  if (!n || is.bolumler || is.hazir_video) return { hata: "Bu işin tek tek değişen sahnesi yok." };
+  if (!Number.isInteger(sira) || sira < 0 || sira >= n) return { hata: `Bu videoda ${n} sahne var.` };
+  if (metin.length < 3) return { hata: "Sahnede neyin değişeceği yazılmamış." };
+  const parca = sahneleriAyir(is);
+  if (!parca) return { hata: "Bu senaryonun sahneleri tek tek ayrılamadı, isteği senaryonun tamamına yazabilirsin." };
+  const bitis = Date.now() + butce;
+  const { karakter, dunya, konu = "" } = is;
+  const eski = parca.sahneler[sira];
+  const sozler = Array.from({ length: n }, (_, i) => String(is.seslendirmeler?.[i] || ""));
+  const kim = (i) => is.konusanlar?.[i]?.kim || "";
+  const ton = sesTonu(is);
+  // Etkileşimli bölümün son sözü izleyiciye iki yolu sorar, onu bot yazdı.
+  const sozSabit = !sozler[sira] || (sira === n - 1 && SECIMLI.test(konu));
+  const verilen = sozSabit ? "" : istenenTekSoz(metin);
+  const stil = { ...(tarzBul(is.tarz) || TARZLAR.sinematik), karakter, gorsel: parca.gorsel };
+  const sinir = sesSiniri(ton, sira, n);
+  if (verilen.length > 2 * sinir) return { hata: `Verdiğin söz bu sahneye çok uzun, yaklaşık ${sinir} harf sığıyor.` };
+  const sozKusuru = (soz) => sesKusurlari(sozler.map((x, i) => (i === sira ? soz : x)), ton, undefined, konu);
+  const eskiSozKusuru = new Map(sozKusuru(sozler[sira]));
+  // Sahne, kendi dünyasında ölçülür: yeni yer ana mekânın vaktiyle ölçülürse "gece olsun" dediği cümleler çelişki sayılıp silinirdi.
+  const olc = ({ yer, ...sahne }, yerli, ikinci) => {
+    const paket = paketDogrula({
+      baslik: "Tek sahne ölçümü", aciklama: "Yalnız bir sahnesi değişen senaryonun ölçüm paketi.", ilk_yorum: "Sahne nasıl oldu?",
+      karakter, ikinci, nesne: parca.nesne, dunya: yerli ? yer : dunya, anlatici: is.anlatici,
+      sahneler: parca.sahneler.map((x, i) => (i === sira ? { ...sahne, yer: yerli ? "" : yer } : { ...x, seslendirme: sozler[i] || "..." })).map((x, i) => ({ ...x, konusan: kim(i) })),
+    }, n, stil, konu);
+    return paket && { ...paket, kusurlar: paket.kusurlar.filter((k) => paket.nerede[k]?.some((x) => x.no === sira + 1)) };
+  };
+  const onceki = olc({ ...eski, seslendirme: sozler[sira] || "..." }, false, parca.ikinci);
+
+  const kur = (p) => {
+    const ikinci = parca.ikinci || (p.ikinci?.ad && p.ikinci?.tarif ? p.ikinci : null);
+    // "Görüntü sabit kalacak" diyen model de sahneyi baştan yazıp ana mekânı yer diye kopyalayabiliyor: yalnız değişir dediği alan okunur.
+    const degisir = (alan) => String(p[alan]) !== "false";
+    const yer = (degisir("yer_degisir") && yeniYer(p.yer, dunya, konu)) || eski.yer;
+    const yerli = yer !== eski.yer;
+    const cizilir = yerli || degisir("goruntu_degisir");
+    const prompt = cizilir && tekSatir(p.prompt).length > 30 ? tekSatir(p.prompt) : eski.prompt;
+    const ara = (cizilir && eski.ara && tekSatir(p.ara)) || eski.ara || "";
+    const ham = degisir("soz_degisir") ? tekSatir(p.seslendirme) : "";
+    const aday = buyukI(kim(sira) ? sozuTemizle(ham) : ham);
+    const soz = sozSabit ? sozler[sira] : verilen ? (eksikSozler({ sozler: [verilen] }, [aday]).length ? verilen : aday) : aday || sozler[sira];
+    const goruntu = yer !== eski.yer || prompt !== eski.prompt;
+    if (!goruntu && ara === (eski.ara || "") && soz === sozler[sira]) return null;
+    const olcum = olc({ yer, prompt, ara, seslendirme: soz || "..." }, yerli, ikinci);
+    if (!olcum) return null;
+    const kisi = ikinciKisi(ikinci, karakter);
+    const esya = anaNesne(parca.nesne, karakter, konu);
+    const ekler = (x) => [[kisi, parca.ikinci?.cumle], [esya, parca.nesne?.cumle]].filter(([e]) => e?.geciyor(x)).map(([e, cumle]) => cumle || e.cumle);
+    const sahne = olcum.sahneler[sira];
+    const metinler = [...is.sahne_promptlari];
+    if (goruntu) metinler[sira] = sahnePromptu(karakter, yer || dunya, sahne.eylem.replace(/^(Inside|Elsewhere)\b/, (a) => `Here ${a.toLowerCase()}`), parca.gorsel, sira, ekler(sahne.eylem), (c) => (kisi?.geciyor(c) ? 1000 : sira === n - 1 && esya?.geciyor(c) ? 500 : 0));
+    const araDegisti = Boolean(eski.ara) && (ara !== eski.ara || yer !== eski.yer);
+    const plan = olcum.ara_cekimler.find((x) => x.sahne === sira + 1);
+    const ara_cekimler = (is.ara_cekimler || []).flatMap((x) => {
+      if (x.sahne !== sira + 1 || !araDegisti) return [x];
+      // Ölçüm paketi yeni yeri dünya tarifi sayar: plan, işin kendi cümleleriyle yeniden birleştirilir.
+      const oz = plan && sahneleriAyir({ karakter, dunya: olcum.dunya, sahne_promptlari: [plan.prompt] })?.sahneler[0].prompt.replace(/[.\s]+$/, "");
+      const yeni = oz && [karakter, yer || dunya, ...(esya?.geciyor(oz) ? [parca.nesne.cumle] : []), oz, parca.gorsel].join(". ") + ".";
+      return yeni && yeni.length <= PROMPT_MAX_HARF ? [{ ...x, prompt: yeni }] : []; // kusurlu ara plan atılır, video onsuz çıkar
+    });
+    const kusurlar = olcum.kusurlar.filter((k) => !onceki?.kusurlar.includes(k));
+    const sozKusurlari = soz === sozler[sira] || verilen ? [] : sozKusuru(soz).filter(([ad, sayi]) => sayi > (eskiSozKusuru.get(ad) || 0)).map(([ad]) => ad);
+    return { p, metinler, ara_cekimler, soz, goruntu: goruntu || araDegisti, sozKusurlari, kusurlar, olcum, puan: kusurlar.length + sozKusurlari.length + (metinler[sira].length > PROMPT_MAX_HARF ? 5 : 0) };
+  };
+
+  let enIyi = null;
+  for (let tur = 0; tur < 2 && bitis - Date.now() > 4000; tur++) {
+    const sorunlar = enIyi && [
+      ...(enIyi.kusurlar.length ? [kusurSatirlari(enIyi.olcum, enIyi.kusurlar)] : []),
+      ...enIyi.sozKusurlari.map((k) => `- seslendirme: ${k}`),
+    ];
+    const yeni = await groqJson(
+      env,
+      "Sen kısa filmin yönetmenisin. Kanal sahibinin tek bir sahne için istediği değişikliği eksiksiz yapar, gerisine dokunmazsın. SADECE geçerli JSON döndür.",
+      sahneIstegi({
+        ...parca, konu, karakter, dunya, sozler, sira, istek: metin, sozSabit, soz: verilen, konusan: kim(sira), sorunlar, onceki: enIyi?.p,
+        boy: sahneBoyu(stil, Boolean(parca.ikinci)), sozBoyu: kacSoz(sinir),
+      }),
+      // Türkçe sözü yazan işin ilk modeli küçük model olmaz.
+      { maxTokens: 1400, temperature: tur ? 0.2 : 0.4, butce: bitis - Date.now(), iz, modeller: ["openai/gpt-oss-120b", CF_GEMMA, "qwen/qwen3.8-27b", "openai/gpt-oss-20b"], gecerli: (p) => (p && typeof p === "object" ? kur(p) : null) }
+    );
+    if (yeni && (!enIyi || yeni.puan < enIyi.puan)) enIyi = yeni;
+    if (!enIyi?.puan) break;
+  }
+  if (!enIyi) return { hata: "Yapay zekâ bu sahneyi şu an yazamadı, eski hâli aynen duruyor." };
+  const { ara_cekimler: _, ...gerisi } = is;
+  // Mert'in vermediği söz sahneye sığmıyorsa eskisi kalır: uzun söz son kareyi dondurur.
+  const soz = enIyi.soz !== sozler[sira] && !verilen && sesUzun(enIyi.soz, sinir) ? sozler[sira] : enIyi.soz;
+  if (soz === sozler[sira] && !enIyi.goruntu) return { hata: "Yeni söz sahnenin süresine sığmadı, eski hâli aynen duruyor. Daha kısa bir söz isteyebilirsin." };
+  return {
+    goruntu: enIyi.goruntu,
+    soz: soz !== sozler[sira],
+    senaryo: {
+      ...gerisi,
+      sahne_promptlari: enIyi.metinler,
+      prompt: enIyi.metinler.join(" ||| "),
+      seslendirmeler: sozler.map((x, i) => (i === sira ? soz : x)),
+      ...(enIyi.ara_cekimler.length ? { ara_cekimler: enIyi.ara_cekimler } : {}),
+      kusurlar: [...new Set([...(is.kusurlar || []), ...enIyi.kusurlar])],
+      istek: [is.istek, `${sira + 1}. sahne: ${metin}`].filter(Boolean).join("\n").slice(-5000),
+      elle: true, // Mert'in değiştirdiği senaryo üretimden önce kendiliğinden yeniden yazılmaz (kusurluyuYenile)
+    },
+  };
+}
+
 const konuKaydet = async (env, konu) => konuHatirla(env, await konuHafizasi(env), [konu]);
 
 function isKur(konu, tarz, ayar, paket) {
@@ -3131,7 +3258,7 @@ const panelOrtami = (env, chatId, messageId = null) => ({
   env,
   chatId,
   messageId,
-  a: { konuTarifi, KONU_MODELLER, tgCall, tgRender, groqJson, tekSatir, baslikKusuru, baslikHarfi, hayvanMi, konuHafizasi, konuYeni, konuHatirla, ilham, kvGet, runpodHesap, podListesi, kuyrukOku, yayinModu, ytAccessToken, ytOturum, ytGizlilik, uretimPaketi, kusurYuku, ajansKarari, konuyuYaz, kahramanaYaz, isEkle, sihirbazAyar, TARZLAR, isKur, yazaraVer, yazarDurumu, SENARYO_YAZAN, CEVIRI_ISI, fabrikaBaslat, planSuresi, runCommand, dugmeCalistir, webSearch, ytSearch, konuKaydet, uretimPodlari, uretimPoduAc, OTOFABRIKA_MIN_BAKIYE, GITHUB_REPO },
+  a: { konuTarifi, KONU_MODELLER, tgCall, tgRender, groqJson, tekSatir, baslikKusuru, baslikHarfi, hayvanMi, konuHafizasi, konuYeni, konuHatirla, ilham, kvGet, runpodHesap, podListesi, kuyrukOku, yayinModu, ytAccessToken, ytOturum, ytGizlilik, uretimPaketi, sahneDegistir, kusurYuku, ajansKarari, konuyuYaz, kahramanaYaz, isEkle, sihirbazAyar, TARZLAR, isKur, yazaraVer, yazarDurumu, SENARYO_YAZAN, CEVIRI_ISI, fabrikaBaslat, planSuresi, runCommand, dugmeCalistir, webSearch, ytSearch, konuKaydet, uretimPodlari, uretimPoduAc, OTOFABRIKA_MIN_BAKIYE, GITHUB_REPO },
 });
 
 async function runCommand(cmdText, env, chatId, messageId) {
@@ -4643,6 +4770,7 @@ async function guncellemeIsle(hamEnv, update) {
     if (anahtarMi(metin)) return anahtarYaniti(panelOrtami(env, chatId), metin, msg.message_id);
     if (await sosyalYaniti(panelOrtami(env, chatId), istem, metin, msg?.message_id)) return;
     if (await duzenlemeYaniti(panelOrtami(env, chatId), istem, metin)) return;
+    if (await sahneYaniti(panelOrtami(env, chatId), istem, metin)) return;
     if (await yorumYaniti(panelOrtami(env, chatId), istem, metin, voice)) return;
     if (await diziYaniti(panelOrtami(env, chatId), istem, metin)) return;
     if (await otopilotYaniti(panelOrtami(env, chatId), istem, metin)) return;
@@ -4651,6 +4779,7 @@ async function guncellemeIsle(hamEnv, update) {
     if (await sessizYaniti(panelOrtami(env, chatId), istem, metin)) return;
     if (await imzaYaniti(panelOrtami(env, chatId), istem, metin)) return;
     if (await fotoYaniti(panelOrtami(env, chatId), istem, metin)) return;
+    if (await yanlisYaniti(panelOrtami(env, chatId), msg, metin, guncellemeIsle)) return;
     const yanitKomutu = !metin.startsWith("/") && { [KONU_ISTEMI]: "/uret", [GELISTIR_ISTEMI]: "/gelistir" }[String(istem || "").split("\n")[0]];
     const komut = yanitKomutu ? `${yanitKomutu} ${metin}` : metin;
     // Düz yazıyla ya da sesle istenen "rastgele video" da yazara gider.
@@ -4822,7 +4951,7 @@ export default {
     if (paylas) return paylas;
     const site = await siteIstegi(request, env, panelOrtami);
     if (site) return site;
-    const onarim = await onarimIstegi(request, env, { guncellemeIsle, tgCall });
+    const onarim = await onarimIstegi(request, env, { guncellemeIsle, tgCall, zamanla: this?.scheduled?.bind(this) });
     if (onarim) return onarim;
     if (["/kuyruk_api", "/kuyruk_api/done", "/kuyruk_api/dil", "/kuyruk_api/sesim", "/kuyruk_api/foto"].includes(reqUrl.pathname)) {
       // Mert'in sesi ve fotoğrafı yalnız geçerli anahtarla verilir: eski anahtar sızdığı için yenilenmiş olabilir

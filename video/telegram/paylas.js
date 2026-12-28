@@ -8,7 +8,7 @@ import { sessizMi } from "./sessiz.js";
 import { podMu } from "./anahtar.js";
 import { e, kisa } from "./panel.js";
 import { SITE_ADRESI } from "./site.js";
-import { dayanikliKv } from "./kv.js";
+import { baytlar, dayanikliKv } from "./kv.js";
 import { bekleyenVideolar, videoGeldi } from "./sosyal_yayin.js";
 
 const ON_EK = "paylas:";
@@ -36,7 +36,9 @@ export async function paylasAdresi(env, id, dosya = "video.mp4", sure = ADRES_SN
 
 export const paylasMeta = (env, id) => env.CHAT_MEMORY.get(anahtar(id, "meta"), "json").catch(() => null);
 
-export const metaYaz = (env, id, meta) => env.CHAT_MEMORY.put(anahtar(id, "meta"), JSON.stringify(meta), { expirationTtl: SAKLA_SN, metadata: { ts: meta.ts } });
+/** Bilgi sonradan değişse de ömrü uzamaz: video parçalarından uzun yaşarsa dosyası silinmiş video paylaşılabilir görünürdü. */
+export const metaYaz = (env, id, meta) =>
+  env.CHAT_MEMORY.put(anahtar(id, "meta"), JSON.stringify(meta), { expirationTtl: Math.max(60, SAKLA_SN - Math.max(0, Math.floor((Date.now() - meta.ts) / 1000))), metadata: { ts: meta.ts } });
 
 async function anahtarlar(env, onEk) {
   const hepsi = [];
@@ -248,10 +250,12 @@ async function podYazar(istek, env, ctx, panelOrtami, id, no) {
   const { kapak, tamam, ...bilgi } = v;
   const eski = await paylasMeta(env, id);
   if (kapak) {
-    const jpg = Uint8Array.from(atob(kapak), (c) => c.charCodeAt(0));
+    const jpg = baytlar(kapak);
     await env.CHAT_MEMORY.put(anahtar(id, "kapak"), jpg, { expirationTtl: SAKLA_SN, metadata: { boyut: jpg.length } });
   }
-  const meta = { ...bilgi, ts: eski?.ts || Date.now() };
+  // Aynı dosya yeniden bırakıldıysa Mert'in değiştirdiği yazı ve hazır platform yazıları kalır.
+  const yazi = eski?.yazilar && eski.sha256 === bilgi.sha256 ? { baslik: eski.baslik, aciklama: eski.aciklama, etiketler: eski.etiketler, yazilar: eski.yazilar } : {};
+  const meta = { ...bilgi, ...yazi, ts: eski?.ts || Date.now() };
   await metaYaz(env, id, meta);
   // Aynı video yeniden geldiyse (yanıt podda kaybolmuş ya da yalnız YouTube yüklemesi tekrarlanmış) Mert'e ikinci kez gitmez.
   if (eski?.sha256 !== meta.sha256) {

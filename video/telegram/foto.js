@@ -10,6 +10,7 @@
  * Kayıtlar: kahramanlar [{ id, ad, tanim, tur, karakter, dosya, kucuk, ts, tarz: videodan gelende }], foto_bekleyen:<id> { dosya, kucuk, yazi } (30 gün),
  * kahraman_aday [{ id: iş, baslik, konu, karakter, tarz }], kahraman_resim:<iş> base64 JPEG (30 gün).
  */
+import { baytlar } from "./kv.js";
 import { cfSor, groqSor } from "./model.js";
 import { ANA, ciz, dugme, e, kisa } from "./panel.js";
 
@@ -239,7 +240,7 @@ async function videodanAl(o, id) {
   const form = new FormData();
   form.append("chat_id", String(o.chatId));
   form.append("disable_notification", "true");
-  form.append("photo", new Blob([Uint8Array.from(atob(jpg), (h) => h.charCodeAt(0))], { type: "image/jpeg" }), "kahraman.jpg");
+  form.append("photo", new Blob([baytlar(jpg)], { type: "image/jpeg" }), "kahraman.jpg");
   const [r, kim] = await Promise.all([
     fetch(`https://api.telegram.org/bot${o.env.TELEGRAM_BOT_TOKEN}/sendPhoto`, { method: "POST", body: form, signal: AbortSignal.timeout(20000) }).then((x) => x.json()).catch(() => null),
     adiniBul(o, aday),

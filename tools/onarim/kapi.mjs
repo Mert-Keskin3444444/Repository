@@ -34,7 +34,7 @@ const GIZLEYEN = /\btry\s*\{|\bcatch\b/;
 // Yeni özellik yalnız "ozellik_" ile başlayan kendi kaydını yazabilir: kuyruk, geçmiş, yayın planı ve ayarlar ona kapalıdır.
 const KENDI_KAYDI = /(?:\byaz\(\s*\w+\s*,|\bCHAT_MEMORY\s*\??\.\s*put\()\s*(?:"ozellik_\w*"|`ozellik_[^`]*`)\s*,/gu;
 const YAZMA = /(?:\byaz\(\s*\w+\s*,|\.\s*(?:put|delete)\s*\()\s*[^,)]*|\byaz\b(?!\s*\()|\.\s*put\b(?!\s*\()|\bCHAT_MEMORY\b(?!\s*\??\.\s*(?:get|put|delete|list)\s*\()/gu;
-export const SINIR = { hata: { dosya: 2, satir: 24 }, istek: { dosya: 3, satir: 140 } };
+export const SINIR = { hata: { dosya: 2, satir: 24 }, yanlis: { dosya: 2, satir: 30 }, istek: { dosya: 3, satir: 140 } };
 
 const YAZICI = /\.\s*(?:put|delete)\s*\(|\byaz\(\s*\w+\s*,|\b(?:yeniPodOlustur|podSurdur|podDurdur|podSil)\(/;
 /** En dıştaki bildirimler: { ad: bütün satırları }. "export default" bloğunun adı "default". */
@@ -166,7 +166,7 @@ export function fark(eski, yeni) {
 }
 
 /**
- * Yamayı dosyalara uygular. dosyalar: { "panel.js": kod }. tur: "hata" ya da "istek".
+ * Yamayı dosyalara uygular. dosyalar: { "panel.js": kod }. tur: "hata", "yanlis" ya da "istek".
  * Dönen: { yeni: { ad: kod } } ya da { hata: neden }.
  */
 export function kapidanGecir(dosyalar, bloklar, tur = "hata") {
@@ -218,7 +218,7 @@ export function kapidanGecir(dosyalar, bloklar, tur = "hata") {
   const yazma = (d) => (tur === "istek" ? d.join(" ").replace(KENDI_KAYDI, "") : d.join(" ")).match(YAZMA) || [];
   const fazla = eksilt(yazma(eklenen), yazma(cikan));
   if (fazla.length) return { hata: `İzin verilmeyen kod: kayıt değiştirme (${fazla[0].slice(0, 60)}). Yeni özellik yalnız "ozellik_" ile başlayan kendi kaydını yazabilir` };
-  if (tur === "hata" && artan(GIZLEYEN)) return { hata: "Hata try/catch ile gizlenemez, nedeni düzeltilmeli" };
+  if (tur !== "istek" && artan(GIZLEYEN)) return { hata: "Hata try/catch ile gizlenemez, nedeni düzeltilmeli" };
   return { yeni, satir: eklenen.length + cikan.length };
 }
 

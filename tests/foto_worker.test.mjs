@@ -1,5 +1,6 @@
 // Fotoğraftan film: Mert'in fotoğrafı doğru kahramana dönüşmeli, gerçek insan ve bilinen karakter film olmamalı, kahraman yeniden yazımda değişmemeli.
 import assert from "node:assert/strict";
+import { baytlar } from "../video/telegram/kv.js";
 import { createHmac } from "node:crypto";
 import { test } from "node:test";
 import { kahramaniCoz } from "../video/telegram/foto.js";
@@ -282,4 +283,9 @@ test("yalnız son sekiz videonun kahramanı bekler, eskisinin resmi silinir", as
   const b = kur({ kv: Object.fromEntries([...Array(9).keys()].map((i) => [`is_yedek:is0${i}`, { ...VIDEO_IS, id: `is0${i}` }])) });
   for (let i = 0; i < 9; i++) await pod(b, { kahraman: { is: `is0${i}`, jpg: JPG } });
   assert.deepEqual([...b.store.keys()].filter((k) => k.startsWith("kahraman_resim:")).sort(), [...Array(8).keys()].map((i) => `kahraman_resim:is0${i + 1}`));
+});
+
+test("resmin baytları base64'ten eksiksiz çözülür", () => {
+  const b = Buffer.from(Array.from({ length: 1000 }, (_, i) => (i * 37) % 256));
+  assert.deepEqual(Buffer.from(baytlar(b.toString("base64"))), b);
 });
