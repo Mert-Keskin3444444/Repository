@@ -2737,14 +2737,17 @@ async function emreUyan(env, emir, hikayeler, iz, sec, dogrula, ayar) {
   iz.push(`isteğe uymayan: ${okunan.map((x) => x?.length ?? "?").join("/")}`);
   if (!sorunlar.length) return hikaye;
   const n = ayar.sahne;
-  const kurallar = `seslendirme çekimli fiille biten tek cümledir; boyu ${sozSiniri(sabitTon(ayar) || tekSatir(hikaye.anlatici).toLowerCase(), n)}.`;
+  const ton = sabitTon(ayar) || tekSatir(hikaye.anlatici).toLowerCase();
+  const kurallar = `seslendirme çekimli fiille biten tek cümledir; boyu ${sozSiniri(ton, n)}.`;
   const yeni = await emreUydur(sor, emir, hikaye, sorunlar, kurallar, {
     ...secenek,
     modeller: [CF_120B, ...YAZAR_MODELLER],
     gecerli: (p) => {
       const degisen = new Map((Array.isArray(p?.sahneler) ? p.sahneler : []).map((x) => [Number(x?.no) - 1, x]));
       if (![...degisen.keys()].some((i) => i >= 0 && i < n)) return null;
-      return dogrula({ ...hikaye, sahneler: hikaye.sahneler.map((x, i) => ({ ...x, olay: tekSatir(degisen.get(i)?.olay) || x.olay, seslendirme: tekSatir(degisen.get(i)?.seslendirme) || x.seslendirme })) });
+      // Sese sığmayan yeni söz alınmaz, eskisi kalır; Mert'in aynen söylensin dediği söz uzun da olsa girer.
+      const soz = (i) => ((s) => (!sesUzun(s, sesSiniri(ton, i, n)) || eksikSozler(emir, [s]).length < emir.sozler.length ? s : ""))(tekSatir(degisen.get(i)?.seslendirme));
+      return dogrula({ ...hikaye, sahneler: hikaye.sahneler.map((x, i) => ({ ...x, olay: tekSatir(degisen.get(i)?.olay) || x.olay, seslendirme: soz(i) || x.seslendirme })) });
     },
   });
   if (yeni) iz.push(`isteğe göre düzeltildi: ${sorunlar.length} madde`);

@@ -94,6 +94,8 @@ test("olaylar sahnelere sırayla bölünür; süre söylenmediyse sahne sayısı
 test("ayrıntı ve söz denetimi: çoğul ve sıfat farkı kusur değildir, noktalama aranmaz", () => {
   assert.deepEqual(emirEksigi(EMIR, "He lifts two brass lanterns"), []);
   assert.equal(emirEksigi(EMIR, "He lifts the rope").length, 1);
+  for (const [tek, cok] of [["candle", "candles"], ["bridge", "bridges"], ["house", "houses"], ["shoe", "shoes"], ["watch", "watches"], ["box", "boxes"], ["glass", "glasses"], ["lantern", "lanterns"]])
+    for (const [en, metin] of [[tek, cok], [cok, tek]]) assert.deepEqual(emirEksigi({ ayrinti: [{ ne: "x", en }] }, `two ${metin} here`), [], `${en} ${metin}`);
   assert.deepEqual(eksikSozler(EMIR, ["Adam fısıldadı: Ben sözümü tuttum!"]), []);
   assert.deepEqual(eksikSozler(EMIR, ["Sözünü tutmuştu."]), ["ben sözümü tuttum"]);
 });
@@ -116,14 +118,14 @@ test("anlatılan hikâye: iş emri çıkar, bütün istemlere girer, süre olayl
 
 test("isteğe uymayan hikâye değil uyan seçilir; ikisi de uymuyorsa yalnız eksik sahne düzeltilir", async () => {
   const eksik = (no) => ({ maddeler: Array.from({ length: 9 }, (_, i) => ({ no: i + 1, durum: no.includes(i + 1) ? "yok" : "var", sahne: 3, cozum: "tekne devrilsin" })) });
-  const b = kur({ yanit: { denetim: (m, k) => eksik(k === 1 ? [3, 4] : [3]), duzeltme: () => ({ sahneler: [{ no: 3, olay: "Dev dalga tekneyi devirir, adam suya düşer.", seslendirme: "Ben sözümü tuttum diye bağırdı adam suda." }] }) } });
+  const b = kur({ yanit: { denetim: (m, k) => eksik(k === 1 ? [3, 4] : [3]), duzeltme: () => ({ sahneler: [{ no: 3, olay: "Dev dalga tekneyi devirir, adam suya düşer.", seslendirme: "Ben sözümü tuttum diye bağırdı adam suda." }, { no: 4, olay: "Balıkçı ipe tutunur.", seslendirme: `${"Çok uzun bir söz ".repeat(20)}oldu.` }] }) } });
   await b.yaz(`/uret ${YAZI}`);
   assert.equal(b.tur("denetim").length, 2);
   const [d] = b.tur("duzeltme");
   assert.ok(d.metin.includes("- Olay: Dev dalga tekneyi devirir. (3. sahne): tekne devrilsin") && !d.metin.includes("- Olay: Balıkçı ipe"));
   const [is] = await b.kuyruk();
   assert.equal(is.seslendirmeler[2], "Ben sözümü tuttum diye bağırdı adam suda.");
-  assert.equal(is.seslendirmeler[1], SOZLER[1]);
+  assert.deepEqual([is.seslendirmeler[1], is.seslendirmeler[3]], [SOZLER[1], SOZLER[3]]); // sese sığmayan düzeltme alınmaz
   assert.match(is.ai_izi, /isteğe uymayan: 3\/2; .*isteğe göre düzeltildi: 2 madde/);
   assert.ok(!is.kusurlar.some((k) => /aynen söylenmesini/.test(k)));
 });

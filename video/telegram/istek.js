@@ -123,7 +123,7 @@ export function emirGoruntu(e) {
   ].filter((x, i, d) => x && d.length > 1).join("\n") + "\n";
 }
 
-const kok = (x) => x.toLowerCase().replace(/(?:es|s)$/, "").slice(0, 6);
+const kok = (x) => x.toLowerCase().replace(/(?<!s)s$/, "").replace(/e$/, "").slice(0, 6); // candles, candle; watches, watch
 /** İstenen ayrıntılardan çizilecek metinlerin hiçbirinde adı geçmeyenler. Sıfatı farklı yazılmış sayılmaz, eşyanın kendisi aranır. */
 export const emirEksigi = (emir, metin) => {
   const sozcukler = new Set((String(metin).toLowerCase().match(/[a-z]+/g) || []).map(kok));
