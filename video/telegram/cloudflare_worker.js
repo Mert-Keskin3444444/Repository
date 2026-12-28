@@ -37,7 +37,7 @@ import { bostaKalaniKapat, bostaSn, kapanmaKomutu, kapanmaYaniti, sureOku } from
 import { sosyalKomutu, sosyalYaniti, sosyalZamanlayici } from "./sosyal.js";
 import { videoMesaji, videosu } from "./sosyal_video.js";
 import { ornekHikaye } from "./ornek.js";
-import { adaysizOrnek, emirBasamak, emirDenetle, emirEksigi, emirGoruntu, EMIR_FINALI, EMIR_KISI_YER, emirKonusu, emirMetni, EMIR_SONU, emreUydur, eksikKusuru, eksikSozler, istekCoz, sigacakSahne, sozluKonu } from "./istek.js";
+import { adaysizOrnek, EMIR_ACIK_SON, emirBasamak, emirDenetle, emirEksigi, emirGoruntu, EMIR_FINALI, EMIR_KISI_YER, emirKonusu, emirMetni, EMIR_SONU, emreUydur, eksikKusuru, eksikSozler, istekCoz, sigacakSahne, sozluKonu } from "./istek.js";
 import { kocDurumu, kocSatiri, kocYenile } from "./koc.js";
 import { ayniSoz, benzeyen, SOZ_HAFIZASI, tekrarUyarisi } from "./tekrar.js";
 import { agDiskleri, EN_AZ_BELLEK_GB, gpuFiyatlari, podDurdur, podListesi, podSil, podSurdur, runpodHesap, yeniPodOlustur } from "./runpod.js";
@@ -2335,7 +2335,7 @@ function hikayeIstegi(konu, stil, ayar, gecmis = [], ders = "") {
     "Önce \"kurgu\"da hikâyeyi çöz, bütün metinleri ondan yaz. JSON alanları, bu sırayla:\n" +
     (stil ? "" : '"tarz": yukarıdaki tarz anahtarlarından biri.\n') +
     '"kurgu": hikâye SONDAN başa kurulur; her alan en çok 12 kelimelik tek Türkçe cümle, sıra değişmez: {"kahraman": konudaki kahraman ve varsa yanındaki kişi, konudaki adlarıyla, "amac": kahramanın hemen şimdi istediği somut şey, "engel": yolunu kesen, gözle görülen ve her sahnede büyüyen şey, ' + (emir?.son ? EMIR_FINALI : doga ? DOGA_BILGISI : FINAL_ADAYLARI) + '"ipucu": o gerçeğin ilk sahnede göz önünde duran ama sıradan sanılan görünür izi, "yanilgi": ipucunu gören izleyicinin yanlış sanacağı şey, "soru": bu yüzden aklına takılan, cevabı final olan TEK soru, "bedel": kahraman başaramazsa kaybedeceği somut şey veya canlı, "donus": her şeyi tersine çeviren, birinin yaptığı ya da bir nesnenin başına gelen görünür olay}. ' +
-    (emir?.son ? EMIR_SONU : doga ? DOGA_DONUSU : FINAL_DONUSLERI) +
+    (emir?.son ? EMIR_SONU : doga ? DOGA_DONUSU : FINAL_DONUSLERI + (emir ? EMIR_ACIK_SON : "")) +
     (/^(?:mitoloji|fantastik|anime|bilimkurgu|fener)$/.test(tarzAnahtari(stil)) ? GERCEK_YARATIK : "") +
     "Son sahneye kadar final gizlidir: önceki sözler yanılgıyı doğruymuş gibi anlatır; başlık, kapak, açıklama ve ilk yorum finalin sözcüklerini kullanmaz.\n" +
     "Konu insan hikâyesi değilse (doğa, süreç, nesne) amaç ve engel o sürecin kendisidir: avını yakalamak, fırtınaya dayanmak, parçanın yerine oturması. Sakin konuda da bir olay ve ilerleme bulunsun; bilgi uydurma.\n" +

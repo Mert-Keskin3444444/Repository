@@ -4,7 +4,7 @@ import { createHmac } from "node:crypto";
 import { test } from "node:test";
 import { nesneTaklit } from "./nesne_taklit.mjs";
 import { runpodTaklit } from "./runpod_taklit.mjs";
-import { bolusum, eksikSozler, emirDogrula, emirEksigi, emirGoruntu, emirKonusu, emirMetni, sigacakSahne, sozluKonu } from "../video/telegram/istek.js";
+import { EMIR_ACIK_SON, bolusum, eksikSozler, emirDogrula, emirEksigi, emirGoruntu, emirKonusu, emirMetni, sigacakSahne, sozluKonu } from "../video/telegram/istek.js";
 
 const { default: worker, SenaryoYazari, OrtakDeger } = await import("../video/telegram/cloudflare_worker.js");
 const SIR = createHmac("sha256", "T").update("mert-engine-webhook-v1").digest("hex");
@@ -80,7 +80,7 @@ test("iş emri temizlenir: boş yanıt boş kalır, İngilizcesi bozuk ayrıntı
   assert.deepEqual([e.son, e.yer, e.olaylar], ["", "", ["Adam yürür.", "Kapı açılır."]]);
   assert.deepEqual(e.ayrinti, [{ ne: "ezik saat", en: "" }, { ne: "kırmızı şapka", en: "" }]);
   assert.deepEqual(emirEksigi(e, "a man walks"), []);
-  const ayarli = emirDogrula({ ...EMIR, gorunum: "Vertical, 4k, large colorful subtitles.", istemez: ["altyazı", "kedi videosuna benzemesi", "müzik olmasın", "adamın konuşması"] });
+  const ayarli = emirDogrula({ ...EMIR, gorunum: "short, Vertical, 4k, large colorful subtitles.", istemez: ["altyazı", "kedi videosuna benzemesi", "müzik olmasın", "adamın konuşması"] });
   assert.deepEqual([ayarli.gorunum, ayarli.istemez], ["", ["kedi videosuna benzemesi", "adamın konuşması"]]);
   assert.equal(emirDogrula({ ...EMIR, gorunum: "black-and-white old film look, vertical, slow aerial shot" }).gorunum, "black-and-white old film look, slow aerial shot");
   for (const bozuk of [null, {}, { ozet: "kısa" }, { ozet: ["dizi"] }]) assert.equal(emirDogrula(bozuk), null);
@@ -108,7 +108,7 @@ test("olaylar sahnelere sırayla bölünür; süre söylenmediyse sahne sayısı
 test("ayrıntı ve söz denetimi: çoğul ve sıfat farkı kusur değildir, noktalama aranmaz", () => {
   assert.deepEqual(emirEksigi(EMIR, "He lifts two brass lanterns"), []);
   assert.equal(emirEksigi(EMIR, "He lifts the rope").length, 1);
-  for (const [tek, cok] of [["candle", "candles"], ["bridge", "bridges"], ["house", "houses"], ["shoe", "shoes"], ["watch", "watches"], ["box", "boxes"], ["glass", "glasses"], ["lantern", "lanterns"]])
+  for (const [tek, cok] of [["candle", "candles"], ["bridge", "bridges"], ["house", "houses"], ["shoe", "shoes"], ["watch", "watches"], ["box", "boxes"], ["glass", "glasses"], ["lantern", "lanterns"], ["wolf", "wolves"], ["knife", "knives"], ["puppy", "puppies"], ["key", "keys"]])
     for (const [en, metin] of [[tek, cok], [cok, tek]]) assert.deepEqual(emirEksigi({ ayrinti: [{ ne: "x", en }] }, `two ${metin} here`), [], `${en} ${metin}`);
   assert.deepEqual(eksikSozler(EMIR, ["Adam fısıldadı: Ben sözümü tuttum!"]), []);
   assert.deepEqual(eksikSozler(EMIR, ["Sözünü tutmuştu."]), ["ben sözümü tuttum"]);
@@ -193,14 +193,23 @@ test("en dolu iş emriyle de istek Groq'un 8000 token'lık dakikasına sığar",
     ...EMIR, olaylar: Array(8).fill(uzun(130)), bilgi: Array(3).fill(uzun(120)), yer: uzun(160), son: uzun(140), ozet: uzun(300), kisiler: Array(3).fill({ ad: "saatçi Hasan Usta", gorunus: uzun(110) }),
     ayrinti: Array(6).fill({ ne: "kapağı ezik gümüş cep saati", en: "dented silver pocket watch" }), istemez: Array(4).fill("adamın konuşması"), duygu: "masal gibi yumuşak", gorunum: "slow warm candle light", baslik: "içinde saat geçsin",
   };
-  const b = kur({ yanit: { emir: () => dolu } });
-  await b.yaz(`/uret ${YAZI}`);
-  for (const t of ["hikaye", "goruntu"]) {
-    const { metin, sistem } = b.tur(t)[0];
-    // groqJson isteğin kalanını yanıta bırakır: altı sahnelik hikâye 1.500, görüntü 2.600 token'dan kısa kalmaz.
-    const kalan = 7900 - Math.ceil((metin.length + sistem.length) / 2.9);
-    assert.ok(kalan >= (t === "hikaye" ? 2400 : 2700), `${t}: ${metin.length} harf, yanıta ${kalan}`);
+  for (const emir of [dolu, { ...dolu, son: "" }]) {
+    const b = kur({ yanit: { emir: () => emir } });
+    await b.yaz(`/uret ${YAZI}`);
+    for (const t of ["hikaye", "goruntu"]) {
+      const { metin, sistem } = b.tur(t)[0];
+      // groqJson isteğin kalanını yanıta bırakır: altı sahnelik hikâye 1.500, görüntü 2.600 token'dan kısa kalmaz.
+      const kalan = 7900 - Math.ceil((metin.length + sistem.length) / 2.9);
+      assert.ok(kalan >= (t === "hikaye" ? 2400 : 2700), `${t}: ${metin.length} harf, yanıta ${kalan}`);
+    }
   }
+});
+
+test("sonunu yazmadığı hikâyede yazar son kurar ama onun anlattığını hayal ya da fotoğraf çıkaramaz", async () => {
+  const b = kur({ yanit: { emir: () => ({ ...EMIR, son: "" }) } });
+  await b.yaz(`/uret ${YAZI}`);
+  const { metin } = b.tur("hikaye")[0];
+  assert.ok(metin.includes('"final_adaylari"') && metin.includes(EMIR_ACIK_SON) && !metin.includes("Sonu kanal sahibi yazdı"));
 });
 
 test("uzun yazı ile özet birlikte sığmazsa özet düşer, yazı kalır", () => {

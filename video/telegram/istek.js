@@ -39,7 +39,7 @@ const cozIstegi = (metin, baglam) =>
 
 // Süre, yön, kalite, altyazı ve müzik işin kendi ayarıdır; hikâyeye karışırsa görüntüye "4k" diye yazılıyordu.
 const AYAR_SOZU = /altyaz[ıi]|müzik|kalite|çözünürlük|saniye|(?<!\p{L})(?:yatay|dikey)(?!\p{L})/iu;
-const AYAR_INGILIZCE = /\b(?:horizontal|vertical|widescreen|subtitles?|captions?|music|(?:high|best) quality|short video|[248]k|\d{3,4}p\d*|\d+ ?fps|16:9|9:16)\b/i;
+const AYAR_INGILIZCE = /\b(?:horizontal|vertical|widescreen|subtitles?|captions?|music|(?:high|best) quality|short video|^shorts?$|[248]k|\d{3,4}p\d*|\d+ ?fps|16:9|9:16)\b/i;
 // Olayı anlatırken geçen konuşma ("diyor ki saat çalışsın") seslendirmeye harfi harfine zorlanmasın.
 const AYNEN = /aynen|harfi harfine|kelimesi kelimesine|(?<!\p{L})(?:bu|şu) (?:laf|söz|cümle)|(?<!\p{L})(?:desin|söylesin|bağırsın|fısıldasın)/iu;
 const istenenSoz = (metin) => {
@@ -108,6 +108,9 @@ export function emirMetni(e) {
 export const EMIR_FINALI = '"final": iş emrindeki son, en çok 12 kelimelik cümle; değiştirilmez, başka son eklenmez, ';
 export const EMIR_SONU =
   "Sonu kanal sahibi yazdı: yeni dönüş, gizli kimlik, \"meğer rüyaymış\" gibi başka bir sürpriz uydurma. Merak, onun sonunu son sahneye kadar saklamaktan doğar: ipucu, o sonun baştan göz önünde duran küçük bir izidir; dönüş, onun anlattığı olaylardan biridir. ";
+/** Sonunu yazmadığı hikâyede sürpriz onun anlattığını çürütüyordu: babası kapıda duran kızın babası "meğer fotoğrafmış" çıktı. */
+export const EMIR_ACIK_SON =
+  "Kanal sahibi sonu yazmadı, sonu sen kurarsın; ama onun yazdığı her kişi, olay ve söz gerçekten olmuştur. Sürpriz bunun NEDENİNİ ya da öncesini açıklar; onları \"hayalmiş\", \"fotoğrafmış\", \"rüyaymış\", \"aslında orada yokmuş\", \"başkasıymış\" diye boşa çıkaran aday yazılmaz. ";
 /** Olayları Mert anlattıysa basamakların yerine geçer. */
 export function emirBasamak(e, n) {
   const b = bolusum(e, n);
@@ -135,7 +138,7 @@ export function emirGoruntu(e) {
   ].filter((x, i, d) => x && d.length > 1).join("\n") + "\n";
 }
 
-const kok = (x) => x.toLowerCase().replace(/(?<!s)s$/, "").replace(/e$/, "").slice(0, 6); // candles, candle; watches, watch
+const kok = (x) => x.toLowerCase().replace(/(?<!s)s$/, "").replace(/e$/, "").replace(/v$/, "f").replace(/y$/, "i").slice(0, 6); // watches, watch; wolves, wolf; puppies, puppy
 /** İstenen ayrıntılardan çizilecek metinlerin hiçbirinde adı geçmeyenler. Sıfatı farklı yazılmış sayılmaz, eşyanın kendisi aranır. */
 export const emirEksigi = (emir, metin) => {
   const sozcukler = new Set((String(metin).toLowerCase().match(/[a-z]+/g) || []).map(kok));
@@ -172,7 +175,7 @@ export async function emirDenetle(sor, emir, hikaye, secenek) {
   const okunan = await sor(
     "Sen kanal sahibinin isteğinin yazılıp yazılmadığını denetleyen titiz bir yapımcısın. SADECE geçerli JSON döndür.",
     `Kanal sahibinin istedikleri:\n${m.map((x, i) => `${i + 1}. ${x}`).join("\n")}\n\nYazılan video:\n${hikaye.sahneler.map((x, i) => `${i + 1}. sahne. Görüntü: ${x.olay}\n   Söz: ${x.seslendirme}`).join("\n")}\n\n` +
-      "Her maddeyi tek tek ara. Görüntüde ya da sözde aynı anlamla geçiyorsa \"var\"; başka sözcüklerle anlatılması, ayrıntının kısaltılması ve iki olayın bir sahnede birleşmesi kusur değildir. Hiç geçmiyorsa \"yok\". Tersine çevrilmiş, başka kişiye ya da başka sona dönmüşse \"değişmiş\". İstemediği şey videoda geçiyorsa \"değişmiş\", geçmiyorsa \"var\".\n" +
+      "Her maddeyi tek tek ara. Görüntüde ya da sözde aynı anlamla geçiyorsa \"var\"; başka sözcüklerle anlatılması, ayrıntının kısaltılması ve iki olayın bir sahnede birleşmesi kusur değildir. Hiç geçmiyorsa \"yok\". Tersine çevrilmiş, sonradan hayal ya da yalan çıkmış, başka kişiye ya da başka sona dönmüşse \"değişmiş\". İstemediği şey videoda geçiyorsa \"değişmiş\", geçmiyorsa \"var\".\n" +
       `JSON: {"maddeler": tam ${m.length} öğelik dizi: {"no": madde numarası, "durum": "var", "yok" ya da "değişmiş", "sahne": en uygun sahnenin numarası (1-${n}), "cozum": "var" değilse o sahnenin görüntüsünde ya da sözünde ne değişmeli, en çok 15 kelime; "var" ise ""}}`,
     { maxTokens: 1200, temperature: 0.1, gecerli: (p) => (Array.isArray(p?.maddeler) && p.maddeler.length >= Math.ceil(m.length / 2) ? p.maddeler : null), ...secenek }
   );
