@@ -50,6 +50,7 @@ const ORTAK = new Set([
   "kahraman_aday",
   "urunler",
   "vitrin",
+  "hafta_plani",
   "baslik_oneri",
   "baslik_deneme",
   "sesim",

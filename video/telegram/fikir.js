@@ -2,28 +2,32 @@
  * Fikir defteri (/fikir): Mert aklına geleni yazar, Otopilot ve Oto-Fabrika konuyu önce buradan, sırayla alır; defter boşsa konuyu bot bulur.
  *
  * Fikir ancak senaryosu üretime verilince defterden düşer. Yazılamayan fikir bir süre bekler, sıra ötekilere geçer; üç kez olursa atlanır.
- * Kayıtlar: fikirler [{ id, metin, ts, grup, olmadi, bekle: bundan önce yeniden denenmez, son: özel günün fikri bundan sonra üretilmez }], fikir_kapali "1" (otomatik üretim deftere bakmaz), fikir_silinen { sira, fikir }.
+ * Kayıtlar: fikirler [{ id, metin, ts, grup, olmadi, bekle: bundan önce yeniden denenmez, son: özel günün fikri bundan sonra üretilmez, gun: haftalık planın (plan.js) günü, ondan önce üretilmez }], fikir_kapali "1" (otomatik üretim deftere bakmaz), fikir_silinen { sira, fikir }.
  */
-import { ANA, ciz, dugme, e, kisa, parcala, tarih } from "./panel.js";
+import { ANA, ciz, dugme, e, gun, kisa, parcala, tarih } from "./panel.js";
 
-const EN_COK = 50;
+export const EN_COK = 50;
 const HARF = 4000;
 const SAYFA = 10;
 const EN_COK_DENEME = 3;
 const BEKLEME_SAAT = [1, 6, 0]; // yapay zekâ susunca bütün fikirler birkaç dakikada hakkını tüketmesin
 export const ISTEM = "💡 Fikrini yaz";
 
-const fikirleriOku = async (kvGet, env) => (await kvGet(env, "fikirler", [], "json")) || [];
+export const fikirleriOku = async (kvGet, env) => (await kvGet(env, "fikirler", [], "json")) || [];
 const yaz = (env, liste) => env.CHAT_MEMORY.put("fikirler", JSON.stringify(liste));
+export const fikirleriYaz = yaz;
 
 const gunuGecti = (f) => f.son < Date.now();
+const gunuGelmedi = (f) => f.gun > gun(Date.now());
 const atlanir = (f) => (f.olmadi || 0) >= EN_COK_DENEME || gunuGecti(f);
 
 // ───────── Üretimin kullandıkları ─────────
 /** Otomatik üretimin sıradaki konusu; defter boşsa ya da Mert kapattıysa boş. */
 export async function siradakiFikir(env, kvGet) {
   const [liste, kapali] = await Promise.all([fikirleriOku(kvGet, env), kvGet(env, "fikir_kapali")]);
-  return kapali ? "" : liste.find((f) => !atlanir(f) && !(f.bekle > Date.now()))?.metin || "";
+  if (kapali) return "";
+  const uygun = liste.filter((f) => !atlanir(f) && !gunuGelmedi(f) && !(f.bekle > Date.now()));
+  return (uygun.filter((f) => f.gun).sort((x, y) => x.gun.localeCompare(y.gun))[0] || uygun[0])?.metin || "";
 }
 export const fikirDuruyor = async (env, kvGet, metin) => (await fikirleriOku(kvGet, env)).some((f) => f.metin === metin);
 /** Senaryosu üretime verilen konu defterdeyse düşer. */
@@ -89,6 +93,7 @@ export function fikirYazisi(metin) {
 }
 
 // ───────── Ekranlar ─────────
+const gunAy = (g) => `${g.slice(8)}.${g.slice(5, 7)}`;
 const bul = (liste, id) => liste.findIndex((f) => f.id === id);
 
 async function defter(o, { not = "", sayfa = 0, liste: eldeki, kapali: yeniKapali, tuslar = [] } = {}) {
@@ -103,12 +108,13 @@ async function defter(o, { not = "", sayfa = 0, liste: eldeki, kapali: yeniKapal
       `💡 <b>FİKİR DEFTERİ</b>${okunan.length ? `  •  ${okunan.length} fikir` : ""}`,
       kapali ? "Otomatik üretim deftere bakmıyor, konuyu kendisi buluyor." : "Aklına geleni yaz, dursun. Otopilot ve Oto-Fabrika konuyu sırayla buradan alır; defter boşalınca ben bulurum.",
       "",
-      ...(gorunen.length ? gorunen.map((f, i) => `<b>${s * SAYFA + i + 1}.</b> ${gunuGecti(f) ? "⌛ " : atlanir(f) ? "⚠️ " : ""}${e(kisa(f.metin, 140))}`) : ["Defter boş. Eklemek için düğmeye bas ya da düz yaz:", "<i>fikir: karda kalan postacı köye ilaç yetiştirir</i>"]),
+      ...(gorunen.length ? gorunen.map((f, i) => `<b>${s * SAYFA + i + 1}.</b> ${gunuGecti(f) ? "⌛ " : atlanir(f) ? "⚠️ " : f.gun ? `📅 ${gunAy(f.gun)} ` : ""}${e(kisa(f.metin, 140))}`) : ["Defter boş. Eklemek için düğmeye bas ya da düz yaz:", "<i>fikir: karda kalan postacı köye ilaç yetiştirir</i>"]),
       gorunen.length ? "\n<i>Üretmek, öne almak ya da silmek için numarasına bas.</i>" : null,
     ],
     [
       ...tuslar,
-      [dugme("➕ Fikir Ekle", "/fikir yaz", "primary"), dugme("🎉 Özel Günler", "/gunler")],
+      [dugme("➕ Fikir Ekle", "/fikir yaz", "primary")],
+      [dugme("🗓 Haftalık Plan", "/plan"), dugme("🎉 Özel Günler", "/gunler")],
       ...parcala(gorunen.map((f, i) => dugme(`${s * SAYFA + i + 1}`, `/fikir ac ${f.id}`)), 5),
       son ? [s ? dugme("⬅ Önceki", `/fikir s ${s - 1}`) : null, s < son ? dugme("Sonraki ➡", `/fikir s ${s + 1}`) : null].filter(Boolean) : null,
       [dugme(kapali ? "⚪ Otomatik üretim buradan alsın" : "🟢 Otomatik üretim buradan alır", `/fikir oto ${kapali ? "ac" : "kapat"}`)],
@@ -124,12 +130,12 @@ async function fikirKarti(o, liste, sira) {
     [
       `💡 <b>${sira + 1}. FİKİR</b>`,
       `<blockquote expandable>${e(f.metin.slice(0, 3000))}</blockquote>`,
-      gunuGecti(f) ? "⌛ Özel günü geçti, otomatik üretim bunu atlıyor. Öne alırsan yine de üretir." : atlanir(f) ? "⚠️ Senaryosu üç kez yazılamadı, otomatik üretim bunu atlıyor. Öne alırsan yeniden dener." : f.bekle > Date.now() ? `⏳ Senaryosu yazılamadı, ${tarih(f.bekle)} sonrasında yeniden denenir.` : null,
+      gunuGecti(f) ? "⌛ Özel günü geçti, otomatik üretim bunu atlıyor. Öne alırsan yine de üretir." : atlanir(f) ? "⚠️ Senaryosu üç kez yazılamadı, otomatik üretim bunu atlıyor. Öne alırsan yeniden dener." : f.bekle > Date.now() ? `⏳ Senaryosu yazılamadı, ${tarih(f.bekle)} sonrasında yeniden denenir.` : f.gun ? `📅 Haftalık planda ${gunAy(f.gun)} gününün konusu.` : null,
       "🎬 Senaryosunu yazıp kuyruğa koyarım. Pod açılmaz, ücret yazmaz.",
     ],
     [
       [dugme("🎬 Senaryosunu Yaz", `/fikir uret ${f.id}`, "success")],
-      [sira || f.olmadi || gunuGecti(f) ? dugme("⬆️ En Öne Al", `/fikir bas ${f.id}`) : null, dugme("🗑 Sil", `/fikir sil ${f.id}`)].filter(Boolean),
+      [sira || f.olmadi || f.gun || gunuGecti(f) ? dugme("⬆️ En Öne Al", `/fikir bas ${f.id}`) : null, dugme("🗑 Sil", `/fikir sil ${f.id}`)].filter(Boolean),
       [dugme("⬅ Defter", "/fikir"), ANA],
     ]
   );
@@ -196,7 +202,7 @@ export async function fikirKomutu(cmd, parts, o) {
     else if (is === "ac") await fikirKarti(o, liste, sira);
     else if (is === "uret") await o.a.konuyuYaz(o, f.metin); // kuyruğa girince defterden düşer
     else if (is === "bas") {
-      const { olmadi, bekle, son, ...temiz } = f, yeni = [temiz, ...liste.filter((x) => x !== f)];
+      const { olmadi, bekle, son, gun: _, ...temiz } = f, yeni = [temiz, ...liste.filter((x) => x !== f)];
       await yaz(o.env, yeni);
       await defter(o, { liste: yeni, not: "⬆️ En öne aldım, otomatik üretim sırada bunu kullanır." });
     } else if (is === "sil") {
