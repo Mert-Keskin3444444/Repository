@@ -107,7 +107,8 @@ function durumMetni(d) {
     `Yayın modu: ${{ auto: "otomatik (biten video herkese açılır)", takvim: "takvim (biten video sıradaki boş saatte herkese açılır)", manuel: "onaylı" }[d.mod]}. Seri üretim: ${d.fabrika ? `${d.fabrika} video kaldı` : "kapalı"}.`,
     `Yeni video ayarı: ${d.wiz.sure} sn, ${d.wiz.res}, ${d.wiz.yayin}, altyazı ${d.wiz.altyazi}, ses ${d.wiz.anlatici}.`,
     `Kuyruk (${d.kuyruk.length} iş; sıra. id başlık):`,
-    ...d.kuyruk.slice(0, 30).map((k, i) => `${i + 1}. ${k.id} ${kisa(k.baslik || k.konu, 45)} | ${k.sure || 15}sn ${k.cozunurluk || ""}${k.yayin_ani ? ` | yayın ${gunluSaat(k.yayin_ani)}` : ""}`),
+    // Dolu kuyrukta başlıklar kısalır: tarz anahtarları da aynı isteğe sığar
+    ...d.kuyruk.slice(0, 30).map((k, i) => `${i + 1}. ${k.id} ${kisa(k.baslik || k.konu, d.kuyruk.length > 20 ? 32 : 45)} | ${k.sure || 15}sn ${k.cozunurluk || ""}${k.yayin_ani ? ` | yayın ${gunluSaat(k.yayin_ani)}` : ""}`),
     d.taslaklar.length ? `Senaryosu yazılan veya yazılmayı bekleyen (id konu): ${d.taslaklar.slice(0, 8).map(({ v, yaziliyor }) => `${v.kimlik} ${kisa(v.konu || "konusunu ben seçiyorum", 60)}${yaziliyor ? " (şu an yazılıyor)" : ""}`).join("; ")}` : "",
     sonIstenen(d),
     "Son üretilenler (id videoId durum başlık):",
@@ -137,9 +138,9 @@ const YONERGE =
   "- video_ekle `konu`: tek video istediyse tek cümlelik özü yeter, uzatma ve kelime sayma: son mesajını senarist ayrıca kelimesi kelimesine okur. Önceki mesajlarında bu video için söylediği ayrıntıları öze kat. Birden çok video istediyse her birinin konusuna onun için söylediği HER ayrıntıyı yaz. Mert'in söylemediği olay, kişi ya da son ASLA eklenmez; süre, kalite, ses gibi ayarları konuya değil kendi alanına yaz.\n" +
   "- Ama önce şuna bak: söylediği, DURUM'daki en son istediği videoya ekleme veya düzeltmeyse (\"yatay olsun\", \"yok kedi olmasın köpek olsun\", \"bir de sonunda sarılsınlar\") yeni video ekleme, o videonun kimliğiyle `senaryo_degistir` çağır, metin: neyin değişeceği. Biten bir videonun değişik hâlini isterse `yeniden_uret`e değişiklikleri de yaz.\n" +
   "- Aracı çağırmadan bir işi yaptığını, yapacağını veya başlattığını ASLA söyleme.\n" +
-  "- Botun her ekranı, düğmesi ve hesap bağlama işi senin elindedir. \"Böyle bir komut yok\", \"yetkim yok\", \"kendin yap\" ASLA deme: `bagla`, `ekran`, `ayar` ya da düğmenin kendisi için `dugme_bas` çağır.\n" +
+  "- Botun her ekranı, düğmesi ve hesap bağlama işi senin elindedir. \"Böyle bir komut yok\", \"yetkim yok\", \"kendin yap\" ASLA deme: `yap` ile bagla, ekran, ayar ya da düğmenin kendisi için dugme_bas işini gönder. Örnek: {\"islemler\": [{\"is\": \"bagla\", \"deger\": \"tiktok\"}]}\n" +
   "- \"Oldu mu\", \"bağla\", \"tamam\", \"devam\" gibi kısa sözü son mesajlara ve DURUM'daki yarım kalan adıma göre anla.\n" +
-  "- \"Kenara yaz\", \"not al\", \"sonra yaparız\" dediği fikir video değildir: `fikir_yaz`. Kanalın ne zaman para kazanacağı bakiye hesabı değildir: `ekran`, deger para_kazanma.\n" +
+  "- \"Kenara yaz\", \"not al\", \"sonra yaparız\" dediği fikir video değildir: fikir_yaz işidir. Kanalın ne zaman para kazanacağı bakiye hesabı değildir: ekran işi, deger para_kazanma.\n" +
   "- Para harcatan, silen ve yayınlayan işlerde onayı düğmeyle sistem sorar; sen ayrıca onay sorma, doğrudan `yap` çağır. Mert \"evet\" derse aynı işi yeniden `yap` ile gönder.\n" +
   "- Kimlikleri yalnız aşağıdaki DURUM'dan veya araç sonucundan al, uydurma. \"Şu\", \"o\", \"sonuncu\" gibi sözleri sohbetten ve listeden çöz; gerçekten belirsizse tek kısa soru sor.\n" +
   "- Soru komut değildir: \"pod açık mı\" sorusunu DURUM'dan yanıtla, iş başlatma.\n" +
@@ -387,6 +388,14 @@ const AYARLAR = {
 const AC_KAPAT = Object.keys(AYARLAR).filter((k) => AYARLAR[k].degerler.join() === "ac,kapat");
 // Küçük model kapatılacak ayara "manuel", açılacağa "otomatik" yazabiliyor.
 const acKapat = (x) => (/^(?:kapal|manuel|hay|yok|off|false)/i.test(x) ? "kapat" : /^(?:aç|oto|evet|on$|true)/i.test(x) ? "ac" : "");
+/** Adı uydurulan ayarın yerine Mert'in sözüne açık ara en çok uyanı; belli değilse "". */
+function yakinAyar(metin) {
+  const soz = adKoku(metin);
+  const [ilk, ikinci] = Object.entries(AYARLAR)
+    .map(([ad, a]) => ({ ad, puan: new Set(adKoku(`${ad} ${a.ad}`).filter((k) => soz.some((s) => s.startsWith(k)))).size }))
+    .sort((x, y) => y.puan - x.puan);
+  return ilk.puan > 1 && ilk.puan > ikinci.puan ? ilk.ad : "";
+}
 const EKRANLAR = {
   panel: "/panel", sessiz_saatler: "/sessiz", kuyruk: "/kuyruk", gecmis: "/gecmis", onaylar: "/onaylar", videolar: "/videolar", yorumlar: "/yorumlar", istatistik: "/istatistik", karne: "/karne", inceleme: "/inceleme",
   bakiye: "/bakiye", podlar: "/podlar", rapor: "/rapor", ayarlar: "/ayarlar", sistem: "/sistem", pod_sil: "/sil_liste", yeni_pod: "/yeni_pod", yeni_video: "/kat_video",
@@ -692,8 +701,9 @@ const ISLER = {
   ayar: {
     ne: `bir ayarı değiştirir (id: ayarın adı, deger: seçeneği). ac/kapat olan ayarlar: ${AC_KAPAT.join(", ")}. Ötekiler: ${Object.entries(AYARLAR).filter(([k]) => !AC_KAPAT.includes(k)).map(([k, a]) => `${k}=${a.degerler.join("/")}`).join(", ")}`,
     hazirla: (o, v, d) => {
-      const a = Object.hasOwn(AYARLAR, v.id) && AYARLAR[v.id];
-      if (!a) return { hata: "Böyle bir ayar yok." };
+      if (!Object.hasOwn(AYARLAR, v.id)) v.id = yakinAyar(`${v.id} ${v.yazi || ""}`);
+      const a = v.id && AYARLAR[v.id];
+      if (!a) return { hata: `Böyle bir ayar yok. Ayarlar: ${Object.keys(AYARLAR).join(", ")}` };
       const deger = (!a.degerler.includes(String(v.deger)) && (a.coz?.(v.deger) || (AC_KAPAT.includes(v.id) && acKapat(v.deger)))) || String(v.deger);
       if (!a.degerler.includes(deger) && !a.coz?.(deger)) return { hata: `${a.ad} için seçenekler: ${a.degerler.join(", ")}.` };
       if (v.id === "yayin_modu" && v.deger === "auto") return { metin: "🚀 Bundan sonra biten her video sormadan herkese açılacak", komut: "/yayin_mod auto", onay: "🚀 Otomatik Yayını Aç" };
@@ -849,15 +859,26 @@ async function sakla(o, v) {
 }
 
 // ───────── Yapay zekâ ─────────
+/** bagla({deger}) → yap({islemler: [{is: "bagla", deger}]}). Ekranın adıyla yapılan çağrı o ekranı açar. */
+function isCagrisi(c) {
+  const ad = String(c.function?.name || "").replace(/^functions\./, ""), ekran = Object.hasOwn(EKRANLAR, ad);
+  if (["yap", "bak", "ara"].includes(ad)) return { ...c, function: { ...c.function, name: ad } };
+  if (!ekran && !Object.hasOwn(ISLER, ad)) return c;
+  const v = JSON.parse(c.function.arguments || "{}") || {};
+  const isler = (Array.isArray(v.islemler) ? v.islemler : [v]).map((x) => (Object.hasOwn(ISLER, x?.is) ? x : Object.hasOwn(ISLER, ad) ? { ...x, is: ad } : { is: "ekran", deger: ad }));
+  return { ...c, function: { ...c.function, name: "yap", arguments: JSON.stringify({ islemler: isler }) } };
+}
+
 async function sor(env, messages, tools, bitis) {
   const arac = tools ? { tools: tools.map((f) => ({ type: "function", function: f })), tool_choice: "auto" } : {};
   // Yanıt sınırına takılan araç çağrısı yarım kalır: iş kaybolmasın, sıradaki modele geçilir.
   const saglam = (c) => { try { return JSON.parse(c.function?.arguments || "{}"), true; } catch { return false; } };
-  const dolu = (m) => (m?.tool_calls?.length ? m.tool_calls.every(saglam) : String(m?.content || "").trim()) ? m : null;
+  const dolu = (m) => (m?.tool_calls?.length ? m.tool_calls.every(saglam) && { ...m, tool_calls: m.tool_calls.map(isCagrisi) } : String(m?.content || "").trim() && m) || null;
   for (const [model, reasoning_effort, max_completion_tokens] of MODELLER) {
     const kalan = bitis - Date.now();
     if (kalan < 1500) return null;
-    const r = await groqSor(env, { model, reasoning_effort, messages, temperature: 0.3, max_completion_tokens, ...arac }, Math.min(7000, kalan))
+    // Model işin adını araç sanıp doğrudan çağırabiliyor; doğrulama açıkken Groq böyle yanıtı 400 ile geri çevirir. Adı `isCagrisi` düzeltir.
+    const r = await groqSor(env, { model, reasoning_effort, messages, temperature: 0.3, max_completion_tokens, ...arac, ...(tools ? { disable_tool_validation: true } : {}) }, Math.min(7000, kalan))
       .then((x) => x.d)
       .catch(() => null);
     const m = dolu(r?.choices?.[0]?.message);
@@ -921,7 +942,9 @@ const OLDU_MU = /^(?:(?:peki|şimdi|e|ee|yani)\s)*(?:oldu|bağland[ıi]|bağl[ı
 /** Açılacak ekranın komutu; söz kısa ve açık değilse "". */
 async function kisaYol(o, metin, gecmis) {
   const x = metin.toLocaleLowerCase("tr").replace(/[^\p{L}\d]+/gu, " ").trim();
+  if (x.length < 80 && /(?:yaklaşan|s[ıi]radaki|hangi)\s(?:bayram|özel gün|kandil).*(?:var|göster|ne zaman)|(?:bayram|özel gün)(?:lar|ler)?\s(?:seyran\s)?(?:neler|ne)\svar/.test(x)) return "/gunler";
   if (x.length > 120 || /video|sahne|hik[aâ]ye/.test(x)) return "";
+  if (/(?<!\p{L})yede[kğ]/u.test(x) && /(?<!\p{L})(?:al|ver|indir|gönder|çıkar)(?!an|[ıi]p)/u.test(x)) return "/yedek al";
   if (/para kazan(?!an)/.test(x) && /ne zaman|ne kadar|kaç|kald[ıi]|başla/.test(x)) return "/kazanc";
   if (x.length > 60) return "";
   const [platform] = x.match(PLATFORM) || [];
@@ -937,8 +960,10 @@ async function kisaYol(o, metin, gecmis) {
   return izinde ? BAGLANTI.youtube : konu ? BAGLANTI[konu] : "/sosyal bagla";
 }
 
+// İş hata verdikten sonra söylenen "Hatırlatma kapatıldı" da boştur.
+const YAPILDI = /(?:kapat[ıi]ld[ıi]|aç[ıi]ld[ıi]|eklendi|silindi|değiştirildi|ayarland[ıi]|kaydedildi|güncellendi|yap[ıi]ld[ıi]|kald[ıi]r[ıi]ld[ıi]|başlat[ıi]ld[ıi]|bağland[ıi])(?!\p{L})/iu;
 // Yönergeye rağmen "böyle bir komut yok, kendin yap" diyen yanıt Mert'e gitmez: model bir kez uyarılır, yine bulamazsa en yakın ekran açılır.
-const YAPAMAM = /(?:komut|yetki|özelli|işlev|seçene)\p{L}*(?:\s+\S+){0,5}\s+(?:yok|bulunmuyor|bulunmamakta|değil)|manuel|elle yap|yapam[ıi]yor|yapamam|yapamaz(?!s)|mümkün değil|kendin(?:iz)?\s+(?:yap|bağla|aç)|(?:yap|bağla|aç)man(?:[ıi]z)? gerek/iu;
+const YAPAMAM = /(?:komut|yetki|özelli|işlev|seçene)\p{L}*(?:\s+\S+){0,5}\s+(?:yok|bulunmuyor|bulunmamakta|değil)|manuel|elle yap|yapam[ıi]yor|yapamam|yapamaz(?!s)|mümkün değil|kendin(?:iz)?\s+(?:yap|bağla|aç)|(?:yap|bağla|aç)man(?:[ıi]z)? gerek|netleştir|kastedi|ne demek iste|tam (?:olarak )?anla(?:ya)?mad[ıi]m/iu;
 const ASCII = { ı: "i", ğ: "g", ü: "u", ş: "s", ö: "o", ç: "c" };
 const adKoku = (x) => kokler(String(x).replace(/_/g, " ")).map((k) => k.replace(/[ığüşöç]/g, (h) => ASCII[h]));
 // Ekranın adında geçmeyen ama onu anlatan sözler.
@@ -947,7 +972,7 @@ const ES_SOZ = { "/gunler": "bayram kandil yılbaşı sevgililer", "/basliklar":
 function yakinEkran(metin, enAz = 1) {
   const soz = adKoku(metin);
   const [ilk, ikinci] = Object.entries({ ...EKRANLAR, ...BAGLANTI })
-    .map(([ad, komut]) => ({ komut, puan: adKoku(`${ad} ${ES_SOZ[komut] || ""}`).filter((k) => soz.includes(k)).length }))
+    .map(([ad, komut]) => ({ komut, puan: adKoku(`${ad} ${ES_SOZ[komut] || ""}`).filter((k) => soz.includes(k)).length * (Object.hasOwn(BAGLANTI, ad) ? 1.5 : 1) }))
     .sort((x, y) => y.puan - x.puan);
   return ilk.puan >= enAz && (ilk.puan > ikinci.puan || ilk.komut === ikinci.komut) ? ilk.komut : "";
 }
@@ -1019,7 +1044,8 @@ export async function asistanYanitla(o, yazi) {
   let bitti = false;
   let yarimEkran = ""; // düğmesi bulunamayan ekran: Mert boş dönmesin, kendisi görsün
   let uyarilan = ""; // düzeltilmesi istenen yanıt; ikinci yanıt gelmezse elde kalan odur
-  const sozunuYaz = (cevap) => void satirlar.push(cevap, ...(YAPTIM.test(cevap) ? ["\nℹ️ Bu mesajda bir işlem çalıştırmadım. İş yapmamı istiyorsan ne yapacağımı açıkça yaz."] : []));
+  const bosMu = (cevap) => YAPTIM.test(cevap) || (sonHata.length > 0 && YAPILDI.test(cevap));
+  const sozunuYaz = (cevap) => void satirlar.push(cevap, ...(bosMu(cevap) ? ["\nℹ️ Bu mesajda bir işlem çalıştırmadım. İş yapmamı istiyorsan ne yapacağımı açıkça yaz."] : []));
 
   // Küçük model {"is": "video_ekle", ...} yerine bazen {"video_ekle": {...}} yazıyor.
   const isBicimi = (v) => {
@@ -1051,7 +1077,7 @@ export async function asistanYanitla(o, yazi) {
       }
       if (v.is === "video_ekle" && v.konu && FIKIR_SOZU.test(metin)) Object.assign(v, { is: "fikir_yaz", metin: v.konu });
       if (sahneler && v.is === "video_ekle" && !(v.sure > 0)) Object.assign(v, { sure: 5 * sahneler, yazilan: sahneler });
-      const h = await hazirla(o, { ...v, ...ek, tekIs: liste.length === 1, sahneGecti }, d);
+      const h = await hazirla(o, { ...v, ...ek, tekIs: liste.length === 1, sahneGecti, yazi: metin }, d);
       if (h.uzun?.sahneler) {
         // Aynı videonun iki sahnesi iki ayrı iş yazılmış olabilir: ikisi aynı anda yazılırsa biri ötekini ezer.
         const ayni = uzunlar.find((u) => u.v.sahneler && u.v.id === h.uzun.id);
@@ -1097,7 +1123,7 @@ export async function asistanYanitla(o, yazi) {
     if (!m.tool_calls?.length) {
       const cevap = sade(m.content);
       if (videoMuDiyor(cevap, metin) && !(await yap([{ is: "video_ekle", konu: kisa(metin, SOZ_HARF) }])).length) break;
-      const bosSoz = YAPTIM.test(cevap);
+      const bosSoz = bosMu(cevap);
       if (bosSoz || YAPAMAM.test(cevap)) {
         if (!uyarilan && tur < TUR_SINIRI - 1) {
           uyarilan = cevap;
@@ -1110,6 +1136,7 @@ export async function asistanYanitla(o, yazi) {
           bitti = true;
           break;
         }
+        if (bosSoz && sonHata.length) break; // boş söz yerine işin neden olmadığı söylenir
       }
       sozunuYaz(cevap);
       bitti = true;
@@ -1138,7 +1165,7 @@ export async function asistanYanitla(o, yazi) {
   if (!bitti && (uyarilan || !disVeri)) yarimEkran ||= yakinEkran(metin, sonHata.length ? 2 : 1);
   if (!bitti && yarimEkran) ekranlar.push(yarimEkran);
   else if (!bitti && uyarilan) sozunuYaz(uyarilan);
-  else if (!bitti) satirlar.push(...(sonHata.length ? sonHata.map((x) => `⚠️ ${x}`) : ["Bilgiyi topladım ama yanıtı yetiştiremedim, bir daha sorar mısın?"]));
+  else if (!bitti) satirlar.push(...(sonHata.length ? sonHata.map((x) => `⚠️ ${x.replace(/ (?:Ayarlar|Ekranlar|Düğmeler): .*/s, "")}`) : ["Bilgiyi topladım ama yanıtı yetiştiremedim, bir daha sorar mısın?"]));
 
   // Senaryo: biri şimdi, kalanı zamanlayıcıda. Ömür yetmeyecekse ilki de zamanlayıcıya kalır.
   const hemen = uzunlar.length && (env.YAZAR || OMUR_MS - (Date.now() - basla) >= YAZIM_EN_AZ_MS) ? uzunlar.shift() : null;

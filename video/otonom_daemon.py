@@ -29,6 +29,7 @@ import otonom_dil  # noqa: E402
 import otonom_foto  # noqa: E402
 import otonom_inceleme  # noqa: E402
 import otonom_sesim  # noqa: E402
+import otonom_yeniden  # noqa: E402
 import paylasim_gonder  # noqa: E402
 from otonom_yayin import is_metinleri, youtube_yayinla  # noqa: E402
 
@@ -161,7 +162,7 @@ def _yarim_yayini_bitir(job: dict, kayit: dict) -> None:
     isi_bitir({"id": str(job["id"]), "message": "\n".join(satirlar),
                **({} if yayin["otomatik"] else {"yayin": {"videoId": yayin["video_id"], "yorum": metin["ilk_yorum"], "baslik": metin["baslik"]}})})
     kapagi_gonder(str(kayit.get("hazir") or ""), yayin["video_id"], metin["baslik"], yayin["dikey"])
-    if kayit.get("hazir"):
+    if kayit.get("hazir") and _paylasilir(job):
         paylasim_gonder.siraya_koy(job, metin, kayit["hazir"], yayin["dikey"], yayin["video_id"])
         paylasim_gonder.arkada_gonder()
 
@@ -440,11 +441,12 @@ def process_job(job: dict, yt_mode: str, dil: str = "") -> None:
         job = {**job, "sure": sure}
         metin["aciklama"] = "\n\n".join(x for x in (metin["aciklama"], otonom_film.bolum_listesi(kaynaklar)) if x)
         asama(f"1/2 {len(kaynaklar)} bölüm tek filmde birleştiriliyor")
-    else:
+    elif not job.get("yeniden"):
         asama(f"1/2 Görüntü ve ses üretiliyor ({sure} sn • {res} • Ses: {tts})")
 
     # Onceki denemede uretilip yuklenemeyen video: yeniden render etmeden yalniz yayinla
     hazir = str(job.get("hazir_video") or "")
+    hazir = "" if hazir.startswith(otonom_yeniden.ISARET) else hazir
     yarim = str(_durum_oku().get(jid, {}).get("hazir") or "")       # pod yükleme sırasında kapanmışsa
     if not hazir and os.path.isfile(yarim):
         hazir = yarim
@@ -452,6 +454,10 @@ def process_job(job: dict, yt_mode: str, dil: str = "") -> None:
         var = os.path.isfile(hazir)
         _yayinla_ve_bitir(job, metin, yt_mode, hazir if var else None, short_mu, True, t0,
                           [] if var else [f"dosya bulunamadı: {hazir}"], asama)
+        return
+
+    if job.get("yeniden"):
+        _cizmeden_duzelt(job, metin, short_mu, t0, asama)
         return
 
     if job.get("bolumler"):
@@ -480,20 +486,52 @@ def process_job(job: dict, yt_mode: str, dil: str = "") -> None:
                            altyazi=str(job.get("altyazi") or "oto"), kapak=metin["kapak"], dizi=job.get("dizi") or dizi,
                            ara_cekimler=job.get("ara_cekimler"), kurgu=str(job.get("kurgu") or ""), konusanlar=job.get("konusanlar"), imza=job.get("imza"),
                            anlatici_cins=str(job.get("anlatici_cins") or ""), anlatici_kayit=kendi_ses, foto=foto, muzik=str(job.get("muzik") or ""),
-                           kurgu_kalsin=otonom_dil.istenir(dil, job), abone=job.get("abone") is True, yorum=str(job.get("yorum") or ""))
+                           kurgu_kalsin=True, abone=job.get("abone") is True, yorum=str(job.get("yorum") or ""))
         kurgu = sonuc.get("kurgu")
         sonuc["notlar"] += [x for x in (ses_uyarisi, foto_uyarisi) if x]
         if video_id := _yayinla_ve_bitir(job, metin, yt_mode, sonuc["yol"], is_vertical, sonuc["ses_ok"], t0, sonuc["notlar"], asama):
             arsiv_gonder.sesleri_sakla(sonuc["yol"], sonuc["parcalar"])
             otonom_inceleme.kahramani_gonder(job, sonuc.get("kahraman"))
-            if kurgu:
+            if kurgu and otonom_dil.istenir(dil, job):
                 _is_bitis = min(_is_bitis, time.time() + otonom_dil.SINIR_SEC)
                 otonom_dil.surum_yap(job, metin, kurgu, is_vertical, video_id, kendi_ses, _run_step, _is_bitis)
+            if sakli := otonom_yeniden.sakla(jid, kurgu, sonuc.get("okuma")):
+                bildir({"sakli": sakli, "sessiz": True}, deneme=2)          # bot yalnız bunlarda "Çizmeden Düzelt" düğmesini gösterir
             _cleanup_intermediate_chunks(sonuc["parcalar"])
     finally:
         otonom_sesim.sil(kendi_ses)
         otonom_foto.sil(foto)
         otonom_dil.sil(kurgu)
+
+
+def _cizmeden_duzelt(job: dict, metin: dict, dikey: bool, t0: float, asama) -> None:
+    """Biten videonun sesi, altyazısı ya da kapağı değişir, görüntüsü yeniden çizilmez (otonom_yeniden.py)."""
+    asama("1/2 Son kurgu yapılıyor, görüntü yeniden çizilmiyor")
+    istek, notlar, yol = job["yeniden"], [], None
+    yayindaki = str(istek.get("kapak") or "")
+    kendi_ses, uyari = otonom_sesim.kayit_al(job.get("anlatici_kayit") if istek.get("ses") or istek.get("ton") else None)
+    try:
+        try:
+            yol = otonom_yeniden.kur(job, metin, kendi_ses, _run_step, notlar)
+        except Exception as exc:        # ikinci deneme aynı yere varır, pod boşuna çalışmasın: iş nedeniyle kapanır
+            neden = str(exc) if type(exc) is RuntimeError else f"{type(exc).__name__}: {exc}"[:200]
+            if uyari:
+                neden = uyari.removeprefix("UYARI: ").replace(", hazır anlatıcı okudu", "")
+            notlar = [neden, *notlar[-1:], "Eski video olduğu gibi duruyor."]
+        print(f"[yeniden] #{job['id']}: {' | '.join(notlar) or 'yalnız kapak'}", flush=True)
+        if yol and yayindaki:           # yeni video yok: YouTube'daki videoya kapağını bot takar
+            isi_bitir({"id": str(job["id"]), "sessiz": True})
+            kapagi_gonder(yol, yayindaki, metin["baslik"], True)
+        else:
+            _yayinla_ve_bitir(job, metin, "manuel", yol, dikey, True, t0, notlar, asama)
+    finally:
+        otonom_sesim.sil(kendi_ses)
+        shutil.rmtree(otonom_yeniden.calisma(job), ignore_errors=True)
+
+
+def _paylasilir(job: dict) -> bool:
+    """Çizmeden düzeltilen videonun ilk hâli öteki hesaplarda zaten çıktıysa ikincisi gitmez (kararı bot yazar)."""
+    return (job.get("yeniden") or {}).get("paylas", True)
 
 
 def ses_ornegi(istek: dict) -> None:
@@ -549,8 +587,8 @@ def _yayinla_ve_bitir(job: dict, metin: dict, yt_mode: str, mp4_path: str | None
         durum = _durum_oku()
         durum[jid] = {**durum.get(jid, {}), "hazir": os.path.abspath(mp4_path)}
         _durum_yaz(durum)
-        # yayin_ani: Mert bu videoya saat verdi. Gizli yüklenir, saatinde bot açar.
-        yt_mode = "manuel" if job.get("yayin_ani") else _yayin_modu(yt_mode)
+        # yayin_ani: Mert bu videoya saat verdi. Gizli yüklenir, saatinde bot açar. yeniden: düzeltilmiş ikinci videoyu herkese yalnız Mert açar.
+        yt_mode = "manuel" if job.get("yayin_ani") or job.get("yeniden") else _yayin_modu(yt_mode)
 
         def yuklendi(video_id: str, url: str) -> None:
             durum = _durum_oku()
@@ -595,9 +633,9 @@ def _yayinla_ve_bitir(job: dict, metin: dict, yt_mode: str, mp4_path: str | None
     isi_bitir(payload)
     if yayin.get("ok"):
         kapagi_gonder(mp4_path, yayin["video_id"], metin["baslik"], is_vertical)
-    if mp4_path:
+    if mp4_path and not job.get("yeniden"):     # aynı görüntünün kusuru iki kez sayılmasın
         otonom_inceleme.gonder(job, metin, mp4_path, is_vertical, str(yayin.get("video_id") or ""), notes)
-    if yayin:       # YouTube almasa da video sağlam: öteki hesaplara gider
+    if yayin and _paylasilir(job):      # YouTube almasa da video sağlam: öteki hesaplara gider
         paylasim_gonder.siraya_koy(job, metin, mp4_path, is_vertical, str(yayin.get("video_id") or ""))
         paylasim_gonder.arkada_gonder()
     return str(yayin["video_id"]) if yayin.get("ok") else ""
@@ -637,6 +675,7 @@ def main() -> None:
     silinen = eski_ara_dosyalari_sil()
     if silinen:
         print(f"[daemon] 7 gunden eski {silinen} ara dosya silindi", flush=True)
+    otonom_yeniden.temizle()
     threading.Thread(target=_nabiz_dongusu, daemon=True).start()
     bosta = IDLE_STOP_SEC
     paylasim_gonder.arkada_gonder()         # önceki açılışta yarım kalan kopyalar

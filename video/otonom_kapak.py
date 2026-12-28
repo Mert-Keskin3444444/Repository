@@ -217,13 +217,14 @@ def pano(kapaklar: list[str], cikti: str, dikey: bool) -> None:
 
 
 def uret(video: str, yazi: str, cikti: str, renk: str = "", rozet: str = "", olcum: str = "", sahneler=(), disla=(),
-         yuzler=(), cekimler=(), dil: str = "tr", secenek: int = 1) -> bool:
+         yuzler=(), cekimler=(), dil: str = "tr", secenek: int = 1, suzgec=None) -> bool:
     """Kapağı JPEG olarak yazar. secenek: birden çoksa başka anlardan kapaklar da secenek_yolu'na, hepsi numaralı tek resim olarak pano_yolu'na
     yazılır; bunların hatası asıl kapağı düşürmez. olcum: aynı sürenin küçük boy kopyası; varsa kareler ondan puanlanır (4K çözmek yavaş).
     sahneler: [(başlangıç, bitiş, söz)]; yazının sözünü ettiği sahne varsa kare oradan seçilir.
     disla: [(başlangıç, bitiş)]; kahramanın görünmediği ara planlar kapak olmaz.
     yuzler: yuzleri_olc'ün aynı videodan bulduğu yüzler; cekimler: [(başlangıç, bitiş, cekim_puani)], insan yüzü bulunmayan videoda kullanılır.
-    Yüzün göründüğü kare hep öne geçer; ikisi de varsa yazının sahnesinden seçilir."""
+    Yüzün göründüğü kare hep öne geçer; ikisi de varsa yazının sahnesinden seçilir.
+    suzgec: (en, boy) -> ffmpeg süzgeci; kapak videonun son görünümünü taşır (otonom_uretim.gorunum_suzgeci)."""
     yazi = " ".join(re.sub(r"[^\w\s.,!?…:'’%&+\-–]", " ", yazi).split()).strip(" .,:-–")
     if not yazi:
         return False
@@ -254,9 +255,10 @@ def uret(video: str, yazi: str, cikti: str, renk: str = "", rozet: str = "", olc
 
     def yaz(sec: int, yol: str) -> None:
         yuz = max(yuzler[sec], key=lambda k: k[2], default=None) if sec < len(yuzler) else None
-        Path(yol).write_bytes(_ciz(video, sec / ORNEK_FPS, kapak_ass(yazi, yazi_yeri(kareler[sec], yuz), w, h, renk or oy.TONLAR["sinematik"][1], rozet, dil), w, h))
+        Path(yol).write_bytes(_ciz(video, sec / ORNEK_FPS, kapak_ass(yazi, yazi_yeri(kareler[sec], yuz), w, h, renk or oy.TONLAR["sinematik"][1], rozet, dil), w, h, goruntu))
 
     w, h = boyut(KENAR)
+    goruntu = suzgec(w, h) if suzgec else f"scale={w}:{h}:flags=lanczos"
     sec = kare_sec(acik)
     yaz(sec, cikti)
     Path(cikti + ".an").write_text(f"{sec / ORNEK_FPS:.3f}")        # TikTok kapak resmi almaz, videodaki anı ister (paylasim_gonder.py)
@@ -276,7 +278,7 @@ def uret(video: str, yazi: str, cikti: str, renk: str = "", rozet: str = "", olc
     return True
 
 
-def _ciz(video: str, an: float, ass_metni: str, w: int, h: int) -> bytes:
+def _ciz(video: str, an: float, ass_metni: str, w: int, h: int, suzgec: str) -> bytes:
     """Videonun o andaki karesi, üstünde yazısıyla; JPEG."""
     with tempfile.TemporaryDirectory() as d:
         ass = os.path.join(d, "k.ass")
@@ -284,7 +286,7 @@ def _ciz(video: str, an: float, ass_metni: str, w: int, h: int) -> bytes:
         gecici = os.path.join(d, "k.jpg")
         # setpts: -ss sonrası kare yazının göründüğü 0-10 sn aralığında olsun
         subprocess.run(["ffmpeg", "-y", "-v", "error", "-ss", f"{an:.3f}", "-i", video, "-frames:v", "1", "-vf",
-                        f"setpts=0,scale={w}:{h}:flags=lanczos,eq=contrast=1.06:saturation=1.22,unsharp=5:5:0.5,"
+                        f"setpts=0,{suzgec},eq=contrast=1.06:saturation=1.22,unsharp=5:5:0.5,"
                         f"ass={ass}:fontsdir={KOK / 'fonts'}", "-q:v", "3", gecici], check=True, capture_output=True, timeout=120)
         return Path(gecici).read_bytes()
 

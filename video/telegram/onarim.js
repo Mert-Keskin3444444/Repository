@@ -109,7 +109,7 @@ export const GUNLUK_IS = 6;
 export const IS_BASINA_DENEME = 3;
 const GUNLUK_YZ = 20, GUNLUK_YARGI = 16; // Groq'un günlük hakkı senaryo yazımıyla ortak; yargıç Cloudflare'de çalışır, ayrı sayılır
 const KENDI_PAYI = 12; // kendi fikirleri bundan çok yazdırmaz: kalan Mert'in isteklerine ve hatalara durur
-const GUNLUK_OLCUM = 30; // ölçüm başka bir modelle yapılır, botun hakkından yemez
+const GUNLUK_OLCUM = 40; // ölçüm başka bir modelle yapılır, botun hakkından yemez
 const deftere = async (kv) => (await kv.get(DEFTER, "json").catch(() => null)) || [];
 const bugun = () => new Date().toISOString().slice(0, 10);
 
@@ -153,12 +153,12 @@ async function tetikle(o, hemen = false) {
   return Boolean(r?.ok);
 }
 
-/** Önce Groq'un 120b'si, hakkı dolduysa Cloudflare'deki aynı model; yargic: sonucu okuyan başka bir model; uzun: dosyanın tamamı yazılacak; kendi: botun kendi fikri; olcum: başarı ölçümü. Yanıt { model, metin } ya da { hata, dolu }. */
-async function yamaYazdir(env, { mesajlar, yargic, uzun, kendi, olcum }) {
+/** Önce Groq'un 120b'si, hakkı dolduysa Cloudflare'deki aynı model; yargic: sonucu okuyan başka bir model; uzun: dosyanın tamamı yazılacak; kendi: botun kendi fikri; olcum: başarı ölçümü; az: az düşünsün. Yanıt { model, metin } ya da { hata, dolu, bos: yanıt hakkı düşünürken bitti }. */
+async function yamaYazdir(env, { mesajlar, yargic, uzun, kendi, olcum, az }) {
   const kv = env.CHAT_MEMORY, sayac = `onarim_${olcum ? "olcum" : yargic ? "yargi" : "yz"}:${bugun()}`;
   const n = Number((await kv.get(sayac, "text")) || 0);
   if (n >= (olcum ? GUNLUK_OLCUM : yargic ? GUNLUK_YARGI : kendi ? KENDI_PAYI : GUNLUK_YZ)) return { hata: "günlük hak doldu", dolu: true };
-  const govde = { messages: mesajlar, temperature: 0.2, reasoning_effort: "medium" };
+  const govde = { messages: mesajlar, temperature: 0.2, reasoning_effort: az ? "low" : "medium" };
   const oku = (d) => d?.choices?.[0]?.message?.content || d?.response || d?.output?.flatMap((x) => x.content || []).find((c) => c.type === "output_text")?.text || "";
   const denenen = [];
   // Groq istekle yanıtı birlikte sayar, dakikada 8.000 token'ı aşan isteği hiç işlemez. Türkçe ve kod yaklaşık 2,9 harf/token.
@@ -180,7 +180,7 @@ async function yamaYazdir(env, { mesajlar, yargic, uzun, kendi, olcum }) {
     if (metin) return { model, metin };
     denenen.push(`${model}: ${String(d?.error?.message || "boş yanıt").slice(0, 160)}`);
   }
-  return { hata: denenen.join(" | ") };
+  return { hata: denenen.join(" | "), ...(sayildi && !az && { bos: true }) };
 }
 
 /** Düzelen ekranın değişen satırları, Mert'in kendi kayıtlarıyla. */
@@ -232,6 +232,19 @@ async function sonucUcu(env, { imza, durum, not = "", commit = "", yeni, fark, e
   return { ok: true };
 }
 
+const DEPO_SAYFASI = "https://github.com/Mert-Keskin3444444/Repository";
+/** Yayın işinin Cloudflare anahtarı bitiyorsa üç günde bir yazılır: o anahtar bitince kapanan bot uyandırılamaz, yeni sürüm çıkamaz. */
+async function anahtarHaberi(env, { kalan }, tgCall) {
+  if (await env.CHAT_MEMORY.get("cf_anahtar_haber")) return { ok: true };
+  const r = await tgCall(env.TELEGRAM_BOT_TOKEN, "sendMessage", {
+    chat_id: env.TELEGRAM_USER_ID,
+    text: `🔑 CLOUDFLARE ANAHTARI ${Number(kalan) ? `${Number(kalan)} GÜN SONRA BİTİYOR` : "GEÇERSİZ"}\nBot çalışmayı sürdürür ama anahtar yenilenmezse kapandığında uyandırılamaz, kendini onaramaz.\n\n1) Cloudflare'de "Edit Cloudflare Workers" kalıbıyla, bitiş tarihi koymadan yeni anahtar aç ve kopyala.\n2) GitHub'daki CLOUDFLARE_API_TOKEN kutusuna yapıştırıp kaydet.\n3) Yayın sayfasında Run workflow düğmesine bas.`,
+    reply_markup: { inline_keyboard: [["1) Yeni anahtar aç", "https://dash.cloudflare.com/profile/api-tokens"], ["2) GitHub'a yapıştır", `${DEPO_SAYFASI}/settings/secrets/actions/CLOUDFLARE_API_TOKEN`], ["3) Yayını çalıştır", `${DEPO_SAYFASI}/actions/workflows/deploy-worker.yml`]].map(([text, url]) => [{ text, url }]) },
+  });
+  if (r?.ok) await env.CHAT_MEMORY.put("cf_anahtar_haber", "1", { expirationTtl: 3 * 86400 });
+  return { ok: Boolean(r?.ok) };
+}
+
 /** Yalnız yayın işinin ve onarıcının bildiği anahtarla açılır: botta anahtarın kendisi değil özeti durur (ONARIM_OZET). */
 export async function onarimIstegi(request, env, { guncellemeIsle, tgCall, zamanla }) {
   const url = new URL(request.url);
@@ -246,6 +259,7 @@ export async function onarimIstegi(request, env, { guncellemeIsle, tgCall, zaman
     const k = (await deftere(env.CHAT_MEMORY)).find((x) => x.imza === imza && x.ad === "yanlis");
     return k ? new Response(await ekranKaydi(env, guncellemeIsle, k.ekran)) : new Response(null, { status: 404 });
   }
+  if (uc === "POST anahtar") return Response.json(await anahtarHaberi(env, await request.json(), tgCall));
   if (uc === "GET sir") return new Response(await sirYedegi(env)); // mühürlü: yalnız yayın işi açabilir
   if (uc === "POST yama") return Response.json(await yamaYazdir(env, await request.json()));
   if (uc === "POST sonuc") return Response.json(await sonucUcu(env, await request.json(), tgCall));

@@ -25,6 +25,7 @@ import { yorumZamanlayici } from "./yorum.js";
 import { ceviriSiraya, ceviriZamanlayici, cevrilmis } from "./ceviri.js";
 import { listeSiraya, listeZamanlayici } from "./oynatma.js";
 import { yayinKontrolZamanlayici } from "./yayin_kontrol.js";
+import { cizmedenTusu } from "./cizmeden.js";
 import { GROQ, modelDurumu } from "./model.js";
 import { bostaSn, sureAdi } from "./kapanma.js";
 
@@ -133,12 +134,13 @@ export function ilerlemeMesaji(baslik, asama, bitis) {
   };
 }
 
-export async function ciz(o, satirlar, tuslar) {
+/** resim: yazının üstünde büyük duran örnek resmin adresi. */
+export async function ciz(o, satirlar, tuslar, resim = "") {
   const govde = {
     chat_id: o.chatId,
     text: satirlar.filter((x) => x !== null && x !== undefined && x !== false).join("\n"),
     parse_mode: "HTML",
-    link_preview_options: { is_disabled: true },
+    link_preview_options: resim ? { url: resim, prefer_large_media: true, show_above_text: true } : { is_disabled: true },
     reply_markup: { inline_keyboard: tuslar.filter((s) => s?.length) },
     ...(o.acil && { acil: true }), // sessiz saatlerde de öter (sessiz.js)
   };
@@ -190,8 +192,13 @@ export async function gecmiseYaz(o, is, body) {
     ...(is?.tarz ? { tarz: is.tarz } : {}),
     ...(is && yakinPlanli(is) ? { kurgu: "sinema" } : {}),
     ...(is?.dizi ? { dizi: { id: is.dizi.id, bolum: is.dizi.bolum } } : {}),
+    ...(is?.yeniden ? { yeniden: is.yeniden, ...(is.yayin_ani ? {} : { takvim_disi: true }) } : {}), // çizmeden düzeltildi (cizmeden.js): Mert saat vermediyse herkese kendisi açar
   };
-  if (is) await yaz(o, `is_yedek:${kayit.id}`, is, YEDEK_SURESI);
+  if (is) {
+    const { yeniden, ...yedek } = is; // yeniden üretilirse baştan çizilsin
+    if (/^kurgu:/.test(yedek.hazir_video)) delete yedek.hazir_video;
+    await yaz(o, `is_yedek:${kayit.id}`, yedek, YEDEK_SURESI);
+  }
   // Yalnız yüklemesi tekrarlanan video yeni bir üretim değildir: ilk kaydın yerine geçer, süre ve maliyeti ona eklenir.
   const asil = is?.asil_id && gecmis.find((k) => k.id === is.asil_id);
   if (asil) {
@@ -217,10 +224,13 @@ export async function gecmisDurumu(o, videoId, durum) {
 /** İşin videosuna yakın plan kesilecek mi? Kısa videoda ayar "sinema" olsa da senaryoda yakın plan yoktur. */
 const yakinPlanli = (is) => is.kurgu !== "sade" && Boolean(is.ara_cekimler?.length);
 
+/** Baştan çizilip biten video: film ve çizmeden düzeltme maliyet ölçüsü değildir. */
+export const uretimMi = (k) => k.dk > 0 && k.durum !== "hata" && !k.yeniden && !String(k.id).startsWith("film_");
+
 /** Aynı kalite, süre ve kurgudaki, yoksa bütün başarılı üretimlerin ortalaması. yalnizAyni: benzeri yoksa null. */
 export function ortalama(gecmis, is, yalnizAyni = false) {
-  if (is?.bolumler) return null; // film yeni üretim değildir: video ortalaması onun için geçersiz
-  const tam = gecmis.filter((k) => k.dk > 0 && k.durum !== "hata" && !String(k.id).startsWith("film_"));
+  if (is?.bolumler || is?.yeniden) return null; // yeni üretim değiller: video ortalaması onlar için geçersiz
+  const tam = gecmis.filter(uretimMi);
   // Yakın planlı video daha uzun sürer; geçmişte yalnız onlar "sinema" işaretlidir.
   const ayni = is ? tam.filter((k) => k.res === is.cozunurluk && Number(k.sure) === Number(is.sure) && (k.kurgu === "sinema") === yakinPlanli(is)) : [];
   const d = (ayni.length || yalnizAyni ? ayni : tam).slice(0, 10);
@@ -391,6 +401,7 @@ async function isKarti(o, id, not = "") {
     [is.tarz && `🎨 ${e(is.foto?.tanitim ? "Ürün tanıtımı" : o.a.TARZLAR[is.tarz]?.ad || is.tarz)}`, is.anlatici && `🎙 ${anlaticiAdi(is.anlatici)}`, is.anlatici_kayit && "🎤 Klon ses"].filter(Boolean).join(" • ") || null,
     is.dizi ? `📺 ${e(is.dizi.ad)} • ${is.dizi.bolum}. bölüm` : null,
     is.yorum ? `💬 Başta görünen yorum: “${e(is.yorum)}”` : null,
+    is.yeniden ? "🎛 Çizmeden düzeltilecek, görüntüsü değişmez" : null,
     is.foto ? `${is.foto.tanitim ? "🛍 Ürün" : "📸 Kahraman"}: ${e(is.foto.ad)}, ${e(is.foto.tanim)}` : null,
     [is.ara_cekimler?.length && (yakinPlanli(is) ? "🎬 Sinema kurgusu" : "⚡ Sade kurgu"), is.bolumler ? "" : `🔤 Altyazı: ${altyaziAdi(is.altyazi)}`, is.kapak && `🖼 ${e(is.kapak)}`].filter(Boolean).join(" • ") || null,
     is.yayin_ani ? `🗓 Yayın: ${gunluSaat(is.yayin_ani)}` : null,
@@ -627,7 +638,7 @@ async function videolarEkrani(o) {
 export async function videoKarti(o, id, not = "") {
   const token = await o.a.ytAccessToken(o.env);
   if (!token) return ytKopuk(o);
-  const [d, plan, koc] = await Promise.all([yt(token, `videos?part=snippet,statistics,status&id=${encodeURIComponent(id)}`), oku(o, "yayin_plani", []), oku(o, "koc")]);
+  const [d, plan, koc, cizmeden] = await Promise.all([yt(token, `videos?part=snippet,statistics,status&id=${encodeURIComponent(id)}`), oku(o, "yayin_plani", []), oku(o, "koc"), cizmedenTusu(o, id)]);
   const v = d?.items?.[0];
   if (!v) return ciz(o, [`Video bulunamadı: ${e(d?.error?.message || id)}`], [[dugme("⬅ Videolarım", "/videolar"), ANA]]);
   const t = v.statistics || {};
@@ -658,6 +669,7 @@ export async function videoKarti(o, id, not = "") {
       [dugme("💡 Yeni Başlık", `/basliklar yaz ${id}`), dugme("✏️ Başlık", `/duzenle ytbaslik ${id}`), dugme("✏️ Açıklama", `/duzenle ytaciklama ${id}`)],
       koc?.videolar?.[id]?.terk?.sahne === 1 ? [dugme("🎣 Başka Açılışla Dene", `/acilis yaz ${id}`)] : null,
       [dugme("🌍 8 Dile Çevir", `/ceviri ${id}`), dugme("🔄 Yenile", `/yt ${id}`)],
+      cizmeden && [cizmeden],
       [dugme("⬅ Videolarım", "/videolar"), ANA],
     ]
   );
@@ -778,7 +790,7 @@ async function ayarEkrani(o) {
       [dugme("🎛 Video Ayarları", "/video_ayar", "primary"), dugme("🚀 Yayın Modu", "/yayin_mod")],
       [dugme("⏱ Kapanma Süresi", "/kapanma"), dugme("🔔 Bildirimler", "/bildirimler")],
       [dugme("💰 Para ve Podlar", "/bakiye"), dugme("🩺 Sistem", "/sistem")],
-      [dugme("🌐 Site", "+/site"), ANA],
+      [dugme("🧩 Özelliklerim", "/ozellikler"), ANA],
     ]
   );
 }
@@ -879,7 +891,7 @@ async function sistemEkrani(o) {
     }),
   ]);
   await ciz(o, ["🩺 <b>SİSTEM SAĞLIĞI</b>", "", ...sonuc], [
-    [dugme("🔑 Anahtarlar", "/anahtarlar"), dugme("📦 GitHub", "/repo")],
+    [dugme("🔑 Anahtarlar", "/anahtarlar"), dugme("🌐 Site", "+/site")],
     [dugme("🔬 Ar-Ge Radar", "/arge"), dugme("📖 Bütün Komutlar", "/yardim")],
     [dugme("🔧 Kendini Onarma", "/onarim"), dugme("🔄 Yenile", "/sistem")],
     [dugme("⬅ Ayarlar", "/ayarlar"), ANA],

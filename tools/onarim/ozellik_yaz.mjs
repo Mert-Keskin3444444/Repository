@@ -2,7 +2,7 @@
 // düğmelerine basılır, saati gelmiş gibi çalıştırılır, sonucu başka bir model okur. Listeye kaydı ve silinmesi burada, yapay zekâsız yapılır.
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { metinleri } from "./gelistir.mjs";
+import { denemeOku, metinleri } from "./gelistir.mjs";
 import { aciklama, DENEME_HAKKI, kopyada, oynat, yanYana } from "./is.mjs";
 import { fazlaIs, KENDI_DOSYA, OZELLIK_SINIRI, ozellikAlani, ozellikKusuru } from "./kapi.mjs";
 import { guncelleme, ornekKaset } from "./ornek.mjs";
@@ -33,7 +33,7 @@ The bot imports your file and calls it with "b", the only thing your code can to
 - return b.sor("Question?", "example answer"): asks the owner to type; the text arrives in yanit(b, metin).
 - await b.bildir(lines, buttonRows): sends the owner a new message, used in zaman, at most 8 a day.
 - await b.oku(defaultValue), await b.sakla(value): the feature's one JSON record. Keep it small, cut old items.
-- b.simdi = { ts, gun: "2026-12-28", saat: "09:05", haftaGunu: 1 } Istanbul time, 1 is Monday.
+- b.simdi = { ts, gun: "2026-12-28", dun: "2026-12-27", saat: "09:05", haftaGunu: 1 } Istanbul time, 1 is Monday. b.gunu(ts) = "2026-12-28", the Istanbul day of a time: compare days with it, e.g. videos of yesterday: b.gunu(v.ts) === b.simdi.dun.
 - Read-only data: await b.kuyruk() = waiting videos [{ id, baslik, sure (seconds), kalite, tur: "short"|"video", tarz }]; await b.videolar() = produced videos, newest first [{ id, baslik, tur, sure, durum: "yayinda"|"onay"|"yuklenemedi"|"hata"|"gizli"|"silindi", dk (minutes it took), usd (cost), ts, videoId }]; await b.izlenme() = { videoId: views } (a video may be missing: use || 0, and videoId may be ""); await b.kanal() = [{ gun, abone, izlenme, video }] one total per day, oldest first; await b.plan() = [{ videoId, ts }]; await b.uretim() = { baslik, asama, yuzde } or null.
 - await b.yazdir("Turkish instruction and data"): short Turkish text written by AI, may return "". await b.ara("query"): web search snippets as text, may return "". Handle "".
 - b.e(x) escapes, b.kisa(x, n) shortens, b.para(usd), b.say(n), b.tarih(ts) = "28.12 09:00". b.vakit("yarın 9:30 ara") = { ts, metin: "ara" } finds the next time written in a text, or null.
@@ -47,7 +47,7 @@ the whole file, at most ${OZELLIK_SINIRI.satir - 40} lines
 DENEME: {"dokun":"/komut"}
 BEKLENEN: a short exact piece of text that the last step shows
 Rules:
-- DENEME lines are 1 to 5 steps in order that prove the feature on sample data: {"dokun":"/komut ekle"} presses a button, {"yaz":"text"} answers the last question, {"zaman":"09:00"} runs zaman at that time. If there is zaman, one step must run it; if there is yanit, one step must type.
+- DENEME lines are 1 to 5 steps in order that prove the feature on sample data: {"dokun":"/komut ekle"} presses a button, {"yaz":"text"} answers the last question, {"zaman":"09:00"} runs zaman at that time. The steps must reach the thing the owner asked for.
 - Do what the owner wants, nothing more. Records and lists may be empty: say so in a plain sentence. Never throw.
 - No import, fetch, links, timers, while loops, console, eval. The feature cannot start or stop pods, spend money, publish or delete videos: never promise it.
 - The code is public: never write names, phone numbers, addresses or other personal details from the wish into it; let the owner type them with b.sor and keep them in the record.
@@ -60,15 +60,7 @@ HAYIR: short Turkish reason otherwise.`;
 function yanitOku(metin) {
   const m = String(metin).replace(/\r/g, "");
   const kod = (m.match(/```(?:js|javascript|mjs)?[ \t]*\n([\s\S]*?)\n```/)?.[1] || m.match(/^export default \{[\s\S]*?^\};?$/m)?.[0] || "").trim();
-  const adimlar = [...m.matchAll(/^\W*DENEME:\s*(\{.*\})\s*$/gm)].flatMap(([, j]) => {
-    try {
-      const { dokun, yaz, zaman } = JSON.parse(j);
-      return typeof (dokun ?? yaz ?? zaman) === "string" ? [{ dokun, yaz, zaman }] : [];
-    } catch {
-      return [];
-    }
-  });
-  return { kod: kod && `${kod}\n`, adimlar: adimlar.slice(0, 6), beklenen: (m.match(/^\W*BEKLENEN:\s*(.+)$/m)?.[1] || "").trim().replace(/^["'`]|["'`]$/g, "") };
+  return { kod: kod && `${kod}\n`, ...denemeOku(m) };
 }
 
 const YANIT_YZ = { url: "https://api.groq.com/openai/v1/chat/completions", metot: "POST", durum: 200, govde: JSON.stringify({ choices: [{ message: { content: '{"metin":"Örnek yapay zekâ yazısı"}' } }] }) };
@@ -105,9 +97,6 @@ async function ornekVeri(dosyalar) {
 /** Yeni özellik gerçekten kullanılır: boş kayıtla açılır, DENEME adımları yapılır, çıkan her düğmeye basılır. Sorunsuzsa { mesajlar }, değilse { hata }. */
 async function kullan(klasor, komut, kod, { adimlar, beklenen }) {
   if (!adimlar.length || beklenen.length < 2) return { hata: "DENEME ya da BEKLENEN satırı yok" };
-  for (const [islev, adim] of [["zaman", "zaman"], ["yanit", "yaz"]]) {
-    if (new RegExp(`(?:^|[{,])\\s*(?:async\\s+)?${islev}\\s*[(:]`, "m").test(kod) && !adimlar.some((x) => x[adim])) return { hata: `${islev} işlevi hiç denenmedi, DENEME adımlarına {"${adim}":"..."} ekle` };
-  }
   const [liste, ilk, son] = await Promise.all([[{ dokun: "/ozellikler" }], [{ dokun: komut }], adimlar].map((a) => oynat(klasor, kasetKur(a))));
   const hata = kusuru(liste, "Özellikler listesi") || kusuru(ilk, "Boş kayıtla açılış") || kusuru(son, "Deneme");
   if (hata) return { hata };
@@ -115,8 +104,18 @@ async function kullan(klasor, komut, kod, { adimlar, beklenen }) {
   const duz = (x) => x.replace(/<[^>]+>/g, "").replace(/\s+/g, " ").toLocaleLowerCase("tr").trim();
   if (!duz(gorunen(son)).includes(duz(beklenen))) return { hata: `BEKLENEN yazı denemede görünmüyor. Görünenler:\n${gorunen(son).slice(0, 900) || "hiç mesaj yok"}` };
   const tuslar = [...new Set([...ilk.mesajlar, ...son.mesajlar].flatMap((m) => m.tuslar.map((t) => t.komut)).filter((k) => k.startsWith(`${komut} `)))].slice(0, 12);
-  const basilan = await yanYana(tuslar, async (dokun) => kusuru(await oynat(klasor, kasetKur([...adimlar, { dokun }])), `"${dokun}" düğmesi`));
-  const kirik = basilan.find(Boolean);
+  // Modelin denemediği yanıt ve saat burada denenir: soru soran düğmeye basılıp örneği yazılır, saati geldi sayılır.
+  const varMi = (islev) => new RegExp(`(?:^|[{,])\\s*(?:async\\s+)?${islev}\\s*[(:]`, "m").test(kod);
+  const basilan = await yanYana(tuslar, async (dokun) => {
+    const s = await oynat(klasor, kasetKur([...adimlar, { dokun }])), soru = s.mesajlar.at(-1)?.soru, hata = kusuru(s, `"${dokun}" düğmesi`);
+    return { soru, hata: hata || (soru ? kusuru(await oynat(klasor, kasetKur([...adimlar, { dokun }, { yaz: soru }])), `"${dokun}" sorusuna "${soru}" yanıtı`) : "") };
+  });
+  if (varMi("yanit") && !adimlar.some((x) => x.yaz) && !basilan.some((x) => x.soru)) return { hata: "yanit işlevi var ama hiçbir düğme b.sor ile soru sormuyor" };
+  if (varMi("zaman") && !adimlar.some((x) => x.zaman)) {
+    const saat = kod.match(/saatler:\s*\[\s*["'](\d\d:\d\d)/)?.[1] || "09:00";
+    basilan.push({ hata: kusuru(await oynat(klasor, kasetKur([...adimlar, { zaman: saat }])), `${saat} olunca`) });
+  }
+  const kirik = basilan.find((x) => x.hata)?.hata;
   return kirik ? { hata: kirik } : { mesajlar: [...ilk.mesajlar, ...son.mesajlar] };
 }
 
@@ -131,19 +130,24 @@ export async function ozellikYaz({ dosyalar, istek, eski = "", sor, testler }) {
   const veri = await ornekVeri(dosyalar);
   for (let i = 0; i < DENEME_HAKKI; i++) {
     const once = denemeler.at(-1);
-    const { metin, hata, model } = await sor([
+    let { metin, hata, model } = await sor([
       { role: "system", content: YONERGE },
       { role: "user", content: [
         `OWNER'S WISH: ${istek}`,
         eski ? `Change this existing feature, keep everything else in it, keep komut and old records working. CURRENT FILE:\n${eskiKod}` : `Commands already used, choose another: ${olan.map((x) => x.komut).join(" ")}`,
         `SAMPLE DATA your DENEME steps run on (the record starts empty):\n${veri}`,
-        once ? `YOUR LAST ANSWER FAILED: ${once.neden}\nSend the whole corrected answer. It was:\n${once.yama.slice(0, 7000)}` : eski ? "" : `EXAMPLE FILE:\n${ORNEK}\nIts test was:\n${ORNEK_DENEMESI}`,
+        once?.kesik ? `YOUR LAST ANSWER WAS CUT OFF: it was too long. Write a much shorter file.` : once ? `YOUR LAST ANSWER FAILED: ${once.neden}\n${once.neden.startsWith("BEKLENEN") ? "If the code is right, send only the corrected DENEME and BEKLENEN lines without the file. If the code is wrong, send the whole corrected answer." : "Send the whole corrected answer."} It was:\n${once.yama.slice(0, 7000)}` : eski ? "" : `EXAMPLE FILE:\n${ORNEK}\nIts test was:\n${ORNEK_DENEMESI}`,
       ].filter(Boolean).join("\n\n") },
     ], { uzun: true });
     if (!metin) return { durum: "ertele", not: hata, denemeler };
-    const y = yanitOku(metin), komut = ozellikAlani(y.kod, "komut"), kimlik = komut.slice(1), dosya = `ozellik_${kimlik}.js`;
+    const y = yanitOku(metin), kesik = !y.kod && metin.includes("export default");
+    if (!y.kod && !kesik && y.adimlar.length && once?.kod) { // yalnız deneme satırlarını düzeltmiş
+      y.kod = once.kod;
+      metin = `${once.yama.split("DENEME")[0]}${metin}`;
+    }
+    const komut = ozellikAlani(y.kod, "komut"), kimlik = komut.slice(1), dosya = `ozellik_${kimlik}.js`;
     const sonuc = await (async () => {
-      if (!y.kod) return { hata: "Yanıtta KOD bloğu yok" };
+      if (!y.kod) return { hata: kesik ? "Yanıt yarıda kesildi: dosya çok uzun, daha kısa yaz" : "Yanıtta KOD bloğu yok" };
       if (!/^\/[a-z][a-z0-9_]{2,23}$/.test(komut) || !KENDI_DOSYA.test(dosya)) return { hata: 'export default içinde komut: "/kucuk_harf" satırı olmalı' };
       if (eski && komut !== eskiKomut) return { hata: `komut ${eskiKomut} olarak kalmalı` };
       if (dolu.has(kimlik)) return { hata: `${komut} komutu botta var, başka bir ad seç` };
@@ -164,7 +168,7 @@ export async function ozellikYaz({ dosyalar, istek, eski = "", sor, testler }) {
       });
     })();
     if (sonuc.yeni) return { durum: "onarildi", not: aciklama(metin), yeni: sonuc.yeni, ekran: komut, model, denemeler };
-    denemeler.push({ yama: metin, neden: sonuc.hata, model });
+    denemeler.push({ yama: metin, neden: sonuc.hata, model, kod: y.kod, kesik });
   }
   return { durum: "birakildi", not: "Üç kez yazdım, denemelerden geçen bir hâli çıkmadı. İsteği daha küçük ya da daha açık yazarsan yeniden denerim.", denemeler };
 }

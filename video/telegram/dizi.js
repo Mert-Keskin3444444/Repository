@@ -9,6 +9,7 @@
  * Konuşmalı dizinin (konusma.js) kaydında konusma, tur ve kişilerin sesleri (sesler) de durur.
  */
 import { diziKalibi, konusmali, konusurMu, okuruSabitle, sesDefteri, sesleriSabitle, sozMetni } from "./konusma.js";
+import { tarzAdaylari } from "./tarz.js";
 
 const KAYIT = "diziler"; // [{ id, ad, tarz, karakter, anlatici, okur, bolumler: [{ no, id, baslik, ozet, son, dunya, kisiler, esyalar, ts }] }]
 const EN_COK_DIZI = 40;
@@ -162,7 +163,7 @@ async function planla(o, { konu, d, onceki, no, ayar }) {
   const hafiza = konu || onceki || d.karakter ? null : await o.a.konuHafizasi(o.env);
   const konusur = konusmali(ayar);
   const olcu = o.a.konuTarifi(ayar);
-  const tarzlar = Object.entries(o.a.TARZLAR).filter(([k]) => k !== "fener" && (!konusur || konusurMu(ayar, k)));
+  const tarzlar = tarzAdaylari((k) => !konusur || konusurMu(ayar, k), o.a.TARZLAR, konu);
   const temiz = (x) => o.a.tekSatir(x).replace(/^["“”']+|["“”'.]+$/g, "");
   return o.a.groqJson(
     o.env,

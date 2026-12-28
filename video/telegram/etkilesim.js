@@ -6,6 +6,7 @@
  */
 import { bolumNotu, kisileriSabitle, tekler } from "./dizi.js";
 import { konusmali, konusurMu, okuruSabitle, sesDefteri, sesleriSabitle, sozMetni } from "./konusma.js";
+import { tarzAdaylari } from "./tarz.js";
 
 const KAYIT = "secimler"; // [{ id, seri, bolum, fikir, tarz, karakter, anlatici, okur, a, b, baslik, teklif }]
 // Son cümle, en yavaş anlatıcının (masal) son sahnede okuyabildiği uzunluğu aşmasın; taşınca son kare donuyor (ölçüldü, 24 Aralık).
@@ -138,7 +139,7 @@ export async function secimBaslat(o, konu = "", butce = 27000) {
   const bitis = Date.now() + butce;
   await de(o, `⏳ İki yola ayrılan bir hikâye kuruluyor...${konu ? `\n🎬 ${kisa(konu, 300)}` : ""}`);
   const [hafiza, ayar] = await Promise.all([o.a.konuHafizasi(o.env), o.a.sihirbazAyar(o.env)]);
-  const tarzlar = Object.entries(o.a.TARZLAR).filter(([k]) => k !== "fener" && (!konusmali(ayar) || konusurMu(ayar, k)));
+  const tarzlar = tarzAdaylari((k) => !konusmali(ayar) || konusurMu(ayar, k), o.a.TARZLAR, konu);
   const s = await sor(
     o,
     `${konu ? `Mert'in konusu (ayrıntılarına aynen uy): "${konu.slice(0, 1200)}"` : "Türk izleyiciyi ilk saniyede yakalayacak yepyeni bir hikâye bul."}\n` +

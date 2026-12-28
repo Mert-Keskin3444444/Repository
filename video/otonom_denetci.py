@@ -158,7 +158,7 @@ _RENKLI = re.compile(rf"(?:dark|light|bright|pale|deep|striped|checkered|plaid|t
 KIL, GIYSILI = "Does the {} have {}?", "Is the {} wearing {}?"
 KAYMA = ("Are the feet of the {} visible in this image?", "Is this image split into two or more separate pictures side by side?")
 ESIK = {"eylem": 0.45, "kisi": 0.60, "kol": 0.25, "goz": 0.50, "el": 0.5, "ayak": 0.5, "kayma": 0.50, "tur": 0.50, "tek": 0.60, "ikiz": 0.35, "sizma": 0.50, "nesne": 0.55, "cift": 0.20, "bos": 0.50, "ters": 0.50, "iki": 0.35,
-        "gorunum": 0.40, "yas": 0.60, "orta": 0.25, "bas": 0.80, "cins": 0.50, "cocuk": 0.50, "uzuv": 0.80, "pati": 0.50, "kimse": 0.70, "cikan": 0.50}
+        "gorunum": 0.40, "yas": 0.60, "orta": 0.25, "bas": 0.80, "cins": 0.50, "cocuk": 0.50, "uzuv": 0.80, "pati": 0.50, "kimse": 0.70, "cikan": 0.50, "ten": 0.52, "bozuk": 0.45}
 # Boşta duran ayakkabı ayak sayılır: "steps over a pair of old shoes", "muddy boots by the door". Giyilen ayakkabıda sayım yapılır.
 _AYAKKABI = r"(?:shoe|boot|sandal|slipper|sneaker|skate)s?"
 _BOS_AYAKKABI = re.compile(
@@ -1085,9 +1085,25 @@ def onarim_metni(bas: str, soru: tuple[str, str | int, bool], ikinci: str = "") 
     return f"{ne_olsun} {AYNI.format(ad + (f' and the same {k._ad(ikinci)}' if ikinci else ''))}"
 
 
+# Oyuncak gibi ten ve yamuk yüz (28 Aralık, 21 portre ve 45 sahne yüzü, elle bakıldı). Plastik ten: bilerek bozulan altısı 0,91-0,96, boyalı bebek gibi
+# çizilen balıkçı 0,56-0,63, doğallar en çok 0,38. Bozuk yüz: doğallar en çok 0,33, bozulanlar 0,48-0,69; yalnız sakin bakan portrede sorulur, dişini
+# sıkan astronotun düzgün yüzü 0,56 aldı. Yalnız burnu soran cümle eğri burunda da 0,21'i geçmedi, "real photograph" ise gerçek yüze 0,17 dedi.
+TEN = ("ten", "Does the skin of this person look like smooth plastic?", False)
+BOZUK = ("bozuk", "Is the face of this person distorted or deformed?", False)
+_YAPAY_TEN = re.compile(r"\b(?:android|robot|cyborg|mannequin|doll|puppet|marionette|toy|figurine|statue|hologram|mask)\w*|\b(?:porcelain|plastic|wax\w*|clay|metal\w*|chrome|"
+                        r"silicone|rubber\w*|marble|glass|wooden|painted)\s+(?:skin|face|cheeks|body)\b", re.I)
+_YARALI_YUZ = re.compile(r"\b(?:disfigur|deform|burn[ts]?\b|crooked|broken nose|swollen|bruis|stitch|zombie|undead|monst|mutant|alien|mask|clown|witch|crone)\w*", re.I)
+
+
+def yuz_kusur_sorulari(tarif: str) -> list[tuple[str, str, bool]]:
+    """Tarif plastik ten ya da bozuk yüz istiyorsa o soru sorulmaz."""
+    return ([] if _YAPAY_TEN.search(tarif) else [TEN]) + ([] if _YARALI_YUZ.search(tarif) else [BOZUK])
+
+
 def yuz_portre_sorulari(tarif: str) -> list[tuple[str, str | int, bool]]:
-    """Yakın yüz portresinin soruları: ana karenin sorularından yüzde görünenler (cins, yaş, göz, saç, sakal)."""
-    return [x for x in ana_sorulari(tarif) if x[0] in ("cins", "cocuk", "yas", "orta", "goz") or x[0] == "gorunum" and x[1].startswith("Does ")]
+    """Yakın yüz portresinin soruları: ana karenin sorularından yüzde görünenler (cins, yaş, göz, saç, sakal), ten ve yüzün düzgünlüğü."""
+    return ([x for x in ana_sorulari(tarif) if x[0] in ("cins", "cocuk", "yas", "orta", "goz") or x[0] == "gorunum" and x[1].startswith("Does ")]
+            + yuz_kusur_sorulari(tarif))
 
 
 # "Change only the face ... exactly the face shown" kimliği tuttururken ıslak saçı kurutup yüzü düzleştirdi; sahnenin olayını eklemek yüzü eski hâlinde bıraktı

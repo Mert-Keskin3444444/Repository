@@ -7,6 +7,7 @@ import { test } from "node:test";
 import { kafeste } from "../tools/onarim/kafes.mjs";
 import { kopyada, oynat } from "../tools/onarim/is.mjs";
 import { eriyenListe, fazlaIs, kapidanGecir, korunanYer, ozellikKusuru, tehlikeliDugme, yamaOku } from "../tools/onarim/kapi.mjs";
+import { denemeOku, istekYap } from "../tools/onarim/gelistir.mjs";
 import { ornekKaset } from "../tools/onarim/ornek.mjs";
 import { listeKur, ORNEK } from "../tools/onarim/ozellik_yaz.mjs";
 import { hataAra } from "../tools/onarim/tara.mjs";
@@ -274,4 +275,46 @@ test("boş vakitte arama: eski kayıtta kapanan ekran bulunur, sağlam ekranda h
   const b = await hataAra({ ...saglam, [DOSYA]: boz(saglam[DOSYA]) }, 0, [], ["/kuyruk"]);
   assert.match(b?.yer || "", /^\/kuyruk \(uret_kuyruk\.seslendirmeler yok\)/);
   assert.equal(await hataAra(saglam, 0, [], ["/kuyruk"]), null);
+});
+
+// Ölçümde gerçek modelin yazdığı biçimler: doğru yazılmış kod, adımları başka biçimde yazdığı için geri çevriliyordu.
+test("deneme adımları tek başlık altında, tek satırda ya da kod kutusunda da okunur", () => {
+  const beklenen = { adimlar: [{ dokun: "/liste ekle" }, { yaz: "süt \"al\"" }, { zaman: "09:00" }], beklenen: "Dün 1 video, süt" };
+  const A = '{"dokun":"/liste ekle"}', B = '{ "yaz": "süt \\"al\\"" }', C = '{"zaman":"09:00"}';
+  for (const yanit of [
+    `DENEME: ${A}\nDENEME: ${B}\nDENEME: ${C}\nBEKLENEN: Dün 1 video, süt`,
+    `DENEME:\n${A}\n${B}\n${C}\n\nBEKLENEN: "Dün 1 video, süt"  `,
+    `**DENEME:** ${A} ${B} ${C}\n**BEKLENEN:** Dün 1 video, süt`,
+    `DENEME:  \r\n\`\`\`json\r\n${A}\r\n${B}\r\n${C}\r\n\`\`\`\r\nBEKLENEN:  \r\n\`\`\`\r\nDün 1 video, süt\r\n\`\`\``,
+  ]) assert.deepEqual(denemeOku(yanit), beklenen, yanit);
+  assert.deepEqual(denemeOku("DENEME: {\"baska\":\"x\"}"), { adimlar: [], beklenen: "" });
+});
+
+test("yeni istek benzer özelliğin içine yazılmaz; denenmeyen işlev denenir; yalnız deneme satırı düzeltilebilir", async () => {
+  const dosyalar = { ...saglam, "ozellik_hatirlatici.js": ORNEK, "ozellik_liste.js": listeKur(["hatirlatici"]) };
+  const kod = (govde) => `NEDEN: Her sabah sayar.\nKOD:\n\`\`\`js\nexport default {\n  komut: "/sabah_sayimi", ad: "🌅 Sabah Sayımı", aciklama: "Her sabah sayar", saatler: ["09:00"],\n  async ekran(b) { await b.goster(["Kuyrukta " + (await b.kuyruk()).length + " video"]); },\n  async zaman(b) { ${govde} },\n};\n\`\`\`\n`;
+  const DENEME = 'DENEME:\n{"dokun":"/sabah_sayimi"}\n', SAGLAM = "await b.bildir([\"Günaydın\"]);";
+  const yanitlar = ["DEGISTIR: hatirlatici", "AYRI", "export default {\n  komut: \"/sabah", `${kod("b.yok.yok;")}${DENEME}BEKLENEN: Kuyrukta`, `${kod(SAGLAM)}${DENEME}BEKLENEN: Kuyrukta 99 video`], sorulan = [];
+  const sor = async (m, ek) => (sorulan.push([m[1].content, ek]), { metin: yanitlar.shift() });
+  const s = await istekYap({ dosyalar, istek: "her sabah kuyruktaki videoları say", sor, testler: async () => "" });
+  assert.deepEqual([sorulan[1][1], s.durum], [{ yargic: true }, "birakildi"]);
+  assert.match(sorulan[2][0], /EXAMPLE FILE/);
+  assert.match(sorulan[3][0], /CUT OFF/);
+  assert.match(sorulan[4][0], /09:00 olunca hata verdi: TypeError/);
+  assert.match(s.denemeler[2].neden, /^BEKLENEN[\s\S]*Kuyrukta 3 video/);
+
+  yanitlar.push("YENI", `${kod(SAGLAM)}${DENEME}BEKLENEN: Kuyrukta 99 video`, `${DENEME}BEKLENEN: Kuyrukta 3 video`, "EVET");
+  const y = await istekYap({ dosyalar, istek: "her sabah kuyruktaki videoları say", sor, testler: async () => "" });
+  assert.deepEqual([y.durum, y.not, Object.keys(y.yeni).sort()], ["onarildi", "Her sabah sayar.", ["ozellik_liste.js", "ozellik_sabah_sayimi.js"]]);
+});
+
+test("model hakkını düşünürken bitirip yazmazsa bir kez daha, az düşünerek sorulur", async () => {
+  process.env.ARA_MS = "0";
+  const { yapayZeka } = await import("../tools/onarim/ortak.mjs"), eski = globalThis.fetch, giden = [];
+  globalThis.fetch = async (_, ek) => (giden.push(JSON.parse(ek.body)), Response.json(giden.length === 1 ? { hata: "boş yanıt", bos: true } : { metin: "yama" }));
+  try {
+    assert.deepEqual([await yapayZeka([], { uzun: true }), giden], [{ metin: "yama" }, [{ mesajlar: [], uzun: true }, { mesajlar: [], uzun: true, az: true }]]);
+  } finally {
+    globalThis.fetch = eski;
+  }
 });
