@@ -184,6 +184,9 @@ test("onarıcının uçları: durum, kaset ve sonuç", async () => {
   assert.equal(b.son().reply_markup.inline_keyboard[0][0].callback_data, `/onarim geri ${imza}`);
   await b.dokun(`/onarim geri ${imza}`);
   assert.equal((await (await b.uc("durum")).json()).geri, imza);
+  await b.uc("sonuc", { imza: "s1", durum: "uyandi", yeni: { ad: "surum", yer: "Son sürüm açılmıyordu, çalışan önceki sürüme dönüldü." } });
+  assert.match(b.son().text, /uyandırıldım[\s\S]*önceki sürüme dönüldü\. Bu arada/);
+  assert.equal((await (await b.uc("durum")).json()).geri, imza, "Mert'in geri al isteği uyandırmada kaybolmaz");
   await b.uc("sonuc", { imza, durum: "geri_alindi" });
   assert.equal((await (await b.uc("durum")).json()).geri, null);
   assert.match(b.son().text, /geri alındı/);

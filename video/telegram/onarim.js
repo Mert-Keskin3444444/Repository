@@ -200,6 +200,7 @@ const SONUC_YAZISI = {
       ? `⚠️ <b>İstediğin değişikliği yapamadım</b>\n${e(k.yer)}\n\n${e(k.not || "")}\nBot eski hâliyle çalışıyor.`
       : `⚠️ <b>Bir hatamı onaramadım</b>\nYer: ${e(k.yer)}. ${e(k.not || "")}\nBotun geri kalanı çalışıyor, kod değişmedi. Hata defterde duruyor.`,
   geri_alindi: (k) => `↩️ <b>Değişiklik geri alındı</b>\n${e(k.yer)} önceki hâline döndü.`,
+  uyandi: (k) => `✅ <b>Kapanmıştım, uyandırıldım</b>\n${e(k.yer)} Bu arada yazdıkların şimdi işleniyor.`,
 };
 /** Onarıcının sonucu deftere işlenir; Mert'e yalnız iş bitince yazılır. */
 async function sonucUcu(env, { imza, durum, not = "", commit = "", yeni, fark, ekran, sonra, dolu }, tgCall) {
@@ -277,7 +278,7 @@ export async function onarimIstegi(request, env, { guncellemeIsle, tgCall, zaman
 
 // ───────── Telegram ekranı ─────────
 export const GELISTIR_ISTEMI = "🧬 Bota ne eklensin ya da botta ne değişsin?";
-const DURUMLAR = { yeni: "⏳ sırada", deneniyor: "🔧 üzerinde çalışılıyor", onarildi: "✅ yayında", birakildi: "⚠️ yapamadım", yetmedi: "⚠️ onarım yetmedi", geri_alindi: "↩️ geri alındı" };
+const DURUMLAR = { yeni: "⏳ sırada", deneniyor: "🔧 üzerinde çalışılıyor", onarildi: "✅ yayında", birakildi: "⚠️ yapamadım", yetmedi: "⚠️ onarım yetmedi", geri_alindi: "↩️ geri alındı", uyandi: "✅ uyandırıldı" };
 const SINIRLAR = [
   "<b>Yanlış gösteren ekran görürsen</b> o mesaja yanıt ver ve yaz: <code>hata var: süre yanlış</code>. Nedenini bulup düzeltirim, önceki ve yeni hâlini yazarım.",
   "<b>Yapabildiğim:</b> kodumdaki hataları onarmak, ekranlarımı değiştirmek, kendime yeni özellik yazmak: kendi ekranı, kaydı ve saati olan küçük araçlar. Büyük isteği parçalara bölerim. Pod açılmaz, para harcanmaz.",
