@@ -7,12 +7,15 @@
 import { ANA, ciz, dugme, e, hataYazisi, kanalOku, kisa } from "./panel.js";
 import { GROQ } from "./model.js";
 import { podListesi } from "./runpod.js";
+import { ekKanal } from "./sosyal.js";
 
 const KAYIT = "anahtarlar";
 const ESKI_ANAHTAR_MS = 12 * 3600000; // açık podun taşıdığı eski RunPod anahtarı bu kadar daha geçer
 const BELLEK_MS = 60000;
 const IZIN_SN = 3600;
 const YT_IZNI = "https://www.googleapis.com/auth/youtube.force-ssl"; // yükleme, kapak, altyazı, yorum ve sayılar: hepsi bu tek izinle olur
+const RAPOR_IZNI = "https://www.googleapis.com/auth/yt-analytics.readonly"; // izlenme süresi raporu (video koçu)
+const IZINLER = [YT_IZNI, "https://www.googleapis.com/auth/youtube.readonly", RAPOR_IZNI].join(" ");
 const YT_JETON = "https://oauth2.googleapis.com/token";
 // Google izni yalnız istemcide kayıtlı adrese yollar. İlki "Masaüstü uygulaması" istemcisinde kayıtsız da geçer, ikincisi web istemcisinde.
 const GERI = ["http://127.0.0.1:8765/", "https://developers.google.com/oauthplayground"];
@@ -151,7 +154,7 @@ export async function ytOturum(env) {
 
 const izinAdresi = (env, { geri, durum, soru }) =>
   `https://accounts.google.com/o/oauth2/v2/auth?${new URLSearchParams({
-    client_id: env.YOUTUBE_CLIENT_ID, redirect_uri: geri, response_type: "code", scope: YT_IZNI, access_type: "offline", prompt: "consent", state: durum, code_challenge: soru, code_challenge_method: "S256",
+    client_id: env.YOUTUBE_CLIENT_ID, redirect_uri: geri, response_type: "code", scope: IZINLER, access_type: "offline", prompt: "consent", state: durum, code_challenge: soru, code_challenge_method: "S256",
   })}`;
 
 /** Google'ın bu istemci için kabul ettiği dönüş adresi. Kabul etmediğinde giriş yerine hata sayfasına yollar. */
@@ -163,23 +166,26 @@ async function geriSec(env, istek) {
   return null;
 }
 
-async function youtubeBagla(o) {
+const EK = ".ek"; // dönüş adresindeki "state"in sonunda: kaydın süresi dolsa da hangi akış olduğu bilinir
+
+/** ek: asıl kanalın yerine geçmez, sosyal medya hesaplarına eklenir (sosyal.js ekKanal). */
+export async function youtubeBagla(o, ek = false) {
   const { env } = o;
   if (!env.YOUTUBE_CLIENT_ID || !env.YOUTUBE_CLIENT_SECRET) return ciz(o, ["⚠️ Botun Google uygulaması tanımlı değil (YOUTUBE_CLIENT_ID ve YOUTUBE_CLIENT_SECRET). Kurulumu: video/yayin/KURULUM.md"], [[ANA]]);
   const sir = b64url(crypto.getRandomValues(new Uint8Array(48)));
-  const istek = { sir, soru: b64url(await ozet(sir)), durum: b64url(crypto.getRandomValues(new Uint8Array(16))) };
+  const istek = { sir, soru: b64url(await ozet(sir)), durum: b64url(crypto.getRandomValues(new Uint8Array(16))) + (ek ? EK : "") };
   istek.geri = await geriSec(env, istek);
   if (!istek.geri) {
-    return ciz(o, ["⚠️ <b>GOOGLE DÖNÜŞ ADRESİNİ KABUL ETMİYOR</b>", "", "Google Cloud'da botun istemcisini aç, \"Yetkilendirilmiş yönlendirme URI'leri\"ne şunu ekle, kaydet ve yeniden dene:", `<code>${GERI[1]}</code>`], [[{ text: "🔧 Google Cloud", url: "https://console.cloud.google.com/auth/clients" }], [dugme("🔄 Yeniden Dene", "/youtube_bagla"), ANA]]);
+    return ciz(o, ["⚠️ <b>GOOGLE DÖNÜŞ ADRESİNİ KABUL ETMİYOR</b>", "", "Google Cloud'da botun istemcisini aç, \"Yetkilendirilmiş yönlendirme URI'leri\"ne şunu ekle, kaydet ve yeniden dene:", `<code>${GERI[1]}</code>`], [[{ text: "🔧 Google Cloud", url: "https://console.cloud.google.com/auth/clients" }], [dugme("🔄 Yeniden Dene", ek ? "/sosyal bagla youtube" : "/youtube_bagla"), ANA]]);
   }
   await env.CHAT_MEMORY.put("yt_izin", JSON.stringify(istek), { expirationTtl: IZIN_SN });
   await ciz(
     o,
     [
-      "🔑 <b>YOUTUBE'U BAĞLA</b>",
+      ek ? "▶️ <b>BAŞKA YOUTUBE KANALI EKLE</b>" : "🔑 <b>YOUTUBE'U BAĞLA</b>",
       "",
-      "1. Aşağıdaki düğmeye bas, kanalının Google hesabını seç ve izin ver. Sayfa Telegram'ın içinde açılıp hata verirse menüsünden \"Tarayıcıda aç\" de.",
-      "2. \"Google bu uygulamayı doğrulamadı\" yazarsa \"Gelişmiş\"e, sonra \"git\" yazan bağlantıya bas. Uygulama senin.",
+      `1. Aşağıdaki düğmeye bas, ${ek ? "ekleyeceğin kanalın" : "kanalının"} Google hesabını seç ve izin ver. Sayfa Telegram'ın içinde açılıp hata verirse menüsünden "Tarayıcıda aç" de.`,
+      "2. \"Google bu uygulamayı doğrulamadı\" yazarsa \"Gelişmiş\"e, sonra \"git\" yazan bağlantıya bas. Uygulama senin. Kutular çıkarsa hepsini işaretle.",
       istek.geri === GERI[0]
         ? "3. Sonunda <b>açılmayan bir sayfa</b> gelir, bu doğru. Adres çubuğundaki adresin tamamını (127.0.0.1 ile başlar) kopyala ve buraya gönder."
         : "3. Sonunda Google'ın bir sayfası açılır, orada hiçbir düğmeye basma. Adres çubuğundaki adresin tamamını kopyala ve buraya gönder.",
@@ -192,24 +198,27 @@ async function youtubeBagla(o) {
 
 async function izinGeldi(o, metin) {
   const { env } = o;
-  const olmadi = (neden) => ciz(o, ["⚠️ <b>YOUTUBE BAĞLANMADI</b>", neden], [[dugme("🔄 Baştan Başla", "/youtube_bagla"), ANA]]);
   const q = new URL(metin.match(/https?:\/\/\S+/)[0]).searchParams;
+  const ek = String(q.get("state")).endsWith(EK);
+  const olmadi = (neden) => ciz(o, ["⚠️ <b>YOUTUBE BAĞLANMADI</b>", neden], [[dugme("🔄 Baştan Başla", ek ? "/sosyal bagla youtube" : "/youtube_bagla"), ANA]]);
   const istek = await env.CHAT_MEMORY.get("yt_izin", { type: "json" });
   if (!istek || istek.durum !== q.get("state")) return olmadi("Bu adres eski bir denemeden kalmış ya da süresi dolmuş.");
   if (!q.get("code")) return olmadi("Google'da izin verilmemiş.");
   await env.CHAT_MEMORY.delete("yt_izin"); // kod tek kullanımlıktır
   const d = await jetonIste(env, { code: q.get("code"), code_verifier: istek.sir, redirect_uri: istek.geri, grant_type: "authorization_code" }).catch((h) => ({ error: hataYazisi(h) }));
   if (!d.refresh_token || !d.access_token) return olmadi(`Google izni tamamlamadı (${e(kisa(d.error || "yanıt eksik", 80))}).`);
-  if (d.scope && !d.scope.includes(YT_IZNI)) return olmadi("İzin sayfasındaki YouTube kutusu işaretlenmemiş. Baştan başla ve kutuyu işaretle.");
+  if (d.scope && !d.scope.includes(YT_IZNI)) return olmadi("İzin sayfasındaki YouTube kutusu işaretlenmemiş. Baştan başla ve kutuların hepsini işaretle.");
   const kanal = await kanalOku(o, d.access_token);
   if (!kanal) return olmadi("Bu Google hesabında YouTube kanalı görünmüyor. Baştan başla ve kanalının hesabını seç.");
-  await sakla(env, "YOUTUBE_REFRESH_TOKEN", d.refresh_token);
   const gun = d.refresh_token_expires_in && Math.round(d.refresh_token_expires_in / 86400);
+  if (ek) return ekKanal(o, { jeton: d.refresh_token, kanal, omur: gun });
+  await sakla(env, "YOUTUBE_REFRESH_TOKEN", d.refresh_token);
   await ciz(
     o,
     [
       "✅ <b>YOUTUBE BAĞLANDI</b>",
       `📺 Kanal: <b>${e(kisa(kanal.ad, 60))}</b>. Videolar bundan sonra bu kanala yüklenir.`,
+      d.scope && !d.scope.includes(RAPOR_IZNI) ? "ℹ️ İzlenme raporu iznini vermedin: videolar yine yüklenir, yalnız izlenme süresi okunamaz." : null,
       ...(gun ? ["", `⏳ Google bu izni ${gun} gün sonra kapatır, çünkü uygulaman deneme modunda. Kalıcı olması için Google Cloud'da "Uygulamayı yayınla"ya bas, sonra bir kez daha bağla.`] : []),
     ],
     [gun ? [{ text: "📢 Uygulamayı Yayınla", url: YAYINLA }] : null, [dugme("🔁 Başka Kanal Bağla", "+/youtube_bagla"), dugme("🎥 Son Üretimler", "+/gecmis")], [ANA]]
@@ -222,8 +231,8 @@ const izinMi = (metin) => /^https?:\/\/\S*[?&]state=\S+$/.test(metin) && /[?&](?
 
 /** Bota yapıştırılan anahtar ya da Google'ın izin adresi mi? */
 export const anahtarMi = (metin) => Boolean(anahtarOku(metin)) || izinMi(metin);
-/** Yazara (Durable Object kaydına) verilmeyecek mesaj: anahtarın kendisi ya da "🔑" ile başlayan bir isteme yanıt. */
-export const gizliMi = (metin, istem) => anahtarMi(metin) || String(istem || "").startsWith("🔑");
+/** Yazara (Durable Object kaydına) verilmeyecek mesaj: anahtarın kendisi (buf_: Buffer) ya da "🔑" ile başlayan bir isteme yanıt. */
+export const gizliMi = (metin, istem) => anahtarMi(metin) || /^\s*buf_/.test(metin) || String(istem || "").startsWith("🔑");
 
 export async function anahtarYaniti(o, metin, mesajNo) {
   const { env } = o;

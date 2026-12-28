@@ -31,6 +31,7 @@ import { anahtarKomutu, anahtarliEnv, anahtarMi, anahtarYaniti, gizliMi, podMu, 
 import { menuKomutu } from "./menu.js";
 import { nobetTut, onKontrol } from "./nobetci.js";
 import { bostaKalaniKapat, bostaSn, kapanmaKomutu, kapanmaYaniti, sureOku } from "./kapanma.js";
+import { sosyalKomutu, sosyalYaniti, sosyalZamanlayici } from "./sosyal.js";
 import { ornekHikaye } from "./ornek.js";
 import { kocDurumu, kocSatiri, kocYenile } from "./koc.js";
 import { ayniSoz, benzeyen, SOZ_HAFIZASI, tekrarUyarisi } from "./tekrar.js";
@@ -3005,6 +3006,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
   if (await gorunumKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await takvimKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await onizlemeKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
+  if (await sosyalKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await onarimKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await yarimKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
 
@@ -4228,6 +4230,7 @@ function detectNaturalIntent(text) {
     || (sure !== null && /^((pod|gpu|vds)\w* )?([iu]n? )?((bosta|bos|is\w* bit(ince|tikten sonra)) .*\b(bekle|kapan|kapat|kals|dur)\w*$|oto(matik)? kapa(n|t)ma)/.test(t));
   if (kapanma && !/\b(video|uret|konu|senaryo|kuyru|yayin)/.test(t)) return `/kapanma ${sure === null ? "" : `${sure} sn`}`.trim();
   if (/^youtube(u|yu| u| yu)? (yeniden |tekrar )?bagla$/.test(t)) return "/youtube_bagla";
+  if (/^(sosyal( medya)?|(sosyal medya|tiktok|instagram)( hesab\w*)? (bagla|ekle)|hesap (bagla|ekle)|(bagli )?hesaplar(im)?)$/.test(t)) return "/sosyal";
   if (t === "kuyruk") return "/uret_liste";
   if (/^(biz |en son )?ner(e)?de (kal(dik|din|mistik|mistin)|biraktik)$/.test(t)) return "/nerede";
   if (/^(rastgele|rasgele)( bir)?( (video|konu))?( (sec|uret|yap|olustur))?$/.test(t)) return "/uret_rastgele";
@@ -4725,6 +4728,7 @@ async function guncellemeIsle(hamEnv, update) {
   const yanitVeyaKomut = async (metin) => {
     const istem = msg?.reply_to_message?.text;
     if (anahtarMi(metin)) return anahtarYaniti(panelOrtami(env, chatId), metin, msg.message_id);
+    if (await sosyalYaniti(panelOrtami(env, chatId), istem, metin, msg?.message_id)) return;
     if (await duzenlemeYaniti(panelOrtami(env, chatId), istem, metin)) return;
     if (await diziYaniti(panelOrtami(env, chatId), istem, metin)) return;
     if (await kapanmaYaniti(panelOrtami(env, chatId), istem, metin)) return;
@@ -4998,6 +5002,7 @@ export default {
     await filmZamanlayici(panelOrtami(env, env.TELEGRAM_USER_ID)).catch(yakala);
     await kapakZamanlayici(panelOrtami(env, env.TELEGRAM_USER_ID)).catch(yakala);
     await secimZamanlayici(panelOrtami(env, env.TELEGRAM_USER_ID)).catch(yakala);
+    await sosyalZamanlayici(panelOrtami(env, env.TELEGRAM_USER_ID)).catch(yakala);
     if (!(await yazaraVer(env, "bekleyen", { bekleyen: true }))) await asistanZamanlayici(panelOrtami(env, env.TELEGRAM_USER_ID)).catch(yakala);
     await kanalDersiYenile(env).catch(yakala);
     await nobetTut(panelOrtami(env, env.TELEGRAM_USER_ID)).catch(yakala);

@@ -59,6 +59,7 @@ function kur({ kv = {}, pods = [], bakiye = 10, groq, runpodYok = false, ytYok =
       get: async (k, o) => { const v = store.get(k) ?? null; return v && (o?.type || o) === "json" ? JSON.parse(v) : v; },
       put: async (k, v) => { kayit.yazma++; store.set(k, v); },
       delete: async (k) => void store.delete(k),
+      list: async () => ({ keys: [], list_complete: true }),
     },
   };
   globalThis.fetch = async (url, init = {}) => {
@@ -119,7 +120,7 @@ const HER_SEY = () => ({
 // Menü sade kalsın derken hiçbir özellik kaybolmasın: hepsine ana ekrandan düğmeyle ulaşılır.
 const OZELLIKLER = [
   "/uret_rastgele", "/uret_konu", "/uret_sihirbaz", "/video_ayar", "/altyazi", "/trend", "/dizi", "/konusma", "/secim", "/oylar", "/film", "/otofabrika", "/kuyruk", "/gecmis", "/videolar", "/yorumlar", "/istatistik", "/yayin_mod",
-  "/podlar", "/video_durum", "/link", "/bakiye", "/depolama", "/gpulist", "/uyari", "/rapor_ayar", "/kapanma", "/kapanma yaz", "/anahtarlar", "/anahtarlar groq", "/youtube_bagla", "/repo", "/arge", "/yardim", "/onarim", "/gelistir", "/nerede", "+/site",
+  "/podlar", "/video_durum", "/link", "/bakiye", "/depolama", "/gpulist", "/uyari", "/rapor_ayar", "/kapanma", "/kapanma yaz", "/anahtarlar", "/anahtarlar groq", "/youtube_bagla", "/sosyal", "/sosyal bagla tiktok", "/repo", "/arge", "/yardim", "/onarim", "/gelistir", "/nerede", "+/site",
 ];
 
 test("menüler sade: ana ekranda ve her menüde en çok sekiz seçenek var", async () => {
