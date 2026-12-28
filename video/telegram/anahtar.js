@@ -8,6 +8,7 @@ import { ANA, ciz, dugme, e, hataYazisi, kanalOku, kisa } from "./panel.js";
 import { GROQ } from "./model.js";
 import { podListesi } from "./runpod.js";
 import { ekKanal } from "./sosyal.js";
+import { anaKanalYaz } from "./sosyal_platform.js";
 
 const KAYIT = "anahtarlar";
 const ESKI_ANAHTAR_MS = 12 * 3600000; // açık podun taşıdığı eski RunPod anahtarı bu kadar daha geçer
@@ -213,6 +214,7 @@ async function izinGeldi(o, metin) {
   const gun = d.refresh_token_expires_in && Math.round(d.refresh_token_expires_in / 86400);
   if (ek) return ekKanal(o, { jeton: d.refresh_token, kanal, omur: gun });
   await sakla(env, "YOUTUBE_REFRESH_TOKEN", d.refresh_token);
+  await anaKanalYaz(env, kanal);
   await ciz(
     o,
     [

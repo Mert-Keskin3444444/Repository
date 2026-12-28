@@ -44,7 +44,7 @@ export async function bufferHesaplari(anahtar) {
   const { account } = await sorgu(anahtar, "query { account { id organizations { id } } }");
   const kanallar = [];
   for (const { id } of account.organizations) {
-    const { channels } = await sorgu(anahtar, "query($org: OrganizationId!) { channels(input: { organizationId: $org }) { id name displayName service type serviceId isDisconnected isLocked } }", { org: id });
+    const { channels } = await sorgu(anahtar, "query($org: OrganizationId!) { channels(input: { organizationId: $org }) { id name displayName service type serviceId externalLink isDisconnected isLocked } }", { org: id });
     kanallar.push(...channels.map((k) => ({ ...k, org: id })));
   }
   return { sahip: account.id, kanallar };

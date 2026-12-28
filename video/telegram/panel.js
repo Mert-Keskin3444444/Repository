@@ -19,7 +19,7 @@ import { yedekZamanlayici } from "./yedek.js";
 import { GROQ, modelDurumu } from "./model.js";
 import { bostaSn, sureAdi } from "./kapanma.js";
 
-const SURUM = "9"; // komut listesi veya alt klavye değişince artır: Telegram'a yeniden kaydedilir
+const SURUM = "10"; // komut listesi veya alt klavye değişince artır: Telegram'a yeniden kaydedilir
 export const A40_SAAT = 0.59;
 const GECMIS_SINIRI = 200;
 const YEDEK_SURESI = 30 * 86400;
@@ -33,6 +33,7 @@ const KOMUTLAR = [
   ["kuyruk", "📋 Üretim kuyruğu"],
   ["otopilot", "✈️ Her gün kendiliğinden üretim"],
   ["yayin", "📺 Yayın, takvim ve videolar"],
+  ["hesaplar", "👥 Bağlı hesaplar: YouTube, TikTok, Instagram"],
   ["bakiye", "💰 Bakiye ve podlar"],
   ["kapanma", "⏱ Pod kapanma süresi"],
   ["ayarlar", "⚙️ Ayarlar"],
@@ -878,7 +879,7 @@ const yardimEkrani = (o) =>
       "/videolar yönet • /onaylar yayın bekleyenler",
       "/yorumlar AI yanıt • /ceviri 8 dil • /yayin_mod",
       "/takvim biten videolar her gün seçtiğin saatte çıksın",
-      "/sosyal TikTok, Instagram ve başka YouTube kanalına da yükle",
+      "/hesaplar bağlı hesapların: TikTok, Instagram ve başka YouTube kanalı bağla",
       "",
       "<b>💰 Para ve podlar</b>",
       "/bakiye • /gpulist • /depolama",

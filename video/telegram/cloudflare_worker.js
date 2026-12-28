@@ -4366,7 +4366,7 @@ function detectNaturalIntent(text) {
     || (sure !== null && /^((pod|gpu|vds)\w* )?([iu]n? )?((bosta|bos|is\w* bit(ince|tikten sonra)) .*\b(bekle|kapan|kapat|kals|dur)\w*$|oto(matik)? kapa(n|t)ma)/.test(t));
   if (kapanma && !/\b(video|uret|konu|senaryo|kuyru|yayin)/.test(t)) return `/kapanma ${sure === null ? "" : `${sure} sn`}`.trim();
   if (/^youtube(u|yu| u| yu)? (yeniden |tekrar )?bagla$/.test(t)) return "/youtube_bagla";
-  if (/^(sosyal( medya)?|(sosyal medya|tiktok|instagram)( hesab\w*)? (bagla|ekle)|hesap (bagla|ekle)|(bagli )?hesaplar(im)?)$/.test(t)) return "/sosyal";
+  if (/^(sosyal( medya)?|(sosyal medya|tiktok|instagram)( hesab\w*)? (bagla|ekle)|hesap (bagla|ekle)|(bagli )?(olan )?(sosyal medya )?hesaplar(im)?[ia]?( (goster|gor|bak|listele|neler)\w*)?|hangi (sosyal medya )?hesaplar(im)? bagli|hesaplar(im)? bagli mi)$/.test(t)) return "/sosyal";
   if (t === "kuyruk") return "/uret_liste";
   if (/^(biz |en son )?ner(e)?de (kal(dik|din|mistik|mistin)|biraktik)$/.test(t)) return "/nerede";
   if (/^(rastgele|rasgele)( bir)?( (video|konu))?( (sec|uret|yap|olustur))?$/.test(t)) return "/uret_rastgele";
