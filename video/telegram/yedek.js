@@ -27,7 +27,7 @@ const BIRIKENLER = {
   "Kanal ve harcama ölçümleri": ["kanal_gunluk", "video_olcum", "pod_harcama", "hedef"],
 };
 /** Bugünküler kalır, yedekte olup burada olmayanlar eklenir. Vakti geçmiş yayın eklenmez: zamanlayıcı onu hemen herkese açardı. */
-const LISTELER = { yayin_plani: ["Yayın sırası", 200], uret_kuyruk: ["Kuyruk", 30], uretim_gecmis: ["Üretim geçmişi", 200], diziler: ["Diziler", 30], fikirler: ["Fikir defteri", 50], secimler: ["Etkileşimli diziler", 30], kahramanlar: ["Fotoğraftan kahramanlar", 20] };
+const LISTELER = { yayin_plani: ["Yayın sırası", 200], uret_kuyruk: ["Kuyruk", 30], uretim_gecmis: ["Üretim geçmişi", 200], diziler: ["Diziler", 30], fikirler: ["Fikir defteri", 50], secimler: ["Etkileşimli diziler", 30], kahramanlar: ["Fotoğraftan kahramanlar", 20], urunler: ["Ürünler", 20] };
 
 const coz = (x) => { try { return JSON.parse(x); } catch { return null; } };
 const liste = (x) => (Array.isArray(x) ? x : []);

@@ -12,6 +12,8 @@ import { acikSecimler, kazanan, oySay, secimBaslat } from "./etkilesim.js";
 import { ISTEM as FIKIR_ISTEMI, fikirYaniti } from "./fikir.js";
 import { bolumler as filmBolumleri, yenisiVar } from "./film.js";
 import { KONU_ISTEMI, fotoYaniti } from "./foto.js";
+import { tanitimYaniti } from "./tanitim.js";
+import { vitrinYaniti } from "./vitrin.js";
 import { imzaYaniti } from "./gorunum.js";
 import { otopilotYaniti } from "./otopilot.js";
 import { TAKVIM_SAATLERI, takvimSaatleri } from "./takvim.js";
@@ -47,15 +49,17 @@ const ARAC = [
   "/fikir", "/fikir (yaz|geri)", "/fikir oto (ac|kapat)", "/fikir s \\d{1,2}", "/fikir (ac|uret|bas|sil|bir) [a-z\\d]{6,12}",
   "/gunler", "/gunler (ac|kapat)", "/gunler fikir [\\w-]{1,24}",
   "/foto", "/foto video", `/foto (ac|ad|konu|sil|yap|al) ${KIMLIK}`, `/foto sil ${KIMLIK} evet`, `/foto yap ${KIMLIK} [a-z]{1,20}`,
+  "/tanitim", `/tanitim (ac|yap|bilgi|sil) ${KIMLIK}`, `/tanitim sil ${KIMLIK} evet`, `/tanitim reklam ${KIMLIK} (evet|hayir)`,
   "/sesim", "/sesim kapat", "/sesim (ses|ac) [a-z\\d]{1,12}", "/imza", "/imza (yaz|yok|varsayilan)", "/takvim", "/takvim ac",
   "/sosyal", "/sosyal (yenile|videolar|sonuc)", `/sosyal hesap ${KIMLIK}`, `/sosyal (ac|plan) ${KIMLIK} [01]`, `/sosyal dil ${KIMLIK} (en|tr)`, `/sosyal gun ${KIMLIK} [0-6]`,
   `/sosyal saat ${KIMLIK} \\d{1,2}`,
   "/ceviri", "/ceviri son", `/ceviri ${VIDEO}`, "/ceviri oto (ac|kapat)", "/listeler", "/listeler (ac|kapat)",
+  "/vitrin", "/vitrin (oner|elle|geri)", "/vitrin yaz [a-z\\d]{6,12}",
   "/rehber", "/basliklar", `/basliklar (yaz|geri) ${VIDEO}`, `/basliklar sec ${VIDEO} [a-z\\d]{6,12}\\.[0-2]`,
   "/karne", "/karne (30|uygula|geri)", "/karne (haber|ogren) (ac|kapat)", "/kazanc", "/kazanc yenile", "/inceleme", "/inceleme (ogren|haber|sifirla)",
   "/yorumlar", "/yorum", "/yorum haber (ac|kapat)", `/yorum (ac|baska|fikir|gec|yaz) ${YORUM}`, `/yorum gonder ${YORUM} [\\w-]{1,20}`, "/yorum hepsi [\\w-]{1,20}",
 ].map((k) => new RegExp(`^${k}$`));
-const TELEGRAMDA = /^\/(?:youtube_bagla|foto ekle|sesim (?:kaydet|sil|dinle|dene|ornek|ad)|sosyal (?:bagla|anahtar|kaldir|video)(?: |$))/;
+const TELEGRAMDA = /^\/(?:youtube_bagla|(?:foto|tanitim) ekle|sesim (?:kaydet|sil|dinle|dene|ornek|ad)|sosyal (?:bagla|anahtar|kaldir|video)(?: |$))/;
 const siteden = (metin) => [...IZINLI, ...ARAC].some((k) => k.test(metin));
 
 const yanit = (veri, status = 200) => Response.json(veri, { status, headers: { "Cache-Control": "no-store" } });
@@ -278,7 +282,7 @@ async function komutYazdir(o, metin) {
   const id = ek.find((x) => x !== "yap" && x !== "uret");
   const yeniden = ad === "/uret_yenile";
   const is = yeniden && (await o.a.kuyrukOku(o.env)).find((k) => String(k.id) === id);
-  const adi = yeniden ? is?.baslik || "Yeniden yazılan senaryo" : { "/foto": "Kahramanının filmi", "/fikir": "Defterindeki fikir" }[ad] || "Hikâyenin devamı";
+  const adi = yeniden ? is?.baslik || "Yeniden yazılan senaryo" : { "/foto": "Kahramanının filmi", "/tanitim": "Ürününün tanıtımı", "/fikir": "Defterindeki fikir" }[ad] || "Hikâyenin devamı";
   return yazdir(o, { uc: "komut", metin, anahtar: `is:${id}`, is: yeniden ? id : "", ad: adi }, () => komutYaz(o, { metin }));
 }
 
@@ -344,7 +348,7 @@ async function istemYaniti(o, istem, yazi) {
 }
 async function yanitla(o, istem, yazi) {
   const yeni = { ...o, messageId: null };
-  for (const f of [otopilotYaniti, imzaYaniti, fotoYaniti, yorumYaniti]) if (await f(yeni, istem, yazi)) return true;
+  for (const f of [otopilotYaniti, imzaYaniti, fotoYaniti, tanitimYaniti, vitrinYaniti, yorumYaniti]) if (await f(yeni, istem, yazi)) return true;
   return istem.startsWith(FIKIR_ISTEMI) && fikirYaniti(yeni, { text: istem, from: { is_bot: true } }, yazi);
 }
 async function istemYaz(o, { istem, yazi }) {

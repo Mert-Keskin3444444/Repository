@@ -130,7 +130,7 @@ export function neTutuyor(videolar, gecmis, simdi = Date.now()) {
   const kaydi = (v) => gecmis.find((k) => k.videoId === v.id);
   return {
     saat: enIyiGrup(d, (v) => { const t = ist(v.ts); return TAKVIM_SAATLERI.find((s) => Math.abs(t.getUTCHours() + t.getUTCMinutes() / 60 - s) < 1.5); }),
-    tarz: enIyiGrup(d, (v) => kaydi(v)?.tarz || undefined),
+    tarz: enIyiGrup(d, (v) => { const x = kaydi(v)?.tarz; return x && x !== "tanitim" ? x : undefined; }),
     sure: enIyiGrup(d, (v) => kaydi(v)?.sure || undefined),
   };
 }
