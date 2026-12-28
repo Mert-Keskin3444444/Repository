@@ -394,3 +394,16 @@ test("asistan: dizi başlatır, sıradaki bölümü yazar, altyazıyı ve kapak 
   assert.deepEqual([iki.altyazi, iki.kapak, b.store.get("wiz_altyazi"), b.json("uret_kuyruk").length], ["tek", "Son Şans!", "etiket", 2]);
   assert.ok(b.podsuz() && b.k.tg.some((m) => /Böyle bir dizi yok/.test(m.text || "")));
 });
+
+test("izleyiciden ölçülen ders dizinin her bölümünün hikâye isteğine bir kez girer, görüntü isteğine girmez", async () => {
+  const DERS = "Kanalın izleyicisinden ölçülen ders: İlk söz soruyla başlasın.\n";
+  const b = kur({ kv: { koc: { ts: Date.now(), ders: "İlk söz soruyla başlasın.", videolar: {} } } });
+  await b.dokun("/dizi_yeni");
+  await b.dokun(b.tuslar().find((x) => x.startsWith("/dizi_bolum")));
+  const hikaye = b.k.ai.filter((u) => u.includes("Şimdi SENİN konun"));
+  assert.ok(hikaye.length >= 2 && hikaye.every((u) => u.split(DERS).length === 2));
+  assert.ok(b.k.ai.every((u) => hikaye.includes(u) || !u.includes("ölçülen ders")));
+  const derssiz = kur();
+  await derssiz.dokun("/dizi_yeni");
+  assert.ok(derssiz.k.ai.every((u) => !u.includes("ölçülen ders")));
+});
