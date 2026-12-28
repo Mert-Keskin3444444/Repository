@@ -7,6 +7,7 @@ import { podAcan, runpodTaklit } from "./runpod_taklit.mjs";
 
 const { default: worker, SenaryoYazari } = await import("../video/telegram/cloudflare_worker.js");
 const { sureAdi, sureOku } = await import("../video/telegram/kapanma.js");
+const { araOku, sessizAdi } = await import("../video/telegram/sessiz.js");
 const BASLIK = { "X-Telegram-Bot-Api-Secret-Token": createHmac("sha256", "T").update("mert-engine-webhook-v1").digest("hex") };
 const DK = 60000;
 const GROQ_LISTE = ["openai/gpt-oss-120b", "openai/gpt-oss-20b", "qwen/qwen3.8-27b"].map((id) => ({ id, context_window: 131072 }));
@@ -328,4 +329,59 @@ test("bot kendiliğinden pod açmaz: kuyrukta iş olsa da iki gün boyunca Mert'
   assert.equal(b.acti(), 0);
   await b.dokun("/uret_baslat");
   assert.equal(b.acti(), 1);
+});
+
+test("sessiz saatler okunur: rakamla, sözle, gece yarısını aşarak", () => {
+  for (const [yazi, ad] of [
+    ["23:00-08:00", "23:00-08:00"], ["23 8", "23:00-08:00"], ["11-8", "23:00-08:00"], ["12-9", "00:00-09:00"], ["23.30 ile 7.15 arası", "23:30-07:15"], ["gece 11 ile sabah 8 arası", "23:00-08:00"],
+    ["akşam 10'dan sabah 7'ye kadar", "22:00-07:00"], ["gece 12 sabah 9", "00:00-09:00"], ["gece yarısından 9'a kadar", "00:00-09:00"], ["gece 2 sabah 10", "02:00-10:00"], ["9-18", "09:00-18:00"], ["saat 24:00 - 08:00", "00:00-08:00"],
+  ]) assert.equal(sessizAdi(araOku(yazi)), ad, yazi);
+  for (const yazi of ["", "23", "8-8", "25-8", "23:75-08:00", "1 2 3", "gece sessiz ol", "2300-0800"]) assert.equal(araOku(yazi), null, yazi);
+});
+
+test("sessiz saatlerde haber ötmeden gelir; açık pod, biten para ve kapanan YouTube yine öter", async (t) => {
+  const saat = (x) => t.mock.timers.setTime(Date.parse(`2026-12-28T${x}:30Z`)); // Türkiye üç saat ileride
+  t.mock.timers.enable({ apis: ["Date"], now: Date.parse("2026-12-28T18:00:00Z") });
+  const otmez = (b) => b.son().disable_notification === true;
+  let acik = true;
+  const b = kur({ google: () => (acik ? null : { error: "invalid_grant" }) });
+  saat("21:30");
+  await b.yaz("merhaba");
+  assert.ok(!otmez(b), "ayar yokken her mesaj öter");
+  await b.dokun("/sessiz");
+  assert.match(b.son().text, /Şu an: <b>kapalı/);
+  await b.dokun("/sessiz 23:00-08:00");
+  assert.deepEqual(b.json("sessiz"), { bas: 1380, bit: 480 });
+  assert.match(b.son().text, /23:00-08:00 arası telefonun ötmez/);
+  for (const [an, sessiz] of [["19:59", false], ["20:00", true], ["23:30", true], ["04:59", true], ["05:00", false]]) {
+    saat(an);
+    await b.yaz("/yardim");
+    assert.equal(otmez(b), sessiz, an);
+  }
+  // Başka bir kopya da ayarı kendi hafızasından okur.
+  saat("23:45");
+  const c = kur({ kv: { sessiz: { bas: 1380, bit: 480 }, nobetci: { ts: 0, youtube: "acik", groq: "acik", model: "" }, panel_ayar: { uyari: 5 } }, bakiye: 2, google: () => ({ error: "invalid_grant" }), groqModeller: () => new Response("", { status: 401 }), pods: [{ id: "elle1", name: "deneme", desiredStatus: "RUNNING", costPerHr: 0.44, runtime: { uptimeInSeconds: 90000, gpus: [] } }] });
+  await c.tur();
+  const bul = (re) => { const m = c.kayit.tg.find((x) => re.test(x.text)); assert.ok(m, `${re} yok:\n${c.metinler()}`); return m.disable_notification === true; };
+  assert.deepEqual([bul(/YOUTUBE OTURUMU KAPANDI/), bul(/BAKİYE AZALDI/), bul(/AÇIK POD ALARMI/), bul(/GROQ ANAHTARI GEÇERSİZ/)], [false, false, false, true]);
+  assert.ok(c.kayit.tg.every((m) => !("acil" in m)), "iç işaret Telegram'a gitmez");
+});
+
+test("sessiz saatler yanıtla ya da düz cümleyle ayarlanır, kapatılır; konu yazısı ayar sanılmaz", async () => {
+  const b = kur();
+  await b.dokun("/sessiz yaz");
+  assert.equal(b.son().reply_markup.force_reply, true);
+  const istem = { reply_to_message: { message_id: 900, text: b.son().text, from: { id: 1, is_bot: true } } };
+  await b.yaz("gece 11 sabah 8", istem);
+  assert.deepEqual(b.json("sessiz"), { bas: 1380, bit: 480 });
+  await b.yaz("belki", istem);
+  assert.match(b.son().text, /anlayamadım[\s\S]*Şu an: <b>23:00-08:00/);
+  await b.yaz("gece 12 ile sabah 9 arası bana ötme");
+  assert.deepEqual(b.json("sessiz"), { bas: 0, bit: 540 });
+  await b.dokun("/bildirimler");
+  assert.match(b.son().text, /Sessiz saatler: <b>00:00-09:00/);
+  await b.yaz("sessiz saatleri kapat");
+  assert.equal(b.json("sessiz"), null);
+  for (const konu of ["sessiz bir ormanda 2 çocuk 10 saniye koşsun", "bildirim gelen 3 telefon ve 5 kedi"]) await b.yaz(konu);
+  assert.equal(b.json("sessiz"), null);
 });

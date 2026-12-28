@@ -134,6 +134,7 @@ export async function ciz(o, satirlar, tuslar) {
     parse_mode: "HTML",
     link_preview_options: { is_disabled: true },
     reply_markup: { inline_keyboard: tuslar.filter((s) => s?.length) },
+    ...(o.acil && { acil: true }), // sessiz saatlerde de öter (sessiz.js)
   };
   if (o.messageId) {
     const r = await o.a.tgCall(o.env.TELEGRAM_BOT_TOKEN, "editMessageText", { ...govde, message_id: o.messageId });
@@ -898,6 +899,7 @@ const yardimEkrani = (o) =>
       "/bakiye • /gpulist • /depolama",
       "/podlar • /ac • /kapat • /hepsinikapat • /yeni_pod • /sil_liste",
       "/kapanma &lt;süre&gt; iş bitince pod ne kadar beklesin",
+      "/sessiz &lt;saatler&gt; o saatlerde mesajlar ötmeden gelsin",
       "",
       "<b>📊 Takip ve ayar</b>",
       "/istatistik • /karne • /inceleme • /rapor • /ayarlar • /video_ayar • /sistem",
@@ -1195,7 +1197,7 @@ export async function panelZamanlayici(o, bakiye, acikPod = null) {
   if (bakiye !== null && ay.uyari) {
     if (bakiye < ay.uyari && !d.uyarildi) {
       d.uyarildi = true;
-      isler.push(() => ciz(o, ["🔔 <b>BAKİYE AZALDI</b>", `Kalan: <b>${para(bakiye)}</b> (sınırın ${para(ay.uyari)})`], [[baglanti("💳 Bakiye Yükle", "https://www.runpod.io/console/user/billing")], [dugme("💰 Finans", "+/bakiye"), dugme("🔔 Sınırı Değiştir", "+/uyari")]]));
+      isler.push(() => ciz({ ...o, acil: true }, ["🔔 <b>BAKİYE AZALDI</b>", `Kalan: <b>${para(bakiye)}</b> (sınırın ${para(ay.uyari)})`], [[baglanti("💳 Bakiye Yükle", "https://www.runpod.io/console/user/billing")], [dugme("💰 Finans", "+/bakiye"), dugme("🔔 Sınırı Değiştir", "+/uyari")]]));
     } else if (bakiye >= ay.uyari && d.uyarildi) d.uyarildi = false;
   }
   if (ay.rapor === saat && d.rapor !== bugun) {

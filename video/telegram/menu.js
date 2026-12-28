@@ -3,6 +3,7 @@
  * ekrana değil bunlardan birine girer, bir ekranda en çok sekiz seçenek olur (tests/panel_worker.test.mjs sayar).
  */
 import { ANA, ayarlar, ciz, dugme, e, kanalOku, kisa, para, saatAdi } from "./panel.js";
+import { sessizAdi } from "./sessiz.js";
 import { anaKanalYaz, PLATFORMLAR } from "./sosyal_platform.js";
 
 const oku = (o, k, v) => o.a.kvGet(o.env, k, v, "json");
@@ -68,8 +69,8 @@ async function bildirimler(o) {
   const ay = await ayarlar(o);
   await ciz(
     o,
-    ["🔔 <b>BİLDİRİMLER</b>", "", `🗞 Günlük rapor: <b>${saatAdi(ay.rapor)}</b>`, `⏰ Üretim hatırlatması: <b>${saatAdi(ay.hatirlat)}</b>`, `💰 Düşük bakiye uyarısı: <b>${ay.uyari ? `${para(ay.uyari)} altında` : "kapalı"}</b>`],
-    [[dugme("🗞 Günlük Rapor", "/rapor_ayar"), dugme("⏰ Hatırlatma", "/hatirlat")], [dugme("💰 Bakiye Uyarısı", "/uyari"), dugme("💾 Haftalık Yedek", "/yedek")], [dugme("⬅ Ayarlar", "/ayarlar"), ANA]]
+    ["🔔 <b>BİLDİRİMLER</b>", "", `🗞 Günlük rapor: <b>${saatAdi(ay.rapor)}</b>`, `⏰ Üretim hatırlatması: <b>${saatAdi(ay.hatirlat)}</b>`, `💰 Düşük bakiye uyarısı: <b>${ay.uyari ? `${para(ay.uyari)} altında` : "kapalı"}</b>`, `🌙 Sessiz saatler: <b>${sessizAdi()}</b>`],
+    [[dugme("🌙 Sessiz Saatler", "/sessiz")], [dugme("🗞 Günlük Rapor", "/rapor_ayar"), dugme("⏰ Hatırlatma", "/hatirlat")], [dugme("💰 Bakiye Uyarısı", "/uyari"), dugme("💾 Haftalık Yedek", "/yedek")], [dugme("⬅ Ayarlar", "/ayarlar"), ANA]]
   );
 }
 
