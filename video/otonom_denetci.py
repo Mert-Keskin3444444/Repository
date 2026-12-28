@@ -26,6 +26,8 @@ KENAR = (640, 960)                  # 704x1280 kare bu kutuya küçültülür; e
 EYLEM = 'Does this image show what this sentence describes? "{}"'
 KAC_KISI = {1: "Is there exactly one person in this image?", 2: "Are there exactly two people in this image?"}
 TEK_GOZ = "Does the {} have exactly one eye?"
+# Yandan görünen tek gözlü robota "exactly one eye" 0,36 verdi; bu soruda tek gözlü on karenin en yükseği 0,12, iki gözlü beş karenin en düşüğü 0,73
+IKI_GOZ = "Does the {} have two eyes?"
 SARKAN_KOL = "One arm of the {} holds {}. Is another arm of the same {} hanging down free at the side of the body?"
 # 24 Aralık'ta gerçek karelerde ölçüldü. Eylem: 0,45'in altında kalan 11 karenin her birinde cümlenin bir parçası gerçekten eksikti (askerler,
 # at sürüsü, açılan sandık, geriye bakış). Kişi sayısı: sağlam karelerde en az 0,76, fazla kişili karede 0,00. Sarkan kol: üç kollu karede 0,84,
@@ -151,6 +153,7 @@ _GORUNUM = re.compile(rf"((?:an?|his|her|one)\s+)?(?:(?:single|lone)\s+)?((?:(?!
 _SAC_UCU = re.compile(r"\b(hair|curls|beard)\s+(?:falling|flowing|reaching|hanging|cascading|spilling|tumbling|slicked|combed|swept|brushed|parted|(?:cropped|cut|trimmed)(?!\s+(?:very\s+)?(?:short|close)\b))\b[^,;.]*", re.I)
 # "Slicked black hair" sorusu geriye taranmış siyah saçlı üç kareye 0,18-0,44 verdi, yalnız "black hair" 0,57-0,71: tarayış sorulmaz
 _TARANMIS = re.compile(r"\b(?:neatly\s+|carefully\s+)?(?:slicked|combed|swept|brushed|side-parted|parted)(?:-(?:back|over|down|aside))?,?\s+(?=(?:[\w-]+,?\s+){0,3}(?:hair|curls)\b)", re.I)
+_SAC_RENGI = r"(?:(?:dark|light|pale|bright)\s+)?(?:blonde?|red|ginger|auburn|chestnut|copper|brown|black|gr[ae]y|silver|white|golden|pink|blue|green|purple)"
 # Giysi sorusunda yalnız rengi ve adı kalır
 _RENK = (r"red|crimson|scarlet|burgundy|maroon|ruby|pink|coral|salmon|orange|amber|rust|yellow|mustard|ochre|gold|golden|green|olive|emerald|teal|turquoise|cyan|aqua|blue|"
          r"navy|cobalt|sapphire|azure|indigo|purple|violet|lavender|magenta|brown|tan|beige|khaki|cream|ivory|white|black|gr[ae]y|silver|charcoal|copper|bronze|brass")
@@ -512,6 +515,12 @@ _ART = re.compile(r"^(?:an?\s+|(?=[a-z]))", re.I)
 _ARTIKEL = re.compile(r"^(?:an?|the|his|her|one)\s+", re.I)
 
 
+# "Two blond pigtails" yazan kızın saçı hiç sorulmuyordu. Örgüyü soran cümle doğru kareye 0,25'e kadar iniyor; "Does the girl have black hair?" örgülü ve at
+# kuyruklu üç kişinin on altı doğru karesine 0,57-0,99, yanlış renk en çok 0,38. "Silver-streaked black" gibi karışık renk 0,20'ye iniyor, sorulmaz.
+_ORGU_RENGI = re.compile(rf"\b(?:with|has|have|and|in|,)\s+(?:(?:her|his|an?|two|three|long|short|thick|thin|neat|messy|loose|tight|tiny|small|little|low|high|single)\s+)*"
+                         rf"({_SAC_RENGI})\s+(?:(?:french|braided|curly|wavy|side|low|high|tight|loose|messy)\s+)*(?:{_SAC})s?\b(?!-|\s+(?:of|on a|in (?:his|her|one) hands?)\b)", re.I)
+
+
 def _gorunum(tarif: str) -> dict[str, str]:
     """Tarifte yazan saç, sakal, üst giysi ve başlık, her birinden ilki; kazağın üstüne mont giyildiyse görünen monttur."""
     s, tarif = {}, _SAC_UCU.sub(r"\1", tarif)
@@ -522,7 +531,10 @@ def _gorunum(tarif: str) -> dict[str, str]:
         if m := _GORUNUM.fullmatch(x.strip()):
             tur = ("sac" if re.fullmatch("hair|curls|dreadlocks|afro", m[3], re.I) else "sakal") if m[3] else "ust" if m[4] else "bas"
             if tur not in s or tur == "ust" and _DIS.search(m[4]) and not _DIS.search(s[tur]):
-                s[tur] = (m[1] or ("" if m[3] or m[2][-1] in "sS" or re.search("armou?r$", m[2], re.I) else "an " if m[2][0] in "aeioAEIO" else "a ")).lower() + m[2].lower()
+                iyelik = m[3] and re.match(r"(?:his|her|its)\b", m[1] or "", re.I)          # "Does the woman have her auburn hair?"
+                s[tur] = (("a " if tur == "sakal" and m[3].lower() != "stubble" else "") if iyelik else m[1] or ("" if m[3] or m[2][-1] in "sS" or re.search("armou?r$", m[2], re.I) else "an " if m[2][0] in "aeioAEIO" else "a ")).lower() + m[2].lower()
+    if "sac" not in s and (m := _ORGU_RENGI.search(tarif)):
+        s["sac"] = f"{m[1].lower()} hair"
     return s
 
 
@@ -608,13 +620,18 @@ def yan_portre_sorulari(bas: str) -> list[tuple[str, str | int, bool]]:
     return [("bas", PORTRE_BASI, False)] if _insan(tarif) == 1 and not re.search(r"\b(?:feather\w*|plume\w*|fur(?:ry)?|horn(?:s|ed)?|antlers?|headdress|masked|mask|costume|ears)\b", tarif, re.I) else []
 
 
+def _tek_gozlu(bas: str) -> bool:
+    kahraman = next(iter(k._cumleler(bas)), "")
+    return bool(k._makine(k.ANATOMI, bas) != k.ANATOMI and k.TEK_GOZ.search(kahraman) and len(re.findall(r"\beyes?\b", bas, re.I)) == 1)
+
+
 def ana_sorulari(bas: str) -> list[tuple[str, str | int, bool]]:
     """Ana görselin soruları, (tür, soru, doğru cevap evet mi): kusuru bütün sahnelere kopyalanır. "el" ve "ayak" türünde
     soru, en çok kaç el ya da ayak görünebileceğidir."""
     kahraman = (k._cumleler(bas) or [""])[0]
     s = _saticisiz(bas, "", _kisi_sorulari(n, ayak=_ayak_sayilir(bas, ""))) if (n := _insan(bas)) and not _baskasi(bas, "") else []
     s += _cins_sorusu(kahraman) if s else []            # kalabalığın içinde "this person" kahraman olmayabilir
-    if k._makine(k.ANATOMI, bas) != k.ANATOMI and k.TEK_GOZ.search(kahraman) and len(re.findall(r"\beyes?\b", bas, re.I)) == 1:
+    if _tek_gozlu(bas):
         s.append(("goz", TEK_GOZ.format(k._ad(bas)), True))
     if tur := _tur(bas):
         s.append(("tur", TUR.format(("an " if tur[0] in "aeiou" else "a ") + tur), True))
@@ -732,6 +749,8 @@ def sahne_sorulari(bas: str, ozel: str, ikinci: str = "", nesne: str = "") -> li
     if belli and sayi + ek in KAC_KISI and not _baskasi(bas, ozel, ikinci):
         s += _saticisiz(bas, ozel, _kisi_sorulari(sayi + ek, bool(ikinci and not ek), not yakin and _ayak_sayilir(bas, ozel)))
         s += [] if ikinci else _cins_sorusu((k._cumleler(bas) or [""])[0])
+    if _tek_gozlu(bas) and not uzakta and k._kadraj_no(ozel, bas) not in (0, len(k.KADRAJLAR) - 1):       # arkadan ve çok uzaktan göz görünmez
+        s.append(("goz", IKI_GOZ.format(k._ad(bas)), False))
     if ikinci and (adi := k.kucaktaki(bas, ozel, ikinci)):
         s.append(("kol", SARKAN_KOL.format(k._ad(bas), adi, k._ad(bas)), False))
     if esya := _nesne_sorulari(ozel, nesne):
