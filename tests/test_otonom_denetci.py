@@ -218,6 +218,8 @@ def test_isini_gagasiyla_yapan_kusa_cizilen_cumle_ve_kol_sorulur():
                     (bas, iten, "2D cartoon animation."), ("A tall man in a grey coat. A street.", "The man pushes the wooden door open. Full-body shot, 35mm lens.", son)]:
         s = d.sahne_sorulari(b, o, son=n)
         assert not any(t == "kol" for t, *_ in s) and ("eylem", d.EYLEM.format(next(iter(d.k.olaylar(o)))), True) in s
+    s = d.sahne_sorulari(bas, "The owl waves goodbye to the boy. Full-body shot, 35mm lens.", son=son)          # açtığı kanat da uzuvdur: "kol uzatıyor mu" doğru kuşu eletirdi
+    assert not any(t == "kol" for t, *_ in s) and any("stretches one wide wing out to the side" in x for t, x, _ in s if t == "eylem")
     cocuk, yanda = "A boy of twelve in a brown vest. A narrow street.", "the owl, a large brown owl with mottled feathers."
     s = d.sahne_sorulari(cocuk, "The owl holds a small key and the boy reaches for it. Full-body shot, 35mm lens.", yanda, son=son)
     assert kol in s and any(t == "eylem" and "a small key held in its beak" in x for t, x, _ in s) and d.onarim_metni(cocuk, kol, yanda) == ""

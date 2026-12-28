@@ -849,7 +849,8 @@ def sahne_sorulari(bas: str, ozel: str, ikinci: str = "", nesne: str = "", son: 
             continue
         # Kare bu cümleyle çizilir. Senaryonun cümlesi ("The owl pushes the door open") sorulunca omzuyla iten doğru kuş 0,13, kollu üç kuş 0,65-0,96 aldı;
         # çizilen cümleyle doğru kuş 0,71, o üçü 0,05-0,16.
-        ozel, kus = gagayla, [*kus, ("kol", KUS_KOLU.format(k._ad(kim)), False)]
+        # El sallamak yerine kanadını açan kuşa bu soru sorulmaz: uzattığı kanat da uzuvdur, doğru kare geri çevrilirdi.
+        ozel, kus = gagayla, [*kus, *([] if "one wide wing out" in gagayla else [("kol", KUS_KOLU.format(k._ad(kim)), False)])]
     if ikinci and k._kadraj_no(ozel, bas) != k.AYRINTI and (oturan := k.yemege_uzanan(bas, ozel, son, ikinci)) != ozel:
         ozel, kus = oturan, [*kus, ("pati", PATI.format(k._ad(ikinci if k._ad(ikinci) in ("cat", "kitten") else bas)), False)]
     for kim, oteki in ((ikinci, bas), (bas, ikinci)):                # kuslarin_isi'ndeki sıra
