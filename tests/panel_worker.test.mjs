@@ -51,7 +51,7 @@ function gecerliMesaj(m) {
 
 function kur({ kv = {}, pods = [], bakiye = 10, groq, runpodYok = false, ytYok = false, yorumlar = [] } = {}) {
   // Testler pazartesi 10'da da koşar: o saatte gelen karne sayılan mesajlara karışmasın.
-  const store = new Map(Object.entries({ karne_gun: bugun(), nobetci: { ts: Date.now() }, ...kv }).map(([k, v]) => [k, typeof v === "string" ? v : JSON.stringify(v)]));
+  const store = new Map(Object.entries({ karne_gun: bugun(), gun_kapali: "1", nobetci: { ts: Date.now() }, ...kv }).map(([k, v]) => [k, typeof v === "string" ? v : JSON.stringify(v)]));
   const kayit = { tg: [], runpod: [], yt: [], yazma: 0 };
   const video = { id: VID, status: { privacyStatus: "private", embeddable: true }, statistics: { viewCount: "1200", likeCount: "60", commentCount: "4" }, snippet: { title: "Video <1>", description: "Eski & açıklama", categoryId: "24", tags: ["x", "y"], defaultLanguage: "tr", publishedAt: "2026-12-20T10:00:00Z" } };
   const env = {
@@ -121,7 +121,7 @@ const HER_SEY = () => ({
 // Menü sade kalsın derken hiçbir özellik kaybolmasın: hepsine ana ekrandan düğmeyle ulaşılır.
 const OZELLIKLER = [
   "/uret_rastgele", "/uret_konu", "/uret_sihirbaz", "/video_ayar", "/altyazi", "/trend", "/dizi", "/konusma", "/secim", "/oylar", "/film", "/otofabrika", "/kuyruk", "/gecmis", "/videolar", "/yorumlar", "/istatistik", "/yayin_mod",
-  "/podlar", "/video_durum", "/link", "/bakiye", "/depolama", "/gpulist", "/uyari", "/rapor_ayar", "/kapanma", "/kapanma yaz", "/anahtarlar", "/anahtarlar groq", "/youtube_bagla", "/sosyal", "/sosyal bagla tiktok", "/repo", "/arge", "/yardim", "/onarim", "/gelistir", "/nerede", "+/site", "/fikir",
+  "/podlar", "/video_durum", "/link", "/bakiye", "/depolama", "/gpulist", "/uyari", "/rapor_ayar", "/kapanma", "/kapanma yaz", "/anahtarlar", "/anahtarlar groq", "/youtube_bagla", "/sosyal", "/sosyal bagla tiktok", "/repo", "/arge", "/yardim", "/onarim", "/gelistir", "/nerede", "+/site", "/fikir", "/gunler",
 ];
 
 test("menüler sade: ana ekranda ve her menüde en çok sekiz seçenek var", async () => {
