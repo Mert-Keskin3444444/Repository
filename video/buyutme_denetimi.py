@@ -55,13 +55,20 @@ def _cevre(x, sec):
     return sec(sec(p[:, :, :-2], p[:, :, 1:-1]), p[:, :, 2:])
 
 
-def denetle(kaynak: str, cikti: str, kaynak_fps: float, fps: int, yatay: bool = False) -> tuple[int, str]:
-    """(derece, ölçüm): 0 sağlam, 1 yalnız ayrıntı bozuk (bulanık ya da gürültülü), 2 görüntü, renk ya da ışık başka."""
+def denetle(kaynak: str, cikti: str, kaynak_fps: float, fps: int, yatay: bool = False, serbest: dict | None = None) -> tuple[int, str]:
+    """(derece, ölçüm): 0 sağlam, 1 yalnız ayrıntı bozuk (bulanık ya da gürültülü), 2 görüntü, renk ya da ışık başka.
+    serbest: {kaynağın karesi: [(sol, üst, sağ, alt) 0..1]}; kimliği portresine döndürülen başlar (doku_tazele). Siyah saç kır saça döner,
+    orada ışık ve renk kaynağınkiyle kıyaslanmaz; ayrıntı yine ölçülür."""
     en, boy = (UZUN, KISA) if yatay else (KISA, UZUN)
     k, c = _yerler(kaynak, en, boy), _yerler(cikti, en, boy)
     adim = Fraction(kaynak_fps).limit_denominator(1001) / fps         # RIFE ile aynı: çıkan j. kare kaynakta j * adim'da
     a = np.minimum([math.floor(j * adim) for j in range(len(c))], len(k) - 1)
     b = np.minimum([math.ceil(j * adim) for j in range(len(c))], len(k) - 1)
+    for j in range(len(c)) if serbest else ():
+        for x0, y0, x1, y1 in serbest.get(int(a[j]), []) + serbest.get(int(b[j]), []):
+            yer = (slice(3), slice(max(0, math.floor(y0 * c.shape[2])), math.ceil(y1 * c.shape[2])),
+                   slice(max(0, math.floor(x0 * c.shape[3])), math.ceil(x1 * c.shape[3])))
+            c[j][yer] = np.clip(c[j][yer], np.minimum(k[a[j]][yer], k[b[j]][yer]), np.maximum(k[a[j]][yer], k[b[j]][yer]))
     ko, co, tam = k.mean((2, 3)), c.mean((2, 3)), a == b
     kare, kat = _tasan(co[:, :3], ko[a, :3], ko[b, :3]), (co[:, 3] + 2) / (np.maximum(ko[a, 3], ko[b, 3]) + 2)
     # Hızlı bir el iki kare arasında komşu yerden geçer: uydurulan ara karede o yerin çevresine de bakılır

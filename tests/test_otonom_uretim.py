@@ -268,7 +268,7 @@ def yeniden(tmp_path, monkeypatch):
             ad = "hizli" if "hizli_ciz.py" in cmd[1] else "doku"
             if "planla" in cmd:
                 assert not Path(tmp_path, ad).exists()             # önceki işin çizimleri kullanılmaz
-                assert cmd[-2:] == ["--kesmeler", "120,240"]
+                assert cmd[cmd.index("--kesmeler") + 1] == "120,240"
                 Path(tmp_path, ad).mkdir()
                 komutlar["planla " + ad] = cmd
                 return 0, {"hizli": f"HIZLI_KARE={hizli}\n", "doku": f"DOKU_KARE={doku}\n"}[ad]
@@ -299,6 +299,22 @@ def test_en_hizli_yerler_ve_doku_tek_yuklemede_yeniden_cizdirilir(yeniden, tmp_p
     _, _, k = yeniden(hizli=0)                                      # hızlı yer yok: yalnız doku çizilir
     assert "--hizli" not in k["ciz"] and "--hizli-yama" not in k["hd60.py"] and "--doku" in k["hd60.py"]
     assert yeniden(hizli=0, doku=0, net="HAREKET_NET=0,0")[:2] == (["hd60.py", "planla doku", "planla hizli"], [])     # çizecek yer yoksa model yüklenmez
+
+
+def test_yuzler_kare_adiminin_portrelerine_dondurulur(yeniden, tmp_path, monkeypatch):
+    """Doku planı kare adımının kaydını okur; düzelen başın yeri büyütme denetiminde renk sapması sayılmaz, videoya düzelen yüz sayısı yazılır."""
+    serbest = []
+    monkeypatch.setattr(u, "_buyutme_sapmasi", lambda *a: serbest.append(a[5]) or (0, ""))
+    assert "--kareler" not in yeniden()[2]["planla doku"] and serbest.pop() == {}
+    (tmp_path / "kareler.json").write_text("{}")
+    asil = u._serbest_yerler
+    monkeypatch.setattr(u, "_serbest_yerler", lambda k: Path(k, "doku", "plan.json").write_text('{"kutular": {"7": [[0.1, 0.2, 0.3, 0.4]]}}') and asil(k))
+    _, notlar, k = yeniden(net="HAREKET_NET=240,0\nDOKU=600\nKIMLIK=9,2")
+    assert k["planla doku"][-2:] == ["--kareler", str(tmp_path / "kareler.json")] and "--kareler" not in k["planla hizli"]
+    assert "yüz portresine döndürüldü: 9 baş (tutmayan 2 başta videodaki yüz kaldı)" in notlar and serbest == [{7: [[0.1, 0.2, 0.3, 0.4]]}]
+    serbest.clear()
+    yeniden(ciz=1)                                                  # doku çizilemedi: istisna da yok
+    assert serbest == [None]
 
 
 def test_yeniden_cizim_duserse_video_onsuz_cikar(yeniden):
@@ -1076,3 +1092,28 @@ def test_kapak_yuzleri_hicbir_hatada_kapagi_dusurmez(tmp_path, monkeypatch):
     assert kos(lambda *_: (1, "TimeoutExpired: süre sınırı aşıldı")) == [] and len(cagri) == 1
     assert kos(yaz("bozuk")) == [] == kos(yaz('{"a": 1}'))
     assert kos(lambda *_: 1 / 0) == []
+
+
+@FFMPEG
+@pytest.mark.parametrize("w,h,bolum,kuyruk,kararir", [(180, 320, None, 0, False), (180, 320, 2, 0, True), (320, 180, None, 0, True),
+                                                      (180, 320, None, .4, True)])
+def test_short_basa_donerken_kararmaz(tmp_path, monkeypatch, w, h, bolum, kuyruk, kararir):
+    """Tek başına duran Short sahne kesmesi gibi başa döner; dizi bölümü, yatay film ve bekletilen son kare siyaha kararır."""
+    goruntu, out = str(tmp_path / "g.mp4"), str(tmp_path / "son.mp4")
+    subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", f"color=0x808080:s={w}x{h}:r=60:d=1", goruntu], check=True)
+
+    def miks(satirlar, yer, ruh, kesmeler, ses, *_):
+        subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo", "-t", str(yer.sure), ses], check=True)
+        return "miks"
+
+    def calistir(cmd, *_):
+        s = subprocess.run(cmd, capture_output=True, text=True)
+        return s.returncode, s.stderr
+    monkeypatch.setattr(oa, "miks_yaz", miks)
+    k = u.Kurgu(*[None] * len(u.Kurgu._fields))._replace(klasor=str(tmp_path), goruntu=goruntu, prompt="a", parca=1, boyut=(w, h), imza="",
+                                                       stil="klasik", bolum=bolum)
+    yer, notlar = oa.Yerlesim([0], 1.0, 1.0, kuyruk, 1.0 + kuyruk), []
+    assert u.kurgula(k, [], [], yer, None, out, calistir, notlar), notlar
+    son = subprocess.run(["ffmpeg", "-v", "error", "-sseof", "-0.05", "-i", out, "-vf", "scale=1:1", "-pix_fmt", "gray", "-f", "rawvideo", "-"],
+                         capture_output=True, check=True).stdout
+    assert (son[-1] < 40) == kararir and (kararir or son[-1] > 110), list(son)
