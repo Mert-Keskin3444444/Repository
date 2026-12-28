@@ -85,6 +85,16 @@ test("iş emri temizlenir: boş yanıt boş kalır, İngilizcesi bozuk ayrıntı
   for (const bozuk of [null, {}, { ozet: "kısa" }, { ozet: ["dizi"] }]) assert.equal(emirDogrula(bozuk), null);
 });
 
+test("yalnız tırnaklı ya da aynen istenen söz harfi harfine istenir, anlatım içindeki konuşma istenmez", () => {
+  const soz = (metin, x = "saat çalışsın istiyorum") => emirDogrula({ ...EMIR, sozler: [x] }, metin).sozler.length;
+  assert.equal(soz("kız geliyo diyoki saat çalışsın istiyorum usta bakıyo"), 0);
+  assert.equal(soz("kız geliyo 'Saat çalışsın istiyorum!' diyo"), 1);
+  assert.equal(soz("kız “saat çalışsın istiyorum” diyor"), 1);
+  assert.equal(soz("kız saat çalışsın istiyorum desin"), 1);
+  assert.equal(soz("bu lafı aynen koy saat çalışsın istiyorum"), 1);
+  assert.equal(soz("Mert'in saati Ali'nin saat çalışsın istiyorum dediği"), 0);
+});
+
 test("olaylar sahnelere sırayla bölünür; süre söylenmediyse sahne sayısı olaylara göre artar, altıyı geçmez", () => {
   const e = (k) => ({ olaylar: Array.from({ length: k }, (_, i) => `olay ${i}`) });
   assert.deepEqual(bolusum(e(3), 3), [[1], [2], [3]]);

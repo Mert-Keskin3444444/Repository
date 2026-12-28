@@ -38,9 +38,15 @@ const cozIstegi = (metin, baglam) =>
 
 // Süre, yön, kalite, altyazı ve müzik işin kendi ayarıdır; hikâyeye karışırsa görüntüye "4k" diye yazılıyordu.
 const AYAR_SOZU = /altyaz[ıi]|müzik|kalite|çözünürlük|saniye|(?<!\p{L})(?:yatay|dikey)(?!\p{L})/iu;
-const AYAR_INGILIZCE = /\b(?:horizontal|vertical|widescreen|subtitles?|captions?|music|short video|[248]k|\d{3,4}p\d*|\d+ ?fps|16:9|9:16)\b/i;
-/** Yapay zekânın yanıtını temizler; işe yaramıyorsa null. */
-export function emirDogrula(p) {
+const AYAR_INGILIZCE = /\b(?:horizontal|vertical|widescreen|subtitles?|captions?|music|(?:high|best) quality|short video|[248]k|\d{3,4}p\d*|\d+ ?fps|16:9|9:16)\b/i;
+// Olayı anlatırken geçen konuşma ("diyor ki saat çalışsın") seslendirmeye harfi harfine zorlanmasın.
+const AYNEN = /aynen|harfi harfine|kelimesi kelimesine|(?<!\p{L})(?:bu|şu) (?:laf|söz|cümle)|(?<!\p{L})(?:desin|söylesin|bağırsın|fısıldasın)/iu;
+const istenenSoz = (metin) => {
+  const tirnakli = [...metin.matchAll(/["“”«]([^"“”»]{3,})["”»]|(?<!\p{L})['‘]([^'‘’]{3,})['’](?!\p{L})/gu)].map((m) => yalin(m[1] || m[2]));
+  return (soz) => AYNEN.test(metin) || tirnakli.some((x) => x.includes(yalin(soz)));
+};
+/** Yapay zekânın yanıtını temizler; işe yaramıyorsa null. metin: Mert'in yazısı. */
+export function emirDogrula(p, metin) {
   const ozet = dolu(p?.ozet, 500);
   if (ozet.split(" ").length < 4) return null;
   const kisiler = (Array.isArray(p.kisiler) ? p.kisiler : []).map((x) => ({ ad: dolu(x?.ad ?? x, 60), gorunus: dolu(x?.gorunus, 200) })).filter((x) => x.ad).slice(0, 3);
@@ -48,12 +54,12 @@ export function emirDogrula(p) {
   const ayrinti = (Array.isArray(p.ayrinti) ? p.ayrinti : []).map((x) => ({ ne: dolu(x?.ne ?? x, 100), en: /^[a-z][a-z' -]{2,60}$/i.test(satir(x?.en)) ? satir(x.en).toLowerCase() : "" })).filter((x) => x.ne).slice(0, 6);
   return {
     ozet, kisiler, ayrinti, yer: dolu(p.yer, 250), son: dolu(p.son, 250), duygu: dolu(p.duygu, 120), gorunum: dolu(p.gorunum, 120).replace(/\.$/, "").split(/,\s*/).filter((x) => !AYAR_INGILIZCE.test(x)).join(", "), baslik: dolu(p.baslik, 120),
-    olaylar: satirlar(p.olaylar, OLAY_ENCOK, 220), sozler: satirlar(p.sozler, 4, 160), istemez: satirlar(p.istemez, 8, 100).filter((x) => !AYAR_SOZU.test(x)).slice(0, 6),
+    olaylar: satirlar(p.olaylar, OLAY_ENCOK, 220), sozler: satirlar(p.sozler, 4, 160).filter(metin === undefined ? Boolean : istenenSoz(metin)), istemez: satirlar(p.istemez, 8, 100).filter((x) => !AYAR_SOZU.test(x)).slice(0, 6),
   };
 }
 
 /** sor: botun groqJson'u. Yapay zekâ susarsa null döner, senaryo yazının kendisiyle yazılır. */
-export const istekCoz = (sor, metin, baglam, secenek) => sor(YAPIMCI, cozIstegi(metin, baglam), { maxTokens: 1500, temperature: 0.1, gecerli: emirDogrula, ...secenek });
+export const istekCoz = (sor, metin, baglam, secenek) => sor(YAPIMCI, cozIstegi(metin, baglam), { maxTokens: 1500, temperature: 0.1, gecerli: (p) => emirDogrula(p, `${metin}\n${baglam || ""}`), ...secenek });
 
 /** Hikâyeden sonraki turların okuduğu konu: yazının tamamı değil özü. */
 export const emirKonusu = (e) => e.ozet + (e.sozler.length ? ` Şu sözler hiç değişmeden kalır: ${e.sozler.map((x) => `'${x}'`).join(", ")}.` : "");
