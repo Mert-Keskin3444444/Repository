@@ -57,6 +57,17 @@ const YARGI = `You check a new screen that a Telegram bot wrote for its owner. Y
 EVET if it fulfils the wish, the numbers fit together and the Turkish is natural.
 HAYIR: short Turkish reason otherwise.`;
 
+/** Model beklediği sayıyı kafadan hesaplar ve sık yanılır: yalnız sayılar farklıysa ya da beklenen yazılmamışsa hesap örnek veriyle bir kez daha yaptırılır. */
+const HESAP = `You check the numbers on a new screen of a Telegram bot. What its author expected was worked out by hand and is often wrong. Work the numbers out yourself from the sample data and the wish. Times ts are milliseconds; use the days given in simdi. Finish with exactly one line:
+EKRAN if the numbers on the screen are right
+YANLIS: short Turkish sentence with the right numbers otherwise`;
+
+/** Botta kullanılan komut yerine özelliğin adından boş bir komut: "📅 Sabah Özeti" → sabah_ozeti */
+function bosKomut(ad, kimlik, dolu) {
+  const adi = ad.toLocaleLowerCase("tr").replace(/[çğıöşü]/g, (h) => "cgiosu"["çğıöşü".indexOf(h)]).replace(/[^a-z0-9]+/g, "_").replace(/^[_\d]+|_+$/g, "").slice(0, 20).replace(/_$/, "");
+  return [adi, ...[2, 3, 4, 5, 6, 7, 8, 9].flatMap((n) => [`${adi}_${n}`, `${kimlik.slice(0, 20)}_${n}`])].find((x) => /^[a-z][a-z0-9_]{2,23}$/.test(x) && !dolu.has(x));
+}
+
 function yanitOku(metin) {
   const m = String(metin).replace(/\r/g, "");
   const kod = (m.match(/```(?:js|javascript|mjs)?[ \t]*\n([\s\S]*?)\n```/)?.[1] || m.match(/^export default \{[\s\S]*?^\};?$/m)?.[0] || "").trim();
@@ -96,13 +107,13 @@ async function ornekVeri(dosyalar) {
 
 /** Yeni özellik gerçekten kullanılır: boş kayıtla açılır, DENEME adımları yapılır, çıkan her düğmeye basılır. Sorunsuzsa { mesajlar }, değilse { hata }. */
 async function kullan(klasor, komut, kod, { adimlar, beklenen }) {
-  if (!adimlar.length || beklenen.length < 2) return { hata: "DENEME ya da BEKLENEN satırı yok" };
   const [liste, ilk, son] = await Promise.all([[{ dokun: "/ozellikler" }], [{ dokun: komut }], adimlar].map((a) => oynat(klasor, kasetKur(a))));
   const hata = kusuru(liste, "Özellikler listesi") || kusuru(ilk, "Boş kayıtla açılış") || kusuru(son, "Deneme");
   if (hata) return { hata };
   if (!ilk.mesajlar.length) return { hata: `${komut} hiçbir şey göstermiyor` };
-  const duz = (x) => x.replace(/<[^>]+>/g, "").replace(/\s+/g, " ").toLocaleLowerCase("tr").trim();
-  if (!duz(gorunen(son)).includes(duz(beklenen))) return { hata: `BEKLENEN yazı denemede görünmüyor. Görünenler:\n${gorunen(son).slice(0, 900) || "hiç mesaj yok"}` };
+  const duz = (x) => x.replace(/<[^>]+>/g, "").replace(/\s+/g, " ").replace(/(\d)\.(?=\d{3}(?!\d))/g, "$1").toLocaleLowerCase("tr").trim(), sayisiz = (x) => duz(x).replace(/\d+/g, "#");
+  const sayiFarki = !beklenen || !duz(gorunen(son)).includes(duz(beklenen));
+  if (sayiFarki && !sayisiz(gorunen(son)).includes(sayisiz(beklenen))) return { hata: `BEKLENEN yazı denemede görünmüyor. Görünenler:\n${gorunen(son).slice(0, 900) || "hiç mesaj yok"}` };
   const tuslar = [...new Set([...ilk.mesajlar, ...son.mesajlar].flatMap((m) => m.tuslar.map((t) => t.komut)).filter((k) => k.startsWith(`${komut} `)))].slice(0, 12);
   // Modelin denemediği yanıt ve saat burada denenir: soru soran düğmeye basılıp örneği yazılır, saati geldi sayılır.
   const varMi = (islev) => new RegExp(`(?:^|[{,])\\s*(?:async\\s+)?${islev}\\s*[(:]`, "m").test(kod);
@@ -116,7 +127,7 @@ async function kullan(klasor, komut, kod, { adimlar, beklenen }) {
     basilan.push({ hata: kusuru(await oynat(klasor, kasetKur([...adimlar, { zaman: saat }])), `${saat} olunca`) });
   }
   const kirik = basilan.find((x) => x.hata)?.hata;
-  return kirik ? { hata: kirik } : { mesajlar: [...ilk.mesajlar, ...son.mesajlar] };
+  return kirik ? { hata: kirik } : { mesajlar: [...ilk.mesajlar, ...son.mesajlar], sayiFarki };
 }
 
 /**
@@ -136,21 +147,31 @@ export async function ozellikYaz({ dosyalar, istek, eski = "", sor, testler }) {
         `OWNER'S WISH: ${istek}`,
         eski ? `Change this existing feature, keep everything else in it, keep komut and old records working. CURRENT FILE:\n${eskiKod}` : `Commands already used, choose another: ${olan.map((x) => x.komut).join(" ")}`,
         `SAMPLE DATA your DENEME steps run on (the record starts empty):\n${veri}`,
-        once?.kesik ? `YOUR LAST ANSWER WAS CUT OFF: it was too long. Write a much shorter file.` : once ? `YOUR LAST ANSWER FAILED: ${once.neden}\n${once.neden.startsWith("BEKLENEN") ? "If the code is right, send only the corrected DENEME and BEKLENEN lines without the file. If the code is wrong, send the whole corrected answer." : "Send the whole corrected answer."} It was:\n${once.yama.slice(0, 7000)}` : eski ? "" : `EXAMPLE FILE:\n${ORNEK}\nIts test was:\n${ORNEK_DENEMESI}`,
+        once?.kesik ? `YOUR LAST ANSWER WAS CUT OFF: it was too long. Write a much shorter file.` : once ? `YOUR LAST ANSWER FAILED: ${once.neden}\n${once.neden.startsWith("BEKLENEN") ? "If the code is right, send only the corrected DENEME and BEKLENEN lines without the file. If the code is wrong, send the whole corrected answer." : "Send the whole corrected answer."} It was:\n${once.yama.slice(0, 7000)}` : eski ? "" : `EXAMPLE FILE. It is another feature that the bot already has: write a different file, with its own komut and ad named after the wish:\n${ORNEK}\nIts test was:\n${ORNEK_DENEMESI}`,
       ].filter(Boolean).join("\n\n") },
     ], { uzun: true });
     if (!metin) return { durum: "ertele", not: hata, denemeler };
-    const y = yanitOku(metin), kesik = !y.kod && metin.includes("export default");
+    let y = yanitOku(metin);
+    const kesik = !y.kod && metin.includes("export default");
     if (!y.kod && !kesik && y.adimlar.length && once?.kod) { // yalnız deneme satırlarını düzeltmiş
       y.kod = once.kod;
       metin = `${once.yama.split("DENEME")[0]}${metin}`;
     }
-    const komut = ozellikAlani(y.kod, "komut"), kimlik = komut.slice(1), dosya = `ozellik_${kimlik}.js`;
+    let komut = ozellikAlani(y.kod, "komut");
+    if (!eski && dolu.has(komut.slice(1))) {
+      const yeni = `/${bosKomut(ozellikAlani(y.kod, "ad"), komut.slice(1), dolu)}`;
+      metin = metin.replace(/^(\s*komut:\s*["'`])\/\w+/m, `$1${yeni}`).replace(/^\W*NEDEN:.*$/m, (x) => x.replaceAll(komut, yeni)).replace(new RegExp(`("dokun"\\s*:\\s*")${komut}(?=[" ])`, "g"), `$1${yeni}`);
+      y = yanitOku(metin);
+      komut = yeni;
+    }
+    const kimlik = komut.slice(1), dosya = `ozellik_${kimlik}.js`, adi = ozellikAlani(y.kod, "ad"), harf = (x) => x.toLocaleLowerCase("tr").replace(/[^\p{L}\d]/gu, "");
+    const saat = y.kod.match(/saatler:\s*\[\s*["'](\d\d:\d\d)/)?.[1];
+    if (!y.adimlar.length) y.adimlar = [{ dokun: komut }, ...(saat ? [{ zaman: saat }] : [])];
     const sonuc = await (async () => {
       if (!y.kod) return { hata: kesik ? "Yanıt yarıda kesildi: dosya çok uzun, daha kısa yaz" : "Yanıtta KOD bloğu yok" };
       if (!/^\/[a-z][a-z0-9_]{2,23}$/.test(komut) || !KENDI_DOSYA.test(dosya)) return { hata: 'export default içinde komut: "/kucuk_harf" satırı olmalı' };
       if (eski && komut !== eskiKomut) return { hata: `komut ${eskiKomut} olarak kalmalı` };
-      if (dolu.has(kimlik)) return { hata: `${komut} komutu botta var, başka bir ad seç` };
+      if (olan.some((x) => harf(x.ad) === harf(adi) && x.kimlik !== eski)) return { hata: `"${adi}" başka bir özelliğin adı; isteğe uyan ayrı bir ad ve komut seç, o özelliğin kodunu taşıma` };
       const kusur = ozellikKusuru(y.kod);
       if (kusur) return { hata: kusur };
       const yeni = { [dosya]: y.kod, [LISTE]: listeKur([...new Set([...olan.map((x) => x.kimlik), kimlik])].sort()) };
@@ -161,6 +182,10 @@ export async function ozellikYaz({ dosyalar, istek, eski = "", sor, testler }) {
         if (yazim.cokme || yazim.ozellikKusuru) return { hata: yazim.cokme ? `Dosya açılmıyor: ${yazim.cokme}` : yazim.ozellikKusuru };
         const d = await kullan(klasor, komut, y.kod, y);
         if (d.hata) return d;
+        if (d.sayiFarki) {
+          const hesap = await sor([{ role: "system", content: HESAP }, { role: "user", content: `WISH: ${istek}\n\nSAMPLE DATA:\n${veri}\n\nSTEPS: ${y.adimlar.map((x) => JSON.stringify(x)).join(" ")}\n\nSCREEN:\n${metinleri(d.mesajlar)}\n\nEXPECTED BY THE AUTHOR: ${y.beklenen || "not given"}` }]);
+          if (!/^\W*EKRAN\W*$/im.test(hesap.metin || "") || /YANLIS:/.test(hesap.metin)) return { hata: `BEKLENEN sayılar ekrandakinden farklı. ${(hesap.metin || "").match(/YANLIS:.*/)?.[0].slice(0, 250) || ""} Görünenler:\n${metinleri(d.mesajlar).slice(0, 700)}` };
+        }
         const yargi = await sor([{ role: "system", content: YARGI }, { role: "user", content: `WISH: ${istek}\n\nSTEPS: ${y.adimlar.map((x) => JSON.stringify(x)).join(" ")}\n\nSHOWN:\n${metinleri(d.mesajlar)}` }], { yargic: true });
         if (yargi.metin && !/^\W*EVET/i.test(yargi.metin.trim())) return { hata: `Sonucu okuyan ikinci model beğenmedi: ${yargi.metin.trim().slice(0, 250)}` };
         const kirmizi = await testler(yeni);
