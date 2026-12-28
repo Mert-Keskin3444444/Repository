@@ -194,16 +194,27 @@ export async function istekYap({ dosyalar, istek, sor, testler, parca = false })
 const FIKIR_YONERGESI = `You are the Telegram bot's own developer. The owner is not technical and wants the bot simpler and clearer.
 From the screens below, choose ONE small improvement to an existing screen: a clearer sentence, a missing useful number computed from the same data, a confusing label. No new buttons, menus, commands or settings; nothing about pods, money, keys or publishing.
 Reply with one line only, in Turkish: FIKIR: which screen (its command) and exactly what should be written there`;
+const YENI_FIKIR_YONERGESI = `You are the Telegram bot's own developer. With this bot the owner makes short AI videos for YouTube, TikTok and Instagram. The owner is not technical and wants few, simple, really useful things.
+Invent ONE small new feature the bot does not have yet, that saves the owner time or helps the channel grow. It lives on its own screen and may write a daily or weekly message. It can only read the queue, produced videos (title, length, status, minutes, cost, date), views per video, daily subscriber totals and the publishing plan, ask the owner questions, keep its own small record, write text with AI and search the web. It cannot start pods, spend money, publish, delete or change videos.
+Reply with one line only, in Turkish: FIKIR: what it is called, what its screen shows, and when it writes by itself`;
+/** Botun kendi fikriyle ekleyeceği özellik bu sayıda durur: geri kalan yer Mert'in isteklerinindir. */
+const KENDI_FIKRI_SINIRI = 8;
 
-/** Günde bir kez: botun kendi ekranlarından çıkardığı küçük iyileştirme; yoksa "". */
-export async function fikirBul({ dosyalar, sor, gecmis }) {
-  const ekranlar = await kopyada(dosyalar, ekranlariCek);
-  const adlar = Object.keys(ekranlar).filter((a) => !/podlar|bakiye|yardim|otofabrika/.test(a));
-  const bas = Math.floor(Date.now() / 86400000) % adlar.length; // her gün başka ekranlar
-  const secilen = [...adlar.slice(bas), ...adlar.slice(0, bas)].slice(0, 5);
+/** Botun kendi fikri; yoksa "". yeniOzellik: küçük iyileştirme yerine yeni özellik. zevk: Mert'in beğendiği ve geri aldığı eski fikirler. */
+export async function fikirBul({ dosyalar, sor, gecmis, zevk = {}, yeniOzellik = false }) {
+  const kendi = ozellikler(dosyalar);
+  const yeni = yeniOzellik && kendi.length < KENDI_FIKRI_SINIRI;
+  const bilgi = await (async () => {
+    if (yeni) return `ITS OWN FEATURES NOW:\n${kendi.map((x) => `${x.ad}: ${x.aciklama}`).join("\n") || "none"}\n\nSCREENS IT ALREADY HAS:\n${metinleri((await kopyada(dosyalar, (klasor) => oynat(klasor, ornekKaset({ dokun: "/yardim" })))).mesajlar)}`;
+    const ekranlar = await kopyada(dosyalar, ekranlariCek);
+    const adlar = Object.keys(ekranlar).filter((a) => !/podlar|bakiye|yardim|otofabrika/.test(a));
+    const bas = Math.floor(Date.now() / 86400000) % adlar.length; // her gün başka ekranlar
+    return [...adlar.slice(bas), ...adlar.slice(0, bas)].slice(0, 5).map((a) => `SCREEN ${a}:\n${metinleri(ekranlar[a].mesajlar)}`).join("\n\n");
+  })();
+  const liste = (x) => (x || []).join("\n").slice(0, 1200) || "-";
   const { metin } = await sor([
-    { role: "system", content: FIKIR_YONERGESI },
-    { role: "user", content: `${secilen.map((a) => `SCREEN ${a}:\n${metinleri(ekranlar[a].mesajlar)}`).join("\n\n")}\n\nALREADY TRIED, choose something else:\n${gecmis.join("\n").slice(0, 1500) || "-"}` },
+    { role: "system", content: yeni ? YENI_FIKIR_YONERGESI : FIKIR_YONERGESI },
+    { role: "user", content: `${bilgi}\n\nTHE OWNER LIKED THESE, think in this direction:\n${liste(zevk.begenilen)}\n\nTHE OWNER REMOVED THESE, nothing similar:\n${liste(zevk.istenmeyen)}\n\nALREADY TRIED, choose something else:\n${liste(gecmis)}` },
   ]);
   return (String(metin || "").match(/FIKIR:\s*(.+)/)?.[1] || "").replace(/[*`_]/g, "").trim().slice(0, 400);
 }

@@ -57,25 +57,31 @@ function elVer(ad, x, o, durum) {
     await yaz(o, DURUM, durum);
     return true;
   };
+  const verilen = new WeakSet(), ver = (d) => (verilen.add(d), d);
+  /** Ekrana yalnız buradan alınan düğme konur: özellik iş yaptıran bir düğmeyi elle kuramaz. */
+  const sirala = (tuslar) => tuslar.filter(Boolean).map((s) => [s].flat().filter(Boolean)).map((s) => {
+    if (s.some((d) => !verilen.has(d))) throw new TypeError("düğmeler b.dugme, b.ekranDugmesi ya da b.izle ile yapılır");
+    return s;
+  });
   const kendiDugmesi = (yazi, deger = "") => {
     const komut = `${x.komut} ${deger}`.trim();
     if (new TextEncoder().encode(komut).length > 64) throw new RangeError("düğme değeri çok uzun");
-    return dugme(String(yazi), komut);
+    return ver(dugme(String(yazi), komut));
   };
   return {
     e, kisa, para, say, tarih, vakit: vakitOku, dugme: kendiDugmesi,
     simdi: { ts: simdi, gun: bugun, saat: t.toISOString().slice(11, 16), haftaGunu: t.getUTCDay() || 7 },
     ekranDugmesi: (yazi, komut) => {
       if (!OKUYAN_EKRANLAR.has(komut)) throw new RangeError(`${komut} bir özellikten açılamaz`);
-      return dugme(String(yazi), komut);
+      return ver(dugme(String(yazi), komut));
     },
-    izle: (yazi, video) => baglanti(String(yazi), izlemeAdresi(String(video.videoId || video), video.tur)),
-    goster: (satirlar, tuslar = []) => ciz(o, [`<b>${e(x.ad)}</b>`, "", ...[satirlar].flat()], [...tuslar, [dugme("⏸ Kapat", `/ozellikler kapat ${ad}`), dugme("🧩 Özelliklerim", "/ozellikler"), ANA]]),
+    izle: (yazi, video) => ver(baglanti(String(yazi), izlemeAdresi(String(video.videoId || video), video.tur))),
+    goster: (satirlar, tuslar = []) => ciz(o, [`<b>${e(x.ad)}</b>`, "", ...[satirlar].flat()], [...sirala(tuslar), [dugme("⏸ Kapat", `/ozellikler kapat ${ad}`), dugme("🧩 Özelliklerim", "/ozellikler"), ANA]]),
     sor: (yazi, ornek = "") =>
       o.a.tgCall(o.env.TELEGRAM_BOT_TOKEN, "sendMessage", { chat_id: o.chatId, text: `🧩 ${x.ad}: ${yazi}\nBu mesaja yanıt yaz.`, reply_markup: { force_reply: true, ...(ornek && { input_field_placeholder: kisa(`Örn: ${ornek}`, 60) }) } }),
     bildir: async (satirlar, tuslar = []) => {
       if (!(await hak(ad, "mesaj", GUNLUK_MESAJ))) return false;
-      await ciz({ ...o, messageId: null }, [`<b>${e(x.ad)}</b>`, "", ...[satirlar].flat()], [...tuslar, [kendiDugmesi("👀 Aç")]]);
+      await ciz({ ...o, messageId: null }, [`<b>${e(x.ad)}</b>`, "", ...[satirlar].flat()], [...sirala(tuslar), [kendiDugmesi("👀 Aç")]]);
       return true;
     },
     oku: async (varsayilan = null) => (kayitli = await oku(o, kendi, varsayilan)) && structuredClone(kayitli),
