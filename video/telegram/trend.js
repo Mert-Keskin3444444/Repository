@@ -120,7 +120,7 @@ export async function trendKomutu(cmd, parts, o) {
   if (o.messageId) await a.tgRender(env.TELEGRAM_BOT_TOKEN, o.chatId, o.messageId, bekle);
   const kart = o.messageId || (await a.tgCall(env.TELEGRAM_BOT_TOKEN, "sendMessage", { chat_id: o.chatId, text: bekle }))?.result?.message_id;
   const ciz = (metin, tuslar) => a.tgRender(env.TELEGRAM_BOT_TOKEN, o.chatId, kart, metin, { inline_keyboard: tuslar });
-  const alt = [{ text: "🎲 Rastgele", callback_data: "/uret_rastgele" }, { text: "⬅ Video Menüsü", callback_data: "/kat_video" }];
+  const alt = [{ text: "🎲 Rastgele", callback_data: "/uret_rastgele" }, { text: "⬅ Yeni Video", callback_data: "/kat_video" }];
   const { kaynak, liste } = await gundemOku();
   if (!liste.length) {
     await ciz("⚠️ Gündem şu an okunamadı. Birazdan tekrar dene.", [[{ text: "🔄 Tekrar Dene", callback_data: "/trend" }], alt]);

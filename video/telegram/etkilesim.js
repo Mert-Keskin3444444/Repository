@@ -18,7 +18,7 @@ const EN_AZ_SURE = 15;
 const oku = (o, k, v = null) => o.a.kvGet(o.env, k, v, "json");
 const kisa = (x, n) => ([...String(x || "")].length > n ? `${[...String(x)].slice(0, n - 1).join("")}…` : String(x || ""));
 const de = (o, metin, tuslar = [], messageId = o.messageId) => o.a.tgRender(o.env.TELEGRAM_BOT_TOKEN, o.chatId, messageId, metin, { inline_keyboard: tuslar });
-const MENU = [{ text: "🗳 Oylar", callback_data: "/oylar" }, { text: "⬅ Video Menüsü", callback_data: "/kat_video" }];
+const MENU = [{ text: "🗳 Oylar", callback_data: "/oylar" }, { text: "⬅ Yeni Video", callback_data: "/kat_video" }];
 
 // ───────── Metinler ─────────
 export const secimKonusu = (konu, s) =>

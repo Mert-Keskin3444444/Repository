@@ -1,0 +1,282 @@
+// Nöbetçi, anahtar yenileme ve pod kapanma süresi: botun kendi başına ayakta kalması.
+import assert from "node:assert/strict";
+import { createHmac } from "node:crypto";
+import { test } from "node:test";
+import { nesneTaklit } from "./nesne_taklit.mjs";
+import { podAcan, runpodTaklit } from "./runpod_taklit.mjs";
+
+const { default: worker, SenaryoYazari } = await import("../video/telegram/cloudflare_worker.js");
+const { sureAdi, sureOku } = await import("../video/telegram/kapanma.js");
+const BASLIK = { "X-Telegram-Bot-Api-Secret-Token": createHmac("sha256", "T").update("mert-engine-webhook-v1").digest("hex") };
+const DK = 60000;
+const GROQ_LISTE = ["openai/gpt-oss-120b", "openai/gpt-oss-20b", "qwen/qwen3.8-27b"].map((id) => ({ id, context_window: 131072 }));
+
+/** google(form): jeton sunucusunun yanıtı. giris(url): izin sayfasının yönlendirdiği adres. */
+function kur({ kv = {}, pods = [], bakiye = 10, google, giris, groqModeller = () => Response.json({ data: GROQ_LISTE }), github, groq } = {}) {
+  const store = new Map(Object.entries({ nobetci: { ts: Date.now(), youtube: "acik", groq: "acik", model: "" }, ...kv }).map(([k, v]) => [k, typeof v === "string" ? v : JSON.stringify(v)]));
+  const kayit = { tg: [], runpod: [], jeton: [], anahtar: [] };
+  const env = {
+    TELEGRAM_BOT_TOKEN: "T", TELEGRAM_USER_ID: "42", RUNPOD_API_KEY: "K", GROQ_API_KEY: "G", YOUTUBE_CLIENT_ID: "istemci", YOUTUBE_CLIENT_SECRET: "b", YOUTUBE_REFRESH_TOKEN: "eski",
+    CHAT_MEMORY: {
+      get: async (k, o) => { const v = store.get(k) ?? null; return v && (o?.type || o) === "json" ? JSON.parse(v) : v; },
+      put: async (k, v) => void store.set(k, String(v)),
+      delete: async (k) => void store.delete(k),
+      list: async ({ prefix = "" } = {}) => ({ keys: [...store.keys()].filter((k) => k.startsWith(prefix)).map((name) => ({ name })), list_complete: true }),
+    },
+  };
+  env.YAZAR = nesneTaklit(SenaryoYazari, env);
+  const b = {
+    env, store, kayit, pods, bakiye,
+    json: (k) => JSON.parse(store.get(k) || "null"),
+    son: () => kayit.tg.filter((m) => m.text).at(-1),
+    metinler: () => kayit.tg.filter((m) => m.text).map((m) => m.text).join("\n---\n"),
+    acti: () => kayit.runpod.filter(podAcan).length,
+    async gonder(update) {
+      let is;
+      await worker.fetch(new Request("https://w/", { method: "POST", headers: BASLIK, body: JSON.stringify(update) }), env, { waitUntil: (p) => (is = p) });
+      await is;
+      await env.YAZAR.calistir();
+    },
+    dokun: (data) => b.gonder({ callback_query: { id: "1", data, from: { id: 42 }, message: { message_id: 7, chat: { id: 42 } } } }),
+    yaz: (text, ek = {}) => b.gonder({ message: { message_id: 55, text, from: { id: 42 }, chat: { id: 42 }, ...ek } }),
+    async tur() { await worker.scheduled({}, env); await env.YAZAR.calistir(); },
+    api: async (yol, govde, key = "K") => worker.fetch(new Request("https://w" + yol, { method: govde ? "POST" : "GET", headers: { "x-mert-key": key }, body: govde && JSON.stringify(govde) }), env, {}),
+  };
+  globalThis.fetch = async (url, init = {}) => {
+    url = String(url);
+    if (url.includes("api.telegram.org")) {
+      const metod = url.split("/").pop();
+      kayit.tg.push({ metod, ...JSON.parse(init.body) });
+      return Response.json({ ok: true, result: metod === "getWebhookInfo" ? { url: "https://w/", max_connections: 40 } : { message_id: 900 } });
+    }
+    if (url.includes("oauth2.googleapis")) {
+      const form = Object.fromEntries(init.body);
+      kayit.jeton.push(form);
+      return Response.json(google?.(form) || { access_token: "tok" });
+    }
+    if (url.includes("accounts.google.com")) return new Response(null, { status: 302, headers: { location: (giris || (() => "https://accounts.google.com/v3/signin/identifier?x=1"))(new URL(url).searchParams.get("redirect_uri")) } });
+    if (url.includes("googleapis.com/youtube")) return Response.json({ items: [{ id: "vid", snippet: { title: "Pıt <Kanalı>" }, statistics: { viewCount: "5" }, contentDetails: { relatedPlaylists: { uploads: "UU" } }, status: { privacyStatus: "private" } }] });
+    if (url.includes("groq.com")) {
+      kayit.anahtar.push(init.headers.Authorization);
+      if (url.endsWith("/models")) return groqModeller(init.headers.Authorization);
+      const c = groq?.(JSON.parse(init.body));
+      return Response.json({ choices: [{ message: { content: c === undefined ? "bozuk{" : JSON.stringify(c) } }] });
+    }
+    if (url.includes("api.github.com")) return github?.(init.headers.Authorization) || Response.json({ workflow_runs: [] });
+    if (url.includes("runpod.io")) {
+      const anahtar = init.headers.Authorization;
+      if (anahtar && anahtar !== "Bearer K") kayit.anahtar.push(anahtar);
+      return runpodTaklit(url, anahtar ? { ...init, headers: { ...init.headers, Authorization: "Bearer K" } } : init, kayit.runpod, { pods: b.pods, bakiye: b.bakiye, gql: () => ({}) });
+    }
+    throw new Error("beklenmeyen istek: " + url);
+  };
+  return b;
+}
+const tuslar = (m) => (m.reply_markup?.inline_keyboard || []).flat();
+const zaman = (t, ms) => t.mock.timers.setTime(Date.now() + ms);
+const pod = (ek) => ({ id: "p1", name: "mert-engine-a40-auto", desiredStatus: "RUNNING", ...ek });
+
+test("nöbetçi kapanan YouTube oturumunu bir kez söyler, bağlanınca düzeldiğini de söyler; ağ hatasında susar", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: Date.parse("2026-12-28T09:00:00Z") });
+  let durum = { error: "internal_failure" };
+  const b = kur({ google: () => durum });
+  const say = () => b.kayit.tg.filter((m) => /YOUTUBE OTURUMU KAPANDI/.test(m.text)).length;
+  zaman(t, 60 * DK);
+  await b.tur();
+  assert.equal(say(), 0, "Google'ın geçici hatası kapanma sayılmaz");
+  durum = { error: "invalid_grant", error_description: "Token has been expired or revoked." };
+  zaman(t, 60 * DK);
+  await b.tur();
+  assert.equal(say(), 1);
+  assert.ok(tuslar(b.kayit.tg.find((m) => /KAPANDI/.test(m.text))).some((d) => d.callback_data === "+/youtube_bagla"));
+  for (let i = 0; i < 6; i++) (zaman(t, 15 * DK), await b.tur());
+  assert.equal(say(), 1, "aynı haber yinelenmez");
+  durum = { access_token: "tok" };
+  zaman(t, 60 * DK);
+  await b.tur();
+  assert.match(b.metinler(), /YouTube oturumu yeniden açık/);
+});
+
+test("deneme modundaki Google izni dolmadan haber verilir", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: Date.parse("2026-12-28T09:00:00Z") });
+  let kalan = 5 * 86400;
+  const b = kur({ google: () => ({ access_token: "tok", refresh_token_expires_in: kalan }) });
+  zaman(t, 60 * DK);
+  await b.tur();
+  assert.doesNotMatch(b.metinler(), /KAPANMAK ÜZERE/);
+  kalan = 30 * 3600;
+  zaman(t, 60 * DK);
+  await b.tur();
+  assert.match(b.metinler(), /KAPANMAK ÜZERE[\s\S]*30 saat/);
+});
+
+test("nöbetçi geçersiz Groq anahtarını ve değişen modeli söyler", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: Date.parse("2026-12-28T09:00:00Z") });
+  let yanit = () => Response.json({ data: GROQ_LISTE.slice(1) });
+  const b = kur({ kv: { model_vekil: { "openai/gpt-oss-120b": { id: "moonshotai/kimi-k3", cikar: [], ts: 1 } } }, groqModeller: () => yanit() });
+  zaman(t, 60 * DK);
+  await b.tur();
+  assert.match(b.metinler(), /MODELİ DEĞİŞTİ[\s\S]*gpt-oss-120b kaldırıldı, yerine kimi-k3 yazıyor/);
+  yanit = () => new Response("{}", { status: 401 });
+  zaman(t, 60 * DK);
+  await b.tur();
+  zaman(t, 60 * DK);
+  await b.tur();
+  assert.equal(b.kayit.tg.filter((m) => /GROQ ANAHTARI GEÇERSİZ/.test(m.text)).length, 1);
+  assert.equal(b.kayit.tg.filter((m) => /MODELİ DEĞİŞTİ/.test(m.text)).length, 1);
+});
+
+test("YouTube Telegram'dan yeniden bağlanır: adres yapıştırılır, yeni oturum şifreli saklanır, bot ve yeni pod onu kullanır", async () => {
+  const b = kur({
+    google: (f) => (f.grant_type === "authorization_code" ? { access_token: "yeni_tok", refresh_token: "yeni_gizli", scope: "https://www.googleapis.com/auth/youtube.force-ssl", refresh_token_expires_in: 604800 } : f.refresh_token === "yeni_gizli" ? { access_token: "tok" } : { error: "invalid_grant" }),
+    pods: [pod({ id: "duran", desiredStatus: "EXITED", memoryInGb: 64 })],
+    kv: { uret_kuyruk: [{ id: "a", konu: "x", baslik: "B" }] },
+  });
+  await b.dokun("/youtube_bagla");
+  const adres = new URL(tuslar(b.son()).find((d) => d.url).url);
+  assert.equal(adres.searchParams.get("redirect_uri"), "http://127.0.0.1:8765/");
+  assert.equal(adres.searchParams.get("access_type"), "offline");
+  const durum = adres.searchParams.get("state");
+  await b.yaz(`http://127.0.0.1:8765/?state=baskasi&code=4/abc&scope=x`);
+  assert.match(b.son().text, /BAĞLANMADI/);
+  await b.yaz(`http://127.0.0.1:8765/?state=${durum}&code=4%2Fabc&scope=x`);
+  assert.match(b.son().text, /YOUTUBE BAĞLANDI[\s\S]*Pıt &lt;Kanalı&gt;[\s\S]*7 gün sonra/);
+  const istek = b.kayit.jeton.find((f) => f.grant_type === "authorization_code");
+  assert.equal(istek.code, "4/abc");
+  const { createHash } = await import("node:crypto");
+  assert.equal(createHash("sha256").update(istek.code_verifier).digest("base64url"), adres.searchParams.get("code_challenge"));
+  assert.ok(![...b.store.values()].some((v) => v.includes("yeni_gizli")), "oturum KV'de açık yazılmaz");
+  await b.yaz(`http://127.0.0.1:8765/?state=${durum}&code=4%2Fabc&scope=x`);
+  assert.match(b.son().text, /BAĞLANMADI/, "aynı adres ikinci kez geçmez");
+  await b.dokun("/uret_baslat");
+  const acilan = b.kayit.runpod.filter(podAcan);
+  assert.deepEqual(acilan.map((g) => g.islem), ["ac"], "eski oturumu taşıyan durmuş pod sürdürülmez");
+  assert.equal(acilan[0].govde.env.YOUTUBE_REFRESH_TOKEN, "yeni_gizli");
+  // Sır sonradan Cloudflare'de yenilenirse o geçerlidir. Yeni KV nesnesi: başka bir Worker kopyası, belleği boş.
+  b.env.CHAT_MEMORY = { ...b.env.CHAT_MEMORY };
+  b.env.YOUTUBE_REFRESH_TOKEN = "cloudflareden";
+  b.kayit.jeton.length = 0;
+  await b.dokun("/sistem");
+  assert.ok(b.kayit.jeton.length && b.kayit.jeton.every((f) => f.refresh_token === "cloudflareden"));
+});
+
+test("Google dönüş adresini kabul etmezse sıradaki denenir, hiçbiri olmazsa ne ekleneceği söylenir", async () => {
+  const hata = "https://accounts.google.com/signin/oauth/error?authError=x";
+  const web = kur({ giris: (geri) => (geri.includes("127.0.0.1") ? hata : "https://accounts.google.com/v3/signin/identifier") });
+  await web.dokun("/youtube_bagla");
+  assert.equal(new URL(tuslar(web.son()).find((d) => d.url).url).searchParams.get("redirect_uri"), "https://developers.google.com/oauthplayground");
+  const hic = kur({ giris: () => hata });
+  await hic.dokun("/youtube_bagla");
+  assert.match(hic.son().text, /KABUL ETMİYOR[\s\S]*oauthplayground/);
+});
+
+test("yapıştırılan anahtar denenir, çalışıyorsa geçerli olur ve mesaj silinir; çalışmıyorsa eskisi durur", async () => {
+  const iyi = "gsk_" + "a".repeat(40);
+  const b = kur({ groqModeller: (k) => (k === `Bearer ${iyi}` ? Response.json({ data: GROQ_LISTE }) : new Response("{}", { status: 401 })) });
+  await b.yaz("gsk_" + "b".repeat(40));
+  assert.match(b.son().text, /DEĞİŞMEDİ[\s\S]*401/);
+  assert.equal(b.store.get("anahtarlar"), undefined);
+  await b.yaz(iyi);
+  assert.match(b.son().text, /ANAHTAR YENİLENDİ/);
+  assert.equal(b.kayit.tg.filter((m) => m.metod === "deleteMessage" && m.message_id === 55).length, 2);
+  b.kayit.anahtar.length = 0;
+  await b.dokun("/sistem");
+  assert.deepEqual([...new Set(b.kayit.anahtar)], [`Bearer ${iyi}`]);
+});
+
+test("yenilenen RunPod anahtarıyla pod kuyruğa, arşive ve paylaşım kopyasına ulaşır, eskisi reddedilir", async () => {
+  const yeni = "rpa_" + "C".repeat(40);
+  const b = kur({ pods: [pod()] });
+  await b.yaz(yeni);
+  assert.match(b.son().text, /YENİLENDİ[\s\S]*eski anahtarla/);
+  for (const [yol, govde] of [["/kuyruk_api"], ["/arsiv/kare"], ["/paylas/is1", { boyut: 9, parca: 1 }]]) {
+    assert.notEqual((await b.api(yol, govde, yeni)).status, 401, yol);
+    assert.equal((await b.api(yol, govde)).status, 401, yol);
+  }
+});
+
+test("GitHub jetonu yalnız depoya yazabiliyorsa saklanır", async () => {
+  let push = false;
+  const b = kur({ github: () => Response.json({ permissions: { push } }) });
+  await b.yaz("github_pat_" + "d".repeat(40));
+  assert.match(b.son().text, /yazma yetkisi yok/);
+  push = true;
+  await b.yaz("github_pat_" + "d".repeat(40));
+  assert.match(b.son().text, /YENİLENDİ/);
+});
+
+test("pod açılmadan önce bakiye ve YouTube denenir; Mert isterse yine de üretir", async () => {
+  const gecmis = [{ id: "g", durum: "yayinda", dk: 80, usd: 0.8, sure: 15, res: "720p60", ts: 1 }];
+  const kuyruk = [{ id: "a", konu: "x", baslik: "B", sure: 15, cozunurluk: "720p60" }];
+  const fakir = kur({ bakiye: 0.5, kv: { uret_kuyruk: kuyruk, uretim_gecmis: gecmis } });
+  await fakir.dokun("/uret_baslat");
+  assert.match(fakir.son().text, /Pod açılmadı\. Bakiyen \$0\.50, sıradaki video yaklaşık \$0\.80/);
+  assert.equal(fakir.acti(), 0);
+  assert.ok(tuslar(fakir.son()).some((d) => d.text === "▶️ Yine de Üret" && d.callback_data === "/uret_baslat ikinci"));
+  await fakir.dokun("/uret_baslat ikinci");
+  assert.equal(fakir.acti(), 1);
+  const kopuk = kur({ kv: { uret_kuyruk: kuyruk }, google: () => ({ error: "invalid_grant" }) });
+  await kopuk.dokun("/uret_baslat");
+  assert.match(kopuk.son().text, /YouTube oturumu kapalı/);
+  assert.equal(kopuk.acti(), 0);
+  const kesinti = kur({ kv: { uret_kuyruk: kuyruk }, google: () => ({ error: "temporarily_unavailable" }) });
+  await kesinti.dokun("/uret_baslat");
+  assert.equal(kesinti.acti(), 1, "Google'ın geçici kesintisi üretimi durdurmaz");
+});
+
+test("yazılan süre saniyeye çevrilir", () => {
+  const olmali = { 90: 90, "90 sn": 90, "45 saniye": 45, 5: 300, "5 dk": 300, "3 dakika olsun": 180, "1,5 dk": 90, "bir dakika": 60, "yarım saat": 1800, "1 saat": 3600, "Pod 2 Dakika bekle": 120, "bilmem": null };
+  for (const [m, sn] of Object.entries(olmali)) assert.equal(sureOku(m), sn, m);
+  assert.deepEqual([30, 60, 90, 300].map(sureAdi), ["30 sn", "1 dk", "1 dk 30 sn", "5 dk"]);
+});
+
+test("Mert kapanma süresini düğmeyle, yanıtla ya da düz cümleyle ayarlar; pod süreyi kuyrukla birlikte alır", async () => {
+  const b = kur();
+  const podun = async () => (await (await b.api("/kuyruk_api")).json()).bosta_sn;
+  assert.equal(await podun(), 60);
+  await b.dokun("/kapanma 300 sn");
+  assert.match(b.son().text, /✅ Pod artık işi bitince 5 dk bekleyip kapanacak/);
+  assert.equal(await podun(), 300);
+  await b.dokun("/kapanma yaz");
+  await b.yaz("90 saniye", { reply_to_message: { text: b.son().text } });
+  assert.equal(await podun(), 90);
+  await b.yaz("pod kapanma süresi 10 dakika olsun");
+  assert.equal(await podun(), 600);
+  for (const olmaz of ["5 saniye", "3 saat"]) {
+    await b.yaz(`/kapanma ${olmaz}`);
+    assert.match(b.son().text, /değişmedi/, olmaz);
+  }
+  await b.yaz("/kapanma ne bileyim");
+  assert.match(b.son().text, /anlayamadım/);
+  assert.equal(await podun(), 600);
+});
+
+test("işi biten pod kendini kapatamazsa bot kapatır; işi olan ya da deneme podu kapatılmaz", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: Date.parse("2026-12-28T09:00:00Z") });
+  const dondu = async (ek) => {
+    const b = kur({ pods: [pod()], ...ek });
+    for (let i = 0; i < 4; i++) {
+      await b.api("/kuyruk_api/done", { nabiz: "p1" });
+      await b.tur();
+      zaman(t, 15 * DK);
+    }
+    return b;
+  };
+  const durdu = (b) => b.kayit.runpod.some((g) => g.islem === "durdur");
+  const bos = await dondu({});
+  assert.ok(durdu(bos));
+  assert.match(bos.metinler(), /açıktı, bakiyen erimesin diye kapattım/);
+  assert.doesNotMatch(bos.metinler(), /ALARM/);
+  assert.ok(!durdu(await dondu({ kv: { uret_kuyruk: [{ id: "a", konu: "x" }] } })));
+  assert.ok(!durdu(await dondu({ kv: { pod_bosta_sn: "3600" } })), "Mert uzun süre istediyse beklenir");
+  assert.ok(!durdu(await dondu({ pods: [pod({ name: "kalite-kiyas" })] })));
+});
+
+test("bot kendiliğinden pod açmaz: kuyrukta iş olsa da iki gün boyunca Mert'in düğmesini bekler", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: Date.parse("2026-12-28T09:00:00Z") });
+  const b = kur({ kv: { yt_upload_mode: "auto", uret_kuyruk: [{ id: "mert1", konu: "x", baslik: "Mert'in işi" }] } });
+  for (let i = 0; i < 192; i++) (await b.tur(), zaman(t, 15 * DK));
+  assert.equal(b.acti(), 0);
+  await b.dokun("/uret_baslat");
+  assert.equal(b.acti(), 1);
+});
