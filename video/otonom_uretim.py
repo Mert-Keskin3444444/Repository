@@ -231,7 +231,7 @@ def _modelleri_onden_oku(kareler: str, bitti: threading.Event, sonraki) -> None:
 
     eski = cizilen()
     bitti.wait(1)                       # kareler önceki denemeden hazırsa kare modeli hiç gerekmez
-    for model in (otonom_kareler.MODEL, otonom_kareler.OLCER, "openbmb/VoxCPM2", otonom_denetci.MODEL, otonom_denetci.EL_MODEL):
+    for model in (otonom_kareler.MODEL, otonom_kareler.OLCER, "openbmb/VoxCPM2", otonom_denetci.MODEL, otonom_denetci.EL_MODEL, otonom_denetci.POZ_MODEL):
         if not bitti.is_set():
             render.on_oku(model, HF_ORTAM["HF_HOME"])
     while not bitti.is_set() and cizilen() <= eski:
