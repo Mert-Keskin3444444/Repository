@@ -19,7 +19,7 @@ const yeniVideo = (o) =>
   ciz(
     o,
     ["🪄 <b>YENİ VİDEO</b>", "", "🎲 <b>Rastgele</b>: konuya, tarza ve süreye ben karar veririm.", "✍️ <b>Kendi Konum</b>: konuyu sen yazarsın, gerisi benden.", "", "<i>Düz yazman da yeter: \"kayıp yıldızı arayan robotu anlatan video yap\"</i>"],
-    [[dugme("🎲 Rastgele", "/uret_rastgele", "primary"), dugme("✍️ Kendi Konum", "/uret_konu")], [dugme("🎨 Tarz Seç", "/uret_sihirbaz"), dugme("✨ Özel Videolar", "/ozel")], [dugme("🎛 Video Ayarları", "/video_ayar"), ANA]]
+    [[dugme("🎲 Rastgele", "/uret_rastgele", "primary"), dugme("✍️ Kendi Konum", "/uret_konu")], [dugme("🎨 Tarz Seç", "/uret_sihirbaz"), dugme("✨ Özel Videolar", "/ozel")], [dugme("✈️ Otopilot: kendiliğinden üretsin", "/otopilot")], [dugme("🎛 Video Ayarları", "/video_ayar"), ANA]]
   );
 
 const ozelVideolar = (o) =>
@@ -41,7 +41,7 @@ async function yayin(o) {
       onay ? [dugme(`🔔 Onay Bekleyen (${onay})`, "/onaylar", "success")] : null,
       [dugme("🗓 Yayın Takvimi", "/takvim"), dugme("🚀 Yayın Modu", "/yayin_mod")],
       [dugme("📺 YouTube Videolarım", "/videolar"), dugme("🎞 Üretilenler", "/gecmis")],
-      [dugme("📲 Sosyal Medya", "/sosyal"), dugme("📊 İstatistik", "/istatistik")],
+      [dugme("📲 Sosyal Medya", "/sosyal"), dugme("📊 İstatistik ve Karne", "/istatistik")],
       [ANA],
     ]
   );

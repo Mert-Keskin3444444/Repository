@@ -206,6 +206,7 @@ export async function fabrikaCiz(o, { pod = null } = {}) {
       pod?.ikinci ? [dugme(pod.ikinci, `/otofabrika ac ${kalan} ikinci`)] : null,
       [1, 3, 5].map((n) => dugme(`▶️ ${n} video`, `/otofabrika ac ${n}`)),
       [...(kalan ? [dugme("🛑 Durdur", "/otofabrika kapat", "danger")] : []), dugme("🎛 Video Ayarları", "/video_ayar")],
+      [dugme("✈️ Her Gün Kendiliğinden Üretsin", "/otopilot")],
       [dugme("⬅ Yeni Video", "/kat_video"), ANA],
     ]
   );
