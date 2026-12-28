@@ -134,6 +134,7 @@ test("izin cümlesi okunmayan, uzunluğu ya da sözü uymayan kayıt alınmaz; n
   for (const [kurulum, ek, ses, neden] of [
     [{}, { voice: undefined, text: "merhaba" }, {}, /ses dosyasıyla yanıt ver/],
     [{}, {}, { duration: 2 }, /2 sn sürdü/],
+    [{}, {}, { duration: 8 }, /8 sn sürdü/], // metin 176 harf: motor saniyede 24 harften hızlı okumayı almaz
     [{}, {}, { duration: 60 }, /60 sn sürdü/],
     [{}, {}, { file_size: 9e6 }, /çok büyük/],
     [{ duyulan: "Bugün hava çok güzel, <b>sahile</b> gidelim" }, {}, {}, /metne uymadı[\s\S]*Bugün hava/],

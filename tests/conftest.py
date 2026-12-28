@@ -5,6 +5,7 @@ REPO_ROOT = pathlib.Path(__file__).parent.parent
 VIDEO_ROOT = REPO_ROOT / "video"
 RUNPOD_DIR = VIDEO_ROOT / "runpod"
 FIXTURES   = pathlib.Path(__file__).parent / "fixtures"
+os.environ.setdefault("MERT_YUZ_KIMLIK", "0")       # 37 MB'lık yüz modeli testte inmesin; yüz testleri kendisi açar ve sahtesini takar
 
 
 def pytest_collection_modifyitems(config, items):
