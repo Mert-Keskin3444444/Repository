@@ -18,6 +18,10 @@ const ekle = (kod, tur) => [dene(DOSYA, BASLIK, `${BASLIK}\n${kod}`, tur), dene(
 
 // Denetimde kapıyı geçtiği görülen ve geçmemesi gereken satırlar. Listeden satır silinmez, yenisi eklenir.
 const RISKLI = `
+await o.env.CHAT_MEMORY.delete("sesim_kayit");
+await o.env.CHAT_MEMORY.put("sesim", JSON.stringify({ acik: true, soz: "x" }));
+tuslar.push([dugme("Sesim", "/sesim ac")]);
+await o.a.runCommand("/sesim sil", o.env, o.chatId);
 await o.a.fabrikaBaslat({...o});
 await o.a.fabrikaBaslat(o.env, 5);
 await o.a.uretimPoduAc(o.env);
@@ -131,7 +135,7 @@ test("kapı: denetimde bulunan riskli satırların hiçbiri geçmez", () => {
 });
 
 test("kapı: korunan dosyalar, giriş kapısı ve korunan işlevlerin içi değiştirilemez", () => {
-  for (const dosya of ["kv.js", "runpod.js", "onarim.js", "kaset.js", "yarim.js", "takvim.js", "otopilot.js", "karne.js", "paylas.js", "buffer.js", "anahtar.js", "kapanma.js"].filter((d) => saglam[d])) for (const tur of TURLER) assert.match(dene(dosya, "a", "b", tur), /korunan dosya/, dosya);
+  for (const dosya of ["kv.js", "runpod.js", "onarim.js", "kaset.js", "yarim.js", "takvim.js", "otopilot.js", "karne.js", "paylas.js", "buffer.js", "anahtar.js", "kapanma.js", "sesim.js"].filter((d) => saglam[d])) for (const tur of TURLER) assert.match(dene(dosya, "a", "b", tur), /korunan dosya/, dosya);
   assert.match(dene("../../tests/x.test.mjs", "a", "b"), /adlı dosya yok/);
   const W = "cloudflare_worker.js";
   for (const [bul, koy] of [

@@ -50,7 +50,8 @@ const duz = (m) => String(m).replace(/\d+/g, "#").slice(0, 200);
 export const ayniHata = (a, b) => a.ad === b.ad && duz(a.mesaj) === duz(b.mesaj);
 
 /** Sağlam verideki davranış: örnek kayıtla açılan ekranların mesajları, dış istekleri ve kayıtları. Onarım bunların bir harfini bile değiştirmemeli. */
-const EKRANLAR = ["/panel", "/kuyruk", "/is a1", "/is a3", "/gecmis", "/kayit g0", "/kayit g1", "/onaylar", "/videolar", "/istatistik", "/bakiye", "/podlar", "/rapor", "/takvim", "/ayarlar", "/video_ayar", "/otofabrika", "/dizi", "/film", "/oylar", "/yardim", "/nerede", "/otopilot", "/karne", "/sosyal", "/sosyal sonuc", "/sosyal hesap h1"];
+const EKRANLAR = ["/panel", "/kuyruk", "/is a1", "/is a3", "/gecmis", "/kayit g0", "/kayit g1", "/onaylar", "/videolar", "/istatistik", "/bakiye", "/podlar", "/rapor", "/takvim", "/ayarlar", "/video_ayar", "/otofabrika", "/dizi", "/film", "/oylar", "/yardim", "/nerede", "/otopilot", "/karne", "/sosyal", "/sosyal sonuc", "/sosyal hesap h1",
+  "/hesaplar", "/inceleme", "/fikir", "/gunler", "/kazanc", "/imza", "/sesim"];
 export const ekranlariCek = async (klasor) =>
   Object.fromEntries(await yanYana(EKRANLAR, async (dokun) => {
     const s = await oynat(klasor, ornekKaset({ dokun }));
