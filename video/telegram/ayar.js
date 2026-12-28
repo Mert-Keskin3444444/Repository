@@ -156,6 +156,7 @@ async function sihirbazEkrani(o, ayar, not = "", sekme = "") {
       satir("sure", "/uret_sure"),
       sekmeler.slice(0, 3),
       sekmeler.slice(3),
+      ...(grup === "gercek" ? [[dugme("📖 Gerçekten Yaşanmış", "/uret_tarz yasanmis")]] : []),
       ...ikiser(tarzlar),
       [dugme("🎛 Bütün Ayarlar", "/video_ayar"), dugme("📸 Kahramanlarım", "/foto")],
       [dugme("⬅ Yeni Video", "/kat_video"), ANA],
