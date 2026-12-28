@@ -484,7 +484,7 @@ def _ters_sorulari(bas: str, ozel: str, ikinci: str) -> list[tuple[str, str | in
     s = []
     if ust and onun and not {*ust.split()} & {*onun.split()}:
         s = [("ters", TERS.format(f"{kim} in the {kendi}", _artikelli(oteki)), False) for kim, kendi, oteki in ((biz, ust, onun), (o, onun, ust))
-             if kim and not re.search(rf"\b{oteki.split()[-1]}\b", ozel, re.I)]
+             if kim and not _degisir(oteki, "ust", ozel) and not re.search(rf"\b(?:wear\w*|in|inside|into|under|beneath|shar\w+)\s+(?:his|her|its|their|the)\s+(?:[\w'’-]+\s+){{0,3}}?{oteki.split()[-1]}\b", ozel, re.I)]
     if not biz or not o:
         return s
     if (biz in ("man", "boy")) == (o in ("man", "boy")):
@@ -545,6 +545,25 @@ def _sade(giysi: str) -> str:
     return " ".join([*(["an" if (s + [ad])[0][0] in "aeiou" else "a"] if ilk and ilk[0] in ("a", "an") else ilk), *s, ad])
 
 
+# Sahnede adı geçen giysi, saç ve sakal hiç sorulmuyordu: "his coat trails behind him", "jacket snaps in the wind", "moustache trembling" değişen bir şey anlatmaz.
+# Kırk üç gerçek filmde böyle otuz sahne vardı, giysinin en çok göründüğü sahneler. Yalnız çıkan, düşen, elde tutulan, başkasına verilen giysi sorulmaz.
+_GIYSI_ALIR = (r"\b(?:tak(?:es?|ing)|took|remov\w*|shed\w*|strip\w*|peel\w*|pull\w*|tug\w*|slip\w*|slid\w*|shrug\w*|throw\w*|threw|toss\w*|fling\w*|flung|drop(?:s|ped|ping)?|los(?:es?|ing|t)|knock\w*|tips?|"
+               r"tipping|lift\w*|rais\w*|hands?|handed|handing|giv\w+|gave|offer\w*|lend\w*|borrow\w*|wrap\w*|drap\w*|cover\w*|wip\w+|dr(?:y|ies|ying)|put(?:s|ting)?|chang\w*|swap\w*|tear\w*|tore|"
+               r"rip\w*|burn\w*|hold\w*|held|clutch\w*|grab\w*|grip\w*|carr\w+|hang\w*|hid(?:es?|ing)|open\w*|unbutton\w*|unzip\w*|fold\w*|wav\w+)(?: on| off| up| open| out of)?"
+               r"(?:\s+(?!(?:against|from|into|onto|at|near|under|beneath|across|in|inside|on|to|towards?|of|beside|behind|below|above)\b)[\w'’-]+){0,6}?\s+"
+               r"|\b(?:without|missing|another|new|empty|spare|torn|burnt|folded|discarded)\s+(?:[\w-]+\s+){0,2}")
+_GIYSI_GIDER = (r"\s+(?:\w+\s+){0,2}?(?:falls?|falling|fell|fl(?:y|ies|ying|ew)|slip\w*|slid\w*|jump\w*|tumbl\w*|roll\w*|drop(?:s|ped|ping)?|hang\w*|l(?:ies|ying|ay)|land\w*|com(?:es|ing) off|blow\w* (?:off|away)|gone|"
+                r"cover\w*|burn\w*|tear\w*|torn|rip\w*|over (?:his|her|its|their|the) (?:head|face|eyes?|child|girl|boy)|in (?:his|her|its|their|both) hands?)\b")
+_KIL_DEGISIR = re.compile(r"\b(?:cut\w*|shav\w*|trim\w*|dye\w*|foam|lather\w*|cover\w*|hid(?:es?|ing|den)|wrap\w*|towel|hood|helmet|fake|wig|remov\w*|peel\w*|burn\w*|turn(?:s|ed|ing)? (?:white|gr[ae]y))\b", re.I)
+
+
+def _degisir(x: str, tur: str, ozel: str) -> bool:
+    """Tarifteki giysi, saç ya da sakal bu sahnede değişiyor mu? Söz, adının geçtiği yan cümlede aranır."""
+    ad = re.escape(x.split()[-1])
+    kalip = rf"\b{ad}\b" if tur in ("sac", "sakal") else rf"(?:{_GIYSI_ALIR}){ad}\b|\b{ad}\b{_GIYSI_GIDER}"
+    return any(re.search(kalip, yan, re.I) and (tur not in ("sac", "sakal") or _KIL_DEGISIR.search(yan)) for yan in re.split(r"[,;.]|\b(?:while|as|then)\b", ozel))
+
+
 def _gorunum_sorulari(tarif: str, kim: str, ozel: str = "", arkadan: bool = False, genis: bool = False) -> list[tuple[str, str | int, bool]]:
     """Kişinin saçı, sakalı, giysisi ve başlığı tarifteki gibi mi. Hayvanda ve robotta yalnız giydiği, şapkalıda saçı sorulmaz."""
     if k.COGUL.match(tarif) or _GORUNMEZ.search(ozel):
@@ -566,7 +585,7 @@ def _gorunum_sorulari(tarif: str, kim: str, ozel: str = "", arkadan: bool = Fals
             r"\b(?:hat|cap|beanie|beret|turban|helmet|hood(?:ed)?|headscarf|towel|wig)\b", ozel, re.I):
         g["sac"] = "a shaved head"
     return [("gorunum", KIL.format(kim, x) if tur in ("sac", "sakal") else GIYSILI.format(kim, _sade(x)), True) for tur, x in g.items()
-            if (insan or hayvan and tur in ("ust", "bas")) and not re.search(rf"\b{x.split()[-1]}\b", ozel, re.I)]
+            if (insan or hayvan and tur in ("ust", "bas")) and not _degisir(x, tur, ozel)]
 
 
 # "In his late 20s" yazan dağcı ak sakallı ve kırk yaşında çizildi, bütün sahnelere öyle geçti (25 Aralık). On üç karede doğru yaşta 0,78-0,97,

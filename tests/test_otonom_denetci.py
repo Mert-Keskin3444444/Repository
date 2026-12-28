@@ -164,6 +164,20 @@ def test_cocuk_yetiskin_cizilmis_mi_sorulur(kahraman, var):
     assert d.onarim_metni(f"{kahraman}. {DUNYA}.", soru) == "" and 0.29 < 1 - d.ESIK["cocuk"] < 0.77
 
 
+@pytest.mark.parametrize("olay, sorulan, atlanan", [
+    ("His navy coat trails behind him, jaw clenched.", "coat", ""), ("His coat snaps in the wind.", "coat", ""), ("Snow streams across his navy coat.", "coat", ""), ("He nods, his grey beard trembling.", "beard", ""),
+    ("His beard lifts as he smiles.", "beard", ""), ("His red cap bends in the wind.", "cap", ""), ("He takes off his navy coat.", "", "coat"), ("His cap falls to the canvas.", "", "cap"),
+    ("He throws his red cap into the air.", "coat", "cap"), ("He wraps his coat around the child.", "cap", "coat"), ("He shaves his beard in the mirror.", "", "beard"), ("He holds his cap in both hands.", "beard", "cap"),
+    ("Crumbs fall on his coat.", "coat", ""), ("Rain droplets explode off his coat.", "coat", ""), ("He pulls a letter out of his coat.", "coat", ""), ("He presses the map against his coat.", "coat", ""),
+    ("He slips out of his coat.", "", "coat"), ("He puts on another coat.", "", "coat"), ("He wipes his eyes with his cap.", "coat", "cap"), ("He hands the boy his coat.", "cap", "coat"),
+    ("His coat hangs on the hook behind him.", "", "coat"), ("He shrugs off his coat.", "", "coat"), ("He holds his fist against his coat.", "coat", "")])
+def test_adi_gecen_giysi_degismedikce_sorulur(olay, sorulan, atlanan):
+    """"His coat trails behind him" yazınca palto hiç sorulmuyordu: kırk üç gerçek filmde giysinin en çok göründüğü otuz sahne."""
+    bas = f"An old man with a short grey beard, wearing a navy wool coat and a red knitted cap. {DUNYA}."
+    sorular = " ".join(s for t, s, _ in d.sahne_sorulari(bas, f"{olay} Full-body shot, 35mm lens.") if t == "gorunum")
+    assert (not sorulan or sorulan in sorular) and (not atlanan or atlanan not in sorular)
+
+
 def test_tek_goz_sahnelerde_iki_goz_diye_sorulur():
     """Ana görselde tek olan göz sahnede ikilenince soran yoktu; yandan görünen doğru kareye "exactly one eye" 0,36 verdi."""
     bas = f"A small tin robot with one round blue glass eye and a red scarf. {DUNYA}."
