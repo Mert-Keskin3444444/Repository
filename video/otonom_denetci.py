@@ -908,7 +908,7 @@ def onarim_metni(bas: str, soru: tuple[str, str | int, bool], ikinci: str = "") 
         ne_olsun = f"Change the image so that it shows this: {ne[ne.index(chr(34)) + 1:-1]}"
     elif tur == "goz":
         # "Remove the other eye" iki gözü de sildi; gözün tarifi yazılmayınca kehribar göz beyaz oldu
-        renk = m[1].strip() + " " if (m := k.TEK_GOZ.search(bas)) and m[1] else ""
+        renk = re.sub(r"\b(?:large|big)\s+", "", m[1].strip() + " ") if (m := k.TEK_GOZ.search(bas)) and m[1] else ""
         ne_olsun = f"Replace the two eyes of the {ad} with one single large {renk}eye in the middle of its face."
     elif tur == "kisi":
         # "Exactly two people, remove every other person" üç denemede üç kez fazla adamla birlikte çocuğu da sildi

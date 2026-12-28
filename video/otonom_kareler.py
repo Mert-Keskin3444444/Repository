@@ -56,8 +56,8 @@ ANATOMI = ("Anatomically correct body exactly as this species exists in nature, 
 MAKINE = "The body is built exactly as described: the same overall shape and size, the same number of parts, each part in its own place."
 MAKINELER = re.compile(r"\b(?:robots?|automaton|drone|machine|mechanical|clockwork|wind-?up|toy|statue|doll|puppet|scarecrow|snowman)\b", re.I)
 # "One glowing amber eye" yazan robota iki göz çizildi; yeri söylenince iki tarifte de tek göz çıktı
-TEK_GOZ = re.compile(r"\b(?:one single|a single|one)((?:\s+(?!eye|and|or|with)[\w-]+){0,3})\s+eye\b"
-                     r"(?!\s+(?:in the (?:middle|cent)|closed|shut|missing|covered|open|dark))", re.I)
+TEK_GOZ = re.compile(r"\b(?:one single|a single|one)((?:\s+(?!(?:eye|and|or|with|of|on|over|in|into|to|at|from|under|near|across|its|his|her|the|an?)\b)[\w-]+){0,5})\s+eye\b"
+                     r"(?!\s+(?:closed|shut|missing|covered|open|dark))(\s+in the (?:middle|cent))?", re.I)
 # Eylemin "ilk anı" istenince kahraman ana görseldeki dik duruşu kopyalıyor, poz veriyordu: kare eylemin ortasından.
 DOGAL = ("The character is caught unposed in mid-action: body turned toward the action, weight shifting, gaze on what is happening "
          "in the scene.")
@@ -631,6 +631,11 @@ _RESIM = r"pharmacy|drugstore|chemist|apothecary|hospital|clinic|first[- ]aid:a 
 _TABELA_RESMI = [(re.compile(rf"(?:{a})(?:['’]?s)?", re.I), r) for a, r in re.findall(r"([^:]+):([^|]+)\|?", _RESIM)]
 _BELLI_TABELA = r"(?!\s+(?:of|that|which|with|in the shapes?|shaped|reading|saying|showing|reads|says|shows|marked|painted with|bearing)\b)"
 _DUKKAN_TABELASI = re.compile(rf"\b(an?\s+(?:[\w-]+\s+){{0,4}}?)((?:ice[- ]|first[- ])?[\w'’é]+)(\s+(?:shop\s+|store\s+|house\s+)?sign(?:board)?)\b{_BELLI_TABELA}", re.I)
+# Bozuk harfler boyalı tabelada, yön levhasında ve afişte de çıktı; ikişer yazım denendi, resimli ve boş olanlar temiz.
+_YAZILI = r"(?![^,.;]*\b(?:show|depict|advertis|read|say|writ|letter|portrait|picture|photo|draw|blank)\w*)"
+_BOYALI_TABELALAR = re.compile(rf"(?<!neon )\b((?:shop|store)\s+signs)\b{_BELLI_TABELA}{_YAZILI}", re.I)
+_YON_LEVHASI = re.compile(rf"\b(an?\s+(?:[\w-]+\s+){{0,3}}?signpost)\b{_BELLI_TABELA}{_YAZILI}", re.I)
+_AFIS = re.compile(rf"\b(?<!wanted )(?<!missing )(?:(an?\s+(?:(?!wanted\b|missing\b)[\w-]+\s+){{0,3}}?poster)|(posters))\b{_BELLI_TABELA}{_YAZILI}", re.I)
 _NEON_TABELALAR = re.compile(rf"\bneon\s+(?:(?:shop|store|street|bar|advertising|city)\s+)?signs\b{_BELLI_TABELA}", re.I)
 _TAKSI = re.compile(r"\ban?\s+(?:(?!the\b|and\b|with\b|of\b|in\b)[\w-]+\s+){0,3}?(?:taxi(?:\s?cab)?|cab)\b(?!\s+(?:driver|stand|rank|stop|door|station|meter|sign|with)\b|['’])", re.I)
 
@@ -643,6 +648,9 @@ def tabela_resmi(metin: str) -> str:
 
     metin = _DUKKAN_TABELASI.sub(tek, metin)
     metin = _NEON_TABELALAR.sub("neon pictures of a fish, a star and a teacup on the shopfronts", metin, count=1)
+    metin = _BOYALI_TABELALAR.sub(r"\1 that show only a loaf of bread, a key and a boot", metin, count=1)
+    metin = _YON_LEVHASI.sub(r"\1 with blank arrow boards", metin, count=1)
+    metin = _AFIS.sub(lambda m: f"{m[0]} that show{'s' if m[1] else ''} only a mountain{'' if m[1] else ' and a ship'}", metin, count=1)
     return _TAKSI.sub(lambda m: f'{m[0]} with a roof light that reads "TAXI"', metin, count=1)
 
 
@@ -765,7 +773,7 @@ def _makine(metin: str, kahraman: str) -> str:
         return metin
     metin = _tarifteki_beden(metin)
     tek = len(re.findall(r"\beyes?\b", kahraman, re.I)) == 1       # "one blue eye and one green eye" iki gözdür
-    return TEK_GOZ.sub(lambda m: f"one single{m[1]} eye in the middle of its face", metin) if tek else metin
+    return TEK_GOZ.sub(lambda m: m[0] if m[2] else f"one single{m[1]} eye in the middle of its face", metin) if tek else metin
 
 
 def _ozel_ad(kahraman: str) -> set[str]:
