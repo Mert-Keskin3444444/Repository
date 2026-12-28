@@ -1,13 +1,15 @@
 // Botun onarıcısı ve geliştiricisi. bot_onarim.yml 10 dakikada bir çalıştırır: node tools/onarim/onar.mjs
-// Sıra: canlı bot açık mı, geri alma isteği, yeni hatalar, Mert'in istekleri; hiçbiri yoksa kendi kodunda hata arar ya da günün fikrini yazar.
+// Sıra: canlı bot açık mı, geri alma isteği, yeni hatalar, Mert'in yanlış dediği ekranlar, istekleri; hiçbiri yoksa kendi kodunda hata arar ya da günün fikrini yazar.
 // Pod açmaz, para harcamaz. Depo ve günlük herkese açıktır: sohbet metni, istek ve hata mesajı yazılmaz.
 import { spawnSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { fikirBul, istekYap } from "./gelistir.mjs";
 import { ayniHata, dosyalariOku, hataOnar, kopyada, oynat, testEt } from "./is.mjs";
+import { ornekKaset } from "./ornek.mjs";
 import { ortamda, uc, WRANGLER, yapayZeka } from "./ortak.mjs";
 import { hataAra } from "./tara.mjs";
+import { yanlisOnar } from "./yanlis.mjs";
 
 const DEPO = process.env.DEPO || fileURLToPath(new URL("../../", import.meta.url));
 const DAL = "feat/evrim-motoru";
@@ -143,7 +145,7 @@ async function depoyuUyanikTut() {
   console.log((await gonder()) || "Depo 40 gündür değişmemişti, nabız yazıldı.");
 }
 
-const BASLIKLAR = { hata: (k) => `Bot kendi hatasını onardı: ${k.islev || "ekran"}, ${k.ad}`, istek: () => "Bota istenen özellik eklendi", fikir: () => "Bot bir ekranını iyileştirdi" };
+const BASLIKLAR = { hata: (k) => `Bot kendi hatasını onardı: ${k.islev || "ekran"}, ${k.ad}`, yanlis: () => "Bot, yanlış gösterdiği söylenen ekranı düzeltti", istek: () => "Bota istenen özellik eklendi", fikir: () => "Bot bir ekranını iyileştirdi" };
 /** Bir işi baştan sona bitirir. is: { imza, ad, istek?, kaset?, yeni? } */
 async function isle(k, tur, calis) {
   await sonuc(k.imza, "deneniyor", k.yeni ? { yeni: k.yeni } : {});
@@ -158,7 +160,7 @@ async function isle(k, tur, calis) {
   if (!git("commit", "-q", "-m", `${BASLIKLAR[tur](k)}\n\nTestlerden ve denemelerden geçti. Telegram'da /onarim ekranından geri alınır.`).ok) return sonuc(k.imza, "birakildi", { not: "Değişiklik kaydedilemedi." });
   const y = await yayinla();
   if (y.hata) return sonuc(k.imza, "birakildi", { not: `${y.hata}.` });
-  return sonuc(k.imza, "onarildi", { not: s.not, commit: y.commit });
+  return sonuc(k.imza, "onarildi", { not: s.not, commit: y.commit, ...(s.fark && { fark: s.fark }) });
 }
 
 const durum = await uc("/onarim/durum").then((r) => (r.ok ? r.json() : null)).catch(() => null);
@@ -176,7 +178,7 @@ const sirada = (k) => k.durum === "yeni" || (k.durum === "deneniyor" && simdi - 
 const takildi = defter.filter((k) => sirada(k) && k.tur >= 3);
 for (const k of takildi) await sonuc(k.imza, "birakildi", { not: "Üç kez başladım, bitiremedim." });
 const is = defter.filter((k) => sirada(k) && !takildi.includes(k));
-const [hata, istek] = [is.find((k) => !["istek", "surum"].includes(k.ad)), is.find((k) => k.ad === "istek")];
+const [hata, yanlis, istek] = [is.find((k) => !["istek", "yanlis", "surum"].includes(k.ad)), is.find((k) => k.ad === "yanlis"), is.find((k) => k.ad === "istek")];
 
 if (uretiyor) console.log("Video üretiliyor, bot şimdi değiştirilmez.");
 else if (geri) {
@@ -194,6 +196,10 @@ else if (hata) {
     if (suclu && (await geriAl(suclu))) await sonuc(hata.imza, "onarildi", { not: "Buna kendi yaptığım değişiklik yol açmıştı, onu geri aldım." });
     else await isle(hata, "hata", (x) => hataOnar({ ...x, kaset }));
   }
+} else if (yanlis) {
+  const r = await uc(`/onarim/kaset?imza=${yanlis.imza}`).catch(() => null);
+  const kaset = r?.ok ? await r.json() : ornekKaset({ dokun: yanlis.ekran }); // kaydı alınamayan ekranın yanlışı örnek kayıtla aranır
+  await isle(yanlis, "yanlis", (x) => yanlisOnar({ ...x, kaset, istek: yanlis.istek }));
 } else if (istek) await isle(istek, "istek", (x) => istekYap({ ...x, istek: istek.istek }));
 else {
   // Boş vakit: hata arama yapay zekâ harcamaz, her turda başka yerlere bakar. Fikir günde iki kez: senaryo yazımının hakkı yenmesin.

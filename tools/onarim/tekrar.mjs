@@ -76,6 +76,7 @@ globalThis.fetch = async (istek, ek = {}) => {
   return new Response([101, 204, 205, 304].includes(x.durum) ? null : x.govde ?? "", { status: x.durum || 200 });
 };
 const yz = [...(kaset.ai || [])];
+const okunan = new Set();
 const depo = new Map(Object.entries(kaset.kv || {}).filter(([, v]) => v !== null));
 const kisi = kaset.veri?.callback_query?.from?.id || kaset.veri?.message?.from?.id || 42;
 const env = {
@@ -83,6 +84,7 @@ const env = {
   ...Object.fromEntries(Object.entries(kaset.ek || {}).filter(([, v]) => v !== undefined)),
   CHAT_MEMORY: {
     get: async (ad, tur) => {
+      okunan.add(ad);
       const v = depo.get(ad) ?? null;
       return v !== null && (tur?.type || tur) === "json" ? JSON.parse(v) : v;
     },
@@ -130,5 +132,19 @@ async function oynat() {
     await Promise.all(bitecek.splice(0));
   }
 }
+// izle: bu ekranı çizerken çalışan işlevler, { "panel.js": ["kuyrukEkrani"] }. Açılıştaki çağrılar sayılmaz.
+const kosan = {};
+const profil = kaset.izle && new (await import("node:inspector")).Session();
+const kapsam = (oku) => profil?.post("Profiler.takePreciseCoverage", (_, d) => d?.result.forEach(oku));
+if (profil) {
+  profil.connect();
+  profil.post("Profiler.enable");
+  profil.post("Profiler.startPreciseCoverage", { callCount: true, detailed: false });
+  kapsam(() => {});
+}
 await oynat().catch((h) => hatalar.length || hatalar.push({ ad: h?.name, mesaj: String(h?.message), islev: "", yigin: String(h?.stack) }));
-process.stdout.write(`\n${JSON.stringify({ hatalar, mesajlar, etkiler, kv: Object.fromEntries(depo) })}`, () => process.exit(0));
+kapsam(({ url, functions }) => {
+  const ad = url.match(/\/([\w-]+\.js)$/)?.[1];
+  if (ad) kosan[ad] = [...new Set(functions.filter((f) => f.functionName && f.ranges[0].count).map((f) => f.functionName))];
+});
+process.stdout.write(`\n${JSON.stringify({ hatalar, mesajlar, etkiler, kosan, okunan: [...okunan], kv: Object.fromEntries(depo) })}`, () => process.exit(0));
