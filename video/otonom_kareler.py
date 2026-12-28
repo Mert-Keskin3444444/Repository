@@ -1102,6 +1102,15 @@ _SABIT = re.compile(r"\b(?:doors?|gate|window|curtains?|shutters?|wheel|lever|ha
                     r"engine|(?:light)?house|tower|cabin|hut|castle|fire|campfire|bonfire)\b", re.I)
 
 
+# Oyuncak boyu ve ipli balon elde taşınır: kırmızı balon ana karede robotun kafasına bağlı çizildi, yalnız yürüdüğü sahneye ve portresine de geçti (28 Aralık)
+_OYUNCAK_BOY = re.compile(r"\b(?:toy|paper|origami|miniature|(?:palm|hand|fist|finger|thumb|matchbox)-(?:sized|long|wide))\b|\bmodel\s+(?:[\w-]+\s+)?(?:boat|ship|car|truck|train|plane|house)\b|"
+                          r"\bballoon\b.*\b(?:string|ribbon|helium|party|birthday|rubber|foil)\b|\b(?:helium|party|birthday|rubber|foil)\b.*\bballoon\b", re.I)
+
+
+def _sabit_esya(nesne: str) -> bool:
+    return bool(_SABIT.search(_ad_obegi(nesne))) and (not _OYUNCAK_BOY.search(nesne) or bool(re.search(r"\bhot[\s-]air\b", nesne, re.I)))
+
+
 def _ele_alinir(nesne: str, ozel: list[str], alir: str) -> bool:
     """Sahnelerin birinde kahraman eşyayı eline alıyor mu ya da ona alir fiillerinden biriyle dokunuyor mu?"""
     ad = re.escape(_adi(nesne))
@@ -1121,7 +1130,7 @@ def elde_tasinir(bas: str, ozel: list[str], nesne: str) -> bool:
         return True
     ortak = _cumleler(bas)
     dunya = _dunya(ortak)
-    if not nesne or not bas or _gecer(nesne, " ".join(c for c in ortak if c not in dunya)) or _SABIT.search(_ad_obegi(nesne)) or _GIYILI.search(nesne) or re.search(r"\b(?:embedded|mounted|fixed|bolted|growing|carved)\s+(?:in|into|on|to|from)\b", nesne, re.I):
+    if not nesne or not bas or _gecer(nesne, " ".join(c for c in ortak if c not in dunya)) or _sabit_esya(nesne) or _GIYILI.search(nesne) or re.search(r"\b(?:embedded|mounted|fixed|bolted|growing|carved)\s+(?:in|into|on|to|from)\b", nesne, re.I):
         return False
     return _ele_alinir(nesne, ozel, f"(?:{_ELINE_ALIR}|{_ACAR})" if _adi(nesne) in _ACILAN else _ELINE_ALIR)
 

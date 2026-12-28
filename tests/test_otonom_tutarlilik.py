@@ -2083,6 +2083,17 @@ def test_sonradan_giyilen_esya_ana_kareye_konmaz():
     assert not k.elde_tasinir("A king with a gold crown. A hall.", ["He sits.", "He nods."], "the gold crown, a heavy crown.")
 
 
+@pytest.mark.parametrize("nesne, olay, tasinir", [
+    ("the red balloon, a shiny round red balloon on a long white string", "It holds the string of the red balloon.", True), ("the paper boat, a palm-sized boat folded from newspaper", "He holds the paper boat.", True),
+    ("the toy car, a red tin car", "He holds the toy car up.", True), ("the model ship, a wooden model ship with canvas sails", "She lifts the model ship.", True), ("the toy car, a red tin car", "He looks at the toy car.", False),
+    ("the hot air balloon, a huge striped balloon with a paper flag", "He holds the rope of the hot air balloon.", False), ("the wooden boat, a long blue boat", "He holds the wooden boat by its rope.", False)])
+def test_oyuncak_boyu_esya_ana_kareye_konmaz(nesne, olay, tasinir):
+    """Kırmızı balon taşıt sayılıp ana karede robotun kafasına bağlandı, balonsuz sahneye ve portresine de geçti."""
+    bas = f"A small tin robot with a red scarf. {DUNYA}."
+    assert k.elde_tasinir(bas, ["It walks.", olay], nesne) is tasinir
+    assert ("key object" in k.ana_prompt(bas, ["It walks.", olay], "Film.", nesne)) is not tasinir
+
+
 BALIKCI = ("A fish seller in his fifties, short and round, with a thick black mustache, wearing a white undershirt, a long blue rubber apron and yellow rubber boots. "
            "A quiet harbor with wooden stalls. Bright sun, turquoise and yellow palette.")
 MUFETTIS = "the tax inspector, a tall thin man of forty with slicked blond hair, wearing a tight brown suit and a green tie."
