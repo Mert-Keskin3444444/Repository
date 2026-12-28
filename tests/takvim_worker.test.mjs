@@ -1,0 +1,191 @@
+// Yayın takvimi testleri: gerçek Worker girişi, sahte Telegram ve YouTube. Bot, asistan ve site aynı takvimi kullanır.
+import assert from "node:assert/strict";
+import { createHmac } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+import { girisBaglantisi } from "../video/telegram/site.js";
+import { TAKVIM_SAATLERI, bosSaatler, gunluSaat } from "../video/telegram/takvim.js";
+import { degistiren, runpodTaklit } from "./runpod_taklit.mjs";
+
+const worker = (await import("../video/telegram/cloudflare_worker.js")).default;
+const BASLIK = { "X-Telegram-Bot-Api-Secret-Token": createHmac("sha256", "T").update("mert-engine-webhook-v1").digest("hex") };
+const [V1, V2, V3] = ["aaaaaaaaaaa", "bbbbbbbbbbb", "ccccccccccc"];
+const an = (metin) => Date.parse(`${metin}+03:00`); // İstanbul saati
+const istSaat = (ts) => new Date(ts + 3 * 3600000).getUTCHours();
+const kayit = (id, videoId, durum = "onay") => ({ id, baslik: `Video ${id} <>&`, tur: "short", sure: 10, res: "720p60", videoId, durum, dk: 20, usd: 0.2, ts: Date.now() });
+
+function kur({ kv = {}, ai } = {}) {
+  const store = new Map(Object.entries(kv).map(([k, v]) => [k, typeof v === "string" ? v : JSON.stringify(v)]));
+  const tg = [], runpod = [], yayin = [];
+  const env = {
+    TELEGRAM_BOT_TOKEN: "T", TELEGRAM_USER_ID: "42", RUNPOD_API_KEY: "K", GROQ_API_KEY: "G", YOUTUBE_CLIENT_ID: "a", YOUTUBE_CLIENT_SECRET: "b", YOUTUBE_REFRESH_TOKEN: "c",
+    CHAT_MEMORY: {
+      get: async (k, o) => { const v = store.get(k) ?? null; return v && (o?.type || o) === "json" ? JSON.parse(v) : v; },
+      put: async (k, v) => void store.set(k, v),
+      delete: async (k) => void store.delete(k),
+    },
+  };
+  globalThis.fetch = async (url, init = {}) => {
+    url = String(url);
+    const b = typeof init.body === "string" ? JSON.parse(init.body) : null;
+    if (url.includes("api.telegram.org")) { tg.push({ metod: url.split("/").pop(), ...b }); return Response.json({ ok: true, result: { url: "https://w/", message_id: 900 } }); }
+    if (url.includes("runpod.io")) return runpodTaklit(url, init, runpod);
+    if (url.includes("groq.com")) return Response.json({ choices: [{ message: { tool_calls: [{ id: "c1", type: "function", function: { name: "yap", arguments: JSON.stringify({ islemler: ai }) } }] } }] });
+    if (url.includes("oauth2")) return Response.json({ access_token: "t" });
+    if (url.includes("commentThreads")) return Response.json(init.method === "POST" ? { id: "y" } : { items: [] });
+    if (url.includes("googleapis.com/youtube")) {
+      const id = b?.id || new URL(url).searchParams.get("id") || V1;
+      if (init.method === "PUT" && b.status?.privacyStatus === "public") yayin.push(id);
+      const video = { id, status: { privacyStatus: "private", ...b?.status }, snippet: { title: "V", categoryId: "24", publishedAt: "2026-12-20T10:00:00Z" }, statistics: {} };
+      return Response.json(init.method === "PUT" ? video : { items: [video] });
+    }
+    return Response.json({});
+  };
+  const gonder = async (u) => {
+    let p;
+    await worker.fetch(new Request("https://w/", { method: "POST", headers: BASLIK, body: JSON.stringify(u) }), env, { waitUntil: (x) => (p = x) });
+    await p;
+  };
+  const api = (uc, veri, ek = {}) => worker.fetch(new Request(`https://w/${uc}`, { method: veri ? "POST" : "GET", headers: { "x-mert-key": "K", ...ek }, body: veri && JSON.stringify(veri) }), env, {});
+  return {
+    env, store, tg, runpod, yayin, api,
+    dokun: (data) => gonder({ callback_query: { id: "1", data, from: { id: 42 }, message: { message_id: 7, chat: { id: 42 } } } }),
+    yaz: (text) => gonder({ message: { text, from: { id: 42 }, chat: { id: 42 } } }),
+    bitti: (id, videoId, satirlar = podunSozu(id)) => api("kuyruk_api/done", { id, message: [...satirlar, "📱 Short • 10 sn • 720p60 • 20 dk sürdü • ~$0.20"].join("\n"), yayin: { videoId, yorum: "Y", baslik: `Video ${id}` } }),
+    zaman: () => worker.scheduled({}, env),
+    json: (k) => JSON.parse(store.get(k) || "null"),
+    son: () => tg.filter((m) => m.text).at(-1),
+  };
+}
+const veri = (m) => (m.reply_markup?.inline_keyboard || []).flat().map((d) => d.callback_data).filter(Boolean);
+/** Podun gizli yüklenen video için yazdığı iki satır, kaynağından okunur: orada değişirse bot metni düzeltemez ve test burada kırılır. */
+const podunSozu = (baslik) => {
+  const [, ilk, ikinci] = readFileSync(new URL("../video/otonom_daemon.py", import.meta.url), "utf8").match(/return \[f"([^"]*BEKL[^"]*)\{baslik\}", "([^"]+)"\]/);
+  return [ilk + baslik, ikinci];
+};
+
+test("boş saat: geçmiş ve çok yakın saat atlanır, elle konan video yakınındaki saati doldurur, gün kendiliğinden ilerler", () => {
+  const simdi = an("2026-12-30T17:40:00");
+  assert.deepEqual(bosSaatler([18], [], 2, simdi), [an("2026-12-31T18:00:00"), an("2027-01-01T18:00:00")]); // 20 dakika yetmez; yıl değişir
+  assert.deepEqual(bosSaatler([12, 18, 21], [], 3, simdi), [an("2026-12-30T21:00:00"), an("2026-12-31T12:00:00"), an("2026-12-31T18:00:00")]);
+  assert.deepEqual(bosSaatler([18], [{ videoId: V1, ts: an("2026-12-31T19:15:00") }], 1, simdi), [an("2027-01-01T18:00:00")]);
+  assert.deepEqual(bosSaatler([18], [{ videoId: V1, ts: an("2026-12-31T20:00:00") }], 1, simdi), [an("2026-12-31T18:00:00")]);
+  const dolu = Array.from({ length: 40 }, (_, i) => ({ videoId: `v${i}`, ts: an("2026-12-31T18:00:00") + i * 86400000 }));
+  assert.deepEqual(bosSaatler([18], dolu, 1, simdi), [an("2026-12-31T18:00:00") + 40 * 86400000]);
+  assert.equal(bosSaatler([9], [], 1, an("2026-12-31T00:30:00"))[0], an("2026-12-31T09:00:00")); // İstanbul'da yeni gün, UTC'de eskisi
+  assert.deepEqual(["2026-12-30T21:00:00", "2026-12-31T09:00:00", "2027-01-02T18:00:00"].map((t) => gunluSaat(an(t), simdi)), ["Bugün 21:00", "Yarın 09:00", "Cumartesi 02.01 18:00"]);
+});
+
+test("Mert'in seçtiği otomatik yayın değişmez: pod 'auto' okur, takvim ekranı ve biten video ona dokunmaz", async () => {
+  const b = kur({ kv: { yt_upload_mode: "auto", uretim_gecmis: [kayit("g", V3)] } });
+  for (const k of ["/takvim", "/takvim saat 12", "/ayarlar", "/yayin_mod", "/onaylar", "/panel"]) await b.dokun(k);
+  await b.zaman();
+  assert.equal(b.store.get("yt_upload_mode"), "auto");
+  assert.equal((await (await b.api("kuyruk_api")).json()).yt_upload_mode, "auto");
+  await b.bitti("a", V1, ["✅ YAYINDA: Video a", `https://youtube.com/shorts/${V1}`]);
+  assert.equal(b.json("yayin_plani"), null);
+  assert.doesNotMatch(b.son().text, /TAKVİM/);
+
+  // Hiç seçim yapılmamışsa varsayılan yine onaydır; takvim kendiliğinden açılmaz.
+  const ilk = kur();
+  assert.notEqual((await (await ilk.api("kuyruk_api")).json()).yt_upload_mode, "auto");
+  await ilk.bitti("a", V1);
+  assert.equal(ilk.json("yayin_plani"), null);
+  assert.match(ilk.son().text, /ONAYINI BEKLİYOR/);
+});
+
+test("takvimde biten videolar sırayla ayrı saatlere konur, bildirim saatini söyler ve onay istemez", async () => {
+  const b = kur({ kv: { yayin_takvim: { saatler: [18] } } });
+  await b.dokun("/takvim ac 12,18");
+  assert.equal(b.store.get("yt_upload_mode"), "takvim");
+  assert.notEqual((await (await b.api("kuyruk_api")).json()).yt_upload_mode, "auto"); // pod gizli yükler, vaktinden önce çıkmaz
+  await b.bitti("a", V1);
+  const m = b.son();
+  assert.match(m.text, /^✅ HAZIR, TAKVİMDE: a\n🗓 .+ \d\d:00 kendiliğinden yayınlanacak/);
+  assert.doesNotMatch(m.text, /ONAYINI|aşağıdan/);
+  assert.match(m.text, /📱 Short/);
+  assert.ok([`/yayinla ${V1}`, `+/zamanla ${V1}`, `+/zamanla ${V1} iptal`].every((x) => veri(m).includes(x)), veri(m).join());
+  await b.bitti("b", V2);
+  await b.bitti("a", V1); // podun yinelenen bildirimi ikinci yer tutmaz
+  const plan = b.json("yayin_plani");
+  assert.deepEqual(plan.map((p) => p.videoId), [V1, V2]);
+  assert.ok(plan[1].ts > plan[0].ts && plan.every((p) => p.ts > Date.now() && [12, 18].includes(istSaat(p.ts))));
+
+  await b.dokun("/takvim");
+  assert.match(b.son().text, /🟢 açık[\s\S]*12:00, 18:00[\s\S]*Video a[\s\S]*Video b/);
+  await b.dokun(`/zamanla ${V1} iptal`);
+  await b.bitti("c", V3); // boşalan saat yeniden dolar
+  assert.equal(b.json("yayin_plani").find((p) => p.videoId === V3).ts, plan[0].ts);
+  assert.deepEqual(b.yayin, []);
+});
+
+test("vakti gelen video bir kez yayınlanır; takvim boşalınca pod açmadan haber verilir", async () => {
+  const b = kur({ kv: { yt_upload_mode: "takvim", uretim_gecmis: [kayit("a", V1), kayit("b", V2)], yayin_plani: [{ videoId: V1, ts: Date.now() - 1000 }, { videoId: V2, ts: Date.now() + 9e6 }] } });
+  await b.zaman();
+  assert.deepEqual(b.yayin, [V1]);
+  assert.ok(!b.tg.some((m) => /TAKVİMDE VİDEO KALMADI/.test(m.text)));
+  b.store.set("yayin_plani", JSON.stringify([{ videoId: V2, ts: Date.now() - 1000 }]));
+  await b.zaman();
+  await b.zaman();
+  assert.deepEqual(b.yayin, [V1, V2]);
+  assert.equal(b.tg.filter((m) => /TAKVİMDE VİDEO KALMADI/.test(m.text)).length, 1);
+  assert.ok(!b.runpod.some(degistiren));
+
+  // Takvim kapalıyken elle zamanlanan son video yayınlanınca bu haber gelmez.
+  const elle = kur({ kv: { yt_upload_mode: "auto", yayin_plani: [{ videoId: V1, ts: Date.now() - 1000 }] } });
+  await elle.zaman();
+  assert.deepEqual(elle.yayin, [V1]);
+  assert.ok(!elle.tg.some((m) => /TAKVİMDE/.test(m.text)));
+});
+
+test("saatler açılıp kapanır, son saat kaldırılamaz; bekleyen videolar önce biten önce dizilir", async () => {
+  const b = kur({ kv: { uretim_gecmis: [kayit("yeni", V1), kayit("yayinda", V3, "yayinda"), kayit("eski", V2)] } });
+  await b.dokun("/takvim");
+  assert.match(b.son().text, /⚪ kapalı[\s\S]*<b>18:00<\/b>/);
+  await b.dokun("/takvim saat 18");
+  assert.match(b.son().text, /En az bir saat/);
+  await b.dokun("/takvim saat 9");
+  await b.dokun("/takvim saat 18");
+  assert.deepEqual(b.json("yayin_takvim"), { saatler: [9] });
+  await b.dokun("/takvim saat 7"); // düğmede olmayan saat
+  assert.deepEqual(b.json("yayin_takvim"), { saatler: [9] });
+  assert.ok(veri(b.son()).includes("/takvim diz"));
+  await b.dokun("/takvim diz");
+  const plan = b.json("yayin_plani");
+  assert.deepEqual(plan.map((p) => [p.videoId, istSaat(p.ts)]), [[V2, 9], [V1, 9]]);
+  assert.ok(!veri(b.son()).includes("/takvim diz"));
+  assert.ok(!b.store.has("yt_upload_mode")); // bekleyenleri dizmek yayın modunu değiştirmez
+  b.store.set("yayin_takvim", JSON.stringify({ saatler: ["x", 3] })); // bozuk kayıt takvimi kırmaz
+  await b.dokun("/takvim");
+  assert.match(b.son().text, /<b>18:00<\/b>/);
+});
+
+test("asistan takvimi ancak düğmeye basılınca açar", async () => {
+  for (const [is, komut, saatler] of [[{ is: "yayin_takvimi", deger: "12:00 ve 18:00" }, "/takvim ac 12,18", { saatler: [12, 18] }], [{ is: "ayar", id: "yayin_modu", deger: "takvim" }, "/takvim ac", null]]) {
+    const b = kur({ kv: { yt_upload_mode: "auto" }, ai: [is] });
+    await b.yaz("her gün 12 ve 18'de sırayla yayınlansın");
+    assert.equal(b.store.get("yt_upload_mode"), "auto");
+    const dugme = veri(b.son()).find((x) => x.endsWith(komut));
+    assert.ok(dugme, veri(b.son()).join());
+    await b.dokun(dugme);
+    assert.equal(b.store.get("yt_upload_mode"), "takvim");
+    assert.deepEqual(b.json("yayin_takvim"), saatler);
+  }
+  const b = kur({ ai: [{ is: "yayin_takvimi", deger: "gece 3" }] });
+  await b.yaz("her gün gece 3'te yayınlansın");
+  assert.match(b.son().text, /9:00, 12:00, 15:00, 18:00, 21:00/);
+});
+
+test("site takvimi açar, saatlerini değiştirir ve durumda gösterir", async () => {
+  const b = kur({ kv: { yt_upload_mode: "auto", uretim_gecmis: [kayit("a", V1)] } });
+  const giris = await (await b.api("site/api/giris", { kod: (await girisBaglantisi(b.env)).split("#giris=")[1] })).json();
+  const site = async (uc, v) => (await b.api(`site/api/${uc}`, v, { Authorization: `Bearer ${giris.oturum}` })).json();
+  assert.equal((await site("durum")).mod, "auto");
+  for (const komut of ["/yayin_mod takvim", "/takvim saat 21", "/takvim diz"]) assert.ok((await site("komut", { komut })).ok, komut);
+  const d = await site("durum");
+  assert.equal(d.mod, "takvim");
+  assert.deepEqual(d.takvim, { saatler: [18, 21], secenek: TAKVIM_SAATLERI });
+  assert.deepEqual(d.plan.map((p) => p.videoId), [V1]);
+  assert.ok(!(await site("komut", { komut: "/takvim saat 7" })).ok);
+  assert.equal(b.tg.filter((m) => m.text).length, 0); // sohbete mesaj düşmez
+});
