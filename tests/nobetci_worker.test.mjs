@@ -225,7 +225,9 @@ test("pod açılmadan önce bakiye ve YouTube denenir; Mert isterse yine de üre
 });
 
 test("yazılan süre saniyeye çevrilir", () => {
-  const olmali = { 90: 90, "90 sn": 90, "45 saniye": 45, 5: 300, "5 dk": 300, "3 dakika olsun": 180, "1,5 dk": 90, "bir dakika": 60, "yarım saat": 1800, "1 saat": 3600, "Pod 2 Dakika bekle": 120, "bilmem": null };
+  const olmali = { 90: 90, "90 sn": 90, "45 saniye": 45, 5: 300, "5 dk": 300, "3 dakika olsun": 180, "1,5 dk": 90, "bir dakika": 60, "yarım saat": 1800, "1 saat": 3600, "Pod 2 Dakika bekle": 120, "bilmem": null,
+    "1 dk 30 sn": 90, "1 dakika 30 saniye beklesin": 90, "1 dakika 30": 90, "2 dk ve 15 sn": 135, "1:30": 90, "bir buçuk dakika": 90, "2 buçuk dk": 150, "yarım dakika": 30, "on beş dakika": 900,
+    "KIRK BEŞ SANİYE": 45, "çeyrek saat": 900, "5 dakika yani 300 saniye": 300, "30-40 saniye": 40, "0 saniye": 0, "on numara bir pod": null };
   for (const [m, sn] of Object.entries(olmali)) assert.equal(sureOku(m), sn, m);
   assert.deepEqual([30, 60, 90, 300].map(sureAdi), ["30 sn", "1 dk", "1 dk 30 sn", "5 dk"]);
 });
@@ -242,6 +244,23 @@ test("Mert kapanma süresini düğmeyle, yanıtla ya da düz cümleyle ayarlar; 
   assert.equal(await podun(), 90);
   await b.yaz("pod kapanma süresi 10 dakika olsun");
   assert.equal(await podun(), 600);
+  const cumleler = {
+    "kapanma süresi 1,5 dk": 90, "Kapanma süresi 1 dk 30 sn": 90, "kapanma süresi yarım saat": 1800, "kapatma süresi 90 saniye": 90, "Kapatma süresini 3 dakika yap": 180,
+    "pod boşta 2 dakika beklesin": 120, "VDS'in kapanma süresi bir buçuk dakika olsun": 90, "iş bitince 5 dakika beklesin": 300, "otomatik kapatma süresi 45 saniye": 45, "otomatik kapanmayı 6 dakika yap": 360, "boşta kalınca 4 dakika sonra kapansın": 240,
+  };
+  for (const [cumle, sn] of Object.entries(cumleler)) {
+    await b.yaz(cumle);
+    assert.equal(await podun(), sn, cumle);
+  }
+  for (const soru of ["kapatma süresi", "kapanma süresi ne kadar"]) {
+    await b.yaz(soru);
+    assert.match(b.son().text, /^⏱ <b>POD NE ZAMAN KAPANSIN/, soru);
+  }
+  for (const baska of ["kapanma süresi 5 dakika olan bir pod hakkında video üret", "iş bitince podu kapat", "5 dakika sonra 2 video ekle"]) {
+    await b.yaz(baska);
+    assert.equal(await podun(), 240, baska);
+  }
+  await b.dokun("/kapanma 600 sn");
   for (const olmaz of ["5 saniye", "3 saat"]) {
     await b.yaz(`/kapanma ${olmaz}`);
     assert.match(b.son().text, /değişmedi/, olmaz);

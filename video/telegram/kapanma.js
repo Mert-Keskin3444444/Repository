@@ -17,14 +17,31 @@ const PAY_MS = 12 * 60000; // zamanlayıcı 15 dakikada bir bakar: pod kendi sü
 export const bostaSn = async (env, kvGet) => Number(await kvGet(env, KAYIT)) || VARSAYILAN_SN;
 export const sureAdi = (sn) => (sn < 60 || sn % 60 ? `${sn < 60 ? "" : `${Math.floor(sn / 60)} dk `}${sn % 60} sn` : `${sn / 60} dk`);
 
-/** "90", "90 sn", "5 dakika", "1,5 dk", "yarım saat" → saniye; süre yoksa null. Birimsiz sayı 30'dan küçükse dakikadır. */
+const BIRLER = { bir: 1, iki: 2, uc: 3, dort: 4, bes: 5, alti: 6, yedi: 7, sekiz: 8, dokuz: 9 };
+const ONLAR = { on: 10, yirmi: 20, otuz: 30, kirk: 40, elli: 50, altmis: 60, yetmis: 70, seksen: 80, doksan: 90 };
+const YAZIYLA = new RegExp(`\\b(?:(${Object.keys(ONLAR).join("|")})\\b ?)?(?:(${Object.keys(BIRLER).join("|")})\\b)?(?= ?(?:bucuk )?(?:sn|saniye|dk|dakika|saat))`, "g");
+const kati = (birim) => (birim[0] === "d" ? 60 : birim.startsWith("sa") && birim !== "saniye" ? 3600 : 1);
+
+/** "90", "90 sn", "5 dakika", "1,5 dk", "1 dk 30 sn", "bir buçuk dakika", "yarım saat" → saniye; süre yoksa null. Birimsiz sayı 30'dan küçükse dakikadır. */
 export function sureOku(metin) {
-  const t = String(metin).toLocaleLowerCase("tr").replace(/yarım saat/, "30 dk").replace(/bir(?= (?:sa|da|dk))/, "1");
-  const [, sayi, birim = ""] = t.match(/(\d+(?:[.,]\d+)?)\s*(saniye|sn|dakika|dk|saat|sa)?/) || [];
-  if (!sayi) return null;
-  const n = Number(sayi.replace(",", "."));
-  const kat = /^sa(?:at)?$/.test(birim) ? 3600 : /^d/.test(birim) || (!birim && n < EN_AZ_SN) ? 60 : 1;
-  return Math.round(n * kat);
+  const t = String(metin).toLocaleLowerCase("tr").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ı/g, "i").replace(/\s+/g, " ")
+    .replace(/yarim saat/g, "30 dk").replace(/ceyrek saat/g, "15 dk").replace(/yarim (?=dakika|dk)/g, "0.5 ")
+    .replace(YAZIYLA, (tam, on, bir) => (on || bir ? String((ONLAR[on] || 0) + (BIRLER[bir] || 0)) : tam))
+    .replace(/(\d+) ?bucuk/g, "$1.5").replace(/\b(\d+):(\d\d)\b/g, "$1 dk $2 sn");
+  const parcalar = [...t.matchAll(/(\d+(?:[.,]\d+)?) ?(saniye|sn|dakika|dk|saat|sa\b)?/g)].map((m) => ({ n: Number(m[1].replace(",", ".")), birim: m[2], bas: m.index, son: m.index + m[0].length }));
+  if (!parcalar.length) return null;
+  const ilk = parcalar.findIndex((p) => p.birim);
+  if (ilk < 0) return Math.round(parcalar[0].n * (parcalar[0].n < EN_AZ_SN ? 60 : 1));
+  let onceki = { ...parcalar[ilk], kat: kati(parcalar[ilk].birim) };
+  let toplam = onceki.n * onceki.kat;
+  // "1 dk 30 sn", "1 dakika 30": hemen ardından gelen daha küçük birim eklenir.
+  for (const p of parcalar.slice(ilk + 1)) {
+    const kat = p.birim ? kati(p.birim) : onceki.kat / 60;
+    if (kat < 1 || kat >= onceki.kat || !/^ ?(?:ve )?$/.test(t.slice(onceki.son, p.bas))) break;
+    toplam += p.n * kat;
+    onceki = { ...p, kat };
+  }
+  return Math.round(toplam);
 }
 
 async function kapanmaEkrani(o, metin) {

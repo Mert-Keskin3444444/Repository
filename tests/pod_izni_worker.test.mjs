@@ -1,0 +1,66 @@
+// Mert istemeden pod açılmaz (28 Aralık): zamanlayıcı, yarım iş, üretim saati, eksik bakiye ya da yabancı biri podu açamaz.
+import assert from "node:assert/strict";
+import { createHmac } from "node:crypto";
+import { test } from "node:test";
+import { podAcan, runpodTaklit } from "./runpod_taklit.mjs";
+
+const { default: worker } = await import("../video/telegram/cloudflare_worker.js");
+const is = (id) => ({ id, konu: "Kapı", baslik: "Kapı", tarz: "Anime", sahne_promptlari: ["p"], seslendirmeler: ["s"], sure: 5 });
+
+function kur(kv = {}) {
+  const store = new Map(Object.entries(kv).map(([k, v]) => [k, typeof v === "string" ? v : JSON.stringify(v)]));
+  const runpod = [], tg = [];
+  const env = {
+    TELEGRAM_BOT_TOKEN: "T", TELEGRAM_USER_ID: "42", RUNPOD_API_KEY: "K", GROQ_API_KEY: "G", YOUTUBE_CLIENT_ID: "i", YOUTUBE_CLIENT_SECRET: "s", YOUTUBE_REFRESH_TOKEN: "r",
+    CHAT_MEMORY: {
+      get: async (k, o) => { const v = store.get(k) ?? null; return v && (o?.type || o) === "json" ? JSON.parse(v) : v; },
+      put: async (k, v) => void store.set(k, v),
+      delete: async (k) => void store.delete(k),
+    },
+  };
+  globalThis.fetch = async (url, init = {}) => {
+    url = String(url);
+    // Kapalı üretim podu listede duruyor: yalnız "yeni pod" değil, onu sürdürmek de açmaktır.
+    if (url.includes("runpod.io")) return runpodTaklit(url, init, runpod, { pods: [{ id: "eski1", name: "mert-engine-a40-auto", desiredStatus: "EXITED" }] });
+    if (url.includes("oauth2.googleapis.com")) return Response.json({ access_token: "x" }); // YouTube kopuksa pod Mert'e sorulmadan açılmaz
+    if (url.includes("api.telegram.org")) tg.push({ metod: url.split("/").pop(), ...JSON.parse(init.body || "{}") });
+    return Response.json(url.includes("api.telegram.org") ? { ok: true, result: { message_id: 1, url: "https://w/" } } : {});
+  };
+  const dokun = async (data, kim = 42) => {
+    let biten;
+    const govde = { callback_query: { id: "1", data, from: { id: kim }, message: { message_id: 7, chat: { id: kim } } } };
+    const headers = { "X-Telegram-Bot-Api-Secret-Token": createHmac("sha256", "T").update("mert-engine-webhook-v1").digest("hex") };
+    await worker.fetch(new Request("https://w/", { method: "POST", headers, body: JSON.stringify(govde) }), env, { waitUntil: (p) => (biten = p) });
+    await biten;
+  };
+  return { env, store, runpod, tg, dokun, acan: () => runpod.filter(podAcan).length };
+}
+
+test("zamanlayıcı iki gün boyunca hiçbir saatte pod açmaz: kuyruk dolu, iş yarım, üretim saati gelmiş, fabrika açık kalmış", async (t) => {
+  const basla = Date.UTC(2026, 11, 26, 21, 0); // cumartesi gecesi: pazar günkü film teklifi de içinde
+  t.mock.timers.enable({ apis: ["Date"], now: basla });
+  const b = kur({
+    uret_kuyruk: [is("a1"), is("b2")],
+    uretim_durum: { id: "a1", baslik: "Kapı", asama: "2/6", ts: basla, bas: basla },
+    panel_ayar: { uyari: 20, rapor: 9, hatirlat: 18 },
+    otofabrika_mode: "on", otofabrika_kalan: "3",
+    yayin_plani: [{ videoId: "v1", baslik: "B", ts: basla + 3600000 }],
+  });
+  for (let i = 0; i < 2 * 96; i++) {
+    t.mock.timers.setTime(basla + i * 15 * 60000);
+    await worker.scheduled({}, b.env, {});
+    // Kapanmakta olan pod ya da başkası kuyruğu sorsa da
+    if (i % 8 === 0) await worker.fetch(new Request("https://w/kuyruk_api", { headers: { "x-mert-key": "K" } }), b.env, {});
+  }
+  assert.ok(b.runpod.length >= 192, "zamanlayıcı RunPod'a gerçekten bakıyor");
+  assert.ok(b.tg.some((m) => /YARIDA KALDI/.test(m.text)) && b.tg.some((m) => /ÜRETİM VAKTİ/.test(m.text)), "yarım iş ve üretim saati gerçekten geçti");
+  assert.equal(b.acan(), 0);
+});
+
+test("podu yalnız Mert'in dokunuşu açar", async () => {
+  const b = kur({ uret_kuyruk: [is("a1")] });
+  for (const komut of ["/uret_baslat", "/otofabrika ac 3", "/ac", "/ac eski1", "/olustur_pod NVIDIA A40"]) await b.dokun(komut, 999);
+  assert.equal(b.acan(), 0);
+  await b.dokun("/uret_baslat");
+  assert.ok(b.acan() >= 1);
+});
