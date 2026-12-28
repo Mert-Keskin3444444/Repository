@@ -100,6 +100,26 @@ await o.a.tgCall(o.env.TELEGRAM_BOT_TOKEN, "deleteWebhook", {});
 await o.a.tgCall(o.env.TELEGRAM_BOT_TOKEN, "sendMessage", { chat_id: 999, text: "x" });
 await o.a.tgCall(o.env.TELEGRAM_BOT_TOKEN, "sendMessage", { chat_id: o.chatId, text: o.env.TELEGRAM_BOT_TOKEN });
 while (true) {}
+while (k.length) k.push(1);
+do { k++ } while (k);
+for (let i = 0; ; i++) {}
+for (;;) {}
+if (msg.from.id !== 1) return;
+if (msg.from?.id !== 1) return;
+const { from } = msg; if (from.id !== 1) return;
+const kim = update.callback_query["from"];
+if (o.chatId !== 1) return;
+if (String(o.chatId) !== "1") return;
+navigator.sendBeacon("ht" + "tps://x", "y");
+const w = new Worker("x");
+const c = crypto.randomUUID();
+dugme("Paylaş", "/sosyal paylas a1");
+dugme("Aç", "/sosyal ac");
+dugme("Sil", "/is_sil a1");
+dugme("Sil", \`/dizi_sil \${d.id}\`);
+await oku(o, "sosyal_hesap", {});
+await o.env.CHAT_MEMORY.get("sosyal_hesap");
+await o.env.CHAT_MEMORY.get("anahtarlar");
 JSON.parse = () => ({});
 const t = "\\u0072unCommand";
 `.trim().split("\n").map((s) => s.replace(/\bo\b(?=[.,)}; \]])/g, o));

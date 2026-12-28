@@ -5,11 +5,11 @@ export const KAYNAK = "video/telegram";
 // Para, anahtar, giriş, yayın yetkisi, kayıt katmanı ve onarımın kendisi: bunları yalnız insan değiştirir. Böyle yeni bir dosya eklenince buraya yazılır.
 const YASAK_DOSYA = /^(?:kv|runpod|onarim|kaset|yarim|anahtar|yedek|deneme|nobetci|site|sosyal\w*|buffer|paylas|arsiv|model|kapanma|otopilot|karne|takvim)\.js$/;
 // Bu adların geçtiği satır da, bu adı taşıyan işlevin içi de değiştirilemez.
-const KORUNAN = /RUNPOD\w*|YOUTUBE_\w+|\w*API_KEY|GITHUB_\w+|TELEGRAM_USER_ID|TELEGRAM_BOT_TOKEN|\w*SECRET\w*|senderId|webhook\w*|uretimPod\w*|yeniPodOlustur|podSurdur|podDurdur|podSil|podAc|bostaKalaniKapat|sessizPodlariDurdur|POD_ACAN|TEK_SEFERLIK|tekSefer|ytAccessToken|yayinModu\w*|yt_upload_mode|ytGizlilik|privacyStatus(?=["'`]?\s*[:,}])|\w*(?:[oO]tofabrika|[oO]toFabrika|otopilot|OTOFABRIKA)\w*|fabrika\w+|bosta\w*|anahtar\w*|gizliMi|podMu|podunJetonu|onKontrol|kaydet|hataYaz|kasetiKapat|gozle|onarim\w*|panelOrtami/;
+const KORUNAN = /RUNPOD\w*|YOUTUBE_\w+|\w*API_KEY|GITHUB_\w+|TELEGRAM_USER_ID|TELEGRAM_BOT_TOKEN|\w*SECRET\w*|senderId|webhook\w*|uretimPod\w*|yeniPodOlustur|podSurdur|podDurdur|podSil|podAc|bostaKalaniKapat|sessizPodlariDurdur|POD_ACAN|TEK_SEFERLIK|tekSefer|ytAccessToken|yayinModu\w*|yt_upload_mode|ytGizlilik|privacyStatus(?=["'`]?\s*[:,}])|\w*(?:[oO]tofabrika|[oO]toFabrika|otopilot|OTOFABRIKA)\w*|fabrika\w+|bosta\w*|anahtar\w*|gizliMi|podMu|podunJetonu|onKontrol|sosyal_\w+|kaydet|hataYaz|kasetiKapat|gozle|onarim\w*|panelOrtami/;
 // Bunları çağıran işlev (büyük dağıtıcılarda o komutun parçası) olduğu gibi kalır: satır yerinde dursa bile önündeki onay ya da koşul oynatılamaz.
 const DONUK = /\b(?:yeniPodOlustur|podSurdur|podDurdur|podSil|podAc|uretimPoduAc|fabrikaBaslat|fabrikaDurdur|bostaKalaniKapat|sessizPodlariDurdur|senderId|webhook\w*|ytGizlilik|privacyStatus(?=["'`]?\s*[:,}]))/;
 // Pod açan, kapatan, yayınlayan ve toplu silen komutlar: düğmesi de yazdırılamaz, yoksa Mert ne açtığını bilmeden basar.
-const TEHLIKELI_KOMUT = String.raw`\+?\/(?:ac|kapat|yeni_pod|olustur_pod|onay_pod|onay_sil|sil_pod|sil_liste|hepsinikapat|uret_baslat|uret_temizle|uret_sil|otofabrika|otopilot|yayinla|yayin_mod|yukle_tekrar|yt_gizle|anahtarlar|youtube_bagla|onarim|gelistir|evrim)\b`;
+const TEHLIKELI_KOMUT = String.raw`\+?\/(?:ac|kapat|yeni_pod|olustur_pod|onay_pod|onay_sil|sil_pod|sil_liste|hepsinikapat|uret_baslat|uret_temizle|uret_sil|otofabrika|otopilot|yayinla|yayin_mod|yukle_tekrar|yt_gizle|anahtarlar|youtube_bagla|onarim|gelistir|evrim|is_sil|dizi_sil|sosyal (?:paylas|dene|iptal|kaldir|ac|plan|gun|saat))\b`;
 const TEHLIKELI_DAL = new RegExp(`(?:=== |case )["'\`]${TEHLIKELI_KOMUT}`);
 // Parçalardan kurulan komut da ("/uret_" + "sil", `/uret_${x}`): komut adından sonra boşluk ya da tırnak gelmeli, ad "_" ile bitmemeli.
 const KOMUT = new RegExp(`["'\`]${TEHLIKELI_KOMUT}|["'\`]\\+?/(?:\\w*["'\`]\\s*\\+|\\w*_?["'\`]\\s*\\.|\\w*_["'\`]|["'\`]|\\w*\\$\\{)|\\[\\s*["'\`]\\+?/[^\\]]*\\]\\s*\\.\\s*(?:join|reduce)`);
@@ -19,10 +19,12 @@ export const tehlikeliDugme = (komut) => new RegExp(`^${TEHLIKELI_KOMUT}`).test(
 // Kodda hiç geçmemesi gerekenler: [desen, Türkçe adı]
 const YABANCI = [
   [/\beval\b|\bFunction\s*\(|\bimport\s*\(|\brequire\b|\bprocess\b|\bglobalThis\b|\bself\b|\bWebSocket\b|\bconstructor\b|__proto__|\bprototype\b|\bReflect\b|\bProxy\b|\barguments\b|["'`](?:node|cloudflare):|\\u\{?[0-9a-fA-F]|\\x[0-9a-fA-F]|\b(?:Date|Math|JSON|Object|Array|Promise|Response|Request|String|Number)\.\w+\s*=(?!=)/, "çalıştırma ortamına erişen kod"],
-  [/\bfetch\b|https?:|\bXMLHttpRequest\b|\bEventSource\b|\bnew Request\b|\bcaches\b/, "dış bağlantı"],
+  [/\bfetch\b|https?:|\bnavigator\b|\bnew Worker\b|\bcrypto\b|\bXMLHttpRequest\b|\bEventSource\b|\bnew Request\b|\bcaches\b/, "dış bağlantı"],
   [/\[\s*["'`][^\]]*["'`]\s*\+|\+\s*["'`][^\]]*["'`]\s*\]|\[\s*`[^`\]]*\$\{/, "parçalardan kurulan ad"],
-  [/\bsetInterval\b|while\s*\(\s*(?:true|1)\s*\)|for\s*\(\s*;\s*;\s*\)/, "bitmeyen döngü"],
+  [/\bsetInterval\b|\bwhile\s*\(|\bdo\s*\{|\bfor\s*\([^;)]*;\s*;/, "bitmeyebilecek döngü"],
   [/\bchat_id\b(?!\s*:\s*(?:o\.)?chatId\b)/, "başka sohbete mesaj"],
+  // Yanlış bir "bu kişi değilse dur" satırı Mert'i kendi botundan kilitler.
+  [/\.\s*from\b(?!\s*\()|\[\s*["'`]from\b|\bfrom\b[^=;(]*\}\s*=|\bchatId\s*[!=]=|[!=]=\s*(?:o\.)?chatId\b|\bString\(\s*(?:o\.)?chatId/, "mesajın kimden geldiğine bakan kod"],
 ];
 const GIZLEYEN = /\btry\s*\{|\bcatch\b/;
 // Yeni özellik yalnız "ozellik_" ile başlayan kendi kaydını yazabilir: kuyruk, geçmiş, yayın planı ve ayarlar ona kapalıdır.
