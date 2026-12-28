@@ -1653,6 +1653,38 @@ test("Rastgele kanalın gerçek izlenmelerinden öğrenir: günde bir ölçülü
   assert.match(kopuk.istek, /ESKİ DERS/);
 });
 
+test("günlük kanal ölçümünü yazar yapar: zamanlayıcının 10 ms işlemci hakkı 50 videoya yetmez", async () => {
+  const b = kur({ kv: { video_olcum: JSON.stringify({ ts: Date.now() }) } });
+  const yazar = (b.env.YAZAR = nesneTaklit(SenaryoYazari, b.env));
+  const asil = globalThis.fetch;
+  let okuma = 0;
+  globalThis.fetch = async (url, init) => {
+    if (String(url).includes("/channels?")) return Response.json({ items: [{ contentDetails: { relatedPlaylists: { uploads: "UU" } } }] });
+    if (String(url).includes("/playlistItems?")) return Response.json({ items: [{ contentDetails: { videoId: "v1" } }] });
+    if (String(url).includes("/videos?part=snippet,statistics")) {
+      okuma++;
+      return Response.json({ items: [{ id: "v1", snippet: { title: "Bir", publishedAt: "2026-12-01T00:00:00Z" }, statistics: { viewCount: "500" }, status: { privacyStatus: "public" } }] });
+    }
+    return asil(url, init);
+  };
+  const oku = (k) => JSON.parse(b.store.get(k) ?? "null");
+  await worker.scheduled({}, b.env);
+  assert.deepEqual([okuma, oku("kanal_dersi"), oku("koc")], [0, null, null]);
+  assert.ok(yazar.adlar().includes("olcum"));
+  // Bot güncellenirken iki kez kesilen ölçüm Mert'e "senaryo yazılamadı" demez, sonraki tur yeniden ister.
+  const mesaj = b.kayit.tg.length;
+  yazar.depo("olcum").set("is", { update: { olcum: true }, deneme: 2, ts: Date.now() });
+  await yazar.calistir();
+  assert.deepEqual([okuma, b.kayit.tg.length], [0, mesaj]);
+  await worker.scheduled({}, b.env);
+  await yazar.calistir();
+  assert.equal(okuma, 1);
+  assert.ok(oku("kanal_dersi").ts > 0 && oku("koc").videolar.v1.izlenme === 500);
+  await worker.scheduled({}, b.env);
+  await yazar.calistir();
+  assert.equal(okuma, 1); // günde bir
+});
+
 test("sahte soru, fiilsiz ve devrik biten cümle yakalanır; gerçek soru ve doğal cümle geçer", async () => {
   const soz = (metin) => uret((p) => { p.sahneler[1].seslendirme = metin; });
   for (const [metin, uyari] of [
