@@ -30,6 +30,8 @@ const SUREN = ["bekler", "planli", "gonderildi"];
 const ANA_KANAL = { id: "ana", platform: "youtube", ad: "ana kanalın", acik: true, plan: null, ana_kanal: true };
 const hesapBul = (hesaplar, id) => (id === ANA_KANAL.id ? ANA_KANAL : hesaplar.find((h) => h.id === id));
 const hesaplari = (hesaplar, meta) => (meta?.kendi ? [ANA_KANAL, ...hesaplar] : hesaplar);
+/** İngilizce sürüm (dil.js) yalnız dili İngilizce olan hesaba, Türkçesi ötekilere gider; Mert'in kendi videosu hepsine. */
+const diliUyar = (h, meta) => Boolean(meta?.kendi) || (h.dil || "tr") === (meta?.dil || "tr");
 
 const oku = (o, k, v = null) => o.a.kvGet(o.env, k, v, "json");
 export const hesapOku = async (o) => ({ baglantilar: [], hesaplar: [], ...(await oku(o, "sosyal_hesap", {})) });
@@ -55,7 +57,7 @@ export const engeli = (h) =>
       : h.kilitli ? "Buffer'ın ücretsiz planı en çok 3 hesap alır, bu hesap kilitli"
         : h.kisisel ? "kişisel Instagram hesabı, otomatik yükleme almaz"
           : "";
-const acikMi = (h) => h.acik && !engeli(h);
+export const acikMi = (h) => h.acik && !engeli(h);
 /** Paylaşılmayı bekleyen videolar: kopyaları yer açmak için silinmez. */
 export const bekleyenVideolar = async (o) => new Set((await isOku(o)).filter((i) => SUREN.includes(i.durum)).map((i) => i.v));
 
@@ -73,7 +75,7 @@ export function gonderi(platform, meta) {
   const temiz = (x) => String(x || "").replace(/[<>]/g, "");
   const { sinir } = PLATFORMLAR[platform];
   const yapay = yapayMi(meta);
-  const beyan = yapay ? `\n\nBu ${meta.gercekci ? "video" : "animasyon"} yapay zekâ ile üretildi.` : "";
+  const beyan = !yapay ? "" : meta.dil === "en" ? `\n\nThis ${meta.gercekci ? "video" : "animation"} was made with AI.` : `\n\nBu ${meta.gercekci ? "video" : "animasyon"} yapay zekâ ile üretildi.`;
   const kapakli = ["tiktok", "instagram"].includes(platform) && meta.kapak_an >= 0;
   const alan = {
     tiktok: () => ({ isAiGenerated: yapay }),
@@ -113,7 +115,7 @@ async function isAc(o, v, hesaplar, durum, hemen = false) {
 
 /** Podun bıraktığı yeni video. Açık hesap yoksa false: o zaman dosyası Telegram'a yollanır. */
 export async function videoGeldi(o, v, meta) {
-  const acik = (await hesapOku(o)).hesaplar.filter(acikMi);
+  const acik = (await hesapOku(o)).hesaplar.filter((h) => acikMi(h) && diliUyar(h, meta));
   if (!acik.length) return false;
   const mod = await o.a.yayinModu(o.env);
   // "manuel": Mert onaylamadan hiçbir yerde yayınlanmaz. "takvim": kendi günü olmayan hesap YouTube'daki saati bekler.
@@ -208,7 +210,7 @@ async function kanalAdimi(o, is, hesap) {
     const { title, categoryId } = g.metadata.youtube;
     const etiketler = (meta.etiketler || []).slice(0, 12);
     const govde = {
-      snippet: { title, description: g.text, tags: etiketler, categoryId, defaultLanguage: "tr", defaultAudioLanguage: "tr" },
+      snippet: { title, description: g.text, tags: etiketler, categoryId, defaultLanguage: meta.dil || "tr", defaultAudioLanguage: meta.dil || "tr" },
       status: { selfDeclaredMadeForKids: false, containsSyntheticMedia: g.metadata.youtube.isAiGenerated, ...(is.ts > Date.now() + 3 * DAKIKA ? { privacyStatus: "private", publishAt: new Date(is.ts).toISOString() } : { privacyStatus: "public" }) },
     };
     const oturum = is.sha === meta.sha256 ? is.oturum : null;
@@ -227,6 +229,8 @@ async function adim(o, is) {
   const { baglantilar, hesaplar } = await hesapOku(o);
   const hesap = hesapBul(hesaplar, is.h);
   if (!hesap) return { durum: "iptal" };
+  const meta = is.durum === "planli" && (await paylasMeta(o.env, is.v));
+  if (meta && !diliUyar(hesap, meta)) return { durum: "iptal" }; // hesabın dili video sıradayken değişti
   try {
     if (hesap.gizli || hesap.ana_kanal) return await kanalAdimi(o, is, hesap);
     const anahtar = await coz(o.env, baglantilar.find((b) => b.id === hesap.b)?.gizli);
@@ -275,9 +279,9 @@ const DURUM_YAZISI = {
 /** Bir videonun bütün hesaplardaki durumu ve yapılabilecekler. */
 async function videoKarti(o, v, not) {
   const [meta, isler, { hesaplar }, olcum] = await Promise.all([paylasMeta(o.env, v), isOku(o), hesapOku(o), olcumOku(o)]);
-  const satirlar = hesaplari(hesaplar, meta).map((h) => ({ h, i: isler.find((x) => x.v === v && x.h === h.id) })).filter(({ h, i }) => i || !engeli(h));
+  const satirlar = hesaplari(hesaplar, meta).map((h) => ({ h, i: isler.find((x) => x.v === v && x.h === h.id) })).filter(({ h, i }) => i || (!engeli(h) && diliUyar(h, meta)));
   const var_ = (...d) => satirlar.some(({ i }) => i && d.includes(i.durum));
-  const alabilir = meta?.baslik ? satirlar.filter(({ h, i }) => !engeli(h) && (!i || ["bekler", "iptal"].includes(i.durum) || (i.durum === "planli" && i.ts > Date.now()))) : [];
+  const alabilir = meta?.baslik ? satirlar.filter(({ h, i }) => !engeli(h) && diliUyar(h, meta) && (!i || ["bekler", "iptal"].includes(i.durum) || (i.durum === "planli" && i.ts > Date.now()))) : [];
   const acik = alabilir.filter(({ h }) => h.acik).length;
   const tekler = alabilir.length > 1 || acik < alabilir.length ? alabilir.map(({ h }) => dugme(`${PLATFORMLAR[h.platform].simge} ${kisa(h.ad, 16)}`, `/sosyal paylas ${v} ${h.id}`)) : [];
   await ciz(
@@ -285,6 +289,7 @@ async function videoKarti(o, v, not) {
     [
       not ? `${not}\n` : null,
       `📲 <b>${e(kisa(meta?.baslik || "Video", 90))}</b>`,
+      meta?.dil ? "🇬🇧 İngilizce sürüm" : null,
       "",
       ...(satirlar.length ? satirlar.map(({ h, i }) => `${e(hesapAdi(h))}\n     ${i ? DURUM_YAZISI[i.durum](i, olcum.isler[i.id]) : "⚪ paylaşılmadı"}`) : ["Yükleme alabilecek hesap yok. Önce bir hesap bağla."]),
       meta ? null : "\nVideonun kopyası artık botta yok (30 gün saklanır).",
@@ -343,7 +348,7 @@ async function hataBildir(o, is) {
 /** Videoyu hemen paylaşır; `hesap` verilirse yalnız orada. */
 export async function paylas(o, v, hesap = "") {
   const [{ hesaplar }, meta] = await Promise.all([hesapOku(o), paylasMeta(o.env, v)]);
-  await isAc(o, v, hesaplari(hesaplar, meta).filter((h) => (hesap ? h.id === hesap && !engeli(h) : acikMi(h))), "planli", true);
+  await isAc(o, v, hesaplari(hesaplar, meta).filter((h) => diliUyar(h, meta) && (hesap ? h.id === hesap && !engeli(h) : acikMi(h))), "planli", true);
 }
 
 export async function vazgec(o, v) {

@@ -26,6 +26,7 @@ MODEL, SURUM = "mpoyraz/wav2vec2-xls-r-300m-cv8-turkish", "bdd0bb878d8bf59509611
 SR = 16000
 ONCE = .06              # model harfi, ses başladıktan en çok bu kadar sonra tanır; yazı sesten geç kalmasın
 GUVEN = .5              # satırın ortalama harf olasılığı bunun altındaysa metin ile ses tutmuyordur
+INGILIZCE = ("facebook/wav2vec2-base-960h", "22aad52d435eb6dbaf354bdad9b0da84ce7d6156")       # Apache 2.0
 YABANCI = str.maketrans({"w": "v", "q": "k", "x": "ks", "â": "a", "î": "i", "û": "u", "é": "e"})
 SEMBOL = {"%": "yüzde", "₺": "lira", "$": "dolar", "€": "avro", "&": "ve", "+": "artı"}
 
@@ -36,10 +37,17 @@ def harfleri(soz: str) -> str:
     return re.sub(r"[^a-zçğıöşü]", "", k)
 
 
-def okunuslar(metin: str) -> list[str]:
+def model_adi(dil: str = "tr") -> tuple[str, str]:
+    return INGILIZCE if dil == "en" else (MODEL, SURUM)
+
+
+def okunuslar(metin: str, dil: str = "tr") -> list[str]:
     """Her kelimenin söylenen harfleri: "2. kapı 28 TL" -> ["ikinci", "kapı", "yirmisekiz", "lira"]. Okunuş, anlatıcıya giden
     metni hazırlayan işlevden gelir: anlatıcı neyi okuyorsa seste o aranır. Okunuş cümleye bağlıdır ("2. kapı" ikinci, "2." iki),
-    bu yüzden cümle bütün hazırlanır, değişen yerler kelimelere en çok benzedikleri biçimde paylaştırılır."""
+    bu yüzden cümle bütün hazırlanır, değişen yerler kelimelere en çok benzedikleri biçimde paylaştırılır. İngilizce metinde rakam yoktur
+    (otonom_dil.py), model büyük harf bekler."""
+    if dil == "en":
+        return [re.sub(r"[^A-Z']", "", k.replace("\u2019", "'").upper()).strip("'") for k in metin.split()]
     kelimeler = metin.split()
     tek = [harfleri(metni_hazirla(k)) for k in kelimeler]
     soz = [h for h in map(harfleri, metni_hazirla(metin).split()) if h]
@@ -91,11 +99,11 @@ def oturt(olasilik: np.ndarray, harfler: list[int], bos: int) -> tuple[np.ndarra
     return ilk[:, 0], ilk[:, 1]
 
 
-def kelime_anlari(olasilik: np.ndarray, metin: str, sozluk: dict[str, int], bos: int, adim: float) -> list[list[float]] | None:
+def kelime_anlari(olasilik: np.ndarray, metin: str, sozluk: dict[str, int], bos: int, adim: float, dil: str = "tr") -> list[list[float]] | None:
     """Metnin her kelimesinin [başlangıç, bitiş] anı (sn). Okunmayan simge kendinden önceki kelimenin bitişine yazılır."""
     kelimeler, harfler, kimin = metin.split(), [], []
     ara = sozluk.get("|")
-    for i, soz in enumerate(okunuslar(metin)):
+    for i, soz in enumerate(okunuslar(metin, dil)):
         yeni = [sozluk[c] for c in soz if c in sozluk]
         if yeni and harfler and ara is not None:
             harfler.append(ara)
@@ -127,18 +135,19 @@ def main() -> int:
     from huggingface_hub import hf_hub_download, snapshot_download
     from transformers import Wav2Vec2ForCTC
 
-    dosyalar = ["config.json", "vocab.json", "pytorch_model.bin"]
+    with open(a.is_, encoding="utf-8") as f:
+        is_ = json.load(f)
+    satirlar, dil = is_["satirlar"], is_.get("dil", "tr")
+    (model_, surum), dosyalar = model_adi(dil), ["config.json", "vocab.json", "pytorch_model.bin"]
     try:
-        yol = snapshot_download(MODEL, revision=SURUM, allow_patterns=dosyalar, local_files_only=True)
+        yol = snapshot_download(model_, revision=surum, allow_patterns=dosyalar, local_files_only=True)
         if not all(os.path.isfile(os.path.join(yol, d)) for d in dosyalar):
-            raise FileNotFoundError(MODEL)
+            raise FileNotFoundError(model_)
     except FileNotFoundError:           # LocalEntryNotFoundError da budur; ilk işte ~1,3 GB iner, ağ diskinde kalır
-        yol = os.path.dirname([hf_hub_download(MODEL, d, revision=SURUM) for d in dosyalar][-1])
+        yol = os.path.dirname([hf_hub_download(model_, d, revision=surum) for d in dosyalar][-1])
     with open(os.path.join(yol, "vocab.json"), encoding="utf-8") as f:
         sozluk = json.load(f)
     model = Wav2Vec2ForCTC.from_pretrained(yol).eval()
-    with open(a.is_, encoding="utf-8") as f:
-        satirlar = json.load(f)["satirlar"]
     out = []
     for s in satirlar:
         ham = subprocess.run(["ffmpeg", "-v", "error", "-i", s["wav"], "-f", "f32le", "-ar", str(SR), "-ac", "1", "-"], capture_output=True, check=True).stdout
@@ -146,7 +155,7 @@ def main() -> int:
         x = (x - x.mean()) / (x.std() + 1e-7)
         with torch.inference_mode():
             p = model(torch.from_numpy(x)[None]).logits[0].log_softmax(-1).numpy()
-        out.append(kelime_anlari(p, s["metin"], sozluk, model.config.pad_token_id, len(x) / SR / len(p)))
+        out.append(kelime_anlari(p, s["metin"], sozluk, model.config.pad_token_id, len(x) / SR / len(p), dil))
     with open(a.sonuc, "w", encoding="utf-8") as f:
         json.dump(out, f)
     return 0

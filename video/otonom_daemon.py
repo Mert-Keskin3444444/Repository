@@ -25,6 +25,7 @@ import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import arsiv_gonder  # noqa: E402
+import otonom_dil  # noqa: E402
 import otonom_foto  # noqa: E402
 import otonom_inceleme  # noqa: E402
 import otonom_sesim  # noqa: E402
@@ -408,7 +409,8 @@ def _cleanup_intermediate_chunks(chunk_files: list[str]) -> int:
     return removed
 
 
-def process_job(job: dict, yt_mode: str) -> None:
+def process_job(job: dict, yt_mode: str, dil: str = "") -> None:
+    """dil: "en" ise yayından sonra İngilizce sürüm de yapılır (otonom_dil.py)."""
     global _is_bitis
     _is_bitis = time.time() + IS_SINIRI_SEC
     jid = str(job.get("id", ""))
@@ -467,20 +469,27 @@ def process_job(job: dict, yt_mode: str) -> None:
     dizi = {"id": f"secim_{secim['seri']}", "bolum": secim.get("bolum")} if secim.get("seri") else None
     kendi_ses, ses_uyarisi = otonom_sesim.kayit_al(job.get("anlatici_kayit"))
     foto, foto_uyarisi = otonom_foto.foto_al(job.get("foto"))
+    kurgu = None
     try:
         sonuc = uret_video(jid, metin["prompt"], metin["seslendirme"], sure, res, tts, is_vertical,
                            f"{konu} {metin['baslik']}", py_bin, _run_step, asama,
                            anlatici=str(job.get("anlatici") or ""), tarz=str(job.get("tarz") or ""),
                            altyazi=str(job.get("altyazi") or "oto"), kapak=metin["kapak"], dizi=job.get("dizi") or dizi,
                            ara_cekimler=job.get("ara_cekimler"), kurgu=str(job.get("kurgu") or ""), konusanlar=job.get("konusanlar"), imza=job.get("imza"),
-                           anlatici_cins=str(job.get("anlatici_cins") or ""), anlatici_kayit=kendi_ses, foto=foto)
+                           anlatici_cins=str(job.get("anlatici_cins") or ""), anlatici_kayit=kendi_ses, foto=foto,
+                           kurgu_kalsin=otonom_dil.istenir(dil, job))
+        kurgu = sonuc.get("kurgu")
+        sonuc["notlar"] += [x for x in (ses_uyarisi, foto_uyarisi) if x]
+        if video_id := _yayinla_ve_bitir(job, metin, yt_mode, sonuc["yol"], is_vertical, sonuc["ses_ok"], t0, sonuc["notlar"], asama):
+            arsiv_gonder.sesleri_sakla(sonuc["yol"], sonuc["parcalar"])
+            if kurgu:
+                _is_bitis = min(_is_bitis, time.time() + otonom_dil.SINIR_SEC)
+                otonom_dil.surum_yap(job, metin, kurgu, is_vertical, video_id, kendi_ses, _run_step, _is_bitis)
+            _cleanup_intermediate_chunks(sonuc["parcalar"])
     finally:
         otonom_sesim.sil(kendi_ses)
         otonom_foto.sil(foto)
-    sonuc["notlar"] += [x for x in (ses_uyarisi, foto_uyarisi) if x]
-    if _yayinla_ve_bitir(job, metin, yt_mode, sonuc["yol"], is_vertical, sonuc["ses_ok"], t0, sonuc["notlar"], asama):
-        arsiv_gonder.sesleri_sakla(sonuc["yol"], sonuc["parcalar"])
-        _cleanup_intermediate_chunks(sonuc["parcalar"])
+        otonom_dil.sil(kurgu)
 
 
 def kapagi_gonder(mp4_path: str, video_id: str, baslik: str, dikey: bool) -> None:
@@ -504,8 +513,8 @@ def _yayin_modu(bastaki: str) -> str:
 
 
 def _yayinla_ve_bitir(job: dict, metin: dict, yt_mode: str, mp4_path: str | None, is_vertical: bool,
-                      aud_ok: bool, t0: float, notes: list[str], asama) -> bool:
-    """Videoyu YouTube'a yukler ve isi kapatir. Yayina ulasmadiysa False doner; dosyalar o zaman SILINMEZ."""
+                      aud_ok: bool, t0: float, notes: list[str], asama) -> str:
+    """Videoyu YouTube'a yukler ve isi kapatir; videonun kimligini doner. Yayina ulasmadiysa bos doner, dosyalar o zaman SILINMEZ."""
     jid = str(job.get("id", ""))
     sure = int(job.get("sure", 15))
     res = str(job.get("cozunurluk", "720p60"))
@@ -576,7 +585,7 @@ def _yayinla_ve_bitir(job: dict, metin: dict, yt_mode: str, mp4_path: str | None
     if yayin:       # YouTube almasa da video sağlam: öteki hesaplara gider
         paylasim_gonder.siraya_koy(job, metin, mp4_path, is_vertical, str(yayin.get("video_id") or ""))
         paylasim_gonder.arkada_gonder()
-    return bool(yayin.get("ok"))
+    return str(yayin["video_id"]) if yayin.get("ok") else ""
 
 
 def son_aktivite() -> float:
@@ -625,7 +634,7 @@ def main() -> None:
             if job:
                 print(f"[daemon] is basladi: #{job.get('id')} {job.get('baslik') or job.get('konu')}", flush=True)
                 try:
-                    process_job(job, str(data.get("yt_upload_mode", "manuel")))
+                    process_job(job, str(data.get("yt_upload_mode", "manuel")), str(data.get("dil") or ""))
                 except Exception as exc:
                     print(f"[daemon] is hatasi: {type(exc).__name__}: {exc}")
                     durum = _durum_oku()

@@ -36,14 +36,14 @@ function gecerliMesaj(m) {
   }
 }
 
-function kur({ kv = {}, kanallar = KANALLAR(), buffer = {}, youtube = {}, simdi = Date.parse("2026-12-28T10:00:00Z") } = {}) {
+function kur({ kv = {}, kanallar = KANALLAR(), buffer = {}, youtube = {}, groq = null, simdi = Date.parse("2026-12-28T10:00:00Z") } = {}) {
   const depo = new Map(Object.entries(kv).map(([k, v]) => [k, { v: typeof v === "string" ? v : JSON.stringify(v) }]));
   const saat = { t: simdi };
-  const kayit = { tg: [], buffer: [], yukleme: [], gonderiler: [] };
+  const kayit = { tg: [], buffer: [], yukleme: [], gonderiler: [], groq: [] };
   const durum = { gecerli: true, kanallar, ...buffer };
   const yt = { izin: true, alinan: null, video: null, istekler: [], ...youtube };
   const env = {
-    TELEGRAM_BOT_TOKEN: "T", TELEGRAM_USER_ID: "42", RUNPOD_API_KEY: "K", YOUTUBE_CLIENT_ID: "a", YOUTUBE_CLIENT_SECRET: "b", YOUTUBE_REFRESH_TOKEN: "c",
+    TELEGRAM_BOT_TOKEN: "T", TELEGRAM_USER_ID: "42", RUNPOD_API_KEY: "K", YOUTUBE_CLIENT_ID: "a", YOUTUBE_CLIENT_SECRET: "b", YOUTUBE_REFRESH_TOKEN: "c", ...(groq ? { GROQ_API_KEY: "G" } : {}),
     CHAT_MEMORY: {
       get: async (k, o) => {
         const v = depo.get(k)?.v;
@@ -107,6 +107,12 @@ function kur({ kv = {}, kanallar = KANALLAR(), buffer = {}, youtube = {}, simdi 
     if (url.includes("googleapis.com") && (init.headers.Authorization === "Bearer ektok" || /upload|oturum|part=status/.test(url))) return ekYoutube(url, init, j);
     if (yt.anaSusar && url.includes("googleapis.com/youtube")) return j({ error: { message: "x" } }, 500);
     if (url.includes("googleapis.com/youtube")) return j({ items: [{ id: "UC1", snippet: { title: "Kanal & Co" }, statistics: { subscriberCount: "1250", viewCount: "98000", videoCount: "42" } }] });
+    if (url.includes("groq.com")) {
+      const istek = JSON.parse(init.body);
+      kayit.groq.push(istek.messages.map((m) => m.content).join("\n"));
+      const yanit = typeof groq === "function" ? groq(kayit.groq.length) : groq;
+      return yanit ? j({ choices: [{ message: { content: JSON.stringify(yanit) } }] }) : j({ error: { message: "limit" } }, 429);
+    }
     if (url.includes("runpod.io")) return j({});
     return j({});
   };
@@ -148,6 +154,10 @@ function kur({ kv = {}, kanallar = KANALLAR(), buffer = {}, youtube = {}, simdi 
   const pod = (yol, method, body) => worker.fetch(new Request("https://w" + yol, { method, body, headers: { "x-mert-key": "K", "content-length": String(body.length) } }), env, { waitUntil: () => {} });
   return {
     env, depo, kayit, durum, saat, yt,
+    podIste: async (yol, govde, anahtar = "K") => {
+      const r = await worker.fetch(new Request(`https://w${yol}`, { headers: { "x-mert-key": anahtar }, ...(govde ? { method: "POST", body: JSON.stringify(govde) } : {}) }), env, { waitUntil: () => {} });
+      return { kod: r.status, ...(await r.json()) };
+    },
     dokun: (data) => gonder({ callback_query: { id: "1", data, from: { id: 42 }, message: { message_id: 7, chat: { id: 42 } } } }),
     yaz: (text, istem) => gonder({ message: { message_id: 55, text, from: { id: 42 }, chat: { id: 42 }, ...(istem ? { reply_to_message: { text: istem } } : {}) } }),
     video: (ek = {}, caption, tur = "video", mesaj = {}) => gonder({ message: { message_id: 55, from: { id: 42 }, chat: { id: 42 }, caption, ...(tur === "animation" ? { document: { file_id: "F", mime_type: "video/mp4" } } : {}), [tur]: { file_id: "F", file_unique_id: "U", file_size: 6, width: 720, height: 1280, duration: 20, ...ek }, ...mesaj } }),
@@ -793,7 +803,7 @@ test("bütün düğmeler çalışan ekrana gider", async (t) => {
       for (const v of veri(m)) if (/^\+?\/sosyal/.test(v)) gorulen.add(v);
     }
   }
-  for (const k of ["/sosyal bagla youtube", "/sosyal kaldir b1 evet", "/sosyal video is1", "/sosyal gun h1 0", "/sosyal saat h1 21", "/sosyal paylas is1"]) assert.ok(gorulen.has(k), k);
+  for (const k of ["/sosyal bagla youtube", "/sosyal kaldir b1 evet", "/sosyal video is1", "/sosyal gun h1 0", "/sosyal saat h1 21", "/sosyal dil h1 en", "/sosyal dil h1 tr", "/sosyal paylas is1"]) assert.ok(gorulen.has(k), k);
 });
 
 test("her platformun gönderisi kendi sınırına uyar", () => {
@@ -807,4 +817,105 @@ test("her platformun gönderisi kendi sınırına uyar", () => {
   assert.deepEqual([yt.metadata.youtube.title, yt.metadata.youtube.type, yt.metadata.youtube.categoryId], ["A b B", "regularVideo", "24"]);
   assert.equal(yt.text, "Kısa söz.\n\nBu video yapay zekâ ile üretildi.\n\n#a #b #c #d #yapayzeka");
   assert.equal(gonderi("youtube", { ...meta, sure: 30 }).metadata.youtube.type, "short");
+});
+
+// ───────── İngilizce sesli sürüm (dil.js) ─────────
+const EN = { baslik: "The Light Went Out", aciklama: "One keeper, one storm.", etiketler: ["sea"], ilk_yorum: "What would you do?", dil: "en", asil: "is1" };
+
+test("dili İngilizce olan hesaba videonun yalnız İngilizcesi, ötekilere yalnız Türkçesi gider", async (t) => {
+  const a = await bagli(t, { kv: { yt_upload_mode: "auto" } });
+  await a.dokun("/sosyal hesap h1");
+  assert.ok(veri(a.son()).includes("/sosyal dil h1 en") && !/İngilizce anlatılan/.test(a.son().text));
+  await a.dokun("/sosyal dil h1 en");
+  assert.match(a.son().text, /🗣 İngilizce[\s\S]*İngilizce anlatılan[\s\S]*tahminen 4 dk fazla çalışır \(yaklaşık \$0\.04\)/);
+  await a.birak("is1");
+  assert.deepEqual(a.kayit.gonderiler.map((g) => g.girdi.channelId), ["ki"]);
+  await a.birak("is1-en", EN);
+  assert.deepEqual(a.kayit.gonderiler.map((g) => g.girdi.channelId), ["ki", "kt"]);
+  assert.equal(a.kayit.gonderiler[1].girdi.text, "The Light Went Out\n\nOne keeper, one storm.\n\n#sea #aigenerated");
+  assert.match(a.son().text, /The Light Went Out[\s\S]*🇬🇧 İngilizce sürüm[\s\S]*TikTok/);
+  assert.ok(!/Instagram/.test(a.son().text));
+  await a.dokun("/sosyal videolar");
+  assert.match(a.son().text, /🇬🇧 The Light Went Out/);
+  await a.dokun("/sosyal paylas is1 h1");
+  assert.equal(a.kayit.gonderiler.length, 2, "Türkçe video İngilizce hesaba elle de gitmez");
+  await a.dokun("/sosyal dil h1 tr");
+  assert.ok(!/İngilizce anlatılan/.test(a.son().text) && a.json("sosyal_hesap").hesaplar[0].dil === undefined);
+});
+
+test("İngilizce sürüm Türkçesi YouTube'da yayınlanınca çıkar, hesabı kapandıysa hiçbir şey gelmez, dili değişen hesabın bekleyeni düşer", async (t) => {
+  const a = await bagli(t, { kv: { yt_upload_mode: "manuel", uretim_gecmis: gecmis("onay") } });
+  await a.dokun("/sosyal dil h1 en");
+  await a.birak("is1-en", EN);
+  assert.deepEqual(a.isler().map((i) => [i.id, i.durum]), [["is1-en.h1", "bekler"]]);
+  await a.birak("is1");
+  await a.dokun("/sosyal dil h2 en"); // Türkçesi sıradayken
+  a.depo.set("uretim_gecmis", { v: JSON.stringify(gecmis("yayinda")) });
+  await a.zaman();
+  assert.deepEqual(a.kayit.gonderiler.map((g) => [g.girdi.channelId, g.girdi.text.split("\n")[0]]), [["kt", EN.baslik]]);
+  assert.equal(a.isler().find((i) => i.id === "is1.h2").durum, "iptal");
+  await a.dokun("/sosyal ac h1 0");
+  await a.dokun("/sosyal ac h2 0");
+  a.kayit.tg.length = 0;
+  await a.birak("is2-en", { ...EN, asil: "is2" });
+  assert.deepEqual(a.kayit.tg, []);
+});
+
+test("ek YouTube kanalına İngilizce sürüm İngilizce bilgisiyle yüklenir", async (t) => {
+  const a = await kanalli(t, { hesap: { dil: "en" } });
+  await a.birak("is1");
+  assert.equal(a.yt.istekler.length, 0);
+  await a.birak("is1-en", EN);
+  const [{ snippet }] = a.yt.istekler;
+  assert.deepEqual([snippet.title, snippet.defaultLanguage, snippet.defaultAudioLanguage], [EN.baslik, "en", "en"]);
+  assert.match(snippet.description, /^One keeper, one storm\.\n\nThis video was made with AI\.\n\n#sea #aigenerated$/);
+});
+
+test("İngilizce sürüme yer açılırken Türkçesinin kopyası silinmez", async (t) => {
+  const a = await bagli(t, { kv: { yt_upload_mode: "auto" } });
+  const MB = 1048576, koy = (id, ts, boyut) => {
+    a.depo.set(`paylas:${id}:0`, { v: "x", metadata: { boyut, ts } });
+    a.depo.set(`paylas:${id}:meta`, { v: JSON.stringify({ baslik: id, boyut, ts }), metadata: { ts } });
+  };
+  koy("is1", 1, 90 * MB);
+  koy("eski", 2, 60 * MB);
+  assert.equal((await a.podIste("/paylas/is1-en", { boyut: 80 * MB, parca: 4, asil: "is1" })).kod, 200);
+  assert.ok(a.depo.has("paylas:is1:meta") && !a.depo.has("paylas:eski:meta"));
+});
+
+test("pod İngilizce sürümü yalnız açık İngilizce hesap varken yapar; sonucu hesap ekranında yazar", async (t) => {
+  const a = await bagli(t, { kv: { yt_upload_mode: "auto", uret_kuyruk: [{ id: "k1", baslik: "x", ts: Date.now() }] } });
+  assert.equal((await a.podIste("/kuyruk_api")).dil, undefined);
+  await a.dokun("/sosyal dil h1 en");
+  assert.equal((await a.podIste("/kuyruk_api")).dil, "en");
+  await a.dokun("/sosyal ac h1 0");
+  assert.equal((await a.podIste("/kuyruk_api")).dil, undefined);
+  await a.dokun("/sosyal ac h1 1");
+  assert.equal((await a.podIste("/kuyruk_api/dil", { sonuc: { baslik: "Fener", sn: 203 } }, "yanlis")).kod, 401);
+  assert.equal((await a.podIste("/kuyruk_api/dil", { sonuc: { baslik: "Fener", sn: 203 } })).ok, true);
+  await a.dokun("/sosyal hesap h1");
+  assert.match(a.son().text, /son videoda 3 dk fazla çalıştı \(yaklaşık \$0\.03\)/);
+  await a.podIste("/kuyruk_api/dil", { sonuc: { baslik: "Fener <1>", neden: "İngilizce anlatım görüntüye sığmadı (3.0 sn taştı)" } });
+  await a.dokun("/sosyal hesap h1");
+  assert.match(a.son().text, /"Fener &lt;1&gt;" İngilizceye çevrilemedi: İngilizce anlatım görüntüye sığmadı/);
+});
+
+test("çeviri satır satır, sahneye sığacak kadar kısa ve İngilizce harflerle gelir; bozuk yanıt kabul edilmez", async (t) => {
+  const TR = { baslik: "Şahin Son Işığı Yaktı", aciklama: "Fener söndü.", etiketler: ["deniz"], ilk_yorum: "Sence?", kapak: "SON IŞIK", satirlar: ["Şahin fenere koştu.", "", "Işık söndü."], sahne_sn: 5 };
+  const iyi = { satirlar: ["1. Şahin ran to the lighthouse — alone.", "The light went out."], baslik: "Şahin Lit the Last Light", aciklama: "The lighthouse went dark.", ilk_yorum: "What would you do?", kapak: "LAST LIGHT", etiketler: ["Sea", "light house", "sea", 5] };
+  const sor = async (groq, govde = TR) => {
+    const a = kur({ groq });
+    saatli(t, a);
+    const r = await a.podIste("/kuyruk_api/dil", govde);
+    t.mock.restoreAll();
+    return { ...r, istek: a.kayit.groq };
+  };
+  const { metin, istek } = await sor(iyi);
+  assert.deepEqual(metin, { satirlar: ["Shahin ran to the lighthouse, alone.", "", "The light went out."], baslik: "Shahin Lit the Last Light", aciklama: iyi.aciklama, ilk_yorum: iyi.ilk_yorum, kapak: iyi.kapak, etiketler: ["sea", "lighthouse", "5"] });
+  assert.match(istek[0], /1\. Şahin fenere koştu\.\n2\. Işık söndü\.[\s\S]*exactly 2 strings[\s\S]*at most 11 words/);
+  assert.equal((await sor((n) => (n === 1 ? { ...iyi, satirlar: iyi.satirlar.slice(1) } : iyi))).metin.satirlar.length, 3, "ilk model satır atlarsa sıradaki yazar");
+  for (const bozuk of [{ satirlar: ["Only one line."] }, { satirlar: ["He waited 30 years.", "Gone."] }, { satirlar: ["The keeper ran ".repeat(9), "The light went out ".repeat(5)] }, { kapak: "" }, { satirlar: ["Он побежал.", "Gone."] }]) {
+    assert.deepEqual((({ ok, hata }) => [ok, hata])(await sor({ ...iyi, ...bozuk })), [false, "yapay zekâ sözleri çeviremedi"], JSON.stringify(bozuk).slice(0, 60));
+  }
+  for (const govde of [{}, { ...TR, satirlar: ["", ""] }, { ...TR, sahne_sn: 0 }]) assert.equal((await sor(iyi, govde)).hata, "metin eksik");
 });

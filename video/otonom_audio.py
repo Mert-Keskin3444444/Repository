@@ -241,7 +241,7 @@ def motor_sirasi(secim: str) -> list[str]:
     return [ilk] + [m for m in ("voxcpm2", "chatterbox") if m != ilk]
 
 
-def seslendirme_hazirla(satirlar: list[str], ruh: str, motor: str, klasor: str, calistir, tohum: int = 1, kayitlar=(), cins: str = "", kendi=None):
+def seslendirme_hazirla(satirlar: list[str], ruh: str, motor: str, klasor: str, calistir, tohum: int = 1, kayitlar=(), cins: str = "", kendi=None, dil: str = "tr"):
     """[(satır no, wav yolu, süre)] ve notlar. Hiçbir motor üretemezse ilk değer boş listedir. kayitlar: satır başına, o satırı söyleyen
     kişinin (ses kaydı, kayıttaki söz) ikilisi ya da None (anlatıcı). Kişili okuma saklanır: çizilmiş dudaklar o okumaya uyar.
     cins: anlatıcınınki (bkz. cins_bul); boşsa tonun asıl anlatıcısı okur. kendi: anlatıcının yerine geçecek (dosya, söz); kullanılamıyorsa
@@ -266,7 +266,8 @@ def seslendirme_hazirla(satirlar: list[str], ruh: str, motor: str, klasor: str, 
         yollar = [os.path.join(klasor, f"tts_{m}_{i:02d}.wav") for i, _ in dolu]
         kisi = {i: dict(zip(("kayit", "kayit_sozu"), k)) for i, k in enumerate(kayitlar) if k}
         is_ = json.dumps({"motor": m, "tohum": tohum, "kayit": str(kayit), "kayit_sozu": soz,
-                          "satirlar": [{"metin": s, "out": y, **kisi.get(i, {})} for (i, s), y in zip(dolu, yollar)]}, ensure_ascii=False)
+                          "satirlar": [{"metin": s, "out": y, **kisi.get(i, {})} for (i, s), y in zip(dolu, yollar)],
+                          **({} if dil == "tr" else {"dil": dil})}, ensure_ascii=False)
         rc, cikti = 0, ""
         if not (kisi and all(map(os.path.isfile, [is_yolu, sonuc_yolu, *yollar])) and Path(is_yolu).read_text(encoding="utf-8") == is_):
             Path(sonuc_yolu).unlink(missing_ok=True)
@@ -352,6 +353,17 @@ def yerlesim_hesapla(sahne_baslari: list[float], sureler: list[float], video_sn:
                 return Yerlesim(_sahnesine_al(sahne_baslari, sureler, MAKS_TEMPO, uzatma, sure, konusan), MAKS_TEMPO, float(uzatma), 0.0, sure)
     kuyruk = son + SON_PAY - video_sn * MAKS_UZATMA
     return Yerlesim(baslar, MAKS_TEMPO, MAKS_UZATMA, kuyruk, video_sn * MAKS_UZATMA + kuyruk)
+
+
+def yerlesim_uydur(sahne_baslari: list[float], sureler: list[float], video_sn: float, uzatma: float) -> Yerlesim:
+    """İkinci dilin okuması, uzatması belli hazır görüntüye: görüntü yeniden yavaşlatılmaz, sığmayan sözde son kare bekler."""
+    konusan, sure = [False] * len(sureler), video_sn * uzatma
+    for tempo in np.linspace(1.0, MAKS_TEMPO, 7):
+        baslar, son = _yerlestir(sahne_baslari, sureler, tempo, uzatma, konusan)
+        if son + SON_PAY <= sure:
+            return Yerlesim(_sahnesine_al(sahne_baslari, sureler, tempo, uzatma, sure, konusan), float(tempo), uzatma, 0.0, sure)
+    kuyruk = son + SON_PAY - sure
+    return Yerlesim(baslar, MAKS_TEMPO, uzatma, kuyruk, sure + kuyruk)
 
 
 # ---------------------------------------------------------------------------
