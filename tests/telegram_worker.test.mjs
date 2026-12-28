@@ -793,6 +793,44 @@ test("webhook koruması: Telegram reddedilirse önce onarır, sonra kendini kapa
   assert.ok(b.kayit.tg.some((m) => /kapatıldı/.test(m.text || "")));
 });
 
+test("Telegram bağlantısı silinir ya da başka yere çevrilirse bot kendi adresini geri yazar ve bunu söyler", async () => {
+  const webhook = { allowed_updates: ["message", "callback_query"] };
+  const b = kur({ kv: { webhook_koruma: "on" }, webhook });
+  await worker.scheduled({}, b.env);
+  assert.equal(kayitlar(b).length, 0, "sağlam bağlantı yeniden yazılmaz");
+  for (const url of ["", "https://baska/"]) {
+    webhook.url = url;
+    delete webhook.allowed_updates;
+    await worker.scheduled({}, b.env);
+    const k = kayitlar(b).at(-1);
+    assert.deepEqual([k.url, k.max_connections, k.allowed_updates, "drop_pending_updates" in k], ["https://w/", 40, ["message", "callback_query"], false]);
+    assert.equal((await sahte(b, k.secret_token)).status, 200);
+  }
+  assert.equal(b.kayit.tg.filter((m) => /bağlantım kopmuştu/.test(m.text || "")).length, 2);
+});
+
+test("bağlantısı hiç kurulmamış kopya kendiliğinden bağlanmaz", async () => {
+  const b = kur({ webhook: { url: "" } });
+  await worker.scheduled({}, b.env);
+  assert.equal(kayitlar(b).length, 0);
+});
+
+test("açılamayan mesaj yarım saattir arkadakileri bekletiyorsa bekleyenler bırakılır; tek aksamada bırakılmaz", async () => {
+  const webhook = { pending_update_count: 4, last_error_message: "Wrong response from the webhook: 503 Service Unavailable", last_error_date: Date.now() / 1000 };
+  const b = kur({ kv: { webhook_koruma: "on" }, webhook });
+  await worker.scheduled({}, b.env);
+  await worker.scheduled({}, b.env);
+  webhook.pending_update_count = 0;
+  await worker.scheduled({}, b.env); // araya düzelme girdi: sayaç sıfırlanır
+  webhook.pending_update_count = 4;
+  await worker.scheduled({}, b.env);
+  await worker.scheduled({}, b.env);
+  assert.equal(kayitlar(b).length, 0);
+  await worker.scheduled({}, b.env);
+  assert.deepEqual(kayitlar(b).map((k) => [k.url, k.drop_pending_updates]), [["https://w/", true]]);
+  assert.ok(b.kayit.tg.some((m) => /Bekleyenleri bıraktım/.test(m.text || "")));
+});
+
 test("KV okunamazsa: sahte mesaj geçmez, kuyruk boş sanılıp üstüne yazılmaz", async () => {
   const b = kur({ kv: { webhook_koruma: "on", uret_kuyruk: JSON.stringify([{ id: "a", konu: "x" }]) }, groq: () => paket(3) });
   const get = b.env.CHAT_MEMORY.get;

@@ -490,7 +490,7 @@ test("Araçlar: botun her ekranı ve o ekranlardaki her düğme siteden çalış
   }
   assert.ok(gorulen.size > 80, `${gorulen.size} düğme`);
   assert.ok(telegram.size >= 3, [...telegram].join());
-  assert.ok(!b.tg.some(degistiren) && !b.runpod.some(degistiren));
+  assert.deepEqual([b.tg.filter((g) => !g.metod.startsWith("get")), b.runpod.filter(degistiren)], [[], []]); // okumak serbest
 });
 
 test("Araçlar'ın listesi kapalıdır: anahtar, hesap, yedek ve kod komutları ekrandan gelse de çalışmaz", async () => {

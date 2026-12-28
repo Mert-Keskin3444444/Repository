@@ -228,6 +228,7 @@ async function otopilotEkrani(o, ayar, d, not = "") {
       sec("gunluk", ayar.gunluk, (x) => `$${x}`),
       [dugme("✍️ Kotayı Kendim Yazayım", "/otopilot yaz")],
       [dugme("💡 Fikir Defteri", "/fikir"), dugme("⚙️ Diğer Seçenekler", "/otopilot secenek")],
+      [dugme("🏭 Şimdi Birkaç Video Üret", "/otofabrika")],
       [ANA],
     ]
   );

@@ -386,9 +386,9 @@ async function isKarti(o, id, not = "") {
     not ? `${not}\n` : null,
     `🎬 <b>${e(kisa(is.baslik || is.konu, 110))}</b>`,
     `${uretiliyor ? "⚙️ Şu an üretiliyor, değiştirilemez" : `Sıra ${i + 1}/${kuyruk.length}`} • ${turu(is.yayin_turu)} • ${is.sure || 15} sn • ${e(is.cozunurluk || "720p60")}`,
-    [is.tarz && `🎨 ${e(o.a.TARZLAR[is.tarz]?.ad || is.tarz)}`, is.anlatici && `🎙 ${anlaticiAdi(is.anlatici)}`, is.anlatici_kayit && "🎤 Klon ses"].filter(Boolean).join(" • ") || null,
+    [is.tarz && `🎨 ${e(is.foto?.tanitim ? "Ürün tanıtımı" : o.a.TARZLAR[is.tarz]?.ad || is.tarz)}`, is.anlatici && `🎙 ${anlaticiAdi(is.anlatici)}`, is.anlatici_kayit && "🎤 Klon ses"].filter(Boolean).join(" • ") || null,
     is.dizi ? `📺 ${e(is.dizi.ad)} • ${is.dizi.bolum}. bölüm` : null,
-    is.foto ? `📸 Kahraman: ${e(is.foto.ad)}, ${e(is.foto.tanim)}` : null,
+    is.foto ? `${is.foto.tanitim ? "🛍 Ürün" : "📸 Kahraman"}: ${e(is.foto.ad)}, ${e(is.foto.tanim)}` : null,
     [is.ara_cekimler?.length && (yakinPlanli(is) ? "🎬 Sinema kurgusu" : "⚡ Sade kurgu"), is.bolumler ? "" : `🔤 Altyazı: ${altyaziAdi(is.altyazi)}`, is.kapak && `🖼 ${e(is.kapak)}`].filter(Boolean).join(" • ") || null,
     "",
     `🎯 ${e(kisa(is.konu, 300))}`,
@@ -562,7 +562,7 @@ async function kayitKarti(o, id) {
     [
       k.videoId ? [baglanti("▶️ İzle", izlemeAdresi(k.videoId, k.tur)), dugme("🛠 Videoyu Yönet", `/yt ${k.videoId}`)] : null,
       tekrar ? [dugme("📤 Yalnız Yüklemeyi Tekrarla", `/yukle_tekrar ${k.id}`, "success")] : null,
-      yedek ? [dugme("🔁 Aynısını Yeniden Üret", `/tekrar ${k.id}`), ...(yedek.bolumler ? [] : [yedek.secim ? dugme("🗳 Oylar", "/oylar") : dugme(yedek.dizi ? "➡️ Sonraki Bölüm" : "➡️ Devamını Yaz", `/devam ${k.id}`)])] : null,
+      yedek ? [dugme("🔁 Aynısını Yeniden Üret", `/tekrar ${k.id}`), ...(yedek.bolumler || yedek.foto?.tanitim ? [] : [yedek.secim ? dugme("🗳 Oylar", "/oylar") : dugme(yedek.dizi ? "➡️ Sonraki Bölüm" : "➡️ Devamını Yaz", `/devam ${k.id}`)])] : null,
       adaylar.some((x) => x.id === k.id) ? [dugme("⭐ Kahramanını Sakla", `/foto al ${k.id}`)] : null,
       [dugme("⬅ Geçmiş", "/gecmis"), ANA],
     ]
@@ -613,7 +613,7 @@ async function videolarEkrani(o) {
     [dugme("💬 Yorumlar", "/yorumlar"), dugme("📊 İstatistik", "/istatistik")],
     [dugme("🔔 Onaylar", "/onaylar"), dugme("🚀 Yayın Modu", "/yayin_mod")],
     [dugme("🌍 8 Dile Çeviri", "/ceviri"), dugme("📚 Oynatma Listeleri", "/listeler")],
-    [dugme("💡 Az İzlenene Yeni Başlık", "/basliklar")],
+    [dugme("💡 Az İzlenene Yeni Başlık", "/basliklar"), dugme("🏠 Kanal Sayfam", "/vitrin")],
     [dugme("🔄 Yenile", "/videolar"), ANA],
   ]);
 }
@@ -898,7 +898,7 @@ const yardimEkrani = (o) =>
       "<b>📺 YouTube</b>",
       "/videolar yönet • /onaylar yayın bekleyenler",
       "/yorumlar izleyiciye hazır yanıtlar • /ceviri 8 dile çeviri • /listeler oynatma listeleri • /yayin_mod",
-      "/basliklar az izlenen videoya yeni başlık",
+      "/basliklar az izlenen videoya yeni başlık • /vitrin kanal sayfan",
       "/takvim biten videolar her gün seçtiğin saatte çıksın",
       "/hesaplar bağlı hesapların: TikTok, Instagram ve başka YouTube kanalı bağla",
       "",
@@ -915,7 +915,7 @@ const yardimEkrani = (o) =>
       "<b>🧠 Diğer</b>",
       "/ara &lt;soru&gt; internette ara • /unut sohbeti unut",
       "/gelistir &lt;istek&gt; bota yeni özellik iste • /onarim hata defteri • /arge • /repo",
-      "📷 Fotoğraf at: ne olduğunu söylerim, istersen filmin kahramanı yaparım • /foto kahramanların",
+      "📷 Fotoğraf at: ne olduğunu söylerim, istersen filmin kahramanı yaparım • /foto kahramanların • /tanitim ürününe reklam videosu",
       "🎬 Kendi videonu at: bağlı hesaplarında paylaşırım",
       "🎙 Ses kaydı at: söylediğini yaparım",
       "💬 Komut bilmen gerekmez: \"korku videosu ekle, 20 saniye olsun\", \"ikinci işi başa al\" gibi yaz, yaparım. Para harcatan, silen ve yayınlayan işte önce düğmeyle sorarım.",

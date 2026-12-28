@@ -5,6 +5,7 @@
 import { anahtarliEnv, ytOturum } from "./anahtar.js";
 import { ciz, dugme, e, ortalama, para } from "./panel.js";
 import { GROQ, modelDurumu } from "./model.js";
+import { sirYedekle } from "./sir_yedegi.js";
 
 const ARALIK_MS = 55 * 60000;
 const GUN_MS = 86400000;
@@ -72,5 +73,6 @@ export async function disNobetKimligi(ham) {
   // Nöbetçinin yaşadığı /saglik'ten görülsün; günde bir kez yazılır.
   const gun = new Date().toISOString().slice(0, 10);
   if ((await ham.CHAT_MEMORY.get("dis_nobet")) !== gun) await ham.CHAT_MEMORY.put("dis_nobet", gun).catch(() => {});
+  await sirYedekle(ham).catch(() => {});
   return { token: env.TELEGRAM_BOT_TOKEN, kime: env.TELEGRAM_USER_ID, github: env.GITHUB_TOKEN || "" };
 }
