@@ -2549,6 +2549,13 @@ _KEDI = "the grey cat, a skinny grey cat with one torn ear and green eyes."
     ("He kneels, tearing a loaf of bread into pieces for the cat. The cat eats the bread.", _KEDI, "He kneels, holding out a small piece of bread to the cat. The cat {}."),
     ("He opens his hands and gives the cat a small sardine. The cat takes it.", _KEDI, "He opens his hands and holds out a small sardine to the cat. The cat {}."),
     ("He holds out a biscuit. It creeps closer and licks his hand while snow falls.", _KEDI, "He holds out a biscuit. The cat {} while snow falls."),
+    ("He offers the grey cat a chicken leg. The cat sniffs it.", _KEDI, "He holds out a chicken leg to the grey cat. The cat {}."),      # iki sözcüklü yiyecek bölünmez
+    ("He tears the bread into pieces and feeds the grey cat.", _KEDI, "He holds out a small piece of bread to the grey cat. The cat {}."),
+    ("He breaks the bread and gives it to the cat while it rains.", _KEDI, "He holds out a small piece of bread to the cat while it rains. The cat {}."),
+    ("He offers the grey cat a fish. The cat runs away.", _KEDI, ""),                              # kendi işi olan kedi oturtulmaz
+    ("He offers the grey cat a fish. It leaps onto the wall.", _KEDI, ""),
+    ("He gives his sister a cake. The cat takes a nap.", _KEDI, ""),
+    ("He offers the grey cat a roll of tape. The cat sniffs it.", _KEDI, ""),
     ("He holds out his hand. The cat sniffs his fingers.", _KEDI, ""),                              # yiyecek yok
     ("He offers a sausage to the stray dog. The dog sniffs it.", "the stray dog, a large shaggy grey dog with brown eyes.", ""),      # köpek zaten doğru çiziliyor
     ("He breaks the bread. The cat sleeps on the wall.", _KEDI, ""),

@@ -1214,17 +1214,19 @@ def kuslarin_isi(bas: str, ozel: str, son: str = "", ikinci: str = "") -> str:
 # koluyla aldı. Kimliğe ya da olaya "all four paws on the ground" yazmak altı karede yetmedi; oturup burnunu uzatması yazılınca patisi yerde kaldı
 # (28 Aralık). Sosis uzatılan köpek böyle yazılmadan da doğru çizildi.
 _YIYECEK = (r"(?:bread|roll|bun|loaf|crust|crumbs?|toast|sandwich|fish|sardines?|salmon|tuna|meat|sausage|ham|bacon|chicken|steak|jerky|cheese|biscuits?|cookies?|crackers?|cakes?|treats?|"
-            r"snacks?|kibble|food|meal|scraps?|pastry|croissant|pie)(?!-)")
+            r"snacks?|kibble|food|meal|scraps?|pastry|croissant|pie)(?!-)(?!\s+of\s+(?!bread))")
 _UZATIR = re.compile(rf"\b(?:(?:hold|reach|stretch)(?:s|es|ing)?\s+out|offer(?:s|ing)?|giv(?:es|ing)|feed(?:s|ing)?|hand(?:s|ing)|extend(?:s|ing)?|break(?:s|ing)?|tear(?:s|ing)?|shar(?:es|ing)|split(?:s|ting)?)"
                      rf"\s+(?:[^.;]*?[\s-])??(?P<ne>{_YIYECEK})\b", re.I)
 # "Breaks a bread roll in half for the grey cat", "feeds the cat": yiyecek kedinin iki elinde çizildi; "holds out a small piece of bread to the grey cat" yazınca oğlanın elinde kaldı
 _VERIR = (rf"(?<!\bhis )(?<!\bher )(?<!\bboth )\b(?P<fiil>break|tear|split|shar|feed|offer|giv|hand)(?:e?s|(?P<ing>t?ing))\s+(?:(?P<kime>{{kedi}})\s+)?"
-          rf"(?P<yem>(?:(?:an?|the|his|her|some|one|two|half|another)\s+)?(?:(?!(?:an?|the|his|her|and|or|to|for|with|from|into|onto|in|on|at|as|while)\b)[\w'-]+\s+(?:of\s+(?:(?:an?|the|his|her)\s+)?)?){{{{0,3}}}}?{_YIYECEK})\b"
-          rf"(?:\s+(?:of\s+)?{_YIYECEK}\b)?" r"(?:\s+(?:in\s+(?:half|two)|apart|(?:in|into)\s+(?:small\s+)?(?:pieces|halves)))?(?:\s+(?:for|to|with)\s+(?P<alan>{kedi}))?(?!\s+(?:for|to|with|between)\b)")
+          rf"(?P<yem>(?:(?:an?|the|his|her|some|one|two|half|another)\s+)?(?:(?!(?:an?|the|his|her|and|or|to|for|with|from|into|onto|in|on|at|as|while)\b)[\w'-]+\s+(?:of\s+(?:(?:an?|the|his|her)\s+)?)?){{{{0,3}}}}?{_YIYECEK}(?:\s+(?:legs?|wings?|thighs?|bones?|heads?|tails?|strips?|slices?|fillets?|bits?))?)\b(?!\s+(?:legs?|wings?|thighs?|bones?|heads?|tails?|strips?|slices?|fillets?|bits?)\b)"
+          rf"(?:\s+(?:of\s+)?{_YIYECEK}\b)?" r"(?:\s+(?:in\s+(?:half|two)|apart|(?:in|into)\s+(?:small\s+)?(?:pieces|halves)))?(?:\s+(?:for|to|with)\s+(?P<alan>{kedi}))?"
+          r"(?:,?\s+and\s+(?:feed|offer|giv|hand)(?:e?s|ing)\s+(?:(?:it|them|one|some|(?:a|one)\s+(?:small\s+)?(?:piece|half))\s+to\s+(?P<sonra>{kedi})|(?P<sona>{kedi})(?:\s+(?:it|them|one|some|(?:a|one)\s+(?:small\s+)?(?:piece|half)))?(?=\s*[,;.]|\s+(?:with|while|as)\b|$)))?"
+          r"(?!\s+(?:for|to|with|between)\b)")
 _EKMEK = set("roll bun loaf crust".split())
 _YAKLASIR = (r"(?:(?:stretches|cranes|extends|lowers|lifts|raises|tilts|dips)\s+its\s+(?:neck|head|nose|muzzle)(?:\s+(?:out|forward|down|up|closer))?(?:\s+(?:to|toward|towards|at)\s+(?:it|him|her|(?:the|his)\s+(?:[\w-]+\s+){0,2}?[\w-]+))?|"
              r"(?:leans|steps|creeps|inches|comes|moves|pads|walks|edges)\s+(?:in|forward|closer|nearer|near|up)(?:\s+to\s+(?:him|her|them|it))?)")
-_TADAR = r"(?:(?:cautiously|gently|carefully|slowly|hungrily|eagerly|softly)\s+)?(?:sniffs|smells|licks|eats|takes|nibbles|tastes|bites|chews|accepts|grabs|devours|munches)\b(?:(?!\s+(?:and|while|as|when|until|because|so)\b)[^,;.])*"
+_TADAR = r"(?:(?:cautiously|gently|carefully|slowly|hungrily|eagerly|softly)\s+)?(?:sniffs|smells|licks|eats|takes|nibbles|tastes|bites|chews|accepts|grabs|devours|munches)\b(?!\s+a\s+(?:nap|step|seat|look))(?:(?!\s+(?:and|while|as|when|until|because|so)\b)[^,;.])*"
 _SONRASI = r"(?=\s*(?:[,;.]|$)|\s+(?:while|as|when|until|because|so)\b|\s+and\s+(?:(?:the|an?|his|her|he|she|they)\b|(?:purrs|meows|barks|wags|blinks|closes|looks)\b))"
 
 
@@ -1250,7 +1252,7 @@ def yemege_uzanan(bas: str, ozel: str, son: str, ikinci: str) -> str:
 
         def uzat(v):
             yem = f"a small piece of {ne}" if v["fiil"].lower() in ("break", "tear", "split", "shar") else v["yem"]
-            return f"{'holding' if v['ing'] else 'holds'} out {yem} to {v['alan'] or v['kime'] or f'the {ad}'}"
+            return f"{'holding' if v['ing'] else 'holds'} out {yem} to {v['alan'] or v['kime'] or v['sonra'] or v['sona'] or f'the {ad}'}"
 
         def yaz(yeni_ozel):
             return re.sub(_VERIR.format(kedi=adi), uzat, yeni_ozel, count=1, flags=re.I)
@@ -1260,6 +1262,8 @@ def yemege_uzanan(bas: str, ozel: str, son: str, ikinci: str) -> str:
                 ozne = x["ozne"] if x["ozne"].lower() != "it" else f"{'T' if not x.start() else 't'}he {ad}"
                 return yaz(ozel.replace(c, c[:x.start()] + yeni.format(ozne) + c[x.end():], 1))
         anan = re.findall(rf"(\w+)\s+{adi}\b", " ".join(olay), re.I)
+        if any(re.match(rf"(?:{adi}|it)\b", x, re.I) for x in olay[veren + 1:]):       # kedinin kendi işi var: "The cat runs away."
+            return ozel
         if len(anan) == 1 and re.match(r"(?:to|for|feed|giv|offer|hand)", anan[0], re.I):                       # "feeds the cat a piece of bread."
             return yaz(ozel.replace(olay[veren], f"{olay[veren]} {yeni.format(f'The {ad}')}.", 1))
         return ozel
