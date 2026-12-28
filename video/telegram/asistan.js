@@ -69,8 +69,8 @@ const gonder = (o, text, tuslar, messageId) =>
 // ───────── Biten videonun yalnız sesi, müziği, altyazısı ya da kapak yazısı (cizmeden.js) ─────────
 const CIZMEDEN = { kadin: "ses kadin", erkek: "ses erkek", klon: "ses klon", ayni: "ses ayni", muzik_kisik: "muzik kisik", muzik_yok: "muzik yok", kapak: "kapak" };
 const SES_ALANI = ["ses", "cins", "altyazi"];
-const CIZMEDEN_SOZU = { kadin: /kad[ıi]n/, erkek: /erkek/, klon: /(?:benim|kendi) sesim/, muzik_yok: /müziksiz|müzi[kğ]i?\S* (?:olmas[ıi]n|kald[ıi]r|kapat|sil)/, muzik_kisik: /müzi[kğ]i?\S* (?:\S+ )?(?:k[ıi]s|azalt)/, kapak: /kapak yaz/ };
-const SES_ISI = /altyaz[ıi]|müzi[kğ]|kapak yaz|anlat[ıi]c[ıi]|okusun|(?<!\p{L})ses(?:i|ini|iyle)?(?!\p{L}).*(?:değiş|kad[ıi]n|erkek|başka|farkl[ıi]|kal[ıi]n|ince)|(?:kad[ıi]n|erkek|başka|farkl[ıi]|kal[ıi]n|ince) ses/u;
+const CIZMEDEN_SOZU = { kadin: /kad[ıi]n/, erkek: /erkek/, klon: /(?:benim|kendi) sesim/, ayni: /ayn[ıi] ses/, muzik_yok: /müziksiz|müzi[kğ]i?\S* (?:olmas[ıi]n|kald[ıi]r|kapat|sil)/, muzik_kisik: /müzi[kğ]i?\S* (?:\S+ )?(?:k[ıi]s|azalt)/, kapak: /kapak yaz/ };
+const SES_ISI = /altyaz[ıi]|müzi[kğ]|kapak yaz|anlat[ıi]c[ıi]|(?<!\p{L})oku(?:sun|t)|(?:benim|kendi) sesim|(?<!\p{L})ses(?:i|ini|iyle)?(?!\p{L}).*(?:değiş|kad[ıi]n|erkek|başka|farkl[ıi]|kal[ıi]n|ince)|(?:kad[ıi]n|erkek|başka|farkl[ıi]|kal[ıi]n|ince) ses/u;
 const GORUNTU_ISI = /sahne|hik[aâ]ye|senaryo|konu(?!ş)|kahraman|karakter|saniye|dakika|yatay|dikey|uzat|uzun|k[ıi]sa|kalite|\dk|\d{3}|tarz/u;
 /** Mert'in kısa sözü yalnız sese, müziğe, altyazıya dokunuyorsa kendisi, yoksa boş. */
 function sesSozu(v) {

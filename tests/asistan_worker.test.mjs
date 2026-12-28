@@ -1047,6 +1047,8 @@ test("biten videonun yalnız sesi, altyazısı ya da müziği değişecekse gör
     ["son videoyu korku sesiyle okusun", yeniden({ ses: "korku" }), { ton: "korku" }],
     ["son videoyu kadın sesiyle yap", yeniden({ metin: "kadın sesiyle" }), { ses: "kadin" }],
     ["son videoyu kadın değil erkek okusun", yeniden({ deger: "erkek" }), { ses: "erkek" }],
+    ["son videoyu benim sesimle okut", yeniden({ metin: "benim sesimle" }), { ses: "klon" }],
+    ["son videoyu aynı sesle baştan okut", yeniden({ metin: "aynı sesle baştan okut" }), { ses: "ayni" }],
     ["son videonun sesini değiştir", yeniden({ metin: "sesini değiştir" }), null, /Aynı Sesle Baştan Okut/],
     ["son videonun altyazısını değiştir", yeniden({ metin: "altyazıyı değiştir" }), null, /ALTYAZI STİLİ/],
     ["son videonun müziğini kaldır", yeniden({}), { muzik: "yok" }],
