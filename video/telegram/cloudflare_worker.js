@@ -5118,9 +5118,10 @@ export default {
   async fetch(request, hamEnv, ctx) {
     const env = await anahtarliEnv(hamEnv, dayanikliKv(hamEnv));
     const reqUrl = new URL(request.url);
-    const arsiv = await arsivIstegi(request, { ...hamEnv, RUNPOD_API_KEY: env.RUNPOD_API_KEY }); // büyük parçalar: her anahtara bir kez yazar
+    const dosyaEnv = { ...env, CHAT_MEMORY: hamEnv.CHAT_MEMORY }; // büyük parçalar doğrudan ve bir kez yazılır; anahtarlar yenilenmiş hâliyle
+    const arsiv = await arsivIstegi(request, dosyaEnv);
     if (arsiv) return arsiv;
-    const paylas = await paylasIstegi(request, hamEnv, ctx, panelOrtami);
+    const paylas = await paylasIstegi(request, dosyaEnv, ctx, panelOrtami);
     if (paylas) return paylas;
     const site = await siteIstegi(request, env, panelOrtami);
     if (site) return site;

@@ -21,6 +21,7 @@ function kur({ kv = {}, pods = [], bakiye = 10, google, giris, groqModeller = ()
       get: async (k, o) => { const v = store.get(k) ?? null; return v && (o?.type || o) === "json" ? JSON.parse(v) : v; },
       put: async (k, v) => void store.set(k, String(v)),
       delete: async (k) => void store.delete(k),
+      list: async ({ prefix = "" } = {}) => ({ keys: [...store.keys()].filter((k) => k.startsWith(prefix)).map((name) => ({ name })), list_complete: true }),
     },
   };
   env.YAZAR = nesneTaklit(SenaryoYazari, env);
@@ -183,13 +184,15 @@ test("yapıştırılan anahtar denenir, çalışıyorsa geçerli olur ve mesaj s
   assert.deepEqual([...new Set(b.kayit.anahtar)], [`Bearer ${iyi}`]);
 });
 
-test("yenilenen RunPod anahtarıyla pod kuyruğa ve arşive ulaşır, eskisi reddedilir", async () => {
+test("yenilenen RunPod anahtarıyla pod kuyruğa, arşive ve paylaşım kopyasına ulaşır, eskisi reddedilir", async () => {
   const yeni = "rpa_" + "C".repeat(40);
   const b = kur({ pods: [pod()] });
   await b.yaz(yeni);
   assert.match(b.son().text, /YENİLENDİ[\s\S]*eski anahtarla/);
-  assert.equal((await b.api("/kuyruk_api", null, yeni)).status, 200);
-  assert.equal((await b.api("/kuyruk_api")).status, 401);
+  for (const [yol, govde] of [["/kuyruk_api"], ["/arsiv/kare"], ["/paylas/is1", { boyut: 9, parca: 1 }]]) {
+    assert.notEqual((await b.api(yol, govde, yeni)).status, 401, yol);
+    assert.equal((await b.api(yol, govde)).status, 401, yol);
+  }
 });
 
 test("GitHub jetonu yalnız depoya yazabiliyorsa saklanır", async () => {
