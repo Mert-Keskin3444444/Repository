@@ -412,7 +412,7 @@ async function isKarti(o, id, not = "") {
     is.bolumler ? null : [...(sesiSabit(is) ? [] : [dugme("🎙 Anlatıcı", `/is_anlatici ${is.id}`)]), ...kurguDugmesi(is)],
     is.bolumler ? null : KALITELER.map((k) => dugme(`${is.cozunurluk === k ? "✅ " : ""}${k.replace("60", "")}`, `/is_kalite ${is.id} ${k}`)),
     is.bolumler ? null : [dugme("🪄 Şunu Değiştir", `/duzenle istek ${is.id}`), dugme("🔁 Yeniden Yaz", `/uret_yenile ${is.id}`)],
-    is.bolumler ? null : [dugme("🖼 Sahneleri Gör (ücretsiz)", `/onizle ${is.id}`)],
+    is.bolumler ? null : [dugme("🖼 Sahneleri Gör (ücretsiz)", `/onizle ${is.id}`), ...(is.foto?.tanitim ? [] : [dugme("🎣 Başka Açılış", `/acilis yaz ${is.id}`)])],
     [...(is.bolumler ? [] : [dugme("🎞 Sahne Promptları", `/uret_prompt ${is.id}`)]), dugme("🗑 Sil", `/is_sil ${is.id}`, "danger")],
     [dugme("⬅ Kuyruk", "/kuyruk"), ANA],
   ]);
@@ -446,7 +446,7 @@ export const nedeni = (metin) => String(metin).split("\n\n🎬")[0];
 
 /** İşin senaryosunu kendi ayarları ve isteğiyle baştan yazar; kuyruğa dokunmaz. Yapay zekâ yanıt vermezse null döner. yerine: eskisine benzemesi kusur olmasın. */
 async function yeniSenaryo(o, is, istek = "", { butce, yerine } = {}) {
-  const ayar = { sure: Number(is.sure) || 15, res: is.cozunurluk, tts: is.tts, yayin: is.yayin_turu, sahne: is.sahneler || Math.ceil((Number(is.sure) || 15) / 5), altyazi: is.altyazi, kurgu: is.kurgu, konusma: is.konusanlar ? "acik" : "kapali", anlatici: is.anlatici_elle ? is.anlatici : "oto", cins: is.anlatici_cins, sesim: is.anlatici_kayit, imza: is.imza, muzik: is.muzik, ...(is.secim?.bolum > 1 ? { karakter: is.secim.karakter } : {}) };
+  const ayar = { sure: Number(is.sure) || 15, res: is.cozunurluk, tts: is.tts, yayin: is.yayin_turu, sahne: is.sahneler || Math.ceil((Number(is.sure) || 15) / 5), altyazi: is.altyazi, kurgu: is.kurgu, konusma: is.konusanlar ? "acik" : "kapali", anlatici: is.anlatici_elle ? is.anlatici : "oto", cins: is.anlatici_cins, sesim: is.anlatici_kayit, imza: is.imza, abone: is.abone, muzik: is.muzik, ...(is.secim?.bolum > 1 ? { karakter: is.secim.karakter } : {}) };
   const { dizi, karakter } = await diziAyari(o, is);
   if (karakter) ayar.karakter = karakter;
   if (is.foto) Object.assign(ayar, { karakter: is.karakter, foto: is.foto }); // kahraman Mert'in fotoğrafındaki, yeniden yazınca değişmez
@@ -616,8 +616,9 @@ async function videolarEkrani(o) {
     [dugme("💬 Yorumlar", "/yorumlar"), dugme("📊 İstatistik", "/istatistik")],
     [dugme("🔔 Onaylar", "/onaylar"), dugme("🚀 Yayın Modu", "/yayin_mod")],
     [dugme("🌍 8 Dile Çeviri", "/ceviri"), dugme("📚 Oynatma Listeleri", "/listeler")],
-    [dugme("💡 Az İzlenene Yeni Başlık", "/basliklar"), dugme("🏠 Kanal Sayfam", "/vitrin")],
-    [dugme("🔄 Yenile", "/videolar"), ANA],
+    [dugme("💡 Yeni Başlık", "/basliklar"), dugme("🎣 Başka Açılış", "/acilis")],
+    [dugme("🏠 Kanal Sayfam", "/vitrin"), dugme("🔄 Yenile", "/videolar")],
+    [ANA],
   ]);
 }
 
@@ -653,6 +654,7 @@ export async function videoKarti(o, id, not = "") {
         : [dugme("🚀 Herkese Aç", `/yayinla ${id}`, "success"), z ? dugme("⏰ Zamanı İptal Et", `/zamanla ${id} iptal`) : dugme("⏰ Zamanla", `/zamanla ${id}`)],
       g === "public" ? null : [baglanti("▶️ İzle", adres)],
       [dugme("💡 Yeni Başlık", `/basliklar yaz ${id}`), dugme("✏️ Başlık", `/duzenle ytbaslik ${id}`), dugme("✏️ Açıklama", `/duzenle ytaciklama ${id}`)],
+      koc?.videolar?.[id]?.terk?.sahne === 1 ? [dugme("🎣 Başka Açılışla Dene", `/acilis yaz ${id}`)] : null,
       [dugme("🌍 8 Dile Çevir", `/ceviri ${id}`), dugme("🔄 Yenile", `/yt ${id}`)],
       [dugme("⬅ Videolarım", "/videolar"), ANA],
     ]
@@ -901,7 +903,7 @@ const yardimEkrani = (o) =>
       "<b>📺 YouTube</b>",
       "/videolar yönet • /onaylar yayın bekleyenler",
       "/yorumlar izleyiciye hazır yanıtlar • /ceviri 8 dile çeviri • /listeler oynatma listeleri • /yayin_mod",
-      "/basliklar az izlenen videoya yeni başlık • /vitrin kanal sayfan",
+      "/basliklar az izlenen videoya yeni başlık • /acilis başka açılış • /vitrin kanal sayfan",
       "/takvim biten videolar her gün seçtiğin saatte çıksın",
       "/hesaplar bağlı hesapların: TikTok, Instagram ve başka YouTube kanalı bağla",
       "",

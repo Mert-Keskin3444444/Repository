@@ -1,7 +1,7 @@
 // Video koçu: ders yalnız ölçüye dayanır, isteğe tek satır girer, izin yokken bot çalışmaya devam eder.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { izlenmeSatiri, kocDersi, kocDurumu, kocSatiri, kocYenile, terkYeri } from "../video/telegram/koc.js";
+import { ilkKalan, izlenmeSatiri, kocDersi, kocDurumu, kocSatiri, kocYenile, terkYeri } from "../video/telegram/koc.js";
 
 const GUN = 86400000;
 const SORU = ["Yaşlı balıkçı fenerini neden denize attı?", "Son."];
@@ -77,6 +77,7 @@ test("en çok bırakılan sahne bulunur; son sahne ve belirsiz eğri sayılmaz",
   assert.equal(terkYeri([], 4, 20), null);
   assert.equal(terkYeri(egri(0, 0, 0, 0), 4, 20).sahne, 1);
   assert.equal(terkYeri(egri(1, 0.5), 2, 10), null);
+  assert.deepEqual([ilkKalan(egri(0.6, 0.45, 0.4).reverse(), 3), ilkKalan(egri(1.3, 1.2, 0.5), 3), ilkKalan([], 3), ilkKalan(egri(0, 0, 0), 3)], [50, 100, 0, 0]);
 });
 
 test("aynı sahnede bırakılan videolar senariste ders olur, dağınıksa olmaz", () => {

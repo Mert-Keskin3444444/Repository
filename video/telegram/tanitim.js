@@ -8,6 +8,7 @@
  */
 import { fotografiOku, FOTO_BEKLER, kahramaniCoz, kartla, RETLER, sor, SORU_YA_DA_SORUN, tarifIstegi, YAPSIN } from "./foto.js";
 import { ANA, ciz, dugme, e, kisa } from "./panel.js";
+import { AYLAR } from "./trend.js";
 
 const EN_COK = 20;
 const BILGI_HARF = 1200;
@@ -34,7 +35,8 @@ async function degistir(o, f) {
 // Ürün bilgisinde geçmiyorsa söylenemeyecek sözlerin kökleri.
 const IDDIALAR = ["indirim", "kampanya", "bedava", "ücretsiz", "garanti", "iade", "sertifika", "onaylı", "doktor", "uzman", "hekim", "bilimsel", "klinik", "kanıtlan", "ödül", "müşteri", "kullanıcılar", "kullananlar", "en iyi", "en çok", "bir numara", "rakipsiz", "benzersiz", "eşsiz", "mucize", "tedavi", "iyileştir", "şifa", "organik", "doğal", "yerli", "el yapımı", "sınırlı", "stok", "tüken", "son gün", "son şans", "bugüne özel", "kaçırma", "yüzde", "kargo", "orijinal", "kesinlikle", "ömür boyu", "herkes", "lider"];
 const kucuk = (x) => String(x).toLocaleLowerCase("tr");
-const sayilari = (x) => (String(x).match(/\d+(?:[.,]\d+)*/g) || []).map((s) => s.replace(/[.,]/g, ""));
+/** Metindeki sayıların değerleri: "249", "249,00" ve "1.299" ile "1299" aynı sayıdır. */
+const sayilari = (x) => (String(x).match(/\d+(?:[.,]\d+)*/g) || []).map((s) => String(Number(s.replace(/[.,](?=\d{3}(?!\d))/g, "").replace(",", ".")) || s));
 const kokler = (x) => new Set((kucuk(x).match(/\p{L}{2,}/gu) || []).map((k) => k.slice(0, 5)));
 /** Metinde olup Mert'in yazdığında olmayan sayı, iddia ya da özel ad; temizse boş dize. basliktir: her sözcüğü büyük harfle başlayabilir. */
 export function uydurulan(metin, kaynak, basliktir = false) {
@@ -53,17 +55,29 @@ export function uydurulan(metin, kaynak, basliktir = false) {
 const BIR = ["", "bir", "iki", "üç", "dört", "beş", "altı", "yedi", "sekiz", "dokuz"], ON = ["", "on", "yirmi", "otuz", "kırk", "elli", "altmış", "yetmiş", "seksen", "doksan"];
 const uclu = (n) => [n >= 200 ? BIR[Math.floor(n / 100)] : "", n >= 100 ? "yüz" : "", ON[Math.floor(n / 10) % 10], BIR[n % 10]].filter(Boolean).join(" ");
 export const sayiOku = (n) => (n === 0 ? "sıfır" : [n >= 1e6 ? `${uclu(Math.floor(n / 1e6))} milyon` : "", n % 1e6 >= 2000 ? `${uclu(Math.floor((n % 1e6) / 1000))} bin` : n % 1e6 >= 1000 ? "bin" : "", uclu(n % 1000)].filter(Boolean).join(" "));
+/** 5 → "beşinci", 30 → "otuzuncu" */
+export function siraOku(n) {
+  const s = sayiOku(n).replace(/dört$/, "dörd"), unlu = { a: "ı", ı: "ı", e: "i", i: "i", o: "u", u: "u", ö: "ü", ü: "ü" }[s.match(/[aıeiouöü](?=[^aıeiouöü]*$)/)[0]];
+  return `${s}${/[aıeiouöü]$/.test(s) ? "" : unlu}nc${unlu}`;
+}
 /** "249,90 TL'ye" → "iki yüz kırk dokuz lira doksan kuruşa": ses modeli rakamı her dilde okuyabiliyor, yazıyla verilir. */
 export function sozeCevir(soz) {
   const kalin = (ek) => ek.replace(/^t/, "d").replace(/e/g, "a").replace(/i/g, "ı"); // "149'dan" → "liradan"
-  const sayi = "(\\d{1,3}(?:\\.\\d{3})+|\\d+)(?:,(\\d{1,2}))?", tam = (x) => sayiOku(Number(x.replace(/\./g, "")));
+  // Binlik nokta üç hanelidir ("1.299"); bir iki haneli nokta ondalıktır ("1.5 litre")
+  const sayi = "(\\d{1,3}(?:\\.\\d{3})+(?!\\d)|\\d+)(?:[.,](\\d{1,2})(?!\\d))?", tam = (x) => sayiOku(Number(x.replace(/\./g, "")));
   return soz
+    .replace(/(?<!\d)(?:24\/7|7\/24)(?!\d)/g, "yedi yirmi dört")
+    .replace(/(?<![\d.])(\d{1,2})\.(0?[1-9]|1[0-2])\.(\d{4})(?![\d.]?\d)/g, (_, g, ay, yil) => `${tam(g)} ${AYLAR[ay - 1]} ${tam(yil)}`)
+    .replace(/(?<=(saat\s+)?)(?<![\d.,:])(\d{1,2})([.:])(\d\d)(?![\d.,:])(?:['’](?=\p{Ll}))?/giu, (x, saat, s, ayrac, dk) => (saat || ayrac === ":" ? `${tam(s)}${Number(dk) ? ` ${dk[0] === "0" ? "sıfır " : ""}${tam(dk)}` : ""}` : x))
+    .replace(/(\d)\s*[x×]\s*(?=\d)/giu, "$1 çarpı ")
+    .replace(/(\d)\s*[x×](?![\p{L}\d])/giu, "$1 kat")
+    .replace(/(?<![\d.,])(\d{1,3})\.(?=\s+\p{Ll})/gu, (_, n) => siraOku(Number(n)))
     .replace(new RegExp(`(?:₺\\s*${sayi}|${sayi}\\s*(?:TL|₺|[Ll]ira))(?:['’]?(\\p{Ll}*))`, "gu"), (_, a, b, c, d, ek) => {
       const kurus = Number((b || d || "").padEnd(2, "0")) || 0, son = kalin(ek || "");
       return `${tam(a || c)} lira${kurus ? ` ${sayiOku(kurus)} kuruş${son.replace(/^y/, "")}` : son}`;
     })
     .replace(new RegExp(`%\\s*${sayi}|${sayi}\\s*%`, "g"), (_, a, b, c, d) => `yüzde ${tam(a || c)}${b || d ? ` virgül ${tam(b || d)}` : ""}`)
-    .replace(new RegExp(`${sayi}['’]?`, "g"), (_, a, b) => `${tam(a)}${b ? ` virgül ${tam(b)}` : ""}`);
+    .replace(new RegExp(`${sayi}(['’]?)(\\p{L}?)`, "gu"), (_, a, b, kesme, harf) => `${tam(a)}${b ? ` virgül ${/^0./.test(b) ? "sıfır " : ""}${tam(b)}` : ""}${harf && !kesme ? " " : ""}${harf}`);
 }
 
 const BAGLANTI = /(?:https?:\/\/|www\.)[^\s<>"]+|(?<![\w@.])[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|net|org|shop|store|site|online|io|co|tr)(?:\/[^\s<>"]*)?/gi;

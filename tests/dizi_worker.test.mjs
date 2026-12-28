@@ -392,6 +392,28 @@ test("kapak: sohbete gider, Short işlenince bir kez takılır", async () => {
   assert.equal(yatay.json("kapak_bekleyen"), null);
 });
 
+test("kapak: üç seçenek numaralı tek resimde gelir; seçilen, video işleniyorsa beklemeye alınır, işlendiyse hemen takılır", async () => {
+  const [IKI, UC] = ["ikinci", "ucuncu"].map((x) => Buffer.from(x).toString("base64")), kapak = { videoId: VID, baslik: "Kedi | Ev", short: true, jpg: JPG, pano: Buffer.from("pano").toString("base64"), oteki: [IKI, UC] };
+  const b = kur({ islendi: "processing" });
+  await b.bildir({ kapak });
+  const tuslar = JSON.parse(b.k.tg[0].reply_markup).inline_keyboard[0];
+  assert.deepEqual([b.k.tg.length, b.k.tg[0].photo.size, tuslar.map((t) => t.text)], [1, 4, ["✅ 1", "2", "3"]]);
+  await b.dokun(tuslar[1].callback_data);
+  assert.match(b.k.tg.at(-1).text, /2\. kapağı seçtin\. YouTube videoyu işleyince/);
+  assert.deepEqual([b.k.kapak.length, b.store.get(`yt_kapak:${VID}`), b.json("kapak_bekleyen").map((x) => x.baslik)], [0, IKI, ["Kedi   Ev"]]);
+  const c = kur({ kv: Object.fromEntries(b.store) });
+  await kapakZamanlayici(c.ortam);
+  assert.deepEqual(c.k.kapak.map((x) => x[1]), ["ikinci"]);
+  await c.dokun(`+/kapak_sec ${VID} 3`);
+  assert.deepEqual(c.k.kapak.map((x) => x[1]), ["ikinci", "ucuncu"]);
+  assert.match(c.k.tg.at(-1).text, /3\. kapak takıldı/);
+  const d = kur({ kv: { [`yt_kapaklar:${VID}`]: ["", "Kedi", JPG, IKI].join("|") }, kapakYaniti: { error: { message: "forbidden" } } });
+  await d.dokun(`+/kapak_sec ${VID} 2`);
+  assert.match(d.k.tg.at(-1).text, /2\. kapak takılamadı: forbidden/);
+  await d.dokun(`+/kapak_sec ${VID} 3`);
+  assert.match(d.k.tg.at(-1).text, /artık saklanmıyor/);
+});
+
 test("kapak: YouTube reddederse üç denemeden sonra nedeni bir kez söylenir; silinen video beklemez", async () => {
   const kv = { kapak_bekleyen: [{ videoId: VID, baslik: "Kedi", deneme: 0, ts: Date.now() }], [`yt_kapak:${VID}`]: JPG };
   const b = kur({ kv, kapakYaniti: { error: { message: "forbidden" } } });

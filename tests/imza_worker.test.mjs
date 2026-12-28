@@ -38,7 +38,7 @@ test("seçilmediyse ekranda bugünkü ad görünür, işe hiçbir şey yazılmaz
   assert.ok(b.tuslar().includes("/imza"));
   await b.dokun("/imza");
   assert.match(b.son().text, /KANAL İMZASI: SessizKazanç/);
-  assert.deepEqual(b.tuslar(), ["/imza yaz", "/imza yok", "/altyazi", "/panel"]);
+  assert.deepEqual(b.tuslar(), ["/imza yaz", "/imza yok", "/imza abone ac", "/altyazi", "/panel"]);
   assert.equal("imza" in (await b.ayar()), false);
 });
 
@@ -63,4 +63,20 @@ test("çok uzun ya da çizilemeyen yazı imzayı değiştirmez, nedeni söylenir
     assert.match(b.son().text, neden);
   }
   assert.equal(b.store.get("wiz_imza"), "Eski");
+});
+
+test("sondaki Abone Ol etiketi kapalı gelir, tek düğmeyle açılıp kapanır, imzaya dokunmaz", async () => {
+  const b = kur({ wiz_imza: "Eski" });
+  await b.dokun("/imza");
+  assert.match(b.son().text, /Sonda Abone Ol: kapalı/);
+  assert.equal("abone" in (await b.ayar()), false);
+  await b.dokun("/imza abone ac");
+  assert.match(b.son().text, /İMZASI: Eski[\s\S]*Sonda Abone Ol: açık/);
+  assert.ok(b.tuslar().includes("/imza abone kapat"));
+  assert.equal((await b.ayar()).abone, true);
+  await b.dokun("/imza abone kapat");
+  assert.match(b.son().text, /Sonda Abone Ol: kapalı/);
+  assert.equal("abone" in (await b.ayar()), false);
+  await b.dokun("/imza abone"); // yarım komut hiçbir şeyi değiştirmez
+  assert.deepEqual([b.store.get("wiz_abone"), b.store.get("wiz_imza")], ["", "Eski"]);
 });
