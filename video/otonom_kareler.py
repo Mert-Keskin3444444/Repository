@@ -756,13 +756,30 @@ def tabela_resmi(metin: str) -> str:
     return _TAKSI.sub(lambda m: f'{m[0]} with a roof light that reads "TAXI"', metin, count=1)
 
 
+_YARA = re.compile(r"\b(an?|one)\s+((?:(?:small|tiny|thin|long|short|single|deep|jagged|fine|slight|visible|noticeable|prominent|diagonal|vertical|curved|old)\s+){0,2})scar\b(?!\s*(?:,\s*)?(?:shaped|like|that|which|glow\w*|tissue))"
+                   r"(?=[^.;,]*\b(?:face|cheeks?|cheekbone|chin|jaw(?:line)?|(?:eye)?brows?|eyes?|eyelid|forehead|temple|nose|lips?|mouth|ears?|neck|throat|hands?|arms?|forearm|wrist|shoulder|knuckles?)\b)", re.I)
+
+
+def yara_yaz(metin: str) -> str:
+    """"A scar on her chin" iki tohumda da kalemle çizilmiş gibi kara, taze bir yarık oldu; "a thin pale healed scar" ince, soluk bir iz verdi (28 Aralık).
+    Yalnız insanın tarifinde: penguenin ak karnındaki yara soluk yazılınca görünmez olurdu."""
+    from otonom_denetci import _insan
+    for n, c in enumerate(_cumleler(metin)):
+        ikinci = c.startswith("Second character:")
+        if ikinci and _insan(c.removeprefix("Second character:").strip()) or not ikinci and n < 4 and _insan(metin):
+            metin = metin.replace(c, _YARA.sub(lambda m: f"{m[1] if m[2] else 'a'} {m[2] or 'thin '}pale healed scar", c), 1)
+    return metin
+
+
 _SAKALLI = re.compile(r"\b(?:beard(?:ed)?|goatee|stubble|stubbly|sideburns|whiskers|unshaven|(?:clean|freshly)[- ]shav(?:en|ed))\b", re.I)
 
 
 def yalniz_biyik(metin: str) -> str:
-    """Tarifinde yalnız bıyık yazan adamın çenesi tıraşlıdır: "with a bushy white mustache" çiftçiye ak sakal da çizdirdi (28 Aralık)."""
+    """Tarifinde yalnız bıyık yazan adamın çenesi tıraşlıdır: "with a bushy white mustache" çiftçiye ak sakal da çizdirdi (28 Aralık). Bıyıklı mors ve
+    robot insan değildir, ona çene yazılmaz."""
+    from otonom_denetci import _insan
     for n, c in enumerate(_cumleler(metin)):
-        if (n == 0 or c.startswith("Second character:")) and not _SAKALLI.search(c):
+        if (n == 0 or c.startswith("Second character:")) and re.search(r"\bmo?ustache\b", c, re.I) and not _SAKALLI.search(c) and _insan(c.removeprefix("Second character:").strip()):
             metin = metin.replace(c, re.sub(r"\bmo?ustache\b(?=\s*(?:,|\.|$)|\s+and\b)", lambda m: f"{m[0]}, a clean-shaven chin", c, count=1, flags=re.I), 1)
     return metin
 
@@ -2427,7 +2444,7 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
         return kare if bozulan else yakin
 
     os.makedirs(klasor, exist_ok=True)
-    sahneler = cinsini_yaz([yalniz_biyik(tek_orgu(ic_hava(s))) for s in sahneler])
+    sahneler = cinsini_yaz([yara_yaz(yalniz_biyik(tek_orgu(ic_hava(s)))) for s in sahneler])
     kahraman_metni, bas, ozel, son, yerler = yerlere_ayir(sahneler)
     ozel = [tek_an(o) for o in ozel]
     ayrinti = [_kadraj_no(tek_olcek(o, bas), bas) == AYRINTI for o in ozel]

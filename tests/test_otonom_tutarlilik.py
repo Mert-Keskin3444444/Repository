@@ -1964,7 +1964,9 @@ def test_dogrulan_kucuk_hayvan_dort_ayak_ustunde(bas, durus, tmp_path, monkeypat
     ("A girl. A yard. Second character: the caretaker, a tall man with a grey moustache, a brown jacket. She waves.",
      "A girl. A yard. Second character: the caretaker, a tall man with a grey moustache, a clean-shaven chin, a brown jacket. She waves."),
     ("A man with a grey moustache and a short beard. He walks.", ""), ("A man with a moustache, stubble and blue eyes. He walks.", ""),
-    ("A tall man. A yard. Drops run down his moustache, his chest rises.", ""), ("A walrus with a long moustache-like fringe. It dives.", "")])
+    ("A tall man. A yard. Drops run down his moustache, his chest rises.", ""), ("A walrus with a long moustache-like fringe. It dives.", ""),
+    ("A walrus with a bushy white mustache and long tusks. An icy shore.", ""), ("A tin robot with a painted black mustache. A shop.", ""),
+])
 def test_yalniz_biyikliya_sakal_cizilmez(metin, yeni):
     assert k.yalniz_biyik(metin) == (yeni or metin) and k.yalniz_biyik(k.yalniz_biyik(metin)) == (yeni or metin)
 
@@ -2361,3 +2363,15 @@ def test_iki_kisilik_cumlenin_kisileri(bas, ikinci, basi):
     ("A bald eagle keeper, a man in his forties with short grey hair, wearing a green vest.", " with short grey hair"), ("A girl with two brown braids, wearing a coat.", "")])
 def test_iki_kisilik_cumle_kazinmis_basi_soyler(tarif, basi):
     assert k._basi(tarif) == basi
+
+
+@pytest.mark.parametrize("metin, yeni", [
+    ("A motorcycle rider with a black braid and a scar on her chin. A road.", "A motorcycle rider with a black braid and a thin pale healed scar on her chin. A road."),
+    ("A soldier with a small scar across his left cheek. A field.", "A soldier with a small pale healed scar across his left cheek. A field."),
+    ("A girl. A yard. Second character: the captain, a tall man with a scar above his eye, a blue coat.",
+     "A girl. A yard. Second character: the captain, a tall man with a thin pale healed scar above his eye, a blue coat."),
+    ("A woman with a fresh red scar on her cheek. A bar.", ""), ("A boy with a scar shaped like a star on his forehead. A yard.", ""),
+    ("An adult penguin with a small scar across its white belly. Ice.", ""), ("A man in a grey coat. A cliff with a scar in the rock. He runs.", ""),
+])
+def test_yara_izi_taze_yarik_gibi_cizilmez(metin, yeni):
+    assert k.yara_yaz(metin) == (yeni or metin) and k.yara_yaz(k.yara_yaz(metin)) == (yeni or metin)
