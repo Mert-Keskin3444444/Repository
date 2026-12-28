@@ -5,6 +5,7 @@
 
 import { arsivIstegi } from "./arsiv.js";
 import { GELISTIR_ISTEMI, onarimIstegi, onarimKomutu, onarimNobeti } from "./onarim.js";
+import { yanlisYaniti } from "./yanlis.js";
 import { gozle, hataYaz, kasetiKapat, kaydet, reddiKurtar } from "./kaset.js";
 import { ayarKomutu, fabrikaCiz, videoAyari } from "./ayar.js";
 import { bildirimTuru, birlesikHarf, duzenlemeYaniti, gecmisDurumu, gecmiseYaz, hataYazisi, ilerlemeMesaji, izlemeAdresi, kanalOku, kusurluyuYenile, panelKomutu, panelZamanlayici, podEkrani, sonVideolar, tahminiBitis, uretimDurumu, uretiyorMu, videoAdresi } from "./panel.js";
@@ -4636,6 +4637,7 @@ async function guncellemeIsle(hamEnv, update) {
     if (await kapanmaYaniti(panelOrtami(env, chatId), istem, metin)) return;
     if (await imzaYaniti(panelOrtami(env, chatId), istem, metin)) return;
     if (await fotoYaniti(panelOrtami(env, chatId), istem, metin)) return;
+    if (await yanlisYaniti(panelOrtami(env, chatId), msg, metin, guncellemeIsle)) return;
     const yanitKomutu = !metin.startsWith("/") && { [KONU_ISTEMI]: "/uret", [GELISTIR_ISTEMI]: "/gelistir" }[String(istem || "").split("\n")[0]];
     const komut = yanitKomutu ? `${yanitKomutu} ${metin}` : metin;
     // Düz yazıyla ya da sesle istenen "rastgele video" da yazara gider.
@@ -4807,7 +4809,7 @@ export default {
     if (paylas) return paylas;
     const site = await siteIstegi(request, env, panelOrtami);
     if (site) return site;
-    const onarim = await onarimIstegi(request, env, { guncellemeIsle, tgCall });
+    const onarim = await onarimIstegi(request, env, { guncellemeIsle, tgCall, zamanla: this?.scheduled?.bind(this) });
     if (onarim) return onarim;
     if (["/kuyruk_api", "/kuyruk_api/done", "/kuyruk_api/dil", "/kuyruk_api/sesim", "/kuyruk_api/foto"].includes(reqUrl.pathname)) {
       // Mert'in sesi ve fotoğrafı yalnız geçerli anahtarla verilir: eski anahtar sızdığı için yenilenmiş olabilir

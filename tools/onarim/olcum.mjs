@@ -5,6 +5,7 @@ import { izi } from "./istem.mjs";
 import { dosyalariOku, hataOnar, kopyada, oynat, testEt } from "./is.mjs";
 import { ornekDis, ornekKaset, ornekKayit } from "./ornek.mjs";
 import { yapayZeka } from "./ortak.mjs";
+import { yanlisOnar } from "./yanlis.mjs";
 
 const DEPO = fileURLToPath(new URL("../../", import.meta.url));
 const TS = Date.parse("2026-12-28T09:00:00Z");
@@ -26,10 +27,20 @@ export const HATALAR = [
   ["kaldirilan_tarz", "dizi.js", 'o.a.TARZLAR[d.tarz]?.ad || ""', "o.a.TARZLAR[d.tarz].ad", ornekKaset({ dokun: "/dizi_ac d1" }, { kv: { diziler: [{ id: "d1", ad: "Kayıp Fener", tarz: "eski_tarz", karakter: "x", anlatici: "", bolumler: [{ no: 1, id: "g0", baslik: "Birinci", ts: TS }] }] } })],
 ];
 
+/** Bozuk satır konmuş dosyalar; o satır sonradan değişmişse null, ölçülmez. */
+export const koy = ([dosya, saglam, bozuk], dosyalar) => (saglam && dosyalar[dosya].split(saglam).length !== 2 ? null : { ...dosyalar, [dosya]: saglam ? dosyalar[dosya].replace(saglam, () => bozuk) : dosyalar[dosya] });
+
+/** Hata vermeyen, yanlış gösteren ekranlar: [ad, dosya, sağlam kod, bozuk kod, kaset, Mert'in yazacağı söz]. */
+export const YANLISLAR = [
+  ["toplam_sure", "panel.js", "Math.round(topla(tahmin, (t) => t.dk))", "Math.round(tahmin[0].dk)", ornekKaset({ dokun: "/kuyruk" }), "kuyrukta tahmini süre yanlış, bütün işlerin toplamı değil"],
+  ["saat_farki", "panel.js", "`${gun(ts).slice(8)}.${gun(ts).slice(5, 7)} ${saatDk(ts)}`", "`${gun(ts).slice(8)}.${gun(ts).slice(5, 7)} ${new Date(ts).toISOString().slice(11, 16)}`", ornekKaset({ dokun: "/gecmis" }), "geçmişte saatler 3 saat geri"],
+  ["sira_no", "panel.js", "s.push(\"\", `<b>${p * N + i + 1}.</b> ${uretiyor", "s.push(\"\", `<b>${p * N + i}.</b> ${uretiyor", ornekKaset({ dokun: "/kuyruk" }), "kuyruktaki numaralar sıfırdan başlıyor"],
+];
+
 /** Bozuk botu ve onun canlıda saklayacağı kaseti kurar. */
 export async function bozukBot([, dosya, saglam, bozuk, kaset], dosyalar) {
-  if (saglam && dosyalar[dosya].split(saglam).length !== 2) return { dosyalar, kaset }; // o satır sonradan değişmiş: ölçülmez
-  const bozukDosyalar = { ...dosyalar, [dosya]: saglam ? dosyalar[dosya].replace(saglam, () => bozuk) : dosyalar[dosya] };
+  const bozukDosyalar = koy([dosya, saglam, bozuk], dosyalar);
+  if (!bozukDosyalar) return { dosyalar, kaset };
   const hata = await kopyada(bozukDosyalar, async (k) => (await oynat(k, kaset)).hatalar[0]);
   return { dosyalar: bozukDosyalar, kaset: { ...kaset, hata } };
 }
@@ -38,19 +49,22 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const secilen = (process.argv[2] || process.env.SECIM || "").split(",").filter(Boolean);
   const saglam = dosyalariOku(`${DEPO}video/telegram`);
   const sonuc = [];
-  for (const h of HATALAR.filter(([ad, dosya]) => saglam[dosya] && (!secilen.length || secilen.includes(ad)))) {
-    const { dosyalar, kaset } = await bozukBot(h, saglam);
-    if (!kaset.hata) {
+  const testler = (yeni) => testEt(DEPO, yeni);
+  for (const h of [...HATALAR, ...YANLISLAR].filter(([ad, dosya]) => saglam[dosya] && (!secilen.length || secilen.includes(ad)))) {
+    const istek = h[5];
+    const { dosyalar, kaset } = istek ? { dosyalar: koy(h.slice(1), saglam), kaset: h[4] } : await bozukBot(h, saglam);
+    if (istek ? !dosyalar : !kaset.hata) {
       console.log(`${h[0]}: hata oluşmadı, ölçülmedi`);
       continue;
     }
     const bas = Date.now();
-    const s = await hataOnar({ dosyalar, kaset, sor: yapayZeka, testler: (yeni) => testEt(DEPO, yeni) });
+    const s = istek ? await yanlisOnar({ dosyalar, kaset, istek, sor: yapayZeka, testler }) : await hataOnar({ dosyalar, kaset, sor: yapayZeka, testler });
     sonuc.push(s.durum);
     console.log(`${h[0]}: ${s.durum}, ${s.denemeler.length + (s.durum === "onarildi")} deneme, ${Math.round((Date.now() - bas) / 1000)} sn ${s.model || ""}`);
-    if (s.durum === "ertele") console.log(`  ${s.not}`);
+    if (s.durum !== "onarildi") console.log(`  ${s.not}`);
+    if (s.fark) console.log(`  önce: ${s.fark.once.join(" / ")}\n  şimdi: ${s.fark.simdi.join(" / ")}`);
     for (const d of s.denemeler) console.log(`  ✗ ${d.neden}\n${d.yama.slice(0, 900).replace(/^/gm, "    | ")}`); // örnek veridir, günlüğe yazılabilir
-    if (process.env.AYRINTI) console.log(kaset.hata.mesaj, izi(kaset.hata.yigin)[0], s.yeni ? "" : s.denemeler.map((d) => d.yama).join("\n---\n"));
+    if (process.env.AYRINTI && kaset.hata) console.log(kaset.hata.mesaj, izi(kaset.hata.yigin)[0], s.yeni ? "" : s.denemeler.map((d) => d.yama).join("\n---\n"));
   }
   console.log(`Sonuç: ${sonuc.filter((s) => s === "onarildi").length}/${sonuc.length} hata kendi başına kapandı.`);
 }
