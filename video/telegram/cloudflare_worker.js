@@ -26,6 +26,7 @@ import { gorunumKomutu, kapakGeldi, kapakZamanlayici, imzaYaniti } from "./gorun
 import { GERCEKLIK, hamleCekirdegi, HAMLELER, KALIPLAR, karistir, tarzTohumu, tohumKonu } from "./konu.js";
 import { takvimBildirimi, takvimKomutu } from "./takvim.js";
 import { karneKomutu, tutanDersi } from "./karne.js";
+import { fikirDuruyor, fikirKomutu, fikirKullanildi, fikirOlmadi, fikirYaniti, siradakiFikir } from "./fikir.js";
 import { otopilotKomutu, otopilotYaniti } from "./otopilot.js";
 import { incelemeDersi, incelemeGeldi, incelemeKomutu } from "./inceleme.js";
 import { haftalikYedek, yedekDosyasi, yedekKomutu } from "./yedek.js";
@@ -181,7 +182,7 @@ async function isBitti(env, id) {
 }
 
 // Para harcatan, iş ekleyen veya YouTube'a yazan düğmeler: iş sürerken aynı düğmeye ikinci dokunuş yok sayılır (çift iş, çift pod, çift yorum olmasın).
-const TEK_SEFERLIK = /^\+?\/(?:yayinla|yorum_gonder|ceviri|uret_sec|uret_rastgele|uret_tarz karisik|uret_yenile|yukle_tekrar|asistan_yap|trend|film_kur|secim|secim_yaz|secim_devam|devam|dizi_yeni|dizi_bolum|dizi_yaz|takvim diz)\b/;
+const TEK_SEFERLIK = /^\+?\/(?:yayinla|yorum_gonder|ceviri|uret_sec|uret_rastgele|uret_tarz karisik|uret_yenile|yukle_tekrar|asistan_yap|trend|film_kur|secim|secim_yaz|secim_devam|devam|dizi_yeni|dizi_bolum|dizi_yaz|takvim diz|fikir uret)\b/;
 const POD_ACAN = /^\+?\/(?:uret_baslat|ac|olustur_pod|otofabrika ac)\b/;
 const suren = new Set();
 async function tekSefer(env, anahtar, calis) {
@@ -2871,6 +2872,7 @@ async function paketleVeKuyrugaEkle(env, chatId, messageId, konu, tarz, wizKey, 
   }
   const { is, sira } = await isEkle(env, konu, tarz, ayar, paket);
   await konuHatirla(env, await konuHafizasi(env), [is.konu]); // kendi yazdığı konu da bir daha önerilmesin
+  await fikirKullanildi(env, kvGet, konu);
   if (wizKey) await env.CHAT_MEMORY.delete(`wiz:${wizKey}`).catch(() => {});
   const mod = await yayinModu(env);
   await tgRender(
@@ -2914,6 +2916,8 @@ async function paketleVeKuyrugaEkle(env, chatId, messageId, konu, tarz, wizKey, 
   );
 }
 
+const konuyuYaz = (o, konu) => paketleVeKuyrugaEkle(o.env, o.chatId, o.messageId, konu, "", "", null, true);
+
 /** Şu an üretilen işin kimliği. O iş silinmez: pod onu yine bitirir, videonun kaydı ve maliyeti geçmişe yazılamazdı. */
 async function uretilenIs(env) {
   const durum = await uretimDurumu(kvGet, env);
@@ -2933,8 +2937,15 @@ async function kuyruktanSil(env, id) {
 // "Durdur"a basılırsa üretilmez, saklanan senaryo bir sonraki başlatmada kullanılır.
 const fabrikaHazir = async (env) => {
   const [x, ayar] = await Promise.all([kvGet(env, "otofabrika_hazir", null, "json"), sihirbazAyar(env)]);
-  return x && x.imza === hazirImza(ayar) && Date.now() - x.ts < GUN_MS ? x : null;
+  if (!x || x.imza !== hazirImza(ayar) || Date.now() - x.ts >= GUN_MS) return null;
+  return x.defter && !(await fikirDuruyor(env, kvGet, x.fikir)) ? null : x; // Mert fikri bu arada sildi ya da kendisi ürettirdi
 };
+// Otomatik üretimin konusu: önce Mert'in fikir defteri. Onun yazdığı konunun ayarı, /uret ile yazdığınınkiyle aynıdır.
+const fabrikaKonusu = async (env) => {
+  const fikir = await siradakiFikir(env, kvGet);
+  return fikir ? { fikir, tarz: "", defter: true } : ajansKarari(env, 9000);
+};
+const fabrikaAyari = (ayar, { fikir, defter }) => (defter ? { ...ayar, istek: fikir, sureSerbest: true } : ayar);
 const fabrikaKalan = async (env) => ((await kvGet(env, "otofabrika_mode")) === "on" ? Number(await kvGet(env, "otofabrika_kalan", "0")) || 0 : 0);
 async function fabrikaDurdur(env, neden) {
   await env.CHAT_MEMORY.put("otofabrika_mode", "off");
@@ -2976,12 +2987,16 @@ async function fabrikaAdimi(env, { ac, ikinci }, ekran) {
   if (!hazir) {
     if (!(await fabrikaBakiyesi(env))) return ac && ekran();
     const ayar = await sihirbazAyar(env);
-    const { fikir, tarz } = await ajansKarari(env, 9000);
-    const { ham, ...paket } = (await uretimPaketi(env, fikir, tarz, ayar)) || {};
+    const konu = await fabrikaKonusu(env);
+    const { fikir, tarz, defter } = konu;
+    const { ham, ...paket } = (await uretimPaketi(env, fikir, tarz, fabrikaAyari(ayar, konu))) || {};
     if (paket.sahneler) {
-      hazir = { ts: Date.now(), imza: hazirImza(ayar), fikir, tarz, paket };
+      hazir = { ts: Date.now(), imza: hazirImza(ayar), fikir, tarz, ...(defter ? { defter } : {}), paket };
       await env.CHAT_MEMORY.put("otofabrika_hazir", JSON.stringify(hazir));
-    } else await env.CHAT_MEMORY.put("otofabrika_ara", "1", { expirationTtl: 600 }); // modeller susunca her üretim aşamasında yeniden denenmesin
+    } else {
+      await env.CHAT_MEMORY.put("otofabrika_ara", "1", { expirationTtl: 600 }); // modeller susunca her üretim aşamasında yeniden denenmesin
+      if (defter) await fikirOlmadi(env, kvGet, fikir);
+    }
   }
   if (!ac || !(await fabrikaKalan(env))) return; // yazılırken "Durdur"a basıldı
   if (!hazir) return ekran({ ok: false, not: "⚠️ açılmadı, yapay zekâ şu an yanıt veremedi ve senaryo yazılamadı." });
@@ -3006,10 +3021,12 @@ async function otoFabrikaIs(env) {
   const hazir = await fabrikaHazir(env);
   // Senaryo şu an yazılıyorsa yanında aceleyle ikincisi yazılmaz.
   if ((!hazir && (await yazarDurumu(env, "fabrika")).suruyor) || !(await fabrikaBakiyesi(env))) return null;
-  const ayar = await sihirbazAyar(env);
-  const { fikir, tarz } = hazir || (await ajansKarari(env, 9000));
+  const konu = hazir || (await fabrikaKonusu(env));
+  const { fikir, tarz, defter } = konu;
+  const ayar = fabrikaAyari(await sihirbazAyar(env), konu);
   const paket = hazir?.paket || (await uretimPaketi(env, fikir, tarz, ayar));
   if (!paket) {
+    if (defter) await fikirOlmadi(env, kvGet, fikir);
     // Pod 60 sn boşta kalınca kapanır; ondan önce birkaç kez daha denensin.
     await env.CHAT_MEMORY.put("otofabrika_bekle", String(Date.now() + 20000), { expirationTtl: 60 });
     return null;
@@ -3017,6 +3034,10 @@ async function otoFabrikaIs(env) {
   if ((await kvGet(env, "otofabrika_mode")) !== "on") return null; // senaryo yazılırken "Durdur"a basıldı: istenmeyen video üretilmesin
   if (hazir) await env.CHAT_MEMORY.delete("otofabrika_hazir"); // önce silinir: aynı senaryo iki kez üretilmesin
   const { is } = await isEkle(env, fikir, tarz, ayar, paket);
+  if (defter) {
+    await fikirKullanildi(env, kvGet, fikir);
+    await konuHatirla(env, await konuHafizasi(env), [is.konu]);
+  }
   await env.CHAT_MEMORY.put("otofabrika_kalan", String(kalan - 1));
   if (kalan === 1) await fabrikaDurdur(env, `istediğin adet tamamlandı, son video üretiliyor: ${is.baslik}`);
   return is;
@@ -3091,7 +3112,7 @@ const panelOrtami = (env, chatId, messageId = null) => ({
   env,
   chatId,
   messageId,
-  a: { konuTarifi, KONU_MODELLER, tgCall, tgRender, groqJson, tekSatir, konuHafizasi, konuYeni, konuHatirla, ilham, kvGet, runpodHesap, podListesi, kuyrukOku, yayinModu, ytAccessToken, ytOturum, ytGizlilik, uretimPaketi, kusurYuku, ajansKarari, isEkle, sihirbazAyar, TARZLAR, isKur, yazaraVer, yazarDurumu, SENARYO_YAZAN, fabrikaBaslat, planSuresi, runCommand, dugmeCalistir, webSearch, ytSearch, konuKaydet, uretimPodlari, uretimPoduAc, OTOFABRIKA_MIN_BAKIYE, GITHUB_REPO },
+  a: { konuTarifi, KONU_MODELLER, tgCall, tgRender, groqJson, tekSatir, konuHafizasi, konuYeni, konuHatirla, ilham, kvGet, runpodHesap, podListesi, kuyrukOku, yayinModu, ytAccessToken, ytOturum, ytGizlilik, uretimPaketi, kusurYuku, ajansKarari, konuyuYaz, isEkle, sihirbazAyar, TARZLAR, isKur, yazaraVer, yazarDurumu, SENARYO_YAZAN, fabrikaBaslat, planSuresi, runCommand, dugmeCalistir, webSearch, ytSearch, konuKaydet, uretimPodlari, uretimPoduAc, OTOFABRIKA_MIN_BAKIYE, GITHUB_REPO },
 });
 
 async function runCommand(cmdText, env, chatId, messageId) {
@@ -3117,6 +3138,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
   if (await takvimKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await karneKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await otopilotKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
+  if (await fikirKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await incelemeKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await yedekKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await onizlemeKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
@@ -4848,6 +4870,7 @@ async function guncellemeIsle(hamEnv, update) {
     if (await duzenlemeYaniti(panelOrtami(env, chatId), istem, metin)) return;
     if (await diziYaniti(panelOrtami(env, chatId), istem, metin)) return;
     if (await otopilotYaniti(panelOrtami(env, chatId), istem, metin)) return;
+    if (await fikirYaniti(panelOrtami(env, chatId), msg?.reply_to_message, metin)) return;
     if (await kapanmaYaniti(panelOrtami(env, chatId), istem, metin)) return;
     if (await imzaYaniti(panelOrtami(env, chatId), istem, metin)) return;
     const yanitKomutu = !metin.startsWith("/") && { [KONU_ISTEMI]: "/uret", [GELISTIR_ISTEMI]: "/gelistir" }[String(istem || "").split("\n")[0]];
@@ -4893,9 +4916,9 @@ async function guncellemeIsle(hamEnv, update) {
 // Worker, Telegram'a yanıt verdikten sonra en çok 30 saniye yaşar. Senaryo o süreye sığmak zorunda kalınca 120b'nin dakikalık hakkı doluyor,
 // metni en zayıf model yazıyordu ("rüzgâr zamanı çalan bir sır saklıyor", 3fx2t8g5). Yazarın alarmı 15 dakika çalışabilir: aynı senaryo
 // hazırlıktaki gibi iki kez yazılır, sağlamı seçilir, son okumadan geçer.
-const SENARYO_YAZAN = /^\/(?:uret|uret_sec|uret_rastgele|uret_yenile|asistan_yap|konusma|secim|secim_yaz|secim_devam|devam|dizi_yeni|dizi_bolum|dizi_yaz|onizle)(?=[@\s]|$)/i;
+const SENARYO_YAZAN = /^\/(?:uret|uret_sec|uret_rastgele|uret_yenile|asistan_yap|konusma|secim|secim_yaz|secim_devam|devam|dizi_yeni|dizi_bolum|dizi_yaz|onizle|fikir uret)(?=[@\s]|$)/i;
 // Aynı işi yazdıran düğme birden çok mesajda durur (kart, bildirim, liste): hepsinin yazarı tektir, aynı bölüm iki kez yazılmasın.
-const TEK_YAZAR = /^\/(?:uret_yenile|devam|secim_devam|dizi_bolum|onizle) \S+/;
+const TEK_YAZAR = /^\/(?:uret_yenile|devam|secim_devam|dizi_bolum|onizle|fikir uret) \S+/;
 // Dolu geçmişin yedeği 13-19 ms işlemci ister, geri yükleme bunu iki kez yapar; botun hakkı 10 ms, yazarınki 30 saniye.
 const YEDEK_ISI = /^\/yedek (?:al|dosya|geri)\b/;
 const YAZIM_NOTU = "\n\n⏱ Özenle yazılıyor, 3-7 dakika sürebilir. Bitince burada görünür, beklerken başka iş yapabilirsin.";

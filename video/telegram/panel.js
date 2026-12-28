@@ -867,7 +867,7 @@ const yardimEkrani = (o) =>
       "<b>🎬 Üretim</b>",
       "/yeni yeni video • /uret &lt;konu&gt; doğrudan ekle",
       "/kuyruk sırala, düzenle, sil • /uret_baslat podu aç ve üret",
-      "/otopilot her gün kendiliğinden üretim",
+      "/otopilot her gün kendiliğinden üretim • /fikir fikir defteri",
       "/otofabrika seri üretim • /video_durum motor • /link pod videoları",
       "/gecmis üretilenler • /senaryo &lt;konu&gt; yalnız metin",
       "/dizi aynı kahramanla süren bölümler • /altyazi yazı stili",

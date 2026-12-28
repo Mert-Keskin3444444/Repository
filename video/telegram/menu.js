@@ -18,8 +18,8 @@ const ikiserli = (tuslar) => Array.from({ length: Math.ceil(tuslar.length / 2) }
 const yeniVideo = (o) =>
   ciz(
     o,
-    ["🪄 <b>YENİ VİDEO</b>", "", "🎲 <b>Rastgele</b>: konuya, tarza ve süreye ben karar veririm.", "✍️ <b>Kendi Konum</b>: konuyu sen yazarsın, gerisi benden.", "", "<i>Düz yazman da yeter: \"kayıp yıldızı arayan robotu anlatan video yap\"</i>"],
-    [[dugme("🎲 Rastgele", "/uret_rastgele", "primary"), dugme("✍️ Kendi Konum", "/uret_konu")], [dugme("🎨 Tarz Seç", "/uret_sihirbaz"), dugme("✨ Özel Videolar", "/ozel")], [dugme("✈️ Otopilot: kendiliğinden üretsin", "/otopilot")], [dugme("🎛 Video Ayarları", "/video_ayar"), ANA]]
+    ["🪄 <b>YENİ VİDEO</b>", "", "🎲 <b>Rastgele</b>: konuya, tarza ve süreye ben karar veririm.", "✍️ <b>Kendi Konum</b>: konuyu sen yazarsın, gerisi benden.", "✈️ <b>Otopilot</b>: seçtiğin saatlerde kendiliğinden üretir.", "💡 <b>Fikir Defteri</b>: aklına geleni yaz, sırası gelince videosu olur.", "", "<i>Düz yazman da yeter: \"kayıp yıldızı arayan robotu anlatan video yap\"</i>"],
+    [[dugme("🎲 Rastgele", "/uret_rastgele", "primary"), dugme("✍️ Kendi Konum", "/uret_konu")], [dugme("🎨 Tarz Seç", "/uret_sihirbaz"), dugme("✨ Özel Videolar", "/ozel")], [dugme("✈️ Otopilot", "/otopilot"), dugme("💡 Fikir Defteri", "/fikir")], [dugme("🎛 Video Ayarları", "/video_ayar"), ANA]]
   );
 
 const ozelVideolar = (o) =>
