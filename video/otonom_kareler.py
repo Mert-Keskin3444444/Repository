@@ -171,6 +171,20 @@ BENZETME = re.compile(
 # "Tanned skin with frost-nipped cheeks" yüzü kırağıyla kapladı: yirmili yaşlarındaki sakalsız dağcı üç yazımda da ak sakallı, kırk yaşında çizildi
 AYAZ = re.compile(r"\bfrost(?:[- ]?(?:nipped|bitten|kissed|touched|burned|burnt)|ed)(?=\s+(?:[\w-]+\s+)?(?:cheeks?|nose|skin|face|ears?|lips|fingers|fingertips|hands?|knuckles)\b)", re.I)
 
+# "A bald head and red cheeks": balıkçının yanaklarına palyaço gibi iki kırmızı daire boyandı, yüzü oyuncağa döndü; "a healthy complexion" yazınca
+# aynı tohumda doğal çizildi (28 Aralık). Çizim tarzında ve yüzü boyalı kişide olduğu gibi kalır.
+_AL = r"(?:(?:bright|deep|dark|slightly|very|apple|cherry|rose)[- ])?(?:red|rosy|ruddy|pink|crimson|scarlet|reddish|pinkish)"
+_YANAK_TIPI = r"(?:round|full|plump|chubby|hollow|sunken|freckled|wrinkled|weathered|soft|smooth)"
+AL_YANAK = (
+    (re.compile(rf"\b({_YANAK_TIPI}),?\s+(?:and\s+)?{_AL}\s+(?=cheeks\b)|\b{_AL},?\s+(?:and\s+)?({_YANAK_TIPI})\s+(?=cheeks\b)", re.I), lambda m: f"{m[1] or m[2]} "),
+    (re.compile(rf"\b(his|her|their|its|the)\s+{_AL}\s+(?=cheeks\b)", re.I), r"\1 flushed "),
+    (re.compile(rf"\b{_AL}\s+cheeks\b", re.I), "a healthy complexion"),
+    (re.compile(rf"\b(cheeks\s+(?:and\s+(?:his\s+|her\s+)?nose\s+)?(?:(?:are|were|turn|glow|look)\s+)?){_AL}\b", re.I), r"\1flushed"),
+    (re.compile(rf"\b(a)n?\s+{_AL}[- ]cheeked,?\s+(?=(\w))", re.I), lambda m: f"{m[1]}{'n' if m[2].lower() in 'aeiou' else ''} "),
+    (re.compile(rf"\b{_AL}[- ]cheeked,?\s+", re.I), ""),
+)
+BOYALI_YUZ = re.compile(r"\b(?:clown|jester|harlequin|mime|geisha|doll|puppet|marionette|nutcracker|rouge|make-?up|face[- ]paint|painted\s+(?:face|cheeks))\w*", re.I)
+
 # "A large, jagged spiderweb crack across the pane": fenerin camına çatlak yerine gerçek örümcek ağı çizildi (26 Aralık)
 _CATLAK = r"(?:cracks?|cracking|fractures?|fissures?|splits?)\b"
 _AG = r"(?:spider(?:['’]?s)?[- ]?|cob)web"
@@ -188,9 +202,24 @@ KOYU_ARKA = re.compile(r"\b(stands?|rests?|lies|rises?|looms?|sits?|towers?|wait
                        r"(?:darker|dimmer|paler|fainter|lighter|brighter)(?=\s+(?:behind|beyond|in the (?:distance|background))\b)", re.I)
 
 
-def benzetmesiz(metin: str) -> str:
+def yanagi_boyama(metin: str) -> str:
+    """"a bald head and red cheeks" -> "a bald head and a healthy complexion", "Her cheeks are red" -> "Her cheeks are flushed"."""
+    def cumle(m: re.Match) -> str:
+        c = m[0]
+        for kalip, yerine in () if BOYALI_YUZ.search(c) else AL_YANAK:
+            c = kalip.sub(yerine, c)
+        return c
+    return re.sub(r"[^.!?]*\bcheek(?:s|ed)\b[^.!?]*", cumle, metin, flags=re.I)
+
+
+def _cizim_filmi(sahneler: list[str]) -> bool:
+    return bool(sahneler) and all(CIZIM.search(s) for s in sahneler)
+
+
+def benzetmesiz(metin: str, cizim: bool = False) -> str:
     """Modelin sözcüğü sözcüğüne çizdiği sözü siler. "the size of a large house cat" -> "small", "bigger than a cat" -> "large",
-    "frost-nipped cheeks" -> "flushed cheeks", "spiderweb crack" -> "branching crack", "stands darker behind" -> "stands behind"."""
+    "frost-nipped cheeks" -> "flushed cheeks", "spiderweb crack" -> "branching crack", "stands darker behind" -> "stands behind". cizim: çizim tarzındaki filmde
+    kişinin kırmızı yanakları kalır."""
     def yaz(m: re.Match) -> str:
         kucuk, kiyas = (m[3] or m[5]).lower() in _KUCUK_CANLI.split(), (m[2] or "").lower()
         buyuk = kiyas in ("bigger", "larger", "taller") and not re.search(r"\b(?:no|not|hardly|barely)\b", m[1], re.I)
@@ -201,6 +230,8 @@ def benzetmesiz(metin: str) -> str:
         return boy if m[5] else f", {boy}," if surer else f", {boy}"
     for kalip, yerine in AG:
         metin = kalip.sub(yerine, metin)
+    if not cizim:
+        metin = yanagi_boyama(metin)
     return KOYU_ARKA.sub(r"\1", AYAZ.sub("flushed", BENZETME.sub(yaz, metin)))
 
 
@@ -582,7 +613,8 @@ def ortak_ayir(sahneler: list[str]) -> tuple[str, list[str], str]:
 
 
 def _isaret_ayir(kalip: re.Pattern, sahneler: list[str]) -> tuple[list[str], list[str]]:
-    return [kalip.sub("", s).strip() for s in sahneler], [benzetmesiz(m[1]) if (m := kalip.search(s)) else "" for s in sahneler]
+    cizim = _cizim_filmi(sahneler)
+    return [kalip.sub("", s).strip() for s in sahneler], [benzetmesiz(m[1], cizim) if (m := kalip.search(s)) else "" for s in sahneler]
 
 
 def ikinci_ayir(sahneler: list[str]) -> tuple[list[str], list[str]]:
@@ -859,7 +891,8 @@ def yerlere_ayir(sahneler: list[str]) -> tuple[str, str, list[str], str, list[st
     """(kahraman, ortak baş, özel kısımlar, ortak son, yerler). Yer: ana mekânda "", başka yerde sahnenin yer cümlesi.
     Ortak baş yalnız ana mekândaki sahnelerden çıkar; başka yerdeki sahne dünya tarifini taşımaz. İkinci kişinin ve
     ana nesnenin tarifi hiçbir kısımda yer almaz: her sahnede geçerse ortak başa, oradan da ana görsele sızardı."""
-    sahneler = [dumansiz(gurlemesiz(simseksiz(benzetmesiz(s)))) for s in nesne_ayir(ikinci_ayir(sahneler)[0])[0]]
+    cizim = _cizim_filmi(sahneler)
+    sahneler = [dumansiz(gurlemesiz(simseksiz(benzetmesiz(s, cizim)))) for s in nesne_ayir(ikinci_ayir(sahneler)[0])[0]]
     kahraman, ozel, son = ortak_ayir(sahneler)
     yerler = [_cumleler(o)[0] if kahraman and BASKA_YER.match(o) else "" for o in ozel]
     ana = [i for i, y in enumerate(yerler) if not y]
@@ -1369,9 +1402,16 @@ _ESYA_KIMLIK = "shape, size, parts, colors, materials and wear"
 _BOCEKLER = set("butterfly moth bee bumblebee wasp hornet dragonfly firefly ladybug ladybird beetle ant spider grasshopper cricket mosquito fly mantis cicada".split())
 
 
+# "A pile of kittens", "a row of children": yığın ve sıra eşya listesindedir ama kahraman canlıdır
+_CANLI_YIGINI = re.compile(rf"\b(?:row|stack|pile|line|block|layer)\s+of\s+(?:[\w-]+\s+){{0,3}}?(?:(?:{_CANLI}|girl|boy|soldier|dancer|monk|nun)s|"
+                           r"puppies|babies|butterflies|ponies|mice|foxes|children|people|men|women)\b(?!['’])", re.I)
+
+
 def _esya_mi(kahraman: str) -> bool:
     """Kahraman yüzü, kolu, giysisi yazılmamış bir eşya ya da böcek mi."""
     ad, ilk = _ad(kahraman), (_cumleler(kahraman) or [""])[0]
+    if _CANLI_YIGINI.search(ilk):
+        return False
     return (ad in _BOCEKLER or ad in _ESYALAR and not re.search(r"\b(?:eyes?|eyed|legs?|feet)\b", ilk, re.I)) and not re.search(
         r"\b(?:humanoid|anthropomorphic|living|talking|faces?|mouth|smil\w*|arms?|hands?|wear(?:s|ing))\b", ilk, re.I)
 
@@ -2757,9 +2797,9 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
     None: yalnız benzerliğe bakılır. son_kare: yakın planların birkaç saniye sonrası da çizilir ("sonlar"); klip
     ikisinin arasını doldurur. foto: referans dizinin görseli değil, kahramanın fotoğrafıdır."""
     import otonom_kimlik as kimlik
-    from otonom_denetci import (_insan, _tarifi, ana_sorulari, boy_plani, cift_sorulari, kayma_sorulari, kesince_bozulan, kusur, notu, onarim_metni, portre_orani,
+    from otonom_denetci import (TEN, _insan, _tarifi, ana_sorulari, boy_plani, cift_sorulari, kayma_sorulari, kesince_bozulan, kusur, notu, onarim_metni, portre_orani,
                                 portre_sorulari, sahne_sorulari, son_kare_metinleri, yakin_plan, yerinde_duruyor, yan_portre_sorulari, yuz_onarim_metni,
-                                yuz_portre_sorulari)
+                                yuz_kusur_sorulari, yuz_portre_sorulari)
 
     denet = None
 
@@ -2897,7 +2937,7 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
         return gorsel
 
     def yuz_portresi(kod, tarif: str, kaynak, ad: str) -> dict | None:
-        """{"gorsel", "yol", "yuz": yüzün izi}. Kaynaktaki yüze benzeyen ve tarifine uyan ilk çizim, yoksa benzeyenlerin en iyisi; hiçbiri benzemiyorsa None."""
+        """{"gorsel", "yol", "yuz": yüzün izi, "plastik": teni düzelmedi mi}. Kaynaktaki yüze benzeyen ve tarifine uyan ilk çizim, yoksa benzeyenlerin en iyisi; hiçbiri benzemiyorsa None."""
         if not (asil := next(iter(yuz_puani(kaynak)), None)):
             return None
         en, soru = None, yuz_portre_sorulari(tarif)
@@ -2910,27 +2950,37 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
             if benzer < kimlik.PORTRE_KABUL:
                 continue
             if en is None or (kusurlu is None, benzer) > en[0]:
-                en = (kusurlu is None, benzer), aday, yuz
+                en = (kusurlu is None, benzer), aday, yuz, kusurlu is not None and soru[kusurlu][0] == "ten"
             if kusurlu is None:
                 break
         if en is None:
             return None
         yol = os.path.join(klasor, f"yuz_{ad}.png")
         en[1].save(yol)
-        return {"gorsel": en[1], "yol": yol, "yuz": en[2]}
+        return {"gorsel": en[1], "yol": yol, "yuz": en[2], "plastik": en[3]}
+
+    def gorunen_yuzler(kare, en_kucuk: float) -> list[dict]:
+        try:
+            return [y for y in yuz_puani(kare) if y["boy"] >= en_kucuk]
+        except Exception as exc:
+            print(f"[otonom_kareler] yüz ölçülemedi: {type(exc).__name__}: {str(exc)[:160]}", flush=True)
+            return []
 
     def yuz_farki(kare, kimler) -> tuple[str, float]:
         """(portresine en az benzeyen kişinin tarifi, benzerliğinin sınırdan ne kadar aşağıda olduğu); hepsi tutuyorsa ya da yüz okunmuyorsa ("", 0)."""
-        try:
-            gorunen = [y for y in yuz_puani(kare) if y["boy"] >= kimlik.EN_KUCUK]
-        except Exception as exc:
-            print(f"[otonom_kareler] yüz ölçülemedi: {type(exc).__name__}: {str(exc)[:160]}", flush=True)
-            return "", 0.0
+        gorunen = gorunen_yuzler(kare, kimlik.EN_KUCUK)
         if len(kimler) == 1:            # yandan görünen kahramanın yerine arkadan geçenin yüzü ölçülmesin
             gorunen = gorunen[:1]
         eslesen = kimlik.eslestir([y for y in gorunen if y["donuk"] <= kimlik.DONUK], [yuzler[x]["yuz"] for x in kimler])
         fark, kim = max(((kimlik.KABUL - y[1], x) for x, y in zip(kimler, eslesen) if y), default=(0.0, ""))
         return (kim, fark) if fark > 0 else ("", 0.0)
+
+    def oyuncak_ten(kare, kimler) -> bool:
+        """Büyük görünen yüzlerden birinin teni oyuncak gibi parlak ve pürüzsüz mü? Kişilerden birinin tarifi öylesini istiyorsa ya da
+        portresi hiçbir denemede düzelmediyse bakılmaz: aynı portreye bakan yeni deneme de öyle çıkar."""
+        if not denet or any(TEN not in yuz_kusur_sorulari(x) or yuzler[x]["plastik"] for x in kimler):
+            return False
+        return any(incele(kimlik.yuz_kirp(kare, y, 1.7), [TEN])[1] is not None for y in gorunen_yuzler(kare, kimlik.TEN_OKUNUR)[:len(kimler)])
 
     ek_gorsel = {tarif: portre_ciz(kod, tarif, ana_sorulari(tarif) if tur == "ikinci" else portre_sorulari(tarif), f"{tur}_{n:02d}")
                  for n, ((tarif, (tur, _)), kod) in enumerate(zip(ek.items(), kodlar[1 + len(ozel):]))}
@@ -3028,11 +3078,12 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
                 continue
             puan, kusurlu = incele(adaylar[-1], sorular[i + 1])
             benzemeyen, fark = yuz_farki(adaylar[-1], kisiler[i]) if portreli else ("", 0.0)
-            kusurlar.append(sorular[i + 1][kusurlu][0] if kusurlu is not None else "renk" if renk > RENK_KABUL else "yuz" if benzemeyen else "")
+            oyuncak = bool(portreli) and kusurlu is None and not benzemeyen and renk <= RENK_KABUL and oyuncak_ten(adaylar[-1], kisiler[i])
+            kusurlar.append(sorular[i + 1][kusurlu][0] if kusurlu is not None else "renk" if renk > RENK_KABUL else "yuz" if benzemeyen else "ten" if oyuncak else "")
             print(f"{iz}, not {puan:.2f}, kusur: {kusurlar[-1] or 'yok'}{f', yüz sınırın {fark:.2f} altında' if benzemeyen else ''}", flush=True)
-            puan = max(0.0, puan - fark)
-            if kusurlu is None and benzemeyen:
-                kusurlu = "yuz", benzemeyen
+            puan = max(0.0, puan - (0.3 if oyuncak else fark))
+            if kusurlu is None and (benzemeyen or oyuncak):
+                kusurlu = ("yuz", benzemeyen) if benzemeyen else "ten"          # oyuncak gibi yüz düzeltilmez, başka tohumla çizilir
             if renk > RENK_KABUL:
                 # Havai fişek ya da neon rengi gerçekten yayabilir: hiçbir deneme sınırı tutmazsa yine de metne en çok uyan seçilsin, benzerliğe
                 # kalmasın. Düzeltmeye kaynak olmaz.

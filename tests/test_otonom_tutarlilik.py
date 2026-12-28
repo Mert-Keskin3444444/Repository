@@ -1330,6 +1330,26 @@ def test_ayazda_kizaran_yuz_kiragi_tutmaz(metin, beklenen):
 
 
 @pytest.mark.parametrize("metin, beklenen", [
+    ("a bald head and red cheeks, wearing an apron", "a bald head and a healthy complexion, wearing an apron"),
+    ("a round belly, bright red cheeks, thick white moustache", "a round belly, a healthy complexion, thick white moustache"),
+    ("round, rosy cheeks and a smile", "round cheeks and a smile"), ("chubby red cheeks", "chubby cheeks"),
+    ("Her cheeks are red, his brows pull together.", "Her cheeks are flushed, his brows pull together."), ("His rosy cheeks glow.", "His flushed cheeks glow."),
+    ("cheeks and nose red from the cold", "cheeks and nose flushed from the cold"), ("A rosy-cheeked old man", "An old man"), ("two red-cheeked boys", "two boys"),
+    ("A man with pink cheeks opens a painted door.", "A man with a healthy complexion opens a painted door."),
+    ("A clown with red cheeks. A quiet street.", "A clown with red cheeks. A quiet street."), ("A geisha with a painted face and red cheeks.", "A geisha with a painted face and red cheeks."),
+    ("red veins show on his cheeks", "red veins show on his cheeks"), ("a red scarf across her cheeks", "a red scarf across her cheeks")])
+def test_yanaga_kirmizi_daire_boyanmaz(metin, beklenen):
+    assert k.benzetmesiz(metin) == beklenen
+
+
+def test_cizim_filminde_kirmizi_yanak_kalir():
+    kisi, sahneler = "A baker with rosy cheeks.", ["He kneads the dough.", "He opens the oven."]
+    film = lambda son: [f"{kisi} A small bakery. {s} {son}" for s in sahneler]
+    assert k.yerlere_ayir(film("Pixar style 3D animation."))[0].startswith(kisi)
+    assert k.yerlere_ayir(film("Warm cinematic film still."))[0].startswith("A baker with a healthy complexion.")
+
+
+@pytest.mark.parametrize("metin, beklenen", [
     ("a large, jagged spiderweb crack across the pane", "a large, jagged branching crack across the pane"),
     ("A spider's web of fine cracks spreads over the ice.", "A branching network of fine cracks spreads over the ice."),
     ("The stone shudders, a thin crack spidering outward.", "The stone shudders, a thin crack branching outward."),
@@ -1941,7 +1961,8 @@ def test_esya_kahramana_beden_yuz_giysi_yazilmaz(tmp_path, monkeypatch):
     ("A boat builder of sixty.", False), ("A small copper robot.", False), ("A red fox.", False), ("A leaf insect on a twig.", False), ("A book lover in a green scarf.", False),
     ("A tram driver of fifty wearing a cap.", False), ("Two paper boats.", False),
     ("A thick bar of turquoise soap.", True), ("A round loaf of golden bread.", True), ("A tall stack of white dominoes.", True), ("A bar owner in his fifties.", False),
-    ("A ribbon dancer in red.", False), ("A gingerbread baker of sixty.", False)])
+    ("A ribbon dancer in red.", False), ("A gingerbread baker of sixty.", False),
+    ("A row of children in raincoats.", False), ("A pile of sleepy kittens.", False), ("A stack of three cats.", False), ("A row of children's shoes.", True), ("A pile of gold coins.", True)])
 def test_esya_mi(tarif, esya):
     assert k._esya_mi(f"{tarif} A quiet street.") == esya
     metin = f"{k.KIMLIK} {k.YAN_KIMLIK}"
