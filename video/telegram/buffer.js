@@ -59,7 +59,7 @@ export async function videoyuVer(anahtar, org, adres, ad) {
   if (r.status === 401) throw new YuklemeHatasi(GECERSIZ, { anahtar: true });
   if (r.status === 403) throw new YuklemeHatasi(YETKISIZ, { anahtar: true });
   const v = await r.json().catch(() => ({}));
-  if (!r.ok || !v.id) throw new YuklemeHatasi(v.error || `Buffer videoyu almadı (HTTP ${r.status})`, { kalici: r.status === 413 || r.status === 415 });
+  if (!r.ok || !v.id) throw new YuklemeHatasi(v.error?.message || v.error || `Buffer videoyu almadı (HTTP ${r.status})`, { kalici: r.status === 413 || r.status === 415 });
   return { id: v.id, hazir: v.status === "ready" };
 }
 

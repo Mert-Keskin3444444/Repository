@@ -594,6 +594,30 @@ test("Mert'in attığı video yazısıyla kart olur, düğmeye basınca ana kana
   await a.dokun("/sosyal sonuc");
 });
 
+test("bağlı hesap yokken Mert'in videosu ana kanala gider: düşen yükleme zamanlayıcıyla yeniden denenir, yayınlanınca kart söyler", async (t) => {
+  const a = kur({ youtube: { yaridaKes: true } });
+  saatli(t, a);
+  await a.video({}, "Tatil");
+  await a.dokun("/sosyal paylas m55");
+  assert.deepEqual(a.isler().map((i) => [i.h, i.durum]), [["ana", "planli"]]);
+  for (let n = 0; n < 3; n++) {
+    a.saat.t += 15 * DK;
+    await a.zaman();
+  }
+  assert.deepEqual([a.isler()[0].durum, a.yt.istekler.length, a.yt.alinan.toString()], ["yayinda", 1, "abcdef"]);
+  assert.match(a.son().text, /ana kanalın\n {5}✅ yayında/);
+});
+
+test("paylaşım yazısı istemine yapıştırılan anahtar videonun başlığı olmaz", async (t) => {
+  const a = kur();
+  saatli(t, a);
+  await a.video({}, "Tatil");
+  await a.dokun("+/sosyal yazi m55");
+  await a.yaz(ANAHTAR, a.son().text);
+  assert.equal(a.json("sosyal_hesap").hesaplar.length, 3);
+  assert.equal(a.json("paylas:m55:meta").baslik, "Tatil");
+});
+
 test("botun gönderdiği video geri iletilirse yapay zekâ beyanı açık gelir, yazısı altındaki kopyalanır yazıdır; başka videoda kart hatırlatır", async (t) => {
   const a = await bagli(t);
   await a.video({}, "Tatil");

@@ -216,12 +216,12 @@ const bulundu = (yeni) => (yeni.length ? `✅ Bağlandı: ${yeni.map((h) => e(he
 
 /** Anahtar ya da paylaşım yazısı istemine verilen yanıt. Başka mesaj için false döner. */
 export async function sosyalYaniti(o, istem, metin, mesajNo) {
-  if (await yaziYaniti(o, istem, metin)) return true;
   const anahtar = metin.trim();
   // Mert anahtarı almak için tarayıcıya gidip dönünce Telegram'ın yanıt kutusu kapanmış olabilir: istemden sonra gelen tek parça uzun yazı da anahtardır.
   const yanitMi = String(istem || "").startsWith(ISTEM) && !anahtar.startsWith("/");
   const benziyor = /^[\w.~+/=-]{20,}$/.test(anahtar) && /\d/.test(anahtar) && !anahtar.startsWith("/");
-  if (!yanitMi && !(benziyor && (anahtar.startsWith("buf_") || (await o.env.CHAT_MEMORY.get("sosyal_istem"))))) return false;
+  // Anahtar önce denenir: paylaşım yazısı istemine yapıştırılan anahtar videonun başlığı olup yayınlanmasın.
+  if (!yanitMi && !(benziyor && (anahtar.startsWith("buf_") || (await o.env.CHAT_MEMORY.get("sosyal_istem"))))) return yaziYaniti(o, istem, metin);
   const silindi = (await o.a.tgCall(o.env.TELEGRAM_BOT_TOKEN, "deleteMessage", { chat_id: o.chatId, message_id: mesajNo }))?.ok;
   const uyari = silindi ? "" : "\n🧹 Mesajını silemedim, içinde anahtar olduğu için sen sil.";
   try {
@@ -296,8 +296,8 @@ export async function sosyalKomutu(cmd, parts, o) {
 
 /** Her 15 dakikada: vakti gelen videolar yüklenir. Günde bir kez bağlantılar yoklanır, kopan hesap video beklemeden haber verilir. */
 export async function sosyalZamanlayici(o) {
-  if (!(await hesapOku(o)).hesaplar.length) return;
   if (await sosyalIlerlet(o)) return; // yoklama, yükleme olmayan ilk tura kalır: dış istek hakkı ortaktır
+  if (!(await hesapOku(o)).hesaplar.length) return; // Mert'in kendi videosu, bağlı hesap olmadan da ana kanala gider: iş yukarıda yürür
   if ((await o.env.CHAT_MEMORY.get("sosyal_yoklama")) === gun(Date.now())) return;
   await o.env.CHAT_MEMORY.put("sosyal_yoklama", gun(Date.now()));
   await sonuclariYenile(o);
