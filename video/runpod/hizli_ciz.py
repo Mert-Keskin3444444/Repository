@@ -35,7 +35,9 @@ EN_AZ_GUC = 0.4             # bunun altındaki yer (karanlık kumaş, kararan so
 KAMERA = 0.5                # karenin yarısından çoğu hızlıysa kamera dönüyordur: bütün kare çizilemez, dokunulmaz
 ORNEK_UZAK = 60             # örnek kare bölümden en çok bu kadar uzakta aranır
 PENCERE = (144, 288)        # çizilen karenin en küçük ve en büyük kenarı (kaynak pikseli)
-SURE = float(os.environ.get("MERT_HIZLI_CIZ_SN", "120"))
+# En hızlı yerden başlanır, süreye sığmayan bölüm yalnız netleştirilmiş kalır. Çakıl (30 sn, çok hareketli) 28 bölüm, 141 resimdir; resim başına
+# ~2 sn tahminiyle eski 120 sn bunun yarısına yetmezdi.
+SURE = float(os.environ.get("MERT_HIZLI_CIZ_SN", "300"))
 UYUM = 0.90                 # çizimle girdinin 24x24 parlaklık benzerliği; sağlam 40 çizimde en az 0,947
 
 

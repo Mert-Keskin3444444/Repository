@@ -288,6 +288,7 @@ def test_en_hizli_yerler_ve_doku_tek_yuklemede_yeniden_cizdirilir(yeniden, tmp_p
     assert (yer(k["ciz"], "--hizli"), yer(k["ciz"], "--klasor")) == (str(tmp_path / "hizli"), str(tmp_path / "doku"))
     assert (yer(k["hd60.py"], "--hizli-yama"), yer(k["hd60.py"], "--doku")) == (str(tmp_path / "hizli"), str(tmp_path / "doku"))
     assert yeniden(sonuc='{"kare": 6, "atilan": 2}')[1][0] == "en hızlı yerler yeniden çizildi: 6 kare (tutmayan 2 çizim atıldı)"
+    assert yeniden(sonuc='{"kare": 0, "atilan": 0, "hata": "error: x"}')[1][0] == "DİKKAT: en hızlı yerlerin çizimi videoya konulamadı: error: x"
     _, _, k = yeniden(hizli=0)                                      # hızlı yer yok: yalnız doku çizilir
     assert "--hizli" not in k["ciz"] and "--hizli-yama" not in k["hd60.py"] and "--doku" in k["hd60.py"]
     assert yeniden(hizli=0, doku=0, net="HAREKET_NET=0,0")[:2] == (["hd60.py", "planla doku", "planla hizli"], [])     # çizecek yer yoksa model yüklenmez
@@ -300,7 +301,14 @@ def test_yeniden_cizim_duserse_video_onsuz_cikar(yeniden):
     _, notlar, k = yeniden(cikan="[!] HIZLI_CIZIM çizilemedi (OSError: x)\nDOKU_CIZIM=40,2")
     assert "--hizli-yama" not in k["hd60.py"] and "--doku" in k["hd60.py"] and "yeniden çizilemedi" in notlar[0]
     assert notlar[1] == "doku tazeleme: süreye sığmayan 2 sahne olduğu gibi"
+    assert yeniden(cikan="HIZLI_CIZIM=9,4\nDOKU_CIZIM=40,0")[1][0] == "en hızlı yerler: süreye sığmayan 4 bölüm çizilmedi"
     assert "DİKKAT: doku tazeleme çalışmadı" in yeniden(net="HAREKET_NET=240,0\nDOKU=-1")[1]
+    assert "ten ve kumaş dokusu tazelendi: 600 kare (tutmayan 3 çizim kullanılmadı)" in yeniden(net="HAREKET_NET=240,0\nDOKU=600,3")[1]
+    # Podun günlüğüne girilmez: neden ve süre videonun notlarına yazılır
+    _, notlar, _ = yeniden(cikan="[zaman] hızlı yer çizimi: 4 resim 9.0 sn\n[zaman] doku çizimi: 40 kare 70.0 sn\nHIZLI_CIZIM=1,0\nDOKU_CIZIM=40,0",
+                           net="DOKU=-1\nATLANAN=Doku tazeleme atlandı: KeyError 'x'\nADIM_SN=hareket 9, büyütme 8, en çok 20 GB")
+    assert "yeniden çizim adımı: hızlı yer çizimi: 4 resim 9.0 sn, doku çizimi: 40 kare 70.0 sn" in notlar
+    assert "büyütme adımında atlanan: Doku tazeleme atlandı: KeyError 'x'" in notlar and "büyütme adımı: hareket 9, büyütme 8, en çok 20 GB" in notlar
     assert not any("çizildi" in n for n in yeniden(net="HAREKET_NET=-1,0")[1])          # netleştirme düştü: çizim videoda yok
     adimlar, notlar, _ = yeniden(dusen=("hd60",))                                       # büyütme düştü, yalnız RIFE çalıştı
     assert adimlar == sorted([*HEPSI, "rife_interp.py"]) and not any("çizildi" in n or "tazelendi" in n for n in notlar)
