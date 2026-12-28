@@ -99,6 +99,15 @@ export const sozMetni = ({ seslendirmeler = [], konusanlar }) =>
 export const sesDefteri = (konusanlar, sesler = {}) =>
   (konusanlar || []).filter(Boolean).reduce((d, k) => ({ ...d, [k.kim === "kahraman" ? "kahraman" : k.ad]: k.ses }), sesler);
 
+/**
+ * Dizide anlatıcının sesi de bölümden bölüme değişmez: cinsi ve klonlanan sesi ilk bölümde ne ise öyle sürer. d: { bolum, okur }, okur ilk
+ * bölümden kalan kayıttır; kaydı olmayan eski dizileri tonun asıl anlatıcısı okumuştu.
+ */
+export function okuruSabitle(is, d) {
+  const okur = Object.fromEntries(["anlatici_cins", "anlatici_kayit"].map((k) => [k, (d.bolum > 1 ? d.okur : is)?.[k]]));
+  return { is: { ...is, ...okur }, okur: Object.values(okur).some(Boolean) ? { okur } : {} };
+}
+
 // ───────── Senaryo: söz turu ─────────
 // Kural listesinden çok daha iyi anlaşılıyor: her söz öncekine cevaptır ve yeni bir şeyi açığa çıkarır. İstekte yalnız biri gider.
 const ORNEKLER = {
