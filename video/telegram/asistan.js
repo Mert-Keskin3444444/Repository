@@ -324,7 +324,7 @@ const AYARLAR = {
   ...Object.fromEntries(acikAyarlar().map(([k, t]) => [{ res: "kalite", yayin: "bicim", anlatici: "ses", tts: "ses_motoru" }[k] || k, { ad: `Yeni videolar • ${t.ad}`, komut: t.ekran || `/video_ayar ${k}`, degerler: Object.keys(t.degerler) }])),
 };
 const EKRANLAR = {
-  panel: "/panel", kuyruk: "/kuyruk", gecmis: "/gecmis", onaylar: "/onaylar", videolar: "/videolar", yorumlar: "/yorumlar", istatistik: "/istatistik", karne: "/karne", inceleme: "/inceleme",
+  panel: "/panel", sessiz_saatler: "/sessiz", kuyruk: "/kuyruk", gecmis: "/gecmis", onaylar: "/onaylar", videolar: "/videolar", yorumlar: "/yorumlar", istatistik: "/istatistik", karne: "/karne", inceleme: "/inceleme",
   bakiye: "/bakiye", podlar: "/podlar", rapor: "/rapor", ayarlar: "/ayarlar", sistem: "/sistem", pod_sil: "/sil_liste", yeni_pod: "/yeni_pod", yeni_video: "/kat_video",
   dizi: "/dizi", konusma: "/konusma", altyazi: "/altyazi", takvim: "/takvim", trend: "/trend", film: "/film", oylar: "/oylar", seri_uretim: "/otofabrika", otopilot: "/otopilot", fikirler: "/fikir", pod_videolari: "/link", site: "/site", yardim: "/yardim",
   yedek: "/yedek", kanal_imzasi: "/imza", kendi_sesim: "/sesim", kapanma_suresi: "/kapanma", anahtarlar: "/anahtarlar", youtube_bagla: "/youtube_bagla", yayin: "/kat_yt", sosyal_medya: "/sosyal",

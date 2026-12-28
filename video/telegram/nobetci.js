@@ -51,7 +51,7 @@ export async function nobetTut(o) {
   await env.CHAT_MEMORY.put("nobetci", JSON.stringify(yeni));
   for (const [ad, ek] of [["youtube", youtube.biter], ["groq"]]) {
     if (yeni[ad] === eski[ad] || (yeni[ad] === "acik" && eski[ad] !== "kapali")) continue;
-    await ciz(o, ...HABER[ad][yeni[ad]](ek));
+    await ciz({ ...o, acil: ad === "youtube" && yeni.youtube === "kapali" }, ...HABER[ad][yeni[ad]](ek));
   }
   if (model && model !== eski.model) await ciz(o, ["🤖 <b>YAPAY ZEKÂ MODELİ DEĞİŞTİ</b>", e(model), "", "<i>Senin yapacağın bir şey yok, senaryolar yazılmayı sürdürüyor.</i>"], [PANEL]);
 }
