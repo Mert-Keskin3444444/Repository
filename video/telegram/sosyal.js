@@ -282,7 +282,7 @@ export async function sosyalKomutu(cmd, parts, o) {
 /** Her 15 dakikada: vakti gelen videolar yüklenir. Günde bir kez bağlantılar yoklanır, kopan hesap video beklemeden haber verilir. */
 export async function sosyalZamanlayici(o) {
   if (!(await hesapOku(o)).hesaplar.length) return;
-  await sosyalIlerlet(o);
+  if (await sosyalIlerlet(o)) return; // yoklama, yükleme olmayan ilk tura kalır: dış istek hakkı ortaktır
   if ((await o.env.CHAT_MEMORY.get("sosyal_yoklama")) === gun(Date.now())) return;
   await o.env.CHAT_MEMORY.put("sosyal_yoklama", gun(Date.now()));
   const { bozulan, anahtar } = await yenile(o);

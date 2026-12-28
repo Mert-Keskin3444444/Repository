@@ -237,6 +237,7 @@ test("otomatik modda biten video bütün açık hesaplara gider, dosya bir kez y
   await a.zaman();
   assert.deepEqual(a.isler().map((i) => i.durum), ["yayinda", "yayinda"]);
   assert.ok(dugmeler(a.son()).some((d) => d.url === "https://tiktok.com/@m/1"));
+  await a.zaman(); // günlük yoklama
   const oncesi = a.kayit.buffer.length;
   await a.birak();
   await a.zaman();
@@ -414,6 +415,22 @@ test("ek YouTube kanalı Google izniyle eklenir, asıl kanalın oturumuna dokunu
   await izinVer();
   assert.match(a.son().text, /BU ZATEN ANA KANALIN/);
   assert.equal(a.json("sosyal_hesap").hesaplar.length, 1);
+});
+
+test("bir turda en çok altı iş yürür (dış istek sınırı), kalanı ve günlük yoklama sonraki tura kalır", async (t) => {
+  const a = await bagli(t, { kv: { yt_upload_mode: "auto" } });
+  await a.birak();
+  const [ornek] = a.isler();
+  a.depo.set("sosyal_is", { v: JSON.stringify(Array.from({ length: 8 }, (_, n) => ({ ...ornek, id: `is1.${n}`, durum: "gonderildi", ts: a.saat.t }))) });
+  a.durum.sonuc = { status: "sent", externalLink: "https://tiktok.com/@m/1" };
+  a.saat.t += 15 * DK;
+  await a.zaman();
+  assert.equal(a.isler().filter((i) => i.durum === "yayinda").length, 6);
+  await a.zaman();
+  assert.equal(a.isler().filter((i) => i.durum === "yayinda").length, 8);
+  assert.equal(a.depo.has("sosyal_yoklama"), false);
+  await a.zaman();
+  assert.ok(a.depo.has("sosyal_yoklama"));
 });
 
 test("ek YouTube kanalına video bilgisiyle doğrudan yüklenir, işlenince kapağı ve ilk yorumu takılır", async (t) => {

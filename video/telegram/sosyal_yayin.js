@@ -27,6 +27,7 @@ const ONCE_MS = 20 * DAKIKA; // zamanlayıcı 15 dakikada bir çalışır: vakti
 const KILIT_MS = 3 * DAKIKA;
 const EN_COK_DENEME = 5;
 const SUSKUN_MS = 2 * 3600000;
+const TUR_ISI = 6; // Cloudflare bir çalışmada 50 dış isteğe izin verir, bir iş en çok altı ister; kalanı 15 dakika sonraki tur alır
 const SAKLANAN_IS = 60;
 const KOPYA_YOK = "videonun kopyası artık botta yok (30 gün saklanır)";
 const SUREN = ["bekler", "planli", "gonderildi"];
@@ -224,12 +225,13 @@ async function adim(o, is) {
   }
 }
 
-/** Vakti gelen işleri birer adım ilerletir. Bir işi aynı anda tek yer yürütür. */
+/** Vakti gelen işleri birer adım ilerletir, kaç iş yürüttüğünü döner. Bir işi aynı anda tek yer yürütür. */
 export async function sosyalIlerlet(o) {
   await bekleyenleriSal(o);
   const simdi = Date.now();
   const hazir = (i) => (i.sonra || 0) <= simdi && (i.kilit || 0) < simdi - KILIT_MS && ((i.durum === "planli" && i.ts <= simdi + ONCE_MS) || (i.durum === "gonderildi" && i.ts <= simdi - DAKIKA));
-  for (const aday of (await isOku(o)).filter(hazir)) {
+  const adaylar = (await isOku(o)).filter(hazir).sort((a, b) => a.ts - b.ts).slice(0, TUR_ISI);
+  for (const aday of adaylar) {
     const is = (await isOku(o)).find((i) => i.id === aday.id);
     if (!is || !hazir(is)) continue;
     await guncelle(o, is.id, { kilit: Date.now() });
@@ -240,6 +242,7 @@ export async function sosyalIlerlet(o) {
     if (yeni.durum === "hata") await hataBildir(o, yeni);
     if (yeni.durum !== eski) await kartGonder(o, is.v);
   }
+  return adaylar.length;
 }
 
 // ───────── Kart ─────────
