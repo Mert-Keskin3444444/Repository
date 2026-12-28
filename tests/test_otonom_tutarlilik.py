@@ -2627,3 +2627,24 @@ def test_kusun_gagayla_isi_yalniz_gercek_kusta_ve_karede_klipte_ayni():
         assert k.kusun_isi(kahraman, "She pulls the thick rope.", "Photorealistic film.") == "She pulls the thick rope."
     penguen = "It leans forward with both flippers at its sides, the tip of its beak touching the grey pebble."
     assert k.kusun_isi("An emperor penguin with a black head. Ice.", "It pushes the grey pebble.", "Photorealistic film.") == penguen
+
+
+def test_cizilen_gorunumun_adi_basa_yazilir_gercek_cekime_dokunulmaz():
+    kaynak = (Path(__file__).parents[1] / "video/telegram/tarz.js").read_text(encoding="utf-8")
+    gorunumler = re.findall(r'gorsel: "(Animated [^"]+)"', kaynak)
+    assert len(gorunumler) > 25
+    for son in gorunumler:
+        metin = k.cizim_dili(k.ana_prompt("A small orange fox. A snowy forest.", ["The fox runs."], f"{son}."), f"{son}.")
+        ad = metin.split(". ")[0]
+        assert ad.lower() in son.lower() and 5 < len(ad) <= 60 and not ad.lower().startswith("animated"), son
+        assert k.ANATOMI not in metin and k.ANATOMI_CIZIM in metin
+    assert k.cizim_dili("An old man runs.", "Animated shadow puppet theatre look, black paper silhouettes.") == "Shadow puppet theatre. An old man runs."
+    for son in ("Real live-action film frame shot on 35mm, natural light.", "High-end stylized 3D animated feature look, warm light.", ""):
+        assert k.cizim_dili(k.ANATOMI, son) == k.ANATOMI
+
+
+def test_cizilen_gorunumde_esya_ve_minik_kahraman_fotograf_diye_istenmez():
+    son = "Animated watercolor storybook illustration look, loose ink lines."
+    assert "hotograph" not in k.nesne_prompt("a brass lantern.", son) and "Product photograph of" in k.nesne_prompt("a brass lantern.", "Real film frame.")
+    minik = "A finger-high baker in his fifties, a blue apron. A wooden kitchen counter beside a coffee cup."
+    assert k.minik_olcek(minik, son).startswith("Macro view from") and k.minik_olcek(minik, "Real film frame.").startswith("Macro photograph taken from")

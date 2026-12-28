@@ -129,12 +129,13 @@ export function ilerlemeMesaji(baslik, asama, bitis) {
   };
 }
 
-export async function ciz(o, satirlar, tuslar) {
+/** resim: yazının üstünde büyük duran örnek resmin adresi. */
+export async function ciz(o, satirlar, tuslar, resim = "") {
   const govde = {
     chat_id: o.chatId,
     text: satirlar.filter((x) => x !== null && x !== undefined && x !== false).join("\n"),
     parse_mode: "HTML",
-    link_preview_options: { is_disabled: true },
+    link_preview_options: resim ? { url: resim, prefer_large_media: true, show_above_text: true } : { is_disabled: true },
     reply_markup: { inline_keyboard: tuslar.filter((s) => s?.length) },
     ...(o.acil && { acil: true }), // sessiz saatlerde de öter (sessiz.js)
   };

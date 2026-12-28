@@ -690,6 +690,17 @@ _CINSI_YAZILI = re.compile(rf"\b(?:{_KADIN_ADI}|(?!(?:hu|ger|ro|sha|talis|otto)m
                            r"his|her|he|she|him)\b", re.I)
 
 
+# Görünüm yalnız sonda yazılınca uzun tarif ağır basıyor: gölge oyunu ve minyatür düz çizgi filme döndü. Adı başa yazılınca ikisi de tuttu (28 Aralık,
+# aynı tohum). "Doğadaki gibi" sözü çizimi gerçeğe çekiyordu. Yalnız botun "Animated ..." diye başlayan görünümlerinde; öncekiler olduğu gibi kalır.
+_CIZIM_ADI = re.compile(r"Animated ([^,.]+?)(?: look)?(?=[,.])")
+ANATOMI_CIZIM = "Every character has the correct number of limbs, each growing from the body."
+
+
+def cizim_dili(metin: str, son: str) -> str:
+    m = _CIZIM_ADI.match((_cumleler(son) or [""])[-1])
+    return f"{m[1][:1].upper()}{m[1][1:]}. {metin.replace(ANATOMI, ANATOMI_CIZIM)}" if m else metin
+
+
 def postlu(metin: str, insan: bool) -> str:
     """İnsan olmayan kahramanın kimlik cümlesine postunu ve tüyünü ekler. Her kahramana ortak yazılınca "hair, fur or feathers" sözü sihirbazın portresinde
     başına tüy, yeninin ucuna kürk çizdirdi, o portre de bütün yana dönük sahnelere referanstır (28 Aralık)."""
@@ -1616,7 +1627,7 @@ def _bakilan_nesne(tarif: str, ozel: str) -> str:
 
 
 def nesne_prompt(tarif: str, son: str) -> str:
-    return f"Product photograph of {tarif} The object alone, seen whole from a slight angle, on a plain gray surface. {son}".strip()
+    return f"{'Picture' if CIZIM.search(son) else 'Product photograph'} of {tarif} The object alone, seen whole from a slight angle, on a plain gray surface. {son}".strip()
 
 
 def ikinci_prompt(tarif: str, son: str) -> str:
@@ -1761,7 +1772,7 @@ def minik_olcek(bas: str, son: str = "") -> str:
     z = re.search(r"\b(?:(he|his|man|boy)|(she|her|woman|girl))\b", ilk, re.I)
     nesne, iyelik = (("them", "their") if COGUL.match(bas) else ("him", "his") if z and z[1] else ("her", "her") if z else
                      ("it", "its") if kim == "tiny" else ("them", "their"))
-    return (f"Macro photograph taken from {'tabletop' if _MASA_USTU.search(dunya) else 'ground'} level: the {_ad(bas)} {'are' if COGUL.match(bas) else 'is'} {kim}"
+    return (f"Macro {'view' if re.search('animat', son, re.I) else 'photograph taken'} from {'tabletop' if _MASA_USTU.search(dunya) else 'ground'} level: the {_ad(bas)} {'are' if COGUL.match(bas) else 'is'} {kim}"
             f"{',' if kim == 'tiny' else ''} only as tall as {'an' if olcu[0] in 'aeiou' else 'a'} {olcu}, and the everyday objects around {nesne} are huge and tower far above "
             f"{iyelik} {'heads' if COGUL.match(bas) else 'head'}.")
 
@@ -2401,7 +2412,7 @@ def sahne_promptu(bas: str, ozel: str, son: str, kimlik: str = KIMLIK, ikinci: s
             metin = (metin.replace(DOGAL, DURGUN).replace("in mid-action, weight shifting,", "in a quiet moment, settled in place,")
                      .replace("in mid-action,", "in a quiet moment, settled in place,").replace(" and separate in mid-motion", ""))
         metin = esya_yaz(metin, bas)
-        if len(tabela_resmi(postlu(yas_sayisi(metin), insan))) <= PROMPT_HARF:
+        if len(cizim_dili(tabela_resmi(postlu(yas_sayisi(metin), insan)), son)) <= PROMPT_HARF:
             return metin
         ortak_no, onemli = _dusecek(ortak, ozel) if len(ortak) > 2 else (None, False)
         if kimlik in KISA:
@@ -2787,9 +2798,10 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
     onarim = {(i, n): m for i, soru in enumerate(sorular) for n, x in enumerate(soru)
               if denetci and (m := onarim_metni(baslar[i - 1] if i else bas, x, ikinciler[i - 1] if i else ""))}
     fotodaki = (_cumleler(bas) or ["The main character"])[0]
-    metinler = ([postlu(f"{DIZI_KIMLIK} {ana_metin}", bool(_insan(bas))) if referans else ana_metin] + [
+    # Sonrakiler çizilmiş karenin düzeltmesidir, görünümü o kareden alır
+    metinler = ([cizim_dili(m, son) for m in [postlu(f"{DIZI_KIMLIK} {ana_metin}", bool(_insan(bas))) if referans else ana_metin] + [
         postlu(sahne_promptu(b, o if y or yalniz else arkada_ayni(b, o), son, YER_KIMLIK if ilk or yalniz else KIMLIK, ikinci, nesne), bool(_insan(b)))
-        for o, b, y, ilk, yalniz, ikinci, nesne in zip(ozel, baslar, yerler, ilk_kez, tek_ikinci, ikinciler, nesneler)] + [p for _, p in ek.values()]
+        for o, b, y, ilk, yalniz, ikinci, nesne in zip(ozel, baslar, yerler, ilk_kez, tek_ikinci, ikinciler, nesneler)] + [p for _, p in ek.values()]]
         + list(bitis.values()) + list(yan_metin.values()) + list(onarim.values())
         + ([FOTO_PORTRE.format(fotodaki.rstrip("."), son)] if foto else []))
     kodlar = promptlari_kodla([tabela_resmi(yas_sayisi(m)) for m in metinler], cihaz)

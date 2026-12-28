@@ -1027,3 +1027,33 @@ def test_kapak_yuzleri_hicbir_hatada_kapagi_dusurmez(tmp_path, monkeypatch):
     assert kos(lambda *_: (1, "TimeoutExpired: süre sınırı aşıldı")) == [] and len(cagri) == 1
     assert kos(yaz("bozuk")) == [] == kos(yaz('{"a": 1}'))
     assert kos(lambda *_: 1 / 0) == []
+
+
+@FFMPEG
+def test_piksel_sanati_son_videoda_gercek_izgaraya_oturur(tmp_path):
+    """Yumuşak gelen piksel görüntüsü: her kare tek renktir, altyazı ızgaraya girmez, gerçekçi videonun yolu değişmez."""
+    piksel = "A fox. It runs. Animated 16-bit pixel art scene from a retro adventure game"
+    assert [u.piksel_birimi(piksel, *u.hedef_boyut(c, True)) for c in ("720p", "1080p", "4k")] == [4, 5, 10]
+    for w, h in (u.hedef_boyut(c, d) for c in ("720p", "1080p", "4k") for d in (True, False)):
+        b = u.piksel_birimi(piksel, w, h)
+        assert w % b == h % b == 0 and w // b % 2 == h // b % 2 == 0
+    assert u.piksel_birimi("A man taps a pixelated screen. Real live-action film frame shot on 35mm.", 1080, 1920) == 0
+    kaynak, ses, ass = str(tmp_path / "k.mp4"), str(tmp_path / "s.wav"), str(tmp_path / "a.ass")
+    subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=468x832:r=60:d=1.5,gblur=1", "-pix_fmt", "yuv420p", "-crf", "4", kaynak], check=True)
+    subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo", "-t", "1", ses], check=True)
+    yer = u.oa.Yerlesim(*[0] * len(u.oa.Yerlesim._fields))._replace(sure=1.5, kuyruk=0)
+
+    def calistir(cmd, *_):
+        r = subprocess.run(cmd, capture_output=True, text=True)
+        return r.returncode, r.stderr
+
+    sapma = {}
+    for ad, birim, sozler in (("duz", 0, []), ("piksel", 4, []), ("yazili", 4, [(0.0, 1.0, "deneme")])):
+        u.altyazi_stili.yaz(sozler, 720, 1280, "", 1.0, ass)
+        son = str(tmp_path / f"{ad}.mp4")
+        tamam, cikti = u.son_kodla(kaynak, ses, ass, 720, 1280, yer, son, calistir, birim)
+        assert tamam, cikti
+        ham = subprocess.run(["ffmpeg", "-v", "error", "-ss", "0.3", "-i", son, "-frames:v", "1", "-pix_fmt", "gray", "-f", "rawvideo", "-"], capture_output=True, check=True).stdout
+        kare = np.frombuffer(ham, np.uint8).reshape(320, 4, 180, 4).astype(float)
+        sapma[ad] = kare.std(axis=(1, 3)).mean()
+    assert sapma["piksel"] < 1.5 and sapma["duz"] > 2 * sapma["piksel"] and sapma["yazili"] > sapma["piksel"], sapma

@@ -2,9 +2,11 @@
 import { DOGA_ANLARI, HAMLELER, tarzTohumu, tohumKonu } from "../video/telegram/konu.js";
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
+import { existsSync } from "node:fs";
 import { afterEach, test } from "node:test";
 import { nesneTaklit } from "./nesne_taklit.mjs";
 import { degistiren, podAcan, runpodTaklit } from "./runpod_taklit.mjs";
+import { GRUPLAR, ornekResmi, TARZLAR, TURLER } from "../video/telegram/tarz.js";
 
 const { default: worker, SenaryoYazari, OrtakDeger } = await import(process.env.WORKER_JS || "../video/telegram/cloudflare_worker.js");
 const { ornekHikaye } = await import("../video/telegram/ornek.js");
@@ -115,7 +117,7 @@ test("Short/Video seçimi pod kapalıyken de sihirbazın ilk ekranında görün�
   const b = kur();
   await b.dokun("/uret_sihirbaz");
   const veri = dugmeler(b.son()).map((d) => d.callback_data);
-  assert.ok(veri.includes("/uret_yayin short") && veri.includes("/uret_yayin video"));
+  assert.ok(veri.includes("/uret_yayin short gercek") && veri.includes("/uret_yayin video gercek"));
 });
 
 for (const [secim, sure, bicim] of [["video", 15, "16:9"], ["short", 30, "9:16"]]) {
@@ -666,6 +668,48 @@ test("AI eskisine benzeyen konu verirse yerine yenisi konur; eski konular istekt
   assert.equal(dugmeler(b.son()).filter((d) => d.callback_data.startsWith("/uret_sec")).length, 5);
 });
 
+test("çizilen görünümde her konu başka türden gelir; Mert tür seçerse beşi de o türdendir, seçim Başka 5 Konu'da da sürer", async () => {
+  const istek = (b) => b.kayit.groq.find(fikirIstegi).messages[1].content;
+  const turleri = (metin) => Object.keys(TURLER).filter((k) => metin.includes(`Türü ${TURLER[k].yon}.`));
+  const karisik = kur();
+  await karisik.dokun("/uret_tarz piksel");
+  assert.equal(turleri(istek(karisik)).length, 5);
+  assert.match(istek(karisik), /Çizilen tarzda .* dünya hayalî olabilir/);
+  assert.ok(dugmeler(karisik.son()).some((d) => d.callback_data === "/uret_tarz piksel tur"));
+  await karisik.dokun("/uret_tarz piksel tur");
+  assert.deepEqual(Object.keys(TURLER).filter((k) => !dugmeler(karisik.son()).some((d) => d.callback_data === `/uret_tarz piksel ${k}`)), []);
+  const komedi = kur();
+  await komedi.dokun("/uret_tarz piksel komedi");
+  assert.deepEqual([turleri(istek(komedi)), istek(komedi).split(TURLER.komedi.yon).length - 1], [["komedi"], 5]);
+  assert.match(komedi.son().text, /Piksel Sanatı • 😂 Komedi/);
+  assert.ok(dugmeler(komedi.son()).some((d) => d.callback_data === "/uret_tarz piksel komedi"));
+  // Türü zaten belli olan tarz karışmaz, belgeselin türü hiç sorulmaz.
+  const korku = kur();
+  await korku.dokun("/uret_tarz korku");
+  assert.deepEqual(turleri(istek(korku)), []);
+  assert.doesNotMatch(istek(korku), /Çizilen tarzda/);
+  await korku.dokun("/uret_tarz doga komedi");
+  assert.ok(!dugmeler(korku.son()).some((d) => /tur$/.test(d.callback_data)));
+});
+
+test("çizilen görünümün senaryosu: hikâye çizgi dünyasına, görüntü o dünyanın malzemesine göre istenir; her sahne o görünümle biter", async () => {
+  const b = kur({ groq: (g) => (fikirIstegi(g) ? undefined : paket(3)) });
+  await b.dokun("/uret_tarz kece");
+  b.kayit.groq.length = 0;
+  await b.dokun(dugmeler(b.son())[1].callback_data);
+  const [is] = b.kuyruk();
+  assert.equal(is.tarz, "kece");
+  assert.ok(is.sahne_promptlari.every((p) => p.endsWith(`${TARZLAR.kece.gorsel}.`)));
+  const metinler = b.kayit.groq.map((g) => g.messages.map((m) => m.content).join("\n"));
+  assert.ok(metinler.some((m) => /Bu görünüm çizilmiş bir dünyadır/.test(m)));
+  assert.ok(metinler.some((m) => m.includes(`her şey "${TARZLAR.kece.malzeme}" ile yapılmıştır`)));
+  // Gerçekçi tarzın isteği değişmez
+  const g = kur({ groq: (x) => (fikirIstegi(x) ? undefined : paket(3)) });
+  await g.dokun("/uret_tarz sinematik");
+  await g.dokun(dugmeler(g.son())[1].callback_data);
+  assert.ok(g.kayit.groq.every((x) => !/çizilmiş bir dünyadır|gerçek çekim DEĞİLDİR/.test(x.messages.map((m) => m.content).join("\n"))));
+});
+
 test("listeden seçilen konu ve tarzı kuyruğa taşınır", async () => {
   const b = kur({ groq: (g) => (fikirIstegi(g) ? undefined : paket(3)) });
   await b.dokun("/uret_tarz korku");
@@ -686,12 +730,21 @@ test("Kendi Konumu Yaz: yanıt video konusu olur, başka mesajlar etkilenmez", a
   assert.ok(!b.kayit.runpod.some(degistiren));
 });
 
-test("sihirbazdaki bütün düğmeler Telegram'ın 64 bayt sınırında ve çalışan bir tarza gider", async () => {
-  const b = kur();
-  await b.dokun("/uret_sihirbaz");
-  const veri = dugmeler(b.son()).map((d) => d.callback_data);
-  assert.ok(veri.filter((v) => v.startsWith("/uret_tarz ")).length >= 14);
-  assert.ok(veri.every((v) => Buffer.byteLength(v) <= 64));
+test("tarz sekmeleri bütün tarzları bir kez gösterir; örnek resim, süre ve biçim seçilince de sekme değişmez", async () => {
+  const gorulen = [];
+  for (const grup of Object.keys(GRUPLAR)) {
+    const b = kur();
+    await b.dokun(`/uret_sihirbaz ${grup}`);
+    const veri = dugmeler(b.son()).map((d) => d.callback_data);
+    assert.ok(veri.every((v) => Buffer.byteLength(v) <= 64));
+    assert.deepEqual(Object.keys(GRUPLAR).filter((k) => !veri.includes(`/uret_sihirbaz ${k}`)), []);
+    gorulen.push(...veri.filter((v) => v.startsWith("/uret_tarz ")).map((v) => v.split(" ")[1]));
+    assert.equal(b.son().link_preview_options.url, ornekResmi(grup));
+    assert.ok(existsSync(new URL(`../video/telegram/public/site/tarz/${grup}.jpg`, import.meta.url)));
+    await b.dokun(veri.find((v) => v.startsWith("/uret_sure 20")));
+    assert.equal(b.son().link_preview_options.url, ornekResmi(grup));
+  }
+  assert.deepEqual(gorulen.sort(), Object.keys(TARZLAR).sort());
 });
 
 const sahte = (b, anahtar) =>
@@ -2189,7 +2242,8 @@ test("Rastgele eski konuları hatırlar: ekleri değişmiş tekrar elenir, sıra
   assert.notEqual(b.kuyruk()[1].konu, tekrar);
   assert.deepEqual(JSON.parse(b.store.get("son_tarzlar")).slice(0, 3), ["korku", "anime", "viral"]);
   const istek = b.kayit.groq.find(kararIstegi).messages[1].content;
-  assert.ok(!istek.includes("- korku:") && istek.includes("- viral:"));
+  assert.ok(!istek.includes("- korku:") && !istek.includes("- anime:"));
+  assert.equal(istek.match(/^- [a-z]+: /gm).length, 14); // kurayla gelen dokuz gerçekçi ve beş çizilen tarz
 });
 
 test("aynı cümle kalıbındaki aday, farklı kurulan adaya yenilir; her istekte konuların çekirdeği değişir", async () => {

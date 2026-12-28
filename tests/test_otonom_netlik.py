@@ -45,9 +45,9 @@ def test_olay_ve_net_cekim_sozu_degismez(metin):
 
 def test_botun_kendi_cekim_ve_stil_sozleri_bulaniklik_istemez():
     """Bot dosyası başka sözle gelse de üretime net hâli gider: hazır kamera cümleleri ve stiller oradan okunur."""
-    bot = (KOK / "video/telegram/cloudflare_worker.js").read_text(encoding="utf-8")
+    bot = "".join((KOK / "video/telegram" / x).read_text(encoding="utf-8") for x in ("tarz.js", "cloudflare_worker.js"))
     sozler = re.findall(r'gorsel: "([^"]+)"', bot) + re.findall(r'"([^"]+)"', re.search(r"const YEDEK_KAMERA = \[(.+?)\];", bot, re.S)[1])
-    assert len(sozler) > 10
+    assert len(sozler) > 50
     assert not [x for x in sozler if BULANIK.search(netlestir(x))]
 
 

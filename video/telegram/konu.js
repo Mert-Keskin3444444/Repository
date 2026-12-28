@@ -35,6 +35,41 @@ const rastgele = (dizi) => dizi[Math.floor(Math.random() * dizi.length)];
 /** 24 x 24 x 24 = 13.824 birleşim: yapay zekâya ulaşılamasa da konu bitmez. kim verilirse kahraman odur. */
 export const tohumKonu = (kim = "") => `${kim || rastgele(KAHRAMANLAR)}, ${rastgele(MEKANLAR)} ${rastgele(OLAYLAR)}.`;
 
+// Çizilen dünyaların (piksel, hamur, çizgi film, sulu boya) tohumları: orada kardan adam yürür, ejderha uyur, ada bulutların üstündedir. Kahramanların
+// hepsinin eli vardır, her birleşimdeki işi yapabilir; olaylar yine tek bakışta görülen, sebebi belli işlerdir.
+const CIZGI_KAHRAMANLAR = [
+  "Havuç burunlu bir kardan adam", "Tek tekerlekli, paslı bir robot", "Tahtadan oyulmuş küçük bir kukla", "Kurmalı, teneke bir asker",
+  "Samanı dökülen bir korkuluk", "Zencefilli kurabiyeden bir adam", "Minik bir astronot", "Şapkası kendinden büyük bir bahçe cücesi",
+  "Kocaman bıyıklı bir aşçı", "Kırmızı yağmurluklu küçük bir kız", "Zırhı bol gelen sakar bir şövalye", "Yamalı bir oyuncak ayı",
+  "Karanlıktan korkan küçük bir dev", "Boyu süpürgesinden kısa bir cadı çırağı", "Tek gözü bantlı, yufka yürekli bir korsan", "Dev gözlüklü bir mucit kız",
+  "Pelerini kendinden uzun bir çocuk kahraman", "Yünden örülmüş bir dede", "Üç gözlü, utangaç bir uzaylı", "Yosun sakallı bir orman bekçisi",
+  "Bakır başlıklı eski bir dalgıç", "Kolları yaylı bir posta robotu", "Fırtınadan korkan bir fener bekçisi", "Balkabağı başlı bir çiftçi",
+];
+const CIZGI_MEKANLAR = [
+  "şekerden evlerle dolu bir kasabada", "bulutların üstünde yüzen bir adada", "dev mantarların ormanında", "dişlilerle dolu dev bir saatin içinde",
+  "kar küresinin içindeki bir köyde", "donmuş bir şelalenin başında", "Ay'daki küçük bir serada", "dev bir kitaplığın raflarında",
+  "ışıklı denizanalarıyla dolu bir mağarada", "oyuncakçı dükkânının en üst rafında", "yüz basamaklı, eğri bir kulede", "dev bir balinanın sırtındaki köyde",
+  "lavdan nehirlerin aktığı bir vadide", "çay fincanlarının sıralandığı dev bir masada", "gece ışıl ışıl yanan bir çatıda", "batık bir korsan gemisinde",
+  "balonlarla uçan bir evin balkonunda", "gökdelen boyunda ayçiçeklerinin arasında", "mor kristallerle kaplı bir madende", "kumdan bir kalenin surlarında",
+  "göğe uzanan bir fasulye sırığında", "paslı bir lunapark treninde", "buzdan bir sarayın salonunda", "yıldızların asılı durduğu bir limanda",
+];
+const CIZGI_OLAYLAR = [
+  "uyuyan ejderhanın kuyruğunun altından altın anahtarı çekmeye çalışıyor", "yuvarlanan dev kar topundan kaçarken yavru penguenleri topluyor",
+  "kaçan üç katlı doğum günü pastasının peşinden koşuyor", "devrilen fincan kulesini sırtıyla ayakta tutmaya çalışıyor",
+  "bir çorba kaşığını kürek yapıp karşı kıyıya geçmeye çalışıyor", "minik bir fareyi dev bir kediden saklayıp yuvasına taşıyor",
+  "yavru ejderhayı sepetle yukarıdaki yuvasına çekiyor", "sönen ay fenerini yeniden yakmak için kocaman bir kolu çeviriyor",
+  "patlamak üzere olan dev balonun deliğini bedeniyle kapatıyor", "kendi etrafında dönen yel değirmenini durdurmak için ipe asılıyor",
+  "yutulan şapkasını dev bir balığın ağzından geri çekiyor", "hiç durmadan büyüyen bir sarmaşığı kapıdan dışarı itiyor",
+  "zıplayan bir hazine sandığını yakalayıp üstüne oturmaya çalışıyor", "eriyen bir köprüden buz bloklarını sırtlayıp geçiyor",
+  "yere düşen küçük bir yıldızı ağır bir el arabasıyla tepeye çıkarıyor", "dev bir satranç taşını iterek kapanan kapının arasına sıkıştırıyor",
+  "arıların kaçırdığı bal kavanozunu uçurtmayla kovalıyor", "ip merdiveni kopmadan son basamağa tırmanmaya çalışıyor",
+  "üstüne kapanan iki dev kayayı kollarıyla aralamaya çalışıyor", "fırtınada savrulan küçük bir evi halatla ağaca bağlıyor",
+  "karnı acıkan dev bitkiye elindeki son kurabiyeyi uzatıyor", "tıkanan yanardağın ağzındaki kayayı yerinden oynatmaya çalışıyor",
+  "kaybolan yavru ayının pati izlerini kar kapatmadan takip ediyor", "zincirinden kurtulan salıncaklı köprüyü iki eliyle bir arada tutuyor",
+];
+/** Çizilen dünyanın tohumu: 24 x 24 x 24 birleşim daha. */
+export const cizgiTohumu = () => `${rastgele(CIZGI_KAHRAMANLAR)}, ${rastgele(CIZGI_MEKANLAR)} ${rastgele(CIZGI_OLAYLAR)}.`;
+
 // Kaydırmayı durduran şey uydurma dünya değil, ilk bakışta yanlış görünen ama gerçekten işe yarayan iştir. Hepsi bilinen, gerçek yöntemlerdir.
 // Model bunları kendisi bulmaya bırakılınca olmayacak iş uyduruyordu ("kapıyı açmak için altın heykeli kilide fırlatır").
 export const HAMLELER = [
