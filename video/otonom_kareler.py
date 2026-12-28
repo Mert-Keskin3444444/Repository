@@ -202,6 +202,24 @@ BURUN = (
 BURNU_BASKA = re.compile(r"\b(?:witch(?:es)?|elf|elves|dwar(?:f|ves)|snow(?:man|woman|men)|pinocchio|(?:goblin|troll|gnome|ogre|scarecrow|robot|android|statue|mask|costume|figurine|sculpture|gargoyle|"
                          r"monster|alien|creature|cyborg)s?|prosthetic|(?:carved|wooden|marble|bronze|clay|false|fake)\s+(?:[\w-]+\s+)?(?:nose|face|head|figure|boy|man|bust))\b", re.I)
 
+# "A gold tooth" boksörün bütün dişlerini sarı, küçük ve düzensiz çizdi, ağzını her karede açtı. Tarifte yazılmaz; olayda geçerse "straight white teeth with one
+# small gold tooth" düzgün çizildi. "Teeth clenched" da karışık dişler çizdirdi (28 Aralık). Hayvanda, kuklada ve çizim filminde olduğu gibi kalır.
+_ALTIN_DIS = r"(?:an?|one|his|her)\s+(?:(?:single|small|shiny|gleaming|bright)\s+)?(?:gold(?:en)?|silver)(?:[- ](?:front|capped|plated|crowned))*[- ]tooth\b"
+_DIZI = "straight white teeth with one small gold tooth at the side"
+_SIKAR = "jaw set, brow furrowed with effort"
+DIS = (
+    (re.compile(rf"\b{_ALTIN_DIS}\s+(?:flash|glint|gleam|shin|sparkl|glitter|show|catch)\w*(?:\s+the\s+light)?\s+(?:as|when|while)\s+((?:he|she)\s+(?:\w+ly\s+)?(?:grin|smile|laugh|shout|speak|talk)s)\b", re.I),
+     lambda m: f"{m[1][0].upper() if m[0][0].isupper() else m[1][0]}{m[1][1:]}, {_DIZI}"),
+    (re.compile(rf"\b(?:show|reveal|flash|expos)ing\s+{_ALTIN_DIS}", re.I), _DIZI),
+    (re.compile(rf"\bwith\s+{_ALTIN_DIS}(?:,\s+(?:and\s+)?|\s+and\s+)(?=an?\s)", re.I), "with "),
+    (re.compile(rf"\s+with\s+{_ALTIN_DIS}(?=\s*(?:[,.;]|$))", re.I), ""),
+    (re.compile(rf"(?:,?\s+and\s+|,\s+){_ALTIN_DIS}(?=\s*(?:[,.;]|$)|\s+and\b)", re.I), ""),
+    (re.compile(r"\b(?:(?:his|her)\s+)?teeth\s+(?:\w+ly\s+)?(?:clenched|gritted)\b(?:\s+(?:tight(?:ly)?|hard))?", re.I), _SIKAR),
+    (re.compile(r"\b(?:clench|gritt)ing\s+(?:his|her)\s+teeth\b", re.I), _SIKAR),
+    (re.compile(r"\b(?:clenches|grits)\s+(his|her)\s+teeth\b", re.I), r"sets \1 jaw"),
+    (re.compile(r"\b(?:with|through)\s+(?:(?:his|her)\s+)?(?:clenched|gritted)\s+teeth\b", re.I), "with a set jaw"),
+)
+
 # "A large, jagged spiderweb crack across the pane": fenerin camına çatlak yerine gerçek örümcek ağı çizildi (26 Aralık)
 _CATLAK = r"(?:cracks?|cracking|fractures?|fissures?|splits?)\b"
 _AG = r"(?:spider(?:['’]?s)?[- ]?|cob)web"
@@ -243,6 +261,20 @@ def burnu_dogal(metin: str) -> str:
     return re.sub(r"[^.!?]*\bnose\b[^.!?]*", cumle, metin, flags=re.I)
 
 
+def disi_dogal(metin: str) -> str:
+    """"a flat nose and a gold tooth, wearing" -> "a flat nose, wearing", "teeth clenched" -> "jaw set"; hayvanın ve kuklanın dişine dokunmaz."""
+    from otonom_denetci import _INSANLAR, _MESLEK, _PATILI
+
+    def cumle(m: re.Match) -> str:
+        c = m[0]
+        if BOYALI_YUZ.search(c) or BURNU_BASKA.search(c) or _PATILI.search(c) or not re.search(rf"\b(?:he|she|his|her|{_INSANLAR}|{_MESLEK})\b", c, re.I):
+            return c
+        for kalip, yerine in DIS:
+            c = kalip.sub(yerine, c)
+        return c
+    return re.sub(r"[^.!?]*\b(?:teeth|tooth)\b[^.!?]*", cumle, metin, flags=re.I)
+
+
 def _cizim_filmi(sahneler: list[str]) -> bool:
     return bool(sahneler) and all(CIZIM.search(s) for s in sahneler)
 
@@ -262,7 +294,7 @@ def benzetmesiz(metin: str, cizim: bool = False) -> str:
     for kalip, yerine in AG:
         metin = kalip.sub(yerine, metin)
     if not cizim:
-        metin = burnu_dogal(yanagi_boyama(metin))
+        metin = disi_dogal(burnu_dogal(yanagi_boyama(metin)))
     return KOYU_ARKA.sub(r"\1", AYAZ.sub("flushed", BENZETME.sub(yaz, metin)))
 
 

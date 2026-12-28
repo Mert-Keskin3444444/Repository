@@ -1358,6 +1358,29 @@ def test_burun_takma_burna_donmez(metin, beklenen):
     assert k.benzetmesiz(metin, cizim=True) == metin
 
 
+_ALTIN = "straight white teeth with one small gold tooth at the side"
+
+
+@pytest.mark.parametrize("metin, beklenen", [
+    ("A female boxer with a shaved head, a flat nose and a gold tooth, wearing a purple top.", "A female boxer with a shaved head, a flat nose, wearing a purple top."),
+    ("A female boxer, brown skin, a gold tooth, wearing a purple top.", "A female boxer, brown skin, wearing a purple top."),
+    ("A pirate with a gold tooth and a long black beard.", "A pirate with a long black beard."), ("A pirate with one gold tooth.", "A pirate."),
+    ("A man with a scar, a silver front tooth and a limp.", "A man with a scar and a limp."),
+    ("Her eyes narrow, her gold tooth flashes as she grins.", f"Her eyes narrow, she grins, {_ALTIN}."), ("Her gold tooth flashes as she grins.", f"She grins, {_ALTIN}."),
+    ("He grins, showing a gold tooth.", f"He grins, {_ALTIN}."),
+    ("His back bends, teeth clenched, eyes on the wet edge.", f"His back bends, {k._SIKAR}, eyes on the wet edge."), ("His body leans back, his teeth gritted.", f"His body leans back, {k._SIKAR}."),
+    ("She clenches her teeth and pulls the rope.", "She sets her jaw and pulls the rope."), ("He pulls, gritting his teeth, and the rope moves.", f"He pulls, {k._SIKAR}, and the rope moves."),
+    ("He shouts through clenched teeth.", "He shouts with a set jaw."),
+    # hayvanın, kuklanın dişi, dişle yapılan iş ve eşya olan diş kalır
+    *[(m,) * 2 for m in ("A crocodile with a gold tooth.", "A wooden puppet with a gold tooth.", "The wolf growls at the boy, its teeth bared.", "The dog holds the rope with its teeth clenched.",
+                         "She pulls the red glove onto her left hand with her teeth.", "A girl with a missing front tooth.", "A boy with a gap between his front teeth.",
+                         "The tired captain finds a gold tooth in the sand.", "She laughs, white teeth showing.")]])
+def test_dis_sari_ve_karisik_cizilmez(metin, beklenen):
+    """"A gold tooth" boksörün bütün dişlerini sarı ve düzensiz, "teeth clenched" karışık çizdirdi (28 Aralık)."""
+    assert k.benzetmesiz(metin) == beklenen == k.benzetmesiz(beklenen)
+    assert k.benzetmesiz(metin, cizim=True) == metin
+
+
 def test_cizim_filminde_kirmizi_yanak_kalir():
     kisi, sahneler = "A baker with rosy cheeks.", ["He kneads the dough.", "He opens the oven."]
     film = lambda son: [f"{kisi} A small bakery. {s} {son}" for s in sahneler]
