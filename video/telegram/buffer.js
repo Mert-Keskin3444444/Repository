@@ -7,11 +7,14 @@
 const API = "https://api.buffer.com";
 const YUKLEME = "https://uploads.buffer.com/uploads/url";
 
-/** kalici: aynı istek yeniden denense de geçmez. anahtar: anahtar geçersiz ya da yetkisi eksik. bekle: yeniden denemeden önce beklenecek saniye. */
+/**
+ * kalici: aynı istek yeniden denense de geçmez. anahtar: anahtar geçersiz ya da yetkisi eksik. bekle: yeniden denemeden önce beklenecek saniye.
+ * red: kurulmuş gönderiyi platform geri çevirdi, yeniden kurulabilir. yok: sorulan kayıt silinmiş.
+ */
 export class YuklemeHatasi extends Error {
-  constructor(mesaj, { kalici = false, anahtar = false, bekle = 0 } = {}) {
+  constructor(mesaj, { kalici = false, anahtar = false, bekle = 0, red = false, yok = false } = {}) {
     super(mesaj);
-    Object.assign(this, { kalici: kalici || anahtar, anahtar, bekle });
+    Object.assign(this, { kalici: kalici || anahtar || red || yok, anahtar, bekle, red, yok });
   }
 }
 const GECERSIZ = "Buffer anahtarı geçersiz ya da süresi dolmuş";
@@ -32,7 +35,7 @@ async function sorgu(anahtar, query, variables, sure = 15000) {
   if (r.status === 401 || kod === "UNAUTHORIZED") throw new YuklemeHatasi(GECERSIZ, { anahtar: true });
   if (r.status === 403 || kod === "FORBIDDEN") throw new YuklemeHatasi(YETKISIZ, { anahtar: true });
   if (kod === "RATE_LIMIT_EXCEEDED") throw yogun(r);
-  if (hata || !v.data) throw new YuklemeHatasi(hata?.message || `Buffer yanıt vermedi (HTTP ${r.status})`, { kalici: kod === "NOT_FOUND" || (r.status >= 400 && r.status < 500) });
+  if (hata || !v.data) throw new YuklemeHatasi(hata?.message || `Buffer yanıt vermedi (HTTP ${r.status})`, { yok: kod === "NOT_FOUND", kalici: r.status >= 400 && r.status < 500 });
   return v.data;
 }
 
@@ -59,7 +62,7 @@ export async function videoyuVer(anahtar, org, adres, ad) {
   if (r.status === 401) throw new YuklemeHatasi(GECERSIZ, { anahtar: true });
   if (r.status === 403) throw new YuklemeHatasi(YETKISIZ, { anahtar: true });
   const v = await r.json().catch(() => ({}));
-  if (!r.ok || !v.id) throw new YuklemeHatasi(v.error || `Buffer videoyu almadı (HTTP ${r.status})`, { kalici: r.status === 413 || r.status === 415 });
+  if (!r.ok || !v.id) throw new YuklemeHatasi(v.error?.message || v.error || `Buffer videoyu almadı (HTTP ${r.status})`, { kalici: r.status === 413 || r.status === 415 });
   return { id: v.id, hazir: v.status === "ready" };
 }
 
@@ -88,4 +91,12 @@ export async function gonderiAra(anahtar, org, kanal, yazi, ts) {
     girdi: { organizationId: org, filter: { channelIds: [kanal], startDate: new Date(ts - 60000).toISOString() } },
   });
   return posts.edges.map((x) => x.node).find((p) => p.text.trim() === yazi.trim() && Date.parse(p.createdAt) > ts - 60000) || null;
+}
+
+/** Son yayınlanan gönderilerin ölçümleri: { gönderi kimliği: { views: 12, reactions: 3, … } }. Buffer bunları günde bir kez yeniler. */
+export async function gonderiOlcumleri(anahtar, org, kanallar, baslangic) {
+  const { posts } = await sorgu(anahtar, "query($girdi: PostsInput!) { posts(first: 100, input: $girdi) { edges { node { id metrics { type value } } } } }", {
+    girdi: { organizationId: org, filter: { channelIds: kanallar, status: ["sent"], startDate: new Date(baslangic).toISOString() } },
+  });
+  return Object.fromEntries(posts.edges.filter((x) => x.node.metrics?.length).map((x) => [x.node.id, Object.fromEntries(x.node.metrics.map((m) => [m.type, m.value]))]));
 }

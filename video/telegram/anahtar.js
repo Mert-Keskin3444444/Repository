@@ -206,7 +206,7 @@ async function izinGeldi(o, metin) {
   if (!q.get("code")) return olmadi("Google'da izin verilmemiş.");
   await env.CHAT_MEMORY.delete("yt_izin"); // kod tek kullanımlıktır
   const d = await jetonIste(env, { code: q.get("code"), code_verifier: istek.sir, redirect_uri: istek.geri, grant_type: "authorization_code" }).catch((h) => ({ error: hataYazisi(h) }));
-  if (!d.refresh_token || !d.access_token) return olmadi(`Google izni tamamlamadı (${e(kisa(d.error || "yanıt eksik", 80))}).`);
+  if (!d.refresh_token || !d.access_token) return olmadi(`Google izni tamamlamadı (${e(kisa(d.error?.message || d.error || "yanıt eksik", 80))}).`);
   if (d.scope && !d.scope.includes(YT_IZNI)) return olmadi("İzin sayfasındaki YouTube kutusu işaretlenmemiş. Baştan başla ve kutuların hepsini işaretle.");
   const kanal = await kanalOku(o, d.access_token);
   if (!kanal) return olmadi("Bu Google hesabında YouTube kanalı görünmüyor. Baştan başla ve kanalının hesabını seç.");
