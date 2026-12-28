@@ -2078,7 +2078,8 @@ def test_balik_kahramana_kol_bacak_istenmez():
     bas = "A red and white koi carp with long whiskers. A clear garden pond in autumn, smooth stones."
     ana = k.ana_prompt(bas, ["The koi swims."], "")
     sahneler = [k.sahne_promptu(bas, f"The koi leaps out of the water. {olcek}", "") for olcek in ("Full-body shot, 35mm lens.", "Waist-up medium shot, 50mm lens.", "Close-up of its face.")]
-    assert "are below the surface of the water, water surrounds the whole body of the carp" in ana
+    assert ana.startswith("Underwater photograph taken inside the pond, below the surface: the bright surface shimmers overhead and water surrounds the whole body of the carp. A red")
+    assert "Underwater scene taken inside the sea, below the surface: water" in k.ana_prompt("A blue whale. A dark sea at night.", ["The whale swims."], "Pixar animation look.")
     for metin in (ana, *sahneler):
         assert not re.search(r"\blimbs?\b|\bshoulders\b|\bchest\b|weight shifting", metin)
     assert "the tail is outside the frame" in sahneler[1] and "seen exactly from the side" in k.ikinci_prompt("the koi, a red koi.", "")

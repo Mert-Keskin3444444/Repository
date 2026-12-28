@@ -995,20 +995,26 @@ def _uzuvsuz(kahraman: str, turler: set[str] = _UZUVSUZ) -> bool:
     return _ad(kahraman) in turler and not re.search(r"\b(?:humanoid|anthropomorphic|half[- ]human|(?:arms?|hands?|legs?|feet))\b", (_cumleler(kahraman) or [""])[0], re.I)
 
 
-# "A clear garden pond" yazan ana karede sazan suyun üstünde, havada durdu; bu cümleyle suyun içinde yüzdü (28 Aralık). Gökte uçan balinaya, tekneli ya da
-# kıyılı dünyaya yazılmaz.
+# "A clear garden pond" yazan ana karede sazan suyun üstünde, havada durdu (28 Aralık). "Underwater view: ... water surrounds the whole body" dört tohumun
+# ikisinde yetmedi, gölgesi taşa düştü; bu cümle metnin başında durunca kamera gerçekten suyun altına indi. Gökte uçan balinaya, tekneli ya da kıyılı
+# dünyaya yazılmaz.
 YUZER_DURUS = "seen exactly from the side, its body level as if swimming"         # kameraya bakan sazan insan gibi dik çizildi
-SUDA = "Underwater view: the camera and the {0} are below the surface of the water, water surrounds the whole body of the {0}. "
+SUDA = "Underwater {tur} taken inside the {su}, below the surface: {isik}water surrounds the whole body of the {ad}."
 _SU_DUNYASI = re.compile(r"\b(?:underwater|undersea|water|sea|ocean|lagoon|pond|lake|river|stream|reef|seabed|sea ?floor|coral|kelp|seaweed)\b", re.I)
 _SU_DISI = re.compile(r"\b(?:sky|skies|clouds?|air|space|stars|galaxy|city|streets?|desert|forest|dunes?|boats?|ships?|deck|shore|beach|pier|dock|harbou?r|nets?|hook|market|kitchen|"
                       r"table|bowl|tank|aquarium|glass|ice|icebergs?|waterfall)\b", re.I)
 
 
-def _suda(kahraman: str) -> str:
+def _suda(kahraman: str, son: str = "") -> str:
     """Suda yaşayan kahramanın ana karesinde onu suyun içine koyan cümle; dünyası su değilse "". """
     dunya = " ".join(_cumleler(kahraman)[1:])
     su_alti = re.search(r"\b(?:underwater|undersea|seabed|sea ?floor|ocean floor|(?:beneath|below|under) the (?:surface|waves|water|sea|ocean))\b", dunya, re.I)
-    return SUDA.format(_ad(kahraman)) if _uzuvsuz(kahraman, _YUZER) and (su_alti or _SU_DUNYASI.search(dunya) and not _SU_DISI.search(dunya)) else ""
+    if not _uzuvsuz(kahraman, _YUZER) or not (su_alti or _SU_DUNYASI.search(dunya) and not _SU_DISI.search(dunya)):
+        return ""
+    su = re.search(r"\b(?:ocean|sea|lagoon|pond|lake|river|stream)\b", dunya, re.I)
+    karanlik = re.search(r"\b(?:deep|dark\w*|night|midnight|abyss|trench|black|dim|gloom\w*|murky|floor|seabed)\b", dunya, re.I)
+    return SUDA.format(tur="scene" if CIZIM.search(son) else "photograph", su=su[0].lower() if su else "water", ad=_ad(kahraman),
+                       isik="" if karanlik else "the bright surface shimmers overhead and ")
 
 
 def uzuvsuz_yaz(metin: str, kahraman: str) -> str:
@@ -1450,7 +1456,7 @@ def ana_prompt(bas: str, ozel: list[str], son: str, nesne: str = "", sira: str =
     yerde = (f"{_ad_obegi(nesne_tarifi)[:1].upper()}{_ad_obegi(nesne_tarifi)[1:]} lies on the ground beside the {_ad_obegi(bas).split(' ', 1)[-1]} and does not touch its body."
              if nesne and _yerde_durur(bas, nesne_tarifi) else "")
     return uzuvsuz_yaz(_makine(" ".join(x for x in (
-        minik_olcek(bas, son), beden, nesne, bas, yerde, _suda(bas).strip(), "Wide master shot of this single scene: the whole body of the character is visible, "
+        _suda(bas, son), minik_olcek(bas, son), beden, nesne, bas, yerde, "Wide master shot of this single scene: the whole body of the character is visible, "
         f"{'' if tasinan else 'the key object is clearly visible exactly once, '}and the location is recognizable behind it.", ANATOMI, son) if x), bas), bas)
 
 
