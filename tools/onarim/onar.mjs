@@ -164,10 +164,12 @@ const BASLIKLAR = { hata: (k) => `Bot kendi hatasını onardı: ${k.islev || "ek
 async function isle(k, tur, calis) {
   await sonuc(k.imza, "deneniyor", k.yeni ? { yeni: k.yeni } : {});
   const testler = (yeni) => testEt(DEPO, yeni);
-  const s = await calis({ dosyalar: dosyalariOku(`${DEPO}video/telegram`), sor: yapayZeka, testler });
+  let dolu = false; // günün yapay zekâ hakkı bittiyse iş yarına kalır
+  const sor = async (mesajlar, secenek) => { const y = await yapayZeka(mesajlar, { ...secenek, kendi: Boolean(k.yeni) }); dolu ||= Boolean(y.dolu); return y; };
+  const s = await calis({ dosyalar: dosyalariOku(`${DEPO}video/telegram`), sor, testler });
   console.log(`${tur}: ${s.durum}, ${s.denemeler.length + (s.durum === "onarildi")} deneme`);
   if (tur === "fikir") for (const x of [s.not, ...s.denemeler.map((d) => d.neden)]) console.log(`  ${x}`); // yalnız örnek kayıttan yazılır, özel bir şey taşımaz
-  if (s.durum === "ertele") return sonuc(k.imza, k.yeni ? "birakildi" : "yeni", { not: "Yapay zekâ yanıt vermedi, yeniden deneyeceğim." });
+  if (s.durum === "ertele") return sonuc(k.imza, k.yeni ? "birakildi" : "yeni", { not: "Yapay zekâ yanıt vermedi, yeniden deneyeceğim.", dolu });
   if (s.durum !== "onarildi") return sonuc(k.imza, "birakildi", { not: s.not });
   for (const [ad, kod] of Object.entries(s.yeni)) writeFileSync(`${DEPO}video/telegram/${ad}`, kod);
   for (const ad of s.silinen || []) rmSync(`${DEPO}video/telegram/${ad}`);
@@ -226,7 +228,7 @@ else {
     const gecmis = defter.filter((k) => k.ad === "istek" && k.kendi).map((k) => k.yer); // Mert'in istekleri karışmaz: fikir günlüğe yazılır
     // Günün ilk yarısında bir ekranını iyileştirir, ikinci yarısında kendine yeni bir özellik düşünür.
     const yeniOzellik = ortamda("FIKIR_TURU") ? ortamda("FIKIR_TURU") === "yeni" : new Date(simdi).getUTCHours() >= 12;
-    const fikir = await fikirBul({ dosyalar: dosyalariOku(`${DEPO}video/telegram`), sor: yapayZeka, gecmis, zevk, yeniOzellik });
+    const fikir = await fikirBul({ dosyalar: dosyalariOku(`${DEPO}video/telegram`), sor: (m, x) => yapayZeka(m, { ...x, kendi: true }), gecmis, zevk, yeniOzellik });
     console.log(`Fikrim: ${fikir || "yok"}`);
     if (fikir) await isle({ imza: fikirAdi, ad: "istek", yeni: { ad: "istek", yer: fikir } }, "fikir", (x) => istekYap({ ...x, istek: fikir, parca: true })); // kendi fikri bölünmez
   }
