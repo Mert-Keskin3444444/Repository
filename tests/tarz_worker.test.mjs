@@ -57,6 +57,10 @@ test("çizgi dünyasının tohumları tükenmez ve tam cümledir; dudak oynatan 
 test("çizilen dünyanın kare metninde gerçek çekimin dokusu kalmaz, kendi malzemesi kalır", () => {
   const [piksel, kece, film] = ["piksel", "kece", "sinematik"].map((k) => yabanciDoku(TARZLAR[k]));
   for (const x of ["The surface of the grey metal is covered in fine grit.", "shallow depth of field", "shot on a 35mm lens"]) assert.ok(piksel(x) && kece(x) && !film(x), x);
+  for (const t of Object.values(TARZLAR).filter((x) => x.malzeme)) {
+    for (const x of ["The boulder is covered with fine grit.", "The flat stone shows a rough texture.", "Small black scuffs mark the green metal."]) assert.ok(yabanciDoku(t)(x), `${t.ad}: ${x}`);
+    assert.ok(!yabanciDoku(t)(`The texture of the ${t.malzeme} catches the light.`), t.ad);
+  }
   assert.ok(!kece("The fibers of the felted vest catch the light.") && !piksel("It pushes the grey boulder toward the edge."));
   assert.ok(dokuMaddesi(TARZLAR.kece).includes("felted wool") && dokuMaddesi(TARZLAR.sinematik).includes("gözenek"));
 });
