@@ -410,6 +410,11 @@ def doku_acik() -> bool:
     return os.environ.get("MERT_DOKU", "1") != "0"
 
 
+def _yuz_hatasi(cikti: str) -> list[str]:
+    """doku_tazele'nin yüzleri portrelerinde tutamadığı iş için not: doku yine tazelenir, yüz videodaki gibi kalır."""
+    return [f"DİKKAT: {x[:160]}" for x in re.findall(r"^\[\S+\] (yüzler portre\w+ \w+ \(.+)", cikti, re.M)]
+
+
 def yeniden_ciz(kaynak: str, klasor: str, calistir, notlar, kesmeler=(), doku: bool = True) -> list[str]:
     """Kare çizen modele yeniden çizdirir: hareketten lekeye dönen el ve yüz (runpod/hizli_ciz.py), gerçek ten ve kumaş dokusu için her sahneden
     birkaç kare (runpod/doku_tazele.py). hd60'a verilecek seçenekler; çizilen yoksa boş. Planlar işlemcide aynı anda çıkar, model bir kez yüklenir."""
@@ -431,6 +436,7 @@ def yeniden_ciz(kaynak: str, klasor: str, calistir, notlar, kesmeler=(), doku: b
                               *(kare_kaydi if ad == "doku" else [])], 900, None)
         if rc:
             notlar.append(f"DİKKAT: {ne[ad]}: {cikti[-120:]}")
+        notlar.extend(_yuz_hatasi(cikti))
         return rc == 0 and bool(re.search(r"_KARE=[1-9]", cikti))
     with ThreadPoolExecutor(2) as havuz:
         acik = [ad for ad, x in isler.items() if x]
@@ -442,6 +448,7 @@ def yeniden_ciz(kaynak: str, klasor: str, calistir, notlar, kesmeler=(), doku: b
                           *(["--klasor", yerler["doku"]] if "doku" in var else [])], 3600, HF_ORTAM)
     if sureler := re.findall(r"^\[zaman\] (.+)", cikti, re.M):
         notlar.append("yeniden çizim adımı: " + ", ".join(sureler))
+    notlar.extend(_yuz_hatasi(cikti))
     secenek = {"hizli": "--hizli-yama", "doku": "--doku"}
     cizilen = {ad: re.search(rf"{ad.upper()}_CIZIM=([1-9]\d*),(\d+)", cikti) for ad in var} if rc == 0 else {}
     for ad in var:
@@ -492,6 +499,7 @@ def _buyutme_notlari(cikti: str, klasor: str, notlar) -> None:
     if m := re.search(r"\bDOKU=(-?\d+)(?:,(\d+))?", cikti):
         notlar.append("DİKKAT: doku tazeleme çalışmadı" if int(m[1]) < 0 else f"ten ve kumaş dokusu tazelendi: {m[1]} kare"
                       + (f" (tutmayan {m[2]} çizim kullanılmadı)" if int(m[2] or 0) else ""))
+    notlar.extend(_yuz_hatasi(cikti))
     if m := re.search(r"^KIMLIK=(\d+),(\d+)", cikti, re.M):
         notlar.append(f"yüz portresine döndürüldü: {m[1]} baş" + (f" (tutmayan {m[2]} başta videodaki yüz kaldı)" if int(m[2]) else ""))
     if m := re.search(r"^ATLANAN=(.+)", cikti, re.M):

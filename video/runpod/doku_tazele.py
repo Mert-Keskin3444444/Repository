@@ -681,15 +681,25 @@ def ciz(klasor: str, cihaz: str = "cuda", sure: float = SURE, boru=None) -> tupl
     if not plan["sahneler"]:
         return 0, 0
     basi = {int(i): x for i, x in plan.get("baslar", {}).items()}
-    portreler = [(Image.open(Path(klasor, f"p_{n}.png")).convert("RGB"), metin_kodu(k, cihaz, x)) for n, x in enumerate(_bas_metinleri(plan))]
+
+    def bassiz(e: Exception) -> dict:
+        """Baş çizimi düşerse doku onunla birlikte gitmez: kalan sahneler yüzlerine dokunulmadan çizilir."""
+        print(f"[!] yüzler portresine döndürülemedi ({type(e).__name__}: {e})"[:200].replace("\n", " "), flush=True)
+        torch.cuda.empty_cache()
+        return {}
+    try:
+        portreler = [(Image.open(Path(klasor, f"p_{n}.png")).convert("RGB"), metin_kodu(k, cihaz, x)) for n, x in enumerate(_bas_metinleri(plan))]
+    except Exception as e:
+        portreler, basi = [], bassiz(e)
     kod, harita = metin_kodu(k, cihaz, METIN), _Tasima(klasor)
     boru, bas, cizilen, atlanan, kafa = boru or k.cizici_yukle(cihaz), time.time(), 0, 0, 0
     for sahne in sorted(plan["sahneler"], key=len):           # süre yetmezse az çizimle düzelen sahneler bitmiş olsun
         if cizilen and (time.time() - bas) * (1 + len(sahne) / cizilen) > sure:
             atlanan += 1
             continue
-        onceki = None
-        for i in sahne:
+        onceki, sira = None, 0
+        while sira < len(sahne):
+            i, sira = sahne[sira], sira + 1
             with Image.open(os.path.join(klasor, f"g_{i}.png")) as g:
                 g = girdi = g.convert("RGB")
             if onceki is not None:
@@ -708,11 +718,18 @@ def ciz(klasor: str, cihaz: str = "cuda", sure: float = SURE, boru=None) -> tupl
             o.save(os.path.join(klasor, f"o_{i}.png"))
             onceki, cizilen = (i, _tensor(o, cihaz), None), cizilen + 1
             if i in basi:
-                o, maske = _bas_ciz(boru, cihaz, o, ham, basi[i], portreler)
-                o.save(os.path.join(klasor, f"b_{i}.png"))
-                maske = Image.fromarray((maske * 255).round().astype(np.uint8))
-                maske.save(os.path.join(klasor, f"m_{i}.png"))
-                onceki, kafa = (i, _tensor(o, cihaz), (_tensor(g, cihaz), _tensor(maske, cihaz).amax(1, keepdim=True))), kafa + len(basi[i])
+                try:
+                    o, maske = _bas_ciz(boru, cihaz, o, ham, basi[i], portreler)
+                    o.save(os.path.join(klasor, f"b_{i}.png"))
+                    maske = Image.fromarray((maske * 255).round().astype(np.uint8))
+                    maske.save(os.path.join(klasor, f"m_{i}.png"))
+                    onceki, kafa = (i, _tensor(o, cihaz), (_tensor(g, cihaz), _tensor(maske, cihaz).amax(1, keepdim=True))), kafa + len(basi[i])
+                except Exception as e:                        # önceki başlar bu sahnenin çizimlerine geçti: sahne başsız, baştan çizilir
+                    cizilen, kafa = cizilen - sira, kafa - sum(len(basi.get(x, ())) for x in sahne[:sira - 1])
+                    basi, onceki, sira = bassiz(e), None, 0
+                    for x in sahne:
+                        for ad in "bm":
+                            Path(klasor, f"{ad}_{x}.png").unlink(missing_ok=True)
     print(f"[zaman] doku çizimi: {cizilen} kare" + (f", {kafa} yüz" if kafa else "") + f" {time.time() - bas:.1f} sn" + (f", {atlanan} sahne süreye sığmadı" if atlanan else ""), flush=True)
     return cizilen, atlanan
 
@@ -743,7 +760,11 @@ class Doku:
         plan = json.loads(Path(klasor, "plan.json").read_text(encoding="utf-8"))
         self.klasor, self.buyut, self.harita, self.hazir, self.atilan, self.uclar = klasor, buyut, _Tasima(klasor), {}, 0, {}
         self.kapali: dict[int, list] = {}
-        self.baslar, self.bas_atilan = self._baslari_sec(plan)
+        try:
+            self.baslar, self.bas_atilan = self._baslari_sec(plan)
+        except Exception as e:                                # yüzler kıyaslanamazsa doku başsız çizimlerden gelir
+            print(f"[!] yüzler portresiyle kıyaslanamadı ({type(e).__name__}: {e})"[:200].replace("\n", " "), flush=True)
+            self.baslar, self.bas_atilan = {}, sum(Path(klasor, f"b_{i}.png").is_file() and len(x) for i, x in plan.get("baslar", {}).items())
         for sahne in plan["sahneler"]:
             if len(sahne) < 2 or not all(Path(klasor, f"o_{i}.png").is_file() for i in sahne):
                 continue

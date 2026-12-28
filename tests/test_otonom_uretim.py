@@ -327,6 +327,10 @@ def test_yeniden_cizim_duserse_video_onsuz_cikar(yeniden):
     assert yeniden(cikan="HIZLI_CIZIM=9,4\nDOKU_CIZIM=40,0")[1][0] == "en hızlı yerler: süreye sığmayan 4 bölüm çizilmedi"
     assert "DİKKAT: doku tazeleme çalışmadı" in yeniden(net="HAREKET_NET=240,0\nDOKU=-1")[1]
     assert "ten ve kumaş dokusu tazelendi: 600 kare (tutmayan 3 çizim kullanılmadı)" in yeniden(net="HAREKET_NET=240,0\nDOKU=600,3")[1]
+    # Yüzler portrelerine döndürülemezse doku yine konur, neden notlarda durur
+    _, notlar, k = yeniden(cikan="[!] yüzler portresine döndürülemedi (RuntimeError: x)\nDOKU_CIZIM=40,0")
+    assert "--doku" in k["hd60.py"] and "DİKKAT: yüzler portresine döndürülemedi (RuntimeError: x)" in notlar
+    assert "DİKKAT: yüzler portresiyle kıyaslanamadı (OSError: y)" in yeniden(net="[!] yüzler portresiyle kıyaslanamadı (OSError: y)\nDOKU=600")[1]
     # Podun günlüğüne girilmez: neden ve süre videonun notlarına yazılır
     _, notlar, _ = yeniden(cikan="[zaman] hızlı yer çizimi: 4 resim 9.0 sn\n[zaman] doku çizimi: 40 kare 70.0 sn\nHIZLI_CIZIM=1,0\nDOKU_CIZIM=40,0",
                            net="DOKU=-1\nATLANAN=Doku tazeleme atlandı: KeyError 'x'\nADIM_SN=hareket 9, büyütme 8, en çok 20 GB")

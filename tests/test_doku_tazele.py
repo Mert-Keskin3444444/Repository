@@ -386,6 +386,36 @@ def test_zaten_ayni_olan_yuzun_yalniz_teni_tazelenir_kapaliysa_dokunulmaz(kimlik
     assert _planla(tmp_path, video)[1]["baslar"] == {}
 
 
+@pytest.mark.parametrize("bozuk", ["ikinci çizim", "portre yok", "kıyas"])
+def test_bas_cizimi_dusse_de_doku_kalir(kimlikli, monkeypatch, capsys, bozuk):
+    """Sahte kartla baştan sona denemede görüldü (28 Aralık): baş çizimi düşünce ten ve kumaş dokusunun bütünü de gidiyordu."""
+    from PIL import Image
+    tmp_path, video = kimlikli
+    klasor, _ = _planla(tmp_path, video)
+    cizilen = []
+
+    def yari(boru, kod, n, *a):
+        cizilen.append(n)
+        if bozuk == "ikinci çizim" and len(cizilen) > 1:
+            raise RuntimeError("kart belleği\nyetmedi")
+        return Image.fromarray(np.full((n, n, 3), 200, np.uint8))
+    monkeypatch.setattr(d, "yaridan_ciz", yari)
+    if bozuk == "portre yok":
+        (klasor / "p_0.png").unlink()
+    assert d.ciz(str(klasor), "cpu", 1e6) == (3, 0)
+    if bozuk == "kıyas":
+        monkeypatch.setattr(sys.modules["otonom_kimlik"], "yuz_izi", lambda *a: 1 / 0)
+    else:                                       # yüz sahnenin ortasında değişmesin: ilk baş da bırakılır
+        assert not [*klasor.glob("b_*.png"), *klasor.glob("m_*.png")]
+    dk, y = _uygula(klasor, video)
+    assert dk.kare == 25 and dk.baslar == {} and dk.bas_atilan == (2 if bozuk == "kıyas" else 0)
+    assert np.abs(y[12, 115:145, 85:115].mean() - 40) < 12                    # yüz videodaki gibi
+    cikti = capsys.readouterr().out
+    assert ("[zaman] doku çizimi: 3 kare, 2 yüz" if bozuk == "kıyas" else "[zaman] doku çizimi: 3 kare ") in cikti
+    satir = [x for x in cikti.splitlines() if x.startswith("[!] yüzler portre")]
+    assert len(satir) == 1 and ("kıyaslanamadı (ZeroDivisionError" if bozuk == "kıyas" else "döndürülemedi (") in satir[0]
+
+
 def test_yuz_kiyasi_dusse_de_doku_tazelenir(kimlikli, monkeypatch, capsys):
     """Yüz kıyaslayıcı inmezse kimlik adımı atlanır, sahnenin çizimleri yine planlanır."""
     tmp_path, video = kimlikli
