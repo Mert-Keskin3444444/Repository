@@ -11,7 +11,7 @@ from __future__ import annotations
 import os
 import re
 
-from otonom_kareler import (AYRINTI, BASKA_YER, IKINCI, NESNE, _ad, _dunya, _gecer, _kadraj_no, bakilan_ikinci, ikinci_ayir, nesne_ayir, tek_olcek, yalniz_ikinci,
+from otonom_kareler import (AYRINTI, BASKA_YER, IKINCI, NESNE, _ad, _dunya, _gecer, _kadraj_no, bakilan_ikinci, cikani_yaz, ikinci_ayir, nesne_ayir, tek_olcek, yalniz_ikinci,
                             yana_donuk_yer, yerlere_ayir)
 
 NEGATIF = "慢动作，慢镜头，升格镜头，动作迟缓，slow motion"
@@ -301,6 +301,8 @@ def hareket_metni(sahneler: list[str], kare: bool = True, tam_yer: bool = False,
             tarif = tarif.replace(kahraman, yuzsuz(kahraman), 1)
         if s in donuk:
             tarif = yana_donuk_yer(tarif)
+        if not ayrinti:                             # ilk karede başı açık olanın tarifi klipte de şapkasız: "wearing a straw hat" şapkayı başına geri koymasın
+            tarif, _, ikinci = cikani_yaz(tarif, o, ikinci)
         if yalniz_ikinci(tarif, o, ikinci):         # ilk kare de yalnız ikinci kişiyi gösterir: kahramanın tarifi yüzünü kahramana çevirirdi
             tarif, ikinci = " ".join([ikinci[:1].upper() + ikinci[1:], *_dunya(_cumleler(tarif))]), ""
         sonuc[s] = " ".join(x for x in (eylem, _tempo(eylem), stil, _gorunum(tarif, ikinci, yer, ayrinti, tam_yer,

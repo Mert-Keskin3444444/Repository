@@ -1932,6 +1932,20 @@ def test_tek_orgu_iki_orgu_cizilmez(metin, yeni):
         assert any("braid" in str(x[1]) for x in ana_sorulari(f"{yeni} A yard."))
 
 
+@pytest.mark.parametrize("metin, yeni", [
+    ("A teenage girl with a long black ponytail, a yellow raincoat and blue jeans.", "A teenage girl with long black hair pulled back into a high ponytail, a yellow raincoat and blue jeans."),
+    ("A woman with red hair tied back in a tight ponytail, tall.", "A woman with red hair pulled back into a tight high ponytail, tall."),
+    ("A woman with blond hair in a low ponytail.", "A woman with blond hair pulled back into a low ponytail."), ("An old sailor with a thin grey ponytail.", "An old sailor with grey hair pulled back into a thin ponytail."),
+    ("A girl with two blond ponytails.", None), ("Her ponytail swings behind her.", None), ("A man with long black hair pulled back into a ponytail.", None)])
+def test_at_kuyrugu_iki_tutam_cizilmez(metin, yeni):
+    """"With a long black ponytail" saçı iki yandan sarkan iki tutama böldü; "pulled back into a high ponytail" tek at kuyruğu verdi."""
+    from otonom_denetci import ana_sorulari
+
+    assert k.tek_orgu(metin) == (yeni or metin) and k.tek_orgu(k.tek_orgu(metin)) == (yeni or metin)
+    if yeni:
+        assert any("two ponytails" in str(x[1]) for x in ana_sorulari(f"{yeni} A yard."))
+
+
 @pytest.mark.parametrize("olay, yan", [
     ("She runs down the hallway away from the staircase. Full-body tracking shot.", "sol"), ("She runs toward the staircase. Full-body tracking shot.", "sag"),
     ("She backs away from the old clock. Full-body shot.", "sag"), ("She kneels in front of the grandfather clock. Waist-up medium shot.", "sag"),
@@ -1980,6 +1994,60 @@ def test_otuzlu_kirkli_yas_sayiyla_cizdirilir(metin, yeni):
 def test_tabelada_harf_yerine_resim(metin, yeni):
     """Kuryenin sokağında eczane tabelasında "PAIHIKEN", taksicininkinde her tabelada anlamsız harfler vardı; boyalı tabelada, levhada, afişte de çıktı."""
     assert k.tabela_resmi(metin) == (yeni or metin) and k.tabela_resmi(k.tabela_resmi(metin)) == (yeni or metin)
+
+
+@pytest.mark.parametrize("metin, yeni", [
+    ("a newborn brown foal with a white star on its forehead and long thin legs", "a newborn brown foal with a small irregular patch of white hair on its forehead and long thin legs"),
+    ("a black mare with one small white star between her eyes.", "a black mare with one small irregular patch of white hair between her eyes."),
+    ("A pirate with a white star on his hat.", ""), ("A clown with a white star on his face.", ""), ("A foal looks up at the white star in the sky.", ""),
+    ("a unicorn horse with a glowing star on its forehead", ""), ("a horse with a star-shaped scar on its forehead", ""), ("A horse rider with a white star on his face.", "")])
+def test_atin_akitmasi_yildiz_cizilmez(metin, yeni):
+    """Taya beş köşeli yıldız çizildi; atın akıtması alnındaki beyaz kıldır."""
+    assert k.tabela_resmi(metin) == (yeni or metin)
+
+
+CIFTCI = "An old farmer in his seventies, with a bushy white mustache, wearing a straw hat, a blue checkered shirt, a navy wool coat and muddy boots."
+
+
+@pytest.mark.parametrize("olay, cikan", [
+    ("He throws his straw hat into the air.", ["hat"]), ("He takes his hat off.", ["hat"]), ("He holds his hat against his chest.", ["hat"]), ("The wind tears his hat from his head.", ["hat"]),
+    ("He puts his straw hat on the boy's head.", ["hat"]), ("His hat flies off.", ["hat"]), ("He takes off his coat and wraps it around the boy.", ["coat"]), ("He drapes his coat over her shoulders.", ["coat"]),
+    ("He hands the boy his coat.", ["coat"]), ("He holds his hat to his head in the wind.", []), ("He puts his hat on his head.", []), ("He pulls his coat over his shoulders.", []),
+    ("His hat falls over his eyes.", []), ("His coat trails behind him.", []), ("He lifts his hat.", []), ("He throws the hat back on his head.", []), ("He looks at the hat on the table.", []), ("He holds his hat in the strong wind.", []),
+    ("He grips his hat against the wind and runs.", []), ("He holds his hat in place with one hand.", []), ("He twists his hat between his fingers.", ["hat"]), ("He holds his hat in both hands.", ["hat"])])
+def test_ustunden_cikan_giysi_taninir(olay, cikan):
+    assert k.cikardigi(CIFTCI, "", olay) == cikan and k.cikardigi(CIFTCI, "the boy, a boy of seven in a hat and a coat.", olay) == []
+
+
+@pytest.mark.parametrize("tarif, ad, kalan", [
+    (CIFTCI, "hat", CIFTCI.replace("a straw hat, ", "")), (CIFTCI, "coat", CIFTCI.replace(", a navy wool coat", "")), ("A man in a grey flat cap and a brown wool vest.", "cap", "A man in a brown wool vest."),
+    ("A man wearing a red cap.", "cap", "A man."), ("He wears a navy wool coat, a red knitted cap and gold glasses.", "cap", "He wears a navy wool coat and gold glasses."),
+    ("a tall man with a grey moustache, grey trousers and a flat dark green cap.", "cap", "a tall man with a grey moustache, grey trousers."), ("A man in a coat.", "cap", "A man in a coat.")])
+def test_giysisiz_yalniz_o_parcayi_cikarir(tarif, ad, kalan):
+    assert k.giysisiz(tarif, ad) == kalan
+
+
+def test_sapkasini_atanin_basi_acik_cizilir():
+    """Çiftçi şapkasını havaya atarken başında ikinci bir şapka kaldı."""
+    bas = f"{CIFTCI} A small mountain farm at sunrise."
+    atar = k.sahne_promptu(bas, "He throws his straw hat into the air. Mist swirls. Full-body shot, 35mm lens.", "Film look.")
+    assert "into the air. The head of the farmer is bare. Mist swirls." in atar and "wearing a blue checkered shirt" in atar and "a small mountain farm" in atar.lower()
+    yurur = k.sahne_promptu(bas, "He walks to the well. Full-body shot, 35mm lens.", "Film look.")
+    assert "wearing a straw hat" in yurur and "is bare" not in yurur
+    ikili = k.sahne_promptu(bas, "The boy waves his cap. Full-body shot, 35mm lens.", "Film look.", ikinci="the boy, a boy of seven with a red cap and a grey sweater.")
+    assert "The head of the boy is bare." in ikili and "red cap" not in ikili and "a straw hat" in ikili
+    veren = k.sahne_promptu(bas, "He puts his straw hat on the boy's head. Full-body shot, 35mm lens.", "Film look.", ikinci="the boy, a boy of seven with a grey sweater and brown trousers.")
+    assert "The head of the farmer is bare." in veren and "own clothes" not in veren
+
+
+def test_sapkasini_atanin_klip_metninde_sapkasi_giyili_yazmaz():
+    """İlk karede başı açık olan çiftçinin klip metni "wearing a straw hat" derse şapka başına geri konur."""
+    from otonom_hareket import hareket_metni
+
+    yer = "A small mountain farm at sunrise. The red barn stands on the left, the stone well lies on the right."
+    sahneler = [f"{CIFTCI} {yer} {o} Full-body shot, 35mm lens. Film look." for o in ("He walks to the well.", "He throws his straw hat into the air.")]
+    yurur, atar = hareket_metni(sahneler).values()
+    assert "wearing a straw hat" in yurur and "wearing a straw hat" not in atar and "blue checkered shirt" in atar and "throws his straw hat" in atar
 
 
 def test_tabela_resmi_cizilen_metinde(tmp_path, monkeypatch):
