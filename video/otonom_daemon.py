@@ -26,6 +26,7 @@ import urllib.request
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import arsiv_gonder  # noqa: E402
 import otonom_inceleme  # noqa: E402
+import otonom_sesim  # noqa: E402
 import paylasim_gonder  # noqa: E402
 from otonom_yayin import is_metinleri, youtube_yayinla  # noqa: E402
 
@@ -463,12 +464,17 @@ def process_job(job: dict, yt_mode: str) -> None:
 
     secim = job.get("secim") or {}          # etkileşimli dizi de dizidir: bölümleri aynı kahraman görselinden çizilir
     dizi = {"id": f"secim_{secim['seri']}", "bolum": secim.get("bolum")} if secim.get("seri") else None
-    sonuc = uret_video(jid, metin["prompt"], metin["seslendirme"], sure, res, tts, is_vertical,
-                       f"{konu} {metin['baslik']}", py_bin, _run_step, asama,
-                       anlatici=str(job.get("anlatici") or ""), tarz=str(job.get("tarz") or ""),
-                       altyazi=str(job.get("altyazi") or "oto"), kapak=metin["kapak"], dizi=job.get("dizi") or dizi,
-                       ara_cekimler=job.get("ara_cekimler"), kurgu=str(job.get("kurgu") or ""), konusanlar=job.get("konusanlar"), imza=job.get("imza"),
-                       anlatici_cins=str(job.get("anlatici_cins") or ""))
+    kendi_ses, ses_uyarisi = otonom_sesim.kayit_al(job.get("anlatici_kayit"))
+    try:
+        sonuc = uret_video(jid, metin["prompt"], metin["seslendirme"], sure, res, tts, is_vertical,
+                           f"{konu} {metin['baslik']}", py_bin, _run_step, asama,
+                           anlatici=str(job.get("anlatici") or ""), tarz=str(job.get("tarz") or ""),
+                           altyazi=str(job.get("altyazi") or "oto"), kapak=metin["kapak"], dizi=job.get("dizi") or dizi,
+                           ara_cekimler=job.get("ara_cekimler"), kurgu=str(job.get("kurgu") or ""), konusanlar=job.get("konusanlar"), imza=job.get("imza"),
+                           anlatici_cins=str(job.get("anlatici_cins") or ""), anlatici_kayit=kendi_ses)
+    finally:
+        otonom_sesim.sil(kendi_ses)
+    sonuc["notlar"] += [ses_uyarisi] if ses_uyarisi else []
     if _yayinla_ve_bitir(job, metin, yt_mode, sonuc["yol"], is_vertical, sonuc["ses_ok"], t0, sonuc["notlar"], asama):
         arsiv_gonder.sesleri_sakla(sonuc["yol"], sonuc["parcalar"])
         _cleanup_intermediate_chunks(sonuc["parcalar"])

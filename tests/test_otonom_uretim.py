@@ -409,6 +409,13 @@ def test_anlaticinin_cinsi_hikayeyi_kim_anlatiyorsa_ondan(tmp_path, monkeypatch)
     assert oa.cins_bul(ben, film, "korku") == "kadin" and oa.cins_bul(uc, film, "korku") == "erkek"
     assert oa.cins_bul(ben, film.replace("woman", "man").replace("She", "He"), "masal") == "erkek"
     assert oa.cins_bul(ben, "A silver robot. It walks. ||| A silver robot. It stops.", "masal") == "kadin"       # cinsi yazmıyor: tonun kendi sesi
+    for kim, giyer, sonuc in (("A 70-year-old fisherman with a grey beard.", "Wearing a navy raincoat.", "erkek"), ("A weathered fisherman, 60.", "He wears a cap.", "erkek"),
+                              ("A knight in dented silver armor.", "The visor hides everything.", "erkek"), ("Elif, a 34-year-old baker.", "A white apron.", "kadin"),
+                              ("A queen with a silver crown.", "A long red dress.", "kadin"), ("A king's daughter.", "A blue dress.", "kadin")):
+        zamir = "She" if sonuc == "kadin" else "He"
+        p = " ||| ".join(f"{kim} {giyer} {x} Real live-action film frame shot on 35mm." for x in (f"A dark hall. {zamir} locks the door.", f"A dark hall. {zamir} looks up.", f"A dark hall. {zamir} runs."))
+        assert {oa.cins_bul(ben, p, ton) for ton in oa.RUHLAR} == {sonuc}, kim
+        assert oa.cins_bul(uc, p, "korku") == "erkek" and oa.cins_bul(uc, p, "huzun") == "kadin"          # üçüncü ağızda ton
     assert oa.cins_bul(uc, film, "korku", "kadin") == "kadin" and oa.cins_bul(ben, film, "korku", "erkek") == "erkek"       # elle seçim önde
     assert oa.cins_bul([], film, "huzun") == "kadin" and oa.cins_bul(uc, "", "korku", "bilinmeyen") == "erkek"
 
@@ -465,9 +472,13 @@ def test_kendi_sesiyle_anlatim_bozuk_kayitta_hazir_anlaticiya_doner(tmp_path, mo
         Path(cmd[5]).write_text(json.dumps({"sureler": [2.0], "uyarilar": []}))
         return 0, ""
 
+    klasor = tmp_path / "video"                                                             # podda kalıcı diskte durur
+    klasor.mkdir()
+
     def okut(kendi):
-        return oa.seslendirme_hazirla(["Kapı açıldı."], "korku", "voxcpm2", str(tmp_path), calistir, 1, kendi=kendi)[1]
+        return oa.seslendirme_hazirla(["Kapı açıldı."], "korku", "voxcpm2", str(klasor), calistir, 1, kendi=kendi)[1]
     assert "anlatıcı kendi sesin" in okut((str(kayit), "Kısa söz " + soz))[0] and isler[-1]["kayit"] == yol and isler[-1]["kayit_sozu"].startswith("Kısa söz")
+    assert not (klasor / "kendi_sesi.wav").exists()                                         # düşen işten ses kalmasın
     for bozuk in ((str(sessiz), soz), (str(bos), soz), (str(tmp_path / "yok.ogg"), soz), (str(kayit), ""), (str(kayit), "Kısa."), ("tek",)):
         notlar = okut(bozuk)
         assert "kendi sesin kullanılamadı" in notlar[0] and "korku (erkek)" in notlar[1], bozuk
@@ -552,6 +563,37 @@ def test_tek_nefes_anlatim_cumle_sinirindan_bolunur():
     p = t.satirlara_bol(_soz(sr, *HIKAYE), sr, CUMLELER)
     assert np.allclose(np.cumsum([len(x) / sr for x in p]), [3.55, 6.1, 8.55], atol=0.03)
     assert t.satirlara_bol(_soz(sr, (.4, 0), (6, 1), (.3, 0)), sr, CUMLELER) is None      # hiç durak yok
+
+
+def test_kalin_sesin_pesi_kisilir_acik_sese_dokunulmaz():
+    """Gücü 300 Hz'in altında toplanan anlatıcı telefonda boğuk ve müziğin gerisinde kalıyordu."""
+    import otonom_tts as t
+    sr = 24000
+
+    def ses(sn, tiz):
+        z = np.arange(int(sn * sr)) / sr
+        return (.3 * np.sin(2 * np.pi * 120 * z) + tiz * np.sin(2 * np.pi * 1000 * z)).astype(np.float32)
+
+    def guc(x, f):
+        return np.abs(np.fft.rfft(x))[int(round(f * len(x) / sr))] * 2 / len(x)
+    kalin = [ses(2, .1), ses(3, .1)]
+    acilan = t.pesi_kis(kalin, sr)
+    assert [len(x) for x in acilan] == [len(x) for x in kalin] and all(x.dtype == np.float32 for x in acilan)
+    for x in acilan:                                        # söz aynen kalır, pes bütün satırlarda aynı ölçüde iner
+        assert guc(x, 1000) == pytest.approx(.1, rel=.01) and guc(x, 120) == pytest.approx(.3 * 10 ** (-6.5 / 20), rel=.02)
+    en_kalin = t.pesi_kis([ses(2, .01)], sr)[0]
+    assert guc(en_kalin, 120) == pytest.approx(.3 * 10 ** (t.PES_EN_COK_DB / 20), rel=.02)      # ses incelmesin diye sınırı var
+    acik = [ses(2, .3)]
+    assert t.pesi_kis(acik, sr) is acik
+
+
+def test_butun_anlaticilar_telefonda_da_duyulur():
+    import otonom_tts as t
+    for yol in sorted((oa.KOK / "anlaticilar").glob("*.wav")):
+        x = oa._wav_oku(str(yol))
+        guc = np.abs(np.fft.rfft(t.pesi_kis([x], oa.SR)[0])) ** 2
+        ust = guc[np.fft.rfftfreq(len(x), 1 / oa.SR) >= 300].sum() / guc.sum()
+        assert 10 * np.log10(ust) >= t.ACIK_DB - .1, yol.name
 
 
 def test_sifirdan_baslayan_ilk_hece_yeniden_okutulur():
