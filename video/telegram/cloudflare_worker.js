@@ -44,6 +44,8 @@ import { baslikKomutu } from "./baslik.js";
 import { rehberKomutu } from "./rehber.js";
 import { vitrinKomutu, vitrinYaniti } from "./vitrin.js";
 import { devirKomutu, diskZamanlayici } from "./devir.js";
+import { planHaberi, planKomutu, planYaniti } from "./plan.js";
+import { bulKomutu, bulYaniti, neredeYaniti } from "./bul.js";
 import { listeKomutu, listeleriTamamla } from "./oynatma.js";
 import { cfSor, groqSor } from "./model.js";
 import { izle, yarimKomutu, yarimZamanlayici } from "./yarim.js";
@@ -201,7 +203,7 @@ async function isBitti(env, id) {
 }
 
 // Para harcatan, iş ekleyen veya YouTube'a yazan düğmeler: iş sürerken aynı düğmeye ikinci dokunuş yok sayılır (çift iş, çift pod, çift yorum olmasın).
-const TEK_SEFERLIK = /^\+?\/(?:yayinla|yorum gonder|yorum hepsi|ceviri|uret_sec|uret_rastgele|uret_tarz karisik|uret_yenile|yukle_tekrar|asistan_yap|trend|film_kur|secim|secim_yaz|secim_devam|devam|dizi_yeni|dizi_bolum|dizi_yaz|takvim diz|fikir uret|foto yap|tanitim yap|basliklar yaz|vitrin (?:oner|yaz|geri)|gunler fikir)\b/;
+const TEK_SEFERLIK = /^\+?\/(?:yayinla|yorum gonder|yorum hepsi|ceviri|uret_sec|uret_rastgele|uret_tarz karisik|uret_yenile|yukle_tekrar|asistan_yap|trend|film_kur|secim|secim_yaz|secim_devam|devam|dizi_yeni|dizi_bolum|dizi_yaz|takvim diz|fikir uret|foto yap|tanitim yap|basliklar yaz|vitrin (?:oner|yaz|geri)|gunler fikir|yorum konular|plan (?:kur|onay|baska))\b/;
 const POD_ACAN = /^\+?\/(?:uret_baslat|ac|olustur_pod|otofabrika ac)\b/;
 const suren = new Set();
 async function tekSefer(env, anahtar, calis) {
@@ -436,7 +438,7 @@ async function konuHatirla(env, { gecmis, dizin }, yeniler) {
 }
 
 // Daha önce gösterilmiş konulara benzemeyen `adet` fikir döndürür; AI eksik verirse tohumlarla tamamlar.
-async function fikirUret(env, tarzKey, adet, sure) {
+async function fikirUret(env, tarzKey, adet, sure, ders = "") {
   const hafiza = await konuHafizasi(env);
   const { gecmis, dizin } = hafiza;
   const ayar = await sihirbazAyar(env);
@@ -452,6 +454,7 @@ async function fikirUret(env, tarzKey, adet, sure) {
       tarzlar.map((t, i) => `${i + 1}. ${TARZLAR[t].ad}: ${TARZLAR[t].yon}. ${tarif.cekirdek && t !== "doga" && i % 2 ? `Çekirdeği şu gerçek yöntem olsun, kahramanı ve yeri sen bul: ${hamleler[i % hamleler.length]}` : `Olay iskeleti: ${kaliplar[i % kaliplar.length]}. İlham (aynen kullanma): ${tarzTohumu(t)}`}`).join("\n") +
       `\n\nHer konu: 12-28 kelimelik tek cümle; belirli bir kahraman, belirli bir mekân, kahramanın ulaşmak istediği somut bir AMAÇ, önüne çıkan gözle görülür bir ENGEL veya zamana karşı yarış ve sonunu merak ettiren bir dönüm noktası içersin. ${sure} saniyede tamamen görüntüyle anlatılabilsin. ` +
       "Gerçek kişi, marka, telifli karakter ve ekranda okunması gereken yazı olmasın. Konular birbirine benzemesin. " + tarif.olcu + tarif.fark + "\n" +
+      ders +
       `Şu eski konulara da benzemesin:\n${gecmis.slice(-25).join("\n") || "-"}\n\nJSON: {"fikirler":["...", ...]}`,
     { maxTokens: 1500, temperature: 1, butce: 11000, modeller: KONU_MODELLER, gecerli: (x) => (Array.isArray(x?.fikirler) && x.fikirler.length ? x.fikirler : null) }
   );
@@ -523,7 +526,7 @@ const DOGA_SORUSU = "bu canlı bunu doğada gerçekten yapar mı (avcı avını 
 // her adaya aynı sorular tek tek sorulur, seçimi kod yapar. Sağlam cümle aynen kalır: düzeltirken "sandalyesini yakarak" yerine "son
 // çaresine başvuruyor" yazdı, konunun izleten ayrıntısı gitti.
 const kokler = (x) => new Set((tekSatir(x).toLocaleLowerCase("tr").match(/\p{L}{4,}/gu) || []).map((k) => k.slice(0, 5)));
-async function konuJurisi(env, adaylar, butce, iz, sorgu) {
+async function konuJurisi(env, adaylar, butce, iz, sorgu, hepsi = false) {
   const evet = (x) => /^(?:evet|true)/i.test(tekSatir(x)); // JSON'a true yazan model bütün adayları eletmesin
   const x = await groqJson(
     env,
@@ -545,7 +548,7 @@ async function konuJurisi(env, adaylar, butce, iz, sorgu) {
   if (!x) return null;
   const asil = adaylar.map((a) => kokler(a.fikir));
   // Adaylar puan sırasıyla gelir: eşitlikte öndeki kalır.
-  const [en] = x
+  const gecen = x
     .map((a, i) => {
       // Numarayı karıştırabiliyor ("3" deyip dördüncüyü düzeltti): düzelttiği cümle en çok hangi adaya benziyorsa odur.
       const yeni = kokler(a?.fikir);
@@ -557,7 +560,22 @@ async function konuJurisi(env, adaylar, butce, iz, sorgu) {
     })
     .filter((a) => a.fikir && evet(a.yarar) && evet(a.acik) && !/^(?:hayır|false)/i.test(tekSatir(a.beden)))
     .sort((a, b) => b.puan - a.puan || a.secim - b.secim);
-  return en || { secim: 0 };
+  return hepsi ? gecen : gecen[0] || { secim: 0 };
+}
+/** Haftalık planın (plan.js) yeni konuları: editörden geçmiş, birbirine ve eskilere benzemeyen en çok `adet` cümle. */
+async function planKonulari(env, adet) {
+  const [ayar, ders] = await Promise.all([sihirbazAyar(env), kvGet(env, "kanal_dersi", null, "json")]);
+  const secilen = [];
+  for (let tur = 0; tur < 2 && secilen.length < adet; tur++) {
+    const adaylar = (await fikirUret(env, "", 8, ayar.sure, ders?.metin)).filter((a) => !OKUNAN_KONU.test(a.fikir.toLocaleLowerCase("tr")));
+    const oylar = adaylar.length ? await konuJurisi(env, adaylar, SABIR_MS, [], konuTarifi(ayar).sorgu, true) : [];
+    // Editör susarsa adaylar sırasıyla alınır: planı zaten Mert okuyup onaylar.
+    for (const { fikir } of oylar || adaylar) {
+      const f = tekSatir(fikir).slice(0, 300);
+      if (konuYeni(secilen.reduce((d, x) => (dizineEkle(d, x), d), bosDizin()), f)) secilen.push(f);
+    }
+  }
+  return secilen.slice(0, adet);
 }
 
 async function kararVer(env, butce, yayin, iz = []) {
@@ -3267,7 +3285,7 @@ const panelOrtami = (env, chatId, messageId = null) => ({
   env,
   chatId,
   messageId,
-  a: { konuTarifi, KONU_MODELLER, tgCall, tgRender, groqJson, tekSatir, baslikKusuru, baslikHarfi, hayvanMi, konuHafizasi, konuYeni, konuHatirla, ilham, kvGet, runpodHesap, podListesi, kuyrukOku, yayinModu, ytAccessToken, ytOturum, ytGizlilik, uretimPaketi, sahneDegistir, kusurYuku, ajansKarari, konuyuYaz, kahramanaYaz, isEkle, sihirbazAyar, TARZLAR, isKur, yazaraVer, yazarDurumu, SENARYO_YAZAN, CEVIRI_ISI, fabrikaBaslat, planSuresi, runCommand, dugmeCalistir, webSearch, ytSearch, konuKaydet, uretimPodlari, uretimPoduAc, OTOFABRIKA_MIN_BAKIYE, GITHUB_REPO },
+  a: { konuTarifi, KONU_MODELLER, tgCall, tgRender, groqJson, tekSatir, baslikKusuru, baslikHarfi, hayvanMi, konuHafizasi, konuYeni, konuHatirla, ilham, kvGet, runpodHesap, podListesi, kuyrukOku, yayinModu, ytAccessToken, ytOturum, ytGizlilik, uretimPaketi, sahneDegistir, kusurYuku, ajansKarari, konuyuYaz, planKonulari, kahramanaYaz, isEkle, sihirbazAyar, TARZLAR, isKur, yazaraVer, yazarDurumu, SENARYO_YAZAN, CEVIRI_ISI, fabrikaBaslat, planSuresi, runCommand, dugmeCalistir, webSearch, ytSearch, konuKaydet, uretimPodlari, uretimPoduAc, OTOFABRIKA_MIN_BAKIYE, GITHUB_REPO },
 });
 
 async function runCommand(cmdText, env, chatId, messageId) {
@@ -3304,6 +3322,8 @@ async function runCommand(cmdText, env, chatId, messageId) {
   if (await fotoKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await tanitimKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await vitrinKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
+  if (await planKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
+  if (await bulKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await yorumKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await ceviriKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await listeKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
@@ -4820,6 +4840,9 @@ async function guncellemeIsle(hamEnv, update) {
     if (await ozellikYaniti(panelOrtami(env, chatId), istem, metin)) return;
     if (await yanlisYaniti(panelOrtami(env, chatId), msg, metin, guncellemeIsle)) return;
     if (await vitrinYaniti(panelOrtami(env, chatId), istem, metin)) return;
+    if (await planYaniti(panelOrtami(env, chatId), istem, metin)) return;
+    if (await bulYaniti(panelOrtami(env, chatId), istem, metin)) return;
+    if (!istem && (await neredeYaniti(panelOrtami(env, chatId), metin))) return;
     const tanitim = await tanitimYaniti(panelOrtami(env, chatId), istem, metin);
     if (tanitim === true) return;
     if (tanitim) return yazdir(tanitim);
@@ -4874,7 +4897,7 @@ async function guncellemeIsle(hamEnv, update) {
 // Worker, Telegram'a yanıt verdikten sonra en çok 30 saniye yaşar. Senaryo o süreye sığmak zorunda kalınca 120b'nin dakikalık hakkı doluyor,
 // metni en zayıf model yazıyordu ("rüzgâr zamanı çalan bir sır saklıyor", 3fx2t8g5). Yazarın alarmı 15 dakika çalışabilir: aynı senaryo
 // hazırlıktaki gibi iki kez yazılır, sağlamı seçilir, son okumadan geçer.
-const SENARYO_YAZAN = /^\/(?:uret|uret_sec|uret_rastgele|uret_yenile|asistan_yap|konusma|secim|secim_yaz|secim_devam|devam|dizi_yeni|dizi_bolum|dizi_yaz|onizle|fikir uret|foto yap|tanitim yap)(?=[@\s]|$)/i;
+const SENARYO_YAZAN = /^\/(?:uret|uret_sec|uret_rastgele|uret_yenile|asistan_yap|konusma|secim|secim_yaz|secim_devam|devam|dizi_yeni|dizi_bolum|dizi_yaz|onizle|fikir uret|foto yap|tanitim yap|yorum konular|plan (?:kur|baska))(?=[@\s]|$)/i;
 // Aynı işi yazdıran düğme birden çok mesajda durur (kart, bildirim, liste): hepsinin yazarı tektir, aynı bölüm iki kez yazılmasın.
 const TEK_YAZAR = /^\/(?:uret_yenile|devam|secim_devam|dizi_bolum|onizle|fikir uret|foto yap|tanitim yap) \S+/;
 // Dolu geçmişin yedeği 13-19 ms işlemci ister, geri yükleme bunu iki kez yapar; botun hakkı 10 ms, yazarınki 30 saniye.
@@ -4958,6 +4981,7 @@ export class SenaryoYazari {
         else if (is.update.yorum) await yorumHaberi(o);
         else if (is.update.ceviri) await siradakiniCevir(o);
         else if (is.update.liste) await listeleriTamamla(o);
+        else if (is.update.plan) await planHaberi(o);
         else if (is.update.ozelGun) await gunHaberi(o, is.update.ozelGun);
         else if (is.update.ozellik) await ozellikZamani(o, (h) => hataYaz(env, h));
         else if (is.update.asistan) await asistanYaz(o, is.update.asistan);

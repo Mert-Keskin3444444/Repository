@@ -16,6 +16,8 @@ import { izlenmeSatiri } from "./koc.js";
 import { takvimBosaldi } from "./takvim.js";
 import { hedefZamanlayici } from "./hedef.js";
 import { gunZamanlayici } from "./gunler.js";
+import { planZamanlayici } from "./plan.js";
+import { kaliteSatiri } from "./inceleme.js";
 import { karneZamanlayici } from "./karne.js";
 import { otopilotZamanlayici, podSaati } from "./otopilot.js";
 import { yedekZamanlayici } from "./yedek.js";
@@ -26,7 +28,7 @@ import { yayinKontrolZamanlayici } from "./yayin_kontrol.js";
 import { GROQ, modelDurumu } from "./model.js";
 import { bostaSn, sureAdi } from "./kapanma.js";
 
-const SURUM = "11"; // komut listesi veya alt klavye değişince artır: Telegram'a yeniden kaydedilir
+const SURUM = "12"; // komut listesi veya alt klavye değişince artır: Telegram'a yeniden kaydedilir
 export const A40_SAAT = 0.59;
 const GECMIS_SINIRI = 200;
 const YEDEK_SURESI = 30 * 86400;
@@ -44,6 +46,7 @@ const KOMUTLAR = [
   ["bakiye", "💰 Bakiye ve podlar"],
   ["kapanma", "⏱ Pod kapanma süresi"],
   ["ayarlar", "⚙️ Ayarlar"],
+  ["bul", "🔎 Ekran, video ya da fikir ara"],
   ["rehber", "🧭 Ne kurulu, sırada ne var"],
   ["yardim", "📖 Bütün komutlar"],
 ];
@@ -546,7 +549,7 @@ async function gecmisEkrani(o, sayfa = 0) {
 }
 
 async function kayitKarti(o, id) {
-  const [g, yedek, tekrar, adaylar] = await Promise.all([gecmisOku(o), oku(o, `is_yedek:${id}`), oku(o, `yt_tekrar:${id}`), oku(o, "kahraman_aday", [])]);
+  const [g, yedek, tekrar, adaylar, kalite] = await Promise.all([gecmisOku(o), oku(o, `is_yedek:${id}`), oku(o, `yt_tekrar:${id}`), oku(o, "kahraman_aday", []), kaliteSatiri(o, id)]);
   const k = g.find((x) => x.id === String(id));
   if (!k) return gecmisEkrani(o);
   await ciz(
@@ -555,6 +558,7 @@ async function kayitKarti(o, id) {
       `${DURUMLAR[k.durum]} <b>${e(k.baslik)}</b>`,
       `${DURUM_ADI[k.durum]} • ${tarih(k.ts)}`,
       `${turu(k.tur)} • ${k.sure || "?"} sn • ${e(k.res || "?")}${k.dk ? ` • ${k.dk} dk • ${para(k.usd)}` : ""}`,
+      kalite,
       yedek?.konu ? `\n🎯 ${e(kisa(yedek.konu, 400))}` : null,
       k.videoId ? `\n${izlemeAdresi(k.videoId, k.tur)}` : null,
     ],
@@ -887,7 +891,7 @@ const yardimEkrani = (o) =>
       "<b>🎬 Üretim</b>",
       "/yeni yeni video • /uret &lt;konu&gt; doğrudan ekle",
       "/kuyruk sırala, düzenle, sil • /uret_baslat podu aç ve üret",
-      "/otopilot her gün kendiliğinden üretim • /fikir fikir defteri",
+      "/otopilot her gün kendiliğinden üretim • /fikir fikir defteri • /plan haftalık plan",
       "/otofabrika seri üretim • /video_durum motor • /link pod videoları",
       "/gecmis üretilenler • /senaryo &lt;konu&gt; yalnız metin",
       "/dizi aynı kahramanla süren bölümler • /altyazi yazı stili",
@@ -912,14 +916,14 @@ const yardimEkrani = (o) =>
       "/anahtarlar YouTube, Groq, RunPod bağlantısını yenile • /yedek",
       "",
       "<b>🧠 Diğer</b>",
-      "/ara &lt;soru&gt; internette ara • /unut sohbeti unut",
+      "/bul &lt;söz&gt; botta ekran, video, fikir ara • /ara &lt;soru&gt; internette ara • /unut sohbeti unut",
       "/gelistir &lt;istek&gt; bota yeni özellik iste • /onarim hata defteri • /arge • /repo",
       "📷 Fotoğraf at: ne olduğunu söylerim, istersen filmin kahramanı yaparım • /foto kahramanların • /tanitim ürününe reklam videosu",
       "🎬 Kendi videonu at: bağlı hesaplarında paylaşırım",
       "🎙 Ses kaydı at: söylediğini yaparım",
       "💬 Komut bilmen gerekmez: \"korku videosu ekle, 20 saniye olsun\", \"ikinci işi başa al\" gibi yaz, yaparım. Para harcatan, silen ve yayınlayan işte önce düğmeyle sorarım.",
     ],
-    [[dugme("🧭 Rehber: Sırada Ne Var", "/rehber", "primary")], [dugme("⚙️ Ayarlar", "/ayarlar"), ANA]]
+    [[dugme("🧭 Rehber: Sırada Ne Var", "/rehber", "primary"), dugme("🔎 Bul", "/bul")], [dugme("⚙️ Ayarlar", "/ayarlar"), ANA]]
   );
 
 // ───────── Yanıtla düzenleme ─────────
@@ -1243,6 +1247,7 @@ export async function panelZamanlayici(o, bakiye, acikPod = null) {
   }
   isler.push(() => hedefZamanlayici(o));
   isler.push(() => gunZamanlayici(o));
+  isler.push(() => planZamanlayici(o));
   isler.push(() => karneZamanlayici(o));
   isler.push(() => podSaati(o, acikPod));
   isler.push(() => otopilotZamanlayici(o, bakiye, acikPod));

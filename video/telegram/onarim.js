@@ -15,7 +15,7 @@ import { OZELLIKLER } from "./ozellik_liste.js";
 
 /** Yalnız okuyan ekranlar. "/" ile başlayan düğme, ötekiler Mert'in yazdığı mesaj gibi işlenir. */
 export const DENENEN_EKRANLAR = ["/panel", "/kat_video", "/uret_sihirbaz", "/kuyruk", "/gecmis", "/onaylar", "/otofabrika", "/ayarlar", "/video_ayar", "/yardim", "/onarim", "/nerede", "/otopilot", "/sosyal",
-  "/hesaplar", "/karne", "/takvim", "/inceleme", "/fikir", "/gunler", "/kazanc", "/imza", "/sesim", "/telaffuz", "/yorum", "/foto", "/tanitim", "kuyruk", "/ozellikler", ...Object.values(OZELLIKLER).map((x) => x.komut)];
+  "/hesaplar", "/karne", "/takvim", "/inceleme", "/fikir", "/gunler", "/kazanc", "/imza", "/sesim", "/telaffuz", "/yorum", "/foto", "/tanitim", "/plan", "kuyruk", "/ozellikler", ...Object.values(OZELLIKLER).map((x) => x.komut)];
 const ETIKETLER = new Set(["b", "i", "u", "s", "a", "code", "pre", "blockquote", "tg"]);
 
 /** Telegram'ın reddedeceği ya da içi bozuk mesajın kusuru, sağlamsa "". Mesajın kendisi yazılmaz: yayın günlüğü herkese açık. */

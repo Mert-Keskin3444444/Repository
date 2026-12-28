@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import { test } from "node:test";
-import { DERS_BASI, KUSURLAR, dersleriYenile, incelemeDersi, incelemeGeldi, nottanKusur } from "../video/telegram/inceleme.js";
+import { DERS_BASI, KUSURLAR, dersleriYenile, incelemeDersi, incelemeGeldi, kaliteNotu, nottanKusur } from "../video/telegram/inceleme.js";
 
 const worker = (await import("../video/telegram/cloudflare_worker.js")).default;
 const BASLIK = { "X-Telegram-Bot-Api-Secret-Token": createHmac("sha256", "T").update("mert-engine-webhook-v1").digest("hex") };
@@ -208,4 +208,32 @@ test("bozuk gelen inceleme üretim bildirimini etkilemez", async () => {
   const b = kur({ groq: null });
   await incelemeGeldi(b.o, { is: "x", baslik: null });
   assert.equal(JSON.parse(b.store.get("inceleme")).videolar[0].n, 0);
+});
+
+test("kalite notu: temiz video tam, bozuk yüz ve kayan kahraman düşük alır; karesi okunamayan video not almaz", async () => {
+  const v = (k = {}, ek = {}) => ({ is: "a", b: "Film", ts: 1, n: 6, k, o: {}, d: [], ...ek });
+  assert.equal(kaliteNotu(v()), 100);
+  assert.equal(kaliteNotu(v({}, { kor: true })), null);
+  assert.ok(kaliteNotu(v({ yazi: [2] })) >= 90 && kaliteNotu(v({ yuz: [1, 2, 3], gorunum: [4, 5], el: [2] })) < 60);
+  assert.ok(kaliteNotu(v({ el: [1, 2, 3] })) < kaliteNotu(v({ el: [1] })) && kaliteNotu(v({}, { o: { el: [1] } })) > kaliteNotu(v({ el: [1] })), "çok sahnedeki daha ağır, yalnız olası olan daha hafif");
+  assert.equal(kaliteNotu(v(Object.fromEntries(Object.keys(KUSURLAR).map((k) => [k, [1, 2, 3, 4]])))), 5);
+});
+
+test("not incelemede, ekranda ortalamasıyla ve videonun kartında görünür; zayıf video yeniden üretilebilir", async () => {
+  const b = kur({ kv: { uretim_gecmis: [{ id: "a1", baslik: "Fırtına", ts: 1, durum: "yayinda" }, { id: "eski", baslik: "Eski", ts: 1, durum: "yayinda" }] } });
+  await b.gonder({ is: "iyi" });
+  assert.match(b.son().text, /VİDEO İNCELEMESİ<\/b> {2}• {2}🟢 100\/100/);
+  assert.ok(!JSON.stringify(b.son().reply_markup).includes("/tekrar"));
+  b.groq = kusur([1, "gorunum"], [2, "gorunum"], [3, "gorunum"], [1, "fazla_kisi"], [2, "karanlik"]);
+  await b.gonder({ notlar: ["denetçinin geçiremediği: 2. sahne el"] });
+  assert.match(b.son().text, /🔴 \d\d\/100/);
+  assert.ok(JSON.stringify(b.son().reply_markup).includes("+/tekrar a1"));
+  await b.dokun("/kayit a1");
+  assert.match(b.son().text, /Kalite notu 🔴 \d\d\/100/);
+  await b.dokun("/kayit eski");
+  assert.doesNotMatch(b.son().text, /Kalite notu/);
+  b.groq = { kusurlar: [] };
+  for (let i = 0; i < 9; i++) await b.gonder({ is: `v${i}` });
+  await b.dokun("/inceleme");
+  assert.match(b.son().text, /Son 5 videonun ortalaması <b>100<\/b>, önceki 5 videonun 8\d/);
 });
