@@ -31,7 +31,7 @@ const MENU = [d("⬅ Video Ayarları", "/video_ayar"), d("🏠 Ana Ekran", "/pan
 const IMZA = "wiz_imza"; // yazı; "-" imzasız; kayıt yoksa otonom_altyazi.IMZA
 export const VARSAYILAN_IMZA = "SessizKazanç";
 const IMZA_BOYU = 24;
-const IMZA_ISTEMI = "🏷 KANAL İMZASI";
+export const IMZA_ISTEMI = "🏷 KANAL İMZASI";
 /** Yazı tipinde olmayan harf ve altyazı dosyasını bozacak işaret girmez (otonom_altyazi.imza_yaz ile aynı kural, test denetler). */
 export const imzaYaz = (x) => String(x || "").normalize("NFC").replace(/[^0-9A-Za-zÀ-ſ @._&!#+-]+/g, " ").replace(/\s+/g, " ").trim();
 /** İşe yazılacak imza: Mert hiç seçmediyse undefined, imzasız dediyse boş. */
