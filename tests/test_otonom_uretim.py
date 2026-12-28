@@ -288,6 +288,7 @@ def test_en_hizli_yerler_ve_doku_tek_yuklemede_yeniden_cizdirilir(yeniden, tmp_p
     assert (yer(k["ciz"], "--hizli"), yer(k["ciz"], "--klasor")) == (str(tmp_path / "hizli"), str(tmp_path / "doku"))
     assert (yer(k["hd60.py"], "--hizli-yama"), yer(k["hd60.py"], "--doku")) == (str(tmp_path / "hizli"), str(tmp_path / "doku"))
     assert yeniden(sonuc='{"kare": 6, "atilan": 2}')[1][0] == "en hızlı yerler yeniden çizildi: 6 kare (tutmayan 2 çizim atıldı)"
+    assert yeniden(sonuc='{"kare": 0, "atilan": 0, "hata": "error: x"}')[1][0] == "DİKKAT: en hızlı yerlerin çizimi videoya konulamadı: error: x"
     _, _, k = yeniden(hizli=0)                                      # hızlı yer yok: yalnız doku çizilir
     assert "--hizli" not in k["ciz"] and "--hizli-yama" not in k["hd60.py"] and "--doku" in k["hd60.py"]
     assert yeniden(hizli=0, doku=0, net="HAREKET_NET=0,0")[:2] == (["hd60.py", "planla doku", "planla hizli"], [])     # çizecek yer yoksa model yüklenmez

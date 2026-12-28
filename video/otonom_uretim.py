@@ -462,7 +462,8 @@ def altmis_fps(kaynak: str, coz: str, klasor: str, calistir, notlar, kesmeler=()
                               + (f" (süreye sığmayan {m[2]} sahne olduğu gibi)" if int(m[2]) else ""))
             if m and int(m[1]) > 0 and (c := Path(klasor, "hizli", "sonuc.json")).is_file():       # netleştirme düştüyse çizim de konmadı
                 c = json.loads(c.read_text(encoding="utf-8"))
-                notlar.append(f"en hızlı yerler yeniden çizildi: {c['kare']} kare" + (f" (tutmayan {c['atilan']} çizim atıldı)" if c["atilan"] else ""))
+                notlar.append(f"DİKKAT: en hızlı yerlerin çizimi videoya konulamadı: {c['hata']}" if c.get("hata") else
+                              f"en hızlı yerler yeniden çizildi: {c['kare']} kare" + (f" (tutmayan {c['atilan']} çizim atıldı)" if c["atilan"] else ""))
             if m := re.search(r"\bDOKU=(-?\d+)(?:,(\d+))?", cikti):
                 notlar.append("DİKKAT: doku tazeleme çalışmadı" if int(m[1]) < 0 else f"ten ve kumaş dokusu tazelendi: {m[1]} kare"
                               + (f" (tutmayan {m[2]} çizim kullanılmadı)" if int(m[2] or 0) else ""))
