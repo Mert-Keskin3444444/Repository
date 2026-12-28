@@ -295,7 +295,7 @@ async function listeEkrani(o) {
   await de(
     o,
     ["📺 DİZİ MODU", "Aynı kahramanla süren bölümler: görünüşü ve anlatıcısı değişmez, her bölüm öncekini hatırlar.", "", ...(liste.length ? liste.slice(0, 20).map((d) => `• ${d.ad}: ${d.bolumler.length} bölüm`) : ["Henüz dizin yok. Fikrini yaz ya da bana bırak."])].join("\n"),
-    [...liste.slice(0, 20).map((d) => [dugme(`📺 ${kisa(d.ad, 40)} • ${d.bolumler.length} bölüm`, `/dizi_ac ${d.id}`)]), [dugme("🎲 Yeni Dizi, Sen Kur", "/dizi_yeni"), dugme("✍️ Kendi Fikrim", "/dizi_yazdir fikir")], [dugme("⬅ Video Menüsü", "/kat_video"), dugme("🏠 Ana Ekran", "/panel")]]
+    [...liste.slice(0, 20).map((d) => [dugme(`📺 ${kisa(d.ad, 40)} • ${d.bolumler.length} bölüm`, `/dizi_ac ${d.id}`)]), [dugme("🎲 Yeni Dizi, Sen Kur", "/dizi_yeni"), dugme("✍️ Kendi Fikrim", "/dizi_yazdir fikir")], [dugme("⬅ Yeni Video", "/kat_video"), dugme("🏠 Ana Ekran", "/panel")]]
   );
 }
 

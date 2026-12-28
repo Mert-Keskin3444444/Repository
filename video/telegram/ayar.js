@@ -6,6 +6,7 @@
  */
 import { ALTYAZILAR } from "./gorunum.js";
 import { ANA, ciz, dugme, hesap, ortalama, para } from "./panel.js";
+import { bosaltTusu, kalanPlanNotu } from "./takvim.js";
 
 const PARCA_SN = 5;
 // Yakın plan başına yaklaşık ek süre ve maliyet; kaç tane çizileceğini Python tarafı sınırlar (yakinPlan onunla aynı olmalı).
@@ -127,33 +128,36 @@ async function sihirbazEkrani(o, ayar, not = "") {
   const tarzlar = Object.entries(o.a.TARZLAR).map(([k, t]) => dugme(t.ad, `/uret_tarz ${k}`));
   await ciz(
     o,
-    [not ? `${not}\n` : null, "🪄 <b>YENİ VİDEO</b> (1/3)", "", ...ozetSatirlari(ayar), "", "Ayarları seç, sonra bir tarza, Rastgele'ye veya kendi konuna dokun. Pod kapalıyken de hazırlayabilirsin ($0)."],
+    [not ? `${not}\n` : null, "🎨 <b>TARZ SEÇ</b>", "", `Kalite: <b>${degerAdi("res", ayar.res)}</b> • ${ayar.sahne} sahne`, "Bir tarza dokun, o tarzda konular önereyim. Senaryo yazmak ücretsiz, pod açılmaz."],
     [
       satir("yayin", "/uret_yayin"),
       satir("sure", "/uret_sure"),
-      satir("res", "/uret_res"),
-      [dugme("🎛 Bütün Video Ayarları", "/video_ayar")],
-      [dugme("🎲 Rastgele", "/uret_rastgele", "primary"), dugme("✍️ Kendi Konum", "/uret_konu")],
       ...Array.from({ length: Math.ceil(tarzlar.length / 2) }, (_, i) => tarzlar.slice(i * 2, i * 2 + 2)),
-      [dugme("⬅ Video Menüsü", "/kat_video"), ANA],
+      [dugme("🎛 Bütün Ayarlar", "/video_ayar"), dugme("⬅ Yeni Video", "/kat_video")],
+      [ANA],
     ]
   );
 }
 
 async function yayinModuEkrani(o, secim) {
-  const yeni = /^(auto|otomatik)$/.test(secim) ? "auto" : /^(manuel|manual)$/.test(secim) ? "manuel" : "";
+  const yeni = /^(auto|otomatik)$/.test(secim) ? "auto" : /^(manuel|manual)$/.test(secim) ? "manuel" : secim === "takvim" ? "takvim" : "";
   if (yeni) await o.env.CHAT_MEMORY.put("yt_upload_mode", yeni);
-  const oto = (yeni || (await o.a.yayinModu(o.env))) === "auto";
+  const mod = yeni || (await o.a.yayinModu(o.env));
+  const kalan = kalanPlanNotu(mod, await o.a.kvGet(o.env, "yayin_plani", [], "json"));
+  const sec = (k, ad) => dugme(`${k === mod ? "✅ " : ""}${ad}`, `/yayin_mod ${k}`);
   await ciz(
     o,
     [
-      `🚀 <b>YAYIN MODU</b>: ${oto ? "🟢 OTOMATİK" : "⚪ MANUEL"}`,
+      `🚀 <b>YAYIN MODU</b>: ${{ auto: "🟢 OTOMATİK", takvim: "🗓 TAKVİM", manuel: "⚪ MANUEL" }[mod]}`,
       "",
       "🟢 Otomatik: üretim bitince video sormadan herkese açılır.",
+      "🗓 Takvim: gizli yüklenir, senin seçtiğin günlük saatlerin ilk boşunda kendiliğinden herkese açılır.",
       "⚪ Manuel: YouTube'a gizli yüklenir, sen onaylayınca herkese açılır.",
+      kalan ? `\n${kalan}` : null,
     ],
     [
-      [dugme(`${oto ? "✅ " : ""}🟢 Otomatik`, "/yayin_mod auto"), dugme(`${oto ? "" : "✅ "}⚪ Manuel`, "/yayin_mod manuel")],
+      [sec("auto", "🟢 Otomatik"), sec("takvim", "🗓 Takvim"), sec("manuel", "⚪ Manuel")],
+      mod === "takvim" ? [dugme("🗓 Takvimi ve Saatleri Aç", "/takvim")] : kalan ? [dugme("🗓 Takvimdekileri Gör", "/takvim"), bosaltTusu()] : null,
       [dugme("🔔 Onay Bekleyenler", "/onaylar"), dugme("⬅ Ayarlar", "/ayarlar")],
       [ANA],
     ]
@@ -199,10 +203,10 @@ export async function fabrikaCiz(o, { pod = null } = {}) {
     ],
     [
       kalan && !podAcik && !yaziliyor ? [dugme(`▶️ Podu Aç, ${kalan} Videoyu Üret`, `/otofabrika ac ${kalan}`, "success")] : null,
-      pod?.ikinci ? [dugme("▶️ İkinci Podla Üret", `/otofabrika ac ${kalan} ikinci`)] : null,
+      pod?.ikinci ? [dugme(pod.ikinci, `/otofabrika ac ${kalan} ikinci`)] : null,
       [1, 3, 5].map((n) => dugme(`▶️ ${n} video`, `/otofabrika ac ${n}`)),
       [...(kalan ? [dugme("🛑 Durdur", "/otofabrika kapat", "danger")] : []), dugme("🎛 Video Ayarları", "/video_ayar")],
-      [dugme("⬅ Video Menüsü", "/kat_video"), ANA],
+      [dugme("⬅ Yeni Video", "/kat_video"), ANA],
     ]
   );
 }
