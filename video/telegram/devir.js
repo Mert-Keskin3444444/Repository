@@ -36,7 +36,8 @@ const SAYFALAR = {
       "YouTube ya da Groq koparsa bir saat içinde ben yazarım, mesajdaki düğme seni adım adım götürür.",
       "📺 <b>YouTube</b>: izin verirsin, son açılan sayfanın adresini bana gönderirsin. \"7 gün sonra kapatır\" dersem önce Google'da uygulamayı yayınla.",
       "🧠 <b>Groq</b> ve 🖥 <b>RunPod</b>: yeni anahtarı alıp bana gönderirsin. Dener, şifreler, mesajını silerim.",
-      "🐙 <b>GitHub</b>: jetonun son günü vardır. Bitince videolar sürer, yalnız kendimi onaramam.",
+      "🐙 <b>GitHub</b>: jetonun son günü vardır. Bitince videolar sürer, ama kendimi onaramam, kapanırsam da geç uyanırım.",
+      "☁️ <b>Cloudflare</b>: GitHub'daki anahtarı biterse beni kimse uyandıramaz. On dört gün kala yazarım, mesajdaki üç düğmeye sırayla basarsın.",
       "📲 <b>TikTok ve Instagram</b>: Sosyal Medya ekranında kopan hesabı yeniden bağlarsın.",
     ],
     tuslar: [[dugme("🔑 Anahtarlar", "/anahtarlar"), dugme("📲 Sosyal Medya", "/sosyal")]],
@@ -45,9 +46,10 @@ const SAYFALAR = {
     ad: "🧯 Sorun Çıkınca",
     satirlar: [
       "Önce 🩺 Sistem'e bak: kırmızı satır neyin bozuk olduğunu söyler.",
-      "🤖 <b>Bot susarsa</b>: ayrı bir nöbetçi görür, onarıcıyı çağırır ve sana yazar. Düzelmezse onun mesajındaki Cloudflare düğmesine bas, bir önceki sürümün yanındaki üç noktadan Rollback'i seç.",
+      "🤖 <b>Bot susarsa</b>: ayrı bir nöbetçi beş dakikada görür, beni uyandırır ve sana yazar. Yarım saatte uyanmazsam onun mesajındaki Cloudflare düğmesine bas, bir önceki sürümün yanındaki üç noktadan Rollback'i seç.",
       "🖥 <b>Pod açık kalırsa</b>: bana \"hepsini kapat\" yaz. Ben de susmuşsam RunPod'daki pod listesinden kapat.",
       "🎞 <b>Video hata verirse</b>: Üretilenler'den videoyu aç, Aynısını Yeniden Üret'e bas. Yalnız yükleme düştüyse Yalnız Yüklemeyi Tekrarla çıkar.",
+      "🎛 <b>Video güzel ama sesi, müziği ya da altyazısı olmadıysa</b>: videonun kartında Çizmeden Düzelt'e bas. Görüntü yeniden çizilmez, yenisi gizli yüklenir.",
       "🔧 <b>Ekran bozuksa</b>: hatayı kendim onarmayı denerim. Onarımdan sonra garip bir şey olursa Kendini Onarma'dan geri alırsın.",
     ],
     tuslar: [
