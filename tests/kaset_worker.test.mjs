@@ -108,6 +108,19 @@ test("anahtarlar ve oturum yanıtı kasete girmez", async () => {
   for (const gizli of [BOT, "RUNPOD-ANAHTARI", "GROQ-ANAHTARI", "YOUTUBE-OTURUMU", "ytgizli12", "ytyenile1", "yt_izin"]) assert.ok(!metin.includes(gizli), gizli);
 });
 
+test("Mert'in sohbete yapıştırdığı yeni anahtar ve podun ortamı kasete girmez", async () => {
+  const anahtarlar = ["gsk_YENI1234567890abcdef", "rpa_YENI1234567890ABCDEF", "github_pat_YENI1234567890_abc", "ghp_YENI1234567890abcdef", "1//0YENIyenile-anahtari_12", "4/0YENIkod-abc_123"];
+  for (const metin of [...anahtarlar.slice(0, 5).map((a) => `/kuyruk ${a}`), `/kuyruk https://localhost/?state=x&code=${anahtarlar[5]}&scope=y`]) {
+    const b = kur(bozuk, (url) => (url.includes("runpod.io") && url.endsWith("/pods") ? { pods: [{ id: "p1", name: "mert-engine", status: "EXITED", env: { GROQ_API_KEY: "POD-ICINDEKI-ANAHTAR" } }] } : null));
+    await b.yaz(metin);
+    const kaset = b.kaset();
+    JSON.parse(kaset);
+    assert.match(kaset, /\/kuyruk .*GIZLI/);
+    assert.match(kaset, /mert-engine/);
+    for (const a of [...anahtarlar, "POD-ICINDEKI-ANAHTAR"]) assert.ok(!kaset.includes(a), a);
+  }
+});
+
 test("Telegram'ın reddettiği ekran biçimsiz gider ve deftere yazılır", async () => {
   const b = kur({}, (url, g) => (g?.parse_mode === "HTML" ? { ok: false, error_code: 400, description: "Bad Request: can't parse entities: Can't find end tag corresponding to start tag b" } : null));
   await b.dokun("/kuyruk");

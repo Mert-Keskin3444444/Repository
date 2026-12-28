@@ -58,7 +58,7 @@ function agiDinle() {
 /** İşin ortamını, okuduğunu kasete alan ortama çevirir. tur: mesaj, yazar, zaman, bildirim ya da kuyruk; veri: işi başlatan istek. */
 export function kaydet(env, tur, veri = null) {
   const kv = env.CHAT_MEMORY;
-  if (!kv || env.KASET || typeof env.TELEGRAM_BOT_TOKEN !== "string") return env; // yayın denemesi ve site deftere yazmaz
+  if (!kv || env.KASET || (typeof env.TELEGRAM_BOT_TOKEN !== "string" && !env.KASET_DENE)) return env; // site deftere yazmaz; yayın denemesi bu yolu da dener
   const kaset = { tur, veri, ts: Date.now(), kv: {}, ag: [], ai: [], ek: { YAZIM_NOTU: env.YAZIM_NOTU, AYAR: env.AYAR } };
   Object.defineProperty(kaset, "asil", { value: kv }); // saklanırken yazılmaz
   const yazilan = new Set();
@@ -155,15 +155,22 @@ async function defterle(env, hata) {
   return { ...kayit, kasetIste: !eski || ["yeni", "yetmedi"].includes(kayit.durum) };
 }
 
+// Mert'in sohbete yapıştırdığı, henüz env'de olmayan anahtarlar: Groq, RunPod, GitHub, Google, Hugging Face, Telegram ve Google dönüş adresi.
+const ANAHTAR_BICIMI = /\b(?:gsk_|rpa_|rps_|github_pat_|gh[pousr]_|hf_|sk-|AIza|ya29\.|GOCSPX-|1\/\/0)[\w-]{8,}|\b\d{8,10}:[\w-]{30,}|(?<=[?&]code=)[^&\s"\\]+/g;
 /** Botun kendi anahtarları kasette hiç geçmesin. */
 const gizle = (env, metin) =>
   Object.entries(env)
     .filter(([ad, d]) => typeof d === "string" && d.length >= 8 && !/^\d+$/.test(d) && !["YAZIM_NOTU", "SURUM"].includes(ad))
-    .reduce((m, [, d]) => m.replaceAll(JSON.stringify(d).slice(1, -1), "GIZLI"), metin);
+    .reduce((m, [, d]) => m.replaceAll(JSON.stringify(d).slice(1, -1), "GIZLI"), metin)
+    .replace(ANAHTAR_BICIMI, "GIZLI");
 
 async function kasetSakla(env, kayit, hata) {
   const { asil, red, ...kaset } = env.KASET;
-  const ag = kaset.ag.map((x) => (GIZLI_ADRES.test(x.url) ? { ...x, url: x.url.split("?")[0], govde: '{"access_token":"GIZLI","expires_in":3600}' } : String(x.govde).length > GOVDE_SINIRI ? { ...x, govde: null } : x));
+  const ag = kaset.ag.map((x) => {
+    if (GIZLI_ADRES.test(x.url)) return { ...x, url: x.url.split("?")[0], govde: '{"access_token":"GIZLI","expires_in":3600}' };
+    if (String(x.govde).length > GOVDE_SINIRI) return { ...x, govde: null };
+    return x.url.includes("runpod.io") ? { ...x, govde: x.govde?.replace(/"env"\s*:\s*(?:\{[^{}]*\}|\[[^\[\]]*\])/g, '"env":{}') } : x; // podun ortamında anahtarlar durur
+  });
   const metin = JSON.stringify({ ...kaset, ag, surum: env.SURUM || "", hata: { imza: kayit.imza, ad: hata.name, mesaj: hata.message, islev: kayit.islev, yigin: String(hata.stack).slice(0, 3000) } });
   await asil.put(kasetAdi(kayit.imza), gizle(env, metin), { expirationTtl: KASET_SN });
 }

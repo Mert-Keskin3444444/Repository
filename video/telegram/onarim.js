@@ -45,6 +45,7 @@ async function ekranDene(env, isle, ekran) {
   const kv = env.CHAT_MEMORY;
   const denemeEnv = {
     ...env,
+    KASET_DENE: true, // hata kaydı açıkken: Mert'in her dokunuşu o yoldan geçer
     YAZAR: undefined,
     AI: undefined,
     CHAT_MEMORY: { get: (ad, tur) => kv.get(ad, tur), put: async () => {}, delete: async () => {} },
@@ -79,8 +80,8 @@ async function durumUcu(env) {
   return { surum: env.SURUM || "", kapali: Boolean(kapali), geri, uretiyor, defter };
 }
 
-/** Önce Groq'un 120b'si, hakkı dolduysa Cloudflare'deki aynı model. Yanıt { model, metin } ya da { hata }. */
-async function yamaYazdir(env, { mesajlar }) {
+/** Önce Groq'un 120b'si, hakkı dolduysa Cloudflare'deki aynı model; yargic: sonucu okuyan başka bir model. Yanıt { model, metin } ya da { hata }. */
+async function yamaYazdir(env, { mesajlar, yargic }) {
   const kv = env.CHAT_MEMORY, sayac = `onarim_yz:${bugun()}`;
   const n = Number((await kv.get(sayac, "text")) || 0);
   if (n >= GUNLUK_YZ) return { hata: "günlük hak doldu" };
@@ -88,7 +89,9 @@ async function yamaYazdir(env, { mesajlar }) {
   const govde = { messages: mesajlar, temperature: 0.2, reasoning_effort: "medium" };
   const oku = (d) => d?.choices?.[0]?.message?.content || d?.response || d?.output?.flatMap((x) => x.content || []).find((c) => c.type === "output_text")?.text || "";
   const denenen = [];
+  const gemma = ["cloudflare gemma-4-26b", async () => env.AI && (await cfSor(env, "@cf/google/gemma-4-26b-a4b-it", { messages: mesajlar, max_tokens: 1500 }, { messages: mesajlar, max_tokens: 1500 })).d];
   for (const [model, sor] of [
+    ...(yargic ? [gemma] : []),
     ["groq gpt-oss-120b", async () => (await groqSor(env, { ...govde, model: "openai/gpt-oss-120b", max_completion_tokens: 2400 }, 60000)).d],
     ["cloudflare gpt-oss-120b", async () => env.AI && (await cfSor(env, "@cf/openai/gpt-oss-120b", { ...govde, max_tokens: 6000 }, { messages: mesajlar, max_tokens: 6000 })).d],
   ]) {
@@ -119,6 +122,12 @@ async function sonucUcu(env, { imza, durum, not = "", commit = "", yeni }, tgCal
   if (yeni && !defter.some((x) => x.imza === imza)) defter.push({ imza, ad: yeni.ad, yer: kisa(yeni.yer, 90), kendi: true, ilk: Date.now(), son: Date.now() });
   const k = defter.find((x) => x.imza === imza);
   if (!k) return { ok: false };
+  // Geri alınamayan onarım yayında kalır; neden yapılamadığı Mert'e yazılır.
+  if (durum === "onarildi_kaldi") {
+    await kv.delete("onarim_geri");
+    await tgCall(env.TELEGRAM_BOT_TOKEN, "sendMessage", { chat_id: env.TELEGRAM_USER_ID, text: `⚠️ <b>Geri alamadım</b>\n${e(k.yer)}\n${e(kisa(not, 300))}`, parse_mode: "HTML" });
+    return { ok: true };
+  }
   Object.assign(k, { durum, not: kisa(not, 300), degisti: Date.now(), ...(commit ? { commit } : {}), ...(durum === "deneniyor" ? { tur: (k.tur || 0) + 1 } : {}) });
   await kv.put(DEFTER, JSON.stringify(defter.slice(-DEFTER_BOYU)));
   if (durum === "geri_alindi") await kv.delete("onarim_geri");
