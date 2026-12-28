@@ -114,11 +114,25 @@ _BASKA_CANLI = (r"another|others|each other|twins?|doubles?|rivals?|mates?|compa
                 r"cal(?:f|ves)|chicks?|hatchlings?|nestlings?|kittens?|pupp(?:y|ies)|pups?|kits?|foals?|fawns?|lambs?|eggs?|flocks?|herds?|packs?|schools?|pods?|swarms?|"
                 r"colon(?:y|ies)|birds?|animals?|creatures?|beasts?|monsters?|(?:its|his|her|own) reflection|mirrors?|statues?|sculptures?|carv\w+|paint\w+|murals?|posters?|toys?")
 # Kahramanın saçı, sakalı, üst giysisi, başlığı: sahneden sahneye aynı kalmalı. Sahnede adı geçen giysi değişiyor olabilir ("takes off his
-# hat"); örtünen, karanlıkta kalan ya da arkasını dönen kişide hiçbiri sorulmaz.
-_GORUNMEZ = re.compile(r"\b(?:hood|helmet|visor|mask|veil|blanket|towel|cover\w*|bur(?:y|ies|ied)|hid(?:e|es|den)|silhouett\w*|years? (?:later|ago|earlier)|(?:older|younger) (?:now|than|self)|"
+# hat"); örtünen, karanlıkta kalan ya da arkasını dönen kişide hiçbiri sorulmaz. Örtülen kişinin kendisi olmalı: "Grains cover the sugar", "the hood of the
+# taxi", "a hidden panel", "a veil of mist" ve suyun gizlediği bacaklar yüzünden kırk üç gerçek filmin on sahnesinde bu sorular hiç sorulmuyordu (28 Aralık).
+_ORTULEN = (r"(?:(?:him|her|it|them)(?:sel(?:f|ves))?(?=[.,;]|$|\s+(?:up|with|in|under|beneath|from|whole|completely|entirely|behind)\b)|"
+            r"(?:his|her|its|their|the (?:man|woman|boy|girl|child)['’]s)\s+(?:(?!lower\b)[\w-]+\s+){0,2}?(?:faces?|heads?|hair|bod(?:y|ies)|eyes?|mouths?|noses?|ears?|chests?|shoulders?|"
+            r"coats?|jackets?|clothes|shirts?|dress)\b)")
+_KISISI = r"(?:he|she|it|they|man|woman|boy|girl|child|faces?|heads?|hair|bod(?:y|ies)|chests?|shoulders?|coats?|jackets?|clothes|shirt|dress)"
+_GORUNMEZ = re.compile(r"\b(?:(?<!car )(?<!van )(?<!taxi )(?<!truck )(?<!['’]s )(?<!on the )(?<!onto the )(?<!against the )(?<!across the )(?<!off the )(?<!opens the )(?<!closes the )(?<!slams the )"
+                       r"hood(?!\s+of\b)|helmet|visor|mask|veil(?!s?\s+of\b)|blanket|towel|"
+                       rf"(?:cover|hid|bur)(?:s|es|ies|ed|ied|e|den|ing|ying)?\s+{_ORTULEN}|(?:takes?|taking|ducks? for|dives? for|runs? for) cover|(?:the|his|her) covers|"
+                       rf"{_KISISI}\s+(?:(?:is|are|was|now|still|half|partly|partially|completely|fully|almost|remains?|stays?|stands?|sits?|lies)\s+){{0,3}}(?:covered|buried|hidden)|"
+                       r"(?:covered|buried) (?:from head|head to|to (?:his|her|the) (?:neck|chin|chest))|(?:(?:he|she|it|they|man|woman|boy|girl|child)\s+(?:\w+ly\s+)?)hides?\s+(?:behind|under|beneath|in|inside|among|from)|"
+                       r"silhouetted|in silhouette|as an? (?:[\w-]+ ){0,2}silhouettes?|(?:his|her|its|their|['’]s) (?:[\w-]+ ){0,2}silhouettes?|silhouettes? of (?:him|her|them|the|a)\b(?! (?:city|town|skyline))|"
+                       r"years? (?:later|ago|earlier)|(?:older|younger) (?:now|than|self)|"
                        r"disguis\w*|undress\w*|chang\w+ (?:into|his|her)|(?:seen|viewed|shot|filmed|follow\w*|him|her|them) from behind|(?:turns?|with|keeps?) (?:his|her|their) backs?|(?:turns?|walks?|runs?) away|"
                        r"(?:his|her|their) backs? (?:turned )?(?:to|toward|towards) (?:the )?(?:camera|viewer|us)|face[- ]down|pitch[- ]black|(?:total|complete) darkness|"
-                       r"only (?:his|her|its|their|the) (?:\w+ )?\w+ (?:is |are )?(?:visible|showing)|tiny (?:in|against|amid|among|beneath|below|under)|a (?:small|distant) (?:figure|speck|dot)|aerial|from (?:high|far) above)\b", re.I)
+                       r"only (?:his|her|its|their|the) (?:\w+ )?\w+ (?:is |are )?(?:visible|showing)|tiny (?:in|against|amid|among|beneath|below|under)|a (?:small|distant) (?:figure|speck|dot)|aerial)\b"
+                       r"|(?:^|[.,;]\s+)covered\s+(?:in|with|by)\b"
+                       # "Dim blue light filters from far above": yukarıdan bakan kamera değil, gelen ışıktır
+                       r"|(?:^|[.,;]\s+)(?:(?!\b(?:light|sun|moon|star|beam|ray|glow|lamp|lantern|water|rain|snow|drop|drip|dust|lea[fv]|petal|fall|filter|pour|drift|rock|stone|echo|voice)\w*)[^.,;])*\bfrom (?:high|far) above\b", re.I)
 _KIL = r"hair|curls|dreadlocks|afro|beard|mustache|moustache|stubble|goatee"
 _UST = (r"raincoat|overcoat|trench ?coat|coat|jacket|parka|anorak|poncho|sweater|jumper|hoodie|cardigan|dress|gown|kaftan|caftan|robes?|tunic|cloak|cape|suit|"
         r"jumpsuit|spacesuit|kimono|vest|waistcoat|shirt|blouse|t-shirt|overalls|uniform|armou?r|breastplate|pajamas|apron|pinafore|frock|smock|blazer|"
@@ -144,7 +158,7 @@ _RENKLI = re.compile(rf"(?:dark|light|bright|pale|deep|striped|checkered|plaid|t
 KIL, GIYSILI = "Does the {} have {}?", "Is the {} wearing {}?"
 KAYMA = ("Are the feet of the {} visible in this image?", "Is this image split into two or more separate pictures side by side?")
 ESIK = {"eylem": 0.45, "kisi": 0.60, "kol": 0.25, "goz": 0.50, "el": 0.5, "ayak": 0.5, "kayma": 0.50, "tur": 0.50, "tek": 0.60, "ikiz": 0.35, "sizma": 0.50, "nesne": 0.55, "cift": 0.20, "bos": 0.50, "ters": 0.50, "iki": 0.35,
-        "gorunum": 0.40, "yas": 0.60, "orta": 0.25, "bas": 0.80}
+        "gorunum": 0.40, "yas": 0.60, "orta": 0.25, "bas": 0.80, "cins": 0.50}
 # Boşta duran ayakkabı ayak sayılır: "steps over a pair of old shoes", "muddy boots by the door". Giyilen ayakkabıda sayım yapılır.
 _AYAKKABI = r"(?:shoe|boot|sandal|slipper|sneaker|skate)s?"
 _BOS_AYAKKABI = re.compile(
@@ -421,7 +435,10 @@ def _cinsi(tarif: str) -> str:
     """"woman", "man", "girl", "boy"; tarif söylemiyorsa "". Meslek adıyla sorulunca ("the restorer") denetçi iki kişiyi karıştırdı."""
     if m := re.search(r"\b(woman|man|girl|boy)$", k._ad_obegi(tarif), re.I) or re.search(r"^[^,]+,\s+an?\s[^,]*?\b(woman|man|girl|boy)\b", (k._cumleler(tarif) or [""])[0], re.I):
         return m[1].lower()
-    yas = _YASI_BELLI.search((k._cumleler(tarif) or [""])[0])
+    ilk = (k._cumleler(tarif) or [""])[0]
+    if (m := re.match(r"(?:an?\s+|the\s+)?(fe)?male\b(?:\s+(?:[\w-]+\s+){0,2}?(child|kid|toddler|teen\w*)\b)?", ilk, re.I)) and _insan(tarif):
+        return "" if m[2] and "teen" in m[2].lower() else ("girl" if m[1] else "boy") if m[2] else "woman" if m[1] else "man"
+    yas = _YASI_BELLI.search(ilk)
     return "" if not yas or "teens" in yas[0].lower() else {"his": "man", "her": "woman"}.get(yas[0].split()[1].lower(), "")
 
 
@@ -549,6 +566,16 @@ def _yas_sorulari(kahraman: str) -> list[tuple[str, str | int, bool]]:
     return [("yas", YAS.format("younger than 35" if genc else "older than 50"), True)] if genc != yasli else []
 
 
+# Kadın doktor ana görselde erkek çizildi, ilk sahneye öyle geçti, sonrakilerde kadın oldu; soran yoktu. Karşı cins sorulur: "a man" sekiz erkeğe ve bir
+# oğlana 0,82-0,96, dört kadına ve bir kıza en çok 0,04; "a woman" kadınlara 0,68-0,92, erkeklere en çok 0,03 (28 Aralık). "Look like a man" 0,13'e çıktı.
+# On filmin tek kişilik kırk sekiz karesinde yanlış alarm yok (en az 0,81 doğru).
+CINS = "Is this person a {}?"
+
+
+def _cins_sorusu(tarif: str) -> list[tuple[str, str | int, bool]]:
+    return [("cins", CINS.format("woman" if c in ("man", "boy") else "man"), False)] if _insan(tarif) == 1 and (c := _cinsi(tarif)) else []
+
+
 # Portre bütün yana dönük sahnelere referanstır: sihirbazın başındaki tüyler yakın plana da geçti (28 Aralık). Tüylü üç portre 0,93'ten, kafasının arkasından
 # kara bir uç çıkan 0,41 evet aldı, temiz yedi portre en çok 0,01.
 PORTRE_BASI = "Does this person have feathers, fur or horns on the head?"
@@ -565,6 +592,7 @@ def ana_sorulari(bas: str) -> list[tuple[str, str | int, bool]]:
     soru, en çok kaç el ya da ayak görünebileceğidir."""
     kahraman = (k._cumleler(bas) or [""])[0]
     s = _kisi_sorulari(n, ayak=_ayak_sayilir(bas, "")) if (n := _insan(bas)) and not _baskasi(bas, "") else []
+    s += _cins_sorusu(kahraman) if s else []            # kalabalığın içinde "this person" kahraman olmayabilir
     if k._makine(k.ANATOMI, bas) != k.ANATOMI and k.TEK_GOZ.search(kahraman) and len(re.findall(r"\beyes?\b", bas, re.I)) == 1:
         s.append(("goz", TEK_GOZ.format(k._ad(bas)), True))
     if tur := _tur(bas):
@@ -682,6 +710,7 @@ def sahne_sorulari(bas: str, ozel: str, ikinci: str = "", nesne: str = "") -> li
     belli = sayi and (not ikinci or ek or k.gercek_beden(ikinci))       # ikinci karakterin insan mı hayvan mı olduğu bilinmiyorsa sorulmaz
     if belli and sayi + ek in KAC_KISI and not _baskasi(bas, ozel, ikinci):
         s += _kisi_sorulari(sayi + ek, bool(ikinci and not ek), not yakin and _ayak_sayilir(bas, ozel))
+        s += [] if ikinci else _cins_sorusu((k._cumleler(bas) or [""])[0])
     if ikinci and (adi := k.kucaktaki(bas, ozel, ikinci)):
         s.append(("kol", SARKAN_KOL.format(k._ad(bas), adi, k._ad(bas)), False))
     if esya := _nesne_sorulari(ozel, nesne):
@@ -877,7 +906,7 @@ def onarim_metni(bas: str, soru: tuple[str, str | int, bool], ikinci: str = "") 
         return (f"The {kim} in {_ART.sub('the ', biz)} has bare hands with natural skin. Change only {o} hands: take the {esya} off {'her' if o == 'her' else 'him'}. "
                 f"The {_cinsi(ikinci)} in {_ART.sub('the ', onun)} keeps {onun_} {esya}. Keep everything else exactly the same: the same faces, the same clothes, "
                 "the same poses, the same objects, the same background and the same light.")
-    elif tur in ("tur", "tek", "ikiz", "nesne", "cift", "yas", "orta", "iki", "ters", "bas"):
+    elif tur in ("tur", "tek", "ikiz", "nesne", "cift", "yas", "orta", "cins", "iki", "ters", "bas"):
         # Düzeltilen kedi kanatsız, iki ayaklı bir kertenkele oldu; iki tüyden birini sildiren cümleler üç denemede ikisini de sildi; "remove the
         # other eagle" kahramanı silip kadrajın köşesindeki kanadı bıraktı, ikinci ejderhayla birlikte kahramanın tüyü de gitti
         return ""

@@ -1954,12 +1954,32 @@ def test_onunde_durulan_saat_dunya_tarifinde_bir_daha_sayilmaz():
     ("A lean woman in her 40s with a narrow jaw, brown eyes. A road.", "A lean woman of 46 with a narrow jaw, brown eyes. A road."),
     ("Second character: the inspector, a thin woman in her early forties.", "Second character: the inspector, a thin woman of 41."),
     ("A woman in her 30s with a narrow jaw.", "A woman of 32 with smooth firm skin, a narrow jaw."),
-    ("A cook in her late thirties holding a tray, in a fur-lined coat.", "A cook of 37 with smooth firm skin holding a tray, in a fur-lined coat."),
+    ("A cook in her late thirties holding a tray, in a fur-lined coat.", "A cook, a woman of 37 with smooth firm skin holding a tray, in a fur-lined coat."),
+    ("A village doctor in her forties, slim. A road.", "A village doctor, a woman of 46, slim. A road."), ("A female boxer in her 30s.", "A female boxer of 32 with smooth firm skin."),
+    ("Second character: the inspector, a thin doctor in her early forties.", "Second character: the inspector, a thin doctor, a woman of 41."),
     ("A woman in her late thirties, weather-worn face.", None), ("A woman in her forties, short grey hair.", None), ("A lean man in his thirties, tall.", None), ("A woman in her forties with a lined face.", None),
     ("A boxer in her late twenties, muscular.", None), ("A cook in his fifties, round.", None), ("A woman in her forties and her son.", None), ("A red fox runs.", None)])
 def test_otuzlu_kirkli_yas_sayiyla_cizdirilir(metin, yeni):
     """"In her thirties" yazan postacı ellisinde çizildi. Erkek ve yaşlı ya da yıpranmış yüzü yazan kahraman olduğu gibi kalır."""
     assert k.yas_sayisi(metin) == (yeni or metin) and k.yas_sayisi(k.yas_sayisi(metin)) == (yeni or metin)
+
+
+_SURUCU = "A retired tram driver of seventy-eight, stooped, with white hair. A tram depot, a wide door and a red tram. "
+
+
+@pytest.mark.parametrize("tarif, olaylar, yeni", [
+    (_SURUCU, ["He opens the door.", "He sits in the tram and rubs his knee."], "A male retired tram driver of seventy-eight, stooped"),
+    (_SURUCU, ["She opens the door.", "Her hand rests on the lamp."], "A female retired tram driver of seventy-eight, stooped"),
+    (_SURUCU, ["He opens the door.", "She sits in the tram."], ""), (_SURUCU, ["The driver opens the door.", "The driver sits in the tram."], ""),
+    (_SURUCU.replace("driver", "driver in his seventies"), ["He opens the door.", "He sits in the tram."], ""),
+    (_SURUCU.replace("A retired tram driver", "A fisherman"), ["He opens the door.", "He sits in the tram."], ""),
+    (_SURUCU.replace("A retired tram driver", "A German pilot"), ["He opens the door.", "He sits in the tram."], "A male German pilot of seventy-eight, stooped"),
+    (_SURUCU.replace("A retired tram driver of seventy-eight", "A young red fox"), ["He opens the door.", "He sits in the tram."], "")])
+def test_tarifte_yazmayan_cins_zamirden_yazilir(tarif, olaylar, yeni):
+    """Ana görsel yalnız tariften çizilir: orada cinsi yazmayan sürücüyü model istediği gibi çizebilir."""
+    sahneler = [f"{tarif}{o} Waist-up medium shot." for o in olaylar]
+    sonuc = k.cinsini_yaz(sahneler)
+    assert all(x.startswith(yeni) for x in sonuc) and [x.replace(" male", "").replace(" female", "") for x in sonuc] == sahneler if yeni else sonuc == sahneler
 
 
 def test_insanin_metninde_post_ve_tuy_gecmez(tmp_path, monkeypatch):
