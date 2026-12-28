@@ -908,13 +908,13 @@ test("video istenirken söylenen yayın saati işle gider, senaryoya girmez; kuy
 
 test("iş çalıştırmadan 'yaptım', 'yapmayacağım' diyen model uyarılır; yine boş söz verirse ilgili ekran açılır", async () => {
   const b = kur({ yanitlar: ["Tamam, bundan sonra özel günleri hatırlatmayacağım.", yap({ is: "ayar", id: "ozel_gun_haberi", deger: "kapat" })] });
-  await b.yaz("şu özel günleri hatırlatıp durma bana yazma artık onu");
+  await b.yaz("özel günler gelince bana haber verip durmasan olur mu");
   assert.equal(b.store.get("gun_kapali"), "1");
   assert.match(b.kayit.ai[1].messages.at(-1).content, /Hiçbir iş çalışmadı/);
   assert.doesNotMatch(b.metinler(), /hatırlatmayacağım/);
 
   const e = kur({ yanitlar: ["Kapattım.", "Tamam, kapattım."] });
-  await e.yaz("şu özel günleri hatırlatıp durma bana yazma artık onu");
+  await e.yaz("özel günler gelince bana haber verip durmasan olur mu");
   assert.doesNotMatch(e.metinler(), /apattım/);
   assert.match(e.metinler(), /ÖZEL GÜN/);
 });
@@ -963,7 +963,7 @@ test("işin adını araç sanıp doğrudan çağıran modelin işi kaybolmaz", a
 
 test("adı uydurulan ayar Mert'in sözünden bulunur; iş hata verince söylenen 'kapatıldı' Mert'e gitmez", async () => {
   const b = kur({ yanitlar: [yap({ is: "ayar", id: "hatırlat", deger: "kapat" })] });
-  await b.yaz("şu özel günleri hatırlatıp durma bana yazma artık onu");
+  await b.yaz("özel günler gelince bana haber verip durmasan olur mu");
   assert.equal(b.store.get("gun_kapali"), "1");
   assert.match(b.metinler(), /Özel gün haberi: kapatıldı/);
 
@@ -976,4 +976,27 @@ test("adı uydurulan ayar Mert'in sözünden bulunur; iş hata verince söylenen
   await g.yaz("yaklaşan bayram seyran neler var video için göster bakalım");
   assert.equal(g.kayit.ai.length, 0);
   assert.match(g.metinler(), /ÖZEL GÜN/);
+});
+
+test("açıkça söylenen kapatma işi yapay zekâya sorulmaz; hikâyedeki söz ayar kapatmaz", async () => {
+  for (const [yazi, anahtar] of [["şu özel günleri hatırlatıp durma bana yazma artık onu", "gun_kapali"], ["videoları başka dillere çevirmesin artık kendi kendine kapat onu", "ceviri_kapali"], ["oynatma listesine ekleme işini kapat ya istemiyorum", "liste_kapali"]]) {
+    const b = kur();
+    await b.yaz(yazi);
+    assert.equal(b.store.get(anahtar), "1", yazi);
+    assert.equal(b.kayit.ai.length, 0, yazi);
+  }
+  for (const yazi of ["cadı çocuğu kurda çevirmesin ormanda dilek ağacı olsun", "bayram sabahı dedesi gelmesin çocuk üzülsün tek başına kalsın", "bu videoda özel gün istemiyorum düz bi gün olsun"]) {
+    const b = kur({ yanitlar: ["Tamamdır."] });
+    await b.yaz(yazi);
+    for (const k of ["gun_kapali", "ceviri_kapali", "liste_kapali"]) assert.equal(b.store.get(k), undefined, yazi);
+  }
+});
+
+test("yapay zekâ yanlış ekranı seçse de Mert'in açıkça anlattığı ekran açılır; genel söz seçimi değiştirmez", async () => {
+  const b = kur({ yanitlar: [yap({ is: "bagla", deger: "runpod" })] });
+  await b.yaz("kedimin fotoğrafından film yapcaktık nereden yapıyoduk onu aç");
+  assert.match(b.metinler(), /FOTOĞRAF/);
+  const v = kur({ yanitlar: [yap({ is: "ekran", deger: "karne" })] });
+  await v.yaz("şu yeni videolar ne durumda bi göstersene bakalım nasıl gidiyolar");
+  assert.match(v.metinler(), /KARNE/i);
 });

@@ -388,11 +388,17 @@ const AYARLAR = {
 const AC_KAPAT = Object.keys(AYARLAR).filter((k) => AYARLAR[k].degerler.join() === "ac,kapat");
 // Küçük model kapatılacak ayara "manuel", açılacağa "otomatik" yazabiliyor.
 const acKapat = (x) => (/^(?:kapal|manuel|hay|yok|off|false)/i.test(x) ? "kapat" : /^(?:aç|oto|evet|on$|true)/i.test(x) ? "ac" : "");
+// Ayarın adında geçmeyen ama onu anlatan sözler; her yazıda geçebilen sözcükler sayılmaz.
+const AYAR_SOZU = { otomatik_ceviri: "dil", ozel_gun_haberi: "bayram", gunluk_rapor: "özet", oynatma_listesi: "playlist" };
+const YAYGIN = new Set(["video", "kendi", "yayin", "yeni"]);
 /** Adı uydurulan ayarın yerine Mert'in sözüne açık ara en çok uyanı; belli değilse "". */
 function yakinAyar(metin) {
   const soz = adKoku(metin);
   const [ilk, ikinci] = Object.entries(AYARLAR)
-    .map(([ad, a]) => ({ ad, puan: new Set(adKoku(`${ad} ${a.ad}`).filter((k) => soz.some((s) => s.startsWith(k)))).size }))
+    .map(([ad, a]) => {
+      const adlar = adKoku(`${ad} ${a.ad} ${AYAR_SOZU[ad] || ""}`).filter((k) => !YAYGIN.has(k));
+      return { ad, puan: new Set(soz.filter((s) => adlar.some((k) => s.startsWith(k)))).size };
+    })
     .sort((x, y) => y.puan - x.puan);
   return ilk.puan > 1 && ilk.puan > ikinci.puan ? ilk.ad : "";
 }
@@ -696,7 +702,7 @@ const ISLER = {
   },
   bagla: {
     ne: `hesap bağlar, bağlantıyı ya da anahtarı yeniler (deger: ${Object.keys(BAGLANTI).join("/")})`,
-    hazirla: (o, v) => ({ ekran: Object.hasOwn(BAGLANTI, v.deger) ? BAGLANTI[v.deger] : "/sosyal bagla" }),
+    hazirla: (o, v) => ({ ekran: sozdeki(v) || (Object.hasOwn(BAGLANTI, v.deger) ? BAGLANTI[v.deger] : "/sosyal bagla") }),
   },
   ayar: {
     ne: `bir ayarı değiştirir (id: ayarın adı, deger: seçeneği). ac/kapat olan ayarlar: ${AC_KAPAT.join(", ")}. Ötekiler: ${Object.entries(AYARLAR).filter(([k]) => !AC_KAPAT.includes(k)).map(([k, a]) => `${k}=${a.degerler.join("/")}`).join(", ")}`,
@@ -714,7 +720,10 @@ const ISLER = {
   },
   ekran: {
     ne: `düğmeli ekranı açar; "göster", "aç bakayım" denince (deger: ${Object.keys(EKRANLAR).join("/")})`,
-    hazirla: (o, v) => (Object.hasOwn(EKRANLAR, v.deger) ? { ekran: EKRANLAR[v.deger] } : { hata: "Böyle bir ekran yok." }),
+    hazirla: (o, v) => {
+      const ekran = sozdeki(v) || (Object.hasOwn(EKRANLAR, v.deger) && EKRANLAR[v.deger]);
+      return ekran ? { ekran } : { hata: `Böyle bir ekran yok. Ekranlar: ${Object.keys(EKRANLAR).join(", ")}` };
+    },
   },
   dugme_bas: {
     ne: "listede olmayan her iş: bir ekrandaki düğmeye basar (deger: ekran adı, ya da id: iş veya video, metin: düğmede yazan ya da istenen)",
@@ -939,10 +948,14 @@ const FIKIR_SOZU = /(?:kenara|deftere|bir yere|bi yere)\s+(?:yaz(?!ı)|not)|not\
 const PLATFORM = /youtube|tiktok|instagram|groq|runpod|github|buffer/;
 const BAGLA_SOZU = /^(?:(?:hadi|tamam|evet|o zaman|şimdi|yeniden|tekrar|sen|kendin|onu|bunu)\s)*bağla(?:n|yal[ıi]m|sana|yıver|r m[ıi]s[ıi]n|yabilir misin)?$/;
 const OLDU_MU = /^(?:(?:peki|şimdi|e|ee|yani)\s)*(?:oldu|bağland[ıi]|bağl[ıi])\s?m[ıiuü](?:\s(?:şimdi|acaba|peki))?$/;
-/** Açılacak ekranın komutu; söz kısa ve açık değilse "". */
+// "Hatırlatıp durma", "artık yazma" küçük modele tersini söyletebiliyor: kapatma sözü ve ayarın adı açıksa ona sorulmaz.
+const KAPAT_SOZU = /(?<!\p{L})(?:kapat(?:[ıi]ver|sana|al[ıi]m)?|yazma|atma|gönderme|hat[ıi]rlatma|haber verme|(?:hat[ıi]rlat|yaz|at|gönder)[ıi]p durma(?:s[ıi]n)?|istemiyorum)(?!\p{L})/u;
+/** Açılacak ekranın ya da kapatılacak ayarın komutu; söz kısa ve açık değilse "". */
 async function kisaYol(o, metin, gecmis) {
   const x = metin.toLocaleLowerCase("tr").replace(/[^\p{L}\d]+/gu, " ").trim();
   if (x.length < 80 && /(?:yaklaşan|s[ıi]radaki|hangi)\s(?:bayram|özel gün|kandil).*(?:var|göster|ne zaman)|(?:bayram|özel gün)(?:lar|ler)?\s(?:seyran\s)?(?:neler|ne)\svar/.test(x)) return "/gunler";
+  const kapanan = x.length < 100 && KAPAT_SOZU.test(x) && !/sahne|hik[aâ]ye|(?:bu|şu|son|o) video/.test(x) && AYARLAR[yakinAyar(x)];
+  if (kapanan && kapanan.degerler.includes("kapat")) return `${kapanan.komut} kapat`;
   if (x.length > 120 || /video|sahne|hik[aâ]ye/.test(x)) return "";
   if (/(?<!\p{L})yede[kğ]/u.test(x) && /(?<!\p{L})(?:al|ver|indir|gönder|çıkar)(?!an|[ıi]p)/u.test(x)) return "/yedek al";
   if (/para kazan(?!an)/.test(x) && /ne zaman|ne kadar|kaç|kald[ıi]|başla/.test(x)) return "/kazanc";
@@ -972,10 +985,13 @@ const ES_SOZ = { "/gunler": "bayram kandil yılbaşı sevgililer", "/basliklar":
 function yakinEkran(metin, enAz = 1) {
   const soz = adKoku(metin);
   const [ilk, ikinci] = Object.entries({ ...EKRANLAR, ...BAGLANTI })
-    .map(([ad, komut]) => ({ komut, puan: adKoku(`${ad} ${ES_SOZ[komut] || ""}`).filter((k) => soz.includes(k)).length * (Object.hasOwn(BAGLANTI, ad) ? 1.5 : 1) }))
+    .map(([ad, komut]) => ({ komut, puan: adKoku(`${ad} ${ES_SOZ[komut] || ""}`).filter((k) => soz.includes(k) && !(enAz > 1 && YAYGIN.has(k))).length * (Object.hasOwn(BAGLANTI, ad) ? 1.5 : 1) }))
     .sort((x, y) => y.puan - x.puan);
   return ilk.puan >= enAz && (ilk.puan > ikinci.puan || ilk.komut === ikinci.komut) ? ilk.komut : "";
 }
+
+/** Mert'in kendi sözü bir ekranı en az iki sözcükle anlatıyorsa yapay zekânın seçtiği başka ekran değil o açılır. */
+const sozdeki = (v) => (v.tekIs && v.yazi ? yakinEkran(v.yazi, 2) : "");
 
 // Hiçbir iş çalışmadan verilen "kapattım", "artık hatırlatmayacağım" sözü boştur.
 const YAPTIM = /(?:ekle|sil|yayınla|başlat|durdur|aç|kapat|değiştir|ayarla|zamanla|kaydet|kaldır|gönder|hatırlat|çevir|hallet|yap|[iİ]ptal et|kur)(?:[dt][ıiuü]m|(?:m[ae])?y?[ae]ca[ğk][ıi]m|(?:m[ae])?y?ece[ğk]im)(?!\p{L})/iu;
