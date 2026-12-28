@@ -56,8 +56,8 @@ ANATOMI = ("Anatomically correct body exactly as this species exists in nature, 
 MAKINE = "The body is built exactly as described: the same overall shape and size, the same number of parts, each part in its own place."
 MAKINELER = re.compile(r"\b(?:robots?|automaton|drone|machine|mechanical|clockwork|wind-?up|toy|statue|doll|puppet|scarecrow|snowman)\b", re.I)
 # "One glowing amber eye" yazan robota iki göz çizildi; yeri söylenince iki tarifte de tek göz çıktı
-TEK_GOZ = re.compile(r"\b(?:one single|a single|one)((?:\s+(?!eye|and|or|with)[\w-]+){0,3})\s+eye\b"
-                     r"(?!\s+(?:in the (?:middle|cent)|closed|shut|missing|covered|open|dark))", re.I)
+TEK_GOZ = re.compile(r"\b(?:one single|a single|one)((?:\s+(?!(?:eye|and|or|with|of|on|over|in|into|to|at|from|under|near|across|its|his|her|the|an?)\b)[\w-]+){0,5})\s+eye\b"
+                     r"(?!\s+(?:closed|shut|missing|covered|open|dark))(\s+in the (?:middle|cent))?", re.I)
 # Eylemin "ilk anı" istenince kahraman ana görseldeki dik duruşu kopyalıyor, poz veriyordu: kare eylemin ortasından.
 DOGAL = ("The character is caught unposed in mid-action: body turned toward the action, weight shifting, gaze on what is happening "
          "in the scene.")
@@ -631,6 +631,13 @@ _RESIM = r"pharmacy|drugstore|chemist|apothecary|hospital|clinic|first[- ]aid:a 
 _TABELA_RESMI = [(re.compile(rf"(?:{a})(?:['’]?s)?", re.I), r) for a, r in re.findall(r"([^:]+):([^|]+)\|?", _RESIM)]
 _BELLI_TABELA = r"(?!\s+(?:of|that|which|with|in the shapes?|shaped|reading|saying|showing|reads|says|shows|marked|painted with|bearing)\b)"
 _DUKKAN_TABELASI = re.compile(rf"\b(an?\s+(?:[\w-]+\s+){{0,4}}?)((?:ice[- ]|first[- ])?[\w'’é]+)(\s+(?:shop\s+|store\s+|house\s+)?sign(?:board)?)\b{_BELLI_TABELA}", re.I)
+# Bozuk harfler boyalı tabelada, yön levhasında ve afişte de çıktı; resimli ve boş yazım üç tohumda da temiz.
+_YAZILI = r"(?![^,.;]*\b(?:show|depict|advertis|read|say|writ|letter|portrait|picture|photo|draw|blank)\w*)"
+_BOYALI_TABELALAR = re.compile(rf"(?<!neon )\b((?:shop|store)\s+signs)\b{_BELLI_TABELA}{_YAZILI}", re.I)
+_YON_LEVHASI = re.compile(rf"\b(an?\s+(?:[\w-]+\s+){{0,3}}?signpost)\b{_BELLI_TABELA}{_YAZILI}", re.I)
+# "Posters that show only ..." üçüncü tohumda yine başlık yazdırdı, "covered edge to edge by" üçünde de; "pictures of ..." üçünde de temiz
+_AFIS_TURU = r"(?:(?:movie|film|cinema|concert|circus|theat(?:er|re)|travel|tourism|advertising|event|festival|music|propaganda)\s+)?"
+_AFIS = re.compile(rf"\b(?<!wanted )(?<!missing )(?:(an?\s+(?:(?!wanted\b|missing\b)[\w-]+\s+){{0,3}}?){_AFIS_TURU}poster|{_AFIS_TURU}posters)\b(?!-|\s+(?:frames?|beds?|paints?|boards?|girls?|child|boy|tubes?|paste|stands?|columns?|pillars?|shops?|artists?|designers?)\b){_BELLI_TABELA}{_YAZILI}", re.I)
 _NEON_TABELALAR = re.compile(rf"\bneon\s+(?:(?:shop|store|street|bar|advertising|city)\s+)?signs\b{_BELLI_TABELA}", re.I)
 _TAKSI = re.compile(r"\ban?\s+(?:(?!the\b|and\b|with\b|of\b|in\b)[\w-]+\s+){0,3}?(?:taxi(?:\s?cab)?|cab)\b(?!\s+(?:driver|stand|rank|stop|door|station|meter|sign|with)\b|['’])", re.I)
 
@@ -643,6 +650,9 @@ def tabela_resmi(metin: str) -> str:
 
     metin = _DUKKAN_TABELASI.sub(tek, metin)
     metin = _NEON_TABELALAR.sub("neon pictures of a fish, a star and a teacup on the shopfronts", metin, count=1)
+    metin = _BOYALI_TABELALAR.sub(r"\1 that show only a loaf of bread, a key and a boot", metin, count=1)
+    metin = _YON_LEVHASI.sub(r"\1 with blank arrow boards", metin, count=1)
+    metin = _AFIS.sub(lambda m: f"{m[1]}picture of a mountain" if m[1] else "pictures of a mountain and a ship", metin)
     return _TAKSI.sub(lambda m: f'{m[0]} with a roof light that reads "TAXI"', metin, count=1)
 
 
@@ -765,7 +775,7 @@ def _makine(metin: str, kahraman: str) -> str:
         return metin
     metin = _tarifteki_beden(metin)
     tek = len(re.findall(r"\beyes?\b", kahraman, re.I)) == 1       # "one blue eye and one green eye" iki gözdür
-    return TEK_GOZ.sub(lambda m: f"one single{m[1]} eye in the middle of its face", metin) if tek else metin
+    return TEK_GOZ.sub(lambda m: m[0] if m[2] else f"one single{m[1]} eye in the middle of its face", metin) if tek else metin
 
 
 def _ozel_ad(kahraman: str) -> set[str]:
@@ -1094,6 +1104,20 @@ _SABIT = re.compile(r"\b(?:doors?|gate|window|curtains?|shutters?|wheel|lever|ha
                     r"engine|(?:light)?house|tower|cabin|hut|castle|fire|campfire|bonfire)\b", re.I)
 
 
+# Oyuncak boyu ve ipli balon elde taşınır: kırmızı balon ana karede robotun kafasına bağlı çizildi, yalnız yürüdüğü sahneye ve portresine de geçti (28 Aralık)
+_OYUNCAK_BOY = re.compile(r"\b(?:toy|paper|origami|miniature|(?:palm|hand|fist|finger|thumb|matchbox)-(?:sized|long|wide))\b|\bmodel\s+(?:[\w-]+\s+)?(?:boat|ship|car|truck|train|plane|house)\b|"
+                          r"\bballoon\b.*\b(?:string|ribbon|helium|party|birthday|rubber|foil)\b|\b(?:helium|party|birthday|rubber|foil)\b.*\bballoon\b", re.I)
+
+
+# Avuç içi kadar da olsa takılı olduğu yerde durur: "the brass lever, a hand-sized lever"
+_TAKILI_PARCA = re.compile(r"\b(?:doors?|gate|window|curtains?|shutters?|wheel|lever|handle|crank|valve|switch|button|rail(?:ing)?|ladder|rudder|tiller|reins|lid|bridge|wall)\b", re.I)
+
+
+def _sabit_esya(nesne: str) -> bool:
+    ad = _ad_obegi(nesne)
+    return bool(_SABIT.search(ad)) and (bool(_TAKILI_PARCA.search(ad) or re.search(r"\bhot[\s-]air\b", nesne, re.I)) or not (_OYUNCAK_BOY.search(nesne) or _AVUC.search(nesne)))
+
+
 def _ele_alinir(nesne: str, ozel: list[str], alir: str) -> bool:
     """Sahnelerin birinde kahraman eşyayı eline alıyor mu ya da ona alir fiillerinden biriyle dokunuyor mu?"""
     ad = re.escape(_adi(nesne))
@@ -1113,7 +1137,7 @@ def elde_tasinir(bas: str, ozel: list[str], nesne: str) -> bool:
         return True
     ortak = _cumleler(bas)
     dunya = _dunya(ortak)
-    if not nesne or not bas or _gecer(nesne, " ".join(c for c in ortak if c not in dunya)) or _SABIT.search(_ad_obegi(nesne)) or _GIYILI.search(nesne) or re.search(r"\b(?:embedded|mounted|fixed|bolted|growing|carved)\s+(?:in|into|on|to|from)\b", nesne, re.I):
+    if not nesne or not bas or _gecer(nesne, " ".join(c for c in ortak if c not in dunya)) or _sabit_esya(nesne) or _GIYILI.search(nesne) or re.search(r"\b(?:embedded|mounted|fixed|bolted|growing|carved)\s+(?:in|into|on|to|from)\b", nesne, re.I):
         return False
     return _ele_alinir(nesne, ozel, f"(?:{_ELINE_ALIR}|{_ACAR})" if _adi(nesne) in _ACILAN else _ELINE_ALIR)
 

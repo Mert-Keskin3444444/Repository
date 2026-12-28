@@ -127,6 +127,24 @@ def test_kucaklayan_kahramanin_sarkan_kolu_sorulur():
     assert "kol" not in _turler(bas, "He runs beside the brown puppy.", KOPEK) and "kol" not in _turler(bas, "He runs.")
 
 
+@pytest.mark.parametrize("goz, var", [
+    ("one large round blue glass eye", True), ("one big blue eye in the middle of its face", True), ("one round eye", True), ("two blue eyes", False), ("one hand on its eye", False),
+    ("one blue eye and one green eye", False)])
+def test_tek_goz_uzun_tarifte_de_sorulur(goz, var):
+    """Üçten çok sıfatlı tek göz ne çizilen metinde ne denetçide tanınıyordu."""
+    bas = f"A waist-high tin robot with a dented head, {goz} and a red scarf. {DUNYA}."
+    assert ("goz" in {t for t, *_ in d.ana_sorulari(bas)}) is var
+    cizilen = k._makine(k.ANATOMI + " " + bas, bas)
+    assert ("one single" in cizilen) is (var and "in the middle" not in goz) and cizilen.count("in the middle of its face") == var
+    if var:
+        assert f"one single large {'round ' if 'round' in goz else ''}" in d.onarim_metni(bas, ("goz", "", True)) and "large large" not in d.onarim_metni(bas, ("goz", "", True))
+
+
+def test_tek_goz_onariminda_rengi_ve_cami_kalir():
+    bas = f"A waist-high tin robot with one big blue glass eye in the middle of its face. {DUNYA}."
+    assert "one single large blue glass eye in the middle of its face" in d.onarim_metni(bas, ("goz", "", True))
+
+
 def test_ana_gorselin_sorulari():
     tek = "A small copper robot with one glowing amber eye"
     robot = [("tur", "Is the main character in this image a robot?", True), ("ikiz", "Can you see more than one robot in this image?", False)]
