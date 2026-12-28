@@ -1458,6 +1458,6 @@ def test_kimsesiz_filmde_insan_sorulur(bas, ozel, sorulur):
     assert (soru in d.sahne_sorulari(bas, ozel)) == sorulur
     assert soru not in d.sahne_sorulari(bas, ozel, "An old shepherd with a grey beard.")
     if sorulur:
-        assert soru in d.ana_sorulari(bas)
+        assert soru in d.ana_sorulari(bas) and 0.35 < d.ESIK["kimse"] < 0.95
         onarim = d.onarim_metni(bas, soru)
         assert onarim.startswith("Remove the person") and "clothes" not in onarim
