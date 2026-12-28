@@ -94,8 +94,8 @@ test("Groq okuyamazsa Workers AI okur, günde en çok altı kez; ikisi de yoksa 
   assert.match(bozuk.son().text, /üretimde aksayan bir şey var:\n🔧 yüzler portresine döndürülemedi\n/);
   assert.doesNotMatch(bozuk.son().text, /kusur yok/);
   // Ayraçtan önceki söz tek başına anlaşılmalı: "konuşma modeli", "büyütme denetimi" diye kesiliyordu
-  await bozuk.gonder({ is: "yarim", notlar: ["UYARI: büyük konuşma modeli düştü (rc=1): bellek", "UYARI: 2 konuşan parçayı Kandinsky 6 çizdi, ses kişinin ama dudağı söze tam uymuyor", "DİKKAT: büyütme ince ayrıntıları değiştirmiş olabilir (büyütme denetimi, RIFE: ölçüm 1)"] });
-  assert.match(bozuk.son().text, /🔧 büyük konuşma modeli düştü\n🔧 2 konuşan parçayı Kandinsky 6 çizdi, ses kişinin ama dudağı söze tam uymuyor\n🔧 büyütme ince ayrıntıları değiştirmiş olabilir\n/);
+  await bozuk.gonder({ is: "yarim", notlar: ["UYARI: büyük konuşma modeli düştü (rc=1): bellek", "UYARI: 2 konuşan parçayı Kandinsky 6 çizdi, ses kişinin ama dudağı söze tam uymuyor", "DİKKAT: büyütme ince ayrıntıları değiştirmiş olabilir (büyütme denetimi, RIFE: ölçüm 1)", "klonladığın ses kullanılamadı (kayıt kısa), hikâyeyi hazır anlatıcı okudu"] });
+  assert.match(bozuk.son().text, /🔧 büyük konuşma modeli düştü\n🔧 2 konuşan parçayı Kandinsky 6 çizdi, ses kişinin ama dudağı söze tam uymuyor\n🔧 büyütme ince ayrıntıları değiştirmiş olabilir\n🔧 klonladığın ses kullanılamadı, hikâyeyi hazır anlatıcı okudu\n/);
 });
 
 test("tek sahnelik kusur ders olmaz; iki videoda ya da iki sahnede görülen olur, modelin el ve yüz sözü hiç olmaz", async () => {

@@ -14,7 +14,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "video"))
 import otonom_inceleme as i  # noqa: E402
 
 METIN = {"baslik": "B", "prompt": "a ||| b ||| c", "seslendirme": "bir ||| iki ||| üç"}
-NOTLAR = ["denetçinin geçiremediği: 2. sahne kisi", "UYARI: x", "1080x1920 60 fps", "parça 1/3 üretim sırasında yeniden çizildi (x), düzeldi"]
+NOTLAR = ["denetçinin geçiremediği: 2. sahne kisi", "UYARI: x", "1080x1920 60 fps", "parça 1/3 üretim sırasında yeniden çizildi (x), düzeldi",
+          "klonladığın ses kullanılamadı (kayıt kısa), hikâyeyi hazır anlatıcı okudu"]
 
 
 def test_uzun_videoda_ilk_ve_son_sahne_dahil_alti_sahne():
@@ -33,7 +34,7 @@ def test_her_satir_bir_sahnenin_basi_ortasi_sonu(tmp_path, dikey):
                     "-filter_complex", "[0][1][2]concat=n=3[v]", "-map", "[v]", "-pix_fmt", "yuv420p", video], check=True)
     v = i.hazirla({"id": 7, "dersler": ["yazi.0"]}, METIN, video, dikey, "VID", NOTLAR)
     assert (v["is"], v["videoId"], v["toplam"], v["dersler"]) == ("7", "VID", 3, ["yazi.0"])
-    assert v["sahneler"] == [{"no": 1, "soz": "bir"}, {"no": 2, "soz": "iki"}, {"no": 3, "soz": "üç"}] and len(v["notlar"]) == 3
+    assert v["sahneler"] == [{"no": 1, "soz": "bir"}, {"no": 2, "soz": "iki"}, {"no": 3, "soz": "üç"}] and len(v["notlar"]) == 4
     w, h = i.HUCRE[dikey]
     ilk, iki = (Image.open(io.BytesIO(base64.b64decode(r))).convert("RGB") for r in v["resimler"])
     assert ilk.size == (3 * w, 2 * h) and iki.size == (3 * w, h)

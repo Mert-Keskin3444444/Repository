@@ -18,7 +18,7 @@ EN_COK_SAHNE = 6
 ANLAR = (.15, .5, .85)              # sahnenin başı, ortası, sonu
 HUCRE = {True: (360, 640), False: (512, 288)}
 KALITE = "7"                        # göze 4 ile aynı, üçte bir küçük (~0,4 MB): botun 10 ms işlemci hakkı okumaya yetsin
-NOT = re.compile(r"UYARI|DİKKAT|geçiremediği|yeniden çizildi")
+NOT = re.compile(r"UYARI|DİKKAT|geçiremediği|yeniden çizildi|^klonladığın ses kullanılamadı")
 
 
 def _sure(video: str) -> float:

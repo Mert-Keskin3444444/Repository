@@ -115,7 +115,7 @@ export function nottanKusur(notlar) {
     const nolar = (n.match(/parça ([\d, ]+)/)?.[1] || "").split(",").map(Number).filter(Boolean);
     for (const [, kod] of bulunan) for (const no of nolar.length ? nolar : [0]) ekle(k, kod, no);
     // Ayraçtan sonrası ölçüm ve hata dökümüdür, Mert'e yazılmaz; bütünü üretim notlarında durur.
-    if (!bulunan.length && /UYARI|DİKKAT/.test(n)) teknik.push(n.replace(/^(?:UYARI|DİKKAT): /, "").split(/ \(|: /)[0].slice(0, 160));
+    if (!bulunan.length && /UYARI|DİKKAT|^klonladığın ses kullanılamadı/.test(n)) teknik.push(n.replace(/^(?:UYARI|DİKKAT): /, "").replace(/ \([^)]*\), /, ", ").split(/ \(|: /)[0].slice(0, 160));
   }
   return { k, teknik };
 }
