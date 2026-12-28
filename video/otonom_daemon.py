@@ -597,11 +597,13 @@ def main() -> None:
     if silinen:
         print(f"[daemon] 7 gunden eski {silinen} ara dosya silindi", flush=True)
     threading.Thread(target=_nabiz_dongusu, daemon=True).start()
+    bosta = IDLE_STOP_SEC
     paylasim_gonder.arkada_gonder()         # önceki açılışta yarım kalan kopyalar
     while True:
-        sinir = IDLE_STOP_SEC
+        sinir = bosta
         try:
             data = fetch_queue()
+            sinir = bosta = int(data.get("bosta_sn") or IDLE_STOP_SEC)      # Mert'in bottan yazdığı süre
             job = siradaki_is([*(data.get("queue") or []), *diskteki_isler()])
             if job:
                 print(f"[daemon] is basladi: #{job.get('id')} {job.get('baslik') or job.get('konu')}", flush=True)
@@ -619,10 +621,10 @@ def main() -> None:
             arsiv_gonder.bekleyenleri_gonder()      # kuyruk boş: üretim ve yayın bitti, boşta sayacı bundan etkilenmez
         except Exception as exc:
             print(f"[daemon] kuyruga ulasilamadi: {type(exc).__name__}: {exc}")
-            sinir = max(IDLE_STOP_SEC, ERISIM_YOK_STOP_SEC)
+            sinir = max(bosta, ERISIM_YOK_STOP_SEC)
         if os.environ.get("MERT_AUTO_STOP", "1").strip() == "1" and time.time() - max(son_is, son_aktivite()) >= sinir:
             # Arşiv gönderimi dakikalar sürebilir; o arada gelen iş kapanan podda kalmasın
-            if sinir == IDLE_STOP_SEC and _bekleyen_is_var():
+            if sinir == bosta and _bekleyen_is_var():
                 time.sleep(POLL_SEC)
                 continue
             if not kapanis_denemesi:

@@ -50,7 +50,7 @@ function gecerliMesaj(m) {
 }
 
 function kur({ kv = {}, pods = [], bakiye = 10, groq, runpodYok = false, ytYok = false, yorumlar = [] } = {}) {
-  const store = new Map(Object.entries(kv).map(([k, v]) => [k, typeof v === "string" ? v : JSON.stringify(v)]));
+  const store = new Map(Object.entries({ nobetci: { ts: Date.now() }, ...kv }).map(([k, v]) => [k, typeof v === "string" ? v : JSON.stringify(v)]));
   const kayit = { tg: [], runpod: [], yt: [], yazma: 0 };
   const video = { id: VID, status: { privacyStatus: "private", embeddable: true }, statistics: { viewCount: "1200", likeCount: "60", commentCount: "4" }, snippet: { title: "Video <1>", description: "Eski & açıklama", categoryId: "24", tags: ["x", "y"], defaultLanguage: "tr", publishedAt: "2026-12-20T10:00:00Z" } };
   const env = {
@@ -116,10 +116,26 @@ const HER_SEY = () => ({
   yayin_plani: [{ videoId: VID, ts: Date.now() + 86400000 }],
 });
 
+// Menü sade kalsın derken hiçbir özellik kaybolmasın: hepsine ana ekrandan düğmeyle ulaşılır.
+const OZELLIKLER = [
+  "/uret_rastgele", "/uret_konu", "/uret_sihirbaz", "/video_ayar", "/altyazi", "/trend", "/dizi", "/konusma", "/secim", "/oylar", "/film", "/otofabrika", "/kuyruk", "/gecmis", "/videolar", "/yorumlar", "/istatistik", "/yayin_mod",
+  "/podlar", "/video_durum", "/link", "/bakiye", "/depolama", "/gpulist", "/uyari", "/rapor_ayar", "/kapanma", "/kapanma yaz", "/anahtarlar", "/anahtarlar groq", "/youtube_bagla", "/repo", "/arge", "/yardim", "/onarim", "/gelistir", "+/site",
+];
+
+test("menüler sade: ana ekranda ve her menüde en çok sekiz seçenek var", async () => {
+  for (const ortam of [{ pods: [pod], kv: HER_SEY() }, { pods: [] }]) {
+    for (const komut of ["/panel", "/kat_video", "/ozel", "/kat_yt", "/ayarlar", "/bildirimler", "/sistem"]) {
+      const b = kur(ortam);
+      await b.dokun(komut);
+      assert.ok(veri(b.son()).length <= 8, `${komut}: ${veri(b.son()).length} seçenek`);
+    }
+  }
+});
+
 test("paneldeki her düğme çalışan bir ekrana gider ve Telegram'ın kabul edeceği mesaj üretir", async () => {
   // Her düğmeye temiz bir botta dokunulur; çıkan yeni düğmeler de sıraya girer.
   for (const ortam of [{ pods: [pod] }, { pods: [] }]) {
-    const gorulen = new Set(["/panel", "/ayarlar", "/istatistik", "/yardim"]);
+    const gorulen = new Set(["/panel"]);
     for (const komut of gorulen) {
       const b = kur({ ...ortam, kv: HER_SEY(), groq: () => paket });
       await b.dokun(komut);
@@ -128,7 +144,7 @@ test("paneldeki her düğme çalışan bir ekrana gider ve Telegram'ın kabul ed
       assert.ok(!/^Hata:/m.test(metin), `${komut}: ${metin}`);
       for (const m of b.kayit.tg) for (const v of veri(m)) if (!/^\/(uret_(sec|tarz)|olustur_pod|evrim)/.test(v)) gorulen.add(v);
     }
-    for (const k of ["/is a1", "/kayit g0", `/yt ${VID}`, "/sistem", "/onaylar", "/rapor", "/hatirlat 18", "/is_sil a1", "/takvim", "/takvim ac", "/takvim saat 12"]) assert.ok(gorulen.has(k), `${k} hiçbir ekrandan açılamıyor`);
+    for (const k of ["/is a1", "/kayit g0", `/yt ${VID}`, "/sistem", "/onaylar", "/rapor", "/hatirlat 18", "/is_sil a1", "/takvim", "/takvim ac", "/takvim saat 12", ...OZELLIKLER]) assert.ok(gorulen.has(k), `${k} hiçbir ekrandan açılamıyor`);
     assert.ok(gorulen.size > 70, String(gorulen.size));
   }
 });
@@ -156,10 +172,16 @@ test("alt klavyedeki her tuş doğru ekranı açar", async () => {
   const b = kur({ kv: HER_SEY() });
   await b.yaz("/start");
   const tuslar = b.kayit.tg.find((m) => m.reply_markup?.keyboard).reply_markup.keyboard.flat().map((t) => t.text);
-  const beklenen = [/MERT ENGINE/, /YENİ VİDEO/, /ÜRETİM KUYRUĞU/, /GEÇMİŞİ/, /Kanal &amp; Co/, /FİNANS/];
+  const beklenen = [/MERT ENGINE/, /YENİ VİDEO/, /ÜRETİM KUYRUĞU/, /<b>YAYIN<\/b>/];
+  assert.equal(tuslar.length, beklenen.length);
   for (const [i, t] of tuslar.entries()) {
     await b.yaz(t);
     assert.match(b.son().text, beklenen[i], t);
+  }
+  // Eski alt klavye Telegram'da bir süre daha görünür.
+  for (const [t, ekran] of [["🎞 Geçmiş", /GEÇMİŞİ/], ["📺 YouTube", /<b>YAYIN<\/b>/], ["💰 Finans", /FİNANS/]]) {
+    await b.yaz(t);
+    assert.match(b.son().text, ekran, t);
   }
 });
 

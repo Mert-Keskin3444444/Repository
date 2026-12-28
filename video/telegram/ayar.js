@@ -128,15 +128,13 @@ async function sihirbazEkrani(o, ayar, not = "") {
   const tarzlar = Object.entries(o.a.TARZLAR).map(([k, t]) => dugme(t.ad, `/uret_tarz ${k}`));
   await ciz(
     o,
-    [not ? `${not}\n` : null, "🪄 <b>YENİ VİDEO</b> (1/3)", "", ...ozetSatirlari(ayar), "", "Ayarları seç, sonra bir tarza, Rastgele'ye veya kendi konuna dokun. Pod kapalıyken de hazırlayabilirsin ($0)."],
+    [not ? `${not}\n` : null, "🎨 <b>TARZ SEÇ</b>", "", `Kalite: <b>${degerAdi("res", ayar.res)}</b> • ${ayar.sahne} sahne`, "Bir tarza dokun, o tarzda konular önereyim. Senaryo yazmak ücretsiz, pod açılmaz."],
     [
       satir("yayin", "/uret_yayin"),
       satir("sure", "/uret_sure"),
-      satir("res", "/uret_res"),
-      [dugme("🎛 Bütün Video Ayarları", "/video_ayar")],
-      [dugme("🎲 Rastgele", "/uret_rastgele", "primary"), dugme("✍️ Kendi Konum", "/uret_konu")],
       ...Array.from({ length: Math.ceil(tarzlar.length / 2) }, (_, i) => tarzlar.slice(i * 2, i * 2 + 2)),
-      [dugme("⬅ Video Menüsü", "/kat_video"), ANA],
+      [dugme("🎛 Bütün Ayarlar", "/video_ayar"), dugme("⬅ Yeni Video", "/kat_video")],
+      [ANA],
     ]
   );
 }
@@ -205,10 +203,10 @@ export async function fabrikaCiz(o, { pod = null } = {}) {
     ],
     [
       kalan && !podAcik && !yaziliyor ? [dugme(`▶️ Podu Aç, ${kalan} Videoyu Üret`, `/otofabrika ac ${kalan}`, "success")] : null,
-      pod?.ikinci ? [dugme("▶️ İkinci Podla Üret", `/otofabrika ac ${kalan} ikinci`)] : null,
+      pod?.ikinci ? [dugme(pod.ikinci, `/otofabrika ac ${kalan} ikinci`)] : null,
       [1, 3, 5].map((n) => dugme(`▶️ ${n} video`, `/otofabrika ac ${n}`)),
       [...(kalan ? [dugme("🛑 Durdur", "/otofabrika kapat", "danger")] : []), dugme("🎛 Video Ayarları", "/video_ayar")],
-      [dugme("⬅ Video Menüsü", "/kat_video"), ANA],
+      [dugme("⬅ Yeni Video", "/kat_video"), ANA],
     ]
   );
 }

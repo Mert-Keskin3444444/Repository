@@ -178,13 +178,15 @@ def _isle(ag, kareler: np.ndarray, cihaz: str, maske: np.ndarray | None = None) 
 
 
 def _yamalar(klasor: str, kareler) -> dict[int, list]:
-    """Yeniden çizilen yerler; sayıları klasördeki sonuc.json'a yazılır. Okunamayan çizim netleştirmeyi düşürmez."""
+    """Yeniden çizilen yerler; sayıları ya da hatası klasördeki sonuc.json'a yazılır. Okunamayan çizim netleştirmeyi düşürmez."""
+    cikti, atilan, ek = {}, 0, {}
     try:
         cikti, atilan = hizli_ciz.yamalar(klasor, kareler, hizli_ciz.yuz_sayar())
     except Exception as e:
         print(f"[!] Yeniden çizilen yerler konulamadı ({type(e).__name__}: {e})", flush=True)
-        return {}
-    Path(klasor, "sonuc.json").write_text(json.dumps({"kare": len(cikti), "atilan": atilan}), encoding="utf-8")
+        ek = {"hata": f"{type(e).__name__}: {e}"[:160]}
+    if os.path.isdir(klasor):
+        Path(klasor, "sonuc.json").write_text(json.dumps({"kare": len(cikti), "atilan": atilan, **ek}), encoding="utf-8")
     return cikti
 
 

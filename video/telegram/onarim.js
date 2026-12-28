@@ -1,16 +1,20 @@
 /**
- * Botun kendini denemesi. Yeni sürüm yayınlanınca tools/onarim/yayinla.mjs bu uçtan canlı botun ekranlarını açtırır;
- * biri kırıksa önceki sürüme döner. Deneme sohbete mesaj atmaz, kayda yazmaz, para harcatan hiçbir şeye dokunmaz.
+ * Botun kendini denemesi, onarması ve geliştirmesi.
+ *
+ * Deneme: yeni sürüm yayınlanınca tools/onarim/yayinla.mjs bu uçtan canlı botun ekranlarını açtırır; biri kırıksa önceki sürüme döner.
+ * Deneme sohbete mesaj atmaz, kayda yazmaz, para harcatan hiçbir şeye dokunmaz.
+ *
+ * Onarım ve geliştirme: GitHub'da 15 dakikada bir çalışan tools/onarim/onar.mjs defteri okur. Hatayı yeniden kurar ya da istenen özelliği
+ * ele alır, kodu buradaki yapay zekâ ucuna yazdırır, dener ve sonucu bildirir. Canlı botta depo anahtarı yoktur: kodunu kendisi değiştiremez,
+ * defteri tutar ve Mert'e haber verir. Pod gerekmez.
  */
+import { ANA, ciz, dugme, e, kisa, tarih, uretimDurumu, uretiyorMu } from "./panel.js";
+import { DEFTER, DEFTER_BOYU, kasetAdi, onariciCalisiyor, ozet } from "./kaset.js";
+import { cfSor, groqSor } from "./model.js";
 
 /** Yalnız okuyan ekranlar. "/" ile başlayan düğme, ötekiler Mert'in yazdığı mesaj gibi işlenir. */
-export const DENENEN_EKRANLAR = ["/panel", "/kat_video", "/uret_sihirbaz", "/kuyruk", "/gecmis", "/onaylar", "/otofabrika", "/ayarlar", "/video_ayar", "/yardim", "kuyruk"];
+export const DENENEN_EKRANLAR = ["/panel", "/kat_video", "/uret_sihirbaz", "/kuyruk", "/gecmis", "/onaylar", "/otofabrika", "/ayarlar", "/video_ayar", "/yardim", "/onarim", "kuyruk"];
 const ETIKETLER = new Set(["b", "i", "u", "s", "a", "code", "pre", "blockquote", "tg"]);
-
-async function ozet(metin) {
-  const h = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(metin));
-  return [...new Uint8Array(h)].map((b) => b.toString(16).padStart(2, "0")).join("");
-}
 
 /** Telegram'ın reddedeceği ya da içi bozuk mesajın kusuru, sağlamsa "". Mesajın kendisi yazılmaz: yayın günlüğü herkese açık. */
 export function ekranKusuru(m) {
@@ -41,9 +45,10 @@ async function ekranDene(env, isle, ekran) {
   const kv = env.CHAT_MEMORY;
   const denemeEnv = {
     ...env,
+    KASET_DENE: true, // hata kaydı açıkken: Mert'in her dokunuşu o yoldan geçer
     YAZAR: undefined,
     AI: undefined,
-    CHAT_MEMORY: { get: (ad, tur) => kv.get(ad, tur), put: async () => {}, delete: async () => {} },
+    CHAT_MEMORY: { get: (ad, tur) => kv.get(ad, tur), list: (ek) => kv.list(ek), put: async () => {}, delete: async () => {} },
     TELEGRAM_BOT_TOKEN: async (metod, veri) => {
       if (veri?.text) mesajlar.push(veri);
       return { ok: true, result: { message_id: 1 } };
@@ -55,19 +60,163 @@ async function ekranDene(env, isle, ekran) {
   if (!mesajlar.length) return "ekran hiç mesaj göndermedi";
   // Dış bağlantı kopukluğu sürümün kusuru değildir: eski sürüme dönmek onu düzeltmez.
   const hata = mesajlar.map((m) => String(m.text)).find((t) => /^Hata:/.test(t) && !/bağlantı kurulamadı/.test(t));
-  return hata ? hata.slice(0, 200) : mesajlar.map(ekranKusuru).find(Boolean) || "";
+  return hata ? hata.split("\n")[0].slice(0, 200) : mesajlar.map(ekranKusuru).find(Boolean) || "";
 }
 
-/** Yalnız yayın işinin bildiği anahtarla açılır: botta anahtarın kendisi değil özeti durur (ONARIM_OZET). isle: guncellemeIsle. */
-export async function onarimIstegi(request, env, isle) {
+// ───────── Onarıcının uçları ─────────
+/** Onarımın sınırları: bot ekranında ve onarıcıda aynı sayılar geçer. */
+export const GUNLUK_IS = 6;
+export const IS_BASINA_DENEME = 3;
+const GUNLUK_YZ = 24; // Groq'un günlük hakkı senaryo yazımıyla ortak
+const deftere = async (kv) => (await kv.get(DEFTER, "json").catch(() => null)) || [];
+const bugun = () => new Date().toISOString().slice(0, 10);
+
+async function durumUcu(env) {
+  const kv = env.CHAT_MEMORY;
+  const [defter, kapali, geri, nabiz] = await Promise.all([deftere(kv), kv.get("onarim_kapali", "text"), kv.get("onarim_geri", "text"), kv.get("onarim_nabiz", "text")]);
+  if (Date.now() - Number(nabiz || 0) > 20 * 60000) await kv.put("onarim_nabiz", String(Date.now()));
+  // Video üretilirken yeni sürüm yayınlanmaz: podun haberleri yarıda kalmasın.
+  const uretiyor = uretiyorMu(await uretimDurumu(async (_, ad, varsayilan, tur) => (await kv.get(ad, tur || "text").catch(() => null)) ?? varsayilan, env));
+  return { surum: env.SURUM || "", kapali: Boolean(kapali), geri, uretiyor, defter };
+}
+
+/** Önce Groq'un 120b'si, hakkı dolduysa Cloudflare'deki aynı model; yargic: sonucu okuyan başka bir model. Yanıt { model, metin } ya da { hata }. */
+async function yamaYazdir(env, { mesajlar, yargic }) {
+  const kv = env.CHAT_MEMORY, sayac = `onarim_yz:${bugun()}`;
+  const n = Number((await kv.get(sayac, "text")) || 0);
+  if (n >= GUNLUK_YZ) return { hata: "günlük hak doldu" };
+  await kv.put(sayac, String(n + 1), { expirationTtl: 2 * 86400 });
+  const govde = { messages: mesajlar, temperature: 0.2, reasoning_effort: "medium" };
+  const oku = (d) => d?.choices?.[0]?.message?.content || d?.response || d?.output?.flatMap((x) => x.content || []).find((c) => c.type === "output_text")?.text || "";
+  const denenen = [];
+  const gemma = ["cloudflare gemma-4-26b", async () => env.AI && (await cfSor(env, "@cf/google/gemma-4-26b-a4b-it", { messages: mesajlar, max_tokens: 1500 }, { messages: mesajlar, max_tokens: 1500 })).d];
+  for (const [model, sor] of [
+    ...(yargic ? [gemma] : []),
+    ["groq gpt-oss-120b", async () => (await groqSor(env, { ...govde, model: "openai/gpt-oss-120b", max_completion_tokens: 2400 }, 60000)).d],
+    ["cloudflare gpt-oss-120b", async () => env.AI && (await cfSor(env, "@cf/openai/gpt-oss-120b", { ...govde, max_tokens: 6000 }, { messages: mesajlar, max_tokens: 6000 })).d],
+  ]) {
+    const d = await sor().catch((h) => ({ error: { message: String(h?.message || h) } }));
+    const metin = oku(d);
+    if (metin) return { model, metin };
+    denenen.push(`${model}: ${String(d?.error?.message || "boş yanıt").slice(0, 160)}`);
+  }
+  return { hata: denenen.join(" | ") };
+}
+
+const SONUC_YAZISI = {
+  onarildi: (k) =>
+    k.ad === "istek"
+      ? `✅ <b>${k.kendi ? "Kendimi geliştirdim" : "İstediğin değişiklik yayında"}</b>\n${e(k.yer)}\n\n${e(k.not || "")}`
+      : `✅ <b>Bir hatamı kendim onardım</b>\n${e(k.yer)} artık çalışıyor. ${e(k.not || "")}\nDenedim, bütün testler geçti, yeni sürüm yayında.`,
+  birakildi: (k) =>
+    k.ad === "istek"
+      ? `⚠️ <b>İstediğin değişikliği yapamadım</b>\n${e(k.yer)}\n\n${e(k.not || "")}\nBot eski hâliyle çalışıyor.`
+      : `⚠️ <b>Bir hatamı onaramadım</b>\nYer: ${e(k.yer)}. ${e(k.not || "")}\nBotun geri kalanı çalışıyor, kod değişmedi. Hata defterde duruyor.`,
+  geri_alindi: (k) => `↩️ <b>Değişiklik geri alındı</b>\n${e(k.yer)} önceki hâline döndü.`,
+};
+/** Onarıcının sonucu deftere işlenir; Mert'e yalnız iş bitince yazılır. */
+async function sonucUcu(env, { imza, durum, not = "", commit = "", yeni }, tgCall) {
+  const kv = env.CHAT_MEMORY;
+  const defter = await deftere(kv);
+  // yeni: onarıcının boş vakitte kendi bulduğu iş; Mert'in defterinde de görünsün.
+  if (yeni && !defter.some((x) => x.imza === imza)) defter.push({ imza, ad: yeni.ad, yer: kisa(yeni.yer, 90), kendi: true, ilk: Date.now(), son: Date.now() });
+  const k = defter.find((x) => x.imza === imza);
+  if (!k) return { ok: false };
+  // Geri alınamayan onarım yayında kalır; neden yapılamadığı Mert'e yazılır.
+  if (durum === "onarildi_kaldi") {
+    await kv.delete("onarim_geri");
+    await tgCall(env.TELEGRAM_BOT_TOKEN, "sendMessage", { chat_id: env.TELEGRAM_USER_ID, text: `⚠️ <b>Geri alamadım</b>\n${e(k.yer)}\n${e(kisa(not, 300))}`, parse_mode: "HTML" });
+    return { ok: true };
+  }
+  Object.assign(k, { durum, not: kisa(not, 300), degisti: Date.now(), ...(commit ? { commit } : {}), tur: (k.tur || 0) + ({ deneniyor: 1, yeni: -1 }[durum] || 0) }); // yapay zekâ yanıt vermediyse deneme sayılmaz
+  await kv.put(DEFTER, JSON.stringify(defter.slice(-DEFTER_BOYU)));
+  if (durum === "geri_alindi") await kv.delete("onarim_geri");
+  // Kendi aradığı işte başarısız deneme Mert'i ilgilendirmez.
+  if (SONUC_YAZISI[durum] && !(k.kendi && durum === "birakildi")) {
+    const tuslar = [durum === "onarildi" && [dugme("↩️ Geri Al", `/onarim geri ${imza}`)], [dugme("🔧 Hata Defteri", "+/onarim")]].filter(Boolean);
+    await tgCall(env.TELEGRAM_BOT_TOKEN, "sendMessage", { chat_id: env.TELEGRAM_USER_ID, text: SONUC_YAZISI[durum](k), parse_mode: "HTML", reply_markup: { inline_keyboard: tuslar } });
+  }
+  return { ok: true };
+}
+
+/** Yalnız yayın işinin ve onarıcının bildiği anahtarla açılır: botta anahtarın kendisi değil özeti durur (ONARIM_OZET). */
+export async function onarimIstegi(request, env, { guncellemeIsle, tgCall }) {
   const url = new URL(request.url);
   if (!url.pathname.startsWith("/onarim/")) return null;
   if (!env.ONARIM_OZET || (await ozet(request.headers.get("x-onarim") || "")) !== env.ONARIM_OZET) return new Response("unauthorized", { status: 401 });
-  if (url.pathname !== "/onarim/deneme") return new Response("", { status: 404 });
+  const uc = `${request.method} ${url.pathname.slice("/onarim/".length)}`;
+  if (uc === "GET durum") return Response.json(await durumUcu(env));
+  if (uc === "GET kaset") {
+    const kaset = await env.CHAT_MEMORY.get(kasetAdi(url.searchParams.get("imza")), "text");
+    return new Response(kaset, { status: kaset ? 200 : 404 });
+  }
+  if (uc === "POST yama") return Response.json(await yamaYazdir(env, await request.json()));
+  if (uc === "POST sonuc") return Response.json(await sonucUcu(env, await request.json(), tgCall));
+  if (uc !== "GET deneme") return new Response("", { status: 404 });
   const surum = env.SURUM || "";
   const ekran = url.searchParams.get("ekran");
   if (!ekran) return Response.json({ surum, ekranlar: DENENEN_EKRANLAR });
   if (!DENENEN_EKRANLAR.includes(ekran)) return new Response("", { status: 404 });
-  const hata = await ekranDene(env, isle, ekran).catch((h) => String(h?.message || h).slice(0, 200));
+  const hata = await ekranDene(env, guncellemeIsle, ekran).catch((h) => String(h?.message || h).slice(0, 200));
   return Response.json({ surum, ekran, hata });
+}
+
+// ───────── Telegram ekranı ─────────
+export const GELISTIR_ISTEMI = "🧬 Bota ne eklensin ya da botta ne değişsin?";
+const DURUMLAR = { yeni: "⏳ sırada", deneniyor: "🔧 üzerinde çalışılıyor", onarildi: "✅ yayında", birakildi: "⚠️ yapamadım", yetmedi: "⚠️ onarım yetmedi", geri_alindi: "↩️ geri alındı" };
+const SINIRLAR = [
+  "<b>Yapabildiğim:</b> bu botun kendi kodundaki hataları onarmak, istediğin küçük özelliği yazmak. Pod açılmaz, para harcanmaz.",
+  "<b>Dokunmadığım:</b> pod açma ve kapatma, para, anahtarlar, giriş ve yayın izinleri, testler, video üretim motoru.",
+  "<b>Elimden gelmeyen:</b> YouTube, RunPod ya da yapay zekâ servisi çökerse onu düzeltemem. Büyük ya da belirsiz isteği yapamayabilirim.",
+  `<b>Güvenlik:</b> yazdığım kod önce burada değil ayrı yerde denenir; bütün testleri geçmezse yayına girmez. Yayında ekranlar bozulursa önceki sürüme dönülür. Günde en çok ${GUNLUK_IS} iş, iş başına ${IS_BASINA_DENEME} deneme.`,
+];
+
+async function istekEkle(kv, istek) {
+  const defter = await deftere(kv);
+  if (defter.some((k) => k.istek === istek && ["yeni", "deneniyor"].includes(k.durum))) return;
+  const simdi = Date.now();
+  defter.push({ imza: `i${simdi.toString(36)}`, ad: "istek", istek, yer: kisa(istek, 90), ilk: simdi, son: simdi, durum: "yeni" });
+  await kv.put(DEFTER, JSON.stringify(defter.slice(-DEFTER_BOYU)));
+}
+
+/** /onarim: defter, açma kapama ve geri alma. /gelistir <istek> (eski adıyla /evrim): bota yeni özellik. */
+export async function onarimKomutu(cmd, parts, o) {
+  const gelistir = cmd === "/gelistir" || cmd === "/evrim";
+  if (cmd !== "/onarim" && !gelistir) return false;
+  const kv = o.env.CHAT_MEMORY;
+  const istek = gelistir ? parts.slice(1).join(" ").trim().slice(0, 600) : "";
+  if (gelistir && !istek) {
+    await o.a.tgCall(o.env.TELEGRAM_BOT_TOKEN, "sendMessage", { chat_id: o.chatId, text: `${GELISTIR_ISTEMI}\nTek ve açık bir şey yaz. Bu mesaja yanıt olarak gönder.`, reply_markup: { force_reply: true, input_field_placeholder: "Örn: Kuyruk ekranında toplam süre de yazsın" } });
+    return true;
+  }
+  const [, is, imza] = gelistir ? [] : parts;
+  if (istek) await istekEkle(kv, istek);
+  if (is === "kapat") await kv.put("onarim_kapali", "1");
+  if (is === "ac") await kv.delete("onarim_kapali");
+  const defter = await deftere(kv);
+  const geri = is === "geri" && defter.find((k) => k.imza === imza && k.durum === "onarildi");
+  if (geri) await kv.put("onarim_geri", imza);
+  const kapali = is === "kapat" || (is !== "ac" && Boolean(await kv.get("onarim_kapali", "text")));
+  const calisiyor = !kapali && (await onariciCalisiyor(kv));
+  const son = defter.filter((k) => k.durum === "onarildi").sort((a, b) => b.degisti - a.degisti)[0];
+  await ciz(
+    o,
+    [
+      "🔧 <b>KENDİNİ ONARMA VE GELİŞTİRME</b>",
+      kapali ? "⏸ Kapalı. Hatalar ve istekler yine deftere yazılır." : calisiyor ? "🟢 Açık. Defterime sürekli bakıyorum, iş yoksa kendi kodumda hata arıyorum." : "🟡 Açık, ama iki saattir deftere bakılmadı. Sıradaki işler bekliyor.",
+      istek && `\n🧬 İsteğini deftere yazdım: ${e(kisa(istek, 200))}\nBitince ya da yapamazsam buraya yazarım.`,
+      geri && "\n↩️ Geri alınıyor, 15-30 dakika içinde önceki hâline döner.",
+      "",
+      "📒 <b>Defter</b>",
+      ...(defter.length ? defter.slice(-8).reverse().map((k) => `${DURUMLAR[k.durum] || k.durum} • ${k.ad === "istek" ? "🧬 " : ""}${e(k.yer)} • ${tarih(k.degisti || k.son)}`) : ["Boş, bilinen hata yok."]),
+      "",
+      ...SINIRLAR,
+    ],
+    [
+      [dugme("🧬 Yeni Özellik İste", "/gelistir")],
+      son && !geri ? [dugme("↩️ Son Değişikliği Geri Al", `/onarim geri ${son.imza}`)] : null,
+      [kapali ? dugme("▶️ Aç", "/onarim ac") : dugme("⏸ Kapat", "/onarim kapat"), dugme("🔄 Yenile", "/onarim"), ANA],
+    ]
+  );
+  return true;
 }

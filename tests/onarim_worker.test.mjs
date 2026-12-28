@@ -48,6 +48,16 @@ test("kırılan ekran denemede görünür", async () => {
   assert.match((await (await b.iste("/onarim/deneme?ekran=/kuyruk")).json()).hata, /^Hata: /);
 });
 
+test("deneme hata kaydı açıkken yapılır: kayıt yolu bozuksa yayın geri döner", async () => {
+  const b = bot({ uret_kuyruk: "[]" });
+  const okunan = [];
+  const kv = b.env.CHAT_MEMORY.get;
+  b.env.CHAT_MEMORY.get = async (ad, tur) => (ad === "uret_kuyruk" && okunan.push(tur?.type || tur), kv(ad, tur));
+  assert.equal((await (await b.iste("/onarim/deneme?ekran=/kuyruk")).json()).hata, "");
+  assert.ok(okunan.length && okunan.every((t) => t === "text"), "ekran kaydın üzerinden okumadı"); // kaset her kaydı metin olarak alır
+  assert.deepEqual(b.yazilan, []);
+});
+
 test("Telegram'ın reddedeceği ekran kusurludur", () => {
   const tus = (callback_data) => ({ inline_keyboard: [[{ text: "x", callback_data }]] });
   assert.equal(ekranKusuru({ text: "<b>Kuyruk</b> 3 &lt; 5", parse_mode: "HTML", reply_markup: tus("/kuyruk") }), "");
