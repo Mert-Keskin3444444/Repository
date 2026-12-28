@@ -486,6 +486,37 @@ def test_kendi_sesiyle_anlatim_bozuk_kayitta_hazir_anlaticiya_doner(tmp_path, mo
         assert Path(isler[-1]["kayit"]).name == "korku.wav" and isler[-1]["kayit_sozu"] == oa.RUHLAR["korku"].soz
 
 
+def test_klonlanacak_kaydin_gurultusu_silinir_sesin_rengi_kalir(tmp_path):
+    with wave.open(str(oa.ANLATICILAR / "masal.wav")) as f:
+        asil = np.frombuffer(f.readframes(f.getnframes()), "<i2") / 32768
+    bosluk, soz = np.zeros(oa.SR), oa.RUHLAR["masal"].soz
+
+    def kayit(x):
+        yol = tmp_path / "ham.wav"
+        with wave.open(str(yol), "wb") as f:
+            f.setparams((1, 2, oa.SR, 0, "NONE", ""))
+            f.writeframes((np.clip(x, -1, 1) * 32767).astype("<i2").tobytes())
+        with wave.open(oa.kendi_kaydi((str(yol), soz), str(tmp_path))[0]) as f:
+            return np.frombuffer(f.readframes(f.getnframes()), "<i2") / 32768
+
+    def bantlar(x):                                                                      # 200 Hz - 10 kHz, düzeyden bağımsız
+        guc, f = np.abs(np.fft.rfft(x)) ** 2, np.fft.rfftfreq(len(x), 1 / oa.SR)
+        db = np.array([10 * np.log10(guc[(f >= a) & (f < 1.6 * a)].sum()) for a in 200 * 1.6 ** np.arange(8)])
+        return db - np.median(db)
+
+    # Sessiz yerde okunan kaydın sesi aynı kalır: afftdn tizini 4 dB kısıyordu.
+    assert np.abs(bantlar(kayit(np.concatenate([bosluk, asil, bosluk]))) - bantlar(asil)).max() < 0.7
+    # Vantilatörlü oda, sözden 15 dB kısık; sondan önce telefona dokunuş: kırpma ve duraklar yine sözü bulur.
+    r = np.random.default_rng(2)
+    n = len(asil) + 2 * oa.SR
+    pembe = np.fft.irfft(np.fft.rfft(r.standard_normal(n)) / np.sqrt(np.maximum(np.fft.rfftfreq(n, 1 / oa.SR), 30)), n)
+    x = np.concatenate([bosluk, asil, bosluk]) + pembe / pembe.std() * np.sqrt(np.mean(asil ** 2)) * 10 ** (-15 / 20)
+    x[-oa.SR // 3:-oa.SR // 3 + 1500] += 0.2 * r.standard_normal(1500)
+    y = kayit(x)
+    assert abs(len(y) - len(asil)) / oa.SR < 0.4 and np.abs(bantlar(y) - bantlar(asil)).max() < 3
+    assert np.count_nonzero(np.convolve(y != 0, np.ones(oa.SR // 5), "valid") == 0) > 0       # cümle arası tam susar
+
+
 def test_satirlar_okunabilir_hale_gelir():
     assert oa.satirlari_ayir('Anlatıcı: "Merhaba dünya" (fısıltıyla) 🎬 #shorts ||| Gerçek mi?  ||| 🔥') == ["Merhaba dünya.", "Gerçek mi?", ""]
     # Para, derece ve eksi işareti silinmez: altyazıda yazar, anlatıcı okur ("50₺ kalmıştı" -> "elli lira kalmıştı")

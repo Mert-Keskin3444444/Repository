@@ -55,7 +55,7 @@ const ARAC = [
   `/sosyal saat ${KIMLIK} \\d{1,2}`,
   "/ceviri", "/ceviri son", `/ceviri ${VIDEO}`, "/ceviri oto (ac|kapat)", "/listeler", "/listeler (ac|kapat)",
   "/vitrin", "/vitrin (oner|elle|geri)", "/vitrin yaz [a-z\\d]{6,12}",
-  "/rehber", "/basliklar", `/basliklar (yaz|geri) ${VIDEO}`, `/basliklar sec ${VIDEO} [a-z\\d]{6,12}\\.[0-2]`,
+  "/rehber", "/devir", "/devir (para|baglanti|sorun|yedek|yapma)", "/basliklar", `/basliklar (yaz|geri) ${VIDEO}`, `/basliklar sec ${VIDEO} [a-z\\d]{6,12}\\.[0-2]`,
   "/karne", "/karne (30|uygula|geri)", "/karne (haber|ogren) (ac|kapat)", "/kazanc", "/kazanc yenile", "/inceleme", "/inceleme (ogren|haber|sifirla)",
   "/yorumlar", "/yorum", "/yorum haber (ac|kapat)", `/yorum (ac|baska|fikir|gec|yaz) ${YORUM}`, `/yorum gonder ${YORUM} [\\w-]{1,20}`, "/yorum hepsi [\\w-]{1,20}",
 ].map((k) => new RegExp(`^${k}$`));

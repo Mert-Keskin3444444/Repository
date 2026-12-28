@@ -4,6 +4,7 @@
  */
 import { anahtarsiz } from "./kaset.js";
 import { yanlisBildir } from "./onarim.js";
+import { OZELLIKLER } from "./ozellik_liste.js";
 import { kisa } from "./panel.js";
 
 const ISTEM = "🔎 Hangi ekranda, ne yanlış?";
@@ -15,7 +16,8 @@ const EKRANLAR = [
   [/fikir/, "/fikir"], [/ozel gun/, "/gunler"], [/imza/, "/imza"], [/sesim/, "/sesim"], [/yorum/, "/yorum"], [/\bdizi/, "/dizi"], [/\bfilm/, "/film"], [/\boylar|\boylama/, "/oylar"],
   [/hata defter|kendini onar/, "/onarim"], [/yeni video/, "/kat_video"], [/panel|ana ekran|ana menu/, "/panel"],
 ];
-const ACILAN = new Set(EKRANLAR.map(([, k]) => k));
+const KENDI = Object.values(OZELLIKLER); // botun kendi yazdığı ekranlar
+const ACILAN = new Set([...EKRANLAR.map(([, k]) => k), ...KENDI.map((x) => x.komut)]);
 /** Düğmenin açtığı ekran; ekran değil de iş yaptıran düğmeyse "". */
 const dugmeEkrani = (komut) => {
   const [, ad, id = ""] = String(komut).match(/^\+?(\/\w+)(?: ([\w-]+))?$/) || [];
@@ -26,7 +28,7 @@ const dugmeEkrani = (komut) => {
 };
 
 const sade = (x) => String(x || "").toLocaleLowerCase("tr").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ı/g, "i").replace(/[^a-z0-9]+/g, " ").trim();
-const adindan = (yazi) => EKRANLAR.find(([desen]) => desen.test(yazi))?.[1] || "";
+const adindan = (yazi) => KENDI.find((x) => yazi.includes(sade(x.ad)))?.komut || EKRANLAR.find(([desen]) => desen.test(yazi))?.[1] || "";
 /** "Takvimde kuyruktaki video yok": önce "-de" ile söylenen ilk yer. */
 const sozdenEkran = (soz) => {
   const t = sade(soz);
@@ -35,6 +37,8 @@ const sozdenEkran = (soz) => {
 /** Yanıt verilen mesaj hangi ekrandı: kartın düğmesi, "Yenile" düğmesi ya da başlığı. */
 const mesajEkrani = (m) => {
   const tuslar = (m?.reply_markup?.inline_keyboard || []).flat().filter((d) => d.callback_data);
+  const kendi = tuslar.map((d) => d.callback_data.match(/^\/ozellikler kapat (\w+)$/)?.[1]).find((ad) => Object.hasOwn(OZELLIKLER, ad || ""));
+  if (kendi) return OZELLIKLER[kendi].komut;
   const kart = tuslar.map((d) => dugmeEkrani(d.callback_data)).find((k) => k.includes(" ") && !k.startsWith("/karne"));
   const yenile = tuslar.find((d) => /Yenile$/.test(d.text));
   return (tuslar.some((d) => /^\+?\/(?:is_sil|tekrar) /.test(d.callback_data)) && kart) || dugmeEkrani(yenile?.callback_data) || adindan(sade(String(m?.text || "").split("\n")[0]));

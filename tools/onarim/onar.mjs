@@ -2,11 +2,13 @@
 // Sıra: canlı bot açık mı, geri alma isteği, yeni hatalar, Mert'in yanlış dediği ekranlar, istekleri; hiçbiri yoksa kendi kodunda hata arar ya da günün fikrini yazar.
 // Pod açmaz, para harcamaz. Depo ve günlük herkese açıktır: sohbet metni, istek ve hata mesajı yazılmaz.
 import { spawnSync } from "node:child_process";
-import { writeFileSync } from "node:fs";
+import { rmSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { fikirBul, istekYap } from "./gelistir.mjs";
 import { ayniHata, dosyalariOku, hataOnar, kopyada, oynat, testEt } from "./is.mjs";
+import { KENDI_DOSYA } from "./kapi.mjs";
 import { ornekKaset } from "./ornek.mjs";
+import { ozellikCikar } from "./ozellik_yaz.mjs";
 import { ortamda, uc, WRANGLER, yapayZeka } from "./ortak.mjs";
 import { hataAra } from "./tara.mjs";
 import { yanlisOnar } from "./yanlis.mjs";
@@ -110,12 +112,24 @@ async function canliyiKoru() {
   return false;
 }
 
+/** Yeni özellik ekleyen değişiklik, üstüne başka özellik geldiyse geri çevrilemez (liste değişmiştir): özellik listeden çıkarılır. */
+function ozelligiCikar(commit) {
+  const eklenen = git("show", "--diff-filter=A", "--name-only", "--format=", commit, "--", "video/telegram").cikti.split("\n").map((yol) => yol.split("/").pop().match(KENDI_DOSYA)?.[1]).filter(Boolean);
+  const dosyalar = dosyalariOku(`${DEPO}video/telegram`);
+  if (eklenen.length !== 1 || !dosyalar[`ozellik_${eklenen[0]}.js`]) return false;
+  const { yeni, silinen } = ozellikCikar(dosyalar, eklenen[0]);
+  for (const [ad, kod] of Object.entries(yeni)) writeFileSync(`${DEPO}video/telegram/${ad}`, kod);
+  for (const ad of silinen) rmSync(`${DEPO}video/telegram/${ad}`);
+  git("add", "-A", "video/telegram");
+  return git("commit", "-q", "-m", "Botun eklediği özellik geri alındı").ok;
+}
+
 async function geriAl(k) {
   const olmadi = async (not) => void (await sonuc(k.imza, "onarildi_kaldi", { not }));
   if (!k.commit || !git("cat-file", "-e", k.commit).ok) return olmadi("Değişikliği depoda bulamadım.");
   if (!git("revert", "--no-edit", k.commit).ok) {
     git("revert", "--abort");
-    return olmadi("Üstüne başka değişiklik yapıldığı için kendim geri alamadım.");
+    if (!ozelligiCikar(k.commit)) return olmadi("Üstüne başka değişiklik yapıldığı için kendim geri alamadım.");
   }
   if (await testEt(DEPO, {})) {
     git("reset", "-q", "--hard", "HEAD~1");
@@ -129,7 +143,7 @@ async function geriAl(k) {
 async function kendiBozdugu(defter, kaset) {
   const k = defter.filter((x) => x.durum === "onarildi" && x.commit).sort((a, b) => b.degisti - a.degisti)[0];
   const degisen = k ? git("diff", "--name-only", `${k.commit}~1`, k.commit, "--", "video/telegram").cikti.split("\n").filter(Boolean) : [];
-  if (!degisen.length) return null;
+  if (!degisen.length || degisen.every((yol) => /\/ozellik_\w+\.js$/.test(yol))) return null; // yeni özelliğin hatası düzeltilir: Mert'in istediği şey bir hata yüzünden kaybolmasın
   const simdiki = dosyalariOku(`${DEPO}video/telegram`);
   const onceki = { ...simdiki, ...Object.fromEntries(degisen.map((yol) => [yol.split("/").pop(), `${git("show", `${k.commit}~1:${yol}`).cikti}\n`])) };
   const var_ = async (dosyalar) => { const s = await kopyada(dosyalar, (klasor) => oynat(klasor, kaset)); return Boolean(s.cokme) || s.hatalar.some((h) => ayniHata(h, kaset.hata)); };
@@ -156,11 +170,12 @@ async function isle(k, tur, calis) {
   if (s.durum === "ertele") return sonuc(k.imza, k.yeni ? "birakildi" : "yeni", { not: "Yapay zekâ yanıt vermedi, yeniden deneyeceğim." });
   if (s.durum !== "onarildi") return sonuc(k.imza, "birakildi", { not: s.not });
   for (const [ad, kod] of Object.entries(s.yeni)) writeFileSync(`${DEPO}video/telegram/${ad}`, kod);
-  git("add", "video/telegram");
+  for (const ad of s.silinen || []) rmSync(`${DEPO}video/telegram/${ad}`);
+  git("add", "-A", "video/telegram");
   if (!git("commit", "-q", "-m", `${BASLIKLAR[tur](k)}\n\nTestlerden ve denemelerden geçti. Telegram'da /onarim ekranından geri alınır.`).ok) return sonuc(k.imza, "birakildi", { not: "Değişiklik kaydedilemedi." });
   const y = await yayinla();
   if (y.hata) return sonuc(k.imza, "birakildi", { not: `${y.hata}.` });
-  return sonuc(k.imza, "onarildi", { not: s.not, commit: y.commit, ...(s.fark && { fark: s.fark }) });
+  return sonuc(k.imza, "onarildi", { not: s.not, commit: y.commit, ...(s.fark && { fark: s.fark }), ...(s.ekran && { ekran: s.ekran }), ...(s.sonra?.length && { sonra: s.sonra }) });
 }
 
 const durum = await uc("/onarim/durum").then((r) => (r.ok ? r.json() : null)).catch(() => null);
@@ -200,7 +215,7 @@ else if (hata) {
   const r = await uc(`/onarim/kaset?imza=${yanlis.imza}`).catch(() => null);
   const kaset = r?.ok ? await r.json() : ornekKaset({ dokun: yanlis.ekran }); // kaydı alınamayan ekranın yanlışı örnek kayıtla aranır
   await isle(yanlis, "yanlis", (x) => yanlisOnar({ ...x, kaset, istek: yanlis.istek }));
-} else if (istek) await isle(istek, "istek", (x) => istekYap({ ...x, istek: istek.istek }));
+} else if (istek) await isle(istek, "istek", (x) => istekYap({ ...x, istek: istek.istek, parca: Boolean(istek.parca) }));
 else {
   // Boş vakit: hata arama yapay zekâ harcamaz, her turda başka yerlere bakar. Fikir günde iki kez: senaryo yazımının hakkı yenmesin.
   const bulunan = await hataAra(dosyalariOku(`${DEPO}video/telegram`), Math.floor(simdi / 600000), defter.map((k) => k.imza));

@@ -6,6 +6,7 @@
  * düğmeye basılınca önce o anki hâl de yedeklenir. Otopilot yedekten hep kapalı döner.
  */
 import { MODLAR } from "./menu.js";
+import { OZELLIKLER } from "./ozellik_liste.js";
 import { ANA, ciz, dugme, gun, ist, say, tarih } from "./panel.js";
 
 const TUR = "mert-engine-yedek";
@@ -25,6 +26,7 @@ const AYARLAR = {
 const BIRIKENLER = {
   "Botun öğrendikleri": ["inceleme", "koc", "kanal_dersi", "karne_ret", "karne_geri", "son_tarzlar", "listeler", "baslik_deneme", "soz_gecmisi", "konu_gecmisi", "konu_dizini", "hazir_verilen"],
   "Kanal ve harcama ölçümleri": ["kanal_gunluk", "video_olcum", "pod_harcama", "hedef"],
+  "Botun kendi özelliklerinin kayıtları": ["ozellik_durum", ...Object.keys(OZELLIKLER).map((ad) => `ozellik_${ad}`)],
 };
 /** Bugünküler kalır, yedekte olup burada olmayanlar eklenir. Vakti geçmiş yayın eklenmez: zamanlayıcı onu hemen herkese açardı. */
 const LISTELER = { yayin_plani: ["Yayın sırası", 200], uret_kuyruk: ["Kuyruk", 30], uretim_gecmis: ["Üretim geçmişi", 200], diziler: ["Diziler", 30], fikirler: ["Fikir defteri", 50], secimler: ["Etkileşimli diziler", 30], kahramanlar: ["Fotoğraftan kahramanlar", 20], urunler: ["Ürünler", 20] };

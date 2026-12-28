@@ -1,8 +1,10 @@
-// Bota yeni özellik: Mert'in isteği ya da onarıcının günlük fikri. Önce okunacak yerler seçilir, sonra kod yazılır, denenir ve başka bir model sonucu okur.
+// Bota yeni özellik: Mert'in isteği ya da onarıcının günlük fikri. Önce işin türü seçilir: var olan ekranı değiştirmek (burada) ya da kendi başına
+// duran yeni bir özellik yazmak (ozellik_yaz.mjs). Kod yazılır, denenir ve başka bir model sonucu okur.
 import { dosyalariOku, ekranlariCek, kopyada, oynat, aciklama, DENEME_HAKKI } from "./is.mjs";
 import { bicim, islevParcasi } from "./istem.mjs";
-import { eriyenListe, fazlaIs, kapidanGecir, tehlikeliDugme, yamaOku } from "./kapi.mjs";
+import { eriyenListe, fazlaIs, kapidanGecir, KENDI_DOSYA, tehlikeliDugme, yamaOku } from "./kapi.mjs";
 import { guncelleme, ornekKaset, ornekKayit } from "./ornek.mjs";
+import { ozellikCikar, ozellikler, ozellikYaz } from "./ozellik_yaz.mjs";
 
 const KAYNAK_HARF = 10500;
 const BASLIK = /^(?:export )?(?:async )?(?:function (\w+)|const (\w+) = (?:async )?(?:\([^)]*\)|\w+) =>)/;
@@ -12,6 +14,10 @@ export function islevler(dosyalar) {
   const m = {};
   for (const [ad, kod] of Object.entries(dosyalar)) {
     if (kapidanGecir(dosyalar, [{ dosya: ad, bul: "\0", koy: "" }]).hata.includes("korunan")) continue;
+    if (KENDI_DOSYA.test(ad)) {
+      m[ad] = [{ ad: "ekran", satir: kod.split("\n").findIndex((s) => s.startsWith("export default")) + 1 }]; // özellik bütün hâlinde okunur
+      continue;
+    }
     m[ad] = kod.split("\n").flatMap((s, i) => { const x = s.match(BASLIK); return x ? [{ ad: x[1] || x[2], satir: i + 1 }] : []; });
   }
   return m;
@@ -31,11 +37,20 @@ export function komutlar(dosyalar) {
   return [...liste].map(([komut, islev]) => `${komut} → ${islev}`);
 }
 
-const SECIM_YONERGESI = `You plan a small change in a Telegram bot written in plain JavaScript (Cloudflare Worker, code and comments in Turkish).
-Given the owner's wish, choose which functions must be read and edited. Reply with 1 to 5 lines and nothing else, most important first, exactly like:
+const SECIM_YONERGESI = `You plan one change in a Telegram bot written in plain JavaScript (Cloudflare Worker, code and comments in Turkish).
+Read the owner's wish and reply with exactly one of these answers and nothing else:
+A) The wish changes a screen or message the bot already has. Name the functions to read and edit, 1 to 5 lines, most important first:
 OKU: panel.js:kuyrukEkrani
-If the wish cannot be done by editing this bot's own screens and messages (it needs video production changes, pods, payments, keys, another service, or it is unclear), reply with one line instead:
-OLMAZ: one short Turkish sentence saying why`;
+B) The wish is something new that can live on its own: its own screen, list, notes, counter, goal, reminder, or a daily or weekly message. Such a feature can read the queue, produced videos, their views and costs, daily subscriber totals and the publishing plan, keep its own record, ask the owner questions, write text with AI and search the web:
+YENI
+C) The wish changes or fixes one of the bot's OWN FEATURES listed below:
+DEGISTIR: hatirlatici
+D) The wish removes one of the OWN FEATURES:
+KALDIR: hatirlatici
+E) The wish holds several separate things, or is too big for one small screen. Split it into 2 to 4 lines in the order to build; each line is a complete Turkish wish that is useful and clear on its own:
+ADIM: ...
+F) It needs video production changes, pods, payments, keys, publishing or deleting videos, writing to viewers or another account, or it is unclear:
+OLMAZ: one short Turkish sentence saying why, and if there is one, the nearest thing the bot could do instead`;
 
 const KOD_YONERGESI = `You add one small feature to a live Telegram bot (Cloudflare Worker, plain ES modules, Turkish UI).
 Reply in exactly this format and nothing else:
@@ -108,17 +123,32 @@ export async function ozellikDene(eskiKlasor, yeniKlasor, { adimlar, beklenen },
   return { once, sonra };
 }
 
-/** sor(mesajlar, ek) ve testler: is.mjs'teki gibi. Dönen: { durum, not, yeni, denemeler } */
-export async function istekYap({ dosyalar, istek, sor, testler }) {
-  const denemeler = [];
-  const harita = islevler(dosyalar);
+/**
+ * sor(mesajlar, ek) ve testler: is.mjs'teki gibi. parca: istek zaten büyük bir isteğin bölünmüş parçası.
+ * Dönen: { durum, not, yeni, denemeler } ve varsa silinen: çıkan dosyalar, ekran: yeni özelliğin komutu, sonra: büyük isteğin sıradaki parçaları.
+ */
+export async function istekYap({ dosyalar, istek, sor, testler, parca = false }) {
+  const denemeler = [], kendi = ozellikler(dosyalar);
+  const harita = Object.fromEntries(Object.entries(islevler(dosyalar)).filter(([ad]) => !KENDI_DOSYA.test(ad)));
   const secim = await sor([
     { role: "system", content: SECIM_YONERGESI },
-    { role: "user", content: `OWNER'S WISH: ${istek}\n\nCOMMANDS:\n${komutlar(dosyalar).join("\n").slice(0, 6000)}\n\nFUNCTIONS:\n${Object.entries(harita).map(([f, l]) => `${f}: ${l.map((x) => x.ad).join(" ")}`).join("\n").slice(0, 11000)}` },
+    { role: "user", content: `OWNER'S WISH: ${istek}\n\nOWN FEATURES:\n${kendi.map((x) => `${x.kimlik}: ${x.ad}, ${x.aciklama}`).join("\n") || "none"}\n\nCOMMANDS:\n${komutlar(dosyalar).join("\n").slice(0, 6000)}\n\nFUNCTIONS:\n${Object.entries(harita).map(([f, l]) => `${f}: ${l.map((x) => x.ad).join(" ")}`).join("\n").slice(0, 11000)}` },
   ]);
   if (!secim.metin) return { durum: "ertele", not: secim.hata, denemeler };
-  const olmaz = secim.metin.match(/^OLMAZ:\s*(.+)$/m)?.[1];
+  const secilen = (ad) => [...secim.metin.matchAll(new RegExp(`^[\\W_]*${ad}:\\s*(.+)$`, "gm"))].map((m) => m[1].replace(/[*`_]+$|^[*`]+/g, "").trim());
+  const [olmaz] = secilen("OLMAZ"), adimlar = secilen("ADIM").slice(0, 4);
   if (olmaz) return { durum: "birakildi", not: olmaz.slice(0, 250), denemeler };
+  if (adimlar.length > 1 && !parca) {
+    const s = await istekYap({ dosyalar, istek: adimlar[0], sor, testler, parca: true });
+    return s.durum === "onarildi" ? { ...s, sonra: adimlar.slice(1) } : s;
+  }
+  const biri = (ad) => kendi.find((x) => secilen(ad)[0]?.includes(x.kimlik))?.kimlik;
+  const kalkan = biri("KALDIR"), eski = biri("DEGISTIR");
+  if (kalkan) {
+    const s = ozellikCikar(dosyalar, kalkan), kirmizi = await testler(s.yeni);
+    return kirmizi ? { durum: "birakildi", not: "Özelliği çıkarınca denemeler geçmedi, yerinde bıraktım.", denemeler } : { durum: "onarildi", not: `${kendi.find((x) => x.kimlik === kalkan).ad} özelliğini kaldırdım.`, ...s, denemeler };
+  }
+  if (eski || (!secilen("OKU").length && /YENI|DEGISTIR/.test(secim.metin))) return ozellikYaz({ dosyalar, istek, eski, sor, testler });
   let kaynak = "";
   for (const [, dosya, ad] of secim.metin.matchAll(/OKU:\s*[`*]*([\w-]+\.js):(\w+)/g)) {
     const yer = harita[dosya]?.find((x) => x.ad === ad);
