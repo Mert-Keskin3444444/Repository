@@ -50,7 +50,7 @@ const SESLER = Object.fromEntries(Object.entries(VIDEO_AYAR.anlatici.degerler).f
 const ALAN_ADI = { baslik: "Başlık", aciklama: "Açıklama", yorum: "İlk yorum", kapak: "Kapak yazısı" };
 
 const duz = (x) => String(x || "").replace(/<[^>]+>/g, "").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&").trim();
-const sade = (x) => String(x || "").replace(/\*\*|__|^#+ /gm, "").trim();
+const sade = (x) => String(x || "").replace(/\*\*|__|^#+ /gm, "").replace(/\$(\d[\d.,]*)\$(?!\d)/g, "$$$1").trim(); // "$7.35$" formül yazımıdır
 const saat = (ts) => new Date(ts).toLocaleString("tr-TR", { timeZone: "Europe/Istanbul", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 const para = (n) => `$${Number(n || 0).toFixed(2)}`;
 const tirnak = (x) => `"${kisa(x, 70)}"`;
@@ -878,6 +878,19 @@ function isCagrisi(c) {
   return { ...c, function: { ...c.function, name: "yap", arguments: JSON.stringify({ islemler: isler }) } };
 }
 
+/** Model aracı çağırmak yerine {"islemler": [...]} metnini yanıt diye yazabiliyor: Mert kod görmesin, iş yapılsın. */
+function yazilanCagri(m) {
+  const yazi = String(m?.content || "");
+  if (m?.tool_calls?.length || !/"(?:islemler|is)"\s*:/.test(yazi)) return m;
+  try {
+    const v = JSON.parse(yazi.slice(yazi.indexOf("{"), yazi.lastIndexOf("}") + 1));
+    const islemler = Array.isArray(v.islemler) ? v.islemler : [v];
+    return { ...m, content: "", tool_calls: [{ id: "yazi", type: "function", function: { name: "yap", arguments: JSON.stringify({ islemler }) } }] };
+  } catch {
+    return null; // yarım kalmış çağrı: sıradaki modele geçilir
+  }
+}
+
 async function sor(env, messages, tools, bitis) {
   const arac = tools ? { tools: tools.map((f) => ({ type: "function", function: f })), tool_choice: "auto" } : {};
   // Yanıt sınırına takılan araç çağrısı yarım kalır: iş kaybolmasın, sıradaki modele geçilir.
@@ -890,14 +903,14 @@ async function sor(env, messages, tools, bitis) {
     const r = await groqSor(env, { model, reasoning_effort, messages, temperature: 0.3, max_completion_tokens, ...arac, ...(tools ? { disable_tool_validation: true } : {}) }, Math.min(7000, kalan))
       .then((x) => x.d)
       .catch(() => null);
-    const m = dolu(r?.choices?.[0]?.message);
+    const m = dolu(yazilanCagri(r?.choices?.[0]?.message));
     if (m) return m;
   }
   const kalan = bitis - Date.now();
   if (!env.AI || kalan < 1500) return null;
   const govde = { messages, temperature: 0.3, max_completion_tokens: 900, ...arac };
   const yanit = cfSor(env, YEDEK_MODEL, { ...govde, chat_template_kwargs: { enable_thinking: false } }, govde).catch(() => null);
-  return dolu((await Promise.race([yanit, new Promise((r) => setTimeout(r, kalan))]))?.d?.choices?.[0]?.message);
+  return dolu(yazilanCagri((await Promise.race([yanit, new Promise((r) => setTimeout(r, kalan))]))?.d?.choices?.[0]?.message));
 }
 
 async function bak(o, v, d) {
@@ -948,6 +961,8 @@ const FIKIR_SOZU = /(?:kenara|deftere|bir yere|bi yere)\s+(?:yaz(?!ı)|not)|not\
 const PLATFORM = /youtube|tiktok|instagram|groq|runpod|github|buffer/;
 const BAGLA_SOZU = /^(?:(?:hadi|tamam|evet|o zaman|şimdi|yeniden|tekrar|sen|kendin|onu|bunu)\s)*bağla(?:n|yal[ıi]m|sana|yıver|r m[ıi]s[ıi]n|yabilir misin)?$/;
 const OLDU_MU = /^(?:(?:peki|şimdi|e|ee|yani)\s)*(?:oldu|bağland[ıi]|bağl[ıi])\s?m[ıiuü](?:\s(?:şimdi|acaba|peki))?$/;
+// Google'da izin verdikten sonra açılmayan sayfayı hata sanan söz: doğrusu adresi kopyalamaktır, model "izinleri kontrol et" diyor.
+const IZIN_TAKILDI = /izin ver(?:dim|dik|ince)|(?:boş|beyaz|hatal[ıi]) (?:bir |bi )?(?:sayfa|ekran|yer)|(?:sayfa|site|link|bağlant[ıi]|adres)\p{L}* (?:\p{L}+ )?(?:aç[ıi]lm|gelm[ie]|yok|ulaş|bulunam|bağlanam|kopya)|localhost|(?:nereye|neyi|neresini|hangisini) (?:yap[ıi]şt[ıi]r|kopyal)/u;
 // "Hatırlatıp durma", "artık yazma" küçük modele tersini söyletebiliyor: kapatma sözü ve ayarın adı açıksa ona sorulmaz.
 const KAPAT_SOZU = /(?<!\p{L})(?:kapat(?:[ıi]ver|sana|al[ıi]m)?|yazma|atma|gönderme|hat[ıi]rlatma|haber verme|(?:hat[ıi]rlat|yaz|at|gönder)[ıi]p durma(?:s[ıi]n)?|istemiyorum)(?!\p{L})/u;
 /** Açılacak ekranın ya da kapatılacak ayarın komutu; söz kısa ve açık değilse "". */
@@ -957,6 +972,7 @@ async function kisaYol(o, metin, gecmis) {
   const kapanan = x.length < 100 && KAPAT_SOZU.test(x) && !/sahne|hik[aâ]ye|(?:bu|şu|son|o) video/.test(x) && AYARLAR[yakinAyar(x)];
   if (kapanan && kapanan.degerler.includes("kapat")) return `${kapanan.komut} kapat`;
   if (x.length > 120 || /video|sahne|hik[aâ]ye/.test(x)) return "";
+  if (IZIN_TAKILDI.test(x) && (await bekleyenIzin(o.env))) return "/youtube_bagla durum";
   if (/(?<!\p{L})yede[kğ]/u.test(x) && /(?<!\p{L})(?:al|ver|indir|gönder|çıkar)(?!an|[ıi]p)/u.test(x)) return "/yedek al";
   if (/para kazan(?!an)/.test(x) && /ne zaman|ne kadar|kaç|kald[ıi]|başla/.test(x)) return "/kazanc";
   if (x.length > 60) return "";

@@ -823,7 +823,7 @@ test("bağlama kısa sözle başlar, \"oldu mu\" kalan adımı söyler; yapay ze
   await basi.yaz("oldu mu");
   await basi.yaz("youtubeye bağlanan çocuk");
   await basi.dokun("/youtube_bagla");
-  await basi.yaz("google da izin verdim boş sayfa çıktı şimdi ne yapmam lazım");
+  await basi.yaz("google bu izni neden istiyo anlamadım ki bi anlat");
   assert.equal(basi.kayit.ai.length, 3);
   assert.match(basi.kayit.ai[0].messages[0].content, /YouTube kanalı: BAĞLI DEĞİL/);
   assert.match(basi.kayit.ai[2].messages[0].content, /Yarım kalan adım: YouTube bağlama/);
@@ -999,4 +999,32 @@ test("yapay zekâ yanlış ekranı seçse de Mert'in açıkça anlattığı ekra
   const v = kur({ yanitlar: [yap({ is: "ekran", deger: "karne" })] });
   await v.yaz("şu yeni videolar ne durumda bi göstersene bakalım nasıl gidiyolar");
   assert.match(v.metinler(), /KARNE/i);
+});
+
+test("Google'da izin verip açılmayan sayfada takılan Mert'e kalan adım söylenir; yarım bağlama yoksa söz yapay zekâya gider", async () => {
+  const b = kur({ ytKapali: true });
+  await b.dokun("/youtube_bagla");
+  for (const yazi of ["google da izin verdim boş sayfa çıktı bi sıkıntı mı var", "sayfa açılmıyor kanka ya ne yapcam", "siteye ulaşılamıyor yazıyo", "neyi kopyalıcam anlamadım"]) {
+    b.kayit.tg.length = 0;
+    await b.yaz(yazi);
+    assert.match(b.metinler(), /tek adım kaldı[\s\S]*kopyala/, yazi);
+  }
+  assert.equal(b.kayit.ai.length, 0);
+  const y = kur({ yanitlar: ["Hangi sayfa?"] });
+  await y.yaz("sayfa açılmıyor kanka ya ne yapcam");
+  assert.equal(y.kayit.ai.length, 1);
+});
+
+test("işi araç yerine yazı olarak gönderen modelin işi yapılır, kod Mert'e gitmez", async () => {
+  for (const yanit of ['{"islemler":[{"is":"video_ekle","konu":"Terk edilmiş hastanede kedisini arayan küçük kız","sure":10}]}', 'Tamam: yap({"islemler":[{"is":"video_ekle","konu":"Terk edilmiş hastanede kedisini arayan küçük kız","sure":10}]})', '{"is":"video_ekle","konu":"Terk edilmiş hastanede kedisini arayan küçük kız","sure":10}']) {
+    const b = kur({ yanitlar: [yanit] });
+    await b.yaz("terk edilmiş hastanede kaybolan kedisini arayan küçük kız olsun yarın 18de çıksın");
+    assert.equal(b.kuyruk().length, 1, yanit);
+    assert.ok(b.kuyruk()[0].yayin_ani > Date.now());
+    assert.doesNotMatch(b.metinler(), /islemler|"is"/);
+  }
+  const y = kur({ yanitlar: ['{"islemler":[{"is":"ekran","de', yap({ is: "ekran", deger: "karne" })] });
+  await y.yaz("şu karne olayını bi açsana ne yapmışız orda görelim");
+  assert.match(y.metinler(), /KARNE/i);
+  assert.doesNotMatch(y.metinler(), /islemler/);
 });
