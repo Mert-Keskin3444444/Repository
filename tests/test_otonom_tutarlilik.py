@@ -2039,6 +2039,16 @@ def test_sapkasini_atanin_basi_acik_cizilir():
     assert "The head of the farmer is bare." in veren and "own clothes" not in veren
 
 
+def test_sapkasini_atanin_klip_metninde_sapkasi_giyili_yazmaz():
+    """İlk karede başı açık olan çiftçinin klip metni "wearing a straw hat" derse şapka başına geri konur."""
+    from otonom_hareket import hareket_metni
+
+    yer = "A small mountain farm at sunrise. The red barn stands on the left, the stone well lies on the right."
+    sahneler = [f"{CIFTCI} {yer} {o} Full-body shot, 35mm lens. Film look." for o in ("He walks to the well.", "He throws his straw hat into the air.")]
+    yurur, atar = hareket_metni(sahneler).values()
+    assert "wearing a straw hat" in yurur and "wearing a straw hat" not in atar and "blue checkered shirt" in atar and "throws his straw hat" in atar
+
+
 def test_tabela_resmi_cizilen_metinde(tmp_path, monkeypatch):
     cizimler = _yan_cizim(monkeypatch)
     k.kareleri_uret([re.sub(r"(?<=\. )(?=[A-Z])", "A red neon pharmacy sign glows above. ", x, count=1) for x in YAN_SAHNELER], 16, 32, 42, 1, str(tmp_path), "cpu")
