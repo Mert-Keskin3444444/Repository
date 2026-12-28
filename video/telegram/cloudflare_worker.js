@@ -2494,7 +2494,7 @@ async function goruntuyuDuzelt(env, ham, konu, ayar, paket, butce, iz, modeller)
 const HIKAYE_KUSURU = {
   sonuc: ["unutulan istek", (x) => `Son sahne kahramanın istediğini (${x}) unutuyor. Son sahnede onu elde etsin ya da daha değerli bir şey için bile bile vazgeçsin.`],
   olmaz: ["olmaz iş", (x) => `Gerçekte olmaz: ${x} Yerine gerçekten yapılabilen, sade bir iş koy.`],
-  sans: ["şans", (x) => `Dönüşü kahraman getirmiyor: ${x} Dönüş, kahramanın kendi elindeki şeyle bile bile yaptığı bir iş olsun; o şey ilk sahnede görünsün.`],
+  sans: ["şans", (x) => `Dönüşü kahraman getirmiyor: ${x} Dönüş, kahramanın bile bile yaptığı ve bedeninin gerçekten yapabildiği bir iş olsun; ipucu ilk sahnede dursun, yeni eşya ekleme.`],
   ayni: ["yineleme", (x) => `Sahne öncekini yineliyor: ${x} O sahnede durum değişsin.`],
   yeni: ["bilinen final", () => "Son söz zaten görüneni söylüyor. İzleyicinin ancak orada öğreneceği, izi ilk sahnede duran bir gerçeği söylesin."],
 };
