@@ -158,7 +158,7 @@ _RENKLI = re.compile(rf"(?:dark|light|bright|pale|deep|striped|checkered|plaid|t
 KIL, GIYSILI = "Does the {} have {}?", "Is the {} wearing {}?"
 KAYMA = ("Are the feet of the {} visible in this image?", "Is this image split into two or more separate pictures side by side?")
 ESIK = {"eylem": 0.45, "kisi": 0.60, "kol": 0.25, "goz": 0.50, "el": 0.5, "ayak": 0.5, "kayma": 0.50, "tur": 0.50, "tek": 0.60, "ikiz": 0.35, "sizma": 0.50, "nesne": 0.55, "cift": 0.20, "bos": 0.50, "ters": 0.50, "iki": 0.35,
-        "gorunum": 0.40, "yas": 0.60, "orta": 0.25, "bas": 0.80, "cins": 0.50, "cocuk": 0.50, "uzuv": 0.80, "kimse": 0.70, "cikan": 0.50}
+        "gorunum": 0.40, "yas": 0.60, "orta": 0.25, "bas": 0.80, "cins": 0.50, "cocuk": 0.50, "uzuv": 0.80, "pati": 0.50, "kimse": 0.70, "cikan": 0.50}
 # Boşta duran ayakkabı ayak sayılır: "steps over a pair of old shoes", "muddy boots by the door". Giyilen ayakkabıda sayım yapılır.
 _AYAKKABI = r"(?:shoe|boot|sandal|slipper|sneaker|skate)s?"
 _BOS_AYAKKABI = re.compile(
@@ -672,6 +672,8 @@ UZUV = "Does the {} have human arms or legs?"
 
 # İşini gagasıyla yapması istenen kuşun göğsünden çıkan kol (28 Aralık): kollu on bir karenin dokuzuna 0,84-0,95, kolsuz on üç kareye en çok 0,30 verdi.
 KUS_KOLU = "Is the {} reaching forward with a limb?"
+# Uzatılan yiyeceği insan gibi tutan kedi (28 Aralık): yiyeceği patisiyle tutan on yedi kareye 0,68-0,97, tutmayan dört kareye en çok 0,08 verdi.
+PATI = "Is the {} holding something with its front paws?"
 
 
 def _uzuv_sorusu(bas: str, ikinci: str = "") -> list[tuple[str, str | int, bool]]:
@@ -833,6 +835,8 @@ def sahne_sorulari(bas: str, ozel: str, ikinci: str = "", nesne: str = "", son: 
         # Kare bu cümleyle çizilir. Senaryonun cümlesi ("The owl pushes the door open") sorulunca omzuyla iten doğru kuş 0,13, kollu üç kuş 0,65-0,96 aldı;
         # çizilen cümleyle doğru kuş 0,71, o üçü 0,05-0,16.
         ozel, kus = gagayla, [*kus, ("kol", KUS_KOLU.format(k._ad(kim)), False)]
+    if ikinci and k._kadraj_no(ozel, bas) != k.AYRINTI and (oturan := k.yemege_uzanan(bas, ozel, son, ikinci)) != ozel:
+        ozel, kus = oturan, [*kus, ("pati", PATI.format(k._ad(ikinci if k._ad(ikinci) in ("cat", "kitten") else bas)), False)]
     eylem = next(iter(k.olaylar(ozel)), "")
     if yakin := "outside the frame" in k.kadraj(ozel, bas):          # yakın kadrajda görünmeyen ayaklar ve zemin sorulmaz
         eylem = k._ustu(eylem) or eylem
@@ -1050,7 +1054,7 @@ def onarim_metni(bas: str, soru: tuple[str, str | int, bool], ikinci: str = "") 
         return (f"The {kim} in {_ART.sub('the ', biz)} has bare hands with natural skin. Change only {o} hands: take the {esya} off {'her' if o == 'her' else 'him'}. "
                 f"The {_cinsi(ikinci)} in {_ART.sub('the ', onun)} keeps {onun_} {esya}. Keep everything else exactly the same: the same faces, the same clothes, "
                 "the same poses, the same objects, the same background and the same light.")
-    elif tur in ("tur", "tek", "ikiz", "nesne", "cift", "yas", "orta", "cins", "cocuk", "iki", "ters", "bas", "uzuv", "cikan"):
+    elif tur in ("tur", "tek", "ikiz", "nesne", "cift", "yas", "orta", "cins", "cocuk", "iki", "ters", "bas", "uzuv", "pati", "cikan"):
         # Düzeltilen kedi kanatsız, iki ayaklı bir kertenkele oldu; iki tüyden birini sildiren cümleler üç denemede ikisini de sildi; "remove the
         # other eagle" kahramanı silip kadrajın köşesindeki kanadı bıraktı, ikinci ejderhayla birlikte kahramanın tüyü de gitti
         return ""
