@@ -133,11 +133,15 @@ test("çare hikâyenin yerini, vaktini ve kişisini değiştirmez; çekme, itme,
 
 test("pod yanıtı beklemeden kapanırsa da inceleme sürer ve kaydedilir", async () => {
   const b = kur({ groq: kusur([1, "yazi"]) });
-  let suren;
+  const taklit = globalThis.fetch;
+  let suren, birak;
+  const okundu = new Promise((r) => (birak = r));
+  globalThis.fetch = async (url, ...x) => { if (String(url).includes("api.groq.com")) await okundu; return taklit(url, ...x); };
   const istek = new Request("https://w/kuyruk_api/done", { method: "POST", headers: { "x-mert-key": "K" }, body: JSON.stringify({ inceleme: VERI() }) });
   const yanit = worker.fetch(istek, b.env, { waitUntil: (x) => (suren = x) });
   while (!suren) await new Promise((r) => setImmediate(r));
-  assert.equal(b.json("inceleme"), null); // daha bitmedi; Cloudflare bağlantı kopsa da bunu bekler
+  assert.equal(b.json("inceleme"), null); // model daha okuyor; Cloudflare bağlantı kopsa da bunu bekler
+  birak();
   await suren;
   assert.deepEqual(b.json("inceleme").videolar[0].k, { yazi: [1] });
   await yanit;
