@@ -450,8 +450,8 @@ def test_process_job_uctan_uca(daemon, tmp_path, mod):
     isler, giden, yayin = [], [], []
 
     def uret(is_id, prompt, seslendirme, sure, res, tts, dikey, konu, py, calistir, asama, anlatici, tarz, altyazi, kapak, dizi,
-             ara_cekimler, kurgu, konusanlar, imza, anlatici_cins, anlatici_kayit):
-        assert anlatici_kayit is None
+             ara_cekimler, kurgu, konusanlar, imza, anlatici_cins, anlatici_kayit, foto):
+        assert anlatici_kayit is None and foto == ""
         assert imza == ("" if is_id == "short" else None)   # imzasız seçimi, seçilmemişten ayrı kalır
         assert konusanlar is None                           # konuşmasız iş eskisi gibi anlatıcıyla üretilir
         assert calistir is d._run_step                      # iş süre sınırı üretim adımlarında da geçerli
