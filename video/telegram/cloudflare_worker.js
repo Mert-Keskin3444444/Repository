@@ -32,6 +32,7 @@ import { fikirDuruyor, fikirKomutu, fikirKullanildi, fikirOlmadi, fikirYaniti, s
 import { otopilotKomutu, otopilotYaniti } from "./otopilot.js";
 import { incelemeDersi, incelemeGeldi, incelemeKomutu } from "./inceleme.js";
 import { haftalikYedek, yedekDosyasi, yedekKomutu } from "./yedek.js";
+import { sesimKaydi, sesimKomutu, sesimYaniti } from "./sesim.js";
 import { cfSor, groqSor } from "./model.js";
 import { izle, yarimKomutu, yarimZamanlayici } from "./yarim.js";
 import { anahtarKomutu, anahtarliEnv, anahtarMi, anahtarYaniti, gizliMi, podMu, podunJetonu, ytOturum } from "./anahtar.js";
@@ -2832,6 +2833,8 @@ function isKur(konu, tarz, ayar, paket) {
     ...(paket.elle ? { elle: true } : {}), // başlığını ya da kahramanını Mert yazdı: kusurluyuYenile dokunmaz
     altyazi: ayar.altyazi || "oto",
     ...(ayar.imza === undefined ? {} : { imza: ayar.imza }), // köşedeki kanal adı; boşsa imzasız
+    ...(["kadin", "erkek"].includes(ayar.cins) ? { anlatici_cins: ayar.cins } : {}),
+    ...(ayar.sesim ? { anlatici_kayit: { soz: ayar.sesim } } : {}), // Mert'in kendi sesi (sesim.js); kaydı pod bottan alır
     sure: paket.sure || ayar.sure,
     sahneler: paket.sure ? paket.sahneler.length : ayar.sahne,
     ...(ayar.istek ? { istek: ayar.istek } : {}),
@@ -3145,6 +3148,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
   if (await gunKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await incelemeKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await yedekKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
+  if (await sesimKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await onizlemeKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await sosyalKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await onarimKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
@@ -4891,6 +4895,8 @@ async function guncellemeIsle(hamEnv, update) {
       const bestId = docImg ? docImg.file_id : photos[photos.length - 1].file_id;
       const reply = await analyzeTelegramPhoto(env, bestId, caption, chatId);
       await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, null, reply);
+    } else if (!cb && (await sesimYaniti(panelOrtami(env, chatId), msg, (id) => transcribeTelegramVoice(env, id)))) {
+      return;
     } else if (voice?.file_id) {
       const { text: transcript, error } = await transcribeTelegramVoice(env, voice.file_id);
       if (!transcript) {
@@ -5037,8 +5043,9 @@ export default {
     if (site) return site;
     const onarim = await onarimIstegi(request, env, { guncellemeIsle, tgCall });
     if (onarim) return onarim;
-    if (reqUrl.pathname === "/kuyruk_api" || reqUrl.pathname === "/kuyruk_api/done") {
-      if (!podMu(env, request)) {
+    if (["/kuyruk_api", "/kuyruk_api/done", "/kuyruk_api/sesim"].includes(reqUrl.pathname)) {
+      // Mert'in sesi yalnız geçerli anahtarla verilir: eski anahtar sızdığı için yenilenmiş olabilir
+      if (!podMu(env, request) || (reqUrl.pathname === "/kuyruk_api/sesim" && request.headers.get("x-mert-key") !== env.RUNPOD_API_KEY)) {
         return new Response(JSON.stringify({ ok: false, error: "unauthorized" }), {
           status: 401,
           headers: { "Content-Type": "application/json" },
@@ -5059,6 +5066,7 @@ export default {
           headers: { "Content-Type": "application/json" },
         });
       }
+      if (reqUrl.pathname === "/kuyruk_api/sesim" && request.method === "GET") return sesimKaydi(env);
       if (reqUrl.pathname === "/kuyruk_api/done" && request.method === "POST") {
         const body = await request.json().catch(() => ({}));
         const is = gozle(env, "bildirim", body, (env) => uretimBildirimi(env, body));

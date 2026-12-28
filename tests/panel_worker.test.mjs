@@ -460,15 +460,15 @@ test("her video ayarı ekrandan değişir, işe yazılır ve varsayılana döner
   await b.dokun("/video_ayar");
   assert.match(b.son().text, /Kalite: <b>720p[\s\S]*Ses motoru: <b>🎭 Oto/); // eski ve bozuk kayıt varsayılan sayılır
   for (const [alan, t] of Object.entries(VIDEO_AYAR)) {
-    await b.dokun("/video_ayar");
-    assert.ok(veri(b.son()).includes(t.ekran || `/video_ayar ${alan}`), alan);
+    await b.dokun(t.ust ? `/video_ayar ${t.ust}` : "/video_ayar"); // ust: seçenekleri o ayarın ekranında durur
+    assert.ok(veri(b.son()).includes(t.ekran || `/video_ayar ${alan}${t.ust ? ` ${t.varsayilan}` : ""}`), alan);
     if (t.ekran) continue;
     await b.dokun(`/video_ayar ${alan}`);
     const secenek = veri(b.son()).filter((v) => v.startsWith(`/video_ayar ${alan} `));
     assert.equal(secenek.length, Object.keys(t.degerler).length);
     await b.dokun(secenek.at(-1));
     assert.equal(b.store.get(t.kv), Object.keys(t.degerler).at(-1));
-    assert.match(b.son().text, /^✅/);
+    assert.match(b.son().text, t.ust ? /\n✅ 👤 Anlatan: 👨 Erkek/ : /^✅/);
   }
   const once = b.kayit.yazma;
   for (const k of ["/video_ayar res 8K", "/video_ayar sure constructor", "/uret_res 8K", "/uret_sure 7", "/uret_tts espeak"]) {
@@ -480,7 +480,7 @@ test("her video ayarı ekrandan değişir, işe yazılır ve varsayılana döner
   await b.dokun("/uret_res 4k");
   await b.dokun("/uret kayıp yıldız");
   const [k] = b.json("uret_kuyruk");
-  assert.deepEqual([k.sure, k.cozunurluk, k.kurgu, k.anlatici, k.anlatici_elle, k.tts, k.yayin_turu], [10, "4K60", "sade", "sinematik", true, "chatterbox", "video"]);
+  assert.deepEqual([k.sure, k.cozunurluk, k.kurgu, k.anlatici, k.anlatici_elle, k.tts, k.yayin_turu, k.anlatici_cins], [10, "4K60", "sade", "sinematik", true, "chatterbox", "video", "erkek"]);
   await b.dokun("/video_ayar sifirla");
   for (const [alan, t] of Object.entries(VIDEO_AYAR)) assert.ok((b.store.get(t.kv) ?? t.varsayilan) === t.varsayilan || b.store.get(t.kv) === "8K", alan);
   assert.ok(!veri(b.son()).includes("/video_ayar sifirla"));

@@ -472,9 +472,13 @@ def test_kendi_sesiyle_anlatim_bozuk_kayitta_hazir_anlaticiya_doner(tmp_path, mo
         Path(cmd[5]).write_text(json.dumps({"sureler": [2.0], "uyarilar": []}))
         return 0, ""
 
+    klasor = tmp_path / "video"                                                             # podda kalıcı diskte durur
+    klasor.mkdir()
+
     def okut(kendi):
-        return oa.seslendirme_hazirla(["Kapı açıldı."], "korku", "voxcpm2", str(tmp_path), calistir, 1, kendi=kendi)[1]
+        return oa.seslendirme_hazirla(["Kapı açıldı."], "korku", "voxcpm2", str(klasor), calistir, 1, kendi=kendi)[1]
     assert "anlatıcı kendi sesin" in okut((str(kayit), "Kısa söz " + soz))[0] and isler[-1]["kayit"] == yol and isler[-1]["kayit_sozu"].startswith("Kısa söz")
+    assert not (klasor / "kendi_sesi.wav").exists()                                         # düşen işten ses kalmasın
     for bozuk in ((str(sessiz), soz), (str(bos), soz), (str(tmp_path / "yok.ogg"), soz), (str(kayit), ""), (str(kayit), "Kısa."), ("tek",)):
         notlar = okut(bozuk)
         assert "kendi sesin kullanılamadı" in notlar[0] and "korku (erkek)" in notlar[1], bozuk
