@@ -3286,7 +3286,7 @@ test("hazırlıkta iki hikâye ayrı ayrı okunur: az kusurlusu, eşitse puanı 
   assert.equal((await dene())[0], 1);
 });
 
-test("hazırlıkta hikâye iki kez yazılır, editör sağlamını seçer; dakikalık hakkı dolan model beklenir", async () => {
+test("hazırlıkta hikâye üç kez yazılır, editör sağlamını seçer; dakikalık hakkı dolan model beklenir", async () => {
   const b = hazirKur();
   const cf = [];
   const dusunen = { ...paket(6), kurgu: { ...paket(6).kurgu, final: "Kayıkta uyuyan torunu vardı" } };
@@ -3305,11 +3305,11 @@ test("hazırlıkta hikâye iki kez yazılır, editör sağlamını seçer; dakik
   let dolu = 1;
   globalThis.fetch = async (url, init) => (String(url).includes("groq.com") && dolu-- > 0 ? new Response("{}", { status: 429, headers: { "retry-after": "0.01" } }) : asil(url, init));
   await zaman(b);
-  assert.deepEqual(cf.map((x) => x.model.split("/").at(-1)), ["gemma-4-26b-a4b-it", "gpt-oss-120b", "gemma-4-26b-a4b-it", "gemma-4-26b-a4b-it", "gpt-oss-120b", "gemma-4-26b-a4b-it", "gemma-4-26b-a4b-it"]);
-  assert.ok(elestiriIstegi(cf[3].istek), "iki hikâye de görüntüsü yazılmadan önce okunur");
-  assert.ok(elestiriIstegi(cf[6].istek), "biten senaryo havuzdakilerle kıyaslanmak için bir kez daha okunur");
-  assert.ok(okumaIstegi(cf[5].istek), "sözleri en son başka bir model izleyici gibi okur");
-  assert.match(cf[4].istek.messages[0].content, /devamlılık/, "acelesi olmayan işte editör düşünen modeldir");
+  assert.deepEqual(cf.map((x) => x.model.split("/").at(-1)), ["gemma-4-26b-a4b-it", "gpt-oss-120b", "gemma-4-26b-a4b-it", "gemma-4-26b-a4b-it", "gemma-4-26b-a4b-it", "gpt-oss-120b", "gemma-4-26b-a4b-it", "gemma-4-26b-a4b-it"]);
+  assert.ok([2, 3, 4].every((i) => elestiriIstegi(cf[i].istek)), "üç hikâye de görüntüsü yazılmadan önce okunur");
+  assert.ok(elestiriIstegi(cf[7].istek), "biten senaryo havuzdakilerle kıyaslanmak için bir kez daha okunur");
+  assert.ok(okumaIstegi(cf[6].istek), "sözleri en son başka bir model izleyici gibi okur");
+  assert.match(cf[5].istek.messages[0].content, /devamlılık/, "acelesi olmayan işte editör düşünen modeldir");
   assert.equal(cf[0].istek.chat_template_kwargs.enable_thinking, false);
   assert.ok(cf[1].istek.max_tokens > 8000);
   assert.equal(b.kayit.groq[0].model, "openai/gpt-oss-120b");
@@ -3328,6 +3328,29 @@ test("hazırlıkta hikâye iki kez yazılır, editör sağlamını seçer; dakik
   globalThis.fetch = async (url, init) => (String(url).includes("groq.com") && ilk-- > 0 ? new Response("{}", { status: 429, headers: { "retry-after": "30" } }) : asil2(url, init));
   await c.dokun("/uret_rastgele");
   assert.equal(c.kayit.groq[0].model, "openai/gpt-oss-120b");
+});
+
+test("üç hikâyeden hangisi sağlamsa o çizilir; biri yazılamazsa kalanlar arasından seçilir", async () => {
+  // Hikâyeler yalnız ikinci sözde ayrılır; okuyan yalnız "iyi" olana yüksek puan verir. Sıra: Cloudflare'deki yazar, Groq'un ilk ve ikinci hikâyesi.
+  const SOZ = ["biraz", "epeyce", "iyice"].map((x) => `Islak yapraklar kaydıkça paslı dizleri ${x} zorlandı.`);
+  const cizilen = async (iyi, cfYazar = true) => {
+    let yazilan = 0;
+    const hikaye = (i) => ({ ...paket(6), sahneler: paket(6).sahneler.map((x, k) => (k === 1 ? { ...x, seslendirme: SOZ[i] } : x)) });
+    const senaristMi = (g) => /senaristisin/.test(g.messages[0].content);
+    const b = hazirKur({ groq: (g) => (kararIstegi(g) ? { adaylar: [aday("Yaşlı balıkçı kopan halata asılıp batan kayığı buz tutmuş iskeleye çekerken iskele çöker", 9)] } : senaristMi(g) ? hikaye(1 + (yazilan++ % 2)) : paket(6)) });
+    b.env.AI = {
+      run: async (_, g) => {
+        if (senaristMi(g) && !cfYazar) throw new Error("3036: günlük hak bitti");
+        const p = g.messages[1].content.includes(SOZ[iyi]) ? 9 : 3;
+        return { response: kararIstegi(g) ? {} : juriIstegi(g) ? JURI : elestiriIstegi(g) ? { ...SAGLAM, puan: { kanca: p, merak: p, surpriz: p, duygu: p, akis: p } } : senaristMi(g) ? hikaye(0) : {} };
+      },
+    };
+    await zaman(b);
+    const istek = b.kayit.groq.find((g) => g.messages[1].content.includes("görsel stil")).messages[1].content;
+    return SOZ.findIndex((x) => istek.includes(x));
+  };
+  assert.deepEqual([await cizilen(0), await cizilen(1), await cizilen(2)], [0, 1, 2]);
+  assert.deepEqual([await cizilen(1, false), await cizilen(2, false)], [1, 2]);
 });
 
 // Aynı gerçek senaryonun üç kopyası; konusu, yaşı ve puanı verilen gibidir.
@@ -3493,6 +3516,16 @@ test("ayazda kızaran yüz kırağı diye yazılmaz; buzlu cam ve kırağılı s
   assert.match(is.karakter, /tanned skin with flushed cheeks/);
   assert.match(is.karakter, /frost-covered beard/);
   assert.match(is.sahne_promptlari[0], /his flushed fingers against the frosted window/);
+});
+
+test("'soaked to the chest' göğsü açık çizdiriyordu: karede yalnız 'soaked' kalır", async () => {
+  const { is } = await uret((p) => {
+    p.karakter = "A man in his 60s with a grey beard, a yellow raincoat and heavy brown boots";
+    p.sahneler = [1, 2, 3].map((i) => ({ ...p.sahneler[i - 1], prompt: p.sahneler[i - 1].prompt.replaceAll("It walks", "He walks") }));
+    p.sahneler[1].prompt = `He pulls the rope hand over hand, soaked to the chest, boots braced on the deck. ${p.sahneler[1].prompt}`;
+  });
+  assert.match(is.sahne_promptlari[1], /hand over hand, soaked, boots braced/);
+  assert.doesNotMatch(is.sahne_promptlari.join(" "), /to the chest/);
 });
 
 test("merdivende geçen ilk sahne kendi yerini taşır; dünyada olmayan yapı hiçbir yerde anlatılmıyorsa kusurdur", async () => {
