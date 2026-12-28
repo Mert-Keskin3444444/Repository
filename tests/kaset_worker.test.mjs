@@ -207,12 +207,12 @@ test("yama ucu günlük hakkı aşmaz; Groq doluysa Cloudflare'e geçer", async 
 });
 
 test("botun kendi fikirleri günlük hakkın tamamını yiyemez; ölçüm botun hakkından yemez, yanıtsız istek sayılmaz", async () => {
-  let kapali = true;
+  let kapali = true, metin = "yama";
   const modeller = [];
   const b = kur({}, (url, govde) => {
     if (!url.includes("groq.com")) return null;
     modeller.push(govde.model);
-    return kapali ? Response.json({ error: { message: "rate limit" } }, { status: 429 }) : Response.json({ choices: [{ message: { content: "yama" } }] });
+    return kapali ? Response.json({ error: { message: "rate limit" } }, { status: 429 }) : Response.json({ choices: [{ message: { content: metin } }] });
   });
   const gun = new Date().toISOString().slice(0, 10), yama = async (x) => (await b.uc("yama", { mesajlar: [], ...x })).json();
   assert.match((await yama()).hata, /rate limit/);
@@ -224,6 +224,9 @@ test("botun kendi fikirleri günlük hakkın tamamını yiyemez; ölçüm botun 
   assert.equal(b.store.get(`onarim_yz:${gun}`), "13");
   assert.equal((await yama({ olcum: true })).model, "groq gpt-oss-20b");
   assert.deepEqual([b.store.get(`onarim_yz:${gun}`), b.store.get(`onarim_olcum:${gun}`), modeller.at(-1)], ["13", "1", "openai/gpt-oss-20b"]);
+  metin = "";
+  assert.equal((await yama({ olcum: true })).bos, true); // düşünürken hakkı bitti: onarıcı bir kez daha, az düşünerek sorar
+  assert.equal((await yama({ olcum: true, az: true })).bos, undefined);
 });
 
 test("günün hakkı bitince bekleyen iş Mert'e bir kez yazılır, sırada kalır", async () => {

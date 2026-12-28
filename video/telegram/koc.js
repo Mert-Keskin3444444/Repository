@@ -40,6 +40,13 @@ export function terkYeri(satirlar, sahne, sn) {
   return en < EN_AZ_TERK ? null : { sahne: i + 1, bas: Math.round((i * sn) / sahne), son: Math.round(((i + 1) * sn) / sahne), oran: Math.round(en * 100) };
 }
 
+/** İlk sahneyi geçip ikinciye kalanların yüzdesi; ölçülemiyorsa 0. Döngüyle 100'ü aşan oran 100 sayılır. */
+export function ilkKalan(satirlar, sahne) {
+  if (satirlar.length < 50 || sahne < 2) return 0;
+  const s = [...satirlar].sort((a, b) => a[0] - b[0]), bas = s[0][1], son = s[Math.round((s.length - 1) / sahne)][1];
+  return bas > 0 ? Math.min(100, Math.round((100 * son) / bas)) : 0;
+}
+
 /** Videoların çoğu aynı sahnede bırakılıyorsa o sahne için ders. */
 function terkDersi(videolar) {
   const terkler = videolar.flatMap((v) => v.terk?.sahne || []);
@@ -101,7 +108,7 @@ async function terkleriYenile(token, videolar) {
   for (const v of sirada) {
     const { satirlar, hata } = await rapor(token, { dimensions: "elapsedVideoTimeRatio", metrics: "audienceWatchRatio", filters: `video==${v.id}` });
     if (hata) return; // kota ya da ağ: kalanlar yarın
-    v.terk = { ts: Date.now(), ...terkYeri(satirlar, v.sozler.length, v.boy) };
+    v.terk = { ts: Date.now(), kalan: ilkKalan(satirlar, v.sozler.length), ...terkYeri(satirlar, v.sozler.length, v.boy) };
   }
 }
 

@@ -13,9 +13,11 @@ import { diziAyari, diziKonusu, diziUygula, diziyiYenile } from "./dizi.js";
 import { secimKonusu, secimUygula } from "./etkilesim.js";
 import { altyaziAdi, altyaziEkrani, altyaziMi } from "./gorunum.js";
 import { izlenmeSatiri } from "./koc.js";
-import { takvimBosaldi } from "./takvim.js";
+import { gunluSaat, takvimBosaldi } from "./takvim.js";
 import { hedefZamanlayici } from "./hedef.js";
 import { gunZamanlayici } from "./gunler.js";
+import { planZamanlayici } from "./plan.js";
+import { kaliteSatiri } from "./inceleme.js";
 import { karneZamanlayici } from "./karne.js";
 import { otopilotZamanlayici, podSaati } from "./otopilot.js";
 import { yedekZamanlayici } from "./yedek.js";
@@ -23,10 +25,11 @@ import { yorumZamanlayici } from "./yorum.js";
 import { ceviriSiraya, ceviriZamanlayici, cevrilmis } from "./ceviri.js";
 import { listeSiraya, listeZamanlayici } from "./oynatma.js";
 import { yayinKontrolZamanlayici } from "./yayin_kontrol.js";
+import { cizmedenTusu } from "./cizmeden.js";
 import { GROQ, modelDurumu } from "./model.js";
 import { bostaSn, sureAdi } from "./kapanma.js";
 
-const SURUM = "11"; // komut listesi veya alt klavye değişince artır: Telegram'a yeniden kaydedilir
+const SURUM = "12"; // komut listesi veya alt klavye değişince artır: Telegram'a yeniden kaydedilir
 export const A40_SAAT = 0.59;
 const GECMIS_SINIRI = 200;
 const YEDEK_SURESI = 30 * 86400;
@@ -44,6 +47,7 @@ const KOMUTLAR = [
   ["bakiye", "💰 Bakiye ve podlar"],
   ["kapanma", "⏱ Pod kapanma süresi"],
   ["ayarlar", "⚙️ Ayarlar"],
+  ["bul", "🔎 Ekran, video ya da fikir ara"],
   ["rehber", "🧭 Ne kurulu, sırada ne var"],
   ["yardim", "📖 Bütün komutlar"],
 ];
@@ -130,12 +134,13 @@ export function ilerlemeMesaji(baslik, asama, bitis) {
   };
 }
 
-export async function ciz(o, satirlar, tuslar) {
+/** resim: yazının üstünde büyük duran örnek resmin adresi. */
+export async function ciz(o, satirlar, tuslar, resim = "") {
   const govde = {
     chat_id: o.chatId,
     text: satirlar.filter((x) => x !== null && x !== undefined && x !== false).join("\n"),
     parse_mode: "HTML",
-    link_preview_options: { is_disabled: true },
+    link_preview_options: resim ? { url: resim, prefer_large_media: true, show_above_text: true } : { is_disabled: true },
     reply_markup: { inline_keyboard: tuslar.filter((s) => s?.length) },
     ...(o.acil && { acil: true }), // sessiz saatlerde de öter (sessiz.js)
   };
@@ -187,8 +192,13 @@ export async function gecmiseYaz(o, is, body) {
     ...(is?.tarz ? { tarz: is.tarz } : {}),
     ...(is && yakinPlanli(is) ? { kurgu: "sinema" } : {}),
     ...(is?.dizi ? { dizi: { id: is.dizi.id, bolum: is.dizi.bolum } } : {}),
+    ...(is?.yeniden ? { yeniden: is.yeniden, ...(is.yayin_ani ? {} : { takvim_disi: true }) } : {}), // çizmeden düzeltildi (cizmeden.js): Mert saat vermediyse herkese kendisi açar
   };
-  if (is) await yaz(o, `is_yedek:${kayit.id}`, is, YEDEK_SURESI);
+  if (is) {
+    const { yeniden, ...yedek } = is; // yeniden üretilirse baştan çizilsin
+    if (/^kurgu:/.test(yedek.hazir_video)) delete yedek.hazir_video;
+    await yaz(o, `is_yedek:${kayit.id}`, yedek, YEDEK_SURESI);
+  }
   // Yalnız yüklemesi tekrarlanan video yeni bir üretim değildir: ilk kaydın yerine geçer, süre ve maliyeti ona eklenir.
   const asil = is?.asil_id && gecmis.find((k) => k.id === is.asil_id);
   if (asil) {
@@ -214,10 +224,13 @@ export async function gecmisDurumu(o, videoId, durum) {
 /** İşin videosuna yakın plan kesilecek mi? Kısa videoda ayar "sinema" olsa da senaryoda yakın plan yoktur. */
 const yakinPlanli = (is) => is.kurgu !== "sade" && Boolean(is.ara_cekimler?.length);
 
+/** Baştan çizilip biten video: film ve çizmeden düzeltme maliyet ölçüsü değildir. */
+export const uretimMi = (k) => k.dk > 0 && k.durum !== "hata" && !k.yeniden && !String(k.id).startsWith("film_");
+
 /** Aynı kalite, süre ve kurgudaki, yoksa bütün başarılı üretimlerin ortalaması. yalnizAyni: benzeri yoksa null. */
 export function ortalama(gecmis, is, yalnizAyni = false) {
-  if (is?.bolumler) return null; // film yeni üretim değildir: video ortalaması onun için geçersiz
-  const tam = gecmis.filter((k) => k.dk > 0 && k.durum !== "hata" && !String(k.id).startsWith("film_"));
+  if (is?.bolumler || is?.yeniden) return null; // yeni üretim değiller: video ortalaması onlar için geçersiz
+  const tam = gecmis.filter(uretimMi);
   // Yakın planlı video daha uzun sürer; geçmişte yalnız onlar "sinema" işaretlidir.
   const ayni = is ? tam.filter((k) => k.res === is.cozunurluk && Number(k.sure) === Number(is.sure) && (k.kurgu === "sinema") === yakinPlanli(is)) : [];
   const d = (ayni.length || yalnizAyni ? ayni : tam).slice(0, 10);
@@ -387,8 +400,11 @@ async function isKarti(o, id, not = "") {
     `${uretiliyor ? "⚙️ Şu an üretiliyor, değiştirilemez" : `Sıra ${i + 1}/${kuyruk.length}`} • ${turu(is.yayin_turu)} • ${is.sure || 15} sn • ${e(is.cozunurluk || "720p60")}`,
     [is.tarz && `🎨 ${e(is.foto?.tanitim ? "Ürün tanıtımı" : o.a.TARZLAR[is.tarz]?.ad || is.tarz)}`, is.anlatici && `🎙 ${anlaticiAdi(is.anlatici)}`, is.anlatici_kayit && "🎤 Klon ses"].filter(Boolean).join(" • ") || null,
     is.dizi ? `📺 ${e(is.dizi.ad)} • ${is.dizi.bolum}. bölüm` : null,
+    is.yorum ? `💬 Başta görünen yorum: “${e(is.yorum)}”` : null,
+    is.yeniden ? "🎛 Çizmeden düzeltilecek, görüntüsü değişmez" : null,
     is.foto ? `${is.foto.tanitim ? "🛍 Ürün" : "📸 Kahraman"}: ${e(is.foto.ad)}, ${e(is.foto.tanim)}` : null,
     [is.ara_cekimler?.length && (yakinPlanli(is) ? "🎬 Sinema kurgusu" : "⚡ Sade kurgu"), is.bolumler ? "" : `🔤 Altyazı: ${altyaziAdi(is.altyazi)}`, is.kapak && `🖼 ${e(is.kapak)}`].filter(Boolean).join(" • ") || null,
+    is.yayin_ani ? `🗓 Yayın: ${gunluSaat(is.yayin_ani)}` : null,
     "",
     `🎯 ${e(kisa(is.konu, 300))}`,
     is.istek ? `🪄 İsteğin: ${e(kisa(is.istek, 200))}` : null,
@@ -409,7 +425,7 @@ async function isKarti(o, id, not = "") {
     is.bolumler ? null : [...(sesiSabit(is) ? [] : [dugme("🎙 Anlatıcı", `/is_anlatici ${is.id}`)]), ...kurguDugmesi(is)],
     is.bolumler ? null : KALITELER.map((k) => dugme(`${is.cozunurluk === k ? "✅ " : ""}${k.replace("60", "")}`, `/is_kalite ${is.id} ${k}`)),
     is.bolumler ? null : [dugme("🪄 Şunu Değiştir", `/duzenle istek ${is.id}`), dugme("🔁 Yeniden Yaz", `/uret_yenile ${is.id}`)],
-    is.bolumler ? null : [dugme("🖼 Sahneleri Gör (ücretsiz)", `/onizle ${is.id}`)],
+    is.bolumler ? null : [dugme("🖼 Sahneleri Gör (ücretsiz)", `/onizle ${is.id}`), ...(is.foto?.tanitim ? [] : [dugme("🎣 Başka Açılış", `/acilis yaz ${is.id}`)])],
     [...(is.bolumler ? [] : [dugme("🎞 Sahne Promptları", `/uret_prompt ${is.id}`)]), dugme("🗑 Sil", `/is_sil ${is.id}`, "danger")],
     [dugme("⬅ Kuyruk", "/kuyruk"), ANA],
   ]);
@@ -443,7 +459,7 @@ export const nedeni = (metin) => String(metin).split("\n\n🎬")[0];
 
 /** İşin senaryosunu kendi ayarları ve isteğiyle baştan yazar; kuyruğa dokunmaz. Yapay zekâ yanıt vermezse null döner. yerine: eskisine benzemesi kusur olmasın. */
 async function yeniSenaryo(o, is, istek = "", { butce, yerine } = {}) {
-  const ayar = { sure: Number(is.sure) || 15, res: is.cozunurluk, tts: is.tts, yayin: is.yayin_turu, sahne: is.sahneler || Math.ceil((Number(is.sure) || 15) / 5), altyazi: is.altyazi, kurgu: is.kurgu, konusma: is.konusanlar ? "acik" : "kapali", anlatici: is.anlatici_elle ? is.anlatici : "oto", cins: is.anlatici_cins, sesim: is.anlatici_kayit, imza: is.imza, muzik: is.muzik, ...(is.secim?.bolum > 1 ? { karakter: is.secim.karakter } : {}) };
+  const ayar = { sure: Number(is.sure) || 15, res: is.cozunurluk, tts: is.tts, yayin: is.yayin_turu, sahne: is.sahneler || Math.ceil((Number(is.sure) || 15) / 5), altyazi: is.altyazi, kurgu: is.kurgu, konusma: is.konusanlar ? "acik" : "kapali", anlatici: is.anlatici_elle ? is.anlatici : "oto", cins: is.anlatici_cins, sesim: is.anlatici_kayit, imza: is.imza, abone: is.abone, muzik: is.muzik, ...(is.secim?.bolum > 1 ? { karakter: is.secim.karakter } : {}) };
   const { dizi, karakter } = await diziAyari(o, is);
   if (karakter) ayar.karakter = karakter;
   if (is.foto) Object.assign(ayar, { karakter: is.karakter, foto: is.foto }); // kahraman Mert'in fotoğrafındaki, yeniden yazınca değişmez
@@ -459,7 +475,7 @@ async function yeniSenaryo(o, is, istek = "", { butce, yerine } = {}) {
   const paket = await o.a.uretimPaketi(o.env, konu, is.tarz || "", ayar, butce);
   if (!paket) return null;
   const kurulan = o.a.isKur(is.konu, is.tarz, ayar, paket);
-  return { dizi, yeni: { ...(is.secim ? secimUygula(kurulan, is.secim) : dizi ? diziUygula(kurulan, dizi) : kurulan), id: is.id, ...(istek ? { istek } : {}) } };
+  return { dizi, yeni: { ...(is.secim ? secimUygula(kurulan, is.secim) : dizi ? diziUygula(kurulan, dizi) : kurulan), id: is.id, ...(istek ? { istek } : {}), ...(is.yayin_ani ? { yayin_ani: is.yayin_ani } : {}), ...(is.yorum ? { yorum: is.yorum } : {}) } };
 }
 
 /**
@@ -467,7 +483,7 @@ async function yeniSenaryo(o, is, istek = "", { butce, yerine } = {}) {
  * yenilendiyse sesi ve metinleri o senaryonundur, yalnız üretim ayarları alınır.
  */
 export function aradaDegisen(once, simdi) {
-  const alanlar = ["cozunurluk", "altyazi", "kurgu", "anlatici_kayit"];
+  const alanlar = ["cozunurluk", "altyazi", "kurgu", "yayin_ani", "anlatici_kayit"];
   if (String(once.seslendirmeler) === String(simdi.seslendirmeler)) alanlar.push("anlatici", "anlatici_elle", "baslik", "aciklama", "ilk_yorum", "kapak", "elle");
   return Object.fromEntries(alanlar.filter((k) => once[k] !== simdi[k]).map((k) => [k, simdi[k]]));
 }
@@ -546,7 +562,7 @@ async function gecmisEkrani(o, sayfa = 0) {
 }
 
 async function kayitKarti(o, id) {
-  const [g, yedek, tekrar, adaylar] = await Promise.all([gecmisOku(o), oku(o, `is_yedek:${id}`), oku(o, `yt_tekrar:${id}`), oku(o, "kahraman_aday", [])]);
+  const [g, yedek, tekrar, adaylar, kalite] = await Promise.all([gecmisOku(o), oku(o, `is_yedek:${id}`), oku(o, `yt_tekrar:${id}`), oku(o, "kahraman_aday", []), kaliteSatiri(o, id)]);
   const k = g.find((x) => x.id === String(id));
   if (!k) return gecmisEkrani(o);
   await ciz(
@@ -555,6 +571,7 @@ async function kayitKarti(o, id) {
       `${DURUMLAR[k.durum]} <b>${e(k.baslik)}</b>`,
       `${DURUM_ADI[k.durum]} • ${tarih(k.ts)}`,
       `${turu(k.tur)} • ${k.sure || "?"} sn • ${e(k.res || "?")}${k.dk ? ` • ${k.dk} dk • ${para(k.usd)}` : ""}`,
+      kalite,
       yedek?.konu ? `\n🎯 ${e(kisa(yedek.konu, 400))}` : null,
       k.videoId ? `\n${izlemeAdresi(k.videoId, k.tur)}` : null,
     ],
@@ -612,15 +629,16 @@ async function videolarEkrani(o) {
     [dugme("💬 Yorumlar", "/yorumlar"), dugme("📊 İstatistik", "/istatistik")],
     [dugme("🔔 Onaylar", "/onaylar"), dugme("🚀 Yayın Modu", "/yayin_mod")],
     [dugme("🌍 8 Dile Çeviri", "/ceviri"), dugme("📚 Oynatma Listeleri", "/listeler")],
-    [dugme("💡 Az İzlenene Yeni Başlık", "/basliklar"), dugme("🏠 Kanal Sayfam", "/vitrin")],
-    [dugme("🔄 Yenile", "/videolar"), ANA],
+    [dugme("💡 Yeni Başlık", "/basliklar"), dugme("🎣 Başka Açılış", "/acilis")],
+    [dugme("🏠 Kanal Sayfam", "/vitrin"), dugme("🔄 Yenile", "/videolar")],
+    [ANA],
   ]);
 }
 
 export async function videoKarti(o, id, not = "") {
   const token = await o.a.ytAccessToken(o.env);
   if (!token) return ytKopuk(o);
-  const [d, plan, koc] = await Promise.all([yt(token, `videos?part=snippet,statistics,status&id=${encodeURIComponent(id)}`), oku(o, "yayin_plani", []), oku(o, "koc")]);
+  const [d, plan, koc, cizmeden] = await Promise.all([yt(token, `videos?part=snippet,statistics,status&id=${encodeURIComponent(id)}`), oku(o, "yayin_plani", []), oku(o, "koc"), cizmedenTusu(o, id)]);
   const v = d?.items?.[0];
   if (!v) return ciz(o, [`Video bulunamadı: ${e(d?.error?.message || id)}`], [[dugme("⬅ Videolarım", "/videolar"), ANA]]);
   const t = v.statistics || {};
@@ -649,7 +667,9 @@ export async function videoKarti(o, id, not = "") {
         : [dugme("🚀 Herkese Aç", `/yayinla ${id}`, "success"), z ? dugme("⏰ Zamanı İptal Et", `/zamanla ${id} iptal`) : dugme("⏰ Zamanla", `/zamanla ${id}`)],
       g === "public" ? null : [baglanti("▶️ İzle", adres)],
       [dugme("💡 Yeni Başlık", `/basliklar yaz ${id}`), dugme("✏️ Başlık", `/duzenle ytbaslik ${id}`), dugme("✏️ Açıklama", `/duzenle ytaciklama ${id}`)],
+      koc?.videolar?.[id]?.terk?.sahne === 1 ? [dugme("🎣 Başka Açılışla Dene", `/acilis yaz ${id}`)] : null,
       [dugme("🌍 8 Dile Çevir", `/ceviri ${id}`), dugme("🔄 Yenile", `/yt ${id}`)],
+      cizmeden && [cizmeden],
       [dugme("⬅ Videolarım", "/videolar"), ANA],
     ]
   );
@@ -770,7 +790,7 @@ async function ayarEkrani(o) {
       [dugme("🎛 Video Ayarları", "/video_ayar", "primary"), dugme("🚀 Yayın Modu", "/yayin_mod")],
       [dugme("⏱ Kapanma Süresi", "/kapanma"), dugme("🔔 Bildirimler", "/bildirimler")],
       [dugme("💰 Para ve Podlar", "/bakiye"), dugme("🩺 Sistem", "/sistem")],
-      [dugme("🌐 Site", "+/site"), ANA],
+      [dugme("🧩 Özelliklerim", "/ozellikler"), ANA],
     ]
   );
 }
@@ -871,7 +891,7 @@ async function sistemEkrani(o) {
     }),
   ]);
   await ciz(o, ["🩺 <b>SİSTEM SAĞLIĞI</b>", "", ...sonuc], [
-    [dugme("🔑 Anahtarlar", "/anahtarlar"), dugme("📦 GitHub", "/repo")],
+    [dugme("🔑 Anahtarlar", "/anahtarlar"), dugme("🌐 Site", "+/site")],
     [dugme("🔬 Ar-Ge Radar", "/arge"), dugme("📖 Bütün Komutlar", "/yardim")],
     [dugme("🔧 Kendini Onarma", "/onarim"), dugme("🔄 Yenile", "/sistem")],
     [dugme("⬅ Ayarlar", "/ayarlar"), ANA],
@@ -887,7 +907,7 @@ const yardimEkrani = (o) =>
       "<b>🎬 Üretim</b>",
       "/yeni yeni video • /uret &lt;konu&gt; doğrudan ekle",
       "/kuyruk sırala, düzenle, sil • /uret_baslat podu aç ve üret",
-      "/otopilot her gün kendiliğinden üretim • /fikir fikir defteri",
+      "/otopilot her gün kendiliğinden üretim • /fikir fikir defteri • /plan haftalık plan",
       "/otofabrika seri üretim • /video_durum motor • /link pod videoları",
       "/gecmis üretilenler • /senaryo &lt;konu&gt; yalnız metin",
       "/dizi aynı kahramanla süren bölümler • /altyazi yazı stili",
@@ -897,7 +917,7 @@ const yardimEkrani = (o) =>
       "<b>📺 YouTube</b>",
       "/videolar yönet • /onaylar yayın bekleyenler",
       "/yorumlar izleyiciye hazır yanıtlar • /ceviri 8 dile çeviri • /listeler oynatma listeleri • /yayin_mod",
-      "/basliklar az izlenen videoya yeni başlık • /vitrin kanal sayfan",
+      "/basliklar az izlenen videoya yeni başlık • /acilis başka açılış • /vitrin kanal sayfan",
       "/takvim biten videolar her gün seçtiğin saatte çıksın",
       "/hesaplar bağlı hesapların: TikTok, Instagram ve başka YouTube kanalı bağla",
       "",
@@ -912,14 +932,14 @@ const yardimEkrani = (o) =>
       "/anahtarlar YouTube, Groq, RunPod bağlantısını yenile • /yedek",
       "",
       "<b>🧠 Diğer</b>",
-      "/ara &lt;soru&gt; internette ara • /unut sohbeti unut",
+      "/bul &lt;söz&gt; botta ekran, video, fikir ara • /ara &lt;soru&gt; internette ara • /unut sohbeti unut",
       "/gelistir &lt;istek&gt; bota yeni özellik iste • /onarim hata defteri • /arge • /repo",
       "📷 Fotoğraf at: ne olduğunu söylerim, istersen filmin kahramanı yaparım • /foto kahramanların • /tanitim ürününe reklam videosu",
       "🎬 Kendi videonu at: bağlı hesaplarında paylaşırım",
       "🎙 Ses kaydı at: söylediğini yaparım",
       "💬 Komut bilmen gerekmez: \"korku videosu ekle, 20 saniye olsun\", \"ikinci işi başa al\" gibi yaz, yaparım. Para harcatan, silen ve yayınlayan işte önce düğmeyle sorarım.",
     ],
-    [[dugme("🧭 Rehber: Sırada Ne Var", "/rehber", "primary")], [dugme("⚙️ Ayarlar", "/ayarlar"), ANA]]
+    [[dugme("🧭 Rehber: Sırada Ne Var", "/rehber", "primary"), dugme("🔎 Bul", "/bul")], [dugme("⚙️ Ayarlar", "/ayarlar"), ANA]]
   );
 
 // ───────── Yanıtla düzenleme ─────────
@@ -1243,6 +1263,7 @@ export async function panelZamanlayici(o, bakiye, acikPod = null) {
   }
   isler.push(() => hedefZamanlayici(o));
   isler.push(() => gunZamanlayici(o));
+  isler.push(() => planZamanlayici(o));
   isler.push(() => karneZamanlayici(o));
   isler.push(() => podSaati(o, acikPod));
   isler.push(() => otopilotZamanlayici(o, bakiye, acikPod));

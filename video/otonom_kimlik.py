@@ -19,6 +19,7 @@ OLCER_URL = "https://huggingface.co/opencv/face_recognition_sface/resolve/main/f
 OLCER_SHA = "0ba9fbfa01b5270c96627c4ef784da859931e02f04419c829e83484087c34e79"
 OLCER = os.environ.get("MERT_YUZ_OLCER", "/workspace/loras/sface_2021dec.onnx")
 EN_KUCUK = 0.045            # yüz boyu / kare boyu: 1280 piksellik karede 58 piksel. Daha küçük yüzde kimlik okunmaz
+TEN_OKUNUR = 0.09           # tenin düzgünlüğü bundan küçük yüzde sorulmaz: 115 piksel altında her ten pürüzsüz görünür
 DONUK = 0.35                # burnun iki gözün ortasından uzaklığı / göz arası: yandan görünen yüz aynı kişide de düşük puan alır
 PORTRE = 512                # yüz portresinin kenarı (piksel)
 BUYUK = 0.2                 # yüz boyu / kare boyu: bundan büyük yüz küçültülmüş karede aranır

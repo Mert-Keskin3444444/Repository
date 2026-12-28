@@ -56,7 +56,7 @@ def test_kare_ortamina_opencv_eklenir():
     assert m.index("opencv-python-headless==") < m.index("exit 0") and "--no-deps" in m         # ağırlıklar hazırken de denetlenir
 
 
-def _uret(tmp_path, monkeypatch, sahneler, iz, deneme=4, yukle=None):
+def _uret(tmp_path, monkeypatch, sahneler, iz, deneme=4, yukle=None, denetci=None):
     """iz(no, kod): çizilen görseldeki yüzlerin izleri, büyükten küçüğe. Dönen: (sonuç, [(metin, referans görseller, görsel)])."""
     from PIL import Image
 
@@ -77,7 +77,7 @@ def _uret(tmp_path, monkeypatch, sahneler, iz, deneme=4, yukle=None):
         return [{"boy": 0.3 - 0.1 * n, "kutu": (2, 2, 4, 4), "donuk": 0.0, "iz": np.array(v, np.float32)} for n, v in enumerate(izler[id(g)])]
     monkeypatch.setattr(k, "ciz", ciz)
     monkeypatch.setattr(kimlik, "kiyas_yukle", yukle or (lambda: yuzler))
-    return k.kareleri_uret(sahneler, 16, 16, 7, deneme, str(tmp_path), "cpu"), cizimler
+    return k.kareleri_uret(sahneler, 16, 16, 7, deneme, str(tmp_path), "cpu", denetci=denetci), cizimler
 
 
 SAHNELER = [f"{KURYE}. {YER}. {x} {STIL}" for x in ("He looks at the door. Close-up of the face.", f"{KADIN}{KUTU}He gives the medicine box to the old woman.",
@@ -95,6 +95,54 @@ def test_yuz_portresi_yuzun_gorundugu_sahneye_ornek_olur(tmp_path, monkeypatch):
     assert bir[1][1:] == [portre[0][2]] and "The second reference image is the face of the main character up close: exactly these eyes" in bir[0]
     assert iki[1][3:] == [x[2] for x in portre] and "The fourth reference image is the face of the main character" in iki[0] and "the fifth is the face of the old woman" in iki[0]
     assert len(uc[1]) == 1 and "up close" not in uc[0]                                        # sırtı dönük kişinin yüzü yok
+
+
+@pytest.mark.parametrize("tarif, sorulan", [
+    (KURYE, {"ten", "bozuk"}), ("A woman in her thirties, freckled fair skin, long red hair, a green raincoat", {"ten", "bozuk"}),
+    ("A fisherman in his sixties, a scar across the left eyebrow, a grey beard, a glass of tea", {"ten", "bozuk"}),
+    ("A young woman android with smooth porcelain skin, short silver hair, a white coat", {"bozuk"}), ("A boy with a wooden face, a red hat", {"bozuk"}),
+    ("A man in his forties with a burnt, swollen face, a torn grey shirt", {"ten"}), ("A tall undead soldier with a deformed jaw, a rusty helmet", {"ten"}),
+])
+def test_portrede_oyuncak_gibi_ten_ve_yamuk_yuz_sorulur_tarifte_isteniyorsa_sorulmaz(tarif, sorulan):
+    assert {x[0] for x in d.yuz_portre_sorulari(f"{tarif}.")} & {"ten", "bozuk"} == sorulan
+
+
+@pytest.mark.parametrize("evet, gecer", [((0.38, 0.33), True), ((0.12, 0.10), True), ((0.91, 0.30), False), ((0.56, 0.30), False), ((0.20, 0.61), False)])
+def test_ten_ve_yuz_sinirlari_olculen_portreleri_ayirir(evet, gecer):
+    """Bilerek plastikleştirilen portreler 0,91 ve üstü, boyalı bebek gibi çizilen balıkçı 0,56, doğal çizilenler en çok 0,38 aldı."""
+    assert d.notu([1 - p for p in evet], [d.TEN, d.BOZUK])[1] is gecer
+
+
+def test_plastik_tenli_portre_ve_sahne_yuzu_baska_tohumla_yeniden_cizilir(tmp_path, monkeypatch):
+    """Oyuncak gibi ten portrede kalırsa bütün sahnelere geçer; sahnenin kendi yüzüne de kırpılmış görüntüsünden bakılır."""
+    portreler, yuzler = [], []
+
+    def denet(gorsel, soru):
+        if d.TEN not in soru:
+            return [1.0] * len(soru)
+        bakilan = yuzler if soru == [d.TEN] else portreler
+        bakilan.append(gorsel)
+        return [0.07 if x is d.TEN and len(bakilan) == 1 else 1.0 for x in soru]
+    s, cizimler = _uret(tmp_path, monkeypatch, SAHNELER[:1] + SAHNELER[2:], lambda no, kod: [(1, 0)], denetci=lambda c: denet)
+    portre = [x[2] for x in cizimler if x[0].startswith("Close-up portrait")]
+    sahne = [x for x in cizimler if "face of the main character up close" in x[0]]
+    assert portreler == portre and len(portre) == 2 and len(s["yuzler"]) == 1
+    assert len(sahne) == len(yuzler) == 2 and all(x[1][1] is portre[1] for x in sahne) and yuzler[0].size == (kimlik.PORTRE,) * 2
+    assert s["gecmeyen"] == ["", ""]                    # sırtı dönük sahnede yüz sorulmaz
+
+
+def test_portresi_duzelmeyen_kisinin_sahnesi_bosuna_yeniden_cizilmez(tmp_path, monkeypatch):
+    s, cizimler = _uret(tmp_path, monkeypatch, SAHNELER[:1] + SAHNELER[2:], lambda no, kod: [(1, 0)], denetci=lambda c: lambda g, soru: [0.07 if x is d.TEN else 1.0 for x in soru])
+    assert sum(x[0].startswith("Close-up portrait") for x in cizimler) == 4 and len(s["yuzler"]) == 1
+    assert sum("face of the main character up close" in x[0] for x in cizimler) == 1 and s["gecmeyen"] == ["", ""]
+
+
+def test_plastik_ten_istenen_kiside_sahnede_de_sorulmaz(tmp_path, monkeypatch):
+    sorulan = []
+    kisi = "A young woman android with smooth porcelain skin, short silver hair, a white coat"
+    s, _ = _uret(tmp_path, monkeypatch, [f"{kisi}. {YER}. She looks at the door. Close-up of the face. {STIL}"], lambda no, kod: [(1, 0)],
+                 denetci=lambda c: lambda g, soru: sorulan.extend(x[0] for x in soru) or [1.0] * len(soru))
+    assert "ten" not in sorulan
 
 
 def test_baskasina_benzeyen_yuz_portreyle_duzeltilir(tmp_path, monkeypatch):

@@ -108,3 +108,43 @@ test("uydurma vaat içeren öneri kabul edilmez, az videolu kanalda öneri yazı
   assert.match(c.son().text, /en az üç yayınlanmış video/);
   assert.ok(anahtarYaz(Array(60).fill("uzun arama sözü")).length <= 500);
 });
+
+test("tanıtım filmi en çok izlenenlerin açılışından kurulur, kendiliğinden kuyruğa girmez; yayınlanınca sayfaya konur", async () => {
+  const b = kur({ videolar: 7 });
+  const kimlik = (i) => `video${String(i).padStart(6, "0")}`;
+  const gecmis = [0, 1, 2, 3, 4, 5].map((i) => ({ id: `is${i}`, videoId: kimlik(i), baslik: `Film ${i} <3 #kısa`, durum: "yayinda", ts: 1, tur: "short", res: i ? "1080p60" : "720p60", ...(i > 3 ? { dizi: { id: "d1", bolum: i } } : {}) }));
+  b.store.set("uretim_gecmis", JSON.stringify([...gecmis, { id: "film_eski", videoId: kimlik(6), baslik: "Uzun film", durum: "yayinda", ts: 1 }]));
+  b.store.set("is_yedek:is2", JSON.stringify({ id: "is2", hazir_video: "/workspace/outputs/otonom_asil_1080p60.mp4" }));
+  await b.dokun("/vitrin");
+  await b.dokun(b.tus("Tanıtım Filmi"));
+  assert.match(b.son().text, /En çok izlenen 5 videonun[\s\S]*Film 5 &lt;3/);
+  assert.doesNotMatch(b.son().text, /Uzun film|Film 4/, "derleme girmez, diziden bir bölüm yeter");
+  assert.equal(b.store.has("uret_kuyruk"), false);
+  await b.dokun(b.tus("Kuyruğa Ekle"));
+  const [is] = JSON.parse(b.store.get("uret_kuyruk"));
+  assert.deepEqual([is.id.startsWith("film_"), is.baslik, is.sure, is.cozunurluk, is.yayin_turu, is.bolumler.length], [true, "Kanal | Kanal Tanıtımı", 25, "1080p60", "short", 5]);
+  assert.ok(is.bolumler.every((x) => x.acilis) && !is.aciklama.includes("#"));
+  assert.equal(is.bolumler.find((x) => x.id === "is2").dosya, "/workspace/outputs/otonom_asil_1080p60.mp4");
+  await b.dokun("/vitrin film");
+  assert.match(b.son().text, /kuyrukta/);
+  assert.equal(b.tus("Kuyruğa Ekle"), undefined, "ikinci film sıraya girmez");
+
+  b.store.set("uret_kuyruk", "[]");
+  b.store.set("uretim_gecmis", JSON.stringify([{ id: is.id, videoId: "tanitim0001", baslik: is.baslik, durum: "onay", ts: 2 }, ...gecmis]));
+  await b.dokun("/vitrin");
+  assert.equal(b.tus("Sayfama Koy"), undefined, "yayınlanmayan film sayfaya konmaz");
+  b.store.set("uretim_gecmis", b.store.get("uretim_gecmis").replace('"onay"', '"yayinda"'));
+  await b.dokun("/vitrin");
+  await b.dokun(b.tus("Sayfama Koy"));
+  assert.equal(b.yazilan.at(-1).brandingSettings.channel.unsubscribedTrailer, "tanitim0001");
+  assert.equal(b.yazilan.at(-1).brandingSettings.channel.description, KANAL.description);
+  assert.equal(b.tus("Sayfama Koy"), undefined);
+});
+
+test("yayında yeterli video yoksa tanıtım filmi kurulmaz", async () => {
+  const b = kur({ videolar: 3 });
+  b.store.set("uretim_gecmis", JSON.stringify([{ id: "is0", videoId: "video000000", baslik: "A", durum: "yayinda", ts: 1 }]));
+  await b.dokun("/vitrin film yap");
+  assert.match(b.son().text, /en az 4 video gerekiyor, şu an 1/);
+  assert.equal(b.store.has("uret_kuyruk"), false);
+});

@@ -51,7 +51,7 @@ function gecerliMesaj(m) {
 
 function kur({ kv = {}, pods = [], bakiye = 10, groq, runpodYok = false, ytYok = false, yorumlar = [] } = {}) {
   // Testler pazartesi 10'da da koşar: o saatte gelen karne sayılan mesajlara karışmasın.
-  const store = new Map(Object.entries({ karne_gun: bugun(), gun_kapali: "1", yorum_kapali: "1", nobetci: { ts: Date.now() }, ...kv }).map(([k, v]) => [k, typeof v === "string" ? v : JSON.stringify(v)]));
+  const store = new Map(Object.entries({ karne_gun: bugun(), gun_kapali: "1", plan_kapali: "1", yorum_kapali: "1", nobetci: { ts: Date.now() }, ...kv }).map(([k, v]) => [k, typeof v === "string" ? v : JSON.stringify(v)]));
   const kayit = { tg: [], runpod: [], yt: [], yazma: 0 };
   const video = { id: VID, status: { privacyStatus: "private", embeddable: true }, statistics: { viewCount: "1200", likeCount: "60", commentCount: "4" }, snippet: { title: "Video <1>", description: "Eski & açıklama", categoryId: "24", tags: ["x", "y"], defaultLanguage: "tr", publishedAt: "2026-12-20T10:00:00Z" } };
   const env = {
@@ -116,12 +116,13 @@ const HER_SEY = () => ({
   uretim_gecmis: ["yayinda", "onay", "yuklenemedi", "hata", "gizli"].map((d, i) => gecmisKaydi(`g${i}`, d)),
   "is_yedek:g0": is("g0"), "yt_tekrar:g2": is("g2", { hazir_video: "/x.mp4" }),
   yayin_plani: [{ videoId: VID, ts: Date.now() + 86400000 }],
+  kurgu_sakli: [{ id: "g0", ts: Date.now() }],
 });
 
 // Menü sade kalsın derken hiçbir özellik kaybolmasın: hepsine ana ekrandan düğmeyle ulaşılır.
 const OZELLIKLER = [
   "/uret_rastgele", "/uret_konu", "/uret_sihirbaz", "/video_ayar", "/altyazi", "/trend", "/dizi", "/konusma", "/secim", "/oylar", "/film", "/otofabrika", "/kuyruk", "/gecmis", "/videolar", "/yorumlar", "/istatistik", "/yayin_mod",
-  "/podlar", "/video_durum", "/link", "/bakiye", "/depolama", "/gpulist", "/uyari", "/rapor_ayar", "/kapanma", "/kapanma yaz", "/sessiz", "/sessiz yaz", "/anahtarlar", "/anahtarlar groq", "/youtube_bagla", "/sosyal", "/sosyal bagla tiktok", "/repo", "/arge", "/yardim", "/onarim", "/gelistir", "/nerede", "+/site", "/fikir", "/gunler", "/kazanc", "/foto", "/foto ekle",
+  "/podlar", "/video_durum", "/link", "/bakiye", "/depolama", "/gpulist", "/uyari", "/rapor_ayar", "/kapanma", "/kapanma yaz", "/sessiz", "/sessiz yaz", "/anahtarlar", "/anahtarlar groq", "/youtube_bagla", "/sosyal", "/sosyal bagla tiktok", "/repo", "/arge", "/yardim", "/onarim", "/ozellikler", "/gelistir", "/nerede", "+/site", "/fikir", "/gunler", "/kazanc", "/foto", "/foto ekle",
 ];
 
 test("menüler sade: ana ekranda ve her menüde en çok sekiz seçenek var", async () => {

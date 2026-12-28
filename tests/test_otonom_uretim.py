@@ -963,7 +963,7 @@ def _kostur(tmp_path, monkeypatch, sureler, tts_rc=0):
     monkeypatch.setattr(oa, "VOXCPM_PY", sys.executable)
     monkeypatch.setattr(u, "hedef_boyut", lambda coz, dikey: (144, 256))
     return u.uret_video("42", "a ||| b", "İlk sahne. ||| Son sahne.", 10, "720p60", "oto", True, "Deniz", sys.executable,
-                        _calistir(sureler, tts_rc), lambda _: None, kapak="Bak Şuna!", dizi={"id": "d1", "bolum": 2}, imza="Yeni Ad")
+                        _calistir(sureler, tts_rc), lambda _: None, kapak="Bak Şuna!", dizi={"id": "d1", "bolum": 2}, imza="Yeni Ad", abone=True, yorum="robot gelsin")
 
 
 @FFMPEG
@@ -971,7 +971,7 @@ def test_uctan_uca_60fps_ve_kesilmeyen_son(tmp_path, monkeypatch):
     for ek in ("", ".kapak.jpg", ".srt"):                      # işin önceki senaryosundan kalan video
         (tmp_path / f"otonom_42_720p60.mp4{ek}").write_bytes(b"eski" + ek.encode())
     imzalar, yaz = [], u.altyazi_stili.yaz
-    monkeypatch.setattr(u.altyazi_stili, "yaz", lambda *a: imzalar.append(a[3]) or yaz(*a))
+    monkeypatch.setattr(u.altyazi_stili, "yaz", lambda *a: imzalar.append((a[3], *a[9:])) or yaz(*a))
     s = _kostur(tmp_path, monkeypatch, [5.2, 5.4])
     assert s["ses_ok"], s["notlar"]
     eski, = tmp_path.glob("otonom_42-eski-*_720p60.mp4")
@@ -981,7 +981,7 @@ def test_uctan_uca_60fps_ve_kesilmeyen_son(tmp_path, monkeypatch):
     assert "İlk sahne." in srt and "Son sahne." in srt and srt.count("-->") == 2
     kapak = Path(s["yol"] + ".kapak.jpg").read_bytes()
     assert kapak[:2] == b"\xff\xd8" and "altyazı: parlak" in s["notlar"]
-    assert imzalar == ["Yeni Ad"]
+    assert imzalar == [("Yeni Ad", True, "robot gelsin")]
     assert "ses" in s["notlar"][-1] and "son kurgu" in s["notlar"][-1]
     o = u.olc(s["yol"])
     assert o["fps"] == 60 and o["sure"] > 10 and (o["w"], o["h"]) == (144, 256)
@@ -1117,3 +1117,53 @@ def test_short_basa_donerken_kararmaz(tmp_path, monkeypatch, w, h, bolum, kuyruk
     son = subprocess.run(["ffmpeg", "-v", "error", "-sseof", "-0.05", "-i", out, "-vf", "scale=1:1", "-pix_fmt", "gray", "-f", "rawvideo", "-"],
                          capture_output=True, check=True).stdout
     assert (son[-1] < 40) == kararir and (kararir or son[-1] > 110), list(son)
+
+
+@FFMPEG
+def test_piksel_sanati_son_videoda_gercek_izgaraya_oturur(tmp_path):
+    """Yumuşak gelen piksel görüntüsü: her kare tek renktir, altyazı ızgaraya girmez, gerçekçi videonun yolu değişmez."""
+    piksel = "A fox. It runs. Animated 16-bit pixel art scene from a retro adventure game"
+    assert [u.piksel_birimi(piksel, *u.hedef_boyut(c, True)) for c in ("720p", "1080p", "4k")] == [4, 5, 10]
+    for w, h in (u.hedef_boyut(c, d) for c in ("720p", "1080p", "4k") for d in (True, False)):
+        b = u.piksel_birimi(piksel, w, h)
+        assert w % b == h % b == 0 and w // b % 2 == h // b % 2 == 0
+    assert u.piksel_birimi("A man taps a pixelated screen. Real live-action film frame shot on 35mm.", 1080, 1920) == 0
+    kaynak, ses, ass = str(tmp_path / "k.mp4"), str(tmp_path / "s.wav"), str(tmp_path / "a.ass")
+    subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=468x832:r=60:d=1.5,gblur=1", "-pix_fmt", "yuv420p", "-crf", "4", kaynak], check=True)
+    subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo", "-t", "1", ses], check=True)
+    yer = u.oa.Yerlesim(*[0] * len(u.oa.Yerlesim._fields))._replace(sure=1.5, kuyruk=0)
+
+    def calistir(cmd, *_):
+        r = subprocess.run(cmd, capture_output=True, text=True)
+        return r.returncode, r.stderr
+
+    sapma = {}
+    for ad, gorunum, sozler in (("duz", "Real film.", []), ("piksel", piksel, []), ("yazili", piksel, [(0.0, 1.0, "deneme")])):
+        u.altyazi_stili.yaz(sozler, 720, 1280, "", 1.0, ass)
+        son = str(tmp_path / f"{ad}.mp4")
+        tamam, cikti = u.son_kodla(kaynak, ses, ass, 720, 1280, yer, son, calistir, u.gorunum_suzgeci(gorunum, 720, 1280))
+        assert tamam, cikti
+        ham = subprocess.run(["ffmpeg", "-v", "error", "-ss", "0.3", "-i", son, "-frames:v", "1", "-pix_fmt", "gray", "-f", "rawvideo", "-"], capture_output=True, check=True).stdout
+        kare = np.frombuffer(ham, np.uint8).reshape(320, 4, 180, 4).astype(float)
+        sapma[ad] = kare.std(axis=(1, 3)).mean()
+    assert sapma["piksel"] < 1.5 and sapma["duz"] > 2 * sapma["piksel"] and sapma["yazili"] > sapma["piksel"], sapma
+
+
+@FFMPEG
+def test_tek_tonlu_gorunumde_son_videoda_renk_kalmaz(tmp_path):
+    """Renkli çizilmiş kare: siyah beyaz film gri çıkar, yeşil el oyunu dört ton olur; öteki görünümün rengi kalır."""
+    tarzlar = {k: re.search(rf"^  {k}: .*gorsel: \"([^\"]+)\"", (KOK / "video/telegram/tarz.js").read_text(encoding="utf-8"), re.M)[1] for k in ("noir", "retro", "gameboy", "pixar")}
+    kaynak = str(tmp_path / "k.mp4")
+    subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=468x832:r=30:d=0.2", "-pix_fmt", "yuv420p", "-colorspace", "bt709", "-crf", "4", kaynak], check=True)
+
+    def kare(ad):
+        suzgec = u.gorunum_suzgeci(f"A black and white cat. It runs. {tarzlar[ad]}.", 720, 1280)
+        ham = subprocess.run(["ffmpeg", "-v", "error", "-i", kaynak, "-frames:v", "1", "-vf", f"{suzgec},scale=in_color_matrix=bt709,format=rgb24", "-f", "rawvideo", "-"], capture_output=True, check=True).stdout
+        return np.frombuffer(ham, np.uint8).reshape(1280, 720, 3).astype(int)
+
+    renk = {ad: np.ptp(kare(ad), axis=2).mean() for ad in ("noir", "retro", "pixar")}
+    assert renk["noir"] < 3 and renk["retro"] < 3 and renk["pixar"] > 40, renk
+    yesil = kare("gameboy")[2::4, 2::4].reshape(-1, 3)
+    tonlar = np.array([(15, 56, 15), (48, 98, 48), (139, 160, 20), (190, 205, 60)])
+    uzak = np.abs(yesil[:, None] - tonlar).max(2)
+    assert np.percentile(uzak.min(1), 95) < 12 and len(set(uzak.argmin(1))) == 4, np.percentile(uzak.min(1), [50, 95, 99])

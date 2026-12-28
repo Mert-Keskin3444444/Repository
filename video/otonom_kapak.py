@@ -25,6 +25,8 @@ KENAR = 1280
 KUCUK = 160             # kareler puanlanırken uzun kenar
 ORNEK_FPS = 4
 SONU_GOSTERME = .75     # kapak videonun sonunu ele vermesin: yalnız ilk %75'ten seçilir
+SECENEK = 3             # Mert'in önüne konan kapak sayısı
+UZAK_SN = 2.5           # iki kapak arasında en az bu kadar süre: ikisi aynı anın karesi olmasın
 
 
 def _kareler(video: str, w: int, h: int) -> np.ndarray:
@@ -193,13 +195,36 @@ def kapak_ass(yazi: str, kutu, w: int, h: int, renk: str, rozet: str = "", dil: 
         "[Events]", "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text", *out]) + "\n"
 
 
+def secenek_yolu(cikti: str, no: int) -> str:
+    """<ad>.kapak.jpg → <ad>.kapak2.jpg"""
+    return f"{cikti.removesuffix('.jpg')}{no}.jpg"
+
+
+def pano_yolu(cikti: str) -> str:
+    """<ad>.kapak.jpg → <ad>.kapaklar.jpg"""
+    return f"{cikti.removesuffix('.jpg')}lar.jpg"
+
+
+def pano(kapaklar: list[str], cikti: str, dikey: bool) -> None:
+    """Kapakları tek resimde yan yana (yatayda alt alta) koyar, her birinin köşesine numarasını yazar."""
+    w, h = (400, 712) if dikey else (800, 450)
+    girdi = [x for k in kapaklar for x in ("-i", k)]
+    yazi = f"drawtext=fontfile={KOK / 'fonts' / 'Montserrat-ExtraBold.ttf'}:fontsize=60:fontcolor=white:box=1:boxcolor=black@0.8:boxborderw=16:x=22:y=22:text="
+    parca = [f"[{i}:v]scale={w}:{h}:flags=lanczos,setsar=1,{yazi}{i + 1}[k{i}]" for i in range(len(kapaklar))]
+    birlesim = "".join(f"[k{i}]" for i in range(len(kapaklar))) + f"{'hstack' if dikey else 'vstack'}=inputs={len(kapaklar)}[v]"
+    subprocess.run(["ffmpeg", "-y", "-v", "error", *girdi, "-filter_complex", ";".join([*parca, birlesim]), "-map", "[v]", "-frames:v", "1", "-q:v", "4", cikti],
+                   check=True, capture_output=True, timeout=60)
+
+
 def uret(video: str, yazi: str, cikti: str, renk: str = "", rozet: str = "", olcum: str = "", sahneler=(), disla=(),
-         yuzler=(), cekimler=(), dil: str = "tr") -> bool:
-    """Kapağı JPEG olarak yazar. olcum: aynı sürenin küçük boy kopyası; varsa kareler ondan puanlanır (4K çözmek yavaş).
+         yuzler=(), cekimler=(), dil: str = "tr", secenek: int = 1, suzgec=None) -> bool:
+    """Kapağı JPEG olarak yazar. secenek: birden çoksa başka anlardan kapaklar da secenek_yolu'na, hepsi numaralı tek resim olarak pano_yolu'na
+    yazılır; bunların hatası asıl kapağı düşürmez. olcum: aynı sürenin küçük boy kopyası; varsa kareler ondan puanlanır (4K çözmek yavaş).
     sahneler: [(başlangıç, bitiş, söz)]; yazının sözünü ettiği sahne varsa kare oradan seçilir.
     disla: [(başlangıç, bitiş)]; kahramanın görünmediği ara planlar kapak olmaz.
     yuzler: yuzleri_olc'ün aynı videodan bulduğu yüzler; cekimler: [(başlangıç, bitiş, cekim_puani)], insan yüzü bulunmayan videoda kullanılır.
-    Yüzün göründüğü kare hep öne geçer; ikisi de varsa yazının sahnesinden seçilir."""
+    Yüzün göründüğü kare hep öne geçer; ikisi de varsa yazının sahnesinden seçilir.
+    suzgec: (en, boy) -> ffmpeg süzgeci; kapak videonun son görünümünü taşır (otonom_uretim.gorunum_suzgeci)."""
     yazi = " ".join(re.sub(r"[^\w\s.,!?…:'’%&+\-–]", " ", yazi).split()).strip(" .,:-–")
     if not yazi:
         return False
@@ -222,23 +247,48 @@ def uret(video: str, yazi: str, cikti: str, renk: str = "", rozet: str = "", olc
     acik = np.ones(len(kareler), bool)
     for bas, son in disla:
         acik &= ~((an > bas - .25) & (an < son + .25))
-    m = next((m for m in (acik & uygun & (gorunen >= .5), acik & (gorunen >= .5), acik & uygun, acik) if m.any()), ~acik)
-    m &= gorunen >= gorunen[m].max() - .15          # önce yüzün en iyi göründüğü anlar, onların içinde en net ve canlı kare
-    sec = int(np.argmax(np.where(m, puan, -np.inf)))
-    yuz = max(yuzler[sec], key=lambda k: k[2], default=None) if sec < len(yuzler) else None
+
+    def kare_sec(acik) -> int:
+        m = next((m for m in (acik & uygun & (gorunen >= .5), acik & (gorunen >= .5), acik & uygun, acik) if m.any()), ~acik)
+        m &= gorunen >= gorunen[m].max() - .15          # önce yüzün en iyi göründüğü anlar, onların içinde en net ve canlı kare
+        return int(np.argmax(np.where(m, puan, -np.inf)))
+
+    def yaz(sec: int, yol: str) -> None:
+        yuz = max(yuzler[sec], key=lambda k: k[2], default=None) if sec < len(yuzler) else None
+        Path(yol).write_bytes(_ciz(video, sec / ORNEK_FPS, kapak_ass(yazi, yazi_yeri(kareler[sec], yuz), w, h, renk or oy.TONLAR["sinematik"][1], rozet, dil), w, h, goruntu))
+
     w, h = boyut(KENAR)
+    goruntu = suzgec(w, h) if suzgec else f"scale={w}:{h}:flags=lanczos"
+    sec = kare_sec(acik)
+    yaz(sec, cikti)
+    Path(cikti + ".an").write_text(f"{sec / ORNEK_FPS:.3f}")        # TikTok kapak resmi almaz, videodaki anı ister (paylasim_gonder.py)
+    try:
+        yollar = [cikti]
+        for no in range(2, secenek + 1):
+            acik &= np.abs(an - an[sec]) >= UZAK_SN
+            if not acik.any():
+                break
+            sec = kare_sec(acik)
+            yaz(sec, secenek_yolu(cikti, no))
+            yollar.append(secenek_yolu(cikti, no))
+        if len(yollar) > 1:
+            pano(yollar, pano_yolu(cikti), y > g)
+    except (OSError, subprocess.SubprocessError) as exc:
+        print(f"[kapak] öteki kapaklar çizilemedi: {type(exc).__name__}: {exc}"[:300], flush=True)
+    return True
+
+
+def _ciz(video: str, an: float, ass_metni: str, w: int, h: int, suzgec: str) -> bytes:
+    """Videonun o andaki karesi, üstünde yazısıyla; JPEG."""
     with tempfile.TemporaryDirectory() as d:
         ass = os.path.join(d, "k.ass")
-        Path(ass).write_text(kapak_ass(yazi, yazi_yeri(kareler[sec], yuz), w, h, renk or oy.TONLAR["sinematik"][1], rozet, dil), encoding="utf-8")
+        Path(ass).write_text(ass_metni, encoding="utf-8")
         gecici = os.path.join(d, "k.jpg")
         # setpts: -ss sonrası kare yazının göründüğü 0-10 sn aralığında olsun
-        subprocess.run(["ffmpeg", "-y", "-v", "error", "-ss", f"{sec / ORNEK_FPS:.3f}", "-i", video, "-frames:v", "1", "-vf",
-                        f"setpts=0,scale={w}:{h}:flags=lanczos,eq=contrast=1.06:saturation=1.22,unsharp=5:5:0.5,"
+        subprocess.run(["ffmpeg", "-y", "-v", "error", "-ss", f"{an:.3f}", "-i", video, "-frames:v", "1", "-vf",
+                        f"setpts=0,{suzgec},eq=contrast=1.06:saturation=1.22,unsharp=5:5:0.5,"
                         f"ass={ass}:fontsdir={KOK / 'fonts'}", "-q:v", "3", gecici], check=True, capture_output=True, timeout=120)
-        veri = Path(gecici).read_bytes()
-    Path(cikti).write_bytes(veri)
-    Path(cikti + ".an").write_text(f"{sec / ORNEK_FPS:.3f}")        # TikTok kapak resmi almaz, videodaki anı ister (paylasim_gonder.py)
-    return True
+        return Path(gecici).read_bytes()
 
 
 if __name__ == "__main__":

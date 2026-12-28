@@ -2,6 +2,7 @@
 
 Bölümlerin görüntü akışı aynıysa kareler olduğu gibi kopyalanır (kalite kaybı yok, saniyeler sürer); farklı çözünürlük
 ya da yön varsa tek geçişte yeniden kodlanır. Ses her bölümde görüntüsünün tam boyuna getirilir ki uzadıkça kaymasın.
+"acilis" işaretli bölümün yalnız açılış cümlesi alınır: kanal tanıtım filmi (video/telegram/vitrin.js) böyle kurulur.
 """
 from __future__ import annotations
 
@@ -22,6 +23,10 @@ CIKTI = os.environ.get("MERT_OUT_DIR", "/workspace/outputs")
 FPS = 60
 EN_COK_SN = 890          # doğrulanmamış YouTube hesabının sınırı 15 dakika
 SHORT_SN = 180           # daha uzun dikey video YouTube'da Short sayılmaz
+ACILIS_SN = (3.0, 9.0)   # açılış cümlesi en az ve en çok bu kadar sürer
+ACILIS_YEDEK_SN = 5.0    # bir sahne; ne altyazısı ne sahne geçişi bulunan videoda buradan kesilir
+YAKIN_GECIS_SN = 0.9
+KESIK_SES_SN = 0.15      # kesilen yerde ses patlamasın
 
 
 def olc(yol: str) -> dict | None:
@@ -43,6 +48,38 @@ def olc(yol: str) -> dict | None:
     return {"kare": kare, "sure": kare / FPS, "w": g["width"], "h": g["height"], "kimlik": kimlik}
 
 
+def kesmeler(yol: str) -> list[float]:
+    """Videonun başında görüntünün başka sahneye geçtiği anlar; bakılamazsa boş."""
+    try:
+        r = subprocess.run(["ffmpeg", "-v", "info", "-t", str(ACILIS_SN[1] + 1), "-i", yol, "-an", "-vf",
+                            f"scale=180:-2,setpts=N/{FPS}/TB,select='gt(scene,0.25)',showinfo", "-f", "null", "-"], capture_output=True, text=True, timeout=120)
+    except (OSError, subprocess.SubprocessError):
+        return []
+    return [float(x) for x in re.findall(r"pts_time:([\d.]+)", r.stderr)]
+
+
+def acilis_sonu(yol: str) -> float:
+    """Videonun ilk cümlesinin bittiği an. Her cümle kendi sahnesinde söylenir: yakında sahne geçişi varsa tam oradan kesilir, yoksa sonraki
+    sahneden birkaç kare görünürdü. Altyazısı olmayan eski videoda ilk sahnenin sonu alınır."""
+    en_az, en_cok = ACILIS_SN
+    gecis = [t for t in kesmeler(yol) if en_az <= t <= en_cok]
+    cumle = None
+    try:
+        for p in filter(None, Path(yol + ".srt").read_text(encoding="utf-8").strip().split("\n\n")):
+            satir = p.split("\n", 2)
+            m = re.search(r"--> (\d+):(\d+):(\d+),(\d+)", satir[1]) if len(satir) == 3 else None
+            if m and re.search(r"[.!?…][\"”’']?$", satir[2].strip()):
+                son = int(m[1]) * 3600 + int(m[2]) * 60 + int(m[3]) + int(m[4]) / 1000
+                if son >= en_az:
+                    cumle = son if son <= en_cok else None
+                    break
+    except OSError:
+        pass
+    if cumle is None:
+        return gecis[0] if gecis else ACILIS_YEDEK_SN
+    return min((t for t in gecis if abs(t - cumle) <= YAKIN_GECIS_SN), key=lambda t: abs(t - cumle), default=cumle)
+
+
 def bolumleri_bul(bolumler: list[dict], notlar: list[str]) -> list[dict]:
     """Bölüm dosyalarını ağ diskinde bulur. Bulunamayan ya da bozuk bölüm filmden düşer, nota yazılır."""
     bulunan, toplam = [], 0.0
@@ -54,6 +91,8 @@ def bolumleri_bul(bolumler: list[dict], notlar: list[str]) -> list[dict]:
             adaylar += sorted((y for y in glob.glob(os.path.join(CIKTI, f"otonom_{is_id}_*60.mp4"))
                                if re.search(r"_(720p|1080p|4k)60\.mp4$", y)), key=os.path.getmtime, reverse=True)
         yol, o = next(((y, o) for y in adaylar if os.path.isfile(y) and (o := olc(y))), (None, None))
+        if yol and b.get("acilis") and (kare := round(acilis_sonu(yol) * FPS)) < o["kare"]:
+            o = {**o, "kare": kare, "sure": kare / FPS, "kesik": True}
         if not yol:
             notlar.append(f"bölüm atlandı, dosyası yok ya da bozuk: {baslik or is_id}")
         elif toplam + o["sure"] > EN_COK_SN:
@@ -77,7 +116,10 @@ def bolum_listesi(kaynaklar: list[dict]) -> str:
 
 def film_altyazisi(kaynaklar: list[dict]) -> str:
     """Bölümlerin .srt dosyaları filmdeki yerlerine kaydırılmış tek altyazı. Birinin dosyası eksikse boş: yarım altyazı, YouTube'un
-    kendi yazdığının yerine geçip o bölümü yazısız bırakırdı."""
+    kendi yazdığının yerine geçip o bölümü yazısız bırakırdı. Yalnız açılışı alınan videonun altyazısı da filme uymaz."""
+    if any(k.get("kesik") for k in kaynaklar):
+        return ""
+
     def kaydir(m) -> str:
         ms = round(bas * 1000) + (int(m[1]) * 3600 + int(m[2]) * 60 + int(m[3])) * 1000 + int(m[4])
         return f"{ms // 3600000:02}:{ms // 60000 % 60:02}:{ms // 1000 % 60:02},{ms % 1000:03}"
@@ -96,9 +138,12 @@ def film_altyazisi(kaynaklar: list[dict]) -> str:
 
 
 def _ses_zinciri(kaynaklar: list[dict], ilk: int) -> str:
-    """Her bölümün sesi görüntüsü kadar: eksikse sessizlik eklenir, fazlaysa kesilir."""
-    parca = [f"[{i + ilk}:a:0]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,apad,atrim=end_sample={k['kare'] * 48000 // FPS},"
-             f"asetpts=N/SR/TB[a{i}]" for i, k in enumerate(kaynaklar)]
+    """Her bölümün sesi görüntüsü kadar: eksikse sessizlik eklenir, fazlaysa kesilir; yarıda kesilen ses yumuşakça söner."""
+    parca = []
+    for i, k in enumerate(kaynaklar):
+        son = f",afade=t=out:st={k['sure'] - KESIK_SES_SN:.3f}:d={KESIK_SES_SN}" if k.get("kesik") else ""
+        parca.append(f"[{i + ilk}:a:0]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,apad,"
+                     f"atrim=end_sample={k['kare'] * 48000 // FPS},asetpts=N/SR/TB{son}[a{i}]")
     return ";".join(parca)
 
 
@@ -168,7 +213,7 @@ def film_yap(is_id: str, kaynaklar: list[dict], dikey: bool, calistir, notlar: l
     out = os.path.abspath(os.path.join(CIKTI, f"film_{kisa_id}_{min(w, h)}p60.mp4"))
     gecici = out + ".yarim.mp4"
     yollar = [("yeniden kodlandı", lambda: _kodla(kaynaklar, w, h, gecici, calistir))]
-    if len({k["kimlik"] for k in kaynaklar}) == 1 and (kaynaklar[0]["w"], kaynaklar[0]["h"]) == (w, h):
+    if not any(k.get("kesik") for k in kaynaklar) and len({k["kimlik"] for k in kaynaklar}) == 1 and (kaynaklar[0]["w"], kaynaklar[0]["h"]) == (w, h):
         yollar.insert(0, ("görüntü kayıpsız kopyalandı", lambda: _kopyala(kaynaklar, gecici, calistir)))
     for ad, yap in yollar:
         rc, cikti = yap()

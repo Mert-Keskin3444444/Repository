@@ -64,7 +64,7 @@ async function onarici(betik = "onar.mjs", ek = {}) {
   sorulan = [];
   const p = spawn(process.execPath, [`tools/onarim/${betik}`], {
     cwd: depo,
-    env: { PATH: process.env.PATH, HOME: kok, DEPO: depo, DEPO_ADRESI: uzak, BOT_ADRESI: `http://127.0.0.1:${sunucu.address().port}`, WRANGLER: `${process.execPath} ${join(kok, "wrangler.mjs")}`, ARA_MS: "1", CLOUDFLARE_API_TOKEN: "cf", TARAMA_BOYU: "3", ...ek },
+    env: { PATH: process.env.PATH, HOME: kok, DEPO: depo, DEPO_ADRESI: uzak, BOT_ADRESI: `http://127.0.0.1:${sunucu.address().port}`, WRANGLER: `${process.execPath} ${join(kok, "wrangler.mjs")}`, ARA_MS: "1", CF_ADRESI: "http://127.0.0.1:9", CLOUDFLARE_API_TOKEN: "cf", TARAMA_BOYU: "3", ...ek },
   });
   let cikti = "";
   p.stdout.on("data", (d) => (cikti += d));
@@ -302,7 +302,7 @@ test("eklenen özellik, üstüne başkası eklense de geri alınır; hatası ona
 test("botun kendi fikri: yeni özellik ekler, Mert'in beğendiğine benzetir, geri aldığını tekrarlamaz", async () => {
   kv.delete("hata_defteri");
   const FIKIR = "Fikir ajandası: yazdığın saatte haber verir";
-  yz = [`FIKIR: ${FIKIR}`, "YENI", `NEDEN: x\nKOD:\n\`\`\`js\n${ORNEK.replaceAll("/hatirlatici", "/fikir_ajandasi")}\`\`\`\n${ORNEK_DENEMESI.replaceAll("/hatirlatici", "/fikir_ajandasi")}`, "EVET"];
+  yz = [`FIKIR: ${FIKIR}`, "YENI", `NEDEN: x\nKOD:\n\`\`\`js\n${ORNEK.replaceAll("/hatirlatici", "/fikir_ajandasi").replace("⏰ Hatırlatıcı", "🗒 Fikir Ajandası")}\`\`\`\n${ORNEK_DENEMESI.replaceAll("/hatirlatici", "/fikir_ajandasi")}`, "EVET"];
   const s = await onarici("onar.mjs", { FIKIR_TURU: "yeni" });
   const k = deftere().at(-1);
   assert.deepEqual([k.durum, k.kendi, k.ekran], ["onarildi", true, "/fikir_ajandasi"], s.cikti + sorulan.at(-1));

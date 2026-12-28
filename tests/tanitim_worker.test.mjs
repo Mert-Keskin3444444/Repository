@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import { test } from "node:test";
-import { sayiOku, sozeCevir, tanitimMi, urunuCoz, uydurulan } from "../video/telegram/tanitim.js";
+import { sayiOku, siraOku, sozeCevir, tanitimMi, urunuCoz, uydurulan } from "../video/telegram/tanitim.js";
 import { nesneTaklit } from "./nesne_taklit.mjs";
 
 const { default: worker, SenaryoYazari, OrtakDeger } = await import("../video/telegram/cloudflare_worker.js");
@@ -144,11 +144,17 @@ test("insan görünen fotoğraf ve bilinen karakter ürün yapılmaz, 'women's b
 
 test("sayılar söze çevrilir, uydurma sözcükler yakalanır", () => {
   assert.deepEqual([0, 7, 10, 100, 149, 201, 1000, 1250, 21000, 999999, 2000000].map(sayiOku), ["sıfır", "yedi", "on", "yüz", "yüz kırk dokuz", "iki yüz bir", "bin", "bin iki yüz elli", "yirmi bir bin", "dokuz yüz doksan dokuz bin dokuz yüz doksan dokuz", "iki milyon"]);
-  for (const [x, y] of [["Yalnız 149 TL'ye senin.", "Yalnız yüz kırk dokuz liraya senin."], ["1.249,90 TL", "bin iki yüz kırk dokuz lira doksan kuruş"], ["₺75'ten başlar", "yetmiş beş liradan başlar"], ["%20 daha", "yüzde yirmi daha"], ["3 parça, 2,5 litre", "üç parça, iki virgül beş litre"], ["Yazı aynı kalır.", "Yazı aynı kalır."]])
+  for (const [x, y] of [["Yalnız 149 TL'ye senin.", "Yalnız yüz kırk dokuz liraya senin."], ["1.249,90 TL", "bin iki yüz kırk dokuz lira doksan kuruş"], ["₺75'ten başlar", "yetmiş beş liradan başlar"], ["%20 daha", "yüzde yirmi daha"], ["3 parça, 2,5 litre", "üç parça, iki virgül beş litre"], ["Yazı aynı kalır.", "Yazı aynı kalır."],
+    ["1.5 litre su alır", "bir virgül beş litre su alır"], ["12.50 TL", "on iki lira elli kuruş"], ["1.299 TL", "bin iki yüz doksan dokuz lira"], ["12.500 adet", "on iki bin beş yüz adet"], ["1.05 kg", "bir virgül sıfır beş kg"],
+    ["5. nesil işlemci", "beşinci nesil işlemci"], ["Fiyatı 5. Hemen al.", "Fiyatı beş. Hemen al."], ["3x güç", "üç kat güç"], ["10x15 cm", "on çarpı on beş cm"], ["500ml şişe", "beş yüz ml şişe"], ["2'li paket", "ikili paket"],
+    ["Saat 18.30'a kadar", "Saat on sekiz otuza kadar"], ["09:00 ile 18:05 arası", "dokuz ile on sekiz sıfır beş arası"], ["249,00 TL'ye", "iki yüz kırk dokuz liraya"], ["31.12.2026 tarihine kadar", "otuz bir Aralık iki bin yirmi altı tarihine kadar"], ["7/24 destek", "yedi yirmi dört destek"]])
     assert.equal(sozeCevir(x), y);
   for (const x of ["Kremi 99 TL.", "En iyi krem bu.", "Kullanıcılar bayıldı.", "Elini Nivea gibi yumuşatır.", "Garantili sonuç verir."]) assert.ok(uydurulan(x, BILGI), x);
   for (const x of [SOZLER[0], SOZLER[1], SOZLER[2], "Kışın, Mira'nın kremi yeter."]) assert.equal(uydurulan(x, BILGI), "", x);
   assert.equal(uydurulan("Yüzde 20 indirimle", "mira, %20 indirim"), "");
+  for (const [x, y] of [["Mira 249 TL", "mira 249,00 TL"], ["Mira 1299 TL", "mira 1.299 TL"], ["Mira 1,5 litre", "mira 1.5 litre"]]) assert.equal(uydurulan(x, y), "", x);
+  assert.equal(uydurulan("Mira 15 litre", "mira 1.5 litre"), "15");
+  assert.deepEqual([1, 2, 3, 4, 6, 9, 10, 20, 30, 40, 60, 100].map(siraOku), ["birinci", "ikinci", "üçüncü", "dördüncü", "altıncı", "dokuzuncu", "onuncu", "yirminci", "otuzuncu", "kırkıncı", "altmışıncı", "yüzüncü"]);
   const istek = (caption, reply_to_message) => tanitimMi({ caption, reply_to_message });
   for (const x of ["Bunun reklamını yap", "buna tanıtım videosu hazırlar mısın", "Reklam filmi çek"]) assert.equal(istek(x), true, x);
   for (const x of ["Bu reklam çıkıyor nasıl kapatırım", "bunun filmini yap", ""]) assert.equal(istek(x), false, x);

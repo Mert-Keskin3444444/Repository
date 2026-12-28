@@ -44,8 +44,16 @@ export function vakitOku(yazi, simdi = Date.now()) {
   return { ts: hedef, metin: String(yazi).replace(m[0], " ").replace(/\s+/g, " ").trim() };
 }
 
-/** Özelliğe verilen el. durum: ozellik_durum kaydı. */
-function elVer(ad, x, o, durum) {
+/** Özelliğin adı başlık olarak burada yazılır; özellik kendi de yazdıysa ikincisi atılır. */
+const govde = (x, satirlar) => {
+  const s = [satirlar].flat(), duz = (y) => String(y).replace(/<[^>]+>/g, "").trim();
+  if (duz(s[0]) === x.ad.trim() && s.length > 1) s.shift();
+  while (s.length > 1 && !duz(s[0])) s.shift();
+  return [`<b>${e(x.ad)}</b>`, "", ...s];
+};
+
+/** Özelliğe verilen el. durum: ozellik_durum kaydı; altta: ana ekranı değil, bir düğmenin ya da yanıtın sonucu çiziliyor. */
+function elVer(ad, x, o, durum, altta = false) {
   const kendi = `ozellik_${ad}`, simdi = Date.now(), t = ist(simdi), bugun = gun(simdi);
   let kayitli;
   /** Günlük hak: yanlış yazılmış bir özellik Mert'i mesaja, botu yapay zekâ isteğine boğmasın. */
@@ -69,19 +77,23 @@ function elVer(ad, x, o, durum) {
     return ver(dugme(String(yazi), komut));
   };
   return {
-    e, kisa, para, say, tarih, vakit: vakitOku, dugme: kendiDugmesi,
-    simdi: { ts: simdi, gun: bugun, saat: t.toISOString().slice(11, 16), haftaGunu: t.getUTCDay() || 7 },
+    e, kisa, para, say, tarih, gunu: (ts) => gun(Number(ts) || 0), vakit: vakitOku, dugme: kendiDugmesi,
+    simdi: { ts: simdi, gun: bugun, dun: gun(simdi - 86400000), saat: t.toISOString().slice(11, 16), haftaGunu: t.getUTCDay() || 7 },
     ekranDugmesi: (yazi, komut) => {
       if (!OKUYAN_EKRANLAR.has(komut)) throw new RangeError(`${komut} bir özellikten açılamaz`);
       return ver(dugme(String(yazi), komut));
     },
     izle: (yazi, video) => ver(baglanti(String(yazi), izlemeAdresi(String(video.videoId || video), video.tur))),
-    goster: (satirlar, tuslar = []) => ciz(o, [`<b>${e(x.ad)}</b>`, "", ...[satirlar].flat()], [...sirala(tuslar), [dugme("⏸ Kapat", `/ozellikler kapat ${ad}`), dugme("🧩 Özelliklerim", "/ozellikler"), ANA]]),
+    goster: (satirlar, tuslar = []) => {
+      const sirali = sirala(tuslar), donus = kendiDugmesi(`↩️ ${x.ad}`);
+      const donusVar = sirali.flat().some((d) => d.callback_data === donus.callback_data); // özellik kendisi koymuşsa ikincisi eklenmez
+      return ciz(o, govde(x, satirlar), [...sirali, [altta ? !donusVar && donus : dugme("⏸ Kapat", `/ozellikler kapat ${ad}`), dugme("🧩 Özelliklerim", "/ozellikler"), ANA].filter(Boolean)]);
+    },
     sor: (yazi, ornek = "") =>
       o.a.tgCall(o.env.TELEGRAM_BOT_TOKEN, "sendMessage", { chat_id: o.chatId, text: `🧩 ${x.ad}: ${yazi}\nBu mesaja yanıt yaz.`, reply_markup: { force_reply: true, ...(ornek && { input_field_placeholder: kisa(`Örn: ${ornek}`, 60) }) } }),
     bildir: async (satirlar, tuslar = []) => {
       if (!(await hak(ad, "mesaj", GUNLUK_MESAJ))) return false;
-      await ciz({ ...o, messageId: null }, [`<b>${e(x.ad)}</b>`, "", ...[satirlar].flat()], [...sirala(tuslar), [kendiDugmesi("👀 Aç")]]);
+      await ciz({ ...o, messageId: null }, govde(x, satirlar), [...sirala(tuslar), [kendiDugmesi("👀 Aç")]]);
       return true;
     },
     oku: async (varsayilan = null) => (kayitli = await oku(o, kendi, varsayilan)) && structuredClone(kayitli),
@@ -138,7 +150,7 @@ export async function ozellikKomutu(cmd, parts, o) {
   const durum = await oku(o, DURUM, {});
   if (x) {
     if (durum[ad]?.kapali) await ciz(o, [`⏸ <b>${e(x.ad)}</b> kapalı.`, "Kendiliğinden bir şey yapmaz, kaydı durur."], [[dugme("▶️ Aç", `/ozellikler ac ${ad}`), dugme("🧩 Özelliklerim", "/ozellikler"), ANA]]);
-    else await x.ekran(elVer(ad, x, o, durum), parts.slice(1));
+    else await x.ekran(elVer(ad, x, o, durum, parts.length > 1), parts.slice(1));
     return true;
   }
   const [, is, secilen] = parts;
@@ -155,7 +167,7 @@ export async function ozellikKomutu(cmd, parts, o) {
 export async function ozellikYaniti(o, istem, metin) {
   const [ad, x] = hepsi.find(([, y]) => y.yanit && String(istem || "").startsWith(`🧩 ${y.ad}: `)) || [];
   if (!x || metin.startsWith("/")) return false;
-  await x.yanit(elVer(ad, x, o, await oku(o, DURUM, {})), metin.trim().slice(0, 1000));
+  await x.yanit(elVer(ad, x, o, await oku(o, DURUM, {}), true), metin.trim().slice(0, 1000));
   return true;
 }
 

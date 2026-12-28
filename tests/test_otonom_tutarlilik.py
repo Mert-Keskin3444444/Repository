@@ -1330,6 +1330,42 @@ def test_ayazda_kizaran_yuz_kiragi_tutmaz(metin, beklenen):
 
 
 @pytest.mark.parametrize("metin, beklenen", [
+    ("a bald head and red cheeks, wearing an apron", "a bald head and a healthy complexion, wearing an apron"),
+    ("a round belly, bright red cheeks, thick white moustache", "a round belly, a healthy complexion, thick white moustache"),
+    ("round, rosy cheeks and a smile", "round cheeks and a smile"), ("chubby red cheeks", "chubby cheeks"),
+    ("Her cheeks are red, his brows pull together.", "Her cheeks are flushed, his brows pull together."), ("His rosy cheeks glow.", "His flushed cheeks glow."),
+    ("cheeks and nose red from the cold", "cheeks and nose flushed from the cold"), ("A rosy-cheeked old man", "An old man"), ("two red-cheeked boys", "two boys"),
+    ("A man with pink cheeks opens a painted door.", "A man with a healthy complexion opens a painted door."),
+    ("A clown with red cheeks. A quiet street.", "A clown with red cheeks. A quiet street."), ("A geisha with a painted face and red cheeks.", "A geisha with a painted face and red cheeks."),
+    ("red veins show on his cheeks", "red veins show on his cheeks"), ("a red scarf across her cheeks", "a red scarf across her cheeks")])
+def test_yanaga_kirmizi_daire_boyanmaz(metin, beklenen):
+    assert k.benzetmesiz(metin) == beklenen
+
+
+@pytest.mark.parametrize("metin, beklenen", [
+    ("A fish seller with a long hooked nose.", "A fish seller with an aquiline nose."), ("The judge has a hawk-like nose.", "The judge has an aquiline nose."),
+    ("His long, crooked, hooked nose casts a shadow.", "His aquiline nose casts a shadow."), ("A baker with a big bulbous nose.", "A baker with a broad nose."),
+    ("A monk with a long nose.", "A monk with a prominent nose."), ("A detective, a long straight nose, thin lips.", "A detective, a straight nose, thin lips."),
+    ("A tailor with a long, thin nose.", "A tailor with a thin nose."), ("A sailor with a red nose.", "A sailor with a healthy complexion."), ("Snow falls and she rubs her red nose.", "Snow falls and she rubs her nose."),
+    ("A woman with a big, red nose.", "A woman with a big nose."), ("A man with a giant nose pushes through the bustling market.", "A man with a broad nose pushes through the bustling market."),
+    ("A carpenter with a red nose sands a wooden door for a dollar.", "A carpenter with a healthy complexion sands a wooden door for a dollar."),
+    # doğal çizilen, insanın olmayan ve bilerek öyle istenen burun kalır
+    *[(m,) * 2 for m in ("An old sailor with a slightly hooked nose.", "A man with a broken nose.", "A boxer with a flat nose.", "A witch with a long hooked nose.",
+                         "A clown with a red nose.", "A man carves a wooden puppet with a long nose.", "The boy lifts the snowman's red nose.", "A fox with a long nose sniffs his hand.", "A rocket with a red nose.")]])
+def test_burun_takma_burna_donmez(metin, beklenen):
+    """"A long hooked nose" ağza kadar inen takma bir burun, "a red nose" palyaço burnu çizdirdi (28 Aralık)."""
+    assert k.benzetmesiz(metin) == beklenen
+    assert k.benzetmesiz(metin, cizim=True) == metin
+
+
+def test_cizim_filminde_kirmizi_yanak_kalir():
+    kisi, sahneler = "A baker with rosy cheeks.", ["He kneads the dough.", "He opens the oven."]
+    film = lambda son: [f"{kisi} A small bakery. {s} {son}" for s in sahneler]
+    assert k.yerlere_ayir(film("Pixar style 3D animation."))[0].startswith(kisi)
+    assert k.yerlere_ayir(film("Warm cinematic film still."))[0].startswith("A baker with a healthy complexion.")
+
+
+@pytest.mark.parametrize("metin, beklenen", [
     ("a large, jagged spiderweb crack across the pane", "a large, jagged branching crack across the pane"),
     ("A spider's web of fine cracks spreads over the ice.", "A branching network of fine cracks spreads over the ice."),
     ("The stone shudders, a thin crack spidering outward.", "The stone shudders, a thin crack branching outward."),
@@ -1939,7 +1975,10 @@ def test_esya_kahramana_beden_yuz_giysi_yazilmaz(tmp_path, monkeypatch):
     ("A blue butterfly with one torn wing.", True), ("A black spider with eight long legs.", True), ("A bee wearing a tiny crown.", False),
     ("A small paper boat with two round eyes and a smile.", False), ("A living teapot with thin arms.", False), ("A balloon seller in a striped shirt.", False),
     ("A boat builder of sixty.", False), ("A small copper robot.", False), ("A red fox.", False), ("A leaf insect on a twig.", False), ("A book lover in a green scarf.", False),
-    ("A tram driver of fifty wearing a cap.", False), ("Two paper boats.", False)])
+    ("A tram driver of fifty wearing a cap.", False), ("Two paper boats.", False),
+    ("A thick bar of turquoise soap.", True), ("A round loaf of golden bread.", True), ("A tall stack of white dominoes.", True), ("A bar owner in his fifties.", False),
+    ("A ribbon dancer in red.", False), ("A gingerbread baker of sixty.", False),
+    ("A row of children in raincoats.", False), ("A pile of sleepy kittens.", False), ("A stack of three cats.", False), ("A row of children's shoes.", True), ("A pile of gold coins.", True)])
 def test_esya_mi(tarif, esya):
     assert k._esya_mi(f"{tarif} A quiet street.") == esya
     metin = f"{k.KIMLIK} {k.YAN_KIMLIK}"
@@ -2627,3 +2666,24 @@ def test_kusun_gagayla_isi_yalniz_gercek_kusta_ve_karede_klipte_ayni():
         assert k.kusun_isi(kahraman, "She pulls the thick rope.", "Photorealistic film.") == "She pulls the thick rope."
     penguen = "It leans forward with both flippers at its sides, the tip of its beak touching the grey pebble."
     assert k.kusun_isi("An emperor penguin with a black head. Ice.", "It pushes the grey pebble.", "Photorealistic film.") == penguen
+
+
+def test_cizilen_gorunumun_adi_basa_yazilir_gercek_cekime_dokunulmaz():
+    kaynak = (Path(__file__).parents[1] / "video/telegram/tarz.js").read_text(encoding="utf-8")
+    gorunumler = re.findall(r'gorsel: "(Animated [^"]+)"', kaynak)
+    assert len(gorunumler) > 25
+    for son in gorunumler:
+        metin = k.cizim_dili(k.ana_prompt("A small orange fox. A snowy forest.", ["The fox runs."], f"{son}."), f"{son}.")
+        ad = metin.split(". ")[0]
+        assert ad.lower() in son.lower() and 5 < len(ad) <= 60 and not ad.lower().startswith("animated"), son
+        assert k.ANATOMI not in metin and k.ANATOMI_CIZIM in metin
+    assert k.cizim_dili("An old man runs.", "Animated shadow puppet theatre look, black paper silhouettes.") == "Shadow puppet theatre. An old man runs."
+    for son in ("Real live-action film frame shot on 35mm, natural light.", "High-end stylized 3D animated feature look, warm light.", ""):
+        assert k.cizim_dili(k.ANATOMI, son) == k.ANATOMI
+
+
+def test_cizilen_gorunumde_esya_ve_minik_kahraman_fotograf_diye_istenmez():
+    son = "Animated watercolor storybook illustration look, loose ink lines."
+    assert "hotograph" not in k.nesne_prompt("a brass lantern.", son) and "Product photograph of" in k.nesne_prompt("a brass lantern.", "Real film frame.")
+    minik = "A finger-high baker in his fifties, a blue apron. A wooden kitchen counter beside a coffee cup."
+    assert k.minik_olcek(minik, son).startswith("Macro view from") and k.minik_olcek(minik, "Real film frame.").startswith("Macro photograph taken from")

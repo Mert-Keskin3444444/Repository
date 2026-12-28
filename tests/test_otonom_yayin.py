@@ -1,4 +1,5 @@
 """Otonom daemon + YouTube yayını: başlık/açıklama/yorum, yeniden üretim koruması, pod kapanışı."""
+import base64
 import http.client
 import io
 import json
@@ -150,6 +151,18 @@ def test_short_kapagi_icin_erken_uyari_verilmez(monkeypatch, tmp_path, dikey):
 
 
 @pytest.mark.skipif(not shutil.which("ffmpeg"), reason="ffmpeg yok")
+def test_kapak_secenekleri_bota_birlikte_gider(tmp_path, monkeypatch):
+    giden, yol = [], str(tmp_path / "v.mp4")
+    monkeypatch.setattr(d, "bildir", lambda p, **_: giden.append(p["kapak"]))
+    d.kapagi_gonder(yol, "VID", "Kapı", True)
+    assert giden == []                                          # kapak yoksa bota da bir şey gitmez
+    for ek in ("kapak", "kapak2", "kapaklar"):
+        (tmp_path / f"v.mp4.{ek}.jpg").write_bytes(ek.encode())
+    d.kapagi_gonder(yol, "VID", "Kapı", True)
+    coz = lambda x: base64.b64decode(x).decode()
+    assert (coz(giden[0]["jpg"]), coz(giden[0]["pano"]), [coz(x) for x in giden[0]["oteki"]]) == ("kapak", "kapaklar", ["kapak2"])
+
+
 def test_kapak_dikey_karede_uretilir(tmp_path):
     v, k = str(tmp_path / "v.mp4"), str(tmp_path / "k.jpg")
     subprocess.run(["ffmpeg", "-y", "-f", "lavfi", "-i", "testsrc=s=720x1280:d=2:r=10", v], capture_output=True, check=True)
@@ -470,8 +483,9 @@ def test_process_job_uctan_uca(daemon, tmp_path, mod):
     isler, giden, yayin = [], [], []
 
     def uret(is_id, prompt, seslendirme, sure, res, tts, dikey, konu, py, calistir, asama, anlatici, tarz, altyazi, kapak, dizi,
-             ara_cekimler, kurgu, konusanlar, imza, anlatici_cins, anlatici_kayit, foto, kurgu_kalsin, muzik):
-        assert anlatici_kayit is None and foto == "" and not kurgu_kalsin
+             ara_cekimler, kurgu, konusanlar, imza, anlatici_cins, anlatici_kayit, foto, kurgu_kalsin, muzik, abone, yorum):
+        assert (abone, yorum) == ((True, "robot gelsin") if is_id == "short" else (False, ""))
+        assert anlatici_kayit is None and foto == "" and kurgu_kalsin
         assert imza == ("" if is_id == "short" else None)   # imzasız seçimi, seçilmemişten ayrı kalır
         assert konusanlar is None                           # konuşmasız iş eskisi gibi anlatıcıyla üretilir
         assert calistir is d._run_step                      # iş süre sınırı üretim adımlarında da geçerli
@@ -493,7 +507,7 @@ def test_process_job_uctan_uca(daemon, tmp_path, mod):
     arsiv = {}
     daemon.setattr(d.arsiv_gonder, "not_birak", lambda yol, bilgi: arsiv.update({bilgi["is"]: bilgi}))
     for tur in ("short", "video"):
-        d.process_job({**YENI, "id": tur, "yayin_turu": tur, **({"kusurlar": ["kısa başlık"], "ai_izi": "gpt-oss-120b 6.1sn tamam", "anlatici": "huzun", "anlatici_cins": "erkek", "muzik": "yok", "tarz": "duygu", "altyazi": "neon", "kapak": "Kaç!", "imza": "",
+        d.process_job({**YENI, "id": tur, "yayin_turu": tur, **({"kusurlar": ["kısa başlık"], "ai_izi": "gpt-oss-120b 6.1sn tamam", "anlatici": "huzun", "anlatici_cins": "erkek", "muzik": "yok", "tarz": "duygu", "altyazi": "neon", "kapak": "Kaç!", "imza": "", "abone": True, "yorum": "robot gelsin",
                                                                           "dizi": {"id": "d1", "bolum": 2}, "kurgu": "sade",
                                                                           "ara_cekimler": [{"sahne": 2, "prompt": "x"}]} if tur == "short" else {})}, mod)
     assert [i[:3] for i in isler] == [(2, 2, True), (2, 2, False)]
@@ -531,7 +545,7 @@ def test_ingilizce_surum_turkcesi_yayinlaninca_yapilir_ara_klasor_hep_silinir(da
     assert parca.exists() != yapilir
     olay.clear()
     d.process_job({**YENI, "id": "b"}, "auto")
-    assert olay[-1] == ("sil", None) and not any(x[0] == "surum" for x in olay)
+    assert olay[-1] == ("sil", kurgu) and not any(x[0] == "surum" for x in olay)
 
 
 def test_saglam_video_oteki_hesaplar_icin_siraya_konur(daemon, tmp_path):
@@ -697,6 +711,20 @@ def test_yayin_modu_yukleme_aninda_okunur(daemon, tmp_path, basta, sonra, herkes
     d.process_job({**YENI, "id": "a1", "hazir_video": str(v)}, basta)
     assert yayin == [herkese_acik] and ("YAYINDA" in giden[-1]["message"]) is herkese_acik
     assert ("yayin" in giden[-1]) is not herkese_acik                       # gizliyse Telegram'da yayın düğmesi çıkar
+
+
+def test_saati_soylenen_video_otomatik_modda_da_gizli_yuklenir(daemon, tmp_path):
+    """Mert "yarın 18'de çıksın" dediyse video hemen herkese açılmaz; saatinde bot açar."""
+    v, yayin = tmp_path / "v.mp4", []
+    v.write_bytes(b"x")
+    daemon.setattr(d, "fetch_queue", lambda: {"queue": [], "yt_upload_mode": "auto"})
+    daemon.setattr(d, "bildir", lambda p, deneme=3: True)
+    daemon.setattr(d, "_latest_mp4_fps", lambda p=None: 60.0)
+    daemon.setattr(d, "_fetch_runpod_balance", lambda: None)
+    daemon.setattr(d, "youtube_yayinla", lambda v, m, dikey, otomatik, **k: yayin.append(otomatik) or
+                   {"ok": True, "video_id": "VID", "url": "https://youtu.be/VID", "hata": "", "uyarilar": []})
+    d.process_job({**YENI, "id": "a1", "hazir_video": str(v), "yayin_ani": 1798560000000}, "auto")
+    assert yayin == [False]
 
 
 def test_arsiv_surerken_gelen_is_kapanan_podda_kalmaz(daemon):

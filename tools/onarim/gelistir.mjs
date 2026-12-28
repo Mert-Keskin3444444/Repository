@@ -43,7 +43,7 @@ A) The wish changes a screen or message the bot already has. Name the functions 
 OKU: panel.js:kuyrukEkrani
 B) The wish is something new that can live on its own: its own screen, list, notes, counter, goal, reminder, or a daily or weekly message. Such a feature can read the queue, produced videos, their views and costs, daily subscriber totals and the publishing plan, keep its own record, ask the owner questions, write text with AI and search the web:
 YENI
-C) The wish changes or fixes one of the bot's OWN FEATURES listed below:
+C) The wish talks about one of the bot's OWN FEATURES listed below and asks to change or fix that very feature. A new message, list, counter or report is B, even when an own feature is similar or also writes at a fixed time:
 DEGISTIR: hatirlatici
 D) The wish removes one of the OWN FEATURES:
 KALDIR: hatirlatici
@@ -83,16 +83,18 @@ HAYIR: short Turkish reason otherwise.`;
 export const metinleri = (m) => m.map((x) => `${x.metin}\n[${x.tuslar.map((t) => t.yazi).join("] [")}]`).join("\n---\n").slice(0, 2500);
 export const tuslari = (ekranlar) => new Set(Object.entries(ekranlar).flatMap(([ad, x]) => x.mesajlar.flatMap((m) => m.tuslar.map((t) => `${ad.replaceAll(" ", "_")} ${t.komut.replace(/\d{6,}/g, "#")}`))));
 
-function denemeOku(metin) {
-  const adimlar = [...String(metin).matchAll(/^DENEME:\s*(\{.*\})\s*$/gm)].flatMap(([, j]) => {
+/** Yanıttaki deneme adımları ve beklenen yazı. Model adımları tek başlığın altına ya da kod kutusuna da yazabilir: biçimi değil içeriği aranır. */
+export function denemeOku(metin) {
+  const m = String(metin).replace(/\r/g, "");
+  const adimlar = [...m.matchAll(/\{\s*"(dokun|yaz|zaman)"\s*:\s*("(?:[^"\\\n]|\\.)*")\s*\}/g)].flatMap(([, ne, deger]) => {
     try {
-      const x = JSON.parse(j);
-      return typeof (x.dokun ?? x.yaz) === "string" ? [x] : [];
+      return [{ [ne]: JSON.parse(deger) }];
     } catch {
       return [];
     }
   });
-  return { adimlar, beklenen: (String(metin).match(/^BEKLENEN:\s*(.+)$/m)?.[1] || "").trim().replace(/^["'`]|["'`]$/g, "") };
+  const beklenen = m.includes("BEKLENEN:") ? m.split("BEKLENEN:").at(-1).split("\n").map((x) => x.replace(/^[\s*_"'`]+|[\s*_"'`]+$/g, "")).find((x) => x && !/^(?:json|text|txt)$/.test(x)) : "";
+  return { adimlar: adimlar.slice(0, 6), beklenen: beklenen || "" };
 }
 
 /** Yeni özelliğin gerçekten çalıştığını ve hiçbir şeyi götürmediğini dener. Sorunsuzsa { once, sonra }, değilse { hata }. */
@@ -123,6 +125,17 @@ export async function ozellikDene(eskiKlasor, yeniKlasor, { adimlar, beklenen },
   return { once, sonra };
 }
 
+/** Seçilen özellik gerçekten istekte anlatılan mı? Ölçümde "her sabah 9'da yaz" isteği hatırlatıcının içine yazılıyordu. Adı geçiyorsa sorulmaz, yargıç susarsa seçime uyulur. */
+async function onuMu(sor, istek, { ad, kimlik, aciklama }) {
+  const kucuk = (x) => x.toLocaleLowerCase("tr");
+  if ([...kucuk(ad).matchAll(/\p{L}{4,}/gu)].some(([k]) => kucuk(istek).includes(k.slice(0, 5)))) return true;
+  const { metin } = await sor([
+    { role: "system", content: "A Telegram bot has a small feature. Its owner wrote a wish. Does the wish ask to change this very feature, or is it a separate new thing (its own list, message, report or counter)? Reply with one word: DEGISTIR if it changes this feature, AYRI if it is separate." },
+    { role: "user", content: `FEATURE: ${ad} (/${kimlik}): ${aciklama}\nWISH: ${istek}` },
+  ], { yargic: true });
+  return !/AYRI/i.test(metin || "");
+}
+
 /**
  * sor(mesajlar, ek) ve testler: is.mjs'teki gibi. parca: istek zaten büyük bir isteğin bölünmüş parçası.
  * Dönen: { durum, not, yeni, denemeler } ve varsa silinen: çıkan dosyalar, ekran: yeni özelliğin komutu, sonra: büyük isteğin sıradaki parçaları.
@@ -143,11 +156,13 @@ export async function istekYap({ dosyalar, istek, sor, testler, parca = false })
     return s.durum === "onarildi" ? { ...s, sonra: adimlar.slice(1) } : s;
   }
   const biri = (ad) => kendi.find((x) => secilen(ad)[0]?.includes(x.kimlik))?.kimlik;
-  const kalkan = biri("KALDIR"), eski = biri("DEGISTIR");
+  const kalkan = biri("KALDIR");
+  let eski = biri("DEGISTIR");
   if (kalkan) {
     const s = ozellikCikar(dosyalar, kalkan), kirmizi = await testler(s.yeni);
     return kirmizi ? { durum: "birakildi", not: "Özelliği çıkarınca denemeler geçmedi, yerinde bıraktım.", denemeler } : { durum: "onarildi", not: `${kendi.find((x) => x.kimlik === kalkan).ad} özelliğini kaldırdım.`, ...s, denemeler };
   }
+  if (eski && !(await onuMu(sor, istek, kendi.find((x) => x.kimlik === eski)))) eski = "";
   if (eski || (!secilen("OKU").length && /YENI|DEGISTIR/.test(secim.metin))) return ozellikYaz({ dosyalar, istek, eski, sor, testler });
   let kaynak = "";
   for (const [, dosya, ad] of secim.metin.matchAll(/OKU:\s*[`*]*([\w-]+\.js):(\w+)/g)) {
@@ -170,10 +185,10 @@ export async function istekYap({ dosyalar, istek, sor, testler, parca = false })
       ]);
       if (!metin) return { durum: "ertele", not: hata, denemeler };
       const sonuc = await (async () => {
-        const g = kapidanGecir(dosyalar, yamaOku(metin), "istek");
+        const g = kapidanGecir(dosyalar, yamaOku(metin), "istek"), deneme = denemeOku(metin);
         if (g.hata) return g;
         return kopyada({ ...dosyalar, ...g.yeni }, async (yeniKlasor) => {
-          const d = await ozellikDene(klasor, yeniKlasor, denemeOku(metin), eskiEkranlar, cikarma);
+          const d = await ozellikDene(klasor, yeniKlasor, { ...deneme, adimlar: deneme.adimlar.filter((x) => !x.zaman) }, eskiEkranlar, cikarma);
           if (d.hata) return d;
           const yargi = await sor([
             { role: "system", content: YARGI_YONERGESI },

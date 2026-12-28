@@ -9,6 +9,7 @@
  * karne_ogrenme "kapali", karne_geri { sure, saat, otopilot }, karne_ret { sure, saat } (geri alınan ayar yeniden önerilmez).
  */
 import { VIDEO_AYAR } from "./ayar.js";
+import { acilislariOlc, tutmayanlar } from "./acilis.js";
 import { basliklariOlc, gerideKalanlar } from "./baslik.js";
 import { ANA, baglanti, ciz, dugme, e, gecmisOku, gun, isaretli, ist, kanalOku, kisa, para, say, sonVideolar, tarih, videoAdresi } from "./panel.js";
 import { kazancSatiri } from "./hedef.js";
@@ -192,7 +193,7 @@ const kiyas = (yeni, eski, ad) => (eski === null ? "" : ` (önceki ${ad} ${isare
 /** gunler: 7 ya da 30. otomatik: zamanlayıcının karnesi; haftalık olanda önerilen ayarlar hemen uygulanır. */
 async function karneEkrani(o, { gunler = 7, not = "", kapali: yeniKapali, ogrenme: yeniOgrenme, otomatik = false } = {}) {
   const simdi = Date.now(), ay = gunler === 30;
-  const [okunan, denenen, gunluk, gecmis, kayit, kapaliKv, ogrenmeKv] = await Promise.all([videolariOku(o), oku(o, "baslik_deneme", {}), oku(o, "kanal_gunluk", []), gecmisOku(o), oku(o, "video_olcum"), o.a.kvGet(o.env, "karne_kapali"), o.a.kvGet(o.env, "karne_ogrenme")]);
+  const [okunan, denenen, acilisDeneme, koc, gunluk, gecmis, kayit, kapaliKv, ogrenmeKv] = await Promise.all([videolariOku(o), oku(o, "baslik_deneme", {}), oku(o, "acilis_deneme", {}), oku(o, "koc"), oku(o, "kanal_gunluk", []), gecmisOku(o), oku(o, "video_olcum"), o.a.kvGet(o.env, "karne_kapali"), o.a.kvGet(o.env, "karne_ogrenme")]);
   // Az önce yazılan değer KV'den eski okunabilir: ekran onu elden alır.
   const kapali = yeniKapali ?? Boolean(kapaliKv), ogrenme = yeniOgrenme ?? ogrenmeKv !== "kapali";
   const baslik = `🏅 <b>${ay ? "AYLIK" : "HAFTALIK"} KARNE</b>`;
@@ -237,11 +238,14 @@ async function karneEkrani(o, { gunler = 7, not = "", kapali: yeniKapali, ogrenm
   if (ogrenme && t.tarz) s.push("", "🧠 Yeni konular seçilirken bu tarz öne alınıyor.");
   if (satirlar.length) s.push("", `<b>${otomatik ? "🧠 Buna göre ayarladım" : "💡 Buna göre önerim"}</b>`, ...satirlar);
   const geride = gerideKalanlar(videolar, denenen, simdi).length;
+  // Rapor yokken tutmayanlar da gerideKalanlar'dan gelir: aynı videolar için ikinci düğme çıkmaz.
+  const acilis = tutmayanlar({ videolar, koc, gecmis, deneme: acilisDeneme, simdi }).filter((v) => v.oran).length;
   const devam = artanlar.length ? await devamDugmesi(o, gecmis, artanlar[0].id, `🎬 ${ay ? "Ayın" : "Haftanın"} Videosunun Devamını Çek`) : null;
   await ciz(o, s, [
     satirlar.length ? [otomatik ? dugme("↩️ Ayarı Geri Al", "+/karne geri") : dugme("🧠 Uygula", "/karne uygula", "success")] : null,
     devam ? [devam] : null,
     geride ? [dugme(`💡 Geride Kalan ${geride} Videoya Yeni Başlık`, "+/basliklar")] : null,
+    acilis ? [dugme(`🎣 İlk Sahnede Bırakılan ${acilis} Videoya Başka Açılış`, "+/acilis")] : null,
     [dugme("📊 İstatistik", "+/istatistik"), dugme("🗓 Yayın Takvimi", "+/takvim")],
     kazanc ? [dugme("💵 Para Kazanma Yolu", "+/kazanc")] : null,
     ...alt,
@@ -290,6 +294,7 @@ export async function karneZamanlayici(o) {
       await o.env.CHAT_MEMORY.put("video_olcum", JSON.stringify({ ts: simdi, olcum: olcumEkle(kayit?.olcum || [], okunan.videolar, simdi), haber }));
       if (!kapali) for (const h of liste.slice(0, 3)) await haberGonder(o, h);
       await basliklariOlc(o, okunan.videolar, !kapali, simdi);
+      await acilislariOlc(o, okunan.videolar, !kapali, simdi);
     }
   }
   if (!karne) return;

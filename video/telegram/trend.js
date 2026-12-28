@@ -6,6 +6,7 @@
  * Gündemdeki kişi, takım, marka ve yer adı fikre geçemez; acı olay ve siyaset daha yapay zekâya gitmeden elenir.
  */
 import { konusmali, konusurMu } from "./konusma.js";
+import { tarzAdaylari } from "./tarz.js";
 
 const TRENDS = "https://trends.google.com/trending/rss?geo=TR";
 const VIKI = "https://wikimedia.org/api/rest_v1/metrics/pageviews/top/tr.wikipedia/all-access";
@@ -26,7 +27,7 @@ const coz = (x) =>
   String(x || "").replace(/<!\[CDATA\[|\]\]>/g, "").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&(?:apos|#39);/g, "'").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
 const kucuk = (x) => String(x).toLocaleLowerCase("tr");
 // Türkçe büyük harf düzenli ifadede küçüğüyle eşleşmez ("İntihar", "SALDIRI"): metin iki hâliyle de aranır.
-const hassasMi = (x) => HASSAS.test(x) || HASSAS.test(kucuk(x));
+export const hassasMi = (x) => HASSAS.test(x) || HASSAS.test(kucuk(x));
 const kok = (x) => kucuk(x).slice(0, 5); // "İzmir'de" ile "İzmirli" aynı ad
 
 export function trendleriAyikla(xml) {
@@ -87,7 +88,8 @@ const adTasiyor = (fikir, adlar) => (fikir.match(/\p{Lu}\p{L}+/gu) || []).some((
 export async function trendFikirleri(o, liste, butce = 14000, ozel = null) {
   const { env, a } = o;
   const [hafiza, ayar] = await Promise.all([a.konuHafizasi(env), a.sihirbazAyar(env)]);
-  const tarzlar = Object.entries(a.TARZLAR).filter(([k]) => k !== "fener" && (!konusmali(ayar) || konusurMu(ayar, k)));
+  const uyar = (k) => !konusmali(ayar) || konusurMu(ayar, k);
+  const tarzlar = tarzAdaylari(uyar, a.TARZLAR);
   const adlar = ozel ? new Set() : ozelAdlar(liste);
   const uygun = (x) => {
     const gorulen = new Set();
@@ -113,7 +115,7 @@ export async function trendFikirleri(o, liste, butce = 14000, ozel = null) {
       `Şu eski konulara benzemesin:\n${hafiza.gecmis.slice(-15).join("\n") || "-"}\n\nJSON: {"fikirler":[...]}`,
     { maxTokens: 2000, temperature: 0.9, butce, modeller: a.KONU_MODELLER, gecerli: uygun }
   );
-  const secilen = (fikirler || []).sort((x, y) => y.puan - x.puan).slice(0, ADET).map((f) => ({ ...f, tarz: tarzlar.some(([k]) => k === f.tarz) ? f.tarz : "" }));
+  const secilen = (fikirler || []).sort((x, y) => y.puan - x.puan).slice(0, ADET).map((f) => ({ ...f, tarz: Object.hasOwn(a.TARZLAR, f.tarz) && uyar(f.tarz) ? f.tarz : "" }));
   if (secilen.length) await a.konuHatirla(env, hafiza, secilen.map((f) => f.fikir));
   return secilen;
 }

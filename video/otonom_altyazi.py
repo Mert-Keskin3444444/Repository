@@ -18,6 +18,10 @@ FONT = "Montserrat ExtraBold"
 IMZA = "SessizKazanç"   # köşedeki kanal adı; Mert botta (/imza) değiştirir
 BEYAZ, SIYAH = "&HFFFFFF&", "&H000000&"
 EN_AZ_ARA = .06         # iki kelimenin yanması arasındaki en kısa süre (sn)
+# Videonun sonunda beliren kırmızı etiket; Mert bottan (/imza abone) açar
+ABONE = {"tr": "ABONE OL", "en": "SUBSCRIBE"}
+ABONE_SN, ABONE_EN_AZ_SN = 2.4, 8.0     # ekranda kaldığı süre; bundan kısa videoda çıkmaz
+YORUM_SN, YORUM_HARF = 3.2, 90          # baştaki yorum balonu; daha uzun yorum bottan gelmez (yorum.js)
 GENISLIK = .74          # dikeyde: sağdaki beğen, yorum ve paylaş düğmeleri (yaklaşık son 150 piksel) yazıyı örtmesin
 
 
@@ -240,9 +244,66 @@ def imza_yaz(x) -> str:
     return " ".join(re.sub(r"[^0-9A-Za-zÀ-ſ @._&!#+-]+", " ", unicodedata.normalize("NFC", str(x))).split())[:24].strip()
 
 
+def yorum_yaz(x) -> str:
+    """Videoda gösterilecek izleyici yorumu; yazı tipinde olmayan harf (emoji) ve ASS'i bozacak işaret girmez."""
+    return " ".join(re.sub(r"[^0-9A-Za-zÀ-ſ .,!?'’:%&+-]+", " ", unicodedata.normalize("NFC", str(x or ""))).split())[:YORUM_HARF].strip()
+
+
+def yorum_olaylari(w: int, h: int, sure: float, soz: str) -> list[str]:
+    """İlk saniyelerde üstte duran yorum balonu: video hangi izleyici isteğine çekildiyse o sorar. İlk karede hazırdır, küçük resimde de görünür."""
+    soz = yorum_yaz(soz)
+    if not soz or sure < ABONE_EN_AZ_SN:
+        return []
+    import shorts
+    kisa, olcu = min(w, h), _olcer()
+    olc = lambda s: .78 * olcu(s)      # libass harfi yazı tipinin Windows yüksekliğine göre çizer: ekrandaki en, ölçülenin 0,78'idir
+    boy, bas, pay = round(kisa * .056), round(kisa * .034), round(kisa * .04)
+    en_cok, satirlar = kisa * (.66 if h > w else .9), [""]
+    for kelime in soz.split():
+        aday = f"{satirlar[-1]} {kelime}".strip()
+        if satirlar[-1] and olc(aday) * boy > en_cok:
+            satirlar.append(kelime)
+        else:
+            satirlar[-1] = aday
+    baslik = "İZLEYİCİ YORUMU"
+    en = round(max(olc(baslik) * bas, *(olc(x) * boy for x in satirlar))) + 2 * pay
+    ara, r = round(bas * .45), round(kisa * .03)
+    yuk, k, u = 2 * pay + bas + ara + boy * len(satirlar), round(r * .448), round(kisa * .035)
+    # Köşesi yuvarlak kutu, sol altta konuşma balonunun ucu
+    kutu = (f"m {r} 0 l {en - r} 0 b {en - k} 0 {en} {k} {en} {r} l {en} {yuk - r} b {en} {yuk - k} {en - k} {yuk} {en - r} {yuk} "
+            f"l {r + 3 * u} {yuk} l {r + u} {yuk + u} l {r + u} {yuk} l {r} {yuk} b {k} {yuk} 0 {yuk - k} 0 {yuk - r} l 0 {r} b 0 {k} {k} 0 {r} 0")
+    x, y = (round((w - en) / 2) if h > w else round(w * .04)), round(h * (.1 if h > w else .07))
+    satir, zaman = "Dialogue: {},{},{},Alt,,0,0,0,,{{\\an7\\pos({},{})\\fad(0,250)\\bord0{}}}{}", (shorts.ass_time(0), shorts.ass_time(YORUM_SN))
+    return [satir.format(3, *zaman, x, y, f"\\shad{max(1, round(kisa * .004))}\\1c{BEYAZ}\\p1", kutu),
+            satir.format(4, *zaman, x + pay, y + pay, f"\\shad0\\fs{bas}\\1c&H1F1FE6&", baslik),
+            satir.format(4, *zaman, x + pay, y + pay + bas + ara, f"\\shad0\\fs{boy}\\1c&H201A18&", "\\N".join(shorts.esc(x) for x in satirlar))]
+
+
+def abone_olaylari(w: int, h: int, sure: float, dil: str = "tr") -> list[str]:
+    """Son saniyelerde üst ortada beliren "Abone Ol" etiketi: altyazının, kanal imzasının ve uygulama düğmelerinin değmediği yer."""
+    if sure < ABONE_EN_AZ_SN:
+        return []
+    import shorts
+    kisa, yazi = min(w, h), ABONE.get(dil, ABONE["tr"])
+    boy, bas = round(kisa * .058), sure - ABONE_SN
+    en, yuk = round(_olcer()(yazi) * boy + kisa * .09), round(kisa * .105)
+    r = yuk // 2
+    k = round(r * .448)     # çeyrek dairenin bezier kolu, r - 0,552r
+    kutu = (f"m {r} 0 l {en - r} 0 b {en - k} 0 {en} {k} {en} {r} b {en} {yuk - k} {en - k} {yuk} {en - r} {yuk} "
+            f"l {r} {yuk} b {k} {yuk} 0 {yuk - k} 0 {r} b 0 {k} {k} 0 {r} 0")
+    yer = f"\\an5\\pos({w // 2},{round(h * (.17 if h > w else .15))})"
+    # Zıplayarak gelir, bir saniye sonra basılmış gibi küçülüp büyür
+    hareket = "\\fscx0\\fscy0" + "".join(f"\\t({a},{b},\\fscx{y}\\fscy{y})" for a, b, y in ((0, 160, 112), (160, 260, 100), (1100, 1200, 90), (1200, 1340, 106), (1340, 1440, 100)))
+    satir = "Dialogue: {},{},{},Alt,,0,0,0,,{{{}{}{}}}{}"
+    zaman = shorts.ass_time(bas), shorts.ass_time(sure)
+    return [satir.format(3, *zaman, yer, hareket, f"\\bord0\\shad{max(1, round(kisa * .004))}\\1c&H1F1FE6&\\p1", kutu),
+            satir.format(4, *zaman, yer, hareket, f"\\fs{boy}\\bord0\\shad0\\1c{BEYAZ}", yazi)]
+
+
 def yaz(kelimeler, w: int, h: int, filigran: str, sure: float, yol: str, stil: str = "klasik", renk: str = TONLAR["sinematik"][1],
-        dil: str = "tr") -> None:
-    """Altyazı ve filigranı w x h video için ASS dosyasına yazar. Ölçüler kısa kenara göredir: iki yönde de aynı görünür."""
+        dil: str = "tr", abone: bool = False, yorum: str = "") -> None:
+    """Altyazı, filigran ve varsa baştaki izleyici yorumunu, sondaki abone etiketini w x h video için ASS dosyasına yazar.
+    Ölçüler kısa kenara göredir: iki yönde de aynı görünür."""
     import shorts
     dikey, kisa, s = h > w, min(w, h), STILLER[stil]
     boy, kenar = round(kisa * s.boy * (1 if dikey else .915)), round(h * (.27 if dikey else .09))
@@ -260,4 +321,8 @@ def yaz(kelimeler, w: int, h: int, filigran: str, sure: float, yol: str, stil: s
     ]
     if filigran:
         satirlar.append(f"Dialogue: 2,{shorts.ass_time(0)},{shorts.ass_time(sure)},Filigran,,0,0,0,,{shorts.esc(filigran)}")
+    if abone:
+        satirlar += abone_olaylari(w, h, sure, dil)
+    if yorum and dil == "tr":      # yorum Türkçedir, İngilizce sürümde gösterilmez
+        satirlar += yorum_olaylari(w, h, sure, yorum)
     Path(yol).write_text("\n".join(satirlar) + "\n", encoding="utf-8")

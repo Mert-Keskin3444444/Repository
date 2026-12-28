@@ -145,6 +145,54 @@ def test_imza_altyazi_dosyasini_bozmaz(tmp_path, ham, beklenen):
     assert [_duz(x) for x in _satirlar(tmp_path / "a.ass")] == ([beklenen] if beklenen else [])
 
 
+@pytest.mark.parametrize("w,h,dil,yazi", [(1080, 1920, "tr", "ABONE OL"), (1920, 1080, "en", "SUBSCRIBE")])
+def test_abone_etiketi_yalniz_istenince_ve_son_saniyelerde(tmp_path, w, h, dil, yazi):
+    yol = tmp_path / "a.ass"
+    a.yaz([], w, h, "", 15.0, str(yol), "yok", dil=dil)
+    assert _satirlar(yol) == []
+    a.yaz([], w, h, "", 7.0, str(yol), "yok", dil=dil, abone=True)      # çok kısa videoda etiket hikâyenin yerini alır
+    assert _satirlar(yol) == []
+    a.yaz([], w, h, "", 15.0, str(yol), "yok", dil=dil, abone=True)
+    kutu, metin = _satirlar(yol)
+    assert kutu.split(",")[1:3] == metin.split(",")[1:3] == ["0:00:12.60", "0:00:15.00"] and metin.endswith("}" + yazi)
+    en, ust = max(int(x) for x in re.findall(r"\d+", kutu.split("}")[1])), int(re.search(r"pos\(\d+,(\d+)\)", kutu)[1])
+    assert en < .5 * w                                                  # sağ üstteki kanal imzasına ve düğmelere değmez
+    assert ust < .2 * h                                                 # alttaki yazının üstünde kalır
+
+
+@pytest.mark.parametrize("w,h", [(1080, 1920), (1920, 1080)])
+@pytest.mark.parametrize("soz", ["robotlu video gelsin", "Robotun devamını çeksene lütfen, adada ne olduğunu ve kime sinyal yolladığını merak ettim!"])
+def test_izleyici_yorumu_balona_sigar_ve_ilk_karede_hazirdir(tmp_path, w, h, soz):
+    from PIL import Image, ImageChops
+    assert a.YORUM_HARF >= len(soz)
+    yol = tmp_path / "a.ass"
+    a.yaz([], w, h, "Kanal", 15.0, str(yol), "yok", yorum=soz + " 🎬")
+    kutu, baslik, metin = [x for x in _satirlar(yol) if "Filigran" not in x]
+    assert {x.split(",")[1] for x in (kutu, baslik, metin)} == {"0:00:00.00"} and kutu.split(",")[2] == "0:00:03.20"
+    assert _duz(metin).replace("\\N", " ") == soz
+    kareler = []
+    for ad, satirlar in (("dolu", _satirlar(yol)), ("kutu", [kutu])):
+        govde = [x for x in yol.read_text(encoding="utf-8").splitlines() if not x.startswith("Dialogue")]
+        (tmp_path / f"{ad}.ass").write_text("\n".join([*govde, *satirlar]) + "\n", encoding="utf-8")
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", f"color=c=0x204060:s={w}x{h}:d=1", "-vf",
+                        f"ass={tmp_path / ad}.ass:fontsdir={KOK / 'video' / 'fonts'}", "-frames:v", "1", str(tmp_path / f"{ad}.png")], check=True, timeout=60)
+        kareler.append(Image.open(tmp_path / f"{ad}.png").convert("RGB"))
+    beyaz = kareler[1].convert("L").point(lambda p: 255 * (p > 240)).getbbox()
+    kenar = round(min(w, h) * .02)
+    yazi = ImageChops.difference(*kareler).crop((0, beyaz[1], w, beyaz[3])).convert("L").point(lambda p: 255 * (p > 60)).getbbox()
+    assert yazi[0] >= beyaz[0] + kenar and yazi[2] <= beyaz[2] - kenar      # yazı kutunun içinde
+    assert beyaz[1] > .045 * h + .03 * min(w, h) if h > w else beyaz[2] < .7 * w      # kanal imzasına değmez
+    assert beyaz[3] < .42 * h      # altyazı alt yarıdadır
+
+
+def test_yorum_yoksa_kisaysa_ya_da_ingilizceyse_balon_cizilmez(tmp_path):
+    yol = tmp_path / "a.ass"
+    for sure, dil, soz in ((15.0, "tr", ""), (15.0, "tr", "🎬🎬"), (6.0, "tr", "robotlu video gelsin"), (15.0, "en", "robotlu video gelsin")):
+        a.yaz([], 1080, 1920, "", sure, str(yol), "yok", dil=dil, yorum=soz)
+        assert _satirlar(yol) == []
+    assert f"SOZ_HARF = {a.YORUM_HARF}," in (KOK / "video/telegram/yorum.js").read_text(encoding="utf-8")
+
+
 def test_imza_kurali_ve_varsayilani_botla_ayni():
     js, py = ((KOK / y).read_text(encoding="utf-8") for y in ("video/telegram/gorunum.js", "video/otonom_altyazi.py"))
     assert f'VARSAYILAN_IMZA = "{a.IMZA}"' in js and "IMZA_BOYU = 24;" in js
@@ -306,3 +354,30 @@ def test_neonda_soylenen_kelime_oncekinin_sonuklugunu_devralmaz(tmp_path):
     for etiket in re.findall(r"\{([^}]*)\}", " ".join(govde)):
         if "3c&H112233&" in etiket:
             assert "1a&H00&" in etiket
+
+
+def test_uc_kapak_ayri_anlardan_secilir_ve_numarali_tek_resme_konur(tmp_path):
+    # Üç ayrı renkte sahne, 4'er saniye; son çeyrek kapak dışı
+    v, kapak = str(tmp_path / "v.mp4"), str(tmp_path / "v.mp4.kapak.jpg")
+    girdi = [x for renk in ("0x804020", "0x208040", "0x204080", "0x606060") for x in ("-f", "lavfi", "-i", f"color={renk}:s=360x640:r=8:d=4")]
+    subprocess.run(["ffmpeg", "-y", "-v", "error", *girdi, "-filter_complex", "[0][1][2][3]concat=n=4,noise=alls=20:allf=t[v]", "-map", "[v]", v], check=True)
+    assert k.uret(v, "Kapıda Kim Var?", kapak, secenek=3)
+    baskin = []
+    for yol in (kapak, k.secenek_yolu(kapak, 2), k.secenek_yolu(kapak, 3)):
+        ham = subprocess.run(["ffmpeg", "-v", "error", "-i", yol, "-vf", "crop=iw:ih/4:0:0,scale=1:1:flags=area", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True, check=True).stdout
+        baskin.append(max(range(3), key=lambda i: ham[i]))
+    assert sorted(baskin) == [0, 1, 2]
+    olcu = subprocess.check_output(["ffprobe", "-v", "error", "-show_entries", "stream=width,height", "-of", "csv=p=0", k.pano_yolu(kapak)], text=True).strip()
+    assert olcu == "1200,712" and Path(kapak + ".an").exists()
+    tek = str(tmp_path / "t.mp4.kapak.jpg")
+    assert k.uret(v, "Kapıda Kim Var?", tek) and not Path(k.pano_yolu(tek)).exists()
+
+
+def test_oteki_kapaklar_cizilemezse_asil_kapak_durur(tmp_path, monkeypatch):
+    v, kapak = str(tmp_path / "v.mp4"), str(tmp_path / "v.mp4.kapak.jpg")
+    subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=360x640:r=8:d=8", v], check=True)
+
+    def bozuk(*_):
+        raise subprocess.CalledProcessError(1, "ffmpeg")
+    monkeypatch.setattr(k, "pano", bozuk)
+    assert k.uret(v, "Kapıda Kim Var?", kapak, secenek=3) and Path(kapak).stat().st_size > 1000

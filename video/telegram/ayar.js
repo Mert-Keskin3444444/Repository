@@ -4,11 +4,12 @@
  * Her ayarın KV anahtarı, seçenekleri ve varsayılanı yalnız VIDEO_AYAR'da yazar; okuma, yazma ve ekranlar oradan çıkar.
  * Yeni ayar eklemek için tabloya bir satır yeter. Listede olmayan değer ne yazılır ne okunur: bozuk kayıt üretime gitmez.
  */
-import { ALTYAZILAR, imzaOku } from "./gorunum.js";
+import { ABONE, ALTYAZILAR, imzaOku } from "./gorunum.js";
 import { ANA, ciz, dugme, e, hesap, ortalama, para } from "./panel.js";
 import { fikirSatiri } from "./fikir.js";
 import { sesimSozu } from "./sesim.js";
 import { bosaltTusu, kalanPlanNotu } from "./takvim.js";
+import { GRUPLAR, ornekResmi } from "./tarz.js";
 
 const PARCA_SN = 5;
 // Yakın plan başına yaklaşık ek süre ve maliyet; kaç tane çizileceğini Python tarafı sınırlar (yakinPlan onunla aynı olmalı).
@@ -68,9 +69,9 @@ function degerBul(alan, ham) {
 /** Yeni video ayarları. Site, asistan, dizi ve oto-fabrika da bunu okur. */
 export async function videoAyari(env, kvGet) {
   const alanlar = acikAyarlar();
-  const [imza, sesim, ...degerler] = await Promise.all([imzaOku(env, kvGet), sesimSozu(env, kvGet), ...alanlar.map(([, t]) => kvGet(env, t.kv))]);
+  const [imza, abone, sesim, ...degerler] = await Promise.all([imzaOku(env, kvGet), kvGet(env, ABONE), sesimSozu(env, kvGet), ...alanlar.map(([, t]) => kvGet(env, t.kv))]);
   const a = Object.fromEntries(alanlar.map(([k, t], i) => [k, degerBul(k, degerler[i]) || t.varsayilan]));
-  return { ...a, sure: Number(a.sure), sahne: Math.ceil(Number(a.sure) / PARCA_SN), ...(imza === undefined ? {} : { imza }), ...(sesim ? { sesim } : {}) };
+  return { ...a, sure: Number(a.sure), sahne: Math.ceil(Number(a.sure) / PARCA_SN), ...(imza === undefined ? {} : { imza }), ...(abone ? { abone: true } : {}), ...(sesim ? { sesim } : {}) };
 }
 
 /** Kaydeder ve yeni ayarları döndürür. KV'den yeniden okunmaz: başka bölgenin eski kopyası ekranda görünmesin. */
@@ -140,19 +141,27 @@ function alanEkrani(o, ayar, alan, not = "") {
   return secenekEkrani(o, k, ayar[k], `/video_ayar ${k}`, dugme("⬅ Video Ayarları", "/video_ayar"), not, ek);
 }
 
-async function sihirbazEkrani(o, ayar, not = "") {
-  const satir = (alan, komut) => Object.entries(VIDEO_AYAR[alan].degerler).map(([k, d]) => dugme(`${k === String(ayar[alan]) ? "✅ " : ""}${alan === "sure" ? `${k}s` : d.ad}`, `${komut} ${k}`));
-  const tarzlar = Object.entries(o.a.TARZLAR).map(([k, t]) => dugme(t.ad, `/uret_tarz ${k}`));
+/** Kırktan çok tarz tek sayfada boğar: sekmeyle ayrılır, sekmenin örnek kareleri ekranın üstünde görünür. */
+async function sihirbazEkrani(o, ayar, not = "", sekme = "") {
+  const grup = Object.hasOwn(GRUPLAR, sekme) ? sekme : "gercek";
+  const satir = (alan, komut) => Object.entries(VIDEO_AYAR[alan].degerler).map(([k, d]) => dugme(`${k === String(ayar[alan]) ? "✅ " : ""}${alan === "sure" ? `${k}s` : d.ad}`, `${komut} ${k} ${grup}`));
+  const ikiser = (l) => Array.from({ length: Math.ceil(l.length / 2) }, (_, i) => l.slice(i * 2, i * 2 + 2));
+  const sekmeler = Object.entries(GRUPLAR).map(([k, ad]) => dugme(`${k === grup ? "👉 " : ""}${ad}`, `/uret_sihirbaz ${k}`));
+  const tarzlar = Object.entries(o.a.TARZLAR).filter(([, t]) => t.grup === grup).map(([k, t]) => dugme(t.ad, `/uret_tarz ${k}`));
   await ciz(
     o,
-    [not ? `${not}\n` : null, "🎨 <b>TARZ SEÇ</b>", "", `Kalite: <b>${degerAdi("res", ayar.res)}</b> • ${ayar.sahne} sahne`, "Bir tarza dokun, o tarzda konular önereyim. Senaryo yazmak ücretsiz, pod açılmaz."],
+    [not ? `${not}\n` : null, "🎨 <b>TARZ SEÇ</b>", "", `Kalite: <b>${degerAdi("res", ayar.res)}</b> • ${ayar.sahne} sahne`, `Örnekler: <b>${GRUPLAR[grup]}</b>. Bir tarza dokun, o tarzda konular önereyim. Senaryo yazmak ücretsiz, pod açılmaz.`],
     [
       satir("yayin", "/uret_yayin"),
       satir("sure", "/uret_sure"),
-      ...Array.from({ length: Math.ceil(tarzlar.length / 2) }, (_, i) => tarzlar.slice(i * 2, i * 2 + 2)),
+      sekmeler.slice(0, 3),
+      sekmeler.slice(3),
+      ...(grup === "gercek" ? [[dugme("📖 Gerçekten Yaşanmış", "/uret_tarz yasanmis")]] : []),
+      ...ikiser(tarzlar),
       [dugme("🎛 Bütün Ayarlar", "/video_ayar"), dugme("📸 Kahramanlarım", "/foto")],
       [dugme("⬅ Yeni Video", "/kat_video"), ANA],
-    ]
+    ],
+    ornekResmi(grup)
   );
 }
 
@@ -242,8 +251,8 @@ export async function ayarKomutu(cmd, parts, o) {
     const alan = KISAYOL[cmd];
     const ayar = await o.a.sihirbazAyar(o.env);
     const deger = alan && degerBul(alan, p1);
-    if (alan && !deger) await sihirbazEkrani(o, ayar, `⚠️ ${VIDEO_AYAR[alan].ad} için seçenekler: ${secenekler(alan)}.`);
-    else await sihirbazEkrani(o, alan ? await ayarYaz(o, ayar, alan, deger) : ayar);
+    if (alan && !deger) await sihirbazEkrani(o, ayar, `⚠️ ${VIDEO_AYAR[alan].ad} için seçenekler: ${secenekler(alan)}.`, p2);
+    else await sihirbazEkrani(o, alan ? await ayarYaz(o, ayar, alan, deger) : ayar, "", alan ? p2 : p1);
   } else if (cmd === "/video_ayar") {
     let ayar = await o.a.sihirbazAyar(o.env);
     if (p1 === "sifirla") {
