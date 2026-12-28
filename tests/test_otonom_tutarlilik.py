@@ -2555,6 +2555,11 @@ _KAPALI = "with both wings folded at its sides"
     ("The boy kneels and the owl touches his shoulder.", f"The boy kneels and the owl stands beside him {_KAPALI}, its head lowered onto his shoulder."),
     ("He looks up when the owl taps the window.", f"He looks up when the owl leans forward {_KAPALI}, the tip of its beak touching the window."),
     ("The boy smiles and the owl drags the chain away.", f"The boy smiles and the owl steps backward {_KAPALI}, the chain held in its beak."),
+    # "The owl opens the heavy wooden door": kapıya insan kolu uzandı; kitap ve kutu açarken çıkmadı (28 Aralık)
+    ("The owl opens the heavy wooden door.", f"The owl leans its feathered shoulder against the heavy wooden door {_KAPALI}, the door standing half open."),
+    ("The owl opens the door of the old tower for the boy.", f"The owl leans its feathered shoulder against the door of the old tower {_KAPALI}, the door standing half open for the boy."),
+    ("The owl hops closer, closing the gate.", f"The owl hops closer {_KAPALI}, its feathered shoulder against the gate, the gate closed."),
+    *((x, "") for x in ("The owl opens the old book.", "The owl opens its wings.", "The owl opens a tiny box.", "The door opens.", "The boy opens the door for the owl.", "The owl closes in on the door.")),
     ("The owl takes the small key from the boy's hand.", f"The owl stands {_KAPALI}, the small key held in its beak."),         # anahtarı göğsünden çıkan elle aldı (28 Aralık)
     ("The owl catches the falling key.", f"The owl stands {_KAPALI}, the falling key held in its beak."),
     ("The owl takes the letter to the old tower.", f"The owl walks to the old tower {_KAPALI}, the letter held in its beak."),

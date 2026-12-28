@@ -1193,6 +1193,9 @@ _YOKUS = re.compile(r"\s*(?:up|down|into|through)\s+(?:the|a|an|its)\s+(?:[\w-]+
 _KISININ = re.compile(r"(?P<kim>his|her|the\s+(?:[\w-]+\s+){0,2}?[\w-]+(?=['’]s))(?:['’]s)?\s+(?:(?!and\b)[\w-]+\s+)?(?:(?P<ust>shoulder|arm|hand|knee|lap|back)|cheek|face|head|forehead|chin|hair|chest|neck)$", re.I)
 _OMZUNA = re.compile(r"\b(?:touch(?:es|ing)|tap(?:s|ping)|strok(?:es|ing))\s+(?P<kim>him|her|the\s+(?:[\w-]+\s+){0,2}?[\w-]+)\s+on\s+(?:the|his|her)\s+"
                      r"(?P<yer>(?:left\s+|right\s+)?(?:shoulder|arm|hand|knee|back|cheek|face|head|forehead|chest|neck))\b", re.I)
+# "The owl opens the heavy wooden door": kapıya insan kolu uzandı. Kitap ve kutu kapağı açarken kol çıkmadı (28 Aralık).
+_KAPIYI = re.compile(r"\b(?:(?P<ac>open)|clos|shut)(?P<ek>e?s|t?ing)\s+(?P<ne>(?:the|an?|one|his|her|its)\s+(?:(?!(?:and|to|of|with|in|on)\b)[\w'’-]+\s+){0,4}?(?:doors?|gates?|hatch|shutters?|windows?)"
+                     r"(?!\s+(?:handle|knob|latch|bell|key)\b)(?:\s+of\s+(?:(?:the|an?|its|his|her)\s+)?(?:[\w-]+\s+){0,2}?[\w-]+(?=\s*[,.;]|\s*$|\s+(?:and|to|as|with|while|for)\b))?)", re.I)
 _UZERINDE = re.compile(r"\b(?:perch|sit|land|settl|rest|ride|riding|stand|alight)\w*\b[^.,;]*\b(?:on|onto)\s+(?:his|her|the\s+(?:[\w-]+\s+){0,3}?[\w-]+['’]s)\s+(?:[\w-]+\s+){0,2}?"
                        r"(?:shoulder|arm|forearm|hand|glove|wrist|fist|lap|knee|back|head)\b", re.I)
 _SOYUT = re.compile(r"\b(?:gaze|breath|attention|balance|pose|position|alarm|cry|call|silence|moment|line|scent|ground|floor|earth|air|sky|horizon|light|sunlight|moonlight|shadows?|wind|mist|pace|speed|chase|watch|song|tune|weight|promise|secret|hope|courage|"
@@ -1228,9 +1231,9 @@ def _gagayla(m: re.Match, cumle: str, once: str, kapali: str, kendi: bool, uzeri
         kalan = ""                                                          # "picks up the key from the stone": anahtar artık gagada
     if tur == "cek" and (m := re.match(r"\s*(?:up|down|into|through)\b", kalan)) and not _YOKUS.match(kalan):
         kalan = ""                                                          # "pulls the bucket up the well": çıkan kova, kuş değil
-    zamir = nesne.lower() in ("it", "them")
+    zamir, kapi = nesne.lower() in ("it", "them"), nesne.partition(" of ")[0].split()[-1]
     yari = (tur in ("it", "cek") or re.search(r"\b(?:door|gate|hatch|shutters?)$", nesne, re.I)) and (m := re.match(r"\s*(open|shut|closed)\b", kalan)) and (
-        f"{nesne if zamir else f'the {nesne.split()[-1]}'} {'standing half open' if m[1].lower() == 'open' else 'closed'}{kalan[m.end():]}")
+        f"{nesne if zamir else f'the {kapi}'} {'standing half open' if m[1].lower() == 'open' else 'closed'}{kalan[m.end():]}")
     if tur == "tut" and not yari:
         kalan = re.sub(r"^\s*(?:open|shut|closed)\b", "", kalan)
     agizda = f"holding {nesne} in its beak" if zamir else f"{nesne} held in its beak"
@@ -1321,6 +1324,7 @@ def kusun_isi(bas: str, ozel: str, son: str = "", ikinci: str = "", yanda: bool 
         if m := _OMZUNA.search(ilk):                                        # "taps him on the shoulder"
             kimin = {"him": "his", "her": "her"}.get(m["kim"].lower(), f"{m['kim']}'s")
             ilk = f"{ilk[:m.start('kim')]}{kimin} {m['yer']}{ilk[m.end():]}"
+        ilk = _KAPIYI.sub(lambda m: f"push{'ing' if m['ek'].endswith('ing') else 'es'} {m['ne']} {'open' if m['ac'] else 'closed'}", ilk, count=1)
         kisi = (m := _KUS_KISIYI.search(ilk)) and (f"the {_ad(ikinci)}" if m["kim"].lower() in ("him", "her") and _insan(ikinci) else m["kim"] if _insan(m["kim"]) else "")
         if kisi and (m["yer"] or not m["koyar"]):
             yer = re.sub(r"^\s*onto\b", " on", re.sub(r"^\s*into\b", " in", m["yer"] or "")) if m["koyar"] else ""
