@@ -114,16 +114,29 @@ test("pod anahtarı olmadan yazılamaz, eksik bilgi ve bozuk adres reddedilir", 
   assert.equal(a.depo.size, 0);
 });
 
-test("yer dolunca en eski kopya silinir, tek başına sığmayan video reddedilir", async (t) => {
+test("yer dolunca önce yarım kalan, sonra en eski kopya silinir; tek başına sığmayan video reddedilir", async (t) => {
   const a = kur();
   let simdi = Date.now();
-  t.mock.method(Date, "now", () => simdi);
-  for (const id of ["eski", "orta", "yeni"]) {
-    await a.birak(id, { boyut: 100 * 2 ** 20 });
-    simdi += 1000;
-  }
-  assert.deepEqual((await paylasListe(a.env)).map((k) => k.id), ["yeni", "orta"]);
-  assert.ok(![...a.depo.keys()].some((k) => k.startsWith("paylas:eski")));
+  t.mock.method(Date, "now", () => (simdi += 1000));
+  const duran = () => [...new Set([...a.depo.keys()].map((k) => k.split(":")[1]))];
+  // Parçaların gerçek boyu küçük: 60 MB'lık parça gibi sayılsınlar diye kayıttaki boyları büyütülür.
+  const buyut = (id) => { for (const [k, d] of a.depo) if (k.startsWith(`paylas:${id}:`) && /:\d+$/.test(k)) d.metadata.boyut = 20 * 2 ** 20; };
+  await a.birak("eski");
+  buyut("eski");
+  await a.birak("orta");
+  buyut("orta");
+  // Pod ikinci parçadan sonra kapandı: bilgisi yok, parçaları duruyor
+  await a.pod("/paylas/yarim", "POST", { boyut: 60 * 2 ** 20, parca: 3 });
+  for (const i of [0, 1]) await a.pod(`/paylas/yarim/${i}`, "PUT", "abc");
+  buyut("yarim");
+  assert.deepEqual(duran(), ["eski", "orta", "yarim"], "üçü birlikte sınırın altında");
+  assert.deepEqual((await paylasListe(a.env)).map((k) => k.id), ["orta", "eski"], "yarım kopya paylaşılabilir görünmez");
+  await a.pod("/paylas/yeni", "POST", { boyut: 50 * 2 ** 20, parca: 3 });
+  assert.deepEqual(duran(), ["eski", "orta"], "yarım kopyanın parçaları da yer tutar ve ilk o silinir");
+  await a.pod("/paylas/yeni", "POST", { boyut: 90 * 2 ** 20, parca: 5 });
+  assert.deepEqual(duran(), ["orta"], "sonra en eski");
+  await a.pod("/paylas/orta", "POST", { boyut: 190 * 2 ** 20, parca: 10 });
+  assert.deepEqual(duran(), ["orta"], "yeniden yollanan video kendi eski kopyasına yer açtırmaz");
   assert.equal((await a.birak("dev", { boyut: 300 * 2 ** 20 })).status, 507);
 });
 

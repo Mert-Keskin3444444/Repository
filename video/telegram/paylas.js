@@ -9,7 +9,7 @@ import { SITE_ADRESI } from "./site.js";
 
 const ON_EK = "paylas:";
 const PARCA_SINIRI = 24 * 1024 * 1024; // KV tek değerde en çok 25 MiB
-const TOPLAM_SINIRI = 250 * 1024 * 1024; // KV'nin 1 GB'ını video arşivi (700 MB) ve botun kendisiyle paylaşır
+const TOPLAM_SINIRI = 200 * 1024 * 1024; // KV'nin 1 GB'ını video arşivi (700 MiB) ve botun bütün kayıtlarıyla paylaşır: dolarsa bot hiçbir şey yazamaz
 const SAKLA_SN = 30 * 86400;
 const ADRES_SN = 86400;
 const TELEGRAM_SINIRI = 49 * 1024 * 1024; // bot en çok 50 MB dosya yollayabilir
@@ -42,26 +42,36 @@ async function anahtarlar(env, onEk) {
   }
 }
 
-/** Duran kopyalar, yenisi önce: [{ id, boyut, ts, tamam }] */
-export async function paylasListe(env) {
-  const metalar = (await anahtarlar(env, ON_EK)).filter((k) => k.name.endsWith(":meta"));
-  return metalar.map((k) => ({ id: k.name.slice(ON_EK.length, -5), ...k.metadata })).sort((a, b) => b.ts - a.ts);
+/** Bütün kopyalar, yenisi önce: [{ id, boyut, ts, tamam }]. tamam=false: pod yükleme ortasında kapanmış, parçaları yer tutuyor. */
+async function kopyalar(env) {
+  const hepsi = {};
+  for (const { name, metadata = {} } of await anahtarlar(env, ON_EK)) {
+    const [, id, ek] = name.match(/^paylas:([^:]+):(.+)$/);
+    const k = (hepsi[id] ||= { id, boyut: 0, ts: 0, tamam: false });
+    k.boyut += metadata.boyut || 0;
+    if (ek === "meta") Object.assign(k, { ts: metadata.ts, tamam: true });
+    else if (!k.tamam) k.ts = Math.max(k.ts, metadata.ts || 0);
+  }
+  return Object.values(hepsi).sort((x, y) => y.ts - x.ts);
 }
+
+/** Paylaşılabilir videolar, yenisi önce. */
+export const paylasListe = async (env) => (await kopyalar(env)).filter((k) => k.tamam);
 
 export async function paylasSil(env, id) {
   for (const k of await anahtarlar(env, `${ON_EK}${id}:`)) await env.CHAT_MEMORY.delete(k.name);
 }
 
-/** Yeni video sığana kadar en eskiler silinir; `duran`: paylaşılmayı bekleyenler, onlara dokunulmaz. */
+/** Yeni video sığana kadar önce yarım kalmış, sonra en eski kopyalar silinir; `duran`: paylaşılmayı bekleyenler, onlara dokunulmaz. */
 async function yerAc(env, id, boyut, duran) {
-  const digerleri = (await paylasListe(env)).filter((k) => k.id !== id);
-  let toplam = digerleri.reduce((t, k) => t + (k.boyut || 0), boyut);
+  const digerleri = (await kopyalar(env)).filter((k) => k.id !== id);
+  const silinecek = [...digerleri.filter((k) => k.tamam && !duran.has(k.id)), ...digerleri.filter((k) => !k.tamam)];
+  let toplam = digerleri.reduce((t, k) => t + k.boyut, boyut);
   while (toplam > TOPLAM_SINIRI) {
-    const i = digerleri.findLastIndex((k) => !duran.has(k.id));
-    if (i < 0) return false;
-    const [eski] = digerleri.splice(i, 1);
+    const eski = silinecek.pop();
+    if (!eski) return false;
     await paylasSil(env, eski.id);
-    toplam -= eski.boyut || 0;
+    toplam -= eski.boyut;
   }
   return true;
 }
@@ -192,7 +202,7 @@ async function podYazar(istek, env, ctx, panelOrtami, id, no) {
   if (istek.method === "PUT" && /^\d{1,2}$/.test(no || "")) {
     const uzunluk = Number(istek.headers.get("content-length"));
     if (!(uzunluk > 0 && uzunluk <= PARCA_SINIRI)) return yanit({ ok: false, error: "parça boyu" }, 413);
-    await env.CHAT_MEMORY.put(anahtar(id, no), istek.body, { expirationTtl: SAKLA_SN });
+    await env.CHAT_MEMORY.put(anahtar(id, no), istek.body, { expirationTtl: SAKLA_SN, metadata: { boyut: uzunluk, ts: Date.now() } });
     return yanit({ ok: true });
   }
   if (istek.method !== "POST" || no) return yanit({ ok: false, error: "method_not_allowed" }, 405);
@@ -202,9 +212,12 @@ async function podYazar(istek, env, ctx, panelOrtami, id, no) {
   if (!v.baslik || !(v.parca_boyu > 0)) return yanit({ ok: false, error: "bilgi eksik" }, 400);
   const { kapak, tamam, ...bilgi } = v;
   const eski = await paylasMeta(env, id);
-  if (kapak) await env.CHAT_MEMORY.put(anahtar(id, "kapak"), Uint8Array.from(atob(kapak), (c) => c.charCodeAt(0)), { expirationTtl: SAKLA_SN });
+  if (kapak) {
+    const jpg = Uint8Array.from(atob(kapak), (c) => c.charCodeAt(0));
+    await env.CHAT_MEMORY.put(anahtar(id, "kapak"), jpg, { expirationTtl: SAKLA_SN, metadata: { boyut: jpg.length } });
+  }
   const meta = { ...bilgi, ts: eski?.ts || Date.now() };
-  await env.CHAT_MEMORY.put(anahtar(id, "meta"), JSON.stringify(meta), { expirationTtl: SAKLA_SN, metadata: { boyut: meta.boyut, ts: meta.ts } });
+  await env.CHAT_MEMORY.put(anahtar(id, "meta"), JSON.stringify(meta), { expirationTtl: SAKLA_SN, metadata: { ts: meta.ts } });
   // Aynı video yeniden geldiyse (yanıt podda kaybolmuş ya da yalnız YouTube yüklemesi tekrarlanmış) Mert'e ikinci kez gitmez.
   if (eski?.sha256 !== meta.sha256) {
     const is = geldi(panelOrtami(env, env.TELEGRAM_USER_ID), id, meta).catch((h) => console.log(`paylaşım bildirilemedi: ${h?.message || h}`));
