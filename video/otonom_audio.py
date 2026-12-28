@@ -412,14 +412,14 @@ DUYULAN_DB, PES_EN_COK_DB = -6.0, -18.0       # müziğin 250 Hz üstü, toplam�
 MUZIK_DIZIN = str(KOK / "muzik")        # repoda gelen küçük CC0 seçki: pod'da indirme beklenmez
 
 
-def muzik_sec(ruh: str, sure: float, tohum: int, kesmeler: list[float] = ()):
+def muzik_sec(ruh: str, sure: float, tohum: int, kesmeler: list[float] = (), dikis: float = 0.0):
     import muzik_kutuphanesi as mk
 
     katalog, _ = mk.katalog_yukle(MUZIK_DIZIN)
     klipler = {k["dosya"]: k for tur in katalog.values() for k in tur}
     secenek = RUHLAR[ruh].muzik
     k = klipler[secenek[tohum % len(secenek)] + ".opus"]
-    return duyulur(mk.kurguya_uydur(mk.oku(k["yol"], 2), sure, kesmeler, tohum // len(secenek))), f"müzik {k['dosya']} ({k['lisans']})"
+    return duyulur(mk.kurguya_uydur(mk.oku(k["yol"], 2), sure, kesmeler, tohum // len(secenek), dikis)), f"müzik {k['dosya']} ({k['lisans']})"
 
 
 def duyulur(x: np.ndarray) -> np.ndarray:
@@ -516,11 +516,13 @@ def son_nefes(ses: np.ndarray, kesmeler: list[float]) -> np.ndarray | None:
 
 
 def miks_yaz(satirlar, yer: Yerlesim, ruh: str, sahne_kesmeleri: list[float], out_wav: str, tohum: int = 0,
-             parca_promptlari: list[str] = (), klipler: list[str] = (), muzik_duzeyi: str = "") -> str:
+             parca_promptlari: list[str] = (), klipler: list[str] = (), muzik_duzeyi: str = "",
+             basa_don: bool = False) -> str:
     """satirlar: [(no, wav, süre)]. Tam `yer.sure` uzunlukta, stereo, HEDEF_LUFS düzeyinde wav yazar; kullanılan müziği ve ortam sesini döndürür.
     parca_promptlari: 5 sn'lik parçaların promptları; sahnenin yerine uyan ortam sesi bunlardan seçilir.
     klipler: parça başına görüntü; yürüyen insanın adım sesleri görüntüyle aynı anda konur (otonom_ayak); çarpan kapı, düşen taş,
-    çatlayan duvar ve kırılan camın sesi de (otonom_olay). muzik_duzeyi: MUZIK_PAYI'ndaki ad; ortam ve olay sesleri ondan etkilenmez."""
+    çatlayan duvar ve kırılan camın sesi de (otonom_olay). muzik_duzeyi: MUZIK_PAYI'ndaki ad; ortam ve olay sesleri ondan etkilenmez.
+    basa_don: bitince kendiliğinden başa dönen Short. Müzik ve ortam sönmez, sonları başlarına bağlanır: dönüşte sessizlik duyulmaz."""
     import muzik_kutuphanesi as mk
     import sfx_miks as sm
 
@@ -530,11 +532,12 @@ def miks_yaz(satirlar, yer: Yerlesim, ruh: str, sahne_kesmeleri: list[float], ou
         b = int(bas * SR)
         x = x[:n - b]
         ses[b:b + len(x)] += x
-    muzik, bilgi = muzik_sec(ruh, yer.sure, tohum, sahne_kesmeleri)
+    muzik, bilgi = muzik_sec(ruh, yer.sure, tohum, sahne_kesmeleri, SON_SONME * basa_don)
     pay, not_ = MUZIK_PAYI.get(muzik_duzeyi, (1.0, ""))
     bilgi = "müziksiz" if not pay else bilgi + not_
     # Müzik vuruşla girer ve kesmedeki vuruşu duyulsun diye sözden ancak 0,1 sn önce kısılmaya başlar
-    muzik = sm.muzik_izi(ses, n, bool(satirlar), muzik, MUZIK_ARA_DB, giris=0.01, once=0.1, son=SON_DONUS, cikis=SON_SONME) * np.float32(pay)
+    muzik = sm.muzik_izi(ses, n, bool(satirlar), muzik, MUZIK_ARA_DB, giris=0.01, once=0.1, son=SON_DONUS,
+                         cikis=SON_SONME * (not basa_don)) * np.float32(pay)
     nefes = son_nefes(ses, sahne_kesmeleri) if satirlar else None
     if nefes is not None:
         muzik *= nefes[:, None]
@@ -543,7 +546,7 @@ def miks_yaz(satirlar, yer: Yerlesim, ruh: str, sahne_kesmeleri: list[float], ou
         import otonom_ortam
         ortam = otonom_ortam.plan(list(parca_promptlari)) if parca_promptlari else []
         if any(ortam):
-            mix = mix + otonom_ortam.iz(ses, ortam, [i * PARCA_SN * yer.uzatma for i in range(len(ortam))], SR, lambda yol: mk.oku(yol, 2), tohum)
+            mix = mix + otonom_ortam.iz(ses, ortam, [i * PARCA_SN * yer.uzatma for i in range(len(ortam))], SR, lambda yol: mk.oku(yol, 2), tohum, basa_don)
             bilgi += ", ortam " + "+".join(dict.fromkeys(a for s in ortam for a, _, _ in s))
     except Exception as exc:        # ortam sesi süstür: kayıt eksik ya da bozuksa video onsuz çıkar
         bilgi += f", ortam sesi atlandı ({type(exc).__name__}: {str(exc)[:80]})"

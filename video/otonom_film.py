@@ -26,7 +26,7 @@ SHORT_SN = 180           # daha uzun dikey video YouTube'da Short sayılmaz
 ACILIS_SN = (3.0, 9.0)   # açılış cümlesi en az ve en çok bu kadar sürer
 ACILIS_YEDEK_SN = 5.0    # bir sahne; ne altyazısı ne sahne geçişi bulunan videoda buradan kesilir
 YAKIN_GECIS_SN = 0.9
-KESIK_SES_SN = 0.15      # kesilen yerde ses patlamasın
+KESIK_SES_SN = 0.15      # bölümler arasında ses patlamasın
 
 
 def olc(yol: str) -> dict | None:
@@ -138,10 +138,11 @@ def film_altyazisi(kaynaklar: list[dict]) -> str:
 
 
 def _ses_zinciri(kaynaklar: list[dict], ilk: int) -> str:
-    """Her bölümün sesi görüntüsü kadar: eksikse sessizlik eklenir, fazlaysa kesilir; yarıda kesilen ses yumuşakça söner."""
+    """Her bölümün sesi görüntüsü kadar: eksikse sessizlik eklenir, fazlaysa kesilir. Bölümün sonu kısacık söner:
+    başa dönen Short'un müziği sonuna kadar açıktır, ardından başka bir müzik gelince ses patlardı."""
     parca = []
     for i, k in enumerate(kaynaklar):
-        son = f",afade=t=out:st={k['sure'] - KESIK_SES_SN:.3f}:d={KESIK_SES_SN}" if k.get("kesik") else ""
+        son = f",afade=t=out:st={k['sure'] - KESIK_SES_SN:.3f}:d={KESIK_SES_SN}"
         parca.append(f"[{i + ilk}:a:0]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,apad,"
                      f"atrim=end_sample={k['kare'] * 48000 // FPS},asetpts=N/SR/TB{son}[a{i}]")
     return ";".join(parca)

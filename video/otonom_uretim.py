@@ -750,12 +750,12 @@ def kurgula(k: Kurgu, satirlar, metinler, yer: oa.Yerlesim, hizalar, out: str, c
     """Anlatımı müzik ve ortam sesiyle karıştırır, altyazıyla birlikte görüntüye basar. hizalar(): kelimelerin ölçülen anları."""
     (w, h), ses_wav, ass = k.boyut, os.path.join(k.klasor, "miks.wav"), os.path.join(k.klasor, "ustyazi.ass")
     kesmeler = [x * yer.uzatma for x in kesme_anlari(k.prompt, k.parca)]
-    notlar.append(oa.miks_yaz(satirlar, yer, k.ruh, kesmeler, ses_wav, k.tohum, render.parca_promptlari(k.prompt, k.parca), k.parcalar, k.muzik))
+    basa_don = h > w and not k.bolum and yer.kuyruk <= 0
+    notlar.append(oa.miks_yaz(satirlar, yer, k.ruh, kesmeler, ses_wav, k.tohum, render.parca_promptlari(k.prompt, k.parca), k.parcalar, k.muzik, basa_don))
     kelimeler = altyazi_kelimeleri(satirlar, metinler, yer, hizalar()) if hizalar else []
     altyazi_stili.yaz(kelimeler, w, h, k.imza, yer.sure, ass, k.stil, k.renk, dil, k.abone, k.yorum)
     notlar.append(f"altyazı: {k.stil}")
-    ok, bilgi = son_kodla(k.goruntu, ses_wav, ass, w, h, yer, out, calistir, gorunum_suzgeci(k.prompt, w, h),
-                          basa_don=h > w and not k.bolum)
+    ok, bilgi = son_kodla(k.goruntu, ses_wav, ass, w, h, yer, out, calistir, gorunum_suzgeci(k.prompt, w, h), basa_don)
     if not ok:
         notlar.append(f"son kodlama başarısız: {bilgi}")
         return False

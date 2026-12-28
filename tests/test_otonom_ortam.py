@@ -320,6 +320,20 @@ def test_son_sozden_sonra_ortam_geri_gelir_goruntuyle_soner():
     assert d(.3, .45) > _db(x[oa.SR:2 * oa.SR]) + 5 and d(.85, .9) < d(.3, .45) - 12
 
 
+def test_basa_donen_videoda_ortam_kesilmez():
+    ses, sahne = np.zeros(20 * oa.SR, np.float32), [("gece", False, 0.0)]
+    kayit = np.random.default_rng(0).normal(0, .1, (30 * oa.SR, 2)).astype(np.float32)
+    donus = lambda x: _db(np.concatenate([x[-int(.2 * oa.SR):], x[int(.02 * oa.SR):int(.2 * oa.SR)]])) - _db(x[5 * oa.SR:15 * oa.SR])  # noqa: E731
+    surer = [o.iz(ses, [sahne] * 4, [0, 5, 10, 15], oa.SR, lambda yol: kayit, 1, b) for b in (False, True)]
+    assert donus(surer[0]) < -5 and abs(donus(surer[1])) < 0.5
+    bas = oa.SR + int(oa.SON_SONME * oa.SR)
+    oran = kayit[bas + 5000, 0] / surer[1][5000, 0]
+    assert np.allclose(surer[1][-48:] * oran, kayit[bas - 48:bas], atol=.01)          # son örnekler kayıtta baştan hemen önce gelenler
+    ilk = o.iz(ses, [sahne, [], [], []], [0, 5, 10, 15], oa.SR, lambda yol: kayit, 1, True)          # yalnız ilk sahnenin sesi
+    d = [_db(ilk[int(a * oa.SR):int((a + .05) * oa.SR)]) - _db(ilk[2 * oa.SR:3 * oa.SR]) for a in (19.95, .02, .3)]
+    assert -10 < d[0] < -6 < d[1] < -2 and abs(d[2]) < 1 and not ilk[12 * oa.SR:19 * oa.SR].any()
+
+
 @pytest.mark.parametrize("yer,eylem", [("A quiet street in a small town", "Aurora opens a letter."), ("A zoo enclosure", "An arctic fox yawns."), ("A bus stop", "He dreams of a tropical island."),
                                        ("A school yard", "His volcano experiment bubbles over.")])
 def test_acik_yer_yalniz_yerin_kendi_tarifinden_anlasilir(yer, eylem):
