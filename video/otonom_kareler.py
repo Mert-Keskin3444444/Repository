@@ -183,7 +183,7 @@ AL_YANAK = (
     (re.compile(rf"\b(a)n?\s+{_AL}[- ]cheeked,?\s+(?=(\w))", re.I), lambda m: f"{m[1]}{'n' if m[2].lower() in 'aeiou' else ''} "),
     (re.compile(rf"\b{_AL}[- ]cheeked,?\s+", re.I), ""),
 )
-BOYALI_YUZ = re.compile(r"\b(?:clown|jester|harlequin|mime|geisha|doll|puppet|marionette|nutcracker|rouge|make-?up|face[- ]paint|painted\s+(?:face|cheeks))\w*", re.I)
+BOYALI_YUZ = re.compile(r"\b(?:(?:clown|jester|harlequin|mime|geisha|doll|puppet|marionette|nutcracker)(?:s|['’]s)?|puppeteers?|rouged?|make-?up|face[- ]paint(?:ed|ing)?|painted\s+(?:face|cheeks))\b", re.I)
 
 # "A red nose" balıkçıya palyaço burnu taktı, "a long hooked nose" ağza kadar inen takma bir burun, "a bulbous nose" şişkin bir burun çizdirdi. Aynı tohumda
 # "an aquiline / a prominent / a broad nose" doğal kaldı (28 Aralık). Hayvanda, cadıda, kuklada, kardan adamda ve çizim filminde olduğu gibi kalır.
@@ -194,12 +194,13 @@ BURUN = (
     (re.compile(rf"\b(an?|his|her|their|the)\s+{_BURUN_SIFAT}*(?:bulbous|huge|enormous|giant|gigantic|oversized|swollen|potato[- ]?(?:like|shaped)?),?\s+(?:and\s+)?{_BURUN_SIFAT}*(?=nose\b)", re.I),
      lambda m: f"{'a' if m[1] == 'an' else 'A' if m[1] == 'An' else m[1]} broad "),
     (re.compile(rf"(\b(?:an?|his|her|their|the)\s+(?:(?:big|large|round|broad|long|small|thin|sharp|crooked|pointed),?\s+)+?)(?:and\s+)?{_AL}\s+(?=nose\b)", re.I), lambda m: f"{m[1].rstrip(', ')} "),
-    (re.compile(rf"\b(an?|his|her|their|the)\s+(?:very\s+)?long,?\s+(?:and\s+)?(?={_BURUN_SIFAT}*(?:straight\s+)?nose\b)", re.I), r"\1 prominent "),
+    (re.compile(rf"\b(an?|his|her|their|the)\s+(?:very\s+)?long,?\s+(?:and\s+)?(?=(?:{_BURUN_SIFAT}|straight\s+)+nose\b)", re.I), r"\1 "),
+    (re.compile(r"\b(an?|his|her|their|the)\s+(?:very\s+)?long\s+(?=nose\b)", re.I), r"\1 prominent "),
     (re.compile(rf"\ban?\s+{_AL}\s+nose\b", re.I), "a healthy complexion"),
     (re.compile(rf"\b(his|her|their|the)\s+{_AL}\s+(?=nose\b)", re.I), r"\1 "),
 )
-BURNU_BASKA = re.compile(r"\b(?:witch|goblin|troll|gnome|elf|elves|dwarf|dwarves|ogre|giant|pinocchio|snow(?:man|woman|men)|scarecrow|robot|android|statue|bust|mask|costume|prosthetic|"
-                         r"carved|wooden|toy|figurine|sculpture|gargoyle|monster|alien|creature)\w*", re.I)
+BURNU_BASKA = re.compile(r"\b(?:witch(?:es)?|elf|elves|dwar(?:f|ves)|snow(?:man|woman|men)|pinocchio|(?:goblin|troll|gnome|ogre|scarecrow|robot|android|statue|mask|costume|figurine|sculpture|gargoyle|"
+                         r"monster|alien|creature|cyborg)s?|prosthetic|(?:carved|wooden|marble|bronze|clay|false|fake)\s+(?:[\w-]+\s+)?(?:nose|face|head|figure|boy|man|bust))\b", re.I)
 
 # "A large, jagged spiderweb crack across the pane": fenerin camına çatlak yerine gerçek örümcek ağı çizildi (26 Aralık)
 _CATLAK = r"(?:cracks?|cracking|fractures?|fissures?|splits?)\b"
