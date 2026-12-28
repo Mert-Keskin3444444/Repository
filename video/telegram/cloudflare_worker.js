@@ -40,6 +40,7 @@ import { yorumHaberi, yorumKomutu, yorumYaniti } from "./yorum.js";
 import { ceviriKomutu, siradakiniCevir } from "./ceviri.js";
 import { baslikKomutu } from "./baslik.js";
 import { rehberKomutu } from "./rehber.js";
+import { devirKomutu, diskZamanlayici } from "./devir.js";
 import { listeKomutu, listeleriTamamla } from "./oynatma.js";
 import { cfSor, groqSor } from "./model.js";
 import { izle, yarimKomutu, yarimZamanlayici } from "./yarim.js";
@@ -3297,6 +3298,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
   if (await listeKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await baslikKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await rehberKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
+  if (await devirKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await onizlemeKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await sosyalKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await onarimKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
@@ -5075,6 +5077,7 @@ export default {
     }
     // Para güvenliği yukarıda bitti; rapor ve hatırlatmalar ondan sonra.
     await panelZamanlayici(panelOrtami(env, env.TELEGRAM_USER_ID), liste ? liste.bakiye : null, liste ? (await uretimPodlari(env, liste.pods)).length : null).catch(yakala);
+    await diskZamanlayici(panelOrtami(env, env.TELEGRAM_USER_ID), liste?.bakiye).catch(yakala);
     await yarimZamanlayici(panelOrtami(env, env.TELEGRAM_USER_ID)).catch(yakala);
     await onarimNobeti(panelOrtami(env, env.TELEGRAM_USER_ID)).catch(yakala);
     await filmZamanlayici(panelOrtami(env, env.TELEGRAM_USER_ID)).catch(yakala);

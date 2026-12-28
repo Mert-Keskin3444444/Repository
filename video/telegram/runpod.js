@@ -148,7 +148,7 @@ export async function gpuFiyatlari(env) {
 
 export async function agDiskleri(env) {
   const r = await v2(env, "network-volumes");
-  if (Array.isArray(r.veri?.networkVolumes)) return r.veri.networkVolumes.map((v) => ({ id: v.id, name: v.name, size: v.size, dataCenterId: v.dataCenter }));
+  if (Array.isArray(r.veri?.networkVolumes)) return r.veri.networkVolumes.map((v) => ({ id: v.id, name: v.name, size: v.size, type: v.type, dataCenterId: v.dataCenter }));
   const e = await gql(env, "{ myself { networkVolumes { id name size dataCenterId } } }");
   if (!e.veri?.myself) throw new Error(`RunPod yanıt vermedi: ${r.hata}`);
   return e.veri.myself.networkVolumes || [];
