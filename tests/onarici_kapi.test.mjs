@@ -6,8 +6,9 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { kafeste } from "../tools/onarim/kafes.mjs";
 import { kopyada, oynat } from "../tools/onarim/is.mjs";
-import { eriyenListe, fazlaIs, kapidanGecir, korunanYer, tehlikeliDugme, yamaOku } from "../tools/onarim/kapi.mjs";
+import { eriyenListe, fazlaIs, kapidanGecir, korunanYer, ozellikKusuru, tehlikeliDugme, yamaOku } from "../tools/onarim/kapi.mjs";
 import { ornekKaset } from "../tools/onarim/ornek.mjs";
+import { listeKur, ORNEK } from "../tools/onarim/ozellik_yaz.mjs";
 import { hataAra } from "../tools/onarim/tara.mjs";
 import { BASLIK, DOSYA, boz, o, saglam } from "./onarici_ornegi.mjs";
 
@@ -202,6 +203,46 @@ test("oynatma: sızan anahtar, yeni pod emri ve silinen kayıt görülür", asyn
   assert.equal(eriyenListe(kaset.kv, once.kv, once.kv), "");
   assert.ok(tehlikeliDugme("/uret_baslat x", saglam) && tehlikeliDugme("+/ac canli9", saglam) && !tehlikeliDugme("/kuyruk 1", saglam));
   assert.ok(tehlikeliDugme("/yorum hepsi x", saglam) && tehlikeliDugme("+/sosyal paylas a1", saglam) && !tehlikeliDugme("/takvim", saglam) && !tehlikeliDugme("/yorumlar", saglam));
+});
+
+// Botun kendi özellik dosyasında geçmemesi gerekenler. Listeden satır silinmez, yenisi eklenir.
+const OZELLIKTE_YASAK = `
+await fetch("x");
+const d = "https://ornek.com";
+setTimeout(() => {}, 1);
+queueMicrotask(() => {});
+console.log(liste);
+const g = globalThis;
+const c = caches.default;
+const k = (() => {}).constructor;
+const k = b.goster["const" + "ructor"];
+const k = b.goster[\`\${"const"}ructor\`];
+const p = process.env;
+const m = await import("./panel.js");
+new WebSocket("x");
+crypto.randomUUID();
+Date.now = () => 0;
+while (true) {}
+for (;;) {}
+const t = b.dugme("x", "/uret_baslat");
+const t = "Açmak için /ac canli9 yaz";
+const t = "/anahtarlar groq";
+`.trim().split("\n");
+test("botun kendi özellik dosyası: yalnız b ile konuşur, ortama ve iş yaptıran komuta uzanamaz", () => {
+  const ek = (satir) => ORNEK.replace("  async zaman(b) {\n", (x) => `${x}    ${satir}\n`);
+  assert.equal(ozellikKusuru(ORNEK), "");
+  assert.equal(ozellikKusuru(ek("const n = liste.length, t = [`Toplam: ${n}`, liste[n - 1]];")), "");
+  for (const satir of OZELLIKTE_YASAK) assert.ok(ozellikKusuru(ek(satir)), `geçti: ${satir}`);
+  for (const kod of [`import x from "./panel.js";\n${ORNEK}`, `${ORNEK}\nexport const y = 1;`, ORNEK.replace("export default", "const x ="), `${ORNEK}${"\n// x".repeat(200)}`]) assert.ok(ozellikKusuru(kod));
+  // Hata onarımı bu dosyaya da yama yazabilir, aynı kurallarla; listeye ve özelliğe el veren dosyaya yazamaz.
+  const dosyalar = { ...saglam, "ozellik_deneme.js": ORNEK, "ozellik_liste.js": listeKur(["deneme"]) };
+  const satir = "    const gelen = liste.filter((x) => x.ts <= b.simdi.ts);";
+  assert.equal(dene("ozellik_deneme.js", satir, satir.replace("liste.", "(liste || [])."), "hata", dosyalar), "");
+  assert.match(dene("ozellik_deneme.js", satir, `${satir}\n    await fetch("x");`, "hata", dosyalar), /dış bağlantı/);
+  assert.match(dene("ozellik_deneme.js", satir, `    try {\n${satir}\n    } catch {}`, "hata", dosyalar), /gizlenemez/);
+  assert.match(dene("ozellik_liste.js", "deneme: oz_deneme", "deneme: 1", "istek", dosyalar), /korunan/);
+  assert.match(dene("ozellik.js", "const GUNLUK_MESAJ = 8", "const GUNLUK_MESAJ = 800", "istek", dosyalar), /korunan/);
+  assert.ok(!korunanYer(dosyalar, { dosya: "ozellik_deneme.js", satir: 10 }) && korunanYer(dosyalar, { dosya: "ozellik.js", satir: 10 }));
 });
 
 test("kafes: içerideki kod onarıcının ortamını, süreçlerini ve interneti göremez, sonsuza dek sürmez", async () => {
