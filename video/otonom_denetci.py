@@ -827,10 +827,12 @@ def sahne_sorulari(bas: str, ozel: str, ikinci: str = "", nesne: str = "", son: 
         return []
     ozel = k.tek_olcek(ozel, bas)
     kus = []
-    if k._kadraj_no(ozel, bas) != k.AYRINTI and (gagayla := k.kusun_isi(bas, ozel, son, ikinci)) != ozel:
+    for kim, oteki in ((bas, ikinci), (ikinci, bas)):
+        if not kim or k._kadraj_no(ozel, bas) == k.AYRINTI or (gagayla := k.kusun_isi(kim, ozel, son, oteki, kim != bas)) == ozel:
+            continue
         # Kare bu cümleyle çizilir. Senaryonun cümlesi ("The owl pushes the door open") sorulunca omzuyla iten doğru kuş 0,13, kollu üç kuş 0,65-0,96 aldı;
         # çizilen cümleyle doğru kuş 0,71, o üçü 0,05-0,16.
-        ozel, kus = gagayla, [("kol", KUS_KOLU.format(k._ad(bas)), False)]
+        ozel, kus = gagayla, [*kus, ("kol", KUS_KOLU.format(k._ad(kim)), False)]
     eylem = next(iter(k.olaylar(ozel)), "")
     if yakin := "outside the frame" in k.kadraj(ozel, bas):          # yakın kadrajda görünmeyen ayaklar ve zemin sorulmaz
         eylem = k._ustu(eylem) or eylem
@@ -1034,7 +1036,7 @@ def onarim_metni(bas: str, soru: tuple[str, str | int, bool], ikinci: str = "") 
         kalan = f"The {ad} and the {k._ad(ikinci)}" if ikinci else f"The two {ad}"
         ne_olsun = (f"{kalan} both stay exactly where they are. Erase only the third person." if iki else
                     f"The {ad} is the only person in the image. Remove every other person.")
-    elif tur == "kol" and ne == KUS_KOLU.format(ad):
+    elif tur == "kol" and ne.endswith(KUS_KOLU.split("{}")[1]):
         return ""
     elif tur == "kol":
         ne_olsun = (f"The {ad} holds {re.search(r'holds (.+?)[.] Is ', ne)[1]} with both arms, both hands clasped over it. "

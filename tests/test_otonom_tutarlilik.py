@@ -2341,7 +2341,7 @@ def test_iki_kisilik_sahne_herkesi_kendi_giysisiyle_anar():
     ("The tax inspector writes. Wide full-body shot.", "the tax inspector, a tall thin man of forty.", BALIKCI),              # giysisi yazılmamış
     ("The tax inspector follows it. Wide full-body shot.", MUFETTIS, "A small red fox with a white chest. A snowy forest. Pale light.")])
 def test_iki_kisilik_cumle_gereksiz_yerde_yazilmaz(olay, ikinci, bas):
-    assert "act in this shot" not in k.sahne_promptu(bas, olay, "Film look.", k.KIMLIK, ikinci)
+    assert "each only in" not in k.sahne_promptu(bas, olay, "Film look.", k.KIMLIK, ikinci)
 
 
 @pytest.mark.parametrize("bas, ikinci, basi", [
@@ -2497,6 +2497,63 @@ def test_kus_isini_gagasiyla_yapar(olay, yeni):
     """Kuş "tutunca", "dokununca", "itince" göğsünden tüylü bir insan kolu çıktı (28 Aralık, gerçek çizim)."""
     assert k.kusun_isi(_BAYKUS, olay, "Photorealistic film.", _BAYKUSLU) == (yeni or olay)
     assert k.kusun_isi(_BAYKUS, yeni or olay, "Photorealistic film.", _BAYKUSLU) == (yeni or olay), "ikinci geçişte değişmez"
+
+
+_OGLAN, _YANDAKI = "A boy of twelve in a brown wool vest. A narrow old street.", "the owl, a large brown owl with golden eyes and mottled feathers."
+_KAPALI = "with both wings folded at its sides"
+
+
+@pytest.mark.parametrize("olay, yeni", [
+    ("The owl pulls the thick rope while the boy watches.", f"The owl steps backward {_KAPALI}, the thick rope held in its beak, while the boy watches."),
+    ("The owl holds a small key and the boy reaches for it.", f"The owl stands {_KAPALI}, a small key held in its beak, and the boy reaches for it."),
+    ("The boy kneels and the owl touches his shoulder.", f"The boy kneels and the owl leans forward {_KAPALI}, the tip of its beak touching his shoulder."),
+    ("He looks up when the owl taps the window.", f"He looks up when the owl leans forward {_KAPALI}, the tip of its beak touching the window."),
+    ("The boy smiles and the owl drags the chain away.", f"The boy smiles and the owl steps backward {_KAPALI}, the chain held in its beak."),
+    *((x, "") for x in ("The boy pulls the rope while the owl watches.", "He holds the owl against his chest.", "The owl lands on the boy's arm.", "The owl and the boy pull the rope together.",
+                        "The owl drops a silver key into the boy's open palm.", "The boy opens the door and the owl flies in.", "He pulls the rope.")),
+])
+def test_ikinci_karakter_kus_da_isini_gagasiyla_yapar(olay, yeni):
+    """Oğlanın yanındaki baykuş ipi "çekince" yerine ikinci bir çocuk çizildi, anahtarı "tutunca" göğsünden yumruk çıktı (28 Aralık, gerçek çizim)."""
+    son = "Photorealistic film."
+    assert k.kuslarin_isi(_OGLAN, olay, son, _YANDAKI) == (yeni or olay) == k.kuslarin_isi(_OGLAN, yeni or olay, son, _YANDAKI)
+    assert (yeni or olay) in k.sahne_promptu(_OGLAN, f"{olay} Full-body shot, 35mm lens.", son, ikinci=_YANDAKI)
+    assert k.kuslarin_isi(_OGLAN, olay, "Pixar style animation.", _YANDAKI) == olay
+
+
+def test_ikinci_kus_kahramanin_isini_almaz():
+    kopek, son = "A brown farm dog with a red collar. A farm yard.", "Photorealistic film."
+    assert k.kuslarin_isi(kopek, "It pulls the rope while the owl watches.", son, _YANDAKI) == "It pulls the rope while the owl watches."      # "it" köpektir
+    assert k.kuslarin_isi(_OGLAN, "It pulls the rope.", son, _YANDAKI) == f"It steps backward {_KAPALI}, the rope held in its beak."                # oğlan "it" değildir
+    assert k.kuslarin_isi(_BAYKUS, "The boy smiles as the owl gently places the girl on the ledge.", son, "the girl, a girl of six.") == (
+        "The boy smiles as the girl stands on the ledge beside the owl, both wings of the owl folded at its sides.")
+    assert k.kuslarin_isi(_OGLAN, "The robot holds a lantern.", son, "the robot, a small copper robot.") == "The robot holds a lantern."
+
+
+@pytest.mark.parametrize("ikinci, ad, ortu", [
+    (_YANDAKI, "owl", "feathers"), ("the stray dog, a large shaggy grey dog with one white front paw.", "dog", "fur"), ("the brown puppy, a small brown puppy.", "puppy", "fur"),
+    ("the chick, a tiny newly hatched penguin with fluffy pale grey down.", "penguin chick", "feathers"),     # yalnız "chick" sarı civciv çizdirir
+    ("the wolf cub, a grey wolf cub with blue eyes.", "wolf cub", "fur"), ("the turtle, an old green sea turtle.", "turtle", "leathery skin"),
+])
+def test_ikinci_karakter_hayvansa_insan_diye_anlatilmaz(ikinci, ad, ortu):
+    """"Same face, hair, age, body and clothes" baykuşu ikinci bir çocuğa çevirdi; "the boy" ile "the character" da iki ayrı çocuk çizdirdi (28 Aralık)."""
+    olay, son = "The boy runs to it. Full-body shot, 35mm lens.", "Photorealistic film."
+    metin = k.sahne_promptu(_OGLAN, olay, son, ikinci=ikinci)
+    assert metin.startswith(f"One boy and one real living {ad} act in this shot. ")
+    assert f"{ikinci} It is a real living {ad} exactly as in that image" in metin and f", covered in {ortu}" in metin
+    assert "Same face, hair" not in metin and "wearing nothing of the main character" not in metin
+
+
+def test_insan_ve_hayvan_sayimi_gereksiz_yerde_yazilmaz():
+    olay, son = "The boy runs to it. Full-body shot, 35mm lens.", "Photorealistic film."
+    for bas, o, ikinci, stil in [
+        (_OGLAN, olay, "the girl, a girl of nine in a red coat.", son), (_OGLAN, olay, "the robot, a small copper robot.", son), (_OGLAN, olay, _YANDAKI, "Pixar style animation."),
+        (_OGLAN, olay, "Two grey wolves, thin and wet.", son), ("Two brothers of ten in red coats. A narrow old street.", olay, _YANDAKI, son),
+        ("A young red fox with thick fur. A snowy forest.", olay, _YANDAKI, son), (_OGLAN, f"A crowd of people claps around the boy. {olay}", _YANDAKI, son), (_OGLAN, olay, "", son),
+    ]:
+        assert " act in this shot" not in k.sahne_promptu(bas, o, stil, ikinci=ikinci), (bas, ikinci)
+    assert "Same face, hair, age, body and clothes" in k.sahne_promptu(_OGLAN, olay, son, ikinci="the girl, a girl of nine in a red coat.")
+    uzun = k.sahne_promptu(f"{_OGLAN} {'Dark timber houses lean over the wet cobblestones. ' * 24}", olay, son, ikinci=_YANDAKI)
+    assert "It is a real living owl exactly as there, covered in feathers" in uzun and len(uzun) <= k.PROMPT_HARF
 
 
 def test_kusun_gagayla_isi_yalniz_gercek_kusta_ve_karede_klipte_ayni():
