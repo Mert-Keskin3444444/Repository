@@ -72,7 +72,7 @@ test("sahneler aynı kahramana bakılarak çizilir, albüm sözleriyle gelir, ka
   const [album] = b.album();
   assert.deepEqual(album.medya.map((x) => x.caption), ["1/3 • Söz 1", "2/3 • Söz 2", "3/3 • Söz 3"]);
   for (const [i, x] of album.medya.entries()) assert.equal(await album.form.get(x.media.replace("attach://", "")).text(), `resim${i + 2}`);
-  assert.ok(b.tg.some((m) => tuslar(m).includes("/duzenle istek a1") && /Sahneler hazır/.test(m.text)));
+  assert.ok(b.tg.some((m) => tuslar(m).includes("/duzenle istek a1") && tuslar(m).includes("/uret_baslat") && /Sahneler hazır/.test(m.text)));
   assert.ok(b.tg.at(-1).metod === "editMessageText" && /Başlık a1/.test(b.tg.at(-1).text), "çiziliyor yazan mesaj karta dönmeli");
   assert.equal(b.json("onizleme_gun").n, 4);
 });

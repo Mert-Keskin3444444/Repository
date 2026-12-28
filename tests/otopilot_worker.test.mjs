@@ -14,10 +14,10 @@ const biten = (id, yas, ek = {}) => ({ id, baslik: `V ${id}`, videoId: "aaaaaaaa
 const POD = { id: "p1", name: "mert-engine-a40", desiredStatus: "RUNNING" };
 
 function kur({ kv = {}, pods = [], bakiye = 10, runpod: ayar = {} } = {}) {
-  const store = new Map(Object.entries({ uretim_gecmis: [biten("g1", GUN), biten("g2", 2 * GUN)], ...kv }).map(([k, v]) => [k, typeof v === "string" ? v : JSON.stringify(v)]));
+  const store = new Map(Object.entries({ uretim_gecmis: [biten("g1", GUN), biten("g2", 2 * GUN)], nobetci: { ts: SABAH + 9 * GUN, youtube: "acik" }, ...kv }).map(([k, v]) => [k, typeof v === "string" ? v : JSON.stringify(v)]));
   const tg = [], runpod = [], b = { store, tg, runpod, pods, bakiye, kopuk: false };
   const env = {
-    TELEGRAM_BOT_TOKEN: "T", TELEGRAM_USER_ID: "42", RUNPOD_API_KEY: "K", GROQ_API_KEY: "G",
+    TELEGRAM_BOT_TOKEN: "T", TELEGRAM_USER_ID: "42", RUNPOD_API_KEY: "K", GROQ_API_KEY: "G", YOUTUBE_CLIENT_ID: "c", YOUTUBE_CLIENT_SECRET: "s", YOUTUBE_REFRESH_TOKEN: "r",
     CHAT_MEMORY: {
       get: async (k, o) => { const v = store.get(k) ?? null; return v && (o?.type || o) === "json" ? JSON.parse(v) : v; },
       put: async (k, v) => void store.set(k, v),
@@ -277,4 +277,28 @@ test("boş GPU yoksa yarım saatte bir, en çok dört kez dener; üretilemeyen p
     delete ayar.hata;
     await gunBoyu(b, ilerlet, 2);
     assert.equal(b.store.get("otofabrika_kalan"), "2"); // günün 4 videosu: 2 kuyruktan, 2 yeni
+  }));
+
+test("YouTube oturumu kapalıyken para harcanmaz, bir kez haber verilir; bağlanınca kendiliğinden başlar", () =>
+  saatle(async (ilerlet) => {
+    const b = kur({ kv: { ...ACIK(), uret_kuyruk: [is("a")], nobetci: { ts: SABAH + 9 * GUN, youtube: "kapali" } } });
+    ilerlet(15 * DK);
+    await gunBoyu(b, ilerlet, 2);
+    assert.equal(b.acilan(), 0);
+    assert.equal(b.haberler().length, 1);
+    assert.match(b.haberler()[0], /YouTube oturumu kapalı/);
+    b.store.set("nobetci", JSON.stringify({ ts: SABAH + 9 * GUN, youtube: "acik" }));
+    await b.zaman();
+    assert.equal(b.acilan(), 1);
+  }));
+
+test("karar Mert'inse (açık deneme podu) yarım saatte bir denenmez, nedeni ve düğmesi bir kez gelir", () =>
+  saatle(async (ilerlet) => {
+    const b = kur({ kv: { ...ACIK(), uret_kuyruk: [is("a")] }, pods: [{ id: "d1", name: "deneme", desiredStatus: "RUNNING" }] });
+    ilerlet(15 * DK);
+    await gunBoyu(b, ilerlet, 3);
+    assert.equal(b.acilan(), 0);
+    assert.equal(b.haberler().length, 1);
+    assert.match(b.haberler()[0], /açık olan "deneme" podu/);
+    assert.ok(b.tg.some((m) => veri(m).includes("+/uret_baslat ikinci")));
   }));

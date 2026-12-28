@@ -367,11 +367,23 @@ export async function otopilotZamanlayici(o, bakiye, acikPod) {
     return;
   }
 
+  // Yüklenemeyecek videoya para harcanmaz: nöbetçi (nobetci.js) oturumun açıldığını görünce üretim kendiliğinden başlar.
+  if ((await a.kvGet(env, "nobetci", null, "json"))?.youtube === "kapali") {
+    if (d.engel) return;
+    await kaydet({ engel: true });
+    return haber(o, ["🔑 YouTube oturumu kapalı, biten video yüklenemez. Bağladığında üretime kendim başlarım."], [[dugme("🔑 YouTube'u Bağla", "+/youtube_bagla", "primary")]]);
+  }
+
   // Önce kayıt: tur yarıda kalırsa 15 dakika sonra ikinci pod açılmasın.
   const deneme = d.deneme + 1, sonra = { deneme, son: simdi, pay, verilen: d.verilen + pay };
   await kaydet({ ...sonra, acilamadi: false });
   await Promise.all([env.CHAT_MEMORY.put("otofabrika_kalan", String(yeni)), env.CHAT_MEMORY.put("otofabrika_mode", yeni ? "on" : "off")]);
   const { pod } = yeni ? await a.fabrikaBaslat({ ...o, messageId: null }) : { pod: await a.uretimPoduAc(env) };
+  if (pod?.ikinci) {
+    // Boş GPU beklenmiyor, Mert'in kararı gerekiyor (açık deneme podu, tek videoya yetmeyen para): yarım saatte bir aynı engele çarpılmaz.
+    await kaydet({ ...sonra, verilen: d.verilen, bitti: true });
+    return haber(o, [String(pod.not).split("\n")[0].replace(/ O kapanınca yeniden dene\..*/, "").replace(/[<>&]/g, " "), "Bugünlük bekliyorum. Sorun kalkınca Otopilotu Başlat'a bas."], [[dugme("✈️ Otopilotu Başlat", "/otopilot ac", "success"), dugme(pod.ikinci, "+/uret_baslat ikinci")]]);
+  }
   const acilmadi = Boolean(pod && !pod.ok);
   if (acilmadi) await kaydet({ ...sonra, acilamadi: true });
   if (deneme > 1 || (!ayar.haber && !acilmadi) || (araliksiz && !acilmadi && d.verilen > 0)) return; // her denemede ve her partide aynı haber gelmesin

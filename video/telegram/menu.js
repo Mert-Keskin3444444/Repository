@@ -1,0 +1,64 @@
+/**
+ * Menüler. Ana ekranda yalnız günlük işler durur; gerisi üç yerin altındadır: Yeni Video, Yayın, Ayarlar. Yeni bir özelliğin düğmesi ana
+ * ekrana değil bunlardan birine girer, bir ekranda en çok sekiz seçenek olur (tests/panel_worker.test.mjs sayar).
+ */
+import { ANA, ayarlar, ciz, dugme, para, saatAdi } from "./panel.js";
+
+const oku = (o, k, v) => o.a.kvGet(o.env, k, v, "json");
+const OZEL = [
+  ["🔥 Gündem", "/trend", "bugün konuşulanlardan özgün fikir"],
+  ["📺 Dizi", "/dizi", "aynı kahramanla bölüm bölüm"],
+  ["🎭 Konuşmalı Dizi", "/konusma", "kişiler ekranda konuşur"],
+  ["🅰️🅱️ Seçmeli Video", "/secim", "sonunu izleyici seçer"],
+  ["🎞 Uzun Video", "/film", "bölümleri tek filmde birleştirir"],
+  ["🏭 Oto-Fabrika", "/otofabrika", "birkaç videoyu art arda üretir"],
+];
+const ikiserli = (tuslar) => Array.from({ length: Math.ceil(tuslar.length / 2) }, (_, i) => tuslar.slice(i * 2, i * 2 + 2));
+
+const yeniVideo = (o) =>
+  ciz(
+    o,
+    ["🪄 <b>YENİ VİDEO</b>", "", "🎲 <b>Rastgele</b>: konuya, tarza ve süreye ben karar veririm.", "✍️ <b>Kendi Konum</b>: konuyu sen yazarsın, gerisi benden.", "", "<i>Düz yazman da yeter: \"kayıp yıldızı arayan robotu anlatan video yap\"</i>"],
+    [[dugme("🎲 Rastgele", "/uret_rastgele", "primary"), dugme("✍️ Kendi Konum", "/uret_konu")], [dugme("🎨 Tarz Seç", "/uret_sihirbaz"), dugme("✨ Özel Videolar", "/ozel")], [dugme("✈️ Otopilot: kendiliğinden üretsin", "/otopilot")], [dugme("🎛 Video Ayarları", "/video_ayar"), ANA]]
+  );
+
+const ozelVideolar = (o) =>
+  ciz(o, ["✨ <b>ÖZEL VİDEOLAR</b>", "", ...OZEL.map(([ad, , ne]) => `${ad}: ${ne}`)], [...ikiserli(OZEL.map(([ad, komut]) => dugme(ad, komut))), [dugme("⬅ Yeni Video", "/kat_video"), ANA]]);
+
+async function yayin(o) {
+  const [gecmis, plan, mod] = await Promise.all([oku(o, "uretim_gecmis", []), oku(o, "yayin_plani", []), o.a.yayinModu(o.env)]);
+  const onay = gecmis.filter((k) => k.durum === "onay").length;
+  await ciz(
+    o,
+    [
+      "📺 <b>YAYIN</b>",
+      "",
+      `Biten video: <b>${{ auto: "hemen herkese açılır", takvim: "takvimdeki saatinde açılır", manuel: "gizli yüklenir, sen onaylarsın" }[mod]}</b>`,
+      onay ? `🔔 Onayını bekleyen: <b>${onay} video</b>` : null,
+      plan.length ? `🗓 Sırada: <b>${plan.length} video</b>` : null,
+    ],
+    [
+      onay ? [dugme(`🔔 Onay Bekleyen (${onay})`, "/onaylar", "success")] : null,
+      [dugme("🗓 Yayın Takvimi", "/takvim"), dugme("🚀 Yayın Modu", "/yayin_mod")],
+      [dugme("📺 YouTube Videolarım", "/videolar"), dugme("🎞 Üretilenler", "/gecmis")],
+      [dugme("📊 İstatistik", "/istatistik"), ANA],
+    ]
+  );
+}
+
+async function bildirimler(o) {
+  const ay = await ayarlar(o);
+  await ciz(
+    o,
+    ["🔔 <b>BİLDİRİMLER</b>", "", `🗞 Günlük rapor: <b>${saatAdi(ay.rapor)}</b>`, `⏰ Üretim hatırlatması: <b>${saatAdi(ay.hatirlat)}</b>`, `💰 Düşük bakiye uyarısı: <b>${ay.uyari ? `${para(ay.uyari)} altında` : "kapalı"}</b>`],
+    [[dugme("🗞 Günlük Rapor", "/rapor_ayar"), dugme("⏰ Hatırlatma", "/hatirlat")], [dugme("💰 Bakiye Uyarısı", "/uyari")], [dugme("⬅ Ayarlar", "/ayarlar"), ANA]]
+  );
+}
+
+const EKRANLAR = { "/kat_video": yeniVideo, "/ozel": ozelVideolar, "/kat_yt": yayin, "/yayin": yayin, "/bildirimler": bildirimler };
+
+export async function menuKomutu(cmd, _parts, o) {
+  if (!Object.hasOwn(EKRANLAR, cmd)) return false;
+  await EKRANLAR[cmd](o);
+  return true;
+}

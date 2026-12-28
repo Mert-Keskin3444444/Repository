@@ -11,7 +11,7 @@ function kur(kv = {}) {
   const store = new Map(Object.entries(kv).map(([k, v]) => [k, typeof v === "string" ? v : JSON.stringify(v)]));
   const runpod = [], tg = [];
   const env = {
-    TELEGRAM_BOT_TOKEN: "T", TELEGRAM_USER_ID: "42", RUNPOD_API_KEY: "K", GROQ_API_KEY: "G",
+    TELEGRAM_BOT_TOKEN: "T", TELEGRAM_USER_ID: "42", RUNPOD_API_KEY: "K", GROQ_API_KEY: "G", YOUTUBE_CLIENT_ID: "i", YOUTUBE_CLIENT_SECRET: "s", YOUTUBE_REFRESH_TOKEN: "r",
     CHAT_MEMORY: {
       get: async (k, o) => { const v = store.get(k) ?? null; return v && (o?.type || o) === "json" ? JSON.parse(v) : v; },
       put: async (k, v) => void store.set(k, v),
@@ -22,6 +22,7 @@ function kur(kv = {}) {
     url = String(url);
     // Kapalı üretim podu listede duruyor: yalnız "yeni pod" değil, onu sürdürmek de açmaktır.
     if (url.includes("runpod.io")) return runpodTaklit(url, init, runpod, { pods: [{ id: "eski1", name: "mert-engine-a40-auto", desiredStatus: "EXITED" }] });
+    if (url.includes("oauth2.googleapis.com")) return Response.json({ access_token: "x" }); // YouTube kopuksa pod Mert'e sorulmadan açılmaz
     if (url.includes("api.telegram.org")) tg.push({ metod: url.split("/").pop(), ...JSON.parse(init.body || "{}") });
     return Response.json(url.includes("api.telegram.org") ? { ok: true, result: { message_id: 1, url: "https://w/" } } : {});
   };
