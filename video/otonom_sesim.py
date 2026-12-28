@@ -1,9 +1,11 @@
 """Mert'in kendi sesi: botta (/sesim) okuduğu kaydı podun geçici klasörüne indirir; anlatıcı biçimine otonom_audio çevirir.
 
-Alınamazsa video düşmez, hazır anlatıcı okur ve nedeni videonun notlarına yazılır. Ses kalıcı diske yazılmaz, iş bitince silinir.
+Alınamazsa video düşmez, hazır anlatıcı okur ve nedeni videonun notlarına yazılır. Kayıt ve otonom_audio'nun ondan temizlediği ses yalnız
+bu klasörde durur, kalıcı diske yazılmaz; iş bitse de düşse de silinir.
 """
 from __future__ import annotations
 
+import http.client
 import os
 import shutil
 import tempfile
@@ -20,9 +22,9 @@ def kayit_al(kayit) -> tuple[tuple[str, str] | None, str]:
     try:
         istek = urllib.request.Request(f"{kok}/kuyruk_api/sesim", headers={"x-mert-key": os.environ["RUNPOD_API_KEY"].strip(), "User-Agent": "MertEngineSesim/1.0"})
         with urllib.request.urlopen(istek, timeout=30) as r, open(ses, "wb") as f:
-            shutil.copyfileobj(r, f)
+            f.write(r.read())                          # parça parça okunsa yarım kalan indirme hata vermezdi
         return (ses, soz), ""
-    except (KeyError, OSError, ValueError) as exc:
+    except (KeyError, OSError, ValueError, http.client.HTTPException) as exc:
         sil((ses, soz))
         return None, f"UYARI: kendi ses kaydın bottan alınamadı, hazır anlatıcı okudu ({type(exc).__name__}: {exc})"[:300]
 

@@ -13,13 +13,14 @@ import otonom_sesim as s  # noqa: E402
 
 @pytest.fixture
 def bot(monkeypatch, tmp_path):
-    """gelen: (durum, gövde); istekler: (yol, anahtar)."""
-    durum = {"gelen": (404, b""), "istekler": []}
+    """gelen: (durum, gövde); boy: söylenen uzunluk; istekler: (yol, anahtar)."""
+    durum = {"gelen": (404, b""), "boy": None, "istekler": []}
 
     class H(BaseHTTPRequestHandler):
         def do_GET(self):
             durum["istekler"].append((self.path, self.headers["x-mert-key"]))
             self.send_response(durum["gelen"][0])
+            self.send_header("Content-Length", str(durum["boy"] or len(durum["gelen"][1])))
             self.end_headers()
             self.wfile.write(durum["gelen"][1])
 
@@ -47,6 +48,9 @@ def test_kayit_gecici_klasore_iner_ve_silinince_iz_kalmaz(bot, tmp_path):
 def test_kayit_alinamazsa_neden_yazilir_ve_iz_kalmaz(bot, tmp_path, monkeypatch):
     kayit, uyari = s.kayit_al({"soz": "Merhaba."})
     assert kayit is None and uyari.startswith("UYARI: kendi ses kaydın bottan alınamadı") and "404" in uyari
+    bot.update(gelen=(200, b"OggS" * 500), boy=9000)                    # bağlantı yarıda koptu
+    kayit, uyari = s.kayit_al({"soz": "Merhaba."})
+    assert kayit is None and "IncompleteRead" in uyari
     monkeypatch.delenv("RUNPOD_API_KEY")
     assert s.kayit_al({"soz": "Merhaba."})[0] is None and os.listdir(tmp_path) == []
 

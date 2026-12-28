@@ -8,7 +8,7 @@
 import { ANA, ciz, dugme, tarih } from "./panel.js";
 
 const AYAR = "sesim"; // { acik, soz, sn, ts }
-const KAYIT = "sesim_kayit"; // base64 ogg
+const KAYIT = "sesim_kayit"; // ham ogg
 const ISTEM = "🎤 SESİNİ TANIT";
 const OKUNACAK = "Merhaba, bu benim kendi sesim. Size öyle bir hikâye anlatacağım ki, inanamayacaksınız! Hazır mısınız? O zaman arkanıza yaslanın, başlıyoruz.";
 const EN_AZ_SN = 7, EN_COK_SN = 18, EN_BUYUK = 1000000; // motor saniyede 7-24 harf dışındaki okumayı kullanmaz (otonom_audio.kendi_kaydi)
@@ -92,13 +92,10 @@ export async function sesimYaniti(o, msg, yaziyaDok) {
   // Hata yutulur: adresinde botun anahtarı var, hata defterine düşmesin.
   const r = yol && (await fetch(`https://api.telegram.org/file/bot${env.TELEGRAM_BOT_TOKEN}/${yol}`, { signal: AbortSignal.timeout(15000) }).catch(() => null));
   if (!r?.ok) return olmadi("Kayıt Telegram'dan indirilemedi.");
-  const bayt = new Uint8Array(await r.arrayBuffer());
-  let ikili = "";
-  for (let i = 0; i < bayt.length; i += 8192) ikili += String.fromCharCode(...bayt.subarray(i, i + 8192));
   // Bir kelimeyi farklı söylediyse motora gerçekten söylediği verilir: kayıtla söz ayrılırsa ilk cümle bozuk çıkar.
   const eski = await a.kvGet(env, AYAR, null, "json");
   const x = { acik: Boolean(eski?.acik), soz: tutma === 1 ? OKUNACAK : duyulan.replace(/\s+/g, " ").trim().slice(0, 400), sn: ses.duration, ts: Date.now() };
-  await env.CHAT_MEMORY.put(KAYIT, btoa(ikili));
+  await env.CHAT_MEMORY.put(KAYIT, await r.arrayBuffer());
   await env.CHAT_MEMORY.put(AYAR, JSON.stringify(x));
   await sesimEkrani(o, x, `✅ Sesini tanıdım. ${x.acik ? "Bundan sonra eklenen videolarda bu kayıt kullanılır." : "Videoları sen anlatmak istersen aşağıdan aç."} Nasıl çıktığını ilk videoda duyacaksın.`);
   return true;
@@ -106,6 +103,6 @@ export async function sesimYaniti(o, msg, yaziyaDok) {
 
 /** Podun istediği ham kayıt. */
 export async function sesimKaydi(env) {
-  const x = await env.CHAT_MEMORY.get(KAYIT);
-  return x ? new Response(Uint8Array.from(atob(x), (h) => h.charCodeAt(0)), { headers: { "Content-Type": "audio/ogg" } }) : new Response("kayıt yok", { status: 404 });
+  const x = await env.CHAT_MEMORY.get(KAYIT, "arrayBuffer");
+  return x ? new Response(x, { headers: { "Content-Type": "audio/ogg" } }) : new Response("kayıt yok", { status: 404 });
 }

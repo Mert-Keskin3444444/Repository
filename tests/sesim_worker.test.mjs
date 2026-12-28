@@ -14,7 +14,11 @@ function kur({ duyulan = METIN, dosya = true } = {}) {
   const store = new Map(), tg = [], b = { duyulan, dosya };
   const env = {
     TELEGRAM_BOT_TOKEN: "T", TELEGRAM_USER_ID: "42", RUNPOD_API_KEY: "K", POD_ESKI_ANAHTAR: "ESKI", GROQ_API_KEY: "G",
-    CHAT_MEMORY: { get: async (k, o) => { const v = store.get(k) ?? null; return v && (o?.type || o) === "json" ? JSON.parse(v) : v; }, put: async (k, v) => void store.set(k, v), delete: async (k) => void store.delete(k) },
+    CHAT_MEMORY: {
+      get: async (k, o) => { const v = store.get(k) ?? null, tur = o?.type || o; return v && tur === "json" ? JSON.parse(v) : v && tur === "arrayBuffer" ? new Response(v).arrayBuffer() : v; },
+      put: async (k, v) => void store.set(k, v),
+      delete: async (k) => void store.delete(k),
+    },
   };
   let indirme = 0;
   globalThis.fetch = async (url, init = {}) => {
@@ -53,6 +57,7 @@ test("okunan metin saklanır, kapalı gelir; Mert açınca işe girer ve pod ayn
   await b.dokun("/sesim ac");
   assert.equal((await b.ayar()).sesim, METIN);
   const r = await b.podIstegi("K");
+  assert.equal(b.store.get("sesim_kayit").byteLength, KAYIT.length, "ham bayt: metne çevirmek botun işlemci hakkını yer");
   assert.deepEqual(new Uint8Array(await r.arrayBuffer()), KAYIT);
   for (const anahtar of ["baska", "ESKI"]) assert.equal((await b.podIstegi(anahtar)).status, 401, anahtar);
   await b.dokun("/video_ayar");
