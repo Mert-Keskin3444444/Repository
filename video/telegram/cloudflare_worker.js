@@ -3126,7 +3126,7 @@ const panelOrtami = (env, chatId, messageId = null) => ({
   env,
   chatId,
   messageId,
-  a: { konuTarifi, KONU_MODELLER, tgCall, tgRender, groqJson, tekSatir, konuHafizasi, konuYeni, konuHatirla, ilham, kvGet, runpodHesap, podListesi, kuyrukOku, yayinModu, ytAccessToken, ytOturum, ytGizlilik, uretimPaketi, kusurYuku, ajansKarari, konuyuYaz, kahramanaYaz, isEkle, sihirbazAyar, TARZLAR, isKur, yazaraVer, yazarDurumu, SENARYO_YAZAN, fabrikaBaslat, planSuresi, runCommand, dugmeCalistir, webSearch, ytSearch, konuKaydet, uretimPodlari, uretimPoduAc, OTOFABRIKA_MIN_BAKIYE, GITHUB_REPO },
+  a: { konuTarifi, KONU_MODELLER, tgCall, tgRender, groqJson, tekSatir, konuHafizasi, konuYeni, konuHatirla, ilham, kvGet, runpodHesap, podListesi, kuyrukOku, yayinModu, ytAccessToken, ytOturum, ytGizlilik, uretimPaketi, kusurYuku, ajansKarari, konuyuYaz, kahramanaYaz, isEkle, sihirbazAyar, TARZLAR, isKur, yazaraVer, yazarDurumu, SENARYO_YAZAN, CEVIRI_ISI, fabrikaBaslat, planSuresi, runCommand, dugmeCalistir, webSearch, ytSearch, konuKaydet, uretimPodlari, uretimPoduAc, OTOFABRIKA_MIN_BAKIYE, GITHUB_REPO },
 });
 
 async function runCommand(cmdText, env, chatId, messageId) {

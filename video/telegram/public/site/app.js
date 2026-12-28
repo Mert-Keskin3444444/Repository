@@ -177,7 +177,7 @@ let dizilerZamani = 0;
 let filmGun = 7;
 let kanalZamani = 0;
 let zamanlayici;
-const sekme = () => { const x = location.hash.slice(1); return ["studyo", "kuyruk", "diziler", "videolar", "rakamlar", "ayarlar"].includes(x) ? x : "studyo"; };
+const sekme = () => { const x = location.hash.slice(1); return ["studyo", "kuyruk", "diziler", "videolar", "rakamlar", "araclar", "ayarlar"].includes(x) ? x : "studyo"; };
 
 /** Yalnız son istenen yanıt ekrana yazılır: bir komuttan önce yola çıkmış eski yanıt geç gelirse null döner. */
 const sonIstek = {};
@@ -846,8 +846,79 @@ function ayarlar() {
       satir("Bu cihazdaki oturum", "30 gün açık kalır.", h("button.dugme.sade.kucuk", { onclick: () => { sakla(""); location.reload(); } }, "Çıkış yap"))))];
 }
 
+// ───────── Araçlar ─────────
+// Botun ekranları: metin ve düğmeler sunucudan botun gönderdiği gibi gelir (site.js ekran). Yeni ekran buraya ve site.js ARAC'a birer satırla girer.
+const ARACLAR = [
+  ["Üretim", [
+    ["/otopilot", "Otopilot", "Seçtiğin saatlerde ya da aralıksız, verdiğin kotaya ve paraya göre kendiliğinden üretir."],
+    ["/fikir", "Fikir defteri", "Aklına geleni yaz, sırası gelince filme dönüşsün."],
+    ["/foto", "Kahramanların", "Fotoğrafını gönderdiğin hayvan, oyuncak ya da çizimle yeni film."],
+    ["/gunler", "Özel günler", "Yaklaşan bayram ve günlere uygun film fikirleri."],
+    ["/sesim", "Kendi sesin", "Videoları kendi sesin anlatsın."],
+    ["/imza", "Kanal imzası", "Videonun köşesinde duran yazı."],
+  ]],
+  ["Yayın", [
+    ["/takvim", "Yayın takvimi", "Hangi video, hangi gün ve saatte açılacak."],
+    ["/sosyal", "Sosyal medya", "TikTok, Instagram ve öteki YouTube hesaplarının saati, günü ve dili."],
+    ["/ceviri", "Dünyaya aç", "Başlık, açıklama ve altyazı başka dillerde."],
+    ["/listeler", "Oynatma listeleri", "Dizilerin ve tarzların kendi listesine dizilir."],
+  ]],
+  ["Kanal", [
+    ["/karne", "Karne", "Hangi süre, tarz ve saat tutuyor; sıradaki videolara ne uygulanıyor."],
+    ["/kazanc", "Para kazanma yolu", "YouTube ortaklığına ne kaldı."],
+    ["/yorumlar", "Yorumlar", "Yanıt bekleyen yorumlar, hazır yanıtlarıyla."],
+    ["/inceleme", "Video incelemesi", "Biten videolarda görülen kusurlar ve çareleri."],
+  ]],
+];
+// Para harcatan ya da herkese görünen işten önce bir kez sorulur.
+const ONAYLI = [
+  ["/otopilot ac", "Otopilot açılsın mı?", "Podu kendisi açar, seçtiğin saatlerde ve verdiğin kota kadar üretir. İstediğin an kapatırsın.", "Otopilotu aç"],
+  ["/uret_baslat", "Pod açılsın mı?", "Kuyruktaki videolar üretilir. Pod açık kaldığı sürece saatlik ücret yazar.", "Podu aç ve üret"],
+  ["/yukle_tekrar", "Pod açılsın mı?", "Hazır video yeniden yüklenir, kuyrukta iş varsa ardından üretilir.", "Podu aç ve yükle"],
+  ["/yayinla", "Herkese açılsın mı?", "Video YouTube'da herkese görünür olur ve hazırladığın ilk yorum atılır.", "Herkese aç"],
+];
+const araclar = () => [h(".bolum-bas", null, h("h2", null, "Araçlar")), h(".araclar", null, ARACLAR.map(([grup, liste]) => h("section", null, h("h2.orta", null, grup),
+  liste.map(([kmt, ad, ne]) => h("button.arac", { onclick: (e) => aracAc(e.currentTarget, ad, { komut: kmt }) }, h("strong", null, ad), h("span", null, ne))))))];
+
+/** Botun yazısı (Telegram'ın HTML'i) sayfanın kendi ögeleriyle yeniden kurulur; tanınmayan etiketin yalnız metni kalır. */
+function yaziCiz(html) {
+  const cevir = (d) => [...d.childNodes].map((n) => {
+    if (n.nodeType === 3) return n.data;
+    if (["B", "I", "CODE"].includes(n.nodeName)) return h(n.nodeName, null, cevir(n));
+    return n.nodeName === "A" && /^https:/.test(n.getAttribute("href")) ? h("a", { href: n.getAttribute("href"), target: "_blank", rel: "noopener" }, cevir(n)) : cevir(n);
+  });
+  return cevir(new DOMParser().parseFromString(`<body>${html}`, "text/html").body);
+}
+
+/** Aracın ekranını çekmecede açar; ekrandaki düğme ve yazı da buradan geçer, yeni hâli aynı yere gelir. */
+async function aracAc(dugme, ad, veri) {
+  const anahtar = `arac:${ad}`;
+  const ilk = acikCekmece !== anahtar;
+  const r = await calis(dugme, () => api("ekran", veri));
+  if (!r) return;
+  if (!ilk) tazele();
+  if (!r.ekranlar) return haber(r.mesaj, r.ok);
+  if (!ilk && acikCekmece !== anahtar) return; // beklerken kapattı
+  const kayma = ilk ? 0 : $("cekmece").scrollTop;
+  const [{ baslik, bilgi }] = r.ekranlar;
+  cekmece(anahtar, baslik || ad, bilgi, r.ekranlar.map((x) => ekranCiz(ad, x)));
+  $("cekmece").scrollTop = kayma;
+}
+function ekranCiz(ad, x) {
+  const kutu = x.istem && h("textarea", { id: "a-istem", rows: 3, maxlength: 4000, placeholder: x.ornek });
+  const tus = (t) => t.komut ? h(`button.dugme.kucuk${{ ana: "", kirmizi: ".kirmizi", secili: ".sade.secili" }[t.tur] ?? ".sade"}`, { onclick: async (e) => {
+    const d = e.currentTarget, soru = ONAYLI.find(([k]) => t.komut.startsWith(k));
+    if (!soru || (await sor(...soru.slice(1)))) aracAc(d, ad, { komut: t.komut });
+  } }, t.ad) : h("a.dugme.sade.kucuk", { href: t.url || BOT.split("?")[0], target: "_blank", rel: "noopener" }, t.telegram ? `${t.ad} (Telegram'da)` : t.ad);
+  return h("section.ekran", null,
+    kutu ? h("label.metin", { for: "a-istem" }, yaziCiz(x.metin)) : h("p.metin", null, yaziCiz(x.metin)),
+    kutu ? h(".alan", null, kutu, h("button.dugme", { onclick: (e) => aracAc(e.currentTarget, ad, { istem: x.istem, yazi: kutu.value }) }, "Gönder"),
+      h("button.dugme.sade", { onclick: (e) => aracAc(e.currentTarget, ad, { komut: ARACLAR.flatMap(([, liste]) => liste).find((t) => t[1] === ad)[0] }) }, "Vazgeç")) : null,
+    x.tuslar.map((satir) => h(".dugmeler", null, satir.map(tus))));
+}
+
 // ───────── Çizim ─────────
-const SAYFALAR = { studyo, kuyruk, diziler: dizilerSayfasi, videolar: videolarSayfasi, rakamlar, ayarlar };
+const SAYFALAR = { studyo, kuyruk, diziler: dizilerSayfasi, videolar: videolarSayfasi, rakamlar, araclar, ayarlar };
 let cizilen = "";
 function ciz() {
   if (!D || !oturum) return;

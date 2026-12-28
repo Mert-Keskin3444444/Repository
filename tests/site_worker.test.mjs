@@ -33,6 +33,7 @@ function kur({ kv = KV(), pods = [], ytYok = false, aiYok = false, sahne = 3 } =
       get: async (k, o) => { const v = store.get(k) ?? null; return v && (o?.type || o) === "json" ? JSON.parse(v) : v; },
       put: async (k, v) => void store.set(k, v),
       delete: async (k) => void store.delete(k),
+      list: async ({ prefix = "" } = {}) => ({ keys: [...store.keys()].filter((k) => k.startsWith(prefix)).map((name) => ({ name })), list_complete: true }),
     },
   };
   globalThis.fetch = async (url, init = {}) => {
@@ -46,7 +47,7 @@ function kur({ kv = KV(), pods = [], ytYok = false, aiYok = false, sahne = 3 } =
     if (url.includes("groq.com")) return Response.json({ choices: [{ message: { content: aiYok ? "{}" : JSON.stringify({ ...paket, ...(init.body.includes("Seçilen yol:") && { a: "halatı tutsun", b: "suya atlasın" }), sahneler: Array.from({ length: sahne }, (_, i) => paket.sahneler[i % 3]) }) } }] });
     if (url.includes("trends.google.com")) return new Response(["Fırtına", "Dolunay", "Kahve"].map((x) => `<item><title>${x}</title></item>`).join(""));
     if (url.includes("oauth2")) return Response.json(ytYok ? {} : { access_token: "t" });
-    if (url.includes("/channels")) return Response.json({ items: [{ snippet: { title: "Kanal" }, statistics: { subscriberCount: "5" }, contentDetails: { relatedPlaylists: { uploads: "U" } } }] });
+    if (url.includes("/channels")) return Response.json({ items: [{ id: "UC1", snippet: { title: "Kanal" }, statistics: { subscriberCount: "5" }, contentDetails: { relatedPlaylists: { uploads: "U" } } }] });
     if (url.includes("playlistItems")) return Response.json({ items: [{ contentDetails: { videoId: VID } }] });
     if (url.includes("commentThreads")) return Response.json(init.method === "POST" ? { id: "y" } : { items: ["A", "a bence", "B"].map((x, i) => ({ id: `y${i}`, snippet: { channelId: "K", topLevelComment: { snippet: { authorChannelId: { value: `u${i}` }, textOriginal: x } } } })) });
     if (url.includes("googleapis")) return Response.json(init.method === "PUT" ? { id: VID, status: b.status } : { items: [{ id: VID, snippet: { title: "<b>V</b>", publishedAt: "2026-12-20T10:00:00Z" }, status: { privacyStatus: "private" }, statistics: { viewCount: "7" } }] });
@@ -462,4 +463,82 @@ test("istekle yenilenen senaryo kendi eski hâline benzediği için kusurlu say�
     await (istek ? b.istek("duzenle", { alan: "istek", id, metin: istek }, o) : b.istek("komut", { komut: `/uret_yenile ${id}` }, o));
     assert.equal(b.json("uret_kuyruk").find((k) => k.id === id).kusurlar.some((k) => k.startsWith("önceki video")), benzer);
   }
+});
+
+const ARACLAR = [...readFileSync(new URL("../video/telegram/public/site/app.js", import.meta.url), "utf8").matchAll(/^    \["(\/\w+)", "/gm)].map((x) => x[1]);
+const DOLU = () => ({
+  ...KV(),
+  fikirler: [{ id: "abc123", metin: "Karda kalan postacı köye ilaç yetiştirir", ts: 1 }],
+  kahramanlar: [{ id: "k1abcdef", ad: "Pamuk", tur: "hayvan", tanim: "beyaz <b>kedi</b>", karakter: "A white cat", dosya: "AgACAgQAAxkBAAIB", ts: 1 }],
+  sosyal_hesap: { baglantilar: [], hesaplar: [{ id: "h1", platform: "tiktok", ad: "Deneme", acik: true }] },
+});
+test("Araçlar: botun her ekranı ve o ekranlardaki her düğme siteden çalışır, pod açılmaz, sohbete mesaj düşmez", async () => {
+  const b = kur({ kv: DOLU() });
+  const o = await b.gir();
+  assert.ok(ARACLAR.length >= 14, String(ARACLAR));
+  const sira = ARACLAR.map((k) => [k, 0]), gorulen = new Set(ARACLAR), telegram = new Set();
+  for (const [komut, derinlik] of sira) {
+    const r = await b.istek("ekran", { komut }, o);
+    assert.ok(r.status === 200 && (r.ekranlar?.length || r.mesaj), `${komut}: ${JSON.stringify(r).slice(0, 300)}`);
+    if (!derinlik) assert.ok(r.ekranlar?.length === 1 && (r.ekranlar[0].tuslar.length || komut === "/sesim"), komut);
+    for (const t of (r.ekranlar || []).flatMap((x) => x.tuslar.flat())) {
+      assert.ok(t.ad.trim() && !/undefined|NaN/.test(t.ad) && (t.komut || t.telegram || t.url.startsWith("https://")), JSON.stringify(t));
+      if (t.telegram) telegram.add(t.ad);
+      // Podu ve senaryoyu başlatanlar kendi testlerinde
+      if (t.komut && derinlik < 2 && !gorulen.has(t.komut) && !/^\/(uret_baslat|foto yap|fikir uret|devam|yayinla)/.test(t.komut)) gorulen.add(t.komut), sira.push([t.komut, derinlik + 1]);
+    }
+  }
+  assert.ok(gorulen.size > 80, `${gorulen.size} düğme`);
+  assert.ok(telegram.size >= 3, [...telegram].join());
+  assert.ok(!b.tg.some(degistiren) && !b.runpod.some(degistiren));
+});
+
+test("Araçlar'ın listesi kapalıdır: anahtar, hesap, yedek ve kod komutları ekrandan gelse de çalışmaz", async () => {
+  const b = kur({ kv: DOLU() });
+  const o = await b.gir();
+  assert.equal((await b.istek("ekran", { komut: "/otopilot" })).status, 401);
+  const once = JSON.stringify([...b.store]);
+  for (const komut of ["/anahtarlar", "/youtube_bagla", "/sosyal bagla tiktok", "/sosyal anahtar", "/sosyal kaldir h1 evet", "/sosyal video abcdefghijk", "/yedek geri", "/birlestir 5", "/podsil p1", "/sesim sil", "/foto ekle",
+    "/otopilot kota 5 9", "/otopilot sure 9999", "/otopilot ac a k5", "/fikir yeni bir fikir", "/imza Deneme", "/karne\n/ac", "/ac", "", null]) {
+    const r = await b.istek("ekran", { komut }, o);
+    assert.deepEqual([r.ok, r.mesaj], [false, "Bu işlem siteden yapılamaz."], String(komut));
+  }
+  // Yazı da yalnız bilinen istemlere gider: Buffer anahtarı isteyen mesajın yanıtı siteden alınmaz
+  for (const istem of ["🔑 Buffer anahtarını yapıştır", "uydurma", "✏️ Başlık • #a1\n"]) assert.equal((await b.istek("ekran", { istem, yazi: "deneme" }, o)).ok, false, istem);
+  assert.equal(JSON.stringify([...b.store]), once);
+});
+
+test("Araçlar'da yazı isteyen ekran yanıtı alır; yazının içindeki etiket ekranda yazı olarak kalır", async () => {
+  const b = kur({ kv: DOLU() });
+  const o = await b.gir();
+  const yaz = async (komut, yazi) => {
+    const { ekranlar: [x] } = await b.istek("ekran", { komut }, o);
+    assert.ok(x.istem && x.ornek && !/yanıt olarak/.test(x.metin), JSON.stringify(x));
+    assert.equal((await b.istek("ekran", { istem: x.istem, yazi: " " }, o)).ok, false);
+    return b.istek("ekran", { istem: x.istem, yazi }, o);
+  };
+  const r = await yaz("/fikir yaz", "Denize <b>düşen</b> feneri küçük bir ahtapot kıyıya taşır");
+  assert.ok(b.json("fikirler").some((f) => f.metin.includes("<b>düşen</b>")) && r.ekranlar[0].metin.includes("&lt;b&gt;düşen&lt;/b&gt;"));
+  await yaz("/otopilot yaz", "günde 3 video, saat 9 ve 21");
+  assert.deepEqual([b.json("otopilot").kota, b.json("otopilot").saatler, Boolean(b.json("otopilot").acik)], [3, ["09:00", "21:00"], false]);
+  await yaz("/imza yaz", "Gece Feneri");
+  assert.equal(b.store.get("wiz_imza"), "Gece Feneri");
+  await yaz("/foto ad k1abcdef", "Karamel");
+  assert.equal(b.json("kahramanlar")[0].ad, "Karamel");
+  const ekran = (await b.istek("ekran", { komut: "/foto ac k1abcdef" }, o)).ekranlar[0];
+  assert.ok(!/<b>kedi/.test(ekran.metin) && /&lt;b&gt;kedi/.test(ekran.metin), ekran.metin);
+  assert.ok(!b.tg.some(degistiren));
+});
+
+test("Araçlar'dan istenen film ve defterdeki fikir senaryo olur; pod açan düğme pod izninden geçer", async () => {
+  const b = kur({ kv: { ...DOLU(), uret_kuyruk: [] } });
+  const o = await b.gir();
+  const r = await b.istek("ekran", { komut: "/fikir uret abc123" }, o);
+  assert.ok(r.ok && !r.ekranlar, r.mesaj);
+  assert.deepEqual([b.json("uret_kuyruk").length, b.json("fikirler").length], [1, 0]);
+  const { ekranlar: [x] } = await b.istek("ekran", { komut: "/foto konu k1abcdef" }, o);
+  const f = await b.istek("ekran", { istem: x.istem, yazi: "Karda kaybolan yavrusunu arar ve fenerin tepesinde bulur" }, o);
+  assert.ok(f.ok, f.mesaj);
+  assert.deepEqual([b.json("uret_kuyruk")[1].foto.ad, b.json("uret_kuyruk")[1].karakter], ["Pamuk", "A white cat"]);
+  assert.ok(!b.runpod.some(degistiren) && !b.tg.some(degistiren));
 });

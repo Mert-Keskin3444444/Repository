@@ -11,7 +11,7 @@ const HARF = 4000;
 const SAYFA = 10;
 const EN_COK_DENEME = 3;
 const BEKLEME_SAAT = [1, 6, 0]; // yapay zekâ susunca bütün fikirler birkaç dakikada hakkını tüketmesin
-const ISTEM = "💡 Fikrini yaz";
+export const ISTEM = "💡 Fikrini yaz";
 
 const fikirleriOku = async (kvGet, env) => (await kvGet(env, "fikirler", [], "json")) || [];
 const yaz = (env, liste) => env.CHAT_MEMORY.put("fikirler", JSON.stringify(liste));
