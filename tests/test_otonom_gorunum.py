@@ -136,6 +136,21 @@ def test_altyazisiz_stilde_yalniz_filigran_kalir(tmp_path):
     assert [_duz(x) for x in _satirlar(tmp_path / "a.ass")] == ["Kanal"]
 
 
+@pytest.mark.parametrize("ham,beklenen", [
+    (None, "SessizKazanç"), ("", ""), ("@Gece Işığı", "@Gece Işığı"), ("{\\pos(0,0)}a\nb\\N\"c\":d🎬", "pos 0 0 a b N c d"), ("İ" * 40, "İ" * 24), (7, "7"), ("Привет", ""),
+])
+def test_imza_altyazi_dosyasini_bozmaz(tmp_path, ham, beklenen):
+    assert a.imza_yaz(ham) == beklenen
+    a.yaz([], 1080, 1920, a.imza_yaz(ham), 3.0, str(tmp_path / "a.ass"), "yok")
+    assert [_duz(x) for x in _satirlar(tmp_path / "a.ass")] == ([beklenen] if beklenen else [])
+
+
+def test_imza_kurali_ve_varsayilani_botla_ayni():
+    js, py = ((KOK / y).read_text(encoding="utf-8") for y in ("video/telegram/gorunum.js", "video/otonom_altyazi.py"))
+    assert f'VARSAYILAN_IMZA = "{a.IMZA}"' in js and "IMZA_BOYU = 24;" in js
+    assert re.search(r"replace\(/(\[\^.*?\]\+)/g", js).group(1) == re.search(r're\.sub\(r"(\[\^.*?\]\+)"', py[py.index("def imza_yaz"):]).group(1)
+
+
 @FFMPEG
 @pytest.mark.parametrize("w,h", [(540, 960), (960, 540)])
 @pytest.mark.parametrize("stil", GORUNUR)

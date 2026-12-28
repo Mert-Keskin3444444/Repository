@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import re
 import sys
+import unicodedata
 from pathlib import Path
 from typing import NamedTuple
 
@@ -14,6 +15,7 @@ KOK = Path(__file__).resolve().parent
 sys.path.insert(0, str(KOK / "runpod"))
 
 FONT = "Montserrat ExtraBold"
+IMZA = "SessizKazanç"   # köşedeki kanal adı; Mert botta (/imza) değiştirir
 BEYAZ, SIYAH = "&HFFFFFF&", "&H000000&"
 EN_AZ_ARA = .06         # iki kelimenin yanması arasındaki en kısa süre (sn)
 GENISLIK = .74          # dikeyde: sağdaki beğen, yorum ve paylaş düğmeleri (yaklaşık son 150 piksel) yazıyı örtmesin
@@ -217,6 +219,14 @@ def srt(kelimeler) -> str:
     sonlar = [g[-1][1] + .5 for g in grp]
     return "".join(f"{i + 1}\n{an(g[0][0])} --> {an(max(g[0][0] + .05, min(son, grp[i + 1][0][0] if i + 1 < len(grp) else son)))}\n"
                    f"{' '.join(w[2] for w in g)}\n\n" for i, (g, son) in enumerate(zip(grp, sonlar)))
+
+
+def imza_yaz(x) -> str:
+    """Köşeye yazılacak kanal imzası. None: Mert hiç seçmedi. Yazı tipinde olmayan harf ve ASS'i bozacak işaret girmez
+    (video/telegram/gorunum.js imzaYaz ile aynı kural)."""
+    if x is None:
+        return IMZA
+    return " ".join(re.sub(r"[^0-9A-Za-zÀ-ſ @._&!#+-]+", " ", unicodedata.normalize("NFC", str(x))).split())[:24].strip()
 
 
 def yaz(kelimeler, w: int, h: int, filigran: str, sure: float, yol: str, stil: str = "klasik", renk: str = TONLAR["sinematik"][1]) -> None:

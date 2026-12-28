@@ -1609,6 +1609,8 @@ test("tekrarlayan kusurun çaresi görüntü tarifine girer ve iş hangi dersle 
   assert.match(gece, /^Konu: "gece yarısı kalabalık pazarda kaybolan çocuk"/m);
   assert.match(ders, /^Konu ve hikâyedeki yer, vakit, kişi, eşya, olay aynen kalır;.*geceyse yanındaki iri lamba/);
   assert.doesNotMatch(ders, /tenha|doğada|gündüz(?!se)/);
+  const imzali = await yazdir({ wiz_imza: "Yeni Ad" }), imzasiz = await yazdir({ wiz_imza: "-" }); // köşedeki kanal adı da işe yazılır
+  assert.deepEqual([bos.is.imza, imzali.is.imza, imzasiz.is.imza], [undefined, "Yeni Ad", ""]);
 });
 
 test("Rastgele kanalın gerçek izlenmelerinden öğrenir: günde bir ölçülür, az veriyle ders çıkarılmaz", async () => {
