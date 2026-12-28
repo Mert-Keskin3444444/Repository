@@ -290,22 +290,29 @@ test("deneme adımları tek başlık altında, tek satırda ya da kod kutusunda 
   assert.deepEqual(denemeOku("DENEME: {\"baska\":\"x\"}"), { adimlar: [], beklenen: "" });
 });
 
-test("yeni istek benzer özelliğin içine yazılmaz; denenmeyen işlev denenir; yalnız deneme satırı düzeltilebilir", async () => {
+test("yeni istek benzer özelliğin içine yazılmaz; denenmeyen işlev denenir; dolu komut, yanlış ya da eksik deneme satırı kodu çöpe attırmaz", async () => {
   const dosyalar = { ...saglam, "ozellik_hatirlatici.js": ORNEK, "ozellik_liste.js": listeKur(["hatirlatici"]) };
-  const kod = (govde) => `NEDEN: Her sabah sayar.\nKOD:\n\`\`\`js\nexport default {\n  komut: "/sabah_sayimi", ad: "🌅 Sabah Sayımı", aciklama: "Her sabah sayar", saatler: ["09:00"],\n  async ekran(b) { await b.goster(["Kuyrukta " + (await b.kuyruk()).length + " video"]); },\n  async zaman(b) { ${govde} },\n};\n\`\`\`\n`;
+  const kod = (govde, komut = "/sabah_sayimi") => `NEDEN: Her sabah sayar.\nKOD:\n\`\`\`js\nexport default {\n  komut: "${komut}", ad: "🌅 Sabah Sayımı", aciklama: "Her sabah sayar", saatler: ["09:00"],\n  async ekran(b) { await b.goster(["Kuyrukta " + (await b.kuyruk()).length + " video"]); },\n  async zaman(b) { ${govde} },\n};\n\`\`\`\n`;
   const DENEME = 'DENEME:\n{"dokun":"/sabah_sayimi"}\n', SAGLAM = "await b.bildir([\"Günaydın\"]);";
-  const yanitlar = ["DEGISTIR: hatirlatici", "AYRI", "export default {\n  komut: \"/sabah", `${kod("b.yok.yok;")}${DENEME}BEKLENEN: Kuyrukta`, `${kod(SAGLAM)}${DENEME}BEKLENEN: Kuyrukta 99 video`], sorulan = [];
+  const yanitlar = ["DEGISTIR: hatirlatici", "AYRI", "export default {\n  komut: \"/sabah", `${kod("b.yok.yok;")}${DENEME}BEKLENEN: Kuyrukta`, `${kod(SAGLAM)}${DENEME}BEKLENEN: Kuyrukta 99 video`, "YANLIS: Kuyrukta 4 video olmalı"], sorulan = [];
   const sor = async (m, ek) => (sorulan.push([m[1].content, ek]), { metin: yanitlar.shift() });
   const s = await istekYap({ dosyalar, istek: "her sabah kuyruktaki videoları say", sor, testler: async () => "" });
   assert.deepEqual([sorulan[1][1], s.durum], [{ yargic: true }, "birakildi"]);
   assert.match(sorulan[2][0], /EXAMPLE FILE/);
   assert.match(sorulan[3][0], /CUT OFF/);
   assert.match(sorulan[4][0], /09:00 olunca hata verdi: TypeError/);
-  assert.match(s.denemeler[2].neden, /^BEKLENEN[\s\S]*Kuyrukta 3 video/);
+  assert.match(sorulan[5][0], /SAMPLE DATA:[\s\S]*EXPECTED BY THE AUTHOR: Kuyrukta 99 video/);
+  assert.match(s.denemeler[2].neden, /^BEKLENEN sayılar[\s\S]*4 video olmalı[\s\S]*Kuyrukta 3 video/);
 
-  yanitlar.push("YENI", `${kod(SAGLAM)}${DENEME}BEKLENEN: Kuyrukta 99 video`, `${DENEME}BEKLENEN: Kuyrukta 3 video`, "EVET");
-  const y = await istekYap({ dosyalar, istek: "her sabah kuyruktaki videoları say", sor, testler: async () => "" });
+  const yaz = (...l) => (yanitlar.push("YENI", ...l), istekYap({ dosyalar, istek: "her sabah kuyruktaki videoları say", sor, testler: async () => "" }));
+  const y = await yaz(`${kod(SAGLAM)}${DENEME}BEKLENEN: başka yazı`, `${DENEME}BEKLENEN: Kuyrukta 3 video`, "EVET");
   assert.deepEqual([y.durum, y.not, Object.keys(y.yeni).sort()], ["onarildi", "Her sabah sayar.", ["ozellik_liste.js", "ozellik_sabah_sayimi.js"]]);
+  // Komut botta kullanılıyorsa özelliğin adından boş bir komut kurulur; deneme satırı yoksa ekran açılır, saati geldi sayılır.
+  const z = await yaz(kod(SAGLAM, "/kuyruk"), "Kuyrukta 3 iş var.\nEKRAN", "EVET");
+  assert.deepEqual([z.durum, z.ekran, z.denemeler.length], ["onarildi", "/sabah_sayimi", 0]);
+  assert.match(sorulan.at(-1)[0], /STEPS: \{"dokun":"\/sabah_sayimi"\} \{"zaman":"09:00"\}[\s\S]*Günaydın/);
+  const t = await yaz(`${kod(SAGLAM, "/kuyruk")}DENEME: {"dokun":"/kuyruk"}\nBEKLENEN: Kuyrukta 3 video`, "EVET");
+  assert.deepEqual([t.durum, t.ekran], ["onarildi", "/sabah_sayimi"]);
 });
 
 test("model hakkını düşünürken bitirip yazmazsa bir kez daha, az düşünerek sorulur", async () => {
