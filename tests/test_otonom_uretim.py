@@ -776,6 +776,24 @@ def test_miks_hedef_seviyede_ve_ilk_soz_gecis_altinda_kalmaz(tmp_path, monkeypat
     assert kesmeler == [5.0]                                                         # son sahneden önce müzik nefesi var, geçiş sesi yok
 
 
+def test_muzik_kisilir_ya_da_hic_konmaz(tmp_path):
+    import muzik_kutuphanesi as mk
+    import sfx_miks as sm
+    soz = str(tmp_path / "s.wav")
+    subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "f32le", "-ar", str(oa.SR), "-ac", "1", "-i", "-", soz],
+                   input=_soz(oa.SR, (.12, 0), (3.9, 1)).tobytes(), check=True)
+    yer, duzey = oa.yerlesim_hesapla([0], [4.02], 10), {}
+    for ad in ("", "kisik", "yok"):
+        bilgi = oa.miks_yaz([(0, soz, 4.02)], yer, "sinematik", [], str(tmp_path / "m.wav"), 1, muzik_duzeyi=ad)
+        x = mk.oku(str(tmp_path / "m.wav"), 2)
+        duzey[ad] = 20 * np.log10([sm.rms(x[int(a * oa.SR):int(b * oa.SR)]) + 1e-9 for a, b in ((1.0, 4.0), (6.5, 8.5))])      # söz, sözsüz yer
+        assert ("müziksiz" in bilgi, "kısık" in bilgi) == (ad == "yok", ad == "kisik")
+    fark = {ad: s - m for ad, (s, m) in duzey.items()}                               # müzik sözün kaç dB altında
+    assert 6 < fark["kisik"] - fark[""] < 8 and duzey["yok"][1] < -100, duzey
+    oa.miks_yaz([], yer, "sinematik", [], str(tmp_path / "m.wav"), 1, muzik_duzeyi="yok")          # sözsüz ve müziksiz: sessiz, ama düşmez
+    assert len(mk.oku(str(tmp_path / "m.wav"), 2)) == round(yer.sure * oa.SR)
+
+
 def test_son_sahneden_once_muzik_nefes_alir():
     ses = _soz(oa.SR, (.7, 0), (3.6, 1), (.8, 0), (4, 1), (.9, 0), (4, 1), (1, 0))        # sözler 4,3 ve 9,1. sn'de biter
     k = oa.son_nefes(ses, [5.0, 10.0])

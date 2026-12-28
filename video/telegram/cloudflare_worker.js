@@ -2974,6 +2974,7 @@ function isKur(konu, tarz, ayar, paket) {
     altyazi: ayar.altyazi || "oto",
     ...(ayar.imza === undefined ? {} : { imza: ayar.imza }), // köşedeki kanal adı; boşsa imzasız
     ...(["kadin", "erkek"].includes(ayar.cins) ? { anlatici_cins: ayar.cins } : {}),
+    ...(["kisik", "yok"].includes(ayar.muzik) ? { muzik: ayar.muzik } : {}),
     ...(ayar.foto ? { foto: ayar.foto } : {}), // kahramanı Mert'in fotoğrafındaki (foto.js); resmi pod bottan alır
     ...(ayar.sesim ? { anlatici_kayit: { soz: ayar.sesim.soz, ses: ayar.sesim.ses } } : {}), // klonlanan ses (sesim.js); kaydı pod bottan alır
     sure: paket.sure || ayar.sure,

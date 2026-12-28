@@ -563,7 +563,8 @@ const ISLER = {
     },
   },
   ayar: {
-    ne: `ayar değiştirir (alan yerine id: ${Object.entries(AYARLAR).map(([k, a]) => `${k}=${a.degerler.join("/")}`).join(", ")}; deger)`,
+    // Sesler ve altyazı stilleri araç tarifinde kendi alanlarında zaten yazılı: ikinci kez sayılmaz, istek sınırı dar.
+    ne: `ayar değiştirir (alan yerine id: ${Object.entries(AYARLAR).map(([k, a]) => `${k}=${{ ses: "oto/ses alanındakiler", altyazi: "altyazi alanındakiler" }[k] || a.degerler.join("/")}`).join(", ")}; deger)`,
     hazirla: (o, v, d) => {
       const a = Object.hasOwn(AYARLAR, v.id) && AYARLAR[v.id];
       if (!a) return { hata: "Böyle bir ayar yok." };

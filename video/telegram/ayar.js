@@ -45,6 +45,7 @@ export const VIDEO_AYAR = {
   anlatici: { kv: "wiz_anlatici", ad: "🎙 Anlatıcı", varsayilan: "oto", ne: "Sesi ve müziğin havasını belirler. Dizilerde ilk bölümün sesi sürer.", degerler: ANLATICI_SES },
   // ust: seçenekleri kendi ekranında değil o ayarın ekranında durur
   cins: { kv: "wiz_cins", ad: "👤 Anlatan", varsayilan: "oto", ust: "anlatici", degerler: { oto: { ad: "👥 Fark etmez" }, kadin: { ad: "👩 Kadın" }, erkek: { ad: "👨 Erkek" } } },
+  muzik: { kv: "wiz_muzik", ad: "🎵 Müzik", varsayilan: "oto", ust: "anlatici", degerler: { oto: { ad: "🎵 Müzik normal" }, kisik: { ad: "🔉 Kısık müzik" }, yok: { ad: "🔇 Müziksiz" } } },
   tts: {
     kv: "wiz_tts", ad: "🔊 Ses motoru", varsayilan: "oto", ne: "Seçtiğin motor çalışmazsa sıradakine geçilir.",
     degerler: { oto: { ad: "🎭 Oto", ne: "VoxCPM2, olmazsa Chatterbox" }, trendyol: { ad: "Trendyol", ne: "Türkçeye özel model" }, chatterbox: { ad: "Chatterbox", ne: "yedek motor" } },
@@ -80,7 +81,8 @@ async function ayarYaz(o, ayar, alan, deger) {
 }
 
 const yakinPlan = (ayar) => (ayar.kurgu !== "sinema" ? 0 : ayar.sahne >= 6 ? 2 : ayar.sahne >= 3 ? 1 : 0);
-const ozetSatirlari = (ayar) => acikAyarlar().filter(([, t]) => !t.ust).map(([k, t]) => `${t.ad}: <b>${degerAdi(k, ayar[k])}</b>${k === "sure" ? ` (${ayar.sahne} sahne)` : k === "anlatici" ? (ayar.sesim ? ` • 🎤 ${e(ayar.sesim.ad)}` : ayar.cins === "oto" ? "" : ` • ${degerAdi("cins", ayar.cins)}`) : ""}`);
+const anlaticiEki = (ayar) => [ayar.sesim ? `🎤 ${e(ayar.sesim.ad)}` : ayar.cins !== "oto" && degerAdi("cins", ayar.cins), ayar.muzik !== "oto" && degerAdi("muzik", ayar.muzik)].filter(Boolean).map((x) => ` • ${x}`).join("");
+const ozetSatirlari = (ayar) => acikAyarlar().filter(([, t]) => !t.ust).map(([k, t]) => `${t.ad}: <b>${degerAdi(k, ayar[k])}</b>${k === "sure" ? ` (${ayar.sahne} sahne)` : k === "anlatici" ? anlaticiEki(ayar) : ""}`);
 export const ayarOzeti = (ayar) => ["yayin", "sure", "res"].map((k) => degerAdi(k, ayar[k])).join(" • ");
 
 /** Aynı ayarla üretilmiş videolar varsa süre ve maliyet; yoksa boş, uydurma tahmin gösterilmez. */
@@ -130,11 +132,11 @@ export async function secenekEkrani(o, alan, secili, komut, geri, ust = "", ek =
   );
 }
 
-/** Ayarın kendi ekranı; anlatıcınınkinde anlatanın cinsi ve klonlanan sesler de durur. */
+/** Ayarın kendi ekranı; anlatıcınınkinde anlatanın cinsi, müziğin düzeyi ve klonlanan sesler de durur. */
 function alanEkrani(o, ayar, alan, not = "") {
   const k = VIDEO_AYAR[alan].ust || alan;
-  const cins = Object.entries(VIDEO_AYAR.cins.degerler).map(([d, x]) => dugme(`${d === ayar.cins ? "✅ " : ""}${x.ad}`, `/video_ayar cins ${d}`));
-  const ek = k === "anlatici" ? [cins, [sesDugmesi(ayar), dugme("🗣 Okunuş Defteri", "/telaffuz")]] : [];
+  const satir = (alt) => Object.entries(VIDEO_AYAR[alt].degerler).map(([d, x]) => dugme(`${d === ayar[alt] ? "✅ " : ""}${x.ad}`, `/video_ayar ${alt} ${d}`));
+  const ek = k === "anlatici" ? [satir("cins"), satir("muzik"), [sesDugmesi(ayar), dugme("🗣 Okunuş Defteri", "/telaffuz")]] : [];
   return secenekEkrani(o, k, ayar[k], `/video_ayar ${k}`, dugme("⬅ Video Ayarları", "/video_ayar"), not, ek);
 }
 

@@ -274,16 +274,16 @@ test("yeniden yazma: tek bölümlü dizide kahraman değişebilir, ikinci bölü
 });
 
 const KLON = { acik: true, secili: "s1", sesler: [{ id: "s1", ad: "Benim", soz: "Merhaba, bu ses benim.", sn: 9, ts: 1 }] };
-const okuyan = (is) => [is.anlatici_cins, is.anlatici_kayit?.ses, is.imza];
+const okuyan = (is) => [is.anlatici_cins, is.anlatici_kayit?.ses, is.imza, is.muzik];
 
-test("yeniden yazılan senaryoda seçilen anlatıcı, klon ses ve imza durur", async () => {
-  const b = kur({ kv: { sesim: KLON, wiz_cins: "erkek", wiz_imza: "Reymantis" } });
+test("yeniden yazılan senaryoda seçilen anlatıcı, klon ses, imza ve müzik düzeyi durur", async () => {
+  const b = kur({ kv: { sesim: KLON, wiz_cins: "erkek", wiz_muzik: "kisik", wiz_imza: "Reymantis" } });
   await b.dokun("/uret küçük robot fenerini arar");
   const [is] = b.json("uret_kuyruk");
-  assert.deepEqual(okuyan(is), ["erkek", "s1", "Reymantis"]);
-  for (const a of ["sesim", "wiz_cins", "wiz_imza"]) b.store.delete(a); // genel ayar sonradan değişse de iş kendininkini taşır
+  assert.deepEqual(okuyan(is), ["erkek", "s1", "Reymantis", "kisik"]);
+  for (const a of ["sesim", "wiz_cins", "wiz_muzik", "wiz_imza"]) b.store.delete(a); // genel ayar sonradan değişse de iş kendininkini taşır
   await b.dokun(`/uret_yenile ${is.id}`);
-  assert.deepEqual(okuyan(b.json("uret_kuyruk")[0]), ["erkek", "s1", "Reymantis"]);
+  assert.deepEqual(okuyan(b.json("uret_kuyruk")[0]), ["erkek", "s1", "Reymantis", "kisik"]);
 });
 
 test("dizinin sesi ilk bölümünküdür: arada klon ses ya da cins değişse de sonraki bölümler onu taşır", async () => {
