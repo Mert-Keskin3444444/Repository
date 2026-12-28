@@ -1131,6 +1131,38 @@ def kucaktaki(bas: str, ozel: str, ikinci: str) -> str:
     return adi[:1].lower() + adi[1:] if kucak and not kapta else ""
 
 
+# "He lifts the lost boy up to the platform clock" çocuğu iki kez çizdirdi: biri yerde ayakta, öteki başsız havada (28 Aralık). "Lifts ... off the ground with
+# both arms" yerde bıraktı, "holds ... high in his arms, ... feet far off the ground" ve "sits on his shoulders" tek çocuk çizdirdi.
+_KALDIRIR = r"\b(?:lifts|hoists|picks|scoops|swings)"
+_KALKAN_YER = (r"(?:\s+(?:up|high))*(?:\s+(?:off|from)\s+(?:the\s+)?(?:ground|floor|snow|grass|sand|street|pavement|deck)|\s+(?:up\s+)?(?:in|into|with|in\s+between)\s+(?:both\s+(?:of\s+)?)?(?:his|her|both)\s+(?:strong\s+)?arms|"
+               r"\s+(?:in|into)\s+the\s+air)*(?:\s+(?:up|high|again))*")
+
+
+def kaldirdigi_yaz(bas: str, ozel: str, ikinci: str, yakin: bool = False) -> str:
+    """Kahramanın kaldırdığı kişi havada ve bir kez görünsün diye sahne cümlesinin yeni yazımı; kaldırma yoksa sahne aynen döner.
+    yakin: bel altı kadraj dışında, ayaklar yazılmaz."""
+    from otonom_denetci import _insan
+
+    if not ikinci or COGUL.match(bas) or _insan(bas) != 1 or _insan(ikinci) != 1:
+        return ozel
+    ad = "|".join(re.escape(x) for x in {*adlari(ikinci), *_ozel_ad(ikinci)})
+    kalip = re.compile(rf"{_KALDIRIR}(?P<once>\s+up)?\s+(?P<kim>(?:(?:the|his|her)\s+(?:(?!(?:and|from|of)\b)[\w-]+\s+){{0,3}}?)?(?:{ad})|him|her)\b(?!['’])(?P<yer>{_KALKAN_YER})"
+                       r"(?P<omuz>\s+(?:up\s+)?(?:onto|on|to)\s+(?:his|her)\s+(?:broad\s+|own\s+)?shoulders)?(?P<hedef>\s+(?:to|toward|towards)\s+(?:the|a|an|his|her)(?:\s+(?!(?:and|so|while|as|until|who|that)\b)[\w-]+){1,4})?"
+                       r"(?=\s*(?:[,.;]|$|(?:and|so|while|as|until)\b))", re.I)
+
+    def yaz(m: re.Match) -> str:
+        if not (m["once"] or m["yer"] or m["omuz"] or m["hedef"]):       # "lifts her": saçını, elini de kaldırıyor olabilir
+            return m[0]
+        kim = m["kim"]
+        ayak = {"him": "his", "her": "her"}.get(kim.lower(), f"{kim}'s")
+        if m["omuz"]:
+            return f"carries {kim} sitting high on {'her' if re.search(r'her', m['omuz'], re.I) else 'his'} shoulders"
+        hedef = f", next to {re.sub(r'^ *(?:to|towards?) +', '', m['hedef'], flags=re.I).strip()}" if m["hedef"] else ""
+        return f"holds {kim} high in both arms{'' if yakin else f', {ayak} feet far off the ground'}{hedef},"
+
+    return re.sub(r",(?=\s*[,.;]|$)", "", kalip.sub(yaz, ozel, count=1))
+
+
 def yalniz_ikinci(bas: str, ozel: str, ikinci: str) -> bool:
     """Yakın planda yalnız ikinci kişi mi görünüyor: "The younger brother looks upward from the darkness. ... Close-up of the face." Kahramanın tarifi
     ve görseli verilince aynı yakın plana iki yüz sığdırılır ya da kardeşe kahramanın montu giydirilir."""
@@ -1820,6 +1852,7 @@ def sahne_promptu(bas: str, ozel: str, son: str, kimlik: str = KIMLIK, ikinci: s
     giyinik = bas, ozel, ikinci         # el değiştiren şapka tariften düşünce "each only in his own clothes" yazılıyordu
     if no != AYRINTI:
         bas, ozel, ikinci = cikani_yaz(bas, ozel, ikinci)
+        ozel = kaldirdigi_yaz(bas, ozel, ikinci, "outside the frame" in olcek)
     yakin, insan = "outside the frame" in olcek, bool(_insan(bas))
     if no == YAKIN_YUZ:
         ozel = on_plansiz(ozel, nesne)

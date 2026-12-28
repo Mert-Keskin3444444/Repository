@@ -2058,6 +2058,21 @@ def test_gercek_beden_isiyle_anilan_ve_yavru(tarif, tur):
     assert (f"A real living {tur} photographed" in beden) if tur else not beden
 
 
+@pytest.mark.parametrize("olay, yeni", [
+    ("He lifts the lost boy up to the platform clock and the lost boy wipes the snow.", "He holds the lost boy high in both arms, the lost boy's feet far off the ground, next to the platform clock, and the lost boy wipes the snow."),
+    ("He scoops the boy up into his arms, and the coat swings.", "He holds the boy high in both arms, the boy's feet far off the ground, and the coat swings."),
+    ("He lifts him up, laughing.", "He holds him high in both arms, his feet far off the ground, laughing."),
+    ("He lifts the lost boy onto his shoulders and they laugh.", "He carries the lost boy sitting high on his shoulders and they laugh."),
+    *((x, x) for x in ("He lifts the boy's chin with one finger.", "He lifts the boy onto the horse.", "He lifts the lantern up to the boy.", "He lifts the lost boy.", "He picks up the pace and the boy follows."))])
+def test_kaldirilan_cocuk_bir_kez_cizilir(olay, yeni):
+    """"He lifts the lost boy up" çocuğu iki kez çizdirdi: biri yerde, öteki başsız havada."""
+    bas, cocuk = "A railway guard in his fifties, tall and lean, wearing a navy coat. A snowy station at dusk.", "the lost boy, a boy of seven with curly black hair."
+    assert k.kaldirdigi_yaz(bas, olay, cocuk) == yeni
+    if olay != yeni:
+        assert yeni in k.sahne_promptu(bas, f"{olay} Full-body shot, 35mm lens at eye level.", "", ikinci=cocuk) and "feet" not in k.kaldirdigi_yaz(bas, olay, cocuk, yakin=True)
+    assert k.kaldirdigi_yaz(bas, "He lifts the kitten up to his face.", "the kitten, a small grey kitten.") == "He lifts the kitten up to his face."
+
+
 def test_isiyle_anilan_hayvan_sahnede_isiyle_taninir():
     import otonom_kapak as kapak
 
