@@ -178,6 +178,18 @@ def test_adi_gecen_giysi_degismedikce_sorulur(olay, sorulan, atlanan):
     assert (not sorulan or sorulan in sorular) and (not atlanan or atlanan not in sorular)
 
 
+@pytest.mark.parametrize("olay, sorulmaz, sorulur", [
+    ("He takes off his navy coat and wraps it around the lost boy's shoulders.", ["grey sweater", "navy coat"], ["curly black hair", "red cap"]),
+    ("He puts his red cap on the lost boy's head and smiles.", ["curly black hair", "a red cap?"], ["the boy wearing a grey sweater", "the man wearing a navy coat"]),
+    ("He lifts the lost boy onto his shoulders.", [], ["grey sweater", "navy coat", "curly black hair", "red cap"])])
+def test_giydirilen_montun_altinda_kalan_sorulmaz(olay, sorulmaz, sorulur):
+    """Bekçi montunu çocuğa sarınca çocuğun kazağı montun altında kalır, "the man in the navy coat" da artık çocuğu anlatır."""
+    bas = f"A railway guard in his fifties with a short grey beard, wearing a long navy coat and a red cap. {DUNYA}."
+    cocuk = "the lost boy, a boy of seven with curly black hair, a thin grey sweater and brown trousers."
+    sorular = " ".join(s for t, s, _ in d.sahne_sorulari(bas, f"{olay} Full-body shot, 35mm lens.", cocuk) if t in ("gorunum", "ters"))
+    assert not [x for x in sorulmaz if x in sorular] and not [x for x in sorulur if x not in sorular]
+
+
 def test_tek_goz_sahnelerde_iki_goz_diye_sorulur():
     """Ana görselde tek olan göz sahnede ikilenince soran yoktu; yandan görünen doğru kareye "exactly one eye" 0,36 verdi."""
     bas = f"A small tin robot with one round blue glass eye and a red scarf. {DUNYA}."

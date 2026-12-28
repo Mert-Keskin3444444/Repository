@@ -482,7 +482,7 @@ def _ters_sorulari(bas: str, ozel: str, ikinci: str) -> list[tuple[str, str | in
     # yirmi sekiz karesine 0,96-1,00 verdi; "Is the seller wearing ..." kusurluya 0,32. Tersi önlüğü alan müfettişe 0,03-0,09, doğru otuz iki kareye en az 0,87
     ust, onun = (_ARTIKEL.sub("", _sade(x)) if (x := _gorunum(t).get("ust")) else "" for t in (_tarifi(bas), ikinci))
     s = []
-    if ust and onun and not {*ust.split()} & {*onun.split()}:
+    if ust and onun and not {*ust.split()} & {*onun.split()} and "ust" not in _giydirilen(_tarifi(bas), ozel) | _giydirilen(ikinci, ozel):
         s = [("ters", TERS.format(f"{kim} in the {kendi}", _artikelli(oteki)), False) for kim, kendi, oteki in ((biz, ust, onun), (o, onun, ust))
              if kim and not _degisir(oteki, "ust", ozel) and not re.search(rf"\b(?:wear\w*|in|inside|into|under|beneath|shar\w+)\s+(?:his|her|its|their|the)\s+(?:[\w'’-]+\s+){{0,3}}?{oteki.split()[-1]}\b", ozel, re.I)]
     if not biz or not o:
@@ -564,7 +564,16 @@ def _degisir(x: str, tur: str, ozel: str) -> bool:
     return any(re.search(kalip, yan, re.I) and (tur not in ("sac", "sakal") or _KIL_DEGISIR.search(yan)) for yan in re.split(r"[,;.]|\b(?:while|as|then)\b", ozel))
 
 
-def _gorunum_sorulari(tarif: str, kim: str, ozel: str = "", arkadan: bool = False, genis: bool = False) -> list[tuple[str, str | int, bool]]:
+_GIYDIRIR = re.compile(r"\b(?:wrap|drap|put|plac|lay|throw|slip|pull|tuck|set|button)\w*\s+(?:[\w'’-]+\s+){0,7}?(?:around|over|on|onto|about|across)\s+(?:the\s+|his\s+|her\s+|him\b|them\b)", re.I)
+
+
+def _giydirilen(oteki: str, ozel: str) -> set[str]:
+    """Öteki kişi montunu ya da şapkasını çıkarıp bu kişiye giydiriyorsa altında kalıp görünmeyecek olanlar: çocuğun kazağı montun, saçı şapkanın altında kalır."""
+    g = _gorunum(oteki) if oteki and _GIYDIRIR.search(ozel) else {}
+    return {altta for tur, altta in (("ust", "ust"), ("bas", "sac")) if tur in g and _degisir(g[tur], tur, ozel)}
+
+
+def _gorunum_sorulari(tarif: str, kim: str, ozel: str = "", arkadan: bool = False, genis: bool = False, altta: set[str] | frozenset = frozenset()) -> list[tuple[str, str | int, bool]]:
     """Kişinin saçı, sakalı, giysisi ve başlığı tarifteki gibi mi. Hayvanda ve robotta yalnız giydiği, şapkalıda saçı sorulmaz."""
     if k.COGUL.match(tarif) or _GORUNMEZ.search(ozel):
         return []
@@ -585,7 +594,7 @@ def _gorunum_sorulari(tarif: str, kim: str, ozel: str = "", arkadan: bool = Fals
             r"\b(?:hat|cap|beanie|beret|turban|helmet|hood(?:ed)?|headscarf|towel|wig)\b", ozel, re.I):
         g["sac"] = "a shaved head"
     return [("gorunum", KIL.format(kim, x) if tur in ("sac", "sakal") else GIYSILI.format(kim, _sade(x)), True) for tur, x in g.items()
-            if (insan or hayvan and tur in ("ust", "bas")) and not _degisir(x, tur, ozel)]
+            if (insan or hayvan and tur in ("ust", "bas")) and tur not in altta and not _degisir(x, tur, ozel)]
 
 
 # "In his late 20s" yazan dağcı ak sakallı ve kırk yaşında çizildi, bütün sahnelere öyle geçti (25 Aralık). On üç karede doğru yaşta 0,78-0,97,
@@ -806,8 +815,9 @@ def sahne_sorulari(bas: str, ozel: str, ikinci: str = "", nesne: str = "") -> li
     return (s + _iki_sorulari(bas, ozel) + ([] if uzakta or not ikinci else _ters_sorulari(bas, ozel, ikinci)) + _karisik_sorulari(bas, ikinci) + _ikiz_sorulari(bas, ozel, ikinci)
             + ([] if uzakta or not ikinci else _ikiz_sorulari(ikinci, ozel, bas)) + _tek_sorulari(bas) + _sizma_sorulari(bas, ozel, "" if uzakta else ikinci, False)
             + _gorunum_sorulari(_tarifi(bas), _anilan(bas, ikinci) or _tur(bas) or k._ad(bas) or "character", ozel, k._kadraj_no(ozel, bas) == 0,
-                                k._kadraj_no(ozel, bas) == len(k.KADRAJLAR) - 1)
-            + (_gorunum_sorulari(ikinci, _anilan(ikinci, bas) or _kim(ikinci), ozel, genis=k._kadraj_no(ozel, bas) == len(k.KADRAJLAR) - 1) if ikinci and not uzakta else []))
+                                k._kadraj_no(ozel, bas) == len(k.KADRAJLAR) - 1, _giydirilen(ikinci, ozel))
+            + (_gorunum_sorulari(ikinci, _anilan(ikinci, bas) or _kim(ikinci), ozel, genis=k._kadraj_no(ozel, bas) == len(k.KADRAJLAR) - 1, altta=_giydirilen(_tarifi(bas), ozel))
+               if ikinci and not uzakta else []))
 
 
 def _duran(cumle: str, ad: str) -> bool:
