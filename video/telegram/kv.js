@@ -44,6 +44,8 @@ const ORTAK = new Set([
   "fikirler",
   "yorum_taslak",
   "ceviri_sira",
+  "liste_sira",
+  "listeler",
 ]);
 
 /** Durable Object: 200 değer, 204 silinmiş, 404 hiç yazılmamış. */

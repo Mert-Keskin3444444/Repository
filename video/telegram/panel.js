@@ -20,6 +20,7 @@ import { otopilotZamanlayici, podSaati } from "./otopilot.js";
 import { yedekZamanlayici } from "./yedek.js";
 import { yorumZamanlayici } from "./yorum.js";
 import { ceviriSiraya, ceviriZamanlayici, cevrilmis } from "./ceviri.js";
+import { listeSiraya, listeZamanlayici } from "./oynatma.js";
 import { GROQ, modelDurumu } from "./model.js";
 import { bostaSn, sureAdi } from "./kapanma.js";
 
@@ -157,6 +158,9 @@ export const videoAdresi = async (o, videoId) => izlemeAdresi(videoId, (await ge
 /** Daemon'un ölçtüğü tür: 3 dakikayı aşan dikey film Short değildir. */
 export const bildirimTuru = (metin) => (/📱 Short/.test(metin) ? "short" : /🖥 Video/.test(metin) ? "video" : "");
 
+/** Video herkese açıldı: çevirisi ve oynatma listesi sıraya girer, zamanlayıcı yapar. */
+const yayinaGirdi = (o, videoId) => Promise.all([ceviriSiraya(o, videoId), listeSiraya(o, videoId)]).catch(() => {});
+
 /** Biten işi geçmişe yazar. Süre, maliyet ve adres daemon'un bildirim metnindedir (otonom_daemon._yayinla_ve_bitir). */
 export async function gecmiseYaz(o, is, body) {
   const gecmis = await gecmisOku(o);
@@ -188,7 +192,7 @@ export async function gecmiseYaz(o, is, body) {
     kayit.usd += asil.usd;
   }
   await yaz(o, "uretim_gecmis", [kayit, ...gecmis.filter((k) => k.id !== kayit.id && k !== asil)].slice(0, GECMIS_SINIRI));
-  if (kayit.durum === "yayinda") await ceviriSiraya(o, videoId);
+  if (kayit.durum === "yayinda") await yayinaGirdi(o, videoId);
 }
 
 export async function gecmisDurumu(o, videoId, durum) {
@@ -197,7 +201,7 @@ export async function gecmisDurumu(o, videoId, durum) {
   if (k && k.durum !== durum) {
     k.durum = durum;
     await yaz(o, "uretim_gecmis", g);
-    if (durum === "yayinda") await ceviriSiraya(o, videoId);
+    if (durum === "yayinda") await yayinaGirdi(o, videoId);
   }
   const plan = await oku(o, "yayin_plani", []);
   if (plan.some((p) => p.videoId === videoId)) await yaz(o, "yayin_plani", plan.filter((p) => p.videoId !== videoId));
@@ -600,7 +604,7 @@ async function videolarEkrani(o) {
     ...parcala(v.map((x, i) => dugme(`${i + 1}`, `/yt ${x.id}`)), 5),
     [dugme("💬 Yorumlar", "/yorumlar"), dugme("📊 İstatistik", "/istatistik")],
     [dugme("🔔 Onaylar", "/onaylar"), dugme("🚀 Yayın Modu", "/yayin_mod")],
-    [dugme("🌍 Dünyaya Aç: 8 Dile Çeviri", "/ceviri")],
+    [dugme("🌍 8 Dile Çeviri", "/ceviri"), dugme("📚 Oynatma Listeleri", "/listeler")],
     [dugme("🔄 Yenile", "/videolar"), ANA],
   ]);
 }
@@ -884,7 +888,7 @@ const yardimEkrani = (o) =>
       "",
       "<b>📺 YouTube</b>",
       "/videolar yönet • /onaylar yayın bekleyenler",
-      "/yorumlar izleyiciye hazır yanıtlar • /ceviri 8 dile çeviri • /yayin_mod",
+      "/yorumlar izleyiciye hazır yanıtlar • /ceviri 8 dile çeviri • /listeler oynatma listeleri • /yayin_mod",
       "/takvim biten videolar her gün seçtiğin saatte çıksın",
       "/hesaplar bağlı hesapların: TikTok, Instagram ve başka YouTube kanalı bağla",
       "",
@@ -1221,6 +1225,7 @@ export async function panelZamanlayici(o, bakiye, acikPod = null) {
   isler.push(() => yedekZamanlayici(o));
   isler.push(() => yorumZamanlayici(o));
   isler.push(() => ceviriZamanlayici(o));
+  isler.push(() => listeZamanlayici(o));
   if (d.komut !== SURUM) {
     isler.push(async () => {
       const r = await a.tgCall(env.TELEGRAM_BOT_TOKEN, "setMyCommands", { commands: KOMUTLAR.map(([command, description]) => ({ command, description })) });
