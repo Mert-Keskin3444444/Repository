@@ -429,7 +429,7 @@ def test_her_tonun_iki_anlaticisi_var_eski_is_degismez(tmp_path, monkeypatch):
             assert f.getframerate() == 48000 and f.getnchannels() == 1 and 5 < f.getnframes() / 48000 < 13, ad
             x = np.frombuffer(f.readframes(f.getnframes()), "<i2").astype(float)
         kare = np.abs(x[:len(x) // 480 * 480]).reshape(-1, 480).max(1)
-        assert (kare[20:-40] == 0).sum() >= 5 and not kare[-30:].any(), ad                 # araları tam sessiz: hışırtı okumaya da geçer, satırlar ayrılmaz
+        assert (kare[20:-10] == 0).sum() >= 5, ad                 # araları tam sessiz: hışırtı okumaya da geçer, satırlar ayrılmaz
     assert set(oa.ASIL_CINS) == set(oa.RUHLAR)
     monkeypatch.setattr(oa.os.path, "exists", lambda y: True)
     isler = []
@@ -457,7 +457,8 @@ def test_kendi_sesiyle_anlatim_bozuk_kayitta_hazir_anlaticiya_doner(tmp_path, mo
         assert (f.getframerate(), f.getnchannels()) == (48000, 1) and okunan == soz
     with wave.open(str(oa.ANLATICILAR / "masal.wav")) as f:
         assert abs(len(x) - f.getnframes()) / 48000 < 0.4                                   # baştaki ve sondaki boşluk gitti
-    assert abs(20 * np.log10(np.sqrt(np.mean(x ** 2))) + 22) < 0.6 and not x[-int(0.3 * 48000):].any()
+    assert abs(20 * np.log10(np.sqrt(np.mean(x ** 2))) + 22) < 0.6
+    assert not x[-int(0.02 * 48000):].any() and np.abs(x[-int(0.15 * 48000):]).max() > 0.005             # kayıt sözün hemen ardında biter
     t = np.arange(48000) / 48000
     soz_ = np.sin(2 * np.pi * 200 * t).astype(np.float32) * 0.3
     zemin = np.random.default_rng(1).normal(0, 0.002, 4 * 48000).astype(np.float32)

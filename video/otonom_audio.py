@@ -159,6 +159,11 @@ def anlatici_kaydi(ruh: str, cins: str = "") -> Path:
     return oteki if cins in CINSLER and cins != ASIL_CINS[ruh] and oteki.is_file() else ANLATICILAR / f"{ruh}.wav"
 
 
+# Kayıt sözden bu kadar sonra (sn) biter. Model kaydı sürdürür: sonunda 0,36 sn sessizlik kalınca duraklamayı yapılmış sayıp söze sıfırdan
+# giriyor, ilk hece yutuluyordu (21 okumanın 7'sinde). Sözün hemen ardında biten kayıtta nefes payını kendisi bırakıyor (42 okumanın 40'ında).
+SON_BOSLUK = 0.03
+
+
 def duraklari_sustur(x: np.ndarray) -> np.ndarray:
     """Anlatıcı kaydının cümle aralarındaki dip gürültüsünü ve soluğu siler. Model kaydın zeminini de sürdürür: aralarında hışırtı kalan
     kayıtla okunan hikâyede durak tam susmuyor, hikâye satırlarına ayrılamıyordu."""
@@ -176,8 +181,8 @@ def duraklari_sustur(x: np.ndarray) -> np.ndarray:
 
 
 def kendi_kaydi(kayit, klasor: str) -> tuple[str, str]:
-    """Kullanıcının kendi sesiyle okuduğu (dosya, söz), anlatıcı kayıtlarının biçiminde: 48 kHz tek kanal, uğultusuz, aynı düzeyde, sonunda
-    kısa bir sessizlikle (model hikâyeyi o sessizlikten sürdürür). Kullanılamayacak kayıtta ValueError."""
+    """Kullanıcının kendi sesiyle okuduğu (dosya, söz), anlatıcı kayıtlarının biçiminde: 48 kHz tek kanal, uğultusuz, aynı düzeyde, sonu
+    sözün hemen ardında (bkz. SON_BOSLUK). Kullanılamayacak kayıtta ValueError."""
     from ses_profilleri import parca_kirp
 
     dosya, soz = kayit
@@ -190,7 +195,7 @@ def kendi_kaydi(kayit, klasor: str) -> tuple[str, str]:
     if duzey < 1e-3 or not 7 <= len(soz) / (len(x) / SR) <= 24:             # sessiz, yarım kalmış ya da sözüne uymayan kayıt
         raise ValueError("kayıt okunamadı ya da okunan sözle uyuşmuyor")
     x = duraklari_sustur(x) * np.float32(10 ** (-22 / 20) / duzey)
-    x = np.concatenate([np.zeros(SR // 20, np.float32), x, np.zeros(int(0.35 * SR), np.float32)])
+    x = np.concatenate([np.zeros(SR // 20, np.float32), x, np.zeros(int(SON_BOSLUK * SR), np.float32)])
     yol = os.path.join(klasor, "kendi_sesi.wav")
     with wave.open(yol, "wb") as f:
         f.setparams((1, 2, SR, 0, "NONE", ""))
