@@ -1944,6 +1944,18 @@ def test_otuzlu_kirkli_yas_sayiyla_cizdirilir(metin, yeni):
     assert k.yas_sayisi(metin) == (yeni or metin) and k.yas_sayisi(k.yas_sayisi(metin)) == (yeni or metin)
 
 
+def test_insanin_metninde_post_ve_tuy_gecmez(tmp_path, monkeypatch):
+    """"Hair, fur or feathers" sözü sihirbazın portresinde başına tüy, yeninin ucuna kürk çizdirdi. Hayvan kahramanda söz durur."""
+    cizimler = _yan_cizim(monkeypatch)
+    k.kareleri_uret(YAN_SAHNELER, 16, 32, 42, 1, str(tmp_path), "cpu")
+    insan = [x[0] for x in cizimler]
+    assert not any("fur or feathers" in x for x in insan) and sum("clothes and hair" in x for x in insan) >= 4
+    cizimler.clear()
+    k.kareleri_uret([x.replace("A girl of seven, small and slim,", "A young red fox with a white chest") for x in YAN_SAHNELER[:2]], 16, 32, 42, 1, str(tmp_path), "cpu")
+    assert sum("clothes, hair, fur or feathers" in x[0] for x in cizimler) >= 2
+    assert k.postlu("The fox licks her clothes and hair.", False) == "The fox licks her clothes and hair."
+
+
 def test_yas_sayisi_yalniz_cizilen_metinde(tmp_path, monkeypatch):
     """Denetçi ve ölçek kahramanı kendi tarifinden okur: "in her thirties" onun insan olduğunu da söyler."""
     from otonom_denetci import ana_sorulari
@@ -1982,6 +1994,17 @@ def test_uzun_tarifli_arac_dunya_tarifinden_cikar():
     assert k.esyasiz_yer(k.yana_donuk_yer(KAMYONLU), "truck") == "A mail carrier in her thirties. A narrow mountain road, a wooden snow fence."
 
 
+@pytest.mark.parametrize("olay, yeni", [
+    ("She wipes the side mirror of the truck. Close-up shot of her face.", "She wipes the side mirror of the small red mail truck. Close-up shot of her face."),
+    ("The dog sits on the seat inside the red truck. Medium close-up.", "The dog sits on the seat inside the small red mail truck. Medium close-up."),
+    ("She pulls the truck's door and looks at the truck. Medium close-up.", "She pulls the small red mail truck's door and looks at the truck. Medium close-up."),
+    ("She sits in a truck. Medium close-up.", None), ("She laughs in the snow. Medium close-up.", None)])
+def test_dunyadan_cikan_aracin_rengini_olay_soyler(olay, yeni):
+    """Kamyon dünya tarifinden çıkınca rengi de gidiyordu: sahne yalnız "the truck" diyorsa başka renkte çizilebilirdi."""
+    assert k.esyali_olay(KAMYONLU.replace("a red mail truck", "a small red mail truck"), olay, "truck") == (yeni or olay)
+    assert k.esyali_olay(KAMYONLU, olay, "") == olay and k.esyali_olay("A cook. A road.", olay, "truck") == olay
+
+
 def test_aracin_icinde_baslayan_film_yana_donuk_baslar(tmp_path, monkeypatch):
     """İlk sahne yeri karşıdan tanıtır; kahraman aracın içindeyse karşıdaki araç yine ikinci kez görünürdü."""
     cizimler = _yan_cizim(monkeypatch)
@@ -1989,7 +2012,7 @@ def test_aracin_icinde_baslayan_film_yana_donuk_baslar(tmp_path, monkeypatch):
                 ("She sits behind the steering wheel inside the red mail truck. Medium close-up.", "She laughs in the snow. Wide full-body shot.")]
     assert k.kareleri_uret(sahneler, 16, 32, 42, 1, str(tmp_path), "cpu")["donuk"][0]
     ilk = next(x[0] for x in cizimler if "shows the place behind the action" in x[0])
-    assert "steering wheel inside the red mail truck" in ilk and "and a red mail truck" not in ilk
+    assert "steering wheel inside the red mail truck" in ilk and "a red mail truck" not in ilk
 
 
 def test_sonradan_giyilen_esya_ana_kareye_konmaz():
