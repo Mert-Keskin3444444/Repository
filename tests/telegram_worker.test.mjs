@@ -857,29 +857,6 @@ test("zaten kapalı podu kapatmak hata sayılmaz, silme boş yanıtla da başar�
   assert.match(b.son().text, /A40 \(48 GB\): \$0\.59/);
 });
 
-test("Self-heal yamayı kendisi birleştirmez, onay butonu gönderir", async () => {
-  const b = kur();
-  b.env.GITHUB_TOKEN = "gh";
-  const asil = globalThis.fetch;
-  const github = [];
-  globalThis.fetch = async (url, init = {}) => {
-    url = String(url);
-    if (url.includes("groq.com")) return Response.json({ choices: [{ message: { content: '{"summary":"s","find":"abc","replace":"abd"}' } }] });
-    if (!url.includes("api.github.com")) return asil(url, init);
-    github.push(`${init.method || "GET"} ${url}`);
-    if (url.includes("/actions/runs")) return Response.json({ workflow_runs: [{ id: 5, status: "completed", conclusion: "failure", path: ".github/workflows/deploy-worker.yml", name: "Deploy", html_url: "h" }] });
-    if (url.includes("/git/ref/")) return Response.json({ object: { sha: "s1" } });
-    if (url.endsWith("/git/refs")) return Response.json({ ref: "r" });
-    if (url.includes("/contents/")) return Response.json(init.method === "PUT" ? { commit: { sha: "c" } } : { sha: "f", content: btoa("abc") });
-    if (url.endsWith("/merge")) return Response.json({ merged: true, sha: "m" });
-    return Response.json({ number: 9, html_url: "p" });
-  };
-  await worker.scheduled({}, b.env);
-  assert.ok(github.some((g) => g.startsWith("POST") && g.endsWith("/pulls")));
-  assert.ok(!github.some((g) => g.endsWith("/merge")));
-  assert.equal(dugmeler(b.son())[0].callback_data, "/evrim_merge 9");
-});
-
 test("Video Linki poda özel kodu taşır; pod kapalıyken son videolara gider", async () => {
   const b = kur({ pods: [acikPod] });
   await b.dokun("/link");

@@ -78,9 +78,9 @@ const isaretli = (n) => (n > 0 ? `+${say(n)}` : say(n));
 const parcala = (d, n) => Array.from({ length: Math.ceil(d.length / n) }, (_, i) => d.slice(i * n, i * n + n));
 const topla = (d, f) => d.reduce((t, x) => t + (Number(f(x)) || 0), 0);
 const ist = (ts = Date.now()) => new Date(ts + 3 * 3600000); // Türkiye yıl boyu UTC+3; alanlar getUTC* ile okunur
-const gun = (ts) => ist(ts).toISOString().slice(0, 10);
+export const gun = (ts) => ist(ts).toISOString().slice(0, 10);
 const saatDk = (ts) => ist(ts).toISOString().slice(11, 16);
-const tarih = (ts) => `${gun(ts).slice(8)}.${gun(ts).slice(5, 7)} ${saatDk(ts)}`;
+export const tarih = (ts) => `${gun(ts).slice(8)}.${gun(ts).slice(5, 7)} ${saatDk(ts)}`;
 const cubuk = (oran, n = 10) => {
   const dolu = Math.round(Math.min(1, Math.max(0, oran)) * n);
   return "▰".repeat(dolu) + "▱".repeat(n - dolu);
@@ -873,7 +873,7 @@ const yardimEkrani = (o) =>
       "",
       "<b>🧠 Diğer</b>",
       "/ara &lt;soru&gt; internette ara • /unut sohbeti unut",
-      "/evrim &lt;istek&gt; botun kodunu geliştir • /arge • /repo",
+      "/gelistir &lt;istek&gt; bota yeni özellik iste • /onarim hata defteri • /arge • /repo",
       "📷 Fotoğraf at: analiz ve video promptu",
       "🎙 Ses kaydı at: söylediğini yaparım",
       "💬 Komut bilmen gerekmez: \"korku videosu ekle, 20 saniye olsun\", \"ikinci işi başa al\" gibi yaz, yaparım. Para harcatan, silen ve yayınlayan işte önce düğmeyle sorarım.",
