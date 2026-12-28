@@ -1342,6 +1342,21 @@ def test_yanaga_kirmizi_daire_boyanmaz(metin, beklenen):
     assert k.benzetmesiz(metin) == beklenen
 
 
+@pytest.mark.parametrize("metin, beklenen", [
+    ("A fish seller with a long hooked nose.", "A fish seller with an aquiline nose."), ("The judge has a hawk-like nose.", "The judge has an aquiline nose."),
+    ("His long, crooked, hooked nose casts a shadow.", "His aquiline nose casts a shadow."), ("A baker with a big bulbous nose.", "A baker with a broad nose."),
+    ("A monk with a long nose.", "A monk with a prominent nose."), ("A detective, a long straight nose, thin lips.", "A detective, a prominent straight nose, thin lips."),
+    ("A sailor with a red nose.", "A sailor with a healthy complexion."), ("Snow falls and she rubs her red nose.", "Snow falls and she rubs her nose."),
+    ("A woman with a big, red nose.", "A woman with a big nose."),
+    # doğal çizilen, insanın olmayan ve bilerek öyle istenen burun kalır
+    *[(m,) * 2 for m in ("An old sailor with a slightly hooked nose.", "A man with a broken nose.", "A boxer with a flat nose.", "A witch with a long hooked nose.",
+                         "A clown with a red nose.", "The boy lifts the snowman's red nose.", "A fox with a long nose sniffs his hand.", "A rocket with a red nose.")]])
+def test_burun_takma_burna_donmez(metin, beklenen):
+    """"A long hooked nose" ağza kadar inen takma bir burun, "a red nose" palyaço burnu çizdirdi (28 Aralık)."""
+    assert k.benzetmesiz(metin) == beklenen
+    assert k.benzetmesiz(metin, cizim=True) == metin
+
+
 def test_cizim_filminde_kirmizi_yanak_kalir():
     kisi, sahneler = "A baker with rosy cheeks.", ["He kneads the dough.", "He opens the oven."]
     film = lambda son: [f"{kisi} A small bakery. {s} {son}" for s in sahneler]
