@@ -2375,3 +2375,35 @@ def test_iki_kisilik_cumle_kazinmis_basi_soyler(tarif, basi):
 ])
 def test_yara_izi_taze_yarik_gibi_cizilmez(metin, yeni):
     assert k.yara_yaz(metin) == (yeni or metin) and k.yara_yaz(k.yara_yaz(metin)) == (yeni or metin)
+
+
+DALGIC = "A deep-sea diver in his forties with a grey-flecked beard, wearing a black wetsuit. A sunken wooden ship on a sandy seabed."
+
+
+@pytest.mark.parametrize("bas, olay, yuzer", [
+    (DALGIC, "The diver swims toward the ship and sweeps his lamp along the planks. Wide full-body shot.", "diver"),
+    ("A freediver in her twenties, wearing a blue wetsuit and long fins. A coral reef.", "She dives down along the reef wall. Wide full-body shot.", "freediver"),
+    (DALGIC, "He opens a rusted chest with both hands. Wide full-body shot.", ""), (DALGIC, "He swims up fast. Close-up of the face.", ""),
+    (DALGIC, "A grey shark swims behind him. Wide full-body shot.", ""), (DALGIC, "He swims over the wreck. High-angle wide full-body shot.", ""),
+    ("A swimmer in her twenties, wearing a red swimsuit. An indoor pool.", "She swims fast. Wide full-body shot.", ""),
+    ("A mermaid with a green tail. A coral reef.", "She swims toward the light. Wide full-body shot.", ""),
+    ("A red koi. A deep pond.", "The koi swims under the surface. Wide full-body shot.", ""),
+])
+def test_suyun_altinda_yuzen_insan_ayakta_durmaz(bas, olay, yuzer):
+    """Dalgıç ana görseldeki gibi dik durdu, paletinin biri kumda kaldı."""
+    m = k.sahne_promptu(bas, olay, "Film look.")
+    assert (f"The {yuzer} is swimming, seen from the side: the body lies level" in m) if yuzer else "is swimming, seen from the side" not in m
+
+
+@pytest.mark.parametrize("metin, yeni", [
+    ("A diver in his forties with a grey-flecked beard, wearing a black wetsuit. A seabed.", "A diver in his forties with dark brown hair, a grey-flecked beard, wearing a black wetsuit. A seabed."),
+    ("A man in his early forties with a lean build, a short salt-and-pepper beard and brown eyes. He wears a coat.",
+     "A man in his early forties with a lean build, dark brown hair, a short salt-and-pepper beard and brown eyes. He wears a coat."),
+    ("A girl. A yard. Second character: the smith, a man in his thirties with grey stubble, a leather apron.",
+     "A girl. A yard. Second character: the smith, a man in his thirties with dark brown hair, grey stubble, a leather apron."),
+    ("A man in his forties with a shaved head and a grey beard. A dock.", ""), ("A man in his late thirties, salt-and-pepper hair cropped short, grey beard. A dock.", ""),
+    ("An old man in his seventies with a short grey beard. A pier.", ""), ("A man in his forties with a black beard. A dock.", ""),
+    ("A man in his forties, tall. He has short black hair and a grizzled beard. A dock.", ""),
+])
+def test_kir_sakalli_kirklik_adam_altmislik_cizilmez(metin, yeni):
+    assert k.kir_sakalli_sac(metin) == (yeni or metin) and k.kir_sakalli_sac(k.kir_sakalli_sac(metin)) == (yeni or metin)

@@ -756,6 +756,25 @@ def tabela_resmi(metin: str) -> str:
     return _TAKSI.sub(lambda m: f'{m[0]} with a roof light that reads "TAXI"', metin, count=1)
 
 
+_KIR_SAKAL = re.compile(r"\b(?:an?\s+)?(?:(?:short|long|thick|full|trimmed|neat|rough|scruffy|bushy|close-cropped|light)(?:,\s+|\s+)){0,2}(?:grey|gray|greying|graying|silver|salt[- ]and[- ]pepper|grizzled)"
+                        r"(?:[- ](?:flecked|streaked|speckled|tinged))?\s+(?:beard|stubble|goatee)\b", re.I)
+_OTUZ_KIRK = re.compile(r"\bin (?:his|their) (?:\w+[- ])?(?:thirties|forties|[34]0s)\b|\b(?:early|mid|late)[- ][34]0s\b|\b[34]\d[- ]years?[- ]old\b|\baged? [34]\d\b", re.I)
+_SACI_YAZILI = re.compile(r"\b(?:\w*hair(?:ed|line)?|bald\w*|shav(?:ed|en) head|curls|locks|dreadlocks|braids?|ponytail|bun|mohawk|afro|crew cut|buzz cut)\b", re.I)
+
+
+def kir_sakalli_sac(metin: str) -> str:
+    """Saçının rengi yazmayan, kır sakallı otuzluk ya da kırklık adam: "in his early forties with a short salt-and-pepper beard" ak saçlı bir altmışlık çizdirdi,
+    "dark brown hair" yazılınca iki kahramanın dört karesinde de yaşı tuttu (28 Aralık). Yaşı sayıyla yazmak ayrıca bir şey katmadı."""
+    cumleler = _cumleler(metin)
+    kisiler = [cumleler[:3]] + [[c] for c in cumleler if c.startswith("Second character:")]
+    for kisi in kisiler:
+        kisi = [c for i, c in enumerate(kisi) if i == 0 or not c.startswith("Second character:")]
+        tarif = " ".join(kisi)
+        if _OTUZ_KIRK.search(tarif) and not _SACI_YAZILI.search(tarif) and (c := next((c for c in kisi if _KIR_SAKAL.search(c)), "")):
+            metin = metin.replace(c, _KIR_SAKAL.sub(lambda m: f"dark brown hair, {m[0]}", c, count=1), 1)
+    return metin
+
+
 _YARA = re.compile(r"\b(an?|one)\s+((?:(?:small|tiny|thin|long|short|single|deep|jagged|fine|slight|visible|noticeable|prominent|diagonal|vertical|curved|old)\s+){0,2})scar\b(?!\s*(?:,\s*)?(?:shaped|like|that|which|glow\w*|tissue))"
                    r"(?=[^.;,]*\b(?:face|cheeks?|cheekbone|chin|jaw(?:line)?|(?:eye)?brows?|eyes?|eyelid|forehead|temple|nose|lips?|mouth|ears?|neck|throat|hands?|arms?|forearm|wrist|shoulder|knuckles?)\b)", re.I)
 
@@ -985,8 +1004,19 @@ _UCUS = (r"(?:fl(?:y|ies|ying)|soar(?:s|ing)?|glid(?:es?|ing)|hover(?:s|ing)?|sw
          r"(?:rises?|rising|lifts?|climbs?|climbing|shoots?|bursts?|springs?|leaps?|launch(?:es)?|flutters?|fluttering)\s+(?:itself\s+)?(?:up\s+|high\s+|straight\s+)?"
          r"(?:into|through|in)\s+the\s+(?:[\w-]+\s+){0,2}(?:air|sky|wind|mist|clouds?|rain))\b")
 UCAN = " The {} is in full flight, both wings spread wide open."
+# "The diver swims toward the ship": dalgıç ana görseldeki gibi ayakta durdu, paletinin biri kumda kaldı. Bu cümleyle iki tohumda da gerçekten yüzdü (28 Aralık)
+YUZEN = "The {} is swimming, seen from the side: the body lies level in the open water, high above the bottom, both legs stretched out behind."
+_YUZUS = r"(?:swims?|is swimming|dives?|is diving|kicks (?:up|down|toward|towards|through)|glides?)\b"
 _AYAKTA = re.compile(r",?\s*\bstanding on (?:its |his |her )?(?:two |both )?(?:[\w-]+ ){0,2}(?:feet|legs|talons|claws)\b", re.I)
 _KAPALI_KANAT = re.compile(r"\bwings\s+(?:folded|tucked|closed|pressed)(?:\s+(?:\w+ly\s+)?(?:against|along|on|over|at|to)\s+(?:its|his|her)\s+(?:body|back|sides?))?", re.I)
+
+
+def yuzen_insan(bas: str, ozel: str) -> str:
+    """Suyun altındaki insan sahnenin ilk olayında yüzüyorsa adı, değilse "". Yüzeyde yüzen ve denizkızı sayılmaz."""
+    from otonom_denetci import _insan
+    if COGUL.match(bas) or _insan(bas) != 1 or not re.search(r"\b(?:underwater|undersea|seabed|sea ?floor|ocean floor|coral|reef|kelp|sunken|(?:beneath|below|under) the (?:surface|waves|water|sea|ocean))\b", f"{bas} {ozel}", re.I):
+        return ""
+    return _ad(bas) if _ozne_isi(bas, _YUZUS, next(iter(olaylar(ozel)), "")) else ""
 
 
 def ucan_kus(bas: str, ozel: str, ikinci: str = "") -> str:
@@ -2077,8 +2107,9 @@ def sahne_promptu(bas: str, ozel: str, son: str, kimlik: str = KIMLIK, ikinci: s
     if ucan == _ad(bas):
         beden, ortak = beden.replace(", both wings at its sides", ""), [_AYAKTA.sub("", _KAPALI_KANAT.sub("wings spread wide", y)) for y in ortak]
         ucan = "" if yakin else ucan
+    yuzen = yuzen_insan(bas, ozel) if not (yakin or gizli or kalabalik or yatan or alcak or yuksek_aci(bas, ozel, son)) and no != AYRINTI else ""
     boyu = _avuc_boyu(bas, ozel, nesne) if nesne and no != AYRINTI else ""
-    ek, kisa_ek = (" ".join(x for x in (y, kollar, UCAN.format(ucan).strip() if ucan else "") if x) for y in (ek_metni(IKINCI_KIMLIK, NESNE_KIMLIK + boyu), ek_metni(KISA_IKINCI, KISA_NESNE + boyu)))
+    ek, kisa_ek = (" ".join(x for x in (y, kollar, UCAN.format(ucan).strip() if ucan else "", YUZEN.format(yuzen) if yuzen else "") if x) for y in (ek_metni(IKINCI_KIMLIK, NESNE_KIMLIK + boyu), ek_metni(KISA_IKINCI, KISA_NESNE + boyu)))
     # Ana karede yazılmaz: orada beden zaten doğruydu, bu cümle yüzü maskeye çevirdi
     melez = "" if (yakin and not ikinci) or gizli or no == AYRINTI else melez_beden(bas, ikinci)
     # Yüzün yakın planında ölçeği referans görsel gösterir; başka bir yerin içinde (kibrit kutusundaki fırın) eşyalar onun boyundadır
@@ -2444,7 +2475,7 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
         return kare if bozulan else yakin
 
     os.makedirs(klasor, exist_ok=True)
-    sahneler = cinsini_yaz([yara_yaz(yalniz_biyik(tek_orgu(ic_hava(s)))) for s in sahneler])
+    sahneler = cinsini_yaz([kir_sakalli_sac(yara_yaz(yalniz_biyik(tek_orgu(ic_hava(s))))) for s in sahneler])
     kahraman_metni, bas, ozel, son, yerler = yerlere_ayir(sahneler)
     ozel = [tek_an(o) for o in ozel]
     ayrinti = [_kadraj_no(tek_olcek(o, bas), bas) == AYRINTI for o in ozel]
