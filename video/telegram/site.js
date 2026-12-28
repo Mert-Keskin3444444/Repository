@@ -9,9 +9,14 @@
 import { VIDEO_AYAR, acikAyarlar } from "./ayar.js";
 import { diziBaslat, dizileriOku, diziSurdur, diziYaniti, yasayanBolumler } from "./dizi.js";
 import { acikSecimler, kazanan, oySay, secimBaslat } from "./etkilesim.js";
+import { ISTEM as FIKIR_ISTEMI, fikirYaniti } from "./fikir.js";
 import { bolumler as filmBolumleri, yenisiVar } from "./film.js";
+import { KONU_ISTEMI, fotoYaniti } from "./foto.js";
+import { imzaYaniti } from "./gorunum.js";
+import { otopilotYaniti } from "./otopilot.js";
 import { TAKVIM_SAATLERI, takvimSaatleri } from "./takvim.js";
 import { gundemOku, trendFikirleri } from "./trend.js";
+import { yorumYaniti } from "./yorum.js";
 import { ALANLAR, asamaYazisi, ayarlar, basariliMi, birlesikHarf, duzenlemeYaniti, hataYazisi, hesap, kanalOku, kisa, nedeni, ortalama, sonVideolar, uretimOku, uretiyorMu, yuzde } from "./panel.js";
 
 export const SITE_ADRESI = "https://mert-engine-telegram.itiraf814-ed1.workers.dev/site/";
@@ -33,6 +38,24 @@ const IZINLI = [
   `/dizi_sil ${KIMLIK} evet`, `/secim_devam ${KIMLIK} [ab]`, `/film_sec ${KIMLIK} (7|14|30)`, "/film_kur (7|14|30)",
   "/(rapor_ayar|hatirlat) (9|12|18|21|kapat)", "/uyari (1|2|5|10|kapat)",
 ].map((k) => new RegExp(`^${k}$`));
+// Araçlar sayfasında aynen açılan bot ekranları (public/site/app.js ARACLAR) ve onların düğmeleri. Bu liste de kapalıdır: ekranda görünse bile
+// deseni burada olmayan komut çalışmaz. Dosya, anahtar ve hesap isteyen adımların düğmesi siteden Telegram'a götürür.
+const YORUM = "[\\w.-]{1,60}";
+const ARAC = [
+  "/otopilot", "/otopilot (ac|kapat|secenek|yaz|mola|hatada|haber)", "/otopilot mod (saat|araliksiz)", "/otopilot saat ([01]\\d|2[0-3]):[0-5]\\d", "/otopilot gun [1-7]",
+  "/otopilot (kota|gunluk|sinir|taban|sure) \\d{1,3}",
+  "/fikir", "/fikir (yaz|geri)", "/fikir oto (ac|kapat)", "/fikir s \\d{1,2}", "/fikir (ac|uret|bas|sil|bir) [a-z\\d]{6,12}",
+  "/gunler", "/gunler (ac|kapat)", "/gunler fikir [\\w-]{1,24}",
+  "/foto", `/foto (ac|ad|konu|sil|yap) ${KIMLIK}`, `/foto sil ${KIMLIK} evet`, `/foto yap ${KIMLIK} [a-z]{1,20}`,
+  "/sesim", "/sesim (ac|kapat)", "/imza", "/imza (yaz|yok|varsayilan)", "/takvim", "/takvim ac",
+  "/sosyal", "/sosyal (yenile|videolar|sonuc)", `/sosyal hesap ${KIMLIK}`, `/sosyal (ac|plan) ${KIMLIK} [01]`, `/sosyal dil ${KIMLIK} (en|tr)`, `/sosyal gun ${KIMLIK} [0-6]`,
+  `/sosyal saat ${KIMLIK} \\d{1,2}`,
+  "/ceviri", "/ceviri son", `/ceviri ${VIDEO}`, "/ceviri oto (ac|kapat)", "/listeler", "/listeler (ac|kapat)",
+  "/karne", "/karne (30|uygula|geri)", "/karne (haber|ogren) (ac|kapat)", "/kazanc", "/kazanc yenile", "/inceleme", "/inceleme (ogren|haber|sifirla)",
+  "/yorumlar", "/yorum", "/yorum haber (ac|kapat)", `/yorum (ac|baska|fikir|gec|yaz) ${YORUM}`, `/yorum gonder ${YORUM} [\\w-]{1,20}`, "/yorum hepsi [\\w-]{1,20}",
+].map((k) => new RegExp(`^${k}$`));
+const TELEGRAMDA = /^\/(?:youtube_bagla|foto ekle|sesim (?:kaydet|sil)|sosyal (?:bagla|anahtar|kaldir|video)(?: |$))/;
+const siteden = (metin) => [...IZINLI, ...ARAC].some((k) => k.test(metin));
 
 const yanit = (veri, status = 200) => Response.json(veri, { status, headers: { "Cache-Control": "no-store" } });
 const duz = (x) => String(x || "").replace(/<[^>]+>/g, "").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&").trim();
@@ -193,15 +216,19 @@ async function gundem(o) {
 }
 
 // ───────── Yazma ─────────
-/** Telegram'a gidecek mesajları toplayan ortam. Okuma çağrıları (getWebhookInfo) gerçekten yapılır. */
+/** Telegram'a gidecek mesajları toplayan ortam. Okuma çağrıları (getWebhookInfo) gerçekten yapılır. ekranlar: sohbette kalacak mesajlar, sırasıyla. */
 function yakalayan(o) {
-  const mesajlar = [];
+  const mesajlar = [], ekranlar = new Map();
+  let no = 1;
   const token = async (metod, veri) => {
     if (metod.startsWith("get")) return o.a.tgCall(o.env.TELEGRAM_BOT_TOKEN, metod, veri);
     if (veri?.text) mesajlar.push(duz(veri.text));
-    return { ok: true, result: { message_id: 1 } };
+    const kimlik = metod === "sendMessage" ? ++no : Number(veri?.message_id) || 1;
+    if (metod === "deleteMessage") ekranlar.delete(kimlik);
+    else if (veri?.text && /^(?:send|edit)Message/.test(metod)) ekranlar.set(kimlik, veri);
+    return { ok: true, result: { message_id: kimlik } };
   };
-  return { mesajlar, o: { ...o, env: { ...o.env, TELEGRAM_BOT_TOKEN: token }, messageId: 1 } };
+  return { mesajlar, ekranlar, o: { ...o, env: { ...o.env, TELEGRAM_BOT_TOKEN: token }, messageId: 1 } };
 }
 const sonuc = (mesajlar) => {
   const mesaj = mesajlar.at(-1) || "";
@@ -230,7 +257,7 @@ async function yazdir(o, is, hemen) {
 }
 /** Yazarın içinde çalışır; o.env.YAZIM_NOTU doludur. */
 export async function siteYaz(o, is) {
-  const r = await { yeni: yeniYaz, komut: komutYaz, duzenle: duzenleYaz }[is.uc](o, is);
+  const r = await { yeni: yeniYaz, komut: komutYaz, istem: istemYaz, duzenle: duzenleYaz }[is.uc](o, is);
   return { ...r, id: r.id || is.is, mesaj: adi(r.mesaj.split("\n")[0]) }; // komut bütün kartı döndürür
 }
 
@@ -243,11 +270,15 @@ const yazimlar = async (o) =>
 
 async function komut(o, metin) {
   if (!IZINLI.some((k) => k.test(metin))) return { ok: false, mesaj: "Bu işlem siteden yapılamaz." };
-  if (!o.a.SENARYO_YAZAN.test(metin)) return komutYaz(o, { metin });
-  const [ad, id] = metin.split(" ");
+  return o.a.SENARYO_YAZAN.test(metin) ? komutYazdir(o, metin) : komutYaz(o, { metin });
+}
+async function komutYazdir(o, metin) {
+  const [ad, ...ek] = metin.split(" ");
+  const id = ek.find((x) => x !== "yap" && x !== "uret");
   const yeniden = ad === "/uret_yenile";
   const is = yeniden && (await o.a.kuyrukOku(o.env)).find((k) => String(k.id) === id);
-  return yazdir(o, { uc: "komut", metin, anahtar: `is:${id}`, is: yeniden ? id : "", ad: yeniden ? is?.baslik || "Yeniden yazılan senaryo" : "Hikâyenin devamı" }, () => komutYaz(o, { metin }));
+  const adi = yeniden ? is?.baslik || "Yeniden yazılan senaryo" : { "/foto": "Kahramanının filmi", "/fikir": "Defterindeki fikir" }[ad] || "Hikâyenin devamı";
+  return yazdir(o, { uc: "komut", metin, anahtar: `is:${id}`, is: yeniden ? id : "", ad: adi }, () => komutYaz(o, { metin }));
 }
 
 async function komutYaz(o, { metin }) {
@@ -260,6 +291,62 @@ async function komutYaz(o, { metin }) {
   if (/^\/(film_sec|dizi_sil) /.test(metin) && /^(🎞|📺)/u.test(liste)) return { ok: true, mesaj: liste };
   // Hiç yanıt yoksa çift basma kilidi devrededir: aynı işlem Telegram'dan ya da başka sekmeden sürüyor.
   return y.mesajlar.length ? sonuc(y.mesajlar) : { ok: false, mesaj: "Bu işlem zaten sürüyor, birazdan sonucu görünür." };
+}
+
+// ───────── Araçlar ─────────
+const SIMGE = /^(?:\p{Extended_Pictographic}|[\u{1F3FB}-\u{1F3FF}\uFE0F\u200D⬅➡◀▶]|\s)+/u;
+function tusu({ text, callback_data, url, style }) {
+  const ad = text.replace(SIMGE, "") || text;
+  if (url) return /^https:\/\//.test(url) ? { ad, url } : null;
+  const komut = String(callback_data || "").replace(/^\+/, "");
+  if (TELEGRAMDA.test(`${komut} `)) return { ad, telegram: true };
+  return siteden(komut) ? { ad, komut, tur: style === "danger" ? "kirmizi" : style ? "ana" : /^(?:✅|🟢|🔘|☑)/u.test(text) ? "secili" : "" } : null;
+}
+/** Botun mesajı → sayfanın çizeceği ekran. Siteden çalışmayan düğme (ana ekran, geri) gönderilmez. istem: yazı bekleyen mesaj, yanıtla birlikte geri gelir. */
+function ekranYap({ text, parse_mode, reply_markup: r }) {
+  const html = parse_mode === "HTML" ? text : text.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+  const [bas, baslik, bilgi] = html.match(/^[^\p{L}<]*<b>([^<]+)<\/b>(?:\s*•\s*([^\n]+))?\s*\n\s*/u) || [""]; // "✈️ <b>OTOPİLOT</b>  •  🟢 açık"
+  return {
+    baslik: duz(baslik),
+    bilgi: duz(bilgi).replace(SIMGE, ""),
+    metin: html.slice(bas.length).replace(/bu mesaja yanıt olarak( gönder)?/gi, (_, g) => (g ? "aşağıdan gönder" : "aşağıya")),
+    tuslar: (r?.inline_keyboard || []).map((s) => s.map(tusu).filter(Boolean)).filter((s) => s.length),
+    ...(r?.force_reply ? { istem: duz(text), ornek: r.input_field_placeholder || "" } : {}),
+  };
+}
+const ekranYaniti = (y) =>
+  y.ekranlar.size ? { ok: true, ekranlar: [...y.ekranlar.values()].map(ekranYap) } : { ok: false, mesaj: "Bu işlem zaten sürüyor, birazdan sonucu görünür." };
+
+/** Botun ekranını siteye getirir: komut bir ekranı açar ya da düğmesine basar; istem ile yazi, yazı bekleyen mesajı yanıtlar. */
+async function ekran(o, { komut: metin, istem, yazi }) {
+  if (istem) return istemYaniti(o, String(istem), String(yazi || "").trim());
+  metin = String(metin || "").replace(/^\+/, "");
+  if (!siteden(metin)) return { ok: false, mesaj: "Bu işlem siteden yapılamaz." };
+  if (o.a.SENARYO_YAZAN.test(metin)) return komutYazdir(o, metin);
+  // Dört dilin altyazısı dakikalar sürer: Telegram'daki gibi yazar yapar, sonucu da oraya yazar.
+  if (o.a.CEVIRI_ISI.test(metin) && (await o.a.yazaraVer(o.env, metin, { message: { text: metin, from: { id: o.chatId }, chat: { id: o.chatId } } })))
+    return { ok: true, mesaj: "Çeviri başladı, birkaç dakika sürer. Sonucu Telegram'a yazarım." };
+  const y = yakalayan(o);
+  await o.a.dugmeCalistir(metin, y.o.env, o.chatId, 1);
+  return ekranYaniti(y);
+}
+async function istemYaniti(o, istem, yazi) {
+  if (!yazi) return { ok: false, mesaj: "Boş bırakılamaz." };
+  if (yazi.startsWith("/")) return { ok: false, mesaj: "Metin / işaretiyle başlayamaz." };
+  // Kahramana yazılan hikâye senaryo olur: dakikalar sürer, yazara gider.
+  if (istem.startsWith(KONU_ISTEMI)) return yazdir(o, { uc: "istem", istem, yazi, anahtar: `istem:${yazi}`, ad: "Kahramanının filmi" }, () => istemYaz(o, { istem, yazi }));
+  const y = yakalayan(o);
+  return (await yanitla(y.o, istem, yazi)) ? ekranYaniti(y) : { ok: false, mesaj: "Bu yazı siteden gönderilemez, Telegram'da yaz." };
+}
+async function yanitla(o, istem, yazi) {
+  const yeni = { ...o, messageId: null };
+  for (const f of [otopilotYaniti, imzaYaniti, fotoYaniti, yorumYaniti]) if (await f(yeni, istem, yazi)) return true;
+  return istem.startsWith(FIKIR_ISTEMI) && fikirYaniti(yeni, { text: istem, from: { is_bot: true } }, yazi);
+}
+async function istemYaz(o, { istem, yazi }) {
+  const y = yakalayan(o);
+  await yanitla(y.o, istem, yazi);
+  return y.mesajlar.length ? sonuc(y.mesajlar) : { ok: false, mesaj: "Senaryo yazılamadı, birazdan tekrar dene." };
 }
 
 async function duzenle(o, { alan, id, metin }) {
@@ -375,6 +462,8 @@ export async function siteIstegi(request, env, ortam) {
       }
       case "POST komut":
         return yanit(await komut(o, String(govde.komut || "")));
+      case "POST ekran":
+        return yanit(await ekran(o, govde));
       case "POST duzenle":
         return yanit(await (govde.alan === "dizi" ? diziAdi : duzenle)(o, govde));
       case "POST yeni":

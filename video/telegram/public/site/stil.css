@@ -265,6 +265,22 @@ details.tablo td,details.tablo th{padding:5px 26px 5px 0;text-align:left;font-we
 .ayar strong{display:block;font-weight:600;font-size:18px}
 .ayar p{color:var(--soluk);font-size:16px;line-height:1.4}
 .ayarlar h2{margin-bottom:18px}
+
+/* Araçlar: botun ekranları */
+.araclar{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:56px clamp(30px,5vw,80px);align-items:start}
+.araclar h2{margin-bottom:18px}
+.arac{display:block;width:100%;padding:18px 0;border:0;border-top:1px solid var(--cizgi);background:none;text-align:left;cursor:pointer}
+.arac strong{display:block;font:700 29px/1 Afis,sans-serif;margin-bottom:6px;transition:color .15s}
+.arac:hover strong,.arac.bekliyor strong{color:var(--ampul)}
+.arac span{color:var(--soluk);font-size:16px;line-height:1.4;display:block}
+.arac.bekliyor span{animation:nabiz 1s ease-in-out infinite alternate}
+@keyframes nabiz{to{opacity:.35}}
+.ekran{display:grid;gap:10px;min-width:0}
+.ekran .metin{white-space:pre-line;overflow-wrap:anywhere;margin-bottom:12px}
+.ekran .dugmeler .dugme{flex:1 1 auto}
+.ekran .alan .dugme{margin-right:10px}
+.ekran .secili{border-color:var(--ampul);color:var(--ampul)}
+.ekran b{color:var(--yazi);font-weight:600}
 .saglik{list-style:none;padding:0}
 .saglik li{display:flex;gap:11px;align-items:baseline;padding:9px 0;border-top:1px solid var(--cizgi);overflow-wrap:anywhere}
 .saglik .isaret{transform:translateY(-1px)}

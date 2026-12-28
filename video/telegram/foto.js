@@ -15,7 +15,7 @@ const EN_BUYUK = 2900000; // görsel model base64 hâliyle 4 MB kabul eder
 const KUCUK = 512; // önizlemenin çizeri (onizleme.js) iki yanı da bundan küçük referans ister
 const RESIM = /^image\/(?:jpeg|png|webp)$/;
 const ISTEM = "📸 KAHRAMANININ FOTOĞRAFI";
-const KONU_ISTEMI = "🎬 KAHRAMANIN NE YAPSIN";
+export const KONU_ISTEMI = "🎬 KAHRAMANIN NE YAPSIN";
 const AD_ISTEMI = "✏️ KAHRAMANIN ADI";
 const GERI = [dugme("📸 Kahramanlarım", "/foto"), ANA];
 

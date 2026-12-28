@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import { test } from "node:test";
+import { girisBaglantisi } from "../video/telegram/site.js";
 import { podAcan, runpodTaklit } from "./runpod_taklit.mjs";
 
 const { default: worker } = await import("../video/telegram/cloudflare_worker.js");
@@ -62,5 +63,16 @@ test("podu yalnız Mert'in dokunuşu açar", async () => {
   for (const komut of ["/uret_baslat", "/otofabrika ac 3", "/ac", "/ac eski1", "/olustur_pod NVIDIA A40"]) await b.dokun(komut, 999);
   assert.equal(b.acan(), 0);
   await b.dokun("/uret_baslat");
+  assert.ok(b.acan() >= 1);
+});
+
+test("site de Mert'in kapısından geçer: girişsiz istek ve Araçlar'ın okuma ekranları pod açmaz", async () => {
+  const b = kur({ uret_kuyruk: [is("a1")] });
+  const istek = async (uc, veri, oturum) => (await worker.fetch(new Request(`https://w/site/api/${uc}`, { method: "POST", headers: oturum ? { Authorization: `Bearer ${oturum}` } : {}, body: JSON.stringify(veri) }), b.env, {})).json();
+  for (const uc of ["komut", "ekran"]) for (const oturum of ["", `1999999999.${"a".repeat(64)}`]) assert.equal((await istek(uc, { komut: "/uret_baslat" }, oturum)).ok, false);
+  const { oturum } = await istek("giris", { kod: (await girisBaglantisi(b.env)).split("#giris=")[1] });
+  for (const komut of ["/otopilot", "/otopilot ac", "/takvim", "/karne", "/ac", "/ac eski1", "/olustur_pod NVIDIA A40"]) await istek("ekran", { komut }, oturum);
+  assert.equal(b.acan(), 0);
+  assert.ok((await istek("ekran", { komut: "/uret_baslat" }, oturum)).ok);
   assert.ok(b.acan() >= 1);
 });
