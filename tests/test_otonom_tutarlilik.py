@@ -2555,6 +2555,29 @@ _KAPALI = "with both wings folded at its sides"
     ("The boy kneels and the owl touches his shoulder.", f"The boy kneels and the owl stands beside him {_KAPALI}, its head lowered onto his shoulder."),
     ("He looks up when the owl taps the window.", f"He looks up when the owl leans forward {_KAPALI}, the tip of its beak touching the window."),
     ("The boy smiles and the owl drags the chain away.", f"The boy smiles and the owl steps backward {_KAPALI}, the chain held in its beak."),
+    # Kapıyı, zili çalan, işaret eden, ip atan, karı kazan, el sallayan baykuşun altısında da insan eli çıktı (28 Aralık, gerçek çizim)
+    ("The owl knocks on the old wooden door.", f"The owl leans forward {_KAPALI}, the tip of its beak touching the old wooden door."),
+    ("The owl rings the small brass bell on the wall.", f"The owl leans forward {_KAPALI}, the tip of its beak touching the small brass bell on the wall."),
+    ("The owl points at the open window in the tower and hoots.", f"The owl stands {_KAPALI}, its head and beak turned toward the open window in the tower, and hoots."),
+    ("The owl hops closer, pointing at the map.", f"The owl hops closer {_KAPALI}, its head and beak turned toward the map."),
+    ("The owl throws a rope to the boy.", f"The owl stands beside the boy {_KAPALI}, a rope held in its beak."),
+    ("The owl shows the boy an old map.", f"The owl stands beside the boy {_KAPALI}, an old map held in its beak."),
+    ("The owl digs a small key out of the snow.", f"The owl stands {_KAPALI}, a small key held in its beak."),
+    ("The owl waves goodbye to the boy.", "The owl stretches one wide wing out to the side, its long flight feathers spread."),
+    ("The owl raises one wing and waves goodbye.", "The owl raises one wing."),
+    ("The owl knocks three times on the door.", f"The owl leans forward {_KAPALI}, the tip of its beak touching the door."),
+    # "The owl keeps with both wings folded" kalıyordu
+    ("The owl keeps holding the key.", f"The owl stands {_KAPALI}, the key held in its beak."),
+    ("The owl begins to slowly pull the rope.", f"The owl steps backward {_KAPALI}, the rope held in its beak."),
+    # İş oğlanınsa oğlanda kalır: anahtar baykuşun gagasına geçiyordu
+    *((x, "") for x in ("The owl watches the boy holding a key.", "The owl stands beside the boy holding a lit lantern.", "The owl hears someone knocking on the door.", "The owl watches him pulling the rope.",
+                        "The owl waits behind the man opening the door.", "The owl sees the boy sitting on the wall holding a key.", "The owl follows the man pointing at the old map.", "The owl stands still, its head pointing at the tower.")),
+    ("The owl holds a key beside the boy holding a lantern.", f"The owl stands {_KAPALI}, a key held in its beak beside the boy holding a lantern."),
+    ("The owl offers the boy a silver ring.", f"The owl stands beside the boy {_KAPALI}, a silver ring held in its beak."),
+    ("The boy leaves and the owl waves back.", "The boy leaves and the owl stretches one wide wing out to the side, its long flight feathers spread."),
+    *((x, "") for x in ("The owl knocks over the glass.", "The owl knocks the glass off the table.", "The owl rings the alarm.", "The bell rings and the owl wakes.", "The owl points its beak at the door.",
+                        "The owl points with one wing toward the tower.", "The boy points at the owl.", "The owl throws the stone into the river.", "The owl shows him the hidden door.",
+                        "The owl digs a hole.", "The owl digs in the snow.", "The owl rides the waves.", "The boy waves at the owl.")),
     # "The owl opens the heavy wooden door": kapıya insan kolu uzandı; kitap ve kutu açarken çıkmadı (28 Aralık)
     ("The owl opens the heavy wooden door.", f"The owl leans its feathered shoulder against the heavy wooden door {_KAPALI}, the door standing half open."),
     ("The owl opens the door of the old tower for the boy.", f"The owl leans its feathered shoulder against the door of the old tower {_KAPALI}, the door standing half open for the boy."),
@@ -2714,7 +2737,9 @@ _TILKI, _KOPEK, _DORT = "A young red fox with thick orange fur. A snowy forest."
     *((x, "") for x in ("The fox opens the lid of a small wooden box.", "The fox lifts the lid of the box.", "The fox lifts its head.", "The fox raises one paw.", "The fox holds its breath.",
                         "The fox touches the cracked mirror.", "The fox takes a step forward.", "The fox catches the scent of smoke.", "The fox pulls a small sled up the hill.",
                         "The fox grips the branch.", "The fox holds the key in its teeth.", "The fox holds the bone between its paws.", "The fox drops the key into the river.",
-                        "The fox snatches the bread and runs into the forest.", "The fox bites the strap of the bag and pulls it out of the snow.")),
+                        "The fox snatches the bread and runs into the forest.", "The fox bites the strap of the bag and pulls it out of the snow.",
+                        "The fox digs the old key out of the snow.", "The fox watches the boy holding a key.", "The fox waits behind the man opening the door.")),
+    ("The fox starts pulling the rope.", "The fox leans back with all four paws on the ground, the rope held in its teeth."),
 ])
 def test_kopek_ve_tilki_esyayi_agziyla_tutar(olay, yeni):
     son = "Photorealistic film."
