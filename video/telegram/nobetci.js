@@ -1,0 +1,67 @@
+/**
+ * Nöbetçi: bot kendi bağlantılarını saatte bir dener. Biri koparsa Mert'e bir kez, ne yapacağını ve düğmesini yazar; düzelince de söyler.
+ * Pod açmaz, hiçbir şeyi kendisi değiştirmez. RunPod'a ulaşılamadığını zamanlayıcının kendisi (runpodErisimi) haber verir.
+ */
+import { ytOturum } from "./anahtar.js";
+import { ciz, dugme, e, ortalama, para } from "./panel.js";
+import { GROQ, modelDurumu } from "./model.js";
+
+const ARALIK_MS = 55 * 60000;
+const GUN_MS = 86400000;
+const YAKIN_GUN = 2;
+const PANEL = [dugme("🩺 Sistem", "+/sistem"), dugme("⚡ Panel", "+/panel")];
+const BAGLA = [dugme("🔑 YouTube'u Bağla", "+/youtube_bagla", "primary")];
+
+/** "acik", "kapali", "bitiyor" ya da ağ hatasında null: emin olunmayan durum haber verilmez, eskisi kalır. */
+async function youtubeDurumu(env) {
+  const { token, kapali, biter } = await ytOturum(env);
+  if (token) return { durum: biter && biter - Date.now() < YAKIN_GUN * GUN_MS ? "bitiyor" : "acik", biter };
+  return { durum: kapali ? "kapali" : null };
+}
+
+async function groqDurumu(env) {
+  const r = await fetch(`${GROQ}/models`, { signal: AbortSignal.timeout(7000), headers: { Authorization: `Bearer ${env.GROQ_API_KEY}` } }).catch(() => null);
+  if (r?.status === 401) return { durum: "kapali", kalkan: [] };
+  const liste = r?.ok ? (await r.json().catch(() => null))?.data || [] : [];
+  return { durum: liste.length ? "acik" : null, kalkan: liste.length ? await modelDurumu(env, liste) : [] };
+}
+
+const HABER = {
+  youtube: {
+    kapali: () => [["🔑 <b>YOUTUBE OTURUMU KAPANDI</b>", "Google, botun kanalına girişini kapattı. Bağlayana kadar videolar yüklenemez, yayın ve sayılar durur.", "", "Telefondan bir dakikada yeniden bağlarsın:"], [BAGLA, PANEL]],
+    bitiyor: (biter) => [["⏳ <b>YOUTUBE OTURUMU KAPANMAK ÜZERE</b>", `Google iznin süresi ${Math.max(1, Math.round((biter - Date.now()) / 3600000))} saat içinde doluyor. Şimdi yeniden bağlarsan yayın hiç durmaz:`], [BAGLA, PANEL]],
+    acik: () => [["✅ YouTube oturumu yeniden açık, yükleme ve yayın çalışıyor."], [PANEL]],
+  },
+  groq: {
+    kapali: () => [["🔑 <b>GROQ ANAHTARI GEÇERSİZ</b>", "Sohbet, sesli mesaj ve konu bulma durdu. Anahtarı ücretsiz yenilersin:"], [[dugme("🔑 Anahtarı Yenile", "+/anahtarlar groq", "primary")], PANEL]],
+    acik: () => [["✅ Groq anahtarı yeniden geçerli."], [PANEL]],
+  },
+};
+
+/** 15 dakikalık zamanlayıcı çağırır; işini saatte bir yapar. */
+export async function nobetTut(o) {
+  const { env } = o;
+  const eski = (await o.a.kvGet(env, "nobetci", null, "json")) || {};
+  if (Date.now() - (eski.ts || 0) < ARALIK_MS) return;
+  const [youtube, groq] = await Promise.all([youtubeDurumu(env), groqDurumu(env)]);
+  const adi = (x) => x.split("/").at(-1);
+  const model = groq.durum === "acik" ? groq.kalkan.map((x) => (x.yerine ? `${adi(x.model)} kaldırıldı, yerine ${adi(x.yerine)} yazıyor` : `${adi(x.model)} kaldırıldı, öteki modeller yazıyor`)).join("\n") : eski.model || "";
+  const yeni = { ts: Date.now(), youtube: youtube.durum || eski.youtube, groq: groq.durum || eski.groq, model };
+  // Önce kayıt: yazılamazsa aynı haber her 15 dakikada bir gelirdi.
+  await env.CHAT_MEMORY.put("nobetci", JSON.stringify(yeni));
+  for (const [ad, ek] of [["youtube", youtube.biter], ["groq"]]) {
+    if (yeni[ad] === eski[ad] || (yeni[ad] === "acik" && eski[ad] !== "kapali")) continue;
+    await ciz(o, ...HABER[ad][yeni[ad]](ek));
+  }
+  if (model && model !== eski.model) await ciz(o, ["🤖 <b>YAPAY ZEKÂ MODELİ DEĞİŞTİ</b>", e(model), "", "<i>Senin yapacağın bir şey yok, senaryolar yazılmayı sürdürüyor.</i>"], [PANEL]);
+}
+
+/** Pod açılmadan önce: üretilen video yüklenemeyecekse ya da para yarıda bitecekse nedeni, yoksa null. */
+export async function onKontrol(env, bakiye, kuyruk, gecmis) {
+  const [is] = kuyruk;
+  if (!is) return null;
+  const usd = ortalama(gecmis, is)?.usd;
+  if (bakiye !== null && usd && bakiye < usd) return `Bakiyen ${para(bakiye)}, sıradaki video yaklaşık ${para(usd)} tutuyor. Para yarıda biterse RunPod podu kapatır, harcanan boşa gider.`;
+  const { kapali } = await ytOturum(env);
+  return kapali ? "YouTube oturumu kapalı: video üretilir ama kanala yüklenemez. Önce Sistem ekranındaki Anahtarlar'dan YouTube'u bağla." : null;
+}
