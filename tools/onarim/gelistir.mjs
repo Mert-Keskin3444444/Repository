@@ -125,6 +125,17 @@ export async function ozellikDene(eskiKlasor, yeniKlasor, { adimlar, beklenen },
   return { once, sonra };
 }
 
+/** Seçilen özellik gerçekten istekte anlatılan mı? Ölçümde "her sabah 9'da yaz" isteği hatırlatıcının içine yazılıyordu. Adı geçiyorsa sorulmaz, yargıç susarsa seçime uyulur. */
+async function onuMu(sor, istek, { ad, kimlik, aciklama }) {
+  const kucuk = (x) => x.toLocaleLowerCase("tr");
+  if ([...kucuk(ad).matchAll(/\p{L}{4,}/gu)].some(([k]) => kucuk(istek).includes(k.slice(0, 5)))) return true;
+  const { metin } = await sor([
+    { role: "system", content: "A Telegram bot has a small feature. Its owner wrote a wish. Does the wish ask to change this very feature, or is it a separate new thing (its own list, message, report or counter)? Reply with one word: DEGISTIR if it changes this feature, AYRI if it is separate." },
+    { role: "user", content: `FEATURE: ${ad} (/${kimlik}): ${aciklama}\nWISH: ${istek}` },
+  ], { yargic: true });
+  return !/AYRI/i.test(metin || "");
+}
+
 /**
  * sor(mesajlar, ek) ve testler: is.mjs'teki gibi. parca: istek zaten büyük bir isteğin bölünmüş parçası.
  * Dönen: { durum, not, yeni, denemeler } ve varsa silinen: çıkan dosyalar, ekran: yeni özelliğin komutu, sonra: büyük isteğin sıradaki parçaları.
@@ -145,11 +156,13 @@ export async function istekYap({ dosyalar, istek, sor, testler, parca = false })
     return s.durum === "onarildi" ? { ...s, sonra: adimlar.slice(1) } : s;
   }
   const biri = (ad) => kendi.find((x) => secilen(ad)[0]?.includes(x.kimlik))?.kimlik;
-  const kalkan = biri("KALDIR"), eski = biri("DEGISTIR");
+  const kalkan = biri("KALDIR");
+  let eski = biri("DEGISTIR");
   if (kalkan) {
     const s = ozellikCikar(dosyalar, kalkan), kirmizi = await testler(s.yeni);
     return kirmizi ? { durum: "birakildi", not: "Özelliği çıkarınca denemeler geçmedi, yerinde bıraktım.", denemeler } : { durum: "onarildi", not: `${kendi.find((x) => x.kimlik === kalkan).ad} özelliğini kaldırdım.`, ...s, denemeler };
   }
+  if (eski && !(await onuMu(sor, istek, kendi.find((x) => x.kimlik === eski)))) eski = "";
   if (eski || (!secilen("OKU").length && /YENI|DEGISTIR/.test(secim.metin))) return ozellikYaz({ dosyalar, istek, eski, sor, testler });
   let kaynak = "";
   for (const [, dosya, ad] of secim.metin.matchAll(/OKU:\s*[`*]*([\w-]+\.js):(\w+)/g)) {

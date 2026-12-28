@@ -46,7 +46,7 @@ function telegram(metod, veri) {
   sizdi("mesajda", JSON.stringify(veri));
   if (!("text" in veri)) return { ok: true, result: { message_id: 900 } };
   soru = veri.reply_markup?.force_reply ? veri.text : "";
-  mesajlar.push({ metin: veri.text, tuslar: (veri.reply_markup?.inline_keyboard || []).flat().map((d) => ({ yazi: d.text, komut: d.callback_data || "" })), kusur });
+  mesajlar.push({ metin: veri.text, tuslar: (veri.reply_markup?.inline_keyboard || []).flat().map((d) => ({ yazi: d.text, komut: d.callback_data || "" })), kusur, ...(soru && { soru: (veri.reply_markup.input_field_placeholder || "").replace(/^Örn: |…$/g, "").trim() || "deneme" }) });
   // Telegram "undefined" yazan ekranı kabul eder: canlıda deftere girmez, yalnız taramada aranır.
   if (kusur.startsWith("metinde") && (kaset.tara || kaset.hata?.ad === "EkranKusuru")) {
     const h = Object.assign(new Error(kusur), { name: "EkranKusuru" });

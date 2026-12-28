@@ -97,12 +97,20 @@ export const cizilenMi = (stil) => /animat|anime|miniature/i.test(stil?.gorsel |
 /**
  * Rastgele'nin yapay zekâya sunduğu tarzlar. Hepsi birden yazılırsa model hep aynı üç dördünü seçiyor ve istek uzuyor: her seferinde
  * dokuz gerçekçi, beş çizilen tarz kurayla gelir, zamanla hepsinin sırası olur. konu: Mert'in kendi sözü; istediği görünüm kurada
- * çıkmayabilir, o zaman hepsi sunulur.
+ * çıkmayabilir, o zaman hepsi sunulur. agirlik: Mert'in sevdiği tarz kurada daha çok, bıraktığı daha az çıkar (tarzAgirligi).
  */
-export const tarzAdaylari = (uygun, tarzlar = TARZLAR, konu = "") => {
+export const tarzAdaylari = (uygun, tarzlar = TARZLAR, konu = "", agirlik = () => 1) => {
   const [gercek, cizilen] = konu ? [99, 99] : [9, 5];
-  const sira = karistir(Object.entries(tarzlar).filter(([k]) => k !== "fener" && uygun(k)));
+  const sira = karistir(Object.entries(tarzlar).filter(([k]) => k !== "fener" && uygun(k)), ([k]) => agirlik(k));
   return [...sira.filter(([, t]) => !cizilenMi(t)).slice(0, gercek), ...sira.filter(([, t]) => cizilenMi(t)).slice(0, cizilen)];
+};
+/**
+ * Rastgele zevk öğrenir: "Bunu Bırak" denen konunun tarzı seyrekleşir, üretilen videonunki sıklaşır. İkisi de sınırlıdır: hiçbir tarz
+ * dörtte birinden aza inmez, dört katından çoğa çıkmaz; bir kez bırakılan tarz kapanmaz, sevilen tarz ötekileri susturmaz.
+ */
+export const tarzAgirligi = (birakilan, uretilen) => (k) => {
+  const say = (liste) => liste.filter((x) => x === k).length;
+  return Math.min(4, Math.max(0.25, (1 + say(uretilen)) / (1 + say(birakilan))));
 };
 export const CIZGI_KONUSU =
   "Çizilen tarzda (animasyon, çizgi film, piksel, hamur, kâğıt gibi) dünya hayalî olabilir: kahraman yürüyen bir oyuncak, kardan adam, robot ya da giysili bir hayvan, yer bulut adası olabilir. " +
