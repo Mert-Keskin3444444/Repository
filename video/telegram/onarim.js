@@ -14,7 +14,7 @@ import { cfSor, groqSor } from "./model.js";
 
 /** Yalnız okuyan ekranlar. "/" ile başlayan düğme, ötekiler Mert'in yazdığı mesaj gibi işlenir. */
 export const DENENEN_EKRANLAR = ["/panel", "/kat_video", "/uret_sihirbaz", "/kuyruk", "/gecmis", "/onaylar", "/otofabrika", "/ayarlar", "/video_ayar", "/yardim", "/onarim", "/nerede", "/otopilot", "/sosyal",
-  "/hesaplar", "/karne", "/takvim", "/inceleme", "/fikir", "/gunler", "/kazanc", "/imza", "/sesim", "kuyruk"];
+  "/hesaplar", "/karne", "/takvim", "/inceleme", "/fikir", "/gunler", "/kazanc", "/imza", "/sesim", "/yorum", "kuyruk"];
 const ETIKETLER = new Set(["b", "i", "u", "s", "a", "code", "pre", "blockquote", "tg"]);
 
 /** Telegram'ın reddedeceği ya da içi bozuk mesajın kusuru, sağlamsa "". Mesajın kendisi yazılmaz: yayın günlüğü herkese açık. */
@@ -190,7 +190,7 @@ export const GELISTIR_ISTEMI = "🧬 Bota ne eklensin ya da botta ne değişsin?
 const DURUMLAR = { yeni: "⏳ sırada", deneniyor: "🔧 üzerinde çalışılıyor", onarildi: "✅ yayında", birakildi: "⚠️ yapamadım", yetmedi: "⚠️ onarım yetmedi", geri_alindi: "↩️ geri alındı" };
 const SINIRLAR = [
   "<b>Yapabildiğim:</b> bu botun kendi kodundaki hataları onarmak, istediğin küçük ekran özelliğini yazmak. Pod açılmaz, para harcanmaz.",
-  "<b>Dokunmadığım:</b> pod açma ve kapatma, para, anahtarlar, giriş ve yayın izinleri, testler, video üretim motoru. Yazdığım yeni özellik kuyruğu, videoları ve planı yalnız gösterir, değiştiremez.",
+  "<b>Dokunmadığım:</b> pod açma ve kapatma, para, anahtarlar, giriş ve yayın izinleri, YouTube'a yazılan her şey, testler, video üretim motoru. Yazdığım yeni özellik kuyruğu, videoları ve planı yalnız gösterir, değiştiremez.",
   "<b>Elimden gelmeyen:</b> YouTube, RunPod ya da yapay zekâ servisi çökerse onu düzeltemem. Büyük ya da belirsiz isteği yapamayabilirim. Ölçüldü: bilerek konan 10 hatanın 8'ini kendi başıma kapattım.",
   `<b>Güvenlik:</b> yazdığım kod önce burada değil ayrı yerde denenir; bütün testleri geçmezse yayına girmez. Yayında ekranlar bozulursa önceki sürüme dönülür. Günde en çok ${GUNLUK_IS} iş, iş başına ${IS_BASINA_DENEME} deneme.`,
 ];
