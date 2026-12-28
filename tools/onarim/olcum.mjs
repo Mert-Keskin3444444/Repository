@@ -1,5 +1,5 @@
 // Onarıcının başarı ölçümü: sağlam bota bilerek gerçek türden hatalar konur, onarıcı hatayı kendi başına kapatabiliyor mu bakılır.
-// Hiçbir şey yayınlanmaz. Kullanım: node tools/onarim/olcum.mjs [ad,ad]  (YZ_ADRESI: yerel model; yoksa canlı botun yapay zekâ ucu)
+// Hiçbir şey yayınlanmaz. Kullanım: node tools/onarim/olcum.mjs [ad,ad] ya da SECIM=ad,ad  (YZ_ADRESI: yerel model; yoksa canlı botun yapay zekâ ucu)
 import { fileURLToPath } from "node:url";
 import { izi } from "./istem.mjs";
 import { dosyalariOku, hataOnar, kopyada, oynat, testEt } from "./is.mjs";
@@ -35,10 +35,10 @@ export async function bozukBot([, dosya, saglam, bozuk, kaset], dosyalar) {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const secilen = process.argv[2]?.split(",");
+  const secilen = (process.argv[2] || process.env.SECIM || "").split(",").filter(Boolean);
   const saglam = dosyalariOku(`${DEPO}video/telegram`);
   const sonuc = [];
-  for (const h of HATALAR.filter(([ad, dosya]) => saglam[dosya] && (!secilen || secilen.includes(ad)))) {
+  for (const h of HATALAR.filter(([ad, dosya]) => saglam[dosya] && (!secilen.length || secilen.includes(ad)))) {
     const { dosyalar, kaset } = await bozukBot(h, saglam);
     if (!kaset.hata) {
       console.log(`${h[0]}: hata oluşmadı, ölçülmedi`);
@@ -49,7 +49,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     sonuc.push(s.durum);
     console.log(`${h[0]}: ${s.durum}, ${s.denemeler.length + (s.durum === "onarildi")} deneme, ${Math.round((Date.now() - bas) / 1000)} sn ${s.model || ""}`);
     if (s.durum === "ertele") console.log(`  ${s.not}`);
-    for (const d of s.denemeler) console.log(`  ✗ ${d.neden}`);
+    for (const d of s.denemeler) console.log(`  ✗ ${d.neden}\n${d.yama.slice(0, 900).replace(/^/gm, "    | ")}`); // örnek veridir, günlüğe yazılabilir
     if (process.env.AYRINTI) console.log(kaset.hata.mesaj, izi(kaset.hata.yigin)[0], s.yeni ? "" : s.denemeler.map((d) => d.yama).join("\n---\n"));
   }
   console.log(`Sonuç: ${sonuc.filter((s) => s === "onarildi").length}/${sonuc.length} hata kendi başına kapandı.`);
