@@ -52,17 +52,25 @@ export async function yaziYaniti(o, istem, metin) {
 /** Mesajdaki video dosyası. GIF de video/mp4 belgesi olarak gelir, o paylaşılacak video değildir. */
 export const videosu = (msg) => msg?.video || (!msg?.animation && String(msg?.document?.mime_type || "").startsWith("video/") ? msg.document : null);
 
+/** Botun gönderdiği videoyu Mert geri iletmişse yapay zekâ videosudur; paylaşım yazısı altındaki kopyalanır yazıdır. */
+const bottanMi = (msg) => Boolean(msg.forward_origin?.sender_user?.is_bot);
+const altYazi = ({ caption = "", caption_entities: bicim }) => {
+  const kod = bicim?.find((x) => x.type === "code");
+  return kod ? caption.slice(kod.offset, kod.offset + kod.length) : caption;
+};
+
 /** Bota atılan videoyu kopyaların arasına alır ve kartını açar. */
 export async function videoMesaji(o, msg) {
   const v = videosu(msg);
-  const olmadi = (neden) => ciz(o, ["⚠️ <b>VİDEO ALINAMADI</b>", neden], [[dugme("📲 Sosyal Medya", "/sosyal")]]);
+  const yapay = bottanMi(msg);
+  const olmadi = (neden) => ciz(o, ["⚠️ <b>VİDEO ALINAMADI</b>", neden, yapay ? "Botun ürettiği videoyu geri göndermen gerekmez: kopyası 30 gün bende durur, Videolar'dan paylaş." : null], [[yapay ? dugme("🎬 Videolar", "/sosyal videolar") : null, dugme("📲 Sosyal Medya", "/sosyal")].filter(Boolean)]);
   if (v.file_size > INDIRME_SINIRI) return olmadi(`Video ${Math.ceil(v.file_size / 1048576)} MB. Telegram botlara en çok 20 MB'lık dosya verir. Videoyu <b>dosya olarak değil, video olarak</b> gönderirsen Telegram küçültür; yine büyükse kısalt.`);
   const id = `m${msg.message_id}`;
   const yol = (await o.a.tgCall(o.env.TELEGRAM_BOT_TOKEN, "getFile", { file_id: v.file_id }))?.result?.file_path;
   const dosya = yol && (await fetch(`https://api.telegram.org/file/bot${o.env.TELEGRAM_BOT_TOKEN}/${yol}`, { signal: AbortSignal.timeout(25000) }).catch(() => null));
   if (!dosya?.ok) return olmadi("Telegram dosyayı vermedi. Videoyu bir daha gönder.");
-  const yazi = yaziCoz(String(msg.caption || ""));
-  const meta = { kendi: true, yapay: false, sha256: v.file_unique_id, ...yazi, baslik: [...yazi.baslik].slice(0, BASLIK_SINIRI).join(""), dikey: v.width ? v.height > v.width : true, en: v.width || 0, boy: v.height || 0, sure: v.duration || 0 };
+  const yazi = yaziCoz(altYazi(msg));
+  const meta = { kendi: true, yapay, gercekci: yapay, sha256: v.file_unique_id, ...yazi, baslik: [...yazi.baslik].slice(0, BASLIK_SINIRI).join(""), dikey: v.width ? v.height > v.width : true, en: v.width || 0, boy: v.height || 0, sure: v.duration || 0 };
   if (!(await kopyaAl(o, id, await dosya.arrayBuffer(), meta))) return olmadi("Botun video alanı dolu: sırada bekleyen videolar yer tutuyor. Onları paylaşınca ya da vazgeçince yeniden gönder.");
   await kartAc({ ...o, messageId: null }, id, "📥 Videon hazır. Düğmeye basmadan hiçbir yerde yayınlanmaz.");
   if (!meta.baslik) await yaziIste(o, id);

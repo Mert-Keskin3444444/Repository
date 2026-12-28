@@ -294,6 +294,7 @@ async function videoKarti(o, v, not) {
       ...(satirlar.length ? satirlar.map(({ h, i }) => `${e(hesapAdi(h))}\n     ${i ? DURUM_YAZISI[i.durum](i, olcum.isler[i.id]) : "⚪ paylaşılmadı"}`) : ["Yükleme alabilecek hesap yok. Önce bir hesap bağla."]),
       meta ? null : "\nVideonun kopyası artık botta yok (30 gün saklanır).",
       meta && !meta.baslik ? "\n✏️ Paylaşmadan önce başlığını ve açıklamasını yaz." : null,
+      meta?.kendi && !yapayMi(meta) ? "\n🤖 Yapay zekâ ile üretildiyse aşağıdan \"evet\" yap." : null,
       tekler.length ? "\nYalnız birinde paylaşmak için adına dokun." : null,
     ],
     [

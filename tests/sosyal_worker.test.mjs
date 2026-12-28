@@ -146,7 +146,7 @@ function kur({ kv = {}, kanallar = KANALLAR(), buffer = {}, youtube = {}, simdi 
     env, depo, kayit, durum, saat, yt,
     dokun: (data) => gonder({ callback_query: { id: "1", data, from: { id: 42 }, message: { message_id: 7, chat: { id: 42 } } } }),
     yaz: (text, istem) => gonder({ message: { message_id: 55, text, from: { id: 42 }, chat: { id: 42 }, ...(istem ? { reply_to_message: { text: istem } } : {}) } }),
-    video: (ek = {}, caption, tur = "video") => gonder({ message: { message_id: 55, from: { id: 42 }, chat: { id: 42 }, caption, ...(tur === "animation" ? { document: { file_id: "F", mime_type: "video/mp4" } } : {}), [tur]: { file_id: "F", file_unique_id: "U", file_size: 6, width: 720, height: 1280, duration: 20, ...ek } } }),
+    video: (ek = {}, caption, tur = "video", mesaj = {}) => gonder({ message: { message_id: 55, from: { id: 42 }, chat: { id: 42 }, caption, ...(tur === "animation" ? { document: { file_id: "F", mime_type: "video/mp4" } } : {}), [tur]: { file_id: "F", file_unique_id: "U", file_size: 6, width: 720, height: 1280, duration: 20, ...ek }, ...mesaj } }),
     zaman: () => worker.scheduled({}, env),
     birak: async (id = "is1", ek = {}) => {
       await pod(`/paylas/${id}`, "POST", JSON.stringify({ boyut: 6, parca: 1 }));
@@ -592,6 +592,22 @@ test("Mert'in attığı video yazısıyla kart olur, düğmeye basınca ana kana
   await a.zaman();
   assert.equal(a.isler().find((i) => i.h === "ana").durum, "yayinda");
   await a.dokun("/sosyal sonuc");
+});
+
+test("botun gönderdiği video geri iletilirse yapay zekâ beyanı açık gelir, yazısı altındaki kopyalanır yazıdır; başka videoda kart hatırlatır", async (t) => {
+  const a = await bagli(t);
+  await a.video({}, "Tatil");
+  assert.match(a.son().text, /Yapay zekâ ile üretildiyse aşağıdan "evet" yap/);
+  const yazi = "Fener 🌊\n\nIşık söndü.\n\n#deniz #yapayzeka", bas = "📥 Fener 🌊\nVideonun dosyası.\n\n";
+  const iletilen = { forward_origin: { type: "user", sender_user: { id: 1, is_bot: true } }, caption_entities: [{ type: "bold", offset: 3, length: 8 }, { type: "code", offset: bas.length, length: yazi.length }] };
+  await a.video({}, `${bas}${yazi}\n\nElle paylaşırken seçeneği aç.`, "video", iletilen);
+  assert.ok(!/üretildiyse/.test(a.son().text) && dugmeler(a.son()).some((d) => /Yapay Zekâ: evet/.test(d.text)));
+  await a.dokun("/sosyal paylas m55 h1");
+  const { girdi } = a.kayit.gonderiler[0];
+  assert.deepEqual([girdi.text, girdi.metadata.tiktok.isAiGenerated], ["Fener 🌊\n\nIşık söndü.\n\n#deniz #yapayzeka", true]);
+  await a.video({ file_size: 40 * 1024 * 1024 }, "", "video", iletilen);
+  assert.match(a.son().text, /kopyası 30 gün bende durur/);
+  assert.ok(veri(a.son()).includes("/sosyal videolar"));
 });
 
 test("yazısız video başlığı istenmeden paylaşılmaz; yazı ve yapay zekâ beyanı sonradan değişir", async (t) => {
