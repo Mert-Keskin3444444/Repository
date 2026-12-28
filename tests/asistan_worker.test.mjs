@@ -1028,3 +1028,42 @@ test("işi araç yerine yazı olarak gönderen modelin işi yapılır, kod Mert'
   assert.match(y.metinler(), /KARNE/i);
   assert.doesNotMatch(y.metinler(), /islemler/);
 });
+
+test("biten videonun yalnız sesi, altyazısı ya da müziği değişecekse görüntü yeniden çizilmez; sıraya koymak Mert'e kalır", async () => {
+  const kayit = { uretim_gecmis: [{ id: "g1", videoId: VID, durum: "yayinda", baslik: "V", dk: 20, usd: 0.2, ts: Date.now() }], "is_yedek:g1": is("g1", { anlatici_kayit: undefined }) };
+  const kv = { ...kayit, kurgu_sakli: [{ id: "g1", ts: Date.now(), cins: "erkek", ruh: "huzun" }] };
+  const yeniden = (ek) => ({ is: "yeniden_uret", id: VID, ...ek });
+  for (const [soz, v, secilen, ekran = /ÇİZMEDEN DÜZELT/] of [
+    ["son videonun altyazısı karaoke olsun", yeniden({ altyazi: "karaoke", metin: "altyazısı karaoke olsun" }), { altyazi: "karaoke" }],
+    ["son videoyu korku sesiyle okusun", yeniden({ ses: "korku" }), { ton: "korku" }],
+    ["son videoyu kadın sesiyle yap", yeniden({ metin: "kadın sesiyle" }), { ses: "kadin" }],
+    ["son videoyu kadın değil erkek okusun", yeniden({ deger: "erkek" }), { ses: "erkek" }],
+    ["son videonun sesini değiştir", yeniden({ metin: "sesini değiştir" }), null, /Aynı Sesle Baştan Okut/],
+    ["son videonun altyazısını değiştir", yeniden({ metin: "altyazıyı değiştir" }), null, /ALTYAZI STİLİ/],
+    ["son videonun müziğini kaldır", yeniden({}), { muzik: "yok" }],
+    ["son videonun müziğini biraz kıs, neon altyazı koy, kadın okusun", { is: "cizmeden_duzelt", id: VID, altyazi: "neon" }, { ses: "kadin", altyazi: "neon", muzik: "kisik" }],
+    ["son videoda ufak bir düzeltme yapacağım", { is: "cizmeden_duzelt", id: "g1" }, null],
+  ]) {
+    const b = kur({ kv, yanitlar: [yap(v), yap(v)] });
+    await b.yaz(soz);
+    assert.match(b.metinler() + JSON.stringify(b.kayit.tg), ekran, soz);
+    assert.deepEqual(b.json("cizmeden_taslak") ?? null, secilen && { id: "g1", ...secilen }, soz);
+    assert.equal(b.kuyruk().length, 0, soz);
+    assert.ok(b.zararsiz());
+    if (secilen?.ses) {
+      await b.yaz(soz);
+      assert.equal(b.json("cizmeden_taslak").ses, secilen.ses, "aynı söz ikinci kez seçimi kaldırmaz");
+    }
+  }
+  // Görüntü saklı değilse ya da hikâye de değişecekse eski yol sürer.
+  for (const [soz, v, alan] of [["son videonun altyazısı karaoke olsun", { altyazi: "karaoke" }, { altyazi: "karaoke" }], ["son videoyu kadın okusun", { deger: "kadin" }, { anlatici_cins: "kadin" }]]) {
+    const y = kur({ kv: kayit, yanitlar: [yap(yeniden(v))] });
+    await y.yaz(soz);
+    assert.equal(y.kuyruk().length, 1, soz);
+    for (const [a, x] of Object.entries(alan)) assert.equal(y.kuyruk()[0][a], x);
+  }
+  const h = kur({ kv, senaryo: paket(2), yanitlar: [yap(yeniden({ metin: "sonunda kedi eve dönsün", ses: "korku" }))] });
+  await h.yaz("son videonun hikâyesi değişsin, kedi eve dönsün, korku sesiyle okusun");
+  assert.equal(h.kuyruk().length, 1);
+  assert.ok(YAZIYLA_BASILAN.test("/cizmeden g1 ses kadin") && !YAZIYLA_BASILAN.test("/cizmeden g1 sirala"));
+});
