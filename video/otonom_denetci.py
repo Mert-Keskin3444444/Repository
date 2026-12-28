@@ -141,7 +141,7 @@ _RENKLI = re.compile(rf"(?:dark|light|bright|pale|deep|striped|checkered|plaid|t
 KIL, GIYSILI = "Does the {} have {}?", "Is the {} wearing {}?"
 KAYMA = ("Are the feet of the {} visible in this image?", "Is this image split into two or more separate pictures side by side?")
 ESIK = {"eylem": 0.45, "kisi": 0.60, "kol": 0.25, "goz": 0.50, "el": 0.5, "ayak": 0.5, "kayma": 0.50, "tur": 0.50, "tek": 0.60, "ikiz": 0.35, "sizma": 0.50, "nesne": 0.55, "cift": 0.20, "bos": 0.50, "ters": 0.50, "iki": 0.35,
-        "gorunum": 0.40, "yas": 0.60, "orta": 0.50}
+        "gorunum": 0.40, "yas": 0.60, "orta": 0.25}
 # Boşta duran ayakkabı ayak sayılır: "steps over a pair of old shoes", "muddy boots by the door". Giyilen ayakkabıda sayım yapılır.
 _AYAKKABI = r"(?:shoe|boot|sandal|slipper|sneaker|skate)s?"
 _BOS_AYAKKABI = re.compile(
@@ -515,8 +515,8 @@ def _gorunum_sorulari(tarif: str, kim: str, ozel: str = "", arkadan: bool = Fals
 
 
 # "In his late 20s" yazan dağcı ak sakallı ve kırk yaşında çizildi, bütün sahnelere öyle geçti (25 Aralık). On üç karede doğru yaşta 0,78-0,97,
-# yanlış yaşta 0,27-0,56. Otuzlu ve kırklı yaşlarda aradaki yaş ayırt edilemiyor ama elliyi geçmiş görünen ayrılıyor: 24 karede yaşında çizilene
-# 0,02-0,42, ellisinde görünene 0,78-0,95 (28 Aralık).
+# yanlış yaşta 0,27-0,56. Otuzlu ve kırklı yaşlarda aradaki yaş ayırt edilemiyor ama elliyi geçmiş görünen ayrılıyor: 31 karede yaşında görünene
+# 0,02-0,71, ellisini geçmiş görünene 0,78-0,95 (28 Aralık).
 YAS = "Does the person in this image look {} years old?"
 _ONLUK = {"twent": 20, "thirt": 30, "fort": 40, "fift": 50, "sixt": 60, "sevent": 70, "eight": 80, "ninet": 90}
 _YAZILI_YAS = re.compile(

@@ -783,7 +783,7 @@ def test_otuzlu_kirkli_kahraman_elliyi_gecmis_gorunmez(tarif, var):
     """Otuzlarındaki postacı ellisinde çizildi, denetçi sormadığından bütün sahnelere öyle geçti."""
     s = d._yas_sorulari(tarif)
     assert s == ([("orta", d.YAS.format("older than 50"), False)] if var else [])
-    assert not var or d.onarim_metni(tarif, s[0]) == "" and d.ESIK["orta"] == 0.5
+    assert not var or d.onarim_metni(tarif, s[0]) == "" and 1 - 0.78 < d.ESIK["orta"] < 1 - 0.71
 
 
 @pytest.mark.parametrize("olay, kalan", [
