@@ -351,6 +351,7 @@ const ANLATIMLI_KONU = {
   kaliplar: KALIPLAR,
   fikir: "belirli kahraman, belirli mekân, somut AMAÇ, görünür ENGEL veya zamana karşı yarış, sonunu merak ettiren dönüm noktası; koşma, tırmanma, kaçma, kurtarma gibi görünür olay",
   cekim: "yazısız ve sözsüz, yalnız hareketle anlatılabilirlik",
+  sorgu: "Amaç, engel ve dönüm noktası gözle görülüyor, bütün bedenle yapılan işlerle çekilebiliyor mu?",
   cekirdek: hamleCekirdegi,
 };
 const konuTarifi = (ayar) => (konusmali(ayar) ? KONUSMALI_KONU : ANLATIMLI_KONU);
@@ -720,7 +721,7 @@ const sahneYeri = (stil, ikinci) => Math.max(380, PROMPT_MAX_HARF - 12 - (stil.g
 const sahneBoyu = (stil, ikinci = false) => `${Math.round(sahneYeri(stil, ikinci) / 7.1)}-${Math.round(sahneYeri(stil, ikinci) / 6.1)} kelime`;
 // 5 sn'lik sahneye rahat sığan en uzun Türkçe cümle, boşluklarıyla (VoxCPM2 ile her ton okutulup ölçüldü). Uzunu son kareyi
 // dondurur ya da okumayı hızlandırır, çok kısası 2 sn sessizlik bırakır.
-const SES_HARF = { masal: 62, korku: 68, belgesel: 70, huzun: 72, eglence: 72, huzur: 76, macera: 80, sinematik: 80, konusma: 64 };
+const SES_HARF = { __proto__: null, masal: 62, korku: 68, belgesel: 70, huzun: 72, eglence: 72, huzur: 76, macera: 80, sinematik: 80, konusma: 64 };
 const SES_HARF_OTO = 72;
 // Videonun ilk 0,6 ve son 0,9 saniyesi sessizdir; o cümlelere bu kadar az harf sığar.
 const SES_UC_PAYI = 8;

@@ -2,7 +2,7 @@
 import { DOGA_ANLARI, HAMLELER, tarzTohumu, tohumKonu } from "../video/telegram/konu.js";
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
-import { test } from "node:test";
+import { afterEach, test } from "node:test";
 import { nesneTaklit } from "./nesne_taklit.mjs";
 import { degistiren, podAcan, runpodTaklit } from "./runpod_taklit.mjs";
 
@@ -39,6 +39,16 @@ const paket = (n) => ({
   sahneler: Array.from({ length: n }, (_, i) => sahne(i + 1)),
 });
 
+// Silinen bir alan isteğe "undefined" diye girip soruyu düşürüyordu (PR 572: editörün çekilebilirlik sorusu). Yapay zekâya giden her istek denetlenir.
+const bozukIstekler = [];
+const istekBak = (g) => {
+  const metin = (g?.messages || []).map((m) => (typeof m.content === "string" ? m.content : "")).join("\n");
+  const yer = metin.search(/undefined|\[object|NaN(?!\p{L})/u);
+  if (yer >= 0) bozukIstekler.push(metin.slice(Math.max(0, yer - 80), yer + 40));
+  return g;
+};
+afterEach(() => assert.deepEqual(bozukIstekler.splice(0), []));
+
 function kur({ webhook = {}, pods = [], kv = {}, groq, bakiye = 10, stopHata = false, runpodHata = {}, eskiYol = () => ({ errors: [{ message: "pod not found" }] }), tgEdit, ytAciklama = "D" } = {}) {
   const store = new Map(Object.entries({ nobetci: JSON.stringify({ ts: Date.now() }), ...kv })); // nöbetçinin denemesi: nobetci_worker.test.mjs
   const kayit = { tg: [], runpod: [], groq: [], yt: [] };
@@ -51,6 +61,8 @@ function kur({ webhook = {}, pods = [], kv = {}, groq, bakiye = 10, stopHata = f
       delete: async (k) => void store.delete(k),
     },
   };
+  let ai;
+  Object.defineProperty(env, "AI", { enumerable: true, configurable: true, get: () => ai, set: (x) => { ai = x && { ...x, run: (model, g, ...ek) => x.run(model, istekBak(g), ...ek) }; } });
   globalThis.fetch = async (url, init = {}) => {
     url = String(url);
     const govde = typeof init.body === "string" ? JSON.parse(init.body) : null;
@@ -64,7 +76,7 @@ function kur({ webhook = {}, pods = [], kv = {}, groq, bakiye = 10, stopHata = f
     }
     if (url.includes("runpod.io")) return runpodTaklit(url, init, kayit.runpod, { pods, bakiye, hata: { surdur: [409, "no gpu"], ...(stopHata ? { durdur: [404, "pod not found"] } : {}), ...runpodHata }, gql: eskiYol });
     if (url.includes("groq.com")) {
-      kayit.groq.push(govde);
+      kayit.groq.push(istekBak(govde));
       const c = groq?.(govde);
       return j({ choices: [{ message: { content: c === undefined ? "bozuk{" : JSON.stringify(c) } }] });
     }
