@@ -5,6 +5,7 @@ Görüntü yalnız bir kez kayıplı kodlanır (altyazı, filigran, ölçek, kar
 """
 from __future__ import annotations
 
+import functools
 import hashlib
 import itertools
 import json
@@ -629,14 +630,38 @@ def eski_videoyu_ayir(yol: str) -> None:
         arsiv_gonder.adi_degisti(yol, yeni)
 
 
+def _gorunum(prompt: str) -> str:
+    """Görünüm prompt'un son cümlesidir: "a pixelated screen" gösteren film piksel sanatı sayılmaz."""
+    return re.split(r"(?<=[.!?])\s+", prompt.strip())[-1]
+
+
 def piksel_birimi(prompt: str, w: int, h: int) -> int:
-    """Piksel sanatında tek karenin ekrandaki boyu, başka görünümde 0. Görünüm prompt'un son cümlesidir: "a pixelated screen" gösteren film değişmez."""
-    return {720: 4, 1080: 5, 2160: 10}.get(min(w, h), 0) if re.search(r"\bpixel", re.split(r"(?<=[.!?])\s+", prompt.strip())[-1], re.I) else 0
+    """Piksel sanatında tek karenin ekrandaki boyu, başka görünümde 0."""
+    return {720: 4, 1080: 5, 2160: 10}.get(min(w, h), 0) if re.search(r"\bpixel", _gorunum(prompt), re.I) else 0
 
 
-def son_kodla(goruntu: str, ses: str, ass: str, w: int, h: int, yer: oa.Yerlesim, out: str, calistir, piksel: int = 0) -> tuple[bool, str]:
-    """piksel: piksel_birimi. Video modeli ve büyütme piksellerin kenarını yumuşatır, kaydırır: görüntü gerçek ızgaraya oturtulur, yazı ızgaranın dışındadır."""
-    zincir = [f"scale={w // piksel}:{h // piksel}:flags=area,scale={w}:{h}:flags=neighbor" if piksel else f"scale={w}:{h}:flags=lanczos", "setsar=1"]
+# Eski el oyununun ekranı: parlaklık dört yeşil tona iner. Görüntü modeli tarifte istense de göğü mavi, yeleği siyah çiziyor.
+_YESIL = "format=gbrp,lutrgb=" + ":".join(
+    f"{kanal}='if(lt(val,56),{a},if(lt(val,112),{b},if(lt(val,176),{c},{d})))'" for kanal, a, b, c, d in (("r", 15, 48, 139, 190), ("g", 56, 98, 160, 205), ("b", 15, 48, 20, 60)))
+
+
+def gorunum_suzgeci(prompt: str, w: int, h: int) -> str:
+    """Görüntüyü w x h yapan ffmpeg süzgeci. Video modeli ve büyütme piksellerin kenarını yumuşatır, kaydırır: piksel sanatı gerçek ızgaraya oturtulur.
+    Siyah beyaz ve dört yeşil tonlu görünümde araya giren renk silinir."""
+    birim = piksel_birimi(prompt, w, h)
+    son = f"scale={w}:{h}:flags={'neighbor' if birim else 'lanczos'}"
+    adim = [f"scale={w // birim}:{h // birim}:flags=area"] if birim else []
+    if re.search(r"four shades of olive green", _gorunum(prompt), re.I):
+        adim += ["hue=s=0", _YESIL]
+        son += ":out_color_matrix=bt709:out_range=tv,format=yuv420p"
+    elif re.search(r"black and white", _gorunum(prompt), re.I):
+        adim.append("hue=s=0")
+    return ",".join([*adim, son])
+
+
+def son_kodla(goruntu: str, ses: str, ass: str, w: int, h: int, yer: oa.Yerlesim, out: str, calistir, suzgec: str = "") -> tuple[bool, str]:
+    """suzgec: gorunum_suzgeci; altyazıdan önce gelir, yazının rengi ve kenarı değişmez."""
+    zincir = [suzgec or f"scale={w}:{h}:flags=lanczos", "setsar=1"]
     karar = max(oa.SON_SONME, yer.kuyruk + 0.1)     # beklenen son kare donmuş görünmesin, kararmanın altında kalsın
     if yer.kuyruk > 0:
         zincir.append(f"tpad=stop_mode=clone:stop_duration={yer.kuyruk + .1:.3f}")
@@ -702,7 +727,7 @@ def kurgula(k: Kurgu, satirlar, metinler, yer: oa.Yerlesim, hizalar, out: str, c
     kelimeler = altyazi_kelimeleri(satirlar, metinler, yer, hizalar()) if hizalar else []
     altyazi_stili.yaz(kelimeler, w, h, k.imza, yer.sure, ass, k.stil, k.renk, dil)
     notlar.append(f"altyazı: {k.stil}")
-    ok, bilgi = son_kodla(k.goruntu, ses_wav, ass, w, h, yer, out, calistir, piksel_birimi(k.prompt, w, h))
+    ok, bilgi = son_kodla(k.goruntu, ses_wav, ass, w, h, yer, out, calistir, gorunum_suzgeci(k.prompt, w, h))
     if not ok:
         notlar.append(f"son kodlama başarısız: {bilgi}")
         return False
@@ -719,7 +744,8 @@ def kapakla(k: Kurgu, yazi: str, metinler, yer: oa.Yerlesim, out: str, notlar, d
         otonom_kapak.uret(k.goruntu, yazi, out + ".kapak.jpg", k.renk, rozet, olcum=k.birlesik,
                           sahneler=list(zip(anlar, anlar[1:], metinler)), disla=[(a * yer.uzatma, b * yer.uzatma) for a, b in k.ara_anlari],
                           yuzler=k.yuzler() if k.yuzler else (),
-                          cekimler=[(i * PARCA_SN * yer.uzatma, (i + 1) * PARCA_SN * yer.uzatma, p) for i, p in enumerate(cekim)], dil=dil)
+                          cekimler=[(i * PARCA_SN * yer.uzatma, (i + 1) * PARCA_SN * yer.uzatma, p) for i, p in enumerate(cekim)], dil=dil,
+                          suzgec=functools.partial(gorunum_suzgeci, k.prompt))
     except Exception as exc:
         notlar.append(f"UYARI: yazılı kapak üretilemedi: {type(exc).__name__}: {exc}"[:200])
 

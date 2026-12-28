@@ -194,12 +194,13 @@ def kapak_ass(yazi: str, kutu, w: int, h: int, renk: str, rozet: str = "", dil: 
 
 
 def uret(video: str, yazi: str, cikti: str, renk: str = "", rozet: str = "", olcum: str = "", sahneler=(), disla=(),
-         yuzler=(), cekimler=(), dil: str = "tr") -> bool:
+         yuzler=(), cekimler=(), dil: str = "tr", suzgec=None) -> bool:
     """Kapağı JPEG olarak yazar. olcum: aynı sürenin küçük boy kopyası; varsa kareler ondan puanlanır (4K çözmek yavaş).
     sahneler: [(başlangıç, bitiş, söz)]; yazının sözünü ettiği sahne varsa kare oradan seçilir.
     disla: [(başlangıç, bitiş)]; kahramanın görünmediği ara planlar kapak olmaz.
     yuzler: yuzleri_olc'ün aynı videodan bulduğu yüzler; cekimler: [(başlangıç, bitiş, cekim_puani)], insan yüzü bulunmayan videoda kullanılır.
-    Yüzün göründüğü kare hep öne geçer; ikisi de varsa yazının sahnesinden seçilir."""
+    Yüzün göründüğü kare hep öne geçer; ikisi de varsa yazının sahnesinden seçilir.
+    suzgec: (en, boy) -> ffmpeg süzgeci; kapak videonun son görünümünü taşır (otonom_uretim.gorunum_suzgeci)."""
     yazi = " ".join(re.sub(r"[^\w\s.,!?…:'’%&+\-–]", " ", yazi).split()).strip(" .,:-–")
     if not yazi:
         return False
@@ -233,7 +234,7 @@ def uret(video: str, yazi: str, cikti: str, renk: str = "", rozet: str = "", olc
         gecici = os.path.join(d, "k.jpg")
         # setpts: -ss sonrası kare yazının göründüğü 0-10 sn aralığında olsun
         subprocess.run(["ffmpeg", "-y", "-v", "error", "-ss", f"{sec / ORNEK_FPS:.3f}", "-i", video, "-frames:v", "1", "-vf",
-                        f"setpts=0,scale={w}:{h}:flags=lanczos,eq=contrast=1.06:saturation=1.22,unsharp=5:5:0.5,"
+                        f"setpts=0,{suzgec(w, h) if suzgec else f'scale={w}:{h}:flags=lanczos'},eq=contrast=1.06:saturation=1.22,unsharp=5:5:0.5,"
                         f"ass={ass}:fontsdir={KOK / 'fonts'}", "-q:v", "3", gecici], check=True, capture_output=True, timeout=120)
         veri = Path(gecici).read_bytes()
     Path(cikti).write_bytes(veri)

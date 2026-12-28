@@ -1048,12 +1048,32 @@ def test_piksel_sanati_son_videoda_gercek_izgaraya_oturur(tmp_path):
         return r.returncode, r.stderr
 
     sapma = {}
-    for ad, birim, sozler in (("duz", 0, []), ("piksel", 4, []), ("yazili", 4, [(0.0, 1.0, "deneme")])):
+    for ad, gorunum, sozler in (("duz", "Real film.", []), ("piksel", piksel, []), ("yazili", piksel, [(0.0, 1.0, "deneme")])):
         u.altyazi_stili.yaz(sozler, 720, 1280, "", 1.0, ass)
         son = str(tmp_path / f"{ad}.mp4")
-        tamam, cikti = u.son_kodla(kaynak, ses, ass, 720, 1280, yer, son, calistir, birim)
+        tamam, cikti = u.son_kodla(kaynak, ses, ass, 720, 1280, yer, son, calistir, u.gorunum_suzgeci(gorunum, 720, 1280))
         assert tamam, cikti
         ham = subprocess.run(["ffmpeg", "-v", "error", "-ss", "0.3", "-i", son, "-frames:v", "1", "-pix_fmt", "gray", "-f", "rawvideo", "-"], capture_output=True, check=True).stdout
         kare = np.frombuffer(ham, np.uint8).reshape(320, 4, 180, 4).astype(float)
         sapma[ad] = kare.std(axis=(1, 3)).mean()
     assert sapma["piksel"] < 1.5 and sapma["duz"] > 2 * sapma["piksel"] and sapma["yazili"] > sapma["piksel"], sapma
+
+
+@FFMPEG
+def test_tek_tonlu_gorunumde_son_videoda_renk_kalmaz(tmp_path):
+    """Renkli çizilmiş kare: siyah beyaz film gri çıkar, yeşil el oyunu dört ton olur; öteki görünümün rengi kalır."""
+    tarzlar = {k: re.search(rf"^  {k}: .*gorsel: \"([^\"]+)\"", (KOK / "video/telegram/tarz.js").read_text(encoding="utf-8"), re.M)[1] for k in ("noir", "retro", "gameboy", "pixar")}
+    kaynak = str(tmp_path / "k.mp4")
+    subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=468x832:r=30:d=0.2", "-pix_fmt", "yuv420p", "-colorspace", "bt709", "-crf", "4", kaynak], check=True)
+
+    def kare(ad):
+        suzgec = u.gorunum_suzgeci(f"A black and white cat. It runs. {tarzlar[ad]}.", 720, 1280)
+        ham = subprocess.run(["ffmpeg", "-v", "error", "-i", kaynak, "-frames:v", "1", "-vf", f"{suzgec},scale=in_color_matrix=bt709,format=rgb24", "-f", "rawvideo", "-"], capture_output=True, check=True).stdout
+        return np.frombuffer(ham, np.uint8).reshape(1280, 720, 3).astype(int)
+
+    renk = {ad: np.ptp(kare(ad), axis=2).mean() for ad in ("noir", "retro", "pixar")}
+    assert renk["noir"] < 3 and renk["retro"] < 3 and renk["pixar"] > 40, renk
+    yesil = kare("gameboy")[2::4, 2::4].reshape(-1, 3)
+    tonlar = np.array([(15, 56, 15), (48, 98, 48), (139, 160, 20), (190, 205, 60)])
+    uzak = np.abs(yesil[:, None] - tonlar).max(2)
+    assert np.percentile(uzak.min(1), 95) < 12 and len(set(uzak.argmin(1))) == 4, np.percentile(uzak.min(1), [50, 95, 99])
