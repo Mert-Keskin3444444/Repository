@@ -95,6 +95,7 @@ SIZMA = "Can you see the {} on the {}?"
 SIZMA_AYRINTI = "Can you see the {} in this image?"
 # Hayvan, yaratık ya da robot kahraman karede ikileniyor (küçük bir ejderha daha, ikinci kartal); insanı kişi sayısı sorusu tutar.
 # "Exactly one eagle" iki kartala 0,56 verdi, bu soru ikilenende 0,78-0,85, tek olanda 0,06-0,47 evet diyor
+# Kahramanın yanındaki hayvan da ikileniyor: kadının omzuna yaslanan köpeğin yanında ikinci bir köpek oturuyordu (0,88; tek olan on karede 0,01-0,25)
 IKIZ = "Can you see more than one {} in this image?"
 # Karede gerçekten ikinci bir hayvan olabilir: ailesi, sürüsü, yansıması, heykeli
 # Ana eşya, sahnenin eylemi onu anıyorsa karede ve kendi renginde olmalı; kaybolduğu, fırlatıldığı, saklandığı sahnede görünmeyebilir
@@ -673,7 +674,8 @@ def sahne_sorulari(bas: str, ozel: str, ikinci: str = "", nesne: str = "") -> li
         # anıyorsa görünmesi gerekir: "lies beside the amber acorn" karesinde palamut yoktu (0,01), eşyası görünen 16 kare 0,85-0,98 aldı.
         gorunur = not yakin or k._kadraj_no(ozel, bas) != k.YAKIN_YUZ and k._gecer(nesne, next(iter(k.olaylar(ozel)), ""))
         s += (esya if gorunur else []) + cift_sorulari(bas, ozel, nesne)
-    return (s + _iki_sorulari(bas, ozel) + ([] if uzakta or not ikinci else _ters_sorulari(bas, ozel, ikinci)) + _karisik_sorulari(bas, ikinci) + _ikiz_sorulari(bas, ozel, ikinci) + _tek_sorulari(bas) + _sizma_sorulari(bas, ozel, "" if uzakta else ikinci, False)
+    return (s + _iki_sorulari(bas, ozel) + ([] if uzakta or not ikinci else _ters_sorulari(bas, ozel, ikinci)) + _karisik_sorulari(bas, ikinci) + _ikiz_sorulari(bas, ozel, ikinci)
+            + ([] if uzakta or not ikinci else _ikiz_sorulari(ikinci, ozel, bas)) + _tek_sorulari(bas) + _sizma_sorulari(bas, ozel, "" if uzakta else ikinci, False)
             + _gorunum_sorulari(_tarifi(bas), _tur(bas) or k._ad(bas) or "character", ozel, k._kadraj_no(ozel, bas) == 0,
                                 k._kadraj_no(ozel, bas) == len(k.KADRAJLAR) - 1)
             + (_gorunum_sorulari(ikinci, _kim(ikinci), ozel, genis=k._kadraj_no(ozel, bas) == len(k.KADRAJLAR) - 1) if ikinci and not uzakta else []))

@@ -775,6 +775,17 @@ def test_yas_kahramanin_kendi_adindan_okunur(tarif, yas):
     assert (yas in s[0][1]) if yas else not s
 
 
+@pytest.mark.parametrize("ikinci, olay, soru", [
+    ("the stray dog, a large shaggy grey dog with one white paw.", "She hugs the stray dog. Waist-up medium shot.", "dog"),
+    ("the brown puppy, a small wet puppy.", "She carries the brown puppy up the steps. Wide full-body shot.", "puppy"),
+    ("the stray dog, a large shaggy grey dog.", "She hugs the stray dog while other dogs bark. Waist-up medium shot.", ""),
+    ("the shepherd boy, a thin boy in a brown vest.", "She waves at the shepherd boy. Wide full-body shot.", ""), ("", "She runs. Wide full-body shot.", "")])
+def test_yandaki_hayvan_ikilenince_sorulur(ikinci, olay, soru):
+    """Kadının omzuna yaslanan köpeğin yanında ikinci bir köpek oturuyordu, denetçi yalnız kahramanın ikizini soruyordu."""
+    ikizler = [s for t, s, _ in d.sahne_sorulari(f"A tall woman in a red coat. {DUNYA}.", olay, ikinci) if t == "ikiz"]
+    assert ikizler == ([d.IKIZ.format(soru)] if soru else [])
+
+
 @pytest.mark.parametrize("tarif, var", [
     ("A mountain postwoman in her thirties, sturdy, with green eyes.", True), ("A man in his 40s with a 25-year-old leather jacket.", True), ("A 35-year-old nurse in a white coat.", True),
     ("A man in his 30s, a photo of a young woman in his pocket.", True), ("A woman in her early 40s with short hair.", True), ("A man in his late thirties, weather-worn face.", False),
