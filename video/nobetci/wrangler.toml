@@ -7,7 +7,7 @@ preview_urls = false
 
 # Botun turları :00, :15, :30, :45'te; bakış onların arasına düşer.
 [triggers]
-crons = ["8,23,38,53 * * * *"]
+crons = ["2,7,12,17,22,27,32,37,42,47,52,57 * * * *"]
 
 [[services]]
 binding = "BOT"

@@ -33,6 +33,7 @@ import { gunlukOlcum, hedefKomutu } from "./hedef.js";
 import { gunHaberi, gunKomutu } from "./gunler.js";
 import { fikirDuruyor, fikirKomutu, fikirKullanildi, fikirOlmadi, fikirYaniti, siradakiFikir } from "./fikir.js";
 import { fotoDosyasi, fotoKomutu, fotoSakla, fotoYaniti, isFotosu, kahramanGeldi, kahramanTusu } from "./foto.js";
+import { tanitimKomutu, tanitimMi, tanitimPaketi, tanitimTusu, tanitimYaniti } from "./tanitim.js";
 import { otopilotKomutu, otopilotYaniti } from "./otopilot.js";
 import { incelemeDersi, incelemeGeldi, incelemeKomutu } from "./inceleme.js";
 import { haftalikYedek, yedekDosyasi, yedekKomutu } from "./yedek.js";
@@ -41,6 +42,7 @@ import { yorumHaberi, yorumKomutu, yorumYaniti } from "./yorum.js";
 import { ceviriKomutu, siradakiniCevir } from "./ceviri.js";
 import { baslikKomutu } from "./baslik.js";
 import { rehberKomutu } from "./rehber.js";
+import { vitrinKomutu, vitrinYaniti } from "./vitrin.js";
 import { devirKomutu, diskZamanlayici } from "./devir.js";
 import { listeKomutu, listeleriTamamla } from "./oynatma.js";
 import { cfSor, groqSor } from "./model.js";
@@ -199,7 +201,7 @@ async function isBitti(env, id) {
 }
 
 // Para harcatan, iş ekleyen veya YouTube'a yazan düğmeler: iş sürerken aynı düğmeye ikinci dokunuş yok sayılır (çift iş, çift pod, çift yorum olmasın).
-const TEK_SEFERLIK = /^\+?\/(?:yayinla|yorum gonder|yorum hepsi|ceviri|uret_sec|uret_rastgele|uret_tarz karisik|uret_yenile|yukle_tekrar|asistan_yap|trend|film_kur|secim|secim_yaz|secim_devam|devam|dizi_yeni|dizi_bolum|dizi_yaz|takvim diz|fikir uret|foto yap|basliklar yaz|gunler fikir)\b/;
+const TEK_SEFERLIK = /^\+?\/(?:yayinla|yorum gonder|yorum hepsi|ceviri|uret_sec|uret_rastgele|uret_tarz karisik|uret_yenile|yukle_tekrar|asistan_yap|trend|film_kur|secim|secim_yaz|secim_devam|devam|dizi_yeni|dizi_bolum|dizi_yaz|takvim diz|fikir uret|foto yap|tanitim yap|basliklar yaz|vitrin (?:oner|yaz|geri)|gunler fikir)\b/;
 const POD_ACAN = /^\+?\/(?:uret_baslat|ac|olustur_pod|otofabrika ac)\b/;
 const suren = new Set();
 async function tekSefer(env, anahtar, calis) {
@@ -2676,6 +2678,9 @@ async function uretimPaketi(env, konu, tarz, ayar, butce = AI_BUTCE_MS) {
   const iz = [];
   const sabirli = butce > SABIR_MS;
   const sor = (...x) => groqJson(env, ...x);
+  // Reklamda dönüş ve sürpriz son yoktur: ürün tanıtımını kendi yazarı yazar.
+  if (ayar.foto?.tanitim)
+    return tanitimPaketi({ sor, tekSatir, paketDogrula, sozKurali: (n) => sozSiniri(sabitTon(ayar), n), ton: sabitTon(ayar), gorsel: tarzBul(tarz)?.gorsel, PARCA_SN, modeller: sabirli ? [CF_120B, ...YAZAR_MODELLER] : YAZAR_MODELLER }, konu, ayar, butce);
   // Konuyu Mert yazdıysa (ayar.istek) önce onun yazısından iş emri çıkarılır: olaylar, son ve ayrıntılar onundur. Dizi ve etkileşimli bölümün
   // konusu kendi planından gelir.
   const bolum = DIZI_BOLUMU.test(konu) || SECIMLI.test(konu);
@@ -3033,7 +3038,7 @@ async function paketleVeKuyrugaEkle(env, chatId, messageId, konu, tarz, wizKey, 
       `${yayinAdi(is.yayin_turu)} • ${is.sure} sn • ${is.cozunurluk} • Ses: ${is.tts}`,
       `Yayın: ${{ auto: "🟢 otomatik, herkese açık", takvim: "🗓 takvimdeki ilk boş saatte herkese açılır", manuel: "⚪ gizli yüklenir, sen onaylayınca yayınlanır" }[mod]}`,
       "",
-      ...(kahraman ? [`📸 Kahraman: ${kahraman.ad}, ${kahraman.tanim}`] : []),
+      ...(kahraman ? [`${kahraman.bilgi ? "🛍 Ürün" : "📸 Kahraman"}: ${kahraman.ad}, ${kahraman.tanim}`] : []),
       `🎯 Konu: ${is.konu.slice(0, 300)}`,
       `🎨 Tarz: ${paket.stil.ad}${is.anlatici ? ` • Anlatıcı: ${ANLATICILAR[is.anlatici].split(";")[0]}` : ""}`,
       `📌 ${is.baslik}`,
@@ -3297,6 +3302,8 @@ async function runCommand(cmdText, env, chatId, messageId) {
   if (await telaffuzKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await sesimKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await fotoKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
+  if (await tanitimKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
+  if (await vitrinKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await yorumKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await ceviriKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await listeKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
@@ -4692,30 +4699,58 @@ async function webhookGecerli(env, request) {
   return (await kvGet(env, "webhook_koruma")) === "kapali";
 }
 
-// Cron: anahtarı mevcut webhook adresine kaydeder. Telegram'ın kendi mesajları reddedilmeye başlarsa
-// önce yeniden kaydeder, yine olmazsa korumayı kapatır ki bot kilitli kalmasın.
+async function webhookYaz(env, { url, max_connections, allowed_updates }, ek = {}) {
+  const r = await tgCall(env.TELEGRAM_BOT_TOKEN, "setWebhook", {
+    url,
+    secret_token: await webhookAnahtari(env),
+    ...(max_connections ? { max_connections } : {}),
+    ...(allowed_updates ? { allowed_updates } : {}),
+    ...ek,
+  });
+  return Boolean(r?.ok);
+}
+
+const TIKALI_TUR = 3; // çeyrek saatlik turla yarım saatten uzun
+/**
+ * Cron: Telegram'ın bota ulaştığı bağlantıyı korur. Bağlantı silinir ya da başka yere çevrilirse bot açık görünür ama Mert'i duymaz: adres
+ * saklanır ve geri yazılır. Botun açamadığı bir mesaj arkadakileri yarım saattir bekletiyorsa bekleyenler bırakılır. Anahtarı da burada
+ * kaydeder: Telegram'ın kendi mesajları reddedilmeye başlarsa önce yeniden kaydeder, yine olmazsa korumayı kapatır ki bot kilitli kalmasın.
+ */
 async function webhookKoru(env) {
   if (!env.CHAT_MEMORY) return;
   const info = (await tgCall(env.TELEGRAM_BOT_TOKEN, "getWebhookInfo", {}))?.result;
-  if (!info?.url) return;
+  if (!info) return;
+  const soyle = (text) => tgCall(env.TELEGRAM_BOT_TOKEN, "sendMessage", { chat_id: env.TELEGRAM_USER_ID, text });
+  const { url, max_connections, allowed_updates } = info;
+  const kayit = await env.CHAT_MEMORY.get("webhook_adres", { type: "json" });
+  if (url !== kayit?.url) {
+    if (kayit?.url) {
+      if (await webhookYaz(env, kayit)) await soyle("🔌 Telegram bağlantım kopmuştu, geri kurdum. Bu arada yazdıkların şimdi işleniyor.");
+      return;
+    }
+    if (!url) return;
+    await env.CHAT_MEMORY.put("webhook_adres", JSON.stringify({ url, max_connections, allowed_updates }));
+  }
+  const hataTaze = Date.now() / 1000 - Number(info.last_error_date || 0) < 16 * 60;
+  const reddediliyor = /401/.test(String(info.last_error_message || "")) && hataTaze;
+  const tikali = Number(await kvGet(env, "webhook_tikali", "0"));
+  if (info.pending_update_count > 0 && hataTaze && !reddediliyor) {
+    if (tikali + 1 < TIKALI_TUR) await env.CHAT_MEMORY.put("webhook_tikali", String(tikali + 1), { expirationTtl: 3600 });
+    else if (await webhookYaz(env, info, { drop_pending_updates: true })) {
+      await env.CHAT_MEMORY.delete("webhook_tikali");
+      await soyle("🧹 Açamadığım bir mesaj yüzünden yarım saattir yazdıklarını alamıyordum. Bekleyenleri bıraktım, şimdi duyuyorum. Son yarım saatte istediklerini yeniden yaz.");
+    }
+    return;
+  }
+  if (tikali) await env.CHAT_MEMORY.delete("webhook_tikali");
   const koruma = await kvGet(env, "webhook_koruma");
-  const reddediliyor = /401/.test(String(info.last_error_message || "")) && Date.now() / 1000 - Number(info.last_error_date || 0) < 16 * 60;
   if (koruma === "kapali" || (koruma === "on" && !reddediliyor)) return;
   if (koruma === "on" && (await kvGet(env, "webhook_onarim"))) {
     await env.CHAT_MEMORY.put("webhook_koruma", "kapali");
-    await tgCall(env.TELEGRAM_BOT_TOKEN, "sendMessage", {
-      chat_id: env.TELEGRAM_USER_ID,
-      text: "⚠️ Sahte mesaj koruması Telegram'la uyuşmadı, bot kilitlenmesin diye kapatıldı.",
-    });
+    await soyle("⚠️ Sahte mesaj koruması Telegram'la uyuşmadı, bot kilitlenmesin diye kapatıldı.");
     return;
   }
-  const r = await tgCall(env.TELEGRAM_BOT_TOKEN, "setWebhook", {
-    url: info.url,
-    secret_token: await webhookAnahtari(env),
-    ...(info.max_connections ? { max_connections: info.max_connections } : {}),
-    ...(info.allowed_updates ? { allowed_updates: info.allowed_updates } : {}),
-  });
-  if (!r?.ok) return;
+  if (!(await webhookYaz(env, info))) return;
   if (koruma === "on") await env.CHAT_MEMORY.put("webhook_onarim", "1", { expirationTtl: 3600 });
   await env.CHAT_MEMORY.put("webhook_koruma", "on");
 }
@@ -4792,6 +4827,8 @@ const guncellemeOku = (update) => {
 async function guncellemeIsle(hamEnv, update) {
   const env = kaydet(hamEnv, "mesaj", update);
   const { cb, msg, chatId, messageId, photos, voice, docImg, video, caption, text } = guncellemeOku(update);
+  // Senaryo yazan komut 30 saniyeye sığmaz: yazara gider, yazar yoksa burada çalışır.
+  const yazdir = async (komut) => (await yazaraVer(env, komut, { message: { text: komut, from: msg.from, chat: msg.chat } })) || runCommand(komut, env, chatId, null);
   // Bir isteme verilen yanıt, yazılı ya da sesli, komut veya sohbet değil o istemin cevabıdır.
   const yanitVeyaKomut = async (metin) => {
     const istem = msg?.reply_to_message?.text;
@@ -4810,6 +4847,10 @@ async function guncellemeIsle(hamEnv, update) {
     if (await fotoYaniti(panelOrtami(env, chatId), istem, metin)) return;
     if (await ozellikYaniti(panelOrtami(env, chatId), istem, metin)) return;
     if (await yanlisYaniti(panelOrtami(env, chatId), msg, metin, guncellemeIsle)) return;
+    if (await vitrinYaniti(panelOrtami(env, chatId), istem, metin)) return;
+    const tanitim = await tanitimYaniti(panelOrtami(env, chatId), istem, metin);
+    if (tanitim === true) return;
+    if (tanitim) return yazdir(tanitim);
     const yanitKomutu = !metin.startsWith("/") && { [KONU_ISTEMI]: "/uret", [GELISTIR_ISTEMI]: "/gelistir" }[String(istem || "").split("\n")[0]];
     const komut = yanitKomutu ? `${yanitKomutu} ${metin}` : metin;
     // Düz yazıyla ya da sesle istenen "rastgele video" da yazara gider.
@@ -4823,13 +4864,13 @@ async function guncellemeIsle(hamEnv, update) {
     } else if ((Array.isArray(photos) && photos.length > 0) || docImg) {
       const bestId = docImg ? docImg.file_id : photos[photos.length - 1].file_id;
       const foto = await fotoSakla(panelOrtami(env, chatId), msg, KONU_ISTEMI);
-      if (foto.film) {
-        const komut = foto.id ? `/foto yap ${foto.id}` : "/foto dosya";
-        if (!(await yazaraVer(env, komut, { message: { text: komut, from: msg.from, chat: msg.chat } }))) await runCommand(komut, env, chatId, null);
+      const tanitim = tanitimMi(msg);
+      if (tanitim || foto.film) {
+        await yazdir(foto.id ? `/${tanitim ? "tanitim" : "foto"} yap ${foto.id}` : "/foto dosya");
         return;
       }
       const reply = await analyzeTelegramPhoto(env, bestId, caption, chatId);
-      await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, null, reply, foto.id && { inline_keyboard: [[kahramanTusu(foto.id)]] });
+      await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, null, reply, foto.id && { inline_keyboard: [[kahramanTusu(foto.id)], [tanitimTusu(foto.id)]] });
     } else if (!cb && (await sesimYaniti(panelOrtami(env, chatId), msg, (id) => transcribeTelegramVoice(env, id)))) {
       return;
     } else if (voice?.file_id) {
@@ -4861,9 +4902,9 @@ async function guncellemeIsle(hamEnv, update) {
 // Worker, Telegram'a yanıt verdikten sonra en çok 30 saniye yaşar. Senaryo o süreye sığmak zorunda kalınca 120b'nin dakikalık hakkı doluyor,
 // metni en zayıf model yazıyordu ("rüzgâr zamanı çalan bir sır saklıyor", 3fx2t8g5). Yazarın alarmı 15 dakika çalışabilir: aynı senaryo
 // hazırlıktaki gibi iki kez yazılır, sağlamı seçilir, son okumadan geçer.
-const SENARYO_YAZAN = /^\/(?:uret|uret_sec|uret_rastgele|uret_yenile|asistan_yap|konusma|secim|secim_yaz|secim_devam|devam|dizi_yeni|dizi_bolum|dizi_yaz|onizle|fikir uret|foto yap)(?=[@\s]|$)/i;
+const SENARYO_YAZAN = /^\/(?:uret|uret_sec|uret_rastgele|uret_yenile|asistan_yap|konusma|secim|secim_yaz|secim_devam|devam|dizi_yeni|dizi_bolum|dizi_yaz|onizle|fikir uret|foto yap|tanitim yap)(?=[@\s]|$)/i;
 // Aynı işi yazdıran düğme birden çok mesajda durur (kart, bildirim, liste): hepsinin yazarı tektir, aynı bölüm iki kez yazılmasın.
-const TEK_YAZAR = /^\/(?:uret_yenile|devam|secim_devam|dizi_bolum|onizle|fikir uret|foto yap) \S+/;
+const TEK_YAZAR = /^\/(?:uret_yenile|devam|secim_devam|dizi_bolum|onizle|fikir uret|foto yap|tanitim yap) \S+/;
 // Dolu geçmişin yedeği 13-19 ms işlemci ister, geri yükleme bunu iki kez yapar; botun hakkı 10 ms, yazarınki 30 saniye.
 const YEDEK_ISI = /^\/yedek (?:al|dosya|geri)\b/;
 // Dört dilin altyazısını yazıp yüklemek 30 saniyeyi aşar.

@@ -7,6 +7,12 @@ export HF_HOME="${HF_HOME:-/workspace/hf}"
 BURASI="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SURUM="v1 $(cksum < "${BASH_SOURCE[0]}")"
 
+# Yüz kıyası (otonom_kimlik.py) OpenCV ister. Kare ortamı baştan kurulmadan eklenir; eklenemezse kareler yüz portresi olmadan, eskisi gibi çizilir.
+if ! ls -d "$E"/lib/python*/site-packages/cv2 >/dev/null 2>&1; then
+  { command -v uv >/dev/null 2>&1 || python3 -m pip install -q uv; } && uv pip install -q --no-deps --python "$E/bin/python" opencv-python-headless==4.12.0.88 \
+    || echo "[denetci_kurulum] OpenCV eklenemedi, yüzler kıyaslanmayacak"
+fi
+
 if [ "$(cat "$HF_HOME/.denetci_hazir" 2>/dev/null)" = "$SURUM" ]; then
   exit 0
 fi

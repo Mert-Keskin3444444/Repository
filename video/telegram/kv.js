@@ -48,6 +48,8 @@ const ORTAK = new Set([
   "listeler",
   "kahramanlar",
   "kahraman_aday",
+  "urunler",
+  "vitrin",
   "baslik_oneri",
   "baslik_deneme",
   "sesim",
@@ -98,7 +100,7 @@ export const ortakCalisiyor = async (env) => Boolean(env.ORTAK) && ortagaSor(env
 export function dayanikliKv(env) {
   const kv = env.CHAT_MEMORY;
   if (!kv) return env;
-  const ortak = (ad) => env.ORTAK && ORTAK.has(ad);
+  const ortak = (ad) => env.ORTAK && (ORTAK.has(ad) || ad.startsWith("ozellik_")); // botun kendi yazdığı özelliklerin kaydına Mert de zamanlayıcı da yazar
   return {
     ...env,
     CHAT_MEMORY: {
