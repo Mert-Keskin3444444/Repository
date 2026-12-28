@@ -11,10 +11,11 @@
 import { ANA, baglanti, ciz, dugme, e, kisa, tarih, uretimDurumu, uretiyorMu } from "./panel.js";
 import { DEFTER, DEFTER_BOYU, GIZLI_KAYIT, KASET_SN, kasetAdi, kasetYazisi, kaydet, onariciCalisiyor, ozet } from "./kaset.js";
 import { cfSor, groqSor } from "./model.js";
+import { OZELLIKLER } from "./ozellik_liste.js";
 
 /** Yalnız okuyan ekranlar. "/" ile başlayan düğme, ötekiler Mert'in yazdığı mesaj gibi işlenir. */
 export const DENENEN_EKRANLAR = ["/panel", "/kat_video", "/uret_sihirbaz", "/kuyruk", "/gecmis", "/onaylar", "/otofabrika", "/ayarlar", "/video_ayar", "/yardim", "/onarim", "/nerede", "/otopilot", "/sosyal",
-  "/hesaplar", "/karne", "/takvim", "/inceleme", "/fikir", "/gunler", "/kazanc", "/imza", "/sesim", "/yorum", "kuyruk"];
+  "/hesaplar", "/karne", "/takvim", "/inceleme", "/fikir", "/gunler", "/kazanc", "/imza", "/sesim", "/yorum", "kuyruk", "/ozellikler", ...Object.values(OZELLIKLER).map((x) => x.komut)];
 const ETIKETLER = new Set(["b", "i", "u", "s", "a", "code", "pre", "blockquote", "tg"]);
 
 /** Telegram'ın reddedeceği ya da içi bozuk mesajın kusuru, sağlamsa "". Mesajın kendisi yazılmaz: yayın günlüğü herkese açık. */
@@ -105,7 +106,7 @@ async function zamanlayiciDene(env, zamanla) {
 /** Onarımın sınırları: bot ekranında ve onarıcıda aynı sayılar geçer. */
 export const GUNLUK_IS = 6;
 export const IS_BASINA_DENEME = 3;
-const GUNLUK_YZ = 24; // Groq'un günlük hakkı senaryo yazımıyla ortak
+const GUNLUK_YZ = 20, GUNLUK_YARGI = 16; // Groq'un günlük hakkı senaryo yazımıyla ortak; yargıç Cloudflare'de çalışır, ayrı sayılır
 const deftere = async (kv) => (await kv.get(DEFTER, "json").catch(() => null)) || [];
 const bugun = () => new Date().toISOString().slice(0, 10);
 
@@ -141,19 +142,21 @@ async function tetikle(o, hemen = false) {
   return Boolean(r?.ok);
 }
 
-/** Önce Groq'un 120b'si, hakkı dolduysa Cloudflare'deki aynı model; yargic: sonucu okuyan başka bir model. Yanıt { model, metin } ya da { hata }. */
-async function yamaYazdir(env, { mesajlar, yargic }) {
-  const kv = env.CHAT_MEMORY, sayac = `onarim_yz:${bugun()}`;
+/** Önce Groq'un 120b'si, hakkı dolduysa Cloudflare'deki aynı model; yargic: sonucu okuyan başka bir model; uzun: dosyanın tamamı yazılacak. Yanıt { model, metin } ya da { hata }. */
+async function yamaYazdir(env, { mesajlar, yargic, uzun }) {
+  const kv = env.CHAT_MEMORY, sayac = `onarim_${yargic ? "yargi" : "yz"}:${bugun()}`;
   const n = Number((await kv.get(sayac, "text")) || 0);
-  if (n >= GUNLUK_YZ) return { hata: "günlük hak doldu" };
+  if (n >= (yargic ? GUNLUK_YARGI : GUNLUK_YZ)) return { hata: "günlük hak doldu" };
   await kv.put(sayac, String(n + 1), { expirationTtl: 2 * 86400 });
   const govde = { messages: mesajlar, temperature: 0.2, reasoning_effort: "medium" };
   const oku = (d) => d?.choices?.[0]?.message?.content || d?.response || d?.output?.flatMap((x) => x.content || []).find((c) => c.type === "output_text")?.text || "";
   const denenen = [];
+  // Groq istekle yanıtı birlikte sayar, dakikada 8.000 token'ı aşan isteği hiç işlemez. Türkçe ve kod yaklaşık 2,9 harf/token.
+  const yanitHakki = uzun ? Math.max(2400, Math.min(4500, 7900 - Math.ceil(mesajlar.reduce((n, m) => n + m.content.length, 0) / 2.9))) : 2400;
   const gemma = ["cloudflare gemma-4-26b", async () => env.AI && (await cfSor(env, "@cf/google/gemma-4-26b-a4b-it", { messages: mesajlar, max_tokens: 1500 }, { messages: mesajlar, max_tokens: 1500 })).d];
   for (const [model, sor] of [
     ...(yargic ? [gemma] : []),
-    ["groq gpt-oss-120b", async () => (await groqSor(env, { ...govde, model: "openai/gpt-oss-120b", max_completion_tokens: 2400 }, 60000)).d],
+    ["groq gpt-oss-120b", async () => (await groqSor(env, { ...govde, model: "openai/gpt-oss-120b", max_completion_tokens: yanitHakki }, 60000)).d],
     ["cloudflare gpt-oss-120b", async () => env.AI && (await cfSor(env, "@cf/openai/gpt-oss-120b", { ...govde, max_tokens: 6000 }, { messages: mesajlar, max_tokens: 6000 })).d],
   ]) {
     const d = await sor().catch((h) => ({ error: { message: String(h?.message || h) } }));
@@ -183,7 +186,7 @@ const SONUC_YAZISI = {
   geri_alindi: (k) => `↩️ <b>Değişiklik geri alındı</b>\n${e(k.yer)} önceki hâline döndü.`,
 };
 /** Onarıcının sonucu deftere işlenir; Mert'e yalnız iş bitince yazılır. */
-async function sonucUcu(env, { imza, durum, not = "", commit = "", yeni, fark }, tgCall) {
+async function sonucUcu(env, { imza, durum, not = "", commit = "", yeni, fark, ekran, sonra }, tgCall) {
   const kv = env.CHAT_MEMORY;
   const defter = await deftere(kv);
   // yeni: onarıcının boş vakitte kendi bulduğu iş; Mert'in defterinde de görünsün.
@@ -196,13 +199,16 @@ async function sonucUcu(env, { imza, durum, not = "", commit = "", yeni, fark },
     await tgCall(env.TELEGRAM_BOT_TOKEN, "sendMessage", { chat_id: env.TELEGRAM_USER_ID, text: `⚠️ <b>Geri alamadım</b>\n${e(k.yer)}\n${e(kisa(not, 300))}`, parse_mode: "HTML" });
     return { ok: true };
   }
-  Object.assign(k, { durum, not: kisa(not, 300), degisti: Date.now(), ...(commit ? { commit } : {}), tur: (k.tur || 0) + ({ deneniyor: 1, yeni: -1 }[durum] || 0) }); // yapay zekâ yanıt vermediyse deneme sayılmaz
+  // Büyük isteğin bir parçası bittiyse sıradaki parça deftere yeni iş olarak girer.
+  const siradaki = durum === "onarildi" && (sonra || k.sonra || [])[0];
+  if (siradaki) defter.push(yeniIs(siradaki, "", { parca: true, sonra: (sonra || k.sonra).slice(1) }));
+  Object.assign(k, { durum, not: kisa(not, 300), degisti: Date.now(), ...(commit ? { commit } : {}), ...(ekran && { ekran }), tur: (k.tur || 0) + ({ deneniyor: 1, yeni: -1 }[durum] || 0) }); // yapay zekâ yanıt vermediyse deneme sayılmaz
   await kv.put(DEFTER, JSON.stringify(defter.slice(-DEFTER_BOYU)));
   if (durum === "geri_alindi") await kv.delete("onarim_geri");
   // Kendi aradığı işte başarısız deneme Mert'i ilgilendirmez.
   if (SONUC_YAZISI[durum] && !(k.kendi && durum === "birakildi")) {
     const tuslar = [durum === "onarildi" && [dugme("↩️ Geri Al", `/onarim geri ${imza}`)], [k.ekran && dugme("👀 Ekranı Aç", `+${k.ekran}`), dugme("🔧 Hata Defteri", "+/onarim")].filter(Boolean)].filter(Boolean);
-    await tgCall(env.TELEGRAM_BOT_TOKEN, "sendMessage", { chat_id: env.TELEGRAM_USER_ID, text: SONUC_YAZISI[durum](k, fark), parse_mode: "HTML", reply_markup: { inline_keyboard: tuslar } });
+    await tgCall(env.TELEGRAM_BOT_TOKEN, "sendMessage", { chat_id: env.TELEGRAM_USER_ID, text: `${SONUC_YAZISI[durum](k, fark)}${siradaki ? `\n\n⏭ <b>Sırada:</b> ${e(kisa(siradaki, 200))}` : ""}`, parse_mode: "HTML", reply_markup: { inline_keyboard: tuslar } });
   }
   return { ok: true };
 }
@@ -240,9 +246,9 @@ export const GELISTIR_ISTEMI = "🧬 Bota ne eklensin ya da botta ne değişsin?
 const DURUMLAR = { yeni: "⏳ sırada", deneniyor: "🔧 üzerinde çalışılıyor", onarildi: "✅ yayında", birakildi: "⚠️ yapamadım", yetmedi: "⚠️ onarım yetmedi", geri_alindi: "↩️ geri alındı" };
 const SINIRLAR = [
   "<b>Yanlış gösteren ekran görürsen</b> o mesaja yanıt ver ve yaz: <code>hata var: süre yanlış</code>. Nedenini bulup düzeltirim, önceki ve yeni hâlini yazarım.",
-  "<b>Yapabildiğim:</b> bu botun kendi kodundaki hataları onarmak, istediğin küçük ekran özelliğini yazmak. Pod açılmaz, para harcanmaz.",
+  "<b>Yapabildiğim:</b> kodumdaki hataları onarmak, ekranlarımı değiştirmek, kendime yeni özellik yazmak: kendi ekranı, kaydı ve saati olan küçük araçlar. Büyük isteği parçalara bölerim. Pod açılmaz, para harcanmaz.",
   "<b>Dokunmadığım:</b> pod açma ve kapatma, para, anahtarlar, giriş ve yayın izinleri, YouTube'a yazılan her şey, testler, video üretim motoru. Yazdığım yeni özellik kuyruğu, videoları ve planı yalnız gösterir, değiştiremez.",
-  "<b>Elimden gelmeyen:</b> YouTube, RunPod ya da yapay zekâ servisi çökerse onu düzeltemem. Büyük ya da belirsiz isteği yapamayabilirim. Ölçüldü: bilerek konan 10 hatanın 8'ini kendi başıma kapattım.",
+  "<b>Elimden gelmeyen:</b> YouTube, RunPod ya da yapay zekâ servisi çökerse onu düzeltemem. Belirsiz isteği yapamayabilirim. Ölçüldü: bilerek konan 10 hatanın 8'ini kendi başıma kapattım.",
   `<b>Güvenlik:</b> yazdığım kod önce burada değil ayrı yerde denenir; bütün testleri geçmezse yayına girmez. Yayında ekranlar bozulursa önceki sürüme dönülür. Günde en çok ${GUNLUK_IS} iş, iş başına ${IS_BASINA_DENEME} deneme.`,
 ];
 
@@ -259,13 +265,16 @@ export async function onarimNobeti(o) {
   await ciz(o, ["🟡 <b>KENDİNİ ONARMA DURMUŞ</b>", "İki gündür defterime bakılmıyor. Bot çalışıyor, yalnız hatalarını kendisi onaramaz.", "", "Açmak için aşağıdaki sayfada <b>Enable workflow</b> düğmesine bas."], [[baglanti("🔧 Sayfayı Aç", IS_SAYFASI)], [dugme("📒 Hata Defteri", "+/onarim")]]);
 }
 
+const yeniIs = (istek, ekran, ek = {}) => {
+  const simdi = Date.now();
+  return { imza: `${ekran ? "y" : ek.parca ? "p" : "i"}${simdi.toString(36)}`, ad: ekran ? "yanlis" : "istek", istek, ...(ekran && { ekran }), yer: ekran ? `${ekran} • ${kisa(istek, 90)}` : kisa(istek, 90), ilk: simdi, son: simdi, durum: "yeni", ...ek };
+};
 /** Mert'in yazdığı iş: yeni özellik ya da (ekran verilirse) yanlış gösteren ekran. Aynısı sıradaysa ikinci kez yazılmaz. */
 async function defterEkle(kv, istek, ekran) {
   const defter = await deftere(kv);
   const ayni = defter.find((k) => k.istek === istek && k.ekran === ekran && ["yeni", "deneniyor"].includes(k.durum));
   if (ayni) return ayni;
-  const simdi = Date.now();
-  const k = { imza: `${ekran ? "y" : "i"}${simdi.toString(36)}`, ad: ekran ? "yanlis" : "istek", istek, ...(ekran && { ekran }), yer: ekran ? `${ekran} • ${kisa(istek, 90)}` : kisa(istek, 90), ilk: simdi, son: simdi, durum: "yeni" };
+  const k = yeniIs(istek, ekran);
   await kv.put(DEFTER, JSON.stringify([...defter, k].slice(-DEFTER_BOYU)));
   return k;
 }
@@ -294,7 +303,7 @@ export async function onarimKomutu(cmd, parts, o) {
   const kv = o.env.CHAT_MEMORY;
   const istek = gelistir ? parts.slice(1).join(" ").trim().slice(0, 600) : "";
   if (gelistir && !istek) {
-    await o.a.tgCall(o.env.TELEGRAM_BOT_TOKEN, "sendMessage", { chat_id: o.chatId, text: `${GELISTIR_ISTEMI}\nTek ve açık bir şey yaz. Bu mesaja yanıt olarak gönder.`, reply_markup: { force_reply: true, input_field_placeholder: "Örn: Kuyruk ekranında toplam süre de yazsın" } });
+    await o.a.tgCall(o.env.TELEGRAM_BOT_TOKEN, "sendMessage", { chat_id: o.chatId, text: `${GELISTIR_ISTEMI}\nDüz yazıyla anlat, bu mesaja yanıt olarak gönder. Kodum herkese açık: isim, telefon gibi özel bilgi yazma, onları özellik sana sonra sorar.`, reply_markup: { force_reply: true, input_field_placeholder: "Örn: her sabah en çok izlenen videomu yaz" } });
     return true;
   }
   const [, is, imza] = gelistir ? [] : parts;
@@ -325,7 +334,7 @@ export async function onarimKomutu(cmd, parts, o) {
     ],
     [
       [dugme("🧬 Yeni Özellik İste", "/gelistir"), dugme("📍 Nerede Kaldık", "/nerede")],
-      tetik ? [dugme("🔑 GitHub Anahtarını Ekle", "/anahtarlar github")] : null,
+      [dugme("🧩 Özelliklerim", "/ozellikler"), tetik && dugme("🔑 GitHub Anahtarı", "/anahtarlar github")].filter(Boolean),
       son && !geri ? [dugme("↩️ Son Değişikliği Geri Al", `/onarim geri ${son.imza}`)] : null,
       [kapali ? dugme("▶️ Aç", "/onarim ac") : dugme("⏸ Kapat", "/onarim kapat"), dugme("🔄 Yenile", "/onarim"), ANA],
     ]

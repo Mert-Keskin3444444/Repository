@@ -6,6 +6,7 @@
 import { arsivIstegi } from "./arsiv.js";
 import { GELISTIR_ISTEMI, onarimIstegi, onarimKomutu, onarimNobeti } from "./onarim.js";
 import { yanlisYaniti } from "./yanlis.js";
+import { ozellikKomutu, ozellikYaniti, ozellikZamani, SAATLI } from "./ozellik.js";
 import { gozle, hataYaz, kasetiKapat, kaydet, reddiKurtar } from "./kaset.js";
 import { ayarKomutu, fabrikaCiz, videoAyari } from "./ayar.js";
 import { bildirimTuru, birlesikHarf, duzenlemeYaniti, gecmisDurumu, gecmiseYaz, hataYazisi, ilerlemeMesaji, izlemeAdresi, kanalOku, kusurluyuYenile, panelKomutu, panelZamanlayici, podEkrani, sonVideolar, tahminiBitis, uretimDurumu, uretiyorMu, videoAdresi } from "./panel.js";
@@ -3302,6 +3303,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
   if (await onizlemeKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await sosyalKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await onarimKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
+  if (await ozellikKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await yarimKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
 
   if (cmd === "/yeni_pod") {
@@ -4781,6 +4783,7 @@ async function guncellemeIsle(hamEnv, update) {
     if (await sessizYaniti(panelOrtami(env, chatId), istem, metin)) return;
     if (await imzaYaniti(panelOrtami(env, chatId), istem, metin)) return;
     if (await fotoYaniti(panelOrtami(env, chatId), istem, metin)) return;
+    if (await ozellikYaniti(panelOrtami(env, chatId), istem, metin)) return;
     if (await yanlisYaniti(panelOrtami(env, chatId), msg, metin, guncellemeIsle)) return;
     const yanitKomutu = !metin.startsWith("/") && { [KONU_ISTEMI]: "/uret", [GELISTIR_ISTEMI]: "/gelistir" }[String(istem || "").split("\n")[0]];
     const komut = yanitKomutu ? `${yanitKomutu} ${metin}` : metin;
@@ -4918,6 +4921,7 @@ export class SenaryoYazari {
         else if (is.update.ceviri) await siradakiniCevir(o);
         else if (is.update.liste) await listeleriTamamla(o);
         else if (is.update.ozelGun) await gunHaberi(o, is.update.ozelGun);
+        else if (is.update.ozellik) await ozellikZamani(o, (h) => hataYaz(env, h));
         else if (is.update.asistan) await asistanYaz(o, is.update.asistan);
         else if (fabrika) await fabrikaYaz(env, fabrika);
         else if (site) sonuc = await siteYaz(o, site);
@@ -5091,6 +5095,7 @@ export default {
     // Dakikalar sürebilir: en sonda. Zamanlayıcının 10 ms işlemci hakkı hazır senaryoları yeni kurallardan geçirmeye yetmiyor, tur yazmadan
     // kesiliyordu (28 Aralık: havuz yenilenmedi); yazarın hakkı 30 saniyedir.
     if (!(await yazaraVer(env, "hazir", { hazirla: true }))) await hazirla(env).catch(yakala);
+    if (SAATLI && !(await yazaraVer(env, "ozellik", { ozellik: true }))) await ozellikZamani(panelOrtami(env, env.TELEGRAM_USER_ID), yakala).catch(yakala);
     await kasetiKapat(env);
   },
 };
