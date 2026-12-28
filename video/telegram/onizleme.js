@@ -1,0 +1,150 @@
+/**
+ * Sahne önizlemesi: kuyruktaki işin sahnelerini pod açmadan çizip Telegram'a albüm olarak yollar. Beğenilmeyen senaryo,
+ * GPU'ya para yazılmadan değiştirilir.
+ *
+ * Worker'ın kendi AI bağlantısı podun kare modelinin aynısını (FLUX.2 klein 4B) ücretsiz günlük haktan çalıştırır. Pod daha büyük
+ * çizer, kareleri denetler ve kusurluyu yeniden çizer: buradaki resim taslaktır, videonun son hâli değildir.
+ */
+import { ANA, ciz, dugme, kisa, sabitNotu } from "./panel.js";
+
+const MODEL = "@cf/black-forest-labs/flux-2-klein-4b";
+const EN_COK_KARE = 6;
+// Kare başına 104 nöron, günlük ücretsiz hak 10.000 ve senaryoyu yazan modellerle ortak: önizleme en çok beşte birini harcar.
+const GUNLUK_CIZIM = 18;
+const CIZIM_MS = 60000;
+const SAKLA_SN = 7 * 86400;
+const SAYAC = "onizleme_gun";
+const GUN_DOLDU = "Bugünkü ücretsiz önizleme hakkı doldu, gece 03:00'te yenilenir. Video üretimi bundan etkilenmez.";
+
+/** Uzun videoda baştan sona eşit aralıklı sahneler; numaralar 0'dan başlar. */
+export const secilenSahneler = (n, enCok = EN_COK_KARE) =>
+  n <= enCok ? Array.from({ length: n }, (_, i) => i) : Array.from({ length: enCok }, (_, i) => Math.round((i * (n - 1)) / (enCok - 1)));
+
+const cumleler = (x) => String(x).match(/[^.!?]+[.!?]+(?=\s|$)|[^.!?]+$/g)?.map((c) => c.trim()).filter(Boolean) || [];
+
+/** Bütün sahnelerin sonunda birebir aynı duran cümleler videonun çizim tarzıdır. */
+export function ortakStil(promptlar) {
+  const [ilk, ...oteki] = promptlar.map(cumleler);
+  let n = 0;
+  while (n < ilk.length - 1 && oteki.every((c) => c.at(-1 - n) === ilk.at(-1 - n))) n++;
+  return ilk.slice(ilk.length - (oteki.length ? n : 1)).join(" ");
+}
+
+export const portrePromptu = (is) =>
+  `${String(is.karakter).replace(/[.\s]+$/, "")}, alone, the whole body visible, on a plain light grey studio background, soft even light. ${ortakStil(is.sahne_promptlari)}`.trim();
+export const karePromptu = (prompt) =>
+  "The reference image shows the main character: exactly the same face, age, body, clothes and hair as in that image; its plain background " +
+  `is not in this shot. ${prompt} Every object exists only once in the image.`;
+
+const baytlar = (b64) => (Uint8Array.fromBase64 ? Uint8Array.fromBase64(b64) : Uint8Array.from(atob(b64), (h) => h.charCodeAt(0)));
+
+/** Tek resim. Model yalnız çok parçalı form alır; referans görseli iki yanda da 512 pikselden küçük olmalıdır. */
+async function resim(env, prompt, [en, boy], tohum, referans) {
+  const form = new FormData();
+  form.append("prompt", prompt);
+  form.append("width", String(en));
+  form.append("height", String(boy));
+  form.append("seed", String(tohum));
+  if (referans) form.append("input_image_0", new Blob([referans], { type: "image/jpeg" }), "kahraman.jpg");
+  const govde = new Response(form);
+  let sayac;
+  const sure = new Promise((_, red) => { sayac = setTimeout(() => red(new Error("süre doldu")), CIZIM_MS); });
+  const r = await Promise.race([env.AI.run(MODEL, { multipart: { body: govde.body, contentType: govde.headers.get("content-type") } }), sure]).finally(() => clearTimeout(sayac));
+  if (!r?.image) throw new Error("boş resim");
+  return baytlar(r.image);
+}
+
+/** Aynı iş hep aynı resmi versin. */
+const tohumu = (id) => [...String(id)].reduce((t, h) => (t * 31 + h.charCodeAt(0)) % 100000, 7);
+const HAK_BITTI = /neuron|daily free|allocation|\b(?:3036|4006)\b/i;
+
+/** Seçilen sahneleri sırayla çizer. Çizilemeyen sahne atlanır; hak biterse durur. */
+async function sahneleriCiz(env, is, sira) {
+  const yatay = is.yayin_turu === "video";
+  const boy = (a, b) => (yatay ? [b, a] : [a, b]);
+  const tohum = tohumu(is.id);
+  const sonuc = { kareler: [], harcanan: 0, hakBitti: false };
+  const dene = async (...a) => {
+    if (sonuc.hakBitti) return null;
+    try {
+      const r = await resim(env, ...a);
+      sonuc.harcanan++;
+      return r;
+    } catch (h) {
+      sonuc.hakBitti = HAK_BITTI.test(String(h?.message || h));
+      return null;
+    }
+  };
+  const portre = is.karakter ? await dene(portrePromptu(is), boy(272, 480), tohum) : null;
+  for (const n of sira) {
+    const p = is.sahne_promptlari[n];
+    const jpg = await dene(portre ? karePromptu(p) : p, boy(576, 1024), tohum + 100 * (n + 1), portre);
+    if (jpg) sonuc.kareler.push({ n, jpg });
+  }
+  return sonuc;
+}
+
+/** Telegram albümü 2-10 resim ister, tek resim ayrı yoldan gider. Resimlerin Telegram kimliklerini döndürür. */
+async function albumYolla(o, kareler) {
+  const form = new FormData();
+  form.append("chat_id", String(o.chatId));
+  const tek = kareler.length === 1;
+  const ortam = kareler.map(({ n, jpg, kimlik, yazi }) => {
+    if (jpg) form.append(tek ? "photo" : `s${n}`, new Blob([jpg], { type: "image/jpeg" }), `sahne_${n + 1}.jpg`);
+    else if (tek) form.append("photo", kimlik);
+    return { type: "photo", media: jpg ? `attach://s${n}` : kimlik, caption: yazi };
+  });
+  if (tek) form.append("caption", kareler[0].yazi);
+  else form.append("media", JSON.stringify(ortam));
+  const r = await fetch(`https://api.telegram.org/bot${o.env.TELEGRAM_BOT_TOKEN}/${tek ? "sendPhoto" : "sendMediaGroup"}`, { method: "POST", body: form, signal: AbortSignal.timeout(60000) })
+    .then((x) => x.json()).catch(() => null);
+  return r?.ok ? [r.result].flat().map((m) => m?.photo?.at(-1)?.file_id).filter(Boolean) : null;
+}
+
+/** "/onizle <iş>" */
+export async function onizlemeKomutu(cmd, parts, o) {
+  if (cmd !== "/onizle") return false;
+  const { env } = o;
+  const is = (await o.a.kuyrukOku(env)).find((k) => String(k.id) === parts[1]);
+  const geri = [is ? dugme("⬅ İş Kartı", `/is ${is.id}`) : dugme("📋 Kuyruk", "/kuyruk"), ANA];
+  const hata = (metin) => ciz(o, [`⚠️ ${metin}`], [geri]).then(() => true);
+  if (!is) return hata("Bu iş artık kuyrukta değil.");
+  const sabit = await sabitNotu(o, is);
+  if (sabit || !is.sahne_promptlari?.length) return hata(sabit ? sabit.replace(/^⚠️ /u, "") : "Bu işin sahnesi yok.");
+  if (!env.AI) return hata("Resim çizen yapay zekâya şu an ulaşılamıyor.");
+
+  const toplam = is.sahne_promptlari.length;
+  const sira = secilenSahneler(toplam);
+  const yazili = (x) => ({ ...x, yazi: kisa(`${x.n + 1}/${toplam} • ${is.seslendirmeler?.[x.n] || is.baslik || is.konu}`, 900) });
+  const iz = [is.yayin_turu, is.karakter, ...is.sahne_promptlari].join("\n");
+  const anahtar = `onizleme:${is.id}`;
+  // Senaryo değişmediyse aynı resimler Telegram'ın kendi deposundan yeniden gider, haktan düşmez.
+  const eski = await o.a.kvGet(env, anahtar, null, "json");
+  let gonderilen = eski?.iz === iz ? eski.kareler : [];
+  if (gonderilen.length && !(await albumYolla(o, gonderilen.map(yazili)))) gonderilen = [];
+  if (!gonderilen.length) {
+    const gun = new Date().toISOString().slice(0, 10);
+    const oku = async () => {
+      const s = await o.a.kvGet(env, SAYAC, null, "json");
+      return s?.gun === gun ? s.n : 0;
+    };
+    if ((await oku()) + sira.length + 1 > GUNLUK_CIZIM) return hata(GUN_DOLDU);
+    await ciz(o, [`🖼 <b>${sira.length} sahne çiziliyor</b>`, "Bir dakika kadar sürer. Pod açılmaz, ücret yazmaz."], []);
+    const { kareler, harcanan, hakBitti } = await sahneleriCiz(env, is, sira);
+    if (harcanan) await env.CHAT_MEMORY.put(SAYAC, JSON.stringify({ gun, n: (await oku()) + harcanan }), { expirationTtl: 2 * 86400 });
+    if (!kareler.length) return hata(hakBitti ? GUN_DOLDU : "Sahneler şu an çizilemedi. Birazdan yeniden dener misin?");
+    const kimlikler = await albumYolla(o, kareler.map(yazili));
+    if (!kimlikler) return hata("Resimler çizildi ama Telegram'a gönderilemedi. Yeniden dener misin?");
+    gonderilen = kareler.map(({ n }, i) => ({ n, kimlik: kimlikler[i] }));
+    // Yarım albüm saklanmaz: sonraki basışta eksik sahne de denensin.
+    if (kareler.length === sira.length && kimlikler.length === kareler.length) await env.CHAT_MEMORY.put(anahtar, JSON.stringify({ iz, kareler: gonderilen }), { expirationTtl: SAKLA_SN });
+  }
+  await ciz({ ...o, messageId: null }, [
+    `🖼 <b>${gonderilen.length === toplam ? "Sahneler hazır" : `${toplam} sahnenin ${gonderilen.length} tanesi`}</b>`,
+    "Bunlar hızlı taslak. Videoda kareler daha net çizilir, tek tek denetlenir ve bunlardan farklı olabilir.",
+    "Hikâyede hoşuna gitmeyen bir şey varsa şimdi değiştirebilirsin.",
+  ], [[dugme("🪄 Şunu Değiştir", `/duzenle istek ${is.id}`), dugme("🔁 Yeniden Yaz", `/uret_yenile ${is.id}`)], geri]);
+  // "Çiziliyor" yazan mesaj eski ekranına döner.
+  if (o.messageId) await o.a.runCommand(`/is ${is.id}`, env, o.chatId, o.messageId);
+  return true;
+}

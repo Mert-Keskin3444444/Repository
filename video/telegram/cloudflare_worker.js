@@ -18,6 +18,7 @@ import {
   diyalogKusurlari, EDITOR_KURALI, goruntuTuru, KONUSMA_KURALLARI, konusanAdi, konusanKusurlari, konusanlariKur, konusanMetin, konusanMi, KONUSMALI_KONU, konusmali, konusmaKomutu, konusurMu,
   ornekDiyalog, SOZ_EDITOR_KURALI, SOZ_EDITORU, sozMetni, sozTuru, sozuTemizle,
 } from "./konusma.js";
+import { onizlemeKomutu } from "./onizleme.js";
 import { gorunumKomutu, kapakGeldi, kapakZamanlayici } from "./gorunum.js";
 import { ornekHikaye } from "./ornek.js";
 import { ayniSoz, benzeyen, SOZ_HAFIZASI, tekrarUyarisi } from "./tekrar.js";
@@ -2803,6 +2804,7 @@ async function paketleVeKuyrugaEkle(env, chatId, messageId, konu, tarz, wizKey, 
     {
       inline_keyboard: [
         [{ text: "▶️ Podu Aç ve Üret", callback_data: "/uret_baslat" }],
+        [{ text: "🖼 Sahneleri Gör (ücretsiz)", callback_data: `/onizle ${is.id}` }],
         [
           { text: "🔁 Yeniden Yaz", callback_data: `/uret_yenile ${is.id}` },
           { text: "🎞 Promptlar", callback_data: `/uret_prompt ${is.id}` },
@@ -3033,6 +3035,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
   if (await konusmaKomutu(cmd, parts, panelOrtami(env, chatId, messageId), diziBaslat)) return;
   if (await ayarKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await gorunumKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
+  if (await onizlemeKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
 
   if (cmd === "/kat_video") {
     await tgRender(
@@ -5044,9 +5047,9 @@ async function guncellemeIsle(env, update) {
 // Worker, Telegram'a yanıt verdikten sonra en çok 30 saniye yaşar. Senaryo o süreye sığmak zorunda kalınca 120b'nin dakikalık hakkı doluyor,
 // metni en zayıf model yazıyordu ("rüzgâr zamanı çalan bir sır saklıyor", 3fx2t8g5). Yazarın alarmı 15 dakika çalışabilir: aynı senaryo
 // hazırlıktaki gibi iki kez yazılır, sağlamı seçilir, son okumadan geçer.
-const SENARYO_YAZAN = /^\/(?:uret|uret_sec|uret_rastgele|uret_yenile|asistan_yap|konusma|secim|secim_yaz|secim_devam|devam|dizi_yeni|dizi_bolum|dizi_yaz)(?=[@\s]|$)/i;
+const SENARYO_YAZAN = /^\/(?:uret|uret_sec|uret_rastgele|uret_yenile|asistan_yap|konusma|secim|secim_yaz|secim_devam|devam|dizi_yeni|dizi_bolum|dizi_yaz|onizle)(?=[@\s]|$)/i;
 // Aynı işi yazdıran düğme birden çok mesajda durur (kart, bildirim, liste): hepsinin yazarı tektir, aynı bölüm iki kez yazılmasın.
-const TEK_YAZAR = /^\/(?:uret_yenile|devam|secim_devam|dizi_bolum) \S+/;
+const TEK_YAZAR = /^\/(?:uret_yenile|devam|secim_devam|dizi_bolum|onizle) \S+/;
 const YAZIM_NOTU = "\n\n⏱ Özenle yazılıyor, 3-7 dakika sürebilir. Bitince burada görünür, beklerken başka iş yapabilirsin.";
 async function yazaraVer(env, ad, update) {
   if (!env.YAZAR || env.YAZIM_NOTU) return false;
@@ -5126,7 +5129,7 @@ export class SenaryoYazari {
     } else if ((!is.update.bekleyen || is.update.asistan) && !site && (!fabrika || fabrika.ac)) {
       const { cb, chatId, messageId, text } = guncellemeOku(is.update);
       const tus = cb && { inline_keyboard: [[{ text: "🔄 Tekrar Dene", callback_data: text }]] };
-      await tgRender(env.TELEGRAM_BOT_TOKEN, chatId || env.TELEGRAM_USER_ID, messageId, "⚠️ Senaryo yazılırken bot iki kez yeniden başladı, iş tamamlanamadı. Bir daha dener misin?" + (is.update.asistan?.konu ? `\n🎬 ${is.update.asistan.konu}` : ""), tus || (fabrika && { inline_keyboard: [[{ text: "🏭 Oto-Fabrika", callback_data: "/otofabrika" }]] }));
+      await tgRender(env.TELEGRAM_BOT_TOKEN, chatId || env.TELEGRAM_USER_ID, messageId, `⚠️ ${text?.startsWith("/onizle") ? "Sahneler çizilirken" : "Senaryo yazılırken"} bot iki kez yeniden başladı, iş tamamlanamadı. Bir daha dener misin?` + (is.update.asistan?.konu ? `\n🎬 ${is.update.asistan.konu}` : ""), tus || (fabrika && { inline_keyboard: [[{ text: "🏭 Oto-Fabrika", callback_data: "/otofabrika" }]] }));
     }
     if (site) await this.kayit.put("sonuc", { ...sonuc, yazim: site.id, ts: Date.now() });
     if (is.update.bekleyen && is.update.asistan) kalan = true; // kesilip yeniden ele alınan iş bitti, sıradakine bakılır
@@ -5210,7 +5213,7 @@ export default {
     const uzun = SENARYO_YAZAN.test(text) || (!cb && msg.reply_to_message && !docImg && !photos?.length);
     const [tek] = (cb && text.match(TEK_YAZAR)) || [];
     const yazar = uzun && (await yazaraVer(env, tek || (cb ? `${messageId}:${text}` : `mesaj:${update.update_id}`), update));
-    if (yazar === "baska_mesajda") await tgCall(env.TELEGRAM_BOT_TOKEN, "sendMessage", { chat_id: chatId, text: "⏳ Bu senaryo zaten yazılıyor, bitince ilk istediğin mesajda görünür." });
+    if (yazar === "baska_mesajda") await tgCall(env.TELEGRAM_BOT_TOKEN, "sendMessage", { chat_id: chatId, text: text.startsWith("/onizle") ? "⏳ Sahneler zaten çiziliyor, bitince buraya gelir." : "⏳ Bu senaryo zaten yazılıyor, bitince ilk istediğin mesajda görünür." });
     if (yazar) return new Response("ok", { status: 200 });
     const work = guncellemeIsle(env, update);
     if (ctx && typeof ctx.waitUntil === "function") {

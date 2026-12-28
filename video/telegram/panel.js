@@ -399,6 +399,7 @@ async function isKarti(o, id, not = "") {
     is.bolumler ? null : [...(sesiSabit(is) ? [] : [dugme("🎙 Anlatıcı", `/is_anlatici ${is.id}`)]), ...kurguDugmesi(is)],
     is.bolumler ? null : KALITELER.map((k) => dugme(`${is.cozunurluk === k ? "✅ " : ""}${k.replace("60", "")}`, `/is_kalite ${is.id} ${k}`)),
     is.bolumler ? null : [dugme("🪄 Şunu Değiştir", `/duzenle istek ${is.id}`), dugme("🔁 Yeniden Yaz", `/uret_yenile ${is.id}`)],
+    is.bolumler ? null : [dugme("🖼 Sahneleri Gör (ücretsiz)", `/onizle ${is.id}`)],
     [...(is.bolumler ? [] : [dugme("🎞 Sahne Promptları", `/uret_prompt ${is.id}`)]), dugme("🗑 Sil", `/is_sil ${is.id}`, "danger")],
     [dugme("⬅ Kuyruk", "/kuyruk"), ANA],
   ]);
@@ -418,7 +419,7 @@ const HAZIR_NOTU = "⚠️ Bu video hazır, yalnız YouTube'a yüklenecek; senar
 const URETIM_NOTU = "⚠️ Bu video şu an üretiliyor, değiştirilemez.";
 const uretilenMi = (durum, id) => uretiyorMu(durum) && String(durum.id) === String(id);
 /** Senaryosu ve görüntüsü artık değişmeyecek işin nedeni; değişebiliyorsa boş. */
-const sabitNotu = async (o, is) => (is?.bolumler ? FILM_NOTU : is?.hazir_video ? HAZIR_NOTU : is && uretilenMi(await uretimOku(o), is.id) ? URETIM_NOTU : "");
+export const sabitNotu = async (o, is) => (is?.bolumler ? FILM_NOTU : is?.hazir_video ? HAZIR_NOTU : is && uretilenMi(await uretimOku(o), is.id) ? URETIM_NOTU : "");
 
 const OLDU = /^(✅|🗑|🔒)/u;
 const OLMADI = /^(❌|⚠️|⏳|🚨|🔴|Hata)|yenilenemedi|bağlanılamadı|yanıt vermiyor|artık (yok|kuyrukta değil)|^Kuyruk boş|bulunamadı/u;
