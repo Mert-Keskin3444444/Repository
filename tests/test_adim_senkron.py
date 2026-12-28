@@ -223,6 +223,7 @@ def test_konusma_varken_adim_kisilir_konusmasiz_aralikta_tam(sm, tmp_path, monke
         return [float(zarf[int(b * 48000) - 1200:int(b * 48000) + 2400].max()) for _, _, b in SALLANMALAR]
 
     out = tmp_path / "o.mp4"
+    monkeypatch.setattr(sm, "SEVIYE_TOLERANS", 1.3)     # örnek tam 1.0 sınırında: AAC'nin sürüm farkı (0,1 LU) sonucu çeviriyordu
     sm.karistir(str(v), [dict(olay)], str(out), _AdimUretici(), mmaudio=sessiz)
     kayit = capsys.readouterr().out
     assert "limitli loudnorm" not in kayit, kayit     # adım tepesi seviye ayarını dinamik loudnorm'a itmemeli

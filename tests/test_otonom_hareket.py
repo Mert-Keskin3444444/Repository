@@ -286,4 +286,4 @@ def test_kusun_isi_klipte_de_gagasinda():
     bas, son = "An old owl with ragged white feathers and amber eyes. A ruined city square at dawn.", "Photorealistic cinematic film."
     sahneler = [f"{bas} {x} {son}" for x in ("The owl pulls the thick rope of the bell.", "The owl glides over the roofs.")]
     m = hareket_metni(sahneler)
-    assert "the thick rope of the bell held tight in its beak" in m[sahneler[0]] and "beak" not in m[sahneler[1]]
+    assert "the thick rope of the bell held in its beak" in m[sahneler[0]] and "beak" not in m[sahneler[1]]

@@ -35,7 +35,7 @@ def test_titreme_paket_zamanlariyla_eski_yontemle_ayni(tmp_path):
                     "-c:v", "libx264", "-pix_fmt", "yuv420p", str(duzgun)], check=True)
     # her 10 karede 1'i at, zaman damgaları korunsun: gerçek takılma
     subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", str(duzgun), "-vf", "select='not(eq(mod(n\\,10)\\,5))'",
-                    "-fps_mode", "passthrough", "-c:v", "libx264", "-pix_fmt", "yuv420p", str(takilan)], check=True)
+                    "-vsync", "0", "-c:v", "libx264", "-pix_fmt", "yuv420p", str(takilan)], check=True)
     for yol in (duzgun, takilan):
         r = qc_kapisi.check_stutter(str(yol), THR)
         beklenen = sum(1 for iv in _showinfo_aralik(yol) if abs(iv - 1 / 60) > 0.5 / 60)
