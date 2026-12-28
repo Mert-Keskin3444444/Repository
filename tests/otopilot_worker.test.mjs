@@ -252,6 +252,20 @@ test("kota, videonun yazdığı tutara değil podun gerçekten açık kaldığı
     assert.match(b.haberler().at(-1), /para kotan \$1\.00, \$0\.96 harcandı\. Bir video yaklaşık \$0\.48/);
   }));
 
+test("bir kez düşen pod otopilotu kilitlemez: günde bir video yine denenir", () =>
+  saatle(async () => {
+    const pod = (usd) => ({ bas: SABAH - 3 * GUN, son: SABAH - 2 * GUN, acik: false, gunler: { "2026-12-28": usd } });
+    for (const [gecmis, gunluk, acilir] of [
+      [[biten("h", 2 * GUN, { durum: "hata", usd: 0.2 })], 1, 1], // hiç başarılı video yok, tahmin zaten bol: oranla büyütülmez
+      [[biten("x", 2 * GUN, { usd: 0.6 })], 1, 1], // çizim 0,60; boş geçen payla 1,20 ama kotaya sığar
+      [[biten("x", 2 * GUN, { usd: 1.2 })], 1, 0], // çizimin kendisi kotadan pahalı
+    ]) {
+      const b = kur({ kv: { ...ACIK({ mod: "araliksiz", kota: 0, gunluk, sinir: 0 }), uretim_gecmis: gecmis, pod_harcama: pod(1.2) } });
+      await b.zaman();
+      assert.equal(b.acilan(), acilir, JSON.stringify(gecmis));
+    }
+  }));
+
 test("Mert kotasını düz yazıyla girer; anlaşılmayan yazı ayarı değiştirmez, hiçbiri otopilotu açmaz", () =>
   saatle(async () => {
     const b = kur();

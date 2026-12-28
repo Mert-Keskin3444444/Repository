@@ -136,24 +136,26 @@ export async function podSaati(o, acikPod, simdi = Date.now()) {
  * Para kaç yeni videoya yeter? { sigan, yeter, neden, basina, bugun, son30 }. bekleyen: parası daha geçmişe yazılmamış, üretilecek işler;
  * onlara bile yetmiyorsa yeter eksidir.
  * Hiç üretim yoksa video başına bir saatlik kart ücreti sayılır. bakiye bilinmiyorsa yalnız kotalara bakılır. pod: pod_harcama; tutulmaya
- * başladığından beri geçmişle ikisinin büyüğü geçerlidir, video başına tutara podun boş geçen payı da eklenir.
+ * başladığından beri geçmişle ikisinin büyüğü geçerlidir, video başına tutara podun boş geçen payı da eklenir. Bu payla kotayı aşan ama çizimi
+ * kotaya sığan video günde bir kez yine üretilir (gunde): yoksa bir kez düşen pod payı büyütür, üretilmediği için de pay hiç düzelmezdi.
  */
 function butce(o, ayar, gecmis, bakiye, pod, bekleyen = 0, simdi = Date.now()) {
   const topla = (l) => l.reduce((t, k) => t + (Number(k.usd) || 0), 0);
   const ay = gecmis.filter((k) => k.ts > simdi - 30 * GUN), sayilan = topla(ay.filter((k) => k.ts >= (pod?.bas ?? Infinity)));
   const podAy = Object.entries(pod?.gunler || {}).reduce((t, [g, usd]) => t + (g > gun(simdi - 30 * GUN) ? usd : 0), 0);
-  const basina = (ortalama(gecmis)?.usd || A40_SAAT) * (sayilan ? Math.min(2, Math.max(1, podAy / sayilan)) : 1);
+  const cizim = ortalama(gecmis)?.usd, basina = cizim ? cizim * (sayilan ? Math.min(2, Math.max(1, podAy / sayilan)) : 1) : A40_SAAT;
+  const gunluk = ayar.gunluk >= (cizim || basina) ? Math.max(ayar.gunluk, basina) : ayar.gunluk;
   const bugun = Math.max(topla(gecmis.filter((k) => gun(k.ts) === gun(simdi))), pod?.gunler[gun(simdi)] || 0);
   const son30 = topla(ay) - sayilan + Math.max(sayilan, podAy);
   const enAz = Math.max(ayar.taban, o.a.OTOFABRIKA_MIN_BAKIYE);
   const yerler = [
-    [ayar.gunluk - bugun, `Bugünkü para kotan ${para(ayar.gunluk)}, ${para(bugun)} harcandı.`],
+    [gunluk - bugun, `Bugünkü para kotan ${para(ayar.gunluk)}, ${para(bugun)} harcandı.`],
     ...(ayar.sinir ? [[ayar.sinir - son30, `30 günlük sınırın ${para(ayar.sinir)}, ${para(son30)} harcandı.`]] : []),
     ...(bakiye === null || bakiye === undefined ? [] : [[bakiye - enAz, `Bakiye ${para(bakiye)}, hesapta en az ${para(enAz)} kalmalı.`]]),
   ];
   const [yer, neden] = yerler.sort((x, y) => x[0] - y[0])[0];
   const yeter = Math.floor((yer + 1e-6) / basina) - bekleyen;
-  return { yeter, sigan: Math.max(0, yeter), neden: `${neden} Bir video yaklaşık ${para(basina)} tutar.`, basina, bugun, son30 };
+  return { yeter, sigan: Math.max(0, yeter), neden: `${neden} Bir video yaklaşık ${para(basina)} tutar.`, basina, bugun, son30, gunde: Math.floor((gunluk + 1e-6) / basina) };
 }
 
 // ───────── Ekranlar ─────────
@@ -163,8 +165,8 @@ const kotaMetni = (x) => `${x.kota ? `${x.kota} video, ` : ""}en çok ${para(x.g
 /** Asistanın, düğmeye basılmadan önce göstereceği özet; x: metindenAyar. */
 export async function ayarMetni(o, x, gecmis) {
   const ayar = uygula(await otopilotAyari(o), x);
-  const { basina } = butce(o, ayar, gecmis, null, await oku(o, "pod_harcama"));
-  const adet = Math.min(ayar.kota || Infinity, Math.floor(ayar.gunluk / basina));
+  const { gunde } = butce(o, ayar, gecmis, null, await oku(o, "pod_harcama"));
+  const adet = Math.min(ayar.kota || Infinity, gunde);
   return `${zamanMetni(ayar)}. Günlük kota: ${kotaMetni(ayar)}, yani günde yaklaşık ${adet} video. Pod kendiliğinden açılır ve ücret yazar`;
 }
 
@@ -174,7 +176,7 @@ const anahtar = (acik, ad, komut) => dugme(`${acik ? "🟢" : "⚪"} ${ad}`, `/o
 async function otopilotEkrani(o, ayar, d, not = "") {
   const [gecmis, kuyruk, mod, h, pod] = await Promise.all([gecmisOku(o), o.a.kuyrukOku(o.env).catch(() => []), o.a.yayinModu(o.env), hesap(o), oku(o, "pod_harcama")]);
   const b = butce(o, ayar, gecmis, h?.bakiye ?? null, pod);
-  const parayla = Math.floor((ayar.gunluk + 1e-6) / b.basina), gunde = Math.min(ayar.kota || Infinity, parayla);
+  const parayla = b.gunde, gunde = Math.min(ayar.kota || Infinity, parayla);
   const verilen = d?.gun === gun() ? d.verilen || 0 : 0;
   const simdi = Date.now(), sonraki = sonrakiAn(ayar, simdi), seans = simdikiSeans(ayar, simdi);
   const bugunku = d?.gun === gun() && d.seans === seans?.ad ? d : null;
