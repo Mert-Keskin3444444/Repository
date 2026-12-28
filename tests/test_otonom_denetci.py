@@ -192,7 +192,8 @@ def test_giydirilen_montun_altinda_kalan_sorulmaz(olay, sorulmaz, sorulur):
 
 @pytest.mark.parametrize("tarif, tur, sorulan", [
     ("The captain, an old grey cat with one eye, wearing a blue jacket.", "cat", "a cat"), ("the innkeeper, a badger with a green vest.", "badger", "a badger"),
-    ("the old teacher, a slow tortoise with round glasses.", "tortoise", "a tortoise"), ("The tailor, a robot with thin silver fingers.", "robot", "a robot"), ("A young wizard, a frog in a purple hat.", "frog", "a frog"),
+    ("the old teacher, a slow tortoise with round glasses.", "tortoise", "a tortoise"), ("The tailor, a robot with thin silver fingers.", "robot", "a robot"), ("A young wizard, a frog in a purple hat.", "frog", "a frog"), ("The captain, a green snake with a torn hat.", "snake", "a snake"),
+    ("A red and white koi carp with long whiskers.", "carp", "a carp"), ("A black jaguar with golden eyes.", "jaguar", "a jaguar"), ("A squid fisherman with a beard.", "", ""),
     ("A fluffy yellow chick.", "chick", "a chick"), ("A white pony with a long mane.", "pony", "a pony"),
     ("the old caretaker, a tall man of seventy with a grey moustache.", "", ""), ("The young man, a wolf at heart, in a grey coat.", "", ""), ("The rider, a dragon hunter in his forties.", "", "")])
 def test_isiyle_anilan_hayvan_insan_sayilmaz(tarif, tur, sorulan):

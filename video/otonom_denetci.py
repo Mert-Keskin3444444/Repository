@@ -77,10 +77,7 @@ KARISIK = "Does the {} have the face of {} {} instead of a beak?"
 # Adı iki sözcük olan tür ve canlı olmayan hayvan: "guinea pig" domuz, "sea lion" aslan değildir, "robot dog" gerçek köpek değildir
 _IKILI = re.compile(r"(?:guinea|sea|prairie|red|flying|bearded|komodo|mountain|honey|polar|snow|arctic|water|robot\w*|mechanical|clockwork|toy|stuffed|plush|paper|origami|"
                     r"stone|wooden|clay|skelet\w+|ghost\w*)$")
-_YARATIK = "dragon unicorn griffin gryphon phoenix pegasus centaur minotaur golem yeti troll goblin fairy mermaid robot android snowman scarecrow turtle tortoise frog " \
-           "octopus whale dolphin shark fish seahorse crab snail bee beetle butterfly dragonfly ant spider dinosaur elephant monkey gorilla giraffe zebra kangaroo " \
-           "koala panda crocodile lizard snake pig boar toad seal walrus lobster bumblebee ladybug moth rhino rhinoceros hippo hippopotamus chimpanzee orangutan lemur sloth piglet mole bat"
-_TURLER = set(f"{_YARATIK} {' '.join(adlar for *_, adlar in k.HAYVANLAR)}".split())
+_TURLER = (k._HAYVAN_ADI | k._YARATIKLAR | {"centaur", "minotaur", "troll", "goblin", "fairy", "mermaid"}) - {"droid", "automaton"}
 # Kişinin üstündeki eşya: tarifte "a single" ile yazılan ikiye katlanıyor (tek tüy iki kulakta birer tüy oldu), tek örgü koşarken ikileniyor
 # ("tek"); kahramanın çantası ikinci kişinin omzuna, tüyü ara plandaki kristale geçiyor ("sizma")
 _TAKI = (r"satchel|handbag|backpack|rucksack|bag|pouch|scarf|hat|cap|beret|helmet|(?<!\bits )(?<!\bhis )(?<!\bher )crown|tiara|cloak|cape|feather|"
@@ -271,6 +268,8 @@ def _insan(tarif: str) -> int:
     ilk = (k._cumleler(tarif) or [""])[0]
     if not (_INSAN.search(ilk) or _YASI_BELLI.search(ilk) or re.search(rf"\b(?:{_MESLEK}|{_KENDI_ISI}|male|female)$", k._ad_obegi(tarif), re.I)) or k.gercek_beden(tarif) or k.melez_beden(tarif) or k._makine(k.ANATOMI, tarif) != k.ANATOMI:
         return 0        # deniz kızının iki ayağı aranmaz
+    if k._isiyle_anilan(ilk)[0]:        # "the captain, a red koi"
+        return 0
     if not k.COGUL.match(ilk):
         return int(not _YANINDA.search(ilk))        # "a young mother holding her baby son" tek kişi değildir
     return 2 if re.match(r"(?:Two|Twin|A (?:pair|couple))\b", ilk, re.I) else 0
@@ -885,7 +884,7 @@ _BAKIS_ISI = re.compile(r"(?:heads|shoulders|hands|faces|eyes|noses|tears) (?:fo
 def yerinde_duruyor(bas: str, ozel: str, ikinci: str = "") -> bool:
     """Kişi sahne boyunca olduğu yerde mi kalıyor? Her yan cümlenin öznesi bulunur; kahramanın, öteki kişinin ve bindikleri aracın fiiline
     bakılır, alevin, suyun, tozun ne yaptığına bakılmaz."""
-    ad, adlar = k._ad(bas) or "character", [k._ad(x) for x in (bas, ikinci) if k._ad(x)]
+    ad, adlar = k._ad(bas) or "character", [a for x in (bas, ikinci) for a in k.adlari(x)]
     zamir = {"he", "she", "they"} | (set() if _INSAN.search((k._cumleler(bas) or [""])[0]) else {"it"})
     canli = re.compile(rf"\b(?:{'|'.join(map(re.escape, adlar)) or ad}|{_INSANLAR}|{_MESLEK}|{'|'.join(' '.join(a for *_, a in k.HAYVANLAR).split())}|"
                        r"dog|cat|puppy|kitten|horse|bird)\b(?!['’]s)", re.I)

@@ -137,11 +137,12 @@ _TUTULAN_YOK = re.compile(rf"\s+(?:(?:up|down|out)\s+)?(?:(?:its|his|her|their)\
 YAVRU = {"cub", "pup", "chick", "calf", "kit", "kid", "duckling", "owlet", "eaglet", "hatchling"}
 HAYVANLAR = (
     ("feathers", "", "eagle hawk falcon owl raven crow parrot swan pigeon dove sparrow seagull gull crane heron stork penguin robin "
-     "vulture magpie rooster hen duck goose peacock hummingbird finch canary macaw toucan pelican flamingo chicken chick duckling ostrich kingfisher woodpecker nightingale"),
+     "vulture magpie rooster hen duck goose peacock hummingbird finch canary macaw toucan pelican flamingo chicken chick duckling ostrich kingfisher woodpecker nightingale "
+     "albatross emu quail pheasant wren"),
     ("fur", ", standing on all fours", "wolf fox dog puppy cat kitten lion lioness tiger tigress bear horse stallion mare foal deer stag "
      "doe fawn rabbit hare mouse rat squirrel hedgehog leopard panther cheetah lynx badger otter raccoon goat sheep ram lamb cow bull "
      "bison camel donkey hyena jackal coyote husky moose elk pony mule llama alpaca buffalo reindeer antelope gazelle calf hamster gerbil chipmunk weasel ferret skunk "
-     "beaver poodle terrier corgi"),
+     "beaver poodle terrier corgi jaguar cougar puma dingo ewe ox yak wombat meerkat mongoose opossum possum anteater platypus"),
     # Duruşu yazılmaz: "low horizontal body on four clawed legs" sahneye ikinci, küçük bir ejderha çizdirdi
     ("scales", "", "dragon lizard crocodile alligator gecko iguana chameleon"),
     ("leathery skin under a hard shell", "", "turtle tortoise"),
@@ -830,7 +831,9 @@ def _virgulsuz(tarif: str) -> str:
 _ISIYLE = re.compile(r"^(?:an?|the)\s+(?:(?!(?:and|with|in|of)\b)[\w'’-]+\s+){0,3}?([\w'’-]+),\s+(?=an?\s)", re.I)
 _YARATIKLAR = set("dragon unicorn griffin gryphon phoenix pegasus golem yeti robot android droid automaton snowman scarecrow frog toad octopus whale dolphin shark fish seahorse seal walrus "
                   "crab lobster snail bee bumblebee beetle ladybug butterfly moth dragonfly ant spider snake dinosaur elephant rhino rhinoceros hippo hippopotamus monkey gorilla chimpanzee "
-                  "orangutan lemur sloth giraffe zebra kangaroo koala panda pig piglet boar mole bat".split())
+                  "orangutan lemur sloth giraffe zebra kangaroo koala panda pig piglet boar mole bat porcupine armadillo carp koi goldfish trout salmon tuna clownfish angelfish pufferfish "
+                  "swordfish piranha eel stingray jellyfish squid starfish shrimp narwhal orca manatee salamander newt cobra python viper cricket grasshopper mantis wasp firefly "
+                  "caterpillar worm scorpion".split())
 
 
 def _isiyle_anilan(ilk: str) -> tuple[str, str]:
@@ -947,7 +950,7 @@ def alcak_olay(kahraman: str, ozel: str) -> str:
 
 # "The robin rises into the air": portresinde duran kuş havada da kanatları kapalı, asılı gibi çizildi. Tarifteki "wings folded against its body" de
 # (senaryoda ejderhaya ve kartala yazılıyor) uçan karede kalıyordu (27 Aralık).
-_KANATLI = re.compile(rf"\b({'|'.join(sorted(set(HAYVANLAR[0][2].split()) - {'penguin', 'rooster', 'hen', 'peacock', 'chicken', 'chick', 'duckling', 'ostrich'}))}|bird|finch|swallow|wren|canary|nightingale|"
+_KANATLI = re.compile(rf"\b({'|'.join(sorted(set(HAYVANLAR[0][2].split()) - {'penguin', 'rooster', 'hen', 'peacock', 'chicken', 'chick', 'duckling', 'ostrich', 'emu'}))}|bird|finch|swallow|wren|canary|nightingale|"
                       r"kingfisher|jay|bat|dragon|phoenix|griffin|pegasus)(?:\s+(?:hatchling|fledgling|chick|mother|father|king|queen|guardian|spirit))?$", re.I)
 _UCUS = (r"(?:fl(?:y|ies|ying)|soar(?:s|ing)?|glid(?:es?|ing)|hover(?:s|ing)?|swoop(?:s|ing)?|circl(?:es?|ing)\s+(?:\w+\s+)?(?:above|over|overhead|high|in the (?:air|sky))|"
          r"(?:beats?|beating|flaps?|flapping)\s+(?:its|his|her|both)\s+(?:\w+\s+)?wings|(?:takes?|taking)\s+(?:off|flight|wing|to the (?:air|sky))|lifts?\s+off|"
@@ -1355,7 +1358,7 @@ def _dunyadan_cikar(bas: str, nesne: str) -> str:
 
 
 def _yerde_durur(bas: str, nesne: str) -> bool:
-    canli = _HAYVAN_ADI | {"bird", "chick", "butterfly", "moth", "bee", "beetle", "firefly", "dragonfly", "fish", "frog", "snail", "cub", "spider", "ladybug"}
+    canli = _HAYVAN_ADI | YAVRU | _YARATIKLAR - {"robot", "android", "droid", "automaton", "snowman", "scarecrow", "golem", "starfish"} | {"bird"}
     return bool(_hayvan(bas) and ELDE.search(nesne) and not canli & set(re.findall(r"\w+", _ad_obegi(nesne).lower()))
                 and (not _YERE_KONMAZ.search(nesne) or re.search(r"\b(?:toy|model|miniature|paper)\b", nesne, re.I) and not re.search(r"\bhang|\bfloat|\bfl(?:y|ies)", nesne, re.I))
                 and not re.search(r"\bsea turtle\b|\b(?:underwater|undersea|seabed|sea ?floor|ocean floor|coral|reef)\b", bas, re.I))
