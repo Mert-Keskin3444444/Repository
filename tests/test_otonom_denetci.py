@@ -1461,3 +1461,17 @@ def test_kimsesiz_filmde_insan_sorulur(bas, ozel, sorulur):
         assert soru in d.ana_sorulari(bas) and 0.35 < d.ESIK["kimse"] < 0.95
         onarim = d.onarim_metni(bas, soru)
         assert onarim.startswith("Remove the person") and "clothes" not in onarim
+
+
+def test_cikan_sapka_hala_basta_mi():
+    """"He throws his straw hat into the air" karesinde iki şapka vardı: biri havada, biri başında."""
+    ciftci = "An old farmer in his seventies wearing a straw hat and a blue checkered shirt. A green farm at sunrise."
+    torun = "The granddaughter, a girl of sixteen in a yellow raincoat."
+    soru = ("cikan", "Is the man wearing a hat?", False)
+    assert soru in d.sahne_sorulari(ciftci, "He throws his straw hat into the air. Wide full-body shot.")
+    assert soru in d.sahne_sorulari(ciftci, "He takes off his hat and hugs the granddaughter.", torun)
+    for ozel in ("He walks to the gate.", "He pulls his straw hat down over his eyes.", "He throws his straw hat into the air and a cheering crowd claps."):
+        assert not any(t == "cikan" for t, *_ in d.sahne_sorulari(ciftci, ozel))
+    ikinci = "The brother, an old man wearing a black cap and a grey coat."            # "the man" hangisi belli değil
+    assert not any(t == "cikan" for t, *_ in d.sahne_sorulari(ciftci, "He takes off his straw hat.", ikinci))
+    assert d.onarim_metni(ciftci, soru) == ""
