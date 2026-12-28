@@ -51,7 +51,7 @@ afterEach(() => assert.deepEqual(bozukIstekler.splice(0), []));
 
 function kur({ webhook = {}, pods = [], kv = {}, groq, bakiye = 10, stopHata = false, runpodHata = {}, eskiYol = () => ({ errors: [{ message: "pod not found" }] }), tgEdit, ytAciklama = "D" } = {}) {
   // Testler pazartesi 10'da da koşar: o saatte gelen karne sayılan mesajlara karışmasın.
-  const store = new Map(Object.entries({ karne_gun: new Date(Date.now() + 3 * 3600000).toISOString().slice(0, 10), gun_kapali: "1", nobetci: JSON.stringify({ ts: Date.now() }), ...kv })); // nöbetçinin denemesi: nobetci_worker.test.mjs
+  const store = new Map(Object.entries({ karne_gun: new Date(Date.now() + 3 * 3600000).toISOString().slice(0, 10), gun_kapali: "1", yorum_kapali: "1", nobetci: JSON.stringify({ ts: Date.now() }), ...kv })); // nöbetçinin denemesi: nobetci_worker.test.mjs
   const kayit = { tg: [], runpod: [], groq: [], yt: [] };
   const env = {
     TELEGRAM_BOT_TOKEN: "T", TELEGRAM_USER_ID: ID, RUNPOD_API_KEY: "K", GROQ_API_KEY: "G",
@@ -187,28 +187,20 @@ test("Yayınla düğmesine çift dokunuş ilk yorumu iki kez atmaz", async () =>
   assert.equal(b.kayit.yt.filter((y) => y.url.includes("commentThreads")).length, 1);
 });
 
-test("yorum taslağına modelin düşünme metni karışmaz", async () => {
+test("arama yanıtına modelin düşünme metni karışmaz", async () => {
   const b = kur();
   const asil = globalThis.fetch;
   const istek = [];
   globalThis.fetch = async (url, init) => {
-    if (String(url).includes("commentThreads")) return Response.json({ items: [{ snippet: { topLevelComment: { id: "y1", snippet: { authorDisplayName: "Ali", textOriginal: "Çok güzel olmuş" } } } }] });
+    if (String(url).includes("duckduckgo")) return new Response('<a class="result__snippet" href="x">Bugün güneşli</a>');
     if (!String(url).includes("groq.com")) return asil(url, init);
     const g = JSON.parse(init.body);
     istek.push(g);
     return Response.json({ choices: [{ message: { content: g.model.startsWith("qwen/") ? `${g.reasoning_effort === "none" ? "" : "<think>Kısa yazayım.</think>"}Teşekkürler Ali!` : "" } }] });
   };
-  await b.yaz("/yorumlar");
+  await b.yaz("/ara bugün hava nasıl");
   assert.deepEqual(istek.map((g) => g.reasoning_effort), ["low", "none"]);
-  assert.ok(b.kayit.tg.some((m) => m.text?.includes('Taslak Yanıt:\n"Teşekkürler Ali!"')));
-});
-
-test("gönderilemeyen yorum yanıtının taslağı silinmez, yeniden denenir", async () => {
-  const b = kur({ kv: { "yt_reply:k1": JSON.stringify({ commentId: "c", author: "Ayşe", textOrig: "Güzel", draft: "Teşekkürler" }) } });
-  await b.dokun("/yorum_gonder k1"); // sahte YouTube yanıtında kimlik yok: gönderilemedi
-  assert.match(b.son().text, /^❌ Gönderilemedi[^]*Teşekkürler/);
-  assert.equal(dugmeler(b.son())[0].callback_data, "/yorum_gonder k1");
-  assert.ok(b.store.has("yt_reply:k1"));
+  assert.equal(b.son().text, "Teşekkürler Ali!");
 });
 
 test("ilerleme tek mesajı günceller, sessiz bildirim mesaj atmaz", async () => {

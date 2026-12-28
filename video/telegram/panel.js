@@ -18,6 +18,7 @@ import { gunZamanlayici } from "./gunler.js";
 import { karneZamanlayici } from "./karne.js";
 import { otopilotZamanlayici, podSaati } from "./otopilot.js";
 import { yedekZamanlayici } from "./yedek.js";
+import { yorumZamanlayici } from "./yorum.js";
 import { GROQ, modelDurumu } from "./model.js";
 import { bostaSn, sureAdi } from "./kapanma.js";
 
@@ -220,7 +221,7 @@ export async function hesap(o) {
   return { ...h, acik: h.pods.filter((p) => p.desiredStatus === "RUNNING"), uretim: await o.a.uretimPodlari(o.env, h.pods) };
 }
 
-async function yt(token, yol, init = {}) {
+export async function yt(token, yol, init = {}) {
   return fetch(`https://www.googleapis.com/youtube/v3/${yol}`, {
     ...init,
     signal: AbortSignal.timeout(9000),
@@ -879,7 +880,7 @@ const yardimEkrani = (o) =>
       "",
       "<b>📺 YouTube</b>",
       "/videolar yönet • /onaylar yayın bekleyenler",
-      "/yorumlar AI yanıt • /ceviri 8 dil • /yayin_mod",
+      "/yorumlar izleyiciye hazır yanıtlar • /ceviri 8 dil • /yayin_mod",
       "/takvim biten videolar her gün seçtiğin saatte çıksın",
       "/hesaplar bağlı hesapların: TikTok, Instagram ve başka YouTube kanalı bağla",
       "",
@@ -1213,6 +1214,7 @@ export async function panelZamanlayici(o, bakiye, acikPod = null) {
   isler.push(() => podSaati(o, acikPod));
   isler.push(() => otopilotZamanlayici(o, bakiye, acikPod));
   isler.push(() => yedekZamanlayici(o));
+  isler.push(() => yorumZamanlayici(o));
   if (d.komut !== SURUM) {
     isler.push(async () => {
       const r = await a.tgCall(env.TELEGRAM_BOT_TOKEN, "setMyCommands", { commands: KOMUTLAR.map(([command, description]) => ({ command, description })) });

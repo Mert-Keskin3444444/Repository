@@ -33,6 +33,7 @@ import { otopilotKomutu, otopilotYaniti } from "./otopilot.js";
 import { incelemeDersi, incelemeGeldi, incelemeKomutu } from "./inceleme.js";
 import { haftalikYedek, yedekDosyasi, yedekKomutu } from "./yedek.js";
 import { sesimKaydi, sesimKomutu, sesimYaniti } from "./sesim.js";
+import { yorumHaberi, yorumKomutu, yorumYaniti } from "./yorum.js";
 import { cfSor, groqSor } from "./model.js";
 import { izle, yarimKomutu, yarimZamanlayici } from "./yarim.js";
 import { anahtarKomutu, anahtarliEnv, anahtarMi, anahtarYaniti, gizliMi, podMu, podunJetonu, ytOturum } from "./anahtar.js";
@@ -185,7 +186,7 @@ async function isBitti(env, id) {
 }
 
 // Para harcatan, iş ekleyen veya YouTube'a yazan düğmeler: iş sürerken aynı düğmeye ikinci dokunuş yok sayılır (çift iş, çift pod, çift yorum olmasın).
-const TEK_SEFERLIK = /^\+?\/(?:yayinla|yorum_gonder|ceviri|uret_sec|uret_rastgele|uret_tarz karisik|uret_yenile|yukle_tekrar|asistan_yap|trend|film_kur|secim|secim_yaz|secim_devam|devam|dizi_yeni|dizi_bolum|dizi_yaz|takvim diz|fikir uret|gunler fikir)\b/;
+const TEK_SEFERLIK = /^\+?\/(?:yayinla|yorum gonder|yorum hepsi|ceviri|uret_sec|uret_rastgele|uret_tarz karisik|uret_yenile|yukle_tekrar|asistan_yap|trend|film_kur|secim|secim_yaz|secim_devam|devam|dizi_yeni|dizi_bolum|dizi_yaz|takvim diz|fikir uret|gunler fikir)\b/;
 const POD_ACAN = /^\+?\/(?:uret_baslat|ac|olustur_pod|otofabrika ac)\b/;
 const suren = new Set();
 async function tekSefer(env, anahtar, calis) {
@@ -3149,6 +3150,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
   if (await incelemeKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await yedekKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await sesimKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
+  if (await yorumKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await onizlemeKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await sosyalKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await onarimKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
@@ -3471,145 +3473,6 @@ async function runCommand(cmdText, env, chatId, messageId) {
         ],
       ],
     });
-    return;
-  }
-
-  if (cmd === "/yorumlar") {
-    const token = await ytAccessToken(env);
-    if (!token) {
-      await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, "YouTube bağlantısı eksik.", SYSTEM_MENU);
-      return;
-    }
-    const ch = await fetch(
-      "https://www.googleapis.com/youtube/v3/channels?part=snippet&mine=true",
-      { signal: AbortSignal.timeout(7000), headers: { Authorization: `Bearer ${token}` } }
-    )
-      .then((r) => r.json())
-      .catch(() => ({}));
-    const chId = ch?.items?.[0]?.id;
-    if (!chId) {
-      await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, "Kanal ID alınamadı.", YT_MENU);
-      return;
-    }
-    const cm = await fetch(
-      `https://www.googleapis.com/youtube/v3/commentThreads?part=snippet,replies&allThreadsRelatedToChannelId=${chId}&maxResults=50&order=time`,
-      { signal: AbortSignal.timeout(7000), headers: { Authorization: `Bearer ${token}` } }
-    )
-      .then((r) => r.json())
-      .catch(() => ({}));
-    if (!Array.isArray(cm?.items)) {
-      await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, `⚠️ Yorumlar okunamadı: ${cm?.error?.message || "YouTube yanıt vermedi"}`, YT_MENU);
-      return;
-    }
-    // Botun attığı ilk yorum ve kanalın zaten yanıtladıkları gelmesin: yoksa kendi kendimize yanıt yazardık.
-    const bizden = (y) => y?.snippet?.authorChannelId?.value === chId;
-    const items = cm.items.filter((c) => !bizden(c.snippet?.topLevelComment) && !(c.replies?.comments || []).some(bizden)).slice(0, 3);
-    if (!items.length) {
-      await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, "💬 Yanıt bekleyen yorum yok.", YT_MENU);
-      return;
-    }
-    await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, `💬 Son ${items.length} yorum için yanıt taslakları hazırlanıyor...`, YT_MENU);
-    for (const c of items) {
-      const top = c.snippet?.topLevelComment || {};
-      const sn = top.snippet || {};
-      const commentId = top.id || "";
-      const author = sn.authorDisplayName || "İzleyici";
-      const textOrig = String(sn.textOriginal || "").slice(0, 300);
-      if (!commentId || !textOrig) continue;
-      let draft = "";
-      if (env.GROQ_API_KEY) {
-        draft = await askGroq(
-          env,
-          `${tekSatir(ch.items[0].snippet?.title) || "Kendi"} YouTube kanalına gelen şu yoruma SADECE tek cümlelik samimi, sıcak, doğal bir Türkçe yanıt yaz (tırnak veya açıklama ekleme):\n"${textOrig}"`,
-          []
-        );
-      }
-      if (!draft) draft = "Çok teşekkür ederim, güzel yorumun beni mutlu etti!";
-      const shortKey = String(Date.now()).slice(-7) + Math.random().toString(36).slice(2, 5);
-      if (env.CHAT_MEMORY) {
-        await env.CHAT_MEMORY.put(
-          `yt_reply:${shortKey}`,
-          JSON.stringify({ commentId, author, textOrig, draft }),
-          { expirationTtl: 86400 }
-        ).catch(() => {});
-      }
-      await tgRender(
-        env.TELEGRAM_BOT_TOKEN,
-        chatId,
-        null,
-        `💬 ${author}:\n"${textOrig}"\n\n✍️ Taslak Yanıt:\n"${draft}"`,
-        {
-          inline_keyboard: [
-            [
-              { text: "✅ YouTube'a Gönder", callback_data: `/yorum_gonder ${shortKey}` },
-              { text: "❌ Geç", callback_data: `/yorum_gec ${shortKey}` },
-            ],
-          ],
-        }
-      );
-    }
-    return;
-  }
-
-  if (cmd === "/yorum_gonder") {
-    const shortKey = String(parts[1] || "").trim();
-    if (!shortKey || !env.CHAT_MEMORY) {
-      await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, "Yanıt taslağı bulunamadı.", YT_MENU);
-      return;
-    }
-    const saved = await env.CHAT_MEMORY.get(`yt_reply:${shortKey}`, { type: "json" }).catch(() => null);
-    if (!saved?.commentId || !saved?.draft) {
-      await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, "Yanıt taslağının süresi dolmuş.", YT_MENU);
-      return;
-    }
-    const token = await ytAccessToken(env);
-    if (!token) {
-      await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, "YouTube bağlantısı yenilenemedi.", YT_MENU);
-      return;
-    }
-    const pr = await fetch("https://www.googleapis.com/youtube/v3/comments?part=snippet", {
-      method: "POST",
-      signal: AbortSignal.timeout(8000),
-      headers: {
-        Authorization: `Bearer ${token}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        snippet: {
-          parentId: saved.commentId,
-          textOriginal: saved.draft,
-        },
-      }),
-    })
-      .then((r) => r.json())
-      .catch(() => ({}));
-    if (pr?.id) {
-      await env.CHAT_MEMORY.delete(`yt_reply:${shortKey}`).catch(() => {});
-      await tgRender(
-        env.TELEGRAM_BOT_TOKEN,
-        chatId,
-        messageId,
-        `✅ Yanıt YouTube'a gönderildi!\n\n👤 ${saved.author}\n✍️ "${saved.draft}"`,
-        YT_MENU
-      );
-    } else {
-      await tgRender(
-        env.TELEGRAM_BOT_TOKEN,
-        chatId,
-        messageId,
-        `❌ Gönderilemedi: ${pr?.error?.message || "bilinmeyen hata"}\n\n👤 ${saved.author}\n✍️ "${saved.draft}"`,
-        { inline_keyboard: [[{ text: "🔄 Tekrar Dene", callback_data: `/yorum_gonder ${shortKey}` }, { text: "❌ Geç", callback_data: `/yorum_gec ${shortKey}` }], ...YT_MENU.inline_keyboard] }
-      );
-    }
-    return;
-  }
-
-  if (cmd === "/yorum_gec") {
-    const shortKey = String(parts[1] || "").trim();
-    if (shortKey && env.CHAT_MEMORY) {
-      await env.CHAT_MEMORY.delete(`yt_reply:${shortKey}`).catch(() => {});
-    }
-    await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, "⏭ Yorum geçildi.", YT_MENU);
     return;
   }
 
@@ -4876,6 +4739,7 @@ async function guncellemeIsle(hamEnv, update) {
     if (anahtarMi(metin)) return anahtarYaniti(panelOrtami(env, chatId), metin, msg.message_id);
     if (await sosyalYaniti(panelOrtami(env, chatId), istem, metin, msg?.message_id)) return;
     if (await duzenlemeYaniti(panelOrtami(env, chatId), istem, metin)) return;
+    if (await yorumYaniti(panelOrtami(env, chatId), istem, metin, voice)) return;
     if (await diziYaniti(panelOrtami(env, chatId), istem, metin)) return;
     if (await otopilotYaniti(panelOrtami(env, chatId), istem, metin)) return;
     if (await fikirYaniti(panelOrtami(env, chatId), msg?.reply_to_message, metin)) return;
@@ -5005,6 +4869,7 @@ export class SenaryoYazari {
         else if (is.update.yedek) await haftalikYedek(o);
         else if (is.update.kazanc) await gunlukOlcum(o);
         else if (is.update.karne) await karneZamanlayici(o);
+        else if (is.update.yorum) await yorumHaberi(o);
         else if (is.update.ozelGun) await gunHaberi(o, is.update.ozelGun);
         else if (is.update.asistan) await asistanYaz(o, is.update.asistan);
         else if (fabrika) await fabrikaYaz(env, fabrika);
