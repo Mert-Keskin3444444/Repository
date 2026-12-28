@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import { test } from "node:test";
-import { fikirlereBol, fikirYazisi } from "../video/telegram/fikir.js";
+import { fikirlereBol, fikirYazisi, siradakiFikir } from "../video/telegram/fikir.js";
 import { nesneTaklit } from "./nesne_taklit.mjs";
 import { podAcan, runpodTaklit } from "./runpod_taklit.mjs";
 
@@ -47,7 +47,7 @@ function kur({ kv = {}, groq = () => PAKET } = {}) {
   const mesaj = (text, ek) => yolla({ update_id: Math.random(), message: { message_id: 8, text, from: { id: 42 }, chat: { id: 42 }, ...ek } });
   const b = {
     store, env, son, istekler, yaz: mesaj, yazar: () => env.YAZAR.calistir(),
-    dokun: (data) => yolla({ callback_query: { id: "1", data, from: { id: 42 }, message: { message_id: 7, chat: { id: 42 } } } }),
+    dokun: (data, message_id = 7) => yolla({ callback_query: { id: "1", data, from: { id: 42 }, message: { message_id, chat: { id: 42 } } } }),
     yanitla: async (text) => { await mesaj(text, { reply_to_message: { text: son().text } }); await b.yazar(); },
     tuslar: () => son().reply_markup.inline_keyboard.flat(),
     tus: (ad) => b.tuslar().find((t) => t.text.includes(ad))?.callback_data,
@@ -58,6 +58,8 @@ function kur({ kv = {}, groq = () => PAKET } = {}) {
   };
   return b;
 }
+const kvGet = async (env, k, v = null, tur) => (await env.CHAT_MEMORY.get(k, tur)) ?? v;
+const siradaki = (b) => siradakiFikir(b.env, kvGet);
 const defter = (...m) => JSON.stringify(m.map((metin, i) => ({ id: `abcdef${i}`, metin, ts: 1, grup: `g${i}` })));
 
 test("mesaj fikirlere bölünür: satır, madde, paragraf; yarım satır öncekine eklenir", () => {
@@ -73,6 +75,7 @@ test("düz yazıdaki fikir ayrılır, başka mesaja dokunulmaz", () => {
     ["fikir: karda kalan postacı", "karda kalan postacı"], ["YENİ FİKİR: Işıklı kapı", "Işıklı kapı"], ["Fikrim şu: İhtiyar balıkçı", "İhtiyar balıkçı"],
     ["Şunu fikirlere ekle: karda kalan postacı", "karda kalan postacı"], ["fikir defterine yaz karda kalan postacı", "karda kalan postacı"], ["Karda kalan postacı, bunu fikirlerime ekle.", "Karda kalan postacı"],
     ["karda kalan postacı deftere yaz", "karda kalan postacı"], ["fikir:\nBir\nİki", "Bir\nİki"],
+    ["bunu deftere yaz", null], ["Bu fikri de fikir defterine ekle.", null], ["deftere yaz", null], ["fikir:", null], ["Onu fikirlere ekle", null], ["Bunu arayan adam deftere yaz", "Bunu arayan adam"],
     ["bana bir fikir ver", ""], ["fikir ver", ""], ["bir fikrim var, şunu üret", ""], ["fikir yaz bana", ""], ["bu fikir nasıl sence", ""], ["postacı defterine not yazar ve kaybeder", ""], ["/uret fikir: x", ""], ["kuyruk", ""],
   ]) assert.equal(fikirYazisi(yazi), fikir, yazi);
 });
@@ -151,18 +154,63 @@ test("senaryosu yazılmış fikir silinirse o senaryo üretilmez, sıradaki fiki
 
 test("üç kez yazılamayan fikir atlanır ve ekranda söylenir; öne alınca yeniden denenir", async () => {
   const b = kur({ kv: { fikirler: defter("Bozuk fikir bu", "Karda kalan postacı"), otofabrika_mode: "on", otofabrika_kalan: "1" }, groq: (g) => (g.includes("Bozuk fikir") ? null : PAKET) });
-  for (let i = 0; i < 3; i++) {
-    b.store.delete("otofabrika_bekle");
-    assert.equal((await b.kuyruk()).length, 0);
+  assert.equal((await b.kuyruk()).length, 0);
+  assert.equal(await siradaki(b), "Karda kalan postacı", "yazılamayan fikir yolu kapatmaz");
+  await b.dokun("/fikir ac abcdef0");
+  assert.match(b.son().text, /⏳ Senaryosu yazılamadı/);
+  const asil = Date.now;
+  try {
+    const saatte = (s) => { Date.now = () => asil() + s * 3600000; b.store.delete("otofabrika_bekle"); };
+    saatte(0.9);
+    assert.equal(await siradaki(b), "Karda kalan postacı");
+    for (const [saat, olmadi] of [[1.1, 2], [7.2, 3]]) {
+      saatte(saat);
+      assert.equal((await b.kuyruk()).length, 0);
+      assert.equal(b.fikirler()[0].olmadi, olmadi);
+      assert.equal(await siradaki(b), "Karda kalan postacı");
+    }
+    saatte(100);
+    assert.equal(await siradaki(b), "Karda kalan postacı", "üçüncüden sonra kendiliğinden denenmez");
+  } finally {
+    Date.now = asil;
   }
-  assert.equal(b.fikirler()[0].olmadi, 3);
   b.store.delete("otofabrika_bekle");
   assert.equal((await b.kuyruk())[0].konu, "Karda kalan postacı");
   await b.dokun("/fikir");
   assert.match(b.son().text, /⚠️ Bozuk fikir/);
   await b.dokun("/fikir ac abcdef0");
   await b.dokun(b.tus("En Öne Al"));
-  assert.equal("olmadi" in b.fikirler()[0], false);
+  assert.equal("olmadi" in b.fikirler()[0] || "bekle" in b.fikirler()[0], false);
+});
+
+test("yapay zekâ susunca defter tükenmez: her fikir bir kez denenir, sonra bekler", async () => {
+  const b = kur({ kv: { fikirler: defter("Bir fikir burada", "İki fikir burada", "Üç fikir burada"), otofabrika_mode: "on", otofabrika_kalan: "1" }, groq: () => null });
+  for (let i = 0; i < 8; i++) {
+    b.store.delete("otofabrika_bekle");
+    await b.kuyruk();
+  }
+  assert.deepEqual(b.fikirler().map((f) => f.olmadi), [1, 1, 1]);
+});
+
+test("aynı fikrin iki ayrı mesajdaki düğmesi tek senaryo yazdırır", async () => {
+  const b = kur({ kv: { fikirler: defter("Karda kalan postacı") } });
+  await b.dokun("/fikir uret abcdef0", 7);
+  await b.dokun("/fikir uret abcdef0", 9);
+  assert.match(b.son().text, /zaten yazılıyor/);
+  await b.yazar();
+  assert.equal((await b.kuyruk()).length, 1);
+});
+
+test("\"bunu deftere yaz\" yanıtlanan mesajı alır, tek başına yazılınca deftere bir şey girmez", async () => {
+  const b = kur();
+  await b.yaz("bunu deftere yaz");
+  assert.match(b.son().text, /Hangi fikri yazacağımı göremedim/);
+  await b.yaz("bunu fikirlere ekle", { reply_to_message: { text: "✅ Kuyruğa eklendi", from: { is_bot: true } } });
+  await b.yazar();
+  assert.deepEqual(b.metinler(), []);
+  await b.yaz("bunu fikirlere ekle", { reply_to_message: { text: "Karda kalan postacı köye ilaç yetiştirir", from: { id: 42 } } });
+  await b.yazar();
+  assert.deepEqual(b.metinler(), ["Karda kalan postacı köye ilaç yetiştirir"]);
 });
 
 test("defter otomatik üretime kapatılınca konuyu bot bulur, fikir yerinde kalır", async () => {

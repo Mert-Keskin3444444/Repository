@@ -1,15 +1,16 @@
 /**
  * Fikir defteri (/fikir): Mert aklına geleni yazar, Otopilot ve Oto-Fabrika konuyu önce buradan, sırayla alır; defter boşsa konuyu bot bulur.
  *
- * Fikir ancak senaryosu üretime verilince defterden düşer. Senaryosu üç kez yazılamayan atlanır, öbürlerinin yolunu kapatmaz.
- * Kayıtlar: fikirler [{ id, metin, ts, grup, olmadi }], fikir_kapali "1" (otomatik üretim deftere bakmaz), fikir_silinen { sira, fikir }.
+ * Fikir ancak senaryosu üretime verilince defterden düşer. Yazılamayan fikir bir süre bekler, sıra ötekilere geçer; üç kez olursa atlanır.
+ * Kayıtlar: fikirler [{ id, metin, ts, grup, olmadi, bekle: bundan önce yeniden denenmez }], fikir_kapali "1" (otomatik üretim deftere bakmaz), fikir_silinen { sira, fikir }.
  */
-import { ANA, ciz, dugme, e, kisa, parcala } from "./panel.js";
+import { ANA, ciz, dugme, e, kisa, parcala, tarih } from "./panel.js";
 
 const EN_COK = 50;
 const HARF = 4000;
 const SAYFA = 10;
 const EN_COK_DENEME = 3;
+const BEKLEME_SAAT = [1, 6, 0]; // yapay zekâ susunca bütün fikirler birkaç dakikada hakkını tüketmesin
 const ISTEM = "💡 Fikrini yaz";
 
 const fikirleriOku = async (kvGet, env) => (await kvGet(env, "fikirler", [], "json")) || [];
@@ -19,7 +20,7 @@ const yaz = (env, liste) => env.CHAT_MEMORY.put("fikirler", JSON.stringify(liste
 /** Otomatik üretimin sıradaki konusu; defter boşsa ya da Mert kapattıysa boş. */
 export async function siradakiFikir(env, kvGet) {
   const [liste, kapali] = await Promise.all([fikirleriOku(kvGet, env), kvGet(env, "fikir_kapali")]);
-  return kapali ? "" : liste.find((f) => (f.olmadi || 0) < EN_COK_DENEME)?.metin || "";
+  return kapali ? "" : liste.find((f) => (f.olmadi || 0) < EN_COK_DENEME && !(f.bekle > Date.now()))?.metin || "";
 }
 export const fikirDuruyor = async (env, kvGet, metin) => (await fikirleriOku(kvGet, env)).some((f) => f.metin === metin);
 /** Senaryosu üretime verilen konu defterdeyse düşer. */
@@ -27,10 +28,11 @@ export async function fikirKullanildi(env, kvGet, metin) {
   const liste = await fikirleriOku(kvGet, env);
   if (liste.some((f) => f.metin === metin)) await yaz(env, liste.filter((f) => f.metin !== metin));
 }
-/** Senaryosu yazılamadı: üçüncüsünden sonra sıra ötekilere geçer. */
+/** Senaryosu yazılamadı: kusur fikirde de olabilir yapay zekâda da. */
 export async function fikirOlmadi(env, kvGet, metin) {
   const liste = await fikirleriOku(kvGet, env);
-  if (liste.some((f) => f.metin === metin)) await yaz(env, liste.map((f) => (f.metin === metin ? { ...f, olmadi: (f.olmadi || 0) + 1 } : f)));
+  const say = (f) => ({ ...f, olmadi: (f.olmadi || 0) + 1, bekle: Date.now() + (BEKLEME_SAAT[f.olmadi || 0] || 0) * 3600000 });
+  if (liste.some((f) => f.metin === metin)) await yaz(env, liste.map((f) => (f.metin === metin ? say(f) : f)));
 }
 /** Otopilot ve Oto-Fabrika ekranlarının satırı; alınacak fikir yoksa null. */
 export async function fikirSatiri(o) {
@@ -63,12 +65,16 @@ const YAZILIS = [
   new RegExp(`^(?:(?:bunu|şunu|bunları|şunları) )?${KIME} (?:(?:bunu|şunu|bunları|şunları) )?${KOY}(?:\\s*[:,.]\\s*|\\s+)`, "u"),
 ];
 const SONDA = new RegExp(`[\\s,.;:]+(?:(?:bunu|şunu|bunları|bu) )?(?:da )?${KIME} ${KOY}[.!]*$`, "u");
-/** "fikir: ..." ya da "... bunu fikirlere ekle" diye yazılan mesajdaki fikir; öyle değilse boş. */
+const BOS = /^(?:(?:bunu|şunu|onu|bunları|şunları|onları|bu|şu|o|fikri|fikirleri|mesajı|da|de|lütfen)(?!\p{L})[\s,.:;!]*)*$/u;
+/** "fikir: ..." ya da "... bunu fikirlere ekle" diye yazılan mesajdaki fikir; öyle değilse boş, fikrin kendisi yazılmamışsa null. */
 export function fikirYazisi(metin) {
   const m = String(metin || "").trim(), kucuk = m.toLocaleLowerCase("tr"); // boyu değişmez, kesim asıl yazıdan yapılır
   if (m.startsWith("/")) return "";
   const bas = YAZILIS.map((d) => kucuk.match(d)?.[0].length).find(Boolean);
-  return bas ? m.slice(bas) : SONDA.test(kucuk) ? m.slice(0, kucuk.search(SONDA)) : "";
+  const son = ` ${kucuk}`.search(SONDA);
+  if (!bas && son < 0) return "";
+  const fikir = bas ? m.slice(bas) : m.slice(0, Math.max(0, son - 1));
+  return BOS.test(fikir.toLocaleLowerCase("tr")) ? null : fikir;
 }
 
 // ───────── Ekranlar ─────────
@@ -107,7 +113,7 @@ async function fikirKarti(o, liste, sira) {
     [
       `💡 <b>${sira + 1}. FİKİR</b>`,
       `<blockquote expandable>${e(f.metin.slice(0, 3000))}</blockquote>`,
-      (f.olmadi || 0) >= EN_COK_DENEME ? "⚠️ Senaryosu üç kez yazılamadı, otomatik üretim bunu atlıyor. Öne alırsan yeniden dener." : null,
+      (f.olmadi || 0) >= EN_COK_DENEME ? "⚠️ Senaryosu üç kez yazılamadı, otomatik üretim bunu atlıyor. Öne alırsan yeniden dener." : f.bekle > Date.now() ? `⏳ Senaryosu yazılamadı, ${tarih(f.bekle)} sonrasında yeniden denenir.` : null,
       "🎬 Senaryosunu yazıp kuyruğa koyarım. Pod açılmaz, ücret yazmaz.",
     ],
     [
@@ -139,11 +145,12 @@ async function ekle(o, metin) {
 }
 
 /** Fikir istemine verilen yanıt, "fikir: ..." diye yazılan mesaj ya da defteri soran söz. Öyle değilse false döner. */
-export async function fikirYaniti(o, istem, metin) {
+export async function fikirYaniti(o, yanitlanan, metin) {
   if (/^(?:fikirler(?:im)?|fikir defter(?:i|im))$/.test(metin.trim().toLocaleLowerCase("tr"))) return defter(o).then(() => true);
-  const fikir = String(istem || "").startsWith(ISTEM) && !metin.startsWith("/") ? metin : fikirYazisi(metin);
-  if (!fikir) return false;
-  await ekle(o, fikir);
+  let fikir = String(yanitlanan?.text || "").startsWith(ISTEM) && !metin.startsWith("/") ? metin : fikirYazisi(metin);
+  if (fikir === "") return false;
+  if (fikir === null && !yanitlanan?.from?.is_bot) fikir = yanitlanan?.text; // kendi mesajına yanıt verip "bunu deftere yaz" dedi
+  await (fikir ? ekle(o, fikir) : defter(o, { not: "ℹ️ Hangi fikri yazacağımı göremedim. Fikri de aynı mesaja yaz." }));
   return true;
 }
 
@@ -178,7 +185,7 @@ export async function fikirKomutu(cmd, parts, o) {
     else if (is === "ac") await fikirKarti(o, liste, sira);
     else if (is === "uret") await o.a.konuyuYaz(o, f.metin); // kuyruğa girince defterden düşer
     else if (is === "bas") {
-      const { olmadi, ...temiz } = f, yeni = [temiz, ...liste.filter((x) => x !== f)];
+      const { olmadi, bekle, ...temiz } = f, yeni = [temiz, ...liste.filter((x) => x !== f)];
       await yaz(o.env, yeni);
       await defter(o, { liste: yeni, not: "⬆️ En öne aldım, otomatik üretim sırada bunu kullanır." });
     } else if (is === "sil") {
