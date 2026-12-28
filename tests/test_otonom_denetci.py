@@ -140,6 +140,27 @@ def test_tek_goz_uzun_tarifte_de_sorulur(goz, var):
         assert f"one single large {'round ' if 'round' in goz else ''}" in d.onarim_metni(bas, ("goz", "", True)) and "large large" not in d.onarim_metni(bas, ("goz", "", True))
 
 
+def test_tek_goz_sahnelerde_iki_goz_diye_sorulur():
+    """Ana görselde tek olan göz sahnede ikilenince soran yoktu; yandan görünen doğru kareye "exactly one eye" 0,36 verdi."""
+    bas = f"A small tin robot with one round blue glass eye and a red scarf. {DUNYA}."
+    soru = ("goz", "Does the robot have two eyes?", False)
+    for kadraj in ("Close-up of its head, 85mm lens.", "Waist-up medium shot, 50mm lens.", "Full-body shot, 35mm lens."):
+        assert soru in d.sahne_sorulari(bas, f"It looks up. {kadraj}")
+    assert soru not in d.sahne_sorulari(bas, "It looks up. Over-the-shoulder shot, 50mm lens.") and soru not in d.sahne_sorulari(bas, "It looks up. Wide establishing shot, 24mm lens.")
+    assert "one single large round blue glass eye" in d.onarim_metni(bas, soru)
+    assert not [t for t, *_ in d.sahne_sorulari(f"A small tin robot with two blue eyes. {DUNYA}.", "It looks up. Close-up.") if t == "goz"]
+
+
+@pytest.mark.parametrize("tarif, sac", [
+    ("a girl of six with two blond pigtails, freckles and a yellow coat", "blond hair"), ("a woman with a long silver braid and a blue coat", "silver hair"), ("a tiny woman with a white bun, a purple coat", "white hair"),
+    ("a man with a black topknot and a grey robe", "black hair"), ("a woman with her auburn hair in a loose braid", "auburn hair"), ("a woman with a long silver-streaked black braid", None),
+    ("a woman with a thick blond braid and a red beanie", None), ("a girl with a red ribbon on her braid", None), ("a woman with a brown bun in her hand", None), ("a woman with white buns on a tray", None)])
+def test_orgunun_rengi_sac_rengi_diye_sorulur(tarif, sac):
+    """"Two blond pigtails" yazan kızın saçı hiç sorulmuyordu."""
+    sorular = [s for t, s, _ in d.ana_sorulari(f"{tarif[:1].upper()}{tarif[1:]}. {DUNYA}.") if "hair" in str(s)]
+    assert sorular == ([f"Does the {'girl' if 'girl' in tarif else 'man' if ' man ' in tarif else 'woman'} have {sac}?"] if sac else [])
+
+
 def test_tek_goz_onariminda_rengi_ve_cami_kalir():
     bas = f"A waist-high tin robot with one big blue glass eye in the middle of its face. {DUNYA}."
     assert "one single large blue glass eye in the middle of its face" in d.onarim_metni(bas, ("goz", "", True))
