@@ -25,6 +25,8 @@ import { onizlemeKomutu } from "./onizleme.js";
 import { gorunumKomutu, kapakGeldi, kapakZamanlayici } from "./gorunum.js";
 import { GERCEKLIK, hamleCekirdegi, HAMLELER, KALIPLAR, karistir, tarzTohumu, tohumKonu } from "./konu.js";
 import { takvimBildirimi, takvimKomutu } from "./takvim.js";
+import { karneKomutu, tutanDersi } from "./karne.js";
+import { otopilotKomutu, otopilotYaniti } from "./otopilot.js";
 import { cfSor, groqSor } from "./model.js";
 import { anahtarKomutu, anahtarliEnv, anahtarMi, anahtarYaniti, gizliMi, podMu, podunJetonu, ytOturum } from "./anahtar.js";
 import { menuKomutu } from "./menu.js";
@@ -472,7 +474,7 @@ async function kanalDersiYenile(env) {
   const kanal = token ? await kanalOku({ env }, token) : null;
   const videolar = kanal ? await sonVideolar(token, kanal.liste, 50) : [];
   // Okunamayan gün (kota, kopuk ağ) boş liste döner ve eski dersi silmez; bir sonraki deneme yine yarın yapılır.
-  const metin = videolar.length ? kanalDersi(videolar) : eski?.metin || "";
+  const metin = videolar.length ? kanalDersi(videolar) + (await tutanDersi(panelOrtami(env), videolar)) : eski?.metin || "";
   await env.CHAT_MEMORY.put("kanal_dersi", JSON.stringify({ ts: Date.now(), metin }));
   if (videolar.length) await kocYenile(env, kvGet, token, videolar);
 }
@@ -3065,6 +3067,8 @@ async function runCommand(cmdText, env, chatId, messageId) {
   if (await ayarKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await gorunumKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await takvimKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
+  if (await karneKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
+  if (await otopilotKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await onizlemeKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await sosyalKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await onarimKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
@@ -4789,6 +4793,7 @@ async function guncellemeIsle(hamEnv, update) {
     if (await sosyalYaniti(panelOrtami(env, chatId), istem, metin, msg?.message_id)) return;
     if (await duzenlemeYaniti(panelOrtami(env, chatId), istem, metin)) return;
     if (await diziYaniti(panelOrtami(env, chatId), istem, metin)) return;
+    if (await otopilotYaniti(panelOrtami(env, chatId), istem, metin)) return;
     if (await kapanmaYaniti(panelOrtami(env, chatId), istem, metin)) return;
     const yanitKomutu = !metin.startsWith("/") && { [KONU_ISTEMI]: "/uret", [GELISTIR_ISTEMI]: "/gelistir" }[String(istem || "").split("\n")[0]];
     const komut = yanitKomutu ? `${yanitKomutu} ${metin}` : metin;

@@ -50,7 +50,8 @@ const istekBak = (g) => {
 afterEach(() => assert.deepEqual(bozukIstekler.splice(0), []));
 
 function kur({ webhook = {}, pods = [], kv = {}, groq, bakiye = 10, stopHata = false, runpodHata = {}, eskiYol = () => ({ errors: [{ message: "pod not found" }] }), tgEdit, ytAciklama = "D" } = {}) {
-  const store = new Map(Object.entries({ nobetci: JSON.stringify({ ts: Date.now() }), ...kv })); // nöbetçinin denemesi: nobetci_worker.test.mjs
+  // Testler pazartesi 10'da da koşar: o saatte gelen karne sayılan mesajlara karışmasın.
+  const store = new Map(Object.entries({ karne_gun: new Date(Date.now() + 3 * 3600000).toISOString().slice(0, 10), nobetci: JSON.stringify({ ts: Date.now() }), ...kv })); // nöbetçinin denemesi: nobetci_worker.test.mjs
   const kayit = { tg: [], runpod: [], groq: [], yt: [] };
   const env = {
     TELEGRAM_BOT_TOKEN: "T", TELEGRAM_USER_ID: ID, RUNPOD_API_KEY: "K", GROQ_API_KEY: "G",
@@ -1590,7 +1591,8 @@ test("suya giren kahramanın boş bırakılan yeri kıyının adından kurulur; 
 test("Rastgele kanalın gerçek izlenmelerinden öğrenir: günde bir ölçülür, az veriyle ders çıkarılmaz", async () => {
   const video = (n, izlenme, ek = {}) => ({ id: `v${n}`, snippet: { title: `Video ${n} #shorts`, publishedAt: new Date(Date.now() - (ek.gun ?? 10) * 86400000).toISOString() }, statistics: { viewCount: String(izlenme) }, status: { privacyStatus: ek.gizli ? "private" : "public" } });
   const olc = async (videolar, kv = {}) => {
-    const b = kur({ kv, groq: (g) => (kararIstegi(g) ? { adaylar: [aday("Uçmayı bilmeyen penguen buz pistinde rakip martıyı kızakla geçip kupayı düşürür", 9)] } : paket(6)) });
+    // Karne aynı listeyi kendi ölçümü için ayrıca okur: burada yeni ölçülmüş sayılır.
+    const b = kur({ kv: { video_olcum: JSON.stringify({ ts: Date.now() }), ...kv }, groq: (g) => (kararIstegi(g) ? { adaylar: [aday("Uçmayı bilmeyen penguen buz pistinde rakip martıyı kızakla geçip kupayı düşürür", 9)] } : paket(6)) });
     const asil = globalThis.fetch;
     let okuma = 0;
     globalThis.fetch = async (url, init) => {
