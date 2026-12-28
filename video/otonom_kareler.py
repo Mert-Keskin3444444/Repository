@@ -1983,7 +1983,7 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
     None: yalnız benzerliğe bakılır. son_kare: yakın planların birkaç saniye sonrası da çizilir ("sonlar"); klip
     ikisinin arasını doldurur."""
     from otonom_denetci import (_insan, ana_sorulari, boy_plani, cift_sorulari, kayma_sorulari, kesince_bozulan, kusur, notu, onarim_metni, portre_orani,
-                                portre_sorulari, sahne_sorulari, son_kare_metinleri, yakin_plan, yerinde_duruyor)
+                                portre_sorulari, sahne_sorulari, son_kare_metinleri, yakin_plan, yerinde_duruyor, yan_portre_sorulari)
 
     denet = None
 
@@ -2125,7 +2125,7 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
         # Boş yerde kahraman kalmışsa ya da portre başkasıysa sahneler eskisi gibi ana görselden çizilir
         kim = _ad_obegi(bas)
         kim = "a person" if silinen == "person" else kim[:1].lower() + kim[1:]
-        for ad, soru in (("portre", sorular[0]), ("yer", [("bos", f"Can you see {kim} in this image?", False)])):
+        for ad, soru in (("portre", sorular[0] + yan_portre_sorulari(bas)), ("yer", [("bos", f"Can you see {kim} in this image?", False)])):
             for j in range(YAN_DENEME):
                 aday = ciz(pipe, yan_kod[ad], w, h, tohum + 60 + j, cihaz, [ana])
                 puan, kusurlu = incele(aday, soru)

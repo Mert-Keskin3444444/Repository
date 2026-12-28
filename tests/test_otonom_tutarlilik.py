@@ -1645,6 +1645,24 @@ def test_bos_yerde_kahraman_kalirsa_sahneler_ana_gorselden_cizilir(tmp_path, mon
     assert not any(k.YAN_KIMLIK in x[0] for x in cizimler) and not (tmp_path / "yan_yer.png").exists()
 
 
+def test_basi_tuylu_portre_bastan_cizilir(tmp_path, monkeypatch):
+    from otonom_denetci import PORTRE_BASI
+
+    cizimler, tuylu = _yan_cizim(monkeypatch), []
+
+    def denetci(cihaz):
+        def sor(gorsel, soru):
+            ilk = any(x[1] == PORTRE_BASI for x in soru) and not tuylu
+            tuylu.extend([1] if ilk else [])
+            return [0.0 if ilk and x[1] == PORTRE_BASI else 1.0 for x in soru]
+        return sor
+
+    s = k.kareleri_uret(YAN_SAHNELER[:2], 16, 32, 42, 1, str(tmp_path), "cpu", denetci=denetci)
+    portreler = [x for x in cizimler if x[0].startswith("The same girl as in the reference image")]
+    assert len(portreler) == 2 and s["donuk"] == [False, True]
+    assert next(x for x in cizimler if k.YAN_KIMLIK in x[0])[1][0] is portreler[1][2]
+
+
 def test_saat_tamircisi_silinirken_saat_silinmez(tmp_path, monkeypatch):
     """"Remove the clock restorer" kadını bırakıp duvardaki saati sildi."""
     cizimler, sorulan = _yan_cizim(monkeypatch), []

@@ -775,6 +775,25 @@ def test_yas_kahramanin_kendi_adindan_okunur(tarif, yas):
     assert (yas in s[0][1]) if yas else not s
 
 
+@pytest.mark.parametrize("tarif, var", [
+    ("A street magician in his forties, slicked black hair.", True), ("A man with a furrowed brow in a grey coat.", True), ("A hunter in a brown fur hat.", False),
+    ("A dancer with a red feather in her hair.", False), ("A young red fox with orange fur.", False), ("A small brass robot.", False), ("Two sisters with short hair.", False)])
+def test_portrenin_basindaki_tuy_sorulur(tarif, var):
+    """Sihirbazın portresinin başında tüyler vardı, yakın planlara da geçti: portreye yalnız saçı ve giysisi soruluyordu."""
+    s = d.yan_portre_sorulari(f"{tarif} {DUNYA}.")
+    assert s == ([("bas", d.PORTRE_BASI, False)] if var else []) and 1 - 0.41 < d.ESIK["bas"] < 1 - 0.01
+    assert not var or d.onarim_metni(tarif, s[0]) == ""
+
+
+@pytest.mark.parametrize("sac, soru", [
+    ("slicked black hair", "black hair"), ("slicked-back dark brown hair", "dark brown hair"), ("neatly combed, short grey hair", "short grey hair"), ("short parted blond hair", "short blond hair"),
+    ("long black hair", "long black hair"), ("short curly red hair", "short curly red hair")])
+def test_sacin_taranisi_sorulmaz(sac, soru):
+    """Geriye taranmış siyah saçlı doğru kareler "slicked black hair" sorusuna hayır aldı, boşuna baştan çizilirdi."""
+    sorular = [s for _, s, _ in d.ana_sorulari(f"A street magician, slim, {sac} and a short black goatee. {DUNYA}.")]
+    assert d.KIL.format("magician", soru) in sorular
+
+
 @pytest.mark.parametrize("ikinci, olay, soru", [
     ("the stray dog, a large shaggy grey dog with one white paw.", "She hugs the stray dog. Waist-up medium shot.", "dog"),
     ("the brown puppy, a small wet puppy.", "She carries the brown puppy up the steps. Wide full-body shot.", "puppy"),
