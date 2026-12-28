@@ -348,13 +348,16 @@ def _bogukla(x: np.ndarray, sr: int) -> np.ndarray:
     return np.fft.irfft(np.fft.rfft(x, axis=0) / np.sqrt(1 + (f / IC_KESIM_HZ) ** 4)[:, None], len(x), axis=0).astype(np.float32)
 
 
-def iz(ses: np.ndarray, sahneler: list[list[tuple[str, bool, float]]], baslar: list[float], sr: int, oku, tohum: int = 0) -> np.ndarray:
+def iz(ses: np.ndarray, sahneler: list[list[tuple[str, bool, float]]], baslar: list[float], sr: int, oku, tohum: int = 0,
+       basa_don: bool = False) -> np.ndarray:
     """Stereo ortam katmanı [n, 2], `ses` uzunluğunda. Aynı ses süren sahnelerde kayıt kesilmeden akar; yalnız düzeyi değişir.
-    oku(yol) -> [n, 2]"""
+    oku(yol) -> [n, 2]. basa_don: son sahneden ilk sahneye de öteki sahneler gibi geçilir, kayıt başa dönerken de kesilmez."""
     import sfx_miks as sm
+    from muzik_kutuphanesi import basa_bagla
     from otonom_audio import SON_DONUS, SON_SONME
 
     n = len(ses)
+    f = min(n, int(SON_SONME * sr))
     katalog = {k["tur"]: k for k in _katalog()}
     aktif, adim = sm.konusma_zarfi(ses)
     ref = sm.rms(ses[:len(aktif) * adim].reshape(len(aktif), adim)[aktif]) if aktif.any() else 0.1
@@ -368,7 +371,9 @@ def iz(ses: np.ndarray, sahneler: list[list[tuple[str, bool, float]]], baslar: l
         ham = oku(str(DIZIN / katalog[ad]["dosya"]))
         duyulan = 1.0 if boguk else sm.rms(ham) / (_duyulan(ham, sr) + 1e-9)      # içeriden duyulan boğuk ses kısık kalır
         kay = tohum % 7 * sr                        # her video kaydın başka yerinden başlar
-        ham = sm.dongu(ham, n + kay)[kay:]
+        ek = f * basa_don
+        ham = sm.dongu(ham, n + kay + ek)[kay:]
+        ham = basa_bagla(ham[ek:], ham[:ek]) if ek else ham
         if boguk:
             seviye = sm.rms(ham)
             ham = _bogukla(ham, sr)
@@ -382,7 +387,7 @@ def iz(ses: np.ndarray, sahneler: list[list[tuple[str, bool, float]]], baslar: l
             if db is not None:
                 duzey[(t >= x * sr) & (t < y * sr)] = 10 ** (db / 20)
         k = int(GECIS_SN * 100)
-        duzey = np.convolve(np.pad(duzey, k, mode="edge"), np.hanning(k + 2)[1:-1] / np.hanning(k + 2).sum(), "same")[k:-k]
+        duzey = np.convolve(np.pad(duzey, k, mode="wrap" if basa_don else "edge"), np.hanning(k + 2)[1:-1] / np.hanning(k + 2).sum(), "same")[k:-k]
         ham, duyulan = kayit(ad, boguk)
         if (ad, boguk) == ("firtina", True) and "yagmur" in katalog:      # duvar fırtınanın yağmurunu silip yalnız gürlemeyi bırakıyordu
             y, _ = kayit("yagmur", True)
@@ -390,8 +395,8 @@ def iz(ses: np.ndarray, sahneler: list[list[tuple[str, bool, float]]], baslar: l
         ham = ham * np.float32(duyulan * ref * 10 ** (ARA_DB / 20) / (sm.rms(ham) + 1e-9))
         cikti += ham * np.interp(np.arange(n), t, duzey).astype(np.float32)[:, None]
     cikti *= sm.ducking_kazanci(ses, n, azalt_db=SOZ_DB - ARA_DB, atak=0.08, tutma=0.25, birakma=0.6, son=SON_DONUS)[:, None]
-    g = min(n, int(0.4 * sr))
-    f = min(n, int(SON_SONME * sr))
+    g = min(n, int((0.01 if basa_don else 0.4) * sr))
     cikti[:g] *= np.linspace(0, 1, g, dtype=np.float32)[:, None]
-    cikti[n - f:] *= np.linspace(1, 0, f, dtype=np.float32)[:, None]
+    if not basa_don:
+        cikti[n - f:] *= np.linspace(1, 0, f, dtype=np.float32)[:, None]
     return cikti

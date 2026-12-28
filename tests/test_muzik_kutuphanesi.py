@@ -147,6 +147,20 @@ def test_muzik_vurusla_girer_ve_kesmeler_vurusa_denk_gelir():
     assert guc[:4].max() > 0.5 and all(guc[k - 4:k + 5].max() > 0.5 for k in (500, 1000))
 
 
+@pytest.mark.parametrize("sure", [15.2, 45.2])
+def test_basa_donen_videoda_muzik_kesilmeden_ve_vurusta_doner(sure):
+    """45 sn'lik videoda 42 sn'lik parça önce kendi içinde döner. 0,75 sn'lik vuruş 15,2 ve 45,2 sn'ye tam sığmaz."""
+    x = _ritim(42, [0.31 + 0.75 * i for i in range(20)] + [15.51 + 0.75 * i for i in range(35)])
+    y = MK.kurguya_uydur(x, sure, [5.0, 10.0], dikis=0.45)
+    assert len(y) == round(sure * SR)
+    bas = next(i for i in np.flatnonzero(np.isclose(x, y[0], atol=1e-7)) if np.allclose(x[i:i + SR], y[:SR], atol=1e-6))
+    assert np.allclose(y[-48:], x[bas - 48:bas], atol=2e-3) and not np.allclose(y[-SR // 2 - 48:-SR // 2], x[bas - SR // 2 - 48:bas - SR // 2], atol=2e-3)
+    if sure < 20:
+        guc = MK.vuruslar(np.concatenate([y, y]))[0]
+        k = len(y) // (SR // 100)
+        assert guc[k - 4:k + 5].max() > 0.5 and guc[k - 50:k - 10].max() < 0.1 * guc[k - 4:k + 5].max()         # dönüşte tek vuruş, çift değil
+
+
 @pytest.mark.parametrize("kanal", [1, 2])
 def test_sonen_kisa_klip_videonun_sonunda_susmaz(kanal):
     x = _ritim(20, [0.2 + 0.5 * i for i in range(39)], son_sonme=6)

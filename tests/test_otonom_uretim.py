@@ -851,13 +851,30 @@ def test_video_sessizce_bitmez_muzik_son_sozden_sonra_geri_gelir():
 
 
 @FFMPEG
+def test_short_basa_donerken_ses_kesilmez(tmp_path):
+    """Müzik son 0,45 sn'de sönüyordu: Short kararmadan başa dönse de dönüşte sessizlik duyuluyordu."""
+    import muzik_kutuphanesi as mk
+    yol, donus, m = str(tmp_path / "s.wav"), {}, str(tmp_path / "m.wav")
+    subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "f32le", "-ar", str(oa.SR), "-ac", "1", "-i", "-", yol],
+                   input=_soz(oa.SR, (.12, 0), (3.9, 1)).tobytes(), check=True)
+    yer = oa.yerlesim_hesapla([0], [4.02], 10)
+    for b in (False, True):
+        oa.miks_yaz([(0, yol, 4.02)], yer, "macera", [], m, 1, basa_don=b)
+        x = mk.oku(m, 2)
+        assert len(x) == round(yer.sure * oa.SR)
+        kare = np.concatenate([x[-oa.SR // 2:], x[:oa.SR // 4]]).reshape(15, -1)
+        donus[b] = 20 * np.log10(np.sqrt((kare ** 2).mean(1)) + 1e-9) - 20 * np.log10(np.sqrt((x[6 * oa.SR:9 * oa.SR] ** 2).mean()))
+    assert donus[False].min() < -20 and donus[True].min() > -8, donus
+
+
+@FFMPEG
 def test_miks_stereo_soz_ortada(tmp_path, monkeypatch):
     import muzik_kutuphanesi as mk
     yol = str(tmp_path / "s.wav")
     subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "f32le", "-ar", str(oa.SR), "-ac", "1", "-i", "-", yol],
                    input=_soz(oa.SR, (.1, 0), (3, 1)).tobytes(), check=True)
     rng = np.random.default_rng(0)
-    monkeypatch.setattr(oa, "muzik_sec", lambda r, sure, t, k: (rng.normal(0, .1, (int(sure * oa.SR), 2)).astype(np.float32), "müzik"))
+    monkeypatch.setattr(oa, "muzik_sec", lambda r, sure, t, k, d: (rng.normal(0, .1, (int(sure * oa.SR), 2)).astype(np.float32), "müzik"))
     oa.miks_yaz([(0, yol, 3.1)], oa.yerlesim_hesapla([0], [3.1], 5), "huzur", [], str(tmp_path / "m.wav"))
     x = mk.oku(str(tmp_path / "m.wav"), 2)
     yan, orta = (x[:, 0] - x[:, 1]) / 2, x.mean(1)
@@ -1098,11 +1115,12 @@ def test_kapak_yuzleri_hicbir_hatada_kapagi_dusurmez(tmp_path, monkeypatch):
 @pytest.mark.parametrize("w,h,bolum,kuyruk,kararir", [(180, 320, None, 0, False), (180, 320, 2, 0, True), (320, 180, None, 0, True),
                                                       (180, 320, None, .4, True)])
 def test_short_basa_donerken_kararmaz(tmp_path, monkeypatch, w, h, bolum, kuyruk, kararir):
-    """Tek başına duran Short sahne kesmesi gibi başa döner; dizi bölümü, yatay film ve bekletilen son kare siyaha kararır."""
+    """Tek başına duran Short sahne kesmesi gibi başa döner, sesi de kesilmez; dizi bölümü, yatay film ve bekletilen son kare siyaha kararır."""
     goruntu, out = str(tmp_path / "g.mp4"), str(tmp_path / "son.mp4")
     subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", f"color=0x808080:s={w}x{h}:r=60:d=1", goruntu], check=True)
 
-    def miks(satirlar, yer, ruh, kesmeler, ses, *_):
+    def miks(satirlar, yer, ruh, kesmeler, ses, *oteki):
+        assert oteki[-1] is not kararir                 # ses görüntüyle birlikte ya söner ya başa bağlanır
         subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo", "-t", str(yer.sure), ses], check=True)
         return "miks"
 

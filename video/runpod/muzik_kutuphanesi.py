@@ -174,10 +174,18 @@ def _vurusta_dongu(x, n):
     return sureye_uydur(x[:(yer + c) * _ADIM], n / SR, capraz=c * _ADIM / SR)
 
 
-def kurguya_uydur(x, sure, kesmeler=(), tohum=0):
+def basa_bagla(x, onceki):
+    """x'in sonunu, kayıtta başından hemen önce çalan bölüme (`onceki`) eşit güçle geçirir: x bitip başa dönünce kayıt kesilmeden akar."""
+    f = len(onceki)
+    t = np.linspace(0.0, np.pi / 2, f, dtype=np.float32).reshape(-1, *[1] * (x.ndim - 1))
+    return np.concatenate([x[:-f], x[-f:] * np.cos(t) + onceki * np.sin(t)])
+
+
+def kurguya_uydur(x, sure, kesmeler=(), tohum=0, dikis=0.0):
     """Parçanın videoya en iyi oturan `sure` saniyesi: bir vuruşla girer, sahne kesmeleri (sn) vuruşlara denk gelir, ortasında
     boşluk kalmaz, sonunda parça sönmüş olmaz. Rastgele yerden kesmek müziği ezginin ortasından, bazen de sönerken başlatıyordu.
-    Tohum birbirine yakın puanlı yerler arasında seçer: aynı parça her videoda aynı yerden başlamaz."""
+    Tohum birbirine yakın puanlı yerler arasında seçer: aynı parça her videoda aynı yerden başlamaz.
+    dikis: başa dönen videoda sonun başa bağlandığı süre (sn); bitiş de bir vuruşa denk getirilir ki dönüşte ritim aksamasın."""
     n = int(round(sure * SR))
     x = np.asarray(x, np.float32)
     if n <= 0 or len(x) < 4 * 1024:
@@ -193,6 +201,10 @@ def kurguya_uydur(x, sure, kesmeler=(), tohum=0):
     tepe = np.max([np.r_[guc[k:], np.zeros(k)] if k >= 0 else np.r_[np.zeros(-k), guc[:k]] for k in range(-3, 4)], axis=0)       # +-30 ms
     kes = [int(round(k * 100)) for k in kesmeler if 0 < k < sure - 0.5]
     agirlik = np.r_[np.ones(max(0, len(kes) - 1)), [2.0] * bool(kes)]                   # son sahne iki kat önemli
+    f = int(dikis * SR)
+    ilk = -(-f // _ADIM)                                                                # başından önce dikiş kadar kayıt kalsın
+    if f:
+        kes, agirlik = [*kes, m], np.r_[agirlik, 0.5]
 
     def puan(b):
         bolum = duzey[b:b + m]
@@ -200,7 +212,7 @@ def kurguya_uydur(x, sure, kesmeler=(), tohum=0):
                 + (2 * float(np.average([min(tepe[b + k], 1.5) for k in kes], weights=agirlik)) if kes else 0.0)
                 + 0.5 * float(np.clip((bolum[-2 * m // 5:].mean() - bolum[:2 * m // 5].mean()) / 6, -1, 1)) - 5 * float(np.mean(bolum < -18)))
 
-    adaylar = sorted(((puan(b), -b) for b in range(0, max(1, son - 2)) if b == 0 or guc[b + 1:b + 3].max() > 0.5), reverse=True)
+    adaylar = sorted(((puan(b), -b) for b in range(ilk, max(ilk + 1, son - 2)) if b == ilk or guc[b + 1:b + 3].max() > 0.5), reverse=True)
     secilen = []
     for p, b in adaylar:
         if p < adaylar[0][0] - 0.35 or len(secilen) == 4:
@@ -208,7 +220,8 @@ def kurguya_uydur(x, sure, kesmeler=(), tohum=0):
         if all(abs(b - y) > 50 for y in secilen):
             secilen.append(b)
     bas = -secilen[int(tohum) % len(secilen)] * _ADIM
-    return x[bas:bas + n].copy()
+    y = x[bas:bas + n].copy()
+    return basa_bagla(y, x[bas - f:bas]) if f else y
 
 
 def parca_uret(tur, sure, tohum=0, dizin=None):

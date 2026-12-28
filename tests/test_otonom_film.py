@@ -66,6 +66,10 @@ def test_ayni_bolumler_kayipsiz_birlesir_ses_kaymaz(cikti):
     for an, renk, hz in ((0.5, "red", 400), (1.05, "green", 800), (1.4, "green", 800), (2.1, "blue", 1600), (2.7, "blue", 1600)):
         assert yakin(piksel(yol, an, 180, 320), RENK[renk]), an
         assert abs(frekans(yol, an) - hz) < 15, an
+    np = pytest.importorskip("numpy")
+    x = np.abs(np.frombuffer(subprocess.run(["ffmpeg", "-v", "error", "-i", yol, "-ac", "1", "-ar", "8000", "-f", "s16le", "-"],
+                                            capture_output=True, check=True).stdout, np.int16).astype(float))
+    assert all(x[8000 * i - 80:8000 * i - 24].max() < 0.3 * x[8000 * i - 4000:8000 * i - 2000].max() for i in (1, 2))      # müzik bölüm sonunda patlamaz
     assert (cikti / "otonom_a_720p60.mp4").is_file()
     r = subprocess.run(["ffmpeg", "-v", "error", "-i", yol, "-f", "null", "-"], capture_output=True, text=True)
     assert r.returncode == 0 and not r.stderr
