@@ -43,6 +43,7 @@ import { yorumHaberi, yorumKomutu, yorumYaniti } from "./yorum.js";
 import { ceviriKomutu, siradakiniCevir } from "./ceviri.js";
 import { acilisKomutu } from "./acilis.js";
 import { baslikKomutu } from "./baslik.js";
+import { cizmedenKomutu, cizmedenYaniti, sakliYaz } from "./cizmeden.js";
 import { rehberKomutu } from "./rehber.js";
 import { vitrinKomutu, vitrinYaniti } from "./vitrin.js";
 import { devirKomutu, diskZamanlayici } from "./devir.js";
@@ -205,7 +206,7 @@ async function isBitti(env, id) {
 }
 
 // Para harcatan, iş ekleyen veya YouTube'a yazan düğmeler: iş sürerken aynı düğmeye ikinci dokunuş yok sayılır (çift iş, çift pod, çift yorum olmasın).
-const TEK_SEFERLIK = /^\+?\/(?:yayinla|yorum gonder|yorum hepsi|ceviri|uret_sec|uret_rastgele|uret_tarz karisik|uret_yenile|yukle_tekrar|asistan_yap|trend|film_kur|secim|secim_yaz|secim_devam|devam|dizi_yeni|dizi_bolum|dizi_yaz|takvim diz|fikir uret|foto yap|tanitim yap|basliklar yaz|kapak_sec|acilis (?:yaz|sec)|vitrin (?:oner|yaz|geri|film (?:yap|koy))|gunler fikir|yorum konular|plan (?:kur|onay|baska))\b/;
+const TEK_SEFERLIK = /^\+?\/(?:yayinla|yorum gonder|yorum hepsi|ceviri|uret_sec|uret_rastgele|uret_tarz karisik|uret_yenile|yukle_tekrar|asistan_yap|trend|film_kur|secim|secim_yaz|secim_devam|devam|dizi_yeni|dizi_bolum|dizi_yaz|takvim diz|cizmeden \S+ sirala|fikir uret|foto yap|tanitim yap|basliklar yaz|kapak_sec|acilis (?:yaz|sec)|vitrin (?:oner|yaz|geri|film (?:yap|koy))|gunler fikir|yorum konular|plan (?:kur|onay|baska))\b/;
 const POD_ACAN = /^\+?\/(?:uret_baslat|ac|olustur_pod|otofabrika ac)\b/;
 const suren = new Set();
 async function tekSefer(env, anahtar, calis) {
@@ -3365,6 +3366,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
   if (await acilisKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await rehberKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await devirKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
+  if (await cizmedenKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await onizlemeKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await sosyalKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await onarimKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
@@ -4688,6 +4690,7 @@ async function uretimBildirimi(env, body) {
     if (body.nabiz) await Promise.all([`pod_nabiz:${body.nabiz}`, "uretim_nabiz"].map((k) => env.CHAT_MEMORY.put(k, String(Date.now()), { expirationTtl: 86400 })));
     return;
   }
+  if (body.sakli) return sakliYaz(env, body.sakli);
   if (body.kapak) return kapakGeldi(panelOrtami(env, chat_id), body.kapak);
   if (body.inceleme) return incelemeGeldi(panelOrtami(env, chat_id), body.inceleme);
   if (body.kahraman) return kahramanGeldi(panelOrtami(env, chat_id), body.kahraman);
@@ -4726,10 +4729,16 @@ async function uretimBildirimi(env, body) {
         [{ text: "⏰ Zamanla", callback_data: `+/zamanla ${videoId}` }, { text: "✏️ Düzenle", callback_data: `+/yt ${videoId}` }],
       ],
     };
-    const takvim = await takvimBildirimi(panelOrtami(env, chat_id), videoId, mesaj.text, is?.yayin_ani).catch(() => null); // takvime konamazsa onay düğmeleri kalır
+    // Çizmeden düzeltilen video ikinci kopyadır: Mert ona ayrıca saat vermediyse takvim kendiliğinden yayınlamasın
+    const takvim = is?.yeniden && !is.yayin_ani ? null : await takvimBildirimi(panelOrtami(env, chat_id), videoId, mesaj.text, is?.yayin_ani).catch(() => null); // takvime konamazsa onay düğmeleri kalır
     if (takvim) {
       mesaj.text = takvim.text;
       mesaj.reply_markup.inline_keyboard = [mesaj.reply_markup.inline_keyboard[0], ...takvim.tuslar];
+    }
+    if (is?.yeniden?.eski) {
+      const planli = (await kvGet(env, "yayin_plani", [], "json")).some((p) => p.videoId === is.yeniden.eski);
+      mesaj.text += `\n\n🎛 Görüntü yeniden çizilmedi. ${planli ? "Eski video hâlâ takvimde; bunu açacaksan eskisini gizle, takvimden de çıkar." : "Eski video olduğu gibi duruyor; bunu açacaksan eskisini gizle."}`;
+      mesaj.reply_markup.inline_keyboard.push([{ text: "🔒 Eskisini Gizle", callback_data: `+/yt_gizle ${is.yeniden.eski}` }]);
     }
   }
   if (body.tekrar?.hazir_video) {
@@ -4916,6 +4925,7 @@ async function guncellemeIsle(hamEnv, update) {
     if (await sessizYaniti(panelOrtami(env, chatId), istem, metin)) return;
     if (await imzaYaniti(panelOrtami(env, chatId), istem, metin)) return;
     if (await telaffuzYaniti(panelOrtami(env, chatId), istem, metin)) return;
+    if (await cizmedenYaniti(panelOrtami(env, chatId), istem, metin)) return;
     if (await fotoYaniti(panelOrtami(env, chatId), istem, metin)) return;
     if (await ozellikYaniti(panelOrtami(env, chatId), istem, metin)) return;
     if (await yanlisYaniti(panelOrtami(env, chatId), msg, metin, guncellemeIsle)) return;

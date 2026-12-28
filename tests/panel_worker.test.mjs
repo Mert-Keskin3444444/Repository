@@ -116,6 +116,7 @@ const HER_SEY = () => ({
   uretim_gecmis: ["yayinda", "onay", "yuklenemedi", "hata", "gizli"].map((d, i) => gecmisKaydi(`g${i}`, d)),
   "is_yedek:g0": is("g0"), "yt_tekrar:g2": is("g2", { hazir_video: "/x.mp4" }),
   yayin_plani: [{ videoId: VID, ts: Date.now() + 86400000 }],
+  kurgu_sakli: [{ id: "g0", ts: Date.now() }],
 });
 
 // Menü sade kalsın derken hiçbir özellik kaybolmasın: hepsine ana ekrandan düğmeyle ulaşılır.
