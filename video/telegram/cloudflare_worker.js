@@ -660,6 +660,10 @@ const kusurYuku = (paket) => paket.kusurlar.reduce((t, k) => t + ([SIRALI, TARIF
 // Bir deneme Cloudflare'in günlük 10.000 ücretsiz biriminden en çok ~1.400, Groq 120b'nin 200.000 token'ından ~12.000 harcar: canlı işe
 // ve aynı birimi kullanan fotoğraf okuma ile sesli komut yedeğine de pay kalır.
 const HAZIR_GUNLUK_DENEME = 4; // havuz boşsa yazar aynı özenle yazar: birimin kalanı ona
+// Havuz dolunca günlük hak kullanılmadan siliniyordu (26-28 Aralık: üç gün tek deneme yok, havuzda aynı üç senaryo). Dolu havuza da aday
+// yazılır; gün içinde Rastgele'ye basılırsa boşalan yere iki deneme kalır, o da basılmadıysa hak silinmeden önce adaya harcanır.
+const HAZIR_YENILEME = 2;
+const HAZIR_ARTAN_SAAT = 21; // UTC, hak 00:00'da yenilenir
 const HAZIR_OMUR_MS = 7 * GUN_MS;
 const hazirOku = async (env) => {
   const [h, verilen] = await Promise.all([kvGet(env, "hazir_rastgele", null, "json"), kvGet(env, "hazir_verilen", [], "json")]);
@@ -690,6 +694,23 @@ const kodIzi = () => {
   for (let i = 0; i < kurallar.length; i++) t = (Math.imul(t, 31) + kurallar.charCodeAt(i)) | 0;
   return (kodIziHafiza = t.toString(36));
 };
+/** Hazır senaryonun hikâyesini, iki hikâyeden birini seçen hakem okur; okunamazsa undefined. */
+async function hazirPuan(env, x, iz) {
+  const { ham, sahneler, kusurlar, stil } = x.paket;
+  // İlk hazırlananların olay cümlesi saklanmadı: onlarda görüntü tarifinin başı okunur.
+  const olay = (e, i) => ham?.sahneler?.[i]?.olay || cumlele(e.prompt).slice(0, 2).join(" ");
+  const okunan = await hikayeOku(env, x.karar.fikir, { sahneler: sahneler.map((e, i) => ({ olay: olay(e, i), seslendirme: e.seslendirme })) }, tarzAnahtari(stil), iz, SABIR_MS + 1000);
+  return okunan ? okumaPuani(okunan, kusurYuku({ kusurlar })) : undefined;
+}
+// Boş yer varsa aday eklenir. Dolu havuza yalnız kusursuz aday girer ve puanı en düşük senaryonun yerine, ancak onu geçerse: sayı hiç azalmaz.
+function havuzaKat(liste, aday, uyan, iz) {
+  const esit = liste.filter(uyan);
+  if (esit.length < HAZIR_ADET) return [...(liste.length < 2 * HAZIR_ADET ? liste : liste.filter((x) => x !== (liste.find((y) => !uyan(y)) || liste[0]))), aday];
+  const [zayif] = esit.filter((x) => Number.isFinite(x.puan)).sort((a, b) => a.puan - b.puan);
+  const gecti = Boolean(zayif) && !aday.paket.kusurlar.length && aday.puan > zayif.puan;
+  iz.push(`aday ${aday.puan ?? "?"}, en zayıf ${zayif?.puan ?? "?"}: ${gecti ? "yerine geçti" : "havuz aynı kaldı"}`);
+  return gecti ? [...liste.filter((x) => x !== zayif), aday] : liste;
+}
 // Senaryoyu değiştiren ayarlar; biri farklıysa hazır senaryonun yalnız konusu kullanılır.
 const hazirImza = (ayar) => JSON.stringify([ayar.yayin, Number(ayar.sure), ayar.sahne, ayar.karakter || "", sabitTon(ayar), ayar.kurgu || "", ...(konusmali(ayar) ? [ayar.konusma] : [])]);
 const hazirPaketler = new Map(); // konu → {imza, paket}: ajansKarari'nin verdiği konunun senaryosu aynı istekte hemen istenir
@@ -697,7 +718,7 @@ async function hazirKarar(env, yayin) {
   if (!env.CHAT_MEMORY) return null;
   const [h, ayar] = await Promise.all([hazirOku(env), sihirbazAyar(env)]);
   // Anlatıcı için seçilmiş konu (hayvan, tek başına kahraman) konuşmalı videoya, konuşmalınınki anlatıcıya verilmez.
-  const [x] = h.liste.filter((k) => k.karar.yayin === yayin && (k.imza || "").endsWith(',"acik"]') === konusmali(ayar)).sort((a, b) => kusurYuku(a.paket) - kusurYuku(b.paket) || a.ts - b.ts);
+  const [x] = h.liste.filter((k) => k.karar.yayin === yayin && (k.imza || "").endsWith(',"acik"]') === konusmali(ayar)).sort((a, b) => kusurYuku(a.paket) - kusurYuku(b.paket) || (b.puan ?? -1e9) - (a.puan ?? -1e9) || a.ts - b.ts);
   if (!x) return null;
   const { verilen, eskidi, ...kalan } = h;
   try {
@@ -719,19 +740,31 @@ async function hazirla(env) {
   if (h.eskidi) return env.CHAT_MEMORY.put("hazir_rastgele", JSON.stringify({ gun: h.gun, deneme: h.deneme, son: h.son, liste: h.liste }));
   const gun = new Date().toISOString().slice(0, 10);
   const deneme = h.gun === gun ? h.deneme : 0;
-  if (h.liste.filter((x) => x.imza === hazirImza(ayarla(x.karar))).length >= HAZIR_ADET || deneme >= HAZIR_GUNLUK_DENEME) return;
-  const yaz = async (son, yeni = []) => {
+  // Son gününe giren senaryo yer tutmaz: o silinmeden yenisi eklenir, havuz bir an bile üçün altına inmez.
+  const uyan = (x) => x.imza === hazirImza(ayarla(x.karar)) && Date.now() - x.ts < HAZIR_OMUR_MS - GUN_MS;
+  const dolu = h.liste.filter(uyan).length >= HAZIR_ADET;
+  if (deneme >= (dolu && new Date().getUTCHours() < HAZIR_ARTAN_SAAT ? HAZIR_YENILEME : HAZIR_GUNLUK_DENEME)) return;
+  const iz = [];
+  const puanlar = new Map();
+  const puanla = async (x, izi) => puanlar.set(x.ts, await hazirPuan(env, x, izi).catch(() => undefined));
+  const yaz = async (son, aday) => {
     const simdi = await hazirOku(env); // yazılırken Rastgele'ye basılmış olabilir
-    await env.CHAT_MEMORY.put("hazir_rastgele", JSON.stringify({ gun, deneme: deneme + 1, son, liste: [...simdi.liste, ...yeni].slice(-2 * HAZIR_ADET) }));
+    const liste = simdi.liste.map((x) => ({ ...x, puan: x.puan ?? puanlar.get(x.ts) }));
+    const yeni = aday ? havuzaKat(liste, { ...aday, puan: puanlar.get(aday.ts) }, uyan, iz) : liste;
+    await env.CHAT_MEMORY.put("hazir_rastgele", JSON.stringify({ gun, deneme: deneme + 1, son: [son, ...iz].filter(Boolean).join("; "), liste: yeni }));
   };
   await yaz("yazılıyor");
-  const iz = [];
+  // Puansız eskiler konu aranırken okunur: zamanlayıcının 15 dakikası yazıma kalsın.
+  const eskiler = Promise.all(h.liste.filter((x) => uyan(x) && x.puan === undefined).map((x) => puanla(x, [])));
   // Editörün hepsini elemesi seyrek ve ucuzdur (canlıda 20 sn, 126 token): günün altı denemesinden biri boşa gitmesin diye bir kez daha aranır.
   const karar = (await kararVer(env, 150000, ayar.yayin, iz)) || (await kararVer(env, 150000, ayar.yayin, iz));
-  if (!karar) return yaz(`konu çıkmadı; ${iz.join("; ")}`);
+  await eskiler;
+  if (!karar) return yaz("konu çıkmadı");
   const paket = await uretimPaketi(env, karar.fikir, karar.tarz, ayarla(karar), SENARYO_SABIR_MS);
-  const ozet = `${paket ? `${paket.kusurlar.length} kusur${paket.kusurlar.length ? ` (${paket.kusurlar.join(", ")})` : ""}` : "senaryo çıkmadı"}; ${[...iz, paket?.ai_izi].filter(Boolean).join("; ")}`;
-  await yaz(ozet, paket && kusurYuku(paket) <= 1 ? [{ ts: Date.now(), kod: kodIzi(), imza: hazirImza(ayarla(karar)), karar, paket }] : []);
+  if (paket?.ai_izi) iz.push(paket.ai_izi);
+  const aday = paket && kusurYuku(paket) <= 1 ? { ts: Date.now(), kod: kodIzi(), imza: hazirImza(ayarla(karar)), karar, paket } : null;
+  if (aday) await puanla(aday, iz);
+  await yaz(paket ? `${paket.kusurlar.length} kusur${paket.kusurlar.length ? ` (${paket.kusurlar.join(", ")})` : ""}` : "senaryo çıkmadı", aday);
 }
 
 const PROMPT_MIN_KELIME = 150;
@@ -2519,12 +2552,13 @@ async function hikayeOku(env, konu, hikaye, tarz, iz, butce) {
   return { kusur, puan };
 }
 
+const okumaPuani = (okunan, yuk) => Math.round(okunan.puan * 2 - 100 * okunan.kusur - 50 * yuk);
 // Kusuru az olan, eşitse puanı yüksek olan hikâye seçilir; okunamayan geride kalır. (Kusuru yazara geri verip yeniden yazdırmak denendi,
 // konmadı: beş denemenin yalnız birinde yenisi daha iyiydi, birinde postacı oyun kartını pusula gibi kullanmaya başladı.)
 async function hikayeSec(env, konu, hikayeler, iz, tarz) {
   const okunan = await Promise.all(hikayeler.map((h) => hikayeOku(env, konu, h, tarz, iz, SABIR_MS + 1000)));
   const yuk = (h) => kusurYuku({ kusurlar: [...sesKusurlari(h.sahneler.map((x) => x.seslendirme), tekSatir(h.anlatici).toLowerCase(), h.kurgu, konu)].map(([ad]) => ad) });
-  const puan = okunan.map((x, i) => (x ? x.puan / 50 - x.kusur - yuk(hikayeler[i]) / 2 : -Infinity));
+  const puan = okunan.map((x, i) => (x ? okumaPuani(x, yuk(hikayeler[i])) : -Infinity));
   const no = puan[1] > puan[0] ? 1 : 0;
   iz.push(`hikâye kusuru ${okunan.map((x) => x?.kusur ?? "?").join("/")}, puanı ${okunan.map((x) => x?.puan ?? "?").join("/")}: ${no + 1}. seçildi`);
   return hikayeler[no];
@@ -2704,7 +2738,7 @@ async function uretimPaketi(env, konu, tarz, ayar, butce = AI_BUTCE_MS) {
   // Yazım dakikalar sürebilir: arada biten öteki senaryonun sözü silinmesin.
   await env.CHAT_MEMORY?.put("soz_gecmisi", JSON.stringify([...(await kvGet(env, "soz_gecmisi", [], "json")), { ilk: sahneler[0].seslendirme, son: sahneler.at(-1).seslendirme, baslik: son.baslik }].slice(-SOZ_HAFIZASI))).catch(() => {});
   // Hazır senaryo ham hâliyle saklanır: kurallar değişince yeniden kurulur (kuralaUydur).
-  const saklanan = sabirli ? { ham: { ...ham, baslik: son.baslik, kapak: son.kapak || ham.kapak, anlatici: son.anlatici, sahneler: ham.sahneler.map((x, i) => ({ ...x, seslendirme: sahneler[i]?.seslendirme || x.seslendirme })) } } : {};
+  const saklanan = sabirli ? { ham: { ...ham, baslik: son.baslik, kapak: son.kapak || ham.kapak, anlatici: son.anlatici, sahneler: ham.sahneler.map((x, i) => ({ ...x, olay: hikaye.sahneler[i]?.olay, seslendirme: sahneler[i]?.seslendirme || x.seslendirme })) } } : {};
   return { ...son, ai_izi: iz.join("; "), sahneler, ...saklanan };
 }
 
@@ -5179,7 +5213,7 @@ export default {
     }
     if (request.method === "GET" && reqUrl.pathname === "/saglik") {
       const [koruma, dogrulandi, yayin_modu, hazir, runpod, yazar, ortak] = await Promise.all([kvGet(env, "webhook_koruma", "kurulmadi"), kvGet(env, "webhook_dogrulandi"), yayinModu(env), hazirOku(env), kvGet(env, "runpod_yol", ""), kvGet(env, "yazar_gun", ""), ortakCalisiyor(env)]);
-      return Response.json({ ok: true, webhook_koruma: koruma, telegram_anahtarla_ulasti: Boolean(dogrulandi), yayin_modu, runpod, yazar, ortak, hazir_senaryo: hazir.liste.length, hazirlik: `${hazir.gun} ${hazir.deneme}. deneme: ${hazir.son}` });
+      return Response.json({ ok: true, webhook_koruma: koruma, telegram_anahtarla_ulasti: Boolean(dogrulandi), yayin_modu, runpod, yazar, ortak, hazir_senaryo: hazir.liste.length, hazir_puan: hazir.liste.map((x) => x.puan ?? null), hazirlik: `${hazir.gun} ${hazir.deneme}. deneme: ${hazir.son}` });
     }
     if (request.method !== "POST") {
       return new Response("Mert Engine Telegram Worker OK", { status: 200 });
