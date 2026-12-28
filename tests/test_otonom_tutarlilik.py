@@ -2706,6 +2706,10 @@ _TILKI, _KOPEK, _DORT = "A young red fox with thick orange fur. A snowy forest."
     ("The fox carries a folded letter across the snow.", "The fox walks across the snow, a folded letter held in its mouth."),
     ("The fox grabs the bread and runs into the forest, its tail raised.", "The fox runs into the forest, the bread held in its mouth, its tail raised."),
     ("It trots closer and picks up the red glove, its tail raised.", "It trots closer, the red glove held in its mouth, its tail raised."),
+    # Kapıyı iten tilki kameraya döndü, yüzü gözsüz çıktı; burnunu kapıya dayayınca doğal çıktı (28 Aralık)
+    ("The fox pushes the wooden cabin door open.", "The fox leans forward, its nose pressed against the wooden cabin door, the door standing half open."),
+    ("The fox opens the door of the old mill as snow falls.", "The fox leans forward, its nose pressed against the door of the old mill, the door standing half open, as snow falls."),
+    ("The fox creeps closer and pushes the gate shut behind it.", "The fox creeps closer, its nose pressed against the gate, the gate closed behind it."),
     # Patisi doğal olan, ağza gitmeyen ve soyut olan işler aynen kalır
     *((x, "") for x in ("The fox opens the lid of a small wooden box.", "The fox lifts the lid of the box.", "The fox lifts its head.", "The fox raises one paw.", "The fox holds its breath.",
                         "The fox touches the cracked mirror.", "The fox takes a step forward.", "The fox catches the scent of smoke.", "The fox pulls a small sled up the hill.",
@@ -2724,9 +2728,11 @@ def test_kopek_ve_tilki_esyayi_agziyla_tutar(olay, yeni):
 @pytest.mark.parametrize("olay, yeni", [
     ("The dog brings the boy a red ball.", f"The dog stands beside the boy {_DORT}, a red ball held in its mouth."),
     ("The boy smiles as the dog tugs at his sleeve.", f"The boy smiles as the dog leans back {_DORT}, his sleeve held in its teeth."),
+    ("The dog opens the garden gate and barks.", "The dog leans forward, its nose pressed against the garden gate, the gate standing half open, and barks."),
     ("The dog carries the boy's shoe to the old man.", "The dog walks to the old man, the boy's shoe held in its mouth."),
     *((x, "") for x in ("The dog gives him its paw.", "The dog gives the boy a gentle nudge.", "The boy throws the stick and the dog catches it.", "The dog pulls the boy out of the water.",
-                        "The dog pulls at the leash.", "The boy holds the dog in his arms.", "The boy gives the dog a bone.", "The dog licks his hand.", "The boy pulls the rope.")),
+                        "The dog pulls at the leash.", "The boy holds the dog in his arms.", "The boy gives the dog a bone.", "The dog licks his hand.", "The boy pulls the rope.",
+                        "The boy opens the door and the dog runs in.", "The boy opens the door for the dog.", "The dog pushes through the snow.", "The dog pushes the ball with its nose.")),
 ])
 def test_yandaki_kopek_esyayi_agziyla_tutar(olay, yeni):
     son = "Photorealistic film."

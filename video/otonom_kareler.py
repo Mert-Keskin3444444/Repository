@@ -1269,6 +1269,11 @@ def _gagayla(m: re.Match, cumle: str, once: str, kapali: str, kendi: bool, uzeri
     return f"{once}{egilir}, {isi}"
 
 
+def _kapiyi_iter(cumle: str) -> str:
+    """"Opens the door" yerine "pushes the door open": eli olmayan hayvan kapıyı iter."""
+    return _KAPIYI.sub(lambda m: f"push{'ing' if m['ek'].endswith('ing') else 'es'} {m['ne']} {'open' if m['ac'] else 'closed'}", cumle, count=1)
+
+
 def _obek_sonu(cumle: str, bas: int) -> int:
     """Yan cümle ("..., sealing the new destiny") yerinde kalsın diye işin bittiği yer."""
     return bas + m.start() if (m := re.search(r"[,.]|\s+and\b", cumle[bas:])) else len(cumle)
@@ -1334,7 +1339,7 @@ def kusun_isi(bas: str, ozel: str, son: str = "", ikinci: str = "", yanda: bool 
         if m := _OMZUNA.search(ilk):                                        # "taps him on the shoulder"
             kimin = {"him": "his", "her": "her"}.get(m["kim"].lower(), f"{m['kim']}'s")
             ilk = f"{ilk[:m.start('kim')]}{kimin} {m['yer']}{ilk[m.end():]}"
-        ilk = _KAPIYI.sub(lambda m: f"push{'ing' if m['ek'].endswith('ing') else 'es'} {m['ne']} {'open' if m['ac'] else 'closed'}", ilk, count=1)
+        ilk = _kapiyi_iter(ilk)
         kisi = (m := _KUS_KISIYI.search(ilk)) and (f"the {_ad(ikinci)}" if m["kim"].lower() in ("him", "her") and _insan(ikinci) else m["kim"] if _insan(m["kim"]) else "")
         if kisi and (m["yer"] or not m["koyar"]):
             yer = re.sub(r"^\s*onto\b", " on", re.sub(r"^\s*into\b", " in", m["yer"] or "")) if m["koyar"] else ""
@@ -1362,6 +1367,9 @@ _DISIYLE = re.compile(r"\b(?:with|in|between|by|from)\s+(?:its|his|her|both|two|
 _AGZA_GITMEZ = re.compile(r"\b(?:lid|latch|handle|knob|doors?|gates?|hatch|shutters?|windows?|leash|lead|collar|harness|reins|chain|trail|tracks?|trap|cage|curtains?|table|chair|bed|ladder|tree|stairs?)\s*(?:$|of\b)", re.I)
 _AGZIYLA_GIDER = re.compile(r"\s+and\s+(?:then\s+)?((?:\w+ly\s+)?(?:runs?|trots?|walks?|leaps?|jumps?|races?|darts?|flees|bolts?|dashes|sprints?|gallops?|bounds?|hurries|rushes|escapes|disappears|swims?|heads?|returns?|"
                             r"goes|climbs?|creeps?|sneaks?|slips?|turns?|backs)\b[^,.;]*)", re.I)
+# "Pushes the wooden cabin door open": tilki kameraya döndü, yüzü gözsüz çıktı; burnunu kapıya dayayınca doğal çıktı (28 Aralık).
+_BURNUYLA = re.compile(r"\b(?:\w+ly\s+)?push(?:es|(?P<ek>ing))\s+(?P<ne>(?:the|an?|one|his|her|its)\s+(?:(?!(?:and|to|of|with|in|on)\b)[\w'’-]+\s+){0,4}?(?:doors?|gates?|hatch|shutters?|windows?)"
+                       r"(?:\s+of\s+(?:(?:the|an?|its|his|her)\s+)?(?:[\w-]+\s+){0,2}?[\w-]+)?)\s+(?P<hal>open|shut|closed)\b", re.I)
 _SAPLI = re.compile(r"\b(?:lantern|lamp|bucket|pail|basket)\s*$", re.I)
 
 
@@ -1374,8 +1382,13 @@ def agzinin_isi(bas: str, ozel: str, son: str = "", ikinci: str = "", yanda: boo
     for cumle, on, c in _kendi_isleri(bas, ozel, ikinci, yanda):
         if _DISIYLE.search(c) or _UCUYOR.search(c):
             continue
-        ilk, ayakta = c[:m.start() if (m := _BASKA_OZNE.search(c)) else len(c)], "all four paws on the ground"
-        if (m := _KUS_VERIR.search(ilk)) and (yeni := _gagayla_verir(ilk[:(uc := _obek_sonu(ilk, m.end()))], ayakta, False, _ad(ikinci) if ikinci else "", "mouth")):
+        sinir, ayakta = m.start() if (m := _BASKA_OZNE.search(c)) else len(c), "all four paws on the ground"
+        ilk = _kapiyi_iter(c[:sinir])
+        if m := _BURNUYLA.search(ilk):
+            uc, once, kapi = _obek_sonu(ilk, m.end()), ilk[:m.start()], m["ne"].partition(" of ")[0].split()[-1]
+            isi = f"its nose pressed against {m['ne']}, the {kapi} {'standing half open' if m['hal'].lower() == 'open' else 'closed'}{ilk[m.end():uc].rstrip(' .')}"
+            yeni = f"{re.sub(r',?( and)?,?$', '', once.rstrip())}, {isi}" if m["ek"] or once.split()[-1:] == ["and"] else f"{once}leans forward, {isi}"
+        elif (m := _KUS_VERIR.search(ilk)) and (yeni := _gagayla_verir(ilk[:(uc := _obek_sonu(ilk, m.end()))], ayakta, False, _ad(ikinci) if ikinci else "", "mouth")):
             pass
         elif (m := _KUSUN_ISI.search(ilk)) and (tur := _KUS_ISI[m["fiil"].lower()][0]) in ("tut", "cek"):
             nesne, uc = re.sub(r"\s+(?:tight|hard|\w+ly)$", "", m["nesne"].strip()), _obek_sonu(ilk, m.end())
@@ -1397,8 +1410,8 @@ def agzinin_isi(bas: str, ozel: str, son: str = "", ikinci: str = "", yanda: boo
                 yeni = f"{once}{'stands' if tur == 'tut' else 'leans back'} with {ayakta}, {agizda}{kalan}"
         else:
             continue
-        yeni += ("," if ilk[uc:uc + 1].isspace() else "") + ilk[uc:].rstrip(".") + (c[len(ilk):] if c[len(ilk):][:1] in ("", ",", ";") else f",{c[len(ilk):]}")
-        ozel = ozel.replace(cumle, on + yeni + ("" if len(ilk) < len(c) else "."), 1)
+        yeni += ("," if ilk[uc:uc + 1].isspace() else "") + ilk[uc:].rstrip(".")
+        ozel = ozel.replace(cumle, on + yeni + (c[sinir:] if c[sinir:][:1] in ("", ",", ";") else f",{c[sinir:]}") + ("" if c[sinir:] else "."), 1)
     return ozel
 
 
