@@ -203,6 +203,15 @@ def test_isiyle_anilan_hayvan_insan_sayilmaz(tarif, tur, sorulan):
     assert (f"Is the main character in this image {sorulan}?" in sorular) == bool(tur) and ("Is there exactly one person in this image?" in sorular) != bool(tur)
 
 
+def test_balikta_insan_bacagi_sorulur():
+    soru = ("uzuv", "Does the carp have human arms or legs?", False)
+    bas = "A red and white koi carp with long whiskers. A clear garden pond in autumn."
+    assert soru in d.ana_sorulari(bas) and soru in d.sahne_sorulari(bas, "The koi leaps out of the water. Full-body shot, 35mm lens.")
+    assert soru not in d.sahne_sorulari(bas, "The girl touches the koi. Full-body shot, 35mm lens.", "the girl, a girl of nine in a red coat.")
+    assert not any(t == "uzuv" for t, *_ in d.ana_sorulari("A brown wolf. A forest.") + d.ana_sorulari("A tall man in a grey coat. A street."))
+    assert 0.61 < d.ESIK["uzuv"] < 0.99 and d.onarim_metni(bas, soru) == ""
+
+
 @pytest.mark.parametrize("isi", ["bird watcher", "luthier", "piano tuner", "chimney sweep", "stonemason", "cartographer", "gondolier", "bell ringer", "kite maker", "outlaw", "drifter"])
 def test_seyrek_meslek_insan_sayilir(isi):
     assert d._insan(f"A {isi} with white hair, wearing a khaki vest.") == 1

@@ -158,7 +158,7 @@ _RENKLI = re.compile(rf"(?:dark|light|bright|pale|deep|striped|checkered|plaid|t
 KIL, GIYSILI = "Does the {} have {}?", "Is the {} wearing {}?"
 KAYMA = ("Are the feet of the {} visible in this image?", "Is this image split into two or more separate pictures side by side?")
 ESIK = {"eylem": 0.45, "kisi": 0.60, "kol": 0.25, "goz": 0.50, "el": 0.5, "ayak": 0.5, "kayma": 0.50, "tur": 0.50, "tek": 0.60, "ikiz": 0.35, "sizma": 0.50, "nesne": 0.55, "cift": 0.20, "bos": 0.50, "ters": 0.50, "iki": 0.35,
-        "gorunum": 0.40, "yas": 0.60, "orta": 0.25, "bas": 0.80, "cins": 0.50, "cocuk": 0.50}
+        "gorunum": 0.40, "yas": 0.60, "orta": 0.25, "bas": 0.80, "cins": 0.50, "cocuk": 0.50, "uzuv": 0.80}
 # Boşta duran ayakkabı ayak sayılır: "steps over a pair of old shoes", "muddy boots by the door". Giyilen ayakkabıda sayım yapılır.
 _AYAKKABI = r"(?:shoe|boot|sandal|slipper|sneaker|skate)s?"
 _BOS_AYAKKABI = re.compile(
@@ -663,6 +663,14 @@ def _tek_gozlu(bas: str) -> bool:
     return bool(k._makine(k.ANATOMI, bas) != k.ANATOMI and k.TEK_GOZ.search(kahraman) and len(re.findall(r"\beyes?\b", bas, re.I)) == 1)
 
 
+# Sudan sıçrayan sazanın insan bacağı ve eli vardı, denetçi geçirdi (28 Aralık): o kareye 0,39 evet, on bir doğru kareye en çok 0,01.
+UZUV = "Does the {} have human arms or legs?"
+
+
+def _uzuv_sorusu(bas: str, ikinci: str = "") -> list[tuple[str, str | int, bool]]:
+    return [("uzuv", UZUV.format(k._ad(bas)), False)] if k._uzuvsuz(bas) and not ikinci and not k.COGUL.match(bas) else []
+
+
 def ana_sorulari(bas: str) -> list[tuple[str, str | int, bool]]:
     """Ana görselin soruları, (tür, soru, doğru cevap evet mi): kusuru bütün sahnelere kopyalanır. "el" ve "ayak" türünde
     soru, en çok kaç el ya da ayak görünebileceğidir."""
@@ -674,7 +682,7 @@ def ana_sorulari(bas: str) -> list[tuple[str, str | int, bool]]:
         s.append(("goz", TEK_GOZ.format(k._ad(bas)), True))
     if tur := _tur(bas):
         s.append(("tur", TUR.format(("an " if tur[0] in "aeiou" else "a ") + tur), True))
-    return s + _yas_sorulari(kahraman) + _ikiz_sorulari(bas, "") + _tek_sorulari(bas) + _gorunum_sorulari(_tarifi(bas), _anilan(kahraman) or _tur(bas) or k._ad(bas) or "character")
+    return s + _uzuv_sorusu(bas) + _yas_sorulari(kahraman) + _ikiz_sorulari(bas, "") + _tek_sorulari(bas) + _gorunum_sorulari(_tarifi(bas), _anilan(kahraman) or _tur(bas) or k._ad(bas) or "character")
 
 
 def portre_sorulari(nesne: str) -> list[tuple[str, str | int, bool]]:
@@ -813,7 +821,7 @@ def sahne_sorulari(bas: str, ozel: str, ikinci: str = "", nesne: str = "") -> li
         # anıyorsa görünmesi gerekir: "lies beside the amber acorn" karesinde palamut yoktu (0,01), eşyası görünen 16 kare 0,85-0,98 aldı.
         gorunur = not yakin or k._kadraj_no(ozel, bas) != k.YAKIN_YUZ and k._gecer(nesne, next(iter(k.olaylar(ozel)), ""))
         s += (esya if gorunur else []) + cift_sorulari(bas, ozel, nesne)
-    return (s + _iki_sorulari(bas, ozel) + ([] if uzakta or not ikinci else _ters_sorulari(bas, ozel, ikinci)) + _karisik_sorulari(bas, ikinci) + _ikiz_sorulari(bas, ozel, ikinci)
+    return (s + _uzuv_sorusu(bas, ikinci) + _iki_sorulari(bas, ozel) + ([] if uzakta or not ikinci else _ters_sorulari(bas, ozel, ikinci)) + _karisik_sorulari(bas, ikinci) + _ikiz_sorulari(bas, ozel, ikinci)
             + ([] if uzakta or not ikinci else _ikiz_sorulari(ikinci, ozel, bas)) + _tek_sorulari(bas) + _sizma_sorulari(bas, ozel, "" if uzakta else ikinci, False)
             + _gorunum_sorulari(_tarifi(bas), _anilan(bas, ikinci) or _tur(bas) or k._ad(bas) or "character", ozel, k._kadraj_no(ozel, bas) == 0,
                                 k._kadraj_no(ozel, bas) == len(k.KADRAJLAR) - 1, _giydirilen(ikinci, ozel))
@@ -1002,7 +1010,7 @@ def onarim_metni(bas: str, soru: tuple[str, str | int, bool], ikinci: str = "") 
         return (f"The {kim} in {_ART.sub('the ', biz)} has bare hands with natural skin. Change only {o} hands: take the {esya} off {'her' if o == 'her' else 'him'}. "
                 f"The {_cinsi(ikinci)} in {_ART.sub('the ', onun)} keeps {onun_} {esya}. Keep everything else exactly the same: the same faces, the same clothes, "
                 "the same poses, the same objects, the same background and the same light.")
-    elif tur in ("tur", "tek", "ikiz", "nesne", "cift", "yas", "orta", "cins", "cocuk", "iki", "ters", "bas"):
+    elif tur in ("tur", "tek", "ikiz", "nesne", "cift", "yas", "orta", "cins", "cocuk", "iki", "ters", "bas", "uzuv"):
         # Düzeltilen kedi kanatsız, iki ayaklı bir kertenkele oldu; iki tüyden birini sildiren cümleler üç denemede ikisini de sildi; "remove the
         # other eagle" kahramanı silip kadrajın köşesindeki kanadı bıraktı, ikinci ejderhayla birlikte kahramanın tüyü de gitti
         return ""
