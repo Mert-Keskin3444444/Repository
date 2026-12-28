@@ -1958,6 +1958,8 @@ def test_onunde_durulan_saat_dunya_tarifinde_bir_daha_sayilmaz():
     ("A village doctor in her forties, slim. A road.", "A village doctor, a woman of 46, slim. A road."), ("A female boxer in her 30s.", "A female boxer of 32 with smooth firm skin."),
     ("Second character: the inspector, a thin doctor in her early forties.", "Second character: the inspector, a thin doctor, a woman of 41."),
     ("A woman in her late thirties, weather-worn face.", None), ("A woman in her forties, short grey hair.", None), ("A lean man in his thirties, tall.", None), ("A woman in her forties with a lined face.", None),
+    ("A newspaper boy of eleven, thin and quick. A road.", "A newspaper boy, a child of eleven, thin and quick. A road."), ("A girl of 9 in a red coat.", "A girl, a child of 9 in a red coat."),
+    ("Second character: the granddaughter, a girl of six with a round face.", None), ("A boy of sixteen, tall.", None), ("A boy of ten or eleven.", None), ("A cowboy of thirteen.", None),
     ("A boxer in her late twenties, muscular.", None), ("A cook in his fifties, round.", None), ("A woman in her forties and her son.", None), ("A red fox runs.", None)])
 def test_otuzlu_kirkli_yas_sayiyla_cizdirilir(metin, yeni):
     """"In her thirties" yazan postacı ellisinde çizildi. Erkek ve yaşlı ya da yıpranmış yüzü yazan kahraman olduğu gibi kalır."""
@@ -2093,6 +2095,25 @@ def test_oyuncak_boyu_esya_ana_kareye_konmaz(nesne, olay, tasinir):
     bas = f"A small tin robot with a red scarf. {DUNYA}."
     assert k.elde_tasinir(bas, ["It walks.", olay], nesne) is tasinir
     assert ("key object" in k.ana_prompt(bas, ["It walks.", olay], "Film.", nesne)) is not tasinir
+
+
+@pytest.mark.parametrize("kahraman, olay, soz", [
+    ("A newspaper boy of eleven, wearing a cap", "His inky finger slides across the page. Extreme close-up of his finger, 100mm macro lens.", "The hand in the shot is the small, smooth hand of a child."),
+    ("A ten-year-old girl in a coat", "She cups both hands. Macro shot of her hands holding the coin.", "The hands in the shot are the small, smooth hands of a child."),
+    ("A newspaper boy of eleven, wearing a cap", "Macro insert shot of the coin on the ground.", ""), ("A man of forty in a coat", "Macro shot of his hands.", ""),
+    ("A newspaper boy of eleven, wearing a cap", "He rubs his hands. Full-body shot, 35mm lens.", "")])
+def test_cocugun_eli_yakin_planda_cocuk_eli(kahraman, olay, soz):
+    """On bir yaşındaki çocuğun gazeteyi gösteren parmağı kıllı bir yetişkin eli çıktı: ayrıntı planında kahramanın tarifi yazılmıyor."""
+    metin = k.sahne_promptu(f"{kahraman}. {DUNYA}.", olay, "Film look.", k.KIMLIK)
+    assert (soz in metin) if soz else "of a child" not in metin
+
+
+@pytest.mark.parametrize("kahraman, nesne, tasinir", [
+    ("A newspaper boy of eleven, wearing a cap", "the newspaper, a folded newspaper", True), ("A bell ringer in a black coat", "the brass bell, a hand bell", True),
+    ("A lantern keeper with a brass lantern", "the brass lantern, a small lantern", False), ("A man with a gold watch", "the gold watch, a round watch", False)])
+def test_isin_adindaki_esya_kahramanin_ustunde_sayilmaz(kahraman, nesne, tasinir):
+    """"A newspaper boy": gazete kahramanın tarifinde geçiyor sanılıp ana kareye konuyordu."""
+    assert k.elde_tasinir(f"{kahraman}. {DUNYA}.", ["He walks.", f"He holds {nesne.split(',')[0]}."], nesne) is tasinir
 
 
 BALIKCI = ("A fish seller in his fifties, short and round, with a thick black mustache, wearing a white undershirt, a long blue rubber apron and yellow rubber boots. "

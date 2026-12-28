@@ -382,6 +382,9 @@ YAN_DENEME = 2                          # bu kadar denemede tutmayan sahne eskis
 YAN_ACIK = os.environ.get("MERT_ACI", "1") != "0"
 AYNI_YER = "Same materials, clothes, place, light direction and color palette."
 AYRI_YER = "Same materials, clothes and color palette; the place is a completely different one, as described here."
+# On bir yaşındaki çocuğun parmağı yakın planda kıllı bir yetişkin eli çıktı; bu cümleyle iki tohumda da genç ve pürüzsüz (28 Aralık)
+COCUK_ELI = "The {0} in the shot {1} the small, smooth {0} of a child."
+_ELI = re.compile(r"\b(?:his|her)\s+(?:(?!and\b|on\b)[\w-]+\s+){0,2}?(hands|palms|fists|(?:hand|palm|fist|finger|fingertip|thumb|wrist)s?)\b", re.I)
 KISININ = re.compile(r"\b(?:his|her|their|hands?|fingers?|fingertips?|palms?|paws?|sleeves?|wrists?|arms?)\b", re.I)       # ayrıntıda kişi de görünür
 # Başka yerde geçen sahnenin düzeni: "kahraman. yer cümlesi. sahne. stil." Dünya tarifi yazılmaz, yer cümlesi bunlardan biriyle başlar.
 BASKA_YER = re.compile(r"(Inside|Elsewhere)\b")
@@ -605,9 +608,25 @@ def postlu(metin: str, insan: bool) -> str:
     return metin if insan else re.sub(r"\b(body(?: proportions)?, clothes) and hair\b", r"\1, hair, fur or feathers", metin)
 
 
+# "A newspaper boy of eleven" iki tohumda da yirmi beşinde adam, "a boy of twelve" on altısında çizildi. "A child of eleven" ikisinde de yaşında çıktı; "an
+# eleven-year-old child, a newspaper boy" biraz büyük, "a small child ... with a round childish face" dokuzunda gösterdi. Yedi yaşına dek zaten yaşında çiziliyor.
+_COCUK_YASI = re.compile(r"\b(an?\s+(?:[\w'’-]+\s+){0,3}?(?:boy|girl))\s+of\s+(eight|nine|ten|eleven|twelve|thirteen|[89]|1[0-3])\b(?!\s+(?:or|to)\b)", re.I)
+
+
+_COCUK = re.compile(r"\b(?:boy|girl|child|kid)\s+of\s+(?:three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|[3-9]|1[0-3])\b|"
+                    r"\b(?:three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|[3-9]|1[0-3])[- ]years?[- ]old\s+(?:[\w-]+\s+){0,3}?(?:boy|girl|child|kid)\b", re.I)
+
+
+def cocuk_mu(tarif: str) -> bool:
+    """Kahraman yaşı yazılı, on üçünü geçmemiş bir çocuk mu? "A man with a boy of ten" değildir."""
+    return bool(re.search(r"\b(?:boy|girl|child|kid)\b", _ad_obegi(tarif), re.I) and _COCUK.search((_cumleler(tarif) or [""])[0]))
+
+
 def yas_sayisi(metin: str) -> str:
-    """Otuzlu ve kırklı yaşlardaki kadının yaşı sayıyla yazılmış metin: "in her thirties, tall" -> "of 32 with smooth firm skin, tall". Yalnız çizilen
-    metinde: soruları ve ölçeği çıkaran kod kahramanı kendi tarifinden okur."""
+    """Otuzlu ve kırklı yaşlardaki kadının ve sekiz-on üç yaşındaki çocuğun yaşı modelin tutturduğu yazımla: "in her thirties, tall" -> "of 32 with smooth firm
+    skin, tall". Yalnız çizilen metinde: soruları ve ölçeği çıkaran kod kahramanı kendi tarifinden okur."""
+    metin = _COCUK_YASI.sub(r"\1, a child of \2", metin)
+
     def yaz(c: str) -> str:
         m = _ORTA_YAS.search(c)
         if not m or _YIPRANMIS.search(c):
@@ -1137,7 +1156,9 @@ def elde_tasinir(bas: str, ozel: list[str], nesne: str) -> bool:
         return True
     ortak = _cumleler(bas)
     dunya = _dunya(ortak)
-    if not nesne or not bas or _gecer(nesne, " ".join(c for c in ortak if c not in dunya)) or _sabit_esya(nesne) or _GIYILI.search(nesne) or re.search(r"\b(?:embedded|mounted|fixed|bolted|growing|carved)\s+(?:in|into|on|to|from)\b", nesne, re.I):
+    # "A newspaper boy", "a fish seller": işin adındaki söz kahramanın üstündeki eşya değildir
+    kendi = re.sub(rf"\b{re.escape(_adi(nesne) or '-')}[\s-]+(?={re.escape(_ad(bas) or '-')}\b)", "", " ".join(c for c in ortak if c not in dunya), flags=re.I)
+    if not nesne or not bas or _gecer(nesne, kendi) or _sabit_esya(nesne) or _GIYILI.search(nesne) or re.search(r"\b(?:embedded|mounted|fixed|bolted|growing|carved)\s+(?:in|into|on|to|from)\b", nesne, re.I):
         return False
     return _ele_alinir(nesne, ozel, f"(?:{_ELINE_ALIR}|{_ACAR})" if _adi(nesne) in _ACILAN else _ELINE_ALIR)
 
@@ -1706,6 +1727,8 @@ def sahne_promptu(bas: str, ozel: str, son: str, kimlik: str = KIMLIK, ikinci: s
         beden, ortak, kimlik = "", _dunya(ortak), AYRINTI_KIMLIK.format(AYRI_YER if kimlik == YER_KIMLIK else AYNI_YER)
         if not KISININ.search(ozel):        # el görünmeyen ayrıntıda bu söz kristali kahramanın pelerinine sardı
             kimlik = kimlik.replace(", clothes", "", 1)
+        elif cocuk_mu(bas) and not ikinci and (el := _ELI.search(ozel)):
+            kimlik += " " + (COCUK_ELI.format("hands", "are") if el[1].lower() in ("hands", "palms", "fists") else COCUK_ELI.format("hand", "is"))
     kalabalik, kimler = _kalabalik(ozel, bas, ikinci) if no != AYRINTI else ("", "")
     yatan = yatan_olay(bas, ozel) if no not in (0, AYRINTI) and not gizli and not kalabalik else ""
     yerde = _yattigi(yatan, ozel) if yatan else ""
