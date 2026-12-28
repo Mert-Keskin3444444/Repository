@@ -161,10 +161,10 @@ def dizgi(yazi: str, en: float, boy: float) -> list[tuple[str, int]]:
     return en_iyi
 
 
-def kapak_ass(yazi: str, kutu, w: int, h: int, renk: str, rozet: str = "") -> str:
+def kapak_ass(yazi: str, kutu, w: int, h: int, renk: str, rozet: str = "", dil: str = "tr") -> str:
     import shorts
     sol, ust, sag, alt = kutu[0] * w, kutu[1] * h, kutu[2] * w, kutu[3] * h
-    satirlar = dizgi(shorts.esc(shorts.tr_upper(yazi)), sag - sol, alt - ust)
+    satirlar = dizgi(shorts.esc(oy.buyut(yazi, dil)), sag - sol, alt - ust)
     toplam = sum(f for _, f in satirlar) * .92
     x, y = (sol + sag) / 2, (ust + alt) / 2 - toplam / 2
     olay = lambda katman, metin: f"Dialogue: {katman},0:00:00.00,0:00:10.00,K,,0,0,0,,{metin}"
@@ -183,7 +183,7 @@ def kapak_ass(yazi: str, kutu, w: int, h: int, renk: str, rozet: str = "") -> st
         b = round(min(w, h) * .062)
         # Kanal sayfası dikey kapağı 2:3 kırpar: üstten ve alttan yüzde 8 gider, rozet onun içinde kalır.
         out.append(olay(3, f"{{\\an{7 if kutu[1] > .5 else 1}\\pos({round(w * .05)},{round(h * (.105 if kutu[1] > .5 else .955))})\\fs{b}"
-                           f"\\1c{oy.SIYAH}\\3c{renk}\\bord{b // 3}\\shad0}}{shorts.esc(shorts.tr_upper(rozet))}"))
+                           f"\\1c{oy.SIYAH}\\3c{renk}\\bord{b // 3}\\shad0}}{shorts.esc(oy.buyut(rozet, dil))}"))
     return "\n".join([
         "[Script Info]", "ScriptType: v4.00+", f"PlayResX: {w}", f"PlayResY: {h}", "WrapStyle: 2", "ScaledBorderAndShadow: yes", "",
         "[V4+ Styles]",
@@ -194,7 +194,7 @@ def kapak_ass(yazi: str, kutu, w: int, h: int, renk: str, rozet: str = "") -> st
 
 
 def uret(video: str, yazi: str, cikti: str, renk: str = "", rozet: str = "", olcum: str = "", sahneler=(), disla=(),
-         yuzler=(), cekimler=()) -> bool:
+         yuzler=(), cekimler=(), dil: str = "tr") -> bool:
     """Kapağı JPEG olarak yazar. olcum: aynı sürenin küçük boy kopyası; varsa kareler ondan puanlanır (4K çözmek yavaş).
     sahneler: [(başlangıç, bitiş, söz)]; yazının sözünü ettiği sahne varsa kare oradan seçilir.
     disla: [(başlangıç, bitiş)]; kahramanın görünmediği ara planlar kapak olmaz.
@@ -229,7 +229,7 @@ def uret(video: str, yazi: str, cikti: str, renk: str = "", rozet: str = "", olc
     w, h = boyut(KENAR)
     with tempfile.TemporaryDirectory() as d:
         ass = os.path.join(d, "k.ass")
-        Path(ass).write_text(kapak_ass(yazi, yazi_yeri(kareler[sec], yuz), w, h, renk or oy.TONLAR["sinematik"][1], rozet), encoding="utf-8")
+        Path(ass).write_text(kapak_ass(yazi, yazi_yeri(kareler[sec], yuz), w, h, renk or oy.TONLAR["sinematik"][1], rozet, dil), encoding="utf-8")
         gecici = os.path.join(d, "k.jpg")
         # setpts: -ss sonrası kare yazının göründüğü 0-10 sn aralığında olsun
         subprocess.run(["ffmpeg", "-y", "-v", "error", "-ss", f"{sec / ORNEK_FPS:.3f}", "-i", video, "-frames:v", "1", "-vf",

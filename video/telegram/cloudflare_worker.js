@@ -16,6 +16,7 @@ import { paylasIstegi } from "./paylas.js";
 import { trendKomutu } from "./trend.js";
 import { filmKomutu, filmZamanlayici } from "./film.js";
 import { secimKomutu, secimZamanlayici } from "./etkilesim.js";
+import { dilIstegi, ikinciDil } from "./dil.js";
 import { diziBaslat, diziKomutu, diziYaniti } from "./dizi.js";
 import {
   diyalogKusurlari, EDITOR_KURALI, goruntuTuru, KONUSMA_KURALLARI, konusanAdi, konusanKusurlari, konusanlariKur, konusanMetin, konusanMi, KONUSMALI_KONU, konusmali, konusmaKomutu, konusurMu,
@@ -4808,7 +4809,7 @@ export default {
     if (site) return site;
     const onarim = await onarimIstegi(request, env, { guncellemeIsle, tgCall });
     if (onarim) return onarim;
-    if (["/kuyruk_api", "/kuyruk_api/done", "/kuyruk_api/sesim", "/kuyruk_api/foto"].includes(reqUrl.pathname)) {
+    if (["/kuyruk_api", "/kuyruk_api/done", "/kuyruk_api/dil", "/kuyruk_api/sesim", "/kuyruk_api/foto"].includes(reqUrl.pathname)) {
       // Mert'in sesi ve fotoğrafı yalnız geçerli anahtarla verilir: eski anahtar sızdığı için yenilenmiş olabilir
       if (!podMu(env, request) || (/\/(?:sesim|foto)$/.test(reqUrl.pathname) && request.headers.get("x-mert-key") !== env.RUNPOD_API_KEY)) {
         return new Response(JSON.stringify({ ok: false, error: "unauthorized" }), {
@@ -4824,15 +4825,16 @@ export default {
           return yeni ? [yeni] : liste;
         });
         if (!queue) return Response.json({ ok: false, error: "kuyruk okunamadi" }, { status: 503 });
-        const [bosta_sn, mod] = await Promise.all([bostaSn(env, kvGet), yayinModu(env)]);
+        const [bosta_sn, mod, dil] = await Promise.all([bostaSn(env, kvGet), yayinModu(env), queue.length ? ikinciDil(panelOrtami(env, env.TELEGRAM_USER_ID)).catch(() => "") : ""]);
         // Yarım emoji (metin sınırında kesilen) podda UTF-8'e çevrilemez: video üretilip yayında düşerdi.
-        return new Response(JSON.stringify({ ok: true, yt_upload_mode: mod, bosta_sn, yt_jeton: podunJetonu(env, request), queue }, tamHarfli), {
+        return new Response(JSON.stringify({ ok: true, yt_upload_mode: mod, bosta_sn, ...(dil ? { dil } : {}), yt_jeton: podunJetonu(env, request), queue }, tamHarfli), {
           status: 200,
           headers: { "Content-Type": "application/json" },
         });
       }
       if (reqUrl.pathname === "/kuyruk_api/sesim" && request.method === "GET") return sesimKaydi(env);
       if (reqUrl.pathname === "/kuyruk_api/foto" && request.method === "GET") return fotoDosyasi(env, tgCall, reqUrl.searchParams.get("dosya"));
+      if (reqUrl.pathname === "/kuyruk_api/dil" && request.method === "POST") return new Response(JSON.stringify(await dilIstegi(panelOrtami(env, env.TELEGRAM_USER_ID), await request.json().catch(() => null)), tamHarfli), { headers: { "Content-Type": "application/json" } });
       if (reqUrl.pathname === "/kuyruk_api/done" && request.method === "POST") {
         const body = await request.json().catch(() => ({}));
         const is = gozle(env, "bildirim", body, (env) => uretimBildirimi(env, body));

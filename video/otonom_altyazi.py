@@ -65,25 +65,36 @@ def _olcer():
 ONE_BAGLI = set("ve veya ya ama fakat ancak çünkü oysa eğer sanki bir bu şu o her hiç en çok daha pek tam son ilk iki üç tek ne hangi bütün tüm".split())
 ARDA_BAGLI = set("de da ki mi mı mu mü ile için gibi kadar göre diye bile ise doğru karşı rağmen beri sonra önce üzere değil var yok".split())
 
+# İngilizcede satır sonunda kalmayanlar: tanımlık, edat, bağlaç, yardımcı fiil
+ONE_BAGLI_EN = set("a an the and or but nor so if as at by for from in into of on onto to with without over under than that this these those my your his her its "
+                   "our their no every each some any is are was were be been has have had do does did will would could should can may might must not i he she it we they who".split())
+
 # Adını bekleyen tamlayan ve sıfat-fiil: dalganın, çıkan, üstündeki, kanatlı. "-dan, -den" hâli (camdan) bunlardan değildir.
 TAMLAYAN = re.compile(r"(?:[ıiuü]n|(?<![dt])[ae]n|[dt][ae]ki|l[ıiuü])$")
+
+
+def buyut(metin: str, dil: str = "tr") -> str:
+    import shorts
+    return shorts.tr_upper(metin) if dil == "tr" else metin.upper()
 
 
 def _yalin(kelime: str) -> str:
     return re.sub(r"\W", "", kelime.replace("İ", "i").replace("I", "ı").lower())
 
 
-def _kopar(once: str, sonra: str) -> float:
+def _kopar(once: str, sonra: str, dil: str = "tr") -> float:
     """Araya satır ya da ekran sonu girerse anlam ne kadar kopar (0-4)? Virgülden sonra kopmaz."""
     if once[-1:] in ",;:":
         return 0
+    if dil != "tr":
+        return 4 if re.sub(r"\W", "", once).lower() in ONE_BAGLI_EN else .8
     x = _yalin(once)
     if x in ONE_BAGLI or _yalin(sonra) in ARDA_BAGLI:
         return 4
     return .3 if x in ARDA_BAGLI else 1.7 if len(x) > 3 and TAMLAYAN.search(x) else .8
 
 
-def satir_bol(kelimeler: list[str], boy: int, en: float, buyume: float) -> tuple[int, int]:
+def satir_bol(kelimeler: list[str], boy: int, en: float, buyume: float, dil: str = "tr") -> tuple[int, int]:
     """(kaçıncı kelimeden sonra alt satıra geçilir ya da 0, harf boyu). Genişlik yazının EN BÜYÜK anına göre ölçülür: libass
     kendi bölünce kelime büyürken satır atlayıp yazı zıplıyordu. Tek başına sığmayan uzun kelimede harf küçülür."""
     olcu = _olcer()
@@ -92,13 +103,13 @@ def satir_bol(kelimeler: list[str], boy: int, en: float, buyume: float) -> tuple
     if uzun(kelimeler) > en and len(kelimeler) > 1:
         def sira(k):
             ust, alt = uzun(kelimeler[:k]), uzun(kelimeler[k:])     # dengeli, altı geniş, bağlı sözcükleri ayırmayan bölüş
-            return max(ust, alt) > en, max(ust, alt) / en + .05 * _kopar(kelimeler[k - 1], kelimeler[k]) + .15 * (ust > alt)
+            return max(ust, alt) > en, max(ust, alt) / en + .05 * _kopar(kelimeler[k - 1], kelimeler[k], dil) + .15 * (ust > alt)
         k = min(range(1, len(kelimeler)), key=sira)
     enuzun = max(uzun(kelimeler[:k] or kelimeler), uzun(kelimeler[k:]))
     return k, boy if enuzun <= en else int(boy * en / enuzun)
 
 
-def _cumle_bol(c: list, en_cok: int, dar) -> list[list]:
+def _cumle_bol(c: list, en_cok: int, dar, dil: str = "tr") -> list[list]:
     """Cümleyi en az kusurlu gruplara böler: virgülde biter, bağlı sözcükleri ayırmaz, tek sözcüğü yalnız bırakmaz, harfi
     küçültmek gerektirmez (yazının boyu gruptan gruba değişmesin)."""
     def kusur(i: int, j: int) -> float:
@@ -107,7 +118,7 @@ def _cumle_bol(c: list, en_cok: int, dar) -> list[list]:
         x += 2.5 * sum(w[2][-1:] in ",;:" for w in g[:-1])                  # yan cümle grubun ortasında bitiyor
         x += 2.5 if n > 1 and dar(g) else 0
         if j < len(c):
-            x += _kopar(g[-1][2], c[j][2]) + (1.5 if c[j][0] - g[0][0] < .45 else 0)     # okunmadan geçer
+            x += _kopar(g[-1][2], c[j][2], dil) + (1.5 if c[j][0] - g[0][0] < .45 else 0)     # okunmadan geçer
         return x
     en_iyi = [(0.0, 0)] + [(float("inf"), 0)] * len(c)
     for j in range(1, len(c) + 1):
@@ -120,7 +131,7 @@ def _cumle_bol(c: list, en_cok: int, dar) -> list[list]:
     return out
 
 
-def gruplar(kelimeler, en_cok: int, dar=lambda g: False) -> list[list[tuple[float, float, str]]]:
+def gruplar(kelimeler, en_cok: int, dar=lambda g: False, dil: str = "tr") -> list[list[tuple[float, float, str]]]:
     """Birlikte görünen kelimeler; cümle sonu ve uzun sessizlik grubu bitirir, arası anlamlı yerden bölünür.
     dar(grup): bu grup iki satıra kendi boyunda sığmıyor mu."""
     out, c = [], []
@@ -128,7 +139,7 @@ def gruplar(kelimeler, en_cok: int, dar=lambda g: False) -> list[list[tuple[floa
         c.append(w)
         bosluk = kelimeler[i + 1][0] - w[1] if i + 1 < len(kelimeler) else 99
         if w[2].rstrip("'\"’”»)")[-1:] in {*".?!…"} or bosluk > .6:
-            out += _cumle_bol(c, en_cok, dar)
+            out += _cumle_bol(c, en_cok, dar, dil)
             c = []
     return out
 
@@ -155,20 +166,20 @@ def _giris(stil: Stil) -> str:
     return etiket
 
 
-def olaylar(kelimeler, ad: str, renk: str, boy: int, en: float, kisa: int) -> list[str]:
+def olaylar(kelimeler, ad: str, renk: str, boy: int, en: float, kisa: int, dil: str = "tr") -> list[str]:
     """Stilin Dialogue satırları. Işıma ayrı ve alttaki katmandadır; iki katmanın yazısı aynı olduğu için üst üste oturur."""
     import shorts
     if ad == "yok":
         return []
     stil, buyume, px = STILLER[ad], max(y for y, _ in STILLER[ad].girisler) / 100, lambda x: max(1, round(kisa * x))
-    buyuk = lambda g: [shorts.esc(shorts.tr_upper(w[2])) for w in g]
+    buyuk = lambda g: [shorts.esc(buyut(w[2], dil)) for w in g]
     kelimeler = aralikli(kelimeler)
-    out, grp = [], gruplar(kelimeler, stil.grup, lambda g: satir_bol(buyuk(g), boy, en, buyume)[1] < boy)
+    out, grp = [], gruplar(kelimeler, stil.grup, lambda g: satir_bol(buyuk(g), boy, en, buyume, dil)[1] < boy, dil)
     for gi, g in enumerate(grp):
         son = grp[gi + 1][0][0] if gi + 1 < len(grp) else g[-1][1] + .5
         son = max(min(son, g[-1][1] + .5), g[-1][0] + .05)
         yazilar = buyuk(g)
-        k, fs = satir_bol(yazilar, boy, en, buyume)
+        k, fs = satir_bol(yazilar, boy, en, buyume, dil)
         bas = f"\\fs{fs}" if fs != boy else ""
 
         def yaz(katman, t0, t1, parcalar, etiket=""):
@@ -209,13 +220,13 @@ def olaylar(kelimeler, ad: str, renk: str, boy: int, en: float, kisa: int) -> li
     return out
 
 
-def srt(kelimeler) -> str:
+def srt(kelimeler, dil: str = "tr") -> str:
     """YouTube'un altyazı düğmesi için ayrı dosya: ekrandaki yazıyla aynı sözler ve anlar, okunacak uzunlukta parçalar.
     Yüklenmezse YouTube sözü kendi duyduğu gibi, yanlışlarıyla yazar."""
     def an(t: float) -> str:
         ms = round(t * 1000)
         return f"{ms // 3600000:02}:{ms // 60000 % 60:02}:{ms // 1000 % 60:02},{ms % 1000:03}"
-    grp = gruplar(aralikli(kelimeler), 8)
+    grp = gruplar(aralikli(kelimeler), 8, dil=dil)
     sonlar = [g[-1][1] + .5 for g in grp]
     return "".join(f"{i + 1}\n{an(g[0][0])} --> {an(max(g[0][0] + .05, min(son, grp[i + 1][0][0] if i + 1 < len(grp) else son)))}\n"
                    f"{' '.join(w[2] for w in g)}\n\n" for i, (g, son) in enumerate(zip(grp, sonlar)))
@@ -229,7 +240,8 @@ def imza_yaz(x) -> str:
     return " ".join(re.sub(r"[^0-9A-Za-zÀ-ſ @._&!#+-]+", " ", unicodedata.normalize("NFC", str(x))).split())[:24].strip()
 
 
-def yaz(kelimeler, w: int, h: int, filigran: str, sure: float, yol: str, stil: str = "klasik", renk: str = TONLAR["sinematik"][1]) -> None:
+def yaz(kelimeler, w: int, h: int, filigran: str, sure: float, yol: str, stil: str = "klasik", renk: str = TONLAR["sinematik"][1],
+        dil: str = "tr") -> None:
     """Altyazı ve filigranı w x h video için ASS dosyasına yazar. Ölçüler kısa kenara göredir: iki yönde de aynı görünür."""
     import shorts
     dikey, kisa, s = h > w, min(w, h), STILLER[stil]
@@ -244,7 +256,7 @@ def yaz(kelimeler, w: int, h: int, filigran: str, sure: float, yol: str, stil: s
         f"Style: Filigran,{FONT},{round(kisa * .03)},&H80FFFFFF,&H80FFFFFF,&HA0000000,&HFF000000,0,0,0,0,100,100,0,0,1,"
         f"{max(1, round(kisa * .002))},0,9,{round(w * .04)},{round(w * .04)},{round(h * .045)},1",
         "", "[Events]", "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text",
-        *olaylar(kelimeler, stil, renk, boy, (GENISLIK if dikey else .84) * w, kisa),
+        *olaylar(kelimeler, stil, renk, boy, (GENISLIK if dikey else .84) * w, kisa, dil),
     ]
     if filigran:
         satirlar.append(f"Dialogue: 2,{shorts.ass_time(0)},{shorts.ass_time(sure)},Filigran,,0,0,0,,{shorts.esc(filigran)}")

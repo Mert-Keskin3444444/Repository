@@ -18,6 +18,7 @@ import time
 import zlib
 from concurrent.futures import ThreadPoolExecutor, wait
 from pathlib import Path
+from typing import NamedTuple
 
 import numpy as np
 
@@ -541,7 +542,7 @@ def altmis_fps(kaynak: str, coz: str, klasor: str, calistir, notlar, kesmeler=()
     return None
 
 
-def kelime_hizalari(satirlar, metinler, klasor, calistir, notlar) -> list:
+def kelime_hizalari(satirlar, metinler, klasor, calistir, notlar, dil: str = "tr") -> list:
     """Her satır için kelimelerin sesin kendisinden ölçülen anları (otonom_hizala.py); ölçülemeyen satır None.
     Altyazı süsü videoyu düşürmesin: model inmezse ya da çalışmazsa altyazi_kelimeleri harf uzunluğuna döner."""
     py, sonuc = os.path.join(GORSEL_ENV, "bin/python"), os.path.join(klasor, "hiza_sonuc.json")
@@ -550,7 +551,7 @@ def kelime_hizalari(satirlar, metinler, klasor, calistir, notlar) -> list:
         return bos
     is_, hiza, cikti = Path(klasor, "hiza.json"), None, ""
     try:
-        is_.write_text(json.dumps({"satirlar": [{"wav": yol, "metin": metinler[no]} for no, yol, _ in satirlar]}, ensure_ascii=False), encoding="utf-8")
+        is_.write_text(json.dumps({"dil": dil, "satirlar": [{"wav": yol, "metin": metinler[no]} for no, yol, _ in satirlar]}, ensure_ascii=False), encoding="utf-8")
         rc, cikti = calistir([py, str(KOK / "otonom_hizala.py"), "--is", str(is_), "--sonuc", sonuc], 600,
                              {**HF_ORTAM, "HF_HUB_OFFLINE": "0", "TRANSFORMERS_OFFLINE": "0", "CUDA_VISIBLE_DEVICES": ""})
         hiza = json.loads(Path(sonuc).read_text(encoding="utf-8")) if rc == 0 else None
@@ -648,11 +649,68 @@ def _paralel_ses_olur() -> bool:
         return False
 
 
+class Kurgu(NamedTuple):
+    """Görüntüsü biten video: ikinci dildeki sürüm de yeniden çizilmeden bundan kurgulanır (otonom_dil.py)."""
+    klasor: str
+    goruntu: str                    # 60 fps, sessiz, yazısız
+    birlesik: str                   # aynı sürenin küçük kopyası
+    prompt: str
+    parca: int
+    parcalar: list
+    metinler: list                  # satır satır Türkçe anlatım
+    baslar: list                    # satır başına, sahnesinin başladığı an (uzatmadan önce)
+    uzatma: float
+    coz: str
+    boyut: tuple
+    ruh: str
+    cins: str
+    tohum: int
+    stil: str
+    renk: str
+    imza: str
+    bolum: object                   # dizinin kaçıncı bölümü
+    ara_anlari: list
+    yuzler: object                  # kapak_yuzleri'nin sonucu
+
+    def cikti(self, ad: str) -> str:
+        return os.path.abspath(os.path.join(CIKTI, f"{ad}_{self.coz}60.mp4"))
+
+
+def kurgula(k: Kurgu, satirlar, metinler, yer: oa.Yerlesim, hizalar, out: str, calistir, notlar, dil: str = "tr") -> bool:
+    """Anlatımı müzik ve ortam sesiyle karıştırır, altyazıyla birlikte görüntüye basar. hizalar(): kelimelerin ölçülen anları."""
+    (w, h), ses_wav, ass = k.boyut, os.path.join(k.klasor, "miks.wav"), os.path.join(k.klasor, "ustyazi.ass")
+    kesmeler = [x * yer.uzatma for x in kesme_anlari(k.prompt, k.parca)]
+    notlar.append(oa.miks_yaz(satirlar, yer, k.ruh, kesmeler, ses_wav, k.tohum, render.parca_promptlari(k.prompt, k.parca), k.parcalar))
+    kelimeler = altyazi_kelimeleri(satirlar, metinler, yer, hizalar()) if hizalar else []
+    altyazi_stili.yaz(kelimeler, w, h, k.imza, yer.sure, ass, k.stil, k.renk, dil)
+    notlar.append(f"altyazı: {k.stil}")
+    ok, bilgi = son_kodla(k.goruntu, ses_wav, ass, w, h, yer, out, calistir)
+    if not ok:
+        notlar.append(f"son kodlama başarısız: {bilgi}")
+        return False
+    if kelimeler:       # yayında ayrı altyazı olarak da yüklenir (otonom_yayin.altyazi_ekle)
+        Path(out + ".srt").write_text(altyazi_stili.srt(kelimeler, dil), encoding="utf-8")
+    return True
+
+
+def kapakla(k: Kurgu, yazi: str, metinler, yer: oa.Yerlesim, out: str, notlar, dil: str = "tr") -> None:
+    try:                                # yazısız görüntüden: altyazı kapağa karışmaz. Kapak hatası videoyu düşürmez.
+        rozet = {"tr": f"{int(k.bolum)}. Bölüm", "en": f"Part {int(k.bolum)}"}[dil] if k.bolum else ""
+        anlar = [b * yer.uzatma for b in k.baslar] + [yer.sure]
+        cekim = otonom_kapak.cekim_puani(render.parca_promptlari(k.prompt, k.parca))
+        otonom_kapak.uret(k.goruntu, yazi, out + ".kapak.jpg", k.renk, rozet, olcum=k.birlesik,
+                          sahneler=list(zip(anlar, anlar[1:], metinler)), disla=[(a * yer.uzatma, b * yer.uzatma) for a, b in k.ara_anlari],
+                          yuzler=k.yuzler() if k.yuzler else (),
+                          cekimler=[(i * PARCA_SN * yer.uzatma, (i + 1) * PARCA_SN * yer.uzatma, p) for i, p in enumerate(cekim)], dil=dil)
+    except Exception as exc:
+        notlar.append(f"UYARI: yazılı kapak üretilemedi: {type(exc).__name__}: {exc}"[:200])
+
+
 def uret_video(is_id: str, prompt: str, seslendirme: str, sure: int, res: str, tts: str, dikey: bool, konu: str,
                py: str, calistir, asama, anlatici: str = "", tarz: str = "", altyazi: str = "oto", kapak: str = "",
                dizi: dict | None = None, ara_cekimler: list | None = None, kurgu: str = "", konusanlar: list | None = None,
-               imza: str | None = None, anlatici_cins: str = "", anlatici_kayit: tuple[str, str] | None = None, foto: str = "") -> dict:
-    """{"yol": son mp4 | None, "ses_ok": bool, "parcalar": [...], "notlar": [...]}
+               imza: str | None = None, anlatici_cins: str = "", anlatici_kayit: tuple[str, str] | None = None, foto: str = "", kurgu_kalsin: bool = False) -> dict:
+    """{"yol": son mp4 | None, "ses_ok": bool, "parcalar": [...], "notlar": [...], "kurgu": Kurgu | None}
 
     calistir(cmd, zaman_asimi, ek_ortam) -> (rc, çıktı kuyruğu). ses_ok yalnız anlatım gerçekten videodaysa True.
     altyazi: otonom_altyazi.STILLER anahtarı ya da "oto". kapak: kapak yazısı; kapak <yol>.kapak.jpg dosyasına yazılır.
@@ -661,7 +719,8 @@ def uret_video(is_id: str, prompt: str, seslendirme: str, sure: int, res: str, t
     konusanlar: seslendirme satırı başına, sözü ekranda söyleyen kişi ya da null (otonom_konusma).
     imza: köşedeki kanal adı; None ise otonom_altyazi.IMZA, boşsa imzasız.
     anlatici_cins: "kadin", "erkek" ya da "" (otonom_audio.cins_bul). anlatici_kayit: kullanıcının kendi sesi, (ses dosyası, okuduğu söz);
-    verilince ton yalnız müziği seçer (otonom_audio.kendi_kaydi). foto: kahramanın fotoğrafı; ortak ana görsel ona bakılarak çizilir."""
+    verilince ton yalnız müziği seçer (otonom_audio.kendi_kaydi). foto: kahramanın fotoğrafı; ortak ana görsel ona bakılarak çizilir.
+    kurgu_kalsin: ara klasör silinmez, "kurgu" ile döner; onu çağıran siler."""
     notlar: list[str] = []
     if (net := netlestir(prompt)) != prompt:
         prompt = net
@@ -685,7 +744,7 @@ def uret_video(is_id: str, prompt: str, seslendirme: str, sure: int, res: str, t
     if len(aralar) < len(secilen):
         notlar.append("UYARI: tarifi sahnelerin düzenine uymayan ara plan çizilmedi: " +
                       ", ".join(f"{no + 1}. sahne" for no, _ in secilen if no not in dict(aralar)))
-    sonuc = {"yol": None, "ses_ok": False, "parcalar": [], "notlar": notlar}
+    sonuc = {"yol": None, "ses_ok": False, "parcalar": [], "notlar": notlar, "kurgu": None}
 
     anlar = [("", time.time())]         # aşama süreleri nota yazılır: hız işinde darboğaz ölçümle seçilsin
     ruh = oa.ruh_bul(f"{konu} {seslendirme}", prompt, anlatici, tarz)
@@ -762,35 +821,17 @@ def uret_video(is_id: str, prompt: str, seslendirme: str, sure: int, res: str, t
         return sonuc
     anlar.append(("60 fps", time.time()))
     asama("1/2 Son kurgu yapılıyor")
-    w, h = hedef_boyut(coz, dikey)
-    ses_wav, ass = os.path.join(klasor, "miks.wav"), os.path.join(klasor, "ustyazi.ass")
-    kesmeler = [k * yer.uzatma for k in kesme_anlari(prompt, parca)]
-    notlar.append(oa.miks_yaz(satirlar, yer, ruh, kesmeler, ses_wav, tohum, render.parca_promptlari(prompt, parca), parcalar))
-    kelimeler = altyazi_kelimeleri(satirlar, metinler, yer, hiza_isi.result()) if hiza_isi else []
-    stil, renk_ = altyazi_stili.stil_sec(altyazi, ruh)
-    altyazi_stili.yaz(kelimeler, w, h, altyazi_stili.imza_yaz(imza), yer.sure, ass, stil, renk_)
-    notlar.append(f"altyazı: {stil}")
-    out = os.path.abspath(os.path.join(CIKTI, f"otonom_{is_id}_{coz}60.mp4"))
-    ok, bilgi = son_kodla(goruntu, ses_wav, ass, w, h, yer, out, calistir)
-    if not ok:
-        notlar.append(f"son kodlama başarısız: {bilgi}")
+    k = Kurgu(klasor, goruntu, birlesik, prompt, parca, parcalar, metinler, baslar, yer.uzatma, coz, hedef_boyut(coz, dikey), ruh, cins, tohum,
+              *altyazi_stili.stil_sec(altyazi, ruh), altyazi_stili.imza_yaz(imza), dizi.get("bolum") if dizi else None, ara_anlari,
+              yuz_isi.result if yuz_isi else None)
+    out = k.cikti(f"otonom_{is_id}")
+    if not kurgula(k, satirlar, metinler, yer, hiza_isi.result if hiza_isi else None, out, calistir, notlar):
         return sonuc
-    if kelimeler:       # yayında ayrı altyazı olarak da yüklenir (otonom_yayin.altyazi_ekle)
-        Path(out + ".srt").write_text(altyazi_stili.srt(kelimeler), encoding="utf-8")
     anlar.append(("son kurgu", time.time()))
     o = olc(out)
     notlar.append(f"{o['w']}x{o['h']} {o['fps']:.0f} fps {o['sure']:.1f} sn")
     notlar.append("süreler: " + ", ".join(f"{ad} {t - onceki:.0f} sn" for (_, onceki), (ad, t) in zip(anlar, anlar[1:])))
-    try:                                # yazısız görüntüden: altyazı kapağa karışmaz. Kapak hatası videoyu düşürmez.
-        rozet = f"{int(dizi['bolum'])}. Bölüm" if dizi and dizi.get("bolum") else ""
-        anlar_ = [b * yer.uzatma for b in baslar] + [yer.sure]
-        cekim = otonom_kapak.cekim_puani(render.parca_promptlari(prompt, parca))
-        otonom_kapak.uret(goruntu, kapak, out + ".kapak.jpg", renk_, rozet, olcum=birlesik,
-                          sahneler=list(zip(anlar_, anlar_[1:], metinler)), disla=[(a * yer.uzatma, b * yer.uzatma) for a, b in ara_anlari],
-                          yuzler=yuz_isi.result() if yuz_isi else (),
-                          cekimler=[(i * PARCA_SN * yer.uzatma, (i + 1) * PARCA_SN * yer.uzatma, p) for i, p in enumerate(cekim)])
-    except Exception as exc:
-        notlar.append(f"UYARI: yazılı kapak üretilemedi: {type(exc).__name__}: {exc}"[:200])
+    kapakla(k, kapak, metinler, yer, out, notlar)
     try:
         sahneler_ = render.parca_promptlari(prompt, parca)
         arkadan = kandinsky.sirttan(sahneler_)
@@ -800,6 +841,7 @@ def uret_video(is_id: str, prompt: str, seslendirme: str, sure: int, res: str, t
     except Exception as exc:
         print(f"[kandinsky] sırt dönüşü ölçülemedi: {type(exc).__name__}: {exc}", flush=True)
     dizi_gorselini_sakla(dizi, klasor, notlar)
-    shutil.rmtree(klasor, ignore_errors=True)
-    sonuc.update(yol=out, ses_ok=bool(satirlar))
+    if not kurgu_kalsin:
+        shutil.rmtree(klasor, ignore_errors=True)
+    sonuc.update(yol=out, ses_ok=bool(satirlar), kurgu=k if kurgu_kalsin else None)
     return sonuc

@@ -5,6 +5,7 @@ Kullanım: <motor python> video/otonom_tts.py --is is.json --sonuc sonuc.json
 is.json   : {"motor": "voxcpm2|trendyol|chatterbox", "tohum": 1, "kayit": "anlatıcı.wav",
              "kayit_sozu": "kayıtta söylenen söz", "satirlar": [{"metin": "...", "out": "/yol/0.wav"}]}
              Satırda "kayit" ve "kayit_sozu" varsa o satırı o ses okur (konuşmalı sahnedeki kişi).
+             "dil": "en" ise sözler İngilizcedir (otonom_dil.py), yoksa Türkçe.
 sonuc.json: {"sureler": [sn, ...], "uyarilar": [...]}
 
 Hikâye tek nefeste, anlatıcının duygulu kaydının devamı olarak okunur, sonra satırlara bölünür: satır satır okuyunca
@@ -42,6 +43,7 @@ OLU = ("boş ya da geçersiz ses", "sessiz")
 # Model metnin sonuna gelince son heceyi bitirmeden durabiliyor (macera ve eğlence tonunda okumaların çoğu). Hikâyenin ardına
 # bu cümle eklenir ve duraktan kesilip atılır: yarıda kalan o olur, hikâyenin son hecesi hep tam çıkar.
 KUYRUK = "Ve hikâye burada bitti."
+KUYRUK_EN = "And that is where the story ends."
 KARAKTER_SN = (7.0, 24.0)      # Türkçe anlatımda makul okuma hızı (boşluk dahil karakter/sn)
 
 
@@ -76,7 +78,7 @@ class Dinleyici:
     """Okumayı dinleyici gibi puanlar: doğallığı (DistillMOS, MIT; 1-5) ve en zayıf kelimesinin anlaşılırlığı (altyazıyı
     hizalayan Türkçe harf modeli). Aynı sözün aynı kayıtla okumaları birbirinden 0,3-0,7 puan ayrılabiliyor."""
 
-    def __init__(self) -> None:
+    def __init__(self, dil: str = "tr") -> None:
         import torch
         try:
             import distillmos
@@ -94,7 +96,8 @@ class Dinleyici:
 
         self.kart = "cuda" if torch.cuda.is_available() else "cpu"
         self.mos = distillmos.ConvTransformerSQAModel().eval().to(self.kart)
-        yol = os.path.dirname([hf_hub_download(oh.MODEL, d, revision=oh.SURUM) for d in ("config.json", "vocab.json", "pytorch_model.bin")][-1])
+        self.dil, (model, surum) = dil, oh.model_adi(dil)
+        yol = os.path.dirname([hf_hub_download(model, d, revision=surum) for d in ("config.json", "vocab.json", "pytorch_model.bin")][-1])
         with open(os.path.join(yol, "vocab.json"), encoding="utf-8") as f:
             self.sozluk = json.load(f)
         self.harf = Wav2Vec2ForCTC.from_pretrained(yol).eval().to(self.kart)
@@ -105,7 +108,7 @@ class Dinleyici:
         import torch
 
         bos, harfler, kimin = self.harf.config.pad_token_id, [], []
-        for i, soz in enumerate(filter(None, oh.okunuslar(metin))):
+        for i, soz in enumerate(filter(None, oh.okunuslar(metin, self.dil))):
             if harfler:
                 harfler.append(self.sozluk["|"])
                 kimin.append(-1)
@@ -214,7 +217,7 @@ def en_iyisi(adaylar: list[list[np.ndarray]], sr: int, metinler: list[str], uyar
     return adaylar[0]
 
 
-def anlat(uret_, metinler: list[str], sr: int, tohum: int, devam: bool, aday: int = 1, dinleyici=None) -> tuple[list[np.ndarray], list[str]]:
+def anlat(uret_, metinler: list[str], sr: int, tohum: int, devam: bool, aday: int = 1, dinleyici=None, kuyruk: str = KUYRUK) -> tuple[list[np.ndarray], list[str]]:
     """Hikâyeyi tek nefeste okutup satırlara böler; bölünemezse satır satır okutur. uret_(metin) -> wav
     aday: kusursuz çıkan okumalardan kaçı toplanıp içlerinden en iyisi seçilecek."""
     def dene(satirlar, no, aday):
@@ -224,7 +227,7 @@ def anlat(uret_, metinler: list[str], sr: int, tohum: int, devam: bool, aday: in
             if iyiler and (len(iyiler) >= aday or time.monotonic() - ilk > ADAY_SN):
                 break
             sp._tohumla(tohum * 100 + no * 10 + d)
-            ek = [KUYRUK] if devam and d < DENEME - 3 else []           # olmuyorsa son denemeler cümlesiz
+            ek = [kuyruk] if devam and d < DENEME - 3 else []           # olmuyorsa son denemeler cümlesiz
             okunan = " ".join([metin, *ek])
             wav = uret_(okunan)
             kusur = satir_kusuru(wav, sr, okunan, not ek)
@@ -297,12 +300,12 @@ def pesi_kis(parcalar: list[np.ndarray], sr: int) -> list[np.ndarray]:
 def uret(is_: dict) -> dict:
     import soundfile as sf
 
-    motor, anlatici = is_["motor"], (is_["kayit"], is_["kayit_sozu"])
-    metinler = [tts.metni_hazirla(s["metin"]) for s in is_["satirlar"]]
+    motor, anlatici, ing = is_["motor"], (is_["kayit"], is_["kayit_sozu"]), is_.get("dil") == "en"
+    metinler = [s["metin"] if ing else tts.metni_hazirla(s["metin"]) for s in is_["satirlar"]]
     bellek_siniri()
     if motor == "chatterbox":
         # 0.92 yoğunluk konuşmayı hızlandırıp bozuyordu; ifadeli okuma için önerilen çift: ~0.7 / cfg ~0.3-0.4
-        a = SimpleNamespace(ara=0.25, dogal=False, lang="tr", exaggeration=0.65, cfg=0.4)
+        a = SimpleNamespace(ara=0.25, dogal=False, lang="en" if ing else "tr", exaggeration=0.65, cfg=0.4)
         _chatterbox_onbellegi()
         from chatterbox.mtl_tts import S3GEN_SR as sr
 
@@ -319,7 +322,7 @@ def uret(is_: dict) -> dict:
     parcalar, uyarilar = [None] * len(metinler), []
     for onceki, nolar in sese_gore(is_["satirlar"], anlatici).items():
         okunan, uyari = anlat(lambda m: uret_(m, onceki), [metinler[i] for i in nolar], sr, int(is_.get("tohum", 1)), motor != "chatterbox",
-                              int(is_.get("aday", ADAY)))
+                              int(is_.get("aday", ADAY)), *((lambda: Dinleyici("en"), KUYRUK_EN) if ing else ()))
         for i, p in zip(nolar, pesi_kis(okunan, sr)):
             parcalar[i] = p
         uyarilar += uyari

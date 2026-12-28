@@ -20,6 +20,7 @@ import urllib.request
 SIRA = os.environ.get("MERT_PAYLASIM_SIRASI", "/workspace/queue/paylasim")
 PARCA = 20 * 1024 * 1024
 EN_BUYUK = 180 * 1024 * 1024        # Instagram 300 MB'a kadar alır; botun geçici alanı daha küçük
+EN_BUYUK_EN = 80 * 1024 * 1024      # İngilizce sürüm, Türkçesiyle aynı alana sığsın
 EN_UZUN_KENAR = 1920                # Instagram daha genişini reddeder
 EN_COK_BIT = 20_000_000             # Instagram sınırı 25 Mbps
 EN_COK_DENEME = 5
@@ -40,12 +41,12 @@ def _olc(video: str) -> dict:
     return {"en": int(goruntu["width"]), "boy": int(goruntu["height"]), "sure": round(float(v["format"]["duration"]), 2), "kodek": goruntu["codec_name"]}
 
 
-def kopya_komutu(video: str, cikti: str, olcu: dict, boyut: int) -> list[str]:
+def kopya_komutu(video: str, cikti: str, olcu: dict, boyut: int, en_buyuk: int = EN_BUYUK) -> list[str]:
     """Platformların kabul ettiği biçim: H.264, en çok 1920 piksel, ses 128 kbps, başlık bilgisi dosyanın başında. Görüntü uygunsa yeniden
     kodlanmaz, aynen taşınır."""
-    uygun = (olcu["kodek"] == "h264" and max(olcu["en"], olcu["boy"]) <= EN_UZUN_KENAR and boyut <= EN_BUYUK
+    uygun = (olcu["kodek"] == "h264" and max(olcu["en"], olcu["boy"]) <= EN_UZUN_KENAR and boyut <= en_buyuk
              and boyut * 8 / max(olcu["sure"], 1) <= EN_COK_BIT * 1.2)
-    bit = int(min(EN_COK_BIT, EN_BUYUK * 7.5 / max(olcu["sure"], 1)))
+    bit = int(min(EN_COK_BIT, en_buyuk * 7.5 / max(olcu["sure"], 1)))
     goruntu = ["-c:v", "copy"] if uygun else [
         "-vf", f"scale={EN_UZUN_KENAR}:{EN_UZUN_KENAR}:force_original_aspect_ratio=decrease:force_divisible_by=2:flags=lanczos",
         "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-maxrate", str(bit), "-bufsize", str(bit * 2), "-pix_fmt", "yuv420p"]
@@ -53,12 +54,14 @@ def kopya_komutu(video: str, cikti: str, olcu: dict, boyut: int) -> list[str]:
             "-movflags", "+faststart", cikti]
 
 
-def siraya_koy(job: dict, metin: dict, video: str, dikey: bool, youtube_id: str = "") -> None:
-    """Yalnız yüklemesi tekrarlanan iş, ilk işin kimliğiyle gider: bot aynı videoyu iki kez paylaşmaz."""
+def siraya_koy(job: dict, metin: dict, video: str, dikey: bool, youtube_id: str = "", dil: str = "") -> None:
+    """Yalnız yüklemesi tekrarlanan iş, ilk işin kimliğiyle gider: bot aynı videoyu iki kez paylaşmaz. dil: "en" ise İngilizce sürüm
+    (otonom_dil.py), youtube_id yine Türkçesininki: o herkese açılınca bu da çıkar."""
     try:
-        kimlik = re.sub(r"[^\w-]", "", str(job.get("asil_id") or job["id"]))[:60]
+        asil = re.sub(r"[^\w-]", "", str(job.get("asil_id") or job["id"]))[:57]
+        kimlik = f"{asil}-{dil}" if dil else asil
         kayit = {"video": os.path.abspath(video), "deneme": 0, "ts": time.time(), "bilgi": {
-            "is": kimlik, "dikey": bool(dikey), "gercekci": bool(metin.get("gercekci", True)), "youtube": youtube_id,
+            "is": kimlik, "dikey": bool(dikey), "gercekci": bool(metin.get("gercekci", True)), "youtube": youtube_id, **({"dil": dil, "asil": asil} if dil else {}),
             **{k: metin[k] for k in ("baslik", "aciklama", "etiketler", "ilk_yorum")}}}
         os.makedirs(SIRA, exist_ok=True)
         yol = os.path.join(SIRA, f"{kimlik}.json")
@@ -87,13 +90,13 @@ def gonder(kayit: dict) -> None:
     olcu = _olc(video)
     with tempfile.TemporaryDirectory() as d:
         kaynak = os.path.join(d, "paylas.mp4")
-        subprocess.run(kopya_komutu(video, kaynak, olcu, os.path.getsize(video)), check=True, timeout=300, capture_output=True)
+        subprocess.run(kopya_komutu(video, kaynak, olcu, os.path.getsize(video), EN_BUYUK_EN if bilgi.get("dil") else EN_BUYUK), check=True, timeout=300, capture_output=True)
         olcu, boyut = _olc(kaynak), os.path.getsize(kaynak)
         with open(kaynak, "rb") as f:
             sha = hashlib.sha256(f.read()).hexdigest()
         bilgi = {**bilgi, **_kapak(video), "boyut": boyut, "parca": -(-boyut // PARCA), "parca_boyu": PARCA, "sha256": sha,
                  **{k: olcu[k] for k in ("en", "boy", "sure")}}
-        _istek(bilgi["is"], "POST", json.dumps({"boyut": boyut, "parca": bilgi["parca"]}).encode())
+        _istek(bilgi["is"], "POST", json.dumps({"boyut": boyut, "parca": bilgi["parca"], **{k: bilgi[k] for k in ("asil",) if k in bilgi}}).encode())
         with open(kaynak, "rb") as f:
             for no in range(bilgi["parca"]):
                 _istek(f"{bilgi['is']}/{no}", "PUT", f.read(PARCA))
@@ -106,7 +109,10 @@ def bekleyenleri_gonder() -> int:
         return 0
     sayi = 0
     try:
-        for yol in sorted(glob.glob(os.path.join(SIRA, "*.json")), key=os.path.getmtime):
+        bakilan: set[str] = set()
+        while kalan := sorted(set(glob.glob(os.path.join(SIRA, "*.json"))) - bakilan, key=os.path.getmtime):     # yükleme sürerken gelen de gider
+            yol = kalan[0]
+            bakilan.add(yol)
             try:
                 with open(yol, encoding="utf-8") as f:
                     kayit = json.load(f)

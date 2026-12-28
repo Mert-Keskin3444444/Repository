@@ -244,7 +244,7 @@ def test_is_surerken_ve_kuyruk_doluyken_pod_kapanmaz(daemon):
     daemon.setattr(d, "fetch_queue", lambda: {"queue": next(kuyruklar, [])})
     daemon.setattr(d, "bildir", lambda p, deneme=3: True)
 
-    def is_yap(job, mod):
+    def is_yap(job, mod, dil):
         olay.append(job["id"])
         t[0] += 3600
         d.isi_bitir({"id": job["id"], "message": ""})
@@ -450,8 +450,8 @@ def test_process_job_uctan_uca(daemon, tmp_path, mod):
     isler, giden, yayin = [], [], []
 
     def uret(is_id, prompt, seslendirme, sure, res, tts, dikey, konu, py, calistir, asama, anlatici, tarz, altyazi, kapak, dizi,
-             ara_cekimler, kurgu, konusanlar, imza, anlatici_cins, anlatici_kayit, foto):
-        assert anlatici_kayit is None and foto == ""
+             ara_cekimler, kurgu, konusanlar, imza, anlatici_cins, anlatici_kayit, foto, kurgu_kalsin):
+        assert anlatici_kayit is None and foto == "" and not kurgu_kalsin
         assert imza == ("" if is_id == "short" else None)   # imzasız seçimi, seçilmemişten ayrı kalır
         assert konusanlar is None                           # konuşmasız iş eskisi gibi anlatıcıyla üretilir
         assert calistir is d._run_step                      # iş süre sınırı üretim adımlarında da geçerli
@@ -485,6 +485,33 @@ def test_process_job_uctan_uca(daemon, tmp_path, mod):
     assert kapak == {"kapak": {"videoId": "VID", "baslik": YENI["baslik"], "short": False, "jpg": "anBn"}}
     assert YENI["baslik"] in son["message"] and ("yayin" in son) is (mod == "manuel")
     assert json.loads(Path(d.DURUM_DOSYASI).read_text())["video"]["bitti"]
+
+
+@pytest.mark.parametrize("yayin,yapilir", [({"ok": True, "video_id": "VID", "url": "u", "hata": "", "uyarilar": []}, True), ({"ok": False, "hata": "kota", "uyarilar": []}, False)])
+def test_ingilizce_surum_turkcesi_yayinlaninca_yapilir_ara_klasor_hep_silinir(daemon, tmp_path, yayin, yapilir):
+    import otonom_uretim
+    olay, kurgu, parca = [], object(), tmp_path / "otonom_chunk_a_00.mp4"
+    parca.write_bytes(b"x")
+    daemon.setattr(otonom_uretim, "uret_video", lambda *a, kurgu_kalsin, **k: {"yol": str(tmp_path / "a.mp4"), "ses_ok": True, "parcalar": [str(parca)], "notlar": [], "kurgu": kurgu if kurgu_kalsin else None})
+    daemon.setattr(d, "_latest_mp4_fps", lambda p=None: 60.0)
+    daemon.setattr(d, "_fetch_runpod_balance", lambda: 7.0)
+    daemon.setattr(d, "bildir", lambda p, deneme=3: True)
+    daemon.setattr(d.arsiv_gonder, "not_birak", lambda *a: None)
+    daemon.setattr(d, "youtube_yayinla", lambda *a, **k: olay.append("youtube") or yayin)
+    daemon.setattr(d.paylasim_gonder, "arkada_gonder", lambda: olay.append("kopya"))
+    daemon.setattr(d.otonom_dil, "sil", lambda k: olay.append(("sil", k)))
+
+    def surum(job, metin, k, dikey, video_id, kendi_ses, calistir, bitis):
+        assert parca.exists() and json.loads(Path(d.DURUM_DOSYASI).read_text())["a"]["bitti"], "Türkçesi kapanmadan başlamaz"
+        assert k is kurgu and calistir is d._run_step and bitis == d._is_bitis <= d.time.time() + d.otonom_dil.SINIR_SEC
+        olay.append(("surum", video_id, metin["baslik"]))
+    daemon.setattr(d.otonom_dil, "surum_yap", surum)
+    d.process_job({**YENI, "id": "a"}, "auto", "en")
+    assert olay == ["youtube", "kopya", *([("surum", "VID", YENI["baslik"])] if yapilir else []), ("sil", kurgu)]
+    assert parca.exists() != yapilir
+    olay.clear()
+    d.process_job({**YENI, "id": "b"}, "auto")
+    assert olay[-1] == ("sil", None) and not any(x[0] == "surum" for x in olay)
 
 
 def test_saglam_video_oteki_hesaplar_icin_siraya_konur(daemon, tmp_path):
@@ -665,7 +692,7 @@ def test_arsiv_surerken_gelen_is_kapanan_podda_kalmaz(daemon):
             olay.append("arsiv")
             kuyruk.append({"id": "yeni"})
 
-    def is_yap(job, mod):
+    def is_yap(job, mod, dil):
         olay.append(job["id"])
         d.isi_bitir({"id": job["id"], "message": ""})                   # KV gecikir: iş listede kalmaya devam eder
 
