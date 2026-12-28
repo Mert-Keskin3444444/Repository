@@ -2637,7 +2637,7 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
     ana_nesne = next(filter(None, nesneler), "")
     ana_metin = ana_prompt(bas, ozel, son, ana_nesne, "second" if referans else "")
     ana_esya = ana_nesne if ana_nesne and not elde_tasinir(bas, ozel, ana_nesne) else ""
-    sorular = [ana_sorulari(bas) + cift_sorulari(bas, "", ana_esya)] + [sahne_sorulari(b, o, t, n) for o, b, t, n in zip(ozel, baslar, ikinciler, nesneler)]
+    sorular = [ana_sorulari(bas) + cift_sorulari(bas, "", ana_esya)] + [sahne_sorulari(b, o, t, n, son) for o, b, t, n in zip(ozel, baslar, ikinciler, nesneler)]
     # Son kare yalnız kişinin yakından göründüğü sahnede: yerin azı görünür, kamera dönünce gerisini model uydurur. Geniş planda yer zaten
     # kareyi doldurur ve son kare ilk karenin kopyası çıktı. Kalabalığın yüzleri iki karede tutmaz.
     bitis = {(i, j): m for i, (o, b, t) in enumerate(zip(ozel, baslar, ikinciler)) if son_kare and not kalabalik[i] and not tek_ikinci[i]
