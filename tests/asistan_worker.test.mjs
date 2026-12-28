@@ -561,3 +561,19 @@ test("dizi de o mesajda söylenen süre ve yönle yazılır, ortak ayar değişm
   assert.deepEqual([k.sure, k.yayin_turu, k.altyazi, k.dizi.bolum], [20, "video", "neon", 1]);
   assert.ok(![...b.store.keys()].some((x) => x.startsWith("wiz_")));
 });
+
+test("yapay zekâ anlatılan hikâyeye \"video mu istiyorsun\" derse Mert'e sorulmaz, video yazılır; başka soru aynen gider", async () => {
+  const fikir = "karlı dağda kaybolan kırmızı montlu küçük bi çocuk ve onu bulan beyaz kurt";
+  for (const soru of ["Video mu istiyorsun?", "Bunun için video hazırlayayım mı?", "Bu hikâyeden yeni bir video yapmamı ister misin?"]) {
+    const b = kur({ senaryo: paket(3), yanitlar: [soru] });
+    await b.yaz(fikir);
+    assert.deepEqual(b.kuyruk().map((k) => k.konu), [fikir], soru);
+    assert.ok(!b.metinler().includes(soru), soru);
+  }
+  for (const [soru, yazi] of [["Hangi videoyu silmemi istiyorsun?", "şu eski olanı kaldır artık listede görmek istemiyorum"], ["Videoyu yeniden üreteyim mi?", "ya dünkü video çok kötü çıkmış adamın yüzü bozuk"], ["Video mu istiyorsun?", "peki sen bana karlı dağda geçen bi hikaye anlatır mısın?"], ["Video mu istiyorsun?", "kedi falan"]]) {
+    const b = kur({ senaryo: paket(3), yanitlar: [soru] });
+    await b.yaz(yazi);
+    assert.equal(b.kuyruk().length, 0, soru);
+    assert.ok(b.metinler().includes(soru), soru);
+  }
+});

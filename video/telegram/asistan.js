@@ -113,7 +113,7 @@ const YONERGE =
   "- Geçmişte olanı anlatması (\"dün sildim\", \"video bozuk çıktı\") iş emri değildir; yakınıyorsa nedenini DURUM'dan ara ve çözüm öner.\n" +
   "- Kaç video, kaç para, ne kadar sürer gibi soruları DURUM'daki bakiye, ortalama süre ve maliyetle adım adım hesapla, sonucu ve kısaca nasıl bulduğunu yaz.\n" +
   "- Mert bir iş isterse açıklama yapma, `yap` aracını çağır. Aynı mesajdaki bütün işleri tek çağrıda, istediği sırayla `islemler` dizisine koy. Aynı işten N tane isterse N öğe yaz.\n" +
-  "- Bir hikâye, sahne, kahraman ya da görüntü anlatıyorsa \"yap\" demese de bu yeni video isteğidir: \"video mu istiyorsun\" diye sorma, video_ekle çağır.\n" +
+  "- Bir hikâye, sahne, kahraman ya da görüntü yazdıysa, cümlesi yarım olsa ve \"yap\" demese de bu yeni video isteğidir; hiçbir şey sormadan `yap` ile video_ekle çağır. Örnek: \"ormanda kaybolan çocuk ve onu bulan ayı\" yazarsa video_ekle.\n" +
   "- video_ekle `konu`: tek video istediyse hikâyenin en çok 40 kelimelik, düzgün Türkçe özeti: kim, nerede, ne yapıyor, nasıl bitiyor. Son mesajını senarist ayrıca kelimesi kelimesine okur, onu kopyalama; yalnız önceki mesajlarında söylediği ayrıntıları da özete kat. Birden çok video istediyse her birinin konusuna onun için söylediği HER ayrıntıyı yaz. Söylemediğini ekleme; süre, kalite, ses gibi ayarları konuya değil kendi alanına yaz.\n" +
   "- Az önce istediği videoya ekleme veya düzeltme yapıyorsa (\"yatay olsun\", \"kedi değil köpek\") yeni video ekleme, o işi `senaryo_degistir` ile değiştir. Biten bir videonun değişik hâlini isterse `yeniden_uret`e değişiklikleri de yaz.\n" +
   "- Aracı çağırmadan bir işi yaptığını, yapacağını veya başlattığını ASLA söyleme.\n" +
@@ -701,6 +701,11 @@ async function yedekVideo(o, metin) {
   return true;
 }
 
+// Yönergeye rağmen küçük model anlatılan hikâyeye bazen "Video mu istiyorsun?" diye karşılık veriyor: cevabı bellidir, Mert'e sorulmaz.
+const VIDEO_MU = /video(?:su|sunu|yu)?\s+(?:m[ıiuü](?!\p{L})|(?:ister|istiyor|yap|haz[ıi]rla|olu[sş]tur|[uü]ret|[cç]ek|ekle)\p{L}*(?:\s+\p{L}+)?\s+m[ıiuü])/iu;
+const BASKA_SORU = /hangi|ka[cç]\s|nas[ıi]l|sil|yay[ıi]nla|yeniden|tekrar|de[gğ]i[sş]/iu;
+const videoMuDiyor = (cevap, metin) => /\?\s*$/.test(cevap) && VIDEO_MU.test(cevap) && !BASKA_SORU.test(cevap) && !/\?\s*$/.test(metin) && metin.trim().split(/\s+/).length >= 5;
+
 const YAPTIM = /(ekle|sil|yayınla|başlat|aç|kapat|değiştir|zamanla|[iİ]ptal et|kur)(dim|dım|tim|tım|dum|düm)(?!\p{L})/iu;
 
 /**
@@ -796,6 +801,7 @@ export async function asistanYanitla(o, yazi) {
     }
     if (!m.tool_calls?.length) {
       const cevap = sade(m.content);
+      if (videoMuDiyor(cevap, metin) && !(await yap([{ is: "video_ekle", konu: kisa(metin, SOZ_HARF) }])).length) break;
       satirlar.push(cevap, ...(YAPTIM.test(cevap) ? ["\nℹ️ Bu mesajda bir işlem çalıştırmadım. İş yapmamı istiyorsan ne yapacağımı açıkça yaz."] : []));
       bitti = true;
       break;
