@@ -245,7 +245,9 @@ test("kapalıyken ve video üretilirken koda dokunulmaz", async () => {
 
 test("tatbikat: bilerek bozulan sürüm canlıdan kendiliğinden kalkar", async () => {
   const once = canli().join();
-  assert.match((await onarici("tatbikat.mjs")).cikti, /Tatbikat başarılı/);
+  const { cikti } = await onarici("tatbikat.mjs");
+  assert.match(cikti, /canlıda kırık: { '\/yardim': '.*tatbikat.*' }/); // bot açılıyor, yalnız o ekran kırık
+  assert.match(cikti, /Tatbikat başarılı/);
   assert.equal(canli().join(), once);
   assert.match(await dokun("/yardim"), /./);
 });

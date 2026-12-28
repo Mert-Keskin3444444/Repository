@@ -3,12 +3,14 @@
 import { spawnSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { islevler, komutlar } from "./gelistir.mjs";
-import { dosyalariOku } from "./is.mjs";
 import { uc } from "./ortak.mjs";
 
 const KLASOR = process.env.DEPO ? `${process.env.DEPO}video/telegram/` : fileURLToPath(new URL("../../video/telegram/", import.meta.url));
-const yayinla = (surum) => spawnSync(process.execPath, [fileURLToPath(new URL("./yayinla.mjs", import.meta.url))], { env: { ...process.env, GITHUB_SHA: surum }, stdio: "inherit" }).status === 0;
+function yayinla(surum) {
+  const r = spawnSync(process.execPath, [fileURLToPath(new URL("./yayinla.mjs", import.meta.url))], { env: { ...process.env, GITHUB_SHA: surum }, encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] });
+  console.log(r.stdout.replace(/^::error::/gm, "")); // tatbikatta kırık görülmesi beklenir
+  return r.stdout;
+}
 const oku = (yol) => uc(yol).then((r) => r.json()).catch(() => ({}));
 
 const { uretiyor } = await oku("/onarim/durum");
@@ -17,17 +19,25 @@ if (uretiyor !== false) {
   process.exit(0);
 }
 const once = await oku("/onarim/deneme");
-const dosyalar = dosyalariOku(KLASOR);
-const [dosya, islev] = komutlar(dosyalar).find((k) => k.startsWith("/yardim →")).split("→ ")[1].split(":");
-const satirlar = dosyalar[dosya].split("\n");
-satirlar.splice(islevler(dosyalar)[dosya].find((x) => x.ad === islev).satir, 0, '  throw new TypeError("tatbikat");');
-writeFileSync(KLASOR + dosya, satirlar.join("\n"));
-const yayinda = yayinla("tatbikat");
-writeFileSync(KLASOR + dosya, dosyalar[dosya]);
+const DOSYA = `${KLASOR}panel.js`, saglam = readFileSync(DOSYA, "utf8");
+const bozuk = saglam.replace('case "/yardim":', '$&\n      throw new TypeError("tatbikat");');
+writeFileSync(DOSYA, bozuk);
+// Yazımı bozuk dosyayı Cloudflare zaten almaz: o zaman koruma denenmiş olmaz.
+const denenir = bozuk !== saglam && spawnSync(process.execPath, ["--check", DOSYA], { stdio: "inherit" }).status === 0;
+const cikti = denenir ? yayinla("tatbikat") : "";
+writeFileSync(DOSYA, saglam);
+if (!denenir) {
+  console.log("::error::Yardım ekranı bozulamadı, tatbikat yapılmadı. Canlı bota dokunulmadı.");
+  process.exit(1);
+}
 
 const sonra = await oku("/onarim/deneme"), ekran = await oku("/onarim/deneme?ekran=/yardim");
-if (!yayinda && sonra.surum === once.surum && ekran.hata === "") console.log("Tatbikat başarılı: bozuk sürüm canlıda görüldü, önceki sürüme dönüldü, yardım ekranı açılıyor.");
-else {
+const saglamda = sonra.surum === once.surum && ekran.hata === "";
+if (saglamda && /canlıda kırık:[\s\S]*yardim/.test(cikti)) console.log("Tatbikat başarılı: bozuk sürüm canlıda görüldü, önceki sürüme dönüldü, yardım ekranı açılıyor.");
+else if (saglamda) {
+  console.log("::error::Tatbikat sayılmaz: bozuk sürüm canlıda hiç görülmedi. Canlı bot sağlam.");
+  process.exit(1);
+} else {
   console.log("::error::Koruma çalışmadı, sağlam sürüm yeniden yayınlanıyor.");
   yayinla(once.surum || "tatbikat-sonrasi");
   process.exit(1);
