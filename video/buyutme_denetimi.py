@@ -6,7 +6,8 @@ boyda okunur: netleştirme ve doku ince ayrıntıyı değiştirir, bir yerin ort
 
 Sınırlar 28 Aralık 2026'da ölçüldü. Gerçek önce/sonra videolarında (yüz, hareket, hızlı yer, doku) bir yerin ışığı en çok 16, rengi 5,
 karenin ışığı 1,2, rengi 0,9 basamak değişiyor, ayrıntısı en çok 1,3 katına çıkıyor; büyütme ağı tek başına ayrıntıyı 0,94 katın altına
-indirmiyor. Arşivdeki dokuz videonun hiçbirinde yanlış alarm yok; 30 saniyelik 1080p video 25 saniyede okunuyor."""
+indirmiyor. Arşivdeki dokuz videonun hiçbirinde yanlış alarm yok; 30 saniyelik 1080p video 25 saniyede okunuyor. Kesme yeri bilinmeden 60 kareye
+çevrilen Çakıl'da iki sahnenin karışması karenin ışığını 4,4 basamak oynatıyor: o sınır bunun üstündedir."""
 from __future__ import annotations
 
 import math
@@ -16,7 +17,7 @@ from fractions import Fraction
 import numpy as np
 
 KISA, UZUN, YER = 216, 384, 24         # okuma boyu ve bir yerin kenarı (piksel)
-YER_ISIK, YER_RENK, KARE_ISIK, KARE_RENK = 40, 16, 5, 4
+YER_ISIK, YER_RENK, KARE_ISIK, KARE_RENK = 40, 16, 7, 4
 AYRINTI = 0.7, 2.0                     # karenin ayrıntısı kaynağınkinin en az ve en çok kaç katı
 PARTI = 64
 
