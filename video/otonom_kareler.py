@@ -2610,7 +2610,7 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
             ana, en, bozuk = aday, puan, kusurlu
         if kusurlu is None:
             break
-    ana_yol = os.path.join(klasor, "ana.png")
+    ana_yol, bozuk_ana = os.path.join(klasor, "ana.png"), bozuk
     ana.save(ana_yol)
     yanlar = {}
     if yan_kod:
@@ -2628,9 +2628,9 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
                 print(f"[otonom_kareler] Yan bakışın {ad} görseli, {j + 1}. deneme: not {puan:.2f}, kusur: {soru[kusurlu][0]}", flush=True)
         if len(yanlar) < 2:
             bakis = [""] * len(ozel)
-    kareler, sonlar, puanlar, notlar, yaklasan, donuk, adresler = [], [], [], [], [], [], {}
+    kareler, sonlar, puanlar, notlar, yaklasan, donuk, gecmeyen, adresler = [], [], [], [], [], [], [], {}
     for i, kod in enumerate(kodlar[1:1 + len(ozel)]):
-        adaylar, yandan, p, n, bozuk = [], [], [], [], None
+        adaylar, yandan, p, n, kusurlar, bozuk = [], [], [], [], [], None
         bakilan = ek_gorsel[tek_ikinci[i]] if tek_ikinci[i] else adresler.get(yerler[i], ana)
         oranlar = [(t, o(baslar[i], t)) for t, o in ((ikinciler[i], portre_orani), (nesneler[i], esya_orani)) if t]
         referanslar = [bakilan] + [kucult(ek_gorsel[t], o) if o < 1 and OLCEK_ACIK and not ayrinti[i] else ek_gorsel[t] for t, o in oranlar]
@@ -2655,10 +2655,12 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
                   f"ana kareye göre renk {renk:.2f}")
             if not kabul(p[-1], sinir) or artis > RENK_ONARIM:
                 n.append(-9.0)
+                kusurlar.append("benzerlik")
                 print(f"{iz}, elendi", flush=True)
                 continue
             puan, kusurlu = incele(adaylar[-1], sorular[i + 1])
-            print(f"{iz}, not {puan:.2f}, kusur: {'yok' if kusurlu is None else sorular[i + 1][kusurlu][0]}", flush=True)
+            kusurlar.append(sorular[i + 1][kusurlu][0] if kusurlu is not None else "renk" if renk > RENK_KABUL else "")
+            print(f"{iz}, not {puan:.2f}, kusur: {kusurlar[-1] or 'yok'}", flush=True)
             if renk > RENK_KABUL:
                 # Havai fişek ya da neon rengi gerçekten yayabilir: hiçbir deneme sınırı tutmazsa yine de metne en çok uyan seçilsin, benzerliğe
                 # kalmasın. Düzeltmeye kaynak olmaz.
@@ -2689,11 +2691,13 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
                 aday.save(sonlar[i])
                 break
         puanlar.append(round(p[sec], 3))
+        gecmeyen.append(kusurlar[sec])
         notlar.append((round(n[sec] % 1.01, 3) if n[sec] > -9 else -1.0) if denet and sorular[i + 1] else None)
         print(f"[otonom_kareler] Sahne {i + 1}/{len(ozel)} ilk karesi hazır (benzerlik {p[sec]:.2f}, metne uyum {notlar[-1]}, "
               f"{sec + 1}/{len(p)}. deneme)", flush=True)
     return {"ana": ana_yol, "kareler": kareler, "sonlar": sonlar, "benzerlik": puanlar, "yeni_yer": yeni_yer, "ayrinti": ayrinti, "uyum": notlar,
-            "yaklasan": yaklasan, "donuk": donuk, "denetim_dustu": bool(denetci and not denet)}
+            "yaklasan": yaklasan, "donuk": donuk, "denetim_dustu": bool(denetci and not denet),
+            "gecmeyen": gecmeyen, "ana_gecmeyen": "" if bozuk_ana is None else sorular[0][bozuk_ana][0]}
 
 
 def main() -> int:

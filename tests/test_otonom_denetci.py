@@ -512,6 +512,36 @@ def test_metne_uymayan_kare_yeniden_cizilir_en_iyisi_secilir(tmp_path, monkeypat
     assert tohumlar == [7, 7, 107, 108, 109, 110] and s["uyum"] == [0.9, 0.3]
 
 
+def test_hicbir_denemede_gecmeyen_sahnenin_kusuru_nota_yazilir(tmp_path, monkeypatch):
+    def denet(bozuk):
+        return lambda g, q: [0.0 if t == bozuk.get(g.info["tohum"]) else 0.9 for t, *_ in q]
+    el = dict.fromkeys((107, 108, 109, 110), "el")
+    s, _ = _ciz(monkeypatch, denet(el), SAHNELER, tmp_path)
+    assert s["gecmeyen"] == ["", "el"] and s["ana_gecmeyen"] == ""
+    s, _ = _ciz(monkeypatch, denet({**el, 110: ""}), SAHNELER, tmp_path)                  # son denemede düzeldi: kusur yok
+    assert s["gecmeyen"] == ["", ""]
+    s, _ = _ciz(monkeypatch, denet(dict.fromkeys((7, 8, 9, 10), "kisi")), SAHNELER, tmp_path)
+    assert s["ana_gecmeyen"] == "kisi"
+    assert _ciz(monkeypatch, denet({}), SAHNELER, tmp_path, puan=0.05)[0]["gecmeyen"] == ["benzerlik"] * 2
+    assert _ciz(monkeypatch, None, SAHNELER, tmp_path)[0]["gecmeyen"] == ["", ""]
+    monkeypatch.setattr(k, "renk_orani", lambda yeni, eski: 3.0 if yeni.info["tohum"] > 100 else 1.0)
+    assert _ciz(monkeypatch, denet({}), SAHNELER, tmp_path)[0]["gecmeyen"] == ["", "renk"]
+
+
+@pytest.mark.parametrize("cizim, not_", [
+    ({"gecmeyen": ["", "kisi", "", "", "el"], "ana_gecmeyen": ""}, "denetçinin geçiremediği: 2. sahne kisi, 5. sahne el"),
+    ({"gecmeyen": ["", "renk"], "ana_gecmeyen": "yas"}, "denetçinin geçiremediği: ana görsel yas, 2. sahne renk"),
+    ({"gecmeyen": ["", ""], "ana_gecmeyen": ""}, ""), ({}, "")])
+def test_botun_okudugu_kusur_satiri(tmp_path, cizim, not_):
+    def calistir(cmd, zaman, ortam):
+        if "otonom_kareler.py" in cmd[1]:
+            Path(cmd[cmd.index("--sonuc") + 1]).write_text(json.dumps({"kareler": ["x", "y"], "benzerlik": [0.8, 0.7], **cizim}))
+        return 0, "ok"
+    notlar = []
+    assert u.sahne_kareleri("a ||| b", True, 1, str(tmp_path), calistir, notlar)
+    assert [n for n in notlar if "geçiremediği" in n] == [not_] * bool(not_)
+
+
 def test_kusurlu_karenin_once_yalniz_kusuru_duzeltilir(tmp_path, monkeypatch):
     # İkinci sahne üç elli çıkıyor: sıradaki deneme o kareye bakıp eli siler, olmazsa baştan çizer, o da kusurluysa yine düzeltir
     def denet(g, q):
