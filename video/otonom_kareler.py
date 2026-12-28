@@ -999,10 +999,10 @@ def _uzuvsuz(kahraman: str, turler: set[str] = _UZUVSUZ) -> bool:
 # ikisinde yetmedi, gölgesi taşa düştü; bu cümle metnin başında durunca kamera gerçekten suyun altına indi. Gökte uçan balinaya, tekneli ya da kıyılı
 # dünyaya yazılmaz.
 # "Standing on all fours" yazan farenin ve sincabın ana karesi de portresi de insan gibi arka ayakları üstünde doğruldu, fare taşa atlarken de öyle kaldı
-# (28 Aralık). Bu iki duruşla üç ana karenin üçü ve portre dört ayak üstünde çıktı.
-_KEMIRGEN = set("mouse rat hamster gerbil chipmunk squirrel".split())
-KEMIRGEN_DURUS = "walking on all fours, seen exactly from the side"
-KEMIRGEN_ANA = ", walking on all fours, seen from the side, its back level and all four paws on the ground"
+# (28 Aralık). Bu iki duruşla üç ana karenin üçü ve portre dört ayak üstünde çıktı. Su samuru da doğruldu; tavşan, rakun, ayı yavrusu ve kedi doğal.
+_DOGRULAN = set("mouse rat hamster gerbil chipmunk squirrel otter beaver weasel ferret".split())
+DORT_AYAK_YAN = "walking on all fours, seen exactly from the side"
+DORT_AYAK_ANA = ", walking on all fours, seen from the side, its back level and all four paws on the ground"
 _DIK_DURAN = re.compile(r"\b(?:hind (?:legs|feet|paws)|upright|sit(?:s|ting)?)\b", re.I)
 YUZER_DURUS = "seen exactly from the side, its body level as if swimming"         # kameraya bakan sazan insan gibi dik çizildi
 SUDA = "Underwater {tur} taken inside the {su}, below the surface: {isik}water surrounds the whole body of the {ad}."
@@ -1127,8 +1127,8 @@ def gercek_beden(kahraman: str, son: str = "", yakin: bool = False, tutar: bool 
         if tur in adlar.split():
             # Giysi ilk cümlede ya da "The wolf wears a red scarf" cümlesinde; dünya tarifindeki asılı atkı onun değildir
             c = _cumleler(kahraman)
-            if ana and tur in _KEMIRGEN and not _DIK_DURAN.search(c[0]):
-                durus = KEMIRGEN_ANA
+            if ana and tur in _DOGRULAN and not _DIK_DURAN.search(c[0]):
+                durus = DORT_AYAK_ANA
             giysi = " ".join(x for x in c[:1] + [x for x in c[1:] if re.search(r"\b(?:wears|wearing)\b", x, re.I)] if GIYINIK.search(x))
             return (GERCEK + (GIYSI if giysi and not yakin else "")).format(
                 ad=ad, doga="" if tur == "dragon" else " photographed in nature", ortu=ortu,
@@ -2458,7 +2458,7 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
     if yan_metin:
         # "Remove the clock restorer" kadını bırakıp duvardaki saati sildi: insan mesleğiyle değil "person" diye anılır
         silinen = "person" if _insan(bas) and _ad(bas) not in KISI else _kisa_ad(bas)
-        durus = YUZER_DURUS if _uzuvsuz(bas, _YUZER) else KEMIRGEN_DURUS if gercek_beden(bas) and _ad(bas) in _KEMIRGEN and not _DIK_DURAN.search(_cumleler(bas)[0]) else "standing at a three-quarter angle" if gercek_beden(bas) else "facing the camera"        # karşıdan çizilen penguenin yüzü bozuktu
+        durus = YUZER_DURUS if _uzuvsuz(bas, _YUZER) else DORT_AYAK_YAN if gercek_beden(bas) and _ad(bas) in _DOGRULAN and not _DIK_DURAN.search(_cumleler(bas)[0]) else "standing at a three-quarter angle" if gercek_beden(bas) else "facing the camera"        # karşıdan çizilen penguenin yüzü bozuktu
         portre = esya_yaz(YAN_PORTRE.format(_kisa_ad(bas), "seen at a three-quarter angle" if _esya_mi(bas) else durus), bas)
         if _esya_mi(bas):           # tarif yazılmayınca kâğıt geminin kırmızı bayrağı portrede kayboldu
             portre = f"{portre} {_cumleler(bas)[0]}"
