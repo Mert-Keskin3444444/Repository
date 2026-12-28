@@ -4,6 +4,7 @@ import { createHmac } from "node:crypto";
 import { test } from "node:test";
 import { gizliMi, sifrele } from "../video/telegram/anahtar.js";
 import { gonderi } from "../video/telegram/sosyal_yayin.js";
+import { uydurmaMi } from "../video/telegram/sosyal_yazi.js";
 
 const worker = (await import("../video/telegram/cloudflare_worker.js")).default;
 const BASLIK = { "X-Telegram-Bot-Api-Secret-Token": createHmac("sha256", "T").update("mert-engine-webhook-v1").digest("hex") };
@@ -817,6 +818,75 @@ test("her platformun gönderisi kendi sınırına uyar", () => {
   assert.deepEqual([yt.metadata.youtube.title, yt.metadata.youtube.type, yt.metadata.youtube.categoryId], ["A b B", "regularVideo", "24"]);
   assert.equal(yt.text, "Kısa söz.\n\nBu video yapay zekâ ile üretildi.\n\n#a #b #c #d #yapayzeka");
   assert.equal(gonderi("youtube", { ...meta, sure: 30 }).metadata.youtube.type, "short");
+});
+
+// ───────── Platforma göre yazı (sosyal_yazi.js) ─────────
+const YAZI = {
+  tiktok: { yazi: "Fener sönünce denizde kim yol gösterir? Kısa bir deniz hikâyesi.", etiketler: ["Fener", "#deniz", "fyp", "keşfet", "deniz feneri", "gemi"] },
+  instagram: { yazi: "Fırtına çıktı ve ışık söndü. Bekçinin tek bir gecesi var. Sen olsan ne yapardın?", etiketler: ["fener", "deniz", "bekçi", "gece"] },
+};
+const kaynakli = { baslik: "Fener Sönünce", aciklama: "Işık söndü, bekçi fırtınada tek başına kaldı." };
+
+test("TikTok ve Instagram kendi kısa yazısını alır, YouTube'unki değişmez; video başına tek istek gider, Workers AI kullanılmaz", async (t) => {
+  const a = await bagli(t, { groq: YAZI, kv: { yt_upload_mode: "auto" } });
+  await a.birak("is1", kaynakli);
+  const [tt, ig] = a.kayit.gonderiler.map((g) => g.text);
+  assert.equal(tt, "Fener sönünce denizde kim yol gösterir? Kısa bir deniz hikâyesi.\n\n#fener #deniz #denizfeneri #gemi #yapayzeka");
+  assert.equal(ig, "Fırtına çıktı ve ışık söndü. Bekçinin tek bir gecesi var. Sen olsan ne yapardın?\n\n#fener #deniz #bekçi #gece #yapayzeka");
+  assert.equal(a.kayit.groq.length, 1);
+  assert.match(a.kayit.groq[0], /Title: Fener Sönünce\nDescription: Işık söndü[^]*everyday Turkish/);
+  assert.match(a.son().text, /kendi kısa yazısı gider/);
+  const meta = a.json("paylas:is1:meta");
+  assert.match(gonderi("youtube", meta).text, /^Işık söndü, bekçi fırtınada/);
+  await a.dokun("+/sosyal yazi is1");
+  assert.match(a.son().text, /TikTok<\/b>'a giden:\nFener sönünce denizde[^]*Instagram<\/b>'a giden:[^]*her yere seninki gider/);
+  await a.yaz("Benim başlığım\nBenim açıklamam #kendi", a.son().text);
+  assert.match(gonderi("tiktok", a.json("paylas:is1:meta")).text, /^Benim başlığım\n\nBenim açıklamam\n\n#kendi #yapayzeka$/, "Mert'in yazısı her yerde geçer");
+  await a.birak("is1", kaynakli);
+  assert.equal(a.json("paylas:is1:meta").baslik, "Benim başlığım", "pod aynı dosyayı yeniden bırakınca Mert'in yazısı silinmez");
+  assert.equal(a.kayit.groq.length, 1);
+});
+
+test("model yazamazsa ya da uydurursa ortak yazı gider ve yeniden sorulmaz; Mert'in kendi videosuna dokunulmaz", async (t) => {
+  for (const [groq, istek] of [[() => null, 3], [{ ...YAZI, tiktok: { ...YAZI.tiktok, yazi: "Gerçek bir olay: 1987 yılında Fener söndü ve kimse kurtulamadı." } }, 3]]) {
+    const a = await bagli(t, { groq, kv: { yt_upload_mode: "auto" } });
+    await a.birak("is1", kaynakli);
+    assert.ok(a.kayit.gonderiler.every((g) => g.text.startsWith("Fener Sönünce\n\nIşık söndü")), a.kayit.gonderiler[0].text);
+    assert.equal(a.kayit.groq.length, istek, "her model bir kez denenir");
+    assert.deepEqual(a.json("paylas:is1:meta").yazilar, {});
+    t.mock.restoreAll();
+  }
+  const a = await bagli(t, { groq: YAZI });
+  await a.video({}, "Kendi başlığım\nAçıklama");
+  await a.dokun("/sosyal paylas m55 h1");
+  assert.match(a.kayit.gonderiler[0].text, /^Kendi başlığım/);
+  assert.equal(a.kayit.groq.length, 0);
+});
+
+test("yanıtı kaybolan gönderi, yazıldığı yazıyla aranır: arada yeni yazı üretilmez", async (t) => {
+  const a = await bagli(t, { groq: YAZI, kanallar: KANALLAR().slice(0, 1), buffer: { yanitKaybolur: true }, kv: { yt_upload_mode: "auto" } });
+  await a.birak("is1", kaynakli);
+  a.saat.t += 15 * DK;
+  await a.zaman();
+  assert.equal(a.kayit.gonderiler.length, 1);
+  assert.equal(a.kayit.groq.filter((x) => x.includes("one caption for TikTok")).length, 1);
+  assert.equal(a.isler()[0].durum, "gonderildi");
+});
+
+test("yazıya kaynakta olmayan sayı, ad ve iddia giremez", () => {
+  const kaynak = "Kaan'ın Son Işığı\nFırtınada 3 gemi yolunu arar.";
+  for (const iyi of ["Kaan feneri yakabilecek mi? 3 gemi yolda.", "Bu gece Kaan'ı kimse duymuyor. Işık sönüyor."]) assert.ok(!uydurmaMi(iyi, kaynak), iyi);
+  for (const kotu of ["Bu fırtınada Ahmet geri döner mi?", "Fırtınada 30 gemi kayboldu.", "Yaşanmış bir gece.", "Gerçek bir hikâye anlatıyoruz.", "Rekor kıran video.", "Based on a true story."]) assert.ok(uydurmaMi(kotu, kaynak), kotu);
+});
+
+test("videonun bilgisi değişince ömrü uzamaz: dosyası silinen video paylaşılabilir görünmez", async (t) => {
+  const a = await bagli(t);
+  await a.birak();
+  a.saat.t += 20 * 24 * 60 * DK;
+  const put = t.mock.method(a.env.CHAT_MEMORY, "put");
+  await a.dokun("/sosyal yapay is1");
+  const [, , ayar] = put.mock.calls.map((c) => c.arguments).find(([k]) => k === "paylas:is1:meta");
+  assert.equal(ayar.expirationTtl, 10 * 86400);
 });
 
 // ───────── Yeni hesabı eski videolarla doldurma (sosyal_dolgu.js) ─────────

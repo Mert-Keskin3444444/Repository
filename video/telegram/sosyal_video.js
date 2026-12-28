@@ -6,7 +6,8 @@
  */
 import { ciz, dugme, e, kisa } from "./panel.js";
 import { kopyaAl, metaYaz, paylasMeta } from "./paylas.js";
-import { kartAc } from "./sosyal_yayin.js";
+import { PLATFORMLAR } from "./sosyal_platform.js";
+import { gonderi, kartAc } from "./sosyal_yayin.js";
 
 const INDIRME_SINIRI = 20 * 1024 * 1024; // Telegram botlara en çok 20 MB dosya indirtir
 const BASLIK_SINIRI = 95; // YouTube en çok 100 harf alır
@@ -23,9 +24,11 @@ export async function yaziIste(o, id) {
   const meta = await paylasMeta(o.env, id);
   if (!meta) return kartAc(o, id);
   const simdiki = meta.baslik && [meta.baslik, meta.aciklama, (meta.etiketler || []).map((x) => `#${x}`).join(" ")].filter(Boolean).join("\n");
+  const kendileri = Object.keys(meta.yazilar || {}).map((p) => `${PLATFORMLAR[p].simge} <b>${PLATFORMLAR[p].ad}</b>'a giden:\n${e(gonderi(p, meta).text)}`);
+  const ayri = kendileri.length ? `\n\n${kendileri.join("\n\n")}\n\nYeni yazı gönderirsen her yere seninki gider.` : meta.yazilar || meta.kendi ? "" : "\n\nTikTok ya da Instagram bağlıysa onlara buradan ayrı, kısa bir yazı hazırlarım.";
   await o.a.tgCall(o.env.TELEGRAM_BOT_TOKEN, "sendMessage", {
     chat_id: o.chatId,
-    text: `✏️ Paylaşım yazısı • #${id}\nBu mesaja yanıt olarak yaz: ilk satır <b>başlık</b>, altı açıklama, etiketler # ile.${simdiki ? `\n\nŞu anki (dokununca kopyalanır):\n<code>${e(simdiki)}</code>` : ""}`,
+    text: `✏️ Paylaşım yazısı • #${id}\nBu mesaja yanıt olarak yaz: ilk satır <b>başlık</b>, altı açıklama, etiketler # ile.${simdiki ? `\n\nŞu anki (dokununca kopyalanır):\n<code>${e(simdiki)}</code>` : ""}${ayri}`,
     parse_mode: "HTML",
     reply_markup: { force_reply: true, input_field_placeholder: "Başlık, altına açıklama ve #etiketler" },
   });
@@ -43,7 +46,7 @@ export async function yaziYaniti(o, istem, metin) {
   else if ([...yazi.baslik].length > BASLIK_SINIRI) await uyar(`Başlık ${[...yazi.baslik].length} harf, en çok ${BASLIK_SINIRI} olabilir.`);
   else if (metin.length > YAZI_SINIRI) await uyar(`Yazı ${metin.length} harf, en çok ${YAZI_SINIRI} olabilir.`);
   else {
-    await metaYaz(o.env, id, { ...meta, ...yazi });
+    await metaYaz(o.env, id, { ...meta, ...yazi, yazilar: {} });
     await kartAc(o, id, "✅ Yazı değişti. Daha önce paylaşılan yerlerde eskisi kalır.");
   }
   return true;
