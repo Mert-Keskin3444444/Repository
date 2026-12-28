@@ -1646,6 +1646,9 @@ test("tekrarlayan kusurun çaresi görüntü tarifine girer ve iş hangi dersle 
   const imzali = await yazdir({ wiz_imza: "Yeni Ad" }), imzasiz = await yazdir({ wiz_imza: "-" }); // köşedeki kanal adı da işe yazılır
   assert.deepEqual([bos.is.imza, imzali.is.imza, imzasiz.is.imza], [undefined, "Yeni Ad", ""]);
   assert.deepEqual([bos.is.abone, (await yazdir({ wiz_abone: "1" })).is.abone], [undefined, true]);
+  // Konuyu bir izleyici istediyse sözü işle gider; kapalıysa ya da konu başkaysa gitmez
+  const istek = "Karla kaplı adada yalnız kalan küçük robot, evine sinyal yollar", yorum_soz = JSON.stringify({ "karla kaplı adada yalnız kalan küçük robot evine sinyal yollar": { ts: 1, soz: "robot gelsin" } });
+  assert.deepEqual([(await yazdir({ yorum_soz }, istek)).is.yorum, (await yazdir({ yorum_soz }, "Başka bir konu, denizde kaybolan küçük tekne")).is.yorum, (await yazdir({ yorum_soz, yorum_soz_kapali: "1" }, istek)).is.yorum], ["robot gelsin", undefined, undefined]);
 });
 
 test("Rastgele kanalın gerçek izlenmelerinden öğrenir: günde bir ölçülür, az veriyle ders çıkarılmaz", async () => {

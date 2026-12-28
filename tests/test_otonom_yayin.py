@@ -483,8 +483,8 @@ def test_process_job_uctan_uca(daemon, tmp_path, mod):
     isler, giden, yayin = [], [], []
 
     def uret(is_id, prompt, seslendirme, sure, res, tts, dikey, konu, py, calistir, asama, anlatici, tarz, altyazi, kapak, dizi,
-             ara_cekimler, kurgu, konusanlar, imza, anlatici_cins, anlatici_kayit, foto, kurgu_kalsin, muzik, abone):
-        assert abone is (is_id == "short")
+             ara_cekimler, kurgu, konusanlar, imza, anlatici_cins, anlatici_kayit, foto, kurgu_kalsin, muzik, abone, yorum):
+        assert (abone, yorum) == ((True, "robot gelsin") if is_id == "short" else (False, ""))
         assert anlatici_kayit is None and foto == "" and not kurgu_kalsin
         assert imza == ("" if is_id == "short" else None)   # imzasız seçimi, seçilmemişten ayrı kalır
         assert konusanlar is None                           # konuşmasız iş eskisi gibi anlatıcıyla üretilir
@@ -507,7 +507,7 @@ def test_process_job_uctan_uca(daemon, tmp_path, mod):
     arsiv = {}
     daemon.setattr(d.arsiv_gonder, "not_birak", lambda yol, bilgi: arsiv.update({bilgi["is"]: bilgi}))
     for tur in ("short", "video"):
-        d.process_job({**YENI, "id": tur, "yayin_turu": tur, **({"kusurlar": ["kısa başlık"], "ai_izi": "gpt-oss-120b 6.1sn tamam", "anlatici": "huzun", "anlatici_cins": "erkek", "muzik": "yok", "tarz": "duygu", "altyazi": "neon", "kapak": "Kaç!", "imza": "", "abone": True,
+        d.process_job({**YENI, "id": tur, "yayin_turu": tur, **({"kusurlar": ["kısa başlık"], "ai_izi": "gpt-oss-120b 6.1sn tamam", "anlatici": "huzun", "anlatici_cins": "erkek", "muzik": "yok", "tarz": "duygu", "altyazi": "neon", "kapak": "Kaç!", "imza": "", "abone": True, "yorum": "robot gelsin",
                                                                           "dizi": {"id": "d1", "bolum": 2}, "kurgu": "sade",
                                                                           "ara_cekimler": [{"sahne": 2, "prompt": "x"}]} if tur == "short" else {})}, mod)
     assert [i[:3] for i in isler] == [(2, 2, True), (2, 2, False)]

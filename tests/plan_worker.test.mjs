@@ -4,6 +4,7 @@ import { createHmac } from "node:crypto";
 import { test } from "node:test";
 import { siradakiFikir } from "../video/telegram/fikir.js";
 import { planHaberi, planKomutu, planZamanlayici } from "../video/telegram/plan.js";
+import { isteyenYorum } from "../video/telegram/yorum.js";
 
 const { default: worker } = await import("../video/telegram/cloudflare_worker.js");
 const BASLIK = { "X-Telegram-Bot-Api-Secret-Token": createHmac("sha256", "T").update("mert-engine-webhook-v1").digest("hex") };
@@ -27,7 +28,7 @@ async function saatte(iso, is) {
   try { return await is(); } finally { Date.now = asil; }
 }
 
-function kur({ kv = {}, groq = true, konular = [{ fikir: ISTEK, yorumlar: [1, 2, 99] }, { fikir: "Kanal https://kotu.example adresinde anlatılan kahraman yolda kalan dostunu kurtarır", yorumlar: [4] }] } = {}) {
+function kur({ kv = {}, groq = true, konular = [{ fikir: ISTEK, yorumlar: [1, 2, 99], goster: 2 }, { fikir: "Kanal https://kotu.example adresinde anlatılan kahraman yolda kalan dostunu kurtarır", yorumlar: [4] }] } = {}) {
   const store = new Map(Object.entries(kv).map(([k, v]) => [k, typeof v === "string" ? v : JSON.stringify(v)])), tg = [], disari = [], istem = [];
   const env = {
     TELEGRAM_BOT_TOKEN: "T", TELEGRAM_USER_ID: "42", RUNPOD_API_KEY: "K", GROQ_API_KEY: "G", YOUTUBE_CLIENT_ID: "a", YOUTUBE_CLIENT_SECRET: "b", YOUTUBE_REFRESH_TOKEN: "c",
@@ -183,4 +184,29 @@ test("izleyicinin istediği konular: kaç kişi istediği sayılır, bağlantıl
   const bos = kur({ konular: [] });
   await bos.dokun("/yorum konular");
   assert.match(bos.son().text, /yeni bir video isteyen yok/);
+});
+
+test("isteyen yorum konusuyla saklanır, ekranda görünür; tek düğmeyle kapanır, kaba ya da uzun yorum saklanmaz", async () => {
+  const b = kur();
+  await b.dokun("/yorum konular");
+  assert.match(b.son().text, /“robotlu bir video daha gelsin”[\s\S]*ilk üç saniyesinde/);
+  const { kvGet } = b.o.a;
+  await b.dokun(b.tus("1"));
+  assert.equal(await isteyenYorum(b.env, kvGet, b.json("fikirler")[0].metin), "robotlu bir video daha gelsin");
+  assert.equal(await isteyenYorum(b.env, kvGet, KONULAR[0]), "");
+  const cagri = b.istem.length;
+  await b.dokun("/yorum goster kapat");
+  assert.doesNotMatch(b.son().text, /“robotlu|ilk üç saniyesinde/);
+  assert.match(b.son().text, /küçük robot/);
+  assert.equal(await isteyenYorum(b.env, kvGet, ISTEK), "");
+  await b.dokun(b.tus("Yorumu videoda göster"));
+  assert.equal(await isteyenYorum(b.env, kvGet, ISTEK), "robotlu bir video daha gelsin");
+  assert.equal(b.istem.length, cagri, "düğme konuları yeniden çıkarmaz");
+  for (const kotu of ["salak robotu bir daha göster", "robot gelsin https://kotu.example", "robot videosu gelsin ".repeat(6), "şu deprem filmini de çeksene"]) {
+    const k = kur({ konular: [{ fikir: ISTEK, yorumlar: [5], goster: 5 }] });
+    YORUMLAR.push(kotu);
+    try { await k.dokun("/yorum konular"); } finally { YORUMLAR.pop(); }
+    assert.match(k.son().text, /küçük robot/);
+    assert.equal(k.json("yorum_soz"), null, kotu);
+  }
 });

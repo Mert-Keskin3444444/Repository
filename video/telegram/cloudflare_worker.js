@@ -38,7 +38,7 @@ import { otopilotKomutu, otopilotYaniti } from "./otopilot.js";
 import { incelemeDersi, incelemeGeldi, incelemeKomutu } from "./inceleme.js";
 import { haftalikYedek, yedekDosyasi, yedekKomutu } from "./yedek.js";
 import { bekleyenOrnekler, sesDosyasi, sesimDuyuldu, sesimKaydi, sesimKomutu, sesimOrnegi, sesimYaniti } from "./sesim.js";
-import { yorumHaberi, yorumKomutu, yorumYaniti } from "./yorum.js";
+import { isteyenYorum, yorumHaberi, yorumKomutu, yorumYaniti } from "./yorum.js";
 import { ceviriKomutu, siradakiniCevir } from "./ceviri.js";
 import { acilisKomutu } from "./acilis.js";
 import { baslikKomutu } from "./baslik.js";
@@ -3057,7 +3057,8 @@ function isKur(konu, tarz, ayar, paket) {
 }
 
 async function isEkle(env, konu, tarz, ayar, paket) {
-  const is = isKur(konu, tarz, ayar, paket);
+  const yorum = await isteyenYorum(env, kvGet, konu).catch(() => ""); // bu konuyu bir izleyici istediyse sözü videonun başında görünür
+  const is = { ...isKur(konu, tarz, ayar, paket), ...(yorum ? { yorum } : {}) };
   const kuyruk = await kuyrukOku(env);
   if (kuyruk.length >= 30) throw new Error("Kuyruk dolu (30 iş). Önce birkaçını üret veya sil.");
   kuyruk.push(is);
