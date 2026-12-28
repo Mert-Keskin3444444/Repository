@@ -57,15 +57,15 @@ async function kos(cf, neden = "", betik = "uyandir") {
       const y = cf.cfAnahtar?.[req.url.split("/")[1]] ?? { success: req.url.startsWith("/user/"), result: { status: "active" } };
       return res.writeHead(typeof y === "number" ? y : y.success ? 200 : 401).end(JSON.stringify(y));
     }
-    const d = oku(), kod = d.canli ? d.surumler[d.canli] : 404;
-    if (d.uyandiran && d.canli === "yeni" && !--d.uyandiran) d.canli = "a"; // tatbikatta nöbetçinin çağırdığı uyandırıcı
-    if (d.uyandiran !== undefined) writeFileSync(dosya, JSON.stringify(d));
     if (req.url === "/tatbikat_izleme") {
       kaydet("https://bot/tatbikat_izleme", 401);
       kaydet("https://bot/onarim/yama", 200); // onarıcının isteği kullanım sayılmaz
-      if (d.kullaniliyor) kaydet("https://bot/", 200);
+      if (cf.kullaniliyor) kaydet("https://bot/", 200);
       return res.writeHead(401).end();
     }
+    const d = oku(), kod = d.canli ? d.surumler[d.canli] : 404;
+    if (d.uyandiran && d.canli === "yeni" && !--d.uyandiran) d.canli = "a"; // tatbikatta nöbetçinin çağırdığı uyandırıcı
+    if (d.uyandiran !== undefined) writeFileSync(dosya, JSON.stringify(d));
     if (kod !== 200) return res.writeHead(kod).end("kapalı");
     if (["/onarim/sonuc", "/onarim/anahtar"].includes(req.url)) sonuc.push(JSON.parse(Buffer.concat(govde)));
     const yanit = { "/onarim/sir": yedekli.get("anahtar_yedegi"), "/onarim/durum": JSON.stringify({ uretiyor: Boolean(d.uretiyor) }), "/onarim/deneme": JSON.stringify({ surum: d.canli }) }[req.url];
