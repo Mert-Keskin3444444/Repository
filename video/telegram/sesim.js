@@ -41,6 +41,9 @@ const yaz = (env, x) => (x.sesler.length ? env.CHAT_MEMORY.put(AYAR, JSON.string
 const bul = (x, id) => x.sesler.find((s) => s.id === (id || x.secili));
 const anlatan = (x) => (x.acik ? bul(x) : undefined);
 
+/** { acik, secili, sesler: [{ id, ad }] } */
+export const kayitliSesler = oku;
+
 /** Videoları anlatacak ses: işe yazılacak { soz, ses } ve ekranda görünen adı; hazır anlatıcı seçiliyse undefined. */
 export async function sesimSozu(env, kvGet) {
   const s = anlatan(await oku(env, kvGet));
