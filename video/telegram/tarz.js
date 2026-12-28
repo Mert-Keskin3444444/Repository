@@ -132,10 +132,12 @@ export const CIZGI_DUNYASI =
 /** Tarzı kendisi seçen yazara: çizilen görünümler ancak adıyla istenince seçilir, listeleri kısadır. */
 export const gorunumAnahtarlari = `Kullanıcı görünümü adıyla istediyse şunlardan biri: ${Object.entries(TARZLAR).filter(([, t]) => t.malzeme).map(([k, t]) => `"${k}" (${t.ad.replace(/^\S+ /, "")})`).join(", ")}.\n`;
 const GERCEK_DOKU = /\b(?:grit(?:ty)?|grim(?:e|y)|pores?|fib(?:er|re)s?|textures?|scuff\w*|photo(?:graphic|real\w*)|realistic|film grain|\d+ ?mm|(?:telephoto|wide-angle|macro) lens|depth of field|bokeh)\b/i;
+// Malzemeyi tek başına anlatmayan sözler: "with", "fine" ya da "stone" geçiyor diye "covered with fine grit" cümlesi on yedi tarzda kalıyordu
+const SIRADAN = new Set("with hand small fine flat soft thick clean bold loose crisp sharp smooth glossy matte shiny color colored colorful black gray green golden stone".split(" "));
 /** Çizilen dünyaya giren gerçek çekim sözü: deneme yazımında piksel robotun metali "covered in fine grit" çıktı. Kendi malzemesini anlatan cümle kalır. */
 export const yabanciDoku = (stil) => {
   if (!stil?.malzeme) return () => false;
-  const kendi = new RegExp(`\\b(?:${stil.malzeme.match(/[a-z]{4,}/g).join("|")})`, "i");
+  const kendi = new RegExp(`\\b(?:${stil.malzeme.match(/[a-z]{4,}/g).filter((x) => !SIRADAN.has(x)).join("|")})`, "i");
   return (c) => GERCEK_DOKU.test(c) && !kendi.test(c);
 };
 /** 4. madde: gerçek yüzeyin gözle ancak görülen ayrıntısı ya da çizilen dünyanın malzemesi. */

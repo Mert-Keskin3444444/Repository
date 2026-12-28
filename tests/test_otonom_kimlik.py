@@ -97,6 +97,45 @@ def test_yuz_portresi_yuzun_gorundugu_sahneye_ornek_olur(tmp_path, monkeypatch):
     assert len(uc[1]) == 1 and "up close" not in uc[0]                                        # sırtı dönük kişinin yüzü yok
 
 
+BEKCI = "A railway guard in his fifties, a lean man with a short grey beard and short grey hair, wearing a navy coat, a red cap and black trousers"
+SAPKALI = [f"{BEKCI}. {YER}. {x} {STIL}" for x in ("He looks at the door. Close-up of the face.", f"{KADIN}He puts his red cap on the old woman's head and smiles.")]
+
+
+def test_sapkasini_verenin_o_sahnedeki_portresi_sapkasizdir(tmp_path, monkeypatch):
+    """Şapkalı portreye bakan karede bekçinin kendi başında ikinci bir şapka kaldı; öteki sahneler şapkalı portreyle çizilir."""
+    s, cizimler = _uret(tmp_path, monkeypatch, SAPKALI, lambda no, kod: [(0, 1)] if "eighty" in kod and "reference image shows another" not in kod else [(1, 0), (0, 1)])
+    sapkali, kadin, acik = (x for x in cizimler if x[0].startswith("Close-up portrait"))
+    assert "wears no hat: short grey hair covers the top of the head." in acik[0] and "no hat" not in sapkali[0] + kadin[0] and "cap" not in acik[0]
+    assert [x["kim"] for x in s["yuzler"]] == ["kahraman", "ikinci_01", "kahraman_acik"] and s["kisiler"] == [["kahraman"], ["kahraman_acik", "ikinci_01"]]
+    bir, iki = cizimler[-2:]
+    assert bir[1][1] is sapkali[2] and [x is y for x, y in zip(iki[1][-2:], (acik[2], kadin[2]))] == [True, True]
+
+
+@pytest.mark.parametrize("tarif, son", [
+    ("A man of sixty with salt and pepper hair and a straw hat.", "no hat: salt and pepper hair covers the top of the head."),
+    ("A woman in her thirties, freckled fair skin, long red hair, a wool beanie.", "no hat: long red hair covers the top of the head."),
+    ("A girl of nine with long, curly red hair and a hat.", "no hat: long, curly red hair covers the top of the head."),
+    ("A bald man in his fifties in a cap.", "no hat and the top of the head is visible.")])
+def test_basi_acik_portrede_kendi_saci_yazilir(tarif, son):
+    """Yalnız "the head is bare" denince kır saçlı bekçi kel çizildi."""
+    assert k.basi_acik(tarif).endswith(son)
+
+
+def test_yalniz_sapkasi_cikarken_gorunen_ikinci_kisi(tmp_path, monkeypatch):
+    kadin = KADIN.replace("a dark green wool coat", "a blue wool hat, a dark green wool coat")
+    s, cizimler = _uret(tmp_path, monkeypatch, [f"{KURYE}. {YER}. {x} {STIL}" for x in ("He looks at the door. Close-up of the face.", f"{kadin}The old woman takes off her blue wool hat.")],
+                        lambda no, kod: [(0, 1)] if "eighty" in kod and "reference image shows another" not in kod else [(1, 0), (0, 1)])
+    assert s["kisiler"] == [["kahraman"], ["kahraman", "ikinci_01_acik"]] and (tmp_path / "yuz_ikinci_01_acik.png").is_file()
+    assert [x["tarif"] for x in s["yuzler"]][1].startswith("the old woman") and "hat" not in s["yuzler"][1]["tarif"]
+
+
+def test_sapkasi_cikmayan_portre_kullanilmaz(tmp_path, monkeypatch):
+    s, cizimler = _uret(tmp_path, monkeypatch, SAPKALI, lambda no, kod: [(1, 0), (0, 1)],
+                        denetci=lambda c: lambda g, soru: [0.05 if x[1] == "Is the man wearing a cap?" else 1.0 for x in soru])
+    assert sum("wears no hat" in x[0] for x in cizimler) == 4 and "kahraman_acik" not in [x["kim"] for x in s["yuzler"]]
+    assert "up close" not in cizimler[-1][0]            # portresiz, eskisi gibi çizilir
+
+
 @pytest.mark.parametrize("tarif, sorulan", [
     (KURYE, {"ten", "bozuk"}), ("A woman in her thirties, freckled fair skin, long red hair, a green raincoat", {"ten", "bozuk"}),
     ("A fisherman in his sixties, a scar across the left eyebrow, a grey beard, a glass of tea", {"ten", "bozuk"}),
