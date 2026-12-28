@@ -756,6 +756,25 @@ def tabela_resmi(metin: str) -> str:
     return _TAKSI.sub(lambda m: f'{m[0]} with a roof light that reads "TAXI"', metin, count=1)
 
 
+_KIR_SAKAL = re.compile(r"\b(?:an?\s+)?(?:(?:short|long|thick|full|trimmed|neat|rough|scruffy|bushy|close-cropped|light)(?:,\s+|\s+)){0,2}(?:grey|gray|greying|graying|silver|salt[- ]and[- ]pepper|grizzled)"
+                        r"(?:[- ](?:flecked|streaked|speckled|tinged))?\s+(?:beard|stubble|goatee)\b", re.I)
+_OTUZ_KIRK = re.compile(r"\bin (?:his|their) (?:\w+[- ])?(?:thirties|forties|[34]0s)\b|\b(?:early|mid|late)[- ][34]0s\b|\b[34]\d[- ]years?[- ]old\b|\baged? [34]\d\b", re.I)
+_SACI_YAZILI = re.compile(r"\b(?:\w*hair(?:ed|line)?|bald\w*|shav(?:ed|en) head|curls|locks|dreadlocks|braids?|ponytail|bun|mohawk|afro|crew cut|buzz cut)\b", re.I)
+
+
+def kir_sakalli_sac(metin: str) -> str:
+    """Saçının rengi yazmayan, kır sakallı otuzluk ya da kırklık adam: "in his early forties with a short salt-and-pepper beard" ak saçlı bir altmışlık çizdirdi,
+    "dark brown hair" yazılınca iki kahramanın dört karesinde de yaşı tuttu (28 Aralık). Yaşı sayıyla yazmak ayrıca bir şey katmadı."""
+    cumleler = _cumleler(metin)
+    kisiler = [cumleler[:3]] + [[c] for c in cumleler if c.startswith("Second character:")]
+    for kisi in kisiler:
+        kisi = [c for i, c in enumerate(kisi) if i == 0 or not c.startswith("Second character:")]
+        tarif = " ".join(kisi)
+        if _OTUZ_KIRK.search(tarif) and not _SACI_YAZILI.search(tarif) and (c := next((c for c in kisi if _KIR_SAKAL.search(c)), "")):
+            metin = metin.replace(c, _KIR_SAKAL.sub(lambda m: f"dark brown hair, {m[0]}", c, count=1), 1)
+    return metin
+
+
 _YARA = re.compile(r"\b(an?|one)\s+((?:(?:small|tiny|thin|long|short|single|deep|jagged|fine|slight|visible|noticeable|prominent|diagonal|vertical|curved|old)\s+){0,2})scar\b(?!\s*(?:,\s*)?(?:shaped|like|that|which|glow\w*|tissue))"
                    r"(?=[^.;,]*\b(?:face|cheeks?|cheekbone|chin|jaw(?:line)?|(?:eye)?brows?|eyes?|eyelid|forehead|temple|nose|lips?|mouth|ears?|neck|throat|hands?|arms?|forearm|wrist|shoulder|knuckles?)\b)", re.I)
 
@@ -2456,7 +2475,7 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
         return kare if bozulan else yakin
 
     os.makedirs(klasor, exist_ok=True)
-    sahneler = cinsini_yaz([yara_yaz(yalniz_biyik(tek_orgu(ic_hava(s)))) for s in sahneler])
+    sahneler = cinsini_yaz([kir_sakalli_sac(yara_yaz(yalniz_biyik(tek_orgu(ic_hava(s))))) for s in sahneler])
     kahraman_metni, bas, ozel, son, yerler = yerlere_ayir(sahneler)
     ozel = [tek_an(o) for o in ozel]
     ayrinti = [_kadraj_no(tek_olcek(o, bas), bas) == AYRINTI for o in ozel]

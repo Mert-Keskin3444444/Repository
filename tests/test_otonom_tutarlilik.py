@@ -2393,3 +2393,17 @@ def test_suyun_altinda_yuzen_insan_ayakta_durmaz(bas, olay, yuzer):
     """Dalgıç ana görseldeki gibi dik durdu, paletinin biri kumda kaldı."""
     m = k.sahne_promptu(bas, olay, "Film look.")
     assert (f"The {yuzer} is swimming, seen from the side: the body lies level" in m) if yuzer else "is swimming, seen from the side" not in m
+
+
+@pytest.mark.parametrize("metin, yeni", [
+    ("A diver in his forties with a grey-flecked beard, wearing a black wetsuit. A seabed.", "A diver in his forties with dark brown hair, a grey-flecked beard, wearing a black wetsuit. A seabed."),
+    ("A man in his early forties with a lean build, a short salt-and-pepper beard and brown eyes. He wears a coat.",
+     "A man in his early forties with a lean build, dark brown hair, a short salt-and-pepper beard and brown eyes. He wears a coat."),
+    ("A girl. A yard. Second character: the smith, a man in his thirties with grey stubble, a leather apron.",
+     "A girl. A yard. Second character: the smith, a man in his thirties with dark brown hair, grey stubble, a leather apron."),
+    ("A man in his forties with a shaved head and a grey beard. A dock.", ""), ("A man in his late thirties, salt-and-pepper hair cropped short, grey beard. A dock.", ""),
+    ("An old man in his seventies with a short grey beard. A pier.", ""), ("A man in his forties with a black beard. A dock.", ""),
+    ("A man in his forties, tall. He has short black hair and a grizzled beard. A dock.", ""),
+])
+def test_kir_sakalli_kirklik_adam_altmislik_cizilmez(metin, yeni):
+    assert k.kir_sakalli_sac(metin) == (yeni or metin) and k.kir_sakalli_sac(k.kir_sakalli_sac(metin)) == (yeni or metin)
