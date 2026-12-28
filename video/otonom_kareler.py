@@ -1481,7 +1481,8 @@ _HAVA_SOZU = re.compile(r"^(?:[\w-]+\s+){0,3}?(?:rain|snow|snowflakes|raindrops|
 
 def _ic_mekan(cumle: str) -> bool:
     """Yer cümlesi bir yapının içini mi anlatıyor: "Interior of a ...", "Inside a small café ...", "An old attic room ..."."""
-    if re.match(rf"(?:Interior of|Inside)\s+(?:an?|the)\s+(?:[\w'’-]+\s+){{0,5}}?{_IC_YAPI}\b{_YER_SURER}", cumle, re.I):
+    tasit = r"(?:car|taxi|cab|bus|tram|train|truck|van|carriage|compartment|cockpit|caravan)"
+    if re.match(rf"(?:Interior of|Inside)\s+(?:an?|the)\s+(?:[\w'’-]+\s+){{0,5}}?(?:{_IC_YAPI}|{tasit})\b{_YER_SURER}", cumle, re.I):
         return True
     m = re.match(rf"(?:An?|The)\s+(?:[\w'’-]+\s+){{0,5}}?(?:(?P<oda>{_IC_ODA})|{_IC_YAPI})\b{_YER_SURER}", cumle, re.I)
     return bool(m and not _DISARISI.search(cumle) and (m["oda"] or _IC_ESYA.search(cumle)))

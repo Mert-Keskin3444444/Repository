@@ -1959,12 +1959,14 @@ _KISI = "A tall man in a grey coat. "
      "He walks home. Inside the small kitchen at night, a wooden table, a storm raging outside the closed window. The lamp swings."),
     ("Interior of a small cabin at night, a stove. Slow heavy snowflakes, blue and amber palette. He sits.",
      "Interior of a small cabin at night, a stove. Slow heavy snowflakes outside the closed window, blue and amber palette. He sits."),
+    ("Inside an old yellow taxi on a rainy night, worn leather seats. He drives.", "Inside an old yellow taxi at night, worn leather seats, rain running down the closed window. He drives."),
     # dışarıda geçen, içini anlatmayan ya da havası olmayan yer aynen kalır
     ("A narrow street on a rainy evening, a small café with red stools. He walks.", ""),
     ("A lighthouse on a stormy night, a tall white tower. He climbs.", ""),
     ("A bookshop window on a rainy night, shelves of books. He looks in.", ""),
     ("An office worker on a rainy night, a wooden desk. He writes.", ""),
     ("Inside a jagged ice cave on a snowy night. He crawls.", ""),
+    ("A yellow taxi on a rainy night, worn leather seats. He drives.", ""),
     ("A library in the rain forest, wooden shelves. He reads.", ""),
     ("Interior of a small bakery before dawn, a long counter. Rain begins as he opens the door and steps into the street.", ""),
 ])
