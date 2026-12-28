@@ -98,7 +98,7 @@ test("açılmayan bot, çalışan en yakın önceki sürüme döner; bozuk olanl
     const s = await kos({ surumler: { a: kod, b: 500, c: 503, d: 200, e: 200 }, canli: "a" });
     assert.equal(s.canli, "d");
     assert.match(s.cikti, /önceki sürüme dönüldü/);
-    assert.deepEqual([s.sonuc.length, s.sonuc[0].durum], [1, "geri_alindi"]);
+    assert.deepEqual([s.sonuc.length, s.sonuc[0].durum], [1, "uyandi"]);
   }
 });
 
@@ -115,6 +115,7 @@ test("silinen bot yeniden kurulur, gizli değerleri yedekten geri konur, nöbet�
   assert.deepEqual(s.konan, eksik, "canlıda duran değere dokunulmaz");
   assert.deepEqual(s.komutlar, ["telegram deploy --var SURUM --var ONARIM_OZET --var YEDEK_ANAHTAR", "telegram secret list", "telegram secret bulk", "nobetci deploy"]);
   assert.match(s.cikti, /2 gizli değer yedekten geri kondu[\s\S]*yeniden kuruldu/);
+  assert.match(s.sonuc[0].yeni.yer, /yeniden kuruldu/);
   assert.match((await kos({ surumler: {}, canli: null, yayinOlmaz: true })).cikti, /::error::Canlı bot uyandırılamadı/);
 });
 

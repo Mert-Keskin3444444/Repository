@@ -82,10 +82,10 @@ export async function botuUyandir() {
     console.log(`Canlı bot açılmıyor: HTTP ${kapali}.`);
     const uyandi = await (kapali === 404 ? yenidenKur() : oncekiSurumeDon());
     if (!uyandi) console.log("::error::Canlı bot uyandırılamadı.");
-    else if (kapali === 404) console.log("Bot silinmişti, yeniden kuruldu ve açıldı.");
     else {
-      console.log("Canlı bot hata veriyordu, önceki sürüme dönüldü.");
-      await uc("/onarim/sonuc", { imza: `s${Date.now().toString(36)}`, durum: "geri_alindi", yeni: { ad: "surum", yer: "Canlı bot hata veriyordu;" } }).catch(() => {});
+      console.log(kapali === 404 ? "Bot silinmişti, yeniden kuruldu ve açıldı." : "Canlı bot hata veriyordu, önceki sürüme dönüldü.");
+      const yer = kapali === 404 ? "Bot silinmişti, yeniden kuruldu." : "Son sürüm açılmıyordu, çalışan önceki sürüme dönüldü.";
+      await uc("/onarim/sonuc", { imza: `s${Date.now().toString(36)}`, durum: "uyandi", yeni: { ad: "surum", yer } }).catch(() => {}); // bot Mert'e yazar
     }
     return false;
   }
