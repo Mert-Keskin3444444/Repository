@@ -1561,7 +1561,7 @@ def _yerde_durur(bas: str, nesne: str) -> bool:
 
 def ana_prompt(bas: str, ozel: list[str], son: str, nesne: str = "", sira: str = "") -> str:
     """nesne: ana nesnenin tarifi; sira: görselinin referanslar arasındaki yeri ("" tek referans)."""
-    if tasinan := elde_tasinir(bas, ozel, nesne):
+    if elde_tasinir(bas, ozel, nesne):
         bas, nesne = _dunyadan_cikar(bas, nesne), ""
     nesne_tarifi = nesne
     nesne = NESNE_KIMLIK.format(sira=sira, tarif=nesne).replace("  ", " ") if nesne else ""
