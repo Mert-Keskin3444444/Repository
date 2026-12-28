@@ -1971,8 +1971,8 @@ def test_otuzlu_kirkli_yas_sayiyla_cizdirilir(metin, yeni):
     ("An old wooden inn sign creaks.", "An old wooden inn sign that shows only a beer mug creaks."), ("a small bookshop sign, a baker's sign", "a small bookshop sign that shows only an open book, a baker's sign that shows only a loaf of bread"),
     ("painted shop signs, flower boxes", "painted shop signs that show only a loaf of bread, a key and a boot, flower boxes"),
     ("an old wooden signpost, a low wall", "an old wooden signpost with blank arrow boards, a low wall"),
-    ("faded posters on the wall and a bench", "faded posters that show only a mountain and a ship on the wall and a bench"), ("a movie poster behind the glass", "a movie poster that shows only a mountain behind the glass"),
-    ("a faded poster on the wall now showing a house", None), ("a wanted poster on the door", None), ("posters of old films", None), ("a wooden signpost with two arrows", None),
+    ("faded posters on the wall and a bench", "faded pictures of a mountain and a ship on the wall and a bench"), ("a movie poster behind the glass", "a picture of a mountain behind the glass"),
+    ("a faded poster on the wall now showing a house", None), ("a wanted poster on the door", None), ("posters of old films", None), ("a four-poster bed", None), ("a poster-covered wall", None), ("a gold poster frame", None), ("a wooden signpost with two arrows", None),
     ("A neon sign that reads OPEN.", None), ("A pharmacy sign with a green cross.", None), ("A taxi driver in his forties.", None), ("He stands by a taxi stand.", None), ("A taxi with broken lights.", None),
     ("He waves a peace sign.", None), ("There is a stop sign by the road.", None), ("A sign of rain.", None), ("Under the pharmacy sign he waits.", None)])
 def test_tabelada_harf_yerine_resim(metin, yeni):

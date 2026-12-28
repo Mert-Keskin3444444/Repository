@@ -631,11 +631,13 @@ _RESIM = r"pharmacy|drugstore|chemist|apothecary|hospital|clinic|first[- ]aid:a 
 _TABELA_RESMI = [(re.compile(rf"(?:{a})(?:['’]?s)?", re.I), r) for a, r in re.findall(r"([^:]+):([^|]+)\|?", _RESIM)]
 _BELLI_TABELA = r"(?!\s+(?:of|that|which|with|in the shapes?|shaped|reading|saying|showing|reads|says|shows|marked|painted with|bearing)\b)"
 _DUKKAN_TABELASI = re.compile(rf"\b(an?\s+(?:[\w-]+\s+){{0,4}}?)((?:ice[- ]|first[- ])?[\w'’é]+)(\s+(?:shop\s+|store\s+|house\s+)?sign(?:board)?)\b{_BELLI_TABELA}", re.I)
-# Bozuk harfler boyalı tabelada, yön levhasında ve afişte de çıktı; ikişer yazım denendi, resimli ve boş olanlar temiz.
+# Bozuk harfler boyalı tabelada, yön levhasında ve afişte de çıktı; resimli ve boş yazım üç tohumda da temiz.
 _YAZILI = r"(?![^,.;]*\b(?:show|depict|advertis|read|say|writ|letter|portrait|picture|photo|draw|blank)\w*)"
 _BOYALI_TABELALAR = re.compile(rf"(?<!neon )\b((?:shop|store)\s+signs)\b{_BELLI_TABELA}{_YAZILI}", re.I)
 _YON_LEVHASI = re.compile(rf"\b(an?\s+(?:[\w-]+\s+){{0,3}}?signpost)\b{_BELLI_TABELA}{_YAZILI}", re.I)
-_AFIS = re.compile(rf"\b(?<!wanted )(?<!missing )(?:(an?\s+(?:(?!wanted\b|missing\b)[\w-]+\s+){{0,3}}?poster)|(posters))\b{_BELLI_TABELA}{_YAZILI}", re.I)
+# "Posters that show only ..." üçüncü tohumda yine başlık yazdırdı, "covered edge to edge by" üçünde de; "pictures of ..." üçünde de temiz
+_AFIS_TURU = r"(?:(?:movie|film|cinema|concert|circus|theat(?:er|re)|travel|tourism|advertising|event|festival|music|propaganda)\s+)?"
+_AFIS = re.compile(rf"\b(?<!wanted )(?<!missing )(?:(an?\s+(?:(?!wanted\b|missing\b)[\w-]+\s+){{0,3}}?){_AFIS_TURU}poster|{_AFIS_TURU}posters)\b(?!-|\s+(?:frames?|beds?|paints?|boards?|girls?|child|boy|tubes?|paste|stands?|columns?|pillars?|shops?|artists?|designers?)\b){_BELLI_TABELA}{_YAZILI}", re.I)
 _NEON_TABELALAR = re.compile(rf"\bneon\s+(?:(?:shop|store|street|bar|advertising|city)\s+)?signs\b{_BELLI_TABELA}", re.I)
 _TAKSI = re.compile(r"\ban?\s+(?:(?!the\b|and\b|with\b|of\b|in\b)[\w-]+\s+){0,3}?(?:taxi(?:\s?cab)?|cab)\b(?!\s+(?:driver|stand|rank|stop|door|station|meter|sign|with)\b|['’])", re.I)
 
@@ -650,7 +652,7 @@ def tabela_resmi(metin: str) -> str:
     metin = _NEON_TABELALAR.sub("neon pictures of a fish, a star and a teacup on the shopfronts", metin, count=1)
     metin = _BOYALI_TABELALAR.sub(r"\1 that show only a loaf of bread, a key and a boot", metin, count=1)
     metin = _YON_LEVHASI.sub(r"\1 with blank arrow boards", metin, count=1)
-    metin = _AFIS.sub(lambda m: f"{m[0]} that show{'s' if m[1] else ''} only a mountain{'' if m[1] else ' and a ship'}", metin, count=1)
+    metin = _AFIS.sub(lambda m: f"{m[1]}picture of a mountain" if m[1] else "pictures of a mountain and a ship", metin)
     return _TAKSI.sub(lambda m: f'{m[0]} with a roof light that reads "TAXI"', metin, count=1)
 
 
