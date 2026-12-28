@@ -2473,6 +2473,9 @@ _BAYKUS, _BAYKUSLU = "An old owl with ragged white feathers and amber eyes. A ru
     ("The owl drags the iron chain across the bridge.", "The owl steps backward across the bridge with both wings folded at its sides, the iron chain held in its beak."),
     ("The owl drags a small wooden sled up the hill.",
      "The owl steps backward up the hill with both wings folded at its sides, a small wooden sled in front of it, the pull rope of the sled held in its beak."),
+    ("The owl pulls the bucket up the well.", "The owl steps backward with both wings folded at its sides, the bucket held in its beak."),       # kuyudan çıkan kova, kuş değil
+    ("The owl pulls the curtain down over the window.", "The owl steps backward with both wings folded at its sides, the curtain held in its beak."),
+    ("The owl holds the door shut.", "The owl stands with both wings folded at its sides, its feathered shoulder against the door, the door closed."),
     ("The owl tugs at the wire.", "The owl steps backward with both wings folded at its sides, the wire held in its beak."),
     ("The owl pulls the door open.", "The owl leans its feathered shoulder against the door with both wings folded at its sides, the door standing half open."),
     ("The owl hops closer and pulls it open.", "The owl hops closer with both wings folded at its sides, its feathered shoulder against it, it standing half open."),
@@ -2483,7 +2486,7 @@ _BAYKUS, _BAYKUSLU = "An old owl with ragged white feathers and amber eyes. A ru
     *((x, "") for x in ("The boy pulls the rope.", "The owl holds the key in its beak.", "The owl grips the branch with its talons.", "The owl holds still on the branch.",
                         "The owl holds the boy's gaze.", "The owl gives the boy a slow nod.", "It lifts its wing toward the horizon.", "The owl pushes through the snow.",
                         "The owl flies over the roof, carrying the letter.", "The owl shifts its flight. It pulls the rope.", "The owl lifts the boy higher.",
-                        "The owl lays on the soft grass.",
+                        "The owl lays on the soft grass.", "The owl picks up the pace.",
                         "The owl touches down on the ledge.", "The owl grips the slick stone, its talons scraping.",
                         # Kendi uzvunu gagasına almaz (28 Aralık, uçtan uca denemesi)
                         "The owl raises one wing to shield the nest.", "The owl lifts one leg.", "The owl lifts a wing.", "The owl places one foot on the stone.",
