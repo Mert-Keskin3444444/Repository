@@ -1207,7 +1207,67 @@ def kuslarin_isi(bas: str, ozel: str, son: str = "", ikinci: str = "") -> str:
     """Kahramanın ve ikinci karakterin kuşça yapılan işi. Çocuğun yanındaki baykuş ipi çekince yerine ikinci bir çocuk çizildi, anahtarı tutunca
     göğsünden yumruk çıktı, omza dokununca bacakları insan oldu (28 Aralık)."""
     ozel = kusun_isi(bas, ozel, son, ikinci)
-    return kusun_isi(ikinci, ozel, son, bas, True) if ikinci else ozel
+    return yemege_uzanan(bas, kusun_isi(ikinci, ozel, son, bas, True), son, ikinci) if ikinci else ozel
+
+
+# "Breaks a bread roll in half for the grey cat. The cat stretches its neck and sniffs his fingers": kedi ekmeği insan gibi iki koluyla tuttu, balığı da
+# koluyla aldı. Kimliğe ya da olaya "all four paws on the ground" yazmak altı karede yetmedi; oturup burnunu uzatması yazılınca patisi yerde kaldı
+# (28 Aralık). Sosis uzatılan köpek böyle yazılmadan da doğru çizildi.
+_YIYECEK = (r"(?:bread|roll|bun|loaf|crust|crumbs?|toast|sandwich|fish|sardines?|salmon|tuna|meat|sausage|ham|bacon|chicken|steak|jerky|cheese|biscuits?|cookies?|crackers?|cakes?|treats?|"
+            r"snacks?|kibble|food|meal|scraps?|pastry|croissant|pie)(?!-)(?!\s+of\s+(?!bread))")
+_UZATIR = re.compile(rf"\b(?:(?:hold|reach|stretch)(?:s|es|ing)?\s+out|offer(?:s|ing)?|giv(?:es|ing)|feed(?:s|ing)?|hand(?:s|ing)|extend(?:s|ing)?|break(?:s|ing)?|tear(?:s|ing)?|shar(?:es|ing)|split(?:s|ting)?)"
+                     rf"\s+(?:[^.;]*?[\s-])??(?P<ne>{_YIYECEK})\b", re.I)
+# "Breaks a bread roll in half for the grey cat", "feeds the cat": yiyecek kedinin iki elinde çizildi; "holds out a small piece of bread to the grey cat" yazınca oğlanın elinde kaldı
+_VERIR = (rf"(?<!\bhis )(?<!\bher )(?<!\bboth )\b(?P<fiil>break|tear|split|shar|feed|offer|giv|hand)(?:e?s|(?P<ing>t?ing))\s+(?:(?P<kime>{{kedi}})\s+)?"
+          rf"(?P<yem>(?:(?:an?|the|his|her|some|one|two|half|another)\s+)?(?:(?!(?:an?|the|his|her|and|or|to|for|with|from|into|onto|in|on|at|as|while)\b)[\w'-]+\s+(?:of\s+(?:(?:an?|the|his|her)\s+)?)?){{{{0,3}}}}?{_YIYECEK}(?:\s+(?:legs?|wings?|thighs?|bones?|heads?|tails?|strips?|slices?|fillets?|bits?))?)\b(?!\s+(?:legs?|wings?|thighs?|bones?|heads?|tails?|strips?|slices?|fillets?|bits?)\b)"
+          rf"(?:\s+(?:of\s+)?{_YIYECEK}\b)?" r"(?:\s+(?:in\s+(?:half|two)|apart|(?:in|into)\s+(?:small\s+)?(?:pieces|halves)))?(?:\s+(?:for|to|with)\s+(?P<alan>{kedi}))?"
+          r"(?:,?\s+and\s+(?:feed|offer|giv|hand)(?:e?s|ing)\s+(?:(?:it|them|one|some|(?:a|one)\s+(?:small\s+)?(?:piece|half))\s+to\s+(?P<sonra>{kedi})|(?P<sona>{kedi})(?:\s+(?:it|them|one|some|(?:a|one)\s+(?:small\s+)?(?:piece|half)))?(?=\s*[,;.]|\s+(?:with|while|as)\b|$)))?"
+          r"(?!\s+(?:for|to|with|between)\b)")
+_EKMEK = set("roll bun loaf crust".split())
+_YAKLASIR = (r"(?:(?:stretches|cranes|extends|lowers|lifts|raises|tilts|dips)\s+its\s+(?:neck|head|nose|muzzle)(?:\s+(?:out|forward|down|up|closer))?(?:\s+(?:to|toward|towards|at)\s+(?:it|him|her|(?:the|his)\s+(?:[\w-]+\s+){0,2}?[\w-]+))?|"
+             r"(?:leans|steps|creeps|inches|comes|moves|pads|walks|edges)\s+(?:in|forward|closer|nearer|near|up)(?:\s+to\s+(?:him|her|them|it))?)")
+_TADAR = r"(?:(?:cautiously|gently|carefully|slowly|hungrily|eagerly|softly)\s+)?(?:sniffs|smells|licks|eats|takes|nibbles|tastes|bites|chews|accepts|grabs|devours|munches)\b(?!\s+a\s+(?:nap|step|seat|look))(?:(?!\s+(?:and|while|as|when|until|because|so)\b)[^,;.])*"
+_SONRASI = r"(?=\s*(?:[,;.]|$)|\s+(?:while|as|when|until|because|so)\b|\s+and\s+(?:(?:the|an?|his|her|he|she|they)\b|(?:purrs|meows|barks|wags|blinks|closes|looks)\b))"
+
+
+def yemege_uzanan(bas: str, ozel: str, son: str, ikinci: str) -> str:
+    """Gerçekçi filmde birinin uzattığı yiyeceği koklayan ya da yiyen kedi oturur, patileri yerde, burnunu uzatır. "Lifts its nose to the bread" yazınca
+    ekmek iki kez anıldı, kedinin patisinde ikinci bir dilim çıktı; "to his hand" yazınca çıkmadı."""
+    from otonom_denetci import _cinsi, _insan
+
+    for kim, oteki in ((ikinci, bas), (bas, ikinci)):
+        ad = _ad(kim)
+        if ad not in ("cat", "kitten") or COGUL.match(kim) or not gercek_beden(kim, son) or gercek_beden(oteki, son):
+            continue
+        olay = olaylar(ozel)
+        veren = next((n for n, c in enumerate(olay) if (m := _UZATIR.search(c))), None)
+        if veren is None or re.search(r"\bpaws?\b", " ".join(olay), re.I) or kucaktaki(oteki, ozel, kim):
+            return ozel
+        adi = rf"(?:the|a|an)\s+(?:(?!(?:and|the|an?|his|her|their|its)\b)[\w-]+\s+){{0,3}}?(?:{'|'.join(re.escape(x) for x in {ad, *adlari(kim)} if x)})"
+        ne = "bread" if m["ne"].lower() in _EKMEK else m["ne"].lower()
+        el = {"man": "his", "boy": "his", "woman": "her", "girl": "her"}.get(_cinsi(oteki))
+        if _insan(re.sub(adi, " ", olay[veren][m.start():], flags=re.I)):       # "gives the girl a biscuit": yiyecek artık başkasında
+            el = None
+        yeni = f"{{}} sits with both front paws on the ground, its tail curled around them, and lifts its nose to {f'{el} hand' if el else f'the {ne}'}"
+
+        def uzat(v):
+            yem = f"a small piece of {ne}" if v["fiil"].lower() in ("break", "tear", "split", "shar") else v["yem"]
+            return f"{'holding' if v['ing'] else 'holds'} out {yem} to {v['alan'] or v['kime'] or v['sonra'] or v['sona'] or f'the {ad}'}"
+
+        def yaz(yeni_ozel):
+            return re.sub(_VERIR.format(kedi=adi), uzat, yeni_ozel, count=1, flags=re.I)
+        isi = re.compile(rf"(?P<ozne>\b(?:{adi}|it))\s+(?:{_YAKLASIR}(?:(?:,|\s+and|,\s+and)\s+{_TADAR})?|{_TADAR}){_SONRASI}", re.I)
+        for c in olay:
+            if x := next((x for x in isi.finditer(c) if not x.start() or re.search(r"\b(?:and|while|as)\s+$|[,;]\s+$", c[:x.start()])), None):
+                ozne = x["ozne"] if x["ozne"].lower() != "it" else f"{'T' if not x.start() else 't'}he {ad}"
+                return yaz(ozel.replace(c, c[:x.start()] + yeni.format(ozne) + c[x.end():], 1))
+        anan = re.findall(rf"(\w+)\s+{adi}\b", " ".join(olay), re.I)
+        if any(re.match(rf"(?:{adi}|it)\b", x, re.I) for x in olay[veren + 1:]):       # kedinin kendi işi var: "The cat runs away."
+            return ozel
+        if len(anan) == 1 and re.match(r"(?:to|for|feed|giv|offer|hand)", anan[0], re.I):                       # "feeds the cat a piece of bread."
+            return yaz(ozel.replace(olay[veren], f"{olay[veren]} {yeni.format(f'The {ad}')}.", 1))
+        return ozel
+    return ozel
 
 
 # "A fox hunter", "a horse rider": sözcük hayvanı değil insanın işini söyler
