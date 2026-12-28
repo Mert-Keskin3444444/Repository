@@ -6,6 +6,7 @@
  */
 import { ALTYAZILAR, imzaOku } from "./gorunum.js";
 import { ANA, ciz, dugme, hesap, ortalama, para } from "./panel.js";
+import { fikirSatiri } from "./fikir.js";
 import { bosaltTusu, kalanPlanNotu } from "./takvim.js";
 
 const PARCA_SN = 5;
@@ -181,8 +182,8 @@ async function fabrikaEkrani(o, secim, adet, ikinci) {
 /** pod: az önce açılmak istenen podun sonucu. */
 export async function fabrikaCiz(o, { pod = null } = {}) {
   const { env, a } = o;
-  const [mod, kalanHam, ayar, h, yazar] = await Promise.all([
-    a.kvGet(env, "otofabrika_mode"), a.kvGet(env, "otofabrika_kalan", "0"), a.sihirbazAyar(env), pod ? null : hesap(o), pod ? {} : a.yazarDurumu(env, "fabrika"),
+  const [mod, kalanHam, ayar, h, yazar, fikir] = await Promise.all([
+    a.kvGet(env, "otofabrika_mode"), a.kvGet(env, "otofabrika_kalan", "0"), a.sihirbazAyar(env), pod ? null : hesap(o), pod ? {} : a.yazarDurumu(env, "fabrika"), fikirSatiri(o),
   ]);
   const kalan = mod === "on" ? Number(kalanHam) || 0 : 0;
   const yaziliyor = kalan > 0 && yazar.suruyor && yazar.is.fabrika.ac;
@@ -198,6 +199,7 @@ export async function fabrikaCiz(o, { pod = null } = {}) {
       `Ayar: ${ayarOzeti(ayar)}`,
       "",
       `Fikri, senaryoyu ve promptları kendi yazar, videoları tek tek üretir. Seçtiğin adet bitince veya bakiye ${para(a.OTOFABRIKA_MIN_BAKIYE)} altına inince durur.`,
+      fikir,
       "",
       "Kaç video üretsin? Önce ilk senaryo yazılır, hazır olunca pod açılır ve ücret yazmaya başlar.",
     ],

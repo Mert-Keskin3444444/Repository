@@ -8,6 +8,7 @@
  * pod_harcama { bas, son, acik, gunler: { "2027-01-04": $ } }: açık podun gerçek süresi (podSaati).
  */
 import { A40_SAAT, ANA, baglanti, ciz, dugme, gecmisOku, gun, hesap, ist, MOD_ADI, ortalama, para, parcala } from "./panel.js";
+import { fikirSatiri } from "./fikir.js";
 import { gunluSaat } from "./takvim.js";
 
 const SAAT = 3600000;
@@ -174,7 +175,7 @@ const sec = (alan, simdiki, ad) => SECENEK[alan].map((x) => dugme(`${x === simdi
 const anahtar = (acik, ad, komut) => dugme(`${acik ? "🟢" : "⚪"} ${ad}`, `/otopilot ${komut}`);
 
 async function otopilotEkrani(o, ayar, d, not = "") {
-  const [gecmis, kuyruk, mod, h, pod] = await Promise.all([gecmisOku(o), o.a.kuyrukOku(o.env).catch(() => []), o.a.yayinModu(o.env), hesap(o), oku(o, "pod_harcama")]);
+  const [gecmis, kuyruk, mod, h, pod, fikir] = await Promise.all([gecmisOku(o), o.a.kuyrukOku(o.env).catch(() => []), o.a.yayinModu(o.env), hesap(o), oku(o, "pod_harcama"), fikirSatiri(o)]);
   const b = butce(o, ayar, gecmis, h?.bakiye ?? null, pod);
   const parayla = b.gunde, gunde = Math.min(ayar.kota || Infinity, parayla);
   const verilen = d?.gun === gun() ? d.verilen || 0 : 0;
@@ -198,6 +199,7 @@ async function otopilotEkrani(o, ayar, d, not = "") {
       ayar.bitis ? `📅 ${gunluSaat(ayar.bitis - 60000).split(" ").slice(0, -1).join(" ")} gününün sonunda kendini kapatır` : null,
       `🚀 Yayın: ${MOD_ADI[mod]}${mod === "manuel" ? ", biten videolar seni bekler" : ""}`,
       kuyruk.length ? `📋 Kuyrukta ${kuyruk.length} iş var, önce onlar üretilir.` : null,
+      fikir,
       "",
       ayar.acik ? `⏭ Bugün ${verilen} video verildi • sıradaki: <b>${siradaki}</b>` : "Açmadığın sürece bot kendiliğinden pod açmaz.",
     ],
@@ -210,7 +212,8 @@ async function otopilotEkrani(o, ayar, d, not = "") {
         : [dugme("✅ 🧮 Sayıyı para belirler", "/otopilot kota 0"), dugme("🎬 Ben seçeyim", "/otopilot kota 3")],
       sec("gunluk", ayar.gunluk, (x) => `$${x}`),
       [dugme("✍️ Kotayı Kendim Yazayım", "/otopilot yaz")],
-      [dugme("⚙️ Diğer Seçenekler", "/otopilot secenek"), ANA],
+      [dugme("💡 Fikir Defteri", "/fikir"), dugme("⚙️ Diğer Seçenekler", "/otopilot secenek")],
+      [ANA],
     ]
   );
 }
@@ -416,6 +419,7 @@ export async function otopilotZamanlayici(o, bakiye, acikPod) {
     [
       acilmadi ? "Pod henüz açılamadı, yarım saatte bir yeniden deneyeceğim." : araliksiz ? "♾ Aralıksız üretim başladı, günlük kota dolana kadar sürer." : `<b>${adet} video</b> için başladım.`,
       kuyruk.length ? `📋 ${kuyruk.length} iş kuyruktan${yeni ? `, ${yeni} yeni video` : ""}` : null,
+      yeni ? await fikirSatiri(o) : null,
       pod ? String(pod.not).replace(/[<>&]/g, " ") : "✍️ İlk senaryo yazılıyor, bitince pod açılır.",
       `🎯 Günlük kota: ${kotaMetni(ayar)} • bir video ~${para(basina)} • bakiye ${para(bakiye)}`,
     ],
