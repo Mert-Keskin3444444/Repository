@@ -11,7 +11,7 @@ from __future__ import annotations
 import os
 import re
 
-from otonom_kareler import (AYRINTI, BASKA_YER, IKINCI, NESNE, adlari, _dunya, _gecer, _kadraj_no, bakilan_ikinci, cikani_yaz, ic_hava, ikinci_ayir, nesne_ayir, tek_olcek, yalniz_ikinci,
+from otonom_kareler import (AYRINTI, BASKA_YER, IKINCI, NESNE, adlari, _dunya, _gecer, _kadraj_no, bakilan_ikinci, cikani_yaz, esya_yaz, ic_hava, ikinci_ayir, nesne_ayir, tek_olcek, yalniz_ikinci,
                             yana_donuk_yer, yerlere_ayir)
 
 NEGATIF = "慢动作，慢镜头，升格镜头，动作迟缓，slow motion"
@@ -308,4 +308,4 @@ def hareket_metni(sahneler: list[str], kare: bool = True, tam_yer: bool = False,
             tarif, ikinci = " ".join([ikinci[:1].upper() + ikinci[1:], *_dunya(_cumleler(tarif))]), ""
         sonuc[s] = " ".join(x for x in (eylem, _tempo(eylem), stil, _gorunum(tarif, ikinci, yer, ayrinti, tam_yer,
                                                                                 _nesne_cumlesi(nesne, sahne, eylem))) if x)
-    return sonuc
+    return {s: esya_yaz(m, kahraman or bas) for s, m in sonuc.items()}

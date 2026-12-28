@@ -99,7 +99,7 @@ def test_tek_kahramanda_sayi_sorulur(bas, ozel):
 @pytest.mark.parametrize("bas", ["A Viking longship with a red sail", "An old oak tree 300 years old", "A tiny dragon, 300 years old, with green scales",
                                  "A wizard's pointed hat with a silver star"])
 def test_insan_olmayan_kahramanda_sayi_sorulmaz(bas):
-    assert not {t for t, *_ in d.ana_sorulari(f"{bas}. {DUNYA}.")} - {"tur", "ikiz"}
+    assert not {t for t, *_ in d.ana_sorulari(f"{bas}. {DUNYA}.")} - {"tur", "ikiz", "kimse"}
 
 
 def test_ayak_yalniz_gorunecekse_ve_bos_ayakkabi_yoksa_sayilir():

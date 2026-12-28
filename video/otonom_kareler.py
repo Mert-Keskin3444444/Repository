@@ -1039,9 +1039,15 @@ _ESYALAR = set("""boat ship sailboat canoe submarine balloon kite tram train loc
 _ESYA_KIMLIK = "shape, size, parts, colors, materials and wear"
 
 
+# Kelebeğin yan portresi de insan gibi ayakta durdu, kanatlarının altı ten rengi çıktı
+_BOCEKLER = set("butterfly moth bee bumblebee wasp hornet dragonfly firefly ladybug ladybird beetle ant spider grasshopper cricket mosquito fly mantis cicada".split())
+
+
 def _esya_mi(kahraman: str) -> bool:
-    return _ad(kahraman) in _ESYALAR and not re.search(r"\b(?:humanoid|anthropomorphic|living|talking|faces?|eyes?|eyed|mouth|smil\w*|arms?|hands?|legs?|feet|wear(?:s|ing))\b",
-                                                      (_cumleler(kahraman) or [""])[0], re.I)
+    """Kahraman yüzü, kolu, giysisi yazılmamış bir eşya ya da böcek mi."""
+    ad, ilk = _ad(kahraman), (_cumleler(kahraman) or [""])[0]
+    return (ad in _BOCEKLER or ad in _ESYALAR and not re.search(r"\b(?:eyes?|eyed|legs?|feet)\b", ilk, re.I)) and not re.search(
+        r"\b(?:humanoid|anthropomorphic|living|talking|faces?|mouth|smil\w*|arms?|hands?|wear(?:s|ing))\b", ilk, re.I)
 
 
 def esya_yaz(metin: str, kahraman: str) -> str:

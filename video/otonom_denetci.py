@@ -158,7 +158,7 @@ _RENKLI = re.compile(rf"(?:dark|light|bright|pale|deep|striped|checkered|plaid|t
 KIL, GIYSILI = "Does the {} have {}?", "Is the {} wearing {}?"
 KAYMA = ("Are the feet of the {} visible in this image?", "Is this image split into two or more separate pictures side by side?")
 ESIK = {"eylem": 0.45, "kisi": 0.60, "kol": 0.25, "goz": 0.50, "el": 0.5, "ayak": 0.5, "kayma": 0.50, "tur": 0.50, "tek": 0.60, "ikiz": 0.35, "sizma": 0.50, "nesne": 0.55, "cift": 0.20, "bos": 0.50, "ters": 0.50, "iki": 0.35,
-        "gorunum": 0.40, "yas": 0.60, "orta": 0.25, "bas": 0.80, "cins": 0.50, "cocuk": 0.50, "uzuv": 0.80}
+        "gorunum": 0.40, "yas": 0.60, "orta": 0.25, "bas": 0.80, "cins": 0.50, "cocuk": 0.50, "uzuv": 0.80, "kimse": 0.50}
 # Boşta duran ayakkabı ayak sayılır: "steps over a pair of old shoes", "muddy boots by the door". Giyilen ayakkabıda sayım yapılır.
 _AYAKKABI = r"(?:shoe|boot|sandal|slipper|sneaker|skate)s?"
 _BOS_AYAKKABI = re.compile(
@@ -671,6 +671,16 @@ def _uzuv_sorusu(bas: str, ikinci: str = "") -> list[tuple[str, str | int, bool]
     return [("uzuv", UZUV.format(k._ad(bas)), False)] if k._uzuvsuz(bas) and not ikinci and not k.COGUL.match(bas) else []
 
 
+# Kâğıt geminin sahnesine senaryoda olmayan bir adam çizildi (28 Aralık).
+KIMSE = "Is there a person in this image?"
+
+
+def _kimse_sorusu(bas: str, ozel: str = "", ikinci: str = "") -> list[tuple[str, str | int, bool]]:
+    """Kahramanı eşya ya da hayvan olan karede, metin kimseyi anmıyorsa, insan var mı."""
+    kimsesiz = not ikinci and (k._esya_mi(bas) or k._hayvan(bas) and not _insan(bas)) and not _baskasi(bas, ozel)
+    return [("kimse", KIMSE, False)] if kimsesiz and _saticisiz(bas, ozel, [("kisi", KIMSE, False)]) else []
+
+
 def ana_sorulari(bas: str) -> list[tuple[str, str | int, bool]]:
     """Ana görselin soruları, (tür, soru, doğru cevap evet mi): kusuru bütün sahnelere kopyalanır. "el" ve "ayak" türünde
     soru, en çok kaç el ya da ayak görünebileceğidir."""
@@ -682,7 +692,7 @@ def ana_sorulari(bas: str) -> list[tuple[str, str | int, bool]]:
         s.append(("goz", TEK_GOZ.format(k._ad(bas)), True))
     if tur := _tur(bas):
         s.append(("tur", TUR.format(("an " if tur[0] in "aeiou" else "a ") + tur), True))
-    return s + _uzuv_sorusu(bas) + _yas_sorulari(kahraman) + _ikiz_sorulari(bas, "") + _tek_sorulari(bas) + _gorunum_sorulari(_tarifi(bas), _anilan(kahraman) or _tur(bas) or k._ad(bas) or "character")
+    return s + _uzuv_sorusu(bas) + _kimse_sorusu(bas) + _yas_sorulari(kahraman) + _ikiz_sorulari(bas, "") + _tek_sorulari(bas) + _gorunum_sorulari(_tarifi(bas), _anilan(kahraman) or _tur(bas) or k._ad(bas) or "character")
 
 
 def portre_sorulari(nesne: str) -> list[tuple[str, str | int, bool]]:
@@ -821,7 +831,7 @@ def sahne_sorulari(bas: str, ozel: str, ikinci: str = "", nesne: str = "") -> li
         # anıyorsa görünmesi gerekir: "lies beside the amber acorn" karesinde palamut yoktu (0,01), eşyası görünen 16 kare 0,85-0,98 aldı.
         gorunur = not yakin or k._kadraj_no(ozel, bas) != k.YAKIN_YUZ and k._gecer(nesne, next(iter(k.olaylar(ozel)), ""))
         s += (esya if gorunur else []) + cift_sorulari(bas, ozel, nesne)
-    return (s + _uzuv_sorusu(bas, ikinci) + _iki_sorulari(bas, ozel) + ([] if uzakta or not ikinci else _ters_sorulari(bas, ozel, ikinci)) + _karisik_sorulari(bas, ikinci) + _ikiz_sorulari(bas, ozel, ikinci)
+    return (s + _uzuv_sorusu(bas, ikinci) + _kimse_sorusu(bas, ozel, ikinci) + _iki_sorulari(bas, ozel) + ([] if uzakta or not ikinci else _ters_sorulari(bas, ozel, ikinci)) + _karisik_sorulari(bas, ikinci) + _ikiz_sorulari(bas, ozel, ikinci)
             + ([] if uzakta or not ikinci else _ikiz_sorulari(ikinci, ozel, bas)) + _tek_sorulari(bas) + _sizma_sorulari(bas, ozel, "" if uzakta else ikinci, False)
             + _gorunum_sorulari(_tarifi(bas), _anilan(bas, ikinci) or _tur(bas) or k._ad(bas) or "character", ozel, k._kadraj_no(ozel, bas) == 0,
                                 k._kadraj_no(ozel, bas) == len(k.KADRAJLAR) - 1, _giydirilen(ikinci, ozel))
@@ -993,6 +1003,9 @@ def onarim_metni(bas: str, soru: tuple[str, str | int, bool], ikinci: str = "") 
         # "Remove the other eye" iki gözü de sildi; gözün tarifi yazılmayınca kehribar göz beyaz oldu
         renk = re.sub(r"\b(?:large|big)\s+", "", m[1].strip() + " ") if (m := k.TEK_GOZ.search(bas)) and m[1] else ""
         ne_olsun = f"Replace the two eyes of the {ad} with one single large {renk}eye in the middle of its face."
+    elif tur == "kimse":
+        ne_olsun = f"Remove the person from the image: nobody is there. The ground and the background continue naturally where the person was. The {ad} stays exactly where it is."
+        return f"{ne_olsun} {AYNI.format(ad)}".replace(" with the same face and the same clothes", "")
     elif tur == "kisi":
         # "Exactly two people, remove every other person" üç denemede üç kez fazla adamla birlikte çocuğu da sildi
         kalan = f"The {ad} and the {k._ad(ikinci)}" if ikinci else f"The two {ad}"
