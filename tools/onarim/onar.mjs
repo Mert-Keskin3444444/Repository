@@ -17,7 +17,7 @@ const YARIM_MS = 2 * 3600000; // onarıcı iş ortasında kapandıysa
 const bekle = (ms) => new Promise((r) => setTimeout(r, ortamda("ARA_MS") ? Number(ortamda("ARA_MS")) : ms));
 
 function git(...a) {
-  const s = spawnSync("git", ["-c", "user.name=Mert Engine Bot", "-c", "user.email=41898282+github-actions[bot]@users.noreply.github.com", ...a], { cwd: DEPO, encoding: "utf8" });
+  const s = spawnSync("git", ["-c", "user.name=Mert Engine Bot", "-c", "user.email=41898282+github-actions[bot]@users.noreply.github.com", ...a], { cwd: DEPO, encoding: "utf8", maxBuffer: 1 << 28 }); // taşan çıktı sessizce "olmadı" sayılırdı
   return { ok: s.status === 0, cikti: (s.stdout || "").trim() };
 }
 const uzak = () => ortamda("DEPO_ADRESI") || `https://x-access-token:${ortamda("GITHUB_TOKEN")}@github.com/${ortamda("GITHUB_REPOSITORY")}.git`;

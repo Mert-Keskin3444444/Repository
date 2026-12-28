@@ -17,7 +17,7 @@ const GIZLI = "Dedemin gizli hatırası";
 
 let kok, uzak, canliYeri, sunucu, env, yz = [], sorulan = [], mesajlar = [];
 const kv = new Map();
-const git = (dizin, ...a) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...a], { cwd: dizin, encoding: "utf8" }).trim();
+const git = (dizin, ...a) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...a], { cwd: dizin, encoding: "utf8", maxBuffer: 1 << 28 }).trim();
 const canli = () => readFileSync(canliYeri, "utf8").split("\n");
 const deftere = () => JSON.parse(kv.get("hata_defteri") || "[]");
 const defterYaz = (d) => kv.set("hata_defteri", JSON.stringify(d));
