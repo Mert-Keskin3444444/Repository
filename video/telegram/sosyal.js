@@ -49,8 +49,8 @@ async function anaEkran(o, not = "") {
 }
 
 const TARIF = {
-  tiktok: ["TikTok hesabını bağla (telefonun değil, tarayıcının sorduğu izinleri kabul et).", "Neden Buffer: TikTok kendi sistemine doğrudan bağlanan kişisel botların videosunu <b>yalnız gizli</b> yayınlar. Buffer, TikTok'un onayladığı bir aracıdır; videon herkese açık çıkar."],
-  instagram: ["Instagram hesabını bağla. Hesabın <b>profesyonel</b> olmalı (İşletme ya da İçerik üretici, ücretsiz): Instagram uygulamasında Ayarlar → Hesap türü ve araçlar → Profesyonel hesaba geç.", "Instagram, kişisel hesaplara dışarıdan otomatik yüklemeye izin vermez."],
+  tiktok: ["TikTok'a giriş yap ve sorduğu izinlerin hepsini kabul et.", "Neden Buffer: TikTok kendi sistemine doğrudan bağlanan kişisel botların videosunu <b>yalnız gizli</b> yayınlar. Buffer, TikTok'un onayladığı bir aracıdır; videon herkese açık çıkar."],
+  instagram: ["Instagram'a giriş yap. Hesabın <b>profesyonel</b> olmalı (İşletme ya da İçerik üretici, ücretsiz): Instagram uygulamasında Ayarlar → Hesap türü ve araçlar → Profesyonel hesaba geç.", "Instagram, kişisel hesaplara dışarıdan otomatik yüklemeye izin vermez."],
 };
 
 async function baglaEkrani(o, platform) {
@@ -65,17 +65,18 @@ async function baglaEkrani(o, platform) {
   }
   const [bagla, neden] = TARIF[platform];
   const { ad, simge } = PLATFORMLAR[platform];
+  const hesapla = `Hesaplar sayfasında <b>${ad}</b>'ı seçip <b>Connect</b>'e bas. ${bagla}`;
   const adimlar = baglantilar.length
-    ? [`Buffer'ın hesaplar sayfasını aç, <b>${ad}</b> hesabını bul ve Connect'e bas. ${bagla}`, "Buraya dönüp <b>Bağladım, Bul</b>'a bas."]
+    ? [hesapla, "Buraya dönüp <b>Bağladım, Bul</b>'a bas."]
     : [
         "Buffer'a ücretsiz üye ol, gelen e-postadaki bağlantıyla adresini onayla. Kart istemez.",
-        `Hesaplar sayfasında (Channels) ${bagla}`,
+        hesapla,
         "Anahtar sayfasında <b>+ New Key</b>'e bas, süreyi <b>1 year</b> seç, kutuların hepsi işaretli kalsın. Çıkan anahtarı kopyala.",
         "Buraya dönüp <b>Anahtarı Yapıştır</b>'a bas.",
       ];
   await ciz(
     o,
-    [`${simge} <b>${ad.toLocaleUpperCase("tr")} BAĞLA</b>`, "", ...adimlar.map((a, i) => `<b>${i + 1}.</b> ${a}`), "", `<i>${neden}</i>`],
+    [`${simge} <b>${ad.toUpperCase()} BAĞLA</b>`, "", ...adimlar.map((a, i) => `<b>${i + 1}.</b> ${a}`), "", `<i>${neden}</i>`],
     [
       baglantilar.length ? null : [git("1️⃣ Buffer'a Üye Ol", "https://login.buffer.com/signup")],
       [git(baglantilar.length ? "1️⃣ Hesaplar Sayfası" : "2️⃣ Hesaplar Sayfası", KANALLAR), baglantilar.length ? null : git("3️⃣ Anahtar Sayfası", ANAHTAR_SAYFASI)].filter(Boolean),

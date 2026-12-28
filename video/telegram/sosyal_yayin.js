@@ -258,7 +258,8 @@ async function videoKarti(o, v, not) {
   const satirlar = hesaplar.map((h) => ({ h, i: isler.find((x) => x.v === v && x.h === h.id) })).filter(({ h, i }) => i || !engeli(h));
   const var_ = (...d) => satirlar.some(({ i }) => i && d.includes(i.durum));
   const alabilir = meta ? satirlar.filter(({ h, i }) => !engeli(h) && (!i || ["bekler", "iptal"].includes(i.durum) || (i.durum === "planli" && i.ts > Date.now()))) : [];
-  const tekler = alabilir.length > 1 || alabilir.some(({ h }) => !h.acik) ? alabilir.map(({ h }) => dugme(`${PLATFORMLAR[h.platform].simge} ${kisa(h.ad, 16)}`, `/sosyal paylas ${v} ${h.id}`)) : [];
+  const acik = alabilir.filter(({ h }) => h.acik).length;
+  const tekler = alabilir.length > 1 || acik < alabilir.length ? alabilir.map(({ h }) => dugme(`${PLATFORMLAR[h.platform].simge} ${kisa(h.ad, 16)}`, `/sosyal paylas ${v} ${h.id}`)) : [];
   await ciz(
     o,
     [
@@ -271,7 +272,7 @@ async function videoKarti(o, v, not) {
     ],
     [
       ...satirlar.filter(({ i }) => i?.link).map(({ h, i }) => [{ text: `▶️ Aç: ${kisa(hesapAdi(h), 40)}`, url: i.link }]),
-      alabilir.some(({ h }) => h.acik) ? [dugme(alabilir.length > 1 ? "🚀 Hepsinde Şimdi Paylaş" : "🚀 Şimdi Paylaş", `/sosyal paylas ${v}`, "success")] : null,
+      acik ? [dugme(acik > 1 ? "🚀 Hepsinde Şimdi Paylaş" : "🚀 Şimdi Paylaş", `/sosyal paylas ${v}`, "success")] : null,
       ...[0, 3, 6].map((n) => tekler.slice(n, n + 3)),
       var_("hata") && meta ? [dugme("🔁 Yeniden Dene", `/sosyal dene ${v}`, "primary")] : null,
       var_("bekler", "planli") ? [dugme("🚫 Paylaşma", `/sosyal iptal ${v}`)] : null,
