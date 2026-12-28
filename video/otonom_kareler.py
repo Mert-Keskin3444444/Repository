@@ -1019,6 +1019,37 @@ def yuzen_insan(bas: str, ozel: str) -> str:
     return _ad(bas) if _ozne_isi(bas, _YUZUS, next(iter(olaylar(ozel)), "")) else ""
 
 
+# "He runs up the steep wooden stairs": merdiven arkada yükseliyor, kişi kameraya doğru iniyordu (kurye, fener bekçisi). "Seen from the side:
+# the steps rise ..." ikide bir tuttu, kamerayı tepeye koymak hiç tutmadı; merdivenin kareyi çaprazlama kestiği yazılınca iki filmde de
+# yüzü yandan görünerek çıktı (28 Aralık).
+MERDIVEN = ("Side view of the staircase: it rises as a diagonal from the lower {0} corner to the upper {1} corner of the frame. The {2} climbs it toward the "
+            "upper {1}, the face in profile, the front foot on a higher step.")
+_CIKIS = (r"(?:[^.;]{1,60}?,?\s+(?:and|then)\s+(?:\w+ly\s+)?)?(?:(?:runs?|climbs?|walks?|sprints?|races?|rushes|trudges?|hurries|staggers?|stumbles?|"
+          r"dashes|bounds?|strides?|charges?|march(?:es)?|scrambles?|leaps?|goes|creeps?|sneaks?|tiptoes?|plods?|limps?|jogs?|storms?|heads?)\s+"
+          r"(?:\w+ly\s+|back\s+|straight\s+)?up(?!\s+to\b)|climbs|ascends|(?:carries|hauls|drags|lugs|brings)\s+[^.;,]{1,40}?\s+up(?!\s+to\b))\s+"
+          r"(?:(?:the|a|an|his|her|its|those|these|some)\s+)?(?:(?!(?:down|spiral|winding|to|toward|towards|from|over|past|onto|into)\b)[\w-]+,?\s+){0,4}?"
+          r"(?:stairs|steps|stairway|staircase|stairwell)\b")
+_ARDINDAN = re.compile(r"\bspiral\b|\b(?:from|follow\w*|camera|moving|tracking|close) behind\b|\bover[- ]the[- ]shoulder\b|\bfollow(?:s|ing)? (?:him|her)\b", re.I)
+_ONUNDEN = re.compile(r"\b(?:moving|tracking|pulling|dollying|gliding|retreating|travell?ing|walking)\s+(?:back(?:wards?)?\s+)?(?:in front|ahead)\s+of\s+(him|her|it)\b", re.I)
+
+
+def merdiven_cikan(bas: str, ozel: str, son: str = "", ikinci: str = "") -> str:
+    """Tek başına merdiven çıkan insan kahramanın adı; geniş ya da boydan planda değilse, arkadan ya da tepeden çekiliyorsa,
+    merdiven sarmalsa ya da sudan çıkıyorsa ""."""
+    from otonom_denetci import _insan
+    if ikinci or COGUL.match(bas) or _insan(bas) != 1 or not _ozne_isi(bas, _CIKIS, next(iter(olaylar(ozel)), "")):
+        return ""
+    no = _kadraj_no(tek_olcek(ozel, bas), bas)
+    if no is not None and no < TAM_BOY or _ARDINDAN.search(ozel) or GIZLI_ALT.search(ozel) or yuksek_aci(bas, ozel, son) or _kalabalik(ozel, bas)[0]:
+        return ""
+    return _ad(bas)
+
+
+def merdiven_kamerasi(bas: str, ozel: str, son: str = "", ikinci: str = "") -> str:
+    """Merdiveni yandan çizilen sahnede kamera kişinin önünde geri gitmez, yanında yükselir."""
+    return _ONUNDEN.sub(r"moving up beside \1", ozel) if merdiven_cikan(bas, ozel, son, ikinci) else ozel
+
+
 def ucan_kus(bas: str, ozel: str, ikinci: str = "") -> str:
     """Sahnenin ilk olayında uçan kuşun ya da ejderhanın adı, uçan yoksa ""."""
     olay = next(iter(olaylar(ozel)), "")
@@ -2108,14 +2139,18 @@ def sahne_promptu(bas: str, ozel: str, son: str, kimlik: str = KIMLIK, ikinci: s
         beden, ortak = beden.replace(", both wings at its sides", ""), [_AYAKTA.sub("", _KAPALI_KANAT.sub("wings spread wide", y)) for y in ortak]
         ucan = "" if yakin else ucan
     yuzen = yuzen_insan(bas, ozel) if not (yakin or gizli or kalabalik or yatan or alcak or yuksek_aci(bas, ozel, son)) and no != AYRINTI else ""
+    cikan = merdiven_cikan(bas, ozel, son, ikinci) if not (yatan or alcak) else ""
+    yon = ("right", "left") if re.search(r"\bfrom right to left\b", ozel, re.I) else ("left", "right")
     boyu = _avuc_boyu(bas, ozel, nesne) if nesne and no != AYRINTI else ""
-    ek, kisa_ek = (" ".join(x for x in (y, kollar, UCAN.format(ucan).strip() if ucan else "", YUZEN.format(yuzen) if yuzen else "") if x) for y in (ek_metni(IKINCI_KIMLIK, NESNE_KIMLIK + boyu), ek_metni(KISA_IKINCI, KISA_NESNE + boyu)))
+    ek, kisa_ek = (" ".join(x for x in (y, kollar, UCAN.format(ucan).strip() if ucan else "", YUZEN.format(yuzen) if yuzen else "",
+                                      MERDIVEN.format(*yon, cikan) if cikan else "") if x)
+                     for y in (ek_metni(IKINCI_KIMLIK, NESNE_KIMLIK + boyu), ek_metni(KISA_IKINCI, KISA_NESNE + boyu)))
     # Ana karede yazılmaz: orada beden zaten doğruydu, bu cümle yüzü maskeye çevirdi
     melez = "" if (yakin and not ikinci) or gizli or no == AYRINTI else melez_beden(bas, ikinci)
     # Yüzün yakın planında ölçeği referans görsel gösterir; başka bir yerin içinde (kibrit kutusundaki fırın) eşyalar onun boyundadır
     minik = "" if no in (AYRINTI, YAKIN_YUZ) or kimlik in (YER_KIMLIK, KISA_YER_KIMLIK) else minik_olcek(bas, son)
     ikili = iki_kisilik(*giyinik, yakin) if no not in (0, AYRINTI, YAKIN_YUZ) and not (kalabalik or gizli or minik or melez) else ""
-    sahne, one, durgun = _cumleler(ozel), " ".join(x for x in (ikili, minik, melez) if x), duruyor(bas, ozel)
+    sahne, one, durgun = _cumleler(merdiven_kamerasi(bas, ozel, son) if cikan else ozel), " ".join(x for x in (ikili, minik, melez) if x), duruyor(bas, ozel)
     if kalabalik:
         one += " " * bool(one) + (BUYUK_BASI if BUYUK_KALABALIK.search(kalabalik) else KALABALIK_BASI).format(kimler) + (
             _ustu(kalabalik) or kalabalik if yakin else kalabalik)

@@ -2395,6 +2395,37 @@ def test_suyun_altinda_yuzen_insan_ayakta_durmaz(bas, olay, yuzer):
     assert (f"The {yuzer} is swimming, seen from the side: the body lies level" in m) if yuzer else "is swimming, seen from the side" not in m
 
 
+_KURYE = "A young courier in his twenties, wearing an orange jacket. A dark alley."
+
+
+@pytest.mark.parametrize("bas, olay, cikan, kose", [
+    (_KURYE, "He runs up the stone stairway, one hand on the rail. Wide full-body shot, 35mm lens at eye level.", "courier", "right"),
+    (_KURYE, "He climbs the steep wooden steps from right to left. Full-body shot.", "courier", "left"),
+    (_KURYE, "He jumps off the fallen bicycle and runs up the stairs. Wide shot.", "courier", "right"),
+    (_KURYE, "He carries the crate up the narrow stairs. Wide shot.", "courier", "right"),
+    ("A horse rider in a red coat. A yard.", "The rider climbs the stairs, a scarf flying behind him. Wide shot.", "rider", "right"),
+    (_KURYE, "He climbs down the stairs. Wide shot.", "", ""), (_KURYE, "He runs up to the stairs. Wide shot.", "", ""),
+    (_KURYE, "He carries the lamp up to the stairs. Wide shot.", "", ""), (_KURYE, "He climbs the iron ladder. Wide shot.", "", ""),
+    (_KURYE, "He climbs the wall over the steps. Wide shot.", "", ""), (_KURYE, "He looks up the stairs. Wide shot.", "", ""),
+    (_KURYE, "He climbs the spiral staircase. Wide shot.", "", ""), (_KURYE, "The old woman climbs the stairs. Wide shot.", "", ""),
+    (_KURYE, "He climbs the stairs. Close-up of his face.", "", ""), (_KURYE, "He climbs the stairs. Wide shot from behind.", "", ""),
+    (_KURYE, "He runs up the stairs. Wide shot, the camera following him.", "", ""),
+    (_KURYE, "He climbs the stairs. High-angle wide full-body shot.", "", ""),
+    ("A small orange cat. A house.", "The cat climbs the stairs. Wide shot.", "", ""),
+    ("Two brothers in red coats. A house.", "The brothers climb the stairs. Wide shot.", "", ""),
+])
+def test_merdiveni_cikan_yandan_cizilir(bas, olay, cikan, kose):
+    """Merdiven arkada yükselince "runs up the stairs" kameraya doğru inen biri gibi çizildi."""
+    m = k.sahne_promptu(bas, olay, "Film look.")
+    assert (f"to the upper {kose} corner of the frame. The {cikan} climbs it toward the upper {kose}, the face in profile" in m) if cikan else "Side view of the staircase" not in m
+    assert k.merdiven_cikan(bas, olay, "Film look.") == cikan
+
+
+def test_merdiveni_iki_kisi_cikinca_yazim_degismez():
+    ikinci = "the old woman, a woman in her seventies with a red shawl"
+    assert "Side view of the staircase" not in k.sahne_promptu(_KURYE, "He climbs the stairs with the old woman. Wide shot.", "Film look.", ikinci=ikinci)
+
+
 @pytest.mark.parametrize("metin, yeni", [
     ("A diver in his forties with a grey-flecked beard, wearing a black wetsuit. A seabed.", "A diver in his forties with dark brown hair, a grey-flecked beard, wearing a black wetsuit. A seabed."),
     ("A man in his early forties with a lean build, a short salt-and-pepper beard and brown eyes. He wears a coat.",
