@@ -30,7 +30,7 @@ import { karneKomutu, karneZamanlayici, tutanDersi } from "./karne.js";
 import { gunlukOlcum, hedefKomutu } from "./hedef.js";
 import { gunHaberi, gunKomutu } from "./gunler.js";
 import { fikirDuruyor, fikirKomutu, fikirKullanildi, fikirOlmadi, fikirYaniti, siradakiFikir } from "./fikir.js";
-import { fotoDosyasi, fotoKomutu, fotoSakla, fotoYaniti, isFotosu, kahramanTusu } from "./foto.js";
+import { fotoDosyasi, fotoKomutu, fotoSakla, fotoYaniti, isFotosu, kahramanGeldi, kahramanTusu } from "./foto.js";
 import { otopilotKomutu, otopilotYaniti } from "./otopilot.js";
 import { incelemeDersi, incelemeGeldi, incelemeKomutu } from "./inceleme.js";
 import { haftalikYedek, yedekDosyasi, yedekKomutu } from "./yedek.js";
@@ -3131,7 +3131,7 @@ const panelOrtami = (env, chatId, messageId = null) => ({
   env,
   chatId,
   messageId,
-  a: { konuTarifi, KONU_MODELLER, tgCall, tgRender, groqJson, tekSatir, baslikKusuru, baslikHarfi, konuHafizasi, konuYeni, konuHatirla, ilham, kvGet, runpodHesap, podListesi, kuyrukOku, yayinModu, ytAccessToken, ytOturum, ytGizlilik, uretimPaketi, kusurYuku, ajansKarari, konuyuYaz, kahramanaYaz, isEkle, sihirbazAyar, TARZLAR, isKur, yazaraVer, yazarDurumu, SENARYO_YAZAN, CEVIRI_ISI, fabrikaBaslat, planSuresi, runCommand, dugmeCalistir, webSearch, ytSearch, konuKaydet, uretimPodlari, uretimPoduAc, OTOFABRIKA_MIN_BAKIYE, GITHUB_REPO },
+  a: { konuTarifi, KONU_MODELLER, tgCall, tgRender, groqJson, tekSatir, baslikKusuru, baslikHarfi, hayvanMi, konuHafizasi, konuYeni, konuHatirla, ilham, kvGet, runpodHesap, podListesi, kuyrukOku, yayinModu, ytAccessToken, ytOturum, ytGizlilik, uretimPaketi, kusurYuku, ajansKarari, konuyuYaz, kahramanaYaz, isEkle, sihirbazAyar, TARZLAR, isKur, yazaraVer, yazarDurumu, SENARYO_YAZAN, CEVIRI_ISI, fabrikaBaslat, planSuresi, runCommand, dugmeCalistir, webSearch, ytSearch, konuKaydet, uretimPodlari, uretimPoduAc, OTOFABRIKA_MIN_BAKIYE, GITHUB_REPO },
 });
 
 async function runCommand(cmdText, env, chatId, messageId) {
@@ -4456,6 +4456,7 @@ async function uretimBildirimi(env, body) {
   }
   if (body.kapak) return kapakGeldi(panelOrtami(env, chat_id), body.kapak);
   if (body.inceleme) return incelemeGeldi(panelOrtami(env, chat_id), body.inceleme);
+  if (body.kahraman) return kahramanGeldi(panelOrtami(env, chat_id), body.kahraman);
   const durum = await kvGet(env, "uretim_durum", null, "json");
   if (body.ilerleme) {
     const { is_id, baslik, asama } = body.ilerleme;
