@@ -142,6 +142,14 @@ atexit.register(shutil.rmtree, tmp, True)  # kayıpsız 1080p ara dosya GB'larca
 atexit.register(lambda: os.path.exists(out_gecici) and os.remove(out_gecici))  # hata: yarım çıktı kalmasın
 # Ara dosya kayıpsız (x264 qp 0): eski mp4v ara kodlaması kaliteyi her adımda düşürüyordu
 KAYIPSIZ = ["-c:v", "libx264", "-preset", "ultrafast", "-qp", "0", "-pix_fmt", "yuv420p"]
+atlanan_ek = []         # düşen eklerin nedeni; üretim yalnız çıktının sonunu gördüğü için sonda bir kez daha yazılır
+
+
+def ek_atla(ne: str, e: Exception):
+    print(f"[!] {ne} ({type(e).__name__}: {e})", flush=True)
+    atlanan_ek.append(f"{ne}: {type(e).__name__} {str(e).splitlines()[0][:90] if str(e) else ''}".strip())
+
+
 def hareket_net():
     """(bulanıklığı giderilmiş kayıpsız kopya, kare sayısı, süreye sığmayan sahne). Hızlı hareket yoksa (asıl video, 0, 0);
     ağırlık inmezse ya da kart yetmezse (asıl video, -1, 0)."""
@@ -152,13 +160,15 @@ def hareket_net():
         n, atlanan = hareket_netlik.netlestir(a.video, yol, [int(k) for k in a.kesmeler.split(",") if k.strip()],
                                                **({"yama": a.hizli_yama} if a.hizli_yama else {}))
     except Exception as e:
-        print(f"[!] Hareket netleştirme atlandı ({type(e).__name__}: {e})", flush=True)
+        ek_atla("Hareket netleştirme atlandı", e)
         n, atlanan = -1, 0
     torch.cuda.empty_cache()
     return yol if n > 0 else a.video, n, atlanan
 
 
+t_net = time.time()
 netten, net_kare, net_atlanan = hareket_net() if a.hareket_net else (a.video, 0, 0)
+t_net = time.time() - t_net
 # Hedef fps kaynaktan düşükse (4K/24 için 60 fps klipler) önce kaynak çözünürlükte fps düşür:
 # aksi halde atılacak her kare de büyütülüyor (60->24'te iş 2.5 kat). Kare atan ffmpeg fps filtresi
 # yerine RIFE: 60/24 = 2.5 olduğu için en yakın kareyi seçmek 2-3-2-3 aralıklı takılma (judder) verir,
@@ -317,12 +327,13 @@ def yuz_net_kur():
         kes = [int(k) for k in a.kesmeler.split(",") if k.strip()]
         return YuzNet(kaynak, w, h, kesme_tasi(kes, video_fps, src_fps) if fps_degisti else kes)
     except Exception as e:
-        print(f"[!] Yüz netleştirme atlandı ({type(e).__name__}: {e})", flush=True)
+        ek_atla("Yüz netleştirme atlandı", e)
         torch.cuda.empty_cache()
         return None
 
 
-doku_kare = -1
+doku_kare = yuz_kare = -1
+doku_atilan = 0
 
 
 def doku_kur(m):
@@ -333,7 +344,7 @@ def doku_kur(m):
         print(f"[i] Doku tazeleme: {len(d.uclar)} kare" + (f", tutmayan {d.atilan} çizim kullanılmadı" if d.atilan else ""), flush=True)
         return d
     except Exception as e:
-        print(f"[!] Doku tazeleme atlandı ({type(e).__name__}: {e})", flush=True)
+        ek_atla("Doku tazeleme atlandı", e)
         return None
 
 
@@ -432,13 +443,13 @@ def esrgan(hedef_cmd, renk=None, yuv=False, hedef=None, bgr=False):
                 y = yuz.yerine_koy(y, ilk)
             except Exception as e:      # yüz eki bütün büyütmeyi düşürmesin: kalan kareler yüzsüz sürer
                 yuz_hata.append(e)
-                print(f"[!] Yüz netleştirme {ilk}. karede bırakıldı ({type(e).__name__}: {e})", flush=True)
+                ek_atla(f"Yüz netleştirme {ilk}. karede bırakıldı", e)
         if doku is not None and not doku_hata:
             try:
                 y = doku.yerine_koy(y, ilk)
             except Exception as e:
                 doku_hata.append(e)
-                print(f"[!] Doku tazeleme {ilk}. karede bırakıldı ({type(e).__name__}: {e})", flush=True)
+                ek_atla(f"Doku tazeleme {ilk}. karede bırakıldı", e)
         if renk is not None:
             if torch.device(renk.cihaz) != y.device:
                 renk.to(y.device)
@@ -492,9 +503,9 @@ def esrgan(hedef_cmd, renk=None, yuv=False, hedef=None, bgr=False):
               + ", ".join(f"{k} {v:.1f} sn" for k, v in sure.items())
               + f" | renk {'GPU' if renk is not None else 'ffmpeg -vf' if DOGRUDAN and renk_vf() else 'yok'}"
               + f" | boru {'yuv420p' if yuv else 'rgb24'}")
-        if a.yuz_net:
-            print(f"YUZ_NET={yuz.kare if yuz is not None and not yuz_hata else -1}")     # netleştirilen yüz karesi; -1 = çalışmadı
-        global doku_kare
+        global doku_kare, doku_atilan, yuz_kare
+        doku_atilan = doku.atilan if doku is not None else 0
+        yuz_kare = yuz.kare if yuz is not None and not yuz_hata else -1
         doku_kare = len(doku.uclar) if doku is not None and not doku_hata else -1
         print("HD60_ZAMAN=" + ",".join(f"{k}:{v:.1f}" for k, v in sure.items()))
     if rc != 0 or kirik:
@@ -549,9 +560,15 @@ if _vf:
     print(f"[✓] Renk/başlık/altyazı son kodlamada uygulandı ({a.renk_guc}{f', gren {a.gren}' if a.gren else ''})")
 os.replace(out_gecici, out)  # yalnız bütün adımlar başarılıysa son dosya adına
 print(f"[✓] {a.hedef} {a.fps} fps hazır: {out}  ({time.time()-t0:.0f} sn)")
-if a.hareket_net:       # üretim yalnız çıktının sonunu görür
+# Üretim yalnız çıktının sonunu görür (son 700 harf): notlara giden her satır burada yazılır
+if a.yuz_net:
+    print(f"YUZ_NET={yuz_kare}")        # netleştirilen yüz karesi; -1 = çalışmadı
+if a.hareket_net:
     print(f"HAREKET_NET={net_kare},{net_atlanan}")
 if a.doku:
-    print(f"DOKU={doku_kare}")      # dokusu tazelenen kare; -1 = çalışmadı
+    print(f"DOKU={doku_kare},{doku_atilan}")      # dokusu tazelenen kare (-1 = çalışmadı), tutmadığı için kullanılmayan çizim
+if atlanan_ek:
+    print("ATLANAN=" + " / ".join(atlanan_ek)[:240])
+print(f"ADIM_SN=hareket netleştirme {t_net:.0f} sn, büyütme ve {a.fps} fps {t_up:.0f} sn, kart belleği en çok {torch.cuda.max_memory_allocated() / 2**30:.0f} GB")
 print(f"UPSCALE_SN={t_up:.1f}")
 print(f"UPSCALER={a.yukseltici}")  # gerçekte kullanılan büyütücü (düşme olduysa esrgan)

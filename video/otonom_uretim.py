@@ -412,6 +412,8 @@ def yeniden_ciz(kaynak: str, klasor: str, calistir, notlar, kesmeler=(), doku: b
     render.ilerleme_bildir("1/2 60 fps: hızlı hareketler ve doku yeniden çiziliyor")
     rc, cikti = calistir([cizen, betikler["doku"], "ciz", *(["--hizli", yerler["hizli"]] if "hizli" in var else []),
                           *(["--klasor", yerler["doku"]] if "doku" in var else [])], 3600, HF_ORTAM)
+    if sureler := re.findall(r"^\[zaman\] (.+)", cikti, re.M):
+        notlar.append("yeniden çizim adımı: " + ", ".join(sureler))
     secenek = {"hizli": "--hizli-yama", "doku": "--doku"}
     cizilen = {ad: re.search(rf"{ad.upper()}_CIZIM=([1-9]\d*),(\d+)", cikti) for ad in var} if rc == 0 else {}
     for ad in var:
@@ -461,8 +463,13 @@ def altmis_fps(kaynak: str, coz: str, klasor: str, calistir, notlar, kesmeler=()
             if m and int(m[1]) > 0 and (c := Path(klasor, "hizli", "sonuc.json")).is_file():       # netleştirme düştüyse çizim de konmadı
                 c = json.loads(c.read_text(encoding="utf-8"))
                 notlar.append(f"en hızlı yerler yeniden çizildi: {c['kare']} kare" + (f" (tutmayan {c['atilan']} çizim atıldı)" if c["atilan"] else ""))
-            if m := re.search(r"\bDOKU=(-?\d+)", cikti):
-                notlar.append(f"ten ve kumaş dokusu tazelendi: {m[1]} kare" if int(m[1]) >= 0 else "DİKKAT: doku tazeleme çalışmadı")
+            if m := re.search(r"\bDOKU=(-?\d+)(?:,(\d+))?", cikti):
+                notlar.append("DİKKAT: doku tazeleme çalışmadı" if int(m[1]) < 0 else f"ten ve kumaş dokusu tazelendi: {m[1]} kare"
+                              + (f" (tutmayan {m[2]} çizim kullanılmadı)" if int(m[2] or 0) else ""))
+            if m := re.search(r"^ATLANAN=(.+)", cikti, re.M):
+                notlar.append(f"büyütme adımında atlanan: {m[1]}")
+            if m := re.search(r"^ADIM_SN=(.+)", cikti, re.M):
+                notlar.append(f"büyütme adımı: {m[1]}")
             return out
         hatalar.append(f"{ad}: {cikti[-120:]}")
     notlar.append("RIFE kullanılamadı (" + " / ".join(hatalar)[-300:] + ")")
