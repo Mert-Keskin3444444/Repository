@@ -505,6 +505,7 @@ def test_kisi_kutulari_ufak_ve_yinelenen_kisiyi_saymaz():
 @pytest.mark.parametrize("kisi, en_cok, bilekler, dogru", [
     (2, 4, [(20, 20), (120, 20), (220, 20), (900, 900)], 1.0), (2, 4, [(20, 20), (120, 20), (900, 900), (950, 900)], 0.0),
     (1, 2, [(20, 20), (120, 20)], 1.0), (1, 2, [(20, 20), (900, 900)], 0.0), (1, 2, [(20, 20), (120, 20), "uzakta"], 1.0),
+    (-1, 2, [(20, 20), (900, 900)], 1.0),       # eksi: kadrajda hayvan var
     (1, 4, [(900, 900)] * 4, 1.0),              # ikinci kişi görünmüyor: elin kimin olduğu bilinmez
     (2, 4, None, 1.0), (2, 4, "düştü", 1.0)])   # poz modeli yok ya da ölçüm düştü: eller yalnız sayılır, denetim sürer
 def test_her_el_bir_bilege_dusmeli(monkeypatch, kisi, en_cok, bilekler, dogru):
@@ -513,6 +514,7 @@ def test_her_el_bir_bilege_dusmeli(monkeypatch, kisi, en_cok, bilekler, dogru):
 
     from PIL import Image
 
+    hayvan, kisi = kisi < 0, abs(kisi)
     eller = [[x, 0.0, x + 40, 40] for x in (0, 100, 200)[:3 if kisi == 2 else 2]]
     if bilekler and bilekler[-1] == "uzakta":           # kişinin kutusu dışındaki el (robotun eli) onun üçüncü eli değildir
         bilekler = bilekler[:-1]
@@ -543,7 +545,7 @@ def test_her_el_bir_bilege_dusmeli(monkeypatch, kisi, en_cok, bilekler, dogru):
     monkeypatch.setattr(d, "_modeller", lambda c: (Isle(), None, Isle(), lambda **_: None))
     monkeypatch.setattr(d, "bilek_yukle", lambda c: yuklenen.append(c) or (olc if bilekler else None))
     denet = d.denetci_yukle("cpu")
-    assert [denet(Image.new("RGB", (704, 1280)), [("el", en_cok, True)]) for _ in range(2)] == [[dogru]] * 2 and len(yuklenen) == (2 * kisi == en_cok)
+    assert [denet(Image.new("RGB", (704, 1280)), [("el", en_cok, not hayvan)]) for _ in range(2)] == [[dogru]] * 2 and len(yuklenen) == (2 * kisi == en_cok and not hayvan)
 
 
 def test_bilekler_karedeki_yerine_doner(monkeypatch):
@@ -570,6 +572,13 @@ def test_bilekler_karedeki_yerine_doner(monkeypatch):
     for (sol, gizli, sag, _), ayaklar in olcumler:
         assert ayaklar[1] == sol and ayaklar[3] == sag and ayaklar[0][2] == 0
         assert sol[:2] == pytest.approx((105, 615), abs=16) and sag[:2] == pytest.approx((615, 415), abs=16) and sol[2] > 0.3 and gizli[2] == 0
+
+
+def test_hayvan_varken_eller_yalniz_sayilir(monkeypatch):
+    """Adamın kucağındaki yavrunun sarkan patisi sahipsiz el sanıldı."""
+    for ozel, bilekten in (("He walks along the pier.", True), ("He walks along the pier, a dog trotting beside him.", False), ("He ducks under the beam.", True)):
+        assert _turler(f"{ADAM}. {DUNYA}.", ozel)["el"] == (2, bilekten), ozel
+    assert _turler(f"{ADAM}. {DUNYA}.", "He lifts the puppy out of the boat.", KOPEK).get("el") is None
 
 
 def test_poz_modeli_yoksa_bilek_olculmez(monkeypatch):

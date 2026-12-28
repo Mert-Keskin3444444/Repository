@@ -381,16 +381,22 @@ def _baskasi(bas: str, ozel: str, ikinci: str = "") -> bool:
                        for m in _BASKA_KISI.finditer(ozel)))        # "carries an old man" kahraman olan "man" değildir
 
 
+def _pati_var(bas: str, ozel: str) -> bool:
+    metin = _HAYVAN_FIIL.sub(" ", f"{bas} {ozel}")          # "he ducks under the beam, bears the weight"
+    return bool(_PATILI.search(metin) or k.SURU.search(metin))
+
+
 def _ayak_sayilir(bas: str, ozel: str) -> bool:
     """Kadrajda hayvan patisi ya da boşta duran ayakkabı yoksa; ikisi de ayak sayılır. Kahramanın giydiği ("a pair of old boots") boşta değildir."""
     yer = " ".join(c for c in k._cumleler(bas)[1:] if not _GIYSI.search(c))
-    metin = _HAYVAN_FIIL.sub(" ", f"{bas} {ozel}")          # "he ducks under the beam, bears the weight"
-    return not (_BOS_AYAKKABI.search(f"{yer} {ozel}") or _PATILI.search(metin) or k.SURU.search(metin))
+    return not (_BOS_AYAKKABI.search(f"{yer} {ozel}") or _pati_var(bas, ozel))
 
 
-def _kisi_sorulari(n: int, hayvan: bool = False, ayak: bool = True) -> list[tuple[str, str | int, bool]]:
+def _kisi_sorulari(n: int, hayvan: bool = False, ayak: bool = True, pati: bool = False) -> list[tuple[str, str | int, bool]]:
+    """"el" sorusunun üçüncü alanı: eller sayılmakla kalmaz, her biri bir bileğe de düşmeli mi. pati: hayvan kadrajda geçiyor; kucaktaki yavrunun
+    sarkan patisi 0,28 ile sahipsiz el sanıldı, sayımın 0,33 eşiğine ulaşmadı."""
     # Hayvanın patisi de el ve ayak sayılabiliyor
-    return [("kisi", KAC_KISI[n], True)] + ([] if hayvan else [("el", 2 * n, True)] + [("ayak", 2 * n, True)] * ayak)
+    return [("kisi", KAC_KISI[n], True)] + ([] if hayvan else [("el", 2 * n, not pati)] + [("ayak", 2 * n, True)] * ayak)
 
 
 def _tur(bas: str) -> str:
@@ -714,7 +720,7 @@ def ana_sorulari(bas: str) -> list[tuple[str, str | int, bool]]:
     """Ana görselin soruları, (tür, soru, doğru cevap evet mi): kusuru bütün sahnelere kopyalanır. "el" ve "ayak" türünde
     soru, en çok kaç el ya da ayak görünebileceğidir."""
     kahraman = (k._cumleler(bas) or [""])[0]
-    s = _saticisiz(bas, "", _kisi_sorulari(n, ayak=_ayak_sayilir(bas, ""))) if (n := _insan(bas)) and not _baskasi(bas, "") else []
+    s = _saticisiz(bas, "", _kisi_sorulari(n, ayak=_ayak_sayilir(bas, ""), pati=_pati_var(bas, ""))) if (n := _insan(bas)) and not _baskasi(bas, "") else []
     s += _cins_sorusu(kahraman) if s else []            # kalabalığın içinde "this person" kahraman olmayabilir
     s += _cocuk_sorusu(kahraman)
     if _tek_gozlu(bas):
@@ -858,7 +864,7 @@ def sahne_sorulari(bas: str, ozel: str, ikinci: str = "", nesne: str = "", son: 
         sayi = 0
     belli = sayi and (not ikinci or ek or k.gercek_beden(ikinci))       # ikinci karakterin insan mı hayvan mı olduğu bilinmiyorsa sorulmaz
     if belli and sayi + ek in KAC_KISI and not _baskasi(bas, ozel, ikinci):
-        s += _saticisiz(bas, ozel, _kisi_sorulari(sayi + ek, bool(ikinci and not ek), not yakin and _ayak_sayilir(bas, ozel)))
+        s += _saticisiz(bas, ozel, _kisi_sorulari(sayi + ek, bool(ikinci and not ek), not yakin and _ayak_sayilir(bas, ozel), _pati_var(bas, ozel)))
         s += [] if ikinci else _cins_sorusu((k._cumleler(bas) or [""])[0]) + _cocuk_sorusu((k._cumleler(bas) or [""])[0])
     if _tek_gozlu(bas) and not uzakta and k._kadraj_no(ozel, bas) not in (0, len(k.KADRAJLAR) - 1):       # arkadan ve çok uzaktan göz görünmez
         s.append(("goz", IKI_GOZ.format(k._ad(bas)), False))
@@ -1249,11 +1255,11 @@ def denetci_yukle(cihaz: str):
 
     bilekci = functools.cache(lambda: bilek_yukle(cihaz))       # elleri sayılan ilk karede açılır
 
-    def uzuv_dogru(g, tur: str, en_cok: int) -> bool:
+    def uzuv_dogru(g, tur: str, en_cok: int, bilekten: bool) -> bool:
         kutular = bul(g, SAYIM[tur][0], SAYIM[tur][3])
         if uzuv_say(kutular, *g.size, tur) > en_cok:
             return False
-        kisiler = kisi_kutulari(kutular, g.height) if tur == "el" else []
+        kisiler = kisi_kutulari(kutular, g.height) if tur == "el" and bilekten else []
         if not kisiler or 2 * len(kisiler) != en_cok or not bilekci():      # kişi sayısı tutmuyorsa hangi elin kimin olduğu bilinmez
             return True
         # Kişinin kutusu dışındaki el onun değildir: robotun kendi eli, tezgâhtaki balıkların kuyrukları
@@ -1281,7 +1287,7 @@ def denetci_yukle(cihaz: str):
         with torch.inference_mode():
             for tur, s, evet in soru:
                 if tur in SAYIM:
-                    dogru.append(float(uzuv_dogru(g, tur, s)))
+                    dogru.append(float(uzuv_dogru(g, tur, s, evet)))
                 else:
                     p = evet_mi(kucuk, s)
                     if tur == "eylem" and p < ESIK[tur] and (son := son_is(s.partition('"')[2].rstrip('"'))):
