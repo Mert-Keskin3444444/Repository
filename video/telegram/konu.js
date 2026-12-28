@@ -161,7 +161,8 @@ export const KALIPLAR = [
 ];
 /** Tarzına uyan tohum: doğa belgeselinin konusu gerçek bir hayvan davranışıdır, fenerin kahramanı hep Pıt'tır. */
 export const tarzTohumu = (tarz) => (tarz === "doga" ? `${rastgele(DOGA_ANLARI)}.`.replace(/^\p{L}/u, (x) => x.toLocaleUpperCase("tr")) : tohumKonu(tarz === "fener" ? "Küçük robot Pıt" : ""));
-export const karistir = (dizi) => [...dizi].map((x) => [Math.random(), x]).sort((a, b) => a[0] - b[0]).map(([, x]) => x);
+/** agirlik: iki katı ağır olan, öne iki kat sık gelir. */
+export const karistir = (dizi, agirlik = () => 1) => [...dizi].map((x) => [-Math.log(1 - Math.random()) / agirlik(x), x]).sort((a, b) => a[0] - b[0]).map(([, x]) => x);
 
 // "Yaşlı bir sokak köpeği, küçük bir kuşu kanatları altına alarak taşıyor" editörün dört sorusundan da geçmişti (25 Aralık): köpeğin kanadı yoktur.
 export const GERCEKLIK =
