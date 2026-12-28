@@ -21,6 +21,7 @@ import { yedekZamanlayici } from "./yedek.js";
 import { yorumZamanlayici } from "./yorum.js";
 import { ceviriSiraya, ceviriZamanlayici, cevrilmis } from "./ceviri.js";
 import { listeSiraya, listeZamanlayici } from "./oynatma.js";
+import { yayinKontrolZamanlayici } from "./yayin_kontrol.js";
 import { GROQ, modelDurumu } from "./model.js";
 import { bostaSn, sureAdi } from "./kapanma.js";
 
@@ -1228,6 +1229,7 @@ export async function panelZamanlayici(o, bakiye, acikPod = null) {
   isler.push(() => yorumZamanlayici(o));
   isler.push(() => ceviriZamanlayici(o));
   isler.push(() => listeZamanlayici(o));
+  isler.push(() => yayinKontrolZamanlayici(o));
   if (d.komut !== SURUM) {
     isler.push(async () => {
       const r = await a.tgCall(env.TELEGRAM_BOT_TOKEN, "setMyCommands", { commands: KOMUTLAR.map(([command, description]) => ({ command, description })) });
