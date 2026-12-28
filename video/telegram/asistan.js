@@ -14,9 +14,10 @@ import { acikAyarlar, VIDEO_AYAR } from "./ayar.js";
 import { dizileriOku, diziBaslat, diziSurdur } from "./dizi.js";
 import { secimBaslat } from "./etkilesim.js";
 import { ALTYAZILAR, altyaziAdi, altyaziMi } from "./gorunum.js";
+import { cfSor, groqSor } from "./model.js";
 import { asamaYazisi, basariliMi, duzenlemeYaniti, hesap, kanalOku, kisa, nedeni, ortalama, sonVideolar, uretimOku, uretiyorMu, yuzde } from "./panel.js";
+import { TAKVIM_SAATLERI, kalanPlanNotu } from "./takvim.js";
 
-const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
 // [model, düşünme, yanıt sınırı]. Sınıra düşünme de girer: uzun yazıda 1500 yetmiyor, yanıt yarıda kesiliyordu. qwen'in dakikalık yanıt hakkı
 // 1000 token'dır, fazlasını isteyen çağrı hiç işlenmez.
 const MODELLER = [["openai/gpt-oss-20b", "medium", 2200], ["openai/gpt-oss-120b", "low", 2200], ["qwen/qwen3.8-27b", "none", 900]];
@@ -93,7 +94,7 @@ function durumMetni(d) {
     d.h ? `Bakiye: ${d.h.bakiye === null ? "okunamadı" : para(d.h.bakiye)}. Podlar: ${d.h.pods.map((p) => `${p.id} ${p.name} ${p.desiredStatus !== "RUNNING" ? "kapalı" : d.h.uretim.includes(p) ? "AÇIK" : "AÇIK (kuyruğu üretmiyor)"}`).join("; ") || "yok"}` : "Bakiye ve podlar şu an okunamadı.",
     d.u ? `Şu an üretiliyor: ${d.u.id} ${tirnak(d.u.baslik)} %${yuzde(d.u.asama)} (${asamaYazisi(d.u)})` : "Şu an üretim yok.",
     ort ? `Video başına ortalama: ${ort.dk.toFixed(0)} dk, ${para(ort.usd)}` : "",
-    `Yayın modu: ${d.mod === "auto" ? "otomatik (biten video herkese açılır)" : "onaylı"}. Seri üretim: ${d.fabrika ? `${d.fabrika} video kaldı` : "kapalı"}.`,
+    `Yayın modu: ${{ auto: "otomatik (biten video herkese açılır)", takvim: "takvim (biten video sıradaki boş saatte herkese açılır)", manuel: "onaylı" }[d.mod]}. Seri üretim: ${d.fabrika ? `${d.fabrika} video kaldı` : "kapalı"}.`,
     `Yeni video ayarı: ${d.wiz.sure} sn, ${d.wiz.res}, ${d.wiz.yayin}, altyazı ${d.wiz.altyazi}, ses ${d.wiz.anlatici}.`,
     `Kuyruk (${d.kuyruk.length} iş; sıra. id başlık):`,
     ...d.kuyruk.slice(0, 30).map((k, i) => `${i + 1}. ${k.id} ${kisa(k.baslik || k.konu, 45)} | ${k.sure || 15}sn ${k.cozunurluk || ""}`),
@@ -300,7 +301,7 @@ async function isDuzelt(o, id, alanlar) {
 }
 
 const AYARLAR = {
-  yayin_modu: { ad: "Yayın modu", komut: "/yayin_mod", degerler: ["auto", "manuel"] },
+  yayin_modu: { ad: "Yayın modu", komut: "/yayin_mod", degerler: ["auto", "takvim", "manuel"] },
   gunluk_rapor: { ad: "Günlük rapor saati", komut: "/rapor_ayar", degerler: ["9", "12", "18", "21", "kapat"] },
   hatirlatma: { ad: "Üretim hatırlatması", komut: "/hatirlat", degerler: ["9", "12", "18", "21", "kapat"] },
   bakiye_uyarisi: { ad: "Bakiye uyarısı ($)", komut: "/uyari", degerler: ["1", "2", "5", "10", "kapat"] },
@@ -310,7 +311,7 @@ const AYARLAR = {
 const EKRANLAR = {
   panel: "/panel", kuyruk: "/kuyruk", gecmis: "/gecmis", onaylar: "/onaylar", videolar: "/videolar", yorumlar: "/yorumlar", istatistik: "/istatistik",
   bakiye: "/bakiye", podlar: "/podlar", rapor: "/rapor", ayarlar: "/ayarlar", sistem: "/sistem", pod_sil: "/sil_liste", yeni_pod: "/yeni_pod", yeni_video: "/kat_video",
-  dizi: "/dizi", konusma: "/konusma", altyazi: "/altyazi", trend: "/trend", film: "/film", oylar: "/oylar", seri_uretim: "/otofabrika", pod_videolari: "/link", site: "/site", yardim: "/yardim",
+  dizi: "/dizi", konusma: "/konusma", altyazi: "/altyazi", takvim: "/takvim", trend: "/trend", film: "/film", oylar: "/oylar", seri_uretim: "/otofabrika", pod_videolari: "/link", site: "/site", yardim: "/yardim",
 };
 
 const HIKAYELI = ["video_ekle", "etkilesimli_video", "dizi_baslat", "dizi_bolum"];
@@ -462,6 +463,14 @@ const ISLER = {
       return { metin: `⏰ ${saat(ts)} saatinde (en geç 15 dk içinde) herkese açılacak: ${r.ad}`, komut: `/zamanla ${v.id} ${ts / 1000}`, onay: `⏰ ${saat(ts)} İçin Kur` };
     },
   },
+  yayin_takvimi: {
+    ne: `her gün belirli saatlerde sırayla yayın ister (deger: ${TAKVIM_SAATLERI.join(",")} saatlerinden istedikleri, virgülle)`,
+    hazirla: (o, v) => {
+      const saatler = TAKVIM_SAATLERI.filter((s) => (String(v.deger || "").match(/\d+(?=[:.]00|\D|$)/g) || []).map(Number).includes(s));
+      if (!saatler.length) return { hata: `Yayın takvimi şu saatlerde çalışır: ${TAKVIM_SAATLERI.map((s) => `${s}:00`).join(", ")}.` };
+      return { metin: `🗓 Biten her video, her gün ${saatler.map((s) => `${s}:00`).join(" ve ")} saatlerinin ilk boşunda sormadan herkese açılacak`, komut: `/takvim ac ${saatler.join(",")}`, onay: "🗓 Yayın Takvimini Aç" };
+    },
+  },
   gizle: {
     ne: "yayındaki videoyu gizliye alır (id: videoId)",
     hazirla: async (o, v) => {
@@ -525,12 +534,14 @@ const ISLER = {
   },
   ayar: {
     ne: `ayar değiştirir (alan yerine id: ${Object.entries(AYARLAR).map(([k, a]) => `${k}=${a.degerler.join("/")}`).join(", ")}; deger)`,
-    hazirla: (o, v) => {
+    hazirla: (o, v, d) => {
       const a = Object.hasOwn(AYARLAR, v.id) && AYARLAR[v.id];
       if (!a) return { hata: "Böyle bir ayar yok." };
       if (!a.degerler.includes(String(v.deger))) return { hata: `${a.ad} için seçenekler: ${a.degerler.join(", ")}.` };
       if (v.id === "yayin_modu" && v.deger === "auto") return { metin: "🚀 Bundan sonra biten her video sormadan herkese açılacak", komut: "/yayin_mod auto", onay: "🚀 Otomatik Yayını Aç" };
-      return { metin: `⚙️ ${a.ad}: ${v.deger}`, komut: `${a.komut} ${v.deger}` };
+      if (v.id === "yayin_modu" && v.deger === "takvim") return { metin: "🗓 Bundan sonra biten her video takvimdeki ilk boş saatte sormadan herkese açılacak", komut: "/takvim ac", onay: "🗓 Yayın Takvimini Aç" };
+      const kalan = v.id === "yayin_modu" && kalanPlanNotu(v.deger, d.plan);
+      return { metin: `⚙️ ${a.ad}: ${v.deger}${kalan ? `. ${kalan} Boşaltmak için: /takvim` : ""}`, komut: `${a.komut} ${v.deger}` };
     },
   },
   ekran: {
@@ -650,21 +661,17 @@ async function sor(env, messages, tools, bitis) {
   for (const [model, reasoning_effort, max_completion_tokens] of MODELLER) {
     const kalan = bitis - Date.now();
     if (kalan < 1500) return null;
-    const r = await fetch(GROQ_URL, {
-      method: "POST",
-      signal: AbortSignal.timeout(Math.min(7000, kalan)),
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${env.GROQ_API_KEY}` },
-      body: JSON.stringify({ model, reasoning_effort, messages, temperature: 0.3, max_completion_tokens, ...arac }),
-    })
-      .then((x) => x.json())
+    const r = await groqSor(env, { model, reasoning_effort, messages, temperature: 0.3, max_completion_tokens, ...arac }, Math.min(7000, kalan))
+      .then((x) => x.d)
       .catch(() => null);
     const m = dolu(r?.choices?.[0]?.message);
     if (m) return m;
   }
   const kalan = bitis - Date.now();
   if (!env.AI || kalan < 1500) return null;
-  const yanit = Promise.resolve(env.AI.run(YEDEK_MODEL, { messages, temperature: 0.3, max_completion_tokens: 900, chat_template_kwargs: { enable_thinking: false }, ...arac })).catch(() => null);
-  return dolu((await Promise.race([yanit, new Promise((r) => setTimeout(r, kalan))]))?.choices?.[0]?.message);
+  const govde = { messages, temperature: 0.3, max_completion_tokens: 900, ...arac };
+  const yanit = cfSor(env, YEDEK_MODEL, { ...govde, chat_template_kwargs: { enable_thinking: false } }, govde).catch(() => null);
+  return dolu((await Promise.race([yanit, new Promise((r) => setTimeout(r, kalan))]))?.d?.choices?.[0]?.message);
 }
 
 async function bak(o, v, d) {

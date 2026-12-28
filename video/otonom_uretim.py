@@ -161,6 +161,10 @@ def sahne_kareleri(prompt, dikey, tohum, klasor, calistir, notlar, referans: str
                 notlar.append(f"{yakin} yakın plan yüze yaklaştırıldı")
             if uyum := [x for x in cizim.get("uyum") or [] if x is not None]:
                 notlar.append(f"kareler metinle denetlendi (uyum {min(uyum):.2f}-{max(uyum):.2f})")
+            # Bot sonraki senaryoyu buna göre kurar (inceleme.js): biçimi ondan habersiz değişmez
+            if kusurlu := [f"{ad} {k}" for ad, k in [("ana görsel", cizim.get("ana_gecmeyen")),
+                                                     *((f"{i + 1}. sahne", k) for i, k in enumerate(cizim.get("gecmeyen") or []))] if k]:
+                notlar.append("denetçinin geçiremediği: " + ", ".join(kusurlu))
             if cizim.get("denetim_dustu") and not any("kare denetçisi" in n for n in notlar):       # model açılamadı ya da kartta düştü
                 notlar.append("UYARI: kare denetçisi çalışmadı, kareler yalnız benzerlikle seçildi")
             return sonuc
@@ -550,7 +554,7 @@ def eski_videoyu_ayir(yol: str) -> None:
     bitmiş videoyu yalnız Mert siler. Yeni ad arşive ve video listesine uyar, işin kendi videosu sanılmaz."""
     if os.path.isfile(yol):
         yeni = re.sub(r"(_[^_/]+\.mp4)$", rf"-eski-{int(os.path.getmtime(yol))}\1", yol)
-        for ek in ("", ".kapak.jpg", ".notlar.json", ".sesler.json", ".srt"):
+        for ek in ("", ".kapak.jpg", ".kapak.jpg.an", ".notlar.json", ".sesler.json", ".srt"):
             if os.path.isfile(yol + ek):
                 os.replace(yol + ek, yeni + ek)
         arsiv_gonder.adi_degisti(yol, yeni)
