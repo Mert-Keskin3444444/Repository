@@ -99,7 +99,7 @@ def test_tek_kahramanda_sayi_sorulur(bas, ozel):
 @pytest.mark.parametrize("bas", ["A Viking longship with a red sail", "An old oak tree 300 years old", "A tiny dragon, 300 years old, with green scales",
                                  "A wizard's pointed hat with a silver star"])
 def test_insan_olmayan_kahramanda_sayi_sorulmaz(bas):
-    assert not {t for t, *_ in d.ana_sorulari(f"{bas}. {DUNYA}.")} - {"tur", "ikiz"}
+    assert not {t for t, *_ in d.ana_sorulari(f"{bas}. {DUNYA}.")} - {"tur", "ikiz", "kimse"}
 
 
 def test_ayak_yalniz_gorunecekse_ve_bos_ayakkabi_yoksa_sayilir():
@@ -1442,3 +1442,22 @@ def test_iki_isten_yalniz_sonunu_gosteren_kare_geri_cevrilmez(monkeypatch):
     assert sor("He jumps off the bicycle and runs up the stairway.") > 0.9 and len(sorulan) == 2
     assert sor("He runs up the stairway and jumps over the wall.") > 0.9 and len(sorulan) == 3
     assert sor("He jumps off the bicycle.") < 0.1 and len(sorulan) == 4
+
+
+@pytest.mark.parametrize("bas, ozel, sorulur", [
+    ("A small white paper boat with a tiny red flag. A narrow street after the rain.", "The boat races down the stream.", True),
+    ("A blue butterfly with one torn wing. A wild meadow.", "The butterfly flies over the thistles.", True),
+    ("A young red fox, lean. A pine forest.", "The fox leaps over a log.", True),
+    ("A young red fox, lean. A pine forest.", "The fox watches a hunter behind the trees.", False),
+    ("A red balloon with a white string. A crowded market square.", "The balloon rises.", False),
+    ("A small white paper boat. A narrow street after the rain.", "A boy lifts the boat out of the water.", False),
+    ("A tall man in a grey coat. A pine forest.", "He runs.", False), ("A small copper robot. A pine forest.", "The robot runs.", False)])
+def test_kimsesiz_filmde_insan_sorulur(bas, ozel, sorulur):
+    """Kâğıt geminin ve kelebeğin sahnesine senaryoda olmayan bir adam çizildi."""
+    soru = ("kimse", d.KIMSE, False)
+    assert (soru in d.sahne_sorulari(bas, ozel)) == sorulur
+    assert soru not in d.sahne_sorulari(bas, ozel, "An old shepherd with a grey beard.")
+    if sorulur:
+        assert soru in d.ana_sorulari(bas) and 0.35 < d.ESIK["kimse"] < 0.95
+        onarim = d.onarim_metni(bas, soru)
+        assert onarim.startswith("Remove the person") and "clothes" not in onarim
