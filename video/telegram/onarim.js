@@ -4,16 +4,16 @@
  * Deneme: yeni sürüm yayınlanınca tools/onarim/yayinla.mjs bu uçtan canlı botun ekranlarını açtırır; biri kırıksa önceki sürüme döner.
  * Deneme sohbete mesaj atmaz, kayda yazmaz, para harcatan hiçbir şeye dokunmaz.
  *
- * Onarım ve geliştirme: GitHub'da 15 dakikada bir çalışan tools/onarim/onar.mjs defteri okur. Hatayı yeniden kurar ya da istenen özelliği
+ * Onarım ve geliştirme: GitHub'da 10 dakikada bir çalışan tools/onarim/onar.mjs defteri okur. Hatayı yeniden kurar ya da istenen özelliği
  * ele alır, kodu buradaki yapay zekâ ucuna yazdırır, dener ve sonucu bildirir. Canlı botta depo anahtarı yoktur: kodunu kendisi değiştiremez,
  * defteri tutar ve Mert'e haber verir. Pod gerekmez.
  */
-import { ANA, ciz, dugme, e, kisa, tarih, uretimDurumu, uretiyorMu } from "./panel.js";
+import { ANA, baglanti, ciz, dugme, e, kisa, tarih, uretimDurumu, uretiyorMu } from "./panel.js";
 import { DEFTER, DEFTER_BOYU, kasetAdi, onariciCalisiyor, ozet } from "./kaset.js";
 import { cfSor, groqSor } from "./model.js";
 
 /** Yalnız okuyan ekranlar. "/" ile başlayan düğme, ötekiler Mert'in yazdığı mesaj gibi işlenir. */
-export const DENENEN_EKRANLAR = ["/panel", "/kat_video", "/uret_sihirbaz", "/kuyruk", "/gecmis", "/onaylar", "/otofabrika", "/ayarlar", "/video_ayar", "/yardim", "/onarim", "kuyruk"];
+export const DENENEN_EKRANLAR = ["/panel", "/kat_video", "/uret_sihirbaz", "/kuyruk", "/gecmis", "/onaylar", "/otofabrika", "/ayarlar", "/video_ayar", "/yardim", "/onarim", "/nerede", "kuyruk"];
 const ETIKETLER = new Set(["b", "i", "u", "s", "a", "code", "pre", "blockquote", "tg"]);
 
 /** Telegram'ın reddedeceği ya da içi bozuk mesajın kusuru, sağlamsa "". Mesajın kendisi yazılmaz: yayın günlüğü herkese açık. */
@@ -165,11 +165,22 @@ export async function onarimIstegi(request, env, { guncellemeIsle, tgCall }) {
 export const GELISTIR_ISTEMI = "🧬 Bota ne eklensin ya da botta ne değişsin?";
 const DURUMLAR = { yeni: "⏳ sırada", deneniyor: "🔧 üzerinde çalışılıyor", onarildi: "✅ yayında", birakildi: "⚠️ yapamadım", yetmedi: "⚠️ onarım yetmedi", geri_alindi: "↩️ geri alındı" };
 const SINIRLAR = [
-  "<b>Yapabildiğim:</b> bu botun kendi kodundaki hataları onarmak, istediğin küçük özelliği yazmak. Pod açılmaz, para harcanmaz.",
-  "<b>Dokunmadığım:</b> pod açma ve kapatma, para, anahtarlar, giriş ve yayın izinleri, testler, video üretim motoru.",
+  "<b>Yapabildiğim:</b> bu botun kendi kodundaki hataları onarmak, istediğin küçük ekran özelliğini yazmak. Pod açılmaz, para harcanmaz.",
+  "<b>Dokunmadığım:</b> pod açma ve kapatma, para, anahtarlar, giriş ve yayın izinleri, testler, video üretim motoru. Yazdığım yeni özellik kuyruğu, videoları ve planı yalnız gösterir, değiştiremez.",
   "<b>Elimden gelmeyen:</b> YouTube, RunPod ya da yapay zekâ servisi çökerse onu düzeltemem. Büyük ya da belirsiz isteği yapamayabilirim.",
   `<b>Güvenlik:</b> yazdığım kod önce burada değil ayrı yerde denenir; bütün testleri geçmezse yayına girmez. Yayında ekranlar bozulursa önceki sürüme dönülür. Günde en çok ${GUNLUK_IS} iş, iş başına ${IS_BASINA_DENEME} deneme.`,
 ];
+
+const SUSTU_MS = 2 * 86400000;
+const IS_SAYFASI = "https://github.com/Mert-Keskin3444444/Repository/actions/workflows/bot_onarim.yml";
+/** 15 dakikalık kontrol: GitHub hareketsiz depoda zamanlanmış işi kapatabilir. Onarıcı iki gün hiç bakmadıysa Mert'e bir kez yazılır. */
+export async function onarimNobeti(o) {
+  const kv = o.env.CHAT_MEMORY;
+  const nabiz = Number((await kv.get("onarim_nabiz", "text")) || 0);
+  if (!nabiz || Date.now() - nabiz < SUSTU_MS || (await kv.get("onarim_sustu", "text")) === String(nabiz)) return;
+  await kv.put("onarim_sustu", String(nabiz));
+  await ciz(o, ["🟡 <b>KENDİNİ ONARMA DURMUŞ</b>", "İki gündür defterime bakılmıyor. Bot çalışıyor, yalnız hatalarını kendisi onaramaz.", "", "Açmak için aşağıdaki sayfada <b>Enable workflow</b> düğmesine bas."], [[baglanti("🔧 Sayfayı Aç", IS_SAYFASI)], [dugme("📒 Hata Defteri", "+/onarim")]]);
+}
 
 async function istekEkle(kv, istek) {
   const defter = await deftere(kv);
@@ -213,7 +224,7 @@ export async function onarimKomutu(cmd, parts, o) {
       ...SINIRLAR,
     ],
     [
-      [dugme("🧬 Yeni Özellik İste", "/gelistir")],
+      [dugme("🧬 Yeni Özellik İste", "/gelistir"), dugme("📍 Nerede Kaldık", "/nerede")],
       son && !geri ? [dugme("↩️ Son Değişikliği Geri Al", `/onarim geri ${son.imza}`)] : null,
       [kapali ? dugme("▶️ Aç", "/onarim ac") : dugme("⏸ Kapat", "/onarim kapat"), dugme("🔄 Yenile", "/onarim"), ANA],
     ]

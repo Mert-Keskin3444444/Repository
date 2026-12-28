@@ -1,0 +1,207 @@
+// Botun onarıcısı ve geliştiricisi. bot_onarim.yml 10 dakikada bir çalıştırır: node tools/onarim/onar.mjs
+// Sıra: canlı bot açık mı, geri alma isteği, yeni hatalar, Mert'in istekleri; hiçbiri yoksa kendi kodunda hata arar ya da günün fikrini yazar.
+// Pod açmaz, para harcamaz. Depo ve günlük herkese açıktır: sohbet metni, istek ve hata mesajı yazılmaz.
+import { spawnSync } from "node:child_process";
+import { writeFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { fikirBul, istekYap } from "./gelistir.mjs";
+import { ayniHata, dosyalariOku, hataOnar, kopyada, oynat, testEt } from "./is.mjs";
+import { ortamda, uc, WRANGLER, yapayZeka } from "./ortak.mjs";
+import { hataAra } from "./tara.mjs";
+
+const DEPO = process.env.DEPO || fileURLToPath(new URL("../../", import.meta.url));
+const DAL = "feat/evrim-motoru";
+const GUN = 86400000;
+const GUNLUK_IS = 6; // onarim.js'teki sınırla aynı
+const YARIM_MS = 2 * 3600000; // onarıcı iş ortasında kapandıysa
+const bekle = (ms) => new Promise((r) => setTimeout(r, ortamda("ARA_MS") ? Number(ortamda("ARA_MS")) : ms));
+
+function git(...a) {
+  const s = spawnSync("git", ["-c", "user.name=Mert Engine Bot", "-c", "user.email=41898282+github-actions[bot]@users.noreply.github.com", ...a], { cwd: DEPO, encoding: "utf8", maxBuffer: 1 << 28 }); // taşan çıktı sessizce "olmadı" sayılırdı
+  return { ok: s.status === 0, cikti: (s.stdout || "").trim() };
+}
+const uzak = () => ortamda("DEPO_ADRESI") || `https://x-access-token:${ortamda("GITHUB_TOKEN")}@github.com/${ortamda("GITHUB_REPOSITORY")}.git`;
+
+async function sonuc(imza, durum, ek = {}) {
+  for (let i = 0; i < 3; i++) {
+    const r = await uc("/onarim/sonuc", { imza, durum, ...ek }).catch(() => null);
+    if (r?.ok) return true;
+    await bekle(5000);
+  }
+  return false;
+}
+
+/** Aynı anda süren başka yayın varsa biter: eski kodla yayınlanan sürüm bu yamayı ezmesin. */
+async function yayinlarBitsin() {
+  if (!ortamda("GITHUB_REPOSITORY")) return;
+  for (let i = 0; i < 40; i++) {
+    const r = await fetch(`https://api.github.com/repos/${ortamda("GITHUB_REPOSITORY")}/actions/workflows/deploy-worker.yml/runs?per_page=5`, { headers: { Authorization: `Bearer ${ortamda("GITHUB_TOKEN")}` } }).then((x) => x.json()).catch(() => null);
+    if (r && !(r.workflow_runs || []).some((x) => x.status !== "completed")) return;
+    await bekle(15000);
+  }
+}
+
+function canliyaAl() {
+  const s = spawnSync(process.execPath, ["tools/onarim/yayinla.mjs"], { cwd: DEPO, env: { ...process.env, GITHUB_SHA: git("rev-parse", "HEAD").cikti }, encoding: "utf8", stdio: ["ignore", "inherit", "inherit"], timeout: 900000 });
+  return s.status === 0;
+}
+
+/** Bu arada dala başka iş girdiyse onun üstüne taşınır; çakışırsa vazgeçilir. */
+async function gonder() {
+  for (let i = 0; i < 3; i++) {
+    if (!git("fetch", "-q", uzak(), DAL).ok) return "Depoya ulaşılamadı";
+    if (git("merge-base", "--is-ancestor", "FETCH_HEAD", "HEAD").ok) {
+      if (git("push", "-q", uzak(), `HEAD:refs/heads/${DAL}`).ok) return "";
+    } else if (!git("rebase", "-q", "FETCH_HEAD").ok) {
+      git("rebase", "--abort");
+      return "Aynı yerde az önce başka bir değişiklik yapıldı";
+    } else {
+      const kirmizi = await testEt(DEPO, {});
+      if (kirmizi) return kirmizi;
+    }
+    await bekle(3000);
+  }
+  return "Değişiklik depoya gönderilemedi";
+}
+
+/** Biz yayınlarken dala başka iş girdiyse ve onun yayını bizden önce bittiyse canlıda eski kod kalır: dalın sonu yeniden yayınlanır. */
+async function sonunuYayinla() {
+  await yayinlarBitsin();
+  if (!git("fetch", "-q", uzak(), DAL).ok || git("rev-parse", "FETCH_HEAD").cikti === git("rev-parse", "HEAD").cikti) return;
+  const canli = await uc("/onarim/deneme").then((r) => r.json()).catch(() => null);
+  if (canli?.surum === git("rev-parse", "HEAD").cikti && git("merge", "-q", "--ff-only", "FETCH_HEAD").ok) canliyaAl();
+}
+
+/** Son commit'i dala gönderip canlıya alır. Canlıda tutmazsa kodu da geri alır. Olduysa { commit }, olmadıysa { hata }. */
+async function yayinla() {
+  await yayinlarBitsin();
+  const hata = await gonder();
+  if (hata) {
+    git("reset", "-q", "--hard", "HEAD~1");
+    return { hata };
+  }
+  const commit = git("rev-parse", "HEAD").cikti;
+  if (canliyaAl()) {
+    await sonunuYayinla();
+    return { commit };
+  }
+  git("revert", "--no-edit", "HEAD");
+  await gonder();
+  return { hata: "Canlıda ekranlar bozuldu, önceki sürüme döndüm" };
+}
+
+/** Yalnız kodu çöken bot (HTTP 500) kırıktır; ağ kesintisi, dolan hak ve Cloudflare arızası değildir. Bir kez geri dönülür. */
+async function canliyiKoru() {
+  for (let i = 0; i < 4; i++) {
+    const r = await uc("/saglik").catch(() => null);
+    if (r?.status !== 500) return true;
+    await bekle(20000);
+  }
+  const wrangler = (...a) => spawnSync(WRANGLER[0], [...WRANGLER.slice(1), ...a], { cwd: `${DEPO}video/telegram`, encoding: "utf8" });
+  if (/Otomatik geri d/.test(wrangler("deployments", "status").stdout || "")) {
+    console.log("::error::Canlı bot hata veriyor, geri dönüş daha önce yapıldı.");
+    return false;
+  }
+  const s = wrangler("rollback", "--yes", "--message", "Otomatik geri dönüş: canlı bot hata veriyordu");
+  console.log(s.status === 0 ? "Canlı bot hata veriyordu, önceki sürüme dönüldü." : "::error::Canlı bot hata veriyor, önceki sürüme dönülemedi.");
+  if (s.status === 0) await sonuc(`s${Date.now().toString(36)}`, "geri_alindi", { yeni: { ad: "surum", yer: "Canlı bot hata veriyordu;" } });
+  return false;
+}
+
+async function geriAl(k) {
+  const olmadi = async (not) => void (await sonuc(k.imza, "onarildi_kaldi", { not }));
+  if (!k.commit || !git("cat-file", "-e", k.commit).ok) return olmadi("Değişikliği depoda bulamadım.");
+  if (!git("revert", "--no-edit", k.commit).ok) {
+    git("revert", "--abort");
+    return olmadi("Üstüne başka değişiklik yapıldığı için kendim geri alamadım.");
+  }
+  if (await testEt(DEPO, {})) {
+    git("reset", "-q", "--hard", "HEAD~1");
+    return olmadi("Eski hâli testlerden geçmedi, olduğu gibi bıraktım.");
+  }
+  const y = await yayinla();
+  return y.hata ? olmadi(`${y.hata}.`) : sonuc(k.imza, "geri_alindi");
+}
+
+/** Hata botun kendi yazdığı son değişiklikten önce yok muydu? Öyleyse o değişikliğin kaydı döner: üstüne yama yazılmaz, değişiklik geri alınır. */
+async function kendiBozdugu(defter, kaset) {
+  const k = defter.filter((x) => x.durum === "onarildi" && x.commit).sort((a, b) => b.degisti - a.degisti)[0];
+  const degisen = k ? git("diff", "--name-only", `${k.commit}~1`, k.commit, "--", "video/telegram").cikti.split("\n").filter(Boolean) : [];
+  if (!degisen.length) return null;
+  const simdiki = dosyalariOku(`${DEPO}video/telegram`);
+  const onceki = { ...simdiki, ...Object.fromEntries(degisen.map((yol) => [yol.split("/").pop(), `${git("show", `${k.commit}~1:${yol}`).cikti}\n`])) };
+  const var_ = async (dosyalar) => { const s = await kopyada(dosyalar, (klasor) => oynat(klasor, kaset)); return Boolean(s.cokme) || s.hatalar.some((h) => ayniHata(h, kaset.hata)); };
+  return (await var_(simdiki)) && !(await var_(onceki)) ? k : null;
+}
+
+/** GitHub, 60 gün değişmeyen depoda zamanlanmış işleri kapatır: 40 gündür değişiklik yoksa tarih yazılır. */
+async function depoyuUyanikTut() {
+  if (Date.now() / 1000 - Number(git("log", "-1", "--format=%ct").cikti) < 40 * 86400) return;
+  writeFileSync(`${DEPO}tools/onarim/nabiz.txt`, `${new Date().toISOString()}\n`);
+  git("add", "tools/onarim/nabiz.txt");
+  git("commit", "-q", "-m", "Onarıcının nabzı");
+  console.log((await gonder()) || "Depo 40 gündür değişmemişti, nabız yazıldı.");
+}
+
+const BASLIKLAR = { hata: (k) => `Bot kendi hatasını onardı: ${k.islev || "ekran"}, ${k.ad}`, istek: () => "Bota istenen özellik eklendi", fikir: () => "Bot bir ekranını iyileştirdi" };
+/** Bir işi baştan sona bitirir. is: { imza, ad, istek?, kaset?, yeni? } */
+async function isle(k, tur, calis) {
+  await sonuc(k.imza, "deneniyor", k.yeni ? { yeni: k.yeni } : {});
+  const testler = (yeni) => testEt(DEPO, yeni);
+  const s = await calis({ dosyalar: dosyalariOku(`${DEPO}video/telegram`), sor: yapayZeka, testler });
+  console.log(`${tur}: ${s.durum}, ${s.denemeler.length + (s.durum === "onarildi")} deneme`);
+  if (s.durum === "ertele") return sonuc(k.imza, k.yeni ? "birakildi" : "yeni", { not: "Yapay zekâ yanıt vermedi, yeniden deneyeceğim." });
+  if (s.durum !== "onarildi") return sonuc(k.imza, "birakildi", { not: s.not });
+  for (const [ad, kod] of Object.entries(s.yeni)) writeFileSync(`${DEPO}video/telegram/${ad}`, kod);
+  git("add", "video/telegram");
+  if (!git("commit", "-q", "-m", `${BASLIKLAR[tur](k)}\n\nTestlerden ve denemelerden geçti. Telegram'da /onarim ekranından geri alınır.`).ok) return sonuc(k.imza, "birakildi", { not: "Değişiklik kaydedilemedi." });
+  const y = await yayinla();
+  if (y.hata) return sonuc(k.imza, "birakildi", { not: `${y.hata}.` });
+  return sonuc(k.imza, "onarildi", { not: s.not, commit: y.commit });
+}
+
+const durum = await uc("/onarim/durum").then((r) => (r.ok ? r.json() : null)).catch(() => null);
+if (!(await canliyiKoru())) process.exit(0);
+if (!durum) {
+  console.log("Defter okunamadı; bot henüz onarım uçlarını taşımıyor ya da ağ kesik.");
+  process.exit(0);
+}
+await depoyuUyanikTut();
+const { defter, kapali, geri, uretiyor } = durum;
+const simdi = Date.now();
+const bugunku = defter.filter((k) => k.degisti > simdi - GUN && ["onarildi", "birakildi", "geri_alindi"].includes(k.durum)).length;
+const sirada = (k) => k.durum === "yeni" || (k.durum === "deneniyor" && simdi - k.degisti > YARIM_MS);
+const takildi = defter.filter((k) => sirada(k) && k.tur >= 3);
+for (const k of takildi) await sonuc(k.imza, "birakildi", { not: "Üç kez başladım, bitiremedim." });
+const is = defter.filter((k) => sirada(k) && !takildi.includes(k));
+const [hata, istek] = [is.find((k) => !["istek", "surum"].includes(k.ad)), is.find((k) => k.ad === "istek")];
+
+if (uretiyor) console.log("Video üretiliyor, bot şimdi değiştirilmez.");
+else if (geri) {
+  const k = defter.find((x) => x.imza === geri);
+  await (k ? geriAl(k) : sonuc(`s${simdi.toString(36)}`, "onarildi_kaldi", { yeni: { ad: "surum", yer: "Geri alınacak değişiklik defterden düşmüş" }, not: "Defterde yalnız son 20 iş durur." }));
+}
+else if (kapali) console.log("Kendini onarma kapalı.");
+else if (bugunku >= GUNLUK_IS) console.log("Günlük iş sınırı doldu.");
+else if (hata) {
+  const r = await uc(`/onarim/kaset?imza=${hata.imza}`).catch(() => null);
+  if (r?.status === 404) await sonuc(hata.imza, "birakildi", { not: "Hatanın ayrıntısı saklanamamış, yeniden kuramadım." });
+  else if (r?.ok) {
+    const kaset = await r.json();
+    const suclu = await kendiBozdugu(defter, kaset);
+    if (suclu && (await geriAl(suclu))) await sonuc(hata.imza, "onarildi", { not: "Buna kendi yaptığım değişiklik yol açmıştı, onu geri aldım." });
+    else await isle(hata, "hata", (x) => hataOnar({ ...x, kaset }));
+  }
+} else if (istek) await isle(istek, "istek", (x) => istekYap({ ...x, istek: istek.istek }));
+else {
+  // Boş vakit: hata arama yapay zekâ harcamaz, her turda başka yerlere bakar. Fikir günde iki kez: senaryo yazımının hakkı yenmesin.
+  const bulunan = await hataAra(dosyalariOku(`${DEPO}video/telegram`), Math.floor(simdi / 600000), defter.map((k) => k.imza));
+  console.log(bulunan ? "Kendi kodumda bir hata buldum." : "Kendi kodumda yeni hata bulunmadı.");
+  const fikirAdi = `f${Math.floor(simdi / (GUN / 2))}`;
+  if (bulunan) await isle({ imza: bulunan.imza, ad: bulunan.kaset.hata.ad, islev: bulunan.kaset.hata.islev, yeni: { ad: bulunan.kaset.hata.ad, yer: bulunan.yer } }, "hata", (x) => hataOnar({ ...x, kaset: bulunan.kaset }));
+  else if (!defter.some((k) => k.imza === fikirAdi)) {
+    const gecmis = defter.filter((k) => k.ad === "istek").map((k) => k.yer);
+    const fikir = await fikirBul({ dosyalar: dosyalariOku(`${DEPO}video/telegram`), sor: yapayZeka, gecmis });
+    if (fikir) await isle({ imza: fikirAdi, ad: "istek", yeni: { ad: "istek", yer: fikir } }, "fikir", (x) => istekYap({ ...x, istek: fikir }));
+  }
+}
