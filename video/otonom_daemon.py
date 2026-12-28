@@ -480,7 +480,7 @@ def process_job(job: dict, yt_mode: str, dil: str = "") -> None:
                            altyazi=str(job.get("altyazi") or "oto"), kapak=metin["kapak"], dizi=job.get("dizi") or dizi,
                            ara_cekimler=job.get("ara_cekimler"), kurgu=str(job.get("kurgu") or ""), konusanlar=job.get("konusanlar"), imza=job.get("imza"),
                            anlatici_cins=str(job.get("anlatici_cins") or ""), anlatici_kayit=kendi_ses, foto=foto, muzik=str(job.get("muzik") or ""),
-                           kurgu_kalsin=otonom_dil.istenir(dil, job))
+                           kurgu_kalsin=otonom_dil.istenir(dil, job), abone=job.get("abone") is True)
         kurgu = sonuc.get("kurgu")
         sonuc["notlar"] += [x for x in (ses_uyarisi, foto_uyarisi) if x]
         if video_id := _yayinla_ve_bitir(job, metin, yt_mode, sonuc["yol"], is_vertical, sonuc["ses_ok"], t0, sonuc["notlar"], asama):
@@ -505,12 +505,16 @@ def ses_ornegi(istek: dict) -> None:
 def kapagi_gonder(mp4_path: str, video_id: str, baslik: str, dikey: bool) -> None:
     """Kapağı bota yollar: Mert Telegram'da görür. YouTube, Short'un kapağını video işlenmeden önce kabul etmeyebilir; bunu
     pod açık bekleyerek değil, bot sonradan yapar."""
-    try:
-        with open(f"{mp4_path}.kapak.jpg", "rb") as f:
-            jpg = base64.b64encode(f.read()).decode()
-    except OSError:
-        return
-    bildir({"kapak": {"videoId": video_id, "baslik": baslik, "short": dikey, "jpg": jpg}}, deneme=2)
+    def oku(ek: str) -> str:
+        try:
+            with open(f"{mp4_path}.{ek}.jpg", "rb") as f:
+                return base64.b64encode(f.read()).decode()
+        except OSError:
+            return ""
+
+    jpg, pano, oteki = oku("kapak"), oku("kapaklar"), [x for x in (oku("kapak2"), oku("kapak3")) if x]
+    if jpg:     # pano: numaralı kapaklar tek resimde; Mert birini seçerse bot onu takar
+        bildir({"kapak": {"videoId": video_id, "baslik": baslik, "short": dikey, "jpg": jpg, **({"pano": pano, "oteki": oteki} if pano and oteki else {})}}, deneme=2)
 
 
 def _yayin_modu(bastaki: str) -> str:

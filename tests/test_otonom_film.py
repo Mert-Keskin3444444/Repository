@@ -150,3 +150,40 @@ def test_kisa_dikey_film_short_kalir_ve_hazir_film_bolumleriyle_yuklenir(monkeyp
     hazir = tmp_path / "film_1_720p60.mp4"
     _, yayin = _daemon(monkeypatch, tmp_path, [20, 20, 20], {"hazir_video": str(hazir)})
     assert yayin[0][1] is True and yayin[0][0]["aciklama"].count("Bölümler") == 1
+
+
+def test_tanitim_filmi_yalniz_acilis_cumlelerini_alir(cikti):
+    # İlk cümle 3,4 saniyede biter; ondan önce biten iki sözlük giriş tek başına alınmaz.
+    srt = "1\n00:00:00,000 --> 00:00:01,200\nDur!\n\n2\n00:00:01,200 --> 00:00:03,400\nHalat kopuyor.\n\n3\n00:00:03,400 --> 00:00:05,900\nKaptan koştu.\n\n"
+    for ad, renk, hz in (("a", "red", 400), ("b", "green", 800)):
+        Path(str(bolum(cikti, ad, renk, hz, sn=6)) + ".srt").write_text(srt, encoding="utf-8")
+    bolum(cikti, "c", "blue", 1600, sn=2)                    # açılıştan kısa video bütünüyle girer
+    notlar = []
+    k = f.bolumleri_bul([{"id": x, "baslik": x, "acilis": True} for x in "abc"], notlar)
+    assert [round(x["sure"], 2) for x in k] == [3.4, 3.4, 2.0] and not notlar
+    yol = f.film_yap("film_t1", k, True, calistir, notlar)
+    assert yol and f.olc(yol)["kare"] == round(8.8 * 60) and not Path(yol + ".srt").exists(), notlar
+    for an, renk, hz in ((3.1, "red", 400), (3.6, "green", 800), (6.5, "green", 800), (7.2, "blue", 1600)):
+        assert yakin(piksel(yol, an, 180, 320), RENK[renk]), an
+        assert abs(frekans(yol, an) - hz) < 15, an
+
+
+def test_acilis_cumlesi_bulunamazsa_ilk_sahne_alinir(cikti):
+    yol = str(bolum(cikti, "a", "red", 400, sn=6))
+    assert f.kesmeler(yol) == [] and f.acilis_sonu(yol) == f.ACILIS_YEDEK_SN
+    for metin in ("bozuk", "1\n00:00:00,000 --> 00:00:12,000\nBitmeyen uzun cümle.\n\n", "1\n00:00:00,000 --> 00:00:04,000\nyarım kalan söz\n\n"):
+        Path(yol + ".srt").write_text(metin, encoding="utf-8")
+        assert f.acilis_sonu(yol) == f.ACILIS_YEDEK_SN
+
+
+def test_acilis_sahne_gecisinde_kesilir(cikti):
+    # Sahne 4. saniyede değişiyor, altyazının satırı ondan 0,3 sn sonra bitiyor: sonraki sahneden kare görünmez.
+    for ad, renk in (("x", "red"), ("y", "blue")):
+        bolum(cikti, ad, renk, 400, sn=4)
+    yol = f.film_yap("film_s", f.bolumleri_bul([{"id": x, "baslik": x} for x in "xy"], []), True, calistir, [])
+    Path(yol + ".srt").unlink(missing_ok=True)
+    assert abs(f.acilis_sonu(yol) - 4) < 0.02           # altyazısı olmayan eski video
+    Path(yol + ".srt").write_text("1\n00:00:00,000 --> 00:00:04,300\nHalat koptu.\n\n", encoding="utf-8")
+    assert abs(f.acilis_sonu(yol) - 4) < 0.02
+    Path(yol + ".srt").write_text("1\n00:00:00,000 --> 00:00:06,000\nHalat koptu.\n\n", encoding="utf-8")
+    assert f.acilis_sonu(yol) == 6                      # geçiş cümlenin ortasında: söz yarıda kalmaz

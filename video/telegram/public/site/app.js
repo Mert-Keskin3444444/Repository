@@ -858,13 +858,14 @@ const ARACLAR = [
     ["/gunler", "Özel günler", "Yaklaşan bayram ve günlere uygun film fikirleri."],
     ["/sesim", "Ses klonlama", "Videoları kendi sesin ya da izin veren bir yakının anlatsın."],
     ["/telaffuz", "Okunuş defteri", "Yanlış okunan ad bir kez yazılır, hep doğru okunur."],
-    ["/imza", "Kanal imzası", "Videonun köşesinde duran yazı."],
+    ["/imza", "Kanal imzası", "Videonun köşesinde duran yazı ve sondaki Abone Ol etiketi."],
   ]],
   ["Yayın", [
     ["/takvim", "Yayın takvimi", "Hangi video, hangi gün ve saatte açılacak."],
     ["/sosyal", "Sosyal medya", "TikTok, Instagram ve öteki YouTube hesaplarının saati, günü ve dili."],
     ["/ceviri", "Dünyaya aç", "Başlık, açıklama ve altyazı başka dillerde."],
     ["/listeler", "Oynatma listeleri", "Dizilerin ve tarzların kendi listesine dizilir."],
+    ["/acilis", "Başka açılış", "İlk sahnede bırakılan videonun hikâyesi başka açılışla denenir, tutan kalır."],
     ["/basliklar", "Yeni başlık", "Az izlenen videoya üç yeni başlık, seçtiğin YouTube'a yazılır."],
   ]],
   ["Kanal", [
