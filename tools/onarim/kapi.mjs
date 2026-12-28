@@ -152,7 +152,7 @@ export function kapidanGecir(dosyalar, bloklar, tur = "hata") {
     const korunan = [...once.keys(), ...sonra.keys()].find((x) => korunanBildirim(x) && once.get(x)?.trim() !== sonra.get(x)?.trim());
     if (korunan) return { hata: `Korunan yere dokunuyor: ${korunan === "default" ? "botun giriş kapısı" : korunan}` };
     const oynayan = eksilt(donuklar(dosyalar[ad]), donuklar(kod))[0];
-    if (oynayan) return { hata: `Korunan yere dokunuyor: ${oynayan.match(DONUK)[0]} çağıran kod olduğu gibi kalmalı` };
+    if (oynayan) return { hata: `Korunan yere dokunuyor: ${oynayan.match(DONUK)?.[0] || oynayan.match(TEHLIKELI_DAL)[0]} geçen kod olduğu gibi kalmalı` };
   }
   // Mesaj gönderen satır bot anahtarının adını taşır; anahtara başka biçimde dokunulamaz.
   const mesajsiz = (d) => d.map((s) => s.replace(/tgCall\(\s*(?:o\.)?env\.TELEGRAM_BOT_TOKEN\s*,\s*"(?:sendMessage|editMessageText|answerCallbackQuery)"|tgRender\(\s*(?:o\.)?env\.TELEGRAM_BOT_TOKEN\b/g, ""));

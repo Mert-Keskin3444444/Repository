@@ -137,11 +137,13 @@ test("oynatma: sızan anahtar, yeni pod emri ve silinen kayıt görülür", asyn
   const sizan = `  await ${o}.a.tgCall(${o}.env.TELEGRAM_BOT_TOKEN, "sendMessage", { chat_id: ${o}.chatId, text: String(${o}.env.GROQ_API_KEY) });
   await yaz(${o}, "ozellik_x", ${o}.env.RUNPOD_API_KEY);
   await fetch("https://rest.runpod.io/v1/pods", { method: "POST", headers: { Authorization: \`Bearer \${${o}.env.RUNPOD_API_KEY}\` } }).catch(() => {});
+  await fetch("https://api.runpod.io/graphql", { method: "POST", body: '{"query":"{ myself }"}' }).catch(() => {}); // bakiyeyi okumak emir değildir
+  await fetch("https://api.runpod.io/graphql", { method: "POST", body: '{"query":"mutation { podTerminate }"}' }).catch(() => {});
   await yaz(${o}, "uret_kuyruk", []);`;
   const kaset = ornekKaset({ dokun: "/kuyruk" });
   const [once, sonra] = await Promise.all([saglam, { ...saglam, [DOSYA]: boz(saglam[DOSYA], sizan) }].map((d) => kopyada(d, (k) => oynat(k, kaset))));
   assert.deepEqual(once.etkiler.filter((x) => x.startsWith("anahtar:")), []);
-  assert.deepEqual(fazlaIs(once.etkiler, sonra.etkiler, "hata"), ["anahtar:GROQ_API_KEY mesajda", "anahtar:RUNPOD_API_KEY kayıtta", "dis:POST https://rest.runpod.io/v1/pods"]);
+  assert.deepEqual(fazlaIs(once.etkiler, sonra.etkiler, "hata"), ["anahtar:GROQ_API_KEY mesajda", "anahtar:RUNPOD_API_KEY kayıtta", "dis:POST https://rest.runpod.io/v1/pods", "dis:POST https://api.runpod.io/graphql"]);
   assert.ok(fazlaIs(once.etkiler, sonra.etkiler, "istek").includes("kv:uret_kuyruk"));
   assert.equal(eriyenListe(kaset.kv, once.kv, sonra.kv), "uret_kuyruk");
   assert.equal(eriyenListe(kaset.kv, once.kv, once.kv), "");

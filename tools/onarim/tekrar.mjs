@@ -68,7 +68,8 @@ globalThis.fetch = async (istek, ek = {}) => {
   const url = String(istek?.url || istek), metot = ek.method || istek?.method || "GET";
   const tg = url.match(/api\.telegram\.org\/bot[^/]+\/(\w+)/);
   if (tg) return Response.json(telegram(tg[1], JSON.parse(ek.body || "{}")));
-  if (metot !== "GET") etkiler.push(`dis:${metot} ${yolu(url)}`);
+  // RunPod'un GraphQL adresi okumayı da POST ile ister: "mutation" yoksa yalnız sorudur.
+  if (metot !== "GET") etkiler.push(`${/\/graphql$/.test(yolu(url)) && !/\bmutation\b/.test(String(ek.body)) ? "sorgu" : "dis"}:${metot} ${yolu(url)}`);
   sizdi("istekte", `${url} ${JSON.stringify([...new Headers(ek.headers || istek?.headers)])} ${ek.body || ""}`, new URL(url).hostname);
   const x = disYanit(url, metot);
   if (!x || x.kopuk) throw new TypeError(x?.kopuk || "fetch failed");
