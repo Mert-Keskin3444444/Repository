@@ -128,10 +128,13 @@ def test_kontrol_hatasi_donguyu_dusurmez(monkeypatch):
 
     async def _k():
         t = asyncio.create_task(b.dongu(aralik=0.01))
-        await asyncio.sleep(0.05)
+        for _ in range(500):                   # sabit 0,05 sn yavaş denetim makinesinde yetmedi: ikinci tur görülene dek
+            if len(loglar) > 1:
+                break
+            await asyncio.sleep(0.01)
         t.cancel()
     asyncio.run(_k())
-    assert any("kontrol hatası" in m for m in loglar)
+    assert sum("kontrol hatası" in m for m in loglar) > 1       # ilk hatadan sonra döngü sürdü
 
 
 def test_durdurma_event_loopu_bloklamaz(monkeypatch):
@@ -151,11 +154,15 @@ def test_durdurma_event_loopu_bloklamaz(monkeypatch):
         for _ in range(20):                    # durdurma sürerken loop dönmeye devam etmeli
             await asyncio.sleep(0.01)
             tikler.append(time.monotonic())
-        await asyncio.sleep(0.6)
+        for _ in range(500):                   # yavaş denetim makinesinde sabit 0,6 sn yetmeyebilir
+            if b.durduruldu:
+                break
+            await asyncio.sleep(0.01)
         t.cancel()
     asyncio.run(_k())
     assert durdurmalar == [1] and b.durduruldu
-    assert tikler[-1] - tikler[0] < 0.45, tikler[-1] - tikler[0]   # bloklasaydı >= 0.5 sn
+    ara = max(y - x for x, y in zip(tikler, tikler[1:]))
+    assert ara < 0.45, ara   # bloklasaydı bir ara >= 0,5 sn olurdu
 
 
 def test_sunucu_baglantisi():
