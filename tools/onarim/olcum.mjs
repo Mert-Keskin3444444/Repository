@@ -57,7 +57,11 @@ export async function bozukBot([, dosya, saglam, bozuk, kaset], dosyalar) {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const yazilan = (process.argv[2] || process.env.SECIM || "").split(",").filter(Boolean), kucuk = yazilan.includes("kucuk");
   const secilen = yazilan.filter((x) => x !== "kucuk");
-  const sor = (m, x) => yapayZeka(m, { ...x, ...(kucuk && { olcum: true }) });
+  const sor = async (m, x) => {
+    const y = await yapayZeka(m, { ...x, ...(kucuk && { olcum: true }) });
+    if (y.metin?.length < 400) console.log(`  → ${y.metin.trim().replace(/\n+/g, " / ")}`); // işin türü ve yargıcın sözü
+    return y;
+  };
   const saglam = dosyalariOku(`${DEPO}video/telegram`);
   const sonuc = [];
   const testler = (yeni) => testEt(DEPO, yeni);

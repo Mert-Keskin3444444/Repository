@@ -23,6 +23,7 @@ const KOTU = `export default {
     if (ne === "uzun") b.dugme("x", "x".repeat(70));
     if (ne === "buyuk") await b.sakla("x".repeat(30000));
     if (ne === "cok") for (let i = 0; i < 12; i++) await b.bildir(["mesaj " + i]);
+    if (ne === "gun") return b.goster([[b.simdi.gun, b.simdi.dun, b.gunu(Date.parse("2026-12-27T20:59:00Z")), b.gunu(Date.parse("2026-12-27T21:00:00Z"))].join(" ")]);
     if (ne === "el") return b.goster([Object.keys(b).sort().join(" ")]);
     await b.goster(["Tamam"]);
   },
@@ -124,7 +125,7 @@ test("özelliğin eli kısadır: iş yaptıran düğme, uzun düğme, büyük ka
   await dokun("/kotu cok");
   assert.equal(tg.filter((m) => /mesaj \d/.test(m.text)).length, 8);
   // Yeni bir yetenek eklenirken burası bilerek değiştirilir: anahtar, env ve başka kayıt özelliğe verilmez.
-  assert.match(await dokun("/kotu el"), /ara bildir dugme e ekranDugmesi goster izle izlenme kanal kisa kuyruk oku para plan sakla say simdi sor tarih uretim vakit videolar yazdir/);
+  assert.match(await dokun("/kotu el"), /ara bildir dugme e ekranDugmesi goster gunu izle izlenme kanal kisa kuyruk oku para plan sakla say simdi sor tarih uretim vakit videolar yazdir/);
   assert.deepEqual([...store.keys()].filter((k) => !/^(ozellik_|hata_|onarim_)/.test(k)).filter((k) => /kuyruk|gecmis|plan|ayar/.test(k)), []);
 });
 
@@ -149,4 +150,17 @@ test("yazıdaki vakit okunur", () => {
   assert.deepEqual(oku("05.01 saat 10:00 rapor"), ["2027-01-05T10:00", "rapor"]);
   assert.deepEqual(oku("3 video 18.00 yayınla"), ["2026-12-28T18:00", "3 video yayınla"]);
   for (const m of ["videoya bak", "25:10 x", "3 video yap"]) assert.equal(oku(m), null, m);
+});
+
+test("alt ekranda kapatma değil özelliğin ana ekranına dönüş düğmesi durur, iki kez konmaz", async () => {
+  await dokun("/hatirlatici");
+  assert.ok(tuslar().includes("/ozellikler kapat hatirlatici"));
+  await dokun("/hatirlatici sil 1");
+  assert.ok(tuslar().includes("/hatirlatici") && !tuslar().includes("/ozellikler kapat hatirlatici"));
+  await yaz("18:30 videoya bak", "🧩 ⏰ Hatırlatıcı: Saat kaçta, neyi hatırlatayım?"); // yanıtında kendi "Hepsi" düğmesi var
+  assert.equal(tuslar().filter((k) => k === "/hatirlatici").length, 1);
+});
+
+test("özellik günleri İstanbul saatiyle karşılaştırır", async () => {
+  assert.match(await dokun("/kotu gun"), /2026-12-28 2026-12-27 2026-12-27 2026-12-28/);
 });
