@@ -845,6 +845,14 @@ def test_ana_gorselde_karsi_cins_sorulur(tarif, oteki):
     assert not s or d.onarim_metni(tarif, s[0]) == "" and 1 - 0.68 < d.ESIK["cins"] < 1 - 0.04
 
 
+@pytest.mark.parametrize("olay, ikinci, var", [
+    ("She climbs the ladder. Full-body shot.", "", True), ("She looks up. Close-up of her face, 85mm lens.", "", True), ("She runs through a crowd of people. Wide full-body shot.", "", False),
+    ("She waves at the inspector. Full-body shot.", "the inspector, a thin man in a brown suit.", False), ("Extreme close-up of the brass key in her palm, 100mm macro lens.", "", False)])
+def test_tek_kisilik_sahnede_karsi_cins_sorulur(olay, ikinci, var):
+    turler = [t for t, *_ in d.sahne_sorulari(f"A village doctor in her forties, slim. {DUNYA}.", olay, ikinci)]
+    assert turler.count("cins") == int(var)
+
+
 @pytest.mark.parametrize("olay, kalan", [
     ("He stands on the deck, chest heaving as he lifts the anchor.", "He stands on the deck as he lifts the anchor."),
     ("The turtle swims upward, eyes widening as it senses the shark.", "The turtle swims upward."),
