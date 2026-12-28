@@ -165,6 +165,29 @@ test("YouTube Telegram'dan yeniden bağlanır: adres yapıştırılır, yeni otu
   assert.ok(b.kayit.jeton.length && b.kayit.jeton.every((f) => f.refresh_token === "cloudflareden"));
 });
 
+test("dönüş adresi iPhone'un kopyaladığı gibi, http:// olmadan ve yanında sözle de tanınır; açık duran izin yeniden bağla denince geçerli kalır", async () => {
+  for (const sar of [(x) => x, (x) => `http://${x}`, (x) => `bu geldi ${x} oldu mu`, (x) => `${x}\n`]) {
+    const b = kur({ google: (f) => (f.grant_type === "authorization_code" ? { access_token: "yeni_tok", refresh_token: "yeni_gizli", scope: "https://www.googleapis.com/auth/youtube.force-ssl" } : { error: "invalid_grant" }) });
+    await b.dokun("/youtube_bagla");
+    const link = () => new URL(tuslar(b.son()).find((d) => d.url).url);
+    const durum = link().searchParams.get("state");
+    await b.yaz("/youtube_bagla durum");
+    assert.match(b.son().text, /HENÜZ BAĞLANMADI[\s\S]*tek adım kaldı[\s\S]*127\.0\.0\.1/);
+    await b.dokun("/youtube_bagla");
+    assert.equal(link().searchParams.get("state"), durum);
+    // Safari'nin kopyaladığı hâl: başında http:// yok, içindeki adresler çözülmüş.
+    await b.yaz(sar(`127.0.0.1:8765/?state=${durum}&iss=https://accounts.google.com&code=4/0Abc-d_e&scope=https://www.googleapis.com/auth/youtube.force-ssl%20https://www.googleapis.com/auth/youtube.readonly`));
+    assert.match(b.son().text, /YOUTUBE BAĞLANDI/);
+    assert.equal(b.kayit.jeton.find((f) => f.grant_type === "authorization_code").code, "4/0Abc-d_e");
+  }
+  const eksik = kur({ google: () => ({ error: "invalid_grant" }) });
+  await eksik.yaz("127.0.0.1:8765");
+  assert.match(eksik.son().text, /ADRES EKSİK/);
+  const bagli = kur({ google: () => ({ access_token: "tok" }) });
+  await bagli.yaz("/youtube_bagla durum");
+  assert.match(bagli.son().text, /YOUTUBE BAĞLI[\s\S]*Pıt/);
+});
+
 test("Google dönüş adresini kabul etmezse sıradaki denenir, hiçbiri olmazsa ne ekleneceği söylenir", async () => {
   const hata = "https://accounts.google.com/signin/oauth/error?authError=x";
   const web = kur({ giris: (geri) => (geri.includes("127.0.0.1") ? hata : "https://accounts.google.com/v3/signin/identifier") });
