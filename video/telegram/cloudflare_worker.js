@@ -4608,9 +4608,10 @@ const guncellemeOku = (update) => {
     chatId: msg?.chat?.id,
     // "+" ile başlayan düğme ekranı yeni mesaj olarak açar: altındaki bildirim silinmez.
     messageId: cb && !String(cb.data || "").startsWith("+") ? msg?.message_id : null,
-    photos: msg?.photo,
-    voice: msg?.voice || msg?.audio || null,
-    docImg: msg?.document && String(msg.document.mime_type || "").startsWith("image/") ? msg.document : null,
+    // Fotoğraflı ya da sesli mesajın altındaki düğmeye basınca düğme çalışır, dosya yeniden işlenmez.
+    photos: cb ? null : msg?.photo,
+    voice: (!cb && (msg?.voice || msg?.audio)) || null,
+    docImg: !cb && msg?.document && String(msg.document.mime_type || "").startsWith("image/") ? msg.document : null,
     video: cb ? null : videosu(msg),
     caption: String(msg?.caption || "").trim(),
     text: String(cb?.data?.replace(/^\+/, "") || msg?.text || yedekDosyasi(msg)).trim(),
@@ -4646,7 +4647,7 @@ async function guncellemeIsle(hamEnv, update) {
       await videoMesaji(panelOrtami(env, chatId), msg);
     } else if ((Array.isArray(photos) && photos.length > 0) || docImg) {
       const bestId = docImg ? docImg.file_id : photos[photos.length - 1].file_id;
-      const foto = await fotoSakla(panelOrtami(env, chatId), msg);
+      const foto = await fotoSakla(panelOrtami(env, chatId), msg, KONU_ISTEMI);
       if (foto.film) {
         const komut = foto.id ? `/foto yap ${foto.id}` : "/foto dosya";
         if (!(await yazaraVer(env, komut, { message: { text: komut, from: msg.from, chat: msg.chat } }))) await runCommand(komut, env, chatId, null);

@@ -29,7 +29,7 @@ function kur({ gorsel = KEDI, fikirler = [{ fikir: FIKIR, tarz: "duygu", puan: 9
   };
   if (yazarVar) env.YAZAR = nesneTaklit(SenaryoYazari, env);
   env.ORTAK = nesneTaklit(OrtakDeger, env);
-  const b = { store, tg, bakilan, sorulan, inen, env, gorsel, paket: PAKET };
+  const b = { store, tg, bakilan, sorulan, inen, env, gorsel, fikirler, paket: PAKET };
   globalThis.fetch = async (url, init = {}) => {
     url = String(url);
     if (url.includes("/file/bot")) { inen.push(url.split("/").pop()); return new Response("\xff\xd8\xffresim"); }
@@ -56,7 +56,7 @@ function kur({ gorsel = KEDI, fikirler = [{ fikir: FIKIR, tarz: "duygu", puan: 9
   return Object.assign(b, {
     foto: (caption, ek) => yolla({ update_id: Math.random(), message: { message_id: 8, caption, photo: [{ file_id: "kucuk90", width: 90, height: 67 }, { file_id: "orta320", width: 320, height: 240 }, { file_id: "buyuk1280", width: 1280, height: 960 }], ...kimden, ...ek } }),
     yaz: (text, ek) => yolla({ update_id: Math.random(), message: { message_id: 8, text, ...kimden, ...ek } }),
-    dokun: (data) => yolla({ callback_query: { id: "1", data, from: { id: 42 }, message: { message_id: 7, chat: { id: 42 } } } }),
+    dokun: (data, mesaj) => yolla({ callback_query: { id: "1", data, from: { id: 42 }, message: { message_id: 7, chat: { id: 42 }, ...mesaj } } }),
     son: () => tg.filter((m) => m.text).at(-1),
     tuslar: () => tg.filter((m) => m.text).at(-1).reply_markup?.inline_keyboard?.flat() || [],
     json: (k) => JSON.parse(store.get(k) || "null"),
@@ -97,7 +97,9 @@ test("altına olay yazılırsa hikâye onunkidir, bot konu aramaz", async () => 
 });
 
 test("istek yazılmamış fotoğraf yorumlanır, filmi tek düğmeyle istenir", async () => {
-  for (const [yazi, film] of [["", false], ["Bu videodaki yazı bozuk çıkmış, düzelt ve yeniden yap", false], ["şu videoyu düzgün yap", false], ["yap bakalım bunun filmini", true], ["Pamuk başrolde oynasın", true], ["bunu kısa filme çevir", true], ["Bu videoda ne var?", false], ["bu filmi nasıl çekmişler", false], ["Bunu filmin kahramanı yap", true], ["bundan kısa bir animasyon video üret", true]]) {
+  for (const [yazi, film] of [["", false], ["Bu videodaki yazı bozuk çıkmış, düzelt ve yeniden yap", false], ["şu videoyu düzgün yap", false], ["yap bakalım bunun filmini", true], ["Pamuk başrolde oynasın", true], ["bunu kısa filme çevir", true], ["Bu videoda ne var?", false], ["bu filmi nasıl çekmişler", false], ["Bunu filmin kahramanı yap", true], ["bundan kısa bir animasyon video üret", true],
+    ["bunun filmini yapar mısın", true], ["Bunu bir videoya çevirsene", true], ["kısa bir masal hazırlayabilir misin", true], ["BUNUN FİLMİNİ İSTİYORUM", true], ["Bunun filmini yapıver", true],
+    ...["video üretilirken bu hata çıktı", "video yaparken bu hata geldi", "film hazırlanırken bu ekran çıktı", "video oluşturulamadı diyor", "Video hazırlanıyor yazıyor ama gelmiyor", "video yapamıyorum bu hata", "video üretimi bitti mi", "Botum film yapıyor ama kare böyle", "dünkü film çekiminde çıktı bu", "yeni video yap dedim bu hatayı verdi", "kahramanı yapamıyorum"].map((x) => [x, false])]) {
     const b = kur();
     await b.foto(yazi);
     assert.equal((await b.kuyruk()).length, film ? 1 : 0, yazi);
@@ -157,6 +159,30 @@ test("kayıtlı kahramanla yeni film, ad değiştirme ve silme", async () => {
   assert.ok((await b.kuyruk()).every((k) => k.foto.dosya === "buyuk1280"), "kuyruktaki filmler fotoğrafını taşır");
   await b.dokun(`/foto ac ${id}`);
   assert.match(b.son().text, /artık kayıtlı değil/);
+});
+
+test("konu istemine gelen fotoğraf da film olur; fotoğraflı mesajın düğmesi fotoğrafı yeniden işlemez", async () => {
+  for (const [ekran, yazi] of [["/uret_konu", ""], ["/uret_konu", "karda kayıp yavrusunu arasın ve fenerin tepesinde bulsun"], ["/foto konu k1", ""]]) {
+    const b = kur({ kv: { kahramanlar: [{ id: "k1", ad: "Boncuk", tanim: "kedi", tur: "hayvan", karakter: TARIF, dosya: "d", kucuk: "k", ts: 1 }] } });
+    await b.dokun(ekran);
+    await b.foto(yazi, { reply_to_message: { text: b.son().text } });
+    const [is] = await b.kuyruk();
+    assert.equal(is.foto.dosya, "buyuk1280", ekran + yazi);
+    assert.equal(is.istek?.includes("fenerin tepesinde") || false, Boolean(yazi));
+  }
+  const b = kur();
+  await b.dokun("/panel", { photo: [{ file_id: "eski", width: 900, height: 900 }], caption: "bunun filmini yap" });
+  assert.match(b.son().text, /MERT ENGINE/);
+  assert.deepEqual([b.inen, await b.kuyruk()], [[], []]);
+});
+
+test("hikâye bulunamayınca Tekrar Dene istenen tarzı korur", async () => {
+  const b = kur({ fikirler: [] });
+  await b.foto("bunun çizgi filmini yap");
+  assert.match(b.son().text, /hikâye bulamadım/);
+  b.fikirler.push({ fikir: FIKIR, tarz: "duygu", puan: 9 });
+  await b.dokun(b.tuslar().find((t) => /Tekrar/.test(t.text)).callback_data);
+  assert.equal((await b.kuyruk())[0].tarz, "pixar");
 });
 
 test("fotoğraf istemine gelen fotoğraf film olur, yazı olmaz; belge de kabul edilir", async () => {

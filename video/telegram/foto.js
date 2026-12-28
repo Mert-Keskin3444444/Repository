@@ -28,19 +28,22 @@ async function listeyiDegis(o, degistir) {
 }
 
 // ───────── Mesaj ─────────
-// Ekran görüntüsünün altına yazılan "bu videoda yazı bozuk, düzelt" film isteği değildir: film sözü yalın ya da iyelik ekli olmalı, fiil hemen ardında.
+// Ekran görüntüsünün altına yazılan "bu videoda yazı bozuk, düzelt" ya da "video yaparken hata çıktı" film isteği değildir: film sözü yalın ya da
+// iyelik ekli, fiil hemen ardında ve istek kipinde olmalı. Kaçan istek için yorumun altında düğme var, istenmeyen film daha kötüdür.
 const FILM = "(?<!\\p{L})(?:film|video|animasyon|hikaye|hikâye|masal)(?:i|ı|ini|ını|sini|sını|sunu|unu|e|a|ya|ye)?(?!\\p{L})", ARA = "(?:[\\s,]+\\p{L}+){0,2}[\\s,]+";
-const YAPSIN = "(?:yap|çek|üret|oluştur|hazırla|çevir|yarat|istiyorum)";
-const FILM_ISTEGI = new RegExp(`${FILM}${ARA}${YAPSIN}|(?<!\\p{L})${YAPSIN}\\p{L}*${ARA}${FILM}|(?:kahraman|başrol)\\p{L}*${ARA}(?:yap|olsun|oyna|koy)`, "iu");
+const EK = "(?:y?[ıiuü]ver)?(?:s[ae]n[ae]|y?[ıiuü]n(?:[ıiuü]z)?|y?[ae]l[ıi]m|(?:y?[ae]bil)?[aeıiuü]?r\\s+m[ıiuü]s[ıiuü]n(?:[ıiuü]z)?)?(?!\\p{L})";
+const YAPSIN = `(?:(?:yap|çek|üret|oluştur|hazırla|çevir|yarat)${EK}|ist(?:iyorum|erim)(?!\\p{L}))`;
+const FILM_ISTEGI = new RegExp(`${FILM}${ARA}${YAPSIN}|(?<!\\p{L})${YAPSIN}${ARA}${FILM}|(?:kahraman|başrol)\\p{L}*${ARA}(?:(?:yap|koy|oynat)${EK}|(?:olsun|oynasın)(?!\\p{L}))`, "iu");
 const SORU = /(?<!\p{L})(?:nasıl|neden|niye|kim|hangi)(?!\p{L})/iu;
+const SORUN = /(?<!\p{L})(?:hata|bozuk|bozul|sorun|problem|düzelt|takıl|ekran|diyor|yazıyor|çık(?:tı|ıyor|mış|mıyor)|(?:gel|ol|çalış|açıl)(?:m[ıiuü]yor|m[ae]d[ıi]))/iu;
 const KALIP = /(?<!\p{L})(?:bunun|bundan|bunu|bununla|bu|şunun|onun|onu|bir|bana|kısa|film|video|hikaye|hikâye|masal|kahraman|başrol|animasyon|anime|çizgi|yap|olsun|çek|üret|oyna|çevir|yaz|anlat|istiyorum|lütfen|adı|ismi|ile|ilgili|hakkında|konulu|olan|olarak|bizim|benim|oğlumun|kızımın|kedim|köpeğim|oyuncağım|çizimi?|resmi?)\p{L}{0,8}(?!\p{L})/giu;
 /** "Bunun filmini yap" yalnız istektir, "kayıp balığını arasın, filmini yap" olayı da söyler. */
 const olayi = (yazi) => (String(yazi).replace(KALIP, " ").match(/\p{L}{2,}/gu) || []).length >= 4;
 
-/** Gelen fotoğrafı kahraman adayı olarak yazar: { id, film: Mert filmini istedi }. Görsel modelin açamayacağı dosyada id boştur. */
-export async function fotoSakla(o, msg) {
+/** Gelen fotoğrafı kahraman adayı olarak yazar: { id, film: Mert filmini istedi }. Görsel modelin açamayacağı dosyada id boştur. istem: botun konu soran öteki mesajı. */
+export async function fotoSakla(o, msg, istem) {
   const belge = msg.document, yazi = String(msg.caption || "").trim().slice(0, 1500);
-  const film = String(msg.reply_to_message?.text || "").startsWith(ISTEM) || (FILM_ISTEGI.test(yazi) && !SORU.test(yazi));
+  const film = [ISTEM, KONU_ISTEMI, istem].some((x) => String(msg.reply_to_message?.text || "").startsWith(x)) || (FILM_ISTEGI.test(yazi.replace(/İ/g, "i")) && !SORU.test(yazi) && !SORUN.test(yazi));
   if (belge && (!RESIM.test(belge.mime_type || "") || belge.file_size > EN_BUYUK)) return { id: "", film };
   const boylar = belge ? [belge.thumbnail || belge.thumb].filter(Boolean) : msg.photo;
   const kucuk = boylar.filter((x) => Math.max(x.width, x.height) < KUCUK).at(-1)?.file_id || "";
@@ -172,23 +175,22 @@ async function kartla(o, text) {
   return { ...o, messageId: o.messageId || (await o.a.tgCall(o.env.TELEGRAM_BOT_TOKEN, "sendMessage", { chat_id: o.chatId, text, parse_mode: "HTML" }))?.result?.message_id };
 }
 
-/** yazi: Mert'in anlattığı olay; boşsa konuyu bot bulur. */
-async function filmYap(o, k, yazi = "") {
-  const tarz = sozdenTarz(yazi);
+/** yazi: Mert'in anlattığı olay; boşsa konuyu bot bulur. tarz: önceki denemede istediği tarz. */
+async function filmYap(o, k, yazi = "", tarz = sozdenTarz(yazi)) {
   if (olayi(yazi)) return o.a.kahramanaYaz(o, `Kahraman: ${k.ad}, ${k.tanim}. ${yazi}`, tarz || TARZLARI[k.tur][0], k, true);
   await ciz(o, [`📸 <b>${e(k.ad)}</b>, ${e(k.tanim)}`, "Ona bir hikâye buluyorum..."], []);
   const konu = await fikirBul(o, k, tarz);
-  if (!konu) return ciz(o, [`⚠️ <b>${e(k.ad)}</b> için şu an hikâye bulamadım. Kahramanın kayıtlı, birazdan yeniden dene ya da olayı sen yaz.`], [[dugme("🔄 Tekrar Dene", `/foto yap ${k.id}`), dugme("✍️ Ben Yazayım", `/foto konu ${k.id}`)], GERI]);
+  if (!konu) return ciz(o, [`⚠️ <b>${e(k.ad)}</b> için şu an hikâye bulamadım. Kahramanın kayıtlı, birazdan yeniden dene ya da olayı sen yaz.`], [[dugme("🔄 Tekrar Dene", `/foto yap ${k.id}${tarz && ` ${tarz}`}`), dugme("✍️ Ben Yazayım", `/foto konu ${k.id}`)], GERI]);
   return o.a.kahramanaYaz(o, konu.fikir, konu.tarz, k, false);
 }
 
 /** Kayıtlı kahramanla yeni film; fotoğraf ilk kez kullanılıyorsa önce kahraman tanınır. */
-async function basla(o, id) {
+async function basla(o, id, tarz) {
   const eski = (await listeOku(o)).find((x) => x.id === id);
   const bekleyen = eski ? null : await o.a.kvGet(o.env, `foto_bekleyen:${id}`, null, "json");
   if (!eski && !bekleyen) return ciz(o, ["Bu fotoğraf artık kayıtlı değil, yeniden gönderir misin?"], [GERI]);
   o = await kartla(o, eski ? `🎬 ${e(eski.ad)} için yeni film hazırlanıyor...` : "📸 Fotoğraftaki kahramanı tanıyorum...");
-  if (eski) return filmYap(o, eski);
+  if (eski) return filmYap(o, eski, "", o.a.TARZLAR[tarz] ? tarz : "");
   const k = await fotografiOku(o, bekleyen);
   if (k.ret || k.hata) return ciz(o, [`⚠️ ${k.ret ? RETLER[k.ret] : `${k.hata} Birazdan yeniden dener misin?`}`], [k.hata ? [dugme("🔄 Tekrar Dene", `/foto yap ${id}`)] : null, GERI]);
   const yeni = { id, ...k, dosya: bekleyen.dosya, kucuk: bekleyen.kucuk, ts: Date.now() };
@@ -232,16 +234,16 @@ const sor = (o, text, ornek) =>
 /** Fotoğraf komutuysa çalıştırıp true döner. */
 export async function fotoKomutu(cmd, parts, o) {
   if (cmd !== "/foto") return false;
-  const [, is = "", id = "", onay = ""] = parts;
+  const [, is = "", id = "", ek = ""] = parts;
   if (is === "dosya") await ciz(o, ["⚠️ Bu dosyayı açamıyorum. Resmi dosya olarak değil, normal fotoğraf olarak gönderir misin?"], [GERI]);
-  else if (is === "yap" && id) await basla(o, id);
+  else if (is === "yap" && id) await basla(o, id, ek);
   else if (is === "ekle") await sor(o, `${ISTEM}\nEvcil hayvanının, oyuncağının, eşyanın ya da çizimin fotoğrafını bu mesaja yanıt olarak gönder. İstersen altına adını ve filmde ne olacağını yaz.`, "Fotoğraf ekle");
   else {
     const liste = await listeOku(o), k = liste.find((x) => x.id === id);
     if (!k) await listeEkrani(o, liste, id ? "Bu kahraman artık kayıtlı değil." : "");
     else if (is === "konu") await sor(o, `${KONU_ISTEMI} • #${id}\n${k.ad} bu filmde ne yapsın? Bir cümle de olur, uzun bir hikâye de. Bu mesaja yanıt olarak gönder.`, "Örn: Fırtınada kayıp yavruyu arasın...");
     else if (is === "ad") await sor(o, `${AD_ISTEMI} • #${id}\nYeni adını bu mesaja yanıt olarak yaz.`, "Örn: Pamuk");
-    else if (is === "sil" && onay !== "evet") await ciz(o, [`🗑 <b>${e(k.ad)}</b> silinsin mi? Kuyruktaki ve biten filmlerine dokunulmaz.`], [[dugme("🗑 Evet, Sil", `/foto sil ${id} evet`, "danger"), dugme("Vazgeç", `/foto ac ${id}`)]]);
+    else if (is === "sil" && ek !== "evet") await ciz(o, [`🗑 <b>${e(k.ad)}</b> silinsin mi? Kuyruktaki ve biten filmlerine dokunulmaz.`], [[dugme("🗑 Evet, Sil", `/foto sil ${id} evet`, "danger"), dugme("Vazgeç", `/foto ac ${id}`)]]);
     else if (is === "sil") await listeEkrani(o, await listeyiDegis(o, (l) => l.filter((x) => x.id !== id)), `🗑 ${e(k.ad)} silindi.`);
     else await kahramanEkrani(o, k);
   }
