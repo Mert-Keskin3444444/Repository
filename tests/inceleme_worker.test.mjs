@@ -90,6 +90,12 @@ test("Groq okuyamazsa Workers AI okur, günde en çok altı kez; ikisi de yoksa 
   const bozuk = kur({ groq: "kusur göremedim" });
   await bozuk.gonder({ notlar: ["denetçinin geçiremediği: 2. sahne kisi"] });
   assert.match(bozuk.son().text, /2\. sahne: fazladan kişi[\s\S]*okunamadı/);
+  await bozuk.gonder({ is: "aksayan", notlar: ["DİKKAT: yüzler portresine döndürülemedi (bellek)"] });
+  assert.match(bozuk.son().text, /üretimde aksayan bir şey var:\n🔧 yüzler portresine döndürülemedi\n/);
+  assert.doesNotMatch(bozuk.son().text, /kusur yok/);
+  // Ayraçtan önceki söz tek başına anlaşılmalı: "konuşma modeli", "büyütme denetimi" diye kesiliyordu
+  await bozuk.gonder({ is: "yarim", notlar: ["UYARI: büyük konuşma modeli düştü (rc=1): bellek", "UYARI: 2 konuşan parçayı Kandinsky 6 çizdi, ses kişinin ama dudağı söze tam uymuyor", "DİKKAT: büyütme ince ayrıntıları değiştirmiş olabilir (büyütme denetimi, RIFE: ölçüm 1)"] });
+  assert.match(bozuk.son().text, /🔧 büyük konuşma modeli düştü\n🔧 2 konuşan parçayı Kandinsky 6 çizdi, ses kişinin ama dudağı söze tam uymuyor\n🔧 büyütme ince ayrıntıları değiştirmiş olabilir\n/);
 });
 
 test("tek sahnelik kusur ders olmaz; iki videoda ya da iki sahnede görülen olur, modelin el ve yüz sözü hiç olmaz", async () => {

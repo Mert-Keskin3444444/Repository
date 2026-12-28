@@ -273,9 +273,9 @@ export async function incelemeGeldi(o, v) {
     disable_notification: true,
     text: [
       `🔎 <b>VİDEO İNCELEMESİ</b>${puan === null ? "" : `  •  ${notYazisi(puan)}`}\n${e(video.b)}\n`,
-      ...(satirlar.length ? satirlar : [gorulen ? `✅ ${video.n} sahneye baktım, göze batan kusur yok.` : "✅ Üretim notlarında kusur yok."]),
-      gorulen ? null : "<i>Kareler bu kez okunamadı, yalnız üretim notlarına baktım.</i>",
+      ...(satirlar.length ? satirlar : [gorulen ? `✅ ${video.n} sahneye baktım, göze batan kusur yok.` : video.t ? "✅ Görüntüde kusur yazmıyor, üretimde aksayan bir şey var:" : "✅ Üretim notlarında kusur yok."]),
       ...(video.t || []).map((x) => `🔧 ${e(x)}`),
+      gorulen ? null : "<i>Kareler bu kez okunamadı, yalnız üretim notlarına baktım.</i>",
       degisim.length ? "" : null,
       ...degisim,
     ].filter((x) => x !== null).join("\n"),

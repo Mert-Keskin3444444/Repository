@@ -158,9 +158,9 @@ def uret(isler: list[dict], liste: str, ses_bitti: str, calistir, notlar: list[s
                 ozet = re.search(r"ÖZET: (.+)", cikti)
                 notlar.append("konuşan sahneler Kandinsky S2V" + (f" ({ozet[1]})" if ozet else ""))
                 break
-            notlar.append(f"UYARI: konuşma modeli ({'büyük' if boy == 'buyuk' else 'küçük'}) düştü (rc={rc}): {cikti[-300:]}")
+            notlar.append(f"UYARI: {'büyük' if boy == 'buyuk' else 'küçük'} konuşma modeli düştü (rc={rc}): {cikti[-300:]}")
     if kalan := sum(not os.path.isfile(i["yol"]) for i in konusan):
-        notlar.append(f"UYARI: {kalan} konuşan parçayı Kandinsky 6 çizdi: ses kişinin, dudağı söze tam uymuyor")
+        notlar.append(f"UYARI: {kalan} konuşan parçayı Kandinsky 6 çizdi, ses kişinin ama dudağı söze tam uymuyor")
 
 
 # ---------------------------------------------------------------------------

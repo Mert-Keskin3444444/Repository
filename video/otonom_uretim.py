@@ -554,7 +554,7 @@ def altmis_fps(kaynak: str, coz: str, klasor: str, calistir, notlar, kesmeler=()
             elif hatalar and netlik and not ekli:
                 notlar.append("DİKKAT: yüz, hareket ve doku adımları bırakıldı, görüntü onlarsız yeniden büyütüldü (" + " / ".join(hatalar)[-400:] + ")")
             if derece:
-                notlar.append(f"DİKKAT: büyütme denetimi: {ad}: {olcum}")
+                notlar.append(f"DİKKAT: büyütme ince ayrıntıları değiştirmiş olabilir (büyütme denetimi, {ad}: {olcum})")
             notlar.append(f"60 fps {ad}")
             _buyutme_notlari(cikti, klasor, notlar)
             return out
