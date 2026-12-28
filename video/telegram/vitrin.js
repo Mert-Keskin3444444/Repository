@@ -2,13 +2,19 @@
  * Kanal sayfası (/vitrin): kanalın açıklaması, anahtar kelimeleri ve abone olmayana gösterilen tanıtım videosu. Bot önerir, Mert dokununca YouTube'a
  * yazılır; önceki hâli saklanır ve tek dokunuşla geri gelir. Kanalın adı, resmi ve kapağı API'den değişmez, onlara dokunulmaz.
  *
+ * Tanıtım filmi (/vitrin film): en çok izlenen videoların açılış cümleleri art arda gelir. Yeniden çizilmez, pod hazır dosyaları birleştirir
+ * (video/otonom_film.py "acilis"); yayınlanınca tek dokunuşla kanal sayfasına konur.
+ *
  * channels.update gönderilmeyen alanı siler: yazmadan hemen önce sayfa yeniden okunur ve hepsi geri yollanır.
- * Kayıt: vitrin { oneri: { ts, aciklama, anahtar: [sözcük], video: { id, baslik } | null }, eski: botun ilk yazmasından önceki alanlar, son: botun yazdığı }.
+ * Kayıt: vitrin { oneri: { ts, aciklama, anahtar: [sözcük], video: { id, baslik } | null }, eski: botun ilk yazmasından önceki alanlar, son: botun yazdığı,
+ * film: tanıtım filminin iş kimliği }.
  */
 import { videolariOku } from "./karne.js";
-import { ANA, ciz, dugme, e, kisa, say, yt, ytKopuk } from "./panel.js";
+import { cogunluk } from "./film.js";
+import { ANA, ciz, dugme, e, gecmisOku, kisa, say, yt, ytKopuk } from "./panel.js";
 
 const [ACIKLAMA_HARF, ANAHTAR_HARF] = [1000, 500]; // YouTube'un sınırları
+const [FILM_EN_AZ, FILM_EN_COK, ACILIS_SN] = [4, 7, 5];
 const ALANLAR = ["description", "keywords", "unsubscribedTrailer"];
 export const VITRIN_ISTEMI = "✍️ KANAL AÇIKLAMASI";
 
@@ -79,7 +85,8 @@ async function oner(o) {
   if (videolar.length < 3) return ciz(o, ["🏠 Kanalında en az üç yayınlanmış video olunca açıklamayı onlardan yazarım."], [[dugme("⬅ Kanal Sayfam", "/vitrin"), ANA]]);
   const x = await oneriYaz(o, { ad: sayfa.ad, videolar, onceki: kayit.oneri?.aciklama });
   if (!x) return ciz(o, ["⚠️ Şu an öneri yazamadım, birazdan yeniden dene."], [[dugme("🔄 Tekrar Dene", "/vitrin oner"), dugme("⬅ Kanal Sayfam", "/vitrin")]]);
-  const oneri = { ts: Date.now(), ...x, video: videolar[0].izlenme ? { id: videolar[0].id, baslik: videolar[0].baslik } : null };
+  const film = await filmDurumu(o, kayit.film), once = film?.videoId ? { id: film.videoId, baslik: film.baslik } : { id: videolar[0].id, baslik: videolar[0].baslik };
+  const oneri = { ts: Date.now(), ...x, video: film?.videoId || videolar[0].izlenme ? once : null };
   await yaz(o, { oneri });
   await oneriEkrani(o, oneri);
 }
@@ -93,6 +100,69 @@ const oneriEkrani = (o, x, not = "") =>
     ],
     [[dugme("✅ Kanalıma Yaz", `/vitrin yaz ${damga(x)}`, "success")], [dugme("🔁 Başka Öner", "/vitrin oner"), dugme("✍️ Kendim Yazayım", "/vitrin elle")], [dugme("⬅ Kanal Sayfam", "/vitrin"), ANA]]
   );
+
+// ───────── Tanıtım filmi ─────────
+/** En çok izlenen videolar, diskteki işleriyle: her diziden bir tane, film ve ürün tanıtımı hariç. */
+async function filmAdaylari(o) {
+  const okunan = await videolariOku(o);
+  if (!okunan) return null;
+  const gecmis = await gecmisOku(o), diziler = new Set(), secilen = [];
+  for (const v of [...okunan.videolar].sort((x, y) => y.izlenme - x.izlenme)) {
+    const k = gecmis.find((x) => x.videoId === v.id);
+    if (!k || String(k.id).startsWith("film_") || k.tarz === "tanitim" || (k.dizi && diziler.has(k.dizi.id))) continue;
+    if (k.dizi) diziler.add(k.dizi.id);
+    secilen.push({ ...k, izlenme: v.izlenme });
+    if (secilen.length === FILM_EN_COK) break;
+  }
+  return { ad: okunan.kanal.ad, secilen };
+}
+/** Tanıtım filminin kaydı: kuyruktaysa { sirada: true }, yayındaysa { videoId, baslik }, yoksa null. */
+async function filmDurumu(o, id) {
+  if (!id) return null;
+  if ((await o.a.kuyrukOku(o.env)).some((k) => k.id === id)) return { sirada: true };
+  const k = (await gecmisOku(o)).find((x) => x.id === id);
+  return k?.videoId && k.durum === "yayinda" ? { videoId: k.videoId, baslik: k.baslik } : null;
+}
+
+async function filmEkrani(o, yap) {
+  const [x, { film }] = await Promise.all([filmAdaylari(o), oku(o)]);
+  if (!x) return ytKopuk(o);
+  const geri = [dugme("⬅ Kanal Sayfam", "/vitrin"), ANA], { ad, secilen } = x;
+  if (secilen.length < FILM_EN_AZ) return ciz(o, ["🎬 <b>TANITIM FİLMİ</b>", `Filmi kendi videolarının açılışlarından kurarım. Bunun için yayında en az ${FILM_EN_AZ} video gerekiyor, şu an ${secilen.length} var.`], [geri]);
+  if ((await filmDurumu(o, film))?.sirada) return ciz(o, ["🎬 Tanıtım filmin kuyrukta. Pod açılınca birkaç dakikada birleşip yüklenir."], [[dugme("▶️ Podu Aç ve Üret", "/uret_baslat")], [dugme("📋 Kuyruk", "/kuyruk"), geri[0]]]);
+  if (!yap) {
+    return ciz(
+      o,
+      ["🎬 <b>TANITIM FİLMİ</b>", `En çok izlenen ${secilen.length} videonun ilk cümlesi art arda gelir, yaklaşık ${secilen.length * ACILIS_SN} saniye. Kanalına ilk kez gelen önce bunu izler.`, "", ...secilen.map((k, i) => `<b>${i + 1}.</b> ${e(kisa(k.baslik, 80))} <i>(${say(k.izlenme)} izlenme)</i>`), "", "Yeniden çizilmez: pod yalnız birleştirip yükler, birkaç dakika sürer."],
+      [[dugme("✅ Kuyruğa Ekle", "/vitrin film yap", "success")], geri]
+    );
+  }
+  const yedekler = await Promise.all(secilen.map((k) => o.a.kvGet(o.env, `is_yedek:${k.id}`, null, "json")));
+  const is = {
+    id: `film_${Date.now().toString(36)}`,
+    konu: `Kanal tanıtımı: ${secilen.length} videonun açılışı`,
+    baslik: `${kisa(ad, 60)} | Kanal Tanıtımı`,
+    aciklama: `${ad} kanalında izleyeceğin hikâyelerden kısa kesitler: ${secilen.slice(0, 4).map((k) => String(k.baslik).replace(/\s*#\S+/g, "")).join(", ")}. Hangisinin devamını merak ettin?`,
+    etiketler: ["kanaltanıtımı", "kısafilm", "hikaye"],
+    ilk_yorum: "Bu hikâyelerden hangisini önce izlemek istersin?",
+    // Yalnız yüklemesi yinelenen videonun dosyası ilk işin adını taşır; pod'a gerçek yol verilir.
+    bolumler: secilen.map((k, i) => ({ id: String(k.id), baslik: k.baslik, acilis: true, ...(yedekler[i]?.hazir_video ? { dosya: yedekler[i].hazir_video } : {}) })),
+    sure: secilen.length * ACILIS_SN,
+    cozunurluk: cogunluk(secilen, (k) => k.res || "720p60"),
+    yayin_turu: cogunluk(secilen, (k) => (k.tur === "video" ? "video" : "short")),
+    tts: "yok",
+    tarih: new Date().toISOString().slice(0, 16).replace("T", " "),
+  };
+  const kuyruk = await o.a.kuyrukOku(o.env); // yazmadan hemen önce okunur
+  if (kuyruk.length >= 30) return ciz(o, ["⚠️ Kuyruk dolu (30 iş). Önce birkaçını üret veya sil."], [[dugme("📋 Kuyruk", "/kuyruk"), geri[0]]]);
+  await o.env.CHAT_MEMORY.put("uret_kuyruk", JSON.stringify([...kuyruk, is]));
+  await yaz(o, { film: is.id });
+  await ciz(
+    o,
+    [`✅ <b>TANITIM FİLMİ KUYRUKTA</b> (sıra ${kuyruk.length + 1})`, `🎬 ${e(is.baslik)}`, "", "Yayınlanınca Kanal Sayfam ekranında tek dokunuşla sayfana koyarsın."],
+    [[dugme("▶️ Podu Aç ve Birleştir", "/uret_baslat")], [dugme("✏️ Aç ve Düzenle", `/is ${is.id}`), geri[0]]]
+  );
+}
 
 // ───────── Yazma ─────────
 /** alanlar: YouTube'a gidecek değerler. Eski hâli ancak yazma tuttuysa saklanır. */
@@ -111,8 +181,9 @@ async function uygula(o, alanlar, tamam, geri = false) {
 }
 
 async function vitrinEkrani(o, not = "", yeni = null) {
-  const [sayfa, { eski }] = await Promise.all([yeni || sayfaOku(o), oku(o)]);
+  const [sayfa, { eski, film: filmId }] = await Promise.all([yeni || sayfaOku(o), oku(o)]);
   if (!sayfa) return ytKopuk(o);
+  const film = await filmDurumu(o, filmId), konacak = film?.videoId && film.videoId !== sayfa.kanal.unsubscribedTrailer;
   const { description, keywords, unsubscribedTrailer } = sayfa.kanal, sozler = anahtarlari(keywords);
   const video = unsubscribedTrailer && (await yt(sayfa.token, `videos?part=snippet&id=${encodeURIComponent(unsubscribedTrailer)}`))?.items?.[0]?.snippet?.title;
   await ciz(
@@ -127,7 +198,8 @@ async function vitrinEkrani(o, not = "", yeni = null) {
       unsubscribedTrailer ? `✅ <b>Tanıtım videosu</b>: ${e(kisa(video || "seçili", 90))}` : "⬜ <b>Tanıtım videosu yok</b>: abone olmayana önce hangi video açılsın",
     ],
     [
-      [dugme("✨ Ben Hazırlayayım", "/vitrin oner", "primary")],
+      konacak ? [dugme("🎬 Tanıtım Filmimi Sayfama Koy", "/vitrin film koy", "success")] : null,
+      [dugme("✨ Ben Hazırlayayım", "/vitrin oner", "primary"), ...(konacak ? [] : [dugme("🎬 Tanıtım Filmi", "/vitrin film")])],
       [dugme("✍️ Açıklamayı Kendim Yazayım", "/vitrin elle"), eski ? dugme("↩️ Eskisine Dön", "/vitrin geri") : null].filter(Boolean),
       [dugme("⬅ Videolarım", "/videolar"), ANA],
     ]
@@ -145,6 +217,10 @@ export async function vitrinKomutu(cmd, parts, o) {
     if (!x) await vitrinEkrani(o);
     else if (ek !== damga(x)) await oneriEkrani(o, x, "ℹ️ Öneri yenilenmiş, değiştirmedim. Şu anki bu:");
     else await uygula(o, { description: x.aciklama, keywords: anahtarYaz(x.anahtar), ...(x.video ? { unsubscribedTrailer: x.video.id } : {}) }, "✅ Kanal sayfan yenilendi. YouTube'da görünmesi birkaç dakika sürebilir.");
+  } else if (is === "film") {
+    const film = ek === "koy" && (await filmDurumu(o, (await oku(o)).film));
+    if (film?.videoId) await uygula(o, { unsubscribedTrailer: film.videoId }, "✅ Tanıtım filmin kanal sayfanda. Abone olmayana önce o açılır.");
+    else await filmEkrani(o, ek === "yap");
   } else if (is === "geri") {
     const { eski } = await oku(o);
     if (eski) await uygula(o, Object.fromEntries(ALANLAR.map((k) => [k, eski[k]])), "↩️ Kanal sayfan eski hâline döndü.", true);

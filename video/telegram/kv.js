@@ -53,6 +53,8 @@ const ORTAK = new Set([
   "hafta_plani",
   "baslik_oneri",
   "baslik_deneme",
+  "acilis_oneri",
+  "acilis_deneme",
   "sesim",
   "okunus",
 ]);

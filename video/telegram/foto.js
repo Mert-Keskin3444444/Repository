@@ -24,7 +24,7 @@ const RESIM = /^image\/(?:jpeg|png|webp)$/;
 const ISTEM = "📸 KAHRAMANININ FOTOĞRAFI";
 export const KONU_ISTEMI = "🎬 KAHRAMANIN NE YAPSIN";
 const AD_ISTEMI = "✏️ KAHRAMANIN ADI";
-const GERI = [dugme("📸 Kahramanlarım", "/foto"), ANA];
+const GERI = [{ text: "📸 Kahramanlarım", callback_data: "/foto" }, { text: "🏠 Ana Ekran", callback_data: "/panel" }]; // panel.js bu dosyadan sonra yüklenebilir
 
 const listeOku = async (o) => (await o.a.kvGet(o.env, "kahramanlar", [], "json")) || [];
 /** Yazmadan hemen önce yeniden okur: senaryo yazılırken başka kahraman eklenmiş olabilir. */

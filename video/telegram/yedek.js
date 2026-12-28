@@ -19,12 +19,12 @@ const BEKLEME_SN = 3600;
 const MOD = "yt_upload_mode";
 const AYARLAR = {
   "Takvim saatleri": ["yayin_takvim"],
-  "Video ayarları": ["wiz_yayin", "wiz_sure", "wiz_res", "wiz_kurgu", "wiz_konusma", "wiz_anlatici", "wiz_tts", "wiz_altyazi", "wiz_cins", "wiz_muzik", "wiz_imza", "okunus"],
+  "Video ayarları": ["wiz_yayin", "wiz_sure", "wiz_res", "wiz_kurgu", "wiz_konusma", "wiz_anlatici", "wiz_tts", "wiz_altyazi", "wiz_cins", "wiz_muzik", "wiz_imza", "wiz_abone", "okunus"],
   "Bildirim, kapanma ve otopilot ayarları": ["panel_ayar", "pod_bosta_sn", "otopilot", "karne_kapali", "karne_ogrenme", "fikir_kapali", "gun_kapali", "plan_kapali", "yorum_kapali", "ceviri_kapali", "liste_kapali"],
 };
 /** Bot bunları her gün yeniler, bugünkü hep daha yenidir: yalnız burada hiç yoksa yedekten gelir. */
 const BIRIKENLER = {
-  "Botun öğrendikleri": ["inceleme", "koc", "kanal_dersi", "karne_ret", "karne_geri", "son_tarzlar", "listeler", "baslik_deneme", "soz_gecmisi", "konu_gecmisi", "konu_dizini", "hazir_verilen"],
+  "Botun öğrendikleri": ["inceleme", "koc", "kanal_dersi", "karne_ret", "karne_geri", "son_tarzlar", "listeler", "baslik_deneme", "acilis_deneme", "soz_gecmisi", "konu_gecmisi", "konu_dizini", "hazir_verilen"],
   "Kanal ve harcama ölçümleri": ["kanal_gunluk", "video_olcum", "pod_harcama", "hedef"],
   "Botun kendi özelliklerinin kayıtları": ["ozellik_durum", ...Object.keys(OZELLIKLER).map((ad) => `ozellik_${ad}`)],
 };

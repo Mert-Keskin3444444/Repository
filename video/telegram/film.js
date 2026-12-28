@@ -55,7 +55,7 @@ export async function bolumler(o, gun) {
   return { hepsi: hikayeSirasi(adaylar.reverse(), secimler), secili: hikayeSirasi(secili.reverse(), secimler), haric, sigmayan };
 }
 
-const cogunluk = (secili, deger) => {
+export const cogunluk = (secili, deger) => {
   const agirlik = {};
   for (const k of secili) agirlik[deger(k)] = (agirlik[deger(k)] || 0) + bolumSn(k);
   return Object.keys(agirlik).sort((x, y) => agirlik[y] - agirlik[x])[0];
