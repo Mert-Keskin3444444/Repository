@@ -122,18 +122,35 @@ def birinci_agiz(satirlar: list[str]) -> bool:
     return ben >= min(2, len(dolu)) and ben >= 0.4 * len(dolu) > 0
 
 
+# Tarif "man" ya da "woman" demiyorsa ("A weathered fisherman, 60, with a grey beard"): önce tarifin zamiri, sonra sakal ve unvan, en son
+# filmdeki cümlelerin başı ("Elif, a 34-year-old baker" ... "She kneads"). İkisi birden geçiyorsa o kanıt sayılmaz.
+_CINS_KANITI = tuple((yer, re.compile(rf"{on}\b(?:{e})\b", bayrak), re.compile(rf"{on}\b(?:{k})\b", bayrak)) for yer, on, e, k, bayrak in (
+    ("kahraman", "", "he|his|him|himself", "she|her|hers|herself", re.I),
+    ("kahraman", "", r"(?:white-|grey-|gray-|long-)?beard(?:ed)?|moustached?|mustached?|stubble|bald|fisherman|(?:king|emperor)(?! (?:penguin|cobra|crab|tamarin))|prince|wizard|monk|father|grandfather|grandpa|uncle|brothers?|sons?|widower",
+     r"queen|princess|empress|witch|nun|mother|grandmother|grandma|aunt|sisters?|daughter|widow|ballerina|bride", re.I),
+    ("film", r"(?:^|(?<=[.!?|]\s))", "He|His", "She|Her", 0)))
+
+
+def _kahramanin_cinsi(prompt: str) -> str:
+    from otonom_denetci import _cinsi
+    from otonom_hareket import sahneleri_ayir
+    from otonom_render import sahnelere_ayir
+
+    kahraman = sahneleri_ayir(list(dict.fromkeys(sahnelere_ayir(prompt))))[0] or ""
+    if bilinen := {"woman": "kadin", "girl": "kadin", "man": "erkek", "boy": "erkek"}.get(_cinsi(kahraman) if kahraman else ""):
+        return bilinen
+    for yer, erkek, kadin in _CINS_KANITI:
+        e, k = (bool(d.search(prompt if yer == "film" else kahraman)) for d in (erkek, kadin))
+        if e != k:
+            return "erkek" if e else "kadin"
+    return ""
+
+
 def cins_bul(satirlar: list[str], prompt: str, ruh: str, secim: str = "") -> str:
     """Anlatıcının cinsi: elle seçilen; yoksa hikâyeyi kahraman kendi ağzından anlatıyorsa onunki; yoksa tonun asıl anlatıcısı."""
     if secim in CINSLER:
         return secim
-    if birinci_agiz(satirlar):
-        from otonom_denetci import _cinsi
-        from otonom_hareket import sahneleri_ayir
-        from otonom_render import sahnelere_ayir
-
-        kahraman = sahneleri_ayir(list(dict.fromkeys(sahnelere_ayir(prompt))))[0]
-        return {"woman": "kadin", "girl": "kadin", "man": "erkek", "boy": "erkek"}.get(_cinsi(kahraman) if kahraman else "", ASIL_CINS[ruh])
-    return ASIL_CINS[ruh]
+    return birinci_agiz(satirlar) and _kahramanin_cinsi(prompt) or ASIL_CINS[ruh]
 
 
 def anlatici_kaydi(ruh: str, cins: str = "") -> Path:

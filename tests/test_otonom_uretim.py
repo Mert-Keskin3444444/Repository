@@ -409,6 +409,13 @@ def test_anlaticinin_cinsi_hikayeyi_kim_anlatiyorsa_ondan(tmp_path, monkeypatch)
     assert oa.cins_bul(ben, film, "korku") == "kadin" and oa.cins_bul(uc, film, "korku") == "erkek"
     assert oa.cins_bul(ben, film.replace("woman", "man").replace("She", "He"), "masal") == "erkek"
     assert oa.cins_bul(ben, "A silver robot. It walks. ||| A silver robot. It stops.", "masal") == "kadin"       # cinsi yazmıyor: tonun kendi sesi
+    for kim, giyer, sonuc in (("A 70-year-old fisherman with a grey beard.", "Wearing a navy raincoat.", "erkek"), ("A weathered fisherman, 60.", "He wears a cap.", "erkek"),
+                              ("A knight in dented silver armor.", "The visor hides everything.", "erkek"), ("Elif, a 34-year-old baker.", "A white apron.", "kadin"),
+                              ("A queen with a silver crown.", "A long red dress.", "kadin"), ("A king's daughter.", "A blue dress.", "kadin")):
+        zamir = "She" if sonuc == "kadin" else "He"
+        p = " ||| ".join(f"{kim} {giyer} {x} Real live-action film frame shot on 35mm." for x in (f"A dark hall. {zamir} locks the door.", f"A dark hall. {zamir} looks up.", f"A dark hall. {zamir} runs."))
+        assert {oa.cins_bul(ben, p, ton) for ton in oa.RUHLAR} == {sonuc}, kim
+        assert oa.cins_bul(uc, p, "korku") == "erkek" and oa.cins_bul(uc, p, "huzun") == "kadin"          # üçüncü ağızda ton
     assert oa.cins_bul(uc, film, "korku", "kadin") == "kadin" and oa.cins_bul(ben, film, "korku", "erkek") == "erkek"       # elle seçim önde
     assert oa.cins_bul([], film, "huzun") == "kadin" and oa.cins_bul(uc, "", "korku", "bilinmeyen") == "erkek"
 
