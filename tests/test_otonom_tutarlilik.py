@@ -1918,6 +1918,32 @@ def test_yalniz_bir_yani_yazilan_duzen_yana_donuk_sahnede_cikar():
     assert k._yan_adlari(virgullu) == ("A last puddle of murky water", "a cluster of withered, grey shrubs") and k.yana_donuk_yer(virgullu) == "A frog. A dry pond."
 
 
+GEMI = "A small white paper boat with a tiny red flag. A narrow street after the rain, a fast stream along the curb. "
+
+
+def test_esya_kahramana_beden_yuz_giysi_yazilmaz(tmp_path, monkeypatch):
+    """Kâğıt geminin sahnesine "body", "limb", "face", "clothes" sözleri yüzünden senaryoda olmayan bir adam çizildi."""
+    cizimler = _yan_cizim(monkeypatch)
+    olaylar = ("The boat races down the stream. Full-body shot.", "The boat hits a stone. Medium shot.", "The boat spins. Close-up of the boat.", "The boat leaps into a puddle. Wide full-body shot.")
+    k.kareleri_uret([f"{GEMI}{x} Film look." for x in olaylar], 16, 32, 42, 1, str(tmp_path), "cpu")
+    metinler = [x[0] for x in cizimler]
+    assert len(metinler) >= 5
+    for m in metinler:
+        assert not re.search(r"\b(?:limbs?|anatomically|body|face|clothes|hair|fur|shoulders|chest|weight|gaze|character)\b", m), m
+    assert any("The same small white paper boat" in m and m.endswith("with a tiny red flag.") for m in metinler)
+
+
+@pytest.mark.parametrize("tarif, esya", [
+    ("A red balloon with a long white string.", True), ("An old brass lantern, dented on one side.", True), ("A yellow tram with a cracked window.", True),
+    ("A small paper boat with two round eyes and a smile.", False), ("A living teapot with thin arms.", False), ("A balloon seller in a striped shirt.", False),
+    ("A boat builder of sixty.", False), ("A small copper robot.", False), ("A red fox.", False), ("A leaf insect on a twig.", False), ("A book lover in a green scarf.", False),
+    ("A tram driver of fifty wearing a cap.", False), ("Two paper boats.", False)])
+def test_esya_mi(tarif, esya):
+    assert k._esya_mi(f"{tarif} A quiet street.") == esya
+    metin = f"{k.KIMLIK} {k.YAN_KIMLIK}"
+    assert (k.esya_yaz(metin, tarif) == metin) != esya
+
+
 _KISI = "A tall man in a grey coat. "
 
 
