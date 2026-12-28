@@ -4,6 +4,7 @@
 //   silinmiş (HTTP 404)        → daldaki kod yeniden yayınlanır, gizli değerler yedekten geri konur
 //   zamanlayıcısı durmuş       → zamanlayıcı yeniden kurulur
 //   nöbetçi durmuş             → nöbetçi yeniden yayınlanır
+//   Cloudflare anahtarı bitiyor → bot Mert'e nasıl yenileyeceğini yazar
 // Pod açmaz, para harcamaz.
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
@@ -13,6 +14,7 @@ import { sirlariGeriKoy, YEDEK_ANAHTAR } from "./sir.mjs";
 const KOK = fileURLToPath(new URL("../../", import.meta.url));
 const NOBET_ESKI_MS = 100 * 60000; // botun nöbeti saatte bir tazelenir
 const EN_COK_ADAY = 6;
+const ANAHTAR_UYARI_GUN = 14;
 const MESAJ = "Otomatik geri dönüş: canlı bot açılmıyordu";
 const bekle = (ms) => new Promise((r) => setTimeout(r, ortamda("ARA_MS") ? Number(ortamda("ARA_MS")) : ms));
 const wrangler = (klasor, ...a) => spawnSync(WRANGLER[0], [...WRANGLER.slice(1), ...a], { cwd: `${KOK}video/${klasor}`, encoding: "utf8", maxBuffer: 1 << 26 });
@@ -62,6 +64,17 @@ async function yenidenKur() {
   return acildi();
 }
 
+/** Uyandırmanın da yayının da yetkisi olan Cloudflare anahtarının kalan günü: süresizse null, geçersizse 0, sorulamadıysa undefined. */
+async function anahtarinGunu() {
+  for (const kimin of ["user", `accounts/${ortamda("CLOUDFLARE_ACCOUNT_ID")}`]) {
+    const r = await fetch(`${ortamda("CF_ADRESI") || "https://api.cloudflare.com/client/v4"}/${kimin}/tokens/verify`, { headers: { Authorization: `Bearer ${ortamda("CLOUDFLARE_API_TOKEN")}` }, signal: AbortSignal.timeout(15000) }).catch(() => null);
+    if (!r || r.status === 429 || r.status >= 500) return undefined;
+    const { success, result } = await r.json().catch(() => ({}));
+    if (success) return result.status !== "active" ? 0 : result.expires_on ? Math.max(0, Math.floor((Date.parse(result.expires_on) - Date.now()) / 86400000)) : null;
+  }
+  return 0;
+}
+
 /** Bot açıksa ya da kapalı olduğundan emin olunamıyorsa true; kapalıysa uyandırmayı dener ve false döner: o turda başka iş yapılmaz. */
 export async function botuUyandir() {
   const { saglik, kapali } = await bak(4, 20000);
@@ -81,6 +94,11 @@ export async function botuUyandir() {
   const gun = (geri) => new Date(Date.now() - geri * 86400000).toISOString().slice(0, 10);
   if (saglik && "dis_nobet" in saglik && ![gun(0), gun(1)].includes(saglik.dis_nobet))
     console.log(wrangler("nobetci", "deploy").status === 0 ? "Dış nöbetçi durmuştu, yeniden yayınlandı." : "::error::Dış nöbetçi yayınlanamadı.");
+  const kalan = saglik && (await anahtarinGunu());
+  if (kalan !== null && kalan <= ANAHTAR_UYARI_GUN) {
+    console.log(`::warning::Cloudflare anahtarı ${kalan ? `${kalan} gün sonra bitiyor` : "geçersiz"}.`);
+    await uc("/onarim/anahtar", { kalan }).catch(() => {}); // bot Mert'e yazar
+  }
   return true;
 }
 

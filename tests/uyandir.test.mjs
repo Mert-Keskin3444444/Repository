@@ -47,16 +47,20 @@ async function kos(cf, neden = "", betik = "uyandir") {
   const sunucu = createServer(async (req, res) => {
     const govde = [];
     for await (const p of req) govde.push(p);
+    if (req.url.endsWith("/tokens/verify")) {
+      const y = cf.cfAnahtar?.[req.url.split("/")[1]] ?? { success: req.url.startsWith("/user/"), result: { status: "active" } };
+      return res.writeHead(typeof y === "number" ? y : y.success ? 200 : 401).end(JSON.stringify(y));
+    }
     const d = oku(), kod = d.canli ? d.surumler[d.canli] : 404;
     if (d.uyandiran && d.canli === "yeni" && !--d.uyandiran) d.canli = "a"; // tatbikatta nöbetçinin çağırdığı uyandırıcı
     if (d.uyandiran !== undefined) writeFileSync(dosya, JSON.stringify(d));
     if (kod !== 200) return res.writeHead(kod).end("kapalı");
-    if (req.url === "/onarim/sonuc") sonuc.push(JSON.parse(Buffer.concat(govde)));
+    if (["/onarim/sonuc", "/onarim/anahtar"].includes(req.url)) sonuc.push(JSON.parse(Buffer.concat(govde)));
     const yanit = { "/onarim/sir": yedekli.get("sir_yedek"), "/onarim/durum": JSON.stringify({ uretiyor: Boolean(d.uretiyor) }), "/onarim/deneme": JSON.stringify({ surum: d.canli }) }[req.url];
     res.writeHead(200).end(yanit || JSON.stringify(d.saglik));
   });
   await new Promise((r) => sunucu.listen(0, "127.0.0.1", r));
-  const p = spawn(process.execPath, [`tools/onarim/${betik}.mjs`], { cwd: klasor, env: { EN_COK_MS: "1500", PATH: process.env.PATH, HOME: klasor, CLOUDFLARE_API_TOKEN: "cf", ARA_MS: "1", NEDEN: neden, BOT_ADRESI: `http://127.0.0.1:${sunucu.address().port}`, WRANGLER: `${process.execPath} ${join(klasor, "wrangler.mjs")}` } });
+  const p = spawn(process.execPath, [`tools/onarim/${betik}.mjs`], { cwd: klasor, env: { EN_COK_MS: "1500", PATH: process.env.PATH, HOME: klasor, CLOUDFLARE_API_TOKEN: "cf", ARA_MS: "1", NEDEN: neden, CLOUDFLARE_ACCOUNT_ID: "hesap", BOT_ADRESI: `http://127.0.0.1:${sunucu.address().port}`, CF_ADRESI: `http://127.0.0.1:${sunucu.address().port}`, WRANGLER: `${process.execPath} ${join(klasor, "wrangler.mjs")}` } });
   let cikti = "";
   for (const akis of [p.stdout, p.stderr]) akis.on("data", (x) => (cikti += x));
   const kod = await new Promise((r) => p.on("close", r));
@@ -148,4 +152,24 @@ test("mühürlü yedek dışarıya yalnız yayın anahtarıyla verilir; anahtars
   assert.equal((await iste({})).status, 401);
   assert.equal((await iste({ "x-onarim": "x" })).status, 401);
   assert.deepEqual(yedegiAc(await (await iste({ "x-onarim": anahtar })).json()), SIRLAR);
+});
+
+test("biten Cloudflare anahtarı önceden haber verilir: süresiz, uzun ömürlü ya da sorulamayan anahtarda susulur", async () => {
+  const saglam = { surumler: { a: 200 }, canli: "a" }, bitis = (gunSonra) => ({ success: true, result: { status: "active", expires_on: new Date(Date.now() + (gunSonra + 0.5) * 86400000).toISOString() } });
+  const kalan = async (cfAnahtar) => (await kos({ ...saglam, cfAnahtar })).sonuc;
+  assert.deepEqual(await kalan({ user: bitis(9) }), [{ kalan: 9 }]);
+  assert.deepEqual(await kalan({ user: { success: false }, accounts: bitis(3) }), [{ kalan: 3 }], "hesaba ait anahtar öbür adresten sorulur");
+  assert.deepEqual(await kalan({ user: { success: false }, accounts: { success: false } }), [{ kalan: 0 }]);
+  for (const x of [undefined, { user: bitis(60) }, { user: 503 }, { user: 429 }]) assert.deepEqual(await kalan(x), [], JSON.stringify(x));
+
+  const anahtar = createHmac("sha256", "cf").update("mert-engine-onarim-v1").digest("hex"), tg = [];
+  const env = { ...ham, ONARIM_OZET: createHash("sha256").update(anahtar).digest("hex") };
+  globalThis.fetch = async (_url, { body }) => (tg.push(JSON.parse(body)), Response.json({ ok: true, result: {} }));
+  const bildir = (kalanGun, headers = { "x-onarim": anahtar }) => bot.fetch(new Request("https://w/onarim/anahtar", { method: "POST", headers, body: JSON.stringify({ kalan: kalanGun }) }), env, {});
+  assert.equal((await bildir(9, {})).status, 401);
+  await bildir(9);
+  await bildir(8);
+  assert.equal(tg.length, 1, "üç günde bir");
+  assert.match(tg[0].text, /9 GÜN SONRA BİTİYOR/);
+  assert.ok(tg[0].reply_markup.inline_keyboard.flat().every((d) => d.url.startsWith("https://")));
 });

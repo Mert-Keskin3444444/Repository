@@ -208,6 +208,19 @@ async function sonucUcu(env, { imza, durum, not = "", commit = "", yeni, fark },
   return { ok: true };
 }
 
+const DEPO_SAYFASI = "https://github.com/Mert-Keskin3444444/Repository";
+/** Yayın işinin Cloudflare anahtarı bitiyorsa üç günde bir yazılır: o anahtar bitince kapanan bot uyandırılamaz, yeni sürüm çıkamaz. */
+async function anahtarHaberi(env, { kalan }, tgCall) {
+  if (await env.CHAT_MEMORY.get("cf_anahtar_haber")) return { ok: true };
+  const r = await tgCall(env.TELEGRAM_BOT_TOKEN, "sendMessage", {
+    chat_id: env.TELEGRAM_USER_ID,
+    text: `🔑 CLOUDFLARE ANAHTARI ${Number(kalan) ? `${Number(kalan)} GÜN SONRA BİTİYOR` : "GEÇERSİZ"}\nBot çalışmayı sürdürür ama anahtar yenilenmezse kapandığında uyandırılamaz, kendini onaramaz.\n\n1) Cloudflare'de "Edit Cloudflare Workers" kalıbıyla, bitiş tarihi koymadan yeni anahtar aç ve kopyala.\n2) GitHub'daki CLOUDFLARE_API_TOKEN kutusuna yapıştırıp kaydet.\n3) Yayın sayfasında Run workflow düğmesine bas.`,
+    reply_markup: { inline_keyboard: [["1) Yeni anahtar aç", "https://dash.cloudflare.com/profile/api-tokens"], ["2) GitHub'a yapıştır", `${DEPO_SAYFASI}/settings/secrets/actions/CLOUDFLARE_API_TOKEN`], ["3) Yayını çalıştır", `${DEPO_SAYFASI}/actions/workflows/deploy-worker.yml`]].map(([text, url]) => [{ text, url }]) },
+  });
+  if (r?.ok) await env.CHAT_MEMORY.put("cf_anahtar_haber", "1", { expirationTtl: 3 * 86400 });
+  return { ok: Boolean(r?.ok) };
+}
+
 /** Yalnız yayın işinin ve onarıcının bildiği anahtarla açılır: botta anahtarın kendisi değil özeti durur (ONARIM_OZET). */
 export async function onarimIstegi(request, env, { guncellemeIsle, tgCall, zamanla }) {
   const url = new URL(request.url);
@@ -222,6 +235,7 @@ export async function onarimIstegi(request, env, { guncellemeIsle, tgCall, zaman
     const k = (await deftere(env.CHAT_MEMORY)).find((x) => x.imza === imza && x.ad === "yanlis");
     return k ? new Response(await ekranKaydi(env, guncellemeIsle, k.ekran)) : new Response(null, { status: 404 });
   }
+  if (uc === "POST anahtar") return Response.json(await anahtarHaberi(env, await request.json(), tgCall));
   if (uc === "GET sir") return new Response(await sirYedegi(env)); // mühürlü: yalnız yayın işi açabilir
   if (uc === "POST yama") return Response.json(await yamaYazdir(env, await request.json()));
   if (uc === "POST sonuc") return Response.json(await sonucUcu(env, await request.json(), tgCall));

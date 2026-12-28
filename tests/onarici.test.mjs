@@ -62,7 +62,7 @@ async function onarici(betik = "onar.mjs", ek = {}) {
   sorulan = [];
   const p = spawn(process.execPath, [`tools/onarim/${betik}`], {
     cwd: depo,
-    env: { PATH: process.env.PATH, HOME: kok, DEPO: depo, DEPO_ADRESI: uzak, BOT_ADRESI: `http://127.0.0.1:${sunucu.address().port}`, WRANGLER: `${process.execPath} ${join(kok, "wrangler.mjs")}`, ARA_MS: "1", CLOUDFLARE_API_TOKEN: "cf", TARAMA_BOYU: "3", ...ek },
+    env: { PATH: process.env.PATH, HOME: kok, DEPO: depo, DEPO_ADRESI: uzak, BOT_ADRESI: `http://127.0.0.1:${sunucu.address().port}`, WRANGLER: `${process.execPath} ${join(kok, "wrangler.mjs")}`, ARA_MS: "1", CF_ADRESI: "http://127.0.0.1:9", CLOUDFLARE_API_TOKEN: "cf", TARAMA_BOYU: "3", ...ek },
   });
   let cikti = "";
   p.stdout.on("data", (d) => (cikti += d));
