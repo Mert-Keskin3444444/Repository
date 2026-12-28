@@ -4,6 +4,7 @@
  */
 
 import { arsivIstegi } from "./arsiv.js";
+import { onarimIstegi } from "./onarim.js";
 import { ayarKomutu, fabrikaCiz, videoAyari } from "./ayar.js";
 import { bildirimTuru, birlesikHarf, duzenlemeYaniti, gecmisDurumu, gecmiseYaz, hataYazisi, ilerlemeMesaji, izlemeAdresi, kanalOku, kusurluyuYenile, panelKomutu, panelZamanlayici, podEkrani, sonVideolar, tahminiBitis, uretimDurumu, uretiyorMu, videoAdresi } from "./panel.js";
 import { asistanKomutu, asistanSiradaki, asistanYanitla, asistanYaz, asistanZamanlayici } from "./asistan.js";
@@ -5166,6 +5167,8 @@ export default {
     if (paylas) return paylas;
     const site = await siteIstegi(request, env, panelOrtami);
     if (site) return site;
+    const onarim = await onarimIstegi(request, env, guncellemeIsle);
+    if (onarim) return onarim;
     if (reqUrl.pathname === "/kuyruk_api" || reqUrl.pathname === "/kuyruk_api/done") {
       const key = request.headers.get("x-mert-key") || "";
       if (!env.RUNPOD_API_KEY || key !== env.RUNPOD_API_KEY) {
