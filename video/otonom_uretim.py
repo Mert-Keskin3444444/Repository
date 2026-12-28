@@ -419,8 +419,9 @@ def yeniden_ciz(kaynak: str, klasor: str, calistir, notlar, kesmeler=(), doku: b
     for ad in var:
         if not cizilen.get(ad):
             notlar.append(f"DİKKAT: {ne[ad]}: {cikti[-120:]}")
-    if (m := cizilen.get("doku")) and int(m[2]):
-        notlar.append(f"doku tazeleme: süreye sığmayan {m[2]} sahne olduğu gibi")
+    for ad, metin in (("hizli", "en hızlı yerler: süreye sığmayan {} bölüm çizilmedi"), ("doku", "doku tazeleme: süreye sığmayan {} sahne olduğu gibi")):
+        if (m := cizilen.get(ad)) and int(m[2]):
+            notlar.append(metin.format(m[2]))
     return [x for ad in var if cizilen.get(ad) for x in (secenek[ad], yerler[ad])]
 
 

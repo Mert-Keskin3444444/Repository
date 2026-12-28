@@ -301,6 +301,7 @@ def test_yeniden_cizim_duserse_video_onsuz_cikar(yeniden):
     _, notlar, k = yeniden(cikan="[!] HIZLI_CIZIM çizilemedi (OSError: x)\nDOKU_CIZIM=40,2")
     assert "--hizli-yama" not in k["hd60.py"] and "--doku" in k["hd60.py"] and "yeniden çizilemedi" in notlar[0]
     assert notlar[1] == "doku tazeleme: süreye sığmayan 2 sahne olduğu gibi"
+    assert yeniden(cikan="HIZLI_CIZIM=9,4\nDOKU_CIZIM=40,0")[1][0] == "en hızlı yerler: süreye sığmayan 4 bölüm çizilmedi"
     assert "DİKKAT: doku tazeleme çalışmadı" in yeniden(net="HAREKET_NET=240,0\nDOKU=-1")[1]
     assert "ten ve kumaş dokusu tazelendi: 600 kare (tutmayan 3 çizim kullanılmadı)" in yeniden(net="HAREKET_NET=240,0\nDOKU=600,3")[1]
     # Podun günlüğüne girilmez: neden ve süre videonun notlarına yazılır
