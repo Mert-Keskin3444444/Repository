@@ -2482,7 +2482,14 @@ _BAYKUS, _BAYKUSLU = "An old owl with ragged white feathers and amber eyes. A ru
     ("The owl picks up the key from the stone.", "The owl stands with both wings folded at its sides, the key held in its beak."),
     ("The owl lifts the letter up.", "The owl stands with both wings folded at its sides, the letter held in its beak."),
     ("It pushes the pebble over the ice.", "It leans forward with both wings folded at its sides, the tip of its beak touching the pebble as it slides over the ice."),
-    ("The owl leans in, touching the boy on the shoulder.", "The owl leans in with both wings folded at its sides, the tip of its beak touching the boy on the shoulder."),
+    ("The owl leans in, touching the boy on the shoulder.", "The owl leans in with both wings folded at its sides, its head lowered onto the boy's shoulder."),
+    ("The owl taps him on the left shoulder.", "The owl stands beside him with both wings folded at its sides, its head lowered onto his left shoulder."),      # gagasını sürünce oğlanın elini tuttu
+    ("The owl touches the boy's back.", "The owl stands beside the boy with both wings folded at its sides, its head lowered onto the boy's back."),
+    ("The owl touches the horse's neck.", "The owl leans forward with both wings folded at its sides, the tip of its beak touching the horse's neck."),
+    ("The owl sits on the old man's arm, touching his chest.", "The owl sits on the old man's arm with both wings folded at its sides, its head resting against his chest."),
+    ("The owl perches on the boy's shoulder. It touches his cheek.", "The owl perches on the boy's shoulder. It leans forward with both wings folded at its sides, its head resting against his cheek."),   # omuzdaki kuş yanında durmaz
+    ("The owl gently strokes the old man's cheek.", "The owl stands beside the old man with both wings folded at its sides, its head resting against the old man's cheek."),
+    ("The owl touches the button on the wall.", "The owl leans forward with both wings folded at its sides, the tip of its beak touching the button on the wall."),
     *((x, "") for x in ("The boy pulls the rope.", "The owl holds the key in its beak.", "The owl grips the branch with its talons.", "The owl holds still on the branch.",
                         "The owl holds the boy's gaze.", "The owl gives the boy a slow nod.", "It lifts its wing toward the horizon.", "The owl pushes through the snow.",
                         "The owl flies over the roof, carrying the letter.", "The owl shifts its flight. It pulls the rope.", "The owl lifts the boy higher.",
@@ -2506,7 +2513,7 @@ _KAPALI = "with both wings folded at its sides"
 @pytest.mark.parametrize("olay, yeni", [
     ("The owl pulls the thick rope while the boy watches.", f"The owl steps backward {_KAPALI}, the thick rope held in its beak, while the boy watches."),
     ("The owl holds a small key and the boy reaches for it.", f"The owl stands {_KAPALI}, a small key held in its beak, and the boy reaches for it."),
-    ("The boy kneels and the owl touches his shoulder.", f"The boy kneels and the owl leans forward {_KAPALI}, the tip of its beak touching his shoulder."),
+    ("The boy kneels and the owl touches his shoulder.", f"The boy kneels and the owl stands beside him {_KAPALI}, its head lowered onto his shoulder."),
     ("He looks up when the owl taps the window.", f"He looks up when the owl leans forward {_KAPALI}, the tip of its beak touching the window."),
     ("The boy smiles and the owl drags the chain away.", f"The boy smiles and the owl steps backward {_KAPALI}, the chain held in its beak."),
     *((x, "") for x in ("The boy pulls the rope while the owl watches.", "He holds the owl against his chest.", "The owl lands on the boy's arm.", "The owl and the boy pull the rope together.",
