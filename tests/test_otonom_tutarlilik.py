@@ -2527,6 +2527,17 @@ def test_ikinci_karakter_kus_da_isini_gagasiyla_yapar(olay, yeni):
     assert k.kuslarin_isi(_OGLAN, olay, "Pixar style animation.", _YANDAKI) == olay
 
 
+@pytest.mark.parametrize("olay", [
+    "The boy holds the owl in his arms.", "The boy carries the owl through the snow.", "He holds the owl close to his chest.", "The boy opens the cage and lifts the owl out.",
+    "The boy pulls the owl from the net.", "The boy gently holds the small owl in both hands.", "The boy pushes his owl toward the window.", "The boy smiles and lifts one tired owl.",
+])
+def test_kusu_tutan_insan_kusa_donusmez(olay):
+    """"The boy walks through the snow with both wings folded at its sides, the owl held in its beak": "boy carries the" kuşun sıfatı sanılıyordu (28 Aralık)."""
+    son = "Photorealistic film."
+    assert k.kuslarin_isi(_OGLAN, olay, son, _YANDAKI) == olay == k.kuslarin_isi(_BAYKUS, olay, son, "the boy, a boy of twelve in a brown wool vest.")
+    assert "beak" not in k.sahne_promptu(_OGLAN, f"{olay} Full-body shot, 35mm lens.", son, ikinci=_YANDAKI)
+
+
 def test_ikinci_kus_kahramanin_isini_almaz():
     kopek, son = "A brown farm dog with a red collar. A farm yard.", "Photorealistic film."
     assert k.kuslarin_isi(kopek, "It pulls the rope while the owl watches.", son, _YANDAKI) == "It pulls the rope while the owl watches."      # "it" köpektir

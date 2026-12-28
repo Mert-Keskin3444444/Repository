@@ -1168,7 +1168,8 @@ def kusun_isi(bas: str, ozel: str, son: str = "", ikinci: str = "", yanda: bool 
         return ozel
     ad = _ad(bas)
     kapali = f"both {'flippers' if ad == 'penguin' else 'wings folded'} at its sides"
-    adi = rf"(?:the\s+)?(?:[\w-]+\s+){{0,3}}?(?:{'|'.join(re.escape(x) for x in {ad, *adlari(bas), *_ozel_ad(bas)} if x)})"
+    # "The boy holds the owl": kuşun adından önceki sözler sıfattır; başka tanımlık varsa özne odur, yoksa çocuğun kanatları olur, baykuşu gagasıyla tutardı
+    adi = rf"(?:the\s+)?(?:(?!(?:the|an?|his|her|their|its|one|two|both)\b)[\w-]+\s+){{0,3}}?(?:{'|'.join(re.escape(x) for x in {ad, *adlari(bas), *_ozel_ad(bas)} if x)})"
     zamir = "" if yanda and not _insan(ikinci) else "it|" if ikinci else "it|he|she|"         # köpeğin yanındaki kuşta "it" köpektir
     ozne = re.compile(rf"(?:[^,]{{1,60}},\s+)?(?:{zamir}{adi})\s+", re.I)
     for cumle in olaylar(ozel):
