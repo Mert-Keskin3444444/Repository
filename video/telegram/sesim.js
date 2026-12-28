@@ -17,7 +17,7 @@ const ILK = "1"; // tek ses saklanan günlerden kalan kayıt
 const ISTEM = "🎤 SES EKLE", AD_ISTEMI = "✏️ SESİN ADI • #";
 const OKUNACAK = "Merhaba, bu ses benim ve videolarda kullanılmasına izin veriyorum. Size öyle bir hikâye anlatacağım ki, inanamayacaksınız! Hazır mısınız? O zaman arkanıza yaslanın, başlıyoruz.";
 const EN_COK_SES = 5, AD_BOYU = 24;
-const EN_AZ_SN = 7, EN_COK_SN = 24, EN_BUYUK = 3000000; // motor saniyede 7-24 harf dışındaki okumayı kullanmaz (otonom_audio.kendi_kaydi)
+const EN_AZ_SN = 9, EN_COK_SN = 24, EN_BUYUK = 3000000; // motor, baştaki ve sondaki sessizlik atılınca saniyede 7-24 harf dışında kalan okumayı kullanmaz (otonom_audio.kendi_kaydi)
 const TUTMA = 0.8; // okunan metnin en az bu kadarı duyulmalı
 const KURAL = "🔒 Yalnız kendi sesin ya da sana izin veren kişinin sesi eklenir. Ünlü birinin sesi eklenmez.";
 
