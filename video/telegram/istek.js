@@ -19,7 +19,7 @@ const cozIstegi = (metin, baglam) =>
   (baglam && baglam !== metin ? `Bundan önce konuşulan (yalnız bu videoyla ilgiliyse kat; çelişen yerde yukarıdaki yazı geçerli): "${baglam.slice(-1500)}"\n\n` : "") +
   "Bunu iş emrine çevir. Kurallar:\n" +
   "- Kendini düzelttiyse (\"yok öyle değil\", \"dur\", \"olmasın\") yalnız en son söylediği geçerlidir; vazgeçtiği şey hiçbir alanda geçmez.\n" +
-  "- Bota söylediği sözler, selam, geçen videodan yakınma ve süre, kalite, yön, altyazı, müzik, kuyruk, pod sözleri iş emrine girmez.\n" +
+  "- Bota söylediği sözler, selam, geçen videodan yakınma ve süre, kalite, yön, altyazı, müzik, yayın saati, kuyruk, pod sözleri iş emrine girmez.\n" +
   "- Söylemediğini ekleme, tahmin etme, süsleme: o konuda bir şey demediyse alan boş kalır (\"\" ya da []).\n" +
   "- \"O\", \"ikisi\", \"sarılıyorlar\" gibi sözlerin kimi anlattığını yanındaki cümlelerden çöz, adını yaz (\"ikisi oturuyor, çocuk uzaktan bakıyor\" dediyse oturanlardan biri çocuk değildir).\n" +
   "- Düzgün, tam cümleli Türkçe yaz; özel adlar ve sayılar aynen kalır.\n" +
