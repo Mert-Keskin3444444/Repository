@@ -37,6 +37,7 @@ TEK_NEFES = 600                # tek seferde okutulacak en uzun metin (karakter)
 ILK_SES_EN_AZ = 0.1            # devam okumasında ilk heceden önce kalması gereken sessizlik (sn)
 ON_PAY = 0.12                  # kırpmada ilk heceden önce bırakılan pay: yumuşak ünsüzler (s, f, h) kesilmesin
 DURAK_DB, DURAK_KARE = -38.0, 8     # satır sınırı olabilecek durak: tepenin 38 dB altında, en az 80 ms
+ACIK_DB, PES_EN_COK_DB = -5.0, -9.0        # sesin 300 Hz üstü, toplamının en çok bu kadar altında kalsın; pes en çok bu kadar kısılır
 OLU = ("boş ya da geçersiz ses", "sessiz")
 # Model metnin sonuna gelince son heceyi bitirmeden durabiliyor (macera ve eğlence tonunda okumaların çoğu). Hikâyenin ardına
 # bu cümle eklenir ve duraktan kesilip atılır: yarıda kalan o olur, hikâyenin son hecesi hep tam çıkar.
@@ -277,6 +278,22 @@ def sese_gore(satirlar: list[dict], anlatici: tuple[str, str]) -> dict[tuple[str
     return gruplar
 
 
+def pesi_kis(parcalar: list[np.ndarray], sr: int) -> list[np.ndarray]:
+    """Göğüsten gelen kalın sesin pesini kısar. Düzey bütün banda göre ayarlanır: gücünün onda dokuzu 300 Hz'in altında kalan anlatıcı
+    telefonda boğuk ve müziğin gerisinde kalıyordu. Kazanç sesin bütün satırlarında aynıdır; zaten açık olan sese dokunulmaz."""
+    def egri(n, db):                # 200 Hz'e kadar `db`, 400 Hz'den sonra aynen
+        gecis = np.clip(np.log2(np.maximum(np.fft.rfftfreq(n, 1 / sr), 1) / 200), 0, 1)
+        return 10 ** (db / 20 * (1 - gecis))
+
+    x = np.concatenate(parcalar)
+    guc, ustte = np.abs(np.fft.rfft(x)) ** 2, np.fft.rfftfreq(len(x), 1 / sr) >= 300
+    for db in np.arange(0, PES_EN_COK_DB - 0.1, -0.5):
+        y = guc * egri(len(x), db) ** 2
+        if y[ustte].sum() >= 10 ** (ACIK_DB / 10) * y.sum():
+            break
+    return [np.fft.irfft(np.fft.rfft(p) * egri(len(p), db), len(p)).astype(np.float32) for p in parcalar] if db else parcalar
+
+
 def uret(is_: dict) -> dict:
     import soundfile as sf
 
@@ -303,7 +320,7 @@ def uret(is_: dict) -> dict:
     for onceki, nolar in sese_gore(is_["satirlar"], anlatici).items():
         okunan, uyari = anlat(lambda m: uret_(m, onceki), [metinler[i] for i in nolar], sr, int(is_.get("tohum", 1)), motor != "chatterbox",
                               int(is_.get("aday", ADAY)))
-        for i, p in zip(nolar, okunan):
+        for i, p in zip(nolar, pesi_kis(okunan, sr)):
             parcalar[i] = p
         uyarilar += uyari
     sureler = []
