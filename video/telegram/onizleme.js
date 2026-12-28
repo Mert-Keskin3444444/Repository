@@ -5,6 +5,7 @@
  * Worker'ın kendi AI bağlantısı podun kare modelinin aynısını (FLUX.2 klein 4B) ücretsiz günlük haktan çalıştırır. Pod daha büyük
  * çizer, kareleri denetler ve kusurluyu yeniden çizer: buradaki resim taslaktır, videonun son hâli değildir.
  */
+import { resimIndir } from "./foto.js";
 import { ANA, ciz, dugme, kisa, sabitNotu } from "./panel.js";
 
 const MODEL = "@cf/black-forest-labs/flux-2-klein-4b";
@@ -32,6 +33,9 @@ export function ortakStil(promptlar) {
 
 export const portrePromptu = (is) =>
   `${String(is.karakter).replace(/[.\s]+$/, "")}, alone, the whole body visible, on a plain light grey studio background, soft even light. ${ortakStil(is.sahne_promptlari)}`.trim();
+/** Kahramanı Mert'in fotoğrafındaki olan işin portresi (foto.js). */
+export const fotoPortresi = (is) =>
+  `The reference image is a photo or drawing of the main character: exactly the same individual, same shape, face, markings, colors and materials, now as a real solid character; everything else in it is gone. ${portrePromptu(is)}`;
 export const karePromptu = (prompt) =>
   "The reference image shows the main character: exactly the same face, age, body, clothes and hair as in that image; its plain background " +
   `is not in this shot. ${prompt} Every object exists only once in the image.`;
@@ -59,7 +63,7 @@ const tohumu = (id) => [...String(id)].reduce((t, h) => (t * 31 + h.charCodeAt(0
 const HAK_BITTI = /neuron|daily free|allocation|\b(?:3036|4006)\b/i;
 
 /** Seçilen sahneleri sırayla çizer. Çizilemeyen sahne atlanır; hak biterse durur. */
-async function sahneleriCiz(env, is, sira) {
+async function sahneleriCiz({ env, a }, is, sira) {
   const yatay = is.yayin_turu === "video";
   const boy = (a, b) => (yatay ? [b, a] : [a, b]);
   const tohum = tohumu(is.id);
@@ -75,7 +79,8 @@ async function sahneleriCiz(env, is, sira) {
       return null;
     }
   };
-  const portre = is.karakter ? await dene(portrePromptu(is), boy(272, 480), tohum) : null;
+  const foto = is.foto?.kucuk ? await resimIndir(env, a.tgCall, is.foto.kucuk) : null;
+  const portre = is.karakter ? await dene(foto ? fotoPortresi(is) : portrePromptu(is), boy(272, 480), tohum, foto) : null;
   for (const n of sira) {
     const p = is.sahne_promptlari[n];
     const jpg = await dene(portre ? karePromptu(p) : p, boy(576, 1024), tohum + 100 * (n + 1), portre);
@@ -116,7 +121,7 @@ export async function onizlemeKomutu(cmd, parts, o) {
   const toplam = is.sahne_promptlari.length;
   const sira = secilenSahneler(toplam);
   const yazili = (x) => ({ ...x, yazi: kisa(`${x.n + 1}/${toplam} • ${is.seslendirmeler?.[x.n] || is.baslik || is.konu}`, 900) });
-  const iz = [is.yayin_turu, is.karakter, ...is.sahne_promptlari].join("\n");
+  const iz = [is.yayin_turu, is.karakter, ...(is.foto ? [is.foto.kucuk] : []), ...is.sahne_promptlari].join("\n");
   const anahtar = `onizleme:${is.id}`;
   // Senaryo değişmediyse aynı resimler Telegram'ın kendi deposundan yeniden gider, haktan düşmez.
   const eski = await o.a.kvGet(env, anahtar, null, "json");
@@ -130,7 +135,7 @@ export async function onizlemeKomutu(cmd, parts, o) {
     };
     if ((await oku()) + sira.length + 1 > GUNLUK_CIZIM) return hata(GUN_DOLDU);
     await ciz(o, [`🖼 <b>${sira.length} sahne çiziliyor</b>`, "Bir dakika kadar sürer. Pod açılmaz, ücret yazmaz."], []);
-    const { kareler, harcanan, hakBitti } = await sahneleriCiz(env, is, sira);
+    const { kareler, harcanan, hakBitti } = await sahneleriCiz(o, is, sira);
     if (harcanan) await env.CHAT_MEMORY.put(SAYAC, JSON.stringify({ gun, n: (await oku()) + harcanan }), { expirationTtl: 2 * 86400 });
     if (!kareler.length) return hata(hakBitti ? GUN_DOLDU : "Sahneler şu an çizilemedi. Birazdan yeniden dener misin?");
     const kimlikler = await albumYolla(o, kareler.map(yazili));

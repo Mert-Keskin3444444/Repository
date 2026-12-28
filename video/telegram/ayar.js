@@ -145,8 +145,8 @@ async function sihirbazEkrani(o, ayar, not = "") {
       satir("yayin", "/uret_yayin"),
       satir("sure", "/uret_sure"),
       ...Array.from({ length: Math.ceil(tarzlar.length / 2) }, (_, i) => tarzlar.slice(i * 2, i * 2 + 2)),
-      [dugme("🎛 Bütün Ayarlar", "/video_ayar"), dugme("⬅ Yeni Video", "/kat_video")],
-      [ANA],
+      [dugme("🎛 Bütün Ayarlar", "/video_ayar"), dugme("📸 Kahramanlarım", "/foto")],
+      [dugme("⬅ Yeni Video", "/kat_video"), ANA],
     ]
   );
 }

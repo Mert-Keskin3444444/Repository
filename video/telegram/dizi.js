@@ -244,7 +244,7 @@ async function bolumYaz(o, d, konu, butce = OMUR_MS) {
   // Kahramanı sabitlemek için tarz da belli olmalı (uretimPaketi).
   const tarz = d.tarz || (d.karakter ? "sinematik" : "");
   // ton: cümle uzunluğu, bölümü okuyacak sesin hızına göre yazılır
-  const ayar = { ...kayitli, sure, sahne: Math.ceil(sure / 5), ...(d.karakter ? { karakter: d.karakter } : {}), ...(d.anlatici ? { ton: d.anlatici } : {}) };
+  const ayar = { ...kayitli, sure, sahne: Math.ceil(sure / 5), ...(d.karakter ? { karakter: d.karakter } : {}), ...(d.foto ? { foto: d.foto } : {}), ...(d.anlatici ? { ton: d.anlatici } : {}) };
   const paket = await a.uretimPaketi(env, diziKonusu(fikir, bolum), tarz, ayar, bitis - Date.now());
   if (!paket) return tekrar();
   const is = diziUygula(a.isKur(fikir, tarz, ayar, paket), bolum);
@@ -286,7 +286,7 @@ async function devamYaz(o, is) {
   const karakter = is.dizi?.karakter || is.karakter || String(is.sahne_promptlari?.[0] || "").split(/\.\s/)[0].trim();
   const tarz = Object.hasOwn(o.a.TARZLAR, is.tarz) ? is.tarz : Object.keys(o.a.TARZLAR).find((k) => o.a.TARZLAR[k].ad === is.tarz) || "";
   const ilk = { no: is.dizi?.bolum || 1, id: is.id, baslik: is.baslik || kisa(is.konu, 90), ...bolumNotu(is, karakter), ts: Date.now() };
-  return bolumYaz(o, yeniDizi({ ...(is.dizi ? { id: is.dizi.id, ad: is.dizi.ad } : {}), tarz, karakter, anlatici: is.anlatici || "", bolumler: [ilk] }), "");
+  return bolumYaz(o, yeniDizi({ ...(is.dizi ? { id: is.dizi.id, ad: is.dizi.ad } : {}), tarz, karakter, anlatici: is.anlatici || "", ...(is.foto ? { foto: is.foto } : {}), bolumler: [ilk] }), "");
 }
 
 // ───────── Ekranlar ─────────

@@ -121,7 +121,7 @@ const HER_SEY = () => ({
 // Menü sade kalsın derken hiçbir özellik kaybolmasın: hepsine ana ekrandan düğmeyle ulaşılır.
 const OZELLIKLER = [
   "/uret_rastgele", "/uret_konu", "/uret_sihirbaz", "/video_ayar", "/altyazi", "/trend", "/dizi", "/konusma", "/secim", "/oylar", "/film", "/otofabrika", "/kuyruk", "/gecmis", "/videolar", "/yorumlar", "/istatistik", "/yayin_mod",
-  "/podlar", "/video_durum", "/link", "/bakiye", "/depolama", "/gpulist", "/uyari", "/rapor_ayar", "/kapanma", "/kapanma yaz", "/anahtarlar", "/anahtarlar groq", "/youtube_bagla", "/sosyal", "/sosyal bagla tiktok", "/repo", "/arge", "/yardim", "/onarim", "/gelistir", "/nerede", "+/site", "/fikir", "/gunler", "/kazanc",
+  "/podlar", "/video_durum", "/link", "/bakiye", "/depolama", "/gpulist", "/uyari", "/rapor_ayar", "/kapanma", "/kapanma yaz", "/anahtarlar", "/anahtarlar groq", "/youtube_bagla", "/sosyal", "/sosyal bagla tiktok", "/repo", "/arge", "/yardim", "/onarim", "/gelistir", "/nerede", "+/site", "/fikir", "/gunler", "/kazanc", "/foto", "/foto ekle",
 ];
 
 test("menüler sade: ana ekranda ve her menüde en çok sekiz seçenek var", async () => {

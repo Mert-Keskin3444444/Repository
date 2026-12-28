@@ -15,7 +15,7 @@ const is = (id, n = 3, ek = {}) => ({
 });
 
 /** cizim(form, sıra) hata fırlatabilir; telegram(metod) false dönerse resimler reddedilir. */
-function kur({ kuyruk = [is("a1")], kv = {}, cizim = () => {}, telegram = () => true } = {}) {
+function kur({ kuyruk = [is("a1")], kv = {}, cizim = () => {}, telegram = () => true, inen = {} } = {}) {
   const store = new Map(Object.entries({ uret_kuyruk: kuyruk, ...kv }).map(([k, v]) => [k, JSON.stringify(v)]));
   const tg = [], cizilen = [];
   const env = {
@@ -40,6 +40,11 @@ function kur({ kuyruk = [is("a1")], kv = {}, cizim = () => {}, telegram = () => 
   globalThis.fetch = async (url, init = {}) => {
     assert.ok(String(url).includes("api.telegram.org"), `beklenmeyen istek: ${url}`);
     const metod = String(url).split("/").pop();
+    if (String(url).includes("/file/bot")) return new Response(inen[metod]);
+    if (metod === "getFile") {
+      const { file_id } = JSON.parse(init.body);
+      return Response.json(file_id in inen ? { ok: true, result: { file_path: file_id } } : { ok: false, description: "wrong file_id" });
+    }
     const form = init.body instanceof FormData ? init.body : null;
     const m = form ? { metod, form, medya: JSON.parse(form.get("media") || "null") } : { metod, ...JSON.parse(init.body) };
     tg.push(m);
@@ -55,6 +60,19 @@ function kur({ kuyruk = [is("a1")], kv = {}, cizim = () => {}, telegram = () => 
   return { env, store, tg, cizilen, dokun, kos: async (d) => { await dokun(d); await env.YAZAR.calistir(); }, album: () => tg.filter((m) => m.form), metin: () => tg.filter((m) => m.text).map((m) => m.text).join("\n---\n"), json: (k) => JSON.parse(store.get(k) || "null") };
 }
 const tuslar = (m) => (m.reply_markup?.inline_keyboard || []).flat().map((d) => d.callback_data);
+
+test("fotoğraftan filmin portresi fotoğrafa bakarak çizilir; fotoğraf inmezse tarifiyle çizilir", async () => {
+  for (const [kucuk, bakti] of [["orta", true], ["yok", false], ["", false]]) {
+    const b = kur({ kuyruk: [is("a1", 3, { foto: { dosya: "buyuk", kucuk, ad: "Pamuk", tanim: "beyaz kedi" } })], inen: { orta: "fotograf" } });
+    await b.kos("/onizle a1");
+    const [portre, ilk] = b.cizilen;
+    assert.equal(b.cizilen.length, 4);
+    assert.equal(portre.get("input_image_0") && (await portre.get("input_image_0").text()), bakti ? "fotograf" : null);
+    assert.equal(portre.get("prompt").startsWith("The reference image is a photo or drawing of the main character"), bakti);
+    assert.match(portre.get("prompt"), /An old man in a yellow cap, alone/);
+    assert.equal(await ilk.get("input_image_0").text(), "resim1", "sahneler fotoğrafa değil portreye bakar");
+  }
+});
 
 test("sahneler aynı kahramana bakılarak çizilir, albüm sözleriyle gelir, kart yerine döner", async () => {
   const b = kur();
