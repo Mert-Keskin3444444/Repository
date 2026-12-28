@@ -531,7 +531,7 @@ def test_her_el_bir_bilege_dusmeli(monkeypatch, kisi, en_cok, bilekler, dogru):
 
         def post_process_grounded_object_detection(self, *_, **__):
             kisiler = [[300.0 * i, 0.0, 300.0 * i + 250, 900.0] for i in range(kisi)]
-            return [{"scores": torch.tensor([0.25] * len(eller) + [0.8] * kisi), "boxes": torch.tensor(eller + kisiler),
+            return [{"scores": torch.tensor([0.26] * len(eller) + [0.8] * kisi), "boxes": torch.tensor(eller + kisiler),
                      "text_labels": ["a human hand"] * len(eller) + ["a person"] * kisi}]
 
     def olc(g, kisiler):

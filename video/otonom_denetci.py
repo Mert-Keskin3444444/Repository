@@ -25,11 +25,11 @@ SAYIM = {"el": ("a human hand. a person.", re.compile("hand"), 0.33, 0.2, 0.08),
          "ayak": ("a foot. a shoe. a boot. a person.", re.compile("foot|shoe|boot"), 0.22, 0.15, 0.03)}
 # Üçüncü kol: iki kişilik sahnede birinin üç eli, ötekinin görünmeyen eliyle toplam dördü geçmez; Qwen'in "ikiden çok kolu mu var" cevabı da
 # bozukla sağlamı ayırmadı. Poz modelinin bilekleri ayırıyor (28 Aralık): bileğine en uzak el, el boyunun katı olarak, iki kişilik 45 sağlam
-# karede en çok 0,55, üç kollu 10 karenin 7'sinde 1,35 ve üstü; tek kişilik karelerde üç elli bisikletliyle dalgıcı da buldu. Eller SAYIM'dan
-# düşük eşikle aranır: sarkan fazla eller 0,28-0,30 alıyor.
+# karede en çok 0,55, üç kollu 9 karenin 6'sında 1,35 ve üstü; tek kişilik karelerde üç elli bisikletliyi de buldu. Eller SAYIM'dan düşük
+# eşikle aranır: fazla eller 0,26-0,30 alıyor, dalgıcın belindeki çanta 0,22.
 POZ_MODEL = "usyd-community/vitpose-plus-base"          # Apache 2.0, 0,5 GB
 POZ_SURUM = "92be54d7a29e42fad47b6e2ca01dd9e685a61e0d"
-BILEK = {"el": 0.22, "gizli": 0.2, "uzak": 0.9}
+BILEK = {"el": 0.25, "gizli": 0.2, "uzak": 0.9}
 KENAR = (640, 960)                  # 704x1280 kare bu kutuya küçültülür; el ve göz sayısı bu boyda okunuyor
 
 EYLEM = 'Does this image show what this sentence describes? "{}"'
@@ -1203,7 +1203,7 @@ def bilek_yukle(cihaz: str):
 
     def olc(g, kisiler: list[list[float]]) -> list[tuple[list, list]]:
         yer, kesik = [], []
-        for pay in (1.25, 1.1):             # raslantıyla yanlış ele oturan bilek öteki kırpışta yerini buluyor: tek kırpış 10 karenin 5'ini yakaladı
+        for pay in (1.25, 1.1):             # raslantıyla yanlış ele oturan bilek öteki kırpışta yerini buluyor: tek kırpış 9 karenin 5'ini yakaladı
             for x0, y0, x1, y1 in kisiler:
                 en = pay * max(x1 - x0, 0.75 * (y1 - y0))
                 x, y, boy = (x0 + x1 - en) / 2, (y0 + y1 - en / 0.75) / 2, en / 0.75
