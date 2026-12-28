@@ -141,19 +141,22 @@ async function sihirbazEkrani(o, ayar, not = "") {
 }
 
 async function yayinModuEkrani(o, secim) {
-  const yeni = /^(auto|otomatik)$/.test(secim) ? "auto" : /^(manuel|manual)$/.test(secim) ? "manuel" : "";
+  const yeni = /^(auto|otomatik)$/.test(secim) ? "auto" : /^(manuel|manual)$/.test(secim) ? "manuel" : secim === "takvim" ? "takvim" : "";
   if (yeni) await o.env.CHAT_MEMORY.put("yt_upload_mode", yeni);
-  const oto = (yeni || (await o.a.yayinModu(o.env))) === "auto";
+  const mod = yeni || (await o.a.yayinModu(o.env));
+  const sec = (k, ad) => dugme(`${k === mod ? "✅ " : ""}${ad}`, `/yayin_mod ${k}`);
   await ciz(
     o,
     [
-      `🚀 <b>YAYIN MODU</b>: ${oto ? "🟢 OTOMATİK" : "⚪ MANUEL"}`,
+      `🚀 <b>YAYIN MODU</b>: ${{ auto: "🟢 OTOMATİK", takvim: "🗓 TAKVİM", manuel: "⚪ MANUEL" }[mod]}`,
       "",
       "🟢 Otomatik: üretim bitince video sormadan herkese açılır.",
+      "🗓 Takvim: gizli yüklenir, senin seçtiğin günlük saatlerin ilk boşunda kendiliğinden herkese açılır.",
       "⚪ Manuel: YouTube'a gizli yüklenir, sen onaylayınca herkese açılır.",
     ],
     [
-      [dugme(`${oto ? "✅ " : ""}🟢 Otomatik`, "/yayin_mod auto"), dugme(`${oto ? "" : "✅ "}⚪ Manuel`, "/yayin_mod manuel")],
+      [sec("auto", "🟢 Otomatik"), sec("takvim", "🗓 Takvim"), sec("manuel", "⚪ Manuel")],
+      mod === "takvim" ? [dugme("🗓 Takvimi ve Saatleri Aç", "/takvim")] : null,
       [dugme("🔔 Onay Bekleyenler", "/onaylar"), dugme("⬅ Ayarlar", "/ayarlar")],
       [ANA],
     ]
