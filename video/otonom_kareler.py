@@ -1031,6 +1031,38 @@ def uzuvsuz_yaz(metin: str, kahraman: str) -> str:
     return re.sub(r",? every limb clearly visible(?: and separate in mid-motion)?|, with the correct number of limbs, each growing from the body", "", metin)
 
 
+# Kahramanı eşya olan film: "anatomically correct body", "every limb", "same face, age, clothes" kâğıt geminin ucuna kuş başı çizdirdi (28 Aralık). Yalnız
+# listedeki eşya, yüzü ya da kolu yazılmamışsa.
+_ESYALAR = set("""boat ship sailboat canoe submarine balloon kite tram train locomotive car truck van bus taxi bicycle motorcycle scooter plane airplane aeroplane rocket spaceship lantern lamp
+    candle teapot kettle cup mug jar bottle umbrella key clock watch locket compass book notebook letter envelope map pencil paintbrush leaf feather snowflake seed acorn pumpkin
+    apple coin ring ball marble button shoe boot sock glove scarf hat suitcase backpack chair piano violin guitar drum bell anchor stone pebble""".split())
+_ESYA_KIMLIK = "shape, size, parts, colors, materials and wear"
+
+
+def _esya_mi(kahraman: str) -> bool:
+    return _ad(kahraman) in _ESYALAR and not re.search(r"\b(?:humanoid|anthropomorphic|living|talking|faces?|eyes?|eyed|mouth|smil\w*|arms?|hands?|legs?|feet|wear(?:s|ing))\b",
+                                                      (_cumleler(kahraman) or [""])[0], re.I)
+
+
+def esya_yaz(metin: str, kahraman: str) -> str:
+    """Kahramanı eşya olan karenin metni: canlının bedenini, yüzünü ve giysisini isteyen sözlerin yerine eşyanın biçimi."""
+    if not _esya_mi(kahraman):
+        return metin
+    ad = f"the {_kisa_ad(kahraman)}"
+    metin = _tarifteki_beden(metin)
+    for eski, yeni in (("the whole body of the character is visible", f"{ad} is visible as a whole"), ("the whole body visible", f"the whole {ad[4:]} visible"),
+                       ("The body is built", f"The {ad[4:]} is built"), (DURGUN, f"The {ad[4:]} rests in place."), (DOGAL, f"The {ad[4:]} is caught in the middle of its motion."),
+                       ("The character is caught unposed in mid-action, weight shifting, gaze on what is happening", f"The {ad[4:]} is caught in the middle of its motion"),
+                       ("the whole figure fills most of the height of the frame, every limb clearly visible and separate in mid-motion", f"{ad} is visible as a whole and fills most of the frame"),
+                       ("Medium close-up, the head, shoulders and chest fill the frame and everything below the chest is outside the frame", f"Close view, {ad} fills the frame"),
+                       ("Close-up, the head and shoulders fill the frame and everything below the chest is outside the frame", f"Close-up, {ad} fills the frame from edge to edge"),
+                       ("caught unposed in mid-action, gaze on what is happening", "caught in the middle of its motion"), ("the main character", ad), ("the same character", f"the same {ad[4:]}"),
+                       ("Only the character", f"Only {ad}"), (", with the same colors and materials", "")):
+        metin = metin.replace(eski, yeni)
+    metin = re.sub(r"\bface, age, body(?: proportions)?, clothes and hair\b", _ESYA_KIMLIK, metin)
+    return re.sub(r"\b(f)ull[- ](?:body|length)( frame\b|(?:[\s-]+\w+){0,2}[\s-]+shot\b)", r"\1ull\2", metin, flags=re.I)
+
+
 def _hayvan(kahraman: str) -> bool:
     obek = _ad_obegi(kahraman)
     return bool(_HAYVAN_ADI & set(re.findall(r"\w+", obek.lower()))) and not _hayvanci(obek)
@@ -1513,9 +1545,9 @@ def ana_prompt(bas: str, ozel: list[str], son: str, nesne: str = "", sira: str =
     # Yavru tilkinin ağzındaki yaprak ana karede sırtına pelerin gibi yapıştı, sonraki sahnelere öyle kopyalandı: elsiz kahramanın eşyası yerde durur
     yerde = (f"{_ad_obegi(nesne_tarifi)[:1].upper()}{_ad_obegi(nesne_tarifi)[1:]} lies on the ground beside the {_ad_obegi(bas).split(' ', 1)[-1]} and does not touch its body."
              if nesne and _yerde_durur(bas, nesne_tarifi) else "")
-    return uzuvsuz_yaz(_makine(" ".join(x for x in (
+    return esya_yaz(uzuvsuz_yaz(_makine(" ".join(x for x in (
         _suda(bas, son), minik_olcek(bas, son), beden, nesne, bas, yerde, "Wide master shot of this single scene: the whole body of the character is visible, "
-        f"{'' if tasinan else 'the key object is clearly visible exactly once, '}and the location is recognizable behind it.", ANATOMI, son) if x), bas), bas)
+        f"{'' if tasinan else 'the key object is clearly visible exactly once, '}and the location is recognizable behind it.", ANATOMI, son) if x), bas), bas), bas)
 
 
 def _esya_cekimi(ozel: str, kahraman: str) -> re.Match | None:
@@ -2032,6 +2064,7 @@ def sahne_promptu(bas: str, ozel: str, son: str, kimlik: str = KIMLIK, ikinci: s
         elif durgun:
             metin = (metin.replace(DOGAL, DURGUN).replace("in mid-action, weight shifting,", "in a quiet moment, settled in place,")
                      .replace("in mid-action,", "in a quiet moment, settled in place,").replace(" and separate in mid-motion", ""))
+        metin = esya_yaz(metin, bas)
         if len(tabela_resmi(postlu(yas_sayisi(metin), insan))) <= PROMPT_HARF:
             return metin
         ortak_no, onemli = _dusecek(ortak, ozel) if len(ortak) > 2 else (None, False)
@@ -2411,7 +2444,10 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
         # "Remove the clock restorer" kadını bırakıp duvardaki saati sildi: insan mesleğiyle değil "person" diye anılır
         silinen = "person" if _insan(bas) and _ad(bas) not in KISI else _kisa_ad(bas)
         durus = YUZER_DURUS if _uzuvsuz(bas, _YUZER) else "standing at a three-quarter angle" if gercek_beden(bas) else "facing the camera"        # karşıdan çizilen penguenin yüzü bozuktu
-        yan_metin |= {"portre": postlu(YAN_PORTRE.format(_kisa_ad(bas), durus), bool(_insan(bas))), "yer": BOS_YER.format(silinen)}
+        portre = esya_yaz(YAN_PORTRE.format(_kisa_ad(bas), "seen at a three-quarter angle" if _esya_mi(bas) else durus), bas)
+        if _esya_mi(bas):           # tarif yazılmayınca kâğıt geminin kırmızı bayrağı portrede kayboldu
+            portre = f"{portre} {_cumleler(bas)[0]}"
+        yan_metin |= {"portre": postlu(portre, bool(_insan(bas))), "yer": BOS_YER.format(silinen)}
     onarim = {(i, n): m for i, soru in enumerate(sorular) for n, x in enumerate(soru)
               if denetci and (m := onarim_metni(baslar[i - 1] if i else bas, x, ikinciler[i - 1] if i else ""))}
     metinler = ([postlu(f"{DIZI_KIMLIK} {ana_metin}", bool(_insan(bas))) if referans else ana_metin] + [
