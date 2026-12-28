@@ -11,6 +11,7 @@
 import { ANA, baglanti, ciz, dugme, e, kisa, tarih, uretimDurumu, uretiyorMu } from "./panel.js";
 import { DEFTER, DEFTER_BOYU, kasetAdi, onariciCalisiyor, ozet } from "./kaset.js";
 import { cfSor, groqSor } from "./model.js";
+import { sirYedegi } from "./sir_yedegi.js";
 
 /** Yalnız okuyan ekranlar. "/" ile başlayan düğme, ötekiler Mert'in yazdığı mesaj gibi işlenir. */
 export const DENENEN_EKRANLAR = ["/panel", "/kat_video", "/uret_sihirbaz", "/kuyruk", "/gecmis", "/onaylar", "/otofabrika", "/ayarlar", "/video_ayar", "/yardim", "/onarim", "/nerede", "/otopilot", "/sosyal",
@@ -174,6 +175,7 @@ export async function onarimIstegi(request, env, { guncellemeIsle, tgCall }) {
     const kaset = await env.CHAT_MEMORY.get(kasetAdi(url.searchParams.get("imza")), "text");
     return new Response(kaset, { status: kaset ? 200 : 404 });
   }
+  if (uc === "GET sir") return new Response(await sirYedegi(env)); // mühürlü: yalnız yayın işi açabilir
   if (uc === "POST yama") return Response.json(await yamaYazdir(env, await request.json()));
   if (uc === "POST sonuc") return Response.json(await sonucUcu(env, await request.json(), tgCall));
   if (uc !== "GET deneme") return new Response("", { status: 404 });

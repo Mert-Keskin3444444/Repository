@@ -6,8 +6,9 @@ import { writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { fikirBul, istekYap } from "./gelistir.mjs";
 import { ayniHata, dosyalariOku, hataOnar, kopyada, oynat, testEt } from "./is.mjs";
-import { ortamda, uc, WRANGLER, yapayZeka } from "./ortak.mjs";
+import { ortamda, uc, yapayZeka } from "./ortak.mjs";
 import { hataAra } from "./tara.mjs";
+import { botuUyandir } from "./uyandir.mjs";
 
 const DEPO = process.env.DEPO || fileURLToPath(new URL("../../", import.meta.url));
 const DAL = "feat/evrim-motoru";
@@ -90,24 +91,6 @@ async function yayinla() {
   return { hata: "Canlıda ekranlar bozuldu, önceki sürüme döndüm" };
 }
 
-/** Yalnız kodu çöken bot (HTTP 500) kırıktır; ağ kesintisi, dolan hak ve Cloudflare arızası değildir. Bir kez geri dönülür. */
-async function canliyiKoru() {
-  for (let i = 0; i < 4; i++) {
-    const r = await uc("/saglik").catch(() => null);
-    if (r?.status !== 500) return true;
-    await bekle(20000);
-  }
-  const wrangler = (...a) => spawnSync(WRANGLER[0], [...WRANGLER.slice(1), ...a], { cwd: `${DEPO}video/telegram`, encoding: "utf8" });
-  if (/Otomatik geri d/.test(wrangler("deployments", "status").stdout || "")) {
-    console.log("::error::Canlı bot hata veriyor, geri dönüş daha önce yapıldı.");
-    return false;
-  }
-  const s = wrangler("rollback", "--yes", "--message", "Otomatik geri dönüş: canlı bot hata veriyordu");
-  console.log(s.status === 0 ? "Canlı bot hata veriyordu, önceki sürüme dönüldü." : "::error::Canlı bot hata veriyor, önceki sürüme dönülemedi.");
-  if (s.status === 0) await sonuc(`s${Date.now().toString(36)}`, "geri_alindi", { yeni: { ad: "surum", yer: "Canlı bot hata veriyordu;" } });
-  return false;
-}
-
 async function geriAl(k) {
   const olmadi = async (not) => void (await sonuc(k.imza, "onarildi_kaldi", { not }));
   if (!k.commit || !git("cat-file", "-e", k.commit).ok) return olmadi("Değişikliği depoda bulamadım.");
@@ -162,7 +145,7 @@ async function isle(k, tur, calis) {
 }
 
 const durum = await uc("/onarim/durum").then((r) => (r.ok ? r.json() : null)).catch(() => null);
-if (!(await canliyiKoru())) process.exit(0);
+if (!(await botuUyandir())) process.exit(0);
 if (!durum) {
   console.log("Defter okunamadı; bot henüz onarım uçlarını taşımıyor ya da ağ kesik.");
   process.exit(0);

@@ -2,7 +2,8 @@
 // Günlüğü herkese açıktır: anahtar, hesap ve sohbet metni yazılmaz.
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { ANAHTAR_OZETI, uc, WRANGLER } from "./ortak.mjs";
+import { uc, WRANGLER, YAYIN_DEGERLERI } from "./ortak.mjs";
+import { YEDEK_ANAHTAR } from "./sir.mjs";
 
 const KLASOR = fileURLToPath(new URL("../../video/telegram/", import.meta.url));
 const ARA_MS = Number(process.env.ARA_MS || 4000);
@@ -55,7 +56,7 @@ const eskiListe = (await sor("/onarim/deneme"))?.ekranlar;
 const zatenKirik = eskiListe ? await kirikEkranlar(eskiListe) : {};
 if (Object.keys(zatenKirik).length) console.log("Yayından önce de kırık olan ekranlar:", zatenKirik);
 
-const yayin = wrangler("deploy", "--var", `SURUM:${SURUM}`, "--var", `ONARIM_OZET:${ANAHTAR_OZETI}`);
+const yayin = wrangler("deploy", ...YAYIN_DEGERLERI(SURUM, YEDEK_ANAHTAR));
 yaz(yayin.cikti);
 if (!yayin.ok) {
   console.log("::error::Cloudflare yeni sürümü kabul etmedi. Bot eski sürümle çalışıyor.");

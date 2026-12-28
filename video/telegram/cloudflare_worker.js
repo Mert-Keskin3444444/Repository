@@ -4536,30 +4536,58 @@ async function webhookGecerli(env, request) {
   return (await kvGet(env, "webhook_koruma")) === "kapali";
 }
 
-// Cron: anahtarı mevcut webhook adresine kaydeder. Telegram'ın kendi mesajları reddedilmeye başlarsa
-// önce yeniden kaydeder, yine olmazsa korumayı kapatır ki bot kilitli kalmasın.
+async function webhookYaz(env, { url, max_connections, allowed_updates }, ek = {}) {
+  const r = await tgCall(env.TELEGRAM_BOT_TOKEN, "setWebhook", {
+    url,
+    secret_token: await webhookAnahtari(env),
+    ...(max_connections ? { max_connections } : {}),
+    ...(allowed_updates ? { allowed_updates } : {}),
+    ...ek,
+  });
+  return Boolean(r?.ok);
+}
+
+const TIKALI_TUR = 3; // çeyrek saatlik turla yarım saatten uzun
+/**
+ * Cron: Telegram'ın bota ulaştığı bağlantıyı korur. Bağlantı silinir ya da başka yere çevrilirse bot açık görünür ama Mert'i duymaz: adres
+ * saklanır ve geri yazılır. Botun açamadığı bir mesaj arkadakileri yarım saattir bekletiyorsa bekleyenler bırakılır. Anahtarı da burada
+ * kaydeder: Telegram'ın kendi mesajları reddedilmeye başlarsa önce yeniden kaydeder, yine olmazsa korumayı kapatır ki bot kilitli kalmasın.
+ */
 async function webhookKoru(env) {
   if (!env.CHAT_MEMORY) return;
   const info = (await tgCall(env.TELEGRAM_BOT_TOKEN, "getWebhookInfo", {}))?.result;
-  if (!info?.url) return;
+  if (!info) return;
+  const soyle = (text) => tgCall(env.TELEGRAM_BOT_TOKEN, "sendMessage", { chat_id: env.TELEGRAM_USER_ID, text });
+  const { url, max_connections, allowed_updates } = info;
+  const kayit = await env.CHAT_MEMORY.get("webhook_adres", { type: "json" });
+  if (url !== kayit?.url) {
+    if (kayit?.url) {
+      if (await webhookYaz(env, kayit)) await soyle("🔌 Telegram bağlantım kopmuştu, geri kurdum. Bu arada yazdıkların şimdi işleniyor.");
+      return;
+    }
+    if (!url) return;
+    await env.CHAT_MEMORY.put("webhook_adres", JSON.stringify({ url, max_connections, allowed_updates }));
+  }
+  const hataTaze = Date.now() / 1000 - Number(info.last_error_date || 0) < 16 * 60;
+  const reddediliyor = /401/.test(String(info.last_error_message || "")) && hataTaze;
+  const tikali = Number(await kvGet(env, "webhook_tikali", "0"));
+  if (info.pending_update_count > 0 && hataTaze && !reddediliyor) {
+    if (tikali + 1 < TIKALI_TUR) await env.CHAT_MEMORY.put("webhook_tikali", String(tikali + 1), { expirationTtl: 3600 });
+    else if (await webhookYaz(env, info, { drop_pending_updates: true })) {
+      await env.CHAT_MEMORY.delete("webhook_tikali");
+      await soyle("🧹 Açamadığım bir mesaj yüzünden yarım saattir yazdıklarını alamıyordum. Bekleyenleri bıraktım, şimdi duyuyorum. Son yarım saatte istediklerini yeniden yaz.");
+    }
+    return;
+  }
+  if (tikali) await env.CHAT_MEMORY.delete("webhook_tikali");
   const koruma = await kvGet(env, "webhook_koruma");
-  const reddediliyor = /401/.test(String(info.last_error_message || "")) && Date.now() / 1000 - Number(info.last_error_date || 0) < 16 * 60;
   if (koruma === "kapali" || (koruma === "on" && !reddediliyor)) return;
   if (koruma === "on" && (await kvGet(env, "webhook_onarim"))) {
     await env.CHAT_MEMORY.put("webhook_koruma", "kapali");
-    await tgCall(env.TELEGRAM_BOT_TOKEN, "sendMessage", {
-      chat_id: env.TELEGRAM_USER_ID,
-      text: "⚠️ Sahte mesaj koruması Telegram'la uyuşmadı, bot kilitlenmesin diye kapatıldı.",
-    });
+    await soyle("⚠️ Sahte mesaj koruması Telegram'la uyuşmadı, bot kilitlenmesin diye kapatıldı.");
     return;
   }
-  const r = await tgCall(env.TELEGRAM_BOT_TOKEN, "setWebhook", {
-    url: info.url,
-    secret_token: await webhookAnahtari(env),
-    ...(info.max_connections ? { max_connections: info.max_connections } : {}),
-    ...(info.allowed_updates ? { allowed_updates: info.allowed_updates } : {}),
-  });
-  if (!r?.ok) return;
+  if (!(await webhookYaz(env, info))) return;
   if (koruma === "on") await env.CHAT_MEMORY.put("webhook_onarim", "1", { expirationTtl: 3600 });
   await env.CHAT_MEMORY.put("webhook_koruma", "on");
 }
