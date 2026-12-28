@@ -323,7 +323,7 @@ const AYARLAR = {
   yayin_modu: { ad: "Yayın modu", komut: "/yayin_mod", degerler: ["auto", "takvim", "manuel"] },
   gunluk_rapor: { ad: "Günlük rapor saati", komut: "/rapor_ayar", degerler: ["9", "12", "18", "21", "kapat"] },
   hatirlatma: { ad: "Üretim hatırlatması", komut: "/hatirlat", degerler: ["9", "12", "18", "21", "kapat"] },
-  karne_haberi: { ad: "Patlayan video haberi ve haftalık karne", komut: "/karne haber", degerler: ["ac", "kapat"] },
+  karne_haberi: { ad: "Patlayan video haberi, karne", komut: "/karne haber", degerler: ["ac", "kapat"] },
   bakiye_uyarisi: { ad: "Bakiye uyarısı ($)", komut: "/uyari", degerler: ["1", "2", "5", "10", "kapat"] },
   // Yeni videoların ayarları panelle aynı tablodan gelir; panelde gizli olan burada da görünmez.
   ...Object.fromEntries(acikAyarlar().map(([k, t]) => [{ res: "kalite", yayin: "bicim", anlatici: "ses", tts: "ses_motoru" }[k] || k, { ad: `Yeni videolar • ${t.ad}`, komut: t.ekran || `/video_ayar ${k}`, degerler: Object.keys(t.degerler) }])),
@@ -453,13 +453,13 @@ const ISLER = {
     },
   },
   otopilot: {
-    ne: "HER GÜN ya da ARALIKSIZ kendiliğinden pod açıp video üretir (deger: Mert'in saat, gün, günlük video ve para sözü aynen, ör. \"günde 5 video, en çok 3 dolar, saat 9 ve 21, hafta içi\" ya da \"aralıksız, günde 4 dolar\"); bir kerelik üretim seri_uretim'dir",
+    ne: "HER GÜN ya da ARALIKSIZ kendiliğinden üretir (deger: Mert'in saat, gün, adet ve para sözü aynen, ör. \"günde 5 video, en çok 3 dolar, saat 9 ve 21\"); bir kerelik üretim seri_uretim'dir",
     hazirla: async (o, v, d) => {
       const x = metindenAyar(v.deger);
       return { metin: `✈️ Otopilot: ${await ayarMetni(o, x, d.gecmis)}`, komut: `/otopilot ac ${komutKodu(x)}`.trim(), onay: "✈️ Otopilotu Aç" };
     },
   },
-  otopilot_kapat: { ne: "otopilotu (kendiliğinden üretimi) durdurur", hazirla: () => ({ metin: "✈️ Otopilot kapandı", komut: "/otopilot kapat" }) },
+  otopilot_kapat: { ne: "otopilotu durdurur", hazirla: () => ({ metin: "✈️ Otopilot kapandı", komut: "/otopilot kapat" }) },
   bota_ozellik: {
     ne: "botun kendi koduna yeni özellik yazar ya da davranışını değiştirir; video işi değildir (metin: ne istediği, bütün ayrıntısıyla)",
     hazirla: (o, v) => (String(v.metin || "").trim() ? { metin: "🧬 İsteğini geliştirme defterime yazdım, bitince haber veririm", komut: `/gelistir ${v.metin}`, basari: /deftere yazdım/ } : { hata: "Botta neyin değişeceğini yazmalısın." }),
