@@ -47,6 +47,42 @@ export function gunluSaat(ts, simdi = Date.now()) {
   return `${GUNLER[new Date(`${g}T00:00:00Z`).getUTCDay()]} ${gunAy} ${saat}`;
 }
 
+const GUN_ADI = ["pazar", "pazartesi", "salı", "çarşamba", "perşembe", "cuma", "cumartesi"];
+// "Saat 8de evden çıkar" hikâyedir: araya yalnız videoyu ya da kanalı anan söz girebilir.
+const YAYIN_FIILI = "(?:yayınla(?!n?d|n?m)|yayına\\s+(?:gir|al|ver)|yayında\\s+ol|çıksın|paylaş(?!t|ıld|ıyo)|yükle(?!n?d|n?m|n?iyo))";
+const YAYIN_GUNU = `(?:(?<gunu>bugün|yarın|öbür gün|ertesi gün|(?:${[...GUN_ADI].sort((x, y) => y.length - x.length).join("|")})(?:\\s+gün[üu])?)\\s+)?`;
+const SAYI_ADI = ["sıfır", "bir", "iki", "üç", "dört", "beş", "altı", "yedi", "sekiz", "dokuz"];
+const YAYIN_SAATI = `${YAYIN_GUNU}(?:(?<vakit>sabah|öğlen?|öğleden sonra|akşam|gece)\\p{L}*\\s+)?(?<saatli>saat\\s+)?(?:(?<sa>\\d{1,2})|(?<on>on|yirmi)?\\s*(?<bir>${SAYI_ADI.slice(1).join("|")})?(?<=\\p{L}{2}))(?:[:.](?<dk>\\d{2})|(?<bucuk>\\s*buçuk))?(?!\\d|\\s*(?:saniye|sn|sahne|video|dakika|dk|yaş|kişi|tane|\\.))`;
+const SAATTE = "\\s*'?(?<eki>[dt][ea]|y?[ae]|[iıuü])?(?!\\p{L})";
+const YAYIN_SOZU = [`${YAYIN_SAATI}${SAATTE}(?:\\s+(?:gibi|civarı|olunca|için|bu|bunu|onu|video|youtube|kanal|herkese|otomatik|kendiliğinden)\\p{L}*)*\\s+${YAYIN_FIILI}`, `${YAYIN_FIILI}\\p{L}*\\s+${YAYIN_SAATI}${SAATTE}`].map((r) => new RegExp(`(?<!\\p{L})${r}`, "u"));
+/** "Akşam sekizde" saattir; "bir de yayınla", "onda çıksın" değildir: yazıyla söylenen saatin önünde gün, vakit ya da "saat", sonunda -de aranır. */
+const yayinSozu = (metin) => YAYIN_SOZU.map((r) => String(metin).toLocaleLowerCase("tr").match(r)).find((m) => m && (m.groups.sa || (/^[dt]/.test(m.groups.eki || "") && (m.groups.gunu || m.groups.vakit || m.groups.saatli))));
+/** Yayın sözü çıkarılmış yazı: "yarın 18'de çıksın" senaryoya girmesin. */
+export function yayinsiz(metin) {
+  const m = yayinSozu(metin), yazi = String(metin);
+  return m ? `${yazi.slice(0, m.index)} ${yazi.slice(m.index + m[0].length).replace(/^\p{L}+/u, "")}`.replace(/\s+/g, " ").trim() : yazi;
+}
+/** "yarın 18'de çıksın", "cuma akşam 8de yayınla" → yayın anı; söz yayınla ilgili değilse ya da saat söylenmediyse 0. */
+export function yayinOku(metin, simdi = Date.now()) {
+  const m = yayinSozu(metin);
+  if (!m) return 0;
+  const { gunu = "", vakit = "", sa, on, bir, bucuk } = m.groups, dk = bucuk ? 30 : m.groups.dk || 0;
+  let saat = Number(sa ?? ({ on: 10, yirmi: 20 }[on] || 0) + Math.max(0, SAYI_ADI.indexOf(bir)));
+  if (saat > 24 || Number(dk) > 59) return 0;
+  if (vakit === "gece" && saat === 12) saat = 24;
+  else if (saat < 12 && (/^(?:akşam|öğleden)/.test(vakit) || (vakit === "gece" && saat > 5) || (/^öğle/.test(vakit) && saat < 6) || (!vakit && saat && saat < 8))) saat += 12; // "yarın 6da çıksın" sabaha karşı değildir
+  const gece = Date.parse(`${gun(simdi)}T00:00:00+03:00`), an = gece + saat * 3600000 + Number(dk) * 60000;
+  if (/^(?:öbür|ertesi)/.test(gunu)) return an + 2 * GUN;
+  if (gunu === "yarın") return an + GUN;
+  const hafta = GUN_ADI.indexOf(gunu.split(" ")[0]);
+  if (hafta >= 0) {
+    const fark = (hafta - new Date(`${gun(simdi)}T00:00:00Z`).getUTCDay() + 7) % 7;
+    return an + (fark || (an > simdi ? 0 : 7)) * GUN;
+  }
+  if (an > simdi) return an;
+  return gunu ? 0 : an + GUN; // "bugün 15'te" ama saat geçmiş
+}
+
 /** Videoları sırayla boş saatlere koyar. Döner: videoId -> yayın anı; zaten planlı video yerinde kalır. */
 export async function takvimeKoy(o, videolar) {
   const [plan, saatler] = await Promise.all([oku(o, "yayin_plani", []), takvimSaatleri(o)]);
@@ -57,10 +93,31 @@ export async function takvimeKoy(o, videolar) {
   return Object.fromEntries(son.filter((p) => videolar.includes(p.videoId)).map((p) => [p.videoId, p.ts]));
 }
 
-/** Takvim modunda biten videonun bildirimi: metin ve düğmeler onay yerine yayın saatini gösterir. Mod kapalıysa ya da Mert videoyu takvimden çıkardıysa null. */
-export async function takvimBildirimi(o, videoId, metin) {
-  if ((await o.a.yayinModu(o.env)) !== "takvim" || (await oku(o, "uretim_gecmis", [])).some((k) => k.videoId === videoId && k.takvim_disi)) return null;
-  const ts = (await takvimeKoy(o, [videoId]))[videoId];
+/** Mert videoyu isterken saat verdiyse o ana koyar; saat bu arada geçtiyse ilk zamanlayıcı turunda açılır. */
+async function saatineKoy(o, videoId, an) {
+  const plan = await oku(o, "yayin_plani", []);
+  const ts = plan.find((p) => p.videoId === videoId)?.ts || Math.max(an, Date.now());
+  if (!plan.some((p) => p.videoId === videoId)) await yaz(o, "yayin_plani", [...plan, { videoId, ts }]);
+  return ts;
+}
+
+/**
+ * Takvim modunda ya da istenirken saati söylenen (yayinAni) biten videonun bildirimi: metin ve düğmeler onay yerine yayın saatini
+ * gösterir. Mod kapalıysa ya da Mert videoyu takvimden çıkardıysa null. "Onayımla" modunda verilen saat de düğmesini bekler.
+ */
+export async function takvimBildirimi(o, videoId, metin, yayinAni = 0) {
+  const mod = await o.a.yayinModu(o.env);
+  if (mod === "takvim" && yayinAni < Date.now()) yayinAni = 0; // söylediği saat geçmiş: sıradaki boş saate girer
+  if (mod === "auto") yayinAni ||= (await oku(o, "yayin_plani", [])).find((p) => p.videoId === videoId)?.ts || 0; // bildirim ikinci kez geldi, iş kuyruktan düşmüş
+  if ((mod !== "takvim" && !yayinAni) || (await oku(o, "uretim_gecmis", [])).some((k) => k.videoId === videoId && k.takvim_disi)) return null;
+  if (mod === "manuel") {
+    if (yayinAni < Date.now() + PAY_MS) return null;
+    return {
+      text: `${metin}\n\n🗓 ${gunluSaat(yayinAni)} çıksın demiştin. Aşağıdaki düğmeye basarsan o saatte kendiliğinden açılır.`,
+      tuslar: [[dugme(`🗓 ${gunluSaat(yayinAni)} Yayınla`, `/zamanla ${videoId} ${yayinAni / 1000}`, "success")], [dugme("🚀 Hemen Yayınla", `/yayinla ${videoId}`), dugme("⏰ Başka Saat", `+/zamanla ${videoId}`)], [dugme("✏️ Düzenle", `+/yt ${videoId}`)]],
+    };
+  }
+  const ts = yayinAni ? await saatineKoy(o, videoId, yayinAni) : (await takvimeKoy(o, [videoId]))[videoId];
   const [ilk, , ...kalan] = String(metin).split("\n"); // ikinci satır "aşağıdan yayınla" der, burada geçersizdir
   return {
     text: [ilk.replace(/^✅ HAZIR, ONAYINI BEKLİYOR/, "✅ HAZIR, TAKVİMDE"), `🗓 ${gunluSaat(ts)} kendiliğinden yayınlanacak. O zamana kadar gizli; beğenmezsen takvimden çıkar.`, ...kalan].join("\n"),

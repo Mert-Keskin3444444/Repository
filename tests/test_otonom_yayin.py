@@ -699,6 +699,20 @@ def test_yayin_modu_yukleme_aninda_okunur(daemon, tmp_path, basta, sonra, herkes
     assert ("yayin" in giden[-1]) is not herkese_acik                       # gizliyse Telegram'da yayın düğmesi çıkar
 
 
+def test_saati_soylenen_video_otomatik_modda_da_gizli_yuklenir(daemon, tmp_path):
+    """Mert "yarın 18'de çıksın" dediyse video hemen herkese açılmaz; saatinde bot açar."""
+    v, yayin = tmp_path / "v.mp4", []
+    v.write_bytes(b"x")
+    daemon.setattr(d, "fetch_queue", lambda: {"queue": [], "yt_upload_mode": "auto"})
+    daemon.setattr(d, "bildir", lambda p, deneme=3: True)
+    daemon.setattr(d, "_latest_mp4_fps", lambda p=None: 60.0)
+    daemon.setattr(d, "_fetch_runpod_balance", lambda: None)
+    daemon.setattr(d, "youtube_yayinla", lambda v, m, dikey, otomatik, **k: yayin.append(otomatik) or
+                   {"ok": True, "video_id": "VID", "url": "https://youtu.be/VID", "hata": "", "uyarilar": []})
+    d.process_job({**YENI, "id": "a1", "hazir_video": str(v), "yayin_ani": 1798560000000}, "auto")
+    assert yayin == [False]
+
+
 def test_arsiv_surerken_gelen_is_kapanan_podda_kalmaz(daemon):
     t, olay = _saat(daemon), []
     kuyruk = []

@@ -12,7 +12,7 @@ import { diziAyari, diziKonusu, diziUygula, diziyiYenile } from "./dizi.js";
 import { secimKonusu, secimUygula } from "./etkilesim.js";
 import { altyaziAdi, altyaziEkrani, altyaziMi } from "./gorunum.js";
 import { izlenmeSatiri } from "./koc.js";
-import { takvimBosaldi } from "./takvim.js";
+import { gunluSaat, takvimBosaldi } from "./takvim.js";
 import { hedefZamanlayici } from "./hedef.js";
 import { gunZamanlayici } from "./gunler.js";
 import { karneZamanlayici } from "./karne.js";
@@ -385,6 +385,7 @@ async function isKarti(o, id, not = "") {
     `🎬 <b>${e(kisa(is.baslik || is.konu, 110))}</b>`,
     `${uretiliyor ? "⚙️ Şu an üretiliyor, değiştirilemez" : `Sıra ${i + 1}/${kuyruk.length}`} • ${turu(is.yayin_turu)} • ${is.sure || 15} sn • ${e(is.cozunurluk || "720p60")}`,
     [is.tarz && `🎨 ${e(o.a.TARZLAR[is.tarz]?.ad || is.tarz)}`, is.anlatici && `🎙 ${anlaticiAdi(is.anlatici)}`].filter(Boolean).join(" • ") || null,
+    is.yayin_ani ? `🗓 Yayın: ${gunluSaat(is.yayin_ani)}` : null,
     is.dizi ? `📺 ${e(is.dizi.ad)} • ${is.dizi.bolum}. bölüm` : null,
     is.foto ? `📸 Kahraman: ${e(is.foto.ad)}, ${e(is.foto.tanim)}` : null,
     [is.ara_cekimler?.length && (yakinPlanli(is) ? "🎬 Sinema kurgusu" : "⚡ Sade kurgu"), is.bolumler ? "" : `🔤 Altyazı: ${altyaziAdi(is.altyazi)}`, is.kapak && `🖼 ${e(is.kapak)}`].filter(Boolean).join(" • ") || null,
@@ -458,7 +459,7 @@ async function yeniSenaryo(o, is, istek = "", { butce, yerine } = {}) {
   const paket = await o.a.uretimPaketi(o.env, konu, is.tarz || "", ayar, butce);
   if (!paket) return null;
   const kurulan = o.a.isKur(is.konu, is.tarz, ayar, paket);
-  return { dizi, yeni: { ...(is.secim ? secimUygula(kurulan, is.secim) : dizi ? diziUygula(kurulan, dizi) : kurulan), id: is.id, ...(istek ? { istek } : {}) } };
+  return { dizi, yeni: { ...(is.secim ? secimUygula(kurulan, is.secim) : dizi ? diziUygula(kurulan, dizi) : kurulan), id: is.id, ...(istek ? { istek } : {}), ...(is.yayin_ani ? { yayin_ani: is.yayin_ani } : {}) } };
 }
 
 /**
@@ -466,7 +467,7 @@ async function yeniSenaryo(o, is, istek = "", { butce, yerine } = {}) {
  * yenilendiyse sesi ve metinleri o senaryonundur, yalnız üretim ayarları alınır.
  */
 export function aradaDegisen(once, simdi) {
-  const alanlar = ["cozunurluk", "altyazi", "kurgu"];
+  const alanlar = ["cozunurluk", "altyazi", "kurgu", "yayin_ani"];
   if (String(once.seslendirmeler) === String(simdi.seslendirmeler)) alanlar.push("anlatici", "anlatici_elle", "baslik", "aciklama", "ilk_yorum", "kapak", "elle");
   return Object.fromEntries(alanlar.filter((k) => once[k] !== simdi[k]).map((k) => [k, simdi[k]]));
 }

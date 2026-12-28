@@ -544,7 +544,8 @@ def _yayinla_ve_bitir(job: dict, metin: dict, yt_mode: str, mp4_path: str | None
         durum = _durum_oku()
         durum[jid] = {**durum.get(jid, {}), "hazir": os.path.abspath(mp4_path)}
         _durum_yaz(durum)
-        yt_mode = _yayin_modu(yt_mode)
+        # yayin_ani: Mert bu videoya saat verdi. Gizli yüklenir, saatinde bot açar.
+        yt_mode = "manuel" if job.get("yayin_ani") else _yayin_modu(yt_mode)
 
         def yuklendi(video_id: str, url: str) -> None:
             durum = _durum_oku()
