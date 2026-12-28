@@ -110,7 +110,7 @@ export const EMIR_SONU =
   "Sonu kanal sahibi yazdı: yeni dönüş, gizli kimlik, \"meğer rüyaymış\" gibi başka bir sürpriz uydurma. Merak, onun sonunu son sahneye kadar saklamaktan doğar: ipucu, o sonun baştan göz önünde duran küçük bir izidir; dönüş, onun anlattığı olaylardan biridir. ";
 /** Olayları anlatıp sonu yazmadıysa: "Aslında" ile başlayan adaylar kapıda duran babayı "fotoğrafmış" çıkarıyordu, "yazma" demek yetmedi. "Çünkü" anlatılanı çürütemez. */
 export const EMIR_ACIK_FINAL =
-  '"final_adaylari": iş emrindeki son olayın nedenini ya da öncesini açıklayan, birbirinden farklı üç gerçek (dizi), her biri "Çünkü" ile başlayan en çok 10 kelimelik cümle, "final": adayların en mantıklısı ve en dokunaklısı; on yaşındaki çocuk tek okuyuşta anlar; tek karede görünen bir kişiye, hayvana veya eşyaya dayanır, ';
+  '"final_adaylari": iş emrindeki son olayın nedenini ya da öncesini açıklayan, birbirinden farklı üç gerçek (dizi), her biri "Çünkü" ile başlayan en çok 10 kelimelik cümle, "final": adayların en mantıklısı ve onun istediği duyguya en uyanı (komik istediyse güldüren, istemediyse dokunaklı bir neden); on yaşındaki çocuk tek okuyuşta anlar; tek karede görünen bir kişiye, hayvana veya eşyaya dayanır (ruh, hayalet, zaman, kader, rüya, lanet final olamaz); iş emrinde bir sır ya da gizem varsa onun somut cevabıdır, ';
 export const EMIR_ACIK_SON =
   "Kanal sahibi sonu yazmadı ama anlattığı her kişi, olay ve söz gerçekten oldu: hiçbiri hayal, rüya, fotoğraf ya da başkası çıkmaz. Son sahnede onun anlattığı son olay ya da söz görünür; sürpriz, o anın neden bu kadar önemli olduğudur (\"Çünkü o yaşlı at, yangında onu sırtında taşıyan attı\"; örneği kopyalama). ";
 /** Olayları Mert anlattıysa basamakların yerine geçer. */
