@@ -7,6 +7,9 @@ export const WRANGLER = (process.env.WRANGLER || "npx -y wrangler@4.176.0").spli
 const ANAHTAR = createHmac("sha256", process.env.CLOUDFLARE_API_TOKEN || "").update("mert-engine-onarim-v1").digest("hex");
 export const ANAHTAR_OZETI = createHash("sha256").update(ANAHTAR).digest("hex");
 
+/** Her yayında bota yeniden verilen değerler (gizli değildir). */
+export const YAYIN_DEGERLERI = (surum, yedekAnahtari) => ["--var", `SURUM:${surum}`, "--var", `ONARIM_OZET:${ANAHTAR_OZETI}`, "--var", `YEDEK_ANAHTAR:${yedekAnahtari}`];
+
 export async function uc(yol, govde, ms = 25000) {
   return fetch(`${ADRES}${yol}`, { method: govde ? "POST" : "GET", headers: { "x-onarim": ANAHTAR }, body: govde && JSON.stringify(govde), signal: AbortSignal.timeout(ms) });
 }

@@ -9,8 +9,9 @@ import { ayniHata, dosyalariOku, hataOnar, kopyada, oynat, testEt } from "./is.m
 import { KENDI_DOSYA } from "./kapi.mjs";
 import { ornekKaset } from "./ornek.mjs";
 import { ozellikCikar } from "./ozellik_yaz.mjs";
-import { ortamda, uc, WRANGLER, yapayZeka } from "./ortak.mjs";
+import { ortamda, uc, yapayZeka } from "./ortak.mjs";
 import { hataAra } from "./tara.mjs";
+import { botuUyandir } from "./uyandir.mjs";
 import { yanlisOnar } from "./yanlis.mjs";
 
 const DEPO = process.env.DEPO || fileURLToPath(new URL("../../", import.meta.url));
@@ -94,24 +95,6 @@ async function yayinla() {
   return { hata: "Canlıda ekranlar bozuldu, önceki sürüme döndüm" };
 }
 
-/** Yalnız kodu çöken bot (HTTP 500) kırıktır; ağ kesintisi, dolan hak ve Cloudflare arızası değildir. Bir kez geri dönülür. */
-async function canliyiKoru() {
-  for (let i = 0; i < 4; i++) {
-    const r = await uc("/saglik").catch(() => null);
-    if (r?.status !== 500) return true;
-    await bekle(20000);
-  }
-  const wrangler = (...a) => spawnSync(WRANGLER[0], [...WRANGLER.slice(1), ...a], { cwd: `${DEPO}video/telegram`, encoding: "utf8" });
-  if (/Otomatik geri d/.test(wrangler("deployments", "status").stdout || "")) {
-    console.log("::error::Canlı bot hata veriyor, geri dönüş daha önce yapıldı.");
-    return false;
-  }
-  const s = wrangler("rollback", "--yes", "--message", "Otomatik geri dönüş: canlı bot hata veriyordu");
-  console.log(s.status === 0 ? "Canlı bot hata veriyordu, önceki sürüme dönüldü." : "::error::Canlı bot hata veriyor, önceki sürüme dönülemedi.");
-  if (s.status === 0) await sonuc(`s${Date.now().toString(36)}`, "geri_alindi", { yeni: { ad: "surum", yer: "Canlı bot hata veriyordu;" } });
-  return false;
-}
-
 /** Yeni özellik ekleyen değişiklik, üstüne başka özellik geldiyse geri çevrilemez (liste değişmiştir): özellik listeden çıkarılır. */
 function ozelligiCikar(commit) {
   const eklenen = git("show", "--diff-filter=A", "--name-only", "--format=", commit, "--", "video/telegram").cikti.split("\n").map((yol) => yol.split("/").pop().match(KENDI_DOSYA)?.[1]).filter(Boolean);
@@ -181,7 +164,7 @@ async function isle(k, tur, calis) {
 }
 
 const durum = await uc("/onarim/durum").then((r) => (r.ok ? r.json() : null)).catch(() => null);
-if (!(await canliyiKoru())) process.exit(0);
+if (!(await botuUyandir())) process.exit(0);
 if (!durum) {
   console.log("Defter okunamadı; bot henüz onarım uçlarını taşımıyor ya da ağ kesik.");
   process.exit(0);
