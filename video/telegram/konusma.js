@@ -8,9 +8,12 @@
  * İşe yazılan alan: konusanlar = sahne başına { kim: "kahraman" | "ikinci", ses, ad } ya da null (o sözü anlatıcı okur). Sesi okuyan ve dudağı
  * söze uyduran taraf video/otonom_konusma.py; ses adları oradaki SESLER ile aynıdır (test denetler).
  */
+import { TARZLAR } from "./tarz.js";
+
 export const konusmali = (ayar) => ayar?.konusma === "acik";
 // Kahramanı insan olmayan ya da sözsüz anlatılan tarzlarda konuşma açılmaz, video her zamanki gibi anlatıcıyla çıkar.
-const KONUSMAYAN_TARZ = new Set(["doga", "mini", "asmr", "fener"]);
+// Hamur, piksel ve kâğıt yüzde dudağı söze uyduran model tutmaz: o insan yüzünü arar.
+const KONUSMAYAN_TARZ = new Set(["doga", "mini", "asmr", "fener", ...Object.keys(TARZLAR).filter((k) => TARZLAR[k].malzeme)]);
 export const konusurMu = (ayar, tarz) => konusmali(ayar) && !KONUSMAYAN_TARZ.has(tarz);
 
 // ───────── Kimin sesi ─────────

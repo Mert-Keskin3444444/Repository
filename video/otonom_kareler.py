@@ -701,6 +701,17 @@ _CINSI_YAZILI = re.compile(rf"\b(?:{_KADIN_ADI}|(?!(?:hu|ger|ro|sha|talis|otto)m
                            r"his|her|he|she|him)\b", re.I)
 
 
+# Görünüm yalnız sonda yazılınca uzun tarif ağır basıyor: gölge oyunu ve minyatür düz çizgi filme döndü. Adı başa yazılınca ikisi de tuttu (28 Aralık,
+# aynı tohum). "Doğadaki gibi" sözü çizimi gerçeğe çekiyordu. Yalnız botun "Animated ..." diye başlayan görünümlerinde; öncekiler olduğu gibi kalır.
+_CIZIM_ADI = re.compile(r"Animated ([^,.]+?)(?: look)?(?=[,.])")
+ANATOMI_CIZIM = "Every character has the correct number of limbs, each growing from the body."
+
+
+def cizim_dili(metin: str, son: str) -> str:
+    m = _CIZIM_ADI.match((_cumleler(son) or [""])[-1])
+    return f"{m[1][:1].upper()}{m[1][1:]}. {metin.replace(ANATOMI, ANATOMI_CIZIM)}" if m else metin
+
+
 def postlu(metin: str, insan: bool) -> str:
     """İnsan olmayan kahramanın kimlik cümlesine postunu ve tüyünü ekler. Her kahramana ortak yazılınca "hair, fur or feathers" sözü sihirbazın portresinde
     başına tüy, yeninin ucuna kürk çizdirdi, o portre de bütün yana dönük sahnelere referanstır (28 Aralık)."""
@@ -1348,7 +1359,9 @@ def uzuvsuz_yaz(metin: str, kahraman: str) -> str:
 # listedeki eşya, yüzü ya da kolu yazılmamışsa.
 _ESYALAR = set("""boat ship sailboat canoe submarine balloon kite tram train locomotive car truck van bus taxi bicycle motorcycle scooter plane airplane aeroplane rocket spaceship lantern lamp
     candle teapot kettle cup mug jar bottle umbrella key clock watch locket compass book notebook letter envelope map pencil paintbrush leaf feather snowflake seed acorn pumpkin
-    apple coin ring ball marble button shoe boot sock glove scarf hat suitcase backpack chair piano violin guitar drum bell anchor stone pebble""".split())
+    apple coin ring ball marble button shoe boot sock glove scarf hat suitcase backpack chair piano violin guitar drum bell anchor stone pebble
+    bar block cube slab slice sheet layer stack row pile soap slime sponge foam wax clay dough loaf bread cake cupcake cookie pastry pie chocolate honey syrup jelly cheese butter ice
+    vase bowl plate pot glass tile brick plank log board gemstone domino dominoes bead beads ribbon rope thread yarn carpet rug paper sand paint ink wheel gear pendulum top""".split())
 _ESYA_KIMLIK = "shape, size, parts, colors, materials and wear"
 
 
@@ -1627,7 +1640,7 @@ def _bakilan_nesne(tarif: str, ozel: str) -> str:
 
 
 def nesne_prompt(tarif: str, son: str) -> str:
-    return f"Product photograph of {tarif} The object alone, seen whole from a slight angle, on a plain gray surface. {son}".strip()
+    return f"{'Picture' if CIZIM.search(son) else 'Product photograph'} of {tarif} The object alone, seen whole from a slight angle, on a plain gray surface. {son}".strip()
 
 
 def ikinci_prompt(tarif: str, son: str) -> str:
@@ -1772,7 +1785,7 @@ def minik_olcek(bas: str, son: str = "") -> str:
     z = re.search(r"\b(?:(he|his|man|boy)|(she|her|woman|girl))\b", ilk, re.I)
     nesne, iyelik = (("them", "their") if COGUL.match(bas) else ("him", "his") if z and z[1] else ("her", "her") if z else
                      ("it", "its") if kim == "tiny" else ("them", "their"))
-    return (f"Macro photograph taken from {'tabletop' if _MASA_USTU.search(dunya) else 'ground'} level: the {_ad(bas)} {'are' if COGUL.match(bas) else 'is'} {kim}"
+    return (f"Macro {'view' if re.search('animat', son, re.I) else 'photograph taken'} from {'tabletop' if _MASA_USTU.search(dunya) else 'ground'} level: the {_ad(bas)} {'are' if COGUL.match(bas) else 'is'} {kim}"
             f"{',' if kim == 'tiny' else ''} only as tall as {'an' if olcu[0] in 'aeiou' else 'a'} {olcu}, and the everyday objects around {nesne} are huge and tower far above "
             f"{iyelik} {'heads' if COGUL.match(bas) else 'head'}.")
 
@@ -2417,7 +2430,7 @@ def sahne_promptu(bas: str, ozel: str, son: str, kimlik: str = KIMLIK, ikinci: s
             metin = (metin.replace(DOGAL, DURGUN).replace("in mid-action, weight shifting,", "in a quiet moment, settled in place,")
                      .replace("in mid-action,", "in a quiet moment, settled in place,").replace(" and separate in mid-motion", ""))
         metin = esya_yaz(metin, bas)
-        if len(tabela_resmi(postlu(yas_sayisi(metin), insan))) <= PROMPT_HARF:
+        if len(cizim_dili(tabela_resmi(postlu(yas_sayisi(metin), insan)), son)) <= PROMPT_HARF:
             return metin
         ortak_no, onemli = _dusecek(ortak, ozel) if len(ortak) > 2 else (None, False)
         if kimlik in KISA:
@@ -2852,7 +2865,9 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
     yuz_metin = {("portre", x): YUZ_PORTRE.format(tarif=yuz_tarifi(x[:1].upper() + x[1:])) for y in kisiler for x in y}
     yuz_metin |= {("sahne", i): sahne_metni(i, y.values()) for i, y in enumerate(kisiler) if y} | {("yan", i): yan_metni(i, kisiler[i].values()) for i, y in enumerate(bakis) if y and kisiler[i]}
     yuz_metin |= {("onar", i, x): yuz_onarim_metni(x) for i, y in enumerate(kisiler) for x in y}
-    metinler = ([postlu(f"{DIZI_KIMLIK} {ana_metin}", bool(_insan(bas))) if referans else ana_metin] + [sahne_metni(i) for i in range(len(ozel))] + [p for _, p in ek.values()]
+    # Sonrakiler çizilmiş karenin düzeltmesidir, görünümü o kareden alır
+    metinler = ([cizim_dili(m, son) for m in [postlu(f"{DIZI_KIMLIK} {ana_metin}", bool(_insan(bas))) if referans else ana_metin,
+                                              *map(sahne_metni, range(len(ozel))), *[p for _, p in ek.values()]]]
         + list(bitis.values()) + list(yan_metin.values()) + list(onarim.values())
         + ([FOTO_PORTRE.format(fotodaki.rstrip("."), son)] if foto else []))
     kodlar = promptlari_kodla([tabela_resmi(yas_sayisi(m)) for m in [*metinler, *yuz_metin.values()]], cihaz)

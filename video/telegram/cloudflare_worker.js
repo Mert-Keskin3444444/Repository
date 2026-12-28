@@ -26,7 +26,8 @@ import {
 } from "./konusma.js";
 import { onizlemeKomutu, sahneYaniti } from "./onizleme.js";
 import { gorunumKomutu, kapakGeldi, kapakZamanlayici, imzaYaniti } from "./gorunum.js";
-import { GERCEKLIK, hamleCekirdegi, HAMLELER, KALIPLAR, karistir, tarzTohumu, tohumKonu } from "./konu.js";
+import { cizgiTohumu, GERCEKLIK, hamleCekirdegi, HAMLELER, KALIPLAR, karistir, tarzTohumu, tohumKonu } from "./konu.js";
+import { CIZGI_DUNYASI, CIZGI_KONUSU, cizgiDunyasi, cizilenMi, gorunumAnahtarlari, gorunumKurali, tarzAdaylari, TARZLAR, turler, TURLER, turuOlur } from "./tarz.js";
 import { takvimBildirimi, takvimKomutu } from "./takvim.js";
 import { karneKomutu, karneZamanlayici, tutanDersi } from "./karne.js";
 import { gunlukOlcum, hedefKomutu } from "./hedef.js";
@@ -346,23 +347,6 @@ const buyukI = (x) =>
 const kelimeSay = (x) => String(x).split(/\s+/).filter(Boolean).length;
 const rastgele = (dizi) => dizi[Math.floor(Math.random() * dizi.length)];
 
-// yon: fikir ve senaryoya yön verir. gorsel: her sahne prompt'unun sonuna aynen eklenir, sahneler arası görünüm tutarlı kalır.
-const TARZLAR = {
-  sinematik: { ad: "🎬 Sinematik", yon: "gerçekçi, duygusu güçlü kısa film", gorsel: "Real live-action film frame shot on 35mm, motivated natural light, soft highlight rolloff, shallow depth of field, visible skin pores, natural film grain, restrained color" },
-  pixar: { ad: "🧸 3D Animasyon", yon: "sıcak, esprili aile animasyonu; sevimli bir kahraman", gorsel: "High-end stylized 3D animated feature look, soft subsurface shading, expressive eyes, warm global illumination, clean detailed textures" },
-  anime: { ad: "🎌 Anime", yon: "duygusal veya epik anime anı", gorsel: "Hand-painted anime film look, detailed painted backgrounds, crisp line art, luminous sky, vivid harmonious colors" },
-  viral: { ad: "🔥 Viral", yon: "ilk saniyede şaşırtan, 'bu nasıl olur' dedirten tek bir görsel sürpriz", gorsel: "Real live-action film frame, motivated natural light, visible skin and surface texture, natural film grain, crisp focus on the subject" },
-  korku: { ad: "😱 Korku / Gizem", yon: "kan ve şiddet olmadan, atmosferle geren gizem; ürküten şeyin sebebi sonunda somut ve şaşırtıcı çıkar", gorsel: "Moody psychological thriller look, low-key lighting, deep shadows with readable detail, cold desaturated palette, drifting mist" },
-  fener: { ad: "🤖 Son Fener (Pıt)", yon: "Sönmek üzere olan son fenerin başındaki küçük robot Pıt'ın yeni bir macerası; kahraman her zaman Pıt", karakter: "A knee-high round robot with a dented brushed-copper body, one large glowing amber eye, two short jointed arms, stubby legs and a frayed red wool scarf", gorsel: "Stylized 3D animated feature look, warm lantern glow against a cool blue night, soft volumetric fog, tender mood" },
-  bilimkurgu: { ad: "🚀 Bilim Kurgu", yon: "uzay, gelecek veya teknoloji üzerine tek güçlü 'ya olsaydı' fikri", gorsel: "Grounded science fiction film look, practical light sources, volumetric haze, precise hard-surface detail, teal and amber palette" },
-  fantastik: { ad: "🐉 Fantastik", yon: "büyü, efsanevi yaratıklar ve keşif duygusu", gorsel: "Epic fantasy film look, sweeping natural scale, magical rim light, intricate costume and creature detail, golden atmosphere" },
-  mitoloji: { ad: "🏛 Mitoloji", yon: "Türk, Yunan, Mısır veya İskandinav mitlerinden az bilinen bir an; mite sadık kal", gorsel: "Epic mythological film look, monumental scale, dramatic god rays, weathered stone and bronze, painterly clouds" },
-  tarih: { ad: "📜 Tarih", yon: "gerçek bir dönemin günlük yaşamından bir an; uydurma olay, tarih veya rakam verme", gorsel: "Historically grounded period film look, natural window and fire light, authentic materials and clothing, muted earthy palette" },
-  doga: { ad: "🌍 Doğa Belgeseli", yon: "gerçek bir hayvan veya doğa olayı; bilimsel olarak doğru bilgi ver, emin olmadığın bilgiyi yazma", gorsel: "Premium wildlife documentary look, long telephoto lens, shallow depth of field, natural light, fine natural texture and water detail" },
-  mini: { ad: "🔬 Minyatür Dünya", yon: "günlük eşyaların içinde yaşayan minik insanlar veya dünyalar", gorsel: "Macro miniature diorama look, tilt-shift depth of field, tiny realistic props, soft studio light, tactile textures" },
-  asmr: { ad: "✨ Tatmin Edici", yon: "izlemesi rahatlatıcı, kusursuz tekrar eden veya dönüşen tek bir hareket", gorsel: "Satisfying macro product look, glossy tactile materials, smooth continuous motion, clean seamless background, soft diffused light" },
-  duygu: { ad: "❤️ Duygusal", yon: "sözsüz de anlaşılan küçük bir iyilik, kavuşma veya cesaret anı", gorsel: "Intimate cinematic drama look, 50mm lens, gentle handheld movement, soft warm light, natural skin tones" },
-};
 // Pıt serisi yalnız istenince seçilir. Prototipsiz: AI "constructor" gibi bir ad verirse tarz sayılmasın.
 const OTO_TARZLAR = Object.assign(Object.create(null), TARZLAR, { fener: undefined });
 const tarzAnahtari = (stil) => Object.keys(TARZLAR).find((k) => TARZLAR[k].ad === stil?.ad);
@@ -439,7 +423,7 @@ async function konuHatirla(env, { gecmis, dizin }, yeniler) {
 }
 
 // Daha önce gösterilmiş konulara benzemeyen `adet` fikir döndürür; AI eksik verirse tohumlarla tamamlar.
-async function fikirUret(env, tarzKey, adet, sure, ders = "") {
+async function fikirUret(env, tarzKey, adet, sure, { tur = "", ders = "" } = {}) {
   const hafiza = await konuHafizasi(env);
   const { gecmis, dizin } = hafiza;
   const ayar = await sihirbazAyar(env);
@@ -448,13 +432,16 @@ async function fikirUret(env, tarzKey, adet, sure, ders = "") {
   const anahtarlar = Object.keys(TARZLAR).filter((k) => k !== "fener" && (!konusmali(ayar) || konusurMu(ayar, k)));
   const tarzlar = Array.from({ length: adet }, () => (TARZLAR[tarzKey] ? tarzKey : rastgele(anahtarlar)));
   const [kaliplar, hamleler] = [tarif.kaliplar, HAMLELER].map(karistir);
+  const konuTurleri = turler(tarzlar, tur);
+  // Çizilen dünyanın ilhamı da oradandır; konuşmalı videoda aranan iki insanın yüzleşmesidir.
+  const tohum = (t) => (tarif.cekirdek && cizgiDunyasi(t) ? cizgiTohumu() : tarzTohumu(t));
   const p = await groqJson(
     env,
     "Milyonlarca izlenen kısa videoların yaratıcı yönetmenisin. Klişe fikir vermezsin; Türkçen kusursuz ve doğaldır. SADECE geçerli JSON döndür.",
     `${adet} ayrı video konusu bul. Sırasıyla tarzları:\n` +
-      tarzlar.map((t, i) => `${i + 1}. ${TARZLAR[t].ad}: ${TARZLAR[t].yon}. ${tarif.cekirdek && t !== "doga" && i % 2 ? `Çekirdeği şu gerçek yöntem olsun, kahramanı ve yeri sen bul: ${hamleler[i % hamleler.length]}` : `Olay iskeleti: ${kaliplar[i % kaliplar.length]}. İlham (aynen kullanma): ${tarzTohumu(t)}`}`).join("\n") +
+      tarzlar.map((t, i) => `${i + 1}. ${TARZLAR[t].ad}: ${TARZLAR[t].yon}.${konuTurleri[i] ? ` Türü ${TURLER[konuTurleri[i]].yon}.` : ""} ${tarif.cekirdek && t !== "doga" && i % 2 ? `Çekirdeği şu gerçek yöntem olsun, kahramanı ve yeri sen bul: ${hamleler[i % hamleler.length]}` : `Olay iskeleti: ${kaliplar[i % kaliplar.length]}. İlham (aynen kullanma): ${tohum(t)}`}`).join("\n") +
       `\n\nHer konu: 12-28 kelimelik tek cümle; belirli bir kahraman, belirli bir mekân, kahramanın ulaşmak istediği somut bir AMAÇ, önüne çıkan gözle görülür bir ENGEL veya zamana karşı yarış ve sonunu merak ettiren bir dönüm noktası içersin. ${sure} saniyede tamamen görüntüyle anlatılabilsin. ` +
-      "Gerçek kişi, marka, telifli karakter ve ekranda okunması gereken yazı olmasın. Konular birbirine benzemesin. " + tarif.olcu + tarif.fark + "\n" +
+      "Gerçek kişi, marka, telifli karakter ve ekranda okunması gereken yazı olmasın. Konular birbirine benzemesin. " + tarif.olcu + (tarzlar.some((t) => cizilenMi(TARZLAR[t])) ? CIZGI_KONUSU : "") + tarif.fark + "\n" +
       ders +
       `Şu eski konulara da benzemesin:\n${gecmis.slice(-25).join("\n") || "-"}\n\nJSON: {"fikirler":["...", ...]}`,
     { maxTokens: 1500, temperature: 1, butce: 11000, modeller: KONU_MODELLER, gecerli: (x) => (Array.isArray(x?.fikirler) && x.fikirler.length ? x.fikirler : null) }
@@ -471,7 +458,7 @@ async function fikirUret(env, tarzKey, adet, sure, ders = "") {
     if (kelimeSay(fikir) >= 6 && yeniMi(fikir)) ekle({ fikir, tarz: tarzlar[i] });
   });
   for (let i = 0; secilen.length < adet && i < 200; i++) {
-    const fikir = tarzTohumu(tarzKey === "fener" || i < 40 ? tarzlar[secilen.length] : ""); // yirmi hayvan konusu biterse insanlı tohum
+    const fikir = i < 40 ? tohum(tarzlar[secilen.length]) : tarzTohumu(tarzKey === "fener" ? tarzKey : ""); // yirmi hayvan konusu biterse insanlı tohum
     if (yeniMi(fikir) || (i > 150 && ![...gecmis, ...secilen.map((x) => x.fikir)].includes(fikir))) ekle({ fikir, tarz: tarzlar[secilen.length] });
   }
   await konuHatirla(env, hafiza, secilen.map((x) => x.fikir));
@@ -540,6 +527,7 @@ async function konuJurisi(env, adaylar, butce, iz, sorgu, hepsi = false) {
       `"cekim": ${sorgu}\n` +
       '"merak": kaybedilecek şey belli mi, izleyici sonunu bekler mi?\n' +
       adaylar.map((a, i) => (tekSatir(a.tarz).toLowerCase() === "doga" ? `${i + 1}. aday gerçek bir doğa belgeseli, onda "yarar" şudur: ${DOGA_SORUSU}\n` : "")).join("") +
+      (adaylar.some((a) => cizgiDunyasi(tekSatir(a.tarz).toLowerCase())) ? `${adaylar.map((a, i) => (cizgiDunyasi(tekSatir(a.tarz).toLowerCase()) ? i + 1 : 0)).filter(Boolean).join(". ve ")}. aday çizilen bir dünyada geçer: orada hayalî kahraman ve yer kusur değildir, sebep ile sonuç yine aranır.\n` : "") +
       '"kusur": adayın en büyük kusuru, en çok 10 kelime.\n' +
       '"fikir": cümlesi sağlamsa ""; mantığı ya da Türkçesi bozuksa kahramanı, yeri, eşyayı ve olayı koruyup yalnız o kusuru gideren 15-30 kelimelik tek akıcı Türkçe cümle; sürpriz sonu söylemez.\n' +
       '"neden": bu video neden sonuna kadar izlenir, tek kısa cümle.\n' +
@@ -568,7 +556,7 @@ async function planKonulari(env, adet) {
   const [ayar, ders] = await Promise.all([sihirbazAyar(env), kvGet(env, "kanal_dersi", null, "json")]);
   const secilen = [];
   for (let tur = 0; tur < 2 && secilen.length < adet; tur++) {
-    const adaylar = (await fikirUret(env, "", 8, ayar.sure, ders?.metin)).filter((a) => !OKUNAN_KONU.test(a.fikir.toLocaleLowerCase("tr")));
+    const adaylar = (await fikirUret(env, "", 8, ayar.sure, { ders: ders?.metin })).filter((a) => !OKUNAN_KONU.test(a.fikir.toLocaleLowerCase("tr")));
     const oylar = adaylar.length ? await konuJurisi(env, adaylar, SABIR_MS, [], konuTarifi(ayar).sorgu, true) : [];
     // Editör susarsa adaylar sırasıyla alınır: planı zaten Mert okuyup onaylar.
     for (const { fikir } of oylar || adaylar) {
@@ -597,12 +585,12 @@ async function kararVer(env, butce, yayin, iz = []) {
     "Sen milyonluk kanallar büyüten bir sosyal medya ajansının içerik direktörüsün. Klişeyi elersin, kararı kendin verirsin, kimseye seçenek sormazsın; Türkçen kusursuz ve doğaldır. SADECE geçerli JSON döndür.",
     `Türk izleyici için, bugün yayınlansa kaydırmayı durduracak 4 çok farklı ${yayin === "video" ? "yatay (16:9) YouTube videosu" : "dikey (9:16) YouTube Short"} adayı üret ve her birini acımasızca puanla.\n` +
       (tarif.cekirdek ? tarif.cekirdek(4, !sonTarzlar.includes("doga")) : `İlham (aynen kullanma): ${tohumKonu()} ${tohumKonu()}\n`) +
-      "Tarz anahtarları:\n" + Object.entries(OTO_TARZLAR).filter(([k, t]) => t && !sonTarzlar.includes(k) && (!konusmali(ayar) || konusurMu(ayar, k))).map(([k, t]) => `- ${k}: ${t.yon}`).join("\n") +
+      "Tarz anahtarları:\n" + tarzAdaylari((k) => !sonTarzlar.includes(k) && (!konusmali(ayar) || konusurMu(ayar, k))).map(([k, t]) => `- ${k}: ${t.yon}`).join("\n") +
       `\nHer aday: {"kayip": kahraman başaramazsa kimin neyi kaybedeceği (en çok 8 kelime), "fikir": 15-30 kelimelik tek Türkçe cümle (${tarif.fikir}), ` +
       '"tarz": anahtarlardan biri, "sure": tek engel ve tek dönüş varsa 15, araya ikinci bir engel giriyorsa 20, engel iki kez büyüyüp beklenmedik biçimde çözülüyorsa 30 (hikâyenin taşımadığı süreyi seçme), ' +
       '"neden": bu videonun neden sonuna kadar izleneceğini anlatan tek kısa cümle, "puan": {"kanca","merak","duygu","gorsellik","paylasim","cekim": ' + tarif.cekim + "} her biri 1-10}.\n" +
       (tarif.cekirdek ? "" : `Adayların olay iskeletleri sırasıyla:\n${kaliplar.map((k, i) => `${i + 1}. ${k}`).join("\n")}\n`) +
-      `${tarif.fark} ${tarif.olcu}Her adayın tarzı da farklı olsun.\n` +
+      `${tarif.fark} ${tarif.olcu}${konusmali(ayar) ? "" : CIZGI_KONUSU}Her adayın tarzı da farklı olsun.\n` +
       "Gerçek kişi, marka, telifli karakter, ekranda okunması gereken yazı ve uydurma bilgi olmasın.\n" +
       (ders?.metin || "") +
       `Şu eski konulara benzemesin:\n${gecmis.slice(-25).join("\n") || "-"}\n\nJSON: {"adaylar":[...]}`,
@@ -2374,7 +2362,7 @@ function hikayeIstegi(konu, stil, ayar, gecmis = [], ders = "") {
     (emir ? emirMetni(emir) : "") +
     (stil
       ? `Tarz: ${stil.ad} (${stil.yon})\n${stil.karakter ? `Kahraman sabit: ${stil.karakter}\n` : ""}`
-      : "Tarz: konuya, duyguya ve kullanıcının istediği görünüme en uygun olanı sen seç:\n" + Object.entries(OTO_TARZLAR).filter(([k, t]) => t && (!diyalog || konusurMu(ayar, k))).map(([k, t]) => `- "${k}": ${t.yon}`).join("\n") + "\n") +
+      : "Tarz: konuya, duyguya ve kullanıcının istediği görünüme en uygun olanı sen seç:\n" + Object.entries(OTO_TARZLAR).filter(([k, t]) => t && !t.malzeme && (!diyalog || konusurMu(ayar, k))).map(([k, t]) => `- "${k}": ${t.yon}`).join("\n") + "\n" + (diyalog ? "" : gorunumAnahtarlari)) +
     bicimSatiri(ayar) +
     (diyalog?.kisiler || "Konudaki kahraman, yanındaki kişi, yer ve olay aynen kalır; başkasıyla değiştirme, konuda olmayan ikinci bir kahraman uydurma. ") + "Başlık, sözler ve anlatıcı aynı duyguyu taşısın.\n\n" +
     tekrarUyarisi(gecmis) +
@@ -2383,7 +2371,8 @@ function hikayeIstegi(konu, stil, ayar, gecmis = [], ders = "") {
     (stil ? "" : '"tarz": yukarıdaki tarz anahtarlarından biri.\n') +
     '"kurgu": hikâye SONDAN başa kurulur; her alan en çok 12 kelimelik tek Türkçe cümle, sıra değişmez: {"kahraman": konudaki kahraman ve varsa yanındaki kişi, konudaki adlarıyla, "amac": kahramanın hemen şimdi istediği somut şey, "engel": yolunu kesen, gözle görülen ve her sahnede büyüyen şey, ' + (emir?.son ? EMIR_FINALI : doga ? DOGA_BILGISI : emir?.olaylar.length ? EMIR_ACIK_FINAL : FINAL_ADAYLARI) + '"ipucu": o gerçeğin ilk sahnede göz önünde duran ama sıradan sanılan görünür izi, "yanilgi": ipucunu gören izleyicinin yanlış sanacağı şey, "soru": bu yüzden aklına takılan, cevabı final olan TEK soru, "bedel": kahraman başaramazsa kaybedeceği somut şey veya canlı, "donus": her şeyi tersine çeviren, birinin yaptığı ya da bir nesnenin başına gelen görünür olay}. ' +
     (emir?.son ? EMIR_SONU : doga ? DOGA_DONUSU : emir?.olaylar.length ? EMIR_ACIK_SON : FINAL_DONUSLERI) +
-    (/^(?:mitoloji|fantastik|anime|bilimkurgu|fener)$/.test(tarzAnahtari(stil)) ? GERCEK_YARATIK : "") +
+    (/^(?:mitoloji|fantastik|anime|bilimkurgu|fener)$/.test(tarzAnahtari(stil)) || (!doga && cizgiDunyasi(tarzAnahtari(stil))) ? GERCEK_YARATIK : "") +
+    (cizgiDunyasi(tarzAnahtari(stil)) && !emir ? CIZGI_DUNYASI : "") +
     "Son sahneye kadar final gizlidir: önceki sözler yanılgıyı doğruymuş gibi anlatır; başlık, kapak, açıklama ve ilk yorum finalin sözcüklerini kullanmaz.\n" +
     "Konu insan hikâyesi değilse (doğa, süreç, nesne) amaç ve engel o sürecin kendisidir: avını yakalamak, fırtınaya dayanmak, parçanın yerine oturması. Sakin konuda da bir olay ve ilerleme bulunsun; bilgi uydurma.\n" +
     (diyalog ? "" : emir?.olaylar.length > 1 && n > 1 ? emirBasamak(emir, n) : basamakIstegi(n, konu)) +
@@ -2435,6 +2424,7 @@ function goruntuIstegi(konu, hikaye, stil, ayar) {
     (tarzAnahtari(stil) === "mini"
       ? 'Kahraman eşyaların arasında yaşayan minik biriyse "karakter" boyuyla başlar ("A finger-high baker in his fifties ..."), "dunya" ondan büyük iki gerçek eşyayı boyuyla anar ("a coffee cup twice his height"); kahraman onların üstünde ya da yanında durur, normal insan gibi eline almaz.\n'
       : "") +
+    gorunumKurali(stil) +
     (ayar.care?.metin || "") + // biten videolarda tekrarlayan kusurun çaresi (inceleme.js)
     "Işık, renk ve kahramanın hâli hikâyenin duygusunu taşısın; konuda verilen ayrıntılara aynen uy. Bütün alanlar İngilizce.\n\nJSON alanları:\n" +
     '"karakter": kahramanın 32-42 kelimelik sabit görünüm tarifi (tür/yaş ve boy, vücut yapısı, yüz ve göz rengi, saç/tüy/yüzey dokusu, her parçasının rengi, malzemesi ve yıpranmasıyla kıyafet, üst giysinin boyu ve yakası ile ayakkabının türü ("knee-length raincoat with a wide flat collar, brown leather ankle boots"), ayırt edici tek detay); giysisinde veya eşyasında dünyanın renklerinde bulunmayan TEK doygun renk olsun. "A man in his ..." gibi cümleyle başla, etiket listesi ve hareket yazma. Boyu başka hayvanla ölçme ("cat-sized" kedi çizdirir). Kahraman hayvan ya da yaratıksa insan yaşı verme; türünün gerçek anatomisini açıkça yaz (kuş için: "two feathered wings folded against its body, standing on two taloned feet"); kaslı gövde, zırh, pelerin, çizme yazma, eşyası atkı veya halka gibi küçük olsun, "arm", "hand", "finger" sözcüklerini hiçbir alanda, olumsuz kalıpta bile ANMA (model anılanı çizer); places, gives, hugs gibi el işi yapmasın: konar, kanadını kapatır, eşyayı gagası, pençesi veya patisiyle tutar ("lands on its two feet", "grips it in its beak"). Çekme, tutma ve taşıma yalnız geniş ya da tam boy çekimde olsun; yakın planında yalnız başı ve gözü hareket eder. Olmayan parçayı "no ..." diye yasaklama, olanı yaz ("one single amber eye in the middle of its face"). Kahraman yoksa ana nesneyi tarif et.\n' +
@@ -2561,7 +2551,7 @@ async function hikayeOku(env, konu, hikaye, tarz, iz, butce) {
       "Bunu telefonda ilk kez gören biri gibi sırayla izle, sonra soruları cevapla. Konunun kendisi (kahramanı, eşyası, yeri, işi) ve anlatıcı sesi kusur değildir.\n" +
       '"istek": kahramanın konuda istediği şey, en çok 8 kelime.\n' +
       '"sonuc": son sahnede o istek ne durumda: elde ettiyse "oldu"; başka bir şey için bile bile vazgeçtiyse ve nedeni anlaşılıyorsa "vazgeçti"; film onu unuttuysa "boşta".\n' +
-      `"olmaz": gerçekte yapılamayacak, yapanı yaralayacak ya da bu istekle kimsenin yapmayacağı iş${tarz === "doga" ? ", ya da (bu gerçek bir doğa belgeselidir) o canlının doğada yapmadığı davranış, avını koruyan avcı gibi" : ""}: sahnesi, ne yaptığı ve neden olamayacağı, en çok 20 kelime; yoksa "".\n` +
+      `"olmaz": gerçekte yapılamayacak, yapanı yaralayacak ya da bu istekle kimsenin yapmayacağı iş${tarz === "doga" ? ", ya da (bu gerçek bir doğa belgeselidir) o canlının doğada yapmadığı davranış, avını koruyan avcı gibi" : cizgiDunyasi(tarz) ? " (bu bir çizgi dünyadır: konudaki hayalî kahraman, yer ve yaratık olağandır, onları yazma; ama sebep ile sonuç yine tutar)" : ""}: sahnesi, ne yaptığı ve neden olamayacağı, en çok 20 kelime; yoksa "".\n` +
       '"sans": dönüşü kahramanın kendi işi değil de şans, hava ya da başkası getirdiyse o an, en çok 12 kelime; yoksa "".\n' +
       '"ayni": önceki sahnenin gösterdiğini yeniden gösteren sahne ve yinelenen iş; yoksa "".\n' +
       '"yeni": izleyicinin ancak son sözde öğrendiği gerçek; son söz zaten görüneni söylüyorsa "".\n' +
@@ -3841,9 +3831,22 @@ async function runCommand(cmdText, env, chatId, messageId) {
     const tarz = String(parts[1] || "").toLowerCase();
     // Sohbette duran eski "Rastgele" ve "Başka 5 Konu" düğmeleri de liste göstermez, kararı bot verir.
     if (!Object.hasOwn(TARZLAR, tarz)) return runCommand("/uret_rastgele", env, chatId, messageId);
-    const { ad } = TARZLAR[tarz];
-    await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, `⏳ ${ad}: yeni konular bulunuyor...`);
-    const fikirler = await fikirUret(env, tarz, 5, (await sihirbazAyar(env)).sure);
+    const { ad, grup } = TARZLAR[tarz];
+    const istenen = String(parts[2] || "").toLowerCase();
+    if (istenen === "tur" && turuOlur(tarz)) {
+      const tuslar = Object.entries(TURLER).map(([k, t]) => ({ text: t.ad, callback_data: `/uret_tarz ${tarz} ${k}` }));
+      await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, `🎭 TÜR SEÇ — ${ad}\nBu görünümde ne anlatalım? Karışık'ta her konu başka türden gelir.`, {
+        inline_keyboard: [
+          ...Array.from({ length: Math.ceil(tuslar.length / 3) }, (_, i) => tuslar.slice(i * 3, i * 3 + 3)),
+          [{ text: "🎲 Karışık", callback_data: `/uret_tarz ${tarz}` }, { text: "⬅ Tarz Seç", callback_data: `/uret_sihirbaz ${grup}` }],
+        ],
+      });
+      return;
+    }
+    const tur = Object.hasOwn(TURLER, istenen) && turuOlur(tarz) ? istenen : "";
+    const basligi = `${ad}${tur ? ` • ${TURLER[tur].ad}` : ""}`;
+    await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, `⏳ ${basligi}: yeni konular bulunuyor...`);
+    const fikirler = await fikirUret(env, tarz, 5, (await sihirbazAyar(env)).sure, { tur });
     const k = Date.now().toString(36);
     await env.CHAT_MEMORY.put(`wiz:${k}`, JSON.stringify(fikirler), { expirationTtl: 86400 });
     const satirlar = fikirler.map((f, i) => `${i + 1}) ${f.fikir}`);
@@ -3851,14 +3854,14 @@ async function runCommand(cmdText, env, chatId, messageId) {
       env.TELEGRAM_BOT_TOKEN,
       chatId,
       messageId,
-      `🪄 KONU SEÇ (2/3) — ${ad}\nNumaraya dokun; başlık, açıklama, yorum ve sahneler yazılsın.\n\n${satirlar.join("\n\n")}`,
+      `🪄 KONU SEÇ (2/3) — ${basligi}\nNumaraya dokun; başlık, açıklama, yorum ve sahneler yazılsın.\n\n${satirlar.join("\n\n")}`,
       {
         inline_keyboard: [
           fikirler.map((_, i) => ({ text: `${i + 1}`, callback_data: `/uret_sec ${k}.${i}` })),
-          [{ text: "🔄 Başka 5 Konu", callback_data: `/uret_tarz ${tarz}` }],
+          [{ text: "🔄 Başka 5 Konu", callback_data: `/uret_tarz ${tarz}${tur ? ` ${tur}` : ""}` }, ...(turuOlur(tarz) ? [{ text: "🎭 Türünü Seç", callback_data: `/uret_tarz ${tarz} tur` }] : [])],
           [
             { text: "✍️ Kendi Konumu Yaz", callback_data: "/uret_konu" },
-            { text: "⬅ Tarz Seç", callback_data: "/uret_sihirbaz" },
+            { text: "⬅ Tarz Seç", callback_data: `/uret_sihirbaz ${grup}` },
           ],
         ],
       }
