@@ -554,6 +554,21 @@ test("biten videonun değişik hâli: hikâye değişmediyse kahraman, yalnız k
   assert.deepEqual([c.kuyruk().length, c.kuyruk()[0].cozunurluk, c.kuyruk()[0].sahne_promptlari, c.kayit.senaryo.length], [1, "4K60", ["p"], 0]);
 });
 
+test("fotoğraftaki kahraman, hikâyesi ya da tarzı değişen yeni hâlde de aynı kalır; yapay zekâ fotoğraf uyduramaz", async () => {
+  const foto = { dosya: "f1", ad: "Pamuk", tanim: "beyaz kedi" };
+  const eski = is("g1", { karakter: "A white cat with a black mask and a red collar", foto, tarz: "pixar" });
+  const kv = { uretim_gecmis: [{ id: "g1", videoId: VID, durum: "yayinda", baslik: "V", dk: 20, usd: 0.2, ts: Date.now() }], "is_yedek:g1": eski, wiz_konusma: "acik" };
+  for (const degisen of [{ metin: "daha komik olsun" }, { tarz: "korku" }, { sure: 30 }]) {
+    const b = kur({ kv, senaryo: paket((degisen.sure || 10) / 5), yanitlar: [yap({ is: "yeniden_uret", id: VID, ...degisen, foto: { dosya: "uydurma" } })] });
+    await b.yaz("geçen videoyu değiştirip yeniden yap");
+    const [k] = b.kuyruk();
+    assert.deepEqual([k.karakter, k.foto, k.konusanlar], [eski.karakter, foto, undefined], JSON.stringify(degisen));
+  }
+  const c = kur({ kv, yanitlar: [yap({ is: "video_ekle", konu: "Karda koşan bir kedi", sure: 10, foto: { dosya: "uydurma" } })] });
+  await c.yaz("karda koşan bir kedi videosu yap");
+  assert.equal(c.kuyruk()[0].foto, undefined);
+});
+
 test("dizi de o mesajda söylenen süre ve yönle yazılır, ortak ayar değişmez", async () => {
   const b = kur({ senaryo: { ...paket(4), fikir: "Küçük robot sisli ormanda sönen feneri gece bitmeden yakmaya çalışır", ad: "Son Işık", tarz: "pixar" }, yanitlar: [yap({ is: "dizi_baslat", konu: "Robotun dizisi", sure: 20, bicim: "video", altyazi: "neon" })] });
   await b.yaz("robotlu bir dizi başlat yatay 20 saniye neon altyazı");
