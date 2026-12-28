@@ -27,7 +27,7 @@ const coz = (x) =>
   String(x || "").replace(/<!\[CDATA\[|\]\]>/g, "").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&(?:apos|#39);/g, "'").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
 const kucuk = (x) => String(x).toLocaleLowerCase("tr");
 // Türkçe büyük harf düzenli ifadede küçüğüyle eşleşmez ("İntihar", "SALDIRI"): metin iki hâliyle de aranır.
-const hassasMi = (x) => HASSAS.test(x) || HASSAS.test(kucuk(x));
+export const hassasMi = (x) => HASSAS.test(x) || HASSAS.test(kucuk(x));
 const kok = (x) => kucuk(x).slice(0, 5); // "İzmir'de" ile "İzmirli" aynı ad
 
 export function trendleriAyikla(xml) {

@@ -5,6 +5,7 @@
  * (ikinci göz: el ve yüzü küçük karede sık yanlış gördüğü için onlarda yalnız "olabilir" yazılır, ders çıkmaz). Kareler saklanmaz.
  * Ders, aynı kusur iki videoda ya da bir videonun iki sahnesinde görülünce goruntuIstegi'ne bir cümle olarak girer; o dersle yazılan
  * videolarda kusur sürerse öteki çare denenir, o da tutmazsa ders bırakılır, kusur kesilirse cümle kalkar.
+ * Her videoya görülen kusurlardan bir kalite notu çıkar (kaliteNotu): izlenme tahmini değildir, videoları birbiriyle kıyaslamak içindir.
  * Kayıt "inceleme": { videolar: [{ is, v, b, ts, n, k: {kusur: [sahne]}, o: {olabilir}, d: [ders kodu], t: [teknik] }], dersler, tutan, cf, ogren, haber }.
  */
 import { ANA, ciz, dugme, e, kisa } from "./panel.js";
@@ -80,6 +81,8 @@ export const KUSURLAR = {
   renk: { ad: "renkler patlıyor" },
   atlama: { ad: "sahnenin ortasında görüntü atlıyor" },
 };
+// Kusurun nottan götürdüğü: hikâyeyi bozan ve gözü tırmalayan çok, yalnız süsü bozan az.
+const AGIRLIK = { yuz: 16, atlama: 14, gorunum: 13, el: 12, renk: 12, soz_uyusmuyor: 12, fazla_kisi: 10, karanlik: 9, donuk: 9, esya: 8, eylem: 7, ayni_kadraj: 6, yazi: 5, donen: 4 };
 const IKINCI_GOZ = new Set(["el", "yuz"]); // görsel modelin bunlardaki sözü kesin sayılmaz
 
 // Poddaki denetçinin adları (video/otonom_denetci.py) ve üretim notlarının sözleri (otonom_uretim.py, otonom_klip_denetimi.py)
@@ -213,6 +216,21 @@ export async function incelemeDersi(o) {
   };
 }
 
+// ───────── Kalite notu ─────────
+/** İncelenen videonun 0-100 notu; kareleri okunamadıysa null, yalnız notlara bakıp yüksek not verilmez. Aynı kusur çok sahnedeyse daha çok götürür. */
+export function kaliteNotu(v) {
+  if (v.kor) return null;
+  const ceza = (kusurlar, pay) => Object.entries(kusurlar || {}).reduce((t, [kod, nolar]) => t + pay * (AGIRLIK[kod] || 5) * Math.min(2, 1 + 0.4 * (Math.max(1, nolar.length) - 1)), 0);
+  return Math.max(5, Math.round(100 - ceza(v.k, 1) - ceza(v.o, 0.3) - 2 * (v.t?.length || 0)));
+}
+const ZAYIF = 60;
+export const notYazisi = (n) => (n === null ? "" : `${n >= 90 ? "🟢" : n >= 75 ? "🟡" : n >= ZAYIF ? "🟠" : "🔴"} ${n}/100`);
+/** Videonun üretim geçmişindeki kartına giren satır; incelenmediyse null. */
+export async function kaliteSatiri(o, is) {
+  const v = (await oku(o)).videolar.find((x) => x.is === is), n = v ? kaliteNotu(v) : null;
+  return n === null ? null : `🔎 Kalite notu ${notYazisi(n)}`;
+}
+
 // ───────── Mesaj ve ekran ─────────
 const nerede = (nolar) => (nolar.length ? `${nolar.join(", ")}. sahne: ` : "");
 const kusurSatirlari = (v, neden = {}) => [
@@ -247,26 +265,28 @@ export async function incelemeGeldi(o, v) {
   const fark = eskisi ? {} : dersleriYenile(kayit);
   await yaz(o, kayit);
   if (kayit.haber === false || eskisi) return;
-  const satirlar = kusurSatirlari(video, neden);
+  const satirlar = kusurSatirlari(video, neden), puan = kaliteNotu(video);
   const degisim = kayit.ogren === false ? [] : Object.entries(fark).flatMap(([tur, l]) => l.map((x) => DEGISIM[tur](x, KUSURLAR[x].care[kayit.dersler[x]?.care ?? 0])));
   await o.a.tgCall(o.env.TELEGRAM_BOT_TOKEN, "sendMessage", {
     chat_id: o.chatId,
     parse_mode: "HTML",
     disable_notification: true,
     text: [
-      `🔎 <b>VİDEO İNCELEMESİ</b>\n${e(video.b)}\n`,
+      `🔎 <b>VİDEO İNCELEMESİ</b>${puan === null ? "" : `  •  ${notYazisi(puan)}`}\n${e(video.b)}\n`,
       ...(satirlar.length ? satirlar : [gorulen ? `✅ ${video.n} sahneye baktım, göze batan kusur yok.` : "✅ Üretim notlarında kusur yok."]),
       gorulen ? null : "<i>Kareler bu kez okunamadı, yalnız üretim notlarına baktım.</i>",
       ...(video.t || []).map((x) => `🔧 ${e(x)}`),
       degisim.length ? "" : null,
       ...degisim,
     ].filter((x) => x !== null).join("\n"),
-    reply_markup: { inline_keyboard: [[dugme("🔎 Bütün İncelemeler", "+/inceleme"), dugme("🔕 Bu Mesajı Kapat", "+/inceleme haber")]] },
+    reply_markup: { inline_keyboard: [...(puan !== null && puan < ZAYIF ? [[dugme("🔁 Yeniden Üret", `+/tekrar ${video.is}`)]] : []), [dugme("🔎 Bütün İncelemeler", "+/inceleme"), dugme("🔕 Bu Mesajı Kapat", "+/inceleme haber")]] },
   });
 }
 
 async function incelemeEkrani(o, kayit, not = "") {
   const son = kayit.videolar.slice(0, 5), dersler = uygulanan(kayit);
+  const notlar = kayit.videolar.map(kaliteNotu).filter((n) => n !== null), orta = (d) => Math.round(d.reduce((t, n) => t + n, 0) / d.length);
+  const [yeni, onceki] = [notlar.slice(0, 5), notlar.slice(5, 10)];
   const sayim = Object.keys(KUSURLAR).map((k) => [k, kayit.videolar.filter((v) => v.k[k]).length]).filter(([, n]) => n).sort((a, b) => b[1] - a[1]).slice(0, 4);
   await ciz(
     o,
@@ -274,8 +294,9 @@ async function incelemeEkrani(o, kayit, not = "") {
       not ? `${not}\n` : null,
       "🔎 <b>VİDEO İNCELEMELERİ</b>",
       "Her video bitince karelerine ve üretim notlarına bakarım. Tekrarlayan kusura göre sonraki videonun tarifini değiştiririm.",
-      ...son.flatMap((v) => ["", `🎬 <b>${e(kisa(v.b, 60))}</b>`, ...(kusurSatirlari(v).length ? kusurSatirlari(v) : ["• kusur görünmedi"])]),
+      ...son.flatMap((v) => ["", `🎬 <b>${e(kisa(v.b, 60))}</b>${kaliteNotu(v) === null ? "" : `  ${notYazisi(kaliteNotu(v))}`}`, ...(kusurSatirlari(v).length ? kusurSatirlari(v) : ["• kusur görünmedi"])]),
       son.length ? null : "\nHenüz incelenen video yok. İlk video bitince burada görünür.",
+      yeni.length === 5 ? `\n📈 Son 5 videonun ortalaması <b>${orta(yeni)}</b>${onceki.length === 5 ? `, önceki 5 videonun ${orta(onceki)}` : ""}. Not görülen kusurlardan çıkar, izlenmeyi tahmin etmez.` : null,
       sayim.length ? `\n📊 Son ${kayit.videolar.length} videoda en çok: ${sayim.map(([k, n]) => `${e(KUSURLAR[k].ad)} (${n})`).join(", ")}` : null,
       dersler.length ? "\n🧠 <b>Şu an uyguladığım dersler</b>" : null,
       ...dersler.map((k) => `• ${e(KUSURLAR[k].care[kayit.dersler[k].care])}`),

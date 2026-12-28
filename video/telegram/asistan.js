@@ -390,6 +390,7 @@ const EKRANLAR = {
   dizi: "/dizi", konusma: "/konusma", altyazi: "/altyazi", takvim: "/takvim", trend: "/trend", film: "/film", oylar: "/oylar", seri_uretim: "/otofabrika", otopilot: "/otopilot", fikirler: "/fikir", pod_videolari: "/link", site: "/site", yardim: "/yardim",
   yedek: "/yedek", kanal_imzasi: "/imza", kendi_sesim: "/sesim", okunus_defteri: "/telaffuz", kapanma_suresi: "/kapanma", anahtarlar: "/anahtarlar", youtube_bagla: "/youtube_bagla", yayin: "/kat_yt", sosyal_medya: "/sosyal",
   para_kazanma: "/kazanc", ozel_gunler: "/gunler", fotograftan_film: "/foto", urun_tanitimi: "/tanitim", oynatma_listeleri: "/listeler", ceviri: "/ceviri", yeni_baslik: "/basliklar", kanal_sayfasi: "/vitrin", rehber: "/rehber", nerede_kaldik: "/nerede",
+  plan: "/plan",
 };
 
 const BAGLANTI = {

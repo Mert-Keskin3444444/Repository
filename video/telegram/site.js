@@ -13,6 +13,7 @@ import { ISTEM as FIKIR_ISTEMI, fikirYaniti } from "./fikir.js";
 import { bolumler as filmBolumleri, yenisiVar } from "./film.js";
 import { KONU_ISTEMI, fotoYaniti } from "./foto.js";
 import { tanitimYaniti } from "./tanitim.js";
+import { planYaniti } from "./plan.js";
 import { vitrinYaniti } from "./vitrin.js";
 import { imzaYaniti } from "./gorunum.js";
 import { otopilotYaniti } from "./otopilot.js";
@@ -49,6 +50,7 @@ const ARAC = [
   "/otopilot (kota|gunluk|sinir|taban|sure) \\d{1,3}",
   "/fikir", "/fikir (yaz|geri)", "/fikir oto (ac|kapat)", "/fikir s \\d{1,2}", "/fikir (ac|uret|bas|sil|bir) [a-z\\d]{6,12}",
   "/gunler", "/gunler (ac|kapat)", "/gunler fikir [\\w-]{1,24}",
+  "/plan", "/plan (kur|ac|kapat)", "/plan (ac|baska|yaz|bos) \\d{4}-\\d\\d-\\d\\d", "/plan onay [a-z\\d]{6,12}",
   "/foto", "/foto video", `/foto (ac|ad|konu|sil|yap|al) ${KIMLIK}`, `/foto sil ${KIMLIK} evet`, `/foto yap ${KIMLIK} [a-z]{1,20}`,
   "/tanitim", `/tanitim (ac|yap|bilgi|sil) ${KIMLIK}`, `/tanitim sil ${KIMLIK} evet`, `/tanitim reklam ${KIMLIK} (evet|hayir)`,
   "/sesim", "/sesim kapat", "/telaffuz", "/telaffuz ekle", "/telaffuz sil \\d{1,2}", "/sesim (ses|ac) [a-z\\d]{1,12}", "/imza", "/imza (yaz|yok|varsayilan)", "/takvim", "/takvim ac",
@@ -59,6 +61,7 @@ const ARAC = [
   "/rehber", "/devir", "/devir (para|baglanti|sorun|yedek|yapma)", "/basliklar", `/basliklar (yaz|geri) ${VIDEO}`, `/basliklar sec ${VIDEO} [a-z\\d]{6,12}\\.[0-2]`,
   "/karne", "/karne (30|uygula|geri)", "/karne (haber|ogren) (ac|kapat)", "/kazanc", "/kazanc yenile", "/inceleme", "/inceleme (ogren|haber|sifirla)",
   "/yorumlar", "/yorum", "/yorum haber (ac|kapat)", `/yorum (ac|baska|fikir|gec|yaz) ${YORUM}`, `/yorum gonder ${YORUM} [\\w-]{1,20}`, "/yorum hepsi [\\w-]{1,20}",
+  "/yorum konular", "/yorum konu (\\d|hepsi) [a-z\\d]{6,12}",
 ].map((k) => new RegExp(`^${k}$`));
 const TELEGRAMDA = /^\/(?:youtube_bagla|(?:foto|tanitim) ekle|sesim (?:kaydet|sil|dinle|dene|ornek|ad)|sosyal (?:bagla|anahtar|kaldir|video)(?: |$))/;
 const siteden = (metin) => [...IZINLI, ...ARAC].some((k) => k.test(metin));
@@ -349,7 +352,7 @@ async function istemYaniti(o, istem, yazi) {
 }
 async function yanitla(o, istem, yazi) {
   const yeni = { ...o, messageId: null };
-  for (const f of [otopilotYaniti, imzaYaniti, fotoYaniti, tanitimYaniti, vitrinYaniti, yorumYaniti, telaffuzYaniti]) if (await f(yeni, istem, yazi)) return true;
+  for (const f of [otopilotYaniti, imzaYaniti, fotoYaniti, tanitimYaniti, vitrinYaniti, planYaniti, yorumYaniti, telaffuzYaniti]) if (await f(yeni, istem, yazi)) return true;
   return istem.startsWith(FIKIR_ISTEMI) && fikirYaniti(yeni, { text: istem, from: { is_bot: true } }, yazi);
 }
 async function istemYaz(o, { istem, yazi }) {
