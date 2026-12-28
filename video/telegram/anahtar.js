@@ -7,6 +7,7 @@
 import { ANA, ciz, dugme, e, hataYazisi, kanalOku, kisa } from "./panel.js";
 import { GROQ } from "./model.js";
 import { podListesi } from "./runpod.js";
+import { sessizYukle } from "./sessiz.js";
 import { ekKanal } from "./sosyal.js";
 import { anaKanalYaz } from "./sosyal_platform.js";
 
@@ -117,7 +118,7 @@ export async function anahtarliEnv(ham, env) {
   if (!ham.CHAT_MEMORY) return env;
   let b = bellek.get(ham.CHAT_MEMORY);
   if (!b || Date.now() - b.ts > BELLEK_MS) {
-    const degerler = await kayitCoz(ham).catch(() => b?.degerler || {});
+    const [degerler] = await Promise.all([kayitCoz(ham).catch(() => b?.degerler || {}), sessizYukle(ham).catch(() => {})]);
     bellek.set(ham.CHAT_MEMORY, (b = { ts: Date.now(), degerler }));
   }
   return { ...env, ...b.degerler, HAM_ENV: ham, ESKI_POD_OLMAZ: Boolean(b.degerler.RUNPOD_API_KEY || b.degerler.YOUTUBE_REFRESH_TOKEN) };

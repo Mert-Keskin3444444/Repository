@@ -4,6 +4,7 @@
  *
  * KV: paylas:<iş>:<no> video parçaları, paylas:<iş>:kapak kapak resmi, paylas:<iş>:meta bilgiler (podun yolladığı alanlar + ts).
  */
+import { sessizMi } from "./sessiz.js";
 import { podMu } from "./anahtar.js";
 import { e, kisa } from "./panel.js";
 import { SITE_ADRESI } from "./site.js";
@@ -168,7 +169,7 @@ async function telegramaYukle(env, id, meta, alanlar) {
   const enc = new TextEncoder();
   const sinir = `mert${crypto.randomUUID()}`;
   const bas = enc.encode(
-    Object.entries(alanlar).map(([k, v]) => `--${sinir}\r\nContent-Disposition: form-data; name="${k}"\r\n\r\n${v}\r\n`).join("") +
+    Object.entries({ ...alanlar, ...(sessizMi() && { disable_notification: true }) }).map(([k, v]) => `--${sinir}\r\nContent-Disposition: form-data; name="${k}"\r\n\r\n${v}\r\n`).join("") +
       `--${sinir}\r\nContent-Disposition: form-data; name="video"; filename="${id}.mp4"\r\nContent-Type: video/mp4\r\n\r\n`
   );
   const son = enc.encode(`\r\n--${sinir}--\r\n`);

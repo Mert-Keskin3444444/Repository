@@ -46,6 +46,7 @@ test("zamanlayıcı iki gün boyunca hiçbir saatte pod açmaz: kuyruk dolu, iş
     panel_ayar: { uyari: 20, rapor: 9, hatirlat: 18 },
     otofabrika_mode: "on", otofabrika_kalan: "3",
     yayin_plani: [{ videoId: "v1", baslik: "B", ts: basla + 3600000 }],
+    sesim: { acik: true, secili: "s1", sesler: [{ id: "s1", ad: "Ses", soz: "s", sn: 9, ts: basla, istek: basla }] },
   });
   for (let i = 0; i < 2 * 96; i++) {
     t.mock.timers.setTime(basla + i * 15 * 60000);
@@ -64,6 +65,21 @@ test("podu yalnız Mert'in dokunuşu açar", async () => {
   assert.equal(b.acan(), 0);
   await b.dokun("/uret_baslat");
   assert.ok(b.acan() >= 1);
+});
+
+test("kuyruk boşken pod yalnız istenmiş klon örneği için ve yine Mert'in dokunuşuyla açılır", async () => {
+  const ses = { id: "s1", ad: "Ses", soz: "s", sn: 9, ts: 1 };
+  for (const [istek, acilir] of [[undefined, false], [Date.now(), true]]) {
+    const b = kur({ sesim: { acik: false, secili: "", sesler: [{ ...ses, istek }] } });
+    await b.dokun("/sesim dene s1");
+    if (!istek) { // istek düğmeyle geldi; pod hâlâ kapalı
+      assert.equal(b.acan(), 0);
+      await b.dokun("/sesim sil s1");
+    }
+    await b.dokun("/uret_baslat");
+    assert.equal(b.acan() >= 1, acilir);
+    assert.match(b.tg.filter((m) => m.text).at(-1).text, acilir ? /Klonlanan sesin örneği[\s\S]*kendini kapatır/ : /Kuyruk boş/);
+  }
 });
 
 test("site de Mert'in kapısından geçer: girişsiz istek ve Araçlar'ın okuma ekranları pod açmaz", async () => {

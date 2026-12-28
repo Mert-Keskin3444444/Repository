@@ -5,10 +5,13 @@
  * dosyası, iletilmiş kayıt), ama başkasının konuşmasından kesilmiş ses klonlanamaz; motora kayıtla verilen söz de (video/otonom_tts.py
  * kayit_sozu) doğru olur. Kayıt KV'de durur, iş yalnız sözü ve kimliği taşır; pod sesi /kuyruk_api/sesim adresinden alır. Silinen sesin
  * kuyruktaki işlerini hazır anlatıcı okur.
+ *
+ * "Klonu Dene": pod, video üretmeden önce o sesle kısa bir hikâye okuyup sohbete yollar (video/otonom_sesim.py ornek_yap). Podu yalnız Mert'in
+ * bastığı düğme açar; açmazsa örnek, ilk video üretilirken hazırlanır.
  */
 import { ANA, ciz, dugme, e, tarih } from "./panel.js";
 
-const AYAR = "sesim"; // { acik, secili, sesler: [{ id, ad, soz, sn, ts, dosya: [tür, Telegram dosya kimliği] }] }
+const AYAR = "sesim"; // { acik, secili, sesler: [{ id, ad, soz, sn, ts, dosya: [tür, Telegram dosya kimliği], istek: örneğin istendiği an, ornek: örneğin dosya kimliği }] }
 const KAYIT = "sesim_kayit"; // ham bayt; ilk sesin kaydı bu adla, ötekiler sonuna kimliği eklenerek durur
 const ILK = "1"; // tek ses saklanan günlerden kalan kayıt
 const ISTEM = "🎤 SES EKLE", AD_ISTEMI = "✏️ SESİN ADI • #";
@@ -42,6 +45,11 @@ const anlatan = (x) => (x.acik ? bul(x) : undefined);
 export async function sesimSozu(env, kvGet) {
   const s = anlatan(await oku(env, kvGet));
   return s && { soz: s.soz, ses: s.id, ad: s.ad };
+}
+
+/** Podun okuyacağı örnekler. sure verilirse yalnız son o kadar ms içinde istenenler. */
+export async function bekleyenOrnekler(env, kvGet, sure = Infinity) {
+  return (await oku(env, kvGet)).sesler.filter((s) => s.istek && Date.now() - s.istek < sure).map((s) => ({ ses: s.id, soz: s.soz, an: s.istek }));
 }
 
 async function listeEkrani(o, x, not = "") {
@@ -78,16 +86,60 @@ async function sesEkrani(o, x, s, not = "") {
       "",
       `Durum: <b>${acik ? "🟢 videolarını bu ses anlatıyor" : "⚪ kapalı"}</b>`,
       `Kayıt: ${s.sn ? `${s.sn} sn • ` : ""}${tarih(s.ts)}`,
+      s.istek ? "⏳ Klon örneği sırada: VDS açıkken hazırlanıp buraya gelir." : null,
       "",
       "Seçtiğin anlatıcı havası o zaman yalnız müziği belirler.",
     ],
     [
       [acik ? dugme("⚪ Kapat", "/sesim kapat") : dugme("🟢 Videoları Bu Ses Anlatsın", `/sesim ac ${s.id}`, "success")],
-      [s.dosya ? dugme("▶️ Kaydı Dinle", `/sesim dinle ${s.id}`) : null, dugme("✏️ Ad Ver", `/sesim ad ${s.id}`)].filter(Boolean),
-      [dugme("🗑 Sil", `/sesim sil ${s.id}`, "danger")],
+      [s.ornek ? dugme("🔊 Klonu Dinle", `/sesim ornek ${s.id}`) : dugme("🔊 Klonu Dene", `/sesim dene ${s.id}`), ...(s.dosya ? [dugme("▶️ Kaydı Dinle", `/sesim dinle ${s.id}`)] : [])],
+      [dugme("✏️ Ad Ver", `/sesim ad ${s.id}`), dugme("🗑 Sil", `/sesim sil ${s.id}`, "danger")],
       [dugme("⬅ Sesler", "/sesim"), ANA],
     ]
   );
+}
+
+async function deneEkrani(o, x, s) {
+  if (!s.istek) {
+    s.istek = Date.now();
+    await yaz(o.env, x);
+  }
+  const n = (await o.a.kuyrukOku(o.env)).length;
+  await ciz(
+    o,
+    [
+      "🔊 <b>KLONU DENE</b>",
+      "",
+      `VDS açılınca <b>${e(s.ad)}</b> klonlanır, kısa bir hikâye okur ve ses buraya gelir.`,
+      n ? `Kuyruktaki ${n} video da ardından üretilir.` : "Kuyrukta video yok: örnek gelince VDS kendini kapatır.",
+      "",
+      "Şimdi açmazsan örnek, ilk videon üretilirken kendiliğinden hazırlanır.",
+    ],
+    [[dugme("▶️ VDS'i Aç ve Dene", "/uret_baslat", "success")], [dugme("⬅ Sese Dön", `/sesim ses ${s.id}`), ANA]]
+  );
+}
+
+/** Podun okuduğu örnek (ogg) ya da okuyamadıysa nedeni ({ hata }). Telegram'a gidemezse false: pod yeniden yollar. */
+export async function sesimOrnegi(o, id, istek) {
+  const { env, a } = o, x = await oku(env, a.kvGet), s = x.sesler.find((k) => k.id === id);
+  if (!s) return true; // bu arada silinmiş
+  const reply_markup = { inline_keyboard: [[dugme(anlatan(x) === s ? "🎤 Bu Ses" : "🟢 Videoları Bu Ses Anlatsın", `+/sesim ${anlatan(x) === s ? "ses" : "ac"} ${id}`)]] };
+  if (String(istek.headers.get("content-type")).includes("json")) {
+    const { hata } = await istek.json().catch(() => ({}));
+    await a.tgCall(env.TELEGRAM_BOT_TOKEN, "sendMessage", { chat_id: o.chatId, text: `⚠️ ${s.ad} için klon örneği hazırlanamadı: ${String(hata || "neden bilinmiyor").slice(0, 200)}`, reply_markup });
+  } else {
+    const form = new FormData();
+    form.append("chat_id", String(o.chatId));
+    form.append("voice", new Blob([await istek.arrayBuffer()], { type: "audio/ogg" }), "klon.ogg");
+    form.append("caption", `🔊 ${s.ad}: klonun sesi. Videoların hikâyesini böyle anlatır.`);
+    form.append("reply_markup", JSON.stringify(reply_markup));
+    const r = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/sendVoice`, { method: "POST", body: form, signal: AbortSignal.timeout(20000) }).then((y) => y.json()).catch(() => null);
+    if (!r?.ok) return false;
+    s.ornek = r.result?.voice?.file_id || r.result?.audio?.file_id;
+  }
+  delete s.istek;
+  await yaz(env, x);
+  return true;
 }
 
 /** Ses klonlama komutuysa çalıştırıp true döner. */
@@ -110,11 +162,13 @@ export async function sesimKomutu(cmd, parts, o) {
     await listeEkrani(o, yeni, "✅ Videoları yine hazır anlatıcılar okuyacak.");
     return true;
   }
-  if (!s || !["ses", "ac", "dinle", "ad", "sil"].includes(is)) {
+  if (!s || !["ses", "ac", "dinle", "dene", "ornek", "ad", "sil"].includes(is)) {
     await listeEkrani(o, x, is && is !== "ses" && !s ? "⚠️ Bu ses silinmiş." : "");
     return true;
   }
-  if (is === "dinle" && s.dosya) await gonder(`send${s.dosya[0]}`, { [s.dosya[0].toLowerCase()]: s.dosya[1], caption: `🎤 ${s.ad}`, reply_markup: { inline_keyboard: [[dugme("⬅ Sese Dön", `+/sesim ses ${s.id}`)]] } });
+  const [tur, dosya] = is === "dinle" ? s.dosya || [] : is === "ornek" && s.ornek ? ["Voice", s.ornek] : [];
+  if (tur) await gonder(`send${tur}`, { [tur.toLowerCase()]: dosya, caption: `${is === "ornek" ? "🔊 Klonun sesi" : "🎤 Kayıt"}: ${s.ad}`, reply_markup: { inline_keyboard: [[dugme("⬅ Sese Dön", `+/sesim ses ${s.id}`)]] } });
+  else if (is === "dene") await deneEkrani(o, x, s);
   else if (is === "ad") {
     await gonder("sendMessage", {
       text: `${AD_ISTEMI}${s.id}\nŞu anki adı: ${s.ad}\n\nYeni adını bu mesaja yanıt olarak yaz (en çok ${AD_BOYU} harf).`,
