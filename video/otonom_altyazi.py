@@ -246,7 +246,9 @@ def imza_yaz(x) -> str:
 
 def yorum_yaz(x) -> str:
     """Videoda gösterilecek izleyici yorumu; yazı tipinde olmayan harf (emoji) ve ASS'i bozacak işaret girmez."""
-    return " ".join(re.sub(r"[^0-9A-Za-zÀ-ſ .,!?'’:%&+-]+", " ", unicodedata.normalize("NFC", str(x or ""))).split())[:YORUM_HARF].strip()
+    soz = " ".join(re.sub(r"[^0-9A-Za-zÀ-ſ .,!?'’:%&+-]+", " ", unicodedata.normalize("NFC", str(x or ""))).split())
+    soz = re.sub(r" +(?=[.,!?:])", "", soz).lstrip(" .,!?:")     # silinen emojiden boşta kalan boşluk ve noktalama ("vardı , onu da")
+    return soz[:YORUM_HARF].rstrip(" ,:")
 
 
 def yorum_olaylari(w: int, h: int, sure: float, soz: str) -> list[str]:
