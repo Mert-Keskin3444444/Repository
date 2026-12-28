@@ -2465,6 +2465,7 @@ test("yazara verilen çözülmüş örnek seçili sese, ses seçilmediyse tarza 
     const o = JSON.parse(metin.slice(metin.indexOf("\n") + 1));
     assert.equal(o.anlatici, ton);
     assert.ok(o.kurgu.final_adaylari.includes(o.kurgu.final), ton);
+    assert.ok(o.kurgu.donus.split(" ").length <= 12 && !/(?:birden|kendiliğinden|kopar|çöker|aralanır)/.test(o.kurgu.donus), `${ton}: dönüşü kahraman getirir`);
     assert.equal(o.acilis_adaylari.length, 3, ton);
     assert.equal(o.basamaklar.length, o.sahneler.length, ton);
     for (const y of o.basamaklar) assert.ok(y.split(" ").length <= 10, `${ton}: ${y}`);
@@ -3528,7 +3529,7 @@ test("hazırlıkta iki hikâye ayrı ayrı okunur: az kusurlusu, eşitse puanı 
 test("seçilen hikâyede mantık kusuru kalırsa yazar onu kusuruyla bir kez daha yazar; yenisi ancak daha iyi okunursa kalır", async () => {
   const kusurlu = { ...SAGLAM, sans: "Dalga kapıyı kendiliğinden açar" };
   const YOL = ["Robot sisin içine koşar ve feneri birden söner.", "Robot elindeki feneri kapıya yaslar ve kilidi açar."];
-  const dene = async (ilk, sonraki) => {
+  const dene = async (ilk, sonraki, dolu = 0) => {
     const onarim = [];
     const yaz = (g) => {
       const tekrar = g.messages[1].content.includes("İzleyen editör şu kusurları buldu:");
@@ -3545,6 +3546,8 @@ test("seçilen hikâyede mantık kusuru kalırsa yazar onu kusuruyla bir kez dah
         return { response: (g.messages[1].content.includes(YOL[1]) ? sonraki : ilk) || {} };
       },
     };
+    const asil = globalThis.fetch;
+    globalThis.fetch = async (url, init) => (String(init?.body).includes("İzleyen editör şu kusurları buldu:") && dolu-- > 0 ? new Response("{}", { status: 429, headers: { "retry-after": "0.01" } }) : asil(url, init));
     await zaman(b);
     const goruntu = b.kayit.groq.map((g) => g.messages[1].content).find((m) => m.includes("\nHikâye:\n"));
     return { onarim, kalan: YOL.findIndex((x) => goruntu.includes(x)), iz: havuz(b).liste[0].paket.ai_izi };
@@ -3556,6 +3559,8 @@ test("seçilen hikâyede mantık kusuru kalırsa yazar onu kusuruyla bir kez dah
   assert.ok(istek.includes(YOL[0]) && istek.includes("Dönüşü kahraman getirmiyor: Dalga kapıyı kendiliğinden açar"));
   assert.match(duzelen.iz, /hikâye kusuru şans \/ şans, söz kusuru 0\/0, puanı 30\/30: 1\. seçildi \(gpt-oss-120b\);.* yeniden yazılan hikâyenin kusuru yok, söz kusuru 0, puanı 30: yenisi kaldı/);
   assert.doesNotMatch(duzelen.iz, /Dalga/, "herkese açık günlükte hikâyeden söz edilmez");
+  // Canlıda (28 Ara, 4. deneme) dolan hakkın açılmasına bir saniye varken yeniden yazımdan vazgeçildi.
+  assert.equal((await dene(kusurlu, SAGLAM, 1)).kalan, 1, "dakikalık hak dolduysa beklenir");
   // Daha iyi okunmayan, okunamayan ya da yazılamayan yenisi eskisinin yerini alamaz.
   for (const sonraki of [kusurlu, { ...kusurlu, olmaz: "Robot kapıyı eliyle söker" }, {}, null]) {
     const x = await dene(kusurlu, sonraki);
