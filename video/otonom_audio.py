@@ -54,7 +54,10 @@ _AD_DEGIL = r"(?!\w*(?:['’]|\s+(?:bey|han[ıi]m)\b))"
 # Telegram'daki görsel tarz anahtarlarının duygusu (listede olmayanlar konuşmaz).
 _TARZ_RUHU = {
     "korku": "korku", "duygu": "huzun", "pixar": "masal", "fener": "masal", "mini": "masal", "viral": "eglence", "doga": "belgesel",
-    "bilimkurgu": "belgesel", "tarih": "belgesel", "mitoloji": "macera", "fantastik": "macera", "asmr": "huzur",
+    "bilimkurgu": "belgesel", "tarih": "belgesel", "mitoloji": "macera", "fantastik": "macera", "asmr": "huzur", "noir": "korku", "seksen": "huzun",
+    **dict.fromkeys(("western", "kiyamet", "neon", "cizgiroman"), "macera"), **dict.fromkeys(("baski", "lowpoly", "kum"), "huzur"),
+    **dict.fromkeys(("kil", "kece", "ahsap", "izometrik", "suluboya", "kagit", "golge", "minyatur", "origami", "nakis", "tebesir"), "masal"),
+    **dict.fromkeys(("cizgi", "retro", "popart", "tugla", "balon", "piksel", "pikselfilm", "gameboy", "kup"), "eglence"),
 }
 
 
