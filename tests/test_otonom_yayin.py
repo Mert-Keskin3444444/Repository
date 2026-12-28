@@ -485,7 +485,7 @@ def test_process_job_uctan_uca(daemon, tmp_path, mod):
     def uret(is_id, prompt, seslendirme, sure, res, tts, dikey, konu, py, calistir, asama, anlatici, tarz, altyazi, kapak, dizi,
              ara_cekimler, kurgu, konusanlar, imza, anlatici_cins, anlatici_kayit, foto, kurgu_kalsin, muzik, abone):
         assert abone is (is_id == "short")
-        assert anlatici_kayit is None and foto == "" and not kurgu_kalsin
+        assert anlatici_kayit is None and foto == "" and kurgu_kalsin
         assert imza == ("" if is_id == "short" else None)   # imzasız seçimi, seçilmemişten ayrı kalır
         assert konusanlar is None                           # konuşmasız iş eskisi gibi anlatıcıyla üretilir
         assert calistir is d._run_step                      # iş süre sınırı üretim adımlarında da geçerli
@@ -545,7 +545,7 @@ def test_ingilizce_surum_turkcesi_yayinlaninca_yapilir_ara_klasor_hep_silinir(da
     assert parca.exists() != yapilir
     olay.clear()
     d.process_job({**YENI, "id": "b"}, "auto")
-    assert olay[-1] == ("sil", None) and not any(x[0] == "surum" for x in olay)
+    assert olay[-1] == ("sil", kurgu) and not any(x[0] == "surum" for x in olay)
 
 
 def test_saglam_video_oteki_hesaplar_icin_siraya_konur(daemon, tmp_path):

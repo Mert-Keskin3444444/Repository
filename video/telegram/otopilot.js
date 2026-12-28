@@ -7,7 +7,7 @@
  * Kayıtlar: otopilot (VARSAYILAN'ın alanları + acildi, itibaren), otopilot_gun { gun, verilen, seans, pay, deneme, son, acilamadi, bitti },
  * pod_harcama { bas, son, acik, gunler: { "2027-01-04": $ } }: açık podun gerçek süresi (podSaati).
  */
-import { A40_SAAT, ANA, baglanti, ciz, dugme, gecmisOku, gun, hesap, ist, MOD_ADI, ortalama, para, parcala } from "./panel.js";
+import { A40_SAAT, ANA, baglanti, ciz, dugme, gecmisOku, gun, hesap, ist, MOD_ADI, ortalama, para, parcala, uretimMi } from "./panel.js";
 import { fikirSatiri } from "./fikir.js";
 import { gunluSaat } from "./takvim.js";
 
@@ -137,7 +137,7 @@ export async function podSaati(o, acikPod, simdi = Date.now()) {
 
 /** Bir videonun tutarı ortalamadan ne kadar oynuyor: son on üretimin standart sapması (ortalama ile aynı videolar), bilinmiyorsa null. */
 function oynama(gecmis) {
-  const l = gecmis.filter((k) => k.dk > 0 && k.durum !== "hata" && !String(k.id).startsWith("film_")).slice(0, 10).map((k) => Number(k.usd) || 0);
+  const l = gecmis.filter(uretimMi).slice(0, 10).map((k) => Number(k.usd) || 0);
   if (l.length < 3) return null;
   const orta = l.reduce((t, x) => t + x, 0) / l.length;
   return Math.sqrt(l.reduce((t, x) => t + (x - orta) ** 2, 0) / (l.length - 1));

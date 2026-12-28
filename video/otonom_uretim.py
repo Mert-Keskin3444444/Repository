@@ -664,7 +664,8 @@ def _paralel_ses_olur() -> bool:
 
 
 class Kurgu(NamedTuple):
-    """Görüntüsü biten video: ikinci dildeki sürüm de yeniden çizilmeden bundan kurgulanır (otonom_dil.py)."""
+    """Görüntüsü biten video: ikinci dildeki (otonom_dil.py) ve sonradan düzeltilen (otonom_yeniden.py) sürüm de yeniden çizilmeden
+    bundan kurgulanır."""
     klasor: str
     goruntu: str                    # 60 fps, sessiz, yazısız
     birlesik: str                   # aynı sürenin küçük kopyası
@@ -728,7 +729,7 @@ def uret_video(is_id: str, prompt: str, seslendirme: str, sure: int, res: str, t
                dizi: dict | None = None, ara_cekimler: list | None = None, kurgu: str = "", konusanlar: list | None = None,
                imza: str | None = None, anlatici_cins: str = "", anlatici_kayit: tuple[str, str] | None = None, foto: str = "", kurgu_kalsin: bool = False, muzik: str = "",
                abone: bool = False) -> dict:
-    """{"yol": son mp4 | None, "ses_ok": bool, "parcalar": [...], "notlar": [...], "kurgu": Kurgu | None}
+    """{"yol": son mp4 | None, "ses_ok": bool, "parcalar": [...], "notlar": [...], "kurgu": Kurgu | None, "okuma": otonom_yeniden için}
 
     calistir(cmd, zaman_asimi, ek_ortam) -> (rc, çıktı kuyruğu). ses_ok yalnız anlatım gerçekten videodaysa True.
     altyazi: otonom_altyazi.STILLER anahtarı ya da "oto". kapak: kapak yazısı; kapak <yol>.kapak.jpg dosyasına yazılır.
@@ -763,7 +764,7 @@ def uret_video(is_id: str, prompt: str, seslendirme: str, sure: int, res: str, t
     if len(aralar) < len(secilen):
         notlar.append("UYARI: tarifi sahnelerin düzenine uymayan ara plan çizilmedi: " +
                       ", ".join(f"{no + 1}. sahne" for no, _ in secilen if no not in dict(aralar)))
-    sonuc = {"yol": None, "ses_ok": False, "parcalar": [], "notlar": notlar, "kurgu": None}
+    sonuc = {"yol": None, "ses_ok": False, "parcalar": [], "notlar": notlar, "kurgu": None, "okuma": None}
 
     anlar = [("", time.time())]         # aşama süreleri nota yazılır: hız işinde darboğaz ölçümle seçilsin
     ruh = oa.ruh_bul(f"{konu} {seslendirme}", prompt, anlatici, tarz)
@@ -863,5 +864,7 @@ def uret_video(is_id: str, prompt: str, seslendirme: str, sure: int, res: str, t
     sonuc["kahraman"] = kahraman_resmi(klasor)
     if not kurgu_kalsin:
         shutil.rmtree(klasor, ignore_errors=True)
-    sonuc.update(yol=out, ses_ok=bool(satirlar), kurgu=k if kurgu_kalsin else None)
+    sonuc.update(yol=out, ses_ok=bool(satirlar))
+    if kurgu_kalsin:
+        sonuc.update(kurgu=k, okuma={"satirlar": satirlar, "yer": yer, "hizalar": hiza_isi.result() if hiza_isi else None})
     return sonuc
