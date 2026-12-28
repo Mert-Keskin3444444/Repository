@@ -42,7 +42,7 @@ const goruntu = (sahneler) => ({
   })),
 });
 
-function kur({ kv = {}, hikayesi = hikaye, planEk = {}, sozler } = {}) {
+function kur({ kv = {}, hikayesi = hikaye, planEk = {}, sozler, gorsel = goruntu } = {}) {
   const store = new Map(Object.entries({ wiz_sure: "30", ...kv }));
   const kayit = { tg: [], ai: [] };
   const env = {
@@ -67,7 +67,7 @@ function kur({ kv = {}, hikayesi = hikaye, planEk = {}, sozler } = {}) {
         : { fikir: "Genç garson, yaşlı müşterinin parmağındaki yüzüğü alıp kaçmakla ona inanmak arasında kalır", a: "yüzüğü alsın", b: "ona inansın", tarz: "sinematik" }
       : /planla\.\n/.test(metin) ? { fikir: "Genç garson, yaşlı müşterinin parmağında annesiyle birlikte gömülen mavi taşlı yüzüğü görür ve ondan hesap sorar", ad: "Mavi Taş", tarz: "sinematik", vakit: "gece", gecis: "hemen ardından, aynı lokantada", ...planEk }
       : /senaristisin/.test(sistem) ? hikayesi(n)
-      : /görüntü yönetmenisin/.test(sistem) ? goruntu(hikayesi(n).sahneler)
+      : /görüntü yönetmenisin/.test(sistem) ? gorsel(hikayesi(n).sahneler)
       : sozler && /diyalog yazarısın/.test(sistem) ? { baslik: hikayesi(n).baslik, seslendirmeler: sozler }
       : undefined;
     return j({ choices: [{ message: { content: yanit === undefined ? "bozuk{" : JSON.stringify(yanit) } }] });
@@ -169,6 +169,18 @@ test("kahraman hayvansa sözleri anlatıcı okur, işte konuşan yazmaz", async 
   const { yolla, oku } = kur({ hikayesi: tilki });
   await yolla("/konusma fantastik");
   assert.equal(oku("uret_kuyruk")?.[0]?.konusanlar, undefined);
+});
+
+test("karşısındaki hayvan ya da robotsa onun sözünü de anlatıcı okur, insan yetişkinse kendi sesiyle konuşur", async () => {
+  const konusanlar = async (ikinci) => {
+    const { yolla, oku } = kur({ gorsel: (x) => ({ ...goruntu(x), ikinci }) });
+    await yolla("/konusma aile");
+    return oku("uret_kuyruk")[0].konusanlar.map((k) => k?.kim || "anlatici");
+  };
+  const susan = ["kahraman", "anlatici", "kahraman", "anlatici", "kahraman", "anlatici"];
+  assert.deepEqual(await konusanlar({ ad: "the kitten", tarif: "a tiny grey tabby kitten with round green eyes and one white front paw" }), susan);
+  assert.deepEqual(await konusanlar({ ad: "the robot", tarif: "a tall steel robot with round glass eyes and a dented chest plate" }), susan);
+  assert.deepEqual(await konusanlar({ ad: "the dog trainer", tarif: "a stocky man in his fifties with a grey beard, a green waxed jacket and brown boots" }), ["kahraman", "ikinci", "kahraman", "ikinci", "kahraman", "ikinci"]);
 });
 
 test("tür ekranı on türü, genel açma düğmesini ve geri yolunu gösterir", async () => {
