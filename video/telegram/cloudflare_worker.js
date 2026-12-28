@@ -34,6 +34,7 @@ import { incelemeDersi, incelemeGeldi, incelemeKomutu } from "./inceleme.js";
 import { haftalikYedek, yedekDosyasi, yedekKomutu } from "./yedek.js";
 import { sesimKaydi, sesimKomutu, sesimYaniti } from "./sesim.js";
 import { yorumHaberi, yorumKomutu, yorumYaniti } from "./yorum.js";
+import { ceviriKomutu, siradakiniCevir } from "./ceviri.js";
 import { cfSor, groqSor } from "./model.js";
 import { izle, yarimKomutu, yarimZamanlayici } from "./yarim.js";
 import { anahtarKomutu, anahtarliEnv, anahtarMi, anahtarYaniti, gizliMi, podMu, podunJetonu, ytOturum } from "./anahtar.js";
@@ -3151,6 +3152,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
   if (await yedekKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await sesimKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await yorumKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
+  if (await ceviriKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await onizlemeKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await sosyalKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await onarimKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
@@ -3473,128 +3475,6 @@ async function runCommand(cmdText, env, chatId, messageId) {
         ],
       ],
     });
-    return;
-  }
-
-  if (cmd === "/ceviri") {
-    const token = await ytAccessToken(env);
-    if (!token) {
-      await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, "YouTube bağlantısı eksik.", YT_MENU);
-      return;
-    }
-    let vidId = String(parts[1] || "").trim();
-    if (!vidId) {
-      // Video ID verilmediyse kendi kanalının en son videosunu otomatik seç
-      const ch = await fetch(
-        "https://www.googleapis.com/youtube/v3/channels?part=contentDetails&mine=true",
-        { signal: AbortSignal.timeout(7000), headers: { Authorization: `Bearer ${token}` } }
-      )
-        .then((r) => r.json())
-        .catch(() => ({}));
-      const uploadsId = ch?.items?.[0]?.contentDetails?.relatedPlaylists?.uploads;
-      if (uploadsId) {
-        const pl = await fetch(
-          `https://www.googleapis.com/youtube/v3/playlistItems?part=snippet&playlistId=${uploadsId}&maxResults=1`,
-          { signal: AbortSignal.timeout(7000), headers: { Authorization: `Bearer ${token}` } }
-        )
-          .then((r) => r.json())
-          .catch(() => ({}));
-        vidId = pl?.items?.[0]?.snippet?.resourceId?.videoId || "";
-      }
-    }
-    if (!vidId) {
-      await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, "Video bulunamadı. Kullanım: /ceviri <videoId>", YT_MENU);
-      return;
-    }
-    const vData = await fetch(
-      `https://www.googleapis.com/youtube/v3/videos?part=snippet,localizations&id=${vidId}`,
-      { signal: AbortSignal.timeout(7000), headers: { Authorization: `Bearer ${token}` } }
-    )
-      .then((r) => r.json())
-      .catch(() => ({}));
-    const vObj = vData?.items?.[0];
-    if (!vObj?.snippet) {
-      await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, `Video bilgisi alınamadı (${vidId}).`, YT_MENU);
-      return;
-    }
-    const origTitle = String(vObj.snippet.title || "");
-    const origDesc = String(vObj.snippet.description || "").slice(0, 1200);
-    const langs = ["en", "de", "es", "fr", "ar", "pt", "ru", "ja"];
-
-    // 8 dil tek yanıta sığmayıp JSON yarıda kesiliyordu: iki yarı, iki ayrı model (Groq limiti model başına).
-    const cevir = (diller, model) =>
-      groqJson(
-        env,
-        "Sen profesyonel bir YouTube yerelleştirme uzmanısın. Başlık ve açıklamayı doğal ve merak uyandırıcı çevir; başlık en fazla 95 karakter. SADECE geçerli JSON döndür.",
-        `Diller: ${diller.join(", ")}\nBiçim: {"${diller[0]}":{"title":"...","description":"..."}, ...}\n\nBaşlık: ${origTitle}\n\nAçıklama: ${origDesc}`,
-        { maxTokens: 4000, temperature: 0.2, modeller: [model, "openai/gpt-oss-20b"], gecerli: (p) => (diller.some((d) => p?.[d]?.title) ? p : null), butce: 18000 }
-      );
-    const [ilk, ikinci] = await Promise.all([
-      cevir(langs.slice(0, 4), "openai/gpt-oss-120b"),
-      cevir(langs.slice(4), "qwen/qwen3.8-27b"),
-    ]);
-    const parsed = { ...ilk, ...ikinci };
-    const mergedLocs = { ...(vObj.localizations || {}) };
-    const added = [];
-    for (const code of langs) {
-      const entry = parsed[code];
-      if (entry?.title) {
-        mergedLocs[code] = {
-          title: kes(entry.title, 100),
-          description: kes(entry.description || "", 4500),
-        };
-        added.push(code.toUpperCase());
-      }
-    }
-    if (!added.length) {
-      await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, "❌ Geçerli çeviri dili çıkmadı.", YT_MENU);
-      return;
-    }
-    const upRes = await fetch("https://www.googleapis.com/youtube/v3/videos?part=snippet,localizations", {
-      method: "PUT",
-      signal: AbortSignal.timeout(10000),
-      headers: {
-        Authorization: `Bearer ${token}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        id: vidId,
-        snippet: {
-          title: origTitle,
-          description: vObj.snippet.description || "",
-          categoryId: vObj.snippet.categoryId || "22",
-          defaultLanguage: vObj.snippet.defaultLanguage || "tr",
-          // Gönderilmezse YouTube etiketleri siler ve ses dilini en-US yapar.
-          tags: vObj.snippet.tags || [],
-          defaultAudioLanguage: vObj.snippet.defaultAudioLanguage || "tr",
-        },
-        localizations: mergedLocs,
-      }),
-    })
-      .then((r) => r.json())
-      .catch(() => ({}));
-    if (upRes?.id) {
-      await tgRender(
-        env.TELEGRAM_BOT_TOKEN,
-        chatId,
-        messageId,
-        [
-          `🌍 ${added.length} DİLDE ÇEVİRİ YAYINLANDI!`,
-          `🎬 Video: ${origTitle}`,
-          `🗣 Diller: ${added.join(", ")}`,
-          `🔗 ${await videoAdresi(panelOrtami(env, chatId), vidId)}`,
-        ].join("\n"),
-        YT_MENU
-      );
-    } else {
-      await tgRender(
-        env.TELEGRAM_BOT_TOKEN,
-        chatId,
-        messageId,
-        `❌ YouTube güncelleme hatası: ${upRes?.error?.message || "bilinmeyen hata"}`,
-        YT_MENU
-      );
-    }
     return;
   }
 
@@ -4795,6 +4675,8 @@ const SENARYO_YAZAN = /^\/(?:uret|uret_sec|uret_rastgele|uret_yenile|asistan_yap
 const TEK_YAZAR = /^\/(?:uret_yenile|devam|secim_devam|dizi_bolum|onizle|fikir uret) \S+/;
 // Dolu geçmişin yedeği 13-19 ms işlemci ister, geri yükleme bunu iki kez yapar; botun hakkı 10 ms, yazarınki 30 saniye.
 const YEDEK_ISI = /^\/yedek (?:al|dosya|geri)\b/;
+// Dört dilin altyazısını yazıp yüklemek 30 saniyeyi aşar.
+const CEVIRI_ISI = /^\/ceviri [\w-]+$/;
 const YAZIM_NOTU = "\n\n⏱ Özenle yazılıyor, 3-7 dakika sürebilir. Bitince burada görünür, beklerken başka iş yapabilirsin.";
 async function yazaraVer(env, ad, update) {
   if (!env.YAZAR || env.YAZIM_NOTU) return false;
@@ -4870,6 +4752,7 @@ export class SenaryoYazari {
         else if (is.update.kazanc) await gunlukOlcum(o);
         else if (is.update.karne) await karneZamanlayici(o);
         else if (is.update.yorum) await yorumHaberi(o);
+        else if (is.update.ceviri) await siradakiniCevir(o);
         else if (is.update.ozelGun) await gunHaberi(o, is.update.ozelGun);
         else if (is.update.asistan) await asistanYaz(o, is.update.asistan);
         else if (fabrika) await fabrikaYaz(env, fabrika);
@@ -4883,7 +4766,7 @@ export class SenaryoYazari {
     } else if (is.update.message || is.update.callback_query || is.update.asistan || fabrika?.ac) { // kendi kendine çalışan işin yarım kaldığı söylenmez
       const { cb, chatId, messageId, text } = guncellemeOku(is.update);
       const tus = cb && { inline_keyboard: [[{ text: "🔄 Tekrar Dene", callback_data: text }]] };
-      await tgRender(env.TELEGRAM_BOT_TOKEN, chatId || env.TELEGRAM_USER_ID, messageId, `⚠️ ${text?.startsWith("/onizle") ? "Sahneler çizilirken" : text?.startsWith("/yedek") ? "Yedek hazırlanırken" : "Senaryo yazılırken"} bot iki kez yeniden başladı, iş tamamlanamadı. Bir daha dener misin?` + (is.update.asistan?.konu ? `\n🎬 ${is.update.asistan.konu}` : ""), tus || (fabrika && { inline_keyboard: [[{ text: "🏭 Oto-Fabrika", callback_data: "/otofabrika" }]] }));
+      await tgRender(env.TELEGRAM_BOT_TOKEN, chatId || env.TELEGRAM_USER_ID, messageId, `⚠️ ${text?.startsWith("/onizle") ? "Sahneler çizilirken" : text?.startsWith("/yedek") ? "Yedek hazırlanırken" : text?.startsWith("/ceviri") ? "Çeviri yapılırken" : "Senaryo yazılırken"} bot iki kez yeniden başladı, iş tamamlanamadı. Bir daha dener misin?` + (is.update.asistan?.konu ? `\n🎬 ${is.update.asistan.konu}` : ""), tus || (fabrika && { inline_keyboard: [[{ text: "🏭 Oto-Fabrika", callback_data: "/otofabrika" }]] }));
     }
     if (site) await this.kayit.put("sonuc", { ...sonuc, yazim: site.id, ts: Date.now() });
     if (is.update.bekleyen && is.update.asistan) kalan = true; // kesilip yeniden ele alınan iş bitti, sıradakine bakılır
@@ -4974,7 +4857,7 @@ export default {
     }
 
     // Senaryo yazdıran düğme, komut ve isteme verilen yanıt ("konunu yaz") yazara verilir; ona ulaşılamazsa iş burada, kısa sürede yapılır.
-    const uzun = SENARYO_YAZAN.test(text) || YEDEK_ISI.test(text) || (!cb && msg.reply_to_message && !docImg && !video && !photos?.length && !gizliMi(text, msg.reply_to_message.text));
+    const uzun = SENARYO_YAZAN.test(text) || YEDEK_ISI.test(text) || CEVIRI_ISI.test(text) || (!cb && msg.reply_to_message && !docImg && !video && !photos?.length && !gizliMi(text, msg.reply_to_message.text));
     const [tek] = (cb && text.match(TEK_YAZAR)) || [];
     const yazar = uzun && (await yazaraVer(env, tek || (cb ? `${messageId}:${text}` : `mesaj:${update.update_id}`), update));
     if (yazar === "baska_mesajda") await tgCall(env.TELEGRAM_BOT_TOKEN, "sendMessage", { chat_id: chatId, text: text.startsWith("/onizle") ? "⏳ Sahneler zaten çiziliyor, bitince buraya gelir." : "⏳ Bu senaryo zaten yazılıyor, bitince ilk istediğin mesajda görünür." });
