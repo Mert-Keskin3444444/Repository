@@ -23,6 +23,12 @@ import otonom_uretim as u  # noqa: E402
 FFMPEG = pytest.mark.skipif(not shutil.which("ffmpeg"), reason="ffmpeg yok")
 
 
+@pytest.fixture(autouse=True)
+def _denetimsiz(monkeypatch):
+    """Buradaki videolar sahtedir; büyütme denetimi test_buyutme_denetimi.py'de sınanır."""
+    monkeypatch.setattr(u, "_buyutme_sapmasi", lambda *a: (0, ""))
+
+
 # --- render -----------------------------------------------------------------
 @pytest.mark.parametrize("model", ["Wan-AI/Wan2.2-TI2V-5B-Diffusers", "Wan-AI/Wan2.2-T2V-A14B-Diffusers"])
 def test_her_modelde_parca_tam_5_saniye(model):

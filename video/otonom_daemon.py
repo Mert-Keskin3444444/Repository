@@ -457,6 +457,7 @@ def process_job(job: dict, yt_mode: str) -> None:
         is_vertical = any(w in (konu + " " + res).lower() for w in ("short", "dikey", "9:16"))
 
     os.environ["MERT_IS_ID"], os.environ["MERT_IS_BASLIK"] = jid, metin["baslik"]   # render ilerlemeyi kendisi bildirir
+    os.environ["MERT_IS_BITIS"] = str(_is_bitis)        # yeniden büyütme işin süre sınırını aşmasın
     from otonom_uretim import uret_video
 
     secim = job.get("secim") or {}          # etkileşimli dizi de dizidir: bölümleri aynı kahraman görselinden çizilir
