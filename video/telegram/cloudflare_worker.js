@@ -22,7 +22,7 @@ import {
   ornekDiyalog, SOZ_EDITOR_KURALI, SOZ_EDITORU, sozMetni, sozTuru, sozuTemizle,
 } from "./konusma.js";
 import { onizlemeKomutu } from "./onizleme.js";
-import { gorunumKomutu, kapakGeldi, kapakZamanlayici } from "./gorunum.js";
+import { gorunumKomutu, kapakGeldi, kapakZamanlayici, imzaYaniti } from "./gorunum.js";
 import { GERCEKLIK, hamleCekirdegi, HAMLELER, KALIPLAR, karistir, tarzTohumu, tohumKonu } from "./konu.js";
 import { takvimBildirimi, takvimKomutu } from "./takvim.js";
 import { karneKomutu, tutanDersi } from "./karne.js";
@@ -2739,6 +2739,7 @@ function isKur(konu, tarz, ayar, paket) {
     ...(paket.dersler ? { dersler: paket.dersler } : {}), // hangi derslerle yazıldı: video bitince ders tuttu mu bakılır
     ...(paket.elle ? { elle: true } : {}), // başlığını ya da kahramanını Mert yazdı: kusurluyuYenile dokunmaz
     altyazi: ayar.altyazi || "oto",
+    ...(ayar.imza === undefined ? {} : { imza: ayar.imza }), // köşedeki kanal adı; boşsa imzasız
     sure: ayar.sure,
     sahneler: ayar.sahne,
     cozunurluk: ayar.res,
@@ -4758,6 +4759,7 @@ async function guncellemeIsle(hamEnv, update) {
     if (await diziYaniti(panelOrtami(env, chatId), istem, metin)) return;
     if (await otopilotYaniti(panelOrtami(env, chatId), istem, metin)) return;
     if (await kapanmaYaniti(panelOrtami(env, chatId), istem, metin)) return;
+    if (await imzaYaniti(panelOrtami(env, chatId), istem, metin)) return;
     const yanitKomutu = !metin.startsWith("/") && { [KONU_ISTEMI]: "/uret", [GELISTIR_ISTEMI]: "/gelistir" }[String(istem || "").split("\n")[0]];
     const komut = yanitKomutu ? `${yanitKomutu} ${metin}` : metin;
     // Düz yazıyla ya da sesle istenen "rastgele video" da yazara gider.
