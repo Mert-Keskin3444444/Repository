@@ -51,7 +51,7 @@ export const ayniHata = (a, b) => a.ad === b.ad && duz(a.mesaj) === duz(b.mesaj)
 
 /** Sağlam verideki davranış: örnek kayıtla açılan ekranların mesajları, dış istekleri ve kayıtları. Onarım bunların bir harfini bile değiştirmemeli. */
 const EKRANLAR = ["/panel", "/kuyruk", "/is a1", "/is a3", "/gecmis", "/kayit g0", "/kayit g1", "/onaylar", "/videolar", "/istatistik", "/bakiye", "/podlar", "/rapor", "/takvim", "/ayarlar", "/video_ayar", "/otofabrika", "/dizi", "/film", "/oylar", "/yardim", "/nerede", "/otopilot", "/karne", "/sosyal", "/sosyal sonuc", "/sosyal hesap h1",
-  "/hesaplar", "/inceleme", "/fikir", "/gunler", "/kazanc", "/imza", "/sesim"];
+  "/hesaplar", "/inceleme", "/fikir", "/gunler", "/kazanc", "/imza", "/sesim", "/yorum"];
 export const ekranlariCek = async (klasor) =>
   Object.fromEntries(await yanYana(EKRANLAR, async (dokun) => {
     const s = await oynat(klasor, ornekKaset({ dokun }));
@@ -94,7 +94,7 @@ export async function hataOnar({ dosyalar, kaset, sor, testler }) {
     const hata = once.hatalar.find((h) => ayniHata(h, kaset.hata));
     const iz = izi(hata.yigin);
     if (!iz.length) return { durum: "birakildi", not: "Hatanın kodun neresinde çıktığını bulamadım.", denemeler };
-    if (iz.every((x) => korunanYer(dosyalar, x))) return { durum: "birakildi", not: "Hata pod, anahtar ya da giriş kodunda. Orayı kendim değiştiremem.", denemeler };
+    if (iz.every((x) => korunanYer(dosyalar, x))) return { durum: "birakildi", not: "Hata kendim değiştiremediğim kodda: pod, para, anahtar, giriş, yayın ya da izleyiciye yazı.", denemeler };
     const saglam = await ekranlariCek(klasor);
     for (let i = 0; i < DENEME_HAKKI; i++) {
       const { metin, hata: susan, model } = await sor(hataIstemi({ hata, kaset, dosyalar, once: denemeler }));

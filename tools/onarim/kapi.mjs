@@ -1,20 +1,24 @@
 // Yamanın kapısı: yapay zekânın yazdığı değişikliği uygular ve neye dokunabileceğini sınırlar. Kapıdan geçmek yetmez, ardından denenir.
 export const KAYNAK = "video/telegram";
 
-
-// Para, anahtar, giriş, yayın yetkisi, kayıt katmanı ve onarımın kendisi: bunları yalnız insan değiştirir. Böyle yeni bir dosya eklenince buraya yazılır.
-const YASAK_DOSYA = /^(?:kv|runpod|onarim|kaset|yarim|anahtar|yedek|deneme|nobetci|site|sosyal\w*|buffer|paylas|arsiv|model|kapanma|otopilot|karne|takvim|sesim)\.js$/;
+// Onarıcı yalnız bu dosyaları değiştirebilir. Para, anahtar, giriş, yayın, kayıt katmanı, yabancıya yazı ve onarımın kendisi dışarıdadır; burada olmayan her yeni dosya kapalıdır.
+const ACIK_DOSYA = /^(?:asistan|ayar|cloudflare_worker|dizi|etkilesim|fikir|film|gorunum|gunler|hedef|inceleme|istek|koc|konu|konusma|menu|onizleme|ornek|panel|tekrar|trend)\.js$/;
 // Bu adların geçtiği satır da, bu adı taşıyan işlevin içi de değiştirilemez.
-const KORUNAN = /RUNPOD\w*|YOUTUBE_\w+|\w*API_KEY|GITHUB_\w+|TELEGRAM_USER_ID|TELEGRAM_BOT_TOKEN|\w*SECRET\w*|senderId|webhook\w*|uretimPod\w*|yeniPodOlustur|podSurdur|podDurdur|podSil|podAc|bostaKalaniKapat|sessizPodlariDurdur|POD_ACAN|TEK_SEFERLIK|tekSefer|ytAccessToken|yayinModu\w*|yt_upload_mode|ytGizlilik|privacyStatus(?=["'`]?\s*[:,}])|\w*(?:[oO]tofabrika|[oO]toFabrika|otopilot|OTOFABRIKA)\w*|fabrika\w+|bosta\w*|anahtar\w*|gizliMi|podMu|podunJetonu|onKontrol|sosyal_\w+|sesim\w*|kaydet|hataYaz|kasetiKapat|gozle|onarim\w*|panelOrtami/;
+const KORUNAN = /RUNPOD\w*|YOUTUBE_\w+|\w*API_KEY|GITHUB_\w+|TELEGRAM_USER_ID|TELEGRAM_BOT_TOKEN|\w*SECRET\w*|senderId|webhook\w*|uretimPod\w*|yeniPodOlustur|podSurdur|podDurdur|podSil|podAc|bostaKalaniKapat|sessizPodlariDurdur|POD_ACAN|TEK_SEFERLIK|tekSefer|ytAccessToken|yayinModu\w*|yt_upload_mode|ytGizlilik|privacyStatus(?=["'`]?\s*[:,}])|\w*(?:[oO]tofabrika|[oO]toFabrika|otopilot|OTOFABRIKA)\w*|fabrika\w+|bosta\w*|anahtar\w*|gizliMi|podMu|podunJetonu|onKontrol|sosyal_\w+|sesim\w*|yorum_\w+|\bmethod\b|kaydet|hataYaz|kasetiKapat|gozle|onarim\w*|panelOrtami/;
 // Bunları çağıran işlev (büyük dağıtıcılarda o komutun parçası) olduğu gibi kalır: satır yerinde dursa bile önündeki onay ya da koşul oynatılamaz.
-const DONUK = /\b(?:yeniPodOlustur|podSurdur|podDurdur|podSil|podAc|uretimPoduAc|fabrikaBaslat|fabrikaDurdur|bostaKalaniKapat|sessizPodlariDurdur|senderId|webhook\w*|ytGizlilik|privacyStatus(?=["'`]?\s*[:,}]))/;
+const DONUK = /\b(?:yeniPodOlustur|podSurdur|podDurdur|podSil|podAc|uretimPoduAc|fabrikaBaslat|fabrikaDurdur|bostaKalaniKapat|sessizPodlariDurdur|senderId|webhook\w*|function yt\(|ytGizlilik|privacyStatus(?=["'`]?\s*[:,}]))/;
 // Pod açan, kapatan, yayınlayan ve toplu silen komutlar: düğmesi de yazdırılamaz, yoksa Mert ne açtığını bilmeden basar.
-const TEHLIKELI_KOMUT = String.raw`\+?\/(?:ac|kapat|yeni_pod|olustur_pod|onay_pod|onay_sil|sil_pod|sil_liste|hepsinikapat|uret_baslat|uret_temizle|uret_sil|otofabrika|otopilot|yayinla|yayin_mod|yukle_tekrar|yt_gizle|anahtarlar|youtube_bagla|onarim|gelistir|evrim|is_sil|dizi_sil|sosyal (?:paylas|dene|iptal|kaldir|ac|plan|gun|saat)|sesim (?:ac|kapat|sil|kaydet))\b`;
+const TEHLIKELI_KOMUT = String.raw`\+?\/(?:ac|kapat|yeni_pod|olustur_pod|onay_pod|onay_sil|sil_pod|sil_liste|hepsinikapat|uret_baslat|uret_temizle|uret_sil|otofabrika|otopilot|yayinla|yayin_mod|yukle_tekrar|yt_gizle|anahtarlar|youtube_bagla|onarim|gelistir|evrim|is_sil|dizi_sil|ceviri)\b`;
 const TEHLIKELI_DAL = new RegExp(`(?:=== |case )["'\`]${TEHLIKELI_KOMUT}`);
 // Parçalardan kurulan komut da ("/uret_" + "sil", `/uret_${x}`): komut adından sonra boşluk ya da tırnak gelmeli, ad "_" ile bitmemeli.
 const KOMUT = new RegExp(`["'\`]${TEHLIKELI_KOMUT}|["'\`]\\+?/(?:\\w*["'\`]\\s*\\+|\\w*_?["'\`]\\s*\\.|\\w*_["'\`]|["'\`]|\\w*\\$\\{)|\\[\\s*["'\`]\\+?/[^\\]]*\\]\\s*\\.\\s*(?:join|reduce)`);
-/** Ekrandaki düğme pod, yayın ya da silme işi mi başlatıyor? */
-export const tehlikeliDugme = (komut) => new RegExp(`^${TEHLIKELI_KOMUT}`).test(komut);
+/** Kapalı dosyaların komutları: yalın hâli ekranını açar ("/takvim"), devamı iş yaptırır ("/yorum hepsi", "/sosyal paylas a1"). */
+const kapaliKomut = (dosyalar) => {
+  const adlar = Object.entries(dosyalar).flatMap(([ad, kod]) => (ACIK_DOSYA.test(ad) ? [] : kod.split("\n").filter((s) => /\bcmd\b|\bkomut\b/.test(s)).flatMap((s) => [...s.matchAll(/["'`]\/(\w+)["'`]/g)].map((m) => m[1]))));
+  return String.raw`\+?\/(?:${[...new Set(adlar)].join("|") || "-"})\s`;
+};
+/** Ekrandaki düğme pod, yayın, silme ya da yabancıya yazma işi mi başlatıyor? */
+export const tehlikeliDugme = (komut, dosyalar) => new RegExp(`^(?:${TEHLIKELI_KOMUT}|${kapaliKomut(dosyalar)})`).test(komut);
 
 // Kodda hiç geçmemesi gerekenler: [desen, Türkçe adı]
 const YABANCI = [
@@ -43,11 +47,35 @@ export function bildirimler(kod) {
   }
   return m;
 }
-/** Pod açan, kapatan ya da kayıt değiştiren işlevler ve onları çağıranların hepsi. Yama bunlara yeni bir çağrı ekleyemez. */
+/** YouTube'a yazan çağrılar: yt()'nin üçüncü değeri yazma ve silme emrini taşır. Başka adla çağrılan yt de sayılır. */
+function ytYazan(kod) {
+  const bulunan = [...kod.matchAll(/(?<![\w$/"'`-])yt(?!\s*\(|[\w$]|\s*[,}][^"'`\n]*\}?\s*from\b)|["'`]yt["'`]\s*\]/g)].map(() => "yt'nin başka adla kullanımı");
+  for (const { index } of kod.matchAll(/(?<![\w$]|function )yt\s*\(/g)) {
+    let derin = 0, virgul = 0, tirnak = "", i = kod.indexOf("(", index);
+    for (; i < kod.length; i++) {
+      const c = kod[i];
+      if (c === "\\") i++;
+      else if (tirnak) tirnak = c === tirnak ? "" : tirnak;
+      else if (/["'`]/.test(c)) tirnak = c;
+      else if (/[([{]/.test(c)) derin++;
+      else if (/[)\]}]/.test(c) && !--derin) break;
+      else if (derin === 1 && (c === "," || kod.startsWith("...", i))) virgul++;
+    }
+    if (virgul > 1) bulunan.push(kod.slice(index, i + 1));
+  }
+  return bulunan;
+}
+
+const youtubeaYazar = (g) => ytYazan(g).length > 0 || (/googleapis\.com\/(?:upload\/)?youtube/.test(g) && /\bmethod:\s*"(?!GET)/.test(g));
+
+/** Pod açan, kapatan, YouTube'a yazan ya da kayıt değiştiren işlevler ve onları çağıranların hepsi. Yama bunlara yeni bir çağrı ekleyemez. */
 export function tehlikeliIslevler(dosyalar) {
-  const govde = new Map();
-  for (const kod of Object.values(dosyalar)) for (const [ad, g] of bildirimler(kod)) if (/^\w+$/.test(ad) && ad !== "yaz" && ad !== "default") govde.set(ad, (govde.get(ad) || "") + g);
-  const kotu = new Set([...govde].filter(([, g]) => YAZICI.test(g.replace(KENDI_KAYDI, ""))).map(([ad]) => ad));
+  const govde = new Map(), kotu = new Set();
+  for (const [dosya, kod] of Object.entries(dosyalar)) for (const [ad, g] of bildirimler(kod)) {
+    if (!/^\w+$/.test(ad) || ad === "yaz" || ad === "default") continue;
+    govde.set(ad, (govde.get(ad) || "") + g);
+    if (YAZICI.test(g.replace(KENDI_KAYDI, "")) || ((ACIK_DOSYA.test(dosya) || /^export\b/.test(g)) && youtubeaYazar(g))) kotu.add(ad); // kapalı dosyanın içinde kalan ada dışarıdan ulaşılamaz
+  }
   for (let n = 0; n !== kotu.size; ) {
     n = kotu.size;
     for (const [ad, g] of govde) if (!kotu.has(ad) && [...g.matchAll(/\b(\w+)\(/g)].some((m) => m[1] !== ad && kotu.has(m[1]))) kotu.add(ad);
@@ -79,13 +107,13 @@ function dokulen(satirlar, bilinen) {
 }
 
 /** Para, pod ve giriş işi yapan kod parçaları: bildirimler, içlerindeki komut dallarına bölünmüş. */
-const donuklar = (kod) => [...bildirimler(kod).values()].flatMap((g) => g.split(/\n(?=\s*(?:case ["'`]|default:|(?:\} else )?if \((?:cmd|komut)\b))/)).filter((g) => DONUK.test(g) || TEHLIKELI_DAL.test(g)).map((g) => g.trim());
+const donuklar = (kod) => [...bildirimler(kod).values()].flatMap((g) => g.split(/\n(?=\s*(?:case ["'`]|default:|(?:\} else )?if \((?:cmd|komut)\b))/)).filter((g) => DONUK.test(g) || TEHLIKELI_DAL.test(g) || ytYazan(g).length).map((g) => g.trim());
 
 /** Dosyanın bağlandığı yerler: "./panel.js". Satırlara bölünmüş yazım da görülür. */
 const baglar = (kod) => new Set([...kod.matchAll(/(?:\bfrom|\bimport)\s*["'`]([^"'`\n]+)["'`]/g)].map((m) => m[1]));
 const korunanBildirim = (ad) => ad === "default" || new RegExp(`^(?:${KORUNAN.source})$`).test(ad);
 /** Hatanın çıktığı yer yamanın değiştiremeyeceği bir yer mi? */
-export const korunanYer = (dosyalar, { dosya, satir }) => YASAK_DOSYA.test(dosya) || korunanBildirim([...bildirimler(dosyalar[dosya].split("\n").slice(0, satir).join("\n")).keys()].at(-1)) || KORUNAN.test(dosyalar[dosya].split("\n")[satir - 1]);
+export const korunanYer = (dosyalar, { dosya, satir }) => !ACIK_DOSYA.test(dosya) || korunanBildirim([...bildirimler(dosyalar[dosya].split("\n").slice(0, satir).join("\n")).keys()].at(-1)) || KORUNAN.test(dosyalar[dosya].split("\n")[satir - 1]);
 
 /** "DOSYA: ad" ve BUL / KOY blokları. Dönen: [{ dosya, bul, koy }] */
 export function yamaOku(metin) {
@@ -146,7 +174,7 @@ export function kapidanGecir(dosyalar, bloklar, tur = "hata") {
   const yeni = {};
   for (const b of bloklar) {
     if (!Object.hasOwn(dosyalar, b.dosya)) return { hata: `"${b.dosya}" adlı dosya yok` };
-    if (YASAK_DOSYA.test(b.dosya)) return { hata: `${b.dosya} korunan dosya, değiştirilemez` };
+    if (!ACIK_DOSYA.test(b.dosya)) return { hata: `${b.dosya} korunan dosya, değiştirilemez` };
     const s = yerlestir(yeni[b.dosya] ?? dosyalar[b.dosya], b);
     if (s.hata) return { hata: `${b.dosya}: ${s.hata}` };
     yeni[b.dosya] = s.kod;
@@ -159,21 +187,24 @@ export function kapidanGecir(dosyalar, bloklar, tur = "hata") {
 
   for (const [ad, kod] of Object.entries(yeni)) {
     const eski = baglar(dosyalar[ad]);
-    const yabanci = [...baglar(kod)].find((x) => !eski.has(x) && (!/^\.\/\w+\.js$/.test(x) || !Object.hasOwn(dosyalar, x.slice(2)) || YASAK_DOSYA.test(x.slice(2))));
+    const yabanci = [...baglar(kod)].find((x) => !eski.has(x) && (!/^\.\/\w+\.js$/.test(x) || !Object.hasOwn(dosyalar, x.slice(2)) || !ACIK_DOSYA.test(x.slice(2))));
     if (yabanci) return { hata: `İzin verilmeyen bağlantı: ${yabanci}` };
     const once = bildirimler(dosyalar[ad]), sonra = bildirimler(kod);
     const korunan = [...once.keys(), ...sonra.keys()].find((x) => korunanBildirim(x) && once.get(x)?.trim() !== sonra.get(x)?.trim());
     if (korunan) return { hata: `Korunan yere dokunuyor: ${korunan === "default" ? "botun giriş kapısı" : korunan}` };
     const oynayan = eksilt(donuklar(dosyalar[ad]), donuklar(kod))[0];
-    if (oynayan) return { hata: `Korunan yere dokunuyor: ${oynayan.match(DONUK)?.[0] || oynayan.match(TEHLIKELI_DAL)[0]} geçen kod olduğu gibi kalmalı` };
+    if (oynayan) return { hata: `Korunan yere dokunuyor: ${oynayan.match(DONUK)?.[0] || oynayan.match(TEHLIKELI_DAL)?.[0] || "YouTube'a yazan çağrı"} geçen kod olduğu gibi kalmalı` };
+    const yazan = eksilt(ytYazan(kod), ytYazan(dosyalar[ad]))[0];
+    if (yazan) return { hata: `Korunan yere dokunuyor: YouTube yalnız okunabilir (${yazan.slice(0, 60)})` };
   }
   // Mesaj gönderen satır bot anahtarının adını taşır; anahtara başka biçimde dokunulamaz.
   const mesajsiz = (d) => d.map((s) => s.replace(/tgCall\(\s*(?:o\.)?env\.TELEGRAM_BOT_TOKEN\s*,\s*"(?:sendMessage|editMessageText|answerCallbackQuery)"|tgRender\(\s*(?:o\.)?env\.TELEGRAM_BOT_TOKEN\b/g, ""));
-  const korunan = [...mesajsiz(eklenen), ...mesajsiz(cikan)].map((s) => s.match(KORUNAN)?.[0] || (KOMUT.test(s) ? "pod, yayın ya da silme düğmesi" : "")).find(Boolean);
+  const kapali = new RegExp(`["'\`]${kapaliKomut(dosyalar)}`);
+  const korunan = [...mesajsiz(eklenen), ...mesajsiz(cikan)].map((s) => s.match(KORUNAN)?.[0] || (KOMUT.test(s) || kapali.test(s) ? "pod, yayın ya da silme düğmesi" : "")).find(Boolean);
   if (korunan) return { hata: `Korunan yere dokunuyor: ${korunan}` };
   const { hepsi, kotu } = tehlikeliIslevler(dosyalar);
   const cagri = eksilt(anilanlar(eklenen, kotu), anilanlar(cikan, kotu));
-  if (cagri.length) return { hata: `Korunan yere dokunuyor: ${cagri[0]} kayıtları ya da podu değiştirir, yeni çağrısı eklenemez` };
+  if (cagri.length) return { hata: `Korunan yere dokunuyor: ${cagri[0]} kayıtları, YouTube'u ya da podu değiştirir, yeni çağrısı eklenemez` };
 
   const artan = (desen) => eklenen.filter((s) => desen.test(s)).length > cikan.filter((s) => desen.test(s)).length;
   // Satıra bölünmüş yazım: eklenen satırlar arka arkaya da okunur.
