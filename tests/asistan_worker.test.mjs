@@ -918,3 +918,16 @@ test("iş çalıştırmadan 'yaptım', 'yapmayacağım' diyen model uyarılır; 
   assert.doesNotMatch(e.metinler(), /apattım/);
   assert.match(e.metinler(), /ÖZEL GÜN/);
 });
+
+test("model işi çözemezse özür yerine Mert'in anlattığı ekran açılır; işin kendi hatası varsa ancak çok benzeyen ekran", async () => {
+  const bos = (n) => Array.from({ length: n }, () => arac("bak", { ne: "kuyruk" }));
+  for (const [yazi, ekran] of [["yaklaşan bayram seyran neler var göster bakalım şöyle bi", /ÖZEL GÜN/], ["kedimin fotoğrafından film yapcaktık nereden yapıyoduk onu aç", /FOTOĞRAF/]]) {
+    const b = kur({ yanitlar: bos(6) });
+    await b.yaz(yazi);
+    assert.match(b.metinler(), ekran, yazi);
+    assert.doesNotMatch(b.metinler(), /yetiştiremedim/, yazi);
+  }
+  const b = kur({ yanitlar: [yap({ is: "uretimi_baslat" }), yap({ is: "kuyruk_sil", id: "yok" }), yap({ is: "kuyruk_sil", id: "yok" }), yap({ is: "kuyruk_sil", id: "yok" })] });
+  await b.yaz("şunu listeden atıver de bi rahatlayalım artık yahu");
+  assert.match(b.metinler(), /⚠️/);
+});

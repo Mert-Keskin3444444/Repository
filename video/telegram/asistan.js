@@ -940,12 +940,15 @@ async function kisaYol(o, metin, gecmis) {
 const YAPAMAM = /(?:komut|yetki|özelli|işlev|seçene)\p{L}*(?:\s+\S+){0,5}\s+(?:yok|bulunmuyor|bulunmamakta|değil)|manuel|elle yap|yapam[ıi]yor|yapamam|yapamaz(?!s)|mümkün değil|kendin(?:iz)?\s+(?:yap|bağla|aç)|(?:yap|bağla|aç)man(?:[ıi]z)? gerek/iu;
 const ASCII = { ı: "i", ğ: "g", ü: "u", ş: "s", ö: "o", ç: "c" };
 const adKoku = (x) => kokler(String(x).replace(/_/g, " ")).map((k) => k.replace(/[ığüşöç]/g, (h) => ASCII[h]));
-function yakinEkran(metin) {
+// Ekranın adında geçmeyen ama onu anlatan sözler.
+const ES_SOZ = { "/gunler": "bayram kandil yılbaşı sevgililer", "/basliklar": "izlenmeyen tutmayan", "/podlar": "makine sunucu", "/listeler": "playlist", "/link": "indir" };
+/** Sözcükleri Mert'in yazısına en çok uyan ekran; berabere kalırsa ya da enAz sözcük tutmuyorsa "". */
+function yakinEkran(metin, enAz = 1) {
   const soz = adKoku(metin);
   const [ilk, ikinci] = Object.entries({ ...EKRANLAR, ...BAGLANTI })
-    .map(([ad, komut]) => ({ komut, puan: adKoku(ad).filter((k) => soz.includes(k)).length }))
+    .map(([ad, komut]) => ({ komut, puan: adKoku(`${ad} ${ES_SOZ[komut] || ""}`).filter((k) => soz.includes(k)).length }))
     .sort((x, y) => y.puan - x.puan);
-  return ilk.puan && (ilk.puan > ikinci.puan || ilk.komut === ikinci.komut) ? ilk.komut : "";
+  return ilk.puan >= enAz && (ilk.puan > ikinci.puan || ilk.komut === ikinci.komut) ? ilk.komut : "";
 }
 
 // Hiçbir iş çalışmadan verilen "kapattım", "artık hatırlatmayacağım" sözü boştur.
@@ -1131,7 +1134,7 @@ export async function asistanYanitla(o, yazi) {
       messages.push({ role: "tool", tool_call_id: c.id, name: c.function?.name, content: String(sonuc).slice(0, 2500) });
     }
   }
-  if (!bitti && uyarilan) yarimEkran ||= yakinEkran(metin);
+  if (!bitti && (uyarilan || !disVeri)) yarimEkran ||= yakinEkran(metin, sonHata.length ? 2 : 1);
   if (!bitti && yarimEkran) ekranlar.push(yarimEkran);
   else if (!bitti && uyarilan) sozunuYaz(uyarilan);
   else if (!bitti) satirlar.push(...(sonHata.length ? sonHata.map((x) => `⚠️ ${x}`) : ["Bilgiyi topladım ama yanıtı yetiştiremedim, bir daha sorar mısın?"]));
