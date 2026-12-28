@@ -415,7 +415,7 @@ async function isKarti(o, id, not = "") {
 }
 
 /** Kuyruktaki işi yerinde değiştirir. degistir(is, kuyruk, sira) false dönerse yazmaz. */
-async function isDegistir(o, id, degistir) {
+export async function isDegistir(o, id, degistir) {
   const kuyruk = await o.a.kuyrukOku(o.env);
   const i = kuyruk.findIndex((k) => String(k.id) === String(id));
   if (i < 0) return false;
@@ -465,7 +465,7 @@ async function yeniSenaryo(o, is, istek = "", { butce, yerine } = {}) {
  * Yazım dakikalar sürer: Mert bu arada kartta kaliteyi, altyazıyı ya da başlığı değiştirdiyse onunki kalır. Arada işin senaryosu da
  * yenilendiyse sesi ve metinleri o senaryonundur, yalnız üretim ayarları alınır.
  */
-function aradaDegisen(once, simdi) {
+export function aradaDegisen(once, simdi) {
   const alanlar = ["cozunurluk", "altyazi", "kurgu"];
   if (String(once.seslendirmeler) === String(simdi.seslendirmeler)) alanlar.push("anlatici", "anlatici_elle", "baslik", "aciklama", "ilk_yorum", "kapak", "elle");
   return Object.fromEntries(alanlar.filter((k) => once[k] !== simdi[k]).map((k) => [k, simdi[k]]));

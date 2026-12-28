@@ -23,7 +23,7 @@ import {
   diyalogKusurlari, EDITOR_KURALI, goruntuTuru, KONUSMA_KURALLARI, konusanAdi, konusanKusurlari, konusanlariKur, konusanMetin, konusanMi, KONUSMALI_KONU, konusmali, konusmaKomutu, konusurMu,
   ornekDiyalog, SOZ_EDITOR_KURALI, SOZ_EDITORU, sozMetni, sozTuru, sozuTemizle,
 } from "./konusma.js";
-import { onizlemeKomutu } from "./onizleme.js";
+import { onizlemeKomutu, sahneYaniti } from "./onizleme.js";
 import { gorunumKomutu, kapakGeldi, kapakZamanlayici, imzaYaniti } from "./gorunum.js";
 import { GERCEKLIK, hamleCekirdegi, HAMLELER, KALIPLAR, karistir, tarzTohumu, tohumKonu } from "./konu.js";
 import { takvimBildirimi, takvimKomutu } from "./takvim.js";
@@ -4769,6 +4769,7 @@ async function guncellemeIsle(hamEnv, update) {
     if (anahtarMi(metin)) return anahtarYaniti(panelOrtami(env, chatId), metin, msg.message_id);
     if (await sosyalYaniti(panelOrtami(env, chatId), istem, metin, msg?.message_id)) return;
     if (await duzenlemeYaniti(panelOrtami(env, chatId), istem, metin)) return;
+    if (await sahneYaniti(panelOrtami(env, chatId), istem, metin)) return;
     if (await yorumYaniti(panelOrtami(env, chatId), istem, metin, voice)) return;
     if (await diziYaniti(panelOrtami(env, chatId), istem, metin)) return;
     if (await otopilotYaniti(panelOrtami(env, chatId), istem, metin)) return;
