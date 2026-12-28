@@ -4935,7 +4935,9 @@ export default {
       }
       if (reqUrl.pathname === "/kuyruk_api/done" && request.method === "POST") {
         const body = await request.json().catch(() => ({}));
-        await gozle(env, "bildirim", body, (env) => uretimBildirimi(env, body));
+        const is = gozle(env, "bildirim", body, (env) => uretimBildirimi(env, body));
+        ctx?.waitUntil?.(is); // pod yanıtı beklerken kapanırsa da sürer: inceleme kareleri okurken pod kapanabiliyor
+        await is;
         return new Response(JSON.stringify({ ok: true }), {
           status: 200,
           headers: { "Content-Type": "application/json" },

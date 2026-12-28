@@ -90,6 +90,22 @@ test("dolu botta bugünkü işler ve öğrenilenler kalır, eksikler eklenir", a
   assert.equal(b.store.get("wiz_sure"), "30");
 });
 
+test("geri yükleme yayın modunu değiştirecekse ve video herkese açılacaksa düğmeden önce açıkça yazılır", async () => {
+  const oto = await yedekle({ ...ESKI(), yt_upload_mode: "auto", yayin_plani: [{ videoId: "gelecekgele", ts: Date.parse("2099-05-04T09:00:00Z") }] });
+  const b = kur(); // hiç seçilmemiş mod elle onaydır
+  await b.dosyaGonder(oto);
+  assert.match(b.son().text, /📺 Yayın modu, biten video: gizli yüklenir, sen onaylarsın → <b>hemen herkese açılır<\/b>/);
+  assert.match(b.son().text, /Yayın sırası: 1 video eklenir ve <b>herkese açılır<\/b>: 04\.05 12:00/);
+  assert.equal(b.store.has("yt_upload_mode"), false);
+  const ayni = kur({ yt_upload_mode: "auto" });
+  await ayni.dosyaGonder(oto);
+  assert.doesNotMatch(ayni.son().text, /Yayın modu/);
+  const bozuk = kur({ yt_upload_mode: "takvim" });
+  await bozuk.dosyaGonder(await yedekle({ ...ESKI(), yt_upload_mode: "bilinmeyen" }));
+  await bozuk.dokun("/yedek geri");
+  assert.equal(bozuk.store.get("yt_upload_mode"), "takvim");
+});
+
 test("değiştirilmiş, yabancı ya da bozuk dosya yüklenmez", async () => {
   const dosya = await yedekle(), x = JSON.parse(dosya);
   for (const [gelen, beklenen] of [

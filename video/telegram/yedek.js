@@ -5,6 +5,7 @@
  * değiştirilmiş ya da başka yerden gelen dosya geri yüklenmez. Geri yükleme dosyayı sohbete göndermekle başlar; ne değişeceği gösterilir,
  * düğmeye basılınca önce o anki hâl de yedeklenir. Otopilot yedekten hep kapalı döner.
  */
+import { MODLAR } from "./menu.js";
 import { ANA, ciz, dugme, gun, ist, say, tarih } from "./panel.js";
 
 const TUR = "mert-engine-yedek";
@@ -13,9 +14,10 @@ const EN_BUYUK = 5000000;
 const SENARYO_SAYISI = 30; // geçmişteki son videoların tam senaryosu (is_yedek): "yeniden üret" çalışsın
 const BEKLEME_SN = 3600;
 
-/** Yedekteki ayar bugünkünün yerine geçer. */
+/** Yedekteki ayar bugünkünün yerine geçer. Yayın modu ayrıca, ne olacağı açıkça yazılarak döner (farki). */
+const MOD = "yt_upload_mode";
 const AYARLAR = {
-  "Yayın modu ve takvim saatleri": ["yt_upload_mode", "yayin_takvim"],
+  "Takvim saatleri": ["yayin_takvim"],
   "Video ayarları": ["wiz_yayin", "wiz_sure", "wiz_res", "wiz_kurgu", "wiz_konusma", "wiz_anlatici", "wiz_tts", "wiz_altyazi", "wiz_cins", "wiz_imza"],
   "Bildirim, kapanma ve otopilot ayarları": ["panel_ayar", "pod_bosta_sn", "otopilot", "karne_kapali", "karne_ogrenme"],
 };
@@ -40,7 +42,7 @@ async function imzala(env, metin) {
 export async function yedekYap(o, simdi = Date.now()) {
   const kv = o.env.CHAT_MEMORY, veri = {};
   const al = async (k) => { const x = await kv.get(k); if (x !== null && x !== undefined) veri[k] = x; };
-  await Promise.all([...Object.values({ ...AYARLAR, ...BIRIKENLER }).flat(), ...Object.keys(LISTELER)].map(al));
+  await Promise.all([MOD, ...Object.values({ ...AYARLAR, ...BIRIKENLER }).flat(), ...Object.keys(LISTELER)].map(al));
   await Promise.all(liste(coz(veri.uretim_gecmis)).slice(0, SENARYO_SAYISI).map((x) => al(`is_yedek:${x.id}`)));
   const govde = JSON.stringify(veri);
   return { veri, icerik: JSON.stringify({ tur: TUR, surum: 1, ts: simdi, imza: await imzala(o.env, `${simdi}:${govde}`), veri: govde }) };
@@ -83,7 +85,16 @@ async function farki(o, veri) {
     const yeni = k === "uretim_gecmis" ? [...eldeki, ...eksik].sort((x, y) => (y.ts || 0) - (x.ts || 0)).slice(0, sinir) : [...eldeki, ...eksik.slice(0, Math.max(0, sinir - eldeki.length))];
     if (yeni.length === eldeki.length) continue;
     yazilacak[k] = JSON.stringify(yeni);
-    satirlar.push(`➕ ${ad}: ${yeni.length - eldeki.length} kayıt eklenir (şimdi ${eldeki.length})`);
+    satirlar.push(
+      k === "yayin_plani"
+        ? `➕ ${ad}: ${yeni.length - eldeki.length} video eklenir ve <b>herkese açılır</b>: ${yeni.slice(eldeki.length).slice(0, 6).map((x) => tarih(x.ts)).join(", ")}${yeni.length - eldeki.length > 6 ? " ..." : ""}`
+        : `➕ ${ad}: ${yeni.length - eldeki.length} kayıt eklenir (şimdi ${eldeki.length})`
+    );
+  }
+  const mod = await o.a.yayinModu(o.env);
+  if (MODLAR[veri[MOD]] && veri[MOD] !== mod) {
+    yazilacak[MOD] = veri[MOD];
+    satirlar.push(`📺 Yayın modu, biten video: ${MODLAR[mod]} → <b>${MODLAR[veri[MOD]]}</b>`);
   }
   for (const [ad, kayitlar] of Object.entries(AYARLAR)) {
     let n = 0;
