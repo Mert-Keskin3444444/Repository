@@ -35,6 +35,8 @@ export async function paylasAdresi(env, id, dosya = "video.mp4", sure = ADRES_SN
 
 export const paylasMeta = (env, id) => env.CHAT_MEMORY.get(anahtar(id, "meta"), "json").catch(() => null);
 
+export const metaYaz = (env, id, meta) => env.CHAT_MEMORY.put(anahtar(id, "meta"), JSON.stringify(meta), { expirationTtl: SAKLA_SN, metadata: { ts: meta.ts } });
+
 async function anahtarlar(env, onEk) {
   const hepsi = [];
   for (let cursor; ;) {
@@ -76,6 +78,15 @@ async function yerAc(env, id, boyut, duran) {
     await paylasSil(env, eski.id);
     toplam -= eski.boyut;
   }
+  return true;
+}
+
+/** Tek parçalık videoyu (Mert'in bota attığı) kopyaların arasına koyar. Yer yoksa false. */
+export async function kopyaAl(o, id, bayt, meta) {
+  const boyut = bayt.byteLength;
+  if (!(await yerAc(o.env, id, boyut, await bekleyenVideolar(o)))) return false;
+  await o.env.CHAT_MEMORY.put(anahtar(id, 0), bayt, { expirationTtl: SAKLA_SN, metadata: { boyut, ts: Date.now() } });
+  await metaYaz(o.env, id, { ...meta, boyut, parca: 1, parca_boyu: PARCA_SINIRI, ts: Date.now() });
   return true;
 }
 
@@ -139,13 +150,17 @@ const ETIKET_SINIRI = 5; // TikTok daha fazlasını kabul etmez, Instagram da ar
 
 const kes = (metin, n) => (metin.length > n ? `${metin.slice(0, n - 1).replace(/[\uD800-\uDBFF]$/, "").trimEnd()}…` : metin); // satırlar korunur, emoji bölünmez
 
+/** Videonun yapay zekâ ile üretildiği söylenir mi? Botun videolarında hep, Mert'in kendi attığında o isterse. */
+export const yapayMi = (meta) => meta.yapay !== false;
+
 /** Platforma yapıştırılacak yazı: başlık, açıklama, en çok beş etiket. */
 export function hazirYazi(meta, sinir = 2200) {
-  const etiketler = [...new Set([...(meta.etiketler || []), "yapayzeka"].filter((x) => x && x.toLowerCase() !== "shorts"))];
-  const son = [...etiketler.filter((x) => x !== "yapayzeka").slice(0, ETIKET_SINIRI - 1), "yapayzeka"].map((x) => `#${x}`).join(" ");
+  const beyan = yapayMi(meta) ? ["yapayzeka"] : [];
+  const etiketler = [...new Set(meta.etiketler || [])].filter((x) => x && !["shorts", ...beyan].includes(x.toLowerCase()));
+  const son = [...etiketler.slice(0, ETIKET_SINIRI - beyan.length), ...beyan].map((x) => `#${x}`).join(" ");
   const aciklama = String(meta.aciklama || "").replace(/#[\p{L}\p{N}_]+/gu, "").replace(/[ \t]+$/gm, "").trim();
   const bas = meta.baslik + (aciklama && aciklama !== meta.baslik ? `\n\n${aciklama}` : "");
-  return `${kes(bas, sinir - son.length - 2)}\n\n${son}`;
+  return `${kes(bas, sinir - son.length - 2)}\n\n${son}`.trim();
 }
 
 /** Video dosyasını Telegram'a yükler; dosya belleğe alınmadan parça parça geçer. */
@@ -186,8 +201,7 @@ export async function dosyayiYolla(o, id, meta) {
     "Videonun dosyası. Yazı aşağıda, dokununca kopyalanır.",
     "",
     `<code>${e(hazirYazi(meta, uzunluk))}</code>`,
-    "",
-    "Elle paylaşırken platformun <b>yapay zekâ ile üretildi</b> seçeneğini aç.",
+    ...(yapayMi(meta) ? ["", "Elle paylaşırken platformun <b>yapay zekâ ile üretildi</b> seçeneğini aç."] : []),
   ].join("\n");
   if (meta.boyut <= TELEGRAM_SINIRI) {
     // Telegram video altına en çok 1024 harf alır
@@ -237,7 +251,7 @@ async function podYazar(istek, env, ctx, panelOrtami, id, no) {
     await env.CHAT_MEMORY.put(anahtar(id, "kapak"), jpg, { expirationTtl: SAKLA_SN, metadata: { boyut: jpg.length } });
   }
   const meta = { ...bilgi, ts: eski?.ts || Date.now() };
-  await env.CHAT_MEMORY.put(anahtar(id, "meta"), JSON.stringify(meta), { expirationTtl: SAKLA_SN, metadata: { ts: meta.ts } });
+  await metaYaz(env, id, meta);
   // Aynı video yeniden geldiyse (yanıt podda kaybolmuş ya da yalnız YouTube yüklemesi tekrarlanmış) Mert'e ikinci kez gitmez.
   if (eski?.sha256 !== meta.sha256) {
     const is = geldi(o, id, meta).catch((h) => console.log(`paylaşım bildirilemedi: ${h?.message || h}`));

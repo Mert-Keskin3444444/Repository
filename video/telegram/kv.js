@@ -21,7 +21,27 @@ async function sabirla(yaz) {
  * bölgelerden yazar: yeni iş "kuyruk boş" görünür, eski listeyi geri yazan onu silerdi. Okunup üstüne yazılan bu listelerin aslı tek
  * yerdeki OrtakDeger nesnesindedir; KV'deki kopya, nesneye ulaşılamadığında ve listenin nesneye daha hiç yazılmadığı ilk günde okunur.
  */
-const ORTAK = new Set(["uret_kuyruk", "uret_biten", "uret_yenilenen", "asistan_bekleyen", "diziler", "secimler", "hazir_rastgele", "hazir_verilen", "otofabrika_mode", "otofabrika_kalan", "otofabrika_hazir", "yayin_plani", "hata_defteri", "otopilot", "otopilot_gun", "sosyal_hesap", "sosyal_is"]);
+// Her ad kendi satırında: aynı anda eklenen iki ad birleşirken çakışmasın.
+const ORTAK = new Set([
+  "uret_kuyruk",
+  "uret_biten",
+  "uret_yenilenen",
+  "asistan_bekleyen",
+  "diziler",
+  "secimler",
+  "hazir_rastgele",
+  "hazir_verilen",
+  "otofabrika_mode",
+  "otofabrika_kalan",
+  "otofabrika_hazir",
+  "yayin_plani",
+  "hata_defteri",
+  "otopilot",
+  "otopilot_gun",
+  "sosyal_hesap",
+  "sosyal_is",
+  "yarim_isler",
+]);
 
 /** Durable Object: 200 değer, 204 silinmiş, 404 hiç yazılmamış. */
 export class OrtakDeger {

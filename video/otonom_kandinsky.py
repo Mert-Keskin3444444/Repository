@@ -192,6 +192,7 @@ def isler_yap(prompt: str, parca: int, kareler: str, tohum: int, etiket: str, ou
     sesler = [[[k["kisi"]["ses"], a] if k else None for k, a in zip(konusan, anlatim)]] if any(konusan) else []
     ozet = hashlib.sha1(json.dumps(["kandinsky", AYAR, RESIM_YOLU, metin, kaynak, tohum, *sesler]).encode()).hexdigest()[:8]
     return [{"metin": metin[i], "kare": None if i and promptlar[i - 1] == p else k, "son": son[i], "tohum": tohum + i,
+             **({"sirttan": True} if p in arkadan else {}),
              **({"ses": konusan[i]["ses"], "sira": konusan[i]["sira"], "anlatim": anlatim[i]} if konusan[i] else {}),
              "yol": os.path.abspath(os.path.join(out_dir, f"otonom_chunk_{etiket}_{ozet}_{i:02d}.mp4"))}
             for i, (p, k) in enumerate(zip(promptlar, ilk))]
@@ -217,10 +218,12 @@ def uret(prompt: str, parca: int, kareler: str, tohum: int, etiket: str, out_dir
         otonom_konusma.uret(isler, liste, str(ses_bitti), calistir, notlar)
     for deneme in (1, 2):
         rc, cikti = calistir([python(), str(Path(__file__).resolve()), "--isler", liste, "--ses-bitti", str(ses_bitti)], 1200 + 1500 * parca,
-                              {**ORTAM, "HF_HUB_OFFLINE": "0" if indir else "1", "KANDINSKY_DERLE": "1" if deneme == 1 else "0"})
+                              {**ORTAM, "MERT_ANA_PYTHON": sys.executable, "HF_HUB_OFFLINE": "0" if indir else "1",
+                               "KANDINSKY_DERLE": "1" if deneme == 1 else "0"})
         if rc == 0 and all(map(os.path.isfile, yollar)):
             ozet = re.search(r"ÖZET: (.+)", cikti)
             notlar.append(f"görüntü {parca}x5 sn Kandinsky" + (f" ({ozet.group(1)})" if ozet else ""))
+            notlar += re.findall(r"^\[klip_denetimi\] NOT: (.+)", cikti, re.M)
             return yollar
         notlar.append(f"Kandinsky denemesi {deneme} başarısız (rc={rc}): {cikti[-300:]}")
         if deneme == 1:
@@ -269,6 +272,7 @@ def ses_yaz(ornekler, hiz: int, yol: str) -> None:
 def ciz(isler: list[dict], yukle=boru_hatti, karti_bekle=lambda: None) -> str:
     """Eksik parçaları çizer; bitmiş parça atlanır. karti_bekle: çizim ağı karta geçmeden çağrılır. Döner: süre özeti."""
     import otonom_kandinsky_hiz
+    import otonom_klip_denetimi
     import otonom_render as render
     from PIL import Image
 
@@ -284,26 +288,35 @@ def ciz(isler: list[dict], yukle=boru_hatti, karti_bekle=lambda: None) -> str:
     yukleme, t0 = time.time() - t0, time.time()
     karti_bekle()
     bekleme, t0 = time.time() - t0, time.time()
+    cizim, denetim = [], otonom_klip_denetimi.Denetim(lambda yazi: render.ilerleme_bildir(f"1/2 Görüntü: {yazi}"))
     for n, i in enumerate(eksik, 1):
         no = isler.index(i)
         kare = i["kare"] or isler[no - 1]["yol"] + ".son.png"
         # İki kareyle model kendi yolunu seçer (ilk ve son kare); RESIM_YOLU yalnız ilk kare içindir
         kaynak = {"image": [[kare, i["son"]]]} if i.get("son") else {"image": kare, "visual_cond_scheme": RESIM_YOLU}
-        cikti = pipe(text=i["metin"], seed=i["tohum"], **kaynak)
-        c = cikti.frames[0].permute(1, 2, 3, 0).cpu().numpy()         # (3, T, H, W) -> (T, H, W, 3), uint8
-        if len(c) != KARE:
-            raise RuntimeError(f"{KARE} kare beklenirken {len(c)} kare üretildi")
+
+        def klip(tohum, i=i, kaynak=kaynak):
+            cizim.append(tohum)
+            cikti = pipe(text=i["metin"], seed=tohum, **kaynak)
+            c = cikti.frames[0].permute(1, 2, 3, 0).cpu().numpy()     # (3, T, H, W) -> (T, H, W, 3), uint8
+            if len(c) != KARE:
+                raise RuntimeError(f"{KARE} kare beklenirken {len(c)} kare üretildi")
+            return c, cikti.audio
+
+        c, ses = denetim.en_iyi(klip, i["tohum"], f"parça {no + 1}/{len(isler)}", i.get("sirttan", False))
         # Son kare kırpılmadan saklanır: devam parçası modelin ürettiği kadrajla başlar
         Image.fromarray(c[-1]).save(i["yol"] + ".son.png")
         try:
-            if cikti.audio is not None and not i.get("ses"):        # konuşan parçada modelin ses çıkışı kullanılmaz, anlamsızdır
-                ses_yaz(cikti.audio[0], pipe.audio_fps, i["yol"] + ".ses.wav")
+            if ses is not None and not i.get("ses"):                # konuşan parçada modelin ses çıkışı kullanılmaz, anlamsızdır
+                ses_yaz(ses[0], pipe.audio_fps, i["yol"] + ".ses.wav")
         except Exception as exc:        # ses videoya girmiyor: hatası çizilmiş parçayı düşürmesin
             print(f"[otonom_kandinsky] parça sesi yazılamadı: {type(exc).__name__}: {exc}", flush=True)
         render.video_yaz(c[:-1], i["yol"], FPS)
-        kalan = (time.time() - t0) / n * (len(eksik) - n) / 60
+        kalan = (time.time() - t0) / len(cizim) * (len(eksik) - n) / 60
         print(f"[otonom_kandinsky] Parça {no + 1}/{len(isler)} tamam", flush=True)
         render.ilerleme_bildir(f"1/2 Görüntü: parça {no + 1}/{len(isler)} bitti" + (f", ~{kalan:.0f} dk kaldı" if kalan >= 1 else ""))
+    for yazi in filter(None, [*denetim.notlar, denetim.ozet()]):
+        print("[klip_denetimi] NOT:", yazi, flush=True)
     return f"yükleme={yukleme:.0f}s sesi bekleme={bekleme:.0f}s üretim={time.time() - t0:.0f}s metinler={'bir kez' if onceden else 'her parçada'} kodlandı"\
            f" çizim ağı {ag['durum']}"
 

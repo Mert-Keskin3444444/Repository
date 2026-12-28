@@ -100,3 +100,10 @@ export async function kanaldaSor(token, video) {
   const v = (await r.json()).items?.[0];
   return v ? { gizlilik: v.status?.privacyStatus, islendi: v.processingDetails?.processingStatus !== "processing", red: v.status?.rejectionReason || v.status?.failureReason || "" } : null;
 }
+
+/** Kanaldaki videoların ölçümleri: { video: { views, reactions, comments } } (buffer.js gonderiOlcumleri ile aynı adlar). */
+export async function kanalOlcumleri(token, videolar) {
+  const r = await fetch(`${API}videos?part=statistics&id=${videolar.slice(-50).join(",")}`, { signal: AbortSignal.timeout(9000), headers: { Authorization: `Bearer ${token}` } });
+  if (!r.ok) throw await hatasi(r);
+  return Object.fromEntries(((await r.json()).items || []).map((v) => [v.id, { views: Number(v.statistics?.viewCount || 0), reactions: Number(v.statistics?.likeCount || 0), comments: Number(v.statistics?.commentCount || 0) }]));
+}

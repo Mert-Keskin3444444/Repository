@@ -319,8 +319,9 @@ class _Tensor:
 
 
 @pytest.mark.skipif(not shutil.which("ffmpeg"), reason="ffmpeg yok")
-def test_parca_wan_ile_ayni_surede_yarim_is_kaldigi_yerden(tmp_path, capsys):
+def test_parca_wan_ile_ayni_surede_yarim_is_kaldigi_yerden(tmp_path, capsys, monkeypatch):
     pytest.importorskip("PIL")
+    monkeypatch.setenv("MERT_KLIP_DENETIMI", "0")               # düz renk kareler: denetim donuk sayıp yeniden çizdirirdi
     from PIL import Image
 
     cagri, kare_sayisi, ses = [], [121], [np.ones((1, round(121 / 24 * 44100)), np.int16)]     # dizi gelirse de çalışır
@@ -360,6 +361,7 @@ def test_iki_kareli_parcada_resim_yolu_verilmez(tmp_path, monkeypatch):
     """RESIM_YOLU yalnız ilk kareyle çizer: onunla birlikte verilen son kare modele ulaşmazdı."""
     pytest.importorskip("PIL")
     import otonom_kandinsky_hiz
+    monkeypatch.setenv("MERT_KLIP_DENETIMI", "0")
     monkeypatch.setattr(otonom_kandinsky_hiz, "metinleri_kodla", lambda *_: True)
     monkeypatch.setattr(u.render, "video_yaz", lambda *_: None)
     cagri = []
