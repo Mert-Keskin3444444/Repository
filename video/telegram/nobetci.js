@@ -2,7 +2,7 @@
  * Nöbetçi: bot kendi bağlantılarını saatte bir dener. Biri koparsa Mert'e bir kez, ne yapacağını ve düğmesini yazar; düzelince de söyler.
  * Pod açmaz, hiçbir şeyi kendisi değiştirmez. RunPod'a ulaşılamadığını zamanlayıcının kendisi (runpodErisimi) haber verir.
  */
-import { ytOturum } from "./anahtar.js";
+import { anahtarliEnv, ytOturum } from "./anahtar.js";
 import { ciz, dugme, e, ortalama, para } from "./panel.js";
 import { GROQ, modelDurumu } from "./model.js";
 
@@ -64,4 +64,13 @@ export async function onKontrol(env, bakiye, kuyruk, gecmis) {
   if (bakiye !== null && usd && bakiye < usd) return `Bakiyen ${para(bakiye)}, sıradaki video yaklaşık ${para(usd)} tutuyor. Para yarıda biterse RunPod podu kapatır, harcanan boşa gider.`;
   const { kapali } = await ytOturum(env);
   return kapali ? "YouTube oturumu kapalı: video üretilir ama kanala yüklenemez. Önce Sistem ekranındaki Anahtarlar'dan YouTube'u bağla." : null;
+}
+
+/** Bot çökünce dış nöbetçi (video/nobetci) Mert'e bununla yazar, onarıcıyı bununla çağırır. Yalnız giris.js'teki DisNobet verir. */
+export async function disNobetKimligi(ham) {
+  const env = await anahtarliEnv(ham, ham);
+  // Nöbetçinin yaşadığı /saglik'ten görülsün; günde bir kez yazılır.
+  const gun = new Date().toISOString().slice(0, 10);
+  if ((await ham.CHAT_MEMORY.get("dis_nobet")) !== gun) await ham.CHAT_MEMORY.put("dis_nobet", gun).catch(() => {});
+  return { token: env.TELEGRAM_BOT_TOKEN, kime: env.TELEGRAM_USER_ID, github: env.GITHUB_TOKEN || "" };
 }
