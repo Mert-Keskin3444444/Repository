@@ -1573,7 +1573,8 @@ def ana_prompt(bas: str, ozel: list[str], son: str, nesne: str = "", sira: str =
              if nesne and _yerde_durur(bas, nesne_tarifi) else "")
     return esya_yaz(uzuvsuz_yaz(_makine(" ".join(x for x in (
         _suda(bas, son), minik_olcek(bas, son), beden, nesne, bas, yerde, "Wide master shot of this single scene: the whole body of the character is visible, "
-        f"{'' if tasinan else 'the key object is clearly visible exactly once, '}and the location is recognizable behind it.", ANATOMI, son) if x), bas), bas), bas)
+        # Ana eşyası olmayan senaryoda (43 gerçek filmin 9'u) var olmayan bir "key object" istenmez
+        f"{'the key object is clearly visible exactly once, ' if nesne else ''}and the location is recognizable behind it.", ANATOMI, son) if x), bas), bas), bas)
 
 
 def _esya_cekimi(ozel: str, kahraman: str) -> re.Match | None:

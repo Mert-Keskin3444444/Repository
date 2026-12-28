@@ -1212,6 +1212,7 @@ def test_elde_tasinan_esya_ana_kareye_konmaz(olay, nesne, elde):
     m = k.ana_prompt(bas, ["He walks.", olay], "Film look.", nesne)
     assert ("key object" not in m) is elde and "the whole body of the character is visible" in m
     assert k.ana_prompt("", [olay], "Film look.", nesne).startswith("The reference image shows the key object")
+    assert "key object" not in k.ana_prompt(bas, ["He walks.", olay], "Film look.")          # senaryoda ana eşya yoksa uydurması istenmez
 
 
 def test_elde_tasinan_esyayi_anan_dunya_sozu_ana_karede_onu_yere_cizdirmez():
