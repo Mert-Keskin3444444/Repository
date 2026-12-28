@@ -1,4 +1,5 @@
 // Telegram Worker uçtan uca testleri: gerçek fetch() girişi, sahte Telegram/RunPod/Groq/YouTube.
+import { DOGA_ANLARI, HAMLELER, tarzTohumu, tohumKonu } from "../video/telegram/konu.js";
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import { test } from "node:test";
@@ -2143,7 +2144,7 @@ test("Rastgele eski konuları hatırlar: ekleri değişmiş tekrar elenir, sıra
   assert.ok(!istek.includes("- korku:") && istek.includes("- viral:"));
 });
 
-test("aynı cümle kalıbındaki aday, farklı kurulan adaya yenilir; her istekte olay iskeletleri değişir", async () => {
+test("aynı cümle kalıbındaki aday, farklı kurulan adaya yenilir; her istekte konuların çekirdeği değişir", async () => {
   const kalip = "Küçük tamirci Ela fırtına balonları patlamadan önce kayıp dişçiyi bulmalı";
   const farkli = "Uçmayı bilmeyen penguen buz pistinde rakip martıyı kızakla geçip kupayı düşürür";
   const istekler = new Set();
@@ -2151,9 +2152,25 @@ test("aynı cümle kalıbındaki aday, farklı kurulan adaya yenilir; her istekt
     const b = kur({ groq: (g) => (kararIstegi(g) ? { adaylar: [aday(kalip, 9), aday(farkli, 7)] } : paket(6)) });
     await b.dokun("/uret_rastgele");
     assert.equal(b.kuyruk()[0].konu, farkli);
-    istekler.add(b.kayit.groq.find(kararIstegi).messages[1].content.split("iskeletleri sırasıyla:")[1].split("Kahramanlar")[0]);
+    istekler.add(b.kayit.groq.find(kararIstegi).messages[1].content.split(/sen bul[^\n]*:\n/)[1].split("4. adayda")[0]);
   }
   assert.equal(istekler.size, 5);
+  // Her çekirdek gerçekte işe yarayan bir yöntemdir; model yöntemi değil, onu yapan kahramanı bulur.
+  for (const x of istekler) assert.equal(x.trim().split("\n").filter((y) => HAMLELER.some((h) => y.endsWith(h))).length, 3, x);
+});
+
+test("konu tohumlarının her birleşimi çekilebilir bir olaydır; doğa belgeselinin tohumu gerçek hayvan davranışıdır", () => {
+  // "Kör bir haritacı, sular altında kalmış bir sarayda rüyaların satıldığı bir dükkâna giriyor" yapay zekâya ulaşılamayınca konu oluyordu.
+  for (let i = 0; i < 300; i++) {
+    const x = tohumKonu();
+    assert.match(x, /^\p{Lu}[^.]+(?:yor|ıyor|iyor|uyor|üyor)\.$/u);
+    assert.doesNotMatch(x.toLocaleLowerCase("tr"), /rüya|zaman|gölge|hafıza|kader|sonsuz|ayna|mektup|mesaj|şifre/, x);
+    assert.ok(x.split(" ").length >= 8 && x.length <= 300, x);
+  }
+  const doga = tarzTohumu("doga");
+  assert.ok(DOGA_ANLARI.some((x) => doga.toLocaleLowerCase("tr") === `${x}.`), doga);
+  assert.match(tarzTohumu("fener"), /^Küçük robot Pıt, /);
+  assert.equal(new Set(HAMLELER).size, HAMLELER.length);
 });
 
 test("okunan yazıya dayanan konu, gözle anlaşılan konuya yenilir; konu ölçüsü istekte yazar", async () => {
@@ -2680,7 +2697,7 @@ test("dünyanın düzeni ve ana nesnenin örtüsü prompttan düşmez; yazara y�
   await u.dokun("/uret kapı");
   assert.match(u.kuyruk()[0].karakter, /navy wool coat/);
   // Groq'un dakikalık hakkı 8000 token (istek + 4200 yanıt), Türkçe metin 2,9 harf/token.
-  assert.ok(b.kayit.groq[1].messages.map((x) => x.content).join("").length / 2.9 + 4200 < 8000, String(istek.length));
+  assert.ok(b.kayit.groq[1].messages.map((x) => x.content).join("").length / 2.9 + 4200 < 8000, String(b.kayit.groq[1].messages.map((x) => x.content).join("").length));
 });
 
 test("yüzde asılı duran damla sahneden düşer, zemindeki ve havadaki su kalır; giysinin biçimi ve sudaki kadraj istenir", async () => {
@@ -2956,6 +2973,8 @@ test("konuyu jüri değil kod seçer: mantıksız ya da anlaşılmayan aday elen
   assert.equal(await sec([{ yarar: "Hayır, rüzgâr satılmaz" }, {}, {}]), iki);
   assert.equal(await sec([{ yarar: false }, { yarar: true, acik: true, cekim: true, merak: true }, { yarar: "Evet." }]), iki);
   assert.equal(await sec([{ acik: "hayır" }, { merak: "hayır" }, {}]), uc);
+  // "Yaşlı bir sokak köpeği, küçük bir kuşu kanatları altına alarak taşıyor" öteki soruların hepsinden geçmişti.
+  assert.equal(await sec([{ beden: "Hayır, köpeğin kanadı yoktur" }, { beden: "evet" }, {}]), iki);
   assert.equal(await sec([{ cekim: "hayır" }, { yarar: "hayır" }, { acik: "hayır" }]), bir);
   assert.equal(await sec([{ yarar: "hayır" }, { yarar: "hayır" }, { acik: "hayır" }]), undefined);
   // Sağlam cümle aynen kalır; düzeltilmişi ancak konunun ayrıntılarını koruyorsa alınır.
@@ -2963,6 +2982,24 @@ test("konuyu jüri değil kod seçer: mantıksız ya da anlaşılmayan aday elen
   assert.equal(await sec([{ yarar: "hayır" }, { fikir: "Yaşlı fırıncı, gün doğmadan yetişmesi gereken ekmekler için son çaresine başvuruyor" }, {}]), iki);
   const duzgun = iki.replace("canlandırıp ekmekleri şafağa yetiştirir", "canlandırır, ekmekleri şafağa yetiştirmeye çalışır");
   assert.equal(await sec([{ yarar: "hayır" }, { fikir: duzgun }, {}]), duzgun);
+});
+
+test("hazırlıkta konuyu iki model ayrı çekirdeklerden yazar, editör sekiz adayı birlikte sınar; biri susarsa öteki yeter", async () => {
+  const dort = (kim) => Array.from({ length: 4 }, (_, i) => aday(`${kim} ${["halatı kemeriyle", "vagonu kumla", "kayığı fıçıyla", "çanı kalasla"][i]} durdurup ${["iskeleyi", "istasyonu", "limanı", "kuleyi"][i]} yıkılmaktan kurtarmaya çalışır`, 9));
+  const calistir = async (gemma, groqAdaylari = dort("Yaşlı balıkçı")) => {
+    const b = hazirKur({ groq: (g) => (kararIstegi(g) ? { adaylar: groqAdaylari } : juriIstegi(g) ? JURI : paket(6)) });
+    const cf = [];
+    b.env.AI = { run: async (model, g) => { cf.push(g); return { response: kararIstegi(g) ? gemma : juriIstegi(g) ? { oylar: [oy(6, { fikir: "", yarar: "evet" })] } : {} }; } };
+    await zaman(b);
+    return { b, istekler: [b.kayit.groq.find(kararIstegi), cf.find(kararIstegi)].map((g) => g.messages[1].content), juri: cf.find(juriIstegi).messages[1].content };
+  };
+  const x = await calistir({ adaylar: dort("Genç makinist") });
+  const cekirdek = (m) => m.split(/sen bul[^\n]*:\n/)[1].split("4. adayda")[0];
+  assert.notEqual(...x.istekler.map(cekirdek));
+  assert.match(x.juri, /8 konu adayı/);
+  assert.equal(havuz(x.b).liste[0].karar.fikir, "Genç makinist vagonu kumla durdurup istasyonu yıkılmaktan kurtarmaya çalışır");
+  assert.match((await calistir({})).juri, /4 konu adayı/);
+  assert.match((await calistir({ adaylar: dort("Genç makinist") }, [])).juri, /4 konu adayı/);
 });
 
 test("zamanlayıcı Rastgele'nin senaryosunu önceden yazar; düğmeye basınca AI beklenmeden o senaryo gelir", async () => {
@@ -3266,6 +3303,7 @@ test("hazırlıkta hikâye iki kez yazılır, editör sağlamını seçer; dakik
   const dusunen = { ...paket(6), kurgu: { ...paket(6).kurgu, final: "Kayıkta uyuyan torunu vardı" } };
   b.env.AI = {
     run: async (model, istek) => {
+      if (kararIstegi(istek)) return { response: {} }; // konuyu Groq'taki yazar bulur
       cf.push({ model, istek });
       const m = istek.messages[1].content;
       const c = elestiriIstegi(istek) ? SAGLAM : juriIstegi(istek) ? JURI : dusunen;
