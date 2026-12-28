@@ -34,7 +34,7 @@ import { fotoDosyasi, fotoKomutu, fotoSakla, fotoYaniti, isFotosu, kahramanTusu 
 import { otopilotKomutu, otopilotYaniti } from "./otopilot.js";
 import { incelemeDersi, incelemeGeldi, incelemeKomutu } from "./inceleme.js";
 import { haftalikYedek, yedekDosyasi, yedekKomutu } from "./yedek.js";
-import { sesimKaydi, sesimKomutu, sesimYaniti } from "./sesim.js";
+import { sesDosyasi, sesimDuyuldu, sesimKaydi, sesimKomutu, sesimYaniti } from "./sesim.js";
 import { yorumHaberi, yorumKomutu, yorumYaniti } from "./yorum.js";
 import { ceviriKomutu, siradakiniCevir } from "./ceviri.js";
 import { listeKomutu, listeleriTamamla } from "./oynatma.js";
@@ -2840,7 +2840,7 @@ function isKur(konu, tarz, ayar, paket) {
     ...(ayar.imza === undefined ? {} : { imza: ayar.imza }), // köşedeki kanal adı; boşsa imzasız
     ...(["kadin", "erkek"].includes(ayar.cins) ? { anlatici_cins: ayar.cins } : {}),
     ...(ayar.foto ? { foto: ayar.foto } : {}), // kahramanı Mert'in fotoğrafındaki (foto.js); resmi pod bottan alır
-    ...(ayar.sesim ? { anlatici_kayit: { soz: ayar.sesim } } : {}), // Mert'in kendi sesi (sesim.js); kaydı pod bottan alır
+    ...(ayar.sesim ? { anlatici_kayit: { soz: ayar.sesim.soz, ses: ayar.sesim.ses } } : {}), // klonlanan ses (sesim.js); kaydı pod bottan alır
     sure: paket.sure || ayar.sure,
     sahneler: paket.sure ? paket.sahneler.length : ayar.sahne,
     ...(ayar.istek ? { istek: ayar.istek } : {}),
@@ -4611,7 +4611,7 @@ const guncellemeOku = (update) => {
     messageId: cb && !String(cb.data || "").startsWith("+") ? msg?.message_id : null,
     // Fotoğraflı ya da sesli mesajın altındaki düğmeye basınca düğme çalışır, dosya yeniden işlenmez.
     photos: cb ? null : msg?.photo,
-    voice: (!cb && (msg?.voice || msg?.audio)) || null,
+    voice: (!cb && (msg?.voice || msg?.audio || sesDosyasi(msg))) || null,
     docImg: !cb && msg?.document && String(msg.document.mime_type || "").startsWith("image/") ? msg.document : null,
     video: cb ? null : videosu(msg),
     caption: String(msg?.caption || "").trim(),
@@ -4667,7 +4667,7 @@ async function guncellemeIsle(hamEnv, update) {
           null,
           `🎙 Ses kaydı çözümlenemedi: ${error || "tekrar dener misin?"}`
         );
-      } else {
+      } else if (!(await sesimDuyuldu(panelOrtami(env, chatId), msg, transcript))) {
         await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, null, `🎙 Anladım: "${transcript}"`);
         await yanitVeyaKomut(transcript);
       }
@@ -4832,7 +4832,7 @@ export default {
           headers: { "Content-Type": "application/json" },
         });
       }
-      if (reqUrl.pathname === "/kuyruk_api/sesim" && request.method === "GET") return sesimKaydi(env);
+      if (reqUrl.pathname === "/kuyruk_api/sesim" && request.method === "GET") return sesimKaydi(env, reqUrl.searchParams.get("ses"));
       if (reqUrl.pathname === "/kuyruk_api/foto" && request.method === "GET") return fotoDosyasi(env, tgCall, reqUrl.searchParams.get("dosya"));
       if (reqUrl.pathname === "/kuyruk_api/dil" && request.method === "POST") return new Response(JSON.stringify(await dilIstegi(panelOrtami(env, env.TELEGRAM_USER_ID), await request.json().catch(() => null)), tamHarfli), { headers: { "Content-Type": "application/json" } });
       if (reqUrl.pathname === "/kuyruk_api/done" && request.method === "POST") {

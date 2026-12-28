@@ -181,7 +181,7 @@ def duraklari_sustur(x: np.ndarray) -> np.ndarray:
 
 
 def kendi_kaydi(kayit, klasor: str) -> tuple[str, str]:
-    """Kullanıcının kendi sesiyle okuduğu (dosya, söz), anlatıcı kayıtlarının biçiminde: 48 kHz tek kanal, uğultusuz, aynı düzeyde, sonu
+    """Klonlanacak sesin sahibinin okuduğu (dosya, söz), anlatıcı kayıtlarının biçiminde: 48 kHz tek kanal, uğultusuz, aynı düzeyde, sonu
     sözün hemen ardında (bkz. SON_BOSLUK). Kullanılamayacak kayıtta ValueError."""
     from ses_profilleri import parca_kirp
 
@@ -254,9 +254,9 @@ def seslendirme_hazirla(satirlar: list[str], ruh: str, motor: str, klasor: str, 
     okuyan = f"{ruh} ({CINSLER[cins if kayit.stem != ruh else ASIL_CINS[ruh]]})"
     if kendi:
         try:
-            (kayit, soz), okuyan = kendi_kaydi(kendi, os.path.dirname(kendi[0])), "kendi sesin"  # kaydın geçici klasörü: videonunki kalıcı diskte
+            (kayit, soz), okuyan = kendi_kaydi(kendi, os.path.dirname(kendi[0])), "klonladığın ses"  # kaydın geçici klasörü: videonunki kalıcı diskte
         except (OSError, ValueError, TypeError) as e:
-            notlar.append(f"kendi sesin kullanılamadı ({str(e)[:80]}), hikâyeyi hazır anlatıcı okudu")
+            notlar.append(f"klonladığın ses kullanılamadı ({str(e)[:80]}), hikâyeyi hazır anlatıcı okudu")
     for m in motor_sirasi(motor):
         py = CHATTERBOX_PY if m == "chatterbox" else VOXCPM_PY
         if not os.path.exists(py):

@@ -5,7 +5,7 @@
  * Yeni ayar eklemek için tabloya bir satır yeter. Listede olmayan değer ne yazılır ne okunur: bozuk kayıt üretime gitmez.
  */
 import { ALTYAZILAR, imzaOku } from "./gorunum.js";
-import { ANA, ciz, dugme, hesap, ortalama, para } from "./panel.js";
+import { ANA, ciz, dugme, e, hesap, ortalama, para } from "./panel.js";
 import { fikirSatiri } from "./fikir.js";
 import { sesimSozu } from "./sesim.js";
 import { bosaltTusu, kalanPlanNotu } from "./takvim.js";
@@ -80,7 +80,7 @@ async function ayarYaz(o, ayar, alan, deger) {
 }
 
 const yakinPlan = (ayar) => (ayar.kurgu !== "sinema" ? 0 : ayar.sahne >= 6 ? 2 : ayar.sahne >= 3 ? 1 : 0);
-const ozetSatirlari = (ayar) => acikAyarlar().filter(([, t]) => !t.ust).map(([k, t]) => `${t.ad}: <b>${degerAdi(k, ayar[k])}</b>${k === "sure" ? ` (${ayar.sahne} sahne)` : k === "anlatici" ? (ayar.sesim ? " • 🎤 kendi sesin" : ayar.cins === "oto" ? "" : ` • ${degerAdi("cins", ayar.cins)}`) : ""}`);
+const ozetSatirlari = (ayar) => acikAyarlar().filter(([, t]) => !t.ust).map(([k, t]) => `${t.ad}: <b>${degerAdi(k, ayar[k])}</b>${k === "sure" ? ` (${ayar.sahne} sahne)` : k === "anlatici" ? (ayar.sesim ? ` • 🎤 ${e(ayar.sesim.ad)}` : ayar.cins === "oto" ? "" : ` • ${degerAdi("cins", ayar.cins)}`) : ""}`);
 export const ayarOzeti = (ayar) => ["yayin", "sure", "res"].map((k) => degerAdi(k, ayar[k])).join(" • ");
 
 /** Aynı ayarla üretilmiş videolar varsa süre ve maliyet; yoksa boş, uydurma tahmin gösterilmez. */
@@ -88,6 +88,8 @@ async function tahmin(o, ayar) {
   const ort = ortalama(await o.a.kvGet(o.env, "uretim_gecmis", [], "json"), { cozunurluk: ayar.res, sure: ayar.sure, ara_cekimler: Array(yakinPlan(ayar)) }, true);
   return ort ? `📈 Bu ayarla üretilenlerin ortalaması: ${Math.round(ort.dk)} dk • ${para(ort.usd)}` : null;
 }
+
+const sesDugmesi = (ayar) => dugme(`🎤 Ses Klonla${ayar.sesim ? `: ${ayar.sesim.ad}` : ""}`, "/sesim");
 
 async function videoAyarEkrani(o, ayar, not = "") {
   const n = yakinPlan(ayar);
@@ -107,6 +109,7 @@ async function videoAyarEkrani(o, ayar, not = "") {
     ],
     [
       ...Array.from({ length: Math.ceil(tuslar.length / 2) }, (_, i) => tuslar.slice(i * 2, i * 2 + 2)),
+      [sesDugmesi(ayar)],
       farkli ? [dugme("↩️ Varsayılana Dön", "/video_ayar sifirla")] : null,
       [dugme("🪄 Yeni Video", "/kat_video"), dugme("⬅ Ayarlar", "/ayarlar")],
       [ANA],
@@ -127,11 +130,11 @@ export async function secenekEkrani(o, alan, secili, komut, geri, ust = "", ek =
   );
 }
 
-/** Ayarın kendi ekranı; anlatıcınınkinde anlatanın cinsi ve Mert'in kendi sesi de durur. */
+/** Ayarın kendi ekranı; anlatıcınınkinde anlatanın cinsi ve klonlanan sesler de durur. */
 function alanEkrani(o, ayar, alan, not = "") {
   const k = VIDEO_AYAR[alan].ust || alan;
   const cins = Object.entries(VIDEO_AYAR.cins.degerler).map(([d, x]) => dugme(`${d === ayar.cins ? "✅ " : ""}${x.ad}`, `/video_ayar cins ${d}`));
-  const ek = k === "anlatici" ? [cins, [dugme(`🎤 Kendi Sesim${ayar.sesim ? ": açık" : ""}`, "/sesim")]] : [];
+  const ek = k === "anlatici" ? [cins, [sesDugmesi(ayar)]] : [];
   return secenekEkrani(o, k, ayar[k], `/video_ayar ${k}`, dugme("⬅ Video Ayarları", "/video_ayar"), not, ek);
 }
 

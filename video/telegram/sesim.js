@@ -1,18 +1,22 @@
 /**
- * Kendi sesim (/sesim): Mert ekrandaki metni bir kez sesli okur; isterse sonraki videoları onun sesi anlatır.
+ * Ses klonlama (/sesim): sesin sahibi ekrandaki metni bir kez okur, seçilince sonraki videoları o ses anlatır. Birden çok ses saklanır.
  *
- * Kayıt yalnız Telegram'da o anda konuşularak alınır: iletilen ses, dosya ya da metne uymayan söz kabul edilmez. Böylece başkasının sesi
- * kopyalanamaz ve motora kayıtla birlikte verilen söz (video/otonom_tts.py kayit_sozu) doğru olur. Kayıt KV'de durur, iş yalnız sözü taşır;
- * pod sesi /kuyruk_api/sesim adresinden alır. Silince kuyruktaki işleri bugünkü anlatıcı okur.
+ * Metnin içinde sahibinin izni de var ve okunduğu yazıya dökülerek doğrulanır. Bu yüzden kayıt nasıl gelirse gelsin alınır (sesli mesaj, ses
+ * dosyası, iletilmiş kayıt), ama başkasının konuşmasından kesilmiş ses klonlanamaz; motora kayıtla verilen söz de (video/otonom_tts.py
+ * kayit_sozu) doğru olur. Kayıt KV'de durur, iş yalnız sözü ve kimliği taşır; pod sesi /kuyruk_api/sesim adresinden alır. Silinen sesin
+ * kuyruktaki işlerini hazır anlatıcı okur.
  */
-import { ANA, ciz, dugme, tarih } from "./panel.js";
+import { ANA, ciz, dugme, e, tarih } from "./panel.js";
 
-const AYAR = "sesim"; // { acik, soz, sn, ts }
-const KAYIT = "sesim_kayit"; // ham ogg
-const ISTEM = "🎤 SESİNİ TANIT";
-const OKUNACAK = "Merhaba, bu benim kendi sesim. Size öyle bir hikâye anlatacağım ki, inanamayacaksınız! Hazır mısınız? O zaman arkanıza yaslanın, başlıyoruz.";
-const EN_AZ_SN = 7, EN_COK_SN = 18, EN_BUYUK = 1000000; // motor saniyede 7-24 harf dışındaki okumayı kullanmaz (otonom_audio.kendi_kaydi)
+const AYAR = "sesim"; // { acik, secili, sesler: [{ id, ad, soz, sn, ts, dosya: [tür, Telegram dosya kimliği] }] }
+const KAYIT = "sesim_kayit"; // ham bayt; ilk sesin kaydı bu adla, ötekiler sonuna kimliği eklenerek durur
+const ILK = "1"; // tek ses saklanan günlerden kalan kayıt
+const ISTEM = "🎤 SES EKLE", AD_ISTEMI = "✏️ SESİN ADI • #";
+const OKUNACAK = "Merhaba, bu ses benim ve videolarda kullanılmasına izin veriyorum. Size öyle bir hikâye anlatacağım ki, inanamayacaksınız! Hazır mısınız? O zaman arkanıza yaslanın, başlıyoruz.";
+const EN_COK_SES = 5, AD_BOYU = 24;
+const EN_AZ_SN = 7, EN_COK_SN = 24, EN_BUYUK = 3000000; // motor saniyede 7-24 harf dışındaki okumayı kullanmaz (otonom_audio.kendi_kaydi)
 const TUTMA = 0.8; // okunan metnin en az bu kadarı duyulmalı
+const KURAL = "🔒 Yalnız kendi sesin ya da sana izin veren kişinin sesi eklenir. Ünlü birinin sesi eklenmez.";
 
 const kelimeler = (x) => String(x || "").toLocaleLowerCase("tr").replaceAll("â", "a").match(/[\p{L}\p{N}]+/gu) || [];
 
@@ -24,85 +28,185 @@ export function sozTutuyor(beklenen, duyulan) {
   return satir[b.length] / Math.max(a.length, b.length, 1);
 }
 
-/** Açıksa işe yazılacak kayıt sözü; kapalıysa ya da kayıt yoksa undefined. */
-export const sesimSozu = async (env, kvGet) => {
+const kayitAdi = (id) => (id === ILK ? KAYIT : `${KAYIT}_${id}`);
+async function oku(env, kvGet) {
   const x = await kvGet(env, AYAR, null, "json");
-  return x?.acik ? x.soz : undefined;
-};
+  if (x?.sesler) return x;
+  return x ? { acik: Boolean(x.acik), secili: ILK, sesler: [{ id: ILK, ad: "Kendi Sesim", soz: x.soz, sn: x.sn, ts: x.ts }] } : { acik: false, secili: "", sesler: [] };
+}
+const yaz = (env, x) => (x.sesler.length ? env.CHAT_MEMORY.put(AYAR, JSON.stringify(x)) : env.CHAT_MEMORY.delete(AYAR));
+const bul = (x, id) => x.sesler.find((s) => s.id === (id || x.secili));
+const anlatan = (x) => (x.acik ? bul(x) : undefined);
 
-async function sesimEkrani(o, x, not = "") {
+/** Videoları anlatacak ses: işe yazılacak { soz, ses } ve ekranda görünen adı; hazır anlatıcı seçiliyse undefined. */
+export async function sesimSozu(env, kvGet) {
+  const s = anlatan(await oku(env, kvGet));
+  return s && { soz: s.soz, ses: s.id, ad: s.ad };
+}
+
+async function listeEkrani(o, x, not = "") {
+  const s = anlatan(x);
   await ciz(
     o,
     [
       not ? `${not}\n` : null,
-      "🎤 <b>KENDİ SESİM</b>",
+      "🎤 <b>SES KLONLA</b>",
       "",
-      x ? `Durum: <b>${x.acik ? "🟢 videolarını senin sesin anlatıyor" : "⚪ kapalı"}</b>\nKayıt: ${x.sn} sn • ${tarih(x.ts)}` : "Bir kez kısa bir metin oku, videolarını senin sesin anlatsın.",
+      x.sesler.length ? `Videoları anlatan: <b>${s ? `🎤 ${e(s.ad)}` : "🤖 hazır anlatıcı"}</b>` : "Kısa bir metin okunur, sonraki videoların hikâyesini o ses anlatır.",
+      x.sesler.length ? "Seçmek, dinlemek ya da silmek için sese dokun." : "Ses mesajı da olur, ses dosyası da.",
       "",
-      "Seçtiğin anlatıcı havası o zaman yalnız müziği belirler. Konuşmalı videolarda kişiler kendi sesleriyle konuşur.",
+      "Ses, video üretilirken kendiliğinden klonlanır; ayrıca VDS açman gerekmez. Konuşmalı videolarda kişiler kendi sesleriyle konuşur.",
+      "",
+      KURAL,
     ],
-    x
-      ? [[dugme(x.acik ? "⚪ Kapat" : "🟢 Videoları Ben Anlatayım", `/sesim ${x.acik ? "kapat" : "ac"}`, x.acik ? undefined : "success")], [dugme("🎤 Yeniden Kaydet", "/sesim kaydet"), dugme("🗑 Kaydı Sil", "/sesim sil", "danger")], [dugme("⬅ Anlatıcı", "/video_ayar anlatici"), ANA]]
-      : [[dugme("🎤 Sesimi Tanıt", "/sesim kaydet", "primary")], [dugme("⬅ Anlatıcı", "/video_ayar anlatici"), ANA]]
+    [
+      ...x.sesler.map((k) => [dugme(`${k === s ? "✅" : "🎤"} ${k.ad}`, `/sesim ses ${k.id}`)]),
+      x.sesler.length < EN_COK_SES ? [dugme("➕ Ses Ekle", "/sesim kaydet", x.sesler.length ? undefined : "primary")] : null,
+      s ? [dugme("🤖 Hazır Anlatıcıya Dön", "/sesim kapat")] : null,
+      [dugme("⬅ Anlatıcı", "/video_ayar anlatici"), ANA],
+    ]
   );
 }
 
-/** Kendi ses komutuysa çalıştırıp true döner. */
+async function sesEkrani(o, x, s, not = "") {
+  const acik = anlatan(x) === s;
+  await ciz(
+    o,
+    [
+      not ? `${not}\n` : null,
+      `🎤 <b>${e(s.ad)}</b>`,
+      "",
+      `Durum: <b>${acik ? "🟢 videolarını bu ses anlatıyor" : "⚪ kapalı"}</b>`,
+      `Kayıt: ${s.sn ? `${s.sn} sn • ` : ""}${tarih(s.ts)}`,
+      "",
+      "Seçtiğin anlatıcı havası o zaman yalnız müziği belirler.",
+    ],
+    [
+      [acik ? dugme("⚪ Kapat", "/sesim kapat") : dugme("🟢 Videoları Bu Ses Anlatsın", `/sesim ac ${s.id}`, "success")],
+      [s.dosya ? dugme("▶️ Kaydı Dinle", `/sesim dinle ${s.id}`) : null, dugme("✏️ Ad Ver", `/sesim ad ${s.id}`)].filter(Boolean),
+      [dugme("🗑 Sil", `/sesim sil ${s.id}`, "danger")],
+      [dugme("⬅ Sesler", "/sesim"), ANA],
+    ]
+  );
+}
+
+/** Ses klonlama komutuysa çalıştırıp true döner. */
 export async function sesimKomutu(cmd, parts, o) {
   if (cmd !== "/sesim") return false;
-  const { env, a } = o, kv = env.CHAT_MEMORY, is = String(parts[1] || "").toLowerCase();
+  const { env, a } = o, is = String(parts[1] || "").toLowerCase();
+  const gonder = (metod, veri) => a.tgCall(env.TELEGRAM_BOT_TOKEN, metod, { chat_id: o.chatId, ...veri });
+  const x = await oku(env, a.kvGet), s = bul(x, parts[2]);
   if (is === "kaydet") {
-    await a.tgCall(env.TELEGRAM_BOT_TOKEN, "sendMessage", {
-      chat_id: o.chatId,
-      text: `${ISTEM}\nSessiz bir yerde, telefonu bir karış uzakta tutup bu mesaja sesli mesajla yanıt ver ve şunu canlı canlı, cümle aralarında kısacık durarak oku:\n\n${OKUNACAK}`,
+    if (x.sesler.length >= EN_COK_SES) return listeEkrani(o, x, `⚠️ En çok ${EN_COK_SES} ses saklanır. Yenisi için önce birini sil.`).then(() => true);
+    await gonder("sendMessage", {
+      text: `${ISTEM}\nSesin sahibi aşağıdaki metni sessiz bir yerde, telefonu bir karış uzakta tutup cümle aralarında kısacık durarak okusun. Bu mesaja sesli mesajla yanıt ver ya da kaydın dosyasını gönder. Yakının sana kaydedip yolladıysa o mesajı bana iletmen de yeter.\n\n${KURAL} İzin cümlesi duyulmayan kayıt alınmaz.\n\n${OKUNACAK}`,
       reply_markup: { force_reply: true, input_field_placeholder: "Mikrofona basılı tut ve oku" },
     });
     return true;
   }
-  let x = await a.kvGet(env, AYAR, null, "json"), not = "";
-  if (is === "sil" && x) {
-    await kv.delete(KAYIT);
-    await kv.delete(AYAR);
-    x = null;
-    not = "✅ Ses kaydın silindi. Videoları yine hazır anlatıcılar okur.";
-  } else if (x && (is === "ac" || is === "kapat")) {
-    x = { ...x, acik: is === "ac" };
-    await kv.put(AYAR, JSON.stringify(x));
-    not = x.acik ? "✅ Bundan sonra eklenen videoları senin sesin anlatacak." : "✅ Videoları yine hazır anlatıcılar okuyacak.";
+  if (is === "kapat") {
+    const yeni = { ...x, acik: false };
+    if (x.acik) await yaz(env, yeni);
+    await listeEkrani(o, yeni, "✅ Videoları yine hazır anlatıcılar okuyacak.");
+    return true;
   }
-  await sesimEkrani(o, x, not);
+  if (!s || !["ses", "ac", "dinle", "ad", "sil"].includes(is)) {
+    await listeEkrani(o, x, is && is !== "ses" && !s ? "⚠️ Bu ses silinmiş." : "");
+    return true;
+  }
+  if (is === "dinle" && s.dosya) await gonder(`send${s.dosya[0]}`, { [s.dosya[0].toLowerCase()]: s.dosya[1], caption: `🎤 ${s.ad}`, reply_markup: { inline_keyboard: [[dugme("⬅ Sese Dön", `+/sesim ses ${s.id}`)]] } });
+  else if (is === "ad") {
+    await gonder("sendMessage", {
+      text: `${AD_ISTEMI}${s.id}\nŞu anki adı: ${s.ad}\n\nYeni adını bu mesaja yanıt olarak yaz (en çok ${AD_BOYU} harf).`,
+      reply_markup: { force_reply: true, input_field_placeholder: "Örnek: Annemin sesi" },
+    });
+  } else if (is === "sil") {
+    const yeni = { acik: x.acik && s.id !== x.secili, secili: s.id === x.secili ? "" : x.secili, sesler: x.sesler.filter((k) => k !== s) };
+    await env.CHAT_MEMORY.delete(kayitAdi(s.id));
+    await yaz(env, yeni);
+    await listeEkrani(o, yeni, `✅ ${e(s.ad)} silindi.${anlatan(x) === s ? " Videoları yine hazır anlatıcılar okur." : ""}`);
+  } else {
+    const yeni = is === "ac" ? { ...x, acik: true, secili: s.id } : x;
+    if (is === "ac") await yaz(env, yeni);
+    await sesEkrani(o, yeni, s, is === "ac" ? "✅ Bundan sonra eklenen videoları bu ses anlatacak." : "");
+  }
   return true;
 }
 
-/** Ses tanıtma isteminin yanıtıysa kaydı alır. yaziyaDok: (file_id) → { text, error }. */
+/** Mesajdaki ses kaydı: [Telegram türü, dosya]. */
+const kaydi = (msg) => (msg.voice ? ["Voice", msg.voice] : msg.audio ? ["Audio", msg.audio] : sesDosyasi(msg) ? ["Document", msg.document] : []);
+export const sesDosyasi = (msg) => (String(msg?.document?.mime_type || "").startsWith("audio/") ? msg.document : null);
+
+const olmadi = async (o, neden) => {
+  await ciz(o, [`⚠️ ${neden}`], [[dugme("🎤 Yeniden Dene", "/sesim kaydet", "primary")], [dugme("⬅ Sesler", "/sesim"), ANA]]);
+  return true;
+};
+
+/** Ses ekleme ya da ad verme isteminin yanıtıysa işler. yaziyaDok: (file_id) → { text, error }. */
 export async function sesimYaniti(o, msg, yaziyaDok) {
-  if (!String(msg?.reply_to_message?.text || "").startsWith(`${ISTEM}\n`) || String(msg.text || "").startsWith("/")) return false;
-  const { env, a } = o, ses = msg.voice;
-  const olmadi = async (neden) => {
-    await ciz(o, [`⚠️ ${neden}`], [[dugme("🎤 Yeniden Dene", "/sesim kaydet", "primary")], [dugme("⬅ Kendi Sesim", "/sesim"), ANA]]);
-    return true;
-  };
-  if (!ses || msg.forward_origin) return olmadi("Kaydı o mesaja yanıt olarak, mikrofona basılı tutup kendin konuşarak gönder.");
-  if (ses.duration < EN_AZ_SN || ses.duration > EN_COK_SN || ses.file_size > EN_BUYUK) return olmadi(`Kayıt ${ses.duration} sn sürdü. Metnin tamamını, 8-12 saniyede oku.`);
+  const istem = String(msg?.reply_to_message?.text || "");
+  if (String(msg?.text || "").startsWith("/")) return false;
+  if (istem.startsWith(AD_ISTEMI)) return adVer(o, istem.slice(AD_ISTEMI.length).split("\n")[0].trim(), msg.text);
+  if (!istem.startsWith(`${ISTEM}\n`)) return false;
+  const [, ses] = kaydi(msg);
+  if (!ses) return olmadi(o, "O mesaja sesli mesajla ya da ses dosyasıyla yanıt ver.");
+  const uygunsuz = boyu(ses);
+  if (uygunsuz) return olmadi(o, uygunsuz);
   const { text: duyulan, error } = await yaziyaDok(ses.file_id).catch(() => ({}));
-  if (!duyulan) return olmadi(`Ses yazıya dökülemedi, kaydetmedim: ${String(error || "yanıt yok").replace(/[<>&]/g, " ").slice(0, 120)}`);
-  const tutma = sozTutuyor(OKUNACAK, duyulan);
-  if (tutma < TUTMA) return olmadi(`Okunan söz metne uymadı, kaydetmedim. Duyduğum: "${duyulan.replace(/[<>&]/g, " ").slice(0, 200)}"`);
+  if (!duyulan) return olmadi(o, `Ses yazıya dökülemedi, kaydetmedim: ${e(String(error || "yanıt yok").slice(0, 120))}`);
+  return sesiEkle(o, msg, duyulan);
+}
+
+/** İsteme yanıt verilmeden gelen (iletilmiş ya da dosya olarak atılmış) kayıt: metin okunmuşsa ses eklenir, yoksa false. */
+export const sesimDuyuldu = async (o, msg, duyulan) => sozTutuyor(OKUNACAK, duyulan) >= 0.5 && sesiEkle(o, msg, duyulan);
+
+const boyu = ({ duration: sn, file_size: boy }) =>
+  sn < EN_AZ_SN || sn > EN_COK_SN ? `Kayıt ${sn} sn sürdü. Metnin tamamı 10-15 saniyede okunsun, başka söz olmasın.` : boy > EN_BUYUK ? `Dosya çok büyük (en çok ${EN_BUYUK / 1e6} MB). MP3 ya da M4A olarak gönder.` : "";
+
+async function adVer(o, id, metin) {
+  const { env, a } = o, x = await oku(env, a.kvGet), s = x.sesler.find((k) => k.id === id);
+  const ad = String(metin || "").replace(/\s+/g, " ").trim().slice(0, AD_BOYU).trim();
+  if (!s) await listeEkrani(o, x, "⚠️ Bu ses silinmiş.");
+  else if (!ad) await sesEkrani(o, x, s, "⚠️ Adı yazıyla gönder.");
+  else {
+    s.ad = ad;
+    await yaz(env, x);
+    await sesEkrani(o, x, s, "✅ Adı değişti.");
+  }
+  return true;
+}
+
+async function sesiEkle(o, msg, duyulan) {
+  const { env, a } = o, [tur, ses] = kaydi(msg);
+  const uygunsuz = boyu(ses), tutma = sozTutuyor(OKUNACAK, duyulan);
+  if (uygunsuz) return olmadi(o, uygunsuz);
+  // İzin cümlesi okunmadan ses alınmaz: metnin gerisi tutsa da.
+  if (tutma < TUTMA || !kelimeler(duyulan).join(" ").includes("izin veriyorum")) return olmadi(o, `Okunan söz metne uymadı, kaydetmedim. Duyduğum: "${e(duyulan.slice(0, 200))}"`);
+  const x = await oku(env, a.kvGet);
+  if (x.sesler.length >= EN_COK_SES) return listeEkrani(o, x, `⚠️ En çok ${EN_COK_SES} ses saklanır. Yenisi için önce birini sil.`).then(() => true);
   const yol = (await a.tgCall(env.TELEGRAM_BOT_TOKEN, "getFile", { file_id: ses.file_id }))?.result?.file_path;
   // Hata yutulur: adresinde botun anahtarı var, hata defterine düşmesin.
   const r = yol && (await fetch(`https://api.telegram.org/file/bot${env.TELEGRAM_BOT_TOKEN}/${yol}`, { signal: AbortSignal.timeout(15000) }).catch(() => null));
-  if (!r?.ok) return olmadi("Kayıt Telegram'dan indirilemedi.");
-  // Bir kelimeyi farklı söylediyse motora gerçekten söylediği verilir: kayıtla söz ayrılırsa ilk cümle bozuk çıkar.
-  const eski = await a.kvGet(env, AYAR, null, "json");
-  const x = { acik: Boolean(eski?.acik), soz: tutma === 1 ? OKUNACAK : duyulan.replace(/\s+/g, " ").trim().slice(0, 400), sn: ses.duration, ts: Date.now() };
-  await env.CHAT_MEMORY.put(KAYIT, await r.arrayBuffer());
-  await env.CHAT_MEMORY.put(AYAR, JSON.stringify(x));
-  await sesimEkrani(o, x, `✅ Sesini tanıdım. ${x.acik ? "Bundan sonra eklenen videolarda bu kayıt kullanılır." : "Videoları sen anlatmak istersen aşağıdan aç."} Nasıl çıktığını ilk videoda duyacaksın.`);
+  if (!r?.ok) return olmadi(o, "Kayıt Telegram'dan indirilemedi.");
+  const ts = Date.now(), adlar = x.sesler.map((k) => k.ad);
+  const yeni = {
+    id: ts.toString(36),
+    ad: ["Kendi Sesim", ...Array.from({ length: EN_COK_SES }, (_, i) => `${i + 2}. Ses`)].find((ad) => !adlar.includes(ad)),
+    // Bir kelimeyi farklı söylediyse motora gerçekten söylediği verilir: kayıtla söz ayrılırsa ilk cümle bozuk çıkar.
+    soz: tutma === 1 ? OKUNACAK : duyulan.replace(/\s+/g, " ").trim().slice(0, 400),
+    sn: ses.duration || 0,
+    ts,
+    dosya: [tur, ses.file_id],
+  };
+  x.sesler.push(yeni);
+  await env.CHAT_MEMORY.put(kayitAdi(yeni.id), await r.arrayBuffer());
+  await yaz(env, x);
+  await sesEkrani(o, x, yeni, "✅ Ses eklendi. Videoları bu ses anlatsın istersen aşağıdan aç, nasıl çıktığını ilk videoda duyarsın.");
   return true;
 }
 
-/** Podun istediği ham kayıt. */
-export async function sesimKaydi(env) {
-  const x = await env.CHAT_MEMORY.get(KAYIT, "arrayBuffer");
-  return x ? new Response(x, { headers: { "Content-Type": "audio/ogg" } }) : new Response("kayıt yok", { status: 404 });
+/** Podun istediği ham kayıt. Tek ses saklanan günlerden kalan işlerde kimlik yazmaz. */
+export async function sesimKaydi(env, id) {
+  const x = await env.CHAT_MEMORY.get(kayitAdi(id || ILK), "arrayBuffer");
+  return x ? new Response(x, { headers: { "Content-Type": "application/octet-stream" } }) : new Response("kayıt yok", { status: 404 });
 }

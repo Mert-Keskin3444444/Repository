@@ -854,7 +854,7 @@ const ARACLAR = [
     ["/fikir", "Fikir defteri", "Aklına geleni yaz, sırası gelince filme dönüşsün."],
     ["/foto", "Kahramanların", "Fotoğrafını gönderdiğin hayvan, oyuncak ya da çizimle yeni film."],
     ["/gunler", "Özel günler", "Yaklaşan bayram ve günlere uygun film fikirleri."],
-    ["/sesim", "Kendi sesin", "Videoları kendi sesin anlatsın."],
+    ["/sesim", "Ses klonlama", "Videoları kendi sesin ya da izin veren bir yakının anlatsın."],
     ["/imza", "Kanal imzası", "Videonun köşesinde duran yazı."],
   ]],
   ["Yayın", [
