@@ -1,0 +1,33 @@
+// Canlı botun /onarim/ uçlarıyla konuşma. Anahtar yalnız yayın yetkisi olan yerde (GitHub'ın gizli ayarları) hesaplanabilir.
+import { createHash, createHmac } from "node:crypto";
+
+export const ortamda = (ad) => process.env[ad] || "";
+export const ADRES = process.env.BOT_ADRESI || "https://mert-engine-telegram.itiraf814-ed1.workers.dev";
+export const WRANGLER = (process.env.WRANGLER || "npx -y wrangler@4.176.0").split(" ");
+const ANAHTAR = createHmac("sha256", process.env.CLOUDFLARE_API_TOKEN || "").update("mert-engine-onarim-v1").digest("hex");
+export const ANAHTAR_OZETI = createHash("sha256").update(ANAHTAR).digest("hex");
+
+export async function uc(yol, govde, ms = 25000) {
+  return fetch(`${ADRES}${yol}`, { method: govde ? "POST" : "GET", headers: { "x-onarim": ANAHTAR }, body: govde && JSON.stringify(govde), signal: AbortSignal.timeout(ms) });
+}
+
+const DAKIKA = Number(process.env.ARA_MS || 62000);
+let son = 0; // Groq'un hakkı dakikalıktır: arka arkaya iki uzun istek ikincisini reddettirir
+
+/** Yanıt { metin, model } ya da { hata }. YZ_ADRESI verilirse yerel model (OpenAI biçimi) yanıtlar. */
+export async function yapayZeka(mesajlar, { yargic = false } = {}) {
+  try {
+    if (process.env.YZ_ADRESI) {
+      const d = await (await fetch(process.env.YZ_ADRESI, { method: "POST", body: JSON.stringify({ messages: mesajlar, max_tokens: 3000 }), signal: AbortSignal.timeout(1500000) })).json();
+      const metin = d.choices[0].message.content;
+      return { model: "yerel", metin: metin.split("<|channel|>final<|message|>").at(-1) };
+    }
+    if (!yargic) {
+      await new Promise((r) => setTimeout(r, Math.max(0, son + DAKIKA - Date.now())));
+      son = Date.now();
+    }
+    return await (await uc("/onarim/yama", { mesajlar, yargic }, 170000)).json();
+  } catch (h) {
+    return { hata: String(h?.message || h) };
+  }
+}

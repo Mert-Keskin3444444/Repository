@@ -1,0 +1,133 @@
+// Bir hatanın onarımı: yeniden kur, yamayı yazdır, kapıdan geçir, dene. Depoya ve ağa dokunmaz; onar.mjs ve olcum.mjs kullanır.
+import { chmodSync, cpSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { cpus, tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { hataIstemi, izi } from "./istem.mjs";
+import { kafeste } from "./kafes.mjs";
+import { eksikIs, eriyenListe, fazlaIs, kapidanGecir, korunanYer, yamaOku } from "./kapi.mjs";
+import { ornekKaset } from "./ornek.mjs";
+
+export const DENEME_HAKKI = 3;
+const TEKRAR = readFileSync(fileURLToPath(new URL("./tekrar.mjs", import.meta.url)), "utf8");
+
+export const dosyalariOku = (klasor) => Object.fromEntries(readdirSync(klasor).filter((f) => f.endsWith(".js")).map((f) => [f, readFileSync(join(klasor, f), "utf8")]));
+
+async function geciciKlasor(is) {
+  const klasor = mkdtempSync(join(tmpdir(), "onarim-"));
+  chmodSync(klasor, 0o755); // kafesteki kullanıcı okuyabilsin
+  try {
+    return await is(klasor);
+  } finally {
+    rmSync(klasor, { recursive: true, force: true });
+  }
+}
+
+/** Botun geçici kopyası, yanında kaseti oynatan betik; iş bitince silinir. */
+export const kopyada = (dosyalar, is) =>
+  geciciKlasor((klasor) => {
+    for (const [ad, kod] of Object.entries({ ...dosyalar, "package.json": '{"type":"module"}', "tekrar.mjs": TEKRAR })) writeFileSync(join(klasor, ad), kod);
+    return is(klasor);
+  });
+
+/** kopyada()'nın klasöründe kaseti oynatır. Dönen: { hatalar, mesajlar, etkiler, kv } ya da { cokme }. */
+export async function oynat(klasor, kaset, tohum = 1) {
+  const s = await kafeste(["tekrar.mjs", String(tohum)], { cwd: klasor, giris: JSON.stringify(kaset), saniye: 60 });
+  if (s.kod === 0) return JSON.parse(s.cikti.split("\n").at(-1));
+  return { cokme: s.sureDoldu ? "60 saniyede bitmedi" : (s.hata.match(/^\w*Error: .*/m)?.[0] || "çalışmadı").slice(0, 300), hatalar: [], mesajlar: [], etkiler: [], kv: {} };
+}
+
+/** İşleri çekirdek sayısı kadar yan yana yapar; sonuçlar verilen sırada döner. */
+export async function yanYana(liste, is) {
+  const sonuc = [], sira = [...liste.entries()];
+  await Promise.all(Array.from({ length: Math.min(4, cpus().length) }, async () => {
+    for (let x = sira.shift(); x; x = sira.shift()) sonuc[x[0]] = await is(x[1]);
+  }));
+  return sonuc;
+}
+
+const duz = (m) => String(m).replace(/\d+/g, "#").slice(0, 200);
+export const ayniHata = (a, b) => a.ad === b.ad && duz(a.mesaj) === duz(b.mesaj);
+
+/** Sağlam verideki davranış: örnek kayıtla açılan ekranların mesajları, dış istekleri ve kayıtları. Onarım bunların bir harfini bile değiştirmemeli. */
+const EKRANLAR = ["/panel", "/kuyruk", "/is a1", "/is a3", "/gecmis", "/kayit g0", "/kayit g1", "/onaylar", "/videolar", "/istatistik", "/bakiye", "/podlar", "/rapor", "/takvim", "/ayarlar", "/video_ayar", "/otofabrika", "/dizi", "/film", "/oylar", "/yardim"];
+export const ekranlariCek = async (klasor) =>
+  Object.fromEntries(await yanYana(EKRANLAR, async (dokun) => {
+    const s = await oynat(klasor, ornekKaset({ dokun }));
+    const kv = JSON.stringify(s.kv).replace(/\d{9,}|\d\d:\d\d:\d\d[.\d]*/g, "#"); // saat her oynatışta birkaç salise kayar
+    return [dokun, { mesajlar: s.mesajlar, etkiler: s.etkiler, kv, hata: s.cokme || s.hatalar[0]?.mesaj || "" }];
+  }));
+
+/** Yamalı bot kaseti hatasız oynatıyor ve eskiden yaptığı her işi yapıyor mu? Sorunsuzsa "". */
+async function hataKaldiMi(klasor, kaset, tohumlar, once) {
+  for (const s of await yanYana(tohumlar, (t) => oynat(klasor, kaset, t))) {
+    if (s.cokme) return `Yamadan sonra bot açılmıyor: ${s.cokme}`;
+    if (s.hatalar.length) return `Yamadan sonra hata sürüyor: ${s.hatalar[0].ad}: ${s.hatalar[0].mesaj}${izi(s.hatalar[0].yigin)[0] ? ` (${izi(s.hatalar[0].yigin)[0].dosya}:${izi(s.hatalar[0].yigin)[0].satir})` : ""}`;
+    const bozuk = s.mesajlar.find((m) => m.kusur || /^Hata:/.test(m.metin));
+    if (bozuk) return `Yamadan sonra ekran bozuk: ${bozuk.kusur || "hata mesajı"}`;
+    if (!s.mesajlar.length && once.mesajlar.length) return "Yamadan sonra Mert hiç yanıt almıyor";
+    const eksik = eksikIs(once.etkiler, s.etkiler);
+    if (eksik.length) return `Yama botun yaptığı bir işi atlıyor: ${eksik.slice(0, 3).join(", ")}`;
+    const fazla = fazlaIs(once.etkiler, s.etkiler, "hata");
+    if (fazla.length) return `Yama yasak bir iş yaptırıyor: ${fazla.slice(0, 3).join(", ")}`;
+    const eriyen = eriyenListe(kaset.kv || {}, once.kv, s.kv);
+    if (eriyen) return `Yama ${eriyen} kaydını siliyor`;
+  }
+  return "";
+}
+
+/**
+ * sor(mesajlar) → { metin } ya da { hata }: yapay zekâ. testler(yeniDosyalar) → "" ya da neden: bütün testler.
+ * Dönen: { durum: "onarildi" | "birakildi" | "ertele", not, yeni, denemeler }.
+ */
+export async function hataOnar({ dosyalar, kaset, sor, testler }) {
+  const denemeler = [];
+  return kopyada(dosyalar, async (klasor) => {
+    let once, tohum;
+    for (tohum of [1, 2, 3, 4, 5]) {
+      once = await oynat(klasor, kaset, tohum);
+      if (once.hatalar.some((h) => ayniHata(h, kaset.hata))) break;
+      once = null;
+    }
+    if (!once) return { durum: "birakildi", not: "Hatayı yeniden kuramadım, bu yüzden koda dokunmadım.", denemeler };
+    const hata = once.hatalar.find((h) => ayniHata(h, kaset.hata));
+    const iz = izi(hata.yigin);
+    if (!iz.length) return { durum: "birakildi", not: "Hatanın kodun neresinde çıktığını bulamadım.", denemeler };
+    if (iz.every((x) => korunanYer(dosyalar, x))) return { durum: "birakildi", not: "Hata pod, anahtar ya da giriş kodunda. Orayı kendim değiştiremem.", denemeler };
+    const saglam = await ekranlariCek(klasor);
+    for (let i = 0; i < DENEME_HAKKI; i++) {
+      const { metin, hata: susan, model } = await sor(hataIstemi({ hata, kaset, dosyalar, once: denemeler }));
+      if (!metin) return { durum: "ertele", not: susan, denemeler };
+      const neden = await (async () => {
+        const g = kapidanGecir(dosyalar, yamaOku(metin));
+        if (g.hata) return g.hata;
+        return kopyada({ ...dosyalar, ...g.yeni }, async (yamali) => {
+          const kaldi = await hataKaldiMi(yamali, kaset, [...new Set([tohum, 1, 2, 3])], once);
+          if (kaldi) return kaldi;
+          const simdi = await ekranlariCek(yamali);
+          const bozulan = EKRANLAR.find((e) => !saglam[e].hata && JSON.stringify(simdi[e]) !== JSON.stringify(saglam[e])); // zaten bozuk açılan ekran değişmeli
+          if (bozulan) return `Yama sağlam veriyle açılan ${bozulan} ekranını değiştirdi`;
+          return (await testler(g.yeni)) || { yeni: g.yeni };
+        });
+      })();
+      if (neden.yeni) return { durum: "onarildi", not: aciklama(metin), yeni: neden.yeni, model, denemeler };
+      denemeler.push({ yama: metin, neden, model });
+    }
+    return { durum: "birakildi", not: "Üç denemede de bütün denemelerden geçen bir çözüm bulamadım.", denemeler };
+  });
+}
+
+/** Yapay zekânın tek cümlelik açıklaması. */
+export const aciklama = (metin) => (String(metin).match(/NEDEN:\s*(.+)/)?.[1] || "").replace(/[*`_<>]/g, "").trim().slice(0, 200);
+
+/** Yamalı botla bütün testler, deponun kafesteki kopyasında. Geçerse "", geçmezse neden; depoya dokunmaz. */
+export const testEt = (depo, yeni) =>
+  geciciKlasor(async (kopya) => {
+    cpSync(depo, kopya, { recursive: true, filter: (yol) => !/[\\/](?:\.git|node_modules)$/.test(yol) });
+    for (const [ad, kod] of Object.entries(yeni)) writeFileSync(join(kopya, "video/telegram", ad), kod);
+    const liste = readdirSync(join(kopya, "tests")).filter((f) => f.endsWith(".test.mjs") && !f.startsWith("onarici")).map((f) => join("tests", f)); // onarıcının kendi denemesi: yama ona dokunamaz
+    const s = await kafeste(["--test", ...liste], { cwd: kopya, saniye: 300, yerelAg: true });
+    if (s.kod === 0) return "";
+    const kalan = [...s.cikti.matchAll(/^\s*(?:not ok \d+ - |✖ )(.+)/gm)].map((m) => m[1].replace(/\s*\(.*ms\)$/, "")).filter((t) => !t.endsWith(".mjs"));
+    return `Testlerden geçmedi: ${[...new Set(kalan)].slice(0, 3).join("; ") || "test çalışmadı"}`;
+  });

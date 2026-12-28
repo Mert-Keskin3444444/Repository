@@ -1,15 +1,12 @@
 // Botu yayınlar, canlıda dener, bozuksa önceki sürüme döner. deploy-worker.yml çalıştırır: node tools/onarim/yayinla.mjs
 // Günlüğü herkese açıktır: anahtar, hesap ve sohbet metni yazılmaz.
 import { spawnSync } from "node:child_process";
-import { createHash, createHmac } from "node:crypto";
 import { fileURLToPath } from "node:url";
+import { ANAHTAR_OZETI, uc, WRANGLER } from "./ortak.mjs";
 
 const KLASOR = fileURLToPath(new URL("../../video/telegram/", import.meta.url));
-const ADRES = process.env.BOT_ADRESI || "https://mert-engine-telegram.itiraf814-ed1.workers.dev";
-const WRANGLER = (process.env.WRANGLER || "npx -y wrangler@4.176.0").split(" ");
 const ARA_MS = Number(process.env.ARA_MS || 4000);
 const SURUM = process.env.GITHUB_SHA || "";
-const ANAHTAR = createHmac("sha256", process.env.CLOUDFLARE_API_TOKEN || "").update("mert-engine-onarim-v1").digest("hex");
 const bekle = () => new Promise((r) => setTimeout(r, ARA_MS));
 const yaz = (cikti) => console.log(cikti.replace(/[^\s"(]+@[^\s")]+/g, "***")); // wrangler yayını yapanın e-postasını da basıyor
 
@@ -21,7 +18,7 @@ function wrangler(...ek) {
 /** Kesin yanıt verilemiyorsa null: ağ kesintisi ve dolan günlük hak yeni sürümün suçu değildir. */
 async function sor(yol) {
   try {
-    const r = await fetch(ADRES + yol, { headers: { "x-onarim": ANAHTAR }, signal: AbortSignal.timeout(25000) });
+    const r = await uc(yol);
     if (r.status >= 500) return { hata: `HTTP ${r.status}` };
     return r.ok ? await r.json().catch(() => null) : null;
   } catch {
@@ -58,7 +55,7 @@ const eskiListe = (await sor("/onarim/deneme"))?.ekranlar;
 const zatenKirik = eskiListe ? await kirikEkranlar(eskiListe) : {};
 if (Object.keys(zatenKirik).length) console.log("Yayından önce de kırık olan ekranlar:", zatenKirik);
 
-const yayin = wrangler("deploy", "--var", `SURUM:${SURUM}`, "--var", `ONARIM_OZET:${createHash("sha256").update(ANAHTAR).digest("hex")}`);
+const yayin = wrangler("deploy", "--var", `SURUM:${SURUM}`, "--var", `ONARIM_OZET:${ANAHTAR_OZETI}`);
 yaz(yayin.cikti);
 if (!yayin.ok) {
   console.log("::error::Cloudflare yeni sürümü kabul etmedi. Bot eski sürümle çalışıyor.");
