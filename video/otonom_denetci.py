@@ -161,7 +161,7 @@ _RENKLI = re.compile(rf"(?:dark|light|bright|pale|deep|striped|checkered|plaid|t
 KIL, GIYSILI = "Does the {} have {}?", "Is the {} wearing {}?"
 KAYMA = ("Are the feet of the {} visible in this image?", "Is this image split into two or more separate pictures side by side?")
 ESIK = {"eylem": 0.45, "kisi": 0.60, "kol": 0.25, "goz": 0.50, "el": 0.5, "ayak": 0.5, "kayma": 0.50, "tur": 0.50, "tek": 0.60, "ikiz": 0.35, "sizma": 0.50, "nesne": 0.55, "cift": 0.20, "bos": 0.50, "ters": 0.50, "iki": 0.35,
-        "gorunum": 0.40, "yas": 0.60, "orta": 0.25, "bas": 0.80, "cins": 0.50}
+        "gorunum": 0.40, "yas": 0.60, "orta": 0.25, "bas": 0.80, "cins": 0.50, "cocuk": 0.50}
 # Boşta duran ayakkabı ayak sayılır: "steps over a pair of old shoes", "muddy boots by the door". Giyilen ayakkabıda sayım yapılır.
 _AYAKKABI = r"(?:shoe|boot|sandal|slipper|sneaker|skate)s?"
 _BOS_AYAKKABI = re.compile(
@@ -609,6 +609,15 @@ def _cins_sorusu(tarif: str) -> list[tuple[str, str | int, bool]]:
     return [("cins", CINS.format("woman" if c in ("man", "boy") else "man"), False)] if _insan(tarif) == 1 and (c := _cinsi(tarif)) else []
 
 
+# On bir yaşındaki gazeteci çocuk ana görselde yetişkin çizildi, soran yoktu. "Is this person an adult?" yetişkin çizilen beş çocuğa 0,77-0,95, yaşında
+# görünen on yedi kareye en çok 0,29 verdi (28 Aralık). Caddede arkadan geçenler cevabı değiştirmedi: ana görselde kalabalıkta da sorulur.
+YETISKIN = "Is this person an adult?"
+
+
+def _cocuk_sorusu(tarif: str) -> list[tuple[str, str | int, bool]]:
+    return [("cocuk", YETISKIN, False)] if _insan(tarif) == 1 and k.cocuk_mu(tarif) else []
+
+
 # Portre bütün yana dönük sahnelere referanstır: sihirbazın başındaki tüyler yakın plana da geçti (28 Aralık). Tüylü üç portre 0,93'ten, kafasının arkasından
 # kara bir uç çıkan 0,41 evet aldı, temiz yedi portre en çok 0,01.
 PORTRE_BASI = "Does this person have feathers, fur or horns on the head?"
@@ -631,6 +640,7 @@ def ana_sorulari(bas: str) -> list[tuple[str, str | int, bool]]:
     kahraman = (k._cumleler(bas) or [""])[0]
     s = _saticisiz(bas, "", _kisi_sorulari(n, ayak=_ayak_sayilir(bas, ""))) if (n := _insan(bas)) and not _baskasi(bas, "") else []
     s += _cins_sorusu(kahraman) if s else []            # kalabalığın içinde "this person" kahraman olmayabilir
+    s += _cocuk_sorusu(kahraman)
     if _tek_gozlu(bas):
         s.append(("goz", TEK_GOZ.format(k._ad(bas)), True))
     if tur := _tur(bas):
@@ -764,7 +774,7 @@ def sahne_sorulari(bas: str, ozel: str, ikinci: str = "", nesne: str = "") -> li
     belli = sayi and (not ikinci or ek or k.gercek_beden(ikinci))       # ikinci karakterin insan mı hayvan mı olduğu bilinmiyorsa sorulmaz
     if belli and sayi + ek in KAC_KISI and not _baskasi(bas, ozel, ikinci):
         s += _saticisiz(bas, ozel, _kisi_sorulari(sayi + ek, bool(ikinci and not ek), not yakin and _ayak_sayilir(bas, ozel)))
-        s += [] if ikinci else _cins_sorusu((k._cumleler(bas) or [""])[0])
+        s += [] if ikinci else _cins_sorusu((k._cumleler(bas) or [""])[0]) + _cocuk_sorusu((k._cumleler(bas) or [""])[0])
     if _tek_gozlu(bas) and not uzakta and k._kadraj_no(ozel, bas) not in (0, len(k.KADRAJLAR) - 1):       # arkadan ve çok uzaktan göz görünmez
         s.append(("goz", IKI_GOZ.format(k._ad(bas)), False))
     if ikinci and (adi := k.kucaktaki(bas, ozel, ikinci)):
@@ -962,7 +972,7 @@ def onarim_metni(bas: str, soru: tuple[str, str | int, bool], ikinci: str = "") 
         return (f"The {kim} in {_ART.sub('the ', biz)} has bare hands with natural skin. Change only {o} hands: take the {esya} off {'her' if o == 'her' else 'him'}. "
                 f"The {_cinsi(ikinci)} in {_ART.sub('the ', onun)} keeps {onun_} {esya}. Keep everything else exactly the same: the same faces, the same clothes, "
                 "the same poses, the same objects, the same background and the same light.")
-    elif tur in ("tur", "tek", "ikiz", "nesne", "cift", "yas", "orta", "cins", "iki", "ters", "bas"):
+    elif tur in ("tur", "tek", "ikiz", "nesne", "cift", "yas", "orta", "cins", "cocuk", "iki", "ters", "bas"):
         # Düzeltilen kedi kanatsız, iki ayaklı bir kertenkele oldu; iki tüyden birini sildiren cümleler üç denemede ikisini de sildi; "remove the
         # other eagle" kahramanı silip kadrajın köşesindeki kanadı bıraktı, ikinci ejderhayla birlikte kahramanın tüyü de gitti
         return ""

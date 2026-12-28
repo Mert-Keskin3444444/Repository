@@ -152,6 +152,18 @@ def test_gorunen_esya_baska_soz_yuzunden_sorulmadan_gecmez(olay, nesne, sorulur)
     assert ("nesne" in {t for t, *_ in d.sahne_sorulari(bas, f"{olay} Full-body shot, 35mm lens.", "", nesne)}) is sorulur
 
 
+@pytest.mark.parametrize("kahraman, var", [
+    ("A newspaper boy of eleven, thin and quick, wearing a grey flat cap", True), ("A girl of seven with two short black braids", True), ("The shepherd boy, a ten-year-old boy with short brown hair", True),
+    ("A teenage boy with a pale face", False), ("A man in his forties with a boy of ten", False), ("A cowboy of thirty", False), ("A boy of sixteen in a coat", False), ("Two boys of ten", False)])
+def test_cocuk_yetiskin_cizilmis_mi_sorulur(kahraman, var):
+    """On bir yaşındaki gazeteci çocuk ana görselde yirmi beşinde bir adamdı, bütün filme öyle geçerdi."""
+    soru = ("cocuk", d.YETISKIN, False)
+    assert (soru in d.ana_sorulari(f"{kahraman}. A busy city street, a red tram.")) is var
+    assert (soru in d.sahne_sorulari(f"{kahraman}. {DUNYA}.", f"{'She' if 'girl' in kahraman else 'He'} runs. Full-body shot, 35mm lens.")) is var
+    assert soru not in d.sahne_sorulari(f"{kahraman}. {DUNYA}.", "He runs beside his father. Full-body shot, 35mm lens.", "the father, a man in his forties with a beard.")
+    assert d.onarim_metni(f"{kahraman}. {DUNYA}.", soru) == "" and 0.29 < 1 - d.ESIK["cocuk"] < 0.77
+
+
 def test_tek_goz_sahnelerde_iki_goz_diye_sorulur():
     """Ana görselde tek olan göz sahnede ikilenince soran yoktu; yandan görünen doğru kareye "exactly one eye" 0,36 verdi."""
     bas = f"A small tin robot with one round blue glass eye and a red scarf. {DUNYA}."
