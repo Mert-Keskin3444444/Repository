@@ -1791,6 +1791,7 @@ def sahne_promptu(bas: str, ozel: str, son: str, kimlik: str = KIMLIK, ikinci: s
                       ozel, flags=re.I)
     from otonom_denetci import _insan
 
+    giyinik = bas, ozel, ikinci         # el değiştiren şapka tariften düşünce "each only in his own clothes" yazılıyordu
     if no != AYRINTI:
         bas, ozel, ikinci = cikani_yaz(bas, ozel, ikinci)
     yakin, insan = "outside the frame" in olcek, bool(_insan(bas))
@@ -1842,7 +1843,7 @@ def sahne_promptu(bas: str, ozel: str, son: str, kimlik: str = KIMLIK, ikinci: s
     melez = "" if (yakin and not ikinci) or gizli or no == AYRINTI else melez_beden(bas, ikinci)
     # Yüzün yakın planında ölçeği referans görsel gösterir; başka bir yerin içinde (kibrit kutusundaki fırın) eşyalar onun boyundadır
     minik = "" if no in (AYRINTI, YAKIN_YUZ) or kimlik in (YER_KIMLIK, KISA_YER_KIMLIK) else minik_olcek(bas, son)
-    ikili = iki_kisilik(bas, ozel, ikinci, yakin) if no not in (0, AYRINTI, YAKIN_YUZ) and not (kalabalik or gizli or minik or melez) else ""
+    ikili = iki_kisilik(*giyinik, yakin) if no not in (0, AYRINTI, YAKIN_YUZ) and not (kalabalik or gizli or minik or melez) else ""
     sahne, one, durgun = _cumleler(ozel), " ".join(x for x in (ikili, minik, melez) if x), duruyor(bas, ozel)
     if kalabalik:
         one += " " * bool(one) + (BUYUK_BASI if BUYUK_KALABALIK.search(kalabalik) else KALABALIK_BASI).format(kimler) + (

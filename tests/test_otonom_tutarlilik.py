@@ -2035,6 +2035,8 @@ def test_sapkasini_atanin_basi_acik_cizilir():
     assert "wearing a straw hat" in yurur and "is bare" not in yurur
     ikili = k.sahne_promptu(bas, "The boy waves his cap. Full-body shot, 35mm lens.", "Film look.", ikinci="the boy, a boy of seven with a red cap and a grey sweater.")
     assert "The head of the boy is bare." in ikili and "red cap" not in ikili and "a straw hat" in ikili
+    veren = k.sahne_promptu(bas, "He puts his straw hat on the boy's head. Full-body shot, 35mm lens.", "Film look.", ikinci="the boy, a boy of seven with a grey sweater and brown trousers.")
+    assert "The head of the farmer is bare." in veren and "own clothes" not in veren
 
 
 def test_tabela_resmi_cizilen_metinde(tmp_path, monkeypatch):
