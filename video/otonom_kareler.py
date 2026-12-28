@@ -631,7 +631,7 @@ def cikardigi(tarif: str, oteki: str, ozel: str) -> list[str]:
 def giysisiz(tarif: str, ad: str) -> str:
     """Tarifin giysi sıralamasından bir parçası çıkmış hâli: "wearing a straw hat, a blue shirt and boots" -> "wearing a blue shirt and boots"."""
     parca = rf"{_KOYAR}{ad}\b(?:\s+(?:buttoned|pulled|tied|with)\b[^,.;]*?(?=,|\.|;|\s+and\s))?"
-    for eski, yeni in ((rf"\b(wearing|wears|dressed in|in|with)\s+{parca}(?:,\s*(?:and\s+)?|\s+and\s+)", r"\1 "), (rf",?\s+(?:and\s+)?(?:wearing|dressed in|in)\s+{parca}(?=[,.;])", ""),
+    for eski, yeni in ((rf"\b(wearing|wears|dressed in|in|with)\s+{parca}(?:,\s*(?:and\s+)?|\s+(?:and|over(?!\s+(?:his|her|one)\b))\s+)", r"\1 "), (rf",?\s+(?:and\s+)?(?:wearing|dressed in|in)\s+{parca}(?=[,.;])", ""),
                        (rf",\s*(?:and\s+)?{parca}(?=[,.;]|\s+and\s)|\s+and\s+{parca}", "")):
         if (yeni_tarif := re.sub(eski, yeni, tarif, count=1, flags=re.I)) != tarif:
             return yeni_tarif
