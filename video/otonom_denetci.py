@@ -241,7 +241,7 @@ _KISI_ADI = (rf"{_KISI_DEGIL}(?:(?:{_INSANLAR})s?|{_MESLEK}|strangers?|figures?|
 # "A grey messenger bag", "a cowboy hat": sözcük kişiyi değil eşyayı anlatır. Kurye bu yüzden insan sayılmıyor, elleri hiç sorulmuyordu.
 _ESYASI = (r"(?!\s+(?:style\s+)?(?:bags?|satchels?|backpacks?|hats?|caps?|berets?|helmets?|boots?|shoes?|sandals?|gloves?|gauntlets?|coats?|jackets?|sweaters?|jumpers?|shirts?|"
            r"blouses?|trousers|pants|shorts|tights|uniforms?|suits?|dress(?:es)?|gowns?|costumes?|aprons?|vests?|robes?|cloaks?|capes?|scar(?:f|ves)|badges?|watch(?:es)?|belts?|bun|"
-           r"braids?|haircut|beard|mou?stache|tattoos?|masks?|goggles|glasses|sunglasses|rings?|necklaces?|medals?|whistles?|lanterns?|lamps?|sticks?|canes?|swords?|knife|knives|"
+           r"braids?|haircut|beard|mo?ustache|tattoos?|masks?|goggles|glasses|sunglasses|rings?|necklaces?|medals?|whistles?|lanterns?|lamps?|sticks?|canes?|swords?|knife|knives|"
            r"axes?|carts?|wagons?|dolls?|puppets?|figurines?|tags?|collars?|blankets?|tan|build|physique|posture|"
            r"clocks?|pianos?|strollers?|cribs?|saddles?|chairs?|beds?|desks?|stoves?|huts?|cabins?|easels?)\b|[\s-](?:made|sized?)\b)")
 # Mekândaki "a tall grandfather clock", "a captain's wheel", "a passenger train" kimseyi göstermez; duvarında ayaklı saat olan bütün sahnelerde kişi ve el

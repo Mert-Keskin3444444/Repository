@@ -1957,6 +1957,17 @@ def test_dogrulan_kucuk_hayvan_dort_ayak_ustunde(bas, durus, tmp_path, monkeypat
     assert ("its back level and all four paws on the ground" in ana) == ("walking" in durus) and "all four paws" not in " ".join(x[0] for x in cizimler if "Wide master shot" not in x[0])
 
 
+@pytest.mark.parametrize("metin, yeni", [
+    ("An old farmer with a bushy white mustache, deep wrinkles and pale eyes. He walks.", "An old farmer with a bushy white mustache, a clean-shaven chin, deep wrinkles and pale eyes. He walks."),
+    ("A courier with a thin moustache and a scar. Rain.", "A courier with a thin moustache, a clean-shaven chin and a scar. Rain."),
+    ("A girl. A yard. Second character: the caretaker, a tall man with a grey moustache, a brown jacket. She waves.",
+     "A girl. A yard. Second character: the caretaker, a tall man with a grey moustache, a clean-shaven chin, a brown jacket. She waves."),
+    ("A man with a grey moustache and a short beard. He walks.", ""), ("A man with a moustache, stubble and blue eyes. He walks.", ""),
+    ("A tall man. A yard. Drops run down his moustache, his chest rises.", ""), ("A walrus with a long moustache-like fringe. It dives.", "")])
+def test_yalniz_biyikliya_sakal_cizilmez(metin, yeni):
+    assert k.yalniz_biyik(metin) == (yeni or metin) and k.yalniz_biyik(k.yalniz_biyik(metin)) == (yeni or metin)
+
+
 _KISI = "A tall man in a grey coat. "
 
 

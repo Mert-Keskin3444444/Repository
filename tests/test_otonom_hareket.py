@@ -263,3 +263,7 @@ def test_ic_mekandaki_yagmur_klipte_de_pencerenin_disinda():
     for kare in (True, False):
         m = oh.hareket_metni([a, b], kare)
         assert set(m) == {a, b} and all("rainy" not in x and "in the evening" in x for x in m.values())
+
+
+def test_biyigin_iki_yazimi_da_yuzdur():
+    assert all(oh._YUZUN.search(f"a thin {x}") for x in ("mustache", "moustache"))
