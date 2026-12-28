@@ -299,6 +299,26 @@ test("eklenen özellik, üstüne başkası eklense de geri alınır; hatası ona
   assert.ok(!liste.includes("birinci_oz") && liste.includes("ikinci_oz"));
 });
 
+test("botun kendi fikri: yeni özellik ekler, Mert'in beğendiğine benzetir, geri aldığını tekrarlamaz", async () => {
+  kv.delete("hata_defteri");
+  const FIKIR = "Fikir ajandası: yazdığın saatte haber verir";
+  yz = [`FIKIR: ${FIKIR}`, "YENI", `NEDEN: x\nKOD:\n\`\`\`js\n${ORNEK.replaceAll("/hatirlatici", "/fikir_ajandasi")}\`\`\`\n${ORNEK_DENEMESI.replaceAll("/hatirlatici", "/fikir_ajandasi")}`, "EVET"];
+  const s = await onarici("onar.mjs", { FIKIR_TURU: "yeni" });
+  const k = deftere().at(-1);
+  assert.deepEqual([k.durum, k.kendi, k.ekran], ["onarildi", true, "/fikir_ajandasi"], s.cikti + sorulan.at(-1));
+  assert.match(s.soylenen, /Kendimi geliştirdim/);
+  assert.match(await dokun(`/onarim begen ${k.imza}`), /Not ettim: Fikir ajandası/);
+  assert.deepEqual(JSON.parse(kv.get("onarim_zevk")), { begenilen: [k.yer], istenmeyen: [] });
+  defterYaz(deftere().filter((x) => x !== k).map((x) => (x.imza === k.imza ? { ...x, imza: "f0" } : x))); // ertesi gün
+  yz = ["fikrim yok"];
+  await onarici("onar.mjs", { FIKIR_TURU: "eski" });
+  assert.match(sorulan[0], /THE OWNER LIKED THESE[^\n]*\nFikir ajandası/);
+  await dokun("/onarim geri f0");
+  assert.deepEqual(JSON.parse(kv.get("onarim_zevk")), { begenilen: [], istenmeyen: [k.yer] });
+  assert.equal((await onarici()).cikti.includes("undefined"), false);
+  assert.equal(deftere().at(-1).durum, "geri_alindi");
+});
+
 test("kendi değişikliği hata çıkardıysa üstüne yama yazılmaz, değişiklik geri alınır", async () => {
   const commit = kaynakKoy(boz(saglam[DOSYA]));
   defterYaz([{ imza: "eski", ad: "istek", yer: "eski iş", durum: "onarildi", degisti: Date.now() - 60000, commit }]);
