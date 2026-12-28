@@ -128,6 +128,19 @@ _KELIME = {ad: re.compile(rf"\b(?:{k})\b", re.I) for ad, k in _KELIME.items()}
 # Denizin ardında batan güneşe kıyıdan bakılır
 _BATAN = re.compile(r"\b(?:sun|moon|sunset|(?:day|sun)?light|glow) (?:(?:\w+ly|is|has|begins to|starts to) )*(?:s[iau]nk\w*|set\w*|dip\w*|slip\w*|drop\w*|disappear\w*|vanish\w*|fad\w*|melt\w*|fall\w*|go\w*|div\w*)\b[^.;]{0,40}?\bthe (?:waves|sea|ocean)\b", re.I)
 _ESINTI = re.compile(rf"\b(?:{_ESINTI})\b", re.I)
+# Giden arabanın içi: kayıt, içeriden duyulan motor ve yol sesidir. İki kanıt ister, içerisi ve gidiş; duran, bozuk ya da oyuncak arabada çalmaz
+_ARABA = r"(?:car|taxi|cab|van|truck|lorry|jeep|pickup|minivan|limousine|hatchback|sedan|minibus)"
+_KOLTUK = r"(?:(?:back|rear) ?seat|(?:front|passenger|driver'?s) seat)"
+_ARACTA = re.compile(rf"\b(?:(?:inside|(?:interior|inside|cabin|cab|dashboard|{_KOLTUK}) of) (?:a|an|the|his|her|their) (?:[\w-]+ ){{0,3}}{_ARABA}|(?:in|on|from) the {_KOLTUK}|behind the (?:steering )?wheel(?! of (?:a|an|the) (?:[\w-]+ )?(?:boat|ship|yacht))"
+                     rf"|(?:hands?|fingers?) (?:[\w-]+ ){{0,3}}(?:on|around) (?:the|a) steering wheel|{_ARABA}(?:'s)? (?:interior|cabin|dashboard))\b", re.I)
+_GIDEN = re.compile(rf"\b(?:driv(?:es?|ing)(?! (?:rain|snow|wind))|(?:speed(?:s|ing)?|rac(?:es?|ing)|cruis(?:es?|ing)|roll(?:s|ing)?|mov(?:es?|ing)|hurtl(?:es?|ing)|swerv(?:es?|ing)|bounc(?:es?|ing)|glid(?:es?|ing))"
+                    r" (?:\w+ly )?(?:down|along|through|across|over|past|toward\w*|forward|on)"
+                    rf"|(?:moving|speeding|racing) {_ARABA}|{_ARABA} (?:\w+ly )?(?:speeds up|accelerates|(?:picks up|gathers|gains) speed)"
+                    r"|(?:street ?lights?|city lights?|trees|buildings|fields|road|lamps?|headlights) (?:\w+ly )?(?:slid(?:es?|ing)|rush(?:es|ing)?|pass(?:es|ing)?|streak(?:s|ing)?|blur(?:s|ring)?|flash(?:es|ing)?|stream(?:s|ing)?|sweep(?:s|ing)?|flow(?:s|ing)?)"
+                    r" (?:\w+ly )?(?:by|past|outside|across|along)"
+                    r"|(?:presses|slams|steps|stamps) (?:[\w-]+ ){0,4}(?:gas|accelerator)(?: pedal)?|steers|(?:open|empty|winding) (?:road|highway) (?:ahead|stretches|unrolls))", re.I)
+_YOLSUZ = re.compile(r"\b(?:park(?:s|ed|ing)|abandoned|wreck\w*|rust\w*|broken|stopped|stops|stationary|crashed|toy|miniature|model|museum|scrap ?yard|garage|showroom|dealership|car ?wash|(?:repair|body) ?shop|traffic jam|stuck|flying|(?:sail|motor|speed|fishing |row)?boat|ship|yacht|vessel|harbou?r|helm|coaster|carriage|wagon|sleigh|cockpit|aircraft|airplane|kart|arcade|simulator|(?:cable|elevator|dining|sleeping|subway|metro|tram|train|rail\w*|street|bumper) ?car"
+                          r"|pull(?:s|ed)? (?:over|up)|brak(?:es?|ing)|(?:step|climb|get|jump)s? (?:\w+ )?out|engine (?:is |goes |falls )?(?:off|dead|silent|dies))\b", re.I)
 # Tarla, bahçe, park ve kır: gündüz kuş, gece cırcır böceği. "football field", "field of view" ya da "battlefield" tarla değildir
 _TARLA = re.compile(r"\b(?:"
     r"(?:(?:wheat|corn|barley|rye|rice|hay|grass|flower|wildflower|lavender|sunflower|poppy|tulip|cotton|farm|crop) ?|(?:open|golden|grassy|plowed|harvested) )fields?(?! of\b)"
@@ -204,7 +217,7 @@ _ICERIDE_NET = {"magara", "sualti", "saat", "tren", "gar", "lokanta", "kalabalik
 _YOLCULU = {"saat", "tren", "gar", "lokanta", "kalabalik", "ates"}
 _DISARISI = re.compile(r"[^,.;]*\b(?:outside|(?:beyond|through|past|out) the [^,.;]*window\w*|far below|in the distance)\b[^,.;]*", re.I)
 _INSAN = {"lokanta", "kalabalik"}
-_SES_DB = {"lokanta": -4.0, "kalabalik": -4.0, "saat": -3.0, "gar": -3.0}       # konuşma uğultusu ve çark vuruşu, anlatıcıyı aynı düzeydeki yağmurdan çok örter
+_SES_DB = {"lokanta": -4.0, "kalabalik": -4.0, "saat": -3.0, "gar": -3.0, "araba": -2.0}       # konuşma uğultusu ve çark vuruşu, anlatıcıyı aynı düzeydeki yağmurdan çok örter
 
 
 def sahne_sesleri(yer: str, eylem: str = "") -> list[tuple[str, bool, float]]:
@@ -253,6 +266,8 @@ def sahne_sesleri(yer: str, eylem: str = "") -> list[tuple[str, bool, float]]:
         var -= {"dalga"}
     if icerde and not _ESINTI.search(metin):        # odadan görünen uçurum esmez
         var -= {"ruzgar"}
+    if _ARACTA.search(icinde) and _GIDEN.search(metin) and not _YOLSUZ.search(metin):       # yağmur ve fırtına camın ardından duyulur
+        return [("araba", False, _SES_DB["araba"])] + [(a, True, IKINCI_DB + IC_DB) for a in _HAVA if a in var][:1]
     sec = [next((a for a in _HAVA if a in var), None), next((a for a in _MEKAN if a in var), None)]
     if sec == [None, "kalabalik"] and "gar" in var:         # kalabalık garda yolcuların ardından tren geçer
         sec = ["kalabalik", "gar"]
@@ -311,6 +326,11 @@ def plan(parca_promptlari: list[str]) -> list[list[tuple[str, bool, float]]]:
         ayri = y and y not in islak and re.match(r"\s*Elsewhere\b", y)
         if not yagan[i] and any(yagan[:i]) and any(yagan[i + 1:]) and not ayri and not (_ACIK.search(f"{y or dunya} {o}") or _DINDI.search(o)):
             bul[s] = [x for x in sahne_sesleri(y or dunya, o + hava) if x[0] in kayitli]
+    # Giden araba bir sonraki sahnede de gider: yol sözü geçmese de kahraman hâlâ içindeyse ve araba durmadıysa sürer
+    for once, s, y, o in zip(sahneler, sahneler[1:], yerler[1:], ozel[1:]):
+        if any(x[0] == "araba" for x in bul[once]) and not any(x[0] == "araba" for x in bul[s]):
+            suren = [x for x in sahne_sesleri(y or dunya, f"{o} The car drives on.") if x[0] in kayitli]
+            bul[s] = suren if any(x[0] == "araba" for x in suren) else bul[s]
     return [bul[p] for p in parca_promptlari]
 
 
