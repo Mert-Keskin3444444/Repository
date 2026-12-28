@@ -209,7 +209,7 @@ test("sonunu yazmadığı hikâyede yazar son kurar ama onun anlattığını hay
   const b = kur({ yanit: { emir: () => ({ ...EMIR, son: "" }) } });
   await b.yaz(`/uret ${YAZI}`);
   const { metin } = b.tur("hikaye")[0];
-  assert.ok(metin.includes('"final_adaylari"') && metin.includes(EMIR_ACIK_SON) && !metin.includes("Sonu kanal sahibi yazdı"));
+  assert.ok(metin.includes('"Çünkü" ile başlayan') && metin.includes(EMIR_ACIK_SON) && !metin.includes("Sonu kanal sahibi yazdı") && !/"Aslında" ile başlayan|"final_adaylari":\[/.test(metin));
 });
 
 test("uzun yazı ile özet birlikte sığmazsa özet düşer, yazı kalır", () => {
