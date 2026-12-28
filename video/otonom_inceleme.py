@@ -1,0 +1,84 @@
+"""Mert Engine — biten videodan küçük kareler çıkarıp bota yollar (pod tarafı); bot kusurları not eder, sonraki senaryoyu ona göre yazar (inceleme.js).
+
+Arka planda, videonun kendisi yüklendikten sonra çalışır: birkaç saniye sürer, üretimi beklemez ve podun boşta kapanma süresini uzatmaz.
+Hiçbir hata dışarı sızmaz, video dosyasına dokunulmaz.
+"""
+from __future__ import annotations
+
+import base64
+import json
+import os
+import re
+import subprocess
+import tempfile
+import threading
+import urllib.request
+
+EN_COK_SAHNE = 6
+ANLAR = (.15, .5, .85)              # sahnenin başı, ortası, sonu
+HUCRE = {True: (360, 640), False: (512, 288)}
+NOT = re.compile(r"UYARI|DİKKAT|geçiremediği|yeniden çizildi")
+
+
+def _sure(video: str) -> float:
+    return float(subprocess.check_output(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", video], text=True, timeout=30))
+
+
+def secilen_sahneler(n: int) -> list[int]:
+    """Uzun videoda ilki ve sonu da içeren, eşit aralıklı en çok EN_COK_SAHNE sahne (0'dan sayılır)."""
+    return list(range(n)) if n <= EN_COK_SAHNE else [round(i * (n - 1) / (EN_COK_SAHNE - 1)) for i in range(EN_COK_SAHNE)]
+
+
+def tablolar(video: str, sure: float, n: int, dikey: bool, klasor: str) -> tuple[list[int], list[str]]:
+    """Her satırı bir sahnenin başı, ortası ve sonu olan resimler; resimde en çok iki sahne. Döner: sahneler ve resim yolları."""
+    sahneler, (w, h), yollar = secilen_sahneler(n), HUCRE[dikey], []
+    for k in range(0, len(sahneler), 2):
+        ikili = sahneler[k:k + 2]
+        girdi = [x for s in ikili for a in ANLAR for x in ("-ss", f"{(s + a) * sure / n:.3f}", "-i", video)]
+        parca = [f"[{j}:v]scale={w}:{h}:force_original_aspect_ratio=decrease,pad={w}:{h}:(ow-iw)/2:(oh-ih)/2,setsar=1[k{j}]" for j in range(3 * len(ikili))]
+        parca += ["".join(f"[k{3 * r + j}]" for j in range(3)) + f"hstack=3[s{r}]" for r in range(len(ikili))]
+        parca.append("[s0][s1]vstack[v]" if len(ikili) == 2 else "[s0]null[v]")
+        yol = os.path.join(klasor, f"{k}.jpg")
+        subprocess.run(["ffmpeg", "-y", "-v", "error", *girdi, "-filter_complex", ";".join(parca), "-map", "[v]", "-frames:v", "1", "-q:v", "4", yol],
+                       check=True, timeout=90)
+        yollar.append(yol)
+    return sahneler, yollar
+
+
+def hazirla(job: dict, metin: dict, video: str, dikey: bool, video_id: str, notlar: list[str]) -> dict:
+    sozler, sure = metin.get("seslendirme") or [], _sure(video)
+    sozler = [x.strip() for x in (sozler.split("|||") if isinstance(sozler, str) else sozler)]
+    n = len(str(metin.get("prompt") or "").split("|||"))
+    n = n if n > 1 else max(1, round(sure / 5))
+    with tempfile.TemporaryDirectory() as klasor:
+        sahneler, yollar = tablolar(video, sure, n, dikey, klasor)
+        resimler = []
+        for yol in yollar:
+            with open(yol, "rb") as f:
+                resimler.append(base64.b64encode(f.read()).decode())
+    return {"is": str(job["id"]), "videoId": video_id, "baslik": metin["baslik"], "toplam": n, "resimler": resimler,
+            "sahneler": [{"no": s + 1, "soz": sozler[s][:200] if s < len(sozler) else ""} for s in sahneler],
+            "notlar": [x[:300] for x in notlar if NOT.search(x)][:12], "dersler": job.get("dersler") or []}
+
+
+def _yolla(veri: dict) -> None:
+    """Bot kareleri okurken bekletir. Yanıt gelmezse yeniden yollanmaz: aynı video iki kez okunur."""
+    kok = os.environ.get("MERT_WORKER_URL", "https://mert-engine-telegram.itiraf814-ed1.workers.dev").rstrip("/")
+    istek = urllib.request.Request(f"{kok}/kuyruk_api/done", data=json.dumps({"inceleme": veri}).encode(), method="POST", headers={
+        "x-mert-key": os.environ["RUNPOD_API_KEY"].strip(), "User-Agent": "MertEngineInceleme/1.0", "Content-Type": "application/json"})
+    urllib.request.urlopen(istek, timeout=90).close()
+
+
+def gonder(job: dict, metin: dict, video: str, dikey: bool, video_id: str, notlar: list[str]) -> threading.Thread | None:
+    """Yalnız yüklemesi tekrarlanan video ilk üretiminde incelenmiştir; filmin bölümleri de öyle."""
+    if job.get("hazir_video") or job.get("bolumler"):
+        return None
+
+    def calis() -> None:
+        try:
+            _yolla(hazirla(job, metin, video, dikey, video_id, notlar))
+        except Exception as exc:
+            print(f"[inceleme] gönderilemedi: {type(exc).__name__}: {exc}", flush=True)
+    t = threading.Thread(target=calis, daemon=True, name="inceleme")
+    t.start()
+    return t

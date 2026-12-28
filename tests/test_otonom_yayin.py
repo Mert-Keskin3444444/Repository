@@ -168,6 +168,7 @@ def daemon(tmp_path, monkeypatch):
     monkeypatch.setattr(d, "fetch_queue", lambda: {})
     monkeypatch.setattr(d.paylasim_gonder, "SIRA", str(tmp_path / "q" / "paylasim"))
     monkeypatch.setattr(d.paylasim_gonder, "arkada_gonder", lambda: None)
+    monkeypatch.setattr(d.otonom_inceleme, "gonder", lambda *a: None)
     return monkeypatch
 
 
