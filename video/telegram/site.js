@@ -51,6 +51,7 @@ const ARAC = [
   "/sosyal", "/sosyal (yenile|videolar|sonuc)", `/sosyal hesap ${KIMLIK}`, `/sosyal (ac|plan) ${KIMLIK} [01]`, `/sosyal dil ${KIMLIK} (en|tr)`, `/sosyal gun ${KIMLIK} [0-6]`,
   `/sosyal saat ${KIMLIK} \\d{1,2}`,
   "/ceviri", "/ceviri son", `/ceviri ${VIDEO}`, "/ceviri oto (ac|kapat)", "/listeler", "/listeler (ac|kapat)",
+  "/rehber", "/basliklar", `/basliklar (yaz|geri) ${VIDEO}`, `/basliklar sec ${VIDEO} [a-z\\d]{6,12}\\.[0-2]`,
   "/karne", "/karne (30|uygula|geri)", "/karne (haber|ogren) (ac|kapat)", "/kazanc", "/kazanc yenile", "/inceleme", "/inceleme (ogren|haber|sifirla)",
   "/yorumlar", "/yorum", "/yorum haber (ac|kapat)", `/yorum (ac|baska|fikir|gec|yaz) ${YORUM}`, `/yorum gonder ${YORUM} [\\w-]{1,20}`, "/yorum hepsi [\\w-]{1,20}",
 ].map((k) => new RegExp(`^${k}$`));
@@ -309,7 +310,7 @@ function ekranYap({ text, parse_mode, reply_markup: r }) {
   return {
     baslik: duz(baslik),
     bilgi: duz(bilgi).replace(SIMGE, ""),
-    metin: html.slice(bas.length).replace(/bu mesaja yanıt olarak( gönder)?/gi, (_, g) => (g ? "aşağıdan gönder" : "aşağıya")),
+    metin: html.slice(bas.length).replace(/bu mesaja yanıt olarak( gönder)?/gi, (_, g) => (g ? "aşağıdan gönder" : "aşağıya")).replace(/Aynı mesaja şöyle yanıtla/g, "Şöyle yaz"),
     tuslar: (r?.inline_keyboard || []).map((s) => s.map(tusu).filter(Boolean)).filter((s) => s.length),
     ...(r?.force_reply ? { istem: duz(text), ornek: r.input_field_placeholder || "" } : {}),
   };
@@ -336,7 +337,10 @@ async function istemYaniti(o, istem, yazi) {
   // Kahramana yazılan hikâye senaryo olur: dakikalar sürer, yazara gider.
   if (istem.startsWith(KONU_ISTEMI)) return yazdir(o, { uc: "istem", istem, yazi, anahtar: `istem:${yazi}`, ad: "Kahramanının filmi" }, () => istemYaz(o, { istem, yazi }));
   const y = yakalayan(o);
-  return (await yanitla(y.o, istem, yazi)) ? ekranYaniti(y) : { ok: false, mesaj: "Bu yazı siteden gönderilemez, Telegram'da yaz." };
+  if (!(await yanitla(y.o, istem, yazi))) return { ok: false, mesaj: "Bu yazı siteden gönderilemez, Telegram'da yaz." };
+  const r = ekranYaniti(y), x = r.ekranlar?.at(-1);
+  if (x && !x.tuslar.length && !x.istem) x.istem = istem; // bot yazıyı anlamadı, yeniden istiyor: kutu açık kalsın
+  return r;
 }
 async function yanitla(o, istem, yazi) {
   const yeni = { ...o, messageId: null };

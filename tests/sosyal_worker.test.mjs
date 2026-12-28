@@ -896,6 +896,7 @@ test("pod İngilizce sürümü yalnız açık İngilizce hesap varken yapar; son
   await a.dokun("/sosyal hesap h1");
   assert.match(a.son().text, /son videoda 3 dk fazla çalıştı \(yaklaşık \$0\.03\)/);
   await a.podIste("/kuyruk_api/dil", { sonuc: { baslik: "Fener <1>", neden: "İngilizce anlatım görüntüye sığmadı (3.0 sn taştı)" } });
+  assert.match(a.son().text, /İNGİLİZCE SÜRÜM YAPILAMADI[\s\S]*Fener &lt;1&gt;[\s\S]*Türkçesi etkilenmedi\. Neden: İngilizce anlatım/);
   await a.dokun("/sosyal hesap h1");
   assert.match(a.son().text, /"Fener &lt;1&gt;" İngilizceye çevrilemedi: İngilizce anlatım görüntüye sığmadı/);
 });

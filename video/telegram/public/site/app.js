@@ -862,8 +862,10 @@ const ARACLAR = [
     ["/sosyal", "Sosyal medya", "TikTok, Instagram ve öteki YouTube hesaplarının saati, günü ve dili."],
     ["/ceviri", "Dünyaya aç", "Başlık, açıklama ve altyazı başka dillerde."],
     ["/listeler", "Oynatma listeleri", "Dizilerin ve tarzların kendi listesine dizilir."],
+    ["/basliklar", "Yeni başlık", "Az izlenen videoya üç yeni başlık, seçtiğin YouTube'a yazılır."],
   ]],
   ["Kanal", [
+    ["/rehber", "Rehber", "Neyin kurulu olduğu ve sırada ne olduğu."],
     ["/karne", "Karne", "Hangi süre, tarz ve saat tutuyor; sıradaki videolara ne uygulanıyor."],
     ["/kazanc", "Para kazanma yolu", "YouTube ortaklığına ne kaldı."],
     ["/yorumlar", "Yorumlar", "Yanıt bekleyen yorumlar, hazır yanıtlarıyla."],
@@ -876,6 +878,7 @@ const ONAYLI = [
   ["/uret_baslat", "Pod açılsın mı?", "Kuyruktaki videolar üretilir. Pod açık kaldığı sürece saatlik ücret yazar.", "Podu aç ve üret"],
   ["/yukle_tekrar", "Pod açılsın mı?", "Hazır video yeniden yüklenir, kuyrukta iş varsa ardından üretilir.", "Podu aç ve yükle"],
   ["/yayinla", "Herkese açılsın mı?", "Video YouTube'da herkese görünür olur ve hazırladığın ilk yorum atılır.", "Herkese aç"],
+  ["/yorum hepsi", "Bütün yanıtlar gönderilsin mi?", "Gördüğün yanıtların hepsi yorumların altına, senin adınla yazılır.", "Hepsini gönder"],
 ];
 const araclar = () => [h(".bolum-bas", null, h("h2", null, "Araçlar")), h(".araclar", null, ARACLAR.map(([grup, liste]) => h("section", null, h("h2.orta", null, grup),
   liste.map(([kmt, ad, ne]) => h("button.arac", { onclick: (e) => aracAc(e.currentTarget, ad, { komut: kmt }) }, h("strong", null, ad), h("span", null, ne))))))];

@@ -475,7 +475,7 @@ const DOLU = () => ({
 test("Araçlar: botun her ekranı ve o ekranlardaki her düğme siteden çalışır, pod açılmaz, sohbete mesaj düşmez", async () => {
   const b = kur({ kv: DOLU() });
   const o = await b.gir();
-  assert.ok(ARACLAR.length >= 14, String(ARACLAR));
+  assert.ok(ARACLAR.length >= 15, String(ARACLAR));
   const sira = ARACLAR.map((k) => [k, 0]), gorulen = new Set(ARACLAR), telegram = new Set();
   for (const [komut, derinlik] of sira) {
     const r = await b.istek("ekran", { komut }, o);
@@ -521,6 +521,10 @@ test("Araçlar'da yazı isteyen ekran yanıtı alır; yazının içindeki etiket
   assert.ok(b.json("fikirler").some((f) => f.metin.includes("<b>düşen</b>")) && r.ekranlar[0].metin.includes("&lt;b&gt;düşen&lt;/b&gt;"));
   await yaz("/otopilot yaz", "günde 3 video, saat 9 ve 21");
   assert.deepEqual([b.json("otopilot").kota, b.json("otopilot").saatler, Boolean(b.json("otopilot").acik)], [3, ["09:00", "21:00"], false]);
+  const anlamadi = (await yaz("/otopilot yaz", "x")).ekranlar[0]; // kutu açık kalır, yeniden yazılır
+  assert.ok(/Şöyle yaz/.test(anlamadi.metin) && anlamadi.istem, JSON.stringify(anlamadi));
+  await b.istek("ekran", { istem: anlamadi.istem, yazi: "günde 2 video" }, o);
+  assert.equal(b.json("otopilot").kota, 2);
   await yaz("/imza yaz", "Gece Feneri");
   assert.equal(b.store.get("wiz_imza"), "Gece Feneri");
   await yaz("/foto ad k1abcdef", "Karamel");
