@@ -695,20 +695,23 @@ test("çizilen görünümde her konu başka türden gelir; Mert tür seçerse be
 });
 
 test("çizilen görünümün senaryosu: hikâye çizgi dünyasına, görüntü o dünyanın malzemesine göre istenir; her sahne o görünümle biter", async () => {
-  const b = kur({ groq: (g) => (fikirIstegi(g) ? undefined : paket(3)) });
+  // Gerçek yüzeyi anlatan cümle ikinci sıradadır: ilk cümle eylemdir, o hiç atılmaz.
+  const tozlu = () => { const p = paket(3); p.sahneler.forEach((x) => { x.prompt = x.prompt.replace(/([.!?])\s/, "$1 The metal is covered in fine grit. "); }); return p; };
+  const b = kur({ groq: (g) => (fikirIstegi(g) ? undefined : tozlu()) });
   await b.dokun("/uret_tarz kece");
   b.kayit.groq.length = 0;
   await b.dokun(dugmeler(b.son())[1].callback_data);
   const [is] = b.kuyruk();
   assert.equal(is.tarz, "kece");
-  assert.ok(is.sahne_promptlari.every((p) => p.endsWith(`${TARZLAR.kece.gorsel}.`)));
+  assert.ok(is.sahne_promptlari.every((p) => p.endsWith(`${TARZLAR.kece.gorsel}.`) && !p.includes("fine grit")));
   const metinler = b.kayit.groq.map((g) => g.messages.map((m) => m.content).join("\n"));
   assert.ok(metinler.some((m) => /Bu görünüm çizilmiş bir dünyadır/.test(m)));
   assert.ok(metinler.some((m) => m.includes(`her şey "${TARZLAR.kece.malzeme}" ile yapılmıştır`)));
   // Gerçekçi tarzın isteği değişmez
-  const g = kur({ groq: (x) => (fikirIstegi(x) ? undefined : paket(3)) });
+  const g = kur({ groq: (x) => (fikirIstegi(x) ? undefined : tozlu()) });
   await g.dokun("/uret_tarz sinematik");
   await g.dokun(dugmeler(g.son())[1].callback_data);
+  assert.ok(g.kuyruk()[0].sahne_promptlari.some((p) => p.includes("fine grit")));
   assert.ok(g.kayit.groq.every((x) => !/çizilmiş bir dünyadır|gerçek çekim DEĞİLDİR/.test(x.messages.map((m) => m.content).join("\n"))));
 });
 

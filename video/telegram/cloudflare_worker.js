@@ -27,7 +27,7 @@ import {
 import { onizlemeKomutu, sahneYaniti } from "./onizleme.js";
 import { gorunumKomutu, kapakGeldi, kapakZamanlayici, imzaYaniti } from "./gorunum.js";
 import { cizgiTohumu, GERCEKLIK, hamleCekirdegi, HAMLELER, KALIPLAR, karistir, tarzTohumu, tohumKonu } from "./konu.js";
-import { CIZGI_DUNYASI, CIZGI_KONUSU, cizgiDunyasi, cizilenMi, gorunumAnahtarlari, gorunumKurali, tarzAdaylari, tarzAgirligi, TARZLAR, turler, TURLER, turuOlur } from "./tarz.js";
+import { CIZGI_DUNYASI, CIZGI_KONUSU, cizgiDunyasi, cizilenMi, dokuMaddesi, gorunumAnahtarlari, gorunumKurali, tarzAdaylari, tarzAgirligi, TARZLAR, turler, TURLER, turuOlur, yabanciDoku } from "./tarz.js";
 import { GERCEK_FINALI, GERCEK_KISI_YER, GERCEK_NOTU, GERCEK_SONU, GERCEK_SURE, gercekBasamak, gercekGorunum, gercekMetni, gercekOlay, gercekSorusu, olguyaUydur, siradakiOlaylar, uydurma } from "./gercek.js";
 import { takvimBildirimi, takvimKomutu } from "./takvim.js";
 import { karneKomutu, karneZamanlayici, tutanDersi } from "./karne.js";
@@ -1939,6 +1939,7 @@ function paketDogrula(ham0, sahneSayisi, secilenStil, konu = "") {
   const hayvan = hayvanMi(tarif);
   const karakter = stil.karakter || tarifKisalt(hayvan ? uzuvsuz(tarif) : tarif, KARAKTER_MAX, "", (Array.isArray(p?.sahneler) ? p.sahneler : []).map((x) => tekSatir(x?.prompt)).join(" "));
   const yapay = yapayMi(tarif);
+  const yabanci = yabanciDoku(stil);
   // Tüylü ya da metal kahramana insan derisi çizilmesin.
   const gorsel = insanMi(tarif) && !hayvan && !yapay ? stil.gorsel || "" : (stil.gorsel || "").replace(/visible skin (?:pores|and surface texture)/, "true-to-life surface texture");
   const nesne = tekSatir(p?.nesne?.ad ?? p?.nesne).toLowerCase().replace(/^(?:the|an?)\s+/, "").split(" ").at(-1);
@@ -1968,7 +1969,7 @@ function paketDogrula(ham0, sahneSayisi, secilenStil, konu = "") {
     .map((x) => ({ ...x, prompt: tekOlcek(cekimiNetle(hayvan ? uzaktanTutsun(belsiz(uzuvsuz(biyiksiz(soyunan && !p?.ikinci?.ad ? giysisiz(x.prompt, tarif) : x.prompt, tarif)))) : x.prompt)) }))
     .map((x) => ({ ...x, prompt: tekVakit(cumleAt(x.prompt, vakitsiz), vakit) }))
     .map((x) => {
-      const bozuk = (c) => GORUNMEZ.test(c) || YUZDE_DAMLA.test(c) || BOYAYAN.test(c) || (yapay && TER.test(c));
+      const bozuk = (c) => yabanci(c) || GORUNMEZ.test(c) || YUZDE_DAMLA.test(c) || BOYAYAN.test(c) || (yapay && TER.test(c));
       const temiz = kollariDolu(cumleAt(parcaAt(x.prompt, bozuk), bozuk)).replace(ISLAK_GOVDE, "$1");
       if (x.konusan) return { ...x, ara: "", prompt: konustur(temiz, x.konusan) };
       if (hayvan || !insanMi(tarif)) return { ...x, prompt: temiz };
@@ -2467,7 +2468,7 @@ function goruntuIstegi(konu, hikaye, stil, ayar) {
     "Kahraman, dunya'da hedefin yazıldığı yana gider: yandan görünen sahnede \"from right to left toward the [hedef]\" ya da hedef sağdaysa tersi; yön yalnız dönüşte değişir. Koşan kahramanın önünde karede yol kalır, yoksa yerinde sayar: kaçarken kameraya doğru koşar, kamera önünden geri çekilir (\"straight toward the camera\", 7. maddede \"moving back in front of [him] at running speed\"); hedefe koşarken hedef uzakta, önünde ya da yanında yazılır, arkasında kalmaz. Yüz yakınında aynı eylem yüz, omuz ve nefeste görünür (\"She strains against the rope, jaw set, shoulders shaking\"). Ayrı işleri aynı sahneye sıkıştırma; slow/slowly yazma. Süper kahraman fiilleri (bursts, leaps) en çok bir sahnede; stands/looks/waits YASAK. Öznesi hep kahramandır. İnsan kahraman yürürken bir şey taşıyorsa iki elinin yeri bu cümlede yazılır (\"both of his arms wrapped around the [ad]\") ve kol ya da omuz sallatan söz konmaz, yoksa üçüncü kol çizilir.\n" +
     "  2) SÜREÇ VE YÜZ: hareketin neye dönüştüğü, ağırlığın nereye bindiği, kumaşın, saçın veya tüyün nasıl geriden geldiği; eyleme uyan küçük tek ifade ve bakışın sahnede gittiği yer (\"jaw clenched, eyes narrowed against the rain, fixed on the lamp\"). Kameraya bakmaz, poz vermez.\n" +
     "  3) TEPKİ: temasın çevrede yarattığı fiziksel sonuç, yönü ve hızıyla. Nesneler gerçek ağırlığında davranır: dev, sabit veya menteşeli şey yerinden kopmaz, elde taşınmaz. İp, zincir veya kablo varsa iki ucu da yazılır (neye bağlı, kimin elinde), yoksa boşlukta çizilir. Sahne hareketin içinde biter.\n" +
-    "  4) DOKU (ikinci kişinin geçtiği sahnede yazılmaz): en yakın yüzeyin gözle ancak fark edilen tek gerçek ayrıntısı (gözenek, tüy telciği, pas, ahşabın lifi); yüzde ya da sakalda damla yazma, ip gibi donup kalır, \"soaked\" yeter.\n" +
+    `  4) DOKU (ikinci kişinin geçtiği sahnede yazılmaz): ${dokuMaddesi(stil)}.\n` +
     "  5) MEKÂN: önde, kadrajın kenarında tek bir şey, ortada kahraman, arkada sade ve daha koyu zemin.\n" +
     "  6) IŞIK (gökyüzü, bulut ve ışığın RENGİNİ yazma, o yalnız dunya alanında geçer): sahnede görünen tek kaynaktan, yandan ya da arkadan vurur, yüzün bir yanı gölgede kalır; ana nesne ışık veriyorsa kaynak odur, onu bu cümlede başka bir yerde anma (ikinci bir fener çizilir); aynı yerde yönü değişmez; havadaki toz, sis veya kıvılcımın akışı.\n" +
     "  7) KAMERA: sahnedeki TEK çekim ölçeği (başka cümlede ölçek anma), lens, göz hizası yükseklik (high-angle çekimde \"from above, looking down\"; bacaklar suyun, çamurun ya da karın altındaysa kadraj bel üstünde kalır) ve olayla akan TEK kamera hareketi (tracking shot, push-in, handheld shot; durağan kamera yok; pan, orbit ve \"to reveal\" yok: ilk karede görünmeyen yer uydurulur), netliğin nerede olduğu.\n" +
