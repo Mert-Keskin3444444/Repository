@@ -11,7 +11,7 @@ const ANAHTAR = "buf_1a2B3c4D5e6F7g8H9i0J";
 const VID = "abcdefghijk";
 const DK = 60000;
 const KANALLAR = () => [
-  { id: "kt", name: "mertvideo", displayName: "Mert <Video>", service: "tiktok", type: "business", serviceId: "1", isDisconnected: false, isLocked: false },
+  { id: "kt", name: "mertvideo", displayName: "Mert <Video>", externalLink: "https://www.tiktok.com/@mertvideo?a=1&b=2", service: "tiktok", type: "business", serviceId: "1", isDisconnected: false, isLocked: false },
   { id: "ki", name: "mert.video", displayName: null, service: "instagram", type: "business", serviceId: "2", isDisconnected: false, isLocked: false },
   { id: "ky", name: "Kanal & Co", displayName: "Kanal & Co", service: "youtube", type: "channel", serviceId: "UC1", isDisconnected: false, isLocked: false },
   { id: "kp", name: "pano", displayName: "pano", service: "pinterest", type: "business", serviceId: "3", isDisconnected: false, isLocked: false },
@@ -19,7 +19,8 @@ const KANALLAR = () => [
 
 function gecerliMesaj(m) {
   const yigin = [];
-  for (const [, kapat, ad] of m.text.matchAll(/<(\/?)([a-z]+)[^>]*>/g)) {
+  for (const [etiket, kapat, ad] of m.text.matchAll(/<(\/?)([a-z]+)[^>]*>/g)) {
+    assert.ok(ad !== "a" || /^<(\/a|a href="https:[^"\s]+")>$/.test(etiket), etiket);
     if (!kapat) yigin.push(ad);
     else assert.equal(yigin.pop(), ad, m.text);
   }
@@ -100,11 +101,12 @@ function kur({ kv = {}, kanallar = KANALLAR(), buffer = {}, youtube = {}, simdi 
     if (url.includes("oauth2.googleapis")) {
       const form = Object.fromEntries(new URLSearchParams(init.body));
       if (form.code) return j({ access_token: "ektok", refresh_token: "ek-izin", scope: "https://www.googleapis.com/auth/youtube.force-ssl", ...yt.jeton });
-      if (form.refresh_token !== "ek-izin") return j({ access_token: "tok" });
+      if (form.refresh_token !== "ek-izin") return yt.anaIzin === false ? j({ error: "invalid_grant" }, 400) : j({ access_token: "tok", ...yt.anaJeton });
       return yt.izin ? j({ access_token: "ektok" }) : j({ error: "invalid_grant" }, 400);
     }
     if (url.includes("googleapis.com") && (init.headers.Authorization === "Bearer ektok" || /upload|oturum|part=status/.test(url))) return ekYoutube(url, init, j);
-    if (url.includes("googleapis.com/youtube")) return j({ items: [{ id: "UC1", snippet: { title: "Kanal & Co" }, statistics: {} }] });
+    if (yt.anaSusar && url.includes("googleapis.com/youtube")) return j({ error: { message: "x" } }, 500);
+    if (url.includes("googleapis.com/youtube")) return j({ items: [{ id: "UC1", snippet: { title: "Kanal & Co" }, statistics: { subscriberCount: "1250", viewCount: "98000", videoCount: "42" } }] });
     if (url.includes("runpod.io")) return j({});
     return j({});
   };
@@ -188,7 +190,7 @@ test("hesap bağlama: adımlar düğmeyle ilerler, anahtar şifreli saklanır, m
   await a.yaz(` ${ANAHTAR} `, istem.text);
   assert.ok(a.kayit.tg.some((m) => m.metod === "deleteMessage" && m.message_id === 55), "anahtar sohbette kalmaz");
   assert.match(a.son().text, /✅ Bağlandı:.*Mert &lt;Video&gt;.*mert\.video/);
-  assert.match(a.son().text, /YouTube • Kanal &amp; Co\n {5}⚠️ botun zaten yüklediği ana kanal/, "aynı kanala iki kez yüklenmez");
+  assert.match(a.son().text, /YouTube • Kanal &amp; Co(<\/a>)?\n {5}⚠️ botun zaten yüklediği ana kanal/, "aynı kanala iki kez yüklenmez");
   const { hesaplar, baglantilar } = a.json("sosyal_hesap");
   assert.deepEqual(hesaplar.map((h) => [h.id, h.platform, h.acik]), [["h1", "tiktok", true], ["h2", "instagram", true], ["h3", "youtube", false]]);
   assert.equal(baglantilar.length, 1);
@@ -524,6 +526,55 @@ test("ek YouTube kanalı Google izniyle eklenir, asıl kanalın oturumuna dokunu
   await izinVer();
   assert.match(a.son().text, /BU ZATEN ANA KANALIN/);
   assert.equal(a.json("sosyal_hesap").hesaplar.length, 1);
+});
+
+test("bağlı hesaplar tek listede: ana kanal adı ve abonesiyle, ötekiler profil bağlantısıyla, eksik platform 'bağlı değil'", async (t) => {
+  const a = await bagli(t, { kanallar: KANALLAR().slice(0, 1) });
+  const listele = async () => (await a.yaz("Bağlı olan hesaplarımı göster"), a.son());
+  let m = await listele();
+  assert.match(m.text, /Bağlı hesapların \(2\)/);
+  assert.match(m.text, /<a href="https:\/\/www\.youtube\.com\/channel\/UC1">▶️ YouTube • Kanal &amp; Co<\/a>\n {5}🟢 ana kanal, bot doğrudan yükler • 👥 1\.250 abone/);
+  assert.match(m.text, /<a href="https:\/\/www\.tiktok\.com\/@mertvideo\?a=1&amp;b=2">🎵 TikTok • Mert &lt;Video&gt;<\/a>\n {5}🟢/);
+  assert.match(m.text, /📸 Instagram\n {5}⚪ bağlı değil/);
+  assert.ok(!/TikTok\n {5}⚪/.test(m.text), "bağlı platform eksik sayılmaz");
+
+  await a.dokun("/sosyal hesap h1");
+  assert.match(a.son().text, /@mertvideo\n[\s\S]*henüz video yüklenmedi/);
+  assert.ok(dugmeler(a.son()).some((d) => d.url === "https://www.tiktok.com/@mertvideo?a=1&b=2"));
+  await a.dokun("/sosyal hesap ana");
+  assert.match(a.son().text, /1\.250 abone • 🎬 42 video • 👁 98\.000 izlenme/);
+  assert.ok(!/Google bu izni/.test(a.son().text));
+  a.yt.anaJeton = { refresh_token_expires_in: 3 * 86400 };
+  await a.dokun("/sosyal hesap ana");
+  assert.match(a.son().text, /Google bu izni .*gibi kapatır/);
+
+  a.yt.anaSusar = true;
+  assert.match((await listele()).text, /YouTube • Kanal &amp; Co<\/a>\n {5}🟡 ana kanal, YouTube şu an yanıt vermedi/, "ad son bilinen, durum dürüst");
+  a.yt.anaIzin = false;
+  m = await listele();
+  assert.match(m.text, /Bağlı hesapların \(1\)[\s\S]*⚠️ bağlı değil, izni kapanmış/);
+  await a.dokun("/sosyal hesap ana");
+  assert.ok(veri(a.son()).includes("+/youtube_bagla"));
+});
+
+test("Yayın ekranı bağlı hesapları adıyla yazar, ana kanalın adını bir kez okur, kopanı işaretler", async (t) => {
+  const a = await bagli(t);
+  await a.dokun("/kat_yt");
+  assert.match(a.son().text, /Bağlı hesapların<\/b>\n▶️ Kanal &amp; Co\n🎵 Mert &lt;Video&gt;\n📸 mert\.video$/);
+  a.yt.anaSusar = true;
+  a.depo.set("nobetci", { v: JSON.stringify({ ts: a.saat.t + DK, youtube: "kapali" }) });
+  await a.dokun("/kat_yt");
+  assert.match(a.son().text, /▶️ Kanal &amp; Co ⚠️ bağlantısı kopmuş/);
+  a.saat.t += 2 * DK;
+  a.yt.anaSusar = false;
+  a.yt.jeton = { refresh_token: "yeni-ana" };
+  await a.dokun("/youtube_bagla");
+  const state = new URL(dugmeler(a.son()).find((d) => d.url).url).searchParams.get("state");
+  a.yt.kanal = "UC9";
+  await a.yaz(`http://127.0.0.1:8765/?state=${state}&code=4%2Fabc&scope=x`);
+  assert.match(a.son().text, /YOUTUBE BAĞLANDI/);
+  await a.dokun("/kat_yt");
+  assert.match(a.son().text, /▶️ İkinci &lt;Kanal&gt;\n/, "yeniden bağlanan kanal yeni adıyla, kopuk yazılmadan görünür");
 });
 
 test("bir turda en çok altı iş yürür (dış istek sınırı), kalanı ve günlük yoklama sonraki tura kalır", async (t) => {

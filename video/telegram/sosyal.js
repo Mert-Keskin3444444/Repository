@@ -1,16 +1,17 @@
 /**
- * Sosyal medya hesapları (/sosyal): bağlama, listeleme, açıp kapatma, gün ve saat seçme. Yükleme sosyal_yayin.js'te.
+ * Sosyal medya hesapları (/sosyal, /hesaplar): bağlama, listeleme, açıp kapatma, gün ve saat seçme. Yükleme sosyal_yayin.js'te.
  *
  * TikTok ve Instagram Buffer üzerinden bağlanır (nedeni buffer.js'in başında): Mert'ten istenen tek bilgi Buffer anahtarıdır. Ek YouTube
  * kanalı Google izniyle doğrudan bağlanır. Bot ikisini de şifreleyip saklar (anahtar.js), yapıştırılan anahtarın mesajını siler.
  */
 import { coz, sifrele, youtubeBagla } from "./anahtar.js";
 import { bufferHesaplari } from "./buffer.js";
-import { ANA, ciz, dugme, e, gun, hataYazisi, kanalOku, kisa } from "./panel.js";
+import { ANA, ciz, dugme, e, gun, hataYazisi, kanalOku, kisa, tarih } from "./panel.js";
 import { dosyayiYolla, metaYaz, paylasListe, paylasMeta, yapayMi } from "./paylas.js";
-import { sonucEkrani, sonuclariYenile } from "./sosyal_sonuc.js";
+import { sayi, sonucEkrani, sonuclariYenile } from "./sosyal_sonuc.js";
 import { yaziIste, yaziYaniti } from "./sosyal_video.js";
-import { engeli, hesapAdi, hesapOku, hesapYaz, isOku, kartAc, paylas, PLATFORMLAR, sosyalIlerlet, vazgec, yenidenDene } from "./sosyal_yayin.js";
+import { anaKanalYaz, hesapAdi, PLATFORMLAR } from "./sosyal_platform.js";
+import { engeli, hesapOku, hesapYaz, isOku, kartAc, paylas, sosyalIlerlet, vazgec, yenidenDene } from "./sosyal_yayin.js";
 import { kanalJetonu } from "./sosyal_youtube.js";
 import { takvimSaatleri, TAKVIM_SAATLERI } from "./takvim.js";
 
@@ -23,12 +24,33 @@ const git = (text, url) => ({ text, url });
 const saatAdi = (s) => `${String(s).padStart(2, "0")}:00`;
 
 const zamani = (h) => (h.plan ? `${GUNLER.filter(([g]) => h.plan.gunler.includes(g)).map(([, ad]) => ad).join(", ")} • ${h.plan.saatler.map(saatAdi).join(", ")}` : "YouTube ile birlikte");
+const kanalAdresi = (id) => `https://www.youtube.com/channel/${id}`;
+const profili = (h) => (h.gizli ? kanalAdresi(h.kanal) : h.link);
+const baglantili = (yazi, adres) => (adres ? `<a href="${e(adres).replace(/"/g, "&quot;")}">${e(yazi)}</a>` : e(yazi));
+const kanalSayilari = (k) => `👥 ${sayi(k.abone)} abone • 🎬 ${sayi(k.video)} video • 👁 ${sayi(k.izlenme)} izlenme`;
 const durumu = (h) => (engeli(h) ? `⚠️ ${engeli(h)}` : h.acik ? `🟢 ${zamani(h)}` : "⚪ kapalı");
+
+/**
+ * Botun asıl YouTube kanalı, ekran açılınca Google'a sorulur: izni kapanan kanal bağlı görünmesin.
+ * kanal: okunamadıysa null. kapali: izin gitmiş, yeniden bağlanmalı.
+ */
+async function anaKanal(o) {
+  const [{ token, kapali, biter }, kayitli] = await Promise.all([o.a.ytOturum(o.env), o.a.kvGet(o.env, "sosyal_ana", null, "json")]);
+  const kanal = token ? await kanalOku(o, token).catch(() => null) : null;
+  if (kanal && (kanal.id !== kayitli?.id || kanal.ad !== kayitli.ad)) await anaKanalYaz(o.env, kanal);
+  const bilinen = kanal || (kapali ? null : kayitli);
+  return {
+    kanal, kapali, biter, adres: bilinen && kanalAdresi(bilinen.id), simge: kapali ? "⚠️" : kanal ? "🟢" : "🟡",
+    ad: `▶️ YouTube • ${bilinen?.ad || "ana kanalın"}`,
+    durum: kapali ? "⚠️ bağlı değil, izni kapanmış" : kanal ? `🟢 ana kanal, bot doğrudan yükler • 👥 ${sayi(kanal.abone)} abone` : "🟡 ana kanal, YouTube şu an yanıt vermedi",
+  };
+}
 
 // ───────── Ekranlar ─────────
 async function anaEkran(o, not = "") {
-  const { baglantilar, hesaplar } = await hesapOku(o);
+  const [{ baglantilar, hesaplar }, ana] = await Promise.all([hesapOku(o), anaKanal(o)]);
   const bozuk = baglantilar.some((b) => b.bozuk);
+  const eksik = Object.keys(TARIF).filter((p) => !hesaplar.some((h) => h.platform === p));
   await ciz(
     o,
     [
@@ -36,13 +58,16 @@ async function anaEkran(o, not = "") {
       "📲 <b>SOSYAL MEDYA</b>",
       "Biten video, açık hesaplara başlığı, açıklaması, etiketleri ve kapağıyla kendiliğinden yüklenir.",
       "",
-      "▶️ YouTube ana kanalın\n     🟢 bot doğrudan yükler",
-      ...hesaplar.map((h) => `${e(hesapAdi(h))}\n     ${durumu(h)}`),
+      `👥 <b>Bağlı hesapların (${hesaplar.filter((h) => !h.ana).length + (ana.kapali ? 0 : 1)})</b>`,
+      `${baglantili(ana.ad, ana.adres)}\n     ${ana.durum}`,
+      ...hesaplar.map((h) => `${baglantili(hesapAdi(h), profili(h))}\n     ${durumu(h)}`),
+      ...eksik.map((p) => `${PLATFORMLAR[p].simge} ${PLATFORMLAR[p].ad}\n     ⚪ bağlı değil`),
       bozuk ? "\n⚠️ Buffer anahtarı artık çalışmıyor, yenilenene kadar bu hesaplara yükleme durur." : null,
-      hesaplar.length ? "\nAçmak, kapatmak ya da gün ve saat seçmek için hesaba dokun." : "\nTikTok ve Instagram'ı bir kez bağlaman yeterli, gerisini bot yapar.",
+      hesaplar.length ? "\nAyrıntısı, açıp kapatmak, gün ve saat seçmek için aşağıdan hesaba dokun." : "\nTikTok ve Instagram'ı bir kez bağlaman yeterli, gerisini bot yapar.",
     ],
     [
       bozuk ? [dugme("🔑 Buffer Anahtarını Yenile", "+/sosyal anahtar", "primary")] : null,
+      [dugme(`${ana.simge} ${kisa(ana.ad, 40)}`, "/sosyal hesap ana")],
       ...hesaplar.map((h) => [dugme(`${!engeli(h) && h.acik ? "🟢" : engeli(h) ? "⚠️" : "⚪"} ${kisa(hesapAdi(h), 40)}`, `/sosyal hesap ${h.id}`)]),
       [dugme("➕ Hesap Bağla", "/sosyal bagla", hesaplar.length ? undefined : "success"), dugme("🎬 Videolar", "/sosyal videolar")],
       [hesaplar.length ? dugme("📊 Sonuçlar", "/sosyal sonuc") : null, ANA].filter(Boolean),
@@ -101,9 +126,33 @@ async function anahtarIste(o) {
   });
 }
 
+const izinSonu = (ts) => (ts ? `\n⏳ Google bu izni ${tarih(ts)} gibi kapatır, çünkü uygulaman deneme modunda. Kalıcı olması için Google Cloud'da "Uygulamayı yayınla"ya bas, sonra kanalı bir kez daha bağla.` : null);
+
+async function anaKanalEkrani(o) {
+  const ana = await anaKanal(o);
+  await ciz(
+    o,
+    [
+      `<b>${e(ana.ad)}</b>`,
+      ana.kanal ? "🟢 ana kanal, ürettiğin videolar önce buraya yüklenir" : ana.durum,
+      ana.kanal ? kanalSayilari(ana.kanal) : ana.kapali ? "\nYeniden bağlanana kadar videolar üretilir ama kanala yüklenemez." : "\nBiraz sonra yeniden aç.",
+      izinSonu(ana.biter),
+    ],
+    [
+      ana.kapali ? [dugme("🔑 YouTube'u Bağla", "+/youtube_bagla", "primary")] : [ana.adres ? git("🔗 Kanalı Aç", ana.adres) : null, dugme("📺 Videolarım", "/videolar")].filter(Boolean),
+      ana.kapali ? null : [dugme("🔁 Ana Kanalı Değiştir", "+/youtube_bagla")],
+      [dugme("⬅ Geri", "/sosyal"), ANA],
+    ]
+  );
+}
+
 async function hesapEkrani(o, id, not = "") {
+  if (id === "ana") return anaKanalEkrani(o);
   const h = (await hesapOku(o)).hesaplar.find((x) => x.id === id);
   if (!h) return anaEkran(o, "Bu hesap artık bağlı değil.");
+  const [isler, kanal] = await Promise.all([isOku(o), h.gizli ? coz(o.env, h.gizli).then((izin) => kanalJetonu(o.env, izin)).then((token) => kanalOku(o, token)).catch(() => null) : null]);
+  const yuklenen = isler.filter((i) => i.h === id && i.durum === "yayinda");
+  const adres = profili(h);
   const engel = engeli(h);
   const { gunler = [], saatler = [] } = h.plan || {};
   const gunDugmesi = ([g, ad]) => dugme(`${gunler.includes(g) ? "✅" : ""}${ad}`, `/sosyal gun ${id} ${g}`);
@@ -112,12 +161,17 @@ async function hesapEkrani(o, id, not = "") {
     [
       not ? `${not}\n` : null,
       `<b>${e(hesapAdi(h))}</b>`,
+      h.kullanici && h.kullanici !== h.ad ? `@${e(h.kullanici)}` : null,
       durumu(h),
+      kanal ? kanalSayilari(kanal) : null,
+      h.ana ? null : yuklenen.length ? `📤 Bottan son yükleme: ${tarih(Math.max(...yuklenen.map((i) => i.bitti || i.ts)))}` : "📤 Bottan henüz video yüklenmedi",
+      izinSonu(h.biter),
       h.kisisel ? "\nInstagram uygulamasında Ayarlar → Hesap türü ve araçlar → Profesyonel hesaba geç (ücretsiz). Sonra Buffer'da hesabı yeniden bağla ve Yenile'ye bas." : null,
       engel ? null : "",
       engel ? null : h.plan ? "Videolar sırayla bu gün ve saatlere konur, her saate bir video." : "Video YouTube'da yayınlanınca, en geç 15 dakika içinde buraya da yüklenir.",
     ],
     [
+      adres ? [git("🔗 Profili Aç", adres)] : null,
       engel ? (h.ana ? null : h.gizli ? [dugme("🔑 Kanalı Yeniden Bağla", "/sosyal bagla youtube", "primary")] : [git("🔧 Buffer'da Düzelt", KANALLAR), dugme("🔄 Yenile", "/sosyal yenile")]) : [h.acik ? dugme("⏸ Kapat", `/sosyal ac ${id} 0`) : dugme("▶️ Aç", `/sosyal ac ${id} 1`, "success")],
       ...(engel
         ? []
@@ -158,7 +212,7 @@ async function hesaplariYaz(o, baglanti, kanallar) {
   const yeniler = [];
   for (const k of kanallar.filter((x) => PLATFORMLAR[x.service])) {
     const eski = kayit.hesaplar.find((h) => h.b === b.id && h.kanal === k.id);
-    const h = { ...eski, id: eski?.id || numara([...kayit.hesaplar, ...yeniler], "h"), b: b.id, org: k.org, kanal: k.id, platform: k.service, ad: kisa(k.displayName || k.name, 40), kopuk: k.isDisconnected, kilitli: k.isLocked, kisisel: k.service === "instagram" && k.type === "profile" };
+    const h = { ...eski, id: eski?.id || numara([...kayit.hesaplar, ...yeniler], "h"), b: b.id, org: k.org, kanal: k.id, platform: k.service, ad: kisa(k.displayName || k.name, 40), kullanici: k.name, link: /^https:/.test(k.externalLink) ? k.externalLink : "", kopuk: k.isDisconnected, kilitli: k.isLocked, kisisel: k.service === "instagram" && k.type === "profile" };
     h.ana = h.platform === "youtube" && Boolean(anaKanal) && [k.displayName, k.name].includes(anaKanal);
     h.acik = eski ? eski.acik : !h.ana;
     yeniler.push(h);
@@ -248,7 +302,7 @@ const cevir = (liste, x) => (liste.includes(x) ? (liste.length > 1 ? liste.filte
 
 /** /sosyal komutunu çalıştırıp true döner. */
 export async function sosyalKomutu(cmd, parts, o) {
-  if (cmd !== "/sosyal") return false;
+  if (cmd !== "/sosyal" && cmd !== "/hesaplar") return false;
   const [, is = "", id = "", deger = ""] = parts;
   if (is === "bagla") await baglaEkrani(o, id);
   else if (is === "anahtar") await anahtarIste(o);

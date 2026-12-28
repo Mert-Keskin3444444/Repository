@@ -12,17 +12,10 @@ import { YuklemeHatasi, gonderiAra, gonderiKur, gonderiOku, videoHazirMi, videoy
 import { hataYaz } from "./kaset.js";
 import { ciz, dugme, e, gun, hataYazisi, kisa } from "./panel.js";
 import { hazirYazi, paylasAdresi, paylasMeta, yapayMi } from "./paylas.js";
+import { hesapAdi, PLATFORMLAR } from "./sosyal_platform.js";
 import { kanaldaBitir, kanaldaSor, kanalaYukle, kanalJetonu } from "./sosyal_youtube.js";
 import { bosSaatler, gunluSaat } from "./takvim.js";
 
-export const PLATFORMLAR = {
-  tiktok: { ad: "TikTok", simge: "🎵", sinir: 2200 },
-  instagram: { ad: "Instagram", simge: "📸", sinir: 2200 },
-  youtube: { ad: "YouTube", simge: "▶️", sinir: 4800 },
-  facebook: { ad: "Facebook", simge: "📘", sinir: 2200 },
-  threads: { ad: "Threads", simge: "🧵", sinir: 480 },
-  twitter: { ad: "X", simge: "✖️", sinir: 270 },
-};
 const DAKIKA = 60000;
 const ONCE_MS = 20 * DAKIKA; // zamanlayıcı 15 dakikada bir çalışır: vakti yaklaşan video Buffer'a tam saatiyle verilir
 const KILIT_MS = 3 * DAKIKA;
@@ -55,7 +48,6 @@ async function guncelle(o, id, degisen) {
   return is;
 }
 
-export const hesapAdi = (h) => `${PLATFORMLAR[h.platform].simge} ${PLATFORMLAR[h.platform].ad} • ${h.ad}`;
 /** Hesabın neden yükleme alamadığı; sorun yoksa boş. */
 export const engeli = (h) =>
   h.ana ? "botun zaten yüklediği ana kanal"

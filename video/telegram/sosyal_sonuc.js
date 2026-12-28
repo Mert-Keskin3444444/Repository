@@ -7,12 +7,13 @@ import { coz } from "./anahtar.js";
 import { gonderiOlcumleri } from "./buffer.js";
 import { ANA, ciz, dugme, e, kisa } from "./panel.js";
 import { paylasMeta } from "./paylas.js";
-import { hesapAdi, hesapOku, isOku, kanalOturumu, olcumOku } from "./sosyal_yayin.js";
+import { hesapAdi } from "./sosyal_platform.js";
+import { hesapOku, isOku, kanalOturumu, olcumOku } from "./sosyal_yayin.js";
 import { kanalOlcumleri } from "./sosyal_youtube.js";
 
 const TAZE_MS = 3600000;
 const PENCERE_MS = 30 * 86400000;
-const sayi = (n) => Math.round(n).toLocaleString("tr-TR");
+export const sayi = (n) => Math.round(n).toLocaleString("tr-TR");
 /** TikTok, Instagram ve YouTube "views" verir; vermeyen platformda gösterim sayılır. */
 const cevir = (m) => ({ izlenme: m.views ?? m.impressions ?? m.reach ?? 0, begeni: m.reactions ?? m.likes ?? 0, yorum: m.comments ?? 0 });
 

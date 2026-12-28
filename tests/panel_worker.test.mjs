@@ -29,13 +29,13 @@ const paket = {
 function gecerliMesaj(m) {
   if (m.parse_mode === "HTML") {
     const yigin = [];
-    for (const [, kapat, ad] of m.text.matchAll(/<(\/?)([a-z]+)[^>]*>/g)) {
-      assert.ok(["b", "i", "code", "pre", "blockquote"].includes(ad), `izinsiz etiket <${ad}>: ${m.text}`);
+    for (const [etiket, kapat, ad] of m.text.matchAll(/<(\/?)([a-z]+)[^>]*>/g)) {
+      assert.ok(["b", "i", "code", "pre", "blockquote"].includes(ad) || /^<(\/a|a href="https:[^"\s]+")>$/.test(etiket), `izinsiz etiket ${etiket}: ${m.text}`);
       if (!kapat) yigin.push(ad);
       else assert.equal(yigin.pop(), ad, `kapanmayan etiket: ${m.text}`);
     }
     assert.deepEqual(yigin, [], m.text);
-    assert.ok(!/<(?!\/?(b|i|code|pre|blockquote)\b)/.test(m.text) && !/&(?!amp;|lt;|gt;)/.test(m.text), `kaçırılmamış karakter: ${m.text}`);
+    assert.ok(!/<(?!\/?(a|b|i|code|pre|blockquote)\b)/.test(m.text) && !/&(?!amp;|lt;|gt;)/.test(m.text), `kaçırılmamış karakter: ${m.text}`);
   }
   assert.ok(m.text.length > 0 && m.text.length <= 4096);
   assert.ok(!/undefined|NaN|null|\[object/.test(m.text), m.text);
@@ -146,7 +146,7 @@ test("paneldeki her düğme çalışan bir ekrana gider ve Telegram'ın kabul ed
       assert.ok(!/^Hata:/m.test(metin), `${komut}: ${metin}`);
       for (const m of b.kayit.tg) for (const v of veri(m)) if (!/^\/(uret_(sec|tarz)|olustur_pod|evrim)/.test(v)) gorulen.add(v);
     }
-    for (const k of ["/is a1", "/kayit g0", `/yt ${VID}`, "/sistem", "/onaylar", "/rapor", "/hatirlat 18", "/is_sil a1", "/takvim", "/takvim ac", "/takvim saat 12", "/karne", "/karne haber kapat", "/otopilot", "/otopilot ac", "/inceleme", "/yedek", ...OZELLIKLER]) assert.ok(gorulen.has(k), `${k} hiçbir ekrandan açılamıyor`);
+    for (const k of ["/is a1", "/kayit g0", `/yt ${VID}`, "/sistem", "/onaylar", "/rapor", "/hatirlat 18", "/is_sil a1", "/takvim", "/takvim ac", "/takvim saat 12", "/karne", "/karne haber kapat", "/otopilot", "/otopilot ac", "/inceleme", "/yedek", "/sosyal hesap ana", ...OZELLIKLER]) assert.ok(gorulen.has(k), `${k} hiçbir ekrandan açılamıyor`);
     assert.ok(gorulen.size > 70, String(gorulen.size));
   }
 });
