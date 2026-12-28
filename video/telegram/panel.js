@@ -11,6 +11,7 @@ import { sozMetni } from "./konusma.js";
 import { diziAyari, diziKonusu, diziUygula, diziyiYenile } from "./dizi.js";
 import { secimKonusu, secimUygula } from "./etkilesim.js";
 import { altyaziAdi, altyaziEkrani, altyaziMi } from "./gorunum.js";
+import { izlenmeSatiri } from "./koc.js";
 import { takvimBosaldi } from "./takvim.js";
 import { GROQ, modelDurumu } from "./model.js";
 import { bostaSn, sureAdi } from "./kapanma.js";
@@ -588,7 +589,7 @@ async function videolarEkrani(o) {
 async function videoKarti(o, id, not = "") {
   const token = await o.a.ytAccessToken(o.env);
   if (!token) return ytKopuk(o);
-  const [d, plan] = await Promise.all([yt(token, `videos?part=snippet,statistics,status&id=${encodeURIComponent(id)}`), oku(o, "yayin_plani", [])]);
+  const [d, plan, koc] = await Promise.all([yt(token, `videos?part=snippet,statistics,status&id=${encodeURIComponent(id)}`), oku(o, "yayin_plani", []), oku(o, "koc")]);
   const v = d?.items?.[0];
   if (!v) return ciz(o, [`Video bulunamadı: ${e(d?.error?.message || id)}`], [[dugme("⬅ Videolarım", "/videolar"), ANA]]);
   const t = v.statistics || {};
@@ -608,6 +609,7 @@ async function videoKarti(o, id, not = "") {
       `👁 ${say(izl)} izlenme`,
       `👍 ${say(t.likeCount)} beğeni${izl ? ` (%${((100 * Number(t.likeCount || 0)) / izl).toFixed(1)})` : ""}`,
       `💬 ${say(t.commentCount)} yorum`,
+      izlenmeSatiri(koc, id),
       v.snippet?.description ? `\n<blockquote expandable>${e(kisa(v.snippet.description, 900))}</blockquote>` : null,
     ],
     [
