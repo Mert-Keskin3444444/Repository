@@ -2452,28 +2452,36 @@ _BAYKUS, _BAYKUSLU = "An old owl with ragged white feathers and amber eyes. A ru
     ("The owl gently puts him onto the roof.", "The boy stands on the roof beside the owl, both wings of the owl folded at its sides."),
     ("The owl steadies the boy as the bridge sways.", "The boy stands close beside the owl, both wings of the owl folded at its sides, as the bridge sways."),
     ("The owl pulls the thick rope with all its strength.",
-     "The owl leans back with both wings folded at its sides, the thick rope held tight in its beak, pulling with all its strength."),
+     "The owl steps backward with both wings folded at its sides, the thick rope held in its beak with all its strength."),
     ("The owl hops down and pulls the frayed rope loose.",
-     "The owl hops down with both wings folded at its sides, the frayed rope held tight in its beak, pulling it loose."),
+     "The owl hops down with both wings folded at its sides, the frayed rope held in its beak."),
     ("The owl gently lays a letter on the stone.", "The owl bends down with both wings folded at its sides and lays a letter on the stone with its beak."),
     ("The owl pushes the glass door open.", "The owl leans its feathered shoulder against the glass door with both wings folded at its sides, the door standing half open."),
     ("The owl hops closer and picks up the coin while the boy holds the lamp.",
      "The owl hops closer with both wings folded at its sides, the coin held in its beak, while the boy holds the lamp."),
     ("The owl carries a lit oil lamp across the square, feathers ruffled by the wind.",
      "The owl walks across the square with both wings folded at its sides, a lit oil lamp held in its beak, feathers ruffled by the wind."),
-    ("The owl grabs the end of the red ribbon and pulls.", "The owl holds the end of the red ribbon in its beak, both wings folded at its sides, and pulls."),
-    ("The owl lifts the lid of the treasure chest.", "The owl holds the lid of the treasure chest in its beak, both wings folded at its sides."),
-    ("The owl picks up a stone and drops it.", "The owl holds a stone in its beak, both wings folded at its sides, and drops it."),
+    ("The owl grabs the end of the red ribbon and pulls.", "The owl stands with both wings folded at its sides, the end of the red ribbon held in its beak, and pulls."),
+    ("The owl lifts the lid of the treasure chest.", "The owl stands with both wings folded at its sides, the lid of the treasure chest held in its beak."),
+    ("The owl picks up a stone and drops it.", "The owl stands with both wings folded at its sides, a stone held in its beak, and drops it."),
     ("The owl raises its left wing and holds the lamp.", "The owl raises its left wing, the lamp held in its beak."),        # açık kanada kapalı yazılmaz
-    ("The owl pulls the rope, wings spread wide.", "The owl leans back, the rope held tight in its beak, pulling, wings spread wide."),
-    ("The owl offers a silver ring.", "The owl holds a silver ring in its beak, both wings folded at its sides."),
+    ("The owl pulls the rope, wings spread wide.", "The owl steps backward, the rope held in its beak, wings spread wide."),
+    ("The owl offers a silver ring.", "The owl stands with both wings folded at its sides, a silver ring held in its beak."),
     ("The owl drops down, pulling the silver feather free.",
-     "The owl drops down with both wings folded at its sides, the silver feather held tight in its beak, pulling it free."),
+     "The owl drops down with both wings folded at its sides, the silver feather held in its beak."),
+    # "Held tight in its beak, pulling it across" zırhlı kartalın göğsünden yumruk çıkardı; geri adım atınca çıkmadı (28 Aralık)
+    ("The owl drags the iron chain across the bridge.", "The owl steps backward across the bridge with both wings folded at its sides, the iron chain held in its beak."),
+    ("The owl tugs at the wire.", "The owl steps backward with both wings folded at its sides, the wire held in its beak."),
+    ("The owl pulls the door open.", "The owl leans its feathered shoulder against the door with both wings folded at its sides, the door standing half open."),
+    ("The owl hops closer and pulls it open.", "The owl hops closer with both wings folded at its sides, its feathered shoulder against it, it standing half open."),
+    ("The owl picks up the key from the stone.", "The owl stands with both wings folded at its sides, the key held in its beak."),
+    ("The owl lifts the letter up.", "The owl stands with both wings folded at its sides, the letter held in its beak."),
     ("It pushes the pebble over the ice.", "It leans forward with both wings folded at its sides, the tip of its beak touching the pebble as it slides over the ice."),
     ("The owl leans in, touching the boy on the shoulder.", "The owl leans in with both wings folded at its sides, the tip of its beak touching the boy on the shoulder."),
     *((x, "") for x in ("The boy pulls the rope.", "The owl holds the key in its beak.", "The owl grips the branch with its talons.", "The owl holds still on the branch.",
                         "The owl holds the boy's gaze.", "The owl gives the boy a slow nod.", "It lifts its wing toward the horizon.", "The owl pushes through the snow.",
                         "The owl flies over the roof, carrying the letter.", "The owl shifts its flight. It pulls the rope.", "The owl lifts the boy higher.",
+                        "The owl lays on the soft grass.",
                         "The owl touches down on the ledge.", "The owl grips the slick stone, its talons scraping.",
                         # Kendi uzvunu gagasına almaz (28 Aralık, uçtan uca denemesi)
                         "The owl raises one wing to shield the nest.", "The owl lifts one leg.", "The owl lifts a wing.", "The owl places one foot on the stone.",
@@ -2488,7 +2496,7 @@ def test_kus_isini_gagasiyla_yapar(olay, yeni):
 
 def test_kusun_gagayla_isi_yalniz_gercek_kusta_ve_karede_klipte_ayni():
     olay = "The owl pulls the thick rope."
-    assert "the thick rope held tight in its beak" in k.sahne_promptu(_BAYKUS, olay, "Photorealistic film.")
+    assert "the thick rope held in its beak" in k.sahne_promptu(_BAYKUS, olay, "Photorealistic film.")
     assert k.kusun_isi(_BAYKUS, olay, "Pixar style animation.") == olay        # çizgi filmde kanat el gibi kullanılır
     for kahraman in ("A young woman in a red coat. A square.", "A grey cat with green eyes. A square.", "Two owls with white feathers. A square."):
         assert k.kusun_isi(kahraman, "She pulls the thick rope.", "Photorealistic film.") == "She pulls the thick rope."
