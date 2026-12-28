@@ -70,18 +70,22 @@ CINSLER = {"erkek": "erkek", "kadin": "kadın"}
 ASIL_CINS = {"korku": "erkek", "huzun": "kadin", "eglence": "erkek", "belgesel": "erkek", "huzur": "kadin", "macera": "erkek",
              "masal": "kadin", "sinematik": "erkek"}
 RUHLAR = {
-    "korku": Ruh(("gerilim_gizem/0001", "gerilim_gizem/0002", "gerilim_gizem/0003"),
+    "korku": Ruh(("gerilim_gizem/0001", "gerilim_gizem/0002", "gerilim_gizem/0003", "gerilim_gizem/0004", "gerilim_gizem/0005",
+                  "gerilim_gizem/0006"),
                  "Bu anlatacaklarım geceleri uykunuzu kaçırabilir. Sessiz olun, sakın kıpırdamayın! Siz de duydunuz mu? İşte, yine geldi."),
     "huzun": Ruh(("sakin_ambiyans/0006", "sakin_ambiyans/0007", "sakin_ambiyans/0008", "sakin_ambiyans/0009",
                  "sakin_ambiyans/0019"),
                  "Ona söyleyemediğim o kadar çok şey vardı ki. Keşke bir kez daha sarılabilseydim! Şimdi beni duyuyor mudur? Bilmiyorum, ama hâlâ bekliyorum."),
-    "eglence": Ruh(("komik_neseli/0001", "komik_neseli/0002", "komik_neseli/0009", "komik_neseli/0010"),
+    "eglence": Ruh(("komik_neseli/0001", "komik_neseli/0002", "komik_neseli/0009", "komik_neseli/0010", "komik_neseli/0011",
+                    "komik_neseli/0012", "komik_neseli/0013"),
                    "Arkadaşlar, buna inanamayacaksınız! O kadar komik ki, anlatırken bile gülüyorum. Hazır mısınız? O zaman başlıyoruz!"),
-    "belgesel": Ruh(("sakin_ambiyans/0013", "sakin_ambiyans/0014", "sinematik_epik/0003"),
+    "belgesel": Ruh(("sakin_ambiyans/0013", "sakin_ambiyans/0014", "sakin_ambiyans/0022", "sinematik_epik/0003"),
                     "Gökyüzüne hiç gerçekten baktınız mı? Orada akıl almaz bir şey var! Ve her şey, işte o gece, tek bir ışıkla başladı."),
-    "huzur": Ruh(("sakin_ambiyans/0001", "sakin_ambiyans/0003", "sakin_ambiyans/0015", "sakin_ambiyans/0016"),
+    "huzur": Ruh(("sakin_ambiyans/0001", "sakin_ambiyans/0003", "sakin_ambiyans/0016", "sakin_ambiyans/0020",
+                  "sakin_ambiyans/0021"),
                  "Şimdi derin bir nefes alın. Rüzgârın sesini duyuyor musunuz? Acele etmeyin, bugün hiçbir yere yetişmemiz gerekmiyor."),
-    "macera": Ruh(("sinematik_epik/0006", "sinematik_epik/0008", "sinematik_epik/0009", "sinematik_epik/0010"),
+    "macera": Ruh(("sinematik_epik/0006", "sinematik_epik/0008", "sinematik_epik/0010", "sinematik_epik/0012",
+                   "sinematik_epik/0013", "sinematik_epik/0014"),
                   "Artık geri dönüş yoktu! Arkamızda alevler, önümüzde uçurum. Atlayacak mıydık? Bir an bile düşünmeden koşmaya başladık!"),
     "masal": Ruh(("sakin_ambiyans/0010", "sakin_ambiyans/0011", "sakin_ambiyans/0017", "sakin_ambiyans/0018"),
                  "Bir varmış, bir yokmuş. Uzak bir ormanda minicik bir tavşan yaşarmış! Peki, bu tavşanın sırrı neymiş? Gelin, birlikte öğrenelim."),
@@ -331,6 +335,7 @@ def yerlesim_hesapla(sahne_baslari: list[float], sureler: list[float], video_sn:
 # ---------------------------------------------------------------------------
 # Müzik ve miks
 # ---------------------------------------------------------------------------
+DUYULAN_DB, PES_EN_COK_DB = -6.0, -18.0       # müziğin 250 Hz üstü, toplamının en çok bu kadar altında kalsın; pes en çok bu kadar kısılır
 MUZIK_DIZIN = str(KOK / "muzik")        # repoda gelen küçük CC0 seçki: pod'da indirme beklenmez
 
 
@@ -341,7 +346,20 @@ def muzik_sec(ruh: str, sure: float, tohum: int, kesmeler: list[float] = ()):
     klipler = {k["dosya"]: k for tur in katalog.values() for k in tur}
     secenek = RUHLAR[ruh].muzik
     k = klipler[secenek[tohum % len(secenek)] + ".opus"]
-    return mk.kurguya_uydur(mk.oku(k["yol"], 2), sure, kesmeler, tohum // len(secenek)), f"müzik {k['dosya']} ({k['lisans']})"
+    return duyulur(mk.kurguya_uydur(mk.oku(k["yol"], 2), sure, kesmeler, tohum // len(secenek))), f"müzik {k['dosya']} ({k['lisans']})"
+
+
+def duyulur(x: np.ndarray) -> np.ndarray:
+    """Pesi baskın parçanın pesini kısar. Müziğin düzeyi bütün banda göre ayarlanır: enerjisi 250 Hz'in altında toplanan gerilim parçası
+    telefonda hiç duyulmuyor, kulaklıkta uğulduyordu. Üstü zaten yeterli olan parçaya dokunulmaz."""
+    F, f = np.fft.rfft(x, axis=0), np.fft.rfftfreq(len(x), 1 / SR)
+    guc = (np.abs(F) ** 2).reshape(len(f), -1).sum(1)
+    pes, ust = float(guc[f < 250].sum()), float(guc[f >= 250].sum())
+    if ust <= 0 or ust >= 10 ** (DUYULAN_DB / 10) * (pes + ust):
+        return x
+    kis = max(10 ** (PES_EN_COK_DB / 20), (ust * (10 ** (-DUYULAN_DB / 10) - 1) / pes) ** 0.5)
+    gecis = np.clip(np.log2(np.maximum(f, 1) / 200) / np.log2(350 / 200), 0, 1)
+    return np.fft.irfft(F * (kis + (1 - kis) * gecis).reshape(-1, *[1] * (x.ndim - 1)), len(x), axis=0).astype(np.float32)
 
 
 def _wav_oku(yol: str, tempo: float = 1.0, hiz: int = SR) -> np.ndarray:

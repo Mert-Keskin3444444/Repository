@@ -172,6 +172,36 @@ def test_depodaki_butun_muzikler_her_surede_dolu():
                 assert db[-150:-25].mean() > np.median(db) - 8 and db[10:60].mean() > np.median(db) - 6, (ad, sure)
 
 
+def _duyulan_db(x):
+    guc = (np.abs(np.fft.rfft(x, axis=0)) ** 2).sum(1)
+    return 10 * np.log10(guc[np.fft.rfftfreq(len(x), 1 / SR) >= 250].sum() / guc.sum())
+
+
+def test_pesi_baskin_parca_telefonda_da_duyulur():
+    sys.path.insert(0, str(RUNPOD.parent))
+    import otonom_audio as oa
+    t = np.arange(10 * SR) / SR
+    pes, ezgi = np.sin(2 * np.pi * 70 * t), np.sin(2 * np.pi * 900 * t)
+    x = np.stack([pes * .3 + ezgi * .03] * 2, 1).astype(np.float32)
+    y = oa.duyulur(x)
+    assert _duyulan_db(x) < -15 and abs(_duyulan_db(y) - oa.DUYULAN_DB) < 0.5 and y.shape == x.shape and y.dtype == np.float32
+    assert abs(np.abs(y[SR:-SR, 0] @ ezgi[SR:-SR]) / np.abs(x[SR:-SR, 0] @ ezgi[SR:-SR]) - 1) < 0.02      # ezginin kendisi değişmez
+    dengeli = np.stack([pes * .1 + ezgi * .1] * 2, 1).astype(np.float32)
+    assert oa.duyulur(dengeli) is dengeli and not oa.duyulur(np.zeros((SR, 2), np.float32)).any()
+    for ruh, bilgi in oa.RUHLAR.items():
+        for tohum in range(len(bilgi.muzik)):
+            z, ad = oa.muzik_sec(ruh, 30.0, tohum)
+            assert _duyulan_db(z) > -9, ad
+
+
+def test_bir_tonda_ayni_parca_iki_kez_yok():
+    sys.path.insert(0, str(RUNPOD.parent))
+    import otonom_audio as oa
+    kimlik = {k["dosya"]: k["id"] for k in json.loads((pathlib.Path(oa.MUZIK_DIZIN) / "katalog.json").read_text(encoding="utf-8"))}
+    for ruh, bilgi in oa.RUHLAR.items():
+        assert len({kimlik[m + ".opus"] for m in bilgi.muzik}) == len(bilgi.muzik), ruh
+
+
 def test_parca_uret_uctan_uca(tmp_path):
     dizin = _kutuphane(tmp_path, [_kayit("sakin_ambiyans/a.flac")], ["sakin_ambiyans/a.flac"])
     x, bilgi, uyarilar = MK.parca_uret("sakin_ambiyans", 12.0, 0, dizin)
