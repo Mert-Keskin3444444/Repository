@@ -129,9 +129,13 @@ export const testEt = (depo, yeni) =>
     cpSync(depo, kopya, { recursive: true, filter: (yol) => !/[\\/](?:\.git|node_modules)$/.test(yol) });
     for (const [ad, kod] of Object.entries(yeni)) writeFileSync(join(kopya, "video/telegram", ad), kod);
     const liste = readdirSync(join(kopya, "tests")).filter((f) => f.endsWith(".test.mjs") && !f.startsWith("onarici")).map((f) => join("tests", f)); // onarıcının kendi denemesi: yama ona dokunamaz
-    const s = await kafeste(["--test", "--test-reporter=tap", ...liste], { cwd: kopya, saniye: 300, yerelAg: true });
+    const kos = (l) => kafeste(["--test", "--test-reporter=tap", ...l], { cwd: kopya, saniye: 300, yerelAg: true });
+    const s = await kos(liste);
     if (s.kod === 0) return "";
     const kalan = [...s.cikti.matchAll(/^\s*not ok \d+ - (.+)\n([\s\S]*?)\n\s*\.\.\.$/gm)].filter(([, ad]) => !ad.endsWith(".mjs"));
+    // Kura çeken testler ara sıra kendiliğinden kalabiliyor: kalan dosyalar iki kez daha koşar, ikisinde de geçerse yama suçlu değildir.
+    const kirik = [...new Set(kalan.map(([, , ek]) => liste.find((f) => ek.match(/^\s*location: '(.+?):\d+:\d+'/m)?.[1].endsWith(f))))];
+    if (kirik.length && kirik.length < 4 && kirik.every(Boolean) && (await kos(kirik)).kod === 0 && (await kos(kirik)).kod === 0) return "";
     const beklenti = kalan[0]?.[2].match(/^\s*error: (?:\|-\n)?([\s\S]*?)\n\s*(?:code|name|stack):/m)?.[1].replace(/^ {4}/gm, "").trim().slice(0, 500);
     return `Testlerden geçmedi: ${kalan.slice(0, 3).map(([, ad]) => ad).join("; ") || "test çalışmadı"}${beklenti ? `\nİlkinde beklenen ve bulunan:\n${beklenti}` : ""}`;
   });

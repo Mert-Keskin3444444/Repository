@@ -29,7 +29,11 @@ const KOTU = `export default {
   },
   async zaman(b) { b.yok.yok; },
 };`;
-const ORNEKLER = { hatirlatici: ORNEK, kotu: KOTU, sabah: SABAH, ...Object.fromEntries([1, 2, 3, 4].map((n) => [`ek${n}`, SABAH.replace("/sabah", `/ek${n}`).replace("🌅 Sabah", `Ek ${n}`).replace("[1, 3]", "[7]")])) };
+const YALNIZ_SAAT = `export default {
+  komut: "/dun_ozeti", ad: "📊 Dün Özeti", aciklama: "Dünü özetler", saatler: ["12:00"],
+  async zaman(b) { await b.bildir(["Özet hazır"]); },
+};`;
+const ORNEKLER = { hatirlatici: ORNEK, kotu: KOTU, dun_ozeti: YALNIZ_SAAT, sabah: SABAH, ...Object.fromEntries([1, 2, 3, 4].map((n) => [`ek${n}`, SABAH.replace("/sabah", `/ek${n}`).replace("🌅 Sabah", `Ek ${n}`).replace("[1, 3]", "[7]")])) };
 
 let klasor, worker, Yazar, OZ, store, tg, env, aglar;
 before(async () => {
@@ -105,6 +109,12 @@ test("saatli özellik gününde ve saatinde bir kez çalışır; kapatılınca s
   assert.equal(await tur("2026-12-30T06:00:02Z"), "");
   assert.match(await dokun("/ozellikler ac sabah"), /Kuyruk: 0/);
   assert.match(await tur("2026-12-30T06:15:02Z"), /Günaydın/);
+});
+
+test("yalnız saatinde yazan özelliğin ekranını bot çizer", async () => {
+  assert.match(await dokun("/dun_ozeti"), /📊 Dün Özeti[\s\S]*Dünü özetler[\s\S]*her gün 12:00[\s\S]*kendisi yazar/);
+  assert.ok(tuslar().includes("/ozellikler kapat dun_ozeti"));
+  assert.match(await tur("2026-12-28T09:00:02Z"), /Özet hazır/);
 });
 
 test("bozuk özellik ötekileri ve zamanlayıcıyı durdurmaz; hatası deftere girer", async () => {

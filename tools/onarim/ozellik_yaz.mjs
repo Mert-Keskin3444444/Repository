@@ -37,7 +37,7 @@ The bot imports your file and calls it with "b", the only thing your code can to
 - Read-only data: await b.kuyruk() = waiting videos [{ id, baslik, sure (seconds), kalite, tur: "short"|"video", tarz }]; await b.videolar() = produced videos, newest first [{ id, baslik, tur, sure, durum: "yayinda"|"onay"|"yuklenemedi"|"hata"|"gizli"|"silindi", dk (minutes it took), usd (cost), ts, videoId }]; await b.izlenme() = { videoId: views } (a video may be missing: use || 0, and videoId may be ""); await b.kanal() = [{ gun, abone, izlenme, video }] one total per day, oldest first; await b.plan() = [{ videoId, ts }]; await b.uretim() = { baslik, asama, yuzde } or null.
 - await b.yazdir("Turkish instruction and data"): short Turkish text written by AI, may return "". await b.ara("query"): web search snippets as text, may return "". Handle "".
 - b.e(x) escapes, b.kisa(x, n) shortens, b.para(usd), b.say(n), b.tarih(ts) = "28.12 09:00". b.vakit("yarın 9:30 ara") = { ts, metin: "ara" } finds the next time written in a text, or null.
-The file is only: optional small const helpers, then export default { komut, ad, aciklama, ekran, ... } exactly like the example. For work at a fixed time write saatler: ["09:00"] (minutes 00, 15, 30 or 45), optional gunler: [1, 5], and async zaman(b). For work that must look every 15 minutes write surekli: true and zaman(b), and send only when there is something new.
+The file is only: optional small const helpers, then export default { komut, ad, aciklama, ekran, ... } exactly like the example. For work at a fixed time write saatler: ["09:00"] (minutes 00, 15, 30 or 45), optional gunler: [1, 5], and async zaman(b); if the feature does nothing else, leave ekran out and the bot draws its screen. For work that must look every 15 minutes write surekli: true and zaman(b), and send only when there is something new.
 Reply in exactly this format and nothing else:
 NEDEN: one short Turkish sentence telling the owner what the feature does and how to use it
 KOD:
@@ -61,6 +61,18 @@ HAYIR: short Turkish reason otherwise.`;
 const HESAP = `You check the numbers on a new screen of a Telegram bot. What its author expected was worked out by hand and is often wrong. Work the numbers out yourself from the sample data and the wish. Times ts are milliseconds; use the days given in simdi. Finish with exactly one line:
 EKRAN if the numbers on the screen are right
 YANLIS: short Turkish sentence with the right numbers otherwise`;
+
+/** Küçük modeller doğru kodu yazıp örneğin adını taşıyor: kod başka bir özelliğinki değilse yalnız adı yeniden sorulur. */
+const AD_SOR = `Name a small feature of a Telegram bot for its Turkish owner. Reply with one line: AD: one emoji and 2 or 3 plain Turkish words, at most 28 characters, different from every name in use.`;
+const harf = (x) => x.toLocaleLowerCase("tr").replace(/[^\p{L}\d]/gu, "");
+const satirlari = (kod) => kod.split("\n").map((x) => x.trim()).filter((x) => x.length > 12);
+async function yeniAd(kod, istek, olan, dosyalar, sor) {
+  const ayni = olan.find((x) => harf(x.ad) === harf(ozellikAlani(kod, "ad"))), onun = new Set(satirlari(dosyalar[ayni.dosya])), kendi = satirlari(kod);
+  if (kendi.filter((x) => onun.has(x)).length > kendi.length / 2) return "";
+  const { metin } = await sor([{ role: "system", content: AD_SOR }, { role: "user", content: `WISH: ${istek}\nWHAT IT DOES: ${ozellikAlani(kod, "aciklama")}\nNAMES IN USE: ${olan.map((x) => x.ad).join(", ")}` }]);
+  const ad = String(metin || "").match(/AD:\s*(.+)/)?.[1].replace(/[*"'`]/g, "").trim() || "";
+  return harf(ad) && ad.length <= 32 && !/[:<>&\\$]/.test(ad) && !olan.some((x) => harf(x.ad) === harf(ad)) ? ad : "";
+}
 
 /** Botta kullanılan komut yerine özelliğin adından boş bir komut: "📅 Sabah Özeti" → sabah_ozeti */
 function bosKomut(ad, kimlik, dolu) {
@@ -157,6 +169,9 @@ export async function ozellikYaz({ dosyalar, istek, eski = "", sor, testler }) {
       y.kod = once.kod;
       metin = `${once.yama.split("DENEME")[0]}${metin}`;
     }
+    const adAyni = () => olan.some((x) => harf(x.ad) === harf(ozellikAlani(y.kod, "ad")) && x.kimlik !== eski);
+    const ad = !eski && adAyni() && (await yeniAd(y.kod, istek, olan, dosyalar, sor));
+    if (ad) y = yanitOku((metin = metin.split(ozellikAlani(y.kod, "ad")).reduce((bas, son) => `${bas}${/[/\w]$/.test(bas) ? ozellikAlani(y.kod, "ad") : ad}${son}`))); // adı komutuyla aynıysa komuta dokunulmaz
     let komut = ozellikAlani(y.kod, "komut");
     if (!eski && dolu.has(komut.slice(1))) {
       const yeni = `/${bosKomut(ozellikAlani(y.kod, "ad"), komut.slice(1), dolu)}`;
@@ -164,14 +179,14 @@ export async function ozellikYaz({ dosyalar, istek, eski = "", sor, testler }) {
       y = yanitOku(metin);
       komut = yeni;
     }
-    const kimlik = komut.slice(1), dosya = `ozellik_${kimlik}.js`, adi = ozellikAlani(y.kod, "ad"), harf = (x) => x.toLocaleLowerCase("tr").replace(/[^\p{L}\d]/gu, "");
+    const kimlik = komut.slice(1), dosya = `ozellik_${kimlik}.js`, adi = ozellikAlani(y.kod, "ad");
     const saat = y.kod.match(/saatler:\s*\[\s*["'](\d\d:\d\d)/)?.[1];
     if (!y.adimlar.length) y.adimlar = [{ dokun: komut }, ...(saat ? [{ zaman: saat }] : [])];
     const sonuc = await (async () => {
       if (!y.kod) return { hata: kesik ? "Yanıt yarıda kesildi: dosya çok uzun, daha kısa yaz" : "Yanıtta KOD bloğu yok" };
       if (!/^\/[a-z][a-z0-9_]{2,23}$/.test(komut) || !KENDI_DOSYA.test(dosya)) return { hata: 'export default içinde komut: "/kucuk_harf" satırı olmalı' };
       if (eski && komut !== eskiKomut) return { hata: `komut ${eskiKomut} olarak kalmalı` };
-      if (olan.some((x) => harf(x.ad) === harf(adi) && x.kimlik !== eski)) return { hata: `"${adi}" başka bir özelliğin adı; isteğe uyan ayrı bir ad ve komut seç, o özelliğin kodunu taşıma` };
+      if (adAyni()) return { hata: `"${adi}" başka bir özelliğin adı; isteğe uyan ayrı bir ad ve komut seç, o özelliğin kodunu taşıma` };
       const kusur = ozellikKusuru(y.kod);
       if (kusur) return { hata: kusur };
       const yeni = { [dosya]: y.kod, [LISTE]: listeKur([...new Set([...olan.map((x) => x.kimlik), kimlik])].sort()) };

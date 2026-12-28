@@ -297,6 +297,21 @@ test("eklenen özellik, üstüne başkası eklense de geri alınır; hatası ona
   assert.equal(deftere()[0].durum, "geri_alindi", g.cikti);
   const liste = await dokun("/ozellikler");
   assert.ok(!liste.includes("birinci_oz") && liste.includes("ikinci_oz"));
+
+  // Doğru kodu başka özelliğin adıyla yazan modele dosya baştan yazdırılmaz, yalnız adı sorulur; saatinde yazan özellik ekran istemez.
+  const SAYI = `export default {
+  komut: "/ikinci_oz", ad: "ikinci_oz", aciklama: "Her sabah bekleyen video sayısını yazar", saatler: ["09:00"],
+  async zaman(b) {
+    const bekleyen = await b.kuyruk();
+    await b.bildir(["Bekleyen video sayısı: " + bekleyen.length]);
+  },
+};`;
+  await dokun("/gelistir Her sabah kaç videonun beklediğini yaz");
+  yz = ["YENI", `NEDEN: x\nKOD:\n\`\`\`js\n${SAYI}\n\`\`\`\nDENEME: {"zaman":"09:00"}\nBEKLENEN: Bekleyen video sayısı: 3`, "AD: 🌅 Sabah Sayısı", "EVET"];
+  const a = await onarici();
+  assert.equal(deftere().at(-1).ekran, "/sabah_sayisi", a.cikti + sorulan.at(-1));
+  assert.match(sorulan[2], /NAMES IN USE:[^\n]*ikinci_oz/);
+  assert.match(await dokun("/sabah_sayisi"), /🌅 Sabah Sayısı[\s\S]*her gün 09:00/);
 });
 
 test("botun kendi fikri: yeni özellik ekler, Mert'in beğendiğine benzetir, geri aldığını tekrarlamaz", async () => {

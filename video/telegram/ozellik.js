@@ -24,7 +24,7 @@ export function ozellikKusuru(x) {
   if (!/^\/[a-z][a-z0-9_]{2,23}$/.test(x.komut)) return "komut /kucuk_harf biçiminde olmalı";
   if (typeof x.ad !== "string" || !x.ad.trim() || x.ad.length > 32 || /[:<>&\n]/.test(x.ad)) return "ad en çok 32 harf, düz yazı olmalı";
   if (typeof x.aciklama !== "string" || !x.aciklama.trim() || x.aciklama.length > 160) return "aciklama en çok 160 harf olmalı";
-  if (typeof x.ekran !== "function") return "ekran(b, parca) işlevi yok";
+  if (typeof x.ekran !== "function" && (x.ekran !== undefined || typeof x.zaman !== "function")) return "ekran(b, parca) işlevi yok"; // yalnız saatinde yazanın ekranını bot çizer
   if (["yanit", "zaman"].some((k) => x[k] !== undefined && typeof x[k] !== "function")) return "yanit ve zaman işlev olmalı";
   if (x.saatler !== undefined && !(Array.isArray(x.saatler) && x.saatler.length && x.saatler.length <= 6 && x.saatler.every((s) => /^([01]\d|2[0-3]):(00|15|30|45)$/.test(s)))) return 'saatler ["09:00"] gibi, çeyrek saatlerden olmalı';
   if (x.gunler !== undefined && !(Array.isArray(x.gunler) && x.gunler.every((g) => Number.isInteger(g) && g >= 1 && g <= 7))) return "gunler 1 (Pazartesi) ile 7 (Pazar) arası sayılar olmalı";
@@ -150,7 +150,10 @@ export async function ozellikKomutu(cmd, parts, o) {
   const durum = await oku(o, DURUM, {});
   if (x) {
     if (durum[ad]?.kapali) await ciz(o, [`⏸ <b>${e(x.ad)}</b> kapalı.`, "Kendiliğinden bir şey yapmaz, kaydı durur."], [[dugme("▶️ Aç", `/ozellikler ac ${ad}`), dugme("🧩 Özelliklerim", "/ozellikler"), ANA]]);
-    else await x.ekran(elVer(ad, x, o, durum, parts.length > 1), parts.slice(1));
+    else {
+      const b = elVer(ad, x, o, durum, parts.length > 1);
+      await (x.ekran ? x.ekran(b, parts.slice(1)) : b.goster([e(x.aciklama), "", zamani(x), "Zamanı gelince sana kendisi yazar."]));
+    }
     return true;
   }
   const [, is, secilen] = parts;
