@@ -604,6 +604,60 @@ def tek_orgu(metin: str) -> str:
     return _at_kuyrugu(_ORGU.sub(yaz, metin))
 
 
+# Çiftçi şapkasını havaya atarken başında ikinci bir şapka kaldı (28 Aralık): tarif onu her sahnede giydiriyordu.
+_BASLIK_ADI = r"(?:hat|cap|beret|beanie|helmet|bonnet|turban|crown|headscarf)"
+_MONT_ADI = r"(?:coat|overcoat|raincoat|jacket|parka|cloak|cape|scarf|shawl|cardigan|blazer)"
+_CIKARIR = re.compile("|".join((
+    rf"\b(?:tak(?:es?|ing)|pull(?:s|ing)?|tear(?:s|ing)?|whip(?:s|ping)?|shrug(?:s|ging)?|slip(?:s|ping)?|peel(?:s|ing)?|strip(?:s|ping)?|lift(?:s|ing)?)\s+off\s+(?:his|her|its|the)\s+(?:[\w-]+\s+){{0,4}}?(?P<g1>{_BASLIK_ADI}|{_MONT_ADI})\b",
+    rf"\b(?:tak(?:es?|ing)|pull(?:s|ing)?|lift(?:s|ing)?|remov(?:es?|ing)|tear(?:s|ing)?|rip(?:s|ping)?|blow(?:s|ing)?|snatch(?:es|ing)?|knock(?:s|ing)?|whip(?:s|ping)?)\s+(?:his|her|its|the)\s+(?:[\w-]+\s+){{0,4}}?(?P<g2>{_BASLIK_ADI}|{_MONT_ADI})\s+(?:off|from\s+(?:his|her|its)\s+(?:head|hair|shoulders))\b",
+    rf"\b(?:remov(?:es?|ing)|los(?:es?|ing)|(?:shrugs?|slips?|climbs?|wriggles?)\s+out\s+of)\s+(?:his|her|its|the)\s+(?:[\w-]+\s+){{0,4}}?(?P<g3>{_BASLIK_ADI}|{_MONT_ADI})\b",
+    rf"\b(?:throw(?:s|ing)?|toss(?:es|ing)?|fling(?:s|ing)?|hurl(?:s|ing)?|wav(?:es?|ing)|drop(?:s|ping)?)\s+(?:his|her|its|the)\s+(?:[\w-]+\s+){{0,4}}?(?P<g4>{_BASLIK_ADI})\b(?!\s+(?:back\s+)?on\s+(?:his|her|its)\s+(?:own\s+)?head)",
+    rf"\b(?:hold(?:s|ing)?|clutch(?:es|ing)?|press(?:es|ing)?|twist(?:s|ing)?|grip(?:s|ping)?|crush(?:es|ing)?)\s+(?:his|her|its|the)\s+(?:[\w-]+\s+){{0,4}}?(?P<g5>{_BASLIK_ADI})\s+(?:in|between|against|over|to)\s+(?!(?:his|her|its|the)\s+(?:head|hair)\b)",
+    rf"\b(?:wrap(?:s|ping)?|drap(?:es?|ing)|put(?:s|ting)?|plac(?:es?|ing)|lay(?:s|ing)?|throw(?:s|ing)?|slip(?:s|ping)?|hang(?:s|ing)?|set(?:s|ting)?)\s+(?P<onun>his|her)\s+(?:own\s+)?(?:[\w-]+\s+){{0,4}}?(?P<g6>{_BASLIK_ADI}|{_MONT_ADI})\s+"
+    r"(?:around|over|on|onto|about|across)\s+(?!(?P=onun)\s+(?:own\s+)?(?:head|shoulders?|neck|back|body|hair|arms?)\b)",
+    rf"\b(?:hand(?:s|ing)?|giv(?:es?|ing)|offer(?:s|ing)?|lend(?:s|ing)?|pass(?:es|ing)?)\s+(?:(?:him|her|them|the\s+(?:[\w-]+\s+){{0,3}}?[\w-]+)\s+)?(?:his|her)\s+(?:own\s+)?(?:[\w-]+\s+){{0,4}}?(?P<g7>{_BASLIK_ADI}|{_MONT_ADI})\b",
+    rf"\b(?:his|her|its|the)\s+(?:[\w-]+\s+){{0,4}}?(?P<g8>{_BASLIK_ADI})\s+(?:falls|flies|blows|tumbles|sails|spins|lands|rolls|drops)\s+(?:off|away|from|to|into|onto|through|across|over|down)\b(?!\s+(?:(?:his|her|its|the|one)\s+)?(?:eyes?|forehead|brows?|ears?|face|nose)\b)")), re.I)
+_KOYAR = r"(?:an?|his|her|its|one)\s+(?:(?!(?:and|with|wearing|over|under|an?)\b)[\w'’-]+\s+){0,6}?"
+
+
+def cikardigi(tarif: str, oteki: str, ozel: str) -> list[str]:
+    """Kişinin bu sahnede üstünden çıkan şapkası ya da montu ("straw hat"in "hat"i). İki kişide de aynı addan varsa hangisi olduğu bilinmez."""
+    adlar = dict.fromkeys(x.lower() for m in _CIKARIR.finditer(ozel) for a, x in m.groupdict().items() if x and a != "onun")
+    return [x for x in adlar if re.search(rf"\b{x}\b", tarif, re.I) and not re.search(rf"\b{x}\b", oteki, re.I)]
+
+
+def giysisiz(tarif: str, ad: str) -> str:
+    """Tarifin giysi sıralamasından bir parçası çıkmış hâli: "wearing a straw hat, a blue shirt and boots" -> "wearing a blue shirt and boots"."""
+    parca = rf"{_KOYAR}{ad}\b(?:\s+(?:buttoned|pulled|tied|with)\b[^,.;]*?(?=,|\.|;|\s+and\s))?"
+    for eski, yeni in ((rf"\b(wearing|wears|dressed in|in|with)\s+{parca}(?:,\s*(?:and\s+)?|\s+and\s+)", r"\1 "), (rf",?\s+(?:and\s+)?(?:wearing|dressed in|in)\s+{parca}(?=[,.;])", ""),
+                       (rf",\s*(?:and\s+)?{parca}(?=[,.;]|\s+and\s)|\s+and\s+{parca}", "")):
+        if (yeni_tarif := re.sub(eski, yeni, tarif, count=1, flags=re.I)) != tarif:
+            return yeni_tarif
+    return tarif
+
+
+def cikani_yaz(bas: str, ozel: str, ikinci: str = "") -> tuple[str, str, str]:
+    """(kahraman, olay, ikinci kişi): şapkasını çıkaranın tarifinden şapka düşer, başının açık olduğu yazılır. "He throws his straw hat into the air"
+    iki şapka çizdirmişti; aynı tohumda şapka tarifte yazılmayıp "His head is bare." denince yalnız havadaki kaldı."""
+    ortak = _cumleler(bas)
+    dunya = _dunya(ortak)
+    kendi, ek = " ".join(c for c in ortak if c not in dunya), []
+    for kim, oteki in ((kendi, ikinci), (ikinci, kendi)):
+        for ad in cikardigi(kim, oteki, ozel) if kim else []:
+            if not re.fullmatch(_BASLIK_ADI, ad, re.I):
+                continue
+            if kim is kendi:
+                ortak = [c if c in dunya else giysisiz(c, ad) for c in ortak]
+            else:
+                ikinci = giysisiz(ikinci, ad)
+            ek.append(f"The head of the {_ad(kim)} is bare.")
+    if not ek:
+        return bas, ozel, ikinci
+    olaylari = _cumleler(ozel)
+    sira = next((i for i, c in enumerate(olaylari) if _CIKARIR.search(c)), len(olaylari) - 1)
+    return " ".join(ortak), " ".join([*olaylari[:sira + 1], *ek, *olaylari[sira + 1:]]), ikinci
+
+
 # "In her thirties" yazan postacı ellisinde, "in her forties" yazan saatçi altmışına yakın çizildi. Söz dururken yanına yazılan "smooth firm skin" az
 # değiştirdi, yaş sayıyla söylenince ikisi de yaşında çıktı (28 Aralık). Kırklarındakini aynı söz yirmi sekizinde gösterdi, ona yalnız sayı yazılır;
 # "young" yirminin altına indiriyor. Otuzlarındaki erkek zaten yaşında çiziliyor, bu yazımla yirmi ikisinde göründü: yalnız kadına yazılır. Yüzü
@@ -1737,6 +1791,8 @@ def sahne_promptu(bas: str, ozel: str, son: str, kimlik: str = KIMLIK, ikinci: s
                       ozel, flags=re.I)
     from otonom_denetci import _insan
 
+    if no != AYRINTI:
+        bas, ozel, ikinci = cikani_yaz(bas, ozel, ikinci)
     yakin, insan = "outside the frame" in olcek, bool(_insan(bas))
     if no == YAKIN_YUZ:
         ozel = on_plansiz(ozel, nesne)

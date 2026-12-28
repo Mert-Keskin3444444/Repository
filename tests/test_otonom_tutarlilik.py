@@ -2006,6 +2006,37 @@ def test_atin_akitmasi_yildiz_cizilmez(metin, yeni):
     assert k.tabela_resmi(metin) == (yeni or metin)
 
 
+CIFTCI = "An old farmer in his seventies, with a bushy white mustache, wearing a straw hat, a blue checkered shirt, a navy wool coat and muddy boots."
+
+
+@pytest.mark.parametrize("olay, cikan", [
+    ("He throws his straw hat into the air.", ["hat"]), ("He takes his hat off.", ["hat"]), ("He holds his hat against his chest.", ["hat"]), ("The wind tears his hat from his head.", ["hat"]),
+    ("He puts his straw hat on the boy's head.", ["hat"]), ("His hat flies off.", ["hat"]), ("He takes off his coat and wraps it around the boy.", ["coat"]), ("He drapes his coat over her shoulders.", ["coat"]),
+    ("He hands the boy his coat.", ["coat"]), ("He holds his hat to his head in the wind.", []), ("He puts his hat on his head.", []), ("He pulls his coat over his shoulders.", []),
+    ("His hat falls over his eyes.", []), ("His coat trails behind him.", []), ("He lifts his hat.", []), ("He throws the hat back on his head.", []), ("He looks at the hat on the table.", [])])
+def test_ustunden_cikan_giysi_taninir(olay, cikan):
+    assert k.cikardigi(CIFTCI, "", olay) == cikan and k.cikardigi(CIFTCI, "the boy, a boy of seven in a hat and a coat.", olay) == []
+
+
+@pytest.mark.parametrize("tarif, ad, kalan", [
+    (CIFTCI, "hat", CIFTCI.replace("a straw hat, ", "")), (CIFTCI, "coat", CIFTCI.replace(", a navy wool coat", "")), ("A man in a grey flat cap and a brown wool vest.", "cap", "A man in a brown wool vest."),
+    ("A man wearing a red cap.", "cap", "A man."), ("He wears a navy wool coat, a red knitted cap and gold glasses.", "cap", "He wears a navy wool coat and gold glasses."),
+    ("a tall man with a grey moustache, grey trousers and a flat dark green cap.", "cap", "a tall man with a grey moustache, grey trousers."), ("A man in a coat.", "cap", "A man in a coat.")])
+def test_giysisiz_yalniz_o_parcayi_cikarir(tarif, ad, kalan):
+    assert k.giysisiz(tarif, ad) == kalan
+
+
+def test_sapkasini_atanin_basi_acik_cizilir():
+    """Çiftçi şapkasını havaya atarken başında ikinci bir şapka kaldı."""
+    bas = f"{CIFTCI} A small mountain farm at sunrise."
+    atar = k.sahne_promptu(bas, "He throws his straw hat into the air. Mist swirls. Full-body shot, 35mm lens.", "Film look.")
+    assert "into the air. The head of the farmer is bare. Mist swirls." in atar and "wearing a blue checkered shirt" in atar and "a small mountain farm" in atar.lower()
+    yurur = k.sahne_promptu(bas, "He walks to the well. Full-body shot, 35mm lens.", "Film look.")
+    assert "wearing a straw hat" in yurur and "is bare" not in yurur
+    ikili = k.sahne_promptu(bas, "The boy waves his cap. Full-body shot, 35mm lens.", "Film look.", ikinci="the boy, a boy of seven with a red cap and a grey sweater.")
+    assert "The head of the boy is bare." in ikili and "red cap" not in ikili and "a straw hat" in ikili
+
+
 def test_tabela_resmi_cizilen_metinde(tmp_path, monkeypatch):
     cizimler = _yan_cizim(monkeypatch)
     k.kareleri_uret([re.sub(r"(?<=\. )(?=[A-Z])", "A red neon pharmacy sign glows above. ", x, count=1) for x in YAN_SAHNELER], 16, 32, 42, 1, str(tmp_path), "cpu")
