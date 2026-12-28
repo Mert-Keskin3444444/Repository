@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { cizgiTohumu } from "../video/telegram/konu.js";
 import { konusurMu } from "../video/telegram/konusma.js";
-import { cizgiDunyasi, cizilenMi, GRUPLAR, gorunumAnahtarlari, gorunumKurali, tarzAdaylari, TARZLAR, turler, TURLER, turuOlur } from "../video/telegram/tarz.js";
+import { cizgiDunyasi, cizilenMi, dokuMaddesi, GRUPLAR, gorunumAnahtarlari, gorunumKurali, tarzAdaylari, TARZLAR, turler, TURLER, turuOlur, yabanciDoku } from "../video/telegram/tarz.js";
 
 const py = (ad) => readFileSync(new URL(`../video/${ad}`, import.meta.url), "utf8");
 
@@ -52,4 +52,11 @@ test("çizgi dünyasının tohumları tükenmez ve tam cümledir; dudak oynatan 
   const acik = { konusma: "acik" };
   assert.deepEqual(["sinematik", "anime", "pixar", "western"].map((k) => konusurMu(acik, k)), [true, true, true, true]);
   assert.deepEqual(["piksel", "kece", "golge", "doga"].map((k) => konusurMu(acik, k)), [false, false, false, false]);
+});
+
+test("çizilen dünyanın kare metninde gerçek çekimin dokusu kalmaz, kendi malzemesi kalır", () => {
+  const [piksel, kece, film] = ["piksel", "kece", "sinematik"].map((k) => yabanciDoku(TARZLAR[k]));
+  for (const x of ["The surface of the grey metal is covered in fine grit.", "shallow depth of field", "shot on a 35mm lens"]) assert.ok(piksel(x) && kece(x) && !film(x), x);
+  assert.ok(!kece("The fibers of the felted vest catch the light.") && !piksel("It pushes the grey boulder toward the edge."));
+  assert.ok(dokuMaddesi(TARZLAR.kece).includes("felted wool") && dokuMaddesi(TARZLAR.sinematik).includes("gözenek"));
 });

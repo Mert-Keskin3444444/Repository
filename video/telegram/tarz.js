@@ -131,10 +131,22 @@ export const CIZGI_DUNYASI =
   "Bu görünüm çizilmiş bir dünyadır: kahramanın işi abartılı ve hareketli, duygusu yüzünden ve bütün bedeninden okunur olsun; dünyanın tek garip kuralını ilk iki sahne göstersin, dönüş o kuraldan çıksın. ";
 /** Tarzı kendisi seçen yazara: çizilen görünümler ancak adıyla istenince seçilir, listeleri kısadır. */
 export const gorunumAnahtarlari = `Kullanıcı görünümü adıyla istediyse şunlardan biri: ${Object.entries(TARZLAR).filter(([, t]) => t.malzeme).map(([k, t]) => `"${k}" (${t.ad.replace(/^\S+ /, "")})`).join(", ")}.\n`;
+const GERCEK_DOKU = /\b(?:grit(?:ty)?|grim(?:e|y)|pores?|fib(?:er|re)s?|textures?|scuff\w*|photo(?:graphic|real\w*)|realistic|film grain|\d+ ?mm|(?:telephoto|wide-angle|macro) lens|depth of field|bokeh)\b/i;
+/** Çizilen dünyaya giren gerçek çekim sözü: deneme yazımında piksel robotun metali "covered in fine grit" çıktı. Kendi malzemesini anlatan cümle kalır. */
+export const yabanciDoku = (stil) => {
+  if (!stil?.malzeme) return () => false;
+  const kendi = new RegExp(`\\b(?:${stil.malzeme.match(/[a-z]{4,}/g).join("|")})`, "i");
+  return (c) => GERCEK_DOKU.test(c) && !kendi.test(c);
+};
+/** 4. madde: gerçek yüzeyin gözle ancak görülen ayrıntısı ya da çizilen dünyanın malzemesi. */
+export const dokuMaddesi = (stil) =>
+  stil?.malzeme
+    ? `en yakın eşyanın "${stil.malzeme}" olduğunu gösteren tek sade ayrıntı; toz, çizik, pas, gözenek, lif gibi gerçek yüzey yazma`
+    : 'en yakın yüzeyin gözle ancak fark edilen tek gerçek ayrıntısı (gözenek, tüy telciği, pas, ahşabın lifi); yüzde ya da sakalda damla yazma, ip gibi donup kalır, "soaked" yeter';
 /** Görüntü yönetmenine: gerçek çekim sözleri (gözenek, lens, film greni) çizilen görünümle çelişir, kare ikisinin arası çıkar. */
 export const gorunumKurali = (stil) =>
   (stil?.malzeme
-    ? `Bu görünüm gerçek çekim DEĞİLDİR: her şey "${stil.malzeme}" ile yapılmıştır. "photo", "realistic", "pores", "lens", "film grain" hiçbir alanda geçmez; 4. madde DOKU bu malzemeyi anlatır; karakterin yüzü, saçı ve giysisi büyük, sade ve düz renkli parçalarla tarif edilir.\n`
+    ? `Bu görünüm gerçek çekim DEĞİLDİR: her şey "${stil.malzeme}" ile yapılmıştır. "photo", "realistic", "pores", "lens", "film grain" hiçbir alanda geçmez; karakterin yüzü, saçı ve giysisi büyük, sade ve düz renkli parçalarla tarif edilir.\n`
     : "") +
   // Siyah beyaz çizgi filmde "brown vest" yazan kahramanın yeleği gerçekten kahverengi çizildi
   (stil?.tekTon ? 'Bu görünüm tek tonludur: hiçbir alanda renk adı yazma, doygun renk isteme; yalnız "dark", "pale", "striped" gibi ton ve desen yaz, kahramanı biçimi ayırt etsin.\n' : "");
