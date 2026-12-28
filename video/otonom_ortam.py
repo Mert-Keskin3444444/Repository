@@ -130,12 +130,13 @@ _BATAN = re.compile(r"\b(?:sun|moon|sunset|(?:day|sun)?light|glow) (?:(?:\w+ly|i
 _ESINTI = re.compile(rf"\b(?:{_ESINTI})\b", re.I)
 # Giden arabanın içi: kayıt, içeriden duyulan motor ve yol sesidir. İki kanıt ister, içerisi ve gidiş; duran, bozuk ya da oyuncak arabada çalmaz
 _ARABA = r"(?:car|taxi|cab|van|truck|lorry|jeep|pickup|minivan|limousine|hatchback|sedan|minibus)"
-_ARACTA = re.compile(rf"\b(?:inside (?:a|an|the|his|her|their) (?:[\w-]+ ){{0,3}}{_ARABA}|(?:in|on) the (?:back ?seat|passenger seat|driver'?s seat|front seat)|behind the (?:steering )?wheel(?! of (?:a|an|the) (?:[\w-]+ )?(?:boat|ship|yacht))"
+_KOLTUK = r"(?:(?:back|rear) ?seat|(?:front|passenger|driver'?s) seat)"
+_ARACTA = re.compile(rf"\b(?:(?:inside|(?:interior|inside|cabin|cab|dashboard|{_KOLTUK}) of) (?:a|an|the|his|her|their) (?:[\w-]+ ){{0,3}}{_ARABA}|(?:in|on|from) the {_KOLTUK}|behind the (?:steering )?wheel(?! of (?:a|an|the) (?:[\w-]+ )?(?:boat|ship|yacht))"
                      rf"|(?:hands?|fingers?) (?:[\w-]+ ){{0,3}}(?:on|around) (?:the|a) steering wheel|{_ARABA}(?:'s)? (?:interior|cabin|dashboard))\b", re.I)
 _GIDEN = re.compile(rf"\b(?:driv(?:es?|ing)(?! (?:rain|snow|wind))|(?:speeds?|races?|cruises?|rolls?|moves?|hurtles?|swerves?|bounces?) (?:\w+ly )?(?:down|along|through|across|over|past|toward\w*|forward|on)|(?:moving|speeding|racing) {_ARABA}"
                     rf"|(?:street ?lights?|city lights?|trees|buildings|fields|road|lamps?|headlights) (?:\w+ly )?(?:slides?|rush(?:es)?|pass(?:es)?|streaks?|blurs?|flash(?:es)?|stream|streams|sweeps?|flows?) (?:\w+ly )?(?:by|past|outside|across|along)"
                     r"|(?:presses|slams|steps|stamps) (?:[\w-]+ ){0,4}(?:gas|accelerator)(?: pedal)?|steers|(?:open|empty|winding) (?:road|highway) (?:ahead|stretches|unrolls))", re.I)
-_YOLSUZ = re.compile(r"\b(?:park(?:s|ed|ing)|abandoned|wreck\w*|rust\w*|broken|stopped|stops|stationary|crashed|toy|miniature|model|museum|scrap ?yard|garage|traffic jam|stuck|flying|(?:sail|motor|speed|fishing |row)?boat|ship|yacht|vessel|harbou?r|helm|coaster|carriage|wagon|sleigh|cockpit|aircraft|airplane|kart|arcade|simulator|(?:cable|elevator|dining|sleeping|subway|metro|tram|train|rail\w*|street|bumper) ?car"
+_YOLSUZ = re.compile(r"\b(?:park(?:s|ed|ing)|abandoned|wreck\w*|rust\w*|broken|stopped|stops|stationary|crashed|toy|miniature|model|museum|scrap ?yard|garage|showroom|dealership|car ?wash|(?:repair|body) ?shop|traffic jam|stuck|flying|(?:sail|motor|speed|fishing |row)?boat|ship|yacht|vessel|harbou?r|helm|coaster|carriage|wagon|sleigh|cockpit|aircraft|airplane|kart|arcade|simulator|(?:cable|elevator|dining|sleeping|subway|metro|tram|train|rail\w*|street|bumper) ?car"
                           r"|pull(?:s|ed)? (?:over|up)|brak(?:es?|ing)|(?:step|climb|get|jump)s? (?:\w+ )?out|engine (?:is |goes |falls )?(?:off|dead|silent|dies))\b", re.I)
 # Tarla, bahçe, park ve kır: gündüz kuş, gece cırcır böceği. "football field", "field of view" ya da "battlefield" tarla değildir
 _TARLA = re.compile(r"\b(?:"
