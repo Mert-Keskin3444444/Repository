@@ -26,7 +26,7 @@ const degerler = (alan) => Object.keys(VIDEO_AYAR[alan].degerler).join("|");
 const IZINLI = [
   `/is_tasi ${KIMLIK} (bas|yukari|asagi)`, `/is_kalite ${KIMLIK} (720p60|1080p60|4K60)`, `/uret_sil ${KIMLIK}`, "/uret_temizle evet",
   `/uret_yenile ${KIMLIK}`, "/uret_baslat", `/tekrar ${KIMLIK}`, `/devam ${KIMLIK}`, `/yukle_tekrar ${KIMLIK}`,
-  `/kapat ${KIMLIK} evet`, "/hepsinikapat", "/link", "/sistem", "/yayin_mod (auto|manuel|takvim)", `/takvim (saat (${TAKVIM_SAATLERI.join("|")})|diz)`, "/otofabrika (ac [135]|kapat)",
+  `/kapat ${KIMLIK} evet`, "/hepsinikapat", "/link", "/sistem", "/yayin_mod (auto|manuel|takvim)", `/takvim (saat (${TAKVIM_SAATLERI.join("|")})|diz|bosalt)`, "/otofabrika (ac [135]|kapat)",
   `/yayinla ${VIDEO}`, `/yt_gizle ${VIDEO} evet`, `/zamanla ${VIDEO} (iptal|\\d{10})`,
   `/altyazi (${degerler("altyazi")})`, `/is_altyazi ${KIMLIK} (${degerler("altyazi")})`, `/is_anlatici ${KIMLIK} (${degerler("anlatici")})`,
   `/is_kurgu ${KIMLIK} (${degerler("kurgu")})`, ...acikAyarlar().map(([k]) => `/video_ayar ${k} (${degerler(k)})`),

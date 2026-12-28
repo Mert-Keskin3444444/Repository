@@ -57,9 +57,9 @@ export async function takvimeKoy(o, videolar) {
   return Object.fromEntries(son.filter((p) => videolar.includes(p.videoId)).map((p) => [p.videoId, p.ts]));
 }
 
-/** Takvim modunda biten videonun bildirimi: metin ve düğmeler onay yerine yayın saatini gösterir. Mod kapalıysa null. */
+/** Takvim modunda biten videonun bildirimi: metin ve düğmeler onay yerine yayın saatini gösterir. Mod kapalıysa ya da Mert videoyu takvimden çıkardıysa null. */
 export async function takvimBildirimi(o, videoId, metin) {
-  if ((await o.a.yayinModu(o.env)) !== "takvim") return null;
+  if ((await o.a.yayinModu(o.env)) !== "takvim" || (await oku(o, "uretim_gecmis", [])).some((k) => k.videoId === videoId && k.takvim_disi)) return null;
   const ts = (await takvimeKoy(o, [videoId]))[videoId];
   const [ilk, , ...kalan] = String(metin).split("\n"); // ikinci satır "aşağıdan yayınla" der, burada geçersizdir
   return {
@@ -72,12 +72,16 @@ export async function takvimBildirimi(o, videoId, metin) {
   };
 }
 
-const siradaOlmayan = (gecmis, plan) => gecmis.filter((k) => k.durum === "onay" && k.videoId && !plan.some((p) => p.videoId === k.videoId)).reverse(); // önce biten önce çıkar
+const siradaOlmayan = (gecmis, plan) => gecmis.filter((k) => k.durum === "onay" && k.videoId && !k.takvim_disi && !plan.some((p) => p.videoId === k.videoId)).reverse(); // önce biten önce çıkar
 
-async function takvimEkrani(o, { not = "", mod: yeniMod, saatler: yeniSaatler } = {}) {
-  const [okunanMod, okunanSaatler, plan, gecmis, kuyruk] = await Promise.all([o.a.yayinModu(o.env), takvimSaatleri(o), oku(o, "yayin_plani", []), oku(o, "uretim_gecmis", []), o.a.kuyrukOku(o.env).catch(() => [])]);
+/** Takvim kapalıyken planda kalan videolar için uyarı; plan boşsa ya da takvim açıksa null. Elle verilen saatler de plandadır, moddan bağımsız yayınlanır. */
+export const kalanPlanNotu = (mod, plan) => (mod !== "takvim" && plan.length ? `⚠️ Saati verilmiş ${plan.length} video yine vakti gelince herkese açılır.` : null);
+export const bosaltTusu = () => dugme("🛑 Hepsini Takvimden Çıkar", "/takvim bosalt", "danger");
+
+async function takvimEkrani(o, { not = "", mod: yeniMod, saatler: yeniSaatler, plan: yeniPlan } = {}) {
+  const [okunanMod, okunanSaatler, okunanPlan, gecmis, kuyruk] = await Promise.all([o.a.yayinModu(o.env), takvimSaatleri(o), oku(o, "yayin_plani", []), oku(o, "uretim_gecmis", []), o.a.kuyrukOku(o.env).catch(() => [])]);
   // Az önce yazılan değer KV'den eski okunabilir: ekran onu elden alır.
-  const acik = (yeniMod || okunanMod) === "takvim", saatler = yeniSaatler || okunanSaatler;
+  const mod = yeniMod || okunanMod, acik = mod === "takvim", saatler = yeniSaatler || okunanSaatler, plan = yeniPlan || okunanPlan;
   const sira = [...plan].sort((x, y) => x.ts - y.ts).slice(0, 15);
   const bekleyen = siradaOlmayan(gecmis, plan);
   const adi = (id) => gecmis.find((k) => k.videoId === id)?.baslik || `Video ${id}`;
@@ -88,6 +92,7 @@ async function takvimEkrani(o, { not = "", mod: yeniMod, saatler: yeniSaatler } 
       not ? `${not}\n` : null,
       `🗓 <b>YAYIN TAKVİMİ</b>  •  ${acik ? "🟢 açık" : "⚪ kapalı"}`,
       acik ? "Biten her video gizli yüklenir, sıradaki boş saatte kendiliğinden herkese açılır." : "Açarsan biten videolar hemen çıkmaz: her biri sıradaki boş saatte kendiliğinden herkese açılır. Pod bir kez açılır, kanal her gün yayın yapar.",
+      kalanPlanNotu(mod, plan),
       "",
       `Günlük saatler: <b>${saatler.map(saatAdi).join(", ")}</b>`,
       ...(sira.length ? ["", ...sira.flatMap((p, i) => [`<b>${i + 1}.</b> ${gunluSaat(p.ts)}`, `     ${e(kisa(adi(p.videoId), 80))}`])] : ["", "Sırada video yok."]),
@@ -100,6 +105,7 @@ async function takvimEkrani(o, { not = "", mod: yeniMod, saatler: yeniSaatler } 
     [
       ...Array.from({ length: Math.ceil(sira.length / 5) }, (_, i) => sira.slice(i * 5, i * 5 + 5).map((p, n) => dugme(`${i * 5 + n + 1}`, `/yt ${p.videoId}`))),
       bekleyen.length ? [dugme(`➕ Bekleyen ${bekleyen.length} Videoyu Takvime Diz`, "/takvim diz")] : null,
+      plan.length ? [bosaltTusu()] : null,
       TAKVIM_SAATLERI.map((s) => dugme(`${saatler.includes(s) ? "✅ " : ""}${saatAdi(s)}`, `/takvim saat ${s}`)),
       [acik ? dugme("🚀 Yayın Modunu Değiştir", "/yayin_mod") : dugme("🗓 Takvimi Aç", "/takvim ac", "success")],
       [dugme("🔄 Yenile", "/takvim"), ANA],
@@ -129,6 +135,9 @@ export async function takvimKomutu(cmd, parts, o) {
     const bekleyen = siradaOlmayan(gecmis, plan);
     await takvimeKoy(o, bekleyen.map((k) => k.videoId));
     await takvimEkrani(o, { not: bekleyen.length ? `✅ ${bekleyen.length} video takvime dizildi, vakti gelince herkese açılacak.` : "✅ Takvime dizilecek video kalmamış." });
+  } else if (is === "bosalt") {
+    await yaz(o, "yayin_plani", []);
+    await takvimEkrani(o, { plan: [], not: "🛑 Takvim boşaldı. Videolar gizli kaldı, onayını bekliyor." });
   } else await takvimEkrani(o);
   return true;
 }

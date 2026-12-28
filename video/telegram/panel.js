@@ -644,16 +644,28 @@ function sonrakiSaatler(n, simdi = Date.now()) {
   return [0, 1, 2].flatMap((g) => SAATLER.map((s) => gece + (g * 24 + s) * 3600000)).filter((t) => t > simdi + 5 * 60000).slice(0, n);
 }
 
+/** Mert'in takvimden çıkardığı video toplu dizmeyle ya da podun yinelediği bildirimle geri girmesin; elle saat verince işaret kalkar. */
+async function takvimDisi(o, id, disi) {
+  const g = await gecmisOku(o);
+  const k = g.find((x) => x.videoId === id);
+  if (!k || Boolean(k.takvim_disi) === disi) return;
+  if (disi) k.takvim_disi = true;
+  else delete k.takvim_disi;
+  await yaz(o, "uretim_gecmis", g);
+}
+
 async function zamanla(o, id, secim) {
   const plan = await oku(o, "yayin_plani", []);
   const digerleri = plan.filter((p) => p.videoId !== id);
   if (secim === "iptal") {
     await yaz(o, "yayin_plani", digerleri);
-    return videoKarti(o, id, "✅ Zamanlama iptal edildi.");
+    await takvimDisi(o, id, true);
+    return videoKarti(o, id, "✅ Zamanlama iptal edildi. Sen açmadıkça ya da yeni saat vermedikçe yayınlanmaz.");
   }
   const ts = Number(secim) * 1000;
   if (ts > Date.now()) {
     await yaz(o, "yayin_plani", [...digerleri, { videoId: id, ts }]);
+    await takvimDisi(o, id, false);
     return videoKarti(o, id, `✅ ${tarih(ts)} için zamanlandı.`);
   }
   if (secim) return videoKarti(o, id, "⚠️ Seçilen saat geçti, zamanlanmadı. Yeni bir saat seç.");

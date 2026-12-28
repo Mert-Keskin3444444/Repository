@@ -160,6 +160,39 @@ test("saatler açılıp kapanır, son saat kaldırılamaz; bekleyen videolar ön
   assert.match(b.son().text, /<b>18:00<\/b>/);
 });
 
+test("takvimden çıkarılan video toplu dizmeyle ve yinelenen bildirimle geri girmez; elle saat verilince işaret kalkar", async () => {
+  const d = kur({ kv: { yt_upload_mode: "takvim", yayin_plani: [{ videoId: V1, ts: Date.now() + 86400000 }], uretim_gecmis: [kayit("a", V1), kayit("b", V2)] } });
+  await d.dokun(`/zamanla ${V1} iptal`);
+  assert.deepEqual(d.json("yayin_plani"), []);
+  await d.dokun("/takvim");
+  assert.match(JSON.stringify(d.son()), /Bekleyen 1 Videoyu/);
+  await d.dokun("/takvim diz");
+  assert.deepEqual(d.json("yayin_plani").map((p) => p.videoId), [V2]);
+  await d.bitti("a", V1);
+  assert.deepEqual(d.json("yayin_plani").map((p) => p.videoId), [V2], "podun yinelediği bildirim takvime sokmaz");
+  const ts = Math.floor(Date.now() / 1000) + 7200;
+  await d.dokun(`/zamanla ${V1} ${ts}`);
+  assert.deepEqual(d.json("yayin_plani").map((p) => p.videoId).sort(), [V1, V2]);
+  assert.ok(d.json("uretim_gecmis").every((k) => !("takvim_disi" in k)));
+});
+
+test("takvim kapanınca saati verilmiş videolar ekranda söylenir ve tek dokunuşla takvimden çıkar", async () => {
+  const plan = [{ videoId: V1, ts: Date.now() + 3600000 }, { videoId: V2, ts: Date.now() + 7200000 }];
+  const d = kur({ kv: { yt_upload_mode: "takvim", yayin_plani: plan, uretim_gecmis: [kayit("a", V1), kayit("b", V2)] } });
+  await d.dokun("/yayin_mod manuel");
+  assert.match(d.son().text, /Saati verilmiş 2 video yine vakti gelince herkese açılır/);
+  assert.ok(veri(d.son()).includes("/takvim bosalt"));
+  await d.dokun("/takvim");
+  assert.match(d.son().text, /kapalı[\s\S]*Saati verilmiş 2 video/);
+  await d.dokun("/takvim bosalt");
+  assert.deepEqual(d.json("yayin_plani"), []);
+  assert.match(d.son().text, /Takvim boşaldı/);
+  assert.ok(!/Saati verilmiş/.test(d.son().text) && !veri(d.son()).includes("/takvim bosalt"));
+  assert.deepEqual(d.yayin, []);
+  await d.dokun("/yayin_mod manuel");
+  assert.ok(!/Saati verilmiş/.test(d.son().text));
+});
+
 test("asistan takvimi ancak düğmeye basılınca açar", async () => {
   for (const [is, komut, saatler] of [[{ is: "yayin_takvimi", deger: "12:00 ve 18:00" }, "/takvim ac 12,18", { saatler: [12, 18] }], [{ is: "ayar", id: "yayin_modu", deger: "takvim" }, "/takvim ac", null]]) {
     const b = kur({ kv: { yt_upload_mode: "auto" }, ai: [is] });

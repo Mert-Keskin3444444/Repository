@@ -812,7 +812,8 @@ function ayarlar() {
     h("section", null, h("h2.orta", null, "Yayın ve bildirim"),
       satir("Biten video", YAYIN_MODU[D.mod].ne, secim("Yayın modu", Object.entries(YAYIN_MODU).map(([k, x]) => [k, x.ad]), D.mod, (v) => komut(null, `/yayin_mod ${v}`, YAYIN_MODU[v].oldu))),
       D.mod === "takvim" ? satir("Yayın saatleri", "Her gün seçili her saatte bir video çıkar. Değişiklik yeni bitenlere uygulanır.", h(".secim", { role: "group", "aria-label": "Yayın saatleri" }, D.takvim.secenek.map((s) =>
-        h("button", { type: "button", "aria-pressed": String(D.takvim.saatler.includes(s)), onclick: (e) => komut(e.currentTarget, `/takvim saat ${s}`, "Saatler değişti.") }, String(s).padStart(2, "0"))))) : null,
+        h("button", { type: "button", "aria-pressed": String(D.takvim.saatler.includes(s)), onclick: (e) => komut(e.currentTarget, `/takvim saat ${s}`, "Saatler değişti.") }, String(s).padStart(2, "0"))))) : D.plan.length ? satir("Saati verilmiş videolar", `${D.plan.length} video yine vakti gelince herkese açılır.`,
+        h("button.dugme.kirmizi.kucuk", { onclick: (e) => komut(e.currentTarget, "/takvim bosalt", "Takvim boşaldı, videolar onayını bekliyor.") }, "Hepsini takvimden çıkar")) : null,
       satir("Günlük rapor", "Üretim, harcama ve kanal özeti Telegram'a gelir.", ayarSec("Günlük rapor saati", saatler, D.ayar.rapor, "/rapor_ayar")),
       satir("Üretim hatırlatması", "Telegram'a başlatma düğmesi gelir; pod kendiliğinden açılmaz.", ayarSec("Hatırlatma saati", saatler, D.ayar.hatirlat, "/hatirlat")),
       satir("Düşük bakiye uyarısı", "Bakiye bu tutarın altına inince bir kez haber verir.", ayarSec("Uyarı sınırı", [[1, "$1"], [2, "$2"], [5, "$5"], [10, "$10"], [null, "Kapalı"]], D.ayar.uyari, "/uyari"))),

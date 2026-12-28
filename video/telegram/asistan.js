@@ -15,7 +15,7 @@ import { dizileriOku, diziBaslat, diziSurdur } from "./dizi.js";
 import { secimBaslat } from "./etkilesim.js";
 import { ALTYAZILAR, altyaziAdi, altyaziMi } from "./gorunum.js";
 import { asamaYazisi, basariliMi, duzenlemeYaniti, hesap, kanalOku, kisa, nedeni, ortalama, sonVideolar, uretimOku, uretiyorMu, yuzde } from "./panel.js";
-import { TAKVIM_SAATLERI } from "./takvim.js";
+import { TAKVIM_SAATLERI, kalanPlanNotu } from "./takvim.js";
 
 const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
 const MODELLER = [["openai/gpt-oss-20b", "medium"], ["qwen/qwen3.8-27b", "none"], ["openai/gpt-oss-120b", "low"]];
@@ -506,13 +506,14 @@ const ISLER = {
   },
   ayar: {
     ne: `ayar değiştirir (alan yerine id: ${Object.entries(AYARLAR).map(([k, a]) => `${k}=${a.degerler.join("/")}`).join(", ")}; deger)`,
-    hazirla: (o, v) => {
+    hazirla: (o, v, d) => {
       const a = Object.hasOwn(AYARLAR, v.id) && AYARLAR[v.id];
       if (!a) return { hata: "Böyle bir ayar yok." };
       if (!a.degerler.includes(String(v.deger))) return { hata: `${a.ad} için seçenekler: ${a.degerler.join(", ")}.` };
       if (v.id === "yayin_modu" && v.deger === "auto") return { metin: "🚀 Bundan sonra biten her video sormadan herkese açılacak", komut: "/yayin_mod auto", onay: "🚀 Otomatik Yayını Aç" };
       if (v.id === "yayin_modu" && v.deger === "takvim") return { metin: "🗓 Bundan sonra biten her video takvimdeki ilk boş saatte sormadan herkese açılacak", komut: "/takvim ac", onay: "🗓 Yayın Takvimini Aç" };
-      return { metin: `⚙️ ${a.ad}: ${v.deger}`, komut: `${a.komut} ${v.deger}` };
+      const kalan = v.id === "yayin_modu" && kalanPlanNotu(v.deger, d.plan);
+      return { metin: `⚙️ ${a.ad}: ${v.deger}${kalan ? `. ${kalan} Boşaltmak için: /takvim` : ""}`, komut: `${a.komut} ${v.deger}` };
     },
   },
   ekran: {
