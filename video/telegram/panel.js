@@ -56,7 +56,7 @@ const ALT_KLAVYE = {
 };
 
 // ───────── Küçük yardımcılar ─────────
-const e = (x) => String(x ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+export const e = (x) => String(x ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 export const kisa = (x, n) => {
   const h = [...String(x ?? "").replace(/\s+/g, " ").trim()];
   return h.length > n ? `${h.slice(0, n - 1).join("")}…` : h.join("");

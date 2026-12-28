@@ -10,6 +10,7 @@ import { asistanKomutu, asistanSiradaki, asistanYanitla, asistanYaz, asistanZama
 import { dayanikliKv, ortakCalisiyor } from "./kv.js";
 export { OrtakDeger } from "./kv.js";
 import { siteIstegi, siteKomutu, siteYaz } from "./site.js";
+import { paylasIstegi } from "./paylas.js";
 import { trendKomutu } from "./trend.js";
 import { filmKomutu, filmZamanlayici } from "./film.js";
 import { secimKomutu, secimZamanlayici } from "./etkilesim.js";
@@ -5144,6 +5145,8 @@ export default {
     const reqUrl = new URL(request.url);
     const arsiv = await arsivIstegi(request, hamEnv); // büyük parçalar: her anahtara bir kez yazar
     if (arsiv) return arsiv;
+    const paylas = await paylasIstegi(request, hamEnv, ctx, panelOrtami);
+    if (paylas) return paylas;
     const site = await siteIstegi(request, env, panelOrtami);
     if (site) return site;
     if (reqUrl.pathname === "/kuyruk_api" || reqUrl.pathname === "/kuyruk_api/done") {
