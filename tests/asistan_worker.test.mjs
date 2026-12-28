@@ -327,14 +327,86 @@ test("Mert'in kendi cümlesi senaryo yazarına eksiksiz gider ve işte saklanır
   assert.ok(!c.kayit.senaryo[0].includes("bir de kedi") && !c.kayit.senaryo[0].includes("yapay zekânın eki"));
 });
 
-test("konu ve söz uzunsa senaryo isteği sınırı aşmaz: sığmayan ilk söz gitmez, düzeltmede en yeni söz kalır", async () => {
-  const uzun = "çok ayrıntılı bir anlatım ".repeat(60);
-  const b = kur({ yanitlar: [yap({ is: "video_ekle", konu: "Kedi", sure: 10 })] });
+test("uzun yazı kaybolmaz: yazar özeti değil Mert'in yazdığını okur, sığmayan yerde cümle ortasından başlamaz, düzeltmede en yeni söz kalır", async () => {
+  const uzun = Array.from({ length: 60 }, (_, i) => `${i + 1}. ayrıntı dükkânda duruyor.`).join(" ");
+  const b = kur({ yanitlar: [yap({ is: "video_ekle", konu: `Saatçi ${"ö".repeat(700)}`, sure: 10 })] });
+  b.env.YAZAR = nesneTaklit(SenaryoYazari, b.env);
   await b.yaz(uzun);
-  assert.ok(!b.kayit.senaryo[0].includes("Mert'in kendi sözleri"));
-  const c = kur({ kv: { "asistan_is:x": { is: "video_ekle", konu: "K".repeat(1400), sure: 10, kimlik: "k1", istek: `ESKİSÖZ ${"a".repeat(1400)} YENİSÖZ` } } });
-  await c.dokun("/asistan_yap x");
-  assert.ok(c.kayit.senaryo[0].includes("YENİSÖZ") && !c.kayit.senaryo[0].includes("ESKİSÖZ"));
+  await b.env.YAZAR.calistir();
+  assert.ok(uzun.length > 1500 && b.kayit.senaryo[0].includes(uzun), "yazının tamamı senariste gitmeli");
+  assert.equal(b.kuyruk()[0].istek, uzun);
+  const c = kur({ yanitlar: [yap({ is: "video_ekle", konu: "Saatçi", sure: 10 })] }); // yazar nesnesi yok: 25 saniyelik kısa yol
+  await c.yaz(uzun);
+  const [, giden] = c.kayit.senaryo[0].match(/hikâyeye girmez\): ([^"]*)"/);
+  assert.match(giden, /^\d+\. ayrıntı.* 60\. ayrıntı dükkânda duruyor\.$/);
+  const d = kur({ kv: { "asistan_is:x": { is: "video_ekle", konu: "K".repeat(1400), sure: 10, kimlik: "k1", istek: `ESKİSÖZ ${"a".repeat(1400)} YENİSÖZ` } } });
+  await d.dokun("/asistan_yap x");
+  assert.ok(d.kayit.senaryo[0].includes("YENİSÖZ") && !d.kayit.senaryo[0].includes("KKK"));
+});
+
+test("Telegram'ın böldüğü çok uzun yazı tek istek gibi okunur, ayrı ayrı iki video açmaz", async () => {
+  const [ilk, son] = ["Dağ köyünde bir saatçi yaşıyor. ".repeat(127), "En sonda dedesine sarılıyor."];
+  const b = kur({ yanitlar: [yap({ is: "video_ekle", konu: "Saatçi", sure: 10 }), yap({ is: "video_ekle", konu: "İKİNCİ", sure: 10 })] });
+  const bir = b.yaz(ilk);
+  await new Promise((r) => setTimeout(r, 300));
+  await Promise.all([bir, b.yaz(son)]);
+  assert.deepEqual(b.kuyruk().map((k) => k.konu), ["Saatçi"]);
+  assert.equal(b.kayit.ai.length, 1);
+  assert.match(b.kayit.ai[0].messages.at(-1).content, /^Dağ köyünde[^]*sarılıyor\.$/);
+  assert.ok(b.kuyruk()[0].istek.startsWith(ilk.slice(0, 500)));
+  // Devamı gelmeyen uzun yazı da yanıtsız kalmaz.
+  const c = kur({ yanitlar: [yap({ is: "video_ekle", konu: "Tek", sure: 10 })] });
+  await c.yaz(ilk);
+  assert.equal(c.kuyruk().length, 1);
+});
+
+test("sahneleri tek tek yazdıysa video o kadar sahne olur; süre söylediyse onun dediği geçerlidir", async () => {
+  for (const [soz, ek, sure, desen] of [
+    ["1. sahne robot çölde yürüyo 2. sahnede çiçek buluyo 3. sahne suyunu veriyo 4. sahne yağmur yağıyo", {}, 20, /Yazdığın 4 sahneye göre 20 sn/],
+    ["ilk sahne köyde geçsin ikinci sahnede yağmur yağsın üçüncü sahnede kavuşsunlar", {}, 15, /Yazdığın 3 sahneye göre 15 sn/],
+    ["8 sahne olsun köyde geçen bi saatçi hikayesi", {}, 30, /en çok 6 sahne/],
+    ["1. sahne robot çölde yürüyo 2. sahnede çiçek buluyo 15 saniye olsun", { sure: 15 }, 15, null],
+    ["saatçinin 1. sahnede yaşlı göründüğü bi köy hikayesi yaz", {}, 15, null],
+  ]) {
+    const b = kur({ senaryo: paket(6), yanitlar: [yap({ is: "video_ekle", konu: "Kedi", ...ek })] });
+    await b.yaz(soz);
+    assert.deepEqual([b.kuyruk()[0].sure, b.kuyruk()[0].sahneler], [sure, sure / 5], soz);
+    if (desen) assert.match(b.metinler(), desen);
+    else assert.doesNotMatch(b.metinler(), /Yazdığın/);
+  }
+});
+
+test("yapay zekâya ulaşılamazsa anlatılan hikâye sohbette kaybolmaz: düğmeyle senaryosu yazılır, soru ve yakınma düğme çıkarmaz", async () => {
+  const hikaye = "yaşlı bi balıkçı fırtınada denize açılıyo dalgalar tekneyi deviriyo ama ipi bırakmıyo sonunda kıyıya varıyo";
+  const b = kur({ senaryo: paket(3) });
+  await b.yaz(hikaye);
+  assert.equal(b.kuyruk().length, 0);
+  await b.dokun(b.dugmeler().find((x) => x.startsWith("/asistan_yap")));
+  assert.equal(b.kuyruk()[0].konu, hikaye);
+  assert.ok(b.zararsiz());
+  for (const x of ["bugün hava çok soğuktu dışarı çıkmadım evde oturdum bütün gün öyle", "video neden bu kadar uzun sürüyor acaba bot mu bozuldu yoksa pod mu çalışmıyor?"]) {
+    const c = kur();
+    await c.yaz(x);
+    assert.ok(!c.dugmeler().some((y) => y?.startsWith("/asistan_yap")), x);
+  }
+});
+
+test("Groq'un üç modeli de doluysa Cloudflare'deki yedek model işi anlar; qwen'den dakikalık hakkını aşan yanıt istenmez", async () => {
+  const b = kur();
+  const istekler = [];
+  b.env.AI = { run: async (model, g) => (istekler.push({ model, ...g }), { choices: [{ message: yap({ is: "video_ekle", konu: "Yedek kedi", sure: 10 }) }] }) };
+  await b.yaz("bana karda kalan bir kedi videosu yapar mısın");
+  assert.deepEqual(b.kuyruk().map((k) => k.konu), ["Yedek kedi"]);
+  assert.equal(istekler[0].tools[0].function.name, "yap");
+  assert.equal(new Set(b.kayit.ai.map((x) => x.model)).size, 3);
+  assert.ok(b.kayit.ai.find((x) => x.model.startsWith("qwen/")).max_completion_tokens < 1000);
+});
+
+test("diziyi ve iki yollu bölümü de Mert'in kendi sözleriyle kurar", async () => {
+  const soz = "sol kulağı yırtık yaşlı bi robotun dizisini başlat her bölümde birini kurtarsın";
+  const b = kur({ senaryo: { ...paket(3), fikir: "Küçük robot sisli ormanda sönen feneri gece bitmeden yakmaya çalışır", ad: "Son Işık", tarz: "pixar" }, yanitlar: [yap({ is: "dizi_baslat", konu: "Robotun dizisi" })] });
+  await b.yaz(soz);
+  assert.ok(b.kayit.senaryo[0].includes(soz));
 });
 
 test("tutulamayan süre sessizce kısaltılmaz", async () => {
