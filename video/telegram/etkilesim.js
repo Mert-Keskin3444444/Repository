@@ -5,9 +5,9 @@
  * Yorum metni yalnız SAYILIR, yapay zekâya gönderilmez. Pod açılmaz; bölüm kuyruğa girer, üretim Mert'in düğmesiyledir.
  */
 import { bolumNotu, kisileriSabitle, tekler } from "./dizi.js";
-import { konusmali, konusurMu, sesDefteri, sesleriSabitle, sozMetni } from "./konusma.js";
+import { konusmali, konusurMu, okuruSabitle, sesDefteri, sesleriSabitle, sozMetni } from "./konusma.js";
 
-const KAYIT = "secimler"; // [{ id, seri, bolum, fikir, tarz, karakter, anlatici, a, b, baslik, teklif }]
+const KAYIT = "secimler"; // [{ id, seri, bolum, fikir, tarz, karakter, anlatici, okur, a, b, baslik, teklif }]
 // Son cümle, en yavaş anlatıcının (masal) son sahnede okuyabildiği uzunluğu aşmasın; taşınca son kare donuyor (ölçüldü, 24 Aralık).
 const SON_SOZ_HARF = 54;
 const SECENEK_HARF = 20;
@@ -53,7 +53,8 @@ export function kararSozu({ a, b }) {
 }
 
 /** Senaryosu yazılmış işe A/B sorusunu yerleştirir. */
-export function secimUygula(is, s) {
+export function secimUygula(yazilan, s) {
+  const { is, okur } = okuruSabitle(yazilan, s);
   const seslendirmeler = [...is.seslendirmeler];
   seslendirmeler[seslendirmeler.length - 1] = kararSozu(s);
   const ek = s.bolum > 1 ? ` | Bölüm ${s.bolum}` : "";
@@ -67,7 +68,7 @@ export function secimUygula(is, s) {
     baslik: `${kisa(is.baslik.replace(/ \| Bölüm \d+$/, ""), 95 - ek.length)}${ek}`,
     aciklama: `${s.oylandi ? `Geçen bölümün sonunu siz seçtiniz: ${s.oylandi}.\n\n` : ""}${is.aciklama}\n\nSonraki bölümü siz seçiyorsunuz, yoruma A ya da B yazın:\nA: ${s.a}\nB: ${s.b}`,
     ilk_yorum: `Sizce ne yapsın? A: ${s.a}. B: ${s.b}. Harfini yaz, en çok oy alan sonraki bölüm olacak.`,
-    secim: { seri: s.seri, bolum: s.bolum, a: s.a, b: s.b, ...(s.oylandi ? { oylandi: s.oylandi } : {}), ...(karakter ? { karakter } : {}), ...(s.anlatici ? { anlatici: s.anlatici } : {}), ...(s.sesler ? { sesler: s.sesler } : {}), ...(s.hafiza ? { hafiza: s.hafiza } : {}) },
+    secim: { seri: s.seri, bolum: s.bolum, a: s.a, b: s.b, ...(s.oylandi ? { oylandi: s.oylandi } : {}), ...(karakter ? { karakter } : {}), ...(s.anlatici ? { anlatici: s.anlatici } : {}), ...okur, ...(s.sesler ? { sesler: s.sesler } : {}), ...(s.hafiza ? { hafiza: s.hafiza } : {}) },
   };
 }
 
@@ -120,7 +121,7 @@ async function bolumYaz(o, s, butce) {
   const liste = await oku(o, KAYIT, []);
   // Kuyruktan silinip yeniden yazılan bölümün eski satırı kalmasın.
   const kalan = liste.filter((x) => x.seri !== seri || x.bolum < s.bolum);
-  kalan.push({ id: is.id, seri, bolum: s.bolum, fikir: s.fikir, tarz: is.tarz, karakter: is.secim.karakter, anlatici: is.anlatici, a: s.a, b: s.b, baslik: is.baslik, ...(konusmali(kayitli) ? { konusma: kayitli.konusma } : {}) });
+  kalan.push({ id: is.id, seri, bolum: s.bolum, fikir: s.fikir, tarz: is.tarz, karakter: is.secim.karakter, anlatici: is.anlatici, okur: is.secim.okur, a: s.a, b: s.b, baslik: is.baslik, ...(konusmali(kayitli) ? { konusma: kayitli.konusma } : {}) });
   await env.CHAT_MEMORY.put(KAYIT, JSON.stringify(kalan.slice(-60)));
   if (!s.onceki) await a.konuHatirla(env, await a.konuHafizasi(env), [s.fikir]);
   return de(
@@ -269,7 +270,7 @@ async function devamYaz(o, id, h) {
     (p) => ![s.a, s.b].some((y) => y === p.a || y === p.b)
   );
   if (!yeni) return de(o, "⚠️ Yapay zekâ şu an sonraki bölümü kuramadı.", [[{ text: "🔄 Tekrar Dene", callback_data: `/secim_devam ${id} ${h}` }], MENU]);
-  return bolumYaz(o, { ...yeni, tarz: s.tarz, karakter, anlatici: is?.anlatici || s.anlatici, ...(s.konusma ? { konusma: s.konusma } : {}), ...(is?.konusanlar ? { sesler: sesDefteri(is.konusanlar, is.secim?.sesler) } : {}), seri: s.seri, bolum: s.bolum + 1, hafiza, onceki: s.id, oylandi: kazanan(oy) === h ? s[h] : "" }, bitis - Date.now());
+  return bolumYaz(o, { ...yeni, tarz: s.tarz, karakter, anlatici: is?.anlatici || s.anlatici, okur: s.okur, ...(s.konusma ? { konusma: s.konusma } : {}), ...(is?.konusanlar ? { sesler: sesDefteri(is.konusanlar, is.secim?.sesler) } : {}), seri: s.seri, bolum: s.bolum + 1, hafiza, onceki: s.id, oylandi: kazanan(oy) === h ? s[h] : "" }, bitis - Date.now());
 }
 
 /** Etkileşimli video komutuysa çalıştırıp true döner. */

@@ -107,7 +107,7 @@ function kur({ kv = {}, kanallar = KANALLAR(), buffer = {}, youtube = {}, groq =
     }
     if (url.includes("googleapis.com") && (init.headers.Authorization === "Bearer ektok" || /upload|oturum|part=status/.test(url))) return ekYoutube(url, init, j);
     if (yt.anaSusar && url.includes("googleapis.com/youtube")) return j({ error: { message: "x" } }, 500);
-    if (url.includes("googleapis.com/youtube")) return j({ items: [{ id: "UC1", snippet: { title: "Kanal & Co" }, statistics: { subscriberCount: "1250", viewCount: "98000", videoCount: "42" } }] });
+    if (url.includes("googleapis.com/youtube")) return j({ items: [{ id: "UC1", snippet: { title: "Kanal & Co" }, statistics: { subscriberCount: "1250", viewCount: "98000", videoCount: yt.anaVideo ?? "42" } }] });
     if (url.includes("groq.com")) {
       const istek = JSON.parse(init.body);
       kayit.groq.push(istek.messages.map((m) => m.content).join("\n"));
@@ -697,6 +697,61 @@ test("sonuçlar hesap hesap toplanır, en çok izlenen başta, sayı videonun ka
   assert.match(a.son().text, /👁 1\.234/, "okunamayan hesabın eski sayısı kalır");
   await a.dokun("/sosyal video is1");
   assert.match(a.son().text, /✅ yayında • 👁 9\.500/);
+});
+
+test("bağlı hesapta patlayan ya da bini geçen video bir kez haber verilir, haberler kapalıysa gelmez; gece mesaj gitmez", async (t) => {
+  const kur_ = async (kv = {}) => {
+    const a = await bagli(t, { kanallar: KANALLAR().slice(0, 1), kv: { yt_upload_mode: "auto", ...kv } });
+    const isler = Array.from({ length: 7 }, (_, n) => ({ id: `v${n}.h1`, v: `v${n}`, h: "h1", durum: "yayinda", gonderi: `g${n}`, link: "https://tiktok.com/1", ts: a.saat.t, bitti: a.saat.t - 5 * 24 * 60 * DK }));
+    a.depo.set("sosyal_is", { v: JSON.stringify(isler) });
+    a.kayit.gonderiler.push(...isler.map((i) => ({ id: i.gonderi, status: "sent", text: "", createdAt: "", girdi: { channelId: "kt" } })));
+    const izlenme = (...d) => (a.durum.olcum = Object.fromEntries(d.map((value, n) => [`g${n}`, [{ type: "views", value }]])));
+    const haberler = () => a.kayit.tg.filter((m) => /PATLIYOR|İZLENMEYİ GEÇTİ/.test(m.text || ""));
+    izlenme(200, 210, 190, 205, 1500, 220, 900);
+    await a.zaman();
+    assert.equal(haberler().length, 0, "ilk ölçümde eski sayılar haber olmaz");
+    return { a, izlenme, haberler };
+  };
+  const { a, izlenme, haberler } = await kur_();
+  izlenme(210, 215, 195, 900, 1600, 225, 1100);
+  a.saat.t = Date.parse("2026-12-28T22:00:00Z"); // İstanbul'da gece 01:00
+  await a.zaman();
+  assert.equal(haberler().length, 0);
+  a.saat.t = Date.parse("2026-12-29T07:15:00Z");
+  await a.zaman();
+  assert.equal(haberler().length, 2);
+  assert.match(haberler()[0].text, /VİDEON PATLIYOR[^]*TikTok • Mert &lt;Video&gt;[^]*Son bir günde <b>695<\/b> izlenme aldı/);
+  assert.match(haberler()[1].text, /1\.000 İZLENMEYİ GEÇTİ/);
+  assert.ok(veri(haberler()[0]).includes("+/karne haber kapat"));
+  a.saat.t += 24 * 60 * DK;
+  await a.zaman();
+  assert.equal(haberler().length, 2, "aynı haber yinelenmez");
+  t.mock.restoreAll();
+  const b = await kur_({ karne_kapali: "1" });
+  b.izlenme(210, 215, 195, 900, 1600, 225, 1100);
+  b.a.saat.t += 24 * 60 * DK;
+  await b.a.zaman();
+  assert.equal(b.haberler().length, 0);
+});
+
+test("karnede bağlı hesapların sayıları da var; hesap yokken ne gerektiği tek satırda yazar", async (t) => {
+  const youtube = { anaVideo: "0" };
+  const bos = kur({ youtube });
+  saatli(t, bos);
+  await bos.dokun("/karne");
+  assert.match(bos.son().text, /TikTok ve Instagram bağlı değil\. Bağlarsan/);
+  await bos.dokun("/sosyal sonuc");
+  assert.match(bos.son().text, /Henüz bağlı hesap yok\. Sosyal Medya'dan bağlayınca/);
+  t.mock.restoreAll();
+  const a = await bagli(t, { youtube, kv: { yt_upload_mode: "auto" } });
+  const is = (n, gunOnce) => ({ id: `v${n}.h1`, v: `v${n}`, h: "h1", durum: "yayinda", gonderi: `g${n}`, ts: 1, bitti: a.saat.t - gunOnce * 24 * 60 * DK });
+  a.depo.set("sosyal_is", { v: JSON.stringify([is(1, 2), is(2, 20)]) });
+  a.depo.set("sosyal_olcum", { v: JSON.stringify({ ts: a.saat.t, isler: { "v1.h1": { izlenme: 1200, begeni: 30, yorum: 2 }, "v2.h1": { izlenme: 800, begeni: 10, yorum: 1 } } }) });
+  await a.dokun("/karne");
+  assert.match(a.son().text, /son 7 günde[^]*TikTok • Mert &lt;Video&gt;\n {5}1 video • 👁 1\.200 • ❤️ 30 • 💬 2\n📸 Instagram • mert\.video\n {5}yeni video yok/);
+  assert.ok(!/botun zaten|Kanal &amp; Co\n/.test(a.son().text), "ana kanal ikinci kez yazılmaz");
+  await a.dokun("/karne 30");
+  assert.match(a.son().text, /2 video • 👁 2\.000/);
 });
 
 test("Mert'in attığı video yazısıyla kart olur, düğmeye basınca ana kanal dahil her yere gider, yapay zekâ beyanı ona kalır", async (t) => {

@@ -8,7 +8,7 @@ import { sessizMi } from "./sessiz.js";
 import { podMu } from "./anahtar.js";
 import { e, kisa } from "./panel.js";
 import { SITE_ADRESI } from "./site.js";
-import { dayanikliKv } from "./kv.js";
+import { baytlar, dayanikliKv } from "./kv.js";
 import { bekleyenVideolar, videoGeldi } from "./sosyal_yayin.js";
 
 const ON_EK = "paylas:";
@@ -250,7 +250,7 @@ async function podYazar(istek, env, ctx, panelOrtami, id, no) {
   const { kapak, tamam, ...bilgi } = v;
   const eski = await paylasMeta(env, id);
   if (kapak) {
-    const jpg = Uint8Array.from(atob(kapak), (c) => c.charCodeAt(0));
+    const jpg = baytlar(kapak);
     await env.CHAT_MEMORY.put(anahtar(id, "kapak"), jpg, { expirationTtl: SAKLA_SN, metadata: { boyut: jpg.length } });
   }
   // Aynı dosya yeniden bırakıldıysa Mert'in değiştirdiği yazı ve hazır platform yazıları kalır.

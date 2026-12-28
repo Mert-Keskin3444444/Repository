@@ -22,7 +22,7 @@ async function ac({ kv = {}, token = "t", bakiye = 9, mod = "manuel" } = {}) {
 test("yeni kurulan botta eksik adımlar sırayla ve düğmesiyle gelir, en çok sekiz düğme olur", async () => {
   const { metin, tuslar } = await ac({ token: null, bakiye: 0.4 });
   assert.match(metin, /0\/4[\s\S]*⬜ <b>YouTube kanalını bağla<\/b>[\s\S]*⬜ <b>Bakiye yükle<\/b>[\s\S]*İstersen[\s\S]*⬜ <b>Otopilotu aç<\/b>/);
-  assert.deepEqual(tuslar, ["/youtube_bagla", "https://www.runpod.io/console/user/billing", "/kat_video", "/yayin_mod", "/sosyal", "/otopilot", "/yardim", "/panel"]);
+  assert.deepEqual(tuslar, ["/youtube_bagla", "https://www.runpod.io/console/user/billing", "/kat_video", "/yayin_mod", "/sosyal", "/devir", "/yardim", "/panel"]);
   assert.doesNotMatch(metin, /İngilizce/); // bağlı hesap yokken anlatılmaz
 });
 
@@ -37,5 +37,5 @@ test("tamamlanan adım işaretlenir ve düğmesi kalkar; RunPod okunamazsa bakiy
   assert.match(metin, /Kurulum tamam/);
   assert.doesNotMatch(metin, /[Bb]akiye/);
   assert.deepEqual([metin.match(/✅/g).length, metin.match(/⬜ <b>[^<]+/g)], [8, ["⬜ <b>İngilizce sesli sürümü aç"]]);
-  assert.deepEqual(tuslar, ["/sosyal", "/yardim", "/panel"]);
+  assert.deepEqual(tuslar, ["/sosyal", "/devir", "/yardim", "/panel"]);
 });

@@ -42,8 +42,9 @@ const AYAR_SOZU = /altyaz[ıi]|müzik|kalite|çözünürlük|saniye|(?<!\p{L})(?
 const AYAR_INGILIZCE = /\b(?:horizontal|vertical|widescreen|subtitles?|captions?|music|(?:high|best) quality|short video|^shorts?$|[248]k|\d{3,4}p\d*|\d+ ?fps|16:9|9:16)\b/i;
 // Olayı anlatırken geçen konuşma ("diyor ki saat çalışsın") seslendirmeye harfi harfine zorlanmasın.
 const AYNEN = /aynen|harfi harfine|kelimesi kelimesine|(?<!\p{L})(?:bu|şu) (?:laf|söz|cümle)|(?<!\p{L})(?:desin|söylesin|bağırsın|fısıldasın)/iu;
+const tirnaklilar = (metin) => [...metin.matchAll(/["“”«]([^"“”»]{3,})["”»]|(?<!\p{L})['‘]([^'‘’]{3,})['’](?!\p{L})/gu)].map((m) => (m[1] || m[2]).trim());
 const istenenSoz = (metin) => {
-  const tirnakli = [...metin.matchAll(/["“”«]([^"“”»]{3,})["”»]|(?<!\p{L})['‘]([^'‘’]{3,})['’](?!\p{L})/gu)].map((m) => yalin(m[1] || m[2]));
+  const tirnakli = tirnaklilar(metin).map(yalin);
   return (soz) => AYNEN.test(metin) || tirnakli.some((x) => x.includes(yalin(soz)));
 };
 /** Yapay zekânın yanıtını temizler; işe yaramıyorsa null. metin: Mert'in yazısı. */
@@ -206,5 +207,73 @@ export function emreUydur(sor, emir, hikaye, sorunlar, kurallar, secenek) {
       `Hepsini gider. Yer açmak için iki yakın olayı bir sahnede birleştirebilirsin; sahne sayısı ${n} kalır, olayların sırası emirdeki gibidir. ${kurallar}\n` +
       'JSON: {"sahneler": [yalnız değiştirdiğin sahneler: {"no": numarası, "olay": 12-22 kelimelik tek Türkçe cümle, "seslendirme": tek Türkçe cümle}]}',
     { maxTokens: 1500, temperature: 0.4, ...secenek }
+  );
+}
+
+// ───────── Tek sahne değişikliği ─────────
+// Kuyruktaki işte sahneler birleştirilmiş hâlde durur: "kahraman. dünya ya da yer. (Second character: ...) (Key object: ...) eylem. stil."
+const ETIKET = /^(Second character|Key object): the ([^,]+), (.+?)\. /;
+/**
+ * İşin birleşik sahne metinlerini parçalarına ayırır: { gorsel, ikinci, nesne, sahneler: [{ yer, prompt, ara }] }. Bir sahnesi bile aynı
+ * parçalardan harfi harfine geri kurulamıyorsa null: yarım anlaşılan metni yeniden yazmak öteki sahnelere uymayan bir kare çizdirir.
+ */
+export function sahneleriAyir({ karakter, dunya, sahne_promptlari, ara_cekimler }) {
+  if (!karakter || !dunya || !sahne_promptlari?.length) return null;
+  const etiketler = {};
+  const ayir = (metin, son) => {
+    let kalan = String(metin);
+    if (!kalan.startsWith(`${karakter}. `) || !kalan.endsWith(son)) return null;
+    kalan = kalan.slice(karakter.length + 2, -son.length);
+    const yer = kalan.startsWith(`${dunya}. `) ? "" : kalan.match(/^(?:Inside|Elsewhere)\b[^.]*(?=\. )/)?.[0];
+    if (yer === undefined) return null;
+    kalan = kalan.slice((yer || dunya).length + 2);
+    for (let m = kalan.match(ETIKET); m; m = kalan.match(ETIKET)) {
+      etiketler[m[1]] ||= { ad: m[2], tarif: m[3], cumle: m[0].slice(0, -2) };
+      kalan = kalan.slice(m[0].length);
+    }
+    return kalan ? { yer, prompt: kalan } : null;
+  };
+  // Çizim tarzı bütün sahnelerin sonunda aynı duran tek cümledir.
+  const gorsel = String(sahne_promptlari[0]).match(/(?<=\. )(?:(?!\. ).)+$/)?.[0];
+  if (!gorsel) return null;
+  const sahneler = sahne_promptlari.map((x) => ayir(x, ` ${gorsel}`));
+  if (!sahneler.every(Boolean)) return null;
+  for (const a of ara_cekimler || []) if (sahneler[a.sahne - 1]) sahneler[a.sahne - 1].ara = ayir(a.prompt, ` ${gorsel}`)?.prompt || "";
+  return { gorsel: gorsel.replace(/\.$/, ""), ikinci: etiketler["Second character"] || null, nesne: etiketler["Key object"] || null, sahneler };
+}
+
+const SOZ_ISTEGI = /(?<!\p{L})(?:söz|cümle|laf|replik|seslendir|anlat|konuş|desin|söyle|diyor|diye)/iu;
+/** Tek sahne isteğinde tırnak içinde verilen söz; tek sözcük ya da görüntüdeki bir şeyin adıysa "". */
+export const istenenTekSoz = (istek) =>
+  SOZ_ISTEGI.test(istek) ? tirnaklilar(istek).filter((x) => /\S\s+\S/.test(x)).join(" ") : "";
+
+/** Tek sahneyi değiştiren istem. b: { konu, karakter, dunya, ikinci, nesne, gorsel, sahneler, sozler, sira, istek, boy, sozBoyu, kadraj, konusan, sozSabit, soz, onceki, sorunlar } */
+export function sahneIstegi(b) {
+  const no = b.sira + 1, s = b.sahneler[b.sira];
+  const olan = { yer: s.yer, prompt: s.prompt, ...(s.ara ? { ara: s.ara } : {}), seslendirme: b.sozler[b.sira] };
+  return (
+    `Videonun konusu: "${satir(b.konu, 700)}"\nKahraman (sabit, her sahneye kendiliğinden eklenir): ${b.karakter}\nAna mekân (yer alanı boş olan sahneye kendiliğinden eklenir): ${b.dunya}\n` +
+    (b.ikinci ? `İkinci kişi (sabit): the ${b.ikinci.ad}, ${b.ikinci.tarif}\n` : "") + (b.nesne ? `Ana eşya (sabit): the ${b.nesne.ad}, ${b.nesne.tarif}\n` : "") + `Çizim tarzı (sabit): ${b.gorsel}\n\n` +
+    `Sahneler:\n${b.sahneler.map((x, i) => `${i + 1}. Söz: ${b.sozler[i] || ""}\n   Görüntü: ${x.yer ? `${x.yer}. ` : ""}${x.prompt.split(/(?<=[.!?])\s/)[0]}`).join("\n")}\n\n` +
+    `Yalnız ${no}. sahne değişecek, öteki sahneler olduğu gibi kalacak. ${no}. sahnenin şimdiki hâli:\n${JSON.stringify(olan)}\n\n` +
+    `Kanal sahibinin ${no}. sahne için istediği (aceleyle ve yazım hatalı yazmış olabilir):\n"""\n${b.istek}\n"""\n\n` +
+    "Kurallar:\n" +
+    "- İstediğinin hepsi olsun ve ekranda açıkça görünsün. Olmasın dediği şey hiçbir alanda, olumsuz cümlede bile geçmez; yerine ne görüneceği yazılır.\n" +
+    "- İsteğin dokunmadığı cümleler kelimesi kelimesine kalır, istemediği hiçbir şey eklenmez.\n" +
+    '- goruntu_degisir: istek sahnede görünen bir şeyi değiştiriyorsa true; yalnız ne söyleneceğiyle ilgiliyse false, o zaman prompt "" yazılır. soz_degisir: istek söylenecek sözle ilgiliyse ya da şimdiki söz yeni görüntüyle çelişiyorsa true; yoksa false, o zaman seslendirme "" yazılır.\n' +
+    `- Sahne öncekinin bıraktığı yerden başlar${b.sira < b.sahneler.length - 1 ? ", sonraki sahne ondan sonra da anlamlı kalır" : ""}; kahramanın görünüşü ve giysisi değişmez.\n` +
+    `- prompt: İngilizce, ${b.boy}, 7 kısa cümle; şimdiki cümle sırası korunur: ilk cümle kahramanın bütün bedeniyle 5 saniye süren tek görünür işi, sonra yüzü, çevrenin tepkisi, doku, mekân, ışık, en son tek ölçekli ve tek hareketli kamera. ` +
+    "İstenen değişiklik ilk üç cümlede geçer, ışık ve çevre cümleleri ona uyar (yağmur yağıyorsa yerler ıslak, damlalar yatık). Kahraman yeniden tarif edilmez; okunacak yazı, rakam ve şimşek yazılmaz.\n" +
+    '- yer_degisir: istek bu sahnenin yerini, havasını, mevsimini ya da vaktini değiştiriyorsa true, yoksa false. false ise yer "" yazılır, sahne şimdiki yerinde kalır. ' +
+    'true ise yer, 25-45 kelimelik, noktasız, İngilizce TEK cümledir; açık yer "Elsewhere, ", bir yapının içi "Inside " ile başlar. Olay yine aynı yerdeyse oranın eşyası, malzemesi ve renkleri aynen anılır, yalnız gök, hava, ışık ve zemin yeni hâliyle yazılır; vakit de cümlede geçer.\n' +
+    (s.ara ? '- ara: sahnenin ortasına kesilen yakın plan. Yeni görüntüye uyuyorsa aynen kalır; uymuyorsa aynı kalıpla yeniden yazılır: bir hareket cümlesi, sonra "Macro insert shot of the [ayrıntı], eye-level, shallow depth of field, gentle push-in."\n' : "") +
+    (b.sozSabit
+      ? "- seslendirme bu sahnede değişmez: soz_degisir false.\n"
+      : `- seslendirme: ${b.konusan ? "sahnede konuşan kişinin ağzından " : ""}${b.sozBoyu} uzunluğunda, tek, doğal ve tam Türkçe cümle. Öteki sözlerin söylediğini yinelemez, sonunu önceden söylemez.\n`) +
+    (b.soz ? `- Kanal sahibinin verdiği söz harfi harfine seslendirme olur: "${b.soz}"\n` : "") +
+    (b.konusan ? '- Bu sahnede kişi sözünü ekranda söyler: ilk cümlenin öznesi o kalır, "speaks" silinmez, eli ve eşyası ağzına yaklaşmaz.\n' : "") +
+    (b.ikinci ? "" : '- ikinci: yalnız istek sahneye yeni bir kişi ya da hayvan getiriyorsa yazılır: {"ad": prompt\'ta aynen geçen kısa ad ("the grey cat"), "tarif": 12-22 İngilizce kelimeyle görünüşü}; yoksa null.\n') +
+    (b.sorunlar?.length ? `\nÖnceki denemen:\n${JSON.stringify(b.onceki)}\nBu denemede giderilecek kusurlar:\n${b.sorunlar.join("\n")}\n` : "") +
+    `\nÖnce isteği anla, sonra yaz. JSON: {"anladigim": ne isteniyor, en çok 15 Türkçe kelime, "goruntu_degisir": true ya da false, "yer_degisir": true ya da false, "soz_degisir": true ya da false, "yer": "...", "prompt": "..."${s.ara ? ', "ara": "..."' : ""}, "seslendirme": "..."${b.ikinci ? "" : ', "ikinci": null'}}`
   );
 }

@@ -13,6 +13,7 @@ import { basliklariOlc, gerideKalanlar } from "./baslik.js";
 import { ANA, baglanti, ciz, dugme, e, gecmisOku, gun, isaretli, ist, kanalOku, kisa, para, say, sonVideolar, tarih, videoAdresi } from "./panel.js";
 import { kazancSatiri } from "./hedef.js";
 import { otopilotAyari, otopilotSaati, otopilotSaatiYaz } from "./otopilot.js";
+import { sosyalKarnesi } from "./sosyal_karne.js";
 import { TAKVIM_SAATLERI, takvimSaatleri } from "./takvim.js";
 
 const SAAT = 3600000;
@@ -216,6 +217,7 @@ async function karneEkrani(o, { gunler = 7, not = "", kapali: yeniKapali, ogrenm
 
   const kazanc = await kazancSatiri(o);
   if (kazanc) s.push(kazanc);
+  s.push(...(await sosyalKarnesi(o, gunler)));
 
   const artanlar = videolar.map((v) => ({ ...v, artan: artis(v, kayit?.olcum || [], gunler * GUN, 1.5 * GUN, simdi) })).filter((v) => v.artan > 0).sort((x, y) => y.artan - x.artan).slice(0, 3);
   if (artanlar.length) s.push("", `<b>${ay ? "Ayın" : "Haftanın"} videoları</b>`, ...artanlar.map((v, i) => `${["🥇", "🥈", "🥉"][i]} ${e(kisa(v.baslik, 70))}\n     👁 ${isaretli(v.artan)} izlenme`));

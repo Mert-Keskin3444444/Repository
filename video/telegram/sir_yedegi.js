@@ -5,7 +5,7 @@
  * Bot yalnız mühürler, açamaz: YEDEK_ANAHTAR açık anahtardır. Açan özel anahtar CLOUDFLARE_API_TOKEN'dan türetilir, onu yalnız GitHub'daki
  * yayın işi bilir (tools/onarim/sir.mjs). KV'yi ya da /onarim/sir yanıtını gören biri şifreli yazıdan başka şey görmez.
  */
-const KAYIT = "sir_yedek";
+const KAYIT = "anahtar_yedegi"; // adında "anahtar" geçen kayıt kasete ve yamaya girmez (kaset.js GIZLI_KAYIT)
 const YAYIN_DEGERLERI = ["SURUM", "ONARIM_OZET", "YEDEK_ANAHTAR"]; // her yayında yeniden verilir
 const P256 = { name: "ECDH", namedCurve: "P-256" };
 const b64 = (b) => btoa(String.fromCharCode(...new Uint8Array(b)));
