@@ -328,6 +328,7 @@ const EKRANLAR = {
   bakiye: "/bakiye", podlar: "/podlar", rapor: "/rapor", ayarlar: "/ayarlar", sistem: "/sistem", pod_sil: "/sil_liste", yeni_pod: "/yeni_pod", yeni_video: "/kat_video",
   dizi: "/dizi", konusma: "/konusma", altyazi: "/altyazi", takvim: "/takvim", trend: "/trend", film: "/film", oylar: "/oylar", seri_uretim: "/otofabrika", otopilot: "/otopilot", fikirler: "/fikir", pod_videolari: "/link", site: "/site", yardim: "/yardim",
   yedek: "/yedek", kanal_imzasi: "/imza", kendi_sesim: "/sesim", kapanma_suresi: "/kapanma", anahtarlar: "/anahtarlar", youtube_bagla: "/youtube_bagla", yayin: "/kat_yt", sosyal_medya: "/sosyal",
+  para_kazanma: "/kazanc", ozel_gunler: "/gunler", fotograftan_film: "/foto", oynatma_listeleri: "/listeler", ceviri: "/ceviri", yeni_baslik: "/basliklar", rehber: "/rehber",
 };
 
 const UZUN_DUZELTME = 160; // harf; kısa düzeltmede asistanın yazdığı zaten her şeyi taşır

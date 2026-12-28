@@ -54,6 +54,11 @@ export async function dilIstegi(o, v) {
   if (v?.sonuc) {
     const { baslik, sn, neden } = v.sonuc;
     await o.env.CHAT_MEMORY.put("dil_son", JSON.stringify({ ts: Date.now(), baslik: kisa(String(baslik || ""), 90), ...(sn > 0 ? { sn: Math.round(sn) } : { neden: kisa(String(neden || "bilinmiyor"), 200) }) }));
+    if (!(sn > 0))
+      await o.a.tgCall(o.env.TELEGRAM_BOT_TOKEN, "sendMessage", {
+        chat_id: o.chatId, parse_mode: "HTML", disable_notification: true,
+        text: `⚠️ <b>İNGİLİZCE SÜRÜM YAPILAMADI</b>\n${e(kisa(String(baslik || ""), 90))}\n\nTürkçesi etkilenmedi. Neden: ${e(kisa(String(neden || "bilinmiyor"), 200))}`,
+      });
     return { ok: true };
   }
   if (!Array.isArray(v?.satirlar) || !v.satirlar.some(Boolean) || v.satirlar.length > 40 || !(v.sahne_sn > 0)) return { ok: false, hata: "metin eksik" };

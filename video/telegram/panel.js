@@ -25,7 +25,7 @@ import { yayinKontrolZamanlayici } from "./yayin_kontrol.js";
 import { GROQ, modelDurumu } from "./model.js";
 import { bostaSn, sureAdi } from "./kapanma.js";
 
-const SURUM = "10"; // komut listesi veya alt klavye değişince artır: Telegram'a yeniden kaydedilir
+const SURUM = "11"; // komut listesi veya alt klavye değişince artır: Telegram'a yeniden kaydedilir
 export const A40_SAAT = 0.59;
 const GECMIS_SINIRI = 200;
 const YEDEK_SURESI = 30 * 86400;
@@ -43,6 +43,7 @@ const KOMUTLAR = [
   ["bakiye", "💰 Bakiye ve podlar"],
   ["kapanma", "⏱ Pod kapanma süresi"],
   ["ayarlar", "⚙️ Ayarlar"],
+  ["rehber", "🧭 Ne kurulu, sırada ne var"],
   ["yardim", "📖 Bütün komutlar"],
 ];
 
@@ -262,7 +263,7 @@ export async function sonVideolar(token, liste, adet) {
 
 const GIZLILIK = { public: "✅", private: "🔒", unlisted: "🔗" };
 const GIZLILIK_ADI = { public: "Herkese açık", private: "Gizli", unlisted: "Liste dışı" };
-const ytKopuk = (o) => ciz(o, ["📺 <b>YouTube'a bağlanılamadı</b>", "Oturum yenilenemedi. Birazdan tekrar dene; sürerse Sistem Sağlığı ekranı nedeni gösterir."], [[dugme("🩺 Sistem Sağlığı", "/sistem"), ANA]]);
+export const ytKopuk = (o) => ciz(o, ["📺 <b>YouTube'a bağlanılamadı</b>", "Oturum yenilenemedi. Birazdan tekrar dene; sürerse Sistem Sağlığı ekranı nedeni gösterir."], [[dugme("🩺 Sistem Sağlığı", "/sistem"), ANA]]);
 
 // ───────── Ekranlar ─────────
 export const MOD_ADI = { auto: "🟢 otomatik", takvim: "🗓 takvimle", manuel: "⚪ onayınla" };
@@ -279,7 +280,7 @@ async function anaEkran(o) {
     oku(o, "panel_durum", {}),
   ]);
   if (o.klavye || (!o.messageId && panelDurum.klavye !== SURUM)) {
-    await o.a.tgCall(o.env.TELEGRAM_BOT_TOKEN, "sendMessage", { chat_id: o.chatId, text: "⌨️ Hızlı tuşlar hazır.", reply_markup: ALT_KLAVYE });
+    await o.a.tgCall(o.env.TELEGRAM_BOT_TOKEN, "sendMessage", { chat_id: o.chatId, text: "⌨️ Hızlı tuşlar hazır.\n🧭 Neyin kurulu olduğunu, yeni özellikleri ve sırada ne olduğunu görmek için /rehber", reply_markup: ALT_KLAVYE });
     if (panelDurum.klavye !== SURUM) await yaz(o, "panel_durum", { ...panelDurum, klavye: SURUM });
   }
   const onay = gecmis.filter((k) => k.durum === "onay").length;
@@ -608,11 +609,12 @@ async function videolarEkrani(o) {
     [dugme("💬 Yorumlar", "/yorumlar"), dugme("📊 İstatistik", "/istatistik")],
     [dugme("🔔 Onaylar", "/onaylar"), dugme("🚀 Yayın Modu", "/yayin_mod")],
     [dugme("🌍 8 Dile Çeviri", "/ceviri"), dugme("📚 Oynatma Listeleri", "/listeler")],
+    [dugme("💡 Az İzlenene Yeni Başlık", "/basliklar")],
     [dugme("🔄 Yenile", "/videolar"), ANA],
   ]);
 }
 
-async function videoKarti(o, id, not = "") {
+export async function videoKarti(o, id, not = "") {
   const token = await o.a.ytAccessToken(o.env);
   if (!token) return ytKopuk(o);
   const [d, plan, koc] = await Promise.all([yt(token, `videos?part=snippet,statistics,status&id=${encodeURIComponent(id)}`), oku(o, "yayin_plani", []), oku(o, "koc")]);
@@ -643,7 +645,7 @@ async function videoKarti(o, id, not = "") {
         ? [baglanti("▶️ İzle", adres), dugme("🔒 Gizliye Al", `/yt_gizle ${id}`, "danger")]
         : [dugme("🚀 Herkese Aç", `/yayinla ${id}`, "success"), z ? dugme("⏰ Zamanı İptal Et", `/zamanla ${id} iptal`) : dugme("⏰ Zamanla", `/zamanla ${id}`)],
       g === "public" ? null : [baglanti("▶️ İzle", adres)],
-      [dugme("✏️ Başlık", `/duzenle ytbaslik ${id}`), dugme("✏️ Açıklama", `/duzenle ytaciklama ${id}`)],
+      [dugme("💡 Yeni Başlık", `/basliklar yaz ${id}`), dugme("✏️ Başlık", `/duzenle ytbaslik ${id}`), dugme("✏️ Açıklama", `/duzenle ytaciklama ${id}`)],
       [dugme("🌍 8 Dile Çevir", `/ceviri ${id}`), dugme("🔄 Yenile", `/yt ${id}`)],
       [dugme("⬅ Videolarım", "/videolar"), ANA],
     ]
@@ -892,6 +894,7 @@ const yardimEkrani = (o) =>
       "<b>📺 YouTube</b>",
       "/videolar yönet • /onaylar yayın bekleyenler",
       "/yorumlar izleyiciye hazır yanıtlar • /ceviri 8 dile çeviri • /listeler oynatma listeleri • /yayin_mod",
+      "/basliklar az izlenen videoya yeni başlık",
       "/takvim biten videolar her gün seçtiğin saatte çıksın",
       "/hesaplar bağlı hesapların: TikTok, Instagram ve başka YouTube kanalı bağla",
       "",
@@ -912,7 +915,7 @@ const yardimEkrani = (o) =>
       "🎙 Ses kaydı at: söylediğini yaparım",
       "💬 Komut bilmen gerekmez: \"korku videosu ekle, 20 saniye olsun\", \"ikinci işi başa al\" gibi yaz, yaparım. Para harcatan, silen ve yayınlayan işte önce düğmeyle sorarım.",
     ],
-    [[dugme("⚙️ Ayarlar", "/ayarlar"), ANA]]
+    [[dugme("🧭 Rehber: Sırada Ne Var", "/rehber", "primary")], [dugme("⚙️ Ayarlar", "/ayarlar"), ANA]]
   );
 
 // ───────── Yanıtla düzenleme ─────────
@@ -949,6 +952,24 @@ async function duzenleIste(o, alan, id) {
   });
 }
 
+/** Videonun başlığını (title) ya da açıklamasını (description) değiştirir: { hata } ya da { not: mesajın sonuna, video: önceki hâli }; video okunamazsa null. */
+export async function ytDegistir(o, id, alan, yeni) {
+  const token = await o.a.ytAccessToken(o.env);
+  const v = token && (await yt(token, `videos?part=snippet,localizations,statistics,status&id=${encodeURIComponent(id)}`))?.items?.[0], s = v?.snippet;
+  if (!s) return null;
+  // videos.update gönderilmeyen alanları siler: mevcut değerlerin hepsi geri yollanır.
+  const snippet = { title: s.title, description: s.description || "", categoryId: s.categoryId || "22", tags: s.tags || [] };
+  for (const dil of ["defaultLanguage", "defaultAudioLanguage"]) if (s[dil]) snippet[dil] = s[dil];
+  snippet[alan] = yeni;
+  const r = await yt(token, "videos?part=snippet", { method: "PUT", body: JSON.stringify({ id, snippet }) });
+  if (!r?.id) return { hata: r?.error?.message || "bilinmeyen hata" };
+  const yenilenir = cevrilmis(v) && (await ceviriSiraya(o, id, true));
+  return {
+    not: yenilenir ? " Çevirilerini de birazdan yenilerim." : "",
+    video: { id, baslik: s.title, ts: Date.parse(s.publishedAt) || 0, izlenme: Number(v.statistics?.viewCount || 0), yayinda: v.status?.privacyStatus === "public" },
+  };
+}
+
 /** Düzenleme istemine verilen yanıtı uygular. Mesaj böyle bir yanıt değilse false döner. */
 export async function duzenlemeYaniti(o, istem, metin) {
   const [, ad, id] = String(istem || "").match(/^✏️ (.+?) • #([\w-]+)\n/) || [];
@@ -970,18 +991,9 @@ export async function duzenlemeYaniti(o, istem, metin) {
     await isDegistir(o, id, (is) => void Object.assign(is, { [t.alan]: yeni, elle: true }));
     await isKarti(o, id, `✅ ${t.ad} değişti.`);
   } else {
-    const token = await o.a.ytAccessToken(o.env);
-    const v = token && (await yt(token, `videos?part=snippet,localizations&id=${encodeURIComponent(id)}`))?.items?.[0], s = v?.snippet;
-    if (!s) await ytKopuk(o);
-    else {
-      // videos.update gönderilmeyen alanları siler: mevcut değerlerin hepsi geri yollanır.
-      const snippet = { title: s.title, description: s.description || "", categoryId: s.categoryId || "22", tags: s.tags || [] };
-      for (const alan of ["defaultLanguage", "defaultAudioLanguage"]) if (s[alan]) snippet[alan] = s[alan];
-      snippet[t.alan] = yeni;
-      const r = await yt(token, "videos?part=snippet", { method: "PUT", body: JSON.stringify({ id, snippet }) });
-      const yenilenir = r?.id && cevrilmis(v) && (await ceviriSiraya(o, id, true));
-      await videoKarti(o, id, r?.id ? `✅ ${t.ad} değişti.${yenilenir ? " Çevirilerini de birazdan yenilerim." : ""}` : `❌ Değiştirilemedi: ${e(r?.error?.message || "bilinmeyen hata")}`);
-    }
+    const r = await ytDegistir(o, id, t.alan, yeni);
+    if (!r) await ytKopuk(o);
+    else await videoKarti(o, id, r.hata ? `❌ Değiştirilemedi: ${e(r.hata)}` : `✅ ${t.ad} değişti.${r.not}`);
   }
   return true;
 }
