@@ -1203,6 +1203,19 @@ _SOYUT = re.compile(r"\b(?:gaze|breath|attention|balance|pose|position|alarm|cry
 _ALINMAZ = re.compile(r"\b(?:steps?|turns?|place|seat|cover|shelter|shape|rest|break|chance|risk|care|part|side|eyes?|glimpse|sight|look|glance|lead|aim|notice|stand|bow|nap|dive|leap|hop|dip|bath|sip|time|form|"
                       r"path|route|road|way|current|breeze|draft|updraft|thermal|hint|sound|smell|drift|corner|stairs|spot|post|perch|control|charge)\b", re.I)         # "takes a step", "catches his eye"
 _BASKA_OZNE = re.compile(r";|,?\s+(?:(?:while|as|when|until|because|so|where|who|which|that)\b|and\s+(?:the|an?|his|her|its|he|she|they|it)\b)", re.I)
+# "The owl watches the boy holding a key": iş oğlanındır, anahtar baykuşun gagasına geçiyordu (28 Aralık).
+_ING_ADI = (r"(?:(?:\w*thing|(?:ear|sp|st|her|offsp|shoest)?ring|bring|king|viking|wing|swing|sing|sling|cling|fling|sting|(?:duck|gos|sib|sap|dar|ster|hatch|nest|fledg|dwel)ling|dwelling|morning|evening|ceiling|railing|clothing|lightning|wedding|"
+            r"stocking|pudding|feeling|awning|clearing|lining|coating)\b|(?:building|painting|drawing|opening|landing|crossing|carving|engraving|marking|writing|warning|meeting|covering)\b(?!\s+(?:the|an?|his|her|its|their)\b))")
+_ISI_VAR = rf"\s+(?:\w+ly\s+)?(?!{_ING_ADI}\b)[a-z]+ing\b"
+_KIM = rf"(?:the|an?|his|her|their|one|two|three|another)(?:\s+(?!(?:the|an?|his|her|its|their|and|or|of|to|in|on|at|with|from|by|for)\b)(?!(?!{_ING_ADI}\b)[\w-]+ing\b)[\w'’-]+){{1,5}}?"
+_BASKASININ = re.compile(rf"\s(?P<gorur>(?:watch|see|hear|notice|spot|follow|find|spi)(?:e?s|ing)\s+|(?:look|star|gaz|listen|glanc|peer)(?:e?s|ing)\s+(?:\w+\s+)?(?:at|to|toward|towards)\s+)?"
+                         rf"(?P<kim>him|her|them|(?:some|any|every|no)(?:one|body)|{_KIM})(?={_ISI_VAR})", re.I)
+# "Keeps holding the key", "starts to pull the rope": yüklem değişince "The owl keeps with both wings folded" kalıyordu.
+_CEKIM = {f: s for kok in [*dict.fromkeys(kok for _, kok, _ in _KUS_ISI.values()), *"give hand pass deliver bring offer throw toss show open close shut point wave".split()] for s in [
+    "carries" if kok == "carry" else kok + ("es" if kok.endswith(("h", "ss")) else "s")] for f in (
+    kok, (kok[:-1] if kok[-1] == "e" else kok + kok[-1] if kok in ("grip", "tug", "drag", "put", "grab", "tap", "dig", "shut") else kok) + "ing")}
+_BASLAR = re.compile(rf"\b(?:(?:keeps|starts|begins|continues|is)\s+(?P<nasil>(?:\w+ly|still)\s+)?(?P<f>{'|'.join(f for f in _CEKIM if f.endswith('ing') and f != 'bring')})|"
+                     rf"(?:starts|begins|continues)\s+to\s+(?P<nasil2>\w+ly\s+)?(?P<f2>{'|'.join(f for f in _CEKIM if not f.endswith('ing') or f == 'bring')}))\b", re.I)
 _UZVUYLA = re.compile(r"\bits\s+feathered\s+shoulder\b|\b(?:with|in|of|by|between|on|onto|under|against)\s+(?:its|his|her|both|two|one)\s+(?:[\w-]+\s+){0,3}(?:beak|bill|talons?|claws?|feet|foot|legs?|head|chest|breast|body|belly|"
                       r"wings?|wingtips?|back|neck|shoulders?)\b", re.I)
 # "The eagle gently places the boy on a ledge": kartal çocuğun elini insan koluyla tuttu; çocuk zaten orada, yanında durunca iki tohumda da düzeldi.
@@ -1334,6 +1347,20 @@ def _kendi_isleri(bas: str, ozel: str, ikinci: str = "", yanda: bool = False) ->
     return isler
 
 
+_KAC_KEZ = re.compile(r"(\b(?:knock|tap|ring)(?:s|p?ing)\b[^,.;]*?)\s+(?:once|twice|again|(?:two|three|four|five|several|many|a\s+few)\s+times)(?=\s+(?:on|at|and)\b|\s*(?:[,.;]|$))", re.I)
+
+
+def _kendi_sozu(c: str) -> tuple[str, str]:
+    """Cümlenin hayvana ait yarısı ile kalanı: "The owl watches the boy" + " holding a key"."""
+    from otonom_denetci import _insan
+
+    sinir = m.start() if (m := _BASKA_OZNE.search(c)) else len(c)
+    baska = next((m.end() for m in _BASKASININ.finditer(c, 0, sinir) if m["gorur"] or not re.match(r"(?:the|an?|his|her|their|one|two|three|another)\s", m["kim"], re.I) or _insan(m["kim"])), 0)
+    kalan = c[baska or sinir:]          # "knocks three times on the door": karede sayı olmaz, gagası kapıdadır
+    return (_BASLAR.sub(lambda m: (m["nasil"] or m["nasil2"] or "") + _CEKIM[(m["f"] or m["f2"]).lower()], _KAC_KEZ.sub(r"\1", c[:baska or sinir])),
+            kalan if baska or kalan[:1] in ("", ",", ";") else f",{kalan}")
+
+
 def kusun_isi(bas: str, ozel: str, son: str = "", ikinci: str = "", yanda: bool = False) -> str:
     """Gerçekçi filmde kuş kahraman dokunduğunu, tuttuğunu, çektiğini gagasıyla yapar, kanatları kapalı durur. Uçan, işini pençesiyle yapan ve
     birini taşıyan kuşun sahnesi aynen döner. yanda: kuş (bas) sahnenin ikinci karakteri, `ikinci` kahraman."""
@@ -1347,9 +1374,9 @@ def kusun_isi(bas: str, ozel: str, son: str = "", ikinci: str = "", yanda: bool 
     for cumle, on, c in _kendi_isleri(bas, ozel, ikinci, yanda):
         if _UZVUYLA.search(c):
             continue
-        sinir = m.start() if (m := _BASKA_OZNE.search(c)) else len(c)
-        ilk = _KENDI_KANADI.sub(f"keeps {kapali}", c[:sinir], count=1)
-        kendi = ilk != c[:sinir]
+        sade, kalan = _kendi_sozu(c)
+        ilk = _KENDI_KANADI.sub(f"keeps {kapali}", sade, count=1)
+        kendi = ilk != sade
         if m := _OMZUNA.search(ilk):                                        # "taps him on the shoulder"
             kimin = {"him": "his", "her": "her"}.get(m["kim"].lower(), f"{m['kim']}'s")
             ilk = f"{ilk[:m.start('kim')]}{kimin} {m['yer']}{ilk[m.end():]}"
@@ -1362,10 +1389,11 @@ def kusun_isi(bas: str, ozel: str, son: str = "", ikinci: str = "", yanda: bool 
                                                                        _ad(ikinci) if ikinci else "")):
             yeni += ("," if ilk[uc:uc + 1].isspace() else "") + ilk[uc:].rstrip(".")
         elif (m := _EL_SALLAR.search(ilk)) and re.search(rf"(?:,|\b(?:it|he|she|and|{'|'.join(map(re.escape, {ad, *adlari(bas)}))}))\s*$", ilk[:m.start()], re.I):      # "rides the waves" değil
-            uc, once, acar = m.end(), ilk[:m.start()], "one wide wing out to the side, its long flight feathers spread"
-            yeni = (f"{re.sub(r',?( and)?,?$', '', once.rstrip())}, {acar}" if m["ek"] or once.split()[-1:] == ["and"] else f"{once}stretches {acar}") + (
+            uc, once, acar = m.end(), ilk[:m.start()], "out to the side, its long flight feathers spread"
+            yeni = (re.sub(r",?( and)?,?$", "", once.rstrip()) + ("" if re.search(r"\bwings?\b", once) else f", one wide wing stretched {acar}") if m["ek"] or once.split()[-1:] == ["and"]
+                    else f"{once}stretches one wide wing {acar}") + (
                 "," if ilk[uc:uc + 1].isspace() else "") + ilk[uc:].rstrip(".")
-        elif m := _GOSTERIR.search(ilk):
+        elif (m := _GOSTERIR.search(ilk)) and not re.search(rf"\b(?:{_UZVU})\s*$", ilk[:m.start()], re.I):
             uc, once, bakar = m.end(), ilk[:m.start()], f"its head and beak turned toward {m['ne']}"
             ile = f" with {kapali}" if not re.search(r"\bwings?\b", c) else ""
             yeni = (f"{re.sub(r',?( and)?,?$', '', once.rstrip())}{ile}, {bakar}" if m["ek"] or once.split()[-1:] == ["and"] else f"{once}stands{ile}, {bakar}") + ("," if ilk[uc:uc + 1].isspace() else "") + ilk[uc:].rstrip(".")
@@ -1377,7 +1405,7 @@ def kusun_isi(bas: str, ozel: str, son: str = "", ikinci: str = "", yanda: bool 
             yeni = ilk.rstrip(".")
         else:
             continue
-        ozel = ozel.replace(cumle, on + yeni + (c[sinir:] if c[sinir:][:1] in ("", ",", ";") else f",{c[sinir:]}") + ("" if c[sinir:] else "."), 1)
+        ozel = ozel.replace(cumle, on + yeni + (kalan or "."), 1)
     return ozel
 
 
@@ -1404,8 +1432,8 @@ def agzinin_isi(bas: str, ozel: str, son: str = "", ikinci: str = "", yanda: boo
     for cumle, on, c in _kendi_isleri(bas, ozel, ikinci, yanda):
         if _DISIYLE.search(c) or _UCUYOR.search(c):
             continue
-        sinir, ayakta = m.start() if (m := _BASKA_OZNE.search(c)) else len(c), "all four paws on the ground"
-        ilk = _kapiyi_iter(c[:sinir])
+        (sade, sonra), ayakta = _kendi_sozu(c), "all four paws on the ground"
+        ilk = _kapiyi_iter(sade)
         if m := _BURNUYLA.search(ilk):
             uc, once, kapi = _obek_sonu(ilk, m.end()), ilk[:m.start()], m["ne"].partition(" of ")[0].split()[-1]
             isi = f"its nose pressed against {m['ne']}, the {kapi} {'standing half open' if m['hal'].lower() == 'open' else 'closed'}{ilk[m.end():uc].rstrip(' .')}"
@@ -1433,7 +1461,7 @@ def agzinin_isi(bas: str, ozel: str, son: str = "", ikinci: str = "", yanda: boo
         else:
             continue
         yeni += ("," if ilk[uc:uc + 1].isspace() else "") + ilk[uc:].rstrip(".")
-        ozel = ozel.replace(cumle, on + yeni + (c[sinir:] if c[sinir:][:1] in ("", ",", ";") else f",{c[sinir:]}") + ("" if c[sinir:] else "."), 1)
+        ozel = ozel.replace(cumle, on + yeni + (sonra or "."), 1)
     return ozel
 
 
