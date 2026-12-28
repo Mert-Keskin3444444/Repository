@@ -6,6 +6,8 @@
  */
 import { e, kisa } from "./panel.js";
 import { SITE_ADRESI } from "./site.js";
+import { dayanikliKv } from "./kv.js";
+import { bekleyenVideolar, videoGeldi } from "./sosyal_yayin.js";
 
 const ON_EK = "paylas:";
 const PARCA_SINIRI = 24 * 1024 * 1024; // KV tek değerde en çok 25 MiB
@@ -95,6 +97,16 @@ async function parcalariYaz(env, id, meta, yazilan, bas, son) {
   }
 }
 
+/** Videonun [bas, son] baytları; okuyan aldıkça KV'den gelir. */
+export function videoAkisi(env, id, meta, bas, son, ctx) {
+  const { readable, writable } = akisKur(son - bas + 1);
+  const yazma = parcalariYaz(env, id, meta, writable, bas, son).then(() => writable.close()).catch((h) => writable.abort(h).catch(() => {}));
+  ctx?.waitUntil?.(yazma);
+  return readable;
+}
+
+export const kapakResmi = (env, id) => env.CHAT_MEMORY.get(anahtar(id, "kapak"), "arrayBuffer");
+
 function aralik(istek, boyut) {
   const [, a, b] = (istek.headers.get("range") || "").match(/^bytes=(\d*)-(\d*)$/) || [];
   if (!a && !b) return null;
@@ -106,7 +118,7 @@ async function dosyaVer(istek, env, ctx, id, dosya) {
   const basliklar = { "Content-Type": DOSYALAR[dosya], "Cache-Control": "private, no-store" };
   const govdesiz = istek.method === "HEAD";
   if (dosya === "kapak.jpg") {
-    const jpg = await env.CHAT_MEMORY.get(anahtar(id, "kapak"), "arrayBuffer");
+    const jpg = await kapakResmi(env, id);
     return jpg ? new Response(govdesiz ? null : jpg, { headers: { ...basliklar, "Content-Length": String(jpg.byteLength) } }) : new Response("yok", { status: 404 });
   }
   const meta = await paylasMeta(env, id);
@@ -119,10 +131,7 @@ async function dosyaVer(istek, env, ctx, id, dosya) {
     headers: { ...basliklar, "Accept-Ranges": "bytes", "Content-Length": String(son - bas + 1), ...(a ? { "Content-Range": `bytes ${bas}-${son}/${meta.boyut}` } : {}) },
   };
   if (govdesiz) return new Response(null, cevap);
-  const { readable, writable } = akisKur(son - bas + 1);
-  const yazma = parcalariYaz(env, id, meta, writable, bas, son).then(() => writable.close()).catch((h) => writable.abort(h).catch(() => {}));
-  ctx?.waitUntil?.(yazma);
-  return new Response(readable, cevap);
+  return new Response(videoAkisi(env, id, meta, bas, son, ctx), cevap);
 }
 
 const ETIKET_SINIRI = 5; // TikTok daha fazlasını kabul etmez, Instagram da artık en çok beşini önerir
@@ -193,8 +202,9 @@ export async function dosyayiYolla(o, id, meta) {
   return Boolean(r?.ok);
 }
 
+/** Bağlı hesap varsa oraya yüklenir, yoksa Mert elle paylaşsın diye dosyası Telegram'a gider. */
 async function geldi(o, id, meta) {
-  await dosyayiYolla(o, id, meta);
+  if (!(await videoGeldi(o, id, meta))) await dosyayiYolla(o, id, meta);
 }
 
 /** Podun bıraktığı parçalar: önce yer ayrılır, sonra parçalar, en son bütün bilgiyle "tamam". */
@@ -208,7 +218,16 @@ async function podYazar(istek, env, ctx, panelOrtami, id, no) {
   if (istek.method !== "POST" || no) return yanit({ ok: false, error: "method_not_allowed" }, 405);
   const v = await istek.json().catch(() => null);
   if (!(v?.boyut > 0) || !(v.parca > 0)) return yanit({ ok: false, error: "bilgi eksik" }, 400);
-  if (!v.tamam) return (await yerAc(env, id, v.boyut, new Set())) ? yanit({ ok: true }) : yanit({ ok: false, error: "yer yok" }, 507);
+  const o = panelOrtami(dayanikliKv(env), env.TELEGRAM_USER_ID);
+  if (!v.tamam) {
+    if (await yerAc(env, id, v.boyut, await bekleyenVideolar(o))) return yanit({ ok: true });
+    await o.a.tgCall(env.TELEGRAM_BOT_TOKEN, "sendMessage", {
+      chat_id: env.TELEGRAM_USER_ID,
+      text: "📦 Paylaşım alanı dolu: sırada bekleyen videolar yer tutuyor, yeni video öteki hesaplara şimdilik gidemedi. Sıradakileri paylaşınca ya da vazgeçince yer açılır.",
+      reply_markup: { inline_keyboard: [[{ text: "🎬 Videolar", callback_data: "+/sosyal videolar" }]] },
+    });
+    return yanit({ ok: false, error: "yer yok" }, 507);
+  }
   if (!v.baslik || !(v.parca_boyu > 0)) return yanit({ ok: false, error: "bilgi eksik" }, 400);
   const { kapak, tamam, ...bilgi } = v;
   const eski = await paylasMeta(env, id);
@@ -220,7 +239,7 @@ async function podYazar(istek, env, ctx, panelOrtami, id, no) {
   await env.CHAT_MEMORY.put(anahtar(id, "meta"), JSON.stringify(meta), { expirationTtl: SAKLA_SN, metadata: { ts: meta.ts } });
   // Aynı video yeniden geldiyse (yanıt podda kaybolmuş ya da yalnız YouTube yüklemesi tekrarlanmış) Mert'e ikinci kez gitmez.
   if (eski?.sha256 !== meta.sha256) {
-    const is = geldi(panelOrtami(env, env.TELEGRAM_USER_ID), id, meta).catch((h) => console.log(`paylaşım bildirilemedi: ${h?.message || h}`));
+    const is = geldi(o, id, meta).catch((h) => console.log(`paylaşım bildirilemedi: ${h?.message || h}`));
     ctx?.waitUntil?.(is); // pod o arada kapanırsa da sürer
     await is;
   }

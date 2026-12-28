@@ -28,6 +28,7 @@ import { anahtarKomutu, anahtarliEnv, anahtarMi, anahtarYaniti, gizliMi, ytOturu
 import { menuKomutu } from "./menu.js";
 import { nobetTut, onKontrol } from "./nobetci.js";
 import { bostaKalaniKapat, bostaSn, kapanmaKomutu, kapanmaYaniti, sureOku } from "./kapanma.js";
+import { sosyalKomutu, sosyalYaniti, sosyalZamanlayici } from "./sosyal.js";
 import { ornekHikaye } from "./ornek.js";
 import { ayniSoz, benzeyen, SOZ_HAFIZASI, tekrarUyarisi } from "./tekrar.js";
 import { agDiskleri, EN_AZ_BELLEK_GB, gpuFiyatlari, podDurdur, podListesi, podSil, podSurdur, runpodHesap, yeniPodOlustur } from "./runpod.js";
@@ -3026,6 +3027,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
   if (await gorunumKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await takvimKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await onizlemeKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
+  if (await sosyalKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
 
   if (cmd === "/yeni_pod") {
     const wanted = ["A40", "RTX 4090", "RTX A6000", "L40S", "A100 PCIe", "H100"];
@@ -4484,6 +4486,7 @@ function detectNaturalIntent(text) {
   const kapanma = t.match(/^(?:pod(?:un|u)? |gpu |vds )?(?:bosta )?kapan(?:ma|is) (?:sure|zaman)\w* ?(.*)$/);
   if (kapanma) return `/kapanma ${sureOku(kapanma[1]) ? kapanma[1] : ""}`.trim();
   if (/^youtube(u|yu| u| yu)? (yeniden |tekrar )?bagla$/.test(t)) return "/youtube_bagla";
+  if (/^(sosyal( medya)?|(sosyal medya|tiktok|instagram)( hesab\w*)? (bagla|ekle)|hesap (bagla|ekle)|(bagli )?hesaplar(im)?)$/.test(t)) return "/sosyal";
   if (t === "kuyruk") return "/uret_liste";
   if (/^(rastgele|rasgele)( bir)?( (video|konu))?( (sec|uret|yap|olustur))?$/.test(t)) return "/uret_rastgele";
   if (/^(youtube|yayin|yayinlar)$/.test(t)) return "/kat_yt";
@@ -4979,6 +4982,7 @@ async function guncellemeIsle(env, update) {
   const yanitVeyaKomut = async (metin) => {
     const istem = msg?.reply_to_message?.text;
     if (anahtarMi(metin)) return anahtarYaniti(panelOrtami(env, chatId), metin, msg.message_id);
+    if (await sosyalYaniti(panelOrtami(env, chatId), istem, metin, msg?.message_id)) return;
     if (await duzenlemeYaniti(panelOrtami(env, chatId), istem, metin)) return;
     if (await diziYaniti(panelOrtami(env, chatId), istem, metin)) return;
     if (await kapanmaYaniti(panelOrtami(env, chatId), istem, metin)) return;
@@ -5245,6 +5249,7 @@ export default {
     await filmZamanlayici(panelOrtami(env, env.TELEGRAM_USER_ID)).catch(() => {});
     await kapakZamanlayici(panelOrtami(env, env.TELEGRAM_USER_ID)).catch(() => {});
     await secimZamanlayici(panelOrtami(env, env.TELEGRAM_USER_ID)).catch(() => {});
+    await sosyalZamanlayici(panelOrtami(env, env.TELEGRAM_USER_ID)).catch((h) => console.log(`sosyal medya: ${hataYazisi(h)}`));
     if (!(await yazaraVer(env, "bekleyen", { bekleyen: true }))) await asistanZamanlayici(panelOrtami(env, env.TELEGRAM_USER_ID)).catch(() => {});
     await kanalDersiYenile(env).catch(() => {});
     await nobetTut(panelOrtami(env, env.TELEGRAM_USER_ID)).catch(() => {});

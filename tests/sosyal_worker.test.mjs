@@ -1,0 +1,513 @@
+// Sosyal medya: Buffer anahtarıyla hesap bağlama, biten videonun hesaplara yüklenmesi, gün ve saat planı, hatalar. Buffer ve Telegram sahtedir.
+import assert from "node:assert/strict";
+import { createHmac } from "node:crypto";
+import { test } from "node:test";
+import { sifrele } from "../video/telegram/anahtar.js";
+import { gonderi } from "../video/telegram/sosyal_yayin.js";
+
+const worker = (await import("../video/telegram/cloudflare_worker.js")).default;
+const BASLIK = { "X-Telegram-Bot-Api-Secret-Token": createHmac("sha256", "T").update("mert-engine-webhook-v1").digest("hex") };
+const ANAHTAR = "buf_1a2B3c4D5e6F7g8H9i0J";
+const VID = "abcdefghijk";
+const DK = 60000;
+const KANALLAR = () => [
+  { id: "kt", name: "mertvideo", displayName: "Mert <Video>", service: "tiktok", type: "business", serviceId: "1", isDisconnected: false, isLocked: false },
+  { id: "ki", name: "mert.video", displayName: null, service: "instagram", type: "business", serviceId: "2", isDisconnected: false, isLocked: false },
+  { id: "ky", name: "Kanal & Co", displayName: "Kanal & Co", service: "youtube", type: "channel", serviceId: "UC1", isDisconnected: false, isLocked: false },
+  { id: "kp", name: "pano", displayName: "pano", service: "pinterest", type: "business", serviceId: "3", isDisconnected: false, isLocked: false },
+];
+
+function gecerliMesaj(m) {
+  const yigin = [];
+  for (const [, kapat, ad] of m.text.matchAll(/<(\/?)([a-z]+)[^>]*>/g)) {
+    if (!kapat) yigin.push(ad);
+    else assert.equal(yigin.pop(), ad, m.text);
+  }
+  assert.deepEqual(yigin, [], m.text);
+  assert.ok(m.parse_mode !== "HTML" || !/&(?!amp;|lt;|gt;)/.test(m.text), m.text);
+  assert.ok(m.text.length <= 4096 && !/undefined|NaN|null|\[object/.test(m.text), m.text);
+  for (const satir of m.reply_markup?.inline_keyboard || []) {
+    assert.ok(satir.length >= 1 && satir.length <= 8);
+    for (const d of satir) {
+      assert.ok(d.text && [d.callback_data, d.url].filter(Boolean).length === 1, JSON.stringify(d));
+      if (d.callback_data) assert.ok(Buffer.byteLength(d.callback_data) <= 64, d.callback_data);
+    }
+  }
+}
+
+function kur({ kv = {}, kanallar = KANALLAR(), buffer = {}, youtube = {}, simdi = Date.parse("2026-12-28T10:00:00Z") } = {}) {
+  const depo = new Map(Object.entries(kv).map(([k, v]) => [k, { v: typeof v === "string" ? v : JSON.stringify(v) }]));
+  const saat = { t: simdi };
+  const kayit = { tg: [], buffer: [], yukleme: [], gonderiler: [] };
+  const durum = { gecerli: true, kanallar, ...buffer };
+  const yt = { izin: true, alinan: null, video: null, istekler: [], ...youtube };
+  const env = {
+    TELEGRAM_BOT_TOKEN: "T", TELEGRAM_USER_ID: "42", RUNPOD_API_KEY: "K", YOUTUBE_CLIENT_ID: "a", YOUTUBE_CLIENT_SECRET: "b", YOUTUBE_REFRESH_TOKEN: "c",
+    CHAT_MEMORY: {
+      get: async (k, o) => {
+        const v = depo.get(k)?.v;
+        const tur = o?.type || o;
+        if (v === undefined) return null;
+        return tur === "json" ? JSON.parse(v) : tur === "stream" ? new Response(v).body : tur === "arrayBuffer" ? new Response(v).arrayBuffer() : String(v);
+      },
+      put: async (k, v, o) => void depo.set(k, { v: typeof v === "string" ? v : Buffer.from(await new Response(v).arrayBuffer()), metadata: o?.metadata }),
+      delete: async (k) => void depo.delete(k),
+      list: async ({ prefix }) => ({ keys: [...depo].filter(([k]) => k.startsWith(prefix)).map(([name, d]) => ({ name, metadata: d.metadata })), list_complete: true }),
+    },
+  };
+  globalThis.fetch = async (url, init = {}) => {
+    url = String(url);
+    const j = (x, status = 200, headers) => Response.json(x, { status, headers });
+    if (url.includes("api.telegram.org")) {
+      const metod = url.split("/").pop();
+      const m = { metod, ...(metod === "sendVideo" ? Object.fromEntries(await new Request(url, init).formData()) : JSON.parse(init.body)) };
+      kayit.tg.push(m);
+      if (m.text) gecerliMesaj(m);
+      return j({ ok: true, result: metod === "getWebhookInfo" ? { url: "https://w/" } : { message_id: 900 + kayit.tg.length } });
+    }
+    if (url.includes("uploads.buffer.com") || url === "https://api.buffer.com") {
+      const govde = JSON.parse(init.body);
+      kayit.buffer.push(govde);
+      if (init.headers.Authorization !== `Bearer ${ANAHTAR}` && init.headers.Authorization !== `Bearer ${durum.yeniAnahtar}`) return j({ errors: [{ message: "Not authorized", extensions: { code: "UNAUTHORIZED" } }] });
+      if (!durum.gecerli && init.headers.Authorization === `Bearer ${ANAHTAR}`) return j({ errors: [{ message: "x", extensions: { code: "UNAUTHORIZED" } }] }, 401);
+      if (durum.yogun) return j({ errors: [{ message: "Too many", extensions: { code: "RATE_LIMIT_EXCEEDED" } }] }, 429, { "Retry-After": "600" });
+      if (url.includes("uploads")) {
+        kayit.yukleme.push(govde);
+        const dosya = await worker.fetch(new Request(govde.url), env, {});
+        assert.equal(dosya.status, 200, "Buffer videoyu imzalı adresten indirebilir");
+        assert.equal((await dosya.arrayBuffer()).byteLength, 6);
+        return j({ id: `medya${kayit.yukleme.length}`, status: durum.isleniyor ? "processing" : "ready" }, durum.isleniyor ? 202 : 200);
+      }
+      const { query: q, variables: v } = govde;
+      if (q.includes("account")) return j({ data: { account: { id: "sahip1", organizations: [{ id: "org1" }] } } });
+      if (q.includes("channels(")) return j({ data: { channels: durum.kanallar } });
+      if (q.includes("assets(")) return j({ data: { assets: { edges: v.ids.map((id) => ({ node: { id, status: durum.isleniyor ? "processing" : "ready" } })) } } });
+      if (q.includes("createPost")) {
+        if (durum.ret) return j({ data: { createPost: { message: durum.ret } } });
+        const g = { id: `g${kayit.gonderiler.length + 1}`, status: "scheduled", text: v.girdi.text, dueAt: v.girdi.dueAt || null, externalLink: null, error: null, createdAt: new Date(saat.t).toISOString(), girdi: v.girdi };
+        kayit.gonderiler.push(g);
+        if (durum.yanitKaybolur) { durum.yanitKaybolur = false; throw new Error("fetch failed"); }
+        return j({ data: { createPost: { post: g } } });
+      }
+      if (q.includes("post(")) return j({ data: { post: { ...kayit.gonderiler.find((g) => g.id === v.id), ...durum.sonuc } } });
+      if (q.includes("posts(")) return j({ data: { posts: { edges: kayit.gonderiler.filter((g) => v.girdi.filter.channelIds.includes(g.girdi.channelId)).map((node) => ({ node })) } } });
+      throw new Error("bilinmeyen sorgu: " + q);
+    }
+    if (url.includes("oauth2.googleapis")) {
+      const form = Object.fromEntries(new URLSearchParams(init.body));
+      if (form.code) return j({ access_token: "ektok", refresh_token: "ek-izin", scope: "https://www.googleapis.com/auth/youtube.force-ssl", ...yt.jeton });
+      if (form.refresh_token !== "ek-izin") return j({ access_token: "tok" });
+      return yt.izin ? j({ access_token: "ektok" }) : j({ error: "invalid_grant" }, 400);
+    }
+    if (url.includes("googleapis.com") && init.headers.Authorization === "Bearer ektok") return ekYoutube(url, init, j);
+    if (url.includes("googleapis.com/youtube")) return j({ items: [{ id: "UC1", snippet: { title: "Kanal & Co" }, statistics: {} }] });
+    if (url.includes("runpod.io")) return j({});
+    return j({});
+  };
+  // Ek kanalın YouTube'u: sürdürülebilir yükleme oturumu, kapak, yorum, video durumu
+  const ekYoutube = async (url, init, j) => {
+    const bos = (status, headers) => new Response(null, { status, headers });
+    if (url.includes("thumbnails/set")) { yt.kapak = Buffer.from(init.body).toString(); return j({}); }
+    if (url.includes("commentThreads")) { yt.yorum = JSON.parse(init.body).snippet; return j({}); }
+    if (url.includes("uploadType=resumable")) {
+      yt.istekler.push(JSON.parse(init.body));
+      assert.equal(init.headers["X-Upload-Content-Length"], "6");
+      yt.alinan = Buffer.alloc(0);
+      return bos(200, { location: `https://www.googleapis.com/oturum/${yt.istekler.length}` });
+    }
+    if (url.includes("/oturum/")) {
+      if (yt.oturumOldu) { yt.oturumOldu = false; return bos(404); }
+      const aralik = init.headers["Content-Range"] || "";
+      if (!aralik.startsWith("bytes */")) {
+        const gelen = Buffer.from(await new Response(init.body).arrayBuffer());
+        assert.equal(aralik, yt.alinan.length ? `bytes ${yt.alinan.length}-5/6` : "");
+        if (yt.yaridaKes) { yt.yaridaKes = false; yt.alinan = gelen.subarray(0, 2); throw new Error("fetch failed"); }
+        yt.alinan = Buffer.concat([yt.alinan, gelen]);
+        if (yt.alinan.length === 6) yt.video = `yeni${yt.istekler.length}`;
+        if (yt.yanitKaybolur) { yt.yanitKaybolur = false; throw new Error("fetch failed"); }
+      }
+      return yt.alinan.length === 6 ? j({ id: yt.video }) : bos(308, yt.alinan.length ? { range: `bytes=0-${yt.alinan.length - 1}` } : {});
+    }
+    if (url.includes("/channels?")) return j({ items: [{ id: yt.kanal || "UC2", snippet: { title: "İkinci <Kanal>" }, statistics: {} }] });
+    if (url.includes("/videos?")) return j({ items: yt.silindi ? [] : [{ status: { privacyStatus: yt.gizli ? "private" : "public" }, processingDetails: { processingStatus: yt.isleniyor ? "processing" : "succeeded" } }] });
+    throw new Error("beklenmeyen YouTube isteği: " + url);
+  };
+  const gonder = async (u) => {
+    let p;
+    await worker.fetch(new Request("https://w/", { method: "POST", headers: BASLIK, body: JSON.stringify({ update_id: 1, ...u }) }), env, { waitUntil: (x) => (p = x) });
+    await p;
+  };
+  const pod = (yol, method, body) => worker.fetch(new Request("https://w" + yol, { method, body, headers: { "x-mert-key": "K", "content-length": String(body.length) } }), env, { waitUntil: () => {} });
+  return {
+    env, depo, kayit, durum, saat, yt,
+    dokun: (data) => gonder({ callback_query: { id: "1", data, from: { id: 42 }, message: { message_id: 7, chat: { id: 42 } } } }),
+    yaz: (text, istem) => gonder({ message: { message_id: 55, text, from: { id: 42 }, chat: { id: 42 }, ...(istem ? { reply_to_message: { text: istem } } : {}) } }),
+    zaman: () => worker.scheduled({}, env),
+    birak: async (id = "is1", ek = {}) => {
+      await pod(`/paylas/${id}`, "POST", JSON.stringify({ boyut: 6, parca: 1 }));
+      await pod(`/paylas/${id}/0`, "PUT", "abcdef");
+      return pod(`/paylas/${id}`, "POST", JSON.stringify({ is: id, tamam: true, boyut: 6, parca: 1, parca_boyu: 1000, sha256: `sha-${id}`, baslik: `Fener ${id}`, aciklama: "Işık söndü.", etiketler: ["deniz"], ilk_yorum: "Sence?", dikey: true, gercekci: true, youtube: VID, en: 1080, boy: 1920, sure: 24, kapak_an: 3.2, ...ek }));
+    },
+    json: (k) => JSON.parse(depo.get(k)?.v || "null"),
+    son: () => kayit.tg.filter((m) => m.text).at(-1),
+    isler: () => JSON.parse(depo.get("sosyal_is")?.v || "[]"),
+  };
+}
+const dugmeler = (m) => (m.reply_markup?.inline_keyboard || []).flat();
+const veri = (m) => dugmeler(m).map((d) => d.callback_data).filter(Boolean);
+const saatli = (t, a) => t.mock.method(Date, "now", () => a.saat.t);
+const bagli = async (t, ayar) => {
+  const a = kur(ayar);
+  saatli(t, a);
+  await a.dokun("+/sosyal anahtar");
+  await a.yaz(ANAHTAR, a.son().text);
+  a.kayit.tg.length = 0;
+  return a;
+};
+const gecmis = (durum) => [{ id: "is1", videoId: VID, durum, baslik: "Fener", tur: "short", ts: 1 }];
+
+test("hesap bağlama: adımlar düğmeyle ilerler, anahtar şifreli saklanır, mesajı silinir, hesaplar listelenir", async (t) => {
+  const a = kur();
+  saatli(t, a);
+  await a.dokun("/sosyal");
+  assert.match(a.son().text, /TikTok ve Instagram'ı bir kez bağlaman yeterli/);
+  await a.dokun("/sosyal bagla");
+  await a.dokun("/sosyal bagla tiktok");
+  assert.deepEqual(dugmeler(a.son()).filter((d) => d.url).map((d) => new URL(d.url).hostname), ["login.buffer.com", "publish.buffer.com", "publish.buffer.com"]);
+  assert.match(a.son().text, /yalnız gizli/);
+  await a.dokun("+/sosyal anahtar");
+  const istem = a.son();
+  assert.ok(istem.reply_markup.force_reply && istem.text.startsWith("🔑"));
+  await a.yaz(` ${ANAHTAR} `, istem.text);
+  assert.ok(a.kayit.tg.some((m) => m.metod === "deleteMessage" && m.message_id === 55), "anahtar sohbette kalmaz");
+  assert.match(a.son().text, /✅ Bağlandı:.*Mert &lt;Video&gt;.*mert\.video/);
+  assert.match(a.son().text, /YouTube • Kanal &amp; Co\n {5}⚠️ botun zaten yüklediği ana kanal/, "aynı kanala iki kez yüklenmez");
+  const { hesaplar, baglantilar } = a.json("sosyal_hesap");
+  assert.deepEqual(hesaplar.map((h) => [h.id, h.platform, h.acik]), [["h1", "tiktok", true], ["h2", "instagram", true], ["h3", "youtube", false]]);
+  assert.equal(baglantilar.length, 1);
+  const hepsi = JSON.stringify([...a.depo].map(([k, d]) => [k, String(d.v)])) + JSON.stringify(a.kayit.tg);
+  assert.ok(!hepsi.includes(ANAHTAR), "anahtar açık hâliyle hiçbir yerde durmaz");
+  await a.dokun("/sosyal yenile");
+  assert.match(a.son().text, /yeni hesap yok/);
+  assert.equal(a.json("sosyal_hesap").hesaplar.length, 3);
+});
+
+test("Buffer'dan dönünce yanıt kutusu kapanmış olsa da anahtar tanınır; istem yokken uzun sözcük sohbettir", async (t) => {
+  const a = kur();
+  saatli(t, a);
+  await a.dokun("/sosyal bagla instagram");
+  assert.match(a.son().text, /profesyonel/);
+  await a.yaz(ANAHTAR);
+  assert.equal(a.json("sosyal_hesap"), null);
+  await a.dokun("+/sosyal anahtar");
+  await a.yaz(ANAHTAR);
+  assert.equal(a.json("sosyal_hesap").hesaplar.length, 3);
+});
+
+test("yanlış anahtar ve hesapsız Buffer anlaşılır biçimde söylenir", async (t) => {
+  const a = kur();
+  saatli(t, a);
+  for (const yanlis of ["buf_yanlisanahtar123456", "merhaba dünya"]) {
+    await a.yaz(yanlis, "🔑 Buffer anahtarını yapıştır\nx");
+    assert.match(a.son().text, /BUFFER BAĞLANMADI/);
+    assert.ok(!a.son().text.includes(yanlis));
+    assert.equal(a.json("sosyal_hesap"), null);
+  }
+  a.durum.kanallar = [];
+  await a.yaz(ANAHTAR, "🔑 Buffer anahtarını yapıştır\nx");
+  assert.match(a.son().text, /bağlı hesap yok/);
+  await a.dokun("/sosyal bagla tiktok");
+  assert.ok(veri(a.son()).includes("/sosyal yenile"), "anahtar bir kez istenir");
+});
+
+test("otomatik modda biten video bütün açık hesaplara gider, dosya bir kez yüklenir, sonuç bağlantısıyla karta yazılır", async (t) => {
+  const a = await bagli(t, { kv: { yt_upload_mode: "auto" } });
+  assert.equal((await a.birak()).status, 200);
+  assert.equal(a.kayit.yukleme.length, 1);
+  assert.deepEqual(a.kayit.gonderiler.map((g) => g.girdi.channelId), ["kt", "ki"]);
+  const [tt, ig] = a.kayit.gonderiler.map((g) => g.girdi);
+  assert.deepEqual([tt.mode, tt.schedulingType, tt.dueAt], ["shareNow", "automatic", undefined]);
+  assert.deepEqual(tt.assets, [{ video: { id: "medya1", metadata: { thumbnailOffset: 3200 } } }]);
+  assert.deepEqual(tt.metadata, { tiktok: { isAiGenerated: true } });
+  assert.equal(tt.text, "Fener is1\n\nIşık söndü.\n\n#deniz #yapayzeka");
+  assert.deepEqual(ig.metadata.instagram, { type: "reel", shouldShareToFeed: true, isAiGenerated: true, firstComment: "Sence?" });
+  assert.ok(!a.kayit.tg.some((m) => m.metod === "sendVideo"), "hesap bağlıyken dosya ayrıca atılmaz");
+  a.durum.sonuc = { status: "sent", externalLink: "https://tiktok.com/@m/1" };
+  a.saat.t += 15 * DK;
+  await a.zaman();
+  assert.deepEqual(a.isler().map((i) => i.durum), ["yayinda", "yayinda"]);
+  assert.ok(dugmeler(a.son()).some((d) => d.url === "https://tiktok.com/@m/1"));
+  const oncesi = a.kayit.buffer.length;
+  await a.birak();
+  await a.zaman();
+  assert.equal(a.kayit.gonderiler.length, 2, "aynı video ikinci kez yüklenmez");
+  assert.equal(a.kayit.buffer.length, oncesi);
+});
+
+test("onaylı modda YouTube'da yayınlanmasını bekler; düğmeyle hemen de paylaşılır, vazgeçilir", async (t) => {
+  const a = await bagli(t, { kv: { yt_upload_mode: "manuel", uretim_gecmis: gecmis("onay") } });
+  await a.birak();
+  await a.zaman();
+  assert.equal(a.kayit.gonderiler.length, 0);
+  assert.match(a.kayit.tg.filter((m) => m.text).map((m) => m.text).join(), /YouTube'da yayınlanınca gider/);
+  a.depo.set("uretim_gecmis", { v: JSON.stringify(gecmis("yayinda")) });
+  await a.zaman();
+  assert.equal(a.kayit.gonderiler.length, 2);
+  await a.birak("is2", { youtube: "zzzzzzzzzzz" });
+  await a.dokun("/sosyal iptal is2");
+  assert.match(a.son().text, /paylaşılmayacak/);
+  await a.zaman();
+  assert.equal(a.kayit.gonderiler.length, 2);
+  await a.dokun("/sosyal paylas is2");
+  assert.equal(a.kayit.gonderiler.length, 4);
+});
+
+test("bir video yalnız seçilen hesapta paylaşılabilir; kapalı hesap da elle seçilir", async (t) => {
+  const a = await bagli(t, { kv: { yt_upload_mode: "manuel", uretim_gecmis: gecmis("onay") } });
+  await a.dokun("/sosyal ac h1 0");
+  await a.birak();
+  await a.dokun("/sosyal video is1");
+  assert.ok(["/sosyal paylas is1 h1", "/sosyal paylas is1 h2"].every((k) => veri(a.son()).includes(k)));
+  await a.dokun("/sosyal paylas is1 h1");
+  assert.deepEqual(a.kayit.gonderiler.map((g) => g.girdi.channelId), ["kt"]);
+  assert.deepEqual(a.isler().map((i) => [i.h, i.durum]), [["h2", "bekler"], ["h1", "gonderildi"]]);
+  assert.equal(new Set(a.kayit.tg.filter((m) => m.metod === "editMessageText").map((m) => m.message_id)).size, 1, "durum aynı kartta güncellenir");
+});
+
+test("YouTube'dan silinen videonun bekleyen işleri kapanır", async (t) => {
+  const a = await bagli(t, { kv: { yt_upload_mode: "manuel", uretim_gecmis: gecmis("silindi") } });
+  await a.birak();
+  assert.deepEqual(a.isler().map((i) => i.durum), ["iptal", "iptal"]);
+});
+
+test("kendi günü ve saati olan hesapta videolar sırayla dizilir, Buffer'a tam saatiyle verilir", async (t) => {
+  const a = await bagli(t, { kv: { yt_upload_mode: "takvim", uretim_gecmis: gecmis("onay") } });
+  await a.dokun("/sosyal ac h2 0");
+  await a.dokun("/sosyal plan h1 1");
+  for (const g of [1, 3, 4, 5, 6, 0]) await a.dokun(`/sosyal gun h1 ${g}`);
+  assert.deepEqual(a.json("sosyal_hesap").hesaplar[0].plan, { gunler: [2], saatler: [18] });
+  await a.dokun("/sosyal gun h1 2");
+  assert.deepEqual(a.json("sosyal_hesap").hesaplar[0].plan.gunler, [2], "son gün kaldırılamaz");
+  await a.dokun("/sosyal saat h1 21");
+  await a.dokun("/sosyal saat h1 18");
+  await a.birak("is1");
+  await a.birak("is2");
+  // 28 Aralık 2026 pazartesi: salı 21:00 (18:00 UTC) ve bir hafta sonrası
+  assert.deepEqual(a.isler().map((i) => new Date(i.ts).toISOString()), ["2026-12-29T18:00:00.000Z", "2027-01-05T18:00:00.000Z"]);
+  await a.zaman();
+  assert.equal(a.kayit.gonderiler.length, 0);
+  a.saat.t = Date.parse("2026-12-29T17:46:00Z");
+  await a.zaman();
+  assert.deepEqual(a.kayit.gonderiler.map((g) => [g.girdi.mode, g.girdi.dueAt]), [["customScheduled", "2026-12-29T18:00:00.000Z"]]);
+  await a.zaman();
+  assert.equal(a.kayit.gonderiler.length, 1);
+  assert.match(a.son().text, /Bugün 21:00/);
+});
+
+test("Buffer'ın yanıtı kaybolursa gönderi önce aranır, ikinci kez kurulmaz", async (t) => {
+  const a = await bagli(t, { kv: { yt_upload_mode: "auto" }, kanallar: KANALLAR().slice(0, 1), buffer: { yanitKaybolur: true } });
+  await a.birak();
+  assert.equal(a.kayit.gonderiler.length, 1);
+  assert.equal(a.isler()[0].durum, "planli");
+  a.saat.t += 15 * DK;
+  await a.zaman();
+  assert.equal(a.kayit.gonderiler.length, 1);
+  assert.deepEqual([a.isler()[0].durum, a.isler()[0].gonderi], ["gonderildi", "g1"]);
+});
+
+test("videoyu işlemesi süren Buffer beklenir, yoğunsa söylediği süre kadar durulur", async (t) => {
+  const a = await bagli(t, { kv: { yt_upload_mode: "auto" }, kanallar: KANALLAR().slice(0, 1), buffer: { isleniyor: true } });
+  await a.birak();
+  assert.equal(a.kayit.gonderiler.length, 0);
+  a.durum.isleniyor = false;
+  a.durum.yogun = true;
+  a.saat.t += 5 * DK;
+  await a.zaman();
+  const [is] = a.isler();
+  assert.equal(is.sonra, a.saat.t + 600000);
+  a.durum.yogun = false;
+  a.saat.t += 11 * DK;
+  await a.zaman();
+  assert.equal(a.kayit.gonderiler.length, 1);
+  assert.equal(a.kayit.yukleme.length, 1);
+});
+
+test("platform reddederse neden ve düğmeler gelir, yeniden denenince geçer", async (t) => {
+  const a = await bagli(t, { kv: { yt_upload_mode: "auto" }, kanallar: KANALLAR().slice(0, 1), buffer: { ret: "Video <too> long" } });
+  await a.birak();
+  const uyari = a.kayit.tg.filter((m) => m.text).find((m) => /yüklenemedi/.test(m.text));
+  assert.match(uyari.text, /Video &lt;too&gt; long/);
+  assert.deepEqual(veri(uyari), ["+/sosyal dene is1", "+/sosyal dosya is1", "+/sosyal"]);
+  a.durum.ret = null;
+  await a.dokun("+/sosyal dene is1");
+  assert.equal(a.isler()[0].durum, "gonderildi");
+  assert.equal(a.kayit.yukleme.length, 1);
+  await a.dokun("/sosyal dosya is1");
+  assert.ok(a.kayit.tg.some((m) => m.metod === "sendVideo"));
+});
+
+test("anahtarın süresi dolunca haber gelir; yenisi yapıştırılınca düşen yüklemeler kendiliğinden sürer", async (t) => {
+  const a = await bagli(t, { kv: { yt_upload_mode: "auto" }, kanallar: KANALLAR().slice(0, 1), buffer: { yeniAnahtar: "buf_yenisi1234567890abc" } });
+  a.durum.gecerli = false;
+  await a.birak();
+  assert.match(a.kayit.tg.filter((m) => m.text).map((m) => m.text).join(), /geçersiz ya da süresi dolmuş/);
+  a.saat.t += 24 * 60 * DK;
+  await a.zaman();
+  assert.match(a.son().text, /Buffer bağlantısı koptu/);
+  const sayi = a.kayit.tg.length;
+  a.saat.t += 24 * 60 * DK;
+  await a.zaman();
+  assert.ok(!a.kayit.tg.slice(sayi).some((m) => /koptu/.test(m.text || "")), "aynı kopma her gün yeniden söylenmez");
+  await a.yaz(a.durum.yeniAnahtar, "🔑 Buffer anahtarını yapıştır\nx");
+  await a.zaman();
+  assert.equal(a.kayit.gonderiler.length, 1);
+  assert.equal(a.json("sosyal_hesap").baglantilar.length, 1);
+});
+
+test("Buffer'da sonradan kopan hesap video beklemeden bildirilir; kişisel Instagram'ın çaresi yazar", async (t) => {
+  const a = await bagli(t);
+  await a.zaman();
+  a.durum.kanallar[0].isDisconnected = true;
+  a.durum.kanallar[1].type = "profile";
+  a.saat.t += 24 * 60 * DK;
+  await a.zaman();
+  assert.match(a.son().text, /Yükleme alamayan hesap var: .*TikTok.*Instagram/);
+  await a.dokun("/sosyal hesap h2");
+  assert.match(a.son().text, /Profesyonel hesaba geç/);
+  await a.birak();
+  assert.equal(a.kayit.gonderiler.length, 0, "alamayacağı bilinen hesaba yüklenmez");
+  assert.ok(a.kayit.tg.some((m) => m.metod === "sendVideo"), "dosya elle paylaşılsın diye gelir");
+});
+
+const kanalli = async (t, { hesap = {}, ...ayar } = {}) => {
+  const gizli = await sifrele({ TELEGRAM_BOT_TOKEN: "T" }, "ek-izin");
+  const a = kur({ ...ayar, kv: { yt_upload_mode: "auto", sosyal_hesap: { baglantilar: [], hesaplar: [{ id: "h1", platform: "youtube", kanal: "UC2", ad: "İkinci & Kanal", acik: true, plan: null, gizli, ...hesap }] }, ...ayar.kv } });
+  saatli(t, a);
+  return a;
+};
+
+test("ek YouTube kanalı Google izniyle eklenir, asıl kanalın oturumuna dokunulmaz; aynı kanal iki kez eklenmez", async (t) => {
+  const a = kur({ kv: { yt_upload_mode: "auto" } });
+  saatli(t, a);
+  const izinVer = async () => {
+    await a.dokun("/sosyal bagla youtube");
+    assert.match(a.son().text, /BAŞKA YOUTUBE KANALI EKLE/);
+    const adres = new URL(dugmeler(a.son()).find((d) => d.url).url);
+    const state = adres.searchParams.get("state");
+    await a.yaz(`http://127.0.0.1:8765/?state=${state}&code=4%2Fabc&scope=x`);
+    return state;
+  };
+  const state = await izinVer();
+  assert.match(a.son().text, /✅ Bağlandı: ▶️ YouTube • İkinci &lt;Kanal&gt;/);
+  assert.deepEqual(a.json("sosyal_hesap").hesaplar.map((h) => [h.id, h.kanal, h.acik]), [["h1", "UC2", true]]);
+  assert.equal(a.json("anahtarlar"), null, "asıl kanalın oturumu değişmez");
+  assert.ok(![...a.depo.values()].some((d) => String(d.v).includes("ek-izin")), "izin açık yazılmaz");
+  await a.yaz(`http://127.0.0.1:8765/?state=${state}&code=4%2Fabc&scope=x`);
+  assert.match(a.son().text, /BAĞLANMADI/, "aynı adres ikinci kez geçmez");
+  assert.ok(veri(a.son()).includes("/sosyal bagla youtube") && !veri(a.son()).includes("/youtube_bagla"));
+  await a.dokun("/sosyal ac h1 0");
+  a.yt.jeton = { refresh_token_expires_in: 604800 };
+  await izinVer();
+  assert.match(a.son().text, /7 gün sonra/);
+  assert.deepEqual(a.json("sosyal_hesap").hesaplar.map((h) => [h.id, h.acik]), [["h1", false]], "yeniden bağlanan kanalın ayarı durur");
+  a.yt.kanal = "UC1";
+  await izinVer();
+  assert.match(a.son().text, /BU ZATEN ANA KANALIN/);
+  assert.equal(a.json("sosyal_hesap").hesaplar.length, 1);
+});
+
+test("ek YouTube kanalına video bilgisiyle doğrudan yüklenir, işlenince kapağı ve ilk yorumu takılır", async (t) => {
+  const a = await kanalli(t, { youtube: { isleniyor: true } });
+  await a.birak("is1", { kapak: Buffer.from("JPG").toString("base64") });
+  assert.equal(a.yt.alinan.toString(), "abcdef");
+  const [{ snippet, status }] = a.yt.istekler;
+  assert.deepEqual([snippet.title, snippet.tags, snippet.categoryId], ["Fener is1", ["deniz"], "24"]);
+  assert.match(snippet.description, /^Işık söndü\.\n\nBu video yapay zekâ ile üretildi\./);
+  assert.deepEqual(status, { selfDeclaredMadeForKids: false, containsSyntheticMedia: true, privacyStatus: "public" });
+  a.saat.t += 15 * DK;
+  await a.zaman();
+  assert.equal(a.yt.kapak, undefined, "kapak, video işlenmeden takılmaz");
+  a.yt.isleniyor = false;
+  a.saat.t += 15 * DK;
+  await a.zaman();
+  assert.deepEqual([a.yt.kapak, a.yt.yorum.videoId, a.yt.yorum.topLevelComment.snippet.textOriginal], ["JPG", "yeni1", "Sence?"]);
+  assert.ok(dugmeler(a.son()).some((d) => d.url === "https://www.youtube.com/shorts/yeni1"));
+  assert.equal(a.kayit.buffer.length, 0);
+});
+
+test("yarıda kesilen ya da yanıtı kaybolan YouTube yüklemesi kaldığı yerden sürer, video iki kez çıkmaz", async (t) => {
+  for (const kusur of ["yaridaKes", "yanitKaybolur"]) {
+    const a = await kanalli(t, { youtube: { [kusur]: true } });
+    await a.birak();
+    assert.equal(a.isler()[0].durum, "planli");
+    a.saat.t += 15 * DK;
+    await a.zaman();
+    assert.deepEqual([a.isler()[0].durum, a.isler()[0].gonderi, a.yt.istekler.length, a.yt.alinan.toString()], ["gonderildi", "yeni1", 1, "abcdef"], kusur);
+    t.mock.restoreAll();
+  }
+  const a = await kanalli(t, { youtube: { yaridaKes: true } });
+  await a.birak();
+  a.yt.oturumOldu = true;
+  a.saat.t += 15 * DK;
+  await a.zaman();
+  assert.deepEqual([a.isler()[0].gonderi, a.yt.alinan.toString()], ["yeni2", "abcdef"], "ölen oturumun yerine yenisi açılır");
+});
+
+test("planlı video ek kanala gizli yüklenir, saatinde YouTube açar", async (t) => {
+  const a = await kanalli(t, { hesap: { plan: { gunler: [0, 1, 2, 3, 4, 5, 6], saatler: [18] } }, simdi: Date.parse("2026-12-28T14:20:00Z") });
+  await a.birak();
+  assert.equal(a.yt.istekler.length, 0);
+  a.saat.t = Date.parse("2026-12-28T14:45:00Z");
+  await a.zaman();
+  assert.deepEqual([a.yt.istekler[0].status.privacyStatus, a.yt.istekler[0].status.publishAt], ["private", "2026-12-28T15:00:00.000Z"]);
+  a.saat.t += 14 * DK;
+  await a.zaman();
+  assert.equal(a.isler()[0].durum, "gonderildi");
+  a.saat.t += 16 * DK;
+  await a.zaman();
+  assert.equal(a.isler()[0].durum, "yayinda");
+});
+
+test("ek kanalın izni kapanınca haber gelir, asıl kanal ve öteki hesaplar etkilenmez", async (t) => {
+  const a = await kanalli(t, { youtube: { izin: false } });
+  await a.birak();
+  const uyari = a.kayit.tg.filter((m) => m.text).find((m) => /yüklenemedi/.test(m.text));
+  assert.match(uyari.text, /izni kapanmış, yeniden bağlanmalı/);
+  assert.ok(veri(uyari).includes("+/sosyal bagla youtube"));
+  await a.zaman();
+  assert.match(a.son().text, /Yükleme alamayan hesap var: .*İkinci &amp; Kanal/);
+  await a.dokun("/sosyal hesap h1");
+  assert.ok(veri(a.son()).includes("/sosyal bagla youtube"));
+  await a.dokun("/sosyal kaldir h1 evet");
+  assert.deepEqual(a.json("sosyal_hesap").hesaplar, []);
+});
+
+test("bütün düğmeler çalışan ekrana gider", async (t) => {
+  const gorulen = new Set(["/sosyal"]);
+  for (const komut of gorulen) {
+    const a = await bagli(t, { kv: { yt_upload_mode: "manuel", uretim_gecmis: gecmis("onay") } });
+    await a.dokun("/sosyal plan h1 1");
+    await a.birak();
+    a.kayit.tg.length = 0;
+    await a.dokun(komut);
+    assert.ok(a.son() || a.kayit.tg.some((m) => m.metod === "sendVideo"), komut);
+    for (const m of a.kayit.tg) {
+      assert.ok(!/^Hata:/.test(m.text || ""), `${komut}: ${m.text}`);
+      for (const v of veri(m)) if (/^\+?\/sosyal/.test(v)) gorulen.add(v);
+    }
+  }
+  for (const k of ["/sosyal bagla youtube", "/sosyal kaldir b1 evet", "/sosyal video is1", "/sosyal gun h1 0", "/sosyal saat h1 21", "/sosyal paylas is1"]) assert.ok(gorulen.has(k), k);
+});
+
+test("her platformun gönderisi kendi sınırına uyar", () => {
+  const meta = { baslik: "A <b> B", aciklama: "uzun söz ".repeat(900), etiketler: ["a", "b", "c", "d", "e", "f"], dikey: true, sure: 200, gercekci: true };
+  for (const [p, sinir] of [["tiktok", 2200], ["instagram", 2200], ["threads", 500], ["twitter", 280], ["youtube", 5000]]) {
+    const g = gonderi(p, meta);
+    assert.ok(g.text.length <= sinir, `${p}: ${g.text.length}`);
+    assert.equal(g.text.match(/#/g).length, 5);
+  }
+  const yt = gonderi("youtube", { ...meta, aciklama: "Kısa söz." });
+  assert.deepEqual([yt.metadata.youtube.title, yt.metadata.youtube.type, yt.metadata.youtube.categoryId], ["A b B", "regularVideo", "24"]);
+  assert.equal(yt.text, "Kısa söz.\n\nBu video yapay zekâ ile üretildi.\n\n#a #b #c #d #yapayzeka");
+  assert.equal(gonderi("youtube", { ...meta, sure: 30 }).metadata.youtube.type, "short");
+});
