@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { hataIstemi, izi } from "./istem.mjs";
 import { kafeste } from "./kafes.mjs";
-import { eksikIs, eriyenListe, fazlaIs, kapidanGecir, korunanYer, yamaOku } from "./kapi.mjs";
+import { eksikIs, eriyenListe, fazlaIs, kapidanGecir, KENDI_DOSYA, korunanYer, yamaOku } from "./kapi.mjs";
 import { ornekKaset } from "./ornek.mjs";
 
 export const DENEME_HAKKI = 3;
@@ -51,9 +51,11 @@ export const ayniHata = (a, b) => a.ad === b.ad && duz(a.mesaj) === duz(b.mesaj)
 
 /** Sağlam verideki davranış: örnek kayıtla açılan ekranların mesajları, dış istekleri ve kayıtları. Onarım bunların bir harfini bile değiştirmemeli. */
 const EKRANLAR = ["/panel", "/kuyruk", "/is a1", "/is a3", "/gecmis", "/kayit g0", "/kayit g1", "/onaylar", "/videolar", "/istatistik", "/bakiye", "/podlar", "/rapor", "/takvim", "/ayarlar", "/video_ayar", "/otofabrika", "/dizi", "/film", "/oylar", "/yardim", "/nerede", "/otopilot", "/karne", "/sosyal", "/sosyal sonuc", "/sosyal hesap h1",
-  "/hesaplar", "/inceleme", "/fikir", "/gunler", "/kazanc", "/imza", "/sesim", "/yorum"];
+  "/hesaplar", "/inceleme", "/fikir", "/gunler", "/kazanc", "/imza", "/sesim", "/yorum", "/ozellikler"];
+/** Botun kendi yazdığı özelliklerin komutları. */
+const kendiEkranlar = (klasor) => Object.entries(dosyalariOku(klasor)).flatMap(([ad, kod]) => (KENDI_DOSYA.test(ad) ? kod.match(/^  komut: "(\/\w+)"/m)?.[1] || [] : []));
 export const ekranlariCek = async (klasor) =>
-  Object.fromEntries(await yanYana(EKRANLAR, async (dokun) => {
+  Object.fromEntries(await yanYana([...EKRANLAR, ...kendiEkranlar(klasor)], async (dokun) => {
     const s = await oynat(klasor, ornekKaset({ dokun }));
     const kv = JSON.stringify(s.kv).replace(/\d{9,}|\d\d:\d\d:\d\d[.\d]*/g, "#"); // saat her oynatışta birkaç salise kayar
     return [dokun, { mesajlar: s.mesajlar, etkiler: s.etkiler, kv, hata: s.cokme || s.hatalar[0]?.mesaj || "" }];
@@ -106,7 +108,7 @@ export async function hataOnar({ dosyalar, kaset, sor, testler }) {
           const kaldi = await hataKaldiMi(yamali, kaset, [...new Set([tohum, 1, 2, 3])], once);
           if (kaldi) return kaldi;
           const simdi = await ekranlariCek(yamali);
-          const bozulan = EKRANLAR.find((e) => !saglam[e].hata && JSON.stringify(simdi[e]) !== JSON.stringify(saglam[e])); // zaten bozuk açılan ekran değişmeli
+          const bozulan = Object.keys(saglam).find((e) => !saglam[e].hata && JSON.stringify(simdi[e]) !== JSON.stringify(saglam[e])); // zaten bozuk açılan ekran değişmeli
           if (bozulan) return `Yama sağlam veriyle açılan ${bozulan} ekranını değiştirdi`;
           return (await testler(g.yeni)) || { yeni: g.yeni };
         });

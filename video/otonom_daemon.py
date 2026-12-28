@@ -484,6 +484,7 @@ def process_job(job: dict, yt_mode: str, dil: str = "") -> None:
         sonuc["notlar"] += [x for x in (ses_uyarisi, foto_uyarisi) if x]
         if video_id := _yayinla_ve_bitir(job, metin, yt_mode, sonuc["yol"], is_vertical, sonuc["ses_ok"], t0, sonuc["notlar"], asama):
             arsiv_gonder.sesleri_sakla(sonuc["yol"], sonuc["parcalar"])
+            otonom_inceleme.kahramani_gonder(job, sonuc.get("kahraman"))
             if kurgu:
                 _is_bitis = min(_is_bitis, time.time() + otonom_dil.SINIR_SEC)
                 otonom_dil.surum_yap(job, metin, kurgu, is_vertical, video_id, kendi_ses, _run_step, _is_bitis)

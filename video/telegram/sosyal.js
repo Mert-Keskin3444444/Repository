@@ -6,10 +6,11 @@
  */
 import { coz, sifrele, youtubeBagla } from "./anahtar.js";
 import { bufferHesaplari } from "./buffer.js";
-import { ANA, ciz, dugme, e, gun, hataYazisi, kanalOku, kisa, tarih } from "./panel.js";
+import { ANA, ciz, dugme, e, gun, hataYazisi, ist, kanalOku, kisa, tarih } from "./panel.js";
 import { dilSatirlari } from "./dil.js";
 import { dosyayiYolla, metaYaz, paylasListe, paylasMeta, yapayMi } from "./paylas.js";
-import { sayi, sonucEkrani, sonuclariYenile } from "./sosyal_sonuc.js";
+import { sayi } from "./sosyal_karne.js";
+import { gunlukSonuc, sonucEkrani } from "./sosyal_sonuc.js";
 import { dolguAyarla, dolguEkrani, dolguIlerlet } from "./sosyal_dolgu.js";
 import { yaziIste, yaziYaniti } from "./sosyal_video.js";
 import { anaKanalYaz, hesapAdi, PLATFORMLAR } from "./sosyal_platform.js";
@@ -18,6 +19,7 @@ import { kanalJetonu } from "./sosyal_youtube.js";
 import { takvimSaatleri, TAKVIM_SAATLERI } from "./takvim.js";
 
 const ISTEM = "🔑 Buffer anahtarını yapıştır";
+const YOKLAMA_SAATI = 10; // İstanbul: haberleri gece gelmesin
 const ISTEM_SN = 86400; // üyelik, e-posta onayı ve hesap bağlama araya girer
 const GUNLER = [[1, "Pzt"], [2, "Sal"], [3, "Çar"], [4, "Per"], [5, "Cum"], [6, "Cmt"], [0, "Paz"]];
 const KANALLAR = "https://publish.buffer.com/settings/channels";
@@ -369,9 +371,9 @@ export async function sosyalZamanlayici(o) {
   const { hesaplar } = await hesapOku(o);
   if (!hesaplar.length) return; // Mert'in kendi videosu, bağlı hesap olmadan da ana kanala gider: iş yukarıda yürür
   await dolguIlerlet(o, hesaplar);
-  if ((await o.env.CHAT_MEMORY.get("sosyal_yoklama")) === gun(Date.now())) return;
+  if (ist().getUTCHours() < YOKLAMA_SAATI || (await o.env.CHAT_MEMORY.get("sosyal_yoklama")) === gun(Date.now())) return;
   await o.env.CHAT_MEMORY.put("sosyal_yoklama", gun(Date.now()));
-  await sonuclariYenile(o);
+  await gunlukSonuc(o);
   const { bozulan, anahtar } = await yenile(o);
   if (anahtar) await anaEkran({ ...o, messageId: null }, "🔔 Buffer bağlantısı koptu.");
   else if (bozulan.length) await anaEkran({ ...o, messageId: null }, `🔔 Yükleme alamayan hesap var: ${bozulan.map((h) => e(hesapAdi(h))).join(", ")}`);

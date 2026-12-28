@@ -415,7 +415,7 @@ async function isKarti(o, id, not = "") {
 }
 
 /** Kuyruktaki işi yerinde değiştirir. degistir(is, kuyruk, sira) false dönerse yazmaz. */
-async function isDegistir(o, id, degistir) {
+export async function isDegistir(o, id, degistir) {
   const kuyruk = await o.a.kuyrukOku(o.env);
   const i = kuyruk.findIndex((k) => String(k.id) === String(id));
   if (i < 0) return false;
@@ -442,7 +442,7 @@ export const nedeni = (metin) => String(metin).split("\n\n🎬")[0];
 
 /** İşin senaryosunu kendi ayarları ve isteğiyle baştan yazar; kuyruğa dokunmaz. Yapay zekâ yanıt vermezse null döner. yerine: eskisine benzemesi kusur olmasın. */
 async function yeniSenaryo(o, is, istek = "", { butce, yerine } = {}) {
-  const ayar = { sure: Number(is.sure) || 15, res: is.cozunurluk, tts: is.tts, yayin: is.yayin_turu, sahne: is.sahneler || Math.ceil((Number(is.sure) || 15) / 5), altyazi: is.altyazi, kurgu: is.kurgu, konusma: is.konusanlar ? "acik" : "kapali", anlatici: is.anlatici_elle ? is.anlatici : "oto", ...(is.secim?.bolum > 1 ? { karakter: is.secim.karakter } : {}) };
+  const ayar = { sure: Number(is.sure) || 15, res: is.cozunurluk, tts: is.tts, yayin: is.yayin_turu, sahne: is.sahneler || Math.ceil((Number(is.sure) || 15) / 5), altyazi: is.altyazi, kurgu: is.kurgu, konusma: is.konusanlar ? "acik" : "kapali", anlatici: is.anlatici_elle ? is.anlatici : "oto", cins: is.anlatici_cins, sesim: is.anlatici_kayit, imza: is.imza, ...(is.secim?.bolum > 1 ? { karakter: is.secim.karakter } : {}) };
   const { dizi, karakter } = await diziAyari(o, is);
   if (karakter) ayar.karakter = karakter;
   if (is.foto) Object.assign(ayar, { karakter: is.karakter, foto: is.foto }); // kahraman Mert'in fotoğrafındaki, yeniden yazınca değişmez
@@ -465,7 +465,7 @@ async function yeniSenaryo(o, is, istek = "", { butce, yerine } = {}) {
  * Yazım dakikalar sürer: Mert bu arada kartta kaliteyi, altyazıyı ya da başlığı değiştirdiyse onunki kalır. Arada işin senaryosu da
  * yenilendiyse sesi ve metinleri o senaryonundur, yalnız üretim ayarları alınır.
  */
-function aradaDegisen(once, simdi) {
+export function aradaDegisen(once, simdi) {
   const alanlar = ["cozunurluk", "altyazi", "kurgu"];
   if (String(once.seslendirmeler) === String(simdi.seslendirmeler)) alanlar.push("anlatici", "anlatici_elle", "baslik", "aciklama", "ilk_yorum", "kapak", "elle");
   return Object.fromEntries(alanlar.filter((k) => once[k] !== simdi[k]).map((k) => [k, simdi[k]]));
@@ -545,7 +545,7 @@ async function gecmisEkrani(o, sayfa = 0) {
 }
 
 async function kayitKarti(o, id) {
-  const [g, yedek, tekrar] = await Promise.all([gecmisOku(o), oku(o, `is_yedek:${id}`), oku(o, `yt_tekrar:${id}`)]);
+  const [g, yedek, tekrar, adaylar] = await Promise.all([gecmisOku(o), oku(o, `is_yedek:${id}`), oku(o, `yt_tekrar:${id}`), oku(o, "kahraman_aday", [])]);
   const k = g.find((x) => x.id === String(id));
   if (!k) return gecmisEkrani(o);
   await ciz(
@@ -561,6 +561,7 @@ async function kayitKarti(o, id) {
       k.videoId ? [baglanti("▶️ İzle", izlemeAdresi(k.videoId, k.tur)), dugme("🛠 Videoyu Yönet", `/yt ${k.videoId}`)] : null,
       tekrar ? [dugme("📤 Yalnız Yüklemeyi Tekrarla", `/yukle_tekrar ${k.id}`, "success")] : null,
       yedek ? [dugme("🔁 Aynısını Yeniden Üret", `/tekrar ${k.id}`), ...(yedek.bolumler ? [] : [yedek.secim ? dugme("🗳 Oylar", "/oylar") : dugme(yedek.dizi ? "➡️ Sonraki Bölüm" : "➡️ Devamını Yaz", `/devam ${k.id}`)])] : null,
+      adaylar.some((x) => x.id === k.id) ? [dugme("⭐ Kahramanını Sakla", `/foto al ${k.id}`)] : null,
       [dugme("⬅ Geçmiş", "/gecmis"), ANA],
     ]
   );

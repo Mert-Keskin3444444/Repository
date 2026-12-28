@@ -273,6 +273,34 @@ test("yeniden yazma: tek bölümlü dizide kahraman değişebilir, ikinci bölü
   assert.equal(b.json("diziler")[0].bolumler.length, 2);
 });
 
+const KLON = { acik: true, secili: "s1", sesler: [{ id: "s1", ad: "Benim", soz: "Merhaba, bu ses benim.", sn: 9, ts: 1 }] };
+const okuyan = (is) => [is.anlatici_cins, is.anlatici_kayit?.ses, is.imza];
+
+test("yeniden yazılan senaryoda seçilen anlatıcı, klon ses ve imza durur", async () => {
+  const b = kur({ kv: { sesim: KLON, wiz_cins: "erkek", wiz_imza: "Reymantis" } });
+  await b.dokun("/uret küçük robot fenerini arar");
+  const [is] = b.json("uret_kuyruk");
+  assert.deepEqual(okuyan(is), ["erkek", "s1", "Reymantis"]);
+  for (const a of ["sesim", "wiz_cins", "wiz_imza"]) b.store.delete(a); // genel ayar sonradan değişse de iş kendininkini taşır
+  await b.dokun(`/uret_yenile ${is.id}`);
+  assert.deepEqual(okuyan(b.json("uret_kuyruk")[0]), ["erkek", "s1", "Reymantis"]);
+});
+
+test("dizinin sesi ilk bölümünküdür: arada klon ses ya da cins değişse de sonraki bölümler onu taşır", async () => {
+  const dene = async (once, sonra) => {
+    const b = kur({ kv: once });
+    await b.dokun("/dizi_yeni");
+    for (const k of Object.keys(once)) b.store.delete(k);
+    for (const [k, v] of Object.entries(sonra)) b.store.set(k, typeof v === "string" ? v : JSON.stringify(v));
+    await b.dokun(`/dizi_bolum ${b.json("diziler")[0].id}`);
+    await b.dokun(`/uret_yenile ${b.json("uret_kuyruk")[1].id}`);
+    return b.json("uret_kuyruk").map((x) => okuyan(x).slice(0, 2));
+  };
+  assert.deepEqual(await dene({ wiz_cins: "kadin" }, { sesim: KLON, wiz_cins: "erkek" }), [["kadin", undefined], ["kadin", undefined]]);
+  assert.deepEqual(await dene({}, { sesim: KLON }), [[undefined, undefined], [undefined, undefined]]);
+  assert.deepEqual(await dene({ sesim: KLON }, {}), [[undefined, "s1"], [undefined, "s1"]]);
+});
+
 test("Devamını Yaz eski videoyu dizinin ilk bölümü sayar; sonraki dokunuş aynı diziyi sürdürür", async () => {
   const eski = { id: "e1", baslik: "Kayıp Fener", konu: "fener", tarz: "🧸 3D Animasyon", anlatici: "huzur", sahne_promptlari: [`${ROBOT}. A forest. It runs.`], seslendirmeler: ["Robot fenerini kaybetti."] };
   const b = kur({ kv: { "is_yedek:e1": eski, uretim_gecmis: [{ id: "e1", durum: "yayinda", ts: 1 }] }, senaryo: () => paket({ karakter: BASKA }) });

@@ -20,6 +20,8 @@ const EN_COK_DENEME = 4;
 const YEDEK_IS = 2; // aralıksız üretimde pod açıkken sırada bekleyen video: pod arada kapanıp açılmaz, "Durdur" da en çok bunu iptal eder
 const MOLA_BITIS = 8; // gece molası 00:00-08:00
 const EN_COK_SAAT = 6;
+const ACILIS_MS = 10 * 60000; // podun açılması, modellerin yüklenmesi ve kapanması yaklaşık bu kadar sürer
+const OYNAMA = 0.3; // üçten az video varken tutarın ne kadar oynadığı bilinmez, bu pay sayılır
 
 const VARSAYILAN = {
   acik: false, mod: "saat", saatler: ["09:00"], gunler: "", // gunler: "" her gün, yoksa "12345" (pazartesi 1, pazar 7)
@@ -133,30 +135,43 @@ export async function podSaati(o, acikPod, simdi = Date.now()) {
   await yaz(o, "pod_harcama", { ...x, son: simdi, acik: acikPod > 0, gunler });
 }
 
+/** Bir videonun tutarı ortalamadan ne kadar oynuyor: son on üretimin standart sapması (ortalama ile aynı videolar), bilinmiyorsa null. */
+function oynama(gecmis) {
+  const l = gecmis.filter((k) => k.dk > 0 && k.durum !== "hata" && !String(k.id).startsWith("film_")).slice(0, 10).map((k) => Number(k.usd) || 0);
+  if (l.length < 3) return null;
+  const orta = l.reduce((t, x) => t + x, 0) / l.length;
+  return Math.sqrt(l.reduce((t, x) => t + (x - orta) ** 2, 0) / (l.length - 1));
+}
+
 /**
- * Para kaç yeni videoya yeter? { sigan, yeter, neden, basina, bugun, son30 }. bekleyen: parası daha geçmişe yazılmamış, üretilecek işler;
- * onlara bile yetmiyorsa yeter eksidir.
+ * Para kaç yeni videoya yeter? { sigan, yeter, neden, basina, bugun, son30, gunde }. bekleyen: parası daha geçmişe yazılmamış, üretilecek
+ * işler; onlara bile yetmiyorsa yeter eksidir. gunde: boş bir günde sığan.
+ * Çizimi başlayan video yarıda kesilmez, sınır bu yüzden baştan korunur: podun açılışı (pod kapalıysa) ve tutarların oynama payı da sayılır,
+ * ancak onlarla birlikte sığan video verilir. Bir aylık denemelerde 1 dolarlık kota eskiden 1,44 dolara çıkabiliyordu.
  * Hiç üretim yoksa video başına bir saatlik kart ücreti sayılır. bakiye bilinmiyorsa yalnız kotalara bakılır. pod: pod_harcama; tutulmaya
  * başladığından beri geçmişle ikisinin büyüğü geçerlidir, video başına tutara podun boş geçen payı da eklenir. Bu payla kotayı aşan ama çizimi
- * kotaya sığan video günde bir kez yine üretilir (gunde): yoksa bir kez düşen pod payı büyütür, üretilmediği için de pay hiç düzelmezdi.
+ * kotaya sığan video, gün boşsa bir kez yine üretilir: yoksa bir kez düşen pod payı büyütür, üretilmediği için de pay hiç düzelmezdi.
  */
-function butce(o, ayar, gecmis, bakiye, pod, bekleyen = 0, simdi = Date.now()) {
+function butce(o, ayar, gecmis, bakiye, pod, bekleyen = 0, simdi = Date.now(), acikPod = 0) {
   const topla = (l) => l.reduce((t, k) => t + (Number(k.usd) || 0), 0);
   const ay = gecmis.filter((k) => k.ts > simdi - 30 * GUN), sayilan = topla(ay.filter((k) => k.ts >= (pod?.bas ?? Infinity)));
   const podAy = Object.entries(pod?.gunler || {}).reduce((t, [g, usd]) => t + (g > gun(simdi - 30 * GUN) ? usd : 0), 0);
   const cizim = ortalama(gecmis)?.usd, basina = cizim ? cizim * (sayilan ? Math.min(2, Math.max(1, podAy / sayilan)) : 1) : A40_SAAT;
-  const gunluk = ayar.gunluk >= (cizim || basina) ? Math.max(ayar.gunluk, basina) : ayar.gunluk;
+  const sapma = oynama(gecmis) ?? OYNAMA * (cizim || basina), acilis = acikPod ? 0 : (A40_SAAT * ACILIS_MS) / SAAT;
+  // n video en çok n * tutar + √n * sapma + acilis eder; yere sığan en büyük n.
+  const kac = (yer, tutar) => (yer > acilis ? Math.floor(((Math.sqrt(sapma ** 2 + 4 * tutar * (yer - acilis)) - sapma) / (2 * tutar)) ** 2 + 1e-6) : 0);
+  const bosGunde = (yer) => kac(yer, basina) || Math.min(1, kac(yer, cizim || basina));
   const bugun = Math.max(topla(gecmis.filter((k) => gun(k.ts) === gun(simdi))), pod?.gunler[gun(simdi)] || 0);
   const son30 = topla(ay) - sayilan + Math.max(sayilan, podAy);
   const enAz = Math.max(ayar.taban, o.a.OTOFABRIKA_MIN_BAKIYE);
   const yerler = [
-    [gunluk - bugun, `Bugünkü para kotan ${para(ayar.gunluk)}, ${para(bugun)} harcandı.`],
+    [ayar.gunluk - bugun, `Bugünkü para kotan ${para(ayar.gunluk)}, ${para(bugun)} harcandı.`, ", sığmayan yarına kalır"],
     ...(ayar.sinir ? [[ayar.sinir - son30, `30 günlük sınırın ${para(ayar.sinir)}, ${para(son30)} harcandı.`]] : []),
     ...(bakiye === null || bakiye === undefined ? [] : [[bakiye - enAz, `Bakiye ${para(bakiye)}, hesapta en az ${para(enAz)} kalmalı.`]]),
   ];
-  const [yer, neden] = yerler.sort((x, y) => x[0] - y[0])[0];
-  const yeter = Math.floor((yer + 1e-6) / basina) - bekleyen;
-  return { yeter, sigan: Math.max(0, yeter), neden: `${neden} Bir video yaklaşık ${para(basina)} tutar.`, basina, bugun, son30, gunde: Math.floor((gunluk + 1e-6) / basina) };
+  const [yer, neden, sonra = ""] = yerler.sort((x, y) => x[0] - y[0])[0];
+  const yeter = (bugun ? kac(yer, basina) : bosGunde(yer)) - bekleyen;
+  return { yeter, sigan: Math.max(0, yeter), neden: `${neden} Bir video yaklaşık ${para(basina)} tutar${sonra}.`, basina, bugun, son30, gunde: bosGunde(ayar.gunluk) };
 }
 
 // ───────── Ekranlar ─────────
@@ -371,7 +386,7 @@ export async function otopilotZamanlayici(o, bakiye, acikPod) {
     return haber(o, ["⏸ <b>Durdum.</b> Son üç üretim hata verdi ya da YouTube'a yüklenemedi, boşa para harcanmasın diye kapandım.", "Nedeni düzelince yeniden açabilirsin."], [[dugme("🎞 Geçmiş", "+/gecmis"), dugme("🩺 Sistem", "+/sistem")]]);
   }
   // Açık podun çizdiği videonun ve sırada bekleyenlerin parası daha geçmişe yazılmadı.
-  const { sigan, yeter, neden, basina } = butce(o, ayar, gecmis, bakiye, harcama, kuyruk.length + (acikPod > 0 ? kalan + 1 : 0), simdi);
+  const { sigan, yeter, neden, basina } = butce(o, ayar, gecmis, bakiye, harcama, kuyruk.length + (acikPod > 0 ? kalan + 1 : 0), simdi, acikPod);
   const kotadan = seans.hedef - d.verilen;
   const istenen = Math.min(kotadan - (araliksiz ? 0 : Math.min(kuyruk.length, kotadan)), araliksiz ? YEDEK_IS - (acikPod > 0 ? kalan : 0) : Math.ceil(sigan / seans.pay));
   const yeni = Math.max(0, Math.min(istenen, sigan));
@@ -384,7 +399,7 @@ export async function otopilotZamanlayici(o, bakiye, acikPod) {
   if (!yeni && acikPod > 0) return;
   if (yeter < 0 || (!yeni && !kuyruk.length)) {
     await kaydet({ bitti: true });
-    return haber(o, [`⏸ Bugünlük durdum. ${neden}`, kuyruk.length ? `📋 Kuyruktaki ${kuyruk.length} iş bekliyor.` : null], [[dugme("🎯 Kotayı Değiştir", "+/otopilot"), baglanti("💳 Bakiye Yükle", "https://www.runpod.io/console/user/billing")]]);
+    return haber(o, [`⏸ Bugünlük durdum. ${neden}`, kuyruk.length ? `📋 Kuyruktaki ${kuyruk.length} iş bekliyor: hepsi birden sığmıyor. Kotayı artırabilir ya da onları kendin başlatabilirsin.` : null], [[dugme("🎯 Kotayı Değiştir", "+/otopilot"), baglanti("💳 Bakiye Yükle", "https://www.runpod.io/console/user/billing")]]);
   }
   const pay = araliksiz ? yeni : yeni + Math.min(kuyruk.length, kotadan);
   if (acikPod > 0) {

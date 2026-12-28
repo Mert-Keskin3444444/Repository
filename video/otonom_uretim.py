@@ -121,6 +121,18 @@ def dizi_gorselini_sakla(dizi: dict | None, klasor: str, notlar) -> None:
         notlar.append(f"UYARI: dizinin kahraman görseli saklanamadı: {exc}")
 
 
+def kahraman_resmi(klasor: str) -> bytes:
+    """Kahramanı gösteren ana görselin küçük JPEG'i: Mert onu saklayıp başka filmde de oynatır (foto.js). Denetçinin geçirmediği görsel verilmez."""
+    kayit = _kare_kaydi(klasor)
+    if kayit.get("ana_gecmeyen") or not os.path.isfile(kayit.get("ana", "")):
+        return b""
+    try:
+        return subprocess.check_output(["ffmpeg", "-v", "error", "-i", kayit["ana"], "-vf", "scale='min(900,iw)':-2", "-q:v", "3", "-frames:v", "1", "-f", "mjpeg", "-"],
+                                       timeout=30)
+    except (OSError, subprocess.SubprocessError):
+        return b""
+
+
 def _kare_kaydi(klasor: str) -> dict:
     try:
         return json.loads(Path(klasor, "kareler.json").read_text(encoding="utf-8"))
@@ -841,6 +853,7 @@ def uret_video(is_id: str, prompt: str, seslendirme: str, sure: int, res: str, t
     except Exception as exc:
         print(f"[kandinsky] sırt dönüşü ölçülemedi: {type(exc).__name__}: {exc}", flush=True)
     dizi_gorselini_sakla(dizi, klasor, notlar)
+    sonuc["kahraman"] = kahraman_resmi(klasor)
     if not kurgu_kalsin:
         shutil.rmtree(klasor, ignore_errors=True)
     sonuc.update(yol=out, ses_ok=bool(satirlar), kurgu=k if kurgu_kalsin else None)

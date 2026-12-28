@@ -5,6 +5,8 @@
  * YouTube, Short kapağını ancak video işlendikten SONRA kabul eder; pod o ana kadar kapanmış olur. Bu yüzden kapak buraya
  * gelir, sohbete gönderilir ve 15 dakikalık zamanlayıcı işlenmesi biten videoya takar. Pod açılmaz.
  */
+import { baytlar } from "./kv.js";
+
 const ONIZLEME = "https://mert-engine-telegram.itiraf814-ed1.workers.dev/site/altyazi.jpg";
 const BEKLEYEN = "kapak_bekleyen"; // [{ videoId, baslik, deneme, ts }]; resim yt_kapak:<videoId> anahtarında
 const KAPAK_OMRU = 2 * 86400;
@@ -116,8 +118,6 @@ export async function kapakGeldi(o, k) {
   form.append("photo", new Blob([baytlar(k.jpg)], { type: "image/jpeg" }), "kapak.jpg");
   await fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/sendPhoto`, { method: "POST", body: form, signal: AbortSignal.timeout(15000) }).catch(() => {});
 }
-
-const baytlar = (b64) => Uint8Array.from(atob(b64), (h) => h.charCodeAt(0));
 
 async function kapakTak(token, videoId, b64) {
   const r = await fetch(`https://www.googleapis.com/upload/youtube/v3/thumbnails/set?videoId=${videoId}&uploadType=media`, {

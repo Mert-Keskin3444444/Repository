@@ -52,7 +52,7 @@ async function kos(cf, neden = "", betik = "uyandir") {
     if (d.uyandiran !== undefined) writeFileSync(dosya, JSON.stringify(d));
     if (kod !== 200) return res.writeHead(kod).end("kapalı");
     if (req.url === "/onarim/sonuc") sonuc.push(JSON.parse(Buffer.concat(govde)));
-    const yanit = { "/onarim/sir": yedekli.get("sir_yedek"), "/onarim/durum": JSON.stringify({ uretiyor: Boolean(d.uretiyor) }), "/onarim/deneme": JSON.stringify({ surum: d.canli }) }[req.url];
+    const yanit = { "/onarim/sir": yedekli.get("anahtar_yedegi"), "/onarim/durum": JSON.stringify({ uretiyor: Boolean(d.uretiyor) }), "/onarim/deneme": JSON.stringify({ surum: d.canli }) }[req.url];
     res.writeHead(200).end(yanit || JSON.stringify(d.saglik));
   });
   await new Promise((r) => sunucu.listen(0, "127.0.0.1", r));
@@ -126,18 +126,18 @@ test("tatbikat: bot kapatılır, dışarıdan uyandırıldığı görülür; uya
 });
 
 test("gizli değerler mühürlü saklanır: bot açamaz, yalnız yayın anahtarı açar; değişince yenilenir, anahtarsız bot yedeği ezmez", async () => {
-  const kutu = yedekli.get("sir_yedek");
+  const kutu = yedekli.get("anahtar_yedegi");
   for (const gizli of Object.values(SIRLAR)) assert.ok(!kutu.includes(gizli));
   assert.deepEqual(yedegiAc(JSON.parse(kutu)), SIRLAR, "yayında verilen değerler yedeğe girmez");
   await sirYedekle(ham);
-  assert.equal(yedekli.get("sir_yedek"), kutu, "değişmeyen yedek yeniden yazılmaz");
+  assert.equal(yedekli.get("anahtar_yedegi"), kutu, "değişmeyen yedek yeniden yazılmaz");
   await sirYedekle({ ...ham, GROQ_API_KEY: "yenisi" });
-  assert.equal(yedegiAc(JSON.parse(yedekli.get("sir_yedek"))).GROQ_API_KEY, "yenisi");
-  const yeni = yedekli.get("sir_yedek");
+  assert.equal(yedegiAc(JSON.parse(yedekli.get("anahtar_yedegi"))).GROQ_API_KEY, "yenisi");
+  const yeni = yedekli.get("anahtar_yedegi");
   await sirYedekle({ ...ham, TELEGRAM_BOT_TOKEN: undefined });
   await sirYedekle({ ...ham, YEDEK_ANAHTAR: undefined });
-  assert.equal(yedekli.get("sir_yedek"), yeni);
-  yedekli.set("sir_yedek", kutu);
+  assert.equal(yedekli.get("anahtar_yedegi"), yeni);
+  yedekli.set("anahtar_yedegi", kutu);
 });
 
 test("mühürlü yedek dışarıya yalnız yayın anahtarıyla verilir; anahtarsız doğan bot da verebilir", async () => {

@@ -263,6 +263,20 @@ test("kazanan seçenek sonraki bölümü yazar: aynı kahraman, doğru numara, y
   assert.ok(/zaten yazıldı/.test(b.son().text) && b.json("uret_kuyruk").length === 1);
 });
 
+test("oylanan dizinin sesi de ilk bölümünküdür: klon ses arada kapansa ya da açılsa değişmez", async () => {
+  const klon = { soz: "Merhaba, bu ses benim.", ses: "s1" };
+  const dene = async (okur, kv) => {
+    const b = kur({ kv: { ...YAYINDA(okur ? { okur } : {}), ...kv }, json: (s) => (s.startsWith("İzleyicinin yön") ? PLAN2 : paket) });
+    await b.dokun("/secim_devam s1 a");
+    await b.dokun(`/uret_yenile ${b.json("uret_kuyruk")[0].id}`);
+    const [is] = b.json("uret_kuyruk");
+    assert.deepEqual([is.secim.bolum, b.json("secimler").at(-1).okur], [2, okur]);
+    return is.anlatici_kayit;
+  };
+  assert.deepEqual(await dene({ anlatici_kayit: klon }, {}), klon);
+  assert.equal(await dene(undefined, { sesim: { acik: true, secili: "s1", sesler: [{ id: "s1", ad: "Benim", ...klon, sn: 9 }] } }), undefined);
+});
+
 test("yazım sürerken aynı bölüm başka yerden eklendiyse ikincisi kuyruğa girmez", async () => {
   const oteki = { id: "o2", baslik: "Öteki | Bölüm 2", sahne_promptlari: ["p"], seslendirmeler: ["s"], secim: { seri: "x", bolum: 2 } };
   const b = kur({ kv: YAYINDA(), json: (s) => (s.startsWith("İzleyicinin yön") ? PLAN2 : (b.store.set("uret_kuyruk", JSON.stringify([oteki])), paket)) });

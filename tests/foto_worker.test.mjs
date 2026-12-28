@@ -1,5 +1,6 @@
 // Fotoğraftan film: Mert'in fotoğrafı doğru kahramana dönüşmeli, gerçek insan ve bilinen karakter film olmamalı, kahraman yeniden yazımda değişmemeli.
 import assert from "node:assert/strict";
+import { baytlar } from "../video/telegram/kv.js";
 import { createHmac } from "node:crypto";
 import { test } from "node:test";
 import { kahramaniCoz } from "../video/telegram/foto.js";
@@ -229,4 +230,62 @@ test("pod fotoğrafı yalnız geçerli anahtarla alır", async () => {
   assert.deepEqual([r.status, r.headers.get("content-type"), await r.text()], [200, "image/jpeg", await new Response("\xff\xd8\xffresim").text()]);
   for (const anahtar of ["baska", "ESKI"]) assert.equal((await iste("?dosya=buyuk12800", anahtar)).status, 401, anahtar);
   for (const yol of ["", "?dosya=", "?dosya=../../x", "?dosya=a"]) assert.equal((await iste(yol, "K")).status, 404, yol);
+});
+
+const BALIKCI = "A 60-year-old man with a short white beard, green eyes, a yellow raincoat and black rubber boots";
+const VIDEO_IS = { id: "is12ab", baslik: "Fırtınada <Son> Ağ", konu: "Yaşlı balıkçı Hasan fırtınada son ağını kurtarmaya çalışır", karakter: BALIKCI, tarz: "sinematik" };
+const JPG = Buffer.from("\xff\xd8\xff\xe0ana-gorsel", "latin1").toString("base64");
+const pod = (b, govde) => worker.fetch(new Request("https://w/kuyruk_api/done", { method: "POST", headers: { "x-mert-key": "K" }, body: JSON.stringify(govde) }), b.env, { waitUntil() {} });
+
+test("biten videonun kahramanı saklanır ve yeni filmde kendi resmi, tarifi ve tarzıyla oynar", async () => {
+  const b = kur({ fikirler: [{ fikir: "Balıkçı Hasan, sisli limanda batan sandaldaki köpeği kurtarmak için buz gibi suya ip atar.", tarz: "korku", puan: 9 }], kv: { "is_yedek:is12ab": VIDEO_IS, uretim_gecmis: [{ id: "is12ab", baslik: "Ağ", durum: "yayinda", tur: "short", ts: 1 }] } });
+  await b.dokun("/foto video");
+  assert.match(b.son().text, /Henüz yok/);
+  await pod(b, { kahraman: { is: "is12ab", jpg: JPG } });
+  for (const bozuk of [{ is: "yokboyle", jpg: JPG }, { is: "is12ab/..", jpg: JPG }, { is: "is12ab", jpg: "PGh0bWw+" }]) await pod(b, { kahraman: bozuk });
+  await b.dokun("/foto video");
+  assert.match(b.son().text, /1\.<\/b> Fırtınada &lt;Son&gt; Ağ/);
+  assert.equal(b.tuslar().filter((t) => /^\/foto al/.test(t.callback_data)).length, 1); // kaydı olmayan iş ve resim olmayan dosya alınmaz
+  await b.dokun("/kayit is12ab");
+  assert.ok(b.tuslar().some((t) => t.callback_data === "/foto al is12ab"), b.son().text);
+
+  // Telegram resmi alıp dosya kimliği verir; ad ve kısa tarif konudan gelir
+  const asil = globalThis.fetch, giden = [];
+  globalThis.fetch = async (url, init = {}) => {
+    if (String(url).endsWith("/sendPhoto")) {
+      giden.push(Buffer.from(await init.body.get("photo").arrayBuffer()).toString("base64"));
+      return Response.json(b.telegramYok ? { ok: false } : { ok: true, result: { photo: [{ file_id: "k320", width: 180, height: 320 }, { file_id: "b900", width: 900, height: 1600 }] } });
+    }
+    if (String(url).includes("groq.com") && /kahramanını tanıtırsın/.test(init.body)) return Response.json({ choices: [{ message: { content: JSON.stringify({ ad: "Hasan", tanim: "sarı yağmurluklu yaşlı balıkçı" }) } }] });
+    return asil(url, init);
+  };
+  b.telegramYok = true;
+  await b.dokun("/foto al is12ab");
+  assert.match(b.son().text, /şu an kaydedilemedi/);
+  assert.equal((await b.liste()).length, 0);
+  b.telegramYok = false;
+  await b.dokun(b.tuslar().find((t) => /Tekrar/.test(t.text)).callback_data);
+  assert.equal(giden.at(-1), JPG);
+  const [k] = await b.liste();
+  assert.deepEqual([k.id, k.ad, k.tur, k.tarz, k.karakter, k.dosya, k.kucuk], ["is12ab", "Hasan", "kisi", "sinematik", BALIKCI, "b900", "k320"]);
+  await b.dokun("/foto al is12ab");
+  assert.match(b.son().text, /zaten kayıtlı/);
+  assert.equal(giden.length, 2);
+
+  await b.dokun("/foto yap is12ab");
+  const [is] = await b.kuyruk();
+  assert.deepEqual([is.karakter, is.tarz, is.foto], [BALIKCI, "sinematik", { dosya: "b900", kucuk: "k320", ad: "Hasan", tanim: "sarı yağmurluklu yaşlı balıkçı" }]);
+  assert.match(b.sorulan.find((x) => /5 özgün, kurmaca kısa film/.test(x)), /işini konuşarak değil yaparak halleder/);
+  assert.equal(b.bakilan.length, 0, "kendi çizdiğimiz resim görsel modele sorulmaz");
+});
+
+test("yalnız son sekiz videonun kahramanı bekler, eskisinin resmi silinir", async () => {
+  const b = kur({ kv: Object.fromEntries([...Array(9).keys()].map((i) => [`is_yedek:is0${i}`, { ...VIDEO_IS, id: `is0${i}` }])) });
+  for (let i = 0; i < 9; i++) await pod(b, { kahraman: { is: `is0${i}`, jpg: JPG } });
+  assert.deepEqual([...b.store.keys()].filter((k) => k.startsWith("kahraman_resim:")).sort(), [...Array(8).keys()].map((i) => `kahraman_resim:is0${i + 1}`));
+});
+
+test("resmin baytları base64'ten eksiksiz çözülür", () => {
+  const b = Buffer.from(Array.from({ length: 1000 }, (_, i) => (i * 37) % 256));
+  assert.deepEqual(Buffer.from(baytlar(b.toString("base64"))), b);
 });

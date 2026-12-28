@@ -62,10 +62,10 @@ def hazirla(job: dict, metin: dict, video: str, dikey: bool, video_id: str, notl
             "notlar": [x[:300] for x in notlar if NOT.search(x)][:12], "dersler": job.get("dersler") or []}
 
 
-def _yolla(veri: dict) -> None:
+def _yolla(govde: dict) -> None:
     """Bot kareleri okurken bekletir. Yanıt gelmezse yeniden yollanmaz: aynı video iki kez okunur."""
     kok = os.environ.get("MERT_WORKER_URL", "https://mert-engine-telegram.itiraf814-ed1.workers.dev").rstrip("/")
-    istek = urllib.request.Request(f"{kok}/kuyruk_api/done", data=json.dumps({"inceleme": veri}).encode(), method="POST", headers={
+    istek = urllib.request.Request(f"{kok}/kuyruk_api/done", data=json.dumps(govde).encode(), method="POST", headers={
         "x-mert-key": os.environ["RUNPOD_API_KEY"].strip(), "User-Agent": "MertEngineInceleme/1.0", "Content-Type": "application/json"})
     urllib.request.urlopen(istek, timeout=90).close()
 
@@ -75,11 +75,23 @@ def gonder(job: dict, metin: dict, video: str, dikey: bool, video_id: str, notla
     if job.get("hazir_video") or job.get("bolumler"):
         return None
 
+    return _arkada("inceleme", lambda: {"inceleme": hazirla(job, metin, video, dikey, video_id, notlar)})
+
+
+def kahramani_gonder(job: dict, resim: bytes) -> threading.Thread | None:
+    """Videonun kahramanını bota yollar, Mert isterse saklayıp yeni filmde oynatır (foto.js). Fotoğraftan gelen zaten kayıtlıdır; konuşmalı videoda
+    ana görselde iki kişi vardır, hangisinin saklanacağı belli değildir."""
+    if not resim or not job.get("karakter") or job.get("foto") or job.get("konusanlar"):
+        return None
+    return _arkada("kahraman", lambda: {"kahraman": {"is": str(job["id"]), "jpg": base64.b64encode(resim).decode()}})
+
+
+def _arkada(ad: str, govde) -> threading.Thread:
     def calis() -> None:
         try:
-            _yolla(hazirla(job, metin, video, dikey, video_id, notlar))
+            _yolla(govde())
         except Exception as exc:
-            print(f"[inceleme] gönderilemedi: {type(exc).__name__}: {exc}", flush=True)
-    t = threading.Thread(target=calis, daemon=True, name="inceleme")
+            print(f"[{ad}] gönderilemedi: {type(exc).__name__}: {exc}", flush=True)
+    t = threading.Thread(target=calis, daemon=True, name=ad)
     t.start()
     return t
