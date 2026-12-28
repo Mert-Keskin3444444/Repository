@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import { test } from "node:test";
-import { ortakStil, sahneYaniti, secilenSahneler } from "../video/telegram/onizleme.js";
+import { ortakStil, sahneIstegiUygula, sahneYaniti, secilenSahneler } from "../video/telegram/onizleme.js";
 import { nesneTaklit } from "./nesne_taklit.mjs";
 
 const { default: worker, SenaryoYazari } = await import("../video/telegram/cloudflare_worker.js");
@@ -15,7 +15,7 @@ const is = (id, n = 3, ek = {}) => ({
 });
 
 /** cizim(form, sıra) hata fırlatabilir; telegram(metod) false dönerse resimler reddedilir. */
-function kur({ kuyruk = [is("a1")], kv = {}, cizim = () => {}, telegram = () => true, inen = {} } = {}) {
+function kur({ kuyruk = [is("a1")], kv = {}, cizim = () => {}, telegram = () => true, inen = {}, groq } = {}) {
   const store = new Map(Object.entries({ uret_kuyruk: kuyruk, ...kv }).map(([k, v]) => [k, JSON.stringify(v)]));
   const tg = [], cizilen = [];
   const env = {
@@ -38,6 +38,7 @@ function kur({ kuyruk = [is("a1")], kv = {}, cizim = () => {}, telegram = () => 
   env.YAZAR = nesneTaklit(SenaryoYazari, env);
   let no = 0;
   globalThis.fetch = async (url, init = {}) => {
+    if (groq && !String(url).includes("api.telegram.org")) return Response.json({ choices: [{ message: { content: JSON.stringify(groq(init)) } }] });
     assert.ok(String(url).includes("api.telegram.org"), `beklenmeyen istek: ${url}`);
     const metod = String(url).split("/").pop();
     if (String(url).includes("/file/bot")) return new Response(inen[metod]);
@@ -59,6 +60,11 @@ function kur({ kuyruk = [is("a1")], kv = {}, cizim = () => {}, telegram = () => 
   };
   return { env, store, tg, cizilen, dokun, kos: async (d) => { await dokun(d); await env.YAZAR.calistir(); }, album: () => tg.filter((m) => m.form), metin: () => tg.filter((m) => m.text).map((m) => m.text).join("\n---\n"), json: (k) => JSON.parse(store.get(k) || "null") };
 }
+/** Mert'in bir isteme yanıtı, gerçek Worker girişinden. */
+const yanitYaz = async (b, istem, text) => {
+  await worker.fetch(new Request("https://w/", { method: "POST", headers: BASLIK, body: JSON.stringify({ update_id: 5, message: { message_id: 50, text, from: { id: 42 }, chat: { id: 42 }, reply_to_message: { text: istem } } }) }), b.env, { waitUntil: () => assert.fail("yanıt yazarda işlenmeli") });
+  await b.env.YAZAR.calistir();
+};
 const tuslar = (m) => (m.reply_markup?.inline_keyboard || []).flat().map((d) => d.callback_data);
 
 test("fotoğraftan filmin portresi fotoğrafa bakarak çizilir; fotoğraf inmezse tarifiyle çizilir", async () => {
@@ -188,13 +194,14 @@ async function sahneSec(b, no = 2) {
   return istem.text;
 }
 const degistir = async (_, k, n, istek) => ({
-  goruntu: true, senaryo: { ...k, elle: true, sahne_promptlari: k.sahne_promptlari.map((p, i) => (i === n ? `An old man in a yellow cap. Night, ${istek}. ${STIL}` : p)), seslendirmeler: k.seslendirmeler.map((x, i) => (i === n ? "Yeni söz" : x)) },
+  senaryo: { ...k, elle: true, sahne_promptlari: k.sahne_promptlari.map((p, i) => (i === n ? `An old man in a yellow cap. Night, ${istek}. ${STIL}` : p)), seslendirmeler: k.seslendirmeler.map((x, i) => (i === n ? "Yeni söz" : x)) },
 });
-const yanitla = (b, istem, metin, sahneDegistir = degistir) => {
+const ortam = (b, sahneDegistir = degistir) => {
   const kvGet = async (env, k, y = null, tur) => (await env.CHAT_MEMORY.get(k, tur)) ?? y;
   const tgCall = async (_, metod, govde) => (await fetch(`https://api.telegram.org/botT/${metod}`, { method: "POST", body: JSON.stringify(govde) })).json();
-  return sahneYaniti({ env: b.env, chatId: 42, messageId: null, a: { kvGet, tgCall, sahneDegistir, kuyrukOku: (env) => kvGet(env, "uret_kuyruk", [], "json") } }, istem, metin);
+  return { env: b.env, chatId: 42, messageId: null, a: { kvGet, tgCall, sahneDegistir, kuyrukOku: (env) => kvGet(env, "uret_kuyruk", [], "json") } };
 };
+const yanitla = (b, istem, metin, sahneDegistir) => sahneYaniti(ortam(b, sahneDegistir), istem, metin);
 
 test("tek sahne değişir: yalnız o kare çizilir, öteki resimler ve sahneler aynı kalır", async () => {
   const b = kur();
@@ -252,7 +259,7 @@ test("sahne: hak dolunca metin yine değişir; yalnız söz değişince çizilme
   assert.ok(dolu.tg.some((m) => /çizim hakkı doldu/.test(m.text) && /Yeni söz/.test(m.text)));
   assert.equal(dolu.json("uret_kuyruk")[0].seslendirmeler[1], "Yeni söz");
   const soz = kur(), i2 = await sahneSec(soz);
-  await yanitla(soz, i2, "sözü kısalt", async (_, k) => ({ goruntu: false, senaryo: { ...k, seslendirmeler: ["Söz 1", "Kısa", "Söz 3"] } }));
+  await yanitla(soz, i2, "sözü kısalt", async (_, k) => ({ senaryo: { ...k, seslendirmeler: ["Söz 1", "Kısa", "Söz 3"] } }));
   assert.equal(soz.cizilen.length, 4);
   assert.ok(soz.tg.some((m) => /resmi aynı/.test(m.text)));
   const sus = kur(), i3 = await sahneSec(sus);
@@ -261,4 +268,38 @@ test("sahne: hak dolunca metin yine değişir; yalnız söz değişince çizilme
   assert.ok(tuslar(sus.tg.at(-1)).some((x) => x.startsWith("/sahne a1 2 ")));
   assert.equal(await yanitla(sus, "başka mesaj", "gece olsun"), false);
   assert.equal(await yanitla(sus, i3, "/panel"), false);
+});
+
+test("asistan aynı yoldan numarayla değiştirir: olmayan sahnede kuyruğa dokunmaz", async () => {
+  const b = kur();
+  assert.equal(await sahneIstegiUygula(ortam(b), "a1", 4, "gece olsun"), false);
+  assert.match(b.tg.at(-1).text, /Bu videoda 3 sahne var/);
+  assert.equal(await sahneIstegiUygula(ortam(b), "a1", 0, "gece olsun"), true);
+  assert.equal(b.json("uret_kuyruk")[0].seslendirmeler[0], "Yeni söz");
+  assert.equal(b.cizilen.length, 2);
+});
+
+test("uçtan uca: numaraya basılır, yanıt yazarda işlenir, gerçek sahneDegistir yalnız o sahneyi değiştirir", async () => {
+  const karakter = "A man in his late sixties, stout build, thick white beard, grey eyes behind round glasses, wearing a worn brown leather apron over a cream linen shirt, dark wool trousers and brown leather boots";
+  const dunya = "A narrow stone harbor in bright daylight under a clear pale blue sky. The calm green sea lies on the left, the red brick boathouse stands on the right. Dry grey stones, thick ropes and stacked wooden crates line the quay";
+  const eylem = [
+    "He strides along the quay from right to left toward the sea, boots striking the stones, coat hem swinging. His jaw is set and his eyes stay fixed on the water. Loose ropes shift under his steps. Fine cracks run through the grey stone. Stacked crates stand in the foreground. Side light falls on his cheek. A waist-up tracking shot at eye level moves alongside him.",
+    "He hauls a rusty chain out of a crate hand over hand, shoulders heaving, heels digging into the stones. The chain slides over the wood and drops in loops. Splinters lift from the worn plank. The boathouse stands behind him. Side light catches his sleeves. A close-up handheld shot at chest height follows his hands and face.",
+    "He kneels and lays the chain on the stones, arms trembling, back bending low. The chain settles between his boots. The sea moves behind him. Side light rims his beard. A waist-up push-in shot at eye level ends on his face.",
+  ];
+  const stil = "Real film frame shot on 35mm, soft natural grain."; // işlerde tarz tek cümledir
+  const kare = (x) => `${karakter}. ${dunya}. ${x} ${stil}`;
+  const b = kur({
+    kuyruk: [is("a1", 3, { karakter, dunya, tarz: "sinematik", sahne_promptlari: eylem.map(kare), seslendirmeler: ["Yaşlı saatçi yıllar sonra o limana yeniden dönüyordu!", "Sandığın dibinden çıkan bu zincir kime aitti acaba?", "Çünkü o zinciri denize söz verdiği gün saklamıştı."] })],
+    groq: () => ({ goruntu_degisir: true, yer_degisir: false, soz_degisir: false, yer: "", prompt: "He hauls a small brass bell on a rope out of a crate hand over hand, shoulders heaving, heels digging into the stones. The rope slides over the wood and drops in loops. Splinters lift from the worn plank. The boathouse stands behind him. Side light catches his sleeves. A close-up handheld shot at chest height follows his hands and face.", ara: "", seslendirme: "", ikinci: null }),
+  });
+  await b.kos("/onizle a1");
+  await b.dokun(b.tg.flatMap(tuslar).find((x) => x?.startsWith("/sahne a1 2 ")));
+  await yanitYaz(b, b.tg.at(-1).text, "zincir yerine çan çıkarsın");
+  const [x] = b.json("uret_kuyruk");
+  assert.match(x.sahne_promptlari[1], /brass bell/, b.metin());
+  assert.deepEqual([x.sahne_promptlari[0], x.sahne_promptlari[2]], [kare(eylem[0]), kare(eylem[2])]);
+  assert.equal(b.cizilen.length, 6);
+  assert.equal(b.cizilen[4].get("prompt"), b.cizilen[0].get("prompt"), "kahramanın portresi aynı kalır");
+  assert.match(b.cizilen[5].get("prompt"), /brass bell/);
 });

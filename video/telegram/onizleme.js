@@ -177,23 +177,25 @@ const ISTEK_HARF = 1000;
 const DEGISMIS = "Bu senaryo o resimlerden sonra değişti. Yeni sahnelere bakıp oradan seç.";
 const yeniden = (is) => [dugme("🖼 Sahneleri Gör (ücretsiz)", `/onizle ${is.id}`)];
 
-/** Değiştirilebilir sahne: { is, n } ya da { is, metin, tus } (neden değiştirilemediği). */
-async function sahneBul(o, id, no, iz) {
-  const is = await isBul(o, id), n = Number(no) - 1;
+/** Değiştirilebilir sahne: { is } ya da { is, metin, tus } (neden değiştirilemediği). */
+async function sahneBul(o, id, n, iz) {
+  const is = await isBul(o, id);
   if (!is) return { metin: "Bu iş artık kuyrukta değil." };
   const sabit = await sabitNotu(o, is);
   if (sabit) return { is, metin: sabit.replace(/^⚠️ /u, "") };
-  return is.sahne_promptlari?.[n] && sahneIzi(is, n) === iz ? { is, n } : { is, metin: DEGISMIS, tus: yeniden(is) };
+  const toplam = is.sahne_promptlari?.length;
+  if (iz === undefined && !is.sahne_promptlari?.[n]) return { is, metin: toplam ? `Bu videoda ${toplam} sahne var.` : "Bu işin sahnesi yok." };
+  return iz === undefined || (is.sahne_promptlari?.[n] && sahneIzi(is, n) === iz) ? { is } : { is, metin: DEGISMIS, tus: yeniden(is) };
 }
-const olmadi = (o, { is, metin, tus }) => ciz(o, [`⚠️ ${metin}`], [tus || null, geriTuslari(is)]).then(() => true);
+const olmadi = (o, { is, metin, tus }) => ciz(o, [`⚠️ ${metin}`], [tus || null, geriTuslari(is)]).then(() => false);
 
 async function sahneSor(o, [, id, no, iz]) {
   const yeni = { ...o, messageId: null }; // resimlerin altındaki düğmeler yerinde kalsın
-  const s = await sahneBul(o, id, no, iz);
-  if (s.metin) return olmadi(yeni, s);
+  const n = Number(no) - 1, s = await sahneBul(o, id, n, iz || "");
+  if (s.metin) return olmadi(yeni, s).then(() => true);
   await o.a.tgCall(o.env.TELEGRAM_BOT_TOKEN, "sendMessage", {
     chat_id: o.chatId,
-    text: `✏️ Sahne ${no} • #${id} • ${iz}\nBu sahnede ne değişsin? Bu mesaja yanıt olarak yaz.${s.is.seslendirmeler?.[s.n] ? `\n\nŞu anki sözü: ${s.is.seslendirmeler[s.n]}` : ""}`,
+    text: `✏️ Sahne ${no} • #${id} • ${iz}\nBu sahnede ne değişsin? Bu mesaja yanıt olarak yaz.${s.is.seslendirmeler?.[n] ? `\n\nŞu anki sözü: ${s.is.seslendirmeler[n]}` : ""}`,
     reply_markup: { force_reply: true, input_field_placeholder: "Örn: gece olsun, yağmur yağsın" },
   });
   return true;
@@ -203,14 +205,22 @@ async function sahneSor(o, [, id, no, iz]) {
 export async function sahneYaniti(o, istem, metin) {
   const [, no, id, iz] = String(istem || "").match(SAHNE_ISTEMI) || [];
   if (!no || metin.startsWith("/")) return false;
-  const istek = metin.trim().slice(0, ISTEK_HARF);
-  const bulunan = await sahneBul(o, id, no, iz);
-  if (bulunan.metin) return olmadi(o, bulunan);
-  const { is, n } = bulunan;
+  await sahneIstegiUygula(o, id, Number(no) - 1, metin, iz);
+  return true;
+}
+
+/**
+ * Kuyruktaki işin n. sahnesini (0'dan başlar) isteğe göre değiştirir, kuyruğa yazar, yeni karesini çizip sonucu kendisi yazar. iz verilirse
+ * sahne o izdeki hâliyle durmalıdır. Dakikalar sürer, yazarın içinde çağrılır. Sahne değiştiyse true.
+ */
+export async function sahneIstegiUygula(o, id, n, metin, iz) {
+  const istek = metin.trim().slice(0, ISTEK_HARF), no = n + 1;
+  const { is, ...engel } = await sahneBul(o, id, n, iz);
+  if (engel.metin) return olmadi(o, { is, ...engel });
   const mesaj = (await o.a.tgCall(o.env.TELEGRAM_BOT_TOKEN, "sendMessage", { chat_id: o.chatId, parse_mode: "HTML", text: `⏳ <b>${no}. sahne değiştiriliyor</b>\n🪄 ${e(kisa(istek, 300))}` }))?.result?.message_id;
   o = { ...o, messageId: mesaj };
 
-  const { senaryo, goruntu, hata } = await o.a.sahneDegistir(o.env, is, n, istek);
+  const { senaryo, hata } = await o.a.sahneDegistir(o.env, is, n, istek);
   if (!senaryo) return olmadi(o, { is, metin: `${hata || "Yapay zekâ şu an yanıt veremedi."} Sahne olduğu gibi duruyor.`, tus: sahneTuslari(is, [n]) });
   // Yazım sürerken pod işi almış ya da Mert senaryoyu yenilemiş olabilir: o zaman yenisi kalır.
   const sabit = await sabitNotu(o, is);
@@ -222,6 +232,7 @@ export async function sahneYaniti(o, istem, metin) {
   });
   if (!yeni) return olmadi(o, { is, metin: DEGISMIS, tus: yeniden(is) });
 
+  const goruntu = yeni.sahne_promptlari[n] !== is.sahne_promptlari[n];
   // Portre saklanmaz ama aynı tohumla aynı çıkar: tek sahne iki çizim harcar.
   const hakVar = (await harcanan(o)) + 2 <= GUNLUK_CIZIM;
   const { kareler: [kare], cizim, hakBitti } = goruntu && o.env.AI && hakVar ? await sahneleriCiz(o, yeni, [n]) : { kareler: [], cizim: 0, hakBitti: !hakVar };
