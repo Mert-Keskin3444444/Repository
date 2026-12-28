@@ -3694,6 +3694,10 @@ async function runCommand(cmdText, env, chatId, messageId) {
       inline_keyboard: [
         [
           { text: "🔄 Yenile", callback_data: "/arge" },
+          { text: "📦 GitHub", callback_data: "/repo" },
+        ],
+        [
+          { text: "🩺 Sistem", callback_data: "/sistem" },
           { text: "🏠 Ana Ekran", callback_data: "/panel" },
         ],
       ],

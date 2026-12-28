@@ -777,7 +777,7 @@ async function ayarEkrani(o) {
       [dugme("🎛 Video Ayarları", "/video_ayar", "primary"), dugme("🚀 Yayın Modu", "/yayin_mod")],
       [dugme("⏱ Kapanma Süresi", "/kapanma"), dugme("🔔 Bildirimler", "/bildirimler")],
       [dugme("💰 Para ve Podlar", "/bakiye"), dugme("🩺 Sistem", "/sistem")],
-      [dugme("🌐 Site", "+/site"), ANA],
+      [dugme("🧩 Özelliklerim", "/ozellikler"), ANA],
     ]
   );
 }
@@ -878,7 +878,7 @@ async function sistemEkrani(o) {
     }),
   ]);
   await ciz(o, ["🩺 <b>SİSTEM SAĞLIĞI</b>", "", ...sonuc], [
-    [dugme("🔑 Anahtarlar", "/anahtarlar"), dugme("📦 GitHub", "/repo")],
+    [dugme("🔑 Anahtarlar", "/anahtarlar"), dugme("🌐 Site", "+/site")],
     [dugme("🔬 Ar-Ge Radar", "/arge"), dugme("📖 Bütün Komutlar", "/yardim")],
     [dugme("🔧 Kendini Onarma", "/onarim"), dugme("🔄 Yenile", "/sistem")],
     [dugme("⬅ Ayarlar", "/ayarlar"), ANA],
