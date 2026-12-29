@@ -1836,6 +1836,17 @@ def test_basi_tuylu_portre_bastan_cizilir(tmp_path, monkeypatch):
     assert next(x for x in cizimler if k.YAN_KIMLIK in x[0])[1][0] is portreler[1][2]
 
 
+@pytest.mark.parametrize("bas, giysi", [
+    ("A strong swimmer in her thirties with short dark hair, wearing a plain dark blue swimsuit.", "materials: a plain dark blue swimsuit."),
+    ("A small copper robot with a round head.", "materials."), ("A young red fox, lean.", "materials.")])
+def test_yan_portrede_insanin_giysisi_adiyla_yazilir(tmp_path, monkeypatch, bas, giysi):
+    """Yağmurda ıslanan düz lacivert mayo portrede çizgili çıktı, sonraki üç sahne de çizgili çizildi."""
+    cizimler = _yan_cizim(monkeypatch)
+    k.kareleri_uret([x.replace("A girl of seven, small and slim, in a navy pinafore.", bas) for x in YAN_SAHNELER[:2]], 16, 32, 42, 1, str(tmp_path), "cpu")
+    portre = next(x[0] for x in cizimler if "plain light grey studio background" in x[0] and "as in the reference image" in x[0])
+    assert f"the same colors and {giysi}" in portre
+
+
 def test_saat_tamircisi_silinirken_saat_silinmez(tmp_path, monkeypatch):
     """"Remove the clock restorer" kadını bırakıp duvardaki saati sildi."""
     cizimler, sorulan = _yan_cizim(monkeypatch), []

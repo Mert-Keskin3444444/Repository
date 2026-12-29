@@ -263,7 +263,30 @@ _YERDEKI_ESYA = re.compile(
     rf"\b(?:{_INSANLAR}|{_MESLEK}|bab(?:y|ies)|passenger|neighbou?r|rider)(?:['’]s?\s+(?!(?:[\w-]+\s+){{0,2}}?(?:bod(?:y|ies)|corpses?|skeletons?|skulls?|hands?|arms?|legs?|faces?|heads?|"
     rf"silhouettes?|shadows?|ghosts?|reflections?|figures?|statues?|busts?|dumm(?:y|ies)|{_KISI_ADI}|crew|army|sons?|daughters?|assistants?|apprentices?)\b)[\w-]+|"
     r"(?<!s)\s+(?:stations?|rooms?|doors?|train|seat|cars?|quarters|pole|block|tank|light|boats?|ship|tower|house|shops?|stall|sign|lockers?|table|bug|blue|pink)\b)", re.I)
-_BASKA_KISI = re.compile(rf"\b{_KISI_ADI}\b{_ESYASI}|\ba (?:\w+ )?(?:hand|arm|voice)\b|\b(?:his|her|own|face)\b[^.,]*\breflect\w*", re.I)
+# "The blue rowboat, a man-high wooden boat", "a hand-sized map", "a hand-carved box": ölçü ve yapılış sözü kimseyi göstermez. Senaryo büyük eşyaya hep "arm-long",
+# "man-high" yazar; o filmlerde kişi ve el sayısı hiç sorulmuyordu, yüze doğru kesme de kapanıyordu.
+_OLCU = r"(?!-(?!in-law|next-door)\w)"
+_EL_ALETI = r"(?!\s+(?:drills?|saws?|planes?|carts?|trucks?|towels?|mirrors?|bells?|lamps?|torch(?:es)?|pumps?|brush(?:es)?|cranks?|grenades?|cream|soap|fans?|rails?|recorders?|rests?)\b)"
+_BASKA_KISI = re.compile(rf"\b{_KISI_ADI}\b{_OLCU}{_ESYASI}|\ba (?:\w+ )?(?:hand|arm|voice)\b{_OLCU}{_EL_ALETI}|\b(?:his|her|own|face)\b[^.,]*\breflect\w*", re.I)
+# Sahnedeki "the neighbor's door", "his father's letter", "the driver's seat" o kişiyi göstermez. "The man's coat", "the baker's shop" gösterebilir, bu yüzden yalnız
+# sahibi yanında olmadan duran eşyalar sayılır.
+_SAHIPLI = re.compile(
+    rf"\b(?:his |her |the |an? )?{_KISI_ADI}(?:['’]s?\s+(?:(?:old|worn|torn|faded|rusty|empty|front|back|little|small|tiny|lost|wooden|leather|silver|gold|golden|pocket|wedding|recipe|tool)\s+){{0,2}}"
+    r"(?:doors?|gates?|mailbox|seats?|wheel|cabins?|quarters|letters?|diary|journal|notebook|book|recipes?|rings?|watch|locket|necklace|shoes?|toys?|bikes?|bicycle|guitar|violin|"
+    r"piano|toolbox|tools|chair|grave(?:stone)?|tomb(?:stone)?|name)|(?<!s)\s+(?:seats?|doors?|lockers?|signs?|poles?|albums?|frames?|quarters|lights?|badges?|radios?|flags?|crests?))\b"
+    r"(?![^.]*\b(?:and|with|sees?|finds?|watch(?:es)?|wakes?|hugs?|kiss(?:es)?|greets?|meets?)\s+(?:him|her|them)\b)", re.I)
+_YAVRU = re.compile(r"\b(?:baby|guard|police|shepherd)\s+(\w+)", re.I)
+# "The front page has a photo of a ship": resimde kimse yok. İçinde kişi, özel ad ya da zamir geçen resim yine sayılır.
+_RESMI = re.compile(r"\b(?:photo\w*|paintings?|portraits?|posters?|murals?)\s+of\s+((?:(?!(?:and|as|while|with|on|in|at|from|that|which)\b)[\w'’-]+\s*){1,6})", re.I)
+_RESIMDEKI = re.compile(rf"\b(?:{_KISI_ADI}|him|her|his|them|their|himself|herself|themselves|faces?|people|me|us|you)\b|(?-i:[A-Z])", re.I)
+
+
+def _esyasiz(ozel: str) -> str:
+    """Sahne metni, kimseyi göstermeyen sahipli eşyalar ve kişisiz resimler çıkarılmış."""
+    ozel = _RESMI.sub(lambda m: m[0] if _RESIMDEKI.search(m[1]) else "thing ", ozel)
+    return _SAHIPLI.sub("the thing", ozel)
+
+
 # "A stocky man with a grey crew cut", "a scout uniform", "a baby carrier", "a mirror-polished breastplate": ardından başka ad gelen söz eşyayı niteler. Yanında
 # biri var sanılınca kahramanın elleri ve kişi sayısı bütün filmde sorulmuyordu. "With his friend Tom", "with a boy next to him" yine sayılır.
 _NITELER = (r"(?!-(?!in-law)\w|\s+(?!(?:and|or|who|whom|whose|that|which|in|on|at|with|without|by|to|from|of|for|under|over|beside|behind|near|nearby|next|close|along|alongside|aboard|"
@@ -377,6 +400,9 @@ def _baskasi(bas: str, ozel: str, ikinci: str = "") -> bool:
     ozel = re.sub(rf"\bsome(?:one|thing) {k.DISARIDA}\b", "it", ozel)        # otonom_kareler.bakilan_ikinci: kadrajda değil
     if ikinci or k.COGUL.match(bas):         # "focus on both men": kahramanla ikinci kişinin kendisidir, kişi ve el soruları bu yüzden düşmesin
         ozel = re.sub(r"\b(?:both|the (?:two|pair))(?: of)?(?: the)? (?:men|women|people|boys|girls|children|kids|friends|brothers|sisters|lovers|figures)\b", "both", ozel, flags=re.I)
+    ozel = _esyasiz(ozel)
+    if _insan(bas):         # "He feeds the baby elephant", "the guard dog barks": hayvandır, kişi sayısı değişmez
+        ozel = _YAVRU.sub(lambda m: "the animal" if _hayvan(f"A {m[1]}.") else m[0], ozel)
     dunya = _YERDEKI_ESYA.sub("thing", " ".join(k._cumleler(bas)[1:]))
     adlar = {k._ad(bas), k._ad(bas).removesuffix("s"), k._ad(ikinci), *re.findall(r"\w+", re.split(r",", ikinci)[0].lower())}
     kadin, erkek = (re.search(p, bas, re.I) for p in (r"\b(?:she|her)\b|\b(?:woman|girl)\b", r"\b(?:he|his)\b|\b(?:man|boy)\b"))
@@ -732,9 +758,20 @@ def _uzuv_sorusu(bas: str, ikinci: str = "") -> list[tuple[str, str | int, bool]
 KIMSE = "Is there a large human figure in the foreground of this image?"
 
 
+# Beden cümlesi yazılmayan hayvanlar k.HAYVANLAR'da yok; fil, balina, yılan ve ahtapotun sahnesine çizilen fazladan insan bu yüzden hiç sorulmuyordu. Yılan, sazan ve
+# balina karesi soruya 0,00 verdi. Maymunlar insana benzediği için burada değil.
+_DIGER_HAYVANLAR = set("""elephant seal giraffe whale walrus zebra rhino rhinoceros hippo hippopotamus kangaroo koala panda sloth mole snake cobra python frog toad newt salamander shark
+    dolphin octopus squid crab lobster seahorse jellyfish starfish scorpion snail caterpillar armadillo porcupine tapir capybara pig piglet boar warthog caribou ocelot dinosaur mammoth
+    chinchilla crocodile alligator orca manatee narwhal stingray""".split())
+
+
+def _hayvan(tarif: str) -> bool:
+    return k._hayvan(tarif) or k._ad(tarif) in _DIGER_HAYVANLAR and not re.search(r"\b(?:humanoid|anthropomorphic|half[- ]human)\b", tarif, re.I)
+
+
 def _kimse_sorusu(bas: str, ozel: str = "", ikinci: str = "") -> list[tuple[str, str | int, bool]]:
     """Kahramanı eşya ya da hayvan olan karede, metin kimseyi anmıyorsa, insan var mı."""
-    kimsesiz = not ikinci and (k._esya_mi(bas) or k._hayvan(bas) and not _insan(bas)) and not _baskasi(bas, ozel)
+    kimsesiz = not ikinci and (k._esya_mi(bas) or _hayvan(bas) and not _insan(bas)) and not _baskasi(bas, ozel)
     return [("kimse", KIMSE, False)] if kimsesiz and _saticisiz(bas, ozel, [("kisi", KIMSE, False)]) else []
 
 
