@@ -39,6 +39,7 @@ SURE = float(os.environ.get("MERT_DOKU_SN", "0"))       # 0: videonun saniyesi b
 SURE_KAT = 14
 AGIZ_GOZ = 5, 9             # ağız ya da göz çizilen kareden bu kadar ton ayrılan yerde dokusu azalmaya başlar, biter
 YUZ_EN = 75, 110            # yüz eni, video pikseli: ağız ve göz kuralı birincide başlar, ikincide bütünüyle geçerli
+BANT = 1.5, 5                # dokunun iki kademesi, 720'lik çizimde piksel
 ISIK = 0.006                # ışık farkının kenara saygısı; küçüldükçe çizimin iri ayrıntısı da videoya uyar
 # Kimlik: klip ilerledikçe yüz başka birine dönüyordu (Çakıl'ın aynı sahnesinde ilk yüze benzerlik 5 saniyede 1,00'dan 0,06'ya indi; aynı
 # kişinin sınırı 0,36). Çizilen karede her baş ayrıca büyütülür, o kişinin kendi portresiyle klein'e verilir, yalnız baş yerine konur.
@@ -449,6 +450,30 @@ def _parlaklik(x):
     return (x * x.new_tensor([0.299, 0.587, 0.114]).view(1, 3, 1, 1)).sum(1, keepdim=True)
 
 
+def _renksiz(x):
+    return x - _parlaklik(x)
+
+
+def _guc(x, o: float):
+    """Dokunun yerel gücü iki kademede (gözenek ve iplik; leke ve çatlak): (1, 2, h, w)"""
+    import torch
+    p = _parlaklik(x)
+    a, b = (_bul(p, s * o) for s in BANT)
+    kucuk = round(x.shape[2] / (4 * o)), round(x.shape[3] / (4 * o))
+    return _boyla(_bul(_boyla(torch.cat([(p - a) ** 2, (a - b) ** 2], 1), kucuk), 3), x.shape[2:])
+
+
+def _gucu_sinirla(x, guc, guven, o: float):
+    """x'in dokusu, güvenilen yerde guc'ü geçmez; yeni açılan yerde de resmin geri kalanı kadar kısılır. (x, taşınacak güç)"""
+    olan = _guc(x, o)
+    pay = (guc * guven).mean((2, 3), keepdim=True) / ((olan * guven).mean((2, 3), keepdim=True) + 1e-9)
+    hedef = guc * guven + olan * pay.clamp(max=1) * (1 - guven)
+    ka, kb = ((hedef + 1e-7) / (olan + 1e-7)).sqrt().clamp(max=1).chunk(2, 1)
+    p = _parlaklik(x)
+    a, b = (_bul(p, s * o) for s in BANT)
+    return (x + (ka - 1) * (p - a) + (kb - 1) * (a - b)).clamp(0, 1), hedef
+
+
 def _kayma(e, t, o: float):
     """t'yi e'nin üstüne oturtan yumuşak kayma, en çok 3 piksel (çizim girdisinden 1-2 piksel kayabiliyor). İki kademeli Lucas-Kanade."""
     import torch
@@ -500,6 +525,10 @@ def uydur(cizim, w, guven, e, o: float, bas=None):
     fark = (_bul(_boyla(t, b), 1) - _bul(_boyla(e, b), 1)).abs().amax(1, keepdim=True) * 255
     fark = F.max_pool2d(fark, 3, 1, 1)                        # başka bir şey çizildiyse o yer videodaki gibi kalır
     ayni = _boyla(((34 - fark) / 16).clamp(0, 1), e.shape[2:])
+    # Rengi videonundur: çizimin renkli kumu ceketi mavi benekli yapıyordu. Gök gibi düz yerin ışığı da: kenarda kalan fark başı haleyle çeviriyordu
+    t = _parlaklik(t)
+    duz = ((5 - _bul((t - _bul(t, 3 * o)).abs(), 1.5 * o) * 255) / 2.5).clamp(0, 1)
+    t = t + duz * _bul((_parlaklik(e) - t).clamp(-0.04, 0.04), 3 * o) + _renksiz(e)
     if bas is None:
         return t, guven * ayni, None
     m = _al(bas[1], w).clamp(0, 1)
@@ -559,6 +588,12 @@ def _tensor(resim, cihaz):
     """RGB uint8 (h, w, 3) -> (1, 3, h, w) 0..1"""
     import torch
     return torch.from_numpy(np.array(resim)).to(cihaz).permute(2, 0, 1)[None].float() / 255
+
+
+def _resim(x):
+    """_tensor'un tersi"""
+    from PIL import Image
+    return Image.fromarray((x[0].permute(1, 2, 0).clamp(0, 1) * 255).round().byte().cpu().numpy())
 
 
 def yaridan_ciz(boru, kod, n: int, cihaz: str, resimler, gurultu: float, tut=None, tohum: int = 7):
@@ -697,33 +732,45 @@ def ciz(klasor: str, cihaz: str = "cuda", sure: float = SURE, boru=None) -> tupl
         if cizilen and (time.time() - bas) * (1 + len(sahne) / cizilen) > sure:
             atlanan += 1
             continue
-        onceki, sira = None, 0
+        onceki, sira = None, 0                                # (kare, taşınan doku, başları, dokunun gücü)
         while sira < len(sahne):
             i, sira = sahne[sira], sira + 1
             with Image.open(os.path.join(klasor, f"g_{i}.png")) as g:
                 g = girdi = g.convert("RGB")
+            e, olcek = _tensor(g, cihaz), min(en, boy) / 720
             if onceki is not None:
                 with torch.inference_mode():
-                    e = _tensor(g, cihaz)
-                    o = min(en, boy) / 720
-                    t, guven, m = uydur(onceki[1], *harita.al(onceki[0], i, i, (boy, en), cihaz), e, o, onceki[2])
-                    t = _bul(t, 1.3 * o)                      # videonun kendi yumuşaklığında: keskin verilince yüz her çizimde biraz daha kırışıyordu
-                    girdi = Image.fromarray((karistir(e, [(t, guven, m, 1.0)], 1.0)[0].permute(1, 2, 0) * 255).round().byte().cpu().numpy())
+                    yer, guven = harita.al(onceki[0], i, i, (boy, en), cihaz)
+                    guc = _al(onceki[3], yer).clamp(min=0)
+                    tasinan, guven, m = uydur(onceki[1], yer, guven, e, olcek, onceki[2])
+                    t = _bul(tasinan, 1.3 * olcek)            # videonun kendi yumuşaklığında: keskin verilince yüz her çizimde biraz daha kırışıyordu
+                    girdi = _resim(karistir(e, [(t, guven, m, 1.0)], 1.0))
             asil = os.path.join(klasor, f"a_{i}.png")
             if os.path.isfile(asil):                          # sahnenin ilk karesi zaten çizilmiş ve denetlenmişti: ayrıntı oradan gelir
                 with Image.open(asil) as a:
                     o = ham = k.rengi_koru(a.convert("RGB"), g)
             else:
                 o, ham = k.rengi_koru(k.ciz(boru, kod, en, boy, 7, cihaz, [girdi]), g), g
+            with torch.inference_mode():
+                x = _tensor(o, cihaz)
+                if onceki is None:
+                    onceki = i, x, None, _guc(x, olcek)
+                else:                                         # sahnenin ilk dokusu taşınır, çizim yalnız yeni açılan yere geçer
+                    x, guc = _gucu_sinirla(x, guc, guven, olcek)
+                    o = _resim(x)
+                    x = uydur(x, _izgara(e), torch.ones_like(guven), e, olcek)[0]
+                    onceki = i, karistir(x, [(tasinan, guven, m, 1.0)], 1.0), None, guc
             o.save(os.path.join(klasor, f"o_{i}.png"))
-            onceki, cizilen = (i, _tensor(o, cihaz), None), cizilen + 1
+            cizilen += 1
             if i in basi:
                 try:
                     o, maske = _bas_ciz(boru, cihaz, o, ham, basi[i], portreler)
                     o.save(os.path.join(klasor, f"b_{i}.png"))
                     maske = Image.fromarray((maske * 255).round().astype(np.uint8))
                     maske.save(os.path.join(klasor, f"m_{i}.png"))
-                    onceki, kafa = (i, _tensor(o, cihaz), (_tensor(g, cihaz), _tensor(maske, cihaz).amax(1, keepdim=True))), kafa + len(basi[i])
+                    m = _tensor(maske, cihaz).amax(1, keepdim=True)
+                    onceki = i, onceki[1] + m * (_tensor(o, cihaz) - onceki[1]), (e, m), onceki[3]
+                    kafa += len(basi[i])
                 except Exception as e:                        # önceki başlar bu sahnenin çizimlerine geçti: sahne başsız, baştan çizilir
                     cizilen, kafa = cizilen - sira, kafa - sum(len(basi.get(x, ())) for x in sahne[:sira - 1])
                     basi, onceki, sira = bassiz(e), None, 0

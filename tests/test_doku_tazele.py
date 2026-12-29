@@ -238,6 +238,34 @@ def test_her_cizim_oncekinin_dokusuyla_baslar(plan, cizici):
     assert np.corrcoef(_ince(cizici.girdiler[3]).ravel(), _ince(cv2.imread(str(klasor / "o_9.png"))).ravel())[0, 1] > 0.8
 
 
+def test_doku_sahne_ilerledikce_birikmez(tmp_path, monkeypatch, cizici):
+    """29 Aralık'ın gerçek videosu: her çizim öncekinin dokusunun üstüne yenisini ekliyordu, düz bez ceket 5 saniyede çatlak toprağa döndü."""
+    monkeypatch.setattr(d, "KISA", W)
+    monkeypatch.setattr(d, "ARALIK", (2, 4))
+    monkeypatch.setattr(d, "_yuz_bulucu", lambda: lambda k, esik: [])
+    assert d.planla(_video(tmp_path / "v.avi", _sahne(25, 0)), str(tmp_path / "p")) == 7
+    assert d.ciz(str(tmp_path / "p"), "cpu", 1e6) == (7, 0)
+    guc = [_ince(cv2.imread(str(tmp_path / f"p/o_{i}.png"))).std() for i in range(0, 25, 4)]
+    assert 0.8 * guc[0] < min(guc) and max(guc) < 1.1 * guc[0]
+
+
+def test_cizimin_renkli_kumu_ve_kenar_halesi_videoya_gecmez(plan):
+    """Aynı video: ceket mavi benekliydi, başın çevresinde gökyüzü parlıyordu."""
+    klasor, video, sahneler = plan
+    koyu = np.arange(W)[None, :, None] < W // 2
+    video = [np.where(koyu, k // 2, np.uint8([80, 160, 250])) for k in _sahne(15, 0)]
+    kum = np.random.default_rng(3).normal(0, 14, (H, W, 3))
+    cizilen = [np.where(koyu, k + kum, [140, 175, 215]).clip(0, 255).astype(np.uint8) for k in video]            # göğün rengi de başka
+    for i in sum(sahneler, []):
+        cv2.imwrite(str(klasor / f"g_{i}.png"), video[i])
+    _ciz(klasor, sahneler, cizilen)
+    _, y = _uygula(klasor, video)
+    fark = y[9] - video[9]
+    renk = (fark - fark @ np.float32([0.114, 0.587, 0.299])[None, None, :, None].reshape(3, 1))[60:-60, 20:W // 2 - 10]
+    assert renk.std() < 1.5 and _ince(np.dstack([fark @ np.float32([0.114, 0.587, 0.299])] * 3))[:, :60].std() > 3
+    assert np.abs(cv2.GaussianBlur(fark, (0, 0), 1)[60:-60, W // 2 + 3:-10]).max() < 4
+
+
 def test_sure_yetmezse_sahne_butunuyle_atlanir(plan, cizici):
     klasor, _, _ = plan
     assert d.ciz(str(klasor), "cpu", 2) == (2, 1)
