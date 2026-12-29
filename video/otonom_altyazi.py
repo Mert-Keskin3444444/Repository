@@ -251,8 +251,9 @@ def yorum_yaz(x) -> str:
     return soz[:YORUM_HARF].rstrip(" ,:")
 
 
-def yorum_olaylari(w: int, h: int, sure: float, soz: str) -> list[str]:
-    """İlk saniyelerde üstte duran yorum balonu: video hangi izleyici isteğine çekildiyse o sorar. İlk karede hazırdır, küçük resimde de görünür."""
+def yorum_olaylari(w: int, h: int, sure: float, soz: str, kayma: float = 0) -> list[str]:
+    """İlk saniyelerde üstte duran yorum balonu: video hangi izleyici isteğine çekildiyse o sorar. İlk karede hazırdır, küçük resimde de görünür.
+    kayma: hikâyenin başladığı an; başa konan parçanın (otonom_basta) kendi sözü vardır, balon hikâyeyle gelir."""
     soz = yorum_yaz(soz)
     if not soz or sure < ABONE_EN_AZ_SN:
         return []
@@ -275,7 +276,7 @@ def yorum_olaylari(w: int, h: int, sure: float, soz: str) -> list[str]:
     kutu = (f"m {r} 0 l {en - r} 0 b {en - k} 0 {en} {k} {en} {r} l {en} {yuk - r} b {en} {yuk - k} {en - k} {yuk} {en - r} {yuk} "
             f"l {r + 3 * u} {yuk} l {r + u} {yuk + u} l {r + u} {yuk} l {r} {yuk} b {k} {yuk} 0 {yuk - k} 0 {yuk - r} l 0 {r} b 0 {k} {k} 0 {r} 0")
     x, y = (round((w - en) / 2) if h > w else round(w * .04)), round(h * (.1 if h > w else .07))
-    satir, zaman = "Dialogue: {},{},{},Alt,,0,0,0,,{{\\an7\\pos({},{})\\fad(0,250)\\bord0{}}}{}", (shorts.ass_time(0), shorts.ass_time(YORUM_SN))
+    satir, zaman = "Dialogue: {},{},{},Alt,,0,0,0,,{{\\an7\\pos({},{})\\fad(0,250)\\bord0{}}}{}", (shorts.ass_time(kayma), shorts.ass_time(kayma + YORUM_SN))
     return [satir.format(3, *zaman, x, y, f"\\shad{max(1, round(kisa * .004))}\\1c{BEYAZ}\\p1", kutu),
             satir.format(4, *zaman, x + pay, y + pay, f"\\shad0\\fs{bas}\\1c&H1F1FE6&", baslik),
             satir.format(4, *zaman, x + pay, y + pay + bas + ara, f"\\shad0\\fs{boy}\\1c&H201A18&", "\\N".join(shorts.esc(x) for x in satirlar))]
@@ -303,7 +304,7 @@ def abone_olaylari(w: int, h: int, sure: float, dil: str = "tr") -> list[str]:
 
 
 def yaz(kelimeler, w: int, h: int, filigran: str, sure: float, yol: str, stil: str = "klasik", renk: str = TONLAR["sinematik"][1],
-        dil: str = "tr", abone: bool = False, yorum: str = "") -> None:
+        dil: str = "tr", abone: bool = False, yorum: str = "", kayma: float = 0) -> None:
     """Altyazı, filigran ve varsa baştaki izleyici yorumunu, sondaki abone etiketini w x h video için ASS dosyasına yazar.
     Ölçüler kısa kenara göredir: iki yönde de aynı görünür."""
     import shorts
@@ -326,5 +327,5 @@ def yaz(kelimeler, w: int, h: int, filigran: str, sure: float, yol: str, stil: s
     if abone:
         satirlar += abone_olaylari(w, h, sure, dil)
     if yorum and dil == "tr":      # yorum Türkçedir, İngilizce sürümde gösterilmez
-        satirlar += yorum_olaylari(w, h, sure, yorum)
+        satirlar += yorum_olaylari(w, h, sure, yorum, kayma)
     Path(yol).write_text("\n".join(satirlar) + "\n", encoding="utf-8")

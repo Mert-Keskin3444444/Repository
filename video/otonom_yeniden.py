@@ -103,6 +103,7 @@ def kur(job: dict, metin: dict, kendi_ses, calistir, notlar: list[str]) -> str:
     """Düzeltilmiş videonun dosyası; yalnız kapak isteniyorsa kapağın yanında duracağı ad. Olmazsa RuntimeError."""
     import otonom_altyazi
     import otonom_audio as oa
+    import otonom_basta
     import otonom_uretim as u
 
     istek, klasor = job["yeniden"], calisma(job)
@@ -130,7 +131,8 @@ def kur(job: dict, metin: dict, kendi_ses, calistir, notlar: list[str]) -> str:
         notlar += ses_notlari
         if not satirlar:
             raise RuntimeError("yeni ses okunamadı")
-        yer = oa.yerlesim_uydur([k.baslar[no] for no, _, _ in satirlar], [sn for _, _, sn in satirlar], k.parca * oa.PARCA_SN, k.uzatma)
+        sozler, _ = otonom_basta.ayir(satirlar, len(k.baslar))
+        yer = oa.yerlesim_uydur([k.baslar[no] for no, _, _ in sozler], [sn for _, _, sn in sozler], k.parca * oa.PARCA_SN, k.uzatma)
         if yer.kuyruk > EN_COK_BEKLEME:
             raise RuntimeError(f"yeni ses görüntüye sığmadı ({yer.kuyruk:.1f} sn taştı), başka bir ses seç")
         hizalar = u.kelime_hizalari(satirlar, k.metinler, klasor, calistir, notlar) if hizalar is not None else None

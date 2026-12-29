@@ -20,7 +20,7 @@ const HARFLER = { ş: "sh", Ş: "Sh", ç: "ch", Ç: "Ch", ı: "i" };
 const latin = (x) => String(x).replace(/[şŞçÇı]/g, (h) => HARFLER[h]).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/\s*[—–]\s*/g, ", ");
 
 /** Türkçe metnin İngilizcesi, satır sayısı aynı; olmazsa null. sahne_sn: bir satırın payına düşen görüntü. */
-async function cevir(o, { baslik, aciklama, etiketler = [], ilk_yorum, kapak, satirlar, sahne_sn }) {
+async function cevir(o, { baslik, aciklama, etiketler = [], ilk_yorum, kapak, satirlar, sahne_sn, merak }) {
   const { env, a } = o, dolu = satirlar.filter(Boolean), sinir = Math.round(sahne_sn * HARF_SN);
   const metni = (x) => latin(a.tekSatir(x));
   const gecerli = (p) => {
@@ -43,6 +43,7 @@ async function cevir(o, { baslik, aciklama, etiketler = [], ilk_yorum, kapak, sa
       `Narration, one line per scene:\n${dolu.map((x, i) => `${i + 1}. ${x}`).join("\n")}\n\n` +
       `Rewrite it in natural spoken English, as if it had been written in English. "satirlar": exactly ${dolu.length} strings in the same order, one per line above, without numbering. ` +
       `Each line is read aloud over its own scene, so at most ${Math.floor(sinir / 5.8)} words; shorten rather than overrun, but keep every plot fact and the final twist. ` +
+      (merak ? `Line ${dolu.length} is not part of the story: it is a teaser hook spoken over a flash-forward before the film begins, so at most 6 words and never revealing the ending. ` : "") +
       "Never merge, split or skip lines. Keep the same person (I / he / she / it), tense and mood throughout; decide each character's gender from the whole story. Write numbers as words, no digits, emojis, hashtags or stage directions. Spell Turkish names in plain English letters.\n" +
       'JSON: {"satirlar": ["..."], "baslik": curiosity-driven title, at most 80 characters, does not give away the ending, "aciklama": 2-3 sentence description, "ilk_yorum": one short question to viewers, "kapak": 2-4 word thumbnail text, at most 26 characters, "etiketler": 6-10 English one-word tags}',
     { maxTokens: 1800, temperature: 0.4, butce: SABIR_MS, modeller: ["openai/gpt-oss-120b", "qwen/qwen3.8-27b", "openai/gpt-oss-20b"], gecerli }

@@ -10,6 +10,7 @@ import json
 import os
 import re
 
+import otonom_basta
 import otonom_inceleme
 
 EK = ".kusur.json"          # videonun yanında durur: yalnız yüklemesi yinelenen videonun üretim notu elde yoktur
@@ -84,8 +85,9 @@ def bul(job: dict, metin: dict, video: str, notlar: list[str]) -> list[dict]:
         liste = kusurlar([str(n) for n in notlar], sahne, max(1, min(6, -(-int(job.get("sure") or 15) // 5))))
         if any(k["sahne"] for k in liste):
             try:
-                sure = otonom_inceleme.sure_olc(video)
-                liste = [{**k, "an": round((k["sahne"][0] - 1 + AN) * sure / sahne)} if k["sahne"] else k for k in liste]
+                bas = otonom_basta.suresi(video)        # hikâye, başa konan parçadan sonra başlar
+                sure = otonom_inceleme.sure_olc(video) - bas
+                liste = [{**k, "an": round(bas + (k["sahne"][0] - 1 + AN) * sure / sahne)} if k["sahne"] else k for k in liste]
             except Exception as exc:
                 print(f"[kalite] süre ölçülemedi: {type(exc).__name__}: {exc}", flush=True)
         if liste:

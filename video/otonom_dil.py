@@ -37,8 +37,9 @@ def cevir(kurgu, metin: dict) -> dict:
     """Bottan İngilizce metin: ALANLAR, etiketler ve Türkçeyle aynı sayıda satır. Olmazsa RuntimeError."""
     import otonom_audio as oa
 
-    sahne_sn = kurgu.parca * oa.PARCA_SN / len(kurgu.metinler)
-    yanit = _bota({**{a: metin[a] for a in (*ALANLAR, "etiketler")}, "satirlar": kurgu.metinler, "sahne_sn": sahne_sn}, 150)
+    sahne_sn = kurgu.parca * oa.PARCA_SN / len(kurgu.baslar)
+    merak = {"merak": True} if len(kurgu.metinler) > len(kurgu.baslar) else {}      # son satır sahnenin değil, başa konan parçanın kısa sözü (otonom_basta)
+    yanit = _bota({**{a: metin[a] for a in (*ALANLAR, "etiketler")}, "satirlar": kurgu.metinler, "sahne_sn": sahne_sn, **merak}, 150)
     en = yanit.get("metin") or {}
     satirlar = oa.satirlari_ayir(" ||| ".join(map(str, en.get("satirlar") or [])))
     if not all(en.get(a) for a in ALANLAR) or [bool(s) for s in satirlar] != [bool(s) for s in kurgu.metinler]:
@@ -49,6 +50,7 @@ def cevir(kurgu, metin: dict) -> dict:
 def kur(kurgu, ad: str, en: dict, tts: str, kendi_ses, calistir, notlar: list[str]) -> str:
     """İngilizce sürümün dosyası. Olmazsa RuntimeError."""
     import otonom_audio as oa
+    import otonom_basta
     import otonom_uretim as u
 
     klasor = os.path.join(kurgu.klasor, "en")               # Türkçe okumanın dosyaları ezilmesin
@@ -57,7 +59,8 @@ def kur(kurgu, ad: str, en: dict, tts: str, kendi_ses, calistir, notlar: list[st
     notlar += ses_notlari
     if not satirlar:
         raise RuntimeError("İngilizce anlatım okunamadı")
-    yer = oa.yerlesim_uydur([kurgu.baslar[no] for no, _, _ in satirlar], [sn for _, _, sn in satirlar], kurgu.parca * oa.PARCA_SN, kurgu.uzatma)
+    sozler, _ = otonom_basta.ayir(satirlar, len(kurgu.baslar))
+    yer = oa.yerlesim_uydur([kurgu.baslar[no] for no, _, _ in sozler], [sn for _, _, sn in sozler], kurgu.parca * oa.PARCA_SN, kurgu.uzatma)
     if yer.kuyruk > EN_COK_BEKLEME:
         raise RuntimeError(f"İngilizce anlatım görüntüye sığmadı ({yer.kuyruk:.1f} sn taştı)")
     out = kurgu.cikti(ad)          # adı "otonom_" ile başlamaz: arşive yalnız Türkçesi gider

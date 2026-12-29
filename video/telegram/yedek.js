@@ -20,7 +20,7 @@ const MOD = "yt_upload_mode";
 const AYARLAR = {
   "Takvim saatleri": ["yayin_takvim"],
   "Kalite Kapısı": ["kalite_kapisi"],
-  "Video ayarları": ["wiz_yayin", "wiz_sure", "wiz_res", "wiz_kurgu", "wiz_konusma", "wiz_anlatici", "wiz_tts", "wiz_altyazi", "wiz_cins", "wiz_muzik", "wiz_imza", "wiz_abone", "okunus"],
+  "Video ayarları": ["wiz_yayin", "wiz_sure", "wiz_res", "wiz_kurgu", "wiz_acilis", "wiz_konusma", "wiz_anlatici", "wiz_tts", "wiz_altyazi", "wiz_cins", "wiz_muzik", "wiz_imza", "wiz_abone", "okunus"],
   "Bildirim, kapanma ve otopilot ayarları": ["panel_ayar", "pod_bosta_sn", "otopilot", "karne_kapali", "karne_ogrenme", "fikir_kapali", "gun_kapali", "plan_kapali", "yorum_kapali", "yorum_soz_kapali", "ceviri_kapali", "liste_kapali"],
 };
 /** Bot bunları her gün yeniler, bugünkü hep daha yenidir: yalnız burada hiç yoksa yedekten gelir. */

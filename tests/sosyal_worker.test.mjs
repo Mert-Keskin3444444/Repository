@@ -1131,6 +1131,8 @@ test("çeviri satır satır, sahneye sığacak kadar kısa ve İngilizce harfler
   const { metin, istek } = await sor(iyi);
   assert.deepEqual(metin, { satirlar: ["Shahin ran to the lighthouse, alone.", "", "The light went out."], baslik: "Shahin Lit the Last Light", aciklama: iyi.aciklama, ilk_yorum: iyi.ilk_yorum, kapak: iyi.kapak, etiketler: ["sea", "lighthouse", "5"] });
   assert.match(istek[0], /1\. Şahin fenere koştu\.\n2\. Işık söndü\.[\s\S]*exactly 2 strings[\s\S]*at most 11 words/);
+  assert.doesNotMatch(istek[0], /teaser/);
+  assert.match((await sor(iyi, { ...TR, merak: true })).istek[0], /Line 2 is not part of the story[\s\S]*at most 6 words and never revealing the ending/, "başa konan sözün sırası söylenir");
   assert.equal((await sor((n) => (n === 1 ? { ...iyi, satirlar: iyi.satirlar.slice(1) } : iyi))).metin.satirlar.length, 3, "ilk model satır atlarsa sıradaki yazar");
   for (const bozuk of [{ satirlar: ["Only one line."] }, { satirlar: ["He waited 30 years.", "Gone."] }, { satirlar: ["The keeper ran ".repeat(9), "The light went out ".repeat(5)] }, { kapak: "" }, { satirlar: ["Он побежал.", "Gone."] }]) {
     assert.deepEqual((({ ok, hata }) => [ok, hata])(await sor({ ...iyi, ...bozuk })), [false, "yapay zekâ sözleri çeviremedi"], JSON.stringify(bozuk).slice(0, 60));

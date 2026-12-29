@@ -52,6 +52,10 @@ export const VIDEO_AYAR = {
     kv: "wiz_tts", ad: "🔊 Ses motoru", varsayilan: "oto", ne: "Seçtiğin motor çalışmazsa sıradakine geçilir.",
     degerler: { oto: { ad: "🎭 Oto", ne: "VoxCPM2, olmazsa Chatterbox" }, trendyol: { ad: "Trendyol", ne: "Türkçeye özel model" }, chatterbox: { ad: "Chatterbox", ne: "yedek motor" } },
   },
+  acilis: {
+    kv: "wiz_acilis", ad: "⏪ Açılış", varsayilan: "kapat", ne: "Sonu Başta'da video yaklaşık 2 saniye uzar, üretim süresi değişmez. Seçmeli, konuşmalı ve 15 saniyeden kısa videoda olmaz.",
+    degerler: { kapat: { ad: "▶️ Düz", ne: "hikâye baştan başlar" }, ac: { ad: "⏪ Sonu Başta", ne: "çözümden hemen önceki an başta görünür, sonra başa dönülür" } },
+  },
   altyazi: { kv: "wiz_altyazi", ad: "🔤 Altyazı", varsayilan: "oto", ekran: "/altyazi", degerler: ALTYAZILAR },
 };
 /** Ekranda görünen ve işe yazılan ayarlar. */

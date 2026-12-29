@@ -26,6 +26,7 @@ const UC = [
   { soz: "Bu iskelede her sabah aynı ıslak ayak izi beliriyor.", goruntu: "Kahraman diz çöker, taşların üstündeki tek ıslak ize elini uzatır." },
   { soz: "Gün batmadan o zinciri bulamazsa her şeyi kaybedecek.", goruntu: "Kahraman sandıkların arasında koşar, denize doğru bakıp durur." },
 ];
+const MERAK = "O zincir nereden çıktı?";
 const YENI_SAHNE = { goruntu_degisir: true, yer_degisir: false, soz_degisir: true, yer: "", prompt: EYLEM[0].replace(/^[^.]+/, "He staggers backward on the quay as a thick rope snaps and whips through the air above him"), seslendirme: UC[0].soz, ikinci: null };
 
 function kur({ videolar = [], kv = {}, acilislar = () => UC, sahne = () => YENI_SAHNE } = {}) {
@@ -42,9 +43,9 @@ function kur({ videolar = [], kv = {}, acilislar = () => UC, sahne = () => YENI_
     if (url.includes("runpod.io")) { if ((init.method || "GET") !== "GET") b.pod.push(url); return runpodTaklit(url, init, []); }
     if (url.includes("oauth2")) return j({ access_token: "t" });
     if (url.includes("groq.com")) {
-      const g = JSON.parse(init.body).messages.map((m) => m.content).join("\n"), acilis = g.includes('"acilislar"');
+      const g = JSON.parse(init.body).messages.map((m) => m.content).join("\n"), acilis = g.includes('"acilislar"'), merak = g.includes("iki saniyenin üstünde okunacak");
       b.istekler.push(g);
-      const x = acilis ? { acilislar: b.acilislar(g) } : b.sahne(g);
+      const x = merak ? { sozler: [MERAK] } : acilis ? { acilislar: b.acilislar(g) } : b.sahne(g);
       return x ? j({ choices: [{ message: { content: JSON.stringify(x) } }] }) : new Response("{}", { status: 500 });
     }
     if (url.includes("/channels")) return j({ items: [{ snippet: { title: "Kanal" }, statistics: { subscriberCount: 5, viewCount: 900, videoCount: b.videolar.length }, contentDetails: { relatedPlaylists: { uploads: "U" } } }] });
@@ -147,6 +148,36 @@ test("ilk sahnede bırakılan video başka açılışla yeniden kuyruğa girer; 
     assert.equal(b.json("uret_kuyruk").length, 1);
     await b.dokun("/acilis");
     assert.match(b.son().text, /Açılışı tutmayan video yok[\s\S]*Denediklerin[\s\S]*⏳ sürüyor/);
+    assert.deepEqual(b.pod, []);
+  }));
+
+test("sonu başta: kuyruktaki videoda açılır ve geri alınır; yayındakinin hikâyesi aynı senaryoyla, bir kez denenir", () =>
+  saatle(async (ilerlet) => {
+    const b = kur({ ...YAYINDA() });
+    b.store.set("uret_kuyruk", JSON.stringify([isKur()]));
+    await b.dokun("/acilis yaz abc123");
+    await b.dokun(b.tus("Sonu Başta Göster"));
+    assert.match(b.son().text, /SONU BAŞTA GÖRÜNECEK[\s\S]*⏪ “O zincir nereden çıktı\?”/);
+    assert.deepEqual(b.json("uret_kuyruk"), [{ ...isKur(), sonu_basta: MERAK }], "senaryo değişmez");
+    await b.dokun(b.tus("Baştan Başlasın"));
+    assert.deepEqual(b.json("uret_kuyruk"), [isKur()]);
+    await b.dokun(`/acilis yaz ${V}`);
+    const dene = b.tus("Sonu Başta Göster");
+    ilerlet(60000);
+    await b.dokun(dene);
+    const [, yeni] = b.json("uret_kuyruk");
+    assert.deepEqual([yeni.seslendirmeler, yeni.sonu_basta, yeni.hazir_video, yeni.yayin_ani], [SOZLER, MERAK, undefined, undefined]);
+    assert.deepEqual([b.json("acilis_deneme")[yeni.id].eski, b.json("acilis_deneme")[yeni.id].yeni], [SOZLER[0], `⏪ ${MERAK}`]);
+    ilerlet(120000);
+    await b.dokun(dene);
+    assert.match(b.son().text, /zaten deneniyor/);
+    assert.equal(b.json("uret_kuyruk").length, 2);
+    for (const ek of [{ konusanlar: [{ kim: "a" }] }, { secim: { bolum: 1 } }, { seslendirmeler: SOZLER.slice(1) }]) {
+      b.store.set("uret_kuyruk", JSON.stringify([isKur(ek)]));
+      await b.dokun("/acilis basta abc123");
+      assert.match(b.son().text, /konuşmalı, seçmeli ve üç sahneden kısa/);
+      assert.equal(b.json("uret_kuyruk")[0].sonu_basta, undefined);
+    }
     assert.deepEqual(b.pod, []);
   }));
 

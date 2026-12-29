@@ -71,6 +71,10 @@ def test_an_yazilir_ve_yuklemesi_yinelenen_videonun_kusuru_unutulmaz(tmp_path, m
     assert k.bul(IS, METIN, v, KUSURLU) == beklenen and k.bul(IS, METIN, v, []) == beklenen
     assert k.bul(IS, METIN, str(tmp_path / "saglam.mp4"), ["müziksiz"]) == [] and not list(tmp_path.glob("saglam*"))
 
+    basta = str(tmp_path / "basta.mp4")          # sonu başta gösteren videoda sahneler başa konan parçadan sonra başlar
+    (tmp_path / "basta.mp4.basta").write_text("2.400")
+    assert k.bul(IS, METIN, basta, KUSURLU) == [{**beklenen[0], "an": 14}]
+
     def bozuk(video):
         raise OSError("ffprobe yok")
 

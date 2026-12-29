@@ -497,7 +497,8 @@ def process_job(job: dict, yt_mode: str, dil: str = "") -> None:
                            altyazi=str(job.get("altyazi") or "oto"), kapak=metin["kapak"], dizi=job.get("dizi") or dizi,
                            ara_cekimler=job.get("ara_cekimler"), kurgu=str(job.get("kurgu") or ""), konusanlar=job.get("konusanlar"), imza=job.get("imza"),
                            anlatici_cins=str(job.get("anlatici_cins") or ""), anlatici_kayit=kendi_ses, foto=foto, muzik=str(job.get("muzik") or ""),
-                           kurgu_kalsin=True, abone=job.get("abone") is True, yorum=str(job.get("yorum") or ""))
+                           kurgu_kalsin=True, abone=job.get("abone") is True, yorum=str(job.get("yorum") or ""),
+                           basta=(job.get("sonu_basta") or "") if not secim else "")
         kurgu = sonuc.get("kurgu")
         sonuc["notlar"] += [x for x in (ses_uyarisi, foto_uyarisi) if x]
         if video_id := _yayinla_ve_bitir(job, metin, yt_mode, sonuc["yol"], is_vertical, sonuc["ses_ok"], t0, sonuc["notlar"], asama):
