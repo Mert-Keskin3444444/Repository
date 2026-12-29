@@ -640,7 +640,7 @@ test("yapay zekâ düzeltmenin hangi videoya ait olduğunu bilir: en son istenen
 test("yeni ekranlar adıyla yazılınca yapay zekâya sormadan, başka sözle istenince asistanla açılır", async () => {
   for (const [yazi, iz] of [
     ["para kazanma", /PARA KAZANMA/i], ["kazanç ekranı", /PARA KAZANMA/i], ["özel günler", /ÖZEL GÜN/i], ["oynatma listelerim", /OYNATMA LİSTELERİ/], ["çeviri", /DÜNYAYA AÇ/],
-    ["kendi sesim", /SES/], ["kanal imzası", /KANAL İMZASI/], ["fotoğraftan film", /FOTOĞRAF|KAHRAMAN/i], ["karnem", /KARNE/i],
+    ["kendi sesim", /SES/], ["kanal imzası", /KANAL İMZASI/], ["fotoğraftan film", /FOTOĞRAF|KAHRAMAN/i], ["karnem", /KARNE/i], ["yenilikler", /YENİLİKLER/], ["yeni özellikler neler?", /YENİLİKLER/], ["neler eklendi", /YENİLİKLER/],
   ]) {
     const b = kur();
     await b.yaz(yazi);

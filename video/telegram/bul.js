@@ -66,6 +66,7 @@ const EKRANLAR = [
   ["/onarim", "🧰 Hata Defteri", "onar bozuk sorun"],
   ["/site", "🌐 Site", "web panel tarayıcı bağlantı"],
   ["/rehber", "🧭 Rehber", "nereden başlarım sırada ne var kurulum"],
+  ["/yenilikler", "🆕 Yenilikler", "son eklenen yeni özellikler ne eklendi neler değişti"],
   ["/devir", "📘 Tek Başına Kullanma", "disk kirası bakiye yedek bot susarsa ne yapmalı"],
   ["/nerede", "📍 Nerede Kaldık", "ne oluyor şu an son durum"],
   ["/ozellikler", "🧩 Özelliklerim", "botun kendi yazdığı yeni özellik hatırlatıcı"],
