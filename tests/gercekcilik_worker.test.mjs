@@ -177,6 +177,16 @@ test("dünyanın hedefine giden sahne içeride sayılmaz, final taşınmaz; elde
   assert.match(yaz("He lifts the long oar over the seats", "the long oar", "man-high").metin, /man-high/);
 });
 
+test("dünyada anılan kıyının yanı ayrı yer değildir, uzaktakinin yanı ayrıdır; köprü kol boyunda yazılmaz", () => {
+  const yaz = (yer, dunya) => olc({ ...paket({ dunya, nesne: { ad: "the log bridge", tarif: "a thick charred wooden log with peeling bark, roughly arm-long" } }), sahneler: [["", "He runs through the smoke"], [yer, "He crawls over the log bridge, shoulders shaking"], ["", "He drags the wet branch over the stones, back bending"]]
+    .map(([y, x]) => ({ yer: y, ara: "", seslendirme: "Adam yanan ormandan nehre doğru durmadan koştu!", prompt: `${x}. Ash drifts past his face. Waist-up medium tracking shot, 35mm lens.` })) }, "doga", "Adam orman yangınından kaçar");
+  const ORMAN = "A scorched forest edge bordering a wide, rushing river. The river lies on the left, the burning forest stands on the right. A heavy grey sky filled with smoke";
+  const kiyi = yaz("Elsewhere, by the rushing river", ORMAN);
+  assert.ok(kiyi.sahneler[1].prompt.includes("the burning forest stands on the right") && !/Elsewhere/.test(kiyi.metin) && !/arm-long/.test(kiyi.metin), kiyi.metin);
+  assert.match(yaz("Elsewhere, by the old mill", ORMAN).metin, /Elsewhere, by the old mill/);
+  assert.match(yaz("Elsewhere, by the rushing river", ORMAN.replace("wide, rushing river. The river lies", "clearing. The clearing lies").replace("filled with smoke", "over a distant rushing river")).metin, /Elsewhere, by the rushing river/);
+});
+
 test("göğe ve renge benzeyen sözlere dokunulmaz", () => {
   for (const x of [
     "rough grey sea under a dark grey sky", "a clear blue sky, red roofs", "the sky above the red roofs is grey", "midday with bright sun, clear sky, soft golden light, muted palette",
