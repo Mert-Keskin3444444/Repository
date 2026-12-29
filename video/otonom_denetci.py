@@ -146,7 +146,7 @@ _KIL = r"hair|curls|dreadlocks|afro|beard|mustache|moustache|stubble|goatee"
 # "Ski jumper" kazak değil, kayakla atlayan sporcudur
 _KAZAK = "".join(f"(?<!{x} )" for x in "ski base bungee long high triple smoke show stunt".split()) + "jumper"
 _UST = (rf"raincoat|overcoat|trench ?coat|coat|jacket|parka|anorak|poncho|sweater|{_KAZAK}|hoodie|cardigan|dress|gown|kaftan|caftan|robes?|tunic|cloak|cape|suit|"
-        r"jumpsuit|spacesuit|kimono|vest|waistcoat|shirt|blouse|t-shirt|overalls|uniform|armou?r|breastplate|p[ay]jamas|apron|pinafore|frock|smock|blazer|"
+        r"jumpsuit|pantsuit|spacesuit|kimono|vest|waistcoat|shirt|blouse|t-shirt|overalls|uniform|armou?r|breastplate|p[ay]jamas|apron|pinafore|frock|smock|blazer|"
         r"pullover|turtleneck|windbreaker|tracksuit|wetsuit|doublet|jerkin|dungarees|sari|toga|sweatshirt|scrubs|nightgown|"
         r"bathrobe|swimsuit|leotard|corset|chainmail|kurta|abaya|hanbok|tuxedo|tailcoat|jersey|bodysuit|onesie|undershirt|singlet|(?<!\bon )(?<!\bthe )top(?!\s+(?:hat|of|half|knot))")
 _DIS = re.compile(r"\b(?:raincoat|overcoat|trench ?coat|coat|jacket|parka|anorak|poncho|cloak|cape|jumpsuit|spacesuit|armou?r|breastplate|uniform|apron)$", re.I)
@@ -264,7 +264,8 @@ _YERDEKI_ESYA = re.compile(
     rf"silhouettes?|shadows?|ghosts?|reflections?|figures?|statues?|busts?|dumm(?:y|ies)|{_KISI_ADI}|crew|army|sons?|daughters?|assistants?|apprentices?)\b)[\w-]+|"
     r"(?<!s)\s+(?:stations?|rooms?|doors?|train|seat|cars?|quarters|pole|block|tank|light|boats?|ship|tower|house|shops?|stall|sign|lockers?|table|bug|blue|pink)\b)", re.I)
 _BASKA_KISI = re.compile(rf"\b{_KISI_ADI}\b{_ESYASI}|\ba (?:\w+ )?(?:hand|arm|voice)\b|\b(?:his|her|own|face)\b[^.,]*\breflect\w*", re.I)
-_YANINDA = re.compile(rf"\b(?:and|with|holding|carrying|hugging|beside)\s+(?:his|her|an?|the)\s+(?:[\w-]+\s+){{0,2}}{_KISI_ADI}\b(?!['’]s?\s+\w){_ESYASI}", re.I)
+# "A stocky man with a grey crew cut" yanında mürettebat var sanılıyor, elleri ve kişi sayısı hiç sorulmuyordu
+_YANINDA = re.compile(rf"\b(?:and|with|holding|carrying|hugging|beside)\s+(?:his|her|an?|the)\s+(?:[\w-]+\s+){{0,2}}{_KISI_ADI}\b(?!['’]s?\s+\w|[\s-](?:cut|face|neck|socks?)\b){_ESYASI}", re.I)
 
 
 # "A horse rider in his forties" insan sayılmıyor, elleri, kişi sayısı ve giysisi hiç sorulmuyordu. Bu adlar yalnız kahramanın kendisi için: sahne

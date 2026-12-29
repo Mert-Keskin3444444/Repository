@@ -3234,8 +3234,8 @@ def _giydikleri(tarif: str, yakin: bool) -> list[str]:
 _KEL = re.compile(r"\b(?:(shaved|shaven|bald)\s+(?:head|scalp)|head\s+(?:is\s+)?(?:\w+ly\s+)?(shaved|bald)|(bald)(?!\s+(?:eagle|spot|patch|vulture|ibis))|(buzz) ?cut)\b", re.I)
 
 
-_TOPLU_SAC = re.compile(r"(?:\bwith|\band|,)\s+((?:(?:an?|two|twin)\s+)?(?:(?!(?:and|or|with|of|in|his|her|the|a|an)\b)[\w-]+,?\s+){0,4}?(?:braids?|plaits?|pigtails|ponytail|bun|topknot|bob|mohawk))\b"
-                        r"(?!\s+(?:in|on)\s+(?!(?:his|her)\s+(?:head|hair)\b))", re.I)
+_TOPLU_SAC = re.compile(r"(?:\bwith|\band|,)\s+((?:(?:an?|two|twin)\s+)?(?:(?!(?:and|or|with|of|in|his|her|the|a|an)\b)[\w-]+,?\s+){0,4}?(?:braids?|plaits?|pigtails|ponytail|bun|topknot|bob|mohawk|afro|dreadlocks|cornrows|curls|mullet|(?:crew|pixie|bowl|pageboy|boy)[- ]cut))\b"
+                        r"(?!\s+of\b|\s+(?:in|on)\s+(?!(?:his|her)\s+(?:head|hair)\b))", re.I)
 
 
 def _basi(tarif: str) -> str:
@@ -3257,9 +3257,6 @@ def iki_kisilik(bas: str, ozel: str, ikinci: str, yakin: bool) -> str:
 
     if not ikinci or _insan(bas) != 1 or _insan(ikinci) != 1 or _yalniz_yonu(bas, ozel, ikinci):
         return ""
-    erkek = [adindan_cinsi(x) in ("man", "boy") for x in (bas, ikinci) if adindan_cinsi(x)]
-    if len(erkek) < 2:
-        return ""
     biz, onun = _giydikleri(bas, yakin), _giydikleri(ikinci, yakin)
     if not biz or not onun or any(re.search(_GIYSI_DEGISIR.format(re.escape(x.split()[-1])), ozel, re.I) for x in biz + onun):
         return ""
@@ -3269,8 +3266,10 @@ def iki_kisilik(bas: str, ozel: str, ikinci: str, yakin: bool) -> str:
         ad = _kisa_ad(tarif)
         return ad if re.match(r"(?:his|her|their|its|my)\s", ad, re.I) else f"the {ad}"        # "the his mother" değil
 
-    kim = f"Two {'women' if a == 'woman' else 'men' if a == 'man' else a + 's'}" if a == b else f"A {a} and a {b}"
-    return IKI_KISILIK.format(kim, "their" if erkek[0] != erkek[1] else "his" if erkek[0] else "her", adi(bas), _basi(bas), _sirala(biz), adi(ikinci), _basi(ikinci), _sirala(onun))
+    # "A nurse of thirty": cinsi yazılmayan kişi de ötekinin giysisini giymesin
+    kim = "Two people" if not a or not b else f"Two {'women' if a == 'woman' else 'men' if a == 'man' else a + 's'}" if a == b else f"A {a} and a {b}"
+    onlarin = {(True, True): "his", (False, False): "her"}.get((a in ("man", "boy"), b in ("man", "boy")), "their") if a and b else "their"
+    return IKI_KISILIK.format(kim, onlarin, adi(bas), _basi(bas), _sirala(biz), adi(ikinci), _basi(ikinci), _sirala(onun))
 
 
 def _ikinci_hayvan(ikinci: str, son: str) -> dict[str, str]:

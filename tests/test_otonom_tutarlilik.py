@@ -3412,6 +3412,25 @@ def test_seyrek_giysi_iki_kisilik_cumlede_gecer():
         assert k._giydikleri(tarif, True) == []
 
 
+def test_cinsi_yazilmayan_kisi_de_iki_kisilik_cumlede_gecer():
+    """"A nurse of thirty": cinsi yazılmayınca cümle hiç kurulmuyor, giysiler karışabiliyordu (29 Aralık)."""
+    hemsire = "A nurse of thirty with a blonde ponytail, wearing a white nurse uniform and a small cap."
+    hoca = "the coach, a stocky man of fifty with a grey crew cut, wearing a red tracksuit"
+    assert k.iki_kisilik(hemsire, "She talks to the coach.", hoca, False) == (
+        "Two people act in this shot, each only in their own clothes: the nurse with a blonde ponytail in a white nurse uniform and a small cap, the coach with a grey crew cut in a red tracksuit.")
+
+
+def test_sac_adindaki_baska_kisi_sayilmaz():
+    """"A stocky man with a grey crew cut": "crew" mürettebat sanılınca elleri, kişi sayısı ve giysisi bütün filmde sorulmuyordu (29 Aralık)."""
+    from otonom_denetci import _insan
+    for tarif, basi in (("the coach, a stocky man of fifty with a grey crew cut, wearing a red tracksuit", " with a grey crew cut"), ("A woman of thirty with a boy cut, wearing a red shirt.", " with a boy cut"),
+                        ("A man of thirty with a thick black afro, wearing a yellow shirt.", " with a thick black afro"), ("A woman of forty with a baby face, wearing a red coat.", ""),
+                        ("A man of forty with curls of smoke around him, wearing a grey coat.", "")):
+        assert _insan(tarif) == 1 and k._basi(tarif) == basi, tarif
+    for tarif in ("A captain with his crew, wearing a blue coat.", "A young mother with her baby, wearing a blue dress."):
+        assert _insan(tarif) == 0, tarif
+
+
 def test_cinsini_adi_soyleyen_kisi():
     """"A bride of twenty-five": cinsi bilinmeyince iki kişilik cümle hiç yazılmıyordu (29 Aralık)."""
     from otonom_denetci import adindan_cinsi
