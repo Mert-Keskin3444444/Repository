@@ -1016,9 +1016,10 @@ const ANLATICILAR = {
 
 // Video modeli sahneleri birbirinden habersiz üretir: iki sahne farklı vakit söylerse ışık ve gökyüzü de değişir.
 const VAKITLER = {
-  gece: /\b(night|midnight|moonlight|moonlit|starlit|starry)\b/i,
-  alaca: /\b(sunset|sunrise|dusk|dawn|twilight|golden hour|blue hour)\b/i,
-  gunduz: /\b(midday|noon|daylight|daytime|bright sun|afternoon|morning)\b/i,
+  // "midnight blue coat" renktir, "night watchman" meslek: günün vaktini söylemez.
+  gece: /\b(night(?:-?time)?(?!-|\s+(?:watch\w*|guards?|porter|nurse|shift|owl|vision|stand|table|shirt|gown|cap)\b)|midnight(?!-|\s+(?:blue|black|navy)\b)|moonlight|moonlit|starlit|starry)\b/i,
+  alaca: /\b(sunset|sundown|sunrise|daybreak|dusk|nightfall|dawn|twilight|golden hour|blue hour)\b/i,
+  gunduz: /\b(midday|noon|daylight|daytime|bright sun|(?:afternoon|morning)(?!\s+(?:coffee|tea|paper|newspaper|routine)\b))\b/i,
 };
 // Sahne metni "clouds tinted violet" deyince gökyüzü yalnız o sahnede mora dönüyor (gerçek görüntü modelinde görüldü).
 const GOK_RENGI = /\b(?:sky|skies|clouds?|horizon)\b(?:\W+\w+){0,3}?\W+(violet|purple|pink|red|crimson|orange|gold|golden|green|teal|turquoise|yellow|magenta)\b|\b(violet|purple|pink|red|crimson|orange|gold|golden|green|teal|turquoise|yellow|magenta)\W+(?:\w+\W+)?(?:sky|skies|clouds?|horizon)\b/gi;
@@ -1523,19 +1524,45 @@ const UST_GIYSI = /\b(his|her)\s+(?:[\w-]+\s+)?(rain ?coat|overcoat|coat|jacket|
 // "Soaked to the chest" gerçek çizimde önü açık yağmurluk ve çıplak göğüs çizdirdi, "soaked" yetiyor (28 Aralık).
 const ISLAK_GOVDE = /\b(soaked|drenched|wet) (?:right |all the way )?to (?:the|his|her) (?:chest|waist|skin|bones?)\b/gi;
 const giysiDuzelt = (metin, tarif) => metin.replace(UST_GIYSI, (x, kim, g) => (new RegExp(`\\b${g}\\b`, "i").test(tarif) ? x : `${kim} outfit`));
-// Metnin andığı ilk vakit kalır, ötekinin sözcüğü çıkar ("blue moonlight" -> "blue light"). Cümlenin öznesi olan sözcüğe dokunulmaz.
 // Şafakta geçen hikâyede "morning light" çelişki değildir: aynı vaktin adı tek sözcüğe indirilir, cümle atılmaz.
 const sabahiEsitle = (metin, dunya) => (/\b(?:dawn|sunrise)\b/i.test(dunya) ? metin.replace(/\b(?:early )?morning\b/gi, (x) => (/^[A-Z]/.test(x) ? "Dawn" : "dawn")) : metin);
 const ilkVakit = (metin) => Object.keys(VAKITLER).map((v) => [metin.search(VAKITLER[v]), v]).filter(([at]) => at >= 0).sort((a, b) => a[0] - b[0])[0]?.[1];
-const tekVakit = (metin, vakit) =>
+// Vakit tek yerden seçilir: stilin görsel cümlesi her sahnede olduğu için önce o, sonra dünya, dünya söylemiyorsa sahnelerin en çok andığı. Ötekiler
+// koddan silinir: neon stilde "at dusk" yazılan dünya beş düzeltme turunda da "vakit değişiyor" kusurunda kaldı (29 Aralık havuzu).
+const cogunVakti = (metinler) => {
+  const say = metinler.map(ilkVakit).filter(Boolean);
+  return [...new Set(say)].sort((a, b) => say.filter((v) => v === b).length - say.filter((v) => v === a).length)[0];
+};
+const ilkHarf = (yeni, eski) => (/^[A-Z]/.test(eski) ? yeni[0].toUpperCase() + yeni.slice(1) : yeni);
+const VAKITSIZ_YER = /\b(?:under ?water|seabed|sea ?floor|ocean floor|outer space|space ?(?:ship|craft|station)|orbit|galaxy|cave\w*|cavern\w*|tunnel|sewer|underground)\b/i;
+const vakitSozu = (vakit, metin) => ({ gece: "at night", alaca: `at ${metin.match(VAKITLER.alaca)?.[0].toLowerCase()}`, gunduz: "in daylight" })[vakit];
+// Vakit sözünün ardından ad gelmiyorsa ("at dawn he runs", "at night and lifts") söz bütünüyle çıkar; "into the morning light"ta yalnız sıfat düşer.
+const VAKIT_ARDI = "(?=\\s*(?:$|[,.;:!?])| (?:and|but|with|while|as|when|where|then|the|an?|he|she|it|they|his|her|its|their|in|on|under|over|near|by|beside|behind|below|above|along|across|through|around|inside|outside|to|towards?|from|for|is|are|just|after|before)\\b)";
+const VAKITLI_AD = "(?:sk(?:y|ies)|(?:sun)?lights?|air|glow|sun|moon|stars?|winds?|breeze|mist|fog|haze|clouds?|shadows?|rain|storm|snow|frost|dew|cold|chill|silence|darkness|horizon|sea|water|streets?|city|town|traffic|crowds?|market|hours?|scene)\\b";
+/** `vakit` dışındaki zaman sözleri ve sıfatlar çıkar; cümlenin öznesi olana dokunmaz. yerine: düşen ilk sözün yerine yazılır ("at dusk" -> "at night"). */
+const vakitSil = (metin, vakit, yerine = "") =>
   !vakit ? metin : Object.keys(VAKITLER).filter((v) => v !== vakit).reduce((m, v) => {
-    const w = VAKITLER[v].source.slice(2, -2);
+    if (!VAKITLER[v].test(m)) return m;
+    const w = `(?:${VAKITLER[v].source.slice(3, -3)})`, k = (desen) => new RegExp(desen, "gi");
+    const an = `(?:(?:just|shortly|right|late|early) )?(?:at|in|on|during|before|after|around|by) (?:(?:the|an?) )?(?:(?:early|late|dark|cold|quiet|rainy|snowy|stormy|foggy|misty|windy|cloudy|clear) )?${w}${VAKIT_ARDI}`;
     return m
-      .replace(/\b(?:moon|day)light\b/gi, (x) => (VAKITLER[v].test(x) ? "light" : x))
-      .replace(new RegExp(`\\s+(?:at|in the|during the|before|after)\\s+${w}\\b(?=[\\s,.;]*(?:$|[,.;]))`, "gi"), "")
-      .replace(new RegExp(`\\b${w}\\s+(?=(?:sky|skies|light|air|glow|sun|wind|mist|fog|haze|clouds?|shadows?|street|city)\\b)`, "gi"), "")
-      .replace(/ {2,}/g, " ");
+      .replace(k(`\\b(?:the|an?) (?:(?:first|last|early|pale|soft|golden|warm|cold|faint) ){0,2}(light|glow|rays?|darkness|shadows?|silence|cold|chill) of (?:(?:the|an?) )?(?:(?:early|late) )?${w}\\b`), (_, ad) => `the ${/light|glow|ray/i.test(ad) ? "faint " : ""}${ad}`)
+      .replace(k(`,? (?:just )?(?:as|while|when|until|before|after) (?:the )?${w} (?:falls|breaks|comes|settles|arrives|approaches|fades|ends|begins|deepens|nears)\\b${VAKIT_ARDI}`), "")
+      .replace(k(`(^|[.!?] )${an},? ?(\\w?)`), (_, bas, harf) => bas + harf.toUpperCase())
+      .replace(k(` ${an}`), () => { const x = yerine && ` ${yerine}`; yerine = ""; return x; })
+      .replace(/\b(?:moon|day)light\b/gi, (x) => (VAKITLER[v].test(x) ? ilkHarf("light", x) : x))
+      .replace(k(`\\b(?:(an?) )?(?:(?:early|late) )?${w}(?:'s)? (?=(${VAKITLI_AD}))`), (_, a, ad) => (a ? `${a[0]}${/^[aeiou]/i.test(ad) ? "n" : ""} ` : ""));
   }, metin);
+/** Metinde yalnız `vakit` kalır: silinemeyen söz ("the night fading") vakitsiz bir ada döner. */
+const tekVakit = (metin, vakit, yerine = "") =>
+  !vakit ? metin : Object.entries({ gece: "shade", alaca: "soft light", gunduz: "light" }).filter(([v]) => v !== vakit).reduce((m, [v, ad]) =>
+    m.replace(new RegExp(VAKITLER[v].source, "gi"), (x) => ilkHarf(/^(?:moon|star)lit$|^starry$/i.test(x) ? "dim" : ad, x)), vakitSil(metin, vakit, yerine));
+/** Dünya tarifi vakti hep söyler: söylemezse vakti anmayan sahneler başka ışıkta çizilirdi. */
+const dunyaVakti = (dunya, vakit, soz) => {
+  if (!vakit) return dunya;
+  const tek = tekVakit(dunya, vakit, vakitler(dunya).includes(vakit) ? "" : soz);
+  return vakitler(tek).length || !tek || VAKITSIZ_YER.test(tek) ? tek : cumlele(tek).map((c, i) => (i ? c : `${c.replace(/\.$/, "")}, ${soz}${/\.$/.test(c) ? "." : ""}`)).join(" ");
+};
 // Uzun tarif TAM cümle atılarak kısalır: sınıra sığan, kahramanı ve ışığı en iyi tanıtan cümleler kalır. Virgül parçası yalnız tek
 // cümlelik listede atılır: cümlenin içinden atılınca "Her hair is short, sleek black fiber" cümlesinden "sleek black fiber" kaldı.
 const KARAKTER_MAX = 66;
@@ -1949,8 +1976,10 @@ function paketDogrula(ham0, sahneSayisi, secilenStil, konu = "") {
   const gorsel = insanMi(tarif) && !hayvan && !yapay ? stil.gorsel || "" : (stil.gorsel || "").replace(/visible skin (?:pores|and surface texture)/, "true-to-life surface texture");
   const nesne = tekSatir(p?.nesne?.ad ?? p?.nesne).toLowerCase().replace(/^(?:the|an?)\s+/, "").split(" ").at(-1);
   const esitle = (x) => sabahiEsitle(x, String(p?.dunya));
-  const hamDunya = parcaAt(cumleAt(suz(esitle(renkleriAdla(tekSatir(p?.dunya)))), (c) => !c.includes(",") && GORUNMEZ.test(c)), (x) => GORUNMEZ.test(x)).replace(/\.*$/, "").replace(/^inside\b[\s,:]*/i, "Interior of ").replace(/^elsewhere\b[\s,:]*/i, "");
-  const vakit = ilkVakit(hamDunya);
+  const vakitsizDunya = parcaAt(cumleAt(suz(esitle(renkleriAdla(tekSatir(p?.dunya)))), (c) => !c.includes(",") && GORUNMEZ.test(c)), (x) => GORUNMEZ.test(x)).replace(/\.*$/, "").replace(/^inside\b[\s,:]*/i, "Interior of ").replace(/^elsewhere\b[\s,:]*/i, "");
+  const anlatilan = (Array.isArray(p?.sahneler) ? p.sahneler : []).slice(0, sahneSayisi).map((x) => tekSatir(`${tekSatir(x?.prompt)} ${tekSatir(x?.yer)}`));
+  const vakit = ilkVakit(gorsel) || ilkVakit(vakitsizDunya) || cogunVakti(anlatilan);
+  const hamDunya = dunyaVakti(vakitsizDunya, vakit, vakitSozu(vakit, [gorsel, vakitsizDunya, ...anlatilan].join(" ")));
   const vakitsiz = (c) => Boolean(vakit) && vakitler(c).some((v) => v !== vakit);
   const tarifli = [[stil.karakter || p?.karakter, zamiri(tarif)], ...[p?.ikinci, p?.nesne].filter((k) => k?.ad && k?.tarif).map((k) => [k.tarif, `the ${tekSatir(k.ad).replace(/^(?:the|an?)\s+/i, "")}`])];
   const kisa = (x) => tarifli.reduce((m, [t, ad]) => tarifiKisa(m, t, ad), tekSatir(x));
@@ -1972,7 +2001,7 @@ function paketDogrula(ham0, sahneSayisi, secilenStil, konu = "") {
     .map((x) => ({ ...x, prompt: cumlele(x.prompt).filter((c, i) => !i || !(/\bmacro insert shot\b/i.test(c) || (c.length > 20 && x.ara.includes(c.replace(/[.!?\s]+$/, ""))))).join(" ") }))
     .map((x) => ({ ...x, ara: gercekHiz(x.ara, konu), prompt: gercekHiz(x.prompt, konu) }))
     .map((x) => ({ ...x, prompt: tekOlcek(cekimiNetle(hayvan ? uzaktanTutsun(belsiz(uzuvsuz(biyiksiz(soyunan && !p?.ikinci?.ad ? giysisiz(x.prompt, tarif) : x.prompt, tarif)))) : x.prompt)) }))
-    .map((x) => ({ ...x, prompt: tekVakit(cumleAt(x.prompt, vakitsiz), vakit) }))
+    .map((x) => ({ ...x, yer: x.yer && tekVakit(x.yer, vakit), ara: x.ara && tekVakit(x.ara, vakit), prompt: tekVakit(cumleAt(vakitSil(x.prompt, vakit), vakitsiz), vakit) }))
     .map((x) => {
       const bozuk = (c) => yabanci(c) || GORUNMEZ.test(c) || YUZDE_DAMLA.test(c) || BOYAYAN.test(c) || (yapay && TER.test(c));
       const temiz = kollariDolu(cumleAt(parcaAt(x.prompt, bozuk), bozuk)).replace(ISLAK_GOVDE, "$1");

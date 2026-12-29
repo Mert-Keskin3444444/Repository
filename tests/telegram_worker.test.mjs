@@ -1007,17 +1007,37 @@ test("devamlılık editörünün düzeltmesi kullanılır; bozuk ya da daha köt
   }
 });
 
-test("sahneler arasında gece gündüze dönerse yeniden yazdırılır, düzelmezse uyarılır", async () => {
-  const p = paket(3);
-  p.sahneler[0].prompt += " The moonlit night sky glows.";
-  p.sahneler[2].prompt += " Bright midday light fills the clearing.";
-  let n = 0;
-  const iyi = kur({ groq: () => (n++ ? paket(3) : p) });
-  await iyi.dokun("/uret kapı");
-  assert.ok(!iyi.kuyruk()[0].prompt.includes("midday"));
-  const kotu = kur({ groq: () => p });
-  await kotu.dokun("/uret kapı");
-  assert.match(kotu.son().text, /vakit değişiyor/);
+// Beş düzeltme turu üst üste bu kusurdan düştü (29 Aralık havuzu): kusuru artık yazar değil kod giderir.
+test("bütün sahneler tek vakitte çizilir: çelişen söz yeniden yazdırılmadan çıkar", async () => {
+  const VAKIT = /\b(?:night|midnight|moonlit|moonlight|starry|dawn|dusk|sunrise|sunset|morning|noon|midday|afternoon|daylight)\b/gi;
+  const uret = async (stil, dunya, ekler, yer) => {
+    const p = paket(3);
+    if (dunya) p.dunya = dunya;
+    ekler.forEach((x, i) => { p.sahneler[i].prompt = x.includes("$") ? x.replace("$", p.sahneler[i].prompt) : `${p.sahneler[i].prompt} ${x}`; });
+    if (yer) p.sahneler[2].yer = yer;
+    const k = kur({ groq: () => p, kv: { "wiz:k1": JSON.stringify({ tarz: stil || "sinematik", fikir: "Işık saçan kapı" }) } });
+    await k.dokun("/uret_sec k1");
+    assert.doesNotMatch(k.son().text, /vakit değişiyor/);
+    return { is: k.kuyruk()[0], vakitler: k.kuyruk()[0].sahne_promptlari.map((x) => [...new Set((x.match(VAKIT) || []).map((v) => v.toLowerCase()))]) };
+  };
+  const ORMAN = "A misty pine forest with one round moss-covered stone door taller than a man, warm amber light and deep green shadows";
+  // Dünya vakti söylemiyorsa sahnelerin en çok andığı vakit ona da yazılır: vakti anmayan sahne başka ışıkta çizilmez
+  let x = await uret("", ORMAN, ["At night he lifts the lantern.", "Bright midday light fills the clearing.", "The moonlit sky glows."]);
+  assert.match(x.is.dunya, /deep green shadows, at night$/);
+  assert.ok(x.vakitler.every((v) => v[0] === "night" && !v.includes("midday")), JSON.stringify(x.vakitler));
+  // Cümle atılmaz, yalnız zaman sözü çıkar: iş kaybolmaz
+  x = await uret("", `${ORMAN} at dusk`, ["", "He climbs the wet stairs at midnight and lifts the lantern.", "In the early morning, he knocks on the stone door."]);
+  assert.ok(x.vakitler.every((v) => String(v) === "dusk"), JSON.stringify(x.vakitler));
+  assert.match(x.is.sahne_promptlari[1], /climbs the wet stairs and lifts the lantern/);
+  assert.match(x.is.sahne_promptlari[2], /He knocks on the stone door/);
+  // Neon stilin görsel cümlesi "night city" der, alacakaranlık yazılan dünya ona uyar
+  x = await uret("neon", "A narrow city street at dusk with wet asphalt, closed shops with steel shutters and glowing signs, light rain and low clouds", ["", "", ""]);
+  assert.match(x.is.dunya, /street at night with wet asphalt/);
+  assert.ok(x.vakitler.every((v) => String(v) === "night"), JSON.stringify(x.vakitler));
+  // Renk ve meslek vakit değildir
+  x = await uret("", `${ORMAN} at noon`, ["He passes the night watchman in the midnight blue coat.", "", ""]);
+  assert.match(x.is.sahne_promptlari[0], /the night watchman in the midnight blue coat/);
+  assert.match(x.is.dunya, /at noon$/);
 });
 
 test("seri kahramanı Pıt her videoda aynı tarifle üretilir; kahraman tarifi eksikse uyarılır", async () => {
