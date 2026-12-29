@@ -17,6 +17,7 @@ import { gunluSaat, takvimBosaldi } from "./takvim.js";
 import { hedefZamanlayici } from "./hedef.js";
 import { gunZamanlayici } from "./gunler.js";
 import { planZamanlayici } from "./plan.js";
+import { ilhamZamanlayici } from "./ilham.js";
 import { kaliteSatiri } from "./inceleme.js";
 import { karneZamanlayici } from "./karne.js";
 import { otopilotZamanlayici, podSaati } from "./otopilot.js";
@@ -911,7 +912,7 @@ const yardimEkrani = (o) =>
       "/otofabrika seri üretim • /video_durum motor • /link pod videoları",
       "/gecmis üretilenler • /senaryo &lt;konu&gt; yalnız metin",
       "/dizi aynı kahramanla süren bölümler • /altyazi yazı stili",
-      "/trend gündemden özgün fikirler • /film bölümleri uzun videoda birleştir",
+      "/trend gündemden özgün fikirler • /ilham beğendiğin kanallardan • /film bölümleri uzun videoda birleştir",
       "/secim &lt;konu&gt; A mı B mi diye biten bölüm • /oylar yorum oyları",
       "",
       "<b>📺 YouTube</b>",
@@ -1264,6 +1265,7 @@ export async function panelZamanlayici(o, bakiye, acikPod = null) {
   isler.push(() => hedefZamanlayici(o));
   isler.push(() => gunZamanlayici(o));
   isler.push(() => planZamanlayici(o));
+  isler.push(() => ilhamZamanlayici(o));
   isler.push(() => karneZamanlayici(o));
   isler.push(() => podSaati(o, acikPod));
   isler.push(() => otopilotZamanlayici(o, bakiye, acikPod));

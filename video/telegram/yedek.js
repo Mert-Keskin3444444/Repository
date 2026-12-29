@@ -24,7 +24,7 @@ const AYARLAR = {
 };
 /** Bot bunları her gün yeniler, bugünkü hep daha yenidir: yalnız burada hiç yoksa yedekten gelir. */
 const BIRIKENLER = {
-  "Botun öğrendikleri": ["inceleme", "koc", "kanal_dersi", "karne_ret", "karne_geri", "son_tarzlar", "listeler", "baslik_deneme", "acilis_deneme", "soz_gecmisi", "konu_gecmisi", "konu_dizini", "hazir_verilen"],
+  "Botun öğrendikleri": ["inceleme", "koc", "ilham", "kanal_dersi", "karne_ret", "karne_geri", "son_tarzlar", "listeler", "baslik_deneme", "acilis_deneme", "soz_gecmisi", "konu_gecmisi", "konu_dizini", "hazir_verilen"],
   "Kanal ve harcama ölçümleri": ["kanal_gunluk", "video_olcum", "pod_harcama", "hedef"],
   "Botun kendi özelliklerinin kayıtları": ["ozellik_durum", ...Object.keys(OZELLIKLER).map((ad) => `ozellik_${ad}`)],
 };
