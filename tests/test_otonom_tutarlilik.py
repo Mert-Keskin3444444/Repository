@@ -1372,7 +1372,7 @@ def test_ayazda_kizaran_yuz_kiragi_tutmaz(metin, beklenen):
     ("A man with pink cheeks opens a painted door.", "A man with a healthy complexion opens a painted door."),
     ("A clown with red cheeks. A quiet street.", "A clown with red cheeks. A quiet street."), ("A geisha with a painted face and red cheeks.", "A geisha with a painted face and red cheeks."),
     ("Tiny red veins show on his cheeks.", "His cheeks are flushed."), ("red veins show on his cheeks", "his cheeks are flushed"), ("Fine broken veins spread across her round cheeks and nose.", "Her round cheeks and nose are flushed."),
-    ("An old sailor, cheeks webbed with tiny red veins, a grey beard.", "An old sailor, flushed cheeks, a grey beard."), ("Blue veins stand out on his hands, his cheeks puff.", "Blue veins stand out on his hands, his cheeks puff."),
+    ("An old sailor, cheeks webbed with tiny red veins, a grey beard.", "An old sailor, flushed cheeks, a grey beard."), ("Veins stand out on his hands, his cheeks puff.", "Veins stand out on his hands, his cheeks puff."),
     ("a red scarf across her cheeks", "a red scarf across her cheeks")])
 def test_yanaga_kirmizi_daire_boyanmaz(metin, beklenen):
     assert k.benzetmesiz(metin) == beklenen
@@ -2959,3 +2959,111 @@ def test_kan_deyimi_yuzden_kan_akitmaz():
     for kalan in ("A drop of blood falls on the snow.", "Blood runs down his arm.", "Blood runs from his lips.", "The color of her dress fades from red to pink.",
                   "Color fades from the sky.", "The last color leaves the sky behind her face.", "Heat rises from the road."):
         assert k.benzetmesiz(kalan) == kalan
+
+
+def test_cocuklu_sahnede_opmek_kucaklamaya_doner():
+    """"The granddaughter kisses the old man on the cheek" iki dudağı değdirdi, "kisses ... on the forehead" burunları (29 Aralık)."""
+    dede = "A retired tram driver of seventy-eight, stooped and thin, wearing a dark red cardigan."
+    torun = "the granddaughter, a girl of six with curly light brown hair, wearing a pale green nightgown."
+
+    def sahne(cumle, kahraman=dede, ikinci=torun):
+        return k.ikinci_ayir([f"{kahraman} Second character: {ikinci} {cumle}"])[0][0].removeprefix(kahraman).strip()
+
+    for eski, yazilan in {
+        "The old man kisses the granddaughter on the forehead.": "The old man hugs the granddaughter tightly.",
+        "The granddaughter kisses the old man on the cheek.": "The granddaughter hugs the old man tightly.",
+        "He kisses the top of her head.": "He hugs her tightly.",
+        "He leans down to kiss the girl's cheek.": "He leans down to hug the granddaughter tightly.",
+        "He plants a gentle kiss on her forehead.": "He hugs her tightly.",
+        "The granddaughter gives him a kiss on the cheek.": "The granddaughter hugs him tightly.",
+        "He presses his lips to the top of her curly hair.": "He hugs her tightly.",
+        "He kisses her goodnight.": "He hugs her tightly.",
+        "He holds the girl, kissing her on the head.": "He holds the granddaughter, hugging her tightly.",
+        "They kiss each other on both cheeks.": "They hug each other tightly.",
+    }.items():
+        assert sahne(eski) == yazilan
+    for kalan in ("The granddaughter kisses the old man's hand.", "She blows a kiss toward the window.", "He kisses the old medal.", "He presses his lips together."):
+        assert sahne(kalan) == kalan
+    yetiskin = "He kisses her on the cheek."
+    assert sahne(yetiskin, "A soldier in his thirties with brown hair.", "the nurse, a woman in her twenties with red hair.") == yetiskin
+
+
+def test_gozdeki_ates_alev_diye_cizilmez():
+    """"Fire burns in his eyes" taksicinin tek gözüne alev çizdi (29 Aralık)."""
+    for eski, yazilan in {
+        "Fire burns in his eyes.": "His eyes are fierce and determined.",
+        "He steps forward with fire in his eyes.": "He steps forward with fierce, determined eyes.",
+        "She stands up, a fire blazing in her eyes.": "She stands up, her eyes fierce and determined.",
+        "The fire of anger burns in his eyes.": "His eyes are fierce and determined.",
+        "A light returns to her eyes.": "Her eyes sparkle.",
+    }.items():
+        assert k.benzetmesiz(eski) == yazilan
+    for kalan in ("The fire burns in the stove and he opens his eyes.", "Embers glow in the dark, his eyes follow them.", "The dragon has fire burning in its eyes.",
+                  "The light shines into his eyes and he squints.", "He watches the fire with tired eyes."):
+        assert k.benzetmesiz(kalan) == kalan
+
+
+def test_koruyan_kopegin_cevresine_nobetci_eklenmez():
+    """"The dog sits on the mail bags and guards them": "guards" nöbetçi sanılıp sahneye "other people" isteniyordu (29 Aralık)."""
+    kopek = "A scruffy brown terrier mix dog with wiry fur, wearing a leather collar."
+    for fiil in ("The dog sits on the mail bags and guards them.", "He guards the gate all night.", "He fans the flames with his hat.", "The peacock fans out its tail.",
+                 "He soldiers on through the snow."):
+        assert k._kalabalik(fiil, kopek) == ("", "")
+    for kisiler in ("The guards run after him.", "Two guards block the gate.", "The guards, his old friends, wave.", "The fans cheer in the stands.", "Soldiers on horseback cross the bridge."):
+        assert k._kalabalik(kisiler, kopek)[1] == "other people"
+
+
+def test_eldeki_mavi_damar_dovme_gibi_cizilmez():
+    """"Thick blue veins stand out on the backs of his hands" çiftçinin eline mavi çatlaklar çizdi, rengi yazılmayan damar doğal kabardı (29 Aralık)."""
+    for eski, yazilan in {
+        "Thick blue veins stand out on the backs of his hands.": "Veins stand out on the backs of his hands.",
+        "An old farmer with thick blue veins on his hands, wearing a hat.": "An old farmer with veins on his hands, wearing a hat.",
+        "His blue-veined hands shake.": "His veined hands shake.",
+    }.items():
+        assert k.benzetmesiz(eski) == yazilan
+    for kalan in ("Glowing blue veins run down his arms.", "The blue-veined cheese lies on the table.", "Veins stand out on her arms as she grips the ropes."):
+        assert k.benzetmesiz(kalan) == kalan
+
+
+def test_sac_oren_iki_eliyle_orer():
+    """"Sits behind the granddaughter and braids her hair"de dedenin eli boş durdu, torun kendi saçını tuttu (29 Aralık)."""
+    torun = "the granddaughter, a girl of six with curly light brown hair, wearing a pale green nightgown."
+
+    def sahne(cumle, kahraman="A retired tram driver of seventy-eight, stooped and thin, wearing a dark red cardigan."):
+        return k.ikinci_ayir([f"{kahraman} Second character: {torun} {cumle}"])[0][0].removeprefix(kahraman).strip()
+
+    assert sahne("The old man sits behind the granddaughter and braids her hair.") == (
+        "The old man sits behind the granddaughter, braiding her hair with both hands, while she looks ahead with her hands resting in her lap.")
+    assert sahne("The granddaughter stands behind him and gently braids his long hair. Rain falls.") == (
+        "The granddaughter stands behind him, braiding his hair with both hands, while he looks ahead with his hands resting in his lap. Rain falls.")
+    for kalan in ("She braids a rope beside the window.", "He sits behind the granddaughter and reads a book."):
+        assert sahne(kalan) == kalan
+    at = "The old man stands behind the horse and braids her hair."
+    assert k.ormeyi_yaz(f"A farmer of seventy. {at}", "the horse, a brown mare with a black mane.") == f"A farmer of seventy. {at}"
+
+
+@pytest.mark.parametrize("metin,beklenen", [
+    ("A twelve-year-old Siberian husky with a dark grey and white coat, blue eyes and one torn ear, wearing a red leather harness.",
+     "A twelve-year-old Siberian husky with dark grey and white fur, blue eyes and one torn ear, wearing a red leather harness."),
+    ("An old wolf with a thick grey coat. Snow sticks to its coat.", "An old wolf with thick grey fur. Snow sticks to its fur."),
+    ("A border collie with a black and white coat.", "A border collie dog with black and white fur."),
+    ("A husky with a red scarf and a silver coat.", "A husky with a red scarf and silver fur."),
+    ("A fox with a bright red coat.", "A fox with bright red fur."),
+    ("The horse shakes its wet coat.", "The horse shakes its wet fur."),
+    *((x, x) for x in ("A small dog in a yellow raincoat.", "A dog wearing a green coat.", "A dog with a red coat.", "A bear with a blue coat.", "A brown bear in a blue coat. Its coat flaps.",
+                       "The dog looks at the man with a grey coat.", "The horse trainer with a long brown coat waves.", "A shepherd with a long brown coat and his dog.",
+                       "A cat with a brown coat with pockets.", "A man with a brown coat."))])
+def test_hayvanin_tuyu_palto_sayilmaz(metin, beklenen):
+    assert k.benzetmesiz(metin) == beklenen
+
+
+def test_tuylu_hayvana_palto_sorulmaz():
+    import otonom_denetci
+    son = "Film look, 40mm lens."
+    bas = "An old wolf with a thick grey coat and yellow eyes. A snowy forest, tall pines and a frozen stream."
+    sahneler = [f"{bas} {x} {son}" for x in ("The wolf walks over the snow. Full-body shot, 35mm lens at eye level.", "The wolf drinks from the stream. Medium shot, 50mm lens at eye level.")]
+    _, bas, ozel, *_ = k.yerlere_ayir(sahneler)
+    assert "thick grey fur" in bas
+    assert not [s for o in ozel for s in otonom_denetci.sahne_sorulari(bas, o) if s[0] == "gorunum"]
+    assert "What it wears" not in k.sahne_promptu(bas, ozel[0], son, k.KIMLIK)
+

@@ -173,6 +173,33 @@ def turunu_yaz(metin: str) -> str:
     return metin
 
 
+# "An old wolf with a thick grey coat": tüyü giysi sayılıyordu; çizimden "What it wears is small ... over the fur" isteniyor, denetçi "Is the wolf wearing a grey
+# coat?" diye sorup doğru kareleri eliyordu (29 Aralık). Hayvanın kendi rengindeki "with a ... coat" ve "its ... coat" fur olur; "a dog in a yellow raincoat",
+# "a bear with a blue coat", "a fox wearing a brown coat" giysi kalır.
+_POST_RENGI = (r"(?:(?:dark|light|pale|deep|bright|rich|warm|soft|dusty|smoky|snowy|jet)[- ])?(?:golden|gold|gr[ae]y|silver|silvery|white|black|brown|reddish|orange|rust|russet|copper|ginger|cream|creamy|"
+               r"tan|tawny|sandy|chestnut|bay|dun|amber|fawn|cinnamon|honey|caramel|chocolate|mahogany|palomino|buff|ivory|charcoal|ash|ashen|brindled?|tricolou?r(?:ed)?)(?:[- ](?:brown|gr[ae]y|white|black|gold|red|"
+               r"orange|tipped|colou?red|flecked|speckled))*")
+_POST_SIFATI = (rf"(?:very|thick|long|short|soft|shaggy|glossy|shiny|sleek|smooth|silky|fluffy|wooll?y|wiry|curly|wavy|coarse|rough|dense|heavy|matted|scruffy|dusty|wet|thin|full|fine|patchy|patched|"
+                rf"dappled|mottled|spotted|striped|speckled|winter|summer|double|velvety|plush|dull|gleaming|glistening|snow-covered|bright|deep|dark|light|pale|red|{_POST_RENGI})")
+_POST_DEGIL = r"(?!\s+(?:of|with\s+(?:[\w-]+\s+)?(?:buttons?|collar|sleeves|pockets)|hangers?|racks?|sleeves?|pockets?|collar|buttons?)\b)"
+_POST_CANLI = rf"\b(?:{'|'.join(HAYVANLAR[1][2].split())})"
+# Hayvandan sonra en çok dört söz ("named Grey Paw"), sonra "with" ve özellikler gelir: "The dog looks at the man with a grey coat" adamın paltosudur
+_POST = re.compile(rf"({_POST_CANLI}\b(?!\s+\w+(?:er|or|man|woman|boy|girl)\b)(?:,?\s+(?!(?:the|an?|his|her|its|their|at|to|by|for|from|in|on|and|or|as|while|with|has|beside|behind|near)\b)[\w'’-]+){{0,4}},?\s+(?:with|has|have)\s+(?:[^.;]*?(?:\band|,)\s+)?)"
+                   rf"an?\s+((?:{_POST_SIFATI}(?:,\s*|\s+(?:and|or)\s+|\s+))+)coat\b{_POST_DEGIL}", re.I)
+_POSTU = re.compile(rf"\b(its)\s+((?:{_POST_SIFATI}(?:,\s*|\s+(?:and|or)\s+|\s+))*)coat\b{_POST_DEGIL}", re.I)
+_PALTOLU = re.compile(r"\b(?:wear\w*|dressed\s+in|in|puts?\s+on|takes?\s+off)\s+(?:an?|its|his|her|the)\s+(?:[\w-]+,?\s+){0,5}?coat\b", re.I)
+
+
+def postu_yaz(metin: str) -> str:
+    """"An old wolf with a thick grey coat" -> "An old wolf with thick grey fur", "snow on its wet coat" -> "snow on its wet fur"."""
+    if "coat" not in metin.lower() or not re.search(rf"{_POST_CANLI}\b", metin, re.I) or _PALTOLU.search(metin):
+        return metin
+    # Kırmızı palto da kırmızı post da olur: yalnız kızıl türlerde post sayılır
+    kizil = re.search(r"\b(?:fox|setter|cow|bull|calf|ox|horse|mare|foal|stallion|deer|squirrel)\b", metin, re.I)
+    metin = _POST.sub(lambda m: m[0] if re.search(r"\bred\b", m[2], re.I) and not kizil else f"{m[1]}{m[2]}fur", metin)
+    return _POSTU.sub(lambda m: f"{m[1]} {m[2]}fur", metin)
+
+
 # "About ninety centimetres tall", "one metre tall at the shoulder", "six feet two", "6'2\" tall", "5ft 10in", "1.85m"
 _SAYI = (r"(?:\d[\d.,]*|half|an?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|(?:thir|four|fif|six|seven|eigh|nine)teen|"
          r"(?:twen|thir|for|fif|six|seven|eigh|nine)ty|hundred|and)")
@@ -325,11 +352,21 @@ GOZ = (
     (re.compile(rf"\b((?:his|her|their|with|the)\s+)({_ISLAK})red(?:dened)?,?\s+(?:and\s+)?((?:swollen|puffy|wet|tired|teary|watery|weary|sleepless)\s+)?(?=eyes\b)", re.I),
      lambda m: f"{m[1]}{m[2]}{m[3] or ''}" if m[2] or m[3] else f"{m[1]}tired, puffy "),
 )
+def _buyuk(m: re.Match, c: str) -> str:
+    return c[0].upper() + c[1:] if m[0][0].isupper() else c
+
+
 # "His eyes glow with hope": taksicinin gözü lamba gibi sarı ışık saçtı, "fiery eyes" kor gibi yandı. "Sparkle, gleam, shine, burn, blaze with ..." doğal kaldı.
 PARLAK_GOZ = (
     (re.compile(r"\b(eyes\s+(?:\w+ly\s+)?)(?:glow(?P<ek>s|ing|ed)?|(?P<a>aglow))(?=(?:\s+\w+ly)?(?:\s+(?:with|from|at|in|as|when)\b|\s*(?:[,.;!]|$)))", re.I),
      lambda m: f"{m[1]}sparkl{'ing' if m['a'] else {'s': 'es', 'ing': 'ing', 'ed': 'ed'}.get((m['ek'] or '').lower(), 'e')}"),
     (re.compile(r"\b((?:his|her|their|with)\s+(?:(?:bright|wide|dark|big|large|\w+ly),?\s+)?)glowing\s+(?=(?:(?:brown|blue|green|grey|gray|hazel|dark)\s+)?eyes\b)", re.I), r"\1sparkling "),
+    # "Fire burns in his eyes" taksicinin tek gözüne alev çizdi (29 Aralık)
+    (re.compile(r"\bwith\s+(?:an?\s+|the\s+)?(?:(?:\w+\s+)?(?:fire|flames?|blaze|embers?))\s+(?:(?:burn|blaz|rag|smolder|glow)ing\s+)?in\s+(?:his|her|their)\s+eyes\b", re.I), "with fierce, determined eyes"),
+    (re.compile(r"\b(?:an?\s+|the\s+)?(?:(?!of\b)\w+\s+)?(?:fire|flames?|blaze|embers?|inferno)\s+(?:of\s+\w+\s+)?(?:burn|blaz|rag|smolder|smoulder|glow|ignit|flar|kindl|light)(?P<ek>s|es|ing|ed)?\s+(?:up\s+|brightly\s+|fiercely\s+)?(?:with)?in\s+(?P<iye>his|her|their)\s+eyes\b", re.I),
+     lambda m: _buyuk(m, f"{m['iye'].lower()} eyes {'' if m['ek'] == 'ing' else 'are '}fierce and determined")),
+    (re.compile(r"\b(?:an?\s+|the\s+)(?:(?!of\b)\w+\s+)?(?:light|glow)\s+(?:burn|glow|shin|kindl|flicker|com|return)(?P<ek>s|es|ing|ed)?\s+(?:on\s+|back\s+)?(?:in|(?<=s\s)to|(?<=ing\s)to)\s+(?P<iye>his|her|their)\s+eyes\b", re.I),
+     lambda m: _buyuk(m, f"{m['iye'].lower()} eyes sparkl{'ing' if m['ek'] == 'ing' else 'e'}")),
     (re.compile(r"\b(?:fiery|flaming)(?=,?\s+(?:(?:and\s+)?(?:angry|dark|brown|blue|green|grey|gray|hazel|determined)\s+)?eyes\b)", re.I), "fierce"),
 )
 # "Tears run down his cheeks and he wipes them with the back of his hand", "wipes the tears from his face with both hands": yüzüne su sıçramış gibi çizildi
@@ -360,7 +397,7 @@ def gozu_dogal(metin: str) -> str:
         for kalip, yerine in GOZ:
             c = kalip.sub(yerine, c)
         return c
-    return re.sub(r"[^.!?]*\beyes\b[^.!?]*", cumle, metin, flags=re.I) if "eyes" in metin.lower() and re.search(r"\b(?:red(?:dened)?|a?glow\w*|fiery|flaming)\b", metin, re.I) else metin
+    return re.sub(r"[^.!?]*\beyes\b[^.!?]*", cumle, metin, flags=re.I) if "eyes" in metin.lower() and re.search(r"\b(?:red(?:dened)?|a?glow\w*|fiery|flaming|fire|flames?|blaze|embers?|inferno|light)\b", metin, re.I) else metin
 
 
 def gozyasini_sil(metin: str) -> str:
@@ -381,11 +418,15 @@ DAMAR_YUZDE = (
     re.compile(rf"\b(?P<ile>with\s+)?{_DAMARLAR}\s+(?:(?:are\s+|is\s+)?(?P<fiil>{_DAMAR_EKI})\s+)?(?:in|on|at|along|across|of|over|down)\s+(?P<iye>his|her)\s+{_DAMAR_YERI}\b(?:\s+(?:are\s+|is\s+)?(?P<fiil2>{_DAMAR_EKI}|swollen|visible)\b)?", re.I),
     re.compile(rf"\b(?P<ile>with\s+)?(?P<iye>his|her)\s+{_DAMAR_YERI}\s+veins?\s+(?P<fiil>{_DAMAR_EKI})\b(?P<fiil2>)", re.I),
 )
+# "Thick blue veins stand out on the backs of his hands" çiftçinin eline dövme gibi mavi çatlaklar çizdi, rengi yazılmayan damar doğal kabardı (29 Aralık)
+EL_DAMARI = re.compile(r"\b(?:(?:thick|thin|swollen|bulging|prominent|fine|delicate|pale|dark|knotted|ropy|raised),?\s+(?:and\s+)?)*(?:blue|bluish|purple|violet|green|greenish)(?:[- ]?(?:blue|green|purple|gr[ae]y))?(?:,?\s+|-(?=veined))"
+                       r"(?:(?:and\s+)?(?:thick|thin|swollen|bulging|prominent|raised)\s+)?(?=vein(?:s|ed)?\b)", re.I)
+_EL_KOL = re.compile(r"\b(?:hands?|arms?|forearms?|wrists?|fingers?|knuckles|fists?|biceps)\b", re.I)
 DAMARI_BASKA = re.compile(r"\b(?:glow\w*|light|luminous|shin(?:es?|ing)|gold\w*|silver|black|crystal\w*|lava|molten|ink|magic\w*|poison\w*|venom\w*|infect\w*|curse\w*|marble|statues?|golems?|gargoyles?|of\s+stone|stone\s+(?:face|skin|giant|man|woman|lion|figure)|leaf|leaves)\b", re.I)
 
 
 def damari_dogal(metin: str) -> str:
-    """"Veins bulge on his neck" -> "His neck and jaw are tense", "with a vein throbbing at her temple" -> "with her neck and jaw tense"."""
+    """"Veins bulge on his neck" -> "His neck and jaw are tense", "thick blue veins on his hands" -> "veins on his hands"."""
     from otonom_denetci import _PATILI
 
     def yaz(m: re.Match) -> str:
@@ -402,8 +443,11 @@ def damari_dogal(metin: str) -> str:
             return c
         for kalip in DAMAR_YUZDE:
             c = kalip.sub(yaz, c)
+        if _EL_KOL.search(c):
+            c = EL_DAMARI.sub(lambda x: "\0" if x[0][0].isupper() else "", c)
+            c = re.sub(r"\0(\w)", lambda x: x[1].upper(), c)
         return c
-    return re.sub(r"[^.!?]*\bveins?\b[^.!?]*", cumle, metin, flags=re.I) if "vein" in metin.lower() else metin
+    return re.sub(r"[^.!?]*\bvein(?:s|ed)?\b[^.!?]*", cumle, metin, flags=re.I) if "vein" in metin.lower() else metin
 
 
 # "The blood drains from his face": taksicinin gözünden çenesine kan aktı (29 Aralık). Kan sözü geçen deyimler görünen hâliyle yazılır: solan yüz, kızaran
@@ -457,7 +501,7 @@ def benzetmesiz(metin: str, cizim: bool = False) -> str:
             return f" {boy}{m[4] or ''}"
         surer = m[4] or re.match(r" (?!and\b|or\b)[a-z]", metin[m.end():])
         return boy if m[5] else f", {boy}," if surer else f", {boy}"
-    metin = kani_dogal(turunu_yaz(metin))
+    metin = kani_dogal(postu_yaz(turunu_yaz(metin)))
     for kalip, yerine in AG:
         metin = kalip.sub(yerine, metin)
     if not cizim:
@@ -736,6 +780,10 @@ _KALABALIK_ARDI = re.compile(
     r"\s+(?:(?:are\s+|have\s+|had\s+)?(?:all\s+)?(?:long\s+)?(?:gone|left|vanished)\b|(?:green|noise|sounds?|roar|surplus|\w*coats?|"
     r"jackets?|boots?|trousers|pants|uniforms?|helmets?|caps?|blankets?|bags?|kni(?:fe|ves)|trucks?|jeeps?|vehicles?|tents?|camps?|bases?|"
     r"barracks)\b)", re.I)
+# "The dog sits on the mail bags and guards them", "fans the flames", "soldiers on through the snow": fiildir; köpeğin çevresine "other people" isteniyordu (29 Aralık)
+_KISI_FIILI = re.compile(
+    r"(?:guards\s+(?:them|it|him|her|his|its|their|the|an?|this|that|every|each|over|against)(?!\s+size\b)|fans\s+(?:them|it|him|her|his|its|their|the|an?|out|open|away|smoke|flames|air|dust)|"
+    r"soldiers\s+on(?=\s*(?:[,.;]|$)|\s+(?:through|despite|alone|anyway|until|against|into|toward)\b))\b", re.I)
 BULANIK = re.compile(r"\b(?:blur\w*|out[- ]of[- ]focus|unfocused)\b", re.I)
 KALABALIK_BASI = "This frame also shows {} besides the main character, all of them clearly visible: "
 # "Hundreds of soldiers" öteki girişle on beş asker ve gemisiz, bununla bütün ordu ve gemi çizildi
@@ -874,10 +922,63 @@ def ikinciyi_adiyla(metin: str, ikinci: str) -> str:
     return re.sub(belirli, lambda x: f"{x[1]} {x[2] or ''}{ad}", metin, flags=re.I)
 
 
+# "The granddaughter kisses the old man on the cheek" iki dudağı birbirine değdirdi, "kisses the granddaughter on the forehead" burunları (29 Aralık). Çocuğun olduğu
+# sahnede öpmek kucaklamaya döner: "hugs the old man tightly" aynı ikiliyi doğal çizdi. El öpmek, uzaktan öpücük, eşya ve hayvan öpmek kalır.
+_OPULEN = r"(?:(?:the\s+)?(?:top|back|side|crown)\s+of\s+)?"
+_OPULEN_YER = r"(?:\w+\s+)?(?:forehead|cheeks?|head|nose|temples?|brow|hair|curls|face|lips|mouth|chin)\b"
+_OPULEN_KISI = r"(?P<kim>him|her|them|each other|one another|(?:the|his|her)\s+(?:[\w-]+\s+){0,2}?[\w-]+)"
+_OPULENIN = r"(?P<kim>his|her|their|(?:the|his|her)\s+(?:[\w-]+\s+){0,2}?[\w-]+['’]s)"
+OPMEK = tuple(re.compile(x, re.I) for x in (
+    rf"\bkiss(?P<ek>es|ing|ed)?\s+{_OPULEN_KISI}\s+(?:\w+ly\s+)?on\s+{_OPULEN}(?:the|his|her|both|each)\s+{_OPULEN}(?:(?:his|her)\s+)?{_OPULEN_YER}",
+    rf"\bkiss(?P<ek>es|ing|ed)?\s+{_OPULEN}{_OPULENIN}\s+{_OPULEN_YER}",
+    rf"\b(?:press|plant|plac|lay|giv|put|leav)(?P<ek>es|ing|e|s)?\s+an?\s+(?:\w+,?\s+){{0,2}}kiss\s+(?:on|to|onto|against|upon)\s+{_OPULEN}{_OPULENIN}\s+{_OPULEN_YER}",
+    rf"\bgiv(?P<ek>es|ing|e)\s+{_OPULEN_KISI}\s+an?\s+(?:\w+,?\s+){{0,2}}kiss\b(?:\s+on\s+(?:the|his|her)\s+{_OPULEN_YER})?",
+    rf"\bpress(?P<ek>es|ing)?\s+(?:his|her)\s+lips\s+(?:\w+ly\s+)?(?:to|on|onto|against)\s+{_OPULEN}{_OPULENIN}\s+{_OPULEN_YER}",
+    r"\bkiss(?P<ek>es|ing|ed)?\s+(?P<kim>him|her|them|each other|one another|(?:the|his|her)\s+(?:(?:little|small|young|old|sleeping|smiling|crying)\s+)*(?:boy|girl|child|baby|son|daughter|grand(?:son|daughter|child|mother|father|ma|pa)|"
+    r"mother|father|mom|dad|sister|brother|(?:wo)?man))(?:\s+good(?:night|bye))?(?=\s*(?:[,.;!]|$)|\s+(?:and|as|while|before|then|softly|gently|again)\b)",
+))
+
+
+# "The old man sits behind the granddaughter and braids her hair": dedenin eli boş durdu, torun kendi saçını tuttu. İki elin yeri ve torunun eli yazılınca doğru
+# örüldü (29 Aralık)
+ORMEK = re.compile(r"\b(?P<yer>(?:sits|stands|kneels)\s+behind\s+(?P<kim>her|him|the\s+(?:[\w-]+\s+){0,2}?[\w-]+))\s+and\s+(?:\w+ly\s+)?(?:braids|plaits)\s+(?P<iye>her|his)\s+(?:(?:long|wet|curly|dark|brown|black|blond|red)\s+)*hair"
+                   r"(?:\s+with\s+both\s+(?:of\s+)?(?:(?:his|her)\s+)?hands)?(?=\s*[.;]|,\s+(?:humming|smiling|singing)\b)", re.I)
+
+
+def ormeyi_yaz(metin: str, ikinci: str) -> str:
+    """"He sits behind the girl and braids her hair." -> "He sits behind the girl, braiding her hair with both hands, while she looks ahead with her hands resting in her lap."."""
+    from otonom_denetci import _insan
+
+    if not ORMEK.search(metin) or not (_insan((_cumleler(metin) or [""])[0]) and _insan(ikinci)):
+        return metin
+    return ORMEK.sub(lambda m: f"{m['yer']}, braiding {m['iye'].lower()} hair with both hands, while {'she' if m['iye'].lower() == 'her' else 'he'} looks ahead with {m['iye'].lower()} hands resting in {m['iye'].lower()} lap", metin)
+
+
+def opmeyi_yaz(metin: str, ikinci: str) -> str:
+    """Çocuklu sahnede "kisses the granddaughter on the forehead" -> "hugs the granddaughter tightly"."""
+    from otonom_denetci import _insan
+
+    if not re.search(r"\bkiss|\blips\b", metin, re.I):
+        return metin
+    kim = (_cumleler(metin) or [""])[0]
+    if not (_insan(kim) and _insan(ikinci) and (_COCUK_SOZU.search(kim) or _COCUK_SOZU.search(ikinci))):
+        return metin
+
+    def yaz(m: re.Match) -> str:
+        o = re.sub(r"['’]s$", "", m["kim"])
+        o = {"his": "him", "their": "them"}.get(o.lower(), o)
+        ek = (m["ek"] or "").lower()
+        c = f"hug{'ging' if ek == 'ing' else 'ged' if ek == 'ed' else 's' if ek in ('es', 's') else ''} {o} tightly"
+        return c[0].upper() + c[1:] if m[0][0].isupper() else c
+    for kalip in OPMEK:
+        metin = kalip.sub(yaz, metin)
+    return metin
+
+
 def ikinci_ayir(sahneler: list[str]) -> tuple[list[str], list[str]]:
     """(ikinci kişinin cümlesi çıkarılmış sahneler, her sahnedeki ikinci kişinin tarifi ya da "")."""
     metinler, tarifler = _isaret_ayir(IKINCI, sahneler)
-    return [ikinciyi_adiyla(m, t) if t else m for m, t in zip(metinler, tarifler)], tarifler
+    return [ormeyi_yaz(opmeyi_yaz(ikinciyi_adiyla(m, t), t), t) if t else m for m, t in zip(metinler, tarifler)], tarifler
 
 
 def nesne_ayir(sahneler: list[str]) -> tuple[list[str], list[str]]:
@@ -1983,6 +2084,8 @@ def _kalabalik(ozel: str, bas: str, ikinci: str = "") -> tuple[str, str]:
 
     def baskasi(m: re.Match, x: str) -> bool:
         ad, once = m[0].lower(), x[:m.start()]
+        if _KISI_FIILI.match(x, m.start()):
+            return False
         if ikinci and ad in ("men", "women", "children", "people") and re.search(r"\bthe\s+$", once, re.I):
             return False                # "the men shake hands": kahraman ve ikinci kişi
         if ad == "crowd" and re.search(r"(?:\w[^\Ws]s|people|men|women|children)\s+$", once, re.I):
