@@ -31,6 +31,25 @@ def test_yalniz_gercekci_tarzda_calisir(monkeypatch, son, olur):
     assert not g.acik(son)
 
 
+BALIKCI = "A fisherman in his forties, with a short grey beard, wearing a mustard yellow raincoat, dark wool trousers and brown leather boots. A stone pier on a grey sea."
+
+
+@pytest.mark.parametrize("olay, gorunen, gizli", [
+    ("He hauls the rope, boots digging into the stones. Waist-up medium shot at eye level.", ["yellow raincoat", "hauls the rope"], ["trousers", "boots"]),
+    ("He wades waist-deep through the churning water. Full-body shot at eye level.", ["yellow raincoat", "waist-deep"], ["trousers", "boots"]),
+    ("He runs along the pier. Full-body shot at eye level.", ["yellow raincoat", "trousers", "leather boots"], []),
+    ("His fingers tie the wet rope. Extreme close-up of his fingers, macro shot.", ["fisherman", "yellow raincoat"], ["trousers", "boots"]),
+    ("The wet rope tightens around the iron ring. Extreme close-up of the ring, macro shot.", ["stone pier", "iron ring"], ["fisherman", "raincoat"]),
+    ("He throws his raincoat over the girl. Waist-up medium shot at eye level.", ["The girl, a child of six", "red sweater"], ["jeans", "boots"]),
+])
+def test_kadrajda_gorunmeyen_giysi_gercek_modele_de_yazilmaz(olay, gorunen, gizli):
+    """Beline kadar sudaki balıkçının tarifindeki bot, suyun üstüne bir bot çizdirdi (29 Aralık denemesi)."""
+    kiz = "the girl, a child of six in a red sweater, blue jeans and white shoes." if "girl" in olay else ""
+    metin = k.gercek_sozu(BALIKCI, olay, STIL, kiz)
+    assert metin.startswith(g.FOTOGRAF) and metin.endswith(STIL) and "stone pier" in metin
+    assert all(x in metin for x in gorunen) and not any(x in metin for x in gizli), metin
+
+
 class Sahte(g.Gercek):
     """Ağı olmayan çizen: çizdiği karenin rengi (200, sıra, 0)."""
 

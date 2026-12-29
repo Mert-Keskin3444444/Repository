@@ -26,7 +26,7 @@ AGIRLIK_DOSYA = "z-image-turbo-Q8_0.gguf"
 PARCALAR = ["transformer/config.json", "vae/*", "scheduler/*"]
 ADIM = 9                    # model kartındaki sayı: 8 çizim adımı
 # Dokunuşun gücü: 0 aynı kare, 1 yepyeni kare. 9 adımda kademelidir: 0,23-0,33 son üç, 0,34-0,44 son dört, 0,45-0,55 son beş adımı çizer
-GUC = 0.35
+GUC = 0.3                   # 0,35 fırtınalı denizin ufkunu silip yerine tarifteki depoyu koydu, tekneyi öne çekti; 0,3 yalnız teni, kumaşı, suyu gerçekleştirdi
 YUZ_GUC = 0.35              # 0,5 de aynı kişiyi çiziyor (portreye benzerlik 0,41-0,52, burada 0,43-0,51) ama ifadeyi ve konuşan ağzı değiştiriyor
 YUZ_BOY = 640               # kırpılan yüzün çizildiği kenar (piksel)
 YUZ_PAY = 2.2               # kırpığın kenarı / yüzün boyu: saç ve boyun da içinde

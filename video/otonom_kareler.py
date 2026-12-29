@@ -1009,7 +1009,7 @@ AYRINTI, YAKIN_YUZ, TAM_BOY = 1, 3, 4             # KADRAJLAR'daki yerleri
 # "The water stays around his waist and hides his legs": tam boy kadrajın "every limb clearly visible" sözüyle çelişir
 _ORTU = r"(?:water|mud|snow|sand|fog|mist|grass|foam)"
 GIZLI_ALT = re.compile(rf"\b({_ORTU})\b[^.;]*\bhid(?:es?|ing) (?:his|her|its|their|the) (?:legs|feet|lower (?:body|half))\b|"
-                       rf"\b(?:waist|chest|shoulder|neck)-deep in (?:the )?(?:\w+ )?({_ORTU})\b", re.I)
+                       rf"\b(?:waist|chest|shoulder|neck)-deep (?:in|into|through) (?:the )?(?:\w+ )?({_ORTU})\b", re.I)
 GIZLI_KADRAJ = "Full-figure frame: the character fills most of the height of the frame, and the opaque {} covers everything below the {}."
 _ILGEC = r"as|while|in|on|at|by|near|beside|behind|before|under|over|from|with|and"
 _EK = re.compile(rf"\b(?:{_ILGEC})\b", re.I)
@@ -3668,6 +3668,28 @@ def kucuk_ikili(bas: str, ozel: str, ikinci: str, yakin: bool) -> tuple[str, str
     return (KUCUK_IKILI if yakin else KUCUK_IKILI_TAM).format(ad, kisi), f"The {ad} is small: it is {olcu.format('forearm' if yakin else 'shin')} of the {kisi}."
 
 
+def gercek_sozu(bas: str, ozel: str, son: str, ikinci: str = "", ucuncu: str = "") -> str:
+    """Gerçek fotoğraf modeline (otonom_gercek) giden düz tarif. Kadrajda görünmeyen giysi, zemin ve çıkarılan şapka klein'in metninde de yazılmaz: beline
+    kadar suda duran balıkçının tarifindeki "brown leather boots" suyun üstüne bir bot, "brick warehouse on the right" ufka bir depo çizdirdi (29 Aralık)."""
+    import otonom_gercek
+
+    ozel = tek_olcek(ozel, bas)
+    no, yakin = _kadraj_no(ozel, bas), "outside the frame" in kadraj(ozel, bas)
+    if no != AYRINTI:
+        bas, ozel, ikinci = cikani_yaz(bas, ozel, ikinci)
+    ortak = _cumleler(bas)
+    dunya, kendi = _dunya(ortak), [c for c in ortak if c not in _dunya(ortak)]
+    if no == AYRINTI:               # kişi yalnız eli, kolu görünüyorsa anılır
+        kendi = [y for y in map(_ustu, kendi) if y] if KISININ.search(ozel) else []
+    elif yakin:
+        eylem = _cumleler(ozel)
+        ozel = " ".join(y for y in [_ustu(eylem[0]) or eylem[0], *map(_ustu, eylem[1:])] if y)
+        dunya, kendi, ikinci, ucuncu = [y for y in map(_ustu, dunya) if y], [y for y in map(_ustu, kendi) if y] or kendi, _ustu(ikinci) or ikinci, _ustu(ucuncu) or ucuncu
+    elif GIZLI_ALT.search(ozel) or aractaki(bas, ozel, no, yakin)[1]:
+        kendi = [y for y in map(_ustu, kendi) if y] or kendi
+    return tabela_resmi(otonom_gercek.sahne_metni(" ".join(kendi + dunya), ozel, son, ikinci, ucuncu))
+
+
 def sahne_promptu(bas: str, ozel: str, son: str, kimlik: str = KIMLIK, ikinci: str = "", nesne: str = "", yuzler: tuple[str, ...] = (), ucuncu: str = "") -> str:
     """yuzler: yüz portresi referans verilen kişilerin adları, kişi ve eşya portrelerinden sonraki sırayla ("the main character", "the old woman").
     Model sınırı aşan metnin sonunu, yani stili keser; onun yerine burada sırayla kısalır: kimlik cümleleri kısa hâline geçer,
@@ -4305,7 +4327,7 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
     bitis = dict(zip(bitis, kodlar[1 + len(ozel) + len(ek):]))
     yan_kod = dict(zip(yan_metin, kodlar[1 + len(ozel) + len(ek) + len(bitis):]))
     gc.collect()
-    duz = [tabela_resmi(otonom_gercek.sahne_metni(*x)) for x in zip(baslar, ozel, [son] * len(ozel), ikinciler, ucunculer)]
+    duz = [gercek_sozu(*x) for x in zip(baslar, ozel, [son] * len(ozel), ikinciler, ucunculer)]
     # Gerçekçi tarzda referanssız kareleri baştan, ötekileri klein'den sonra bir kez daha çizen model (otonom_gercek)
     gercek = otonom_gercek.hazirla(son, {"ana": tabela_resmi(ana_metin), "yuz": otonom_gercek.YUZ_METNI.format(tarif="", son=son)}
                                    | {("ek", t): tabela_resmi(p) for t, (_, p) in ek.items()}
