@@ -16,6 +16,7 @@ const EKRANLAR = [
   ["/fikir", "💡 Fikir Defteri", "konu not defter aklıma gelen"],
   ["/plan", "🗓 Haftalık Plan", "gelecek hafta konuları program gün gün"],
   ["/gunler", "🎉 Özel Günler", "bayram yılbaşı sevgililer anneler günü"],
+  ["/ilham", "🔭 İlham Kanalları", "beğendiğim örnek rakip kanal patlayan video"],
   ["/trend", "🔥 Gündem", "trend bugün konuşulan popüler"],
   ["/dizi", "📺 Dizi", "bölüm devam sezon aynı kahraman"],
   ["/konusma", "🎭 Konuşmalı Dizi", "diyalog karakterler konuşur"],
