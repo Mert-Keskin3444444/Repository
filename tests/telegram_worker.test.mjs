@@ -4337,6 +4337,14 @@ test("Oto-Fabrika: yazılırken durdurulursa pod açılmaz, yazılan senaryo bir
   assert.equal((await c.kuyrukta())[0].sahne_promptlari.length, 4);
 });
 
+test("Oto-Fabrika: takımla başlayan üretim takımın süresi, kalitesi ve tarzıyla yapılır; ayarlar değişmez", async () => {
+  const takimlar = JSON.stringify([{ id: "korku01", ad: "Gece Korku", a: { sure: "20", res: "1080p60" }, tarz: "korku" }]);
+  const b = nesneli({ kv: { takimlar, otofabrika_takim: "korku01", otofabrika_mode: "on", otofabrika_kalan: "1" }, groq: () => paket(4) });
+  const [is] = await b.kuyrukta();
+  assert.deepEqual([is.sahne_promptlari.length, is.cozunurluk, is.tarz], [4, "1080p60", "korku"]);
+  assert.equal(b.store.get("wiz_sure"), undefined);
+});
+
 test("Oto-Fabrika: yapay zekâ susarsa ya da bakiye azsa pod açılmaz", async () => {
   const b = nesneli({ groq: () => undefined });
   await b.dokun("/otofabrika ac 3");

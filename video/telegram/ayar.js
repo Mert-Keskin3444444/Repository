@@ -8,6 +8,7 @@ import { ABONE, ALTYAZILAR, imzaOku } from "./gorunum.js";
 import { ANA, ciz, dugme, e, hesap, ortalama, para } from "./panel.js";
 import { fikirSatiri } from "./fikir.js";
 import { sesimSozu } from "./sesim.js";
+import { takimliAyar, uretimTakimi } from "./takim.js";
 import { bosaltTusu, kalanPlanNotu } from "./takvim.js";
 import { GRUPLAR, ornekResmi } from "./tarz.js";
 
@@ -59,7 +60,7 @@ const alanMi = (x) => acikAyarlar().some(([k]) => k === x);
 const degerAdi = (alan, d) => VIDEO_AYAR[alan].degerler[d].ad;
 
 /** Yazılan değeri tablodaki anahtara çevirir ("4k", "20sn", "1080p"); yoksa boş. */
-function degerBul(alan, ham) {
+export function degerBul(alan, ham) {
   const x = String(ham || "").toLowerCase();
   if (alan === "tts" && x === "voxcpm2") return "oto"; // Oto zaten VoxCPM2 ile başlar; eski düğmeler ve kayıtlar geçerli kalsın
   const sade = alan === "sure" ? x.replace(/\D/g, "") : x;
@@ -75,7 +76,7 @@ export async function videoAyari(env, kvGet) {
 }
 
 /** Kaydeder ve yeni ayarları döndürür. KV'den yeniden okunmaz: başka bölgenin eski kopyası ekranda görünmesin. */
-async function ayarYaz(o, ayar, alan, deger) {
+export async function ayarYaz(o, ayar, alan, deger) {
   if (String(ayar[alan]) !== deger) await o.env.CHAT_MEMORY.put(VIDEO_AYAR[alan].kv, deger);
   const sure = alan === "sure" ? Number(deger) : ayar.sure;
   return { ...ayar, [alan]: deger, sure, sahne: Math.ceil(sure / PARCA_SN) };
@@ -112,7 +113,7 @@ async function videoAyarEkrani(o, ayar, not = "") {
     ],
     [
       ...Array.from({ length: Math.ceil(tuslar.length / 2) }, (_, i) => tuslar.slice(i * 2, i * 2 + 2)),
-      [sesDugmesi(ayar)],
+      [sesDugmesi(ayar), dugme("🎚 Ayar Takımları", "/takim")],
       farkli ? [dugme("↩️ Varsayılana Dön", "/video_ayar sifirla")] : null,
       [dugme("🪄 Yeni Video", "/kat_video"), dugme("⬅ Ayarlar", "/ayarlar")],
       [ANA],
@@ -196,6 +197,7 @@ async function fabrikaEkrani(o, secim, adet, ikinci) {
   if (/^(ac|on)$/.test(secim)) {
     await env.CHAT_MEMORY.put("otofabrika_kalan", String(Math.min(5, Math.max(1, Number(adet) || 1))));
     await env.CHAT_MEMORY.put("otofabrika_mode", "on");
+    await uretimTakimi(o); // elle başlatılan üretim o günkü video ayarlarıyla yapılır
     ek = await a.fabrikaBaslat(o, ikinci === "ikinci");
   } else if (/^(kapat|off)$/.test(secim)) {
     await env.CHAT_MEMORY.put("otofabrika_mode", "off");
@@ -211,6 +213,7 @@ export async function fabrikaCiz(o, { pod = null } = {}) {
     a.kvGet(env, "otofabrika_mode"), a.kvGet(env, "otofabrika_kalan", "0"), a.sihirbazAyar(env), pod ? null : hesap(o), pod ? {} : a.yazarDurumu(env, "fabrika"), fikirSatiri(o),
   ]);
   const kalan = mod === "on" ? Number(kalanHam) || 0 : 0;
+  const gecerli = kalan ? await takimliAyar(env, a.kvGet, ayar) : ayar;
   const yaziliyor = kalan > 0 && yazar.suruyor && yazar.is.fabrika.ac;
   // İzin verilmiş ama pod kapalıysa hiçbir şey üretilmiyordur; "çalışıyor" demek yanıltır.
   const podAcik = pod ? pod.ok : !h || h.uretim.length > 0;
@@ -221,7 +224,7 @@ export async function fabrikaCiz(o, { pod = null } = {}) {
       `Durum: ${!kalan ? "⚪ kapalı" : yaziliyor ? `✍️ <b>senaryo yazılıyor, hazır olunca pod açılacak (${kalan} video)</b>` : podAcik ? `🟢 <b>çalışıyor, ${kalan} video daha üretecek</b>` : `🟡 <b>pod kapalı, ${kalan} video bekliyor</b>`}`,
       pod ? `Pod: ${pod.not}`.replace(/[<>&]/g, " ") : null,
       yaziliyor ? "⏱ Özenle yazılıyor, 3-7 dakika sürebilir. O sırada GPU ücreti yazmaz." : null,
-      `Ayar: ${ayarOzeti(ayar)}`,
+      `Ayar: ${ayarOzeti(gecerli)}${gecerli.takim ? ` (🎚 ${e(gecerli.takim)})` : ""}`,
       "",
       `Fikri, senaryoyu ve promptları kendi yazar, videoları tek tek üretir. Seçtiğin adet bitince veya bakiye ${para(a.OTOFABRIKA_MIN_BAKIYE)} altına inince durur.`,
       fikir,
