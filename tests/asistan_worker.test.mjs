@@ -202,6 +202,31 @@ test("yazar nesnesiyle: ilk video sohbeti bekletmez, kalanı tek tek kendi süre
   assert.ok(!b.store.has("asistan_bekleyen") && b.zararsiz());
 });
 
+test("tek mesajda istenen videolar aynı kimliği almaz, biri ötekinin yerine geçmez", async () => {
+  const v = (konu) => ({ is: "video_ekle", konu, sure: 10 }), { random } = Math, { now } = Date;
+  const b = kur({ yanitlar: [yap(v("Bir"), v("İki"), v("Üç"), v("Dört"))] });
+  b.env.YAZAR = nesneTaklit(SenaryoYazari, b.env);
+  b.env.ORTAK = nesneTaklit(OrtakDeger, b.env);
+  // Cloudflare'de saat bir istek boyunca ilerlemez; rastgele iki harfin de aynı düştüğü en kötü hâl.
+  const an = now();
+  Math.random = () => 0.5;
+  Date.now = () => an;
+  try {
+    await b.yaz("bana dört tane video hazırla hadi");
+  } finally {
+    Object.assign(Date, { now });
+  }
+  try {
+    await b.env.YAZAR.calistir();
+    await worker.scheduled({}, b.env);
+    await b.env.YAZAR.calistir();
+  } finally {
+    Object.assign(Math, { random });
+  }
+  assert.deepEqual(b.kuyruk().map((k) => k.konu), ["Bir", "İki", "Üç", "Dört"]);
+  assert.ok(b.kuyruk().every((k) => /^\w{8}$/.test(k.id)));
+});
+
 test("bekleyen senaryo yazılırken bot güncellenirse kaybolmaz: baştan yazılır, yine kesilirse Mert'e söylenir ve sıradakine geçilir", async () => {
   const v = (konu) => ({ is: "video_ekle", konu, sure: 10, kimlik: `kimlik${konu}`, ts: Date.now() });
   const kesilen = async (deneme) => {

@@ -11,7 +11,7 @@ import { ozellikKomutu, ozellikYaniti, ozellikZamani, SAATLI } from "./ozellik.j
 import { anahtarsiz, gozle, hataYaz, kasetiKapat, kaydet, reddiKurtar } from "./kaset.js";
 import { ayarKomutu, fabrikaCiz, videoAyari } from "./ayar.js";
 import { bildirimTuru, birlesikHarf, duzenlemeYaniti, gecmisDurumu, gecmiseYaz, hataYazisi, ilerlemeMesaji, izlemeAdresi, kanalOku, kusurluyuYenile, onHesap, panelKomutu, panelZamanlayici, podEkrani, sonVideolar, tahminiBitis, uretimDurumu, uretiyorMu, videoAdresi } from "./panel.js";
-import { asistanKomutu, asistanSiradaki, asistanYanitla, asistanYaz, asistanZamanlayici } from "./asistan.js";
+import { asistanKomutu, asistanSiradaki, asistanYanitla, asistanYaz, asistanZamanlayici, yeniKimlik } from "./asistan.js";
 import { dayanikliKv, ortakCalisiyor } from "./kv.js";
 export { OrtakDeger } from "./kv.js";
 import { siteIstegi, siteKomutu, siteYaz } from "./site.js";
@@ -3287,7 +3287,7 @@ const konuKaydet = async (env, konu) => konuHatirla(env, await konuHafizasi(env)
 
 function isKur(konu, tarz, ayar, paket) {
   return {
-    id: Date.now().toString(36).slice(-6) + Math.random().toString(36).slice(2, 4),
+    id: yeniKimlik(),
     konu: String(paket.konu || konu).replace(YARIM_HARF, ""),
     tarz: tarz || tarzAnahtari(paket.stil),
     // Eski daemon sürümleri için düz metin; yenisi yapısal alanları okur.

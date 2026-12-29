@@ -403,7 +403,9 @@ function videoIstegi(v) {
 }
 
 // ───────── Taslaklar: kuyruğa girmemiş işler ─────────
-const yeniKimlik = () => Date.now().toString(36).slice(-6) + Math.random().toString(36).slice(2, 4);
+let sonKimlikAni = 0;
+/** Tek mesajda istenen videolar aynı milisaniyede numaralanır; iki rastgele harf yetmez, aynı kimliği alan iki videodan biri ötekinin yerine geçerdi. */
+export const yeniKimlik = () => (sonKimlikAni = Math.max(Date.now(), sonKimlikAni + 1)).toString(36).slice(-6) + Math.random().toString(36).slice(2, 4).padEnd(2, "0");
 const taslakta = (d, id) => d.taslaklar.find((t) => t.v.kimlik === String(id || ""));
 
 /** Yazılmaya başlayan videoyu duyurur: Mert o sırada düzeltme yazarsa yeni video açılmaz, bu iş değişir. */
