@@ -99,6 +99,39 @@ test("kar fırtınasında ve gecede tarzın güneşi, kırda pencere ışığı,
   for (const d of ["A cave mouth above the sea, grey sky, waves", "A stone tunnel under a hill, blue sky, grass", "A tall lighthouse, grey sky"]) assert.equal(yeraltiGok(d), d);
 });
 
+test("tarifi tek sahnede geçen köpek ikinci kişi olur ve her sahnede aynı çizilir; tarifi hiç yazılmadıysa kusurdur", () => {
+  const KONU = "Fırıncı kadın sabah yağmurunda sokak köpeğinin peşinden koşar";
+  const kopekli = (tarif) => {
+    const p = paket();
+    p.sahneler[1].prompt = `She pushes through the narrow passage, shoulders heaving. The lead dog,${tarif} scurries away from the heavy bins. Waist-up medium tracking shot, 35mm lens.`;
+    p.sahneler[2].prompt = "She wraps the dog in her blue apron, back bending hard. The dog's collar features a small metal tag with the bakery's name engraved. Waist-up medium tracking shot, 35mm lens.";
+    return p;
+  };
+  const KUSUR = "ikinci kişi var ama ikinci alanında tarifi yok";
+  const x = olc(kopekli(" a scruffy terrier with wet matted brown fur,"), "duygu", KONU);
+  const [bir, iki, uc] = x.sahneler.map((s) => s.prompt), CUMLE = "Second character: the lead dog, a scruffy terrier with wet matted brown fur.";
+  assert.ok(!bir.includes("Second character") && iki.includes(CUMLE) && uc.includes(CUMLE), iki);
+  assert.ok(iki.includes("The lead dog scurries away") && !x.kusurlar.includes(KUSUR), String(x.kusurlar));
+  assert.ok(uc.includes("features a small metal tag.") && !/engraved/.test(uc), uc);
+  assert.ok(olc(kopekli(""), "duygu", KONU).kusurlar.includes(KUSUR));
+  // Küçük robot da öyledir: "the robot's casing" onu gösterir, "the robot's toolbox" göstermez.
+  const robotlu = (son) => { const p = paket(); p.sahneler[1].prompt = "She braces the pipe while the small robot thrusts its arm into the tear. Waist-up medium tracking shot, 35mm lens."; p.sahneler[2].prompt = `${son} Waist-up medium tracking shot, 35mm lens.`; return olc(p, "bilimkurgu", "Mühendis küçük robotuyla sızan boruyu kapatır").kusurlar.includes(KUSUR); };
+  assert.ok(robotlu("She leans hard against the small robot's casing, shoulders shaking.") && !robotlu("She drags the robot's toolbox across the floor, back bending hard."));
+  // Tek sahnesi değişen işte ve hayvanı konuda geçmeyen filmde yeni kişi uydurulmaz.
+  for (const [konu, istek] of [[KONU, "koşsun"], ["Fırıncı kadın yağmurda koşar"]]) assert.doesNotMatch(olc(kopekli(" a scruffy terrier with wet matted brown fur,"), "duygu", konu, istek).metin, /Second character/);
+});
+
+test("avlu ve meydan iç mekân sayılmaz; eşyanın yazısı düşer, eşya kalır; ufkun ışığı iki renk olmaz", () => {
+  const dunyali = (dunya) => olc(paket({ dunya })).metin;
+  assert.match(dunyali("Interior of a stone castle courtyard, cobblestone floor. The well lies on the left, the gate stands on the right. Grey sky, midday"), /\. A stone castle courtyard, cobblestone floor/);
+  for (const ic of ["Interior of a garden shed, wooden shelves, midday", "Interior of a quiet courthouse, oak benches, midday", "Interior of a small bakery overlooking the town square, wooden shelves, midday", "Interior of a cozy room facing the garden, oak table, midday"]) assert.ok(dunyali(ic).includes(ic.split(",")[0]), ic);
+  const yazili = paket();
+  yazili.sahneler[0].prompt = "He digs up a silver ring engraved with his father's initials, shoulders heaving. A sign with red words painted on the wall shakes. Waist-up medium tracking shot, 35mm lens.";
+  assert.match(olc(yazili).metin, /digs up a silver ring, shoulders heaving\. A sign shakes\./);
+  assert.match(olc(paket({ karakter: "A man in his late seventies with a short silver beard and brown eyes. He wears a long beige linen shirt, dark wool trousers and worn brown leather boots. His single distinctive item is a cobalt blue wooden cane" })).metin, /leather boots\. He has a cobalt blue wooden cane\./);
+  assert.equal(gercekGok("Sunset sky is deep purple, warm orange light on the horizon"), "Sunset sky is pale, warm orange light on the horizon");
+});
+
 test("göğe ve renge benzeyen sözlere dokunulmaz", () => {
   for (const x of [
     "rough grey sea under a dark grey sky", "a clear blue sky, red roofs", "the sky above the red roofs is grey", "midday with bright sun, clear sky, soft golden light, muted palette",

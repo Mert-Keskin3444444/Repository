@@ -44,7 +44,9 @@ const UFUK = / with an? (?:[\w-]+ ){0,3}(?:glow|haze) (?:low )?(?:on|near|along|
 export const gercekGok = (dunya) => {
   if (typeof dunya !== "string" || BOYALI_DUNYA.test(dunya)) return dunya;
   const kapali = KAPALI.test(dunya), alcak = !kapali && ALCAK_GUNES.test(dunya), gece = !ALCAK_GUNES.test(dunya) && GECE.test(dunya);
-  const parilti = (renk) => ` with a soft ${/orange|red|crimson|scarlet|amber|copper|coral/i.test(renk) ? "orange" : /gold|yellow/i.test(renk) ? "golden" : "pink"} glow on the horizon`;
+  // "Purple sky, warm orange light on the horizon": ufkun ışığı zaten yazılıysa ikinci renk eklenmez.
+  const ufukIsikli = /\b(?:glow|light|haze|band|streaks?)\s+(?:low\s+)?(?:on|near|along|at|above) the horizon\b/i.test(dunya);
+  const parilti = (renk) => ufukIsikli ? "" : ` with a soft ${/orange|red|crimson|scarlet|amber|copper|coral/i.test(renk) ? "orange" : /gold|yellow/i.test(renk) ? "golden" : "pink"} glow on the horizon`;
   const renk = gece ? "dark blue" : kapali ? "muted grey" : alcak ? "pale" : "pale hazy blue";
   return dunya
     .replace(DOLDURAN, (m, dizi, gok) => (GOK_BOYASI.test(dizi) ? `${/^[A-Z]/.test(m) ? "The" : "the"} ${gok} is ${renk}${alcak ? parilti(dizi) : ""}` : m))
