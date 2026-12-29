@@ -199,15 +199,19 @@ def isler_yap(prompt: str, parca: int, kareler: str, tohum: int, etiket: str, ou
 
 
 def uret(prompt: str, parca: int, kareler: str, tohum: int, etiket: str, out_dir: str, klasor: str, calistir, notlar,
-         indir: bool = False, sesi_bekle=lambda: None, konusma=()) -> list[str]:
+         indir: bool = False, sesi_bekle=lambda: None, konusma=(), yalniz=None) -> list[str]:
     """Bütün parçaları çizer, yollarını döndürür. Konuşan parçaları önce S2V çizer; kalanları Kandinsky 6 tamamlar. İkinci deneme yalnız eksikleri, son kare vermeden ve çizim ağını
     derlemeden çizer; yine olmazsa boş liste (iş Wan ile sürer).
     indir: eksik ağırlık insin mi? Üretimde inmez: eksikse hemen düşer, kart onlarca GB'ı beklemez.
     sesi_bekle: aynı kartta okunan sesin bitmesini bekler. Metin modeli (16 GB) sesle (9 GB) karta sığar, onun işi ses sürerken biter;
-    çizim ağıyla tepe 44 GB'tır, çizim ses bitince başlar. konusma: bkz. isler_yap; ses dosyalarını sesi_bekle yazar."""
+    çizim ağıyla tepe 44 GB'tır, çizim ses bitince başlar. konusma: bkz. isler_yap; ses dosyalarını sesi_bekle yazar.
+    yalniz: tek sahnenin parça numaraları (0'dan, art arda). Metin bütün sahnelere bakılarak kurulur, yalnız bu parçalar çizilir (otonom_yeniden)."""
     import otonom_konusma
 
     isler = isler_yap(prompt, parca, kareler, tohum, etiket, out_dir, konusma)
+    if yalniz is not None:
+        isler = [isler[i] for i in yalniz]
+        parca = len(isler)
     yollar, liste = [i["yol"] for i in isler], os.path.join(klasor, "kandinsky.json")
     Path(liste).write_text(json.dumps(isler), encoding="utf-8")
     ses_bitti = Path(klasor, "ses_bitti")

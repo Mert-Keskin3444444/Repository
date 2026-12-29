@@ -468,7 +468,7 @@ def process_job(job: dict, yt_mode: str, diller: list[str] | tuple = ()) -> None
         return
 
     if job.get("yeniden"):
-        _cizmeden_duzelt(job, metin, short_mu, t0, asama)
+        _cizmeden_duzelt(job, metin, short_mu, t0, asama, diller)
         return
 
     if job.get("bolumler"):
@@ -505,9 +505,8 @@ def process_job(job: dict, yt_mode: str, diller: list[str] | tuple = ()) -> None
         if video_id := _yayinla_ve_bitir(job, metin, yt_mode, sonuc["yol"], is_vertical, sonuc["ses_ok"], t0, sonuc["notlar"], asama):
             arsiv_gonder.sesleri_sakla(sonuc["yol"], sonuc["parcalar"])
             otonom_inceleme.kahramani_gonder(job, sonuc.get("kahraman"))
-            if kurgu and (surumler := otonom_dil.istenen(diller, job)):
-                _is_bitis = min(_is_bitis, time.time() + otonom_dil.sinir(len(surumler)))
-                otonom_dil.surumleri_yap(surumler, job, metin, kurgu, is_vertical, video_id, kendi_ses, _run_step, _is_bitis)
+            if kurgu:
+                _oteki_diller(otonom_dil.istenen(diller, job), job, metin, kurgu, is_vertical, video_id, kendi_ses)
             if sakli := otonom_yeniden.sakla(jid, kurgu, sonuc.get("okuma")):
                 bildir({"sakli": sakli, "sessiz": True}, deneme=2)          # bot yalnız bunlarda "Çizmeden Düzelt" düğmesini gösterir
             _cleanup_intermediate_chunks(sonuc["parcalar"])
@@ -518,10 +517,21 @@ def process_job(job: dict, yt_mode: str, diller: list[str] | tuple = ()) -> None
         otonom_dil.sil(kurgu)
 
 
-def _cizmeden_duzelt(job: dict, metin: dict, dikey: bool, t0: float, asama) -> None:
-    """Biten videonun sesi, altyazısı ya da kapağı değişir, görüntüsü yeniden çizilmez (otonom_yeniden.py)."""
-    asama("1/2 Son kurgu yapılıyor, görüntü yeniden çizilmiyor")
-    istek, notlar, yol = job["yeniden"], [], None
+def _oteki_diller(surumler: list[str], job: dict, metin: dict, kurgu, dikey: bool, video_id: str, kendi_ses) -> None:
+    global _is_bitis
+    if surumler:
+        _is_bitis = min(_is_bitis, time.time() + otonom_dil.sinir(len(surumler)))
+        otonom_dil.surumleri_yap(surumler, job, metin, kurgu, dikey, video_id, kendi_ses, _run_step, _is_bitis)
+
+
+def _cizmeden_duzelt(job: dict, metin: dict, dikey: bool, t0: float, asama, diller: list[str] | tuple = ()) -> None:
+    """Biten videonun sesi, altyazısı ya da kapağı değişir, görüntüsü yeniden çizilmez; istenirse yalnız bir sahnesi çizilir (otonom_yeniden.py)."""
+    istek, notlar, yol, kurgu = job["yeniden"], [], None, None
+    if istek.get("sahne"):
+        os.environ.update(MERT_IS_ID=str(job["id"]), MERT_IS_BASLIK=metin["baslik"], MERT_IS_BITIS=str(_is_bitis))
+        asama(f"1/2 Görüntü: yalnız {istek['sahne']}. sahne yeniden çiziliyor")
+    else:
+        asama("1/2 Son kurgu yapılıyor, görüntü yeniden çizilmiyor")
     yayindaki = str(istek.get("kapak") or "")
     kendi_ses, uyari = otonom_sesim.kayit_al(job.get("anlatici_kayit") if istek.get("ses") or istek.get("ton") else None)
     muzik_dosya, muzik_uyarisi = ("", "") if yayindaki else otonom_sesim.muzik_al(job)
@@ -529,7 +539,7 @@ def _cizmeden_duzelt(job: dict, metin: dict, dikey: bool, t0: float, asama) -> N
         try:
             if istek.get("muzik") and muzik_uyarisi:
                 raise RuntimeError(muzik_uyarisi.removeprefix("UYARI: ").replace(", hazır müzik çaldı", ""))
-            yol = otonom_yeniden.kur(job, metin, kendi_ses, _run_step, notlar, muzik_dosya)
+            yol, kurgu, okuma = otonom_yeniden.kur(job, metin, kendi_ses, _run_step, notlar, muzik_dosya)
             notlar += [x for x in (muzik_uyarisi,) if x]
         except Exception as exc:        # ikinci deneme aynı yere varır, pod boşuna çalışmasın: iş nedeniyle kapanır
             neden = str(exc) if type(exc) is RuntimeError else f"{type(exc).__name__}: {exc}"[:200]
@@ -541,7 +551,13 @@ def _cizmeden_duzelt(job: dict, metin: dict, dikey: bool, t0: float, asama) -> N
             isi_bitir({"id": str(job["id"]), "sessiz": True})
             kapagi_gonder(yol, yayindaki, metin["baslik"], True)
         else:
-            _yayinla_ve_bitir(job, metin, "manuel", yol, dikey, True, t0, notlar, asama)
+            yuklenen = _yayinla_ve_bitir(job, metin, "manuel", yol, dikey, True, t0, notlar, asama)
+            if yuklenen and _paylasilir(job) and (surumler := otonom_dil.istenen(diller, job)):     # öteki dildeki hesaplara da ilk kez bu gider
+                if not kendi_ses:       # sözü değişmeyenin kaydı baştan istenmedi
+                    kendi_ses, _ = otonom_sesim.kayit_al(job.get("anlatici_kayit"))
+                _oteki_diller(surumler, job, metin, kurgu, dikey, yuklenen, kendi_ses)
+            if yuklenen and istek.get("sahne") and (sakli := otonom_yeniden.sakla(str(job["id"]), kurgu, okuma)):
+                bildir({"sakli": sakli, "sessiz": True}, deneme=2)
     finally:
         otonom_sesim.sil(kendi_ses)
         otonom_sesim.klasoru_sil(muzik_dosya)

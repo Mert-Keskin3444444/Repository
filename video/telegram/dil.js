@@ -108,6 +108,11 @@ export async function dilIstegi(o, v) {
 }
 
 const ucret = (sn) => para((sn * A40_SAAT) / 3600);
+/** Düzeltilen videonun (cizmeden.js) öteki dillerdeki sürümlerinin podda tutacağı süre ve ücret; istenen dil yoksa boş. */
+export async function surumBedeli(o) {
+  const diller = await surumDilleri(o), sn = diller.length * TAHMIN_SN;
+  return sn ? `${new Intl.ListFormat("tr").format(diller.map((d) => SURUMLER[d].ad))} hâli de yenisinden yapılır, yaklaşık ${sn / 60} dakika ve ${ucret(sn)} ekler.` : "";
+}
 
 /** Hesap ekranında, Türkçeden başka dil seçiliyken: ne geleceği ve podun ne kadar fazla çalışacağı. */
 export async function dilSatirlari(o, dil) {

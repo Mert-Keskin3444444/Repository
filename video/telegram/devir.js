@@ -51,6 +51,8 @@ const SAYFALAR = {
       "🖥 <b>Pod açık kalırsa</b>: bana \"hepsini kapat\" yaz. Ben de susmuşsam RunPod'daki pod listesinden kapat.",
       "🎞 <b>Video hata verirse</b>: Üretilenler'den videoyu aç, Aynısını Yeniden Üret'e bas. Yalnız yükleme düştüyse Yalnız Yüklemeyi Tekrarla çıkar.",
       "🎛 <b>Video güzel ama sesi, müziği ya da altyazısı olmadıysa</b>: videonun kartında Çizmeden Düzelt'e bas. Görüntü yeniden çizilmez, yenisi gizli yüklenir.",
+      "🎬 <b>Yalnız bir sahnesi olmadıysa</b>: aynı kartta Sahneyi Değiştir'e bas, sahneyi seç, ne istediğini yaz. Önce ücretsiz taslağını gösteririm, sonra yalnız o sahne baştan çizilir.",
+      "🛡 <b>Kusurlu video kendiliğinden açılmasın istersen</b>: Yayın Modu'ndan Kalite Kapısı'nı aç. Kusurlusu gizli kalır, önce sana gelir.",
       "🔧 <b>Ekran bozuksa</b>: hatayı kendim onarmayı denerim. Onarımdan sonra garip bir şey olursa Kendini Onarma'dan geri alırsın.",
     ],
     tuslar: [
