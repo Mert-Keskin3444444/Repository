@@ -6,8 +6,9 @@
  * gelir, sohbete gönderilir ve 15 dakikalık zamanlayıcı işlenmesi biten videoya takar. Pod açılmaz.
  */
 import { baytlar } from "./kv.js";
+import { resimAdresi } from "./site_imza.js";
 
-const ONIZLEME = "https://mert-engine-telegram.itiraf814-ed1.workers.dev/site/altyazi.jpg";
+const ONIZLEME = "altyazi.jpg";
 const BEKLEYEN = "kapak_bekleyen"; // [{ videoId, baslik, deneme, ts }]; resim yt_kapak:<videoId> anahtarında
 const KAPAK_OMRU = 2 * 86400;
 const DENEME_SINIRI = 3;
@@ -82,7 +83,7 @@ export async function altyaziEkrani(o, secili, komut, ust, ...alt) {
   const govde = {
     chat_id: o.chatId,
     text: [ust, "", ...Object.values(ALTYAZILAR).map((s) => `${s.ad}: ${s.ne}`)].join("\n"),
-    link_preview_options: { url: ONIZLEME, prefer_large_media: true, show_above_text: true },
+    link_preview_options: { url: await resimAdresi(o.env, ONIZLEME), prefer_large_media: true, show_above_text: true },
     reply_markup: { inline_keyboard: [...Array.from({ length: Math.ceil(tuslar.length / 2) }, (_, i) => tuslar.slice(i * 2, i * 2 + 2)), ...alt] },
   };
   if (o.messageId) {

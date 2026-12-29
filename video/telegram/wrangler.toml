@@ -2,9 +2,11 @@ name = "mert-engine-telegram"
 main = "giris.js"
 compatibility_date = "2026-12-01"
 
-# Web sitesi dosyaları (public/site → /site/). Eşleşmeyen her yol Worker'a gider; public'in köküne dosya koyma, webhook adresini kapatır.
+# Web sitesi dosyaları (public/site → /site/). run_worker_first silinirse dosyalar key sorulmadan herkese açılır: kapı site_kapisi.js'tedir.
 [assets]
 directory = "./public"
+binding = "ASSETS"
+run_worker_first = true
 
 [vars]
 # Kurucu bota bir kez kendi key'iyle girer (keyler.js). Satır silinirse kurucuya key sorulmaz; başkaları yine key'siz giremez.

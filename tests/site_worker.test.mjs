@@ -5,7 +5,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { VIDEO_AYAR, acikAyarlar } from "../video/telegram/ayar.js";
 import { OrtakDeger } from "../video/telegram/kv.js";
-import { girisBaglantisi } from "../video/telegram/site.js";
+import { kurucuBaglantisi } from "../video/telegram/site.js";
 import { nesneTaklit } from "./nesne_taklit.mjs";
 import { degistiren, runpodTaklit } from "./runpod_taklit.mjs";
 
@@ -55,9 +55,9 @@ function kur({ kv = KV(), pods = [], ytYok = false, aiYok = false, sahne = 3 } =
   };
   const istek = async (uc, veri, oturum) => {
     const r = await worker.fetch(new Request(`https://w/site/api/${uc}`, { method: veri ? "POST" : "GET", headers: oturum ? { Authorization: `Bearer ${oturum}` } : {}, body: veri && JSON.stringify(veri) }), env, {});
-    return { status: r.status, ...(await r.json()) };
+    return { status: r.status, oturum: r.headers.get("set-cookie")?.match(/oturum=([^;]+)/)?.[1], ...(await r.json()) };
   };
-  const gir = async () => (await istek("giris", { kod: (await girisBaglantisi(env)).split("#giris=")[1] })).oturum;
+  const gir = async () => (await istek("giris", { kod: (await kurucuBaglantisi(env)).split("#giris=")[1] })).oturum;
   const json = (k) => JSON.parse(store.get(k) || "null");
   return { env, store, tg, runpod, istek, gir, json };
 }
@@ -84,12 +84,12 @@ test("girişsiz veya sahte oturumla hiçbir uç çalışmaz", async () => {
 
 test("giriş bağlantısı bir kez kullanılır, süresi dolar, değiştirilemez", async () => {
   const b = kur();
-  const kod = (await girisBaglantisi(b.env)).split("#giris=")[1];
+  const kod = (await kurucuBaglantisi(b.env)).split("#giris=")[1];
   assert.equal((await b.istek("giris", { kod: kod.slice(0, -1) + (kod.endsWith("0") ? "1" : "0") })).status, 401);
   assert.equal((await b.istek("giris", { kod })).status, 200);
   assert.equal((await b.istek("giris", { kod })).status, 401);
   const gercek = Date.now;
-  const eski = (await girisBaglantisi(b.env)).split("#giris=")[1];
+  const eski = (await kurucuBaglantisi(b.env)).split("#giris=")[1];
   Date.now = () => gercek() + 11 * 60000;
   try { assert.equal((await b.istek("giris", { kod: eski })).status, 401); } finally { Date.now = gercek; }
 });
@@ -209,9 +209,10 @@ test("/site komutu Telegram içinde açan düğmeyi ve çalışan giriş bağlan
 
 test("sayfa dosyaları webhook adresini kapatmaz ve sayfada anahtar yoktur", async () => {
   const kok = new URL("../video/telegram/public/", import.meta.url);
-  assert.deepEqual(readdirSync(kok).sort(), ["_headers", "site"]);
+  assert.deepEqual(readdirSync(kok), ["site"]);
   const sayfa = readFileSync(new URL("site/index.html", kok), "utf8");
   for (const [, yol] of sayfa.matchAll(/(?:src|href)="([^"#]+)"/g)) assert.ok(existsSync(new URL(`site/${yol}`, kok)), yol);
+  for (const [, yol] of readFileSync(new URL("site/kisi/index.html", kok), "utf8").matchAll(/(?:src|href)="\/([^"#]+)"/g)) assert.ok(existsSync(new URL(yol, kok)), yol);
   const b = kur();
   const r = await worker.fetch(new Request("https://w/"), b.env, {});
   assert.deepEqual([r.status, r.headers.get("location")], [302, "https://w/site/"]);

@@ -5,7 +5,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { test } from "node:test";
 import { keyOku, keySuresi, kurucuKeyi, sureYaz, yetkisi } from "../video/telegram/keyler.js";
 import { OrtakDeger } from "../video/telegram/kv.js";
-import { girisBaglantisi } from "../video/telegram/site.js";
+import { kurucuBaglantisi } from "../video/telegram/site.js";
 import { yapabilir } from "../video/telegram/yetki.js";
 import { nesneTaklit } from "./nesne_taklit.mjs";
 import { runpodTaklit } from "./runpod_taklit.mjs";
@@ -52,6 +52,7 @@ function kur({ kv = {}, acik = true, iste = true, bozuk = false } = {}) {
   return { env, store, tg, disari, yaz, bas, son, json, keyAc };
 }
 const tuslar = (m) => (m?.reply_markup?.inline_keyboard || []).flat();
+const cerez = (r) => r.headers.get("set-cookie")?.match(/oturum=([^;]*)/)?.[1];
 const komutlar = (m) => tuslar(m).map((t) => t.callback_data).filter(Boolean);
 
 test("key'i olmayan ne yazarsa yazsın, ne gönderirse göndersin: yapay zekâya, RunPod'a, kuyruğa ve Mert'e hiçbir şey gitmez", async () => {
@@ -213,7 +214,7 @@ test("admin video hazırlar; pod, yayın, ayar, hesap, anahtar, key ve site ona 
     for (const v of b.tg.flatMap(komutlar)) if (!/^\+?\/(uret_(sec|tarz|rastgele|yenile|sil)|trend|dizi|konusma|secim|film|fikir|onizle|tekrar|devam)/.test(v)) acilan.add(v.replace(/^\+/, ""));
   }
   assert.ok(acilan.size > 8, String(acilan.size));
-  const kapali = ["/uret_baslat", "/hepsinikapat", "/kapat a1 evet", `/yayinla ${VID}`, `/yt_gizle ${VID} evet`, "/yayin_mod auto", "/otopilot ac", "/otofabrika ac 3", "/ayarlar", "/video_ayar sure 60", "/anahtarlar", "/youtube_bagla", "/sosyal bagla", "/site", "/start site", "/key", "/key ac admin suresiz", "/key kurucu", "/yedek al", "/onarim", "/gelistir x", "/uret_temizle evet", "/olustur_pod x", "/kazanc", "/imza yaz", "/sesim", "/asistan_yap x", "/kapanma 30 sn", "/bilinmeyen"];
+  const kapali = ["/uret_baslat", "/hepsinikapat", "/kapat a1 evet", `/yayinla ${VID}`, `/yt_gizle ${VID} evet`, "/yayin_mod auto", "/otopilot ac", "/otofabrika ac 3", "/ayarlar", "/video_ayar sure 60", "/anahtarlar", "/youtube_bagla", "/sosyal bagla", "/site cik", "/key", "/key ac admin suresiz", "/key kurucu", "/yedek al", "/onarim", "/gelistir x", "/uret_temizle evet", "/olustur_pod x", "/kazanc", "/imza yaz", "/sesim", "/asistan_yap x", "/kapanma 30 sn", "/bilinmeyen"];
   const once = b.store.get("uret_kuyruk") + b.store.get("keyler");
   for (const k of kapali) for (const yol of ["bas", "yaz"]) {
     await b[yol](ALI, k);
@@ -299,7 +300,7 @@ test("bottaki bütün komutlardan yalnız listedekiler admin'e açık: yeni gele
 test("kullanıcı yalnız video ister: istek Mert'e gelir, kabul edilince senaryoya gider, videosu açılınca bağlantısı kişiye gelir", async () => {
   const b = kur();
   await b.yaz(ALI, await b.keyAc("uye", "1 ay"));
-  for (const k of ["/panel", "/uret Kayıp yıldız", "/uret_baslat", "/kuyruk", "/key", "/site"]) for (const yol of ["bas", "yaz"]) {
+  for (const k of ["/panel", "/uret Kayıp yıldız", "/uret_baslat", "/kuyruk", "/key", "/site cik"]) for (const yol of ["bas", "yaz"]) {
     await b[yol](ALI, k);
     assert.match(b.son().text, /HOŞ GELDİN/, k);
     assert.deepEqual(b.disari, []);
@@ -347,12 +348,12 @@ test("kuyruğa giren iş, kabul edilen isteğin numarasını taşır", async () 
 test("site: yalnız key'ini girmiş kurucuya açılır, oturumu kapanmaz; /site cik bütün tarayıcıları kapatır", async () => {
   const b = kur({ acik: false });
   const api = async (uc, { veri, oturum } = {}) => worker.fetch(new Request(`https://w/site/api/${uc}`, { method: veri ? "POST" : "GET", headers: oturum ? { authorization: `Bearer ${oturum}` } : {}, body: veri && JSON.stringify(veri) }), b.env, {});
-  const kod = async () => (await girisBaglantisi(b.env)).split("#giris=")[1];
+  const kod = async () => (await kurucuBaglantisi(b.env)).split("#giris=")[1];
   const red = await api("giris", { veri: { kod: await kod() } });
   assert.equal(red.status, 401);
   assert.match((await red.json()).mesaj, /bota key'ini gir/);
   await b.bas(MERT, "/key gir");
-  const { oturum } = await (await api("giris", { veri: { kod: await kod() } })).json();
+  const oturum = cerez(await api("giris", { veri: { kod: await kod() } }));
   const saat = Date.now;
   try {
     Date.now = () => saat() + 3000 * GUN;

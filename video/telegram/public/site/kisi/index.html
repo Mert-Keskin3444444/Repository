@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#080706">
+<title>Bölümün</title>
+<link rel="icon" href="/site/ikon.svg">
+<link rel="stylesheet" href="/site/kisi/kisi.css">
+<script src="/site/kisi/kisi.js" type="module"></script>
+</head>
+<body>
+<header>
+  <h1 id="ad">Bölümün</h1>
+  <p id="key" class="soluk"></p>
+  <button id="cik" class="dugme sade">Çıkış yap</button>
+</header>
+<main hidden id="icerik">
+  <form id="istek" class="perde">
+    <label for="konu">Yeni video iste</label>
+    <textarea id="konu" rows="4" required minlength="10" placeholder="Kim, nerede, ne yapıyor? Örneğin: denizden korkan küçük korsan, dedesinin haritasını bulmak için limandan gizlice ayrılıyor."></textarea>
+    <div class="son"><button id="gonder" class="dugme">İsteği gönder</button><span id="sayi" class="soluk"></span></div>
+    <p id="mesaj" role="status"></p>
+  </form>
+  <section>
+    <h2>İsteklerin</h2>
+    <ul id="liste"></ul>
+  </section>
+</main>
+<p id="durum" role="status">Açılıyor…</p>
+</body>
+</html>

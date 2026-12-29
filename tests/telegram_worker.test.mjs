@@ -2,7 +2,7 @@
 import { dayanikliKv } from "../video/telegram/kv.js";
 import { DOGA_ANLARI, HAMLELER, tarzTohumu, tohumKonu } from "../video/telegram/konu.js";
 import assert from "node:assert/strict";
-import { createHmac } from "node:crypto";
+import { createHash, createHmac } from "node:crypto";
 import { existsSync } from "node:fs";
 import { afterEach, test } from "node:test";
 import { nesneTaklit } from "./nesne_taklit.mjs";
@@ -747,10 +747,10 @@ test("tarz sekmeleri bütün tarzları bir kez gösterir; örnek resim, süre ve
     assert.ok(veri.every((v) => Buffer.byteLength(v) <= 64));
     assert.deepEqual(Object.keys(GRUPLAR).filter((k) => !veri.includes(`/uret_sihirbaz ${k}`)), []);
     gorulen.push(...veri.filter((v) => v.startsWith("/uret_tarz ") && v !== "/uret_tarz yasanmis").map((v) => v.split(" ")[1]));
-    assert.equal(b.son().link_preview_options.url, ornekResmi(grup));
+    assert.equal(b.son().link_preview_options.url, await ornekResmi(b.env, grup));
     assert.ok(existsSync(new URL(`../video/telegram/public/site/tarz/${grup}.jpg`, import.meta.url)));
     await b.dokun(veri.find((v) => v.startsWith("/uret_sure 20")));
-    assert.equal(b.son().link_preview_options.url, ornekResmi(grup));
+    assert.equal(b.son().link_preview_options.url, await ornekResmi(b.env, grup));
   }
   assert.deepEqual(gorulen.sort(), Object.keys(TARZLAR).sort());
 });
@@ -766,7 +766,8 @@ const sahte = (b, anahtar) =>
     {}
   );
 const kayitlar = (b) => b.kayit.tg.filter((m) => m.metod === "setWebhook");
-const saglik = async (b) => (await worker.fetch(new Request("https://w/saglik"), b.env, {})).json();
+/** /saglik'in ayrıntısı yalnız onarım anahtarıyla görünür. */
+const saglik = async (b) => (await worker.fetch(new Request("https://w/saglik", { headers: { "x-onarim": "onarim" } }), { ...b.env, ONARIM_OZET: createHash("sha256").update("onarim").digest("hex") }, {})).json();
 
 test("webhook koruması: anahtar kaydedilir, anahtarsız ve yanlış anahtarlı istek reddedilir", async () => {
   const b = kur({ pods: [acikPod], webhook: { allowed_updates: ["message", "callback_query"] } });
@@ -783,6 +784,7 @@ test("webhook koruması: anahtar kaydedilir, anahtarsız ve yanlış anahtarlı 
   assert.equal((await saglik(b)).telegram_anahtarla_ulasti, false);
   assert.equal((await sahte(b, k.secret_token)).status, 200);
   const { hazirlik, nobet, ...kalan } = await saglik(b);
+  assert.deepEqual(await (await worker.fetch(new Request("https://w/saglik"), b.env, {})).json(), { ok: true, nobet }, "anahtarsıza yalnız ayakta olduğu ve son turunun saati söylenir");
   assert.ok(Date.now() - Date.parse(nobet) < 60000, "nöbetçinin son çalışması dışarıdan görülür");
   assert.match(hazirlik, /1\. deneme: konu çıkmadı/);
   assert.deepEqual(kalan, { ok: true, webhook_koruma: "on", telegram_anahtarla_ulasti: true, yayin_modu: "manuel", runpod: "v2", yazar: "", ortak: false, koc: "henüz ölçülmedi; son okuma: video listesi boş", dis_nobet: "", hazir_senaryo: 0, hazir_puan: [] });
@@ -910,7 +912,7 @@ test("yeni yol isteği reddederse eski yol iş görür; pod açılmış olabilec
   await b.dokun("/sil_pod p1");
   assert.match(b.son().text, /Pod silindi|PODLAR/);
   await worker.scheduled({}, b.env, {});
-  assert.match((await (await worker.fetch(new Request("https://w/saglik"), b.env, {})).json()).runpod, /^eski \(v2 403\/403\)$/);
+  assert.match((await saglik(b)).runpod, /^eski \(v2 403\/403\)$/);
   // Sunucu hatasında pod açılmış olabilir: eski yoldan ikinci pod istenmez.
   const c = kur({ kv, eskiYol, runpodHata: { ac: [500, "internal error"] } });
   await c.dokun("/uret_baslat");
@@ -1921,16 +1923,16 @@ test("okunamayan kanal ertesi güne kalmaz: bir saat sonra yeniden okunur, neden
   const gun = 86400000, dun = JSON.stringify({ ts: Date.now() - 2 * gun, metin: "ESKİ DERS " });
   const b = kur({ kv: { kanal_dersi: dun, video_olcum: JSON.stringify({ ts: Date.now() }), hedef: JSON.stringify({ ts: Date.now() }) } });
   const asil = globalThis.fetch;
-  let acik = false;
+  let acik = false, liste = false;
   globalThis.fetch = async (url, init) => {
     const u = String(url);
     if (u.includes("/channels?")) return Response.json(acik ? { items: [{ contentDetails: { relatedPlaylists: { uploads: "UU" } } }] } : { error: { code: 403, errors: [{ reason: "quotaExceeded" }] } });
-    if (u.includes("/playlistItems?")) return Response.json({ items: [{ contentDetails: { videoId: "v1" } }] });
+    if (u.includes("/playlistItems?")) return Response.json(liste ? { items: [{ contentDetails: { videoId: "v1" } }] } : { error: { code: 503 } });
     if (u.includes("/videos?part=snippet,statistics")) return Response.json({ items: [{ id: "v1", snippet: { title: "Bir", publishedAt: "2026-12-01T00:00:00Z" }, statistics: { viewCount: "500" }, status: { privacyStatus: "public" } }] });
     return asil(url, init);
   };
   const ders = () => JSON.parse(b.store.get("kanal_dersi"));
-  const koc = async () => (await (await worker.fetch(new Request("https://w/saglik"), b.env)).json()).koc;
+  const koc = async () => (await saglik(b)).koc;
   await worker.scheduled({}, b.env);
   assert.equal(ders().metin, "ESKİ DERS ");
   assert.ok(Math.abs(Date.now() - gun + 3600000 - ders().ts) < 60000);
@@ -1938,8 +1940,14 @@ test("okunamayan kanal ertesi güne kalmaz: bir saat sonra yeniden okunur, neden
   acik = true;
   await worker.scheduled({}, b.env);
   assert.ok(ders().hata); // bir saat dolmadan yeniden sorulmaz
-  b.store.set("kanal_dersi", JSON.stringify({ ...ders(), ts: ders().ts - 3600000 }));
-  await worker.scheduled({}, b.env);
+  const saatSonra = async () => {
+    b.store.set("kanal_dersi", JSON.stringify({ ...ders(), ts: ders().ts - 3600000 }));
+    await worker.scheduled({}, b.env);
+  };
+  await saatSonra();
+  assert.equal(await koc(), "henüz ölçülmedi; son okuma: video listesi okunamadı (503)"); // kanal okundu, listesi okunamadı
+  liste = true;
+  await saatSonra();
   assert.match(await koc(), /^1 video(?!.*son okuma)/);
   assert.equal(ders().hata, undefined);
 });
@@ -3503,9 +3511,9 @@ test("zamanlayıcı Rastgele'nin senaryosunu önceden yazar; düğmeye basınca 
   // "Yeniden Yaz" hazır metni geri getirmez, aynı konuyu yeniden yazdırır.
   await b.dokun(`/uret_yenile ${is.id}`);
   assert.ok(b.kayit.groq.length > once);
-  const saglik = await (await worker.fetch(new Request("https://w/saglik"), b.env, {})).json();
-  assert.equal(saglik.hazir_senaryo, 0);
-  assert.match(saglik.hazirlik, /1\. deneme: \d+ kusur/);
+  const s = await saglik(b);
+  assert.equal(s.hazir_senaryo, 0);
+  assert.match(s.hazirlik, /1\. deneme: \d+ kusur/);
 });
 
 test("hazır senaryo Sonu Başta açıkken verilirse yalnız merak sözü yazılır; açıkken hazırlanan söz sonradan sorulmaz, ayar kapanınca işe girmez", async () => {
@@ -3653,7 +3661,7 @@ test("başka bölgenin eski kopyası geri yazılsa da aynı hazır senaryo ikinc
   await b.dokun("/uret_rastgele");
   assert.ok(b.kayit.groq.slice(once).some(kararIstegi));
   b.store.set("hazir_rastgele", eski);
-  assert.equal((await (await worker.fetch(new Request("https://w/saglik"), b.env, {})).json()).hazir_senaryo, 0);
+  assert.equal((await saglik(b)).hazir_senaryo, 0);
 });
 
 test("okunacak yazıya dayanan konu hazırlıkta editöre gösterilmez", async () => {
@@ -3966,7 +3974,7 @@ test("dolu havuz da yenilenir: kusursuz aday yalnız puanı en düşük senaryoy
   assert.deepEqual(havuzKonulari(guclu), ["0. hazır konu", "2. hazır konu", JURI.fikir]);
   assert.equal(havuz(guclu).liste[2].puan, 90);
   assert.match(havuz(guclu).son, /aday 90, en zayıf 40: yerine geçti/);
-  const s = await (await worker.fetch(new Request("https://w/saglik"), guclu.env, {})).json();
+  const s = await saglik(guclu);
   assert.deepEqual([s.hazir_senaryo, s.hazir_puan], [3, [80, 70, 90]]);
   // Düğmeye basana en yüksek puanlı senaryo gelir.
   await guclu.dokun("/uret_rastgele");

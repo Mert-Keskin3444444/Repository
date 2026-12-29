@@ -150,3 +150,19 @@ test("dışarıdan ulaşılamaz: nöbetçinin adresi yoktur, kimlik yalnız serv
   const { default: bot } = await import("../video/telegram/cloudflare_worker.js");
   for (const yol of ["/kimlik", "/tur", "/dis_nobet", "/saglik"]) assert.ok(!(await (await bot.fetch(new Request(`https://w${yol}`), ham, {})).text().catch(() => "")).includes('"T"'), yol);
 });
+
+test("nöbetçi botun gerçek yanıtını okur: turu yapılan bot sağlam, turları duran botun zamanlayıcısı durmuş sayılır", async (t) => {
+  const b = kur(t);
+  b.canli = false;
+  b.turOlur = false;
+  const { default: bot } = await import("../video/telegram/cloudflare_worker.js");
+  const ham = { TELEGRAM_BOT_TOKEN: "T", TELEGRAM_USER_ID: "7", CHAT_MEMORY: { get: async (k, o) => (k === "nobetci" ? ((o?.type || o) === "json" ? { ts: b.nobet } : JSON.stringify({ ts: b.nobet })) : null), put: async () => {} } };
+  b.saglik = () => bot.fetch(new Request("https://bot/saglik"), ham, {});
+  await b.bak(3);
+  assert.deepEqual([b.tg.length, b.tur], [0, 0]);
+  b.nobet = Date.now() - 5 * 3600000;
+  await b.bak(6);
+  assert.ok(b.tur > 0, "turları nöbetçi yaptırır");
+  assert.ok(b.olay.some(([, , neden]) => neden === "zaman"));
+  assert.match(b.tg[0].text, /ZAMANLAYICISI DURDU/);
+});

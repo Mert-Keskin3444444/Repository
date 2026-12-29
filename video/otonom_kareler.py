@@ -2586,9 +2586,14 @@ def _iki_kol(bas: str, ozel: str, ikinci: str) -> str:
     return IKI_KOL.format(adi) if adi and not KOLLAR_YAZILI.search(ozel) else ""
 
 
+# Yerdeki iz, gölge, çatlak eşya değildir: "the camel hoofprints" gri masada tek başına çizilince parmaklı bir kum kalıbı çıktı, referansı da
+# sahnenin metninden 300 harf yedi (29 Aralık). Bunlar eşya diye çizilmez, sahnenin kendi cümlesinden çizilir. "The blueprint" kâğıttır, kalır.
+_ESYA_DEGIL = re.compile(r"\b(?:(?:foot|hoof|paw|boot|shoe|claw|hand|palm|finger|t[iy]re|wheel)[\s-]?prints?|tracks|trails?|shadows?|reflections?|cracks?|stains?|puddles?)$", re.I)
+
+
 def _bakilan_nesne(tarif: str, ozel: str) -> str:
     """Ana nesnenin tarifi, sahnenin eylemi onu gerçekten anıyorsa; anmıyorsa "": referansı verilen nesne kareye girer."""
-    return tarif if _gecer(tarif, ozel) else ""
+    return tarif if _gecer(tarif, ozel) and not _ESYA_DEGIL.search(_ad_obegi(tarif)) else ""
 
 
 def nesne_prompt(tarif: str, son: str) -> str:
@@ -3240,8 +3245,31 @@ _SIFATLA_BITER = re.compile(
     r"scarlet|maroon|burgundy|orange|yellow|mustard|gold|golden|green|teal|turquoise|blue|navy|indigo|purple|violet|pink|silver)$", re.I)
 
 
-def _giydikleri(tarif: str, yakin: bool) -> list[str]:
-    """Tarifte yazan giysiler; uzunsa yalnız üst giysi ve en sonuncusu ("white gloves"), yakın planda bel altı yok."""
+# Yürüyen kahraman "close-up" yazsa da boydan çiziliyor: pantolonu ve çizmesi yakın plan diye metinden çıkınca göçebe çıplak bacakla, yalın ayak yürüdü.
+# Aynı tohumda ikisi yazılınca doğru giyindi, kadraj değişmedi (29 Aralık).
+_YURUR = re.compile(r"(?:^|\b(?:and|then|he|she|they)\s+|,\s+)(?:(?:\w+ly|then)\s+)?(?:walks?|follows?(?![^.;]*\b(?:eyes|gaze|finger)\b)|trudges?|strides?|marches|hurr(?:y|ies)|jogs?|sprints?|"
+                    r"strolls?|wanders?|limps?|hikes?|staggers?|plods?|treks?|dash(?:es)?|rush(?:es)?|runs?(?!\s+(?:his|her|their|an?|the|one|two)\b))\b", re.I)
+
+
+def _yurur(bas: str, ozel: str) -> bool:
+    """Sahnenin ilk işi kahramanın yürümesi ya da koşması mı? Yan cümledeki ("while she runs toward him") sayılmaz."""
+    c = _cumleler(ozel)
+    if len(c) > 1 and BASKA_YER.match(c[0]):
+        c.pop(0)
+    if not c or not (_isini_soyler(c[0], bas) or re.match(r"\w+,\s+(?:he|she|they)\b", c[0], re.I)):
+        return False
+    ad = "|".join(map(re.escape, {_ad(bas), *_ozel_ad(bas)} - {""})) or "-"
+    ana = re.split(r"\b(?:while|as|when|until|before|after)\b", c[0])[0]
+    return bool(_YURUR.search(re.sub(rf"^(?:the\s+)?(?:{ad})\s+", "he ", ana, flags=re.I)))
+
+
+# "A single bright crimson scarf hangs loosely around his neck": giyer fiili olmayan cümledeki eşya
+_TAKTIGI = re.compile(rf"\b((?:an?|one)\s+(?:(?!(?:and|or|with|of|in|on|from|to)\b)[\w-]+,?\s+){{0,5}}(?:{_UST_AKSESUAR}))\s+(?:hangs|is|rests|sits|lies|wrapped|tied|knotted|slung|around|on)\b", re.I)
+
+
+def _giydikleri(tarif: str, yakin: bool, hepsi: bool = False) -> list[str]:
+    """Tarifte yazan giysiler; uzunsa yalnız üst giysi ve en sonuncusu ("white gloves"), yakın planda bel altı yok. hepsi: uzunu da kısalmaz ve
+    ayrı cümledeki atkı da yazılır. Boydan portrede göçebenin pantolonu listede yoktu: paçası dizinde bitti, sonraki sahne çıplak ayaklı çıktı."""
     from otonom_denetci import _gorunum
 
     ortak = _cumleler(tarif)
@@ -3261,6 +3289,8 @@ def _giydikleri(tarif: str, yakin: bool) -> list[str]:
         else:
             parca.append(x)
     p = [re.sub(r"^with\s+|\s+(?:over|with|tied|buttoned|pinned|across|around|on)\s.*", "", x.strip(" ."), flags=re.I) for x in parca if x.strip(" .") and not re.match(r"its\b", x, re.I)]
+    if hepsi:
+        return p + [t for t in _TAKTIGI.findall(kendi.replace(m[0], "")) if t.split()[-1].lower() not in " ".join(p).lower()]
     if len(" ".join(p)) > 80:
         esas = next((x for x in p if ust.split()[-1] in x.lower()), ust)
         p = [esas] + [x for x in p[-1:] if x != esas]
@@ -3504,8 +3534,12 @@ def sahne_promptu(bas: str, ozel: str, son: str, kimlik: str = KIMLIK, ikinci: s
         olcek = f"{YUKSEK_KADRAJ.format('characters' if COGUL.match(bas) else _kisa_ad(bas), _tepeden_zemin(bas, ozel))} {olcek}".strip()
     if (yatan or alcak) and not yakin:
         olcek = YATAN_KADRAJ.format(yerde) if yatan else ALCAK_KADRAJ
+    altli: list[str] = []
     if yakin:
+        dunya, tam = _dunya(ortak), ortak
         ortak = [y for y in map(_ustu, ortak) if y] or ortak
+        if insan and not arac and not GIZLI_ALT.search(ozel) and _yurur(bas, ozel):
+            altli = [y for y in (_ustu(c) if c in dunya else c for c in tam) if y]
         # Eylem cümlesi hiç düşmez: "one boot after another" gidince bel üstü istenen tırmanış gerçekten yakından çizildi
         eylem = _cumleler(ozel)
         ozel = " ".join(y for y in [_ustu(eylem[0]) or eylem[0], *map(_ustu, eylem[1:])] if y)
@@ -3553,7 +3587,7 @@ def sahne_promptu(bas: str, ozel: str, son: str, kimlik: str = KIMLIK, ikinci: s
     if (yatan or alcak) and (olay := next((c for c in (yatan or alcak, _ustu(yatan or alcak)) if c in sahne), "")):
         one = f"{olay} {one}".strip()
         sahne.remove(olay)
-    while True:
+    def kur() -> str:
         metin = _makine(" ".join(x for x in (
             one, olcek, beden, _kalabalik_kimligi(kimlik, kimler) if kalabalik else kimlik, ek, *sahne, *ortak, son) if x), bas)
         metin = uzuvsuz_yaz(metin, bas)
@@ -3568,23 +3602,41 @@ def sahne_promptu(bas: str, ozel: str, son: str, kimlik: str = KIMLIK, ikinci: s
             metin = (metin.replace(DOGAL, DURGUN).replace("in mid-action, weight shifting,", "in a quiet moment, settled in place,")
                      .replace("in mid-action,", "in a quiet moment, settled in place,").replace(" and separate in mid-motion", ""))
         metin = esya_yaz(metin, bas)
-        if len(cizim_dili(tabela_resmi(postlu(yas_sayisi(metin), insan)), son)) <= PROMPT_HARF:
-            return metin
+        return metin
+
+    def sigar(metin: str) -> bool:
+        return len(cizim_dili(tabela_resmi(postlu(yas_sayisi(metin), insan)), son)) <= PROMPT_HARF
+
+    sirasi, dusen = {c: i for i, c in enumerate([*sahne, *ortak])}, []
+    if altli:
+        ortak, ustlu = altli, ortak
+    while not sigar(metin := kur()):
         ortak_no, onemli = _dusecek(ortak, ozel) if len(ortak) > 2 else (None, False)
         if kimlik in KISA:
             kimlik = KISA[kimlik]
         elif ek != kisa_ek:
             ek = kisa_ek
+        elif altli:         # pantolon sığmıyorsa hiçbir cümlenin yerini almaz
+            ortak, altli = ustlu, []
         elif ortak_no is not None and not onemli:
-            ortak.pop(ortak_no)
+            dusen.append((ortak, ortak.pop(ortak_no)))
         elif (sahne_no := _dusecek_sahne(sahne, bas, [ikinci, nesne])) is not None:
-            sahne.pop(sahne_no)
+            dusen.append((sahne, sahne.pop(sahne_no)))
         elif ortak_no is not None:
-            ortak.pop(ortak_no)
+            dusen.append((ortak, ortak.pop(ortak_no)))
         elif ortak and (kisa := re.split(r",\s", ortak[0])[0].rstrip(".") + ".") != ortak[0]:
             ortak[0] = kisa     # dünya tarifi kalır: o düşünce sahnelerin ışığı ve renkleri ana görselden ayrıldı
         else:
             return metin
+    # Son düşen uzun cümle yer açtıysa ondan önce boşuna düşen kısa cümle geri gelir: önce en önemlisi
+    for liste, cumle in reversed(dusen):
+        yer = sum(sirasi.get(x, -1) < sirasi[cumle] for x in liste)
+        liste.insert(yer, cumle)
+        if sigar(aday := kur()):
+            metin = aday
+        else:
+            liste.pop(yer)
+    return metin
 
 
 def kabul(puan: float, sinir: tuple[float, float] = KABUL) -> bool:
@@ -4025,7 +4077,7 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
         durus = YUZER_DURUS if _uzuvsuz(bas, _YUZER) else DORT_AYAK_YAN if gercek_beden(bas) and _ad(bas) in _DOGRULAN and not _DIK_DURAN.search(_cumleler(bas)[0]) else "standing at a three-quarter angle" if gercek_beden(bas) else "facing the camera"        # karşıdan çizilen penguenin yüzü bozuktu
         portre = esya_yaz(YAN_PORTRE.format(_kisa_ad(bas), "seen at a three-quarter angle" if _esya_mi(bas) else durus), bas)
         # Giysinin adı yazılmayınca yağmurda ıslanan düz lacivert mayoya çizgi geldi, sonraki üç sahne de çizgili çıktı (29 Aralık)
-        if _insan(bas) and (giydigi := _giydikleri(bas, False)):
+        if _insan(bas) and (giydigi := _giydikleri(bas, False, True)):
             portre = portre.replace("the same colors and materials.", f"the same colors and materials: {_sirala(giydigi)}.")
         if _esya_mi(bas):           # tarif yazılmayınca kâğıt geminin kırmızı bayrağı portrede kayboldu
             portre = f"{portre} {_cumleler(bas)[0]}"
