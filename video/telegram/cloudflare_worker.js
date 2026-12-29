@@ -717,7 +717,7 @@ const kodIzi = () => {
   const kurallar = [
     paketDogrula, hikayeIstegi, goruntuIstegi, YONETMEN, SENARIST, KONU_OLCUSU, JSON.stringify(TARZLAR), hikayeDogrula, tutarlilikDenetimi, goruntuyuDuzelt, siralayan, listesiz, SAHIPLI, GOSTERI, JSON.stringify(COZUM), IC_MEKAN, KISA_AD, FIILLI, EDATLI, sozleriDuzelt, sesKusurlari, BEYLIK_ACILIS, BEYLIK_BASLIK, DOLGU_SOZ, aslindasiz, acilisSec, anlatimKusurlari, baslikKusuru, finaliSoyler, ornekHikaye,
     sahnePromptu, yerleriKur, baskaYerinEsyasi, DEMIRBAS, BITISIK, ADSIZ_SEY, oradaGecen, yerSozleri, YERI_SOYLEMEYEN, anaMekan, boyaCevir, ejderhaBedeni, biyiksiz, insanBedenli, giysisiz, adsiz, TARIF_HAREKETI, belsiz, BOYAYAN, anilmayanHayvan, anilmayanYakin, JSON.stringify(YAKIN_ADLARI.map(String)), anaYeriAnan, gecenYapi, ayCumlesi, AYSIZ, YAPI, YAPI_ESI, YAPI_DEGIL, merdivenYeri, DURAGAN, gercekHiz, HIZ_SOZU, OZNESIZ_YUKLEM, tarifKisalt, araPlanlari, cevreHareketi, CEVRE_CARPAN, tamlikEkle, yanKisiVar, cinsiyetiAc, sifatBirlestir, ikinciKisi, kisiAdi, yanKisiler, yanindaki, yandakiler, kunyesi, kimKalir, otekiniCikar, kisiKimligi, sozUyar, tarifsizKisi, tarifsizHayvan, KISI_SOZU, sozYasi, yasAraligi, YAS_YAZISI, COGUL_KISI, IKISI_DE, KALABALIKTA, RESMI, ONUN_ESYASI, cekimPlani, anaNesne, ASILI_AD, HAVADA_KONU, tekVakit, sudaMi, suYeri, SUDA, SUYA, EYLEM, EYLEMSIZ_AD, HAYVAN, hayvanMi, hayvanYapar, KUS_DOKUNUS, ISLAK_GOVDE,
-    hayvanaTarif, TARIFLENEN.length, GOVDESI, AYIRT_EDEN, ACIK_YER, YAZILI, BOS_BASTA, BOS_SONDA, bosYersiz, COCUK_ONLUGU, cocukYasi, yazisizPaket, sandaldaKuru, SU_BASI, TEKNEDE, TEKNEDEN_ATAR, TEKNENIN_KENARI, SUDAN_TUTAR, tekKucak, IKI_KOLU, ELLE_IS,
+    hayvanaTarif, tarzsizDunya, YAKINI, AYRILAN, TARIFLENEN.length, GOVDESI, AYIRT_EDEN, ACIK_YER, YAZILI, BOS_BASTA, BOS_SONDA, bosYersiz, COCUK_ONLUGU, YAS_EVRESI, cocukYasi, yazisizPaket, sandaldaKuru, SU_BASI, TEKNEDE, TEKNEDEN_ATAR, TEKNENIN_KENARI, SUDAN_TUTAR, tekKucak, IKI_KOLU, ELLE_IS,
     ifadesiz, kahramanOzne, kahramanOne, renkleriAdla, RENK_MALZEME, kamerayaBakis, ONDEN_KAMERA, YEDEK_KAMERA, yakinEkle, yaninZamiri, yanAdi, araEsasi, duygusuz, yonDuzelt, hedefinYani, YANI, HEDEFE, HEDEF_SONU, yineler, kapakYazisi, DUYGU, DUYGU_SIFAT, BOS_YUZ, DUYGULU_BAS, cekimiNetle, KAMERA_YORUMU, giysiDuzelt, sigdir, tarifiKisa, zamiri, gokSil, gokRengiDegisen, GOK_YONU, GOK_FIILI, GOK_BAGI, hareketOne, varisi, VARIS, BEDEN_ISI, yorumsuz, iklimeUydur, altGiysili, UST_PARCA, ALT_PARCA, BOYLU_UST, KOY_KADINI, SICAK_YER, SOGUK_YAGIS, YAGIS_GIYSISI, izsiz, HAYVAN_IZI, konuHayvani, hayvanSatiri, degisenDuyu, DUYU_SOZU, ALGI, kameradanCevir, tekOlcek, OLCEK_SOZU, genisAzalt, ISTENEN.gok, ISTENEN.bakis, ISTENEN.boydan, TAM_BOY, BOYDAN_KALAN, yassiz, YAS_SAYISI,
     ...KONUSMA_KURALLARI, ...GERCEKCILIK_KURALLARI,
   ].join("");
@@ -1319,20 +1319,21 @@ const tarifsizHayvan = (konu, bilinen, sahneler) => {
     .find((r) => sahneler.filter((x) => r.test(x)).length > 1);
 };
 // Konu ya da hikâye üç canlı sayıyor mu ("dede, torunu ve köpekleri", "üç kardeş")? Yan yana iki söz ("yaşlı balıkçı", "anne kedi") tek kişidir.
-const CANLI_SOZU = /^(?:adam|kadın(?!ca)|çocu[kğ](?!lu)|kız(?=(?:ı\p{L}{0,3}|lar\p{L}*|la|cağız\p{L}*|çe\p{L}*)?$)(?!ıl)|oğl|oğul|delikanlı|bebe[kğ]|büyükanne|büyükbaba|babaanne|anneanne|anne|baba|dede(?!k)|nine|kardeş|ikiz|abi|ağabey|abla|torun|teyze|amca|dayı|halas|yeğen|karısı|kocası|eşi(?![kt])|gelin(?:i\p{L}*)?$|damat|arkadaş|dost|komşu|hasta(?=$|y|s|n[ıi]|la(?!n))|yavru|usta(?!ca|l)|çıra[kğ]|kaptan|tayfa|balıkçı|çoban|çiftçi|köylü|avcı|denizci|dağcı|madenci|itfaiyeci|fenerci|bekçi|postacı|fırıncı|saatçi|terzi|demirci|marangoz|doktor|hemşire|öğretmen|öğrenci|asker|polis|şoför|pilot|garson|aşçı|gezgin|yolcu(?!l)|göçebe|rahip|kraliçe|kral(?!lık)|prenses|prens|şövalye|büyücü|cadı|robot|android|astronot|kuş(?!a[kt]|k))/u;
-const YAKINI = /^(?:(?:anne|baba|dede|nine|teyze|amca|dayı|hala)s[iı]|(?:kardeş|torun|yavru|arkadaş|dost)(?:s?[iıuü]|l[ae]rı)|oğlu|komşusu|çırağı)/u; // "küçük tilki annesine": iki canlı
+const CANLI_SOZU = /^(?:adam|kadın(?!ca)|çocu[kğ](?!lu)|kız(?=(?:ı\p{L}{0,3}|lar\p{L}*|la|cağız\p{L}*|çe\p{L}*)?$)(?!ıl)|oğl|oğul|delikanlı|bebe[kğ]|büyükanne|büyükbaba|babaanne|anneanne|anne|baba|dede(?!k)|nine|kardeş|ikiz|abi|ağabey|abla|torun|teyze|amca|dayı|halas|yeğen|karısı|kocası|eşi(?![kt])|gelin(?:i\p{L}*)?$|damat|arkadaş|dost|komşu|hasta(?=$|y|s|n[ıi]|la(?!n))|yavru|usta(?!ca|l)|çıra[kğ]|kaptan|tayfa|balıkçı|çoban|çiftçi|köylü|avcı|denizci|dağcı|madenci|itfaiyeci|fenerci|bekçi|postacı|fırıncı|saatçi|terzi|demirci|marangoz|doktor|hemşire|öğretmen|öğrenci|asker|polis|şoför|pilot|garson|aşçı|gezgin|yolcu(?!l)|göçebe|rahip|kraliçe|kral(?!lık)|prenses|prens|şövalye|büyücü|cadı|robot|android|astronot|kuş(?!a[kt]|k)|kovboy|şerif|dalgıç|hırsız(?!l)|müşteri|mühendis(?!l)|muhafız|savaşçı|samuray|ninja|viking|turist(?!ik)|tamirci|sporcu|güreşçi|boksör|okçu(?!l)|padişah|profesör|ressam|sihirbaz|palyaço|cerrah|kâşif|kaşif|dansçı|müzisyen|kemancı|misafir(?!h))/u;
+const YAKINI = /^(?:(?:anne|baba|dede|nine|teyze|amca|dayı|hala)s[iı]|(?:kardeş|torun|yavru|arkadaş|dost)(?:s?[iıuü]|l[ae]rı)|oğlu|komşusu|çırağı|\p{L}+l[ae]$)/u; // "küçük tilki annesine", "postacı kadın atıyla": iki canlı
+const AYRILAN = /(?:d[ae]n|(?<!kap)t[ae]n|l[ae])$/u; // "ejderhadan prensesi": önceki söz ek aldıysa ikisi ayrı canlıdır
 const CANLI_SAYI = { iki: 1, üç: 2, dört: 3, beş: 4 };
 const canliSay = (metin) => {
   // "Hasta annesine" bir kişidir, "hasta ve hemşire" iki.
   const h = konuHayvani(String(metin || "")).replace(/(?<!\p{L})hasta\s+(?!(?:ve|ile)(?!\p{L}))(?=\p{L})/gu, ""), gorulen = new Map();
-  let n = 0, onceki = "", sayi = 0, sifat = "";
+  let n = 0, onceki = "", sayi = 0, sifat = ""; // onceki: bitişik ve eksiz canlı sözü
   for (const x of h.match(/\p{L}+|[,.;]/gu) || []) {
     const canli = x.match(CANLI_SOZU)?.[0] || (/^\p{L}/u.test(x) && HAYVAN_ADLARI.find(([tr]) => tr.test(x))?.[1]) || "";
     // "Genç balıkçı, yaşlı balıkçı": aynı söz başka sıfatla başka kişidir.
     const baskasi = !gorulen.has(canli) || (sifat && gorulen.get(canli) && !gorulen.get(canli).includes(sifat));
     if (canli && (!onceki || YAKINI.test(x)) && baskasi) n += 1 + sayi + (canli === "ikiz" ? 1 : 0);
     if (canli) gorulen.set(canli, sifat ? `${gorulen.get(canli) || ""} ${sifat}` : gorulen.get(canli) || "");
-    onceki = canli;
+    onceki = canli && !AYRILAN.test(x) ? canli : "";
     sifat = /^(?:genç|yaşlı|küçük|büyük|ihtiyar|minik)$/.test(x) ? x : "";
     sayi = CANLI_SAYI[x] || (canli || /[,.;]/.test(x) ? 0 : sayi);
   }
@@ -2368,6 +2369,15 @@ const hayvanaTarif = (p, konu) => {
   }
   return p;
 };
+// Tarzın cümlesi her sahnenin sonuna zaten eklenir; yazar onu dünyaya da kopyalayınca 50 kelimelik yerin yarısı gidiyor, mekânın ayrıntısı kırpılıyor.
+const tarzsizDunya = (dunya, gorsel) => {
+  const parcalar = (x) => x.replace(/\.$/, "").split(/,\s+(?:and\s+)?/).map((y) => y.trim()), tarz = new Set(parcalar(gorsel.toLowerCase()));
+  return dunya.split(/(?<=\.)\s+/).map((c, i) => {
+    const hepsi = parcalar(c), kalan = hepsi.filter((x) => !tarz.has(x.toLowerCase()));
+    if (!i || hepsi.length - kalan.length < 2) return c;
+    return kalan.length ? `${kalan[0][0].toUpperCase()}${kalan.join(", ").slice(1)}${c.endsWith(".") ? "." : ""}` : "";
+  }).filter(Boolean).join(" ").replace(/\.$/, "");
+};
 // Avlu, bahçe ve meydan açık havadır: "Interior of a castle courtyard" altında gök ve gün batımı yazılıyken kare kapalı salon gibi çiziliyor.
 // "A bakery overlooking the town square" ise dükkândır: aradaki edat yerin kendisini gösterir.
 const ACIK_YER = /^Interior of (?=(?:(?:the|an?) )?(?:(?!(?:overlooking|facing|near|by|beside|next|behind|above|below|beneath|under|off|of|with|and|in|on|at|from|to|across|along|around|inside|outside|opposite|adjacent|leading|opening|looking|connected|attached)\b)[\w'’-]+ ){0,5}(?:courtyard|garden|backyard|farmyard|schoolyard|plaza|square|terrace|rooftop|amphitheat(?:er|re)|stadium)(?:\s*[,.]|\s+(?:with|at|in|under|during|surrounded|paved)\b|$))/i;
@@ -2382,7 +2392,9 @@ const BOS_BASTA = new RegExp(`(^|[.;]\\s+)${BOS_YER}(?:\\s*[.;]\\s*|\\s*,\\s*(?:
 const bosYersiz = (dunya, konu) => (/hedef|nişan|okçu|target|archer/i.test(konu) ? dunya : tekSatir(dunya).replace(BOS_BASTA, (_, bas, harf) => bas + harf.toUpperCase()).replace(BOS_SONDA, "").trim());
 // "A girl in her 7s": onluk yaş kalıbı çocuğa uymaz, model yaşı kendi seçer.
 const COCUK_ONLUGU = /\ban?\s+((?:[\w-]+\s+){0,2})(girl|boy|child|kid|toddler)\s+in\s+(?:her|his|their)\s+(?:early\s+|mid[\s-]+|late\s+)?(1?\d)s\b/gi;
-const cocukYasi = (metin) => metin.replace(COCUK_ONLUGU, (m, sifat, ad, yas) => `${/^A/.test(m) ? "A" : "a"}${/^(?:8|11|18)$/.test(yas) ? "n" : ""} ${yas}-year-old ${sifat}${ad}`);
+// "A small teapot in his mid-adult stage": isteğin yaş alanı eşyaya da doldurulmuş, çaydanlığa insan yüzü çizdirir.
+const YAS_EVRESI = /\s+in\s+(?:his|her|its|their)\s+(?:[\w-]+\s+){0,2}stage(?:\s+of\s+life)?\b/gi;
+const cocukYasi = (metin) => metin.replace(YAS_EVRESI, "").replace(COCUK_ONLUGU, (m, sifat, ad, yas) => `${/^A/.test(m) ? "A" : "a"}${/^(?:8|11|18)$/.test(yas) ? "n" : ""} ${yas}-year-old ${sifat}${ad}`);
 const yazisizPaket = (p, sabit, konu = "") => {
   if (!p) return p;
   const kisi = (k) => (k?.tarif ? { ...k, tarif: cocukYasi(yazisiz(k.tarif)) } : k), sahne = (x) => (x && typeof x === "object" ? { ...x, prompt: yazisiz(x.prompt), ...(x.ara ? { ara: yazisiz(x.ara) } : {}) } : x);
@@ -2419,7 +2431,7 @@ function paketDogrula(ham0, sahneSayisi, secilenStil, konu = "", istek = "") {
   const nesne = tekSatir(p?.nesne?.ad ?? p?.nesne).toLowerCase().replace(/^(?:the|an?)\s+/, "").split(" ").at(-1);
   const esitle = (x) => sabahiEsitle(x, String(p?.dunya));
   const duzDunya = parcaAt(cumleAt(suz(esitle(renkleriAdla(tekSatir(p?.dunya)))), (c) => !c.includes(",") && GORUNMEZ.test(c)), (x) => GORUNMEZ.test(x)).replace(/\.*$/, "").replace(/^inside\b[\s,:]*/i, "Interior of ").replace(/^elsewhere\b[\s,:]*/i, "");
-  const vakitsizDunya = istek ? duzDunya : acikYer(duzDunya);
+  const vakitsizDunya = istek ? duzDunya : acikYer(tarzsizDunya(duzDunya, hamGorsel));
   const anlatilan = (Array.isArray(p?.sahneler) ? p.sahneler : []).slice(0, sahneSayisi).map((x) => tekSatir(`${tekSatir(x?.prompt)} ${tekSatir(x?.yer)}`));
   const vakit = ilkVakit(hamGorsel) || ilkVakit(vakitsizDunya) || cogunVakti(anlatilan);
   const yazilanGok = dunyaVakti(vakitsizDunya, vakit, vakitSozu(vakit, [hamGorsel, vakitsizDunya, ...anlatilan].join(" ")));

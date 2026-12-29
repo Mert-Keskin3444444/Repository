@@ -141,9 +141,20 @@ test("istekteki kalıbın boş yeri ve onluk çocuk yaşı görüntü metnine ge
   assert.ok(!/target/i.test(metin) && metin.includes("houses. The houses stand on the right. It is a cloudy"), metin);
   assert.doesNotMatch(dunyali("A cozy street with houses. The houses stand on the right, the goal lies on the left. It is a cloudy afternoon"), /goal/);
   assert.match(dunyali(SOKAK, "Küçük okçu hedefi tek okla vurur"), /The target lies on the left/);
+  assert.match(olc(paket({ karakter: "A small teapot in his mid-adult stage, cylindrical body made of turquoise ceramic, a stout handle on the side, a small spout and two round black eyes painted on the front" }), "kil", "Küçük çaydanlık karlı bahçede zıplar").metin, /^A small teapot, cylindrical body/);
   const istek = (konu) => goruntuIstegi(konu, { kurgu: {}, sahneler: Array(4).fill({ olay: "Kız koşar.", seslendirme: "Kız durmadan koştu!" }) }, TARZLAR.pixar, { sahne: 4, sure: 20, yayin: "short" });
   assert.match(istek("Küçük kız çatıdan atlar, yavru kediyi kurtarır"), /boyuyla \("the cat"\)/);
   assert.match(istek("Göçebe develeri serbest bırakır, develer suya koşar"), /boyuyla \("the lead camel"\)/);
+});
+
+test("tarzın cümlesi dünya tarifinde yinelenmez; dünyanın kendi ayrıntısı kalır", () => {
+  const ISTASYON = "The train station platform is made of polished grey granite. The tracks lie on the left, the station stands on the right. Nighttime under a deep indigo sky";
+  const say = (metin) => metin.split("\n")[0].match(/crisp line art/gi).length;
+  const metin = olc(paket({ dunya: `${ISTASYON}. Luminous sky, vivid harmonious colors, hand-painted anime film look, detailed painted backgrounds, crisp line art.` }), "anime").metin;
+  assert.ok(say(metin) === 1 && metin.includes("Nighttime under a deep indigo sky. "), metin);
+  assert.match(olc(paket({ dunya: `${ISTASYON}. Luminous sky, wet rails, crisp line art.` }), "anime").metin, /indigo sky\. Wet rails\./);
+  // Tek ortak söz raslantıdır, cümle olduğu gibi kalır.
+  assert.match(olc(paket({ dunya: `${ISTASYON}. Luminous sky, wet rails.` }), "anime").metin, /Luminous sky, wet rails\./);
 });
 
 test("göğe ve renge benzeyen sözlere dokunulmaz", () => {
