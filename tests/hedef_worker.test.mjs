@@ -83,6 +83,16 @@ test("ekran kalanı, kısa yolu ve günde gereken izlenmeyi söyler; Shorts sür
   assert.doesNotMatch(b.son().text, /1 Şubat 2027'den sonra/);
 });
 
+test("alanı eksik ya da bozuk günlük kayıt atlanır, ekranda NaN çıkmaz", async () => {
+  const saglam = { gun: gunu(60), abone: 1, izlenme: 200000 };
+  for (const bozuk of [{ gun: gunu(70), abone: 1 }, { gun: gunu(70), izlenme: 1 }, { abone: 1, izlenme: 1 }, { gun: "3 < 5", abone: 1, izlenme: 1 }, null]) {
+    const b = kur({ izlenme: null, kv: { kanal_gunluk: JSON.stringify([bozuk, saglam, { gun: gunu(7), abone: 300 }]) } });
+    await b.dokun("/kazanc");
+    assert.match(b.son().text, /<b>300\.000<\/b> \/ 3\.000\.000 izlenme/, JSON.stringify(bozuk));
+    assert.doesNotMatch(b.son().text, /NaN|undefined/);
+  }
+});
+
 test("rapor izni yoksa yaklaşık olduğu yazılır ve izin düğmesi çıkar; bir günlük kesintide eski rapor durur", async () => {
   const b = kur({ izlenme: null, kv: { kanal_gunluk: JSON.stringify([{ gun: gunu(60), abone: 1, izlenme: 200000 }]) } });
   await b.dokun("/kazanc");

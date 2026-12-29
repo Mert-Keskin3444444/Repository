@@ -62,9 +62,11 @@ async function onarici(betik = "onar.mjs", ek = {}) {
   git(kok, "clone", "-q", "-b", "feat/evrim-motoru", uzak, depo);
   mesajlar = [];
   sorulan = [];
+  // Tarama kapalı: dilimi saate göre döner, bottaki gizli bir kusur bu testleri yalnız günün o on dakikasında düşürüyordu (29 Aralık 2026,
+  // yayın durdu). Taramanın kendisi onarici_kapi.test.mjs'de sabit dilimle denenir.
   const p = spawn(process.execPath, [`tools/onarim/${betik}`], {
     cwd: depo,
-    env: { PATH: process.env.PATH, HOME: kok, DEPO: depo, DEPO_ADRESI: uzak, BOT_ADRESI: `http://127.0.0.1:${sunucu.address().port}`, WRANGLER: `${process.execPath} ${join(kok, "wrangler.mjs")}`, ARA_MS: "1", CF_ADRESI: "http://127.0.0.1:9", CLOUDFLARE_API_TOKEN: "cf", TARAMA_BOYU: "3", ...ek },
+    env: { PATH: process.env.PATH, HOME: kok, DEPO: depo, DEPO_ADRESI: uzak, BOT_ADRESI: `http://127.0.0.1:${sunucu.address().port}`, WRANGLER: `${process.execPath} ${join(kok, "wrangler.mjs")}`, ARA_MS: "1", CF_ADRESI: "http://127.0.0.1:9", CLOUDFLARE_API_TOKEN: "cf", TARAMA_BOYU: "0", ...ek },
   });
   let cikti = "";
   p.stdout.on("data", (d) => (cikti += d));

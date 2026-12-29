@@ -113,6 +113,14 @@ test("seçilen başlık öteki alanlar korunarak yazılır; eski mesajdaki düğ
     assert.equal(b.json("ceviri_sira")[0].id, V);
   }));
 
+test("YouTube başlığı vermezse öneri istenmez, video okunamadı denir", () =>
+  saatle(async () => {
+    const b = kur({ videolar: [...ESKILER(), video(1, 60, 6 * GUN, { baslik: undefined })], kv: GECMIS });
+    await b.dokun(`/basliklar yaz ${V}`);
+    assert.match(b.son().text, /Video YouTube'dan okunamadı/);
+    assert.equal(b.istekler.length, 0);
+  }));
+
 const degismis = async (kv = {}) => {
   const b = kur({ videolar: [...ESKILER(), video(1, 60, 6 * GUN)], kv: { ...GECMIS, ...kv } });
   await b.dokun(`/basliklar yaz ${V}`);
