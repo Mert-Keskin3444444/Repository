@@ -63,6 +63,7 @@ YUZ_METNI = ("Real unretouched close-up photograph of a real person. {tarif} Nat
 EL_METNI = ("Real unretouched photograph, a close cropped view of the arms and hands in this moment. {sahne} Every hand has five natural fingers, each separate, {eli}, "
             "joined to its sleeve by the wrist, in the same pose, holding exactly what it already holds. {son}")
 _ELDIVEN = re.compile(r"\b(?<!fingerless )(?:gloves?|gloved|mittens?|gauntlets?)\b", re.I)
+_GIYEN = re.compile(r"\bwear(?:s|ing)\b", re.I)
 _KADRAJ_CUMLESI = re.compile(r"\b(?:shot|close-up|closeup|lens|camera)\b", re.I)
 # "a deeply wrinkled face, bushy white eyebrows, thin white hair" yatakta duran yumruğun üstüne yaşlı bir yüz çizdirdi (29 Aralık): yüzü anlatan söz ele
 # yazılmaz, yüze değen elin işi kalır ("lays his palm on her forehead")
@@ -101,7 +102,10 @@ def el_metni(sahne: str, son: str) -> str:
     yüz çizilmesin."""
     cumleler = re.split(r"(?<=[.!?])\s+", _temiz(sahne).removeprefix(FOTOGRAF).removesuffix(_temiz(son)).strip())
     sahne = " ".join(filter(None, (_yuzsuz(x) for x in cumleler if not _KADRAJ_CUMLESI.search(x))))
-    return _temiz(EL_METNI.format(sahne=sahne, son=son, eli="in the same gloves" if _ELDIVEN.search(sahne) else "bare, with knuckles and nails"))
+    # Birkaç kişiden yalnız biri eldivenliyse ötekinin çıplak eline eldiven yazılmaz
+    eli = ("bare, with knuckles and nails" if not _ELDIVEN.search(sahne) else "in the same gloves" if len(_GIYEN.findall(sahne)) < 2 else
+           "gloved or bare exactly as it already is")
+    return _temiz(EL_METNI.format(sahne=sahne, son=son, eli=eli))
 
 
 def kodla(metinler: list[str], cihaz: str) -> list:
@@ -120,6 +124,10 @@ def kodla(metinler: list[str], cihaz: str) -> list:
             x = p.tokenizer([yazi], return_tensors="pt", max_length=512, truncation=True).to(cihaz)
             kodlar.append(p.text_encoder(input_ids=x.input_ids, attention_mask=x.attention_mask, output_hidden_states=True).hidden_states[-2][0].cpu())
     return kodlar
+
+
+def bellek_doldu(exc: Exception) -> bool:
+    return "OutOfMemory" in type(exc).__name__
 
 
 def _bosalt(cihaz: str) -> None:
@@ -143,17 +151,28 @@ class Gercek:
 
     def _ciz(self, boru: str, ad, w: int, h: int, tohum: int, **ek):
         """Çizilen kare; model düştüyse None."""
-        if self.dustu:
-            return None
-        try:
-            return cizdir(getattr(self, boru), self.kod[ad], w, h, tohum, self.cihaz, **ek)
-        except Exception as exc:        # kart belleği gibi bir hata işi durdurmaz
-            print(f"[otonom_gercek] durdu, kareler olduğu gibi kalacak: {type(exc).__name__}: {str(exc)[:160]}", flush=True)
-            self.dustu = True
-        # 7 GB'lık ağ kartta kalırsa bellek hatası sıradaki kareyi çizen klein'e geçer; onu tutan yok, bütün kare adımı düşerdi
-        self.metinden = self.kareden = None
-        _bosalt(self.cihaz)
+        for tur in range(2):
+            if self.dustu:
+                return None
+            try:
+                return cizdir(getattr(self, boru), self.kod[ad], w, h, tohum, self.cihaz, **ek)
+            except Exception as exc:        # kart belleği gibi bir hata işi durdurmaz
+                son, neden = tur or not bellek_doldu(exc), type(exc).__name__
+                print(f"[otonom_gercek] {'durdu, kareler olduğu gibi kalacak' if son else 'kart doldu, bir kez daha denenecek'}: {type(exc).__name__}: {str(exc)[:160]}", flush=True)
+            if son:
+                self.birak(neden)
+            else:
+                _bosalt(self.cihaz)
         return None
+
+    def sayilar(self) -> tuple[int, int, int, int]:
+        return self.dokunulan, self.yuz, self.el, self.supheli
+
+    def birak(self, neden: str) -> None:
+        """Bundan sonra hiçbir kareye dokunulmaz. 7 GB'lık ağ kartta kalırsa bellek hatası sıradaki kareyi çizen klein'e geçer, bütün kare adımı düşerdi."""
+        global hata
+        self.dustu, self.metinden, self.kareden, hata = True, None, None, neden
+        _bosalt(self.cihaz)
 
     def ciz(self, ad, w: int, h: int, tohum: int):
         """Metinden baştan çizilen kare ya da None."""
@@ -229,13 +248,19 @@ def cizdir(boru, kod, w: int, h: int, tohum: int, cihaz: str, **ek):
                     generator=torch.Generator("cpu").manual_seed(tohum), **ek).images[0]
 
 
+hata = ""                   # model açılamadıysa ya da yarıda düştüyse türü: podun günlüğüne giren yok, neden üretim notuna yazılır
+
+
 def hazirla(son: str, metinler: dict, cihaz: str) -> Gercek | None:
     """Tarz gerçekçiyse ve model hazırsa çizen; yoksa None: kareler eskisi gibi çizilir."""
+    global hata
+    hata = ""
     if not acik(son):
         return None
     try:
         return Gercek(metinler, cihaz)
     except Exception as exc:
+        hata = type(exc).__name__
         print(f"[otonom_gercek] açılamadı, kareler olduğu gibi kalacak: {type(exc).__name__}: {str(exc)[:200]}", flush=True)
     _bosalt(cihaz)
     return None

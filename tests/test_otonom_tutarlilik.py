@@ -326,8 +326,9 @@ def test_senaryosu_degisen_is_eski_hikayenin_karelerini_kullanmaz(tmp_path):
     assert kareler("yeni", False, str(ref)) and kareler("yeni", False, str(ref)) and len(cizilen) == 4
     rc[0] = 1                                                                # yeni çizim yarıda kaldı, resimlerin bir kısmı değişti
     assert kareler("üçüncü") is None and "UYARI" in notlar[-1]
+    assert cizilen[4:] == ["üçüncü"] * 2                                     # düşen çizim bir kez de gerçek fotoğraf modeli olmadan denendi
     rc[0] = 0
-    assert kareler("yeni", False, str(ref)) == ["yeni"] and len(cizilen) == 6
+    assert kareler("yeni", False, str(ref)) == ["yeni"] and len(cizilen) == 7
 
 
 def test_gorsel_model_yoksa_zincire_duser_ve_uyarir(tmp_path, monkeypatch):
@@ -903,6 +904,54 @@ def test_nottaki_benzerlik_yeni_yeri_ve_ayrintiyi_saymaz(tmp_path):
     notlar = []
     assert u.sahne_kareleri("a ||| b", True, 1, str(tmp_path), calistir, notlar)
     assert notlar == ["4 sahne tek ana görselden (benzerlik 0.60-0.80), 1 yeni yer"]
+
+
+def test_kare_adimi_kesilecegi_saniyeyi_bilir_ve_suresi_notta_yazar(tmp_path):
+    cagri = []
+
+    def calistir(cmd, zaman, ortam):
+        if cmd[0] != "bash":
+            cagri.append((cmd[cmd.index("--sure") + 1], zaman))
+            Path(cmd[cmd.index("--sonuc") + 1]).write_text(json.dumps({"kareler": ["x"] * 2, "benzerlik": [0.6, 0.8], "sn": 512, "sigmayan": 1,
+                                                                       "gercek": {"kare": 2, "yuz": 1, "el": 0, "supheli_el": 3, "dustu": False}}))
+        return 0, "ok"
+    notlar = []
+    assert u.sahne_kareleri("a ||| b", True, 1, str(tmp_path), calistir, notlar)
+    assert len(cagri) == 1 and float(cagri[0][0]) == cagri[0][1] == 1500
+    assert notlar == ["2 sahne tek ana görselden (benzerlik 0.60-0.80), 512 sn, süre daraldığı için 1 sahnede daha az deneme",
+                      "2 kare gerçek fotoğraf modelinden geçti, 1 küçük yüz yakından çizildi, 3 el düzgün çıkmadı"]
+
+
+@pytest.mark.parametrize("cizim, sozu", [
+    ({"gercek": {}, "gercek_hata": ""}, None), ({"gercek": {}, "gercek_hata": "OSError"}, "UYARI: gerçek fotoğraf modeli açılamadı (OSError), kareler ondan geçmeden çizildi"),
+    ({"gercek": {"kare": 1, "dustu": True}, "gercek_hata": "OutOfMemoryError"}, "1 kare gerçek fotoğraf modelinden geçti, UYARI: model yarıda düştü (OutOfMemoryError)"),
+    ({"gercek": {"kare": 2}, "yargicsiz": True}, "2 kare gerçek fotoğraf modelinden geçti, UYARI: el yargıcı açılamadı, ellere bakılmadı")])
+def test_calismayan_gercek_model_uretim_notunda_gorunur(tmp_path, cizim, sozu):
+    def calistir(cmd, zaman, ortam):
+        if cmd[0] != "bash":
+            Path(cmd[cmd.index("--sonuc") + 1]).write_text(json.dumps({"kareler": ["x"] * 2, "benzerlik": [0.6, 0.8], **cizim}))
+        return 0, "ok"
+    notlar = []
+    assert u.sahne_kareleri("a ||| b", True, 1, str(tmp_path), calistir, notlar)
+    assert notlar[1:] == ([sozu] if sozu else [])
+
+
+@pytest.mark.parametrize("dusen", [0, 1, 2])
+def test_dusen_kare_adimi_gercek_model_olmadan_bir_kez_daha_calisir(tmp_path, dusen):
+    """Karesiz iş Kandinsky ile çizilemez, bütün video Wan'a kalırdı."""
+    ortamlar = []
+
+    def calistir(cmd, zaman, ortam):
+        if cmd[0] != "bash":
+            ortamlar.append(ortam.get("MERT_GERCEK"))
+            if len(ortamlar) <= dusen:
+                return 1, "CUDA error: device-side assert"
+            Path(cmd[cmd.index("--sonuc") + 1]).write_text(json.dumps({"kareler": ["x"] * 2, "benzerlik": [0.6, 0.8]}))
+        return 0, "ok"
+    notlar = []
+    assert bool(u.sahne_kareleri("a ||| b", True, 1, str(tmp_path), calistir, notlar)) == (dusen < 2)
+    assert ortamlar == [None, "0"][:max(1, min(2, dusen + 1))]
+    assert sum("olmadan yeniden denendi: CUDA error" in n for n in notlar) == (dusen > 0) and any("ortak ana görsel çizilemedi" in n for n in notlar) == (dusen == 2)
 
 
 def test_yeni_yerin_ilk_sahnesi_ayrintiysa_sonraki_sahne_ona_bakmaz(tmp_path, monkeypatch):

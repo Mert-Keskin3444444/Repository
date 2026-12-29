@@ -1092,7 +1092,7 @@ def test_hat_denetciyi_kurar_kurulamazsa_kareler_yine_cizilir(tmp_path, rc):
         return (rc if "denetci" in cmd[1] else 0), "ok"
     assert u.sahne_kareleri("a ||| b", True, 1, str(tmp_path), calistir, notlar)
     assert cagri == ["gorsel_kurulum.sh", "denetci_kurulum.sh", "gercek_kurulum.sh", "otonom_kareler.py"]
-    assert sureler[-1] == 1200 + 2 * 90          # uzun hikâyede yeniden çizimler süre sınırına takılıp bütün kareleri düşürmesin
+    assert sureler[-1] == 1200 + 2 * 150          # uzun hikâyede yeniden çizimler süre sınırına takılıp bütün kareleri düşürmesin
     assert "kareler metinle denetlendi (uyum 0.91-0.91)" in notlar and any("denetçisi kurulamadı" in n for n in notlar) == bool(rc)
 
 
