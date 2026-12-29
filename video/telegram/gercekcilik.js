@@ -22,14 +22,21 @@ export const yumusakGolge = (metin) => (typeof metin === "string" ? metin.replac
 const GOK = "(?:sky|skies)";
 const HER_RENK = `(?:${RENK}|indigo|gr[ae]y|black|white|silver|navy)`;
 const GOK_BOYASI = /\b(?:red|crimson|scarlet|orange|amber|copper|yellow|gold(?:en)?|green|emerald|lime|teal|turquoise|purple|violet|magenta|pink|coral)\b/i;
-const GOK_DIZISI = `(?:${TON}[\\s-]+|${BOYA}[\\s-]+)*${HER_RENK}(?:(?:\\s*,\\s*(?:and\\s+)?|\\s+and\\s+|[\\s-]+)(?:${TON}[\\s-]+|${BOYA}[\\s-]+)*${HER_RENK})*`;
+const GOK_SIFATI = `(?:${TON}|${BOYA}|bruised|smoky|dramatic|muted|hazy|stormy)[\\s-]+`;
+const GOK_DIZISI = `(?:${GOK_SIFATI})*${HER_RENK}(?:(?:\\s*,\\s*(?:and\\s+)?|\\s+and\\s+|[\\s-]+)(?:${GOK_SIFATI})*${HER_RENK})*`;
 const ONDEKI = new RegExp(`\\b(?:(an?)\\s+)?(${GOK_DIZISI})((?:\\s+(?!(?:and|or|of|in|on|with|under)\\b)[a-z-]+){0,2}?)\\s+(${GOK})\\b`, "gi");
 const FIIL = "(?:is|are|glows?|burns?|blazes?|turns?|hangs)";
-const BAG = `(?:now|all|with|in|an?|the|hints?|streaks?|bands?|shades?|of|tinged|tinted|streaked|painted|washed|stained|lit|ablaze|glowing|burning|${TON}|${BOYA})`;
+const BAG = `(?:now|all|with|in|an?|the|hints?|streaks?|bands?|shades?|of|tinged|tinted|streaked|painted|washed|stained|lit|ablaze|awash|aglow|alight|glowing|burning|${TON}|${BOYA})`;
 const ARDINDAN = new RegExp(`\\b(${GOK})(\\s+(?:overhead|above(?!\\s+(?:the|an?|his|her|its)\\b)))?(?:,(?=\\s+(?:now\\s+)?(?:tinged|tinted|streaked|painted|washed|stained|lit|ablaze|glowing|burning)\\b))?((?:\\s+(?:${FIIL}|${BAG}))+)\\s+(${GOK_DIZISI})(?:\\s+(?:light|glow|haze|hues?|tones?|blaze))?(?![^.,;]*\\bhorizon\\b)(?=\\s*(?:[,.;!]|$)|\\s+(?:at|over|and|as|behind|in|with|while|above|during|near)\\b)`, "gi");
+const DOLDURAN = new RegExp(`\\b(?:the\\s+)?(${GOK_DIZISI})\\s+(?:light|glow|hues?|tones?|streaks?|clouds)\\s+(?:fills?|paints?|streaks?|wash(?:es)?|floods?|lights?|covers?)\\s+the\\s+(${GOK})\\b`, "gi");
 const ALCAK_GUNES = /\b(?:sunset|sundown|sunrise|daybreak|dusk|dawn|twilight|golden hour|late[- ]afternoon|early morning|evening)\b/i;
 const KAPALI = /\b(?:overcast|storm(?:s|y|ing)?|rain(?:s|y|ing|fall)?|thunder\w*|downpour|heavy (?:grey |gray |dark )?clouds|snow(?:s|y|ing|fall)?|blizzard|fogg?y?)\b/i;
 const GECE = /\b(?:night|midnight|moonlight|moonlit|starlit|starry)\b/i;
+// "Gün batımında" yalnız vakittir, ufuktaki parıltı onu karşılar; göğün rengini Mert kendisi söylediyse kalır.
+const TR_RENK = "(?:kızıl|kırmızı|kıpkırmızı|mor|pembe|turuncu|yeşil|sarı|altın(?!da)|(?:alev|ateş|kan)(?!\\p{L}))";
+const TR_GOK = "(?:gök(?!kuşağı|delen)|bulut|ufuk|ufk|gün ?bat)";
+const GOK_ISTEGI = new RegExp(`gökkuşağı|kuzey ışı|(?<!\\p{L})${TR_RENK}(?:\\s+\\p{L}+)?\\s+${TR_GOK}|${TR_GOK}\\p{L}*(?<![dt][ae]n?|ken)\\s+(?:\\p{L}+\\s+)?${TR_RENK}(?!\\p{L}{3})|\\b(?:${RENK})\\s+sky\\b`, "iu");
+export const gokIstendi = (istenen) => GOK_ISTEGI.test(istenen);
 // Göğün gerçekten boyandığı dünya: kızıl gezegen, kum fırtınası, yangın, kuzey ışığı. Orada yalnız abartı sözü düşer.
 const BOYALI_DUNYA = /\b(?:mars|martian|planet|alien|moon base|aurora|northern lights|volcan\w*|lava|wildfire|burning (?:city|forest|building)|sand ?storm|dust ?storm|haboob|eclipse|nebula|underwater)\b/i;
 const UFUK = / with an? (?:[\w-]+ ){0,3}(?:glow|haze) (?:low )?(?:on|near|along|at|above) the horizon/gi;
@@ -40,6 +47,7 @@ export const gercekGok = (dunya) => {
   const parilti = (renk) => ` with a soft ${/orange|red|crimson|scarlet|amber|copper|coral/i.test(renk) ? "orange" : /gold|yellow/i.test(renk) ? "golden" : "pink"} glow on the horizon`;
   const renk = gece ? "dark blue" : kapali ? "muted grey" : alcak ? "pale" : "pale hazy blue";
   return dunya
+    .replace(DOLDURAN, (m, dizi, gok) => (GOK_BOYASI.test(dizi) ? `${/^[A-Z]/.test(m) ? "The" : "the"} ${gok} is ${renk}${alcak ? parilti(dizi) : ""}` : m))
     .replace(ONDEKI, (m, bir, dizi, ara, gok) => (GOK_BOYASI.test(dizi) ? `${tanim(bir, renk)}${renk}${ara} ${gok}${alcak ? parilti(dizi) : ""}` : m))
     .replace(ARDINDAN, (m, gok, yon = "", bag, dizi) => {
       if (!GOK_BOYASI.test(dizi)) return m;
@@ -48,6 +56,9 @@ export const gercekGok = (dunya) => {
     });
 };
 /** Sahne göğe renk yazamaz; ufuktaki parıltı yalnız dünya tarifindedir. */
+// "Against the purple horizon": ufkun boyası da düşer, ışığı vakit zaten söylüyor.
+const BOYALI_UFUK = new RegExp(`\\b(?:(an?)\\s+)?(${GOK_DIZISI})\\s+(?=horizon\\b)`, "gi");
+export const sadeUfuk = (metin, dunya = "") => (typeof metin === "string" && !BOYALI_DUNYA.test(dunya) ? metin.replace(BOYALI_UFUK, (m, bir, dizi) => (GOK_BOYASI.test(dizi) ? (bir ? `${bir[0]} ` : "") : m)) : metin);
 export const ufuksuz = (dunya) => dunya.replace(UFUK, "");
 
 /** Görüntü yazarının isteğindeki üç söz; çizilen görünümde ve tanıtımda eskisi kalır. */
@@ -82,4 +93,4 @@ export const gercekcilestir = (p, stil, istenen, sabit) => {
   };
 };
 
-export const GERCEKCILIK_KURALLARI = [boyasiz, BOYA_SOZU, yumusakGolge, YUZ_GOLGESI, gercekGok, ONDEKI, ARDINDAN, ALCAK_GUNES, KAPALI, GECE, BOYALI_DUNYA, GOK_BOYASI, ufuksuz, UFUK, gercekRenkli, giysiRengi, gokMaddesi, yuzIsigi, PARLAK_ISTEK, gercekcilestir];
+export const GERCEKCILIK_KURALLARI = [boyasiz, BOYA_SOZU, yumusakGolge, YUZ_GOLGESI, gercekGok, ONDEKI, ARDINDAN, DOLDURAN, gokIstendi, GOK_ISTEGI, ALCAK_GUNES, KAPALI, GECE, BOYALI_DUNYA, GOK_BOYASI, ufuksuz, UFUK, sadeUfuk, BOYALI_UFUK, gercekRenkli, giysiRengi, gokMaddesi, yuzIsigi, PARLAK_ISTEK, gercekcilestir];
