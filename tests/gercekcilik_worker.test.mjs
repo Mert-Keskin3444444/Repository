@@ -1,0 +1,81 @@
+// Gerçekçi tarzda kare modelini çizgi filme kaydıran sözler: boya gibi gök, parlak renk, yarısı simsiyah yüz.
+import assert from "node:assert/strict";
+import { readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+import { pathToFileURL } from "node:url";
+import { boyasiz, gercekGok, yumusakGolge } from "../video/telegram/gercekcilik.js";
+import { TARZLAR } from "../video/telegram/tarz.js";
+
+const KAYNAK = new URL("../video/telegram/cloudflare_worker.js", import.meta.url);
+const kopya = join(tmpdir(), `gercekcilik_worker_${process.pid}.mjs`);
+writeFileSync(kopya, readFileSync(KAYNAK, "utf8").replace(/from "\.\//g, `from "${new URL("./", KAYNAK).href}`) + "\nexport { goruntuIstegi, paketDogrula };\n");
+const { goruntuIstegi, paketDogrula } = await import(pathToFileURL(kopya).href).finally(() => rmSync(kopya, { force: true }));
+
+const ADAM = "A lean man in his early forties with short dark hair, brown eyes, a vivid crimson wool scarf, a sand-colored linen coat, dark trousers and worn leather boots";
+const DUNYA = "Endless dunes of cracked ochre sand stretch under a blazing orange sky, a dry clay basin lies on the left, a weathered wooden crate stands on the right, midday heat haze";
+const paket = (ek = {}, sahne = {}) => ({
+  baslik: "Göçebe suyu nasıl buldu?", aciklama: "Çölde kalan göçebe suyun izini sürer. Sizce nereye gidiyor?", ilk_yorum: "Siz olsanız hangi yöne giderdiniz?",
+  karakter: ADAM, ikinci: null, nesne: null, dunya: DUNYA, anlatici: "erkek",
+  sahneler: ["He digs into the dry clay with both hands, shoulders heaving", "He runs down the long dune, boots sliding in the sand", "He drags the crate across the clay, back bending hard"].map((x) => ({
+    yer: "", ara: "", seslendirme: "Göçebe suyun kokusunu aldı ve durmadan kazdı!",
+    prompt: `${x}. His vivid crimson wool scarf whips under the blazing orange sky. Side light strikes from the left, half of his face in deep shadow. Waist-up medium tracking shot, 35mm lens.`, ...sahne,
+  })),
+  ...ek,
+});
+const olc = (p, tarz = "sinematik", konu = "Göçebe çölde su arar", istek) => {
+  const x = paketDogrula(p, 3, TARZLAR[tarz], konu, istek);
+  return { ...x, metin: x.sahneler.map((s) => s.prompt).join("\n") };
+};
+
+test("gerçekçi tarzda gök boyanmaz, renk abartısı düşer, gölgedeki yüz yarısı görünür; kusur doğmaz", () => {
+  for (const tarz of ["sinematik", "doga", "mitoloji", "western"]) {
+    const { metin, kusurlar } = olc(paket(), tarz);
+    assert.ok(!/blazing|vivid|orange|deep shadow/i.test(metin), metin);
+    assert.ok(metin.includes("under a pale hazy blue sky") && metin.includes("under the blue sky") && metin.includes("half of his face in soft open shade"), metin);
+    assert.ok(metin.includes("a crimson wool scarf") && metin.includes("His crimson wool scarf whips"), metin);
+    assert.ok(!kusurlar.some((k) => /gökyüzü|vakit/.test(k)), String(kusurlar));
+  }
+});
+
+test("gün batımında renk ufka iner; kızıl gezegende, neon şehirde, çizilen görünümde ve Mert göğü kendisi istediğinde gök yazıldığı gibi kalır", () => {
+  assert.match(olc(paket({ dunya: DUNYA.replace("midday heat haze", "sunset") })).metin, /under a pale sky with a soft orange glow on the horizon[\s\S]*under the sky\./);
+  assert.match(olc(paket({ dunya: DUNYA.replace("Endless dunes", "Endless dunes of Mars") })).metin, /under an orange sky/);
+  assert.match(olc(paket(), "neon").metin, /vivid crimson wool scarf[\s\S]*under a blazing orange sky|under a blazing orange sky[\s\S]*vivid crimson/);
+  assert.match(olc(paket(), "anime").metin, /blazing orange sky[\s\S]*half of his face in deep shadow/);
+  assert.match(olc(paket(), "sinematik", "Göçebe turuncu gökyüzünün altında su arar").metin, /orange sky/);
+  // Tek sahnesi değişen işte kahraman ve dünya öteki sahnelerle aynı kalır.
+  assert.match(olc(paket(), "sinematik", "Göçebe çölde su arar", "koşsun").metin, /vivid crimson wool scarf, a sand-colored[\s\S]*under a blazing orange sky/);
+});
+
+test("göğe ve renge benzeyen sözlere dokunulmaz", () => {
+  for (const x of [
+    "rough grey sea under a dark grey sky", "a clear blue sky, red roofs", "the sky above the red roofs is grey", "midday with bright sun, clear sky, soft golden light, muted palette",
+    "a pale sky with a faint orange glow near the horizon at dawn", "a stone pier at midnight, a black starry sky",
+  ]) assert.equal(gercekGok(x), x);
+  for (const x of ["a neon green pharmacy sign", "a blazing torch and a fiery oven", "vivid memories of the red house", "a bright orange rain jacket"]) assert.equal(boyasiz(x), x);
+  for (const x of ["He stands in deep shadow", "the cat hides its head in the shadow of the wall", "The stairs vanish in darkness"]) assert.equal(yumusakGolge(x), x);
+  assert.equal(boyasiz("He runs. Vivid crimson cloth flutters over a vibrant, saturated orange coat."), "He runs. Crimson cloth flutters over an orange coat.");
+  assert.equal(gercekGok("a heavy, overcast sky in deep violet and purple hues, dusk"), "a heavy, overcast sky, muted grey, dusk");
+  // Uzun ve yinelenen metinde desenler yavaşlamaz.
+  for (const x of ["sky, tinged ", "vivid, ", "deep orange and ", "half of his face ", "the orange-red-gold "]) {
+    const bas = performance.now(), uzun = x.repeat(400);
+    boyasiz(uzun), yumusakGolge(uzun), gercekGok(uzun);
+    assert.ok(performance.now() - bas < 200, `${x}: ${performance.now() - bas} ms`);
+  }
+});
+
+test("yazara gerçekçi tarzda gerçek gök, gerçek kumaş rengi ve yumuşak yüz ışığı söylenir; çizilen görünümde eski sözler kalır", () => {
+  const istek = (tarz) => goruntuIstegi("Göçebe çölde su arar", { kurgu: {}, sahneler: Array(4).fill({ olay: "Göçebe kazar.", seslendirme: "Göçebe durmadan kazdı!" }) }, TARZLAR[tarz], { sahne: 4, sure: 20, yayin: "short" });
+  assert.match(istek("sinematik"), /TEK ayırt edici renk olsun[\s\S]*göğün gerçek rengi[\s\S]*the shaded side of \[his\] face still softly lit/);
+  assert.match(istek("anime"), /TEK doygun renk olsun[\s\S]*gökyüzünün rengi[\s\S]*yüzün bir yanı gölgede kalır/);
+  assert.doesNotMatch(istek("neon"), /göğün gerçek rengi/);
+});
+
+test("gerçekçi görünümlerin hepsi gerçek film karesi diye başlar, boya ve parlama sözü geçmez", () => {
+  for (const [k, t] of Object.entries(TARZLAR).filter(([, x]) => x.grup === "gercek")) {
+    assert.match(t.gorsel, /^Real live-action [^,]*\bframe\b/, k);
+    assert.doesNotMatch(t.gorsel, /\blook\b|painterly|magical|epic fantasy|animat|vivid|golden/i, k);
+  }
+});
