@@ -258,14 +258,31 @@ def test_balikta_insan_bacagi_sorulur():
 
 @pytest.mark.parametrize("isi", ["bird watcher", "luthier", "piano tuner", "chimney sweep", "stonemason", "cartographer", "gondolier", "bell ringer", "kite maker", "outlaw", "drifter",
                                  "lion tamer", "snake charmer", "goat herder", "dragon slayer", "fire eater", "knife thrower", "gold prospector", "choreographer", "shipwright", "sherpa",
-                                 "headmaster", "husband", "wife", "octogenarian"])
+                                 "headmaster", "husband", "wife", "octogenarian", "ski jumper", "town crier", "organ grinder", "pole vaulter", "rickshaw puller", "milliner", "news anchor", "angel"])
 def test_seyrek_meslek_insan_sayilir(isi):
     assert d._insan(f"A {isi} with white hair, wearing a khaki vest.") == 1
 
 
-@pytest.mark.parametrize("tarif", ["A giant anteater with a long snout.", "A ship model with white sails.", "A laser printer with a red light.", "A goat with a bell.", "An elephant matriarch with long tusks."])
+@pytest.mark.parametrize("tarif", ["A giant anteater with a long snout.", "A ship model with white sails.", "A laser printer with a red light.",
+                                   "A coffee grinder with a brass handle.", "A rusty anchor with a chain.", "A goat with a bell.", "An elephant matriarch with long tusks."])
 def test_meslege_benzeyen_ad_insan_sayilmaz(tarif):
     assert not d._insan(tarif)
+
+
+@pytest.mark.parametrize("bas, soru", [
+    ("A friendly skeleton with a black top hat.", "a skeleton"), ("A zombie with grey skin and a torn brown suit.", "a zombie"), ("A green alien with large black eyes.", "an alien"),
+    ("A blue genie with a black goatee.", "a genie"), ("A two-headed ogre with green skin.", "an ogre"), ("A white unicorn with a silver horn.", "a unicorn"), ("An old owl with one eye.", "an owl")])
+def test_masal_yaratiginin_turu_sorulur(bas, soru):
+    """İskelet, zombi, uzaylı ve cin kahramanda denetçi hiçbir şey sormuyordu: kare insan ya da başka bir yaratık çıksa da geçiyordu."""
+    sorular = d.ana_sorulari(f"{bas} A misty forest clearing at dawn.")
+    assert ("tur", f"Is the main character in this image {soru}?", True) in sorular and any(t == "ikiz" for t, *_ in sorular)
+
+
+def test_kayakla_atlayan_kazakli_sanilmaz():
+    """"A ski jumper ..." tarifinde denetçi "Is the man wearing a jumper?" diye soruyor, kırmızı tulumlu doğru kareyi eliyordu."""
+    bas = "A ski jumper in his twenties with short brown hair, wearing a red suit and a white helmet. A steep white slope in the Alps."
+    assert not any("jumper" in str(x[1]) for x in d.ana_sorulari(bas))
+    assert any("green jumper" in str(x[1]) for x in d.ana_sorulari("A man in his twenties with brown hair, wearing a green wool jumper. A quiet street."))
 
 
 def test_tek_goz_sahnelerde_iki_goz_diye_sorulur():

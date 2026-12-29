@@ -491,6 +491,21 @@ def _cizim_filmi(sahneler: list[str]) -> bool:
     return bool(sahneler) and all(CIZIM.search(s) for s in sahneler)
 
 
+# "He sits on the rope and cracks an egg": cambaz ipin üstünde, havada oturdu, birinde üçüncü bacağı çıktı. "Legs hanging down", "astride" yazımları da havada
+# bıraktı; tek dizinin üstünde çökünce ipe bastı (29 Aralık). Bahçedeki salıncak ipi, kuş ve kedi sayılmaz.
+_IP = r"(?:tightrope|high[- ]?wire|slackline|rope|wire|cable)(?![- ](?:cars?|bridges?|fences?|ladders?|swings?|nets?|railings?)\b)"
+_IPTE_OTURUR = re.compile(r"\bsits(?:\s+down)?(?P<nasil>\s+(?:calmly|quietly|carefully|slowly|still|alone))?\s+on\s+the\s+(?P<ip>(?:(?:taut|tight|thin|thick|hemp|steel|swaying|high)\s+){0,2}"
+                          rf"{_IP})\b", re.I)
+
+
+def ipte_oturan(metin: str) -> str:
+    """"He sits on the rope beside the stove" -> "He kneels on one knee on the rope beside the stove"; ip gerili ve kahraman insansa."""
+    from otonom_denetci import _insan
+    if not _IPTE_OTURUR.search(metin) or not _GERGIN.search(metin) or _insan((_cumleler(metin) or [""])[0]) != 1:
+        return metin
+    return _IPTE_OTURUR.sub(lambda m: f"kneels{m['nasil'] or ''} on one knee on the {m['ip']}", metin)
+
+
 def benzetmesiz(metin: str, cizim: bool = False) -> str:
     """Modelin sözcüğü sözcüğüne çizdiği sözü siler. "the size of a large house cat" -> "small", "bigger than a cat" -> "large",
     "frost-nipped cheeks" -> "flushed cheeks", "spiderweb crack" -> "branching crack", "stands darker behind" -> "stands behind". cizim: çizim tarzındaki filmde
@@ -503,7 +518,7 @@ def benzetmesiz(metin: str, cizim: bool = False) -> str:
             return f" {boy}{m[4] or ''}"
         surer = m[4] or re.match(r" (?!and\b|or\b)[a-z]", metin[m.end():])
         return boy if m[5] else f", {boy}," if surer else f", {boy}"
-    metin = kani_dogal(postu_yaz(turunu_yaz(metin)))
+    metin = ipte_oturan(kani_dogal(postu_yaz(turunu_yaz(metin))))
     for kalip, yerine in AG:
         metin = kalip.sub(yerine, metin)
     if not cizim:
@@ -1917,7 +1932,6 @@ _SU_DISI = re.compile(r"\b(?:sky|skies|clouds?|air|space|stars|galaxy|city|stree
 # Niagara'nın üstüne gerili ipte yürüyen cambaz ana karede ipin yanında havada duruyordu; sahneler onu olduğu gibi kopyaladı, denge sırığı bile çizilmedi
 # (29 Aralık). Ayakların ipe bastığı yazılınca iki denemenin ikisinde de ipin üstündeydi. "Both arms spread wide" sahnelere de geçti, üçüncü kol çizdirdi.
 IPTE = "The character stands on the {0} with both feet, the {0} running straight under the soles."
-_IP = r"(?:tightrope|high[- ]?wire|slackline|rope|wire|cable)"
 _IPTE_IS = (r"(?:walks?|steps?|stands?|balances|sits?|dances|inches|edges|shuffles|moves|creeps|strides|runs|kneels|crouches|lies|wobbles|sways|pauses|stops|crosses|"
             r"is (?:walking|standing|balancing|sitting|dancing))\b(?:,?\s+(?!(?:off|from|to|toward|towards|onto|down|beside|under|the|an?)\b)[\w'-]+){0,6}?,?"
             rf"(?:\s+(?:on|along|across|in the middle of)(?:\s+top\s+of)?|(?<=crosses))\s+(?:the|an?|his|her)\s+(?:(?!(?:of|on|in|with|and|to|toward|towards|from|by|near|beside|under|the|an?)\b)[\w-]+,?\s+){{0,3}}{_IP}\b")
