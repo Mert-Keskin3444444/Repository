@@ -72,6 +72,20 @@ def test_secilmediyse_bot_aranmaz(bot, kayit):
     s.sil(None)
 
 
+def test_yuklenen_muzik_ayni_yoldan_gelir(bot, tmp_path):
+    """Seçilmemişse ya da video müziksizse bota gidilmez; gelmezse nedeni video notuna yazılacak biçimde döner."""
+    for job in ({}, {"muzik_kayit": None}, {"muzik_kayit": {"ad": "x"}}, {"muzik_kayit": {"id": "m1"}, "muzik": "yok"}):
+        assert s.muzik_al(job) == ("", "") and not bot["istekler"]
+    bot["gelen"] = (200, b"ID3" * 9000)
+    yol, uyari = s.muzik_al({"muzik_kayit": {"id": "m 1", "ad": "Şarkım"}, "muzik": "kisik"})
+    assert bot["istekler"] == [("/kuyruk_api/muzik?id=m%201", "K")] and uyari == "" and Path(yol).read_bytes() == b"ID3" * 9000
+    s.klasoru_sil(yol)
+    bot["gelen"] = (404, b"")
+    yol, uyari = s.muzik_al({"muzik_kayit": {"id": "m1"}})
+    assert yol == "" and uyari.startswith("UYARI: yüklediğin müzik bottan alınamadı, hazır müzik çaldı (") and "404" in uyari
+    assert os.listdir(tmp_path) == []
+
+
 ISTEK = {"ses": "m3k", "soz": "Merhaba, bu ses benim ve videolarda kullanılmasına izin veriyorum.", "an": 5}
 
 

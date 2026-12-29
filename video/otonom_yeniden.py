@@ -2,7 +2,7 @@
 
 Yayınlanan videonun yazısız görüntüsü ve okuması SAKLI klasöründe durur: en çok 10 video, 7 gün. Mert botta seçip sıraya koyunca
 (video/telegram/cizmeden.js) kuyruğa asıl işin kopyası girer: "hazir_video": "kurgu:<asıl iş>" ve "yeniden": {"asil", "ses", "ton",
-"paylas"}. Yenisi YouTube'a hep gizli yüklenir, herkese açmak Mert'in dokunuşuna kalır. Yalnız kapak değiştiyse ("kapak": YouTube'daki video)
+"muzik", "paylas"}. Yenisi YouTube'a hep gizli yüklenir, herkese açmak Mert'in dokunuşuna kalır. Yalnız kapak değiştiyse ("kapak": YouTube'daki video)
 yeni video yüklenmez, o videonun kapağı yenilenir. Saklama asıl üretimi hiçbir durumda düşürmez.
 
 "yeniden"de "sahne" (1'den sayılır) varsa yalnız o sahne baştan çizilir: karesi saklanan ana görselden ve yüz portrelerinden, klibi o kareden. Yeni
@@ -30,7 +30,7 @@ EN_COK_BEKLEME = 1.5            # sözler görüntüden bundan uzunsa son kare g
 ISARET = "kurgu:"
 KARELER = "kareler.json"        # sahne kareleri, ana görsel ve yüz portreleri; yoksa tek sahne değiştirilemez
 _KARE = "kare_"                 # o resimlerin adı böyle başlar
-_YERLER = {"klasor", "goruntu", "birlesik", "parcalar", "yuzler"}      # Kurgu'nun ayrı saklanan alanları; ötekiler, sonradan eklenen de, olduğu gibi yazılır
+_YERLER = {"klasor", "goruntu", "birlesik", "parcalar", "yuzler", "muzik_dosya"}      # Kurgu'nun ayrı saklanan alanları; ötekiler, sonradan eklenen de, olduğu gibi yazılır
 
 
 def _boyut(klasor: str) -> int:
@@ -274,8 +274,9 @@ def _ac(asil: str, klasor: str):
     return k._replace(boyut=tuple(x["boyut"])), x["yuzler"], [(no, os.path.join(depo, ad), sn) for no, ad, sn in x["satirlar"]], oa.Yerlesim(*x["yer"]), x["hizalar"]
 
 
-def kur(job: dict, metin: dict, kendi_ses, calistir, notlar: list[str]) -> str:
-    """Düzeltilmiş videonun dosyası; yalnız kapak isteniyorsa kapağın yanında duracağı ad. Olmazsa RuntimeError."""
+def kur(job: dict, metin: dict, kendi_ses, calistir, notlar: list[str], muzik_dosya: str = "") -> tuple:
+    """(düzeltilmiş videonun dosyası, Kurgu, okuma); yalnız kapak isteniyorsa (kapağın yanında duracağı ad, None, None). Olmazsa RuntimeError.
+    Sahnesi değişenin Kurgu'su sakla() ile kendi adıyla saklanır; ötekilerin görüntüsü asılın kaydındadır, yalnız okunur."""
     import otonom_altyazi
     import otonom_audio as oa
     import otonom_uretim as u
@@ -290,14 +291,19 @@ def kur(job: dict, metin: dict, kendi_ses, calistir, notlar: list[str]) -> str:
     ruh = str(job.get("anlatici")) if istek.get("ton") and job.get("anlatici") in oa.RUHLAR else k.ruh
     cins = str(job.get("anlatici_cins")) if istek.get("ses") and job.get("anlatici_cins") in oa.CINSLER else k.cins
     stil, renk = otonom_altyazi.stil_sec(str(job.get("altyazi") or "oto"), ruh)
-    k = k._replace(ruh=ruh, cins=cins, stil=stil, renk=renk, muzik=str(job.get("muzik") or ""),
+    k = k._replace(ruh=ruh, cins=cins, stil=stil, renk=renk, muzik=str(job.get("muzik") or ""), muzik_dosya=muzik_dosya,
                    yuzler=functools.cache(lambda: u.kapak_yuzleri(k.birlesik, klasor, calistir) if yuzler is None else yuzler))
     if istek.get("kapak"):
         out = os.path.join(klasor, "kapak.mp4")
         u.kapakla(k, metin["kapak"], k.metinler, yer, out, notlar)
         if not os.path.isfile(out + ".kapak.jpg"):
             raise RuntimeError("kapak çizilemedi")
-        return out
+        return out, None, None
+    if istek.get("muzik"):              # istenen müzik çalınamıyorsa eskisinin aynısı yeniden yüklenmesin
+        try:
+            oa.kendi_muzigi(muzik_dosya)
+        except Exception as exc:
+            raise RuntimeError(f"yüklediğin müzik açılamadı ({str(exc)[:80]})") from exc
     if istek.get("ses") or istek.get("ton"):
         klon = bool(job.get("anlatici_kayit"))
         if klon and not kendi_ses:
@@ -317,28 +323,7 @@ def kur(job: dict, metin: dict, kendi_ses, calistir, notlar: list[str]) -> str:
     if not u.kurgula(k, satirlar, k.metinler, yer, (lambda: hizalar) if hizalar is not None else None, out, calistir, notlar):
         raise RuntimeError("son kodlama başarısız")
     u.kapakla(k, metin["kapak"], k.metinler, yer, out, notlar)
-    if istek.get("sahne"):
-        try:                            # yenisinin de sesi, altyazısı ve başka bir sahnesi değişebilsin; yükleme bitince yerine_koy taşır
-            _sakla(os.path.join(klasor, "sakli"), k, {"satirlar": satirlar, "yer": yer, "hizalar": hizalar})
-        except Exception as exc:
-            print(f"[yeniden] yeni görüntü saklanamadı: {type(exc).__name__}: {exc}", flush=True)
-    return out
-
-
-def yenisini_sakla(job: dict) -> list[dict]:
-    """Sahnesi değişen video yüklendi: kaydı kendi adıyla saklananlara girer. Duranların listesi; bu işin kaydı yoksa boş. Hiçbir hata dışarı çıkmaz."""
-    kaynak, hedef = os.path.join(calisma(job), "sakli"), os.path.join(SAKLI, os.path.basename(str(job["id"])))
-    try:
-        if not os.path.isfile(os.path.join(kaynak, "kurgu.json")):
-            return []
-        shutil.rmtree(hedef, ignore_errors=True)
-        os.makedirs(SAKLI, exist_ok=True)
-        os.replace(kaynak, hedef)
-        os.utime(hedef)
-        return temizle()
-    except Exception as exc:
-        print(f"[yeniden] yeni görüntü saklanamadı: {type(exc).__name__}: {exc}", flush=True)
-        return []
+    return out, k, {"satirlar": satirlar, "yer": yer, "hizalar": hizalar}
 
 
 def calisma(job: dict) -> str:

@@ -36,6 +36,6 @@ test("tamamlanan adım işaretlenir ve düğmesi kalkar; RunPod okunamazsa bakiy
   });
   assert.match(metin, /Kurulum tamam/);
   assert.doesNotMatch(metin, /[Bb]akiye/);
-  assert.deepEqual([metin.match(/✅/g).length, metin.match(/⬜ <b>[^<]+/g)], [8, ["⬜ <b>İngilizce sesli sürümü aç"]]);
+  assert.deepEqual([metin.match(/✅/g).length, metin.match(/⬜ <b>[^<]+/g)], [8, ["⬜ <b>Yabancı dilde sesli sürümü aç"]]);
   assert.deepEqual(tuslar, ["/sosyal", "/devir", "/yardim", "/panel"]);
 });

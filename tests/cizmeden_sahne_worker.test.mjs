@@ -186,3 +186,19 @@ test("sahnesi değişen video kendi görüntüsünden düzeltilir: ikinci sahnes
   const c = kur({ kayit, kv: { ...kv, kurgu_sakli: [{ id: "a1", ts: Date.now(), cins: "kadin", ruh: "huzun", sahne: true }] } });
   assert.match((await c.dokun("/cizmeden b2")).text, /saklı değil/);
 });
+
+test("sahnesi değişen videoda Mert'in yüklediği müzik kalır; ilk kez yayınlanacaksa öteki dillerin süresi ve ücreti de yazılır", async () => {
+  const muzik_kayit = { id: "m1", ad: "Şarkım" };
+  const hesap = (id, dil, acik = true) => ({ id, b: "1", org: "o", kanal: `k${id}`, platform: "tiktok", ad: `h${id}`, acik, dil });
+  const kv = { sosyal_hesap: { hesaplar: [hesap("1", "en"), hesap("2", "de"), hesap("3", "es", false), hesap("4")] }, muzigim: { secili: "", liste: [] } };
+  const b = kur({ is: { muzik_kayit }, kayit: { durum: "onay" }, kv });
+  assert.doesNotMatch((await b.dokun(KOMUT)).text, /hâli de/);
+  const m = await b.dokun(`${KOMUT} sahne 2 ayni`);
+  assert.match(m.text, /🎵 Müzik: 🎼 Şarkım\n/);
+  assert.match(m.text, /🗣 İngilizce ve Almanca hâli de yenisinden yapılır, yaklaşık 8 dakika ve \$0\.0\d ekler/);
+  await b.dokun(`${KOMUT} sirala`);
+  const [yeni] = b.json("uret_kuyruk");
+  assert.deepEqual([yeni.muzik_kayit, yeni.yeniden], [muzik_kayit, { asil: "a1", eski: VID, ses: false, ton: false, sahne: 2, paylas: true }]);
+  // Yayınlanan videonun öteki dilleri çoktan çıktı: ikincisi yapılmaz, bedeli de yazılmaz
+  assert.doesNotMatch((await kur({ kv }).dokun(`${KOMUT} sahne 2 ayni`)).text, /hâli de/);
+});

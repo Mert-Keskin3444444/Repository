@@ -64,23 +64,33 @@ def test_goruntu_yeniden_cizilmeden_ses_altyazi_ve_kapak_degisir(disk, monkeypat
     sakli = {p.name: p.stat().st_mtime for p in (tmp_path / "kurgu/42").iterdir()}
     isler.clear()
     yazili = json.loads((tmp_path / "kurgu/42/kurgu.json").read_text(encoding="utf-8"))     # Kurgu'ya sonradan eklenen ayar da saklanır
-    assert set(u.Kurgu._fields) - {"klasor", "goruntu", "birlesik"} <= set(yazili) and "muzik" in yazili
+    assert set(u.Kurgu._fields) - {"klasor", "goruntu", "birlesik", "muzik_dosya"} <= set(yazili) and "muzik" in yazili
 
     # Yalnız altyazı: okuma aynı kalır, hiçbir model çalışmaz
     notlar = []
-    bir = y.kur({"id": "y1", "altyazi": "yok", "yeniden": {"asil": "42"}}, METIN, None, calistir, notlar)
+    bir = y.kur({"id": "y1", "altyazi": "yok", "yeniden": {"asil": "42"}}, METIN, None, calistir, notlar)[0]
     assert Path(bir).name == "otonom_y1_720p60.mp4" and isler == [] and "altyazı: yok" in notlar
     asil = tmp_path / "otonom_42_720p60.mp4"
     assert _iz(bir, "a") == _iz(asil, "a") and _iz(bir, "v") != _iz(asil, "v")
     assert Path(bir + ".kapak.jpg").is_file() and Path(bir + ".kapak.jpg").read_bytes() != eski["otonom_42_720p60.mp4.kapak.jpg"]
 
     # Müziksiz: anlatım yine baştan okunmaz
-    sessiz = y.kur({"id": "y4", "altyazi": "yok", "muzik": "yok", "yeniden": {"asil": "42"}}, METIN, None, calistir, notlar)
+    sessiz = y.kur({"id": "y4", "altyazi": "yok", "muzik": "yok", "yeniden": {"asil": "42"}}, METIN, None, calistir, notlar)[0]
     assert isler == [] and any(n.startswith("müziksiz") for n in notlar) and _iz(sessiz, "a") != _iz(asil, "a")
+
+    # Mert'in yüklediği müzik: dosyası yanında gelir, saklanan kayda yazılmaz; açılamazsa eskisinin aynısı yüklenmez
+    monkeypatch.setattr(oa, "miks_yaz", lambda *a, _miks=oa.miks_yaz: notlar.append(("müzik dosyası", a[-1])) or _miks(*a))
+    sarki = {"id": "y5", "altyazi": "yok", "yeniden": {"asil": "42", "muzik": True}}
+    muzikli = y.kur(sarki, METIN, None, calistir, notlar, str(KOK / "video/muzik/gerilim_gizem/0001.opus"))[0]
+    assert "müzik senin yüklediğin" in notlar and notlar[-1] != "müziksiz" and _iz(muzikli, "a") not in (_iz(asil, "a"), _iz(sessiz, "a")) and isler == []
+    assert [n[1] for n in notlar if isinstance(n, tuple)] == [str(KOK / "video/muzik/gerilim_gizem/0001.opus")] and "muzik_dosya" not in yazili
+    with pytest.raises(RuntimeError, match="yüklediğin müzik açılamadı"):
+        y.kur(sarki, METIN, None, calistir, [], "")
+    notlar[:] = [n for n in notlar if isinstance(n, str)]
 
     # Yeni ses: yalnız seslendirme çalışır, müzik ve görüntü eskisinin
     calistir.sureler[:] = [2.0, 4.0]
-    iki = y.kur({"id": "y2", "altyazi": "yok", "anlatici_cins": "erkek", "anlatici": "korku", "yeniden": {"asil": "42", "ses": True}}, METIN, None, calistir, notlar)
+    iki = y.kur({"id": "y2", "altyazi": "yok", "anlatici_cins": "erkek", "anlatici": "korku", "yeniden": {"asil": "42", "ses": True}}, METIN, None, calistir, notlar)[0]
     assert isler == ["otonom_tts.py"] and _iz(iki, "a") != _iz(asil, "a")
     okunan = json.loads(Path(y.calisma({"id": "y2"}), "tts_voxcpm2.json").read_text(encoding="utf-8"))
     assert [x["metin"] for x in okunan["satirlar"]] == ["İlk sahne.", "Son sahne."] and okunan["kayit"] == str(oa.anlatici_kaydi(s["kurgu"].ruh, "erkek"))
@@ -90,7 +100,7 @@ def test_goruntu_yeniden_cizilmeden_ses_altyazi_ve_kapak_degisir(disk, monkeypat
 
     # Yalnız kapak: video kodlanmaz
     isler.clear()
-    kapak = y.kur({"id": "y3", "yeniden": {"asil": "42", "kapak": "VID"}}, METIN, None, calistir, notlar)
+    kapak = y.kur({"id": "y3", "yeniden": {"asil": "42", "kapak": "VID"}}, METIN, None, calistir, notlar)[0]
     assert not os.path.exists(kapak) and Path(kapak + ".kapak.jpg").is_file() and isler == []
 
     # Asıl video ve saklanan görüntü olduğu gibi durur
@@ -209,7 +219,7 @@ def test_yalniz_istenen_sahne_degisir_asil_durur_yenisinden_ikinci_sahne_degisir
     depo = kok / "kurgu/42"
     eski = {p.name: p.read_bytes() for p in depo.iterdir()}
     notlar, job = [], {"id": "y1", "yeniden": {"asil": "42", "sahne": 2}}
-    yol = y.kur(job, SAHNE, None, calistir, notlar)
+    yol, kurgu, okuma = y.kur(job, SAHNE, None, calistir, notlar, sarki := str(KOK / "video/muzik/gerilim_gizem/0001.opus"))
     net = u.netlestir("b yağmurda")
     assert cizilen == [("kare", 1, f"a ||| {net} ||| c"), ("klip", [1], f"a ||| {net} ||| c")] and isler == [], "öteki sahneler çizilmez, anlatım baştan okunmaz"
     # Kalite Kapısı kusuru doğru sahneye bağlar
@@ -217,25 +227,28 @@ def test_yalniz_istenen_sahne_degisir_asil_durur_yenisinden_ikinci_sahne_degisir
 
     # Saklanan görüntü ve asıl video değişmez; yenisi aynı uzunlukta, yalnız orta sahnesi başka
     assert {p.name: p.read_bytes() for p in depo.iterdir()} == eski
-    a, b = _gri(depo / "goruntu.mp4"), _gri(Path(y.calisma(job), "sakli/goruntu.mp4"))
+    a, b = _gri(depo / "goruntu.mp4"), _gri(kurgu.goruntu)
     assert len(a) == len(b)
     kesme = [i for i in range(1, len(b)) if (b[i, 100:].mean() > 150) != (b[i - 1, 100:].mean() > 150)]
     adim = len(b) / 3
     assert len(kesme) == 2 and abs(kesme[0] - adim) < 2 and abs(kesme[1] - 2 * adim) < 2, kesme
     oteki = np.r_[0:kesme[0], kesme[1]:len(b)]
     assert np.abs(a[oteki].astype(int) - b[oteki]).mean() < 1.5
-    assert u.olc(yol)["fps"] == 60 and _iz(yol, "a") == _iz(kok / "otonom_42_720p60.mp4", "a")
+    # Müzik işinkidir: Mert'in yüklediği sahne değişince kitaplıktan seçilene dönmez, yüklemediyse ses birebir aynıdır
+    assert u.olc(yol)["fps"] == 60 and _iz(yol, "a") != _iz(kok / "otonom_42_720p60.mp4", "a")
+    assert kurgu.muzik_dosya == sarki and "müzik senin yüklediğin" in notlar
 
     # Yükleme bitince kendi adıyla saklanır; eski sahnenin ara planı gitmiştir, öteki durur
-    assert {k["id"]: k["sahne"] for k in y.yenisini_sakla(job)} == {"42": True, "y1": True}
+    assert {k["id"]: k["sahne"] for k in y.sakla("y1", kurgu, okuma)} == {"42": True, "y1": True}
     yeni = json.loads((kok / "kurgu/y1/kurgu.json").read_text(encoding="utf-8"))
     assert yeni["ara_anlari"] == [[1.6, 3.2]] and yeni["prompt"] == f"a ||| {net} ||| c"
     shutil.rmtree(y.calisma(job))                   # daemon siler; kayıt ondan bağımsızdır
     shutil.rmtree(depo)
     cizilen.clear()
     iki = {"id": "y2", "yeniden": {"asil": "y1", "sahne": 3}}
-    y.kur(iki, {**SAHNE, "prompt": f"a ||| {net} ||| c"}, None, calistir, notlar)
-    c = _gri(Path(y.calisma(iki), "sakli/goruntu.mp4"))
+    yol, kurgu, _ = y.kur(iki, {**SAHNE, "prompt": f"a ||| {net} ||| c"}, None, calistir, notlar)
+    c = _gri(kurgu.goruntu)
+    assert _iz(yol, "a") == _iz(kok / "otonom_42_720p60.mp4", "a")
     assert len(c) == len(b) and (c[:, 100:].mean((1, 2)) > 150).sum() == len(c) - kesme[0] and cizilen[1][1] == [2]
 
 
@@ -270,7 +283,7 @@ def test_sahne_cizilemezse_nedeni_yazilir_saklanan_durur(sahneli, monkeypatch):
         job = {"id": "y1", "yeniden": {"asil": "42", "sahne": sahne}}
         with pytest.raises(RuntimeError, match=neden):
             y.kur(job, metin, None, calistir, [])
-        assert {p.name: p.read_bytes() for p in depo.iterdir()} == eski and y.yenisini_sakla(job) == []
+        assert {p.name: p.read_bytes() for p in depo.iterdir()} == eski and [p.name for p in (kok / "kurgu").iterdir()] == ["42"]
         shutil.rmtree(y.calisma(job), ignore_errors=True)
     dene("bulunamadı", 4)
     dene("bulunamadı", metin={**SAHNE, "prompt": "a ||| b"})
@@ -447,10 +460,11 @@ def _is(**yeniden):
 def test_duzeltilen_video_otomatik_modda_bile_gizli_yuklenir(pod, monkeypatch, paylas):
     giden, yayin, paylasim, kok = pod
 
-    def kur(job, metin, kendi_ses, calistir, notlar):
+    def kur(job, metin, kendi_ses, calistir, notlar, muzik_dosya):
+        assert muzik_dosya == ""
         os.makedirs(y.calisma(job))
         (kok / "otonom_y1_720p60.mp4").write_bytes(b"x")
-        return str(kok / "otonom_y1_720p60.mp4")
+        return str(kok / "otonom_y1_720p60.mp4"), None, None
     monkeypatch.setattr(y, "kur", kur)
     d.process_job(_is(paylas=paylas), "auto")
     assert yayin == [("otonom_y1_720p60.mp4", False)] and paylasim == (["y1"] if paylas else [])
@@ -463,23 +477,52 @@ def test_duzeltilen_video_otomatik_modda_bile_gizli_yuklenir(pod, monkeypatch, p
     assert yayin[1:] == [("otonom_y1_720p60.mp4", False)]
 
 
-@pytest.mark.parametrize("sahne", [2, None])
-def test_sahnesi_degisen_video_yuklenince_kendi_adiyla_saklanir(pod, monkeypatch, sahne):
+@pytest.mark.skipif(not shutil.which("ffmpeg"), reason="ffmpeg yok")
+def test_sahnesi_degisenin_oteki_dilleri_ve_kaydi_yeni_goruntudendir(sahneli, pod, monkeypatch, tmp_path):
+    """İlk video hiç yayınlanmadıysa İngilizce ve İspanyolca hesaplara da ilk kez düzeltilen gider: yeni sahneyle, Mert'in müziği ve sesiyle."""
     giden, yayin, _, kok = pod
+    _, calistir, isler, cizilen, _ = sahneli
+    ceviri, sirada, kayitlar, muzikler = [], [], [], []
 
-    def kur(job, *a):
-        sakli = Path(y.calisma(job), "sakli")
-        sakli.mkdir(parents=True)
-        (sakli / "kurgu.json").write_text(json.dumps({"ts": y.time.time(), "cins": "kadin", "ruh": "huzun"}))
-        (sakli / y.KARELER).write_text("{}")
-        (kok / "otonom_y1_720p60.mp4").write_bytes(b"x")
-        return str(kok / "otonom_y1_720p60.mp4")
-    monkeypatch.setattr(y, "kur", kur)
-    d.process_job(_is(**({"sahne": sahne} if sahne else {})), "auto")
-    assert yayin == [("otonom_y1_720p60.mp4", False)] and not os.path.isdir(y.calisma({"id": "y1"}))
-    liste = [g["sakli"] for g in giden if "sakli" in g]
-    assert [[(k["id"], k["sahne"]) for k in x] for x in liste] == ([[("y1", True)]] if sahne else [])
-    assert (kok / "kurgu/y1").is_dir() == bool(sahne)
+    def bota(veri, sure):
+        ceviri.append(veri.get("sonuc") or veri["dil"])
+        return "sonuc" not in veri and {"metin": {"baslik": "x", "aciklama": "x", "ilk_yorum": "x", "kapak": "NEW", "etiketler": [], "satirlar": [f"line {i} {veri['dil']}" for i in "abc"]}}
+
+    def muzik_al(job):
+        os.makedirs(tmp_path / "muzik")
+        return str(shutil.copy(KOK / "video/muzik/gerilim_gizem/0001.opus", tmp_path / "muzik/ses")), ""
+    monkeypatch.setattr(d, "_run_step", calistir)
+    monkeypatch.setattr(d.otonom_dil, "_bota", bota)
+    monkeypatch.setattr(d.paylasim_gonder, "siraya_koy", lambda job, metin, yol, dikey, video_id, *dil: sirada.append((job["id"], os.path.basename(yol), video_id, *dil[:1])))
+    monkeypatch.setattr(d.paylasim_gonder, "arkada_gonder", lambda: None)
+    monkeypatch.setattr(d.otonom_sesim, "kayit_al", lambda kayit: kayitlar.append(kayit) or (None, ""))
+    monkeypatch.setattr(d.otonom_sesim, "muzik_al", muzik_al)
+    monkeypatch.setattr(oa, "miks_yaz", lambda *a, _miks=oa.miks_yaz: muzikler.append(a[-1]) or _miks(*a))
+    depo = {p.name: p.read_bytes() for p in (kok / "kurgu/42").iterdir()}
+
+    def yap(kimlik, **yeniden):
+        for x in (ceviri, sirada, kayitlar, muzikler, isler, giden, cizilen):
+            x.clear()
+        d.process_job({**YENI, "id": kimlik, "prompt": "a ||| b yağmurda ||| c", "hazir_video": y.ISARET + "42", "anlatici_kayit": {"soz": "s"}, "yeniden": {"asil": "42", **yeniden}},
+                      "auto", ["en", "es"])
+        assert not os.path.isdir(y.calisma({"id": kimlik})) and not os.path.isdir(tmp_path / "muzik")
+        assert {p.name: p.read_bytes() for p in (kok / "kurgu/42").iterdir()} == depo
+        return [[k["id"] for k in g["sakli"]] for g in giden if "sakli" in g]
+
+    assert sorted(yap("y1", sahne=2, paylas=True)[0]) == ["42", "y1"]
+    assert sirada == [("y1", "otonom_y1_720p60.mp4", "VID2"), ("y1", "en_y1_720p60.mp4", "VID2", "en"), ("y1", "es_y1_720p60.mp4", "VID2", "es")], ceviri
+    assert kayitlar == [None, {"soz": "s"}] and isler == ["otonom_tts.py"] * 2 and len(cizilen) == 2, "Türkçesi baştan okunmaz, sahne bir kez çizilir"
+    assert muzikler == [str(tmp_path / "muzik/ses")] * 3
+    for ad in ("otonom", "en", "es"):
+        g = _gri(kok / f"{ad}_y1_720p60.mp4")[:, 100:].mean((1, 2))
+        bas, orta, son = (g[len(g) * x // 6] for x in (1, 3, 5))
+        assert orta > 150 > max(bas, son), (ad, bas, orta, son)
+
+    # İlki öteki hesaplarda çıktıysa ikincisi hiçbir dilde gitmez; olmayan düzeltmenin dili de yapılmaz.
+    # Sahnesi değişmeyenin öteki dilleri de yenilenir, görüntüsü asılın kaydından okunur
+    assert sorted(yap("y2", sahne=2, paylas=False)[0]) == ["42", "y1", "y2"] and sirada == ceviri == [] and kayitlar == [None]
+    assert yap("y3", ton=True, paylas=True) == [] and "kaydı alınamadı" in giden[-1]["message"] and ceviri == []
+    assert yap("y4", paylas=True) == [] and [x[1] for x in sirada] == [f"{ad}_y4_720p60.mp4" for ad in ("otonom", "en", "es")] and cizilen == []
 
 
 def test_yalniz_kapakta_yeni_video_yuklenmez_kapak_yayindakine_gider(pod, monkeypatch):
@@ -488,7 +531,7 @@ def test_yalniz_kapakta_yeni_video_yuklenmez_kapak_yayindakine_gider(pod, monkey
     def kur(job, *a):
         os.makedirs(y.calisma(job))
         Path(y.calisma(job), "kapak.mp4.kapak.jpg").write_bytes(b"jpg")
-        return os.path.join(y.calisma(job), "kapak.mp4")
+        return os.path.join(y.calisma(job), "kapak.mp4"), None, None
     monkeypatch.setattr(y, "kur", kur)
     d.process_job(_is(kapak="VID"), "auto")
     assert yayin == paylasim == [] and giden[1:] == [{"id": "y1", "sessiz": True}, {"kapak": {"videoId": "VID", "baslik": YENI["baslik"], "short": True, "jpg": "anBn"}}]
@@ -525,3 +568,33 @@ def test_klon_kaydi_gelmezse_nedeni_yazilir_ses_degismiyorsa_hic_istenmez(pod, m
         d.process_job({**_is(**yeniden), "id": f"k{i}", "anlatici_kayit": {"soz": "x"}}, "auto")
     ilk = next(g["message"] for g in giden if g.get("id") == "k0" and "BAŞARISIZ" in str(g.get("message")))
     assert "klonlanan sesin kaydı bottan alınamadı (HTTPError: 404)" in ilk and "hazır anlatıcı" not in ilk and len(istenen) == 1
+
+
+@pytest.mark.parametrize("gelen,uyari", [(True, ""), (False, "UYARI: yüklediğin müzik bottan alınamadı, hazır müzik çaldı (HTTPError: 404)")])
+def test_yuklenen_muzik_uretime_verilir_is_bitince_silinir(pod, monkeypatch, tmp_path, capsys, gelen, uyari):
+    """Yeni videoda dosya gelmezse hazır müzik çalar ve nedeni yazılır; müzik düzeltmesinde aynı video ikinci kez yüklenmez."""
+    giden, yayin, _, kok = pod
+    dosya, alan = tmp_path / "muzik" / "ses", []
+
+    def al(job):
+        assert job["muzik_kayit"] == {"id": "m1", "ad": "Şarkım"}
+        if gelen:
+            dosya.parent.mkdir()
+            dosya.write_bytes(b"x")
+        return str(dosya) if gelen else "", uyari
+
+    def uret(*a, muzik_dosya, **k):
+        alan.append((muzik_dosya, dosya.exists()))
+        return {"yol": str(kok / "a.mp4"), "ses_ok": True, "parcalar": [], "notlar": ["müzik"], "kurgu": None}
+    monkeypatch.setattr(d.otonom_sesim, "muzik_al", al)
+    monkeypatch.setattr(u, "uret_video", uret)
+    monkeypatch.setattr(y, "kur", lambda *a: alan.append((a[-1], dosya.exists())) or (str(kok / "b.mp4"), None, None))
+    muzik = {"muzik_kayit": {"id": "m1", "ad": "Şarkım"}}
+    d.process_job({**YENI, "id": "a1", **muzik}, "auto")
+    assert alan == [(str(dosya) if gelen else "", gelen)] and yayin == [("a.mp4", True)] and not dosya.parent.exists()
+    notu = next(x for x in capsys.readouterr().out.splitlines() if "#a1 notlar" in x)
+    assert notu.endswith(uyari or "müzik") and bool(d.otonom_inceleme.NOT.search(notu)) is not gelen    # incelemeyle Mert'e de gider
+    d.process_job({**_is(muzik=True), **muzik}, "auto")
+    assert len(alan) == len(yayin) == 1 + gelen and not dosya.parent.exists()
+    if not gelen:
+        assert "yüklediğin müzik bottan alınamadı (HTTPError: 404)" in giden[-1]["message"] and "Eski video olduğu gibi duruyor" in giden[-1]["message"]
