@@ -735,6 +735,21 @@ def _cins_sorusu(tarif: str) -> list[tuple[str, str | int, bool]]:
     return [("cins", CINS.format("woman" if c in ("man", "boy") else "man"), False)] if _insan(tarif) == 1 and (c := _cinsi(tarif)) else []
 
 
+# Üç kişilik karede kadın kaptan erkek yüzüyle çizildi, soran yoktu: cins yalnız tek kişilik karede soruluyordu
+KISI_CINSI = "Is the person in the {} a {}?"
+
+
+def _herkesin_cinsi(ozel: str, *kisiler: str) -> list[tuple[str, str | int, bool]]:
+    """Birden çok insanın olduğu karede her birinin cinsi, üst giysisiyle anılarak. Giysisi yazmayan, ötekiyle aynı renkte ya da adda giyinen ve montunu veren sorulmaz."""
+    insanlar = [t for t in kisiler if t and _insan(t) == 1]
+    ust = [_ARTIKEL.sub("", _sade(x)) if (x := _gorunum(t).get("ust")) else "" for t in insanlar]
+    if len(insanlar) < 2 or {m[0].lower() for m in _GORUNMEZ.finditer(ozel)} - {"blanket", "towel"}:
+        return []
+    renk = [{*x.split()[:-1]} - {"dark", "light", "bright", "pale", "deep"} or {x} for x in ust]
+    ayri = [x and not any(i != j and r & y for j, y in enumerate(renk)) and not _degisir(x, "ust", ozel) for i, (x, r) in enumerate(zip(ust, renk))]
+    return [("cins", KISI_CINSI.format(x, "woman" if c in ("man", "boy") else "man"), False) for x, a, c in zip(ust, ayri, map(adindan_cinsi, insanlar)) if a and c]
+
+
 # On bir yaşındaki gazeteci çocuk ana görselde yetişkin çizildi, soran yoktu. "Is this person an adult?" yetişkin çizilen beş çocuğa 0,77-0,95, yaşında
 # görünen on yedi kareye en çok 0,29 verdi (28 Aralık). Caddede arkadan geçenler cevabı değiştirmedi: ana görselde kalabalıkta da sorulur.
 YETISKIN = "Is this person an adult?"
@@ -955,7 +970,7 @@ def _uclu_sorulari(bas: str, ozel: str, ikinci: str, ucuncu: str, ikili: list, o
     uc = (bas, ikinci, ucuncu)
     cins = [adindan_cinsi(x) for x in uc]
     ayri = all(cins) and len({*cins}) == 3
-    atilan = {"kisi", "el", "ayak", "ters", "kimse", "sizma", "kol", "bacak", "ikiz"} | (set() if ayri else {"gorunum"})
+    atilan = {"kisi", "el", "ayak", "ters", "kimse", "sizma", "kol", "bacak", "ikiz", "cins"} | (set() if ayri else {"gorunum"})
     kalan = [x for x in ikili if x[0] not in atilan] + [x for x in oteki if ayri and x[0] == "gorunum"]
     n = sum(_insan(x) == 1 for x in uc)
     # Üçüncünün adı ve "all three" kahramanla yanındakilerdir, sahneye giren başkası değil
@@ -964,7 +979,7 @@ def _uclu_sorulari(bas: str, ozel: str, ikinci: str, ucuncu: str, ikili: list, o
     sayi += [("el", 6, True)] if sayi and n == 3 else []
     sayi += [("ayak", 6, True)] if sayi and n == 3 and any(x[0] == "ayak" for x in ikili) else []
     ters = [x for a, b in ((bas, ikinci), (bas, ucuncu), (ikinci, ucuncu)) for x in _ters_sorulari(a, ozel, b) if " in the " in str(x[1])]
-    return kalan[:1] + sayi + list(dict.fromkeys(kalan[1:] + ters))
+    return kalan[:1] + sayi + list(dict.fromkeys(kalan[1:] + ters)) + _herkesin_cinsi(ozel, _tarifi(bas), ikinci, ucuncu)
 
 
 def sahne_sorulari(bas: str, ozel: str, ikinci: str = "", nesne: str = "", son: str = "", ucuncu: str = "") -> list[tuple[str, str | int, bool]]:
@@ -1004,7 +1019,7 @@ def sahne_sorulari(bas: str, ozel: str, ikinci: str = "", nesne: str = "", son: 
     belli = sayi and (not ikinci or ek or k.gercek_beden(ikinci))       # ikinci karakterin insan mı hayvan mı olduğu bilinmiyorsa sorulmaz
     if belli and sayi + ek in KAC_KISI and not _baskasi(bas, ozel, ikinci):
         s += _saticisiz(bas, ozel, _kisi_sorulari(sayi + ek, bool(ikinci and not ek), not yakin and _ayak_sayilir(bas, ozel), _pati_var(bas, ozel)))
-        s += [] if ikinci else _cins_sorusu((k._cumleler(bas) or [""])[0]) + _cocuk_sorusu((k._cumleler(bas) or [""])[0])
+        s += _herkesin_cinsi(ozel, _tarifi(bas), ikinci) if ikinci else _cins_sorusu((k._cumleler(bas) or [""])[0]) + _cocuk_sorusu((k._cumleler(bas) or [""])[0])
     elif belli and sayi + ek in KAC_KISI and _yalniz_yer(bas, ozel, ikinci):
         s += [x for x in _kisi_sorulari(sayi + ek, bool(ikinci and not ek), not yakin and _ayak_sayilir(bas, ozel), _pati_var(bas, ozel)) if x[0] != "kisi"]
     if _tek_gozlu(bas) and not uzakta and k._kadraj_no(ozel, bas) not in (0, len(k.KADRAJLAR) - 1):       # arkadan ve çok uzaktan göz görünmez
