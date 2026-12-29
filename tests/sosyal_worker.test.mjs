@@ -1504,3 +1504,24 @@ test("Kalite Kapısı'nda duran video Telegram kanalına da gitmez; Mert YouTube
     assert.deepEqual([kanal.giden.length, a.isler()[0].durum], [1, "yayinda"], mod);
   }
 });
+
+test("Buffer'a verilen video, bağlantı kaldırılıp yeniden kurulunca ikinci kez gönderilmez: durumu sorulur", async (t) => {
+  for (const komut of ["/sosyal paylas is1", "/sosyal paylas is1 h1"]) {
+    const a = await bagli(t, { kv: { yt_upload_mode: "auto" }, kanallar: KANALLAR().slice(0, 1) });
+    await a.birak();
+    assert.deepEqual([a.isler()[0].durum, a.kayit.gonderiler.length], ["gonderildi", 1]);
+    await a.dokun("/sosyal kaldir b1 evet");
+    a.saat.t += 15 * DK;
+    await a.zaman();
+    assert.equal(a.isler()[0].durum, "iptal", "kaldırılan hesabın işi sürmez, kopyası yer tutmaz");
+    await a.dokun("+/sosyal anahtar");
+    await a.yaz(ANAHTAR, a.son().text);
+    assert.equal(a.json("sosyal_hesap").hesaplar[0].id, "h1");
+    a.durum.sonuc = { status: "sent", externalLink: "https://tiktok.com/@m/1" };
+    await a.dokun(komut);
+    a.saat.t += 15 * DK;
+    await a.zaman();
+    assert.deepEqual([a.isler()[0].durum, a.kayit.gonderiler.length], ["yayinda", 1], komut);
+    t.mock.restoreAll();
+  }
+});
