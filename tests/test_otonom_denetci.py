@@ -1534,6 +1534,26 @@ def test_iki_kisinin_giysisi_karismaz(bas, olay, ikinci, beklenen):
     assert not beklenen or not any(q[0] == "sizma" and re.search(r"blue apron|cardigan", str(q[1])) for q in tum)
 
 
+_VAPURCU = "A ferry captain in her forties, a strong woman with short curly red hair, wearing a navy wool coat. A wet ferry deck at night."
+_NINE = "the grandmother, a small old woman of seventy-five with white hair in a bun, wearing a purple cardigan."
+
+
+@pytest.mark.parametrize("bas, olay, ikinci, sorulur", [
+    (_VAPURCU, "The ferry captain carries the grandmother on her back across the deck.", _NINE, True),
+    (_VAPURCU, "The ferry captain wraps a thick orange blanket around the grandmother's shoulders.", _NINE, True),
+    (_VAPURCU, "She carries the son.", "the son, a thin boy of eleven with straight black hair, wearing an orange vest.", False),       # cins ayrı: saçı kendi sorusu sorar
+    (_VAPURCU, "She lifts the grandmother.", _NINE.replace("white hair in a bun", "short auburn hair"), False),                         # ikisi de kızıl
+    (_VAPURCU, "She lifts the grandmother.", _NINE.replace(" with white hair in a bun", ""), False), (_VAPURCU, "She lifts the lamp.", "", False),
+    (_VAPURCU, "She puts on a diving helmet and lifts the grandmother.", _NINE, False),
+    (_VAPURCU, "She takes off her navy wool coat and wraps it around the grandmother's shoulders.", _NINE, False),
+    (_VAPURCU.replace("red hair", "black hair"), "She lifts the grandmother.", _NINE.replace("white hair", "dark brown hair"), False)])       # gecede ayırt edilmez
+def test_ayni_cinsten_iki_kisinin_yuzu_yer_degistirmez(bas, olay, ikinci, sorulur):
+    """Lacivert paltonun içinde büyükannenin başı çizildi; giysi sorusu iki giysiyi de yerinde gördü."""
+    sorular = [q for q in d.sahne_sorulari(bas, f"{olay} Full-body shot.", ikinci) if q[0] == "ters" and " have " in q[1]]
+    assert [q[1] for q in sorular] == (["Does the woman in the navy coat have white hair?", "Does the woman in the purple cardigan have short curly red hair?"] if sorulur else [])
+    assert all(not q[2] and d.onarim_metni(bas, q, ikinci) == "" for q in sorular)
+
+
 @pytest.mark.parametrize("yer, sorulur", [
     ("A busy harbor fish market in the morning, wet cobblestones.", False), ("A crowded old train station at noon.", False), ("A bustling street with yellow cabs.", False),
     ("A quiet harbor fish market at dawn.", True), ("An ice cave, floor of hard packed white snow.", True), ("A small kitchen, lively colors, a busy patterned wallpaper.", True)])
