@@ -3374,3 +3374,23 @@ def test_tur_adindaki_renk_boya_degildir():
         assert k.turunu_yaz(once) == sonra
     for ayni in ("A small blue monkey with a red hat.", "A yellow monkey toy.", "A red fox with white paws.", "The flying fox lands in the snow.", "A golden eagle with brown feathers.", "A green parrot."):
         assert k.turunu_yaz(ayni) == ayni
+
+
+def test_uzun_favori_saci_uzatmaz():
+    """"Short dark brown hair, long sideburns": doktorun saçı bütün karelerde omzuna indi (29 Aralık)."""
+    assert k.benzetmesiz("A young doctor with short dark brown hair, long sideburns, wearing a tailcoat.") == "A young doctor with short dark brown hair, sideburns, wearing a tailcoat."
+    assert k.benzetmesiz("A man with long, bushy grey sideburns.") == "A man with bushy grey sideburns."
+    for ayni in ("A man with long hair and sideburns.", "A man with long grey hair, thick sideburns.", "A man with bushy sideburns."):
+        assert k.benzetmesiz(ayni) == ayni
+
+
+def test_kiyi_hayvani_suyun_ustunde_durmaz():
+    """Fok ana karede havuzun suyunun üstünde duruyordu, onu taşıyan balıkçı da sahnede suyun üstünde yürüdü (29 Aralık)."""
+    stil, fok = "Cinematic film still.", "A young grey seal with round black eyes. "
+    ana = k.ana_prompt(fok + "An aquarium pool with wet grey rocks and a glass wall.", ["The fisherman carries the seal.", "The seal claps.", "The seal swims."], stil)
+    assert "The seal rests on the wet grey rocks at the edge of the water, its whole belly on the rocks." in ana
+    assert "The hippo stands on the muddy bank at the edge of the water, all four feet on the bank." in k.ana_prompt("A baby hippo with grey skin. A river with a muddy bank.", ["The hippo walks."], stil)
+    assert "The sea lion rests on the ice floe" in k.kiyida("An old sea lion. The Arctic sea with ice floes.", ["The sea lion barks."])
+    for bas, sahne in ((fok + "An aquarium pool with wet grey rocks.", "The seal swims to the glass."), (fok + "The seabed under the ice, dark water.", "The seal turns."), (fok + "A small kitchen with a wooden table.", "The seal barks."),
+                       ("A young fisherman in a yellow coat. A river with a muddy bank.", "He walks."), ("A brown dog with floppy ears. A sandy beach by the sea.", "The dog runs."), ("Two grey seals. A sandy beach by the sea.", "The seals bark.")):
+        assert k.kiyida(bas, [sahne]) == ""

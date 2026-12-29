@@ -11,7 +11,7 @@ sys.path[:0] = [str(KOK / "video"), str(KOK / "video/runpod")]
 
 import otonom_kareler as k  # noqa: E402
 import otonom_uretim as u  # noqa: E402
-from otonom_netlik import DERIN, netlestir  # noqa: E402
+from otonom_netlik import DERIN, netlestir, su_halkasi  # noqa: E402
 
 BULANIK = re.compile(r"shallow|blur|bokeh|out[- ]of[- ]focus|soft[- ]focus|tilt[- ]shift|rack focus", re.I)
 
@@ -86,3 +86,24 @@ def test_klip_metni_hareketin_net_kalmasini_ister(tmp_path):
     prompt = " ||| ".join(f"A brown dog with white paws. A sunny park. {x} 35mm film." for x in ("The dog runs. Wide shot.", "The dog sleeps. Close-up shot."))
     for i in u.kandinsky.isler_yap(prompt, 2, str(tmp_path / "kareler.json"), 7, "is1", str(tmp_path)):
         assert i["metin"].count(u.kandinsky.NET + u.kandinsky.MEKAN) == 1
+
+
+def test_su_yuzundeki_halka_dalgacik_diye_yazilir():
+    """"Rings spread on the water around him": fokun çevresine altı metal halka çizildi (29 Aralık)."""
+    for once, sonra in (("Rings spread on the water around him.", "Ripples spread on the water around him."), ("The stone sinks and slow rings widen across the pond.", "The stone sinks and slow ripples widen across the pond."),
+                        ("A leaf drops into the lake in wide, soft rings.", "A leaf drops into the lake in wide, soft ripples."), ("The puddle trembles, a ring spreads from the drop.", "The puddle trembles, a ripple spreads from the drop."),
+                        ("Her finger sends small rings across the milk.", "Her finger sends small ripples across the milk."), ("Rings of water close over the stone.", "Ripples close over the stone.")):
+        assert su_halkasi(once) == sonra and su_halkasi(sonra) == sonra
+    for ayni in ("Smoke rings drift over the river.", "Iron rings hang on the pier wall above the water.", "A ring falls into the well.", "Rings spread on the wooden table.", "Gold rings glitter in the water.",
+                 "He rings the bell by the sea.", "The phone rings by the pool.", "Two boxing rings. The river runs.", "She takes off her rings and washes her hands in the river."):
+        assert su_halkasi(ayni) == ayni
+
+
+def test_uretim_su_halkasini_dalgacik_diye_cizdirir(monkeypatch, tmp_path):
+    giden = []
+    monkeypatch.setattr(u, "CIKTI", str(tmp_path))
+    monkeypatch.setattr(u, "_paralel_ses_olur", lambda: False)
+    monkeypatch.setattr(u, "goruntu_uret", lambda prompt, *_: giden.append(prompt))
+    sahne = [f"An old fisherman in a yellow coat. A stone pier. {x} Film frame." for x in ("Rings spread on the water around him.", "He runs home.", "He opens the door.")]
+    u.uret_video("7", " ||| ".join(sahne), "Bir. ||| İki. ||| Üç.", 15, "720p60", "oto", True, "Deniz", sys.executable, None, lambda _: None)
+    assert "Ripples spread on the water" in giden[0] and "Rings" not in giden[0]

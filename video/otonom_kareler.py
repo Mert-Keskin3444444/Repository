@@ -589,6 +589,11 @@ def kiragiyi_dogal(metin: str) -> str:
     return metin
 
 
+# "Short dark brown hair, long sideburns": doktorun bütün karelerinde saçı omzuna indi. "Long" çıkınca aynı tohumda saçı kısa kaldı; "short-cropped hair,
+# sideburns down to the jaw" saçını kazıttı (29 Aralık).
+_UZUN_FAVORI = re.compile(r"\blong,?\s+((?:(?!(?:hair|beard|and|or|with)\b)[\w-]+,?\s+){0,2})sideburns\b", re.I)
+
+
 # "A one-armed fisherman, his left sleeve pinned up": on yazımın hiçbirinde model kolu eksiltmedi, iki elli adam çizdi. Boş kolun ucu cepte yazılınca üç karede de
 # yalnız sağ eli göründü ve işi o el gördü (29 Aralık).
 _KOLU = r"(?:(left|right)\s+)?(?:arm|sleeve)"
@@ -631,7 +636,7 @@ def benzetmesiz(metin: str, cizim: bool = False) -> str:
         surer = m[4] or re.match(r" (?!and\b|or\b)[a-z]", metin[m.end():])
         return boy if m[5] else f", {boy}," if surer else f", {boy}"
     metin = tek_kollu(_SEPETTEN.sub(r"\1 on \2", metin) if "basket" in metin else metin)
-    metin = ucarak_biner(ipte_oturan(kani_dogal(postu_yaz(tuylu_yaka(turunu_yaz(metin))))))
+    metin = _UZUN_FAVORI.sub(r"\1sideburns", ucarak_biner(ipte_oturan(kani_dogal(postu_yaz(tuylu_yaka(turunu_yaz(metin)))))))
     for kalip, yerine in AG:
         metin = kalip.sub(yerine, metin)
     if not cizim:
@@ -2140,6 +2145,30 @@ def trapezde(kahraman: str, ozel: list[str]) -> str:
     return TRAPEZDE if havada * 2 >= len(ozel) else ""
 
 
+# Fok ana karede akvaryum havuzunun suyunun üstünde duruyordu, sahne oradan kopyalandığı için onu kucağında taşıyan balıkçı da suyun üstünde yürüdü (29 Aralık).
+_KIYI_YATAN = {*"seal walrus crocodile alligator turtle".split(), "sea lion"}
+_KIYI_DURAN = set("hippo hippopotamus otter beaver capybara".split())
+_KIYI_SUYU = re.compile(r"\b(?:pool|pond|lake|river|stream|canal|lagoon|bay|sea|ocean|fjord|waves?|water)\b(?!\s*(?:falls?|colou?rs?|tower|bottle|tank|pipe)\b)", re.I)
+_KIYI_ZEMINI = re.compile(r"\b((?:(?:wet|dark|grey|gray|black|brown|flat|smooth|mossy|muddy|sandy|stony|pebbled?|pebbly|rocky|icy|snowy|frozen|wooden|grassy|green|low|wide)\s+){0,2}"
+                          r"(?:rocks|boulders|stones|bank|riverbank|beach|shore|shoreline|sand|ice floes?|floes|ice|pier|dock|jetty|mud))\b", re.I)
+KIYIDA = "The {ad} rests on the {yer} at the edge of the water, its whole belly on the {zemin}."
+KIYIDA_AYAKTA = "The {ad} stands on the {yer} at the edge of the water, all four feet on the {zemin}."
+
+
+def kiyida(kahraman: str, ozel: list[str]) -> str:
+    """Suya girip çıkan hayvanı (fok, su aygırı) suyun yüzeyinden kıyıya alan ana kare cümlesi; dünyasında su ve basılacak yer yoksa ya da film çoğunlukla sudaysa ""."""
+    ad, dunya = "sea lion" if re.search(r"\bsea lion\b", kahraman.split(".")[0], re.I) else _ad(kahraman), " ".join(_cumleler(kahraman)[1:])
+    if ad not in _KIYI_YATAN | _KIYI_DURAN or COGUL.match(kahraman) or not _KIYI_SUYU.search(dunya) or not (yer := _KIYI_ZEMINI.search(dunya)):
+        return ""
+    if re.search(r"\b(?:underwater|undersea|seabed|sea ?floor|(?:beneath|below|under) the (?:surface|waves|water|sea|ocean|ice))\b", dunya, re.I):
+        return ""
+    yuzen = sum(bool(_ozne_isi(kahraman, r"(?:swims?|floats?|dives?|paddles?|glides?|is (?:swimming|floating|diving))\b", c)) for c in (next(iter(olaylar(s)), "") for s in ozel))
+    if yuzen * 2 > len(ozel):
+        return ""
+    yer = re.sub(r"\bfloes\b", "floe", yer[1].lower())
+    return (KIYIDA if ad in _KIYI_YATAN else KIYIDA_AYAKTA).format(ad=ad, yer=yer, zemin="ice" if "floe" in yer else yer.split()[-1])
+
+
 # Gemili, tepeli denizde yunus suyun üstünde yatan şişmiş bir balon gibi çizildi, kumsalda karaya vurdu. Bu cümleyle iki filmde de yüzen gerçek bir yunus oldu;
 # "leaps out of the sea" birinde ikinci sırt yüzgeci çizdirdi (29 Aralık).
 # Balinada yalnız sırt yazılınca başı suyun altında kaldı, "head and back" iki tohumda da başını gösterdi; bu cümlesiz mavi balina kumda ayaklı bir yaratık oldu.
@@ -2762,7 +2791,7 @@ def ana_prompt(bas: str, ozel: list[str], son: str, nesne: str = "", sira: str =
     yerde = (f"{_ad_obegi(nesne_tarifi)[:1].upper()}{_ad_obegi(nesne_tarifi)[1:]} lies on the ground beside the {_ad_obegi(bas).split(' ', 1)[-1]} and does not touch its body."
              if nesne and _yerde_durur(bas, nesne_tarifi) else "")
     ip = ip_ustunde(bas, ozel)
-    ipte = IPTE.format(ip) if ip else trapezde(bas, ozel) or aracta(bas, ozel) or havuzda(bas, ozel) or suyun_ustunde(bas, ozel)
+    ipte = IPTE.format(ip) if ip else trapezde(bas, ozel) or aracta(bas, ozel) or havuzda(bas, ozel) or suyun_ustunde(bas, ozel) or kiyida(bas, ozel)
     return esya_yaz(uzuvsuz_yaz(_makine(" ".join(x for x in (
         _suda(bas, son), minik_olcek(bas, son), beden, nesne, bas, yerde, ipte, "Wide master shot of this single scene: the whole body of the character is visible, "
         # Ana eşyası olmayan senaryoda (43 gerçek filmin 9'u) var olmayan bir "key object" istenmez
