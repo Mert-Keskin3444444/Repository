@@ -874,10 +874,48 @@ def ikinciyi_adiyla(metin: str, ikinci: str) -> str:
     return re.sub(belirli, lambda x: f"{x[1]} {x[2] or ''}{ad}", metin, flags=re.I)
 
 
+# "The granddaughter kisses the old man on the cheek" iki dudağı birbirine değdirdi, "kisses the granddaughter on the forehead" burunları (29 Aralık). Çocuğun olduğu
+# sahnede öpmek kucaklamaya döner: "hugs the old man tightly" aynı ikiliyi doğal çizdi. El öpmek, uzaktan öpücük, eşya ve hayvan öpmek kalır.
+_OPULEN = r"(?:(?:the\s+)?(?:top|back|side|crown)\s+of\s+)?"
+_OPULEN_YER = r"(?:\w+\s+)?(?:forehead|cheeks?|head|nose|temples?|brow|hair|curls|face|lips|mouth|chin)\b"
+_OPULEN_KISI = r"(?P<kim>him|her|them|each other|one another|(?:the|his|her)\s+(?:[\w-]+\s+){0,2}?[\w-]+)"
+_OPULENIN = r"(?P<kim>his|her|their|(?:the|his|her)\s+(?:[\w-]+\s+){0,2}?[\w-]+['’]s)"
+OPMEK = tuple(re.compile(x, re.I) for x in (
+    rf"\bkiss(?P<ek>es|ing|ed)?\s+{_OPULEN_KISI}\s+(?:\w+ly\s+)?on\s+{_OPULEN}(?:the|his|her|both|each)\s+{_OPULEN}(?:(?:his|her)\s+)?{_OPULEN_YER}",
+    rf"\bkiss(?P<ek>es|ing|ed)?\s+{_OPULEN}{_OPULENIN}\s+{_OPULEN_YER}",
+    rf"\b(?:press|plant|plac|lay|giv|put|leav)(?P<ek>es|ing|e|s)?\s+an?\s+(?:\w+,?\s+){{0,2}}kiss\s+(?:on|to|onto|against|upon)\s+{_OPULEN}{_OPULENIN}\s+{_OPULEN_YER}",
+    rf"\bgiv(?P<ek>es|ing|e)\s+{_OPULEN_KISI}\s+an?\s+(?:\w+,?\s+){{0,2}}kiss\b(?:\s+on\s+(?:the|his|her)\s+{_OPULEN_YER})?",
+    rf"\bpress(?P<ek>es|ing)?\s+(?:his|her)\s+lips\s+(?:\w+ly\s+)?(?:to|on|onto|against)\s+{_OPULEN}{_OPULENIN}\s+{_OPULEN_YER}",
+    r"\bkiss(?P<ek>es|ing|ed)?\s+(?P<kim>him|her|them|each other|one another|(?:the|his|her)\s+(?:(?:little|small|young|old|sleeping|smiling|crying)\s+)*(?:boy|girl|child|baby|son|daughter|grand(?:son|daughter|child|mother|father|ma|pa)|"
+    r"mother|father|mom|dad|sister|brother|(?:wo)?man))(?:\s+good(?:night|bye))?(?=\s*(?:[,.;!]|$)|\s+(?:and|as|while|before|then|softly|gently|again)\b)",
+))
+
+
+def opmeyi_yaz(metin: str, ikinci: str) -> str:
+    """Çocuklu sahnede "kisses the granddaughter on the forehead" -> "hugs the granddaughter tightly"."""
+    from otonom_denetci import _insan
+
+    if not re.search(r"\bkiss|\blips\b", metin, re.I):
+        return metin
+    kim = (_cumleler(metin) or [""])[0]
+    if not (_insan(kim) and _insan(ikinci) and (_COCUK_SOZU.search(kim) or _COCUK_SOZU.search(ikinci))):
+        return metin
+
+    def yaz(m: re.Match) -> str:
+        o = re.sub(r"['’]s$", "", m["kim"])
+        o = {"his": "him", "their": "them"}.get(o.lower(), o)
+        ek = (m["ek"] or "").lower()
+        c = f"hug{'ging' if ek == 'ing' else 'ged' if ek == 'ed' else 's' if ek in ('es', 's') else ''} {o} tightly"
+        return c[0].upper() + c[1:] if m[0][0].isupper() else c
+    for kalip in OPMEK:
+        metin = kalip.sub(yaz, metin)
+    return metin
+
+
 def ikinci_ayir(sahneler: list[str]) -> tuple[list[str], list[str]]:
     """(ikinci kişinin cümlesi çıkarılmış sahneler, her sahnedeki ikinci kişinin tarifi ya da "")."""
     metinler, tarifler = _isaret_ayir(IKINCI, sahneler)
-    return [ikinciyi_adiyla(m, t) if t else m for m, t in zip(metinler, tarifler)], tarifler
+    return [opmeyi_yaz(ikinciyi_adiyla(m, t), t) if t else m for m, t in zip(metinler, tarifler)], tarifler
 
 
 def nesne_ayir(sahneler: list[str]) -> tuple[list[str], list[str]]:

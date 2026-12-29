@@ -2959,3 +2959,30 @@ def test_kan_deyimi_yuzden_kan_akitmaz():
     for kalan in ("A drop of blood falls on the snow.", "Blood runs down his arm.", "Blood runs from his lips.", "The color of her dress fades from red to pink.",
                   "Color fades from the sky.", "The last color leaves the sky behind her face.", "Heat rises from the road."):
         assert k.benzetmesiz(kalan) == kalan
+
+
+def test_cocuklu_sahnede_opmek_kucaklamaya_doner():
+    """"The granddaughter kisses the old man on the cheek" iki dudağı değdirdi, "kisses ... on the forehead" burunları (29 Aralık)."""
+    dede = "A retired tram driver of seventy-eight, stooped and thin, wearing a dark red cardigan."
+    torun = "the granddaughter, a girl of six with curly light brown hair, wearing a pale green nightgown."
+
+    def sahne(cumle, kahraman=dede, ikinci=torun):
+        return k.ikinci_ayir([f"{kahraman} Second character: {ikinci} {cumle}"])[0][0].removeprefix(kahraman).strip()
+
+    for eski, yazilan in {
+        "The old man kisses the granddaughter on the forehead.": "The old man hugs the granddaughter tightly.",
+        "The granddaughter kisses the old man on the cheek.": "The granddaughter hugs the old man tightly.",
+        "He kisses the top of her head.": "He hugs her tightly.",
+        "He leans down to kiss the girl's cheek.": "He leans down to hug the granddaughter tightly.",
+        "He plants a gentle kiss on her forehead.": "He hugs her tightly.",
+        "The granddaughter gives him a kiss on the cheek.": "The granddaughter hugs him tightly.",
+        "He presses his lips to the top of her curly hair.": "He hugs her tightly.",
+        "He kisses her goodnight.": "He hugs her tightly.",
+        "He holds the girl, kissing her on the head.": "He holds the granddaughter, hugging her tightly.",
+        "They kiss each other on both cheeks.": "They hug each other tightly.",
+    }.items():
+        assert sahne(eski) == yazilan
+    for kalan in ("The granddaughter kisses the old man's hand.", "She blows a kiss toward the window.", "He kisses the old medal.", "He presses his lips together."):
+        assert sahne(kalan) == kalan
+    yetiskin = "He kisses her on the cheek."
+    assert sahne(yetiskin, "A soldier in his thirties with brown hair.", "the nurse, a woman in her twenties with red hair.") == yetiskin
