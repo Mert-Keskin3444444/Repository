@@ -242,10 +242,10 @@ def test_insansiz_sahnede_ele_bakilmaz_dusen_el_olcumu_isi_durdurmaz(tmp_path, m
 
 
 def test_el_metni_kadraj_soylemez_eldiveni_bilir():
-    metin = g.el_metni("A man in a red coat. A stone pier.", "He pulls the rope. Waist-up medium tracking shot, 35mm lens. Rain falls.", STIL, "the boy, a child in a grey hoodie.")
-    assert "He pulls the rope. Rain falls." in metin and "tracking" not in metin and "grey hoodie" in metin and metin.count("Real unretouched") == 1 and metin.endswith(STIL)
-    assert "nails" in metin and "nails" in g.el_metni("A man in fingerless gloves.", "He runs.", STIL)
-    eldivenli = g.el_metni("A man in black leather gloves.", "He runs.", STIL)
+    metin = g.el_metni(g.sahne_metni("A man in a red coat. A stone pier.", "He pulls the rope. Waist-up medium tracking shot, 35mm lens. Rain falls.", STIL, "the boy, a child in a grey hoodie."), STIL)
+    assert "He pulls the rope. Rain falls." in metin and "tracking" not in metin and "grey hoodie" in metin and metin.count("Real unretouched") == metin.count(STIL) == 1 and metin.endswith(STIL)
+    assert "nails" in metin and "nails" in g.el_metni("A man in fingerless gloves runs.", STIL)
+    eldivenli = g.el_metni("A man in black leather gloves runs.", STIL)
     assert "in the same gloves" in eldivenli and "nails" not in eldivenli
 
 

@@ -23,7 +23,8 @@ AGIRLIK_SURUM = "b40f712c569ecfff42f2307dcc43399ae1d71318"
 AGIRLIK_DOSYA = "z-image-turbo-Q8_0.gguf"
 PARCALAR = ["transformer/config.json", "vae/*", "scheduler/*"]
 ADIM = 9                    # model kartındaki sayı: 8 çizim adımı
-GUC = 0.35                  # dokunuşun gücü: 0 aynı kare, 1 yepyeni kare
+# Dokunuşun gücü: 0 aynı kare, 1 yepyeni kare. 9 adımda kademelidir: 0,23-0,33 son üç, 0,34-0,44 son dört, 0,45-0,55 son beş adımı çizer
+GUC = 0.35
 YUZ_GUC = 0.5
 YUZ_BOY = 640               # kırpılan yüzün çizildiği kenar (piksel)
 YUZ_PAY = 2.2               # kırpığın kenarı / yüzün boyu: saç ve boyun da içinde
@@ -68,9 +69,9 @@ def sahne_metni(bas: str, ozel: str, son: str, *yanlar: str) -> str:
     return _temiz(f"{FOTOGRAF} {bas} {' '.join(x[:1].upper() + x[1:] for x in yanlar if x)} {ozel} {son}")
 
 
-def el_metni(bas: str, ozel: str, son: str, *yanlar: str) -> str:
-    """Sahnenin kadraj cümleleri çıkmış metni: kırpıkta bütün beden çizilmesin."""
-    sahne = " ".join(x for x in re.split(r"(?<=[.!?])\s+", sahne_metni(bas, ozel, "", *yanlar).removeprefix(FOTOGRAF).strip()) if not _KADRAJ_CUMLESI.search(x))
+def el_metni(sahne: str, son: str) -> str:
+    """sahne: sahne_metni'nin çıktısı (kareler.json'daki "metinler" de odur). Kadraj cümleleri çıkar: kırpıkta bütün beden çizilmesin."""
+    sahne = " ".join(x for x in re.split(r"(?<=[.!?])\s+", _temiz(sahne).removeprefix(FOTOGRAF).removesuffix(_temiz(son)).strip()) if not _KADRAJ_CUMLESI.search(x))
     return _temiz(EL_METNI.format(sahne=sahne, son=son, eli="in the same gloves" if _ELDIVEN.search(sahne) else "with knuckles, nails and bare skin"))
 
 

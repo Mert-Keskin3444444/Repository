@@ -4310,8 +4310,7 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
                                    | {("ek", t): tabela_resmi(p) for t, (_, p) in ek.items()}
                                    | {("portre", x): YUZ_FOTO.format(tarif=yuz_tarifi(x[:1].upper() + x[1:])) for y in kisiler for x in y}
                                    | {("kisi", x): otonom_gercek.YUZ_METNI.format(tarif=yuz_tarifi(x[:1].upper() + x[1:]), son=son) for y in kisiler for x in y}
-                                   | {("el", i): tabela_resmi(otonom_gercek.el_metni(b, o, son, t, u)) for i, (b, o, t, u) in enumerate(zip(baslar, ozel, ikinciler, ucunculer))
-                                      if any(x and _insan(x) for x in (tek_ikinci[i] or b, t, u))}
+                                   | {("el", i): otonom_gercek.el_metni(x, son) for i, x in enumerate(duz) if any(y and _insan(y) for y in (tek_ikinci[i] or baslar[i], ikinciler[i], ucunculer[i]))}
                                    | {("sahne", i): x for i, x in enumerate(duz)}, cihaz)
     pipe = cizici_yukle(cihaz)
     olc = olcer_yukle(cihaz)
