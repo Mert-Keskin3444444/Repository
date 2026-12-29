@@ -1036,7 +1036,7 @@ test("60 işten eskisi de hangi videonun hangi hesaba gittiğini unutmaz; kopyan
   assert.ok(!a.isler().some((i) => i.v === "e1"));
 });
 
-// ───────── İngilizce sesli sürüm (dil.js) ─────────
+// ───────── Öteki dillerde sesli sürüm (dil.js) ─────────
 const EN = { baslik: "The Light Went Out", aciklama: "One keeper, one storm.", etiketler: ["sea"], ilk_yorum: "What would you do?", dil: "en", asil: "is1" };
 
 test("dili İngilizce olan hesaba videonun yalnız İngilizcesi, ötekilere yalnız Türkçesi gider", async (t) => {
@@ -1161,4 +1161,86 @@ test("Kalite Kapısı'nda duran video YouTube'da açılana kadar hiçbir hesaba 
   const yuklenemedi = await bagli(t, { kv: { yt_upload_mode: "auto", kalite_kapisi: "ac" } });
   await yuklenemedi.birak("is1", { youtube: "" }); // kusursuz video, YouTube almasa da öteki hesaplara gider
   assert.equal(yuklenemedi.kayit.gonderiler.length, 2);
+});
+
+const ES = { baslik: "La Luz Se Apagó", aciklama: "Un farero, una tormenta.", etiketler: ["mar", "señal"], ilk_yorum: "¿Qué harías tú?", dil: "es", asil: "is1" };
+
+test("hesap dört dilden birine ayarlanır, her dilin videosu yalnız kendi hesabına gider", async (t) => {
+  const a = await bagli(t, { kv: { yt_upload_mode: "auto", uret_kuyruk: [{ id: "k1", baslik: "x", ts: Date.now() }] } });
+  await a.dokun("/sosyal dil h1 es");
+  const dugmeler = a.son().reply_markup.inline_keyboard.flat().filter((d) => d.text.includes("🗣")).map((d) => d.text);
+  assert.deepEqual(dugmeler, ["🗣 Türkçe", "🗣 İngilizce", "✅ 🗣 İspanyolca", "🗣 Almanca"]);
+  assert.match(a.son().text, /🗣 İspanyolca[\s\S]*İspanyolca anlatılan/);
+  assert.ok(!/sırayla yapılır/.test(a.son().text));
+  let kuyruk = await a.podIste("/kuyruk_api");
+  assert.deepEqual([kuyruk.dil, kuyruk.diller], [undefined, ["es"]], "yalnız İngilizceyi bilen pod İspanyolca istenince İngilizce yapmaz");
+  await a.dokun("/sosyal dil h2 en");
+  assert.match(a.son().text, /diller sırayla yapılır/);
+  kuyruk = await a.podIste("/kuyruk_api");
+  assert.deepEqual([kuyruk.dil, kuyruk.diller], ["en", ["en", "es"]]);
+  await a.birak("is1");
+  await a.birak("is1-es", ES);
+  assert.deepEqual(a.kayit.gonderiler.map((g) => [g.girdi.channelId, g.girdi.text]), [["kt", "La Luz Se Apagó\n\nUn farero, una tormenta.\n\n#mar #señal #creadoconia"]]);
+  assert.match(a.son().text, /🇪🇸 İspanyolca sürüm/);
+  await a.birak("is1-en", EN);
+  assert.deepEqual(a.kayit.gonderiler.map((g) => g.girdi.channelId), ["kt", "ki"]);
+  await a.dokun("/sosyal videolar");
+  assert.ok(a.son().text.includes("🇬🇧 The Light") && a.son().text.includes("🇪🇸 La Luz"));
+  await a.dokun("/sosyal dil h2 xx");
+  assert.equal(a.json("sosyal_hesap").hesaplar.find((h) => h.id === "h2").dil, undefined);
+});
+
+test("ek YouTube kanalına Almanca sürüm Almanca bilgisi ve beyanıyla yüklenir", async (t) => {
+  const a = await kanalli(t, { hesap: { dil: "de" } });
+  await a.birak("is1-de", { baslik: "Das Licht Ging Aus", aciklama: "Ein Wärter, ein Sturm.", etiketler: ["stürme"], ilk_yorum: "Und du?", dil: "de", asil: "is1", gercekci: false });
+  const [{ snippet }] = a.yt.istekler;
+  assert.deepEqual([snippet.title, snippet.defaultLanguage, snippet.defaultAudioLanguage], ["Das Licht Ging Aus", "de", "de"]);
+  assert.match(snippet.description, /^Ein Wärter, ein Sturm\.\n\nDiese Animation wurde mit KI erstellt\.\n\n#stürme #kigeneriert$/);
+});
+
+test("her dilin sonucu ayrı yazılır; sürüm yapılırken pod boşta sayılmaz", async (t) => {
+  const a = await bagli(t, { kv: { yt_upload_mode: "auto" } });
+  await a.dokun("/sosyal dil h1 de");
+  await a.podIste("/kuyruk_api/dil", { dil: "de", satirlar: ["Işık söndü."], sahne_sn: 5, baslik: "Fener" });
+  assert.equal(a.depo.get("dil_suruyor").v, "de");
+  await a.podIste("/kuyruk_api/dil", { sonuc: { dil: "de", baslik: "Fener", neden: "işin süre sınırına az kalmıştı" } });
+  assert.ok(!a.depo.has("dil_suruyor") && !a.depo.has("dil_son"));
+  assert.match(a.son().text, /ALMANCA SÜRÜM YAPILAMADI[\s\S]*süre sınırına az kalmıştı/);
+  await a.dokun("/sosyal hesap h1");
+  assert.match(a.son().text, /"Fener" Almancaya çevrilemedi: işin süre/);
+  await a.dokun("/sosyal dil h1 en");
+  assert.ok(!/çevrilemedi/.test(a.son().text));
+  assert.equal((await a.podIste("/kuyruk_api/dil", { dil: "xx", satirlar: ["a"], sahne_sn: 5 })).hata, "bu dil yok");
+});
+
+test("İspanyolca ve Almanca çeviride o dilin harfleri kalır, Türkçe harf kalmaz; başka dilde gelen yanıt kabul edilmez", async (t) => {
+  const TR = { baslik: "Şahin Son Işığı Yaktı", aciklama: "Fener söndü.", etiketler: ["deniz"], ilk_yorum: "Sence?", kapak: "SON IŞIK", satirlar: ["Şahin fenere koştu.", "", "Işık söndü."], sahne_sn: 5 };
+  const sor = async (dil, groq) => {
+    const a = kur({ groq });
+    saatli(t, a);
+    const r = await a.podIste("/kuyruk_api/dil", { ...TR, dil });
+    t.mock.restoreAll();
+    return { ...r, istek: a.kayit.groq };
+  };
+  const es = { satirlar: ["Şahin corrió al faro… ¡solo, en la niebla!", "¿Quién apagó la señal?"], baslik: "La Última Señal de Çağrı", aciklama: "El faro se apagó.", ilk_yorum: "¿Qué harías tú?", kapak: "ÚLTIMA SEÑAL", etiketler: ["Señal", "faro viejo", "misterio"] };
+  const e = await sor("es", es);
+  assert.deepEqual(e.metin, { ...es, satirlar: ["Shahin corrió al faro… ¡solo, en la niebla!", "", "¿Quién apagó la señal?"], baslik: "La Última Señal de Chagri", etiketler: ["señal", "faroviejo", "misterio"] });
+  assert.match(e.istek[0], /natural spoken Spanish[\s\S]*exactly 2 strings[\s\S]*Latin American Spanish/);
+  const de = { satirlar: ["Şahin rannte zum großen Leuchtturm.", "Dann war das Licht für immer aus."], baslik: "Das Letzte Licht", aciklama: "Der Turm wurde dunkel.", ilk_yorum: "Was würdest du tun?", kapak: "LETZTES LICHT", etiketler: ["Türme", "Café"] };
+  const d = await sor("de", de);
+  assert.deepEqual([d.metin.satirlar[0], d.metin.satirlar[2], d.metin.etiketler], ["Schahin rannte zum großen Leuchtturm.", "Dann war das Licht für immer aus.", ["türme", "cafe"]]);
+  for (const bozuk of [{ satirlar: TR.satirlar.filter(Boolean) }, { satirlar: ["He ran to the lighthouse.", "It went out."] }, { satirlar: ["Он побежал.", "Gone."] }, { satirlar: ["El faro 30.", "Se apagó."] }])
+    assert.equal((await sor("es", { ...es, ...bozuk })).ok, false, JSON.stringify(bozuk));
+});
+
+test("platform yazısı İspanyolca sürümde İspanyolca istenir, Almancada ortak yazı gider", async (t) => {
+  const a = await bagli(t, { kv: { yt_upload_mode: "auto" }, groq: { tiktok: { yazi: "La luz del faro se apagó en plena tormenta.", etiketler: ["faro"] }, instagram: { yazi: "Un farero, una tormenta y la luz se apagó. ¿Qué harías tú en ese faro?", etiketler: ["faro"] } } });
+  await a.dokun("/sosyal dil h1 es");
+  await a.dokun("/sosyal dil h2 de");
+  await a.birak("is1-es", { ...ES, aciklama: "Un farero, una tormenta. El faro se apagó." });
+  assert.match(a.kayit.groq.at(-1), /everyday Spanish[^]*single Spanish words/);
+  const sayi = a.kayit.groq.length;
+  await a.birak("is1-de", { baslik: "Das Licht Ging Aus", aciklama: "Ein Wärter, ein Sturm.", etiketler: ["sturm"], ilk_yorum: "Und du?", dil: "de", asil: "is1" });
+  assert.equal(a.kayit.groq.length, sayi);
+  assert.deepEqual(a.kayit.gonderiler.map((g) => g.girdi.text.split("\n")[0]), ["La luz del faro se apagó en plena tormenta.", "Das Licht Ging Aus"]);
 });

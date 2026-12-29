@@ -59,7 +59,7 @@ const ARAC = [
   "/foto", "/foto video", `/foto (ac|ad|konu|sil|yap|al) ${KIMLIK}`, `/foto sil ${KIMLIK} evet`, `/foto yap ${KIMLIK} [a-z]{1,20}`,
   "/tanitim", `/tanitim (ac|yap|bilgi|sil) ${KIMLIK}`, `/tanitim sil ${KIMLIK} evet`, `/tanitim reklam ${KIMLIK} (evet|hayir)`,
   "/sesim", "/sesim kapat", "/telaffuz", "/telaffuz ekle", "/telaffuz sil \\d{1,2}", "/sesim (ses|ac) [a-z\\d]{1,12}", "/muzigim", "/muzigim kapat", "/muzigim (parca|ac) [a-z\\d]{1,12}", "/imza", "/imza (yaz|yok|varsayilan|abone (ac|kapat))", "/takvim", "/takvim ac",
-  "/sosyal", "/sosyal (yenile|videolar|sonuc)", `/sosyal hesap ${KIMLIK}`, `/sosyal (ac|plan) ${KIMLIK} [01]`, `/sosyal dil ${KIMLIK} (en|tr)`, `/sosyal gun ${KIMLIK} [0-6]`,
+  "/sosyal", "/sosyal (yenile|videolar|sonuc)", `/sosyal hesap ${KIMLIK}`, `/sosyal (ac|plan) ${KIMLIK} [01]`, `/sosyal dil ${KIMLIK} (tr|en|es|de)`, `/sosyal gun ${KIMLIK} [0-6]`,
   `/sosyal saat ${KIMLIK} \\d{1,2}`,
   "/ceviri", "/ceviri son", `/ceviri ${VIDEO}`, "/ceviri oto (ac|kapat)", "/listeler", "/listeler (ac|kapat)",
   "/vitrin", "/vitrin (oner|elle|geri|film)", "/vitrin film (yap|koy)", "/vitrin yaz [a-z\\d]{6,12}",

@@ -779,7 +779,7 @@ def kurgula(k: Kurgu, satirlar, metinler, yer: oa.Yerlesim, hizalar, out: str, c
 
 def kapakla(k: Kurgu, yazi: str, metinler, yer: oa.Yerlesim, out: str, notlar, dil: str = "tr") -> None:
     try:                                # yazısız görüntüden: altyazı kapağa karışmaz. Kapak hatası videoyu düşürmez.
-        rozet = {"tr": f"{int(k.bolum)}. Bölüm", "en": f"Part {int(k.bolum)}"}[dil] if k.bolum else ""
+        rozet = {"tr": "{}. Bölüm", "en": "Part {}", "es": "Parte {}", "de": "Teil {}"}[dil].format(int(k.bolum)) if k.bolum else ""
         anlar = [b * yer.uzatma for b in k.baslar] + [yer.sure]
         cekim = otonom_kapak.cekim_puani(render.parca_promptlari(k.prompt, k.parca))
         otonom_kapak.uret(k.goruntu, yazi, out + ".kapak.jpg", k.renk, rozet, olcum=k.birlesik,

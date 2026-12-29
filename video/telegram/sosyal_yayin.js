@@ -14,7 +14,7 @@ import { hataYaz } from "./kaset.js";
 import { kapidaMi } from "./kalite_kapisi.js";
 import { ciz, dugme, e, gun, hataYazisi, kisa } from "./panel.js";
 import { hazirYazi, paylasAdresi, paylasMeta, yapayMi } from "./paylas.js";
-import { hesapAdi, PLATFORMLAR } from "./sosyal_platform.js";
+import { hesapAdi, PLATFORMLAR, SURUMLER } from "./sosyal_platform.js";
 import { yaziHazirla } from "./sosyal_yazi.js";
 import { kanaldaBitir, kanaldaSor, kanalaYukle, kanalJetonu } from "./sosyal_youtube.js";
 import { bosSaatler, gunluSaat } from "./takvim.js";
@@ -34,7 +34,7 @@ const SUREN = ["bekler", "planli", "gonderildi"];
 const ANA_KANAL = { id: "ana", platform: "youtube", ad: "ana kanalın", acik: true, plan: null, ana_kanal: true };
 const hesapBul = (hesaplar, id) => (id === ANA_KANAL.id ? ANA_KANAL : hesaplar.find((h) => h.id === id));
 const hesaplari = (hesaplar, meta) => (meta?.kendi ? [ANA_KANAL, ...hesaplar] : hesaplar);
-/** İngilizce sürüm (dil.js) yalnız dili İngilizce olan hesaba, Türkçesi ötekilere gider; Mert'in kendi videosu hepsine. */
+/** Öteki dildeki sürüm (dil.js) yalnız o dilin hesabına, Türkçesi Türkçe hesaplara gider; Mert'in kendi videosu hepsine. */
 export const diliUyar = (h, meta) => Boolean(meta?.kendi) || (h.dil || "tr") === (meta?.dil || "tr");
 
 const oku = (o, k, v = null) => o.a.kvGet(o.env, k, v, "json");
@@ -86,7 +86,7 @@ export function gonderi(platform, meta) {
   const temiz = (x) => String(x || "").replace(/[<>]/g, "");
   const { sinir } = PLATFORMLAR[platform];
   const yapay = yapayMi(meta);
-  const beyan = !yapay ? "" : meta.dil === "en" ? `\n\nThis ${meta.gercekci ? "video" : "animation"} was made with AI.` : `\n\nBu ${meta.gercekci ? "video" : "animasyon"} yapay zekâ ile üretildi.`;
+  const beyan = !yapay ? "" : SURUMLER[meta.dil] ? `\n\n${SURUMLER[meta.dil].beyan[meta.gercekci ? 0 : 1]}` : `\n\nBu ${meta.gercekci ? "video" : "animasyon"} yapay zekâ ile üretildi.`;
   const kapakli = ["tiktok", "instagram"].includes(platform) && meta.kapak_an >= 0;
   const alan = {
     tiktok: () => ({ isAiGenerated: yapay }),
@@ -305,7 +305,7 @@ async function videoKarti(o, v, not) {
     [
       not ? `${not}\n` : null,
       `📲 <b>${e(kisa(meta?.baslik || "Video", 90))}</b>`,
-      meta?.dil ? "🇬🇧 İngilizce sürüm" : null,
+      SURUMLER[meta?.dil] ? `${SURUMLER[meta.dil].bayrak} ${SURUMLER[meta.dil].ad} sürüm` : null,
       "",
       ...(satirlar.length ? satirlar.map(({ h, i }) => `${e(hesapAdi(h))}\n     ${i ? DURUM_YAZISI[i.durum](i, olcum.isler[i.id]) : "⚪ paylaşılmadı"}`) : ["Yükleme alabilecek hesap yok. Önce bir hesap bağla."]),
       meta ? null : "\nVideonun kopyası artık botta yok (30 gün saklanır).",

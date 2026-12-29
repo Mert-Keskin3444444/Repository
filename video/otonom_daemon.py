@@ -424,8 +424,8 @@ def _cleanup_intermediate_chunks(chunk_files: list[str]) -> int:
     return removed
 
 
-def process_job(job: dict, yt_mode: str, dil: str = "") -> None:
-    """dil: "en" ise yayından sonra İngilizce sürüm de yapılır (otonom_dil.py)."""
+def process_job(job: dict, yt_mode: str, diller: list[str] | tuple = ()) -> None:
+    """diller: yayından sonra videonun bu dillerdeki sürümü de yapılır (otonom_dil.py)."""
     global _is_bitis
     _is_bitis = time.time() + IS_SINIRI_SEC
     jid = str(job.get("id", ""))
@@ -504,9 +504,9 @@ def process_job(job: dict, yt_mode: str, dil: str = "") -> None:
         if video_id := _yayinla_ve_bitir(job, metin, yt_mode, sonuc["yol"], is_vertical, sonuc["ses_ok"], t0, sonuc["notlar"], asama):
             arsiv_gonder.sesleri_sakla(sonuc["yol"], sonuc["parcalar"])
             otonom_inceleme.kahramani_gonder(job, sonuc.get("kahraman"))
-            if kurgu and otonom_dil.istenir(dil, job):
-                _is_bitis = min(_is_bitis, time.time() + otonom_dil.SINIR_SEC)
-                otonom_dil.surum_yap(job, metin, kurgu, is_vertical, video_id, kendi_ses, _run_step, _is_bitis)
+            if kurgu and (surumler := otonom_dil.istenen(diller, job)):
+                _is_bitis = min(_is_bitis, time.time() + otonom_dil.sinir(len(surumler)))
+                otonom_dil.surumleri_yap(surumler, job, metin, kurgu, is_vertical, video_id, kendi_ses, _run_step, _is_bitis)
             if sakli := otonom_yeniden.sakla(jid, kurgu, sonuc.get("okuma")):
                 bildir({"sakli": sakli, "sessiz": True}, deneme=2)          # bot yalnız bunlarda "Çizmeden Düzelt" düğmesini gösterir
             _cleanup_intermediate_chunks(sonuc["parcalar"])
@@ -716,7 +716,7 @@ def main() -> None:
             if job:
                 print(f"[daemon] is basladi: #{job.get('id')} {job.get('baslik') or job.get('konu')}", flush=True)
                 try:
-                    process_job(job, str(data.get("yt_upload_mode", "manuel")), str(data.get("dil") or ""))
+                    process_job(job, str(data.get("yt_upload_mode", "manuel")), data.get("diller") or [data.get("dil")])
                 except Exception as exc:
                     print(f"[daemon] is hatasi: {type(exc).__name__}: {exc}")
                     durum = _durum_oku()

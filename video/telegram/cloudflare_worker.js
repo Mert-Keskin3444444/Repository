@@ -19,7 +19,7 @@ import { paylasIstegi } from "./paylas.js";
 import { trendKomutu } from "./trend.js";
 import { filmKomutu, filmZamanlayici } from "./film.js";
 import { secimKomutu, secimZamanlayici } from "./etkilesim.js";
-import { dilIstegi, ikinciDil } from "./dil.js";
+import { dilIstegi, surumDilleri, surumSuruyor } from "./dil.js";
 import { diziBaslat, diziKomutu, diziYaniti } from "./dizi.js";
 import {
   diyalogKusurlari, EDITOR_KURALI, goruntuTuru, KONUSMA_KURALLARI, konusanAdi, konusanKusurlari, konusanlariKur, konusanMetin, konusanMi, KONUSMALI_KONU, konusmali, konusmaKomutu, konusurMu,
@@ -5232,9 +5232,9 @@ export default {
           return yeni ? [yeni] : liste;
         });
         if (!queue) return Response.json({ ok: false, error: "kuyruk okunamadi" }, { status: 503 });
-        const [bosta_sn, mod, okunus, ses_ornek, dil, kapi] = await Promise.all([bostaSn(env, kvGet), yayinModu(env), okunusOku(env, kvGet), bekleyenOrnekler(env, kvGet).catch(() => []), queue.length ? ikinciDil(panelOrtami(env, env.TELEGRAM_USER_ID)).catch(() => "") : "", kapiAcik(panelOrtami(env, env.TELEGRAM_USER_ID))]);
+        const [bosta_sn, mod, okunus, ses_ornek, diller, kapi] = await Promise.all([bostaSn(env, kvGet), yayinModu(env), okunusOku(env, kvGet), bekleyenOrnekler(env, kvGet).catch(() => []), queue.length ? surumDilleri(panelOrtami(env, env.TELEGRAM_USER_ID)).catch(() => []) : [], kapiAcik(panelOrtami(env, env.TELEGRAM_USER_ID))]);
         // Yarım emoji (metin sınırında kesilen) podda UTF-8'e çevrilemez: video üretilip yayında düşerdi.
-        return new Response(JSON.stringify({ ok: true, yt_upload_mode: mod, ...(kapi ? { kalite_kapisi: true } : {}), bosta_sn, okunus, ...(ses_ornek.length ? { ses_ornek } : {}), ...(dil ? { dil } : {}), yt_jeton: podunJetonu(env, request), queue }, tamHarfli), {
+        return new Response(JSON.stringify({ ok: true, yt_upload_mode: mod, ...(kapi ? { kalite_kapisi: true } : {}), bosta_sn, okunus, ...(ses_ornek.length ? { ses_ornek } : {}), ...(diller.includes("en") ? { dil: "en" } : {}), ...(diller.length ? { diller } : {}), yt_jeton: podunJetonu(env, request), queue }, tamHarfli), {
           status: 200,
           headers: { "Content-Type": "application/json" },
         });
@@ -5311,7 +5311,7 @@ export default {
       await runpodErisimi(env, Boolean(liste)).catch(() => {});
       const me = { clientBalance: liste?.bakiye, pods: liste?.pods };
       // Üretim sürerken alarm verme; 40 dk'dır ses çıkmıyorsa pod unutulmuş/takılmış demektir.
-      const uretiyor = uretiyorMu(await uretimDurumu(kvGet, env));
+      const uretiyor = uretiyorMu(await uretimDurumu(kvGet, env)) || (await surumSuruyor(env, kvGet));
       const sesli = await sessizPodlariDurdur(env, me.pods || []);
       const isVar = uretiyor || (await kuyrukOku(env)).length > 0 || (await fabrikaKalan(env)) > 0 || (await bekleyenOrnekler(env, kvGet, NABIZ_SINIR_MS)).length > 0;
       const acik = await bostaKalaniKapat(panelOrtami(env, env.TELEGRAM_USER_ID), sesli, isVar);

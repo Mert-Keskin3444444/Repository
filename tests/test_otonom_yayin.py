@@ -555,12 +555,12 @@ def test_ingilizce_surum_turkcesi_yayinlaninca_yapilir_ara_klasor_hep_silinir(da
     daemon.setattr(d.paylasim_gonder, "arkada_gonder", lambda: olay.append("kopya"))
     daemon.setattr(d.otonom_dil, "sil", lambda k: olay.append(("sil", k)))
 
-    def surum(job, metin, k, dikey, video_id, kendi_ses, calistir, bitis):
+    def surum(diller, job, metin, k, dikey, video_id, kendi_ses, calistir, bitis):
         assert parca.exists() and json.loads(Path(d.DURUM_DOSYASI).read_text())["a"]["bitti"], "Türkçesi kapanmadan başlamaz"
-        assert k is kurgu and calistir is d._run_step and bitis == d._is_bitis <= d.time.time() + d.otonom_dil.SINIR_SEC
+        assert k is kurgu and calistir is d._run_step and diller == ["en", "de"] and d.time.time() + d.otonom_dil.SINIR_SEC < bitis == d._is_bitis <= d.time.time() + d.otonom_dil.sinir(2)
         olay.append(("surum", video_id, metin["baslik"]))
-    daemon.setattr(d.otonom_dil, "surum_yap", surum)
-    d.process_job({**YENI, "id": "a"}, "auto", "en")
+    daemon.setattr(d.otonom_dil, "surumleri_yap", surum)
+    d.process_job({**YENI, "id": "a"}, "auto", ["de", "en"])
     assert olay == ["youtube", "kopya", *([("surum", "VID", YENI["baslik"])] if yapilir else []), ("sil", kurgu)]
     assert parca.exists() != yapilir
     olay.clear()

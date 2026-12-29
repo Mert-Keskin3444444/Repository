@@ -13,7 +13,7 @@ import { sayi } from "./sosyal_karne.js";
 import { gunlukSonuc, sonucEkrani } from "./sosyal_sonuc.js";
 import { dolguAyarla, dolguEkrani, dolguIlerlet } from "./sosyal_dolgu.js";
 import { yaziIste, yaziYaniti } from "./sosyal_video.js";
-import { anaKanalYaz, hesapAdi, PLATFORMLAR } from "./sosyal_platform.js";
+import { anaKanalYaz, hesapAdi, PLATFORMLAR, SURUMLER } from "./sosyal_platform.js";
 import { engeli, hesapOku, hesapYaz, isOku, kartAc, paylas, sosyalIlerlet, vazgec, yenidenDene } from "./sosyal_yayin.js";
 import { kanalJetonu } from "./sosyal_youtube.js";
 import { takvimSaatleri, TAKVIM_SAATLERI } from "./takvim.js";
@@ -32,7 +32,7 @@ const kanalAdresi = (id) => `https://www.youtube.com/channel/${id}`;
 const profili = (h) => (h.gizli ? kanalAdresi(h.kanal) : h.link);
 const baglantili = (yazi, adres) => (adres ? `<a href="${e(adres).replace(/"/g, "&quot;")}">${e(yazi)}</a>` : e(yazi));
 const kanalSayilari = (k) => `👥 ${sayi(k.abone)} abone • 🎬 ${sayi(k.video)} video • 👁 ${sayi(k.izlenme)} izlenme`;
-const durumu = (h) => (engeli(h) ? `⚠️ ${engeli(h)}` : h.acik ? `🟢 ${zamani(h)}` : "⚪ kapalı") + (h.dil === "en" ? " • 🗣 İngilizce" : "");
+const durumu = (h) => (engeli(h) ? `⚠️ ${engeli(h)}` : h.acik ? `🟢 ${zamani(h)}` : "⚪ kapalı") + (h.dil ? ` • 🗣 ${SURUMLER[h.dil].ad}` : "");
 
 /**
  * Botun asıl YouTube kanalı, ekran açılınca Google'a sorulur: izni kapanan kanal bağlı görünmesin.
@@ -180,7 +180,7 @@ async function hesapEkrani(o, id, not = "") {
       h.kisisel ? "\nInstagram uygulamasında Ayarlar → Hesap türü ve araçlar → Profesyonel hesaba geç (ücretsiz). Sonra Buffer'da hesabı yeniden bağla ve Yenile'ye bas." : null,
       engel ? null : "",
       engel ? null : h.plan ? "Videolar sırayla bu gün ve saatlere konur, her saate bir video." : "Video YouTube'da yayınlanınca, en geç 15 dakika içinde buraya da yüklenir.",
-      ...(!engel && h.dil === "en" ? await dilSatirlari(o) : []),
+      ...(!engel && h.dil ? await dilSatirlari(o, h.dil) : []),
       eskiler.satir,
     ],
     [
@@ -191,7 +191,7 @@ async function hesapEkrani(o, id, not = "") {
         : [
             [dugme(`${h.plan ? "" : "✅ "}YouTube ile Birlikte`, `/sosyal plan ${id} 0`), dugme(`${h.plan ? "✅ " : ""}Gün ve Saat Seç`, `/sosyal plan ${id} 1`)],
             ...(h.plan ? [GUNLER.slice(0, 4).map(gunDugmesi), GUNLER.slice(4).map(gunDugmesi), TAKVIM_SAATLERI.map((s) => dugme(`${saatler.includes(s) ? "✅" : ""}${saatAdi(s)}`, `/sosyal saat ${id} ${s}`))] : []),
-            [dugme(`${h.dil ? "" : "✅ "}🗣 Türkçe`, `/sosyal dil ${id} tr`), dugme(`${h.dil ? "✅ " : ""}🗣 İngilizce`, `/sosyal dil ${id} en`)],
+            ...[["tr", "en"], ["es", "de"]].map((cift) => cift.map((d) => dugme(`${(h.dil || "tr") === d ? "✅ " : ""}🗣 ${SURUMLER[d]?.ad || "Türkçe"}`, `/sosyal dil ${id} ${d}`))),
           ]),
       eskiler.tus,
       [dugme("🗑 Bağlantıyı Kaldır", `/sosyal kaldir ${h.b || h.id}`), dugme("⬅ Geri", "/sosyal")],
@@ -208,7 +208,7 @@ async function videolarEkrani(o) {
   };
   await ciz(
     o,
-    ["🎬 <b>VİDEOLAR</b>", "Son videoların dosyası botta 30 gün durur; istediğini şimdi paylaşabilir ya da dosyasını alabilirsin. Kendi videonu paylaşmak için bota gönder (en çok 20 MB).", "", ...(metalar.length ? metalar.map(({ id, meta }, i) => `<b>${i + 1}.</b> ${meta.dil ? "🇬🇧 " : ""}${e(kisa(meta.baslik, 80))}\n     ${ozet(id)}`) : ["Henüz video yok. Üretilen videolar burada görünür."])],
+    ["🎬 <b>VİDEOLAR</b>", "Son videoların dosyası botta 30 gün durur; istediğini şimdi paylaşabilir ya da dosyasını alabilirsin. Kendi videonu paylaşmak için bota gönder (en çok 20 MB).", "", ...(metalar.length ? metalar.map(({ id, meta }, i) => `<b>${i + 1}.</b> ${meta.dil ? `${SURUMLER[meta.dil].bayrak} ` : ""}${e(kisa(meta.baslik, 80))}\n     ${ozet(id)}`) : ["Henüz video yok. Üretilen videolar burada görünür."])],
     [...[0, 4].map((n) => metalar.slice(n, n + 4).map(({ id }, i) => dugme(`${n + i + 1}`, `/sosyal video ${id}`))), [dugme("⬅ Sosyal Medya", "/sosyal"), ANA]]
   );
 }
@@ -330,7 +330,7 @@ export async function sosyalKomutu(cmd, parts, o) {
     await anaEkran(o, hata ? `⚠️ ${e(kisa(hataYazisi(hata), 200))}` : await bulundu(o, yeni));
   } else if (is === "hesap") await hesapEkrani(o, id);
   else if (is === "ac") await hesapDegistir(o, id, (h) => void (h.acik = deger === "1"));
-  else if (is === "dil") await hesapDegistir(o, id, (h) => void (h.dil = deger === "en" ? "en" : undefined));
+  else if (is === "dil") await hesapDegistir(o, id, (h) => void (h.dil = SURUMLER[deger] ? deger : undefined));
   else if (is === "doldur") {
     await hesapEkrani(o, id, await dolguAyarla(o, id, deger === "1"));
     await sosyalIlerlet(o);

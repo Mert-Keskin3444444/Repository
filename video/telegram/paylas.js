@@ -10,6 +10,7 @@ import { e, kisa } from "./panel.js";
 import { SITE_ADRESI } from "./site.js";
 import { baytlar, dayanikliKv } from "./kv.js";
 import { bekleyenVideolar, videoGeldi } from "./sosyal_yayin.js";
+import { SURUMLER } from "./sosyal_platform.js";
 
 const ON_EK = "paylas:";
 const PARCA_SINIRI = 24 * 1024 * 1024; // KV tek değerde en çok 25 MiB
@@ -158,7 +159,7 @@ export const yapayMi = (meta) => meta.yapay !== false;
 
 /** Platforma yapıştırılacak yazı: başlık, açıklama, en çok beş etiket. */
 export function hazirYazi(meta, sinir = 2200) {
-  const beyan = yapayMi(meta) ? [meta.dil === "en" ? "aigenerated" : "yapayzeka"] : [];
+  const beyan = yapayMi(meta) ? [SURUMLER[meta.dil]?.etiket || "yapayzeka"] : [];
   const etiketler = [...new Set(meta.etiketler || [])].filter((x) => x && !["shorts", ...beyan].includes(x.toLowerCase()));
   const son = [...etiketler.slice(0, ETIKET_SINIRI - beyan.length), ...beyan].map((x) => `#${x}`).join(" ");
   const aciklama = String(meta.aciklama || "").replace(/#[\p{L}\p{N}_]+/gu, "").replace(/[ \t]+$/gm, "").trim();
@@ -220,7 +221,7 @@ export async function dosyayiYolla(o, id, meta) {
   return Boolean(r?.ok);
 }
 
-/** Bağlı hesap varsa oraya yüklenir, yoksa Mert elle paylaşsın diye dosyası Telegram'a gider. İngilizce sürümün hesabı arada kapandıysa bir şey gelmez. */
+/** Bağlı hesap varsa oraya yüklenir, yoksa Mert elle paylaşsın diye dosyası Telegram'a gider. Öteki dildeki sürümün hesabı arada kapandıysa bir şey gelmez. */
 async function geldi(o, id, meta) {
   if (!(await videoGeldi(o, id, meta)) && !meta.dil) await dosyayiYolla(o, id, meta);
 }
@@ -238,7 +239,7 @@ async function podYazar(istek, env, ctx, panelOrtami, id, no) {
   if (!(v?.boyut > 0) || !(v.parca > 0)) return yanit({ ok: false, error: "bilgi eksik" }, 400);
   const o = panelOrtami(dayanikliKv(env), env.TELEGRAM_USER_ID);
   if (!v.tamam) {
-    if (await yerAc(env, id, v.boyut, (await bekleyenVideolar(o)).add(v.asil))) return yanit({ ok: true }); // İngilizce sürüm Türkçesini silmez
+    if (await yerAc(env, id, v.boyut, (await bekleyenVideolar(o)).add(v.asil))) return yanit({ ok: true }); // öteki dildeki sürüm Türkçesini silmez
     await o.a.tgCall(env.TELEGRAM_BOT_TOKEN, "sendMessage", {
       chat_id: env.TELEGRAM_USER_ID,
       text: "📦 Paylaşım alanı dolu: sırada bekleyen videolar yer tutuyor, yeni video öteki hesaplara şimdilik gidemedi. Sıradakileri paylaşınca ya da vazgeçince yer açılır.",
