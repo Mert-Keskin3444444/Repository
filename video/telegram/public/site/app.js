@@ -857,6 +857,7 @@ const ARACLAR = [
     ["/foto", "Kahramanların", "Fotoğrafını gönderdiğin hayvan, oyuncak ya da çizimle yeni film."],
     ["/tanitim", "Ürün tanıtımı", "Ürününün fotoğrafından ve yazdığın bilgiden kısa reklam videosu."],
     ["/plan", "Haftalık plan", "Gelecek yedi günün konuları, tek dokunuşla onayla."],
+    ["/takim", "Ayar takımları", "Video ayarlarını adla sakla, tek dokunuşla geç."],
     ["/ilham", "İlham kanalları", "Beğendiğin kanallarda tutan yapıdan özgün fikirler."],
     ["/gunler", "Özel günler", "Yaklaşan bayram ve günlere uygun film fikirleri."],
     ["/sesim", "Ses klonlama", "Videoları kendi sesin ya da izin veren bir yakının anlatsın."],

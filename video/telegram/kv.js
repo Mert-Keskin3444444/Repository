@@ -35,6 +35,8 @@ const ORTAK = new Set([
   "otofabrika_mode",
   "otofabrika_kalan",
   "otofabrika_hazir",
+  "otofabrika_takim",
+  "takimlar",
   "yayin_plani",
   "hata_defteri",
   "otopilot",

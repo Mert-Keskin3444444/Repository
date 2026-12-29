@@ -53,6 +53,7 @@ import { devirKomutu, diskZamanlayici } from "./devir.js";
 import { planHaberi, planKomutu, planYaniti } from "./plan.js";
 import { bulKomutu, bulYaniti, neredeYaniti } from "./bul.js";
 import { ilhamDersi, ilhamHaberi, ilhamKomutu, ilhamYaniti } from "./ilham.js";
+import { takimKomutu, takimliAyar, takimSozu, takimYaniti } from "./takim.js";
 import { listeKomutu, listeleriTamamla } from "./oynatma.js";
 import { cfSor, groqSor } from "./model.js";
 import { izle, yarimKomutu, yarimZamanlayici } from "./yarim.js";
@@ -724,7 +725,7 @@ function havuzaKat(liste, aday, uyan, iz) {
   return gecti ? [...liste.filter((x) => x !== zayif), aday] : liste;
 }
 // Senaryoyu değiştiren ayarlar; biri farklıysa hazır senaryonun yalnız konusu kullanılır.
-const hazirImza = (ayar) => JSON.stringify([ayar.yayin, Number(ayar.sure), ayar.sahne, ayar.karakter || "", sabitTon(ayar), ayar.kurgu || "", ...(konusmali(ayar) ? [ayar.konusma] : [])]);
+const hazirImza = (ayar) => JSON.stringify([ayar.yayin, Number(ayar.sure), ayar.sahne, ayar.karakter || "", sabitTon(ayar), ayar.kurgu || "", ...(konusmali(ayar) ? [ayar.konusma] : []), ...(ayar.takimTarz ? [`tarz ${ayar.takimTarz}`] : [])]);
 const hazirPaketler = new Map(); // konu → {imza, paket}: ajansKarari'nin verdiği konunun senaryosu aynı istekte hemen istenir
 async function hazirKarar(env, yayin) {
   if (!env.CHAT_MEMORY) return null;
@@ -3213,15 +3214,20 @@ async function kuyruktanSil(env, id) {
 // Oto-Fabrika'nın sıradaki senaryosu pod istemeden yazılır: pod boşta 60 sn bekleyip kapanır, yazım 3-7 dakika sürer. İlki pod açılmadan
 // (fabrikaBaslat), sonrakiler pod bir önceki videoyu üretirken (fabrikaHazirlat) hazırlanır. Kuyruğa ancak pod isteyince girer: o ana kadar
 // "Durdur"a basılırsa üretilmez, saklanan senaryo bir sonraki başlatmada kullanılır.
+// Otopilota bir ayar takımı bağlıysa onun ayarı, değilse o günkü video ayarları.
+const fabrikaAyar = async (env) => takimliAyar(env, kvGet, await sihirbazAyar(env));
 const fabrikaHazir = async (env) => {
-  const [x, ayar] = await Promise.all([kvGet(env, "otofabrika_hazir", null, "json"), sihirbazAyar(env)]);
+  const [x, ayar] = await Promise.all([kvGet(env, "otofabrika_hazir", null, "json"), fabrikaAyar(env)]);
   if (!x || x.imza !== hazirImza(ayar) || Date.now() - x.ts >= GUN_MS) return null;
   return x.defter && !(await fikirDuruyor(env, kvGet, x.fikir)) ? null : x; // Mert fikri bu arada sildi ya da kendisi ürettirdi
 };
 // Otomatik üretimin konusu: önce Mert'in fikir defteri. Onun yazdığı konunun ayarı, /uret ile yazdığınınkiyle aynıdır.
-const fabrikaKonusu = async (env) => {
+const fabrikaKonusu = async (env, ayar) => {
+  const tarz = Object.hasOwn(TARZLAR, ayar.takimTarz || "") ? ayar.takimTarz : "";
+  const takimli = ayar.takim ? { ...env, AYAR: ayar } : env;
   const fikir = await siradakiFikir(env, kvGet);
-  return fikir ? { fikir, tarz: "", defter: true } : ajansKarari(env, 9000);
+  if (fikir) return { fikir, tarz, defter: true };
+  return tarz ? (await fikirUret(takimli, tarz, 1, ayar.sure))[0] : ajansKarari(takimli, 9000);
 };
 const fabrikaAyari = (ayar, { fikir, defter }) => (defter ? { ...ayar, istek: fikir, sureSerbest: true } : ayar);
 const fabrikaKalan = async (env) => ((await kvGet(env, "otofabrika_mode")) === "on" ? Number(await kvGet(env, "otofabrika_kalan", "0")) || 0 : 0);
@@ -3264,8 +3270,8 @@ async function fabrikaAdimi(env, { ac, ikinci }, ekran) {
   let hazir = await fabrikaHazir(env);
   if (!hazir) {
     if (!(await fabrikaBakiyesi(env))) return ac && ekran();
-    const ayar = await sihirbazAyar(env);
-    const konu = await fabrikaKonusu(env);
+    const ayar = await fabrikaAyar(env);
+    const konu = await fabrikaKonusu(env, ayar);
     const { fikir, tarz, defter } = konu;
     const { ham, ...paket } = (await uretimPaketi(env, fikir, tarz, fabrikaAyari(ayar, konu))) || {};
     if (paket.sahneler) {
@@ -3299,9 +3305,10 @@ async function otoFabrikaIs(env) {
   const hazir = await fabrikaHazir(env);
   // Senaryo şu an yazılıyorsa yanında aceleyle ikincisi yazılmaz.
   if ((!hazir && (await yazarDurumu(env, "fabrika")).suruyor) || !(await fabrikaBakiyesi(env))) return null;
-  const konu = hazir || (await fabrikaKonusu(env));
+  const gecerli = await fabrikaAyar(env);
+  const konu = hazir || (await fabrikaKonusu(env, gecerli));
   const { fikir, tarz, defter } = konu;
-  const ayar = fabrikaAyari(await sihirbazAyar(env), konu);
+  const ayar = fabrikaAyari(gecerli, konu);
   const paket = hazir?.paket || (await uretimPaketi(env, fikir, tarz, ayar));
   if (!paket) {
     if (defter) await fikirOlmadi(env, kvGet, fikir);
@@ -3420,6 +3427,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
   if (await fikirKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await hedefKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await gunKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
+  if (await takimKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await ilhamKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await incelemeKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await yedekKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
@@ -5017,6 +5025,8 @@ async function guncellemeIsle(hamEnv, update) {
     if (await yanlisYaniti(panelOrtami(env, chatId), msg, metin, guncellemeIsle)) return;
     if (await vitrinYaniti(panelOrtami(env, chatId), istem, metin)) return;
     if (await planYaniti(panelOrtami(env, chatId), istem, metin)) return;
+    if (await takimYaniti(panelOrtami(env, chatId), istem, metin)) return;
+    if (!istem && (await takimSozu(panelOrtami(env, chatId), metin))) return;
     if (await ilhamYaniti(panelOrtami(env, chatId), istem, metin)) return;
     if (await bulYaniti(panelOrtami(env, chatId), istem, metin)) return;
     if (!istem && (await neredeYaniti(panelOrtami(env, chatId), metin))) return;
