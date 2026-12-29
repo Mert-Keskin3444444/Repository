@@ -1369,6 +1369,7 @@ def test_ayazda_kizaran_yuz_kiragi_tutmaz(metin, beklenen):
     ("round, rosy cheeks and a smile", "round cheeks and a smile"), ("chubby red cheeks", "chubby cheeks"),
     ("Her cheeks are red, his brows pull together.", "Her cheeks are flushed, his brows pull together."), ("His rosy cheeks glow.", "His flushed cheeks glow."),
     ("cheeks and nose red from the cold", "cheeks and nose flushed from the cold"), ("A rosy-cheeked old man", "An old man"), ("two red-cheeked boys", "two boys"),
+    ("blue eyes and cold, rosy cheeks, wearing a coat", "blue eyes and a healthy complexion, wearing a coat"), ("Her cold red cheeks shine.", "Her flushed cheeks shine."),
     ("A man with pink cheeks opens a painted door.", "A man with a healthy complexion opens a painted door."),
     ("A clown with red cheeks. A quiet street.", "A clown with red cheeks. A quiet street."), ("A geisha with a painted face and red cheeks.", "A geisha with a painted face and red cheeks."),
     ("Tiny red veins show on his cheeks.", "His cheeks are flushed."), ("red veins show on his cheeks", "his cheeks are flushed"), ("Fine broken veins spread across her round cheeks and nose.", "Her round cheeks and nose are flushed."),
@@ -2355,7 +2356,7 @@ def test_suda_yasayan_yalniz_su_dunyasinda_suya_konur(bas, suda):
 @pytest.mark.parametrize("bas, cumle", [
     ("A pale grey dolphin with white scars. The open sea near a rocky strait, a black steamship and steep green hills.", "The dolphin swims at the surface of the sea, its back and dorsal fin above"),
     ("A young bottlenose dolphin. A shallow sandy beach, low blue waves. The open sea lies on the right.", "The dolphin swims at the surface of the sea, its back and dorsal fin above"),
-    ("A blue whale. A calm ocean at dawn, a small fishing boat.", "The whale swims at the surface of the ocean, its back above"),
+    ("A blue whale. A calm ocean at dawn, a small fishing boat.", "The whale swims at the surface of the ocean, its head and back above"),
     ("A whale. A sea of clouds above the mountains.", ""), ("A giant blue whale. A sky of pink clouds above a sleeping city.", ""), ("A goldfish. A bowl of water on a table.", ""),
     ("A dolphin trainer of thirty. A bay with boats.", ""), ("A mackerel shark. A market by the sea.", "")])
 def test_gemili_denizde_yunus_yuzeyde_yuzer(bas, cumle):
@@ -2381,6 +2382,16 @@ def test_gerili_ipteki_kahraman_ana_karede_ipe_basar(bas, olay, ip):
     assert k.ip_ustunde(bas, [f"{olay} Wide full-body shot, 35mm lens."]) == ip
     ana = k.ana_prompt(bas, [f"{olay} Wide full-body shot, 35mm lens."], "")
     assert (f"stands on the {ip} with both feet, the {ip} running straight under the soles." in ana) is bool(ip) and ("under the soles" in ana) is bool(ip)
+
+
+@pytest.mark.parametrize("metin, yeni", [
+    ("A young doctor with a thin sunburnt face, a rough dark beard.", "A young doctor with a thin suntanned face, a rough dark beard."), ("His face is badly sunburnt.", "His face is suntanned."),
+    ("A farmer with sunburned skin and a sun-burnt nose.", "A farmer with suntanned skin and a suntanned nose."), ("An old sunburnt fisherman.", "An old suntanned fisherman."),
+    ("A climber with wind-burned cheeks.", "A climber with weathered cheeks."), ("He walks over the sunburnt grass.", None), ("The sunburnt hills glow behind the woman.", None),
+    ("He rubs cream on his sunburn.", None)])
+def test_gunes_yanigi_yuzu_kirmiziya_boyamaz(metin, yeni):
+    """"A thin sunburnt face": alnı, burnu, yanağı kırmızı lekelerle kaplandı, ana karede yüz kıpkırmızı boyandı."""
+    assert k.benzetmesiz(metin) == (yeni or metin) and k.benzetmesiz(metin, True) == metin
 
 
 @pytest.mark.parametrize("metin, yeni", [
@@ -3168,3 +3179,52 @@ def test_uzun_sozde_kalip_arama_kilitlenmez():
         signal.setitimer(signal.ITIMER_REAL, 0)
         signal.signal(signal.SIGALRM, eski)
 
+
+def test_gemideki_adamlar_denizde_dikilmez():
+    """"The men on the tugboat shout and wave at her": adamlar yüzücünün yanında, diz boyu suda çizildi (29 Aralık)."""
+    bas = "A strong young woman in a red swimming cap, in the middle of the open sea."
+    for sahne, gemi in (("She swims on through the waves. The men on the tugboat shout and wave at her.", "tugboat"),
+                        ("She shakes her head at the men on the tugboat and keeps swimming.", "tugboat"),
+                        ("The sailors on board the small wooden boat cheer as she swims.", "small wooden boat"),
+                        ("She treads water and waves at the passengers on the ferry.", "ferry")):
+        metin = k.sahne_promptu(bas, sahne, "Cinematic film still.")
+        assert metin.startswith(k.GEMIDE_BASI.format(gemi)) and "all of them clearly visible" not in metin
+    for kim, sahne in ((bas, "She climbs up to the men on the boat."), (bas, "She swims hard. The people on the beach cheer."),
+                       ("A sailor in a blue coat, on the deck of a ship.", "He adjusts his swimming goggles while the men on the ship laugh.")):
+        assert "small figures stand on the deck" not in k.sahne_promptu(kim, sahne, "Cinematic film still.")
+
+
+def test_trapezci_ana_karede_bara_asilidir():
+    """Trapezci ana karede dört kollu çizildi: iki eli iplerde, iki kolu yanda (29 Aralık)."""
+    bas = "A trapeze artist in her twenties, wearing a silver leotard. The top of a circus tent, two swinging trapeze bars and hot spotlights."
+    havada = ["She swings high above the ring, both hands on the trapeze bar.", "She lets go of the bar and somersaults through the air.", "She bows to the crowd."]
+    assert k.TRAPEZDE in k.ana_prompt(bas, havada, "Cinematic film still.")
+    yerde = ["She ties her shoes on the floor of the tent.", "She walks through the ring.", "She swings high above the ring."]
+    assert k.TRAPEZDE not in k.ana_prompt(bas, yerde, "Cinematic film still.")
+    assert k.TRAPEZDE not in k.ana_prompt("A baker in a white apron. A small bakery.", ["He swings the oven door open."], "Cinematic film still.")
+
+
+def test_supurgeye_ve_ejderhaya_binen_goktedir():
+    """Süpürgesine binen cadı yerde koştu, ejderhasına binen kız yerde gitti (29 Aralık)."""
+    for once, sonra in (
+            ("She rides her wooden broom past the moon, her dress flapping.", "She sits astride her wooden broom and flies through the air past the moon, her dress flapping."),
+            ("Riding her old, crooked broom through the night sky, she waves.", "Sitting astride her old, crooked broom and flying through the night sky, she waves."),
+            ("She is riding a broomstick high above the village.", "She sits astride a broomstick and flies high above the village."),
+            ("She rides on the back of a young green dragon over the ruined castle.", "She sits astride the back of a young green dragon as it flies over the ruined castle."),
+            ("The boy rides a giant white owl through the pink clouds.", "The boy sits astride the back of a giant white owl as it flies through the pink clouds.")):
+        assert k.benzetmesiz(once) == sonra
+    for ayni in ("He rides his dragon through the forest.", "He rides a white horse over the hill.", "The dragon rides the wind above the hills.",
+                 "She stands next to the broom closet.", "The knight rides the red dragon into battle."):
+        assert k.benzetmesiz(ayni) == ayni
+
+
+def test_kiragi_kaslari_ortmez():
+    """"Frost in his eyebrows": iki kar topağı gözlerini örttü, denetçi adamı yaşlı buldu (29 Aralık)."""
+    for once, sonra in (("a man in his forties with frost in his eyebrows, wearing a parka", "a man in his forties with frosty eyebrows, wearing a parka"),
+                        ("A woman with blue eyes and frost on her eyelashes.", "A woman with blue eyes and dark eyelashes."),
+                        ("Frost clings to his eyebrows and beard.", "Frost clings to his beard."), ("Ice hangs from his beard and his eyebrows.", "Ice hangs from his beard."),
+                        ("She wipes the snow from her eyebrows.", "She wipes the snow from her hair."), ("A few snowflakes on her long eyelashes melt.", "A few snowflakes on her hair melt.")):
+        assert k.benzetmesiz(once) == sonra
+    for ayni in ("He raises his eyebrows in the snow.", "Snow falls. Her eyelashes flutter.", "A man with a frost-covered beard and thick eyebrows."):
+        assert k.benzetmesiz(ayni) == ayni
+    assert k.benzetmesiz("A man with frost in his eyebrows.", cizim=True) == "A man with frost in his eyebrows."

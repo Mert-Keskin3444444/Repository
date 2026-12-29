@@ -229,6 +229,7 @@ AYAZ = re.compile(r"\bfrost(?:[- ]?(?:nipped|bitten|kissed|touched|burned|burnt)
 # aynı tohumda doğal çizildi (28 Aralık). Çizim tarzında ve yüzü boyalı kişide olduğu gibi kalır.
 _AL = r"(?:(?:bright|deep|dark|slightly|very|apple|cherry|rose)[- ])?(?:red|rosy|ruddy|pink|crimson|scarlet|reddish|pinkish)"
 _YANAK_TIPI = r"(?:round|full|plump|chubby|hollow|sunken|freckled|wrinkled|weathered|soft|smooth)"
+_YANAK_ONU = r"(?:(?:cold|warm|frozen|chapped|shiny|glossy|big|cute|little|small),?\s+(?:and\s+)?)*"
 # "Tiny red veins show on his cheeks": fırıncının yanağına kesik gibi kırmızı bir yara izi çizildi (28 Aralık)
 _DAMAR = r"(?:(?:a\s+(?:web|network|map)\s+of|tiny|fine|thin|small|faint|delicate|broken|burst|red|purple|blue),?\s+)*(?:veins|capillaries)"
 AL_YANAK = (
@@ -237,8 +238,8 @@ AL_YANAK = (
      lambda m: f"{m[1].capitalize() if m[0][0].isupper() else m[1]} {m[2]} are flushed"),
     (re.compile(rf"\bcheeks\s+(?:webbed|lined|threaded|marked|mapped|laced)\s+with\s+{_DAMAR}\b", re.I), "flushed cheeks"),
     (re.compile(rf"\b({_YANAK_TIPI}),?\s+(?:and\s+)?{_AL}\s+(?=cheeks\b)|\b{_AL},?\s+(?:and\s+)?({_YANAK_TIPI})\s+(?=cheeks\b)", re.I), lambda m: f"{m[1] or m[2]} "),
-    (re.compile(rf"\b(his|her|their|its|the)\s+{_AL}\s+(?=cheeks\b)", re.I), r"\1 flushed "),
-    (re.compile(rf"\b{_AL}\s+cheeks\b", re.I), "a healthy complexion"),
+    (re.compile(rf"\b(his|her|their|its|the)\s+{_YANAK_ONU}{_AL}\s+(?=cheeks\b)", re.I), r"\1 flushed "),
+    (re.compile(rf"\b{_YANAK_ONU}{_AL}\s+cheeks\b", re.I), "a healthy complexion"),
     (re.compile(rf"\b(cheeks\s+(?:and\s+(?:his\s+|her\s+)?nose\s+)?(?:(?:are|were|turn|glow|look)\s+)?){_AL}\b", re.I), r"\1flushed"),
     (re.compile(rf"\b(a)n?\s+{_AL}[- ]cheeked,?\s+(?=(\w))", re.I), lambda m: f"{m[1]}{'n' if m[2].lower() in 'aeiou' else ''} "),
     (re.compile(rf"\b{_AL}[- ]cheeked,?\s+", re.I), ""),
@@ -491,6 +492,19 @@ def _cizim_filmi(sahneler: list[str]) -> bool:
     return bool(sahneler) and all(CIZIM.search(s) for s in sahneler)
 
 
+# "A thin sunburnt face": alnı, burnu, yanağı kırmızı lekelerle kaplandı, ana karede yüz kıpkırmızı boyandı; "suntanned" aynı tohumda doğal bronz ten verdi
+# (29 Aralık). Kavrulmuş tarla ve ot kalır.
+_YANIK_YER = (r"(?:face|cheeks?|nose|skin|neck|nape|forehead|brow|arms?|forearms|hands?|shoulders?|back|legs?|chest|complexion|features|"
+              r"man|woman|boy|girl|sailor|farmer|fisherman|fisherwoman|captain|shepherd|cowboy|soldier|explorer|climber|surfer|runner|cyclist|worker|traveler|traveller|castaway)")
+_YANIK = re.compile(rf"\b(?:(?:badly|slightly|deeply|lightly|heavily)\s+)?(sun|wind)[- ]?burn(?:t|ed)\b(?=,?\s+(?:(?!(?:and|on|in|with|of|over|under)\b)[\w-]+,?\s+){{0,2}}{_YANIK_YER}\b)"
+                    rf"|(?<=\b)(?P<yer>{_YANIK_YER}\s+(?:(?:is|are|looks?)\s+)?)(?:(?:badly|slightly|deeply|lightly|heavily)\s+)?(?P<ne>sun|wind)[- ]?burn(?:t|ed)\b", re.I)
+
+
+def yanigi_dogal(metin: str) -> str:
+    """"A thin sunburnt face" -> "a thin suntanned face", "wind-burned cheeks" -> "weathered cheeks"."""
+    return _YANIK.sub(lambda m: f"{m['yer'] or ''}{'suntanned' if (m[1] or m['ne']).lower() == 'sun' else 'weathered'}", metin)
+
+
 # "He sits on the rope and cracks an egg": cambaz ipin üstünde, havada oturdu, birinde üçüncü bacağı çıktı. "Legs hanging down", "astride" yazımları da havada
 # bıraktı; tek dizinin üstünde çökünce ipe bastı (29 Aralık). Bahçedeki salıncak ipi, kuş ve kedi sayılmaz.
 _IP = r"(?:tightrope|high[- ]?wire|slackline|rope|wire|cable)(?![- ](?:cars?|bridges?|fences?|ladders?|swings?|nets?|railings?)\b)"
@@ -506,6 +520,52 @@ def ipte_oturan(metin: str) -> str:
     return _IPTE_OTURUR.sub(lambda m: f"kneels{m['nasil'] or ''} on one knee on the {m['ip']}", metin)
 
 
+# "She rides her wooden broom past the moon": cadı elinde süpürgeyle yerde koştu, denetçi 0,92 ile geçirdi; "rides on the back of a young green dragon over the
+# ruined castle": ejderha kanatsız, yerde yürüdü. Oturduğu ve uçtuğu yazılınca ikisi de gökte çizildi (29 Aralık).
+_BINER = r"\b(?:(rides|rode|is\s+riding)|(riding))\s+"
+_UCAN_BINEK = r"(?:dragon|wyvern|griffin|gryphon|pegasus|phoenix|hippogriff|(?:winged|flying)\s+(?:[\w-]+\s+)?(?:horse|unicorn|lion|creature|beast|steed)|giant\s+(?:[\w-]+\s+)?(?:eagle|owl|bird|hawk|crow|swan|goose|bat|moth|butterfly))"
+_GOKTE = r"(?=\s+(?:high|low|soaring|up)?\s*(?:over|above|(?:through|across|into|toward|towards|past|around|beneath|under|up\s+to|to)\s+(?:the\s+|an?\s+)?(?:[\w-]+,?\s+){0,3}?(?:air|sky|skies|clouds?|moon|stars|heavens|sunset|storm))\b)"
+_BINEK_ADI = r"((?:the|an?|his|her|their)\s+(?:(?!(?:and|over|above|through|across|to|with|of|in|on)\b)[\w-]+,?\s+){0,4}?"
+BINEK = (
+    (re.compile(rf"{_BINER}(?:on\s+)?{_BINEK_ADI}broom(?:stick)?)\b(?!\s+(?:closet|handle|cupboard))(\s+(?:high|low|through|across|up|into)\b)?", re.I),
+     lambda m: f"{'sits' if m[1] else 'Sitting' if m[2][0] == 'R' else 'sitting'} astride {m[3]} and {'flying' if m[2] else 'flies'}{m[4] or ' through the air'}"),
+    (re.compile(rf"{_BINER}(?:(?:on|upon)\s+(?:the\s+back\s+of\s+)?)?{_BINEK_ADI}{_UCAN_BINEK})\b{_GOKTE}", re.I),
+     lambda m: f"{'sits' if m[1] else 'Sitting' if m[2][0] == 'R' else 'sitting'} astride the back of {m[3]} as it flies"),
+)
+
+
+def ucarak_biner(metin: str) -> str:
+    """"She rides her broom past the moon" -> "She sits astride her broom and flies through the air past the moon"; uçan binek de öyle."""
+    if re.search(r"\b(?:rides|rode|riding)\b", metin, re.I):
+        for kalip, yerine in BINEK:
+            metin = kalip.sub(yerine, metin)
+    return metin
+
+
+# "A man in his forties with frost in his eyebrows": iki kaşı da gözüne inen kar topağı oldu, denetçi "50 yaşından büyük" deyip kareyi geri çevirdi. "A few snowflakes on
+# her eyelashes" gözaltına beyaz pul döktü; "frosty eyebrows" ve sakaldaki kırağı doğal çizildi (29 Aralık).
+_KIRAGI = r"(?:(?:hoar)?frost|rime|(?:fresh\s+)?snow(?:flakes?)?|ice(?:\s+crystals?)?|icicles?|frost\s+crystals?)"
+_KIRPIK = r"(?:(?:[\w-]+,?\s+){0,2}?)(eyebrows?|brows|eyelashes|lashes)"
+_KILI = r"(?:(?:[\w-]+\s+)?(?:beard|mustache|moustache|hair|stubble|hood|scarf))"
+KIRAGI = (
+    (re.compile(rf"\b(?P<a>{_KIRAGI}\s+(?:[a-z]+\s+){{0,2}}?(?:his|her|their|the)\s+)(?:{_KIRPIK}\s+and\s+(?:(?:his|her|their)\s+)?(?P<k>{_KILI})|(?P<l>{_KILI})\s+and\s+(?:(?:his|her|their)\s+)?{_KIRPIK})\b", re.I),
+     lambda m: f"{m['a']}{m['k'] or m['l']}"),
+    (re.compile(r"(?:(?<=\bwith )|(?<=\band )|(?<=\bhas )|(?<=, ))"
+                rf"(?:(?:a\s+(?:little|few|bit\s+of|dusting\s+of|touch\s+of|layer\s+of)|white|thick|thin|light|some|tiny|small|melting|fine),?\s+)*{_KIRAGI}\s+"
+                rf"(?:(?:clinging|frozen|stuck|caught|crusted|forming|melting|hanging|gathered)\s+)?"
+                rf"(?:on|in|to|from|across|over)\s+(?:his|her|their|the)\s+{_KIRPIK}\b", re.I), lambda m: "frosty eyebrows" if "brow" in m[1].lower() else "dark eyelashes"),
+    (re.compile(rf"\b({_KIRAGI}\s+(?:[a-z]+\s+){{0,3}}?(?:his|her|their)\s+){_KIRPIK}\b", re.I), r"\1hair"),
+    (re.compile(r"\b(?:frost(?:ed|[- ]\w+ed)|ic(?:y|e[- ]\w+ed)|snow(?:y|[- ]\w+ed))\s+(eyebrows?|brows|eyelashes|lashes)\b", re.I), lambda m: "frosty eyebrows" if "brow" in m[1].lower() else "dark eyelashes"),
+)
+
+
+def kiragiyi_dogal(metin: str) -> str:
+    """"frost in his eyebrows" -> "frosty eyebrows", "frost on his eyebrows and beard" -> "frost on his beard"."""
+    for kalip, yerine in KIRAGI if re.search(r"brows?\b|lashes\b", metin, re.I) else ():
+        metin = kalip.sub(yerine, metin)
+    return metin
+
+
 def benzetmesiz(metin: str, cizim: bool = False) -> str:
     """Modelin sözcüğü sözcüğüne çizdiği sözü siler. "the size of a large house cat" -> "small", "bigger than a cat" -> "large",
     "frost-nipped cheeks" -> "flushed cheeks", "spiderweb crack" -> "branching crack", "stands darker behind" -> "stands behind". cizim: çizim tarzındaki filmde
@@ -518,11 +578,11 @@ def benzetmesiz(metin: str, cizim: bool = False) -> str:
             return f" {boy}{m[4] or ''}"
         surer = m[4] or re.match(r" (?!and\b|or\b)[a-z]", metin[m.end():])
         return boy if m[5] else f", {boy}," if surer else f", {boy}"
-    metin = ipte_oturan(kani_dogal(postu_yaz(turunu_yaz(metin))))
+    metin = ucarak_biner(ipte_oturan(kani_dogal(postu_yaz(turunu_yaz(metin)))))
     for kalip, yerine in AG:
         metin = kalip.sub(yerine, metin)
     if not cizim:
-        metin = damari_dogal(gozyasini_sil(gozu_dogal(disi_dogal(burnu_dogal(yanagi_boyama(metin))))))
+        metin = damari_dogal(gozyasini_sil(gozu_dogal(disi_dogal(burnu_dogal(yanagi_boyama(yanigi_dogal(kiragiyi_dogal(metin))))))))
     return KOYU_ARKA.sub(r"\1", AYAZ.sub("flushed", BENZETME.sub(yaz, metin)))
 
 
@@ -806,6 +866,11 @@ KALABALIK_BASI = "This frame also shows {} besides the main character, all of th
 # "Hundreds of soldiers" öteki girişle on beş asker ve gemisiz, bununla bütün ordu ve gemi çizildi
 BUYUK_KALABALIK = re.compile(r"\b(?:hundreds|thousands|dozens|scores|crowds?|crowded|mobs?|army|armies|hordes?)\b", re.I)
 BUYUK_BASI = "Crowded frame with many {} around the main character, all of them clearly visible: "
+# "The men on the tugboat shout and wave at her": adamlar yüzücünün yanında, denizin içinde dikildi. "All of them clearly visible" onları öne çekiyordu;
+# bu girişle iki sahnede de hepsi güvertedeydi. Küpeşteden sarkan yolcular (yunus filmi) öteki girişle de doğru çizildi (29 Aralık).
+GEMIDE_BASI = "Far in the background, small figures stand on the deck of the {}. "
+_GEMIDE = re.compile(rf"\b(?:{_TOPLULUK}|crew)\s+(?:(?:standing|waiting|watching|gathered|lined up|back)\s+)?(?:on|on ?board|aboard)\s+(?:the\s+deck\s+of\s+)?(?:the|a|an|his|her|their)\s+"
+                     r"((?:(?!(?:deck|and|of|in|on|to)\b)[\w-]+\s+){0,2}?(?:tug\s?boat|tug|(?:steam|sail|cruise |battle|war)?ship|steamer|boat|ferry|trawler|yacht|schooner|liner|barge|vessel))\b", re.I)
 KALABALIK_KIMLIK = "Only the main character and the place come from the reference image; the {} are new in this shot."
 
 # Çekim ölçeği. Yalnız "waist-up shot" ya da "over-the-shoulder shot" yazınca model ana görselin tam boy kadrajını kopyalıyor;
@@ -1979,10 +2044,26 @@ def ip_ustunde(kahraman: str, ozel: list[str]) -> str:
     return re.match(_IP, m[0], re.I)[0].lower()
 
 
+# Trapezci ana karede hem iplere tutundu hem iki kolunu yana indirdi: dört kol. Bu cümleyle iki tohumda da iki eliyle bara asılı durdu; duruşu
+# sahnelere geçtiği için yalnız filmin en az yarısında havadaysa yazılır (29 Aralık).
+TRAPEZDE = "The character hangs from one trapeze bar high in the air, both hands on the bar above the head."
+_TRAPEZ_ISI = r"(?:swings?|hangs?|dangles?|flies|soars|sails|somersaults|flips|spins|twists|leaps|lets go|catches|grips|releases|falls|drops)\b"
+
+
+def trapezde(kahraman: str, ozel: list[str]) -> str:
+    """Tek insan kahraman filmin en az yarısında trapezdeyse ana karenin duruş cümlesi, değilse ""."""
+    from otonom_denetci import _insan
+    if COGUL.match(kahraman) or _insan(kahraman) != 1 or not re.search(r"\btrapezes?\b", " ".join([*_cumleler(kahraman)[1:], *ozel]), re.I):
+        return ""
+    havada = sum(any(_ozne_isi(kahraman, _TRAPEZ_ISI, c) for c in olaylar(s)) for s in ozel)
+    return TRAPEZDE if havada * 2 >= len(ozel) else ""
+
+
 # Gemili, tepeli denizde yunus suyun üstünde yatan şişmiş bir balon gibi çizildi, kumsalda karaya vurdu. Bu cümleyle iki filmde de yüzen gerçek bir yunus oldu;
 # "leaps out of the sea" birinde ikinci sırt yüzgeci çizdirdi (29 Aralık).
-YUZEYDE = "The {ad} swims at the surface of the {su}, its back{yuzgec} above the water, the rest of its body under the water."
-_YUZEYDEKI = {"dolphin": " and dorsal fin", "orca": " and dorsal fin", "shark": " and dorsal fin", "whale": "", "narwhal": ""}
+# Balinada yalnız sırt yazılınca başı suyun altında kaldı, "head and back" iki tohumda da başını gösterdi; bu cümlesiz mavi balina kumda ayaklı bir yaratık oldu.
+YUZEYDE = "The {ad} swims at the surface of the {su}, its {ustte} above the water, the rest of its body under the water."
+_YUZEYDEKI = {**dict.fromkeys(("dolphin", "orca", "shark"), "back and dorsal fin"), **dict.fromkeys(("whale", "narwhal"), "head and back")}
 _YUZEY_SUYU = re.compile(r"\b(sea|ocean|bay|lagoon|harbou?r|strait|fjord|channel|gulf|waves?|water)\b(?!\s+of\b|falls?\b)", re.I)
 
 
@@ -1995,7 +2076,7 @@ def _suda(kahraman: str, son: str = "") -> str:
         if not su or ad not in _YUZEYDEKI or not _uzuvsuz(kahraman, _YUZER) or re.search(r"\b(?:bowl|tank|aquarium|nets?|market|table|frozen|ice)\b", dunya, re.I):
             return ""
         yuzey = next((x for x in ("sea", "ocean", "lagoon", "bay", "fjord") if re.search(rf"\b{x}\b(?!\s+of\b)", dunya, re.I)), "sea")
-        return YUZEYDE.format(ad=ad, su=yuzey, yuzgec=_YUZEYDEKI[ad])
+        return YUZEYDE.format(ad=ad, su=yuzey, ustte=_YUZEYDEKI[ad])
     su = re.search(r"\b(?:ocean|sea|lagoon|pond|lake|river|stream)\b", dunya, re.I)
     karanlik = re.search(r"\b(?:deep|dark\w*|night|midnight|abyss|trench|black|dim|gloom\w*|murky|floor|seabed)\b", dunya, re.I)
     return SUDA.format(tur="scene" if CIZIM.search(son) else "photograph", su=su[0].lower() if su else "water", ad=_ad(kahraman),
@@ -2189,6 +2270,13 @@ def _kalabalik(ozel: str, bas: str, ikinci: str = "") -> tuple[str, str]:
     if turu(" ".join(_cumleler(bas)[1:])):
         return "", ""
     return next(((c, turu(c)) for c in _cumleler(ozel) if turu(c) and _kadraj_no(c, bas) is None and not BASKA_YER.match(c)), ("", ""))
+
+
+def _gemideki(bas: str, ozel: str, kalabalik: str) -> str:
+    """Kahraman suda yüzerken anılan kalabalık bir gemideyse geminin adı, değilse ""."""
+    gemi = _GEMIDE.search(kalabalik)
+    yuzer = r"(?:swims?|swimming|treads water|treading water)\b(?!\s+(?:cap|goggles|suit|trunks))"
+    return gemi[1].lower() if gemi and (re.search(rf"\b(?:as|while)\s+(?:he|she)\s+(?:is\s+)?{yuzer}", ozel, re.I) or any(_ozne_isi(bas, rf"(?:[^.;]*?\s)?{yuzer}", c) for c in olaylar(ozel))) else ""
 
 
 def _kalabalik_kimligi(kimlik: str, kimler: str) -> str:
@@ -2581,7 +2669,7 @@ def ana_prompt(bas: str, ozel: list[str], son: str, nesne: str = "", sira: str =
     yerde = (f"{_ad_obegi(nesne_tarifi)[:1].upper()}{_ad_obegi(nesne_tarifi)[1:]} lies on the ground beside the {_ad_obegi(bas).split(' ', 1)[-1]} and does not touch its body."
              if nesne and _yerde_durur(bas, nesne_tarifi) else "")
     ip = ip_ustunde(bas, ozel)
-    ipte = IPTE.format(ip) if ip else suyun_ustunde(bas, ozel)
+    ipte = IPTE.format(ip) if ip else trapezde(bas, ozel) or suyun_ustunde(bas, ozel)
     return esya_yaz(uzuvsuz_yaz(_makine(" ".join(x for x in (
         _suda(bas, son), minik_olcek(bas, son), beden, nesne, bas, yerde, ipte, "Wide master shot of this single scene: the whole body of the character is visible, "
         # Ana eşyası olmayan senaryoda (43 gerçek filmin 9'u) var olmayan bir "key object" istenmez
@@ -3118,7 +3206,8 @@ def sahne_promptu(bas: str, ozel: str, son: str, kimlik: str = KIMLIK, ikinci: s
     ikili = (insan_ve_hayvan(bas, hayvan) or iki_kisilik(*giyinik, yakin)) if no not in (0, AYRINTI, YAKIN_YUZ) and not (kalabalik or gizli or minik or melez) else ""
     sahne, one, durgun = _cumleler(merdiven_kamerasi(bas, ozel, son) if cikan else ozel), " ".join(x for x in (ikili, minik, melez) if x), duruyor(bas, ozel)
     if kalabalik:
-        one += " " * bool(one) + (BUYUK_BASI if BUYUK_KALABALIK.search(kalabalik) else KALABALIK_BASI).format(kimler) + (
+        gemi = _gemideki(bas, ozel, kalabalik)
+        one += " " * bool(one) + (GEMIDE_BASI.format(gemi) if gemi else (BUYUK_BASI if BUYUK_KALABALIK.search(kalabalik) else KALABALIK_BASI).format(kimler)) + (
             _ustu(kalabalik) or kalabalik if yakin else kalabalik)
         sahne = [c for c in sahne if c not in (kalabalik, _ustu(kalabalik))]
         if no == 0:         # "the only character", "exactly two characters" kalabalıkla çelişir
