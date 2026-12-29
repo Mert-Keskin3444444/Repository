@@ -1251,7 +1251,7 @@ _NINE = "the grandmother, a small old woman of seventy-five with white hair, wea
     ("She hugs the son.", _OGUL, "", [("navy coat", "man"), ("orange vest", "woman")]), ("She hugs the grandmother.", _NINE, "", [("navy coat", "man"), ("purple cardigan", "man")]),
     ("She hugs the son and the grandmother.", _OGUL, _NINE, [("navy coat", "man"), ("orange vest", "woman"), ("purple cardigan", "man")]),
     ("She hugs the son and the dog.", _OGUL, "the dog, a brown medium-sized dog with a white chest and a red collar.", [("navy coat", "man"), ("orange vest", "woman")]),
-    ("She waves at the dog.", "the dog, a brown medium-sized dog with a white chest and a red collar.", "", []),
+    ("She waves at the dog.", "the dog, a brown medium-sized dog with a white chest and a red collar.", "", [("navy coat", "man")]),
     ("She takes off her coat and wraps it around the son.", _OGUL, "", [("orange vest", "woman")]),
     ("She waves at the officer.", "the officer, a tall man of fifty with grey hair, wearing a navy uniform jacket and black shoes.", "", []),
     ("She waves at the guard.", "the guard, a tall man of fifty with grey hair, wearing a dark green coat and black shoes.", "", [("navy coat", "man"), ("dark green coat", "woman")])])
