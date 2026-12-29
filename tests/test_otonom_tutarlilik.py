@@ -2924,12 +2924,13 @@ def test_ikinci_karakter_hayvansa_insan_diye_anlatilmaz(ikinci, ad, ortu):
 def test_insan_ve_hayvan_sayimi_gereksiz_yerde_yazilmaz():
     olay, son = "The boy runs to it. Full-body shot, 35mm lens.", "Photorealistic film."
     for bas, o, ikinci, stil in [
-        (_OGLAN, olay, "the girl, a girl of nine in a red coat.", son), (_OGLAN, olay, "the robot, a small copper robot.", son), (_OGLAN, olay, _YANDAKI, "Pixar style animation."),
+        (_OGLAN, olay, "the robot, a small copper robot.", son), (_OGLAN, olay, _YANDAKI, "Pixar style animation."),
         (_OGLAN, olay, "Two grey wolves, thin and wet.", son), ("Two brothers of ten in red coats. A narrow old street.", olay, _YANDAKI, son),
         ("A young red fox with thick fur. A snowy forest.", olay, _YANDAKI, son), (_OGLAN, f"A crowd of people claps around the boy. {olay}", _YANDAKI, son), (_OGLAN, olay, "", son),
     ]:
         assert " act in this shot" not in k.sahne_promptu(bas, o, stil, ikinci=ikinci), (bas, ikinci)
-    assert "Same face, hair, age, body and clothes" in k.sahne_promptu(_OGLAN, olay, son, ikinci="the girl, a girl of nine in a red coat.")
+    kiz = k.sahne_promptu(_OGLAN, olay, son, ikinci="the girl, a girl of nine in a red coat.")
+    assert kiz.startswith("A boy and a girl act in this shot, each only in their own clothes: ") and "Same face, hair, age, body and clothes" in kiz      # iki insan: hayvan cümlesi değil
     uzun = k.sahne_promptu(f"{_OGLAN} {'Dark timber houses lean over the wet cobblestones. ' * 24}", olay, son, ikinci=_YANDAKI)
     assert "It is a real living owl exactly as there, covered in feathers" in uzun and len(uzun) <= k.PROMPT_HARF
 
