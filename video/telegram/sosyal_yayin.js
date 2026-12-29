@@ -268,7 +268,7 @@ async function telegramAdimi(o, is, hesap) {
 async function adim(o, is) {
   const { baglantilar, hesaplar } = await hesapOku(o);
   const hesap = hesapBul(hesaplar, is.h);
-  if (!hesap) return { durum: "iptal" };
+  if (!hesap) return { durum: "iptal", suskun: is.durum === "gonderildi" }; // gönderisi platformda durur: hesap yeniden bağlanınca ikincisi kurulmaz
   const meta = is.durum === "planli" && (await paylasMeta(o.env, is.v));
   if (meta && !diliUyar(hesap, meta)) return { durum: "iptal" }; // hesabın dili video sıradayken değişti
   try {
