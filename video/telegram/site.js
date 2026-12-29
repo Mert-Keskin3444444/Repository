@@ -21,14 +21,14 @@ import { kapiAcik } from "./kalite_kapisi.js";
 import { istekGonder, kisiBolumu } from "./keyler.js";
 import { otopilotYaniti } from "./otopilot.js";
 import { CIKIS, girisYap, oturumCerezi, oturumlariKapat, oturumOku, siteDosyasi } from "./site_kapisi.js";
-import { girisBaglantisi, hex, SITE_ADRESI } from "./site_imza.js";
+import { hex, kurucuBaglantisi, SITE_ADRESI } from "./site_imza.js";
 import { TAKVIM_SAATLERI, takvimSaatleri } from "./takvim.js";
 import { telaffuzYaniti } from "./telaffuz.js";
 import { gundemOku, trendFikirleri } from "./trend.js";
 import { yorumYaniti } from "./yorum.js";
 import { ALANLAR, asamaYazisi, ayarlar, basariliMi, birlesikHarf, duzenlemeYaniti, hataYazisi, hesap, kanalOku, kisa, nedeni, ortalama, sonVideolar, uretimOku, uretiyorMu, yuzde } from "./panel.js";
 
-export { girisBaglantisi, SITE_ADRESI };
+export { kurucuBaglantisi, SITE_ADRESI };
 
 const KIMLIK = "[\\w-]{1,40}";
 const VIDEO = "[\\w-]{11}";
@@ -85,7 +85,7 @@ export async function siteKomutu(cmd, parts, o) {
     text: `${cik ? "🚪 Açık olan bütün tarayıcılardan çıkış yaptım.\n\n" : ""}🌐 <b>MERT ENGINE SİTESİ</b>\nHer zaman açık, pod gerekmez. Yalnız kurucu girer.\n\nTarayıcı düğmesi seni şifresiz içeri alır ve oturumun açık kalır: bağlantı 10 dakika geçerli, bir kez kullanılır. Kimseyle paylaşma.`,
     parse_mode: "HTML",
     reply_markup: {
-      inline_keyboard: [[{ text: "⚡ Telegram'da Aç", web_app: { url: SITE_ADRESI } }], [{ text: "🖥 Tarayıcıda Aç", url: await girisBaglantisi(o.env) }], [{ text: "🚪 Bütün Tarayıcılardan Çık", callback_data: "/site cik" }]],
+      inline_keyboard: [[{ text: "⚡ Telegram'da Aç", web_app: { url: SITE_ADRESI } }], [{ text: "🖥 Tarayıcıda Aç", url: await kurucuBaglantisi(o.env) }], [{ text: "🚪 Bütün Tarayıcılardan Çık", callback_data: "/site cik" }]],
     },
   });
   return true;

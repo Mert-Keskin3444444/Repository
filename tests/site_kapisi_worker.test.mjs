@@ -4,8 +4,7 @@ import { createHmac } from "node:crypto";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { kurucuKeyi } from "../video/telegram/keyler.js";
-import { girisBaglantisi } from "../video/telegram/site.js";
-import { resimAdresi, SITE_ADRESI } from "../video/telegram/site_imza.js";
+import { kisiBaglantisi, kurucuBaglantisi, resimAdresi, SITE_ADRESI } from "../video/telegram/site_imza.js";
 
 const { default: worker } = await import("../video/telegram/cloudflare_worker.js");
 const KOK = new URL("../video/telegram/public/", import.meta.url);
@@ -48,7 +47,7 @@ function kur({ kv = {}, acik = true } = {}) {
   const keyli = async (id, tur = "uye", sure) => { const key = await keyAc(tur, sure); await bot(id, { text: key }); return key; };
   return { env, store, tg, disari, verilen, ac, gir, bot, keyAc, keyli, json: (k) => JSON.parse(store.get(k) || "null") };
 }
-const kod = async (b, kisi) => (await girisBaglantisi(b.env, kisi)).split("#giris=")[1];
+const kod = async (b, kisi) => (await (kisi ? kisiBaglantisi(b.env, kisi) : kurucuBaglantisi(b.env))).split("#giris=")[1];
 const kapiMi = (yazi) => /<title>Giriş<\/title>/.test(yazi) && /Bu sayfa key'le açılır/.test(yazi);
 function telegramVerisi(id) {
   const p = { auth_date: String(Math.floor(Date.now() / 1000)), user: JSON.stringify({ id }) };
@@ -86,7 +85,7 @@ test("dışarıdan açılan öteki adresler de bir şey söylemez", async () => 
   assert.equal((await b.ac("/")).headers.get("location"), "https://w/site/");
   assert.equal((await b.ac("/site")).headers.get("location"), "/site/");
   for (const yol of ["/panel", "/index.html", "/_headers", "/wrangler.toml"]) { const r = await b.ac(yol); assert.deepEqual([r.status, await r.text()], [404, ""], yol); }
-  assert.deepEqual(await (await b.ac("/saglik")).json(), { ok: true });
+  assert.deepEqual(await (await b.ac("/saglik")).json(), { ok: true, nobet: "" });
   assert.deepEqual(b.verilen, []);
   // Dosyalar Worker'dan önce verilirse kapının hiçbir anlamı kalmaz.
   const ayar = readFileSync(new URL("../video/telegram/wrangler.toml", import.meta.url), "utf8");
@@ -161,7 +160,8 @@ test("geçmeyen key içeri almaz ve nedenini söyler: yanlış, girilmemiş, kap
   }
   assert.equal(b.json("keyler").find((k) => bekleyen.includes(k.id)).kisi, undefined, "key'i site harcamaz");
   for (const kisi of [CAN, 99]) assert.match((await b.gir({ telegram: telegramVerisi(kisi) })).mesaj, /Açık bir key'in yok/);
-  assert.equal((await b.gir({ kod: (await kod(b, "7")).replace(".7.", ".") })).durum, 401, "kişinin bağlantısı kurucununkine çevrilemez");
+  for (const yeni of [".", ".kurucu.", ".42."]) assert.equal((await b.gir({ kod: (await kod(b, "7")).replace(".7.", yeni) })).durum, 401, "kişinin bağlantısı kurucununkine çevrilemez");
+  for (const kisi of [undefined, null, "", "kurucu", {}]) await assert.rejects(kisiBaglantisi(b.env, kisi), /kimin için/); // boş kişi kurucunun bağlantısını üretmesin
 
   const { cerez } = await b.gir({ key });
   assert.equal((await b.ac("/site/api/benim", { cerez })).status, 200);

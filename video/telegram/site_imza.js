@@ -13,13 +13,17 @@ export async function hmac(anahtar, metin) {
 export const hex = (b) => [...b].map((x) => x.toString(16).padStart(2, "0")).join("");
 export const imza = async (env, tur, metin) => hex(await hmac(env.TELEGRAM_BOT_TOKEN, `mert-site-${tur}:${metin}`));
 
-/**
- * 10 dakika geçerli, tek kullanımlık giriş adresi. Kod # işaretinden sonradır: sunucu kaydına ve önizlemeye düşmez.
- * kisi: key'le giren kişinin Telegram numarası; verilmezse bağlantı kurucunundur.
- */
-export async function girisBaglantisi(env, kisi = "") {
-  const govde = `${simdiSn() + BAGLANTI_SN}.${hex(crypto.getRandomValues(new Uint8Array(12)))}${kisi ? `.${kisi}` : ""}`;
+/** 10 dakika geçerli, tek kullanımlık giriş adresi. Kod # işaretinden sonradır: sunucu kaydına ve önizlemeye düşmez. */
+async function baglanti(env, sahip) {
+  const govde = `${simdiSn() + BAGLANTI_SN}.${hex(crypto.getRandomValues(new Uint8Array(12)))}.${sahip}`;
   return `${SITE_ADRESI}#giris=${govde}.${await imza(env, "giris", govde)}`;
+}
+/** Bütün siteyi açan bağlantı; yalnız kurucunun sohbetine yazılır. */
+export const kurucuBaglantisi = (env) => baglanti(env, "kurucu");
+/** Key'le girenin yalnız kendi bölümünü açan bağlantısı. kisi: Telegram numarası. */
+export async function kisiBaglantisi(env, kisi) {
+  if (!/^\d{1,20}$/.test(String(kisi))) throw new Error("bağlantı kimin için belli değil");
+  return baglanti(env, kisi);
 }
 
 /** Bot mesajındaki örnek resmin adresi. Resmi Telegram'ın sunucusu indirir, oturumu yoktur: dosyayı imza açar. Resim değişirse surum artar, Telegram eskisini saklıyor. */

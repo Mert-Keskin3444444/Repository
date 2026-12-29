@@ -783,8 +783,8 @@ test("webhook koruması: anahtar kaydedilir, anahtarsız ve yanlış anahtarlı 
   assert.equal(b.kayit.runpod.length, once);
   assert.equal((await saglik(b)).telegram_anahtarla_ulasti, false);
   assert.equal((await sahte(b, k.secret_token)).status, 200);
-  assert.deepEqual(await (await worker.fetch(new Request("https://w/saglik"), b.env, {})).json(), { ok: true }, "anahtarsıza yalnız ayakta olduğu söylenir");
   const { hazirlik, nobet, ...kalan } = await saglik(b);
+  assert.deepEqual(await (await worker.fetch(new Request("https://w/saglik"), b.env, {})).json(), { ok: true, nobet }, "anahtarsıza yalnız ayakta olduğu ve son turunun saati söylenir");
   assert.ok(Date.now() - Date.parse(nobet) < 60000, "nöbetçinin son çalışması dışarıdan görülür");
   assert.match(hazirlik, /1\. deneme: konu çıkmadı/);
   assert.deepEqual(kalan, { ok: true, webhook_koruma: "on", telegram_anahtarla_ulasti: true, yayin_modu: "manuel", runpod: "v2", yazar: "", ortak: false, koc: "henüz ölçülmedi", dis_nobet: "", hazir_senaryo: 0, hazir_puan: [] });

@@ -53,14 +53,14 @@ export async function oturumOku(request, env) {
 }
 
 // ───────── Giriş ─────────
-/** Bağlantının sahibi: kurucuysa "", key'li kişiyse numarası; geçersizse null. */
+/** Bağlantının sahibi: "kurucu" ya da key'li kişinin numarası; geçersizse null. */
 async function koduKullan(env, kod) {
-  const [, govde, son, kisi = "", i] = String(kod || "").match(/^((\d{10})\.[0-9a-f]{24}(?:\.(\d{1,20}))?)\.([0-9a-f]{64})$/) || [];
+  const [, govde, son, sahip, i] = String(kod || "").match(/^((\d{10})\.[0-9a-f]{24}\.(kurucu|\d{1,20}))\.([0-9a-f]{64})$/) || [];
   if (!govde || Number(son) <= simdiSn() || i !== (await imza(env, "giris", govde))) return null;
   const iz = `site_kod:${govde}`;
   if (await env.CHAT_MEMORY.get(iz)) return null;
   await env.CHAT_MEMORY.put(iz, "1", { expirationTtl: BAGLANTI_SN });
-  return kisi;
+  return sahip;
 }
 
 /** Telegram'ın uygulama içi sayfaya verdiği imzalı kullanıcı numarası (core.telegram.org/bots/webapps); imza geçmezse null. */
@@ -85,7 +85,7 @@ export async function girisYap(request, env, ham) {
   if (!ham.telegram && !ham.kod) return (await oturumOku(request, env)) || { mesaj: "Giriş geçersiz veya süresi dolmuş." };
   const kisi = ham.telegram ? await telegramKullanicisi(env, ham.telegram) : await koduKullan(env, ham.kod);
   if (kisi === null) return { mesaj: ham.kod ? "Bu giriş bağlantısı kullanılmış ya da süresi dolmuş. Bottan yenisini iste." : "Giriş geçersiz veya süresi dolmuş." };
-  if (!kisi || kisi === String(env.TELEGRAM_USER_ID)) return kurucu();
+  if (kisi === "kurucu" || kisi === String(env.TELEGRAM_USER_ID)) return kurucu();
   const k = await kisininAcikKeyi(env, kisi);
   return k ? { k } : { mesaj: "Açık bir key'in yok. Önce Telegram'da bota key'ini gir." };
 }

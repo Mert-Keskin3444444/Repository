@@ -10,7 +10,7 @@
  * Key'in kendisi hiçbir yerde saklanmaz: numarasından ve bot anahtarından her seferinde yeniden hesaplanır.
  */
 import { gizliMi } from "./anahtar.js";
-import { girisBaglantisi, SITE_ADRESI } from "./site_imza.js";
+import { kisiBaglantisi, SITE_ADRESI } from "./site_imza.js";
 import { ANA, baglanti, ciz, dugme, e, gecmisOku, ist, izlemeAdresi, kisa, parcala, tarih } from "./panel.js";
 
 const KEYLER = "keyler", KURUCU = "kurucu_giris", ISTEKLER = "key_istek";
@@ -104,7 +104,7 @@ export async function kisiBolumu(o, k) {
     }),
   };
 }
-const siteTuslari = async (o, k) => [[{ text: "⚡ Telegram'da Aç", web_app: { url: SITE_ADRESI } }], [baglanti("🖥 Tarayıcıda Aç", await girisBaglantisi(o.env, k.kisi.id))]];
+const siteTuslari = async (o, k) => [[{ text: "⚡ Telegram'da Aç", web_app: { url: SITE_ADRESI } }], [baglanti("🖥 Tarayıcıda Aç", await kisiBaglantisi(o.env, k.kisi.id))]];
 const siteEkrani = async (o, k) =>
   ciz(o, ["🌐 <b>SİTEDEKİ BÖLÜMÜN</b>", "", "Key'inin süresini, isteklerini ve videolarını yalnız sen görürsün.", "", "Tarayıcı düğmesi 10 dakika geçerlidir ve bir kez açar, kimseyle paylaşma. Başka bir cihazda sitenin adresini açıp key'ini yazman da yeter."], [...(await siteTuslari(o, k)), [k.tur === "admin" ? ANA : dugme("⬅ Geri", "/basla")]]);
 

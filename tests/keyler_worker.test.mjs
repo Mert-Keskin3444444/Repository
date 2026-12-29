@@ -5,7 +5,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { test } from "node:test";
 import { keyOku, keySuresi, kurucuKeyi, sureYaz, yetkisi } from "../video/telegram/keyler.js";
 import { OrtakDeger } from "../video/telegram/kv.js";
-import { girisBaglantisi } from "../video/telegram/site.js";
+import { kurucuBaglantisi } from "../video/telegram/site.js";
 import { yapabilir } from "../video/telegram/yetki.js";
 import { nesneTaklit } from "./nesne_taklit.mjs";
 import { runpodTaklit } from "./runpod_taklit.mjs";
@@ -348,7 +348,7 @@ test("kuyruğa giren iş, kabul edilen isteğin numarasını taşır", async () 
 test("site: yalnız key'ini girmiş kurucuya açılır, oturumu kapanmaz; /site cik bütün tarayıcıları kapatır", async () => {
   const b = kur({ acik: false });
   const api = async (uc, { veri, oturum } = {}) => worker.fetch(new Request(`https://w/site/api/${uc}`, { method: veri ? "POST" : "GET", headers: oturum ? { authorization: `Bearer ${oturum}` } : {}, body: veri && JSON.stringify(veri) }), b.env, {});
-  const kod = async () => (await girisBaglantisi(b.env)).split("#giris=")[1];
+  const kod = async () => (await kurucuBaglantisi(b.env)).split("#giris=")[1];
   const red = await api("giris", { veri: { kod: await kod() } });
   assert.equal(red.status, 401);
   assert.match((await red.json()).mesaj, /bota key'ini gir/);
