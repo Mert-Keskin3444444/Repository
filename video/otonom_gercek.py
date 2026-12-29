@@ -42,7 +42,7 @@ EL_PAY = 3.2                # dar kırpıkta (2,2) kol görünmediği için büt
 EL_BENZER = 0.35            # kırpığın eskisine en az benzerliği (kareleri seçen ölçer): düzelen eller 0,50-0,80, köpeği silinen 0,06
 EL_EN_COK = 6               # üç kişinin elleri
 EL_HAK = 8                  # bir karede en çok bu kadar el çizimi
-EL_OKUNUR, EL_KUCUK, EL_BUYUK = 0.03, 0.2, 0.4      # elin uzun kenarı / kare boyu; EL_KUCUK'ten büyüğüne ancak yargıç bozuk derse dokunulur
+EL_OKUNUR, EL_KUCUK, EL_BUYUK = 0.03, 0.2, 0.4      # elin uzun kenarı / kare boyu; klip yolu (doku_tazele) EL_KUCUK'ten büyük ele dokunmaz
 YUZ_KUCUK = 0.16            # yüz boyu / kare boyu: bundan büyük yüz karenin kendi çiziminde de ayrıntılıdır
 
 
@@ -64,6 +64,14 @@ EL_METNI = ("Real unretouched photograph, a close cropped view of the arms and h
             "joined to its sleeve by the wrist, in the same pose, holding exactly what it already holds. {son}")
 _ELDIVEN = re.compile(r"\b(?<!fingerless )(?:gloves?|gloved|mittens?|gauntlets?)\b", re.I)
 _KADRAJ_CUMLESI = re.compile(r"\b(?:shot|close-up|closeup|lens|camera)\b", re.I)
+# "a deeply wrinkled face, bushy white eyebrows, thin white hair" yatakta duran yumruğun üstüne yaşlı bir yüz çizdirdi (29 Aralık): yüzü anlatan söz ele
+# yazılmaz, yüze değen elin işi kalır ("lays his palm on her forehead")
+_YUZ_SOZU = re.compile(r"\b(?:faces?|faced|features|foreheads?|brows?|eyebrows?|eyelids?|eyelashes|lashes|eyes?|eyed|gaze|stares?|nose|nostrils?|cheeks?|cheekbones?|dimples?|"
+                       r"freckles?|mouth|lips?|smil\w+|grin\w*|frown\w*|laugh\w*|teeth|tooth|toothless|chin|jaws?|jawline|beards?|bearded|stubble|stubbled|goatee|sideburns|"
+                       r"m(?:o)?ustaches?|hair|haired|braids?|ponytail|bun|curls|bald|shaved head|glasses|spectacles|eyeglasses|head|expression)\b", re.I)
+_EL_ISI = re.compile(r"\b(?:hands?|palms?|fingers?|fingertips?|thumbs?|fists?|knuckles?|sleeves?|hold\w*|wip\w+|touch\w*|rub\w*|cover\w*|strok\w+|cup\w*|press\w*|brush\w*|"
+                     r"adjust\w*|scratch\w*|combs|lift\w*|puts?|lays?|places|cleans|dries)\b", re.I)
+_YUZ_SIFATI = re.compile(r"\b(short|long|thick|thin|messy|curly|straight|wavy|dark|light|deep|wide|round|large|small|bright|pale),\s+(?=(?:[\w-]+,?\s+){0,3}(?:hair|beard|eyes?|face|eyebrows|mustache)\b)", re.I)
 
 
 def _temiz(x: str) -> str:
@@ -75,9 +83,24 @@ def sahne_metni(bas: str, ozel: str, son: str, *yanlar: str) -> str:
     return _temiz(f"{FOTOGRAF} {bas} {' '.join(x[:1].upper() + x[1:] for x in yanlar if x)} {ozel} {son}")
 
 
+def _yuzsuz(cumle: str) -> str:
+    """Cümlenin yüzü ve saçı anlatan parçaları çıkmış hâli; hepsi öyleyse ""."""
+    parca, kalan, ile = re.split(r"(,\s+(?:and\s+)?|\s+and\s+|\s+with\s+)", _YUZ_SIFATI.sub(r"\1 ", cumle).rstrip(".!? ")), "", False
+    for bag, x in zip(["", *parca[1::2]], parca[::2]):
+        if _YUZ_SOZU.search(x) and not _EL_ISI.search(x):
+            ile = ile or "with" in bag
+            continue
+        if ile and not re.match(r"(?:wear|dress|in|on)", x, re.I):
+            bag = " with "
+        kalan, ile = f"{kalan}{bag if kalan else ''}{x}", False
+    return f"{kalan[:1].upper()}{kalan[1:]}." if len(kalan.split()) > 1 else ""
+
+
 def el_metni(sahne: str, son: str) -> str:
-    """sahne: sahne_metni'nin çıktısı (kareler.json'daki "metinler" de odur). Kadraj cümleleri çıkar: kırpıkta bütün beden çizilmesin."""
-    sahne = " ".join(x for x in re.split(r"(?<=[.!?])\s+", _temiz(sahne).removeprefix(FOTOGRAF).removesuffix(_temiz(son)).strip()) if not _KADRAJ_CUMLESI.search(x))
+    """sahne: sahne_metni'nin çıktısı (kareler.json'daki "metinler" de odur). Kadraj cümleleri ve yüz tarifi çıkar: kırpıkta bütün beden, elin üstünde
+    yüz çizilmesin."""
+    cumleler = re.split(r"(?<=[.!?])\s+", _temiz(sahne).removeprefix(FOTOGRAF).removesuffix(_temiz(son)).strip())
+    sahne = " ".join(filter(None, (_yuzsuz(x) for x in cumleler if not _KADRAJ_CUMLESI.search(x))))
     return _temiz(EL_METNI.format(sahne=sahne, son=son, eli="in the same gloves" if _ELDIVEN.search(sahne) else "bare, with knuckles and nails"))
 
 
@@ -153,24 +176,23 @@ class Gercek:
         yakin = self._ciz(self.kareden, ad, boy, boy, tohum, image=eski, strength=guc)
         return yuzu_koy(kare, yakin, yer, kutu) if yakin is not None and olur(eski, yakin) else None
 
-    def elleri_ciz(self, kare, eller: list[list[float]], ad, tohum: int, olc, yargic=None):
-        """Küçük eller de yüz gibi yakından çizilir. eller: [(sol, üst, sağ, alt)], olc: (kare, [kareler]) -> [benzerlik], yargic: (kare, el) -> puan.
-        Yargıç varsa sağlam el olduğu gibi kalır, büyük el de bakılır; düzgün çıkmayan el sonraki turda bir daha çizilir, puanı artmayan çizim atılır."""
-        eller = [x for x in eller[:EL_EN_COK] if EL_OKUNUR <= max(x[2] - x[0], x[3] - x[1]) / kare.height < (EL_BUYUK if yargic else EL_KUCUK)]
-        puan, duzelen, hak = [yargic(kare, x) if yargic else 0.0 for x in eller], set(), EL_HAK
-        for tur, guc in enumerate(EL_GUCLER if yargic else EL_GUCLER[:1]):
+    def elleri_ciz(self, kare, eller: list[list[float]], ad, tohum: int, olc, yargic):
+        """Düzgün olmayan eller de yüz gibi yakından çizilir. eller: [(sol, üst, sağ, alt)], olc: (kare, [kareler]) -> [benzerlik], yargic: (kare, el) ->
+        puan (otonom_el.puan). Sağlam el olduğu gibi kalır; düzelmeyen el sonraki turda bir daha çizilir, puanı artmayan çizim atılır."""
+        eller = [x for x in eller[:EL_EN_COK] if EL_OKUNUR <= max(x[2] - x[0], x[3] - x[1]) / kare.height < EL_BUYUK]
+        puan, duzelen, hak = [yargic(kare, x) for x in eller], set(), EL_HAK
+        for tur, guc in enumerate(EL_GUCLER):
             for n, el in enumerate(eller):
                 if puan[n] >= otonom_el.SAGLAM or self.dustu or not hak:
                     continue
                 hak -= 1
                 yeni = self._yakindan(kare, (el[0], el[1], el[2] - el[0], el[3] - el[1]), ad, tohum + 20 + n + 50 * tur, guc, EL_PAY,
                                       lambda eski, parca: olc(eski, [parca])[0] >= EL_BENZER)
-                yeni_puan = yargic(yeni, el) if yeni and yargic else 1.0
-                if yeni and yeni_puan >= puan[n] + EL_FARK:
+                if yeni and (yeni_puan := yargic(yeni, el)) >= puan[n] + EL_FARK:
                     kare, puan[n] = yeni, yeni_puan
                     duzelen.add(n)
         self.el += len(duzelen)
-        self.supheli += sum(x < otonom_el.SAGLAM / 2 for x in puan) if yargic else 0
+        self.supheli += sum(x < otonom_el.SAGLAM / 2 for x in puan)
         return kare
 
 

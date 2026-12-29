@@ -225,19 +225,6 @@ def _elli(*eller):
     return lambda cihaz: denet
 
 
-@pytest.mark.parametrize("puan, olur", [(0.5, True), (0.06, False)])
-def test_kucuk_el_sahnenin_sozleriyle_yakindan_cizilir(tmp_path, monkeypatch, puan, olur):
-    """"A person's hand" metni kucaktaki köpeği silip yerine boş bir avuç çizmişti: el sahnenin sözleriyle çizilir, kırpığın içeriği değiştiyse eski hâli kalır."""
-    monkeypatch.setattr(sys.modules[__name__], "_OLCER", puan)
-    s, cizen, _ = _uret(tmp_path, monkeypatch, SAHNELER, denetci=_elli([24, 90, 32, 100], [2, 2, 40, 60]))
-    assert [x[1:] for x in cizen.cagri if x[1][0] == "el"] == [(("el", i), g.YUZ_BOY, g.YUZ_BOY, g.EL_GUC) for i in range(2)]        # büyük el karenin kendi çiziminde de ayrıntılıdır
-    assert s["gercek"]["el"] == 2 * olur
-    kareler = [Image.open(x) for x in s["kareler"]]
-    assert all((x.getpixel((28, 95)) != x.getpixel((60, 20))) == olur for x in kareler)
-    metin = cizen.kod["el", 1]
-    assert "helps the old woman down the stairs" in metin and "orange rain jacket" in metin and "knuckles" in metin and STIL in metin
-
-
 def _yargic(ilk, *sonra):
     """Klein'in elinin puanı ilk; yakından çizilenlerin puanları sırayla (her karede baştan)."""
     kalan = []
@@ -250,6 +237,38 @@ def _yargic(ilk, *sonra):
     return puan
 
 
+@pytest.mark.parametrize("puan, olur", [(0.5, True), (0.06, False)])
+def test_bozuk_el_sahnenin_sozleriyle_yakindan_cizilir(tmp_path, monkeypatch, puan, olur):
+    """"A person's hand" metni kucaktaki köpeği silip yerine boş bir avuç çizmişti: el sahnenin sözleriyle çizilir, kırpığın içeriği değiştiyse eski hâli kalır."""
+    monkeypatch.setattr(sys.modules[__name__], "_OLCER", puan)
+    s, cizen, _ = _uret(tmp_path, monkeypatch, SAHNELER, denetci=_elli([24, 90, 32, 100], [2, 2, 40, 60]), yargic=_yargic(0.02, 0.95))
+    assert [x[1:] for x in cizen.cagri if x[1][0] == "el"] == [(("el", i), g.YUZ_BOY, g.YUZ_BOY, x) for i in range(2) for x in g.EL_GUCLER[:1 if olur else 3]]     # kareyi dolduran el karenin kendi çiziminde de ayrıntılıdır
+    assert s["gercek"]["el"] == 2 * olur
+    kareler = [Image.open(x) for x in s["kareler"]]
+    assert all((x.getpixel((28, 95)) != x.getpixel((60, 20))) == olur for x in kareler)
+    metin = cizen.kod["el", 1]
+    assert "helps the old woman down the stairs" in metin and "orange rain jacket" in metin and "knuckles" in metin and STIL in metin
+
+
+def test_yargic_yoksa_ele_dokunulmaz(tmp_path, monkeypatch):
+    """Yatakta duran yumruğun üstüne yüz çizilmişti, onu yalnız yargıç eledi."""
+    s, cizen, _ = _uret(tmp_path, monkeypatch, SAHNELER, denetci=_elli([24, 90, 32, 100]))
+    assert s["gercek"]["el"] == 0 and not any(x[1][0] == "el" for x in cizen.cagri)
+
+
+@pytest.mark.parametrize("cumle, kalan", [
+    ("A tram driver of seventy-eight, stooped and thin, with a deeply wrinkled face, bushy white eyebrows, thin white hair and pale blue eyes, wearing a red cardigan.",
+     "A tram driver of seventy-eight, stooped and thin, wearing a red cardigan."),
+    ("A strong woman with short curly red hair, freckles and green eyes, wearing a navy coat with brass buttons.", "A strong woman, wearing a navy coat with brass buttons."),
+    ("He has a weathered olive skin tone, and short, messy black hair.", "He has a weathered olive skin tone."),
+    ("A watchmaker with round glasses, dark brown skin and white curly hair.", "A watchmaker with dark brown skin."),
+    ("His brows pull together.", ""), ("He sits on the bed and lays his palm on her forehead.", "He sits on the bed and lays his palm on her forehead."),
+    ("Her cheeks are flushed, he wipes his eyes with a cloth.", "He wipes his eyes with a cloth."), ("Rain runs down the window.", "Rain runs down the window.")])
+def test_el_metninde_yuz_anlatilmaz(cumle, kalan):
+    metin = g.el_metni(g.sahne_metni(cumle, "She holds the cup.", STIL), STIL)
+    assert f"in this moment. {kalan} She holds the cup.".replace("  ", " ") in metin, metin
+
+
 @pytest.mark.parametrize("puanlar, cizim, duzelen, supheli", [
     ((0.9,), 0, 0, 0),                      # sağlam el olduğu gibi kalır
     ((0.02, 0.95), 1, 1, 0),
@@ -258,7 +277,7 @@ def _yargic(ilk, *sonra):
 ])
 def test_duzgun_olmayan_el_duzelene_kadar_yeniden_cizilir(tmp_path, monkeypatch, puanlar, cizim, duzelen, supheli):
     """Mert, 29 Aralık: "her an bakılsın düzgün değilse gene yapılsın"."""
-    for el in ([24, 90, 32, 100], [20, 70, 40, 100]):         # büyük ele de yargıç bozuk derse dokunulur
+    for el in ([24, 90, 32, 100], [20, 70, 40, 100]):
         s, cizen, _ = _uret(tmp_path, monkeypatch, SAHNELER, denetci=_elli(el), yargic=_yargic(*puanlar))
         assert [x[-1] for x in cizen.cagri if x[1] == ("el", 0)] == list(g.EL_GUCLER[:cizim])
         assert (s["gercek"]["el"], s["gercek"]["supheli_el"]) == (2 * duzelen, 2 * supheli)
@@ -284,20 +303,20 @@ def test_cizilince_el_kaybolursa_ya_da_cogalirsa_eski_kare_kalir(tmp_path, monke
         denet = _elli()(cihaz)
         denet.eller = lambda kare: list(eller) if kare.getpixel((30, 100)) != (90, 0, 0) else sayi.append(1) or [*eller, eller[0]]
         return denet
-    s, cizen, _ = _uret(tmp_path, monkeypatch, SAHNELER, denetci=yukle)
+    s, cizen, _ = _uret(tmp_path, monkeypatch, SAHNELER, denetci=yukle, yargic=_yargic(0.02, 0.95))
     assert len(sayi) == 2 and s["gercek"]["el"] == 0 and all(Image.open(x).getpixel((30, 100))[0] == 200 for x in s["kareler"])
 
 
 def test_insansiz_sahnede_ele_bakilmaz_dusen_el_olcumu_isi_durdurmaz(tmp_path, monkeypatch, capsys):
     kopek = [f"A brown puppy with floppy ears. {YER}. {x} {STIL}" for x in ("It looks at the door.", "It runs along the wall.")]
-    s, cizen, _ = _uret(tmp_path, monkeypatch, kopek, denetci=_elli([24, 90, 32, 100]))
+    s, cizen, _ = _uret(tmp_path, monkeypatch, kopek, denetci=_elli([24, 90, 32, 100]), yargic=_yargic(0.02, 0.95))
     assert not any(x[1][0] == "el" for x in cizen.cagri) and not any(x[0] == "el" for x in cizen.kod)
 
     def yukle(cihaz):
         denet = _elli()(cihaz)
         denet.eller = lambda kare: 1 / 0
         return denet
-    s, cizen, _ = _uret(tmp_path, monkeypatch, SAHNELER, denetci=yukle)
+    s, cizen, _ = _uret(tmp_path, monkeypatch, SAHNELER, denetci=yukle, yargic=_yargic(0.02))
     assert len(s["kareler"]) == 2 and "eller yakından çizilemedi" in capsys.readouterr().out
 
 

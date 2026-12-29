@@ -4417,13 +4417,14 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
 
     def yakin_eller(kare, i: int, tohumu: int):
         """Düzgün olmayan eller yakından, düzelene kadar yeniden çizilir: Susuz Göçebe'nin on eli de yapışık parmaklıydı (Mert, 29 Aralık: "her an
-        bakılsın düzgün değilse gene yapılsın"). Çizilen karede el eskisi kadar sayılmıyorsa eski kare kalır."""
-        if ("el", i) not in gercek.kod or not (bul := getattr(denet, "eller", None)):
+        bakılsın düzgün değilse gene yapılsın"). Çizilen karede el eskisi kadar sayılmıyorsa eski kare kalır. Yargıç inemediyse ele
+        dokunulmaz: bir denemede yatakta duran yumruğun üstüne yüz çizildi, onu yalnız yargıç eledi."""
+        if ("el", i) not in gercek.kod or not (bul := getattr(denet, "eller", None)) or not otonom_el.hazir():
             return kare
         onceki = gercek.el
         try:
             eller = bul(kare)
-            yeni = gercek.elleri_ciz(kare, eller, ("el", i), tohumu, olc, otonom_el.puan if otonom_el.hazir() else None)
+            yeni = gercek.elleri_ciz(kare, eller, ("el", i), tohumu, olc, otonom_el.puan)
             if yeni is kare or len(bul(yeni)) == len(eller):
                 return yeni
         except Exception as exc:        # el düzeltmesi düşerse kare eskisi gibi sürer
