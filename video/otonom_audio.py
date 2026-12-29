@@ -411,7 +411,7 @@ def yerlesim_uydur(sahne_baslari: list[float], sureler: list[float], video_sn: f
 # ---------------------------------------------------------------------------
 # Müzik ve miks
 # ---------------------------------------------------------------------------
-DUYULAN_DB, PES_EN_COK_DB = -6.0, -18.0       # müziğin 250 Hz üstü, toplamının en çok bu kadar altında kalsın; pes en çok bu kadar kısılır
+DUYULAN_DB, PES_EN_COK_DB = -6.0, -18.0       # müziğin telefonda duyulan yanı, toplamının en çok bu kadar altında kalsın; pes en çok bu kadar kısılır
 MUZIK_DIZIN = str(KOK / "muzik")        # repoda gelen küçük CC0 seçki: pod'da indirme beklenmez
 
 
@@ -475,13 +475,18 @@ def muzik_sec(ruh: str, sure: float, tohum: int, kesmeler: list[float] = (), dik
 
 def duyulur(x: np.ndarray) -> np.ndarray:
     """Pesi baskın parçanın pesini kısar. Müziğin düzeyi bütün banda göre ayarlanır: enerjisi 250 Hz'in altında toplanan gerilim parçası
-    telefonda hiç duyulmuyor, kulaklıkta uğulduyordu. Üstü zaten yeterli olan parçaya dokunulmaz."""
+    telefonda hiç duyulmuyor, kulaklıkta uğulduyordu. Üstü zaten yeterli olan parçaya dokunulmaz.
+    Duyulan yan, iki kanalın toplamıdır: telefon tek ses çalar, iki kanala yayılmış ezgi orada kısılır (8j963kz3'te müzik rüzgârın altında kaldı)."""
     F, f = np.fft.rfft(x, axis=0), np.fft.rfftfreq(len(x), 1 / SR)
-    guc = (np.abs(F) ** 2).reshape(len(f), -1).sum(1)
-    pes, ust = float(guc[f < 250].sum()), float(guc[f >= 250].sum())
-    if ust <= 0 or ust >= 10 ** (DUYULAN_DB / 10) * (pes + ust):
+    F2 = F.reshape(len(f), -1)
+    guc, ust_mu = (np.abs(F2) ** 2).sum(1), f >= 250
+    pes, ust = float(guc[~ust_mu].sum()), float(guc[ust_mu].sum())
+    duyulan, pay = float((np.abs(F2[ust_mu].mean(1)) ** 2).sum()) * F2.shape[1], 10 ** (DUYULAN_DB / 10)
+    if duyulan < pay * ust:         # kanalları birbirini götüren kayıt: pesini kısmak telefonda ezgiyi geri getirmez, kulaklıkta inceltir
+        duyulan = ust
+    if ust <= 0 or duyulan >= pay * (pes + ust):
         return x
-    kis = max(10 ** (PES_EN_COK_DB / 20), (ust * (10 ** (-DUYULAN_DB / 10) - 1) / pes) ** 0.5)
+    kis = max(10 ** (PES_EN_COK_DB / 20), ((duyulan / pay - ust) / pes) ** 0.5)
     gecis = np.clip(np.log2(np.maximum(f, 1) / 200) / np.log2(350 / 200), 0, 1)
     return np.fft.irfft(F * (kis + (1 - kis) * gecis).reshape(-1, *[1] * (x.ndim - 1)), len(x), axis=0).astype(np.float32)
 
