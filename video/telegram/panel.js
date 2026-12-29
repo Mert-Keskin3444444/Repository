@@ -79,6 +79,8 @@ export const birlesikHarf = (_, v) => (typeof v === "string" ? v.normalize("NFC"
 /** Kopan bağlantı "fetch failed" ya da "Unexpected token" diye değil, ne yapılacağını söyleyen Türkçe bir cümleyle görünür. */
 export const hataYazisi = (h) => {
   const m = String(h?.message || h);
+  if (/\bKV\b.*\blimit exceeded/i.test(m)) return "bugünkü ücretsiz kayıt hakkı doldu, gece 03:00'te kendiliğinden yenilenir"; // Cloudflare sınırları 00:00 UTC'de sıfırlar
+  if (/\bKV\b.*\b429\b/i.test(m)) return "çok hızlı dokunuldu, birkaç saniye sonra tekrar dene"; // aynı kayda saniyede bir yazılabilir
   return /fetch failed|network|connection|timed? ?out|timeout|aborted|valid JSON|unexpected (token|end)|ortak kayıt|durable object|overloaded/i.test(m) ? "bağlantı kurulamadı, birazdan tekrar dene" : m;
 };
 export const dugme = (text, komut, style) => ({ text, callback_data: komut, ...(style ? { style } : {}) });

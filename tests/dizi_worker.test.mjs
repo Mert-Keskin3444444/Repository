@@ -413,6 +413,14 @@ test("kapak: üç seçenek numaralı tek resimde gelir; seçilen, video işleniy
   assert.match(d.k.tg.at(-1).text, /2\. kapak takılamadı: forbidden/);
   await d.dokun(`+/kapak_sec ${VID} 3`);
   assert.match(d.k.tg.at(-1).text, /artık saklanmıyor/);
+  // Elle ve eksik yazılan komut yanıtsız kalmaz, hiçbir kapağı da değiştirmez
+  const takilan = d.k.kapak.length;
+  for (const [yazi, soz, tus] of [[`/kapak_sec ${VID}`, /Hangi kapak takılsın/, `+/kapak_sec ${VID} 1`], [`/kapak_sec ${VID} 9`, /Hangi kapak takılsın/, `+/kapak_sec ${VID} 1`], ["/kapak_sec", /altındaki numaralardan/, "+/videolar"], ["/kapak_sec 2", /altındaki numaralardan/, "+/videolar"], ["/kapak_sec BASKA_VIDEO", /artık saklanmıyor/, "+/yt BASKA_VIDEO"]]) {
+    await d.dokun(yazi);
+    assert.match(d.k.tg.at(-1).text, soz, yazi);
+    assert.equal(d.k.tg.at(-1).reply_markup.inline_keyboard[0][0].callback_data, tus, yazi);
+  }
+  assert.equal(d.k.kapak.length, takilan);
 });
 
 test("kapak: YouTube reddederse üç denemeden sonra nedeni bir kez söylenir; silinen video beklemez", async () => {
