@@ -3519,3 +3519,34 @@ def test_kisalan_metinde_bosuna_dusen_cumle_geri_gelir(monkeypatch):
     metin = k.sahne_promptu(bas, ozel, "Natural light.")
     assert uzun not in metin and len(metin) <= k.PROMPT_HARF
     assert metin.index("She lifts a small wooden box.") < metin.index(kisa) < metin.index("cobbled harbour")
+
+
+@pytest.mark.parametrize(("giyer", "giysiler"), [
+    ("wearing plain dark trousers, a sand-colored, knee-length raincoat with a wide flat collar, its fabric mottled with dust, and weathered brown leather ankle boots; a single bright crimson scarf hangs loosely around his neck",
+     ["plain dark trousers", "a sand-colored, knee-length raincoat", "weathered brown leather ankle boots", "a single bright crimson scarf"]),
+    ("wearing a heavy, oil-stained navy blue canvas fishing jacket, worn grey denim trousers and sturdy brown leather boots caked in wet sand",
+     ["a heavy, oil-stained navy blue canvas fishing jacket", "worn grey denim trousers", "sturdy brown leather boots caked in wet sand"]),
+    ("wearing a grey coat and one bright red scarf", ["a grey coat", "one bright red scarf"]),
+])
+def test_boydan_portrede_giysinin_hepsi_yazilir(giyer, giysiler):
+    """Uzun listede yalnız ceket ve çizme yazılıyordu: göçebenin portresi dizde biten paçayla, ondan çizilen sahne çıplak ayakla çıktı (29 Aralık)."""
+    bas = f"A nomad in his late thirties, lean, {giyer}. Endless dunes under an orange sky."
+    assert k._giydikleri(bas, False, True) == giysiler
+    assert len(k._giydikleri(bas, False)) == 2          # iki kişilik cümle kısa kalır
+
+
+@pytest.mark.parametrize(("olay", "yurur"), [
+    ("He rises, dust clinging to his raincoat, and follows the damp camel hoofprints.", True), ("Soaked, he trudges up the stone steps.", True), ("The nomad quickly walks along the wall.", True),
+    ("The old caretaker sweeps wet leaves while she runs toward him.", False), ("He runs his hand along the wall.", False), ("He follows the bird with his eyes.", False), ("Water runs down his face.", False),
+    ("He kneels beside the box.", False)])
+def test_yakin_planda_yuruyenin_pantolonu_yazilir(monkeypatch, olay, yurur):
+    """"Close-up" istenen sahnede yürüyen göçebe boydan çizildi; pantolonu ve çizmesi metinden çıkınca çıplak bacakla, yalın ayak yürüdü (29 Aralık)."""
+    bas = "A nomad in his late thirties, wearing a grey wool coat, blue jeans and brown boots. Endless dunes under an orange sky. A crate stands on the right."
+    ozel = f"{olay} The wind blows softly. A close-up shot of his face."
+    metin = k.sahne_promptu(bas, ozel, "Natural light.")
+    assert "outside the frame" in metin and "grey wool coat" in metin
+    assert ("blue jeans and brown boots" in metin) == yurur
+    if yurur:           # yer kalmayınca önce pantolon gider, hiçbir cümlenin yerini almaz
+        monkeypatch.setattr(k, "PROMPT_HARF", len(k.sahne_promptu(bas, ozel, "Natural light.")) - 20)
+        kisa = k.sahne_promptu(bas, ozel, "Natural light.")
+        assert all(x in kisa for x in ("The wind blows softly.", "Endless dunes", "A crate stands")) and len(kisa) <= k.PROMPT_HARF
