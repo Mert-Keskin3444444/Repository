@@ -129,9 +129,17 @@ test("kusurlu deneme bir kez düzelttirilir; ikincisi daha iyi değilse ilki kal
   assert.match(sorulan[1], /Bu denemede giderilecek kusurlar:\n- 2\. sahne/);
   assert.ok(r.senaryo.sahne_promptlari[1].includes("He hauls"));
   assert.deepEqual(r.senaryo.kusurlar, ["eski kusur"]);
-  const kotu = await degistir([ayni({ yer_degisir: true, yer: YAGMUR, prompt: ISLAK.replace("The boathouse stands behind them.", "He looks at the camera.") }), donuk]);
+  const kotu = await degistir([ayni({ yer_degisir: true, yer: YAGMUR, prompt: ISLAK.replace("The boathouse stands behind them.", "He looks at the camera in his hands.") }), donuk]);
   assert.ok(kotu.r.senaryo.sahne_promptlari[1].includes("He hauls"));
   assert.ok(kotu.r.senaryo.kusurlar.length === 2, kotu.r.senaryo.kusurlar.join());
+});
+
+test("Mert'in kendi istediği gök rengi, bakış ve uzak çekim koddan çevrilmez; istemediyse çevrilir", async () => {
+  const yaz = async (ek, istek, prompt = EYLEM[1].replace("The boathouse stands behind them.", ek)) => (await degistir(ayni({ prompt }), { istek })).r.senaryo.sahne_promptlari[1];
+  assert.match(await yaz("The sky turns a deep violet.", "gökyüzü mor olsun"), /The sky turns a deep violet\./);
+  assert.doesNotMatch(await yaz("The sky turns a deep violet.", "adam hızlansın"), /deep violet/);
+  assert.match(await yaz("He looks at the camera.", "sonunda kameraya baksın"), /He looks at the camera\./);
+  assert.match(await yaz("He looks at the camera.", "adam hızlansın"), /He looks ahead\./);
 });
 
 test("sahneye yeni gelen kişi tarifiyle eklenir; ikinci kişisi olan videoda var olan tarif değişmez", async () => {

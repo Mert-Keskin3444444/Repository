@@ -1118,7 +1118,6 @@ test("gerçek videodaki senaryo kusurları (kopuk söz, tekdüze anlatım, insan
     [cumle("Küçük baykuş ormanın derinliklerinde yürürken yerde bir ayna bulur, eski."), /kopuk söz/],
     [cumle("Karanlık odanın ortasında duran kırık ayna yeniden canlanır, göz kamaştırıcı."), /kopuk söz/],
     [oku((p) => { p.sahneler[0].seslendirme = p.sahneler[0].seslendirme.replace("!", "."); }), /tekdüze anlatım/],
-    [owl("A 22-year-old owl with brown feathers, amber eyes and a small round leather satchel across its chest"), /insan yaşı/],
     [owl("A small brown owl with amber eyes, holding a silver mirror in its hands, wearing a green wool scarf"), /insan uzvu/],
   ];
   for (const [p, uyari] of kusurlu) {
@@ -1167,8 +1166,11 @@ test("kartal videosu: hayvana insan bedeni, zırhı ve yazıyla insan yaşı ver
   assert.doesNotMatch(zirhli.son, /⚠️/);
   assert.equal(zirhli.is.karakter, KARTAL);
   assert.match(zirhli.is.sahne_promptlari[1], /It climbs over the wet stones\. /);
-  assert.match((await uret((p) => { p.karakter = KARTAL.replace("eagle", "eagle, about fifteen years old,"); })).son, /insan yaşı/);
-  assert.match((await uret((p) => { p.karakter = KARTAL.replace("ancient", "22\u2011year\u2011old"); })).son, /insan yaşı/);
+  // Yazılan insan yaşını kod siler, senaryo bunun için yeniden yazdırılmaz.
+  const yasli = async (x, y) => { const v = await uret((p) => { p.karakter = KARTAL.replace(x, y); }); assert.doesNotMatch(v.son, /⚠️/); return v.is.karakter; };
+  assert.equal(await yasli("eagle", "eagle, about fifteen years old,"), KARTAL.replace("eagle", "eagle,"));
+  assert.equal(await yasli("An ancient", "A 22\u2011year\u2011old"), KARTAL.replace("An ancient", "A"));
+  assert.equal(await yasli("ancient golden", "three-year-old, amber"), KARTAL.replace("ancient golden", "amber"));
   assert.doesNotMatch((await uret((p) => { p.karakter = KARTAL; })).son, /⚠️/);
   assert.doesNotMatch((await uret((p) => { p.karakter = `${KARTAL}, a small bronze armor plate`; }, "zırhlı kartal")).son, /⚠️/);
   assert.doesNotMatch((await uret((p) => { p.karakter = "A small red fox with a white chest, bright green eyes, a blue jacket and a brass button"; p.tarz = "pixar"; })).son, /⚠️/);
@@ -1478,7 +1480,11 @@ test("hayvana el işi yaptırılmaz; bir sahnede tek çekim ölçeği kalır", a
   assert.doesNotMatch(son, /⚠️/);
   assert.doesNotMatch(is.sahne_promptlari[1], /Close-up/);
   assert.match(is.sahne_promptlari[1], /over-the-shoulder tracking shot follows it/);
-  assert.match((await uret(cekim("Close-up of the eye as it climbs over the stones.", "An over-the-shoulder tracking shot follows it."))).son, /iki ayrı çekim/);
+  // Ölçeği eylem cümlesi söylüyorsa kameranınki çıkar, hareketi kalır. Sözcük ayrılamıyorsa kusur yazılır.
+  const eylemli = await uret((p) => { p.sahneler[1].prompt = `Close-up of the eye as it climbs over the stones. ${p.sahneler[1].prompt} An over-the-shoulder tracking shot follows it.`; });
+  assert.doesNotMatch(eylemli.son, /⚠️/);
+  assert.match(eylemli.is.sahne_promptlari[1], /Close-up of the eye as it climbs over the stones\.[\s\S]*\. A tracking shot follows it\./);
+  assert.match((await uret(cekim("A wide shot of the robot as it climbs over the stones.", "Close-up on its eye."))).son, /iki ayrı çekim/);
 
   // Omuz üstü çekim arkadandır: önden geri çekilen kamera ya da kameraya koşan kahraman boydan çekilir.
   const kamera = async (ilk, son) => (await uret(cekim(ilk, son))).is.sahne_promptlari[1];
@@ -2009,7 +2015,7 @@ test("gerçekçi oyunculuk: kameraya bakış ve hiç yakın çekim olmaması yen
     ekler.forEach((x, i) => { p.sahneler[i].prompt += x; });
     const b = kur({ groq: () => p });
     await b.dokun(`/uret ${konu}`);
-    return { metin: b.son().text, istek: b.kayit.groq[1].messages[1].content };
+    return { metin: b.son().text, istek: b.kayit.groq[1].messages[1].content, is: b.kuyruk()[0] };
   };
   const genis = ["A wide shot tracks it.", "A tracking shot follows it.", "A handheld shot drifts."];
   const a = await uret(genis);
@@ -2018,14 +2024,20 @@ test("gerçekçi oyunculuk: kameraya bakış ve hiç yakın çekim olmaması yen
   for (const son of ["A medium shot drifts.", "The camera pushes in slowly on her face."]) assert.doesNotMatch((await uret([genis[0], genis[1], son])).metin, /⚠️/, son);
   assert.match(a.istek, /1\) three-quarter front tracking shot showing the whole face, 2\) close-up of the face, 3\) waist-up medium shot;/);
   assert.doesNotMatch((await uret(["A wide shot tracks it.", "A close-up shot pushes in.", "A medium shot drifts."])).metin, /⚠️/);
-  assert.match((await uret(["A wide shot tracks it.", "A close-up shot pushes in.", "A full-body shot drifts."])).metin, /çok fazla tam boy çekim/);
+  // Tam boy çekim hakkı dolunca sonraki bel üstü olur; kameraya koşan kahraman boydan kalır, o zaman kusur yazılır.
+  const fazla = await uret(["A wide shot tracks it.", "A close-up shot pushes in.", "An establishing tracking shot drifts."]);
+  assert.doesNotMatch(fazla.metin, /⚠️/);
+  assert.match(fazla.is.sahne_promptlari[0], /A wide shot tracks it/);
+  assert.match(fazla.is.sahne_promptlari[2], /\. A medium tracking shot drifts\./);
+  assert.match((await uret(["A wide shot tracks it.", "A close-up shot pushes in.", "An establishing tracking shot drifts."], "Kapıyı hep uzaktan göster")).metin, /çok fazla tam boy çekim/);
+  assert.match((await uret(["It runs toward the camera. A wide shot.", "A close-up shot pushes in.", "It runs toward the camera. A full-body shot drifts."])).metin, /çok fazla tam boy çekim/);
   assert.doesNotMatch((await uret(["A wide shot tracks it.", "A close-up shot pushes in.", "A medium-wide shot drifts."])).metin, /⚠️/);
   // Kamera ya da seyirci konunun içindeyse kusur değildir.
   assert.doesNotMatch((await uret(["It turns the camera over and loads film."])).metin, /kameraya bakıyor/);
   assert.doesNotMatch((await uret(["It sings, facing the audience."], "Konser gecesi son şarkı")).metin, /kameraya bakıyor/);
   assert.doesNotMatch((await uret(["It looks at the camera on the table."], "Yaşlı fotoğrafçının son karesi")).metin, /kameraya bakıyor/);
   for (const konu of ["Fener bekçisi. Son sahnede kahraman ikisi arasında kalmış", "Fener bekçisi. 2. sahneyi değiştir, kamera daha yakın olsun"]) {
-    assert.match((await uret(["It looks at the camera."], konu)).metin, /kameraya bakıyor/, konu);
+    assert.match((await uret(["It looks at the camera in its hands."], konu)).metin, /kameraya bakıyor/, konu);
   }
   // Lens, süre ve açı sözcükleri ölçek değildir.
   assert.doesNotMatch((await uret(["A long tracking shot at waist height.", "A wide-angle close-up shot pushes in.", "A wide-aperture medium shot drifts."])).metin, /⚠️/);
@@ -2034,7 +2046,17 @@ test("gerçekçi oyunculuk: kameraya bakış ve hiç yakın çekim olmaması yen
   assert.doesNotMatch((await uret(["In the lighthouse it stares into the lens."])).metin, /kameraya bakıyor/);
   // Kamera yazılmamış sahnelere eklenen hazır çekimlerde yakın plan zaten var.
   assert.doesNotMatch((await uret([])).metin, /⚠️/);
-  for (const bakis of ["It looks directly at the camera.", "It poses for the camera.", "It looks up at the camera.", "Its eyes locked on the camera, it runs.", "It stares back into the lens.", "Its eyes meet the camera.", "It turns, facing the camera."]) assert.match((await uret([bakis])).metin, /kameraya bakıyor/, bakis);
+  // Bakışı kod çevirir; elindeki makineye bakan ya da sırtını dönen kahramanın cümlesine dokunulmaz, kusur yazılır.
+  for (const [bakis, yeni] of [
+    ["It looks directly at the camera.", "It looks ahead."], ["It poses for the camera.", "It poses."], ["It looks up at the camera.", "It looks up."],
+    ["Its eyes locked on the camera, it runs.", "Its eyes fixed ahead, it runs."], ["It stares back into the lens.", "It stares ahead."], ["Its eyes meet the camera.", "Its eyes look ahead."],
+    ["It turns, facing the camera.", "It turns, facing ahead."], ["It turns to the camera and lifts the lamp.", "It turns to look ahead and lifts the lamp."],
+  ]) {
+    const v = await uret([` ${bakis}`]);
+    assert.doesNotMatch(v.metin, /⚠️/, bakis);
+    assert.ok(v.is.sahne_promptlari[0].includes(` ${yeni} `), v.is.sahne_promptlari[0]);
+  }
+  for (const bakis of ["It runs, its back facing the camera.", "It stares into the lens of the old box."]) assert.match((await uret([` ${bakis}`])).metin, /kameraya bakıyor/, bakis);
   assert.doesNotMatch((await uret(["It looks at the door while the camera drifts closer."])).metin, /kameraya bakıyor/);
 });
 
@@ -2262,19 +2284,89 @@ test("başka yerde geçen sahnede dünya tarifi yerine o yer yazılır; aynı ye
   assert.equal(ic.yer[0], "Interior of a round lantern room at night with wet stone walls and an iron floor");
 });
 
-test("gökyüzü rengi yalnız dünya tarifinden gelir; sahnede farklı renk yazılırsa yeniden yazdırılır", async () => {
-  const uret = async (ek) => {
-    const p = paket(3);
-    p.sahneler[1].prompt += ek;
-    const b = kur({ groq: () => p });
-    await b.dokun("/uret kapı");
-    return b.son().text;
+test("gökyüzü rengi yalnız dünya tarifinden gelir; sahnenin yazdığı renk koddan düşer, düşmeyen yeniden yazdırılır", async () => {
+  const gok = async (ek, dunya) => {
+    const v = await uret((p) => { p.sahneler[1].prompt += ek; if (dunya) p.dunya = dunya; });
+    return { son: v.son, sahne: v.is.sahne_promptlari[1] };
   };
-  assert.match(await uret(" The clouds are tinted violet above the trees."), /gökyüzü rengi değişiyor/);
-  assert.match(await uret(" A pink sky opens above the trees."), /gökyüzü rengi değişiyor/);
-  // Dünya tarifindeki renk ve gökyüzüyle ilgisiz renk serbesttir.
-  assert.doesNotMatch(await uret(" Deep green clouds of mist roll past."), /gökyüzü/);
-  assert.doesNotMatch(await uret(" Its red scarf snaps in the wind."), /gökyüzü/);
+  const GRI = "A misty pine forest under a heavy grey sky with one round moss-covered stone door taller than a man and warm amber light";
+  const iz = sahne(2).prompt.split(/(?<=\.)\s/)[0];
+  for (const [ek, kalan, giden, dunya] of [
+    // Yalnız göğü anlatan cümle ya da yan cümle çıkar, sıfat düşer; cümledeki iş kalır.
+    [" The clouds are tinted violet above the trees.", iz, /clouds|violet/],
+    [" The sky slowly turns red.", iz, /\bsky\b/],
+    [" A pink sky opens above the trees.", "A sky opens above the trees.", /pink/],
+    [" It crosses under a violet evening sky.", "It crosses under an evening sky.", /violet/],
+    [" It climbs, clouds tinted violet, rain on its lamp.", "It climbs, rain on its lamp.", /violet/],
+    [" It leaps as the sky glows deep orange behind it.", "It leaps.", /orange/],
+    [" The sky glows orange and it lifts the stone.", "It lifts the stone.", /orange/],
+    [" It climbs under a sky streaked with pink and gold.", "It climbs under a sky.", /pink|gold\b/],
+    // Dünya göğün rengini söylüyorsa sahne de onu söyler.
+    [" The clouds are tinted deep violet above the trees.", "The clouds are tinted grey above the trees.", /violet/, GRI],
+    [" An orange sky opens.", "A grey sky opens.", /orange/, GRI],
+    [" The sky turns a deep crimson.", "The sky turns grey.", /crimson/, GRI],
+  ]) {
+    const v = await gok(ek, dunya);
+    assert.doesNotMatch(v.son, /⚠️/, ek);
+    assert.ok(v.sahne.includes(kalan), `${ek} -> ${v.sahne}`);
+    assert.doesNotMatch(v.sahne, giden, ek);
+  }
+  // Rengi ayıklamak işi de götürecekse cümleye dokunulmaz, kusur yazılır.
+  for (const ek of [" It leaps as the sky turns red and the bridge breaks.", " It lifts a red kite, clouds behind it."]) {
+    const v = await gok(ek);
+    assert.match(v.son, /gökyüzü rengi değişiyor/, ek);
+    assert.ok(v.sahne.includes(ek), ek);
+  }
+  // Dünya tarifindeki renk, gökyüzüyle ilgisiz renk ve toz bulutu serbesttir.
+  for (const ek of [" Deep green clouds of mist roll past.", " Its red scarf snaps in the wind.", " Under the open sky, its red scarf snaps.", " The sky above the red roofs is wide.", " A cloud of red dust rises."]) {
+    const v = await gok(ek);
+    assert.doesNotMatch(v.son, /⚠️/, ek);
+    assert.ok(v.sahne.includes(ek.trim()), ek);
+  }
+});
+
+test("durağan açılan sahnede kahramanın işi öne geçer; öne alınacak iş yoksa ya da yarım kalacaksa yeniden yazdırılır", async () => {
+  const sahneli = async (metin, ek = () => {}) => {
+    const v = await uret((p) => { p.sahneler[1].prompt = `${metin} ${"Warm lantern light rolls over wet leaves and mossy stones in the forest. ".repeat(6)}`; ek(p); });
+    return { son: v.son, sahne: v.is.sahne_promptlari[1] };
+  };
+  const adam = (p) => { p.karakter = "A 70-year-old fisherman with a grey beard, rough hands and a yellow raincoat"; p.sahneler.forEach((x, i) => { if (i !== 1) x.prompt = x.prompt.replaceAll("It walks", "He walks").replaceAll("The robot", "The fisherman"); }); };
+  for (const [metin, sira, ek] of [
+    ["The robot stands still before the round door. It lifts the heavy brass lid with both arms.", "It lifts the heavy brass lid with both arms. The robot stands before the round door."],
+    ["He stares at the dark water. Rain falls. He grabs the frayed rope and hauls it up.", "He grabs the frayed rope and hauls it up. He stares at the dark water. Rain falls.", adam],
+  ]) {
+    const v = await sahneli(metin, ek);
+    assert.doesNotMatch(v.son, /hareketsiz sahne/, metin);
+    assert.ok(v.sahne.includes(sira), v.sahne);
+  }
+  for (const [metin, ek] of [["It stands before the gate. It pushes it open with both arms."], ["It waits beside the door. Waves crash over the pier."], ["He watches the boy. The boy climbs over the wall.", adam]]) {
+    const v = await sahneli(metin, ek);
+    assert.match(v.son, /hareketsiz sahne/, metin);
+    assert.ok(v.sahne.includes(metin.split(". ")[0]), metin);
+  }
+});
+
+test("sınırı aşan sahnede önce kameranın son ayrıntıları, sonra ortak dünya tarifi kısalır; iş, ölçek ve vakit kalır", async () => {
+  const YONLU = "A small stone harbour at night with a long wet wooden pier on the left. A tall white lighthouse stands on the right. Black waves beat the rough granite wall and white foam covers the old iron rings. Three empty fishing boats with peeling green paint rock beside the pier. Coils of thick brown rope and broken wooden crates lie on the wet stones";
+  const IS = "It hauls the thick frayed rope over its dented shoulder";
+  const yaz = (eylem, kamera) => uret((p) => {
+    p.dunya = YONLU;
+    for (const x of p.sahneler) x.prompt = `${eylem}. Cold rain streaks through the lamp light. ${kamera}.`;
+  });
+  const uzun = (n) => Array.from({ length: n }, (_, i) => `${["soft rim light on the wet stones", "slow push-in toward the lantern", "shallow focus on the frayed rope", "rain drops in the near foreground"][i % 4]}`).join(", ");
+  const az = await yaz(IS, `An over-the-shoulder tracking shot follows from close behind, 35mm lens, ${uzun(40)}`);
+  assert.doesNotMatch(az.son, /sınırı aşan/);
+  for (const x of az.is.sahne_promptlari) {
+    assert.ok(x.length <= 1600 && x.includes(`${IS}. `) && x.includes("An over-the-shoulder tracking shot follows from close behind, 35mm lens, soft rim"), x);
+    assert.ok(x.includes("Black waves beat"), "kamera kısalınca sığıyorsa dünyaya dokunulmaz");
+  }
+  const cok = await yaz(`${IS} ${"and drags the heavy rusted iron hook over the rough wet granite stones ".repeat(13).trim()}`, "An over-the-shoulder tracking shot follows from close behind, 35mm lens");
+  assert.doesNotMatch(cok.son, /sınırı aşan/);
+  const dunya = cok.is.sahne_promptlari.map((x) => x.match(/A small stone harbour[\s\S]*?(?=\. It hauls)/)[0]);
+  assert.equal(new Set(dunya).size, 1, "dünya bütün sahnelerde aynıdır");
+  assert.ok(dunya[0].length < YONLU.length && /at night[\s\S]*on the left[\s\S]*on the right/.test(dunya[0]), dunya[0]);
+  assert.ok(cok.is.sahne_promptlari.every((x) => x.length <= 1600));
+  assert.match((await yaz(`${IS} ${"and drags the heavy rusted iron hook over the rough wet granite stones ".repeat(20).trim()}`, "A tracking shot")).son, /sınırı aşan/);
 });
 
 test("pod işi bitirirken eklenen iş ezilmez: bitenler ayrı tutulur, kuyruk anahtarına yazılmaz", async () => {
@@ -2651,7 +2743,7 @@ test("etiket gibi başlayan kahraman tarifi cümleye döner; özel ad, meslek ve
     ["Woman, 45", "A woman, 45 years old"],
     ["8-year-old boy", "An 8-year-old boy"],
     ["Human, male, late 30s", "A man in his late 30s"],
-    ["German shepherd, 5 years old", "A German shepherd, 5 years old"],
+    ["German shepherd, 5 years old", "A German shepherd"], // hayvanın yaşı tariften düşer
     ["Selin, a young woman", "Selin, a young woman"],
     ["Selin is a tall engineer", "Selin is a tall engineer"],
     ["Two brothers, 10 and 12", "Two brothers, 10 and 12"],
