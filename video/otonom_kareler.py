@@ -1260,15 +1260,19 @@ def cikani_yaz(bas: str, ozel: str, ikinci: str = "") -> tuple[str, str, str]:
 
 # "In her thirties" yazan postacı ellisinde, "in her forties" yazan saatçi altmışına yakın çizildi. Söz dururken yanına yazılan "smooth firm skin" az
 # değiştirdi, yaş sayıyla söylenince ikisi de yaşında çıktı (28 Aralık). Kırklarındakini aynı söz yirmi sekizinde gösterdi, ona yalnız sayı yazılır;
-# "young" yirminin altına indiriyor. Otuzlarındaki erkek zaten yaşında çiziliyor, bu yazımla yirmi ikisinde göründü: yalnız kadına yazılır. Yüzü
+# "young" yirminin altına indiriyor. Ten sözü otuzlarındaki erkeği yirmi ikisinde gösterdi: yalnız kadına yazılır. Yüzü
 # yıpranmış ya da saçı ağarmış yazan kahramana dokunulmaz. "A village doctor in her forties" kadın olduğunu yalnız "her" ile söylüyordu, o söz çıkınca
 # doktor ana görselde erkek çizildi, sonraki sahnede kadın oldu (28 Aralık): adı cinsini söylemeyenin yanına "a woman" yazılır.
-_ORTA_YAS = re.compile(r"\bin her (?:(?P<ne>early|mid|late)[- ])?(?P<on>thirties|forties|30s|40s)\b(?=[,.]|\s+(?!and\b)|$)", re.I)
+# Erkek (29 Aralık, dört kahraman, ikişer tohum): "in his forties" taksiciyi ve sihirbazı altmışına yakın ve kır sakallı, "in his thirties" ip cambazını ellisinde
+# çizdi; denetçi de "elliden yaşlı" deyip baştan çizdirir. Yalnız sayı yazılınca otuzlarındaki yaşında çıktı; "of 46" kırklarındakini otuz sekizinde, "of 50" kırk üçünde gösterdi: ona dört
+# fazlası yazılır. "Young" yazan erkek olduğu gibi kalır.
+_ORTA_YAS = re.compile(r"\bin (?P<kim>her|his) (?:(?P<ne>early|mid|late)[- ])?(?P<on>thirties|forties|30s|40s)\b(?=[,.]|\s+(?!and\b)|$)", re.I)
 _YIPRANMIS = re.compile(r"\b(?:wrinkl\w*|weather(?:ed|[- ]?(?:worn|beaten))|leathery|craggy|haggard|gaunt|rugged|tired|sunken|elderly|(?:gr[ae]y|white|silver|pepper)[- ](?:hair|beard)\w*|"
                         r"(?:lined|aged|rough|cracked) (?:[\w-]+ ){0,2}(?:face|skin|forehead|cheeks))\b", re.I)
 
 
 _KADIN_ADI = r"(?:\w*wom[ae]n|girl|lady|\w*mother|sister|daughter|wife|widow|queen|princess|duchess|actress|waitress|nun|heroine|female)"
+_ERKEK_ADI = r"(?:(?!(?:\w*wo|hu|ger|ro|sha|talis|otto)m[ae]n)\w*m[ae]n|boy|\w*father|brother|son|husband|widower|king|prince|monk|male)"
 # "In her thirties" kadını, "his" erkeği söyler; "human", "German", "shaman" söylemez
 _CINSI_YAZILI = re.compile(rf"\b(?:{_KADIN_ADI}|(?!(?:hu|ger|ro|sha|talis|otto)m[ae]n)\w*m[ae]n|boy|\w*father|brother|son|husband|widower|king|prince|monk|male|"
                            r"his|her|he|she|him)\b", re.I)
@@ -1306,7 +1310,7 @@ def cocuk_mu(tarif: str) -> bool:
 
 
 def yas_sayisi(metin: str) -> str:
-    """Otuzlu ve kırklı yaşlardaki kadının ve sekiz-on üç yaşındaki çocuğun yaşı modelin tutturduğu yazımla: "in her thirties, tall" -> "of 32 with smooth firm
+    """Otuzlu ve kırklı yaşlardaki kadının ve erkeğin, sekiz-on üç yaşındaki çocuğun yaşı modelin tutturduğu yazımla: "in her thirties, tall" -> "of 32 with smooth firm
     skin, tall". Yalnız çizilen metinde: soruları ve ölçeği çıkaran kod kahramanı kendi tarifinden okur."""
     metin = _COCUK_YASI.sub(r"\1, a child of \2", metin)
 
@@ -1314,10 +1318,14 @@ def yas_sayisi(metin: str) -> str:
         m = _ORTA_YAS.search(c)
         if not m or _YIPRANMIS.search(c):
             return c
+        erkek, once = m["kim"].lower() == "his", c[:m.start()]
+        if erkek and re.search(r"\byoung\b", once, re.I):
+            return c
         otuz = m["on"].lower() in ("thirties", "30s")
-        yas = {"early": 1, "mid": 5, "late": 7}.get((m["ne"] or "").lower(), 2 if otuz else 6) + (30 if otuz else 40)
-        on = c[:m.start()] if re.search(rf"\b{_KADIN_ADI}\b", c[:m.start()], re.I) else f"{c[:m.start()].rstrip()}, a woman "
-        return f"{on}of {yas}{' with smooth firm skin' if otuz else ''}{re.sub(r'^ with ', ', ', c[m.end():]) if otuz else c[m.end():]}"
+        yas = {"early": 1, "mid": 5, "late": 7}.get((m["ne"] or "").lower(), (4 if erkek else 2) if otuz else 6) + (30 if otuz else 44 if erkek else 40)
+        on = once if re.search(rf"\b{_ERKEK_ADI if erkek else _KADIN_ADI}\b", once, re.I) else f"{once.rstrip()}, a {'man' if erkek else 'woman'} "
+        ten = otuz and not erkek
+        return f"{on}of {yas}{' with smooth firm skin' if ten else ''}{re.sub(r'^ with ', ', ', c[m.end():]) if ten else c[m.end():]}"
 
     return re.sub(r"[^.!?]+", lambda m: yaz(m[0]), metin) if _ORTA_YAS.search(metin) else metin
 
@@ -3187,14 +3195,24 @@ def _dusecek(ortak: list[str], ozel: str) -> tuple[int, bool]:
     return i, tur == 2 or (tur == 1 and ortusen > 0)
 
 
+def _isini_soyler(cumle: str, bas: str) -> bool:
+    """Cümlenin öznesi kahraman ya da onun eli mi: "He bends, cupping the water", "Slowly, the nomad kneels", "Her fingers close around the rope"."""
+    adlar = "|".join(map(re.escape, {_ad(bas), *_ozel_ad(bas)} - {""})) or "-"
+    once = r"(?:(?:\w+ly|\w+ing|with|as|while|when|after|before|then|now|at last|in one)\b[^,;:]{0,60},\s+)?"
+    ozne = rf"(?:he|she|they|it|(?:the\s+)?(?:{adlar}))\s+(?!(?:is|are|was|were|has|have|wears?|seems?|looks\s+like|remains?)\b)"
+    eli = r"(?:his|her|their|its)\s+(?:(?:left|right|both|two|bare|gloved|wet|trembling|shaking)\s+)*(?:hands?|fingers|fingertips|arms?|paws?|beak|trunk)\s+"
+    return bool(re.match(rf"{once}(?:{ozne}|{eli})(?:\w+ly\s+)?[a-z]+", cumle, re.I))
+
+
 def _dusecek_sahne(cumleler: list[str], bas: str, tarifler: list[str]) -> int | None:
-    """Sınırı aşan sahnenin ilk düşecek cümlesi: sondan başa ön plan ve doku, en son ışık. Yer, eylem, kamera cümlesi ve ikinci
-    kişiyi ya da ana nesneyi anan cümle hiç düşmez."""
+    """Sınırı aşan sahnenin ilk düşecek cümlesi: sondan başa ön plan ve doku, sonra ışık, en son kahramanın ikinci işi. Yer, ilk eylem, kamera cümlesi ve
+    ikinci kişiyi ya da ana nesneyi anan cümle hiç düşmez. Susuz Göçebe'nin finalinde "He bends, cupping the clear water in his hands" düşmüş, "The raincoat is
+    soaked at the hem" kalmıştı: göçebe suyun başında elleri boş durdu (29 Aralık)."""
     ilk = 2 if cumleler and BASKA_YER.match(cumleler[0]) else 1
     olur = [i for i in range(len(cumleler) - 1, ilk - 1, -1)
             if not KAMERA.search(cumleler[i]) and _kadraj_no(cumleler[i], bas) is None
             and not any(_gecer(t, cumleler[i]) for t in tarifler)]
-    return min(olur, key=lambda i: bool(ISIK.search(cumleler[i])), default=None)
+    return min(olur, key=lambda i: (_isini_soyler(cumleler[i], bas), bool(ISIK.search(cumleler[i]))), default=None)
 
 
 # Müfettişin ceketi ve kravatı balıkçının önlüğünün altına çizildi, bir sahnede müfettiş hiç çıkmadı: eski metinle dört karenin dördü kusurlu. İki kişiyi
