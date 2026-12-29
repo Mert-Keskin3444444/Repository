@@ -1010,13 +1010,16 @@ OMUZ_IKILI = ("Exactly two characters in the frame, each of them only once: the 
               "the other one seen from the front.")
 # Bel altı kadraj dışındayken bunları anlatan ortak cümle modeli yine tam boya itiyor.
 _ALT_GIYSI = r"boots?|shoes?|sneakers|sandals|slippers|clogs|loafers|moccasins|trousers|(?<!\bhe )(?<!\bshe )(?<!\bit )pants|breeches|leggings|tights|jeans|skirt|shorts|socks|stockings"
+# Tek parlak eşya hep "one bright red scarf" ya da "with a single red scarf" diye yazılır: çizmenin parçasında kalınca atkı da onunla atılıyordu
+_UST_AKSESUAR = r"scarf|shawl|bandana|kerchief|neckerchief|headscarf|hat|cap|beanie|beret|hood|helmet|goggles|glasses|gloves?|pendant|necklace|brooch|badge|pin|satchel|backpack|bag"
 # "Third-floor apartment", "forest floor" yerin kendisidir; "at the foot of a mountain" ve "he pants" beden değildir
 _ZEMIN = (r"ground(?! floor)|(?<!-)(?<!ground )(?<!forest )(?<!jungle )(?<!valley )(?<!ocean )(?<!sea )(?<!dance )(?<!shop )(?<!factory )"
           r"floor(?!-| (?:apartment|flat|office|room|window|corridor|hallway))|pavement")
 ALT_KISIM = re.compile(rf"\b(?:{_ZEMIN}|feet|foot(?! of\b)|legs?|ankles?|{_ALT_GIYSI})\b", re.I)
 # Cümlenin parçaları ve bir parçanın zemini söyleyen kuyruğu ("the card lies on the wet concrete floor"). Ayaktaki şeyin kuyruğu
 # atılmaz, kendisi atılır: "a red ring on its left leg" yakın planda halka diye kalınca kartal onu göstermek için pençesini kaldırdı.
-_PARCA = re.compile(rf",\s+(?:and\s+)?|;\s+|\s+and\s+(?=(?:an?|the|his|her|its|two|four|(?:[\w-]+\s+){{0,4}}(?:{_ALT_GIYSI}))\b)", re.I)
+_PARCA = re.compile(rf",\s+(?:and\s+)?|;\s+|\s+and\s+(?=(?:an?|the|his|her|its|two|four|(?:[\w-]+\s+){{0,4}}(?:{_ALT_GIYSI}))\b)|"
+                    rf"\s+(?:and\s+(?=one\s)|with\s+(?=(?:an?|one)\s))(?=(?:[\w-]+\s+){{1,5}}(?:{_UST_AKSESUAR})\b)", re.I)
 _ALT_KUYRUK = re.compile(r"\s+(?:(?:that\s+|which\s+)?(?:lies|lying|stands?|standing|rests?|resting|sits|sitting)\s+)?(?:on|onto|across|over|"
                          r"along|above|from|to|into|under|beneath)\s+(?:(?:the|an?|its|his|her|their|two|four)\s+)?(?:[\w-]+\s+){0,3}"
                          rf"(?:{_ZEMIN})\b.*$", re.I)

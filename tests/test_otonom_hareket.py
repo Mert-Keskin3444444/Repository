@@ -287,3 +287,15 @@ def test_kusun_isi_klipte_de_gagasinda():
     sahneler = [f"{bas} {x} {son}" for x in ("The owl pulls the thick rope of the bell.", "The owl glides over the roofs.")]
     m = hareket_metni(sahneler)
     assert "the thick rope of the bell held in its beak" in m[sahneler[0]] and "beak" not in m[sahneler[1]]
+
+
+def test_kahramanin_sonraki_isi_klip_metninden_dusmez():
+    """Susuz Göçebe'nin finali (29 Aralık): "He bends, cupping the clear water" dördüncü cümleydi, klip metnine girmedi, göçebe suda elleri boş durdu."""
+    bas = "A nomad in his late thirties, lean, wearing a red scarf. Endless dunes under an orange sky. A wooden crate stands on the right."
+    son = "Natural light, fine texture."
+    varis = ("He arrives at the edge of a dark pool. The raincoat is soaked at the hem. The crate stands unchanged on his right. He bends, cupping the clear water in his hands. "
+             "The tracks end at the water. A waist-up medium shot moves alongside the action.")
+    metin = oh.hareket_metni([f"{bas} He kneels on the sand. A wide shot. {son}", f"{bas} {varis} {son}"])
+    klip = metin[f"{bas} {varis} {son}"]
+    assert klip.startswith("He arrives at the edge of a dark pool. The raincoat is soaked at the hem. He bends, cupping the clear water in his hands. A waist-up medium shot")
+    assert "The tracks end" not in klip and "stands unchanged" not in klip
