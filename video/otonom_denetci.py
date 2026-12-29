@@ -867,6 +867,7 @@ def sahne_sorulari(bas: str, ozel: str, ikinci: str = "", nesne: str = "", son: 
     for kim, oteki in ((ikinci, bas), (bas, ikinci)):                # kuslarin_isi'ndeki sıra
         if kim and k._kadraj_no(ozel, bas) != k.AYRINTI and (agziyla := k.agzinin_isi(kim, ozel, son, oteki, kim != bas)) != ozel:
             ozel, kus = agziyla, [*kus, ("pati", PATI.format(k._ad(kim)), False)]
+    ozel, _ = k.aractaki(bas, ozel, k._kadraj_no(ozel, bas), "outside the frame" in k.kadraj(ozel, bas))
     eylem = next(iter(k.olaylar(ozel)), "")
     if yakin := "outside the frame" in k.kadraj(ozel, bas):          # yakın kadrajda görünmeyen ayaklar ve zemin sorulmaz
         eylem = k._ustu(eylem) or eylem

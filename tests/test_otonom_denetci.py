@@ -25,6 +25,17 @@ def _turler(bas, ozel, ikinci=""):
     return {tur: (soru, evet) for tur, soru, evet in d.sahne_sorulari(bas, ozel, ikinci)}
 
 
+def test_aracin_icindeki_kahramana_cizilen_cumle_sorulur():
+    """"He climbs into the yellow taxi" sorulunca koltuğunda oturan dört doğru kare 0,27-0,35 alıp eleniyordu; çizilen cümleyle 0,71-0,95 (29 Aralık)."""
+    bas = "A taxi driver in his forties, wearing a brown leather jacket and black jeans. A rainy city street at night, a yellow taxi."
+    for olay, sorulan in (("He climbs into the yellow taxi. Full-body shot, 35mm lens.", "He sits in the driver's seat of the yellow taxi, seen through the open side window, the door beside him wide open, one foot on the ground."),
+                          ("He drives the yellow taxi through the rain. Wide full-body shot, 28mm lens.", "He sits in the driver's seat inside the yellow taxi, seen through the open side window, and drives it through the rain."),
+                          ("He climbs into the yellow taxi. Waist-up medium shot, 40mm lens.", "He sits in the driver's seat of the yellow taxi, the door beside him wide open."),
+                          ("He sits behind the wheel. Waist-up medium shot, 40mm lens.", "He sits behind the wheel.")):
+        assert f'"{sorulan}"' in _turler(bas, olay)["eylem"][0]
+        assert sorulan in k.sahne_promptu(bas, olay, "Cinematic film still.")
+
+
 def test_eylem_sorusu_ilk_cumleyi_sorar():
     s = _turler(f"{ADAM}. {DUNYA}.", 'Elsewhere, on a pier. He runs past a sign that says "stop". Rain falls. A wide shot, 35mm lens.')
     assert s["eylem"] == (d.EYLEM.format("He runs past a sign that says 'stop'."), True)

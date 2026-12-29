@@ -3247,6 +3247,22 @@ def test_sofor_aracin_icindedir():
     assert "side window" not in k.sahne_promptu(bas, "He sits behind the steering wheel inside the yellow taxi. Waist-up medium shot, 40mm lens.", "Cinematic film still.")
 
 
+def test_tek_kollu_kahramanin_bos_kolu_cebindedir():
+    """On yazımın hiçbirinde model kolu eksiltmedi; boş kolun ucu cepte yazılınca üç karede de yalnız öbür eli göründü (29 Aralık)."""
+    son = ", the end of his left sleeve tucked deep into his trouser pocket."
+    for once, sonra in (
+            ("A one-armed fisherman of fifty with a grey beard, his left sleeve pinned up at the shoulder, wearing a dark blue sweater.", "A fisherman of fifty with a grey beard, wearing a dark blue sweater" + son),
+            ("A fisherman of fifty with only one arm and a grey beard, wearing a sweater. He waves.", "A fisherman of fifty with a grey beard, wearing a sweater" + son + " He waves."),
+            ("A one-armed old sailor, wearing brown trousers.", "An old sailor, wearing brown trousers" + son),
+            ("A pianist of thirty, wearing a black suit, his right sleeve empty and pinned to the shoulder.", "A pianist of thirty, wearing a black suit" + son.replace("left", "right")),
+            ("A one-armed monk, wearing a brown robe.", "A monk, wearing a brown robe, the end of his left sleeve tucked deep into his pocket."),
+            ("A woman of thirty with a missing left arm, wearing a red dress.", "A woman of thirty, wearing a red dress, the end of her left sleeve tucked deep into her pocket.")):
+        assert k.benzetmesiz(once) == sonra
+    for ayni in ("A one-armed bandit stands in the casino.", "He puts one arm around his son.", "A tall man with one arm around his dog.", "An empty sleeve flaps.", "The old man looks at the empty sleeve.",
+                 "A boy with a cast on his left arm, wearing a shirt with a torn sleeve.", "A man in his fifties, his left arm wrapped in a bandage."):
+        assert k.benzetmesiz(ayni) == ayni
+
+
 def test_hayvanin_tuyu_tasma_olmaz():
     """"A white collar of fur": köpeğin boynuna beyaz tasma takıldı (29 Aralık)."""
     for once, sonra in (("A brown mongrel dog with white socks and a white collar of fur.", "A brown mongrel dog with white socks and white fur around the neck."),

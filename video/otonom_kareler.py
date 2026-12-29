@@ -584,6 +584,35 @@ def kiragiyi_dogal(metin: str) -> str:
     return metin
 
 
+# "A one-armed fisherman, his left sleeve pinned up": on yazımın hiçbirinde model kolu eksiltmedi, iki elli adam çizdi. Boş kolun ucu cepte yazılınca üç karede de
+# yalnız sağ eli göründü ve işi o el gördü (29 Aralık).
+_KOLU = r"(?:(left|right)\s+)?(?:arm|sleeve)"
+_TEK_KOL = (
+    re.compile(r"\bone-armed\s+(?!bandits?\b)", re.I),
+    re.compile(rf"(?:,\s*(?:and\s+|with\s+)?|\s+(?:and|with)\s+)(?:his|her|the|an?)\s+{_KOLU}\s+(?:is\s+)?(?:missing|gone|amputated|empty|pinned|knotted|sewn)\b[^,.;]*", re.I),
+    re.compile(rf"(?:,\s*(?:and\s+|with\s+)?|\s+(?:and|with)\s+)(?:his|her|the|an?)\s+(?:empty|missing|amputated|lost)\s+{_KOLU}\b[^,.;]*", re.I),
+    re.compile(r"(?<=\bwith )(?:only|just)\s+one\s+arm\s+and\s+", re.I),
+    re.compile(r",?\s*(?:\band\s+)?\bwith\s+(?:only|just)\s+one\s+arm\b", re.I))
+
+
+def tek_kollu(metin: str) -> str:
+    """Tek kollu kahramanın tarifinde boş kolun ucunu cebe koyar; olay cümleleri ve "one-armed bandit" kalır."""
+    if not re.search(r"\bone-armed\b|\b(?:only|just)\s+one\s+arm\b|\b(?:arm|sleeve)\b", metin, re.I):
+        return metin
+    cumleler = re.split(r"(?<=[.!?])(?= )", metin)
+    for i, c in enumerate(cumleler):
+        if not re.match(r"\s*(?:an?|the)\s", c, re.I) or not (bulunan := [m for kalip in _TEK_KOL for m in kalip.finditer(c)]):
+            continue
+        for kalip in _TEK_KOL:
+            c = kalip.sub("", c)
+        kadin = re.search(r"\b(?:her|woman|girl|lady|mother|grandmother)\b", cumleler[i], re.I)
+        yan = next((g.lower() for m in bulunan for g in m.groups() if g), "left")
+        kisi, cep = "her" if kadin else "his", "pocket" if kadin or re.search(r"\b(?:robe|gown|tunic|kaftan|toga)\b", c, re.I) else "trouser pocket"
+        c = re.sub(r"\b(an?)(\s+)(?=([a-z]))", lambda m: f"{('A' if m[1][0] == 'A' else 'a') + ('n' if m[3].lower() in 'aeiou' else '')}{m[2]}", c, count=1, flags=re.I)
+        cumleler[i] = re.sub(r"\s*([.!?]*)$", lambda m: f", the end of {kisi} {yan} sleeve tucked deep into {kisi} {cep}{m[1]}", c, count=1)
+    return "".join(cumleler)
+
+
 def benzetmesiz(metin: str, cizim: bool = False) -> str:
     """Modelin sözcüğü sözcüğüne çizdiği sözü siler. "the size of a large house cat" -> "small", "bigger than a cat" -> "large",
     "frost-nipped cheeks" -> "flushed cheeks", "spiderweb crack" -> "branching crack", "stands darker behind" -> "stands behind". cizim: çizim tarzındaki filmde
@@ -596,7 +625,7 @@ def benzetmesiz(metin: str, cizim: bool = False) -> str:
             return f" {boy}{m[4] or ''}"
         surer = m[4] or re.match(r" (?!and\b|or\b)[a-z]", metin[m.end():])
         return boy if m[5] else f", {boy}," if surer else f", {boy}"
-    metin = _SEPETTEN.sub(r"\1 on \2", metin) if "basket" in metin else metin
+    metin = tek_kollu(_SEPETTEN.sub(r"\1 on \2", metin) if "basket" in metin else metin)
     metin = ucarak_biner(ipte_oturan(kani_dogal(postu_yaz(tuylu_yaka(turunu_yaz(metin))))))
     for kalip, yerine in AG:
         metin = kalip.sub(yerine, metin)
@@ -3218,6 +3247,18 @@ def araca_biner(bas: str, ozel: str, boydan: bool) -> str:
     return ozel
 
 
+def aractaki(bas: str, ozel: str, no: int | None, yakin: bool) -> tuple[str, str]:
+    """(çizilen sahne metni, bacakları örten kapının aracı ya da ""). Denetçi de bu metni sorar: "He climbs into the yellow taxi" sorulunca koltuğunda oturan
+    doğru kare 0,30 alıp eleniyordu, çizilen cümleyle 0,95; taksinin yanından yürüyen altı yanlış kare 0,00-0,09."""
+    if no == AYRINTI:
+        return ozel, ""
+    boydan = not yakin and no in (None, *range(TAM_BOY, len(KADRAJLAR)))
+    ozel = araca_biner(bas, ozel, boydan)
+    if not boydan or re.search(rf"\b{_KABIN}", next(iter(_cumleler(bas)[1:]), ""), re.I):      # kabinin içinde geçen filmde ana kare zaten içeridedir
+        return ozel, ""
+    return sofor_yaz(bas, ozel)
+
+
 # "The open cockpit of a small red biplane high above green fields": pilot dev gibi, uçağın dışında, pervanenin yanında oturdu; "a hot air balloon basket": çocuk sepetin
 # önünde, dışarıdaydı; "the cab of an old truck": adam kamyonun önünde yolda durdu. Ana kareye içeride olduğu yazılınca üçü de içerideydi, sahneler öyle kopyaladı (29 Aralık).
 _KABIN = rf"(?:(?:driver['’]?s\s+)?cab(?:in)?|front\s+seat|driver['’]?s\s+seat|inside|interior)\s+of\s+(?:the|an?|his|her)\s+(?:(?!(?:and|of|in|on|at|toy|model)\b)[\w-]+,?\s+){{0,4}}?{_KAPALI_ARAC}\b"
@@ -3271,10 +3312,7 @@ def sahne_promptu(bas: str, ozel: str, son: str, kimlik: str = KIMLIK, ikinci: s
     yakin, insan = "outside the frame" in olcek, bool(_insan(bas))
     if no == YAKIN_YUZ:
         ozel = on_plansiz(ozel, nesne)
-    arac, boydan = "", not yakin and no in (None, *range(TAM_BOY, len(KADRAJLAR)))
-    ozel = ozel if no == AYRINTI else araca_biner(bas, ozel, boydan)
-    if boydan and not re.search(rf"\b{_KABIN}", next(iter(_cumleler(bas)[1:]), ""), re.I):
-        ozel, arac = sofor_yaz(bas, ozel)       # kabinin içinde geçen filmde ana kare zaten içeridedir
+    ozel, arac = aractaki(bas, ozel, no, yakin)
     gizli = arac or (GIZLI_ALT.search(ozel) if no is not None and no >= TAM_BOY else None)
     if arac:
         olcek = GIZLI_KADRAJ.format(f"door of the {arac}", "waist")
