@@ -46,6 +46,7 @@ const SAYFALAR = {
     ad: "🧯 Sorun Çıkınca",
     satirlar: [
       "Önce 🩺 Sistem'e bak: kırmızı satır neyin bozuk olduğunu söyler.",
+      "📷 <b>Bir ekranda takılırsan</b> (bende, Google'da, Buffer'da, RunPod'da): ekran görüntüsünü bana at. Ne olduğunu ve neye basacağını söylerim.",
       "🤖 <b>Bot susarsa</b>: ayrı bir nöbetçi beş dakikada görür, beni uyandırır ve sana yazar. Yarım saatte uyanmazsam onun mesajındaki Cloudflare düğmesine bas, bir önceki sürümün yanındaki üç noktadan Rollback'i seç.",
       "🖥 <b>Pod açık kalırsa</b>: bana \"hepsini kapat\" yaz. Ben de susmuşsam RunPod'daki pod listesinden kapat.",
       "🎞 <b>Video hata verirse</b>: Üretilenler'den videoyu aç, Aynısını Yeniden Üret'e bas. Yalnız yükleme düştüyse Yalnız Yüklemeyi Tekrarla çıkar.",
@@ -78,6 +79,9 @@ const SAYFALAR = {
     tuslar: [],
   },
 };
+
+/** Sayfanın satırları, ekran görüntüsü yardımı için. */
+export const devirBilgisi = (sayfa) => SAYFALAR[sayfa].satirlar;
 
 async function durumSatiri(o) {
   const [h, diskler] = await Promise.all([hesap(o), agDiskleri(o.env).catch(() => null)]);

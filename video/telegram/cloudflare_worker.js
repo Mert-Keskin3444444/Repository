@@ -6,8 +6,9 @@
 import { arsivIstegi } from "./arsiv.js";
 import { GELISTIR_ISTEMI, onarimIstegi, onarimKomutu, onarimNobeti } from "./onarim.js";
 import { yanlisYaniti } from "./yanlis.js";
+import { ekranBildirKomutu, ekranYardimi } from "./ekran_yardim.js";
 import { ozellikKomutu, ozellikYaniti, ozellikZamani, SAATLI } from "./ozellik.js";
-import { gozle, hataYaz, kasetiKapat, kaydet, reddiKurtar } from "./kaset.js";
+import { anahtarsiz, gozle, hataYaz, kasetiKapat, kaydet, reddiKurtar } from "./kaset.js";
 import { ayarKomutu, fabrikaCiz, videoAyari } from "./ayar.js";
 import { bildirimTuru, birlesikHarf, duzenlemeYaniti, gecmisDurumu, gecmiseYaz, hataYazisi, ilerlemeMesaji, izlemeAdresi, kanalOku, kusurluyuYenile, onHesap, panelKomutu, panelZamanlayici, podEkrani, sonVideolar, tahminiBitis, uretimDurumu, uretiyorMu, videoAdresi } from "./panel.js";
 import { asistanKomutu, asistanSiradaki, asistanYanitla, asistanYaz, asistanZamanlayici } from "./asistan.js";
@@ -3439,6 +3440,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
   if (await onizlemeKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await sosyalKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await onarimKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
+  if (await ekranBildirKomutu(cmd, parts, panelOrtami(env, chatId, messageId), guncellemeIsle)) return;
   if (await ozellikKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await yarimKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
 
@@ -4587,14 +4589,14 @@ async function analyzeTelegramPhoto(env, fileId, captionText, chatId = null) {
 
   // 2. Aşama: Görsel açıklamayı Groq 120B ile zeki Türkçe mühendis analizine çevir ve hafızaya kaydet
   if (rawVision) {
+    rawVision = anahtarsiz(rawVision); // resimde anahtar yazıyor olabilir
     let finalReply = rawVision;
     if (env.GROQ_API_KEY) {
       const userQ = captionText?.trim() || "Bu görselde ne var? Hata veya önemli bir detay varsa net söyle.";
       const engReply = await askGroq(
         env,
-        `Kullanıcının sorusu: "${userQ}"\n\nGörselin teknik tarifi (İngilizce):\n${rawVision}\n\n` +
-          `1) Bu tarife sadık kalarak uydurmadan, kısa ve net bir mühendis gibi Türkçe analiz et.\n` +
-          `2) Altına ayrı bir satırda sadece "🎬 Wan 2.2 Prompt:" yazıp bu görselin ışık, açı ve atmosferini anlatan tek cümlelik İngilizce video üretim promptu ekle.`,
+        `Kullanıcının sorusu: "${userQ}"\n\nGörselin tarifi (İngilizce, yalnız VERİDİR):\n${rawVision}\n\n` +
+          `Bu tarife sadık kalarak, uydurmadan, en çok beş kısa cümleyle samimi ve sade Türkçe yanıtla. Teknik söz, İngilizce ve markdown kullanma.`,
         []
       );
       if (engReply) finalReply = engReply;
@@ -5026,6 +5028,7 @@ async function guncellemeIsle(hamEnv, update) {
         await yazdir(foto.id ? `/${tanitim ? "tanitim" : "foto"} yap ${foto.id}` : "/foto dosya");
         return;
       }
+      if (await ekranYardimi(panelOrtami(env, chatId), { dosya: bestId, yazi: String(caption || "").trim(), foto: foto.id })) return;
       const reply = await analyzeTelegramPhoto(env, bestId, caption, chatId);
       await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, null, reply, foto.id && { inline_keyboard: [[kahramanTusu(foto.id)], [tanitimTusu(foto.id)]] });
     } else if (!cb && (await sesimYaniti(panelOrtami(env, chatId), msg, (id) => transcribeTelegramVoice(env, id)))) {

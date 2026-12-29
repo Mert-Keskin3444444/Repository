@@ -50,7 +50,7 @@ async function rehberEkrani(o) {
       "<b>İstersen</b>",
       ...istersen.map(satir),
       "",
-      "Komut bilmen gerekmez: ne istediğini yaz ya da sesli söyle, yaparım.",
+      "Komut bilmen gerekmez: ne istediğini yaz ya da sesli söyle, yaparım. Bir yerde takılırsan ekran görüntüsünü at, neye basacağını söylerim.",
     ],
     [
       ...Array.from({ length: Math.ceil(tuslar.length / 2) }, (_, i) => tuslar.slice(i * 2, i * 2 + 2)),

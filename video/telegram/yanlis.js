@@ -18,6 +18,8 @@ const EKRANLAR = [
 ];
 const KENDI = Object.values(OZELLIKLER); // botun kendi yazdığı ekranlar
 const ACILAN = new Set([...EKRANLAR.map(([, k]) => k), ...KENDI.map((x) => x.komut)]);
+/** Bu ekran deftere "yanlış gösteriyor" diye yazılabilir mi? */
+export const bildirilir = (komut) => ACILAN.has(komut);
 /** Düğmenin açtığı ekran; ekran değil de iş yaptıran düğmeyse "". */
 const dugmeEkrani = (komut) => {
   const [, ad, id = ""] = String(komut).match(/^\+?(\/\w+)(?: ([\w-]+))?$/) || [];
