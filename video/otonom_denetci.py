@@ -264,8 +264,11 @@ _YERDEKI_ESYA = re.compile(
     rf"silhouettes?|shadows?|ghosts?|reflections?|figures?|statues?|busts?|dumm(?:y|ies)|{_KISI_ADI}|crew|army|sons?|daughters?|assistants?|apprentices?)\b)[\w-]+|"
     r"(?<!s)\s+(?:stations?|rooms?|doors?|train|seat|cars?|quarters|pole|block|tank|light|boats?|ship|tower|house|shops?|stall|sign|lockers?|table|bug|blue|pink)\b)", re.I)
 _BASKA_KISI = re.compile(rf"\b{_KISI_ADI}\b{_ESYASI}|\ba (?:\w+ )?(?:hand|arm|voice)\b|\b(?:his|her|own|face)\b[^.,]*\breflect\w*", re.I)
-# "A stocky man with a grey crew cut" yanında mürettebat var sanılıyor, elleri ve kişi sayısı hiç sorulmuyordu
-_YANINDA = re.compile(rf"\b(?:and|with|holding|carrying|hugging|beside)\s+(?:his|her|an?|the)\s+(?:[\w-]+\s+){{0,2}}{_KISI_ADI}\b(?!['’]s?\s+\w|[\s-](?:cut|face|neck|socks?)\b){_ESYASI}", re.I)
+# "A stocky man with a grey crew cut", "a scout uniform", "a baby carrier", "a mirror-polished breastplate": ardından başka ad gelen söz eşyayı niteler. Yanında
+# biri var sanılınca kahramanın elleri ve kişi sayısı bütün filmde sorulmuyordu. "With his friend Tom", "with a boy next to him" yine sayılır.
+_NITELER = (r"(?!-(?!in-law)\w|\s+(?!(?:and|or|who|whom|whose|that|which|in|on|at|with|without|by|to|from|of|for|under|over|beside|behind|near|nearby|next|close|along|alongside|aboard|"
+            r"around|inside|outside|as|is|are|was|asleep|awake|alone|half|just|always|still|far|up|down|\w+ing|\w+ed|\w+ly)\b)(?-i:[a-z])\w*)")
+_YANINDA = re.compile(rf"\b(?:and|with|holding|carrying|hugging|beside)\s+(?:his|her|an?|the)\s+(?:[\w-]+\s+){{0,2}}{_KISI_ADI}\b(?!['’]s?\s+\w){_NITELER}{_ESYASI}", re.I)
 
 
 # "A horse rider in his forties" insan sayılmıyor, elleri, kişi sayısı ve giysisi hiç sorulmuyordu. Bu adlar yalnız kahramanın kendisi için: sahne

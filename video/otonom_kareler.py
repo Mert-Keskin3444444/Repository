@@ -3988,6 +3988,9 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
         silinen = "person" if _insan(bas) and _ad(bas) not in KISI else _kisa_ad(bas)
         durus = YUZER_DURUS if _uzuvsuz(bas, _YUZER) else DORT_AYAK_YAN if gercek_beden(bas) and _ad(bas) in _DOGRULAN and not _DIK_DURAN.search(_cumleler(bas)[0]) else "standing at a three-quarter angle" if gercek_beden(bas) else "facing the camera"        # karşıdan çizilen penguenin yüzü bozuktu
         portre = esya_yaz(YAN_PORTRE.format(_kisa_ad(bas), "seen at a three-quarter angle" if _esya_mi(bas) else durus), bas)
+        # Giysinin adı yazılmayınca yağmurda ıslanan düz lacivert mayoya çizgi geldi, sonraki üç sahne de çizgili çıktı (29 Aralık)
+        if _insan(bas) and (giydigi := _giydikleri(bas, False)):
+            portre = portre.replace("the same colors and materials.", f"the same colors and materials: {_sirala(giydigi)}.")
         if _esya_mi(bas):           # tarif yazılmayınca kâğıt geminin kırmızı bayrağı portrede kayboldu
             portre = f"{portre} {_cumleler(bas)[0]}"
         yan_metin |= {"portre": postlu(portre, bool(_insan(bas))), "yer": BOS_YER.format(silinen)}

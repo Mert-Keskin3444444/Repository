@@ -3427,7 +3427,10 @@ def test_sac_adindaki_baska_kisi_sayilmaz():
                         ("A man of thirty with a thick black afro, wearing a yellow shirt.", " with a thick black afro"), ("A woman of forty with a baby face, wearing a red coat.", ""),
                         ("A man of forty with curls of smoke around him, wearing a grey coat.", "")):
         assert _insan(tarif) == 1 and k._basi(tarif) == basi, tarif
-    for tarif in ("A captain with his crew, wearing a blue coat.", "A young mother with her baby, wearing a blue dress."):
+    for giysi in ("a boy scout uniform", "a baby carrier", "a mirror-polished breastplate", "a mermaid skirt", "a baby-blue shirt", "a granny shawl", "a crew neck sweater"):
+        assert _insan(f"A woman of fifty with grey hair and {giysi}, wearing black boots.") == 1, giysi
+    for tarif in ("A captain with his crew, wearing a blue coat.", "A young mother with her baby, wearing a blue dress.", "A man of sixty with his friend Tom, wearing a grey coat.",
+                  "A woman with a boy next to her, wearing a coat.", "A father hugging his daughter tightly.", "A man of forty and his brother-in-law, wearing coats."):
         assert _insan(tarif) == 0, tarif
 
 
