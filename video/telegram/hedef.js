@@ -18,6 +18,8 @@ export const basamaklar = (simdi = Date.now()) => [
 ];
 
 const oku = (o, k, v = null) => o.a.kvGet(o.env, k, v, "json");
+/** Kanalın günlük ölçümleri. Alanı eksik eski bir gün atlanır: farkı alınınca ekrana NaN yazdırıyordu. */
+const gunlukOku = async (o) => (await oku(o, "kanal_gunluk", [])).filter((x) => /^\d{4}-\d\d-\d\d$/.test(x?.gun) && Number.isFinite(x.abone) && Number.isFinite(x.izlenme));
 const yuzde = (n, hedef) => Math.min(100, Math.floor((100 * n) / hedef));
 
 /** Analytics'ten 90 günün Shorts izlenmesi ve bir yılın Shorts dışı saati; izin yoksa null. */
@@ -42,7 +44,7 @@ async function olc(o, simdi = Date.now()) {
   const token = await o.a.ytAccessToken(o.env);
   const k = token && (await kanalOku(o, token));
   if (!k) return null;
-  const [eski, r, son, gunluk] = await Promise.all([oku(o, "hedef"), rapor(token, simdi), sonVideolar(token, k.liste, 10), oku(o, "kanal_gunluk", [])]);
+  const [eski, r, son, gunluk] = await Promise.all([oku(o, "hedef"), rapor(token, simdi), sonVideolar(token, k.liste, 10), gunlukOku(o)]);
   const ilk = gunluk.find((x) => x.gun >= gun(simdi - 90 * GUN));
   const kayit = {
     ts: simdi, abone: k.abone, kanal: k.id, basamak: eski?.basamak || 0,
@@ -84,7 +86,7 @@ const satir = (ikon, n, hedef, ne, ek = "") => (n >= hedef ? `✅ ${say(n)} ${ne
 async function ekran(o, h) {
   const tuslar = [[dugme("🏅 Karne", "/karne"), dugme("📊 İstatistik", "/istatistik")], [dugme("🔄 Yenile", "/kazanc yenile"), ANA]];
   if (!h) return ciz(o, ["💵 <b>PARA KAZANMA YOLU</b>", "YouTube verisi şu an alınamadı. Birazdan yenile."], tuslar);
-  const simdi = Date.now(), gunluk = await oku(o, "kanal_gunluk", []), n = gecilen(h, simdi), liste = basamaklar(simdi), b = liste[Math.min(n, 1)];
+  const simdi = Date.now(), gunluk = await gunlukOku(o), n = gecilen(h, simdi), liste = basamaklar(simdi), b = liste[Math.min(n, 1)];
   const s = ["💵 <b>PARA KAZANMA YOLU</b>", ""];
   if (n) s.push(`✅ <b>1. basamak tamam:</b> ${liste[0].ne}`, "");
   if (n === 2) s.push(`✅ <b>2. basamak tamam:</b> ${b.ne}`, "", "Başvurmadıysan aşağıdaki düğmeden YouTube Studio'nun Kazanç sayfasını aç.");

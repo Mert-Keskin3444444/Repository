@@ -88,7 +88,7 @@ async function oner(o, id) {
   if (!token) return ytKopuk(o);
   const [video, okunan, oneriler] = await Promise.all([yt(token, `videos?part=snippet&id=${id}`), videolariOku(o), oku(o, "baslik_oneri")]);
   const s = video?.items?.[0]?.snippet;
-  if (!s) return videoKarti(o, id, "⚠️ Video YouTube'dan okunamadı.");
+  if (!s?.title) return videoKarti(o, id, "⚠️ Video YouTube'dan okunamadı.");
   const tutanlar = (okunan?.videolar || []).filter((v) => v.id !== id && v.izlenme).sort((x, y) => y.izlenme - x.izlenme).slice(0, 3).map((v) => v.baslik);
   const onceki = oneriler[id]?.eski === s.title ? oneriler[id].liste : [];
   const liste = await baslikYaz(o, { eski: s.title, metin: await videodaGecen(o, id, s.description), tutanlar, oncekiler: onceki });
