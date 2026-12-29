@@ -1525,7 +1525,10 @@ MUFETTIS = "the tax inspector, a tall thin man of forty, wearing a tight brown s
     (BALIKCI, "The inspector takes off his suit.", MUFETTIS, ["Is the man in the brown suit wearing a blue apron?"]), (BALIKCI, "He waves both arms.", "", []),
     (BALIKCI, "He waves both arms.", MUFETTIS.replace("brown suit", "blue suit"), []),           # aynı renk: soru iki kişiyi ayıramaz
     (BALIKCI, "He waves both arms.", "the seagull, a white bird with a yellow beak.", []),
-    (KADIN_USTA, "She nods.", BEKCI, ["Is the woman in the mustard yellow cardigan wearing a black coat?", "Is the man in the black coat wearing a mustard yellow cardigan?"])])
+    (KADIN_USTA, "She nods.", BEKCI, ["Is the woman in the mustard yellow cardigan wearing a black coat?", "Is the man in the black coat wearing a mustard yellow cardigan?"]),
+    # Erkek olduğu yalnız mesleğinin adından anlaşılan kahraman
+    ("A bicycle repairman of twenty-six with a thin black beard, wearing a mustard yellow shirt. A workshop.", "He waves both arms.", MUFETTIS,
+     ["Is the man in the mustard yellow shirt wearing a brown suit?", "Is the man in the brown suit wearing a mustard yellow shirt?"])])
 def test_iki_kisinin_giysisi_karismaz(bas, olay, ikinci, beklenen):
     """Müfettişin ceketi balıkçının önlüğünün altına çizildi, bunu soran yoktu; tersini soran eski kalıp da siyah paltolu bekçiye yanlış alarm veriyordu."""
     tum = d.sahne_sorulari(bas, f"{olay} Medium shot.", ikinci)

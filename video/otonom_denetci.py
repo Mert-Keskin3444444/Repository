@@ -561,7 +561,7 @@ _SAC_TONU = (r"\b(?:white|gr[ae]y|silver|salt-and-pepper)", r"\b(?:black|brown|d
 def _sacin_sahibi(bas: str, ozel: str, ikinci: str, ust: str, onun: str) -> list[tuple[str, str | int, bool]]:
     """Aynı cinsten iki kişinin yüzleri yer değiştirmiş mi? Kaptan büyükanneyi sırtında taşırken lacivert paltonun içinde büyükannenin başı vardı; "Is the woman in
     the navy coat wearing a purple cardigan?" bunu görmez. "Does the woman in the navy coat have white hair?" o kareye 0,32 ve 0,03, yirmi dört doğru kareye en az 0,89 verdi."""
-    kisiler = [(_cinsi(t), giysi, _TARANMIS.sub("", _gorunum(t).get("sac", ""))) for t, giysi in ((_tarifi(bas), ust), (ikinci, onun))]
+    kisiler = [(adindan_cinsi(t), giysi, _TARANMIS.sub("", _gorunum(t).get("sac", ""))) for t, giysi in ((_tarifi(bas), ust), (ikinci, onun))]
     ton = [{i for i, r in enumerate(_SAC_TONU) if re.search(r, sac, re.I)} for _, _, sac in kisiler]
     erkek = [c in ("man", "boy") for c, _, _ in kisiler]
     if not all(c for c, _, _ in kisiler) or erkek[0] != erkek[1] or not all(ton) or ton[0] & ton[1] or {m[0].lower() for m in _GORUNMEZ.finditer(ozel)} - {"blanket", "towel"}:
@@ -578,12 +578,11 @@ def _ters_sorulari(bas: str, ozel: str, ikinci: str) -> list[tuple[str, str | in
     ust, onun = (_ARTIKEL.sub("", _sade(x)) if (x := _gorunum(t).get("ust")) else "" for t in (_tarifi(bas), ikinci))
     s = []
     if ust and onun and not {*ust.split()} & {*onun.split()} and "ust" not in _giydirilen(_tarifi(bas), ozel) | _giydirilen(ikinci, ozel):
-        s = [("ters", TERS.format(f"{kim} in the {kendi}", _artikelli(oteki)), False) for kim, kendi, oteki in ((biz, ust, onun), (o, onun, ust))
+        s = [("ters", TERS.format(f"{kim} in the {kendi}", _artikelli(oteki)), False) for kim, kendi, oteki in ((adindan_cinsi(bas), ust, onun), (adindan_cinsi(ikinci), onun, ust))
              if kim and not _degisir(oteki, "ust", ozel) and not re.search(rf"\b(?:wear\w*|in|inside|into|under|beneath|shar\w+)\s+(?:his|her|its|their|the)\s+(?:[\w'’-]+\s+){{0,3}}?{oteki.split()[-1]}\b", ozel, re.I)]
-    if not biz or not o:
+    s += _sacin_sahibi(bas, ozel, ikinci, ust, onun) if s else []
+    if not biz or not o or (biz in ("man", "boy")) == (o in ("man", "boy")):
         return s
-    if (biz in ("man", "boy")) == (o in ("man", "boy")):
-        return s + (_sacin_sahibi(bas, ozel, ikinci, ust, onun) if s else [])
     return s + [("ters", TERS.format(biz, x if ad.endswith("s") else f"a {x}"), False) for x, ad in ((m[1].lower(), m[2].lower()) for m in _TAKTIGI.finditer(ikinci))
             if not re.search(rf"\b{ad}\b", _tarifi(bas), re.I) and not re.search(
                 rf"\b(?:giv(?:es|ing)|hand(?:s|ing) (?:over|her|him|the)|put(?:s|ting)|plac(?:es|ing)|wrap(?:s|ping)|drap(?:es|ing)|pull(?:s|ing)|tak(?:es|ing)|lend(?:s|ing)|"

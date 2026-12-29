@@ -2655,6 +2655,11 @@ _KAPTAN, _NINE = "A ferry captain in her forties with short curly red hair, wear
     (_KAPTAN, _NINE, "Slowly she lifts the grandmother. She turns.", "Slowly the ferry captain lifts the grandmother. The ferry captain turns."),
     (_KAPTAN, _NINE, "Rain falls. Her hands grip the wheel. She looks up.", "Rain falls. Her hands grip the wheel. The ferry captain looks up."),
     (BALIKCI, MUFETTIS, "He pushes the crate toward the tax inspector.", "The fish seller pushes the crate toward the tax inspector."),
+    # "A young doctor": cinsini tarif değil sahnedeki zamir söyler
+    ("A young doctor in a white coat with short black hair. A bright ward.", "the patient, an old man of seventy, wearing striped pajamas.", "He lifts the patient onto the bed.",
+     "The young doctor lifts the patient onto the bed."),
+    ("A young doctor in a white coat with short black hair. A bright ward.", "the patient, an old man of seventy, wearing striped pajamas.", "She lifts the patient onto the bed.", None),
+    ("A robot with a dented copper body. A yard.", "the boy, a boy of ten in a red sweater.", "He lifts the boy.", None),
     # İkinci özneyse sonraki zamir onun da olabilir; cinsler ayrıysa ya da ikinci yoksa zamir karışmaz; özel ada "the" gelmez
     (_KAPTAN, _NINE, "The old grandmother sits and she drinks. She smiles.", None), (_KAPTAN, "the son, a boy of eleven with black hair.", "She lifts the son.", None),
     (_KAPTAN, "", "She steers the ferry.", None), (_KAPTAN, "the rescue dog, a brown dog with a red collar.", "She pats the rescue dog.", None),

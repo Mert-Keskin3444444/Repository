@@ -3346,7 +3346,8 @@ def kahramani_adiyla(bas: str, ozel: str, ikinci: str) -> str:
     "She" büyükanne sanıldı: kaptan ayakta kaldı, büyükanne diz çöktü (29 Aralık). İkincinin özne olduğu cümleden sonraki zamir kime ait belli değildir, kalır."""
     from otonom_denetci import _insan, adindan_cinsi
 
-    a, b, erkek = adindan_cinsi(bas), adindan_cinsi(ikinci) if ikinci else "", ("man", "boy")
+    ilk = re.match(r"(?:\w+ly\s+)?(s?he)\b", ozel, re.I)         # "A young doctor": kadın mı erkek mi, sahnedeki zamir söyler
+    a, b, erkek = adindan_cinsi(bas) or (ilk and ("man" if ilk[1].lower() == "he" else "woman")), adindan_cinsi(ikinci) if ikinci else "", ("man", "boy")
     ad, onun = _kisa_ad(bas), _kisa_ad(ikinci) if ikinci else ""
     if not a or not b or (a in erkek) != (b in erkek) or _insan(bas) != 1 or _insan(ikinci) != 1 or ad.lower() == onun.lower() or not re.match(r"(?:an?|the)\s", bas, re.I):
         return ozel
