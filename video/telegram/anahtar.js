@@ -66,6 +66,9 @@ const ANAHTARLAR = {
   },
 };
 
+/** Anahtarın nasıl alınacağı, ekran görüntüsü yardımı için. */
+export const anahtarAdimlari = (ad) => ANAHTARLAR[ad].yol;
+
 const bayt = (metin) => new TextEncoder().encode(metin);
 const b64 = (b) => btoa(String.fromCharCode(...new Uint8Array(b)));
 const b64url = (b) => b64(b).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");

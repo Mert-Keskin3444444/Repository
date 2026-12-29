@@ -70,6 +70,8 @@ const EKRANLAR = [
   ["/yardim", "📖 Bütün Komutlar", "yardım komut liste neler yapabilir"],
   ["/panel", "🏠 Ana Ekran", "panel menü başlangıç"],
 ];
+/** [komut, ad]: ekran görüntüsü yardımı bunlardan birini açar. */
+export const ekranListesi = EKRANLAR.map(([komut, ad]) => [komut, ad]);
 export const bulunanKomutlar = new Set(EKRANLAR.map(([komut]) => komut));
 
 const EKRAN_SAYISI = 6, KAYIT_SAYISI = 8;

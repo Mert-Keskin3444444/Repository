@@ -70,7 +70,7 @@ export async function resimIndir(env, tgCall, dosya) {
   return r?.ok ? r.arrayBuffer().catch(() => null) : null;
 }
 
-function base64(tampon) {
+export function base64(tampon) {
   const bayt = new Uint8Array(tampon);
   if (bayt.toBase64) return bayt.toBase64();
   let s = "";
