@@ -142,6 +142,8 @@ test("istekteki kalıbın boş yeri ve onluk çocuk yaşı görüntü metnine ge
   assert.doesNotMatch(dunyali("A cozy street with houses. The houses stand on the right, the goal lies on the left. It is a cloudy afternoon"), /goal/);
   assert.match(dunyali(SOKAK, "Küçük okçu hedefi tek okla vurur"), /The target lies on the left/);
   assert.match(olc(paket({ karakter: "A small teapot in his mid-adult stage, cylindrical body made of turquoise ceramic, a stout handle on the side, a small spout and two round black eyes painted on the front" }), "kil", "Küçük çaydanlık karlı bahçede zıplar").metin, /^A small teapot, cylindrical body/);
+  for (const k of ["A young singer in her stage costume, long black hair, slim build, warm brown eyes and silver boots", "A ballerina in her white stage dress, hair in a tight bun, slim build and pale satin shoes"])
+    assert.ok(olc(paket({ karakter: k }), "sinematik").metin.startsWith(k.slice(0, 40)), k);
   const istek = (konu) => goruntuIstegi(konu, { kurgu: {}, sahneler: Array(4).fill({ olay: "Kız koşar.", seslendirme: "Kız durmadan koştu!" }) }, TARZLAR.pixar, { sahne: 4, sure: 20, yayin: "short" });
   assert.match(istek("Küçük kız çatıdan atlar, yavru kediyi kurtarır"), /boyuyla \("the cat"\)/);
   assert.match(istek("Göçebe develeri serbest bırakır, develer suya koşar"), /boyuyla \("the lead camel"\)/);

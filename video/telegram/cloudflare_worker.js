@@ -1324,8 +1324,8 @@ const YAKINI = /^(?:(?:anne|baba|dede|nine|teyze|amca|dayı|hala)s[iı]|(?:karde
 const AYRILAN = /(?:d[ae]n|(?<!kap)t[ae]n|l[ae])$/u; // "ejderhadan prensesi": önceki söz ek aldıysa ikisi ayrı canlıdır
 const CANLI_SAYI = { iki: 1, üç: 2, dört: 3, beş: 4 };
 const canliSay = (metin) => {
-  // "Hasta annesine" bir kişidir, "hasta ve hemşire" iki.
-  const h = konuHayvani(String(metin || "")).replace(/(?<!\p{L})hasta\s+(?!(?:ve|ile)(?!\p{L}))(?=\p{L})/gu, ""), gorulen = new Map();
+  // "Hasta annesine" bir kişidir, "hasta ve hemşire" iki. "Ahtapotla dost olur" yeni bir kişi değildir.
+  const h = konuHayvani(String(metin || "")).replace(/(?<!\p{L})(?:dost|arkadaş|kardeş)\s+(?=ol(?:ur|du|mak|ma)|kal[ıd])/gu, "").replace(/(?<!\p{L})hasta\s+(?!(?:ve|ile)(?!\p{L}))(?=\p{L})/gu, ""), gorulen = new Map();
   let n = 0, onceki = "", sayi = 0, sifat = ""; // onceki: bitişik ve eksiz canlı sözü
   for (const x of h.match(/\p{L}+|[,.;]/gu) || []) {
     const canli = x.match(CANLI_SOZU)?.[0] || (/^\p{L}/u.test(x) && HAYVAN_ADLARI.find(([tr]) => tr.test(x))?.[1]) || "";
@@ -2393,7 +2393,7 @@ const bosYersiz = (dunya, konu) => (/hedef|nişan|okçu|target|archer/i.test(kon
 // "A girl in her 7s": onluk yaş kalıbı çocuğa uymaz, model yaşı kendi seçer.
 const COCUK_ONLUGU = /\ban?\s+((?:[\w-]+\s+){0,2})(girl|boy|child|kid|toddler)\s+in\s+(?:her|his|their)\s+(?:early\s+|mid[\s-]+|late\s+)?(1?\d)s\b/gi;
 // "A small teapot in his mid-adult stage": isteğin yaş alanı eşyaya da doldurulmuş, çaydanlığa insan yüzü çizdirir.
-const YAS_EVRESI = /\s+in\s+(?:his|her|its|their)\s+(?:[\w-]+\s+){0,2}stage(?:\s+of\s+life)?\b/gi;
+const YAS_EVRESI = /\s+in\s+(?:his|her|its|their)\s+(?:[\w-]+\s+){0,2}stage(?:\s+of\s+life)?(?=\s*(?:[,.;]|$|(?:with|and|wearing|who)\b))/gi; // "in her stage costume" kıyafettir
 const cocukYasi = (metin) => metin.replace(YAS_EVRESI, "").replace(COCUK_ONLUGU, (m, sifat, ad, yas) => `${/^A/.test(m) ? "A" : "a"}${/^(?:8|11|18)$/.test(yas) ? "n" : ""} ${yas}-year-old ${sifat}${ad}`);
 const yazisizPaket = (p, sabit, konu = "") => {
   if (!p) return p;
