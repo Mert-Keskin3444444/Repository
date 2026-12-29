@@ -949,6 +949,7 @@ const yardimEkrani = (o) =>
       "/bul &lt;söz&gt; botta ekran, video, fikir ara • /ara &lt;soru&gt; internette ara • /unut sohbeti unut",
       "/gelistir &lt;istek&gt; bota yeni özellik iste • /onarim hata defteri • /arge • /repo",
       "📷 Fotoğraf at: ne olduğunu söylerim, istersen filmin kahramanı yaparım • /foto kahramanların • /tanitim ürününe reklam videosu",
+      "🆘 Takıldığın ekranın görüntüsünü at: neye basacağını söylerim",
       "🎬 Kendi videonu at: bağlı hesaplarında paylaşırım",
       "🎙 Ses kaydı at: söylediğini yaparım",
       "💬 Komut bilmen gerekmez: \"korku videosu ekle, 20 saniye olsun\", \"ikinci işi başa al\" gibi yaz, yaparım. Para harcatan, silen ve yayınlayan işte önce düğmeyle sorarım.",

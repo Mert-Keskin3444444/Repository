@@ -85,6 +85,12 @@ const TARIF = {
   instagram: ["Instagram'a giriş yap. Hesabın <b>profesyonel</b> olmalı (İşletme ya da İçerik üretici, ücretsiz): Instagram uygulamasında Ayarlar → Hesap türü ve araçlar → Profesyonel hesaba geç.", "Instagram, kişisel hesaplara dışarıdan otomatik yüklemeye izin vermez."],
 };
 
+const UYELIK = "Buffer'a ücretsiz üye ol, gelen e-postadaki bağlantıyla adresini onayla. Kart istemez.";
+const ANAHTAR_ALMA = "Anahtar sayfasında <b>+ New Key</b>'e bas, süreyi <b>1 year</b> seç, kutuların hepsi işaretli kalsın. Çıkan anahtarı kopyala.";
+const baglanir = (platform) => `Hesaplar sayfasında <b>${PLATFORMLAR[platform].ad}</b>'ı seçip <b>Connect</b>'e bas. ${TARIF[platform][0]}`;
+/** Bağlamanın adımları, ekran görüntüsü yardımı için. Platform verilmezse ikisi de yazılır. */
+export const baglamaAdimlari = (platform) => [UYELIK, ...(platform ? [platform] : Object.keys(TARIF)).map(baglanir), ANAHTAR_ALMA, "Anahtarı botun Sosyal Medya ekranından açılan yere yapıştır."];
+
 /** Bundan sonra yazılan anahtar, düğmeye basılmadan ve yanıtlanmadan gelse de tanınır: sohbete, yapay zekâya düşmez. */
 const anahtarBekle = (o) => o.env.CHAT_MEMORY.put("sosyal_istem", "1", { expirationTtl: ISTEM_SN });
 
@@ -100,16 +106,16 @@ async function baglaEkrani(o, platform) {
       [dugme("⬅ Geri", "/sosyal"), ANA],
     ]);
   }
-  const [bagla, neden] = TARIF[platform];
+  const neden = TARIF[platform][1];
   if (!baglantilar.length) await anahtarBekle(o);
   const { ad } = PLATFORMLAR[platform];
-  const hesapla = `Hesaplar sayfasında <b>${ad}</b>'ı seçip <b>Connect</b>'e bas. ${bagla}`;
+  const hesapla = baglanir(platform);
   const adimlar = baglantilar.length
     ? [hesapla, "Buraya dönüp <b>Bağladım, Bul</b>'a bas."]
     : [
-        "Buffer'a ücretsiz üye ol, gelen e-postadaki bağlantıyla adresini onayla. Kart istemez.",
+        UYELIK,
         hesapla,
-        "Anahtar sayfasında <b>+ New Key</b>'e bas, süreyi <b>1 year</b> seç, kutuların hepsi işaretli kalsın. Çıkan anahtarı kopyala.",
+        ANAHTAR_ALMA,
         "Buraya dönüp <b>Anahtarı Yapıştır</b>'a bas.",
       ];
   await ciz(
