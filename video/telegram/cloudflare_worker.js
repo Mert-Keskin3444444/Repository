@@ -10,7 +10,7 @@ import { ekranBildirKomutu, ekranYardimi } from "./ekran_yardim.js";
 import { ozellikKomutu, ozellikYaniti, ozellikZamani, SAATLI } from "./ozellik.js";
 import { anahtarsiz, gozle, hataYaz, kasetiKapat, kaydet, reddiKurtar } from "./kaset.js";
 import { ayarKomutu, fabrikaCiz, videoAyari } from "./ayar.js";
-import { bildirimTuru, birlesikHarf, duzenlemeYaniti, gecmisDurumu, gecmiseYaz, hataYazisi, ilerlemeMesaji, izlemeAdresi, kanalOku, kusurluyuYenile, onHesap, panelKomutu, panelZamanlayici, podEkrani, sonVideolar, tahminiBitis, uretimDurumu, uretiyorMu, videoAdresi } from "./panel.js";
+import { bildirimTuru, birlesikHarf, duzenlemeYaniti, gecmisDurumu, gecmiseYaz, hataYazisi, ilerlemeMesaji, izlemeAdresi, kanalOku, kusurluyuYenile, onHesap, panelKomutu, panelZamanlayici, podEkrani, sonVideolar, tahminiBitis, uretimDurumu, uretiyorMu, videoAdresi, yt } from "./panel.js";
 import { asistanKomutu, asistanSiradaki, asistanYanitla, asistanYaz, asistanZamanlayici, yeniKimlik } from "./asistan.js";
 import { dayanikliKv, ortakCalisiyor } from "./kv.js";
 export { OrtakDeger } from "./kv.js";
@@ -500,10 +500,17 @@ async function kanalDersiYenile(env) {
   const token = await ytAccessToken(env);
   const kanal = token ? await kanalOku({ env }, token) : null;
   const videolar = kanal ? await sonVideolar(token, kanal.liste, 50) : [];
-  // Okunamayan gün (kota, kopuk ağ) boş liste döner ve eski dersi silmez; bir sonraki deneme yine yarın yapılır.
+  // Okunamayan liste (kota, kopuk ağ) boş döner ve eski dersi silmez. Bir saat sonra yeniden denenir, neden okunamadığını /saglik söyler:
+  // eskiden sessizce ertesi güne kalıyordu, koç bir gün boyunca "henüz ölçülmedi" dedi (29 Aralık).
   const metin = videolar.length ? kanalDersi(videolar) + (await tutanDersi(panelOrtami(env), videolar)) : eski?.metin || "";
-  await env.CHAT_MEMORY.put("kanal_dersi", JSON.stringify({ ts: Date.now(), metin }));
-  if (videolar.length) await kocYenile(env, kvGet, token, videolar);
+  if (videolar.length) {
+    await env.CHAT_MEMORY.put("kanal_dersi", JSON.stringify({ ts: Date.now(), metin }));
+    return kocYenile(env, kvGet, token, videolar);
+  }
+  const ret = !token || kanal ? null : (await yt(token, "channels?part=id&mine=true")).error;
+  const neden = /^\w{1,40}$/.exec(ret?.errors?.[0]?.reason || ret?.code || "")?.[0];
+  const hata = !token ? "YouTube oturumu açılamadı" : kanal ? "video listesi boş" : `kanal okunamadı${neden ? ` (${neden})` : ""}`;
+  await env.CHAT_MEMORY.put("kanal_dersi", JSON.stringify({ ts: Date.now() - GUN_MS + 3600000, metin, hata }));
 }
 
 // "Rastgele": kullanıcıya hiçbir şey sormadan konuya, tarza ve süreye ajans gibi karar verir.
@@ -5553,8 +5560,8 @@ export default {
       return new Response(JSON.stringify({ ok: false, error: "method_not_allowed" }), { status: 405 });
     }
     if (request.method === "GET" && reqUrl.pathname === "/saglik") {
-      const [koruma, dogrulandi, yayin_modu, hazir, runpod, yazar, ortak, koc, nobet, dis_nobet] = await Promise.all([kvGet(env, "webhook_koruma", "kurulmadi"), kvGet(env, "webhook_dogrulandi"), yayinModu(env), hazirOku(env), kvGet(env, "runpod_yol", ""), kvGet(env, "yazar_gun", ""), ortakCalisiyor(env), kvGet(env, "koc", null, "json"), kvGet(env, "nobetci", null, "json"), kvGet(env, "dis_nobet", "")]);
-      return Response.json({ ok: true, webhook_koruma: koruma, telegram_anahtarla_ulasti: Boolean(dogrulandi), yayin_modu, runpod, yazar, ortak, koc: kocDurumu(koc), nobet: nobet ? new Date(nobet.ts).toISOString() : "", dis_nobet, hazir_senaryo: hazir.liste.length, hazir_puan: hazir.liste.map((x) => x.puan ?? null), hazirlik: `${hazir.gun} ${hazir.deneme}. deneme: ${hazir.son}` });
+      const [koruma, dogrulandi, yayin_modu, hazir, runpod, yazar, ortak, koc, nobet, dis_nobet, ders] = await Promise.all([kvGet(env, "webhook_koruma", "kurulmadi"), kvGet(env, "webhook_dogrulandi"), yayinModu(env), hazirOku(env), kvGet(env, "runpod_yol", ""), kvGet(env, "yazar_gun", ""), ortakCalisiyor(env), kvGet(env, "koc", null, "json"), kvGet(env, "nobetci", null, "json"), kvGet(env, "dis_nobet", ""), kvGet(env, "kanal_dersi", null, "json")]);
+      return Response.json({ ok: true, webhook_koruma: koruma, telegram_anahtarla_ulasti: Boolean(dogrulandi), yayin_modu, runpod, yazar, ortak, koc: kocDurumu(koc, ders?.hata), nobet: nobet ? new Date(nobet.ts).toISOString() : "", dis_nobet, hazir_senaryo: hazir.liste.length, hazir_puan: hazir.liste.map((x) => x.puan ?? null), hazirlik: `${hazir.gun} ${hazir.deneme}. deneme: ${hazir.son}` });
     }
     if (request.method !== "POST") {
       return new Response("Mert Engine Telegram Worker OK", { status: 200 });

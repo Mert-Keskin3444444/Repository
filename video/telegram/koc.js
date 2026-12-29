@@ -146,4 +146,4 @@ export const izlenmeSatiri = (koc, id) => {
   ].filter(Boolean).join("\n") || null;
 };
 /** /saglik için: "12 video, süre izni yok (403)" */
-export const kocDurumu = (koc) => (koc ? `${Object.keys(koc.videolar).length} video${koc.hata ? `, izlenme süresi okunamadı (${koc.hata})` : ""}` : "henüz ölçülmedi");
+export const kocDurumu = (koc, okuma = "") => (koc ? `${Object.keys(koc.videolar).length} video${koc.hata ? `, izlenme süresi okunamadı (${koc.hata})` : ""}` : "henüz ölçülmedi") + (okuma ? `; son okuma: ${okuma}` : "");
