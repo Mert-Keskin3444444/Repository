@@ -82,7 +82,7 @@ EYLEM_SOZCUK, GORUNUM_SOZCUK, YER_SOZCUK = 70, 45, 25
 # gerçek kart). Etkisi kartta ölçülene kadar kapalı; MERT_NESNE_METNI=1 açar.
 _BOYU = re.compile(r",?\s*\b(?:(?:about|roughly|nearly|almost) )?(?:as [\w-]+ as|the size of|no (?:bigger|larger) than)\b[^,.]*", re.I)
 # Tarifteki hâl sözü ilk karede zaten görünür, sahne onu her fiille bozabilir ("reads the letter", "the lantern glows"): hiç yazılmaz.
-_HALI = re.compile(r"\s*\b(?:(?:tightly|firmly|still|half|partly|neatly|carefully)[ -])?(?:(?:sealed|filled|wrapped|packed)(?: (?:with|in|by) (?:(?!(?:with|and (?:an?|its|two))\b)[^\s,.]+(?: (?=\w))?)+)?|"
+_HALI = re.compile(r"\s*\b(?:(?:tightly|firmly|still|half|partly|neatly|carefully)[ -])?(?:(?:sealed|filled|wrapped|packed)(?: (?:with|in|by) (?!(?:with|and (?:an?|its|two))\b)[^\s,.]+(?: (?!(?:with|and (?:an?|its|two))\b)(?=\w)[^\s,.]+)*)?|"
                    r"stuffed(?: full)?|closed|open(?:ed)?|shut|(?:un)?(?:locked|lit|folded|rolled|opened)(?: up)?|glowing|burning|flickering|intact|unbroken|empty|full(?! moon))(?= |,|\.|$)", re.I)
 _BOL = re.compile(r"[,.;]|\b(?:with|on|in|of|and|at|for|by|over|under|that|its|an?|the|one|two|[\w-]+ed)\b", re.I)
 _PARCA_DEGIL = set("half side sides end ends top bottom back front edge edges middle center surface size shape color pattern light hand".split())

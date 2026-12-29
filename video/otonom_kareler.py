@@ -176,11 +176,11 @@ def turunu_yaz(metin: str) -> str:
 # "An old wolf with a thick grey coat": tüyü giysi sayılıyordu; çizimden "What it wears is small ... over the fur" isteniyor, denetçi "Is the wolf wearing a grey
 # coat?" diye sorup doğru kareleri eliyordu (29 Aralık). Hayvanın kendi rengindeki "with a ... coat" ve "its ... coat" fur olur; "a dog in a yellow raincoat",
 # "a bear with a blue coat", "a fox wearing a brown coat" giysi kalır.
-_POST_RENGI = (r"(?:(?:dark|light|pale|deep|bright|rich|warm|soft|dusty|smoky|snowy|jet)[- ])?(?:golden|gold|gr[ae]y|silver|silvery|white|black|brown|reddish|orange|rust|russet|copper|ginger|cream|creamy|"
-               r"tan|tawny|sandy|chestnut|bay|dun|amber|fawn|cinnamon|honey|caramel|chocolate|mahogany|palomino|buff|ivory|charcoal|ash|ashen|brindled?|tricolou?r(?:ed)?)(?:[- ](?:brown|gr[ae]y|white|black|gold|red|"
+_POST_RENGI = (r"(?:(?:dark|light|pale|deep|bright|rich|warm|soft|dusty|smoky|snowy|snow|jet)-)?(?:golden|gold|gr[ae]y|silver|silvery|white|black|brown|reddish|orange|rust|russet|copper|ginger|cream|creamy|"
+               r"tan|tawny|sandy|chestnut|bay|dun|amber|fawn|cinnamon|honey|caramel|chocolate|mahogany|palomino|buff|ivory|charcoal|ash|ashen|brindled?|tricolou?r(?:ed)?)(?:-(?:brown|gr[ae]y|white|black|gold|red|"
                r"orange|tipped|colou?red|flecked|speckled))*")
 _POST_SIFATI = (rf"(?:very|thick|long|short|soft|shaggy|glossy|shiny|sleek|smooth|silky|fluffy|wooll?y|wiry|curly|wavy|coarse|rough|dense|heavy|matted|scruffy|dusty|wet|thin|full|fine|patchy|patched|"
-                rf"dappled|mottled|spotted|striped|speckled|winter|summer|double|velvety|plush|dull|gleaming|glistening|snow-covered|bright|deep|dark|light|pale|red|{_POST_RENGI})")
+                rf"dappled|mottled|spotted|striped|speckled|winter|summer|double|velvety|plush|dull|gleaming|glistening|snow-covered|bright|deep|dark|light|pale|rich|warm|smoky|jet|red|{_POST_RENGI})")
 _POST_DEGIL = r"(?!\s+(?:of|with\s+(?:[\w-]+\s+)?(?:buttons?|collar|sleeves|pockets)|hangers?|racks?|sleeves?|pockets?|collar|buttons?)\b)"
 _POST_CANLI = rf"\b(?:{'|'.join(HAYVANLAR[1][2].split())})"
 # Hayvandan sonra en çok dört söz ("named Grey Paw"), sonra "with" ve özellikler gelir: "The dog looks at the man with a grey coat" adamın paltosudur
@@ -1513,12 +1513,15 @@ _KUS_ISI = {f: (tur, kok, f.endswith("ing")) for tur, kokler in _KUS_ISI.items()
     "carries" if kok == "carry" else kok + ("es" if kok.endswith(("h", "ss")) else "s"),
     (kok[:-1] if kok[-1] == "e" else kok + kok[-1] if kok in ("grip", "tug", "drag", "put", "grab", "tap", "dig") else kok) + "ing")}
 _KENDI_KANADI = re.compile(r"\b(?:steadies|holds|cradles|supports|clutches|grips|presses)\s+(?:its|his|her)\s+(?:[\w-]+\s+){0,2}wings?\b(?!\s+(?:out|wide|open|up|toward|towards|over|around|against|to)\b)", re.I)
+_KUS_NESNESI = (r"(?!(?:and|on|onto|in|into|to|toward|towards|from|with|at|out|over|across|through|against|up|down|(?<!his )(?<!her )(?<!['’]s )back|open|shut|closed|loose|free|off|away|under|beside|near|"
+                r"before|one|again|until|for)\b)[\w'’-]+")
 _KUSUN_ISI = re.compile(
     rf"(?P<nasil>\b\w+ly\s+)?\b(?P<fiil>{'|'.join(_KUS_ISI)})\s+(?:up\s+|(?<!lays )(?<!laying )(?:at|on)\s+)?(?P<nesne>(?:the|an?|one|two|both|his|her|another|its(?!\s+(?:own\s+)?(?:[\w-]+\s+){{0,2}}{_UZVU}\b))(?!\s+(?:own\s+)?(?:[\w-]+\s+){{0,2}}"
     # "raises one wing", "places a foot on the stone": kuşun kendi uzvu eşya değildir ("treasure chest" ve "silver feather" eşyadır)
     r"(?:wings?|wingtips?|foot|feet|legs?|paws?|forepaws?|claws?|talons?|tail|ears?|head|neck|beak|bill|muzzle|snout)\b)\s+"
-    r"(?:(?!(?:and|on|onto|in|into|to|toward|towards|from|with|at|out|over|across|through|against|up|down|(?<!his )(?<!her )(?<!['’]s )back|open|shut|closed|loose|free|off|away|under|beside|near|before|one|again|until|for)\b)[\w'’-]+\s*)+?"
-    r"(?:\s+of\s+(?:the|an?|its|his|her)\s+(?:[\w-]+\s+){0,2}?[\w-]+)?|it|them)(?=\s*[,.;]|\s*$|\s+(?:and|on|onto|in|into|to|toward|towards|from|with|at|out|over|across|through|against|up|"
+    # Sözler arasındaki boşluk zorunlu: "\s*" iken "carries the extraordinarily beautiful letter!" cümlesinde arama hiç bitmiyordu
+    rf"{_KUS_NESNESI}(?:\s+{_KUS_NESNESI})*?"
+    r"(?:\s+of\s+(?:the|an?|its|his|her)\s+(?:[\w-]+\s+){0,2}?[\w-]+)?|it|them)(?=\s*[,.;:!?]|\s*$|\s+" rf"(?!{_KUS_NESNESI})" r"(?:and|on|onto|in|into|to|toward|towards|from|with|at|out|over|across|through|against|up|"
     r"down|back|open|shut|closed|loose|free|off|away|under|beside|near|before|one|again|until|for)\b)", re.I)
 _TUNEK = re.compile(r"\b(?:branch|bark|trunk|ledge|edge|rock|stone|cliff|rail|railing|fence|beam|girder|roof|perch|wall|post|pole|mast|wire|cable|ground)\s*$", re.I)     # pençeyle tutunulan yer
 _IPLE = re.compile(r"\b(sled|sledge|sleigh|toboggan|cart|wagon|wheelbarrow|boat|rowboat|raft|canoe|crate|trunk|barrel|log|suitcase)\s*$", re.I)     # gagaya sığmaz: kızak hiç çizilmedi
@@ -1741,7 +1744,7 @@ def kusun_isi(bas: str, ozel: str, son: str = "", ikinci: str = "", yanda: bool 
             yeni = ilk.rstrip(".")
         else:
             continue
-        ozel = ozel.replace(cumle, on + yeni + (kalan or "."), 1)
+        ozel = ozel.replace(cumle, on + yeni.rstrip(" .!?") + (kalan or "."), 1)
     return ozel
 
 
@@ -1797,7 +1800,7 @@ def agzinin_isi(bas: str, ozel: str, son: str = "", ikinci: str = "", yanda: boo
         else:
             continue
         yeni += ("," if ilk[uc:uc + 1].isspace() else "") + ilk[uc:].rstrip(".")
-        ozel = ozel.replace(cumle, on + yeni + (sonra or "."), 1)
+        ozel = ozel.replace(cumle, on + yeni.rstrip(" .!?") + (sonra or "."), 1)
     return ozel
 
 

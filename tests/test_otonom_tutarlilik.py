@@ -3067,3 +3067,22 @@ def test_tuylu_hayvana_palto_sorulmaz():
     assert not [s for o in ozel for s in otonom_denetci.sahne_sorulari(bas, o) if s[0] == "gorunum"]
     assert "What it wears" not in k.sahne_promptu(bas, ozel[0], son, k.KIMLIK)
 
+
+def test_uzun_sozde_kalip_arama_kilitlenmez():
+    """"The owl carries the extraordinarily beautiful letter!": sözler arasındaki boşluk zorunlu değildi, arama hiç bitmiyor, hazırlık podda asılı kalıyordu (29 Aralık)."""
+    import signal
+
+    def dur(*_):
+        raise TimeoutError
+    eski = signal.signal(signal.SIGALRM, dur)
+    signal.setitimer(signal.ITIMER_REAL, 5)
+    try:
+        yazilan = k.kusun_isi(_BAYKUS, "The owl carries the extraordinarily beautiful letter!", "Photorealistic film.", _BAYKUSLU)
+        assert yazilan == "The owl stands with both wings folded at its sides, the extraordinarily beautiful letter held in its beak."
+        k.kusun_isi(_BAYKUS, 'The owl holds a watercolour-paintbrush-extraordinarily "gently".', "Photorealistic film.", _BAYKUSLU)
+        k.benzetmesiz("A wolf with a " + "grey white black brown " * 8 + "pelt. A coat hangs.")
+        otonom_hareket._HALI.sub("", "a jar filled with unbelievablycrystallineextraordinarily\twater")
+    finally:
+        signal.setitimer(signal.ITIMER_REAL, 0)
+        signal.signal(signal.SIGALRM, eski)
+
