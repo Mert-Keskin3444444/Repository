@@ -6,7 +6,7 @@ import { otopilotAyari } from "./otopilot.js";
 import { ANA, baglanti, ciz, cubuk, dugme, gecmisOku, hesap } from "./panel.js";
 
 const AZ_BAKIYE = 2;
-const EN_COK_TUS = 5;
+const EN_COK_TUS = 4;
 
 /** [tamamsa yazılan, değilse yazılan, ne işe yaradığı, [düğme, komut ya da adres], tamam mı: null bilinmiyor demektir, adım gösterilmez] */
 const KURULUM = [
@@ -54,7 +54,7 @@ async function rehberEkrani(o) {
     ],
     [
       ...Array.from({ length: Math.ceil(tuslar.length / 2) }, (_, i) => tuslar.slice(i * 2, i * 2 + 2)),
-      [dugme("📘 Tek Başına Kullanma", "/devir")],
+      [dugme("🆕 Yenilikler", "/yenilikler"), dugme("📘 Tek Başına Kullanma", "/devir")],
       [dugme("📖 Bütün Komutlar", "/yardim"), ANA],
     ]
   );

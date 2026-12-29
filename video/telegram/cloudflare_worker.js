@@ -49,6 +49,7 @@ import { acilisKomutu } from "./acilis.js";
 import { baslikKomutu } from "./baslik.js";
 import { cizmedenKomutu, cizmedenYaniti, sakliYaz } from "./cizmeden.js";
 import { rehberKomutu } from "./rehber.js";
+import { yenilikKomutu } from "./yenilik.js";
 import { vitrinKomutu, vitrinYaniti } from "./vitrin.js";
 import { devirKomutu, diskZamanlayici } from "./devir.js";
 import { planHaberi, planKomutu, planYaniti } from "./plan.js";
@@ -3633,6 +3634,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
   if (await baslikKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await acilisKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await rehberKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
+  if (await yenilikKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await devirKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await surumKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await cizmedenKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
@@ -4602,6 +4604,7 @@ const EKRAN_ADLARI = Object.entries({
   "/karne": "karne(?:m)?",
   "/imza": "(?:kanal )?imza(?:si|m)?",
   "/rehber": "rehber",
+  "/yenilikler": "yenilik(?:ler)?|yeni ozellikler(?: ne(?:ler)?)?|(?:ne|neler|yeni ne) (?:eklendi|eklediniz|ekledin|degisti)|ne yenilik(?:ler)? var",
   "/basliklar": "(?:yeni )?basliklar",
 }).map(([komut, ad]) => [komut, new RegExp(`^(?:${ad})(?: ekrani(?:ni)?|yi|n?i)?(?: (?:ac|goster|bak|gor)\\w*)?$`)]);
 // "Para bulan kedi" bakiye, "rapor getiren robot" özet ekranı değildir: tek sözcüğe bakan eşleşme, sözün geri kalanı da soru sözüyse geçerlidir.

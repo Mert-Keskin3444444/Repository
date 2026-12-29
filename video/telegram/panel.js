@@ -55,6 +55,7 @@ const KOMUTLAR = [
   ["key", "🔑 Key aç, kim kullanıyor gör"],
   ["bul", "🔎 Ekran, video ya da fikir ara"],
   ["rehber", "🧭 Ne kurulu, sırada ne var"],
+  ["yenilikler", "🆕 Son eklenen özellikler"],
   ["yardim", "📖 Bütün komutlar"],
 ];
 
@@ -959,7 +960,7 @@ const yardimEkrani = (o) =>
       "🎙 Ses kaydı at: söylediğini yaparım",
       "💬 Komut bilmen gerekmez: \"korku videosu ekle, 20 saniye olsun\", \"ikinci işi başa al\" gibi yaz, yaparım. Para harcatan, silen ve yayınlayan işte önce düğmeyle sorarım.",
     ],
-    [[dugme("🧭 Rehber: Sırada Ne Var", "/rehber", "primary"), dugme("🔎 Bul", "/bul")], [dugme("⚙️ Ayarlar", "/ayarlar"), ANA]]
+    [[dugme("🧭 Rehber: Sırada Ne Var", "/rehber", "primary"), dugme("🔎 Bul", "/bul")], [dugme("🆕 Yenilikler", "/yenilikler")], [dugme("⚙️ Ayarlar", "/ayarlar"), ANA]]
   );
 
 // ───────── Yanıtla düzenleme ─────────

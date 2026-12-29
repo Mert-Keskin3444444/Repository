@@ -2611,7 +2611,8 @@ def test_iki_kisilik_cumle_gereksiz_yerde_yazilmaz(olay, ikinci, bas):
 
 @pytest.mark.parametrize("bas, ikinci, basi", [
     ("A clock restorer in her forties, wearing a mustard yellow wool cardigan. A dark hallway. Cold light.",
-     "the caretaker, a gaunt bald man of seventy, wearing a long black coat and white gloves.", ""),        # kadınla erkeğin giysisi karışmıyor
+     "the caretaker, a gaunt bald man of seventy, wearing a long black coat and white gloves.",
+     "A woman and a man act in this shot, each only in their own clothes: the clock restorer in a mustard yellow wool cardigan, the caretaker with a bald head in a long black coat and white gloves. "),
     ("A young woman with red hair. She wears a green apron. A narrow bakery. Warm light.", "the postwoman, a tall woman with short hair, a navy blue jacket and a leather bag.",
      "Two women act in this shot, each only in her own clothes: the young woman with red hair in a green apron, the postwoman with short hair in a navy blue jacket"),
     ("An old lighthouse keeper in his seventies, wearing a dark navy sweater. A stone tower. Pale light.", "the shepherd boy, a ten-year-old boy with short brown hair, a green wool vest.",
@@ -2619,7 +2620,7 @@ def test_iki_kisilik_cumle_gereksiz_yerde_yazilmaz(olay, ikinci, bas):
 def test_iki_kisilik_cumlenin_kisileri(bas, ikinci, basi):
     ad = re.match(r"the ([\w ]+)", ikinci)[1]
     metin = k.sahne_promptu(bas, f"The {ad} laughs loudly. Wide full-body shot.", "Film look.", k.KIMLIK, ikinci)
-    assert metin.startswith(basi) if basi else "act in this shot" not in metin
+    assert metin.startswith(basi)
 
 
 @pytest.mark.parametrize("tarif, basi", [
@@ -2923,12 +2924,13 @@ def test_ikinci_karakter_hayvansa_insan_diye_anlatilmaz(ikinci, ad, ortu):
 def test_insan_ve_hayvan_sayimi_gereksiz_yerde_yazilmaz():
     olay, son = "The boy runs to it. Full-body shot, 35mm lens.", "Photorealistic film."
     for bas, o, ikinci, stil in [
-        (_OGLAN, olay, "the girl, a girl of nine in a red coat.", son), (_OGLAN, olay, "the robot, a small copper robot.", son), (_OGLAN, olay, _YANDAKI, "Pixar style animation."),
+        (_OGLAN, olay, "the robot, a small copper robot.", son), (_OGLAN, olay, _YANDAKI, "Pixar style animation."),
         (_OGLAN, olay, "Two grey wolves, thin and wet.", son), ("Two brothers of ten in red coats. A narrow old street.", olay, _YANDAKI, son),
         ("A young red fox with thick fur. A snowy forest.", olay, _YANDAKI, son), (_OGLAN, f"A crowd of people claps around the boy. {olay}", _YANDAKI, son), (_OGLAN, olay, "", son),
     ]:
         assert " act in this shot" not in k.sahne_promptu(bas, o, stil, ikinci=ikinci), (bas, ikinci)
-    assert "Same face, hair, age, body and clothes" in k.sahne_promptu(_OGLAN, olay, son, ikinci="the girl, a girl of nine in a red coat.")
+    kiz = k.sahne_promptu(_OGLAN, olay, son, ikinci="the girl, a girl of nine in a red coat.")
+    assert kiz.startswith("A boy and a girl act in this shot, each only in their own clothes: ") and "Same face, hair, age, body and clothes" in kiz      # iki insan: hayvan cümlesi değil
     uzun = k.sahne_promptu(f"{_OGLAN} {'Dark timber houses lean over the wet cobblestones. ' * 24}", olay, son, ikinci=_YANDAKI)
     assert "It is a real living owl exactly as there, covered in feathers" in uzun and len(uzun) <= k.PROMPT_HARF
 
@@ -3394,3 +3396,16 @@ def test_kiyi_hayvani_suyun_ustunde_durmaz():
     for bas, sahne in ((fok + "An aquarium pool with wet grey rocks.", "The seal swims to the glass."), (fok + "The seabed under the ice, dark water.", "The seal turns."), (fok + "A small kitchen with a wooden table.", "The seal barks."),
                        ("A young fisherman in a yellow coat. A river with a muddy bank.", "He walks."), ("A brown dog with floppy ears. A sandy beach by the sea.", "The dog runs."), ("Two grey seals. A sandy beach by the sea.", "The seals bark.")):
         assert k.kiyida(bas, [sahne]) == ""
+
+
+def test_yuze_tutulan_esyayi_bir_el_tutar():
+    """"His mouth opens with the paper tube at his ear": boru kulağının yanında havada durdu (29 Aralık)."""
+    for once, sonra in (("His mouth opens with the paper tube at his ear.", "His mouth opens as he holds the paper tube to his ear with one hand."),
+                        ("She stands by the window with her old red phone pressed to her ear and cries.", "She stands by the window, holding her old red phone to her ear with one hand, and cries."),
+                        ("With a phone at her ear, she runs.", "Holding a phone to her ear with one hand, she runs."), ("The boy leans on the rail with binoculars at his eyes.", "The boy leans on the rail, holding binoculars to his eyes with both hands."),
+                        ("A captain with a brass spyglass at his eye stands on the deck.", "A captain who holds a brass spyglass to his eye with one hand stands on the deck."),
+                        ("He laughs with a cup of tea at his lips.", "He laughs, holding a cup of tea to his lips with one hand.")):
+        assert k.benzetmesiz(once) == sonra and k.elinde_tutar(sonra) == sonra
+    for ayni in ("He waits with a phone held to his ear with one hand.", "She walks with a smile on her lips.", "A referee with a whistle at his lips runs.", "He walks with a cigarette at his lips.",
+                 "A woman with a scar near her eye stands.", "The dog sits with a phone near its ear.", "He rests with a glass of water by his bed.", "He holds the receiver with the radio at his ear."):
+        assert k.elinde_tutar(ayni) == ayni
