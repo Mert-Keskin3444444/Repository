@@ -17,6 +17,8 @@ import threading
 import time
 import urllib.request
 
+import otonom_kalite
+
 SIRA = os.environ.get("MERT_PAYLASIM_SIRASI", "/workspace/queue/paylasim")
 PARCA = 20 * 1024 * 1024
 EN_BUYUK = 180 * 1024 * 1024        # Instagram 300 MB'a kadar alır; botun geçici alanı daha küçük
@@ -62,6 +64,7 @@ def siraya_koy(job: dict, metin: dict, video: str, dikey: bool, youtube_id: str 
         kimlik = f"{asil}-{dil}" if dil else asil
         kayit = {"video": os.path.abspath(video), "deneme": 0, "ts": time.time(), "bilgi": {
             "is": kimlik, "dikey": bool(dikey), "gercekci": bool(metin.get("gercekci", True)), "youtube": youtube_id, **({"dil": dil, "asil": asil} if dil else {}),
+            **({"kapi": True} if otonom_kalite.tutulur(video) else {}),         # kusurlu video öteki hesaplarda da Mert'i bekler
             **{k: metin[k] for k in ("baslik", "aciklama", "etiketler", "ilk_yorum")}}}
         os.makedirs(SIRA, exist_ok=True)
         yol = os.path.join(SIRA, f"{kimlik}.json")

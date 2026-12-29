@@ -687,6 +687,7 @@ test("yeni ayarlar, kendi sesi ve kanal imzası düz yazıyla değişir", async 
   for (const [id, deger, anahtar, kayit] of [
     ["otomatik_ceviri", "kapat", "ceviri_kapali", "1"], ["otomatik_ceviri", "manuel", "ceviri_kapali", "1"], ["oynatma_listesi", "kapat", "liste_kapali", "1"], ["ozel_gun_haberi", "kapat", "gun_kapali", "1"],
     ["defterden_uretim", "kapat", "fikir_kapali", "1"], ["karneye_gore_ayar", "kapat", "karne_ogrenme", "kapali"], ["otomatik_ceviri", "ac", "ceviri_kapali", undefined],
+    ["kalite_kapisi", "ac", "kalite_kapisi", "ac"], ["kalite_kapisi", "kapat", "kalite_kapisi", "kapat"],
   ]) {
     const b = kur({ kv: deger === "ac" ? { [anahtar]: "1" } : {}, yanitlar: [yap({ is: "ayar", id, deger })] });
     await b.yaz("bunu değiştir artık istemiyorum böyle");

@@ -9,6 +9,7 @@ import { ANA, ciz, dugme, e, hesap, ortalama, para } from "./panel.js";
 import { fikirSatiri } from "./fikir.js";
 import { sesimSozu } from "./sesim.js";
 import { takimliAyar, uretimTakimi } from "./takim.js";
+import { kapiAcik, kapiTusu, kapiYaz } from "./kalite_kapisi.js";
 import { bosaltTusu, kalanPlanNotu } from "./takvim.js";
 import { GRUPLAR, ornekResmi } from "./tarz.js";
 
@@ -166,7 +167,10 @@ async function sihirbazEkrani(o, ayar, not = "", sekme = "") {
   );
 }
 
-async function yayinModuEkrani(o, secim) {
+async function yayinModuEkrani(o, secim, kapi) {
+  const kapiSecimi = secim === "kapi" && ["ac", "kapat"].includes(kapi) ? kapi : "";
+  if (kapiSecimi) await kapiYaz(o, kapiSecimi);
+  const kapali = !(kapiSecimi ? kapiSecimi === "ac" : await kapiAcik(o));
   const yeni = /^(auto|otomatik)$/.test(secim) ? "auto" : /^(manuel|manual)$/.test(secim) ? "manuel" : secim === "takvim" ? "takvim" : "";
   if (yeni) await o.env.CHAT_MEMORY.put("yt_upload_mode", yeni);
   const mod = yeni || (await o.a.yayinModu(o.env));
@@ -180,12 +184,15 @@ async function yayinModuEkrani(o, secim) {
       "🟢 Otomatik: üretim bitince video sormadan herkese açılır.",
       "🗓 Takvim: gizli yüklenir, senin seçtiğin günlük saatlerin ilk boşunda kendiliğinden herkese açılır.",
       "⚪ Manuel: YouTube'a gizli yüklenir, sen onaylayınca herkese açılır.",
+      "",
+      `🛡 <b>Kalite Kapısı ${kapali ? "kapalı" : "açık"}.</b> ${kapali ? "Açarsan kusurlu çıkan video kendiliğinden yayınlanmaz, kusuru ve kareleriyle önce sana gelir." : "Kusurlu çıkan video gizli yüklenir, kusuru ve kareleriyle sana gelir. Kusursuz video seçtiğin gibi yayınlanır."}`,
       kalan ? `\n${kalan}` : null,
     ],
     [
       [sec("auto", "🟢 Otomatik"), sec("takvim", "🗓 Takvim"), sec("manuel", "⚪ Manuel")],
       mod === "takvim" ? [dugme("🗓 Takvimi ve Saatleri Aç", "/takvim")] : kalan ? [dugme("🗓 Takvimdekileri Gör", "/takvim"), bosaltTusu()] : null,
-      [dugme("🔔 Onay Bekleyenler", "/onaylar"), dugme("⬅ Ayarlar", "/ayarlar")],
+      [kapiTusu(!kapali)],
+      [kalan ? null : dugme("🔔 Onay Bekleyenler", "/onaylar"), dugme("⬅ Ayarlar", "/ayarlar")].filter(Boolean), // en çok sekiz düğme
       [ANA],
     ]
   );
@@ -248,7 +255,7 @@ const secenekler = (alan) => Object.values(VIDEO_AYAR[alan].degerler).map((d) =>
 /** Ayar komutuysa çalıştırıp true döner. */
 export async function ayarKomutu(cmd, parts, o) {
   const [, p1 = "", p2 = "", p3 = ""] = parts.map((x) => x.toLowerCase());
-  if (cmd === "/yayin_mod") await yayinModuEkrani(o, p1);
+  if (cmd === "/yayin_mod") await yayinModuEkrani(o, p1, p2);
   else if (cmd === "/otofabrika") await fabrikaEkrani(o, p1, p2, p3);
   else if (cmd === "/uret_sihirbaz" || Object.hasOwn(KISAYOL, cmd)) {
     const alan = KISAYOL[cmd];

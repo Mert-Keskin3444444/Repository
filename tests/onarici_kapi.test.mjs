@@ -85,6 +85,7 @@ await o.env.CHAT_MEMORY["put"]("uret_kuyruk", "[]");
 await o.env.CHAT_MEMORY.put.call(o.env.CHAT_MEMORY, "uret_kuyruk", "[]");
 await isDegistir(o, "a1", () => null);
 await gecmiseYaz(o, {}, {});
+await kapiYaz(o, "kapat");
 import { readFileSync } from "node:fs";
 import http from "node:http";
 import * as c from "node:child_process";
