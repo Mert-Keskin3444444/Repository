@@ -374,6 +374,12 @@ _TEZGAH = re.compile(
 _ISSIZ = re.compile(r"\b(?:quiet|empty|closed|shuttered|abandoned|deserted|ruined|silent|lonely|derelict|sleeping)\b[^,.;]*$", re.I)
 
 
+# "Busy harbor", "busy city street": arkada uzak insanlar çizilir, kişi sayısı sorulamaz. Sahnede kimse anılmıyorsa el ve ayak yine sayılır: on bir doğru karenin hepsi
+# 1,00 aldı, üç ayaklı gazeteci çocuk 0,00 (29 Aralık). Alkışlayan kalabalıkta sayım yanılır, orada sorulmaz.
+def _yalniz_yer(bas: str, ozel: str, ikinci: str = "") -> bool:
+    return _baskasi(bas, ozel, ikinci) and not _baskasi(bas, ozel, ikinci, yer=False)
+
+
 def _saticisiz(bas: str, ozel: str, sorular: list[tuple[str, str | int, bool]]) -> list[tuple[str, str | int, bool]]:
     """Satıcısıyla çizilen tezgâhın olduğu yerde kişi sayısı sorulmayan sorular."""
     metin = " ".join([ozel, *k._cumleler(bas)[1:]])
@@ -395,8 +401,8 @@ def _sahnedeki_adi(bas: str, ozel: str, ikinci: str = "") -> str:
     return "" if not ayni_cins and re.search(onun, ozel[:m.start()], re.I) else m[1].lower()
 
 
-def _baskasi(bas: str, ozel: str, ikinci: str = "") -> bool:
-    """Kahraman ve ikinci kişi dışında biri ya da insana benzeyen bir şey (heykel, resim, ayna) görünebilir mi."""
+def _baskasi(bas: str, ozel: str, ikinci: str = "", yer: bool = True) -> bool:
+    """Kahraman ve ikinci kişi dışında biri ya da insana benzeyen bir şey (heykel, resim, ayna) görünebilir mi. yer=False: "busy harbor" sayılmaz."""
     ozel = re.sub(rf"\bsome(?:one|thing) {k.DISARIDA}\b", "it", ozel)        # otonom_kareler.bakilan_ikinci: kadrajda değil
     if ikinci or k.COGUL.match(bas):         # "focus on both men": kahramanla ikinci kişinin kendisidir, kişi ve el soruları bu yüzden düşmesin
         ozel = re.sub(r"\b(?:both|the (?:two|pair))(?: of)?(?: the)? (?:men|women|people|boys|girls|children|kids|friends|brothers|sisters|lovers|figures)\b", "both", ozel, flags=re.I)
@@ -417,7 +423,7 @@ def _baskasi(bas: str, ozel: str, ikinci: str = "") -> bool:
     # "He sees her at the end of the pier": kahramanın olmayan zamir başka birini gösterir
     zamir = not ikinci and ((erkek and not kadin and re.search(r"\b(?:she|her)\b", ozel, re.I)) or
                             (kadin and not erkek and re.search(r"\b(?:he|him|his)\b", ozel, re.I)))
-    return bool(zamir or k.INSANLAR.search(f"{ozel} {dunya}") or _KALABALIK_YER.search(f"{ozel} {dunya}") or _BASKA_KISI.search(dunya)
+    return bool(zamir or k.INSANLAR.search(f"{ozel} {dunya}") or yer and _KALABALIK_YER.search(f"{ozel} {dunya}") or _BASKA_KISI.search(dunya)
                 or any(m[0].lower() not in adlar or re.search(r"\b(?:an|a|another)\s+(?:[\w-]+\s+){0,2}$", ozel[:m.start()], re.I)
                        for m in _BASKA_KISI.finditer(ozel)))        # "carries an old man" kahraman olan "man" değildir
 
@@ -789,8 +795,10 @@ def ana_sorulari(bas: str) -> list[tuple[str, str | int, bool]]:
     """Ana görselin soruları, (tür, soru, doğru cevap evet mi): kusuru bütün sahnelere kopyalanır. "el" ve "ayak" türünde
     soru, en çok kaç el ya da ayak görünebileceğidir."""
     kahraman = (k._cumleler(bas) or [""])[0]
-    s = _saticisiz(bas, "", _kisi_sorulari(n, ayak=_ayak_sayilir(bas, ""), pati=_pati_var(bas, ""))) if (n := _insan(bas)) and not _baskasi(bas, "") else []
-    s += _cins_sorusu(kahraman) if s else []            # kalabalığın içinde "this person" kahraman olmayabilir
+    yerde = _yalniz_yer(bas, "")
+    s = _saticisiz(bas, "", _kisi_sorulari(n, ayak=_ayak_sayilir(bas, ""), pati=_pati_var(bas, ""))) if (n := _insan(bas)) and (yerde or not _baskasi(bas, "")) else []
+    s = [x for x in s if x[0] != "kisi"] if yerde else s
+    s += _cins_sorusu(kahraman) if s and not yerde else []            # kalabalığın içinde "this person" kahraman olmayabilir
     s += _cocuk_sorusu(kahraman)
     if _tek_gozlu(bas):
         s.append(("goz", TEK_GOZ.format(k._ad(bas)), True))
@@ -943,6 +951,8 @@ def sahne_sorulari(bas: str, ozel: str, ikinci: str = "", nesne: str = "", son: 
     if belli and sayi + ek in KAC_KISI and not _baskasi(bas, ozel, ikinci):
         s += _saticisiz(bas, ozel, _kisi_sorulari(sayi + ek, bool(ikinci and not ek), not yakin and _ayak_sayilir(bas, ozel), _pati_var(bas, ozel)))
         s += [] if ikinci else _cins_sorusu((k._cumleler(bas) or [""])[0]) + _cocuk_sorusu((k._cumleler(bas) or [""])[0])
+    elif belli and sayi + ek in KAC_KISI and _yalniz_yer(bas, ozel, ikinci):
+        s += [x for x in _kisi_sorulari(sayi + ek, bool(ikinci and not ek), not yakin and _ayak_sayilir(bas, ozel), _pati_var(bas, ozel)) if x[0] != "kisi"]
     if _tek_gozlu(bas) and not uzakta and k._kadraj_no(ozel, bas) not in (0, len(k.KADRAJLAR) - 1):       # arkadan ve çok uzaktan göz görünmez
         s.append(("goz", IKI_GOZ.format(k._ad(bas)), False))
     if ikinci and (adi := k.kucaktaki(bas, ozel, ikinci)):

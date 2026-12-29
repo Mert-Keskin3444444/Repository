@@ -1525,6 +1525,17 @@ def test_kalabalik_yerde_tek_kisi_sorulmaz(yer, sorulur):
     assert [any(q[0] == "kisi" for q in s) for s in (d.ana_sorulari(bas), d.sahne_sorulari(bas, "He laughs. Medium shot."))] == [sorulur] * 2
 
 
+def test_kalabalik_yerde_el_ve_ayak_yine_sayilir():
+    """"Busy city street" filminde gazeteci çocuk üç ayaklı çizildi, hiçbir soru sormadığı için geçiyordu."""
+    bas = "A newspaper boy of twelve with red hair, wearing a brown vest. A busy city street in the morning."
+    turler = lambda ozel, ikinci="": [t for t, *_ in d.sahne_sorulari(bas, f"{ozel} Full-body shot.", ikinci)]
+    assert {"el", "ayak"} <= set(turler("He runs beside the tram.")) and "kisi" not in turler("He runs beside the tram.")
+    assert ("el", 4, True) in d.sahne_sorulari(bas, "He laughs. Full-body shot.", "The baker, a stout man in a white apron.")
+    assert {"el", "ayak"} <= {t for t, *_ in d.ana_sorulari(bas)} and not {"kisi", "cins"} & {t for t, *_ in d.ana_sorulari(bas)}
+    for ozel in ("The crowd around him claps.", "He bows to the audience.", "A stranger grabs his arm."):          # onların elleri de sayılırdı
+        assert not {"el", "ayak"} & set(turler(ozel))
+
+
 def test_onluk_gomlegin_ustunde_sorulur():
     assert ("gorunum", "Is the man wearing a blue apron?", True) in d.ana_sorulari(BALIKCI)
 
