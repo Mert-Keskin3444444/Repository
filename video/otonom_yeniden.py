@@ -199,7 +199,7 @@ def _sahneyi_degistir(k, depo: str, no: int, metin: dict, is_id: str, calistir, 
         raise RuntimeError("videonun kareleri ve yüz portreleri saklı değil, sahnesi tek başına değişemiyor")
     if not (kandinsky.acik() and kandinsky.hazir()):
         raise RuntimeError("görüntü modeli kurulu değil, sahne çizilemedi")
-    sahneler[no] = u.netlestir(yeni[no])
+    sahneler[no] = u.netlestir(u.su_halkasi(yeni[no]))
     prompt, klasor, tohum = " ||| ".join(sahneler), k.klasor, zlib.crc32(is_id.encode()) % 100000
     dikey, kareler, resimler = k.boyut[1] > k.boyut[0], os.path.join(klasor, KARELER), os.path.join(klasor, "kareler")
     with open(os.path.join(klasor, "parcalar.json"), "w", encoding="utf-8") as f:       # pod kapanır da iş yarım kalırsa klasörü daemon'un temizliği siler
