@@ -11,7 +11,7 @@ sys.path[:0] = [str(KOK / "video"), str(KOK / "video/runpod")]
 
 import otonom_kareler as k  # noqa: E402
 import otonom_uretim as u  # noqa: E402
-from otonom_netlik import DERIN, cizilir, genc_yuz, netlestir, su_halkasi  # noqa: E402
+from otonom_netlik import DERIN, cizilir, genc_yuz, hayvan_izi, netlestir, su_halkasi  # noqa: E402
 
 BULANIK = re.compile(r"shallow|blur|bokeh|out[- ]of[- ]focus|soft[- ]focus|tilt[- ]shift|rack focus", re.I)
 
@@ -117,6 +117,20 @@ def test_elliden_genc_kisi_yasli_cizdiren_sozlerle_anlatilmaz():
     for ayni in ("A weathered nomad in his late sixties, sun-scorched, sun-bleached hair.", "A wooden boat of twenty feet, weathered and grey.", "A weathered statue of thirty soldiers.",
                  "A weathered boat carries a boy of fourteen.", "A man in his thirties wearing a weathered leather jacket.", "A weathered old sailor with white hair."):
         assert genc_yuz(ayni) == ayni
+
+
+def test_hayvanin_izi_insan_ayagi_cizdirmez():
+    """"The camel tracks, a faint line of moist footprints" beş parmaklı insan ayağı çizdirdi (29 Aralık)."""
+    for once, sonra in (
+            ("Key object: the camel tracks, a faint line of moist footprints, the sand within the tracks dark. The tracks end at the water.",
+             "Key object: the camel hoofprints, a faint line of moist hoofprints, the sand within the hoofprints dark. The hoofprints end at the water."),
+            ("The wolf's fresh tracks cross the snow. He follows the tracks.", "The wolf's fresh paw prints cross the snow. He follows the paw prints."),
+            ("The bear leaves deep footprints.", "The bear leaves deep paw prints."),
+            ("She finds the footprints of a small fox.", "She finds the paw prints of a small fox."), ("Bear tracks in the mud, his own footprints beside them.", "Bear paw prints in the mud, his own footprints beside them.")):
+        assert hayvan_izi(once) == sonra and hayvan_izi(sonra) == sonra and cizilir(once) == sonra
+    for ayni in ("The wolf tracks the scent.", "The dog tracks it down.", "Train tracks cross the snow.", "His footprints cross the sand.", "The camera tracks the horse.", "A horse stands by the railway tracks.",
+                 "The dog runs along the train tracks.", "Bird tracks in the snow.", "The dog finds boot prints in the mud.", "The cow stands on the tracks."):
+        assert hayvan_izi(ayni) == ayni, hayvan_izi(ayni)
 
 
 def test_uretim_su_halkasini_dalgacik_diye_cizdirir(monkeypatch, tmp_path):

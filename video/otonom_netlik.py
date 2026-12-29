@@ -69,6 +69,28 @@ def su_halkasi(metin: str) -> str:
     return re.sub(r"[^.!?|]+", yaz, metin)
 
 
+# "The camel tracks, a faint line of moist footprints" beş parmaklı insan ayağı, "wolf tracks, a line of footprints" ayakkabı izi çizdirdi (29 Aralık, aynı tohum).
+# "Wolf paw prints" gerçek pati izi, "camel hoofprints" hiç değilse hayvan izi verdi. "The wolf tracks the scent" izlemektir; kişinin kendi izi kalır.
+_IZLI = {"paw prints": "wolf|fox|dog|puppy|cat|kitten|lion|lioness|tiger|leopard|cheetah|jaguar|panther|lynx|bear|cub|coyote|jackal|hyena|badger|otter|raccoon|husky",
+         "hoofprints": "camel|dromedary|horse|pony|mare|stallion|foal|donkey|mule|deer|stag|doe|fawn|elk|moose|reindeer|goat|sheep|ram|lamb|cow|bull|ox|buffalo|bison|boar|pig|zebra|antelope|gazelle|giraffe"}
+_IZ_ADI = r"(?:(?:foot|paw|hoof)[- ]?prints?|tracks|prints)\b(?!\s+(?:the|an?|it|him|her|them|its|his|their|down)\b)"
+_IZ_SIFATI = r"(?:leaves|leaving|left|fresh|deep|faint|moist|wet|damp|dark|small|large|big|tiny|muddy|old|clear|single|round|half-buried)"
+_HAYVAN_IZI = tuple((ad, re.compile(rf"\b((?:{tur})(?:s|e?s?['’]s?|s['’])?\s+(?:{_IZ_SIFATI}\s+){{0,3}}){_IZ_ADI}|\b{_IZ_ADI}(\s+(?:of|left by|made by)\s+(?:the|an?|two|three|several)?\s*(?:[\w-]+\s+){{0,2}}?(?:{tur})s?\b)", re.I))
+                    for ad, tur in _IZLI.items())
+_KISININ_IZI = re.compile(r"\b(?:his|her|their|my|human|boot|shoe|bare|child['’]s|man['’]s|woman['’]s|train|railway|tram|tire|tyre|wheel|sled|car)\s+(?:own\s+)?(?:foot[- ]?prints?|tracks|prints)\b", re.I)
+
+
+def hayvan_izi(metin: str) -> str:
+    """"The wolf tracks, a line of footprints" -> "The wolf paw prints, a line of paw prints"; metinde başka birinin izi de varsa yalnız adı yazan iz değişir."""
+    for ad, kalip in _HAYVAN_IZI:
+        if kalip.search(metin):
+            metin = kalip.sub(lambda m, a=ad: f"{m[1]}{a}" if m[1] else f"{a}{m[2]}", metin)
+            if not _KISININ_IZI.search(metin):
+                metin = re.sub(r"\bfoot[- ]?prints?\b|(?<=\bthe )tracks\b(?!\s+(?:the|an?|it|him|her|them|its|his|their|down)\b)", ad, metin, flags=re.I)
+            return metin
+    return metin
+
+
 # Susuz Göçebe (29 Aralık, 8j963kz3): "a weathered nomad in his late thirties, lean and sun-scorched, sun-bleached hair" ak saçlı ve altmışını geçkin çizildi, bütün film
 # öyle çıktı. Aynı tohumda yalnız saç değişince elli sekiz, yalnız yüz değişince kır saçlı kaldı; ikisi birden değişince yaşında çizildi. Elliye varmamış kişide yıpranmış
 # yüz "suntanned", rengi yazmayan güneşten ağarmış saç "light brown" olur. Giysinin ve eşyanın yıpranması ("weathered boots") kalır.
@@ -105,5 +127,5 @@ def genc_yuz(metin: str) -> str:
 
 
 def cizilir(metin: str) -> str:
-    """Sahne metni, modelin yanlış çizdiği sözler düzeltilmiş: su halkası ve genç kişiyi yaşlandıran sözler."""
-    return genc_yuz(su_halkasi(metin))
+    """Sahne metni, modelin yanlış çizdiği sözler düzeltilmiş: su halkası, hayvanın izi ve genç kişiyi yaşlandıran sözler."""
+    return genc_yuz(hayvan_izi(su_halkasi(metin)))
