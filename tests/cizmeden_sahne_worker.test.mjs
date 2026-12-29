@@ -202,3 +202,13 @@ test("sahnesi değişen videoda Mert'in yüklediği müzik kalır; ilk kez yayı
   // Yayınlanan videonun öteki dilleri çoktan çıktı: ikincisi yapılmaz, bedeli de yazılmaz
   assert.doesNotMatch((await kur({ kv }).dokun(`${KOMUT} sahne 2 ayni`)).text, /hâli de/);
 });
+
+test("sahnesi değişen videonun öteki dildeki sürümü asıldan değil onun kendi görüntüsünden yapılır, sahne yeniden çizilmez", async () => {
+  const kayit = { id: "b2", videoId: VID2, durum: "yayinda", yeniden: { asil: "a1", eski: VID, ses: false, ton: false, sahne: 2, paylas: false } };
+  const hesap = { id: "1", b: "1", org: "o", kanal: "k1", platform: "tiktok", ad: "h1", acik: true, dil: "es" };
+  const b = kur({ kayit, kv: { "is_yedek:b2": { ...IS, id: "b2", yeniden: kayit.yeniden }, kurgu_sakli: [{ id: "b2", ts: Date.now(), cins: "erkek", ruh: "huzun", sahne: true }], sosyal_hesap: { hesaplar: [hesap] } } });
+  assert.ok(veri(await b.dokun("/cizmeden b2")).includes("/cizmeden b2 dil"));
+  await b.dokun("/cizmeden b2 dil es");
+  const [yeni] = b.json("uret_kuyruk");
+  assert.deepEqual([yeni.hazir_video, yeni.yeniden], ["kurgu:b2", { asil: "b2", eski: VID2, diller: ["es"], ses: false, ton: false }]);
+});
