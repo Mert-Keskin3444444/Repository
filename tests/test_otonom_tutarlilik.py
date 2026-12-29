@@ -1372,7 +1372,7 @@ def test_ayazda_kizaran_yuz_kiragi_tutmaz(metin, beklenen):
     ("A man with pink cheeks opens a painted door.", "A man with a healthy complexion opens a painted door."),
     ("A clown with red cheeks. A quiet street.", "A clown with red cheeks. A quiet street."), ("A geisha with a painted face and red cheeks.", "A geisha with a painted face and red cheeks."),
     ("Tiny red veins show on his cheeks.", "His cheeks are flushed."), ("red veins show on his cheeks", "his cheeks are flushed"), ("Fine broken veins spread across her round cheeks and nose.", "Her round cheeks and nose are flushed."),
-    ("An old sailor, cheeks webbed with tiny red veins, a grey beard.", "An old sailor, flushed cheeks, a grey beard."), ("Blue veins stand out on his hands, his cheeks puff.", "Blue veins stand out on his hands, his cheeks puff."),
+    ("An old sailor, cheeks webbed with tiny red veins, a grey beard.", "An old sailor, flushed cheeks, a grey beard."), ("Veins stand out on his hands, his cheeks puff.", "Blue veins stand out on his hands, his cheeks puff."),
     ("a red scarf across her cheeks", "a red scarf across her cheeks")])
 def test_yanaga_kirmizi_daire_boyanmaz(metin, beklenen):
     assert k.benzetmesiz(metin) == beklenen
@@ -2986,6 +2986,28 @@ def test_cocuklu_sahnede_opmek_kucaklamaya_doner():
         assert sahne(kalan) == kalan
     yetiskin = "He kisses her on the cheek."
     assert sahne(yetiskin, "A soldier in his thirties with brown hair.", "the nurse, a woman in her twenties with red hair.") == yetiskin
+
+
+def test_koruyan_kopegin_cevresine_nobetci_eklenmez():
+    """"The dog sits on the mail bags and guards them": "guards" nöbetçi sanılıp sahneye "other people" isteniyordu (29 Aralık)."""
+    kopek = "A scruffy brown terrier mix dog with wiry fur, wearing a leather collar."
+    for fiil in ("The dog sits on the mail bags and guards them.", "He guards the gate all night.", "He fans the flames with his hat.", "The peacock fans out its tail.",
+                 "He soldiers on through the snow."):
+        assert k._kalabalik(fiil, kopek) == ("", "")
+    for kisiler in ("The guards run after him.", "Two guards block the gate.", "The guards, his old friends, wave.", "The fans cheer in the stands.", "Soldiers on horseback cross the bridge."):
+        assert k._kalabalik(kisiler, kopek)[1] == "other people"
+
+
+def test_eldeki_mavi_damar_dovme_gibi_cizilmez():
+    """"Thick blue veins stand out on the backs of his hands" çiftçinin eline mavi çatlaklar çizdi, rengi yazılmayan damar doğal kabardı (29 Aralık)."""
+    for eski, yazilan in {
+        "Thick blue veins stand out on the backs of his hands.": "Veins stand out on the backs of his hands.",
+        "An old farmer with thick blue veins on his hands, wearing a hat.": "An old farmer with veins on his hands, wearing a hat.",
+        "His blue-veined hands shake.": "His veined hands shake.",
+    }.items():
+        assert k.benzetmesiz(eski) == yazilan
+    for kalan in ("Glowing blue veins run down his arms.", "The blue-veined cheese lies on the table.", "Veins stand out on her arms as she grips the ropes."):
+        assert k.benzetmesiz(kalan) == kalan
 
 
 def test_sac_oren_iki_eliyle_orer():

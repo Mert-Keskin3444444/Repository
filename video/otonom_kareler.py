@@ -381,11 +381,15 @@ DAMAR_YUZDE = (
     re.compile(rf"\b(?P<ile>with\s+)?{_DAMARLAR}\s+(?:(?:are\s+|is\s+)?(?P<fiil>{_DAMAR_EKI})\s+)?(?:in|on|at|along|across|of|over|down)\s+(?P<iye>his|her)\s+{_DAMAR_YERI}\b(?:\s+(?:are\s+|is\s+)?(?P<fiil2>{_DAMAR_EKI}|swollen|visible)\b)?", re.I),
     re.compile(rf"\b(?P<ile>with\s+)?(?P<iye>his|her)\s+{_DAMAR_YERI}\s+veins?\s+(?P<fiil>{_DAMAR_EKI})\b(?P<fiil2>)", re.I),
 )
+# "Thick blue veins stand out on the backs of his hands" çiftçinin eline dövme gibi mavi çatlaklar çizdi, rengi yazılmayan damar doğal kabardı (29 Aralık)
+EL_DAMARI = re.compile(r"\b(?:(?:thick|thin|swollen|bulging|prominent|fine|delicate|pale|dark|knotted|ropy|raised),?\s+(?:and\s+)?)*(?:blue|bluish|purple|violet|green|greenish)(?:[- ]?(?:blue|green|purple|gr[ae]y))?(?:,?\s+|-(?=veined))"
+                       r"(?:(?:and\s+)?(?:thick|thin|swollen|bulging|prominent|raised)\s+)?(?=vein(?:s|ed)?\b)", re.I)
+_EL_KOL = re.compile(r"\b(?:hands?|arms?|forearms?|wrists?|fingers?|knuckles|fists?|biceps)\b", re.I)
 DAMARI_BASKA = re.compile(r"\b(?:glow\w*|light|luminous|shin(?:es?|ing)|gold\w*|silver|black|crystal\w*|lava|molten|ink|magic\w*|poison\w*|venom\w*|infect\w*|curse\w*|marble|statues?|golems?|gargoyles?|of\s+stone|stone\s+(?:face|skin|giant|man|woman|lion|figure)|leaf|leaves)\b", re.I)
 
 
 def damari_dogal(metin: str) -> str:
-    """"Veins bulge on his neck" -> "His neck and jaw are tense", "with a vein throbbing at her temple" -> "with her neck and jaw tense"."""
+    """"Veins bulge on his neck" -> "His neck and jaw are tense", "thick blue veins on his hands" -> "veins on his hands"."""
     from otonom_denetci import _PATILI
 
     def yaz(m: re.Match) -> str:
@@ -402,8 +406,11 @@ def damari_dogal(metin: str) -> str:
             return c
         for kalip in DAMAR_YUZDE:
             c = kalip.sub(yaz, c)
+        if _EL_KOL.search(c):
+            c = EL_DAMARI.sub(lambda x: "\0" if x[0][0].isupper() else "", c)
+            c = re.sub(r"\0(\w)", lambda x: x[1].upper(), c)
         return c
-    return re.sub(r"[^.!?]*\bveins?\b[^.!?]*", cumle, metin, flags=re.I) if "vein" in metin.lower() else metin
+    return re.sub(r"[^.!?]*\bvein(?:s|ed)?\b[^.!?]*", cumle, metin, flags=re.I) if "vein" in metin.lower() else metin
 
 
 # "The blood drains from his face": taksicinin gözünden çenesine kan aktı (29 Aralık). Kan sözü geçen deyimler görünen hâliyle yazılır: solan yüz, kızaran
@@ -736,6 +743,10 @@ _KALABALIK_ARDI = re.compile(
     r"\s+(?:(?:are\s+|have\s+|had\s+)?(?:all\s+)?(?:long\s+)?(?:gone|left|vanished)\b|(?:green|noise|sounds?|roar|surplus|\w*coats?|"
     r"jackets?|boots?|trousers|pants|uniforms?|helmets?|caps?|blankets?|bags?|kni(?:fe|ves)|trucks?|jeeps?|vehicles?|tents?|camps?|bases?|"
     r"barracks)\b)", re.I)
+# "The dog sits on the mail bags and guards them", "fans the flames", "soldiers on through the snow": fiildir; köpeğin çevresine "other people" isteniyordu (29 Aralık)
+_KISI_FIILI = re.compile(
+    r"(?:guards\s+(?:them|it|him|her|his|its|their|the|an?|this|that|every|each|over|against)(?!\s+size\b)|fans\s+(?:them|it|him|her|his|its|their|the|an?|out|open|away|smoke|flames|air|dust)|"
+    r"soldiers\s+on(?=\s*(?:[,.;]|$)|\s+(?:through|despite|alone|anyway|until|against|into|toward)\b))\b", re.I)
 BULANIK = re.compile(r"\b(?:blur\w*|out[- ]of[- ]focus|unfocused)\b", re.I)
 KALABALIK_BASI = "This frame also shows {} besides the main character, all of them clearly visible: "
 # "Hundreds of soldiers" öteki girişle on beş asker ve gemisiz, bununla bütün ordu ve gemi çizildi
@@ -2036,6 +2047,8 @@ def _kalabalik(ozel: str, bas: str, ikinci: str = "") -> tuple[str, str]:
 
     def baskasi(m: re.Match, x: str) -> bool:
         ad, once = m[0].lower(), x[:m.start()]
+        if _KISI_FIILI.match(x, m.start()):
+            return False
         if ikinci and ad in ("men", "women", "children", "people") and re.search(r"\bthe\s+$", once, re.I):
             return False                # "the men shake hands": kahraman ve ikinci kişi
         if ad == "crowd" and re.search(r"(?:\w[^\Ws]s|people|men|women|children)\s+$", once, re.I):
