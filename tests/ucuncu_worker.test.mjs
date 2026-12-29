@@ -74,6 +74,20 @@ test("iki yan kişi aynı sahnedeyse kusurdur, önce anılanın tarifi girer; ka
   }
 });
 
+test("öteki kişi yalnız kendi cümlesinde geçiyorsa kod çıkarır; çıkaramadığı sahnede editöre kimin kalacağı söylenir", () => {
+  const yanyana = "He lifts the granddaughter onto the wet slipway with both arms, back bending. The dog crouches beside her with matted fur";
+  const p = olc(paket([ILK[0], yanyana, ILK[2], ILK[3]]));
+  assert.ok(!p.kusurlar.includes(IKI_YAN), p.kusurlar.join());
+  assert.deepEqual(yanlari(p), ["", "granddaughter", "dog", "granddaughter"]);
+  assert.doesNotMatch(p.sahneler[1].prompt, /crouches/);
+  // Köpeğin başka sahnesi yoksa silinmez; ardından "Its ..." geliyorsa da metne dokunulmaz.
+  assert.ok(olc(paket([ILK[0], yanyana, ILK[3], ILK[0]])).kusurlar.includes(IKI_YAN));
+  assert.ok(olc(paket([ILK[0], `${yanyana}. Its ears lie flat against its head`, ILK[2], ILK[3]])).kusurlar.includes(IKI_YAN));
+  // Gerçek modelin hikâyesi: ikisi 2. ve son sahnede birlikteydi, "yalnız biri kalsın" denince köpek filmden siliniyordu.
+  const q = olc(paket([ILK[0], "He rows hard toward the granddaughter and the dog on the black rock, arms pulling the oars", ILK[0], "He pulls the granddaughter and the dog into the boat with both arms, back bending"]));
+  assert.deepEqual(q.nerede[IKI_YAN], [{ no: 2, soz: "yalnız the dog kalsın" }, { no: 4, soz: "yalnız the granddaughter kalsın" }]);
+});
+
 test("tarifi yazılmamış başka bir kişi kusurdur; cinsi yazmayan kahraman, kalabalık ve resimdeki kişi değildir", () => {
   const sahnede = (cumle, ek) => olc(paket([ILK[0], ILK[1], cumle, ILK[3]], { ucuncu: null, ...ek }));
   for (const [cumle, soz] of [["He lifts the old woman onto the slipway, arms locked under hers", "woman"], ["He hands the oar to a young boy on the quay, arms stretched out", "boy"]]) {
@@ -147,7 +161,7 @@ test("ucuncu alanı yalnız konu ya da hikâye üç canlı sayıyorsa istenir; k
   const TEK = "Bir postacı karda son mektubu yetiştirmek için buz tutmuş köprüden geçer";
   for (const konu of [KONU, "Üç kardeş ormanda kaybolan köpeklerini arar", "Anne kedi ile iki yavrusu selden kaçar", "Dede, torunu ve komşusu köyün kuyusunu kazar"]) {
     assert.match(istek(konu), /"ucuncu": hikâyedeki üçüncü kişi/, konu);
-    assert.match(hikayeIstegi(konu, TARZLAR.sinematik, ayar), /konudaki öteki kişi ya da hayvanlar \(en çok iki\), başkası yok/, konu);
+    assert.match(hikayeIstegi(konu, TARZLAR.sinematik, ayar), /konudaki öteki iki kişi ya da hayvan, başkası yok/, konu);
   }
   for (const konu of [TEK, "Fenerci kız sönen feneri dedesi için yeniden yakar", "Küçük tilki annesine su taşımak için yarışır", "Göçebe, develeri serbest bırakıp su kokusunu takip eder", "Kızıl saçlı kız kızağıyla kuşatılan köye annesinin ilacını götürür"]) {
     assert.doesNotMatch(istek(konu), /ucuncu/, konu);
