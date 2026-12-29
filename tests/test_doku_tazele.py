@@ -318,6 +318,21 @@ def test_yuzun_gorundugu_an_cizilir():
     assert d.sahne_plani(*duran, baslar=baslar) == [0, 24, 48]
 
 
+def test_yuzde_delik_kalacaksa_araya_cizim_girer(monkeypatch):
+    """29 Aralık'ın gerçek videosu: eğilen başın %94'ü taşınıyordu ama şakağı taşınmıyordu; orada yarım saniye videonun kendi başı göründü."""
+    def zincir(gri, akis, a, b, duzelt=True):
+        for i in range(a + (1 if b > a else -1), b + (1 if b > a else -1), 1 if b > a else -1):
+            guven = np.ones(gri[0].shape, np.float32)
+            if abs(i - a) > 6:
+                guven[25:30, 20:25] = 0         # yarım boyda, kutunun sekizde biri
+            yield i, None, guven
+    monkeypatch.setattr(d, "_zincir", zincir)
+    kare = _gri(_sahne(49, 0))
+    assert d.sahne_plani(*kare) == [0, 24, 48]
+    assert max(np.diff(d.sahne_plani(*kare, baslar=[[(20, 20, 80)]] * 49))) <= 13
+    assert d.sahne_plani(*kare, baslar=[[(100, 200, 80)]] * 49) == [0, 24, 48]          # delik başta değil
+
+
 def test_bas_kutusu_goruntunun_disina_tasmaz():
     for b in (_yuz(-5, -8), _yuz(210, 390), _yuz(60, 100, en=200)):
         x, y, k = d._bas_kutusu(b, W, H)
