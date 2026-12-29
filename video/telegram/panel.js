@@ -413,6 +413,7 @@ async function isKarti(o, id, not = "") {
     [is.tarz && `🎨 ${e(is.foto?.tanitim ? "Ürün tanıtımı" : o.a.TARZLAR[is.tarz]?.ad || is.tarz)}`, is.anlatici && `🎙 ${anlaticiAdi(is.anlatici)}`, is.anlatici_kayit && "🎤 Klon ses", (is.muzik_kayit || is.muzik) && `🎵 ${e(muzikAdi(is))}`].filter(Boolean).join(" • ") || null,
     is.dizi ? `📺 ${e(is.dizi.ad)} • ${is.dizi.bolum}. bölüm` : null,
     is.yorum ? `💬 Başta görünen yorum: “${e(is.yorum)}”` : null,
+    is.sonu_basta ? `⏪ Sonu başta görünür${typeof is.sonu_basta === "string" ? `: “${e(is.sonu_basta)}”` : ""}` : null,
     is.yeniden ? "🎛 Çizmeden düzeltilecek, görüntüsü değişmez" : null,
     is.foto ? `${is.foto.tanitim ? "🛍 Ürün" : "📸 Kahraman"}: ${e(is.foto.ad)}, ${e(is.foto.tanim)}` : null,
     [is.ara_cekimler?.length && (yakinPlanli(is) ? "🎬 Sinema kurgusu" : "⚡ Sade kurgu"), is.bolumler ? "" : `🔤 Altyazı: ${altyaziAdi(is.altyazi)}`, is.kapak && `🖼 ${e(is.kapak)}`].filter(Boolean).join(" • ") || null,
@@ -472,7 +473,7 @@ export const nedeni = (metin) => String(metin).split("\n\n🎬")[0];
 
 /** İşin senaryosunu kendi ayarları ve isteğiyle baştan yazar; kuyruğa dokunmaz. Yapay zekâ yanıt vermezse null döner. yerine: eskisine benzemesi kusur olmasın. */
 async function yeniSenaryo(o, is, istek = "", { butce, yerine } = {}) {
-  const ayar = { sure: Number(is.sure) || 15, res: is.cozunurluk, tts: is.tts, yayin: is.yayin_turu, sahne: is.sahneler || Math.ceil((Number(is.sure) || 15) / 5), altyazi: is.altyazi, kurgu: is.kurgu, konusma: is.konusanlar ? "acik" : "kapali", anlatici: is.anlatici_elle ? is.anlatici : "oto", cins: is.anlatici_cins, sesim: is.anlatici_kayit, imza: is.imza, abone: is.abone, muzik: is.muzik, muzigim: is.muzik_kayit, ...(is.secim?.bolum > 1 ? { karakter: is.secim.karakter } : {}) };
+  const ayar = { sure: Number(is.sure) || 15, res: is.cozunurluk, tts: is.tts, yayin: is.yayin_turu, sahne: is.sahneler || Math.ceil((Number(is.sure) || 15) / 5), altyazi: is.altyazi, kurgu: is.kurgu, acilis: is.sonu_basta ? "ac" : "kapat", konusma: is.konusanlar ? "acik" : "kapali", anlatici: is.anlatici_elle ? is.anlatici : "oto", cins: is.anlatici_cins, sesim: is.anlatici_kayit, imza: is.imza, abone: is.abone, muzik: is.muzik, muzigim: is.muzik_kayit, ...(is.secim?.bolum > 1 ? { karakter: is.secim.karakter } : {}) };
   const { dizi, karakter } = await diziAyari(o, is);
   if (karakter) ayar.karakter = karakter;
   if (is.foto) Object.assign(ayar, { karakter: is.karakter, foto: is.foto }); // kahraman Mert'in fotoğrafındaki, yeniden yazınca değişmez
@@ -496,7 +497,7 @@ async function yeniSenaryo(o, is, istek = "", { butce, yerine } = {}) {
  * yenilendiyse sesi ve metinleri o senaryonundur, yalnız üretim ayarları alınır.
  */
 export function aradaDegisen(once, simdi) {
-  const alanlar = ["cozunurluk", "altyazi", "kurgu", "yayin_ani", "anlatici_kayit", "muzik", "muzik_kayit"];
+  const alanlar = ["cozunurluk", "altyazi", "kurgu", "yayin_ani", "anlatici_kayit", "muzik", "muzik_kayit", "sonu_basta"];
   if (String(once.seslendirmeler) === String(simdi.seslendirmeler)) alanlar.push("anlatici", "anlatici_elle", "baslik", "aciklama", "ilk_yorum", "kapak", "elle");
   return Object.fromEntries(alanlar.filter((k) => once[k] !== simdi[k]).map((k) => [k, simdi[k]]));
 }

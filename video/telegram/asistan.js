@@ -420,7 +420,8 @@ const AYARLAR = {
   sessiz_saatler: { ad: "Telefonun ötmediği saatler", komut: "/sessiz", degerler: ["23:00-08:00", "kapat"], coz: (x) => { const ara = araOku(x); return ara && sessizAdi(ara); } },
   bakiye_uyarisi: { ad: "Bakiye uyarısı ($)", komut: "/uyari", degerler: ["1", "2", "5", "10", "kapat"] },
   // Yeni videoların ayarları panelle aynı tablodan gelir; panelde gizli olan burada da görünmez.
-  ...Object.fromEntries(acikAyarlar().map(([k, t]) => [{ res: "kalite", yayin: "bicim", anlatici: "ses", tts: "ses_motoru" }[k] || k, { ad: `Yeni videolar • ${t.ad}`, komut: t.ekran || `/video_ayar ${k}`, degerler: Object.keys(t.degerler) }])),
+  sonu_basta: { ad: "Yeni videolarda sonu başta gösteren açılış", komut: "/video_ayar acilis", degerler: ["ac", "kapat"] },
+  ...Object.fromEntries(acikAyarlar().filter(([k]) => k !== "acilis").map(([k, t]) => [{ res: "kalite", yayin: "bicim", anlatici: "ses", tts: "ses_motoru" }[k] || k, { ad: `Yeni videolar • ${t.ad}`, komut: t.ekran || `/video_ayar ${k}`, degerler: Object.keys(t.degerler) }])),
 };
 const AC_KAPAT = Object.keys(AYARLAR).filter((k) => AYARLAR[k].degerler.join() === "ac,kapat");
 // Küçük model kapatılacak ayara "manuel", açılacağa "otomatik" yazabiliyor.
@@ -1019,12 +1020,15 @@ const EMIR_YANI = /(?<!\p{L})(?:art[ıi]k|bana|bir? daha|sak[ıi]n|lütfen)(?!\p
 // "Aç", "açık mı", "saatini değiştir", "başka konu bul" denince kapatılacak ayar yoktur.
 const KAPATMA_DEGIL = /(?<!\p{L})(?:aç(?:[ıi]k|[ıi]ls[ıi]n|sana|ar)?|m[ıiuü](?:s[ıi]n)?|saat(?:i|te|e|ini|inde|ine)?|kaç\p{L}*|nas[ıi]l|nere\p{L}*|neden|niye|değiştir\p{L}*|değil|deme(?:dim|miştim)|konu\p{L}*|film\p{L}*|bul|öner\p{L}*)(?!\p{L})/u;
 const kapatDiyor = (x) => (KAPAT_SOZU.test(x) || (EMIR_ADI.test(x) && EMIR_YANI.test(x))) && !KAPATMA_DEGIL.test(x);
+// "Sonu başta yap": ayarın adı bir konu ya da sahne isteği sanılmasın.
+const SONU_BASTA = /^(?:(?:hadi|lütfen|artık|hep|bundan sonra|bütün|tüm|her|yeni|videolar\p{L}*|videonun|videoda|açılış\p{L}*) )*son(?:u|unu) baş(?:ta|tan) (?:yap|aç|ol|göster|başla|ver|koy|dene|kullan)(?:s[ıiuü]n|al[ıi]m|elim|t|ar)?$/u;
 /** Açılacak ekranın ya da kapatılacak ayarın komutu; söz kısa ve açık değilse "". */
 async function kisaYol(o, metin, gecmis) {
   const x = metin.toLocaleLowerCase("tr").replace(/[^\p{L}\d]+/gu, " ").trim();
   if (x.length < 80 && /(?:yaklaşan|s[ıi]radaki|hangi)\s(?:bayram|özel gün|kandil).*(?:var|göster|ne zaman)|(?:bayram|özel gün)(?:lar|ler)?\s(?:seyran\s)?(?:neler|ne)\svar/.test(x)) return "/gunler";
   const kapanan = x.length < 100 && kapatDiyor(x) && !/sahne|hik[aâ]ye|(?:bu|şu|son|o) video/.test(x) && AYARLAR[yakinAyar(x)];
   if (kapanan && kapanan.degerler.includes("kapat")) return `${kapanan.komut} kapat`;
+  if (SONU_BASTA.test(x)) return "/video_ayar acilis ac";
   if (x.length > 120 || /video|sahne|hik[aâ]ye/.test(x)) return "";
   if (IZIN_TAKILDI.test(x) && (await bekleyenIzin(o.env))) return "/youtube_bagla durum";
   if (/(?<!\p{L})yede[kğ]/u.test(x) && !/(?<!\p{L})geri/u.test(x) && /(?<!\p{L})(?:al|ver|indir|gönder|çıkar)(?!an|[ıi]p)/u.test(x)) return "/yedek al";

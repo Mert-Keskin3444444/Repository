@@ -1002,6 +1002,26 @@ test("açıkça söylenen kapatma işi yapay zekâya sorulmaz; hikâyedeki söz 
   }
 });
 
+test("'sonu başta yap' ayarı hemen açar, 'kapat' kapatır; hikâyedeki ve sorudaki söz ayara dokunmaz", async () => {
+  for (const yazi of ["Sonu başta yap", "bundan sonra videoların sonunu başta göster", "artık videolar sonu baştan başlasın", "sonu başta olsun!"]) {
+    const b = kur();
+    await b.yaz(yazi);
+    assert.deepEqual([b.store.get("wiz_acilis"), b.kayit.ai.length], ["ac", 0], yazi);
+    assert.match(b.metinler(), /⏪ Açılış: Sonu Başta|Açılış: <b>⏪ Sonu Başta/, yazi);
+  }
+  const acik = kur({ kv: { wiz_acilis: "ac" } });
+  await acik.yaz("sonu başta istemiyorum kapat");
+  assert.deepEqual([acik.store.get("wiz_acilis"), acik.kayit.ai.length], ["kapat", 0]);
+  for (const yazi of ["sonu başta ne demek", "hikayenin sonu başta belli olmasın", "adam yolun sonunda başta gördüğü eve dönsün"]) {
+    const b = kur({ yanitlar: ["Tamamdır."] });
+    await b.yaz(yazi);
+    assert.equal(b.store.get("wiz_acilis"), undefined, yazi);
+  }
+  const b = kur({ yanitlar: [yap({ is: "ayar", id: "sonu_basta", deger: "ac" })] });
+  await b.yaz("yeni çekilenler en heyecanlı yerinden başlayıp başa dönsün");
+  assert.equal(b.store.get("wiz_acilis"), "ac");
+});
+
 test("yapay zekâ yanlış ekranı seçse de Mert'in açıkça anlattığı ekran açılır; genel söz seçimi değiştirmez", async () => {
   const b = kur({ yanitlar: [yap({ is: "bagla", deger: "runpod" })] });
   await b.yaz("kedimin fotoğrafından film yapcaktık nereden yapıyoduk onu aç");

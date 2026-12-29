@@ -19,6 +19,8 @@ from pathlib import Path
 KOK = Path(__file__).resolve().parent
 sys.path[:0] = [str(KOK), str(KOK / "runpod")]
 
+from otonom_basta import suresi  # noqa: E402
+
 CIKTI = os.environ.get("MERT_OUT_DIR", "/workspace/outputs")
 FPS = 60
 EN_COK_SN = 890          # doğrulanmamış YouTube hesabının sınırı 15 dakika
@@ -27,6 +29,7 @@ ACILIS_SN = (3.0, 9.0)   # açılış cümlesi en az ve en çok bu kadar sürer
 ACILIS_YEDEK_SN = 5.0    # bir sahne; ne altyazısı ne sahne geçişi bulunan videoda buradan kesilir
 YAKIN_GECIS_SN = 0.9
 KESIK_SES_SN = 0.15      # bölümler arasında ses patlamasın
+ZAMAN = r"(\d+):(\d+):(\d+),(\d+)"
 
 
 def olc(yol: str) -> dict | None:
@@ -48,28 +51,33 @@ def olc(yol: str) -> dict | None:
     return {"kare": kare, "sure": kare / FPS, "w": g["width"], "h": g["height"], "kimlik": kimlik}
 
 
-def kesmeler(yol: str) -> list[float]:
+def _girdi(yol: str, bas: float = 0) -> list[str]:
+    """bas: hikâyenin başladığı an. Sonu başta gösteren açılışın parçası (otonom_basta) filme girmez: bölümler art arda sonlarını söylerdi."""
+    return [*(["-ss", f"{bas - .004:.3f}"] if bas else []), "-i", yol]
+
+
+def kesmeler(yol: str, bas: float = 0) -> list[float]:
     """Videonun başında görüntünün başka sahneye geçtiği anlar; bakılamazsa boş."""
     try:
-        r = subprocess.run(["ffmpeg", "-v", "info", "-t", str(ACILIS_SN[1] + 1), "-i", yol, "-an", "-vf",
+        r = subprocess.run(["ffmpeg", "-v", "info", "-t", str(ACILIS_SN[1] + 1), *_girdi(yol, bas), "-an", "-vf",
                             f"scale=180:-2,setpts=N/{FPS}/TB,select='gt(scene,0.25)',showinfo", "-f", "null", "-"], capture_output=True, text=True, timeout=120)
     except (OSError, subprocess.SubprocessError):
         return []
     return [float(x) for x in re.findall(r"pts_time:([\d.]+)", r.stderr)]
 
 
-def acilis_sonu(yol: str) -> float:
+def acilis_sonu(yol: str, bas: float = 0) -> float:
     """Videonun ilk cümlesinin bittiği an. Her cümle kendi sahnesinde söylenir: yakında sahne geçişi varsa tam oradan kesilir, yoksa sonraki
     sahneden birkaç kare görünürdü. Altyazısı olmayan eski videoda ilk sahnenin sonu alınır."""
     en_az, en_cok = ACILIS_SN
-    gecis = [t for t in kesmeler(yol) if en_az <= t <= en_cok]
+    gecis = [t for t in kesmeler(yol, bas) if en_az <= t <= en_cok]
     cumle = None
     try:
         for p in filter(None, Path(yol + ".srt").read_text(encoding="utf-8").strip().split("\n\n")):
             satir = p.split("\n", 2)
             m = re.search(r"--> (\d+):(\d+):(\d+),(\d+)", satir[1]) if len(satir) == 3 else None
             if m and re.search(r"[.!?…][\"”’']?$", satir[2].strip()):
-                son = int(m[1]) * 3600 + int(m[2]) * 60 + int(m[3]) + int(m[4]) / 1000
+                son = int(m[1]) * 3600 + int(m[2]) * 60 + int(m[3]) + int(m[4]) / 1000 - bas
                 if son >= en_az:
                     cumle = son if son <= en_cok else None
                     break
@@ -91,7 +99,10 @@ def bolumleri_bul(bolumler: list[dict], notlar: list[str]) -> list[dict]:
             adaylar += sorted((y for y in glob.glob(os.path.join(CIKTI, f"otonom_{is_id}_*60.mp4"))
                                if re.search(r"_(720p|1080p|4k)60\.mp4$", y)), key=os.path.getmtime, reverse=True)
         yol, o = next(((y, o) for y in adaylar if os.path.isfile(y) and (o := olc(y))), (None, None))
-        if yol and b.get("acilis") and (kare := round(acilis_sonu(yol) * FPS)) < o["kare"]:
+        bas = suresi(yol) if yol else 0
+        if bas and (kare := o["kare"] - round(bas * FPS)) > 0:
+            o = {**o, "kare": kare, "sure": kare / FPS, "bas": bas}
+        if yol and b.get("acilis") and (kare := round(acilis_sonu(yol, o.get("bas", 0)) * FPS)) < o["kare"]:
             o = {**o, "kare": kare, "sure": kare / FPS, "kesik": True}
         if not yol:
             notlar.append(f"bölüm atlandı, dosyası yok ya da bozuk: {baslik or is_id}")
@@ -120,8 +131,11 @@ def film_altyazisi(kaynaklar: list[dict]) -> str:
     if any(k.get("kesik") for k in kaynaklar):
         return ""
 
+    def an(m) -> int:           # bölümün kendi hikâyesindeki yeri (ms)
+        return (int(m[1]) * 3600 + int(m[2]) * 60 + int(m[3])) * 1000 + int(m[4]) - round(k.get("bas", 0) * 1000)
+
     def kaydir(m) -> str:
-        ms = round(bas * 1000) + (int(m[1]) * 3600 + int(m[2]) * 60 + int(m[3])) * 1000 + int(m[4])
+        ms = round(bas * 1000) + an(m)
         return f"{ms // 3600000:02}:{ms // 60000 % 60:02}:{ms // 1000 % 60:02},{ms % 1000:03}"
     parcalar, bas = [], 0.0
     for k in kaynaklar:
@@ -131,7 +145,9 @@ def film_altyazisi(kaynaklar: list[dict]) -> str:
             return ""
         for p in filter(None, metin.strip().split("\n\n")):
             _, zaman, soz = p.split("\n", 2)
-            zaman = re.sub(r"(\d+):(\d+):(\d+),(\d+)", kaydir, zaman)
+            if an(re.match(ZAMAN, zaman)) < 0:          # başa konan parçanın sözü filmde yok
+                continue
+            zaman = re.sub(ZAMAN, kaydir, zaman)
             parcalar.append(f"{len(parcalar) + 1}\n{zaman}\n{soz}\n\n")
         bas += k["sure"]
     return "".join(parcalar)
@@ -191,7 +207,7 @@ def _kodla(kaynaklar, w, h, out, calistir) -> tuple[int, str]:
                           f"[k{i}]scale={w}:{h}:force_original_aspect_ratio=decrease:flags=lanczos[o{i}];[y{i}][o{i}]overlay=(W-w)/2:(H-h)/2,{son}")
     n = len(kaynaklar)
     graf = ";".join([*zincir, _ses_zinciri(kaynaklar, 0)]) + ";" + "".join(f"[v{i}][a{i}]" for i in range(n)) + f"concat=n={n}:v=1:a=1[v][a]"
-    girdi = [a for k in kaynaklar for a in ("-i", k["yol"])]
+    girdi = [a for k in kaynaklar for a in _girdi(k["yol"], k.get("bas", 0))]
     renk = ["-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709"]
     ff = kodlayici.kodlama_ffmpeg()
     rc, cikti = 1, ""
@@ -214,7 +230,7 @@ def film_yap(is_id: str, kaynaklar: list[dict], dikey: bool, calistir, notlar: l
     out = os.path.abspath(os.path.join(CIKTI, f"film_{kisa_id}_{min(w, h)}p60.mp4"))
     gecici = out + ".yarim.mp4"
     yollar = [("yeniden kodlandı", lambda: _kodla(kaynaklar, w, h, gecici, calistir))]
-    if not any(k.get("kesik") for k in kaynaklar) and len({k["kimlik"] for k in kaynaklar}) == 1 and (kaynaklar[0]["w"], kaynaklar[0]["h"]) == (w, h):
+    if not any(k.get("kesik") or k.get("bas") for k in kaynaklar) and len({k["kimlik"] for k in kaynaklar}) == 1 and (kaynaklar[0]["w"], kaynaklar[0]["h"]) == (w, h):
         yollar.insert(0, ("görüntü kayıpsız kopyalandı", lambda: _kopyala(kaynaklar, gecici, calistir)))
     for ad, yap in yollar:
         rc, cikti = yap()

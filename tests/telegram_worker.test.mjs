@@ -1702,6 +1702,44 @@ test("suya giren kahramanın boş bırakılan yeri kıyının adından kurulur; 
   assert.match(await renk("A steep village street, colorful red houses on both sides, wet cobblestones, a colorful market"), /colorful red houses.*colorful market/);
 });
 
+const merakIstegi = (g) => g.messages[1].content.includes("iki saniyenin üstünde okunacak");
+test("Açılış ayarı Sonu Başta iken işe merak sözü girer; kapalıyken istekler ve iş bugünküyle aynıdır", async () => {
+  const yazdir = async (sozler, { kv = {}, p = paket(3), konu = "kayıp yıldız" } = {}) => {
+    const b = kur({ kv: { wiz_acilis: "ac", ...kv }, groq: (g) => (merakIstegi(g) ? sozler && { sozler } : p) });
+    await b.dokun(`/uret ${konu}`);
+    const is = JSON.parse(b.store.get("uret_kuyruk"))[0], merak = b.kayit.groq.filter(merakIstegi);
+    return { b, is, merak, sade: (({ id, tarih, sonu_basta, ai_izi, ...x }) => x)(is), oteki: b.kayit.groq.filter((g) => !merakIstegi(g)) };
+  };
+  const kapali = await yazdir(["Sis onu yutacak mı?"], { kv: { wiz_acilis: "" } }), acik = await yazdir(["Sis onu yutacak mı?"]);
+  assert.deepEqual([kapali.merak.length, "sonu_basta" in kapali.is], [0, false]);
+  assert.equal(acik.is.sonu_basta, "Sis onu yutacak mı?");
+  assert.deepEqual([acik.sade, acik.oteki], [kapali.sade, kapali.oteki], "senaryonun kendisi değişmez");
+  const [g] = acik.merak;
+  assert.match(g.messages[1].content, /Hikâye:\n1\. .+\n2\. .+\n3\. .+\nFinal \(sezdirilmez\): Işığın kaynağı[\s\S]*Video, 2\. sahnenin en gergin iki saniyesiyle[\s\S]*3\. sahnede olanı söylemez/);
+  // Uzun, sonu söyleyen, hikâyede geçen, beylik ve tek sözcüklü söz alınmaz; sıradaki uyan alınır, noktalaması tamamlanır.
+  const [ilk] = acik.is.seslendirmeler;
+  const kotu = ["Küçük robot sisin içinde yolunu nasıl bulup o kapıya varacak?", "Işığın kaynağı kendi feneri!", ilk, "Kaderi değişti.", "Neden?"];
+  assert.equal((await yazdir([...kotu, "“Sis yolu yutuyor”"])).is.sonu_basta, "Sis yolu yutuyor.");
+  // Hiçbiri uymazsa kurgunun sorusu, o da yoksa kapak yazısı okunur; ikisi de olmazsa parça sözsüz görünür.
+  const sorulu = { ...paket(3), kurgu: { ...paket(3).kurgu, soru: "Fener kapıya kadar yanar mı?" } };
+  assert.equal((await yazdir(kotu, { p: sorulu })).is.sonu_basta, "Fener kapıya kadar yanar mı?");
+  assert.equal((await yazdir(null)).is.sonu_basta, "Ormandaki kapı.");
+  assert.equal((await yazdir(null, { p: { ...paket(3), kapak: "ROBOT" } })).is.sonu_basta, true);
+  // İki sahneli videoda çözümden önce gösterilecek an yoktur.
+  const kisa = await yazdir(["Sis onu yutacak mı?"], { kv: { wiz_sure: "10" }, p: paket(2) });
+  assert.deepEqual([kisa.merak.length, "sonu_basta" in kisa.is], [0, false]);
+  // Kart sözü gösterir, "Yeniden Yaz" ayarı işin kendisinden alır.
+  for (const [ayar, sonra] of [["ac", ""], ["", "ac"]]) {
+    const { b, is } = await yazdir(["Sis onu yutacak mı?"], { kv: { wiz_acilis: ayar } });
+    assert.equal(/⏪ Başta: “Sis onu yutacak mı\?”\n🎙 /.test(b.son().text), Boolean(ayar));
+    await b.dokun(`/is ${is.id}`);
+    assert.equal(/⏪ Sonu başta görünür: “Sis onu yutacak mı\?”/.test(b.son().text), Boolean(ayar));
+    b.store.set("wiz_acilis", sonra);
+    await b.dokun(`/uret_yenile ${is.id}`);
+    assert.equal(JSON.parse(b.store.get("uret_kuyruk"))[0].sonu_basta, ayar ? "Sis onu yutacak mı?" : undefined);
+  }
+});
+
 test("tekrarlayan kusurun çaresi görüntü tarifine girer ve iş hangi dersle yazıldığını taşır; ders yoksa istek değişmez", async () => {
   const yazdir = async (kv, konu = "kayıp yıldız") => {
     const b = kur({ kv, groq: () => paket(3) });
@@ -3269,6 +3307,21 @@ test("zamanlayıcı Rastgele'nin senaryosunu önceden yazar; düğmeye basınca 
   const saglik = await (await worker.fetch(new Request("https://w/saglik"), b.env, {})).json();
   assert.equal(saglik.hazir_senaryo, 0);
   assert.match(saglik.hazirlik, /1\. deneme: \d+ kusur/);
+});
+
+test("hazır senaryo Sonu Başta açıkken verilirse yalnız merak sözü yazılır; açıkken hazırlanan söz sonradan sorulmaz, ayar kapanınca işe girmez", async () => {
+  const sozlu = (g) => (merakIstegi(g) ? { sozler: ["Sis onu yutacak mı?"] } : null);
+  const calistir = async (hazirlarken, verirken) => {
+    const b = hazirKur({ kv: { wiz_acilis: hazirlarken }, groq: (g) => sozlu(g) || (kararIstegi(g) ? { adaylar: [aday("Yaşlı balıkçı kopan halata asılıp batan kayığı buz tutmuş iskeleye çekerken iskele çöker", 9)] } : juriIstegi(g) ? JURI : paket(6)) });
+    await zaman(b);
+    const once = b.kayit.groq.length, merak = havuz(b).liste[0].paket.merak;
+    b.store.set("wiz_acilis", verirken);
+    await b.dokun("/uret_rastgele");
+    return [merak, b.kayit.groq.slice(once).map(merakIstegi), b.kuyruk()[0].sonu_basta];
+  };
+  assert.deepEqual(await calistir("", "ac"), [undefined, [true], "Sis onu yutacak mı?"]);
+  assert.deepEqual(await calistir("ac", "ac"), ["Sis onu yutacak mı?", [], "Sis onu yutacak mı?"]);
+  assert.deepEqual(await calistir("ac", ""), ["Sis onu yutacak mı?", [], undefined]);
 });
 
 test("hazır senaryo en çok üç tane birikir; günlük deneme sınırlıdır, dört adayı da mantıksız bulan editör senaryo yazdırmaz", async (t) => {

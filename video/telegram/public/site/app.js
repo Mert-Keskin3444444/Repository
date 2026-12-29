@@ -822,6 +822,7 @@ function ayarlar() {
     h("section", null, h("h2.orta", null, "Yeni videolar"),
       satir("Anlatıcı", "Sesi ve müziğin havasını belirler. Oto seçiliyken hikâyenin duygusuna göre AI seçer.", anlaticiSec(D.wiz.anlatici, (v) => videoAyar("anlatici", v))),
       D.secenek.kurgu ? satir("Kurgu", "Sinema, sahnelerin ortasına yakın plan keser; her biri üretimi biraz uzatır.", secim("Kurgu", D.secenek.kurgu.map((x) => [x.id, x.ad]), D.wiz.kurgu, (v) => videoAyar("kurgu", v))) : null,
+      D.secenek.acilis ? satir("Açılış", "Sonu Başta seçilince çözümden hemen önceki an başta görünür, sonra hikâye başa döner. Video yaklaşık 2 saniye uzar.", secim("Açılış", D.secenek.acilis.map((x) => [x.id, x.ad]), D.wiz.acilis, (v) => videoAyar("acilis", v))) : null,
       satir("Ses motoru", "Seçtiğin motor çalışmazsa sıradakine geçilir.", acilir("Ses motoru", D.secenek.tts.map((x) => ({ id: x.id, yazi: x.ne ? `${x.ad}: ${x.ne}` : x.ad })), D.wiz.tts, (v) => videoAyar("tts", v))),
       satir("Altyazı stili", "Örneğe dokun, bundan sonra eklenen videolarda o kullanılsın."), altyaziSec(D.wiz.altyazi, (v, ad) => komut(null, `/altyazi ${v}`, `Yeni videolarda altyazı: ${ad}.`))),
     h("section", null, h("h2.orta", null, "Pod ve üretim"),
