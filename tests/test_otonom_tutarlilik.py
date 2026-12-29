@@ -2988,6 +2988,21 @@ def test_cocuklu_sahnede_opmek_kucaklamaya_doner():
     assert sahne(yetiskin, "A soldier in his thirties with brown hair.", "the nurse, a woman in her twenties with red hair.") == yetiskin
 
 
+def test_gozdeki_ates_alev_diye_cizilmez():
+    """"Fire burns in his eyes" taksicinin tek gözüne alev çizdi (29 Aralık)."""
+    for eski, yazilan in {
+        "Fire burns in his eyes.": "His eyes are fierce and determined.",
+        "He steps forward with fire in his eyes.": "He steps forward with fierce, determined eyes.",
+        "She stands up, a fire blazing in her eyes.": "She stands up, her eyes fierce and determined.",
+        "The fire of anger burns in his eyes.": "His eyes are fierce and determined.",
+        "A light returns to her eyes.": "Her eyes sparkle.",
+    }.items():
+        assert k.benzetmesiz(eski) == yazilan
+    for kalan in ("The fire burns in the stove and he opens his eyes.", "Embers glow in the dark, his eyes follow them.", "The dragon has fire burning in its eyes.",
+                  "The light shines into his eyes and he squints.", "He watches the fire with tired eyes."):
+        assert k.benzetmesiz(kalan) == kalan
+
+
 def test_koruyan_kopegin_cevresine_nobetci_eklenmez():
     """"The dog sits on the mail bags and guards them": "guards" nöbetçi sanılıp sahneye "other people" isteniyordu (29 Aralık)."""
     kopek = "A scruffy brown terrier mix dog with wiry fur, wearing a leather collar."

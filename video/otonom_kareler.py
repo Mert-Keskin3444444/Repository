@@ -325,11 +325,21 @@ GOZ = (
     (re.compile(rf"\b((?:his|her|their|with|the)\s+)({_ISLAK})red(?:dened)?,?\s+(?:and\s+)?((?:swollen|puffy|wet|tired|teary|watery|weary|sleepless)\s+)?(?=eyes\b)", re.I),
      lambda m: f"{m[1]}{m[2]}{m[3] or ''}" if m[2] or m[3] else f"{m[1]}tired, puffy "),
 )
+def _buyuk(m: re.Match, c: str) -> str:
+    return c[0].upper() + c[1:] if m[0][0].isupper() else c
+
+
 # "His eyes glow with hope": taksicinin gözü lamba gibi sarı ışık saçtı, "fiery eyes" kor gibi yandı. "Sparkle, gleam, shine, burn, blaze with ..." doğal kaldı.
 PARLAK_GOZ = (
     (re.compile(r"\b(eyes\s+(?:\w+ly\s+)?)(?:glow(?P<ek>s|ing|ed)?|(?P<a>aglow))(?=(?:\s+\w+ly)?(?:\s+(?:with|from|at|in|as|when)\b|\s*(?:[,.;!]|$)))", re.I),
      lambda m: f"{m[1]}sparkl{'ing' if m['a'] else {'s': 'es', 'ing': 'ing', 'ed': 'ed'}.get((m['ek'] or '').lower(), 'e')}"),
     (re.compile(r"\b((?:his|her|their|with)\s+(?:(?:bright|wide|dark|big|large|\w+ly),?\s+)?)glowing\s+(?=(?:(?:brown|blue|green|grey|gray|hazel|dark)\s+)?eyes\b)", re.I), r"\1sparkling "),
+    # "Fire burns in his eyes" taksicinin tek gözüne alev çizdi (29 Aralık)
+    (re.compile(r"\bwith\s+(?:an?\s+|the\s+)?(?:(?:\w+\s+)?(?:fire|flames?|blaze|embers?))\s+(?:(?:burn|blaz|rag|smolder|glow)ing\s+)?in\s+(?:his|her|their)\s+eyes\b", re.I), "with fierce, determined eyes"),
+    (re.compile(r"\b(?:an?\s+|the\s+)?(?:(?!of\b)\w+\s+)?(?:fire|flames?|blaze|embers?|inferno)\s+(?:of\s+\w+\s+)?(?:burn|blaz|rag|smolder|smoulder|glow|ignit|flar|kindl|light)(?P<ek>s|es|ing|ed)?\s+(?:up\s+|brightly\s+|fiercely\s+)?(?:with)?in\s+(?P<iye>his|her|their)\s+eyes\b", re.I),
+     lambda m: _buyuk(m, f"{m['iye'].lower()} eyes {'' if m['ek'] == 'ing' else 'are '}fierce and determined")),
+    (re.compile(r"\b(?:an?\s+|the\s+)(?:(?!of\b)\w+\s+)?(?:light|glow)\s+(?:burn|glow|shin|kindl|flicker|com|return)(?P<ek>s|es|ing|ed)?\s+(?:on\s+|back\s+)?(?:in|(?<=s\s)to|(?<=ing\s)to)\s+(?P<iye>his|her|their)\s+eyes\b", re.I),
+     lambda m: _buyuk(m, f"{m['iye'].lower()} eyes sparkl{'ing' if m['ek'] == 'ing' else 'e'}")),
     (re.compile(r"\b(?:fiery|flaming)(?=,?\s+(?:(?:and\s+)?(?:angry|dark|brown|blue|green|grey|gray|hazel|determined)\s+)?eyes\b)", re.I), "fierce"),
 )
 # "Tears run down his cheeks and he wipes them with the back of his hand", "wipes the tears from his face with both hands": yüzüne su sıçramış gibi çizildi
@@ -360,7 +370,7 @@ def gozu_dogal(metin: str) -> str:
         for kalip, yerine in GOZ:
             c = kalip.sub(yerine, c)
         return c
-    return re.sub(r"[^.!?]*\beyes\b[^.!?]*", cumle, metin, flags=re.I) if "eyes" in metin.lower() and re.search(r"\b(?:red(?:dened)?|a?glow\w*|fiery|flaming)\b", metin, re.I) else metin
+    return re.sub(r"[^.!?]*\beyes\b[^.!?]*", cumle, metin, flags=re.I) if "eyes" in metin.lower() and re.search(r"\b(?:red(?:dened)?|a?glow\w*|fiery|flaming|fire|flames?|blaze|embers?|inferno|light)\b", metin, re.I) else metin
 
 
 def gozyasini_sil(metin: str) -> str:
