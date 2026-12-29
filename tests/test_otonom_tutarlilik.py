@@ -905,6 +905,22 @@ def test_nottaki_benzerlik_yeni_yeri_ve_ayrintiyi_saymaz(tmp_path):
     assert notlar == ["4 sahne tek ana görselden (benzerlik 0.60-0.80), 1 yeni yer"]
 
 
+def test_kare_adimi_kesilecegi_saniyeyi_bilir_ve_suresi_notta_yazar(tmp_path):
+    cagri = []
+
+    def calistir(cmd, zaman, ortam):
+        if cmd[0] != "bash":
+            cagri.append((cmd[cmd.index("--sure") + 1], zaman))
+            Path(cmd[cmd.index("--sonuc") + 1]).write_text(json.dumps({"kareler": ["x"] * 2, "benzerlik": [0.6, 0.8], "sn": 512, "sigmayan": 1,
+                                                                       "gercek": {"kare": 2, "yuz": 1, "el": 0, "supheli_el": 3, "dustu": False}}))
+        return 0, "ok"
+    notlar = []
+    assert u.sahne_kareleri("a ||| b", True, 1, str(tmp_path), calistir, notlar)
+    assert len(cagri) == 1 and float(cagri[0][0]) == cagri[0][1] == 1500
+    assert notlar == ["2 sahne tek ana görselden (benzerlik 0.60-0.80), 512 sn, süre daraldığı için 1 sahnede daha az deneme",
+                      "2 kare gerçek fotoğraf modelinden geçti, 1 küçük yüz yakından çizildi, 3 el düzgün çıkmadı"]
+
+
 def test_yeni_yerin_ilk_sahnesi_ayrintiysa_sonraki_sahne_ona_bakmaz(tmp_path, monkeypatch):
     _, cizimler = _sahte_cizim(monkeypatch, lambda ana, aday: 0.2)
     kulube = "Inside a wooden cabin with a stove"

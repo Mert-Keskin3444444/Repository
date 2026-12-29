@@ -2,6 +2,7 @@
 import os
 import subprocess
 import sys
+import types
 import weakref
 
 import numpy as np
@@ -69,23 +70,28 @@ class Sahte(g.Gercek):
 
 
 _OLCER = 0.6           # yakından çizilen kırpığın eskisine benzerliği
+_SARAN = {}            # "klein", "olcer": çizeni ya da ölçeri saran
 
 
-def _uret(tmp_path, monkeypatch, sahneler, yuzler=lambda kare: [], bozuk=(), yargic=None, **ek):
+def _uret(tmp_path, monkeypatch, sahneler, yuzler=lambda kare: [], bozuk=(), yargic=None, deneme=1, **ek):
     """(sonuç, sahte çizen, klein'e giden [(metin, örnek sayısı)])"""
     monkeypatch.setenv("MERT_GERCEK", "1")
     monkeypatch.setenv("MERT_YUZ_KIMLIK", "1")
     klein, cizen = [], []
     monkeypatch.setattr(k, "promptlari_kodla", lambda p, c: list(p))
     monkeypatch.setattr(k, "cizici_yukle", lambda c: None)
-    monkeypatch.setattr(k, "olcer_yukle", lambda c: lambda ana, a: [_OLCER if x.size == (g.YUZ_BOY, g.YUZ_BOY) else 0.6 for x in a])
+    olcer, ciz = lambda ana, a: [_OLCER if x.size == (g.YUZ_BOY, g.YUZ_BOY) else 0.6 for x in a], lambda pipe, kod, w, h, tohum, cihaz, ref=None: (
+        klein.append((kod, len(ref or []))) or Image.new("RGB", (w, h), (0, 0, 200)))
+    monkeypatch.setattr(k, "olcer_yukle", lambda c: _SARAN.get("olcer", lambda x: x)(olcer))
     monkeypatch.setattr(k, "rengi_koru", lambda yeni, eski: yeni)
-    monkeypatch.setattr(k, "ciz", lambda pipe, kod, w, h, tohum, cihaz, ref=None: klein.append((kod, len(ref or []))) or Image.new("RGB", (w, h), (0, 0, 200)))
+    monkeypatch.setattr(k, "ciz", _SARAN.get("klein", lambda x: x)(ciz))
     monkeypatch.setattr(kimlik, "kiyas_yukle", lambda: yuzler)
     monkeypatch.setattr(otonom_el, "hazir", lambda: bool(yargic))
     monkeypatch.setattr(otonom_el, "puan", yargic)
     monkeypatch.setattr(g, "Gercek", lambda metinler, cihaz: cizen.append(Sahte(metinler, bozuk)) or cizen[0])
-    s = k.kareleri_uret(sahneler, 64, 112, 7, 1, str(tmp_path), "cpu", **ek)
+    monkeypatch.setattr(k, "BASLADI", 0.0)
+    monkeypatch.setattr(k, "time", types.SimpleNamespace(monotonic=lambda: 100.0 * len(klein)))          # klein'in her çizimi 100 saniye
+    s = k.kareleri_uret(sahneler, 64, 112, 7, deneme, str(tmp_path), "cpu", **ek)
     return s, cizen[0] if cizen else None, klein
 
 
@@ -209,7 +215,7 @@ def test_her_yuz_kendi_kisisinin_tarifiyle_cizilir(tmp_path, monkeypatch):
     """Kim olduğu yazılmayınca kadın kaptanın yüzü erkek çizilmişti. Bozuk yüz de sahibini bulur: karede sahnenin kişilerinden başkası yoktur."""
     sahne = [_yuz(0.1, iz=KADIN_YUZU), _yuz(0.09, (40, 60, 9, 9), BOZUK)]
     s, cizen, _ = _uret(tmp_path, monkeypatch, IKILI, _iki_portre(sahne))
-    assert _kimler(cizen) == ["the old woman", "A courier in his twenties"] * 2 and s["gercek"]["yuz"] == 6
+    assert _kimler(cizen) == ["the old woman", "A courier in his twenties"] * 2 and s["gercek"]["yuz"] == 4          # iki portrenin yüzü sayılmaz
     metin = next(m for ad, m in cizen.kod.items() if ad[0] == "kisi" and ad[1].startswith("the old woman"))
     assert "woman of eighty" in metin and "short white hair" in metin and "coat" not in metin and STIL in metin
 
@@ -348,6 +354,8 @@ def test_el_metni_kadraj_soylemez_eldiveni_bilir():
     assert "nails" in metin and "nails" in g.el_metni("A man in fingerless gloves runs.", STIL)
     eldivenli = g.el_metni("A man in black leather gloves runs.", STIL)
     assert "in the same gloves" in eldivenli and "nails" not in eldivenli
+    ikili = g.el_metni("A woman wearing a red coat and black gloves. A boy wearing a grey hoodie.", STIL)            # çocuğun eli çıplak
+    assert "gloved or bare exactly as it already is" in ikili and "same gloves" not in ikili and "nails" not in ikili
 
 
 def test_mertin_fotografindaki_yuze_dokunulmaz(tmp_path, monkeypatch):
@@ -363,6 +371,100 @@ def test_mertin_fotografindaki_yuze_dokunulmaz(tmp_path, monkeypatch):
         assert Image.open(yol).getpixel((24, 24)) == (0, 0, 200) and Image.open(yol).getpixel((60, 100))[0] == 200
     s, cizen, _ = _uret(tmp_path, monkeypatch, SAHNELER, yuzler)
     assert any(x[1][0] == "portre" for x in cizen.cagri) and any(x[1][0] == "kisi" for x in cizen.cagri)
+
+
+@pytest.mark.parametrize("sure", [1, 700, 1000, 1200, 1500, 9000])
+def test_sure_daralinca_her_sahnenin_karesi_yine_yetisir(tmp_path, monkeypatch, sure):
+    """Süresi dolan program dışarıdan kesiliyor, çizilmiş bütün kareler çöpe gidiyordu. Hiçbir kare beğenilmezse bile her sahneye bir deneme kalır."""
+    def begenmez(cihaz):
+        denet = lambda kare, soru: [0.0] * len(soru)  # noqa: E731
+        denet.eller, denet.kutular = lambda kare: [[24, 90, 32, 100]], lambda kare, metin: []
+        return denet
+    sahneler = [*SAHNELER, f"{KURYE}. {YER}. He sits down. {STIL}", f"{KURYE}. {YER}. He runs away. {STIL}"]
+    s, _, hepsi = _uret(tmp_path / "a", monkeypatch, sahneler, denetci=begenmez, deneme=4)
+    assert s["sigmayan"] == 0
+    taban = len(hepsi) - 4 * 4           # sahnelerden önceki çizimler
+    s, cizen, klein = _uret(tmp_path / "b", monkeypatch, sahneler, denetci=begenmez, deneme=4, sure=sure, yargic=_yargic(0.02, *[0.01] * 3))
+    assert len(s["kareler"]) == 4 and all(os.path.isfile(x) for x in s["kareler"])
+    assert 100 * len(klein) <= max(sure - k.SURE_PAYI, 100 * (taban + 4)), (taban, len(klein))
+    assert (s["sigmayan"] == 0) == (len(klein) == len(hepsi)) == (sure == 9000)
+    assert any(x[1][0] == "el" for x in cizen.cagri) == (100 * (taban + 1) < sure - k.SURE_PAYI)          # vakit hiç yoksa elin yakın çizimi de atlanır
+
+
+class OutOfMemoryError(RuntimeError):
+    """torch.cuda.OutOfMemoryError'ın adaşı."""
+
+
+@pytest.mark.parametrize("kac, dustu", [(0, False), (1, False), (2, True)])
+@pytest.mark.parametrize("nerede", ["klein", "olcer"])
+def test_kart_dolunca_once_yer_acilir_sonra_model_iner_is_surer(tmp_path, monkeypatch, nerede, kac, dustu):
+    """Klein'in ya da benzerlik ölçerinin bellek hatasını tutan yoktu: çizilen bütün kareler gider, video karesiz çizilirdi."""
+    kalan = [kac]
+
+    def doldur(asil):
+        def sarili(*a, **b):
+            if kalan[0]:
+                kalan[0] -= 1
+                raise OutOfMemoryError("CUDA out of memory")
+            return asil(*a, **b)
+        return sarili
+    monkeypatch.setattr(sys.modules[__name__], "_SARAN", {nerede: doldur})
+    s, cizen, _ = _uret(tmp_path, monkeypatch, SAHNELER)
+    assert len(s["kareler"]) == 2 and not kalan[0] and cizen.dustu == s["gercek"]["dustu"] == dustu
+    assert s["gercek"]["kare"] == (0 if dustu and nerede == "klein" else 1 if dustu else 2)
+
+
+@pytest.mark.parametrize("nerede", ["klein", "olcer"])
+def test_kart_hic_acilmazsa_ya_da_hata_bellekten_degilse_hata_gizlenmez(tmp_path, monkeypatch, nerede):
+    for hata in (OutOfMemoryError("CUDA out of memory"), ValueError("bozuk")):
+        def dusur(asil, hata=hata):
+            def sarili(*a, **b):
+                raise hata
+            return sarili
+        monkeypatch.setattr(sys.modules[__name__], "_SARAN", {nerede: dusur})
+        with pytest.raises(type(hata)):
+            _uret(tmp_path, monkeypatch, SAHNELER)
+
+
+def test_denetci_kart_dolunca_bir_kez_daha_sorulur_gercek_model_inmez(tmp_path, monkeypatch):
+    kalan = [1]
+
+    def denet(kare, soru):
+        if kalan[0]:
+            kalan[0] -= 1
+            raise OutOfMemoryError("CUDA out of memory")
+        return [1.0] * len(soru)
+    s, cizen, _ = _uret(tmp_path, monkeypatch, SAHNELER, denetci=lambda cihaz: denet)
+    assert not s["denetim_dustu"] and not cizen.dustu
+    kalan[0] = 9
+    s, cizen, _ = _uret(tmp_path, monkeypatch, SAHNELER, denetci=lambda cihaz: denet)
+    assert s["denetim_dustu"] and not cizen.dustu and kalan[0] == 7          # iki denemeden sonra kareler denetlenmeden çizilir
+
+
+def test_gercek_model_kart_dolunca_bir_kez_daha_denenir(monkeypatch):
+    c = object.__new__(g.Gercek)
+    c.cihaz, c.dustu, c.dokunulan, c.kod, c.metinden, c.kareden = "cpu", False, 0, {"x": 1}, "m", "k"
+    kare, dusen = Image.new("RGB", (64, 64)), [1]
+
+    def cizdir(*a, **b):
+        if dusen[0]:
+            dusen[0] -= 1
+            raise OutOfMemoryError("CUDA out of memory")
+        return Image.new("RGB", (64, 64), (9, 9, 9))
+    monkeypatch.setattr(g, "cizdir", cizdir)
+    assert c.dokun(kare, "x", 1) is not kare and not c.dustu
+    dusen[0] = 2
+    assert c.dokun(kare, "x", 1) is kare and c.dustu and c.kareden is None
+
+
+def test_not_yalniz_videoya_giren_kareleri_sayar(tmp_path, monkeypatch):
+    """Üç sahnelik denemede atılan çizimlerle birlikte on iki düzelmeyen el yazıldı."""
+    def begenmez(cihaz):
+        denet = lambda kare, soru: [0.0] * len(soru)  # noqa: E731
+        denet.eller, denet.kutular = lambda kare: [[24, 90, 32, 100]], lambda kare, metin: []
+        return denet
+    s, cizen, _ = _uret(tmp_path, monkeypatch, SAHNELER, denetci=begenmez, deneme=4, yargic=_yargic(0.02, *[0.01] * 3))
+    assert s["gercek"] == {"kare": 2, "yuz": 0, "el": 0, "supheli_el": 2, "dustu": False} and cizen.dokunulan > 2 < cizen.supheli
 
 
 def test_kurulum_surumleri_koddan_alir_ve_yer_yoksa_isi_durdurmaz(tmp_path):

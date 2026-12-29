@@ -167,11 +167,13 @@ def sahne_kareleri(prompt, dikey, tohum, klasor, calistir, notlar, referans: str
             notlar.append("UYARI: kare denetçisi kurulamadı, kareler metinle karşılaştırılmadan çizildi")
         gercek_kur(calistir, notlar)
         w, h = render.boyutlar("720p", dikey, render.PROFIL_5B.kat)
-        gecici = sonuc + ".yarim"
+        # Gerçek fotoğraf modeli, yakından çizilen yüzler ve eller sahne başına süreyi uzattı. Kesilen adımın bütün kareleri gider; --sure ile
+        # program sınıra yaklaşınca yeni deneme yapmaz.
+        gecici, sure = sonuc + ".yarim", 1200 + 150 * len(prompt.split("|||"))
         rc, cikti = calistir([os.path.join(GORSEL_ENV, "bin/python"), str(KOK / "otonom_kareler.py"), "--prompt", prompt,
                               "--en", str(w), "--boy", str(h), "--tohum", str(tohum), "--klasor", os.path.join(klasor, "kareler"),
-                              "--sonuc", gecici, *son_kare, *(["--foto" if referans == foto else "--referans", referans] if os.path.isfile(referans) else [])],
-                             1200 + 90 * len(prompt.split("|||")), HF_ORTAM)
+                              "--sonuc", gecici, "--sure", str(sure), *son_kare, *(["--foto" if referans == foto else "--referans", referans] if os.path.isfile(referans) else [])],
+                             sure, HF_ORTAM)
         if rc == 0 and os.path.isfile(gecici):
             cizim = json.loads(Path(gecici).read_text(encoding="utf-8"))
             Path(gecici).write_text(json.dumps({**cizim, "iz": iz}), encoding="utf-8")
@@ -180,7 +182,8 @@ def sahne_kareleri(prompt, dikey, tohum, klasor, calistir, notlar, referans: str
             ayrinti = cizim.get("ayrinti") or []
             ayni = [p for i, p in enumerate(puan) if not any(yeni[i:i + 1] + ayrinti[i:i + 1])]     # yeni yerde ve ayrıntıda tam kadraj puanı ölçü değil
             notlar.append(f"{len(puan)} sahne tek ana görselden" + (f" (benzerlik {min(ayni):.2f}-{max(ayni):.2f})" if ayni else "")
-                          + (f", {sum(yeni)} yeni yer" if any(yeni) else ""))
+                          + (f", {sum(yeni)} yeni yer" if any(yeni) else "") + (f", {cizim['sn']} sn" if cizim.get("sn") else "")
+                          + (f", süre daraldığı için {cizim['sigmayan']} sahnede daha az deneme" if cizim.get("sigmayan") else ""))
             if son_kare:
                 notlar.append(f"{sum(map(bool, cizim.get('sonlar') or []))} sahnenin son karesi de çizildi")
             if yakin := sum(cizim.get("yaklasan") or []):
@@ -191,6 +194,7 @@ def sahne_kareleri(prompt, dikey, tohum, klasor, calistir, notlar, referans: str
             if gercek := cizim.get("gercek"):
                 notlar.append(f"{gercek['kare']} kare gerçek fotoğraf modelinden geçti" + (f", {gercek['yuz']} küçük yüz yakından çizildi" if gercek.get("yuz") else "")
                               + (f", {gercek['el']} el yakından düzeltildi" if gercek.get("el") else "")
+                              + (f", {gercek['supheli_el']} el düzgün çıkmadı" if gercek.get("supheli_el") else "")
                               + (", UYARI: model yarıda düştü" if gercek.get("dustu") else ""))
             if uyum := [x for x in cizim.get("uyum") or [] if x is not None]:
                 notlar.append(f"kareler metinle denetlendi (uyum {min(uyum):.2f}-{max(uyum):.2f})")

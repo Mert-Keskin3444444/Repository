@@ -24,7 +24,8 @@ def kodlar(*notlar, sahne=4, parca=4):
 
 
 def test_olagan_notlar_kusur_sayilmaz():
-    assert kodlar("4 sahne tek ana görselden (benzerlik 0.71-0.84)", "kareler metinle denetlendi (uyum 0.61-0.92)", "müzik sinematik/1.opus (CC0-1.0), ortam ruzgar",
+    assert kodlar("4 sahne tek ana görselden (benzerlik 0.71-0.84), 512 sn, süre daraldığı için 1 sahnede daha az deneme", "4 kare gerçek fotoğraf modelinden geçti, 3 el düzgün çıkmadı",
+                  "kareler metinle denetlendi (uyum 0.61-0.92)", "müzik sinematik/1.opus (CC0-1.0), ortam ruzgar",
                   "müziksiz", "altyazı: klasik", "altyazı sese hizalandı: 3/4 satır", "seslendirme voxcpm2, anlatıcı macera, 4 satır", "yüz portresine döndürüldü: 44 baş (tutmayan 12 başta videodaki yüz kaldı)",
                   "parça 2/4 üretim sırasında yeniden çizildi (ekran kararıyor), düzeldi", "klip denetimi: 4 klibe bakıldı, 1 yeniden çizim, 3 sn", "UYARI: kare denetçisi çalışmadı, kareler yalnız benzerlikle seçildi",
                   "tek nefeste okunamadı (sessiz), satır satır okundu", "denetçinin geçiremediği: ana görsel el", "ara plan: 2. sahne", "DİKKAT: doku tazeleme çalışmadı", "1080x1920 60 fps 20.4 sn") == {}
