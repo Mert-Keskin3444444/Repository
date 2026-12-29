@@ -2646,6 +2646,24 @@ def test_ustunde_kalan_giysi_iki_kisilik_cumleyi_dusurmez(olay, yazilir):
     assert ("each only in" in k.sahne_promptu(BALIKCI, f"{olay} Wide full-body shot.", "Film look.", k.KIMLIK, MUFETTIS)) == yazilir
 
 
+_KAPTAN, _NINE = "A ferry captain in her forties with short curly red hair, wearing a navy coat. A wet deck.", "the grandmother, a small old woman with white hair, wearing a purple cardigan."
+
+
+@pytest.mark.parametrize("bas, ikinci, olay, yeni", [
+    (_KAPTAN, _NINE, "She kneels in front of the grandmother and wraps a blanket around her shoulders. The grandmother holds the bench. She smiles.",
+     "The ferry captain kneels in front of the grandmother and wraps a blanket around her shoulders. The grandmother holds the bench. She smiles."),
+    (_KAPTAN, _NINE, "Slowly she lifts the grandmother. She turns.", "Slowly the ferry captain lifts the grandmother. The ferry captain turns."),
+    (_KAPTAN, _NINE, "Rain falls. Her hands grip the wheel. She looks up.", "Rain falls. Her hands grip the wheel. The ferry captain looks up."),
+    (BALIKCI, MUFETTIS, "He pushes the crate toward the tax inspector.", "The fish seller pushes the crate toward the tax inspector."),
+    # İkinci özneyse sonraki zamir onun da olabilir; cinsler ayrıysa ya da ikinci yoksa zamir karışmaz; özel ada "the" gelmez
+    (_KAPTAN, _NINE, "The old grandmother sits and she drinks. She smiles.", None), (_KAPTAN, "the son, a boy of eleven with black hair.", "She lifts the son.", None),
+    (_KAPTAN, "", "She steers the ferry.", None), (_KAPTAN, "the rescue dog, a brown dog with a red collar.", "She pats the rescue dog.", None),
+    ("Zeynep, a woman in her forties, wearing a navy coat. A wet deck.", _NINE, "She lifts the grandmother.", None)])
+def test_ayni_cinsten_iki_kiside_kahraman_adiyla_yazilir(bas, ikinci, olay, yeni):
+    """"She kneels in front of the grandmother" ikincinin tarifinden hemen sonra geliyordu: kaptan ayakta kaldı, büyükanne diz çöktü (29 Aralık)."""
+    assert k.kahramani_adiyla(bas, olay, ikinci) == (yeni or olay)
+
+
 @pytest.mark.parametrize("bas, ikinci, basi", [
     ("A clock restorer in her forties, wearing a mustard yellow wool cardigan. A dark hallway. Cold light.",
      "the caretaker, a gaunt bald man of seventy, wearing a long black coat and white gloves.",

@@ -3341,6 +3341,23 @@ def iki_kisilik(bas: str, ozel: str, ikinci: str, yakin: bool) -> str:
     return IKI_KISILIK.format(kim, onlarin, adi(bas), _basi(bas), _sirala(biz), adi(ikinci), _basi(ikinci), _sirala(onun))
 
 
+def kahramani_adiyla(bas: str, ozel: str, ikinci: str) -> str:
+    """İki kadın ya da iki erkek birlikteyken "She kneels in front of the grandmother" -> "The ferry captain kneels ...". İkincinin tarifinden hemen sonra gelen
+    "She" büyükanne sanıldı: kaptan ayakta kaldı, büyükanne diz çöktü (29 Aralık). İkincinin özne olduğu cümleden sonraki zamir kime ait belli değildir, kalır."""
+    from otonom_denetci import _insan, adindan_cinsi
+
+    a, b, erkek = adindan_cinsi(bas), adindan_cinsi(ikinci) if ikinci else "", ("man", "boy")
+    ad, onun = _kisa_ad(bas), _kisa_ad(ikinci) if ikinci else ""
+    if not a or not b or (a in erkek) != (b in erkek) or _insan(bas) != 1 or _insan(ikinci) != 1 or ad.lower() == onun.lower() or not re.match(r"(?:an?|the)\s", bas, re.I):
+        return ozel
+    o, yeni = "he" if a in erkek else "she", _cumleler(ozel)
+    for i, c in enumerate(yeni):
+        if re.match(rf"(?:\w+ly,?\s+|then,?\s+|now,?\s+)?(?:the\s+)?(?:[\w-]+\s+){{0,2}}?{re.escape(onun)}\b", c, re.I):
+            break
+        yeni[i] = re.sub(rf"^((?:\w+ly|then|now),?\s+)?{o}\b(?=\s)", lambda m: f"{m[1]}the {ad}" if m[1] else f"The {ad}", c, count=1, flags=re.I)
+    return " ".join(yeni)
+
+
 def _ikinci_hayvan(ikinci: str, son: str) -> dict[str, str]:
     """İkinci karakter gerçek bir hayvansa türü ve örtüsü ({"ad": "owl", "ortu": "feathers"}), değilse {}."""
     if not ikinci or COGUL.match(ikinci) or not (m := re.match(r"A real living ([^,]+?)(?: photographed in nature)?, a true .+? covered in ([^.]+)", gercek_beden(ikinci, son))):
@@ -4022,6 +4039,7 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
     ozel, ikinciler = [x or o for x, o in zip(disarida, ozel)], ["" if x else i for x, i in zip(disarida, ikinciler)]
     baslar = [" ".join([t[:1].upper() + t[1:], *(_dunya(_cumleler(b)))]) if t else b for b, t in zip(baslar, tek_ikinci)]
     portreler, ikinciler = ikinciler, ["" if t else x for t, x in zip(tek_ikinci, ikinciler)]
+    ozel = [kahramani_adiyla(b, o, i) if i else o for b, o, i in zip(baslar, ozel, ikinciler)]
     # Başka yerin ilk sahnesi yeni yer olarak çizilir; aynı yerdeki sonraki sahneler o kareye bakar. Ayrıntı planı ve yalnız ikinci kişinin
     # göründüğü sahne sayılmaz: kahraman onda görünmez, ona bakan sonraki sahnede başka bir adam çizilirdi.
     kahramansiz = [a or bool(t) for a, t in zip(ayrinti, tek_ikinci)]
