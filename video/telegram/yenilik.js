@@ -33,7 +33,7 @@ export const BOLUMLER = [
       ["🎞 Sahneyi Değiştir", "Videonun kartından yalnız beğenmediğin sahne yeniden çizilir. Yazman da yeter: “2. sahnede yağmur yağsın”.", "/gecmis"],
       ["🌍 Başka Dilde Yap", "Aynı kartta Çizmeden Düzelt'in içinde: ses, müzik, altyazı ve dil değişir, görüntü yeniden çizilmez.", ""],
       ["🚦 Kalite Kapısı", "Kusurlu çıkan video herkese açılmaz, nedeniyle sana gelir. Yayın Modu'ndan açılır.", "/yayin_mod"],
-      ["🔎 Video İncelemeleri", "Bot biten her videoyu izler, bulduğu kusura göre sonrakini ayarlar.", "/inceleme"],
+      ["🔎 Video İncelemeleri", "Bot biten her videoyu izler, kendi bulduğu ve senin yazdığın kusura göre sonrakini ayarlar.", "/inceleme"],
     ],
   },
   {

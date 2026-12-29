@@ -315,6 +315,28 @@ test("başkası yazarsa yapay zekâya bile ulaşmaz", async () => {
   assert.equal(b.kuyruk().length, 0);
 });
 
+test("düz yazıyla söylenen bozukluk doğru yere gider: video kusuru kayda ve derse, ekran yanlışı hata defterine", async () => {
+  const kv = { uretim_gecmis: [{ id: "g1", videoId: VID, durum: "yayinda", baslik: "Deniz Feneri", dk: 20, usd: 0.2, ts: Date.now() }], "is_yedek:g1": is("g1", { sahne_promptlari: ["p", "q"] }), kurgu_sakli: [{ id: "g1", ts: Date.now(), sahne: true }], uret_kuyruk: [is("aaaa1111")], onarim_nabiz: String(Date.now()) };
+  const soyle = async (soz, islem) => {
+    const b = kur({ kv, yanitlar: [yap({ is: "sorun_bildir", ...islem })] });
+    await b.yaz(soz);
+    return { b, metin: b.metinler(), tuslar: b.kayit.tg.flatMap((m) => m.reply_markup?.inline_keyboard?.flat() || []).map((d) => d.callback_data) };
+  };
+  const v = await soyle("ya son videoda ikinci sahnede adamın kolu iki tane çıkmış", { deger: "el" }); // sahneyi model yazmasa da Mert'in sözünden bulunur
+  assert.match(v.metin, /KAYDETTİM[\s\S]*Deniz Feneri[\s\S]*2\. sahne: el, kol/);
+  assert.ok(v.tuslar.includes("/cizmeden g1 sahne 2 ayni"));
+  assert.deepEqual(v.b.json("inceleme").videolar[0].k, { el: [2] });
+  assert.equal(v.b.kuyruk().length, 1);
+  assert.match((await soyle("adamın suratı mumya gibi olmuş ilk videoda", { id: VID, deger: "yuz", sahne: 1 })).metin, /1\. sahne: yüz bozuk/);
+  assert.match((await soyle("son video hiç içime sinmedi be", { deger: "bilmem" })).metin, /NE BOZUK\?/);
+  assert.match((await soyle("şu yeni işin kolu bozuk", { id: "aaaa1111", deger: "el" })).metin, /daha üretilmedi/);
+
+  const e = await soyle("kuyrukta süreler yanlış yazıyor bak", { deger: "ekran" });
+  assert.match(e.metin, /Deftere yazdım[\s\S]*Ekran: \/kuyruk/);
+  assert.deepEqual(e.b.json("hata_defteri").map((k) => [k.ad, k.ekran]), [["yanlis", "/kuyruk"]]);
+  assert.equal(e.b.json("inceleme"), null);
+});
+
 test("dolu kuyruk ve uzun sohbette bile istek Groq'un 8000 token sınırına sığar", async () => {
   const kuyruk = Array.from({ length: 30 }, (_, i) => is(`abcdef${10 + i}`, { baslik: "Uzun başlık ".repeat(8) }));
   const chat = Array.from({ length: 10 }, (_, i) => ({ role: i % 2 ? "model" : "user", parts: [{ text: "uzun söz ".repeat(200) }] }));

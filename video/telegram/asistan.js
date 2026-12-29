@@ -12,6 +12,8 @@
  */
 import { bekleyenIzin } from "./anahtar.js";
 import { bul, cizmedenTusu, sahneYaz } from "./cizmeden.js";
+import { KUSURLAR } from "./inceleme.js";
+import { kusurOku, SORULAN } from "./kusur_soyle.js";
 import { acikAyarlar, VIDEO_AYAR } from "./ayar.js";
 import { dizileriOku, diziBaslat, diziSurdur } from "./dizi.js";
 import { secimBaslat } from "./etkilesim.js";
@@ -196,10 +198,10 @@ function sonIstenen(d) {
 
 const YONERGE =
   "Sen Mert'in Telegram botundaki yapay zekâ asistanısın: video üretim hattını, kuyruğu, YouTube kanalını ve podları onun adına yönetirsin. " +
-  "Kısa, samimi, doğal Türkçe konuş, Mert'e hep \"sen\" de; markdown ve slash komutu kullanma.\n" +
-  "- Mert günlük konuşma diliyle, aceleyle, yazım hatalarıyla, noktalamasız ve bazen çok uzun yazar; düşüncesini art arda kısa mesajlara da böler. Son mesajı önceki mesajlarıyla birlikte oku, anlatının içinden ASIL isteğini çıkar. Kendini düzeltirse (\"yok öyle değil\", \"şey olsun\") en son söylediği geçerlidir. Yazımını düzeltme, anlamadığını söylemeden önce en olası anlamı bul.\n" +
-  "- Geçmişte olanı anlatması (\"dün sildim\", \"video bozuk çıktı\") iş emri değildir; yakınıyorsa nedenini DURUM'dan ara ve çözüm öner.\n" +
-  "- Kaç video, kaç para, ne kadar sürer gibi soruları DURUM'daki bakiye, ortalama süre ve maliyetle adım adım hesapla, sonucu ve kısaca nasıl bulduğunu yaz.\n" +
+  "Önce sonucu söyle, gerekirse nedenini ekle: en çok 4 kısa, tam cümle. Samimi, doğal Türkçe konuş, Mert'e \"sen\" de; teknik sözcük, markdown, slash komutu kullanma. Bilmediğine \"bilmiyorum\", tahminine \"tahminim\" de; iş olmadıysa nedenini ve en yakın yolu söyle.\n" +
+  "- Mert günlük dille, aceleyle, yazım hatalarıyla ve noktalamasız yazar; düşüncesini art arda mesajlara böler. Son mesajı önceki mesajlarıyla birlikte oku, anlatının içinden ASIL isteğini çıkar. Kendini düzeltirse (\"yok öyle değil\", \"şey olsun\") en son söylediği geçerlidir. Yazımını düzeltme, anlamadığını söylemeden önce en olası anlamı bul.\n" +
+  "- Geçmişte olanı anlatması (\"dün sildim\") iş emri değildir. Biten videoda ya da ekranda bozukluk söylerse (\"kolu iki tane\", \"kuyrukta süre yanlış\") sorun_bildir çağır; başka yakınmanın nedenini DURUM'dan ara, çözüm öner.\n" +
+  "- Kaç video, kaç para, ne kadar sürer gibi soruları DURUM'daki bakiye, ortalama süre ve maliyetle hesapla, sonra nasıl bulduğunu yaz.\n" +
   "- Mert bir iş isterse açıklama yapma, `yap` aracını çağır. Aynı mesajdaki bütün işleri tek çağrıda, istediği sırayla `islemler` dizisine koy. Aynı işten N tane isterse N öğe yaz.\n" +
   "- Bir hikâye, sahne, kahraman ya da görüntü yazdıysa, cümlesi yarım olsa ve \"yap\" demese de bu yeni video isteğidir; hiçbir şey sormadan `yap` ile video_ekle çağır. Örnek: \"ormanda kaybolan çocuk ve onu bulan ayı\" yazarsa {\"islemler\": [{\"is\": \"video_ekle\", \"konu\": \"Ormanda kaybolan çocuk ve onu bulan ayı\"}]}.\n" +
   "- video_ekle `konu`: tek video istediyse tek cümlelik özü yeter, uzatma ve kelime sayma: son mesajını senarist ayrıca kelimesi kelimesine okur. Önceki mesajlarında bu video için söylediği ayrıntıları öze kat. Birden çok video istediyse her birinin konusuna onun için söylediği HER ayrıntıyı yaz. Mert'in söylemediği olay, kişi ya da son ASLA eklenmez; süre, kalite, ses gibi ayarları konuya değil kendi alanına yaz.\n" +
@@ -665,6 +667,17 @@ const ISLER = {
     },
   },
   otopilot_kapat: { ne: "otopilotu durdurur", hazirla: () => ({ metin: "✈️ Otopilot kapandı", komut: "/otopilot kapat" }) },
+  sorun_bildir: {
+    ne: `bozukluğu kaydeder, düzeltir (id: biten videonun kaydı, belirsizse boş; sahne; deger: ${[...SORULAN, "ses", "ekran"].join("/")})`,
+    hazirla: (o, v, d) => {
+      const soz = String(v.yazi || v.metin || "").slice(0, 400), x = kusurOku(soz), deger = String(v.deger || ""), kod = deger.split(/\W+/).filter((k) => Object.hasOwn(KUSURLAR, k));
+      if (deger === "ekran" && !x.nolar.length) return { ekran: `/kusur ekran ${soz}` };
+      const k = uretilen(d, v.id), bekleyen = !k && kuyrukta(d, v.id);
+      if (bekleyen) return { hata: `${adi(bekleyen)} daha üretilmedi. Senaryosunda ne değişsin, onu yaz.` };
+      const nolar = x.nolar.length ? x.nolar : Number(v.sahne) > 0 ? [Math.round(v.sahne)] : [];
+      return { ekran: `/kusur ${k?.id || "son"} ${(kod.length ? kod : x.kodlar).join(",") || (x.sesli || deger === "ses" ? "ses" : "-")} ${nolar.join(",")}`.trim() };
+    },
+  },
   bota_ozellik: {
     ne: "botun kendi koduna yeni özellik yazar ya da davranışını değiştirir; video işi değildir (metin: ne istediği, bütün ayrıntısıyla)",
     hazirla: (o, v) => (String(v.metin || "").trim() ? { metin: "🧬 İsteğini geliştirme defterime yazdım, bitince haber veririm", komut: `/gelistir ${v.metin}`, basari: /deftere yazdım/ } : { hata: "Botta neyin değişeceğini yazmalısın." }),
@@ -1157,7 +1170,7 @@ export async function asistanYanitla(o, yazi) {
   const sistem = { role: "system", content: `${YONERGE}\n\nDURUM\n${durumMetni(d)}` };
   // Yazının tamamı senariste gider; asistana, ne istendiğini anlayacağı kadarı yeter. Kuyruk ne kadar doluysa yazıya o kadar az yer kalır.
   const sabit = sistem.content.length + JSON.stringify(tools).length;
-  const yer = Math.min(4096, Math.max(2000, ISTEK_ENCOK - sabit));
+  const yer = Math.min(4096, Math.max(1850, ISTEK_ENCOK - sabit));
   const istek = { role: "user", content: metin.length > yer ? `${metin.slice(0, yer * 0.62)}\n(...)\n${metin.slice(-yer * 0.34)}` : metin };
   const onceki = gecmis.slice(-8).map((m) => ({ role: m.role === "user" ? "user" : "assistant", content: kisa(m.parts?.[0]?.text, m.role === "user" ? 1000 : 500) }));
   let harf = sabit + istek.content.length + onceki.reduce((t, m) => t + m.content.length, 0);

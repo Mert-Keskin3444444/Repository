@@ -3,6 +3,7 @@
  * Yazdığı söz deftere yalnız veri olarak girer, burada hiçbir komut çalıştırmaz. Açılacak ekran aşağıdaki listeden seçilir: hepsi yalnız okur.
  */
 import { anahtarsiz } from "./kaset.js";
+import { kusurOku, kusurYaz, mesajVideosu } from "./kusur_soyle.js";
 import { yanlisBildir } from "./onarim.js";
 import { OZELLIKLER } from "./ozellik_liste.js";
 import { kisa } from "./panel.js";
@@ -29,7 +30,7 @@ const dugmeEkrani = (komut) => {
   return ACILAN.has(ad) ? ad : "";
 };
 
-const sade = (x) => String(x || "").toLocaleLowerCase("tr").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ı/g, "i").replace(/[^a-z0-9]+/g, " ").trim();
+export const sade = (x) => String(x || "").toLocaleLowerCase("tr").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ı/g, "i").replace(/[^a-z0-9]+/g, " ").trim();
 const adindan = (yazi) => KENDI.find((x) => yazi.includes(sade(x.ad)))?.komut || EKRANLAR.find(([desen]) => desen.test(yazi))?.[1] || "";
 /** "Takvimde kuyruktaki video yok": önce "-de" ile söylenen ilk yer. */
 const sozdenEkran = (soz) => {
@@ -54,21 +55,35 @@ export function sikayet(metin) {
   return m && { soz: duz.slice(m[0].length), acik: Boolean(m[1]) || m[0].includes("ekran") };
 }
 
-/** Mert'in yazısı bir ekranın yanlışını söylüyorsa deftere yazar, true döner. Başkasından iletilen mesaj onun sözü sayılmaz. */
+/** Asistanın ilettiği şikâyet: sözdeki ekran deftere yazılır, hangi ekran olduğu anlaşılmazsa sorulur. */
+export async function ekraniBildir(o, metin) {
+  const soz = kisa(anahtarsiz(metin), 400), ekran = sozdenEkran(soz);
+  return ekran && soz ? yanlisBildir(o, o.a.guncellemeIsle, ekran, soz) : ekranSor(o, ekran, soz);
+}
+
+const VIDEO_SOZU = /\b(?:bozuk|kotu|garip|tuhaf|sacma|yanlis|hatali|degisik|fazla|eksik|olmamis|kayik|kopuk|cirkin|duzgun degil|iki tane|uc tane|degisiyor|kipirdamiyor|uymuyor)\b/;
+/** Mert'in yazısı bir ekranın yanlışını ya da videodaki kusuru söylüyorsa kaydeder, true döner. Başkasından iletilen mesaj onun sözü sayılmaz. */
 export async function yanlisYaniti(o, msg, metin, isle) {
   if (metin.startsWith("/") || msg?.forward_origin || String(msg?.from?.id) !== String(o.env.TELEGRAM_USER_ID) || String(o.chatId) !== String(o.env.TELEGRAM_USER_ID)) return false;
   const asil = msg.reply_to_message, istem = String(asil?.text || "");
   const satir = (ad) => istem.match(new RegExp(`^${ad}: (.+)$`, "m"))?.[1] || "";
   const soruldu = istem.startsWith(ISTEM);
+  // Videonun mesajına "kolu bozuk çıkmış" diye yanıt: "hata var" demesi gerekmez
+  const videosu = asil && !soruldu && metin.length <= 300 ? await mesajVideosu(o, asil) : null, kusur = kusurOku(metin);
+  const kusuru = () => kusurYaz(o, { id: videosu ? String(videosu.id) : "", ...kusur }).then(() => true);
+  if (videosu && !sikayet(metin) && (kusur.kodlar.length || kusur.sesli) && VIDEO_SOZU.test(sade(metin))) return kusuru();
   const s = soruldu ? { soz: [satir("Yazdığın"), metin].filter(Boolean).join(". "), acik: true } : sikayet(metin);
   if (!s || (!s.acik && asil && !asil.reply_markup?.inline_keyboard)) return false; // "Konunu yaz" istemine "Sorun var diyen robot" yanıtı konudur
   const soz = kisa(anahtarsiz(s.soz), 400);
   const ekran = (soruldu && dugmeEkrani(satir("Ekran"))) || (asil && !soruldu && mesajEkrani(asil)) || sozdenEkran(soruldu ? metin : soz) || sozdenEkran(soz);
+  if (!soruldu && (kusur.kesin || (!ekran && kusur.video && kusur.kodlar.length))) return kusuru(); // kartı ya da ekranı değil, videonun kendisi bozuk
   if (ekran && soz) return yanlisBildir(o, isle, ekran, soz).then(() => true);
   if (!s.acik && !asil && soz) return false; // "Sorun var, videoda ses yok": ekran değil, sohbet
-  await o.a.tgCall(o.env.TELEGRAM_BOT_TOKEN, "sendMessage", {
+  await ekranSor(o, ekran, soz);
+  return true;
+}
+const ekranSor = (o, ekran, soz) =>
+  o.a.tgCall(o.env.TELEGRAM_BOT_TOKEN, "sendMessage", {
     chat_id: o.chatId, text: [ISTEM, ekran && `Ekran: ${ekran}`, soz && `Yazdığın: ${soz}`, "Bu mesaja yanıt yaz."].filter(Boolean).join("\n"),
     reply_markup: { force_reply: true, input_field_placeholder: "Örn: kuyrukta süre yanlış" },
   });
-  return true;
-}
