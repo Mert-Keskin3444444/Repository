@@ -506,7 +506,9 @@ async function kanalDersiYenile(env) {
   // eskiden sessizce ertesi güne kalıyordu, koç bir gün boyunca "henüz ölçülmedi" dedi (29 Aralık).
   const metin = videolar.length ? kanalDersi(videolar) + (await tutanDersi(panelOrtami(env), videolar)) : eski?.metin || "";
   if (videolar.length) {
-    await env.CHAT_MEMORY.put("kanal_dersi", JSON.stringify({ ts: Date.now(), metin }));
+    // Herkese açık video yoksa koç ölçmez: nedeni yazılır, kanal her saat yeniden okunmaz.
+    const hata = videolar.some((v) => v.status?.privacyStatus === "public") ? undefined : "herkese açık video yok";
+    await env.CHAT_MEMORY.put("kanal_dersi", JSON.stringify({ ts: Date.now(), metin, hata }));
     return kocYenile(env, kvGet, token, videolar);
   }
   // Okuma işlevleri hatayı yutar: neden aynı adrese en küçük istekle sorulur.
