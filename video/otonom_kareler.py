@@ -781,9 +781,32 @@ def _isaret_ayir(kalip: re.Pattern, sahneler: list[str]) -> tuple[list[str], lis
     return [kalip.sub("", s).strip() for s in sahneler], [benzetmesiz(m[1], cizim) if (m := kalip.search(s)) else "" for s in sahneler]
 
 
+_COCUK_SOZU = re.compile(r"\b(?:child|kid|girl|boy|teen\w*|toddler|baby|(?:\d|1\d|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\w+teen)[- ]years?[- ]old)\b", re.I)
+
+
+def ikinciyi_adiyla(metin: str, ikinci: str) -> str:
+    """İkinci kişi "the granddaughter, a girl of six" ise sahnedeki "the girl" -> "the granddaughter": kucaklama, kaldırma, bakılan kişi kuralları
+    onu adından tanır (29 Aralık). Kahraman da o sözle anılabiliyorsa ya da başka bir "girl" varsa metin aynen döner."""
+    from otonom_denetci import _insan
+
+    m = re.match(r"(the\s+[^,]{2,40}),\s+(?:an?|one)\s+([^,.]*)", ikinci, re.I)
+    tur = m and re.search(r"\b(girl|boy|man|woman|child|toddler|baby)\b", m[2], re.I)
+    kim = (_cumleler(metin) or [""])[0]
+    if not tur or re.search(rf"\b{tur[1]}\b", m[1], re.I) or not re.search(rf"\bthe\s+(?:[\w-]+\s+){{0,2}}{tur[1]}\b", metin, re.I):
+        return metin
+    ad, n = m[1][4:].strip(), tur[1].lower()
+    # Kahraman o sözle anılamaz: çocuk sözünde yetişkin, "man" sözünde kadın ya da hayvan
+    olmaz = not _insan(kim) and gercek_beden(kim) or (not _COCUK_SOZU.search(kim) if n not in ("man", "woman") else (_DISIL if n == "man" else _ERIL).search(kim) or _COCUK_SOZU.search(kim))
+    belirli = rf"\b(the)\s+(?:(?:little|small|young|tiny|old|elderly)\s+)*((?:sleeping|tired|frightened|scared|sick|poor|smiling|laughing|crying|weeping|shivering|sad|happy)\s+)?{n}\b"
+    if not olmaz or len(re.findall(belirli, metin, re.I)) != len(re.findall(rf"\b(?:{n}s?|{n}ren|{'women' if n == 'woman' else 'men' if n == 'man' else 'babies'})\b", metin, re.I)):
+        return metin
+    return re.sub(belirli, lambda x: f"{x[1]} {x[2] or ''}{ad}", metin, flags=re.I)
+
+
 def ikinci_ayir(sahneler: list[str]) -> tuple[list[str], list[str]]:
     """(ikinci kişinin cümlesi çıkarılmış sahneler, her sahnedeki ikinci kişinin tarifi ya da "")."""
-    return _isaret_ayir(IKINCI, sahneler)
+    metinler, tarifler = _isaret_ayir(IKINCI, sahneler)
+    return [ikinciyi_adiyla(m, t) if t else m for m, t in zip(metinler, tarifler)], tarifler
 
 
 def nesne_ayir(sahneler: list[str]) -> tuple[list[str], list[str]]:

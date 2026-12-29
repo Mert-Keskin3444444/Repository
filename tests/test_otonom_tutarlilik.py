@@ -514,6 +514,21 @@ def test_yakin_planda_yalniz_ikinci_kisi_taninir(olay, yalniz):
     assert k.yalniz_ikinci(DAGCI, olay, KARDES) is yalniz and not k.yalniz_ikinci(DAGCI, olay, "")
 
 
+@pytest.mark.parametrize("bas, ikinci, olay, beklenen", [
+    ("dede", "torun", "The old man carries the little girl in his arms.", "The old man carries the granddaughter in his arms."),
+    ("dede", "torun", "He lifts the sleeping girl. Close-up, focus on the girl.", "He lifts the sleeping granddaughter. Close-up, focus on the granddaughter."),
+    ("tilki", "torun", "The fox licks the girl's cheek.", "The fox licks the granddaughter's cheek."), ("kadin", "komsu", "She hands the old man a cup.", "She hands the neighbor a cup."),
+    ("dede", "torun", "A girl waves as the girl laughs.", ""), ("kiz", "torun", "The girl hugs the granddaughter.", ""), ("dede", "komsu", "The old man opens the door.", ""),
+    ("dede", "torun", "The girls run.", "")])
+def test_ikinci_kisi_genel_adiyla_anilinca_adi_yazilir(bas, ikinci, olay, beklenen):
+    """"The girl" denen torunda kucaklama, kaldırma ve bakılan kişi kuralları hiç işlemiyordu (29 Aralık)."""
+    bas = {"dede": "A retired tram driver of seventy-eight, stooped and thin.", "tilki": "A red fox with a white-tipped tail.", "kadin": "A young woman of twenty-five with red hair.",
+           "kiz": "A girl of ten with red hair."}[bas]
+    ikinci = {"torun": "the granddaughter, a girl of six with curly light brown hair.", "komsu": "the neighbor, an old man of seventy with a white beard."}[ikinci]
+    [metin], [tarif] = k.ikinci_ayir([f"{bas} A small attic room. Second character: {ikinci} {olay}"])
+    assert (metin, tarif) == (f"{bas} A small attic room. {beklenen or olay}", ikinci)
+
+
 @pytest.mark.parametrize("bas, ikinci, olay, yalniz", [
     ("dede", "torun", "The granddaughter whispers into the old man's ear.", False), ("dede", "torun", "The granddaughter smiles at the old man.", False),
     ("dede", "torun", "The granddaughter tugs at her grandfather's sleeve.", False), ("postaci", "ogul", "The son looks up at his mother.", False),
