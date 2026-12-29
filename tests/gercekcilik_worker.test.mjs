@@ -187,6 +187,17 @@ test("dünyada anılan kıyının yanı ayrı yer değildir, uzaktakinin yanı a
   assert.match(yaz("Elsewhere, by the rushing river", ORMAN.replace("wide, rushing river. The river lies", "clearing. The clearing lies").replace("filled with smoke", "over a distant rushing river")).metin, /Elsewhere, by the rushing river/);
 });
 
+test("dünyanın sağını solunu yineleyen cümle sahneden düşer, işi ya da yeni bir şeyi anlatan kalır", () => {
+  const KOY = "An icy rural mountain road covered in thick white snow. The snow-clogged path lies on the left, a cluster of small wooden cottages stands on the right. A pale overcast grey sky, soft daylight";
+  const yaz = (cumle) => olc({ ...paket({ dunya: KOY }), sahneler: ["He shovels the deep snow away, back bending", "He pushes the old cart uphill, shoulders straining", "He drags the wooden plank over the snow, breath steaming"]
+    .map((x) => ({ yer: "", ara: "", seslendirme: "Yaşlı adam karda durmadan yolu açtı ve yürüdü!", prompt: `${x}. ${cumle} Snow drifts past his face. Waist-up medium tracking shot, 35mm lens.` })) }, "sinematik", "Yaşlı adam karda yolu açar").sahneler[1].prompt;
+  const say = (x) => x.match(/on the right/g).length;
+  assert.equal(say(yaz("The snow-clogged path lies on the left, the cottages stand on the right.")), 1);
+  assert.equal(say(yaz("The path on the left and the cottages on the right.")), 1);
+  assert.match(yaz("A broken lantern lies on the right."), /A broken lantern lies on the right\./);
+  assert.match(yaz("The cottages on the right tremble in the wind."), /The cottages on the right tremble/);
+});
+
 test("göğe ve renge benzeyen sözlere dokunulmaz", () => {
   for (const x of [
     "rough grey sea under a dark grey sky", "a clear blue sky, red roofs", "the sky above the red roofs is grey", "midday with bright sun, clear sky, soft golden light, muted palette",
