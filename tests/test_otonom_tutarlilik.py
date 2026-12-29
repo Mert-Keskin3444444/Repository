@@ -3646,6 +3646,30 @@ def test_ortadaki_kisi_ilk_cumlede_de_ortada_sayilir(olay, sira):
     assert sorted(range(3), key=yerler.__getitem__)[1] == (1 if sira is None else sira)
 
 
+@pytest.mark.parametrize("olay, cumle", [
+    ("The ferry captain sits between the son and the grandmother, one arm around each of them.", "The main character has only two arms: one lies around the son, the other lies around the grandmother."),
+    ("She hugs the crying son and the old grandmother close.", "The main character has only two arms: one lies around the son, the other lies around the grandmother."),
+    ("She wraps her arms around both of them.", "The main character has only two arms: one lies around the son, the other lies around the grandmother."),
+    ("The grandmother embraces her and the son.", "The grandmother has only two arms: one lies around the main character, the other lies around the son."),
+    ("She leads the son and the grandmother across the deck, holding their hands.", "The main character has only two hands: one holds the hand of the son, the other holds the hand of the grandmother."),
+    ("She holds the son and the grandmother by the hand.", "The main character has only two hands: one holds the hand of the son, the other holds the hand of the grandmother."),
+    ("She hugs the son and smiles.", ""), ("She hugs the son while the grandmother holds the cup.", ""), ("All three hug each other.", ""), ("She holds the son's hand.", ""), ("The son hugs her.", "")])
+def test_ikisine_birden_sarilanin_kollari_sayilir(olay, cumle):
+    """İki kolu omuzlarda olan kaptanın kucağında iki eli daha duruyordu (29 Aralık)."""
+    assert k.ikisini_tutan(_UC_BAS, olay, _UC_OGUL, _UC_NINE) == cumle
+    metin = k.sahne_promptu(_UC_BAS, olay, _UC_SON, ikinci=_UC_OGUL, ucuncu=_UC_NINE)
+    assert metin.count("has only two") == (1 if cumle or "She hugs the son" in olay else 0) and cumle in metin
+
+
+def test_kucaklayan_kahraman_degilse_onun_kollari_yazilmaz():
+    kol = "The main character has only two arms and both of them hold the {}."
+    for olay, kim in (("She hugs the grandmother while the son waves.", "grandmother"), ("She carries the son in her arms.", "son"), ("The grandmother hugs the son.", ""), ("The son hugs her.", "")):
+        metin = k.sahne_promptu(_UC_BAS, olay, _UC_SON, ikinci=_UC_OGUL, ucuncu=_UC_NINE)
+        assert (kol.format(kim) in metin) if kim else "has only two arms" not in metin, olay
+    assert "has only two arms" not in k.sahne_promptu(_UC_BAS, "The son hugs her.", _UC_SON, ikinci=_UC_OGUL)
+    assert kol.format("son") in k.sahne_promptu(_UC_BAS, "She kneels and hugs him.", _UC_SON, ikinci=_UC_OGUL)
+
+
 def test_uc_kisilik_uzun_metinde_yer_ve_isik_kalir_kisi_tarifi_kisalir():
     """Giysiler ilk cümlede, görünüşler portrelerdedir; tarifler uzun kalınca mekânın ve ışığın cümlesi düşüyordu."""
     olay = "The ferry captain leads the son and the grandmother across the wet deck. Yellow lamp light strikes from the left. Wide shot, 35mm lens at eye level."

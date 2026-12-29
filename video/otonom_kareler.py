@@ -2485,6 +2485,9 @@ def kucaktaki(bas: str, ozel: str, ikinci: str) -> str:
     nesnesi = (rf"\s+(?:(?:up|over)\s+)?(?:(?:the|a|an|his|her|their)\s+)?(?:(?!(?:the|an?|and|while|as|but|with|for|to|past)\b)[\w-]+\s+){{0,3}}"
                rf"{re.escape(adi.split()[-1])}\b(?!['’]s)")
     kucak = re.search(rf"\b(?:{_SARILIR}|{_TASIR}){nesnesi}|\b{_SARILIR}\s+(?:it|him|her)\b", ozel, re.I)
+    # "The son hugs her": saran ikinci kişidir, kahramanın kolları değil
+    if kucak and re.search(rf"\b{re.escape(adi.split()[-1])}\s+(?:\w+ly\s+|then\s+)?$", ozel[:kucak.start()], re.I):
+        return ""
     # Sırt çantasında ya da sepette taşınanı kollar tutmaz
     kapta = kucak and re.match(r"[^.;]{0,20}\b(?:in|inside)\s+(?:his|her|a|an|the)\s+(?:[\w-]+\s+){0,2}(?:\w*pack|bag|basket|sack|sling|crate|"
                                r"box|cage|cart|bucket|pocket|hood|wheelbarrow)\b", ozel[kucak.end():], re.I)
@@ -3369,17 +3372,19 @@ def giysileri_dusen(tarif: str) -> str:
     return ", ".join(x for x in (yeni[0], _sirala(yeni[1:]) if yeni[1:] else "") if x) + "."
 
 
-def ortadaki(bas: str, ozel: str, ikinci: str, ucuncu: str) -> int | None:
-    """Üç kişiden ortada duranın sırası (0 kahraman): "She sits between the son and the grandmother" -> 0. Söylenmiyorsa None."""
+def _ucunden_kimi(bas: str, ikinci: str, ucuncu: str):
+    """Sözde ilk anılanın sırasını (0 kahraman, 1 ikinci, 2 üçüncü) veren işlev; üçü de anılmıyorsa None verir."""
     from otonom_denetci import _insan
 
     adlar = [rf"\b{re.escape(_ad(x))}\b" for x in (bas, ikinci, ucuncu)]
     if _insan(bas) == 1:
         adlar[0] = rf"{adlar[0]}|\b(?:he|she|him|her)\b(?!\s+\w)|\bs?he\b"
+    return lambda x: min(((m.start(), n) for n, ad in enumerate(adlar) if (m := re.search(ad, x, re.I))), default=(0, None))[1]
 
-    def kim(x: str) -> int | None:
-        return min(((m.start(), n) for n, ad in enumerate(adlar) if (m := re.search(ad, x, re.I))), default=(0, None))[1]
 
+def ortadaki(bas: str, ozel: str, ikinci: str, ucuncu: str) -> int | None:
+    """Üç kişiden ortada duranın sırası (0 kahraman): "She sits between the son and the grandmother" -> 0. Söylenmiyorsa None."""
+    kim = _ucunden_kimi(bas, ikinci, ucuncu)
     for c in _cumleler(ozel):
         if not (m := re.search(r"\bbetween\s+(?:(them|the two)\b|((?:[\w'’-]+\s+){0,3}?[\w'’-]+)\s+and\s+((?:[\w'’-]+\s+){0,3}?[\w'’-]+)(?=[,.;]|$|\s))", c, re.I)):
             continue
@@ -3389,6 +3394,37 @@ def ortadaki(bas: str, ozel: str, ikinci: str, ucuncu: str) -> int | None:
         if None not in (a, b) and a != b:
             return 3 - a - b
     return None
+
+
+UC_KOL = "{} has only two arms: one lies around {}, the other lies around {}."
+UC_EL = "{} has only two hands: one holds the hand of {}, the other holds the hand of {}."
+
+
+def ikisini_tutan(bas: str, ozel: str, ikinci: str, ucuncu: str) -> str:
+    """Yanındaki ikisine birden sarılan ya da ikisinin elinden tutan kişinin kollarını sayan cümle, yoksa "". "One arm around each of them" yazan karede kaptanın iki kolu
+    omuzlardaydı, iki eli daha kucağında duruyordu (29 Aralık)."""
+    kim = _ucunden_kimi(bas, ikinci, ucuncu)
+    adlar = ["the main character", *(re.split(r",|\b(?:is|with|has)\b", x)[0].strip().rstrip(".") for x in (ikinci, ucuncu))]
+    ikili = r"(?:them(?! (?:to|away|off)\b)|both|the two|(?:(?:the|her|his)\s+)?(?:[\w'’-]+\s+){1,3}?and\s+(?:(?:the|her|his)\s+)?(?:[\w'’-]+\s+){0,2}[\w'’-]+)"
+    sarilir = re.compile(rf"\b(?:one|an) arm around (?:each|both)\b|\barms\s+(?:\w+\s+)?(?:around|about)\s+{ikili}|\b{_SARILIR}\s+{ikili}", re.I)
+    tutar = re.compile(rf"\b(?:hold|tak)(?:s|es|ing)\s+(?:both\s+)?(?:of\s+)?(?:their|both)\s+hands\b|\b(?:hold|tak)(?:s|es|ing)\s+(?:{ikili})\s+by the hands?\b|\b(?:a|one) hand (?:in|of) each\b", re.I)
+    for c in _cumleler(ozel):
+        for kalip, cumle in ((sarilir, UC_KOL), (tutar, UC_EL)):
+            if not (m := kalip.search(c)) or (yapan := kim(re.split(r"\b(?:while|as)\b", c[:m.start()])[-1])) is None:
+                continue
+            otekiler = [n for n in range(3) if n != yapan]
+            # "hugs the son and smiles": sarıldığı ikisi değildir
+            if re.search(r"\band\b", m[0]) and {kim(x) for x in re.split(r"\band\b", re.sub(rf"^.*?(?:{_SARILIR}|around|about|\w+ing|\w+s)\s", "", m[0], count=1, flags=re.I))} != {*otekiler}:
+                continue
+            return cumle.format(adlar[yapan][:1].upper() + adlar[yapan][1:], *(adlar[n] for n in otekiler))
+    return ""
+
+
+def _uclu_iki_kol(bas: str, ozel: str, ikinci: str, ucuncu: str) -> str:
+    """_iki_kol, kucaklayan gerçekten kahramansa: "The grandmother hugs the son" yazan sahnede çocuğu tutan kahramanın kolları değildir."""
+    kim = _ucunden_kimi(bas, ikinci, ucuncu)
+    benim = " ".join(c for c in _cumleler(ozel) if (m := re.search(rf"\b(?:{_SARILIR}|{_TASIR})", c, re.I)) and kim(re.split(r"\b(?:while|as)\b", c[:m.start()])[-1]) in (0, None))
+    return next((x for x in (_iki_kol(bas, benim, y) for y in (ikinci, ucuncu)) if x), "") if benim and not KOLLAR_YAZILI.search(ozel) else ""
 
 
 def iki_kisilik(bas: str, ozel: str, ikinci: str, yakin: bool, ucuncu: str = "") -> str:
@@ -3657,7 +3693,7 @@ def sahne_promptu(bas: str, ozel: str, son: str, kimlik: str = KIMLIK, ikinci: s
 
     yuz_sira = _SIRA[1 + bool(ikinci) + bool(ucuncu) + bool(nesne):]
 
-    kollar = _iki_kol(bas, ozel, ikinci) if ikinci and no != AYRINTI else ""
+    kollar = "" if not ikinci or no == AYRINTI else ikisini_tutan(bas, ozel, ikinci, ucuncu) or _uclu_iki_kol(bas, ozel, ikinci, ucuncu) if ucuncu else _iki_kol(bas, ozel, ikinci)
     ucan = ucan_kus(bas, ozel, ikinci) if no != AYRINTI else ""
     if ucan == _ad(bas):
         beden, ortak = beden.replace(", both wings at its sides", ""), [_AYAKTA.sub("", _KAPALI_KANAT.sub("wings spread wide", y)) for y in ortak]
