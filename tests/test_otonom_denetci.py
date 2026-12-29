@@ -1525,6 +1525,17 @@ def test_kalabalik_yerde_tek_kisi_sorulmaz(yer, sorulur):
     assert [any(q[0] == "kisi" for q in s) for s in (d.ana_sorulari(bas), d.sahne_sorulari(bas, "He laughs. Medium shot."))] == [sorulur] * 2
 
 
+def test_kalabalik_yerde_el_ve_ayak_yine_sayilir():
+    """"Busy city street" filminde gazeteci çocuk üç ayaklı çizildi, hiçbir soru sormadığı için geçiyordu."""
+    bas = "A newspaper boy of twelve with red hair, wearing a brown vest. A busy city street in the morning."
+    turler = lambda ozel, ikinci="": [t for t, *_ in d.sahne_sorulari(bas, f"{ozel} Full-body shot.", ikinci)]
+    assert {"el", "ayak"} <= set(turler("He runs beside the tram.")) and "kisi" not in turler("He runs beside the tram.")
+    assert ("el", 4, True) in d.sahne_sorulari(bas, "He laughs. Full-body shot.", "The baker, a stout man in a white apron.")
+    assert {"el", "ayak"} <= {t for t, *_ in d.ana_sorulari(bas)} and not {"kisi", "cins"} & {t for t, *_ in d.ana_sorulari(bas)}
+    for ozel in ("The crowd around him claps.", "He bows to the audience.", "A stranger grabs his arm."):          # onların elleri de sayılırdı
+        assert not {"el", "ayak"} & set(turler(ozel))
+
+
 def test_onluk_gomlegin_ustunde_sorulur():
     assert ("gorunum", "Is the man wearing a blue apron?", True) in d.ana_sorulari(BALIKCI)
 
@@ -1716,6 +1727,39 @@ def test_kimsesiz_filmde_insan_sorulur(bas, ozel, sorulur):
         assert soru in d.ana_sorulari(bas) and 0.35 < d.ESIK["kimse"] < 0.95
         onarim = d.onarim_metni(bas, soru)
         assert onarim.startswith("Remove the person") and "clothes" not in onarim
+
+
+@pytest.mark.parametrize("hayvan, sorulur", [("elephant", True), ("humpback whale", True), ("snake", True), ("octopus", True), ("hermit crab", True), ("monkey", False),
+                                            ("humanoid frog", False)])
+def test_kimsesiz_film_beden_cumlesi_olmayan_hayvanda_da_sorulur(hayvan, sorulur):
+    bas = f"A small {hayvan} with dark eyes and a red scarf. A quiet shore."
+    assert (("kimse", d.KIMSE, False) in d.sahne_sorulari(bas, "It moves along the shore.")) == sorulur
+    assert ("kimse", d.KIMSE, False) not in d.sahne_sorulari(bas, "It moves toward the fisherman.")
+
+
+ADAM = "A man of forty with short grey hair, wearing a brown coat. A quiet yard."
+
+
+@pytest.mark.parametrize("ozel", [
+    *(f"He lifts it. Key object: the box, {t} with a lid." for t in (
+        "a hand-sized box", "an arm-long oar", "a man-long boat", "a man-high clock", "a hand-held lamp", "a hand-carved box", "a hand drill", "a voice recorder",
+        "a newspaper with a photo of a ship", "a poster of a red racing car", "a statue-like vase")),
+    "He knocks on the neighbor's door.", "He reads his father's letter.", "He turns the captain's wheel.", "He sits in the driver's seat.", "He closes the photo album.",
+    "He feeds the baby elephant.", "The guard dog barks at him.", "He takes the baby turtle to the sea."])
+def test_olcu_sahipli_esya_ve_kisisiz_resim_baskasi_degildir(ozel):
+    """Senaryo büyük eşyaya hep "arm-long", "man-high" yazar: o filmlerde kişi ve el sayısı hiç sorulmuyordu."""
+    assert not d._baskasi(ADAM, ozel)
+    assert {"kisi", "el"} <= {t for t, *_ in d.sahne_sorulari(ADAM, f"{ozel} Medium shot from the waist up.")}
+
+
+@pytest.mark.parametrize("ozel", [
+    "A hand reaches out of the fog.", "A pale hand grabs his sleeve.", "A voice calls him.", "He looks at a photo of his wife.", "He holds a photograph of two children.",
+    "He looks at a photo of Emily.", "He studies a portrait of an old sailor.", "He looks at the photo.", "He enters the baker's shop.", "He takes his son's hand.",
+    "He hugs his father-in-law.", "He meets a mother-daughter pair.", "The neighbor opens the neighbor's door.", "He looks into the hand mirror.",
+    "He hands his father's letter to the clerk.", "He lifts a crying baby.", "A guard sits by the door.", "He opens his son's door and sees him asleep.",
+    "He finds a soldier's helmet."])
+def test_gercekten_baska_biri_olabilen_sahne_yine_sayilir(ozel):
+    assert d._baskasi(ADAM, ozel)
 
 
 def test_cikan_sapka_hala_basta_mi():

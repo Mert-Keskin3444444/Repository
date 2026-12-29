@@ -3201,10 +3201,15 @@ def _dusecek_sahne(cumleler: list[str], bas: str, tarifler: list[str]) -> int | 
 # kendi giysisiyle anan cümle EN BAŞTA durunca dört karenin dördünde ikisi de vardı ve giysiler karışmadı; ikinci kişinin tarifinden sonra durunca biri bozuktu.
 # Kadınla erkekte de yazılır: cümlesiz karede hasta doktorun arkasında kayboldu, doktor onun şalını ve geceliğini giydi; aynı tohum ve referanslarla cümle ikisini de
 # düzeltti. Boksörün kazınmış başına eklenen saç, baş cümlede _basi ile anılınca gelmedi (29 Aralık).
-IKI_KISILIK = "{} act in this shot, each only in {} own clothes: the {}{} in {}, the {}{} in {}."
+IKI_KISILIK = "{} act in this shot, each only in {} own clothes: {}{} in {}, {}{} in {}."
 _GIYER = re.compile(r"\b(?:wearing|wears|dressed in)\s+(.+?)(?=[.;]|$|,?\s+(?:and\s+)?(?:holding|carrying|gripping|clutching|leaning|standing|sitting)\b)", re.I)
 _GIYSI_DEGISIR = (r"\b(?:takes?|taking|puts?|putting|pull(?:s|ing)?|wrap(?:s|ping)?|drap(?:es|ing)|hand(?:s|ing)|giv(?:es|ing)|lend(?:s|ing)|remov(?:es|ing)|slip(?:s|ping)?|"
                   r"wear(?:s|ing)|tie(?:s|d)|button(?:s|ing)|throw(?:s|ing)|tear(?:s|ing)|lay(?:s|ing)|chang(?:es|ing)|swap(?:s|ping)?|trad(?:es|ing))\b[^.;]*\b{}\b")
+
+
+# Denetçinin sormadığı seyrek giysiler: "a white judogi" iki kişilik cümlede yine geçer
+_NADIR_UST = re.compile(r"\b((?:an?\s+)?(?:(?!(?:and|or|with|of|in|his|her|the|a|an|wearing)\b)[\w-]+,?\s+){0,3}(?:peacoat|sundress|nightshirt|nightdress|cassock|(?:nun's|monk's) habit|tutu|thobe|djellaba|burqa|yukata|hakama|"
+                        r"qipao|cheongsam|ao dai|tabard|fleece|bolero|karategi|judogi|gi|polo))\b(?!\s+(?:lining|collar|shirt|hat|pattern|player|ball|blanket|rug|mat|throw|bag)\b)", re.I)
 
 
 def _giydikleri(tarif: str, yakin: bool) -> list[str]:
@@ -3213,7 +3218,7 @@ def _giydikleri(tarif: str, yakin: bool) -> list[str]:
 
     ortak = _cumleler(tarif)
     kendi = " ".join(c for c in ortak if c not in _dunya(ortak))
-    m, ust = _GIYER.search(kendi), _gorunum(kendi).get("ust", "")
+    m, ust = _GIYER.search(kendi), _gorunum(kendi).get("ust", "") or ((n := _NADIR_UST.search(kendi)) and n[1])
     if not ust:
         return []
     if not m:
@@ -3229,33 +3234,42 @@ def _giydikleri(tarif: str, yakin: bool) -> list[str]:
 _KEL = re.compile(r"\b(?:(shaved|shaven|bald)\s+(?:head|scalp)|head\s+(?:is\s+)?(?:\w+ly\s+)?(shaved|bald)|(bald)(?!\s+(?:eagle|spot|patch|vulture|ibis))|(buzz) ?cut)\b", re.I)
 
 
+_TOPLU_SAC = re.compile(r"(?:\bwith|\band|,)\s+((?:(?:an?|two|twin)\s+)?(?:(?!(?:and|or|with|of|in|his|her|the|a|an)\b)[\w-]+,?\s+){0,4}?(?:braids?|plaits?|pigtails|ponytail|bun|topknot|bob|mohawk|afro|dreadlocks|cornrows|curls|mullet|(?:crew|pixie|bowl|pageboy|boy)[- ]cut))\b"
+                        r"(?!\s+of\b|\s+(?:in|on)\s+(?!(?:his|her)\s+(?:head|hair)\b))", re.I)
+
+
 def _basi(tarif: str) -> str:
-    """" with a shaved head", " with slicked blond hair": yazılmayınca kazınmış başlı boksöre dört karenin üçünde saç çizildi."""
+    """" with a shaved head", " with slicked blond hair", " with two brown braids": yazılmayınca kazınmış başlı boksöre dört karenin üçünde saç çizildi.
+    Sakal ve bıyık yazılmaz: yazılmadan da doğru çizildi, cümleyi uzatıyordu (29 Aralık)."""
     from otonom_denetci import _gorunum
 
     ortak = _cumleler(tarif)
     kendi = " ".join(c for c in ortak if c not in _dunya(ortak))
     if m := _KEL.search(kendi):
         return " with a buzz cut" if m[4] else f" with a {(m[1] or m[2] or m[3]).lower()} head"
-    sac = _gorunum(kendi).get("sac", "")
+    sac = _gorunum(kendi).get("sac", "") or ((m := _TOPLU_SAC.search(kendi)) and m[1])
     return f" with {sac}" if sac else ""
 
 
 def iki_kisilik(bas: str, ozel: str, ikinci: str, yakin: bool) -> str:
     """İki insanın olduğu sahnenin ilk cümlesi: ikisi de karede ve herkes kendi giysisinde. Giysi el değiştiriyorsa ya da biri yazılmamışsa ""."""
-    from otonom_denetci import _cinsi, _insan, _yalniz_yonu
+    from otonom_denetci import _insan, _yalniz_yonu, adindan_cinsi
 
     if not ikinci or _insan(bas) != 1 or _insan(ikinci) != 1 or _yalniz_yonu(bas, ozel, ikinci):
-        return ""
-    erkek = [_cinsi(x) in ("man", "boy") for x in (bas, ikinci) if _cinsi(x)]
-    if len(erkek) < 2:
         return ""
     biz, onun = _giydikleri(bas, yakin), _giydikleri(ikinci, yakin)
     if not biz or not onun or any(re.search(_GIYSI_DEGISIR.format(re.escape(x.split()[-1])), ozel, re.I) for x in biz + onun):
         return ""
-    a, b = _cinsi(bas), _cinsi(ikinci)
-    kim = f"Two {'women' if a == 'woman' else 'men' if a == 'man' else a + 's'}" if a == b else f"A {a} and a {b}"
-    return IKI_KISILIK.format(kim, "their" if erkek[0] != erkek[1] else "his" if erkek[0] else "her", _kisa_ad(bas), _basi(bas), _sirala(biz), _kisa_ad(ikinci), _basi(ikinci), _sirala(onun))
+    a, b = adindan_cinsi(bas), adindan_cinsi(ikinci)
+
+    def adi(tarif: str) -> str:
+        ad = _kisa_ad(tarif)
+        return ad if re.match(r"(?:his|her|their|its|my)\s", ad, re.I) else f"the {ad}"        # "the his mother" değil
+
+    # "A nurse of thirty": cinsi yazılmayan kişi de ötekinin giysisini giymesin
+    kim = "Two people" if not a or not b else f"Two {'women' if a == 'woman' else 'men' if a == 'man' else a + 's'}" if a == b else f"A {a} and a {b}"
+    onlarin = {(True, True): "his", (False, False): "her"}.get((a in ("man", "boy"), b in ("man", "boy")), "their") if a and b else "their"
+    return IKI_KISILIK.format(kim, onlarin, adi(bas), _basi(bas), _sirala(biz), adi(ikinci), _basi(ikinci), _sirala(onun))
 
 
 def _ikinci_hayvan(ikinci: str, son: str) -> dict[str, str]:
@@ -3974,6 +3988,9 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
         silinen = "person" if _insan(bas) and _ad(bas) not in KISI else _kisa_ad(bas)
         durus = YUZER_DURUS if _uzuvsuz(bas, _YUZER) else DORT_AYAK_YAN if gercek_beden(bas) and _ad(bas) in _DOGRULAN and not _DIK_DURAN.search(_cumleler(bas)[0]) else "standing at a three-quarter angle" if gercek_beden(bas) else "facing the camera"        # karşıdan çizilen penguenin yüzü bozuktu
         portre = esya_yaz(YAN_PORTRE.format(_kisa_ad(bas), "seen at a three-quarter angle" if _esya_mi(bas) else durus), bas)
+        # Giysinin adı yazılmayınca yağmurda ıslanan düz lacivert mayoya çizgi geldi, sonraki üç sahne de çizgili çıktı (29 Aralık)
+        if _insan(bas) and (giydigi := _giydikleri(bas, False)):
+            portre = portre.replace("the same colors and materials.", f"the same colors and materials: {_sirala(giydigi)}.")
         if _esya_mi(bas):           # tarif yazılmayınca kâğıt geminin kırmızı bayrağı portrede kayboldu
             portre = f"{portre} {_cumleler(bas)[0]}"
         yan_metin |= {"portre": postlu(portre, bool(_insan(bas))), "yer": BOS_YER.format(silinen)}

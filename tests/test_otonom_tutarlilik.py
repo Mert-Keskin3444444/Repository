@@ -1836,6 +1836,17 @@ def test_basi_tuylu_portre_bastan_cizilir(tmp_path, monkeypatch):
     assert next(x for x in cizimler if k.YAN_KIMLIK in x[0])[1][0] is portreler[1][2]
 
 
+@pytest.mark.parametrize("bas, giysi", [
+    ("A strong swimmer in her thirties with short dark hair, wearing a plain dark blue swimsuit.", "materials: a plain dark blue swimsuit."),
+    ("A small copper robot with a round head.", "materials."), ("A young red fox, lean.", "materials.")])
+def test_yan_portrede_insanin_giysisi_adiyla_yazilir(tmp_path, monkeypatch, bas, giysi):
+    """Yağmurda ıslanan düz lacivert mayo portrede çizgili çıktı, sonraki üç sahne de çizgili çizildi."""
+    cizimler = _yan_cizim(monkeypatch)
+    k.kareleri_uret([x.replace("A girl of seven, small and slim, in a navy pinafore.", bas) for x in YAN_SAHNELER[:2]], 16, 32, 42, 1, str(tmp_path), "cpu")
+    portre = next(x[0] for x in cizimler if "plain light grey studio background" in x[0] and "as in the reference image" in x[0])
+    assert f"the same colors and {giysi}" in portre
+
+
 def test_saat_tamircisi_silinirken_saat_silinmez(tmp_path, monkeypatch):
     """"Remove the clock restorer" kadını bırakıp duvardaki saati sildi."""
     cizimler, sorulan = _yan_cizim(monkeypatch), []
@@ -2616,9 +2627,13 @@ def test_iki_kisilik_cumle_gereksiz_yerde_yazilmaz(olay, ikinci, bas):
     ("A young woman with red hair. She wears a green apron. A narrow bakery. Warm light.", "the postwoman, a tall woman with short hair, a navy blue jacket and a leather bag.",
      "Two women act in this shot, each only in her own clothes: the young woman with red hair in a green apron, the postwoman with short hair in a navy blue jacket"),
     ("An old lighthouse keeper in his seventies, wearing a dark navy sweater. A stone tower. Pale light.", "the shepherd boy, a ten-year-old boy with short brown hair, a green wool vest.",
-     "A man and a boy act in this shot, each only in his own clothes: the old lighthouse keeper in a dark navy sweater, the shepherd boy with short brown hair in a green wool vest")])
+     "A man and a boy act in this shot, each only in his own clothes: the old lighthouse keeper in a dark navy sweater, the shepherd boy with short brown hair in a green wool vest"),
+    ("A boy of ten with curly hair, wearing a red sweater. A kitchen. Warm light.", "his mother, a woman in her thirties with long black hair, wearing a green dress.",
+     "A boy and a woman act in this shot, each only in their own clothes: the boy with curly hair in a red sweater, his mother with long black hair in a green dress. "),
+    ("A bride of twenty-five with red curls, wearing a white wedding dress. A church. Soft light.", "the groom, a tall man of thirty, wearing a black suit and a white shirt.",
+     "A woman and a man act in this shot, each only in their own clothes: the bride with red curls in a white wedding dress, the groom in a black suit and a white shirt. ")])
 def test_iki_kisilik_cumlenin_kisileri(bas, ikinci, basi):
-    ad = re.match(r"the ([\w ]+)", ikinci)[1]
+    ad = re.match(r"(?:the|his) ([\w ]+)", ikinci)[1]
     metin = k.sahne_promptu(bas, f"The {ad} laughs loudly. Wide full-body shot.", "Film look.", k.KIMLIK, ikinci)
     assert metin.startswith(basi)
 
@@ -2626,7 +2641,10 @@ def test_iki_kisilik_cumlenin_kisileri(bas, ikinci, basi):
 @pytest.mark.parametrize("tarif, basi", [
     ("A female boxer in her late twenties, muscular, with a shaved head, wearing a purple top.", " with a shaved head"), ("A gaunt bald man of seventy, wearing a black coat.", " with a bald head"),
     ("A woman with her head shaved, wearing a robe.", " with a shaved head"), ("A boy with a buzz cut, wearing a shirt.", " with a buzz cut"),
-    ("A bald eagle keeper, a man in his forties with short grey hair, wearing a green vest.", " with short grey hair"), ("A girl with two brown braids, wearing a coat.", "")])
+    ("A bald eagle keeper, a man in his forties with short grey hair, wearing a green vest.", " with short grey hair"), ("A girl with two brown braids, wearing a coat.", " with two brown braids"),
+    ("A nurse with a tight blond bun, wearing a dress.", " with a tight blond bun"), ("A little girl of six with brown pigtails, wearing a coat.", " with brown pigtails"),
+    ("An old man with short grey hair and a thick white beard, wearing a coat.", " with short grey hair"), ("A man with a bald head and a long red beard, wearing a kilt.", " with a bald head"),
+    ("the baker, an old man eating a bun, wearing an apron.", ""), ("A woman wearing a coat with a braid on the sleeve.", "")])
 def test_iki_kisilik_cumle_kazinmis_basi_soyler(tarif, basi):
     assert k._basi(tarif) == basi
 
@@ -3396,6 +3414,43 @@ def test_kiyi_hayvani_suyun_ustunde_durmaz():
     for bas, sahne in ((fok + "An aquarium pool with wet grey rocks.", "The seal swims to the glass."), (fok + "The seabed under the ice, dark water.", "The seal turns."), (fok + "A small kitchen with a wooden table.", "The seal barks."),
                        ("A young fisherman in a yellow coat. A river with a muddy bank.", "He walks."), ("A brown dog with floppy ears. A sandy beach by the sea.", "The dog runs."), ("Two grey seals. A sandy beach by the sea.", "The seals bark.")):
         assert k.kiyida(bas, [sahne]) == ""
+
+
+def test_seyrek_giysi_iki_kisilik_cumlede_gecer():
+    assert k._giydikleri("A judoka in his twenties, wearing a white judogi with a black belt.", True) == ["a white judogi"]
+    assert k._giydikleri("A dancer in her twenties with a dark bun, wearing a pale pink tutu, white tights and satin shoes.", False) == ["a pale pink tutu", "white tights", "satin shoes"]
+    for tarif in ("A man in his thirties, wearing glasses and a hat.", "A baker in his fifties on a fleece blanket."):
+        assert k._giydikleri(tarif, True) == []
+
+
+def test_cinsi_yazilmayan_kisi_de_iki_kisilik_cumlede_gecer():
+    """"A nurse of thirty": cinsi yazılmayınca cümle hiç kurulmuyor, giysiler karışabiliyordu (29 Aralık)."""
+    hemsire = "A nurse of thirty with a blonde ponytail, wearing a white nurse uniform and a small cap."
+    hoca = "the coach, a stocky man of fifty with a grey crew cut, wearing a red tracksuit"
+    assert k.iki_kisilik(hemsire, "She talks to the coach.", hoca, False) == (
+        "Two people act in this shot, each only in their own clothes: the nurse with a blonde ponytail in a white nurse uniform and a small cap, the coach with a grey crew cut in a red tracksuit.")
+
+
+def test_sac_adindaki_baska_kisi_sayilmaz():
+    """"A stocky man with a grey crew cut": "crew" mürettebat sanılınca elleri, kişi sayısı ve giysisi bütün filmde sorulmuyordu (29 Aralık)."""
+    from otonom_denetci import _insan
+    for tarif, basi in (("the coach, a stocky man of fifty with a grey crew cut, wearing a red tracksuit", " with a grey crew cut"), ("A woman of thirty with a boy cut, wearing a red shirt.", " with a boy cut"),
+                        ("A man of thirty with a thick black afro, wearing a yellow shirt.", " with a thick black afro"), ("A woman of forty with a baby face, wearing a red coat.", ""),
+                        ("A man of forty with curls of smoke around him, wearing a grey coat.", "")):
+        assert _insan(tarif) == 1 and k._basi(tarif) == basi, tarif
+    for giysi in ("a boy scout uniform", "a baby carrier", "a mirror-polished breastplate", "a mermaid skirt", "a baby-blue shirt", "a granny shawl", "a crew neck sweater"):
+        assert _insan(f"A woman of fifty with grey hair and {giysi}, wearing black boots.") == 1, giysi
+    for tarif in ("A captain with his crew, wearing a blue coat.", "A young mother with her baby, wearing a blue dress.", "A man of sixty with his friend Tom, wearing a grey coat.",
+                  "A woman with a boy next to her, wearing a coat.", "A father hugging his daughter tightly.", "A man of forty and his brother-in-law, wearing coats."):
+        assert _insan(tarif) == 0, tarif
+
+
+def test_cinsini_adi_soyleyen_kisi():
+    """"A bride of twenty-five": cinsi bilinmeyince iki kişilik cümle hiç yazılmıyordu (29 Aralık)."""
+    from otonom_denetci import adindan_cinsi
+    for tarif, cins in (("A bride of twenty-five with red curls.", "woman"), ("his mother, a tired nurse.", "woman"), ("An old fisherman with a beard.", "man"), ("A prince of twenty-one.", "man"),
+                        ("A princess of ten with a crown.", ""), ("A ten-year-old prince.", ""), ("A shaman with a drum.", ""), ("A snowman with a carrot nose.", ""), ("A king penguin.", ""), ("A queen bee.", "")):
+        assert adindan_cinsi(tarif) == cins, tarif
 
 
 def test_yuze_tutulan_esyayi_bir_el_tutar():
