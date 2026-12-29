@@ -311,7 +311,7 @@ async function anaEkran(o) {
     oku(o, "panel_durum", {}),
   ]);
   if (o.klavye || (!o.messageId && panelDurum.klavye !== SURUM)) {
-    await o.a.tgCall(o.env.TELEGRAM_BOT_TOKEN, "sendMessage", { chat_id: o.chatId, text: "⌨️ Hızlı tuşlar hazır.\n🧭 Neyin kurulu olduğunu, yeni özellikleri ve sırada ne olduğunu görmek için /rehber", reply_markup: ALT_KLAVYE });
+    await o.a.tgCall(o.env.TELEGRAM_BOT_TOKEN, "sendMessage", { chat_id: o.chatId, text: `⌨️ Hızlı tuşlar hazır.${o.env.YETKI ? "" : "\n🧭 Neyin kurulu olduğunu, yeni özellikleri ve sırada ne olduğunu görmek için /rehber"}`, reply_markup: ALT_KLAVYE });
     if (panelDurum.klavye !== SURUM) await yaz(o, "panel_durum", { ...panelDurum, klavye: SURUM });
   }
   const onay = gecmis.filter((k) => k.durum === "onay").length;
@@ -334,7 +334,7 @@ async function anaEkran(o) {
   if (h) {
     s.push(
       h.acik.length ? `🖥 Pod: 🟢 <b>${h.acik.length} açık</b> • ${para(topla(h.acik, (p) => p.costPerHr))}/sa` : "🖥 Pod: ⚪ kapalı",
-      `💰 Bakiye: <b>${para(h.bakiye)}</b>${h.bakiye === null ? "" : ort?.usd ? ` • yaklaşık ${Math.floor(h.bakiye / ort.usd)} video` : ` • ${(h.bakiye / A40_SAAT).toFixed(1)} sa A40`}`
+      o.env.YETKI && !o.env.YETKI.pod ? null : `💰 Bakiye: <b>${para(h.bakiye)}</b>${h.bakiye === null ? "" : ort?.usd ? ` • yaklaşık ${Math.floor(h.bakiye / ort.usd)} video` : ` • ${(h.bakiye / A40_SAAT).toFixed(1)} sa A40`}`
     );
   } else s.push("🖥 RunPod şu an yanıt vermiyor");
   s.push(`🚀 Yayın: ${MOD_ADI[mod]}`);
@@ -1019,7 +1019,7 @@ export async function ytDegistir(o, id, alan, yeni) {
 export async function duzenlemeYaniti(o, istem, metin) {
   const [, ad, id] = String(istem || "").match(/^✏️ (.+?) • #([\w-]+)\n/) || [];
   const t = Object.values(ALANLAR).find((x) => x.ad === ad);
-  if (!t || metin.startsWith("/")) return false;
+  if (!t || metin.startsWith("/") || (t.kaynak === "yt" && o.env.YETKI && !o.env.YETKI.pod)) return false;
   const yeni = metin.trim();
   const uyar = (m) => o.a.tgCall(o.env.TELEGRAM_BOT_TOKEN, "sendMessage", { chat_id: o.chatId, text: m });
   if ([...yeni].length > t.sinir) {

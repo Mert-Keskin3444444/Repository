@@ -228,6 +228,23 @@ test("admin video hazırlar; pod, yayın, ayar, hesap, anahtar, key ve site ona 
   await b.yaz(ALI, "20 dakika", { reply_to_message: { message_id: 3, text: "⏱ Pod boşta kaç saniye ya da dakika beklesin?\n", from: { id: ALI, is_bot: false } } });
   assert.match(b.son().text, /BURASI KURUCUNUN/);
   assert.equal(b.store.has("pod_bosta_sn"), false);
+  // Denetimde bulunan delikler: çift boşluk ve satır sonu, Buffer anahtarı, kapalı işlerin istemi, RunPod bakiyesi.
+  for (const k of [`/duzenle  ytbaslik ${VID}`, "/fikir  oto ac", "/fikir\noto ac", "/start\tsite", "/gunler  ac", "buf_abcdefghijklmnop1234567890"]) {
+    await b.yaz(ALI, k);
+    assert.match(b.son().text, /BURASI KURUCUNUN/, k);
+    assert.deepEqual(b.disari, [], k);
+  }
+  b.store.set("sosyal_istem", JSON.stringify({ ts: Date.now(), platform: "tiktok" }));
+  const bot = (text) => ({ reply_to_message: { message_id: 3, text, from: { id: 1, is_bot: true } } });
+  const onceki = JSON.stringify([...b.store]);
+  for (const istem of ["⏱ Pod boşta kaç saniye ya da dakika beklesin?\n", "🔑 Buffer anahtarını yapıştır", "🌙 Sessiz saatler hangi saatler arası olsun?", `✏️ Video başlığı • #${VID}\nŞu anki`, "🛠 Bota ne ekleyeyim?"]) {
+    await b.yaz(ALI, "20 dakika boyunca uzun bir yazı yazıyorum 23 08", bot(istem));
+    assert.match(b.son().text, /BURASI KURUCUNUN/, istem);
+    assert.deepEqual(b.disari, [], istem);
+  }
+  assert.equal(JSON.stringify([...b.store]), onceki);
+  await b.bas(ALI, "/panel");
+  assert.ok(!/Bakiye/.test(b.son().text), b.son().text);
   await b.yaz(ALI, "📋 Kuyruk");
   assert.match(b.son().text, /Başlık a1/);
 });
@@ -345,6 +362,32 @@ test("key kaydı bölgeler arasında eskimez: kapatılan key ortak kayıttan oku
   await b.bas(MERT, `/key kapat ${id}`);
   b.store.set("keyler", eski); // başka bölgede bir dakika eski kalan KV kopyası
   assert.match((await b.bas(ALI, "/kuyruk")).at(-1).text, /Key'in kapatıldı/);
+});
+
+test("Mert kapatırken kişinin son kullanımı yazılırsa kapanış silinmez; iki kişi aynı anda girerse key birinindir", async () => {
+  const b = kur();
+  await b.yaz(ALI, await b.keyAc("admin"));
+  const kapali = [{ ...b.json("keyler")[0], son: 0, kapali: true }];
+  const acik = [{ ...kapali[0], kapali: false }];
+  b.store.set("keyler", JSON.stringify(acik));
+  const get = b.env.CHAT_MEMORY.get;
+  let okuma = 0;
+  b.env.CHAT_MEMORY.get = async (k, o) => { const v = await get(k, o); if (k === "keyler" && ++okuma === 1) b.store.set("keyler", JSON.stringify(kapali)); return v; }; // kapı okuduktan hemen sonra kapatıldı
+  await b.bas(ALI, "/kuyruk");
+  assert.equal(b.json("keyler")[0].kapali, true);
+  assert.ok(!/Başlık a1/.test(b.tg.map((m) => m.text).join()));
+  b.env.CHAT_MEMORY.get = get;
+
+  const key = await b.keyAc("uye", "1 gun");
+  okuma = 0;
+  b.env.CHAT_MEMORY.get = async (k, o) => {
+    const v = await get(k, o);
+    if (k === "keyler" && ++okuma === 1) b.store.set("keyler", JSON.stringify(b.json("keyler").map((x, i) => (i ? x : { ...x, kisi: { id: "8", ad: "Can" }, girdi: 1, bitis: Date.now() + GUN }))));
+    return v;
+  };
+  await b.yaz(9, key);
+  assert.match(b.son().text, /artık açık değil/);
+  assert.equal(b.json("keyler")[0].kisi.id, "8");
 });
 
 test("key ve süre yazımı", () => {

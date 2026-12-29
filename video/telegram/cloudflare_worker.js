@@ -5206,6 +5206,13 @@ async function guncellemeIsle(hamEnv, update) {
   // Bir isteme verilen yanıt, yazılı ya da sesli, komut veya sohbet değil o istemin cevabıdır.
   const yanitVeyaKomut = async (metin) => {
     const istem = msg?.reply_to_message?.text;
+    if (env.YETKI) {
+      // Admin'in yanıtı yalnız ona açık işlerin istemine gider: anahtar, sosyal hesap, ayar ve yarın eklenecek istemler hiç denenmez.
+      const o = panelOrtami(env, chatId);
+      for (const yanitla of [duzenlemeYaniti, sahneYaniti, diziYaniti]) if (await yanitla(o, istem, metin)) return;
+      if (await fikirYaniti(o, msg?.reply_to_message, metin)) return;
+      return runCommand(!metin.startsWith("/") && String(istem || "").split("\n")[0] === KONU_ISTEMI ? `/uret ${metin}` : metin, env, chatId, null);
+    }
     if (anahtarMi(metin)) return anahtarYaniti(panelOrtami(env, chatId), metin, msg.message_id);
     if (await sosyalYaniti(panelOrtami(env, chatId), istem, metin, msg?.message_id)) return;
     if (await duzenlemeYaniti(panelOrtami(env, chatId), istem, metin)) return;
@@ -5226,10 +5233,10 @@ async function guncellemeIsle(hamEnv, update) {
     if (await vitrinYaniti(panelOrtami(env, chatId), istem, metin)) return;
     if (await planYaniti(panelOrtami(env, chatId), istem, metin)) return;
     if (await takimYaniti(panelOrtami(env, chatId), istem, metin)) return;
-    if (!istem && !env.YETKI && (await takimSozu(panelOrtami(env, chatId), metin))) return;
+    if (!istem && (await takimSozu(panelOrtami(env, chatId), metin))) return;
     if (await ilhamYaniti(panelOrtami(env, chatId), istem, metin)) return;
     if (await bulYaniti(panelOrtami(env, chatId), istem, metin)) return;
-    if (!istem && !env.YETKI && (await neredeYaniti(panelOrtami(env, chatId), metin))) return;
+    if (!istem && (await neredeYaniti(panelOrtami(env, chatId), metin))) return;
     const tanitim = await tanitimYaniti(panelOrtami(env, chatId), istem, metin);
     if (tanitim === true) return;
     if (tanitim) return yazdir(tanitim);

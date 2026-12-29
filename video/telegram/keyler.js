@@ -7,7 +7,7 @@
  *
  * Key'in kendisi hiçbir yerde saklanmaz: numarasından ve bot anahtarından her seferinde yeniden hesaplanır.
  */
-import { anahtarMi } from "./anahtar.js";
+import { gizliMi } from "./anahtar.js";
 import { ANA, baglanti, ciz, dugme, e, gecmisOku, ist, izlemeAdresi, kisa, parcala, tarih } from "./panel.js";
 
 const KEYLER = "keyler", KURUCU = "kurucu_giris", ISTEKLER = "key_istek";
@@ -47,6 +47,15 @@ export function keyOku(yazi) {
 // ───────── Kayıt ─────────
 const oku = async (env, ad) => (await env.CHAT_MEMORY.get(ad, { type: "json" })) || [];
 const yaz = (env, ad, v) => env.CHAT_MEMORY.put(ad, JSON.stringify(v));
+/** Tek key'i değiştirir. Liste yazmadan hemen önce yeniden okunur: Mert o sırada başka key'i, ya da bunu, kapattıysa kapanış silinmez. */
+async function keyDegistir(env, id, ek) {
+  const keyler = await oku(env, KEYLER);
+  const k = keyler.find((x) => x.id === id);
+  if (!k) return null;
+  Object.assign(k, typeof ek === "function" ? ek(k) : ek);
+  await yaz(env, KEYLER, keyler);
+  return k;
+}
 /** Kurucu key'ini girdi mi. Kayıt okunamazsa evet: Mert depo arızasında kendi botunun dışında kalmaz. */
 export const kurucuAcik = (env) => env.CHAT_MEMORY.get(KURUCU, { type: "json" }).then((x) => Boolean(x?.ts), () => true);
 
@@ -128,7 +137,7 @@ export async function keyKapisi(o, { kisi, metin, cb, msg }) {
     await soyle(o, o.chatId, `${neden}\n\n${k ? "Yeni key'in varsa" : "Key'ini"} buraya yaz. Key'i olmayan botu kullanamaz.`);
     return false;
   }
-  await gorundu(env, keyler, k, kisi).catch(() => {});
+  if (Date.now() - (k.son || 0) > SON_YAZ_MS) await keyDegistir(env, k.id, kisiKaydi(kisi)).catch(() => {});
   if (k.tur === "admin") return adminGecer(o, { metin, cb, msg });
   await kullanici(o, k, { metin, cb, msg }).catch(() => soyle(o, o.chatId, "⏳ Şu an yapamadım, birazdan yeniden dene."));
   return false;
@@ -163,32 +172,25 @@ async function keyGir(o, keyler, girilen, kisi, msg) {
   if (k.kisi && String(k.kisi.id) !== String(kisi.id)) return soyle(o, o.chatId, "❌ Bu key'i başkası kullanıyor. Her key tek kişiliktir.");
   if (k.kisi && bitti(k)) return soyle(o, o.chatId, "⌛ Bu key'in süresi dolmuş.");
   const yeni = !k.kisi;
-  if (yeni) {
-    k.girdi = Date.now();
-    k.bitis = k.sn ? k.girdi + k.sn * 1000 : 0;
-  }
-  kisiYaz(k, kisi);
-  await yaz(env, KEYLER, keyler);
+  // Yazarken okunan kayıt esastır: Mert o anda kapattıysa kapalı kalır, başkası o anda girdiyse key onundur.
+  const son = await keyDegistir(env, k.id, (x) => (x.kisi && String(x.kisi.id) !== String(kisi.id) ? {} : { ...kisiKaydi(kisi), ...(x.kisi ? {} : { girdi: Date.now(), bitis: x.sn ? Date.now() + x.sn * 1000 : 0 }) }));
+  if (!son || !acik(son) || String(son.kisi.id) !== String(kisi.id)) return soyle(o, o.chatId, "❌ Bu key artık açık değil.");
+  Object.assign(k, son);
   if (yeni) await soyle(o, env.TELEGRAM_USER_ID, `🔑 <b>Key'le biri girdi</b>\n${kisiAdi(k.kisi)}\n${TUR_ADI[k.tur]} • ${durumSozu(k)}`, [[dugme("🔎 Key'e Bak", `+/key bak ${k.id}`)]]);
   if (k.tur === "admin") return soyle(o, o.chatId, `🛡 <b>HOŞ GELDİN</b>\n\nAdmin key'in açıldı: ${durumSozu(k)}. Video hazırlayıp kuyruğa ekleyebilirsin.`, [[ANA]]);
   return kullaniciEkrani({ ...o, messageId: null }, k);
 }
 
-const kisiYaz = (k, kisi) => {
-  k.kisi = { id: String(kisi.id), ad: kisa([kisi.first_name, kisi.last_name].filter(Boolean).join(" "), 60), ...(kisi.username ? { kadi: String(kisi.username).slice(0, 40) } : {}) };
-  k.son = Date.now();
-};
-/** Son kullanım saatte en çok bir kez yazılır: her mesajda yazmak günlük yazma hakkını bitirirdi. */
-async function gorundu(env, keyler, k, kisi) {
-  if (Date.now() - (k.son || 0) < 3600000) return;
-  kisiYaz(k, kisi);
-  await yaz(env, KEYLER, keyler);
-}
+const SON_YAZ_MS = 3600000; // son kullanım saatte en çok bir kez yazılır: her mesajda yazmak günlük yazma hakkını bitirirdi
+const kisiKaydi = (kisi) => ({
+  kisi: { id: String(kisi.id), ad: kisa([kisi.first_name, kisi.last_name].filter(Boolean).join(" "), 60), ...(kisi.username ? { kadi: String(kisi.username).slice(0, 40) } : {}) },
+  son: Date.now(),
+});
 
 async function adminGecer(o, { metin, cb, msg }) {
   const dosya = !cb && (!msg.text || msg.forward_origin || msg.chat_shared);
   const yabanciYanit = !cb && msg.reply_to_message && !msg.reply_to_message.from?.is_bot; // istem taklidi: yanıt yalnız botun kendi sorusuna verilir
-  if (!dosya && !yabanciYanit && !anahtarMi(metin) && metin !== "/start site") return true;
+  if (!dosya && !yabanciYanit && !gizliMi(metin, msg?.reply_to_message?.text) && metin !== "/start site") return true;
   await yetkinYok({ ...o, messageId: null });
   return false;
 }
@@ -392,12 +394,7 @@ async function listeEkrani(o, sayfa, not) {
 }
 
 async function degistir(o, id, ek, not) {
-  const keyler = await oku(o.env, KEYLER);
-  const k = keyler.find((x) => x.id === id);
-  if (k) {
-    Object.assign(k, ek);
-    await yaz(o.env, KEYLER, keyler);
-  }
+  await keyDegistir(o.env, id, ek);
   await keyKarti(o, id, not);
 }
 
