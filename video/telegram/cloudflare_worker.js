@@ -3486,7 +3486,8 @@ async function otoFabrikaIs(env) {
   const konu = hazir || (await fabrikaKonusu(env, gecerli));
   const { fikir, tarz, defter } = konu;
   const ayar = fabrikaAyari(gecerli, konu);
-  const paket = hazir?.paket || (await uretimPaketi(env, fikir, tarz, ayar));
+  // Senaryo "Düz" açılışla hazırlanıp sonra "Sonu Başta" seçildiyse merak sözü burada eklenir.
+  const paket = hazir ? await merakEkle(env, fikir, ayar, hazir.paket, 8000) : await uretimPaketi(env, fikir, tarz, ayar);
   if (!paket) {
     if (defter) await fikirOlmadi(env, kvGet, fikir);
     // Pod 60 sn boşta kalınca kapanır; ondan önce birkaç kez daha denensin.
