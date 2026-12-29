@@ -81,7 +81,7 @@ export const yuzIsigi = (stil) =>
 // Son sözde anılan ama orada olmayan kişi ("dedesi suyu o taşla saklamıştı") gerçek filmde saydam bir hayalet olarak çizilmesin.
 const HAYALET = /\b(?:spectral|ghostly|ghost|apparition|phantom|ethereal|translucent|see-through|spirit)\b/i;
 const HAYALET_CUMLE = /\b(?:the|an?|his|her|its|\w+'s)\s+(?:[\w-]+\s+)?(?:spirit|ghost|apparition|phantom|spectral (?:figure|form|shape))\s+(?:of\b|(?:\w+ly\s+)?(?:appears?|fades?|hovers?|smiles?|watches|stands?|emerges?|floats?|looks|materiali[sz]es|flickers?|reaches|nods|rises|glows?)\b)/i;
-const HAYALET_ISTEK = /hayalet|hortlak|(?<!\p{L})(?:ruh(?:u|lar|ları)?|cin(?:ler|i|in)?|peri(?:ler|si)?|melek\p{L}*)(?!\p{L})|rüya|sihir|büyülü|büyücü|efsane|ghost|spirit/iu;
+const HAYALET_ISTEK = /hayalet|hortla|musallat|lanetli|(?<!\p{L})(?:ruh(?!sat|ban)|cin(?!ayet|s|nas|net|göz|çe)|peri(?!şan|yod|skop|fer|met)|melek)|rüya|sihir|büyülü|büyücü|efsane|ghost|spirit/iu;
 const HAYALLI_TARZ = /fantast|mitoloj|efsane|(?<!\p{L})büyü(?!\p{L})/iu;
 export const hayaletsiz = (p, stil, istenen) => {
   if (!Array.isArray(p?.sahneler) || HAYALET_ISTEK.test(istenen) || HAYALLI_TARZ.test(`${stil?.ad} ${stil?.yon}`)) return p;

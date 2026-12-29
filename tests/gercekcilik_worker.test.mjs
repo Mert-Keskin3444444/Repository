@@ -72,7 +72,8 @@ test("son sözde anılan ama orada olmayan kişi gerçek filmde hayalet diye çi
   assert.ok(!/grandfather|spirit/.test(x.sahneler[1].prompt) && x.sahneler[1].prompt.includes("onto the tunic. His eyes close"), x.sahneler[1].prompt);
   assert.equal(x.sahneler[0], p.sahneler[0]);
   assert.equal(hayaletsiz({ ...p, ikinci: null }, TARZLAR.noir, "göçebe su arar").sahneler[1].prompt, x.sahneler[1].prompt);
-  for (const [tarz, konu] of [["sinematik", "dedesinin ruhu göçebeye yol gösterir"], ["sinematik", "evdeki hayalet"], ["fantastik", "göçebe su arar"], ["mitoloji", "göçebe su arar"]]) assert.equal(hayaletsiz(p, TARZLAR[tarz], konu), p, konu);
+  for (const [tarz, konu] of [["sinematik", "dedesinin ruhu göçebeye yol gösterir"], ["sinematik", "evdeki hayalet"], ["sinematik", "Perili köşkte bir gece"], ["korku", "eski eve musallat olan şey"], ["korku", "cinli değirmen"], ["sinematik", "ruhlar kuyuda konuşur"], ["fantastik", "göçebe su arar"], ["mitoloji", "göçebe su arar"]]) assert.equal(hayaletsiz(p, TARZLAR[tarz], konu), p, konu);
+  for (const konu of ["perişan göçebe su arar", "ruhsatsız maden", "cinayeti çözen dedektif", "cinsi bilinmeyen köpek", "periskoptan bakan kaptan"]) assert.equal(hayaletsiz(p, TARZLAR.sinematik, konu).ikinci, null, konu);
   // Etten kemikten kişi ve benzeyen sözler yerinde kalır; kişi başka cümlede iş yapıyorsa senaryoya dokunulmaz.
   for (const c of ["The ghost crab runs over the sand.", "She sets the spirit level on the beam.", "The team spirit is high.", "A translucent jellyfish floats by the boat."]) {
     const y = { ikinci: { ad: "the grandfather", tarif: "a man in his seventies with a white beard" }, sahneler: [{ prompt: `He runs. ${c} The grandfather waves. He stops. Medium shot.` }] };
