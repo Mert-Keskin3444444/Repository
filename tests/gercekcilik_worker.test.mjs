@@ -114,6 +114,9 @@ test("tarifi tek sahnede geçen köpek ikinci kişi olur ve her sahnede aynı ç
   assert.ok(iki.includes("The lead dog scurries away") && !x.kusurlar.includes(KUSUR), String(x.kusurlar));
   assert.ok(uc.includes("features a small metal tag.") && !/engraved/.test(uc), uc);
   assert.ok(olc(kopekli(""), "duygu", KONU).kusurlar.includes(KUSUR));
+  // Küçük robot da öyledir: "the robot's casing" onu gösterir, "the robot's toolbox" göstermez.
+  const robotlu = (son) => { const p = paket(); p.sahneler[1].prompt = "She braces the pipe while the small robot thrusts its arm into the tear. Waist-up medium tracking shot, 35mm lens."; p.sahneler[2].prompt = `${son} Waist-up medium tracking shot, 35mm lens.`; return olc(p, "bilimkurgu", "Mühendis küçük robotuyla sızan boruyu kapatır").kusurlar.includes(KUSUR); };
+  assert.ok(robotlu("She leans hard against the small robot's casing, shoulders shaking.") && !robotlu("She drags the robot's toolbox across the floor, back bending hard."));
   // Tek sahnesi değişen işte ve hayvanı konuda geçmeyen filmde yeni kişi uydurulmaz.
   for (const [konu, istek] of [[KONU, "koşsun"], ["Fırıncı kadın yağmurda koşar"]]) assert.doesNotMatch(olc(kopekli(" a scruffy terrier with wet matted brown fur,"), "duygu", konu, istek).metin, /Second character/);
 });
@@ -121,10 +124,11 @@ test("tarifi tek sahnede geçen köpek ikinci kişi olur ve her sahnede aynı ç
 test("avlu ve meydan iç mekân sayılmaz; eşyanın yazısı düşer, eşya kalır; ufkun ışığı iki renk olmaz", () => {
   const dunyali = (dunya) => olc(paket({ dunya })).metin;
   assert.match(dunyali("Interior of a stone castle courtyard, cobblestone floor. The well lies on the left, the gate stands on the right. Grey sky, midday"), /\. A stone castle courtyard, cobblestone floor/);
-  for (const ic of ["Interior of a garden shed, wooden shelves, midday", "Interior of a quiet courthouse, oak benches, midday"]) assert.ok(dunyali(ic).includes(ic.split(",")[0]), ic);
+  for (const ic of ["Interior of a garden shed, wooden shelves, midday", "Interior of a quiet courthouse, oak benches, midday", "Interior of a small bakery overlooking the town square, wooden shelves, midday", "Interior of a cozy room facing the garden, oak table, midday"]) assert.ok(dunyali(ic).includes(ic.split(",")[0]), ic);
   const yazili = paket();
   yazili.sahneler[0].prompt = "He digs up a silver ring engraved with his father's initials, shoulders heaving. A sign with red words painted on the wall shakes. Waist-up medium tracking shot, 35mm lens.";
   assert.match(olc(yazili).metin, /digs up a silver ring, shoulders heaving\. A sign shakes\./);
+  assert.match(olc(paket({ karakter: "A man in his late seventies with a short silver beard and brown eyes. He wears a long beige linen shirt, dark wool trousers and worn brown leather boots. His single distinctive item is a cobalt blue wooden cane" })).metin, /leather boots\. He has a cobalt blue wooden cane\./);
   assert.equal(gercekGok("Sunset sky is deep purple, warm orange light on the horizon"), "Sunset sky is pale, warm orange light on the horizon");
 });
 
