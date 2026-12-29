@@ -170,7 +170,7 @@ _RENKLI = re.compile(rf"(?:dark|light|bright|pale|deep|striped|checkered|plaid|t
 KIL, GIYSILI = "Does the {} have {}?", "Is the {} wearing {}?"
 KAYMA = ("Are the feet of the {} visible in this image?", "Is this image split into two or more separate pictures side by side?")
 ESIK = {"eylem": 0.45, "kisi": 0.60, "kol": 0.25, "goz": 0.50, "el": 0.5, "ayak": 0.5, "kayma": 0.50, "tur": 0.50, "tek": 0.60, "ikiz": 0.35, "sizma": 0.50, "nesne": 0.55, "cift": 0.20, "bos": 0.50, "ters": 0.50, "iki": 0.35,
-        "gorunum": 0.40, "yas": 0.60, "orta": 0.25, "bas": 0.80, "cins": 0.50, "cocuk": 0.50, "uzuv": 0.80, "pati": 0.50, "kimse": 0.70, "cikan": 0.50, "ten": 0.52, "bozuk": 0.45}
+        "gorunum": 0.40, "yas": 0.60, "orta": 0.25, "bas": 0.80, "cins": 0.50, "cocuk": 0.50, "uzuv": 0.80, "pati": 0.50, "kimse": 0.70, "cikan": 0.50, "bacak": 0.70, "ten": 0.52, "bozuk": 0.45}
 # Boşta duran ayakkabı ayak sayılır: "steps over a pair of old shoes", "muddy boots by the door". Giyilen ayakkabıda sayım yapılır.
 _AYAKKABI = r"(?:shoe|boot|sandal|slipper|sneaker|skate)s?"
 _BOS_AYAKKABI = re.compile(
@@ -755,6 +755,24 @@ KUS_KOLU = "Is the {} reaching forward with a limb?"
 PATI = "Is the {} holding something with its front paws?"
 
 
+# Pantolonu tarifte yazan göçebe montunun altında çıplak bacakla çizildi (29 Aralık): on dokuz karesi 0,03-0,67, on iki filmin pantolonlu yetmiş üç
+# karesi 0,79-1,00 aldı; yalnız su basmış yerde sürünen adamın düzgün karesi 0,18 aldı, bacağı suda olana sorulmaz.
+BACAK = "Does the {} have bare legs?"
+_UZUN = r"(?:trousers|jeans|(?<!\bhe )(?<!\bshe )pants|leggings|overalls|coveralls|jumpsuit)"
+_UZUN_ALT = re.compile(rf"\b{_UZUN}\b", re.I)
+# "Sleeves rolled up", "a torn left pocket", "takes off his hat" bacağı açmaz
+_ACIK_BACAK = re.compile(rf"\b(?:barefoot|bare[- ](?:feet|foot|legs?|legged|knees?)|shorts|(?:torn|ripped|shredded|rolled|cropped|knee-length|short)(?:[- ]up)?,?\s+(?:[\w-]+\s+){{0,3}}?{_UZUN}|"
+                         rf"{_UZUN}\s+(?:[\w-]+\s+){{0,3}}?(?:torn|ripped|rolled|cropped|cut|hiked)|(?:rolls?|rolling|hikes?|hiking|pulls?|pulling)\s+(?:up\s+)?(?:his|her|the)\s+(?:[\w-]+\s+){{0,2}}?{_UZUN}|"
+                         r"(?:takes?|taking|pulls?|pulling|kicks?|kicking)\s+off\s+(?:his|her|the|both)\s+(?:[\w-]+\s+){0,2}?(?:trousers|boots?|shoes?|socks)|(?:knee|ankle|shin|calf)-deep|"
+                         r"wad(?:es?|ing)|flooded|crawl\w*|sw[iu]m\w*|bath\w*|undress\w*|chang\w+\s+into|bandag\w*|prosthetic|naked)\b", re.I)
+
+
+def _bacak_sorusu(bas: str, ozel: str = "", ikinci: str = "") -> list[tuple[str, str | int, bool]]:
+    tarif = _tarifi(bas)
+    kim = "" if ikinci and _insan(ikinci) else _anilan(bas)
+    return [("bacak", BACAK.format(kim), False)] if kim and _UZUN_ALT.search(tarif) and not _ACIK_BACAK.search(f"{tarif} {ozel}") and not k.GIZLI_ALT.search(ozel) else []
+
+
 def _uzuv_sorusu(bas: str, ikinci: str = "") -> list[tuple[str, str | int, bool]]:
     return [("uzuv", UZUV.format(k._ad(bas)), False)] if k._uzuvsuz(bas) and not ikinci and not k.COGUL.match(bas) else []
 
@@ -804,7 +822,7 @@ def ana_sorulari(bas: str) -> list[tuple[str, str | int, bool]]:
         s.append(("goz", TEK_GOZ.format(k._ad(bas)), True))
     if tur := _tur(bas):
         s.append(("tur", TUR.format(("an " if tur[0] in "aeio" or re.match(r"u(?!ni)", tur) else "a ") + tur), True))
-    return s + _uzuv_sorusu(bas) + _kimse_sorusu(bas) + _yas_sorulari(kahraman) + _ikiz_sorulari(bas, "") + _tek_sorulari(bas) + _gorunum_sorulari(_tarifi(bas), _anilan(kahraman) or _tur(bas) or k._ad(bas) or "character")
+    return s + _uzuv_sorusu(bas) + _bacak_sorusu(bas) + _kimse_sorusu(bas) + _yas_sorulari(kahraman) + _ikiz_sorulari(bas, "") + _tek_sorulari(bas) + _gorunum_sorulari(_tarifi(bas), _anilan(kahraman) or _tur(bas) or k._ad(bas) or "character")
 
 
 def portre_sorulari(nesne: str) -> list[tuple[str, str | int, bool]]:
@@ -962,7 +980,7 @@ def sahne_sorulari(bas: str, ozel: str, ikinci: str = "", nesne: str = "", son: 
         # anıyorsa görünmesi gerekir: "lies beside the amber acorn" karesinde palamut yoktu (0,01), eşyası görünen 16 kare 0,85-0,98 aldı.
         gorunur = not yakin or k._kadraj_no(ozel, bas) != k.YAKIN_YUZ and k._gecer(nesne, next(iter(k.olaylar(ozel)), ""))
         s += (esya if gorunur else []) + cift_sorulari(bas, ozel, nesne)
-    return (s + kus + _uzuv_sorusu(bas, ikinci) + _kimse_sorusu(bas, ozel, ikinci) + ([] if uzakta else _cikan_sorusu(bas, ozel, ikinci)) + _iki_sorulari(bas, ozel) + ([] if uzakta or not ikinci else _ters_sorulari(bas, ozel, ikinci)) + _karisik_sorulari(bas, ikinci) + _ikiz_sorulari(bas, ozel, ikinci)
+    return (s + kus + _uzuv_sorusu(bas, ikinci) + ([] if uzakta else _bacak_sorusu(bas, ozel, ikinci)) + _kimse_sorusu(bas, ozel, ikinci) + ([] if uzakta else _cikan_sorusu(bas, ozel, ikinci)) + _iki_sorulari(bas, ozel) + ([] if uzakta or not ikinci else _ters_sorulari(bas, ozel, ikinci)) + _karisik_sorulari(bas, ikinci) + _ikiz_sorulari(bas, ozel, ikinci)
             + ([] if uzakta or not ikinci else _ikiz_sorulari(ikinci, ozel, bas)) + _tek_sorulari(bas) + _sizma_sorulari(bas, ozel, "" if uzakta else ikinci, False)
             + _gorunum_sorulari(_tarifi(bas), _anilan(bas, ikinci) or _tur(bas) or k._ad(bas) or "character", ozel, k._kadraj_no(ozel, bas) == 0,
                                 k._kadraj_no(ozel, bas) == len(k.KADRAJLAR) - 1, _giydirilen(ikinci, ozel))
@@ -1156,7 +1174,7 @@ def onarim_metni(bas: str, soru: tuple[str, str | int, bool], ikinci: str = "") 
         return (f"The {kim} in {_ART.sub('the ', biz)} has bare hands with natural skin. Change only {o} hands: take the {esya} off {'her' if o == 'her' else 'him'}. "
                 f"The {_cinsi(ikinci)} in {_ART.sub('the ', onun)} keeps {onun_} {esya}. Keep everything else exactly the same: the same faces, the same clothes, "
                 "the same poses, the same objects, the same background and the same light.")
-    elif tur in ("tur", "tek", "ikiz", "nesne", "cift", "yas", "orta", "cins", "cocuk", "iki", "ters", "bas", "uzuv", "pati", "cikan"):
+    elif tur in ("tur", "tek", "ikiz", "nesne", "cift", "yas", "orta", "cins", "cocuk", "iki", "ters", "bas", "uzuv", "pati", "cikan", "bacak"):
         # Düzeltilen kedi kanatsız, iki ayaklı bir kertenkele oldu; iki tüyden birini sildiren cümleler üç denemede ikisini de sildi; "remove the
         # other eagle" kahramanı silip kadrajın köşesindeki kanadı bıraktı, ikinci ejderhayla birlikte kahramanın tüyü de gitti
         return ""
