@@ -126,7 +126,22 @@ def test_model_acilamazsa_is_surer(monkeypatch, capsys):
     def patla(*_):
         raise OSError("ağırlık yok")
     monkeypatch.setattr(g, "Gercek", patla)
-    assert g.hazirla(STIL, {"ana": "x"}, "cpu") is None and "açılamadı" in capsys.readouterr().out
+    assert g.hazirla(STIL, {"ana": "x"}, "cpu") is None and "açılamadı" in capsys.readouterr().out and g.hata == "OSError"
+    assert g.hazirla("Animated 2D cartoon film look.", {}, "cpu") is None and g.hata == ""
+
+
+def test_acilamayan_modelin_nedeni_kare_kaydina_girer(tmp_path, monkeypatch):
+    """Podun günlüğüne giren yok: not yazılmazsa yüzler yine yapay çıkınca modelin hiç çalışmadığı anlaşılmaz."""
+    s, _, _ = _uret(tmp_path / "a", monkeypatch, SAHNELER)
+    assert s["gercek_hata"] == "" and s["gercek"] and not s["yargicsiz"]
+    asil = g.hazirla
+
+    def hazirla(*a):
+        monkeypatch.setattr(g, "Gercek", lambda *_: (_ for _ in ()).throw(OSError("ağırlık yok")))
+        return asil(*a)
+    monkeypatch.setattr(g, "hazirla", hazirla)
+    s, _, _ = _uret(tmp_path / "b", monkeypatch, SAHNELER)
+    assert s["gercek_hata"] == "OSError" and s["gercek"] == {} and len(s["kareler"]) == 2
 
 
 def test_kartta_dusen_cizim_kareyi_geri_verir(monkeypatch):
@@ -281,7 +296,7 @@ def test_bozuk_el_sahnenin_sozleriyle_yakindan_cizilir(tmp_path, monkeypatch, pu
 def test_yargic_yoksa_ele_dokunulmaz(tmp_path, monkeypatch):
     """Yatakta duran yumruğun üstüne yüz çizilmişti, onu yalnız yargıç eledi."""
     s, cizen, _ = _uret(tmp_path, monkeypatch, SAHNELER, denetci=_elli([24, 90, 32, 100]))
-    assert s["gercek"]["el"] == 0 and not any(x[1][0] == "el" for x in cizen.cagri)
+    assert s["gercek"]["el"] == 0 and not any(x[1][0] == "el" for x in cizen.cagri) and s["yargicsiz"]
 
 
 @pytest.mark.parametrize("cumle, kalan", [
@@ -454,7 +469,7 @@ def test_gercek_model_kart_dolunca_bir_kez_daha_denenir(monkeypatch):
     monkeypatch.setattr(g, "cizdir", cizdir)
     assert c.dokun(kare, "x", 1) is not kare and not c.dustu
     dusen[0] = 2
-    assert c.dokun(kare, "x", 1) is kare and c.dustu and c.kareden is None
+    assert c.dokun(kare, "x", 1) is kare and c.dustu and c.kareden is None and g.hata == "OutOfMemoryError"
 
 
 def test_not_yalniz_videoya_giren_kareleri_sayar(tmp_path, monkeypatch):

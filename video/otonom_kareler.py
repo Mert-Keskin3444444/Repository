@@ -4200,7 +4200,7 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
                     raise
                 print(f"[otonom_kareler] kart doldu{', gerçek fotoğraf modeli indiriliyor' if tur else ''}: {str(exc)[:160]}", flush=True)
             if tur:                     # hatanın tuttuğu ara sonuçlar ancak except'ten çıkınca silinir
-                gercek.birak()
+                gercek.birak("kart belleği")
             otonom_gercek._bosalt(cihaz)
 
     def klein(*a):
@@ -4440,11 +4440,14 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
         fotolu = {x for x, ad in adlar.items() if foto and ad.startswith("kahraman")}
         return [(y, ("kisi", kim[id(y)]) if id(y) in kim else "yuz") for y in gorunen if (id(y) in kim or not hayvan) and kim.get(id(y)) not in fotolu]
 
+    yargicsiz = False
+
     def yakin_eller(kare, i: int, tohumu: int):
         """Düzgün olmayan eller yakından, düzelene kadar yeniden çizilir: Susuz Göçebe'nin on eli de yapışık parmaklıydı (Mert, 29 Aralık: "her an
         bakılsın düzgün değilse gene yapılsın"). Çizilen karede el eskisi kadar sayılmıyorsa eski kare kalır. Yargıç inemediyse ele
         dokunulmaz: bir denemede yatakta duran yumruğun üstüne yüz çizildi, onu yalnız yargıç eledi."""
-        if ("el", i) not in gercek.kod or not (bul := getattr(denet, "eller", None)) or not otonom_el.hazir():
+        nonlocal yargicsiz
+        if ("el", i) not in gercek.kod or not (bul := getattr(denet, "eller", None)) or (yargicsiz := not otonom_el.hazir()):
             return kare
         onceki = gercek.el
         try:
@@ -4684,7 +4687,7 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
             "portreler": [{"tarif": t, "yol": os.path.join(klasor, f"{tur}_{n:02d}.png")} for n, (t, (tur, _)) in enumerate(ek.items())],
             "yanlar": {ad: os.path.join(klasor, f"yan_{ad}.png") for ad in yanlar} if len(yanlar) == 2 else {},
             "gercek": {**dict(zip(("kare", "yuz", "el", "supheli_el"), videoda)), "dustu": gercek.dustu} if gercek else {},
-            "sigmayan": len(sigmayan),
+            "gercek_hata": otonom_gercek.hata, "yargicsiz": yargicsiz, "sigmayan": len(sigmayan),
             "son": son, "metinler": duz,        # klip yolu bitmiş videonun yüzünü ve bütün karesini bu sözlerle gerçek fotoğraf modelinden geçirir
             "kisiler": [[adlar[x] for x in y if x in yuzler] for y in kisiler],
             "gecmeyen": gecmeyen, "ana_gecmeyen": eski["ana_gecmeyen"] if eski else "" if bozuk_ana is None else sorular[0][bozuk_ana][0]}

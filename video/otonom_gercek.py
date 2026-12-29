@@ -157,10 +157,10 @@ class Gercek:
             try:
                 return cizdir(getattr(self, boru), self.kod[ad], w, h, tohum, self.cihaz, **ek)
             except Exception as exc:        # kart belleği gibi bir hata işi durdurmaz
-                son = tur or not bellek_doldu(exc)
+                son, neden = tur or not bellek_doldu(exc), type(exc).__name__
                 print(f"[otonom_gercek] {'durdu, kareler olduğu gibi kalacak' if son else 'kart doldu, bir kez daha denenecek'}: {type(exc).__name__}: {str(exc)[:160]}", flush=True)
             if son:
-                self.birak()
+                self.birak(neden)
             else:
                 _bosalt(self.cihaz)
         return None
@@ -168,9 +168,10 @@ class Gercek:
     def sayilar(self) -> tuple[int, int, int, int]:
         return self.dokunulan, self.yuz, self.el, self.supheli
 
-    def birak(self) -> None:
+    def birak(self, neden: str) -> None:
         """Bundan sonra hiçbir kareye dokunulmaz. 7 GB'lık ağ kartta kalırsa bellek hatası sıradaki kareyi çizen klein'e geçer, bütün kare adımı düşerdi."""
-        self.dustu, self.metinden, self.kareden = True, None, None
+        global hata
+        self.dustu, self.metinden, self.kareden, hata = True, None, None, neden
         _bosalt(self.cihaz)
 
     def ciz(self, ad, w: int, h: int, tohum: int):
@@ -247,13 +248,19 @@ def cizdir(boru, kod, w: int, h: int, tohum: int, cihaz: str, **ek):
                     generator=torch.Generator("cpu").manual_seed(tohum), **ek).images[0]
 
 
+hata = ""                   # model açılamadıysa ya da yarıda düştüyse türü: podun günlüğüne giren yok, neden üretim notuna yazılır
+
+
 def hazirla(son: str, metinler: dict, cihaz: str) -> Gercek | None:
     """Tarz gerçekçiyse ve model hazırsa çizen; yoksa None: kareler eskisi gibi çizilir."""
+    global hata
+    hata = ""
     if not acik(son):
         return None
     try:
         return Gercek(metinler, cihaz)
     except Exception as exc:
+        hata = type(exc).__name__
         print(f"[otonom_gercek] açılamadı, kareler olduğu gibi kalacak: {type(exc).__name__}: {str(exc)[:200]}", flush=True)
     _bosalt(cihaz)
     return None

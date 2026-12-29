@@ -921,6 +921,38 @@ def test_kare_adimi_kesilecegi_saniyeyi_bilir_ve_suresi_notta_yazar(tmp_path):
                       "2 kare gerçek fotoğraf modelinden geçti, 1 küçük yüz yakından çizildi, 3 el düzgün çıkmadı"]
 
 
+@pytest.mark.parametrize("cizim, sozu", [
+    ({"gercek": {}, "gercek_hata": ""}, None), ({"gercek": {}, "gercek_hata": "OSError"}, "UYARI: gerçek fotoğraf modeli açılamadı (OSError), kareler ondan geçmeden çizildi"),
+    ({"gercek": {"kare": 1, "dustu": True}, "gercek_hata": "OutOfMemoryError"}, "1 kare gerçek fotoğraf modelinden geçti, UYARI: model yarıda düştü (OutOfMemoryError)"),
+    ({"gercek": {"kare": 2}, "yargicsiz": True}, "2 kare gerçek fotoğraf modelinden geçti, UYARI: el yargıcı açılamadı, ellere bakılmadı")])
+def test_calismayan_gercek_model_uretim_notunda_gorunur(tmp_path, cizim, sozu):
+    def calistir(cmd, zaman, ortam):
+        if cmd[0] != "bash":
+            Path(cmd[cmd.index("--sonuc") + 1]).write_text(json.dumps({"kareler": ["x"] * 2, "benzerlik": [0.6, 0.8], **cizim}))
+        return 0, "ok"
+    notlar = []
+    assert u.sahne_kareleri("a ||| b", True, 1, str(tmp_path), calistir, notlar)
+    assert notlar[1:] == ([sozu] if sozu else [])
+
+
+@pytest.mark.parametrize("dusen", [0, 1, 2])
+def test_dusen_kare_adimi_gercek_model_olmadan_bir_kez_daha_calisir(tmp_path, dusen):
+    """Karesiz iş Kandinsky ile çizilemez, bütün video Wan'a kalırdı."""
+    ortamlar = []
+
+    def calistir(cmd, zaman, ortam):
+        if cmd[0] != "bash":
+            ortamlar.append(ortam.get("MERT_GERCEK"))
+            if len(ortamlar) <= dusen:
+                return 1, "CUDA error: device-side assert"
+            Path(cmd[cmd.index("--sonuc") + 1]).write_text(json.dumps({"kareler": ["x"] * 2, "benzerlik": [0.6, 0.8]}))
+        return 0, "ok"
+    notlar = []
+    assert bool(u.sahne_kareleri("a ||| b", True, 1, str(tmp_path), calistir, notlar)) == (dusen < 2)
+    assert ortamlar == [None, "0"][:max(1, min(2, dusen + 1))]
+    assert sum("olmadan yeniden denendi: CUDA error" in n for n in notlar) == (dusen > 0) and any("ortak ana görsel çizilemedi" in n for n in notlar) == (dusen == 2)
+
+
 def test_yeni_yerin_ilk_sahnesi_ayrintiysa_sonraki_sahne_ona_bakmaz(tmp_path, monkeypatch):
     _, cizimler = _sahte_cizim(monkeypatch, lambda ana, aday: 0.2)
     kulube = "Inside a wooden cabin with a stove"

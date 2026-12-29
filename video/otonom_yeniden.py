@@ -222,9 +222,9 @@ def _sahneyi_degistir(k, depo: str, no: int, metin: dict, is_id: str, calistir, 
                 if calistir(["bash", str(u.KOK / "runpod/denetci_kurulum.sh")], 900, {"GORSEL_ENV": u.GORSEL_ENV})[0]:
                     notlar.append("UYARI: kare denetçisi kurulamadı, kare metinle karşılaştırılmadan çizildi")
                 u.gercek_kur(calistir, notlar)
-                rc, cikti = calistir([os.path.join(u.GORSEL_ENV, "bin/python"), str(u.KOK / "otonom_kareler.py"), "--prompt", prompt, "--en", str(w), "--boy", str(h),
-                                      "--tohum", str(tohum), "--klasor", resimler, "--sonuc", gecici, "--sure", "1200", "--yalniz", str(no + 1), "--eski", asil], 1200, u.HF_ORTAM)
-            if rc or not os.path.isfile(gecici):
+                cizildi, cikti = u.kareleri_cizdir([os.path.join(u.GORSEL_ENV, "bin/python"), str(u.KOK / "otonom_kareler.py"), "--prompt", prompt, "--en", str(w), "--boy", str(h),
+                                                    "--tohum", str(tohum), "--klasor", resimler, "--yalniz", str(no + 1), "--eski", asil], gecici, 1200, calistir, notlar)
+            if rc or not cizildi:
                 raise RuntimeError(f"{no + 1}. sahnenin karesi çizilemedi: {cikti[-160:]}")
             os.replace(gecici, kareler)
     finally:
