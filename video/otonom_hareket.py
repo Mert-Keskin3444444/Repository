@@ -11,7 +11,7 @@ from __future__ import annotations
 import os
 import re
 
-from otonom_kareler import (AYRINTI, BASKA_YER, IKINCI, NESNE, adlari, _dunya, _gecer, _kadraj_no, bakilan_ikinci, cikani_yaz, esya_yaz, ic_hava,
+from otonom_kareler import (AYRINTI, BASKA_YER, IKINCI, NESNE, adlari, _dunya, _gecer, _isini_soyler, _kadraj_no, bakilan_ikinci, cikani_yaz, esya_yaz, ic_hava,
                             ikinci_ayir, kuslarin_isi, merdiven_kamerasi, nesne_ayir, tek_olcek, yalniz_ikinci, yana_donuk_yer, yerlere_ayir)
 
 NEGATIF = "慢动作，慢镜头，升格镜头，动作迟缓，slow motion"
@@ -132,18 +132,20 @@ def _tempo(eylem: str) -> str:
     return TEMPO.removesuffix(KAMERA_TEMPO) if _SABIT_KAMERA.search(eylem) else TEMPO
 
 
-def _eylem(metin: str) -> str:
+def _eylem(metin: str, kahraman: str = "") -> str:
     """Eylemin kendisi: ilk cümle ve kamera cümlesi hep kalır. Senaryoda ikinci ve üçüncü cümle eylemin sürmesi ve tepkidir, sınıra
-    sığarsa kalır; dokuyu, mekânı ve ışığı anlatan sonrakiler atılır: onlar ilk karede zaten çizili."""
+    sığarsa kalır; dokuyu, mekânı ve ışığı anlatan sonrakiler atılır: onlar ilk karede zaten çizili. Sonraki cümlede kahramanın bir işi varsa o önce
+    alınır: "He bends, cupping the clear water in his hands" dördüncü cümleydi, klipte göçebe suya varıp elleri boş durdu (29 Aralık)."""
     c = _cumleler(_temizle(metin))
     if not c:
         return ""
     kamera = next((i for i in reversed(range(1, len(c))) if _KAMERA.search(c[i])), 0)
     sozcuk = sum(len(c[i].split()) for i in {0, kamera})
     secilen = {0, kamera}
-    for i, x in enumerate(c[1:3], 1):
-        if i != kamera and not _DEKOR.search(x) and sozcuk + len(x.split()) <= EYLEM_SOZCUK:
-            sozcuk += len(x.split())
+    isi = [i for i in range(3, len(c)) if kahraman and _isini_soyler(c[i], kahraman)][:1]
+    for i in [*isi, 1, 2]:
+        if i < len(c) and i != kamera and len(secilen - {0, kamera}) < 2 and not _DEKOR.search(c[i]) and sozcuk + len(c[i].split()) <= EYLEM_SOZCUK:
+            sozcuk += len(c[i].split())
             secilen.add(i)
     return " ".join(c[i] for i in sorted(secilen))
 
@@ -297,7 +299,7 @@ def hareket_metni(sahneler: list[str], kare: bool = True, tam_yer: bool = False,
         if not kare or not kahraman or not eylem:
             sonuc[s] = f'{_temizle(_DURAGAN.sub("film footage", ic_hava(s)))} {_tempo(eylem)}'
             continue
-        eylem = _eylem(eylem)
+        eylem = _eylem(eylem, kahraman)
         ayrinti = _kadraj_no(tek_olcek(o, kahraman), kahraman) == AYRINTI
         tarif = kahraman if yer else bas
         if s in sirttan:
