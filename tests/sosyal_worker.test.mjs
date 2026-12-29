@@ -1398,3 +1398,15 @@ test("Kalite Kapısı'nda duran video YouTube'da açılana kadar hiçbir hesaba 
   await yuklenemedi.birak("is1", { youtube: "" }); // kusursuz video, YouTube almasa da öteki hesaplara gider
   assert.equal(yuklenemedi.kayit.gonderiler.length, 2);
 });
+
+test("Kalite Kapısı'nda duran video Telegram kanalına da gitmez; Mert YouTube'da yayınlayınca gider", async (t) => {
+  for (const mod of ["auto", "takvim", "manuel"]) {
+    const { a, kanal } = await kanalliBot(t, { kv: { yt_upload_mode: mod, uretim_gecmis: [{ ...gecmis("onay")[0], kapi: true }] } });
+    await a.birak("is1", { kapi: true });
+    await a.zaman();
+    assert.deepEqual([kanal.giden.length, a.isler()[0].durum], [0, "bekler"], mod);
+    a.depo.set("uretim_gecmis", { v: JSON.stringify([{ ...gecmis("yayinda")[0], kapi: true }]) });
+    await a.zaman();
+    assert.deepEqual([kanal.giden.length, a.isler()[0].durum], [1, "yayinda"], mod);
+  }
+});
