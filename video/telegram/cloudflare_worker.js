@@ -1352,7 +1352,8 @@ const KAMERA = /\b(?:(?<!\b(?:(?:towards?|to|at|into|past|facing|away from)\s+(?
 const YAKIN = /\b(?:close-?ups?|close(?:[- ][\w-]+)? shot|tight shot|tight on|macro|insert shot|extreme close)\b/i;
 // Tam boy kadrajda yüz 1080p'de yaklaşık 110 piksel kalıyor, gözler boş çıkıyor (07vl8b6t videosu).
 // "wide-angle", "wide-aperture" ve "long tracking shot" ölçek değildir; yakın veya bel üstü denen çekim de tam boy sayılmaz.
-const GENIS = /\b(?:wide|establishing)(?![- ](?:angle|aperture|lens|open|eyed))(?:[\s-]+[\w-]+){0,2}\s+shot\b|\blong shot\b|\bfull[- ](?:body|length)\b/i;
+// Tire hem ayraç hem sözcük sayılırsa ("[\s-]+[\w-]+") tekrarlanan "wide-wide-wide-" metni desenleri küp hızında yavaşlatır: tireli parça ayrı sayılır.
+const GENIS = /\b(?:wide|establishing)(?![- ](?:angle|aperture|lens|open|eyed))(?:[\s-]+\w+(?:-\w+){0,3}){0,2}\s+shot\b|\blong shot\b|\bfull[- ](?:body|length)\b/i;
 const genisMi = (prompt) => cumlele(prompt).some((c) => GENIS.test(c) && !YAKIN.test(c) && !/\b(?:medium|waist)\b/i.test(c));
 const genisSinir = (n) => Math.max(1, Math.floor(n / 3));
 const KAMERAYA_BAKIS = /\b(?:look|star|gaz|glanc|smil|grin|fac|pos|turn)(?:e?s|ing|e)?\s+(?:(?:up|down|back|over|out|right|straight|\w+ly)\s+){0,2}(?:(?<=\bfac(?:es|ing|e)\s+)|(?:at|into|toward|towards|to|for)\s+)the\s+(camera|viewer|audience|lens)\b|\beyes?\s+(?:(?:are|is|stay|stays|remain|remains)\s+)?(?:(?:locked|fixed|trained|set|focused)\s+)?(?:on|meet|meets|meeting)\s+the\s+(camera|viewer|audience|lens)\b/i;
@@ -1379,7 +1380,7 @@ const olcek = (c) =>
   YAKIN.test(c) ? "yakın" : /\bover[- ]the[- ]shoulder\b/i.test(c) ? "omuz" : /\b(?:medium|waist-?up)\b[^.]*\b(?:shot|framing)\b/i.test(c) ? "orta" : GENIS.test(c) ? "geniş" : "";
 // Eylem ve son kamera cümlesi kalır, ölçeği bunlara uymayan ara cümle düşer. Eylem cümlesi ölçeğini kendi söylüyorsa kameranınki çıkar,
 // hareketi kalır ("An over-the-shoulder tracking shot follows it" -> "A tracking shot follows it").
-const OLCEK_SOZU = /\b(?:(an?)\s+)?(?:(?:extreme|tight|close-?up|over[- ]the[- ]shoulder|waist-?up|medium|wide|establishing|long|full[- ](?:body|length))[\s-]+)+(?=((?:[\w-]+\s+){0,2}(?:shot|framing)\b))/gi;
+const OLCEK_SOZU = /\b(?:(an?)\s+)?(?:(?:extreme|tight|close-?up|over[- ]the[- ]shoulder|waist-?up|medium|wide|establishing|long|full[- ](?:body|length))[\s-]+){1,6}(?=((?:\w+(?:-\w+){0,3}\s+){0,2}(?:shot|framing)\b))/gi;
 const tekOlcek = (metin) => {
   const c = cumlele(metin);
   const son = c.findLastIndex((x) => olcek(x));
@@ -1678,19 +1679,19 @@ function havayaTasi(dunya) {
   return `Open air high above ${sehir ? "the streets of a city, beside the upper floors of tall buildings" : "the ground, wide empty space on every side"}${tek ? ", " : ". "}${kalan}`.replace(/[,;.\s]+$/, "");
 }
 // Tam boy çekim hakkı dolunca sonrakiler bel üstü olur. Kameraya koşan, önden geri çekilen ve tepeden bakan çekim boydan kalmalıdır.
-const TAM_BOY = /\b(?:(an?)\s+)?(?:(?:wide|establishing)(?![- ](?:angle|aperture|lens|open|eyed))(?:[\s-]+[\w-]+){0,2}\s+shot|long shot|full[- ](?:body|length)(?:\s+[\w-]+){0,2}\s+shot)\b/gi;
+const TAM_BOY = /\b(?:(an?)\s+)?(?:(?:wide|establishing)(?![- ](?:angle|aperture|lens|open|eyed))(?:[\s-]+\w+(?:-\w+){0,3}){0,2}\s+shot|long shot|full[- ](?:body|length)(?:\s+\w+(?:-\w+){0,3}){0,2}\s+shot)\b/gi;
 const BOYDAN_KALAN = /\btowards? the camera\b|\b(?:crane|aerial|drone|overhead|bird['’]?s[- ]eye)\b/i;
 function genisAzalt(promptlar, hayvan) {
   const sayilan = (x) => genisMi(x) && !(hayvan && hayvanYapar(x, TUTMA)), kalmali = (x) => BOYDAN_KALAN.test(x) || ONDEN_CEKEN.test(x);
   let hak = genisSinir(promptlar.length) - promptlar.filter((x) => sayilan(x) && kalmali(x)).length;
   return promptlar.map((x) =>
-    !sayilan(x) || kalmali(x) || hak-- > 0 ? x : x.replace(TAM_BOY, (m, bir) => `${bir ? birTanim(bir, "medium") : ""}${!bir && /^[A-Z]/.test(m) ? "M" : "m"}edium ${m.match(/\b(?:tracking|handheld|steadicam|dolly|static|side|profile)\b/i)?.[0].toLowerCase().concat(" ") || ""}shot`));
+    !sayilan(x) || kalmali(x) || hak-- > 0 ? x : x.replace(TAM_BOY, (m, bir) => `${bir ? birTanim(bir, "medium") : ""}${!bir && /^[A-Z]/.test(m) ? "M" : "m"}edium ${(m.match(/\b(?:tracking|handheld|steadicam|dolly|static|side|profile)\b/gi) || []).map((k) => `${k.toLowerCase()} `).join("")}shot`));
 }
 // Yakın çekim hiç yoksa ortadaki bel üstü çekim yakına çevrilir.
 function yakinEkle(promptlar, hayvan) {
   if (promptlar.length < 3 || promptlar.some((x) => YAKIN.test(x) || YUZE_GIDEN.test(x))) return promptlar;
   const at = promptlar.findIndex((x, i) => i && cumlele(x).some((c) => olcek(c) === "orta") && !(hayvan && hayvanYapar(x, TUTMA)));
-  return promptlar.map((x, i) => (i === at ? x.replace(/\b(?:waist-?up medium|medium waist-?up|waist-?up|medium)\s+((?:handheld|tracking|steadicam|dolly)\s+)?(?:[\w-]+\s+)?shot\b/gi, (m, akan) => `${/^[A-Z]/.test(m) ? "C" : "c"}lose-up ${akan || ""}shot`) : x));
+  return promptlar.map((x, i) => (i === at ? x.replace(/\b(?:waist-?up medium|medium waist-?up|waist-?up|medium)\s+((?:[\w-]+\s+){0,2})shot\b/gi, (m, ara) => `${/^[A-Z]/.test(m) ? "C" : "c"}lose-up ${(ara.match(/\b(?:handheld|tracking|steadicam|dolly)\s/gi) || []).join("")}shot`) : x));
 }
 const YEDEK_KAMERA = [
   "A tracking shot from a three-quarter front angle keeps pace with the action, the subject in sharp focus",
