@@ -4509,6 +4509,21 @@ test("Oto-Fabrika: yazılırken durdurulursa pod açılmaz, yazılan senaryo bir
   assert.equal((await c.kuyrukta())[0].sahne_promptlari.length, 4);
 });
 
+test("Oto-Fabrika: düz açılışla hazırlanan senaryo, Sonu Başta seçilince sonu başta üretilir", async () => {
+  for (const [acilis, olur] of [["ac", true], ["kapat", false]]) {
+    const b = nesneli({ groq: () => paket(3) });
+    await b.dokun("/otofabrika ac 1");
+    const durdur = b.env.CHAT_MEMORY.put;
+    b.env.CHAT_MEMORY.put = async (k, v) => { await durdur(k, v); if (k === "otofabrika_hazir") await b.dokun("/otofabrika kapat"); };
+    await b.env.YAZAR.calistir();
+    b.env.CHAT_MEMORY.put = durdur;
+    b.store.set("wiz_acilis", acilis);
+    await b.dokun("/otofabrika ac 1");
+    const [is] = await b.kuyrukta();
+    assert.equal(Boolean(is.sonu_basta), olur);
+  }
+});
+
 test("Oto-Fabrika: takımla başlayan üretim takımın süresi, kalitesi ve tarzıyla yapılır; ayarlar değişmez", async () => {
   const takimlar = JSON.stringify([{ id: "korku01", ad: "Gece Korku", a: { sure: "20", res: "1080p60" }, tarz: "korku" }]);
   const b = nesneli({ kv: { takimlar, otofabrika_takim: "korku01", otofabrika_mode: "on", otofabrika_kalan: "1" }, groq: () => paket(4) });
