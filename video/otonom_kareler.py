@@ -545,8 +545,8 @@ def ucarak_biner(metin: str) -> str:
 # "A man in his forties with frost in his eyebrows": iki kaşı da gözüne inen kar topağı oldu, denetçi "50 yaşından büyük" deyip kareyi geri çevirdi. "A few snowflakes on
 # her eyelashes" gözaltına beyaz pul döktü; "frosty eyebrows" ve sakaldaki kırağı doğal çizildi (29 Aralık).
 _KIRAGI = r"(?:(?:hoar)?frost|rime|(?:fresh\s+)?snow(?:flakes?)?|ice(?:\s+crystals?)?|icicles?|frost\s+crystals?)"
-_KIRPIK = r"(?:(?:[\w-]+,?\s+){0,2}?)(eyebrows?|brows|eyelashes|lashes)"
-_KILI = r"(?:(?:[\w-]+\s+)?(?:beard|mustache|moustache|hair|stubble|hood|scarf))"
+_KIRPIK = r"(?:(?:(?!and\b)[\w-]+,?\s+){0,2}?)(eyebrows?|brows|eyelashes|lashes)"
+_KILI = r"(?:(?:[\w-]+\s+)?(?:beard|mustache|moustache|hair|stubble|hood|scarf|muzzle|whiskers|fur|mane|snout|coat|cap|hat|collar))"
 KIRAGI = (
     (re.compile(rf"\b(?P<a>{_KIRAGI}\s+(?:[a-z]+\s+){{0,2}}?(?:his|her|their|the)\s+)(?:{_KIRPIK}\s+and\s+(?:(?:his|her|their)\s+)?(?P<k>{_KILI})|(?P<l>{_KILI})\s+and\s+(?:(?:his|her|their)\s+)?{_KIRPIK})\b", re.I),
      lambda m: f"{m['a']}{m['k'] or m['l']}"),

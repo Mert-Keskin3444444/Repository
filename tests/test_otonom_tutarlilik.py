@@ -3222,7 +3222,8 @@ def test_kiragi_kaslari_ortmez():
     """"Frost in his eyebrows": iki kar topağı gözlerini örttü, denetçi adamı yaşlı buldu (29 Aralık)."""
     for once, sonra in (("a man in his forties with frost in his eyebrows, wearing a parka", "a man in his forties with frosty eyebrows, wearing a parka"),
                         ("A woman with blue eyes and frost on her eyelashes.", "A woman with blue eyes and dark eyelashes."),
-                        ("Frost clings to his eyebrows and beard.", "Frost clings to his beard."), ("Ice hangs from his beard and his eyebrows.", "Ice hangs from his beard."),
+                        ("Frost clings to his eyebrows and beard.", "Frost clings to his beard."), ("Snow sticks to his muzzle and eyelashes as he stares ahead.", "Snow sticks to his muzzle as he stares ahead."),
+                        ("Ice hangs from his beard and his eyebrows.", "Ice hangs from his beard."),
                         ("She wipes the snow from her eyebrows.", "She wipes the snow from her hair."), ("A few snowflakes on her long eyelashes melt.", "A few snowflakes on her hair melt.")):
         assert k.benzetmesiz(once) == sonra
     for ayni in ("He raises his eyebrows in the snow.", "Snow falls. Her eyelashes flutter.", "A man with a frost-covered beard and thick eyebrows."):
