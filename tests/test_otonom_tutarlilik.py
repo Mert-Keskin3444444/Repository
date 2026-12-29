@@ -1421,6 +1421,48 @@ def test_gozbebegi_kan_kirmizisi_cizilmez(metin, beklenen):
     assert k.benzetmesiz(metin, cizim=True) == metin
 
 
+SAKIN_STIL = "Quiet cinematic drama look, 40mm lens, natural light."
+
+
+@pytest.mark.parametrize("bas, ad", [
+    ("A golden retriever", "dog"), ("A German shepherd", "dog"), ("A small beagle", "dog"), ("A shiba inu", "dog"), ("An old hound", "dog"), ("An orange tabby", "cat"), ("A Maine Coon", "cat"),
+    ("A barn swallow", "bird"), ("A blue jay", "bird"), ("A small blue bird", "bird"), ("A kestrel", "kestrel"), ("A puffin", "puffin")])
+def test_cins_adiyla_yazilan_hayvan_taninir(bas, ad):
+    """"A golden retriever" hayvan sayılmıyor, "A German shepherd" mesleğinden insan sayılıyordu (29 Aralık)."""
+    from otonom_denetci import _insan
+
+    tarif = k.benzetmesiz(f"{bas} with bright eyes and a red collar. A snowy village.")
+    assert k._ad(tarif) == ad and k.gercek_beden(tarif, SAKIN_STIL).startswith(f"A real living {ad}") and not _insan(tarif)
+    assert k.benzetmesiz(tarif) == tarif
+
+
+@pytest.mark.parametrize("metin, beklenen", [
+    ("The golden retriever's tail wags.", "The golden retriever dog's tail wags."), ("The tabby jumps onto the wall.", "The tabby cat jumps onto the wall."),
+    ("A German shepherd with a red collar. The shepherd holds a lantern.", "A German shepherd dog with a red collar. The shepherd dog holds a lantern."),
+    *[(x, x) for x in ("A golden retriever puppy barks.", "A tabby cat sleeps.", "Two golden retrievers run.", "A man with a pug nose.", "A calico dress hangs on the door.", "He larks about.",
+                       "Siamese twins stand on a stage.", "The bulldog clip holds the papers.", "A shepherd leans on his staff.", "The boy swallows hard.")]])
+def test_turun_adi_cinsin_ardina_yazilir(metin, beklenen):
+    assert k.benzetmesiz(metin) == beklenen
+
+
+@pytest.mark.parametrize("bas, yapma", [
+    ("A small origami crane", True), ("A wooden owl", True), ("A porcelain cat", True), ("A plush dog", True), ("A carved wooden horse", True), ("A bronze lion", True),
+    ("A snow leopard", False), ("A sand cat", False), ("A wood pigeon", False), ("A golden eagle", False), ("A clay-colored sparrow", False), ("A cat with a wooden leg", False)])
+def test_yapma_hayvandan_canli_beden_istenmez(bas, yapma):
+    """Kâğıt turna, pelüş köpek "a real living dog photographed in nature, covered in fur" ile çizdiriliyordu (29 Aralık)."""
+    bas += " with bright eyes. A snowy village."
+    assert (k.gercek_beden(bas, SAKIN_STIL) == "") is yapma and (k._makine(k.ANATOMI, bas) == k.MAKINE) is yapma
+
+
+def test_genel_adiyla_anilan_hayvan_isini_agziyla_yapar():
+    """"The bird holds a key" ve "The animal pulls the rope"da gaga ve ağız kuralı hiç işlemiyordu (29 Aralık)."""
+    baykus, tilki = "A barn owl with golden wings. A snowy village.", "A red fox with a white-tipped tail. A snowy village."
+    oglan, kopek = "the boy, a boy of nine with red hair.", "the dog, a large shaggy grey dog."
+    assert k.kusun_isi(baykus, "The bird holds a small key.", SAKIN_STIL) == "The bird stands with both wings folded at its sides, a small key held in its beak."
+    assert k.agzinin_isi(tilki, "The animal holds a small key.", SAKIN_STIL, oglan) == "The animal stands with all four paws on the ground, a small key held in its mouth."
+    assert k.agzinin_isi(tilki, "The animal holds a small key.", SAKIN_STIL, kopek) == "The animal holds a small key."        # iki hayvandan hangisi belli değil
+
+
 def test_cizim_filminde_kirmizi_yanak_kalir():
     kisi, sahneler = "A baker with rosy cheeks.", ["He kneads the dough.", "He opens the oven."]
     film = lambda son: [f"{kisi} A small bakery. {s} {son}" for s in sahneler]

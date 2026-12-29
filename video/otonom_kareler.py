@@ -138,7 +138,8 @@ YAVRU = {"cub", "pup", "chick", "calf", "kit", "kid", "duckling", "owlet", "eagl
 HAYVANLAR = (
     ("feathers", "", "eagle hawk falcon owl raven crow parrot swan pigeon dove sparrow seagull gull crane heron stork penguin robin "
      "vulture magpie rooster hen duck goose peacock hummingbird finch canary macaw toucan pelican flamingo chicken chick duckling ostrich kingfisher woodpecker nightingale "
-     "albatross emu quail pheasant wren"),
+     "albatross emu quail pheasant wren bird songbird parakeet osprey blackbird bluebird cockatoo cockatiel budgie lovebird goldfinch kestrel hoopoe condor puffin partridge "
+     "cuckoo starling jackdaw egret ibis cormorant buzzard hornbill turkey"),
     ("fur", ", standing on all fours", "wolf fox dog puppy cat kitten lion lioness tiger tigress bear horse stallion mare foal deer stag "
      "doe fawn rabbit hare mouse rat squirrel hedgehog leopard panther cheetah lynx badger otter raccoon goat sheep ram lamb cow bull "
      "bison camel donkey hyena jackal coyote husky moose elk pony mule llama alpaca buffalo reindeer antelope gazelle calf hamster gerbil chipmunk weasel ferret skunk "
@@ -147,6 +148,30 @@ HAYVANLAR = (
     ("scales", "", "dragon lizard crocodile alligator gecko iguana chameleon"),
     ("leathery skin under a hard shell", "", "turtle tortoise"),
 )
+
+# "A golden retriever", "An orange tabby", "A barn swallow": cins adıyla yazılan hayvan hayvan sayılmıyor, ağız, pati ve gaga kuralları işlemiyordu; "A German
+# shepherd" ise mesleğinden insan sayılıyordu (29 Aralık). Türün adı cinsin ardına yazılır: "A golden retriever dog".
+_CINSI = r"(?:(?:golden|labrador|flat-coated)\s+)?retriever|labrador|(?:border\s+)?collie|beagle|dachshund|dalmatian|greyhound|(?:cocker\s+|springer\s+)?spaniel|bloodhound|wolfhound|foxhound|" \
+         r"deerhound|basset|kangal|mongrel|mutt|rottweiler|bulldog|chihuahua|malamute|samoyed|whippet|schnauzer|doberman|pinscher|mastiff|pomeranian|weimaraner|vizsla|malinois|" \
+         r"sheepdog|wolfdog|pug(?!\s+nose)|akita|shiba(?:\s+inu)?|pit\s?bull|great\s+dane|(?:saint|st\.?)\s+bernard|(?:irish|english|gordon)\s+setter|" \
+         r"(?:german|belgian|dutch|australian|anatolian)\s+shepherd|(?<=\bold\s)hound|(?<=\bhunting\s)hound"
+_CINS_ARDI = (r"(?=\s*(?:[,.;!?]|$|['’]s\b)|\s+(?:with|who|that|which|whose|named|called|is|was|has|and|or|but|as|while|in|on|at|from|of|to|into|onto|under|over|beside|behind|near|through|across|"
+              r"along|against|wearing|(?:\w+ly\s+)?\w*[^\Ws]s)\b)")
+CINSLER = (
+    (re.compile(rf"\b({_CINSI}){_CINS_ARDI}", re.I), r"\1 dog"),
+    (re.compile(rf"\b((?<=\ba\s)siamese|(?<=\bthe\s)siamese|tabby|calico|tomcat|maine\s+coon|ragdoll|sphynx\b(?=[^.]*\b(?:cat|fur|whiskers|paws?|ears)\b)){_CINS_ARDI}", re.I), r"\1 cat"),
+    (re.compile(rf"\b((?:barn|tree|cliff)\s+swallow|(?:blue|steller['’]?s)\s+jay|(?:sky|wood|meadow)?lark){_CINS_ARDI}", re.I), r"\1 bird"),
+)
+
+
+def turunu_yaz(metin: str) -> str:
+    """"A golden retriever with ..." -> "A golden retriever dog with ...", "The tabby's ears" -> "The tabby cat's ears"."""
+    for kalip, yerine in CINSLER:
+        metin = kalip.sub(yerine, metin)
+    for ad, tur in re.findall(r"\w (shepherd|setter|dane|swallow|jay) (dog|bird)\b", metin, re.I):         # tarifte "A German shepherd dog", olayda "The shepherd"
+        metin = re.sub(rf"\b(the {ad})\b(?! {tur}\b)", rf"\1 {tur}", metin, flags=re.I)
+    return metin
+
 
 # "About ninety centimetres tall", "one metre tall at the shoulder", "six feet two", "6'2\" tall", "5ft 10in", "1.85m"
 _SAYI = (r"(?:\d[\d.,]*|half|an?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|(?:thir|four|fif|six|seven|eigh|nine)teen|"
@@ -333,6 +358,7 @@ def benzetmesiz(metin: str, cizim: bool = False) -> str:
             return f" {boy}{m[4] or ''}"
         surer = m[4] or re.match(r" (?!and\b|or\b)[a-z]", metin[m.end():])
         return boy if m[5] else f", {boy}," if surer else f", {boy}"
+    metin = turunu_yaz(metin)
     for kalip, yerine in AG:
         metin = kalip.sub(yerine, metin)
     if not cizim:
@@ -581,6 +607,7 @@ _TASIR = r"(?:carr[yi]|clutch|scoop)\w*|(?:hold|lift|rock)\w*(?=[^.;]*\b(?:arms|
 KOLLAR_YAZILI = re.compile(r"\b(?:both|two|one|each|other|free|left|right)(?:\s+of)?(?:\s+(?:his|her|their|the))?\s+(?:arm|hand)s?\b", re.I)
 IKI_KOL = "The main character has only two arms and both of them hold {}."
 _HAYVAN_ADI = {x for *_, t in HAYVANLAR for x in t.split()}
+_KUS_ADI = set(HAYVANLAR[0][2].split())
 COGUL = re.compile(r"(?:Two|Three|Four|Five|Twin|A (?:pair|couple|group|team))\b", re.I)
 
 # "Hundreds of soldiers haul a huge wooden ship behind him": ana görselde yalnız kahraman olduğu için model onu kopyalayıp askerleri ve
@@ -1122,10 +1149,20 @@ def _tarifteki_beden(metin: str) -> str:
     return metin.replace(ANATOMI, MAKINE).replace("with an anatomically correct body", "with a body built exactly as described")
 
 
+# "A paper crane", "a plush dog", "a porcelain cat": metin "a real living dog photographed in nature, covered in fur" istiyordu (29 Aralık)
+_YAPMA = re.compile(r"\b(?:paper|origami|cardboard|papier[- ]m[aâ]ch[eé]|wooden|carved|whittled|porcelain|ceramic|glass(?!\s+frog)|crystal|plush|stuffed|knitted|crocheted|woollen|felt|cloth|rag|patchwork|"
+                    r"clay|terracotta|bronze|brass|copper|iron|steel|metal|tin|marble|lego|plastic|rubber|balloon)\b(?!-)", re.I)
+
+
+def _yapma(kahraman: str) -> bool:
+    """Kahraman kâğıttan, tahtadan, kumaştan yapılmış bir hayvan mı ("A carved wooden owl")."""
+    return bool(_YAPMA.search(obek := _ad_obegi(kahraman)) and (_HAYVAN_ADI | YAVRU | _YARATIKLAR) & set(re.findall(r"[a-z]+", obek.lower())) and not _hayvanci(obek))
+
+
 def _makine(metin: str, kahraman: str) -> str:
     """Kahraman robot, oyuncak ya da heykelse canlı bedeni isteyen cümlenin yerine tarifteki yapıyı isteyen cümle; tek göz yeriyle."""
     ilk = _ad_obegi(kahraman)
-    if not MAKINELER.search(ilk) or MAKINE_ISI.search(ilk):
+    if (not MAKINELER.search(ilk) or MAKINE_ISI.search(ilk)) and not _yapma(kahraman):
         return metin
     metin = _tarifteki_beden(metin)
     tek = len(re.findall(r"\beyes?\b", kahraman, re.I)) == 1       # "one blue eye and one green eye" iki gözdür
@@ -1409,7 +1446,9 @@ def _kendi_isleri(bas: str, ozel: str, ikinci: str = "", yanda: bool = False) ->
     from otonom_denetci import _insan
 
     # "The boy holds the owl": hayvanın adından önceki sözler sıfattır; başka tanımlık varsa özne odur, yoksa çocuğun kanatları olur, baykuşu gagasıyla tutardı
-    adi = rf"(?:the\s+)?(?:(?!(?:the|an?|his|her|their|its|one|two|both)\b)[\w-]+\s+){{0,3}}?(?:{'|'.join(re.escape(x) for x in {_ad(bas), *adlari(bas), *_ozel_ad(bas)} if x)})"
+    # "The bird holds a key", "the animal pulls the rope": yanında başka hayvan yoksa odur, varsa yalnız kuşa "the bird" denir
+    genel = ({"bird"} if _KUS_ADI & {_ad(bas)} and not _KUS_ADI & {_ad(ikinci)} else set()) | (set() if gercek_beden(ikinci) else {"animal", "creature"})
+    adi = rf"(?:the\s+)?(?:(?!(?:the|an?|his|her|their|its|one|two|both)\b)[\w-]+\s+){{0,3}}?(?:{'|'.join(re.escape(x) for x in {_ad(bas), *adlari(bas), *_ozel_ad(bas), *genel} if x)})"
     zamir = "" if yanda and not _insan(ikinci) else "it|" if ikinci else "it|he|she|"         # köpeğin yanındaki kuşta "it" köpektir
     ozne, isler = re.compile(rf"(?:[^,]{{1,60}},\s+)?(?:{zamir}{adi})\s+", re.I), []
     for cumle in olaylar(ozel):
@@ -1753,8 +1792,8 @@ def _agziyla_tutar(ozel: str) -> bool:
 def gercek_beden(kahraman: str, son: str = "", yakin: bool = False, tutar: bool = False, ana: bool = False) -> str:
     """Kahraman gerçek bir hayvansa ve görsel stil (son) gerçekçiyse kendi türünün bedenini isteyen cümle, değilse "".
     yakin: bel altı kadraj dışında; tutar: sahnede bir şeyi çekiyor ya da tutuyor; ana: ana kare, kahraman yerde durur."""
-    if CIZIM.search(son) or re.search(r"\b(?:humanoid|anthropomorphic|robot\w*|mechanical|clockwork|toy|statue|half[- ]human)\b",
-                                      kahraman, re.I):
+    if CIZIM.search(son) or _yapma(kahraman) or re.search(r"\b(?:humanoid|anthropomorphic|robot\w*|mechanical|clockwork|toy|statue|half[- ]human)\b",
+                                                          kahraman, re.I):
         return ""
     tur = ad = _ad(kahraman)
     if ad in YAVRU and (m := re.search(rf"(\w+)\s+{ad}\b", kahraman, re.I)) and (m[1].lower() in _HAYVAN_ADI | _YARATIKLAR or ad not in _HAYVAN_ADI):       # "tiger cub"

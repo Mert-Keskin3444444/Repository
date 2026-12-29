@@ -177,7 +177,8 @@ _BOS_AYAKKABI = re.compile(
     rf"|\b{_AYAKKABI}\s+(?:lies?|lying|floats?|floating|hanging|left\s+(?:by|on|in|at|behind)|(?:by|beside|under|near|next\s+to)\s+(?:the|an?)|"
     r"shop|store|box|rack)\b", re.I)
 _GIYSI = re.compile(r"\b(?:wear\w*|wore|dressed|clad|his|her|their)\b", re.I)
-_PATILI = re.compile(rf"\b(?:{'|'.join(' '.join(adlar for *_, adlar in k.HAYVANLAR).split())}|pig|boar|elephant|monkey|ape|gorilla|chimpanzee|"
+# "Birds fly over the square", "in Turkey": sahnedeki kuş sürüsü pati sayılmaz, ayak sorusu kalır
+_PATILI = re.compile(rf"\b(?:{'|'.join(x for *_, adlar in k.HAYVANLAR for x in adlar.split() if x not in ('bird', 'songbird', 'turkey'))}|pig|boar|elephant|monkey|ape|gorilla|chimpanzee|"
                      r"crocodile|alligator|lizard|turtle|rhino|hippo|giraffe|zebra|kangaroo|koala|panda|dinosaur|dragon)s?\b", re.I)
 _HAYVAN_FIIL = re.compile(r"\b(?:he|she|they|and|then|\w+ly)\s+(?:duck|bear|crane|ram|badger|hound)s?\b|"
                           r"\b(?:duck|bear|crane|ram|badger|hound)s?\s+(?:the|an?|his|her|under|down|behind|into|below|beneath|through|past|low)\b", re.I)
