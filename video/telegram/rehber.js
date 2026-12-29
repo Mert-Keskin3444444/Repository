@@ -21,7 +21,7 @@ const ISTERSEN = [
   ["Fikir defterinde fikrin var", "Fikir defterine yaz", "Aklına geleni yaz, sırası gelince filme dönüşsün.", ["💡 Fikir Defteri", "/fikir"], (d) => d.fikirler.length > 0],
   ["Kendi kahramanın var", "Kendi kahramanını yap", "Evcil hayvanının, oyuncağının ya da bir çizimin fotoğrafını gönder, film olsun.", ["📸 Kahramanların", "/foto"], (d) => d.kahramanlar.length > 0],
   ["Videoları senin sesin anlatıyor", "Videoları kendi sesinle anlat", "Bir kez 10 saniyelik metin okuman yeter.", ["🎙 Kendi Sesin", "/sesim"], (d) => Boolean(d.ses?.acik)],
-  ["İngilizce sesli sürüm açık", "İngilizce sesli sürümü aç", "Bağlı bir hesabın dilini İngilizce seç, aynı video oraya İngilizce anlatımla gitsin.", ["🇬🇧 İngilizce Sürüm", "/sosyal"], (d) => (d.hesaplar.length ? d.hesaplar.some((h) => h.dil === "en") : null)],
+  ["Yabancı dilde sesli sürüm açık", "Yabancı dilde sesli sürümü aç", "Bağlı bir hesabın dilini İngilizce, İspanyolca ya da Almanca seç, aynı video oraya o dilde anlatımla gitsin.", ["🗣 Yabancı Dilde Sürüm", "/sosyal"], (d) => (d.hesaplar.length ? d.hesaplar.some((h) => h.dil) : null)],
 ];
 
 async function durum(o) {

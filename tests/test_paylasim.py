@@ -105,7 +105,7 @@ def test_yukleme_surerken_siraya_giren_surum_de_gider_ingilizcesi_kucultulur(tmp
     komut = p.kopya_komutu
     monkeypatch.setattr(p, "kopya_komutu", lambda *a: tavan.append(a[4]) or komut(*a))
     p.siraya_koy({"id": "is1"}, METIN, video, True, "VID")
-    assert p.bekleyenleri_gonder() == 2 and giden == ["is1", "is1-en"] and tavan == [p.EN_BUYUK, p.EN_BUYUK_EN]
+    assert p.bekleyenleri_gonder() == 2 and giden == ["is1", "is1-en"] and tavan == [p.EN_BUYUK, p.EN_BUYUK_SURUM]
     ilk = [json.loads(v) for y, m, v in ag if m == "POST" and b"tamam" not in v]
     assert [x.get("asil") for x in ilk] == [None, "is1"]
-    assert "libx264" in p.kopya_komutu("a", "b", {"kodek": "h264", "en": 1080, "boy": 1920, "sure": 30}, p.EN_BUYUK_EN + 1, p.EN_BUYUK_EN)
+    assert "libx264" in p.kopya_komutu("a", "b", {"kodek": "h264", "en": 1080, "boy": 1920, "sure": 30}, p.EN_BUYUK_SURUM + 1, p.EN_BUYUK_SURUM)

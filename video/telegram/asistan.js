@@ -1049,7 +1049,7 @@ const YAPAMAM = /(?:komut|yetki|özelli|işlev|seçene)\p{L}*(?:\s+\S+){0,5}\s+(
 const ASCII = { ı: "i", ğ: "g", ü: "u", ş: "s", ö: "o", ç: "c" };
 const adKoku = (x) => kokler(String(x).replace(/_/g, " ")).map((k) => k.replace(/[ığüşöç]/g, (h) => ASCII[h]));
 // Ekranın adında geçmeyen ama onu anlatan sözler.
-const ES_SOZ = { "/gunler": "bayram kandil yılbaşı sevgililer", "/basliklar": "izlenmeyen tutmayan", "/podlar": "makine sunucu", "/listeler": "playlist", "/link": "indir" };
+const ES_SOZ = { "/gunler": "bayram kandil yılbaşı sevgililer", "/basliklar": "izlenmeyen tutmayan", "/podlar": "makine sunucu", "/listeler": "playlist", "/link": "indir", "/sosyal": "yabancı sürüm" };
 /** Sözcükleri Mert'in yazısına en çok uyan ekran; berabere kalırsa ya da enAz sözcük tutmuyorsa "". */
 function yakinEkran(metin, enAz = 1) {
   const soz = adKoku(metin);

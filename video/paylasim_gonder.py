@@ -20,7 +20,8 @@ import urllib.request
 SIRA = os.environ.get("MERT_PAYLASIM_SIRASI", "/workspace/queue/paylasim")
 PARCA = 20 * 1024 * 1024
 EN_BUYUK = 180 * 1024 * 1024        # Instagram 300 MB'a kadar alır; botun geçici alanı daha küçük
-EN_BUYUK_EN = 80 * 1024 * 1024      # İngilizce sürüm, Türkçesiyle aynı alana sığsın
+EN_BUYUK_SURUM = 80 * 1024 * 1024   # öteki dildeki sürüm, Türkçesiyle aynı alana sığsın
+SURUMLER_TOPLAMI = 120 * 1024 * 1024        # birden çok dilde çıkan videonun sürümleri birlikte en çok bu kadar
 EN_UZUN_KENAR = 1920                # Instagram daha genişini reddeder
 EN_COK_BIT = 20_000_000             # Instagram sınırı 25 Mbps
 EN_COK_DENEME = 5
@@ -54,13 +55,13 @@ def kopya_komutu(video: str, cikti: str, olcu: dict, boyut: int, en_buyuk: int =
             "-movflags", "+faststart", cikti]
 
 
-def siraya_koy(job: dict, metin: dict, video: str, dikey: bool, youtube_id: str = "", dil: str = "") -> None:
-    """Yalnız yüklemesi tekrarlanan iş, ilk işin kimliğiyle gider: bot aynı videoyu iki kez paylaşmaz. dil: "en" ise İngilizce sürüm
-    (otonom_dil.py), youtube_id yine Türkçesininki: o herkese açılınca bu da çıkar."""
+def siraya_koy(job: dict, metin: dict, video: str, dikey: bool, youtube_id: str = "", dil: str = "", kac_dil: int = 1) -> None:
+    """Yalnız yüklemesi tekrarlanan iş, ilk işin kimliğiyle gider: bot aynı videoyu iki kez paylaşmaz. dil: "en", "es" ya da "de" ise o
+    dildeki sürüm (otonom_dil.py), kac_dil: videonun çıktığı öteki dillerin sayısı. youtube_id yine Türkçesininki: o herkese açılınca bu da çıkar."""
     try:
         asil = re.sub(r"[^\w-]", "", str(job.get("asil_id") or job["id"]))[:57]
         kimlik = f"{asil}-{dil}" if dil else asil
-        kayit = {"video": os.path.abspath(video), "deneme": 0, "ts": time.time(), "bilgi": {
+        kayit = {"video": os.path.abspath(video), "deneme": 0, "ts": time.time(), **({"en_buyuk": min(EN_BUYUK_SURUM, SURUMLER_TOPLAMI // kac_dil)} if dil else {}), "bilgi": {
             "is": kimlik, "dikey": bool(dikey), "gercekci": bool(metin.get("gercekci", True)), "youtube": youtube_id, **({"dil": dil, "asil": asil} if dil else {}),
             **{k: metin[k] for k in ("baslik", "aciklama", "etiketler", "ilk_yorum")}}}
         os.makedirs(SIRA, exist_ok=True)
@@ -90,7 +91,7 @@ def gonder(kayit: dict) -> None:
     olcu = _olc(video)
     with tempfile.TemporaryDirectory() as d:
         kaynak = os.path.join(d, "paylas.mp4")
-        subprocess.run(kopya_komutu(video, kaynak, olcu, os.path.getsize(video), EN_BUYUK_EN if bilgi.get("dil") else EN_BUYUK), check=True, timeout=300, capture_output=True)
+        subprocess.run(kopya_komutu(video, kaynak, olcu, os.path.getsize(video), kayit.get("en_buyuk") or EN_BUYUK), check=True, timeout=300, capture_output=True)
         olcu, boyut = _olc(kaynak), os.path.getsize(kaynak)
         with open(kaynak, "rb") as f:
             sha = hashlib.sha256(f.read()).hexdigest()

@@ -251,7 +251,7 @@ def satirlari_ayir(metin: str) -> list[str]:
     for ham in (metin or "").split("|||"):
         s = re.sub(r"\([^)]*\)|\[[^\]]*\]|#\w+|[*_`~\"“”«»]", " ", ham)
         s = re.sub(r"^\s*(?:anlatıcı|anlatici|dış ses|dis ses|sahne\s*\d+)\s*:\s*", "", s, flags=re.I)
-        s = re.sub(r"[^\w\s.,!?…:;'’%&/+\-–—₺$€£°²³]", " ", s.replace("−", "-"))       # simgeler okunur ve altyazıda yazar
+        s = re.sub(r"[^\w\s.,!?…:;'’%&/+\-–—₺$€£°²³¿¡]", " ", s.replace("−", "-"))       # simgeler okunur ve altyazıda yazar
         s = re.sub(r"\s+([.,!?…:;])", r"\1", " ".join(s.split())).rstrip(" -–—,;:")
         s = re.sub(r"^(?:[\s–—,;:]|-(?!\d))+", "", s)          # konuşma çizgisi gider, "-40 derece" eksi kalır
         if s and s[-1] not in ".!?…":
