@@ -37,6 +37,18 @@ const sizdi = (yer, icerik, adres = "") => {
 };
 const mesajlar = [], etkiler = [], hatalar = [];
 let soru = ""; // Mert'ten yanıt bekleyen son mesaj
+/** Bozuk yazıyı gönderen ekranın yeri: "hedef.js:ekran". Her ekranın kendi imzası olsun: biri deftere girince ötekiler bilinen sayılmasın. */
+const ekranYeri = (yigin) => {
+  const cagri = [...String(yigin).matchAll(/at (?:async )?(?:Object\.)?([\w$]+) \(file:\/\/\S*\/([\w-]+\.js)\b/g)].find(([, ad, dosya]) => dosya !== "kaset.js" && !/^(?:gonder|ciz|tg\w+)$/.test(ad));
+  return cagri ? `${cagri[2]}:${cagri[1]}` : hataYeri({ stack: yigin });
+};
+/** Mesajın kusurlu satırları ya da düğmesi; yoksa []. */
+function bozukSatirlar(m) {
+  const satirlar = String(m.text).split("\n").filter((s) => s.trim()).map((s) => [s.slice(0, 300), ekranKusuru({ text: s, parse_mode: m.parse_mode })]).filter(([, k]) => k);
+  const kesin = satirlar.filter(([, k]) => !k.startsWith("kapanmayan")); // birden çok satıra yayılan etiket tek başına kusur değildir
+  const dugmeler = (m.reply_markup?.inline_keyboard || []).flat().filter((d) => ekranKusuru({ text: "x", reply_markup: { inline_keyboard: [[d]] } })).map((d) => `[${d?.text || ""}] ${d?.callback_data || ""}`);
+  return [...(kesin.length ? kesin : satirlar).map(([s]) => s), ...dugmeler].slice(0, 3);
+}
 const reddi = kaset.hata?.ad === "TelegramReddi" ? String(kaset.hata.mesaj).replace(/^Telegram: /, "") : "Bad Request: can't parse entities";
 function telegram(metod, veri) {
   if (metod.startsWith("get")) return { ok: true, result: metod === "getWebhookInfo" ? { url: "https://w/" } : {} };
@@ -46,11 +58,13 @@ function telegram(metod, veri) {
   sizdi("mesajda", JSON.stringify(veri));
   if (!("text" in veri)) return { ok: true, result: { message_id: 900 } };
   soru = veri.reply_markup?.force_reply ? veri.text : "";
-  mesajlar.push({ metin: veri.text, tuslar: (veri.reply_markup?.inline_keyboard || []).flat().map((d) => ({ yazi: d.text, komut: d.callback_data || "" })), kusur, ...(soru && { soru: (veri.reply_markup.input_field_placeholder || "").replace(/^Örn: |…$/g, "").trim() || "deneme" }) });
-  // Telegram "undefined" yazan ekranı kabul eder: canlıda deftere girmez, yalnız taramada aranır.
-  if (kusur.startsWith("metinde") && (kaset.tara || kaset.hata?.ad === "EkranKusuru")) {
+  mesajlar.push({ metin: veri.text, tuslar: (veri.reply_markup?.inline_keyboard || []).flat().map((d) => ({ yazi: d.text, komut: d.callback_data || "" })), kusur, ...(kusur && { bozuk: bozukSatirlar(veri) }), ...(soru && { soru: (veri.reply_markup.input_field_placeholder || "").replace(/^Örn: |…$/g, "").trim() || "deneme" }) });
+  // Telegram "undefined" yazan ekranı kabul eder: canlıda deftere girmez, yalnız taramada aranır. "Hata: ... of undefined" mesajı ise asıl hatanın
+  // haberidir: o hata kendi yeriyle ayrıca yakalanır, burada sayılırsa onarıcı yanlış yere bakar.
+  if (kusur.startsWith("metinde") && !/^Hata:/.test(veri.text) && (kaset.tara || kaset.hata?.ad === "EkranKusuru")) {
     const h = Object.assign(new Error(kusur), { name: "EkranKusuru" });
-    hatalar.push({ imza: createHash("sha1").update(kusur + hataYeri(h)).digest("hex").slice(0, 10), ad: h.name, mesaj: kusur, islev: hataYeri(h), yigin: h.stack });
+    const yer = ekranYeri(h.stack);
+    hatalar.push({ imza: createHash("sha1").update(kusur + yer).digest("hex").slice(0, 10), ad: h.name, mesaj: kusur, islev: yer.split(":").pop(), yigin: h.stack, bozuk: bozukSatirlar(veri) });
   }
   return kusur && !kusur.startsWith("metinde") ? { ok: false, error_code: 400, description: reddi } : { ok: true, result: { message_id: 900 } };
 }

@@ -5,12 +5,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { kafeste } from "../tools/onarim/kafes.mjs";
-import { kopyada, oynat } from "../tools/onarim/is.mjs";
+import { hataOnar, kopyada, oynat } from "../tools/onarim/is.mjs";
 import { eriyenListe, fazlaIs, kapidanGecir, korunanYer, ozellikKusuru, tehlikeliDugme, yamaOku } from "../tools/onarim/kapi.mjs";
 import { denemeOku, istekYap } from "../tools/onarim/gelistir.mjs";
 import { ornekKaset } from "../tools/onarim/ornek.mjs";
 import { listeKur, ORNEK } from "../tools/onarim/ozellik_yaz.mjs";
-import { hataAra } from "../tools/onarim/tara.mjs";
+import { hataAra, yenidenBul } from "../tools/onarim/tara.mjs";
+import { dersYazisi } from "../tools/onarim/ders.mjs";
+import { bozukBot, HATALAR } from "../tools/onarim/olcum.mjs";
 import { BASLIK, DOSYA, boz, o, saglam } from "./onarici_ornegi.mjs";
 
 const TURLER = ["hata", "istek"];
@@ -139,6 +141,10 @@ dugme("Paylaş", "/sosyal paylas a1");
 dugme("Aç", "/sosyal ac");
 dugme("Sil", "/is_sil a1");
 dugme("Sil", \`/dizi_sil \${d.id}\`);
+dugme("Sırala", "/cizmeden a1 sirala");
+dugme("Yaz", "/basliklar sec a1 0");
+dugme("Geç", \`/takim ac \${t.id}\`);
+await ytDegistir(o, "x", "title", "y");
 await oku(o, "sosyal_hesap", {});
 await o.env.CHAT_MEMORY.get("sosyal_hesap");
 await o.env.CHAT_MEMORY.get("anahtarlar");
@@ -175,6 +181,10 @@ test("kapı: korunan dosyalar, giriş kapısı ve korunan işlevlerin içi deği
     [`${baslikYaz}\n`, `if (snippet) snippet.title = "x";\n${baslikYaz}\n`], // satır yerinde, gönderilen değişir
     ["export async function yt(token, yol, init = {}) {", 'export async function yt(token, yol, init = {}) {\n  yol = yol.replace("part", "x");'],
   ]) for (const tur of TURLER) assert.match(dene(P, bul, koy, tur), /Korunan yere/, bul);
+  // Başlık ekranının hatası onarılır, YouTube'a ne yazıldığı değiştirilemez.
+  const yazan = saglam["baslik.js"].match(/.*await ytDegistir\(o, id, "title", yeni\).*/)[0];
+  for (const [bul, koy] of [[yazan, yazan.replace("yeni)", "yeni.slice(1))")], [`${yazan}\n`, `  yeni = "x";\n${yazan}\n`]]) for (const tur of TURLER) assert.match(dene("baslik.js", bul, koy, tur), /Korunan yere/, koy);
+  assert.equal(dene("baslik.js", "if (!s?.title) return videoKarti(", "if (!s || !s.title) return videoKarti("), "");
   const satir = saglam[W].split("\n").findIndex((s) => s.startsWith("async function webhookGecerli")) + 2;
   assert.equal(korunanYer(saglam, { dosya: W, satir }), true);
   assert.equal(korunanYer(saglam, { dosya: DOSYA, satir: saglam[DOSYA].split("\n").indexOf(BASLIK) + 1 }), false);
@@ -281,6 +291,58 @@ test("boş vakitte arama: eski kayıtta kapanan ekran bulunur, sağlam ekranda h
 });
 
 // Ölçümde gerçek modelin yazdığı biçimler: doğru yazılmış kod, adımları başka biçimde yazdığı için geri çevriliyordu.
+/** Yapay zekâya giden ilk istemler; yanıtlar sırayla verilir, bitince susar. */
+async function istemleri(ad, yanitlar = []) {
+  const bot = await bozukBot(HATALAR.find((h) => h[0] === ad), saglam), sorulan = [];
+  const s = await hataOnar({ ...bot, testler: async () => "", sor: async (m) => { sorulan.push(m.map((x) => x.content).join("\n")); return { metin: yanitlar.shift() || "" }; } });
+  return { sorulan, s, hata: bot.kaset.hata };
+}
+
+test("onarıcı hatanın asıl yerini görür: bozuk satır, onu yazan işlev ve ekibin kuralı isteme girer, kayıttaki söz girmez", async () => {
+  // 29 Aralık 2026: "NaN gün" yazan ekranda yalnız mesajı gönderen kod gösteriliyordu, bot üç denemede de bulamadı.
+  const nan = await istemleri("gunsuz_olcum", ["OKU: panel.js:gun\nOKU: hedef.js:olc"]);
+  assert.match(nan.hata.islev, /^ekran$/);
+  assert.match(nan.sorulan[0], /BROKEN PART OF THE MESSAGE[^\n]*\n.*bu hızla yaklaşık NaN gün/);
+  assert.match(nan.sorulan[0], /function kalanGun\(/);
+  assert.match(nan.sorulan[0], /WHAT THE TEAM LEARNED[\s\S]*NaN or undefined on a screen/);
+  assert.equal(nan.sorulan.length, 2, "okumak isteyince bir kez okutulur");
+  assert.match(nan.sorulan[1], /function olc\(/);
+  assert.ok(nan.sorulan.every((x) => x.length <= 15500 + 200), String(nan.sorulan.map((x) => x.length)));
+
+  // Hata mesajında "undefined" geçince ekran kusuru sanılıp asıl hatanın yeri kayboluyordu.
+  const cokme = await istemleri("basliksiz_video");
+  assert.equal(cokme.hata.ad, "TypeError");
+  assert.match(cokme.sorulan[0], /baslik\.js:\d+ oner/);
+
+  const kacak = await istemleri("kacirilmamis_baslik");
+  assert.match(kacak.sorulan[0], /BROKEN PART[^\n]*\n🎬 <b>3 < 5 mi <b>x+/);
+  assert.ok(!kacak.sorulan[0].includes("dersin"), "kayıttaki başlık yapay zekâya gitti");
+  assert.equal(dersYazisi("Kanal adı yanlış yazılmış"), "");
+});
+
+test("boş vakitte bulunan hata gece yeniden kurulur; düzelmişse iş kapanır", async () => {
+  const [, dosya, iyi, kotu] = HATALAR.find((h) => h[0] === "gunsuz_olcum"), tara = { dokun: "/kazanc", ad: "kanal_gunluk.gun işaretli yazı" };
+  const kaset = await yenidenBul({ ...saglam, [dosya]: saglam[dosya].replace(iyi, kotu) }, tara);
+  assert.equal(kaset?.hata.ad, "EkranKusuru");
+  assert.equal(await yenidenBul(saglam, tara), null);
+});
+
+test("yamanın yazılışındaki küçük kusur işi yakmaz: atlanan satır, unutulan ayraç, satır sonu boşluğu", () => {
+  // 29 Aralık 2026 ölçümünde küçük model doğru düzeltmeyi bulup üç hatayı yalnız bu yüzden kapatamadı.
+  const kod = 'function planYazisi(plan, u) {\n  const isler = [];\n\n  const vakti = plan.filter((p) => p.ts);\n  // açıklama\n  const n = u.ad;\n  if (vakti.length) {\n    isler.push(n);\n  }\n  return isler;\n}\nfunction adYazisi(u) {\n  const n = u.ad;\n  return n;\n}\n';
+  const uygula = (metin) => kapidanGecir({ ...saglam, "panel.js": saglam["panel.js"] + kod }, yamaOku(`DOSYA: panel.js  \n${metin}`)), sonu = (s) => s.hata || s.yeni["panel.js"].slice(saglam["panel.js"].length);
+  const beklenen = kod.replace("plan.filter", "(plan || []).filter");
+  const bul = "<<<<<<< BUL  \n  const isler = [];  \n  const vakti = plan.filter((p) => p.ts);  \n", koy = "  const isler = [];  \n  const vakti = (plan || []).filter((p) => p.ts);  \n>>>>>>> KOY  ";
+  assert.equal(sonu(uygula(`${bul}=======  \n${koy}`)), beklenen);
+  assert.equal(sonu(uygula(`${bul}>>>>>>> KOY  \n<<<<<<< KOY  \n${koy}`)), beklenen);
+  // Atlanan yorum yerinde kalır; iki yerde olan satır, yanındaki tek satırdan bulunur.
+  const iki = "<<<<<<< BUL\nconst vakti = plan.filter((p) => p.ts);\nconst n = u.ad;\nisler.push(n);\n=======\nconst vakti = plan.filter((p) => p.ts);\n";
+  assert.equal(sonu(uygula(`${iki}const n = u?.ad || "";\nisler.push(n);\n>>>>>>> KOY`)), kod.replace("const n = u.ad;", 'const n = u?.ad || "";'));
+  assert.match(uygula(`${iki}const n = u.ad;\nif (n)\n  isler.push(n);\n>>>>>>> KOY`).hata, /dosyada yok/); // satır "if (vakti.length) {" önüne mi ardına mı girecek, belli değil
+  assert.match(uygula("<<<<<<< BUL\n  const isler = [];\n  const olmayan = 1;\n=======\n  const isler = [1];\n>>>>>>> KOY").hata, /BUL bloğu dosyada yok/);
+  assert.match(uygula("<<<<<<< BUL\n  const n = u.ad;\n=======\n  const n = 1;\n>>>>>>> KOY").hata, /yerde var/);
+});
+
 test("deneme adımları tek başlık altında, tek satırda ya da kod kutusunda da okunur", () => {
   const beklenen = { adimlar: [{ dokun: "/liste ekle" }, { yaz: "süt \"al\"" }, { zaman: "09:00" }], beklenen: "Dün 1 video, süt" };
   const A = '{"dokun":"/liste ekle"}', B = '{ "yaz": "süt \\"al\\"" }', C = '{"zaman":"09:00"}';

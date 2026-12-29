@@ -1,6 +1,7 @@
 // Onarıcı denemelerinin ortak bozuk ekranı.
 import { fileURLToPath } from "node:url";
-import { islevler, komutlar } from "../tools/onarim/gelistir.mjs";
+import { komutlar } from "../tools/onarim/gelistir.mjs";
+import { islevler } from "../tools/onarim/kaynak.mjs";
 import { dosyalariOku } from "../tools/onarim/is.mjs";
 
 export const saglam = dosyalariOku(fileURLToPath(new URL("../video/telegram", import.meta.url)));
