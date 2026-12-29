@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
-import { boyasiz, gercekGok, gokIstendi, sadeUfuk, yumusakGolge } from "../video/telegram/gercekcilik.js";
+import { boyasiz, gercekGok, gokIstendi, hayaletsiz, sadeUfuk, yumusakGolge } from "../video/telegram/gercekcilik.js";
 import { TARZLAR } from "../video/telegram/tarz.js";
 
 const KAYNAK = new URL("../video/telegram/cloudflare_worker.js", import.meta.url);
@@ -64,6 +64,25 @@ test("göğün rengini istemek başka, gün batımını ya da göğü yalnız an
   assert.equal(sadeUfuk("He walks to the red horizon", "The dusty plain of Mars"), "He walks to the red horizon");
 });
 
+test("son sözde anılan ama orada olmayan kişi gerçek filmde hayalet diye çizilmez; hayalet istenen konuda ve fantastikte kalır", () => {
+  const SU = "He cups the cool water to his face, splashing it on his dry skin. The water flows over his chin and onto the tunic. The grandfather's spirit appears faintly in the shimmering reflection of the water. His eyes close in relief. High-angle medium shot, slow push-in.";
+  const p = { ikinci: { ad: "the grandfather", tarif: "a spectral figure in a faded white linen robe, with long silver hair" }, sahneler: [{ prompt: "He runs to the well. Dust flies. He kneels." }, { prompt: SU }] };
+  const x = hayaletsiz(p, TARZLAR.sinematik, "göçebe çölde su arar");
+  assert.equal(x.ikinci, null);
+  assert.ok(!/grandfather|spirit/.test(x.sahneler[1].prompt) && x.sahneler[1].prompt.includes("onto the tunic. His eyes close"), x.sahneler[1].prompt);
+  assert.equal(x.sahneler[0], p.sahneler[0]);
+  assert.equal(hayaletsiz({ ...p, ikinci: null }, TARZLAR.noir, "göçebe su arar").sahneler[1].prompt, x.sahneler[1].prompt);
+  for (const [tarz, konu] of [["sinematik", "dedesinin ruhu göçebeye yol gösterir"], ["sinematik", "evdeki hayalet"], ["sinematik", "Perili köşkte bir gece"], ["korku", "eski eve musallat olan şey"], ["korku", "cinli değirmen"], ["sinematik", "ruhlar kuyuda konuşur"], ["fantastik", "göçebe su arar"], ["mitoloji", "göçebe su arar"]]) assert.equal(hayaletsiz(p, TARZLAR[tarz], konu), p, konu);
+  for (const konu of ["perişan göçebe su arar", "ruhsatsız maden", "cinayeti çözen dedektif", "cinsi bilinmeyen köpek", "periskoptan bakan kaptan"]) assert.equal(hayaletsiz(p, TARZLAR.sinematik, konu).ikinci, null, konu);
+  // Etten kemikten kişi ve benzeyen sözler yerinde kalır; kişi başka cümlede iş yapıyorsa senaryoya dokunulmaz.
+  for (const c of ["The ghost crab runs over the sand.", "She sets the spirit level on the beam.", "The team spirit is high.", "A translucent jellyfish floats by the boat."]) {
+    const y = { ikinci: { ad: "the grandfather", tarif: "a man in his seventies with a white beard" }, sahneler: [{ prompt: `He runs. ${c} The grandfather waves. He stops. Medium shot.` }] };
+    assert.deepEqual(hayaletsiz(y, TARZLAR.sinematik, "göçebe su arar"), y, c);
+  }
+  const isli = { ...p, sahneler: [{ prompt: "He pulls the rope while the grandfather holds the lamp. Dust flies. He kneels. Medium shot." }] };
+  assert.deepEqual(hayaletsiz(isli, TARZLAR.sinematik, "göçebe su arar"), isli);
+});
+
 test("göğe ve renge benzeyen sözlere dokunulmaz", () => {
   for (const x of [
     "rough grey sea under a dark grey sky", "a clear blue sky, red roofs", "the sky above the red roofs is grey", "midday with bright sun, clear sky, soft golden light, muted palette",
@@ -74,9 +93,9 @@ test("göğe ve renge benzeyen sözlere dokunulmaz", () => {
   assert.equal(boyasiz("He runs. Vivid crimson cloth flutters over a vibrant, saturated orange coat."), "He runs. Crimson cloth flutters over an orange coat.");
   assert.equal(gercekGok("a heavy, overcast sky in deep violet and purple hues, dusk"), "a heavy, overcast sky, muted grey, dusk");
   // Uzun ve yinelenen metinde desenler yavaşlamaz.
-  for (const x of ["sky, tinged ", "vivid, ", "deep orange and ", "half of his face ", "the orange-red-gold ", "gökyüzü ", "kızıl "]) {
+  for (const x of ["sky, tinged ", "vivid, ", "deep orange and ", "half of his face ", "the orange-red-gold ", "gökyüzü ", "kızıl ", "the spirit ", "his old spirit gently "]) {
     const bas = performance.now(), uzun = x.repeat(400);
-    boyasiz(uzun), yumusakGolge(uzun), gercekGok(uzun), sadeUfuk(uzun), gokIstendi(uzun);
+    hayaletsiz({ sahneler: [{ prompt: uzun }] }, TARZLAR.sinematik, ""), boyasiz(uzun), yumusakGolge(uzun), gercekGok(uzun), sadeUfuk(uzun), gokIstendi(uzun);
     assert.ok(performance.now() - bas < 200, `${x}: ${performance.now() - bas} ms`);
   }
 });
@@ -86,6 +105,7 @@ test("yazara gerçekçi tarzda gerçek gök, gerçek kumaş rengi ve yumuşak y�
   assert.match(istek("sinematik"), /TEK ayırt edici renk olsun[\s\S]*göğün gerçek rengi[\s\S]*the shaded side of \[his\] face still softly lit/);
   assert.match(istek("anime"), /TEK doygun renk olsun[\s\S]*gökyüzünün rengi[\s\S]*yüzün bir yanı gölgede kalır/);
   assert.doesNotMatch(istek("neon"), /göğün gerçek rengi/);
+  assert.match(istek("sinematik"), /orada olmayan \("dedesi saklamıştı"\) çizilmez/);
 });
 
 test("gerçekçi görünümlerin hepsi gerçek film karesi diye başlar, boya ve parlama sözü geçmez", () => {
