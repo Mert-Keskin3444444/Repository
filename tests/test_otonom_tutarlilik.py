@@ -326,8 +326,9 @@ def test_senaryosu_degisen_is_eski_hikayenin_karelerini_kullanmaz(tmp_path):
     assert kareler("yeni", False, str(ref)) and kareler("yeni", False, str(ref)) and len(cizilen) == 4
     rc[0] = 1                                                                # yeni çizim yarıda kaldı, resimlerin bir kısmı değişti
     assert kareler("üçüncü") is None and "UYARI" in notlar[-1]
+    assert cizilen[4:] == ["üçüncü"] * 2                                     # düşen çizim bir kez de gerçek fotoğraf modeli olmadan denendi
     rc[0] = 0
-    assert kareler("yeni", False, str(ref)) == ["yeni"] and len(cizilen) == 6
+    assert kareler("yeni", False, str(ref)) == ["yeni"] and len(cizilen) == 7
 
 
 def test_gorsel_model_yoksa_zincire_duser_ve_uyarir(tmp_path, monkeypatch):
