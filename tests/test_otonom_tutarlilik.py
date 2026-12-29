@@ -3488,3 +3488,13 @@ def test_yuze_tutulan_esyayi_bir_el_tutar():
     for ayni in ("He waits with a phone held to his ear with one hand.", "She walks with a smile on her lips.", "A referee with a whistle at his lips runs.", "He walks with a cigarette at his lips.",
                  "A woman with a scar near her eye stands.", "The dog sits with a phone near its ear.", "He rests with a glass of water by his bed.", "He holds the receiver with the radio at his ear."):
         assert k.elinde_tutar(ayni) == ayni
+
+
+@pytest.mark.parametrize(("cumle", "kalan"), [
+    ("He wears a grey wool coat, faded blue jeans, black leather boots and one bright red scarf.", "He wears a grey wool coat, one bright red scarf."),
+    ("He wears a grey wool coat, faded blue jeans, black leather boots with a single vivid red scarf.", "He wears a grey wool coat, a single vivid red scarf."),
+    ("She wears black boots with a red lining and one yellow glove.", "She wears one yellow glove."),
+    ("He wears a coat, leather boots with one missing button.", "He wears a coat."),
+])
+def test_yakin_planda_tek_parlak_esya_cizmeyle_birlikte_atilmaz(cumle, kalan):
+    assert k._ustu(cumle) == kalan
