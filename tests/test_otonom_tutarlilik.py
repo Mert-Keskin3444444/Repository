@@ -3353,7 +3353,7 @@ def test_kucuk_hayvanin_boyu_yanindaki_insana_gore_yazilir():
     assert "two-shot" not in genis and all(m.count("of the railway man.") == 1 and "The cat is " in m for m in (yakin, tam, genis))
     for bas, ikinci, olay in ((kedi, "", "The cat walks along the platform. Medium shot."), ("A big brown bear with small ears.", adam, "The railway man feeds the bear. Medium shot."),
                               ("A girl of ten in a red coat.", adam, "The railway man hands the girl a ticket. Medium shot."), ("A giant cat as tall as a house.", adam, "The railway man looks up at the cat. Medium shot."),
-                              (kedi, adam, "Close-up of the cap on the cat's head. Macro insert shot.")):
+                              (kedi, adam, "Close-up of the cap on the cat's head. Macro insert shot."), ("A house sparrow with brown wings.", adam, "The sparrow eats the seeds that the railway man holds. Medium shot.")):
         m = k.sahne_promptu(bas + yer, olay, "Film look.", ikinci=ikinci)
         assert "two-shot: the" not in m and "of the railway man." not in m
 

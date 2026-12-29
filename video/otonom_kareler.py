@@ -3319,22 +3319,24 @@ _SAHLANAN = re.compile(r"\b(?:hind\s+(?:legs?|feet|paws)|upright|rears?(?:\s+up)
 
 
 # Kedi kahramanın yanına diz çöken adam: kadraj cümlesi kareyi kediyle doldurttuğu için kedi adam kadar, kaplan gibi çizildi; boyunu söylemek de adamın portresini
-# büyütmek de değiştirmedi. "Two-shot" kadrajıyla iki tohumda da ev kedisi boyuna indi (29 Aralık, Tama).
+# büyütmek de değiştirmedi. "Two-shot" kadrajıyla iki tohumda da ev kedisi boyuna indi (29 Aralık, Tama). Serçe de doğru boya indi, ama eski yerine ikinci bir serçe
+# çizildi (iki tohum, boy cümlesi olmadan da): avuca sığan hayvanda kural yok.
 KUCUK_IKILI = "Medium two-shot: the whole small {} and the upper body of the {} fit in the frame together."
 KUCUK_IKILI_TAM = "Full two-shot: the small {} and the whole figure of the {} fit in the frame together, every limb clearly visible and separate."
-_YANINDA_BOYU = ((5, "tiny", "no bigger than the thumb"), (13, "tiny", "no bigger than the hand"), (22, "small", "no bigger than the two hands"), (45, "small", "only as tall as the {}"))
+_AVUCLUK = 13        # cm
+_YANINDA_BOYU = ((22, "no bigger than the two hands"), (45, "only as tall as the {}"))
 
 
 def kucuk_ikili(bas: str, ozel: str, ikinci: str, yakin: bool) -> tuple[str, str]:
-    """Kedi boyunda ya da daha küçük hayvan kahraman bir insanla aynı sahnedeyse (kadraj, boy cümlesi), değilse ("", "")."""
+    """Avuçtan büyük, en çok kedi boyunda hayvan kahraman bir insanla aynı sahnedeyse (kadraj, boy cümlesi), değilse ("", "")."""
     from otonom_denetci import _BOYU_BASKA, _boyu, _insan
     boy = _boyu(bas) if ikinci and _insan(ikinci) == 1 and gercek_beden(bas) and not COGUL.match(bas) and not _BOYU_BASKA.search(_ad_obegi(bas)) and not minik_olcek(bas) else 0
-    if not boy or boy > _YANINDA_BOYU[-1][0]:
+    if not _AVUCLUK < boy <= _YANINDA_BOYU[-1][0]:
         return "", ""
     ad, kisi = _ad(bas), re.sub(r"^(?:the|an?)\s+", "", ikinci.split(",")[0].strip(), flags=re.I)        # "the railway man, a man in his fifties ..."
     kisi = kisi if len(kisi.split()) <= 3 else _ad(ikinci)
-    _, sifat, olcu = next(x for x in _YANINDA_BOYU if boy <= x[0])
-    return (KUCUK_IKILI if yakin else KUCUK_IKILI_TAM).format(ad, kisi), f"The {ad} is {sifat}: it is {olcu.format('forearm' if yakin else 'shin')} of the {kisi}."
+    olcu = next(x[1] for x in _YANINDA_BOYU if boy <= x[0])
+    return (KUCUK_IKILI if yakin else KUCUK_IKILI_TAM).format(ad, kisi), f"The {ad} is small: it is {olcu.format('forearm' if yakin else 'shin')} of the {kisi}."
 
 
 def sahne_promptu(bas: str, ozel: str, son: str, kimlik: str = KIMLIK, ikinci: str = "", nesne: str = "", yuzler: tuple[str, ...] = ()) -> str:
