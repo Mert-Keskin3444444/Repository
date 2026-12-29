@@ -1270,6 +1270,31 @@ test("çöldeki kahramana yağmurluk giydirilmez; yağan, soğuk ya da konusu ya
   for (const [dunya, konu] of [[COL.replace("heat wavering", "cold rain falling"), "kapı"], ["A misty pine forest with one round moss-covered stone door taller than a man, warm light", "kapı"], [COL, "çölde yağmurluk giyen adam"]]) assert.match((await giy(dunya, konu)).karakter, /oilskin raincoat/, dunya);
 });
 
+test("boyu yazan montun altı anlatılmamışsa pantolon yazılır: göçebe yağmurluğun altında çıplak bacakla çizilmişti", async () => {
+  const BAS = "A lean nomad man in his late thirties, deep green eyes, salt-and-pepper beard";
+  const giy = async (giysi, sahne = "") => (await uret((p) => {
+    p.karakter = `${BAS}, ${giysi}`;
+    p.sahneler.forEach((x) => { x.prompt = x.prompt.replaceAll("It walks", "He walks").replaceAll("The robot", "The nomad"); });
+    p.sahneler[1].prompt = `${sahne} ${p.sahneler[1].prompt}`;
+  })).is;
+  for (const [giysi, olan] of [
+    ["wearing a sand-colored, knee-length linen coat with a wide collar and ankle boots", "wearing plain dark trousers, a sand-colored, knee-length linen coat with a wide collar and ankle boots"],
+    ["dark leather jacket, knee-length raincoat, brown ankle boots, one crimson scarf", "dark leather jacket, knee-length raincoat, plain dark trousers, brown ankle boots, one crimson scarf"],
+    ["a crimson scarf and a long wool coat", "a crimson scarf, plain dark trousers and a long wool coat"],
+  ]) {
+    const is = await giy(giysi);
+    assert.equal(is.karakter, `${BAS}, ${olan}`);
+    assert.ok(is.sahne_promptlari.every((x) => x.startsWith(is.karakter)), "bütün sahnelerde aynı tarif");
+  }
+  // Altı yazılmış, bacağı da örten, boyu yazmayan giysi ve altını sahnenin anlattığı kahraman olduğu gibi kalır.
+  for (const [giysi, sahne] of [["wearing a knee-length linen coat, loose cotton trousers and ankle boots"], ["wearing a long brown robe under a long cloak"], ["wearing a blue wool jacket and ankle boots"], ["wearing a long-sleeved shirt and a crimson scarf"], ["wearing a knee-length linen coat and ankle boots", "Water soaks his faded blue jeans."]]) assert.equal((await giy(giysi, sahne)).karakter, `${BAS}, ${giysi}`);
+  const iki = (await uret((p) => {
+    p.ikinci = { ad: "the caretaker", tarif: "A gaunt bald man of seventy with sunken eyes, wearing a long black coat buttoned to the neck and white gloves" };
+    p.sahneler[1].prompt = `The caretaker opens the stone door. ${p.sahneler[1].prompt}`;
+  })).is;
+  assert.match(iki.sahne_promptlari[1], /Second character: the caretaker, a gaunt bald man of seventy with sunken eyes, wearing plain dark trousers, a long black coat/);
+});
+
 test("bir yere varıp duran sahnede işin kendisi öne geçer; çizilemeyen yorum düşer", async () => {
   const sahne = async (metin) => (await uret((p) => { p.sahneler[2].prompt = `${metin} ${p.sahneler[2].prompt}`; })).is.sahne_promptlari[2];
   const son = await sahne("It arrives at the end of the path, where the sand gives way to a dark pool. The rust shines at its feet. It bends, cupping the clear water in its cup. The path ends at the water, a silent testament to the walkers that sensed it.");
@@ -1455,7 +1480,7 @@ test("sabit tarifte duygu kalmaz: kurtarılan kişi finalde de dehşet içinde �
   assert.match(x, /Second character: the younger brother, a teenage boy, pale face, wearing a thick cream wool sweater/);
   // Göz rengi, yara izi ve kıyafet durur; duygu bildiren ad ve sıfat gider.
   const y = await calistir("A frightened old man with sad brown eyes, a determined face, a grey beard, a scar on his cheek and a long green wool coat", "an anxious teenage boy with terrified eyes and a yellow raincoat, long braided hair and black boots");
-  assert.match(y, /An old man with brown eyes, a grey beard, a scar on his cheek and a long green wool coat/);
+  assert.match(y, /An old man with brown eyes, a grey beard, a scar on his cheek, plain dark trousers and a long green wool coat/);
   assert.match(y, /the younger brother, a teenage boy with a yellow raincoat, long braided hair/);
   // Yüzün adı "and" ya da virgül önünde de boşta kalmaz, isli yüz durur.
   const z = await calistir("A woman with a haunted look, short grey hair, a scar on her cheek and a long green wool coat", "a teenage boy with a pale face, wide terrified eyes and a torn blue jacket, long braided hair and black boots");
@@ -3147,7 +3172,7 @@ test("yüzde asılı duran damla sahneden düşer, zemindeki ve havadaki su kal�
   await yakin.dokun("/uret kapı");
   assert.match(yakin.kuyruk()[0].sahne_promptlari[1], /Close-up tracking shot, 50mm lens/);
   const istek = b.kayit.groq[1].messages[1].content;
-  for (const kural of [/üst giysinin boyu ve yakası/, /yüzde ya da sakalda damla yazma/, /kadraj bel üstünde kalır/, /diye yasaklama, olanı yaz/]) assert.match(istek, kural);
+  for (const kural of [/üst giysinin boyu ve yakası, pantolon ya da etek/, /collar, \[rengi\] \[alt giysi\]/, /farklı üst ve alt giysi/, /yüzde ya da sakalda damla yazma/, /kadraj bel üstünde kalır/, /diye yasaklama, olanı yaz/]) assert.match(istek, kural);
 });
 
 test("bir şey taşıyan kahramana kol sallatan söz verilmez; boş kolla koşana dokunulmaz", async () => {
