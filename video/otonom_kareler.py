@@ -161,6 +161,11 @@ CINSLER = (
     (re.compile(rf"\b({_CINSI}){_CINS_ARDI}", re.I), r"\1 dog"),
     (re.compile(rf"\b((?<=\ba\s)siamese|(?<=\bthe\s)siamese|tabby|calico|tomcat|maine\s+coon|ragdoll|sphynx\b(?=[^.]*\b(?:cat|fur|whiskers|paws?|ears)\b)){_CINS_ARDI}", re.I), r"\1 cat"),
     (re.compile(rf"\b((?:barn|tree|cliff)\s+swallow|(?:blue|steller['’]?s)\s+jay|(?:sky|wood|meadow)?lark){_CINS_ARDI}", re.I), r"\1 bird"),
+    # Türün adındaki renk boya sanıldı: "a yellow baboon" limon sarısı çizildi (29 Aralık). "A blue monkey with grey fur" türdür, "a small blue monkey" mavi oyuncak olabilir
+    (re.compile(r"\b(?:yellow|olive)\s+(?=baboons?\b)", re.I), ""),
+    (re.compile(r"\b(?:blue|green)\s+(?=monkey\b[^.]{0,60}?\b(?:gr[ae]y|brown|olive|black|silver)(?:[\w-]*\s+){1,3}?(?:fur|coat)\b)", re.I), ""),
+    # "A flying fox" yarasadır, tilki çizildi
+    (re.compile(r"\bflying\s+fox(es)?\b(?=[^.]{0,80}?\b(?:wings?|hang(?:s|ing)?|fruit|roosts?|leathery|upside)\b)", re.I), lambda m: "fruit bats" if m[1] else "fruit bat"),
 )
 
 

@@ -3365,3 +3365,12 @@ def test_adi_yaniltan_hayvana_baska_beden_yazilmaz():
     for bas, ad in (("A mountain lion with tan fur.", "mountain lion"), ("A mountain lion cub.", "mountain lion cub"), ("A prairie dog.", "prairie dog"), ("An old lion by the sea.", "lion"),
                     ("A fox cub that looks at the flying birds.", "fox cub"), ("A horse on the sea shore.", "horse")):
         assert k.gercek_beden(bas).startswith(f"A real living {ad} photographed in nature, a true {ad}:")
+
+
+def test_tur_adindaki_renk_boya_degildir():
+    """"A calm yellow baboon with olive brown fur" limon sarısı çizildi (29 Aralık)."""
+    for once, sonra in (("A calm yellow baboon with olive brown fur, a long dark muzzle.", "A calm baboon with olive brown fur, a long dark muzzle."), ("The Yellow baboon sits.", "The baboon sits."),
+                        ("A blue monkey with thick grey fur and a white brow.", "A monkey with thick grey fur and a white brow."), ("A flying fox with ginger fur and leathery wings.", "A fruit bat with ginger fur and leathery wings.")):
+        assert k.turunu_yaz(once) == sonra
+    for ayni in ("A small blue monkey with a red hat.", "A yellow monkey toy.", "A red fox with white paws.", "The flying fox lands in the snow.", "A golden eagle with brown feathers.", "A green parrot."):
+        assert k.turunu_yaz(ayni) == ayni
