@@ -341,6 +341,12 @@ test("yamanın yazılışındaki küçük kusur işi yakmaz: atlanan satır, unu
   assert.match(uygula(`${iki}const n = u.ad;\nif (n)\n  isler.push(n);\n>>>>>>> KOY`).hata, /dosyada yok/); // satır "if (vakti.length) {" önüne mi ardına mı girecek, belli değil
   assert.match(uygula("<<<<<<< BUL\n  const isler = [];\n  const olmayan = 1;\n=======\n  const isler = [1];\n>>>>>>> KOY").hata, /BUL bloğu dosyada yok/);
   assert.match(uygula("<<<<<<< BUL\n  const n = u.ad;\n=======\n  const n = 1;\n>>>>>>> KOY").hata, /yerde var/);
+  // Ucu eksik kopyalanan satır dosyadaki tek yerinden tamamlanır; "..." ile geçilen yer ve zaten doğru olan satır yerinde kalır.
+  const dar = kod.replace("plan.filter((p) => p.ts)", "plan.filter((p) => p.gun)");
+  assert.equal(sonu(uygula("<<<<<<< BUL\nplan.filter((p) => p.ts)\n=======\nplan.filter((p) => p.gun)\n>>>>>>> KOY")), dar);
+  assert.equal(sonu(uygula("<<<<<<< BUL\nplan.filter((p) => p.ts)\n=======\nconst vakti = plan.filter((p) => p.gun);\n>>>>>>> KOY")), dar);
+  assert.equal(sonu(uygula("<<<<<<< BUL\nconst vakti = plan.filter((p) => p.ts);\n...\nisler.push(n + 1);\n>>>>>>> KOY\n<<<<<<< NEW\nconst vakti = plan.filter((p) => p.gun);\n...\nisler.push(n);\n>>>>>>> KOY")), dar);
+  assert.match(uygula("<<<<<<< BUL\nconst vakti = plan.filter((p) => p.ts);\nisler.push(n);\n=======\nconst vakti = plan.filter((p) => p.gun);\n...\nisler.push(n);\n>>>>>>> KOY").hata, /dosyada yok/); // yalnız yenisinde geçilen yer, silinen kodu gizleyebilir
 });
 
 test("deneme adımları tek başlık altında, tek satırda ya da kod kutusunda da okunur", () => {

@@ -106,6 +106,13 @@ const sozGecen = (soz, yeni, dosyalar) => {
   return s.some((_, i) => i + 4 <= s.length && ` ${eklenen} `.includes(` ${s.slice(i, i + 4).join(" ")} `));
 };
 
+/** Yamanın değiştirdiği işlev başka yerde değer verilmeden çağrılıyorsa onu söyleyen ek; yapay zekâ o yeri görmüyor. */
+function degersiz(dosyalar, yeni) {
+  const adlar = Object.entries(yeni).flatMap(([ad, kod]) => fark(dosyalar[ad], kod).cikan).map((s) => s.match(/\b(?:function|const)\s+(\w+)/)?.[1]).filter(Boolean);
+  const ad = adlar.find((x) => Object.values(dosyalar).some((kod) => new RegExp(`(?<![\\w.])${x}\\(\\)`).test(kod.replace(new RegExp(`function ${x}\\(`, "g"), ""))));
+  return ad ? `. ${ad}() başka yerde değer verilmeden de çağrılıyor` : "";
+}
+
 /** Yamalı ekran: eskisinin yaptığı her işi yapıyor, yasak iş eklemiyor ve kusursuz mu? Sorunsuzsa "". Nedende kayıt içeriği geçmez. */
 function ekranKusuru(once, sonra, kaset, dosyalar) {
   if (sonra.cokme) return `Yamadan sonra bot açılmıyor: ${sonra.cokme}`;
@@ -171,6 +178,8 @@ export async function yanlisOnar({ dosyalar, kaset, istek, sor, testler, eski = 
           if (bozulan) return { hata: `Yama ${bozulan} ekranını bozdu` };
           // Ortak bir işlev düzelince başka ekranlar da değişir: doğru mu, ikinci göz onlara da bakar.
           const degisen = Object.keys(simdi).map((e) => [e, satirFarki(saglam[e], simdi[e])]).filter(([, f]) => f.once.length + f.simdi.length);
+          const acilmayan = degisen.map(([e]) => [e, simdi[e].mesajlar.find((m) => m.kusur || /^Hata:/.test(m.metin))]).find(([, m]) => m);
+          if (acilmayan) return { hata: `Yama ${acilmayan[0]} ekranını da değiştirdi ama orası bozuk: ${(acilmayan[1].bozuk?.[0] || acilmayan[1].metin.split("\n")[0]).slice(0, 120)}${degersiz(dosyalar, g.yeni)}` };
           const baska = degisen.slice(0, 5).map(([e, f]) => `${e}\n${[...f.once.map((x) => `- ${x}`), ...f.simdi.map((x) => `+ ${x}`)].join("\n")}`).join("\n");
           const kod = Object.entries(g.yeni).map(([ad, k]) => fark(dosyalar[ad], k)).flatMap((f) => [...f.cikan.map((s) => `- ${s}`), ...f.eklenen.map((s) => `+ ${s}`)]).join("\n");
           const yargi = await sor([
