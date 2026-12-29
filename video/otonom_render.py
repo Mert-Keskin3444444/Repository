@@ -105,7 +105,7 @@ def cekim_gruplari(promptlar: list[str]) -> list[int]:
 def on_oku(model_id: str, hf_home: str | None = None) -> int:
     """Modelin dosyalarını önbelleğe alır; dosya sayısını döndürür."""
     kok = os.path.join(hf_home or os.environ.get("HF_HOME", "/workspace/hf"), "hub", "models--" + model_id.replace("/", "--"))
-    return dosyalari_oku(sorted({os.path.realpath(y) for y in glob.glob(f"{kok}/snapshots/*/**/*.safetensors", recursive=True)}))
+    return dosyalari_oku(sorted({os.path.realpath(y) for tur in ("safetensors", "gguf") for y in glob.glob(f"{kok}/snapshots/*/**/*.{tur}", recursive=True)}))
 
 
 def dosyalari_oku(dosyalar: list[str]) -> int:

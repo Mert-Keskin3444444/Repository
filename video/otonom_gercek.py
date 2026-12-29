@@ -1,0 +1,184 @@
+"""Çizilen kareyi gerçek fotoğraf gibi yapar (Z-Image-Turbo 6B, Apache 2.0). Yalnız gerçekçi tarzlarda çalışır.
+
+29 Aralık 2026, Mert: "yüzler çok salak saçma canavara benziyo", "yüz ten görünüş çizgi film kalitesinde". Kareleri çizen klein 4B referansa bakmayı biliyor ama teni
+parlak, kenarı sert, uzaktaki yüzü bozuk çiziyor. Aynı metinle Z-Image'ın çizdiği bebek ve yaşlı kadın gerçek fotoğraftan ayırt edilmiyor, elleri de doğru; fakat
+referansa bakamıyor. Bu yüzden iş bölünür:
+  - Ana kareyi ve ikinci kişinin portresini (referanssız çizilenleri) baştan o çizer; sahneler onlara baktığı için görünüm oradan gelir.
+  - klein'in referansa bakarak çizdiği her kare onun elinden bir kez daha geçer (dokun): duruş, kişi ve yer aynı kalır, ten, kumaş, el ve ışık gerçek olur.
+  - Karede küçük kalan yüz kırpılıp büyütülür, kendi kişisinin tarifiyle yakından çizilip yerine konur (yuzleri_ciz).
+
+Model yoksa, inmezse ya da kartta düşerse kareler eskisi gibi klein'in çizdiği hâliyle kalır. MERT_GERCEK=0 bütünüyle kapatır.
+"""
+from __future__ import annotations
+
+import gc
+import os
+
+MODEL = "Tongyi-MAI/Z-Image-Turbo"
+MODEL_SURUM = "f332072aa78be7aecdf3ee76d5c247082da564a6"
+# Asıl ağırlık 32 bitle 24,6 GB; işlemcide denenen 8 bitlik hâli 7,2 GB. Metin kodlayıcısı klein'inkiyle aynı (Qwen3-4B), ayrıca inmez.
+AGIRLIK = "unsloth/Z-Image-Turbo-GGUF"
+AGIRLIK_SURUM = "b40f712c569ecfff42f2307dcc43399ae1d71318"
+AGIRLIK_DOSYA = "z-image-turbo-Q8_0.gguf"
+PARCALAR = ["transformer/config.json", "vae/*", "scheduler/*"]
+ADIM = 9                    # model kartındaki sayı: 8 çizim adımı
+GUC = 0.35                  # dokunuşun gücü: 0 aynı kare, 1 yepyeni kare
+YUZ_GUC = 0.5
+YUZ_BOY = 640               # kırpılan yüzün çizildiği kenar (piksel)
+YUZ_PAY = 2.2               # kırpığın kenarı / yüzün boyu: saç ve boyun da içinde
+YUZ_IC, YUZ_DIS = 0.62, 0.95     # yüz kutusunun kaç katına kadar bütünüyle yeni, kaç katından sonra bütünüyle eski
+YUZ_EN_COK = 4              # bir karede yakından çizilen yüz sayısı
+YUZ_OKUNUR = 0.03           # bundan küçük yüz (1280 piksellik karede 38 piksel) izleyene de ulaşmaz
+TANIDIK = 0.2               # karede kişi sayısından çok yüz varsa ya da hayvan varsa yüzün o kişi sayılması için portresine en az benzerliği
+YUZ_KUCUK = 0.16            # yüz boyu / kare boyu: bundan büyük yüz karenin kendi çiziminde de ayrıntılıdır
+
+
+def acik(son: str) -> bool:
+    """Çizgi film, kil, suluboya gibi tarzlar olduğu gibi kalır."""
+    from otonom_kareler import CIZIM
+
+    return os.environ.get("MERT_GERCEK", "1") != "0" and not CIZIM.search(son)
+
+
+FOTOGRAF = "Real unretouched photograph."
+# Kim olduğu yazılmayınca kızıl saçlı kadın kaptanın yüzü erkek çizildi (29 Aralık): tanınan her yüz kendi kişisinin tarifiyle çizilir
+YUZ_METNI = ("Real unretouched close-up photograph of a real person. {tarif} Natural, well proportioned features, both eyes clear and looking the same way, "
+             "true skin with fine pores and small irregularities, realistic hair, the same expression and light. {son}")
+
+
+def _temiz(x: str) -> str:
+    return " ".join(x.split())
+
+
+def sahne_metni(bas: str, ozel: str, son: str, *yanlar: str) -> str:
+    """Karenin düz tarifi. klein'e giden metin referans görselleri anlatır; Z-Image referans görmez."""
+    return _temiz(f"{FOTOGRAF} {bas} {' '.join(x[:1].upper() + x[1:] for x in yanlar if x)} {ozel} {son}")
+
+
+def kodla(metinler: list[str], cihaz: str) -> list:
+    """Metinlerin Z-Image girdisi: klein'in metin kodlayıcısının sondan bir önceki katmanı, sohbet kalıbıyla."""
+    import torch
+    from diffusers import Flux2KleinPipeline
+
+    import otonom_kareler as k
+
+    p = Flux2KleinPipeline.from_pretrained(k.MODEL, revision=k.MODEL_SURUM, transformer=None, vae=None, torch_dtype=torch.bfloat16)
+    p.text_encoder.to(cihaz)
+    kodlar = []
+    with torch.inference_mode():
+        for m in metinler:
+            yazi = p.tokenizer.apply_chat_template([{"role": "user", "content": m}], tokenize=False, add_generation_prompt=True, enable_thinking=True)
+            x = p.tokenizer([yazi], return_tensors="pt", max_length=512, truncation=True).to(cihaz)
+            kodlar.append(p.text_encoder(input_ids=x.input_ids, attention_mask=x.attention_mask, output_hidden_states=True).hidden_states[-2][0].cpu())
+    return kodlar
+
+
+class Gercek:
+    """metinler: {ad: metin}. Çizen ağ ancak bütün metinler kodlanıp kodlayıcı bellekten çıkınca yüklenir. Kartta düşerse o andan sonra hiçbir kareye
+    dokunmaz, iş klein'in kareleriyle sürer."""
+
+    def __init__(self, metinler: dict, cihaz: str):
+        import torch
+
+        self.cihaz, self.dustu, self.dokunulan, self.yuz = cihaz, False, 0, 0
+        self.kod = dict(zip(metinler, kodla([_temiz(x) for x in metinler.values()], cihaz)))
+        gc.collect()
+        if cihaz == "cuda":
+            torch.cuda.empty_cache()
+        self.metinden, self.kareden = cizici_yukle(cihaz)
+
+    def _ciz(self, pipe, ad, w: int, h: int, tohum: int, **ek):
+        """Çizilen kare; model düştüyse None."""
+        if self.dustu:
+            return None
+        try:
+            return cizdir(pipe, self.kod[ad], w, h, tohum, self.cihaz, **ek)
+        except Exception as exc:        # kart belleği gibi bir hata işi durdurmaz
+            print(f"[otonom_gercek] durdu, kareler olduğu gibi kalacak: {type(exc).__name__}: {str(exc)[:160]}", flush=True)
+            self.dustu = True
+            return None
+
+    def ciz(self, ad, w: int, h: int, tohum: int):
+        """Metinden baştan çizilen kare ya da None."""
+        return self._ciz(self.metinden, ad, w, h, tohum)
+
+    def dokun(self, kare, ad, tohum: int, guc: float = GUC):
+        """Karenin gerçek fotoğraf hâli; olmazsa kendisi."""
+        yeni = self._ciz(self.kareden, ad, *kare.size, tohum, image=kare.convert("RGB"), strength=guc)
+        self.dokunulan += yeni is not None
+        return yeni or kare
+
+    def yuzleri_ciz(self, kare, yuzler: list[tuple[dict, object]], tohum: int):
+        """Karede küçük kalan yüzler tek tek kırpılıp yakından çizilir. yuzler: [(otonom_kimlik.kiyas_yukle()'nin bulduğu yüz, metninin adı)]."""
+        from PIL import Image
+
+        for n, (y, ad) in enumerate(x for x in yuzler[:YUZ_EN_COK] if YUZ_OKUNUR <= x[0]["boy"] < YUZ_KUCUK):
+            yer = yuz_yeri(y["kutu"], *kare.size)
+            yakin = self._ciz(self.kareden, ad, YUZ_BOY, YUZ_BOY, tohum + n, image=kare.convert("RGB").crop(yer).resize((YUZ_BOY, YUZ_BOY), Image.LANCZOS),
+                              strength=YUZ_GUC)
+            if yakin is None:
+                break
+            kare = yuzu_koy(kare, yakin, yer, y["kutu"])
+            self.yuz += 1
+        return kare
+
+
+def cizici_yukle(cihaz: str):
+    """(metinden çizen, kareden çizen): aynı ağırlıklar."""
+    import torch
+    from diffusers import AutoencoderKL, FlowMatchEulerDiscreteScheduler, GGUFQuantizationConfig, ZImageImg2ImgPipeline, ZImagePipeline, ZImageTransformer2DModel
+    from huggingface_hub import hf_hub_download, snapshot_download
+
+    kok = snapshot_download(MODEL, revision=MODEL_SURUM, allow_patterns=PARCALAR)
+    ag = ZImageTransformer2DModel.from_single_file(hf_hub_download(AGIRLIK, AGIRLIK_DOSYA, revision=AGIRLIK_SURUM), config=os.path.join(kok, "transformer"),
+                                                   quantization_config=GGUFQuantizationConfig(compute_dtype=torch.bfloat16), torch_dtype=torch.bfloat16)
+    vae = AutoencoderKL.from_pretrained(kok, subfolder="vae", torch_dtype=torch.bfloat16)
+    borular = [sinif(transformer=ag.to(cihaz), vae=vae.to(cihaz), scheduler=FlowMatchEulerDiscreteScheduler.from_pretrained(kok, subfolder="scheduler"),
+                     text_encoder=None, tokenizer=None) for sinif in (ZImagePipeline, ZImageImg2ImgPipeline)]
+    for boru in borular:
+        boru.set_progress_bar_config(disable=True)
+    return borular
+
+
+def cizdir(boru, kod, w: int, h: int, tohum: int, cihaz: str, **ek):
+    import torch
+
+    with torch.inference_mode():
+        return boru(prompt_embeds=[kod.to(cihaz, torch.bfloat16)], width=w, height=h, num_inference_steps=ADIM, guidance_scale=0.0,
+                    generator=torch.Generator("cpu").manual_seed(tohum), **ek).images[0]
+
+
+def hazirla(son: str, metinler: dict, cihaz: str) -> Gercek | None:
+    """Tarz gerçekçiyse ve model hazırsa çizen; yoksa None: kareler eskisi gibi çizilir."""
+    if not acik(son):
+        return None
+    try:
+        return Gercek(metinler, cihaz)
+    except Exception as exc:
+        print(f"[otonom_gercek] açılamadı, kareler olduğu gibi kalacak: {type(exc).__name__}: {str(exc)[:200]}", flush=True)
+        return None
+
+
+def yuz_yeri(kutu, en: int, boy: int) -> tuple[int, int, int, int]:
+    """Yüzün çevresindeki karenin (sol, üst, sağ, alt) yeri; karenin dışına taşmaz."""
+    x, y, w, h = kutu
+    kenar = round(min(max(w, h) * YUZ_PAY, en, boy))
+    sol, ust = (round(min(max(orta - kenar / 2, 0), sinir - kenar)) for orta, sinir in ((x + w / 2, en), (y + h * 0.5, boy)))
+    return sol, ust, sol + kenar, ust + kenar
+
+
+def yuzu_koy(kare, parca, yer, kutu):
+    """Yakından çizilen yüzü yerine koyar: yüzün kendisi bütünüyle yeni, saça ve boyna doğru yumuşak geçişle eski. Yanındaki kişiye değmez."""
+    import numpy as np
+    from PIL import Image
+
+    sol, ust, sag, alt = yer
+    x, y, w, h = kutu
+    yy, xx = np.mgrid[ust:alt, sol:sag] + 0.5
+    r = np.hypot((xx - (x + w / 2)) / (YUZ_DIS * w), (yy - (y + h * 0.47)) / (YUZ_DIS * h))
+    pay = np.clip((1 - r) / (1 - YUZ_IC / YUZ_DIS), 0, 1)
+    pay = pay * pay * (3 - 2 * pay)
+    # Kırpığın kenarı karenin kenarı değilse orada eski karede biter
+    yeni = kare.convert("RGB")
+    yeni.paste(parca.convert("RGB").resize((sag - sol, alt - ust), Image.LANCZOS), (sol, ust), Image.fromarray((pay * 255).round().astype(np.uint8), "L"))
+    return yeni
