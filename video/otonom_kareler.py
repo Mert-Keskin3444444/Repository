@@ -406,6 +406,41 @@ def damari_dogal(metin: str) -> str:
     return re.sub(r"[^.!?]*\bveins?\b[^.!?]*", cumle, metin, flags=re.I) if "vein" in metin.lower() else metin
 
 
+# "The blood drains from his face": taksicinin gözünden çenesine kan aktı (29 Aralık). Kan sözü geçen deyimler görünen hâliyle yazılır: solan yüz, kızaran
+# yanak, büyüyen göz. Gerçek kan ("a drop of blood on the snow") kalır.
+_YUZU = r"(?P<iye>his|her|their|the\s+(?:[\w-]+\s+){0,2}?[\w-]+['’]s)\s+(?:own\s+)?(?:entire\s+|whole\s+|\w+ed\s+|\w+ly\s+)?"
+_KAN_SOZU = r"(?:(?:all|every\s+(?:drop|bit|trace)\s+of|the|what\s+little|last\s+of)\s+)*(?:blood|colou?r)"
+KAN = (
+    (re.compile(rf"\b{_KAN_SOZU}\s+(?:(?:is|has|suddenly|slowly|quickly|visibly|completely|instantly)\s+)*(?P<f>drain|leav|left|rush|fad|vanish|disappear|flee)(?P<ek>es|e|s|ing|ed)?\s+(?:(?:away|out|entirely|completely)\s+)?"
+                rf"(?:(?:from|of)\s+)?{_YUZU}(?:face|cheeks?|lips|skin)s?\b"), "solar"),
+    (re.compile(rf"\b{_YUZU}(?:face|cheeks?|lips|skin)s?\s+(?:(?:is|are|has|have|been|suddenly|slowly|quickly)\s+)*(?P<f>drain)(?P<ek>s|ing|ed)?\s+(?:completely\s+|entirely\s+)?(?:of|from)\s+(?:all\s+|its\s+)*(?:blood|colou?r)\b"), "solar"),
+    (re.compile(rf"\b(?:the\s+)?(?:blood|heat|colou?r)\s+(?:\w+ly\s+)?(?P<f>rush|ris|flood|creep|flow|surg|climb|com|shoot)(?P<ek>es|s|ing|e)?\s+(?:back\s+|up\s+)*(?:in)?to\s+{_YUZU}(?:face|cheeks?|ears|head)s?\b"), "kizarir"),
+    (re.compile(r"\b(?P<iye>his|her|their)\s+blood\s+(?P<f>runs?|turns?|goes|go|running|turning)(?P<ek>)\s+(?:ice[- ]cold|cold|to\s+ice)(?:\s+in\s+(?:his|her|their)\s+veins)?\b"), "korkar"),
+    (re.compile(r"\b(?P<iye>his|her|their)\s+blood\s+(?P<f>freez|curdl|chill)(?P<ek>es|e|s|ing)(?:\s+in\s+(?:his|her|their)\s+veins)?\b"), "korkar"),
+    (re.compile(r"\b(?P<iye>his|her|their)\s+blood\s+(?P<f>boil)(?P<ek>s|ing)?(?:\s+(?:with|in)\s+(?!and\b)[\w-]+(?:\s+veins)?)?\b"), "kizar"),
+    (re.compile(r"\bbloodless(?=\s+(?:face|lips|cheeks?|skin|hands?|fingers?)\b)"), "pale"),
+)
+KAN = tuple((re.compile(kalip.pattern, re.I), ne) for kalip, ne in KAN)
+
+
+def kani_dogal(metin: str) -> str:
+    """"The blood drains from his face" -> "His face goes pale", "blood rushes to her cheeks" -> "her cheeks are flushed"."""
+    if not re.search(r"blood|colou?r|\bheat\b", metin, re.I):
+        return metin
+    for kalip, ne in KAN:
+        def yaz(m: re.Match) -> str:
+            if ne == "pale":
+                c = "pale"
+            else:
+                iye, coklu = m["iye"][0].lower() + m["iye"][1:], m["iye"].lower() == "their"
+                ortac = (m["ek"] or m["f"]).lower().endswith("ing") and not re.search(r"\b(?:is|are)\s", m[0], re.I)
+                c = {"solar": f"{iye} face{'s' if coklu else ''} {'going' if ortac else 'go' if coklu else 'goes'} pale", "kizarir": f"{iye} cheeks {'' if ortac else 'are '}flushed",
+                     "korkar": f"{iye} eyes {'wide' if ortac else 'widen'} with fear", "kizar": f"{iye} jaw{'s' if coklu else ''} {'' if ortac else 'are ' if coklu else 'is '}set with anger"}[ne]
+            return c[0].upper() + c[1:] if m[0][0].isupper() else c
+        metin = kalip.sub(yaz, metin)
+    return metin
+
+
 def _cizim_filmi(sahneler: list[str]) -> bool:
     return bool(sahneler) and all(CIZIM.search(s) for s in sahneler)
 
@@ -422,7 +457,7 @@ def benzetmesiz(metin: str, cizim: bool = False) -> str:
             return f" {boy}{m[4] or ''}"
         surer = m[4] or re.match(r" (?!and\b|or\b)[a-z]", metin[m.end():])
         return boy if m[5] else f", {boy}," if surer else f", {boy}"
-    metin = turunu_yaz(metin)
+    metin = kani_dogal(turunu_yaz(metin))
     for kalip, yerine in AG:
         metin = kalip.sub(yerine, metin)
     if not cizim:

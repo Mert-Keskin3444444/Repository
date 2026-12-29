@@ -2937,3 +2937,25 @@ def test_boyundaki_damar_catlak_diye_cizilmez():
     for kalan in ("Glowing blue veins spread across her face.", "Black veins crawl up his neck.", "A vein of gold runs through the rock beside his head.",
                   "The horse gallops, veins standing out on its neck.", "The marble veins shine beside his face.", "The leaf veins glow near her face."):
         assert k.benzetmesiz(kalan) == kalan
+
+
+def test_kan_deyimi_yuzden_kan_akitmaz():
+    """"The blood drains from his face" taksicinin gözünden çenesine kan akıttı (29 Aralık)."""
+    for eski, yazilan in {
+        "The blood drains from his face.": "His face goes pale.",
+        "She reads the letter, the color draining from her cheeks.": "She reads the letter, her face going pale.",
+        "Every drop of blood leaves the old man's face.": "The old man's face goes pale.",
+        "The blood slowly drains from the boy's face.": "The boy's face goes pale.",
+        "His face drains of blood and he steps back.": "His face goes pale and he steps back.",
+        "Their faces drain of color.": "Their faces go pale.",
+        "Blood rushes to her cheeks.": "Her cheeks are flushed.",
+        "He bows, blood rushing to his head.": "He bows, his cheeks flushed.",
+        "His blood runs cold.": "His eyes widen with fear.",
+        "Her blood freezes in her veins as the door opens.": "Her eyes widen with fear as the door opens.",
+        "His blood boils with rage and he shouts.": "His jaw is set with anger and he shouts.",
+        "His bloodless lips move.": "His pale lips move.",
+    }.items():
+        assert k.benzetmesiz(eski) == yazilan == k.benzetmesiz(eski, cizim=True)
+    for kalan in ("A drop of blood falls on the snow.", "Blood runs down his arm.", "Blood runs from his lips.", "The color of her dress fades from red to pink.",
+                  "Color fades from the sky.", "The last color leaves the sky behind her face.", "Heat rises from the road."):
+        assert k.benzetmesiz(kalan) == kalan
