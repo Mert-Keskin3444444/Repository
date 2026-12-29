@@ -3498,3 +3498,24 @@ def test_yuze_tutulan_esyayi_bir_el_tutar():
 ])
 def test_yakin_planda_tek_parlak_esya_cizmeyle_birlikte_atilmaz(cumle, kalan):
     assert k._ustu(cumle) == kalan
+
+
+@pytest.mark.parametrize(("tarif", "esya"), [
+    ("the camel hoofprints, a faint line of moist hoofprints, about a hand-wide across.", False),
+    ("the paw prints, small muddy marks.", False), ("the oil stain, a dark blot on the floor.", False), ("the crack in the wall, a thin line.", False),
+    ("the blueprint, a folded blue sheet.", True), ("the cracked lantern, a palm-sized glass lantern.", True), ("the shadow puppet, a thin paper figure.", True),
+])
+def test_yerdeki_iz_ayrica_esya_diye_cizilmez(tarif, esya):
+    ad = tarif.split(",")[0].split(" in ")[0]
+    assert k._bakilan_nesne(tarif, f"He kneels beside {ad}.") == (tarif if esya else "")
+
+
+def test_kisalan_metinde_bosuna_dusen_cumle_geri_gelir(monkeypatch):
+    """Sondaki kısa cümle düşüp yetmeyince uzun cümle de düşüyordu; uzunu gidince kısaya yer açılıyor ama geri konmuyordu (29 Aralık)."""
+    bas = "A tall woman in her thirties, wearing a grey wool coat and blue jeans. A cobbled harbour street with red brick houses under a pale sky."
+    kisa, uzun = "Rain drops shine on her sleeve.", "Loose paper bags, wet rope ends, broken crates and " + "torn yellow nets " * 9 + "lie along the wall behind."
+    ozel = f"She lifts a small wooden box. {uzun} {kisa}"
+    monkeypatch.setattr(k, "PROMPT_HARF", len(k.sahne_promptu(bas, ozel, "Natural light.")) - 300)
+    metin = k.sahne_promptu(bas, ozel, "Natural light.")
+    assert uzun not in metin and len(metin) <= k.PROMPT_HARF
+    assert metin.index("She lifts a small wooden box.") < metin.index(kisa) < metin.index("cobbled harbour")

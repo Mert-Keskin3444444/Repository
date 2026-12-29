@@ -2586,9 +2586,14 @@ def _iki_kol(bas: str, ozel: str, ikinci: str) -> str:
     return IKI_KOL.format(adi) if adi and not KOLLAR_YAZILI.search(ozel) else ""
 
 
+# Yerdeki iz, gölge, çatlak eşya değildir: "the camel hoofprints" gri masada tek başına çizilince parmaklı bir kum kalıbı çıktı, referansı da
+# sahnenin metninden 300 harf yedi (29 Aralık). Bunlar eşya diye çizilmez, sahnenin kendi cümlesinden çizilir. "The blueprint" kâğıttır, kalır.
+_ESYA_DEGIL = re.compile(r"\b(?:(?:foot|hoof|paw|boot|shoe|claw|hand|palm|finger|t[iy]re|wheel)[\s-]?prints?|tracks|trails?|shadows?|reflections?|cracks?|stains?|puddles?)$", re.I)
+
+
 def _bakilan_nesne(tarif: str, ozel: str) -> str:
     """Ana nesnenin tarifi, sahnenin eylemi onu gerçekten anıyorsa; anmıyorsa "": referansı verilen nesne kareye girer."""
-    return tarif if _gecer(tarif, ozel) else ""
+    return tarif if _gecer(tarif, ozel) and not _ESYA_DEGIL.search(_ad_obegi(tarif)) else ""
 
 
 def nesne_prompt(tarif: str, son: str) -> str:
@@ -3553,7 +3558,7 @@ def sahne_promptu(bas: str, ozel: str, son: str, kimlik: str = KIMLIK, ikinci: s
     if (yatan or alcak) and (olay := next((c for c in (yatan or alcak, _ustu(yatan or alcak)) if c in sahne), "")):
         one = f"{olay} {one}".strip()
         sahne.remove(olay)
-    while True:
+    def kur() -> str:
         metin = _makine(" ".join(x for x in (
             one, olcek, beden, _kalabalik_kimligi(kimlik, kimler) if kalabalik else kimlik, ek, *sahne, *ortak, son) if x), bas)
         metin = uzuvsuz_yaz(metin, bas)
@@ -3568,23 +3573,37 @@ def sahne_promptu(bas: str, ozel: str, son: str, kimlik: str = KIMLIK, ikinci: s
             metin = (metin.replace(DOGAL, DURGUN).replace("in mid-action, weight shifting,", "in a quiet moment, settled in place,")
                      .replace("in mid-action,", "in a quiet moment, settled in place,").replace(" and separate in mid-motion", ""))
         metin = esya_yaz(metin, bas)
-        if len(cizim_dili(tabela_resmi(postlu(yas_sayisi(metin), insan)), son)) <= PROMPT_HARF:
-            return metin
+        return metin
+
+    def sigar(metin: str) -> bool:
+        return len(cizim_dili(tabela_resmi(postlu(yas_sayisi(metin), insan)), son)) <= PROMPT_HARF
+
+    sirasi, dusen = {c: i for i, c in enumerate([*sahne, *ortak])}, []
+    while not sigar(metin := kur()):
         ortak_no, onemli = _dusecek(ortak, ozel) if len(ortak) > 2 else (None, False)
         if kimlik in KISA:
             kimlik = KISA[kimlik]
         elif ek != kisa_ek:
             ek = kisa_ek
         elif ortak_no is not None and not onemli:
-            ortak.pop(ortak_no)
+            dusen.append((ortak, ortak.pop(ortak_no)))
         elif (sahne_no := _dusecek_sahne(sahne, bas, [ikinci, nesne])) is not None:
-            sahne.pop(sahne_no)
+            dusen.append((sahne, sahne.pop(sahne_no)))
         elif ortak_no is not None:
-            ortak.pop(ortak_no)
+            dusen.append((ortak, ortak.pop(ortak_no)))
         elif ortak and (kisa := re.split(r",\s", ortak[0])[0].rstrip(".") + ".") != ortak[0]:
             ortak[0] = kisa     # dünya tarifi kalır: o düşünce sahnelerin ışığı ve renkleri ana görselden ayrıldı
         else:
             return metin
+    # Son düşen uzun cümle yer açtıysa ondan önce boşuna düşen kısa cümle geri gelir: önce en önemlisi
+    for liste, cumle in reversed(dusen):
+        yer = sum(sirasi.get(x, -1) < sirasi[cumle] for x in liste)
+        liste.insert(yer, cumle)
+        if sigar(aday := kur()):
+            metin = aday
+        else:
+            liste.pop(yer)
+    return metin
 
 
 def kabul(puan: float, sinir: tuple[float, float] = KABUL) -> bool:
