@@ -33,6 +33,7 @@ import otonom_altyazi as altyazi_stili  # noqa: E402
 import otonom_audio as oa  # noqa: E402
 import otonom_basta  # noqa: E402
 import otonom_denetci  # noqa: E402
+import otonom_gercek  # noqa: E402
 import otonom_kandinsky as kandinsky  # noqa: E402
 import otonom_kapak  # noqa: E402
 import otonom_kareler  # noqa: E402
@@ -142,6 +143,12 @@ def _kare_kaydi(klasor: str) -> dict:
         return {}
 
 
+def gercek_kur(calistir, notlar) -> None:
+    """Kareyi gerçek fotoğrafa çeviren modelin ağırlıkları (otonom_gercek). İnmezse kareler eskisi gibi çizilir."""
+    if calistir(["bash", str(KOK / "runpod/gercek_kurulum.sh")], 900, {"GORSEL_ENV": GORSEL_ENV})[0]:
+        notlar.append("UYARI: gerçek fotoğraf modeli kurulamadı, kareler ondan geçmeden çizildi")
+
+
 def sahne_kareleri(prompt, dikey, tohum, klasor, calistir, notlar, referans: str = "", foto: str = "") -> str | None:
     """Bütün sahnelerin ilk karesini tek ana görselden çizer; sonuç JSON'unun yolu. Olmazsa None: iş düşmez.
     referans: dizinin saklanan kahraman görseli; varsa ana görsel ona bakılarak çizilir. Yoksa Mert'in gönderdiği fotoğrafa (foto) bakılır."""
@@ -158,12 +165,13 @@ def sahne_kareleri(prompt, dikey, tohum, klasor, calistir, notlar, referans: str
     if rc == 0:
         if calistir(["bash", str(KOK / "runpod/denetci_kurulum.sh")], 900, {"GORSEL_ENV": GORSEL_ENV})[0]:
             notlar.append("UYARI: kare denetçisi kurulamadı, kareler metinle karşılaştırılmadan çizildi")
+        gercek_kur(calistir, notlar)
         w, h = render.boyutlar("720p", dikey, render.PROFIL_5B.kat)
         gecici = sonuc + ".yarim"
         rc, cikti = calistir([os.path.join(GORSEL_ENV, "bin/python"), str(KOK / "otonom_kareler.py"), "--prompt", prompt,
                               "--en", str(w), "--boy", str(h), "--tohum", str(tohum), "--klasor", os.path.join(klasor, "kareler"),
                               "--sonuc", gecici, *son_kare, *(["--foto" if referans == foto else "--referans", referans] if os.path.isfile(referans) else [])],
-                             900 + 60 * len(prompt.split("|||")), HF_ORTAM)
+                             1200 + 90 * len(prompt.split("|||")), HF_ORTAM)
         if rc == 0 and os.path.isfile(gecici):
             cizim = json.loads(Path(gecici).read_text(encoding="utf-8"))
             Path(gecici).write_text(json.dumps({**cizim, "iz": iz}), encoding="utf-8")
@@ -180,6 +188,9 @@ def sahne_kareleri(prompt, dikey, tohum, klasor, calistir, notlar, referans: str
             if yuzler := cizim.get("yuzler"):
                 kisi = len({x["kim"].removesuffix("_acik") for x in yuzler})        # şapkası çıkan kişinin iki portresi olur
                 notlar.append(f"{kisi} kişinin yüz portresi sahnelere örnek verildi")
+            if gercek := cizim.get("gercek"):
+                notlar.append(f"{gercek['kare']} kare gerçek fotoğraf modelinden geçti" + (f", {gercek['yuz']} küçük yüz yakından çizildi" if gercek.get("yuz") else "")
+                              + (", UYARI: model yarıda düştü" if gercek.get("dustu") else ""))
             if uyum := [x for x in cizim.get("uyum") or [] if x is not None]:
                 notlar.append(f"kareler metinle denetlendi (uyum {min(uyum):.2f}-{max(uyum):.2f})")
             # Bot sonraki senaryoyu buna göre kurar (inceleme.js): biçimi ondan habersiz değişmez
@@ -232,7 +243,7 @@ def _modelleri_onden_oku(kareler: str, bitti: threading.Event, sonraki) -> None:
 
     eski = cizilen()
     bitti.wait(1)                       # kareler önceki denemeden hazırsa kare modeli hiç gerekmez
-    for model in (otonom_kareler.MODEL, otonom_kareler.OLCER, "openbmb/VoxCPM2", otonom_denetci.MODEL, otonom_denetci.EL_MODEL, otonom_denetci.POZ_MODEL):
+    for model in (otonom_kareler.MODEL, otonom_gercek.AGIRLIK, otonom_kareler.OLCER, "openbmb/VoxCPM2", otonom_denetci.MODEL, otonom_denetci.EL_MODEL, otonom_denetci.POZ_MODEL):
         if not bitti.is_set():
             render.on_oku(model, HF_ORTAM["HF_HOME"])
     while not bitti.is_set() and cizilen() <= eski:
