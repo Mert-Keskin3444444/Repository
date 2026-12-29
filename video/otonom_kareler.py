@@ -1264,7 +1264,8 @@ def cikani_yaz(bas: str, ozel: str, ikinci: str = "") -> tuple[str, str, str]:
 # yıpranmış ya da saçı ağarmış yazan kahramana dokunulmaz. "A village doctor in her forties" kadın olduğunu yalnız "her" ile söylüyordu, o söz çıkınca
 # doktor ana görselde erkek çizildi, sonraki sahnede kadın oldu (28 Aralık): adı cinsini söylemeyenin yanına "a woman" yazılır.
 # Erkek (29 Aralık, dört kahraman, ikişer tohum): "in his forties" taksiciyi ve sihirbazı altmışına yakın ve kır sakallı, "in his thirties" ip cambazını ellisinde
-# çizdi; denetçi de "elliden yaşlı" deyip baştan çizdirir. Yalnız sayı yazılınca hepsi yaşına yaklaştı. "Young" yazan erkek olduğu gibi kalır.
+# çizdi; denetçi de "elliden yaşlı" deyip baştan çizdirir. Yalnız sayı yazılınca otuzlarındaki yaşında çıktı; "of 46" kırklarındakini otuz sekizinde, "of 50" kırk üçünde gösterdi: ona dört
+# fazlası yazılır. "Young" yazan erkek olduğu gibi kalır.
 _ORTA_YAS = re.compile(r"\bin (?P<kim>her|his) (?:(?P<ne>early|mid|late)[- ])?(?P<on>thirties|forties|30s|40s)\b(?=[,.]|\s+(?!and\b)|$)", re.I)
 _YIPRANMIS = re.compile(r"\b(?:wrinkl\w*|weather(?:ed|[- ]?(?:worn|beaten))|leathery|craggy|haggard|gaunt|rugged|tired|sunken|elderly|(?:gr[ae]y|white|silver|pepper)[- ](?:hair|beard)\w*|"
                         r"(?:lined|aged|rough|cracked) (?:[\w-]+ ){0,2}(?:face|skin|forehead|cheeks))\b", re.I)
@@ -1321,7 +1322,7 @@ def yas_sayisi(metin: str) -> str:
         if erkek and re.search(r"\byoung\b", once, re.I):
             return c
         otuz = m["on"].lower() in ("thirties", "30s")
-        yas = {"early": 1, "mid": 5, "late": 7}.get((m["ne"] or "").lower(), (4 if erkek else 2) if otuz else 6) + (30 if otuz else 40)
+        yas = {"early": 1, "mid": 5, "late": 7}.get((m["ne"] or "").lower(), (4 if erkek else 2) if otuz else 6) + (30 if otuz else 44 if erkek else 40)
         on = once if re.search(rf"\b{_ERKEK_ADI if erkek else _KADIN_ADI}\b", once, re.I) else f"{once.rstrip()}, a {'man' if erkek else 'woman'} "
         ten = otuz and not erkek
         return f"{on}of {yas}{' with smooth firm skin' if ten else ''}{re.sub(r'^ with ', ', ', c[m.end():]) if ten else c[m.end():]}"

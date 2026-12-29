@@ -2254,7 +2254,7 @@ def test_onunde_durulan_saat_dunya_tarifinde_bir_daha_sayilmaz():
     ("A village doctor in her forties, slim. A road.", "A village doctor, a woman of 46, slim. A road."), ("A female boxer in her 30s.", "A female boxer of 32 with smooth firm skin."),
     ("Second character: the inspector, a thin doctor in her early forties.", "Second character: the inspector, a thin doctor, a woman of 41."),
     ("A woman in her late thirties, weather-worn face.", None), ("A woman in her forties, short grey hair.", None), ("A lean man in his thirties, tall.", "A lean man of 34, tall."), ("A woman in her forties with a lined face.", None),
-    ("A taxi driver in his forties, broad and tall. A road.", "A taxi driver, a man of 46, broad and tall. A road."), ("Second character: the mail clerk, a man in his early 40s with a mustache.", "Second character: the mail clerk, a man of 41 with a mustache."),
+    ("A taxi driver in his forties, broad and tall. A road.", "A taxi driver, a man of 50, broad and tall. A road."), ("Second character: the mail clerk, a man in his early 40s with a mustache.", "Second character: the mail clerk, a man of 45 with a mustache."),
     ("A slim young doctor in his thirties with short hair.", None), ("A fisherman in his forties with a short grey beard.", None), ("A roman guard in his late thirties.", "A roman guard, a man of 37."),
     ("A newspaper boy of eleven, thin and quick. A road.", "A newspaper boy, a child of eleven, thin and quick. A road."), ("A girl of 9 in a red coat.", "A girl, a child of 9 in a red coat."),
     ("Second character: the granddaughter, a girl of six with a round face.", None), ("A boy of sixteen, tall.", None), ("A boy of ten or eleven.", None), ("A cowboy of thirteen.", None),
