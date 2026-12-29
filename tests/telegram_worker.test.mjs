@@ -1239,6 +1239,53 @@ test("konudaki hayvan sahnelerde adıyla geçmiyorsa kusurdur; başka sözcüğ�
   assert.doesNotMatch(await son("yavru robot yolunu kesen yengeçleri aşar", "It leaps over the first of the red crabs."), KUSUR);
   assert.equal((await son("robot köpek balığından kaçar", "It climbs the hull as a dark shape circles.")).match(KUSUR)?.[1], "shark");
   for (const konu of ["mağaradan yayılan ışık robotu sarsar", "robot fırtınada çadırı kurdu", "robot arkadaşını kurtarır", "robot dumanla kaplanan evden kaçar", "robot kargaşada yolunu bulur", "robot yılmadan koşar", "robot Kartalkaya'da çığdan kaçar", "robot kaplan desenli halıyı taşır"]) assert.doesNotMatch(await son(konu, "It runs."), KUSUR, konu);
+  // "Develeri serbest bırakıp takip eder" konusunda yalnız "camel tracks" yazıldı, videoda tek deve yoktu (8j963kz3).
+  const DEVELI = "robot develeri serbest bırakıp su kokusuna doğru takip eder";
+  for (const c of ["It follows the moist camel tracks.", "It touches the tracks of the camels.", "It follows the camel's deep hoofprints."]) assert.equal((await son(DEVELI, c)).match(KUSUR)?.[1], "camel", c);
+  for (const c of ["It runs behind the lead camel.", "The camel tracks the scent as it runs.", "The camel leaves deep tracks ahead of it."]) assert.doesNotMatch(await son(DEVELI, c), KUSUR, c);
+  assert.doesNotMatch(await son("robot kayıp devesinin izini sürer", "It follows the camel tracks."), KUSUR);
+  assert.equal((await son("robot atını nehirden geçirir", "It runs.")).match(KUSUR)?.[1], "horse");
+  for (const konu of ["robot devrim yapıp yola devam eder", "robot dev adama karşı koşar", "robot suya atlar", "robot gökteki ayı izler", "robot film çeker"]) assert.doesNotMatch(await son(konu, "It runs."), KUSUR, konu);
+  // Hayvanlı konuda yazarlara da söylenir, ötekinde istek uzamaz.
+  const istek = async (konu) => { const b = kur({ groq: () => paket(3) }); await b.dokun(`/uret ${konu}`); return b.kayit.groq[1].messages[1].content; };
+  assert.match(await istek(DEVELI), /Konudaki hayvan \(camel\) en az iki sahnede bütün bedeniyle/);
+  assert.doesNotMatch(await istek("kapı"), /Konudaki hayvan/);
+});
+
+test("çöldeki kahramana yağmurluk giydirilmez; yağan, soğuk ya da konusu yağmurluk olan yerde giysi kalır", async () => {
+  const COL = "Endless sand dunes under a pale sky, heat wavering above the cracked ochre sand, one round moss-covered stone door taller than a man on the right";
+  const giy = async (dunya, konu = "kapı") => {
+    const { is } = await uret((p) => {
+      p.karakter = "A weathered nomad in his late thirties, dark brown eyes, wearing an oilskin raincoat with a wide flat collar, rubber boots and a crimson scarf";
+      p.dunya = dunya;
+      p.sahneler.forEach((x) => { x.prompt = x.prompt.replaceAll("It walks", "He walks").replaceAll("The robot", "The nomad"); });
+      p.sahneler[1].prompt = `He runs over the sand, his raincoat flapping behind him. ${p.sahneler[1].prompt}`;
+    }, konu);
+    return is;
+  };
+  const col = await giy(COL);
+  assert.match(col.karakter, /wearing a linen coat with a wide flat collar, leather boots and a crimson scarf/);
+  assert.match(col.sahne_promptlari[1], /his linen coat flapping/);
+  assert.doesNotMatch(col.sahne_promptlari.join(), /raincoat|rubber/);
+  for (const [dunya, konu] of [[COL.replace("heat wavering", "cold rain falling"), "kapı"], ["A misty pine forest with one round moss-covered stone door taller than a man, warm light", "kapı"], [COL, "çölde yağmurluk giyen adam"]]) assert.match((await giy(dunya, konu)).karakter, /oilskin raincoat/, dunya);
+});
+
+test("bir yere varıp duran sahnede işin kendisi öne geçer; çizilemeyen yorum düşer", async () => {
+  const sahne = async (metin) => (await uret((p) => { p.sahneler[2].prompt = `${metin} ${p.sahneler[2].prompt}`; })).is.sahne_promptlari[2];
+  const son = await sahne("It arrives at the end of the path, where the sand gives way to a dark pool. The rust shines at its feet. It bends, cupping the clear water in its cup. The path ends at the water, a silent testament to the walkers that sensed it.");
+  assert.match(son, /It bends, cupping the clear water in its cup\. At the end of the path, the sand gives way to a dark pool\./);
+  assert.match(son, /The path ends at the water\./);
+  assert.match(await sahne("It finally reaches the stone well. It lowers the wooden bucket into the dark."), /It lowers the wooden bucket into the dark\. It is at the stone well\./);
+  // Uzanmak varmak değildir; aynı cümlede iş yapan sahne olduğu gibi kalır.
+  for (const c of ["It reaches for the rope. It pulls the rope hard.", "It reaches the door, pushing the frame open. It runs inside."]) assert.ok((await sahne(c)).includes(c), c);
+  assert.match(await sahne("It stops beside the crate. It scoops it up."), /It is beside the crate\. It scoops it up\./); // neyi aldığı önceki cümlede kalmasın
+});
+
+test("konunun söylediği neden sözde başka duyuya dönerse kusurdur", async () => {
+  const KUSUR = /konunun söylediği neden \(koku\)/, KONU = "robot develeri bırakıp su kokusuna doğru takip eder";
+  const soz = async (x, konu = KONU) => (await uret((p) => { p.sahneler[1].seslendirme = x; }, konu)).son;
+  assert.match(await soz("Develerin tabanındaki sinirler nemi algılıyordu."), KUSUR);
+  for (const [x, konu] of [["Deve burnuyla uzaktaki nemi algılıyordu.", KONU], ["Robot artık bir şeyler hissediyordu.", KONU], ["Bıyığındaki sinirler nemi algılıyordu.", "kapı"]]) assert.doesNotMatch(await soz(x, konu), KUSUR, x);
 });
 
 test("yüklemi özneye uymayan söz yakalanır, sağlam cümle geçer", async () => {
@@ -3694,6 +3741,8 @@ test("hazırlıkta iki hikâye ayrı ayrı okunur: az kusurlusu, eşitse puanı 
   assert.equal((await dene(SAGLAM, SAGLAM))[0], 1);
   assert.equal((await dene(SAGLAM, { ...SAGLAM, yeni: "" }))[0], 1);
   assert.match((await dene({ ...SAGLAM, olmaz: "Yok, olay gerçekçi", sans: null, ayni: false }, { ...SAGLAM, olmaz: "Yok olan köprüde koşuyor", yeni: "Yok, son söz görüneni söylüyor" }))[1], /kusuru yok \/ olmaz iş\+bilinen final,/);
+  // Konunun canlısını ya da nedenini atan hikâye geride kalır.
+  assert.match((await dene({ ...SAGLAM, eksik: "Develer hiç görünmüyor, koku yerine ayak tabanı var" }, { ...SAGLAM, eksik: "Yok" }))[1], /kusuru konudan sapma \/ yok,.*: 2\. seçildi/);
   // Okunamayan hikâye geride kalır; ikisi de okunamazsa ilkiyle sürer.
   assert.deepEqual(await dene(null, kusurlu), [2, "hikâye kusuru ? / unutulan istek+olmaz iş, söz kusuru 0/0, puanı ?/46: 2. seçildi (gpt-oss-120b)"]);
   assert.equal((await dene())[0], 1);
