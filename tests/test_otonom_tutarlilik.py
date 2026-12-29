@@ -3637,7 +3637,8 @@ def test_uc_kisilik_metin_herkesi_kendi_giysisi_ve_referansiyla_anar(ikinci, ucu
 @pytest.mark.parametrize("olay, sira", [
     ("The ferry captain sits on the wooden bench between the son and the grandmother, one arm around each of them.", 0), ("The son stands between her and the grandmother.", 1),
     ("The grandmother sits between the ferry captain and the son.", 2), ("She hugs the son while the grandmother stands between them.", 2), ("She walks between the two, holding their hands.", 0),
-    ("She looks between the trees and the boat.", None), ("She holds the lantern between her hands and the rail.", None), ("She leads the son and the grandmother.", None)])
+    ("She looks between the trees and the boat.", None), ("She holds the lantern between her hands and the rail.", None), ("She leads the son and the grandmother.", None),
+    ("She leads the son and the grandmother across the deck, holding their hands.", 0), ("The grandmother embraces her and the son.", 2), ("She hugs the son and smiles.", None)])
 def test_ortadaki_kisi_ilk_cumlede_de_ortada_sayilir(olay, sira):
     """Model üç kişiyi sayıldıkları sırayla soldan sağa dizdi: ortada oturacak kaptan en sola geçti (29 Aralık)."""
     assert k.ortadaki(_UC_BAS, olay, _UC_OGUL, _UC_NINE) == sira
@@ -3668,6 +3669,22 @@ def test_kucaklayan_kahraman_degilse_onun_kollari_yazilmaz():
         assert (kol.format(kim) in metin) if kim else "has only two arms" not in metin, olay
     assert "has only two arms" not in k.sahne_promptu(_UC_BAS, "The son hugs her.", _UC_SON, ikinci=_UC_OGUL)
     assert kol.format("son") in k.sahne_promptu(_UC_BAS, "She kneels and hugs him.", _UC_SON, ikinci=_UC_OGUL)
+
+
+@pytest.mark.parametrize("yer, kalan", [
+    ("The wet deck of an old white river ferry at night in heavy rain, a white steel railing, wooden benches and a round life ring on the wall.", "The wet deck of an old white river ferry at night in heavy rain"),
+    ("A narrow mountain road in a snowstorm, tall black pines, a broken wooden fence, deep tyre tracks and a small stone bridge over a frozen stream.", "A narrow mountain road in a snowstorm")])
+def test_uc_kisilik_uzun_metinde_yer_ve_hava_kalir(yer, kalan):
+    """Yerin cümlesi metin sınırının dışında kalınca sağanakta geçen filmin finali kuru güvertede çizildi (29 Aralık)."""
+    bas = ("A ferry captain in her forties, a strong woman with short curly red hair, freckles and green eyes, wearing a navy wool captain's coat with brass buttons, dark grey trousers and "
+           f"black rubber boots. {yer} The wheelhouse door stands on the left, the orange lifeboat hangs on the right. Cold blue night with yellow deck lamps, navy, white and orange palette.")
+    for olay in ("She leads the son and the grandmother across the wet deck, holding their hands. The son looks up at her. Yellow lamp light strikes from the left. Full-body shot, 35mm lens at eye level.",
+                 "She sits on the bench between the son and the grandmother, one arm around each of them. The son leans his head on her shoulder. The grandmother holds a steaming tin cup. Medium shot."):
+        for kimlik in (k.KIMLIK, k.YAN_KIMLIK):
+            metin = k.sahne_promptu(bas, olay, "Realistic family rescue drama look, 40mm lens, handheld camera, natural light, fine skin and fabric texture.", kimlik, ikinci=_UC_OGUL, ucuncu=_UC_NINE,
+                                    yuzler=("the main character", "the son", "the grandmother"))
+            assert kalan in metin and len(metin) <= k.PROMPT_HARF
+            assert metin.count("as there, wearing nothing of the main character") == 1 and "Both keep the same face" in metin
 
 
 def test_uc_kisinin_cinsi_ilk_cumlede_yazar():
