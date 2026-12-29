@@ -1260,15 +1260,18 @@ def cikani_yaz(bas: str, ozel: str, ikinci: str = "") -> tuple[str, str, str]:
 
 # "In her thirties" yazan postacı ellisinde, "in her forties" yazan saatçi altmışına yakın çizildi. Söz dururken yanına yazılan "smooth firm skin" az
 # değiştirdi, yaş sayıyla söylenince ikisi de yaşında çıktı (28 Aralık). Kırklarındakini aynı söz yirmi sekizinde gösterdi, ona yalnız sayı yazılır;
-# "young" yirminin altına indiriyor. Otuzlarındaki erkek zaten yaşında çiziliyor, bu yazımla yirmi ikisinde göründü: yalnız kadına yazılır. Yüzü
+# "young" yirminin altına indiriyor. Ten sözü otuzlarındaki erkeği yirmi ikisinde gösterdi: yalnız kadına yazılır. Yüzü
 # yıpranmış ya da saçı ağarmış yazan kahramana dokunulmaz. "A village doctor in her forties" kadın olduğunu yalnız "her" ile söylüyordu, o söz çıkınca
 # doktor ana görselde erkek çizildi, sonraki sahnede kadın oldu (28 Aralık): adı cinsini söylemeyenin yanına "a woman" yazılır.
-_ORTA_YAS = re.compile(r"\bin her (?:(?P<ne>early|mid|late)[- ])?(?P<on>thirties|forties|30s|40s)\b(?=[,.]|\s+(?!and\b)|$)", re.I)
+# Erkek (29 Aralık, dört kahraman, ikişer tohum): "in his forties" taksiciyi ve sihirbazı altmışına yakın ve kır sakallı, "in his thirties" ip cambazını ellisinde
+# çizdi; denetçi de "elliden yaşlı" deyip baştan çizdirir. Yalnız sayı yazılınca hepsi yaşına yaklaştı. "Young" yazan erkek olduğu gibi kalır.
+_ORTA_YAS = re.compile(r"\bin (?P<kim>her|his) (?:(?P<ne>early|mid|late)[- ])?(?P<on>thirties|forties|30s|40s)\b(?=[,.]|\s+(?!and\b)|$)", re.I)
 _YIPRANMIS = re.compile(r"\b(?:wrinkl\w*|weather(?:ed|[- ]?(?:worn|beaten))|leathery|craggy|haggard|gaunt|rugged|tired|sunken|elderly|(?:gr[ae]y|white|silver|pepper)[- ](?:hair|beard)\w*|"
                         r"(?:lined|aged|rough|cracked) (?:[\w-]+ ){0,2}(?:face|skin|forehead|cheeks))\b", re.I)
 
 
 _KADIN_ADI = r"(?:\w*wom[ae]n|girl|lady|\w*mother|sister|daughter|wife|widow|queen|princess|duchess|actress|waitress|nun|heroine|female)"
+_ERKEK_ADI = r"(?:(?!(?:\w*wo|hu|ger|ro|sha|talis|otto)m[ae]n)\w*m[ae]n|boy|\w*father|brother|son|husband|widower|king|prince|monk|male)"
 # "In her thirties" kadını, "his" erkeği söyler; "human", "German", "shaman" söylemez
 _CINSI_YAZILI = re.compile(rf"\b(?:{_KADIN_ADI}|(?!(?:hu|ger|ro|sha|talis|otto)m[ae]n)\w*m[ae]n|boy|\w*father|brother|son|husband|widower|king|prince|monk|male|"
                            r"his|her|he|she|him)\b", re.I)
@@ -1306,7 +1309,7 @@ def cocuk_mu(tarif: str) -> bool:
 
 
 def yas_sayisi(metin: str) -> str:
-    """Otuzlu ve kırklı yaşlardaki kadının ve sekiz-on üç yaşındaki çocuğun yaşı modelin tutturduğu yazımla: "in her thirties, tall" -> "of 32 with smooth firm
+    """Otuzlu ve kırklı yaşlardaki kadının ve erkeğin, sekiz-on üç yaşındaki çocuğun yaşı modelin tutturduğu yazımla: "in her thirties, tall" -> "of 32 with smooth firm
     skin, tall". Yalnız çizilen metinde: soruları ve ölçeği çıkaran kod kahramanı kendi tarifinden okur."""
     metin = _COCUK_YASI.sub(r"\1, a child of \2", metin)
 
@@ -1314,10 +1317,14 @@ def yas_sayisi(metin: str) -> str:
         m = _ORTA_YAS.search(c)
         if not m or _YIPRANMIS.search(c):
             return c
+        erkek, once = m["kim"].lower() == "his", c[:m.start()]
+        if erkek and re.search(r"\byoung\b", once, re.I):
+            return c
         otuz = m["on"].lower() in ("thirties", "30s")
-        yas = {"early": 1, "mid": 5, "late": 7}.get((m["ne"] or "").lower(), 2 if otuz else 6) + (30 if otuz else 40)
-        on = c[:m.start()] if re.search(rf"\b{_KADIN_ADI}\b", c[:m.start()], re.I) else f"{c[:m.start()].rstrip()}, a woman "
-        return f"{on}of {yas}{' with smooth firm skin' if otuz else ''}{re.sub(r'^ with ', ', ', c[m.end():]) if otuz else c[m.end():]}"
+        yas = {"early": 1, "mid": 5, "late": 7}.get((m["ne"] or "").lower(), (4 if erkek else 2) if otuz else 6) + (30 if otuz else 40)
+        on = once if re.search(rf"\b{_ERKEK_ADI if erkek else _KADIN_ADI}\b", once, re.I) else f"{once.rstrip()}, a {'man' if erkek else 'woman'} "
+        ten = otuz and not erkek
+        return f"{on}of {yas}{' with smooth firm skin' if ten else ''}{re.sub(r'^ with ', ', ', c[m.end():]) if ten else c[m.end():]}"
 
     return re.sub(r"[^.!?]+", lambda m: yaz(m[0]), metin) if _ORTA_YAS.search(metin) else metin
 

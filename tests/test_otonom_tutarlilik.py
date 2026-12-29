@@ -2253,12 +2253,14 @@ def test_onunde_durulan_saat_dunya_tarifinde_bir_daha_sayilmaz():
     ("A cook in her late thirties holding a tray, in a fur-lined coat.", "A cook, a woman of 37 with smooth firm skin holding a tray, in a fur-lined coat."),
     ("A village doctor in her forties, slim. A road.", "A village doctor, a woman of 46, slim. A road."), ("A female boxer in her 30s.", "A female boxer of 32 with smooth firm skin."),
     ("Second character: the inspector, a thin doctor in her early forties.", "Second character: the inspector, a thin doctor, a woman of 41."),
-    ("A woman in her late thirties, weather-worn face.", None), ("A woman in her forties, short grey hair.", None), ("A lean man in his thirties, tall.", None), ("A woman in her forties with a lined face.", None),
+    ("A woman in her late thirties, weather-worn face.", None), ("A woman in her forties, short grey hair.", None), ("A lean man in his thirties, tall.", "A lean man of 34, tall."), ("A woman in her forties with a lined face.", None),
+    ("A taxi driver in his forties, broad and tall. A road.", "A taxi driver, a man of 46, broad and tall. A road."), ("Second character: the mail clerk, a man in his early 40s with a mustache.", "Second character: the mail clerk, a man of 41 with a mustache."),
+    ("A slim young doctor in his thirties with short hair.", None), ("A fisherman in his forties with a short grey beard.", None), ("A roman guard in his late thirties.", "A roman guard, a man of 37."),
     ("A newspaper boy of eleven, thin and quick. A road.", "A newspaper boy, a child of eleven, thin and quick. A road."), ("A girl of 9 in a red coat.", "A girl, a child of 9 in a red coat."),
     ("Second character: the granddaughter, a girl of six with a round face.", None), ("A boy of sixteen, tall.", None), ("A boy of ten or eleven.", None), ("A cowboy of thirteen.", None),
     ("A boxer in her late twenties, muscular.", None), ("A cook in his fifties, round.", None), ("A woman in her forties and her son.", None), ("A red fox runs.", None)])
 def test_otuzlu_kirkli_yas_sayiyla_cizdirilir(metin, yeni):
-    """"In her thirties" yazan postacı ellisinde çizildi. Erkek ve yaşlı ya da yıpranmış yüzü yazan kahraman olduğu gibi kalır."""
+    """"In her thirties" yazan postacı ellisinde, "in his forties" yazan taksici altmışına yakın çizildi. Yaşlı ya da yıpranmış yüzü yazan kahraman olduğu gibi kalır."""
     assert k.yas_sayisi(metin) == (yeni or metin) and k.yas_sayisi(k.yas_sayisi(metin)) == (yeni or metin)
 
 
