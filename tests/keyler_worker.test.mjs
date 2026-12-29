@@ -8,6 +8,7 @@ import { OrtakDeger } from "../video/telegram/kv.js";
 import { girisBaglantisi } from "../video/telegram/site.js";
 import { yapabilir } from "../video/telegram/yetki.js";
 import { nesneTaklit } from "./nesne_taklit.mjs";
+import { runpodTaklit } from "./runpod_taklit.mjs";
 
 const { default: worker, SenaryoYazari } = await import("../video/telegram/cloudflare_worker.js");
 const MERT = 42, ALI = 7, VID = "abcdefghijk", GUN = 86400000;
@@ -31,6 +32,7 @@ function kur({ kv = {}, acik = true, iste = true, bozuk = false } = {}) {
       return Response.json({ ok: true, result: metod === "getMe" ? { username: "mert_bot" } : { message_id: 900, url: "https://w/" } });
     }
     disari.push(url);
+    if (url.includes("runpod.io")) return runpodTaklit(url, init, [], { pods: [], bakiye: 9.5, saatlik: 0 });
     return Response.json({});
   };
   const gonder = async (update) => {
@@ -244,7 +246,10 @@ test("admin video hazırlar; pod, yayın, ayar, hesap, anahtar, key ve site ona 
   }
   assert.equal(JSON.stringify([...b.store]), onceki);
   await b.bas(ALI, "/panel");
-  assert.ok(!/Bakiye/.test(b.son().text), b.son().text);
+  assert.match(b.son().text, /Pod: ⚪ kapalı/);
+  assert.ok(!/Bakiye|9\.50/.test(b.son().text), b.son().text);
+  await b.bas(MERT, "/panel");
+  assert.match(b.son().text, /Bakiye: <b>\$9\.50/);
   await b.yaz(ALI, "📋 Kuyruk");
   assert.match(b.son().text, /Başlık a1/);
 });
