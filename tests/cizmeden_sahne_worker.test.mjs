@@ -24,7 +24,7 @@ const IS = {
 const CAN = "He hauls a small brass bell on a rope out of a crate hand over hand, shoulders heaving, heels digging into the stones. The rope slides over the wood and drops in loops. Splinters lift from the worn plank. The boathouse stands behind him. Side light catches his sleeves. A close-up handheld shot at chest height follows his hands and face.";
 const yazar = (prompt) => ({ goruntu_degisir: true, yer_degisir: false, soz_degisir: true, yer: "", prompt, ara: "", seslendirme: "Sandığın dibinden çıkan bu çan kime aitti acaba?", ikinci: null });
 
-function kur({ is = {}, kayit = {}, sakli = { sahne: true }, kv = {}, groq = () => yazar(CAN), cizim = () => {} } = {}) {
+function kur({ is = {}, kayit = {}, sakli = { sahne: true }, kv = {}, groq = () => yazar(CAN), cizim = () => {}, asistan = [] } = {}) {
   const tg = [], cizilen = [], istemler = [];
   const store = new Map(Object.entries({
     "is_yedek:a1": { ...IS, ...is }, kurgu_sakli: sakli ? [{ id: "a1", ts: Date.now(), cins: "kadin", ruh: "huzun", ...sakli }] : [], uret_kuyruk: [],
@@ -57,7 +57,9 @@ function kur({ is = {}, kayit = {}, sakli = { sahne: true }, kv = {}, groq = () 
       return Response.json({ ok: true, result: { message_id: 900 } });
     }
     if (url.includes("groq.com")) {
-      istemler.push(JSON.parse(init.body).messages.at(-1).content);
+      const { messages } = JSON.parse(init.body);
+      if (messages[0].content.startsWith("Sen Mert'in Telegram botundaki")) return Response.json({ choices: [{ message: { tool_calls: [{ id: "c1", type: "function", function: { name: "yap", arguments: JSON.stringify({ islemler: asistan }) } }] } }] });
+      istemler.push(messages.at(-1).content);
       return Response.json({ choices: [{ message: { content: JSON.stringify(groq()) } }] });
     }
     if (url.includes("oauth2")) return Response.json({ access_token: "tok" });
@@ -75,6 +77,7 @@ function kur({ is = {}, kayit = {}, sakli = { sahne: true }, kv = {}, groq = () 
   return {
     env, store, tg, cizilen, istemler,
     dokun: (data) => gonder({ callback_query: { id: String(Math.random()), data, from: { id: 42 }, message: { message_id: 7, chat: { id: 42 } } } }),
+    soyle: (text) => gonder({ update_id: Math.random(), message: { message_id: 9, text, from: { id: 42 }, chat: { id: 42 } } }),
     yanitla: (text, istem) => gonder({ update_id: Math.random(), message: { message_id: 8, text, from: { id: 42 }, chat: { id: 42 }, reply_to_message: { text: istem } } }),
     pod: async (body) => assert.equal((await worker.fetch(new Request("https://w/kuyruk_api/done", { method: "POST", headers: { "x-mert-key": "K" }, body: JSON.stringify(body) }), env, {})).status, 200),
     json: (k) => JSON.parse(store.get(k) || "null"),
@@ -211,4 +214,55 @@ test("sahnesi değişen videonun öteki dildeki sürümü asıldan değil onun k
   await b.dokun("/cizmeden b2 dil es");
   const [yeni] = b.json("uret_kuyruk");
   assert.deepEqual([yeni.hazir_video, yeni.yeniden], ["kurgu:b2", { asil: "b2", eski: VID2, diller: ["es"], kim: "b2", ses: false, ton: false }]);
+});
+
+test("sohbette biten videonun tek sahnesi söylenince yalnız onun taslağı gelir, video baştan yazılmaz", async () => {
+  const istek = (ek) => ({ is: "yeniden_uret", id: VID, ...ek });
+  for (const [soz, asistan, no, ek = {}] of [
+    ["son videonun 2. sahnesinde zincir yerine çan çıkarsın", [istek({ metin: "zincir yerine çan", sahne: 2 })], 2],
+    ["ikinci sahnede zincir yerine çan olsun, sözleri aynı kalsın", [{ is: "cizmeden_duzelt", id: "a1", metin: "çan olsun" }], 2],
+    ["son sahnede çan olsun", [{ is: "senaryo_degistir", id: "a1", metin: "çan olsun" }], 3],
+    ["2. sahnede çan çıksın, müziği de biraz kıs, neon altyazı koy", [istek({ metin: "çan çıksın", altyazi: "neon" })], 2, { muzik: "kisik", altyazi: "neon" }],
+    ["1. sahnede çan olsun, 2. sahnede yağmur yağsın", [istek({ metin: "çan ve yağmur" })], 1],
+  ]) {
+    const b = kur({ asistan });
+    const m = await b.soyle(soz);
+    const { sahne, ...oteki } = b.json("cizmeden_taslak");
+    assert.equal(sahne.no, no, soz);
+    assert.match(sahne.prompt, /brass bell/, soz);
+    assert.deepEqual(oteki, { id: "a1", ...ek }, soz);
+    assert.match(m.text, new RegExp(`hızlı taslaktır[\\s\\S]*<b>${no}\\. sahne</b> baştan çizilir`), soz);
+    assert.ok(veri(m).includes(`${KOMUT} sirala`), soz);
+    assert.equal(b.tg.filter((x) => x.form).length, 1, soz);
+    assert.deepEqual(b.json("uret_kuyruk"), [], "sıraya koymak Mert'e kalır");
+    assert.equal(b.tg.some((x) => /Bir seferde bir sahne/.test(x.text)), soz.startsWith("1. sahnede"), soz);
+  }
+  // Yapay zekâ iki sahneyi iki ayrı iş yazdı: ikincisi ilkinin taslağını ezmez
+  const iki = kur({ asistan: [istek({ metin: "1. sahnede çan olsun" }), istek({ metin: "2. sahnede yağmur yağsın" })] });
+  await iki.soyle("son videonun 1. sahnesinde çan olsun, 2. sahnesinde yağmur yağsın");
+  assert.equal(iki.json("cizmeden_taslak").sahne.no, 1);
+  assert.ok(iki.tg.some((x) => /yalnız 1\. sahne değişecek[\s\S]*Bir seferde bir sahne/.test(x.text)) && !iki.json("asistan_bekleyen"));
+  // Ne değişeceğini söylemedi: o sahnenin ekranı açılır, taslak hakkı harcanmaz
+  for (const [soz, ekran] of [["son videonun 2. sahnesini değiştir", /2\. SAHNE/], ["ikinci sahne kötü olmuş, baştan çiz", /2\. SAHNE/], ["1. ve 2. sahneyi değiştir", /Hangisi değişsin/], ["2. sahnenin eli bozuk", /2\. SAHNE/], ["2. sahnedeki müzik çok yüksek", /BU VİDEONUN MÜZİĞİ/]]) {
+    const b = kur({ asistan: [istek({ metin: "sahneyi değiştir" })] });
+    assert.match((await b.soyle(soz)).text, ekran, soz);
+    assert.deepEqual([b.cizilen.length, b.json("cizmeden_taslak")], [0, null], soz);
+  }
+  const yok = kur({ asistan: [istek({ metin: "çan olsun" })] });
+  assert.match((await yok.soyle("son videonun 5. sahnesinde çan olsun")).text, /videosunda 3 sahne var/);
+});
+
+test("sohbette sahnenin sözü, bütün hikâye ya da saklı olmayan video söylenirse eski yol sürer", async () => {
+  for (const [soz, ek, kurulum = {}] of [
+    ["son videonun 2. sahnesinde anlatıcı merhaba desin", { metin: "anlatıcı merhaba desin" }],
+    ["son videoyu 20 saniye yap, 2. sahnede çan olsun", { metin: "2. sahnede çan olsun", sure: 20 }],
+    ["son videonun hikâyesi değişsin, her sahnede çan olsun", { metin: "her sahnede çan olsun" }],
+    ["son videonun 2. sahnesinde çan olsun", { metin: "çan olsun" }, { sakli: {} }],
+    ["son videonun 2. sahnesinde çan olsun", { metin: "çan olsun" }, { is: { konusanlar: [null, "ana", null] } }],
+  ]) {
+    const b = kur({ asistan: [{ is: "yeniden_uret", id: VID, ...ek }], ...kurulum });
+    await b.soyle(soz);
+    assert.equal(b.json("cizmeden_taslak"), null, soz);
+    assert.ok(b.tg.some((x) => /isteğine göre yeniden yazılıyor/.test(x.text)), soz);
+  }
 });
