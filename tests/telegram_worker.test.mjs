@@ -1950,6 +1950,15 @@ test("okunamayan kanal ertesi güne kalmaz: bir saat sonra yeniden okunur, neden
   await saatSonra();
   assert.match(await koc(), /^1 video(?!.*son okuma)/);
   assert.equal(ders().hata, undefined);
+  // Nedeni yazılmadan boş kalmış eski kayıt (koç hiç ölçmemiş) da bir saat bekler, bir gün değil.
+  const yarim = (dk) => b.store.set("kanal_dersi", JSON.stringify({ ts: Date.now() - dk * 60000, metin: "" }));
+  b.store.delete("koc");
+  yarim(50);
+  await worker.scheduled({}, b.env);
+  assert.equal(b.store.has("koc"), false);
+  yarim(70);
+  await worker.scheduled({}, b.env);
+  assert.equal(b.store.has("koc"), true);
 });
 
 test("sahte soru, fiilsiz ve devrik biten cümle yakalanır; gerçek soru ve doğal cümle geçer", async () => {
