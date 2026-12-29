@@ -97,7 +97,8 @@ export async function altyaziEkrani(o, secili, komut, ust, ...alt) {
 export async function gorunumKomutu(cmd, parts, o) {
   if (cmd === "/imza") return imzaKomutu(o, ...[parts[1], parts[2]].map((x) => String(x || "").toLowerCase())).then(() => true);
   if (cmd === "/kapak_sec") {
-    if (/^[\w-]{11}$/.test(parts[1] || "") && /^[1-3]$/.test(parts[2] || "")) await kapakSec(o, parts[1], Number(parts[2]));
+    if (/^[\w-]{11}$/.test(parts[1] || "")) await kapakSec(o, parts[1], /^[1-3]$/.test(parts[2] || "") ? Number(parts[2]) : 0);
+    else await o.a.tgCall(o.env.TELEGRAM_BOT_TOKEN, "sendMessage", { chat_id: o.chatId, text: "🖼 Kapağı, video yayınlanınca gelen kapak resminin altındaki numaralardan seçersin.", reply_markup: { inline_keyboard: [[d("📺 YouTube Videolarım", "+/videolar"), d("🏠 Ana Ekran", "+/panel")]] } });
     return true;
   }
   if (cmd !== "/altyazi") return false;
@@ -148,10 +149,11 @@ async function kapakTak(token, videoId, b64) {
   return r?.items?.length ? "" : r?.error?.message || "bilinmeyen hata";
 }
 
-/** "/kapak_sec <video> <numara>": gösterilen kapaklardan birini takar. Short daha işleniyorsa işlenince takılır. */
+/** "/kapak_sec <video> <numara>": gösterilen kapaklardan birini takar. Short daha işleniyorsa işlenince takılır. no 0: numara yazılmadı, sorulur. */
 export async function kapakSec(o, videoId, no) {
   const { env, a } = o, de = (text, tuslar) => a.tgCall(env.TELEGRAM_BOT_TOKEN, "sendMessage", { chat_id: o.chatId, text, reply_markup: { inline_keyboard: [...(tuslar || []), [d("🎬 Videoyu Aç", `+/yt ${videoId}`), d("🏠 Ana Ekran", "+/panel")]] } });
   const [short, baslik, ...kapaklar] = String((await a.kvGet(env, secenekAnahtari(videoId))) || "").split("|"), jpg = kapaklar[no - 1];
+  if (!no && kapaklar.length) return de("🖼 Hangi kapak takılsın? Numarasına dokun.", secimTuslari(videoId, kapaklar.length, -1));
   if (!jpg) return de("⚠️ Bu videonun kapakları artık saklanmıyor. Kapağı YouTube Studio'dan değiştirebilirsin.");
   const tuslar = secimTuslari(videoId, kapaklar.length, no - 1);
   const isleniyor = short && (await a.kvGet(env, BEKLEYEN, [], "json")).some((x) => x.videoId === videoId);
