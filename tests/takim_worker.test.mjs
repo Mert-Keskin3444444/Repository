@@ -68,6 +68,17 @@ test("adla kaydedilir, aynı ad yenilenir, sekizden fazlası olmaz; yalnız gör
   assert.match(b.son().text, /En çok 8 takım/);
 });
 
+test("sonradan eklenen açılış ayarı da takıma girer; eski takım videoyu düz açar", async () => {
+  const b = kur({ wiz_acilis: "ac", takimlar: [KORKU] });
+  await b.yaz("Sonlu", ISTEM);
+  const t = b.json("takimlar").at(-1);
+  assert.equal(t.a.acilis, "ac");
+  await b.dokun("/takim gec korku01"); // açılış ayarı çıkmadan önce kaydedilmiş takım
+  assert.notEqual(b.store.get("wiz_acilis"), "ac");
+  await b.dokun(`/takim gec ${t.id}`);
+  assert.equal(b.store.get("wiz_acilis"), "ac");
+});
+
 test("yazıyla geçilir ve kaydedilir; başka anlamdaki söze karışmaz", async () => {
   const b = kur({ takimlar: [KORKU, { id: "masal01", ad: "Çocuk Masalı", a: {} }] });
   await b.yaz("korku takımına geç");

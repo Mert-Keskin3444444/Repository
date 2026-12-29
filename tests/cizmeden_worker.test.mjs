@@ -229,3 +229,59 @@ test("ilk videoya verilen yayın saati düzeltilene geçmez; Mert ona ayrıca sa
     assert.deepEqual(plan.map((p) => [p.videoId, p.ts]), saat ? [[VID2, an]] : [], m.text);
   }
 });
+
+test("biten video sonradan başka dilde yapılır: yalnız o dilde açık hesabı olan dil sıraya girer, aynı dil iki kez girmez", async () => {
+  const hesap = (id, dil) => ({ id, platform: "tiktok", ad: id, acik: true, kanal: `k${id}`, org: "o", ...(dil ? { dil } : {}) });
+  const b = kur({ is: { yayin_ani: 5 }, kv: { sosyal_hesap: { anahtar: "x", hesaplar: [hesap("h1", "es"), hesap("h2", "de"), hesap("h3")] }, "paylas:a1-de:meta": { baslik: "Fertig", ts: Date.now(), dil: "de" } } });
+  assert.ok(veri(await b.dokun(DUGME)).includes(`${DUGME} dil`));
+  let m = await b.dokun(`${DUGME} dil`);
+  assert.match(m.text, /🇬🇧 İngilizce: bu dilde açık hesabın yok\n🇪🇸 İspanyolca: yapılabilir\n🇩🇪 Almanca: hazır/);
+  assert.deepEqual(veri(m).filter((x) => /dil |video/.test(x)), [`${DUGME} dil es`, "/sosyal video a1-de"]);
+  for (const olmaz of ["en", "de", "xx"]) await b.dokun(`${DUGME} dil ${olmaz}`);
+  assert.deepEqual(await b.kuyruk(), []);
+  m = await b.dokun(`${DUGME} dil es`);
+  assert.match(m.text, /Sıranın başına kondu[\s\S]*🇪🇸 İspanyolca sürüm/);
+  const [yeni] = await b.kuyruk();
+  assert.deepEqual([yeni.hazir_video, yeni.yeniden, yeni.yayin_ani, yeni.elle, yeni.seslendirmeler], ["kurgu:a1", { asil: "a1", eski: VID, diller: ["es"], kim: "a1", ses: false, ton: false }, undefined, true, IS.seslendirmeler]);
+  assert.equal(b.runpod.filter((x) => x.metod && x.metod !== "GET").length, 0, "pod kendiliğinden açılmaz");
+  m = await b.dokun(`${DUGME} dil`);
+  assert.match(m.text, /🇪🇸 İspanyolca: sırada/);
+  await b.dokun(`${DUGME} dil es`);
+  assert.equal((await b.kuyruk()).length, 1);
+  assert.match((await b.dokun(`/is ${yeni.id}`)).text, /🌍 İspanyolca sürümü yapılacak/);
+  // Dil işi sıradayken sesi, altyazısı da düzeltilebilir
+  await b.dokun(`${DUGME} altyazi tek`);
+  await b.dokun(`${DUGME} sirala`);
+  assert.equal((await b.kuyruk()).length, 2);
+  // Biten iş sessizce kapanır, geçmişe yeni video yazılmaz
+  await b.pod({ id: yeni.id, sessiz: true });
+  assert.match((await b.dokun(`${DUGME} dil`)).text, /🇪🇸 İspanyolca: yapılabilir/); // sürüm gelmediyse yeniden denenebilir
+  assert.equal(b.json("uretim_gecmis").length, 1);
+});
+
+test("ekranda konuşan kişili videoda başka dil önerilmez", async () => {
+  const b = kur({ is: { konusanlar: [null, { ad: "Can" }] }, kv: { sosyal_hesap: { hesaplar: [{ id: "h1", platform: "tiktok", ad: "a", acik: true, dil: "es" }] } } });
+  assert.ok(!veri(await b.dokun(DUGME)).includes(`${DUGME} dil`));
+  await b.dokun(`${DUGME} dil es`);
+  assert.deepEqual(await b.kuyruk(), []);
+});
+
+test("düzeltilen videonun kendiliğinden çıkan sürümü ikinci kez yapılmaz; sonradan yapılanı düzeltilmiş videoya bağlanır", async () => {
+  const kayit = (id, videoId, ek) => ({ id, baslik: IS.baslik, videoId, durum: "onay", tur: "short", sure: 10, ts: 1, ...ek });
+  const hesap = (dil) => ({ id: dil, platform: "tiktok", ad: dil, acik: true, kanal: dil, org: "o", dil });
+  const b = kur({ kv: {
+    uretim_gecmis: [kayit("d1", VID2, { yeniden: { asil: "a1", ses: true } }), kayit("a1", VID), kayit("s1", "SAHNESIYENI", { yeniden: { asil: "a1", sahne: 2 } })],
+    "is_yedek:d1": { ...IS, id: "d1", anlatici_cins: "erkek", yeniden: { asil: "a1", ses: true } },
+    sosyal_hesap: { anahtar: "x", hesaplar: [hesap("es"), hesap("de")] }, "paylas:d1-es:meta": { baslik: "El Faro", ts: Date.now(), dil: "es" }, "paylas:s1-de:meta": { baslik: "Neu", ts: Date.now(), dil: "de" },
+  } });
+  for (const id of ["d1", "a1"]) {
+    const m = await b.dokun(`/cizmeden ${id} dil`);
+    assert.match(m.text, /İspanyolca: hazır\n🇩🇪 Almanca: yapılabilir/, id); // sahnesi değişenin görüntüsü başkadır, sürümü sayılmaz
+    assert.ok(veri(m).includes("/sosyal video d1-es"));
+  }
+  await b.dokun("/cizmeden d1 dil es");
+  assert.equal((await b.kuyruk()).length, 0);
+  await b.dokun("/cizmeden d1 dil de");
+  const [is] = await b.kuyruk();
+  assert.deepEqual([is.anlatici_cins, is.yeniden], ["erkek", { asil: "a1", eski: VID2, diller: ["de"], kim: "d1", ses: true, ton: false }]);
+});

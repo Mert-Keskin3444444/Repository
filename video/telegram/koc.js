@@ -26,24 +26,25 @@ const OZELLIKLER = [
 
 const TERK_VIDEO = 8; // YouTube bu raporu video video verir: her gün en eski ölçülen sekiz video yenilenir
 const EN_AZ_TERK = 0.1;
+const BASTA_SN = 2.4; // sonu başta gösteren açılışın ortalama boyu
 /**
  * En çok bırakılan sahne: { sahne, bas, son (saniye), oran (o sahneye gelenlerden çıkanların payı) } ya da null.
  * satirlar: YouTube'un [videonun geçen bölümü 0,01-1, o an izleyenlerin oranı] noktaları. Sahneler eşit uzunluktadır (otonom_uretim).
- * Son sahne sayılmaz: orada çıkan, videoyu bitirmiştir.
+ * Son sahne sayılmaz: orada çıkan, videoyu bitirmiştir. pay: videonun başına konan parçanın payı (otonom_basta.py), ilk sahnede sayılır.
  */
-export function terkYeri(satirlar, sahne, sn) {
+export function terkYeri(satirlar, sahne, sn, pay = 0) {
   if (satirlar.length < 50 || sahne < 3 || !(sn > 0)) return null;
   const s = [...satirlar].sort((a, b) => a[0] - b[0]);
-  const oran = (i) => s[Math.round((i / sahne) * (s.length - 1))][1];
+  const yer = (i) => i && pay + (i / sahne) * (1 - pay), oran = (i) => s[Math.round(yer(i) * (s.length - 1))][1];
   const kayip = Array.from({ length: sahne - 1 }, (_, i) => (oran(i) > 0 ? 1 - oran(i + 1) / oran(i) : 0));
   const en = Math.max(...kayip), i = kayip.indexOf(en);
-  return en < EN_AZ_TERK ? null : { sahne: i + 1, bas: Math.round((i * sn) / sahne), son: Math.round(((i + 1) * sn) / sahne), oran: Math.round(en * 100) };
+  return en < EN_AZ_TERK ? null : { sahne: i + 1, bas: Math.round(yer(i) * sn), son: Math.round(yer(i + 1) * sn), oran: Math.round(en * 100) };
 }
 
 /** İlk sahneyi geçip ikinciye kalanların yüzdesi; ölçülemiyorsa 0. Döngüyle 100'ü aşan oran 100 sayılır. */
-export function ilkKalan(satirlar, sahne) {
+export function ilkKalan(satirlar, sahne, pay = 0) {
   if (satirlar.length < 50 || sahne < 2) return 0;
-  const s = [...satirlar].sort((a, b) => a[0] - b[0]), bas = s[0][1], son = s[Math.round((s.length - 1) / sahne)][1];
+  const s = [...satirlar].sort((a, b) => a[0] - b[0]), bas = s[0][1], son = s[Math.round((pay + (1 - pay) / sahne) * (s.length - 1))][1];
   return bas > 0 ? Math.min(100, Math.round((100 * son) / bas)) : 0;
 }
 
@@ -108,7 +109,8 @@ async function terkleriYenile(token, videolar) {
   for (const v of sirada) {
     const { satirlar, hata } = await rapor(token, { dimensions: "elapsedVideoTimeRatio", metrics: "audienceWatchRatio", filters: `video==${v.id}` });
     if (hata) return; // kota ya da ağ: kalanlar yarın
-    v.terk = { ts: Date.now(), kalan: ilkKalan(satirlar, v.sozler.length), ...terkYeri(satirlar, v.sozler.length, v.boy) };
+    const pay = v.basta ? Math.min(BASTA_SN / v.boy, 0.5) : 0;
+    v.terk = { ts: Date.now(), kalan: ilkKalan(satirlar, v.sozler.length, pay), ...terkYeri(satirlar, v.sozler.length, v.boy, pay) };
   }
 }
 
@@ -122,11 +124,11 @@ export async function kocYenile(env, kvGet, token, videolar) {
     const yedek = is && (await kvGet(env, `is_yedek:${is.id}`, null, "json"));
     return {
       id: v.id, izlenme: Number(v.statistics?.viewCount || 0), begeni: Number(v.statistics?.likeCount || 0), ...sureler[v.id], terk: eski?.videolar?.[v.id]?.terk,
-      gun: (Date.now() - Date.parse(v.snippet?.publishedAt)) / GUN_MS, sozler: yedek?.seslendirmeler,
+      gun: (Date.now() - Date.parse(v.snippet?.publishedAt)) / GUN_MS, sozler: yedek?.seslendirmeler, basta: Boolean(yedek?.sonu_basta),
     };
   }));
   if (!hata) await terkleriYenile(token, sonuc);
-  await env.CHAT_MEMORY.put("koc", JSON.stringify({ ts: Date.now(), hata, ders: kocDersi(sonuc), videolar: Object.fromEntries(sonuc.map(({ id, gun, sozler, ...x }) => [id, x])) }));
+  await env.CHAT_MEMORY.put("koc", JSON.stringify({ ts: Date.now(), hata, ders: kocDersi(sonuc), videolar: Object.fromEntries(sonuc.map(({ id, gun, sozler, basta, ...x }) => [id, x])) }));
 }
 
 const DERS_OMRU = 21 * GUN_MS;

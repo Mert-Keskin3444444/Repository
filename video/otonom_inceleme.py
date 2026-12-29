@@ -14,6 +14,8 @@ import tempfile
 import threading
 import urllib.request
 
+import otonom_basta
+
 EN_COK_SAHNE = 6
 KAPI_SAHNE = 4                      # iki resim
 ANLAR = (.15, .5, .85)              # sahnenin başı, ortası, sonu
@@ -32,11 +34,13 @@ def secilen_sahneler(n: int) -> list[int]:
 
 
 def tablolar(video: str, sure: float, n: int, dikey: bool, klasor: str, sahneler: list[int] | None = None) -> tuple[list[int], list[str]]:
-    """Her satırı bir sahnenin başı, ortası ve sonu olan resimler; resimde en çok iki sahne. Döner: sahneler ve resim yolları."""
+    """Her satırı bir sahnenin başı, ortası ve sonu olan resimler; resimde en çok iki sahne. Döner: sahneler ve resim yolları.
+    Sonu başta gösteren açılışta ilk sahne, başa konan parçadan sonra başlar."""
+    kayma = otonom_basta.suresi(video)
     sahneler, (w, h), yollar = sahneler or secilen_sahneler(n), HUCRE[dikey], []
     for k in range(0, len(sahneler), 2):
         ikili = sahneler[k:k + 2]
-        girdi = [x for s in ikili for a in ANLAR for x in ("-ss", f"{(s + a) * sure / n:.3f}", "-i", video)]
+        girdi = [x for s in ikili for a in ANLAR for x in ("-ss", f"{kayma + (s + a) * (sure - kayma) / n:.3f}", "-i", video)]
         parca = [f"[{j}:v]scale={w}:{h}:force_original_aspect_ratio=decrease,pad={w}:{h}:(ow-iw)/2:(oh-ih)/2,setsar=1[k{j}]" for j in range(3 * len(ikili))]
         parca += ["".join(f"[k{3 * r + j}]" for j in range(3)) + f"hstack=3[s{r}]" for r in range(len(ikili))]
         parca.append("[s0][s1]vstack[v]" if len(ikili) == 2 else "[s0]null[v]")
@@ -62,7 +66,7 @@ def hazirla(job: dict, metin: dict, video: str, dikey: bool, video_id: str, notl
     sozler, sure = metin.get("seslendirme") or [], sure_olc(video)
     sozler = [x.strip() for x in (sozler.split("|||") if isinstance(sozler, str) else sozler)]
     n = len(str(metin.get("prompt") or "").split("|||"))
-    n = n if n > 1 else max(1, round(sure / 5))
+    n = n if n > 1 else max(1, round((sure - otonom_basta.suresi(video)) / 5))
     sahneler, resimler = _resimler(video, sure, n, dikey)
     return {"is": str(job["id"]), "videoId": video_id, "baslik": metin["baslik"], "toplam": n, "resimler": resimler,
             "sahneler": [{"no": s + 1, "soz": sozler[s][:200] if s < len(sozler) else ""} for s in sahneler],

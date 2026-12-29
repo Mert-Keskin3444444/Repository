@@ -5,6 +5,9 @@
  * hikâyesi, seçilen açılışla yeniden kuyruğa girer; öteki sahneler aynı kalır. İkisi de yayındayken ilk sahneyi geçenlerin payı karşılaştırılır
  * (koc.js terk.kalan) ve hangisinin izlettiği söylenir. Pod açılmaz, video kendiliğinden gizlenmez: ikisi de Mert'in dokunmasıyla olur.
  *
+ * "Sonu Başta" (/acilis basta, geri alması /acilis duz): senaryo değişmez, çözümden hemen önceki an başa konur (video/otonom_basta.py). Kuyruktaki videoda açılıp kapanır,
+ * yayındakinin hikâyesi öyle denenir.
+ *
  * Düğmedeki damga gösterilen önerinin damgasıdır: öneri yenilendiyse eski mesajdaki düğme başka bir açılışı yazmasın.
  * Kayıtlar: acilis_oneri { kimlik: { ts, eski: şimdiki ilk söz, liste: [{ soz, goruntu }] } }, acilis_deneme { yeni işin kimliği: { ts, video: eski
  * videonun kimliği, baslik, eski, yeni: ilk sözler, durum: "yeni" | "eski" | "esit" } }.
@@ -12,7 +15,7 @@
 import { gerideKalanlar } from "./baslik.js";
 import { videolariOku } from "./karne.js";
 import { sahneIstegiUygula } from "./onizleme.js";
-import { ANA, ciz, dugme, e, gecmisOku, kisa, para, sabitNotu, say } from "./panel.js";
+import { ANA, ciz, dugme, e, gecmisOku, isDegistir, kisa, para, sabitNotu, say } from "./panel.js";
 
 const GUN = 86400000;
 const OLCUM_GUN = 3; // koc.js de izlenmeyi bu kadar günde oturmuş sayar
@@ -49,7 +52,12 @@ async function bekle(o, metin) {
   return { ...o, messageId: o.messageId || r?.result?.message_id };
 }
 
-const oneriEkrani = (o, kimlik, x, kayit, not = "") =>
+/** Çözümden önceki sahnesi olmayan, konuşmalı ya da seçmeli videoda sonu başta gösterilmez (otonom_uretim.uret_video). */
+const bastaOlur = (is) => !is.secim && !is.konusanlar?.length && is.seslendirmeler?.length >= 3;
+const bastaTusu = (kimlik, is, kayit) =>
+  !bastaOlur(is) || (kayit && is.sonu_basta) ? null : [is.sonu_basta ? dugme("▶️ Baştan Başlasın", `/acilis duz ${kimlik}`) : dugme("⏪ Sonu Başta Göster", `/acilis basta ${kimlik}`)];
+
+const oneriEkrani = (o, kimlik, is, x, kayit, not = "") =>
   ciz(
     o,
     [
@@ -62,7 +70,7 @@ const oneriEkrani = (o, kimlik, x, kayit, not = "") =>
         ? `Dokunduğun açılışla aynı hikâye kuyruğa girer, öteki sahneler değişmez.${kayit.usd ? ` Üretimi yaklaşık ${para(kayit.usd)}.` : ""} İkisi de yayındayken üç gün sonra hangisinin izlettiğini söylerim.`
         : "Dokunduğun açılış ilk sahneye yazılır, öteki sahneler değişmez.",
     ],
-    [x.liste.map((_, i) => dugme(`✅ ${i + 1}`, `/acilis sec ${kimlik} ${damga(x)}.${i}`, "success")), [dugme("🔁 Başka Üç Açılış", `/acilis yaz ${kimlik}`)], geriTusu(kimlik, kayit)]
+    [x.liste.map((_, i) => dugme(`✅ ${i + 1}`, `/acilis sec ${kimlik} ${damga(x)}.${i}`, "success")), [dugme("🔁 Başka Üç Açılış", `/acilis yaz ${kimlik}`)], bastaTusu(kimlik, is, kayit), geriTusu(kimlik, kayit)]
   );
 
 async function oner(o, kimlik) {
@@ -74,7 +82,7 @@ async function oner(o, kimlik) {
   if (!liste) return ciz(o, ["⚠️ Şu an başka bir açılış yazamadım, hikâye olduğu gibi duruyor."], [[dugme("🔄 Tekrar Dene", `/acilis yaz ${kimlik}`)], geriTusu(kimlik, kayit)]);
   const x = { ts: Date.now(), eski, liste };
   await yaz(o, "acilis_oneri", kimlik, x);
-  await oneriEkrani(o, kimlik, x, kayit);
+  await oneriEkrani(o, kimlik, is, x, kayit);
 }
 
 /** Süren deneme: yeni açılışlı hâli kuyrukta ya da yayında, sonucu daha belli değil. */
@@ -89,24 +97,61 @@ async function sec(o, kimlik, secim) {
   if (metin) return olmadi(o, metin);
   const x = (await oku(o, "acilis_oneri"))[kimlik], [d, no] = String(secim).split("."), yeni = x?.liste[no];
   if (!x || x.eski !== (is.seslendirmeler?.[0] || "")) return ciz(o, ["ℹ️ Senaryonun açılışı bu önerilerden sonra değişmiş, dokunmadım."], [[dugme("🎣 Yeni Açılışlar Yaz", `/acilis yaz ${kimlik}`)], geriTusu(kimlik, kayit)]);
-  if (d !== damga(x) || !yeni) return oneriEkrani(o, kimlik, x, kayit, "ℹ️ Öneriler yenilenmiş, değiştirmedim. Şu ankiler bunlar:");
+  if (d !== damga(x) || !yeni) return oneriEkrani(o, kimlik, is, x, kayit, "ℹ️ Öneriler yenilenmiş, değiştirmedim. Şu ankiler bunlar:");
   if (!kayit) return sahneIstegiUygula(o, kimlik, 0, istegi(yeni));
 
-  const zaten = () => ciz(o, ["ℹ️ Bu videonun başka açılışlı hâli zaten deneniyor, ikincisini eklemedim."], [[dugme("🎣 Denediklerin", "/acilis"), dugme("📋 Kuyruk", "/kuyruk")], [ANA]]);
-  if ((await surenler(o)).suren.has(kimlik)) return zaten();
+  if ((await surenler(o)).suren.has(kimlik)) return zaten(o);
   o = await bekle(o, `⏳ Açılış değişiyor, öteki sahneler aynı kalıyor.\n🎣 “${yeni.soz}”`);
   const { senaryo, hata } = await o.a.sahneDegistir(o.env, is, 0, istegi(yeni));
   if (!senaryo) return ciz(o, [`⚠️ ${e(hata || "Yapay zekâ şu an yanıt veremedi.")} Kuyruğa bir şey eklemedim.`], [[dugme("🔄 Tekrar Dene", `/acilis sec ${kimlik} ${secim}`)], geriTusu(kimlik, kayit)]);
+  await dene(o, kimlik, kayit, senaryo, x.eski, senaryo.seslendirmeler?.[0] || yeni.soz);
+}
+
+/** Kuyruktaki videoda "sonu başta"yı açar (ac) ya da kapatır; yayındaki videonun hikâyesini öyle yeniden kuyruğa koyar. */
+async function basta(o, kimlik, ac) {
+  const { is, kayit, metin } = await bul(o, kimlik);
+  if (metin) return olmadi(o, metin);
+  if (!bastaOlur(is)) return olmadi(o, "Bu açılış konuşmalı, seçmeli ve üç sahneden kısa videoda olmuyor.");
+  if (ac ? is.sonu_basta : kayit || !is.sonu_basta) return olmadi(o, ac ? "Bu video zaten sonu başta göstererek açılıyor." : "Bu video zaten baştan başlıyor.");
+  if (kayit && (await surenler(o)).suren.has(kimlik)) return zaten(o);
+  let merak = null;
+  if (ac) {
+    o = await bekle(o, "⏪ Başta okunacak kısa sözü yazıyorum...");
+    merak = await o.a.merakYaz(o.env, is.konu, is.seslendirmeler, { kapak: is.kapak });
+  }
+  if (kayit) return dene(o, kimlik, kayit, { ...is, sonu_basta: merak }, is.seslendirmeler[0], `⏪ ${merak === true ? "Sonu başta" : merak}`);
+  // Söz yazılırken pod işi almış ya da senaryo yenilenmiş olabilir.
+  const sabit = await sabitNotu(o, is);
+  if (sabit) return olmadi(o, sabit.replace(/^⚠️ /u, ""));
+  const oldu = await isDegistir(o, kimlik, (simdi) => {
+    if (String(simdi.seslendirmeler) !== String(is.seslendirmeler)) return false;
+    if (merak) simdi.sonu_basta = merak;
+    else delete simdi.sonu_basta;
+  });
+  if (!oldu) return olmadi(o, "Bu video artık kuyrukta değil.");
+  await ciz(
+    o,
+    merak
+      ? ["✅ <b>SONU BAŞTA GÖRÜNECEK</b>", `🎬 ${e(kisa(is.baslik || is.konu, 110))}`, merak === true ? null : `⏪ “${e(merak)}”`, "", "Video, çözümden hemen önceki iki saniyeyle açılır, sonra hikâye başa döner. Senaryo ve üretim süresi değişmez."]
+      : ["✅ Video yine baştan başlayacak.", `🎬 ${e(kisa(is.baslik || is.konu, 110))}`],
+    [bastaTusu(kimlik, { ...is, sonu_basta: merak }), geriTusu(kimlik, kayit)]
+  );
+}
+
+const zaten = (o) => ciz(o, ["ℹ️ Bu videonun başka açılışlı hâli zaten deneniyor, ikincisini eklemedim."], [[dugme("🎣 Denediklerin", "/acilis"), dugme("📋 Kuyruk", "/kuyruk")], [ANA]]);
+
+/** Yayındaki videonun hikâyesini yeni açılışıyla kuyruğa koyar ve denemeyi kaydeder. */
+async function dene(o, kimlik, kayit, senaryo, eski, yeni) {
   // Yazım dakikalar sürer: kuyruk ve denemeler yeniden okunur.
   const kuyruk = await o.a.kuyrukOku(o.env);
-  if ((await surenler(o)).suren.has(kimlik)) return zaten();
+  if ((await surenler(o)).suren.has(kimlik)) return zaten(o);
   if (kuyruk.length >= 30) return ciz(o, ["⚠️ Kuyruk dolu (30 iş). Birkaçını üretince yeniden dene."], [[dugme("📋 Kuyruk", "/kuyruk")], geriTusu(kimlik, kayit)]);
   const id = `${Date.now().toString(36).slice(-6)}a`;
   await o.env.CHAT_MEMORY.put("uret_kuyruk", JSON.stringify([...kuyruk, { ...senaryo, id }]));
-  await yaz(o, "acilis_deneme", id, { ts: Date.now(), video: kimlik, baslik: is.baslik || kayit.baslik || "", eski: x.eski, yeni: senaryo.seslendirmeler?.[0] || yeni.soz });
+  await yaz(o, "acilis_deneme", id, { ts: Date.now(), video: kimlik, baslik: senaryo.baslik || kayit.baslik || "", eski, yeni });
   await ciz(
     o,
-    ["✅ <b>YENİ AÇILIŞLA KUYRUKTA</b>", `🎬 ${e(kisa(is.baslik || is.konu, 110))}`, `🎣 “${e(senaryo.seslendirmeler?.[0] || yeni.soz)}”`, "", "Eski video yayında kalır. Yenisi yayınlandıktan üç gün sonra hangisinin izlettiğini söylerim, tutmayanı tek dokunuşla gizlersin."],
+    ["✅ <b>YENİ AÇILIŞLA KUYRUKTA</b>", `🎬 ${e(kisa(senaryo.baslik || senaryo.konu, 110))}`, `🎣 “${e(yeni)}”`, "", "Eski video yayında kalır. Yenisi yayınlandıktan üç gün sonra hangisinin izlettiğini söylerim, tutmayanı tek dokunuşla gizlersin."],
     [[dugme("🖼 Sahneleri Gör (ücretsiz)", `/onizle ${id}`), dugme("🎬 İş Kartı", `/is ${id}`)], [dugme("▶️ Podu Aç ve Üret", "/uret_baslat", "success")], [ANA]]
   );
 }
@@ -193,6 +238,7 @@ export async function acilisKomutu(cmd, parts, o) {
   const [, is, kimlik = "", secim = ""] = parts;
   if (!/^[\w-]{4,24}$/.test(kimlik)) await acilisEkrani(o);
   else if (is === "sec") await sec(o, kimlik, secim);
+  else if (is === "basta" || is === "duz") await basta(o, kimlik, is === "basta");
   else await oner(o, kimlik);
   return true;
 }

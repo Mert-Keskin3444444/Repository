@@ -80,6 +80,19 @@ test("en çok bırakılan sahne bulunur; son sahne ve belirsiz eğri sayılmaz",
   assert.deepEqual([ilkKalan(egri(0.6, 0.45, 0.4).reverse(), 3), ilkKalan(egri(1.3, 1.2, 0.5), 3), ilkKalan([], 3), ilkKalan(egri(0, 0, 0), 3)], [50, 100, 0, 0]);
 });
 
+test("sonu başta gösteren videoda sahneler baştaki parça kadar kayar, parça ilk sahneye sayılır", async () => {
+  // 15 saniyelik hikâyenin başında 2,5 saniye: izleyici 2. sahnede (7,5-12,5. saniye) çıkıyor.
+  const s = Array.from({ length: 100 }, (_, i) => [(i + 1) / 100, i / 99 < 0.7 ? 1 : 0.4]);
+  assert.deepEqual(terkYeri(s, 3, 17.5, 2.5 / 17.5), { sahne: 2, bas: 8, son: 12, oran: 60 });
+  const erken = Array.from({ length: 100 }, (_, i) => [(i + 1) / 100, i / 99 < 0.4 ? 1 : 0.4]);
+  assert.deepEqual([ilkKalan(erken, 3), ilkKalan(erken, 3, 2.5 / 17.5)], [100, 40]);
+  const kv = { uretim_gecmis: [{ id: "a", videoId: "va" }, { id: "b", videoId: "vb" }], "is_yedek:a": { seslendirmeler: ["Bir.", "İki.", "Üç."], sonu_basta: "Neden?" }, "is_yedek:b": { seslendirmeler: ["Bir.", "İki.", "Üç."] } };
+  const videolar = ["va", "vb"].map((id) => ({ id, status: { privacyStatus: "public" }, statistics: { viewCount: "900" }, snippet: { publishedAt: new Date(Date.now() - 9 * GUN).toISOString() } }));
+  globalThis.fetch = async (url) => Response.json({ rows: new URL(url).searchParams.get("dimensions") === "video" ? videolar.map((x) => [x.id, 900, 17.5, 100]) : erken });
+  await kocYenile({ CHAT_MEMORY: { put: async (k, x) => void (kv[k] = JSON.parse(x)) } }, async (_, k, y) => kv[k] ?? y, "tok", videolar);
+  assert.deepEqual(["va", "vb"].map((k) => [kv.koc.videolar[k].terk.sahne, kv.koc.videolar[k].terk.kalan, "basta" in kv.koc.videolar[k]]), [[1, 40, false], [2, 100, false]]);
+});
+
 test("aynı sahnede bırakılan videolar senariste ders olur, dağınıksa olmaz", () => {
   const t = (...nolar) => nolar.map((sahne) => v(DUZ, 500, { sn: 14, yuzde: 95, terk: { sahne } }));
   assert.match(kocDersi(t(2, 2, 2, 2, 1)), /en çok 2\. sahnede çıkıyor \(5 videonun 4 tanesinde\): o sahnede yeni bir tehlike/);

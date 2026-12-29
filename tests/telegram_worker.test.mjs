@@ -1007,17 +1007,37 @@ test("devamlılık editörünün düzeltmesi kullanılır; bozuk ya da daha köt
   }
 });
 
-test("sahneler arasında gece gündüze dönerse yeniden yazdırılır, düzelmezse uyarılır", async () => {
-  const p = paket(3);
-  p.sahneler[0].prompt += " The moonlit night sky glows.";
-  p.sahneler[2].prompt += " Bright midday light fills the clearing.";
-  let n = 0;
-  const iyi = kur({ groq: () => (n++ ? paket(3) : p) });
-  await iyi.dokun("/uret kapı");
-  assert.ok(!iyi.kuyruk()[0].prompt.includes("midday"));
-  const kotu = kur({ groq: () => p });
-  await kotu.dokun("/uret kapı");
-  assert.match(kotu.son().text, /vakit değişiyor/);
+// Beş düzeltme turu üst üste bu kusurdan düştü (29 Aralık havuzu): kusuru artık yazar değil kod giderir.
+test("bütün sahneler tek vakitte çizilir: çelişen söz yeniden yazdırılmadan çıkar", async () => {
+  const VAKIT = /\b(?:night|midnight|moonlit|moonlight|starry|dawn|dusk|sunrise|sunset|morning|noon|midday|afternoon|daylight)\b/gi;
+  const uret = async (stil, dunya, ekler, yer) => {
+    const p = paket(3);
+    if (dunya) p.dunya = dunya;
+    ekler.forEach((x, i) => { p.sahneler[i].prompt = x.includes("$") ? x.replace("$", p.sahneler[i].prompt) : `${p.sahneler[i].prompt} ${x}`; });
+    if (yer) p.sahneler[2].yer = yer;
+    const k = kur({ groq: () => p, kv: { "wiz:k1": JSON.stringify({ tarz: stil || "sinematik", fikir: "Işık saçan kapı" }) } });
+    await k.dokun("/uret_sec k1");
+    assert.doesNotMatch(k.son().text, /vakit değişiyor/);
+    return { is: k.kuyruk()[0], vakitler: k.kuyruk()[0].sahne_promptlari.map((x) => [...new Set((x.match(VAKIT) || []).map((v) => v.toLowerCase()))]) };
+  };
+  const ORMAN = "A misty pine forest with one round moss-covered stone door taller than a man, warm amber light and deep green shadows";
+  // Dünya vakti söylemiyorsa sahnelerin en çok andığı vakit ona da yazılır: vakti anmayan sahne başka ışıkta çizilmez
+  let x = await uret("", ORMAN, ["At night he lifts the lantern.", "Bright midday light fills the clearing.", "The moonlit sky glows."]);
+  assert.match(x.is.dunya, /deep green shadows, at night$/);
+  assert.ok(x.vakitler.every((v) => v[0] === "night" && !v.includes("midday")), JSON.stringify(x.vakitler));
+  // Cümle atılmaz, yalnız zaman sözü çıkar: iş kaybolmaz
+  x = await uret("", `${ORMAN} at dusk`, ["", "He climbs the wet stairs at midnight and lifts the lantern.", "In the early morning, he knocks on the stone door."]);
+  assert.ok(x.vakitler.every((v) => String(v) === "dusk"), JSON.stringify(x.vakitler));
+  assert.match(x.is.sahne_promptlari[1], /climbs the wet stairs and lifts the lantern/);
+  assert.match(x.is.sahne_promptlari[2], /He knocks on the stone door/);
+  // Neon stilin görsel cümlesi "night city" der, alacakaranlık yazılan dünya ona uyar
+  x = await uret("neon", "A narrow city street at dusk with wet asphalt, closed shops with steel shutters and glowing signs, light rain and low clouds", ["", "", ""]);
+  assert.match(x.is.dunya, /street at night with wet asphalt/);
+  assert.ok(x.vakitler.every((v) => String(v) === "night"), JSON.stringify(x.vakitler));
+  // Renk ve meslek vakit değildir
+  x = await uret("", `${ORMAN} at noon`, ["He passes the night watchman in the midnight blue coat.", "", ""]);
+  assert.match(x.is.sahne_promptlari[0], /the night watchman in the midnight blue coat/);
+  assert.match(x.is.dunya, /at noon$/);
 });
 
 test("seri kahramanı Pıt her videoda aynı tarifle üretilir; kahraman tarifi eksikse uyarılır", async () => {
@@ -1680,6 +1700,44 @@ test("suya giren kahramanın boş bırakılan yeri kıyının adından kurulur; 
   const renk = async (dunya) => (await uret((p) => { p.dunya = dunya; })).is.dunya;
   assert.match(await renk("A steep village street lined with colorful wooden houses, wet cobblestones, grey rain clouds"), /lined with red, yellow and blue wooden houses/);
   assert.match(await renk("A steep village street, colorful red houses on both sides, wet cobblestones, a colorful market"), /colorful red houses.*colorful market/);
+});
+
+const merakIstegi = (g) => g.messages[1].content.includes("iki saniyenin üstünde okunacak");
+test("Açılış ayarı Sonu Başta iken işe merak sözü girer; kapalıyken istekler ve iş bugünküyle aynıdır", async () => {
+  const yazdir = async (sozler, { kv = {}, p = paket(3), konu = "kayıp yıldız" } = {}) => {
+    const b = kur({ kv: { wiz_acilis: "ac", ...kv }, groq: (g) => (merakIstegi(g) ? sozler && { sozler } : p) });
+    await b.dokun(`/uret ${konu}`);
+    const is = JSON.parse(b.store.get("uret_kuyruk"))[0], merak = b.kayit.groq.filter(merakIstegi);
+    return { b, is, merak, sade: (({ id, tarih, sonu_basta, ai_izi, ...x }) => x)(is), oteki: b.kayit.groq.filter((g) => !merakIstegi(g)) };
+  };
+  const kapali = await yazdir(["Sis onu yutacak mı?"], { kv: { wiz_acilis: "" } }), acik = await yazdir(["Sis onu yutacak mı?"]);
+  assert.deepEqual([kapali.merak.length, "sonu_basta" in kapali.is], [0, false]);
+  assert.equal(acik.is.sonu_basta, "Sis onu yutacak mı?");
+  assert.deepEqual([acik.sade, acik.oteki], [kapali.sade, kapali.oteki], "senaryonun kendisi değişmez");
+  const [g] = acik.merak;
+  assert.match(g.messages[1].content, /Hikâye:\n1\. .+\n2\. .+\n3\. .+\nFinal \(sezdirilmez\): Işığın kaynağı[\s\S]*Video, 2\. sahnenin en gergin iki saniyesiyle[\s\S]*3\. sahnede olanı söylemez/);
+  // Uzun, sonu söyleyen, hikâyede geçen, beylik ve tek sözcüklü söz alınmaz; sıradaki uyan alınır, noktalaması tamamlanır.
+  const [ilk] = acik.is.seslendirmeler;
+  const kotu = ["Küçük robot sisin içinde yolunu nasıl bulup o kapıya varacak?", "Işığın kaynağı kendi feneri!", ilk, "Kaderi değişti.", "Neden?"];
+  assert.equal((await yazdir([...kotu, "“Sis yolu yutuyor”"])).is.sonu_basta, "Sis yolu yutuyor.");
+  // Hiçbiri uymazsa kurgunun sorusu, o da yoksa kapak yazısı okunur; ikisi de olmazsa parça sözsüz görünür.
+  const sorulu = { ...paket(3), kurgu: { ...paket(3).kurgu, soru: "Fener kapıya kadar yanar mı?" } };
+  assert.equal((await yazdir(kotu, { p: sorulu })).is.sonu_basta, "Fener kapıya kadar yanar mı?");
+  assert.equal((await yazdir(null)).is.sonu_basta, "Ormandaki kapı.");
+  assert.equal((await yazdir(null, { p: { ...paket(3), kapak: "ROBOT" } })).is.sonu_basta, true);
+  // İki sahneli videoda çözümden önce gösterilecek an yoktur.
+  const kisa = await yazdir(["Sis onu yutacak mı?"], { kv: { wiz_sure: "10" }, p: paket(2) });
+  assert.deepEqual([kisa.merak.length, "sonu_basta" in kisa.is], [0, false]);
+  // Kart sözü gösterir, "Yeniden Yaz" ayarı işin kendisinden alır.
+  for (const [ayar, sonra] of [["ac", ""], ["", "ac"]]) {
+    const { b, is } = await yazdir(["Sis onu yutacak mı?"], { kv: { wiz_acilis: ayar } });
+    assert.equal(/⏪ Başta: “Sis onu yutacak mı\?”\n🎙 /.test(b.son().text), Boolean(ayar));
+    await b.dokun(`/is ${is.id}`);
+    assert.equal(/⏪ Sonu başta görünür: “Sis onu yutacak mı\?”/.test(b.son().text), Boolean(ayar));
+    b.store.set("wiz_acilis", sonra);
+    await b.dokun(`/uret_yenile ${is.id}`);
+    assert.equal(JSON.parse(b.store.get("uret_kuyruk"))[0].sonu_basta, ayar ? "Sis onu yutacak mı?" : undefined);
+  }
 });
 
 test("tekrarlayan kusurun çaresi görüntü tarifine girer ve iş hangi dersle yazıldığını taşır; ders yoksa istek değişmez", async () => {
@@ -3249,6 +3307,21 @@ test("zamanlayıcı Rastgele'nin senaryosunu önceden yazar; düğmeye basınca 
   const saglik = await (await worker.fetch(new Request("https://w/saglik"), b.env, {})).json();
   assert.equal(saglik.hazir_senaryo, 0);
   assert.match(saglik.hazirlik, /1\. deneme: \d+ kusur/);
+});
+
+test("hazır senaryo Sonu Başta açıkken verilirse yalnız merak sözü yazılır; açıkken hazırlanan söz sonradan sorulmaz, ayar kapanınca işe girmez", async () => {
+  const sozlu = (g) => (merakIstegi(g) ? { sozler: ["Sis onu yutacak mı?"] } : null);
+  const calistir = async (hazirlarken, verirken) => {
+    const b = hazirKur({ kv: { wiz_acilis: hazirlarken }, groq: (g) => sozlu(g) || (kararIstegi(g) ? { adaylar: [aday("Yaşlı balıkçı kopan halata asılıp batan kayığı buz tutmuş iskeleye çekerken iskele çöker", 9)] } : juriIstegi(g) ? JURI : paket(6)) });
+    await zaman(b);
+    const once = b.kayit.groq.length, merak = havuz(b).liste[0].paket.merak;
+    b.store.set("wiz_acilis", verirken);
+    await b.dokun("/uret_rastgele");
+    return [merak, b.kayit.groq.slice(once).map(merakIstegi), b.kuyruk()[0].sonu_basta];
+  };
+  assert.deepEqual(await calistir("", "ac"), [undefined, [true], "Sis onu yutacak mı?"]);
+  assert.deepEqual(await calistir("ac", "ac"), ["Sis onu yutacak mı?", [], "Sis onu yutacak mı?"]);
+  assert.deepEqual(await calistir("ac", ""), ["Sis onu yutacak mı?", [], undefined]);
 });
 
 test("hazır senaryo en çok üç tane birikir; günlük deneme sınırlıdır, dört adayı da mantıksız bulan editör senaryo yazdırmaz", async (t) => {

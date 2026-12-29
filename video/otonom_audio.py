@@ -412,6 +412,31 @@ DUYULAN_DB, PES_EN_COK_DB = -6.0, -18.0       # müziğin 250 Hz üstü, toplam�
 MUZIK_DIZIN = str(KOK / "muzik")        # repoda gelen küçük CC0 seçki: pod'da indirme beklenmez
 
 
+def muzik_tohumu(ruh: str, tohum: int, dizi: dict | None, klasor: str) -> int:
+    """Kütüphaneden bu tonda en uzun süredir çalmamış parçayı seçtiren tohum: peş peşe videolarda aynı müzik duyulmasın. Dizinin her
+    bölümünde ilk bölümün müziği çalar. Çalanlar `klasor`da durur; aynı iş yeniden denenirse parçası değişmez."""
+    yol, secenek = os.path.join(klasor, "muzik_gecmisi.json"), RUHLAR[ruh].muzik
+    kimlik = f"dizi {dizi['id']}" if dizi and dizi.get("id") else str(tohum)
+    try:
+        gecmis = {}                     # iş ya da dizi -> parça, en son çalan en sonda
+        if os.path.isfile(yol):
+            try:
+                gecmis = dict(json.loads(Path(yol).read_text(encoding="utf-8")))
+            except (ValueError, TypeError):     # bozulmuş dosya: baştan başlar
+                pass
+        parca = gecmis.pop(kimlik, None)
+        if parca not in secenek:
+            sira = {p: i for i, p in enumerate(gecmis.values())}
+            parca = min(secenek, key=lambda p: (sira.get(p, -1), (secenek.index(p) - tohum) % len(secenek)))
+        gecmis[kimlik] = parca
+        Path(yol + ".yeni").write_text(json.dumps(dict(list(gecmis.items())[-300:])), encoding="utf-8")
+        os.replace(yol + ".yeni", yol)
+    except Exception as exc:            # müziğin çeşidi için video düşmez
+        print(f"[ses] müzik geçmişi kullanılamadı: {type(exc).__name__}: {exc}", flush=True)
+        return tohum
+    return tohum + (secenek.index(parca) - tohum) % len(secenek)
+
+
 KENDI_MUZIK_SN = 300                    # yüklenen müziğin yalnız başı okunur: saatlik kayıt belleği doldurmasın
 
 

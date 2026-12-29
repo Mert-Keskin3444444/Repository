@@ -57,7 +57,7 @@ test("aynı söz videoda, kuyrukta ve fikirde bulunur; düğmeler doğru yeri a�
 
 test("ekran adıyla ya da işiyle bulunur; istem yanıtı ve 'nerede' sorusu da arar", async () => {
   const b = kur();
-  for (const [soz, komut] of [["tiktok", "/sosyal"], ["para", "/bakiye"], ["reklam", "/tanitim"], ["sesimi klonla", "/sesim"], ["derleme", "/film"], ["gelecek hafta", "/plan"], ["vds kapanma süresi", "/kapanma"], ["kalite notu", "/inceleme"]]) {
+  for (const [soz, komut] of [["tiktok", "/sosyal"], ["para", "/bakiye"], ["reklam", "/tanitim"], ["sonu başta", "/video_ayar"], ["sesimi klonla", "/sesim"], ["derleme", "/film"], ["gelecek hafta", "/plan"], ["vds kapanma süresi", "/kapanma"], ["kalite notu", "/inceleme"]]) {
     await b.yaz(`/bul ${soz}`);
     assert.ok(b.tuslar().includes(komut), `${soz}: ${b.tuslar()}`);
   }

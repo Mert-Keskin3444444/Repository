@@ -25,7 +25,7 @@ const EKRANLAR = [
   ["/film", "🎞 Uzun Video", "derleme birleştir kısaları tek film"],
   ["/foto", "⭐ Kahramanlarım", "fotoğraf evcil hayvan oyuncak çizim karakter sakla"],
   ["/tanitim", "🛍 Ürün Tanıtımı", "reklam ürün satış mağaza"],
-  ["/video_ayar", "🎛 Video Ayarları", "süre kalite çözünürlük tarz biçim dikey yatay 4k"],
+  ["/video_ayar", "🎛 Video Ayarları", "süre kalite çözünürlük tarz biçim dikey yatay 4k açılış sonu başta fragman"],
   ["/takim", "🎚 Ayar Takımları", "ayar kaydet sakla hazır takım geç profil"],
   ["/altyazi", "🔤 Altyazı Stili", "yazı renk font"],
   ["/imza", "✍️ Kanal İmzası", "köşedeki yazı logo filigran kanal adı abone ol etiketi"],

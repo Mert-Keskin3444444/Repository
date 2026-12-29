@@ -177,5 +177,5 @@ def test_miks(klip, tmp_path):
 
 def test_uretim_klipleri_mikse_verir():
     kaynak = (KOK / "video/otonom_uretim.py").read_text(encoding="utf-8")
-    assert "render.parca_promptlari(k.prompt, k.parca), k.parcalar, k.muzik, basa_don, k.muzik_dosya))" in kaynak
+    assert "render.parca_promptlari(k.prompt, k.parca), k.parcalar, k.muzik, basa_don, k.muzik_dosya)" in kaynak
     assert json.loads((ayak.DIZIN / "katalog.json").read_text(encoding="utf-8"))

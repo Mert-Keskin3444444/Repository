@@ -64,7 +64,7 @@ const ARAC = [
   "/ceviri", "/ceviri son", `/ceviri ${VIDEO}`, "/ceviri oto (ac|kapat)", "/listeler", "/listeler (ac|kapat)",
   "/vitrin", "/vitrin (oner|elle|geri|film)", "/vitrin film (yap|koy)", "/vitrin yaz [a-z\\d]{6,12}",
   "/rehber", "/devir", "/devir (para|baglanti|sorun|yedek|yapma)", "/basliklar", `/basliklar (yaz|geri) ${VIDEO}`, `/basliklar sec ${VIDEO} [a-z\\d]{6,12}\\.[0-2]`,
-  "/acilis", "/acilis yaz [\\w-]{4,24}", "/acilis sec [\\w-]{4,24} [a-z\\d]{6,12}\\.[0-2]",
+  "/acilis", "/acilis yaz [\\w-]{4,24}", "/acilis sec [\\w-]{4,24} [a-z\\d]{6,12}\\.[0-2]", "/acilis (basta|duz) [\\w-]{4,24}",
   "/karne", "/karne (30|uygula|geri)", "/karne (haber|ogren) (ac|kapat)", "/kazanc", "/kazanc yenile", "/inceleme", "/inceleme (ogren|haber|sifirla)",
   "/yorumlar", "/yorum", "/yorum haber (ac|kapat)", `/yorum (ac|baska|fikir|gec|yaz) ${YORUM}`, `/yorum gonder ${YORUM} [\\w-]{1,20}`, "/yorum hepsi [\\w-]{1,20}",
   "/yorum konular", "/yorum goster (ac|kapat)", "/yorum konu (\\d|hepsi) [a-z\\d]{6,12}",

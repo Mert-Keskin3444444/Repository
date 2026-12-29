@@ -854,6 +854,33 @@ def test_video_sessizce_bitmez_muzik_son_sozden_sonra_geri_gelir():
     assert db(yeni, .85, .9) < db(yeni, .3, .45) - 12                                              # görüntüyle birlikte söner
 
 
+def test_muzik_pes_pese_tekrar_etmez_dizinin_muzigi_degismez(tmp_path):
+    def parca(ruh, tohum, dizi=None):
+        yeni = oa.muzik_tohumu(ruh, tohum, dizi, str(tmp_path))
+        secenek = oa.RUHLAR[ruh].muzik
+        assert 0 <= yeni - tohum < len(secenek)
+        return secenek[yeni % len(secenek)]              # miks_yaz'ın seçtiği
+    n = len(oa.RUHLAR["korku"].muzik)
+    ilk = [parca("korku", 7 * i) for i in range(n)]
+    assert sorted(ilk) == sorted(oa.RUHLAR["korku"].muzik) and ilk[0] == oa.RUHLAR["korku"].muzik[0]      # hepsi çalmadan hiçbiri yinelenmez
+    assert [parca("korku", 1000 + 13 * i) for i in range(n)] == ilk                                       # sonra en eskisinden
+    assert parca("korku", 1000) == ilk[0]                                                                 # yeniden denenen iş aynı parçayı alır
+    ortak = "sinematik_epik/0003"                                                                         # iki tonda da var: ötekinde çalınca burada sıraya düşer
+    while parca("belgesel", len(json.loads((tmp_path / "muzik_gecmisi.json").read_text())) * 101 + 5) != ortak:
+        pass
+    assert ortak not in [parca("sinematik", 50000 + i) for i in range(len(oa.RUHLAR["sinematik"].muzik) - 1)]
+
+    tema = parca("macera", 3, {"id": "d1", "bolum": 1})
+    assert [parca("macera", 77 * i, None) for i in range(1, 9)].count(tema) <= 2
+    assert {parca("macera", 900 + i, {"id": "d1", "bolum": i}) for i in range(2, 9)} == {tema}
+    assert parca("macera", 4, {"id": "d2", "bolum": 1}) != tema
+    assert len({oa.muzik_tohumu("macera", 900 + i, {"id": "d1"}, str(tmp_path)) // 6 for i in range(0, 60, 6)}) > 5     # aynı parçanın başka yerleri
+
+    (tmp_path / "muzik_gecmisi.json").write_text("{yarım")
+    assert parca("huzur", 12) in oa.RUHLAR["huzur"].muzik and json.loads((tmp_path / "muzik_gecmisi.json").read_text())
+    assert oa.muzik_tohumu("huzur", 12, None, str(tmp_path / "yok")) == 12                                # yazılamazsa eskisi gibi seçilir
+
+
 @FFMPEG
 def test_yuklenen_muzik_kutuphanenin_yerine_ayni_kuralla_calar(tmp_path, monkeypatch):
     """Kısa müzik eksiz uzar, söz altında kısılır, sonda söner; açılamayan dosyada kütüphane müziği çalar ve nedeni nota geçer."""
