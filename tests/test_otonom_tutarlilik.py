@@ -1732,7 +1732,7 @@ AVLU = "A girl of seven, small and slim, in a navy pinafore. An old school court
     ("The bell swings. High-angle macro insert shot of the bell.", False)])
 def test_yukaridan_cekim_yalniz_genis_planda_basa_yazilir(sahne, var):
     p = k.sahne_promptu(AVLU, sahne, "Film look.")
-    assert k.yuksek_aci(AVLU, sahne) is var and p.startswith(k.YUKSEK_KADRAJ.format("girl")) is var
+    assert k.yuksek_aci(AVLU, sahne) is var and p.startswith(k.YUKSEK_KADRAJ.format("girl", "ground")) is var
 
 
 def test_yukaridan_cekimde_minik_kahraman_ve_ikiler():
@@ -2346,9 +2346,76 @@ def test_balik_kahramana_kol_bacak_istenmez():
 @pytest.mark.parametrize("bas, suda", [
     ("A great white shark. A dark ocean floor with a sunken ship under the waves.", True), ("A dolphin with a scarred back. A blue lagoon with white sand.", True),
     ("A giant blue whale. A sky of pink clouds above a sleeping city.", False), ("A blue whale. A calm ocean at dawn, a small fishing boat.", False),
-    ("A goldfish with a torn fin. A round glass bowl on a kitchen table.", False), ("A fish seller of fifty. A market by the sea.", False), ("A whale rider, a girl of ten. The ocean.", False)])
+    ("A goldfish with a torn fin. A round glass bowl on a kitchen table.", False), ("A fish seller of fifty. A market by the sea.", False), ("A whale rider, a girl of ten. The ocean.", False),
+    ("A pale grey dolphin with white scars. The open sea near a rocky strait, a black steamship with one tall smoking funnel and steep green hills.", False)])
 def test_suda_yasayan_yalniz_su_dunyasinda_suya_konur(bas, suda):
-    assert bool(k._suda(bas)) == suda
+    assert k._suda(bas).startswith("Underwater photograph") == suda
+
+
+@pytest.mark.parametrize("bas, cumle", [
+    ("A pale grey dolphin with white scars. The open sea near a rocky strait, a black steamship and steep green hills.", "The dolphin swims at the surface of the sea, its back and dorsal fin above"),
+    ("A young bottlenose dolphin. A shallow sandy beach, low blue waves. The open sea lies on the right.", "The dolphin swims at the surface of the sea, its back and dorsal fin above"),
+    ("A blue whale. A calm ocean at dawn, a small fishing boat.", "The whale swims at the surface of the ocean, its back above"),
+    ("A whale. A sea of clouds above the mountains.", ""), ("A giant blue whale. A sky of pink clouds above a sleeping city.", ""), ("A goldfish. A bowl of water on a table.", ""),
+    ("A dolphin trainer of thirty. A bay with boats.", ""), ("A mackerel shark. A market by the sea.", "")])
+def test_gemili_denizde_yunus_yuzeyde_yuzer(bas, cumle):
+    """Gemili denizde yunus suyun üstünde yatan şişmiş bir balon gibi çizildi, kumsalda karaya vurdu."""
+    ana = k.ana_prompt(bas, ["The boat passes."], "")
+    assert ana.startswith(cumle) and ("swims at the surface" in ana) is bool(cumle)
+
+
+CAMBAZ = "A tightrope walker in his thirties, compact and muscular, wearing a pink silk tunic. A thick hemp rope stretched high across the giant waterfall, dark rocks."
+
+
+@pytest.mark.parametrize("bas, olay, ip", [
+    (CAMBAZ, "He walks along the rope with a long balance pole held across his body.", "rope"), (CAMBAZ, "He stands in the middle of the rope and lights the stove.", "rope"),
+    (CAMBAZ, "The tightrope walker balances carefully on one foot on the rope.", "rope"), (CAMBAZ, "He crosses the rope slowly.", "rope"),
+    ("A young acrobat with red hair. A circus tent at night, a thin steel wire strung high above the ring.", "She dances on the wire with a paper umbrella.", "wire"),
+    ("A young acrobat with red hair. Two towers in the clouds, a steel cable hangs between them.", "She walks slowly, step by step, along the thin cable.", "cable"),
+    (CAMBAZ, "He looks down past his feet at the foaming water.", ""), (CAMBAZ, "He steps from the rope onto the grassy cliff.", ""),
+    ("A sailor of forty in a striped shirt. The wet deck of an old ship, ropes and barrels.", "He stands on the rope and shouts.", ""),
+    ("A small grey squirrel. A black wire stretched between two poles.", "The squirrel runs along the wire.", ""),
+    ("A boy of nine. A garden, a rope tied between two trees.", "The boy runs across the garden to the rope.", "")])
+def test_gerili_ipteki_kahraman_ana_karede_ipe_basar(bas, olay, ip):
+    """İp cambazı ana karede ipin yanında havada duruyordu, bütün sahneler o duruşu kopyaladı."""
+    assert k.ip_ustunde(bas, [f"{olay} Wide full-body shot, 35mm lens."]) == ip
+    ana = k.ana_prompt(bas, [f"{olay} Wide full-body shot, 35mm lens."], "")
+    assert (f"stands on the {ip} with both feet, the {ip} running straight under the soles." in ana) is bool(ip) and ("under the soles" in ana) is bool(ip)
+
+
+BOTTAKI, YUZUCU = "A young doctor with a rough beard, wearing a torn white shirt.", "A young woman of twenty, wearing a dark blue swimsuit and a red cap."
+MANS = f"{YUZUCU} The open English Channel in the nineteen-twenties, cold grey waves and a small tugboat."
+
+
+@pytest.mark.parametrize("bas, olaylar, cumle", [
+    (f"{BOTTAKI} A small grey inflatable boat with one patched sail in the middle of the Atlantic.", ["He squeezes a small fish in a cloth."], "stands inside the boat"),
+    (f"{BOTTAKI} A calm grey lake at dawn, a wooden rowing boat and thick fog.", ["He rows the boat through the fog."], "stands inside the boat"),
+    (f"{BOTTAKI} A wooden raft on the open ocean, a torn sail and two barrels.", ["He sleeps on the raft."], "stands on the raft"),
+    (f"{BOTTAKI} A long canoe on a wide brown river, green jungle on both sides.", ["He paddles the canoe."], "sits inside the canoe"),
+    (MANS, ["She swims through the high waves.", "She shakes her head at the men on the tugboat.", "She keeps swimming."], "swims in the open sea"),
+    (MANS, ["She stands on the tugboat.", "She swims.", "She laughs."], ""),
+    (f"{BOTTAKI} A calm grey lake at dawn, a wooden rowing boat and thick fog.", ["He looks at the fog."], ""),
+    (f"{BOTTAKI} A small fishing village, boats on the beach and the sea.", ["He sits in the boat and mends a net."], ""),
+    (f"{BOTTAKI} The wet deck of an old ship on the stormy sea.", ["He pulls a rope."], ""), (f"{BOTTAKI} A gravy boat on a kitchen table, a bowl of water.", ["He eats."], ""),
+    (f"{YUZUCU} A coral reef under the warm sea, bright fish.", ["She swims over the coral."], ""), (f"{YUZUCU} A bright swimming pool.", ["She swims fast."], ""),
+    ("A black cat with green eyes. A small boat on a calm lake.", ["The cat sits in the boat."], "")])
+def test_kiyisiz_suyun_ortasindaki_kahraman_suda_dikilmez(bas, olaylar, cumle):
+    """Okyanustaki botun kahramanı ana karede botun yanında, diz boyu suda ayakta duruyordu; açık denizi geçen yüzücü de öyle."""
+    ana = k.ana_prompt(bas, [f"{x} Wide full-body shot, 35mm lens." for x in olaylar], "")
+    assert ((f"The character {cumle}" in ana) if cumle else not re.search(r"The character (?:stands|sits|swims)\b", ana)), ana
+
+
+@pytest.mark.parametrize("bas, olay, zemin", [
+    ("A pale grey dolphin. The open sea near a rocky strait, a black steamship.", "The dolphin leaps out of the water.", "water"),
+    ("A young doctor with a dark beard. A small grey rubber boat in the middle of the Atlantic under a wide sky.", "He squeezes a small fish in a cloth.", "water"),
+    ("A swimmer of twenty in a red cap. A cold grey bay at dawn, a small tugboat.", "She swims through the high waves.", "water"),
+    ("A girl in a red coat. A cobbled square by the open sea, white houses.", "She runs across the square.", "ground"),
+    ("A skater of sixteen in a white dress. A frozen lake in the mountains, clear blue ice.", "She glides across the ice.", "ground"),
+    ("A sailor of forty. The wet deck of a ship on the stormy sea.", "He pulls the rope.", "ground")])
+def test_tepeden_karede_denizin_ortasinda_zemin_sudur(bas, olay, zemin):
+    """Açık denizdeki yunusa, sandaldaki adama tepeden bakan kareden "the ground fills the whole background" isteniyordu."""
+    metin = k.sahne_promptu(bas, f"{olay} High-angle wide full-body shot, 35mm lens.", "")
+    assert f"The {zemin} fills the whole background." in metin
 
 
 def test_isiyle_anilan_hayvan_sahnede_isiyle_taninir():
@@ -3050,6 +3117,8 @@ def test_sac_oren_iki_eliyle_orer():
     ("A husky with a red scarf and a silver coat.", "A husky with a red scarf and silver fur."),
     ("A fox with a bright red coat.", "A fox with bright red fur."),
     ("The horse shakes its wet coat.", "The horse shakes its wet fur."),
+    ("The dog sits in the snow with frost on its coat.", "The dog sits in the snow with frost on its fur."),
+    ("A harbor seal with a smooth dark grey coat and big black eyes.", "A harbor seal with smooth dark grey fur and big black eyes."),
     *((x, x) for x in ("A small dog in a yellow raincoat.", "A dog wearing a green coat.", "A dog with a red coat.", "A bear with a blue coat.", "A brown bear in a blue coat. Its coat flaps.",
                        "The dog looks at the man with a grey coat.", "The horse trainer with a long brown coat waves.", "A shepherd with a long brown coat and his dog.",
                        "A cat with a brown coat with pockets.", "A man with a brown coat."))])
