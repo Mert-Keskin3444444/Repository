@@ -122,38 +122,46 @@ def kodla(metinler: list[str], cihaz: str) -> list:
     return kodlar
 
 
+def _bosalt(cihaz: str) -> None:
+    """Artık kullanılmayan ağların yeri karta döner."""
+    import torch
+
+    gc.collect()
+    if cihaz == "cuda":
+        torch.cuda.empty_cache()
+
+
 class Gercek:
     """metinler: {ad: metin}. Çizen ağ ancak bütün metinler kodlanıp kodlayıcı bellekten çıkınca yüklenir. Kartta düşerse o andan sonra hiçbir kareye
     dokunmaz, iş klein'in kareleriyle sürer."""
 
     def __init__(self, metinler: dict, cihaz: str):
-        import torch
-
         self.cihaz, self.dustu, self.dokunulan, self.yuz, self.el, self.supheli = cihaz, False, 0, 0, 0, 0
         self.kod = dict(zip(metinler, kodla([_temiz(x) for x in metinler.values()], cihaz)))
-        gc.collect()
-        if cihaz == "cuda":
-            torch.cuda.empty_cache()
+        _bosalt(cihaz)
         self.metinden, self.kareden = cizici_yukle(cihaz)
 
-    def _ciz(self, pipe, ad, w: int, h: int, tohum: int, **ek):
+    def _ciz(self, boru: str, ad, w: int, h: int, tohum: int, **ek):
         """Çizilen kare; model düştüyse None."""
         if self.dustu:
             return None
         try:
-            return cizdir(pipe, self.kod[ad], w, h, tohum, self.cihaz, **ek)
+            return cizdir(getattr(self, boru), self.kod[ad], w, h, tohum, self.cihaz, **ek)
         except Exception as exc:        # kart belleği gibi bir hata işi durdurmaz
             print(f"[otonom_gercek] durdu, kareler olduğu gibi kalacak: {type(exc).__name__}: {str(exc)[:160]}", flush=True)
             self.dustu = True
-            return None
+        # 7 GB'lık ağ kartta kalırsa bellek hatası sıradaki kareyi çizen klein'e geçer; onu tutan yok, bütün kare adımı düşerdi
+        self.metinden = self.kareden = None
+        _bosalt(self.cihaz)
+        return None
 
     def ciz(self, ad, w: int, h: int, tohum: int):
         """Metinden baştan çizilen kare ya da None."""
-        return self._ciz(self.metinden, ad, w, h, tohum)
+        return self._ciz("metinden", ad, w, h, tohum)
 
     def dokun(self, kare, ad, tohum: int, guc: float = GUC):
         """Karenin gerçek fotoğraf hâli; olmazsa kendisi."""
-        yeni = self._ciz(self.kareden, ad, *kare.size, tohum, image=kare.convert("RGB"), strength=guc)
+        yeni = self._ciz("kareden", ad, *kare.size, tohum, image=kare.convert("RGB"), strength=guc)
         self.dokunulan += yeni is not None
         return yeni or kare
 
@@ -173,7 +181,7 @@ class Gercek:
         yer = yuz_yeri(kutu, *kare.size, pay)
         boy = max(YUZ_BOY, (yer[2] - yer[0]) // 16 * 16)
         eski = kare.convert("RGB").crop(yer).resize((boy, boy), Image.LANCZOS)
-        yakin = self._ciz(self.kareden, ad, boy, boy, tohum, image=eski, strength=guc)
+        yakin = self._ciz("kareden", ad, boy, boy, tohum, image=eski, strength=guc)
         return yuzu_koy(kare, yakin, yer, kutu) if yakin is not None and olur(eski, yakin) else None
 
     def elleri_ciz(self, kare, eller: list[list[float]], ad, tohum: int, olc, yargic):
@@ -229,7 +237,8 @@ def hazirla(son: str, metinler: dict, cihaz: str) -> Gercek | None:
         return Gercek(metinler, cihaz)
     except Exception as exc:
         print(f"[otonom_gercek] açılamadı, kareler olduğu gibi kalacak: {type(exc).__name__}: {str(exc)[:200]}", flush=True)
-        return None
+    _bosalt(cihaz)
+    return None
 
 
 def yuz_yeri(kutu, en: int, boy: int, pay: float = YUZ_PAY) -> tuple[int, int, int, int]:

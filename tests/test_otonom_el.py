@@ -91,5 +91,6 @@ def test_inen_dosyanin_ozeti_tutmazsa_yargic_kullanilmaz(tmp_path, monkeypatch, 
     e.hazir.cache_clear()
     e._aglar.cache_clear()
     assert e.hazir() is False and e.hazir() is False and capsys.readouterr().out.count("el yargıcı açılamadı") == 1
+    assert all(f"/{ad}/resolve/{surum}/{ad}_" in inen[-1] for ad, _, surum in [e.AVUC]) and "/main/" not in inen[-1]        # sürüm sabit: depo değişse de aynı dosya iner
     assert len(inen) == 3                       # açılamayan yargıç aynı işte bir daha denenmez
     e.hazir.cache_clear()

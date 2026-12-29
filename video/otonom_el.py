@@ -16,9 +16,9 @@ import urllib.request
 
 import numpy as np
 
-KOK = "https://huggingface.co/opencv/{0}/resolve/main/{0}_2023feb.onnx"
-AVUC = ("palm_detection_mediapipe", "78ff51c38496b7fc8b8ebdb6cc8c1abb02fa6c38427c6848254cdaba57fcce7c")
-EKLEM = ("handpose_estimation_mediapipe", "db0898ae717b76b075d9bf563af315b29562e11f8df5027a1ef07b02bef6d81c")
+KOK = "https://huggingface.co/opencv/{0}/resolve/{1}/{0}_2023feb.onnx"
+AVUC = ("palm_detection_mediapipe", "78ff51c38496b7fc8b8ebdb6cc8c1abb02fa6c38427c6848254cdaba57fcce7c", "233e619dcea1759bf6de707b9b904fe30881ea55")
+EKLEM = ("handpose_estimation_mediapipe", "db0898ae717b76b075d9bf563af315b29562e11f8df5027a1ef07b02bef6d81c", "4b2a0b446e5cf2f11fb6b2c7251091c035d2c1f7")
 KLASOR = os.environ.get("MERT_EL_YARGICI", "/workspace/loras")
 PAY = 3.2                   # bakılan kırpığın kenarı / elin uzun kenarı: bilek ve kol da görünür
 KENAR = 512
@@ -26,7 +26,7 @@ AVUC_ESIK = 0.1             # bozuk elin avucu da bulunsun: kararı eklem ağı 
 SAGLAM = 0.8                # bundan yüksek puanlı el olduğu gibi kalır
 
 
-def yolu(ad: str, ozet: str) -> str:
+def yolu(ad: str, ozet: str, surum: str = "main") -> str:
     """Ağı bir kez indirir; özeti tutmuyorsa kullanmaz."""
     hedef = os.path.join(KLASOR, f"{ad}_2023feb.onnx")
 
@@ -38,7 +38,7 @@ def yolu(ad: str, ozet: str) -> str:
 
     if not tamam():
         os.makedirs(KLASOR, exist_ok=True)
-        with urllib.request.urlopen(KOK.format(ad), timeout=120) as c, open(hedef + ".yarim", "wb") as f:
+        with urllib.request.urlopen(KOK.format(ad, surum), timeout=120) as c, open(hedef + ".yarim", "wb") as f:
             f.write(c.read())
         os.replace(hedef + ".yarim", hedef)
         if not tamam():
