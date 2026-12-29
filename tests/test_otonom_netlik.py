@@ -11,7 +11,7 @@ sys.path[:0] = [str(KOK / "video"), str(KOK / "video/runpod")]
 
 import otonom_kareler as k  # noqa: E402
 import otonom_uretim as u  # noqa: E402
-from otonom_netlik import DERIN, cizilir, genc_yuz, hayvan_izi, netlestir, su_halkasi  # noqa: E402
+from otonom_netlik import DERIN, cizilir, genc_yuz, hayvan_izi, netlestir, pantolonlu, su_halkasi  # noqa: E402
 
 BULANIK = re.compile(r"shallow|blur|bokeh|out[- ]of[- ]focus|soft[- ]focus|tilt[- ]shift|rack focus", re.I)
 
@@ -131,6 +131,16 @@ def test_hayvanin_izi_insan_ayagi_cizdirmez():
     for ayni in ("The wolf tracks the scent.", "The dog tracks it down.", "Train tracks cross the snow.", "His footprints cross the sand.", "The camera tracks the horse.", "A horse stands by the railway tracks.",
                  "The dog runs along the train tracks.", "Bird tracks in the snow.", "The dog finds boot prints in the mud.", "The cow stands on the tracks."):
         assert hayvan_izi(ayni) == ayni, hayvan_izi(ayni)
+
+
+def test_boyu_yazan_montun_altina_pantolon_yazilir():
+    """Göçebe diz boyu yağmurluğun altında çıplak bacakla çizildi: tarifinde pantolon yoktu (29 Aralık)."""
+    once = "A nomad in his late thirties, lean, wearing a sand-colored, knee-length raincoat with a wide collar and brown ankle boots. A desert."
+    sonra = once.replace("wearing a", "wearing plain dark trousers, a")
+    assert pantolonlu(once) == sonra and pantolonlu(sonra) == sonra and cizilir(once) == sonra
+    for ayni in ("A woman in her thirties, wearing a knee-length coat and boots.", "A man of 40 wearing a knee-length coat over black trousers.", "A man wearing a long black coat.",
+                 "A lean man wearing a blue judogi and a waist-length vest over his uniform.", "A robot wearing a waist-length cape.", "A man walks past a knee-length coat on a hanger."):
+        assert pantolonlu(ayni) == ayni
 
 
 def test_uretim_su_halkasini_dalgacik_diye_cizdirir(monkeypatch, tmp_path):

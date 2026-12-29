@@ -126,6 +126,25 @@ def genc_yuz(metin: str) -> str:
     return re.sub(r"[^.!?|]+", yaz, metin)
 
 
+# "Wearing a sand-colored, knee-length raincoat ... and ankle boots": tarifte pantolon yoktu, göçebe yağmurluğun altında çıplak bacakla çizildi, bütün film öyle
+# çıktı (Susuz Göçebe, 29 Aralık). Boyu yazan montu giyip altına bir şey yazılmamış erkeğe düz koyu pantolon eklenir. Boyu yazmayan montta model pantolonu kendi çiziyor.
+_BOYLU_MONT = re.compile(r"\b(?:knee|thigh|hip|calf|waist|mid-?(?:thigh|calf)|three-quarter)-length\s+(?:[\w-]+\s+){0,4}?(?:\w*coat|jacket|parka|cloak|cape|poncho|mackintosh|cardigan|shirt|vest|sweater)\b", re.I)
+_ALTI_VAR = re.compile(r"\b(?:trousers|pants|jeans|leggings|tights|breeches|skirt|shorts|kilt|overalls|dungarees|jumpsuit|coveralls?|\w*suit|uniform|dress|gown|\w*robes?|kimono|tunic|cassock|habit|trunks|armou?r|pa?yjamas|pajamas|"
+                       r"nightgown|nightshirt|caftan|kaftan|thobe|djellaba|toga|chaps|stockings|outfit|costume|loincloth|sarong|scrubs|waders|bare[- ]?(?:legs|legged|knees))\b", re.I)
+_ERKEK_SOZU = re.compile(r"\b(?:his|he|(?!(?:\w*wo|hu|ger|ro|sha|talis|otto)m[ae]n)\w*m[ae]n|boy)\b", re.I)
+
+
+def pantolonlu(metin: str) -> str:
+    """"A nomad ..., his ..., wearing a knee-length raincoat and boots" -> "... wearing plain dark trousers, a knee-length raincoat and boots"."""
+    def yaz(m: re.Match) -> str:
+        c = m[0]
+        giyer = re.search(r"\bwearing\s+(?=an?\b)", c)
+        if not giyer or not _BOYLU_MONT.search(c, giyer.end()) or _ALTI_VAR.search(c) or not _ERKEK_SOZU.search(c[:giyer.start()]) or re.search(r"\b(?:her|she)\b", c, re.I):
+            return c
+        return f"{c[:giyer.end()]}plain dark trousers, {c[giyer.end():]}"
+    return re.sub(r"[^.!?|]+", yaz, metin)
+
+
 def cizilir(metin: str) -> str:
-    """Sahne metni, modelin yanlış çizdiği sözler düzeltilmiş: su halkası, hayvanın izi ve genç kişiyi yaşlandıran sözler."""
-    return genc_yuz(hayvan_izi(su_halkasi(metin)))
+    """Sahne metni, modelin yanlış çizdiği sözler düzeltilmiş: su halkası, hayvanın izi, genç kişiyi yaşlandıran sözler, montun altı."""
+    return pantolonlu(genc_yuz(hayvan_izi(su_halkasi(metin))))
