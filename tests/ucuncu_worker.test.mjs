@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
+import { bolumNotu, kisileriSabitle } from "../video/telegram/dizi.js";
 import { sahneleriAyir } from "../video/telegram/istek.js";
 
 const KAYNAK = new URL("../video/telegram/cloudflare_worker.js", import.meta.url);
@@ -216,4 +217,46 @@ test("kuyruktaki üç kişili işin tek sahnesi değişince herkes kendi tarifiy
   const yeni = await degistir(2, `He drags the dog out of the foam by its collar, knees pressed against the planks. ${GERISI}`, { ucuncu: KOPEK }, iki);
   assert.match(yeni.sorulan, /- ucuncu: yalnız istek sahneye yeni bir kişi/);
   assert.ok(yeni.r.senaryo.sahne_promptlari[2].includes("Second character: the dog, a large shaggy brown sheepdog"), yeni.r.senaryo.sahne_promptlari[2]);
+});
+
+const EMIR = { kisiler: [], olaylar: [], ayrinti: [], sozler: [], istemez: [] };
+const UCU = "He kneels on the quay and holds the dog while the granddaughter leans against his shoulder, arms shaking";
+const FENER = { ad: "the brass lantern", tarif: "a palm-sized round brass lantern with scratched glass and a small amber flame" };
+
+test("kanal sahibi üçünü aynı sahnede isterse sahne ikisinin de tarifini taşır: önce anılan ikinci, öteki üçüncü", () => {
+  const p = olc(paket([ILK[0], ILK[1], ILK[2], `${UCU}. The brass lantern burns beside him`], { emir: EMIR, nesne: FENER }));
+  const son = p.sahneler[3].prompt, kunye = (x) => `the ${x.ad.slice(4)}, ${x.tarif}`;
+  assert.ok(son.includes(`. Second character: ${kunye(KOPEK)}. Third character: ${kunye(TORUN)}. Key object: the brass lantern, `), son);
+  assert.ok(son.length <= 1600, son.length);
+  assert.ok(son.includes("holds the dog while the granddaughter leans"));
+  // Tek başına göründüğü sahnede aynı tarifle yine ikincidir.
+  assert.ok(p.sahneler[1].prompt.includes(`Second character: ${kunye(TORUN)}. `));
+  assert.ok(p.sahneler.slice(0, 3).every((x) => !x.prompt.includes("Third character")));
+  // Kendisi istemediyse sahneye yalnız biri girer.
+  assert.ok(!olc(paket([ILK[0], ILK[1], ILK[2], UCU])).sahneler.some((x) => x.prompt.includes("Third character")));
+  const istek = goruntuIstegi(KONU, { kurgu: {}, sahneler: SOZLER.map((seslendirme) => ({ olay: "Bir iş olur.", seslendirme })) }, TARZLAR.sinematik, { sahne: 4, sure: 20, yayin: "short", emir: { ...EMIR, kisiler: [{ ad: "dede" }, { ad: "torun" }, { ad: "köpek" }] } });
+  assert.match(istek, /İş emri üçünü aynı sahnede istiyorsa o sahnede ikisi de kısa adıyla anılır, yeri ve işi ayrı ayrı yazılır; o prompt \d+-\d+ kelime olur\./);
+});
+
+test("üçünün birlikte olduğu iş geri okunur, sahnesi değişir ve dizide aynı görünür", async () => {
+  const p = olc(paket([ILK[0], UCU, ILK[2], ILK[1]], { emir: EMIR }));
+  const is = { id: "abc", konu: KONU, tarz: "sinematik", karakter: p.karakter, dunya: p.dunya, anlatici: "sinematik", sahne_promptlari: p.sahneler.map((x) => x.prompt), prompt: "", seslendirmeler: SOZLER, sure: 20, sahneler: 4 };
+  const parca = sahneleriAyir(is);
+  assert.deepEqual([parca.ikinci.ad, parca.ucuncu.ad], ["dog", "granddaughter"]);
+  assert.match(parca.ucuncu.cumle, /^Second character: the granddaughter, a seven-year-old/);
+  assert.match(parca.sahneler[1].prompt, /^He kneels on the quay/);
+  // Konuşan kişi hep ikincidir: ilk anılan o olmasa da.
+  assert.equal(sahneleriAyir({ ...is, konusanlar: [null, null, null, { kim: "ikinci" }] }).ikinci.ad, "granddaughter");
+  const prompt = `He carries the granddaughter up the slipway while the dog runs beside him, boots splashing. ${GERISI}`;
+  globalThis.fetch = async () => new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify({ goruntu_degisir: true, yer_degisir: false, soz_degisir: false, yer: "", seslendirme: "", prompt }) } }] }));
+  const o = panelOrtami({ GROQ_API_KEY: "G" }, 42);
+  const yeni = (await o.a.sahneDegistir(o.env, is, 3, "köpek de yanlarında koşsun")).senaryo.sahne_promptlari;
+  assert.ok(yeni[3].includes(`${parca.ucuncu.cumle}. ${parca.ikinci.cumle.replace("Second", "Third")}. He carries the granddaughter`), yeni[3]);
+  assert.deepEqual(yeni.slice(0, 3), is.sahne_promptlari.slice(0, 3));
+
+  const not = bolumNotu(is);
+  assert.deepEqual(not.kisiler.map((k) => k.ad), ["dog", "granddaughter"]);
+  const eski = "the granddaughter, an eight-year-old girl with a short blonde bob, a yellow raincoat, grey trousers and red boots";
+  const sabit = kisileriSabitle(is, [{ ad: "granddaughter", tarif: eski }]).sahne_promptlari;
+  assert.ok(sabit[1].includes(`Third character: ${eski}. `) && sabit[3].includes(`Second character: ${eski}. `), sabit.join("\n"));
 });
