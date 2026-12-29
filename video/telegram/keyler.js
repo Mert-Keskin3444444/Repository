@@ -204,7 +204,7 @@ async function kullanici(o, k, { metin, cb, msg }) {
 }
 
 const kullaniciEkrani = (o, k) =>
-  ciz(o, [`👋 <b>HOŞ GELDİN ${e(kisa(k.kisi.ad, 30).toLocaleUpperCase("tr"))}</b>`, "", `🔑 Key'in: <b>${durumSozu(k)}</b>`, "", "Bir video konusu yaz, kurucu onaylayınca videon yapılır. Bitince buradan haber veririm."], [[dugme("🎬 Video İste", "/istek", "primary")], [dugme("📋 İsteklerim", "/isteklerim")]]);
+  ciz(o, [`👋 <b>HOŞ GELDİN ${e(kisa(k.kisi.ad, 30).toLocaleUpperCase("tr"))}</b>`, "", `🔑 Key'in: <b>${durumSozu(k)}</b>`, "", "Video İste'ye bas, konunu yaz. Kurucu onaylayınca videon yapılır, bitince buradan haber veririm."], [[dugme("🎬 Video İste", "/istek", "primary")], [dugme("📋 İsteklerim", "/isteklerim")]]);
 
 async function istekAl(o, k, metin) {
   const { env } = o;

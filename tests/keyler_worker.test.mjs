@@ -157,6 +157,11 @@ test("kişi key'le girer: süre girince başlar, key tek kişiliktir, Mert kim o
   assert.match(m.find((x) => x.chat_id === ALI).text, /HOŞ GELDİN ALİ[\s\S]*2 gün kaldı/);
   assert.match(m.find((x) => String(x.chat_id) === "42").text, /Ali Y&lt;b&gt; \(@ali_y\)/);
   assert.match((await b.yaz(8, key)).at(-1).text, /başkası kullanıyor/);
+  const bos = await b.keyAc("admin"); // numarası doğru, gizli parçası uydurma: girmez, key harcanmaz
+  assert.match((await b.yaz(8, bos.replace(/.{4}$/, (x) => (x === "AAAA" ? "BBBB" : "AAAA")))).at(-1).text, /geçersiz/);
+  assert.match((await b.yaz(8, bos.replace("ADMIN", "UYE"))).at(-1).text, /geçersiz/);
+  assert.equal(b.json("keyler")[0].kisi, undefined);
+  await b.bas(MERT, `/key sil ${b.json("keyler")[0].id} evet`);
   const [k] = b.json("keyler");
   assert.ok(Math.abs(k.bitis - Date.now() - 2 * GUN) < 5000);
   await b.bas(MERT, "/key liste");
@@ -219,8 +224,24 @@ test("admin video hazırlar; pod, yayın, ayar, hesap, anahtar, key ve site ona 
     assert.deepEqual(b.disari, [], String(text));
   }
   assert.equal(b.store.get("uret_kuyruk") + b.store.get("keyler"), once);
+  // Botun sorusunu kendi mesajıyla taklit edip ona yanıt verirse ayar değişmez.
+  await b.yaz(ALI, "20 dakika", { reply_to_message: { message_id: 3, text: "⏱ Pod boşta kaç saniye ya da dakika beklesin?\n", from: { id: ALI, is_bot: false } } });
+  assert.match(b.son().text, /BURASI KURUCUNUN/);
+  assert.equal(b.store.has("pod_bosta_sn"), false);
   await b.yaz(ALI, "📋 Kuyruk");
   assert.match(b.son().text, /Başlık a1/);
+});
+
+test("senaryosu sırada bekleyen adminin key'i kapanırsa iş başlamaz", async () => {
+  const b = kur();
+  await b.yaz(ALI, await b.keyAc("admin"));
+  const yazarlar = (b.env.YAZAR = nesneTaklit(SenaryoYazari, b.env));
+  await b.yaz(ALI, "/uret Küçük korsan haritayı arıyor");
+  assert.equal(yazarlar.bekleyen(), 1);
+  await b.bas(MERT, `/key kapat ${b.json("keyler")[0].id}`);
+  b.tg.length = b.disari.length = 0;
+  await yazarlar.calistir();
+  assert.deepEqual([b.tg.length, b.disari.length], [0, 0]);
 });
 
 test("pod ve yayın iznini yalnız Mert verir; izinle bile ayar, hesap ve key kapalı kalır", async () => {
