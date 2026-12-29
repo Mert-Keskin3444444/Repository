@@ -125,6 +125,10 @@ test("siteden verilen komut botla aynı işi yapar ve sohbete mesaj düşmez", a
   assert.equal(b.json("uret_kuyruk")[1].cozunurluk, "4K60");
   await kos("/yayin_mod auto");
   assert.equal(b.store.get("yt_upload_mode"), "auto");
+  assert.equal((await b.istek("durum", null, o)).kapi, false);
+  await kos("/yayin_mod kapi ac");
+  assert.equal((await b.istek("durum", null, o)).kapi, true);
+  assert.equal(b.store.get("yt_upload_mode"), "auto");
   await kos("/uyari 5");
   await kos("/rapor_ayar kapat");
   assert.deepEqual([b.json("panel_ayar").uyari, b.json("panel_ayar").rapor], [5, null]);

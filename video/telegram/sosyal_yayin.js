@@ -11,6 +11,7 @@
 import { coz } from "./anahtar.js";
 import { YuklemeHatasi, gonderiAra, gonderiKur, gonderiOku, videoHazirMi, videoyuVer } from "./buffer.js";
 import { hataYaz } from "./kaset.js";
+import { kapidaMi } from "./kalite_kapisi.js";
 import { ciz, dugme, e, gun, hataYazisi, izlemeAdresi, kisa } from "./panel.js";
 import { hazirYazi, paylasAdresi, paylasMeta, yapayMi } from "./paylas.js";
 import { hesapAdi, PLATFORMLAR } from "./sosyal_platform.js";
@@ -130,9 +131,10 @@ export async function videoGeldi(o, v, meta) {
   const acik = (await hesapOku(o)).hesaplar.filter((h) => acikMi(h) && diliUyar(h, meta));
   if (!acik.length) return false;
   const mod = await o.a.yayinModu(o.env);
-  // "manuel": Mert onaylamadan hiçbir yerde yayınlanmaz. "takvim": kendi günü olmayan hesap YouTube'daki saati bekler.
-  // Telegram'da YouTube bağlantısı da gider: video açılmadan hiçbir modda çıkmaz.
-  const bekler = (h) => mod === "manuel" || h.platform === "telegram" || (mod === "takvim" && !h.plan && meta.youtube);
+  // "manuel": Mert onaylamadan hiçbir yerde yayınlanmaz. "takvim": kendi günü olmayan hesap YouTube'daki saati bekler. Kapıda duran video hiçbir
+  // hesaba kendiliğinden gitmez. Telegram'da YouTube bağlantısı da gider: video açılmadan hiçbir modda çıkmaz.
+  const kapida = await kapidaMi(o, meta);
+  const bekler = (h) => mod === "manuel" || kapida || h.platform === "telegram" || (mod === "takvim" && !h.plan && meta.youtube);
   await isAc(o, v, acik.filter(bekler), "bekler");
   await isAc(o, v, acik.filter((h) => !bekler(h)), "planli");
   await yaziHazirla(o, v, meta, acik.map((h) => h.platform));

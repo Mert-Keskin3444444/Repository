@@ -28,6 +28,7 @@ import arsiv_gonder  # noqa: E402
 import otonom_dil  # noqa: E402
 import otonom_foto  # noqa: E402
 import otonom_inceleme  # noqa: E402
+import otonom_kalite  # noqa: E402
 import otonom_sesim  # noqa: E402
 import otonom_yeniden  # noqa: E402
 import paylasim_gonder  # noqa: E402
@@ -75,6 +76,7 @@ def fetch_queue() -> dict:
     veri = _http_json(f"{WORKER_BASE}/kuyruk_api", headers={"x-mert-key": RUNPOD_API_KEY}, timeout=60)
     if veri.get("yt_jeton"):        # Mert YouTube'u pod açıkken yeniden bağladı: yükleme yeni oturumla yapılır
         os.environ["YOUTUBE_REFRESH_TOKEN"] = str(veri["yt_jeton"])
+    os.environ["MERT_KALITE_KAPISI"] = "1" if veri.get("kalite_kapisi") is True else "0"
     os.environ["MERT_OKUNUS"] = json.dumps(veri.get("okunus") or [])        # okuyan ve altyazıyı hizalayan adımlar bunu bilir (runpod/tts.py)
     return veri
 
@@ -153,16 +155,25 @@ def _yayin_satirlari(baslik: str, url: str, otomatik: bool) -> list[str]:
     return [f"✅ HAZIR, ONAYINI BEKLİYOR: {baslik}", "YouTube'a gizli yüklendi. İzle, beğenirsen aşağıdan yayınla."]
 
 
+def _kusur_alani(kusurlar: list[dict]) -> dict:
+    """Bitiş bildirimine eklenen kusurlar. kapi: video, Kalite Kapısı açık olduğu için Mert'i bekliyor."""
+    return {"kusur": kusurlar, **({"kapi": True} if otonom_kalite.kapi_acik() else {})} if kusurlar else {}
+
+
 def _yarim_yayini_bitir(job: dict, kayit: dict) -> None:
     """Video YouTube'a ulaşmış ama pod iş kapanmadan durmuş. Yeniden yüklemek kanala aynı videonun ikinci kopyasını koyardı."""
     metin, yayin = is_metinleri(job), kayit["yayin"]
     satirlar = _yayin_satirlari(metin["baslik"], yayin["url"], yayin["otomatik"])
     satirlar.append("⚠️ Pod yüklemenin hemen ardından kapanmış" + (": ilk yorum atılmamış olabilir." if yayin["otomatik"] else "."))
     satirlar.append("📱 Short" if yayin["dikey"] else "🖥 Video")       # bot izleme adresinin türünü buradan okur
-    isi_bitir({"id": str(job["id"]), "message": "\n".join(satirlar),
+    hazir = str(kayit.get("hazir") or "")
+    kusurlar = otonom_kalite.oku(hazir)
+    isi_bitir({"id": str(job["id"]), "message": "\n".join(satirlar), **_kusur_alani(kusurlar),
                **({} if yayin["otomatik"] else {"yayin": {"videoId": yayin["video_id"], "yorum": metin["ilk_yorum"], "baslik": metin["baslik"]}})})
-    kapagi_gonder(str(kayit.get("hazir") or ""), yayin["video_id"], metin["baslik"], yayin["dikey"])
-    if kayit.get("hazir") and _paylasilir(job):
+    kapagi_gonder(hazir, yayin["video_id"], metin["baslik"], yayin["dikey"])
+    if not yayin["otomatik"] and otonom_kalite.tutulur(hazir):
+        otonom_inceleme.kusuru_gonder(metin, hazir, yayin["dikey"], yayin["video_id"], kusurlar)
+    if hazir and _paylasilir(job):
         paylasim_gonder.siraya_koy(job, metin, kayit["hazir"], yayin["dikey"], yayin["video_id"])
         paylasim_gonder.arkada_gonder()
 
@@ -573,6 +584,7 @@ def _yayinla_ve_bitir(job: dict, metin: dict, yt_mode: str, mp4_path: str | None
     render_ok = True
     fps = _latest_mp4_fps(mp4_path) if mp4_path else None
     yayin: dict = {}
+    kusurlar: list[dict] = []
     if not mp4_path:
         render_ok = False
         engel = "video üretilemedi"
@@ -589,6 +601,9 @@ def _yayinla_ve_bitir(job: dict, metin: dict, yt_mode: str, mp4_path: str | None
         _durum_yaz(durum)
         # yayin_ani: Mert bu videoya saat verdi. Gizli yüklenir, saatinde bot açar. yeniden: düzeltilmiş ikinci videoyu herkese yalnız Mert açar.
         yt_mode = "manuel" if job.get("yayin_ani") or job.get("yeniden") else _yayin_modu(yt_mode)
+        kusurlar = otonom_kalite.bul(job, metin, mp4_path, notes)
+        if yt_mode == "auto" and kusurlar and otonom_kalite.kapi_acik():
+            yt_mode = "manuel"          # Kalite Kapısı: kusurlu video gizli yüklenir, herkese yalnız Mert açar
 
         def yuklendi(video_id: str, url: str) -> None:
             durum = _durum_oku()
@@ -626,7 +641,7 @@ def _yayinla_ve_bitir(job: dict, metin: dict, yt_mode: str, mp4_path: str | None
     # Eksik bölümle yayınlanan filmde "YAYINDA" mesajı bunu söylemiyordu
     satirlar += [f"⚠️ {u}" for u in [*yayin.get("uyarilar", []), *(n for n in notes if yayin.get("ok") and n.startswith("bölüm atlandı"))]]
     satirlar.append(f"{'📱 Short' if is_vertical else '🖥 Video'} • {sure} sn • {res} • {elapsed / 60:.0f} dk sürdü • ~${est_cost:.2f}{bal_txt}")
-    payload = {"id": jid, "message": "\n".join(satirlar)}
+    payload = {"id": jid, "message": "\n".join(satirlar), **_kusur_alani(kusurlar)}
     if yayin.get("ok") and yt_mode != "auto":
         payload["yayin"] = {"videoId": yayin["video_id"], "yorum": metin["ilk_yorum"], "baslik": metin["baslik"]}
     if yayin and not yayin["ok"]:
@@ -634,6 +649,8 @@ def _yayinla_ve_bitir(job: dict, metin: dict, yt_mode: str, mp4_path: str | None
     isi_bitir(payload)
     if yayin.get("ok"):
         kapagi_gonder(mp4_path, yayin["video_id"], metin["baslik"], is_vertical)
+        if payload.get("kapi"):
+            otonom_inceleme.kusuru_gonder(metin, mp4_path, is_vertical, yayin["video_id"], kusurlar)
     if mp4_path and not job.get("yeniden"):     # aynı görüntünün kusuru iki kez sayılmasın
         otonom_inceleme.gonder(job, metin, mp4_path, is_vertical, str(yayin.get("video_id") or ""), notes)
     if yayin and _paylasilir(job):      # YouTube almasa da video sağlam: öteki hesaplara gider

@@ -1373,3 +1373,28 @@ test("Telegram kapağı almazsa video kapaksız gider; 50 MB'tan büyük video Y
   assert.match(m.text, /^<b>Fener is3<\/b>/);
   assert.equal(a.isler().find((i) => i.v === "is3").durum, "yayinda");
 });
+
+test("Kalite Kapısı'nda duran video YouTube'da açılana kadar hiçbir hesaba gitmez; gün planı olan hesap da bekler", async (t) => {
+  for (const [kv, ek] of [
+    [{ yt_upload_mode: "auto", uretim_gecmis: [{ ...gecmis("onay")[0], kapi: true }] }, {}],
+    [{ yt_upload_mode: "auto", uretim_gecmis: gecmis("onay") }, { kapi: true }], // pod kapıyı açık okudu, bitiş haberi sonra yazıldı
+    [{ yt_upload_mode: "auto", kalite_kapisi: "ac" }, {}], // haber daha ulaşmadı
+    [{ yt_upload_mode: "takvim", uretim_gecmis: [{ ...gecmis("onay")[0], kapi: true }] }, {}],
+  ]) {
+    const a = await bagli(t, { kv });
+    if (kv.yt_upload_mode === "takvim") await a.dokun("/sosyal plan h1 1");
+    await a.birak("is1", ek);
+    await a.zaman();
+    assert.equal(a.kayit.gonderiler.length, 0, JSON.stringify([kv, ek]));
+    assert.ok(a.isler().every((i) => i.durum === "bekler"));
+    a.depo.set("uretim_gecmis", { v: JSON.stringify([{ ...gecmis("yayinda")[0], kapi: true }]) });
+    await a.zaman();
+    assert.ok(a.isler().every((i) => i.durum !== "bekler"), "yayınlanınca hepsi yola çıkar");
+  }
+  const kusursuz = await bagli(t, { kv: { yt_upload_mode: "auto", kalite_kapisi: "ac", uretim_gecmis: gecmis("yayinda") } });
+  await kusursuz.birak();
+  assert.equal(kusursuz.kayit.gonderiler.length, 2);
+  const yuklenemedi = await bagli(t, { kv: { yt_upload_mode: "auto", kalite_kapisi: "ac" } });
+  await yuklenemedi.birak("is1", { youtube: "" }); // kusursuz video, YouTube almasa da öteki hesaplara gider
+  assert.equal(yuklenemedi.kayit.gonderiler.length, 2);
+});

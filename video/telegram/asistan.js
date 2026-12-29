@@ -408,6 +408,7 @@ async function isDuzelt(o, id, alanlar) {
 
 const AYARLAR = {
   yayin_modu: { ad: "Yayın modu", komut: "/yayin_mod", degerler: ["auto", "takvim", "manuel"] },
+  kalite_kapisi: { ad: "Kalite Kapısı (kusurlu video sormadan yayınlanmaz)", komut: "/yayin_mod kapi", degerler: ["ac", "kapat"] },
   gunluk_rapor: { ad: "Günlük rapor saati", komut: "/rapor_ayar", degerler: ["9", "12", "18", "21", "kapat"] },
   hatirlatma: { ad: "Üretim hatırlatması", komut: "/hatirlat", degerler: ["9", "12", "18", "21", "kapat"] },
   karne_haberi: { ad: "Patlayan video haberi, karne", komut: "/karne haber", degerler: ["ac", "kapat"] },
