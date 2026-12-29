@@ -2616,9 +2616,13 @@ def test_iki_kisilik_cumle_gereksiz_yerde_yazilmaz(olay, ikinci, bas):
     ("A young woman with red hair. She wears a green apron. A narrow bakery. Warm light.", "the postwoman, a tall woman with short hair, a navy blue jacket and a leather bag.",
      "Two women act in this shot, each only in her own clothes: the young woman with red hair in a green apron, the postwoman with short hair in a navy blue jacket"),
     ("An old lighthouse keeper in his seventies, wearing a dark navy sweater. A stone tower. Pale light.", "the shepherd boy, a ten-year-old boy with short brown hair, a green wool vest.",
-     "A man and a boy act in this shot, each only in his own clothes: the old lighthouse keeper in a dark navy sweater, the shepherd boy with short brown hair in a green wool vest")])
+     "A man and a boy act in this shot, each only in his own clothes: the old lighthouse keeper in a dark navy sweater, the shepherd boy with short brown hair in a green wool vest"),
+    ("A boy of ten with curly hair, wearing a red sweater. A kitchen. Warm light.", "his mother, a woman in her thirties with long black hair, wearing a green dress.",
+     "A boy and a woman act in this shot, each only in their own clothes: the boy with curly hair in a red sweater, his mother with long black hair in a green dress. "),
+    ("A bride of twenty-five with red curls, wearing a white wedding dress. A church. Soft light.", "the groom, a tall man of thirty, wearing a black suit and a white shirt.",
+     "A woman and a man act in this shot, each only in their own clothes: the bride with red curls in a white wedding dress, the groom in a black suit and a white shirt. ")])
 def test_iki_kisilik_cumlenin_kisileri(bas, ikinci, basi):
-    ad = re.match(r"the ([\w ]+)", ikinci)[1]
+    ad = re.match(r"(?:the|his) ([\w ]+)", ikinci)[1]
     metin = k.sahne_promptu(bas, f"The {ad} laughs loudly. Wide full-body shot.", "Film look.", k.KIMLIK, ikinci)
     assert metin.startswith(basi)
 
@@ -2626,7 +2630,10 @@ def test_iki_kisilik_cumlenin_kisileri(bas, ikinci, basi):
 @pytest.mark.parametrize("tarif, basi", [
     ("A female boxer in her late twenties, muscular, with a shaved head, wearing a purple top.", " with a shaved head"), ("A gaunt bald man of seventy, wearing a black coat.", " with a bald head"),
     ("A woman with her head shaved, wearing a robe.", " with a shaved head"), ("A boy with a buzz cut, wearing a shirt.", " with a buzz cut"),
-    ("A bald eagle keeper, a man in his forties with short grey hair, wearing a green vest.", " with short grey hair"), ("A girl with two brown braids, wearing a coat.", "")])
+    ("A bald eagle keeper, a man in his forties with short grey hair, wearing a green vest.", " with short grey hair"), ("A girl with two brown braids, wearing a coat.", " with two brown braids"),
+    ("A nurse with a tight blond bun, wearing a dress.", " with a tight blond bun"), ("A little girl of six with brown pigtails, wearing a coat.", " with brown pigtails"),
+    ("An old man with short grey hair and a thick white beard, wearing a coat.", " with short grey hair"), ("A man with a bald head and a long red beard, wearing a kilt.", " with a bald head"),
+    ("the baker, an old man eating a bun, wearing an apron.", ""), ("A woman wearing a coat with a braid on the sleeve.", "")])
 def test_iki_kisilik_cumle_kazinmis_basi_soyler(tarif, basi):
     assert k._basi(tarif) == basi
 
@@ -3396,6 +3403,21 @@ def test_kiyi_hayvani_suyun_ustunde_durmaz():
     for bas, sahne in ((fok + "An aquarium pool with wet grey rocks.", "The seal swims to the glass."), (fok + "The seabed under the ice, dark water.", "The seal turns."), (fok + "A small kitchen with a wooden table.", "The seal barks."),
                        ("A young fisherman in a yellow coat. A river with a muddy bank.", "He walks."), ("A brown dog with floppy ears. A sandy beach by the sea.", "The dog runs."), ("Two grey seals. A sandy beach by the sea.", "The seals bark.")):
         assert k.kiyida(bas, [sahne]) == ""
+
+
+def test_seyrek_giysi_iki_kisilik_cumlede_gecer():
+    assert k._giydikleri("A judoka in his twenties, wearing a white judogi with a black belt.", True) == ["a white judogi"]
+    assert k._giydikleri("A dancer in her twenties with a dark bun, wearing a pale pink tutu, white tights and satin shoes.", False) == ["a pale pink tutu", "white tights", "satin shoes"]
+    for tarif in ("A man in his thirties, wearing glasses and a hat.", "A baker in his fifties on a fleece blanket."):
+        assert k._giydikleri(tarif, True) == []
+
+
+def test_cinsini_adi_soyleyen_kisi():
+    """"A bride of twenty-five": cinsi bilinmeyince iki kişilik cümle hiç yazılmıyordu (29 Aralık)."""
+    from otonom_denetci import adindan_cinsi
+    for tarif, cins in (("A bride of twenty-five with red curls.", "woman"), ("his mother, a tired nurse.", "woman"), ("An old fisherman with a beard.", "man"), ("A prince of twenty-one.", "man"),
+                        ("A princess of ten with a crown.", ""), ("A ten-year-old prince.", ""), ("A shaman with a drum.", ""), ("A snowman with a carrot nose.", ""), ("A king penguin.", ""), ("A queen bee.", "")):
+        assert adindan_cinsi(tarif) == cins, tarif
 
 
 def test_yuze_tutulan_esyayi_bir_el_tutar():

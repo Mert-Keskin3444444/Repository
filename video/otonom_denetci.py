@@ -146,7 +146,7 @@ _KIL = r"hair|curls|dreadlocks|afro|beard|mustache|moustache|stubble|goatee"
 # "Ski jumper" kazak değil, kayakla atlayan sporcudur
 _KAZAK = "".join(f"(?<!{x} )" for x in "ski base bungee long high triple smoke show stunt".split()) + "jumper"
 _UST = (rf"raincoat|overcoat|trench ?coat|coat|jacket|parka|anorak|poncho|sweater|{_KAZAK}|hoodie|cardigan|dress|gown|kaftan|caftan|robes?|tunic|cloak|cape|suit|"
-        r"jumpsuit|spacesuit|kimono|vest|waistcoat|shirt|blouse|t-shirt|overalls|uniform|armou?r|breastplate|pajamas|apron|pinafore|frock|smock|blazer|"
+        r"jumpsuit|spacesuit|kimono|vest|waistcoat|shirt|blouse|t-shirt|overalls|uniform|armou?r|breastplate|p[ay]jamas|apron|pinafore|frock|smock|blazer|"
         r"pullover|turtleneck|windbreaker|tracksuit|wetsuit|doublet|jerkin|dungarees|sari|toga|sweatshirt|scrubs|nightgown|"
         r"bathrobe|swimsuit|leotard|corset|chainmail|kurta|abaya|hanbok|tuxedo|tailcoat|jersey|bodysuit|onesie|undershirt|singlet|(?<!\bon )(?<!\bthe )top(?!\s+(?:hat|of|half|knot))")
 _DIS = re.compile(r"\b(?:raincoat|overcoat|trench ?coat|coat|jacket|parka|anorak|poncho|cloak|cape|jumpsuit|spacesuit|armou?r|breastplate|uniform|apron)$", re.I)
@@ -484,6 +484,13 @@ def _anilan(kisi: str, oteki: str = "") -> str:
     return ""
 
 
+# "A bride of twenty-five", "his mother": cinsini adı söyler, yaşı çocuksa söylemez
+_CINS_ADI = re.compile(r"\b(?:(bride|waitress|actress|hostess|stewardess|seamstress|queen|princess|duchess|empress|countess|nun|widow|lady|(?:god|grand|step)?mother|grandma|wife|\w+woman)|"
+                       r"(?:(?:bride)?groom|waiter|king|prince|duke|emperor|monk|widower|gentleman|(?:god|grand|step)?father|grandpa|husband|(?!(?:hu|ger|ro|sha|talis|otto)man\b)\w+man))$", re.I)
+_COCUK_YASI = re.compile(r"\b(?:little|child|baby|infant|toddler|teen\w*|(?:of|aged)\s+(?:about\s+)?(?:[1-9]|1\d|(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\w+teen)(?!-))\b|"
+                         r"(?:\d|1\d|(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\w+teen))-year-old)", re.I)
+
+
 def _cinsi(tarif: str) -> str:
     """"woman", "man", "girl", "boy"; tarif söylemiyorsa "". Meslek adıyla sorulunca ("the restorer") denetçi iki kişiyi karıştırdı."""
     if m := re.search(r"\b(woman|man|girl|boy)$", k._ad_obegi(tarif), re.I) or re.search(r"^[^,]+,\s+an?\s[^,]*?\b(woman|man|girl|boy)\b", (k._cumleler(tarif) or [""])[0], re.I):
@@ -497,6 +504,14 @@ def _cinsi(tarif: str) -> str:
 
 _TAKTIGI = re.compile(rf"(?:^|,|\band|\bwith|\bwearing|\bin)\s+(?:an?\s+)?((?:{_RENK})\s+(?:(?!and\b|with\b|of\b)[\w-]+\s+){{0,2}}?(gloves|mittens|hat|cap|beret|turban|headscarf|scarf))\b", re.I)
 TERS = "Is the {} wearing {}?"
+
+
+def adindan_cinsi(tarif: str) -> str:
+    """_cinsi'nin bilemediğini adından söyler ("the bride" -> "woman"); çocuksa ya da adı söylemiyorsa "". Denetçinin sorduğu ad değişmesin diye ayrıdır."""
+    if c := _cinsi(tarif):
+        return c
+    m = _CINS_ADI.search(k._ad_obegi(tarif))
+    return ("woman" if m[1] else "man") if m and _insan(tarif) and not _COCUK_YASI.search((k._cumleler(tarif) or [""])[0]) else ""
 
 
 def _artikelli(giysi: str) -> str:
