@@ -3247,6 +3247,48 @@ def test_sofor_aracin_icindedir():
     assert "side window" not in k.sahne_promptu(bas, "He sits behind the steering wheel inside the yellow taxi. Waist-up medium shot, 40mm lens.", "Cinematic film still.")
 
 
+def test_tek_kollu_kahramanin_bos_kolu_cebindedir():
+    """On yazımın hiçbirinde model kolu eksiltmedi; boş kolun ucu cepte yazılınca üç karede de yalnız öbür eli göründü (29 Aralık)."""
+    son = ", the end of his left sleeve tucked deep into his trouser pocket."
+    for once, sonra in (
+            ("A one-armed fisherman of fifty with a grey beard, his left sleeve pinned up at the shoulder, wearing a dark blue sweater.", "A fisherman of fifty with a grey beard, wearing a dark blue sweater" + son),
+            ("A fisherman of fifty with only one arm and a grey beard, wearing a sweater. He waves.", "A fisherman of fifty with a grey beard, wearing a sweater" + son + " He waves."),
+            ("A one-armed old sailor, wearing brown trousers.", "An old sailor, wearing brown trousers" + son),
+            ("A pianist of thirty, wearing a black suit, his right sleeve empty and pinned to the shoulder.", "A pianist of thirty, wearing a black suit" + son.replace("left", "right")),
+            ("A one-armed monk, wearing a brown robe.", "A monk, wearing a brown robe, the end of his left sleeve tucked deep into his pocket."),
+            ("A woman of thirty with a missing left arm, wearing a red dress.", "A woman of thirty, wearing a red dress, the end of her left sleeve tucked deep into her pocket.")):
+        assert k.benzetmesiz(once) == sonra
+    for ayni in ("A one-armed bandit stands in the casino.", "He puts one arm around his son.", "A tall man with one arm around his dog.", "An empty sleeve flaps.", "The old man looks at the empty sleeve.",
+                 "A boy with a cast on his left arm, wearing a shirt with a torn sleeve.", "A man in his fifties, his left arm wrapped in a bandage."):
+        assert k.benzetmesiz(ayni) == ayni
+
+
+def test_hayvanin_tuyu_tasma_olmaz():
+    """"A white collar of fur": köpeğin boynuna beyaz tasma takıldı (29 Aralık)."""
+    for once, sonra in (("A brown mongrel dog with white socks and a white collar of fur.", "A brown mongrel dog with white socks and white fur around the neck."),
+                        ("An old vulture with a collar of soft white feathers.", "An old vulture with soft white feathers around the neck."),
+                        ("A grey cat with a bib of white fur. It runs.", "A grey cat with white fur on the chest. It runs.")):
+        assert k.benzetmesiz(once) == sonra
+    for ayni in ("A tall man wearing a coat with a white collar of fur. A dog runs.", "A brown dog with a red leather collar.", "A woman with a scarf of feathers."):
+        assert k.benzetmesiz(ayni) == ayni
+
+
+def test_araca_binen_kapisi_acik_aracin_koltugundadir():
+    """"He climbs into the yellow taxi": adam taksinin yanından yürüyüp geçti, "sits sideways on the front seat" çamurluğa oturttu (29 Aralık)."""
+    bas = "A taxi driver in his forties, wearing a brown leather jacket and black jeans. A rainy city street at night."
+    metin = k.sahne_promptu(bas, "He climbs into the yellow taxi, shivering. Full-body shot, 35mm lens, static shot.", "Cinematic film still.")
+    assert ("He sits in the driver's seat of the yellow taxi, seen through the open side window, the door beside him wide open, one foot on the ground, shivering." in metin
+            and "climbs" not in metin and k.GIZLI_KADRAJ.format("door of the taxi", "waist") in metin)
+    yakin = k.sahne_promptu(bas, "He climbs into the yellow taxi. Waist-up medium shot, 40mm lens.", "Cinematic film still.")
+    assert "He sits in the driver's seat of the yellow taxi, the door beside him wide open." in yakin and "side window" not in yakin
+    kadin = "A young woman with short black hair, wearing a green raincoat. A rainy city street at night."
+    assert k.araca_biner(kadin, "She gets back into the old truck.", True) == "She sits in the front seat of the old truck, the door beside her wide open, one foot on the ground."
+    assert k.araca_biner(kadin, "She climbs up into the cab of the red truck.", False) == "She sits in the front seat of the red truck, the door beside her wide open."
+    for ayni in ("He gets into the car and drives away.", "The old woman gets into the taxi.", "He jumps into the truck bed.", "He climbs into the back of the van.", "He gets into his toy car."):
+        assert k.araca_biner(bas, ayni, True) == ayni
+    assert k.araca_biner("A small brown dog with floppy ears. A street.", "He jumps into the car.", True) == "He jumps into the car."
+
+
 def test_kokpit_sepet_ve_kabin_ana_karesi():
     """Pilot uçağın dışında pervanenin yanında, balondaki çocuk sepetin önünde, kamyoncu yolda çizildi (29 Aralık)."""
     for bas, sahne, parca in (("A pilot in her thirties, wearing goggles. The open cockpit of a small red biplane high above green fields.", "She pulls the stick.", "sits inside the open cockpit"),
@@ -3268,3 +3310,9 @@ def test_atlayici_suyun_ustunde_durmaz():
     for yer, sahne in (("An indoor swimming pool with green tiles.", "He swims across the pool."), ("An empty swimming pool full of leaves.", "He walks."), ("A smoky bar with a blue pool table.", "He laughs."),
                        ("A dark street with a pool of light.", "He walks.")):
         assert k.havuzda(kisi + yer, [sahne]) == ""
+
+
+def test_balondaki_cocuk_bacagini_disari_atmaz():
+    assert k.benzetmesiz("He leans out over the edge of the basket and waves.") == "He leans on the edge of the basket and waves."
+    for ayni in ("She leans over the balcony rail.", "He leans over the basket of apples."):
+        assert k.benzetmesiz(ayni) == ayni
