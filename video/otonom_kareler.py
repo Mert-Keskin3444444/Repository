@@ -891,6 +891,21 @@ OPMEK = tuple(re.compile(x, re.I) for x in (
 ))
 
 
+# "The old man sits behind the granddaughter and braids her hair": dedenin eli boş durdu, torun kendi saçını tuttu. İki elin yeri ve torunun eli yazılınca doğru
+# örüldü (29 Aralık)
+ORMEK = re.compile(r"\b(?P<yer>(?:sits|stands|kneels)\s+behind\s+(?P<kim>her|him|the\s+(?:[\w-]+\s+){0,2}?[\w-]+))\s+and\s+(?:\w+ly\s+)?(?:braids|plaits)\s+(?P<iye>her|his)\s+(?:(?:long|wet|curly|dark|brown|black|blond|red)\s+)*hair"
+                   r"(?:\s+with\s+both\s+(?:of\s+)?(?:(?:his|her)\s+)?hands)?(?=\s*[.;]|,\s+(?:humming|smiling|singing)\b)", re.I)
+
+
+def ormeyi_yaz(metin: str, ikinci: str) -> str:
+    """"He sits behind the girl and braids her hair." -> "He sits behind the girl, braiding her hair with both hands, while she looks ahead with her hands resting in her lap."."""
+    from otonom_denetci import _insan
+
+    if not ORMEK.search(metin) or not (_insan((_cumleler(metin) or [""])[0]) and _insan(ikinci)):
+        return metin
+    return ORMEK.sub(lambda m: f"{m['yer']}, braiding {m['iye'].lower()} hair with both hands, while {'she' if m['iye'].lower() == 'her' else 'he'} looks ahead with {m['iye'].lower()} hands resting in {m['iye'].lower()} lap", metin)
+
+
 def opmeyi_yaz(metin: str, ikinci: str) -> str:
     """Çocuklu sahnede "kisses the granddaughter on the forehead" -> "hugs the granddaughter tightly"."""
     from otonom_denetci import _insan
@@ -915,7 +930,7 @@ def opmeyi_yaz(metin: str, ikinci: str) -> str:
 def ikinci_ayir(sahneler: list[str]) -> tuple[list[str], list[str]]:
     """(ikinci kişinin cümlesi çıkarılmış sahneler, her sahnedeki ikinci kişinin tarifi ya da "")."""
     metinler, tarifler = _isaret_ayir(IKINCI, sahneler)
-    return [opmeyi_yaz(ikinciyi_adiyla(m, t), t) if t else m for m, t in zip(metinler, tarifler)], tarifler
+    return [ormeyi_yaz(opmeyi_yaz(ikinciyi_adiyla(m, t), t), t) if t else m for m, t in zip(metinler, tarifler)], tarifler
 
 
 def nesne_ayir(sahneler: list[str]) -> tuple[list[str], list[str]]:

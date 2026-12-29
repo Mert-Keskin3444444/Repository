@@ -2986,3 +2986,20 @@ def test_cocuklu_sahnede_opmek_kucaklamaya_doner():
         assert sahne(kalan) == kalan
     yetiskin = "He kisses her on the cheek."
     assert sahne(yetiskin, "A soldier in his thirties with brown hair.", "the nurse, a woman in her twenties with red hair.") == yetiskin
+
+
+def test_sac_oren_iki_eliyle_orer():
+    """"Sits behind the granddaughter and braids her hair"de dedenin eli boş durdu, torun kendi saçını tuttu (29 Aralık)."""
+    torun = "the granddaughter, a girl of six with curly light brown hair, wearing a pale green nightgown."
+
+    def sahne(cumle, kahraman="A retired tram driver of seventy-eight, stooped and thin, wearing a dark red cardigan."):
+        return k.ikinci_ayir([f"{kahraman} Second character: {torun} {cumle}"])[0][0].removeprefix(kahraman).strip()
+
+    assert sahne("The old man sits behind the granddaughter and braids her hair.") == (
+        "The old man sits behind the granddaughter, braiding her hair with both hands, while she looks ahead with her hands resting in her lap.")
+    assert sahne("The granddaughter stands behind him and gently braids his long hair. Rain falls.") == (
+        "The granddaughter stands behind him, braiding his hair with both hands, while he looks ahead with his hands resting in his lap. Rain falls.")
+    for kalan in ("She braids a rope beside the window.", "He sits behind the granddaughter and reads a book."):
+        assert sahne(kalan) == kalan
+    at = "The old man stands behind the horse and braids her hair."
+    assert k.ormeyi_yaz(f"A farmer of seventy. {at}", "the horse, a brown mare with a black mane.") == f"A farmer of seventy. {at}"
