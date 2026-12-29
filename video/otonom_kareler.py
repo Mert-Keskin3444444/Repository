@@ -275,7 +275,7 @@ def yanagi_boyama(metin: str) -> str:
         for kalip, yerine in () if BOYALI_YUZ.search(c) else AL_YANAK:
             c = kalip.sub(yerine, c)
         return c
-    return re.sub(r"[^.!?]*\bcheek(?:s|ed)\b[^.!?]*", cumle, metin, flags=re.I)
+    return re.sub(r"[^.!?]*\bcheek(?:s|ed)\b[^.!?]*", cumle, metin, flags=re.I) if "cheek" in metin.lower() else metin
 
 
 def burnu_dogal(metin: str) -> str:
@@ -289,7 +289,7 @@ def burnu_dogal(metin: str) -> str:
         for kalip, yerine in BURUN:
             c = kalip.sub(yerine, c)
         return c
-    return re.sub(r"[^.!?]*\bnose\b[^.!?]*", cumle, metin, flags=re.I)
+    return re.sub(r"[^.!?]*\bnose\b[^.!?]*", cumle, metin, flags=re.I) if "nose" in metin.lower() else metin
 
 
 def disi_dogal(metin: str) -> str:
@@ -303,7 +303,7 @@ def disi_dogal(metin: str) -> str:
         for kalip, yerine in DIS:
             c = kalip.sub(yerine, c)
         return c
-    return re.sub(r"[^.!?]*\b(?:teeth|tooth)\b[^.!?]*", cumle, metin, flags=re.I)
+    return re.sub(r"[^.!?]*\b(?:teeth|tooth)\b[^.!?]*", cumle, metin, flags=re.I) if re.search("teeth|tooth", metin, re.I) else metin
 
 
 # "His eyes are red (from crying)": taksicinin ve okullu kızın göz bebeği kan kırmızısı parladı, dört çizimin dördünde. "Red-rimmed" ve "bloodshot" doğal
@@ -370,6 +370,42 @@ def gozyasini_sil(metin: str) -> str:
     return metin
 
 
+# "Veins bulge on his neck and forehead as he shouts" boyna kırmızı çatlaklar, "A vein throbs at his temple" şakağa siyah bir çatlak çizdirdi. "His neck and jaw are
+# tense" bağıran ve susan yüzde doğal çıktı (taksici, 29 Aralık). Parlayan damar ve canavarın, heykelin, hayvanın damarı kalır.
+_DAMARLAR = r"(?:(?:the|an?|one|two|three|thick|thin|blue|purple|dark|tiny|small|large|big|swollen|bulging|throbbing|pulsing|prominent|visible|angry|of|his|her),?\s+(?:and\s+)?){0,5}?veins?"
+_DAMAR_YERI = r"(?:thick\s+|thin\s+|bare\s+|own\s+|slender\s+)?(?:neck|throat|temples?|forehead|brow|face|jaw|scalp|head)"
+_DAMAR_YERI = rf"{_DAMAR_YERI}(?:,\s+(?:on\s+|in\s+)?(?:his\s+|her\s+)?{_DAMAR_YERI}(?=,?\s+and\b))?(?:,?\s+(?:and|or)\s+(?:on\s+|in\s+|at\s+)?(?:his\s+|her\s+)?{_DAMAR_YERI}(?!\s+(?:is|are|set|red)\b))?"
+_DAMAR_ATAR = r"(?:bulg|puls|throb+|beat|swell|pop+|tick|twitch|jump|show|appear|ris|stand|strain|visibl|tighten)(?:e?s|e|ing)?"
+_DAMAR_EKI = rf"{_DAMAR_ATAR}(?:\s+(?:out|up|visibly|wildly|hard|fast|slowly|angrily|faintly|clearly|sharply))*"
+DAMAR_YUZDE = (
+    re.compile(rf"\b(?P<ile>with\s+)?{_DAMARLAR}\s+(?:(?:are\s+|is\s+)?(?P<fiil>{_DAMAR_EKI})\s+)?(?:in|on|at|along|across|of|over|down)\s+(?P<iye>his|her)\s+{_DAMAR_YERI}\b(?:\s+(?:are\s+|is\s+)?(?P<fiil2>{_DAMAR_EKI}|swollen|visible)\b)?", re.I),
+    re.compile(rf"\b(?P<ile>with\s+)?(?P<iye>his|her)\s+{_DAMAR_YERI}\s+veins?\s+(?P<fiil>{_DAMAR_EKI})\b(?P<fiil2>)", re.I),
+)
+DAMARI_BASKA = re.compile(r"\b(?:glow\w*|light|luminous|shin(?:es?|ing)|gold\w*|silver|black|crystal\w*|lava|molten|ink|magic\w*|poison\w*|venom\w*|infect\w*|curse\w*|marble|statues?|golems?|gargoyles?|of\s+stone|stone\s+(?:face|skin|giant|man|woman|lion|figure)|leaf|leaves)\b", re.I)
+
+
+def damari_dogal(metin: str) -> str:
+    """"Veins bulge on his neck" -> "His neck and jaw are tense", "with a vein throbbing at her temple" -> "with her neck and jaw tense"."""
+    from otonom_denetci import _PATILI
+
+    def yaz(m: re.Match) -> str:
+        fiil = (m["fiil"] or m["fiil2"] or "").split(" ")[0].lower()
+        olur = re.search(r"\b(?:are|is)\s", m[0], re.I)
+        ortac = m["ile"] or not olur and (not fiil or fiil.endswith("ing") or re.search(r"\bvein\b", m[0], re.I) and not fiil.endswith("s"))      # "watches a vein throb"
+        iye = m["iye"].lower()
+        c = f"{'with ' if m['ile'] else ''}{iye} neck and jaw {'' if ortac else 'are '}tense"
+        return c[0].upper() + c[1:] if m[0][0].isupper() else c
+
+    def cumle(m: re.Match) -> str:
+        c = m[0]
+        if BOYALI_YUZ.search(c) or BURNU_BASKA.search(c) or DAMARI_BASKA.search(c) or _PATILI.search(c):
+            return c
+        for kalip in DAMAR_YUZDE:
+            c = kalip.sub(yaz, c)
+        return c
+    return re.sub(r"[^.!?]*\bveins?\b[^.!?]*", cumle, metin, flags=re.I) if "vein" in metin.lower() else metin
+
+
 def _cizim_filmi(sahneler: list[str]) -> bool:
     return bool(sahneler) and all(CIZIM.search(s) for s in sahneler)
 
@@ -390,7 +426,7 @@ def benzetmesiz(metin: str, cizim: bool = False) -> str:
     for kalip, yerine in AG:
         metin = kalip.sub(yerine, metin)
     if not cizim:
-        metin = gozyasini_sil(gozu_dogal(disi_dogal(burnu_dogal(yanagi_boyama(metin)))))
+        metin = damari_dogal(gozyasini_sil(gozu_dogal(disi_dogal(burnu_dogal(yanagi_boyama(metin))))))
     return KOYU_ARKA.sub(r"\1", AYAZ.sub("flushed", BENZETME.sub(yaz, metin)))
 
 

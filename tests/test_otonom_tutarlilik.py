@@ -2918,3 +2918,22 @@ def test_cizilen_gorunumde_esya_ve_minik_kahraman_fotograf_diye_istenmez():
     assert "hotograph" not in k.nesne_prompt("a brass lantern.", son) and "Product photograph of" in k.nesne_prompt("a brass lantern.", "Real film frame.")
     minik = "A finger-high baker in his fifties, a blue apron. A wooden kitchen counter beside a coffee cup."
     assert k.minik_olcek(minik, son).startswith("Macro view from") and k.minik_olcek(minik, "Real film frame.").startswith("Macro photograph taken from")
+
+
+def test_boyundaki_damar_catlak_diye_cizilmez():
+    """"Veins bulge on his neck" kırmızı çatlak, "a vein throbs at his temple" siyah çatlak çizdirdi (29 Aralık)."""
+    for eski, yazilan in {
+        "Veins bulge on his neck and forehead as he shouts.": "His neck and jaw are tense as he shouts.",
+        "A vein throbs at his temple, his jaw set.": "His neck and jaw are tense, his jaw set.",
+        "Her lips press together, a vein beats in her neck.": "Her lips press together, her neck and jaw are tense.",
+        "He pulls the rope, the veins on his neck standing out.": "He pulls the rope, his neck and jaw tense.",
+        "He lifts the stone with bulging veins in his neck.": "He lifts the stone with his neck and jaw tense.",
+        "His neck veins bulge as he screams.": "His neck and jaw are tense as he screams.",
+        "The veins of his forehead are swollen and he screams.": "His neck and jaw are tense and he screams.",
+        "She watches a vein throb in his temple.": "She watches his neck and jaw tense.",
+        "Veins stand out on his neck, his forehead and his temples.": "His neck and jaw are tense.",
+    }.items():
+        assert k.benzetmesiz(eski) == yazilan
+    for kalan in ("Glowing blue veins spread across her face.", "Black veins crawl up his neck.", "A vein of gold runs through the rock beside his head.",
+                  "The horse gallops, veins standing out on its neck.", "The marble veins shine beside his face.", "The leaf veins glow near her face."):
+        assert k.benzetmesiz(kalan) == kalan
