@@ -4264,8 +4264,6 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
                 sapkasiz[acik] = x, baslik
                 x = acik
             kisiler[n][x] = ad
-    # Sahnede eli görünebilecek kişiler: yüzü dönük olanın da eli görünür
-    elli = [list(y) or [x for x in (t or _tarifi(bas), i, u) if x and not kal and _insan(x) == 1] for y, kal, t, i, u in zip(kisiler, kalabalik, tek_ikinci, ikinciler, ucunculer)]
 
     def yan_metni(i: int, yuzler=()) -> str:
         return postlu(sahne_promptu(esyasiz_yer(yana_donuk_yer(baslar[i]), onde[i]), _AY_ISIGI.sub(_gece_isigi, esyali_olay(bas, ozel[i], onde[i])), son, YAN_KIMLIK,
@@ -4312,7 +4310,8 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
                                    | {("ek", t): tabela_resmi(p) for t, (_, p) in ek.items()}
                                    | {("portre", x): YUZ_FOTO.format(tarif=yuz_tarifi(x[:1].upper() + x[1:])) for y in kisiler for x in y}
                                    | {("kisi", x): otonom_gercek.YUZ_METNI.format(tarif=yuz_tarifi(x[:1].upper() + x[1:]), son=son) for y in kisiler for x in y}
-                                   | {("el", x): otonom_gercek.el_metni(x[:1].upper() + x[1:], son) for y in elli for x in y}
+                                   | {("el", i): tabela_resmi(otonom_gercek.el_metni(b, o, son, t, u)) for i, (b, o, t, u) in enumerate(zip(baslar, ozel, ikinciler, ucunculer))
+                                      if any(x and _insan(x) for x in (tek_ikinci[i] or b, t, u))}
                                    | {("sahne", i): x for i, x in enumerate(duz)}, cihaz)
     pipe = cizici_yukle(cihaz)
     olc = olcer_yukle(cihaz)
@@ -4394,22 +4393,15 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
         fotolu = {x for x, ad in adlar.items() if foto and ad.startswith("kahraman")}
         return [(y, ("kisi", kim[id(y)]) if id(y) in kim else "yuz") for y in gorunen if (id(y) in kim or not hayvan) and kim.get(id(y)) not in fotolu]
 
-    def yakin_eller(kare, i: int, taninan: list[tuple[dict, object]], tohumu: int):
-        """Küçük görünen eller sahibinin tarifiyle yakından çizilir: Susuz Göçebe'nin on eli de yapışık parmaklıydı (Mert, 29 Aralık). Çizilen kare eskisi
-        kadar el göstermiyorsa eskisi kalır; kimin olduğu bilinmeyen ele dokunulmaz."""
-        if not elli[i] or not (bul := getattr(denet, "eller", None)):
+    def yakin_eller(kare, i: int, tohumu: int):
+        """Küçük görünen eller yakından çizilir: Susuz Göçebe'nin on eli de yapışık parmaklıydı (Mert, 29 Aralık). Çizilen karede el eskisi kadar
+        sayılmıyorsa eski kare kalır."""
+        if ("el", i) not in gercek.kod or not (bul := getattr(denet, "eller", None)):
             return kare
         onceki = gercek.el
         try:
             eller = bul(kare)
-            tek = len(elli[i]) == 1 and len({tuple(k or ()) for _, k in eller}) == 1
-
-            def kimin(kutu):
-                x0, y0, x1, y1 = kutu
-                basi = [(abs(x + w_ / 2 - (x0 + x1) / 2) + abs(y - y0), ad[1]) for (x, y, w_, h_), ad in ((y["kutu"], ad) for y, ad in taninan)
-                        if ad != "yuz" and x0 <= x + w_ / 2 <= x1 and y0 <= y + h_ / 2 <= y1]
-                return min(basi)[1] if basi else ""
-            yeni = gercek.elleri_ciz(kare, [(el, ("el", x)) for el, k in eller if (x := elli[i][0] if tek else kimin(k) if k else "")], tohumu)
+            yeni = gercek.elleri_ciz(kare, eller, ("el", i), tohumu, olc)
             if yeni is kare or len(bul(yeni)) == len(eller):
                 return yeni
         except Exception as exc:        # el düzeltmesi düşerse kare eskisi gibi sürer
@@ -4555,9 +4547,9 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
             adaylar.append(rengi_koru(ciz(pipe, onarim[i + 1, bozuk], w, h, tohumu, cihaz, [kaynak, *asil]), kaynak) if kaynak
                            else ciz(pipe, yan if yandan[-1] else kod, w, h, tohumu, cihaz, yan_ref if yandan[-1] else referanslar))
             if gercek:
-                adaylar[-1] = gercege(adaylar[-1], ("sahne", i), tohumu)
-                taninan = yakin_yuzler(adaylar[-1], i) if yuz_puani else []
-                adaylar[-1] = gercek.yuzleri_ciz(yakin_eller(adaylar[-1], i, taninan, tohumu), taninan, tohumu)
+                adaylar[-1] = yakin_eller(gercege(adaylar[-1], ("sahne", i), tohumu), i, tohumu)
+                if yuz_puani:
+                    adaylar[-1] = gercek.yuzleri_ciz(adaylar[-1], yakin_yuzler(adaylar[-1], i), tohumu)
             p.append(max(olc(g, adaylar[-1:])[0] for g in benzer))
             # Yeni yerin ve ayrıntının rengi ana kareninkine benzemek zorunda değildir
             renk = 0.0 if yeni_yer[i] or kahramansiz[i] else renk_orani(adaylar[-1], bakilan)
