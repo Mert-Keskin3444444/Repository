@@ -1,4 +1,5 @@
 """Doku tazeleme: kareler seçilir, çizimin dokusu hareketi izler, videonun ışığı ve olmayan yeri korunur."""
+import itertools
 import json
 import os
 import subprocess
@@ -11,8 +12,10 @@ import pytest
 
 cv2 = pytest.importorskip("cv2")
 torch = pytest.importorskip("torch")
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "video" / "runpod"))
+sys.path[:0] = [str(Path(__file__).resolve().parents[1] / x) for x in ("video", "video/runpod")]
 import doku_tazele as d
+import otonom_el
+import otonom_gercek
 
 W, H = 240, 416
 
@@ -467,6 +470,144 @@ def test_yuz_kiyasi_dusse_de_doku_tazelenir(kimlikli, monkeypatch, capsys):
     assert p["baslar"] == {} and p["sahneler"] and "kıyaslanamıyor (ZeroDivisionError" in capsys.readouterr().out
 
 
+EL = 150, 270, 190, 320            # videoda duran el
+INSAN = 80                         # insan bu sütunun sağında
+
+
+@pytest.fixture
+def gercekli(kimlikli, monkeypatch):
+    """Gerçekçi tarzda bir sahne: sağ yandaki insanı, başını ve elini Z-Image'ın yerine geçen çizici çizer; insanın çizimi 8 ton açık, elinki dik çizgili.
+    bulunan: çizimde bulunan ellerin, benzer: çizimin eskisine benzerliğinin, puan: el yargıcının art arda cevapları; dus: çizicinin düştüğü çağrı."""
+    from PIL import Image
+    tmp_path, video = kimlikli
+    kayit = json.loads((tmp_path / "kareler.json").read_text())
+    kayit["yuzler"][0]["tarif"] = "a fisherman with a gray beard."
+    (tmp_path / "kareler.json").write_text(json.dumps(kayit | {"son": "35mm film still."}))
+    say = types.SimpleNamespace(cagri=[], bulunan=[], benzer=[], puan=itertools.cycle([0.1, 0.9]), dus=0, metinler={})
+    orta = [280, 220, 440, 420]             # elin, kırpığın içindeki yeri
+
+    class Cizici:
+        dustu = False
+
+        def dokun(self, kare, ad, tohum, guc):
+            say.cagri.append((ad[0], kare.size, tohum, guc))
+            if self.dustu or len(say.cagri) == say.dus:
+                self.dustu = True
+                return kare
+            x = np.asarray(kare, np.float32)
+            ek = np.zeros(x.shape[:2]) if ad[0] == "bas" else INCE[:H, :W] + 8 if ad[0] == "sahne" else np.indices(x.shape[:2])[1] // 24 % 2 * 24
+            return Image.fromarray((x + ek[..., None]).clip(0, 255).astype(np.uint8))
+
+    def hazirla(son, metinler, cihaz):
+        say.metinler = metinler
+        return Cizici()
+    monkeypatch.setattr(otonom_gercek, "hazirla", hazirla)
+    monkeypatch.setattr(sys.modules["otonom_kareler"], "olcer_yukle", lambda cihaz: lambda ana, adaylar: [say.benzer.pop(0) if say.benzer else 1.0], raising=False)
+    monkeypatch.setattr(d, "yaridan_ciz", lambda boru, kod, n, cihaz, resimler, gurultu, tut: Image.fromarray(np.full((n, n, 3), 200, np.uint8)))
+    monkeypatch.setattr(otonom_el, "puan", lambda kare, el: next(say.puan))
+    insan = torch.zeros(1, 1, H, W)
+    insan[..., INSAN:] = 1
+    monkeypatch.setattr(d, "insan_bulucu", lambda cihaz: (None, lambda *resimler: (insan, insan)))
+    monkeypatch.setattr(d, "el_bulucu", lambda cihaz, bul: (lambda g: [EL], lambda g: say.bulunan.pop(0) if say.bulunan else [orta]))
+    return tmp_path, video, say
+
+
+def _cizgili(y):
+    """El yerindeki dik çizgilerin gücü, kare başına."""
+    x = np.asarray(y, np.float32)[:, EL[1] + 8:EL[3] - 8, EL[0] + 4:EL[2] - 4].mean((1, 3))
+    return (x - x.mean(1, keepdims=True)).std(1)
+
+
+def test_insan_bas_ve_el_gercek_fotograf_modelinden_gecer(gercekli, cizici, capsys):
+    """29 Aralık, Mert: yüzler ve ten çizgi film gibi, eller bozuk. Arka planı klein'in çizdiği, ilk karenin dokusunu taşıyan eski yol çizer."""
+    tmp_path, video, say = gercekli
+    klasor, p = _planla(tmp_path, video)
+    assert (p["son"], p["metinler"], p["tarifler"]) == ("35mm film still.", [""], ["a fisherman with a gray beard."])
+    assert d.ciz(str(klasor), "cpu", 1e6) == (3, 0) and len(cizici.girdiler) == 3
+    kare, bas, el = ("sahne", (W, H), 7, d.GERCEK_GUC), ("bas", (d.KUTU,) * 2, 7, d.GERCEK_GUC), ("el", (640, 640), 7, otonom_gercek.EL_GUC)
+    assert say.cagri == [kare, el, kare, bas, el, kare, bas, el]
+    assert "A fisherman with a gray beard." in say.metinler["bas", 0] and all("35mm film still." in x for x in say.metinler.values())
+    assert "[zaman] doku çizimi: 3 kare, 2 yüz, 3 el " in capsys.readouterr().out
+    n = cv2.imread(str(klasor / "n_6.png"), 0)
+    assert n[EL[1]:EL[3], EL[0]:EL[2]].min() == 255 and n[:, :EL[0] - 14].max() == 0          # yalnız elin çevresi
+    y, ham = _uygula(klasor, video)[1], np.stack(video)
+    assert (_cizgili(y) > 1.5 * _cizgili(ham)).all()
+    assert np.abs(np.diff(_cizgili(y))).max() < 1.5                           # titremez
+    yer = np.s_[:, 340:400, INSAN + 20:140]                                   # insanın gövdesi
+    acik = (y[yer] - ham[yer]).mean((1, 2, 3))
+    assert np.abs(acik - 8 - INCE[yer[1:]].mean()).max() < 2                  # rengi ilk gerçek çizimden gelir, sonrakilerde birikmez
+    arka = np.s_[:, 30:-30, 30:INSAN - 20]
+    assert np.abs((y[arka] - ham[arka]).mean((1, 2, 3))).max() < 2            # arka plan videonun renginde kalır
+
+
+def test_el_yargic_begenene_kadar_yeniden_cizilir_iyilesmeyen_cizim_atilir(gercekli):
+    """Mert: "her an bakılsın düzgün değilse gene yapılsın"."""
+    tmp_path, video, say = gercekli
+    klasor, _ = _planla(tmp_path, video)
+    say.bulunan, say.benzer = [[], [[260, 200, 430, 440]]], [1, 1, 1, 0.06]          # ilk çizimde el kayboldu; ikinci karede tuttuğu eşya
+    say.puan = iter([0.1, 0.5, 0.9, 0.5, 0.55, 0.4, 0.85])                           # ilk el üçüncü denemede düzeldi, ikincisi düzelmedi, sonuncu sağlam
+    d.ciz(str(klasor), "cpu", 1e6)
+    assert [x[2:] for x in say.cagri if x[0] == "el"] == [*zip((7, 8, 9), otonom_gercek.EL_GUCLER)] * 2
+    assert [x.name for x in klasor.glob("n_*.png")] == ["n_0.png"] and next(say.puan, None) is None
+
+
+def test_eller_sahnelerin_suresini_yemez(gercekli, capsys):
+    tmp_path, video, say = gercekli
+    klasor, _ = _planla(tmp_path, video)
+    assert d.ciz(str(klasor), "cpu", -1) == (3, 0) and "el" not in {x[0] for x in say.cagri}
+    assert "3 karenin elleri süreye sığmadı" in capsys.readouterr().out
+
+
+def test_yargic_yoksa_ele_dokunulmaz(monkeypatch):
+    monkeypatch.setattr(otonom_el, "hazir", lambda: False)
+    with pytest.raises(RuntimeError, match="yargıcı"):
+        d.el_bulucu("cpu", None)
+
+
+def test_kapanan_elin_ustunde_eski_cizim_kalmaz(gercekli):
+    tmp_path, video, _ = gercekli
+    for i in range(10, 15):                     # parmaklar açılıp kapandı, el yerinde
+        video[i][EL[1]:EL[3], EL[0]:EL[2]] = np.where(np.indices((50, 40))[0][..., None] // 12 % 2, 30, 220)
+    klasor, _ = _planla(tmp_path, video)
+    d.ciz(str(klasor), "cpu", 1e6)
+    y = _uygula(klasor, video)[1]
+    yer = np.s_[12, EL[1] + 6:EL[3] - 6, EL[0] + 6:EL[2] - 6]
+    assert np.abs(y[yer] - video[12][yer[1:]]).mean() < 12
+
+
+def test_insan_ayrilamazsa_eski_yol_surer(gercekli, cizici, monkeypatch, capsys):
+    tmp_path, video, say = gercekli
+    klasor, _ = _planla(tmp_path, video)
+
+    def dusen(*resimler):
+        raise RuntimeError("kart belleği\nyetmedi")
+    for bulucu in (lambda cihaz: 1 / 0, lambda cihaz: (None, dusen)):
+        monkeypatch.setattr(d, "insan_bulucu", bulucu)
+        assert d.ciz(str(klasor), "cpu", 1e6) == (3, 0)
+        assert capsys.readouterr().out.startswith("[!] insanlar ayrıca çizilemedi (")
+    assert {x[0] for x in say.cagri} == {"bas"} and not [*klasor.glob("[kne]_*.png")]
+
+
+def test_insansiz_sahnede_gercek_model_hic_calismaz(gercekli, cizici, monkeypatch, capsys):
+    tmp_path, video, say = gercekli
+    klasor, _ = _planla(tmp_path, _sahne(25, 0))
+    monkeypatch.setattr(d, "insan_bulucu", lambda cihaz: (None, lambda *resimler: None))
+    assert d.ciz(str(klasor), "cpu", 1e6)[1] == 0 and cizici.girdiler and not say.cagri and not [*klasor.glob("[knem]_*.png")]
+    assert "[!]" not in capsys.readouterr().out
+
+
+def test_gercek_model_ya_da_el_bulucu_dusse_de_doku_ve_yuz_kalir(gercekli, cizici, monkeypatch, capsys):
+    tmp_path, video, say = gercekli
+    klasor, _ = _planla(tmp_path, video)
+    say.dus = 3                                                               # ikinci karede düşer: kalanı klein çizer
+    assert d.ciz(str(klasor), "cpu", 1e6) == (3, 0) and len(cizici.girdiler) == 3 and [x.name for x in klasor.glob("k_*.png")] == ["k_0.png"]
+    assert [x.name for x in klasor.glob("n_*.png")] == ["n_0.png"] and len([*klasor.glob("b_*.png")]) == 2
+    monkeypatch.setattr(d, "el_bulucu", lambda cihaz, bul: 1 / 0)
+    say.cagri, say.dus = [], 0
+    assert d.ciz(str(klasor), "cpu", 1e6) == (3, 0) and {x[0] for x in say.cagri} == {"sahne", "bas"}
+    assert "[!] eller ayrıca çizilemedi (ZeroDivisionError" in capsys.readouterr().out
+
+
 def test_basin_yanindaki_arka_plan_videodaki_kalir(monkeypatch):
     """Çizim başın yanındaki gökyüzünün rengini de değiştiriyordu: başın çevresinde hale, turuncu şimşek kalıyordu."""
     from PIL import Image
@@ -552,7 +693,7 @@ def test_iki_kisiden_yalniz_tutan_basi_kullanilir(plan, monkeypatch):
     b.save(klasor / "b_9.png")
     Image.fromarray((m * 255).round().astype(np.uint8)).save(klasor / "m_9.png")
     monkeypatch.setattr(d.Doku, "_baslari_sec", lambda *a: ({9: [1]}, 1))
-    y, bas = d.Doku(str(klasor), lambda t: t)._cizim(9, "cpu")
+    y, bas, _ = d.Doku(str(klasor), lambda t: t)._cizim(9, "cpu")
     y, orta = y[0].mean(0).numpy() * 255, int(120 + 0.5 * sol[3])
     assert y[orta, 185] > 200 and np.abs(y - np.asarray(o.convert("L"), np.float32))[orta, 40:50].max() < 25
     assert bas[1][0, 0, orta, 185] > 0.9 and bas[1][0, 0, orta, 45] == 0
