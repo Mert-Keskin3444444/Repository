@@ -594,6 +594,37 @@ def kiragiyi_dogal(metin: str) -> str:
 _UZUN_FAVORI = re.compile(r"\blong,?\s+((?:(?!(?:hair|beard|and|or|with)\b)[\w-]+,?\s+){0,2})sideburns\b", re.I)
 
 
+# "His mouth opens with the paper tube at his ear": boru kulağının yanında havada durdu, tutan el yoktu. Tutan el yazılınca boruyu gerçekten tuttu (29 Aralık).
+_TEK_ELLE = (r"(?:phone|smartphone|telephone|receiver|handset|radio|walkie[- ]talkie|seashell|shell|conch|tube|cone|tin can|pocket watch|watch|cup|mug|teacup|glass|goblet|bottle|flask|canteen|"
+             r"bowl|spoon|ladle|megaphone|microphone|harmonica|horn|spyglass|telescope|magnifying glass|loupe)")
+_IKI_ELLE = r"(?:binoculars|camera|trumpet|flute|saxophone|clarinet)"
+_YUZUNDE = re.compile(rf"(?P<once>,?\s+|^|(?<=[.!?]\s))(?P<ile>with)\s+(?P<esya>(?:(?:the|an?|his|her|its)\s+)?(?:(?!(?:and|or|of|in|on|at|to|his|her|its|the|with)\b)[\w-]+\s+){{0,3}}?"
+                      rf"(?:{_TEK_ELLE}(?:\s+of\s+(?:[\w-]+\s+){{0,2}}?[\w-]+)?|(?P<iki>{_IKI_ELLE})))\s+(?:(?:held|pressed|raised|lifted|clamped|tight|close|up)\s+){{0,2}}(?:at|to|against|near|by|on)\s+"
+                      r"(?P<yer>(?P<kim>his|her)\s+(?:(?:left|right|good|open)\s+)?(?:ears?|lips|mouth|eyes?))\b(?P<ek>[,.;]?)", re.I)
+_EL_SOZU = re.compile(r"\b(?:hands?|hands-free|fingers?|palms?|fists?|hold(?:s|ing)?|grips?|gripping|clutch(?:es|ing)?|strapped|headset|tripod|stand)\b", re.I)
+# "past a man with a phone at his ear", "A captain with a spyglass at his eye stands": eşyayı tutan, hemen önünde adı geçen kişidir
+_TUTAN = re.compile(r"\b(?:an?|the|another|one)\s+(?:(?!(?:of|in|on|at|to|with|and|the)\b)[\w-]+,?\s+){0,4}(?:man|woman|boy|girl|child|person|stranger|captain|sailor|soldier|officer|guard|driver|"
+                    r"doctor|nurse|detective|astronaut|pilot|fisherman|keeper|farmer|worker|singer|reporter|clerk|lady|king|queen|prince|princess|neighbou?r)$", re.I)
+_UZUV_OZNE = re.compile(r"\b(?:his|her)\s+(?:[\w-]+\s+)?(?:mouth|eyes?|face|lips|brows?|eyebrows|jaw|head|shoulders?|smile|breath)\s+\w+[^,;]*$", re.I)
+
+
+def elinde_tutar(metin: str) -> str:
+    """"He freezes with a phone at his ear" -> "He freezes, holding a phone to his ear with one hand"; cümlede el ya da tutma sözü varsa dokunulmaz."""
+    def yaz(cumle: re.Match) -> str:
+        c = cumle[0]
+        if not (m := _YUZUNDE.search(c)) or _EL_SOZU.search(c):
+            return c
+        el = "both hands" if m["iki"] else "one hand"
+        if not c[:m.start("ile")].strip():
+            return f"{c[:m.start('ile')]}Holding {m['esya']} to {m['yer']} with {el}{m['ek'] or ','}{c[m.end():]}"
+        if _TUTAN.search(c[:m.start()]):
+            return f"{c[:m.start()]} who holds {m['esya']} to {m['yer']} with {el}{m['ek']}{c[m.end():]}"
+        if _UZUV_OZNE.search(c[:m.start()]):
+            return f"{c[:m.start()]} as {'he' if m['kim'].lower() == 'his' else 'she'} holds {m['esya']} to {m['yer']} with {el}{m['ek']}{c[m.end():]}"
+        return f"{c[:m.start()]}, holding {m['esya']} to {m['yer']} with {el}{m['ek'] or (',' if c[m.end():].strip() else '')}{c[m.end():]}"
+    return re.sub(r"[^.!?|]+[.!?]*", yaz, metin)
+
+
 # "A one-armed fisherman, his left sleeve pinned up": on yazımın hiçbirinde model kolu eksiltmedi, iki elli adam çizdi. Boş kolun ucu cepte yazılınca üç karede de
 # yalnız sağ eli göründü ve işi o el gördü (29 Aralık).
 _KOLU = r"(?:(left|right)\s+)?(?:arm|sleeve)"
@@ -636,7 +667,7 @@ def benzetmesiz(metin: str, cizim: bool = False) -> str:
         surer = m[4] or re.match(r" (?!and\b|or\b)[a-z]", metin[m.end():])
         return boy if m[5] else f", {boy}," if surer else f", {boy}"
     metin = tek_kollu(_SEPETTEN.sub(r"\1 on \2", metin) if "basket" in metin else metin)
-    metin = _UZUN_FAVORI.sub(r"\1sideburns", ucarak_biner(ipte_oturan(kani_dogal(postu_yaz(tuylu_yaka(turunu_yaz(metin)))))))
+    metin = _UZUN_FAVORI.sub(r"\1sideburns", ucarak_biner(ipte_oturan(kani_dogal(postu_yaz(tuylu_yaka(turunu_yaz(elinde_tutar(metin))))))))
     for kalip, yerine in AG:
         metin = kalip.sub(yerine, metin)
     if not cizim:
@@ -3168,6 +3199,8 @@ def _dusecek_sahne(cumleler: list[str], bas: str, tarifler: list[str]) -> int | 
 
 # Müfettişin ceketi ve kravatı balıkçının önlüğünün altına çizildi, bir sahnede müfettiş hiç çıkmadı: eski metinle dört karenin dördü kusurlu. İki kişiyi
 # kendi giysisiyle anan cümle EN BAŞTA durunca dört karenin dördünde ikisi de vardı ve giysiler karışmadı; ikinci kişinin tarifinden sonra durunca biri bozuktu.
+# Kadınla erkekte de yazılır: cümlesiz karede hasta doktorun arkasında kayboldu, doktor onun şalını ve geceliğini giydi; aynı tohum ve referanslarla cümle ikisini de
+# düzeltti. Boksörün kazınmış başına eklenen saç, baş cümlede _basi ile anılınca gelmedi (29 Aralık).
 IKI_KISILIK = "{} act in this shot, each only in {} own clothes: the {}{} in {}, the {}{} in {}."
 _GIYER = re.compile(r"\b(?:wearing|wears|dressed in)\s+(.+?)(?=[.;]|$|,?\s+(?:and\s+)?(?:holding|carrying|gripping|clutching|leaning|standing|sitting)\b)", re.I)
 _GIYSI_DEGISIR = (r"\b(?:takes?|taking|puts?|putting|pull(?:s|ing)?|wrap(?:s|ping)?|drap(?:es|ing)|hand(?:s|ing)|giv(?:es|ing)|lend(?:s|ing)|remov(?:es|ing)|slip(?:s|ping)?|"
@@ -3215,14 +3248,14 @@ def iki_kisilik(bas: str, ozel: str, ikinci: str, yakin: bool) -> str:
     if not ikinci or _insan(bas) != 1 or _insan(ikinci) != 1 or _yalniz_yonu(bas, ozel, ikinci):
         return ""
     erkek = [_cinsi(x) in ("man", "boy") for x in (bas, ikinci) if _cinsi(x)]
-    if len(erkek) < 2 or erkek[0] != erkek[1]:       # kadınla erkeğin giysisi zaten karışmıyor; "A woman and a man act" boksörün kazınmış başına saç ekledi
+    if len(erkek) < 2:
         return ""
     biz, onun = _giydikleri(bas, yakin), _giydikleri(ikinci, yakin)
     if not biz or not onun or any(re.search(_GIYSI_DEGISIR.format(re.escape(x.split()[-1])), ozel, re.I) for x in biz + onun):
         return ""
     a, b = _cinsi(bas), _cinsi(ikinci)
     kim = f"Two {'women' if a == 'woman' else 'men' if a == 'man' else a + 's'}" if a == b else f"A {a} and a {b}"
-    return IKI_KISILIK.format(kim, "his" if a in ("man", "boy") else "her", _kisa_ad(bas), _basi(bas), _sirala(biz), _kisa_ad(ikinci), _basi(ikinci), _sirala(onun))
+    return IKI_KISILIK.format(kim, "their" if erkek[0] != erkek[1] else "his" if erkek[0] else "her", _kisa_ad(bas), _basi(bas), _sirala(biz), _kisa_ad(ikinci), _basi(ikinci), _sirala(onun))
 
 
 def _ikinci_hayvan(ikinci: str, son: str) -> dict[str, str]:
