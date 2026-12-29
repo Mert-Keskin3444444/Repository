@@ -169,7 +169,9 @@ test("ucuncu alanı yalnız konu ya da hikâye üç canlı sayıyorsa istenir; k
     assert.doesNotMatch(istek(konu), /ucuncu/, konu);
     assert.match(hikayeIstegi(konu, TARZLAR.sinematik, ayar), /Kahraman ve en çok bir kişi daha; en çok iki mekân/, konu);
   }
-  for (const [konu, n] of [["Kaptan fırtınada ikizleri kurtarır", 3], ["Genç balıkçı, yaşlı balıkçıyı ve köpeğini kurtarır", 3], ["Doktor, hasta ve hemşire vapurda mahsur kalır", 3], ["Kız, hasta annesine ilaç götürür", 2], ["Yaşlı balıkçı ağını atar, balıkçı eve döner", 1], ["Doktor hastaneye yetişir", 1]]) assert.equal(canliSay(konu), n, konu);
+  for (const [konu, n] of [["Kaptan fırtınada ikizleri kurtarır", 3], ["Genç balıkçı, yaşlı balıkçıyı ve köpeğini kurtarır", 3], ["Doktor, hasta ve hemşire vapurda mahsur kalır", 3], ["Kız, hasta annesine ilaç götürür", 2], ["Yaşlı balıkçı ağını atar, balıkçı eve döner", 1], ["Doktor hastaneye yetişir", 1],
+    // "Atıyla", "ejderhadan" ek almış ayrı canlılardır; "kaptan kız" ve "genç kadın dalgıç" tek kişidir.
+    ["Genç postacı kadın atıyla yanan köprüden yaralı kovboyu kurtarır", 3], ["Şövalye atıyla ejderhadan prensesi kurtarır", 4], ["Çoban köpeğiyle kaybolan turisti bulur", 3], ["Kaptan kız fırtınada koşar", 1], ["Genç kadın dalgıç batık gemide balinayı kurtarır", 2], ["Yaşlı kaptan teknesiyle açılır", 1], ["Balıkçı ahtapotla dost olur", 2], ["Çoban kurtla arkadaş olur, dostunu kurtarır", 3]]) assert.equal(canliSay(konu), n, konu);
   assert.match(istek(TEK, hikaye("postacı, yaşlı kadın ve köpeği")), /"ucuncu"/);
   assert.match(istek(TEK, hikaye(), { ...ayar, emir: { kisiler: [{ ad: "a" }, { ad: "b" }, { ad: "c" }], ayrinti: [], istemez: [], olaylar: [] } }), /"ucuncu"/);
   assert.doesNotMatch(istek(KONU, hikaye("", "kahraman")), /"ucuncu"/);
