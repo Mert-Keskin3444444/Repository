@@ -254,6 +254,14 @@ test("admin video hazırlar; pod, yayın, ayar, hesap, anahtar, key ve site ona 
   assert.match(b.son().text, /Başlık a1/);
 });
 
+test("tuşlar yenilenince ilk paneli admin açsa da yeni hızlı tuşlar Mert'e yine gelir", async () => {
+  const b = kur({ kv: { panel_durum: { klavye: "eski" } } });
+  await b.yaz(ALI, await b.keyAc("admin"));
+  assert.match((await b.yaz(ALI, "/panel")).map((m) => m.text).join(), /Hızlı tuşlar hazır/);
+  assert.equal(b.json("panel_durum").klavye, "eski");
+  for (const gelir of [true, false]) assert.equal((await b.yaz(MERT, "/panel")).some((m) => /Hızlı tuşlar hazır/.test(m.text)), gelir);
+});
+
 test("senaryosu sırada bekleyen adminin key'i kapanırsa iş başlamaz", async () => {
   const b = kur();
   await b.yaz(ALI, await b.keyAc("admin"));
