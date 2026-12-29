@@ -1,0 +1,173 @@
+// Üç kişili hikâye: kahraman her sahnede, yanında iki kişiden yalnız biri ve onun değişmeyen tarifi (cloudflare_worker.js yanKisiler).
+import assert from "node:assert/strict";
+import { readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+import { pathToFileURL } from "node:url";
+import { sahneleriAyir } from "../video/telegram/istek.js";
+
+const KAYNAK = new URL("../video/telegram/cloudflare_worker.js", import.meta.url);
+const kopya = join(tmpdir(), `ucuncu_worker_${process.pid}.mjs`);
+writeFileSync(kopya, readFileSync(KAYNAK, "utf8").replace(/from "\.\//g, `from "${new URL("./", KAYNAK).href}`) + "\nexport { panelOrtami, paketDogrula, goruntuIstegi, hikayeIstegi, goruntuyuDuzelt, eksigiTamamla, TARZLAR, IKI_YAN, TARIFSIZ_UCUNCU, TARIFSIZ_KISI };\n");
+const { panelOrtami, paketDogrula, goruntuIstegi, hikayeIstegi, goruntuyuDuzelt, eksigiTamamla, TARZLAR, IKI_YAN, TARIFSIZ_UCUNCU, TARIFSIZ_KISI } = await import(pathToFileURL(kopya).href).finally(() => rmSync(kopya, { force: true }));
+
+const KONU = "Yaşlı balıkçı fırtınada torununu ve köpeğini kurtarmak için sandala atlar";
+const BALIKCI = "An old fisherman in his seventies, stout and stooped, with a thick white beard, pale grey eyes and deep wrinkles, wearing a mustard yellow waterproof jacket, dark wool trousers and black rubber boots";
+const DUNYA = "A small stone harbor under a heavy slate-grey storm sky in the late afternoon. The rough green sea lies on the left, the white stone boathouse stands on the right, wet black stones and coiled ropes along the quay, grey and green palette";
+const TORUN = { ad: "the granddaughter", tarif: "a seven-year-old girl with two black braids, a round freckled face, a bright red knitted sweater, blue jeans and white sneakers" };
+const KOPEK = { ad: "the dog", tarif: "a large shaggy brown sheepdog with floppy ears, a white chest, amber eyes and a worn green leather collar" };
+const GERISI = "His jaw is set and his eyes stay fixed on the work. Spray bursts over the stones and runs back into the sea. Grey light falls from the left. A waist-up tracking shot at eye level moves alongside him.";
+const SOZLER = ["Yaşlı balıkçı o gün denize neden tek başına açıldı?", "Kayalıkta iki küçük can onu saatlerdir bekliyordu!", "Dalgalar sandalı her seferinde biraz daha geri itti.", "Halatın öbür ucunda artık bütün ailesi vardı."];
+const ILK = [
+  "He hauls the wooden rowboat down the wet slipway, boots digging into the stones, shoulders heaving",
+  "He pulls the granddaughter over the side of the boat with both arms, back bending hard",
+  "He drags the dog out of the foam by its collar, knees pressed against the planks",
+  "He wraps his jacket around the girl on the quay, arms closing tight around her shoulders",
+];
+const paket = (ilk = ILK, ek = {}) => ({
+  baslik: "Balıkçı Denize Neden Tek Başına Açıldı?", aciklama: "Yaşlı bir balıkçı fırtınada denize açılıyor. Sen olsan ne yapardın?", ilk_yorum: "O dalgaya sen girer miydin?", anlatici: "sinematik", kapak: "Fırtınada tek başına",
+  karakter: BALIKCI, ikinci: TORUN, ucuncu: KOPEK, nesne: null, dunya: DUNYA,
+  kurgu: { kahraman: "yaşlı balıkçı, torunu ve köpeği", amac: "torununu kurtarmak", engel: "yükselen dalgalar", donus: "halatı kayaya bağlar", final: "torunu kıyıya çıkar" },
+  sahneler: ilk.map((x, i) => ({ yer: "", prompt: `${x}. ${GERISI}`, ara: "", seslendirme: SOZLER[i] })),
+  ...ek,
+});
+const olc = (p, konu = KONU, istek) => paketDogrula(p, p.sahneler.length, TARZLAR.sinematik, konu, istek);
+const yanlari = (p) => p.sahneler.map((x) => (x.prompt.match(/Second character: the ([^,]+),/g) || []).map((y) => y.slice(22, -1)).join("+"));
+
+test("üç kişili hikâyede her sahne yanındaki kişinin kendi tarifini taşır, kişinin tarifi her sahnede aynıdır", () => {
+  const p = olc(paket());
+  assert.deepEqual(yanlari(p), ["", "granddaughter", "dog", "granddaughter"], 'son sahnede "the girl" torundur');
+  assert.ok(![IKI_YAN, TARIFSIZ_UCUNCU, TARIFSIZ_KISI].some((k) => p.kusurlar.includes(k)), p.kusurlar.join());
+  const cumle = (i) => p.sahneler[i].prompt.match(/Second character: .+?\.(?= )/)[0];
+  assert.equal(cumle(1), cumle(3));
+  assert.match(cumle(2), /the dog, a large shaggy brown sheepdog .* worn green leather collar\.$/);
+  // Yazar kişiyi yalnız ucuncu alanına yazdıysa o tek yan kişidir: çıktı ikinci alanına yazılmış gibi olur.
+  const tek = paket(ILK.map((x) => x.replace("the dog", "the net")));
+  assert.deepEqual(olc({ ...tek, ikinci: null, ucuncu: TORUN }).sahneler, olc({ ...tek, ucuncu: undefined }).sahneler);
+});
+
+test("üçüncü kişisi olmayan senaryonun metni harfi harfine aynı kalır", () => {
+  const iki = paket(ILK.map((x) => x.replace("the dog", "the net")));
+  const temel = olc({ ...iki, ucuncu: undefined });
+  for (const ucuncu of [null, "", {}, { ad: "the dog", tarif: "" }, { ...TORUN }]) assert.deepEqual(olc({ ...iki, ucuncu }), temel);
+  assert.deepEqual(yanlari(temel), ["", "granddaughter", "", "granddaughter"]);
+});
+
+test("iki yan kişi aynı sahnedeyse kusurdur, önce anılanın tarifi girer; kanal sahibinin kendi hikâyesinde kusur sayılmaz", () => {
+  const ikisi = [...ILK.slice(0, 3), "He kneels on the quay and holds the dog while the granddaughter leans against his shoulder, arms shaking"];
+  const p = olc(paket(ikisi));
+  assert.ok(p.kusurlar.includes(IKI_YAN));
+  assert.deepEqual(p.nerede[IKI_YAN].map((x) => x.no), [4]);
+  assert.equal(yanlari(p)[3], "dog");
+  assert.ok(!olc(paket(ikisi, { emir: { kisiler: [], olaylar: [], ayrinti: [], sozler: [], istemez: [] } })).kusurlar.includes(IKI_YAN));
+  assert.ok(!olc(paket(ikisi), KONU, "üçü birlikte olsun").kusurlar.includes(IKI_YAN));
+  // Fotoğraftaki kişi ve evi anılan kişi orada değildir; eli anılan oradadır.
+  for (const [x, kisi] of [
+    ["He holds the dog close and looks at the photo of the granddaughter on the wall, shoulders shaking", "dog"],
+    ["He carries the dog past the granddaughter's empty room, boots dragging on the boards", "dog"],
+    ["He grips the granddaughter's cold hands and pulls her up the ladder, back bending hard", "granddaughter"],
+  ]) {
+    const q = olc(paket([ILK[0], ILK[1], ILK[2], x]));
+    assert.ok(!q.kusurlar.includes(IKI_YAN), x);
+    assert.equal(yanlari(q)[3], kisi, x);
+  }
+});
+
+test("tarifi yazılmamış başka bir kişi kusurdur; cinsi yazmayan kahraman, kalabalık ve resimdeki kişi değildir", () => {
+  const sahnede = (cumle, ek) => olc(paket([ILK[0], ILK[1], cumle, ILK[3]], { ucuncu: null, ...ek }));
+  for (const [cumle, soz] of [["He lifts the old woman onto the slipway, arms locked under hers", "woman"], ["He hands the oar to a young boy on the quay, arms stretched out", "boy"]]) {
+    const p = sahnede(cumle);
+    assert.deepEqual(p.nerede[TARIFSIZ_UCUNCU], [{ no: 3, soz }], cumle);
+  }
+  // Konudaki hayvan da birden çok sahnede tarifsiz kalmaz; bir kez geçen kalır.
+  const kopekli = (n) => olc(paket([ILK[0], ILK[1], ILK[2], n > 1 ? "He carries the wet dog up the slipway in both arms, knees bending low" : ILK[3]], { ucuncu: null }));
+  assert.deepEqual(kopekli(2).nerede[TARIFSIZ_UCUNCU], [{ no: 3, soz: "the dog" }, { no: 4, soz: "the wet dog" }]);
+  assert.ok(!kopekli(1).kusurlar.includes(TARIFSIZ_UCUNCU));
+  // Tarifi yazılınca kusur biter ve sahneye girer.
+  const p = sahnede("He lifts the old woman onto the slipway, arms locked under hers", { ucuncu: { ad: "the neighbor", tarif: "an old woman with a grey bun, a long purple wool coat, a black skirt and brown leather boots" } });
+  assert.ok(!p.kusurlar.includes(TARIFSIZ_UCUNCU));
+  assert.equal(yanlari(p)[2], "neighbor");
+  const VATMAN = "A retired tram driver in a faded navy uniform coat with brass buttons, round glasses, short silver hair, grey trousers and polished black shoes";
+  for (const [cumle, ek] of [
+    ["The old man pushes the brass lever forward with both hands, shoulders leaning in", { karakter: VATMAN }],
+    ["He runs through the square as children throw petals and women wave from the balconies, arms pumping", {}],
+    ["He runs past a boy in the crowd, boots splashing through the puddles", {}],
+    ["He wipes the faded photograph of a woman with his sleeve, shoulders shaking", {}],
+    ["He carries the net past the woman's empty stall, boots dragging", {}],
+    ["The old man turns the brass key with both hands, shoulders leaning in", { karakter: BALIKCI.replace("An old fisherman in his seventies", "A fifty-five-year-old lock keeper").replace("a thick white beard, ", "") }],
+    ["He drags a man-high wooden crate across the stones, heels digging in", { karakter: BALIKCI.replace("fisherman", "sailor") }],
+  ]) assert.ok(!sahnede(cumle, ek).kusurlar.includes(TARIFSIZ_UCUNCU), cumle);
+});
+
+test("adları benzeyen iki yan kişi karışmaz; iki kişiye birden uyan söz kimseye yazılmaz", () => {
+  const BUYUK = { ad: "the older brother", tarif: "a tall teenage boy with short red hair, a green canvas jacket, black trousers and brown boots" };
+  const KUCUK = { ad: "the younger brother", tarif: "a six-year-old boy with curly blond hair, an orange striped sweater, grey shorts and blue sandals" };
+  const p = olc(paket([ILK[0], "He pulls the younger brother over the side of the boat with both arms, back bending hard", "He throws the rope to the older brother with one long swing, hips turning", "He lifts the boy by the shoulders, knees bending low"], { ikinci: BUYUK, ucuncu: KUCUK }), "Yaşlı balıkçı iki kardeşi kurtarır");
+  assert.deepEqual(yanlari(p), ["", "younger brother", "older brother", ""]);
+  const coban = olc(paket([ILK[0], "He pulls the shepherd boy over the side of the boat with both arms, back bending hard", "He throws the rope to the boy with one long swing, hips turning", ILK[0]], { ikinci: { ...KUCUK, ad: "the boy" }, ucuncu: { ...BUYUK, ad: "the shepherd boy" } }));
+  assert.deepEqual(yanlari(coban), ["", "shepherd boy", "boy", ""]);
+});
+
+test("ucuncu alanı yalnız konu ya da hikâye üç canlı sayıyorsa istenir; konuşmalı videoda istenmez", () => {
+  const ayar = { sahne: 4, sure: 20, yayin: "short" };
+  const hikaye = (kahraman = "", konusan) => ({ kurgu: { kahraman }, sahneler: SOZLER.map((seslendirme) => ({ olay: "Bir iş olur.", seslendirme, ...(konusan ? { konusan } : {}) })) });
+  const istek = (konu, h = hikaye(), a = ayar) => goruntuIstegi(konu, h, TARZLAR.sinematik, a);
+  const TEK = "Bir postacı karda son mektubu yetiştirmek için buz tutmuş köprüden geçer";
+  for (const konu of [KONU, "Üç kardeş ormanda kaybolan köpeklerini arar", "Anne kedi ile iki yavrusu selden kaçar", "Dede, torunu ve komşusu köyün kuyusunu kazar"]) {
+    assert.match(istek(konu), /"ucuncu": hikâyedeki üçüncü kişi/, konu);
+    assert.match(hikayeIstegi(konu, TARZLAR.sinematik, ayar), /konudaki öteki kişi ya da hayvanlar \(en çok iki\), başkası yok/, konu);
+  }
+  for (const konu of [TEK, "Fenerci kız sönen feneri dedesi için yeniden yakar", "Küçük tilki annesine su taşımak için yarışır", "Göçebe, develeri serbest bırakıp su kokusunu takip eder", "Kızıl saçlı kız kızağıyla kuşatılan köye annesinin ilacını götürür"]) {
+    assert.doesNotMatch(istek(konu), /ucuncu/, konu);
+    assert.match(hikayeIstegi(konu, TARZLAR.sinematik, ayar), /Kahraman ve en çok bir kişi daha; en çok iki mekân/, konu);
+  }
+  assert.match(istek(TEK, hikaye("postacı, yaşlı kadın ve köpeği")), /"ucuncu"/);
+  assert.match(istek(TEK, hikaye(), { ...ayar, emir: { kisiler: [{ ad: "a" }, { ad: "b" }, { ad: "c" }], ayrinti: [], istemez: [], olaylar: [] } }), /"ucuncu"/);
+  assert.doesNotMatch(istek(KONU, hikaye("", "kahraman")), /"ucuncu"/);
+});
+
+test("editör ucuncu alanını yazmazsa kişi kaybolmaz; eksik tarifi düzeltme turu yazdırır", async () => {
+  const ham = paket();
+  assert.deepEqual(eksigiTamamla({ sahneler: ham.sahneler }, ham).ucuncu, KOPEK);
+  assert.deepEqual(eksigiTamamla({ sahneler: ham.sahneler, ucuncu: null }, ham).ucuncu, KOPEK);
+  const eksik = paket([ILK[0], ILK[1], "He lifts the old woman onto the slipway, arms locked under hers", ILK[3]], { ucuncu: undefined });
+  const KOMSU = { ad: "the old woman", tarif: "a thin woman in her eighties with a grey bun, a long purple wool coat, a black skirt and brown leather boots" };
+  let sorulan = "";
+  globalThis.fetch = async (_, init) => {
+    sorulan = JSON.parse(init.body).messages.map((m) => m.content).join("\n");
+    return new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify({ sahneler: [], ucuncu: KOMSU }) } }] }));
+  };
+  const onceki = olc(eksik);
+  const x = await goruntuyuDuzelt({ GROQ_API_KEY: "G" }, eksik, KONU, { sahne: 4 }, onceki, 20000, [], ["openai/gpt-oss-20b"]);
+  assert.match(sorulan, /3\. sahne \("woman"\): sahnede kim olduğu ucuncu alanında yazılmamış/);
+  assert.match(sorulan, /"ikinci", "ucuncu", "nesne" alanları da/);
+  assert.ok(onceki.kusurlar.includes(TARIFSIZ_UCUNCU) && !x.paket.kusurlar.includes(TARIFSIZ_UCUNCU));
+  assert.equal(yanlari(x.paket)[2], "old woman");
+});
+
+test("kuyruktaki üç kişili işin tek sahnesi değişince herkes kendi tarifiyle kalır", async () => {
+  const p = olc(paket());
+  const is = { id: "abc", konu: KONU, tarz: "sinematik", karakter: p.karakter, dunya: p.dunya, anlatici: "sinematik", sahne_promptlari: p.sahneler.map((x) => x.prompt), prompt: "", seslendirmeler: SOZLER, sure: 20, sahneler: 4 };
+  const parca = sahneleriAyir(is);
+  assert.deepEqual([parca.ikinci.ad, parca.ucuncu.ad], ["granddaughter", "dog"]);
+  const degistir = async (sira, prompt, ek = {}, is2 = is) => {
+    let sorulan = "";
+    globalThis.fetch = async (_, init) => {
+      sorulan = JSON.parse(init.body).messages.map((m) => m.content).join("\n");
+      return new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify({ goruntu_degisir: true, yer_degisir: false, soz_degisir: false, yer: "", seslendirme: "", prompt, ...ek }) } }] }));
+    };
+    const o = panelOrtami({ GROQ_API_KEY: "G" }, 42);
+    return { r: await o.a.sahneDegistir(o.env, is2, sira, "halat kopsun"), sorulan };
+  };
+  const { r, sorulan } = await degistir(2, `He hauls the dog up the broken rope hand over hand, shoulders heaving. ${GERISI}`);
+  assert.match(sorulan, /Üçüncü kişi \(sabit\): the dog, a large shaggy/);
+  assert.deepEqual(r.senaryo.sahne_promptlari.filter((_, i) => i !== 2), is.sahne_promptlari.filter((_, i) => i !== 2));
+  assert.ok(r.senaryo.sahne_promptlari[2].includes(`${parca.ucuncu.cumle}. He hauls the dog up the broken rope`), r.senaryo.sahne_promptlari[2]);
+  assert.ok(!r.senaryo.sahne_promptlari[2].includes("granddaughter"));
+  // İki kişili işin sahnesine istekle gelen üçüncü kişi kendi tarifiyle girer.
+  const iki = { ...is, sahne_promptlari: is.sahne_promptlari.map((x, i) => (i === 2 ? x.replace(`${parca.ucuncu.cumle}. `, "").replace("the dog out of the foam by its collar", "the net out of the foam") : x)) };
+  const yeni = await degistir(2, `He drags the dog out of the foam by its collar, knees pressed against the planks. ${GERISI}`, { ucuncu: KOPEK }, iki);
+  assert.match(yeni.sorulan, /- ucuncu: yalnız istek sahneye yeni bir kişi/);
+  assert.ok(yeni.r.senaryo.sahne_promptlari[2].includes("Second character: the dog, a large shaggy brown sheepdog"), yeni.r.senaryo.sahne_promptlari[2]);
+});
