@@ -1,5 +1,5 @@
 /**
- * Devir rehberi (/devir): Mert'in botu tek başına kullanırken bilmesi gerekenler, beş kısa sayfa. "Sohbete Gönder" hepsini tek mesaj yapar: bot
+ * Devir rehberi (/devir): Mert'in botu tek başına kullanırken bilmesi gerekenler, altı kısa sayfa. "Sohbete Gönder" hepsini tek mesaj yapar: bot
  * susarsa ekran açılmaz, mesaj sohbette durur.
  *
  * Disk kirası: RunPod'daki ağ diski hiç video yapılmasa da ücret yazar ve bakiye sıfırda kalırsa silinebilir. diskZamanlayici günde bir bakar,
@@ -70,11 +70,23 @@ const SAYFALAR = {
     ],
     tuslar: [[dugme("💾 Yedek", "/yedek"), baglanti("🎬 YouTube Studio", "https://studio.youtube.com")], [baglanti("🧩 Kodu İndir", "https://github.com/Mert-Keskin3444444/Repository/archive/refs/heads/feat/evrim-motoru.zip")]],
   },
+  key: {
+    ad: "👥 Başkasına Açma",
+    satirlar: [
+      "Bana yalnız key'i olan girer. Kurucu key'in yalnız bu Telegram hesabında geçer, bir kez girersin, oturumun kapanmaz. Unutursan ben gösteririm.",
+      "🔑 <b>Key açmak</b>: Key'ler ekranında türünü ve süresini seç, Kişiye Gönder'e bas. Süre kişi girince başlar, her key tek kişiliktir.",
+      "👤 <b>Kullanıcı</b> yalnız video konusu ister. Sen kabul etmeden hiçbir şey üretilmez.",
+      "🛡 <b>Admin</b> video hazırlar. Pod ve yayın izni kapalı gelir, açarsan senin bakiyenle üretir ve kanalına yayınlar.",
+      "🚫 <b>Durdurmak</b>: key'in kartında Kapat'a bas, kişi o anda dışarıda kalır.",
+    ],
+    tuslar: [[dugme("🔑 Key'ler", "/key")]],
+  },
   yapma: {
     ad: "⛔ Sakın Yapma",
     satirlar: [
       "RunPod'da <b>video-modeller</b> adlı diski silme.",
-      "BotFather'da botun anahtarını yenileme: sakladığım bütün anahtarlar okunamaz olur, eski yedekler de yüklenmez.",
+      "BotFather'da botun anahtarını yenileme: sakladığım bütün anahtarlar okunamaz olur, eski yedekler yüklenmez, daha girilmemiş key'ler geçmez.",
+      "Telegram hesabını silip yenisini açma: seni o hesaptan tanırım. Numaranı Telegram'ın ayarlarından değiştirirsen hesabın aynı kalır.",
       "Cloudflare'de adı <b>mert-engine</b> ile başlayan iki uygulamayı silme.",
       "GitHub'daki depoyu silme ya da gizliye alma: pod kodu oradan şifresiz alır.",
     ],

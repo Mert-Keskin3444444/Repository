@@ -312,7 +312,7 @@ async function anaEkran(o) {
   ]);
   if (o.klavye || (!o.messageId && panelDurum.klavye !== SURUM)) {
     await o.a.tgCall(o.env.TELEGRAM_BOT_TOKEN, "sendMessage", { chat_id: o.chatId, text: `⌨️ Hızlı tuşlar hazır.${o.env.YETKI ? "" : "\n🧭 Neyin kurulu olduğunu, yeni özellikleri ve sırada ne olduğunu görmek için /rehber"}`, reply_markup: ALT_KLAVYE });
-    if (panelDurum.klavye !== SURUM) await yaz(o, "panel_durum", { ...panelDurum, klavye: SURUM });
+    if (!o.env.YETKI && panelDurum.klavye !== SURUM) await yaz(o, "panel_durum", { ...panelDurum, klavye: SURUM });
   }
   const onay = gecmis.filter((k) => k.durum === "onay").length;
   const bugun = gecmis.filter((k) => gun(k.ts) === gun());
