@@ -1009,7 +1009,7 @@ AYRINTI, YAKIN_YUZ, TAM_BOY = 1, 3, 4             # KADRAJLAR'daki yerleri
 # "The water stays around his waist and hides his legs": tam boy kadrajın "every limb clearly visible" sözüyle çelişir
 _ORTU = r"(?:water|mud|snow|sand|fog|mist|grass|foam)"
 GIZLI_ALT = re.compile(rf"\b({_ORTU})\b[^.;]*\bhid(?:es?|ing) (?:his|her|its|their|the) (?:legs|feet|lower (?:body|half))\b|"
-                       rf"\b(?:waist|chest|shoulder|neck)-deep in (?:the )?(?:\w+ )?({_ORTU})\b", re.I)
+                       rf"\b(?:waist|chest|shoulder|neck)-deep (?:in|into|through) (?:the )?(?:\w+ )?({_ORTU})\b", re.I)
 GIZLI_KADRAJ = "Full-figure frame: the character fills most of the height of the frame, and the opaque {} covers everything below the {}."
 _ILGEC = r"as|while|in|on|at|by|near|beside|behind|before|under|over|from|with|and"
 _EK = re.compile(rf"\b(?:{_ILGEC})\b", re.I)
@@ -3668,6 +3668,28 @@ def kucuk_ikili(bas: str, ozel: str, ikinci: str, yakin: bool) -> tuple[str, str
     return (KUCUK_IKILI if yakin else KUCUK_IKILI_TAM).format(ad, kisi), f"The {ad} is small: it is {olcu.format('forearm' if yakin else 'shin')} of the {kisi}."
 
 
+def gercek_sozu(bas: str, ozel: str, son: str, ikinci: str = "", ucuncu: str = "") -> str:
+    """Gerçek fotoğraf modeline (otonom_gercek) giden düz tarif. Kadrajda görünmeyen giysi, zemin ve çıkarılan şapka klein'in metninde de yazılmaz: beline
+    kadar suda duran balıkçının tarifindeki "brown leather boots" suyun üstüne bir bot, "brick warehouse on the right" ufka bir depo çizdirdi (29 Aralık)."""
+    import otonom_gercek
+
+    ozel = tek_olcek(ozel, bas)
+    no, yakin = _kadraj_no(ozel, bas), "outside the frame" in kadraj(ozel, bas)
+    if no != AYRINTI:
+        bas, ozel, ikinci = cikani_yaz(bas, ozel, ikinci)
+    ortak = _cumleler(bas)
+    dunya, kendi = _dunya(ortak), [c for c in ortak if c not in _dunya(ortak)]
+    if no == AYRINTI:               # kişi yalnız eli, kolu görünüyorsa anılır
+        kendi = [y for y in map(_ustu, kendi) if y] if KISININ.search(ozel) else []
+    elif yakin:
+        eylem = _cumleler(ozel)
+        ozel = " ".join(y for y in [_ustu(eylem[0]) or eylem[0], *map(_ustu, eylem[1:])] if y)
+        dunya, kendi, ikinci, ucuncu = [y for y in map(_ustu, dunya) if y], [y for y in map(_ustu, kendi) if y] or kendi, _ustu(ikinci) or ikinci, _ustu(ucuncu) or ucuncu
+    elif GIZLI_ALT.search(ozel) or aractaki(bas, ozel, no, yakin)[1]:
+        kendi = [y for y in map(_ustu, kendi) if y] or kendi
+    return tabela_resmi(otonom_gercek.sahne_metni(" ".join(kendi + dunya), ozel, son, ikinci, ucuncu))
+
+
 def sahne_promptu(bas: str, ozel: str, son: str, kimlik: str = KIMLIK, ikinci: str = "", nesne: str = "", yuzler: tuple[str, ...] = (), ucuncu: str = "") -> str:
     """yuzler: yüz portresi referans verilen kişilerin adları, kişi ve eşya portrelerinden sonraki sırayla ("the main character", "the old woman").
     Model sınırı aşan metnin sonunu, yani stili keser; onun yerine burada sırayla kısalır: kimlik cümleleri kısa hâline geçer,
@@ -4154,6 +4176,7 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
     ikisinin arasını doldurur. foto: referans dizinin görseli değil, kahramanın fotoğrafıdır.
     yalniz: biten videonun yalnız bu sahnesi (0'dan sayılır) çizilir (otonom_yeniden). Ana görsel, portreler ve öteki sahneler eski'den, o videonun
     kare kaydından gelir: kahramanın yüzü ve giysisi değişmez."""
+    import otonom_el
     import otonom_gercek
     import otonom_kimlik as kimlik
     from otonom_denetci import (GIYSILI, TEN, _anilan, _insan, _tarifi, ana_sorulari, boy_plani, cift_sorulari, kayma_sorulari, kesince_bozulan, kusur, notu,
@@ -4304,7 +4327,7 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
     bitis = dict(zip(bitis, kodlar[1 + len(ozel) + len(ek):]))
     yan_kod = dict(zip(yan_metin, kodlar[1 + len(ozel) + len(ek) + len(bitis):]))
     gc.collect()
-    duz = [tabela_resmi(otonom_gercek.sahne_metni(*x)) for x in zip(baslar, ozel, [son] * len(ozel), ikinciler, ucunculer)]
+    duz = [gercek_sozu(*x) for x in zip(baslar, ozel, [son] * len(ozel), ikinciler, ucunculer)]
     # Gerçekçi tarzda referanssız kareleri baştan, ötekileri klein'den sonra bir kez daha çizen model (otonom_gercek)
     gercek = otonom_gercek.hazirla(son, {"ana": tabela_resmi(ana_metin), "yuz": otonom_gercek.YUZ_METNI.format(tarif="", son=son)}
                                    | {("ek", t): tabela_resmi(p) for t, (_, p) in ek.items()}
@@ -4393,14 +4416,15 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
         return [(y, ("kisi", kim[id(y)]) if id(y) in kim else "yuz") for y in gorunen if (id(y) in kim or not hayvan) and kim.get(id(y)) not in fotolu]
 
     def yakin_eller(kare, i: int, tohumu: int):
-        """Küçük görünen eller yakından çizilir: Susuz Göçebe'nin on eli de yapışık parmaklıydı (Mert, 29 Aralık). Çizilen karede el eskisi kadar
-        sayılmıyorsa eski kare kalır."""
-        if ("el", i) not in gercek.kod or not (bul := getattr(denet, "eller", None)):
+        """Düzgün olmayan eller yakından, düzelene kadar yeniden çizilir: Susuz Göçebe'nin on eli de yapışık parmaklıydı (Mert, 29 Aralık: "her an
+        bakılsın düzgün değilse gene yapılsın"). Çizilen karede el eskisi kadar sayılmıyorsa eski kare kalır. Yargıç inemediyse ele
+        dokunulmaz: bir denemede yatakta duran yumruğun üstüne yüz çizildi, onu yalnız yargıç eledi."""
+        if ("el", i) not in gercek.kod or not (bul := getattr(denet, "eller", None)) or not otonom_el.hazir():
             return kare
         onceki = gercek.el
         try:
             eller = bul(kare)
-            yeni = gercek.elleri_ciz(kare, eller, ("el", i), tohumu, olc)
+            yeni = gercek.elleri_ciz(kare, eller, ("el", i), tohumu, olc, otonom_el.puan)
             if yeni is kare or len(bul(yeni)) == len(eller):
                 return yeni
         except Exception as exc:        # el düzeltmesi düşerse kare eskisi gibi sürer
@@ -4609,7 +4633,7 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
             # Tek sahnesi sonradan değişen video aynı portrelerle sürer (yalniz)
             "portreler": [{"tarif": t, "yol": os.path.join(klasor, f"{tur}_{n:02d}.png")} for n, (t, (tur, _)) in enumerate(ek.items())],
             "yanlar": {ad: os.path.join(klasor, f"yan_{ad}.png") for ad in yanlar} if len(yanlar) == 2 else {},
-            "gercek": {"kare": gercek.dokunulan, "yuz": gercek.yuz, "el": gercek.el, "dustu": gercek.dustu} if gercek else {},
+            "gercek": {"kare": gercek.dokunulan, "yuz": gercek.yuz, "el": gercek.el, "supheli_el": gercek.supheli, "dustu": gercek.dustu} if gercek else {},
             "son": son, "metinler": duz,        # klip yolu bitmiş videonun yüzünü ve bütün karesini bu sözlerle gerçek fotoğraf modelinden geçirir
             "kisiler": [[adlar[x] for x in y if x in yuzler] for y in kisiler],
             "gecmeyen": gecmeyen, "ana_gecmeyen": eski["ana_gecmeyen"] if eski else "" if bozuk_ana is None else sorular[0][bozuk_ana][0]}
