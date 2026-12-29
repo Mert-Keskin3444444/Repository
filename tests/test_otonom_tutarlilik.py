@@ -647,6 +647,19 @@ def test_sinir_asilinca_sahnenin_eylem_kamera_ve_nesne_cumlesi_dusmez():
     assert k._dusecek_sahne([], "", []) is None
 
 
+def test_sinir_asilinca_kahramanin_isi_dokudan_ve_isiktan_sonra_duser():
+    """Susuz Göçebe'nin finalinde suyu avuçlaması düşmüş, ıslak yağmurluk kalmıştı (29 Aralık)."""
+    c = ["He arrives at the dark pool.", "The raincoat is soaked at the hem.", "Low sun strikes the water.", "He bends, cupping the clear water in his hands.", "85mm lens."]
+    sira = []
+    while (i := k._dusecek_sahne(c, "A nomad of 37, lean.", ["", ""])) is not None:
+        sira.append(c.pop(i))
+    assert sira == ["The raincoat is soaked at the hem.", "Low sun strikes the water.", "He bends, cupping the clear water in his hands."]
+    for isi in ("Slowly, the nomad kneels.", "Her fingers close around the rope.", "With both hands, she lifts the lid.", "It lowers its head and drinks.", "He slowly opens the box."):
+        assert k._isini_soyler(isi, "A nomad of 37, lean."), isi
+    for degil in ("He is calm.", "She wears a red coat.", "His scarf flutters as he walks.", "A sugar cube sits in front, he runs in the middle.", "Dust rises while he digs.", "It has long ears."):
+        assert not k._isini_soyler(degil, "A nomad of 37, lean."), degil
+
+
 @pytest.mark.parametrize("stil", ["Pixar-style 3D animated film look.", "Anime film look, painted skies.", "Miniature world, tilt-shift."])
 def test_cizgi_film_tarzinda_gercek_hayvan_istenmez(stil):
     tilki = "A small red fox with a blue jacket."

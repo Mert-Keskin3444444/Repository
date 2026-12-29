@@ -3187,14 +3187,24 @@ def _dusecek(ortak: list[str], ozel: str) -> tuple[int, bool]:
     return i, tur == 2 or (tur == 1 and ortusen > 0)
 
 
+def _isini_soyler(cumle: str, bas: str) -> bool:
+    """Cümlenin öznesi kahraman ya da onun eli mi: "He bends, cupping the water", "Slowly, the nomad kneels", "Her fingers close around the rope"."""
+    adlar = "|".join(map(re.escape, {_ad(bas), *_ozel_ad(bas)} - {""})) or "-"
+    once = r"(?:(?:\w+ly|\w+ing|with|as|while|when|after|before|then|now|at last|in one)\b[^,;:]{0,60},\s+)?"
+    ozne = rf"(?:he|she|they|it|(?:the\s+)?(?:{adlar}))\s+(?!(?:is|are|was|were|has|have|wears?|seems?|looks\s+like|remains?)\b)"
+    eli = r"(?:his|her|their|its)\s+(?:(?:left|right|both|two|bare|gloved|wet|trembling|shaking)\s+)*(?:hands?|fingers|fingertips|arms?|paws?|beak|trunk)\s+"
+    return bool(re.match(rf"{once}(?:{ozne}|{eli})(?:\w+ly\s+)?[a-z]+", cumle, re.I))
+
+
 def _dusecek_sahne(cumleler: list[str], bas: str, tarifler: list[str]) -> int | None:
-    """Sınırı aşan sahnenin ilk düşecek cümlesi: sondan başa ön plan ve doku, en son ışık. Yer, eylem, kamera cümlesi ve ikinci
-    kişiyi ya da ana nesneyi anan cümle hiç düşmez."""
+    """Sınırı aşan sahnenin ilk düşecek cümlesi: sondan başa ön plan ve doku, sonra ışık, en son kahramanın ikinci işi. Yer, ilk eylem, kamera cümlesi ve
+    ikinci kişiyi ya da ana nesneyi anan cümle hiç düşmez. Susuz Göçebe'nin finalinde "He bends, cupping the clear water in his hands" düşmüş, "The raincoat is
+    soaked at the hem" kalmıştı: göçebe suyun başında elleri boş durdu (29 Aralık)."""
     ilk = 2 if cumleler and BASKA_YER.match(cumleler[0]) else 1
     olur = [i for i in range(len(cumleler) - 1, ilk - 1, -1)
             if not KAMERA.search(cumleler[i]) and _kadraj_no(cumleler[i], bas) is None
             and not any(_gecer(t, cumleler[i]) for t in tarifler)]
-    return min(olur, key=lambda i: bool(ISIK.search(cumleler[i])), default=None)
+    return min(olur, key=lambda i: (_isini_soyler(cumleler[i], bas), bool(ISIK.search(cumleler[i]))), default=None)
 
 
 # Müfettişin ceketi ve kravatı balıkçının önlüğünün altına çizildi, bir sahnede müfettiş hiç çıkmadı: eski metinle dört karenin dördü kusurlu. İki kişiyi
