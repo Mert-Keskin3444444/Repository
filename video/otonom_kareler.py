@@ -1496,6 +1496,10 @@ def _ozne_isi(kahraman: str, fiil: str, olay: str) -> re.Match | None:
     # Genç kadının sahnesinde "An old woman lies on the bed" başka biridir: belirsiz özne ancak bütün sözleri kahramanın tarifinde geçiyorsa odur
     kim, tarif = m["kim"].lower().split(), kahraman.lower()
     yeni = set(kim) - set(re.findall(r"[\w-]+", tarif)) - _HAL_SOZU
+    baska_cins = kim[-1] not in tarif and ((kim[-1] in ("woman", "girl") and re.search(r"\bhis\b", tarif) and not re.search(r"\bhers?\b", tarif))
+                                           or (kim[-1] in ("man", "boy") and re.search(r"\bher\b", tarif) and not re.search(r"\bhis\b", tarif)))
+    if baska_cins:      # taksi şoförünün (his forties) sahnesinde "The old woman sits in the back seat": başkasıdır
+        return None
     yas = {"old", "elderly"} & set(kim) and _GENC.search(tarif) or {"young", "little", "teenage"} & set(kim) and _YASLI.search(tarif)
     return None if yas or (m["tanim"] or "").lower() in ("a", "an") and yeni else m
 
@@ -2033,6 +2037,24 @@ def suyun_ustunde(kahraman: str, ozel: list[str]) -> str:
     bot = _SANDAL_YERI.search(dunya[0]) or next((m for s in ozel for c in olaylar(s) if (m := _ozne_isi(kahraman, _SANDAL_ISI, c))), None)
     ad = re.sub(r"^\S+ (?=boat)", "", next(x for x in reversed(bot.groups()) if x and re.fullmatch(_SANDAL, x, re.I)).strip().lower()) if bot else ""
     return _SANDALDA.get(ad, SANDALDA).format(ad) if ad else ""
+
+
+# "The top of a high diving tower above a blue pool": atlayıcı havuzun suyunun üstünde ayakta durdu. İki cümleyle de yere bastı (29 Aralık).
+_HAVUZ = re.compile(r"\b(?:swimming|diving|indoor|outdoor|olympic|public|hotel|training|municipal|blue|turquoise|heated|tiled)\s+(?:[\w-]+\s+)?pool\b(?!\s+(?:of|table|hall|noodle|cue))", re.I)
+_ATLAMA = re.compile(r"\b(?:diving\s+(?:tower|platform|board)|springboard|high\s+board|(?:ten|five)[- ]met(?:er|re)\s+(?:platform|tower|board))\b", re.I)
+HAVUZ_KENARI = "The character stands on the tiled edge of the pool, both feet on the tiles."
+ATLAMA_KULESI = "The character stands on the high diving platform, both feet on its floor, the pool far below."
+
+
+def havuzda(kahraman: str, ozel: list[str]) -> str:
+    """Havuzlu bir yerde, filmin çoğunda yüzmeyen insan kahramanı suyun üstünden kenara ya da atlama kulesine alan ana kare cümlesi, değilse ""."""
+    from otonom_denetci import _insan
+    yer = next(iter(_cumleler(kahraman)[1:]), "")
+    if not _HAVUZ.search(yer) or COGUL.match(kahraman) or _insan(kahraman) != 1 or re.search(r"\b(?:empty|drained|abandoned|underwater|under the water|bottom of)\b", yer, re.I):
+        return ""
+    if 2 * sum(bool(_ozne_isi(kahraman, _YUZEN_IS, next(iter(olaylar(s)), ""))) for s in ozel) >= max(len(ozel), 1):
+        return ""
+    return ATLAMA_KULESI if _ATLAMA.search(yer) else HAVUZ_KENARI
 
 
 def ip_ustunde(kahraman: str, ozel: list[str]) -> str:
@@ -2669,7 +2691,7 @@ def ana_prompt(bas: str, ozel: list[str], son: str, nesne: str = "", sira: str =
     yerde = (f"{_ad_obegi(nesne_tarifi)[:1].upper()}{_ad_obegi(nesne_tarifi)[1:]} lies on the ground beside the {_ad_obegi(bas).split(' ', 1)[-1]} and does not touch its body."
              if nesne and _yerde_durur(bas, nesne_tarifi) else "")
     ip = ip_ustunde(bas, ozel)
-    ipte = IPTE.format(ip) if ip else trapezde(bas, ozel) or suyun_ustunde(bas, ozel)
+    ipte = IPTE.format(ip) if ip else trapezde(bas, ozel) or aracta(bas, ozel) or havuzda(bas, ozel) or suyun_ustunde(bas, ozel)
     return esya_yaz(uzuvsuz_yaz(_makine(" ".join(x for x in (
         _suda(bas, son), minik_olcek(bas, son), beden, nesne, bas, yerde, ipte, "Wide master shot of this single scene: the whole body of the character is visible, "
         # Ana eşyası olmayan senaryoda (43 gerçek filmin 9'u) var olmayan bir "key object" istenmez
@@ -3123,6 +3145,70 @@ def _sirala(x: list[str]) -> str:
     return " and ".join(filter(None, (", ".join(x[:-1]), x[-1])))
 
 
+# "He sits behind the steering wheel inside the truck" geniş çekimde adamı kamyonun tamponuna oturttu, "turns the steering wheel" elinde direksiyonla yolda yürüttü,
+# "drives the old truck" kapının önünde bıraktı. Yan camdan göründüğü ve kapının bacakları örttüğü yazılınca iki yazımda da koltuğundaydı (29 Aralık).
+_KAPALI_ARAC = r"(?:car|truck|van|bus|taxi|cab(?!\s+of\b)|lorry|pickup|ambulance|minibus|limousine|minivan)"
+_KAPALI_ADI = rf"(?:the|an?|his|her)\s+(?:(?!(?:and|of|in|on|to|with|past|over|up|down|into|toy|model|open|cable|side)\b)[\w-]+,?\s+){{0,4}}?{_KAPALI_ARAC}\b(?!\s+(?:keys?|doors?|wheels?|windows?|engine|horn|seat|radio)\b|['’]s\b)"
+_CAMDAN = "seen through the open side window"
+_SOFOR = (
+    re.compile(rf"(?:sits|is\s+sitting|slumps|waits|sleeps|relaxes|leans\s+back)\s+(?:\w+ly\s+|alone\s+|back\s+)?(?:behind\s+the\s+(?:steering\s+)?wheel|at\s+the\s+wheel|in\s+the\s+(?:driver['’]?s?|front|passenger['’]?s?|back)\s+seat)"
+               rf"(?:\s+(?:inside|in|of)\s+(?P<a>{_KAPALI_ADI}))?", re.I),
+    re.compile(rf"(?:drives|is\s+driving|steers)\s+(?P<a>{_KAPALI_ADI})", re.I),
+    re.compile(r"(?:turns|grips|holds|spins|clutches|squeezes|jerks|taps|hits|yanks|twists|clings\s+to)\s+(?:on\s+)?the\s+(?:[\w-]+\s+)?steering\s+wheel\b", re.I))
+
+
+def sofor_yaz(bas: str, ozel: str) -> tuple[str, str]:
+    """(kahramanı aracın içine koyan sahne metni, aracın türü); kahraman bu sahnede kapalı bir aracın içinde değilse (ozel, "")."""
+    from otonom_denetci import _insan
+    if COGUL.match(bas) or _insan(bas) != 1 or re.search(r"\b(?:convertible|cabriolet|open-top\w*|roofless|seen from inside|toy)\b", f"{bas} {ozel}", re.I):
+        return ozel, ""
+    for i, kalip in enumerate(_SOFOR):
+        for c in olaylar(ozel):
+            if not (m := _ozne_isi(bas, f"(?P<is>{kalip.pattern})", c)):
+                continue
+            arac = m.groupdict().get("a") or (x[0] if (x := re.search(_KAPALI_ADI, " ".join([ozel, *_cumleler(bas)[1:]]), re.I)) else "")
+            if not arac:        # "A taxi driver ... grips the steering wheel"
+                is_araci = re.search(rf"\b({_KAPALI_ARAC})\s+driver\b", _cumleler(bas)[0], re.I)
+                if not is_araci and "steering wheel" not in m[0].lower():
+                    return ozel, ""         # çömlekçinin çarkı, geminin dümeni
+                arac = f"the {is_araci[1] if is_araci else 'car'}"
+            arac = re.sub(r"^(?:an?|the)\b", "the", arac, flags=re.I)
+            yeni = (f"{m['is']}{'' if m.groupdict().get('a') else f' inside {arac}'}, {_CAMDAN}," if i == 0 else f"sits in the driver's seat inside {arac}, {_CAMDAN}, and " + ("drives it" if i == 1 else m["is"]))
+            yeni_olay = c[:m.start("is")] + yeni + c[m.end("is"):]
+            return ozel.replace(c, re.sub(r",(?=[.,;]|$)", "", yeni_olay), 1), arac.split()[-1].lower()
+    return ozel, ""
+
+
+# "The open cockpit of a small red biplane high above green fields": pilot dev gibi, uçağın dışında, pervanenin yanında oturdu; "a hot air balloon basket": çocuk sepetin
+# önünde, dışarıdaydı; "the cab of an old truck": adam kamyonun önünde yolda durdu. Ana kareye içeride olduğu yazılınca üçü de içerideydi, sahneler öyle kopyaladı (29 Aralık).
+_KABIN = rf"(?:(?:driver['’]?s\s+)?cab(?:in)?|front\s+seat|driver['’]?s\s+seat|inside|interior)\s+of\s+(?:the|an?|his|her)\s+(?:(?!(?:and|of|in|on|at|toy|model)\b)[\w-]+,?\s+){{0,4}}?{_KAPALI_ARAC}\b"
+ARACTA = (
+    (re.compile(r"^(?:(?:the|an?)\s+)?(?:[\w-]+,?\s+){0,3}?open\s+cockpit\b", re.I),
+     "The character sits inside the open cockpit of the plane, only the head, the shoulders and the arms above its edge."),
+    # Yolcu uçağında ve uzay gemisinde pilot kokpitin ortasında ayakta duruyordu; bununla koltuğunda oturdu
+    (re.compile(r"^(?:(?:the|an?)\s+)?(?:[\w-]+,?\s+){0,3}?cockpit\s+of\b", re.I), "The character sits in the pilot's seat inside the cockpit, the control panel in front of the chest."),
+    (re.compile(r"^(?:(?:the|an?)\s+)?(?:[\w-]+,?\s+){0,4}?(?:balloon(?:['’]s)?\s+basket|basket\s+of\s+(?:the|an?)\s+(?:[\w-]+,?\s+){0,4}?balloon)\b", re.I),
+     "The character stands inside the basket, its wicker edge at waist height in front of the body, the legs hidden inside."),
+    (re.compile(rf"^(?:(?:the|an?)\s+)?(?:[\w-]+,?\s+){{0,3}}?{_KABIN}", re.I),
+     "The character sits in the driver's seat inside the {}, seen from the passenger side, the steering wheel in front of the chest."),
+)
+
+
+def aracta(bas: str, ozel: list[str] | None = None) -> str:
+    """Filmin yeri bir uçağın açık kokpiti, balon sepeti ya da kamyon kabiniyse kahramanı içine koyan ana kare cümlesi, değilse ""."""
+    from otonom_denetci import _insan
+    yer = next(iter(_cumleler(bas)[1:]), "")
+    cumle = next((c for kalip, c in ARACTA if kalip.search(yer)), "")
+    if not cumle or COGUL.match(bas) or _insan(bas) != 1:
+        return ""
+    # Arka koltuktaki çocuk şoför koltuğuna oturtulmaz
+    if "pilot's seat" in cumle and not re.search(r"\b(?:\w*pilot|captain|aviator|astronaut|cosmonaut|navigator|commander)\b", _cumleler(bas)[0], re.I):
+        return ""
+    surucu = "steering wheel" not in cumle or re.search(r"\b(?:drivers?|chauffeur|trucker|courier)\b", _cumleler(bas)[0], re.I) or any(kalip.search(c) for s in ozel or [] for c in olaylar(s) for kalip in _SOFOR[1:])
+    arac = m[0].lower() if (m := re.search(_KAPALI_ARAC, yer, re.I)) else ""
+    return cumle.format("cab" if arac in ("truck", "lorry", "pickup", "van") else arac) if surucu else ""
+
+
 def sahne_promptu(bas: str, ozel: str, son: str, kimlik: str = KIMLIK, ikinci: str = "", nesne: str = "", yuzler: tuple[str, ...] = ()) -> str:
     """yuzler: yüz portresi referans verilen kişilerin adları, kişi ve eşya portrelerinden sonraki sırayla ("the main character", "the old woman").
     Model sınırı aşan metnin sonunu, yani stili keser; onun yerine burada sırayla kısalır: kimlik cümleleri kısa hâline geçer,
@@ -3146,8 +3232,13 @@ def sahne_promptu(bas: str, ozel: str, son: str, kimlik: str = KIMLIK, ikinci: s
     yakin, insan = "outside the frame" in olcek, bool(_insan(bas))
     if no == YAKIN_YUZ:
         ozel = on_plansiz(ozel, nesne)
-    gizli = GIZLI_ALT.search(ozel) if no is not None and no >= TAM_BOY else None
-    if gizli:
+    arac = ""
+    if not yakin and no in (None, *range(TAM_BOY, len(KADRAJLAR))) and not re.search(rf"\b{_KABIN}", next(iter(_cumleler(bas)[1:]), ""), re.I):
+        ozel, arac = sofor_yaz(bas, ozel)       # kabinin içinde geçen filmde ana kare zaten içeridedir
+    gizli = arac or (GIZLI_ALT.search(ozel) if no is not None and no >= TAM_BOY else None)
+    if arac:
+        olcek = GIZLI_KADRAJ.format(f"door of the {arac}", "waist")
+    elif gizli:
         derin = re.search(r"\b(chest|shoulder|neck)-deep\b", ozel, re.I)
         olcek = GIZLI_KADRAJ.format((gizli[1] or gizli[2]).lower(), derin[1].lower() if derin else "waist")
     beden, ortak = gercek_beden(bas, son, yakin, _agziyla_tutar(ozel)), _cumleler(bas)
