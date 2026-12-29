@@ -135,6 +135,10 @@ test("sahne seçilir, istek yazılır, taslağı gelir; yalnız Sıraya Koy kuyr
   assert.deepEqual([yeni.hazir_video, yeni.yeniden], ["kurgu:a1", { asil: "a1", eski: VID, ses: false, ton: false, sahne: 2, paylas: false }]);
   assert.equal(b.json("cizmeden_taslak"), null);
   assert.match((await b.dokun(`/is ${yeni.id}`)).text, /Yalnız 2\. sahnesi yeniden çizilecek/);
+  // Yüklemesi tekrarlanan düzeltmede sahne yeniden çizilmez, kart da öyle demez
+  b.store.set("uret_kuyruk", JSON.stringify([{ ...yeni, hazir_video: "/workspace/outputs/x.mp4" }]));
+  assert.match((await b.dokun(`/is ${yeni.id}`)).text, /^(?![\s\S]*yeniden çizilecek)[\s\S]*yalnız YouTube'a yeniden yüklenecek/);
+  b.store.set("uret_kuyruk", JSON.stringify([yeni]));
   await b.pod({ id: yeni.id, message: "✅ HAZIR, ONAYINI BEKLİYOR: Fener\n📱 Short • 15 sn • 720p60 • 15 dk sürdü • ~$0.15", yayin: { videoId: VID2, yorum: "", baslik: "Fener" } });
   const haber = b.tg.filter((x) => x.text).at(-1);
   assert.match(haber.text, /Yalnız 2\. sahnesi yeniden çizildi\. Eski video olduğu gibi duruyor/);
