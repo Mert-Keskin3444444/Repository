@@ -9,9 +9,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { koy } from "../tools/onarim/olcum.mjs";
+import { koy, YANLISLAR } from "../tools/onarim/olcum.mjs";
 import { ornekKayit } from "../tools/onarim/ornek.mjs";
 import { ORNEK, ORNEK_DENEMESI } from "../tools/onarim/ozellik_yaz.mjs";
+import { yanlisOnar } from "../tools/onarim/yanlis.mjs";
 import { BASLIK, BOZUK, DOSYA, DUZGUN, ISLEV, boz, o, saglam, yama } from "./onarici_ornegi.mjs";
 
 const KOK = fileURLToPath(new URL("../", import.meta.url));
@@ -276,6 +277,17 @@ test("yanlış gösteren ekran: Mert söyler, bot nedenini bulur; yapay zekâ ba
   yz = ["OLMAZ: Fiyatlar kayıtlarla aynı."];
   assert.match((await onarici()).soylenen, /düzeltemedim[\s\S]*Fiyatlar kayıtlarla aynı/);
   assert.equal(deftere()[1].durum, "birakildi");
+});
+
+test("yama başka bir ekranı bozuk açtırıyorsa ikinci modele sorulmaz, yapay zekâ nerede ve neden bozulduğunu öğrenir", async () => {
+  // 29 Aralık 2026 ölçümü: üç denemenin üçü de aynı yerde takıldı, çünkü yalnız "başka ekranda NaN var" yanıtını alıyordu.
+  const h = YANLISLAR.find(([ad]) => ad === "saat_farki"), dosyalar = koy(h.slice(1), saglam), sorulan = [];
+  const kotu = "export const tarih = (ts) => { const d = new Date(ts + 10800000), n = (x) => String(x).padStart(2, \"0\"); return `${n(d.getUTCDate())}.${n(d.getUTCMonth() + 1)} ${n(d.getUTCHours())}:${n(d.getUTCMinutes())}`; };";
+  const yanit = [kotu, h[2] && `export const tarih = (ts) => ${h[2]};`].map((k) => ({ metin: yama(dosyalar[DOSYA].match(/^export const tarih = .*$/m)[0], k) }));
+  const sor = async (m, ek) => (ek?.yargic ? { metin: "EVET" } : (sorulan.push(m[1].content), yanit.shift()));
+  const s = await yanlisOnar({ dosyalar, kaset: h[4], istek: h[5], sor, testler: async () => "" });
+  assert.deepEqual([s.durum, s.denemeler.length], ["onarildi", 1], JSON.stringify(s.denemeler.map((d) => d.neden)));
+  assert.match(sorulan[1], /YOUR LAST ANSWER FAILED: Yama \/panel ekranını da değiştirdi ama orası bozuk: .*NaN.*tarih\(\) başka yerde değer verilmeden de çağrılıyor/);
 });
 
 test("yeni özellik kendi dosyasında yazılır, kullanılır, geliştirilir, bölünür ve kaldırılır", async () => {

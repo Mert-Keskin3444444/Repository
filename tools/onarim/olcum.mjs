@@ -81,7 +81,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     console.log(`${h[0]}: ${s.durum}, ${s.denemeler.length + (s.durum === "onarildi")} deneme, ${Math.round((Date.now() - bas) / 1000)} sn ${s.model || ""}`);
     if (s.durum !== "onarildi") console.log(`  ${s.not}`);
     if (s.fark) console.log(`  önce: ${s.fark.once.join(" / ")}\n  şimdi: ${s.fark.simdi.join(" / ")}`);
-    for (const d of s.denemeler) console.log(`  ✗ ${d.neden}\n${d.yama.slice(0, 900).replace(/^/gm, "    | ")}`); // örnek veridir, günlüğe yazılabilir
+    for (const d of s.denemeler) console.log(`  ✗ ${d.neden}\n${d.yama.slice(0, 2500).replace(/^/gm, "    | ")}`); // örnek veridir, günlüğe yazılabilir
     if (process.env.AYRINTI && kaset.hata) console.log(kaset.hata.mesaj, izi(kaset.hata.yigin)[0], s.yeni ? "" : s.denemeler.map((d) => d.yama).join("\n---\n"));
   }
   for (const [ad, istek] of ISTEKLER.filter(([ad]) => secilen.includes(ad))) { // yalnız adı yazılınca: her biri yapay zekânın günlük hakkından 4-7 istek yer

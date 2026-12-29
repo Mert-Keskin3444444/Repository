@@ -168,12 +168,38 @@ function enYakin(satirlar, aranan) {
 }
 
 const girinti = (s) => s.match(/^\s*/)[0].length;
+/** Satırın yalnız bir parçası (eski) gösterilip yerine yenisi yazılmış: satırın yeni hâli. Yenisi satırın bütünüyse baş ve son iki kez yazılmaz. */
+function ucuTamam(satir, eski, yeni) {
+  const [on, son] = satir.split(eski), bas = on.trim(), uc = son.trim(), butun = bas.length > 3 && yeni.startsWith(bas);
+  return (butun ? on.match(/^\s*/)[0] : on) + yeni + ((butun || uc === ";") && uc && yeni.endsWith(uc) && !eski.endsWith(uc) ? "" : son);
+}
+/**
+ * BUL ve KOY'un satırları, kopyalama kusurları giderilmiş: iki tarafta da "..." ile geçilen yer çıkar; satır satıra karşılık yazılmışsa, bir ucu eksik
+ * kopyalanan satır dosyadaki tek yerinden tamamlanır, dosyada zaten yenisi duran satır değişmiş sayılmaz.
+ */
+function eksikTamam(satirlar, bul, koy) {
+  const dolu = (m) => m.split("\n").filter((s) => s.trim()), gecilen = (s) => /^(?:\/\/\s*)?(?:\.{3}|…)$/.test(s.trim());
+  let a = dolu(bul), b = dolu(koy);
+  if (a.filter(gecilen).length === b.filter(gecilen).length) [a, b] = [a, b].map((l) => l.filter((s) => !gecilen(s)));
+  if (a.length !== b.length) return [a, b];
+  a.forEach((eski, i) => {
+    const x = eski.trim(), y = b[i].trim(), tam = (s) => satirlar.filter((z) => z.trim() === s).length;
+    if (tam(x)) return;
+    if (y.length >= 12 && tam(y) === 1) return (a[i] = b[i]);
+    const icinde = x.length < 12 ? [] : satirlar.filter((z) => z.includes(x));
+    if (icinde.length !== 1 || icinde[0].split(x).length !== 2) return;
+    a[i] = icinde[0];
+    b[i] = ucuTamam(icinde[0], x, y);
+  });
+  return [a, b];
+}
+
 /**
  * Arada satır atlanarak kopyalanmış BUL: yalnız değişen satırlar yerlerine konur, atlanan satır olduğu gibi kalır. BUL'un her satırı dosyada
  * olmalı ve değişen her parçanın yeri tek olmalıdır, yoksa null döner.
  */
 function satirSatir(satirlar, bul, koy) {
-  const a = bul.split("\n").filter((s) => s.trim()), b = koy.split("\n").filter((s) => s.trim()), es = (x, y) => x.trim() === y.trim();
+  const [a, b] = eksikTamam(satirlar, bul, koy), es = (x, y) => x.trim() === y.trim();
   const yer = (s) => satirlar.flatMap((x, i) => (es(x, s) ? [i] : []));
   // BUL'un satırları dosyada sırayla: tek yeri olan satırdan başlanır, ötekiler ona en yakın yerde aranır.
   const tek = a.findIndex((s) => yer(s).length === 1);
@@ -205,6 +231,7 @@ function satirSatir(satirlar, bul, koy) {
 function yerlestir(kod, { bul, koy }) {
   if (!bul.trim()) return { hata: "BUL bloğu boş" };
   const n = kod.split(bul).length - 1;
+  if (n === 1 && !`${bul}${koy}`.includes("\n")) return { kod: kod.split("\n").map((s) => (s.includes(bul) ? ucuTamam(s, bul, koy) : s)).join("\n") };
   if (n === 1) return { kod: kod.replace(bul, () => koy) };
   if (n > 1) return { hata: `BUL bloğu dosyada ${n} yerde var, birkaç satır daha ekle` };
   const duz = (s) => s.trim();
