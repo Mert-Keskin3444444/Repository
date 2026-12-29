@@ -1490,6 +1490,8 @@ test("sabit tarifte duygu kalmaz: kurtarılan kişi finalde de dehşet içinde �
   assert.match(z, /a teenage boy with a pale face and a torn blue jacket/);
   assert.match(await calistir("A blacksmith with hopeful, wide brown eyes, face and hands covered in soot, a leather apron and a grey beard", "a teenage boy, pale face, wearing a thick cream wool sweater"), /A blacksmith with wide brown eyes, face and hands covered in soot/);
   assert.match(await calistir("A woman, her eyes wide and terrified, her face streaked with rain, a red wool coat, black boots and a grey scarf", "a teenage boy, pale face, wearing a thick cream wool sweater"), /A woman, her face streaked with rain, a red wool coat/);
+  // Merak ve şaşkınlık da geçicidir: sabit kalınca çırak bütün filmde gözlerini belertir.
+  assert.match(await calistir(ERKEK, "a teenager with messy brown hair, wide curious eyes, wearing a tan linen tunic and dark brown breeches"), /a teenager with messy brown hair, wearing a tan linen tunic/);
   // Duygusu çıkınca kişiyi anlatmayacak kadar kısalan tarif olduğu gibi kalır.
   assert.match(await calistir(ERKEK, "a desperate, exhausted sailor, wide and fearful eyes, soaked blue jacket"), /the younger brother, a desperate, exhausted sailor/);
 });
