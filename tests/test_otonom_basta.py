@@ -224,9 +224,9 @@ def test_sonradan_duzeltilen_ve_oteki_dildeki_surum_de_parcayla_baslar(uret, mon
 
     assert yeniden.sakla("7", s["kurgu"], s["okuma"])
     uret.isler.clear()
-    yazi = yeniden.kur({"id": "y1", "altyazi": "klasik", "yeniden": {"asil": "7"}}, {"kapak": "Yeni"}, None, uret.calistir, notlar)
+    yazi = yeniden.kur({"id": "y1", "altyazi": "klasik", "yeniden": {"asil": "7"}}, {"kapak": "Yeni"}, None, uret.calistir, notlar)[0]
     assert b.suresi(yazi) == b.suresi(s["yol"]) and _srt(yazi) == _srt(s["yol"]) and not uret.isler
-    ses = yeniden.kur({"id": "y2", "anlatici_cins": "kadin", "yeniden": {"asil": "7", "ses": True}}, {"kapak": "Yeni"}, None, uret.calistir, notlar)
+    ses = yeniden.kur({"id": "y2", "anlatici_cins": "kadin", "yeniden": {"asil": "7", "ses": True}}, {"kapak": "Yeni"}, None, uret.calistir, notlar)[0]
     assert b.suresi(ses) and uret.isler[0][-1] == MERAK and _srt(ses)[0][2] == MERAK
 
 
