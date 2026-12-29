@@ -3346,11 +3346,49 @@ def _basi(tarif: str) -> str:
     return f" with {sac}" if sac else ""
 
 
-def _kim_oldugu(tarif: str) -> str:
-    """"the grandmother, a small old woman of seventy-five with white hair ..." -> "the grandmother, a small old woman of seventy-five."."""
-    ad, _, gerisi = tarif.partition(", ")
-    tur = re.split(r",|\s(?:with|wearing|in)\s", gerisi)[0].rstrip(". ")
-    return f"{ad}, {tur}." if re.match(r"an?\s", tur, re.I) else tarif
+def giysileri_dusen(tarif: str) -> str:
+    """Kişinin yüzünü anlatan sözleri kalmış, giysileri çıkmış tarifi: "the son, a thin boy with black hair, wearing an orange vest and jeans." -> "the son, a thin boy with
+    black hair.". Gözlük ve şapka kalır: büyükannenin gözlüğü portresinde vardı, metinden düşünce karede gözlüksüz çizildi (29 Aralık)."""
+    from otonom_denetci import _BASTA, _UST, _insan
+
+    giysi, kalan = re.compile(rf"\b(?:{_UST}|{_ALT_GIYSI}|collar|sleeves|buttons|belt)\b", re.I), re.compile(rf"\b(?:{_BASTA}|hair|beard|eyes|face|skin)\b", re.I)
+    if not giysi.search(tarif) or _insan(tarif) != 1:          # köpeğin tasması giysi değildir
+        return tarif
+    parcalar: list[str] = []
+    for x in re.split(r",\s+(?:and\s+)?|\s+and\s+", tarif.strip().rstrip(".")):
+        if parcalar and _SIFATLA_BITER.match(re.split(r"\b(?:wearing|in|with)\s+", parcalar[-1])[-1]) and not re.match(r"(?:an?|the|his|her|its)\b", x, re.I):
+            parcalar[-1] += f", {x}"
+        else:
+            parcalar.append(x)
+    yeni = []
+    for n, x in enumerate(parcalar):
+        if giysi.search(x) and not (n and kalan.search(x)):
+            x = re.split(r"\s*\b(?:wearing|dressed in|clad in|(?:in|with)\s+(?=(?:an?|his|her)\b))\s*", x)[0] if n < 2 else ""
+        if x:
+            yeni.append(x)
+    return ", ".join(x for x in (yeni[0], _sirala(yeni[1:]) if yeni[1:] else "") if x) + "."
+
+
+def ortadaki(bas: str, ozel: str, ikinci: str, ucuncu: str) -> int | None:
+    """Üç kişiden ortada duranın sırası (0 kahraman): "She sits between the son and the grandmother" -> 0. Söylenmiyorsa None."""
+    from otonom_denetci import _insan
+
+    adlar = [rf"\b{re.escape(_ad(x))}\b" for x in (bas, ikinci, ucuncu)]
+    if _insan(bas) == 1:
+        adlar[0] = rf"{adlar[0]}|\b(?:he|she|him|her)\b(?!\s+\w)|\bs?he\b"
+
+    def kim(x: str) -> int | None:
+        return min(((m.start(), n) for n, ad in enumerate(adlar) if (m := re.search(ad, x, re.I))), default=(0, None))[1]
+
+    for c in _cumleler(ozel):
+        if not (m := re.search(r"\bbetween\s+(?:(them|the two)\b|((?:[\w'’-]+\s+){0,3}?[\w'’-]+)\s+and\s+((?:[\w'’-]+\s+){0,3}?[\w'’-]+)(?=[,.;]|$|\s))", c, re.I)):
+            continue
+        if m[1]:                # "the dog sits between them": aradaki, işi yapan
+            return kim(re.split(r",|;|\b(?:while|as|and)\b", c[:m.start()])[-1])
+        a, b = kim(m[2]), kim(c[m.start(3):])
+        if None not in (a, b) and a != b:
+            return 3 - a - b
+    return None
 
 
 def iki_kisilik(bas: str, ozel: str, ikinci: str, yakin: bool, ucuncu: str = "") -> str:
@@ -3371,7 +3409,11 @@ def iki_kisilik(bas: str, ozel: str, ikinci: str, yakin: bool, ucuncu: str = "")
         return ad if re.match(r"(?:his|her|their|its|my)\s", ad, re.I) else f"the {ad}"        # "the his mother" değil
 
     if ucuncu:
-        uclu = [f"{adi(x)}{_basi(x)} in {_sirala(y)}" for x, y in ((bas, biz), (ikinci, onun), (ucuncu, digeri)) if y]
+        sira = [(bas, biz), (ikinci, onun), (ucuncu, digeri)]
+        # Model kişileri sayıldıkları sırayla soldan sağa dizdi: "between the son and the grandmother" oturan kaptan en solda, ortada çocuk vardı (29 Aralık)
+        if digeri and (orta := ortadaki(bas, ozel, ikinci, ucuncu)) is not None:
+            sira.insert(1, sira.pop(orta))
+        uclu = [f"{adi(x)}{_basi(x)} in {_sirala(y)}" for x, y in sira if y]
         return UC_KISILIK.format(*uclu) if digeri else IKI_KISI_VE_HAYVAN.format(_ad(ucuncu), *uclu) if gercek_beden(ucuncu) else ""
     # "A nurse of thirty": cinsi yazılmayan kişi de ötekinin giysisini giymesin
     kim = "Two people" if not a or not b else f"Two {'women' if a == 'woman' else 'men' if a == 'man' else a + 's'}" if a == b else f"A {a} and a {b}"
@@ -3628,7 +3670,7 @@ def sahne_promptu(bas: str, ozel: str, son: str, kimlik: str = KIMLIK, ikinci: s
     uzun, kisa = (x.format(tarif="{tarif}", **hayvan) for x in (IKINCI_HAYVAN, KISA_IKINCI_HAYVAN)) if hayvan else (IKINCI_KIMLIK, KISA_IKINCI)
     ek, kisa_ek, uclu_ek = (" ".join(x for x in (y, kollar, UCAN.format(ucan).strip() if ucan else "", YUZEN.format(yuzen) if yuzen else "",
                                       MERDIVEN.format(*yon, cikan) if cikan else "") if x)
-                     for y in (ek_metni(uzun, NESNE_KIMLIK + boyu, YUZ_KIMLIK), ek_metni(kisa, KISA_NESNE + boyu, KISA_YUZ), ek_metni(kisa, KISA_NESNE + boyu, KISA_YUZ, _kim_oldugu)))
+                     for y in (ek_metni(uzun, NESNE_KIMLIK + boyu, YUZ_KIMLIK), ek_metni(kisa, KISA_NESNE + boyu, KISA_YUZ), ek_metni(kisa, KISA_NESNE + boyu, KISA_YUZ, giysileri_dusen)))
     # Ana karede yazılmaz: orada beden zaten doğruydu, bu cümle yüzü maskeye çevirdi
     melez = "" if (yakin and not ikinci) or gizli or no == AYRINTI else melez_beden(bas, ikinci)
     # Yüzün yakın planında ölçeği referans görsel gösterir; başka bir yerin içinde (kibrit kutusundaki fırın) eşyalar onun boyundadır
@@ -3678,6 +3720,8 @@ def sahne_promptu(bas: str, ozel: str, son: str, kimlik: str = KIMLIK, ikinci: s
             ek = kisa_ek
         elif ucuncu and ikili and ek != uclu_ek:        # giysileri ilk cümlede, görünüşleri portrelerinde: yer ve ışık cümlesi kalsın
             ek = uclu_ek
+        elif ucuncu and ikili and ortak and (acik := giysileri_dusen(ortak[0])) != ortak[0]:
+            ortak[0] = acik
         elif altli:         # pantolon sığmıyorsa hiçbir cümlenin yerini almaz
             ortak, altli = ustlu, []
         elif ortak_no is not None and not onemli:

@@ -3634,17 +3634,43 @@ def test_uc_kisilik_metin_herkesi_kendi_giysisi_ve_referansiyla_anar(ikinci, ucu
     assert "The ferry captain leads them along the deck." in metin
 
 
+@pytest.mark.parametrize("olay, sira", [
+    ("The ferry captain sits on the wooden bench between the son and the grandmother, one arm around each of them.", 0), ("The son stands between her and the grandmother.", 1),
+    ("The grandmother sits between the ferry captain and the son.", 2), ("She hugs the son while the grandmother stands between them.", 2), ("She walks between the two, holding their hands.", 0),
+    ("She looks between the trees and the boat.", None), ("She holds the lantern between her hands and the rail.", None), ("She leads the son and the grandmother.", None)])
+def test_ortadaki_kisi_ilk_cumlede_de_ortada_sayilir(olay, sira):
+    """Model üç kişiyi sayıldıkları sırayla soldan sağa dizdi: ortada oturacak kaptan en sola geçti (29 Aralık)."""
+    assert k.ortadaki(_UC_BAS, olay, _UC_OGUL, _UC_NINE) == sira
+    ilk = k.iki_kisilik(_UC_BAS, olay, _UC_OGUL, False, _UC_NINE).split(": ")[1]
+    yerler = [ilk.index(x) for x in ("ferry captain", "the son", "the grandmother")]
+    assert sorted(range(3), key=yerler.__getitem__)[1] == (1 if sira is None else sira)
+
+
 def test_uc_kisilik_uzun_metinde_yer_ve_isik_kalir_kisi_tarifi_kisalir():
     """Giysiler ilk cümlede, görünüşler portrelerdedir; tarifler uzun kalınca mekânın ve ışığın cümlesi düşüyordu."""
-    olay = "The ferry captain leads the son and the grandmother across the wet deck, holding their hands. The son looks up at her. Yellow lamp light strikes from the left. Wide shot, 35mm lens at eye level."
+    olay = "The ferry captain leads the son and the grandmother across the wet deck. Yellow lamp light strikes from the left. Wide shot, 35mm lens at eye level."
     metin = k.sahne_promptu(_UC_BAS.replace("a white railing.", "a white steel railing, wooden benches and a round life ring on the wall. The wheelhouse door stands on the left, the orange lifeboat hangs on the right. "
                                             "Cold blue night with yellow deck lamps, navy, white and orange palette."), olay, _UC_SON, ikinci=_UC_OGUL, ucuncu=_UC_NINE,
                             nesne="the brass lantern, a palm-sized round brass lantern with scratched glass.", yuzler=("the main character", "the son", "the grandmother"))
-    assert len(metin) <= k.PROMPT_HARF and "another character: the son, a thin boy of eleven. " in metin and "one more character: the grandmother, a small old woman of seventy-five. " in metin
+    assert len(metin) <= k.PROMPT_HARF and "another character: the son, a thin boy of eleven with straight black hair. " in metin
+    assert "one more character: the grandmother, a small old woman of seventy-five with white hair in a low bun. " in metin
     assert "Yellow lamp light strikes from the left." in metin and "The wet deck of an old white ferry at night" in metin and "the seventh is the face of the grandmother" in metin
     kisa = k.sahne_promptu(_UC_BAS, "The ferry captain waves.", _UC_SON, ikinci=_UC_OGUL, ucuncu=_UC_NINE)
     assert _UC_OGUL in kisa and _UC_NINE in kisa                              # yer varsa tarifler tam kalır
-    assert k._kim_oldugu("the brown dog, a large brown dog with floppy ears.") == "the brown dog, a large brown dog." and k._kim_oldugu("the ghost, pale and thin.") == "the ghost, pale and thin."
+
+
+@pytest.mark.parametrize("tarif, yeni", [
+    ("the grandmother, a small old woman of seventy-five with white hair in a low bun and round glasses, wearing a long purple cardigan, a brown skirt and flat brown shoes.",
+     "the grandmother, a small old woman of seventy-five with white hair in a low bun and round glasses."),
+    ("the granddaughter, a seven-year-old girl with two black braids, a round freckled face, a bright red knitted sweater, blue jeans and white sneakers.",
+     "the granddaughter, a seven-year-old girl with two black braids and a round freckled face."),
+    ("the mail clerk, a man in his forties with a brown mustache and round glasses, wearing a dark blue uniform, a flat cap and black boots.",
+     "the mail clerk, a man in his forties with a brown mustache, round glasses and a flat cap."),
+    ("the caretaker, a tall man in a long, worn coat.", "the caretaker, a tall man."), ("the brown dog, a large brown dog with floppy ears and a green leather collar.", None),
+    ("the ghost, a pale thin girl.", None)])
+def test_giysileri_dusen_tarifte_yuz_ve_gozluk_kalir(tarif, yeni):
+    """Büyükannenin portresinde gözlük vardı, kısalan metinde yazmayınca karede gözlüksüz çizildi (29 Aralık)."""
+    assert k.giysileri_dusen(tarif) == (yeni or tarif)
 
 
 def test_ucuncu_kisi_sahneye_kendi_portresiyle_girer(tmp_path, monkeypatch):
