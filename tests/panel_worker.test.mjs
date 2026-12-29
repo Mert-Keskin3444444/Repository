@@ -590,6 +590,19 @@ test("yorum yanıtı yalnız izleyicinin yanıtlanmamış yorumuna yazılır; ka
   assert.ok(!/metin c[12]/.test(b.metinler()));
 });
 
+test("iş kartı üretmeden önce tahmini süreyi ve ücreti yazar; ölçülmüş video yoksa süre uydurmaz", async () => {
+  const kart = async (gecmis, ek = {}) => {
+    const b = kur({ kv: { uret_kuyruk: [is("a", { sure: 15, ...ek })], uretim_gecmis: gecmis } });
+    await b.dokun("/is a");
+    return b.son().text;
+  };
+  const ayni = gecmisKaydi("g1", "yayinda", { sure: 15, dk: 24, usd: 0.24 }), farkli = gecmisKaydi("g2", "yayinda", { sure: 30, dk: 50, usd: 0.5 });
+  assert.match(await kart([ayni, farkli]), /⏱ Tahmini 24 dk • \$0[.,]24 \(bu ayardaki/);
+  assert.match(await kart([farkli]), /⏱ Tahmini 50 dk • \$0[.,]50 \(son videolarının ortalaması, ayarları farklı\)/);
+  assert.match(await kart([]), /⏱ Pod açıkken saati \$0[.,]59; ilk videondan sonra/);
+  assert.ok(!/⏱/.test(await kart([ayni], { yeniden: { ses: "kadin" } })), "çizmeden düzeltme üretim gibi hesaplanmaz");
+});
+
 test("yakın planı olmayan kısa video sinema kurgusu gibi gösterilmez; süre tahmini yakın planlıyla karışmaz", async () => {
   const ara = [{ sahne: 2, prompt: "x" }];
   const gecmis = [gecmisKaydi("g1", "yayinda", { sure: 15, dk: 30, usd: 0.3, kurgu: "sinema" }), gecmisKaydi("g2", "yayinda", { sure: 15, dk: 20 })];
