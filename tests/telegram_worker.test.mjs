@@ -724,7 +724,7 @@ test("listeden seçilen konu ve tarzı kuyruğa taşınır", async () => {
   await b.dokun(dugmeler(b.son())[3].callback_data);
   const [is] = b.kuyruk();
   assert.equal(is.tarz, "korku");
-  assert.ok(is.sahne_promptlari[0].includes("psychological thriller"));
+  assert.ok(is.sahne_promptlari[0].includes("Real live-action thriller film frame"));
 });
 
 test("Kendi Konumu Yaz: yanıt video konusu olur, başka mesajlar etkilenmez", async () => {
@@ -1101,7 +1101,7 @@ test("serbest yazılan konuda tarz konuya göre seçilir; kullanıcının seçti
   };
   const korku = await uret("/uret terk edilmiş hastanede bir gece", "korku");
   assert.equal(korku.is.tarz, "korku");
-  assert.ok(korku.is.sahne_promptlari.every((x) => x.includes("Moody psychological thriller look")));
+  assert.ok(korku.is.sahne_promptlari.every((x) => x.includes("Real live-action thriller film frame")));
   assert.match(korku.son, /Korku/);
   for (const bozuk of [undefined, "yok", "constructor", "fener"]) {
     assert.equal((await uret("/uret kapı", bozuk)).is.tarz, "sinematik");
@@ -1209,7 +1209,7 @@ test("ejderha videosu: kediye benzetilen boy, bıyık, pelerin, ad ve bütün ka
   assert.doesNotMatch(son, /insan bedeni/);
   // İstemin renk kuralı tarife sızıyor.
   const eldiven = await uret((p) => { p.karakter = "A man in his late 20s with short dark hair, a navy blue parka and bright neon orange gloves which are his single saturated color detail."; for (const x of p.sahneler) x.prompt = x.prompt.replaceAll("It walks", "He walks"); });
-  assert.match(eldiven.is.karakter, /bright neon orange gloves$/);
+  assert.match(eldiven.is.karakter, /bright orange gloves$/);
   // İnsanın adı da düşer, bıyığı kalır; kedi kedidir.
   const kadin = await uret((p) => { p.karakter = "A young woman named Selin with black hair, wearing a red coat, about as tall as a horse"; for (const x of p.sahneler) x.prompt = x.prompt.replace("It walks", "Selin runs"); });
   assert.match(kadin.is.karakter, /^A young woman with black hair, wearing a red coat, man-high/);
@@ -2133,11 +2133,11 @@ test("prompt model sınırını aşmaz: ayrıntılardan tam cümle düşer; eyle
   await b.dokun("/uret_sec k1");
   const [ilk] = b.kuyruk()[0].sahne_promptlari;
   assert.ok(ilk.length <= 1600 && ilk.length > 1400, String(ilk.length));
-  assert.match(ilk, /leaps over a fallen trunk\. .*dark trunks\. A low tracking shot follows its feet\. Moody psychological thriller look.*mist\.$/);
+  assert.match(ilk, /leaps over a fallen trunk\. .*dark trunks\. A low tracking shot follows its feet\. Real live-action thriller film frame.*film grain\.$/);
   // Kamera hiç yazılmamışsa hazır bir hareket eklenir ve o da sınıra sığar.
   const ikinci = b.kuyruk()[0].sahne_promptlari[1];
   assert.ok(ikinci.length <= 1600 && ikinci.length > 1400, String(ikinci.length));
-  assert.match(ikinci, /rolls down the hill\. .*A close-up shot pushes in.* Moody psychological/);
+  assert.match(ikinci, /rolls down the hill\. .*A close-up shot pushes in.* Real live-action thriller/);
 });
 
 test("07vl8b6t: ilk karede donan şimşek promptlardan çıkarılır, eylem ve şimşekle ilgisiz sözler kalır", async () => {
@@ -3216,7 +3216,7 @@ test("kahramanın sabit tarifinde o anın yüz ifadesi kalmaz, görünüşü kal
     return b.kuyruk()[0].karakter;
   };
   const BAS = "A young man in his early twenties, lean and wiry, with short messy brown hair and pale skin.";
-  const CEKET = "He wears a dark grey waterproof jacket with a neon orange zipper pull";
+  const CEKET = "He wears a dark grey waterproof jacket with an orange zipper pull";
   assert.equal(await tarif(`${BAS} ${CEKET}. His eyes are wide and urgent, his face streaked with rain.`), `${BAS} ${CEKET}. His face streaked with rain`);
   assert.equal(await tarif(`${BAS} His jaw is clenched. ${CEKET}, his gaze intense and focused.`), `${BAS} ${CEKET}`);
   // Baştaki ifade düşünce özneden yoksun yarım cümle kalmaz.
@@ -3305,7 +3305,7 @@ test("sınır aşılınca önce doku ve ön plan düşer, ışık ve finaldeki e
   const { prompt, istek } = await kos({}, `Soaked, he hauls the thick hemp rope hand over hand, shoulders heaving, heels digging into the wet granite slabs of the pier. His whole weight leans back against the pull, teeth gritted, eyes locked on the far end of the rope. The rope jerks forward and squeezes water out of its strands onto the stone. ${DOKU} ${ON} ${BRANDA} ${ISIK} Waist-up medium handheld shot, 40mm lens, eye-level, drifting forward with his pull, focus on his hands and shoulders.`);
   for (const x of prompt.slice(1)) {
     assert.ok(x.length <= 1600 && x.length > 1450, String(x.length));
-    assert.ok(x.includes("leaves the far side of his face in deep shadow") && !x.includes(DOKU) && x.includes("squeezes water out of its strands") && x.includes("40mm lens, eye-level, drifting forward with his pull"), x);
+    assert.ok(x.includes("leaves the far side of his face in soft open shade") && !x.includes(DOKU) && x.includes("squeezes water out of its strands") && x.includes("40mm lens, eye-level, drifting forward with his pull"), x);
   }
   // Finalin izi (açılmış branda) yalnız son sahnede öne geçer.
   assert.ok(prompt[2].includes(BRANDA), prompt[2]);

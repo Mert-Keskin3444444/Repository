@@ -1,0 +1,85 @@
+/**
+ * Gerçekçi tarzda boya gibi duran sözler. Mert (29 Aralık): "ortam, yüz, ten, görünüş çizgi film kalitesinde".
+ *
+ * Kare modeli sözü olduğu gibi boyar: "blazing orange sky" düz turuncu bir duvar, "half of his face in shadow" ortadan ikiye bölünmüş
+ * simsiyah bir yüz çizdi (Susuz Göçebe). Yazara kural söylenir, kaçanı burası düzeltir. Çizilen görünümlere dokunulmaz.
+ */
+const RENK = "(?:red|crimson|scarlet|orange|amber|copper|yellow|gold(?:en)?|green|emerald|lime|teal|turquoise|cyan|blue|cobalt|purple|violet|magenta|pink|coral)";
+const BOYA = "(?:blazing|fiery|vivid|vibrant|neon|electric|lurid|flaming|garish|dazzling|(?:(?:highly|richly|deeply)[ -])?saturated)";
+const TON = "(?:deep|pale|dark|bright|light|soft|rich|dusty|dull|burnt|blood|rose|hot|faint|warm|burning|glowing|molten|brilliant|intense|luminous)";
+// "Neon green pharmacy sign" gerçekten ışıklı tabeladır.
+const BOYA_SOZU = new RegExp(`\\b(?:(an?)\\s+)?${BOYA}(?:(?:\\s*,\\s*|\\s+and\\s+|\\s+)${BOYA})*(?:\\s*,\\s*|[\\s-]+)(?=((?:${TON}[\\s-]+)?${RENK})\\b(?!(?:[\\s-]+[\\w-]+){0,2}\\s+(?:signs?|lights?|tubes?|lamps?|letters|glow)\\b))(\\w)`, "gi");
+const tanim = (bir, ad) => (bir ? `${bir[0]}${/^[aeiou]/i.test(ad) ? "n" : ""} ` : "");
+/** "Vivid red wool scarf" düz boya gibi çizilir: rengin adı kalır, abartısı düşer. */
+export const boyasiz = (metin) => (typeof metin === "string" ? metin.replace(BOYA_SOZU, (m, bir, ad, harf) => tanim(bir, ad) + (!bir && /^[A-Z]/.test(m) ? harf.toUpperCase() : harf)) : metin);
+
+const YUZ_YANI = "(?:hal(?:f|ves)|sides?|cheeks?|face|head|features|profile|rest|part(?:ly|ially)?|eyes?|jaw)";
+const KOYU = "(?:(?:deep|dark|full|heavy|hard|harsh|black|pitch|inky|total|complete|dense|thick|near|stark|sharp|cold)[\\s-]+)*(?:shadows?|darkness|blackness|shade)\\b";
+const YUZ_GOLGESI = new RegExp(`(\\b${YUZ_YANI}\\b[^.,;]{0,40}?\\bin\\s+)${KOYU}(?!\\s+(?:of|under|beneath|behind)\\b)`, "gi");
+/** Yüzün yarısını simsiyah bırakan ışık: yönü kalır, gölgedeki yan da görünür ("open shade" fotoğrafçının yumuşak gölgesidir). */
+export const yumusakGolge = (metin) => (typeof metin === "string" ? metin.replace(YUZ_GOLGESI, "$1soft open shade").replace(/\bhalf-lit (?=face|head|profile)/gi, "softly lit ") : metin);
+
+const GOK = "(?:sky|skies)";
+const HER_RENK = `(?:${RENK}|indigo|gr[ae]y|black|white|silver|navy)`;
+const GOK_BOYASI = /\b(?:red|crimson|scarlet|orange|amber|copper|yellow|gold(?:en)?|green|emerald|lime|teal|turquoise|purple|violet|magenta|pink|coral)\b/i;
+const GOK_DIZISI = `(?:${TON}[\\s-]+|${BOYA}[\\s-]+)*${HER_RENK}(?:(?:\\s*,\\s*(?:and\\s+)?|\\s+and\\s+|[\\s-]+)(?:${TON}[\\s-]+|${BOYA}[\\s-]+)*${HER_RENK})*`;
+const ONDEKI = new RegExp(`\\b(?:(an?)\\s+)?(${GOK_DIZISI})((?:\\s+(?!(?:and|or|of|in|on|with|under)\\b)[a-z-]+){0,2}?)\\s+(${GOK})\\b`, "gi");
+const FIIL = "(?:is|are|glows?|burns?|blazes?|turns?|hangs)";
+const BAG = `(?:now|all|with|in|an?|the|hints?|streaks?|bands?|shades?|of|tinged|tinted|streaked|painted|washed|stained|lit|ablaze|glowing|burning|${TON}|${BOYA})`;
+const ARDINDAN = new RegExp(`\\b(${GOK})(\\s+(?:overhead|above(?!\\s+(?:the|an?|his|her|its)\\b)))?(?:,(?=\\s+(?:now\\s+)?(?:tinged|tinted|streaked|painted|washed|stained|lit|ablaze|glowing|burning)\\b))?((?:\\s+(?:${FIIL}|${BAG}))+)\\s+(${GOK_DIZISI})(?:\\s+(?:light|glow|haze|hues?|tones?|blaze))?(?![^.,;]*\\bhorizon\\b)(?=\\s*(?:[,.;!]|$)|\\s+(?:at|over|and|as|behind|in|with|while|above|during|near)\\b)`, "gi");
+const ALCAK_GUNES = /\b(?:sunset|sundown|sunrise|daybreak|dusk|dawn|twilight|golden hour|late[- ]afternoon|early morning|evening)\b/i;
+const KAPALI = /\b(?:overcast|storm(?:s|y|ing)?|rain(?:s|y|ing|fall)?|thunder\w*|downpour|heavy (?:grey |gray |dark )?clouds|snow(?:s|y|ing|fall)?|blizzard|fogg?y?)\b/i;
+const GECE = /\b(?:night|midnight|moonlight|moonlit|starlit|starry)\b/i;
+// Göğün gerçekten boyandığı dünya: kızıl gezegen, kum fırtınası, yangın, kuzey ışığı. Orada yalnız abartı sözü düşer.
+const BOYALI_DUNYA = /\b(?:mars|martian|planet|alien|moon base|aurora|northern lights|volcan\w*|lava|wildfire|burning (?:city|forest|building)|sand ?storm|dust ?storm|haboob|eclipse|nebula|underwater)\b/i;
+const UFUK = / with an? (?:[\w-]+ ){0,3}(?:glow|haze) (?:low )?(?:on|near|along|at|above) the horizon/gi;
+/** Dünya tarifindeki göğü gerçek fotoğraftaki gibi yazar: gündüz soluk mavi ve puslu, renk yalnız alçak güneşte ve ufka yakın. */
+export const gercekGok = (dunya) => {
+  if (typeof dunya !== "string" || BOYALI_DUNYA.test(dunya)) return dunya;
+  const kapali = KAPALI.test(dunya), alcak = !kapali && ALCAK_GUNES.test(dunya), gece = !ALCAK_GUNES.test(dunya) && GECE.test(dunya);
+  const parilti = (renk) => ` with a soft ${/orange|red|crimson|scarlet|amber|copper|coral/i.test(renk) ? "orange" : /gold|yellow/i.test(renk) ? "golden" : "pink"} glow on the horizon`;
+  const renk = gece ? "dark blue" : kapali ? "muted grey" : alcak ? "pale" : "pale hazy blue";
+  return dunya
+    .replace(ONDEKI, (m, bir, dizi, ara, gok) => (GOK_BOYASI.test(dizi) ? `${tanim(bir, renk)}${renk}${ara} ${gok}${alcak ? parilti(dizi) : ""}` : m))
+    .replace(ARDINDAN, (m, gok, yon = "", bag, dizi) => {
+      if (!GOK_BOYASI.test(dizi)) return m;
+      const fiil = new RegExp(`\\b${FIIL}\\b`, "i").test(bag) ? (gok === "skies" ? " are" : " is") : ",";
+      return `${gok}${yon}${fiil} ${renk}${alcak ? parilti(dizi) : ""}`;
+    });
+};
+/** Sahne göğe renk yazamaz; ufuktaki parıltı yalnız dünya tarifindedir. */
+export const ufuksuz = (dunya) => dunya.replace(UFUK, "");
+
+/** Görüntü yazarının isteğindeki üç söz; çizilen görünümde ve tanıtımda eskisi kalır. */
+export const gercekciMi = (stil) => stil?.grup === "gercek";
+/** Rengi de gerçek olan tarz: neon şehrin göğü ve yağmurluğu parlak olabilir, siyah beyaz filmde renk zaten yazılmaz. */
+export const gercekRenkli = (stil) => gercekciMi(stil) && !stil.tekTon && !/\bneon\b/i.test(stil.gorsel || "");
+export const giysiRengi = (stil) =>
+  gercekRenkli(stil)
+    ? 'TEK ayırt edici renk olsun, gerçek kumaş boyası gibi ("[brick red] wool"; vivid, neon yazma)'
+    : "TEK doygun renk olsun";
+export const gokMaddesi = (stil) =>
+  gercekRenkli(stil)
+    ? "göğün gerçek rengi (gündüz soluk mavi ya da gri; sıcak renk yalnız batımda, ufukta)"
+    : "gökyüzünün rengi";
+export const yuzIsigi = (stil) =>
+  gercekciMi(stil)
+    ? 'yandan yumuşakça vurur, yüzün öteki yanı da açıkça seçilir ("the shaded side of [his] face still softly lit")'
+    : "yandan ya da arkadan vurur, yüzün bir yanı gölgede kalır";
+
+// Parlak rengi Mert kendisi istediyse kalır; "üç canlı", "alevler" renk değildir.
+const PARLAK_ISTEK = /fosforlu|(?:canlı|parlak|neon|doygun|alev)\s+(?:renk|kırmızı|turuncu|sarı|yeşil|mavi|pembe|mor)|cırtlak/;
+/** p: yazarın paketi. sabit: yalnız bir sahnesi değişen işte kahraman ve dünya öteki sahnelerle aynı kalmalı. */
+export const gercekcilestir = (p, stil, istenen, sabit) => {
+  if (!gercekciMi(stil) || !p) return p;
+  const renk = !gercekRenkli(stil) || PARLAK_ISTEK.test(istenen) ? (x) => x : boyasiz;
+  const kisi = (k) => (k?.tarif ? { ...k, tarif: renk(k.tarif) } : k);
+  const sahne = (x) => (x && typeof x === "object" ? { ...x, prompt: renk(yumusakGolge(x.prompt)), yer: renk(x.yer), ara: renk(x.ara) } : x);
+  return {
+    ...p,
+    ...(sabit ? {} : { karakter: renk(p.karakter), dunya: renk(p.dunya), ...(p.ikinci ? { ikinci: kisi(p.ikinci) } : {}), ...(p.ucuncu ? { ucuncu: kisi(p.ucuncu) } : {}), ...(p.nesne ? { nesne: kisi(p.nesne) } : {}) }),
+    ...(Array.isArray(p.sahneler) ? { sahneler: p.sahneler.map(sahne) } : {}),
+  };
+};
+
+export const GERCEKCILIK_KURALLARI = [boyasiz, BOYA_SOZU, yumusakGolge, YUZ_GOLGESI, gercekGok, ONDEKI, ARDINDAN, ALCAK_GUNES, KAPALI, GECE, BOYALI_DUNYA, GOK_BOYASI, ufuksuz, UFUK, gercekRenkli, giysiRengi, gokMaddesi, yuzIsigi, PARLAK_ISTEK, gercekcilestir];
