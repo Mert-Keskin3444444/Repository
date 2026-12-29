@@ -106,7 +106,7 @@ def test_gorunebilecek_baska_kisi_varsa_sayi_sorulmaz(bas, ozel):
     *((f"{x} with a soot-streaked face. {DUNYA}.", "He runs along the wall.") for x in (
         "A young surgeon", "An old wizard", "A tired policeman", "A 40-year-old photographer"))])
 def test_tek_kahramanda_sayi_sorulur(bas, ozel):
-    assert {"kisi", "el", "ayak"} <= set(_turler(bas, ozel)) and {"kisi", "el", "ayak"} == {t for t, *_ in d.ana_sorulari(bas)} - {"gorunum", "yas", "orta", "cins"}
+    assert {"kisi", "el", "ayak"} <= set(_turler(bas, ozel)) and {"kisi", "el", "ayak"} == {t for t, *_ in d.ana_sorulari(bas)} - {"gorunum", "yas", "orta", "cins", "bacak"}
 
 
 @pytest.mark.parametrize("bas", ["A Viking longship with a red sail", "An old oak tree 300 years old", "A tiny dragon, 300 years old, with green scales",
@@ -265,6 +265,24 @@ def test_balikta_insan_bacagi_sorulur():
     assert soru not in d.sahne_sorulari(bas, "The girl touches the koi. Full-body shot, 35mm lens.", "the girl, a girl of nine in a red coat.")
     assert not any(t == "uzuv" for t, *_ in d.ana_sorulari("A brown wolf. A forest.") + d.ana_sorulari("A tall man in a grey coat. A street."))
     assert 0.61 < d.ESIK["uzuv"] < 0.99 and d.onarim_metni(bas, soru) == ""
+
+
+def test_pantolonu_yazan_kahraman_ciplak_bacakli_cizilirse_geri_cevrilir():
+    """Göçebe tarifinde pantolon yazarken montunun altında çıplak bacakla çizildi, denetçi geçirdi (29 Aralık): kusurlu on dokuz kare en çok 0,67."""
+    gocebe = "A nomad in his thirties, his long fair hair tied back, wearing plain dark trousers, a sand-colored raincoat and dusty leather boots. A wide desert."
+    soru = ("bacak", "Does the man have bare legs?", False)
+    assert soru in d.ana_sorulari(gocebe) and soru in d.sahne_sorulari(gocebe, "He walks along the tracks.")
+    assert soru in d.sahne_sorulari(gocebe, "He kneels beside the camel.", "the camel, a tall brown camel with a red saddle")
+    for ozel in ("He rolls up his trousers and wades into the pool.", "He walks barefoot over the sand.", "He stands knee-deep in the pool.", "He pulls off his boots.",
+                 "He rolls his dark trousers up to the knee.", "He crawls across the stone floor.", "The rushing water swirls around his waist and hides his legs."):
+        assert not any(t == "bacak" for t, *_ in d.sahne_sorulari(gocebe, ozel)), ozel
+    for ozel in ("He rolls up his sleeves.", "He takes off his hat.", "He pulls the torn map out of the coat."):
+        assert soru in d.sahne_sorulari(gocebe, ozel), ozel
+    for tarif in (gocebe.replace("plain dark trousers, ", ""), gocebe.replace("plain dark trousers", "torn trousers rolled to the knee"), "A brown wolf. A forest.",
+                  "Two men in dark trousers and grey coats. A street."):
+        assert not any(t == "bacak" for t, *_ in d.ana_sorulari(tarif)), tarif
+    assert not any(t == "bacak" for t, *_ in d.sahne_sorulari(gocebe, "She hands him the cup.", "Mara, a woman of thirty with black hair in a short green dress"))
+    assert 0.60 < d.ESIK["bacak"] < 0.80 and d.onarim_metni(gocebe, soru) == ""
 
 
 @pytest.mark.parametrize("isi", ["bird watcher", "luthier", "piano tuner", "chimney sweep", "stonemason", "cartographer", "gondolier", "bell ringer", "kite maker", "outlaw", "drifter",

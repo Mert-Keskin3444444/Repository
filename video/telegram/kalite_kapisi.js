@@ -25,7 +25,6 @@ const ADLAR = {
   baska_ses: "sözleri seçtiğin ses yerine hazır anlatıcı okudu",
   dudak: "konuşanın dudağı söze uymuyor",
   bolum: "filmde bir bölüm eksik",
-  kare_ten: "ten oyuncak gibi duruyor",
 };
 const adi = (kod) => ADLAR[kod] || KUSURLAR[kod.startsWith("kare_") ? DENETCI[kod.slice(5)] : kod]?.ad || "kare, tarifine uymuyor";
 const gecerli = (kusur) => (Array.isArray(kusur) ? kusur : []).filter((k) => typeof k?.kod === "string").map((k) => ({ ...k, sahne: Array.isArray(k.sahne) ? k.sahne.map(Number).filter(Boolean) : [] }));
