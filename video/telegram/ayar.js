@@ -7,6 +7,7 @@
 import { ABONE, ALTYAZILAR, imzaOku } from "./gorunum.js";
 import { ANA, ciz, dugme, e, hesap, ortalama, para } from "./panel.js";
 import { fikirSatiri } from "./fikir.js";
+import { muzigimSecili } from "./muzigim.js";
 import { sesimSozu } from "./sesim.js";
 import { bosaltTusu, kalanPlanNotu } from "./takvim.js";
 import { GRUPLAR, ornekResmi } from "./tarz.js";
@@ -69,9 +70,9 @@ function degerBul(alan, ham) {
 /** Yeni video ayarları. Site, asistan, dizi ve oto-fabrika da bunu okur. */
 export async function videoAyari(env, kvGet) {
   const alanlar = acikAyarlar();
-  const [imza, abone, sesim, ...degerler] = await Promise.all([imzaOku(env, kvGet), kvGet(env, ABONE), sesimSozu(env, kvGet), ...alanlar.map(([, t]) => kvGet(env, t.kv))]);
+  const [imza, abone, sesim, muzigim, ...degerler] = await Promise.all([imzaOku(env, kvGet), kvGet(env, ABONE), sesimSozu(env, kvGet), muzigimSecili(env, kvGet), ...alanlar.map(([, t]) => kvGet(env, t.kv))]);
   const a = Object.fromEntries(alanlar.map(([k, t], i) => [k, degerBul(k, degerler[i]) || t.varsayilan]));
-  return { ...a, sure: Number(a.sure), sahne: Math.ceil(Number(a.sure) / PARCA_SN), ...(imza === undefined ? {} : { imza }), ...(abone ? { abone: true } : {}), ...(sesim ? { sesim } : {}) };
+  return { ...a, sure: Number(a.sure), sahne: Math.ceil(Number(a.sure) / PARCA_SN), ...(imza === undefined ? {} : { imza }), ...(abone ? { abone: true } : {}), ...(sesim ? { sesim } : {}), ...(muzigim ? { muzigim } : {}) };
 }
 
 /** Kaydeder ve yeni ayarları döndürür. KV'den yeniden okunmaz: başka bölgenin eski kopyası ekranda görünmesin. */
@@ -82,7 +83,7 @@ async function ayarYaz(o, ayar, alan, deger) {
 }
 
 const yakinPlan = (ayar) => (ayar.kurgu !== "sinema" ? 0 : ayar.sahne >= 6 ? 2 : ayar.sahne >= 3 ? 1 : 0);
-const anlaticiEki = (ayar) => [ayar.sesim ? `🎤 ${e(ayar.sesim.ad)}` : ayar.cins !== "oto" && degerAdi("cins", ayar.cins), ayar.muzik !== "oto" && degerAdi("muzik", ayar.muzik)].filter(Boolean).map((x) => ` • ${x}`).join("");
+const anlaticiEki = (ayar) => [ayar.sesim ? `🎤 ${e(ayar.sesim.ad)}` : ayar.cins !== "oto" && degerAdi("cins", ayar.cins), ayar.muzigim && ayar.muzik !== "yok" && `🎼 ${e(ayar.muzigim.ad)}`, ayar.muzik !== "oto" && degerAdi("muzik", ayar.muzik)].filter(Boolean).map((x) => ` • ${x}`).join("");
 const ozetSatirlari = (ayar) => acikAyarlar().filter(([, t]) => !t.ust).map(([k, t]) => `${t.ad}: <b>${degerAdi(k, ayar[k])}</b>${k === "sure" ? ` (${ayar.sahne} sahne)` : k === "anlatici" ? anlaticiEki(ayar) : ""}`);
 export const ayarOzeti = (ayar) => ["yayin", "sure", "res"].map((k) => degerAdi(k, ayar[k])).join(" • ");
 
@@ -133,11 +134,11 @@ export async function secenekEkrani(o, alan, secili, komut, geri, ust = "", ek =
   );
 }
 
-/** Ayarın kendi ekranı; anlatıcınınkinde anlatanın cinsi, müziğin düzeyi ve klonlanan sesler de durur. */
+/** Ayarın kendi ekranı; anlatıcınınkinde anlatanın cinsi, müzik ve klonlanan sesler de durur. */
 function alanEkrani(o, ayar, alan, not = "") {
   const k = VIDEO_AYAR[alan].ust || alan;
   const satir = (alt) => Object.entries(VIDEO_AYAR[alt].degerler).map(([d, x]) => dugme(`${d === ayar[alt] ? "✅ " : ""}${x.ad}`, `/video_ayar ${alt} ${d}`));
-  const ek = k === "anlatici" ? [satir("cins"), satir("muzik"), [sesDugmesi(ayar), dugme("🗣 Okunuş Defteri", "/telaffuz")]] : [];
+  const ek = k === "anlatici" ? [satir("cins"), satir("muzik"), [dugme(`🎼 Kendi Müziğim${ayar.muzigim ? `: ${ayar.muzigim.ad}` : ""}`, "/muzigim")], [sesDugmesi(ayar), dugme("🗣 Okunuş Defteri", "/telaffuz")]] : [];
   return secenekEkrani(o, k, ayar[k], `/video_ayar ${k}`, dugme("⬅ Video Ayarları", "/video_ayar"), not, ek);
 }
 

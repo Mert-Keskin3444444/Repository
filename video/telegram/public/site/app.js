@@ -857,6 +857,7 @@ const ARACLAR = [
     ["/plan", "Haftalık plan", "Gelecek yedi günün konuları, tek dokunuşla onayla."],
     ["/gunler", "Özel günler", "Yaklaşan bayram ve günlere uygun film fikirleri."],
     ["/sesim", "Ses klonlama", "Videoları kendi sesin ya da izin veren bir yakının anlatsın."],
+    ["/muzigim", "Kendi müziğim", "Videolarda anlatımın altında senin müziğin çalsın."],
     ["/telaffuz", "Okunuş defteri", "Yanlış okunan ad bir kez yazılır, hep doğru okunur."],
     ["/imza", "Kanal imzası", "Videonun köşesinde duran yazı ve sondaki Abone Ol etiketi."],
   ]],

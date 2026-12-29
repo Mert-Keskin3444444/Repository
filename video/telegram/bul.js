@@ -28,6 +28,7 @@ const EKRANLAR = [
   ["/altyazi", "🔤 Altyazı Stili", "yazı renk font"],
   ["/imza", "✍️ Kanal İmzası", "köşedeki yazı logo filigran kanal adı abone ol etiketi"],
   ["/sesim", "🎙 Ses Klonlama", "kendi sesim anlatıcı kayıt klon"],
+  ["/muzigim", "🎼 Kendi Müziğim", "müzik şarkı fon parça ekle yükle"],
   ["/telaffuz", "🗣 Okunuş Defteri", "yanlış okunan ad telaffuz söyleyiş müzik düzeyi"],
   ["/kat_yt", "📺 Yayın", "youtube yayınlama"],
   ["/yayin_mod", "🚀 Yayın Modu", "otomatik onay gizli herkese açık"],

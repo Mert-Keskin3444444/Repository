@@ -58,6 +58,7 @@ const ORTAK = new Set([
   "acilis_oneri",
   "acilis_deneme",
   "sesim",
+  "muzigim",
   "okunus",
 ]);
 

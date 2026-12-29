@@ -855,6 +855,42 @@ def test_video_sessizce_bitmez_muzik_son_sozden_sonra_geri_gelir():
 
 
 @FFMPEG
+def test_yuklenen_muzik_kutuphanenin_yerine_ayni_kuralla_calar(tmp_path, monkeypatch):
+    """Kısa müzik eksiz uzar, söz altında kısılır, sonda söner; açılamayan dosyada kütüphane müziği çalar ve nedeni nota geçer."""
+    import muzik_kutuphanesi as mk
+    soz, kisa, bozuk, m = (str(tmp_path / ad) for ad in ("s.wav", "k.mp3", "b.mp3", "m.wav"))
+    subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "f32le", "-ar", str(oa.SR), "-ac", "1", "-i", "-", soz],
+                   input=_soz(oa.SR, (.12, 0), (3.9, 1)).tobytes(), check=True)
+    subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", "sine=f=1000:r=44100:d=6", kisa], check=True)
+    Path(bozuk).write_bytes(b"ID3" * 500)
+    yer = oa.yerlesim_hesapla([0], [4.02], 15)
+
+    def binlik(x):                                      # yalnız 1000 Hz'in saniye saniye düzeyi (dB)
+        p = x.mean(1)[:len(x) // oa.SR * oa.SR].reshape(-1, oa.SR)
+        return 20 * np.log10(np.abs(np.fft.rfft(p, axis=1))[:, 995:1006].max(1) + 1e-9)
+    bilgi = oa.miks_yaz([(0, soz, 4.02)], yer, "sinematik", [], m, 1, kendi_muzik=kisa)
+    x = mk.oku(m, 2)
+    db = binlik(x)
+    assert bilgi == "müzik senin yüklediğin" and len(x) == round(yer.sure * oa.SR)
+    assert np.ptp(db[7:14]) < 5 and 8 < db[7:14].mean() - db[2] < 13         # 6 sn'lik dosya 15 sn boyunca boşluksuz, söz altında kısık
+    assert np.sqrt(np.mean(x[-960:] ** 2)) < 0.1 * np.sqrt(np.mean(x[8 * oa.SR:9 * oa.SR] ** 2))
+    assert oa.miks_yaz([(0, soz, 4.02)], yer, "sinematik", [], m, 1, muzik_duzeyi="yok", kendi_muzik=kisa) == "müziksiz"
+    asil = oa.miks_yaz([(0, soz, 4.02)], yer, "sinematik", [], m, 1)
+    kutuphane = mk.oku(m, 2)
+    assert db[8] > binlik(kutuphane)[8] + 10
+    for dosya in (bozuk, str(tmp_path / "yok.mp3"), soz):
+        if dosya == soz:
+            subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", "anullsrc=r=48000", "-t", "9", dosya := str(tmp_path / "sus.wav")], check=True)
+        bilgi = oa.miks_yaz([(0, soz, 4.02)], yer, "sinematik", [], m, 1, kendi_muzik=dosya)
+        assert bilgi.startswith("UYARI: yüklediğin müzik açılamadı, hazır müzik çaldı (") and bilgi.endswith(asil)
+        assert np.allclose(mk.oku(m, 2), kutuphane, atol=1e-6)
+    uzun = str(tmp_path / "u.wav")
+    subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", "anoisesrc=r=8000:d=20:a=0.3", uzun], check=True)
+    monkeypatch.setattr(oa, "KENDI_MUZIK_SN", 12)
+    assert len(oa.kendi_muzigi(uzun)) == 12 * oa.SR
+
+
+@FFMPEG
 def test_short_basa_donerken_ses_kesilmez(tmp_path):
     """Müzik son 0,45 sn'de sönüyordu: Short kararmadan başa dönse de dönüşte sessizlik duyuluyordu."""
     import muzik_kutuphanesi as mk
@@ -878,7 +914,7 @@ def test_miks_stereo_soz_ortada(tmp_path, monkeypatch):
     subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "f32le", "-ar", str(oa.SR), "-ac", "1", "-i", "-", yol],
                    input=_soz(oa.SR, (.1, 0), (3, 1)).tobytes(), check=True)
     rng = np.random.default_rng(0)
-    monkeypatch.setattr(oa, "muzik_sec", lambda r, sure, t, k, d: (rng.normal(0, .1, (int(sure * oa.SR), 2)).astype(np.float32), "müzik"))
+    monkeypatch.setattr(oa, "muzik_sec", lambda r, sure, t, k, d, *_: (rng.normal(0, .1, (int(sure * oa.SR), 2)).astype(np.float32), "müzik"))
     oa.miks_yaz([(0, yol, 3.1)], oa.yerlesim_hesapla([0], [3.1], 5), "huzur", [], str(tmp_path / "m.wav"))
     x = mk.oku(str(tmp_path / "m.wav"), 2)
     yan, orta = (x[:, 0] - x[:, 1]) / 2, x.mean(1)
@@ -1124,7 +1160,7 @@ def test_short_basa_donerken_kararmaz(tmp_path, monkeypatch, w, h, bolum, kuyruk
     subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", f"color=0x808080:s={w}x{h}:r=60:d=1", goruntu], check=True)
 
     def miks(satirlar, yer, ruh, kesmeler, ses, *oteki):
-        assert oteki[-1] is not kararir                 # ses görüntüyle birlikte ya söner ya başa bağlanır
+        assert oteki[-2] is not kararir                 # ses görüntüyle birlikte ya söner ya başa bağlanır
         subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo", "-t", str(yer.sure), ses], check=True)
         return "miks"
 

@@ -53,7 +53,7 @@ const ARAC = [
   "/plan", "/plan (kur|ac|kapat)", "/plan (ac|baska|yaz|bos) \\d{4}-\\d\\d-\\d\\d", "/plan onay [a-z\\d]{6,12}",
   "/foto", "/foto video", `/foto (ac|ad|konu|sil|yap|al) ${KIMLIK}`, `/foto sil ${KIMLIK} evet`, `/foto yap ${KIMLIK} [a-z]{1,20}`,
   "/tanitim", `/tanitim (ac|yap|bilgi|sil) ${KIMLIK}`, `/tanitim sil ${KIMLIK} evet`, `/tanitim reklam ${KIMLIK} (evet|hayir)`,
-  "/sesim", "/sesim kapat", "/telaffuz", "/telaffuz ekle", "/telaffuz sil \\d{1,2}", "/sesim (ses|ac) [a-z\\d]{1,12}", "/imza", "/imza (yaz|yok|varsayilan|abone (ac|kapat))", "/takvim", "/takvim ac",
+  "/sesim", "/sesim kapat", "/telaffuz", "/telaffuz ekle", "/telaffuz sil \\d{1,2}", "/sesim (ses|ac) [a-z\\d]{1,12}", "/muzigim", "/muzigim kapat", "/muzigim (parca|ac) [a-z\\d]{1,12}", "/imza", "/imza (yaz|yok|varsayilan|abone (ac|kapat))", "/takvim", "/takvim ac",
   "/sosyal", "/sosyal (yenile|videolar|sonuc)", `/sosyal hesap ${KIMLIK}`, `/sosyal (ac|plan) ${KIMLIK} [01]`, `/sosyal dil ${KIMLIK} (en|tr)`, `/sosyal gun ${KIMLIK} [0-6]`,
   `/sosyal saat ${KIMLIK} \\d{1,2}`,
   "/ceviri", "/ceviri son", `/ceviri ${VIDEO}`, "/ceviri oto (ac|kapat)", "/listeler", "/listeler (ac|kapat)",
@@ -64,7 +64,7 @@ const ARAC = [
   "/yorumlar", "/yorum", "/yorum haber (ac|kapat)", `/yorum (ac|baska|fikir|gec|yaz) ${YORUM}`, `/yorum gonder ${YORUM} [\\w-]{1,20}`, "/yorum hepsi [\\w-]{1,20}",
   "/yorum konular", "/yorum goster (ac|kapat)", "/yorum konu (\\d|hepsi) [a-z\\d]{6,12}",
 ].map((k) => new RegExp(`^${k}$`));
-const TELEGRAMDA = /^\/(?:youtube_bagla|(?:foto|tanitim) ekle|sesim (?:kaydet|sil|dinle|dene|ornek|ad)|sosyal (?:bagla|anahtar|kaldir|video)(?: |$))/;
+const TELEGRAMDA = /^\/(?:youtube_bagla|(?:foto|tanitim) ekle|sesim (?:kaydet|sil|dinle|dene|ornek|ad)|muzigim (?:ekle|sil|dinle|ad)|sosyal (?:bagla|anahtar|kaldir|video)(?: |$))/;
 const siteden = (metin) => [...IZINLI, ...ARAC].some((k) => k.test(metin));
 
 const yanit = (veri, status = 200) => Response.json(veri, { status, headers: { "Cache-Control": "no-store" } });

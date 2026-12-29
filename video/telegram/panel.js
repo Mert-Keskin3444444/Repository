@@ -8,6 +8,7 @@
  */
 import { anlaticiAdi, anlaticiMi, ayarOzeti, secenekEkrani } from "./ayar.js";
 import { sozMetni } from "./konusma.js";
+import { isMuzigiSec, muzikAdi, muzikEkrani } from "./muzigim.js";
 import { isSesDugmesi, isSesEkrani, isSesiSec } from "./sesim.js";
 import { diziAyari, diziKonusu, diziUygula, diziyiYenile } from "./dizi.js";
 import { secimKonusu, secimUygula } from "./etkilesim.js";
@@ -398,7 +399,7 @@ async function isKarti(o, id, not = "") {
     not ? `${not}\n` : null,
     `🎬 <b>${e(kisa(is.baslik || is.konu, 110))}</b>`,
     `${uretiliyor ? "⚙️ Şu an üretiliyor, değiştirilemez" : `Sıra ${i + 1}/${kuyruk.length}`} • ${turu(is.yayin_turu)} • ${is.sure || 15} sn • ${e(is.cozunurluk || "720p60")}`,
-    [is.tarz && `🎨 ${e(is.foto?.tanitim ? "Ürün tanıtımı" : o.a.TARZLAR[is.tarz]?.ad || is.tarz)}`, is.anlatici && `🎙 ${anlaticiAdi(is.anlatici)}`, is.anlatici_kayit && "🎤 Klon ses"].filter(Boolean).join(" • ") || null,
+    [is.tarz && `🎨 ${e(is.foto?.tanitim ? "Ürün tanıtımı" : o.a.TARZLAR[is.tarz]?.ad || is.tarz)}`, is.anlatici && `🎙 ${anlaticiAdi(is.anlatici)}`, is.anlatici_kayit && "🎤 Klon ses", (is.muzik_kayit || is.muzik) && `🎵 ${e(muzikAdi(is))}`].filter(Boolean).join(" • ") || null,
     is.dizi ? `📺 ${e(is.dizi.ad)} • ${is.dizi.bolum}. bölüm` : null,
     is.yorum ? `💬 Başta görünen yorum: “${e(is.yorum)}”` : null,
     is.yeniden ? "🎛 Çizmeden düzeltilecek, görüntüsü değişmez" : null,
@@ -422,7 +423,7 @@ async function isKarti(o, id, not = "") {
     kuyruk.length > 1 ? [i > 0 && dugme("⏫ En Başa", `/is_tasi ${is.id} bas`), i > 0 && dugme("🔼", `/is_tasi ${is.id} yukari`), i < kuyruk.length - 1 && dugme("🔽", `/is_tasi ${is.id} asagi`)].filter(Boolean) : null,
     [dugme("✏️ Başlık", `/duzenle baslik ${is.id}`), dugme("✏️ Açıklama", `/duzenle aciklama ${is.id}`), dugme("✏️ Yorum", `/duzenle yorum ${is.id}`)],
     [dugme("🖼 Kapak Yazısı", `/duzenle kapak ${is.id}`), ...(is.bolumler ? [] : [dugme("🔤 Altyazı Stili", `/is_altyazi ${is.id}`)])],
-    is.bolumler ? null : [...(sesiSabit(is) ? [] : [dugme("🎙 Anlatıcı", `/is_anlatici ${is.id}`)]), ...kurguDugmesi(is)],
+    is.bolumler ? null : [sesiSabit(is) ? dugme("🎵 Müzik", `/is_muzik ${is.id}`) : dugme("🎙 Anlatıcı", `/is_anlatici ${is.id}`), ...kurguDugmesi(is)],
     is.bolumler ? null : KALITELER.map((k) => dugme(`${is.cozunurluk === k ? "✅ " : ""}${k.replace("60", "")}`, `/is_kalite ${is.id} ${k}`)),
     is.bolumler ? null : [dugme("🪄 Şunu Değiştir", `/duzenle istek ${is.id}`), dugme("🔁 Yeniden Yaz", `/uret_yenile ${is.id}`)],
     is.bolumler ? null : [dugme("🖼 Sahneleri Gör (ücretsiz)", `/onizle ${is.id}`), ...(is.foto?.tanitim ? [] : [dugme("🎣 Başka Açılış", `/acilis yaz ${is.id}`)])],
@@ -459,7 +460,7 @@ export const nedeni = (metin) => String(metin).split("\n\n🎬")[0];
 
 /** İşin senaryosunu kendi ayarları ve isteğiyle baştan yazar; kuyruğa dokunmaz. Yapay zekâ yanıt vermezse null döner. yerine: eskisine benzemesi kusur olmasın. */
 async function yeniSenaryo(o, is, istek = "", { butce, yerine } = {}) {
-  const ayar = { sure: Number(is.sure) || 15, res: is.cozunurluk, tts: is.tts, yayin: is.yayin_turu, sahne: is.sahneler || Math.ceil((Number(is.sure) || 15) / 5), altyazi: is.altyazi, kurgu: is.kurgu, konusma: is.konusanlar ? "acik" : "kapali", anlatici: is.anlatici_elle ? is.anlatici : "oto", cins: is.anlatici_cins, sesim: is.anlatici_kayit, imza: is.imza, abone: is.abone, muzik: is.muzik, ...(is.secim?.bolum > 1 ? { karakter: is.secim.karakter } : {}) };
+  const ayar = { sure: Number(is.sure) || 15, res: is.cozunurluk, tts: is.tts, yayin: is.yayin_turu, sahne: is.sahneler || Math.ceil((Number(is.sure) || 15) / 5), altyazi: is.altyazi, kurgu: is.kurgu, konusma: is.konusanlar ? "acik" : "kapali", anlatici: is.anlatici_elle ? is.anlatici : "oto", cins: is.anlatici_cins, sesim: is.anlatici_kayit, imza: is.imza, abone: is.abone, muzik: is.muzik, muzigim: is.muzik_kayit, ...(is.secim?.bolum > 1 ? { karakter: is.secim.karakter } : {}) };
   const { dizi, karakter } = await diziAyari(o, is);
   if (karakter) ayar.karakter = karakter;
   if (is.foto) Object.assign(ayar, { karakter: is.karakter, foto: is.foto }); // kahraman Mert'in fotoğrafındaki, yeniden yazınca değişmez
@@ -483,7 +484,7 @@ async function yeniSenaryo(o, is, istek = "", { butce, yerine } = {}) {
  * yenilendiyse sesi ve metinleri o senaryonundur, yalnız üretim ayarları alınır.
  */
 export function aradaDegisen(once, simdi) {
-  const alanlar = ["cozunurluk", "altyazi", "kurgu", "yayin_ani", "anlatici_kayit"];
+  const alanlar = ["cozunurluk", "altyazi", "kurgu", "yayin_ani", "anlatici_kayit", "muzik", "muzik_kayit"];
   if (String(once.seslendirmeler) === String(simdi.seslendirmeler)) alanlar.push("anlatici", "anlatici_elle", "baslik", "aciklama", "ilk_yorum", "kapak", "elle");
   return Object.fromEntries(alanlar.filter((k) => once[k] !== simdi[k]).map((k) => [k, simdi[k]]));
 }
@@ -1094,7 +1095,7 @@ export async function panelKomutu(cmd, parts, o) {
       const is = (await o.a.kuyrukOku(o.env)).find((k) => String(k.id) === p1);
       let not = (await sabitNotu(o, is)) || (is && sesiSabit(is) ? "⚠️ Serinin sesi bölümden bölüme değişmez." : "");
       if (is && !not && !p2) {
-        await secenekEkrani(o, "anlatici", is.anlatici_elle ? is.anlatici : "", `/is_anlatici ${p1}`, dugme("⬅ Geri", `/is ${p1}`), `🎬 ${e(kisa(is.baslik || is.konu, 90))}\nŞu an: ${anlaticiAdi(is.anlatici)}`, [await isSesDugmesi(o, is, `/is_anlatici ${p1}`)]);
+        await secenekEkrani(o, "anlatici", is.anlatici_elle ? is.anlatici : "", `/is_anlatici ${p1}`, dugme("⬅ Geri", `/is ${p1}`), `🎬 ${e(kisa(is.baslik || is.konu, 90))}\nŞu an: ${anlaticiAdi(is.anlatici)}`, [await isSesDugmesi(o, is, `/is_anlatici ${p1}`), [dugme("🎵 Müzik", `/is_muzik ${p1}`)]]);
         return true;
       }
       if (is && !not && p2 === "klon") {
@@ -1106,6 +1107,21 @@ export async function panelKomutu(cmd, parts, o) {
         // "Oto" sesi boş bırakır: pod, sözlerin duygusundan seçer (otonom_audio.ruh_bul).
         await isDegistir(o, p1, (k) => void Object.assign(k, { anlatici: p2 === "oto" ? "" : p2, anlatici_elle: p2 !== "oto" }));
         not = `✅ Anlatıcı: ${anlaticiAdi(p2)}`;
+      }
+      await isKarti(o, p1, not);
+      return true;
+    }
+    case "/is_muzik": {
+      const is = (await o.a.kuyrukOku(o.env)).find((k) => String(k.id) === p1);
+      let not = await sabitNotu(o, is);
+      if (is && !not && !p2) {
+        await muzikEkrani(o, is, `/is_muzik ${p1}`, dugme("⬅ Geri", `/is ${p1}`), `🎬 ${e(kisa(is.baslik || is.konu, 90))}`);
+        return true;
+      }
+      if (is && !not) {
+        const secim = await isMuzigiSec(o, p2);
+        if (secim.degistir) await isDegistir(o, p1, secim.degistir);
+        not = secim.not;
       }
       await isKarti(o, p1, not);
       return true;
