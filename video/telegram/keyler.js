@@ -5,9 +5,12 @@
  * 🛡 Admin: Mert'in açtığı key'le girer. Video hazırlar (yetki.js); pod ve yayın Mert izin verirse, ayar, hesap, anahtar, key ve site hiç.
  * 👤 Kullanıcı: yalnız video konusu ister. İstek Mert'e gelir, o kabul etmeden hiçbir şey yazılmaz ve üretilmez.
  *
+ * Admin ve kullanıcı siteye de key'iyle girer, orada yalnız kendi bölümünü görür (site_kapisi.js).
+ *
  * Key'in kendisi hiçbir yerde saklanmaz: numarasından ve bot anahtarından her seferinde yeniden hesaplanır.
  */
 import { gizliMi } from "./anahtar.js";
+import { kisiBaglantisi, SITE_ADRESI } from "./site_imza.js";
 import { ANA, baglanti, ciz, dugme, e, gecmisOku, ist, izlemeAdresi, kisa, parcala, tarih } from "./panel.js";
 
 const KEYLER = "keyler", KURUCU = "kurucu_giris", ISTEKLER = "key_istek";
@@ -74,6 +77,37 @@ export async function yetkisi(env, chatId) {
   return k && acik(k) && k.tur === "admin" ? { tur: "admin", pod: Boolean(k.pod) } : false;
 }
 
+// ───────── Site ─────────
+export const acikKey = async (env, id) => (await oku(env, KEYLER)).find((k) => k.id === id && acik(k)) || null;
+export async function kisininAcikKeyi(env, kisi) {
+  const k = kisininKeyi(await oku(env, KEYLER), kisi);
+  return k && acik(k) ? k : null;
+}
+/** Siteye yazılan key: { k } ya da giremeyene { mesaj }. Key'i sahiplenmek bottadır: kimin girdiğini yalnız Telegram bilir. */
+export async function siteyeKeyle(env, yazi) {
+  const girilen = keyOku(yazi);
+  if (girilen && !girilen.id) return { mesaj: "Kurucu siteye Telegram'dan girer: botta /site yaz, Tarayıcıda Aç'a bas." };
+  const k = girilen && (await oku(env, KEYLER)).find((x) => x.id === girilen.id);
+  if (!k || (await keyMetni(env, k)) !== girilen.metin) return { mesaj: "Bu key geçersiz. Harfi harfine kopyalayıp yeniden dene." };
+  if (k.kapali) return { mesaj: "Bu key kapatılmış." };
+  if (!k.kisi) return { mesaj: "Bu key daha girilmedi. Önce Telegram'da bota yapıştır, sonra burada yaz." };
+  return bitti(k) ? { mesaj: "Bu key'in süresi dolmuş." } : { k };
+}
+/** Kişinin sitedeki bölümü: yalnız kendi key'i ve kendi istekleri. */
+export async function kisiBolumu(o, k) {
+  const [istekler, gecmis] = await Promise.all([oku(o.env, ISTEKLER), gecmisOku(o)]);
+  return {
+    ad: k.kisi.ad, tur: k.tur, sure: durumSozu(k), girdi: k.girdi, bitis: k.bitis, harf: KONU_HARF,
+    istekler: istekler.filter((x) => x.kisi === k.kisi.id).map((x) => {
+      const v = acikKayit(gecmis, x);
+      return { id: x.id, konu: x.konu, ts: x.ts, durum: v ? "yayinda" : x.durum, ...(v ? { video: v.videoId, baslik: v.baslik, adres: izlemeAdresi(v.videoId, v.tur) } : {}) };
+    }),
+  };
+}
+const siteTuslari = async (o, k) => [[{ text: "⚡ Telegram'da Aç", web_app: { url: SITE_ADRESI } }], [baglanti("🖥 Tarayıcıda Aç", await kisiBaglantisi(o.env, k.kisi.id))]];
+const siteEkrani = async (o, k) =>
+  ciz(o, ["🌐 <b>SİTEDEKİ BÖLÜMÜN</b>", "", "Key'inin süresini, isteklerini ve videolarını yalnız sen görürsün.", "", "Tarayıcı düğmesi 10 dakika geçerlidir ve bir kez açar, kimseyle paylaşma. Başka bir cihazda sitenin adresini açıp key'ini yazman da yeter."], [...(await siteTuslari(o, k)), [k.tur === "admin" ? ANA : dugme("⬅ Geri", "/basla")]]);
+
 // ───────── Söz ─────────
 export const yetkinYok = (o) => ciz(o, ["🔒 <b>BURASI KURUCUNUN</b>", "", "Admin key'inle video hazırlarsın: konu yaz, kuyruğu düzenle, senaryoyu aç. Bu iş yalnız kurucuya açık."], [[ANA]]);
 
@@ -138,6 +172,7 @@ export async function keyKapisi(o, { kisi, metin, cb, msg }) {
     return false;
   }
   if (Date.now() - (k.son || 0) > SON_YAZ_MS) await keyDegistir(env, k.id, kisiKaydi(kisi)).catch(() => {});
+  if (metin === "/site" || metin === "/start site") return await siteEkrani(o, k).catch(() => soyle(o, o.chatId, "⏳ Şu an yapamadım, birazdan yeniden dene.")), false;
   if (k.tur === "admin") return adminGecer(o, { metin, cb, msg });
   await kullanici(o, k, { metin, cb, msg }).catch(() => soyle(o, o.chatId, "⏳ Şu an yapamadım, birazdan yeniden dene."));
   return false;
@@ -177,7 +212,7 @@ async function keyGir(o, keyler, girilen, kisi, msg) {
   if (!son || !acik(son) || String(son.kisi.id) !== String(kisi.id)) return soyle(o, o.chatId, "❌ Bu key artık açık değil.");
   Object.assign(k, son);
   if (yeni) await soyle(o, env.TELEGRAM_USER_ID, `🔑 <b>Key'le biri girdi</b>\n${kisiAdi(k.kisi)}\n${TUR_ADI[k.tur]} • ${durumSozu(k)}`, [[dugme("🔎 Key'e Bak", `+/key bak ${k.id}`)]]);
-  if (k.tur === "admin") return soyle(o, o.chatId, `🛡 <b>HOŞ GELDİN</b>\n\nAdmin key'in açıldı: ${durumSozu(k)}. Video hazırlayıp kuyruğa ekleyebilirsin.`, [[ANA]]);
+  if (k.tur === "admin") return soyle(o, o.chatId, `🛡 <b>HOŞ GELDİN</b>\n\nAdmin key'in açıldı: ${durumSozu(k)}. Video hazırlayıp kuyruğa ekleyebilirsin.`, [[ANA, dugme("🌐 Sitem", "/site")]]);
   return kullaniciEkrani({ ...o, messageId: null }, k);
 }
 
@@ -190,7 +225,7 @@ const kisiKaydi = (kisi) => ({
 async function adminGecer(o, { metin, cb, msg }) {
   const dosya = !cb && (!msg.text || msg.forward_origin || msg.chat_shared);
   const yabanciYanit = !cb && msg.reply_to_message && !msg.reply_to_message.from?.is_bot; // istem taklidi: yanıt yalnız botun kendi sorusuna verilir
-  if (!dosya && !yabanciYanit && !gizliMi(metin, msg?.reply_to_message?.text) && metin !== "/start site") return true;
+  if (!dosya && !yabanciYanit && !gizliMi(metin, msg?.reply_to_message?.text)) return true;
   await yetkinYok({ ...o, messageId: null });
   return false;
 }
@@ -206,27 +241,34 @@ async function kullanici(o, k, { metin, cb, msg }) {
 }
 
 const kullaniciEkrani = (o, k) =>
-  ciz(o, [`👋 <b>HOŞ GELDİN ${e(kisa(k.kisi.ad, 30).toLocaleUpperCase("tr"))}</b>`, "", `🔑 Key'in: <b>${durumSozu(k)}</b>`, "", "Video İste'ye bas, konunu yaz. Kurucu onaylayınca videon yapılır, bitince buradan haber veririm."], [[dugme("🎬 Video İste", "/istek", "primary")], [dugme("📋 İsteklerim", "/isteklerim")]]);
+  ciz(o, [`👋 <b>HOŞ GELDİN ${e(kisa(k.kisi.ad, 30).toLocaleUpperCase("tr"))}</b>`, "", `🔑 Key'in: <b>${durumSozu(k)}</b>`, "", "Video İste'ye bas, konunu yaz. Kurucu onaylayınca videon yapılır, bitince buradan haber veririm."], [[dugme("🎬 Video İste", "/istek", "primary")], [dugme("📋 İsteklerim", "/isteklerim"), dugme("🌐 Sitem", "/site")]]);
 
 async function istekAl(o, k, metin) {
+  const { ok, mesaj } = await istekGonder(o, k, metin);
+  await soyle(o, o.chatId, `${ok ? "📨" : "⏳"} ${mesaj}`, [[dugme("🎬 Video İste", "/istek"), dugme("📋 İsteklerim", "/isteklerim")]]);
+}
+
+/** Video isteğini yazar ve Mert'e götürür; bot da site de buradan ister. */
+export async function istekGonder(o, k, metin) {
   const { env } = o;
+  const red = (mesaj) => ({ ok: false, mesaj });
   const konu = [...metin.replace(/\s+/g, " ").trim()].slice(0, KONU_HARF).join("");
   const istekler = await oku(env, ISTEKLER);
   const onun = istekler.filter((x) => x.kisi === k.kisi.id);
-  const don = [[dugme("🎬 Video İste", "/istek"), dugme("📋 İsteklerim", "/isteklerim")]];
-  if ([...konu].length < 10) return soyle(o, o.chatId, "✍️ Konuyu biraz daha anlat: kim, nerede, ne yapıyor?", don);
-  if (onun.filter((x) => x.durum === "bekliyor").length >= BEKLEYEN_SINIRI) return soyle(o, o.chatId, `⏳ Onay bekleyen ${BEKLEYEN_SINIRI} isteğin var. Onlara bakılınca yenisini yaz.`, don);
-  if (onun.filter((x) => Date.now() - x.ts < GUN * 1000).length >= GUNLUK_SINIR) return soyle(o, o.chatId, `⏳ Bir günde en çok ${GUNLUK_SINIR} istek yazılır, yarın yeniden dene.`, don);
+  if ([...konu].length < 10) return red("Konuyu biraz daha anlat: kim, nerede, ne yapıyor?");
+  if (onun.filter((x) => x.durum === "bekliyor").length >= BEKLEYEN_SINIRI) return red(`Onay bekleyen ${BEKLEYEN_SINIRI} isteğin var. Onlara bakılınca yenisini yaz.`);
+  if (onun.filter((x) => Date.now() - x.ts < GUN * 1000).length >= GUNLUK_SINIR) return red(`Bir günde en çok ${GUNLUK_SINIR} istek yazılır, yarın yeniden dene.`);
   const x = { id: numara(8).toLowerCase(), kisi: k.kisi.id, ad: k.kisi.ad, ...(k.kisi.kadi ? { kadi: k.kisi.kadi } : {}), konu, ts: Date.now(), durum: "bekliyor" };
   await yaz(env, ISTEKLER, [x, ...istekler].slice(0, 100));
   await soyle(o, env.TELEGRAM_USER_ID, `📨 <b>VİDEO İSTEĞİ</b>\n👤 ${kisiAdi(x)}\n\n${e(konu)}`, istekTuslari(x));
-  await soyle(o, o.chatId, "📨 İsteğin gönderildi. Kabul edilince ve videon bitince buradan haber veririm.", don);
+  return { ok: true, mesaj: "İsteğin gönderildi. Kabul edilince ve videon bitince Telegram'dan haber veririm." };
 }
 const istekTuslari = (x) => [[dugme("✅ Kuyruğa Ekle", `/key kabul ${x.id}`, "success"), dugme("✖️ Geri Çevir", `/key red ${x.id}`)]];
 
 /** İsteğin videosu herkese açıldıysa adresi. Gizli ya da onay bekleyen video kullanıcıya gösterilmez. */
+const acikKayit = (gecmis, x) => x.is && gecmis.find((g) => g.id === x.is && g.durum === "yayinda" && g.videoId);
 const acikVideo = (gecmis, x) => {
-  const v = x.is && gecmis.find((g) => g.id === x.is && g.durum === "yayinda" && g.videoId);
+  const v = acikKayit(gecmis, x);
   return v ? izlemeAdresi(v.videoId, v.tur) : "";
 };
 

@@ -263,11 +263,13 @@ async function anahtarHaberi(env, { kalan }, tgCall) {
   return { ok: Boolean(r?.ok) };
 }
 
-/** Yalnız yayın işinin ve onarıcının bildiği anahtarla açılır: botta anahtarın kendisi değil özeti durur (ONARIM_OZET). */
+/** Yalnız yayın işinin ve onarıcının bildiği anahtar: botta kendisi değil özeti durur (ONARIM_OZET). */
+export const onarimYetkisi = async (request, env) => Boolean(env.ONARIM_OZET) && (await ozet(request.headers.get("x-onarim") || "")) === env.ONARIM_OZET;
+
 export async function onarimIstegi(request, env, { guncellemeIsle, tgCall, zamanla }) {
   const url = new URL(request.url);
   if (!url.pathname.startsWith("/onarim/")) return null;
-  if (!env.ONARIM_OZET || (await ozet(request.headers.get("x-onarim") || "")) !== env.ONARIM_OZET) return new Response("unauthorized", { status: 401 });
+  if (!(await onarimYetkisi(request, env))) return new Response("unauthorized", { status: 401 });
   const uc = `${request.method} ${url.pathname.slice("/onarim/".length)}`;
   if (uc === "GET durum") return Response.json(await durumUcu(env));
   if (uc === "GET kaset") {

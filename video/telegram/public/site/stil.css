@@ -322,11 +322,6 @@ dialog::backdrop{background:rgba(8,7,6,.74)}
 .haber.acik{opacity:1;transform:translate(-50%,0)}
 .haber.kotu{background:var(--kotu)}
 
-/* Kapı (giriş) */
-body.kapali .sekmeler,body.kapali .ust-durum{display:none}
-.kapi .dugme{min-height:58px;padding:0 28px;font-size:20px}
-.kapi p{color:var(--soluk);margin-top:18px;max-width:44ch}
-
 @media (max-width:899px){
   .ust{justify-content:space-between}
   .sekmeler{position:fixed;z-index:6;inset:auto 0 0;justify-content:space-around;gap:0;background:var(--salon);border-top:1px solid var(--cizgi);padding:0 6px env(safe-area-inset-bottom)}

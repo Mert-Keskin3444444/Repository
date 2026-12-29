@@ -3,8 +3,7 @@
  * giriş ve veri uçlarıdır. İş mantığı burada tekrarlanmaz: düğmeler Telegram'daki komutların aynısını çalıştırır,
  * bot anahtarı yerine verilen yakalayıcı mesajı sohbete değil siteye döndürür (bkz. tgCall).
  *
- * Giriş: Telegram içinden açılınca Telegram'ın imzası, tarayıcıda /site komutunun verdiği tek kullanımlık bağlantı.
- * Adres herkese açıktır: girişsiz hiçbir uç veri vermez, hiçbir komut çalışmaz.
+ * Kimin gireceğine site_kapisi.js bakar. Buradaki bütün uçlar kurucunundur; key'le giren yalnız kendi bölümünün uçlarına ulaşır (kisiUcu).
  */
 import { VIDEO_AYAR, acikAyarlar } from "./ayar.js";
 import { diziBaslat, dizileriOku, diziSurdur, diziYaniti, yasayanBolumler } from "./dizi.js";
@@ -19,18 +18,17 @@ import { takimYaniti } from "./takim.js";
 import { vitrinYaniti } from "./vitrin.js";
 import { imzaYaniti } from "./gorunum.js";
 import { kapiAcik } from "./kalite_kapisi.js";
-import { kurucuAcik } from "./keyler.js";
+import { istekGonder, kisiBolumu } from "./keyler.js";
 import { otopilotYaniti } from "./otopilot.js";
+import { CIKIS, girisYap, oturumCerezi, oturumlariKapat, oturumOku, siteDosyasi } from "./site_kapisi.js";
+import { hex, kurucuBaglantisi, SITE_ADRESI } from "./site_imza.js";
 import { TAKVIM_SAATLERI, takvimSaatleri } from "./takvim.js";
 import { telaffuzYaniti } from "./telaffuz.js";
 import { gundemOku, trendFikirleri } from "./trend.js";
 import { yorumYaniti } from "./yorum.js";
 import { ALANLAR, asamaYazisi, ayarlar, basariliMi, birlesikHarf, duzenlemeYaniti, hataYazisi, hesap, kanalOku, kisa, nedeni, ortalama, sonVideolar, uretimOku, uretiyorMu, yuzde } from "./panel.js";
 
-export const SITE_ADRESI = "https://mert-engine-telegram.itiraf814-ed1.workers.dev/site/";
-const OTURUM_SN = 3650 * 86400; // Mert: "girdim de sonsuz açık olsun oturum"; kapatmanın yolu /site cik
-const BAGLANTI_SN = 600;
-const TELEGRAM_IMZA_SN = 3600;
+export { kurucuBaglantisi, SITE_ADRESI };
 
 const KIMLIK = "[\\w-]{1,40}";
 const VIDEO = "[\\w-]{11}";
@@ -73,78 +71,21 @@ const ARAC = [
 const TELEGRAMDA = /^\/(?:youtube_bagla|(?:foto|tanitim) ekle|sesim (?:kaydet|sil|dinle|dene|ornek|ad)|muzigim (?:ekle|sil|dinle|ad)|sosyal (?:bagla|anahtar|kanal|kaldir|video)(?: |$))/;
 const siteden = (metin) => [...IZINLI, ...ARAC].some((k) => k.test(metin));
 
-const yanit = (veri, status = 200) => Response.json(veri, { status, headers: { "Cache-Control": "no-store" } });
+const yanit = (veri, status = 200, ek = {}) => Response.json(veri, { status, headers: { "Cache-Control": "no-store", ...ek } });
 const duz = (x) => String(x || "").replace(/<[^>]+>/g, "").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&").trim();
 const adi = (x) => x.replace(/^[^\p{L}\d]+/u, ""); // baştaki emoji Telegram içindir
-const simdiSn = () => Math.floor(Date.now() / 1000);
-
-async function hmac(anahtar, metin) {
-  const enc = new TextEncoder();
-  const k = await crypto.subtle.importKey("raw", typeof anahtar === "string" ? enc.encode(anahtar) : anahtar, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-  return new Uint8Array(await crypto.subtle.sign("HMAC", k, enc.encode(metin)));
-}
-const hex = (b) => [...b].map((x) => x.toString(16).padStart(2, "0")).join("");
-const imza = async (env, tur, metin) => hex(await hmac(env.TELEGRAM_BOT_TOKEN, `mert-site-${tur}:${metin}`));
-
-// ───────── Giriş ─────────
-/** 10 dakika geçerli, tek kullanımlık giriş adresi. Kod # işaretinden sonradır: sunucu kaydına ve önizlemeye düşmez. */
-export async function girisBaglantisi(env) {
-  const govde = `${simdiSn() + BAGLANTI_SN}.${hex(crypto.getRandomValues(new Uint8Array(12)))}`;
-  return `${SITE_ADRESI}#giris=${govde}.${await imza(env, "giris", govde)}`;
-}
-
-// Tarayıcı oturumlarının sırası: "/site cik" artırır, eski sıranın imzası geçmez olur. 0. sıranın imzası eskisi gibidir.
-const NESIL = "site_nesil";
-const oturumImzasi = async (env, son) => {
-  const nesil = await env.CHAT_MEMORY.get(NESIL);
-  return imza(env, "oturum", nesil ? `${son}:${nesil}` : son);
-};
-
-async function oturumAc(env) {
-  const son = simdiSn() + OTURUM_SN;
-  return `${son}.${await oturumImzasi(env, son)}`;
-}
-
-async function oturumGecerli(env, request) {
-  const [, son, i] = (request.headers.get("authorization") || "").match(/^Bearer (\d{10})\.([0-9a-f]{64})$/) || [];
-  return Boolean(son) && Number(son) > simdiSn() && i === (await oturumImzasi(env, son));
-}
-
-async function koduKullan(env, kod) {
-  const [, govde, son, i] = String(kod || "").match(/^((\d{10})\.[0-9a-f]{24})\.([0-9a-f]{64})$/) || [];
-  if (!govde || Number(son) <= simdiSn() || i !== (await imza(env, "giris", govde))) return false;
-  const iz = `site_kod:${govde}`;
-  if (await env.CHAT_MEMORY.get(iz)) return false;
-  await env.CHAT_MEMORY.put(iz, "1", { expirationTtl: BAGLANTI_SN });
-  return true;
-}
-
-/** Telegram'ın uygulama içi sayfaya verdiği imzalı kullanıcı bilgisi (core.telegram.org/bots/webapps). */
-async function telegramKullanicisi(env, initData) {
-  const p = new URLSearchParams(String(initData || ""));
-  const verilen = p.get("hash");
-  p.delete("hash");
-  if (!verilen || simdiSn() - Number(p.get("auth_date") || 0) > TELEGRAM_IMZA_SN) return false;
-  const metin = [...p].map(([k, v]) => `${k}=${v}`).sort().join("\n");
-  if (verilen !== hex(await hmac(await hmac("WebAppData", env.TELEGRAM_BOT_TOKEN), metin))) return false;
-  try {
-    return String(JSON.parse(p.get("user")).id) === String(env.TELEGRAM_USER_ID);
-  } catch {
-    return false;
-  }
-}
 
 /** /site komutu: Telegram içinde açan düğme ve tarayıcı için giriş bağlantısı. */
 export async function siteKomutu(cmd, parts, o) {
   if (cmd !== "/site" && !(cmd === "/start" && parts[1] === "site")) return false;
   const cik = parts[1] === "cik";
-  if (cik) await o.env.CHAT_MEMORY.put(NESIL, String(Date.now()));
+  if (cik) await oturumlariKapat(o.env);
   await o.a.tgCall(o.env.TELEGRAM_BOT_TOKEN, "sendMessage", {
     chat_id: o.chatId,
     text: `${cik ? "🚪 Açık olan bütün tarayıcılardan çıkış yaptım.\n\n" : ""}🌐 <b>MERT ENGINE SİTESİ</b>\nHer zaman açık, pod gerekmez. Yalnız kurucu girer.\n\nTarayıcı düğmesi seni şifresiz içeri alır ve oturumun açık kalır: bağlantı 10 dakika geçerli, bir kez kullanılır. Kimseyle paylaşma.`,
     parse_mode: "HTML",
     reply_markup: {
-      inline_keyboard: [[{ text: "⚡ Telegram'da Aç", web_app: { url: SITE_ADRESI } }], [{ text: "🖥 Tarayıcıda Aç", url: await girisBaglantisi(o.env) }], [{ text: "🚪 Bütün Tarayıcılardan Çık", callback_data: "/site cik" }]],
+      inline_keyboard: [[{ text: "⚡ Telegram'da Aç", web_app: { url: SITE_ADRESI } }], [{ text: "🖥 Tarayıcıda Aç", url: await kurucuBaglantisi(o.env) }], [{ text: "🚪 Bütün Tarayıcılardan Çık", callback_data: "/site cik" }]],
     },
   });
   return true;
@@ -455,22 +396,32 @@ async function yeniYaz(ortam, { g, konu, tarz, ayar }) {
   return { ok: true, id: is.id, mesaj: `Kuyruğa eklendi, sıra ${sira}.`, neden, kusurlar: paket.kusurlar || [] };
 }
 
-/** /site/api isteklerini karşılar; başka yol için null döner. ortam: o'yu kuran işlev (panelOrtami). */
+/** Key'le girenin uçları: kendi bölümünü okur, video ister. Kurucunun hiçbir ucu ona açılmaz. */
+async function kisiUcu(uc, o, k, ham) {
+  if (uc === "GET benim") return yanit({ ok: true, ...(await kisiBolumu(o, k)) });
+  if (uc === "POST istek") return yanit(await istekGonder(o, k, String(ham.konu || "")));
+  return yanit({ ok: false, mesaj: "Burası kurucunun." }, 403);
+}
+
+/** Sitenin bütün adresleri: dosyalar ve /site/api; başka yol için null döner. ortam: o'yu kuran işlev (panelOrtami). */
 export async function siteIstegi(request, env, ortam) {
   const yol = new URL(request.url).pathname;
   if (request.method === "GET" && yol === "/") return Response.redirect(new URL("/site/", request.url).href, 302);
-  if (!yol.startsWith("/site/api/")) return null;
+  if (yol !== "/site" && !yol.startsWith("/site/")) return null;
+  if (!env.TELEGRAM_BOT_TOKEN || !env.TELEGRAM_USER_ID) return yanit({ ok: false, mesaj: "Site ayarlı değil." }, 503);
+  if (!yol.startsWith("/site/api/")) return siteDosyasi(request, env);
   const uc = `${request.method} ${yol.slice(10)}`;
   const ham = request.method === "POST" ? (await request.json().catch(() => null)) || {} : {};
-  if (!env.TELEGRAM_BOT_TOKEN || !env.TELEGRAM_USER_ID) return yanit({ ok: false, mesaj: "Site ayarlı değil." }, 503);
-  if (uc === "POST giris") {
-    const gecerli = ham.telegram ? await telegramKullanicisi(env, ham.telegram) : await koduKullan(env, ham.kod);
-    if (gecerli && env.KURUCU_KEYI === "iste" && !(await kurucuAcik(env))) return yanit({ ok: false, mesaj: "Önce Telegram'da bota key'ini gir, sonra site açılır." }, 401);
-    return gecerli ? yanit({ ok: true, oturum: await oturumAc(env) }) : yanit({ ok: false, mesaj: "Giriş geçersiz veya süresi dolmuş." }, 401);
+  if (uc === "POST cikis") return yanit({ ok: true }, 200, CIKIS);
+  let kim;
+  try {
+    kim = uc === "POST giris" ? await girisYap(request, env, ham) : await oturumOku(request, env);
+    if (uc === "POST giris") return kim.mesaj ? yanit({ ok: false, mesaj: kim.mesaj }, 401) : yanit({ ok: true }, 200, await oturumCerezi(env, kim));
+  } catch {
+    return yanit({ ok: false, mesaj: "Şu an bakamıyorum, birazdan yeniden dene." }, 503); // kayıt okunamazsa oturum silinmesin: 401 değil 503
   }
-  const gecerli = await oturumGecerli(env, request).catch(() => null); // kayıt okunamazsa oturum silinmesin: 401 değil 503
-  if (gecerli === null) return yanit({ ok: false, mesaj: "Şu an bakamıyorum, birazdan yeniden dene." }, 503);
-  if (!gecerli) return yanit({ ok: false, mesaj: "Giriş gerekli." }, 401);
+  if (!kim) return yanit({ ok: false, mesaj: "Giriş gerekli." }, 401);
+  if (!kim.kurucu) return kisiUcu(uc, ortam(env, kim.k.kisi.id), kim.k, ham).catch((h) => yanit({ ok: false, mesaj: hataYazisi(h).slice(0, 300) }, 500));
   const o = ortam(env, env.TELEGRAM_USER_ID);
   const govde = JSON.parse(JSON.stringify(ham), birlesikHarf);
   const id = new URL(request.url).searchParams.get("id") || "";

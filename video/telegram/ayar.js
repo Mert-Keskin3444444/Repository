@@ -168,7 +168,7 @@ async function sihirbazEkrani(o, ayar, not = "", sekme = "") {
       [dugme("🎛 Bütün Ayarlar", "/video_ayar"), dugme("📸 Kahramanlarım", "/foto")],
       [dugme("⬅ Yeni Video", "/kat_video"), ANA],
     ],
-    ornekResmi(grup)
+    await ornekResmi(o.env, grup)
   );
 }
 

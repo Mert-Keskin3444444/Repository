@@ -1,6 +1,6 @@
 // Mert Engine sitesi. Veri /site/api'den gelir; düğmeler Telegram botundaki komutların aynısını çalıştırır.
 // Dışarıdan gelen metin yalnız h() ile, düz yazı olarak eklenir.
-const BOT = "https://t.me/MertEngineBot?start=site";
+const BOT = "https://t.me/MertEngineBot";
 const $ = (id) => document.getElementById(id);
 const govde = document.body;
 
@@ -44,33 +44,19 @@ const sureYaz = (sn) => (sn < 60 ? `${sn} sn` : `${Math.floor(sn / 60)} dk${sn %
 const bicimAdi = (y) => (y === "video" ? "Yatay" : "Dikey");
 const TONLAR = { korku: "#24323a", bilimkurgu: "#17424a", fantastik: "#4b2f57", doga: "#2f4a2a", duygu: "#6b2c2a", anime: "#6a2f4c", mitoloji: "#5d4617", tarih: "#4a3822", mini: "#2b4b4c", asmr: "#4d3c5c", pixar: "#7a4214", viral: "#7a2618", fener: "#7a4a12" };
 
-// ───────── Oturum ve istek ─────────
-let oturum = "";
-const sakla = (v) => {
-  oturum = v;
-  try {
-    v ? localStorage.setItem("oturum", v) : localStorage.removeItem("oturum");
-  } catch { /* depolama kapalıysa oturum yalnız bu sekmede yaşar */ }
-};
-try {
-  oturum = localStorage.getItem("oturum") || "";
-} catch { /* aynı */ }
-
+// ───────── İstek ─────────
 async function api(uc, veri) {
   let r;
   try {
     r = await fetch(`api/${uc}`, {
       method: veri ? "POST" : "GET",
-      headers: { ...(oturum && { Authorization: `Bearer ${oturum}` }), ...(veri && { "Content-Type": "application/json" }) },
+      headers: { "X-Site": "1", ...(veri && { "Content-Type": "application/json" }) },
       body: veri && JSON.stringify(veri),
     });
   } catch {
     return { ok: false, mesaj: "Bağlantı kurulamadı. İnternetini kontrol et." };
   }
-  if (r.status === 401 && uc !== "giris") {
-    sakla("");
-    kapi();
-  }
+  if (r.status === 401) location.reload(); // oturum kapandı: sunucu bu adreste artık kapıyı verir
   const yanit = await r.json().catch(() => ({ ok: false, mesaj: "Sunucu yanıt vermedi, birazdan tekrar dene." }));
   if (yanit.yazim) baslatilan.set(yanit.yazim, Date.now());
   return yanit;
@@ -190,18 +176,17 @@ async function sonYanit(uc) {
 
 async function tazele() {
   clearTimeout(zamanlayici);
-  if (!oturum) return;
   const r = await sonYanit("durum");
   if (!r) return;
   if (r.ok) {
     D = r;
     ciz();
     yazimBitti();
-  } else if (oturum && !D) {
+  } else if (!D) {
     govde.classList.remove("yukleniyor");
     $("bolum").replaceChildren(h(".bolum", null, h(".bos", null, h("strong", null, "Durum okunamadı"), r.mesaj, h("br"), h("button.dugme", { onclick: (e) => calis(e.currentTarget, tazele) }, "Tekrar dene"))));
-  } else if (oturum) haber(r.mesaj, false);
-  if (oturum && !document.hidden) zamanlayici = setTimeout(tazele, yeniIstendi() ? 3000 : D?.uretim || D?.fabrikaYaziyor || D?.yazimlar.some((y) => !y.sonuc) ? 15000 : 60000);
+  } else haber(r.mesaj, false);
+  if (!document.hidden) zamanlayici = setTimeout(tazele, yeniIstendi() ? 3000 : D?.uretim || D?.fabrikaYaziyor || D?.yazimlar.some((y) => !y.sonuc) ? 15000 : 60000);
 }
 async function kanalTazele() {
   kanalZamani = Date.now();
@@ -217,7 +202,7 @@ async function dizilerTazele() {
   const r = await sonYanit(`diziler?id=${filmGun}`);
   if (!r) return;
   if (r.ok) DZ = r;
-  else if (oturum) {
+  else {
     DZ ||= { hata: r.mesaj };
     haber(r.mesaj, false);
   }
@@ -846,7 +831,7 @@ function ayarlar() {
         ciz();
       }) }, "Kontrol et")),
       saglik?.length ? h("ul.saglik", null, saglik.map((x) => h(`li${x.startsWith("🔴") ? ".kotu" : ""}`, null, h(`span.isaret${x.startsWith("🟢") ? ".acik" : ""}`), h("span", null, x.replace(/^\S+\s/, "").replaceAll(" • ", ", "))))) : null,
-      satir("Bu cihazdaki oturum", "30 gün açık kalır.", h("button.dugme.sade.kucuk", { onclick: () => { sakla(""); location.reload(); } }, "Çıkış yap"))))];
+      satir("Bu cihazdaki oturum", "Sen çıkana kadar açık kalır.", h("button.dugme.sade.kucuk", { onclick: () => api("cikis", {}).then(() => { history.replaceState(null, ""); location.reload(); }) }, "Çıkış yap"))))];
 }
 
 // ───────── Araçlar ─────────
@@ -924,7 +909,7 @@ function ekranCiz(ad, x) {
   const tus = (t) => t.komut ? h(`button.dugme.kucuk${{ ana: "", kirmizi: ".kirmizi", secili: ".sade.secili" }[t.tur] ?? ".sade"}`, { onclick: async (e) => {
     const d = e.currentTarget, soru = ONAYLI.find(([k]) => t.komut.startsWith(k));
     if (!soru || (await sor(...soru.slice(1)))) aracAc(d, ad, { komut: t.komut });
-  } }, t.ad) : h("a.dugme.sade.kucuk", { href: t.url || BOT.split("?")[0], target: "_blank", rel: "noopener" }, t.telegram ? `${t.ad} (Telegram'da)` : t.ad);
+  } }, t.ad) : h("a.dugme.sade.kucuk", { href: t.url || BOT, target: "_blank", rel: "noopener" }, t.telegram ? `${t.ad} (Telegram'da)` : t.ad);
   return h("section.ekran", null,
     kutu ? h("label.metin", { for: "a-istem" }, yaziCiz(x.metin)) : h("p.metin", null, yaziCiz(x.metin)),
     kutu ? h(".alan", null, kutu, h("button.dugme", { onclick: (e) => aracAc(e.currentTarget, ad, { istem: x.istem, yazi: kutu.value }) }, "Gönder"),
@@ -936,9 +921,9 @@ function ekranCiz(ad, x) {
 const SAYFALAR = { studyo, kuyruk, diziler: dizilerSayfasi, videolar: videolarSayfasi, rakamlar, araclar, ayarlar };
 let cizilen = "";
 function ciz() {
-  if (!D || !oturum) return;
+  if (!D) return;
   const ad = sekme();
-  govde.classList.remove("yukleniyor", "kapali");
+  govde.classList.remove("yukleniyor");
   govde.dataset.sekme = ad;
   for (const a of $("sekmeler").children) a.hash === `#${ad}` ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current");
   const acik = D.pod?.liste.some((p) => p.acik);
@@ -955,29 +940,11 @@ function ciz() {
   document.querySelectorAll(".serit,.suzgec").forEach((x, i) => (x.scrollLeft = kaymalar[i] || 0));
 }
 
-function kapi(mesaj) {
-  clearTimeout(zamanlayici);
-  D = K = DZ = null;
-  cizilen = "";
-  if ($("cekmece").open) $("cekmece").close();
-  govde.classList.remove("yukleniyor", "uretiyor");
-  govde.classList.add("kapali");
-  govde.dataset.sekme = "studyo";
-  $("manset").textContent = "Stüdyo kapısı";
-  $("alt-manset").textContent = mesaj || "Burası yalnız Mert'in stüdyosu. Şifre yok: giriş bağlantını Telegram botu verir.";
-  $("sayac-sayi").textContent = "1";
-  $("sayac-yazi").textContent = "adım kaldı";
-  $("sayac").querySelector(".sayac-supurme").style.setProperty("--aci", "300deg");
-  $("bolum").replaceChildren();
-  $("perde-yeri").replaceChildren(h(".kapi", null, h("a.dugme", { href: BOT, target: "_blank", rel: "noopener" }, "Telegram'dan giriş yap"), h("p", null, "Bot açılınca Başlat'a dokun ya da /site yaz, sonra Tarayıcıda Aç düğmesine bas.")));
-}
-
-async function basla() {
+function basla() {
   govde.dataset.sekme = "studyo";
   const hash = new URLSearchParams(location.hash.slice(1));
-  const telegram = hash.get("tgWebAppData");
-  const kod = hash.get("giris");
-  if (telegram || kod) history.replaceState(null, "", `${location.pathname}#studyo`); // giriş bilgisi adreste ve geçmişte kalmasın
+  const telegram = hash.has("tgWebAppData");
+  if (telegram || hash.has("giris")) history.replaceState(null, "", `${location.pathname}#studyo`); // giriş bilgisi adreste ve geçmişte kalmasın
   if (telegram) {
     const b = h("script", { src: "https://telegram.org/js/telegram-web-app.js" });
     b.addEventListener("load", () => {
@@ -993,13 +960,7 @@ async function basla() {
     });
     document.head.append(b);
   }
-  if (telegram || kod) {
-    const r = await api("giris", telegram ? { telegram } : { kod });
-    if (r.ok) sakla(r.oturum);
-    else if (!oturum) return kapi(kod ? "Bu giriş bağlantısı kullanılmış ya da süresi dolmuş. Bottan yenisini iste." : r.mesaj);
-  }
-  if (!oturum) return kapi();
-  tazele().then(() => oturum && kanalTazele());
+  tazele().then(() => D && kanalTazele());
 }
 addEventListener("hashchange", () => {
   if (new URLSearchParams(location.hash.slice(1)).has("giris")) return basla();
@@ -1007,7 +968,7 @@ addEventListener("hashchange", () => {
   scrollTo(0, 0);
 });
 document.addEventListener("visibilitychange", () => {
-  if (document.hidden || !oturum) return clearTimeout(zamanlayici);
+  if (document.hidden) return clearTimeout(zamanlayici);
   tazele();
   if (Date.now() - kanalZamani > 300000) kanalTazele();
 });

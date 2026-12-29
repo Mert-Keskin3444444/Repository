@@ -1,6 +1,6 @@
 // Asistan testleri: gerçek Worker girişi, sahte Telegram/RunPod/YouTube; yapay zekânın yanıtı testte yazılır.
 import assert from "node:assert/strict";
-import { createHmac } from "node:crypto";
+import { createHash, createHmac } from "node:crypto";
 import { test } from "node:test";
 import { asistanZamanlayici, istenenSahneler, yazilanSahne, YAZIYLA_BASILAN } from "../video/telegram/asistan.js";
 import { VIDEO_AYAR } from "../video/telegram/ayar.js";
@@ -197,7 +197,7 @@ test("yazar nesnesiyle: ilk video sohbeti bekletmez, kalanı tek tek kendi süre
   await worker.scheduled({}, b.env);
   await b.env.YAZAR.calistir();
   assert.deepEqual(b.kuyruk().map((k) => k.konu), ["Bir", "İki", "Üç"]);
-  const saglik = await (await worker.fetch(new Request("https://w/saglik"), b.env)).json();
+  const saglik = await (await worker.fetch(new Request("https://w/saglik", { headers: { "x-onarim": "onarim" } }), { ...b.env, ONARIM_OZET: createHash("sha256").update("onarim").digest("hex") })).json();
   assert.deepEqual([saglik.yazar, saglik.ortak], [new Date().toISOString().slice(0, 10), true]);
   assert.ok(!b.store.has("asistan_bekleyen") && b.zararsiz());
 });
