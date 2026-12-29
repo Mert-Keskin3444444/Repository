@@ -108,7 +108,7 @@ def test_ayni_goruntuden_ingilizce_ve_ispanyolca_surum_cikar(tmp_path, monkeypat
 def test_ceviri_gelmezse_surum_atlanir_nedeni_bota_yazilir(bot, yanit, neden, capsys):
     bot["yanit"] = yanit
     dil.surumleri_yap(["en"], {"id": "42"}, METIN, KURGU, True, "VID", None, None, time.time() + 9999)
-    assert bot["giden"][-1] == {"sonuc": {"dil": "en", "baslik": "Fener", "neden": neden}} and "yolla" not in bot["giden"] and not os.path.exists(p.SIRA)
+    assert bot["giden"][-1] == {"sonuc": {"dil": "en", "baslik": "Fener", "is": "42", "neden": neden}} and "yolla" not in bot["giden"] and not os.path.exists(p.SIRA)
     assert neden in capsys.readouterr().out
 
 

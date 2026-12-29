@@ -4,6 +4,7 @@
  * Pod, yayınlanan son videoların yazısız görüntüsünü saklar ve listesini buraya yazar (video/otonom_yeniden.py). Seçilenler, Mert "Sıraya Koy"a
  * basınca asıl işin kopyası olarak kuyruğun başına girer; pod kendiliğinden açılmaz. Yeni video hep gizli yüklenir ve takvime girmez, herkese
  * açmak Mert'in dokunuşuna kalır. Yalnız kapak değişirse yeni video yüklenmez, YouTube'daki videonun kapağı yenilenir.
+ * Aynı görüntüden öteki dillerdeki sürüm de yapılır (/cizmeden <iş> dil, dil.js surumKomutu): o da yeni video yüklemez, dili seçili hesaba gider.
  */
 import { anlaticiAdi, anlaticiMi, secenekEkrani } from "./ayar.js";
 import { altyaziAdi, altyaziEkrani, altyaziMi } from "./gorunum.js";
@@ -17,9 +18,10 @@ const GUN = 6; // pod 7 gün saklar, bir günü sırada bekleyene kalır
 const KAPAK_ISTEMI = "🖼 YENİ KAPAK YAZISI • #";
 const KAPAK_BOYU = 40;
 const SESLER = { kadin: "👩 Kadın", erkek: "👨 Erkek" };
+export const git = () => [[dugme("▶️ Podu Aç ve Üret", "/uret_baslat")], [dugme("📋 Kuyruk", "/kuyruk"), ANA]];
 
 const oku = (o, k, v = null) => o.a.kvGet(o.env, k, v, "json");
-const asili = (k) => k.yeniden?.asil || k.id;
+export const asili = (k) => k.yeniden?.asil || k.id;
 const saklisi = (sakli, k) => sakli.find((s) => s.id === asili(k) && Date.now() - s.ts < GUN * 86400000);
 
 /** Podun bildirdiği liste: görüntüsü duran videolar. */
@@ -32,14 +34,15 @@ export async function cizmedenTusu(o, videoId) {
   return k && saklisi(sakli, k) ? dugme("🎛 Çizmeden Düzelt", `/cizmeden ${k.id}`) : null;
 }
 
-async function bul(o, id) {
+export async function bul(o, id) {
   const [g, sakli, is] = await Promise.all([gecmisOku(o), oku(o, SAKLI, []), oku(o, `is_yedek:${id}`)]);
   const k = g.find((x) => x.id === id), s = k && saklisi(sakli, k);
   if (!s || !is || is.secim || is.bolumler) return null;
   return { k, is, simdi: { ses: is.anlatici_kayit ? "klon" : (k.yeniden?.ses && is.anlatici_cins) || s.cins, ton: (k.yeniden?.ton && is.anlatici) || s.ruh } };
 }
 /** Dudaklar o okumaya göre çizildi; serinin sesi de bölümden bölüme değişmez. */
-const sesiSabit = (is) => (is.konusanlar?.some(Boolean) ? "Kişiler ekranda konuştuğu için sesi değişmez." : is.dizi ? "Serinin sesi bölümden bölüme değişmez." : "");
+export const konusuyor = (is) => Boolean(is.konusanlar?.some(Boolean));
+const sesiSabit = (is) => (konusuyor(is) ? "Kişiler ekranda konuştuğu için sesi değişmez." : is.dizi ? "Serinin sesi bölümden bölüme değişmez." : "");
 
 /** Videonun şimdiki hâlinden farklı olan seçimler. */
 function degisen(t, { is, simdi }) {
@@ -89,6 +92,7 @@ async function ekran(o, id, t, not = "") {
     [
       [...(sabit ? [] : [dugme("🎙 Ses", `/cizmeden ${id} ses`)]), dugme("🎵 Müzik", `/cizmeden ${id} muzik`)],
       [dugme("🔤 Altyazı", `/cizmeden ${id} altyazi`), dugme("🖼 Kapak Yazısı", `/cizmeden ${id} kapak`)],
+      n || konusuyor(is) ? null : [dugme("🌍 Başka Dilde Yap", `/cizmeden ${id} dil`)],
       n ? [dugme("✅ Sıraya Koy", `/cizmeden ${id} sirala`, "success"), dugme("↩️ Seçimi Sil", `/cizmeden ${id} sil`)] : null,
       [k.videoId ? dugme("⬅ Video", `/yt ${k.videoId}`) : dugme("⬅ Üretim Kaydı", `/kayit ${id}`), ANA],
     ]
@@ -104,6 +108,20 @@ async function sesEkrani(o, id, t) {
   ]);
 }
 
+/** İşi kuyruğun başına koyar; pod kendiliğinden açılmaz. */
+export async function basaKoy(o, kuyruk, { k, is }, ek, yeniden, not) {
+  if (kuyruk.length >= 30) throw new Error("Kuyruk dolu (30 iş). Önce birkaçını üret veya sil.");
+  const { hazir_video, asil_id, yayin_ani, ...temiz } = is; // yayin_ani ilk videonun saatiydi
+  const yeni = {
+    ...temiz, ...ek, elle: true, id: `${Date.now().toString(36).slice(-6)}d`,
+    hazir_video: `kurgu:${asili(k)}`, // senaryosu ve görüntüsü değişmeyen hazır iş sayılsın
+    yeniden: { asil: asili(k), eski: k.videoId || "", ...yeniden },
+    tarih: new Date().toISOString().slice(0, 16).replace("T", " "),
+  };
+  await o.env.CHAT_MEMORY.put("uret_kuyruk", JSON.stringify([yeni, ...kuyruk]));
+  await ciz(o, [`✅ Sıranın başına kondu: <b>${e(k.baslik)}</b>${not}`, "", "Pod açıkken kendiliğinden yapılır, kapalıysa aşağıdan aç."], git());
+}
+
 async function sirala(o, id, t) {
   const v = await bul(o, id), d = v && degisen(t, v);
   if (!v || !Object.keys(d).length) return ekran(o, id, t, v ? "⚠️ Önce neyin değişeceğini seç." : "");
@@ -113,36 +131,25 @@ async function sirala(o, id, t) {
   const muzik = await yeniMuzik(o, is, d);
   if (muzik.muzik_kayit === null) return ekran(o, id, { ...t, parca: "" }, "⚠️ Seçtiğin müzik silinmiş, başka bir müzik seç.");
   const kuyruk = await o.a.kuyrukOku(o.env);
-  const git = [[dugme("▶️ Podu Aç ve Üret", "/uret_baslat")], [dugme("📋 Kuyruk", "/kuyruk"), ANA]];
-  if (kuyruk.some((x) => x.yeniden?.asil === asil)) return ciz(o, ["⚠️ Bu videonun düzeltmesi zaten sırada. Değiştirmek için önce kuyruktan sil."], git);
-  if (kuyruk.length >= 30) throw new Error("Kuyruk dolu (30 iş). Önce birkaçını üret veya sil.");
-  const { hazir_video, asil_id, yayin_ani, anlatici_kayit, ...temiz } = is; // yayin_ani ilk videonun saatiydi
-  const yeni = {
-    ...temiz,
+  if (kuyruk.some((x) => x.yeniden?.asil === asil && !x.yeniden.diller)) return ciz(o, ["⚠️ Bu videonun düzeltmesi zaten sırada. Değiştirmek için önce kuyruktan sil."], git());
+  const { anlatici_kayit, ...temiz } = is;
+  const ek = {
     ...(klon ? { anlatici_kayit: { soz: klon.soz, ses: klon.ses } } : SESLER[d.ses] ? { anlatici_cins: d.ses } : anlatici_kayit ? { anlatici_kayit } : {}),
     ...(d.ton ? { anlatici: d.ton, anlatici_elle: true } : {}),
     ...(d.muzik ? { muzik: d.muzik } : {}),
     ...(d.parca ? { muzik_kayit: muzik.muzik_kayit } : {}),
     ...(d.altyazi ? { altyazi: d.altyazi } : {}),
     ...(d.kapak ? { kapak: d.kapak } : {}),
-    elle: true,
-    id: `${Date.now().toString(36).slice(-6)}d`,
-    hazir_video: `kurgu:${asil}`, // senaryosu ve görüntüsü değişmeyen hazır iş sayılsın
-    yeniden: {
-      asil,
-      eski: k.videoId || "",
-      // Daha önce düzeltilmiş videonun sesi saklı okumada değildir, yeniden okunur
-      ses: Boolean(d.ses || k.yeniden?.ses),
-      ton: Boolean(d.ton || k.yeniden?.ton),
-      ...(d.parca && muzik.muzik_kayit ? { muzik: true } : {}), // dosyası gelmezse eski müzikle yenisi çıkmasın
-      paylas: k.durum === "onay" && k.yeniden?.paylas !== false, // hiç yayınlanmadıysa öteki hesaplara da ilk kez bu gider
-      ...(Object.keys(d).length === 1 && d.kapak && k.videoId ? { kapak: k.videoId } : {}),
-    },
-    tarih: new Date().toISOString().slice(0, 16).replace("T", " "),
   };
-  await o.env.CHAT_MEMORY.put("uret_kuyruk", JSON.stringify([yeni, ...kuyruk]));
+  await basaKoy(o, kuyruk, { k, is: temiz }, ek, {
+    // Daha önce düzeltilmiş videonun sesi saklı okumada değildir, yeniden okunur
+    ses: Boolean(d.ses || k.yeniden?.ses),
+    ton: Boolean(d.ton || k.yeniden?.ton),
+    ...(d.parca && muzik.muzik_kayit ? { muzik: true } : {}), // dosyası gelmezse eski müzikle yenisi çıkmasın
+    paylas: k.durum === "onay" && k.yeniden?.paylas !== false, // hiç yayınlanmadıysa öteki hesaplara da ilk kez bu gider
+    ...(Object.keys(d).length === 1 && d.kapak && k.videoId ? { kapak: k.videoId } : {}),
+  }, "");
   await o.env.CHAT_MEMORY.delete(TASLAK);
-  await ciz(o, [`✅ Sıranın başına kondu: <b>${e(k.baslik)}</b>`, "", "Pod açıkken kendiliğinden yapılır, kapalıysa aşağıdan aç."], git);
 }
 
 /** /cizmeden <iş> [ses|ton|muzik|altyazi|kapak|sil|sirala] [değer] */

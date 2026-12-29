@@ -3,7 +3,8 @@
 Yayınlanan videonun yazısız görüntüsü ve okuması SAKLI klasöründe durur: en çok 10 video, 7 gün. Mert botta seçip sıraya koyunca
 (video/telegram/cizmeden.js) kuyruğa asıl işin kopyası girer: "hazir_video": "kurgu:<asıl iş>" ve "yeniden": {"asil", "ses", "ton",
 "muzik", "paylas"}. Yenisi YouTube'a hep gizli yüklenir, herkese açmak Mert'in dokunuşuna kalır. Yalnız kapak değiştiyse ("kapak": YouTube'daki video)
-yeni video yüklenmez, o videonun kapağı yenilenir. Saklama asıl üretimi hiçbir durumda düşürmez.
+yeni video yüklenmez, o videonun kapağı yenilenir. "diller" yazılıysa yeni video değil, o dillerdeki sürüm yapılır (otonom_dil.sonradan_yap).
+Saklama asıl üretimi hiçbir durumda düşürmez.
 """
 from __future__ import annotations
 
@@ -99,20 +100,35 @@ def _ac(asil: str, klasor: str):
     return k._replace(boyut=tuple(x["boyut"])), x["yuzler"], [(no, os.path.join(depo, ad), sn) for no, ad, sn in x["satirlar"]], oa.Yerlesim(*x["yer"]), x["hizalar"]
 
 
+def _secimle(k, yuzler, job: dict, calistir, muzik_dosya: str):
+    """Kurgu, işte seçilen ses, ton, altyazı ve müzikle."""
+    import otonom_altyazi
+    import otonom_audio as oa
+    import otonom_uretim as u
+
+    istek = job["yeniden"]
+    ruh = str(job.get("anlatici")) if istek.get("ton") and job.get("anlatici") in oa.RUHLAR else k.ruh
+    cins = str(job.get("anlatici_cins")) if istek.get("ses") and job.get("anlatici_cins") in oa.CINSLER else k.cins
+    stil, renk = otonom_altyazi.stil_sec(str(job.get("altyazi") or "oto"), ruh)
+    return k._replace(ruh=ruh, cins=cins, stil=stil, renk=renk, muzik=str(job.get("muzik") or ""), muzik_dosya=muzik_dosya,
+                      yuzler=lambda: u.kapak_yuzleri(k.birlesik, k.klasor, calistir) if yuzler is None else yuzler)
+
+
+def ac(job: dict, calistir, muzik_dosya: str = ""):
+    """Saklanan videonun Kurgu'su, işin seçimleriyle; öteki dildeki sürüm bundan yapılır (otonom_dil.sonradan_yap)."""
+    k, yuzler, *_ = _ac(str(job["yeniden"]["asil"]), calisma(job))
+    return _secimle(k, yuzler, job, calistir, muzik_dosya)
+
+
 def kur(job: dict, metin: dict, kendi_ses, calistir, notlar: list[str], muzik_dosya: str = "") -> str:
     """Düzeltilmiş videonun dosyası; yalnız kapak isteniyorsa kapağın yanında duracağı ad. Olmazsa RuntimeError."""
-    import otonom_altyazi
     import otonom_audio as oa
     import otonom_uretim as u
 
     istek, klasor = job["yeniden"], calisma(job)
     os.makedirs(klasor, exist_ok=True)
     k, yuzler, satirlar, yer, hizalar = _ac(str(istek["asil"]), klasor)
-    ruh = str(job.get("anlatici")) if istek.get("ton") and job.get("anlatici") in oa.RUHLAR else k.ruh
-    cins = str(job.get("anlatici_cins")) if istek.get("ses") and job.get("anlatici_cins") in oa.CINSLER else k.cins
-    stil, renk = otonom_altyazi.stil_sec(str(job.get("altyazi") or "oto"), ruh)
-    k = k._replace(ruh=ruh, cins=cins, stil=stil, renk=renk, muzik=str(job.get("muzik") or ""), muzik_dosya=muzik_dosya,
-                   yuzler=lambda: u.kapak_yuzleri(k.birlesik, klasor, calistir) if yuzler is None else yuzler)
+    k = _secimle(k, yuzler, job, calistir, muzik_dosya)
     if istek.get("kapak"):
         out = os.path.join(klasor, "kapak.mp4")
         u.kapakla(k, metin["kapak"], k.metinler, yer, out, notlar)
@@ -129,7 +145,7 @@ def kur(job: dict, metin: dict, kendi_ses, calistir, notlar: list[str], muzik_do
         if klon and not kendi_ses:
             raise RuntimeError("klonlanan sesin kaydı alınamadı")
         tohum = k.tohum + 1 + zlib.crc32(str(job["id"]).encode()) % 9999            # aynı sesle baştan okutulan söz birebir aynı çıkmasın
-        satirlar, ses_notlari = oa.seslendirme_hazirla(k.metinler, ruh, str(job.get("tts", "oto")), klasor, calistir, tohum, (), cins, kendi_ses)
+        satirlar, ses_notlari = oa.seslendirme_hazirla(k.metinler, k.ruh, str(job.get("tts", "oto")), klasor, calistir, tohum, (), k.cins, kendi_ses)
         if klon and satirlar and not any("anlatıcı klonladığın ses," in n for n in ses_notlari):     # hazır anlatıcı okudu, istenen o değildi
             raise RuntimeError(next((n.split(", hikâyeyi")[0] for n in ses_notlari if n.startswith("klonladığın ses kullanılamadı")), "klonladığın ses kullanılamadı"))
         notlar += ses_notlari

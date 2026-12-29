@@ -29,6 +29,7 @@ import { ceviriSiraya, ceviriZamanlayici, cevrilmis } from "./ceviri.js";
 import { listeSiraya, listeZamanlayici } from "./oynatma.js";
 import { yayinKontrolZamanlayici } from "./yayin_kontrol.js";
 import { cizmedenTusu } from "./cizmeden.js";
+import { SURUMLER } from "./sosyal_platform.js";
 import { GROQ, modelDurumu } from "./model.js";
 import { bostaSn, sureAdi } from "./kapanma.js";
 
@@ -413,7 +414,7 @@ async function isKarti(o, id, not = "") {
     [is.tarz && `🎨 ${e(is.foto?.tanitim ? "Ürün tanıtımı" : o.a.TARZLAR[is.tarz]?.ad || is.tarz)}`, is.anlatici && `🎙 ${anlaticiAdi(is.anlatici)}`, is.anlatici_kayit && "🎤 Klon ses", (is.muzik_kayit || is.muzik) && `🎵 ${e(muzikAdi(is))}`].filter(Boolean).join(" • ") || null,
     is.dizi ? `📺 ${e(is.dizi.ad)} • ${is.dizi.bolum}. bölüm` : null,
     is.yorum ? `💬 Başta görünen yorum: “${e(is.yorum)}”` : null,
-    is.yeniden ? "🎛 Çizmeden düzeltilecek, görüntüsü değişmez" : null,
+    is.yeniden?.diller ? `🌍 ${is.yeniden.diller.map((d) => SURUMLER[d]?.ad).join(", ")} sürümü yapılacak, görüntüsü değişmez` : is.yeniden ? "🎛 Çizmeden düzeltilecek, görüntüsü değişmez" : null,
     is.foto ? `${is.foto.tanitim ? "🛍 Ürün" : "📸 Kahraman"}: ${e(is.foto.ad)}, ${e(is.foto.tanim)}` : null,
     [is.ara_cekimler?.length && (yakinPlanli(is) ? "🎬 Sinema kurgusu" : "⚡ Sade kurgu"), is.bolumler ? "" : `🔤 Altyazı: ${altyaziAdi(is.altyazi)}`, is.kapak && `🖼 ${e(is.kapak)}`].filter(Boolean).join(" • ") || null,
     is.yayin_ani ? `🗓 Yayın: ${gunluSaat(is.yayin_ani)}` : null,

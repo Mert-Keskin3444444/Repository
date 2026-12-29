@@ -282,3 +282,42 @@ def test_yuklenen_muzik_uretime_verilir_is_bitince_silinir(pod, monkeypatch, tmp
     assert len(alan) == len(yayin) == 1 + gelen and not dosya.parent.exists()
     if not gelen:
         assert "yüklediğin müzik bottan alınamadı (HTTPError: 404)" in giden[-1]["message"] and "Eski video olduğu gibi duruyor" in giden[-1]["message"]
+
+
+@pytest.mark.skipif(not shutil.which("ffmpeg"), reason="ffmpeg yok")
+def test_biten_video_saklanan_goruntuden_oteki_dilde_yapilir(disk, daemon, monkeypatch):
+    tmp_path, calistir, isler = disk
+    s, _ = _uret(calistir)
+    sakli = {p.name: p.stat().st_mtime for p in (tmp_path / "kurgu/42").iterdir()}
+    eski = {p.name: p.read_bytes() for p in tmp_path.glob("otonom_42*")}
+    isler.clear()
+    giden, biten = [], []
+    ceviri = {"baslik": "El Faro", "aciklama": "La luz se apagó.", "etiketler": ["mar"], "ilk_yorum": "¿Qué harías tú?", "kapak": "ÚLTIMA SEÑAL", "satirlar": ["¿Quién apagó la luz?", "Mañana será otro día."]}
+    monkeypatch.setattr(d.otonom_dil, "_bota", lambda veri, sure: giden.append(veri) or {"ok": True, "metin": ceviri})
+    monkeypatch.setattr(d.paylasim_gonder, "SIRA", str(tmp_path / "sira"))
+    monkeypatch.setattr(d.paylasim_gonder, "arkada_gonder", lambda: None)
+    monkeypatch.setattr(d, "_run_step", calistir)
+    monkeypatch.setattr(d, "bildir", lambda p, deneme=3: biten.append(p) or True)
+    monkeypatch.setattr(d, "youtube_yayinla", None)             # YouTube'a yeni video yüklenmez
+    okutulan, hazirla = [], oa.seslendirme_hazirla
+    monkeypatch.setattr(oa, "seslendirme_hazirla", lambda *a, **k: okutulan.append((a[0], a[1], a[7], a[9])) or hazirla(*a, **k))
+    muzik, calan, miks = tmp_path / "bottan" / "muzik", [], oa.miks_yaz
+    muzik.parent.mkdir()
+    muzik.write_bytes(b"x")
+    monkeypatch.setattr(d.otonom_sesim, "muzik_al", lambda job: (str(muzik), "") if job.get("muzik_kayit") else ("", ""))
+    monkeypatch.setattr(oa, "miks_yaz", lambda *a: calan.append(a[-1]) or miks(*a))
+    is_ = {**YENI, "id": "z1d", "hazir_video": "kurgu:42", "yayin_turu": "short", "altyazi": "yok", "anlatici_cins": "erkek", "muzik_kayit": {"id": "m1", "ad": "Şarkım"}, "yeniden": {"asil": "42", "eski": "VID", "ses": True, "diller": ["es"]}}
+    d.process_job(is_, "auto", ["en"])
+    assert isler == ["otonom_tts.py"] and okutulan == [(ceviri["satirlar"], s["kurgu"].ruh, "erkek", "es")], "düzeltilmiş videonun sesi seçilen sestir"
+    assert calan == [str(muzik)] and not muzik.parent.exists(), "yüklenen müzik öteki dilde de çalar, iş bitince silinir"
+    assert giden[0]["dil"] == "es" and giden[0]["satirlar"] == ["İlk sahne.", "Son sahne."]
+    assert giden[1]["sonuc"]["is"] == "42" and "neden" not in giden[1]["sonuc"] and len(giden) == 2, giden
+    kayit = json.loads((tmp_path / "sira/42-es.json").read_text(encoding="utf-8"))
+    assert os.path.isfile(kayit["video"]) and kayit["bilgi"]["youtube"] == "VID" and kayit["bilgi"]["dil"] == "es"
+    assert biten[-1] == {"id": "z1d", "sessiz": True} and not os.path.isdir(y.calisma(is_))
+    assert {p.name: p.stat().st_mtime for p in (tmp_path / "kurgu/42").iterdir()} == sakli
+    assert {p.name: p.read_bytes() for p in tmp_path.glob("otonom_42*")} == eski
+    # Görüntüsü silinmişse nedeni yazılır, iş kuyrukta kalmaz
+    giden.clear()
+    d.process_job({**is_, "id": "z2d", "yeniden": {"asil": "yok", "diller": ["es", "de"]}}, "auto")
+    assert [(x["sonuc"]["dil"], "artık saklı değil" in x["sonuc"]["neden"]) for x in giden] == [("es", True), ("de", True)] and biten[-1]["id"] == "z2d"

@@ -19,7 +19,7 @@ import { paylasIstegi } from "./paylas.js";
 import { trendKomutu } from "./trend.js";
 import { filmKomutu, filmZamanlayici } from "./film.js";
 import { secimKomutu, secimZamanlayici } from "./etkilesim.js";
-import { dilIstegi, surumDilleri, surumSuruyor } from "./dil.js";
+import { dilIstegi, surumDilleri, surumKomutu, surumSuruyor } from "./dil.js";
 import { diziBaslat, diziKomutu, diziYaniti } from "./dizi.js";
 import {
   diyalogKusurlari, EDITOR_KURALI, goruntuTuru, KONUSMA_KURALLARI, konusanAdi, konusanKusurlari, konusanlariKur, konusanMetin, konusanMi, KONUSMALI_KONU, konusmali, konusmaKomutu, konusurMu,
@@ -212,7 +212,7 @@ async function isBitti(env, id) {
 }
 
 // Para harcatan, iş ekleyen veya YouTube'a yazan düğmeler: iş sürerken aynı düğmeye ikinci dokunuş yok sayılır (çift iş, çift pod, çift yorum olmasın).
-const TEK_SEFERLIK = /^\+?\/(?:yayinla|yorum gonder|yorum hepsi|ceviri|uret_sec|uret_rastgele|uret_tarz karisik|uret_yenile|yukle_tekrar|asistan_yap|trend|film_kur|secim|secim_yaz|secim_devam|devam|dizi_yeni|dizi_bolum|dizi_yaz|takvim diz|cizmeden \S+ sirala|fikir uret|foto yap|tanitim yap|basliklar yaz|kapak_sec|acilis (?:yaz|sec)|vitrin (?:oner|yaz|geri|film (?:yap|koy))|gunler fikir|ilham (?:bak|koy)|yorum konular|plan (?:kur|onay|baska))\b/;
+const TEK_SEFERLIK = /^\+?\/(?:yayinla|yorum gonder|yorum hepsi|ceviri|uret_sec|uret_rastgele|uret_tarz karisik|uret_yenile|yukle_tekrar|asistan_yap|trend|film_kur|secim|secim_yaz|secim_devam|devam|dizi_yeni|dizi_bolum|dizi_yaz|takvim diz|cizmeden \S+ (?:sirala|dil \S+)|fikir uret|foto yap|tanitim yap|basliklar yaz|kapak_sec|acilis (?:yaz|sec)|vitrin (?:oner|yaz|geri|film (?:yap|koy))|gunler fikir|ilham (?:bak|koy)|yorum konular|plan (?:kur|onay|baska))\b/;
 const POD_ACAN = /^\+?\/(?:uret_baslat|ac|olustur_pod|otofabrika ac)\b/;
 const suren = new Set();
 async function tekSefer(env, anahtar, calis) {
@@ -3448,6 +3448,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
   if (await acilisKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await rehberKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await devirKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
+  if (await surumKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await cizmedenKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await onizlemeKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await sosyalKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
