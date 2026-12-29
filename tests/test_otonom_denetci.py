@@ -613,6 +613,30 @@ def test_her_el_bir_bilege_dusmeli(monkeypatch, kisi, en_cok, bilekler, dogru):
     assert [denet(Image.new("RGB", (704, 1280)), [("el", en_cok, not hayvan)]) for _ in range(2)] == [[dogru]] * 2 and len(yuklenen) == (2 * kisi == en_cok and not hayvan)
 
 
+@pytest.mark.parametrize("bilekler, sayilan", [
+    ([(320, 420, 0.9), (120, 420, 0.9)], 2), ([(320, 420, 0.9), (120, 420, 0.1)], 1),       # görünmeyen bileğin ucundaki el kucaktaki köpeğin patisi olabilir
+    ([(320, 900, 0.9), (600, 420, 0.9)], 0), (None, 2)])                                    # poz modeli yoksa bileğe bakılmaz
+def test_yakindan_cizilecek_elin_bilegi_gorunur(monkeypatch, bilekler, sayilan):
+    torch = pytest.importorskip("torch")
+    from types import SimpleNamespace
+
+    from PIL import Image
+
+    eller = [[300.0, 400.0, 360.0, 460.0], [100.0, 400.0, 150.0, 450.0], [500.0, 1100.0, 540.0, 1140.0]]           # sonuncusu kimsenin kutusunda değil
+
+    class Isle:
+        tokenizer = SimpleNamespace(encode=lambda x, add_special_tokens: [0])
+
+        def __call__(self, **_):
+            return type("Girdi", (dict,), {"input_ids": None, "to": lambda self, _: self})()
+
+        def post_process_grounded_object_detection(self, *_, **__):
+            return [{"scores": torch.tensor([0.5] * 3 + [0.9]), "boxes": torch.tensor([*eller, [0.0, 0.0, 400.0, 1000.0]]), "text_labels": ["a human hand"] * 3 + ["a person"]}]
+    monkeypatch.setattr(d, "_modeller", lambda c: (Isle(), None, Isle(), lambda **_: None))
+    monkeypatch.setattr(d, "bilek_yukle", lambda c: bilekler and (lambda g, kisiler: [(bilekler, [])]))
+    assert d.denetci_yukle("cpu").eller(Image.new("RGB", (704, 1280))) == eller[:sayilan]
+
+
 def test_bilekler_karedeki_yerine_doner(monkeypatch):
     torch = pytest.importorskip("torch")
     from types import SimpleNamespace

@@ -1456,5 +1456,21 @@ def denetci_yukle(cihaz: str):
         with torch.inference_mode():
             return [(p, kutu) for p, kutu, _ in bul(gorsel.convert("RGB"), metin)]
 
-    sor.kutular = kutular           # otonom_kareler.yaklastir yüzün ve eşyanın yerini buradan öğrenir
+    def eller(gorsel) -> list[list[float]]:
+        """Karedeki kişilerin görünen elleri, büyükten küçüğe. Kişinin kutusunda olmayan (robotun, heykelin eli) ve ucunda bileği görünmeyen
+        (kucaktaki köpeğin patisi) sayılmaz; poz modeli yoksa bileğe bakılmaz."""
+        g = gorsel.convert("RGB")
+        with torch.inference_mode():
+            bulunan = bul(g, SAYIM["el"][0], SAYIM["el"][3])
+            kisiler = kisi_kutulari(bulunan, g.height)
+            gorunen = [x for x in uzuv_kutulari(bulunan, *g.size, "el")
+                       if any(a <= (x[0] + x[2]) / 2 <= c and b <= (x[1] + x[3]) / 2 <= e for a, b, c, e in kisiler)]
+            uclar = bilekci()(g, kisiler)[0][0] if gorunen and bilekci() else None
+
+        def bilekte(x):
+            return any(guven >= BILEK["gizli"] and math.dist((bx, by), ((x[0] + x[2]) / 2, (x[1] + x[3]) / 2)) <= 1.5 * max(x[2] - x[0], x[3] - x[1])
+                       for bx, by, guven in uclar)
+        return sorted((x for x in gorunen if uclar is None or bilekte(x)), key=_alan, reverse=True)
+
+    sor.kutular, sor.eller = kutular, eller         # otonom_kareler yüzün, eşyanın ve ellerin yerini buradan öğrenir
     return sor

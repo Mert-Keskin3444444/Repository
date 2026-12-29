@@ -4304,12 +4304,14 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
     bitis = dict(zip(bitis, kodlar[1 + len(ozel) + len(ek):]))
     yan_kod = dict(zip(yan_metin, kodlar[1 + len(ozel) + len(ek) + len(bitis):]))
     gc.collect()
+    duz = [tabela_resmi(otonom_gercek.sahne_metni(*x)) for x in zip(baslar, ozel, [son] * len(ozel), ikinciler, ucunculer)]
     # Gerçekçi tarzda referanssız kareleri baştan, ötekileri klein'den sonra bir kez daha çizen model (otonom_gercek)
     gercek = otonom_gercek.hazirla(son, {"ana": tabela_resmi(ana_metin), "yuz": otonom_gercek.YUZ_METNI.format(tarif="", son=son)}
                                    | {("ek", t): tabela_resmi(p) for t, (_, p) in ek.items()}
                                    | {("portre", x): YUZ_FOTO.format(tarif=yuz_tarifi(x[:1].upper() + x[1:])) for y in kisiler for x in y}
                                    | {("kisi", x): otonom_gercek.YUZ_METNI.format(tarif=yuz_tarifi(x[:1].upper() + x[1:]), son=son) for y in kisiler for x in y}
-                                   | {("sahne", i): tabela_resmi(otonom_gercek.sahne_metni(b, o, son, t, u)) for i, (b, o, t, u) in enumerate(zip(baslar, ozel, ikinciler, ucunculer))}, cihaz)
+                                   | {("el", i): otonom_gercek.el_metni(x, son) for i, x in enumerate(duz) if any(y and _insan(y) for y in (tek_ikinci[i] or baslar[i], ikinciler[i], ucunculer[i]))}
+                                   | {("sahne", i): x for i, x in enumerate(duz)}, cihaz)
     pipe = cizici_yukle(cihaz)
     olc = olcer_yukle(cihaz)
     denet = denetci(cihaz) if denetci else None
@@ -4367,6 +4369,14 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
             print(f"[otonom_kareler] yüz ölçülemedi: {type(exc).__name__}: {str(exc)[:160]}", flush=True)
             return []
 
+    def gercege(kare, ad, tohumu: int):
+        """Karenin gerçek fotoğraf hâli. Mert'in fotoğrafıyla oynayan filmde kişinin yüzü fotoğraftan gelen hâliyle kalır."""
+        yeni = gercek.dokun(kare, ad, tohumu)
+        for y in gorunen_yuzler(kare, otonom_gercek.YUZ_OKUNUR)[:otonom_gercek.YUZ_EN_COK] if foto and yuz_puani and yeni is not kare else []:
+            yer = otonom_gercek.yuz_yeri(y["kutu"], *kare.size)
+            yeni = otonom_gercek.yuzu_koy(yeni, kare.crop(yer), yer, y["kutu"])
+        return yeni
+
     def yakin_yuzler(kare, i: int) -> list[tuple[dict, object]]:
         """Yakından çizilecek yüzler, her biri kendi kişisinin metniyle. Karede sahnenin kişilerinden çok yüz varsa yalnız portresine benzeyen o kişidir,
         ötekiler geçenlerdir. Yüz bulucu köpeği, tilkiyi insanla aynı puanla yüz sayar: hayvanlı sahnede tanınmayan yüze dokunulmaz."""
@@ -4379,7 +4389,24 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
         kalan, adsiz = [y for y in gorunen if id(y) not in kim], [x for x in sahnede if x not in yuzler]
         if yalniz_onlar and len(kalan) == len(adsiz) == 1:          # portresi çizilemeyen kişi
             kim[id(kalan[0])] = adsiz[0]
-        return [(y, ("kisi", kim[id(y)]) if id(y) in kim else "yuz") for y in gorunen if id(y) in kim or not hayvan]
+        fotolu = {x for x, ad in adlar.items() if foto and ad.startswith("kahraman")}
+        return [(y, ("kisi", kim[id(y)]) if id(y) in kim else "yuz") for y in gorunen if (id(y) in kim or not hayvan) and kim.get(id(y)) not in fotolu]
+
+    def yakin_eller(kare, i: int, tohumu: int):
+        """Küçük görünen eller yakından çizilir: Susuz Göçebe'nin on eli de yapışık parmaklıydı (Mert, 29 Aralık). Çizilen karede el eskisi kadar
+        sayılmıyorsa eski kare kalır."""
+        if ("el", i) not in gercek.kod or not (bul := getattr(denet, "eller", None)):
+            return kare
+        onceki = gercek.el
+        try:
+            eller = bul(kare)
+            yeni = gercek.elleri_ciz(kare, eller, ("el", i), tohumu, olc)
+            if yeni is kare or len(bul(yeni)) == len(eller):
+                return yeni
+        except Exception as exc:        # el düzeltmesi düşerse kare eskisi gibi sürer
+            print(f"[otonom_kareler] eller yakından çizilemedi: {type(exc).__name__}: {str(exc)[:160]}", flush=True)
+        gercek.el = onceki
+        return kare
 
     def yuz_farki(kare, kimler) -> tuple[str, float]:
         """(portresine en az benzeyen kişinin tarifi, benzerliğinin sınırdan ne kadar aşağıda olduğu); hepsi tutuyorsa ya da yüz okunmuyorsa ("", 0)."""
@@ -4409,6 +4436,16 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
         kahraman = ImageOps.exif_transpose(Image.open(referans)).convert("RGB")     # belge olarak gelen telefon fotoğrafı yan durur
         if foto:
             kahraman = portre_ciz(foto_kod, fotodaki, ana_sorulari(fotodaki), "kahraman", [kahraman])
+    yuzler, yuz_puani = {}, None
+    adlar: dict[str, str] = {}
+    for x in sorted(dict.fromkeys(x for y in kisiler for x in y), key=lambda x: x in sapkasiz):       # başı açık portre asıl portresinden sonra çizilir
+        asil = sapkasiz[x][0] if x in sapkasiz else x
+        adlar[x] = ("kahraman" if asil == _tarifi(bas) else adlar.get(asil, f"ikinci_{len(adlar):02d}")) + "_acik" * (x in sapkasiz)
+    if adlar:
+        try:
+            yuz_puani = kimlik.kiyas_yukle()
+        except Exception as exc:        # dosyası inmediyse kareler yüz portresi olmadan, eskisi gibi çizilir
+            print(f"[otonom_kareler] yüzler ölçülmeyecek: {type(exc).__name__}: {str(exc)[:160]}", flush=True)
     ana, en, bozuk = sakli(eski["ana"], "ana") if eski else None, -1.0, None
     for j in range(0 if eski else deneme):
         # Çizilen kare kusurluysa sıradaki deneme onu düzeltir, o da olmazsa kare başka tohumla baştan çizilir
@@ -4418,7 +4455,7 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
         if aday is None:
             aday = (rengi_koru(ciz(pipe, onarim[0, bozuk], w, h, tohum + j, cihaz, [kaynak]), kaynak) if kaynak else
                     ciz(pipe, kodlar[0], w, h, tohum + j, cihaz, bakilan or None))
-            aday = gercek.dokun(aday, "ana", tohum + j) if gercek else aday
+            aday = gercege(aday, "ana", tohum + j) if gercek else aday
         if kaynak and (renk := renk_orani(aday, kaynak)) > RENK_ONARIM:
             print(f"[otonom_kareler] Ana kare, {j + 1}. deneme (düzeltme): renk {renk:.2f} kat yayıldı, elendi", flush=True)
             continue
@@ -4433,17 +4470,20 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
             break
     ana_yol, bozuk_ana = os.path.join(klasor, "ana.png"), bozuk
     ana.save(ana_yol)
-    yuzler, yuz_puani = {}, None
-    adlar: dict[str, str] = {}
-    for x in sorted(dict.fromkeys(x for y in kisiler for x in y), key=lambda x: x in sapkasiz):       # başı açık portre asıl portresinden sonra çizilir
-        asil = sapkasiz[x][0] if x in sapkasiz else x
-        adlar[x] = ("kahraman" if asil == _tarifi(bas) else adlar.get(asil, f"ikinci_{len(adlar):02d}")) + "_acik" * (x in sapkasiz)
-    if adlar:
+    if adlar and yuz_puani:
         try:
-            yuz_puani = kimlik.kiyas_yukle()
             for x, ad in adlar.items():
                 asil = sapkasiz[x][0] if x in sapkasiz else x
                 kaynak = yuzler[asil]["gorsel"] if asil in yuzler else ek_gorsel.get(asil, ana)
+                if gercek and not eski and asil not in yuzler and not (foto and ad == "kahraman"):
+                    # Portre bu yüzden kırpılır: karede 80 piksel olan yüz önce yakından çizilir. Sahneler de bu görsele bakar
+                    kaynak = gercek.yuzleri_ciz(kaynak, [(y, ("kisi", x)) for y in yuz_puani(kaynak)[:1]], tohum)
+                    if asil in ek_gorsel:
+                        ek_gorsel[asil] = kaynak
+                        kaynak.save(os.path.join(klasor, f"{ek[asil][0]}_{list(ek).index(asil):02d}.png"))
+                    else:
+                        ana = kaynak
+                        ana.save(ana_yol)
                 if portre := (sakli_yuz(eski_yuz[x], ad) if x in eski_yuz else yuz_portresi(yuz_kod["portre", x], x, kaynak, ad)):
                     yuzler[x] = portre
         except Exception as exc:        # indirme ya da kart belleği hatası işi durdurmaz: kareler yüz portresi olmadan, eskisi gibi çizilir
@@ -4506,7 +4546,7 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
             adaylar.append(rengi_koru(ciz(pipe, onarim[i + 1, bozuk], w, h, tohumu, cihaz, [kaynak, *asil]), kaynak) if kaynak
                            else ciz(pipe, yan if yandan[-1] else kod, w, h, tohumu, cihaz, yan_ref if yandan[-1] else referanslar))
             if gercek:
-                adaylar[-1] = gercek.dokun(adaylar[-1], ("sahne", i), tohumu)
+                adaylar[-1] = yakin_eller(gercege(adaylar[-1], ("sahne", i), tohumu), i, tohumu)
                 if yuz_puani:
                     adaylar[-1] = gercek.yuzleri_ciz(adaylar[-1], yakin_yuzler(adaylar[-1], i), tohumu)
             p.append(max(olc(g, adaylar[-1:])[0] for g in benzer))
@@ -4569,7 +4609,8 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
             # Tek sahnesi sonradan değişen video aynı portrelerle sürer (yalniz)
             "portreler": [{"tarif": t, "yol": os.path.join(klasor, f"{tur}_{n:02d}.png")} for n, (t, (tur, _)) in enumerate(ek.items())],
             "yanlar": {ad: os.path.join(klasor, f"yan_{ad}.png") for ad in yanlar} if len(yanlar) == 2 else {},
-            "gercek": {"kare": gercek.dokunulan, "yuz": gercek.yuz, "dustu": gercek.dustu} if gercek else {},
+            "gercek": {"kare": gercek.dokunulan, "yuz": gercek.yuz, "el": gercek.el, "dustu": gercek.dustu} if gercek else {},
+            "son": son, "metinler": duz,        # klip yolu bitmiş videonun yüzünü ve bütün karesini bu sözlerle gerçek fotoğraf modelinden geçirir
             "kisiler": [[adlar[x] for x in y if x in yuzler] for y in kisiler],
             "gecmeyen": gecmeyen, "ana_gecmeyen": eski["ana_gecmeyen"] if eski else "" if bozuk_ana is None else sorular[0][bozuk_ana][0]}
 
