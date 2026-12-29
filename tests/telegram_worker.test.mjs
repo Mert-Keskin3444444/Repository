@@ -1245,7 +1245,7 @@ test("konudaki hayvan sahnelerde adıyla geçmiyorsa kusurdur; başka sözcüğ�
   for (const c of ["It runs behind the lead camel.", "The camel tracks the scent as it runs.", "The camel leaves deep tracks ahead of it."]) assert.doesNotMatch(await son(DEVELI, c), KUSUR, c);
   assert.doesNotMatch(await son("robot kayıp devesinin izini sürer", "It follows the camel tracks."), KUSUR);
   assert.equal((await son("robot atını nehirden geçirir", "It runs.")).match(KUSUR)?.[1], "horse");
-  for (const konu of ["robot devrim yapıp yola devam eder", "robot dev adama karşı koşar", "robot suya atlar", "robot gökteki ayı izler", "robot film çeker"]) assert.doesNotMatch(await son(konu, "It runs."), KUSUR, konu);
+  for (const konu of ["robot devrim yapıp yola devam eder", "robot dev adama karşı koşar", "robot suya atlar", "robot gökteki ayı izler", "robot film çeker", "Keçi yolunda yürüyen robot", "robot eşek arısı kovanını taşır", "Maymun iştahlı robot", "robot oyuncak ayısını arar", "robot deve kuşu yumurtası bulur"]) assert.doesNotMatch(await son(konu, "It runs."), KUSUR, konu);
   // Hayvanlı konuda yazarlara da söylenir, ötekinde istek uzamaz.
   const istek = async (konu) => { const b = kur({ groq: () => paket(3) }); await b.dokun(`/uret ${konu}`); return b.kayit.groq[1].messages[1].content; };
   assert.match(await istek(DEVELI), /Konudaki hayvan \(camel\) en az iki sahnede bütün bedeniyle/);
@@ -1276,9 +1276,10 @@ test("bir yere varıp duran sahnede işin kendisi öne geçer; çizilemeyen yoru
   assert.match(son, /It bends, cupping the clear water in its cup\. At the end of the path, the sand gives way to a dark pool\./);
   assert.match(son, /The path ends at the water\./);
   assert.match(await sahne("It finally reaches the stone well. It lowers the wooden bucket into the dark."), /It lowers the wooden bucket into the dark\. It is at the stone well\./);
-  // Uzanmak varmak değildir; aynı cümlede iş yapan sahne olduğu gibi kalır.
-  for (const c of ["It reaches for the rope. It pulls the rope hard.", "It reaches the door, pushing the frame open. It runs inside."]) assert.ok((await sahne(c)).includes(c), c);
-  assert.match(await sahne("It stops beside the crate. It scoops it up."), /It is beside the crate\. It scoops it up\./); // neyi aldığı önceki cümlede kalmasın
+  // Virgülden sonra süren iş yorumla birlikte düşmez.
+  assert.match(await sahne("It lifts the ring, a reminder of the old sea, and climbs the wall."), /It lifts the ring, and climbs the wall\./);
+  // Uzanmak ve ayağa kalkmak varmak değildir; aynı cümlede iş yapan sahne olduğu gibi kalır.
+  for (const c of ["It reaches for the rope. It pulls the rope hard.", "It reaches the door, pushing the frame open. It runs inside.", "It gets to its feet. It runs inside.", "It comes to its knees. It digs the wet sand.", "It comes to a sudden halt. It turns the lamp.", "It comes to the rescue. It pulls the rope.", "It reaches the end of its strength. It drags the crate.", "It stops at the sound of the bell. It climbs the wall.", "It reaches its arm into the gap. It pulls the lever."])  assert.ok((await sahne(c)).includes(c), c);
 });
 
 test("konunun söylediği neden sözde başka duyuya dönerse kusurdur", async () => {

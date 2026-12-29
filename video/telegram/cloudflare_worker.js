@@ -959,8 +959,8 @@ const HAYVAN_ADLARI = [
   [/(?<!\p{L})geyi[kğ]/u, "deer", /\belk\b|moose|\bstag|\bfawn|\bdoe\b/], [/(?<!\p{L})eşe[kğ](?!arı)/u, "donkey", /\bmule/], [/(?<!\p{L})keçi(?!boynuzu)/u, "goat", /ibex/], [/(?<!\p{L})maymun(?!cuk)/u, "monkey", /\bape\b|chimp|macaque/], [/(?<!\p{L})fil(?:ler\p{L}*|in|i|den)?(?!\p{L})/u, "elephant"],
 ];
 const konuHayvani = (metin) =>
-  // Büyük harfli "Aslan" ve "Şahin" kişi, "Kartalkaya" yer adıdır; "kurt gibi aç", "kaplan desenli", "yılan hikâyesi" benzetmedir; saatin akrebi hayvan değildir.
-  metin.replace(/(?<!\p{L})(?:Aslan|Şahin|Kartal)(?!\p{L})|(?<!\p{L})Kartal(?=[a-zçğıöşü]{3})\p{L}+/gu, "").toLocaleLowerCase("tr").replace(/\p{L}+ (?:gibi|gözü|dişi|desen|hik[aâ]ye)/gu, "");
+  // Büyük harfli "Aslan" ve "Şahin" kişi, "Kartalkaya" yer adıdır; "kurt gibi aç", "kaplan desenli", "yılan hikâyesi" benzetmedir; "keçi yolu", "eşek arısı", "maymun iştahlı", "oyuncak ayı" gerçek hayvan değildir; saatin akrebi hayvan değildir.
+  metin.replace(/(?<!\p{L})(?:Aslan|Şahin|Kartal)(?!\p{L})|(?<!\p{L})Kartal(?=[a-zçğıöşü]{3})\p{L}+/gu, "").toLocaleLowerCase("tr").replace(/\p{L}+ (?:gibi|gözü|dişi|desen|hik[aâ]ye)|(?<!\p{L})(?:keçi (?:yol|boynuz|inad|inat)|eşek (?:arı|şaka)|maymun iştah|deve (?:kuş|diken|tüy)|geyik muhabbet|oyuncak \p{L})\p{L}*/gu, "");
 // Konu "develeri serbest bırakıp takip eder" diyordu, görüntüde yalnız "camel tracks" vardı: bir tek deve çizilmedi (8j963kz3, 29 Aralık).
 // "The camel tracks the scent", "the camel leaves deep tracks" ise devenin kendisidir.
 const HAYVAN_IZI = "(?:(?:foot|hoof|paw)[- ]?(?:prints?|steps?|pads?)|(?:tracks?|prints?|droppings)(?! (?:the|an?|it|him|her|them|its|his|their|down)\\b))\\b";
@@ -1596,7 +1596,9 @@ const kahramanOne = (metin, tarif, ikinci = "") => {
 // "She pushes it open" öne alınmaz: neyi ittiği önceki cümlede kalırdı.
 // "He arrives at the edge, where the sand gives way to a pool. ... He bends, cupping the clear water in his hands.": son sahne suya varıp durdu,
 // finalin işi hiç çizilmedi (8j963kz3). Varış sahnenin yeri olarak kalır, iş öne geçer.
-const VARIS = /^((?:he|she|it|they|the\s+(?:[\w-]+\s+){1,3}?))\s*\b(?:(?:finally|\w+ly)\s+)?(?:(?:arrives?|stops?|halts?|pauses?)\s+(at|by|beside|near|before|in front of)|(?:gets?|comes?)\s+to|reach(?:es)?|approach(?:es)?)\s+(?=(?:the|an?|his|her|its|their)\s)/i;
+// Yalnız bilinen yerler sayılır: "gets to his feet", "comes to a sudden halt", "reaches the end of his strength", "stops at the sound" varış değildir.
+const VARILAN = "edge|rim|brink|end|terminus|foot|base|bottom|top|summit|peak|crest|ridge|door|doorway|gate|gateway|entrance|threshold|window|wall|fence|bridge|pier|dock|jetty|quay|harbou?r|shore|shoreline|beach|bank|riverbank|river|stream|creek|lake|pond|pool|spring|well|fountain|oasis|water|waterhole|waterfall|sea|cliff|cave|tunnel|clearing|forest|tree|hut|cabin|house|tent|camp|tower|lighthouse|ladder|stairs|staircase|steps|platform|roof|rooftop|balcony|corner|crossroads|road|path|trail|station|market|table|bench|grave|tomb|ruins|village|town|city|castle|temple|boat|ship|wreck|nest|den|burrow|hive|rock|boulder|dune|hill|hilltop|field|garden|yard|room|hall|chamber|counter|desk|bed|hearth";
+const VARIS = new RegExp(`^((?:he|she|it|they|the\\s+(?:[\\w-]+\\s+){1,3}?))\\s*\\b(?:(?:finally|\\w+ly)\\s+)?(?:(?:arrives?|stops?|halts?|pauses?)\\s+(at|by|beside|near|before|in front of)|(?:gets?|comes?)\\s+to|reach(?:es)?|approach(?:es)?)\\s+(?=(?:the|an?|his|her|its|their)\\s+(?:[\\w-]+\\s+){0,3}?(?:${VARILAN})\\b(?!\\s+of\\s+(?:his|her|its|their)\\b))`, "i");
 const BEDEN_ISI = /\b(?:bends?|kneels?|crouch(?:es)?|cup(?:s|ping)|scoop\w*|drinks?|laps?|hugs?|embrac\w+|wipes?|unt(?:ies|ying)|ties|pours?|places?|lowers?|gives?(?! way)|hands|lays|sets|presses|strokes?|digs?|bows?|nuzzl\w+)\b/i;
 const varisi = (c) => {
   const m = c.match(VARIS), kalan = m && c.slice(m[0].length);
@@ -1619,7 +1621,7 @@ const hareketOne = (metin, tarif, ikinci = "") => {
   return [c[at], ...c.filter((_, i) => i !== at)].join(" ");
 };
 // "The tracks end at the water's edge, a silent testament to the camels' senses": çizilemeyen yorum sahnenin yerini yer.
-const yorumsuz = (metin) => metin.replace(/,\s+(?:an?|the)\s+(?:[\w-]+\s+){0,2}(?:testament|reminder|proof|promise)\s+(?:to|of|that)\b[^.!?]*/gi, "");
+const yorumsuz = (metin) => metin.replace(/,\s+(?:an?|the)\s+(?:[\w-]+\s+){0,2}(?:testament|reminder|proof|promise)\s+(?:to|of|that)\b[^,.!?]*/gi, "");
 // Tarifte olmayan palto ya da ceket yalnız o sahnede belirir.
 const UST_GIYSI = /\b(his|her)\s+(?:[\w-]+\s+)?(rain ?coat|overcoat|coat|jacket|cloak|sweater|hoodie)\b/gi;
 // "Soaked to the chest" gerçek çizimde önü açık yağmurluk ve çıplak göğüs çizdirdi, "soaked" yetiyor (28 Aralık).
