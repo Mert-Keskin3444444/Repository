@@ -12,7 +12,7 @@ import os
 import re
 
 from otonom_kareler import (AYRINTI, BASKA_YER, IKINCI, NESNE, adlari, _dunya, _gecer, _isini_soyler, _kadraj_no, bakilan_ikinci, cikani_yaz, esya_yaz, ic_hava,
-                            ikinci_ayir, kuslarin_isi, merdiven_kamerasi, nesne_ayir, tek_olcek, yalniz_ikinci, yana_donuk_yer, yerlere_ayir)
+                            ikinci_ayir, kahramani_adiyla, kuslarin_isi, merdiven_kamerasi, nesne_ayir, tek_olcek, yalniz_ikinci, yana_donuk_yer, yerlere_ayir)
 
 NEGATIF = "慢动作，慢镜头，升格镜头，动作迟缓，slow motion"
 KAMERA_TEMPO = " The camera moves with the action."
@@ -294,6 +294,8 @@ def hareket_metni(sahneler: list[str], kare: bool = True, tam_yer: bool = False,
         o = merdiven_kamerasi(kahraman if yer else bas, o, son, ikinci)             # ilk karede merdiven yandan: kamera önünde geri gitmesin
         o = kuslarin_isi(kahraman if yer else bas, o, son, ikinci)                     # ilk karede kanatları kapalı, iş gagasında
         sahne = eylem = o.strip()[len(yer):].strip()
+        if kahraman and ikinci and not yalniz_ikinci(kahraman if yer else bas, o, ikinci):  # iki kadından hangisi "She": ilk kare de adıyla yazar
+            sahne = eylem = kahramani_adiyla(kahraman, eylem, ikinci)
         if not kahraman:                            # eylem hangi cümle belli değil: hızlı bir cümle varsa odur
             eylem = next((x for x in _cumleler(eylem) if _hizli(x)), eylem)
         if not kare or not kahraman or not eylem:

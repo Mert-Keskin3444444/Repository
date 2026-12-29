@@ -12,7 +12,7 @@ B = BAS + "Second character: a boy in a red coat. He throws the door open with a
 def test_eylem_basa_gelir_gorunum_kaybolmaz():
     m = oh.hareket_metni([A, B, A])
     assert m[A].startswith("He runs up the steps. The camera pushes in on his face. " + oh.TEMPO)
-    assert m[B].startswith("He throws the door open")
+    assert m[B].startswith("The young man throws the door open")
     assert "blue jacket" in m[A] and "stormy harbor" in m[A] and "a boy in a red coat" in m[B]
 
 
@@ -181,12 +181,12 @@ def test_hepsi_ayni_cumleyle_acilan_sahnelerde_eylem_kaybolmaz():
 
 
 def test_tek_sahnede_ana_nesne_mekana_karismaz():
-    for ek in (NESNE, "Second character: the boy, a child in a red coat. " + NESNE):
+    for ek, kim in ((NESNE, "He"), ("Second character: the boy, a child in a red coat. " + NESNE, "The young man")):
         x = BAS + ek + "He pushes the card into the lock. A tracking shot follows." + SON
         kahraman, bas, ozel, _, _ = oh.sahneleri_ayir([x])
         assert (kahraman, bas) == ("A young man in a blue jacket.", BAS.strip())
         assert ozel == ["He pushes the card into the lock. A tracking shot follows."]
-        assert oh.hareket_metni([x])[x].startswith("He pushes the card into the lock.") and "Key object" not in oh.hareket_metni([x])[x]
+        assert oh.hareket_metni([x])[x].startswith(f"{kim} pushes the card into the lock.") and "Key object" not in oh.hareket_metni([x])[x]
 
 
 def test_ana_nesne_klip_boyunca_ayni_kalsin_diye_yazilir(monkeypatch):
@@ -299,3 +299,15 @@ def test_kahramanin_sonraki_isi_klip_metninden_dusmez():
     klip = metin[f"{bas} {varis} {son}"]
     assert klip.startswith("He arrives at the edge of a dark pool. The raincoat is soaked at the hem. He bends, cupping the clear water in his hands. A waist-up medium shot")
     assert "The tracks end" not in klip and "stands unchanged" not in klip
+
+
+def test_ayni_cinsten_iki_kiside_klip_de_kahramani_adiyla_anar():
+    """İlk kare "The ferry captain kneels" diye çizilir; klipte "She" kalırsa hareketi büyükanne yapabilir."""
+    bas, son = "A ferry captain in her forties with short curly red hair, wearing a navy coat. A wet ferry deck at dusk, white railings.", "Film look, warm light."
+    ikinci = "Second character: the grandmother, a small old woman with white hair, wearing a purple cardigan."
+    sahneler = [f"{bas} She steers the ferry. Medium shot, 50mm lens. {son}",
+                f"{bas} {ikinci} She kneels in front of the grandmother and wraps a blanket around her shoulders. Medium shot, 50mm lens. {son}",
+                f"{bas} {ikinci} The grandmother drinks from a cup. She laughs. Medium shot, 50mm lens. {son}"]
+    tek, iki, kendi = oh.hareket_metni(sahneler).values()
+    assert tek.startswith("She steers the ferry.") and iki.startswith("The ferry captain kneels in front of the grandmother")
+    assert kendi.startswith("The grandmother drinks from a cup. She laughs.")

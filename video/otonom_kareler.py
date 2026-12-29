@@ -3229,8 +3229,11 @@ def _dusecek_sahne(cumleler: list[str], bas: str, tarifler: list[str]) -> int | 
 # düzeltti. Boksörün kazınmış başına eklenen saç, baş cümlede _basi ile anılınca gelmedi (29 Aralık).
 IKI_KISILIK = "{} act in this shot, each only in {} own clothes: {}{} in {}, {}{} in {}."
 _GIYER = re.compile(r"\b(?:wearing|wears|dressed in)\s+(.+?)(?=[.;]|$|,?\s+(?:and\s+)?(?:holding|carrying|gripping|clutching|leaning|standing|sitting)\b)", re.I)
-_GIYSI_DEGISIR = (r"\b(?:takes?|taking|puts?|putting|pull(?:s|ing)?|wrap(?:s|ping)?|drap(?:es|ing)|hand(?:s|ing)|giv(?:es|ing)|lend(?:s|ing)|remov(?:es|ing)|slip(?:s|ping)?|"
-                  r"wear(?:s|ing)|tie(?:s|d)|button(?:s|ing)|throw(?:s|ing)|tear(?:s|ing)|lay(?:s|ing)|chang(?:es|ing)|swap(?:s|ping)?|trad(?:es|ing))\b[^.;]*\b{}\b")
+# "Wind pulls at her coat", "his hands grip the jacket", "lays her palm on his jacket", "she pulls her coat tighter": giysi sahibinin üstünde kalır (29 Aralık)
+_GIYSI_DEGISIR = (r"\b(?:takes?|taking|puts?|putting|pull(?:s|ing)?|wrap(?:s|ping)?|drap(?:es|ing)|(?<!\bhis )(?<!\bher )(?<!\btheir )(?<!\bboth )(?<!\bthe )(?<!\bwhose )hand(?:s|ing)|giv(?:es|ing)|"
+                  r"lend(?:s|ing)|remov(?:es|ing)|slip(?:s|ping)?|wear(?:s|ing)|tie(?:s|d)|button(?:s|ing)|throw(?:s|ing)|tear(?:s|ing)|lay(?:s|ing)|chang(?:es|ing)|swap(?:s|ping)?|"
+                  r"trad(?:es|ing))\b(?!\s+(?:at|(?:his|her|their|the|both|one|an?)\s+(?:[\w-]+\s+){{0,2}}?(?:hands?|palms?|arms?|head|cheek|forehead|fingers?|fists?|thumbs?))\b)[^.;]*\b{}\b"
+                  r"(?!\s+(?:tight(?:er|ly)?|closer|closed|shut|straight)\b(?!\s+(?:around|over|on)\s+(?!(?:him|her|them)sel(?:f|ves)\b)))")
 
 
 # Denetçinin sormadığı seyrek giysiler: "a white judogi" iki kişilik cümlede yine geçer
@@ -3336,6 +3339,23 @@ def iki_kisilik(bas: str, ozel: str, ikinci: str, yakin: bool) -> str:
     kim = "Two people" if not a or not b else f"Two {'women' if a == 'woman' else 'men' if a == 'man' else a + 's'}" if a == b else f"A {a} and a {b}"
     onlarin = {(True, True): "his", (False, False): "her"}.get((a in ("man", "boy"), b in ("man", "boy")), "their") if a and b else "their"
     return IKI_KISILIK.format(kim, onlarin, adi(bas), _basi(bas), _sirala(biz), adi(ikinci), _basi(ikinci), _sirala(onun))
+
+
+def kahramani_adiyla(bas: str, ozel: str, ikinci: str) -> str:
+    """İki kadın ya da iki erkek birlikteyken "She kneels in front of the grandmother" -> "The ferry captain kneels ...". İkincinin tarifinden hemen sonra gelen
+    "She" büyükanne sanıldı: kaptan ayakta kaldı, büyükanne diz çöktü (29 Aralık). İkincinin özne olduğu cümleden sonraki zamir kime ait belli değildir, kalır."""
+    from otonom_denetci import _insan, adindan_cinsi
+
+    a, b, erkek = adindan_cinsi(bas), adindan_cinsi(ikinci) if ikinci else "", ("man", "boy")
+    ad, onun = _kisa_ad(bas), _kisa_ad(ikinci) if ikinci else ""
+    if not a or not b or (a in erkek) != (b in erkek) or _insan(bas) != 1 or _insan(ikinci) != 1 or ad.lower() == onun.lower() or not re.match(r"(?:an?|the)\s", bas, re.I):
+        return ozel
+    o, yeni = "he" if a in erkek else "she", _cumleler(ozel)
+    for i, c in enumerate(yeni):
+        if re.match(rf"(?:\w+ly,?\s+|then,?\s+|now,?\s+)?(?:the\s+)?(?:[\w-]+\s+){{0,2}}?{re.escape(onun)}\b", c, re.I):
+            break
+        yeni[i] = re.sub(rf"^((?:\w+ly|then|now),?\s+)?{o}\b(?=\s)", lambda m: f"{m[1]}the {ad}" if m[1] else f"The {ad}", c, count=1, flags=re.I)
+    return " ".join(yeni)
 
 
 def _ikinci_hayvan(ikinci: str, son: str) -> dict[str, str]:
@@ -4019,6 +4039,7 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
     ozel, ikinciler = [x or o for x, o in zip(disarida, ozel)], ["" if x else i for x, i in zip(disarida, ikinciler)]
     baslar = [" ".join([t[:1].upper() + t[1:], *(_dunya(_cumleler(b)))]) if t else b for b, t in zip(baslar, tek_ikinci)]
     portreler, ikinciler = ikinciler, ["" if t else x for t, x in zip(tek_ikinci, ikinciler)]
+    ozel = [kahramani_adiyla(b, o, i) if i else o for b, o, i in zip(baslar, ozel, ikinciler)]
     # Başka yerin ilk sahnesi yeni yer olarak çizilir; aynı yerdeki sonraki sahneler o kareye bakar. Ayrıntı planı ve yalnız ikinci kişinin
     # göründüğü sahne sayılmaz: kahraman onda görünmez, ona bakan sonraki sahnede başka bir adam çizilirdi.
     kahramansiz = [a or bool(t) for a, t in zip(ayrinti, tek_ikinci)]
