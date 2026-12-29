@@ -3040,3 +3040,30 @@ def test_sac_oren_iki_eliyle_orer():
         assert sahne(kalan) == kalan
     at = "The old man stands behind the horse and braids her hair."
     assert k.ormeyi_yaz(f"A farmer of seventy. {at}", "the horse, a brown mare with a black mane.") == f"A farmer of seventy. {at}"
+
+
+@pytest.mark.parametrize("metin,beklenen", [
+    ("A twelve-year-old Siberian husky with a dark grey and white coat, blue eyes and one torn ear, wearing a red leather harness.",
+     "A twelve-year-old Siberian husky with dark grey and white fur, blue eyes and one torn ear, wearing a red leather harness."),
+    ("An old wolf with a thick grey coat. Snow sticks to its coat.", "An old wolf with thick grey fur. Snow sticks to its fur."),
+    ("A border collie with a black and white coat.", "A border collie dog with black and white fur."),
+    ("A husky with a red scarf and a silver coat.", "A husky with a red scarf and silver fur."),
+    ("A fox with a bright red coat.", "A fox with bright red fur."),
+    ("The horse shakes its wet coat.", "The horse shakes its wet fur."),
+    *((x, x) for x in ("A small dog in a yellow raincoat.", "A dog wearing a green coat.", "A dog with a red coat.", "A bear with a blue coat.", "A brown bear in a blue coat. Its coat flaps.",
+                       "The dog looks at the man with a grey coat.", "The horse trainer with a long brown coat waves.", "A shepherd with a long brown coat and his dog.",
+                       "A cat with a brown coat with pockets.", "A man with a brown coat."))])
+def test_hayvanin_tuyu_palto_sayilmaz(metin, beklenen):
+    assert k.benzetmesiz(metin) == beklenen
+
+
+def test_tuylu_hayvana_palto_sorulmaz():
+    import otonom_denetci
+    son = "Film look, 40mm lens."
+    bas = "An old wolf with a thick grey coat and yellow eyes. A snowy forest, tall pines and a frozen stream."
+    sahneler = [f"{bas} {x} {son}" for x in ("The wolf walks over the snow. Full-body shot, 35mm lens at eye level.", "The wolf drinks from the stream. Medium shot, 50mm lens at eye level.")]
+    _, bas, ozel, *_ = k.yerlere_ayir(sahneler)
+    assert "thick grey fur" in bas
+    assert not [s for o in ozel for s in otonom_denetci.sahne_sorulari(bas, o) if s[0] == "gorunum"]
+    assert "What it wears" not in k.sahne_promptu(bas, ozel[0], son, k.KIMLIK)
+

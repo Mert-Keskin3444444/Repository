@@ -173,6 +173,33 @@ def turunu_yaz(metin: str) -> str:
     return metin
 
 
+# "An old wolf with a thick grey coat": tüyü giysi sayılıyordu; çizimden "What it wears is small ... over the fur" isteniyor, denetçi "Is the wolf wearing a grey
+# coat?" diye sorup doğru kareleri eliyordu (29 Aralık). Hayvanın kendi rengindeki "with a ... coat" ve "its ... coat" fur olur; "a dog in a yellow raincoat",
+# "a bear with a blue coat", "a fox wearing a brown coat" giysi kalır.
+_POST_RENGI = (r"(?:(?:dark|light|pale|deep|bright|rich|warm|soft|dusty|smoky|snowy|jet)[- ])?(?:golden|gold|gr[ae]y|silver|silvery|white|black|brown|reddish|orange|rust|russet|copper|ginger|cream|creamy|"
+               r"tan|tawny|sandy|chestnut|bay|dun|amber|fawn|cinnamon|honey|caramel|chocolate|mahogany|palomino|buff|ivory|charcoal|ash|ashen|brindled?|tricolou?r(?:ed)?)(?:[- ](?:brown|gr[ae]y|white|black|gold|red|"
+               r"orange|tipped|colou?red|flecked|speckled))*")
+_POST_SIFATI = (rf"(?:very|thick|long|short|soft|shaggy|glossy|shiny|sleek|smooth|silky|fluffy|wooll?y|wiry|curly|wavy|coarse|rough|dense|heavy|matted|scruffy|dusty|wet|thin|full|fine|patchy|patched|"
+                rf"dappled|mottled|spotted|striped|speckled|winter|summer|double|velvety|plush|dull|gleaming|glistening|snow-covered|bright|deep|dark|light|pale|red|{_POST_RENGI})")
+_POST_DEGIL = r"(?!\s+(?:of|with\s+(?:[\w-]+\s+)?(?:buttons?|collar|sleeves|pockets)|hangers?|racks?|sleeves?|pockets?|collar|buttons?)\b)"
+_POST_CANLI = rf"\b(?:{'|'.join(HAYVANLAR[1][2].split())})"
+# Hayvandan sonra en çok dört söz ("named Grey Paw"), sonra "with" ve özellikler gelir: "The dog looks at the man with a grey coat" adamın paltosudur
+_POST = re.compile(rf"({_POST_CANLI}\b(?!\s+\w+(?:er|or|man|woman|boy|girl)\b)(?:,?\s+(?!(?:the|an?|his|her|its|their|at|to|by|for|from|in|on|and|or|as|while|with|has|beside|behind|near)\b)[\w'’-]+){{0,4}},?\s+(?:with|has|have)\s+(?:[^.;]*?(?:\band|,)\s+)?)"
+                   rf"an?\s+((?:{_POST_SIFATI}(?:,\s*|\s+(?:and|or)\s+|\s+))+)coat\b{_POST_DEGIL}", re.I)
+_POSTU = re.compile(rf"\b(its)\s+((?:{_POST_SIFATI}(?:,\s*|\s+(?:and|or)\s+|\s+))*)coat\b{_POST_DEGIL}", re.I)
+_PALTOLU = re.compile(r"\b(?:wear\w*|dressed\s+in|in|puts?\s+on|takes?\s+off)\s+(?:an?|its|his|her|the)\s+(?:[\w-]+,?\s+){0,5}?coat\b", re.I)
+
+
+def postu_yaz(metin: str) -> str:
+    """"An old wolf with a thick grey coat" -> "An old wolf with thick grey fur", "snow on its wet coat" -> "snow on its wet fur"."""
+    if "coat" not in metin.lower() or not re.search(rf"{_POST_CANLI}\b", metin, re.I) or _PALTOLU.search(metin):
+        return metin
+    # Kırmızı palto da kırmızı post da olur: yalnız kızıl türlerde post sayılır
+    kizil = re.search(r"\b(?:fox|setter|cow|bull|calf|ox|horse|mare|foal|stallion|deer|squirrel)\b", metin, re.I)
+    metin = _POST.sub(lambda m: m[0] if re.search(r"\bred\b", m[2], re.I) and not kizil else f"{m[1]}{m[2]}fur", metin)
+    return _POSTU.sub(lambda m: f"{m[1]} {m[2]}fur", metin)
+
+
 # "About ninety centimetres tall", "one metre tall at the shoulder", "six feet two", "6'2\" tall", "5ft 10in", "1.85m"
 _SAYI = (r"(?:\d[\d.,]*|half|an?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|(?:thir|four|fif|six|seven|eigh|nine)teen|"
          r"(?:twen|thir|for|fif|six|seven|eigh|nine)ty|hundred|and)")
@@ -474,7 +501,7 @@ def benzetmesiz(metin: str, cizim: bool = False) -> str:
             return f" {boy}{m[4] or ''}"
         surer = m[4] or re.match(r" (?!and\b|or\b)[a-z]", metin[m.end():])
         return boy if m[5] else f", {boy}," if surer else f", {boy}"
-    metin = kani_dogal(turunu_yaz(metin))
+    metin = kani_dogal(postu_yaz(turunu_yaz(metin)))
     for kalip, yerine in AG:
         metin = kalip.sub(yerine, metin)
     if not cizim:
