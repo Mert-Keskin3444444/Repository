@@ -3212,6 +3212,13 @@ _NADIR_UST = re.compile(r"\b((?:an?\s+)?(?:(?!(?:and|or|with|of|in|his|her|the|a
                         r"qipao|cheongsam|ao dai|tabard|fleece|bolero|karategi|judogi|gi|polo))\b(?!\s+(?:lining|collar|shirt|hat|pattern|player|ball|blanket|rug|mat|throw|bag)\b)", re.I)
 
 
+# "A sand-colored, knee-length raincoat" virgülden bölününce rengi düşüyor, cümle "knee-length raincoat" diyordu (Susuz Göçebe, 29 Aralık)
+_SIFATLA_BITER = re.compile(
+    r"^(?:an?\s+)?(?:[\w-]+\s+){0,2}(?:[\w-]+-(?:colou?red|length|worn|fitting|knit|\w+ed)|long|short|heavy|light|thick|thin|loose|faded|worn|torn|old|new|simple|plain|tattered|tailored|fitted|patched|"
+    r"dusty|muddy|dirty|oversized|battered|padded|quilted|ragged|soft|rough|crisp|clean|bulky|sleeveless|dark|bright|pale|black|white|gr[ea]y|brown|beige|tan|khaki|olive|cream|red|crimson|"
+    r"scarlet|maroon|burgundy|orange|yellow|mustard|gold|golden|green|teal|turquoise|blue|navy|indigo|purple|violet|pink|silver)$", re.I)
+
+
 def _giydikleri(tarif: str, yakin: bool) -> list[str]:
     """Tarifte yazan giysiler; uzunsa yalnız üst giysi ve en sonuncusu ("white gloves"), yakın planda bel altı yok."""
     from otonom_denetci import _gorunum
@@ -3224,7 +3231,15 @@ def _giydikleri(tarif: str, yakin: bool) -> list[str]:
     if not m:
         return [ust]
     giyer = re.sub(r"^wearing\s+", "", _ustu(f"wearing {m[1]}") if yakin else m[1], flags=re.I)
-    p = [re.sub(r"^with\s+|\s+(?:over|with|tied|buttoned|pinned|across|around|on)\s.*", "", x.strip(" ."), flags=re.I) for x in re.split(r",\s+(?:and\s+)?|\s+and\s+", giyer) if x.strip(" .")]
+    parca, onceki = [], ""
+    for x in re.split(r"(,\s+(?:and\s+)?|\s+and\s+)", giyer):
+        if re.fullmatch(r"(?:,\s+(?:and\s+)?|\s+and\s+)?", x):
+            onceki = x
+        elif parca and onceki.strip() == "," and _SIFATLA_BITER.match(parca[-1].split(', ')[-1]) and not re.match(r"(?:an?|the|his|her|its)\b", x, re.I):
+            parca[-1] += f", {x}"
+        else:
+            parca.append(x)
+    p = [re.sub(r"^with\s+|\s+(?:over|with|tied|buttoned|pinned|across|around|on)\s.*", "", x.strip(" ."), flags=re.I) for x in parca if x.strip(" .") and not re.match(r"its\b", x, re.I)]
     if len(" ".join(p)) > 80:
         esas = next((x for x in p if ust.split()[-1] in x.lower()), ust)
         p = [esas] + [x for x in p[-1:] if x != esas]

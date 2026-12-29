@@ -67,3 +67,43 @@ def su_halkasi(metin: str) -> str:
             cumle = aranan.sub(lambda x, y=yeni: (s := x.expand(y))[:1].upper() + s[1:] if x[0][:1].isupper() else x.expand(y), cumle)
         return cumle
     return re.sub(r"[^.!?|]+", yaz, metin)
+
+
+# Susuz Göçebe (29 Aralık, 8j963kz3): "a weathered nomad in his late thirties, lean and sun-scorched, sun-bleached hair" ak saçlı ve altmışını geçkin çizildi, bütün film
+# öyle çıktı. Aynı tohumda yalnız saç değişince elli sekiz, yalnız yüz değişince kır saçlı kaldı; ikisi birden değişince yaşında çizildi. Elliye varmamış kişide yıpranmış
+# yüz "suntanned", rengi yazmayan güneşten ağarmış saç "light brown" olur. Giysinin ve eşyanın yıpranması ("weathered boots") kalır.
+_ELLIDEN_GENC = re.compile(
+    r"\bin (?:his|her|their) (?:(?:early|mid|late)[- ])?(?:teens|twenties|thirties|forties|[1-4]0s)\b|\b(?:of|aged)\s+(?:1[3-9]|[2-4]\d|(?:twenty|thirty|forty)(?:-\w+)?)"
+    r"(?=\s*(?:[,;.]|$)|\s+(?:with|in|wearing|who|whose|and|from)\b)|\b(?:(?:twenty|thirty|forty)(?:-\w+)?|1[3-9]|[2-4]\d)[- ]years?[- ]old\b", re.I)
+_YIPRANMIS = r"(?:weathered|weather-?(?:beaten|worn)|sun-?(?:scorched|baked|beaten|burnt|burned|weathered)|leathery|craggy)"
+_YUZDE = r"(?:skin|faces?|features|complexion|cheeks?|brows?|forehead|tone|jaw|look)"
+# "A weathered nomad in his late thirties", "A weathered desert guide, 45 years old". "A weathered boat carries a boy of fourteen" teknenindir.
+_YIPRANMIS_KISI = re.compile(rf"^(\W*)(an?)\s+{_YIPRANMIS}\s+(?=((?:[\w-]+\s+){{0,4}}?[\w-]+)(?:,|\s+(?:in\s+(?:his|her|their)|of|aged|with|who|wearing)\b))", re.I)
+_YAS_KURAL = tuple((re.compile(aranan, re.I), yeni) for aranan, yeni in (
+    # "a lean, weathered man of forty"
+    (rf",\s+{_YIPRANMIS}(?=\s+(?:[\w-]+\s+){{1,3}}?(?:in\s+(?:his|her|their)|of|aged)\s)", ""),
+    (rf",?\s+{_YIPRANMIS}(?=\s+(?:build|physique|frame|body|figure)\b)", ""),
+    (rf"\b{_YIPRANMIS}(?=\s+(?:[\w-]+,?\s+){{0,2}}?{_YUZDE}\b)", "suntanned"),
+    (rf"(?<=\band ){_YIPRANMIS}(?=\s*(?:[,;.]|$)|\s+(?:with|from|by)\b)", "suntanned"),
+    (rf"(?<=, ){_YIPRANMIS}(?=\s*(?:[,;.]|$)|\s+and\s+[\w-]+\s*(?:[,;.]|$))", "suntanned"),
+    (r"\bsun-?(?:bleached|lightened|whitened)(?=\s+(?:(?:long|short|shaggy|messy|tousled|wavy|curly|straight|thick|thin|matted|unkempt|tangled|shoulder-length),?\s+){0,2}hair\b)", "light brown"),
+    (r"\bhair\s+(?:bleached|lightened|whitened)\s+by\s+(?:the\s+)?(?:[\w-]+\s+)?sun\b", "light brown hair"),
+))
+
+
+def genc_yuz(metin: str) -> str:
+    """Yaşı elliden küçük yazılan kişinin tarif cümlesinden onu yaşlı çizdiren sözleri çıkarır; başka cümlelere dokunmaz."""
+    def yaz(m: re.Match) -> str:
+        cumle = m[0]
+        if not _ELLIDEN_GENC.search(cumle):
+            return cumle
+        cumle = _YIPRANMIS_KISI.sub(lambda x: f"{x[1]}{x[2][0]}{'n' if x[3][0].lower() in 'aeiou' else ''} ", cumle)
+        for aranan, yeni in _YAS_KURAL:
+            cumle = aranan.sub(lambda x, y=yeni: (s := x.expand(y))[:1].upper() + s[1:] if x[0][:1].isupper() else x.expand(y), cumle)
+        return cumle
+    return re.sub(r"[^.!?|]+", yaz, metin)
+
+
+def cizilir(metin: str) -> str:
+    """Sahne metni, modelin yanlış çizdiği sözler düzeltilmiş: su halkası ve genç kişiyi yaşlandıran sözler."""
+    return genc_yuz(su_halkasi(metin))

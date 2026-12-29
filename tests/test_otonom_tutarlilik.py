@@ -3416,6 +3416,15 @@ def test_kiyi_hayvani_suyun_ustunde_durmaz():
         assert k.kiyida(bas, [sahne]) == ""
 
 
+@pytest.mark.parametrize("giyer, giysiler", [
+    ("a sand-colored, knee-length raincoat with a wide flat collar, its fabric mottled with dust, and weathered brown boots", ["a sand-colored, knee-length raincoat", "weathered brown boots"]),
+    ("a thick, dark green, cable-knit sweater, blue jeans, and white sneakers", ["a thick, dark green, cable-knit sweater", "blue jeans", "white sneakers"]),
+    ("a white shirt, black trousers and a red cap", ["a white shirt", "black trousers", "a red cap"])])
+def test_virgulle_ayrilan_sifat_giysiden_kopmaz(giyer, giysiler):
+    """Göçebenin portresi "knee-length raincoat" diyordu, rengi düşmüştü (29 Aralık)."""
+    assert k._giydikleri(f"A nomad in his late thirties, wearing {giyer}. A quiet desert.", False) == giysiler
+
+
 def test_seyrek_giysi_iki_kisilik_cumlede_gecer():
     assert k._giydikleri("A judoka in his twenties, wearing a white judogi with a black belt.", True) == ["a white judogi"]
     assert k._giydikleri("A dancer in her twenties with a dark bun, wearing a pale pink tutu, white tights and satin shoes.", False) == ["a pale pink tutu", "white tights", "satin shoes"]
