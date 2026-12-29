@@ -1730,3 +1730,10 @@ def test_cikan_sapka_hala_basta_mi():
     ikinci = "The brother, an old man wearing a black cap and a grey coat."            # "the man" hangisi belli değil
     assert not any(t == "cikan" for t, *_ in d.sahne_sorulari(ciftci, "He takes off his straw hat.", ikinci))
     assert d.onarim_metni(ciftci, soru) == ""
+
+
+def test_iki_sozlu_turun_yavrusu_tam_adiyla_sorulur():
+    """"A sea lion pup" için "Is the main character in this image a lion pup?" soruluyordu (29 Aralık)."""
+    for bas, tur in (("A sea lion pup with big eyes.", "sea lion pup"), ("A mountain lion cub.", "mountain lion cub"), ("A lion cub.", "lion cub"), ("A small fox kit.", "fox kit"),
+                     ("A young sea lion with brown fur.", "sea lion"), ("An old lion.", "lion"), ("A bear cub near the sea.", "bear cub")):
+        assert d._tur(bas) == tur

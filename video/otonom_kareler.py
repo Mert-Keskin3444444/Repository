@@ -1155,6 +1155,8 @@ def tek_orgu(metin: str) -> str:
 # Çiftçi şapkasını havaya atarken başında ikinci bir şapka kaldı (28 Aralık): tarif onu her sahnede giydiriyordu.
 _BASLIK_ADI = r"(?:hat|cap|beret|beanie|helmet|bonnet|turban|crown|headscarf)"
 _MONT_ADI = r"(?:coat|overcoat|raincoat|jacket|parka|cloak|cape|scarf|shawl|cardigan|blazer)"
+_YANINDAKI = (r"(?:beside|next\s+to|near|under|on|in|at|between|by)\s+(?:him\b|her(?=[,.;]|$)|it(?=[,.;]|$)|(?:(?:his|her|its|the|an?)\s+)(?:(?!(?:head|hair|forehead|ears?|brows?|eyes?)\b)[\w-]+\s+){0,2}?"
+              r"(?:paws?|feet|foot|side|lap|knees?|thighs?|hands?|arms?|elbow|legs?|chest|pillow|floor|ground|bench|table|desk|chair|seat|bed|grass|sand|snow|counter|shelf|hook|peg|step|stone|rock|blanket)\b)")
 _CIKARIR = re.compile("|".join((
     rf"\b(?:tak(?:es?|ing)|pull(?:s|ing)?|tear(?:s|ing)?|whip(?:s|ping)?|shrug(?:s|ging)?|slip(?:s|ping)?|peel(?:s|ing)?|strip(?:s|ping)?|lift(?:s|ing)?)\s+off\s+(?:his|her|its|the)\s+(?:[\w-]+\s+){{0,4}}?(?P<g1>{_BASLIK_ADI}|{_MONT_ADI})\b",
     rf"\b(?:tak(?:es?|ing)|pull(?:s|ing)?|lift(?:s|ing)?|remov(?:es?|ing)|tear(?:s|ing)?|rip(?:s|ping)?|blow(?:s|ing)?|snatch(?:es|ing)?|knock(?:s|ing)?|whip(?:s|ping)?)\s+(?:his|her|its|the)\s+(?:[\w-]+\s+){{0,4}}?(?P<g2>{_BASLIK_ADI}|{_MONT_ADI})\s+(?:off|from\s+(?:his|her|its)\s+(?:head|hair|shoulders))\b",
@@ -1164,7 +1166,11 @@ _CIKARIR = re.compile("|".join((
     rf"\b(?:wrap(?:s|ping)?|drap(?:es?|ing)|put(?:s|ting)?|plac(?:es?|ing)|lay(?:s|ing)?|throw(?:s|ing)?|slip(?:s|ping)?|hang(?:s|ing)?|set(?:s|ting)?)\s+(?P<onun>his|her)\s+(?:own\s+)?(?:[\w-]+\s+){{0,4}}?(?P<g6>{_BASLIK_ADI}|{_MONT_ADI})\s+"
     r"(?:around|over|on|onto|about|across)\s+(?!(?P=onun)\s+(?:own\s+)?(?:head|shoulders?|neck|back|body|hair|arms?)\b)",
     rf"\b(?:hand(?:s|ing)?|giv(?:es?|ing)|offer(?:s|ing)?|lend(?:s|ing)?|pass(?:es|ing)?)\s+(?:(?:him|her|them|the\s+(?:[\w-]+\s+){{0,3}}?[\w-]+)\s+)?(?:his|her)\s+(?:own\s+)?(?:[\w-]+\s+){{0,4}}?(?P<g7>{_BASLIK_ADI}|{_MONT_ADI})\b",
-    rf"\b(?:his|her|its|the)\s+(?:[\w-]+\s+){{0,4}}?(?P<g8>{_BASLIK_ADI})\s+(?:falls|flies|blows|tumbles|sails|spins|lands|rolls|drops)\s+(?:off|away|from|to|into|onto|through|across|over|down)\b(?!\s+(?:(?:his|her|its|the|one)\s+)?(?:eyes?|forehead|brows?|ears?|face|nose)\b)")), re.I)
+    rf"\b(?:his|her|its|the)\s+(?:[\w-]+\s+){{0,4}}?(?P<g8>{_BASLIK_ADI})\s+(?:falls|flies|blows|tumbles|sails|spins|lands|rolls|drops)\s+"
+    r"(?:off|away|from|to|into|onto|through|across|over|down)\b(?!\s+(?:(?:his|her|its|the|one)\s+)?(?:eyes?|forehead|brows?|ears?|face|nose)\b)",
+    # "The cat sleeps ... with the cap beside her paws": kasket başında kaldı (29 Aralık)
+    rf"(?:\bwith|,)\s+(?:his|her|its|the)\s+(?:[\w-]+\s+){{0,4}}?(?P<g9>{_BASLIK_ADI})\s+(?:(?:lying|resting|placed|set|laid|left|still)\s+)?{_YANINDAKI}",
+    rf"\b(?:his|her|its|the)\s+(?:[\w-]+\s+){{0,4}}?(?P<g10>{_BASLIK_ADI})\s+(?:lies|rests|sits|hangs|waits)\s+(?:\w+ly\s+)?{_YANINDAKI}")), re.I)
 _KOYAR = r"(?:an?|his|her|its|one)\s+(?:(?!(?:and|with|wearing|over|under|an?)\b)[\w'’-]+\s+){0,6}?"
 
 
@@ -2245,14 +2251,26 @@ def _agziyla_tutar(ozel: str) -> bool:
                                                   for m in TUTUS.finditer(c)) for c in _cumleler(ozel))
 
 
+# Son sözcüğü başka bir hayvanın adı olan türler: "A young sea lion" için "a true lion ... standing on all fours" yazılıyordu (29 Aralık). İlk küme bu bedenlerin
+# hiçbirine uymaz ve fok gibi kendi adıyla, kuralsız çizilir; ikincisi dört ayaklıdır, tam adıyla yazılır.
+_ADI_YANILTAN = re.compile(r"\b(?:sea[ -](?:lion|horse|cow|elephant|hare|mouse|robin|swallow)|flying[ -](?:fox|squirrel|lemur)|bush[ -]baby|bearded[ -]pig)s?\s*$", re.I)
+_IKI_SOZLU = re.compile(r"\b(?:mountain[ -]lion|prairie[ -]dog|raccoon[ -]dog|snow[ -]leopard|clouded[ -]leopard|water[ -]buffalo|mouse[ -]deer|musk[ -]ox|mountain[ -]goat)\s*$", re.I)
+
+
 def gercek_beden(kahraman: str, son: str = "", yakin: bool = False, tutar: bool = False, ana: bool = False) -> str:
     """Kahraman gerçek bir hayvansa ve görsel stil (son) gerçekçiyse kendi türünün bedenini isteyen cümle, değilse "".
     yakin: bel altı kadraj dışında; tutar: sahnede bir şeyi çekiyor ya da tutuyor; ana: ana kare, kahraman yerde durur."""
     if CIZIM.search(son) or _yapma(kahraman) or re.search(r"\b(?:humanoid|anthropomorphic|robot\w*|mechanical|clockwork|toy|statue|half[- ]human)\b",
                                                           kahraman, re.I):
         return ""
+    obek = re.sub(rf"\s+(?:{'|'.join(YAVRU)})\s*$", "", _ad_obegi(kahraman), flags=re.I)          # "a sea lion pup"
+    if _ADI_YANILTAN.search(obek):
+        return ""
     tur = ad = _ad(kahraman)
-    if ad in YAVRU and (m := re.search(rf"(\w+)\s+{ad}\b", kahraman, re.I)) and (m[1].lower() in _HAYVAN_ADI | _YARATIKLAR or ad not in _HAYVAN_ADI):       # "tiger cub"
+    if m := _IKI_SOZLU.search(obek):
+        tur = re.findall(r"\w+", m[0].lower())[-1]
+        ad = f"{m[0].strip().lower()}{f' {ad}' if ad in YAVRU else ''}"
+    elif ad in YAVRU and (m := re.search(rf"(\w+)\s+{ad}\b", kahraman, re.I)) and (m[1].lower() in _HAYVAN_ADI | _YARATIKLAR or ad not in _HAYVAN_ADI):       # "tiger cub"
         tur = m[1].lower()
         ad = f"{tur} {ad}"
     elif m := re.search(r"\b(?:hatchling|newborn|infant|baby)\b(?!-)", _ad_obegi(kahraman), re.I):
@@ -3289,6 +3307,31 @@ def aracta(bas: str, ozel: list[str] | None = None) -> str:
     return cumle.format("cab" if arac in ("truck", "lorry", "pickup", "van") else arac) if surucu else ""
 
 
+# "Every limb clearly visible and separate in mid-motion" insan içindir: kediye beşinci bacak (ikinci bir ön pati) ve ikinci kuyruk çizdirdi, bir denemede onu insan gibi
+# ayağa kaldırdı. Bu cümleyle aynı tohumlarda dört bacaklı ve tek kuyrukluydu (29 Aralık).
+DORT_AYAK_KADRAJ = "Full-body frame: the whole animal from the nose to the tail is in the frame, its body longer than it is tall, every leg clearly visible and separate."
+_SAHLANAN = re.compile(r"\b(?:hind\s+(?:legs?|feet|paws)|upright|rears?(?:\s+up)?|on\s+two\s+legs)\b", re.I)
+
+
+# Kedi kahramanın yanına diz çöken adam: kadraj cümlesi kareyi kediyle doldurttuğu için kedi adam kadar, kaplan gibi çizildi; boyunu söylemek de adamın portresini
+# büyütmek de değiştirmedi. "Two-shot" kadrajıyla iki tohumda da ev kedisi boyuna indi (29 Aralık, Tama).
+KUCUK_IKILI = "Medium two-shot: the whole small {} and the upper body of the {} fit in the frame together."
+KUCUK_IKILI_TAM = "Full two-shot: the small {} and the whole figure of the {} fit in the frame together, every limb clearly visible and separate."
+_YANINDA_BOYU = ((5, "tiny", "no bigger than the thumb"), (13, "tiny", "no bigger than the hand"), (22, "small", "no bigger than the two hands"), (45, "small", "only as tall as the {}"))
+
+
+def kucuk_ikili(bas: str, ozel: str, ikinci: str, yakin: bool) -> tuple[str, str]:
+    """Kedi boyunda ya da daha küçük hayvan kahraman bir insanla aynı sahnedeyse (kadraj, boy cümlesi), değilse ("", "")."""
+    from otonom_denetci import _BOYU_BASKA, _boyu, _insan
+    boy = _boyu(bas) if ikinci and _insan(ikinci) == 1 and gercek_beden(bas) and not COGUL.match(bas) and not _BOYU_BASKA.search(_ad_obegi(bas)) and not minik_olcek(bas) else 0
+    if not boy or boy > _YANINDA_BOYU[-1][0]:
+        return "", ""
+    ad, kisi = _ad(bas), re.sub(r"^(?:the|an?)\s+", "", ikinci.split(",")[0].strip(), flags=re.I)        # "the railway man, a man in his fifties ..."
+    kisi = kisi if len(kisi.split()) <= 3 else _ad(ikinci)
+    _, sifat, olcu = next(x for x in _YANINDA_BOYU if boy <= x[0])
+    return (KUCUK_IKILI if yakin else KUCUK_IKILI_TAM).format(ad, kisi), f"The {ad} is {sifat}: it is {olcu.format('forearm' if yakin else 'shin')} of the {kisi}."
+
+
 def sahne_promptu(bas: str, ozel: str, son: str, kimlik: str = KIMLIK, ikinci: str = "", nesne: str = "", yuzler: tuple[str, ...] = ()) -> str:
     """yuzler: yüz portresi referans verilen kişilerin adları, kişi ve eşya portrelerinden sonraki sırayla ("the main character", "the old woman").
     Model sınırı aşan metnin sonunu, yani stili keser; onun yerine burada sırayla kısalır: kimlik cümleleri kısa hâline geçer,
@@ -3322,6 +3365,11 @@ def sahne_promptu(bas: str, ozel: str, son: str, kimlik: str = KIMLIK, ikinci: s
     beden, ortak = gercek_beden(bas, son, yakin, _agziyla_tutar(ozel)), _cumleler(bas)
     if beden:
         olcek = olcek.replace("shoulders", "neck")      # omuz istenen kartal insan gibi oturup teli pençeleriyle tuttu
+    if no == TAM_BOY and not gizli and "standing on all fours" in beden and not COGUL.match(bas) and not _SAHLANAN.search(ozel):
+        olcek = DORT_AYAK_KADRAJ
+    ufak = kucuk_ikili(bas, ozel, ikinci, yakin) if no not in (0, AYRINTI) and not gizli else ("", "")
+    if ufak[0] and (yakin or no == TAM_BOY):
+        olcek = ufak[0]
     if no == AYRINTI:
         # Kahramanın tarifi burada durunca kartı tutan dev parmakların arkasında aynı adam bir daha çizildi
         beden, ortak, kimlik = "", _dunya(ortak), AYRINTI_KIMLIK.format(AYRI_YER if kimlik == YER_KIMLIK else AYNI_YER)
@@ -3381,6 +3429,8 @@ def sahne_promptu(bas: str, ozel: str, son: str, kimlik: str = KIMLIK, ikinci: s
         sahne = [c for c in sahne if c not in (kalabalik, _ustu(kalabalik))]
         if no == 0:         # "the only character", "exactly two characters" kalabalıkla çelişir
             olcek = f"The main character is seen from behind at a three-quarter angle{', the second character from the front' if ikinci else ''}."
+    if ufak[1]:
+        sahne.insert(1, ufak[1])
     if (yatan or alcak) and (olay := next((c for c in (yatan or alcak, _ustu(yatan or alcak)) if c in sahne), "")):
         one = f"{olay} {one}".strip()
         sahne.remove(olay)
