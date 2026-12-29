@@ -78,6 +78,26 @@ export const yuzIsigi = (stil) =>
     ? 'yandan yumuşakça vurur, yüzün öteki yanı da açıkça seçilir ("the shaded side of [his] face still softly lit")'
     : "yandan ya da arkadan vurur, yüzün bir yanı gölgede kalır";
 
+// Metro tünelinde "pitch black sky visible through a distant vent" yazılınca tavanda gök deliği çiziliyor. Ağzı ya da çıkışı anılan yer kalır.
+const YERALTI = /\b(?:tunnels?|underground|caves?|caverns?|sewers?|mine ?shaft|coal mine|subway|metro|basement|cellar|bunker|catacombs?|crypt)\b/i;
+const YERUSTU = /\b(?:mouth|entrance|exit|opening|skylight|hatch|above ground|outside|hill\w*|mountain\w*|cliffs?|beach|valley|street)\b/i;
+export const yeraltiGok = (dunya) => {
+  const c = String(dunya).split(/(?<=\.)\s+/);
+  if (!YERALTI.test(c[0]) || YERUSTU.test(dunya) || !/\bsk(?:y|ies)\b/i.test(dunya)) return dunya;
+  return c.map((x) => {
+    const kalan = x.replace(/\.$/, "").split(/,\s+/).filter((y) => !/\bsk(?:y|ies)\b/i.test(y)).join(", ").replace(/^and\s+/i, "");
+    return kalan ? kalan[0].toUpperCase() + kalan.slice(1) + (x.endsWith(".") ? "." : "") : "";
+  }).filter(Boolean).join(" ").replace(/\.$/, (n) => (String(dunya).endsWith(".") ? n : ""));
+};
+// Tarzın değişmez cümlesindeki güneş kar fırtınasında, gecede ve tünelde öteki sözlerle çelişiyor; "window and fire light" kırda pencere çizdiriyor.
+const ACIK_HAVA = /\b(?:clear (?:[\w-]+ )?sk(?:y|ies)|sunny|sunlit|sunlight|bright sun|blue sk(?:y|ies))\b/i;
+const TARZ_GUNESI = /(,\s*)(?:[\w-]+\s+){0,3}sunlight\b/i, OCAK_ISIGI = /\bnatural window and fire light\b/i;
+export const tarzIsigi = (gorsel, dunya, gece) => {
+  const kapaliYer = /^interior\b/i.test(dunya) || YERALTI.test(String(dunya).split(/\.\s/)[0]);
+  if (gece || kapaliYer || (KAPALI.test(dunya) && !ACIK_HAVA.test(dunya))) gorsel = gorsel.replace(TARZ_GUNESI, "$1motivated natural light");
+  return kapaliYer || /\b(?:windows?|(?:camp|bon)?fires?|torch(?:es)?|candles?|lanterns?|lamps?|hearth|furnace|forge)\b/i.test(dunya) ? gorsel : gorsel.replace(OCAK_ISIGI, "motivated natural light");
+};
+
 // Son sözde anılan ama orada olmayan kişi ("dedesi suyu o taşla saklamıştı") gerçek filmde saydam bir hayalet olarak çizilmesin.
 const HAYALET = /\b(?:spectral|ghostly|ghost|apparition|phantom|ethereal|translucent|see-through|spirit)\b/i;
 const HAYALET_CUMLE = /\b(?:the|an?|his|her|its|\w+'s)\s+(?:[\w-]+\s+)?(?:spirit|ghost|apparition|phantom|spectral (?:figure|form|shape))\s+(?:of\b|(?:\w+ly\s+)?(?:appears?|fades?|hovers?|smiles?|watches|stands?|emerges?|floats?|looks|materiali[sz]es|flickers?|reaches|nods|rises|glows?)\b)/i;
@@ -121,4 +141,4 @@ export const gercekcilestir = (ham, stil, istenen, sabit) => {
   };
 };
 
-export const GERCEKCILIK_KURALLARI = [boyasiz, BOYA_SOZU, yumusakGolge, YUZ_GOLGESI, gercekGok, ONDEKI, ARDINDAN, DOLDURAN, gokIstendi, GOK_ISTEGI, ALCAK_GUNES, KAPALI, GECE, BOYALI_DUNYA, GOK_BOYASI, ufuksuz, UFUK, sadeUfuk, BOYALI_UFUK, gercekRenkli, giysiRengi, gokMaddesi, yuzIsigi, PARLAK_ISTEK, hayaletsiz, HAYALET, HAYALET_CUMLE, HAYALET_ISTEK, HAYALLI_TARZ, gercekcilestir];
+export const GERCEKCILIK_KURALLARI = [boyasiz, BOYA_SOZU, yumusakGolge, YUZ_GOLGESI, gercekGok, ONDEKI, ARDINDAN, DOLDURAN, gokIstendi, GOK_ISTEGI, ALCAK_GUNES, KAPALI, GECE, BOYALI_DUNYA, GOK_BOYASI, ufuksuz, UFUK, sadeUfuk, BOYALI_UFUK, gercekRenkli, giysiRengi, gokMaddesi, yuzIsigi, PARLAK_ISTEK, yeraltiGok, YERALTI, YERUSTU, tarzIsigi, ACIK_HAVA, TARZ_GUNESI, OCAK_ISIGI, hayaletsiz, HAYALET, HAYALET_CUMLE, HAYALET_ISTEK, HAYALLI_TARZ, gercekcilestir];

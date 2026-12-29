@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
-import { boyasiz, gercekGok, gokIstendi, hayaletsiz, sadeUfuk, yumusakGolge } from "../video/telegram/gercekcilik.js";
+import { boyasiz, gercekGok, gokIstendi, hayaletsiz, sadeUfuk, tarzIsigi, yeraltiGok, yumusakGolge } from "../video/telegram/gercekcilik.js";
 import { TARZLAR } from "../video/telegram/tarz.js";
 
 const KAYNAK = new URL("../video/telegram/cloudflare_worker.js", import.meta.url);
@@ -83,6 +83,22 @@ test("son sözde anılan ama orada olmayan kişi gerçek filmde hayalet diye çi
   assert.deepEqual(hayaletsiz(isli, TARZLAR.sinematik, "göçebe su arar"), isli);
 });
 
+test("kar fırtınasında ve gecede tarzın güneşi, kırda pencere ışığı, metro tünelinde gökyüzü yazılmaz", () => {
+  const isik = (tarz, dunya, konu, istek) => olc(paket({ dunya }), tarz, konu, istek).metin;
+  const TIPI = "A steep rocky cliffside during a heavy blizzard. The jagged precipice lies on the left, the snowy valley stands on the right. The sky is slate grey, thick snow swirling in the wind";
+  assert.ok(!/sunlight/.test(isik("macera", TIPI)) && isik("macera", TIPI).includes("sweeping natural landscape, motivated natural light, true-to-life colors"));
+  assert.match(isik("macera", TIPI, "Göçebe çölde su arar", "koşsun"), /warm natural sunlight/);
+  assert.match(isik("macera", DUNYA), /warm natural sunlight/);
+  assert.doesNotMatch(isik("western", DUNYA.replace("midday heat haze", "at night")), /desert sunlight/);
+  assert.equal(tarzIsigi(TARZLAR.macera.gorsel, "A snowy valley under a clear blue sky"), TARZLAR.macera.gorsel);
+  assert.doesNotMatch(tarzIsigi(TARZLAR.tarih.gorsel, "A wide battlefield, grey sky"), /window/);
+  for (const d of ["Interior of a stone hall", "A camp by the river, a campfire burns"]) assert.equal(tarzIsigi(TARZLAR.tarih.gorsel, d), TARZLAR.tarih.gorsel);
+  const TUNEL = "Interior of a dark concrete metro tunnel. The rising water lies on the left, the rusted iron valve stands on the right. Midnight, pitch black sky visible through a distant vent, heavy mist drifting through the air";
+  assert.equal(yeraltiGok(TUNEL), TUNEL.replace("pitch black sky visible through a distant vent, ", ""));
+  assert.ok(!/\bsky visible/.test(isik("korku", TUNEL)));
+  for (const d of ["A cave mouth above the sea, grey sky, waves", "A stone tunnel under a hill, blue sky, grass", "A tall lighthouse, grey sky"]) assert.equal(yeraltiGok(d), d);
+});
+
 test("göğe ve renge benzeyen sözlere dokunulmaz", () => {
   for (const x of [
     "rough grey sea under a dark grey sky", "a clear blue sky, red roofs", "the sky above the red roofs is grey", "midday with bright sun, clear sky, soft golden light, muted palette",
@@ -93,9 +109,9 @@ test("göğe ve renge benzeyen sözlere dokunulmaz", () => {
   assert.equal(boyasiz("He runs. Vivid crimson cloth flutters over a vibrant, saturated orange coat."), "He runs. Crimson cloth flutters over an orange coat.");
   assert.equal(gercekGok("a heavy, overcast sky in deep violet and purple hues, dusk"), "a heavy, overcast sky, muted grey, dusk");
   // Uzun ve yinelenen metinde desenler yavaşlamaz.
-  for (const x of ["sky, tinged ", "vivid, ", "deep orange and ", "half of his face ", "the orange-red-gold ", "gökyüzü ", "kızıl ", "the spirit ", "his old spirit gently "]) {
+  for (const x of ["sky, tinged ", "vivid, ", "deep orange and ", "half of his face ", "the orange-red-gold ", "gökyüzü ", "kızıl ", "the spirit ", "his old spirit gently ", ", warm natural "]) {
     const bas = performance.now(), uzun = x.repeat(400);
-    hayaletsiz({ sahneler: [{ prompt: uzun }] }, TARZLAR.sinematik, ""), boyasiz(uzun), yumusakGolge(uzun), gercekGok(uzun), sadeUfuk(uzun), gokIstendi(uzun);
+    hayaletsiz({ sahneler: [{ prompt: uzun }] }, TARZLAR.sinematik, ""), boyasiz(uzun), yumusakGolge(uzun), gercekGok(uzun), sadeUfuk(uzun), gokIstendi(uzun), tarzIsigi(uzun, uzun), yeraltiGok(`A tunnel. ${uzun}`);
     assert.ok(performance.now() - bas < 200, `${x}: ${performance.now() - bas} ms`);
   }
 });

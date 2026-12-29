@@ -28,7 +28,7 @@ import {
 import { onizlemeKomutu, sahneYaniti } from "./onizleme.js";
 import { gorunumKomutu, kapakGeldi, kapakZamanlayici, imzaYaniti } from "./gorunum.js";
 import { cizgiTohumu, GERCEKLIK, hamleCekirdegi, HAMLELER, KALIPLAR, karistir, tarzTohumu, tohumKonu } from "./konu.js";
-import { gercekcilestir, GERCEKCILIK_KURALLARI, gercekGok, gercekRenkli, giysiRengi, gokIstendi, gokMaddesi, sadeUfuk, ufuksuz, yuzIsigi } from "./gercekcilik.js";
+import { gercekcilestir, GERCEKCILIK_KURALLARI, gercekciMi, gercekGok, gercekRenkli, giysiRengi, gokIstendi, gokMaddesi, sadeUfuk, tarzIsigi, ufuksuz, yeraltiGok, yuzIsigi } from "./gercekcilik.js";
 import { CIZGI_DUNYASI, CIZGI_KONUSU, cizgiDunyasi, cizilenMi, dokuMaddesi, gorunumAnahtarlari, gorunumKurali, tarzAdaylari, tarzAgirligi, TARZLAR, turler, TURLER, turuOlur, yabanciDoku } from "./tarz.js";
 import { GERCEK_FINALI, GERCEK_KISI_YER, GERCEK_NOTU, GERCEK_SONU, GERCEK_SURE, gercekBasamak, gercekGorunum, gercekMetni, gercekOlay, gercekSorusu, olguyaUydur, siradakiOlaylar, uydurma } from "./gercek.js";
 import { takvimBildirimi, takvimKomutu } from "./takvim.js";
@@ -2378,15 +2378,17 @@ function paketDogrula(ham0, sahneSayisi, secilenStil, konu = "", istek = "") {
   const yapay = yapayMi(tarif);
   const yabanci = yabanciDoku(stil);
   // Tüylü ya da metal kahramana insan derisi çizilmesin.
-  const gorsel = insanMi(tarif) && !hayvan && !yapay ? stil.gorsel || "" : (stil.gorsel || "").replace(/(?:natural skin tones, )?visible skin (?:pores|and surface texture)/, "true-to-life surface texture");
+  const hamGorsel = insanMi(tarif) && !hayvan && !yapay ? stil.gorsel || "" : (stil.gorsel || "").replace(/(?:natural skin tones, )?visible skin (?:pores|and surface texture)/, "true-to-life surface texture");
   const nesne = tekSatir(p?.nesne?.ad ?? p?.nesne).toLowerCase().replace(/^(?:the|an?)\s+/, "").split(" ").at(-1);
   const esitle = (x) => sabahiEsitle(x, String(p?.dunya));
   const vakitsizDunya = parcaAt(cumleAt(suz(esitle(renkleriAdla(tekSatir(p?.dunya)))), (c) => !c.includes(",") && GORUNMEZ.test(c)), (x) => GORUNMEZ.test(x)).replace(/\.*$/, "").replace(/^inside\b[\s,:]*/i, "Interior of ").replace(/^elsewhere\b[\s,:]*/i, "");
   const anlatilan = (Array.isArray(p?.sahneler) ? p.sahneler : []).slice(0, sahneSayisi).map((x) => tekSatir(`${tekSatir(x?.prompt)} ${tekSatir(x?.yer)}`));
-  const vakit = ilkVakit(gorsel) || ilkVakit(vakitsizDunya) || cogunVakti(anlatilan);
-  const yazilanGok = dunyaVakti(vakitsizDunya, vakit, vakitSozu(vakit, [gorsel, vakitsizDunya, ...anlatilan].join(" ")));
+  const vakit = ilkVakit(hamGorsel) || ilkVakit(vakitsizDunya) || cogunVakti(anlatilan);
+  const yazilanGok = dunyaVakti(vakitsizDunya, vakit, vakitSozu(vakit, [hamGorsel, vakitsizDunya, ...anlatilan].join(" ")));
   const gokSerbest = gercekRenkli(stil) ? gokIstendi(istenen) : ISTENEN.gok.test(istenen);
-  const hamDunya = gercekRenkli(stil) && !istek && !gokSerbest ? sadeUfuk(gercekGok(yazilanGok), yazilanGok) : yazilanGok;
+  const hamDunya = gercekRenkli(stil) && !istek && !gokSerbest ? sadeUfuk(gercekGok(yeraltiGok(yazilanGok)), yazilanGok) : yazilanGok;
+  // Tek sahnesi değişen işte tarz cümlesi de öteki sahnelerle aynı kalır.
+  const gorsel = gercekciMi(stil) && !istek ? tarzIsigi(hamGorsel, hamDunya, vakit === "gece") : hamGorsel;
   const vakitsiz = (c) => Boolean(vakit) && vakitler(c).some((v) => v !== vakit);
   const tarifli = [[stil.karakter || p?.karakter, zamiri(tarif)], ...[p?.ikinci, p?.ucuncu, p?.nesne].filter((k) => k?.ad && k?.tarif).map((k) => [k.tarif, `the ${tekSatir(k.ad).replace(/^(?:the|an?)\s+/i, "")}`])];
   const kisa = (x) => tarifli.reduce((m, [t, ad]) => tarifiKisa(m, t, ad), tekSatir(x));
