@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
-import { boyasiz, gercekGok, yumusakGolge } from "../video/telegram/gercekcilik.js";
+import { boyasiz, gercekGok, gokIstendi, sadeUfuk, yumusakGolge } from "../video/telegram/gercekcilik.js";
 import { TARZLAR } from "../video/telegram/tarz.js";
 
 const KAYNAK = new URL("../video/telegram/cloudflare_worker.js", import.meta.url);
@@ -45,8 +45,23 @@ test("gün batımında renk ufka iner; kızıl gezegende, neon şehirde, çizile
   assert.match(olc(paket(), "neon").metin, /vivid crimson wool scarf[\s\S]*under a blazing orange sky|under a blazing orange sky[\s\S]*vivid crimson/);
   assert.match(olc(paket(), "anime").metin, /blazing orange sky[\s\S]*half of his face in deep shadow/);
   assert.match(olc(paket(), "sinematik", "Göçebe turuncu gökyüzünün altında su arar").metin, /orange sky/);
+  // Yerel yapay zekânın gün batımı hikâyesi: konu yalnız vakti söylüyor, gök yine boyanıyordu.
+  const batan = paket({ dunya: "Exterior of a high stone windmill platform, dry grassy ground. The broken blade lies on the left, the windmill stands on the right. Sunset sky with deep orange and bruised purple hues, heavy winds whipping through the grass" });
+  batan.sahneler[2].prompt = "She ties the rope to the blade, shoulders heaving. The windmill stands tall against the purple horizon. Waist-up medium tracking shot, 35mm lens.";
+  const aksam = olc(batan, "sinematik", "Yaşlı kadın gün batımında kopan yel değirmeni kanadını bağlar").metin;
+  assert.match(aksam, /Sunset sky, pale with a soft orange glow on the horizon, heavy winds[\s\S]*stands tall against the horizon\./);
+  assert.ok(!/purple|deep orange/i.test(aksam), aksam);
+  assert.match(olc(batan, "sinematik", "Yaşlı kadın mor gökyüzü altında kanadı bağlar").metin, /bruised purple hues[\s\S]*purple horizon/);
   // Tek sahnesi değişen işte kahraman ve dünya öteki sahnelerle aynı kalır.
   assert.match(olc(paket(), "sinematik", "Göçebe çölde su arar", "koşsun").metin, /vivid crimson wool scarf, a sand-colored[\s\S]*under a blazing orange sky/);
+});
+
+test("göğün rengini istemek başka, gün batımını ya da göğü yalnız anmak başkadır", () => {
+  for (const x of ["kızıl gökyüzü altında koşar", "gök mora döner", "mor bir gökyüzünde uçar", "gökyüzü alev alev", "gökyüzü kan kırmızı", "gökkuşağı peşinde", "gökyüzü turuncuya döner", "ufuk kıpkırmızı olur", "kuzey ışıkları altında", "a red sky over the sea"]) assert.ok(gokIstendi(x), x);
+  for (const x of ["gün batımında kopan kanadı bağlar", "gökyüzünden düşen dev altın balık", "gökdelenin tepesinde kırmızı balon", "gün batımında sarı montlu kız", "yıldızlı gökyüzü altında uyur", "gökyüzünün altından geçer", "gün batarken kırmızı fener yakar"]) assert.ok(!gokIstendi(x), x);
+  assert.equal(gercekGok("orange and purple hues fill the sky, sunset"), "the sky is pale with a soft orange glow on the horizon, sunset");
+  assert.equal(sadeUfuk("a tower against a deep orange horizon, a blue horizon"), "a tower against a horizon, a blue horizon");
+  assert.equal(sadeUfuk("He walks to the red horizon", "The dusty plain of Mars"), "He walks to the red horizon");
 });
 
 test("göğe ve renge benzeyen sözlere dokunulmaz", () => {
@@ -59,9 +74,9 @@ test("göğe ve renge benzeyen sözlere dokunulmaz", () => {
   assert.equal(boyasiz("He runs. Vivid crimson cloth flutters over a vibrant, saturated orange coat."), "He runs. Crimson cloth flutters over an orange coat.");
   assert.equal(gercekGok("a heavy, overcast sky in deep violet and purple hues, dusk"), "a heavy, overcast sky, muted grey, dusk");
   // Uzun ve yinelenen metinde desenler yavaşlamaz.
-  for (const x of ["sky, tinged ", "vivid, ", "deep orange and ", "half of his face ", "the orange-red-gold "]) {
+  for (const x of ["sky, tinged ", "vivid, ", "deep orange and ", "half of his face ", "the orange-red-gold ", "gökyüzü ", "kızıl "]) {
     const bas = performance.now(), uzun = x.repeat(400);
-    boyasiz(uzun), yumusakGolge(uzun), gercekGok(uzun);
+    boyasiz(uzun), yumusakGolge(uzun), gercekGok(uzun), sadeUfuk(uzun), gokIstendi(uzun);
     assert.ok(performance.now() - bas < 200, `${x}: ${performance.now() - bas} ms`);
   }
 });
