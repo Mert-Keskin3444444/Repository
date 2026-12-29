@@ -86,7 +86,7 @@ const AGIRLIK = { yuz: 16, atlama: 14, gorunum: 13, el: 12, renk: 12, soz_uyusmu
 const IKINCI_GOZ = new Set(["el", "yuz"]); // görsel modelin bunlardaki sözü kesin sayılmaz
 
 // Poddaki denetçinin adları (video/otonom_denetci.py) ve üretim notlarının sözleri (otonom_uretim.py, otonom_klip_denetimi.py)
-const DENETCI = {
+export const DENETCI = {
   kisi: "fazla_kisi", kimse: "fazla_kisi", ikiz: "fazla_kisi", el: "el", kol: "el", ayak: "el", uzuv: "el", eylem: "eylem", renk: "renk",
   nesne: "esya", tek: "esya", iki: "esya", cift: "esya", sizma: "esya", benzerlik: "gorunum", gorunum: "gorunum", yas: "gorunum", orta: "gorunum",
   cins: "gorunum", cocuk: "gorunum", cikan: "gorunum", ters: "gorunum", yuz: "gorunum", goz: "gorunum", tur: "gorunum", bas: "gorunum",

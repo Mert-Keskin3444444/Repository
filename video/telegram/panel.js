@@ -18,6 +18,7 @@ import { hedefZamanlayici } from "./hedef.js";
 import { gunZamanlayici } from "./gunler.js";
 import { planZamanlayici } from "./plan.js";
 import { kaliteSatiri } from "./inceleme.js";
+import { kusurSozleri } from "./kalite_kapisi.js";
 import { karneZamanlayici } from "./karne.js";
 import { otopilotZamanlayici, podSaati } from "./otopilot.js";
 import { yedekZamanlayici } from "./yedek.js";
@@ -193,6 +194,7 @@ export async function gecmiseYaz(o, is, body) {
     ...(is && yakinPlanli(is) ? { kurgu: "sinema" } : {}),
     ...(is?.dizi ? { dizi: { id: is.dizi.id, bolum: is.dizi.bolum } } : {}),
     ...(is?.yeniden ? { yeniden: is.yeniden, ...(is.yayin_ani ? {} : { takvim_disi: true }) } : {}), // çizmeden düzeltildi (cizmeden.js): Mert saat vermediyse herkese kendisi açar
+    ...(body.kapi ? { kapi: true, takvim_disi: true, kusur: body.kusur.slice(0, 12) } : {}), // kusurlu, Mert'in kararını bekliyor (kalite_kapisi.js)
   };
   if (is) {
     const { yeniden, ...yedek } = is; // yeniden üretilirse baştan çizilsin
@@ -607,7 +609,7 @@ async function onayEkrani(o) {
   if (!d.length) s.push("", "Bekleyen video yok.");
   d.forEach((k, i) => {
     const z = plan.find((p) => p.videoId === k.videoId);
-    s.push("", `<b>${i + 1}.</b> ${e(kisa(k.baslik, 90))}`, `     ${z ? `⏰ ${tarih(z.ts)} yayınlanacak` : once(k.ts)}`);
+    s.push("", `<b>${i + 1}.</b> ${e(kisa(k.baslik, 90))}`, `     ${z ? `⏰ ${tarih(z.ts)} yayınlanacak` : once(k.ts)}`, ...(k.kapi ? [`     🛡 ${e(kisa(kusurSozleri(k.kusur).join(" • "), 160))}`] : []));
   });
   await ciz(o, s, [...parcala(d.map((k, i) => dugme(`${i + 1}`, `/yt ${k.videoId}`)), 5), [dugme("🗓 Yayın Takvimi", "/takvim"), dugme("🔄 Yenile", "/onaylar")], [ANA]]);
 }
@@ -638,12 +640,13 @@ async function videolarEkrani(o) {
 export async function videoKarti(o, id, not = "") {
   const token = await o.a.ytAccessToken(o.env);
   if (!token) return ytKopuk(o);
-  const [d, plan, koc, cizmeden] = await Promise.all([yt(token, `videos?part=snippet,statistics,status&id=${encodeURIComponent(id)}`), oku(o, "yayin_plani", []), oku(o, "koc"), cizmedenTusu(o, id)]);
+  const [d, plan, koc, cizmeden, gecmis] = await Promise.all([yt(token, `videos?part=snippet,statistics,status&id=${encodeURIComponent(id)}`), oku(o, "yayin_plani", []), oku(o, "koc"), cizmedenTusu(o, id), gecmisOku(o)]);
   const v = d?.items?.[0];
   if (!v) return ciz(o, [`Video bulunamadı: ${e(d?.error?.message || id)}`], [[dugme("⬅ Videolarım", "/videolar"), ANA]]);
   const t = v.statistics || {};
   const g = v.status?.privacyStatus;
   const z = plan.find((p) => p.videoId === id);
+  const kapida = gecmis.find((k) => k.videoId === id && k.kapi);
   const izl = Number(t.viewCount || 0);
   const adres = await videoAdresi(o, id);
   if (g === "public") await gecmisDurumu(o, id, "yayinda");
@@ -654,6 +657,7 @@ export async function videoKarti(o, id, not = "") {
       `🎬 <b>${e(v.snippet?.title)}</b>`,
       `${GIZLILIK[g] || ""} ${GIZLILIK_ADI[g] || e(g)}${v.snippet?.publishedAt ? ` • ${tarih(Date.parse(v.snippet.publishedAt))}` : ""}`,
       z ? `⏰ ${tarih(z.ts)} kendiliğinden yayınlanacak` : null,
+      ...(g !== "public" && kapida ? ["", ...kusurSozleri(kapida.kusur).map((x) => `🛡 ${e(x)}`)] : []),
       "",
       `👁 ${say(izl)} izlenme`,
       `👍 ${say(t.likeCount)} beğeni${izl ? ` (%${((100 * Number(t.likeCount || 0)) / izl).toFixed(1)})` : ""}`,
