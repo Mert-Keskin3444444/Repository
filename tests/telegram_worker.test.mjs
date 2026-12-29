@@ -1923,12 +1923,13 @@ test("okunamayan kanal ertesi güne kalmaz: bir saat sonra yeniden okunur, neden
   const gun = 86400000, dun = JSON.stringify({ ts: Date.now() - 2 * gun, metin: "ESKİ DERS " });
   const b = kur({ kv: { kanal_dersi: dun, video_olcum: JSON.stringify({ ts: Date.now() }), hedef: JSON.stringify({ ts: Date.now() }) } });
   const asil = globalThis.fetch;
-  let acik = false, liste = false;
+  let acik = false, liste = false, gizlilik = "public", okuma = 0;
   globalThis.fetch = async (url, init) => {
     const u = String(url);
     if (u.includes("/channels?")) return Response.json(acik ? { items: [{ contentDetails: { relatedPlaylists: { uploads: "UU" } } }] } : { error: { code: 403, errors: [{ reason: "quotaExceeded" }] } });
+    if (u.includes("/playlistItems?")) okuma++;
     if (u.includes("/playlistItems?")) return Response.json(liste ? { items: [{ contentDetails: { videoId: "v1" } }] } : { error: { code: 503 } });
-    if (u.includes("/videos?part=snippet,statistics")) return Response.json({ items: [{ id: "v1", snippet: { title: "Bir", publishedAt: "2026-12-01T00:00:00Z" }, statistics: { viewCount: "500" }, status: { privacyStatus: "public" } }] });
+    if (u.includes("/videos?part=snippet,statistics")) return Response.json({ items: [{ id: "v1", snippet: { title: "Bir", publishedAt: "2026-12-01T00:00:00Z" }, statistics: { viewCount: "500" }, status: { privacyStatus: gizlilik } }] });
     return asil(url, init);
   };
   const ders = () => JSON.parse(b.store.get("kanal_dersi"));
@@ -1950,6 +1951,25 @@ test("okunamayan kanal ertesi güne kalmaz: bir saat sonra yeniden okunur, neden
   await saatSonra();
   assert.match(await koc(), /^1 video(?!.*son okuma)/);
   assert.equal(ders().hata, undefined);
+  // Nedeni yazılmadan boş kalmış eski kayıt (koç hiç ölçmemiş) da bir saat bekler, bir gün değil.
+  const yarim = (dk) => b.store.set("kanal_dersi", JSON.stringify({ ts: Date.now() - dk * 60000, metin: "" }));
+  b.store.delete("koc");
+  yarim(50);
+  await worker.scheduled({}, b.env);
+  assert.equal(b.store.has("koc"), false);
+  yarim(70);
+  await worker.scheduled({}, b.env);
+  assert.equal(b.store.has("koc"), true);
+  // Bütün videolar gizliyse neden yazılır, YouTube'a ertesi güne kadar yeniden gidilmez.
+  b.store.delete("koc");
+  gizlilik = "private";
+  yarim(70);
+  await worker.scheduled({}, b.env);
+  assert.equal(await koc(), "henüz ölçülmedi; son okuma: herkese açık video yok");
+  const once = okuma;
+  b.store.set("kanal_dersi", JSON.stringify({ ...ders(), ts: Date.now() - 70 * 60000 }));
+  await worker.scheduled({}, b.env);
+  assert.equal(okuma, once);
 });
 
 test("sahte soru, fiilsiz ve devrik biten cümle yakalanır; gerçek soru ve doğal cümle geçer", async () => {

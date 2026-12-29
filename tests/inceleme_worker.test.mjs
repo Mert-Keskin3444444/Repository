@@ -1,8 +1,9 @@
 // Biten videonun incelemesi: kusur → ders → sonraki senaryo. Yanlış alarm ders olmamalı, ders yokken senaryo isteği değişmemeli.
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { DERS_BASI, KUSURLAR, dersleriYenile, incelemeDersi, incelemeGeldi, kaliteNotu, nottanKusur } from "../video/telegram/inceleme.js";
+import { DENETCI, DERS_BASI, KUSURLAR, dersleriYenile, incelemeDersi, incelemeGeldi, kaliteNotu, nottanKusur } from "../video/telegram/inceleme.js";
 
 const worker = (await import("../video/telegram/cloudflare_worker.js")).default;
 const BASLIK = { "X-Telegram-Bot-Api-Secret-Token": createHmac("sha256", "T").update("mert-engine-webhook-v1").digest("hex") };
@@ -46,6 +47,16 @@ function kur({ kv = {}, groq = { kusurlar: [] }, cf } = {}) {
   });
 }
 const kusur = (...l) => ({ kusurlar: l.map(([sahne, kod, neden = ""]) => ({ sahne, kod, neden })) });
+
+test("poddaki denetçinin sahnede bulduğu her kusurun botta karşılığı vardır", () => {
+  // "ten" ve "pati" botta yoktu: oyuncak gibi ten puandan düşmüyor, incelemede hiç yazmıyordu (29 Aralık).
+  const esik = readFileSync(new URL("../video/otonom_denetci.py", import.meta.url), "utf8").match(/^ESIK = \{([^}]+)\}/m)[1];
+  const turler = [...esik.matchAll(/"(\w+)":/g)].map((m) => m[1]);
+  assert.ok(turler.length > 25 && turler.includes("bacak"));
+  // kayma: son karede sorulur, kare yeniden kurulur; bos: kişisiz yer resmi; bozuk: yüz portresi. Üçü de sahnenin kusuru diye yazılmaz.
+  for (const tur of turler.filter((x) => !["kayma", "bos", "bozuk"].includes(x))) assert.ok(KUSURLAR[DENETCI[tur]]?.ad, tur);
+  assert.deepEqual(nottanKusur(["denetçinin geçiremediği: 1. sahne ten, 2. sahne bacak, 3. sahne pati"]).k, { ten: [1], gorunum: [2], el: [3] });
+});
 
 test("üretim notlarından kesin kusurlar okunur, düzelen ve teknik olanlar ayrılır", () => {
   const { k, teknik } = nottanKusur([
