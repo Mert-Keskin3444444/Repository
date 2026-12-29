@@ -11,7 +11,7 @@
  * kullandığından asistan küçükten başlar ve iş yapınca ikinci kez modele sormaz.
  */
 import { bekleyenIzin } from "./anahtar.js";
-import { cizmedenTusu } from "./cizmeden.js";
+import { bul, cizmedenTusu, sahneYaz } from "./cizmeden.js";
 import { acikAyarlar, VIDEO_AYAR } from "./ayar.js";
 import { dizileriOku, diziBaslat, diziSurdur } from "./dizi.js";
 import { secimBaslat } from "./etkilesim.js";
@@ -69,7 +69,7 @@ const gonder = (o, text, tuslar, messageId) =>
 // ───────── Biten videonun yalnız sesi, müziği, altyazısı ya da kapak yazısı (cizmeden.js) ─────────
 const CIZMEDEN = { kadin: "ses kadin", erkek: "ses erkek", klon: "ses klon", ayni: "ses ayni", muzik_kisik: "muzik kisik", muzik_yok: "muzik yok", kapak: "kapak" };
 const SES_ALANI = ["ses", "cins", "altyazi"];
-const CIZMEDEN_SOZU = { kadin: /kad[ıi]n/, erkek: /erkek/, klon: /(?:benim|kendi) sesim/, ayni: /ayn[ıi] ses/, muzik_yok: /müziksiz|müzi[kğ]i?\S* (?:olmas[ıi]n|kald[ıi]r|kapat|sil)/, muzik_kisik: /müzi[kğ]i?\S* (?:\S+ )?(?:k[ıi]s|azalt)/, kapak: /kapak yaz/ };
+const CIZMEDEN_SOZU = { kadin: /kad[ıi]n/, erkek: /erkek/, klon: /(?:benim|kendi) sesim/, ayni: /ayn[ıi] ses/, muzik_yok: /müziksiz|müzi[kğ]i?\S* (?:olmas[ıi]n|kald[ıi]r|kapat|sil)/, muzik_kisik: /müzi[kğ]i?\S* (?:\S+ ){0,2}(?:k[ıi]s(?!a(?!r))|azalt)/, kapak: /kapak yaz/ };
 const SES_ISI = /altyaz[ıi]|müzi[kğ]|kapak yaz|anlat[ıi]c[ıi]|(?<!\p{L})oku(?:sun|t)|(?:benim|kendi) sesim|(?<!\p{L})ses(?:i|ini|iyle)?(?!\p{L}).*(?:değiş|kad[ıi]n|erkek|başka|farkl[ıi]|kal[ıi]n|ince)|(?:kad[ıi]n|erkek|başka|farkl[ıi]|kal[ıi]n|ince) ses/u;
 const GORUNTU_ISI = /sahne|hik[aâ]ye|senaryo|konu(?!ş)|kahraman|karakter|saniye|dakika|yatay|dikey|uzat|uzun|k[ıi]sa|kalite|\dk|\d{3}|tarz/u;
 /** Mert'in kısa sözü yalnız sese, müziğe, altyazıya dokunuyorsa kendisi, yoksa boş. */
@@ -85,21 +85,52 @@ function cizmedenIstegi(v) {
   const tek = ses.length === 1 ? ses[0] : secim.find((k) => CIZMEDEN[k].startsWith("ses") && yapayZeka.includes(k));
   return secim.filter((k) => !CIZMEDEN[k].startsWith("ses") || k === tek);
 }
-/** Söylenen ses, altyazı ve müzik ekranda seçili gelir; sıraya koymak Mert'in dokunuşuna kalır. */
-async function cizmedenAc(o, { id, videoId }, v) {
-  if (!videoId || !(await cizmedenTusu(o, videoId))) return { ekran: `/cizmeden ${id}` }; // görüntüsü saklı değilse ekran bunu söyler
-  const t = await oku(o, "cizmeden_taslak"), istek = cizmedenIstegi(v);
-  const secim = [
+/** Söylenen ses, altyazı ve müziği seçen komutlar. */
+async function cizmedenSecimi(o, id, v, istek) {
+  const t = await oku(o, "cizmeden_taslak");
+  return [
     altyaziMi(v.altyazi) && `altyazi ${v.altyazi}`,
     Object.hasOwn(SESLER, v.ses) && `ton ${v.ses}`,
     // Aynı ses ikinci kez yazılırsa düğmedeki gibi seçimi kaldırmasın
     ...istek.filter((k) => !(t?.id === id && `ses ${t.ses}` === CIZMEDEN[k])).map((k) => CIZMEDEN[k]),
   ].filter(Boolean).map((x) => `/cizmeden ${id} ${x}`);
+}
+const sessizSec = async (o, komutlar) => { for (const komut of komutlar) await sessiz(o, (s) => s.a.runCommand(komut, s.env, s.chatId, 1)); };
+/** Söylenenler ekranda seçili gelir; sıraya koymak Mert'in dokunuşuna kalır. */
+async function cizmedenAc(o, { id, videoId }, v) {
+  if (!videoId || !(await cizmedenTusu(o, videoId))) return { ekran: `/cizmeden ${id}` }; // görüntüsü saklı değilse ekran bunu söyler
+  const istek = cizmedenIstegi(v), secim = await cizmedenSecimi(o, id, v, istek);
   // Yalnız "sesini değiştir" dediyse o seçenekler açılır
   const x = sesSozu(v), alt = istek.length ? "" : /altyaz/.test(x) ? " altyazi" : /müzi/.test(x) ? " muzik" : x ? " ses" : "";
   const son = secim.pop() || `/cizmeden ${id}${alt}`;
-  for (const komut of secim) await sessiz(o, (s) => s.a.runCommand(komut, s.env, s.chatId, 1));
+  await sessizSec(o, secim);
   return { ekran: son };
+}
+// "2. sahneyi değiştir", "ikinci sahne kötü olmuş, baştan çiz": neyin değişeceğini söylemez, sahnenin kendi ekranı açılır
+const SAHNE_DOLGUSU = /^(?:\p{L}{1,2}|son(?:uncu)?|ilk|birinci|ikinci|üçüncü|dördüncü|beşinci|altıncı|şunun|bunun|çok|hiç|biraz|bir|daha|ama|olan|ol(?:muş|mamış|madı)|ç[ıi]k(?:mış|tı|mamış)|video\p{L}*|sahne\p{L}*|de[ğg]i[şs]\p{L}*|d[üu]zelt\p{L}*|ba[şs]tan|yeniden|tekrar|[çc]iz(?:il|er|sin|dir|iver|elim)?\p{L}{0,4}|yapar|yap(?:al[ıi]m)?|be[ğg]en\p{L}*|k[öo]t[üu]|berbat|bozuk|yanl[ıi][şs]|çirkin|garip|güzel|l[üu]tfen|hadi|sadece|yaln[ıi]z(?:ca)?|istiyorum|ister|m[ıi]s[ıi]n|öteki\p{L}*|diğer\p{L}*|ayn[ıi]|kals[ıi]n|el(?:i|leri)(?:ni|n)?|yüz(?:ü|leri)(?:ni|n)?|parma[kğ]\p{L}*|kol(?:u|lar[ıi])(?:nı)?|müzi\p{L}*|altyaz[ıi]\p{L}*|yüksek|k[ıi]s\p{L}{0,2}|kapat|kald[ıi]r)$/u;
+const SAHNENIN_SOZU = /(?<!\p{L})(?:söz[üuel]\p{L}*|cümle\p{L}*|des(?:in|e)|söylesin|anlatıc\p{L}*|seslendir\p{L}*|okusun)(?!\p{L})/u;
+const AYNI_KALAN = /\p{L}+\s+(?:de\s+|da\s+|hep\s+)?(?:aynı|değişmesin|kalsın|dursun)(?!\p{L})/gu; // "sözleri aynı kalsın"
+const TEK_SAHNE = "Bir seferde bir sahne değişir, ötekini bunun videosu çıkınca yaz";
+/**
+ * Mert biten videonun tek sahnesini söylediyse yalnız o sahnenin ücretsiz taslağı hazırlanır (Sahneyi Değiştir), video baştan yazılmaz. Görüntüsü
+ * saklı değilse, söz sahnenin okumasını da değiştiriyorsa ya da sahnede kişi konuşuyorsa null: çağıran kendi yolundan gider.
+ */
+async function sahneAc(o, k, v) {
+  const b = await bul(o, k.id);
+  const s = b?.sahneli && sahneSec({ ...v, soz: v.soz || (v.tekIs && v.yazi) || "" }, b.is);
+  if (!s?.length) return null;
+  const [{ n, metin }] = s, adet = b.is.sahne_promptlari.length, x = metin.toLocaleLowerCase("tr");
+  if (n >= adet) return { hata: `${tirnak(k.baslik)} videosunda ${adet} sahne var.` };
+  if (b.is.konusanlar?.[n] || SAHNENIN_SOZU.test(x.replace(AYNI_KALAN, ""))) return null;
+  const bos = (x.match(/\p{L}+/gu) || []).every((soz) => SAHNE_DOLGUSU.test(soz));
+  if (bos && SES_ISI.test(x)) return cizmedenAc(o, k, { ...v, yazi: x.replace(/\S*sahne\S*/gu, "") }); // "2. sahnedeki müzik çok yüksek"
+  if (bos) return { ekran: `/cizmeden ${k.id} sahne${s.length > 1 ? "" : ` ${n + 1}`}` };
+  // "2. sahnede yağmur yağsın, müziği de kıs": ötekiler aynı ekranda seçili gelir
+  await sessizSec(o, await cizmedenSecimi(o, k.id, v, [...cizmedenIstegi(v), ...["muzik_yok", "muzik_kisik"].filter((m) => CIZMEDEN_SOZU[m].test(x))]));
+  return {
+    metin: `🎬 ${tirnak(k.baslik)}: yalnız ${n + 1}. sahne değişecek, öteki sahneler ve sözler aynı kalacak${s.length > 1 ? `. ${TEK_SAHNE}` : ""}`,
+    uzun: { is: "yeniden_uret", id: String(k.id), sahneler: s.slice(0, 1) },
+  };
 }
 /** Komutu sohbete yazmadan çalıştırır, ekrana gidecek metni döndürür. */
 async function sessiz(o, calis) {
@@ -241,6 +272,7 @@ const araclar = (tarzlar) => [
 // hazirla(o, v, d) → { hata } | { metin, komut | calis | uzun, onay }. metin: Mert'in okuyacağı cümle; onay: düğme yazısı.
 const kuyrukta = (d, id) => d.kuyruk.find((k) => String(k.id) === String(id));
 const adi = (k) => tirnak(k.baslik || k.konu);
+const uretilen = (d, id) => d.gecmis.find((x) => x.id === String(id) || (id && x.videoId === id));
 const degisebilir = (d, v) => {
   const k = kuyrukta(d, v.id);
   if (!k) return { hata: `Kuyrukta "${kisa(v.id, 20)}" kimlikli iş yok.` };
@@ -475,7 +507,7 @@ const ISLER = {
   },
   senaryo_degistir: {
     ne: "kuyruktaki, yazılan veya yazılmayı bekleyen videoyu değiştirir (id, metin: hikâyede ne değişsin, sahne: yalnız bir sahne değişecekse numarası, ayarlar)",
-    hazirla: (o, v, d) => {
+    hazirla: async (o, v, d) => {
       const metin = degisiklik(v);
       const ek = { ...ayarlari(v), ...tarzi(o, v) };
       const bos = !metin && !v.sahneler && !Object.keys(ek).length ? "Videoda neyin değişeceğini yazmalısın." : "";
@@ -488,7 +520,8 @@ const ISLER = {
         return { metin: `🪄 ${ad} yeni isteğinle baştan yazılıyor${sureNotu(v)}`, uzun: { ...islenmis(t.v), surum: (t.v.surum || 0) + 1 } };
       }
       const { hata, k } = degisebilir(d, v);
-      if (hata || bos) return { hata: hata || bos };
+      const biten = !kuyrukta(d, v.id) && uretilen(d, v.id);
+      if (hata || bos) return (biten && Object.keys(ek).every((x) => SES_ALANI.includes(x)) && (await sahneAc(o, biten, v))) || { hata: hata || bos };
       if (k.bolumler || k.hazir_video) return { hata: `${adi(k)} hazır videodan oluşuyor, senaryosu ve görüntüsü değişmez.` };
       if ((k.dizi || k.secim) && ek.ses) return { hata: "Serinin anlatıcısı her bölümde aynı kalır." };
       if (k.dizi && ek.sure) ek.sure = Math.max(10, ek.sure);
@@ -702,19 +735,21 @@ const ISLER = {
     },
   },
   cizmeden_duzelt: {
-    ne: `BİTMİŞ videonun yalnız sesini, altyazısını, müziğini ya da kapak yazısını değiştirir, görüntü yeniden çizilmez (id: üretim kaydı; altyazi, ses, deger: ${Object.keys(CIZMEDEN).join("/")})`,
-    hazirla: (o, v, d) => {
-      const k = d.gecmis.find((x) => x.id === String(v.id) || (v.id && x.videoId === v.id));
-      return k ? cizmedenAc(o, k, v) : { hata: "Bu videonun üretim kaydı yok." };
+    ne: `BİTMİŞ videonun yalnız sesini, altyazısını, müziğini, kapak yazısını ya da tek sahnesini değiştirir, gerisi aynı kalır (id: üretim kaydı; altyazi, ses, deger: ${Object.keys(CIZMEDEN).join("/")}; sahne: numarası, metin: o sahnede ne değişsin)`,
+    hazirla: async (o, v, d) => {
+      const k = uretilen(d, v.id);
+      return k ? (await sahneAc(o, k, v)) || cizmedenAc(o, k, v) : { hata: "Bu videonun üretim kaydı yok." };
     },
   },
   yeniden_uret: {
     ne: "üretilmiş videoyu aynı senaryoyla kuyruğa yeniden ekler (id: üretim kaydı); değişiklik istediyse metin, ayarlar",
     hazirla: async (o, v, d) => {
-      const k = d.gecmis.find((x) => x.id === String(v.id) || (v.id && x.videoId === v.id));
+      const k = uretilen(d, v.id);
       if (!k) return { hata: "Bu videonun üretim kaydı yok." };
       const istek = cizmedenIstegi(v), cins = istek.find((x) => ["kadin", "erkek"].includes(x));
       const ek = { ...ayarlari(v), ...tarzi(o, v), ...(cins ? { cins } : {}) };
+      const sahne = Object.keys(ek).every((x) => SES_ALANI.includes(x)) && (await sahneAc(o, k, v));
+      if (sahne) return sahne;
       const metin = sesSozu(v) && Object.keys(ek).every((x) => SES_ALANI.includes(x)) ? "" : degisiklik(v);
       const yalnizSes = !metin && (istek.length || sesSozu(v) || Object.keys(ek).length) && Object.keys(ek).every((x) => SES_ALANI.includes(x));
       // Yalnız sesi, müziği ya da altyazısı değişecek: görüntü boşuna yeniden çizilmesin
@@ -844,7 +879,7 @@ async function sahneleriDegistir(o, { id, sahneler, ...ek }) {
 
 /** Senaryo yazan işler. butce: kalan ömür (ms). */
 async function uzunIs(o, v, butce) {
-  if (v.sahneler) return sahneleriDegistir(o, v);
+  if (v.sahneler) return v.is === "yeniden_uret" ? sahneYaz(o, v.id, v.sahneler[0].n + 1, v.sahneler[0].metin) : sahneleriDegistir(o, v);
   const bitis = Date.now() + butce;
   const kart = (await gonder(o, (v.is !== "senaryo_degistir" ? `⏳ Senaryo yazılıyor...\n🎬 ${v.konu || "Konuyu seçiyorum"}` : "⏳ Senaryo yeniden yazılıyor...") + (o.env.YAZIM_NOTU || "")))?.result?.message_id;
   if (v.is === "senaryo_degistir") return senaryoDegistir({ ...o, messageId: kart }, v, bitis);
@@ -1172,8 +1207,9 @@ export async function asistanYanitla(o, yazi) {
         // Aynı videonun iki sahnesi iki ayrı iş yazılmış olabilir: ikisi aynı anda yazılırsa biri ötekini ezer.
         const ayni = uzunlar.find((u) => u.v.sahneler && u.v.id === h.uzun.id);
         if (ayni) {
-          ayni.v.sahneler.push(...h.uzun.sahneler);
-          ayni.metin += `\n${h.metin}`;
+          const biten = h.uzun.is === "yeniden_uret";
+          if (!biten) ayni.v.sahneler.push(...h.uzun.sahneler);
+          ayni.metin += biten ? `. ${TEK_SAHNE}` : `\n${h.metin}`;
           olan++;
           continue;
         }

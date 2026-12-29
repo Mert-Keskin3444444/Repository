@@ -176,7 +176,7 @@ async function sahneEkrani(o, id, t, no) {
           return `<b>${n}.</b>${p.length ? ` ${p[0] * 5}-${(p.at(-1) + 1) * 5}. saniye` : ""}${is.konusanlar?.[n - 1] ? ", kişi konuştuğu için değişmez" : ""}\n${soz(n - 1)}`;
         }),
         "",
-        "Hangisi değişsin? Yalnız onun görüntüsü baştan çizilir, öteki sahneler ve bütün sözler aynı kalır.",
+        "Hangisi değişsin? Yalnız onun görüntüsü baştan çizilir, öteki sahneler ve bütün sözler aynı kalır. Sohbete \"son videonun 2. sahnesinde yağmur yağsın\" yazman da yeter.",
       ],
       [sahneler.filter((n) => !sahneEngeli(v, n)).map((n) => dugme(`${t.sahne?.no === n ? "✅ " : ""}${n}`, `/cizmeden ${id} sahne ${n}`)), geri]
     );
@@ -201,7 +201,8 @@ const sahneliIs = (is, { no, prompt }) => {
 };
 
 /** Mert'in isteğini sahnenin tarifine işler, ücretsiz taslağını yollar, seçimi yazar. Dakikalar sürebilir, yazarın içinde çalışır. */
-async function sahneYaz(o, id, no, metin) {
+export async function sahneYaz(o, id, no, metin) {
+  metin = metin.replace(/\s+/g, " ").trim().slice(0, 1000);
   const taslak = async () => { const x = await oku(o, TASLAK); return x?.id === id ? x : { id }; };
   const t = await taslak(), v = await bul(o, id), engel = v && sahneEngeli(v, no);
   if (!v || engel) return v ? sahneEkrani(o, id, t, no) : ekran(o, id, t);
@@ -328,7 +329,7 @@ export async function cizmedenKomutu(cmd, parts, o) {
 /** Kapak yazısı ya da sahne isteminin yanıtıysa seçime yazar. */
 export async function cizmedenYaniti(o, istem, metin) {
   const [, no, sahneninIsi] = String(istem || "").match(/^🎬 SAHNE DEĞİŞİKLİĞİ • (\d+) • #([\w-]+)\n/u) || [];
-  if (no && !metin.startsWith("/")) return sahneYaz(o, sahneninIsi, Number(no), metin.replace(/\s+/g, " ").trim().slice(0, 1000)).then(() => true);
+  if (no && !metin.startsWith("/")) return sahneYaz(o, sahneninIsi, Number(no), metin).then(() => true);
   const [, id] = String(istem || "").match(/^🖼 YENİ KAPAK YAZISI • #([\w-]+)\n/u) || [];
   if (!id || metin.startsWith("/")) return false;
   const yeni = metin.replace(/[<>]/g, " ").replace(/\s+/g, " ").trim(), kayitli = await oku(o, TASLAK);
