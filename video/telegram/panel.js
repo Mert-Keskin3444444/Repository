@@ -239,6 +239,14 @@ export function ortalama(gecmis, is, yalnizAyni = false) {
   return d.length ? { dk: topla(d, (k) => k.dk) / d.length, usd: topla(d, (k) => k.usd) / d.length } : null;
 }
 
+/** Üretmeden önce görünen ön hesap. Ölçülmüş video yoksa süre uydurulmaz, yalnız podun saat ücreti yazar. */
+export function onHesap(gecmis, is) {
+  if (is.yeniden || is.bolumler || is.hazir_video) return "";
+  const ayni = ortalama(gecmis, is, true), ort = ayni || ortalama(gecmis, is);
+  if (!ort) return `⏱ Pod açıkken saati ${para(A40_SAAT)}; ilk videondan sonra tahmini süre ve ücret burada yazar`;
+  return `⏱ Tahmini ${Math.max(1, Math.round(ort.dk))} dk • ${para(ort.usd)} (${ayni ? "bu ayardaki son videolarının ortalaması" : "son videolarının ortalaması, ayarları farklı"})`;
+}
+
 // ───────── RunPod ve YouTube okumaları ─────────
 export async function hesap(o) {
   const h = await o.a.runpodHesap(o.env, true).catch(() => null);
@@ -391,7 +399,7 @@ const kurguDugmesi = (is) =>
   !is.ara_cekimler?.length ? [] : yakinPlanli(is) ? [dugme("⚡ Sade Kurgu (hızlı)", `/is_kurgu ${is.id} sade`)] : [dugme("🎬 Sinema Kurgusu", `/is_kurgu ${is.id} sinema`)];
 
 async function isKarti(o, id, not = "") {
-  const [kuyruk, durum] = await Promise.all([o.a.kuyrukOku(o.env), uretimOku(o)]);
+  const [kuyruk, durum, gecmis] = await Promise.all([o.a.kuyrukOku(o.env), uretimOku(o), gecmisOku(o)]);
   const i = kuyruk.findIndex((k) => String(k.id) === String(id));
   const is = kuyruk[i];
   if (!is) return ciz(o, ["Bu iş artık kuyrukta değil."], [[dugme("📋 Kuyruk", "/kuyruk"), dugme("🎞 Geçmiş", "/gecmis")], [ANA]]);
@@ -407,6 +415,7 @@ async function isKarti(o, id, not = "") {
     is.foto ? `${is.foto.tanitim ? "🛍 Ürün" : "📸 Kahraman"}: ${e(is.foto.ad)}, ${e(is.foto.tanim)}` : null,
     [is.ara_cekimler?.length && (yakinPlanli(is) ? "🎬 Sinema kurgusu" : "⚡ Sade kurgu"), is.bolumler ? "" : `🔤 Altyazı: ${altyaziAdi(is.altyazi)}`, is.kapak && `🖼 ${e(is.kapak)}`].filter(Boolean).join(" • ") || null,
     is.yayin_ani ? `🗓 Yayın: ${gunluSaat(is.yayin_ani)}` : null,
+    (!uretiliyor && onHesap(gecmis, is)) || null,
     "",
     `🎯 ${e(kisa(is.konu, 300))}`,
     is.istek ? `🪄 İsteğin: ${e(kisa(is.istek, 200))}` : null,

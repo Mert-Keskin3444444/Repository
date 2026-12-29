@@ -1338,7 +1338,7 @@ def test_yere_yakin_ilerleyen_hayvanin_kadraji(bas, olay, alcak):
     """Karnı yere yakın sürünen tilki de ikilendi: biri çömelmiş, biri üstünden zıplıyordu."""
     m = k.sahne_promptu(f"{bas} A dry riverbed.", f"{olay} Dust drifts. Wide full-body shot.", "Film look.")
     assert bool(k.alcak_olay(bas, olay)) is ("keeps its body low" in m) is m.startswith(olay) is alcak
-    assert ("fills most of the height" in m) is not alcak and m.count(olay) == 1
+    assert ("Full-body frame:" in m) is not alcak and m.count(olay) == 1
 
 
 @pytest.mark.parametrize("bas, olay, o_mu", [
@@ -3263,6 +3263,17 @@ def test_tek_kollu_kahramanin_bos_kolu_cebindedir():
         assert k.benzetmesiz(ayni) == ayni
 
 
+def test_yanina_koydugu_sapka_basinda_kalmaz():
+    """"The cat sleeps on a wooden bench with the cap beside her paws": kasket başındaydı (29 Aralık)."""
+    kedi, denizci = "A calico cat, wearing a small dark blue cap with a gold badge. A tiny station.", "An old sailor with a white beard, wearing a blue cap and a grey coat. A harbor."
+    for bas, olay in ((kedi, "The cat sleeps on a wooden bench with the cap beside her paws."), (denizci, "He sits on the bench, his cap on his lap."), (denizci, "His cap lies on the wet floor."),
+                      (denizci, "He sleeps with his cap next to him."), (denizci, "The cap rests on the table beside him.")):
+        tarif, yeni, _ = k.cikani_yaz(bas, olay)
+        assert "is bare." in yeni and " cap" not in tarif
+    for olay in ("His cap sits low on his forehead.", "He walks with his cap on his head.", "He stands, his cap on the back of his head.", "He runs, his cap in the wind.", "A cap hangs on the hook."):
+        assert k.cikani_yaz(denizci, olay) == (denizci, olay, "")
+
+
 def test_hayvanin_tuyu_tasma_olmaz():
     """"A white collar of fur": köpeğin boynuna beyaz tasma takıldı (29 Aralık)."""
     for once, sonra in (("A brown mongrel dog with white socks and a white collar of fur.", "A brown mongrel dog with white socks and white fur around the neck."),
@@ -3316,3 +3327,50 @@ def test_balondaki_cocuk_bacagini_disari_atmaz():
     assert k.benzetmesiz("He leans out over the edge of the basket and waves.") == "He leans on the edge of the basket and waves."
     for ayni in ("She leans over the balcony rail.", "He leans over the basket of apples."):
         assert k.benzetmesiz(ayni) == ayni
+
+
+def test_dort_ayakli_kahramanin_tam_boy_kadraji():
+    """İnsan için yazılmış tam boy cümlesi ("every limb ... in mid-motion") kediye beşinci bacak ve ikinci kuyruk çizdirdi (29 Aralık)."""
+    yer, tam = " A tiny station, one platform.", "The {} walks along the platform. Full-body shot, 35mm lens."
+    for bas, ad in (("A calico cat with green eyes.", "cat"), ("A brown dog with a leather satchel.", "dog"), ("A tiny brown mouse.", "mouse"), ("An old wolf with thick grey fur.", "wolf")):
+        m = k.sahne_promptu(bas + yer, tam.format(ad), "Film look.")
+        assert m.startswith(k.DORT_AYAK_KADRAJ) and "fills most of the height" not in m
+    for bas, olay in (("A calico cat with green eyes.", "The cat stands on its hind legs. Full-body shot."), ("A wild horse with a black mane.", "The horse rears up. Full-body shot."),
+                      ("A snowy owl with yellow eyes.", tam.format("owl")), ("A girl of ten in a red coat.", "She walks along the platform. Full-body shot, 35mm lens."),
+                      ("A calico cat with green eyes.", "The cat walks along the platform. Medium shot, 50mm lens.")):
+        assert k.DORT_AYAK_KADRAJ not in k.sahne_promptu(bas + yer, olay, "Film look.")
+
+
+def test_kucuk_hayvanin_boyu_yanindaki_insana_gore_yazilir():
+    """"The railway man kneels ... on the cat's head": kedi diz çöken adam kadar çizildi (29 Aralık)."""
+    yer = " A tiny station, one platform."
+    kedi, adam = "A calico cat with green eyes.", "the railway man, a man in his fifties with short grey hair, wearing a dark blue uniform."
+    yakin = k.sahne_promptu(kedi + yer, "The railway man kneels and places the cap on the cat's head. Medium shot, 50mm lens.", "Film look.", ikinci=adam)
+    tam = k.sahne_promptu(kedi + yer, "The railway man walks along the platform and the cat trots beside him. Full-body shot, 35mm lens.", "Film look.", ikinci=adam)
+    genis = k.sahne_promptu(kedi + yer, "The cat runs past the railway man. Wide shot, 24mm lens.", "Film look.", ikinci=adam)
+    assert yakin.startswith("Medium two-shot: the whole small cat and the upper body of the railway man fit in the frame together.")
+    assert tam.startswith("Full two-shot: the small cat and the whole figure of the railway man fit in the frame together")
+    assert "two-shot" not in genis and all(m.count("of the railway man.") == 1 and "The cat is " in m for m in (yakin, tam, genis))
+    for bas, ikinci, olay in ((kedi, "", "The cat walks along the platform. Medium shot."), ("A big brown bear with small ears.", adam, "The railway man feeds the bear. Medium shot."),
+                              ("A girl of ten in a red coat.", adam, "The railway man hands the girl a ticket. Medium shot."), ("A giant cat as tall as a house.", adam, "The railway man looks up at the cat. Medium shot."),
+                              (kedi, adam, "Close-up of the cap on the cat's head. Macro insert shot."), ("A house sparrow with brown wings.", adam, "The sparrow eats the seeds that the railway man holds. Medium shot.")):
+        m = k.sahne_promptu(bas + yer, olay, "Film look.", ikinci=ikinci)
+        assert "two-shot: the" not in m and "of the railway man." not in m
+
+
+def test_adi_yaniltan_hayvana_baska_beden_yazilmaz():
+    """"A young sea lion" için "a true lion ... standing on all fours, covered in fur" yazılıyordu (29 Aralık)."""
+    for bas in ("A young sea lion with brown fur.", "A sea lion pup with big eyes.", "A sea-horse with a yellow body.", "A flying fox with brown fur.", "A flying squirrel."):
+        assert k.gercek_beden(bas) == ""
+    for bas, ad in (("A mountain lion with tan fur.", "mountain lion"), ("A mountain lion cub.", "mountain lion cub"), ("A prairie dog.", "prairie dog"), ("An old lion by the sea.", "lion"),
+                    ("A fox cub that looks at the flying birds.", "fox cub"), ("A horse on the sea shore.", "horse")):
+        assert k.gercek_beden(bas).startswith(f"A real living {ad} photographed in nature, a true {ad}:")
+
+
+def test_tur_adindaki_renk_boya_degildir():
+    """"A calm yellow baboon with olive brown fur" limon sarısı çizildi (29 Aralık)."""
+    for once, sonra in (("A calm yellow baboon with olive brown fur, a long dark muzzle.", "A calm baboon with olive brown fur, a long dark muzzle."), ("The Yellow baboon sits.", "The baboon sits."),
+                        ("A blue monkey with thick grey fur and a white brow.", "A monkey with thick grey fur and a white brow."), ("A flying fox with ginger fur and leathery wings.", "A fruit bat with ginger fur and leathery wings.")):
+        assert k.turunu_yaz(once) == sonra
+    for ayni in ("A small blue monkey with a red hat.", "A yellow monkey toy.", "A red fox with white paws.", "The flying fox lands in the snow.", "A golden eagle with brown feathers.", "A green parrot."):
+        assert k.turunu_yaz(ayni) == ayni

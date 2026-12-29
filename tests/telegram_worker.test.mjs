@@ -1875,6 +1875,7 @@ test("Rastgele hiçbir şey sormaz: en güçlü adayı, tarzı ve süreyi kendi 
   const [is] = b.kuyruk();
   assert.deepEqual([is.konu, is.tarz, is.sure, is.sahneler, is.yayin_turu, is.cozunurluk], [guclu, "korku", 30, 6, "short", "1080p60"]);
   assert.match(b.son().text, /HER ŞEYE KARAR VERDİM[\s\S]*son saniyeye kadar/);
+  assert.match(b.son().text, /⏱ (?:Tahmini|Pod açıkken)/, "ücret üretmeden önce görünür");
   assert.ok(!b.acti());
   // "Başkasını bul" önceki işi kuyrukta bırakmaz; AI susarsa da konu bulunur ama yarım paket kuyruğa girmez.
   const baska = dugmeler(b.son()).find((d) => d.callback_data.startsWith("/uret_rastgele ")).callback_data;
