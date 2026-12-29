@@ -3,8 +3,8 @@ yeniden kurgulanır.
 
 Mert'in dilini seçtiği bağlı hesap varsa bot kuyruk yanıtına "diller": ["en", "es"] koyar (video/telegram/dil.js). Sözler Türkçesi
 yayınlandıktan sonra bottan çevrilmiş gelir, dosya paylaşım kopyası olarak yalnız o dilin hesaplarına gider (paylasim_gonder.py). Görüntü
-yeniden çizilmez. Diller sırayla yapılır, süreye sığmayan atlanır. Türkçe video, kuyruk ve yayın bundan etkilenmez: olmayan sürümün nedeni
-bota ve günlüğe yazılır.
+yeniden çizilmez. Diller sırayla yapılır, süreye sığmayan atlanır; görüntüsü saklı videonunki sonradan da yapılır (dil.js surumKomutu).
+Türkçe video, kuyruk ve yayın bundan etkilenmez: olmayan sürümün nedeni bota ve günlüğe yazılır.
 """
 from __future__ import annotations
 
@@ -14,6 +14,7 @@ import shutil
 import time
 import urllib.request
 
+import otonom_yeniden
 import paylasim_gonder
 
 DILLER = {"en": "İngilizce", "es": "İspanyolca", "de": "Almanca"}
@@ -85,7 +86,7 @@ def kur(kurgu, ad: str, metin: dict, tts: str, kendi_ses, calistir, notlar: list
 def surumleri_yap(diller: list[str], job: dict, metin: dict, kurgu, dikey: bool, youtube_id: str, kendi_ses, calistir, bitis: float) -> None:
     """Sürümleri sırayla yapıp paylaşım sırasına koyar, her birinin sonucunu bota bildirir. Hiçbir hata dışarı çıkmaz."""
     for dil in diller:
-        t0, notlar, sonuc = time.time(), [], {"dil": dil, "baslik": metin["baslik"]}
+        t0, notlar, sonuc = time.time(), [], {"dil": dil, "baslik": metin["baslik"], "is": str(job.get("asil_id") or job["id"])}
         try:
             if bitis - t0 < EN_AZ_KALAN:
                 raise RuntimeError("işin süre sınırına az kalmıştı")
@@ -96,11 +97,27 @@ def surumleri_yap(diller: list[str], job: dict, metin: dict, kurgu, dikey: bool,
             sonuc["sn"] = round(time.time() - t0)
         except Exception as exc:        # Türkçe video çoktan yayında: öteki sürüm hiçbir şeyi düşürmez
             sonuc["neden"] = str(exc)[:200] if type(exc) is RuntimeError else f"{type(exc).__name__}: {exc}"[:200]
-        print(f"[dil] {json.dumps(sonuc, ensure_ascii=False)} {' | '.join(notlar)}", flush=True)
-        try:
-            _bota({"sonuc": sonuc}, 20)
-        except Exception as exc:
-            print(f"[dil] sonuç bota yazılamadı: {type(exc).__name__}: {exc}", flush=True)
+        _bildir(sonuc, notlar)
+
+
+def _bildir(sonuc: dict, notlar: list[str]) -> None:
+    print(f"[dil] {json.dumps(sonuc, ensure_ascii=False)} {' | '.join(notlar)}", flush=True)
+    try:
+        _bota({"sonuc": sonuc}, 20)
+    except Exception as exc:
+        print(f"[dil] sonuç bota yazılamadı: {type(exc).__name__}: {exc}", flush=True)
+
+
+def sonradan_yap(diller: list[str], job: dict, metin: dict, dikey: bool, kendi_ses, calistir, bitis: float, muzik_dosya: str = "") -> None:
+    """Biten videonun saklanan görüntüsünden o dillerdeki sürümler. YouTube'a yeni video yüklenmez. Hiçbir hata dışarı çıkmaz."""
+    asil = str(job["yeniden"]["asil"])
+    try:
+        kurgu = otonom_yeniden.ac(job, calistir, muzik_dosya)
+    except Exception as exc:
+        for dil in diller:
+            _bildir({"dil": dil, "baslik": metin["baslik"], "is": asil, "neden": f"{exc}"[:200]}, [])
+        return
+    surumleri_yap(diller, {**job, "asil_id": asil}, metin, kurgu, dikey, str(job["yeniden"].get("eski") or ""), kendi_ses, calistir, bitis)
 
 
 def sil(kurgu) -> None:

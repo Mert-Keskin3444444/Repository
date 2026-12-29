@@ -467,6 +467,9 @@ def process_job(job: dict, yt_mode: str, diller: list[str] | tuple = ()) -> None
                           [] if var else [f"dosya bulunamadı: {hazir}"], asama)
         return
 
+    if (job.get("yeniden") or {}).get("diller"):
+        _sonradan_dil(job, metin, short_mu, asama)
+        return
     if job.get("yeniden"):
         _cizmeden_duzelt(job, metin, short_mu, t0, asama, diller)
         return
@@ -562,6 +565,25 @@ def _cizmeden_duzelt(job: dict, metin: dict, dikey: bool, t0: float, asama, dill
         otonom_sesim.sil(kendi_ses)
         otonom_sesim.klasoru_sil(muzik_dosya)
         shutil.rmtree(otonom_yeniden.calisma(job), ignore_errors=True)
+
+
+def _sonradan_dil(job: dict, metin: dict, dikey: bool, asama) -> None:
+    """Biten video, görüntüsü yeniden çizilmeden öteki dillerde de yapılır (otonom_dil.py). Sonucu bota her dil için ayrı yazılır."""
+    global _is_bitis
+    diller = otonom_dil.istenen(job["yeniden"]["diller"], job)
+    asama(f"1/2 {' ve '.join(otonom_dil.DILLER[d] for d in diller)} sürüm yapılıyor, görüntü yeniden çizilmiyor")
+    _is_bitis = min(_is_bitis, time.time() + otonom_dil.sinir(len(diller)))
+    kendi_ses, ses_uyarisi = otonom_sesim.kayit_al(job.get("anlatici_kayit"))
+    muzik_dosya, muzik_uyarisi = otonom_sesim.muzik_al(job)
+    if uyarilar := " | ".join(filter(None, (ses_uyarisi, muzik_uyarisi))):
+        print(f"[dil] #{job['id']}: {uyarilar}", flush=True)
+    try:
+        otonom_dil.sonradan_yap(diller, job, metin, dikey, kendi_ses, _run_step, _is_bitis, muzik_dosya)
+    finally:
+        otonom_sesim.sil(kendi_ses)
+        otonom_sesim.klasoru_sil(muzik_dosya)
+        shutil.rmtree(otonom_yeniden.calisma(job), ignore_errors=True)
+        isi_bitir({"id": str(job["id"]), "sessiz": True})
 
 
 def _paylasilir(job: dict) -> bool:

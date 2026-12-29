@@ -460,7 +460,7 @@ export const YAZIYLA_BASILAN = new RegExp(
     "panel|anahtarlar|arge|ayarlar|bakiye|bildirimler|depolama|dizi|dizi_ac|dizi_bolum|dizi_yaz|dizi_yazdir|dizi_yeni|duzenle|film|film_sec|gecmis|gelistir|gpulist|hatirlat|is|is_altyazi|is_anlatici|is_kalite|is_kurgu|is_muzik|is_tasi",
     "istatistik|kapanma|karne|kat_video|kat_yt|kayit|kazanc|konusma|kuyruk|link|listeler|nerede|onaylar|onizle|ozel|podlar|rapor|rapor_ayar|rehber|repo|sahne|secim|secim_yaz|secim_devam|sessiz|sil_liste|sistem|site|trend",
     "uret_konu|uret_liste|uret_rastgele|uret_sec|uret_sihirbaz|uret_tarz|uret_yenile|uyari|video_ayar|video_durum|videolar|yardim|yeni_pod|yorumlar|youtube_bagla|yt",
-  ].join("|")})(?: |$)|^/(?:basliklar(?: yaz \\S+)?|ceviri|gunler(?: .+)?|ilham(?! sil).*|fikir(?! sil).*|foto(?! sil).*|sesim(?! sil).*|muzigim(?! sil).*|inceleme(?: haber.*)?|onarim|otofabrika|otopilot(?: (?:secenek|yaz|kapat|takim.*))?|oylar|takim(?! sil).*|sosyal(?: (?:anahtar|bagla|hesap|sonuc|video|videolar|yazi|yenile)(?: .+)?)?|cizmeden \\S+(?: (?!sirala).*)?|takvim|telaffuz(?: ekle)?|yayin_mod|yedek(?: al)?|yorum(?! gonder)(?: .+)?)$`
+  ].join("|")})(?: |$)|^/(?:basliklar(?: yaz \\S+)?|ceviri|gunler(?: .+)?|ilham(?! sil).*|fikir(?! sil).*|foto(?! sil).*|sesim(?! sil).*|muzigim(?! sil).*|inceleme(?: haber.*)?|onarim|otofabrika|otopilot(?: (?:secenek|yaz|kapat|takim.*))?|oylar|takim(?! sil).*|sosyal(?: (?:anahtar|bagla|hesap|sonuc|video|videolar|yazi|yenile)(?: .+)?)?|cizmeden \\S+(?: (?!sirala|dil \\S).*)?|takvim|telaffuz(?: ekle)?|yayin_mod|yedek(?: al)?|yorum(?! gonder)(?: .+)?)$`
 );
 
 const UZUN_DUZELTME = 160; // harf; kısa düzeltmede asistanın yazdığı zaten her şeyi taşır

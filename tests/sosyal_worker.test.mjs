@@ -1443,9 +1443,10 @@ test("her dilin sonucu ayrı yazılır; sürüm yapılırken pod boşta sayılma
   await a.dokun("/sosyal dil h1 de");
   await a.podIste("/kuyruk_api/dil", { dil: "de", satirlar: ["Işık söndü."], sahne_sn: 5, baslik: "Fener" });
   assert.equal(a.depo.get("dil_suruyor").v, "de");
-  await a.podIste("/kuyruk_api/dil", { sonuc: { dil: "de", baslik: "Fener", neden: "işin süre sınırına az kalmıştı" } });
+  await a.podIste("/kuyruk_api/dil", { sonuc: { dil: "de", is: "is1", baslik: "Fener", neden: "işin süre sınırına az kalmıştı" } });
   assert.ok(!a.depo.has("dil_suruyor") && !a.depo.has("dil_son"));
   assert.match(a.son().text, /ALMANCA SÜRÜM YAPILAMADI[\s\S]*süre sınırına az kalmıştı/);
+  assert.deepEqual(veri(a.son()), ["+/cizmeden is1 dil"]);
   await a.dokun("/sosyal hesap h1");
   assert.match(a.son().text, /"Fener" Almancaya çevrilemedi: işin süre/);
   await a.dokun("/sosyal dil h1 en");

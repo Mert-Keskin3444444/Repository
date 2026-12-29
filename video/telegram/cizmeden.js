@@ -4,6 +4,7 @@
  * Pod, yayınlanan son videoların yazısız görüntüsünü saklar ve listesini buraya yazar (video/otonom_yeniden.py). Seçilenler, Mert "Sıraya Koy"a
  * basınca asıl işin kopyası olarak kuyruğun başına girer; pod kendiliğinden açılmaz. Yeni video hep gizli yüklenir ve takvime girmez, herkese
  * açmak Mert'in dokunuşuna kalır. Yalnız kapak değişirse yeni video yüklenmez, YouTube'daki videonun kapağı yenilenir.
+ * Aynı görüntüden öteki dillerdeki sürüm de yapılır (/cizmeden <iş> dil, dil.js surumKomutu): o da yeni video yüklemez, dili seçili hesaba gider.
  *
  * "🎬 Sahneyi Değiştir" (/cizmeden <iş> sahne <numara>) tek sahneyi baştan çizdirir: Mert ne istediğini yazar, istek.js yalnız o sahnenin tarifini
  * değiştirir, onizleme.js ücretsiz taslağını gösterir. Pod o sahneyi saklanan kahraman portresine bakarak çizer ve görüntünün kopyasında yerine koyar.
@@ -24,9 +25,10 @@ const KAPAK_ISTEMI = "🖼 YENİ KAPAK YAZISI • #";
 const KAPAK_BOYU = 40;
 const SAHNE_ISTEMI = "🎬 SAHNE DEĞİŞİKLİĞİ • ";
 const SESLER = { kadin: "👩 Kadın", erkek: "👨 Erkek" };
+export const git = () => [[dugme("▶️ Podu Aç ve Üret", "/uret_baslat")], [dugme("📋 Kuyruk", "/kuyruk"), ANA]];
 
 const oku = (o, k, v = null) => o.a.kvGet(o.env, k, v, "json");
-const asili = (k) => (k.yeniden?.sahne ? k.id : k.yeniden?.asil || k.id); // sahnesi değişenin görüntüsü asılınki değildir, kendi adıyla saklanır
+export const asili = (k) => (k.yeniden?.sahne ? k.id : k.yeniden?.asil || k.id); // sahnesi değişenin görüntüsü asılınki değildir, kendi adıyla saklanır
 const saklisi = (sakli, k) => sakli.find((s) => s.id === asili(k) && Date.now() - s.ts < GUN * 86400000);
 
 /** Podun bildirdiği liste: görüntüsü duran videolar. */
@@ -44,14 +46,15 @@ export async function cizmedenTuslari(o, videoId) {
 /** Görüntüsü saklı videonun düzeltme düğmesi; saklı değilse null. */
 export const cizmedenTusu = async (o, videoId) => (await cizmedenTuslari(o, videoId))?.find((d) => d.callback_data.startsWith("/cizmeden ")) || null;
 
-async function bul(o, id) {
+export async function bul(o, id) {
   const [g, sakli, is] = await Promise.all([gecmisOku(o), oku(o, SAKLI, []), oku(o, `is_yedek:${id}`)]);
   const k = g.find((x) => x.id === id), s = k && saklisi(sakli, k);
   if (!s || !is || is.secim || is.bolumler) return null;
   return { k, is, sahneli: Boolean(s.sahne && is.sahne_promptlari?.length), simdi: { ses: is.anlatici_kayit ? "klon" : (k.yeniden?.ses && is.anlatici_cins) || s.cins, ton: (k.yeniden?.ton && is.anlatici) || s.ruh } };
 }
 /** Dudaklar o okumaya göre çizildi; serinin sesi de bölümden bölüme değişmez. */
-const sesiSabit = (is) => (is.konusanlar?.some(Boolean) ? "Kişiler ekranda konuştuğu için sesi değişmez." : is.dizi ? "Serinin sesi bölümden bölüme değişmez." : "");
+export const konusuyor = (is) => Boolean(is.konusanlar?.some(Boolean));
+const sesiSabit = (is) => (konusuyor(is) ? "Kişiler ekranda konuştuğu için sesi değişmez." : is.dizi ? "Serinin sesi bölümden bölüme değişmez." : "");
 
 /** no. sahnenin (1'den) tek başına değişememe nedeni; değişebiliyorsa boş. */
 const sahneEngeli = ({ is, sahneli }, no) =>
@@ -136,6 +139,7 @@ async function ekran(o, id, t, not = "") {
       [...(sabit ? [] : [dugme("🎙 Ses", `/cizmeden ${id} ses`)]), dugme("🎵 Müzik", `/cizmeden ${id} muzik`)],
       [dugme("🔤 Altyazı", `/cizmeden ${id} altyazi`), dugme("🖼 Kapak Yazısı", `/cizmeden ${id} kapak`)],
       v.sahneli ? [dugme("🎬 Sahneyi Değiştir", `/cizmeden ${id} sahne`)] : null,
+      n || konusuyor(is) ? null : [dugme("🌍 Başka Dilde Yap", `/cizmeden ${id} dil`)],
       n ? [dugme("✅ Sıraya Koy", `/cizmeden ${id} sirala`, "success"), dugme("↩️ Seçimi Sil", `/cizmeden ${id} sil`)] : null,
       [k.videoId ? dugme("⬅ Video", `/yt ${k.videoId}`) : dugme("⬅ Üretim Kaydı", `/kayit ${id}`), ANA],
     ]
@@ -216,6 +220,20 @@ async function sahneYaz(o, id, no, metin) {
   if (mesaj) await o.a.tgCall(o.env.TELEGRAM_BOT_TOKEN, "deleteMessage", { chat_id: o.chatId, message_id: mesaj });
 }
 
+/** İşi kuyruğun başına koyar; pod kendiliğinden açılmaz. */
+export async function basaKoy(o, kuyruk, { k, is }, ek, yeniden, not) {
+  if (kuyruk.length >= 30) throw new Error("Kuyruk dolu (30 iş). Önce birkaçını üret veya sil.");
+  const { hazir_video, asil_id, yayin_ani, ...temiz } = is; // yayin_ani ilk videonun saatiydi
+  const yeni = {
+    ...temiz, ...ek, elle: true, id: `${Date.now().toString(36).slice(-6)}d`,
+    hazir_video: `kurgu:${asili(k)}`, // senaryosu ve görüntüsü değişmeyen hazır iş sayılsın
+    yeniden: { asil: asili(k), eski: k.videoId || "", ...yeniden },
+    tarih: new Date().toISOString().slice(0, 16).replace("T", " "),
+  };
+  await o.env.CHAT_MEMORY.put("uret_kuyruk", JSON.stringify([yeni, ...kuyruk]));
+  await ciz(o, [`✅ Sıranın başına kondu: <b>${e(k.baslik)}</b>${not}`, "", "Pod açıkken kendiliğinden yapılır, kapalıysa aşağıdan aç."], git());
+}
+
 async function sirala(o, id, t) {
   const v = await bul(o, id), d = v && degisen(t, v);
   if (!v || !Object.keys(d).length) return ekran(o, id, t, v ? "⚠️ Önce neyin değişeceğini seç." : "");
@@ -225,37 +243,26 @@ async function sirala(o, id, t) {
   const muzik = await yeniMuzik(o, is, d);
   if (muzik.muzik_kayit === null) return ekran(o, id, { ...t, parca: "" }, "⚠️ Seçtiğin müzik silinmiş, başka bir müzik seç.");
   const kuyruk = await o.a.kuyrukOku(o.env);
-  const git = [[dugme("▶️ Podu Aç ve Üret", "/uret_baslat")], [dugme("📋 Kuyruk", "/kuyruk"), ANA]];
-  if (kuyruk.some((x) => x.yeniden?.asil === asil)) return ciz(o, ["⚠️ Bu videonun düzeltmesi zaten sırada. Değiştirmek için önce kuyruktan sil."], git);
-  if (kuyruk.length >= 30) throw new Error("Kuyruk dolu (30 iş). Önce birkaçını üret veya sil.");
-  const { hazir_video, asil_id, yayin_ani, anlatici_kayit, ...temiz } = d.sahne ? sahneliIs(is, d.sahne) : is; // yayin_ani ilk videonun saatiydi
-  const yeni = {
-    ...temiz,
+  if (kuyruk.some((x) => x.yeniden?.asil === asil && !x.yeniden.diller)) return ciz(o, ["⚠️ Bu videonun düzeltmesi zaten sırada. Değiştirmek için önce kuyruktan sil."], git());
+  const { anlatici_kayit, ...temiz } = d.sahne ? sahneliIs(is, d.sahne) : is;
+  const ek = {
     ...(klon ? { anlatici_kayit: { soz: klon.soz, ses: klon.ses } } : SESLER[d.ses] ? { anlatici_cins: d.ses } : anlatici_kayit ? { anlatici_kayit } : {}),
     ...(d.ton ? { anlatici: d.ton, anlatici_elle: true } : {}),
     ...(d.muzik ? { muzik: d.muzik } : {}),
     ...(d.parca ? { muzik_kayit: muzik.muzik_kayit } : {}),
     ...(d.altyazi ? { altyazi: d.altyazi } : {}),
     ...(d.kapak ? { kapak: d.kapak } : {}),
-    elle: true,
-    id: `${Date.now().toString(36).slice(-6)}d`,
-    hazir_video: `kurgu:${asil}`, // senaryosu kuyrukta değişmeyen hazır iş sayılsın
-    yeniden: {
-      asil,
-      eski: k.videoId || "",
-      // Daha önce düzeltilmiş videonun sesi saklı okumada değildir, yeniden okunur; kendi kaydı olanınki oradadır
-      ses: Boolean(d.ses || (asil !== k.id && k.yeniden?.ses)),
-      ton: Boolean(d.ton || (asil !== k.id && k.yeniden?.ton)),
-      ...(d.sahne ? { sahne: d.sahne.no } : {}),
-      ...(d.parca && muzik.muzik_kayit ? { muzik: true } : {}), // dosyası gelmezse eski müzikle yenisi çıkmasın
-      paylas: paylasilir(k),
-      ...(Object.keys(d).length === 1 && d.kapak && k.videoId ? { kapak: k.videoId } : {}),
-    },
-    tarih: new Date().toISOString().slice(0, 16).replace("T", " "),
   };
-  await o.env.CHAT_MEMORY.put("uret_kuyruk", JSON.stringify([yeni, ...kuyruk]));
+  await basaKoy(o, kuyruk, { k, is: temiz }, ek, {
+    // Daha önce düzeltilmiş videonun sesi saklı okumada değildir, yeniden okunur; kendi kaydı olanınki oradadır
+    ses: Boolean(d.ses || (asil !== k.id && k.yeniden?.ses)),
+    ton: Boolean(d.ton || (asil !== k.id && k.yeniden?.ton)),
+    ...(d.sahne ? { sahne: d.sahne.no } : {}),
+    ...(d.parca && muzik.muzik_kayit ? { muzik: true } : {}), // dosyası gelmezse eski müzikle yenisi çıkmasın
+    paylas: paylasilir(k),
+    ...(Object.keys(d).length === 1 && d.kapak && k.videoId ? { kapak: k.videoId } : {}),
+  }, "");
   await o.env.CHAT_MEMORY.delete(TASLAK);
-  await ciz(o, [`✅ Sıranın başına kondu: <b>${e(k.baslik)}</b>`, "", "Pod açıkken kendiliğinden yapılır, kapalıysa aşağıdan aç."], git);
 }
 
 /** /cizmeden <iş> [ses|ton|muzik|altyazi|kapak|sahne|sil|sirala] [değer]; sahne <numara> [yaz|ayni] */

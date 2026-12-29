@@ -229,3 +229,39 @@ test("ilk videoya verilen yayın saati düzeltilene geçmez; Mert ona ayrıca sa
     assert.deepEqual(plan.map((p) => [p.videoId, p.ts]), saat ? [[VID2, an]] : [], m.text);
   }
 });
+
+test("biten video sonradan başka dilde yapılır: yalnız o dilde açık hesabı olan dil sıraya girer, aynı dil iki kez girmez", async () => {
+  const hesap = (id, dil) => ({ id, platform: "tiktok", ad: id, acik: true, kanal: `k${id}`, org: "o", ...(dil ? { dil } : {}) });
+  const b = kur({ is: { yayin_ani: 5 }, kv: { sosyal_hesap: { anahtar: "x", hesaplar: [hesap("h1", "es"), hesap("h2", "de"), hesap("h3")] }, "paylas:a1-de:meta": { baslik: "Fertig", ts: Date.now(), dil: "de" } } });
+  assert.ok(veri(await b.dokun(DUGME)).includes(`${DUGME} dil`));
+  let m = await b.dokun(`${DUGME} dil`);
+  assert.match(m.text, /🇬🇧 İngilizce: bu dilde açık hesabın yok\n🇪🇸 İspanyolca: yapılabilir\n🇩🇪 Almanca: hazır/);
+  assert.deepEqual(veri(m).filter((x) => /dil |video/.test(x)), [`${DUGME} dil es`, "/sosyal video a1-de"]);
+  for (const olmaz of ["en", "de", "xx"]) await b.dokun(`${DUGME} dil ${olmaz}`);
+  assert.deepEqual(await b.kuyruk(), []);
+  m = await b.dokun(`${DUGME} dil es`);
+  assert.match(m.text, /Sıranın başına kondu[\s\S]*🇪🇸 İspanyolca sürüm/);
+  const [yeni] = await b.kuyruk();
+  assert.deepEqual([yeni.hazir_video, yeni.yeniden, yeni.yayin_ani, yeni.elle, yeni.seslendirmeler], ["kurgu:a1", { asil: "a1", eski: VID, diller: ["es"], ses: false, ton: false }, undefined, true, IS.seslendirmeler]);
+  assert.equal(b.runpod.filter((x) => x.metod && x.metod !== "GET").length, 0, "pod kendiliğinden açılmaz");
+  m = await b.dokun(`${DUGME} dil`);
+  assert.match(m.text, /🇪🇸 İspanyolca: sırada/);
+  await b.dokun(`${DUGME} dil es`);
+  assert.equal((await b.kuyruk()).length, 1);
+  assert.match((await b.dokun(`/is ${yeni.id}`)).text, /🌍 İspanyolca sürümü yapılacak/);
+  // Dil işi sıradayken sesi, altyazısı da düzeltilebilir
+  await b.dokun(`${DUGME} altyazi tek`);
+  await b.dokun(`${DUGME} sirala`);
+  assert.equal((await b.kuyruk()).length, 2);
+  // Biten iş sessizce kapanır, geçmişe yeni video yazılmaz
+  await b.pod({ id: yeni.id, sessiz: true });
+  assert.match((await b.dokun(`${DUGME} dil`)).text, /🇪🇸 İspanyolca: yapılabilir/); // sürüm gelmediyse yeniden denenebilir
+  assert.equal(b.json("uretim_gecmis").length, 1);
+});
+
+test("ekranda konuşan kişili videoda başka dil önerilmez", async () => {
+  const b = kur({ is: { konusanlar: [null, { ad: "Can" }] }, kv: { sosyal_hesap: { hesaplar: [{ id: "h1", platform: "tiktok", ad: "a", acik: true, dil: "es" }] } } });
+  assert.ok(!veri(await b.dokun(DUGME)).includes(`${DUGME} dil`));
+  await b.dokun(`${DUGME} dil es`);
+  assert.deepEqual(await b.kuyruk(), []);
+});

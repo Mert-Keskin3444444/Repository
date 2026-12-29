@@ -6,7 +6,9 @@
  * Kayıt: dil_son (İngilizce), dil_son:<dil> { ts, baslik, sn: podun fazladan çalıştığı süre } ya da { ts, baslik, neden: yapılamadıysa };
  * dil_suruyor: pod şu an sürüm yapıyor.
  */
-import { A40_SAAT, e, kisa, para } from "./panel.js";
+import { A40_SAAT, ANA, ciz, dugme, e, kisa, para } from "./panel.js";
+import { asili, basaKoy, bul, git, konusuyor } from "./cizmeden.js";
+import { paylasMeta } from "./paylas.js";
 import { SURUMLER } from "./sosyal_platform.js";
 import { acikMi, hesapOku } from "./sosyal_yayin.js";
 
@@ -91,13 +93,14 @@ export async function dilIstegi(o, v) {
   const kv = o.env.CHAT_MEMORY, dil = v?.sonuc?.dil || v?.dil || "en";
   if (!DILLER[dil]) return { ok: false, hata: "bu dil yok" };
   if (v?.sonuc) {
-    const { baslik, sn, neden } = v.sonuc;
+    const { baslik, sn, neden, is } = v.sonuc;
     await kv.delete("dil_suruyor");
     await kv.put(sonKaydi(dil), JSON.stringify({ ts: Date.now(), baslik: kisa(String(baslik || ""), 90), ...(sn > 0 ? { sn: Math.round(sn) } : { neden: kisa(String(neden || "bilinmiyor"), 200) }) }));
     if (!(sn > 0))
       await o.a.tgCall(o.env.TELEGRAM_BOT_TOKEN, "sendMessage", {
         chat_id: o.chatId, parse_mode: "HTML", disable_notification: true,
         text: `⚠️ <b>${SURUMLER[dil].ad.toLocaleUpperCase("tr")} SÜRÜM YAPILAMADI</b>\n${e(kisa(String(baslik || ""), 90))}\n\nTürkçesi etkilenmedi. Neden: ${e(kisa(String(neden || "bilinmiyor"), 200))}`,
+        ...(is ? { reply_markup: { inline_keyboard: [[dugme("🔁 Yeniden Dene", `+/cizmeden ${is} dil`)]] } } : {}), // görüntüsü saklı değilse ekran bunu söyler
       });
     return { ok: true };
   }
@@ -123,5 +126,42 @@ export async function dilSatirlari(o, dil) {
     cok ? "Seçtiğin diller sırayla yapılır, her biri podu ayrıca çalıştırır." : null,
     son?.neden ? `⚠️ "${e(kisa(son.baslik, 50))}" ${yone} çevrilemedi: ${e(son.neden)}` : null,
     "Konuşan kişili ve seçmeli videolar yalnız Türkçe çıkar.",
+    "Son günlerde biten video da yapılabilir: videonun ekranında 🎛 Çizmeden Düzelt, 🌍 Başka Dilde Yap.",
   ];
+}
+
+/** /cizmeden <iş> dil [en|es|de]: biten videonun öteki dillerdeki sürümleri; dil yazılıysa o sürüm sıraya konur. */
+export async function surumKomutu(cmd, parts, o) {
+  const [, id, ne, istenen] = parts;
+  if (cmd !== "/cizmeden" || ne !== "dil") return false;
+  const v = await bul(o, id);
+  if (!v || konusuyor(v.is)) {
+    await ciz(o, ["🌍 <b>BAŞKA DİLDE</b>", "", v ? "Kişilerin ekranda konuştuğu video yalnız Türkçe çıkar." : "Bu videonun görüntüsü saklı değil. Son 10 videonunki en çok 6 gün durur."], [[dugme("🎞 Üretim Kaydı", `/kayit ${id}`), ANA]]);
+    return true;
+  }
+  const asil = asili(v.k), kodlar = Object.keys(SURUMLER);
+  const [acik, kuyruk, ...kopya] = await Promise.all([surumDilleri(o), o.a.kuyrukOku(o.env), ...kodlar.map((d) => paylasMeta(o.env, `${asil}-${d}`))]);
+  const diller = kodlar.map((d, i) => ({ d, ...SURUMLER[d], hazir: Boolean(kopya[i]), sirada: kuyruk.some((x) => x.yeniden?.asil === asil && x.yeniden.diller?.includes(d)), acik: acik.includes(d) }));
+  const yapilir = diller.filter((x) => x.acik && !x.hazir && !x.sirada), sec = yapilir.find((x) => x.d === istenen);
+  if (sec) await basaKoy(o, kuyruk, v, {}, { diller: [sec.d], ses: Boolean(v.k.yeniden?.ses), ton: Boolean(v.k.yeniden?.ton) }, `, ${sec.bayrak} ${sec.ad} sürüm`);
+  else
+    await ciz(
+      o,
+      [
+        "🌍 <b>BAŞKA DİLDE</b>",
+        `🎬 ${e(v.k.baslik)}`,
+        "",
+        ...diller.map((x) => `${x.bayrak} ${x.ad}: ${x.hazir ? "hazır" : x.sirada ? "sırada" : x.acik ? "yapılabilir" : "bu dilde açık hesabın yok"}`),
+        "",
+        "Görüntü yeniden çizilmez: anlatım, altyazı, kapak ve yazılar o dilde olur, dili seçili hesabına gider.",
+      ],
+      [
+        ...yapilir.map((x) => [dugme(`${x.bayrak} ${x.ad} Yap`, `/cizmeden ${id} dil ${x.d}`, "success")]),
+        diller.filter((x) => x.hazir).map((x) => dugme(`${x.bayrak} Göster`, `/sosyal video ${asil}-${x.d}`)),
+        diller.some((x) => x.sirada) ? git()[0] : null,
+        diller.every((x) => x.acik) ? null : [dugme("👥 Hesabın Dilini Seç", "/sosyal")],
+        [dugme("⬅ Geri", `/cizmeden ${id}`), ANA],
+      ]
+    );
+  return true;
 }
