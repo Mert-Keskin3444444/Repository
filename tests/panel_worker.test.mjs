@@ -354,7 +354,8 @@ test("günlük rapor günde bir kez gelir, kapalıysa ve güncellemenin ilk gün
   await b.zaman();
   assert.equal(raporlar(b), 1);
   assert.equal(b.kayit.tg.filter((m) => /ÜRETİM VAKTİ/.test(m.text || "")).length, 1);
-  assert.equal(b.kayit.tg.filter((m) => m.metod === "setMyCommands").length, 1);
+  const listeler = b.kayit.tg.filter((m) => m.metod === "setMyCommands");
+  assert.deepEqual(listeler.map((m) => [m.scope?.chat_id, m.commands.length > 1]), [[undefined, false], ["42", true]]); // bütün komutları yalnız Mert görür
   assert.equal(b.json("kanal_gunluk")[0].gun, bugun());
   const onceki = b.kayit.yazma;
   await b.zaman(); // değişen bir şey yoksa KV'ye yazma yok (günlük sınır 1000)

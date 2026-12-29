@@ -1230,7 +1230,7 @@ test("grupta ve kanalda yazılanlar komut değildir: bot orada Mert'e bile yanı
   for (const from of [{ id: 42 }, { id: 7 }]) await a.mesaj({ text: "/bakiye", from, chat: { id: -100555, type: "supergroup" } });
   assert.equal(a.kayit.tg.length, 0);
   await a.mesaj({ text: "/bakiye", from: { id: 7 }, chat: { id: 7, type: "private" } });
-  assert.equal(a.son().text, "Yetkisiz erişim.");
+  assert.match(a.son().text, /Bu bot key'le açılır/);
 });
 
 test("herkese açılan video kanala dosyası, kapağı, yazısı ve YouTube düğmesiyle bir kez gider; sohbetteki bilgi sızmaz", async (t) => {

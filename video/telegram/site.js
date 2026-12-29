@@ -19,6 +19,7 @@ import { takimYaniti } from "./takim.js";
 import { vitrinYaniti } from "./vitrin.js";
 import { imzaYaniti } from "./gorunum.js";
 import { kapiAcik } from "./kalite_kapisi.js";
+import { kurucuAcik } from "./keyler.js";
 import { otopilotYaniti } from "./otopilot.js";
 import { TAKVIM_SAATLERI, takvimSaatleri } from "./takvim.js";
 import { telaffuzYaniti } from "./telaffuz.js";
@@ -27,7 +28,7 @@ import { yorumYaniti } from "./yorum.js";
 import { ALANLAR, asamaYazisi, ayarlar, basariliMi, birlesikHarf, duzenlemeYaniti, hataYazisi, hesap, kanalOku, kisa, nedeni, ortalama, sonVideolar, uretimOku, uretiyorMu, yuzde } from "./panel.js";
 
 export const SITE_ADRESI = "https://mert-engine-telegram.itiraf814-ed1.workers.dev/site/";
-const OTURUM_SN = 30 * 86400;
+const OTURUM_SN = 3650 * 86400; // Mert: "girdim de sonsuz açık olsun oturum"; kapatmanın yolu /site cik
 const BAGLANTI_SN = 600;
 const TELEGRAM_IMZA_SN = 3600;
 
@@ -92,14 +93,21 @@ export async function girisBaglantisi(env) {
   return `${SITE_ADRESI}#giris=${govde}.${await imza(env, "giris", govde)}`;
 }
 
+// Tarayıcı oturumlarının sırası: "/site cik" artırır, eski sıranın imzası geçmez olur. 0. sıranın imzası eskisi gibidir.
+const NESIL = "site_nesil";
+const oturumImzasi = async (env, son) => {
+  const nesil = await env.CHAT_MEMORY.get(NESIL);
+  return imza(env, "oturum", nesil ? `${son}:${nesil}` : son);
+};
+
 async function oturumAc(env) {
   const son = simdiSn() + OTURUM_SN;
-  return `${son}.${await imza(env, "oturum", son)}`;
+  return `${son}.${await oturumImzasi(env, son)}`;
 }
 
 async function oturumGecerli(env, request) {
   const [, son, i] = (request.headers.get("authorization") || "").match(/^Bearer (\d{10})\.([0-9a-f]{64})$/) || [];
-  return Boolean(son) && Number(son) > simdiSn() && i === (await imza(env, "oturum", son));
+  return Boolean(son) && Number(son) > simdiSn() && i === (await oturumImzasi(env, son));
 }
 
 async function koduKullan(env, kod) {
@@ -129,12 +137,14 @@ async function telegramKullanicisi(env, initData) {
 /** /site komutu: Telegram içinde açan düğme ve tarayıcı için giriş bağlantısı. */
 export async function siteKomutu(cmd, parts, o) {
   if (cmd !== "/site" && !(cmd === "/start" && parts[1] === "site")) return false;
+  const cik = parts[1] === "cik";
+  if (cik) await o.env.CHAT_MEMORY.put(NESIL, String(Date.now()));
   await o.a.tgCall(o.env.TELEGRAM_BOT_TOKEN, "sendMessage", {
     chat_id: o.chatId,
-    text: "🌐 <b>MERT ENGINE SİTESİ</b>\nHer zaman açık, pod gerekmez.\n\nTarayıcı düğmesi seni şifresiz içeri alır: 10 dakika geçerli, bir kez kullanılır. Kimseyle paylaşma.",
+    text: `${cik ? "🚪 Açık olan bütün tarayıcılardan çıkış yaptım.\n\n" : ""}🌐 <b>MERT ENGINE SİTESİ</b>\nHer zaman açık, pod gerekmez. Yalnız kurucu girer.\n\nTarayıcı düğmesi seni şifresiz içeri alır ve oturumun açık kalır: bağlantı 10 dakika geçerli, bir kez kullanılır. Kimseyle paylaşma.`,
     parse_mode: "HTML",
     reply_markup: {
-      inline_keyboard: [[{ text: "⚡ Telegram'da Aç", web_app: { url: SITE_ADRESI } }], [{ text: "🖥 Tarayıcıda Aç", url: await girisBaglantisi(o.env) }]],
+      inline_keyboard: [[{ text: "⚡ Telegram'da Aç", web_app: { url: SITE_ADRESI } }], [{ text: "🖥 Tarayıcıda Aç", url: await girisBaglantisi(o.env) }], [{ text: "🚪 Bütün Tarayıcılardan Çık", callback_data: "/site cik" }]],
     },
   });
   return true;
@@ -455,9 +465,12 @@ export async function siteIstegi(request, env, ortam) {
   if (!env.TELEGRAM_BOT_TOKEN || !env.TELEGRAM_USER_ID) return yanit({ ok: false, mesaj: "Site ayarlı değil." }, 503);
   if (uc === "POST giris") {
     const gecerli = ham.telegram ? await telegramKullanicisi(env, ham.telegram) : await koduKullan(env, ham.kod);
+    if (gecerli && env.KURUCU_KEYI === "iste" && !(await kurucuAcik(env))) return yanit({ ok: false, mesaj: "Önce Telegram'da bota key'ini gir, sonra site açılır." }, 401);
     return gecerli ? yanit({ ok: true, oturum: await oturumAc(env) }) : yanit({ ok: false, mesaj: "Giriş geçersiz veya süresi dolmuş." }, 401);
   }
-  if (!(await oturumGecerli(env, request))) return yanit({ ok: false, mesaj: "Giriş gerekli." }, 401);
+  const gecerli = await oturumGecerli(env, request).catch(() => null); // kayıt okunamazsa oturum silinmesin: 401 değil 503
+  if (gecerli === null) return yanit({ ok: false, mesaj: "Şu an bakamıyorum, birazdan yeniden dene." }, 503);
+  if (!gecerli) return yanit({ ok: false, mesaj: "Giriş gerekli." }, 401);
   const o = ortam(env, env.TELEGRAM_USER_ID);
   const govde = JSON.parse(JSON.stringify(ham), birlesikHarf);
   const id = new URL(request.url).searchParams.get("id") || "";

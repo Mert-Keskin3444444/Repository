@@ -49,6 +49,7 @@ export const BOLUMLER = [
   {
     ad: "🤖 Bot kendi kendine",
     satirlar: [
+      ["🔑 Key'ler", "Bota yalnız key'i olan girer. Süreli kullanıcı ve admin key'i aç, kim kullanıyor gör.", "/key"],
       ["✈️ Otopilot", "Seçtiğin saatlerde, verdiğin bütçe kadar üretir. Yalnız sen açarsın.", "/otopilot"],
       ["🧰 Hata Defteri", "Bot kendi hatasını bulur, kodunu düzeltir ve sana yazar.", "/onarim"],
       ["🧩 Özelliklerim", "Bota yeni özellik iste, kendisi yazıp eklesin.", "/ozellikler"],

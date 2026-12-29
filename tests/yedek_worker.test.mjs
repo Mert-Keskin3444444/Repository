@@ -123,7 +123,7 @@ test("değiştirilmiş, yabancı ya da bozuk dosya yüklenmez", async () => {
 test("başkasının gönderdiği yedek ve başka adlı dosya işlem başlatmaz", async () => {
   const dosya = await yedekle(), b = kur();
   await b.dosyaGonder(dosya, undefined, 99);
-  assert.match(b.son().text, /Yetkisiz/);
+  assert.match(b.son().text, /Bu bot key'le açılır/);
   await b.dosyaGonder(dosya, "rapor.json");
   assert.equal(b.tg.filter((m) => m.text).length, 1);
   assert.equal(b.store.has("yedek_bekleyen"), false);
