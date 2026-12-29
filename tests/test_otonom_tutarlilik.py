@@ -3229,3 +3229,42 @@ def test_kiragi_kaslari_ortmez():
     for ayni in ("He raises his eyebrows in the snow.", "Snow falls. Her eyelashes flutter.", "A man with a frost-covered beard and thick eyebrows."):
         assert k.benzetmesiz(ayni) == ayni
     assert k.benzetmesiz("A man with frost in his eyebrows.", cizim=True) == "A man with frost in his eyebrows."
+
+
+def test_sofor_aracin_icindedir():
+    """"He sits behind the steering wheel inside the truck": geniş çekimde kamyonun tamponunda oturdu; "turns the steering wheel": elinde direksiyonla yürüdü (29 Aralık)."""
+    genis = " Wide full-body shot, 35mm lens at eye level, static shot."
+    bas = "A taxi driver in his forties, wearing a brown leather jacket and black jeans. A rainy city street at night."
+    for once, sonra, arac in (
+            ("He sits behind the steering wheel inside the yellow taxi and glances up at the mirror.", "He sits behind the steering wheel inside the yellow taxi, seen through the open side window, and glances up at the mirror.", "taxi"),
+            ("He drives the old truck up the mountain road.", "He sits in the driver's seat inside the old truck, seen through the open side window, and drives it up the mountain road.", "truck"),
+            ("He turns the steering wheel with both hands.", "He sits in the driver's seat inside the taxi, seen through the open side window, and turns the steering wheel with both hands.", "taxi")):
+        metin = k.sahne_promptu(bas, once + genis, "Cinematic film still.")
+        assert sonra in metin and k.GIZLI_KADRAJ.format(f"door of the {arac}", "waist") in metin and "black jeans" not in metin
+    for ayni in ("He washes the yellow taxi.", "He drives a nail into the wall.", "The old woman sits in the back seat of the taxi.", "He drives his toy car over the floor.", "He steers the boat."):
+        assert k.sofor_yaz(bas, ayni) == (ayni, "")
+    # Yakın planda kamera zaten içeridedir
+    assert "side window" not in k.sahne_promptu(bas, "He sits behind the steering wheel inside the yellow taxi. Waist-up medium shot, 40mm lens.", "Cinematic film still.")
+
+
+def test_kokpit_sepet_ve_kabin_ana_karesi():
+    """Pilot uçağın dışında pervanenin yanında, balondaki çocuk sepetin önünde, kamyoncu yolda çizildi (29 Aralık)."""
+    for bas, sahne, parca in (("A pilot in her thirties, wearing goggles. The open cockpit of a small red biplane high above green fields.", "She pulls the stick.", "sits inside the open cockpit"),
+                              ("A boy of ten, wearing a scarf. A hot air balloon basket high above snowy mountains.", "He waves.", "stands inside the basket"),
+                              ("A truck driver in his fifties. The cab of an old truck on a mountain road.", "He hums.", "driver's seat inside the cab"),
+                              ("An airline captain in his fifties. The cockpit of a passenger plane at night.", "He flips a switch.", "pilot's seat inside the cockpit"),
+                              ("A woman in her thirties. The front seat of her small red car in the rain.", "She grips the steering wheel.", "driver's seat inside the car")):
+        assert parca in k.ana_prompt(bas, [sahne], "Cinematic film still.")
+    for bas in ("A girl of six. The cab of an old truck on a mountain road.", "A farmer of sixty. A green field, a hot air balloon in the sky.", "A train driver of fifty. The cab of a steam locomotive at night.",
+                "A cabin boy of ten. The cabin of a wooden ship.", "A girl of six. The cockpit of a passenger plane."):
+        assert k.aracta(bas, ["He looks up."]) == ""
+
+
+def test_atlayici_suyun_ustunde_durmaz():
+    """Ana karede atlayıcı havuzun suyunun üstünde ayakta duruyordu (29 Aralık)."""
+    kisi, stil = "A diver in his twenties with short hair, wearing red swim shorts. ", "Cinematic film still."
+    assert k.ATLAMA_KULESI in k.ana_prompt(kisi + "The top of a high diving tower above a blue pool, bright stadium lights.", ["He jumps from the tower.", "He swims to the edge."][:1], stil)
+    assert k.HAVUZ_KENARI in k.ana_prompt(kisi + "An indoor swimming pool with green tiles.", ["He ties his towel.", "He swims across the pool.", "He laughs."], stil)
+    for yer, sahne in (("An indoor swimming pool with green tiles.", "He swims across the pool."), ("An empty swimming pool full of leaves.", "He walks."), ("A smoky bar with a blue pool table.", "He laughs."),
+                       ("A dark street with a pool of light.", "He walks.")):
+        assert k.havuzda(kisi + yer, [sahne]) == ""
