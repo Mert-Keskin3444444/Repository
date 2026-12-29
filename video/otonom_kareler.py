@@ -534,6 +534,10 @@ BINEK = (
 )
 
 
+# "He leans over the edge of the basket and waves": balondaki çocuk bir bacağını sepetin dışına attı; "leans on the edge" ile iki ayağı da içeride (29 Aralık)
+_SEPETTEN = re.compile(r"\b(lean(?:s|ing)?)\s+(?:far\s+|way\s+|out\s+|right\s+)*over\s+(the\s+(?:edge|side|rim|lip)\s+of\s+the\s+(?:[\w-]+\s+){0,2}?basket\b|the\s+(?:[\w-]+\s+)?basket(?:['’]s)?\s+(?:edge|side|rim)\b)", re.I)
+
+
 def ucarak_biner(metin: str) -> str:
     """"She rides her broom past the moon" -> "She sits astride her broom and flies through the air past the moon"; uçan binek de öyle."""
     if re.search(r"\b(?:rides|rode|riding)\b", metin, re.I):
@@ -578,6 +582,7 @@ def benzetmesiz(metin: str, cizim: bool = False) -> str:
             return f" {boy}{m[4] or ''}"
         surer = m[4] or re.match(r" (?!and\b|or\b)[a-z]", metin[m.end():])
         return boy if m[5] else f", {boy}," if surer else f", {boy}"
+    metin = _SEPETTEN.sub(r"\1 on \2", metin) if "basket" in metin else metin
     metin = ucarak_biner(ipte_oturan(kani_dogal(postu_yaz(turunu_yaz(metin)))))
     for kalip, yerine in AG:
         metin = kalip.sub(yerine, metin)
@@ -3175,7 +3180,7 @@ def sofor_yaz(bas: str, ozel: str) -> tuple[str, str]:
             arac = re.sub(r"^(?:an?|the)\b", "the", arac, flags=re.I)
             yeni = (f"{m['is']}{'' if m.groupdict().get('a') else f' inside {arac}'}, {_CAMDAN}," if i == 0 else f"sits in the driver's seat inside {arac}, {_CAMDAN}, and " + ("drives it" if i == 1 else m["is"]))
             yeni_olay = c[:m.start("is")] + yeni + c[m.end("is"):]
-            return ozel.replace(c, re.sub(r",(?=[.,;]|$)", "", yeni_olay), 1), arac.split()[-1].lower()
+            return (ozel.replace(c, re.sub(r",(?=[.,;]|$)", "", yeni_olay), 1), arac.split()[-1].lower()) if c in ozel else (ozel, "")
     return ozel, ""
 
 

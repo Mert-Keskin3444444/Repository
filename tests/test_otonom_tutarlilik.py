@@ -3268,3 +3268,9 @@ def test_atlayici_suyun_ustunde_durmaz():
     for yer, sahne in (("An indoor swimming pool with green tiles.", "He swims across the pool."), ("An empty swimming pool full of leaves.", "He walks."), ("A smoky bar with a blue pool table.", "He laughs."),
                        ("A dark street with a pool of light.", "He walks.")):
         assert k.havuzda(kisi + yer, [sahne]) == ""
+
+
+def test_balondaki_cocuk_bacagini_disari_atmaz():
+    assert k.benzetmesiz("He leans out over the edge of the basket and waves.") == "He leans on the edge of the basket and waves."
+    for ayni in ("She leans over the balcony rail.", "He leans over the basket of apples."):
+        assert k.benzetmesiz(ayni) == ayni
