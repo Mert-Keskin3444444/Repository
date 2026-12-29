@@ -2,6 +2,7 @@
 import os
 import subprocess
 import sys
+import weakref
 
 import numpy as np
 import pytest
@@ -60,7 +61,7 @@ class Sahte(g.Gercek):
     def _ciz(self, pipe, ad, w, h, tohum, **ek):
         if self.dustu:
             return None
-        self.cagri.append((pipe, ad, w, h, ek.get("strength")))
+        self.cagri.append((getattr(self, pipe), ad, w, h, ek.get("strength")))
         if ad in self.bozuk or ad[0] in self.bozuk:
             self.dustu = True
             return None
@@ -130,6 +131,27 @@ def test_kartta_dusen_cizim_kareyi_geri_verir(monkeypatch):
     kare = Image.new("RGB", (32, 48))
     assert c.dokun(kare, "ana", 1) is kare and c.ciz("ana", 32, 48, 1) is None and c.yuzleri_ciz(kare, [(_yuz(), "ana")], 1) is kare
     assert c.dustu and len(kac) == 1 and c.dokunulan == c.yuz == 0          # düşen model bir daha denenmez
+
+
+@pytest.mark.parametrize("nerede", ["ciz", "dokun", "yuz", "el"])
+def test_dusen_modelin_agi_karttan_iner(monkeypatch, nerede):
+    """Kartta yer bitince ağ (7 GB) orada kalırsa sıradaki kareyi çizen klein de düşer ve bütün kare adımı onunla gider."""
+    class Boru:
+        def __init__(self, ag):
+            self.ag, self.kendisi = ag, self             # diffusers borusu gibi kendine bakan nesne: sayaçla değil gc ile silinir
+
+    class Ag:
+        pass
+    ag, kare = Ag(), Image.new("RGB", (704, 1280))
+    c = object.__new__(g.Gercek)
+    c.cihaz, c.dustu, c.dokunulan, c.yuz, c.el, c.supheli, c.kod, c.metinden, c.kareden = "cpu", False, 0, 0, 0, 0, {"x": 1}, Boru(ag), Boru(ag)
+    iz = weakref.ref(ag)
+    del ag
+    monkeypatch.setattr(g, "cizdir", lambda boru, *a, **b: boru.ag and 1 / 0)
+    {"ciz": lambda: c.ciz("x", 704, 1280, 1), "dokun": lambda: c.dokun(kare, "x", 1), "yuz": lambda: c.yuzleri_ciz(kare, [(_yuz(kutu=(300, 300, 90, 100)), "x")], 1),
+     "el": lambda: c.elleri_ciz(kare, [[300, 600, 380, 680]], "x", 1, lambda a, b: [0.6], lambda k, el: 0.0)}[nerede]()
+    assert c.dustu and iz() is None
+    assert c.dokun(kare, "x", 1) is kare and c.ciz("x", 704, 1280, 1) is None
 
 
 def _yuz(boy=0.08, kutu=(20, 20, 9, 9), iz=(1, 0, 0)):
