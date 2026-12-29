@@ -59,6 +59,7 @@ BAS_KAT = 2.2               # baş kutusunun kenarı / yüzün eni: saç, sakal 
 BAS_EN = 20                 # bundan dar yüzde (video pikseli) kim olduğu okunmuyor
 YUZ_EMIN = 0.80             # izin ortanca puanı: gerçek yüzde en az 0,83; yüz sanılan fener camında 0,65-0,76
 BAS_ORTU = 0.90             # aradaki karelerde başın en az bu kadarı bir uçtan taşınabilmeli; 0,84'te kamera yaklaşırken videonun koyu saçı görünüyordu
+BAS_DELIK = 0.60            # yüzün hiçbir yeri (kutunun 8'de 1'i) bundan az örtülmesin: eğilen başın şakağında videonun kendi başı saç izi gibi göründü
 BAS_KABUL = 0.12, 0.40      # çizilen baş portreye en az bu kadar benzemeli: yandan görünen ya da erimiş yüzde (aynı kişi de 0,1-0,3 alır), öndekinde
 BAS_DONUS = 0.16            # göz, burun, ağız yüz eninin en çok bu kadarı kayabilir: fazlası başın dönmesidir
 BENZER = 0.62               # portreye bundan çok benzeyen yüz zaten odur, yalnız teni tazelenir
@@ -256,10 +257,15 @@ def sahne_plani(gri, geri, ileri, ortu: float = ORTU, baslar=None, sart=()) -> l
         g = g.astype(np.float32)
         ayrinti.append(np.clip(np.sqrt(np.maximum(cv2.blur(g * g, (9, 9)) - cv2.blur(g, (9, 9)) ** 2, 0)) / 8, 0.1, 1))
 
+    yy, xx = np.mgrid[-3.5:4, -3.5:4]                          # başın kutusu 8x8 hücre, yüz ortadaki elips
+    yuz = np.hypot(xx / 2.4, yy / 3) < 1
+
+    def ortulu(bas) -> bool:
+        return float(bas.mean()) >= BAS_ORTU and cv2.resize(bas.astype(np.float32), (8, 8), interpolation=cv2.INTER_AREA)[yuz].min() >= BAS_DELIK
+
     def yeter(i: int, guven) -> bool:
         return (float((guven * ayrinti[i]).sum() / ayrinti[i].sum()) >= ortu and
-                all(float(guven[int(y / 2):int((y + k) / 2) + 1, int(x / 2):int((x + k) / 2) + 1].mean()) >= BAS_ORTU
-                    for x, y, k in (baslar[i] if baslar else ())))
+                all(ortulu(guven[int(y / 2):int((y + k) / 2) + 1, int(x / 2):int((x + k) / 2) + 1]) for x, y, k in (baslar[i] if baslar else ())))
     secilen = [0]
     while secilen[-1] < son:
         a = secilen[-1]
