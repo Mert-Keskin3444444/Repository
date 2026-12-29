@@ -122,7 +122,7 @@ const HER_SEY = () => ({
 // Menü sade kalsın derken hiçbir özellik kaybolmasın: hepsine ana ekrandan düğmeyle ulaşılır.
 const OZELLIKLER = [
   "/uret_rastgele", "/uret_konu", "/uret_sihirbaz", "/video_ayar", "/altyazi", "/trend", "/dizi", "/konusma", "/secim", "/oylar", "/film", "/otofabrika", "/kuyruk", "/gecmis", "/videolar", "/yorumlar", "/istatistik", "/yayin_mod",
-  "/podlar", "/video_durum", "/link", "/bakiye", "/depolama", "/gpulist", "/uyari", "/rapor_ayar", "/kapanma", "/kapanma yaz", "/sessiz", "/sessiz yaz", "/anahtarlar", "/anahtarlar groq", "/youtube_bagla", "/sosyal", "/sosyal bagla tiktok", "/repo", "/arge", "/yardim", "/onarim", "/ozellikler", "/gelistir", "/nerede", "+/site", "/fikir", "/gunler", "/kazanc", "/foto", "/foto ekle",
+  "/podlar", "/video_durum", "/link", "/bakiye", "/depolama", "/gpulist", "/uyari", "/rapor_ayar", "/kapanma", "/kapanma yaz", "/sessiz", "/sessiz yaz", "/anahtarlar", "/anahtarlar groq", "/youtube_bagla", "/sosyal", "/sosyal bagla tiktok", "/repo", "/arge", "/yardim", "/onarim", "/ozellikler", "/gelistir", "/nerede", "+/site", "/fikir", "/gunler", "/ilham", "/ilham yaz", "/kazanc", "/foto", "/foto ekle",
 ];
 
 test("menüler sade: ana ekranda ve her menüde en çok sekiz seçenek var", async () => {
@@ -588,6 +588,19 @@ test("yorum yanıtı yalnız izleyicinin yanıtlanmamış yorumuna yazılır; ka
   await b.dokun("/yorumlar");
   assert.match(b.metinler(), /metin c3[\s\S]*metin c4/);
   assert.ok(!/metin c[12]/.test(b.metinler()));
+});
+
+test("iş kartı üretmeden önce tahmini süreyi ve ücreti yazar; ölçülmüş video yoksa süre uydurmaz", async () => {
+  const kart = async (gecmis, ek = {}) => {
+    const b = kur({ kv: { uret_kuyruk: [is("a", { sure: 15, ...ek })], uretim_gecmis: gecmis } });
+    await b.dokun("/is a");
+    return b.son().text;
+  };
+  const ayni = gecmisKaydi("g1", "yayinda", { sure: 15, dk: 24, usd: 0.24 }), farkli = gecmisKaydi("g2", "yayinda", { sure: 30, dk: 50, usd: 0.5 });
+  assert.match(await kart([ayni, farkli]), /⏱ Tahmini 24 dk • \$0[.,]24 \(bu ayardaki/);
+  assert.match(await kart([farkli]), /⏱ Tahmini 50 dk • \$0[.,]50 \(son videolarının ortalaması, ayarları farklı\)/);
+  assert.match(await kart([]), /⏱ Pod açıkken saati \$0[.,]59; ilk videondan sonra/);
+  assert.ok(!/⏱/.test(await kart([ayni], { yeniden: { ses: "kadin" } })), "çizmeden düzeltme üretim gibi hesaplanmaz");
 });
 
 test("yakın planı olmayan kısa video sinema kurgusu gibi gösterilmez; süre tahmini yakın planlıyla karışmaz", async () => {

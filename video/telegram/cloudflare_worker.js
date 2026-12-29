@@ -9,7 +9,7 @@ import { yanlisYaniti } from "./yanlis.js";
 import { ozellikKomutu, ozellikYaniti, ozellikZamani, SAATLI } from "./ozellik.js";
 import { gozle, hataYaz, kasetiKapat, kaydet, reddiKurtar } from "./kaset.js";
 import { ayarKomutu, fabrikaCiz, videoAyari } from "./ayar.js";
-import { bildirimTuru, birlesikHarf, duzenlemeYaniti, gecmisDurumu, gecmiseYaz, hataYazisi, ilerlemeMesaji, izlemeAdresi, kanalOku, kusurluyuYenile, panelKomutu, panelZamanlayici, podEkrani, sonVideolar, tahminiBitis, uretimDurumu, uretiyorMu, videoAdresi } from "./panel.js";
+import { bildirimTuru, birlesikHarf, duzenlemeYaniti, gecmisDurumu, gecmiseYaz, hataYazisi, ilerlemeMesaji, izlemeAdresi, kanalOku, kusurluyuYenile, onHesap, panelKomutu, panelZamanlayici, podEkrani, sonVideolar, tahminiBitis, uretimDurumu, uretiyorMu, videoAdresi } from "./panel.js";
 import { asistanKomutu, asistanSiradaki, asistanYanitla, asistanYaz, asistanZamanlayici } from "./asistan.js";
 import { dayanikliKv, ortakCalisiyor } from "./kv.js";
 export { OrtakDeger } from "./kv.js";
@@ -51,6 +51,7 @@ import { vitrinKomutu, vitrinYaniti } from "./vitrin.js";
 import { devirKomutu, diskZamanlayici } from "./devir.js";
 import { planHaberi, planKomutu, planYaniti } from "./plan.js";
 import { bulKomutu, bulYaniti, neredeYaniti } from "./bul.js";
+import { ilhamDersi, ilhamHaberi, ilhamKomutu, ilhamYaniti } from "./ilham.js";
 import { listeKomutu, listeleriTamamla } from "./oynatma.js";
 import { cfSor, groqSor } from "./model.js";
 import { izle, yarimKomutu, yarimZamanlayici } from "./yarim.js";
@@ -208,7 +209,7 @@ async function isBitti(env, id) {
 }
 
 // Para harcatan, iş ekleyen veya YouTube'a yazan düğmeler: iş sürerken aynı düğmeye ikinci dokunuş yok sayılır (çift iş, çift pod, çift yorum olmasın).
-const TEK_SEFERLIK = /^\+?\/(?:yayinla|yorum gonder|yorum hepsi|ceviri|uret_sec|uret_rastgele|uret_tarz karisik|uret_yenile|yukle_tekrar|asistan_yap|trend|film_kur|secim|secim_yaz|secim_devam|devam|dizi_yeni|dizi_bolum|dizi_yaz|takvim diz|cizmeden \S+ sirala|fikir uret|foto yap|tanitim yap|basliklar yaz|kapak_sec|acilis (?:yaz|sec)|vitrin (?:oner|yaz|geri|film (?:yap|koy))|gunler fikir|yorum konular|plan (?:kur|onay|baska))\b/;
+const TEK_SEFERLIK = /^\+?\/(?:yayinla|yorum gonder|yorum hepsi|ceviri|uret_sec|uret_rastgele|uret_tarz karisik|uret_yenile|yukle_tekrar|asistan_yap|trend|film_kur|secim|secim_yaz|secim_devam|devam|dizi_yeni|dizi_bolum|dizi_yaz|takvim diz|cizmeden \S+ sirala|fikir uret|foto yap|tanitim yap|basliklar yaz|kapak_sec|acilis (?:yaz|sec)|vitrin (?:oner|yaz|geri|film (?:yap|koy))|gunler fikir|ilham (?:bak|koy)|yorum konular|plan (?:kur|onay|baska))\b/;
 const POD_ACAN = /^\+?\/(?:uret_baslat|ac|olustur_pod|otofabrika ac)\b/;
 const suren = new Set();
 async function tekSefer(env, anahtar, calis) {
@@ -586,7 +587,7 @@ async function kararVer(env, butce, yayin, iz = []) {
   const { gecmis, dizin } = hafiza;
   const ayar = await sihirbazAyar(env);
   const tarif = konuTarifi(ayar);
-  const [sonTarzlar, ders, birakilan, uretilen] = await Promise.all([kvGet(env, "son_tarzlar", [], "json"), kvGet(env, "kanal_dersi", null, "json"), kvGet(env, "zevk", [], "json"), kvGet(env, "uretim_gecmis", [], "json")]);
+  const [begenilen, sonTarzlar, ders, birakilan, uretilen] = await Promise.all([kvGet(env, "ilham", null, "json"), kvGet(env, "son_tarzlar", [], "json"), kvGet(env, "kanal_dersi", null, "json"), kvGet(env, "zevk", [], "json"), kvGet(env, "uretim_gecmis", [], "json")]);
   const agirlik = tarzAgirligi(birakilan, uretilen.slice(0, ZEVK_HAFIZASI).map((x) => x.tarz));
   // Dört konudan biri gerçekten yaşanmış bir olaydır (bırakıldıkça seyrekleşir): elle doğrulandığı için ne yazdırılır ne editöre sorulur.
   const sira = Math.round(GERCEK_SIRASI / Math.max(1 / 3, agirlik(YASANMIS)));
@@ -615,7 +616,7 @@ async function kararVer(env, butce, yayin, iz = []) {
       (tarif.cekirdek ? "" : `Adayların olay iskeletleri sırasıyla:\n${kaliplar.map((k, i) => `${i + 1}. ${k}`).join("\n")}\n`) +
       `${tarif.fark} ${tarif.olcu}${konusmali(ayar) ? "" : CIZGI_KONUSU}Her adayın tarzı da farklı olsun.\n` +
       "Gerçek kişi, marka, telifli karakter, ekranda okunması gereken yazı ve uydurma bilgi olmasın.\n" +
-      (ders?.metin || "") +
+      (ders?.metin || "") + ilhamDersi(begenilen) +
       `Şu eski konulara benzemesin:\n${gecmis.slice(-25).join("\n") || "-"}\n\nJSON: {"adaylar":[...]}`,
     { maxTokens: 1900, temperature: 1, butce, iz, modeller, gecerli: yeniAdaylar }
   );
@@ -3134,6 +3135,7 @@ async function paketleVeKuyrugaEkle(env, chatId, messageId, konu, tarz, wizKey, 
       ...(karar?.neden ? [`💡 ${karar.neden}`] : []),
       `${yayinAdi(is.yayin_turu)} • ${is.sure} sn • ${is.cozunurluk} • Ses: ${is.tts}`,
       `Yayın: ${{ auto: "🟢 otomatik, herkese açık", takvim: "🗓 takvimdeki ilk boş saatte herkese açılır", manuel: "⚪ gizli yüklenir, sen onaylayınca yayınlanır" }[mod]}`,
+      onHesap(await kvGet(env, "uretim_gecmis", [], "json"), is),
       "",
       ...(kahraman ? [`${kahraman.bilgi ? "🛍 Ürün" : "📸 Kahraman"}: ${kahraman.ad}, ${kahraman.tanim}`] : []),
       `🎯 Konu: ${is.konu.slice(0, 300)}`,
@@ -3418,6 +3420,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
   if (await fikirKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await hedefKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await gunKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
+  if (await ilhamKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await incelemeKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await yedekKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await telaffuzKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
@@ -5003,6 +5006,7 @@ async function guncellemeIsle(hamEnv, update) {
     if (await yanlisYaniti(panelOrtami(env, chatId), msg, metin, guncellemeIsle)) return;
     if (await vitrinYaniti(panelOrtami(env, chatId), istem, metin)) return;
     if (await planYaniti(panelOrtami(env, chatId), istem, metin)) return;
+    if (await ilhamYaniti(panelOrtami(env, chatId), istem, metin)) return;
     if (await bulYaniti(panelOrtami(env, chatId), istem, metin)) return;
     if (!istem && (await neredeYaniti(panelOrtami(env, chatId), metin))) return;
     const tanitim = await tanitimYaniti(panelOrtami(env, chatId), istem, metin);
@@ -5061,7 +5065,7 @@ async function guncellemeIsle(hamEnv, update) {
 // Worker, Telegram'a yanıt verdikten sonra en çok 30 saniye yaşar. Senaryo o süreye sığmak zorunda kalınca 120b'nin dakikalık hakkı doluyor,
 // metni en zayıf model yazıyordu ("rüzgâr zamanı çalan bir sır saklıyor", 3fx2t8g5). Yazarın alarmı 15 dakika çalışabilir: aynı senaryo
 // hazırlıktaki gibi iki kez yazılır, sağlamı seçilir, son okumadan geçer.
-const SENARYO_YAZAN = /^\/(?:uret|uret_sec|uret_rastgele|uret_yenile|asistan_yap|konusma|secim|secim_yaz|secim_devam|devam|dizi_yeni|dizi_bolum|dizi_yaz|onizle|fikir uret|foto yap|tanitim yap|acilis (?:yaz|sec)|yorum konular|plan (?:kur|baska))(?=[@\s]|$)/i;
+const SENARYO_YAZAN = /^\/(?:uret|uret_sec|uret_rastgele|uret_yenile|asistan_yap|konusma|secim|secim_yaz|secim_devam|devam|dizi_yeni|dizi_bolum|dizi_yaz|onizle|fikir uret|foto yap|tanitim yap|acilis (?:yaz|sec)|yorum konular|ilham bak|plan (?:kur|baska))(?=[@\s]|$)/i;
 // Aynı işi yazdıran düğme birden çok mesajda durur (kart, bildirim, liste): hepsinin yazarı tektir, aynı bölüm iki kez yazılmasın.
 const TEK_YAZAR = /^\/(?:uret_yenile|devam|secim_devam|dizi_bolum|onizle|fikir uret|foto yap|tanitim yap|acilis (?:yaz|sec)) \S+/;
 // Dolu geçmişin yedeği 13-19 ms işlemci ister, geri yükleme bunu iki kez yapar; botun hakkı 10 ms, yazarınki 30 saniye.
@@ -5146,6 +5150,7 @@ export class SenaryoYazari {
         else if (is.update.ceviri) await siradakiniCevir(o);
         else if (is.update.liste) await listeleriTamamla(o);
         else if (is.update.plan) await planHaberi(o);
+        else if (is.update.ilham) await ilhamHaberi(o);
         else if (is.update.ozelGun) await gunHaberi(o, is.update.ozelGun);
         else if (is.update.ozellik) await ozellikZamani(o, (h) => hataYaz(env, h));
         else if (is.update.asistan) await asistanYaz(o, is.update.asistan);

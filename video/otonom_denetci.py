@@ -416,6 +416,8 @@ def _tur(bas: str) -> str:
     *once, ad = re.findall(r"\w+", k._ad_obegi(bas).lower()) or [""]
     if k.COGUL.match(bas) or not (ad in _TURLER or ad in k.YAVRU and once and once[-1] in _TURLER):
         return ""
+    if ad in k.YAVRU and (m := re.search(rf"\b\w+[ -]\w+(?=\s+{ad}$)", k._ad_obegi(bas).lower().strip())) and (k._ADI_YANILTAN.search(m[0]) or k._IKI_SOZLU.search(m[0])):
+        return f"{m[0]} {ad}"           # "A sea lion pup": "Is the main character ... a lion pup?" doğru kareyi elerdi
     return f"{once[-1]} {ad}" if once and (ad in k.YAVRU and once[-1] in _TURLER or _IKILI.match(once[-1])) else ad
 
 

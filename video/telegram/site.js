@@ -14,6 +14,7 @@ import { bolumler as filmBolumleri, yenisiVar } from "./film.js";
 import { KONU_ISTEMI, fotoYaniti } from "./foto.js";
 import { tanitimYaniti } from "./tanitim.js";
 import { planYaniti } from "./plan.js";
+import { ilhamYaniti } from "./ilham.js";
 import { vitrinYaniti } from "./vitrin.js";
 import { imzaYaniti } from "./gorunum.js";
 import { otopilotYaniti } from "./otopilot.js";
@@ -50,6 +51,7 @@ const ARAC = [
   "/otopilot (kota|gunluk|sinir|taban|sure) \\d{1,3}",
   "/fikir", "/fikir (yaz|geri)", "/fikir oto (ac|kapat)", "/fikir s \\d{1,2}", "/fikir (ac|uret|bas|sil|bir) [a-z\\d]{6,12}",
   "/gunler", "/gunler (ac|kapat)", "/gunler fikir [\\w-]{1,24}",
+  "/ilham", "/ilham (yaz|bak|son|ac|kapat|cikar)", "/ilham sil UC[\\w-]{22}", "/ilham koy [a-z\\d]{6,12}\\.[0-4]",
   "/plan", "/plan (kur|ac|kapat)", "/plan (ac|baska|yaz|bos) \\d{4}-\\d\\d-\\d\\d", "/plan onay [a-z\\d]{6,12}",
   "/foto", "/foto video", `/foto (ac|ad|konu|sil|yap|al) ${KIMLIK}`, `/foto sil ${KIMLIK} evet`, `/foto yap ${KIMLIK} [a-z]{1,20}`,
   "/tanitim", `/tanitim (ac|yap|bilgi|sil) ${KIMLIK}`, `/tanitim sil ${KIMLIK} evet`, `/tanitim reklam ${KIMLIK} (evet|hayir)`,
@@ -353,7 +355,7 @@ async function istemYaniti(o, istem, yazi) {
 }
 async function yanitla(o, istem, yazi) {
   const yeni = { ...o, messageId: null };
-  for (const f of [otopilotYaniti, imzaYaniti, fotoYaniti, tanitimYaniti, vitrinYaniti, planYaniti, yorumYaniti, telaffuzYaniti]) if (await f(yeni, istem, yazi)) return true;
+  for (const f of [otopilotYaniti, imzaYaniti, fotoYaniti, tanitimYaniti, vitrinYaniti, planYaniti, ilhamYaniti, yorumYaniti, telaffuzYaniti]) if (await f(yeni, istem, yazi)) return true;
   return istem.startsWith(FIKIR_ISTEMI) && fikirYaniti(yeni, { text: istem, from: { is_bot: true } }, yazi);
 }
 async function istemYaz(o, { istem, yazi }) {

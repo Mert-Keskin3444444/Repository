@@ -115,6 +115,7 @@ async function defter(o, { not = "", sayfa = 0, liste: eldeki, kapali: yeniKapal
       ...tuslar,
       [dugme("➕ Fikir Ekle", "/fikir yaz", "primary")],
       [dugme("🗓 Haftalık Plan", "/plan"), dugme("🎉 Özel Günler", "/gunler")],
+      [dugme("🔭 İlham Kanalları", "/ilham")],
       ...parcala(gorunen.map((f, i) => dugme(`${s * SAYFA + i + 1}`, `/fikir ac ${f.id}`)), 5),
       son ? [s ? dugme("⬅ Önceki", `/fikir s ${s - 1}`) : null, s < son ? dugme("Sonraki ➡", `/fikir s ${s + 1}`) : null].filter(Boolean) : null,
       [dugme(kapali ? "⚪ Otomatik üretim buradan alsın" : "🟢 Otomatik üretim buradan alır", `/fikir oto ${kapali ? "ac" : "kapat"}`)],
