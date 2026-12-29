@@ -65,6 +65,8 @@ const ORTAK = new Set([
   "keyler",
   "kurucu_giris",
   "key_istek",
+  "key_deneyen_bot",
+  "key_deneyen_site",
   "site_nesil",
 ]);
 

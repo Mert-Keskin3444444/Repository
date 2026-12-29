@@ -55,7 +55,7 @@ const tuslar = (m) => (m?.reply_markup?.inline_keyboard || []).flat();
 const cerez = (r) => r.headers.get("set-cookie")?.match(/oturum=([^;]*)/)?.[1];
 const komutlar = (m) => tuslar(m).map((t) => t.callback_data).filter(Boolean);
 
-test("key'i olmayan ne yazarsa yazsın, ne gönderirse göndersin: yapay zekâya, RunPod'a, kuyruğa ve Mert'e hiçbir şey gitmez", async () => {
+test("key'i olmayan ne yazarsa yazsın, ne gönderirse göndersin: yazdığı yapay zekâya, RunPod'a, kuyruğa ve Mert'e gitmez", async () => {
   const b = kur();
   const once = JSON.stringify([...b.store]);
   const denemeler = [
@@ -64,7 +64,7 @@ test("key'i olmayan ne yazarsa yazsın, ne gönderirse göndersin: yapay zekâya
     [null, { voice: { file_id: "v" } }], [null, { photo: [{ file_id: "f" }], caption: "bu ne?" }], [null, { document: { file_id: "d", file_name: "mert_yedek_1.json", file_size: 10 } }], [null, { video: { file_id: "vv" } }], [null, { sticker: { file_id: "s" } }],
   ];
   for (const [text, ek] of denemeler) {
-    const yanit = await b.yaz(ALI, text, ek);
+    const yanit = (await b.yaz(ALI, text, ek)).filter((m) => String(m.chat_id) !== String(MERT) || !/^🚪 <b>Biri girmeyi denedi/.test(m.text)); // key deneyeni Mert duyar
     assert.equal(yanit.length, 1, String(text));
     assert.equal(yanit[0].chat_id, ALI);
     assert.match(yanit[0].text, /key/i);
@@ -74,7 +74,66 @@ test("key'i olmayan ne yazarsa yazsın, ne gönderirse göndersin: yapay zekâya
     assert.match((await b.bas(ALI, d)).at(-1).text, /Bu bot key'le açılır/, d);
     assert.deepEqual(b.disari, []);
   }
-  assert.equal(JSON.stringify([...b.store].filter(([k]) => k !== "webhook_dogrulandi")), once);
+  assert.equal(JSON.stringify([...b.store].filter(([k]) => k !== "webhook_dogrulandi" && k !== "key_deneyen_bot")), once);
+});
+
+test("key'siz deneyen deftere yazılır: Mert kim, ne zaman, kaç kez görür; yazdığı ve denediği key saklanmaz", async () => {
+  const b = kur(), YANLIS = "UYE-ABCDE-AAAA-BBBB-CCCC-DDDD";
+  await b.bas(MERT, "/key");
+  assert.ok(tuslar(b.son()).some((t) => t.text === "🚪 Key'siz Deneyenler (0)" && t.callback_data === "/key deneyen"));
+  await b.bas(MERT, "/key deneyen");
+  assert.match(b.son().text, /Key'siz deneyen olmadı/);
+
+  assert.deepEqual((await b.yaz(ALI, "gizli bir söz")).map((m) => m.chat_id), [ALI], "yalnız yazana haber verilmez");
+  const uyari = (await b.yaz(ALI, YANLIS)).find((m) => String(m.chat_id) === String(MERT));
+  assert.match(uyari.text, /Biri girmeyi denedi, giremedi<\/b>\nAli Y&lt;b&gt; \(@ali_y\)\nGeçersiz key yazdı/);
+  assert.ok(!(await b.yaz(ALI, YANLIS)).some((m) => String(m.chat_id) === String(MERT)), "aynı kişi için günde bir haber");
+  await b.bas(MERT, "/key deneyen");
+  assert.match(b.son().text, /Ali Y&lt;b&gt; \(@ali_y\)<\/b>\nGeçersiz key yazdı\n3 kez • ilk \d\d\.\d\d \d\d:\d\d, son \d\d\.\d\d \d\d:\d\d/);
+  assert.doesNotMatch(b.store.get("key_deneyen_bot"), /gizli|ABCDE/);
+
+  // Key'iyle giren artık bu listede durmaz; key'i kapanınca denerse geri gelir
+  await b.yaz(ALI, await b.keyAc("uye"));
+  await b.bas(MERT, "/key deneyen");
+  assert.match(b.son().text, /Key'siz deneyen olmadı/);
+  await b.bas(MERT, `/key kapat ${b.json("keyler")[0].id}`);
+  await b.yaz(ALI, "/panel");
+  await b.bas(MERT, "/key deneyen");
+  assert.match(b.son().text, /Key'i kapatıldıktan sonra yazdı\n4 kez/);
+});
+
+test("deneyenler defteri doldurulamaz: kişi ve gün sınırı, en çok üç haber; defter yazılamazsa kapı yine kapalıdır", async () => {
+  const b = kur(), YANLIS = "ADMIN-ABCDE-AAAA-BBBB-CCCC-DDDD";
+  let yazma = 0, haber = 0;
+  const put = b.env.CHAT_MEMORY.put;
+  b.env.CHAT_MEMORY.put = async (k, v) => { if (k.startsWith("key_deneyen")) yazma++; return put(k, v); };
+  for (let i = 0; i < 25; i++) haber += (await b.yaz(ALI, YANLIS)).filter((m) => String(m.chat_id) === String(MERT)).length;
+  assert.deepEqual([yazma, haber], [10, 1]);
+  await b.bas(MERT, "/key deneyen");
+  assert.match(b.son().text, /En az 10 kez/);
+  for (let id = 100; id < 190; id++) haber += (await b.yaz(id, YANLIS)).filter((m) => String(m.chat_id) === String(MERT)).length;
+  assert.deepEqual([yazma, haber, b.json("key_deneyen_bot").kisiler.length], [50, 3, 20]);
+  await b.bas(MERT, "/key deneyen");
+  assert.match(b.son().text, /bir kısmı yazılmadı/);
+  assert.ok(b.son().text.length < 4096);
+  const saat = Date.now;
+  try {
+    Date.now = () => saat() + GUN;
+    await b.yaz(300, "merhaba");
+    assert.equal(yazma, 51, "ertesi gün yeniden yazılır");
+  } finally { Date.now = saat; }
+  b.env.CHAT_MEMORY.put = async () => { throw new Error("KV dolu"); };
+  const yanit = await b.yaz(ALI, YANLIS);
+  assert.deepEqual([yanit.length, yanit[0].chat_id], [1, ALI]);
+  assert.match(yanit[0].text, /geçersiz/);
+});
+
+test("Mert'in kurucu key'ini yazan başkası ayrıca söylenir, yine giremez", async () => {
+  const b = kur();
+  const yanit = await b.yaz(ALI, await kurucuKeyi(b.env));
+  assert.match(yanit.find((m) => m.chat_id === ALI).text, /geçersiz/);
+  assert.match(yanit.find((m) => String(m.chat_id) === String(MERT)).text, /Senin kurucu key'ini yazdı/);
+  assert.match((await b.yaz(ALI, "/panel")).at(-1).text, /Bu bot key'le açılır/);
 });
 
 test("grupta kimseye yanıt verilmez; sahte webhook, site ve kuyruk uçları kapalıdır, podun ucu kendi anahtarıyla çalışır", async () => {
@@ -96,7 +155,7 @@ test("kurucu key'ini bir kez girer, oturumu hiç kapanmaz; key'i ona gösterilir
   await b.yaz(MERT, "KURUCU-AAAA-BBBB-CCCC-DDDD");
   assert.equal(b.store.has("kurucu_giris"), false);
 
-  assert.match((await b.yaz(ALI, key)).at(-1).text, /geçersiz/); // Mert'in key'i sızsa bile yalnız onun hesabında
+  assert.match((await b.yaz(ALI, key))[0].text, /geçersiz/); // Mert'in key'i sızsa bile yalnız onun hesabında
   assert.equal(b.store.has("kurucu_giris"), false);
 
   await b.yaz(MERT, ` ${key.toLowerCase().replaceAll("-", "–")} `); // telefon tireyi uzatır, harfi küçültür
@@ -159,10 +218,10 @@ test("kişi key'le girer: süre girince başlar, key tek kişiliktir, Mert kim o
   const m = await b.yaz(ALI, `/start ${key}`); // bağlantıya dokunup Başlat'a bastı
   assert.match(m.find((x) => x.chat_id === ALI).text, /HOŞ GELDİN ALİ[\s\S]*2 gün kaldı/);
   assert.match(m.find((x) => String(x.chat_id) === "42").text, /Ali Y&lt;b&gt; \(@ali_y\)/);
-  assert.match((await b.yaz(8, key)).at(-1).text, /başkası kullanıyor/);
+  assert.match((await b.yaz(8, key))[0].text, /başkası kullanıyor/);
   const bos = await b.keyAc("admin"); // numarası doğru, gizli parçası uydurma: girmez, key harcanmaz
-  assert.match((await b.yaz(8, bos.replace(/.{4}$/, (x) => (x === "AAAA" ? "BBBB" : "AAAA")))).at(-1).text, /geçersiz/);
-  assert.match((await b.yaz(8, bos.replace("ADMIN", "UYE"))).at(-1).text, /geçersiz/);
+  assert.match((await b.yaz(8, bos.replace(/.{4}$/, (x) => (x === "AAAA" ? "BBBB" : "AAAA"))))[0].text, /geçersiz/);
+  assert.match((await b.yaz(8, bos.replace("ADMIN", "UYE")))[0].text, /geçersiz/);
   assert.equal(b.json("keyler")[0].kisi, undefined);
   await b.bas(MERT, `/key sil ${b.json("keyler")[0].id} evet`);
   const [k] = b.json("keyler");

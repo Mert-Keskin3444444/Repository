@@ -18,7 +18,7 @@ import { takimYaniti } from "./takim.js";
 import { vitrinYaniti } from "./vitrin.js";
 import { imzaYaniti } from "./gorunum.js";
 import { kapiAcik } from "./kalite_kapisi.js";
-import { istekGonder, kisiBolumu } from "./keyler.js";
+import { deneyen, istekGonder, kisiBolumu } from "./keyler.js";
 import { otopilotYaniti } from "./otopilot.js";
 import { CIKIS, girisYap, oturumCerezi, oturumlariKapat, oturumOku, siteDosyasi } from "./site_kapisi.js";
 import { hex, kurucuBaglantisi, SITE_ADRESI } from "./site_imza.js";
@@ -416,6 +416,7 @@ export async function siteIstegi(request, env, ortam) {
   let kim;
   try {
     kim = uc === "POST giris" ? await girisYap(request, env, ham) : await oturumOku(request, env);
+    if (kim?.deneme) await deneyen(ortam(env, env.TELEGRAM_USER_ID), "site", kim.deneme.kisi, kim.deneme.ne, kim.deneme.onemli);
     if (uc === "POST giris") return kim.mesaj ? yanit({ ok: false, mesaj: kim.mesaj }, 401) : yanit({ ok: true }, 200, await oturumCerezi(env, kim));
   } catch {
     return yanit({ ok: false, mesaj: "Şu an bakamıyorum, birazdan yeniden dene." }, 503); // kayıt okunamazsa oturum silinmesin: 401 değil 503
