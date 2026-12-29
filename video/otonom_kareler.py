@@ -182,12 +182,14 @@ _POST_RENGI = (r"(?:(?:dark|light|pale|deep|bright|rich|warm|soft|dusty|smoky|sn
 _POST_SIFATI = (rf"(?:very|thick|long|short|soft|shaggy|glossy|shiny|sleek|smooth|silky|fluffy|wooll?y|wiry|curly|wavy|coarse|rough|dense|heavy|matted|scruffy|dusty|wet|thin|full|fine|patchy|patched|"
                 rf"dappled|mottled|spotted|striped|speckled|winter|summer|double|velvety|plush|dull|gleaming|glistening|snow-covered|bright|deep|dark|light|pale|rich|warm|smoky|jet|red|{_POST_RENGI})")
 _POST_DEGIL = r"(?!\s+(?:of|with\s+(?:[\w-]+\s+)?(?:buttons?|collar|sleeves|pockets)|hangers?|racks?|sleeves?|pockets?|collar|buttons?)\b)"
-_POST_CANLI = rf"\b(?:{'|'.join(HAYVANLAR[1][2].split())})"
+_POST_TURLERI = HAYVANLAR[1][2].split() + ("seal pup cub kit monkey baboon macaque gorilla chimpanzee chimp orangutan lemur sloth panda koala kangaroo zebra giraffe "
+                                            "pig piglet boar mole bat marten mink stoat wolverine hound").split()
+_POST_CANLI = rf"\b(?:{'|'.join(_POST_TURLERI)})"
 # Hayvandan sonra en çok dört söz ("named Grey Paw"), sonra "with" ve özellikler gelir: "The dog looks at the man with a grey coat" adamın paltosudur
 _POST = re.compile(rf"({_POST_CANLI}\b(?!\s+\w+(?:er|or|man|woman|boy|girl)\b)(?:,?\s+(?!(?:the|an?|his|her|its|their|at|to|by|for|from|in|on|and|or|as|while|with|has|beside|behind|near)\b)[\w'’-]+){{0,4}},?\s+(?:with|has|have)\s+(?:[^.;]*?(?:\band|,)\s+)?)"
                    rf"an?\s+((?:{_POST_SIFATI}(?:,\s*|\s+(?:and|or)\s+|\s+))+)coat\b{_POST_DEGIL}", re.I)
 _POSTU = re.compile(rf"\b(its)\s+((?:{_POST_SIFATI}(?:,\s*|\s+(?:and|or)\s+|\s+))*)coat\b{_POST_DEGIL}", re.I)
-_PALTOLU = re.compile(r"\b(?:wear\w*|dressed\s+in|in|puts?\s+on|takes?\s+off)\s+(?:an?|its|his|her|the)\s+(?:[\w-]+,?\s+){0,5}?coat\b", re.I)
+_PALTOLU = re.compile(r"\b(?:wear\w*|dressed\s+in|in|puts?\s+on|takes?\s+off)\s+(?:an?|its|his|her|the)\s+(?:(?!(?:with|on|as|while|its)\b)[\w-]+,?\s+){0,5}?coat\b", re.I)
 
 
 def postu_yaz(metin: str) -> str:
@@ -1907,8 +1909,67 @@ _DIK_DURAN = re.compile(r"\b(?:hind (?:legs|feet|paws)|upright|sit(?:s|ting)?)\b
 YUZER_DURUS = "seen exactly from the side, its body level as if swimming"         # kameraya bakan sazan insan gibi dik çizildi
 SUDA = "Underwater {tur} taken inside the {su}, below the surface: {isik}water surrounds the whole body of the {ad}."
 _SU_DUNYASI = re.compile(r"\b(?:underwater|undersea|water|sea|ocean|lagoon|pond|lake|river|stream|reef|seabed|sea ?floor|coral|kelp|seaweed)\b", re.I)
-_SU_DISI = re.compile(r"\b(?:sky|skies|clouds?|air|space|stars|galaxy|city|streets?|desert|forest|dunes?|boats?|ships?|deck|shore|beach|pier|dock|harbou?r|nets?|hook|market|kitchen|"
+_SU_DISI = re.compile(r"\b(?:sky|skies|clouds?|air|space|stars|galaxy|city|streets?|desert|forest|dunes?|(?:sail|row|motor|fishing|tug|speed)?boats?|(?:steam|sail|war)?ships?|"
+                      r"steamers?|funnel|masts?|sails|raft|hills?|mountains?|deck|shore|beach|pier|dock|harbou?r|lighthouse|nets?|hook|market|kitchen|"
                       r"table|bowl|tank|aquarium|glass|ice|icebergs?|waterfall)\b", re.I)
+
+
+# Niagara'nın üstüne gerili ipte yürüyen cambaz ana karede ipin yanında havada duruyordu; sahneler onu olduğu gibi kopyaladı, denge sırığı bile çizilmedi
+# (29 Aralık). Ayakların ipe bastığı yazılınca iki denemenin ikisinde de ipin üstündeydi. "Both arms spread wide" sahnelere de geçti, üçüncü kol çizdirdi.
+IPTE = "The character stands on the {0} with both feet, the {0} running straight under the soles."
+_IP = r"(?:tightrope|high[- ]?wire|slackline|rope|wire|cable)"
+_IPTE_IS = (r"(?:walks?|steps?|stands?|balances|sits?|dances|inches|edges|shuffles|moves|creeps|strides|runs|kneels|crouches|lies|wobbles|sways|pauses|stops|crosses|"
+            r"is (?:walking|standing|balancing|sitting|dancing))\b(?:,?\s+(?!(?:off|from|to|toward|towards|onto|down|beside|under|the|an?)\b)[\w'-]+){0,6}?,?"
+            rf"(?:\s+(?:on|along|across|in the middle of)(?:\s+top\s+of)?|(?<=crosses))\s+(?:the|an?|his|her)\s+(?:(?!(?:of|on|in|with|and|to|toward|towards|from|by|near|beside|under|the|an?)\b)[\w-]+,?\s+){{0,3}}{_IP}\b")
+_GERGIN = re.compile(rf"\b{_IP}\s+(?:is\s+|hangs\s+|runs\s+)?(?:tightly\s+)?(?:stretched|stretches|strung|stretching|tied|spanning|spans|taut|pulled tight|hangs?|hanging|runs?|running|"
+                     r"rigged)\s+(?:high\s+|tightly\s+|straight\s+|tight\s+|taut\s+)*(?:across|over|between|above|from)\b", re.I)
+
+
+# Okyanusun ortasındaki lastik botun kahramanı ana karede botun yanında, diz boyu suda ayakta duruyordu; Manş'ı geçen yüzücü de öyle. Bu iki cümleyle biri
+# botun içinde, öteki omzuna kadar suda çıktı (29 Aralık). "Floats upright ... up to the chest" yine diz boyu suda bıraktı.
+SANDALDA = "The character stands inside the {0}, both feet on its floor."
+_SANDALDA = {"raft": "The character stands on the {0}, both feet on it.", **dict.fromkeys(("canoe", "kayak"), "The character sits inside the {0}.")}
+YUZUYOR = "The character swims in the open {0}, the head and shoulders above the water and the rest of the body under the surface."
+_SANDAL = r"(?:(?:row(?:ing)?|sail(?:ing)?|life|motor|fishing|inflatable|rubber|wooden)?[ -]?boat|raft|dinghy|canoe|kayak|skiff|rowboat|sailboat|lifeboat)"
+_SANDAL_YERI = re.compile(rf"^(?:the|an?|his|her)\s+(?:(?!(?:over|above|beside|near|by|along|facing|of|on|in|with|and)\b)[\w-]+,?\s+){{0,5}}?({_SANDAL})\b", re.I)
+_SANDAL_ISI = (r"(?:(?:rows|paddles|steers|sits|stands|lies|kneels|leans|sleeps|wakes|stays|drifts|sails|pulls|holds|grips)\b[^.;]{0,50}?\b"
+               rf"(?:in|inside|aboard|on|of)\s+(?:the|his|her|a|an)\s+(?:[\w-]+\s+){{0,2}}?({_SANDAL})\b"
+               rf"|(?:rows|paddles|steers|sails)\s+(?:the|his|her|a|an)\s+(?:[\w-]+\s+){{0,2}}?({_SANDAL})\b)")
+_KARA = re.compile(r"\b(?:beach|shore\w*|coast|pier|dock|quay|jetty|harbou?r|port|marina|village|town|city|bridge|canal|street|island|sand|bank|garden|deck|ship|house|hut|cabin|room|table|kitchen|paper|toy|model|ice|frozen)\b", re.I)
+_YUZEN_IS = r"(?:swims?|is swimming|keeps? swimming|treads water|strokes)\b"
+
+
+def suyun_ustunde(kahraman: str, ozel: list[str]) -> str:
+    """İnsan kahraman kıyısız bir suyun ortasındaysa onu sandalın içine ya da yüzer hâlde koyan ana kare cümlesi, değilse ""."""
+    from otonom_denetci import _insan
+    dunya = _cumleler(kahraman)[1:]
+    su = _YUZEY_SUYU.search(" ".join(dunya)) or re.search(r"\b(?:lake|river|atlantic|pacific)\b", " ".join(dunya), re.I)
+    if not dunya or not su or COGUL.match(kahraman) or _insan(kahraman) != 1:
+        return ""
+    yuzen = sum(bool(_ozne_isi(kahraman, _YUZEN_IS, next(iter(olaylar(s)), ""))) for s in ozel)
+    if yuzen * 2 >= len(ozel) and _ACIK_SU.search(dunya[0]) and not re.search(r"\b(?:under|sunken|below|beneath|seabed|reef|coral)\b", " ".join(dunya), re.I):
+        return YUZUYOR.format("lake" if re.search(r"\blake\b", dunya[0], re.I) else "sea")
+    if yuzen or _KARA.search(dunya[0]):
+        return ""
+    bot = _SANDAL_YERI.search(dunya[0]) or next((m for s in ozel for c in olaylar(s) if (m := _ozne_isi(kahraman, _SANDAL_ISI, c))), None)
+    ad = re.sub(r"^\S+ (?=boat)", "", next(x for x in reversed(bot.groups()) if x and re.fullmatch(_SANDAL, x, re.I)).strip().lower()) if bot else ""
+    return _SANDALDA.get(ad, SANDALDA).format(ad) if ad else ""
+
+
+def ip_ustunde(kahraman: str, ozel: list[str]) -> str:
+    """Kahraman yere değil, gerili bir ipe basıyorsa ipin adı, değilse "". İp yerin tarifinde gerili olmalı: güvertedeki halata basan denizci sayılmaz."""
+    from otonom_denetci import _insan
+    m = _GERGIN.search(" ".join(_cumleler(kahraman)[1:]))
+    if not m or COGUL.match(kahraman) or _insan(kahraman) != 1 or not any(_ozne_isi(kahraman, _IPTE_IS, c) for s in ozel for c in olaylar(s)):
+        return ""
+    return re.match(_IP, m[0], re.I)[0].lower()
+
+
+# Gemili, tepeli denizde yunus suyun üstünde yatan şişmiş bir balon gibi çizildi, kumsalda karaya vurdu. Bu cümleyle iki filmde de yüzen gerçek bir yunus oldu;
+# "leaps out of the sea" birinde ikinci sırt yüzgeci çizdirdi (29 Aralık).
+YUZEYDE = "The {ad} swims at the surface of the {su}, its back{yuzgec} above the water, the rest of its body under the water."
+_YUZEYDEKI = {"dolphin": " and dorsal fin", "orca": " and dorsal fin", "shark": " and dorsal fin", "whale": "", "narwhal": ""}
+_YUZEY_SUYU = re.compile(r"\b(sea|ocean|bay|lagoon|harbou?r|strait|fjord|channel|gulf|waves?|water)\b(?!\s+of\b|falls?\b)", re.I)
 
 
 def _suda(kahraman: str, son: str = "") -> str:
@@ -1916,7 +1977,11 @@ def _suda(kahraman: str, son: str = "") -> str:
     dunya = " ".join(_cumleler(kahraman)[1:])
     su_alti = re.search(r"\b(?:underwater|undersea|seabed|sea ?floor|ocean floor|(?:beneath|below|under) the (?:surface|waves|water|sea|ocean))\b", dunya, re.I)
     if not _uzuvsuz(kahraman, _YUZER) or not (su_alti or _SU_DUNYASI.search(dunya) and not _SU_DISI.search(dunya)):
-        return ""
+        su, ad = _YUZEY_SUYU.search(dunya), _ad(kahraman)
+        if not su or ad not in _YUZEYDEKI or not _uzuvsuz(kahraman, _YUZER) or re.search(r"\b(?:bowl|tank|aquarium|nets?|market|table|frozen|ice)\b", dunya, re.I):
+            return ""
+        yuzey = next((x for x in ("sea", "ocean", "lagoon", "bay", "fjord") if re.search(rf"\b{x}\b(?!\s+of\b)", dunya, re.I)), "sea")
+        return YUZEYDE.format(ad=ad, su=yuzey, yuzgec=_YUZEYDEKI[ad])
     su = re.search(r"\b(?:ocean|sea|lagoon|pond|lake|river|stream)\b", dunya, re.I)
     karanlik = re.search(r"\b(?:deep|dark\w*|night|midnight|abyss|trench|black|dim|gloom\w*|murky|floor|seabed)\b", dunya, re.I)
     return SUDA.format(tur="scene" if CIZIM.search(son) else "photograph", su=su[0].lower() if su else "water", ad=_ad(kahraman),
@@ -2501,8 +2566,10 @@ def ana_prompt(bas: str, ozel: list[str], son: str, nesne: str = "", sira: str =
     # Yavru tilkinin ağzındaki yaprak ana karede sırtına pelerin gibi yapıştı, sonraki sahnelere öyle kopyalandı: elsiz kahramanın eşyası yerde durur
     yerde = (f"{_ad_obegi(nesne_tarifi)[:1].upper()}{_ad_obegi(nesne_tarifi)[1:]} lies on the ground beside the {_ad_obegi(bas).split(' ', 1)[-1]} and does not touch its body."
              if nesne and _yerde_durur(bas, nesne_tarifi) else "")
+    ip = ip_ustunde(bas, ozel)
+    ipte = IPTE.format(ip) if ip else suyun_ustunde(bas, ozel)
     return esya_yaz(uzuvsuz_yaz(_makine(" ".join(x for x in (
-        _suda(bas, son), minik_olcek(bas, son), beden, nesne, bas, yerde, "Wide master shot of this single scene: the whole body of the character is visible, "
+        _suda(bas, son), minik_olcek(bas, son), beden, nesne, bas, yerde, ipte, "Wide master shot of this single scene: the whole body of the character is visible, "
         # Ana eşyası olmayan senaryoda (43 gerçek filmin 9'u) var olmayan bir "key object" istenmez
         f"{'the key object is clearly visible exactly once, ' if nesne else ''}and the location is recognizable behind it.", ANATOMI, son) if x), bas), bas), bas)
 
@@ -2564,7 +2631,16 @@ def kadraj(ozel: str, kahraman: str = "") -> str:
 # göz hizasında kaldı, "from a first-floor window" pencerenin çerçevesini çizdi (27 Aralık). Uzakta kalan kişi kesilerek büyütülür (boydan_yaklastir).
 YUKSEK = re.compile(r"\bhigh[- ]angle\b|\bbird['’]?s[- ]eye\b|\boverhead (?:[\w-]+ )?(?:shot|view)\b", re.I)
 YUKSEK_KADRAJ = ("High-angle shot: the camera is high above, at roof height, and looks steeply down at the {}, who stays large in the frame. "
-                 "The ground fills the whole background.")
+                 "The {} fills the whole background.")
+# Açık denizdeki yunusa, sandaldaki adama tepeden bakan karede "the ground" istenmez
+_ACIK_SU = re.compile(r"(?:^(?:the|an?)|\bin the middle of(?: the| an?)?|\bon (?:the|an?))\s+(?:(?!(?:over|above|beside|near|by|along|facing|of|on|in|with)\b)[\w-]+,?\s+){0,3}"
+                      r"(?:sea|ocean|atlantic|pacific|channel|lake|lagoon|water)\b", re.I)
+
+
+def _tepeden_zemin(bas: str, ozel: str) -> str:
+    yer = next(iter(_cumleler(bas)[1:]), "")
+    return "water" if _uzuvsuz(bas, _YUZER) or _ozne_isi(bas, r"(?:swims?|is swimming|treads water|rows)\b", next(iter(olaylar(ozel)), "")) or (_ACIK_SU.search(yer) and not re.search(
+        r"\b(?:beach|shore|cliffs?|street|village|town|harbou?r|dunes?|deck|room|house|hut|ice)\b", yer, re.I)) else "ground"
 
 
 def yuksek_aci(bas: str, ozel: str, son: str = "") -> bool:
@@ -2987,7 +3063,7 @@ def sahne_promptu(bas: str, ozel: str, son: str, kimlik: str = KIMLIK, ikinci: s
     yerde = _yattigi(yatan, ozel) if yatan else ""
     alcak = alcak_olay(bas, ozel) if not yatan and no not in (0, AYRINTI) and not gizli and not kalabalik else ""
     if yuksek_aci(bas, ozel, son) and not (yatan or alcak or gizli):
-        olcek = f"{YUKSEK_KADRAJ.format('characters' if COGUL.match(bas) else _kisa_ad(bas))} {olcek}".strip()
+        olcek = f"{YUKSEK_KADRAJ.format('characters' if COGUL.match(bas) else _kisa_ad(bas), _tepeden_zemin(bas, ozel))} {olcek}".strip()
     if (yatan or alcak) and not yakin:
         olcek = YATAN_KADRAJ.format(yerde) if yatan else ALCAK_KADRAJ
     if yakin:
