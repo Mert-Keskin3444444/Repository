@@ -3584,3 +3584,95 @@ def test_yakin_planda_yuruyenin_pantolonu_yazilir(monkeypatch, olay, yurur):
         monkeypatch.setattr(k, "PROMPT_HARF", len(k.sahne_promptu(bas, ozel, "Natural light.")) - 20)
         kisa = k.sahne_promptu(bas, ozel, "Natural light.")
         assert all(x in kisa for x in ("The wind blows softly.", "Endless dunes", "A crate stands")) and len(kisa) <= k.PROMPT_HARF
+
+
+# Üç kişi aynı karede: kaptan, oğlu ve büyükanne. Worker üçüncüyü ikincinin hemen ardına "Third character: ..." diye yazar.
+_UC_BAS = "A ferry captain in her forties, a strong woman with short curly red hair, wearing a navy wool captain's coat and black boots. The wet deck of an old white ferry at night, a white railing."
+_UC_OGUL = "the son, a thin boy of eleven with straight black hair, wearing an orange life vest over a grey hoodie and blue jeans."
+_UC_NINE = "the grandmother, a small old woman of seventy-five with white hair in a low bun, wearing a long purple cardigan, a brown skirt and flat brown shoes."
+_UC_KOPEK = "the brown dog, a large brown dog with floppy ears."
+_UC_SON = "Realistic family drama look, 40mm lens, natural light."
+_UC_BABA = "the father, a tall man of fifty with a grey beard, wearing a green raincoat, black trousers and brown boots."
+
+
+def _uclu(ikinci, ucuncu, olay):
+    return [f"{_UC_BAS} She opens the heavy door. Wide shot, eye level. {_UC_SON}",
+            f"{_UC_BAS} Second character: {ikinci} She waves. Wide shot, eye level. {_UC_SON}",
+            f"{_UC_BAS} Second character: {ikinci} Third character: {ucuncu} {olay} {_UC_SON}"]
+
+
+def test_ucuncu_kisi_ortak_kisma_sizmaz_ve_kadraj_ucune_gore_acilir():
+    sahneler = _uclu(_UC_OGUL, _UC_NINE, "She hugs the boy and the grandmother. Medium shot, 50mm lens at eye level.")
+    _, bas, ozel, son, yerler = k.yerlere_ayir(sahneler)
+    assert (bas, son, yerler) == (_UC_BAS, _UC_SON, [""] * 3)
+    assert ozel[2] == "She hugs the son and the grandmother. Medium wide shot from the knees up, 50mm lens at eye level."
+    assert k.ikinci_ayir(sahneler)[1] == ["", _UC_OGUL, _UC_OGUL] and k.ucuncu_ayir(sahneler)[1] == ["", "", _UC_NINE]
+    assert k.ucuncu_ayir(sahneler)[0][:2] == sahneler[:2]                   # iki kişilik sahnenin kadrajı değişmez
+
+
+@pytest.mark.parametrize("cekim, yeni", [
+    ("Close-up of her face, 85mm lens.", "Medium wide shot from the knees up, 85mm lens."), ("Medium close-up at eye level.", "Medium wide shot from the knees up at eye level."),
+    ("Over-the-shoulder shot, 35mm lens.", "Medium wide shot from the knees up, 35mm lens."), ("Slow waist-up shot, 50mm lens.", "Slow medium wide shot from the knees up, 50mm lens."),
+    ("Wide shot, 24mm lens.", None), ("Medium wide shot, 24mm lens.", None), ("Macro insert shot of the key, 100mm lens.", None), ("She walks close to the shore.", None)])
+def test_ucuncu_kisiyle_yakin_cekim_acilir(cekim, yeni):
+    assert k._ucluye_genis(cekim) == (yeni or cekim)
+
+
+@pytest.mark.parametrize("ikinci, ucuncu, ilk", [
+    (_UC_OGUL, _UC_NINE, "Three people act in this shot, each only in their own clothes: the ferry captain with short curly red hair in a navy wool captain's coat and black boots, the son with straight "
+     "black hair in an orange life vest and blue jeans and the grandmother with white hair in a long purple cardigan, a brown skirt and flat brown shoes."),
+    (_UC_KOPEK, _UC_NINE, "Two people and one real living dog act in this shot, each person only in their own clothes: the ferry captain with short curly red hair in a navy wool captain's coat and black "
+     "boots and the grandmother with white hair in a long purple cardigan, a brown skirt and flat brown shoes."),
+    (_UC_NINE, _UC_KOPEK, "Two people and one real living dog act in this shot, each person only in their own clothes: the ferry captain with short curly red hair in a navy wool captain's coat and black "
+     "boots and the grandmother with white hair in a long purple cardigan, a brown skirt and flat brown shoes.")])
+def test_uc_kisilik_metin_herkesi_kendi_giysisi_ve_referansiyla_anar(ikinci, ucuncu, ilk):
+    metin = k.sahne_promptu(_UC_BAS, "The ferry captain leads them along the deck. Wide shot, eye level.", _UC_SON, ikinci=ikinci, nesne="the brass lantern, a small brass lantern.",
+                            yuzler=("the main character",), ucuncu=ucuncu)
+    assert metin.startswith(ilk) and len(metin) <= k.PROMPT_HARF
+    assert f"The second reference image shows another character: {ikinci}" in metin and f"The third reference image shows one more character: {ucuncu}" in metin
+    assert metin.index("The second reference") < metin.index("The third reference") < metin.index("The fourth reference") < metin.index("The fifth reference image is the face of the main character")
+    assert "The ferry captain leads them along the deck." in metin
+
+
+def test_uc_kisilik_uzun_metinde_yer_ve_isik_kalir_kisi_tarifi_kisalir():
+    """Giysiler ilk cümlede, görünüşler portrelerdedir; tarifler uzun kalınca mekânın ve ışığın cümlesi düşüyordu."""
+    olay = "The ferry captain leads the son and the grandmother across the wet deck, holding their hands. The son looks up at her. Yellow lamp light strikes from the left. Wide shot, 35mm lens at eye level."
+    metin = k.sahne_promptu(_UC_BAS.replace("a white railing.", "a white steel railing, wooden benches and a round life ring on the wall. The wheelhouse door stands on the left, the orange lifeboat hangs on the right. "
+                                            "Cold blue night with yellow deck lamps, navy, white and orange palette."), olay, _UC_SON, ikinci=_UC_OGUL, ucuncu=_UC_NINE,
+                            nesne="the brass lantern, a palm-sized round brass lantern with scratched glass.", yuzler=("the main character", "the son", "the grandmother"))
+    assert len(metin) <= k.PROMPT_HARF and "another character: the son, a thin boy of eleven. " in metin and "one more character: the grandmother, a small old woman of seventy-five. " in metin
+    assert "Yellow lamp light strikes from the left." in metin and "The wet deck of an old white ferry at night" in metin and "the seventh is the face of the grandmother" in metin
+    kisa = k.sahne_promptu(_UC_BAS, "The ferry captain waves.", _UC_SON, ikinci=_UC_OGUL, ucuncu=_UC_NINE)
+    assert _UC_OGUL in kisa and _UC_NINE in kisa                              # yer varsa tarifler tam kalır
+    assert k._kim_oldugu("the brown dog, a large brown dog with floppy ears.") == "the brown dog, a large brown dog." and k._kim_oldugu("the ghost, pale and thin.") == "the ghost, pale and thin."
+
+
+def test_ucuncu_kisi_sahneye_kendi_portresiyle_girer(tmp_path, monkeypatch):
+    from PIL import Image
+
+    promptlar, cizimler = [], []
+    monkeypatch.setattr(k, "promptlari_kodla", lambda p, c: promptlar.extend(p) or list(range(len(p))))
+    monkeypatch.setattr(k, "cizici_yukle", lambda c: None)
+    monkeypatch.setattr(k, "olcer_yukle", lambda c: lambda ana, a: [0.7] * len(a))
+
+    def ciz(pipe, kod, w, h, tohum, cihaz, referanslar=None):
+        gorsel = Image.new("RGB", (64, 64))
+        cizimler.append((promptlar[kod], referanslar, gorsel))
+        return gorsel
+
+    monkeypatch.setattr(k, "ciz", ciz)
+    monkeypatch.setattr(k, "OLCEK_ACIK", False)
+    sahneler = [*_uclu(_UC_OGUL, _UC_NINE, "She hugs the son and the grandmother. Wide shot, eye level."),
+                f"{_UC_BAS} Second character: {_UC_NINE} She waves at the grandmother. Wide shot, eye level. {_UC_SON}"]
+    sonuc = k.kareleri_uret(sahneler, 64, 64, 42, 1, str(tmp_path), "cpu")
+    portreler = {("ogul" if "son" in p.split(",")[0] else "nine"): id(g) for p, r, g in cizimler if p.startswith("Full-body portrait of")}
+    assert len(portreler) == 2 and len(sonuc["kareler"]) == 4                # büyükanne iki sahnede de aynı portreden
+    ana = next(id(g) for p, r, g in cizimler if r is None and not p.startswith("Full-body portrait of"))
+    assert [[id(x) for x in r] for p, r, _ in cizimler[-4:]] == [[ana], [ana, portreler["ogul"]], [ana, portreler["ogul"], portreler["nine"]], [ana, portreler["nine"]]]
+
+
+def test_yan_kisinin_yarasi_ve_biyigi_ucuncu_yazilinca_da_ayni_metni_alir():
+    tarif = "the smith, a man in his thirties with a bushy mustache and a scar on his chin, wearing a leather apron."
+    for islev in (k.yara_yaz, k.yalniz_biyik, k.kir_sakalli_sac):
+        iki, uc = (islev(f"A girl. A yard. {ad} character: {tarif} She waves.") for ad in ("Second", "Third"))
+        assert uc == iki.replace("Second", "Third")

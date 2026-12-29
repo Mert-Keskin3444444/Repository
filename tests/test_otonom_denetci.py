@@ -1822,3 +1822,26 @@ def test_iki_sozlu_turun_yavrusu_tam_adiyla_sorulur():
     for bas, tur in (("A sea lion pup with big eyes.", "sea lion pup"), ("A mountain lion cub.", "mountain lion cub"), ("A lion cub.", "lion cub"), ("A small fox kit.", "fox kit"),
                      ("A young sea lion with brown fur.", "sea lion"), ("An old lion.", "lion"), ("A bear cub near the sea.", "bear cub")):
         assert d._tur(bas) == tur
+
+
+_OGUL = "the son, a thin boy of eleven with straight black hair, wearing an orange life vest over a grey hoodie and blue jeans."
+_BABA = "the father, a tall man of fifty with a grey beard, wearing a green raincoat, black trousers and brown boots."
+
+
+def test_uc_kisilik_sahnede_uc_kisi_sayilir_ve_kimse_otekinin_giysisiyle_sorulur():
+    """Eskiden "exactly two people" sorulur, üçü de doğru çizilen kare elenirdi."""
+    sorular = d.sahne_sorulari(_VAPURCU, "The ferry captain hugs the son and the grandmother on the deck. Wide shot.", _OGUL, "", "Film look.", _NINE)
+    metin = [x[1] for x in sorular]
+    assert sorular[0][0] == "eylem" and d.UC_KISI in metin and d.KAC_KISI[2] not in metin and ("el", 6, True) in sorular and ("el", 4, True) not in sorular
+    assert {"Is the woman in the navy coat wearing a purple cardigan?", "Is the boy in the orange vest wearing a purple cardigan?", "Is the woman in the purple cardigan wearing an orange vest?"} <= {*metin}
+    assert not any(x[0] == "gorunum" for x in sorular)                      # "Does the woman have ...": iki kadından hangisi belli değil
+    ucu_ayri = d.sahne_sorulari(_VAPURCU, "The ferry captain leads the son and the father along the deck. Wide shot.", _OGUL, "", "Film look.", _BABA)
+    assert {"Is the man wearing a green raincoat?", "Is the boy wearing an orange vest?"} <= {x[1] for x in ucu_ayri if x[0] == "gorunum"}
+
+
+@pytest.mark.parametrize("ucuncu, olay, soru", [
+    ("the brown dog, a large brown dog with floppy ears.", "The ferry captain leads the son and the dog along the deck. Wide shot.", 2), (_NINE, "All three of them walk along the deck. Wide shot.", 3),
+    (_NINE, "The ferry captain leads the son and the grandmother through a crowd of passengers. Wide shot.", None)])
+def test_uc_kisilik_sahnenin_kisi_sayisi(ucuncu, olay, soru):
+    kisi = [x[1] for x in d.sahne_sorulari(_VAPURCU, olay, _OGUL, "", "Film look.", ucuncu) if x[0] == "kisi"]
+    assert kisi == ([] if soru is None else [{2: d.KAC_KISI[2], 3: d.UC_KISI}[soru]])

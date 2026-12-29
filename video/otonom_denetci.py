@@ -34,6 +34,7 @@ KENAR = (640, 960)                  # 704x1280 kare bu kutuya küçültülür; e
 
 EYLEM = 'Does this image show what this sentence describes? "{}"'
 KAC_KISI = {1: "Is there exactly one person in this image?", 2: "Are there exactly two people in this image?"}
+UC_KISI = "Are there exactly three people in this image?"
 TEK_GOZ = "Does the {} have exactly one eye?"
 # Yandan görünen tek gözlü robota "exactly one eye" 0,36 verdi; bu soruda tek gözlü on karenin en yükseği 0,12, iki gözlü beş karenin en düşüğü 0,73
 IKI_GOZ = "Does the {} have two eyes?"
@@ -947,8 +948,29 @@ def _yalniz_yonu(bas: str, ozel: str, ikinci: str) -> bool:
     return bool(anan) and not any(re.search(rf"\b{adi}\b", yonu.sub(" ", c), re.I) for c in anan)
 
 
-def sahne_sorulari(bas: str, ozel: str, ikinci: str = "", nesne: str = "", son: str = "") -> list[tuple[str, str | int, bool]]:
+def _uclu_sorulari(bas: str, ozel: str, ikinci: str, ucuncu: str, ikili: list, oteki: list) -> list[tuple[str, str | int, bool]]:
+    """Üçü bir arada olan sahnenin soruları. ikili ve oteki: kahramanın ikinciyle ve üçüncüyle iki kişilik soruları; kişi, el ve ayak üçü sayılarak sorulur.
+    "Does the woman have white hair?" iki kadından hangisini soruyor belli değildir: üçünün cinsi ayrı değilse herkesin saçı ve giysisi yalnız kendi
+    giysisiyle anılarak sorulur (_ters_sorulari)."""
+    uc = (bas, ikinci, ucuncu)
+    cins = [adindan_cinsi(x) for x in uc]
+    ayri = all(cins) and len({*cins}) == 3
+    atilan = {"kisi", "el", "ayak", "ters", "kimse", "sizma", "kol", "bacak", "ikiz"} | (set() if ayri else {"gorunum"})
+    kalan = [x for x in ikili if x[0] not in atilan] + [x for x in oteki if ayri and x[0] == "gorunum"]
+    n = sum(_insan(x) == 1 for x in uc)
+    # Üçüncünün adı ve "all three" kahramanla yanındakilerdir, sahneye giren başkası değil
+    adsiz = re.sub(rf"\b(?:the\s+)?(?:[\w-]+\s+)?{re.escape(k._ad(ucuncu))}\b|\b(?:all|the) three(?: of (?:them|the))?(?: (?:people|men|women|friends|children|boys|girls|figures))?\b", "it", ozel, flags=re.I)
+    sayi = [("kisi", UC_KISI if n == 3 else KAC_KISI[n], True)] if n and all(_insan(x) == 1 or k.gercek_beden(x) for x in uc) and not _baskasi(bas, adsiz, ikinci) else []
+    sayi += [("el", 6, True)] if sayi and n == 3 else []
+    sayi += [("ayak", 6, True)] if sayi and n == 3 and any(x[0] == "ayak" for x in ikili) else []
+    ters = [x for a, b in ((bas, ikinci), (bas, ucuncu), (ikinci, ucuncu)) for x in _ters_sorulari(a, ozel, b) if " in the " in str(x[1])]
+    return kalan[:1] + sayi + list(dict.fromkeys(kalan[1:] + ters))
+
+
+def sahne_sorulari(bas: str, ozel: str, ikinci: str = "", nesne: str = "", son: str = "", ucuncu: str = "") -> list[tuple[str, str | int, bool]]:
     """Sahnenin soruları. Ayrıntı planında kahraman görünmeyebilir: yalnız ayrıntının kendi hareketi sorulur, kahramanın koşusu değil."""
+    if ucuncu and ikinci and bas:
+        return _uclu_sorulari(bas, ozel, ikinci, ucuncu, sahne_sorulari(bas, ozel, ikinci, nesne, son), sahne_sorulari(bas, ozel, ucuncu, nesne, son))
     if not bas:         # tek sahnelik işte tarif olaydan ayrılamaz: ilk cümle kahramanın boyunu anlatır
         return []
     ozel = k.tek_olcek(ozel, bas)

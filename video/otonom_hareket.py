@@ -12,7 +12,7 @@ import os
 import re
 
 from otonom_kareler import (AYRINTI, BASKA_YER, IKINCI, NESNE, adlari, _dunya, _gecer, _isini_soyler, _kadraj_no, bakilan_ikinci, cikani_yaz, esya_yaz, ic_hava,
-                            ikinci_ayir, kahramani_adiyla, kuslarin_isi, merdiven_kamerasi, nesne_ayir, tek_olcek, yalniz_ikinci, yana_donuk_yer, yerlere_ayir)
+                            ikinci_ayir, kahramani_adiyla, kuslarin_isi, merdiven_kamerasi, nesne_ayir, tek_olcek, ucuncu_ayir, yalniz_ikinci, yana_donuk_yer, yerlere_ayir)
 
 NEGATIF = "慢动作，慢镜头，升格镜头，动作迟缓，slow motion"
 KAMERA_TEMPO = " The camera moves with the action."
@@ -174,7 +174,7 @@ def _nesne_cumlesi(tarif: str, sahne: str, eylem: str) -> str:
     return "Key object: " + _kisalt(ad + virgul + re.sub(r"\s+", " ", yalin), GORUNUM_SOZCUK)
 
 
-def _gorunum(kahraman: str, ikinci: str, yer: str, ayrinti: bool = False, tam_yer: bool = False, nesne: str = "") -> str:
+def _gorunum(kahraman: str, ikinci: str, yer: str, ayrinti: bool = False, tam_yer: bool = False, nesne: str = "", ucuncu: str = "") -> str:
     """Kahraman dönünce giysisi ve yüzü, kamera dönünce yer değişmesin diye: giysi (yoksa ilk cümle), göz ve saç, ikinci kişi, tek yer cümlesi.
     Yalnız bir eşyayı gösteren ayrıntı planında kişiler yazılmaz: karede olmayan adam klibin içinde belirmesin.
     tam_yer: yerin bütün cümleleri yazılır (ayrıntı planı dışında). nesne: ana nesnenin cümlesi, kişilerden sonra gelir."""
@@ -188,7 +188,7 @@ def _gorunum(kahraman: str, ikinci: str, yer: str, ayrinti: bool = False, tam_ye
         yerler = _cumleler(yer) if yer else aday
     else:
         yerler = _cumleler(yer)[:1] if yer else [x for x in aday if _YER.search(x)][:1] or aday[:1]
-    kisi = [] if ayrinti else kisi + ([f"Second character: {ikinci}"] if ikinci else [])
+    kisi = [] if ayrinti else kisi + ([f"Second character: {ikinci}"] if ikinci else []) + ([f"Third character: {ucuncu}"] if ucuncu else [])
     return " ".join([_kisalt(x, GORUNUM_SOZCUK) for x in kisi] + [nesne] * bool(nesne) + [_kisalt(x, YER_SOZCUK) for x in yerler])
 
 
@@ -261,6 +261,7 @@ def _ortak_eylem(kahraman: str, bas: str, ozel: list[str], son: str, yerler: lis
 def sahneleri_ayir(sahneler: list[str]) -> tuple[str, str, list[str], str, list[str]]:
     """yerlere_ayir, iki eksiği kapanmış olarak: tek sahneli video (bkz. _tek_ayir) ve ana mekânda tek sahne kalması. İkincide dünya
     tarifi eyleme yapışık gelir, öteki sahnenin yeri boş çıkar: yer ilk cümledir, ana mekânda eylem kahramanın özne olduğu ilk cümledir."""
+    sahneler = ucuncu_ayir(sahneler)[0]
     if len(sahneler) == 1:
         return _tek_ayir(sahneler[0])
     kahraman, bas, ozel, son, yerler = _ortak_eylem(*yerlere_ayir(sahneler))
@@ -284,18 +285,18 @@ def hareket_metni(sahneler: list[str], kare: bool = True, tam_yer: bool = False,
     farkli = list(dict.fromkeys(sahneler))
     yazilan = [ic_hava(s) for s in farkli]          # ilk karede pencerenin dışında kalan yağmur klipte de içeri yağmasın
     kahraman, bas, ozel, son, yerler = sahneleri_ayir(yazilan)
-    kisiler = ikinci_ayir(yazilan)[1]
+    kisiler, ucunculer = ikinci_ayir(yazilan)[1], ucuncu_ayir(yazilan)[1]
     nesneler = nesne_ayir(yazilan)[1] if os.environ.get("MERT_NESNE_METNI", "").strip() == "1" else [""] * len(farkli)
     stil = _temizle(_DURAGAN.sub("film footage", son))
     sonuc = {}
-    for s, o, yer, ikinci, nesne in zip(farkli, ozel, yerler, kisiler, nesneler):
-        if bakilan := bakilan_ikinci(kahraman if yer else bas, o, ikinci):         # ilk karede yok: klipte adamın arkasından çıkmasın
+    for s, o, yer, ikinci, ucuncu, nesne in zip(farkli, ozel, yerler, kisiler, ucunculer, nesneler):
+        if not ucuncu and (bakilan := bakilan_ikinci(kahraman if yer else bas, o, ikinci)):         # ilk karede yok: klipte adamın arkasından çıkmasın
             o, ikinci = bakilan, ""
         o = merdiven_kamerasi(kahraman if yer else bas, o, son, ikinci)             # ilk karede merdiven yandan: kamera önünde geri gitmesin
         o = kuslarin_isi(kahraman if yer else bas, o, son, ikinci)                     # ilk karede kanatları kapalı, iş gagasında
         sahne = eylem = o.strip()[len(yer):].strip()
-        if kahraman and ikinci and not yalniz_ikinci(kahraman if yer else bas, o, ikinci):  # iki kadından hangisi "She": ilk kare de adıyla yazar
-            sahne = eylem = kahramani_adiyla(kahraman, eylem, ikinci)
+        if kahraman and ikinci and (ucuncu or not yalniz_ikinci(kahraman if yer else bas, o, ikinci)):  # iki kadından hangisi "She": ilk kare de adıyla yazar
+            sahne = eylem = kahramani_adiyla(kahraman, kahramani_adiyla(kahraman, eylem, ikinci), ucuncu)
         if not kahraman:                            # eylem hangi cümle belli değil: hızlı bir cümle varsa odur
             eylem = next((x for x in _cumleler(eylem) if _hizli(x)), eylem)
         if not kare or not kahraman or not eylem:
@@ -310,8 +311,8 @@ def hareket_metni(sahneler: list[str], kare: bool = True, tam_yer: bool = False,
             tarif = yana_donuk_yer(tarif)
         if not ayrinti:                             # ilk karede başı açık olanın tarifi klipte de şapkasız: "wearing a straw hat" şapkayı başına geri koymasın
             tarif, _, ikinci = cikani_yaz(tarif, o, ikinci)
-        if yalniz_ikinci(tarif, o, ikinci):         # ilk kare de yalnız ikinci kişiyi gösterir: kahramanın tarifi yüzünü kahramana çevirirdi
+        if not ucuncu and yalniz_ikinci(tarif, o, ikinci):         # ilk kare de yalnız ikinci kişiyi gösterir: kahramanın tarifi yüzünü kahramana çevirirdi
             tarif, ikinci = " ".join([ikinci[:1].upper() + ikinci[1:], *_dunya(_cumleler(tarif))]), ""
         sonuc[s] = " ".join(x for x in (eylem, _tempo(eylem), stil, _gorunum(tarif, ikinci, yer, ayrinti, tam_yer,
-                                                                                _nesne_cumlesi(nesne, sahne, eylem))) if x)
+                                                                                _nesne_cumlesi(nesne, sahne, eylem), "" if ayrinti else ucuncu)) if x)
     return {s: esya_yaz(m, kahraman or bas) for s, m in sonuc.items()}
