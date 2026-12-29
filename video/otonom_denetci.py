@@ -34,6 +34,7 @@ KENAR = (640, 960)                  # 704x1280 kare bu kutuya küçültülür; e
 
 EYLEM = 'Does this image show what this sentence describes? "{}"'
 KAC_KISI = {1: "Is there exactly one person in this image?", 2: "Are there exactly two people in this image?"}
+UC_KISI = "Are there exactly three people in this image?"
 TEK_GOZ = "Does the {} have exactly one eye?"
 # Yandan görünen tek gözlü robota "exactly one eye" 0,36 verdi; bu soruda tek gözlü on karenin en yükseği 0,12, iki gözlü beş karenin en düşüğü 0,73
 IKI_GOZ = "Does the {} have two eyes?"
@@ -561,7 +562,7 @@ _SAC_TONU = (r"\b(?:white|gr[ae]y|silver|salt-and-pepper)", r"\b(?:black|brown|d
 def _sacin_sahibi(bas: str, ozel: str, ikinci: str, ust: str, onun: str) -> list[tuple[str, str | int, bool]]:
     """Aynı cinsten iki kişinin yüzleri yer değiştirmiş mi? Kaptan büyükanneyi sırtında taşırken lacivert paltonun içinde büyükannenin başı vardı; "Is the woman in
     the navy coat wearing a purple cardigan?" bunu görmez. "Does the woman in the navy coat have white hair?" o kareye 0,32 ve 0,03, yirmi dört doğru kareye en az 0,89 verdi."""
-    kisiler = [(_cinsi(t), giysi, _TARANMIS.sub("", _gorunum(t).get("sac", ""))) for t, giysi in ((_tarifi(bas), ust), (ikinci, onun))]
+    kisiler = [(adindan_cinsi(t), giysi, _TARANMIS.sub("", _gorunum(t).get("sac", ""))) for t, giysi in ((_tarifi(bas), ust), (ikinci, onun))]
     ton = [{i for i, r in enumerate(_SAC_TONU) if re.search(r, sac, re.I)} for _, _, sac in kisiler]
     erkek = [c in ("man", "boy") for c, _, _ in kisiler]
     if not all(c for c, _, _ in kisiler) or erkek[0] != erkek[1] or not all(ton) or ton[0] & ton[1] or {m[0].lower() for m in _GORUNMEZ.finditer(ozel)} - {"blanket", "towel"}:
@@ -578,12 +579,11 @@ def _ters_sorulari(bas: str, ozel: str, ikinci: str) -> list[tuple[str, str | in
     ust, onun = (_ARTIKEL.sub("", _sade(x)) if (x := _gorunum(t).get("ust")) else "" for t in (_tarifi(bas), ikinci))
     s = []
     if ust and onun and not {*ust.split()} & {*onun.split()} and "ust" not in _giydirilen(_tarifi(bas), ozel) | _giydirilen(ikinci, ozel):
-        s = [("ters", TERS.format(f"{kim} in the {kendi}", _artikelli(oteki)), False) for kim, kendi, oteki in ((biz, ust, onun), (o, onun, ust))
+        s = [("ters", TERS.format(f"{kim} in the {kendi}", _artikelli(oteki)), False) for kim, kendi, oteki in ((adindan_cinsi(bas), ust, onun), (adindan_cinsi(ikinci), onun, ust))
              if kim and not _degisir(oteki, "ust", ozel) and not re.search(rf"\b(?:wear\w*|in|inside|into|under|beneath|shar\w+)\s+(?:his|her|its|their|the)\s+(?:[\w'’-]+\s+){{0,3}}?{oteki.split()[-1]}\b", ozel, re.I)]
-    if not biz or not o:
+    s += _sacin_sahibi(bas, ozel, ikinci, ust, onun) if s else []
+    if not biz or not o or (biz in ("man", "boy")) == (o in ("man", "boy")):
         return s
-    if (biz in ("man", "boy")) == (o in ("man", "boy")):
-        return s + (_sacin_sahibi(bas, ozel, ikinci, ust, onun) if s else [])
     return s + [("ters", TERS.format(biz, x if ad.endswith("s") else f"a {x}"), False) for x, ad in ((m[1].lower(), m[2].lower()) for m in _TAKTIGI.finditer(ikinci))
             if not re.search(rf"\b{ad}\b", _tarifi(bas), re.I) and not re.search(
                 rf"\b(?:giv(?:es|ing)|hand(?:s|ing) (?:over|her|him|the)|put(?:s|ting)|plac(?:es|ing)|wrap(?:s|ping)|drap(?:es|ing)|pull(?:s|ing)|tak(?:es|ing)|lend(?:s|ing)|"
@@ -948,8 +948,29 @@ def _yalniz_yonu(bas: str, ozel: str, ikinci: str) -> bool:
     return bool(anan) and not any(re.search(rf"\b{adi}\b", yonu.sub(" ", c), re.I) for c in anan)
 
 
-def sahne_sorulari(bas: str, ozel: str, ikinci: str = "", nesne: str = "", son: str = "") -> list[tuple[str, str | int, bool]]:
+def _uclu_sorulari(bas: str, ozel: str, ikinci: str, ucuncu: str, ikili: list, oteki: list) -> list[tuple[str, str | int, bool]]:
+    """Üçü bir arada olan sahnenin soruları. ikili ve oteki: kahramanın ikinciyle ve üçüncüyle iki kişilik soruları; kişi, el ve ayak üçü sayılarak sorulur.
+    "Does the woman have white hair?" iki kadından hangisini soruyor belli değildir: üçünün cinsi ayrı değilse herkesin saçı ve giysisi yalnız kendi
+    giysisiyle anılarak sorulur (_ters_sorulari)."""
+    uc = (bas, ikinci, ucuncu)
+    cins = [adindan_cinsi(x) for x in uc]
+    ayri = all(cins) and len({*cins}) == 3
+    atilan = {"kisi", "el", "ayak", "ters", "kimse", "sizma", "kol", "bacak", "ikiz"} | (set() if ayri else {"gorunum"})
+    kalan = [x for x in ikili if x[0] not in atilan] + [x for x in oteki if ayri and x[0] == "gorunum"]
+    n = sum(_insan(x) == 1 for x in uc)
+    # Üçüncünün adı ve "all three" kahramanla yanındakilerdir, sahneye giren başkası değil
+    adsiz = re.sub(rf"\b(?:the\s+)?(?:[\w-]+\s+)?{re.escape(k._ad(ucuncu))}\b|\b(?:all|the) three(?: of (?:them|the))?(?: (?:people|men|women|friends|children|boys|girls|figures))?\b", "it", ozel, flags=re.I)
+    sayi = [("kisi", UC_KISI if n == 3 else KAC_KISI[n], True)] if n and all(_insan(x) == 1 or k.gercek_beden(x) for x in uc) and not _baskasi(bas, adsiz, ikinci) else []
+    sayi += [("el", 6, True)] if sayi and n == 3 else []
+    sayi += [("ayak", 6, True)] if sayi and n == 3 and any(x[0] == "ayak" for x in ikili) else []
+    ters = [x for a, b in ((bas, ikinci), (bas, ucuncu), (ikinci, ucuncu)) for x in _ters_sorulari(a, ozel, b) if " in the " in str(x[1])]
+    return kalan[:1] + sayi + list(dict.fromkeys(kalan[1:] + ters))
+
+
+def sahne_sorulari(bas: str, ozel: str, ikinci: str = "", nesne: str = "", son: str = "", ucuncu: str = "") -> list[tuple[str, str | int, bool]]:
     """Sahnenin soruları. Ayrıntı planında kahraman görünmeyebilir: yalnız ayrıntının kendi hareketi sorulur, kahramanın koşusu değil."""
+    if ucuncu and ikinci and bas:
+        return _uclu_sorulari(bas, ozel, ikinci, ucuncu, sahne_sorulari(bas, ozel, ikinci, nesne, son), sahne_sorulari(bas, ozel, ucuncu, nesne, son))
     if not bas:         # tek sahnelik işte tarif olaydan ayrılamaz: ilk cümle kahramanın boyunu anlatır
         return []
     ozel = k.tek_olcek(ozel, bas)

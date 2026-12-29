@@ -311,3 +311,15 @@ def test_ayni_cinsten_iki_kiside_klip_de_kahramani_adiyla_anar():
     tek, iki, kendi = oh.hareket_metni(sahneler).values()
     assert tek.startswith("She steers the ferry.") and iki.startswith("The ferry captain kneels in front of the grandmother")
     assert kendi.startswith("The grandmother drinks from a cup. She laughs.")
+
+
+def test_uc_kisilik_sahnenin_klibi_ucunu_de_anlatir():
+    bas, son = "A ferry captain in her forties with short curly red hair, wearing a navy coat. A wet ferry deck at dusk, white railings.", "Film look, warm light."
+    ogul, nine = "the son, a boy of eleven with black hair, wearing an orange vest.", "the grandmother, a small old woman with white hair, wearing a purple cardigan."
+    sahneler = [f"{bas} She steers the ferry. Medium shot, 50mm lens. {son}",
+                f"{bas} Second character: {ogul} Third character: {nine} She hugs the boy and the grandmother. Medium shot, 50mm lens. {son}"]
+    klip = oh.hareket_metni(sahneler)[sahneler[1]]
+    assert klip.startswith("The ferry captain hugs the son and the grandmother. Medium wide shot from the knees up, 50mm lens.")
+    assert f"Second character: {ogul} Third character: {nine}" in klip
+    tek = oh.hareket_metni(sahneler[1:])[sahneler[1]]                      # tek sahneli video da işareti olaya karıştırmaz
+    assert "hugs the boy and the grandmother. Medium wide shot from the knees up" in tek and tek.count("Third character:") == 1

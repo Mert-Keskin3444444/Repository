@@ -1525,7 +1525,10 @@ MUFETTIS = "the tax inspector, a tall thin man of forty, wearing a tight brown s
     (BALIKCI, "The inspector takes off his suit.", MUFETTIS, ["Is the man in the brown suit wearing a blue apron?"]), (BALIKCI, "He waves both arms.", "", []),
     (BALIKCI, "He waves both arms.", MUFETTIS.replace("brown suit", "blue suit"), []),           # aynı renk: soru iki kişiyi ayıramaz
     (BALIKCI, "He waves both arms.", "the seagull, a white bird with a yellow beak.", []),
-    (KADIN_USTA, "She nods.", BEKCI, ["Is the woman in the mustard yellow cardigan wearing a black coat?", "Is the man in the black coat wearing a mustard yellow cardigan?"])])
+    (KADIN_USTA, "She nods.", BEKCI, ["Is the woman in the mustard yellow cardigan wearing a black coat?", "Is the man in the black coat wearing a mustard yellow cardigan?"]),
+    # Erkek olduğu yalnız mesleğinin adından anlaşılan kahraman
+    ("A bicycle repairman of twenty-six with a thin black beard, wearing a mustard yellow shirt. A workshop.", "He waves both arms.", MUFETTIS,
+     ["Is the man in the mustard yellow shirt wearing a brown suit?", "Is the man in the brown suit wearing a mustard yellow shirt?"])])
 def test_iki_kisinin_giysisi_karismaz(bas, olay, ikinci, beklenen):
     """Müfettişin ceketi balıkçının önlüğünün altına çizildi, bunu soran yoktu; tersini soran eski kalıp da siyah paltolu bekçiye yanlış alarm veriyordu."""
     tum = d.sahne_sorulari(bas, f"{olay} Medium shot.", ikinci)
@@ -1819,3 +1822,26 @@ def test_iki_sozlu_turun_yavrusu_tam_adiyla_sorulur():
     for bas, tur in (("A sea lion pup with big eyes.", "sea lion pup"), ("A mountain lion cub.", "mountain lion cub"), ("A lion cub.", "lion cub"), ("A small fox kit.", "fox kit"),
                      ("A young sea lion with brown fur.", "sea lion"), ("An old lion.", "lion"), ("A bear cub near the sea.", "bear cub")):
         assert d._tur(bas) == tur
+
+
+_OGUL = "the son, a thin boy of eleven with straight black hair, wearing an orange life vest over a grey hoodie and blue jeans."
+_BABA = "the father, a tall man of fifty with a grey beard, wearing a green raincoat, black trousers and brown boots."
+
+
+def test_uc_kisilik_sahnede_uc_kisi_sayilir_ve_kimse_otekinin_giysisiyle_sorulur():
+    """Eskiden "exactly two people" sorulur, üçü de doğru çizilen kare elenirdi."""
+    sorular = d.sahne_sorulari(_VAPURCU, "The ferry captain hugs the son and the grandmother on the deck. Wide shot.", _OGUL, "", "Film look.", _NINE)
+    metin = [x[1] for x in sorular]
+    assert sorular[0][0] == "eylem" and d.UC_KISI in metin and d.KAC_KISI[2] not in metin and ("el", 6, True) in sorular and ("el", 4, True) not in sorular
+    assert {"Is the woman in the navy coat wearing a purple cardigan?", "Is the boy in the orange vest wearing a purple cardigan?", "Is the woman in the purple cardigan wearing an orange vest?"} <= {*metin}
+    assert not any(x[0] == "gorunum" for x in sorular)                      # "Does the woman have ...": iki kadından hangisi belli değil
+    ucu_ayri = d.sahne_sorulari(_VAPURCU, "The ferry captain leads the son and the father along the deck. Wide shot.", _OGUL, "", "Film look.", _BABA)
+    assert {"Is the man wearing a green raincoat?", "Is the boy wearing an orange vest?"} <= {x[1] for x in ucu_ayri if x[0] == "gorunum"}
+
+
+@pytest.mark.parametrize("ucuncu, olay, soru", [
+    ("the brown dog, a large brown dog with floppy ears.", "The ferry captain leads the son and the dog along the deck. Wide shot.", 2), (_NINE, "All three of them walk along the deck. Wide shot.", 3),
+    (_NINE, "The ferry captain leads the son and the grandmother through a crowd of passengers. Wide shot.", None)])
+def test_uc_kisilik_sahnenin_kisi_sayisi(ucuncu, olay, soru):
+    kisi = [x[1] for x in d.sahne_sorulari(_VAPURCU, olay, _OGUL, "", "Film look.", ucuncu) if x[0] == "kisi"]
+    assert kisi == ([] if soru is None else [{2: d.KAC_KISI[2], 3: d.UC_KISI}[soru]])
