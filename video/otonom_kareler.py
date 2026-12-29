@@ -3229,8 +3229,11 @@ def _dusecek_sahne(cumleler: list[str], bas: str, tarifler: list[str]) -> int | 
 # düzeltti. Boksörün kazınmış başına eklenen saç, baş cümlede _basi ile anılınca gelmedi (29 Aralık).
 IKI_KISILIK = "{} act in this shot, each only in {} own clothes: {}{} in {}, {}{} in {}."
 _GIYER = re.compile(r"\b(?:wearing|wears|dressed in)\s+(.+?)(?=[.;]|$|,?\s+(?:and\s+)?(?:holding|carrying|gripping|clutching|leaning|standing|sitting)\b)", re.I)
-_GIYSI_DEGISIR = (r"\b(?:takes?|taking|puts?|putting|pull(?:s|ing)?|wrap(?:s|ping)?|drap(?:es|ing)|hand(?:s|ing)|giv(?:es|ing)|lend(?:s|ing)|remov(?:es|ing)|slip(?:s|ping)?|"
-                  r"wear(?:s|ing)|tie(?:s|d)|button(?:s|ing)|throw(?:s|ing)|tear(?:s|ing)|lay(?:s|ing)|chang(?:es|ing)|swap(?:s|ping)?|trad(?:es|ing))\b[^.;]*\b{}\b")
+# "Wind pulls at her coat", "his hands grip the jacket", "lays her palm on his jacket", "she pulls her coat tighter": giysi sahibinin üstünde kalır (29 Aralık)
+_GIYSI_DEGISIR = (r"\b(?:takes?|taking|puts?|putting|pull(?:s|ing)?|wrap(?:s|ping)?|drap(?:es|ing)|(?<!\bhis )(?<!\bher )(?<!\btheir )(?<!\bboth )(?<!\bthe )(?<!\bwhose )hand(?:s|ing)|giv(?:es|ing)|"
+                  r"lend(?:s|ing)|remov(?:es|ing)|slip(?:s|ping)?|wear(?:s|ing)|tie(?:s|d)|button(?:s|ing)|throw(?:s|ing)|tear(?:s|ing)|lay(?:s|ing)|chang(?:es|ing)|swap(?:s|ping)?|"
+                  r"trad(?:es|ing))\b(?!\s+(?:at|(?:his|her|their|the|both|one|an?)\s+(?:[\w-]+\s+){{0,2}}?(?:hands?|palms?|arms?|head|cheek|forehead|fingers?|fists?|thumbs?))\b)[^.;]*\b{}\b"
+                  r"(?!\s+(?:tight(?:er|ly)?|closer|closed|shut|straight)\b(?!\s+(?:around|over|on)\s+(?!(?:him|her|them)sel(?:f|ves)\b)))")
 
 
 # Denetçinin sormadığı seyrek giysiler: "a white judogi" iki kişilik cümlede yine geçer

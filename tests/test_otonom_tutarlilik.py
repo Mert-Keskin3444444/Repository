@@ -2635,6 +2635,17 @@ def test_iki_kisilik_cumle_gereksiz_yerde_yazilmaz(olay, ikinci, bas):
     assert "each only in" not in k.sahne_promptu(bas, olay, "Film look.", k.KIMLIK, ikinci)
 
 
+@pytest.mark.parametrize("olay, yazilir", [
+    ("The tax inspector points at the boat. Wind pulls at his suit.", True), ("The tax inspector pulls his suit tighter and shivers.", True),
+    ("The fish seller lays his palm on the inspector's brown suit.", True), ("His hands grip the inspector's suit.", True),
+    ("The tax inspector puts both hands into the pockets of his suit.", True),
+    ("The tax inspector takes off his brown suit.", False), ("The tax inspector wraps his suit tight around the fish seller.", False),
+    ("The tax inspector lays his arm on the crate and hands the suit to the fish seller.", False)])
+def test_ustunde_kalan_giysi_iki_kisilik_cumleyi_dusurmez(olay, yazilir):
+    """"Wind pulls at her coat" giysi değiştiriyor sanıldı: annesiyle oğlunun sahnesinde kimin ne giydiği yazılmadı (29 Aralık)."""
+    assert ("each only in" in k.sahne_promptu(BALIKCI, f"{olay} Wide full-body shot.", "Film look.", k.KIMLIK, MUFETTIS)) == yazilir
+
+
 @pytest.mark.parametrize("bas, ikinci, basi", [
     ("A clock restorer in her forties, wearing a mustard yellow wool cardigan. A dark hallway. Cold light.",
      "the caretaker, a gaunt bald man of seventy, wearing a long black coat and white gloves.",
