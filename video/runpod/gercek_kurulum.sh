@@ -38,7 +38,10 @@ except Exception as e:
     print(f"[gercek_kurulum] insanı ayıran model inmedi, klip eski yoldan çizilecek: {type(e).__name__}: {str(e)[:160]}")
     sys.exit(7)
 PY
-[ "$ayiran" = 7 ] && exit 0
+if [ "$ayiran" = 7 ]; then                 # sürüm tutmaz, sonraki iş yine dener; işaret dolu olduğu için inmiş 7 GB'ın yerini bir daha istemez
+  echo eksik > "$HF_HOME/.gercek_hazir"
+  exit 0
+fi
 [ "$ayiran" = 0 ] || exit "$ayiran"
 echo "$SURUM" > "$HF_HOME/.gercek_hazir"
 echo "[gercek_kurulum] hazır"

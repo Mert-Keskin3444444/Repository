@@ -57,6 +57,7 @@ _SAKALSIZ = re.compile(r"\b(?:wom[ae]n|girls?|lad(?:y|ies)|female|(?:grand)?(?:m
 # Z-Image'a verilince tuğla duvar her çizimde biraz daha eridi, duvara olmayan bir lamba geldi.
 GERCEK_GUC = 0.3            # 9 adımın son üçü; bir fazlasında ağız kapandı, ıslak saç kurudu, monta her çizimde başka leke geldi
 # Eller: karenin bütünü çizilirken 40-100 piksellik elin parmakları bitişik kalıyordu. Her el bilekten bulunur, büyütülüp sahnenin kendi metniyle ayrıca çizilir
+INSAN_EN_AZ = 0.005         # bulucu bir karede insanı kaçırırsa önceki çizimden taşınan yeri kullanılır; karenin bu kadarı da kalmadıysa insan çıkıp gitmiştir
 EL_UYUM = 0.75                          # çizilen elin kırpığı öncekine en az bu kadar benzemeli: duruş ve tutulan eşya aynı kalsın
 KAYAN = 18, 34                          # taşınan çizimin altındaki video bu kadar ton değiştiyse (parmak kapandı) o yer bırakılmaya başlar, bırakılır
 KUTU = 512                  # büyütülen başın çizildiği boy
@@ -730,11 +731,17 @@ def gercek_yukle(plan: dict, cihaz: str):
                      | {("bas", n): g.YUZ_METNI.format(tarif=x[:1].upper() + x[1:], son=son) for n, x in enumerate(plan["tarifler"])}, cihaz)
 
 
+def _payi(yer, o: float):
+    """İnsanın yeri, çizimin konacağı payıyla."""
+    import torch.nn.functional as F
+    k = 2 * round(7 * o) + 1
+    return _bul(F.max_pool2d(yer, k, 1, k // 2), 3 * o).clamp(0, 1)
+
+
 def insan_bulucu(cihaz: str):
     """(resimde bulunan insan ve el kutuları, insanların maskesi). Kare denetiminin bulucusu (otonom_denetci) kutuyu, SAM 2 içindeki insanı verir."""
     import otonom_denetci as o
     import torch
-    import torch.nn.functional as F
     from transformers import AutoModelForZeroShotObjectDetection, AutoProcessor, Sam2Model, Sam2Processor
     isle, model = AutoProcessor.from_pretrained(o.EL_MODEL, revision=o.EL_SURUM), AutoModelForZeroShotObjectDetection.from_pretrained(o.EL_MODEL, revision=o.EL_SURUM)
     ayir, ayiran = Sam2Processor.from_pretrained(o.INSAN_MODEL, revision=o.INSAN_SURUM), Sam2Model.from_pretrained(o.INSAN_MODEL, revision=o.INSAN_SURUM)
@@ -757,8 +764,7 @@ def insan_bulucu(cihaz: str):
                 x = ayir(images=resim, input_boxes=[[[float(v) for v in k] for k in kisiler[:8]]], return_tensors="pt")
                 y = ayiran(**x.to(cihaz), multimask_output=False).pred_masks.cpu()
                 yer.append(ayir.post_process_masks(y, x["original_sizes"].cpu(), binarize=False)[0].amax((0, 1)).gt(0).float()[None, None].to(cihaz))
-            k = 2 * round(7 * o_) + 1
-            return _bul(yer[0], o_).clamp(0, 1), _bul(F.max_pool2d(torch.stack(yer).amax(0), k, 1, k // 2), 3 * o_).clamp(0, 1)
+            return _bul(yer[0], o_).clamp(0, 1), _payi(torch.stack(yer).amax(0), o_)
     return bul, maskesi
 
 
@@ -906,7 +912,7 @@ def ciz(klasor: str, cihaz: str = "cuda", sure: float = SURE, boru=None) -> tupl
     except Exception as e:
         portreler, basi = [], bassiz(e)
     kod, harita, gercek = metin_kodu(k, cihaz, METIN), _Tasima(klasor), gercek_yukle(plan, cihaz)
-    insanlar, yerleri, el_bul, olc, el = None, None, None, None, 0
+    bul, insanlar, yerleri, el_bul, olc, el = None, None, None, None, None, 0
     if gercek and plan["tarifler"]:
         try:
             bul, insanlar = insan_bulucu(cihaz)
@@ -925,6 +931,24 @@ def ciz(klasor: str, cihaz: str = "cuda", sure: float = SURE, boru=None) -> tupl
         except Exception as e:
             insanlar = None
             print(f"[!] insanlar ayrıca çizilemedi ({type(e).__name__}: {e})"[:200].replace("\n", " "), flush=True)
+
+    def yer_acildi(e: Exception) -> bool:
+        """klein kart belleği yüzünden düştüyse insanları çizen modeller bırakılır; True: aynı çizim bir kez daha denenir."""
+        nonlocal insanlar, yerleri, el_bul, olc, bul
+        if not gercek or gercek.dustu or "OutOfMemory" not in type(e).__name__:
+            return False
+        insanlar = yerleri = el_bul = olc = bul = None
+        gercek.birak("kart belleği")
+        print("[!] insanlar ayrıca çizilemedi (kart belleği doldu), kalan kareler eski yoldan çizilecek", flush=True)
+        return True
+
+    def klein(resim):
+        try:
+            return k.ciz(boru, kod, en, boy, 7, cihaz, [resim])
+        except Exception as e:
+            if not yer_acildi(e):
+                raise
+        return k.ciz(boru, kod, en, boy, 7, cihaz, [resim])
     for no, sahne in sorted(enumerate(plan["sahneler"]), key=lambda x: len(x[1])):           # süre yetmezse az çizimle düzelen sahneler bitmiş olsun
         if cizilen and (time.time() - bas) * (1 + len(sahne) / cizilen) > sure:
             atlanan += 1
@@ -934,15 +958,17 @@ def ciz(klasor: str, cihaz: str = "cuda", sure: float = SURE, boru=None) -> tupl
             i, sira = sahne[sira], sira + 1
             with Image.open(os.path.join(klasor, f"g_{i}.png")) as g:
                 g = girdi = g.convert("RGB")
-            e, olcek = _tensor(g, cihaz), min(en, boy) / 720
+            e, olcek, esleme = _tensor(g, cihaz), min(en, boy) / 720, None
             if onceki is not None:
                 with torch.inference_mode():
                     yer, guven = harita.al(onceki[0], i, i, (boy, en), cihaz)
-                    guc, eski, esleme = _al(onceki[3], yer).clamp(min=0), onceki[2], None
+                    guc, eski = _al(onceki[3], yer).clamp(min=0), onceki[2]
                     if eski and eski[1].shape[1] > 1:         # videonun insanı da önceki çizimdekinin renklerine geçer
                         yeri = eski[1].amax(1, keepdim=True)
                         esleme = _renk_esle(eski[0], onceki[1], yeri, olcek)
-                        zemin, eski = _renklendir(e, esleme, _al(yeri, yer)), (_renklendir(eski[0], esleme, yeri), eski[1])
+                        kalan = _al(yeri, yer)
+                        zemin, eski = _renklendir(e, esleme, kalan), (_renklendir(eski[0], esleme, yeri), eski[1])
+                        kalan = kalan * guven
                     tasinan, guven, m = uydur(onceki[1], yer, guven, zemin if esleme is not None else e, olcek, eski)
                     # Çizime videonun kendi yumuşaklığında verilir: keskin verilince yüzü her çizimde biraz daha kırıştırıyordu
                     girdi = _resim(karistir(e, [(_bul(tasinan, 1.3 * olcek), guven, m, 1.0)], 1.0))
@@ -951,8 +977,10 @@ def ciz(klasor: str, cihaz: str = "cuda", sure: float = SURE, boru=None) -> tupl
                 with Image.open(asil) as a:
                     o = ham = k.rengi_koru(a.convert("RGB"), g)
             else:
-                o, ham = k.rengi_koru(k.ciz(boru, kod, en, boy, 7, cihaz, [girdi]), g), g
+                o, ham = k.rengi_koru(klein(girdi), g), g
             insan = insani(g)
+            if insan is None and esleme is not None and kalan.mean() >= INSAN_EN_AZ:      # yoksa teni bir iki saniyeliğine videonun turuncusuna dönerdi
+                insan = kalan, _payi(kalan, olcek)
             with torch.inference_mode():
                 x = _tensor(o, cihaz)
                 if onceki is None:
@@ -961,15 +989,20 @@ def ciz(klasor: str, cihaz: str = "cuda", sure: float = SURE, boru=None) -> tupl
                     x, guc = _gucu_sinirla(x, guc, guven, olcek)
                     doku = karistir(uydur(x, _izgara(e), torch.ones_like(guven), e, olcek)[0], [(tasinan, guven, m, 1.0)], 1.0)
                 if insan is not None and not os.path.isfile(asil):
-                    girdi, ilk = e, onceki is None            # insanı Z-Image, verildiği keskinlikte çizer: önceki çizimi, o yoksa videonun kendisini alır
-                    if not ilk:
+                    girdi = e                                 # insanı Z-Image, verildiği keskinlikte çizer: önceki çizimi, o yoksa videonun kendisini alır
+                    if onceki is not None:
                         taban = _renklendir(e, esleme, insan[1]) if esleme is not None else e
                         girdi = doku + insan[1] * (karistir(taban, [(tasinan, guven, m, 1.0)], 1.0) - doku)
                     verilen = _resim(girdi)
                     yeni = gercek.dokun(verilen, ("sahne", no), 7, GERCEK_GUC)
-                    if (insan := None if yeni is verilen else insani(g, _resim(yeni := _oturt(_tensor(yeni, cihaz), e, olcek)))) is not None:
+                    if yeni is verilen:                       # çizici düştü: insan daha önce çizildiyse o çizim, renkleriyle taşınır
+                        insan, yeni = None if esleme is None else insan, girdi
+                    else:
+                        yeni = _oturt(_tensor(yeni, cihaz), e, olcek)
+                        insan = insani(g, _resim(yeni)) or insan
+                    if insan is not None:
                         # Teni gerçek renge ilk çizim döndürür. Sonrakiler onun ışığında kalır: yoksa mont her çizimde biraz daha soluyordu
-                        yeni = yeni if ilk or esleme is None else _isigi_uydur(yeni, girdi, olcek).clamp(0, 1)
+                        yeni = yeni if esleme is None else _isigi_uydur(yeni, girdi, olcek).clamp(0, 1)
                         x, doku = (y + insan[1] * (yeni - y) for y in (x, doku))
                 onceki = i, doku, None if insan is None else (e, torch.cat([torch.zeros_like(insan[0]), insan[0]], 1)), guc
                 o = _resim(x)
@@ -988,7 +1021,7 @@ def ciz(klasor: str, cihaz: str = "cuda", sure: float = SURE, boru=None) -> tupl
                     kafa += len(basi[i])
                 except Exception as e:                        # önceki başlar bu sahnenin çizimlerine geçti: sahne başsız, baştan çizilir
                     cizilen, kafa = cizilen - sira, kafa - sum(len(basi.get(x, ())) for x in sahne[:sira - 1])
-                    basi, onceki, sira = bassiz(e), None, 0
+                    basi, onceki, sira = basi if yer_acildi(e) else bassiz(e), None, 0
                     for x in sahne:
                         for ad in "bmenk":
                             Path(klasor, f"{ad}_{x}.png").unlink(missing_ok=True)

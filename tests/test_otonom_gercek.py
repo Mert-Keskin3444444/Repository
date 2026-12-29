@@ -492,7 +492,7 @@ def test_kurulum_surumleri_koddan_alir_ve_yer_yoksa_isi_durdurmaz(tmp_path):
 
 @pytest.mark.parametrize("inmeyen, rc, isaret", [("", 0, True), ("sam2", 0, False), ("Z-Image", 1, False)])
 def test_kurulum_insani_ayiran_model_yuzunden_dusmez(tmp_path, inmeyen, rc, isaret):
-    """Klipteki insanı arka plandan ayıran model inmezse kareleri çizen model yine kullanılır; işaret yazılmaz, sonraki iş bir daha dener."""
+    """Klipteki insanı arka plandan ayıran model inmezse kareleri çizen model yine kullanılır; sonraki iş, 12 GB yer istemeden bir daha dener."""
     import otonom_denetci as d
     ortam, hf, bin_ = tmp_path / "ortam", tmp_path / "hf", tmp_path / "bin"
     for y in (ortam / "bin", ortam / "lib/python3.11/site-packages/gguf", hf, bin_, tmp_path / "sahte"):
@@ -504,7 +504,12 @@ def test_kurulum_insani_ayiran_model_yuzunden_dusmez(tmp_path, inmeyen, rc, isar
         f"def snapshot_download(m, *_, **ek):\n    if {inmeyen!r} and {inmeyen!r} in m:\n        raise OSError(m)\n    print('indi', m, ek['revision'])\n    return ''\nhf_hub_download = snapshot_download\n")
     betik = tmp_path / "gercek_kurulum.sh"
     betik.write_text((RUNPOD_DIR / "gercek_kurulum.sh").read_text(encoding="utf-8").replace('PYTHONPATH="$BURASI/.."', f'PYTHONPATH="{tmp_path}/sahte:{RUNPOD_DIR}/.."'))
-    r = subprocess.run(["bash", str(betik)], capture_output=True, text=True, env={**os.environ, "MERT_GERCEK": "1", "GORSEL_ENV": str(ortam), "HF_HOME": str(hf),
-                                                                                    "PATH": f"{bin_}:{os.environ['PATH']}"})
-    assert r.returncode == rc and (hf / ".gercek_hazir").is_file() == isaret, r.stdout + r.stderr
+    kos = lambda: subprocess.run(["bash", str(betik)], capture_output=True, text=True, env={  # noqa: E731
+        **os.environ, "MERT_GERCEK": "1", "GORSEL_ENV": str(ortam), "HF_HOME": str(hf), "PATH": f"{bin_}:{os.environ['PATH']}"})
+    r, dosya = kos(), hf / ".gercek_hazir"
+    yazan = dosya.read_text().strip() if dosya.is_file() else ""
+    assert r.returncode == rc and yazan[:2] == {"": "v1", "sam2": "ek"}.get(inmeyen, ""), r.stdout + r.stderr
+    if inmeyen == "sam2":
+        (bin_ / "df").write_text((bin_ / "df").read_text().replace(str(30 * 1048576), str(5 * 1048576)))
+        assert "eski yoldan" in kos().stdout and dosya.read_text() == "eksik\n"
     assert (f"indi {d.INSAN_MODEL} {d.INSAN_SURUM}" in r.stdout) == isaret and len(d.INSAN_SURUM) == 40 and ("eski yoldan" in r.stdout) == (inmeyen == "sam2")

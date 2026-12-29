@@ -489,6 +489,9 @@ def gercekli(kimlikli, monkeypatch):
     class Cizici:
         dustu = False
 
+        def birak(self, neden):
+            self.dustu = True
+
         def dokun(self, kare, ad, tohum, guc):
             say.cagri.append((ad[0], kare.size, tohum, guc))
             if self.dustu or len(say.cagri) == say.dus:
@@ -507,7 +510,8 @@ def gercekli(kimlikli, monkeypatch):
     monkeypatch.setattr(otonom_el, "puan", lambda kare, el: next(say.puan))
     insan = torch.zeros(1, 1, H, W)
     insan[..., INSAN:] = 1
-    monkeypatch.setattr(d, "insan_bulucu", lambda cihaz: (None, lambda *resimler: (insan, insan)))
+    say.gorulen = itertools.repeat(True)        # bulucu insanı bu çağrıda gördü mü
+    monkeypatch.setattr(d, "insan_bulucu", lambda cihaz: (None, lambda *resimler: (insan, insan) if next(say.gorulen) else None))
     monkeypatch.setattr(d, "el_bulucu", lambda cihaz, bul: (lambda g: [EL], lambda g: say.bulunan.pop(0) if say.bulunan else [orta]))
     return tmp_path, video, say
 
@@ -588,6 +592,54 @@ def test_insan_ayrilamazsa_eski_yol_surer(gercekli, cizici, monkeypatch, capsys)
     assert {x[0] for x in say.cagri} == {"bas"} and not [*klasor.glob("[kne]_*.png")]
 
 
+def _acik(y, ham):
+    """İnsanın gövdesi videodakinden kaç ton açık, kare başına (gerçek çizim 8 ton açar)."""
+    yer = np.s_[:, 340:400, INSAN + 20:140]
+    return (np.asarray(y, np.float32)[yer] - np.asarray(ham, np.float32)[yer]).mean((1, 2, 3)) - INCE[yer[1:]].mean()
+
+
+def test_insan_bir_karede_gozden_kacarsa_rengi_gidip_gelmez(gercekli, monkeypatch):
+    """#759'un okumasında bulundu: ortadaki karede insan bulunmayınca teni bir iki saniyeliğine videonun rengine dönüyordu."""
+    tmp_path, video, say = gercekli
+    ham = np.stack(video)
+    for en_az, kare in ((d.INSAN_EN_AZ, 3), (1.1, 2)):                        # ikincisi: taşınan yer kalmadı, insan kadrajdan çıktı
+        monkeypatch.setattr(d, "INSAN_EN_AZ", en_az)
+        klasor, _ = _planla(tmp_path, video)
+        say.gorulen = itertools.chain([True] * 2, [False] * (2 if kare == 3 else 1), itertools.repeat(True))
+        assert d.ciz(str(klasor), "cpu", 1e6) == (3, 0)
+        acik = _acik(_uygula(klasor, video)[1], ham)
+        assert len([*klasor.glob("k_*.png")]) == kare and (np.ptp(acik) < 2) == (kare == 3), acik
+        for x in klasor.glob("k_*.png"):
+            x.unlink()
+
+
+def test_kart_dolarsa_insan_modeli_birakilir_doku_kalir(gercekli, cizici, monkeypatch, capsys):
+    """klein ya da baş kart belleğinden düşünce bütün doku adımı gitmesin: önce insanları çizen modeller bırakılır."""
+    class OutOfMemoryError(RuntimeError):
+        pass
+    tmp_path, video, say = gercekli
+    asil, yari = sys.modules["otonom_kareler"].ciz, d.yaridan_ciz
+    for yer in ("kare", "baş"):
+        klasor, _ = _planla(tmp_path, video)
+        say.cagri, sira = [], itertools.count(1)
+
+        def dolan(islev):
+            def ciz(*a, **kw):
+                if next(sira) == 2:
+                    raise OutOfMemoryError("CUDA out of memory")
+                return islev(*a, **kw)
+            return ciz
+        monkeypatch.setattr(sys.modules["otonom_kareler"], "ciz", dolan(asil) if yer == "kare" else asil)
+        monkeypatch.setattr(d, "yaridan_ciz", dolan(yari) if yer == "baş" else yari)
+        assert d.ciz(str(klasor), "cpu", 1e6) == (3, 0)
+        cikti = capsys.readouterr().out
+        assert "[!] insanlar ayrıca çizilemedi (kart belleği doldu)" in cikti and "3 kare, 2 yüz" in cikti and "portresine" not in cikti
+        assert len([*klasor.glob("b_*.png")]) == 2
+    monkeypatch.setattr(sys.modules["otonom_kareler"], "ciz", lambda *a: (_ for _ in ()).throw(OutOfMemoryError("dolu")))
+    with pytest.raises(OutOfMemoryError):                                     # bırakılacak model kalmadı
+        d.ciz(str(klasor), "cpu", 1e6)
+
+
 def test_insansiz_sahnede_gercek_model_hic_calismaz(gercekli, cizici, monkeypatch, capsys):
     tmp_path, video, say = gercekli
     klasor, _ = _planla(tmp_path, _sahne(25, 0))
@@ -600,7 +652,9 @@ def test_gercek_model_ya_da_el_bulucu_dusse_de_doku_ve_yuz_kalir(gercekli, cizic
     tmp_path, video, say = gercekli
     klasor, _ = _planla(tmp_path, video)
     say.dus = 3                                                               # ikinci karede düşer: kalanı klein çizer
-    assert d.ciz(str(klasor), "cpu", 1e6) == (3, 0) and len(cizici.girdiler) == 3 and [x.name for x in klasor.glob("k_*.png")] == ["k_0.png"]
+    assert d.ciz(str(klasor), "cpu", 1e6) == (3, 0) and len(cizici.girdiler) == 3
+    y, ham = _uygula(klasor, video)[1], np.stack(video)                       # ilk çizimdeki insan renkleriyle taşınır, videonun rengine dönmez
+    assert len([*klasor.glob("k_*.png")]) == 3 and np.ptp(_acik(y, ham)) < 2 < 6 < _acik(y, ham).min()
     assert [x.name for x in klasor.glob("n_*.png")] == ["n_0.png"] and len([*klasor.glob("b_*.png")]) == 2
     monkeypatch.setattr(d, "el_bulucu", lambda cihaz, bul: 1 / 0)
     say.cagri, say.dus = [], 0
