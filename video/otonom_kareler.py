@@ -3410,6 +3410,8 @@ def ikisini_tutan(bas: str, ozel: str, ikinci: str, ucuncu: str) -> str:
 def _ikisini_tutan(bas: str, ozel: str, ikinci: str, ucuncu: str) -> tuple[int | None, str]:
     """(tutanın sırası, cümle). Yanındaki ikisine birden sarılan ya da ikisinin elinden tutan kişinin kollarını sayan cümle, yoksa (None, ""). "One arm around each of them" yazan karede kaptanın iki kolu
     omuzlardaydı, iki eli daha kucağında duruyordu (29 Aralık)."""
+    from otonom_denetci import _insan
+
     kim = _ucunden_kimi(bas, ikinci, ucuncu)
     adlar = ["the main character", *(re.split(r",|\b(?:is|with|has)\b", x)[0].strip().rstrip(".") for x in (ikinci, ucuncu))]
     ikili = r"(?:them(?! (?:to|away|off)\b)|both|the two|(?:(?:the|her|his)\s+)?(?:[\w'’-]+\s+){1,3}?and\s+(?:(?:the|her|his)\s+)?(?:[\w'’-]+\s+){0,2}[\w'’-]+)"
@@ -3420,6 +3422,8 @@ def _ikisini_tutan(bas: str, ozel: str, ikinci: str, ucuncu: str) -> tuple[int |
             if not (m := kalip.search(c)) or (yapan := kim(re.split(r"\b(?:while|as)\b", c[:m.start()])[-1])) is None:
                 continue
             otekiler = [n for n in range(3) if n != yapan]
+            if cumle == UC_EL and not all(_insan(x) == 1 for x in (bas, ikinci, ucuncu)):        # "holds the hand of the dog" köpeğe insan eli çizdirir
+                continue
             # "hugs the son and smiles": sarıldığı ikisi değildir
             if re.search(r"\band\b", m[0]) and {kim(x) for x in re.split(r"\band\b", re.sub(rf"^.*?(?:{_SARILIR}|around|about|\w+ing|\w+s)\s", "", m[0], count=1, flags=re.I))} != {*otekiler}:
                 continue

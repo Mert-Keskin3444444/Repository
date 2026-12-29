@@ -3662,6 +3662,15 @@ def test_ikisine_birden_sarilanin_kollari_sayilir(olay, cumle):
     assert metin.count("has only two") == (1 if cumle or "She hugs the son" in olay else 0) and cumle in metin
 
 
+def test_hayvanin_eli_sayilmaz():
+    kopek = "the dog, a brown medium-sized dog with a white chest and a red collar."
+    for ikinci, ucuncu in ((_UC_OGUL, kopek), (kopek, _UC_OGUL)):
+        assert k.ikisini_tutan(_UC_BAS, "She leads the son and the dog across the deck, holding their hands.", ikinci, ucuncu) == ""
+        assert "one lies around the son" in k.ikisini_tutan(_UC_BAS, "She pulls the son and the dog close on the bench, one arm around each of them.", _UC_OGUL, kopek)
+        metin = k.sahne_promptu(_UC_BAS, "She leads the son and the dog across the deck, holding their hands.", _UC_SON, ikinci=ikinci, ucuncu=ucuncu)
+        assert "hand of the dog" not in metin and "one real living dog" in metin
+
+
 def test_kucaklayan_kahraman_degilse_onun_kollari_yazilmaz():
     kol = "The main character has only two arms and both of them hold the {}."
     for olay, kim in (("She hugs the grandmother while the son waves.", "grandmother"), ("She carries the son in her arms.", "son"), ("The grandmother hugs the son.", ""), ("The son hugs her.", "")):
