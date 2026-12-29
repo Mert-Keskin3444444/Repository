@@ -175,7 +175,13 @@ AYAZ = re.compile(r"\bfrost(?:[- ]?(?:nipped|bitten|kissed|touched|burned|burnt)
 # aynı tohumda doğal çizildi (28 Aralık). Çizim tarzında ve yüzü boyalı kişide olduğu gibi kalır.
 _AL = r"(?:(?:bright|deep|dark|slightly|very|apple|cherry|rose)[- ])?(?:red|rosy|ruddy|pink|crimson|scarlet|reddish|pinkish)"
 _YANAK_TIPI = r"(?:round|full|plump|chubby|hollow|sunken|freckled|wrinkled|weathered|soft|smooth)"
+# "Tiny red veins show on his cheeks": fırıncının yanağına kesik gibi kırmızı bir yara izi çizildi (28 Aralık)
+_DAMAR = r"(?:(?:a\s+(?:web|network|map)\s+of|tiny|fine|thin|small|faint|delicate|broken|burst|red|purple|blue),?\s+)*(?:veins|capillaries)"
 AL_YANAK = (
+    (re.compile(rf"\b{_DAMAR}\s+(?:show|spread|run|web|mark|appear|stand|branch|trace|cross|cover|line)\w*(?:\s+out)?\s+(?:(?:on|across|over|in|through|along)\s+)?"
+                rf"(his|her|their)\s+((?:{_YANAK_TIPI}\s+)?cheeks(?:\s+and\s+nose)?|nose\s+and\s+cheeks)\b", re.I),
+     lambda m: f"{m[1].capitalize() if m[0][0].isupper() else m[1]} {m[2]} are flushed"),
+    (re.compile(rf"\bcheeks\s+(?:webbed|lined|threaded|marked|mapped|laced)\s+with\s+{_DAMAR}\b", re.I), "flushed cheeks"),
     (re.compile(rf"\b({_YANAK_TIPI}),?\s+(?:and\s+)?{_AL}\s+(?=cheeks\b)|\b{_AL},?\s+(?:and\s+)?({_YANAK_TIPI})\s+(?=cheeks\b)", re.I), lambda m: f"{m[1] or m[2]} "),
     (re.compile(rf"\b(his|her|their|its|the)\s+{_AL}\s+(?=cheeks\b)", re.I), r"\1 flushed "),
     (re.compile(rf"\b{_AL}\s+cheeks\b", re.I), "a healthy complexion"),
