@@ -179,6 +179,34 @@ test("geçmeyen key içeri almaz ve nedenini söyler: yanlış, girilmemiş, kap
   assert.match((await b.gir({ key })).mesaj, /kapatılmış/);
 });
 
+test("siteye key deneyen deftere yazılır: nereden ve kaç kez; internet adresi ve key saklanmaz, sayfayı yalnız açan yazılmaz", async () => {
+  const b = kur(), YANLIS = "UYE-AAAAA-AAAA-AAAA-AAAA-AAAA";
+  const dene = (key, ip = "203.0.113.7") => {
+    const r = new Request("https://w/site/api/giris", { method: "POST", headers: { "X-Site": "1", "cf-connecting-ip": ip, "user-agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 26_0)" }, body: JSON.stringify({ key }) });
+    Object.defineProperty(r, "cf", { value: { country: "TR", city: "İzmir" } });
+    return worker.fetch(r, b.env, { waitUntil: () => {} });
+  };
+  await b.ac("/site/");
+  await b.gir({});
+  assert.equal(b.json("key_deneyen_site"), null);
+  assert.equal((await dene(YANLIS)).status, 401);
+  assert.deepEqual(b.tg.filter((m) => m.text).map((m) => m.chat_id).map(String), [String(MERT)]);
+  assert.match(b.tg.at(-1).text, /Siteden biri • İzmir, Türkiye, iPhone\nSiteye geçersiz key yazdı/);
+  await dene(YANLIS);
+  await dene(YANLIS, "198.51.100.9");
+  await b.gir({ telegram: telegramVerisi(CAN) });
+  const ekran = (await b.bot(MERT, { data: "/key deneyen" })).at(-1).text;
+  assert.match(ekran, /Siteden biri • İzmir, Türkiye, iPhone<\/b>\nSiteye geçersiz key yazdı\n2 kez/);
+  assert.match(ekran, /<a href="tg:\/\/user\?id=8">Adsız<\/a><\/b>\nSiteyi key'siz açmak istedi\n1 kez/);
+  assert.equal(b.json("key_deneyen_site").kisiler.length, 3);
+  assert.doesNotMatch(b.store.get("key_deneyen_site"), /203\.0|198\.51|AAAA/);
+  // Defter yazılamazsa da yanlış key içeri almaz
+  const put = b.env.CHAT_MEMORY.put;
+  b.env.CHAT_MEMORY.put = async () => { throw new Error("KV dolu"); };
+  assert.equal((await dene(YANLIS)).status, 401);
+  b.env.CHAT_MEMORY.put = put;
+});
+
 test("siteden yazılan istek Mert'e gider, botun sınırları sitede de geçer", async () => {
   const b = kur();
   const { cerez } = await b.gir({ key: await b.keyli(ALI) });

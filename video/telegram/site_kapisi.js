@@ -6,7 +6,8 @@
  * sitede geçmez: başkasının eline geçse bile yalnız Mert'in Telegram hesabı içeri alır.
  * Oturum çerezdedir, betikler okuyamaz. Key kapanınca ya da süresi dolunca o key'le açılmış bütün tarayıcılar aynı anda dışarıda kalır.
  */
-import { acikKey, kisininAcikKeyi, kurucuAcik, siteyeKeyle } from "./keyler.js";
+import { siteZiyaretcisi } from "./deneyen.js";
+import { acikKey, kisiKaydi, kisininAcikKeyi, kurucuAcik, siteyeKeyle } from "./keyler.js";
 import { BAGLANTI_SN, hex, hmac, imza, resimImzasi, simdiSn } from "./site_imza.js";
 
 const OTURUM_SN = 3650 * 86400; // Mert: "girdim de sonsuz açık olsun oturum"; kapatmanın yolu /site cik
@@ -63,7 +64,7 @@ async function koduKullan(env, kod) {
   return sahip;
 }
 
-/** Telegram'ın uygulama içi sayfaya verdiği imzalı kullanıcı numarası (core.telegram.org/bots/webapps); imza geçmezse null. */
+/** Telegram'ın uygulama içi sayfaya verdiği imzalı kullanıcı kaydı (core.telegram.org/bots/webapps); imza geçmezse null. */
 async function telegramKullanicisi(env, initData) {
   const p = new URLSearchParams(String(initData || ""));
   const verilen = p.get("hash");
@@ -72,22 +73,26 @@ async function telegramKullanicisi(env, initData) {
   const metin = [...p].map(([k, v]) => `${k}=${v}`).sort().join("\n");
   if (verilen !== hex(await hmac(await hmac("WebAppData", env.TELEGRAM_BOT_TOKEN), metin))) return null;
   try {
-    return String(JSON.parse(p.get("user")).id);
+    return JSON.parse(p.get("user"));
   } catch {
     return null;
   }
 }
 
-/** { kurucu: true } ya da { k }; giremeyene { mesaj }. ham: { telegram }, { kod }, { key } ya da eski sayfanın oturumu için {}. */
+/** { kurucu: true } ya da { k }; giremeyene { mesaj }, key'siz deneyense deneme: { kisi, ne, onemli } da. ham: { telegram }, { kod }, { key } ya da eski sayfanın oturumu için {}. */
 export async function girisYap(request, env, ham) {
   const kurucu = async () => (env.KURUCU_KEYI === "iste" && !(await kurucuAcik(env)) ? { mesaj: "Önce Telegram'da bota key'ini gir, sonra site açılır." } : { kurucu: true });
-  if (ham.key) return siteyeKeyle(env, ham.key);
+  if (ham.key) {
+    const { k, mesaj, ne, onemli } = await siteyeKeyle(env, ham.key);
+    return k ? { k } : { mesaj, deneme: { kisi: await siteZiyaretcisi(request, env), ne, onemli } };
+  }
   if (!ham.telegram && !ham.kod) return (await oturumOku(request, env)) || { mesaj: "Giriş geçersiz veya süresi dolmuş." };
-  const kisi = ham.telegram ? await telegramKullanicisi(env, ham.telegram) : await koduKullan(env, ham.kod);
+  const uye = ham.telegram ? await telegramKullanicisi(env, ham.telegram) : null;
+  const kisi = uye?.id ? String(uye.id) : await koduKullan(env, ham.kod);
   if (kisi === null) return { mesaj: ham.kod ? "Bu giriş bağlantısı kullanılmış ya da süresi dolmuş. Bottan yenisini iste." : "Giriş geçersiz veya süresi dolmuş." };
   if (kisi === "kurucu" || kisi === String(env.TELEGRAM_USER_ID)) return kurucu();
   const k = await kisininAcikKeyi(env, kisi);
-  return k ? { k } : { mesaj: "Açık bir key'in yok. Önce Telegram'da bota key'ini gir." };
+  return k ? { k } : { mesaj: "Açık bir key'in yok. Önce Telegram'da bota key'ini gir.", ...(uye ? { deneme: { kisi: kisiKaydi(uye).kisi, ne: "Siteyi key'siz açmak istedi" } } : {}) };
 }
 
 // ───────── Sayfa ve dosyalar ─────────

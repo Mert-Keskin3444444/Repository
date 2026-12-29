@@ -10,6 +10,7 @@
  * Key'in kendisi hiçbir yerde saklanmaz: numarasından ve bot anahtarından her seferinde yeniden hesaplanır.
  */
 import { gizliMi } from "./anahtar.js";
+import { deneyenler, deneyenYaz } from "./deneyen.js";
 import { kisiBaglantisi, SITE_ADRESI } from "./site_imza.js";
 import { ANA, baglanti, ciz, dugme, e, gecmisOku, ist, izlemeAdresi, kisa, parcala, tarih } from "./panel.js";
 
@@ -83,15 +84,15 @@ export async function kisininAcikKeyi(env, kisi) {
   const k = kisininKeyi(await oku(env, KEYLER), kisi);
   return k && acik(k) ? k : null;
 }
-/** Siteye yazılan key: { k } ya da giremeyene { mesaj }. Key'i sahiplenmek bottadır: kimin girdiğini yalnız Telegram bilir. */
+/** Siteye yazılan key: { k } ya da giremeyene { mesaj, ne: deneyenler defterine yazılacak söz, onemli }. Key'i sahiplenmek bottadır: kimin girdiğini yalnız Telegram bilir. */
 export async function siteyeKeyle(env, yazi) {
   const girilen = keyOku(yazi);
-  if (girilen && !girilen.id) return { mesaj: "Kurucu siteye Telegram'dan girer: botta /site yaz, Tarayıcıda Aç'a bas." };
+  if (girilen && !girilen.id) return { mesaj: "Kurucu siteye Telegram'dan girer: botta /site yaz, Tarayıcıda Aç'a bas.", ne: "Siteye kurucu key'i yazdı" };
   const k = girilen && (await oku(env, KEYLER)).find((x) => x.id === girilen.id);
-  if (!k || (await keyMetni(env, k)) !== girilen.metin) return { mesaj: "Bu key geçersiz. Harfi harfine kopyalayıp yeniden dene." };
-  if (k.kapali) return { mesaj: "Bu key kapatılmış." };
-  if (!k.kisi) return { mesaj: "Bu key daha girilmedi. Önce Telegram'da bota yapıştır, sonra burada yaz." };
-  return bitti(k) ? { mesaj: "Bu key'in süresi dolmuş." } : { k };
+  if (!k || (await keyMetni(env, k)) !== girilen.metin) return { mesaj: "Bu key geçersiz. Harfi harfine kopyalayıp yeniden dene.", ne: "Siteye geçersiz key yazdı", onemli: true };
+  if (k.kapali) return { mesaj: "Bu key kapatılmış.", ne: "Siteye kapatılmış key yazdı" };
+  if (!k.kisi) return { mesaj: "Bu key daha girilmedi. Önce Telegram'da bota yapıştır, sonra burada yaz.", ne: "Siteye daha girilmemiş key yazdı" };
+  return bitti(k) ? { mesaj: "Bu key'in süresi dolmuş.", ne: "Siteye süresi bitmiş key yazdı" } : { k };
 }
 /** Kişinin sitedeki bölümü: yalnız kendi key'i ve kendi istekleri. */
 export async function kisiBolumu(o, k) {
@@ -129,6 +130,8 @@ export function sureYaz(sn) {
 const kalanSn = (k) => Math.max(0, Math.round((k.bitis - Date.now()) / 1000));
 const tamTarih = (ts) => `${tarih(ts).slice(0, 5)}.${ist(ts).getUTCFullYear()} ${tarih(ts).slice(6)}`;
 const kisiAdi = (x) => `${e(kisa(x.ad || "Adsız", 40))}${x.kadi ? ` (@${e(x.kadi)})` : ""}`;
+/** Kullanıcı adı olmayanın adı Telegram'daki kişisini açar. */
+const deneyenAdi = (x) => (/^\d+$/.test(x.id) && !x.kadi ? `<a href="tg://user?id=${x.id}">${kisiAdi(x)}</a>` : kisiAdi(x)) + (x.nereden ? ` • ${e(x.nereden)}` : "");
 const durumu = (k) => (k.kapali ? "🚫" : !k.kisi ? "⚪" : bitti(k) ? "⌛" : "🟢");
 const durumSozu = (k) =>
   k.kapali ? "kapatıldı" : !k.kisi ? `daha girilmedi, girilince ${k.sn ? `${sureYaz(k.sn)} sayar` : "süresiz açılır"}` : bitti(k) ? `süresi ${tamTarih(k.bitis)} bitti` : k.bitis ? `${sureYaz(kalanSn(k))} kaldı` : "süresiz";
@@ -149,6 +152,16 @@ const sor = (o, text, ornek) => o.a.tgCall(o.env.TELEGRAM_BOT_TOKEN, "sendMessag
 const mesajiSil = (o, no) => o.a.tgCall(o.env.TELEGRAM_BOT_TOKEN, "deleteMessage", { chat_id: o.chatId, message_id: no }); // key sohbette durmasın
 
 // ───────── Kapı ─────────
+/** Giremeyeni deneyenler defterine yazar, key deneyeni Mert'e haber verir. Defter yazılamazsa kapı yine çalışır. */
+export async function deneyen(o, yer, kim, ne, onemli) {
+  try {
+    if (!(await deneyenYaz(o.env, yer, kim, ne, onemli))) return;
+    await soyle(o, o.env.TELEGRAM_USER_ID, `🚪 <b>Biri girmeyi denedi, giremedi</b>\n${deneyenAdi(kim)}\n${e(ne)}`, [[dugme("🚪 Key'siz Deneyenler", "+/key deneyen")]]);
+  } catch (h) {
+    console.log("deneyen yazılamadı:", h?.message || h);
+  }
+}
+
 /**
  * Mesaj bota geçsin mi. Yalnız key'ini girmiş kurucu ile açık admin geçer; kalan herkes yanıtını burada alır.
  * kisi: Telegram'ın bildirdiği gönderen, metin: yazı ya da düğmenin komutu, cb: düğme mi, msg: Telegram mesajı.
@@ -169,6 +182,7 @@ export async function keyKapisi(o, { kisi, metin, cb, msg }) {
   if (!k || !acik(k)) {
     const neden = !k ? "🔑 <b>Bu bot key'le açılır.</b>" : k.kapali ? "🚫 <b>Key'in kapatıldı.</b>" : `⌛ <b>Key'inin süresi doldu.</b>\nBitiş: ${tamTarih(k.bitis)}`;
     await soyle(o, o.chatId, `${neden}\n\n${k ? "Yeni key'in varsa" : "Key'ini"} buraya yaz. Key'i olmayan botu kullanamaz.`);
+    await deneyen(o, "bot", kisiKaydi(kisi).kisi, !k ? "Bota key'siz yazdı" : k.kapali ? "Key'i kapatıldıktan sonra yazdı" : "Key'inin süresi bittikten sonra yazdı");
     return false;
   }
   if (Date.now() - (k.son || 0) > SON_YAZ_MS) await keyDegistir(env, k.id, kisiKaydi(kisi)).catch(() => {});
@@ -201,11 +215,16 @@ async function kurucuKapisi(o, { girilen, metin, cb, msg }) {
 async function keyGir(o, keyler, girilen, kisi, msg) {
   const { env } = o;
   await mesajiSil(o, msg.message_id);
+  const girmez = async (soz, ne, onemli) => {
+    await soyle(o, o.chatId, soz);
+    await deneyen(o, "bot", kisiKaydi(kisi).kisi, ne, onemli);
+  };
   const k = girilen.id && keyler.find((x) => x.id === girilen.id);
-  if (!k || (await keyMetni(env, k)) !== girilen.metin) return soyle(o, o.chatId, "❌ Bu key geçersiz. Harfi harfine kopyalayıp yeniden dene.");
-  if (k.kapali) return soyle(o, o.chatId, "🚫 Bu key kapatılmış.");
-  if (k.kisi && String(k.kisi.id) !== String(kisi.id)) return soyle(o, o.chatId, "❌ Bu key'i başkası kullanıyor. Her key tek kişiliktir.");
-  if (k.kisi && bitti(k)) return soyle(o, o.chatId, "⌛ Bu key'in süresi dolmuş.");
+  if (!k || (await keyMetni(env, k)) !== girilen.metin)
+    return girmez("❌ Bu key geçersiz. Harfi harfine kopyalayıp yeniden dene.", girilen.metin === (await kurucuKeyi(env)) ? "Senin kurucu key'ini yazdı" : "Geçersiz key yazdı", true);
+  if (k.kapali) return girmez("🚫 Bu key kapatılmış.", "Kapatılmış key yazdı");
+  if (k.kisi && String(k.kisi.id) !== String(kisi.id)) return girmez("❌ Bu key'i başkası kullanıyor. Her key tek kişiliktir.", `${kisa(k.kisi.ad || "Başkası", 30)} adlı kişinin key'ini yazdı`, true);
+  if (k.kisi && bitti(k)) return girmez("⌛ Bu key'in süresi dolmuş.", "Süresi bitmiş key yazdı");
   const yeni = !k.kisi;
   // Yazarken okunan kayıt esastır: Mert o anda kapattıysa kapalı kalır, başkası o anda girdiyse key onundur.
   const son = await keyDegistir(env, k.id, (x) => (x.kisi && String(x.kisi.id) !== String(kisi.id) ? {} : { ...kisiKaydi(kisi), ...(x.kisi ? {} : { girdi: Date.now(), bitis: x.sn ? Date.now() + x.sn * 1000 : 0 }) }));
@@ -217,7 +236,7 @@ async function keyGir(o, keyler, girilen, kisi, msg) {
 }
 
 const SON_YAZ_MS = 3600000; // son kullanım saatte en çok bir kez yazılır: her mesajda yazmak günlük yazma hakkını bitirirdi
-const kisiKaydi = (kisi) => ({
+export const kisiKaydi = (kisi) => ({
   kisi: { id: String(kisi.id), ad: kisa([kisi.first_name, kisi.last_name].filter(Boolean).join(" "), 60), ...(kisi.username ? { kadi: String(kisi.username).slice(0, 40) } : {}) },
   son: Date.now(),
 });
@@ -309,7 +328,7 @@ function dugme2(text, callback_data) {
 }
 
 async function anaEkran(o, not) {
-  const [keyler, istekler] = await Promise.all([oku(o.env, KEYLER), oku(o.env, ISTEKLER)]);
+  const [keyler, istekler, giremeyen] = await Promise.all([oku(o.env, KEYLER), oku(o.env, ISTEKLER), giremeyenler(o.env)]);
   const say = (f) => keyler.filter(f).length;
   const bekleyen = istekler.filter((x) => x.durum === "bekliyor").length;
   await ciz(
@@ -327,9 +346,31 @@ async function anaEkran(o, not) {
     [
       [dugme("👤 Kullanıcı Key'i Aç", "/key yeni uye", "primary"), dugme("🛡 Admin Key'i Aç", "/key yeni admin")],
       [dugme(`📋 Bütün Key'ler (${keyler.length})`, "/key liste"), dugme(`📨 İstekler (${bekleyen})`, "/key istekler")],
-      [dugme("👑 Kurucu Key'im", "/key kurucu")],
+      [dugme(`🚪 Key'siz Deneyenler (${giremeyen.kisiler.length})`, "/key deneyen"), dugme("👑 Kurucu Key'im", "/key kurucu")],
       [dugme("⬅ Ayarlar", "/ayarlar"), ANA],
     ]
+  );
+}
+
+/** Defterdekiler; önce key'siz yazıp sonra key'iyle giren kişi çıkarılır. */
+async function giremeyenler(env) {
+  const [d, keyler] = await Promise.all([deneyenler(env), oku(env, KEYLER)]);
+  return { ...d, kisiler: d.kisiler.filter((x) => !keyler.some((k) => acik(k) && String(k.kisi.id) === x.id)) };
+}
+
+async function deneyenEkrani(o) {
+  const { kisiler, dolu } = await giremeyenler(o.env);
+  const bu = kisiler.slice(0, 10);
+  await ciz(
+    o,
+    [
+      "🚪 <b>KEY'SİZ DENEYENLER</b>",
+      "",
+      bu.length ? "Bunlar içeri giremedi. En son deneyen başta." : "Key'siz deneyen olmadı. Biri bota key'siz yazarsa ya da siteye yanlış key girerse burada görürsün.",
+      ...bu.flatMap((x) => ["", `<b>${deneyenAdi(x)}</b>`, `${e(x.ne)}`, `${x.cok ? "En az " : ""}${x.kez} kez • ${x.kez > 1 ? `ilk ${tarih(x.ilk)}, son ` : ""}${tarih(x.son)}`]),
+      dolu ? "\nBugün çok deneme oldu, bir kısmı yazılmadı." : null,
+    ],
+    [[dugme("🔄 Yenile", "/key deneyen"), GERI]]
   );
 }
 
@@ -481,6 +522,7 @@ export async function keyKomutu(cmd, parts, o) {
     await listeEkrani(o, 0, "🗑 Key silindi.");
   } else if (ne === "sil") await ciz(o, ["🗑 <b>Key silinsin mi?</b>", "", "Kullanan kişi hemen dışarıda kalır, kaydı da gider. Yalnız durdurmak için Kapat yeter."], [[dugme("🗑 Evet, Sil", `/key sil ${id} evet`, "danger"), dugme("⬅ Vazgeç", `/key bak ${id}`)]]);
   else if (ne === "kurucu") await ciz(o, ["👑 <b>KURUCU KEY'İN</b>", "", `<code>${await kurucuKeyi(o.env)}</code>`, "", "Yalnız senin Telegram hesabında geçer, başkası yazsa da açmaz. Oturumun açık ve hiç kapanmaz."], [[GERI, ANA]]);
+  else if (ne === "deneyen") await deneyenEkrani(o);
   else if (ne === "istekler") await istekEkrani(o);
   else if (ne === "kabul" || ne === "red") await istekKarari(o, id, ne === "kabul");
   else await anaEkran(o);
