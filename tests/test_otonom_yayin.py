@@ -503,9 +503,9 @@ def test_process_job_uctan_uca(daemon, tmp_path, mod):
     isler, giden, yayin = [], [], []
 
     def uret(is_id, prompt, seslendirme, sure, res, tts, dikey, konu, py, calistir, asama, anlatici, tarz, altyazi, kapak, dizi,
-             ara_cekimler, kurgu, konusanlar, imza, anlatici_cins, anlatici_kayit, foto, kurgu_kalsin, muzik, abone, yorum):
+             ara_cekimler, kurgu, konusanlar, imza, anlatici_cins, anlatici_kayit, foto, kurgu_kalsin, muzik, muzik_dosya, abone, yorum):
         assert (abone, yorum) == ((True, "robot gelsin") if is_id == "short" else (False, ""))
-        assert anlatici_kayit is None and foto == "" and kurgu_kalsin
+        assert anlatici_kayit is None and foto == muzik_dosya == "" and kurgu_kalsin
         assert imza == ("" if is_id == "short" else None)   # imzasız seçimi, seçilmemişten ayrı kalır
         assert konusanlar is None                           # konuşmasız iş eskisi gibi anlatıcıyla üretilir
         assert calistir is d._run_step                      # iş süre sınırı üretim adımlarında da geçerli

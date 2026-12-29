@@ -41,6 +41,7 @@ import { otopilotKomutu, otopilotYaniti } from "./otopilot.js";
 import { incelemeDersi, incelemeGeldi, incelemeKomutu } from "./inceleme.js";
 import { kapiAcik, kapiBildirimi, kapidaDurur, kapiOnerisi, kusurKareleri } from "./kalite_kapisi.js";
 import { haftalikYedek, yedekDosyasi, yedekKomutu } from "./yedek.js";
+import { muzigimDosyasi, muzigimKomutu, muzigimYaniti } from "./muzigim.js";
 import { bekleyenOrnekler, sesDosyasi, sesimDuyuldu, sesimKaydi, sesimKomutu, sesimOrnegi, sesimYaniti } from "./sesim.js";
 import { isteyenYorum, yorumHaberi, yorumKomutu, yorumYaniti } from "./yorum.js";
 import { ceviriKomutu, siradakiniCevir } from "./ceviri.js";
@@ -3078,6 +3079,7 @@ function isKur(konu, tarz, ayar, paket) {
     ...(ayar.abone ? { abone: true } : {}), // son saniyelerde "Abone Ol" etiketi (otonom_altyazi.abone_olaylari)
     ...(["kadin", "erkek"].includes(ayar.cins) ? { anlatici_cins: ayar.cins } : {}),
     ...(["kisik", "yok"].includes(ayar.muzik) ? { muzik: ayar.muzik } : {}),
+    ...(ayar.muzigim && ayar.muzik !== "yok" ? { muzik_kayit: ayar.muzigim } : {}), // Mert'in yüklediği müzik (muzigim.js) { id, ad }; dosyayı pod bottan alır
     ...(ayar.foto ? { foto: ayar.foto } : {}), // kahramanı Mert'in fotoğrafındaki (foto.js); resmi pod bottan alır
     ...(ayar.sesim ? { anlatici_kayit: { soz: ayar.sesim.soz, ses: ayar.sesim.ses } } : {}), // klonlanan ses (sesim.js); kaydı pod bottan alır
     sure: paket.sure || ayar.sure,
@@ -3433,6 +3435,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
   if (await yedekKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await telaffuzKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await sesimKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
+  if (await muzigimKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await fotoKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await tanitimKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await vitrinKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
@@ -4408,6 +4411,7 @@ const EKRAN_ADLARI = Object.entries({
   "/ceviri": "ceviri(?:ler|si)?",
   "/foto": "fotograftan (?:film|video)",
   "/sesim": "(?:kendi |benim )?ses(?:im|lerim)|ses klonlama",
+  "/muzigim": "(?:kendi |benim )?muzi(?:gim|klerim)|kendi muzi(?:k|gini ekle)",
   "/karne": "karne(?:m)?",
   "/imza": "(?:kanal )?imza(?:si|m)?",
   "/rehber": "rehber",
@@ -5054,6 +5058,8 @@ async function guncellemeIsle(hamEnv, update) {
       if (await ekranYardimi(panelOrtami(env, chatId), { dosya: bestId, yazi: String(caption || "").trim(), foto: foto.id })) return;
       const reply = await analyzeTelegramPhoto(env, bestId, caption, chatId);
       await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, null, reply, foto.id && { inline_keyboard: [[kahramanTusu(foto.id)], [tanitimTusu(foto.id)]] });
+    } else if (!cb && (await muzigimYaniti(panelOrtami(env, chatId), msg))) {
+      return;
     } else if (!cb && (await sesimYaniti(panelOrtami(env, chatId), msg, (id) => transcribeTelegramVoice(env, id)))) {
       return;
     } else if (voice?.file_id) {
@@ -5210,9 +5216,9 @@ export default {
     if (site) return site;
     const onarim = await onarimIstegi(request, env, { guncellemeIsle, tgCall, zamanla: this?.scheduled?.bind(this) });
     if (onarim) return onarim;
-    if (["/kuyruk_api", "/kuyruk_api/done", "/kuyruk_api/dil", "/kuyruk_api/sesim", "/kuyruk_api/foto"].includes(reqUrl.pathname)) {
-      // Mert'in sesi ve fotoğrafı yalnız geçerli anahtarla verilir: eski anahtar sızdığı için yenilenmiş olabilir
-      if (!podMu(env, request) || (/\/(?:sesim|foto)$/.test(reqUrl.pathname) && request.headers.get("x-mert-key") !== env.RUNPOD_API_KEY)) {
+    if (["/kuyruk_api", "/kuyruk_api/done", "/kuyruk_api/dil", "/kuyruk_api/sesim", "/kuyruk_api/foto", "/kuyruk_api/muzik"].includes(reqUrl.pathname)) {
+      // Mert'in sesi, fotoğrafı ve müziği yalnız geçerli anahtarla verilir: eski anahtar sızdığı için yenilenmiş olabilir
+      if (!podMu(env, request) || (/\/(?:sesim|foto|muzik)$/.test(reqUrl.pathname) && request.headers.get("x-mert-key") !== env.RUNPOD_API_KEY)) {
         return new Response(JSON.stringify({ ok: false, error: "unauthorized" }), {
           status: 401,
           headers: { "Content-Type": "application/json" },
@@ -5236,6 +5242,7 @@ export default {
       if (reqUrl.pathname === "/kuyruk_api/sesim" && request.method === "GET") return sesimKaydi(env, reqUrl.searchParams.get("ses"));
       if (reqUrl.pathname === "/kuyruk_api/sesim" && request.method === "POST") return new Response(null, { status: (await sesimOrnegi(panelOrtami(env, env.TELEGRAM_USER_ID), reqUrl.searchParams.get("ses"), request)) ? 204 : 502 });
       if (reqUrl.pathname === "/kuyruk_api/foto" && request.method === "GET") return fotoDosyasi(env, tgCall, reqUrl.searchParams.get("dosya"));
+      if (reqUrl.pathname === "/kuyruk_api/muzik" && request.method === "GET") return muzigimDosyasi(panelOrtami(env, env.TELEGRAM_USER_ID), reqUrl.searchParams.get("id"));
       if (reqUrl.pathname === "/kuyruk_api/dil" && request.method === "POST") return new Response(JSON.stringify(await dilIstegi(panelOrtami(env, env.TELEGRAM_USER_ID), await request.json().catch(() => null)), tamHarfli), { headers: { "Content-Type": "application/json" } });
       if (reqUrl.pathname === "/kuyruk_api/done" && request.method === "POST") {
         const body = await request.json().catch(() => ({}));

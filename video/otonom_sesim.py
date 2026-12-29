@@ -1,7 +1,7 @@
 """Klonlanan ses: botta (/sesim) okunan kaydı podun geçici klasörüne indirir; anlatıcı biçimine otonom_audio çevirir.
 
 Alınamazsa video düşmez, hazır anlatıcı okur ve nedeni videonun notlarına yazılır. Kayıt ve otonom_audio'nun ondan temizlediği ses yalnız
-bu klasörde durur, kalıcı diske yazılmaz; iş bitse de düşse de silinir.
+bu klasörde durur, kalıcı diske yazılmaz; iş bitse de düşse de silinir. Mert'in yüklediği müzik (/muzigim) de aynı yoldan gelir.
 
 ornek_yap: botta "Klonu Dene"ye basılınca aynı ses, video olmadan kısa bir hikâye okur ve ses bota gider.
 """
@@ -61,6 +61,16 @@ def kayit_al(kayit) -> tuple[tuple[str, str] | None, str]:
         return None, ""
     ses, neden = bottan_al(_adres(kayit), "kayit")      # ogg, mp3, m4a ya da wav: ffmpeg içeriğinden tanır
     return ((ses, soz), "") if ses else (None, f"UYARI: klonlanan sesin kaydı bottan alınamadı, hazır anlatıcı okudu ({neden})"[:300])
+
+
+def muzik_al(job: dict) -> tuple[str, str]:
+    """Mert'in yüklediği müzik (botta /muzigim; işteki "muzik_kayit": {"id", "ad"}): (dosya ya da "", notlara yazılacak uyarı)."""
+    kayit = job.get("muzik_kayit")
+    kimlik = str(kayit.get("id") or "") if isinstance(kayit, dict) else ""
+    if not kimlik or job.get("muzik") == "yok":
+        return "", ""
+    yol, neden = bottan_al(f"muzik?id={urllib.parse.quote(kimlik, safe='')}", "muzik")
+    return yol, f"UYARI: yüklediğin müzik bottan alınamadı, hazır müzik çaldı ({neden})"[:300] if neden else ""
 
 
 def sil(kendi_ses: tuple[str, str] | None) -> None:

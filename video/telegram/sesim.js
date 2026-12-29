@@ -212,8 +212,8 @@ export async function sesimKomutu(cmd, parts, o) {
 }
 
 /** Mesajdaki ses kaydı: [Telegram türü, dosya]. */
-const kaydi = (msg) => (msg.voice ? ["Voice", msg.voice] : msg.audio ? ["Audio", msg.audio] : sesDosyasi(msg) ? ["Document", msg.document] : []);
-export const sesDosyasi = (msg) => (String(msg?.document?.mime_type || "").startsWith("audio/") ? msg.document : null);
+export const kaydi = (msg) => (msg.voice ? ["Voice", msg.voice] : msg.audio ? ["Audio", msg.audio] : sesDosyasi(msg) ? ["Document", msg.document] : []);
+export const sesDosyasi = (msg) => (/^audio\//.test(msg?.document?.mime_type || "") || /\.(?:mp3|m4a|wav|flac|ogg|opus|aac)$/i.test(msg?.document?.file_name || "") ? msg.document : null);
 
 const olmadi = async (o, neden) => {
   await ciz(o, [`⚠️ ${neden}`], [[dugme("🎤 Yeniden Dene", "/sesim kaydet", "primary")], [dugme("⬅ Sesler", "/sesim"), ANA]]);

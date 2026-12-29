@@ -8,15 +8,15 @@
 import { anlaticiAdi, anlaticiMi, secenekEkrani } from "./ayar.js";
 import { altyaziAdi, altyaziEkrani, altyaziMi } from "./gorunum.js";
 import { ANA, ciz, dugme, e, gecmisOku } from "./panel.js";
+import { HAZIR, muzikAdi, muzikDuzeyiMi, muzikEkrani, parcaBul } from "./muzigim.js";
 import { sesimSozu } from "./sesim.js";
 
 const SAKLI = "kurgu_sakli"; // [{ id: iş, ts, cins: okuyanın cinsi, ruh: tonu }]
-const TASLAK = "cizmeden_taslak"; // { id: iş, ses: "kadin" | "erkek" | "klon" | "ayni", ton, muzik, altyazi, kapak }; yalnız seçilenler yazar
+const TASLAK = "cizmeden_taslak"; // { id: iş, ses: "kadin" | "erkek" | "klon" | "ayni", ton, muzik, parca, altyazi, kapak }; yalnız seçilenler yazar
 const GUN = 6; // pod 7 gün saklar, bir günü sırada bekleyene kalır
 const KAPAK_ISTEMI = "🖼 YENİ KAPAK YAZISI • #";
 const KAPAK_BOYU = 40;
 const SESLER = { kadin: "👩 Kadın", erkek: "👨 Erkek" };
-const MUZIK = { oto: "normal", kisik: "🔉 kısık", yok: "🔇 yok" }; // ayar.js'teki muzik ayarının değerleri
 
 const oku = (o, k, v = null) => o.a.kvGet(o.env, k, v, "json");
 const asili = (k) => k.yeniden?.asil || k.id;
@@ -49,10 +49,14 @@ function degisen(t, { is, simdi }) {
     if (t.ton && t.ton !== simdi.ton) d.ton = t.ton;
   }
   if (t.muzik && t.muzik !== (is.muzik || "oto")) d.muzik = t.muzik;
+  if (t.parca && t.parca !== (is.muzik_kayit?.id || HAZIR) && (t.muzik || is.muzik) !== "yok") d.parca = t.parca;
   if (t.altyazi && t.altyazi !== (is.altyazi || "oto")) d.altyazi = t.altyazi;
   if (t.kapak && t.kapak !== is.kapak) d.kapak = t.kapak;
   return d;
 }
+
+/** Seçimden sonraki müzik: { muzik: düzey, muzik_kayit }; seçilen parça bu arada silindiyse muzik_kayit null. */
+const yeniMuzik = async (o, is, d) => ({ muzik: d.muzik || is.muzik, muzik_kayit: d.parca ? await parcaBul(o, d.parca) : is.muzik_kayit });
 
 const sesAdi = ({ ses, ton }, klonAdi = "Klonlanan ses") => [ses === "klon" ? `🎤 ${klonAdi}` : SESLER[ses], ton && anlaticiAdi(ton)].filter(Boolean).join(", ");
 const satir = (ad, eski, yeni) => `${ad}: ${e(eski)}${yeni ? `, yenisi <b>${e(yeni)}</b>` : ""}`;
@@ -72,7 +76,7 @@ async function ekran(o, id, t, not = "") {
       `🎬 ${e(k.baslik)}`,
       "",
       sabit ? `🎙 ${sabit}` : satir("🎙 Ses", sesAdi(simdi), (d.ses || d.ton) && sesAdi({ ...simdi, ...d, ...(d.ses === "ayni" ? { ses: simdi.ses } : {}) }, klon?.ad) + (d.ses === "ayni" ? ", baştan okunur" : "")),
-      satir("🎵 Müzik", MUZIK[is.muzik || "oto"], MUZIK[d.muzik]),
+      satir("🎵 Müzik", muzikAdi(is), (d.muzik || d.parca) && muzikAdi(await yeniMuzik(o, is, d))),
       satir("🔤 Altyazı", altyaziAdi(is.altyazi), d.altyazi && altyaziAdi(d.altyazi)),
       satir("🖼 Kapak", is.kapak || k.baslik, d.kapak),
       "",
@@ -106,6 +110,8 @@ async function sirala(o, id, t) {
   const { k, is } = v, asil = asili(k);
   const klon = d.ses === "klon" && (await sesimSozu(o.env, o.a.kvGet));
   if (d.ses === "klon" && !klon) return ekran(o, id, { ...t, ses: "" }, "⚠️ Klonlanan ses artık açık değil, başka bir ses seç.");
+  const muzik = await yeniMuzik(o, is, d);
+  if (muzik.muzik_kayit === null) return ekran(o, id, { ...t, parca: "" }, "⚠️ Seçtiğin müzik silinmiş, başka bir müzik seç.");
   const kuyruk = await o.a.kuyrukOku(o.env);
   const git = [[dugme("▶️ Podu Aç ve Üret", "/uret_baslat")], [dugme("📋 Kuyruk", "/kuyruk"), ANA]];
   if (kuyruk.some((x) => x.yeniden?.asil === asil)) return ciz(o, ["⚠️ Bu videonun düzeltmesi zaten sırada. Değiştirmek için önce kuyruktan sil."], git);
@@ -116,6 +122,7 @@ async function sirala(o, id, t) {
     ...(klon ? { anlatici_kayit: { soz: klon.soz, ses: klon.ses } } : SESLER[d.ses] ? { anlatici_cins: d.ses } : anlatici_kayit ? { anlatici_kayit } : {}),
     ...(d.ton ? { anlatici: d.ton, anlatici_elle: true } : {}),
     ...(d.muzik ? { muzik: d.muzik } : {}),
+    ...(d.parca ? { muzik_kayit: muzik.muzik_kayit } : {}),
     ...(d.altyazi ? { altyazi: d.altyazi } : {}),
     ...(d.kapak ? { kapak: d.kapak } : {}),
     elle: true,
@@ -127,6 +134,7 @@ async function sirala(o, id, t) {
       // Daha önce düzeltilmiş videonun sesi saklı okumada değildir, yeniden okunur
       ses: Boolean(d.ses || k.yeniden?.ses),
       ton: Boolean(d.ton || k.yeniden?.ton),
+      ...(d.parca && muzik.muzik_kayit ? { muzik: true } : {}), // dosyası gelmezse eski müzikle yenisi çıkmasın
       paylas: k.durum === "onay" && k.yeniden?.paylas !== false, // hiç yayınlanmadıysa öteki hesaplara da ilk kez bu gider
       ...(Object.keys(d).length === 1 && d.kapak && k.videoId ? { kapak: k.videoId } : {}),
     },
@@ -155,12 +163,16 @@ export async function cizmedenKomutu(cmd, parts, o) {
     await yaz({ ton: deger === "oto" ? "" : deger });
     await ekran(o, id, t);
   } else if (ne === "ses") await sesEkrani(o, id, t);
-  else if (ne === "muzik" && Object.hasOwn(MUZIK, deger)) {
+  else if (ne === "muzik" && muzikDuzeyiMi(deger)) {
     await yaz({ muzik: deger });
     await ekran(o, id, t);
-  } else if (ne === "muzik") {
+  } else if (ne === "muzik" && deger.startsWith("parca:")) {
     const is = await oku(o, `is_yedek:${id}`);
-    await secenekEkrani(o, "muzik", t.muzik || is?.muzik || "oto", `/cizmeden ${id} muzik`, dugme("⬅ Geri", `/cizmeden ${id}`), "Anlatım ve ortam sesleri aynı kalır.");
+    await yaz({ parca: deger.slice(6), ...((t.muzik || is?.muzik) === "yok" ? { muzik: "oto" } : {}) }); // müziksiz videoda seçilen müzik duyulsun
+    await ekran(o, id, t);
+  } else if (ne === "muzik") {
+    const is = (await oku(o, `is_yedek:${id}`)) || {};
+    await muzikEkrani(o, await yeniMuzik(o, is, t), `/cizmeden ${id} muzik`, dugme("⬅ Geri", `/cizmeden ${id}`), `🎬 ${e(is.baslik || "")}`);
   } else if (ne === "altyazi" && altyaziMi(deger)) {
     await yaz({ altyazi: deger });
     await ekran(o, id, t);
@@ -175,7 +187,7 @@ export async function cizmedenKomutu(cmd, parts, o) {
       reply_markup: { force_reply: true, input_field_placeholder: "Yeni kapak yazısı" },
     });
   } else {
-    if (ne === "sil") await yaz({ ses: "", ton: "", muzik: "", altyazi: "", kapak: "" });
+    if (ne === "sil") await yaz({ ses: "", ton: "", muzik: "", parca: "", altyazi: "", kapak: "" });
     await ekran(o, id, t);
   }
   return true;

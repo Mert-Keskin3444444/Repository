@@ -113,9 +113,9 @@ def sec(katalog, tur, tohum=0):
     return adaylar[int(tohum) % len(adaylar)]
 
 
-def oku(yol, kanal=1):
-    """48 kHz float32 (ffmpeg): tek kanalda [n], stereoda [n, 2]."""
-    r = subprocess.run(["ffmpeg", "-v", "error", "-i", yol, "-f", "f32le", "-ar", str(SR), "-ac", str(kanal), "-"],
+def oku(yol, kanal=1, en_cok_sn=None):
+    """48 kHz float32 (ffmpeg): tek kanalda [n], stereoda [n, 2]. en_cok_sn: yalnız baştaki bu kadar saniye."""
+    r = subprocess.run(["ffmpeg", "-v", "error", "-i", yol, *(["-t", str(en_cok_sn)] if en_cok_sn else []), "-f", "f32le", "-ar", str(SR), "-ac", str(kanal), "-"],
                        capture_output=True)
     if r.returncode != 0 or not r.stdout:
         raise MuzikHatasi("MUZ_KLIP_OKUNAMADI", f"{os.path.basename(yol)}: {r.stderr.decode(errors='replace')[:120]}")
