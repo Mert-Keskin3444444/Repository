@@ -8,9 +8,10 @@ import { hesapAdi } from "./sosyal_platform.js";
 const GUN = 86400000;
 export const sayi = (n) => Math.round(n).toLocaleString("tr-TR");
 
-/** Bir hesabın verilen işlerinin toplamı. */
-export function toplam(isleri, olcum, yok) {
+/** Bir hesabın verilen işlerinin toplamı. Telegram kanalının izlenme sayısını botlara vermez, orada abone sayısı yazar. */
+export function toplam(h, isleri, olcum, yok) {
   const topla = (alan) => sayi(isleri.reduce((t, i) => t + (olcum.isler[i.id]?.[alan] || 0), 0));
+  if (h.platform === "telegram") return [isleri.length ? `${isleri.length} video paylaşıldı` : yok, h.uye ? `👥 ${sayi(h.uye)} ${h.grup ? "üye" : "abone"}` : ""].filter(Boolean).join(" • ");
   if (!isleri.length) return yok;
   if (!isleri.some((i) => olcum.isler[i.id])) return `${isleri.length} video, sayılar yarın gelir`;
   return `${isleri.length} video • 👁 ${topla("izlenme")} • ❤️ ${topla("begeni")} • 💬 ${topla("yorum")}`;
@@ -23,5 +24,5 @@ export async function sosyalKarnesi(o, gunler) {
   const oteki = hesaplar.filter((h) => !h.ana);
   if (!oteki.length) return ["", "📲 TikTok ve Instagram bağlı değil. Bağlarsan sayıları da burada görünür: 📺 Yayın → 📲 Sosyal Medya"];
   const son = paylasilanlar(isler, gunler * GUN);
-  return ["", `📲 <b>Öteki hesapların</b> (son ${gunler} günde paylaşılanlar)`, ...oteki.map((h) => `${e(hesapAdi(h))}\n     ${toplam(son.filter((i) => i.h === h.id), olcum, "yeni video yok")}`)];
+  return ["", `📲 <b>Öteki hesapların</b> (son ${gunler} günde paylaşılanlar)`, ...oteki.map((h) => `${e(hesapAdi(h))}\n     ${toplam(h, son.filter((i) => i.h === h.id), olcum, "yeni video yok")}`)];
 }

@@ -64,7 +64,7 @@ import { araOku, sessizKomutu, sessizMi, sessizYaniti } from "./sessiz.js";
 import { nobetTut, onKontrol } from "./nobetci.js";
 import { bostaKalaniKapat, bostaSn, kapanmaKomutu, kapanmaYaniti, sureOku } from "./kapanma.js";
 import { okunusOku, telaffuzKomutu, telaffuzYaniti } from "./telaffuz.js";
-import { sosyalKomutu, sosyalYaniti, sosyalZamanlayici } from "./sosyal.js";
+import { kanalIletisi, sosyalKomutu, sosyalYaniti, sosyalZamanlayici } from "./sosyal.js";
 import { videoMesaji, videosu } from "./sosyal_video.js";
 import { ornekHikaye } from "./ornek.js";
 import { adaysizOrnek, EMIR_ACIK_FINAL, EMIR_ACIK_SON, emirBasamak, emirDenetle, emirEksigi, emirGoruntu, EMIR_FINALI, EMIR_KISI_YER, emirKonusu, emirMetni, EMIR_SONU, emreUydur, eksikKusuru, eksikSozler, istekCoz, istenenSozler, istenenTekSoz, sahneIstegi, sahneleriAyir, sigacakSahne, sozluKonu, sozuKoru } from "./istek.js";
@@ -4998,7 +4998,8 @@ const guncellemeOku = (update) => {
     docImg: !cb && msg?.document && String(msg.document.mime_type || "").startsWith("image/") ? msg.document : null,
     video: cb ? null : videosu(msg),
     caption: String(msg?.caption || "").trim(),
-    text: String(cb?.data?.replace(/^\+/, "") || msg?.text || yedekDosyasi(msg)).trim(),
+    // Mert'in "Kanalımı Seç" düğmesiyle seçtiği kanal, onu bağlayan komut olur.
+    text: String(cb?.data?.replace(/^\+/, "") || msg?.text || (msg?.chat_shared && `/sosyal kanal ${msg.chat_shared.chat_id} sec`) || yedekDosyasi(msg)).trim(),
   };
 };
 
@@ -5045,6 +5046,7 @@ async function guncellemeIsle(hamEnv, update) {
     await runCommand(komut, env, chatId, null);
   };
   try {
+    if (!cb && (await kanalIletisi(panelOrtami(env, chatId), msg))) return;
     if (video) {
       await videoMesaji(panelOrtami(env, chatId), msg);
     } else if ((Array.isArray(photos) && photos.length > 0) || docImg) {
@@ -5280,6 +5282,8 @@ export default {
     if (!chatId || (!text && !docImg && !voice && !video && (!Array.isArray(photos) || !photos.length))) {
       return new Response("ok", { status: 200 });
     }
+    // Botun üye olduğu grupta yazılanlar komut değildir: yanıtı Mert'in bilgilerini herkese gösterirdi.
+    if (msg.chat.type && msg.chat.type !== "private") return new Response("ok", { status: 200 });
     if (senderId !== String(env.TELEGRAM_USER_ID)) {
       await tgCall(env.TELEGRAM_BOT_TOKEN, "sendMessage", { chat_id: chatId, text: "Yetkisiz erişim." });
       return new Response("ok", { status: 200 });

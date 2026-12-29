@@ -4,7 +4,7 @@
  * Adımlar: bekler (YouTube'da yayınlanmasını) → planli (vakti belli) → gonderildi (Buffer'a verildi) → yayinda; ya da hata, iptal.
  * Her adımın sonucu hemen yazılır: bot arada kesilirse kaldığı yerden sürer, aynı video aynı hesaba iki kez yüklenmez.
  * Kayıtlar (kv.js ORTAK): sosyal_hesap { baglantilar: [{ id, sahip, gizli }], hesaplar: [{ id, b, org, kanal, platform, ad, acik, plan }] }
- * (doğrudan bağlı YouTube kanalında b ve org yerine kendi izni durur: gizli),
+ * (doğrudan bağlı YouTube kanalında b ve org yerine kendi izni durur: gizli; Telegram kanalında ikisi de yoktur, sosyal_telegram.js),
  * sosyal_is [{ id, v: videonun kimliği (paylas.js), h: hesap, durum, ts, medya, gonderi, link, hata, son: kapandığı an }].
  * kimlikler { kanal: hesap no }: kaldırılıp yeniden bağlanan hesap eski numarasını alır, gitmiş videolar ona yeniden gitmez.
  */
@@ -12,9 +12,10 @@ import { coz } from "./anahtar.js";
 import { YuklemeHatasi, gonderiAra, gonderiKur, gonderiOku, videoHazirMi, videoyuVer } from "./buffer.js";
 import { hataYaz } from "./kaset.js";
 import { kapidaMi } from "./kalite_kapisi.js";
-import { ciz, dugme, e, gun, hataYazisi, kisa } from "./panel.js";
+import { ciz, dugme, e, gun, hataYazisi, izlemeAdresi, kisa } from "./panel.js";
 import { hazirYazi, paylasAdresi, paylasMeta, yapayMi } from "./paylas.js";
 import { hesapAdi, PLATFORMLAR, SURUMLER } from "./sosyal_platform.js";
+import { kanalaKoy } from "./sosyal_telegram.js";
 import { yaziHazirla } from "./sosyal_yazi.js";
 import { kanaldaBitir, kanaldaSor, kanalaYukle, kanalJetonu } from "./sosyal_youtube.js";
 import { bosSaatler, gunluSaat } from "./takvim.js";
@@ -64,7 +65,7 @@ async function guncelle(o, id, degisen) {
 /** Hesabın neden yükleme alamadığı; sorun yoksa boş. */
 export const engeli = (h) =>
   h.ana ? "botun zaten yüklediği ana kanal"
-    : h.kopuk ? (h.gizli ? "YouTube izni kapanmış, yeniden bağla" : "Buffer'da bağlantısı kopmuş, orada yeniden bağla")
+    : h.kopuk ? (h.platform === "telegram" ? `${h.neden}, yeniden bağla` : h.gizli ? "YouTube izni kapanmış, yeniden bağla" : "Buffer'da bağlantısı kopmuş, orada yeniden bağla")
       : h.kilitli ? "Buffer'ın ücretsiz planı en çok 3 hesap alır, bu hesap kilitli"
         : h.kisisel ? "kişisel Instagram hesabı, otomatik yükleme almaz"
           : "";
@@ -106,21 +107,21 @@ export function gonderi(platform, meta) {
 
 // ───────── İş açma ─────────
 /** Düşen işi yeniden yola sokar. Susan işin (suskun) gönderisi platformda durur: yeniden kurulmaz, yalnız durumu sorulur. */
-const dirilt = (i) => Object.assign(i, { durum: i.suskun ? "gonderildi" : "planli", ts: Math.max(i.ts, Date.now()), deneme: 0, sonra: 0, hata: "", anahtar: false, suskun: false });
+const dirilt = (i) => Object.assign(i, { yolda: 0, durum: i.suskun ? "gonderildi" : "planli", ts: Math.max(i.ts, Date.now()), deneme: 0, sonra: 0, hata: "", anahtar: false, suskun: false });
 
 /** Videoya seçilen hesaplar için iş açar; biten ya da duran işi yeniden başlatır, süreni bırakır. */
 async function isAc(o, v, hesaplar, durum, hemen = false) {
   const isler = await isOku(o);
   for (const h of hesaplar) {
     const eski = isler.find((i) => i.v === v && i.h === h.id);
-    if (eski && (["gonderildi", "yayinda"].includes(eski.durum) || (eski.durum === "planli" && !hemen) || (eski.kilit || 0) > Date.now() - KILIT_MS)) continue;
+    if (eski && (["gonderildi", "yayinda"].includes(eski.durum) || (eski.durum === "planli" && !hemen) || eski.yolda || (eski.kilit || 0) > Date.now() - KILIT_MS)) continue;
     if (eski?.suskun) {
       dirilt(eski);
       continue;
     }
     if (eski) isler.splice(isler.indexOf(eski), 1);
     // Kopyası Buffer'a ulaşmış iş yeniden denenirken video ikinci kez yüklenmez.
-    isler.push({ id: `${v}.${h.id}`, v, h: h.id, durum, ts: durum === "planli" ? (hemen ? Date.now() : vakti(h, isler)) : 0, deneme: 0, ...(eski ? { medya: eski.medya, hazir: eski.hazir, org: eski.org, sha: eski.sha, kuruluyor: eski.kuruluyor, yazi: eski.yazi, oturum: eski.oturum } : {}) });
+    isler.push({ id: `${v}.${h.id}`, v, h: h.id, durum, ts: durum === "planli" ? (hemen ? Date.now() : vakti(h, isler)) : 0, deneme: 0, ...(hemen && { elle: true }), ...(eski ? { medya: eski.medya, hazir: eski.hazir, org: eski.org, sha: eski.sha, kuruluyor: eski.kuruluyor, yazi: eski.yazi, oturum: eski.oturum } : {}) });
   }
   await isYaz(o, isler);
 }
@@ -131,9 +132,9 @@ export async function videoGeldi(o, v, meta) {
   if (!acik.length) return false;
   const mod = await o.a.yayinModu(o.env);
   // "manuel": Mert onaylamadan hiçbir yerde yayınlanmaz. "takvim": kendi günü olmayan hesap YouTube'daki saati bekler. Kapıda duran video hiçbir
-  // hesaba kendiliğinden gitmez.
+  // hesaba kendiliğinden gitmez. Telegram'da YouTube bağlantısı da gider: video açılmadan hiçbir modda çıkmaz.
   const kapida = await kapidaMi(o, meta);
-  const bekler = (h) => mod === "manuel" || kapida || (mod === "takvim" && !h.plan && meta.youtube);
+  const bekler = (h) => mod === "manuel" || kapida || h.platform === "telegram" || (mod === "takvim" && !h.plan && meta.youtube);
   await isAc(o, v, acik.filter(bekler), "bekler");
   await isAc(o, v, acik.filter((h) => !bekler(h)), "planli");
   await yaziHazirla(o, v, meta, acik.map((h) => h.platform));
@@ -241,6 +242,29 @@ async function kanalAdimi(o, is, hesap) {
   return { durum: "yayinda", link: await kanaldaBitir(o.env, token, is.gonderi, is.v, meta || {}), bitti: Date.now() };
 }
 
+/** Telegram kanalı ya da grubu. Telegram gideni sordurmaz: yanıtı kaybolan gönderi kendiliğinden yinelenmez (yolda), Mert bakıp karar verir. */
+async function telegramAdimi(o, is, hesap) {
+  if (is.ts > Date.now() + DAKIKA) return { sonra: is.ts }; // Buffer gibi ileri saate bırakılamaz
+  const [meta, gecmis, isler, { hesaplar }] = await Promise.all([paylasMeta(o.env, is.v), oku(o, "uretim_gecmis", []), isOku(o), hesapOku(o)]);
+  if (!meta) throw new YuklemeHatasi(KOPYA_YOK, { kalici: true });
+  const k = gecmis.find((x) => x.videoId && x.videoId === meta.youtube);
+  if (!is.elle && ["gizli", "onay"].includes(k?.durum)) return { durum: "bekler" }; // sırasını beklerken gizlendi
+  if (!is.elle && k?.durum === "silindi") return { durum: "iptal" };
+  // İngilizce sürümün ve Mert'in kendi videosunun adresi, yüklendiği kanaldadır.
+  const kendi = isler.find((i) => i.v === is.v && i.durum === "yayinda" && i.link && (i.h === ANA_KANAL.id || hesaplar.find((h) => h.id === i.h)?.platform === "youtube"));
+  const youtube = !meta.dil && k?.durum === "yayinda" ? izlemeAdresi(k.videoId, k.tur) : kendi?.link || "";
+  await guncelle(o, is.id, { yolda: Date.now() });
+  const r = is.yolda ? { belirsiz: true, hata: new YuklemeHatasi("gönderirken bot kesildi, video gitmiş olabilir. Orada görmüyorsan Yeniden Dene'ye bas", { kalici: true }) } : await kanalaKoy(o, hesap, is.v, meta, youtube);
+  if (!r.belirsiz) await guncelle(o, is.id, { yolda: 0 });
+  if (r.link !== undefined) return { durum: "yayinda", link: r.link, hata: "", bitti: Date.now() };
+  if (r.tasindi || r.yazamiyor) {
+    const kayit = await hesapOku(o);
+    const h = kayit.hesaplar.find((x) => x.id === hesap.id);
+    if (h) await hesapYaz(o, (Object.assign(h, r.tasindi ? { kanal: r.tasindi } : { kopuk: true, neden: "bot orada paylaşamıyor, çıkarılmış ya da izni alınmış" }), kayit));
+  }
+  throw r.hata || new YuklemeHatasi("bot orada paylaşamıyor, çıkarılmış ya da izni alınmış", { anahtar: true });
+}
+
 async function adim(o, is) {
   const { baglantilar, hesaplar } = await hesapOku(o);
   const hesap = hesapBul(hesaplar, is.h);
@@ -248,6 +272,7 @@ async function adim(o, is) {
   const meta = is.durum === "planli" && (await paylasMeta(o.env, is.v));
   if (meta && !diliUyar(hesap, meta)) return { durum: "iptal" }; // hesabın dili video sıradayken değişti
   try {
+    if (hesap.platform === "telegram") return await telegramAdimi(o, is, hesap);
     if (hesap.gizli || hesap.ana_kanal) return await kanalAdimi(o, is, hesap);
     const anahtar = await coz(o.env, baglantilar.find((b) => b.id === hesap.b)?.gizli);
     if (!anahtar) throw new YuklemeHatasi("Buffer anahtarı okunamadı", { anahtar: true });
@@ -355,7 +380,7 @@ async function hataBildir(o, is) {
     { ...o, messageId: null },
     [`⚠️ <b>${e(hesapAdi(hesap))}</b>: video yüklenemedi`, e(kisa(meta?.baslik || is.v, 90)), `Neden: ${e(kisa(is.hata, 200))}`],
     [
-      is.anahtar ? [hesap.gizli ? dugme("🔑 Kanalı Yeniden Bağla", "+/sosyal bagla youtube", "primary") : dugme("🔑 Buffer Anahtarını Yenile", "+/sosyal anahtar", "primary")] : [dugme("🔁 Yeniden Dene", `+/sosyal dene ${is.v}`, "primary")],
+      is.anahtar ? [hesap.platform === "telegram" ? dugme("📢 Yeniden Bağla", "+/sosyal bagla telegram", "primary") : hesap.gizli ? dugme("🔑 Kanalı Yeniden Bağla", "+/sosyal bagla youtube", "primary") : dugme("🔑 Buffer Anahtarını Yenile", "+/sosyal anahtar", "primary")] : [dugme("🔁 Yeniden Dene", `+/sosyal dene ${is.v}`, "primary")],
       [meta ? dugme("📥 Dosyayı Gönder", `+/sosyal dosya ${is.v}`) : null, dugme("📲 Sosyal Medya", "+/sosyal")].filter(Boolean),
     ]
   );

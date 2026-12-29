@@ -449,7 +449,7 @@ const EKRANLAR = {
 };
 
 const BAGLANTI = {
-  youtube: "/youtube_bagla", tiktok: "/sosyal bagla tiktok", instagram: "/sosyal bagla instagram", ikinci_youtube: "/sosyal bagla youtube",
+  youtube: "/youtube_bagla", tiktok: "/sosyal bagla tiktok", instagram: "/sosyal bagla instagram", ikinci_youtube: "/sosyal bagla youtube", telegram: "/sosyal bagla telegram",
   groq: "/anahtarlar groq", runpod: "/anahtarlar runpod", github: "/anahtarlar github", buffer: "/sosyal anahtar",
 };
 // Yazıyla basılabilen düğmeler: ekran açan, metin soran, senaryo yazan ya da kolayca geri alınan. Burada olmayan her düğme (para, silme,
@@ -1006,7 +1006,7 @@ const videoMuDiyor = (cevap, metin) => /^[^.!?\n]+\?$/.test(cevap.trim()) && VID
 const FIKIR_SOZU = /(?:kenara|deftere|bir yere|bi yere)\s+(?:yaz(?!ı)|not)|not\s+(?:al(?!ı|mı)|et(?!ti|mi))|(?:sonra|ilerde|ileride)\s+(?:yapar[ıi]z|çekeriz|bakar[ıi]z)|ak[ıl]+[ıi]nda\s+tut(?!u)/iu;
 
 // ───────── Kısa söz: yapay zekâya sorulmadan anlaşılır ─────────
-const PLATFORM = /youtube|tiktok|instagram|groq|runpod|github|buffer/;
+const PLATFORM = /youtube|tiktok|instagram|telegram(?= (?:kanal|grub|grup))|groq|runpod|github|buffer/;
 const BAGLA_SOZU = /^(?:(?:hadi|tamam|evet|o zaman|şimdi|yeniden|tekrar|sen|kendin|onu|bunu)\s)*bağla(?:n|yal[ıi]m|sana|yıver|r m[ıi]s[ıi]n|yabilir misin)?$/;
 const OLDU_MU = /^(?:(?:peki|şimdi|e|ee|yani)\s)*(?:oldu|bağland[ıi]|bağl[ıi])\s?m[ıiuü](?:\s(?:şimdi|acaba|peki))?$/;
 // Google'da izin verdikten sonra açılmayan sayfayı hata sanan söz: doğrusu adresi kopyalamaktır, model "izinleri kontrol et" diyor.

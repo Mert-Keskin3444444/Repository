@@ -55,7 +55,7 @@ const KOMUTLAR = [
   ["yardim", "📖 Bütün komutlar"],
 ];
 
-const ALT_KLAVYE = {
+export const ALT_KLAVYE = {
   keyboard: [
     [{ text: "⚡ Panel" }, { text: "🪄 Yeni Video" }],
     [{ text: "📋 Kuyruk" }, { text: "📺 Yayın" }],

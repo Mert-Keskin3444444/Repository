@@ -27,7 +27,7 @@ async function olc(o) {
   await Promise.all(
     hesaplar.map(async (h) => {
       const isleri = yayinda.filter((i) => i.h === h.id);
-      if (!isleri.length) return;
+      if (!isleri.length || h.platform === "telegram") return; // Telegram sayıları botlara vermez
       try {
         const sonuc = h.gizli
           ? await kanalOlcumleri(await kanalOturumu(o, h), isleri.map((i) => i.gonderi))
@@ -89,7 +89,7 @@ export async function sonucEkrani(o) {
       "📊 <b>PAYLAŞIM SONUÇLARI</b>",
       "Son 30 gün",
       "",
-      ...(hesaplar.length ? hesaplar.map((h) => `${e(hesapAdi(h))}\n     ${toplam(son.filter((i) => i.h === h.id), olcum, "henüz video yok")}`) : ["Henüz bağlı hesap yok. Sosyal Medya'dan bağlayınca sayıları burada görünür."]),
+      ...(hesaplar.length ? hesaplar.map((h) => `${e(hesapAdi(h))}\n     ${toplam(h, son.filter((i) => i.h === h.id), olcum, "henüz video yok")}`) : ["Henüz bağlı hesap yok. Sosyal Medya'dan bağlayınca sayıları burada görünür."]),
       ...(enIyi.length ? ["", "🏆 <b>En çok izlenenler</b>", ...enIyi.map(({ i, h, meta }, n) => `<b>${n + 1}.</b> ${e(kisa(meta?.baslik || "Video", 70))}\n     ${h ? e(hesapAdi(h)) : ""} • 👁 ${sayi(olcum.isler[i.id].izlenme)}`)] : []),
       hesaplar.some((h) => h.b) ? "\nTikTok ve Instagram sayıları günde bir kez yenilenir." : null,
     ],

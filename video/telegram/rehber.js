@@ -16,7 +16,7 @@ const KURULUM = [
   ["Biten video kendiliğinden yayınlanıyor", "Yayını kendiliğinden yap", "Şu an her video senin onayını bekliyor. Hemen ya da seçtiğin saatte açılabilir.", ["🚀 Yayın Modu", "/yayin_mod"], (d) => d.mod !== "manuel"],
 ];
 const ISTERSEN = [
-  ["TikTok ya da Instagram bağlı", "TikTok ve Instagram'ı bağla", "Aynı video oralara da başlığı ve etiketiyle gider.", ["📲 Sosyal Medya", "/sosyal"], (d) => d.hesaplar.some((h) => h.platform !== "youtube")],
+  ["TikTok ya da Instagram bağlı", "TikTok ve Instagram'ı bağla", "Aynı video oralara da başlığı ve etiketiyle gider.", ["📲 Sosyal Medya", "/sosyal"], (d) => d.hesaplar.some((h) => ["tiktok", "instagram"].includes(h.platform))],
   ["Otopilot açık", "Otopilotu aç", "Seçtiğin saatlerde, verdiğin bütçe kadar kendiliğinden üretir. Para harcar, bu yüzden yalnız sen açarsın.", ["✈️ Otopilot", "/otopilot"], (d) => d.otopilot],
   ["Fikir defterinde fikrin var", "Fikir defterine yaz", "Aklına geleni yaz, sırası gelince filme dönüşsün.", ["💡 Fikir Defteri", "/fikir"], (d) => d.fikirler.length > 0],
   ["Kendi kahramanın var", "Kendi kahramanını yap", "Evcil hayvanının, oyuncağının ya da bir çizimin fotoğrafını gönder, film olsun.", ["📸 Kahramanların", "/foto"], (d) => d.kahramanlar.length > 0],
