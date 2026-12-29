@@ -4154,6 +4154,7 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
     ikisinin arasını doldurur. foto: referans dizinin görseli değil, kahramanın fotoğrafıdır.
     yalniz: biten videonun yalnız bu sahnesi (0'dan sayılır) çizilir (otonom_yeniden). Ana görsel, portreler ve öteki sahneler eski'den, o videonun
     kare kaydından gelir: kahramanın yüzü ve giysisi değişmez."""
+    import otonom_el
     import otonom_gercek
     import otonom_kimlik as kimlik
     from otonom_denetci import (GIYSILI, TEN, _anilan, _insan, _tarifi, ana_sorulari, boy_plani, cift_sorulari, kayma_sorulari, kesince_bozulan, kusur, notu,
@@ -4393,14 +4394,14 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
         return [(y, ("kisi", kim[id(y)]) if id(y) in kim else "yuz") for y in gorunen if (id(y) in kim or not hayvan) and kim.get(id(y)) not in fotolu]
 
     def yakin_eller(kare, i: int, tohumu: int):
-        """Küçük görünen eller yakından çizilir: Susuz Göçebe'nin on eli de yapışık parmaklıydı (Mert, 29 Aralık). Çizilen karede el eskisi kadar
-        sayılmıyorsa eski kare kalır."""
+        """Düzgün olmayan eller yakından, düzelene kadar yeniden çizilir: Susuz Göçebe'nin on eli de yapışık parmaklıydı (Mert, 29 Aralık: "her an
+        bakılsın düzgün değilse gene yapılsın"). Çizilen karede el eskisi kadar sayılmıyorsa eski kare kalır."""
         if ("el", i) not in gercek.kod or not (bul := getattr(denet, "eller", None)):
             return kare
         onceki = gercek.el
         try:
             eller = bul(kare)
-            yeni = gercek.elleri_ciz(kare, eller, ("el", i), tohumu, olc)
+            yeni = gercek.elleri_ciz(kare, eller, ("el", i), tohumu, olc, otonom_el.puan if otonom_el.hazir() else None)
             if yeni is kare or len(bul(yeni)) == len(eller):
                 return yeni
         except Exception as exc:        # el düzeltmesi düşerse kare eskisi gibi sürer
@@ -4609,7 +4610,7 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
             # Tek sahnesi sonradan değişen video aynı portrelerle sürer (yalniz)
             "portreler": [{"tarif": t, "yol": os.path.join(klasor, f"{tur}_{n:02d}.png")} for n, (t, (tur, _)) in enumerate(ek.items())],
             "yanlar": {ad: os.path.join(klasor, f"yan_{ad}.png") for ad in yanlar} if len(yanlar) == 2 else {},
-            "gercek": {"kare": gercek.dokunulan, "yuz": gercek.yuz, "el": gercek.el, "dustu": gercek.dustu} if gercek else {},
+            "gercek": {"kare": gercek.dokunulan, "yuz": gercek.yuz, "el": gercek.el, "supheli_el": gercek.supheli, "dustu": gercek.dustu} if gercek else {},
             "son": son, "metinler": duz,        # klip yolu bitmiş videonun yüzünü ve bütün karesini bu sözlerle gerçek fotoğraf modelinden geçirir
             "kisiler": [[adlar[x] for x in y if x in yuzler] for y in kisiler],
             "gecmeyen": gecmeyen, "ana_gecmeyen": eski["ana_gecmeyen"] if eski else "" if bozuk_ana is None else sorular[0][bozuk_ana][0]}

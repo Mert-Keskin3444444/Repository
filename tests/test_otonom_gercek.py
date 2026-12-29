@@ -10,6 +10,7 @@ from PIL import Image
 
 sys.path[:0] = [str(VIDEO_ROOT), str(RUNPOD_DIR)]
 
+import otonom_el  # noqa: E402
 import otonom_gercek as g  # noqa: E402
 import otonom_kareler as k  # noqa: E402
 import otonom_kimlik as kimlik  # noqa: E402
@@ -34,7 +35,7 @@ class Sahte(g.Gercek):
     """Ağı olmayan çizen: çizdiği karenin rengi (200, sıra, 0)."""
 
     def __init__(self, metinler, bozuk=()):
-        self.cihaz, self.dustu, self.dokunulan, self.yuz, self.el, self.bozuk = "cpu", False, 0, 0, 0, bozuk
+        self.cihaz, self.dustu, self.dokunulan, self.yuz, self.el, self.supheli, self.bozuk = "cpu", False, 0, 0, 0, 0, bozuk
         self.kod, self.cagri, self.metinden, self.kareden = metinler, [], "metin", "kare"
 
     def _ciz(self, pipe, ad, w, h, tohum, **ek):
@@ -50,7 +51,7 @@ class Sahte(g.Gercek):
 _OLCER = 0.6           # yakından çizilen kırpığın eskisine benzerliği
 
 
-def _uret(tmp_path, monkeypatch, sahneler, yuzler=lambda kare: [], bozuk=(), **ek):
+def _uret(tmp_path, monkeypatch, sahneler, yuzler=lambda kare: [], bozuk=(), yargic=None, **ek):
     """(sonuç, sahte çizen, klein'e giden [(metin, örnek sayısı)])"""
     monkeypatch.setenv("MERT_GERCEK", "1")
     monkeypatch.setenv("MERT_YUZ_KIMLIK", "1")
@@ -61,6 +62,8 @@ def _uret(tmp_path, monkeypatch, sahneler, yuzler=lambda kare: [], bozuk=(), **e
     monkeypatch.setattr(k, "rengi_koru", lambda yeni, eski: yeni)
     monkeypatch.setattr(k, "ciz", lambda pipe, kod, w, h, tohum, cihaz, ref=None: klein.append((kod, len(ref or []))) or Image.new("RGB", (w, h), (0, 0, 200)))
     monkeypatch.setattr(kimlik, "kiyas_yukle", lambda: yuzler)
+    monkeypatch.setattr(otonom_el, "hazir", lambda: bool(yargic))
+    monkeypatch.setattr(otonom_el, "puan", yargic)
     monkeypatch.setattr(g, "Gercek", lambda metinler, cihaz: cizen.append(Sahte(metinler, bozuk)) or cizen[0])
     s = k.kareleri_uret(sahneler, 64, 112, 7, 1, str(tmp_path), "cpu", **ek)
     return s, cizen[0] if cizen else None, klein
@@ -72,7 +75,7 @@ def test_ana_kare_ve_portre_bastan_sahneler_kleinden_sonra_cizilir(tmp_path, mon
     assert adlar == [("metin", "ek"), ("metin", "ana"), ("kare", "sahne"), ("kare", "sahne")]
     assert not any("Wide master shot" in m for m, _ in klein) and all(n for _, n in klein)          # klein yalnız örneğe bakarak çizer
     assert all(Image.open(y).getpixel((5, 5))[0] == 200 for y in [s["ana"], *s["kareler"]])
-    assert s["gercek"] == {"kare": 2, "yuz": 0, "el": 0, "dustu": False}
+    assert s["gercek"] == {"kare": 2, "yuz": 0, "el": 0, "supheli_el": 0, "dustu": False}
     assert s["son"] == STIL and s["metinler"] == [cizen.kod["sahne", i] for i in range(2)]          # klip yolu bunlarla aynı modelden geçer
     metin = cizen.kod["sahne", 1]
     assert metin.startswith(g.FOTOGRAF) and "a wiry man with short black hair" in metin and "thin woman of eighty" in metin and "helps the old woman" in metin and "reference" not in metin
@@ -214,6 +217,44 @@ def test_kucuk_el_sahnenin_sozleriyle_yakindan_cizilir(tmp_path, monkeypatch, pu
     assert all((x.getpixel((28, 95)) != x.getpixel((60, 20))) == olur for x in kareler)
     metin = cizen.kod["el", 1]
     assert "helps the old woman down the stairs" in metin and "orange rain jacket" in metin and "knuckles" in metin and STIL in metin
+
+
+def _yargic(ilk, *sonra):
+    """Klein'in elinin puanı ilk; yakından çizilenlerin puanları sırayla (her karede baştan)."""
+    kalan = []
+
+    def puan(kare, kutu):
+        if kare.getpixel(((kutu[0] + kutu[2]) // 2, (kutu[1] + kutu[3]) // 2))[1] == kare.getpixel((60, 5))[1]:
+            kalan[:] = sonra
+            return ilk
+        return kalan.pop(0)
+    return puan
+
+
+@pytest.mark.parametrize("puanlar, cizim, duzelen, supheli", [
+    ((0.9,), 0, 0, 0),                      # sağlam el olduğu gibi kalır
+    ((0.02, 0.95), 1, 1, 0),
+    ((0.02, 0.3, 0.6, 0.55), 3, 1, 0),      # hiçbiri sağlam değilse en iyisi
+    ((0.3, 0.1, 0.35, 0.2), 3, 0, 1),       # düzelmediyse eskisi
+])
+def test_duzgun_olmayan_el_duzelene_kadar_yeniden_cizilir(tmp_path, monkeypatch, puanlar, cizim, duzelen, supheli):
+    """Mert, 29 Aralık: "her an bakılsın düzgün değilse gene yapılsın"."""
+    for el in ([24, 90, 32, 100], [20, 70, 40, 100]):         # büyük ele de yargıç bozuk derse dokunulur
+        s, cizen, _ = _uret(tmp_path, monkeypatch, SAHNELER, denetci=_elli(el), yargic=_yargic(*puanlar))
+        assert [x[-1] for x in cizen.cagri if x[1] == ("el", 0)] == list(g.EL_GUCLER[:cizim])
+        assert (s["gercek"]["el"], s["gercek"]["supheli_el"]) == (2 * duzelen, 2 * supheli)
+        kare = Image.open(s["kareler"][0])
+        assert (kare.getpixel((28, 95)) != kare.getpixel((60, 20))) == bool(duzelen)
+
+
+def test_cizim_hakki_butun_ellere_sirayla_dagilir():
+    """Hiçbir zaman sağlam sayılmayan örtülü bir el, düzelebilecek ellerin hakkını yemez."""
+    cizen, kare = Sahte({"el": ""}), Image.new("RGB", (704, 1280))
+    eller = [[60 * i, 600, 60 * i + 50, 650] for i in range(6)]
+    cizen.elleri_ciz(kare, eller, "el", 7, lambda a, b: [0.6], lambda k, el: 0.0)
+    assert len(cizen.cagri) == g.EL_HAK and cizen.supheli == 6 and cizen.el == 0
+    cizen = Sahte({"el": ""}, bozuk=("el",))
+    assert cizen.elleri_ciz(kare, eller, "el", 7, lambda a, b: [0.6], lambda k, el: 0.0) is kare and len(cizen.cagri) == 1
 
 
 def test_cizilince_el_kaybolursa_ya_da_cogalirsa_eski_kare_kalir(tmp_path, monkeypatch):

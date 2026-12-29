@@ -15,6 +15,8 @@ import gc
 import os
 import re
 
+import otonom_el
+
 MODEL = "Tongyi-MAI/Z-Image-Turbo"
 MODEL_SURUM = "f332072aa78be7aecdf3ee76d5c247082da564a6"
 # Asıl ağırlık 32 bitle 24,6 GB; işlemcide denenen 8 bitlik hâli 7,2 GB. Metin kodlayıcısı klein'inkiyle aynı (Qwen3-4B), ayrıca inmez.
@@ -25,18 +27,22 @@ PARCALAR = ["transformer/config.json", "vae/*", "scheduler/*"]
 ADIM = 9                    # model kartındaki sayı: 8 çizim adımı
 # Dokunuşun gücü: 0 aynı kare, 1 yepyeni kare. 9 adımda kademelidir: 0,23-0,33 son üç, 0,34-0,44 son dört, 0,45-0,55 son beş adımı çizer
 GUC = 0.35
-YUZ_GUC = 0.5
+YUZ_GUC = 0.35              # 0,5 de aynı kişiyi çiziyor (portreye benzerlik 0,41-0,52, burada 0,43-0,51) ama ifadeyi ve konuşan ağzı değiştiriyor
 YUZ_BOY = 640               # kırpılan yüzün çizildiği kenar (piksel)
 YUZ_PAY = 2.2               # kırpığın kenarı / yüzün boyu: saç ve boyun da içinde
 YUZ_IC, YUZ_DIS = 0.62, 0.95     # yüz kutusunun kaç katına kadar bütünüyle yeni, kaç katından sonra bütünüyle eski
 YUZ_EN_COK = 4              # bir karede yakından çizilen yüz sayısı
 YUZ_OKUNUR = 0.03           # bundan küçük yüz (1280 piksellik karede 38 piksel) izleyene de ulaşmaz
 TANIDIK = 0.2               # karede kişi sayısından çok yüz varsa ya da hayvan varsa yüzün o kişi sayılması için portresine en az benzerliği
-EL_GUC = 0.35               # 0,45 kucaktaki köpeği silip yerine boş bir avuç çizdi
+# 0,45 kucaktaki köpeği silip yerine boş bir avuç, 0,35 yatakta duran sağlam elin yerine kapalı bir yumruk çizdi; 0,3 yapışık parmağı yine de ayırıyor
+EL_GUC = 0.3
+EL_GUCLER = (EL_GUC, EL_GUC, 0.4)       # el yargıcı (otonom_el) çizileni de beğenmezse sıradaki deneme başka tohumla; sonuncusu biraz daha serbest
+EL_FARK = 0.1               # yeni elin puanı eskisinden en az bu kadar yüksek olmalı
 EL_PAY = 3.2                # dar kırpıkta (2,2) kol görünmediği için bütün kırpık ellerle doldu
 EL_BENZER = 0.35            # kırpığın eskisine en az benzerliği (kareleri seçen ölçer): düzelen eller 0,50-0,80, köpeği silinen 0,06
-EL_EN_COK = 4
-EL_OKUNUR, EL_KUCUK = 0.03, 0.2         # elin uzun kenarı / kare boyu
+EL_EN_COK = 6               # üç kişinin elleri
+EL_HAK = 8                  # bir karede en çok bu kadar el çizimi
+EL_OKUNUR, EL_KUCUK, EL_BUYUK = 0.03, 0.2, 0.4      # elin uzun kenarı / kare boyu; EL_KUCUK'ten büyüğüne ancak yargıç bozuk derse dokunulur
 YUZ_KUCUK = 0.16            # yüz boyu / kare boyu: bundan büyük yüz karenin kendi çiziminde de ayrıntılıdır
 
 
@@ -72,7 +78,7 @@ def sahne_metni(bas: str, ozel: str, son: str, *yanlar: str) -> str:
 def el_metni(sahne: str, son: str) -> str:
     """sahne: sahne_metni'nin çıktısı (kareler.json'daki "metinler" de odur). Kadraj cümleleri çıkar: kırpıkta bütün beden çizilmesin."""
     sahne = " ".join(x for x in re.split(r"(?<=[.!?])\s+", _temiz(sahne).removeprefix(FOTOGRAF).removesuffix(_temiz(son)).strip()) if not _KADRAJ_CUMLESI.search(x))
-    return _temiz(EL_METNI.format(sahne=sahne, son=son, eli="in the same gloves" if _ELDIVEN.search(sahne) else "with knuckles, nails and bare skin"))
+    return _temiz(EL_METNI.format(sahne=sahne, son=son, eli="in the same gloves" if _ELDIVEN.search(sahne) else "bare, with knuckles and nails"))
 
 
 def kodla(metinler: list[str], cihaz: str) -> list:
@@ -100,7 +106,7 @@ class Gercek:
     def __init__(self, metinler: dict, cihaz: str):
         import torch
 
-        self.cihaz, self.dustu, self.dokunulan, self.yuz, self.el = cihaz, False, 0, 0, 0
+        self.cihaz, self.dustu, self.dokunulan, self.yuz, self.el, self.supheli = cihaz, False, 0, 0, 0, 0
         self.kod = dict(zip(metinler, kodla([_temiz(x) for x in metinler.values()], cihaz)))
         gc.collect()
         if cihaz == "cuda":
@@ -142,20 +148,29 @@ class Gercek:
         from PIL import Image
 
         yer = yuz_yeri(kutu, *kare.size, pay)
-        eski = kare.convert("RGB").crop(yer).resize((YUZ_BOY, YUZ_BOY), Image.LANCZOS)
-        yakin = self._ciz(self.kareden, ad, YUZ_BOY, YUZ_BOY, tohum, image=eski, strength=guc)
+        boy = max(YUZ_BOY, (yer[2] - yer[0]) // 16 * 16)
+        eski = kare.convert("RGB").crop(yer).resize((boy, boy), Image.LANCZOS)
+        yakin = self._ciz(self.kareden, ad, boy, boy, tohum, image=eski, strength=guc)
         return yuzu_koy(kare, yakin, yer, kutu) if yakin is not None and olur(eski, yakin) else None
 
-    def elleri_ciz(self, kare, eller: list[list[float]], ad, tohum: int, olc):
-        """Küçük eller de yüz gibi yakından çizilir. eller: [(sol, üst, sağ, alt)], olc: (kare, [kareler]) -> [benzerlik]."""
-        for n, (x0, y0, x1, y1) in enumerate(eller[:EL_EN_COK]):
-            kutu = x0, y0, x1 - x0, y1 - y0
-            if EL_OKUNUR <= max(kutu[2:]) / kare.height < EL_KUCUK:
-                yeni = self._yakindan(kare, kutu, ad, tohum + 20 + n, EL_GUC, EL_PAY, lambda eski, parca: olc(eski, [parca])[0] >= EL_BENZER)
-                if self.dustu:
-                    break
-                if yeni is not None:
-                    kare, self.el = yeni, self.el + 1
+    def elleri_ciz(self, kare, eller: list[list[float]], ad, tohum: int, olc, yargic=None):
+        """Küçük eller de yüz gibi yakından çizilir. eller: [(sol, üst, sağ, alt)], olc: (kare, [kareler]) -> [benzerlik], yargic: (kare, el) -> puan.
+        Yargıç varsa sağlam el olduğu gibi kalır, büyük el de bakılır; düzgün çıkmayan el sonraki turda bir daha çizilir, puanı artmayan çizim atılır."""
+        eller = [x for x in eller[:EL_EN_COK] if EL_OKUNUR <= max(x[2] - x[0], x[3] - x[1]) / kare.height < (EL_BUYUK if yargic else EL_KUCUK)]
+        puan, duzelen, hak = [yargic(kare, x) if yargic else 0.0 for x in eller], set(), EL_HAK
+        for tur, guc in enumerate(EL_GUCLER if yargic else EL_GUCLER[:1]):
+            for n, el in enumerate(eller):
+                if puan[n] >= otonom_el.SAGLAM or self.dustu or not hak:
+                    continue
+                hak -= 1
+                yeni = self._yakindan(kare, (el[0], el[1], el[2] - el[0], el[3] - el[1]), ad, tohum + 20 + n + 50 * tur, guc, EL_PAY,
+                                      lambda eski, parca: olc(eski, [parca])[0] >= EL_BENZER)
+                yeni_puan = yargic(yeni, el) if yeni and yargic else 1.0
+                if yeni and yeni_puan >= puan[n] + EL_FARK:
+                    kare, puan[n] = yeni, yeni_puan
+                    duzelen.add(n)
+        self.el += len(duzelen)
+        self.supheli += sum(x < otonom_el.SAGLAM / 2 for x in puan) if yargic else 0
         return kare
 
 
