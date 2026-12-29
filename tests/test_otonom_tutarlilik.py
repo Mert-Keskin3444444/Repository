@@ -2383,6 +2383,19 @@ def test_gerili_ipteki_kahraman_ana_karede_ipe_basar(bas, olay, ip):
     assert (f"stands on the {ip} with both feet, the {ip} running straight under the soles." in ana) is bool(ip) and ("under the soles" in ana) is bool(ip)
 
 
+@pytest.mark.parametrize("metin, yeni", [
+    (f"{CAMBAZ} He sits on the rope beside the iron stove and cracks an egg.", "He kneels on one knee on the rope beside the iron stove and cracks an egg."),
+    (f"{CAMBAZ} The tightrope walker sits down on the taut rope and rests.", "The tightrope walker kneels on one knee on the taut rope and rests."),
+    (f"{CAMBAZ} He sits calmly on the rope.", "He kneels calmly on one knee on the rope."), (f"{CAMBAZ} A bird sits near the rope.", ""),
+    ("A boy of nine in a red shirt. A garden with a swing under an old tree. He sits on the rope swing.", ""),
+    ("A black crow with a grey beak. A wire stretched between two poles. The crow sits on the wire.", ""),
+    ("A boy of nine in a red shirt. A steel cable stretched over the valley and a small red cabin. He sits on the cable car roof.", "")])
+def test_ipte_oturan_cambaz_diz_coker(metin, yeni):
+    """"He sits on the rope and cracks an egg": cambaz ipin üstünde, havada oturdu; birinde üçüncü bacağı çıktı."""
+    sonuc = k.benzetmesiz(metin)
+    assert sonuc.endswith(yeni) if yeni else sonuc == metin
+
+
 BOTTAKI, YUZUCU = "A young doctor with a rough beard, wearing a torn white shirt.", "A young woman of twenty, wearing a dark blue swimsuit and a red cap."
 MANS = f"{YUZUCU} The open English Channel in the nineteen-twenties, cold grey waves and a small tugboat."
 

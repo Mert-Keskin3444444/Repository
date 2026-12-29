@@ -86,7 +86,8 @@ KARISIK = "Does the {} have the face of {} {} instead of a beak?"
 # Adı iki sözcük olan tür ve canlı olmayan hayvan: "guinea pig" domuz, "sea lion" aslan değildir, "robot dog" gerçek köpek değildir
 _IKILI = re.compile(r"(?:guinea|sea|prairie|red|flying|bearded|komodo|mountain|honey|polar|snow|arctic|water|robot\w*|mechanical|clockwork|toy|stuffed|plush|paper|origami|"
                     r"stone|wooden|clay|skelet\w+|ghost\w*)$")
-_TURLER = (k._HAYVAN_ADI | k._YARATIKLAR | {"centaur", "minotaur", "troll", "goblin", "fairy", "mermaid"}) - {"droid", "automaton"}
+_TURLER = (k._HAYVAN_ADI | k._YARATIKLAR | {"centaur", "minotaur", "troll", "goblin", "fairy", "mermaid", "genie", "skeleton", "zombie", "alien", "faun", "satyr",
+                                                "ogre", "werewolf", "yeti", "cyclops", "gargoyle"}) - {"droid", "automaton"}
 # Kişinin üstündeki eşya: tarifte "a single" ile yazılan ikiye katlanıyor (tek tüy iki kulakta birer tüy oldu), tek örgü koşarken ikileniyor
 # ("tek"); kahramanın çantası ikinci kişinin omzuna, tüyü ara plandaki kristale geçiyor ("sizma")
 _TAKI = (r"satchel|handbag|backpack|rucksack|bag|pouch|scarf|hat|cap|beret|helmet|(?<!\bits )(?<!\bhis )(?<!\bher )crown|tiara|cloak|cape|feather|"
@@ -142,7 +143,9 @@ _GORUNMEZ = re.compile(r"\b(?:(?<!car )(?<!van )(?<!taxi )(?<!truck )(?<!['’]s
                        # "Dim blue light filters from far above": yukarıdan bakan kamera değil, gelen ışıktır
                        r"|(?:^|[.,;]\s+)(?:(?!\b(?:light|sun|moon|star|beam|ray|glow|lamp|lantern|water|rain|snow|drop|drip|dust|lea[fv]|petal|fall|filter|pour|drift|rock|stone|echo|voice)\w*)[^.,;])*\bfrom (?:high|far) above\b", re.I)
 _KIL = r"hair|curls|dreadlocks|afro|beard|mustache|moustache|stubble|goatee"
-_UST = (r"raincoat|overcoat|trench ?coat|coat|jacket|parka|anorak|poncho|sweater|jumper|hoodie|cardigan|dress|gown|kaftan|caftan|robes?|tunic|cloak|cape|suit|"
+# "Ski jumper" kazak değil, kayakla atlayan sporcudur
+_KAZAK = "".join(f"(?<!{x} )" for x in "ski base bungee long high triple smoke show stunt".split()) + "jumper"
+_UST = (rf"raincoat|overcoat|trench ?coat|coat|jacket|parka|anorak|poncho|sweater|{_KAZAK}|hoodie|cardigan|dress|gown|kaftan|caftan|robes?|tunic|cloak|cape|suit|"
         r"jumpsuit|spacesuit|kimono|vest|waistcoat|shirt|blouse|t-shirt|overalls|uniform|armou?r|breastplate|pajamas|apron|pinafore|frock|smock|blazer|"
         r"pullover|turtleneck|windbreaker|tracksuit|wetsuit|doublet|jerkin|dungarees|sari|toga|sweatshirt|scrubs|nightgown|"
         r"bathrobe|swimsuit|leotard|corset|chainmail|kurta|abaya|hanbok|tuxedo|tailcoat|jersey|bodysuit|onesie|undershirt|singlet|(?<!\bon )(?<!\bthe )top(?!\s+(?:hat|of|half|knot))")
@@ -273,7 +276,10 @@ _KENDI_ISI = _adlar("rider bellhop editor dj fencer whaler harpooner carrier str
                     "outlaw gunslinger guerrilla scribe tinkerer ragpicker scavenger drifter loner exile tamer charmer herder slayer eater swallower thrower chaser prospector "
                     "choreographer joiner mathematician bodybuilder retiree boatbuilder shipwright seer supermodel masseur steelworker dyer picker tuareg blonde "
                     "brunette passenger busboy tween preteen octogenarian nonagenarian centenarian podcaster youtuber psychic expert saddler farrier wheelwright thatcher scaffolder "
-                    "sherpa headmaster principal dean orderly optician ascetic yogi sharpshooter mate aristocrat count laundress husband wife")
+                    "sherpa headmaster principal dean orderly optician ascetic yogi sharpshooter mate aristocrat count laundress husband wife crier stoker concierge smokejumper "
+                    "gunner bugler cowhand wrangler toreador vaulter hurdler marathoner triathlete powerlifter newsreader newscaster paparazzo gaffer cutler quilter riveter "
+                    "abbess legionary apothecary bootlegger coder milliner shiner bootblack twin angel") + (
+                    r"|(?:ski|base|bungee|long|high|triple|smoke|show|stunt)[- ]jumper|(?:organ|knife|scissors)[- ]grinder|rickshaw[- ]puller|(?:news|tv|television)[- ]anchor")
 
 
 def _insan(tarif: str) -> int:
@@ -731,7 +737,7 @@ def ana_sorulari(bas: str) -> list[tuple[str, str | int, bool]]:
     if _tek_gozlu(bas):
         s.append(("goz", TEK_GOZ.format(k._ad(bas)), True))
     if tur := _tur(bas):
-        s.append(("tur", TUR.format(("an " if tur[0] in "aeiou" else "a ") + tur), True))
+        s.append(("tur", TUR.format(("an " if tur[0] in "aeio" or re.match(r"u(?!ni)", tur) else "a ") + tur), True))
     return s + _uzuv_sorusu(bas) + _kimse_sorusu(bas) + _yas_sorulari(kahraman) + _ikiz_sorulari(bas, "") + _tek_sorulari(bas) + _gorunum_sorulari(_tarifi(bas), _anilan(kahraman) or _tur(bas) or k._ad(bas) or "character")
 
 
