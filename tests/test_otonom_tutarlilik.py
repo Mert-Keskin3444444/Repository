@@ -3619,11 +3619,11 @@ def test_ucuncu_kisiyle_yakin_cekim_acilir(cekim, yeni):
 
 
 @pytest.mark.parametrize("ikinci, ucuncu, ilk", [
-    (_UC_OGUL, _UC_NINE, "Three people act in this shot, each only in their own clothes: the ferry captain with short curly red hair in a navy wool captain's coat and black boots, the son with straight "
+    (_UC_OGUL, _UC_NINE, "Three people, two women and one boy, act in this shot, each only in their own clothes: the ferry captain with short curly red hair in a navy wool captain's coat and black boots, the son with straight "
      "black hair in an orange life vest and blue jeans and the grandmother with white hair in a long purple cardigan, a brown skirt and flat brown shoes."),
-    (_UC_KOPEK, _UC_NINE, "Two people and one real living dog act in this shot, each person only in their own clothes: the ferry captain with short curly red hair in a navy wool captain's coat and black "
+    (_UC_KOPEK, _UC_NINE, "Two women and one real living dog act in this shot, each person only in their own clothes: the ferry captain with short curly red hair in a navy wool captain's coat and black "
      "boots and the grandmother with white hair in a long purple cardigan, a brown skirt and flat brown shoes."),
-    (_UC_NINE, _UC_KOPEK, "Two people and one real living dog act in this shot, each person only in their own clothes: the ferry captain with short curly red hair in a navy wool captain's coat and black "
+    (_UC_NINE, _UC_KOPEK, "Two women and one real living dog act in this shot, each person only in their own clothes: the ferry captain with short curly red hair in a navy wool captain's coat and black "
      "boots and the grandmother with white hair in a long purple cardigan, a brown skirt and flat brown shoes.")])
 def test_uc_kisilik_metin_herkesi_kendi_giysisi_ve_referansiyla_anar(ikinci, ucuncu, ilk):
     metin = k.sahne_promptu(_UC_BAS, "The ferry captain leads them along the deck. Wide shot, eye level.", _UC_SON, ikinci=ikinci, nesne="the brass lantern, a small brass lantern.",
@@ -3668,6 +3668,15 @@ def test_kucaklayan_kahraman_degilse_onun_kollari_yazilmaz():
         assert (kol.format(kim) in metin) if kim else "has only two arms" not in metin, olay
     assert "has only two arms" not in k.sahne_promptu(_UC_BAS, "The son hugs her.", _UC_SON, ikinci=_UC_OGUL)
     assert kol.format("son") in k.sahne_promptu(_UC_BAS, "She kneels and hugs him.", _UC_SON, ikinci=_UC_OGUL)
+
+
+def test_uc_kisinin_cinsi_ilk_cumlede_yazar():
+    """"The ferry captain with short curly red hair" kadını söylemiyordu, kaptan bir denemede erkek yüzlü çizildi (29 Aralık)."""
+    def ilk(ikinci, ucuncu):
+        return k.iki_kisilik(_UC_BAS, "She waves.", ikinci, False, ucuncu).split(" act in this shot")[0]
+    assert ilk(_UC_NINE, _UC_OGUL) == "Three people, two women and one boy," and ilk(_UC_OGUL, _UC_BABA) == "Three people, one woman, one boy and one man,"
+    assert ilk(_UC_NINE, _UC_NINE.replace("grandmother", "aunt")) == "Three women" and ilk(_UC_OGUL, _UC_KOPEK) == "Two people, one woman and one boy, and one real living dog"
+    assert ilk(_UC_OGUL, "the traveler, a slim teenager with black hair, wearing a green jacket.") == "Three people"
 
 
 def test_uc_kisilik_uzun_metinde_yer_ve_isik_kalir_kisi_tarifi_kisalir():

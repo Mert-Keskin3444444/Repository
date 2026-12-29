@@ -890,8 +890,8 @@ UCUNCU = re.compile(r"\bThird character:\s*(.+?[.!?])(?=\s|$)\s*")
 UCUNCU_KIMLIK = ("The third reference image shows one more character: {tarif} Same face, hair, age, body and clothes as in that image, "
                  "wearing nothing of the other characters; its plain wall is not in this shot.")
 KISA_UCUNCU = "The third reference image shows one more character: {tarif} Same face, hair, age, body and clothes as there, without its plain wall."
-UC_KISILIK = "Three people act in this shot, each only in their own clothes: {}, {} and {}."
-IKI_KISI_VE_HAYVAN = "Two people and one real living {} act in this shot, each person only in their own clothes: {} and {}."
+UC_KISILIK = "{} act in this shot, each only in their own clothes: {}, {} and {}."
+IKI_KISI_VE_HAYVAN = "{} and one real living {} act in this shot, each person only in their own clothes: {} and {}."
 # Olayın ana nesnesi: worker kullanıldığı her sahnede ikinci kişinin yerinde birebir aynı "Key object: the bank card, a ..." cümlesini
 # yazar. Tek görseli çizilip referans verilir; yalnız metinle aynı kart bir sahnede kimlik kartı, birinde banknot, birinde ışıklı
 # levha çizildi, referansla üç sahnede de aynı mavi kart çıktı (24 Aralık denemesi).
@@ -3450,7 +3450,13 @@ def iki_kisilik(bas: str, ozel: str, ikinci: str, yakin: bool, ucuncu: str = "")
         if digeri and (orta := ortadaki(bas, ozel, ikinci, ucuncu)) is not None:
             sira.insert(1, sira.pop(orta))
         uclu = [f"{adi(x)}{_basi(x)} in {_sirala(y)}" for x, y in sira if y]
-        return UC_KISILIK.format(*uclu) if digeri else IKI_KISI_VE_HAYVAN.format(_ad(ucuncu), *uclu) if gercek_beden(ucuncu) else ""
+        # "the ferry captain with short curly red hair" kadını söylemiyor: iki denemenin birinde kaptan erkek yüzlü çizildi (29 Aralık)
+        cins = [adindan_cinsi(x) for x, _ in ((bas, biz), (ikinci, onun), (ucuncu, digeri))[:3 if digeri else 2]]
+        cogul = {"woman": "women", "man": "men"}
+        adet = [f"{('', 'one', 'two', 'three')[cins.count(c)]} {c if cins.count(c) == 1 else cogul.get(c, c + 's')}" for c in dict.fromkeys(cins)]
+        kac = "Three people" if digeri else "Two people"
+        kimler = f"{kac}, {_sirala(adet)}," if all(cins) and len(adet) > 1 else adet[0].capitalize() if all(cins) else kac
+        return UC_KISILIK.format(kimler, *uclu) if digeri else IKI_KISI_VE_HAYVAN.format(kimler, _ad(ucuncu), *uclu) if gercek_beden(ucuncu) else ""
     # "A nurse of thirty": cinsi yazılmayan kişi de ötekinin giysisini giymesin
     kim = "Two people" if not a or not b else f"Two {'women' if a == 'woman' else 'men' if a == 'man' else a + 's'}" if a == b else f"A {a} and a {b}"
     onlarin = {(True, True): "his", (False, False): "her"}.get((a in ("man", "boy"), b in ("man", "boy")), "their") if a and b else "their"
