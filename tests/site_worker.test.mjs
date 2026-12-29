@@ -55,7 +55,7 @@ function kur({ kv = KV(), pods = [], ytYok = false, aiYok = false, sahne = 3 } =
   };
   const istek = async (uc, veri, oturum) => {
     const r = await worker.fetch(new Request(`https://w/site/api/${uc}`, { method: veri ? "POST" : "GET", headers: oturum ? { Authorization: `Bearer ${oturum}` } : {}, body: veri && JSON.stringify(veri) }), env, {});
-    return { status: r.status, ...(await r.json()) };
+    return { status: r.status, oturum: r.headers.get("set-cookie")?.match(/oturum=([^;]+)/)?.[1], ...(await r.json()) };
   };
   const gir = async () => (await istek("giris", { kod: (await girisBaglantisi(env)).split("#giris=")[1] })).oturum;
   const json = (k) => JSON.parse(store.get(k) || "null");
@@ -209,9 +209,10 @@ test("/site komutu Telegram içinde açan düğmeyi ve çalışan giriş bağlan
 
 test("sayfa dosyaları webhook adresini kapatmaz ve sayfada anahtar yoktur", async () => {
   const kok = new URL("../video/telegram/public/", import.meta.url);
-  assert.deepEqual(readdirSync(kok).sort(), ["_headers", "site"]);
+  assert.deepEqual(readdirSync(kok), ["site"]);
   const sayfa = readFileSync(new URL("site/index.html", kok), "utf8");
   for (const [, yol] of sayfa.matchAll(/(?:src|href)="([^"#]+)"/g)) assert.ok(existsSync(new URL(`site/${yol}`, kok)), yol);
+  for (const [, yol] of readFileSync(new URL("site/kisi/index.html", kok), "utf8").matchAll(/(?:src|href)="\/([^"#]+)"/g)) assert.ok(existsSync(new URL(yol, kok)), yol);
   const b = kur();
   const r = await worker.fetch(new Request("https://w/"), b.env, {});
   assert.deepEqual([r.status, r.headers.get("location")], [302, "https://w/site/"]);

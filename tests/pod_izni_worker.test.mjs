@@ -84,7 +84,7 @@ test("kuyruk boşken pod yalnız istenmiş klon örneği için ve yine Mert'in d
 
 test("site de Mert'in kapısından geçer: girişsiz istek ve Araçlar'ın okuma ekranları pod açmaz", async () => {
   const b = kur({ uret_kuyruk: [is("a1")] });
-  const istek = async (uc, veri, oturum) => (await worker.fetch(new Request(`https://w/site/api/${uc}`, { method: "POST", headers: oturum ? { Authorization: `Bearer ${oturum}` } : {}, body: JSON.stringify(veri) }), b.env, {})).json();
+  const istek = async (uc, veri, oturum) => { const r = await worker.fetch(new Request(`https://w/site/api/${uc}`, { method: "POST", headers: oturum ? { Authorization: `Bearer ${oturum}` } : {}, body: JSON.stringify(veri) }), b.env, {}); return { oturum: r.headers.get("set-cookie")?.match(/oturum=([^;]+)/)?.[1], ...(await r.json()) }; };
   for (const uc of ["komut", "ekran"]) for (const oturum of ["", `1999999999.${"a".repeat(64)}`]) assert.equal((await istek(uc, { komut: "/uret_baslat" }, oturum)).ok, false);
   const { oturum } = await istek("giris", { kod: (await girisBaglantisi(b.env)).split("#giris=")[1] });
   for (const komut of ["/otopilot", "/otopilot ac", "/takvim", "/karne", "/ac", "/ac eski1", "/olustur_pod NVIDIA A40"]) await istek("ekran", { komut }, oturum);

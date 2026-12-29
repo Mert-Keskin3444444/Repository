@@ -12,6 +12,7 @@
  * Çizilen her görünüm kare modeliyle (FLUX.2 klein) bir insanlı, bir hayvanlı hikâyede denendi; tutmayan görünüm buraya girmedi.
  */
 import { karistir } from "./konu.js";
+import { resimAdresi } from "./site_imza.js";
 
 export const TARZLAR = {
   // ── Gerçekçi ──
@@ -74,7 +75,7 @@ export const TARZLAR = {
 export const GRUPLAR = { gercek: "🎥 Gerçekçi", oyuncak: "🧸 3D ve Oyuncak", cizgi: "✏️ Çizgi Film", resim: "🎨 Resim Sanatı", piksel: "👾 Piksel" };
 
 /** Sekmedeki tarzların örnek kareleri; Telegram bir kez indirdiği adresi saklar, resim değişince sondaki sayı artar. */
-export const ornekResmi = (grup) => `https://mert-engine-telegram.itiraf814-ed1.workers.dev/site/tarz/${grup}.jpg?1`;
+export const ornekResmi = (env, grup) => resimAdresi(env, `tarz/${grup}.jpg`, 1);
 
 /** Konunun türü. Çizilen görünümde her konuya ayrı bir tür düşer; Mert isterse tek tür seçer (/uret_tarz piksel komedi). */
 export const TURLER = {

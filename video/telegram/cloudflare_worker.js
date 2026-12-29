@@ -4,7 +4,7 @@
  */
 
 import { arsivIstegi } from "./arsiv.js";
-import { GELISTIR_ISTEMI, onarimIstegi, onarimKomutu, onarimNobeti } from "./onarim.js";
+import { GELISTIR_ISTEMI, onarimIstegi, onarimKomutu, onarimNobeti, onarimYetkisi } from "./onarim.js";
 import { yanlisYaniti } from "./yanlis.js";
 import { ekranBildirKomutu, ekranYardimi } from "./ekran_yardim.js";
 import { ozellikKomutu, ozellikYaniti, ozellikZamani, SAATLI } from "./ozellik.js";
@@ -5553,11 +5553,12 @@ export default {
       return new Response(JSON.stringify({ ok: false, error: "method_not_allowed" }), { status: 405 });
     }
     if (request.method === "GET" && reqUrl.pathname === "/saglik") {
+      if (!(await onarimYetkisi(request, env))) return Response.json({ ok: true }); // dışarıdan yalnız ayakta olduğu görülür
       const [koruma, dogrulandi, yayin_modu, hazir, runpod, yazar, ortak, koc, nobet, dis_nobet] = await Promise.all([kvGet(env, "webhook_koruma", "kurulmadi"), kvGet(env, "webhook_dogrulandi"), yayinModu(env), hazirOku(env), kvGet(env, "runpod_yol", ""), kvGet(env, "yazar_gun", ""), ortakCalisiyor(env), kvGet(env, "koc", null, "json"), kvGet(env, "nobetci", null, "json"), kvGet(env, "dis_nobet", "")]);
       return Response.json({ ok: true, webhook_koruma: koruma, telegram_anahtarla_ulasti: Boolean(dogrulandi), yayin_modu, runpod, yazar, ortak, koc: kocDurumu(koc), nobet: nobet ? new Date(nobet.ts).toISOString() : "", dis_nobet, hazir_senaryo: hazir.liste.length, hazir_puan: hazir.liste.map((x) => x.puan ?? null), hazirlik: `${hazir.gun} ${hazir.deneme}. deneme: ${hazir.son}` });
     }
     if (request.method !== "POST") {
-      return new Response("Mert Engine Telegram Worker OK", { status: 200 });
+      return new Response(null, { status: 404 });
     }
     if (!(await webhookGecerli(env, request))) return new Response("unauthorized", { status: 401 });
     let update;

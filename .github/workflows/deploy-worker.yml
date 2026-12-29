@@ -31,7 +31,7 @@ jobs:
       # /evrim yamaları da buradan geçer: test kırmızıysa canlı bot eski sürümde kalır.
       - name: Worker testleri
         run: |
-          for f in video/telegram/*.js video/telegram/public/site/*.js video/nobetci/*.js; do node --check "$f"; done
+          for f in video/telegram/*.js video/telegram/public/site/*.js video/telegram/public/site/kisi/*.js video/nobetci/*.js; do node --check "$f"; done
           node --test tests/*.test.mjs
 
       # Yayından sonra canlı botun ekranları açılır; biri kırıksa bot kendiliğinden önceki sürüme döner ve bu iş kırmızı biter.

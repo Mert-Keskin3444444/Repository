@@ -212,8 +212,9 @@ test("asistan takvimi ancak düğmeye basılınca açar", async () => {
 
 test("site takvimi açar, saatlerini değiştirir ve durumda gösterir", async () => {
   const b = kur({ kv: { yt_upload_mode: "auto", uretim_gecmis: [kayit("a", V1)] } });
-  const giris = await (await b.api("site/api/giris", { kod: (await girisBaglantisi(b.env)).split("#giris=")[1] })).json();
-  const site = async (uc, v) => (await b.api(`site/api/${uc}`, v, { Authorization: `Bearer ${giris.oturum}` })).json();
+  const giris = await b.api("site/api/giris", { kod: (await girisBaglantisi(b.env)).split("#giris=")[1] });
+  const oturum = giris.headers.get("set-cookie").match(/oturum=([^;]+)/)[1];
+  const site = async (uc, v) => (await b.api(`site/api/${uc}`, v, { Authorization: `Bearer ${oturum}` })).json();
   assert.equal((await site("durum")).mod, "auto");
   for (const komut of ["/yayin_mod takvim", "/takvim saat 21", "/takvim diz"]) assert.ok((await site("komut", { komut })).ok, komut);
   const d = await site("durum");
