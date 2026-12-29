@@ -622,12 +622,12 @@ def test_biten_video_saklanan_goruntuden_oteki_dilde_yapilir(disk, daemon, monke
     muzik.write_bytes(b"x")
     monkeypatch.setattr(d.otonom_sesim, "muzik_al", lambda job: (str(muzik), "") if job.get("muzik_kayit") else ("", ""))
     monkeypatch.setattr(oa, "miks_yaz", lambda *a: calan.append(a[-1]) or miks(*a))
-    is_ = {**YENI, "id": "z1d", "hazir_video": "kurgu:42", "yayin_turu": "short", "altyazi": "yok", "anlatici_cins": "erkek", "muzik_kayit": {"id": "m1", "ad": "Şarkım"}, "yeniden": {"asil": "42", "eski": "VID", "ses": True, "diller": ["es"]}}
+    is_ = {**YENI, "id": "z1d", "hazir_video": "kurgu:42", "yayin_turu": "short", "altyazi": "yok", "anlatici_cins": "erkek", "muzik_kayit": {"id": "m1", "ad": "Şarkım"}, "yeniden": {"asil": "42", "eski": "VID", "kim": "41d", "ses": True, "diller": ["es"]}}
     d.process_job(is_, "auto", ["en"])
     assert isler == ["otonom_tts.py"] and okutulan == [(ceviri["satirlar"], s["kurgu"].ruh, "erkek", "es")], "düzeltilmiş videonun sesi seçilen sestir"
     assert calan == [str(muzik)] and not muzik.parent.exists(), "yüklenen müzik öteki dilde de çalar, iş bitince silinir"
     assert giden[0]["dil"] == "es" and giden[0]["satirlar"] == ["İlk sahne.", "Son sahne."]
-    assert giden[1]["sonuc"]["is"] == "42" and "neden" not in giden[1]["sonuc"] and len(giden) == 2, giden
+    assert giden[1]["sonuc"]["is"] == "41d" and "neden" not in giden[1]["sonuc"] and len(giden) == 2, giden
     kayit = json.loads((tmp_path / "sira/42-es.json").read_text(encoding="utf-8"))
     assert os.path.isfile(kayit["video"]) and kayit["bilgi"]["youtube"] == "VID" and kayit["bilgi"]["dil"] == "es"
     assert biten[-1] == {"id": "z1d", "sessiz": True} and not os.path.isdir(y.calisma(is_))

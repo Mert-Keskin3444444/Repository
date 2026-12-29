@@ -6,7 +6,7 @@
  * Kayıt: dil_son (İngilizce), dil_son:<dil> { ts, baslik, sn: podun fazladan çalıştığı süre } ya da { ts, baslik, neden: yapılamadıysa };
  * dil_suruyor: pod şu an sürüm yapıyor.
  */
-import { A40_SAAT, ANA, ciz, dugme, e, kisa, para } from "./panel.js";
+import { A40_SAAT, ANA, ciz, dugme, e, gecmisOku, kisa, para } from "./panel.js";
 import { asili, basaKoy, bul, git, konusuyor } from "./cizmeden.js";
 import { paylasMeta } from "./paylas.js";
 import { SURUMLER } from "./sosyal_platform.js";
@@ -140,10 +140,13 @@ export async function surumKomutu(cmd, parts, o) {
     return true;
   }
   const asil = asili(v.k), kodlar = Object.keys(SURUMLER);
-  const [acik, kuyruk, ...kopya] = await Promise.all([surumDilleri(o), o.a.kuyrukOku(o.env), ...kodlar.map((d) => paylasMeta(o.env, `${asil}-${d}`))]);
-  const diller = kodlar.map((d, i) => ({ d, ...SURUMLER[d], hazir: Boolean(kopya[i]), sirada: kuyruk.some((x) => x.yeniden?.asil === asil && x.yeniden.diller?.includes(d)), acik: acik.includes(d) }));
+  // Aynı görüntünün sürümü asıl videonun da düzeltilmişinin de adıyla durabilir: hesap aynı videoyu iki kez almasın
+  const adlar = [...new Set([asil, ...(await gecmisOku(o)).filter((x) => asili(x) === asil).map((x) => x.id)])];
+  const kopyasi = async (d) => (await Promise.all(adlar.map(async (x) => (await paylasMeta(o.env, `${x}-${d}`)) && `${x}-${d}`))).find(Boolean);
+  const [acik, kuyruk, ...kopya] = await Promise.all([surumDilleri(o), o.a.kuyrukOku(o.env), ...kodlar.map(kopyasi)]);
+  const diller = kodlar.map((d, i) => ({ d, ...SURUMLER[d], hazir: kopya[i], sirada: kuyruk.some((x) => x.yeniden?.asil === asil && x.yeniden.diller?.includes(d)), acik: acik.includes(d) }));
   const yapilir = diller.filter((x) => x.acik && !x.hazir && !x.sirada), sec = yapilir.find((x) => x.d === istenen);
-  if (sec) await basaKoy(o, kuyruk, v, {}, { diller: [sec.d], ses: Boolean(v.k.yeniden?.ses), ton: Boolean(v.k.yeniden?.ton) }, `, ${sec.bayrak} ${sec.ad} sürüm`);
+  if (sec) await basaKoy(o, kuyruk, v, {}, { diller: [sec.d], kim: v.k.id, ses: Boolean(v.k.yeniden?.ses), ton: Boolean(v.k.yeniden?.ton) }, `, ${sec.bayrak} ${sec.ad} sürüm`);
   else
     await ciz(
       o,
@@ -157,7 +160,7 @@ export async function surumKomutu(cmd, parts, o) {
       ],
       [
         ...yapilir.map((x) => [dugme(`${x.bayrak} ${x.ad} Yap`, `/cizmeden ${id} dil ${x.d}`, "success")]),
-        diller.filter((x) => x.hazir).map((x) => dugme(`${x.bayrak} Göster`, `/sosyal video ${asil}-${x.d}`)),
+        diller.filter((x) => x.hazir).map((x) => dugme(`${x.bayrak} Göster`, `/sosyal video ${x.hazir}`)),
         diller.some((x) => x.sirada) ? git()[0] : null,
         diller.every((x) => x.acik) ? null : [dugme("👥 Hesabın Dilini Seç", "/sosyal")],
         [dugme("⬅ Geri", `/cizmeden ${id}`), ANA],
