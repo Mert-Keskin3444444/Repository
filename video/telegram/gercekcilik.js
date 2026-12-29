@@ -78,11 +78,39 @@ export const yuzIsigi = (stil) =>
     ? 'yandan yumuşakça vurur, yüzün öteki yanı da açıkça seçilir ("the shaded side of [his] face still softly lit")'
     : "yandan ya da arkadan vurur, yüzün bir yanı gölgede kalır";
 
+// Son sözde anılan ama orada olmayan kişi ("dedesi suyu o taşla saklamıştı") gerçek filmde saydam bir hayalet olarak çizilmesin.
+const HAYALET = /\b(?:spectral|ghostly|ghost|apparition|phantom|ethereal|translucent|see-through|spirit)\b/i;
+const HAYALET_CUMLE = /\b(?:the|an?|his|her|its|\w+'s)\s+(?:[\w-]+\s+)?(?:spirit|ghost|apparition|phantom|spectral (?:figure|form|shape))\s+(?:of\b|(?:\w+ly\s+)?(?:appears?|fades?|hovers?|smiles?|watches|stands?|emerges?|floats?|looks|materiali[sz]es|flickers?|reaches|nods|rises|glows?)\b)/i;
+const HAYALET_ISTEK = /hayalet|hortlak|(?<!\p{L})(?:ruh(?:u|lar|ları)?|cin(?:ler|i|in)?|peri(?:ler|si)?|melek\p{L}*)(?!\p{L})|rüya|sihir|büyülü|büyücü|efsane|ghost|spirit/iu;
+const HAYALLI_TARZ = /fantast|mitoloj|efsane|(?<!\p{L})büyü(?!\p{L})/iu;
+export const hayaletsiz = (p, stil, istenen) => {
+  if (!Array.isArray(p?.sahneler) || HAYALET_ISTEK.test(istenen) || HAYALLI_TARZ.test(`${stil?.ad} ${stil?.yon}`)) return p;
+  const cumleler = (m) => String(m).split(/(?<=[.!?])\s+(?=[A-Z])/);
+  let sahneler = p.sahneler;
+  const at = (gider) => sahneler.map((x) => {
+    if (typeof x?.prompt !== "string") return x;
+    const c = cumleler(x.prompt), kalan = c.filter((y, i) => !i || !gider(y));
+    return kalan.length < c.length && kalan.length >= 3 ? { ...x, prompt: kalan.join(" ") } : x;
+  });
+  const yok = {};
+  for (const alan of ["ikinci", "ucuncu"]) {
+    const ad = String(p[alan]?.ad || "").match(/[\w-]+$/)?.[0];
+    if (!ad || !HAYALET.test(p[alan].tarif || "")) continue;
+    const gecer = new RegExp(`\\b${ad}\\b`, "i"), ozne = new RegExp(`^(?:(?:the|his|her|an?)\\s+)?(?:[\\w-]+\\s+){0,2}${ad}\\b`, "i");
+    const yeni = at((y) => gecer.test(y) && (ozne.test(y) || HAYALET.test(y)));
+    if (yeni.some((x) => gecer.test(`${x?.prompt} ${x?.ara || ""}`))) continue;
+    sahneler = yeni; yok[alan] = null;
+  }
+  sahneler = at((y) => HAYALET_CUMLE.test(y));
+  return { ...p, ...yok, sahneler };
+};
+
 // Parlak rengi Mert kendisi istediyse kalır; "üç canlı", "alevler" renk değildir.
 const PARLAK_ISTEK = /fosforlu|(?:canlı|parlak|neon|doygun|alev)\s+(?:renk|kırmızı|turuncu|sarı|yeşil|mavi|pembe|mor)|cırtlak/;
-/** p: yazarın paketi. sabit: yalnız bir sahnesi değişen işte kahraman ve dünya öteki sahnelerle aynı kalmalı. */
-export const gercekcilestir = (p, stil, istenen, sabit) => {
-  if (!gercekciMi(stil) || !p) return p;
+/** ham: yazarın paketi. sabit: yalnız bir sahnesi değişen işte kahraman ve dünya öteki sahnelerle aynı kalmalı. */
+export const gercekcilestir = (ham, stil, istenen, sabit) => {
+  if (!gercekciMi(stil) || !ham) return ham;
+  const p = sabit ? ham : hayaletsiz(ham, stil, istenen);
   const renk = !gercekRenkli(stil) || PARLAK_ISTEK.test(istenen) ? (x) => x : boyasiz;
   const kisi = (k) => (k?.tarif ? { ...k, tarif: renk(k.tarif) } : k);
   const sahne = (x) => (x && typeof x === "object" ? { ...x, prompt: renk(yumusakGolge(x.prompt)), yer: renk(x.yer), ara: renk(x.ara) } : x);
@@ -93,4 +121,4 @@ export const gercekcilestir = (p, stil, istenen, sabit) => {
   };
 };
 
-export const GERCEKCILIK_KURALLARI = [boyasiz, BOYA_SOZU, yumusakGolge, YUZ_GOLGESI, gercekGok, ONDEKI, ARDINDAN, DOLDURAN, gokIstendi, GOK_ISTEGI, ALCAK_GUNES, KAPALI, GECE, BOYALI_DUNYA, GOK_BOYASI, ufuksuz, UFUK, sadeUfuk, BOYALI_UFUK, gercekRenkli, giysiRengi, gokMaddesi, yuzIsigi, PARLAK_ISTEK, gercekcilestir];
+export const GERCEKCILIK_KURALLARI = [boyasiz, BOYA_SOZU, yumusakGolge, YUZ_GOLGESI, gercekGok, ONDEKI, ARDINDAN, DOLDURAN, gokIstendi, GOK_ISTEGI, ALCAK_GUNES, KAPALI, GECE, BOYALI_DUNYA, GOK_BOYASI, ufuksuz, UFUK, sadeUfuk, BOYALI_UFUK, gercekRenkli, giysiRengi, gokMaddesi, yuzIsigi, PARLAK_ISTEK, hayaletsiz, HAYALET, HAYALET_CUMLE, HAYALET_ISTEK, HAYALLI_TARZ, gercekcilestir];
