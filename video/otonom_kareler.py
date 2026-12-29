@@ -3245,6 +3245,24 @@ _SIFATLA_BITER = re.compile(
     r"scarlet|maroon|burgundy|orange|yellow|mustard|gold|golden|green|teal|turquoise|blue|navy|indigo|purple|violet|pink|silver)$", re.I)
 
 
+# Yürüyen kahraman "close-up" yazsa da boydan çiziliyor: pantolonu ve çizmesi yakın plan diye metinden çıkınca göçebe çıplak bacakla, yalın ayak yürüdü.
+# Aynı tohumda ikisi yazılınca doğru giyindi, kadraj değişmedi (29 Aralık).
+_YURUR = re.compile(r"(?:^|\b(?:and|then|he|she|they)\s+|,\s+)(?:(?:\w+ly|then)\s+)?(?:walks?|follows?(?![^.;]*\b(?:eyes|gaze|finger)\b)|trudges?|strides?|marches|hurr(?:y|ies)|jogs?|sprints?|"
+                    r"strolls?|wanders?|limps?|hikes?|staggers?|plods?|treks?|dash(?:es)?|rush(?:es)?|runs?(?!\s+(?:his|her|their|an?|the|one|two)\b))\b", re.I)
+
+
+def _yurur(bas: str, ozel: str) -> bool:
+    """Sahnenin ilk işi kahramanın yürümesi ya da koşması mı? Yan cümledeki ("while she runs toward him") sayılmaz."""
+    c = _cumleler(ozel)
+    if len(c) > 1 and BASKA_YER.match(c[0]):
+        c.pop(0)
+    if not c or not (_isini_soyler(c[0], bas) or re.match(r"\w+,\s+(?:he|she|they)\b", c[0], re.I)):
+        return False
+    ad = "|".join(map(re.escape, {_ad(bas), *_ozel_ad(bas)} - {""})) or "-"
+    ana = re.split(r"\b(?:while|as|when|until|before|after)\b", c[0])[0]
+    return bool(_YURUR.search(re.sub(rf"^(?:the\s+)?(?:{ad})\s+", "he ", ana, flags=re.I)))
+
+
 # "A single bright crimson scarf hangs loosely around his neck": giyer fiili olmayan cümledeki eşya
 _TAKTIGI = re.compile(rf"\b((?:an?|one)\s+(?:(?!(?:and|or|with|of|in|on|from|to)\b)[\w-]+,?\s+){{0,5}}(?:{_UST_AKSESUAR}))\s+(?:hangs|is|rests|sits|lies|wrapped|tied|knotted|slung|around|on)\b", re.I)
 
@@ -3516,8 +3534,12 @@ def sahne_promptu(bas: str, ozel: str, son: str, kimlik: str = KIMLIK, ikinci: s
         olcek = f"{YUKSEK_KADRAJ.format('characters' if COGUL.match(bas) else _kisa_ad(bas), _tepeden_zemin(bas, ozel))} {olcek}".strip()
     if (yatan or alcak) and not yakin:
         olcek = YATAN_KADRAJ.format(yerde) if yatan else ALCAK_KADRAJ
+    altli: list[str] = []
     if yakin:
+        dunya, tam = _dunya(ortak), ortak
         ortak = [y for y in map(_ustu, ortak) if y] or ortak
+        if insan and not arac and not GIZLI_ALT.search(ozel) and _yurur(bas, ozel):
+            altli = [y for y in (_ustu(c) if c in dunya else c for c in tam) if y]
         # Eylem cümlesi hiç düşmez: "one boot after another" gidince bel üstü istenen tırmanış gerçekten yakından çizildi
         eylem = _cumleler(ozel)
         ozel = " ".join(y for y in [_ustu(eylem[0]) or eylem[0], *map(_ustu, eylem[1:])] if y)
@@ -3586,12 +3608,16 @@ def sahne_promptu(bas: str, ozel: str, son: str, kimlik: str = KIMLIK, ikinci: s
         return len(cizim_dili(tabela_resmi(postlu(yas_sayisi(metin), insan)), son)) <= PROMPT_HARF
 
     sirasi, dusen = {c: i for i, c in enumerate([*sahne, *ortak])}, []
+    if altli:
+        ortak, ustlu = altli, ortak
     while not sigar(metin := kur()):
         ortak_no, onemli = _dusecek(ortak, ozel) if len(ortak) > 2 else (None, False)
         if kimlik in KISA:
             kimlik = KISA[kimlik]
         elif ek != kisa_ek:
             ek = kisa_ek
+        elif altli:         # pantolon sığmıyorsa hiçbir cümlenin yerini almaz
+            ortak, altli = ustlu, []
         elif ortak_no is not None and not onemli:
             dusen.append((ortak, ortak.pop(ortak_no)))
         elif (sahne_no := _dusecek_sahne(sahne, bas, [ikinci, nesne])) is not None:
