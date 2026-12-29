@@ -3519,3 +3519,17 @@ def test_kisalan_metinde_bosuna_dusen_cumle_geri_gelir(monkeypatch):
     metin = k.sahne_promptu(bas, ozel, "Natural light.")
     assert uzun not in metin and len(metin) <= k.PROMPT_HARF
     assert metin.index("She lifts a small wooden box.") < metin.index(kisa) < metin.index("cobbled harbour")
+
+
+@pytest.mark.parametrize(("giyer", "giysiler"), [
+    ("wearing plain dark trousers, a sand-colored, knee-length raincoat with a wide flat collar, its fabric mottled with dust, and weathered brown leather ankle boots; a single bright crimson scarf hangs loosely around his neck",
+     ["plain dark trousers", "a sand-colored, knee-length raincoat", "weathered brown leather ankle boots", "a single bright crimson scarf"]),
+    ("wearing a heavy, oil-stained navy blue canvas fishing jacket, worn grey denim trousers and sturdy brown leather boots caked in wet sand",
+     ["a heavy, oil-stained navy blue canvas fishing jacket", "worn grey denim trousers", "sturdy brown leather boots caked in wet sand"]),
+    ("wearing a grey coat and one bright red scarf", ["a grey coat", "one bright red scarf"]),
+])
+def test_boydan_portrede_giysinin_hepsi_yazilir(giyer, giysiler):
+    """Uzun listede yalnız ceket ve çizme yazılıyordu: göçebenin portresi dizde biten paçayla, ondan çizilen sahne çıplak ayakla çıktı (29 Aralık)."""
+    bas = f"A nomad in his late thirties, lean, {giyer}. Endless dunes under an orange sky."
+    assert k._giydikleri(bas, False, True) == giysiler
+    assert len(k._giydikleri(bas, False)) == 2          # iki kişilik cümle kısa kalır

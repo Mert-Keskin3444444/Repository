@@ -3245,8 +3245,13 @@ _SIFATLA_BITER = re.compile(
     r"scarlet|maroon|burgundy|orange|yellow|mustard|gold|golden|green|teal|turquoise|blue|navy|indigo|purple|violet|pink|silver)$", re.I)
 
 
-def _giydikleri(tarif: str, yakin: bool) -> list[str]:
-    """Tarifte yazan giysiler; uzunsa yalnız üst giysi ve en sonuncusu ("white gloves"), yakın planda bel altı yok."""
+# "A single bright crimson scarf hangs loosely around his neck": giyer fiili olmayan cümledeki eşya
+_TAKTIGI = re.compile(rf"\b((?:an?|one)\s+(?:(?!(?:and|or|with|of|in|on|from|to)\b)[\w-]+,?\s+){{0,5}}(?:{_UST_AKSESUAR}))\s+(?:hangs|is|rests|sits|lies|wrapped|tied|knotted|slung|around|on)\b", re.I)
+
+
+def _giydikleri(tarif: str, yakin: bool, hepsi: bool = False) -> list[str]:
+    """Tarifte yazan giysiler; uzunsa yalnız üst giysi ve en sonuncusu ("white gloves"), yakın planda bel altı yok. hepsi: uzunu da kısalmaz ve
+    ayrı cümledeki atkı da yazılır. Boydan portrede göçebenin pantolonu listede yoktu: paçası dizinde bitti, sonraki sahne çıplak ayaklı çıktı."""
     from otonom_denetci import _gorunum
 
     ortak = _cumleler(tarif)
@@ -3266,6 +3271,8 @@ def _giydikleri(tarif: str, yakin: bool) -> list[str]:
         else:
             parca.append(x)
     p = [re.sub(r"^with\s+|\s+(?:over|with|tied|buttoned|pinned|across|around|on)\s.*", "", x.strip(" ."), flags=re.I) for x in parca if x.strip(" .") and not re.match(r"its\b", x, re.I)]
+    if hepsi:
+        return p + [t for t in _TAKTIGI.findall(kendi.replace(m[0], "")) if t.split()[-1].lower() not in " ".join(p).lower()]
     if len(" ".join(p)) > 80:
         esas = next((x for x in p if ust.split()[-1] in x.lower()), ust)
         p = [esas] + [x for x in p[-1:] if x != esas]
@@ -4044,7 +4051,7 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
         durus = YUZER_DURUS if _uzuvsuz(bas, _YUZER) else DORT_AYAK_YAN if gercek_beden(bas) and _ad(bas) in _DOGRULAN and not _DIK_DURAN.search(_cumleler(bas)[0]) else "standing at a three-quarter angle" if gercek_beden(bas) else "facing the camera"        # karşıdan çizilen penguenin yüzü bozuktu
         portre = esya_yaz(YAN_PORTRE.format(_kisa_ad(bas), "seen at a three-quarter angle" if _esya_mi(bas) else durus), bas)
         # Giysinin adı yazılmayınca yağmurda ıslanan düz lacivert mayoya çizgi geldi, sonraki üç sahne de çizgili çıktı (29 Aralık)
-        if _insan(bas) and (giydigi := _giydikleri(bas, False)):
+        if _insan(bas) and (giydigi := _giydikleri(bas, False, True)):
             portre = portre.replace("the same colors and materials.", f"the same colors and materials: {_sirala(giydigi)}.")
         if _esya_mi(bas):           # tarif yazılmayınca kâğıt geminin kırmızı bayrağı portrede kayboldu
             portre = f"{portre} {_cumleler(bas)[0]}"
