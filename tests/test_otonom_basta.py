@@ -165,7 +165,7 @@ def test_uctan_uca_her_sey_ayni_kadar_kayar(uret):
 def test_kapaliyken_hicbir_sey_degismez(uret, monkeypatch):
     """Son kodlamanın komutu harfi harfine eskisidir; parçayla ilgili hiçbir iş yapılmaz."""
     miks, asil = [], oa.miks_yaz
-    monkeypatch.setattr(oa, "miks_yaz", lambda *a: miks.append(a[-1]) or asil(*a))
+    monkeypatch.setattr(oa, "miks_yaz", lambda *a: miks.append(a[-2:]) or asil(*a))
     monkeypatch.setattr(b, "sec", lambda *a: 1 / 0)
     s = uret()
     son = [c for c in uret.komut if c[-1].endswith(".yarim.mp4") and "-c:a" in c][-1]
@@ -174,7 +174,7 @@ def test_kapaliyken_hicbir_sey_degismez(uret, monkeypatch):
     assert son[9] == f"scale=144:256:flags=lanczos,setsar=1,ass={ara}/ustyazi.ass:fontsdir={KOK / 'video/fonts'},fps=60,format=yuv420p"
     assert son[son.index("-map"):] == ["-map", "0:v:0", "-map", "1:a:0", "-t", "15.000", "-c:a", "aac", "-b:a", "256k", "-ar", "48000", "-colorspace", "bt709",
                                        "-color_primaries", "bt709", "-color_trc", "bt709", "-movflags", "+faststart", s["yol"] + ".yarim.mp4"]
-    assert miks == [True] and uret.isler == [["Bir kapı vardı.", "İki kişi geldi.", "Üç anahtar düştü."]] and not any("başta" in n for n in s["notlar"])
+    assert miks == [(True, "")] and uret.isler == [["Bir kapı vardı.", "İki kişi geldi.", "Üç anahtar düştü."]] and not any("başta" in n for n in s["notlar"])
 
 
 @FFMPEG
@@ -202,15 +202,25 @@ def test_sozsuz_istenince_parca_yazisiz_konur(uret):
 
 
 @FFMPEG
-def test_sonradan_duzeltilen_ve_ingilizce_surum_de_parcayla_baslar(uret, monkeypatch, tmp_path):
+def test_parca_da_yuklenen_muzikle_calar(uret, monkeypatch):
+    """Başa konan parça ile hikâye aynı müziği kullanır; hikâyenin sonunu parçanın başına sesi_ekle bağlar."""
+    miks, asil, muzik = [], oa.miks_yaz, str(KOK / "video/muzik/gerilim_gizem/0001.opus")
+    monkeypatch.setattr(oa, "miks_yaz", lambda *a: miks.append(a[-2:]) or asil(*a))
+    assert b.suresi(uret(basta=MERAK, muzik_dosya=muzik)["yol"]) and miks == [(False, muzik)] * 2
+
+
+@FFMPEG
+@pytest.mark.parametrize("kod, sozler, soz", [("en", ["There was a door.", "Two people came.", "Three keys fell."], "Why keep it shut?"),
+                                              ("es", ["Había una puerta.", "Llegaron dos personas.", "Cayeron tres llaves."], "¿Qué ocultan?")])
+def test_sonradan_duzeltilen_ve_oteki_dildeki_surum_de_parcayla_baslar(uret, monkeypatch, kod, sozler, soz):
     s = uret(basta=MERAK, kurgu_kalsin=True)
     giden = []
-    en = {"baslik": "T", "aciklama": "A", "ilk_yorum": "Q", "kapak": "K", "satirlar": ["There was a door.", "Two people came.", "Three keys fell.", "Why keep it shut?"]}
-    monkeypatch.setattr(dil, "_bota", lambda veri, sure: giden.append(veri) or {"metin": en})
+    ceviri = {"baslik": "T", "aciklama": "A", "ilk_yorum": "Q", "kapak": "K", "satirlar": [*sozler, soz]}
+    monkeypatch.setattr(dil, "_bota", lambda veri, sure: giden.append(veri) or {"metin": ceviri})
     notlar = []
-    yol = dil.kur(s["kurgu"], "en_7", dil.cevir(s["kurgu"], {**en, "etiketler": []}), "oto", None, uret.calistir, notlar)
-    assert giden[0]["satirlar"][-1] == MERAK and giden[0]["merak"] is True and giden[0]["sahne_sn"] == 5
-    assert b.suresi(yol) and _srt(yol)[0][2] == "Why keep it shut?" and u.olc(yol)["sure"] == pytest.approx(15 + b.suresi(yol), abs=.1), notlar
+    yol = dil.kur(s["kurgu"], f"{kod}_7", dil.cevir(s["kurgu"], {**ceviri, "etiketler": []}, kod), "oto", None, uret.calistir, notlar, kod)
+    assert giden[0]["satirlar"][-1] == MERAK and giden[0]["merak"] is True and giden[0]["dil"] == kod and giden[0]["sahne_sn"] == 5
+    assert b.suresi(yol) and _srt(yol)[0][2] == soz and u.olc(yol)["sure"] == pytest.approx(15 + b.suresi(yol), abs=.1), notlar
 
     assert yeniden.sakla("7", s["kurgu"], s["okuma"])
     uret.isler.clear()

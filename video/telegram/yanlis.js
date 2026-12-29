@@ -13,7 +13,7 @@ const EKRANLAR = [
   [/kuyru/, "/kuyruk"], [/takvim|yayin plan/, "/takvim"], [/karne/, "/karne"], [/istatistik/, "/istatistik"], [/kazanc|para kazanma/, "/kazanc"], [/onay/, "/onaylar"],
   [/gecmis|uretilenler/, "/gecmis"], [/videolar/, "/videolar"], [/bakiye|harcama/, "/bakiye"], [/\bpod/, "/podlar"], [/rapor/, "/rapor"], [/otopilot/, "/otopilot"], [/fabrika/, "/otofabrika"],
   [/video ayar/, "/video_ayar"], [/\bayar/, "/ayarlar"], [/yardim|komutlar/, "/yardim"], [/nerede kal/, "/nerede"], [/sosyal|tiktok|instagram/, "/sosyal"], [/hesaplar/, "/hesaplar"], [/inceleme/, "/inceleme"],
-  [/fikir/, "/fikir"], [/ozel gun/, "/gunler"], [/imza/, "/imza"], [/sesim/, "/sesim"], [/yorum/, "/yorum"], [/\bdizi/, "/dizi"], [/\bfilm/, "/film"], [/\boylar|\boylama/, "/oylar"],
+  [/fikir/, "/fikir"], [/ozel gun/, "/gunler"], [/imza/, "/imza"], [/sesim/, "/sesim"], [/muzi[gk]/, "/muzigim"], [/yorum/, "/yorum"], [/\bdizi/, "/dizi"], [/\bfilm/, "/film"], [/\boylar|\boylama/, "/oylar"],
   [/hata defter|kendini onar/, "/onarim"], [/yeni video/, "/kat_video"], [/panel|ana ekran|ana menu/, "/panel"],
 ];
 const KENDI = Object.values(OZELLIKLER); // botun kendi yazdığı ekranlar

@@ -10,13 +10,14 @@ import { e, kisa } from "./panel.js";
 import { SITE_ADRESI } from "./site.js";
 import { baytlar, dayanikliKv } from "./kv.js";
 import { bekleyenVideolar, videoGeldi } from "./sosyal_yayin.js";
+import { SURUMLER } from "./sosyal_platform.js";
 
 const ON_EK = "paylas:";
 const PARCA_SINIRI = 24 * 1024 * 1024; // KV tek değerde en çok 25 MiB
 const TOPLAM_SINIRI = 200 * 1024 * 1024; // KV'nin 1 GB'ını video arşivi (700 MiB) ve botun bütün kayıtlarıyla paylaşır: dolarsa bot hiçbir şey yazamaz
 export const SAKLA_SN = 30 * 86400;
 const ADRES_SN = 86400;
-const TELEGRAM_SINIRI = 49 * 1024 * 1024; // bot en çok 50 MB dosya yollayabilir
+export const TELEGRAM_SINIRI = 49 * 1024 * 1024; // bot en çok 50 MB dosya yollayabilir
 const DOSYALAR = { "video.mp4": "video/mp4", "kapak.jpg": "image/jpeg" };
 
 const yanit = (veri, status = 200) => Response.json(veri, { status });
@@ -158,7 +159,7 @@ export const yapayMi = (meta) => meta.yapay !== false;
 
 /** Platforma yapıştırılacak yazı: başlık, açıklama, en çok beş etiket. */
 export function hazirYazi(meta, sinir = 2200) {
-  const beyan = yapayMi(meta) ? [meta.dil === "en" ? "aigenerated" : "yapayzeka"] : [];
+  const beyan = yapayMi(meta) ? [SURUMLER[meta.dil]?.etiket || "yapayzeka"] : [];
   const etiketler = [...new Set(meta.etiketler || [])].filter((x) => x && !["shorts", ...beyan].includes(x.toLowerCase()));
   const son = [...etiketler.slice(0, ETIKET_SINIRI - beyan.length), ...beyan].map((x) => `#${x}`).join(" ");
   const aciklama = String(meta.aciklama || "").replace(/#[\p{L}\p{N}_]+/gu, "").replace(/[ \t]+$/gm, "").trim();
@@ -166,8 +167,8 @@ export function hazirYazi(meta, sinir = 2200) {
   return `${kes(bas, sinir - son.length - 2)}\n\n${son}`.trim();
 }
 
-/** Video dosyasını Telegram'a yükler; dosya belleğe alınmadan parça parça geçer. */
-async function telegramaYukle(env, id, meta, alanlar) {
+/** Video dosyasını Telegram'a yükler; dosya belleğe alınmadan parça parça geçer. Yanıta eklenen tam: dosyanın sonu da yollandı. */
+export async function telegramaYukle(env, id, meta, alanlar) {
   const enc = new TextEncoder();
   const sinir = `mert${crypto.randomUUID()}`;
   const bas = enc.encode(
@@ -181,20 +182,24 @@ async function telegramaYukle(env, id, meta, alanlar) {
     await w.write(bayt);
     w.releaseLock();
   };
-  const yazma = (async () => {
+  let tam = false;
+  (async () => {
     await yaz(bas);
     await parcalariYaz(env, id, meta, writable, 0, meta.boyut - 1);
     await yaz(son);
     await writable.close();
+    tam = true;
   })().catch((h) => writable.abort(h).catch(() => {}));
   const r = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/sendVideo`, {
     method: "POST",
     headers: { "Content-Type": `multipart/form-data; boundary=${sinir}` },
     body: readable,
     duplex: "half", // Node ister, Cloudflare yok sayar
-  });
-  await yazma;
-  return r.json().catch(() => ({}));
+    signal: AbortSignal.timeout(150000),
+  }).catch(() => null);
+  const sonuc = { ...(await r?.json().catch(() => ({}))), tam };
+  if (!tam) await readable.cancel().catch(() => {}); // Telegram dosyanın sonunu beklemeden geri çevirdi ya da bağlantı koptu: yazan uç beklenmez
+  return sonuc;
 }
 
 /** Biten video dosyası, TikTok ve Instagram'a yapıştırılacak yazısıyla. Yollanamazsa indirme bağlantısı gider. */
@@ -209,7 +214,7 @@ export async function dosyayiYolla(o, id, meta) {
   if (meta.boyut <= TELEGRAM_SINIRI) {
     // Telegram video altına en çok 1024 harf alır
     const alanlar = { chat_id: o.chatId, caption: yazi(700), parse_mode: "HTML", width: meta.en, height: meta.boy, duration: Math.round(meta.sure), supports_streaming: true };
-    if ((await telegramaYukle(o.env, id, meta, alanlar).catch(() => null))?.ok) return true;
+    if ((await telegramaYukle(o.env, id, meta, alanlar)).ok) return true;
   }
   const r = await o.a.tgCall(o.env.TELEGRAM_BOT_TOKEN, "sendMessage", {
     chat_id: o.chatId,
@@ -220,7 +225,7 @@ export async function dosyayiYolla(o, id, meta) {
   return Boolean(r?.ok);
 }
 
-/** Bağlı hesap varsa oraya yüklenir, yoksa Mert elle paylaşsın diye dosyası Telegram'a gider. İngilizce sürümün hesabı arada kapandıysa bir şey gelmez. */
+/** Bağlı hesap varsa oraya yüklenir, yoksa Mert elle paylaşsın diye dosyası Telegram'a gider. Öteki dildeki sürümün hesabı arada kapandıysa bir şey gelmez. */
 async function geldi(o, id, meta) {
   if (!(await videoGeldi(o, id, meta)) && !meta.dil) await dosyayiYolla(o, id, meta);
 }
@@ -238,7 +243,7 @@ async function podYazar(istek, env, ctx, panelOrtami, id, no) {
   if (!(v?.boyut > 0) || !(v.parca > 0)) return yanit({ ok: false, error: "bilgi eksik" }, 400);
   const o = panelOrtami(dayanikliKv(env), env.TELEGRAM_USER_ID);
   if (!v.tamam) {
-    if (await yerAc(env, id, v.boyut, (await bekleyenVideolar(o)).add(v.asil))) return yanit({ ok: true }); // İngilizce sürüm Türkçesini silmez
+    if (await yerAc(env, id, v.boyut, (await bekleyenVideolar(o)).add(v.asil))) return yanit({ ok: true }); // öteki dildeki sürüm Türkçesini silmez
     await o.a.tgCall(env.TELEGRAM_BOT_TOKEN, "sendMessage", {
       chat_id: env.TELEGRAM_USER_ID,
       text: "📦 Paylaşım alanı dolu: sırada bekleyen videolar yer tutuyor, yeni video öteki hesaplara şimdilik gidemedi. Sıradakileri paylaşınca ya da vazgeçince yer açılır.",

@@ -375,3 +375,15 @@ test("karar Mert'inse (açık deneme podu) yarım saatte bir denenmez, nedeni ve
     assert.match(b.haberler()[0], /açık olan "deneme" podu/);
     assert.ok(b.tg.some((m) => veri(m).includes("+/uret_baslat ikinci")));
   }));
+
+test("otopilot üretimi bağlı takımla başlatır; bağlı değilse takım kaydına hiç dokunmaz", () =>
+  saatle(async (ilerlet) => {
+    ilerlet(15 * DK);
+    const takimlar = [{ id: "korku01", ad: "Gece Korku", a: { sure: "20" } }];
+    const b = kur({ kv: { ...ACIK({ takim: "korku01" }), takimlar } });
+    await b.zaman();
+    assert.deepEqual([b.store.get("otofabrika_mode"), b.store.get("otofabrika_takim")], ["on", "korku01"]);
+    const c = kur({ kv: { ...ACIK(), takimlar } });
+    await c.zaman();
+    assert.deepEqual([c.store.get("otofabrika_mode"), c.store.has("otofabrika_takim")], ["on", false]);
+  }));

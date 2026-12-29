@@ -342,6 +342,8 @@ test("işi biten pod kendini kapatamazsa bot kapatır; işi olan ya da deneme po
   assert.doesNotMatch(bos.metinler(), /ALARM/);
   assert.ok(!durdu(await dondu({ kv: { uret_kuyruk: [{ id: "a", konu: "x" }] } })));
   assert.ok(!durdu(await dondu({ kv: { pod_bosta_sn: "3600" } })), "Mert uzun süre istediyse beklenir");
+  const surum = await dondu({ kv: { dil_suruyor: "es" } });
+  assert.ok(!durdu(surum) && !/ALARM/.test(surum.metinler()), "pod öteki dildeki sürümü yapıyorsa kapatılmaz, unutulmuş sayılmaz");
   assert.ok(!durdu(await dondu({ pods: [pod({ name: "kalite-kiyas" })] })));
 });
 

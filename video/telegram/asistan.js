@@ -444,23 +444,23 @@ const EKRANLAR = {
   panel: "/panel", sessiz_saatler: "/sessiz", kuyruk: "/kuyruk", gecmis: "/gecmis", onaylar: "/onaylar", videolar: "/videolar", yorumlar: "/yorumlar", istatistik: "/istatistik", karne: "/karne", inceleme: "/inceleme",
   bakiye: "/bakiye", podlar: "/podlar", rapor: "/rapor", ayarlar: "/ayarlar", sistem: "/sistem", pod_sil: "/sil_liste", yeni_pod: "/yeni_pod", yeni_video: "/kat_video",
   dizi: "/dizi", konusma: "/konusma", altyazi: "/altyazi", takvim: "/takvim", trend: "/trend", film: "/film", oylar: "/oylar", seri_uretim: "/otofabrika", otopilot: "/otopilot", fikirler: "/fikir", pod_videolari: "/link", site: "/site", yardim: "/yardim",
-  yedek: "/yedek", kanal_imzasi: "/imza", kendi_sesim: "/sesim", okunus_defteri: "/telaffuz", kapanma_suresi: "/kapanma", anahtarlar: "/anahtarlar", youtube_bagla: "/youtube_bagla", yayin: "/kat_yt", sosyal_medya: "/sosyal",
+  yedek: "/yedek", kanal_imzasi: "/imza", kendi_sesim: "/sesim", kendi_muzigim: "/muzigim", okunus_defteri: "/telaffuz", kapanma_suresi: "/kapanma", anahtarlar: "/anahtarlar", youtube_bagla: "/youtube_bagla", yayin: "/kat_yt", sosyal_medya: "/sosyal",
   para_kazanma: "/kazanc", ozel_gunler: "/gunler", fotograftan_film: "/foto", urun_tanitimi: "/tanitim", oynatma_listeleri: "/listeler", ceviri: "/ceviri", yeni_baslik: "/basliklar", kanal_sayfasi: "/vitrin", rehber: "/rehber", nerede_kaldik: "/nerede",
-  plan: "/plan", acilis: "/acilis", ilham_kanallari: "/ilham",
+  plan: "/plan", acilis: "/acilis", ilham_kanallari: "/ilham", ayar_takimlari: "/takim",
 };
 
 const BAGLANTI = {
-  youtube: "/youtube_bagla", tiktok: "/sosyal bagla tiktok", instagram: "/sosyal bagla instagram", ikinci_youtube: "/sosyal bagla youtube",
+  youtube: "/youtube_bagla", tiktok: "/sosyal bagla tiktok", instagram: "/sosyal bagla instagram", ikinci_youtube: "/sosyal bagla youtube", telegram: "/sosyal bagla telegram",
   groq: "/anahtarlar groq", runpod: "/anahtarlar runpod", github: "/anahtarlar github", buffer: "/sosyal anahtar",
 };
 // Yazıyla basılabilen düğmeler: ekran açan, metin soran, senaryo yazan ya da kolayca geri alınan. Burada olmayan her düğme (para, silme,
 // yayın ve ileride eklenecekler) Mert'in önüne konur, dokunuşu o yapar.
 export const YAZIYLA_BASILAN = new RegExp(
   `^/(?:${[
-    "panel|anahtarlar|arge|ayarlar|bakiye|bildirimler|depolama|dizi|dizi_ac|dizi_bolum|dizi_yaz|dizi_yazdir|dizi_yeni|duzenle|film|film_sec|gecmis|gelistir|gpulist|hatirlat|is|is_altyazi|is_anlatici|is_kalite|is_kurgu|is_tasi",
+    "panel|anahtarlar|arge|ayarlar|bakiye|bildirimler|depolama|dizi|dizi_ac|dizi_bolum|dizi_yaz|dizi_yazdir|dizi_yeni|duzenle|film|film_sec|gecmis|gelistir|gpulist|hatirlat|is|is_altyazi|is_anlatici|is_kalite|is_kurgu|is_muzik|is_tasi",
     "istatistik|kapanma|karne|kat_video|kat_yt|kayit|kazanc|konusma|kuyruk|link|listeler|nerede|onaylar|onizle|ozel|podlar|rapor|rapor_ayar|rehber|repo|sahne|secim|secim_yaz|secim_devam|sessiz|sil_liste|sistem|site|trend",
     "uret_konu|uret_liste|uret_rastgele|uret_sec|uret_sihirbaz|uret_tarz|uret_yenile|uyari|video_ayar|video_durum|videolar|yardim|yeni_pod|yorumlar|youtube_bagla|yt",
-  ].join("|")})(?: |$)|^/(?:basliklar(?: yaz \\S+)?|ceviri|gunler(?: .+)?|ilham(?! sil).*|fikir(?! sil).*|foto(?! sil).*|sesim(?! sil).*|inceleme(?: haber.*)?|onarim|otofabrika|otopilot(?: (?:secenek|yaz|kapat))?|oylar|sosyal(?: (?:anahtar|bagla|hesap|sonuc|video|videolar|yazi|yenile)(?: .+)?)?|cizmeden \\S+(?: (?!sirala).*)?|takvim|telaffuz(?: ekle)?|yayin_mod|yedek(?: al)?|yorum(?! gonder)(?: .+)?)$`
+  ].join("|")})(?: |$)|^/(?:basliklar(?: yaz \\S+)?|ceviri|gunler(?: .+)?|ilham(?! sil).*|fikir(?! sil).*|foto(?! sil).*|sesim(?! sil).*|muzigim(?! sil).*|inceleme(?: haber.*)?|onarim|otofabrika|otopilot(?: (?:secenek|yaz|kapat|takim.*))?|oylar|takim(?! sil).*|sosyal(?: (?:anahtar|bagla|hesap|sonuc|video|videolar|yazi|yenile)(?: .+)?)?|cizmeden \\S+(?: (?!sirala).*)?|takvim|telaffuz(?: ekle)?|yayin_mod|yedek(?: al)?|yorum(?! gonder)(?: .+)?)$`
 );
 
 const UZUN_DUZELTME = 160; // harf; kısa düzeltmede asistanın yazdığı zaten her şeyi taşır
@@ -1007,7 +1007,7 @@ const videoMuDiyor = (cevap, metin) => /^[^.!?\n]+\?$/.test(cevap.trim()) && VID
 const FIKIR_SOZU = /(?:kenara|deftere|bir yere|bi yere)\s+(?:yaz(?!ı)|not)|not\s+(?:al(?!ı|mı)|et(?!ti|mi))|(?:sonra|ilerde|ileride)\s+(?:yapar[ıi]z|çekeriz|bakar[ıi]z)|ak[ıl]+[ıi]nda\s+tut(?!u)/iu;
 
 // ───────── Kısa söz: yapay zekâya sorulmadan anlaşılır ─────────
-const PLATFORM = /youtube|tiktok|instagram|groq|runpod|github|buffer/;
+const PLATFORM = /youtube|tiktok|instagram|telegram(?= (?:kanal|grub|grup))|groq|runpod|github|buffer/;
 const BAGLA_SOZU = /^(?:(?:hadi|tamam|evet|o zaman|şimdi|yeniden|tekrar|sen|kendin|onu|bunu)\s)*bağla(?:n|yal[ıi]m|sana|yıver|r m[ıi]s[ıi]n|yabilir misin)?$/;
 const OLDU_MU = /^(?:(?:peki|şimdi|e|ee|yani)\s)*(?:oldu|bağland[ıi]|bağl[ıi])\s?m[ıiuü](?:\s(?:şimdi|acaba|peki))?$/;
 // Google'da izin verdikten sonra açılmayan sayfayı hata sanan söz: doğrusu adresi kopyalamaktır, model "izinleri kontrol et" diyor.
@@ -1054,7 +1054,7 @@ const YAPAMAM = /(?:komut|yetki|özelli|işlev|seçene)\p{L}*(?:\s+\S+){0,5}\s+(
 const ASCII = { ı: "i", ğ: "g", ü: "u", ş: "s", ö: "o", ç: "c" };
 const adKoku = (x) => kokler(String(x).replace(/_/g, " ")).map((k) => k.replace(/[ığüşöç]/g, (h) => ASCII[h]));
 // Ekranın adında geçmeyen ama onu anlatan sözler.
-const ES_SOZ = { "/gunler": "bayram kandil yılbaşı sevgililer", "/basliklar": "izlenmeyen tutmayan", "/podlar": "makine sunucu", "/listeler": "playlist", "/link": "indir" };
+const ES_SOZ = { "/gunler": "bayram kandil yılbaşı sevgililer", "/basliklar": "izlenmeyen tutmayan", "/podlar": "makine sunucu", "/listeler": "playlist", "/link": "indir", "/sosyal": "yabancı sürüm" };
 /** Sözcükleri Mert'in yazısına en çok uyan ekran; berabere kalırsa ya da enAz sözcük tutmuyorsa "". */
 function yakinEkran(metin, enAz = 1) {
   const soz = adKoku(metin);

@@ -2,7 +2,7 @@
 
 Yayınlanan videonun yazısız görüntüsü ve okuması SAKLI klasöründe durur: en çok 10 video, 7 gün. Mert botta seçip sıraya koyunca
 (video/telegram/cizmeden.js) kuyruğa asıl işin kopyası girer: "hazir_video": "kurgu:<asıl iş>" ve "yeniden": {"asil", "ses", "ton",
-"paylas"}. Yenisi YouTube'a hep gizli yüklenir, herkese açmak Mert'in dokunuşuna kalır. Yalnız kapak değiştiyse ("kapak": YouTube'daki video)
+"muzik", "paylas"}. Yenisi YouTube'a hep gizli yüklenir, herkese açmak Mert'in dokunuşuna kalır. Yalnız kapak değiştiyse ("kapak": YouTube'daki video)
 yeni video yüklenmez, o videonun kapağı yenilenir. Saklama asıl üretimi hiçbir durumda düşürmez.
 """
 from __future__ import annotations
@@ -20,7 +20,7 @@ EN_COK_BAYT = 15 * 10**9        # saklananların toplamı
 EN_AZ_BOS = 20 * 10**9          # diskte bundan az yer kaldıysa saklanmaz
 EN_COK_BEKLEME = 1.5            # sözler görüntüden bundan uzunsa son kare göze batacak kadar donar (sn)
 ISARET = "kurgu:"
-_YERLER = {"klasor", "goruntu", "birlesik", "parcalar", "yuzler"}      # Kurgu'nun ayrı saklanan alanları; ötekiler, sonradan eklenen de, olduğu gibi yazılır
+_YERLER = {"klasor", "goruntu", "birlesik", "parcalar", "yuzler", "muzik_dosya"}      # Kurgu'nun ayrı saklanan alanları; ötekiler, sonradan eklenen de, olduğu gibi yazılır
 
 
 def _boyut(klasor: str) -> int:
@@ -99,7 +99,7 @@ def _ac(asil: str, klasor: str):
     return k._replace(boyut=tuple(x["boyut"])), x["yuzler"], [(no, os.path.join(depo, ad), sn) for no, ad, sn in x["satirlar"]], oa.Yerlesim(*x["yer"]), x["hizalar"]
 
 
-def kur(job: dict, metin: dict, kendi_ses, calistir, notlar: list[str]) -> str:
+def kur(job: dict, metin: dict, kendi_ses, calistir, notlar: list[str], muzik_dosya: str = "") -> str:
     """Düzeltilmiş videonun dosyası; yalnız kapak isteniyorsa kapağın yanında duracağı ad. Olmazsa RuntimeError."""
     import otonom_altyazi
     import otonom_audio as oa
@@ -112,7 +112,7 @@ def kur(job: dict, metin: dict, kendi_ses, calistir, notlar: list[str]) -> str:
     ruh = str(job.get("anlatici")) if istek.get("ton") and job.get("anlatici") in oa.RUHLAR else k.ruh
     cins = str(job.get("anlatici_cins")) if istek.get("ses") and job.get("anlatici_cins") in oa.CINSLER else k.cins
     stil, renk = otonom_altyazi.stil_sec(str(job.get("altyazi") or "oto"), ruh)
-    k = k._replace(ruh=ruh, cins=cins, stil=stil, renk=renk, muzik=str(job.get("muzik") or ""),
+    k = k._replace(ruh=ruh, cins=cins, stil=stil, renk=renk, muzik=str(job.get("muzik") or ""), muzik_dosya=muzik_dosya,
                    yuzler=lambda: u.kapak_yuzleri(k.birlesik, klasor, calistir) if yuzler is None else yuzler)
     if istek.get("kapak"):
         out = os.path.join(klasor, "kapak.mp4")
@@ -120,6 +120,11 @@ def kur(job: dict, metin: dict, kendi_ses, calistir, notlar: list[str]) -> str:
         if not os.path.isfile(out + ".kapak.jpg"):
             raise RuntimeError("kapak çizilemedi")
         return out
+    if istek.get("muzik"):              # istenen müzik çalınamıyorsa eskisinin aynısı yeniden yüklenmesin
+        try:
+            oa.kendi_muzigi(muzik_dosya)
+        except Exception as exc:
+            raise RuntimeError(f"yüklediğin müzik açılamadı ({str(exc)[:80]})") from exc
     if istek.get("ses") or istek.get("ton"):
         klon = bool(job.get("anlatici_kayit"))
         if klon and not kendi_ses:

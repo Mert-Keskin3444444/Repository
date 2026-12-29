@@ -20,7 +20,7 @@ const MOD = "yt_upload_mode";
 const AYARLAR = {
   "Takvim saatleri": ["yayin_takvim"],
   "Kalite Kapısı": ["kalite_kapisi"],
-  "Video ayarları": ["wiz_yayin", "wiz_sure", "wiz_res", "wiz_kurgu", "wiz_acilis", "wiz_konusma", "wiz_anlatici", "wiz_tts", "wiz_altyazi", "wiz_cins", "wiz_muzik", "wiz_imza", "wiz_abone", "okunus"],
+  "Video ayarları": ["wiz_yayin", "wiz_sure", "wiz_res", "wiz_kurgu", "wiz_acilis", "wiz_konusma", "wiz_anlatici", "wiz_tts", "wiz_altyazi", "wiz_cins", "wiz_muzik", "wiz_imza", "wiz_abone", "okunus", "muzigim"],
   "Bildirim, kapanma ve otopilot ayarları": ["panel_ayar", "pod_bosta_sn", "otopilot", "karne_kapali", "karne_ogrenme", "fikir_kapali", "gun_kapali", "plan_kapali", "yorum_kapali", "yorum_soz_kapali", "ceviri_kapali", "liste_kapali"],
 };
 /** Bot bunları her gün yeniler, bugünkü hep daha yenidir: yalnız burada hiç yoksa yedekten gelir. */
@@ -30,7 +30,7 @@ const BIRIKENLER = {
   "Botun kendi özelliklerinin kayıtları": ["ozellik_durum", ...Object.keys(OZELLIKLER).map((ad) => `ozellik_${ad}`)],
 };
 /** Bugünküler kalır, yedekte olup burada olmayanlar eklenir. Vakti geçmiş yayın eklenmez: zamanlayıcı onu hemen herkese açardı. */
-const LISTELER = { yayin_plani: ["Yayın sırası", 200], uret_kuyruk: ["Kuyruk", 30], uretim_gecmis: ["Üretim geçmişi", 200], diziler: ["Diziler", 30], fikirler: ["Fikir defteri", 50], secimler: ["Etkileşimli diziler", 30], kahramanlar: ["Fotoğraftan kahramanlar", 20], urunler: ["Ürünler", 20] };
+const LISTELER = { yayin_plani: ["Yayın sırası", 200], uret_kuyruk: ["Kuyruk", 30], uretim_gecmis: ["Üretim geçmişi", 200], diziler: ["Diziler", 30], fikirler: ["Fikir defteri", 50], secimler: ["Etkileşimli diziler", 30], kahramanlar: ["Fotoğraftan kahramanlar", 20], urunler: ["Ürünler", 20], takimlar: ["Ayar takımları", 8] };
 
 const coz = (x) => { try { return JSON.parse(x); } catch { return null; } };
 const liste = (x) => (Array.isArray(x) ? x : []);

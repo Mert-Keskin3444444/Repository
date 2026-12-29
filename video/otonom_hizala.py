@@ -16,6 +16,7 @@ import os
 import re
 import subprocess
 import sys
+import unicodedata
 
 import numpy as np
 
@@ -26,7 +27,12 @@ MODEL, SURUM = "mpoyraz/wav2vec2-xls-r-300m-cv8-turkish", "bdd0bb878d8bf59509611
 SR = 16000
 ONCE = .06              # model harfi, ses başladıktan en çok bu kadar sonra tanır; yazı sesten geç kalmasın
 GUVEN = .5              # satırın ortalama harf olasılığı bunun altındaysa metin ile ses tutmuyordur
-INGILIZCE = ("facebook/wav2vec2-base-960h", "22aad52d435eb6dbaf354bdad9b0da84ce7d6156")       # Apache 2.0
+YABANCI_MODEL = {       # hepsi Apache 2.0; İngilizcesi 0,4 GB, öteki ikisi 1,3'er GB: o dilde ilk videoda iner, ağ diskinde kalır
+    "en": ("facebook/wav2vec2-base-960h", "22aad52d435eb6dbaf354bdad9b0da84ce7d6156"),
+    "es": ("jonatasgrosman/wav2vec2-large-xlsr-53-spanish", "96d7e9b4e4a78af515a3c6d3cee7c0826045d276"),
+    "de": ("jonatasgrosman/wav2vec2-large-xlsr-53-german", "4b8a02957378d0f2da2ef74091156b032c485a89"),
+}
+KENDI_HARFI = {"es": "áéíñóúü", "de": "äöü"}        # o dilin modelinin a-z dışında tanıdıkları
 YABANCI = str.maketrans({"w": "v", "q": "k", "x": "ks", "â": "a", "î": "i", "û": "u", "é": "e"})
 SEMBOL = {"%": "yüzde", "₺": "lira", "$": "dolar", "€": "avro", "&": "ve", "+": "artı"}
 
@@ -38,16 +44,19 @@ def harfleri(soz: str) -> str:
 
 
 def model_adi(dil: str = "tr") -> tuple[str, str]:
-    return INGILIZCE if dil == "en" else (MODEL, SURUM)
+    return YABANCI_MODEL.get(dil, (MODEL, SURUM))
 
 
 def okunuslar(metin: str, dil: str = "tr") -> list[str]:
     """Her kelimenin söylenen harfleri: "2. kapı 28 TL" -> ["ikinci", "kapı", "yirmisekiz", "lira"]. Okunuş, anlatıcıya giden
     metni hazırlayan işlevden gelir: anlatıcı neyi okuyorsa seste o aranır. Okunuş cümleye bağlıdır ("2. kapı" ikinci, "2." iki),
-    bu yüzden cümle bütün hazırlanır, değişen yerler kelimelere en çok benzedikleri biçimde paylaştırılır. İngilizce metinde rakam yoktur
-    (otonom_dil.py), model büyük harf bekler."""
+    bu yüzden cümle bütün hazırlanır, değişen yerler kelimelere en çok benzedikleri biçimde paylaştırılır. Yabancı dildeki metinde rakam
+    yoktur (otonom_dil.py). İngilizcenin modeli büyük, ötekiler küçük harf bekler."""
     if dil == "en":
         return [re.sub(r"[^A-Z']", "", k.replace("\u2019", "'").upper()).strip("'") for k in metin.split()]
+    if dil in KENDI_HARFI:
+        return ["".join(c if c in KENDI_HARFI[dil] else re.sub(r"[^a-z]", "", unicodedata.normalize("NFD", c))
+                        for c in unicodedata.normalize("NFC", k).lower().replace("ß", "ss")) for k in metin.split()]
     kelimeler = metin.split()
     tek = [harfleri(metni_hazirla(k)) for k in kelimeler]
     soz = [h for h in map(harfleri, metni_hazirla(metin).split()) if h]
