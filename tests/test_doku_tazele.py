@@ -510,8 +510,8 @@ def gercekli(kimlikli, monkeypatch):
     monkeypatch.setattr(otonom_el, "puan", lambda kare, el: next(say.puan))
     insan = torch.zeros(1, 1, H, W)
     insan[..., INSAN:] = 1
-    say.gorulen = itertools.repeat(True)        # bulucu insanı bu çağrıda gördü mü
-    monkeypatch.setattr(d, "insan_bulucu", lambda cihaz: (None, lambda *resimler: (insan, insan) if next(say.gorulen) else None))
+    say.insan, say.gorulen = insan, itertools.repeat(insan)                   # bulucunun art arda gördükleri; None: insan yok
+    monkeypatch.setattr(d, "insan_bulucu", lambda cihaz: (None, lambda *resimler: None if (x := next(say.gorulen)) is None else (x, x)))
     monkeypatch.setattr(d, "el_bulucu", lambda cihaz, bul: (lambda g: [EL], lambda g: say.bulunan.pop(0) if say.bulunan else [orta]))
     return tmp_path, video, say
 
@@ -598,19 +598,26 @@ def _acik(y, ham):
     return (np.asarray(y, np.float32)[yer] - np.asarray(ham, np.float32)[yer]).mean((1, 2, 3)) - INCE[yer[1:]].mean()
 
 
-def test_insan_bir_karede_gozden_kacarsa_rengi_gidip_gelmez(gercekli, monkeypatch):
-    """#759'un okumasında bulundu: ortadaki karede insan bulunmayınca teni bir iki saniyeliğine videonun rengine dönüyordu."""
+@pytest.mark.parametrize("gorulen, en_az, kare", [("hiçbiri", d.INSAN_EN_AZ, 3), ("öbürü", d.INSAN_EN_AZ, 3), ("hiçbiri", 1.1, 2)])
+def test_insan_bir_karede_gozden_kacarsa_rengi_gidip_gelmez(gercekli, monkeypatch, gorulen, en_az, kare):
+    """#759'un okumasında bulundu: ortadaki karede insan bulunmayınca teni bir iki saniyeliğine videonun rengine dönüyordu. Yandaki kişi bulunup o
+    kaçtığında da öyleydi. Sonuncusu: taşınan yer kalmadı, insan kadrajdan çıktı."""
     tmp_path, video, say = gercekli
-    ham = np.stack(video)
-    for en_az, kare in ((d.INSAN_EN_AZ, 3), (1.1, 2)):                        # ikincisi: taşınan yer kalmadı, insan kadrajdan çıktı
-        monkeypatch.setattr(d, "INSAN_EN_AZ", en_az)
-        klasor, _ = _planla(tmp_path, video)
-        say.gorulen = itertools.chain([True] * 2, [False] * (2 if kare == 3 else 1), itertools.repeat(True))
-        assert d.ciz(str(klasor), "cpu", 1e6) == (3, 0)
-        acik = _acik(_uygula(klasor, video)[1], ham)
-        assert len([*klasor.glob("k_*.png")]) == kare and (np.ptp(acik) < 2) == (kare == 3), acik
-        for x in klasor.glob("k_*.png"):
-            x.unlink()
+    monkeypatch.setattr(d, "INSAN_EN_AZ", en_az)
+    klasor, _ = _planla(tmp_path, video)
+    yandaki = say.insan.clone()
+    yandaki[..., :165] = 0
+    eksik = yandaki if gorulen == "öbürü" else None
+    say.gorulen = itertools.chain([say.insan] * 2, [eksik] * (kare - 1), itertools.repeat(say.insan))
+    assert d.ciz(str(klasor), "cpu", 1e6) == (3, 0)
+    acik = _acik(_uygula(klasor, video)[1], np.stack(video))
+    assert len([*klasor.glob("k_*.png")]) == kare and (np.ptp(acik) < 2) == (kare == 3), acik
+
+
+def test_akisin_kaydirdigi_kenar_insan_sayilmaz():
+    m, kayan = torch.zeros(2, 1, 1, 416, 240)
+    m[..., 100:300, 60:120], kayan[..., 100:300, 60:128] = 1, 1
+    assert d._kacani_ekle((m, m), kayan, 1.0)[0] is m and d._kacani_ekle(None, kayan, 1.0)[0].mean() == kayan.mean()
 
 
 def test_kart_dolarsa_insan_modeli_birakilir_doku_kalir(gercekli, cizici, monkeypatch, capsys):

@@ -57,7 +57,7 @@ _SAKALSIZ = re.compile(r"\b(?:wom[ae]n|girls?|lad(?:y|ies)|female|(?:grand)?(?:m
 # Z-Image'a verilince tuğla duvar her çizimde biraz daha eridi, duvara olmayan bir lamba geldi.
 GERCEK_GUC = 0.3            # 9 adımın son üçü; bir fazlasında ağız kapandı, ıslak saç kurudu, monta her çizimde başka leke geldi
 # Eller: karenin bütünü çizilirken 40-100 piksellik elin parmakları bitişik kalıyordu. Her el bilekten bulunur, büyütülüp sahnenin kendi metniyle ayrıca çizilir
-INSAN_EN_AZ = 0.005         # bulucu bir karede insanı kaçırırsa önceki çizimden taşınan yeri kullanılır; karenin bu kadarı da kalmadıysa insan çıkıp gitmiştir
+INSAN_EN_AZ = 0.003         # bulucu bir karede insanı kaçırırsa önceki çizimden taşınan yeri kullanılır; karenin bu kadarı da kalmadıysa insan çıkıp gitmiştir
 EL_UYUM = 0.75                          # çizilen elin kırpığı öncekine en az bu kadar benzemeli: duruş ve tutulan eşya aynı kalsın
 KAYAN = 18, 34                          # taşınan çizimin altındaki video bu kadar ton değiştiyse (parmak kapandı) o yer bırakılmaya başlar, bırakılır
 KUTU = 512                  # büyütülen başın çizildiği boy
@@ -738,6 +738,19 @@ def _payi(yer, o: float):
     return _bul(F.max_pool2d(yer, k, 1, k // 2), 3 * o).clamp(0, 1)
 
 
+def _kacani_ekle(bulunan, kalan, o: float):
+    """bulunan (insan_bulucu'nun maskeleri ya da None), kalan'da olup onda olmayan insanla birlikte. kalan: önceki çizimdeki insanların bu kareye taşınan yeri.
+    Kişilerden biri tek karede gözden kaçınca teni bir iki saniyeliğine videonun turuncusuna dönerdi. İnce şerit akışın kaymasıdır, sayılmaz."""
+    import torch
+    import torch.nn.functional as F
+    ek, k = kalan if bulunan is None else kalan * (1 - bulunan[1]), 2 * round(5 * o) + 1
+    ek = torch.minimum(ek, F.max_pool2d(-F.max_pool2d(-ek, k, 1, k // 2), k, 1, k // 2))
+    if ek.mean() < INSAN_EN_AZ:
+        return bulunan
+    ek = ek, _payi(ek, o)
+    return ek if bulunan is None else tuple(map(torch.maximum, bulunan, ek))
+
+
 def insan_bulucu(cihaz: str):
     """(resimde bulunan insan ve el kutuları, insanların maskesi). Kare denetiminin bulucusu (otonom_denetci) kutuyu, SAM 2 içindeki insanı verir."""
     import otonom_denetci as o
@@ -758,10 +771,11 @@ def insan_bulucu(cihaz: str):
         çizimleri. Çizim geniş yere konur, başka karelere yalnız dar yerden olduğu gibi taşınır: paydaki kenar çizgisi omuzun arkasında gökte kaldı."""
         if not (kisiler := o.kisi_kutulari(bul(g), g.height)):
             return None
+        kisiler = sorted(kisiler, key=lambda k: (k[0] - k[2]) * (k[3] - k[1]))[:12]
         o_, yer = min(g.size) / 720, []
         with torch.inference_mode():
             for resim in (g, *cizimler):
-                x = ayir(images=resim, input_boxes=[[[float(v) for v in k] for k in kisiler[:8]]], return_tensors="pt")
+                x = ayir(images=resim, input_boxes=[[[float(v) for v in k] for k in kisiler]], return_tensors="pt")
                 y = ayiran(**x.to(cihaz), multimask_output=False).pred_masks.cpu()
                 yer.append(ayir.post_process_masks(y, x["original_sizes"].cpu(), binarize=False)[0].amax((0, 1)).gt(0).float()[None, None].to(cihaz))
             return _bul(yer[0], o_).clamp(0, 1), _payi(torch.stack(yer).amax(0), o_)
@@ -979,8 +993,8 @@ def ciz(klasor: str, cihaz: str = "cuda", sure: float = SURE, boru=None) -> tupl
             else:
                 o, ham = k.rengi_koru(klein(girdi), g), g
             insan = insani(g)
-            if insan is None and esleme is not None and kalan.mean() >= INSAN_EN_AZ:      # yoksa teni bir iki saniyeliğine videonun turuncusuna dönerdi
-                insan = kalan, _payi(kalan, olcek)
+            if esleme is not None:
+                insan = _kacani_ekle(insan, kalan, olcek)
             with torch.inference_mode():
                 x = _tensor(o, cihaz)
                 if onceki is None:
@@ -999,7 +1013,8 @@ def ciz(klasor: str, cihaz: str = "cuda", sure: float = SURE, boru=None) -> tupl
                         insan, yeni = None if esleme is None else insan, girdi
                     else:
                         yeni = _oturt(_tensor(yeni, cihaz), e, olcek)
-                        insan = insani(g, _resim(yeni)) or insan
+                        ikisi = insani(g, _resim(yeni))
+                        insan = insan if ikisi is None else ikisi if esleme is None else _kacani_ekle(ikisi, kalan, olcek)
                     if insan is not None:
                         # Teni gerçek renge ilk çizim döndürür. Sonrakiler onun ışığında kalır: yoksa mont her çizimde biraz daha soluyordu
                         yeni = yeni if esleme is None else _isigi_uydur(yeni, girdi, olcek).clamp(0, 1)
