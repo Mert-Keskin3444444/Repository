@@ -516,9 +516,13 @@ def process_job(job: dict, yt_mode: str, dil: str = "") -> None:
 
 
 def _cizmeden_duzelt(job: dict, metin: dict, dikey: bool, t0: float, asama) -> None:
-    """Biten videonun sesi, altyazısı ya da kapağı değişir, görüntüsü yeniden çizilmez (otonom_yeniden.py)."""
-    asama("1/2 Son kurgu yapılıyor, görüntü yeniden çizilmiyor")
+    """Biten videonun sesi, altyazısı ya da kapağı değişir, görüntüsü yeniden çizilmez; istenirse yalnız bir sahnesi çizilir (otonom_yeniden.py)."""
     istek, notlar, yol = job["yeniden"], [], None
+    if istek.get("sahne"):
+        os.environ.update(MERT_IS_ID=str(job["id"]), MERT_IS_BASLIK=metin["baslik"], MERT_IS_BITIS=str(_is_bitis))
+        asama(f"1/2 Görüntü: yalnız {istek['sahne']}. sahne yeniden çiziliyor")
+    else:
+        asama("1/2 Son kurgu yapılıyor, görüntü yeniden çizilmiyor")
     yayindaki = str(istek.get("kapak") or "")
     kendi_ses, uyari = otonom_sesim.kayit_al(job.get("anlatici_kayit") if istek.get("ses") or istek.get("ton") else None)
     try:
@@ -534,7 +538,9 @@ def _cizmeden_duzelt(job: dict, metin: dict, dikey: bool, t0: float, asama) -> N
             isi_bitir({"id": str(job["id"]), "sessiz": True})
             kapagi_gonder(yol, yayindaki, metin["baslik"], True)
         else:
-            _yayinla_ve_bitir(job, metin, "manuel", yol, dikey, True, t0, notlar, asama)
+            yuklenen = _yayinla_ve_bitir(job, metin, "manuel", yol, dikey, True, t0, notlar, asama)
+            if yuklenen and istek.get("sahne") and (sakli := otonom_yeniden.yenisini_sakla(job)):
+                bildir({"sakli": sakli, "sessiz": True}, deneme=2)
     finally:
         otonom_sesim.sil(kendi_ses)
         shutil.rmtree(otonom_yeniden.calisma(job), ignore_errors=True)

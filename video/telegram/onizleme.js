@@ -200,6 +200,16 @@ async function sahneSor(o, [, id, no, iz]) {
   return true;
 }
 
+/** n. sahnenin (0'dan) taslağını çizip yollar: { kimlik: yollandıysa resmin Telegram kimliği, hakBitti }. Biten videonun sahnesinde de kullanılır (cizmeden.js). */
+export async function sahneTaslagi(o, is, n) {
+  // Portre saklanmaz ama aynı tohumla aynı çıkar: tek sahne iki çizim harcar.
+  const hakVar = (await harcanan(o)) + 2 <= GUNLUK_CIZIM;
+  const { kareler: [kare], cizim, hakBitti } = o.env.AI && hakVar ? await sahneleriCiz(o, is, [n]) : { kareler: [], cizim: 0, hakBitti: !hakVar };
+  await harca(o, cizim);
+  const [kimlik] = (kare && (await albumYolla(o, [{ ...kare, yazi: yazisi(is, n) }]))) || [];
+  return { kimlik, hakBitti };
+}
+
 /** Sahne istemine yazılan yanıtsa sahneyi değiştirip yeniden çizer; değilse false. */
 export async function sahneYaniti(o, istem, metin) {
   const [, no, id, iz] = String(istem || "").match(SAHNE_ISTEMI) || [];
@@ -232,11 +242,7 @@ export async function sahneIstegiUygula(o, id, n, metin, iz) {
   if (!yeni) return olmadi(o, { is, metin: DEGISMIS, tus: yeniden(is) });
 
   const goruntu = yeni.sahne_promptlari[n] !== is.sahne_promptlari[n];
-  // Portre saklanmaz ama aynı tohumla aynı çıkar: tek sahne iki çizim harcar.
-  const hakVar = (await harcanan(o)) + 2 <= GUNLUK_CIZIM;
-  const { kareler: [kare], cizim, hakBitti } = goruntu && o.env.AI && hakVar ? await sahneleriCiz(o, yeni, [n]) : { kareler: [], cizim: 0, hakBitti: !hakVar };
-  await harca(o, cizim);
-  const [kimlik] = (kare && (await albumYolla(o, [{ ...kare, yazi: yazisi(yeni, n) }]))) || [];
+  const { kimlik, hakBitti } = goruntu ? await sahneTaslagi(o, yeni, n) : {};
   // Öteki resimler hâlâ geçerli: sonraki "Sahneleri Gör" hepsini yeniden çizmesin.
   const anahtar = `onizleme:${id}`, eski = await o.a.kvGet(o.env, anahtar, null, "json");
   if (kimlik && eski?.iz === resimIzi(is)) await o.env.CHAT_MEMORY.put(anahtar, JSON.stringify({ iz: resimIzi(yeni), kareler: eski.kareler.map((x) => (x.n === n ? { n, kimlik } : x)) }), { expirationTtl: SAKLA_SN });

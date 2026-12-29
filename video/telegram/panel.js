@@ -27,7 +27,7 @@ import { yorumZamanlayici } from "./yorum.js";
 import { ceviriSiraya, ceviriZamanlayici, cevrilmis } from "./ceviri.js";
 import { listeSiraya, listeZamanlayici } from "./oynatma.js";
 import { yayinKontrolZamanlayici } from "./yayin_kontrol.js";
-import { cizmedenTusu } from "./cizmeden.js";
+import { cizmedenTuslari } from "./cizmeden.js";
 import { GROQ, modelDurumu } from "./model.js";
 import { bostaSn, sureAdi } from "./kapanma.js";
 
@@ -412,7 +412,7 @@ async function isKarti(o, id, not = "") {
     [is.tarz && `🎨 ${e(is.foto?.tanitim ? "Ürün tanıtımı" : o.a.TARZLAR[is.tarz]?.ad || is.tarz)}`, is.anlatici && `🎙 ${anlaticiAdi(is.anlatici)}`, is.anlatici_kayit && "🎤 Klon ses"].filter(Boolean).join(" • ") || null,
     is.dizi ? `📺 ${e(is.dizi.ad)} • ${is.dizi.bolum}. bölüm` : null,
     is.yorum ? `💬 Başta görünen yorum: “${e(is.yorum)}”` : null,
-    is.yeniden ? "🎛 Çizmeden düzeltilecek, görüntüsü değişmez" : null,
+    is.yeniden ? (is.yeniden.sahne ? `🎬 Yalnız ${is.yeniden.sahne}. sahnesi yeniden çizilecek` : "🎛 Çizmeden düzeltilecek, görüntüsü değişmez") : null,
     is.foto ? `${is.foto.tanitim ? "🛍 Ürün" : "📸 Kahraman"}: ${e(is.foto.ad)}, ${e(is.foto.tanim)}` : null,
     [is.ara_cekimler?.length && (yakinPlanli(is) ? "🎬 Sinema kurgusu" : "⚡ Sade kurgu"), is.bolumler ? "" : `🔤 Altyazı: ${altyaziAdi(is.altyazi)}`, is.kapak && `🖼 ${e(is.kapak)}`].filter(Boolean).join(" • ") || null,
     is.yayin_ani ? `🗓 Yayın: ${gunluSaat(is.yayin_ani)}` : null,
@@ -650,7 +650,7 @@ async function videolarEkrani(o) {
 export async function videoKarti(o, id, not = "") {
   const token = await o.a.ytAccessToken(o.env);
   if (!token) return ytKopuk(o);
-  const [d, plan, koc, cizmeden, gecmis] = await Promise.all([yt(token, `videos?part=snippet,statistics,status&id=${encodeURIComponent(id)}`), oku(o, "yayin_plani", []), oku(o, "koc"), cizmedenTusu(o, id), gecmisOku(o)]);
+  const [d, plan, koc, cizmeden, gecmis] = await Promise.all([yt(token, `videos?part=snippet,statistics,status&id=${encodeURIComponent(id)}`), oku(o, "yayin_plani", []), oku(o, "koc"), cizmedenTuslari(o, id), gecmisOku(o)]);
   const v = d?.items?.[0];
   if (!v) return ciz(o, [`Video bulunamadı: ${e(d?.error?.message || id)}`], [[dugme("⬅ Videolarım", "/videolar"), ANA]]);
   const t = v.statistics || {};
@@ -683,7 +683,7 @@ export async function videoKarti(o, id, not = "") {
       [dugme("💡 Yeni Başlık", `/basliklar yaz ${id}`), dugme("✏️ Başlık", `/duzenle ytbaslik ${id}`), dugme("✏️ Açıklama", `/duzenle ytaciklama ${id}`)],
       koc?.videolar?.[id]?.terk?.sahne === 1 ? [dugme("🎣 Başka Açılışla Dene", `/acilis yaz ${id}`)] : null,
       [dugme("🌍 8 Dile Çevir", `/ceviri ${id}`), dugme("🔄 Yenile", `/yt ${id}`)],
-      cizmeden && [cizmeden],
+      cizmeden,
       [dugme("⬅ Videolarım", "/videolar"), ANA],
     ]
   );

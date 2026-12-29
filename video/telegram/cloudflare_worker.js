@@ -2891,9 +2891,10 @@ function yeniYer(ham, dunya, konu) {
 
 /**
  * Yazılmış işin yalnız bir sahnesini Mert'in isteğine göre değiştirir; öteki sahnelere harfi harfine dokunmaz. Kuyruğa yazmaz, verilen
- * işi değiştirmez: { senaryo, goruntu, soz } döner (goruntu ve soz: neyi değişti), olmazsa { hata }. sira 0'dan sayılır.
+ * işi değiştirmez: { senaryo, goruntu, soz } döner (goruntu ve soz: neyi değişti), olmazsa { hata }. sira 0'dan sayılır. sozSabit: okuması
+ * hazır videoda (cizmeden.js) yalnız görüntü değişir.
  */
-async function sahneDegistir(env, is, sira, istek, { butce = env.YAZIM_NOTU ? 150000 : 20000, iz = [] } = {}) {
+async function sahneDegistir(env, is, sira, istek, { butce = env.YAZIM_NOTU ? 150000 : 20000, iz = [], sozSabit: okundu = false } = {}) {
   const metin = tekSatir(istek).slice(0, 1000);
   const n = is?.sahne_promptlari?.length || 0;
   if (!n || is.bolumler || is.hazir_video) return { hata: "Bu işin tek tek değişen sahnesi yok." };
@@ -2908,7 +2909,7 @@ async function sahneDegistir(env, is, sira, istek, { butce = env.YAZIM_NOTU ? 15
   const kim = (i) => is.konusanlar?.[i]?.kim || "";
   const ton = sesTonu(is);
   // Etkileşimli bölümün son sözü izleyiciye iki yolu sorar, onu bot yazdı.
-  const sozSabit = !sozler[sira] || (sira === n - 1 && SECIMLI.test(konu));
+  const sozSabit = okundu || !sozler[sira] || (sira === n - 1 && SECIMLI.test(konu));
   const verilen = sozSabit ? "" : istenenTekSoz(metin);
   const stil = { ...(tarzBul(is.tarz) || TARZLAR.sinematik), karakter, gorsel: parca.gorsel };
   const sinir = sesSiniri(ton, sira, n);
@@ -4816,7 +4817,7 @@ async function uretimBildirimi(env, body) {
     acilacak = Boolean(takvim);
     if (is?.yeniden?.eski) {
       const planli = (await kvGet(env, "yayin_plani", [], "json")).some((p) => p.videoId === is.yeniden.eski);
-      mesaj.text += `\n\n🎛 Görüntü yeniden çizilmedi. ${planli ? "Eski video hâlâ takvimde; bunu açacaksan eskisini gizle, takvimden de çıkar." : "Eski video olduğu gibi duruyor; bunu açacaksan eskisini gizle."}`;
+      mesaj.text += `\n\n${is.yeniden.sahne ? `🎬 Yalnız ${is.yeniden.sahne}. sahnesi yeniden çizildi.` : "🎛 Görüntü yeniden çizilmedi."} ${planli ? "Eski video hâlâ takvimde; bunu açacaksan eskisini gizle, takvimden de çıkar." : "Eski video olduğu gibi duruyor; bunu açacaksan eskisini gizle."}`;
       mesaj.reply_markup.inline_keyboard.push([{ text: "🔒 Eskisini Gizle", callback_data: `+/yt_gizle ${is.yeniden.eski}` }]);
     }
   }
