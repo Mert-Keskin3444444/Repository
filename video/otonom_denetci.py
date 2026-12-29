@@ -373,6 +373,7 @@ def _baskasi(bas: str, ozel: str, ikinci: str = "") -> bool:
         adlar.add(c or ("woman" if kadin and not erkek or re.match("female", ilk, re.I) else "" if kadin and erkek else "man"))
     elif not re.search(r"\b(?:child|kid|teen\w*|toddler|baby|years?[- ]old)\b", ilk, re.I):
         adlar.add(_sahnedeki_adi(bas, ozel, ikinci))
+    adlar.update(k._yakinligi(bas, ikinci))         # "The granddaughter hugs her grandfather": kahramanın kendisidir, kişi ve el soruları düşmesin
     # "He sees her at the end of the pier": kahramanın olmayan zamir başka birini gösterir
     zamir = not ikinci and ((erkek and not kadin and re.search(r"\b(?:she|her)\b", ozel, re.I)) or
                             (kadin and not erkek and re.search(r"\b(?:he|him|his)\b", ozel, re.I)))
