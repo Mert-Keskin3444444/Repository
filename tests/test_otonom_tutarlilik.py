@@ -1421,6 +1421,21 @@ def test_gozbebegi_kan_kirmizisi_cizilmez(metin, beklenen):
     assert k.benzetmesiz(metin, cizim=True) == metin
 
 
+@pytest.mark.parametrize("metin, beklenen", [
+    ("His eyes glow with hope.", "His eyes sparkle with hope."), ("She looks up, eyes glowing with wonder.", "She looks up, eyes sparkling with wonder."),
+    ("The old man smiles, his eyes aglow with pride.", "The old man smiles, his eyes sparkling with pride."), ("Her glowing eyes follow the kite.", "Her sparkling eyes follow the kite."),
+    ("Her dark eyes glow softly in the candlelight.", "Her dark eyes sparkle softly in the candlelight."), ("He glares with fiery eyes.", "He glares with fierce eyes."),
+    ("Tears run down his cheeks and he wipes them with the back of his hand.", "A single tear runs down his cheek and he wipes it with the back of his hand."),
+    ("She wipes the tears from her face with both hands.", "She wipes a tear from her cheek with her thumb."),
+    *[(x, x) for x in ("His eyes glow red.", "Her eyes glow blue as she casts the spell.", "The wizard's eyes glow in his hood.", "The cat's eyes glow in the dark.", "The robot's eyes glow softly.",
+                       "A vampire with glowing eyes watches him.", "The lantern glows in front of her eyes.", "Fiery red hair falls over her green eyes.", "The glowing lamp lights his eyes.",
+                       "His eyes gleam with determination.", "Tears stream down his face as he cries.", "He wipes away his tears with his sleeve.")]])
+def test_goz_lamba_gibi_isik_sacmaz(metin, beklenen):
+    """"His eyes glow with hope" taksicinin gözüne sarı bir lamba çizdi, "fiery eyes" kor gibi yaktı (29 Aralık)."""
+    assert k.benzetmesiz(metin) == beklenen == k.benzetmesiz(beklenen)
+    assert k.benzetmesiz(metin, cizim=True) == metin
+
+
 SAKIN_STIL = "Quiet cinematic drama look, 40mm lens, natural light."
 
 

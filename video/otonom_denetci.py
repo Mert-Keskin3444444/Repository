@@ -270,7 +270,10 @@ _YASI_BELLI = re.compile(r"\bin (?:his|her|their) (?:(?:early|mid|late|middle)(?
 _KENDI_ISI = _adlar("rider bellhop editor dj fencer whaler harpooner carrier streamer vlogger influencer scout restorer calligrapher tanner miller brewer confectioner stranger "
                     "neighbor neighbour pastor kickboxer judoka karateka breakdancer freediver driller tracker valet toddler watcher maker master tuner ringer bearer sweep mason goatherd "
                     "hatter perfumer vintner cartographer bookbinder stationmaster forester luthier charioteer gondolier croupier bellboy dockworker crabber distiller chocolatier huntress "
-                    "outlaw gunslinger guerrilla scribe tinkerer ragpicker scavenger drifter loner exile")
+                    "outlaw gunslinger guerrilla scribe tinkerer ragpicker scavenger drifter loner exile tamer charmer herder slayer eater swallower thrower chaser prospector "
+                    "choreographer joiner mathematician bodybuilder retiree boatbuilder shipwright seer supermodel masseur steelworker dyer picker tuareg blonde "
+                    "brunette passenger busboy tween preteen octogenarian nonagenarian centenarian podcaster youtuber psychic expert saddler farrier wheelwright thatcher scaffolder "
+                    "sherpa headmaster principal dean orderly optician ascetic yogi sharpshooter mate aristocrat count laundress husband wife")
 
 
 def _insan(tarif: str) -> int:

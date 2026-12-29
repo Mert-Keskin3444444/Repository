@@ -256,9 +256,16 @@ def test_balikta_insan_bacagi_sorulur():
     assert 0.61 < d.ESIK["uzuv"] < 0.99 and d.onarim_metni(bas, soru) == ""
 
 
-@pytest.mark.parametrize("isi", ["bird watcher", "luthier", "piano tuner", "chimney sweep", "stonemason", "cartographer", "gondolier", "bell ringer", "kite maker", "outlaw", "drifter"])
+@pytest.mark.parametrize("isi", ["bird watcher", "luthier", "piano tuner", "chimney sweep", "stonemason", "cartographer", "gondolier", "bell ringer", "kite maker", "outlaw", "drifter",
+                                 "lion tamer", "snake charmer", "goat herder", "dragon slayer", "fire eater", "knife thrower", "gold prospector", "choreographer", "shipwright", "sherpa",
+                                 "headmaster", "husband", "wife", "octogenarian"])
 def test_seyrek_meslek_insan_sayilir(isi):
     assert d._insan(f"A {isi} with white hair, wearing a khaki vest.") == 1
+
+
+@pytest.mark.parametrize("tarif", ["A giant anteater with a long snout.", "A ship model with white sails.", "A laser printer with a red light.", "A goat with a bell.", "An elephant matriarch with long tusks."])
+def test_meslege_benzeyen_ad_insan_sayilmaz(tarif):
+    assert not d._insan(tarif)
 
 
 def test_tek_goz_sahnelerde_iki_goz_diye_sorulur():
