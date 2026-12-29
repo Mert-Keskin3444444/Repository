@@ -251,7 +251,7 @@ def satirlari_ayir(metin: str) -> list[str]:
     for ham in (metin or "").split("|||"):
         s = re.sub(r"\([^)]*\)|\[[^\]]*\]|#\w+|[*_`~\"“”«»]", " ", ham)
         s = re.sub(r"^\s*(?:anlatıcı|anlatici|dış ses|dis ses|sahne\s*\d+)\s*:\s*", "", s, flags=re.I)
-        s = re.sub(r"[^\w\s.,!?…:;'’%&/+\-–—₺$€£°²³]", " ", s.replace("−", "-"))       # simgeler okunur ve altyazıda yazar
+        s = re.sub(r"[^\w\s.,!?…:;'’%&/+\-–—₺$€£°²³¿¡]", " ", s.replace("−", "-"))       # simgeler okunur ve altyazıda yazar
         s = re.sub(r"\s+([.,!?…:;])", r"\1", " ".join(s.split())).rstrip(" -–—,;:")
         s = re.sub(r"^(?:[\s–—,;:]|-(?!\d))+", "", s)          # konuşma çizgisi gider, "-40 derece" eksi kalır
         if s and s[-1] not in ".!?…":
@@ -412,14 +412,37 @@ DUYULAN_DB, PES_EN_COK_DB = -6.0, -18.0       # müziğin 250 Hz üstü, toplam�
 MUZIK_DIZIN = str(KOK / "muzik")        # repoda gelen küçük CC0 seçki: pod'da indirme beklenmez
 
 
-def muzik_sec(ruh: str, sure: float, tohum: int, kesmeler: list[float] = (), dikis: float = 0.0):
+KENDI_MUZIK_SN = 300                    # yüklenen müziğin yalnız başı okunur: saatlik kayıt belleği doldurmasın
+
+
+def kendi_muzigi(yol: str) -> np.ndarray:
+    """Mert'in botta (/muzigim) yüklediği müzik [n, 2]; çalınamayacak dosyada nedeniyle hata yükselir."""
+    import muzik_kutuphanesi as mk
+    import sfx_miks as sm
+
+    x = mk.oku(yol, 2, KENDI_MUZIK_SN)
+    if len(x) < 3 * SR:
+        raise ValueError("3 saniyeden kısa")
+    if sm.rms(x) < 1e-3:
+        raise ValueError("içinde ses yok")
+    return x
+
+
+def muzik_sec(ruh: str, sure: float, tohum: int, kesmeler: list[float] = (), dikis: float = 0.0, kendi: str = ""):
+    """(videonun boyunda müzik [n, 2], not). kendi: Mert'in yüklediği müziğin dosyası; kullanılamazsa kütüphane müziği çalar."""
     import muzik_kutuphanesi as mk
 
+    uyari = ""
+    if kendi:
+        try:
+            return duyulur(mk.kurguya_uydur(kendi_muzigi(kendi), sure, kesmeler, tohum, dikis)), "müzik senin yüklediğin"
+        except Exception as exc:
+            uyari = f"UYARI: yüklediğin müzik açılamadı, hazır müzik çaldı ({str(exc)[:80]}), "
     katalog, _ = mk.katalog_yukle(MUZIK_DIZIN)
     klipler = {k["dosya"]: k for tur in katalog.values() for k in tur}
     secenek = RUHLAR[ruh].muzik
     k = klipler[secenek[tohum % len(secenek)] + ".opus"]
-    return duyulur(mk.kurguya_uydur(mk.oku(k["yol"], 2), sure, kesmeler, tohum // len(secenek), dikis)), f"müzik {k['dosya']} ({k['lisans']})"
+    return duyulur(mk.kurguya_uydur(mk.oku(k["yol"], 2), sure, kesmeler, tohum // len(secenek), dikis)), f"{uyari}müzik {k['dosya']} ({k['lisans']})"
 
 
 def duyulur(x: np.ndarray) -> np.ndarray:
@@ -517,12 +540,13 @@ def son_nefes(ses: np.ndarray, kesmeler: list[float]) -> np.ndarray | None:
 
 def miks_yaz(satirlar, yer: Yerlesim, ruh: str, sahne_kesmeleri: list[float], out_wav: str, tohum: int = 0,
              parca_promptlari: list[str] = (), klipler: list[str] = (), muzik_duzeyi: str = "",
-             basa_don: bool = False) -> str:
+             basa_don: bool = False, kendi_muzik: str = "") -> str:
     """satirlar: [(no, wav, süre)]. Tam `yer.sure` uzunlukta, stereo, HEDEF_LUFS düzeyinde wav yazar; kullanılan müziği ve ortam sesini döndürür.
     parca_promptlari: 5 sn'lik parçaların promptları; sahnenin yerine uyan ortam sesi bunlardan seçilir.
     klipler: parça başına görüntü; yürüyen insanın adım sesleri görüntüyle aynı anda konur (otonom_ayak); çarpan kapı, düşen taş,
     çatlayan duvar ve kırılan camın sesi de (otonom_olay). muzik_duzeyi: MUZIK_PAYI'ndaki ad; ortam ve olay sesleri ondan etkilenmez.
-    basa_don: bitince kendiliğinden başa dönen Short. Müzik ve ortam sönmez, sonları başlarına bağlanır: dönüşte sessizlik duyulmaz."""
+    basa_don: bitince kendiliğinden başa dönen Short. Müzik ve ortam sönmez, sonları başlarına bağlanır: dönüşte sessizlik duyulmaz.
+    kendi_muzik: Mert'in yüklediği müzik dosyası; boşsa ya da açılamazsa kütüphane müziği çalar."""
     import muzik_kutuphanesi as mk
     import sfx_miks as sm
 
@@ -534,7 +558,7 @@ def miks_yaz(satirlar, yer: Yerlesim, ruh: str, sahne_kesmeleri: list[float], ou
         ses[b:b + len(x)] += x
     pay, not_ = MUZIK_PAYI.get(muzik_duzeyi, (1.0, ""))
     try:
-        muzik, bilgi = muzik_sec(ruh, yer.sure, tohum, sahne_kesmeleri, SON_SONME * basa_don)
+        muzik, bilgi = muzik_sec(ruh, yer.sure, tohum, sahne_kesmeleri, SON_SONME * basa_don, kendi_muzik if pay else "")
         bilgi = "müziksiz" if not pay else bilgi + not_
         # Müzik vuruşla girer ve kesmedeki vuruşu duyulsun diye sözden ancak 0,1 sn önce kısılmaya başlar
         muzik = sm.muzik_izi(ses, n, bool(satirlar), muzik, MUZIK_ARA_DB, giris=0.01, once=0.1, son=SON_DONUS,

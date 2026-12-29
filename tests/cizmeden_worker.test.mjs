@@ -184,6 +184,37 @@ test("müzik düzeyi değişir, yanlış okunan söz aynı sesle baştan okutulu
   assert.deepEqual([yeni.anlatici_cins, yeni.yeniden.ses, yeni.yeniden.ton], ["erkek", true, false]);
 });
 
+test("biten videoya Mert'in kendi müziği konur; hazır müziğe dönülünce kalkar, silinen müzik söylenir", async () => {
+  const MUZIKLER = { secili: "", liste: [{ id: "m1", ad: "Şarkım", sn: 95, ts: 1, dosya: ["Audio", "X"] }, { id: "m2", ad: "Öteki", sn: 0, ts: 2, dosya: ["Audio", "Y"] }] };
+  let b = kur({ is: { muzik: "yok" }, kv: { muzigim: MUZIKLER } });
+  assert.ok(veri(await b.dokun(`${DUGME} muzik`)).includes(`${DUGME} muzik parca:m1`));
+  assert.match((await b.dokun(`${DUGME} muzik parca:m1`)).text, /Müzik: 🔇 yok, yenisi <b>🎼 Şarkım<\/b>/);
+  await b.dokun(`${DUGME} sirala`);
+  let [yeni] = await b.kuyruk();
+  assert.deepEqual([yeni.muzik_kayit, yeni.muzik, yeni.yeniden.muzik, yeni.yeniden.ses], [{ id: "m1", ad: "Şarkım" }, "oto", true, false]);
+
+  const KENDI = { is: { muzik_kayit: { id: "m1", ad: "Şarkım" } }, kv: { muzigim: MUZIKLER } };
+  b = kur(KENDI);
+  assert.match((await b.dokun(DUGME)).text, /Müzik: 🎼 Şarkım\n/);
+  await b.dokun(`${DUGME} muzik parca:m1`); // zaten çalan
+  assert.match((await b.dokun(`${DUGME} sirala`)).text, /Önce neyin/);
+  await b.dokun(`${DUGME} muzik parca:hazir`);
+  await b.dokun(`${DUGME} sirala`);
+  [yeni] = await b.kuyruk();
+  assert.deepEqual(["muzik_kayit" in yeni, yeni.yeniden.muzik], [false, undefined]);
+
+  b = kur(KENDI); // müziğe dokunulmazsa eskisi kalır
+  await b.dokun(`${DUGME} altyazi karaoke`);
+  await b.dokun(`${DUGME} sirala`);
+  assert.deepEqual((await b.kuyruk())[0].muzik_kayit, { id: "m1", ad: "Şarkım" });
+
+  b = kur({ kv: { muzigim: MUZIKLER } });
+  await b.dokun(`${DUGME} muzik parca:m2`);
+  b.store.set("muzigim", JSON.stringify({ secili: "", liste: [] }));
+  await b.dokun(`${DUGME} sirala`);
+  assert.equal((await b.kuyruk()).length, 0, "silinen müzikle iş sıraya girmez");
+});
+
 test("ilk videoya verilen yayın saati düzeltilene geçmez; Mert ona ayrıca saat verirse uyulur", async () => {
   const an = Date.now() + 5 * 3600000;
   for (const saat of [0, an]) {

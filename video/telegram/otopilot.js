@@ -7,8 +7,9 @@
  * Kayıtlar: otopilot (VARSAYILAN'ın alanları + acildi, itibaren), otopilot_gun { gun, verilen, seans, pay, deneme, son, acilamadi, bitti },
  * pod_harcama { bas, son, acik, gunler: { "2027-01-04": $ } }: açık podun gerçek süresi (podSaati).
  */
-import { A40_SAAT, ANA, baglanti, ciz, dugme, gecmisOku, gun, hesap, ist, MOD_ADI, ortalama, para, parcala, uretimMi } from "./panel.js";
+import { A40_SAAT, ANA, baglanti, ciz, dugme, e, gecmisOku, gun, hesap, ist, MOD_ADI, ortalama, para, parcala, uretimMi } from "./panel.js";
 import { fikirSatiri } from "./fikir.js";
+import { takimAdi, takimSecEkrani, uretimTakimi } from "./takim.js";
 import { gunluSaat } from "./takvim.js";
 
 const SAAT = 3600000;
@@ -27,6 +28,7 @@ const VARSAYILAN = {
   acik: false, mod: "saat", saatler: ["09:00"], gunler: "", // gunler: "" her gün, yoksa "12345" (pazartesi 1, pazar 7)
   kota: 0, gunluk: 1, sinir: 10, taban: 0, // kota: günlük video sayısı; sinir, taban: 0 kapalı
   bitis: 0, mola: false, haber: true, hatada: true, // hatada: art arda üç hatada kendini kapatır
+  takim: "", // ayar takımının kimliği (takim.js); boşsa o günkü video ayarları
 };
 const SECENEK = { gunluk: [1, 2, 3, 5, 10], sinir: [0, 10, 20, 50, 100], taban: [0, 5, 10, 20], sure: [0, 1, 3, 7, 30] };
 const ARALIK = { kota: [0, 50], gunluk: [0.5, 100], sinir: [0, 1000], taban: [0, 1000], sure: [0, 365] };
@@ -234,8 +236,9 @@ async function otopilotEkrani(o, ayar, d, not = "") {
   );
 }
 
-const secenekEkrani = (o, ayar, not = "") =>
-  ciz(
+const secenekEkrani = async (o, ayar, not = "") => {
+  const takim = await takimAdi(o, ayar.takim);
+  await ciz(
     o,
     [
       not ? `${not}\n` : null,
@@ -245,6 +248,7 @@ const secenekEkrani = (o, ayar, not = "") =>
       `📅 <b>Süre:</b> ${ayar.bitis ? `${gunluSaat(ayar.bitis - 60000).split(" ").slice(0, -1).join(" ")} sonuna kadar` : "süresiz"}`,
       `🛡 <b>30 günlük sınır:</b> ${ayar.sinir ? para(ayar.sinir) : "kapalı, yalnız günlük kota geçerli"}`,
       `🏦 <b>Hesapta kalsın:</b> en az ${para(Math.max(ayar.taban, o.a.OTOFABRIKA_MIN_BAKIYE))}`,
+      `🎚 <b>Ayar takımı:</b> ${takim ? e(takim) : "yok, o günkü video ayarlarınla üretir"}`,
       "",
       "🌙 Gece molası: aralıksız üretim 00:00-08:00 arası durur.",
       "🧯 Hatada dur: art arda üç üretim başarısız olursa kendini kapatır.",
@@ -257,9 +261,11 @@ const secenekEkrani = (o, ayar, not = "") =>
       sec("taban", ayar.taban, (x) => (x ? `🏦 $${x}` : "🏦 Kapalı")),
       [anahtar(ayar.mola, "Gece molası", "mola"), anahtar(ayar.hatada, "Hatada dur", "hatada"), anahtar(ayar.haber, "Başlangıç haberi", "haber")],
       [dugme("🎛 Video Ayarları", "/video_ayar"), dugme("🗓 Yayın Takvimi", "/takvim"), dugme("📊 Karne", "/karne")],
-      [dugme("⬅ Otopilot", "/otopilot"), ANA],
+      [dugme(`🎚 Takım${takim ? `: ${takim}` : ""}`, "/otopilot takim"), dugme("⬅ Otopilot", "/otopilot")],
+      [ANA],
     ]
   );
+};
 
 const ISTEM = "✈️ Otopilot ayarı\n";
 const ORNEK = "günde 5 video, en çok 3 dolar, saat 14:30 ve 21:00";
@@ -322,7 +328,12 @@ export async function otopilotKomutu(cmd, parts, o) {
     else await kaydet(o, { gunler: gunler.length === 7 ? "" : gunler }, "✅ Günler değişti.", secenekEkrani);
   } else if (sayisi) await kaydet(o, { [is]: is === "kota" ? Math.round(Number(deger)) : Number(deger) }, "✅ Kaydedildi.", ["kota", "gunluk"].includes(is) ? otopilotEkrani : secenekEkrani);
   else if (["mola", "hatada", "haber"].includes(is)) await kaydet(o, { [is]: !ayar[is] }, `✅ ${ayar[is] ? "Kapatıldı" : "Açıldı"}.`, secenekEkrani);
-  else if (is === "secenek") await secenekEkrani(o, ayar);
+  else if (is === "takim" && !deger) await takimSecEkrani(o, ayar.takim);
+  else if (is === "takim") {
+    const ad = await takimAdi(o, deger);
+    if (ad || deger === "yok") await kaydet(o, { takim: ad ? deger : "" }, ad ? `✅ Otopilot artık <b>${e(ad)}</b> takımıyla üretir.` : "✅ Otopilot o günkü video ayarlarınla üretir.", secenekEkrani);
+    else await takimSecEkrani(o, ayar.takim);
+  } else if (is === "secenek") await secenekEkrani(o, ayar);
   else if (is === "yaz") await istemAc(o);
   else await otopilotEkrani(o, ayar, await oku(o, "otopilot_gun"));
   return true;
@@ -405,6 +416,7 @@ export async function otopilotZamanlayici(o, bakiye, acikPod) {
   const pay = araliksiz ? yeni : yeni + Math.min(kuyruk.length, kotadan);
   if (acikPod > 0) {
     await kaydet({ verilen: d.verilen + yeni, deneme: 0 });
+    if (yeni) await uretimTakimi(o, ayar.takim);
     await Promise.all([env.CHAT_MEMORY.put("otofabrika_kalan", String(kalan + yeni)), env.CHAT_MEMORY.put("otofabrika_mode", "on")]);
     return;
   }
@@ -419,6 +431,7 @@ export async function otopilotZamanlayici(o, bakiye, acikPod) {
   // Önce kayıt: tur yarıda kalırsa 15 dakika sonra ikinci pod açılmasın.
   const deneme = d.deneme + 1, sonra = { deneme, son: simdi, pay, verilen: d.verilen + pay };
   await kaydet({ ...sonra, acilamadi: false });
+  if (yeni) await uretimTakimi(o, ayar.takim);
   await Promise.all([env.CHAT_MEMORY.put("otofabrika_kalan", String(yeni)), env.CHAT_MEMORY.put("otofabrika_mode", yeni ? "on" : "off")]);
   const { pod } = yeni ? await a.fabrikaBaslat({ ...o, messageId: null }) : { pod: await a.uretimPoduAc(env) };
   if (pod?.ikinci) {

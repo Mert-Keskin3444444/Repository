@@ -2,7 +2,7 @@
  * Sosyal medya hesapları (/sosyal, /hesaplar): bağlama, listeleme, açıp kapatma, gün ve saat seçme. Yükleme sosyal_yayin.js'te.
  *
  * TikTok ve Instagram Buffer üzerinden bağlanır (nedeni buffer.js'in başında): Mert'ten istenen tek bilgi Buffer anahtarıdır. Ek YouTube
- * kanalı Google izniyle doğrudan bağlanır. Bot ikisini de şifreleyip saklar (anahtar.js), yapıştırılan anahtarın mesajını siler.
+ * kanalı Google izniyle, Telegram kanalı seçilerek (sosyal_telegram.js) doğrudan bağlanır. Bot ikisini de şifreleyip saklar (anahtar.js), yapıştırılan anahtarın mesajını siler.
  */
 import { coz, sifrele, youtubeBagla } from "./anahtar.js";
 import { bufferHesaplari } from "./buffer.js";
@@ -13,8 +13,9 @@ import { sayi } from "./sosyal_karne.js";
 import { gunlukSonuc, sonucEkrani } from "./sosyal_sonuc.js";
 import { dolguAyarla, dolguEkrani, dolguIlerlet } from "./sosyal_dolgu.js";
 import { yaziIste, yaziYaniti } from "./sosyal_video.js";
-import { anaKanalYaz, hesapAdi, PLATFORMLAR } from "./sosyal_platform.js";
+import { anaKanalYaz, hesapAdi, PLATFORMLAR, SURUMLER } from "./sosyal_platform.js";
 import { engeli, hesapOku, hesapYaz, isOku, kartAc, paylas, sosyalIlerlet, vazgec, yenidenDene } from "./sosyal_yayin.js";
+import { iletilenKanal, kanalBilgisi, kanalIste, kanalSecildi, kanalVazgec } from "./sosyal_telegram.js";
 import { kanalJetonu } from "./sosyal_youtube.js";
 import { takvimSaatleri, TAKVIM_SAATLERI } from "./takvim.js";
 
@@ -32,7 +33,7 @@ const kanalAdresi = (id) => `https://www.youtube.com/channel/${id}`;
 const profili = (h) => (h.gizli ? kanalAdresi(h.kanal) : h.link);
 const baglantili = (yazi, adres) => (adres ? `<a href="${e(adres).replace(/"/g, "&quot;")}">${e(yazi)}</a>` : e(yazi));
 const kanalSayilari = (k) => `👥 ${sayi(k.abone)} abone • 🎬 ${sayi(k.video)} video • 👁 ${sayi(k.izlenme)} izlenme`;
-const durumu = (h) => (engeli(h) ? `⚠️ ${engeli(h)}` : h.acik ? `🟢 ${zamani(h)}` : "⚪ kapalı") + (h.dil === "en" ? " • 🗣 İngilizce" : "");
+const durumu = (h) => (engeli(h) ? `⚠️ ${engeli(h)}` : h.acik ? `🟢 ${zamani(h)}` : "⚪ kapalı") + (h.dil ? ` • 🗣 ${SURUMLER[h.dil].ad}` : "");
 
 /**
  * Botun asıl YouTube kanalı, ekran açılınca Google'a sorulur: izni kapanan kanal bağlı görünmesin.
@@ -54,7 +55,7 @@ async function anaKanal(o) {
 async function anaEkran(o, not = "") {
   const [{ baglantilar, hesaplar }, ana] = await Promise.all([hesapOku(o), anaKanal(o)]);
   const bozuk = baglantilar.some((b) => b.bozuk);
-  const eksik = Object.keys(TARIF).filter((p) => !hesaplar.some((h) => h.platform === p));
+  const eksik = [...Object.keys(TARIF), "telegram"].filter((p) => !hesaplar.some((h) => h.platform === p));
   await ciz(
     o,
     [
@@ -95,11 +96,13 @@ const anahtarBekle = (o) => o.env.CHAT_MEMORY.put("sosyal_istem", "1", { expirat
 
 async function baglaEkrani(o, platform) {
   if (platform === "youtube") return youtubeBagla(o, true);
+  if (platform === "telegram") return kanalIste(o);
   const { baglantilar } = await hesapOku(o);
   if (!TARIF[platform]) {
     return ciz(o, ["➕ <b>HESAP BAĞLA</b>", "", "Hangisini bağlayalım?"], [
       [dugme("🎵 TikTok", "/sosyal bagla tiktok"), dugme("📸 Instagram", "/sosyal bagla instagram")],
       [dugme("▶️ Başka YouTube Kanalı", "/sosyal bagla youtube")],
+      [dugme("📢 Telegram Kanalı ya da Grubu", "/sosyal bagla telegram")],
       [dugme("⬅ Geri", "/sosyal"), ANA],
     ]);
   }
@@ -174,24 +177,25 @@ async function hesapEkrani(o, id, not = "") {
       `<b>${e(hesapAdi(h))}</b>`,
       h.kullanici && h.kullanici !== h.ad ? `@${e(h.kullanici)}` : null,
       durumu(h),
-      kanal ? kanalSayilari(kanal) : null,
+      kanal ? kanalSayilari(kanal) : h.uye ? `👥 ${sayi(h.uye)} ${h.grup ? "üye" : "abone"}` : null,
       h.ana ? null : yuklenen.length ? `📤 Bottan son yükleme: ${tarih(Math.max(...yuklenen.map((i) => i.bitti || i.ts)))}` : "📤 Bottan henüz video yüklenmedi",
       izinSonu(h.biter),
       h.kisisel ? "\nInstagram uygulamasında Ayarlar → Hesap türü ve araçlar → Profesyonel hesaba geç (ücretsiz). Sonra Buffer'da hesabı yeniden bağla ve Yenile'ye bas." : null,
       engel ? null : "",
       engel ? null : h.plan ? "Videolar sırayla bu gün ve saatlere konur, her saate bir video." : "Video YouTube'da yayınlanınca, en geç 15 dakika içinde buraya da yüklenir.",
-      ...(!engel && h.dil === "en" ? await dilSatirlari(o) : []),
+      !engel && h.platform === "telegram" ? "Başlığı, açıklaması ve YouTube düğmesiyle gider. YouTube'da herkese açılmamış video gitmez." : null,
+      ...(!engel && h.dil ? await dilSatirlari(o, h.dil) : []),
       eskiler.satir,
     ],
     [
       adres ? [git("🔗 Profili Aç", adres)] : null,
-      engel ? (h.ana ? null : h.gizli ? [dugme("🔑 Kanalı Yeniden Bağla", "/sosyal bagla youtube", "primary")] : [git("🔧 Buffer'da Düzelt", KANALLAR), dugme("🔄 Yenile", "/sosyal yenile")]) : [h.acik ? dugme("⏸ Kapat", `/sosyal ac ${id} 0`) : dugme("▶️ Aç", `/sosyal ac ${id} 1`, "success")],
+      engel ? (h.ana ? null : h.platform === "telegram" ? [dugme("🔄 Yeniden Dene", `/sosyal kanal ${h.kanal}`), dugme("📢 Yeniden Bağla", "/sosyal bagla telegram", "primary")] : h.gizli ? [dugme("🔑 Kanalı Yeniden Bağla", "/sosyal bagla youtube", "primary")] : [git("🔧 Buffer'da Düzelt", KANALLAR), dugme("🔄 Yenile", "/sosyal yenile")]) : [h.acik ? dugme("⏸ Kapat", `/sosyal ac ${id} 0`) : dugme("▶️ Aç", `/sosyal ac ${id} 1`, "success")],
       ...(engel
         ? []
         : [
             [dugme(`${h.plan ? "" : "✅ "}YouTube ile Birlikte`, `/sosyal plan ${id} 0`), dugme(`${h.plan ? "✅ " : ""}Gün ve Saat Seç`, `/sosyal plan ${id} 1`)],
             ...(h.plan ? [GUNLER.slice(0, 4).map(gunDugmesi), GUNLER.slice(4).map(gunDugmesi), TAKVIM_SAATLERI.map((s) => dugme(`${saatler.includes(s) ? "✅" : ""}${saatAdi(s)}`, `/sosyal saat ${id} ${s}`))] : []),
-            [dugme(`${h.dil ? "" : "✅ "}🗣 Türkçe`, `/sosyal dil ${id} tr`), dugme(`${h.dil ? "✅ " : ""}🗣 İngilizce`, `/sosyal dil ${id} en`)],
+            ...[["tr", "en"], ["es", "de"]].map((cift) => cift.map((d) => dugme(`${(h.dil || "tr") === d ? "✅ " : ""}🗣 ${SURUMLER[d]?.ad || "Türkçe"}`, `/sosyal dil ${id} ${d}`))),
           ]),
       eskiler.tus,
       [dugme("🗑 Bağlantıyı Kaldır", `/sosyal kaldir ${h.b || h.id}`), dugme("⬅ Geri", "/sosyal")],
@@ -208,7 +212,7 @@ async function videolarEkrani(o) {
   };
   await ciz(
     o,
-    ["🎬 <b>VİDEOLAR</b>", "Son videoların dosyası botta 30 gün durur; istediğini şimdi paylaşabilir ya da dosyasını alabilirsin. Kendi videonu paylaşmak için bota gönder (en çok 20 MB).", "", ...(metalar.length ? metalar.map(({ id, meta }, i) => `<b>${i + 1}.</b> ${meta.dil ? "🇬🇧 " : ""}${e(kisa(meta.baslik, 80))}\n     ${ozet(id)}`) : ["Henüz video yok. Üretilen videolar burada görünür."])],
+    ["🎬 <b>VİDEOLAR</b>", "Son videoların dosyası botta 30 gün durur; istediğini şimdi paylaşabilir ya da dosyasını alabilirsin. Kendi videonu paylaşmak için bota gönder (en çok 20 MB).", "", ...(metalar.length ? metalar.map(({ id, meta }, i) => `<b>${i + 1}.</b> ${meta.dil ? `${SURUMLER[meta.dil].bayrak} ` : ""}${e(kisa(meta.baslik, 80))}\n     ${ozet(id)}`) : ["Henüz video yok. Üretilen videolar burada görünür."])],
     [...[0, 4].map((n) => metalar.slice(n, n + 4).map(({ id }, i) => dugme(`${n + i + 1}`, `/sosyal video ${id}`))), [dugme("⬅ Sosyal Medya", "/sosyal"), ANA]]
   );
 }
@@ -251,6 +255,16 @@ async function yenile(o) {
     await hesapYaz(o, kayit);
     sonuc.bozulan.push(h);
   }
+  for (const { id, kanal } of (await hesapOku(o)).hesaplar.filter((x) => x.platform === "telegram")) {
+    const bilgi = await kanalBilgisi(o, kanal);
+    const kayit = await hesapOku(o);
+    const h = kayit.hesaplar.find((x) => x.id === id);
+    if (!bilgi || !h) continue;
+    const duzeldi = h.kopuk && !bilgi.neden;
+    if (bilgi.neden && !h.kopuk) sonuc.bozulan.push(h);
+    await hesapYaz(o, (Object.assign(h, bilgi, { kopuk: Boolean(bilgi.neden) }), kayit));
+    if (duzeldi) await yenidenDene(o, "", [h]);
+  }
   for (const b of (await hesapOku(o)).baglantilar) {
     try {
       const { sahip, kanallar } = await bufferHesaplari(await coz(o.env, b.gizli));
@@ -285,11 +299,42 @@ export async function ekKanal(o, { jeton, kanal, omur }) {
   await anaEkran(o, `✅ Bağlandı: ${e(hesapAdi(h))}${omur ? `\n⏳ Google bu izni ${omur} gün sonra kapatır, çünkü uygulaman deneme modunda. Kalıcı olması için Google Cloud'da "Uygulamayı yayınla"ya bas, sonra kanalı bir kez daha bağla.` : ""}${await eskiNotu(o)}`);
 }
 
+/** Mert'in seçtiği Telegram kanalı ya da grubu. Aynı kanal yeniden seçilirse ayarları durur, düşen yüklemeleri sürer. */
+async function telegramKanali(o, kanal, dugmeyle = false) {
+  await kanalSecildi(o, dugmeyle);
+  let bilgi = await kanalBilgisi(o, kanal);
+  if (dugmeyle && bilgi?.neden) {
+    await new Promise((bitti) => setTimeout(bitti, 2500)); // Telegram botu yönetici yapmayı kanalı bildirdikten sonra bitirebilir
+    bilgi = await kanalBilgisi(o, kanal);
+  }
+  if (!bilgi || bilgi.neden) {
+    return ciz(o, [
+      "⚠️ <b>KANAL BAĞLANMADI</b>",
+      `Neden: ${bilgi ? bilgi.neden : "Telegram yanıt vermedi"}.`,
+      bilgi ? "\nKanalını aç, adına dokun: Yöneticiler → Yönetici Ekle → bu botu seç, <b>mesaj paylaşma</b> izni açık kalsın. Sonra Yeniden Dene'ye bas." : null,
+    ], [[dugme("🔄 Yeniden Dene", `/sosyal kanal ${kanal}`, "primary")], [dugme("⬅ Sosyal Medya", "/sosyal"), ANA]]);
+  }
+  const kayit = await hesapOku(o);
+  let h = kayit.hesaplar.find((x) => x.platform === "telegram" && x.kanal === bilgi.kanal);
+  if (!h) kayit.hesaplar.push((h = { id: hesapNo(kayit, bilgi.kanal), platform: "telegram", acik: true, plan: null }));
+  Object.assign(h, bilgi, { kopuk: false });
+  await hesapYaz(o, kayit);
+  await yenidenDene(o, "", [h]);
+  await hesapEkrani(o, h.id, "✅ Bağlandı. Bundan sonra yapman gereken bir şey yok.");
+}
+/** Bağlama beklerken kanaldan iletilen mesaj o kanalı bağlar. Başka mesaj için false döner. */
+export async function kanalIletisi(o, msg) {
+  const kanal = await iletilenKanal(o, msg);
+  if (kanal) await telegramKanali(o, kanal);
+  return Boolean(kanal);
+}
+
 const bulundu = async (o, yeni) => (yeni.length ? `✅ Bağlandı: ${yeni.map((h) => e(hesapAdi(h))).join(", ")}${await eskiNotu(o)}` : "Buffer'da yeni hesap yok. Hesaplar sayfasında bağladığını kontrol edip yeniden dene.");
 
 /** Anahtar ya da paylaşım yazısı istemine verilen yanıt. Başka mesaj için false döner. */
 export async function sosyalYaniti(o, istem, metin, mesajNo) {
   const anahtar = metin.trim();
+  if (await kanalVazgec(o, anahtar)) return true;
   // Mert anahtarı almak için tarayıcıya gidip dönünce Telegram'ın yanıt kutusu kapanmış olabilir: istemden sonra gelen tek parça uzun yazı da anahtardır.
   const yanitMi = String(istem || "").startsWith(ISTEM) && !anahtar.startsWith("/");
   const benziyor = /^[\w.~+/=-]{20,}$/.test(anahtar) && /\d/.test(anahtar) && !anahtar.startsWith("/");
@@ -325,12 +370,13 @@ export async function sosyalKomutu(cmd, parts, o) {
   const [, is = "", id = "", deger = ""] = parts;
   if (is === "bagla") await baglaEkrani(o, id);
   else if (is === "anahtar") await anahtarIste(o);
+  else if (is === "kanal" && /^-\d{1,16}$/.test(id)) await telegramKanali(o, id, deger === "sec");
   else if (is === "yenile") {
     const { yeni, hata } = await yenile(o);
     await anaEkran(o, hata ? `⚠️ ${e(kisa(hataYazisi(hata), 200))}` : await bulundu(o, yeni));
   } else if (is === "hesap") await hesapEkrani(o, id);
   else if (is === "ac") await hesapDegistir(o, id, (h) => void (h.acik = deger === "1"));
-  else if (is === "dil") await hesapDegistir(o, id, (h) => void (h.dil = deger === "en" ? "en" : undefined));
+  else if (is === "dil") await hesapDegistir(o, id, (h) => void (h.dil = SURUMLER[deger] ? deger : undefined));
   else if (is === "doldur") {
     await hesapEkrani(o, id, await dolguAyarla(o, id, deger === "1"));
     await sosyalIlerlet(o);
@@ -346,7 +392,7 @@ export async function sosyalKomutu(cmd, parts, o) {
       await ciz(o, ["🗑 <b>BAĞLANTI KALDIRILSIN MI?</b>", `Bu hesaplara yükleme durur: ${kalkan.map((h) => e(hesapAdi(h))).join(", ")}. Yayındaki videolar silinmez.`], [[dugme("✅ Evet, Kaldır", `/sosyal kaldir ${id} evet`, "danger"), dugme("❌ Vazgeç", "/sosyal")]]);
     } else {
       await hesapYaz(o, { ...kayit, baglantilar: kayit.baglantilar.filter((b) => b.id !== id), hesaplar: kayit.hesaplar.filter((h) => !kalkan.includes(h)) });
-      await anaEkran(o, "✅ Bağlantı kaldırıldı, anahtarı da silindi.");
+      await anaEkran(o, kalkan.some((h) => h.platform === "telegram") ? "✅ Bağlantı kaldırıldı. İstersen botu kanalın yöneticilerinden de çıkarabilirsin." : "✅ Bağlantı kaldırıldı, anahtarı da silindi.");
     }
   } else if (is === "videolar") await videolarEkrani(o);
   else if (is === "sonuc") await sonucEkrani(o);

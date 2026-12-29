@@ -747,6 +747,7 @@ class Kurgu(NamedTuple):
     ara_anlari: list
     yuzler: object                  # kapak_yuzleri'nin sonucu
     muzik: str = ""                 # "kisik", "yok" ya da "" (otonom_audio.MUZIK_PAYI)
+    muzik_dosya: str = ""           # Mert'in yüklediği müzik (/muzigim); boşsa kütüphane müziği
     abone: bool = False             # sonda "Abone Ol" etiketi
     yorum: str = ""                 # başta gösterilen izleyici yorumu
 
@@ -759,7 +760,7 @@ def kurgula(k: Kurgu, satirlar, metinler, yer: oa.Yerlesim, hizalar, out: str, c
     (w, h), ses_wav, ass = k.boyut, os.path.join(k.klasor, "miks.wav"), os.path.join(k.klasor, "ustyazi.ass")
     kesmeler = [x * yer.uzatma for x in kesme_anlari(k.prompt, k.parca)]
     basa_don = h > w and not k.bolum and yer.kuyruk <= 0
-    notlar.append(oa.miks_yaz(satirlar, yer, k.ruh, kesmeler, ses_wav, k.tohum, render.parca_promptlari(k.prompt, k.parca), k.parcalar, k.muzik, basa_don))
+    notlar.append(oa.miks_yaz(satirlar, yer, k.ruh, kesmeler, ses_wav, k.tohum, render.parca_promptlari(k.prompt, k.parca), k.parcalar, k.muzik, basa_don, k.muzik_dosya))
     try:
         kelimeler = altyazi_kelimeleri(satirlar, metinler, yer, hizalar()) if hizalar else []
     except Exception as exc:            # yazısı eksik video, bir saatte çizilip hiç çıkmayan videodan iyidir
@@ -778,7 +779,7 @@ def kurgula(k: Kurgu, satirlar, metinler, yer: oa.Yerlesim, hizalar, out: str, c
 
 def kapakla(k: Kurgu, yazi: str, metinler, yer: oa.Yerlesim, out: str, notlar, dil: str = "tr") -> None:
     try:                                # yazısız görüntüden: altyazı kapağa karışmaz. Kapak hatası videoyu düşürmez.
-        rozet = {"tr": f"{int(k.bolum)}. Bölüm", "en": f"Part {int(k.bolum)}"}[dil] if k.bolum else ""
+        rozet = {"tr": "{}. Bölüm", "en": "Part {}", "es": "Parte {}", "de": "Teil {}"}[dil].format(int(k.bolum)) if k.bolum else ""
         anlar = [b * yer.uzatma for b in k.baslar] + [yer.sure]
         cekim = otonom_kapak.cekim_puani(render.parca_promptlari(k.prompt, k.parca))
         otonom_kapak.uret(k.goruntu, yazi, out + ".kapak.jpg", k.renk, rozet, olcum=k.birlesik,
@@ -794,7 +795,7 @@ def kapakla(k: Kurgu, yazi: str, metinler, yer: oa.Yerlesim, out: str, notlar, d
 def uret_video(is_id: str, prompt: str, seslendirme: str, sure: int, res: str, tts: str, dikey: bool, konu: str,
                py: str, calistir, asama, anlatici: str = "", tarz: str = "", altyazi: str = "oto", kapak: str = "",
                dizi: dict | None = None, ara_cekimler: list | None = None, kurgu: str = "", konusanlar: list | None = None,
-               imza: str | None = None, anlatici_cins: str = "", anlatici_kayit: tuple[str, str] | None = None, foto: str = "", kurgu_kalsin: bool = False, muzik: str = "",
+               imza: str | None = None, anlatici_cins: str = "", anlatici_kayit: tuple[str, str] | None = None, foto: str = "", kurgu_kalsin: bool = False, muzik: str = "", muzik_dosya: str = "",
                abone: bool = False, yorum: str = "") -> dict:
     """{"yol": son mp4 | None, "ses_ok": bool, "parcalar": [...], "notlar": [...], "kurgu": Kurgu | None, "okuma": otonom_yeniden için}
 
@@ -804,7 +805,7 @@ def uret_video(is_id: str, prompt: str, seslendirme: str, sure: int, res: str, t
     ara_cekimler: [{"sahne": 1'den sayılır, "prompt"}], kurgu: "sade" ise hiçbiri çizilmez (otonom_kurgu).
     konusanlar: seslendirme satırı başına, sözü ekranda söyleyen kişi ya da null (otonom_konusma).
     imza: köşedeki kanal adı; None ise otonom_altyazi.IMZA, boşsa imzasız.
-    anlatici_cins: "kadin", "erkek" ya da "" (otonom_audio.cins_bul). anlatici_kayit: klonlanacak ses, (ses dosyası, okuduğu söz); muzik: otonom_audio.MUZIK_PAYI;
+    anlatici_cins: "kadin", "erkek" ya da "" (otonom_audio.cins_bul). anlatici_kayit: klonlanacak ses, (ses dosyası, okuduğu söz); muzik: otonom_audio.MUZIK_PAYI; muzik_dosya: Mert'in yüklediği müzik;
     verilince ton yalnız müziği seçer (otonom_audio.kendi_kaydi). foto: kahramanın fotoğrafı; ortak ana görsel ona bakılarak çizilir.
     abone: videonun son saniyelerinde "Abone Ol" etiketi belirir. yorum: videoyu isteyen izleyicinin sözü, ilk saniyelerde balonda durur.
     kurgu_kalsin: ara klasör silinmez, "kurgu" ile döner; onu çağıran siler."""
@@ -910,7 +911,7 @@ def uret_video(is_id: str, prompt: str, seslendirme: str, sure: int, res: str, t
     asama("1/2 Son kurgu yapılıyor")
     k = Kurgu(klasor, goruntu, birlesik, prompt, parca, parcalar, metinler, baslar, yer.uzatma, coz, hedef_boyut(coz, dikey), ruh, cins, tohum,
               *altyazi_stili.stil_sec(altyazi, ruh), altyazi_stili.imza_yaz(imza), dizi.get("bolum") if dizi else None, ara_anlari,
-              yuz_isi.result if yuz_isi else None, muzik, abone, yorum)
+              yuz_isi.result if yuz_isi else None, muzik, muzik_dosya, abone, yorum)
     out = k.cikti(f"otonom_{is_id}")
     if not kurgula(k, satirlar, metinler, yer, hiza_isi.result if hiza_isi else None, out, calistir, notlar):
         return sonuc

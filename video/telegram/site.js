@@ -15,6 +15,7 @@ import { KONU_ISTEMI, fotoYaniti } from "./foto.js";
 import { tanitimYaniti } from "./tanitim.js";
 import { planYaniti } from "./plan.js";
 import { ilhamYaniti } from "./ilham.js";
+import { takimYaniti } from "./takim.js";
 import { vitrinYaniti } from "./vitrin.js";
 import { imzaYaniti } from "./gorunum.js";
 import { kapiAcik } from "./kalite_kapisi.js";
@@ -53,11 +54,12 @@ const ARAC = [
   "/fikir", "/fikir (yaz|geri)", "/fikir oto (ac|kapat)", "/fikir s \\d{1,2}", "/fikir (ac|uret|bas|sil|bir) [a-z\\d]{6,12}",
   "/gunler", "/gunler (ac|kapat)", "/gunler fikir [\\w-]{1,24}",
   "/ilham", "/ilham (yaz|bak|son|ac|kapat|cikar)", "/ilham sil UC[\\w-]{22}", "/ilham koy [a-z\\d]{6,12}\\.[0-4]",
+  "/takim", "/takim (yaz|duzen)", "/takim hazir [a-z]{1,20}", "/takim (gec|ac|tarz|yenile|sil) [a-z\\d]{6,12}", "/takim (tarz|koy) [a-z\\d]{6,12} [a-z]{1,20}", "/otopilot takim", "/otopilot takim [a-z\\d]{3,12}",
   "/plan", "/plan (kur|ac|kapat)", "/plan (ac|baska|yaz|bos) \\d{4}-\\d\\d-\\d\\d", "/plan onay [a-z\\d]{6,12}",
   "/foto", "/foto video", `/foto (ac|ad|konu|sil|yap|al) ${KIMLIK}`, `/foto sil ${KIMLIK} evet`, `/foto yap ${KIMLIK} [a-z]{1,20}`,
   "/tanitim", `/tanitim (ac|yap|bilgi|sil) ${KIMLIK}`, `/tanitim sil ${KIMLIK} evet`, `/tanitim reklam ${KIMLIK} (evet|hayir)`,
-  "/sesim", "/sesim kapat", "/telaffuz", "/telaffuz ekle", "/telaffuz sil \\d{1,2}", "/sesim (ses|ac) [a-z\\d]{1,12}", "/imza", "/imza (yaz|yok|varsayilan|abone (ac|kapat))", "/takvim", "/takvim ac",
-  "/sosyal", "/sosyal (yenile|videolar|sonuc)", `/sosyal hesap ${KIMLIK}`, `/sosyal (ac|plan) ${KIMLIK} [01]`, `/sosyal dil ${KIMLIK} (en|tr)`, `/sosyal gun ${KIMLIK} [0-6]`,
+  "/sesim", "/sesim kapat", "/telaffuz", "/telaffuz ekle", "/telaffuz sil \\d{1,2}", "/sesim (ses|ac) [a-z\\d]{1,12}", "/muzigim", "/muzigim kapat", "/muzigim (parca|ac) [a-z\\d]{1,12}", "/imza", "/imza (yaz|yok|varsayilan|abone (ac|kapat))", "/takvim", "/takvim ac",
+  "/sosyal", "/sosyal (yenile|videolar|sonuc)", `/sosyal hesap ${KIMLIK}`, `/sosyal (ac|plan) ${KIMLIK} [01]`, `/sosyal dil ${KIMLIK} (tr|en|es|de)`, `/sosyal gun ${KIMLIK} [0-6]`,
   `/sosyal saat ${KIMLIK} \\d{1,2}`,
   "/ceviri", "/ceviri son", `/ceviri ${VIDEO}`, "/ceviri oto (ac|kapat)", "/listeler", "/listeler (ac|kapat)",
   "/vitrin", "/vitrin (oner|elle|geri|film)", "/vitrin film (yap|koy)", "/vitrin yaz [a-z\\d]{6,12}",
@@ -67,7 +69,7 @@ const ARAC = [
   "/yorumlar", "/yorum", "/yorum haber (ac|kapat)", `/yorum (ac|baska|fikir|gec|yaz) ${YORUM}`, `/yorum gonder ${YORUM} [\\w-]{1,20}`, "/yorum hepsi [\\w-]{1,20}",
   "/yorum konular", "/yorum goster (ac|kapat)", "/yorum konu (\\d|hepsi) [a-z\\d]{6,12}",
 ].map((k) => new RegExp(`^${k}$`));
-const TELEGRAMDA = /^\/(?:youtube_bagla|(?:foto|tanitim) ekle|sesim (?:kaydet|sil|dinle|dene|ornek|ad)|sosyal (?:bagla|anahtar|kaldir|video)(?: |$))/;
+const TELEGRAMDA = /^\/(?:youtube_bagla|(?:foto|tanitim) ekle|sesim (?:kaydet|sil|dinle|dene|ornek|ad)|muzigim (?:ekle|sil|dinle|ad)|sosyal (?:bagla|anahtar|kanal|kaldir|video)(?: |$))/;
 const siteden = (metin) => [...IZINLI, ...ARAC].some((k) => k.test(metin));
 
 const yanit = (veri, status = 200) => Response.json(veri, { status, headers: { "Cache-Control": "no-store" } });
@@ -357,7 +359,7 @@ async function istemYaniti(o, istem, yazi) {
 }
 async function yanitla(o, istem, yazi) {
   const yeni = { ...o, messageId: null };
-  for (const f of [otopilotYaniti, imzaYaniti, fotoYaniti, tanitimYaniti, vitrinYaniti, planYaniti, ilhamYaniti, yorumYaniti, telaffuzYaniti]) if (await f(yeni, istem, yazi)) return true;
+  for (const f of [otopilotYaniti, imzaYaniti, fotoYaniti, tanitimYaniti, vitrinYaniti, planYaniti, ilhamYaniti, takimYaniti, yorumYaniti, telaffuzYaniti]) if (await f(yeni, istem, yazi)) return true;
   return istem.startsWith(FIKIR_ISTEMI) && fikirYaniti(yeni, { text: istem, from: { is_bot: true } }, yazi);
 }
 async function istemYaz(o, { istem, yazi }) {

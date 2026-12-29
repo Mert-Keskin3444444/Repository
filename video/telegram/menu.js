@@ -20,8 +20,8 @@ const ikiserli = (tuslar) => Array.from({ length: Math.ceil(tuslar.length / 2) }
 const yeniVideo = (o) =>
   ciz(
     o,
-    ["🪄 <b>YENİ VİDEO</b>", "", "🎲 <b>Rastgele</b>: konuya, tarza ve süreye ben karar veririm.", "✍️ <b>Kendi Konum</b>: konuyu sen yazarsın, gerisi benden.", "📸 <b>Fotoğraf gönder</b>: evcil hayvanın, oyuncağın ya da çizimin filmin kahramanı olur.", "✈️ <b>Otopilot</b>: seçtiğin saatlerde kendiliğinden üretir.", "💡 <b>Fikir Defteri</b>: aklına geleni yaz, sırası gelince videosu olur.", "", "<i>Düz yazman da yeter: \"kayıp yıldızı arayan robotu anlatan video yap\"</i>"],
-    [[dugme("🎲 Rastgele", "/uret_rastgele", "primary"), dugme("✍️ Kendi Konum", "/uret_konu")], [dugme("🎨 Tarz Seç", "/uret_sihirbaz"), dugme("✨ Özel Videolar", "/ozel")], [dugme("✈️ Otopilot", "/otopilot"), dugme("💡 Fikir Defteri", "/fikir")], [dugme("🎛 Video Ayarları", "/video_ayar"), ANA]]
+    ["🪄 <b>YENİ VİDEO</b>", "", "🎲 <b>Rastgele</b>: konuya, tarza ve süreye ben karar veririm.", "✍️ <b>Kendi Konum</b>: konuyu sen yazarsın, gerisi benden.", "📸 <b>Fotoğraf gönder</b>: evcil hayvanın, oyuncağın ya da çizimin filmin kahramanı olur.", "✈️ <b>Otopilot</b>: seçtiğin saatlerde kendiliğinden üretir.", "💡 <b>Fikir Defteri</b>: aklına geleni yaz, sırası gelince videosu olur.", "🎚 <b>Ayarlar ve Takımlar</b>: süre, kalite ve ses ayarlarını adla sakla, tek dokunuşla geç.", "", "<i>Düz yazman da yeter: \"kayıp yıldızı arayan robotu anlatan video yap\"</i>"],
+    [[dugme("🎲 Rastgele", "/uret_rastgele", "primary"), dugme("✍️ Kendi Konum", "/uret_konu")], [dugme("🎨 Tarz Seç", "/uret_sihirbaz"), dugme("✨ Özel Videolar", "/ozel")], [dugme("✈️ Otopilot", "/otopilot"), dugme("💡 Fikir Defteri", "/fikir")], [dugme("🎚 Ayarlar ve Takımlar", "/takim"), ANA]]
   );
 
 const ozelVideolar = (o) =>

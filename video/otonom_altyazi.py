@@ -19,7 +19,7 @@ IMZA = "SessizKazanç"   # köşedeki kanal adı; Mert botta (/imza) değiştiri
 BEYAZ, SIYAH = "&HFFFFFF&", "&H000000&"
 EN_AZ_ARA = .06         # iki kelimenin yanması arasındaki en kısa süre (sn)
 # Videonun sonunda beliren kırmızı etiket; Mert bottan (/imza abone) açar
-ABONE = {"tr": "ABONE OL", "en": "SUBSCRIBE"}
+ABONE = {"tr": "ABONE OL", "en": "SUBSCRIBE", "es": "SUSCRÍBETE", "de": "ABONNIEREN"}
 ABONE_SN, ABONE_EN_AZ_SN = 2.4, 8.0     # ekranda kaldığı süre; bundan kısa videoda çıkmaz
 YORUM_SN, YORUM_HARF = 3.2, 90          # baştaki yorum balonu; daha uzun yorum bottan gelmez (yorum.js)
 GENISLIK = .74          # dikeyde: sağdaki beğen, yorum ve paylaş düğmeleri (yaklaşık son 150 piksel) yazıyı örtmesin
@@ -69,9 +69,14 @@ def _olcer():
 ONE_BAGLI = set("ve veya ya ama fakat ancak çünkü oysa eğer sanki bir bu şu o her hiç en çok daha pek tam son ilk iki üç tek ne hangi bütün tüm".split())
 ARDA_BAGLI = set("de da ki mi mı mu mü ile için gibi kadar göre diye bile ise doğru karşı rağmen beri sonra önce üzere değil var yok".split())
 
-# İngilizcede satır sonunda kalmayanlar: tanımlık, edat, bağlaç, yardımcı fiil
-ONE_BAGLI_EN = set("a an the and or but nor so if as at by for from in into of on onto to with without over under than that this these those my your his her its "
-                   "our their no every each some any is are was were be been has have had do does did will would could should can may might must not i he she it we they who".split())
+# Öteki dillerde satır sonunda kalmayanlar: tanımlık, edat, bağlaç, yardımcı fiil
+YABANCI_ONE_BAGLI = {"en": set("a an the and or but nor so if as at by for from in into of on onto to with without over under than that this these those my your his her its "
+              "our their no every each some any is are was were be been has have had do does did will would could should can may might must not i he she it we they who".split()),
+    "es": set("a al ante bajo con contra de del desde durante el en entre es era esa ese esta este fue ha había hacia hasta la las lo los le les me mi mis más muy "
+              "ni no nos o para pero por porque que quien se si sin sobre su sus tan te tu tus un una unas unos y ya como cuando donde cada todo toda".split()),
+    "de": set("aber als am an auf aus bei bis das dass dem den der des die diese diesem diesen dieser dieses du durch ein eine einem einen einer eines er es für "
+              "gegen hat hatte ich ihr ihre ihrem ihren ihrer im in ins ist jede jeden jeder kein keine mein meine mit nach nicht noch nur ob oder ohne sein seine "
+              "seinem seinen seiner sich sie sind so über um und unter vom von vor war waren was wenn wer wie wir wo zu zum zur zwischen".split())}
 
 # Adını bekleyen tamlayan ve sıfat-fiil: dalganın, çıkan, üstündeki, kanatlı. "-dan, -den" hâli (camdan) bunlardan değildir.
 TAMLAYAN = re.compile(r"(?:[ıiuü]n|(?<![dt])[ae]n|[dt][ae]ki|l[ıiuü])$")
@@ -91,7 +96,7 @@ def _kopar(once: str, sonra: str, dil: str = "tr") -> float:
     if once[-1:] in ",;:":
         return 0
     if dil != "tr":
-        return 4 if re.sub(r"\W", "", once).lower() in ONE_BAGLI_EN else .8
+        return 4 if re.sub(r"\W", "", once).lower() in YABANCI_ONE_BAGLI[dil] else .8
     x = _yalin(once)
     if x in ONE_BAGLI or _yalin(sonra) in ARDA_BAGLI:
         return 4
@@ -325,6 +330,6 @@ def yaz(kelimeler, w: int, h: int, filigran: str, sure: float, yol: str, stil: s
         satirlar.append(f"Dialogue: 2,{shorts.ass_time(0)},{shorts.ass_time(sure)},Filigran,,0,0,0,,{shorts.esc(filigran)}")
     if abone:
         satirlar += abone_olaylari(w, h, sure, dil)
-    if yorum and dil == "tr":      # yorum Türkçedir, İngilizce sürümde gösterilmez
+    if yorum and dil == "tr":      # yorum Türkçedir, öteki dildeki sürümde gösterilmez
         satirlar += yorum_olaylari(w, h, sure, yorum)
     Path(yol).write_text("\n".join(satirlar) + "\n", encoding="utf-8")
