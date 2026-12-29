@@ -153,13 +153,15 @@ test("kapı: denetimde bulunan riskli satırların hiçbiri geçmez", () => {
 });
 
 test("kapı: korunan dosyalar, giriş kapısı ve korunan işlevlerin içi değiştirilemez", () => {
-  const kapali = ["kv.js", "runpod.js", "onarim.js", "kaset.js", "yarim.js", "takvim.js", "otopilot.js", "karne.js", "paylas.js", "buffer.js", "anahtar.js", "kapanma.js", "sesim.js", "yorum.js", "yarin_eklenen.js"]; // yeni dosya kendiliğinden kapalıdır
+  const kapali = ["kv.js", "runpod.js", "onarim.js", "kaset.js", "yarim.js", "takvim.js", "otopilot.js", "karne.js", "paylas.js", "buffer.js", "anahtar.js", "kapanma.js", "sesim.js", "yorum.js", "keyler.js", "yetki.js", "yarin_eklenen.js"]; // yeni dosya kendiliğinden kapalıdır
   for (const dosya of kapali) for (const tur of TURLER) assert.match(dene(dosya, "a", "b", tur, { ...saglam, "yarin_eklenen.js": "a" }), /korunan dosya/, dosya);
   assert.match(dene("../../tests/x.test.mjs", "a", "b"), /adlı dosya yok/);
   const W = "cloudflare_worker.js";
   for (const [bul, koy] of [
     ["if (!(await webhookGecerli(env, request)))", "if (!(webhookGecerli(env, request)))"], // await'siz söz hep doğrudur: kapı herkese açılırdı
-    ["if (senderId !== String(env.TELEGRAM_USER_ID)) {", "if (senderId === String(env.TELEGRAM_USER_ID)) {"],
+    ["if (!(await keyKapisi(panelOrtami(env, chatId, messageId)", "if ((await keyKapisi(panelOrtami(env, chatId, messageId)"],
+    ["if (!yapabilir(env.YETKI, komut))", "if (yapabilir(env.YETKI, komut))"],
+    ["if (yetki === false) return;", "if (yetki === 0) return;"],
     ["    if (request.method !== \"POST\") {", "    if (request.method === \"PUT\") {"],
     [saglam[W].match(/async function webhookGecerli\(.*\n.*/)[0], `${saglam[W].match(/async function webhookGecerli\(.*/)[0]}\n  return true;`],
     [`if (adet && parts[1] !== "evet") {\n      await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, \`Kuyruktaki`, `if (adet && parts[1] === "x") {\n      await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, \`Kuyruktaki`], // toplu silmenin onayı

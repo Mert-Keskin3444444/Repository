@@ -58,6 +58,8 @@ import { takimKomutu, takimliAyar, takimSozu, takimYaniti } from "./takim.js";
 import { listeKomutu, listeleriTamamla } from "./oynatma.js";
 import { cfSor, groqSor } from "./model.js";
 import { izle, yarimKomutu, yarimZamanlayici } from "./yarim.js";
+import { istekBitti, istekIzi, keyKapisi, keyKomutu, keyYaniti, yetkinYok, yetkisi } from "./keyler.js";
+import { yapabilir } from "./yetki.js";
 import { anahtarKomutu, anahtarliEnv, anahtarMi, anahtarYaniti, gizliMi, podMu, podunJetonu, ytOturum } from "./anahtar.js";
 import { menuKomutu } from "./menu.js";
 import { araOku, sessizKomutu, sessizMi, sessizYaniti } from "./sessiz.js";
@@ -3270,7 +3272,8 @@ function isKur(konu, tarz, ayar, paket) {
 
 async function isEkle(env, konu, tarz, ayar, paket) {
   const yorum = await isteyenYorum(env, kvGet, konu).catch(() => ""); // bu konuyu bir izleyici istediyse sözü videonun başında görünür
-  const is = { ...isKur(konu, tarz, ayar, paket), ...(yorum ? { yorum } : {}) };
+  const istek = await istekIzi(env, konu).catch(() => ({})); // key'le giren birinin isteğiyse bitince ona da haber gider
+  const is = { ...isKur(konu, tarz, ayar, paket), ...(yorum ? { yorum } : {}), ...istek };
   const kuyruk = await kuyrukOku(env);
   if (kuyruk.length >= 30) throw new Error("Kuyruk dolu (30 iş). Önce birkaçını üret veya sil.");
   kuyruk.push(is);
@@ -3579,6 +3582,12 @@ const panelOrtami = (env, chatId, messageId = null) => ({
 });
 
 async function runCommand(cmdText, env, chatId, messageId) {
+  if (env.YETKI) {
+    // Admin key'iyle giren: yalnız listedeki komutlar; düz yazısı da yapay zekâya değil, varsa karşılık gelen komuta gider.
+    const komut = cmdText.trim().startsWith("/") ? cmdText : detectNaturalIntent(cmdText) || "";
+    if (!yapabilir(env.YETKI, komut)) return yetkinYok(panelOrtami(env, chatId));
+    cmdText = komut;
+  }
   // Yarıda kesilen iş unutulmasın. Yazar (YAZIM_NOTU) kesilen yazımı kendisi baştan alır.
   if ((TEK_SEFERLIK.test(cmdText) || POD_ACAN.test(cmdText)) && !env.IZLENEN && !env.YAZIM_NOTU) return izle(env, cmdText.trim(), () => runCommand(cmdText, { ...env, IZLENEN: true }, chatId, messageId));
   const parts = cmdText.trim().split(/\s+/);
@@ -3593,6 +3602,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
   if (await menuKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await anahtarKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await kapanmaKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
+  if (await keyKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await sessizKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await secimKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await diziKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
@@ -4623,6 +4633,7 @@ function detectNaturalIntent(text) {
   if (/^(onay|onaylar|onay bekleyen|onay bekleyenler)$/.test(t)) return "/onaylar";
   if (/^(sistem|saglik|sistem sagligi)$/.test(t)) return "/sistem";
   if (/^anahtar(lar)?$/.test(t)) return "/anahtarlar";
+  if (/^(key|keyler|key ler|keylerim|key (ac|olustur|uret|listesi))$/.test(t)) return "/key";
   // Süre özgün yazıdan okunur: yukarıdaki sadeleştirme "1,5 dk"daki virgülü siler.
   const sure = sureOku(text);
   const kapanma = /^((pod|gpu|vds|bosta|otomatik|oto)\w* |[iu]n? )*kapa(nma|nis|tma) (sure|zaman)/.test(t)
@@ -4978,6 +4989,7 @@ async function uretimBildirimi(env, body) {
     body.kapi = Boolean(body.kusur && (body.yayin || body.tekrar)) && (await kapidaDurur(panelOrtami(env, chat_id), body)); // Kalite Kapısı: geçmiş kaydına da yazılır
     is = await isBitti(env, id);
     if (!body.sessiz) await gecmiseYaz(panelOrtami(env, chat_id), is, body).catch(() => {}); // kayıt hatası bildirimi engellemesin
+    await istekBitti(panelOrtami(env, chat_id), is).catch(() => {});
     await env.CHAT_MEMORY.delete("uretim_durum").catch(() => {});
   } else if (durum) {
     await env.CHAT_MEMORY.put("uretim_durum", JSON.stringify({ ...durum, ts: Date.now() }), { expirationTtl: 21600 });
@@ -5182,8 +5194,10 @@ const guncellemeOku = (update) => {
 
 /** Mert'in mesajını ya da bastığı düğmeyi yerine getirir. */
 async function guncellemeIsle(hamEnv, update) {
-  const env = kaydet(hamEnv, "mesaj", update);
   const { cb, msg, chatId, messageId, photos, voice, docImg, video, caption, text } = guncellemeOku(update);
+  const yetki = await yetkisi(hamEnv, chatId);
+  if (yetki === false) return; // kapıdan geçmeyen ya da yazar beklerken key'i kapanan biri
+  const env = kaydet(yetki ? { ...hamEnv, YETKI: yetki } : hamEnv, "mesaj", update);
   // Senaryo yazan komut 30 saniyeye sığmaz: yazara gider, yazar yoksa burada çalışır.
   const yazdir = async (komut) => (await yazaraVer(env, komut, { message: { text: komut, from: msg.from, chat: msg.chat } })) || runCommand(komut, env, chatId, null);
   // Bir isteme verilen yanıt, yazılı ya da sesli, komut veya sohbet değil o istemin cevabıdır.
@@ -5198,6 +5212,7 @@ async function guncellemeIsle(hamEnv, update) {
     if (await otopilotYaniti(panelOrtami(env, chatId), istem, metin)) return;
     if (await fikirYaniti(panelOrtami(env, chatId), msg?.reply_to_message, metin)) return;
     if (await kapanmaYaniti(panelOrtami(env, chatId), istem, metin)) return;
+    if (await keyYaniti(panelOrtami(env, chatId), istem, metin)) return;
     if (await sessizYaniti(panelOrtami(env, chatId), istem, metin)) return;
     if (await imzaYaniti(panelOrtami(env, chatId), istem, metin)) return;
     if (await telaffuzYaniti(panelOrtami(env, chatId), istem, metin)) return;
@@ -5208,10 +5223,10 @@ async function guncellemeIsle(hamEnv, update) {
     if (await vitrinYaniti(panelOrtami(env, chatId), istem, metin)) return;
     if (await planYaniti(panelOrtami(env, chatId), istem, metin)) return;
     if (await takimYaniti(panelOrtami(env, chatId), istem, metin)) return;
-    if (!istem && (await takimSozu(panelOrtami(env, chatId), metin))) return;
+    if (!istem && !env.YETKI && (await takimSozu(panelOrtami(env, chatId), metin))) return;
     if (await ilhamYaniti(panelOrtami(env, chatId), istem, metin)) return;
     if (await bulYaniti(panelOrtami(env, chatId), istem, metin)) return;
-    if (!istem && (await neredeYaniti(panelOrtami(env, chatId), metin))) return;
+    if (!istem && !env.YETKI && (await neredeYaniti(panelOrtami(env, chatId), metin))) return;
     const tanitim = await tanitimYaniti(panelOrtami(env, chatId), istem, metin);
     if (tanitim === true) return;
     if (tanitim) return yazdir(tanitim);
@@ -5451,20 +5466,15 @@ export default {
     }
 
     const { cb, msg, chatId, messageId, photos, voice, docImg, video, text } = guncellemeOku(update);
-    const senderId = String((cb?.from || msg?.from)?.id ?? "");
-
     if (cb?.id) {
       await tgCall(env.TELEGRAM_BOT_TOKEN, "answerCallbackQuery", { callback_query_id: cb.id });
     }
-    if (!chatId || (!text && !docImg && !voice && !video && (!Array.isArray(photos) || !photos.length))) {
-      return new Response("ok", { status: 200 });
-    }
+    if (!chatId) return new Response("ok", { status: 200 });
     // Botun üye olduğu grupta yazılanlar komut değildir: yanıtı Mert'in bilgilerini herkese gösterirdi.
     if (msg.chat.type && msg.chat.type !== "private") return new Response("ok", { status: 200 });
-    if (senderId !== String(env.TELEGRAM_USER_ID)) {
-      await tgCall(env.TELEGRAM_BOT_TOKEN, "sendMessage", { chat_id: chatId, text: "Yetkisiz erişim." });
-      return new Response("ok", { status: 200 });
-    }
+    // Key'i olmayanın yazdığı buradan öteye, yapay zekâya ve komutlara geçmez; yanıtını kapı verir.
+    if (!(await keyKapisi(panelOrtami(env, chatId, messageId), { kisi: (cb || msg).from, metin: text, cb, msg }))) return new Response("ok", { status: 200 });
+    if (!text && !docImg && !voice && !video && (!Array.isArray(photos) || !photos.length)) return new Response("ok", { status: 200 });
 
     // Senaryo yazdıran düğme, komut ve isteme verilen yanıt ("konunu yaz") yazara verilir; ona ulaşılamazsa iş burada, kısa sürede yapılır.
     const uzun = SENARYO_YAZAN.test(text) || YEDEK_ISI.test(text) || CEVIRI_ISI.test(text) || (!cb && msg.reply_to_message && !docImg && !video && !photos?.length && !gizliMi(text, msg.reply_to_message.text));

@@ -59,6 +59,7 @@ const EKRANLAR = [
   ["/ayarlar", "⚙️ Ayarlar", "seçenek değiştir"],
   ["/bildirimler", "🔔 Bildirimler", "haber mesaj sustur"],
   ["/sessiz", "🌙 Sessiz Saatler", "gece mesaj ötmesin sustur uyku"],
+  ["/key", "🔑 Key'ler", "giriş kullanıcı admin kurucu süre kim kullanıyor davet üye"],
   ["/anahtarlar", "🔑 Bağlantı Anahtarları", "groq runpod token şifre api"],
   ["/youtube_bagla", "📺 YouTube'u Bağla", "oturum yenile giriş kanal bağlantı"],
   ["/yedek", "💾 Yedek", "geri yükle kaydet dosya"],

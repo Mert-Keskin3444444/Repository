@@ -6,6 +6,10 @@ compatibility_date = "2026-12-01"
 [assets]
 directory = "./public"
 
+[vars]
+# Kurucu bota bir kez kendi key'iyle girer (keyler.js). Satır silinirse kurucuya key sorulmaz; başkaları yine key'siz giremez.
+KURUCU_KEYI = "iste"
+
 [triggers]
 crons = ["*/15 * * * *"]
 

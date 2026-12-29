@@ -32,8 +32,9 @@ import { cizmedenTuslari } from "./cizmeden.js";
 import { SURUMLER } from "./sosyal_platform.js";
 import { GROQ, modelDurumu } from "./model.js";
 import { bostaSn, sureAdi } from "./kapanma.js";
+import { yetkiliTuslar } from "./yetki.js";
 
-const SURUM = "12"; // komut listesi veya alt klavye değişince artır: Telegram'a yeniden kaydedilir
+const SURUM = "13"; // komut listesi veya alt klavye değişince artır: Telegram'a yeniden kaydedilir
 export const A40_SAAT = 0.59;
 const GECMIS_SINIRI = 200;
 const YEDEK_SURESI = 30 * 86400;
@@ -51,6 +52,7 @@ const KOMUTLAR = [
   ["bakiye", "💰 Bakiye ve podlar"],
   ["kapanma", "⏱ Pod kapanma süresi"],
   ["ayarlar", "⚙️ Ayarlar"],
+  ["key", "🔑 Key aç, kim kullanıyor gör"],
   ["bul", "🔎 Ekran, video ya da fikir ara"],
   ["rehber", "🧭 Ne kurulu, sırada ne var"],
   ["yardim", "📖 Bütün komutlar"],
@@ -145,7 +147,7 @@ export async function ciz(o, satirlar, tuslar, resim = "") {
     text: satirlar.filter((x) => x !== null && x !== undefined && x !== false).join("\n"),
     parse_mode: "HTML",
     link_preview_options: resim ? { url: resim, prefer_large_media: true, show_above_text: true } : { is_disabled: true },
-    reply_markup: { inline_keyboard: tuslar.filter((s) => s?.length) },
+    reply_markup: { inline_keyboard: yetkiliTuslar(o.env.YETKI, tuslar).filter((s) => s?.length) },
     ...(o.acil && { acil: true }), // sessiz saatlerde de öter (sessiz.js)
   };
   if (o.messageId) {
@@ -807,7 +809,7 @@ async function ayarEkrani(o) {
       [dugme("🎛 Video Ayarları", "/video_ayar", "primary"), dugme("🚀 Yayın Modu", "/yayin_mod")],
       [dugme("⏱ Kapanma Süresi", "/kapanma"), dugme("🔔 Bildirimler", "/bildirimler")],
       [dugme("💰 Para ve Podlar", "/bakiye"), dugme("🩺 Sistem", "/sistem")],
-      [dugme("🧩 Özelliklerim", "/ozellikler"), ANA],
+      [dugme("🔑 Key'ler", "/key"), ANA],
     ]
   );
 }
@@ -910,7 +912,7 @@ async function sistemEkrani(o) {
   await ciz(o, ["🩺 <b>SİSTEM SAĞLIĞI</b>", "", ...sonuc], [
     [dugme("🔑 Anahtarlar", "/anahtarlar"), dugme("🌐 Site", "+/site")],
     [dugme("🔬 Ar-Ge Radar", "/arge"), dugme("📖 Bütün Komutlar", "/yardim")],
-    [dugme("🔧 Kendini Onarma", "/onarim"), dugme("🔄 Yenile", "/sistem")],
+    [dugme("🔧 Kendini Onarma", "/onarim"), dugme("🧩 Özelliklerim", "/ozellikler")],
     [dugme("⬅ Ayarlar", "/ayarlar"), ANA],
   ]);
 }
@@ -1308,7 +1310,9 @@ export async function panelZamanlayici(o, bakiye, acikPod = null) {
   isler.push(() => yayinKontrolZamanlayici(o));
   if (d.komut !== SURUM) {
     isler.push(async () => {
-      const r = await a.tgCall(env.TELEGRAM_BOT_TOKEN, "setMyCommands", { commands: KOMUTLAR.map(([command, description]) => ({ command, description })) });
+      // Komut listesini yalnız kurucu görür; key'i olmayan botu açınca tek komut durur.
+      await a.tgCall(env.TELEGRAM_BOT_TOKEN, "setMyCommands", { commands: [{ command: "start", description: "🔑 Key'ini gir" }] });
+      const r = await a.tgCall(env.TELEGRAM_BOT_TOKEN, "setMyCommands", { commands: KOMUTLAR.map(([command, description]) => ({ command, description })), scope: { type: "chat", chat_id: env.TELEGRAM_USER_ID } });
       if (r?.ok) d.komut = SURUM;
     });
   }

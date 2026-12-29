@@ -62,6 +62,10 @@ const ORTAK = new Set([
   "sesim",
   "muzigim",
   "okunus",
+  "keyler",
+  "kurucu_giris",
+  "key_istek",
+  "site_nesil",
 ]);
 
 /** Durable Object: 200 değer, 204 silinmiş, 404 hiç yazılmamış. */
