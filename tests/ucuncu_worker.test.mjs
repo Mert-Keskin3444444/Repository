@@ -55,12 +55,13 @@ test("üçüncü kişisi olmayan senaryonun metni harfi harfine aynı kalır", (
   assert.deepEqual(yanlari(temel), ["", "granddaughter", "", "granddaughter"]);
 });
 
-test("iki yan kişi aynı sahnedeyse kusurdur, önce anılanın tarifi girer; kanal sahibinin kendi hikâyesinde kusur sayılmaz", () => {
-  const ikisi = [...ILK.slice(0, 3), "He kneels on the quay and holds the dog while the granddaughter leans against his shoulder, arms shaking"];
+test("iki yan kişi ara sahnede birlikteyse kusurdur, önce anılanın tarifi girer; kanal sahibinin kendi hikâyesinde kusur sayılmaz", () => {
+  const ortada = (x) => [ILK[0], ILK[1], x, ILK[3]];
+  const ikisi = ortada("He kneels on the quay and holds the dog while the granddaughter leans against his shoulder, arms shaking");
   const p = olc(paket(ikisi));
   assert.ok(p.kusurlar.includes(IKI_YAN));
-  assert.deepEqual(p.nerede[IKI_YAN].map((x) => x.no), [4]);
-  assert.equal(yanlari(p)[3], "dog");
+  assert.deepEqual(p.nerede[IKI_YAN].map((x) => x.no), [3]);
+  assert.equal(yanlari(p)[2], "dog");
   assert.ok(!olc(paket(ikisi, { emir: { kisiler: [], olaylar: [], ayrinti: [], sozler: [], istemez: [] } })).kusurlar.includes(IKI_YAN));
   assert.ok(!olc(paket(ikisi), KONU, "üçü birlikte olsun").kusurlar.includes(IKI_YAN));
   // Fotoğraftaki kişi ve evi anılan kişi orada değildir; eli anılan oradadır.
@@ -69,9 +70,9 @@ test("iki yan kişi aynı sahnedeyse kusurdur, önce anılanın tarifi girer; ka
     ["He carries the dog past the granddaughter's empty room, boots dragging on the boards", "dog"],
     ["He grips the granddaughter's cold hands and pulls her up the ladder, back bending hard", "granddaughter"],
   ]) {
-    const q = olc(paket([ILK[0], ILK[1], ILK[2], x]));
+    const q = olc(paket(ortada(x)));
     assert.ok(!q.kusurlar.includes(IKI_YAN), x);
-    assert.equal(yanlari(q)[3], kisi, x);
+    assert.equal(yanlari(q)[2], kisi, x);
   }
 });
 
@@ -84,9 +85,9 @@ test("öteki kişi yalnız kendi cümlesinde geçiyorsa kod çıkarır; çıkara
   // Köpeğin başka sahnesi yoksa silinmez; ardından "Its ..." geliyorsa da metne dokunulmaz.
   assert.ok(olc(paket([ILK[0], yanyana, ILK[3], ILK[0]])).kusurlar.includes(IKI_YAN));
   assert.ok(olc(paket([ILK[0], `${yanyana}. Its ears lie flat against its head`, ILK[2], ILK[3]])).kusurlar.includes(IKI_YAN));
-  // Gerçek modelin hikâyesi: ikisi 2. ve son sahnede birlikteydi, "yalnız biri kalsın" denince köpek filmden siliniyordu.
-  const q = olc(paket([ILK[0], "He rows hard toward the granddaughter and the dog on the black rock, arms pulling the oars", ILK[0], "He pulls the granddaughter and the dog into the boat with both arms, back bending"]));
-  assert.deepEqual(q.nerede[IKI_YAN], [{ no: 2, soz: "yalnız the dog kalsın" }, { no: 4, soz: "yalnız the granddaughter kalsın" }]);
+  // Gerçek modelin hikâyesi: ikisi iki sahnede birlikteydi, "yalnız biri kalsın" denince köpek filmden siliniyordu.
+  const q = olc(paket([ILK[0], "He rows hard toward the granddaughter and the dog on the black rock, arms pulling the oars", "He pulls the granddaughter and the dog into the boat with both arms, back bending", ILK[0]]));
+  assert.deepEqual(q.nerede[IKI_YAN], [{ no: 2, soz: "yalnız the granddaughter kalsın" }, { no: 3, soz: "yalnız the dog kalsın" }]);
 });
 
 test("tarifi yazılmamış başka bir kişi kusurdur; cinsi yazmayan kahraman, kalabalık ve resimdeki kişi değildir", () => {
@@ -142,15 +143,15 @@ test("kişi yaşını ve cinsini söyleyen sözden de tanınır; sahiplik sözü
 
 test("ikizler: ikisine birden uyan söz ve çoğul yazılan iki kişi kusurdur", () => {
   const IKIZ = [{ ad: "the first twin", tarif: "a girl of seven with blonde braids, a red raincoat, blue jeans and white boots" }, { ad: "the second twin", tarif: "a girl of seven with dark curls, a green raincoat, black leggings and yellow boots" }];
-  const ikizli = (son, [ikinci, ucuncu] = IKIZ) => olc(paket(["He lifts the first twin over the railing with both arms, back bending", "He carries the second twin up the ladder, boots slipping", ILK[0], son], { ikinci, ucuncu }), "Balıkçı fırtınada ikizleri kurtarır");
+  const ikizli = (son, [ikinci, ucuncu] = IKIZ) => olc(paket(["He lifts the first twin over the railing with both arms, back bending", "He carries the second twin up the ladder, boots slipping", son, ILK[0]], { ikinci, ucuncu }), "Balıkçı fırtınada ikizleri kurtarır");
   const belirsiz = ikizli("He kneels and hugs the girl on the bench, arms closing around her");
-  assert.deepEqual(belirsiz.nerede[BELIRSIZ_KISI], [{ no: 4, soz: "girl" }]);
+  assert.deepEqual(belirsiz.nerede[BELIRSIZ_KISI], [{ no: 3, soz: "girl" }]);
   assert.deepEqual(yanlari(belirsiz), ["first twin", "second twin", "", ""]);
   for (const son of ["He holds the twins by the hands and runs along the quay, coat flying", "He carries both girls up the slipway, one on each arm, knees bending", "He kneels on the stones and hugs them, shoulders shaking", "He pulls them both close under his jacket, back bending low"]) {
     const p = ikizli(son);
-    assert.deepEqual([p.nerede[IKI_YAN]?.map((x) => x.no), p.kusurlar.includes(BELIRSIZ_KISI)], [[4], false], son);
+    assert.deepEqual([p.nerede[IKI_YAN]?.map((x) => x.no), p.kusurlar.includes(BELIRSIZ_KISI)], [[3], false], son);
   }
-  for (const son of ["He runs past the children on the quay, arms pumping", "He grabs the wet ropes and pulls them hand over hand, back bending"]) assert.ok(!olc(paket([ILK[0], ILK[1], ILK[2], son])).kusurlar.includes(IKI_YAN), son);
+  for (const son of ["He runs past the children on the quay, arms pumping", "He grabs the wet ropes and pulls them hand over hand, back bending"]) assert.ok(!olc(paket([ILK[0], ILK[1], son, ILK[3]])).kusurlar.includes(IKI_YAN), son);
   const YAVRU = [{ ad: "the grey kitten", tarif: "a tiny grey kitten with blue eyes, white paws and a short tail" }, { ad: "the black kitten", tarif: "a tiny black kitten with yellow eyes, a white tail tip and long whiskers" }];
   assert.ok(ikizli("He carries both kittens up the slipway inside his jacket, knees bending", YAVRU).kusurlar.includes(IKI_YAN));
 });
@@ -232,10 +233,22 @@ test("kanal sahibi üçünü aynı sahnede isterse sahne ikisinin de tarifini ta
   // Tek başına göründüğü sahnede aynı tarifle yine ikincidir.
   assert.ok(p.sahneler[1].prompt.includes(`Second character: ${kunye(TORUN)}. `));
   assert.ok(p.sahneler.slice(0, 3).every((x) => !x.prompt.includes("Third character")));
-  // Kendisi istemediyse sahneye yalnız biri girer.
-  assert.ok(!olc(paket([ILK[0], ILK[1], ILK[2], UCU])).sahneler.some((x) => x.prompt.includes("Third character")));
+  // Kendisi istemediyse ara sahneye yalnız biri girer.
+  assert.ok(!olc(paket([ILK[0], UCU, ILK[2], ILK[3]])).sahneler.some((x) => x.prompt.includes("Third character")));
   const istek = goruntuIstegi(KONU, { kurgu: {}, sahneler: SOZLER.map((seslendirme) => ({ olay: "Bir iş olur.", seslendirme })) }, TARZLAR.sinematik, { sahne: 4, sure: 20, yayin: "short", emir: { ...EMIR, kisiler: [{ ad: "dede" }, { ad: "torun" }, { ad: "köpek" }] } });
   assert.match(istek, /İş emri üçünü aynı sahnede istiyorsa o sahnede ikisi de kısa adıyla anılır, yeri ve işi ayrı ayrı yazılır; o prompt \d+-\d+ kelime olur\./);
+});
+
+test("filmin son sahnesinde üçü buluşabilir: kusur sayılmaz, ikisinin de tarifi girer, ikizlerin çoğulu da olur", () => {
+  for (const son of ["He pulls the granddaughter and the dog close on the bench, one arm around each of them", "He leads the granddaughter across the wet quay by the hand, the dog trotting beside them"]) {
+    const p = olc(paket([ILK[0], ILK[1], ILK[2], son])), x = p.sahneler[3].prompt;
+    assert.ok(![IKI_YAN, "hareketsiz sahne"].some((k) => p.kusurlar.includes(k)), p.kusurlar.join());
+    assert.ok(x.includes(". Second character: the granddaughter, ") && x.includes(". Third character: the dog, "), x);
+  }
+  // Ara sahnede ikisi birdense, finalde görünmeleri kimin kalacağını değiştirmez: orada az görünen kalır.
+  const p = olc(paket([ILK[0], ILK[1], UCU, "He pulls the granddaughter and the dog close on the bench, one arm around each of them"]));
+  assert.deepEqual(p.nerede[IKI_YAN], [{ no: 3, soz: "yalnız the dog kalsın" }]);
+  assert.match(hikayeIstegi(KONU, TARZLAR.sinematik, { sahne: 4, sure: 20, yayin: "short" }), /üçü yalnız SON olayda buluşabilir/);
 });
 
 test("üçünün birlikte olduğu iş geri okunur, sahnesi değişir ve dizide aynı görünür", async () => {
