@@ -958,7 +958,8 @@ def uret_video(is_id: str, prompt: str, seslendirme: str, sure: int, res: str, t
         return sonuc
     anlar.append(("60 fps", time.time()))
     asama("1/2 Son kurgu yapılıyor")
-    k = Kurgu(klasor, goruntu, birlesik, prompt, parca, parcalar, okunan, baslar, yer.uzatma, coz, hedef_boyut(coz, dikey), ruh, cins, tohum,
+    k = Kurgu(klasor, goruntu, birlesik, prompt, parca, parcalar, okunan, baslar, yer.uzatma, coz, hedef_boyut(coz, dikey), ruh, cins,
+              tohum if muzik_dosya or muzik == "yok" else oa.muzik_tohumu(ruh, tohum, dizi, CIKTI),
               *altyazi_stili.stil_sec(altyazi, ruh), altyazi_stili.imza_yaz(imza), dizi.get("bolum") if dizi else None, ara_anlari,
               yuz_isi.result if yuz_isi else None, muzik, muzik_dosya, abone, yorum, basta_mi)
     out = k.cikti(f"otonom_{is_id}")
