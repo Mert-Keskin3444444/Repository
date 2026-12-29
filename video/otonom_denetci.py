@@ -171,7 +171,7 @@ _RENKLI = re.compile(rf"(?:dark|light|bright|pale|deep|striped|checkered|plaid|t
 KIL, GIYSILI = "Does the {} have {}?", "Is the {} wearing {}?"
 KAYMA = ("Are the feet of the {} visible in this image?", "Is this image split into two or more separate pictures side by side?")
 ESIK = {"eylem": 0.45, "kisi": 0.60, "kol": 0.25, "goz": 0.50, "el": 0.5, "ayak": 0.5, "kayma": 0.50, "tur": 0.50, "tek": 0.60, "ikiz": 0.35, "sizma": 0.50, "nesne": 0.55, "cift": 0.20, "bos": 0.50, "ters": 0.50, "iki": 0.35,
-        "gorunum": 0.40, "yas": 0.60, "orta": 0.25, "bas": 0.80, "cins": 0.50, "cocuk": 0.50, "uzuv": 0.80, "pati": 0.50, "kimse": 0.70, "cikan": 0.50, "bacak": 0.70, "ten": 0.52, "bozuk": 0.45}
+        "gorunum": 0.40, "yas": 0.60, "orta": 0.25, "bas": 0.80, "cins": 0.60, "cocuk": 0.50, "uzuv": 0.80, "pati": 0.50, "kimse": 0.70, "cikan": 0.50, "bacak": 0.70, "ten": 0.52, "bozuk": 0.45}
 # Boşta duran ayakkabı ayak sayılır: "steps over a pair of old shoes", "muddy boots by the door". Giyilen ayakkabıda sayım yapılır.
 _AYAKKABI = r"(?:shoe|boot|sandal|slipper|sneaker|skate)s?"
 _BOS_AYAKKABI = re.compile(
