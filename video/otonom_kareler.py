@@ -889,6 +889,8 @@ KISI_ETIKETI = ("Second character:", "Third character:")
 UCUNCU = re.compile(r"\bThird character:\s*(.+?[.!?])(?=\s|$)\s*")
 UCUNCU_KIMLIK = ("The third reference image shows one more character: {tarif} Same face, hair, age, body and clothes as in that image, "
                  "wearing nothing of the other characters; its plain wall is not in this shot.")
+# Üçüncü karakter hayvansa ona da insan sözcükleri ("face, hair, clothes") yazılmaz (bkz. IKINCI_HAYVAN)
+UCUNCU_HAYVAN, KISA_UCUNCU_HAYVAN = (x.replace("second reference image shows another", "third reference image shows one more") for x in (IKINCI_HAYVAN, KISA_IKINCI_HAYVAN))
 KISA_UCUNCU = "The third reference image shows one more character: {tarif} Same face, hair, age, body and clothes as there, without its plain wall."
 # İki kişinin kimlik sözü ayrı ayrı yazılınca yerin cümlesi metin sınırının dışında kalıyor, sağanakta geçen filmin finali kuru güvertede çiziliyordu (29 Aralık)
 IKISININ_KIMLIGI = " Both keep the same face, hair, age, body and clothes as there, wearing nothing of the main character, without the plain walls."
@@ -3304,7 +3306,7 @@ _TAKTIGI = re.compile(rf"\b((?:an?|one)\s+(?:(?!(?:and|or|with|of|in|on|from|to)
 def _giydikleri(tarif: str, yakin: bool, hepsi: bool = False) -> list[str]:
     """Tarifte yazan giysiler; uzunsa yalnız üst giysi ve en sonuncusu ("white gloves"), yakın planda bel altı yok. hepsi: uzunu da kısalmaz ve
     ayrı cümledeki atkı da yazılır. Boydan portrede göçebenin pantolonu listede yoktu: paçası dizinde bitti, sonraki sahne çıplak ayaklı çıktı."""
-    from otonom_denetci import _gorunum
+    from otonom_denetci import _RENK, _gorunum
 
     ortak = _cumleler(tarif)
     kendi = " ".join(c for c in ortak if c not in _dunya(ortak))
@@ -3314,12 +3316,14 @@ def _giydikleri(tarif: str, yakin: bool, hepsi: bool = False) -> list[str]:
     if not m:
         return [ust]
     giyer = re.sub(r"^wearing\s+", "", _ustu(f"wearing {m[1]}") if yakin else m[1], flags=re.I)
-    parca, onceki = [], ""
+    parca, onceki = [], ""          # "a long, worn coat" ve "a red and white striped sweater" tek giysidir
     for x in re.split(r"(,\s+(?:and\s+)?|\s+and\s+)", giyer):
         if re.fullmatch(r"(?:,\s+(?:and\s+)?|\s+and\s+)?", x):
             onceki = x
         elif parca and onceki.strip() == "," and _SIFATLA_BITER.match(parca[-1].split(', ')[-1]) and not re.match(r"(?:an?|the|his|her|its)\b", x, re.I):
             parca[-1] += f", {x}"
+        elif parca and onceki.strip() == "and" and re.fullmatch(rf"(?:an?\s+)?(?:[\w-]+\s+)?(?:{_RENK})", parca[-1].strip(), re.I) and not re.match(r"an?\s", x, re.I):
+            parca[-1] += f" and {x}"
         else:
             parca.append(x)
     p = [re.sub(r"^with\s+|\s+(?:over|with|tied|buttoned|pinned|across|around|on)\s.*", "", x.strip(" ."), flags=re.I) for x in parca if x.strip(" .") and not re.match(r"its\b", x, re.I)]
@@ -3338,6 +3342,21 @@ _TOPLU_SAC = re.compile(r"(?:\bwith|\band|,)\s+((?:(?:an?|two|twin)\s+)?(?:(?!(?
                         r"(?!\s+of\b|\s+(?:in|on)\s+(?!(?:his|her)\s+(?:head|hair)\b))", re.I)
 
 
+def _giyerek(tarif: str) -> str:
+    """"two black braids, a red sweater, blue jeans and white sneakers" -> "two black braids, wearing a red sweater, blue jeans and white sneakers": üç kişilik karede
+    yan kişinin giysisi yalnız ilk cümlede yazar, "wearing" denmeyen tarifin pantolonu orada yoktu."""
+    from otonom_denetci import _BASTA, _UST, _insan
+
+    if _insan(tarif) != 1 or _GIYER.search(tarif) or len(ust := _giydikleri(tarif, False)) != 1:
+        return tarif
+    giysi, ogeler = re.compile(rf"\b(?:{_UST}|{_ALT_GIYSI}|{_BASTA}|gloves|mittens|tie|belt)\b", re.I), _ogeler(tarif)
+    n = next((i for i, x in enumerate(ogeler) if ust[0].split()[-1].lower() in x.lower()), 0)
+    if not n:
+        return tarif
+    m = re.fullmatch(r"(.*?)\s+(?:with|in)\s+(an?\s(?:(?!\b(?:with|in)\b).)*)", ogeler[n])         # "a woman of forty in a white uniform"
+    return f"{', '.join([*ogeler[:n], *([m[1]] if m else [])])}, wearing {_sirala([m[2] if m else ogeler[n], *(x for x in ogeler[n + 1:] if giysi.search(x))])}."
+
+
 def _basi(tarif: str) -> str:
     """" with a shaved head", " with slicked blond hair", " with two brown braids": yazılmayınca kazınmış başlı boksöre dört karenin üçünde saç çizildi.
     Sakal ve bıyık yazılmaz: yazılmadan da doğru çizildi, cümleyi uzatıyordu (29 Aralık)."""
@@ -3351,6 +3370,23 @@ def _basi(tarif: str) -> str:
     return f" with {sac}" if sac else ""
 
 
+def _ogeler(tarif: str) -> list[str]:
+    """Tarifin virgülle ve "and" ile ayrılan parçaları; "a long, worn coat" ve "a red and white sweater" bölünmez."""
+    from otonom_denetci import _RENK
+
+    parcalar: list[str] = []
+    for ara, x in zip([",", *(y.strip() for y in re.findall(r",\s+(?:and\s+)?|\s+and\s+", tarif))], re.split(r",\s+(?:and\s+)?|\s+and\s+", tarif.strip().rstrip("."))):
+        son = re.split(r"\b(?:wearing|in|with)\s+", parcalar[-1])[-1] if parcalar else ""
+        surer = son and not re.match(r"(?:an?|the|his|her|its)\b", x, re.I)
+        if surer and ara == "and" and re.fullmatch(rf"(?:an?\s+)?(?:[\w-]+\s+)?(?:{_RENK})", son, re.I):
+            parcalar[-1] += f" and {x}"
+        elif surer and _SIFATLA_BITER.match(son):
+            parcalar[-1] += f", {x}"
+        else:
+            parcalar.append(x)
+    return parcalar
+
+
 def giysileri_dusen(tarif: str) -> str:
     """Kişinin yüzünü anlatan sözleri kalmış, giysileri çıkmış tarifi: "the son, a thin boy with black hair, wearing an orange vest and jeans." -> "the son, a thin boy with
     black hair.". Gözlük ve şapka kalır: büyükannenin gözlüğü portresinde vardı, metinden düşünce karede gözlüksüz çizildi (29 Aralık)."""
@@ -3359,14 +3395,8 @@ def giysileri_dusen(tarif: str) -> str:
     giysi, kalan = re.compile(rf"\b(?:{_UST}|{_ALT_GIYSI}|collar|sleeves|buttons|belt)\b", re.I), re.compile(rf"\b(?:{_BASTA}|hair|beard|eyes|face|skin)\b", re.I)
     if not giysi.search(tarif) or _insan(tarif) != 1:          # köpeğin tasması giysi değildir
         return tarif
-    parcalar: list[str] = []
-    for x in re.split(r",\s+(?:and\s+)?|\s+and\s+", tarif.strip().rstrip(".")):
-        if parcalar and _SIFATLA_BITER.match(re.split(r"\b(?:wearing|in|with)\s+", parcalar[-1])[-1]) and not re.match(r"(?:an?|the|his|her|its)\b", x, re.I):
-            parcalar[-1] += f", {x}"
-        else:
-            parcalar.append(x)
     yeni = []
-    for n, x in enumerate(parcalar):
+    for n, x in enumerate(_ogeler(tarif)):
         if giysi.search(x) and not (n and kalan.search(x)):
             x = re.split(r"\s*\b(?:wearing|dressed in|clad in|(?:in|with)\s+(?=(?:an?|his|her)\b))\s*", x)[0] if n < 2 else ""
         if x:
@@ -3446,7 +3476,8 @@ def iki_kisilik(bas: str, ozel: str, ikinci: str, yakin: bool, ucuncu: str = "")
         ikinci, ucuncu = ucuncu, ikinci
     if not ikinci or _insan(bas) != 1 or _insan(ikinci) != 1 or _yalniz_yonu(bas, ozel, ikinci):
         return ""
-    biz, onun, digeri = _giydikleri(bas, yakin), _giydikleri(ikinci, yakin), _giydikleri(ucuncu, yakin) if ucuncu and _insan(ucuncu) == 1 else []
+    biz, onun = _giydikleri(bas, yakin), _giydikleri(_giyerek(ikinci) if ucuncu else ikinci, yakin)
+    digeri = _giydikleri(_giyerek(ucuncu), yakin) if ucuncu and _insan(ucuncu) == 1 else []
     if not biz or not onun or any(re.search(_GIYSI_DEGISIR.format(re.escape(x.split()[-1])), ozel, re.I) for x in biz + onun + digeri):
         return ""
     a, b = adindan_cinsi(bas), adindan_cinsi(ikinci)
@@ -3703,7 +3734,7 @@ def sahne_promptu(bas: str, ozel: str, son: str, kimlik: str = KIMLIK, ikinci: s
 
     def ek_metni(ikinci_kalip: str, nesne_kalip: str, yuz_kalibi: str, kisi=lambda tarif: tarif) -> str:
         return " ".join(x for x in (ikinci_kalip.format(tarif=kisi(ikinci)) if ikinci else "",
-                                    (UCUNCU_KIMLIK if yuz_kalibi == YUZ_KIMLIK else KISA_UCUNCU).format(tarif=kisi(ucuncu)) if ucuncu else "",
+                                    ucler[yuz_kalibi != YUZ_KIMLIK].format(tarif=kisi(ucuncu)) if ucuncu else "",
                                     nesne_kalip.format(sira=_SIRA[1 + bool(ikinci) + bool(ucuncu)], tarif=nesne) if nesne else "",
                                     yuz_kalibi.format(sira=yuz_sira[0], kim=yuzler[0], ikinci="".join(
                                         YUZ_KIMLIK_2.format(sira=s, kim=x) for s, x in zip(yuz_sira[1:], yuzler[1:]))) if yuzler else "") if x)
@@ -3721,6 +3752,7 @@ def sahne_promptu(bas: str, ozel: str, son: str, kimlik: str = KIMLIK, ikinci: s
     boyu = _avuc_boyu(bas, ozel, nesne) if nesne and no != AYRINTI else ""
     hayvan = _ikinci_hayvan(ikinci, son)
     uzun, kisa = (x.format(tarif="{tarif}", **hayvan) for x in (IKINCI_HAYVAN, KISA_IKINCI_HAYVAN)) if hayvan else (IKINCI_KIMLIK, KISA_IKINCI)
+    ucler = tuple(x.format(tarif="{tarif}", **y) for x in (UCUNCU_HAYVAN, KISA_UCUNCU_HAYVAN)) if (y := _ikinci_hayvan(ucuncu, son)) else (UCUNCU_KIMLIK, KISA_UCUNCU)
     ek, kisa_ek, uclu_ek = (" ".join(x for x in (y, kollar, UCAN.format(ucan).strip() if ucan else "", YUZEN.format(yuzen) if yuzen else "",
                                       MERDIVEN.format(*yon, cikan) if cikan else "") if x)
                      for y in (ek_metni(uzun, NESNE_KIMLIK + boyu, YUZ_KIMLIK), ek_metni(kisa, KISA_NESNE + boyu, KISA_YUZ), ek_metni(kisa, KISA_NESNE + boyu, KISA_YUZ, giysileri_dusen)))

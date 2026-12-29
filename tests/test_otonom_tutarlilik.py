@@ -3662,6 +3662,33 @@ def test_ikisine_birden_sarilanin_kollari_sayilir(olay, cumle):
     assert metin.count("has only two") == (1 if cumle or "She hugs the son" in olay else 0) and cumle in metin
 
 
+@pytest.mark.parametrize("tarif, giysiler", [
+    ("the granddaughter, a seven-year-old girl with two black braids, a round freckled face, a bright red knitted sweater, blue jeans and white sneakers.",
+     "in a bright red knitted sweater, blue jeans and white sneakers"),
+    ("the old caretaker, a tall man of seventy with a grey moustache, a worn brown corduroy jacket, grey trousers and a flat dark green cap.",
+     "in a worn brown corduroy jacket, grey trousers and a flat dark green cap"),
+    ("the old woman, a thin woman of eighty with short white hair, a dark green wool coat and a wooden cane.", "in a dark green wool coat"),
+    ("the nurse, a woman of forty with short hair in a white uniform and black and gold shoes.", "in a white uniform and black and gold shoes"),
+    ("the little brother, a boy of seven with straight brown hair and freckles, wearing a red and white striped sweater, beige shorts and white sneakers.",
+     "in a red and white striped sweater, beige shorts and white sneakers"),
+    ("the guard, a man of fifty with grey hair, a long, heavy grey coat, black trousers and a rifle.", "in a long, heavy grey coat and black trousers")])
+def test_yan_kisinin_butun_giysisi_ilk_cumlede_yazar(tarif, giysiler):
+    """Uzayan üç kişilik metinde yan kişinin giysisi yalnız ilk cümlede kalır; "wearing" yazılmayan tarifin pantolonu ve ayakkabısı orada yoktu (29 Aralık)."""
+    for ikinci, ucuncu in ((tarif, _UC_NINE), (_UC_NINE, tarif)):
+        assert giysiler in k.iki_kisilik(_UC_BAS, "She waves.", ikinci, False, ucuncu)
+
+
+def test_ucuncu_karakter_hayvansa_insan_sozcukleriyle_tanitilmaz():
+    """"Same face, hair, age, body and clothes" baykuşun yerine çocuk çizdirmişti (24 Aralık); üçüncü karakter köpekken yine yazılıyordu."""
+    kopek = "the dog, a large shaggy brown sheepdog with floppy ears, a white chest and a worn green leather collar."
+    for yuzler in ((), ("the main character", "the son")):
+        metin = k.sahne_promptu(_UC_BAS, "She pulls the son and the dog close on the stone bench, one arm around each of them. The son leans his head on her shoulder.", _UC_SON,
+                                ikinci=_UC_OGUL, ucuncu=kopek, yuzler=yuzler)
+        kopeginki = metin[metin.index("The third reference image"):].split("The fourth")[0]
+        assert "It is a real living dog exactly as" in kopeginki and "clothes" not in kopeginki.split("The main character")[0] and "Both keep" not in metin
+        assert "one lies around the son, the other lies around the dog" in metin and len(metin) <= k.PROMPT_HARF
+
+
 def test_hayvanin_eli_sayilmaz():
     kopek = "the dog, a brown medium-sized dog with a white chest and a red collar."
     for ikinci, ucuncu in ((_UC_OGUL, kopek), (kopek, _UC_OGUL)):
