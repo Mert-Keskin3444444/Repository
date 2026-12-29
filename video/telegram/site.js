@@ -17,6 +17,7 @@ import { planYaniti } from "./plan.js";
 import { ilhamYaniti } from "./ilham.js";
 import { vitrinYaniti } from "./vitrin.js";
 import { imzaYaniti } from "./gorunum.js";
+import { kapiAcik } from "./kalite_kapisi.js";
 import { otopilotYaniti } from "./otopilot.js";
 import { TAKVIM_SAATLERI, takvimSaatleri } from "./takvim.js";
 import { telaffuzYaniti } from "./telaffuz.js";
@@ -36,7 +37,7 @@ const degerler = (alan) => Object.keys(VIDEO_AYAR[alan].degerler).join("|");
 const IZINLI = [
   `/is_tasi ${KIMLIK} (bas|yukari|asagi)`, `/is_kalite ${KIMLIK} (720p60|1080p60|4K60)`, `/uret_sil ${KIMLIK}`, "/uret_temizle evet",
   `/uret_yenile ${KIMLIK}`, "/uret_baslat", `/tekrar ${KIMLIK}`, `/devam ${KIMLIK}`, `/yukle_tekrar ${KIMLIK}`,
-  `/kapat ${KIMLIK} evet`, "/hepsinikapat", "/link", "/sistem", "/yayin_mod (auto|manuel|takvim)", `/takvim (saat (${TAKVIM_SAATLERI.join("|")})|diz|bosalt)`, "/otofabrika (ac [135]|kapat)",
+  `/kapat ${KIMLIK} evet`, "/hepsinikapat", "/link", "/sistem", "/yayin_mod (auto|manuel|takvim)", "/yayin_mod kapi (ac|kapat)", `/takvim (saat (${TAKVIM_SAATLERI.join("|")})|diz|bosalt)`, "/otofabrika (ac [135]|kapat)",
   `/yayinla ${VIDEO}`, `/yt_gizle ${VIDEO} evet`, `/zamanla ${VIDEO} (iptal|\\d{10})`,
   `/altyazi (${degerler("altyazi")})`, `/is_altyazi ${KIMLIK} (${degerler("altyazi")})`, `/is_anlatici ${KIMLIK} (${degerler("anlatici")})`,
   `/is_kurgu ${KIMLIK} (${degerler("kurgu")})`, ...acikAyarlar().map(([k]) => `/video_ayar ${k} (${degerler(k)})`),
@@ -141,10 +142,10 @@ export async function siteKomutu(cmd, parts, o) {
 async function durum(o) {
   const { env, a } = o;
   const oku = (k, v) => a.kvGet(env, k, v, "json");
-  const [h, u, kuyruk, gecmis, mod, fabrika, kalan, plan, ayar, wiz, gunluk, yazilan, fabrikaYazari, saatler] = await Promise.all([
+  const [h, u, kuyruk, gecmis, mod, fabrika, kalan, plan, ayar, wiz, gunluk, yazilan, fabrikaYazari, saatler, kapi] = await Promise.all([
     hesap(o), uretimOku(o), a.kuyrukOku(env), oku("uretim_gecmis", []), a.yayinModu(env), a.kvGet(env, "otofabrika_mode"),
     a.kvGet(env, "otofabrika_kalan", "0"), oku("yayin_plani", []), ayarlar(o), a.sihirbazAyar(env), oku("kanal_gunluk", []),
-    yazimlar(o), a.yazarDurumu(env, "fabrika"), takvimSaatleri(o),
+    yazimlar(o), a.yazarDurumu(env, "fabrika"), takvimSaatleri(o), kapiAcik(o),
   ]);
   const uretiyor = uretiyorMu(u) && (!h || h.uretim.length > 0); // pod kapandıysa son aşama artık geçerli değil
   return {
@@ -165,6 +166,7 @@ async function durum(o) {
     },
     ort: ortalama(gecmis),
     mod,
+    kapi, // Kalite Kapısı
     fabrika: fabrika === "on" ? Number(kalan) || 0 : 0, // pod kapalıysa bu kadar video bekliyordur
     fabrikaYaziyor: Boolean(fabrikaYazari.suruyor && fabrikaYazari.is.fabrika.ac), // bitince podu kendisi açar
     yazimlar: yazilan,

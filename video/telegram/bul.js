@@ -31,7 +31,7 @@ const EKRANLAR = [
   ["/sesim", "🎙 Ses Klonlama", "kendi sesim anlatıcı kayıt klon"],
   ["/telaffuz", "🗣 Okunuş Defteri", "yanlış okunan ad telaffuz söyleyiş müzik düzeyi"],
   ["/kat_yt", "📺 Yayın", "youtube yayınlama"],
-  ["/yayin_mod", "🚀 Yayın Modu", "otomatik onay gizli herkese açık"],
+  ["/yayin_mod", "🚀 Yayın Modu", "otomatik onay gizli herkese açık kalite kapısı kusurlu video"],
   ["/takvim", "🗓 Yayın Takvimi", "saat zamanla planla sıra"],
   ["/onaylar", "🔔 Onay Bekleyenler", "onayla yayınla bekleyen"],
   ["/videolar", "📺 YouTube Videolarım", "kanaldaki videolar sil gizle başlık değiştir"],

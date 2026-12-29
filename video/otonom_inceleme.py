@@ -15,13 +15,14 @@ import threading
 import urllib.request
 
 EN_COK_SAHNE = 6
+KAPI_SAHNE = 4                      # iki resim
 ANLAR = (.15, .5, .85)              # sahnenin başı, ortası, sonu
 HUCRE = {True: (360, 640), False: (512, 288)}
 KALITE = "7"                        # göze 4 ile aynı, üçte bir küçük (~0,4 MB): botun 10 ms işlemci hakkı okumaya yetsin
 NOT = re.compile(r"UYARI|DİKKAT|geçiremediği|yeniden çizildi|^klonladığın ses kullanılamadı")
 
 
-def _sure(video: str) -> float:
+def sure_olc(video: str) -> float:
     return float(subprocess.check_output(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", video], text=True, timeout=30))
 
 
@@ -30,9 +31,9 @@ def secilen_sahneler(n: int) -> list[int]:
     return list(range(n)) if n <= EN_COK_SAHNE else [round(i * (n - 1) / (EN_COK_SAHNE - 1)) for i in range(EN_COK_SAHNE)]
 
 
-def tablolar(video: str, sure: float, n: int, dikey: bool, klasor: str) -> tuple[list[int], list[str]]:
+def tablolar(video: str, sure: float, n: int, dikey: bool, klasor: str, sahneler: list[int] | None = None) -> tuple[list[int], list[str]]:
     """Her satırı bir sahnenin başı, ortası ve sonu olan resimler; resimde en çok iki sahne. Döner: sahneler ve resim yolları."""
-    sahneler, (w, h), yollar = secilen_sahneler(n), HUCRE[dikey], []
+    sahneler, (w, h), yollar = sahneler or secilen_sahneler(n), HUCRE[dikey], []
     for k in range(0, len(sahneler), 2):
         ikili = sahneler[k:k + 2]
         girdi = [x for s in ikili for a in ANLAR for x in ("-ss", f"{(s + a) * sure / n:.3f}", "-i", video)]
@@ -46,17 +47,23 @@ def tablolar(video: str, sure: float, n: int, dikey: bool, klasor: str) -> tuple
     return sahneler, yollar
 
 
-def hazirla(job: dict, metin: dict, video: str, dikey: bool, video_id: str, notlar: list[str]) -> dict:
-    sozler, sure = metin.get("seslendirme") or [], _sure(video)
-    sozler = [x.strip() for x in (sozler.split("|||") if isinstance(sozler, str) else sozler)]
-    n = len(str(metin.get("prompt") or "").split("|||"))
-    n = n if n > 1 else max(1, round(sure / 5))
+def _resimler(video: str, sure: float, n: int, dikey: bool, sahneler: list[int] | None = None) -> tuple[list[int], list[str]]:
+    """tablolar'ın resimleri base64 olarak."""
     with tempfile.TemporaryDirectory() as klasor:
-        sahneler, yollar = tablolar(video, sure, n, dikey, klasor)
+        sahneler, yollar = tablolar(video, sure, n, dikey, klasor, sahneler)
         resimler = []
         for yol in yollar:
             with open(yol, "rb") as f:
                 resimler.append(base64.b64encode(f.read()).decode())
+    return sahneler, resimler
+
+
+def hazirla(job: dict, metin: dict, video: str, dikey: bool, video_id: str, notlar: list[str]) -> dict:
+    sozler, sure = metin.get("seslendirme") or [], sure_olc(video)
+    sozler = [x.strip() for x in (sozler.split("|||") if isinstance(sozler, str) else sozler)]
+    n = len(str(metin.get("prompt") or "").split("|||"))
+    n = n if n > 1 else max(1, round(sure / 5))
+    sahneler, resimler = _resimler(video, sure, n, dikey)
     return {"is": str(job["id"]), "videoId": video_id, "baslik": metin["baslik"], "toplam": n, "resimler": resimler,
             "sahneler": [{"no": s + 1, "soz": sozler[s][:200] if s < len(sozler) else ""} for s in sahneler],
             "notlar": [x[:300] for x in notlar if NOT.search(x)][:12], "dersler": job.get("dersler") or []}
@@ -76,6 +83,18 @@ def gonder(job: dict, metin: dict, video: str, dikey: bool, video_id: str, notla
         return None
 
     return _arkada("inceleme", lambda: {"inceleme": hazirla(job, metin, video, dikey, video_id, notlar)})
+
+
+def kusuru_gonder(metin: dict, video: str, dikey: bool, video_id: str, kusurlar: list[dict]) -> threading.Thread | None:
+    """Kalite Kapısı'nda duran videonun kusurlu sahneleri: Mert videoyu açmadan karelerini görür (kalite_kapisi.js)."""
+    sahneler = sorted({s for k in kusurlar for s in k["sahne"]})[:KAPI_SAHNE]
+    if not sahneler:
+        return None
+
+    def govde() -> dict:
+        _, resimler = _resimler(video, sure_olc(video), len(str(metin["prompt"]).split("|||")), dikey, [s - 1 for s in sahneler])
+        return {"kusur_kare": {"videoId": video_id, "baslik": metin["baslik"], "sahneler": sahneler, "resimler": resimler}}
+    return _arkada("kusur", govde)
 
 
 def kahramani_gonder(job: dict, resim: bytes) -> threading.Thread | None:

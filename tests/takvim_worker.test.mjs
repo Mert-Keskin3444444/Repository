@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
+import { kusurSozleri } from "../video/telegram/kalite_kapisi.js";
 import { girisBaglantisi } from "../video/telegram/site.js";
 import { TAKVIM_SAATLERI, bosSaatler, gunluSaat, yayinOku, yayinsiz } from "../video/telegram/takvim.js";
 import { degistiren, runpodTaklit } from "./runpod_taklit.mjs";
@@ -269,4 +270,103 @@ test("istenirken saati söylenen video gizli bekler ve saatinde açılır; 'Onay
   assert.equal(dugme, `/zamanla ${V1} ${ts / 1000}`);
   await elle.dokun(dugme);
   assert.deepEqual(elle.json("yayin_plani"), [{ videoId: V1, ts }]);
+});
+
+const KUSUR = [{ kod: "kare_el", sahne: [3], an: 12 }, { kod: "kare_kol", sahne: [1] }, { kod: "donuk", sahne: [2] }, { kod: "muzik", sahne: [] }];
+/** Podun bitiş bildirimi: gizli yüklenende yayin alanı vardır, herkese açılanda yoktur (otonom_daemon.py). */
+const podBitirdi = (b, id, videoId, { gizli = true, ...ek } = {}) => b.api("kuyruk_api/done", {
+  id, message: [...(gizli ? podunSozu(`Fener ${id}`) : [`✅ YAYINDA: Fener ${id}`, `https://youtube.com/shorts/${videoId}`]), "📱 Short • 15 sn • 720p60 • 20 dk sürdü • ~$0.20"].join("\n"),
+  ...(gizli ? { yayin: { videoId, yorum: "Y", baslik: `Fener ${id}` } } : {}), kusur: KUSUR, ...ek,
+});
+const uretilen = (id, ek = {}) => ({ id, konu: "x", baslik: `Fener ${id}`, sahne_promptlari: ["a"], seslendirmeler: ["b"], sure: 15, yayin_turu: "short", ...ek });
+
+test("Kalite Kapısı kapalı gelir, tek düğmeyle açılır; pod ancak o zaman haberdar olur, yayın modu değişmez", async () => {
+  const b = kur({ kv: { yt_upload_mode: "auto" } });
+  await b.dokun("/yayin_mod");
+  assert.match(b.son().text, /Kalite Kapısı kapalı/);
+  assert.ok(!("kalite_kapisi" in (await (await b.api("kuyruk_api")).json())));
+  await b.dokun(veri(b.son()).find((x) => /kapi/.test(x)));
+  assert.match(b.son().text, /OTOMATİK[\s\S]*Kalite Kapısı açık/);
+  assert.deepEqual([(await (await b.api("kuyruk_api")).json()).kalite_kapisi, b.store.get("yt_upload_mode")], [true, "auto"]);
+  await b.dokun("/yayin_mod kapi ac"); // eski ekrandaki düğme ikinci kez kapatmaz
+  assert.equal(b.store.get("kalite_kapisi"), "ac");
+  await b.dokun(veri(b.son()).find((x) => /kapi/.test(x)));
+  assert.match(b.son().text, /Kalite Kapısı kapalı/);
+  assert.ok(!("kalite_kapisi" in (await (await b.api("kuyruk_api")).json())));
+  b.store.set("yayin_plani", JSON.stringify([{ videoId: V1, ts: Date.now() + 9e6 }]));
+  await b.dokun("/yayin_mod manuel");
+  assert.ok(veri(b.son()).length <= 8 && veri(b.son()).includes("/takvim bosalt"), veri(b.son()).join());
+});
+
+test("kapı açıkken kusurlu video takvime girmez: kusuru, kare düğmesi ve kararıyla gelir; kusursuz video yoluna gider", async () => {
+  const b = kur({ kv: { yt_upload_mode: "takvim", kalite_kapisi: "ac", uret_kuyruk: [uretilen("a"), uretilen("b")] } });
+  await podBitirdi(b, "a", V1);
+  const m = b.son(), url = m.reply_markup.inline_keyboard.flat().map((x) => x.url).filter(Boolean);
+  assert.match(m.text, /^🛡 KUSURLU ÇIKTI, SENİ BEKLİYOR: Fener a\n/);
+  assert.match(m.text, /⚠️ 1, 3\. sahne: el, kol ya da bacak bozuk\n⚠️ 2\. sahne: görüntü neredeyse hiç kıpırdamıyor\n⚠️ Müzik konamadı\n\n📱 Short/);
+  assert.doesNotMatch(m.text, /ONAYINI|undefined/);
+  assert.deepEqual(veri(m), [`/yayinla ${V1}`, "+/tekrar a", `+/zamanla ${V1}`, `+/yt ${V1}`]);
+  assert.deepEqual(url, [`https://www.youtube.com/shorts/${V1}`, `https://youtu.be/${V1}?t=12`]);
+  assert.equal(b.json("yayin_plani"), null);
+  await b.bitti("b", V2);
+  assert.match(b.son().text, /TAKVİMDE/);
+  await podBitirdi(b, "a", V1); // podun yinelenen bildirimi de takvime sokmaz
+  await b.dokun("/takvim diz");
+  await b.zaman();
+  assert.deepEqual([b.json("yayin_plani").map((p) => p.videoId), b.yayin], [[V2], []]);
+
+  await b.dokun("/onaylar");
+  assert.match(b.son().text, /Fener a[\s\S]*🛡 1, 3\. sahne: el/);
+  await b.dokun(`/yt ${V1}`);
+  assert.match(b.son().text, /🛡 Müzik konamadı/);
+  await b.dokun(`/yayinla ${V1}`);
+  assert.deepEqual([b.yayin, b.json("uretim_gecmis").find((k) => k.id === "a").durum], [[V1], "yayinda"]);
+  await b.dokun("/onaylar");
+  assert.doesNotMatch(b.son().text, /Fener a/);
+});
+
+test("saati söylenen kusurlu video o saate konmaz, düğmeyle konur", async () => {
+  const ts = Date.now() + 5 * 3600000;
+  const b = kur({ kv: { yt_upload_mode: "auto", kalite_kapisi: "ac", uret_kuyruk: [uretilen("a", { yayin_ani: ts })] } });
+  await podBitirdi(b, "a", V1);
+  assert.match(b.son().text, /çıksın demiştin, o saate de konmadı/);
+  assert.equal(b.json("yayin_plani"), null);
+  const dugmesi = veri(b.son()).find((x) => x.startsWith("/zamanla"));
+  await b.dokun(dugmesi);
+  assert.deepEqual(b.json("yayin_plani").map((p) => [p.videoId, Math.floor(p.ts / 1000)]), [[V1, Math.floor(ts / 1000)]]);
+});
+
+test("kapı kapalıyken kusurlu video bugünkü gibi yayınlanır, kapı yalnız bir kez önerilir", async () => {
+  for (const [mod, gizli] of [["auto", false], ["takvim", true]]) {
+    const b = kur({ kv: { yt_upload_mode: mod, uret_kuyruk: [uretilen("a"), uretilen("b")] } });
+    await podBitirdi(b, "a", V1, { gizli });
+    assert.match(b.son().text, /^✅ (?:YAYINDA|HAZIR, TAKVİMDE)[\s\S]*İstersen Kalite Kapısı'nı aç/);
+    assert.ok(veri(b.son()).includes("+/yayin_mod kapi ac") && veri(b.son()).length <= 8);
+    await podBitirdi(b, "b", V2, { gizli });
+    assert.doesNotMatch(b.son().text, /Kalite Kapısı/);
+    assert.ok(b.json("uretim_gecmis").every((k) => !k.kapi && !k.kusur && !k.takvim_disi));
+    assert.equal(b.json("yayin_plani")?.length, gizli ? 2 : undefined);
+  }
+  const elle = kur({ kv: { uret_kuyruk: [uretilen("a")] } }); // onayımla modunda zaten Mert açar
+  await podBitirdi(elle, "a", V1);
+  assert.match(elle.son().text, /ONAYINI BEKLİYOR/);
+  assert.doesNotMatch(elle.son().text, /Kalite Kapısı|KUSURLU/);
+  const kapatti = kur({ kv: { yt_upload_mode: "auto", kalite_kapisi: "kapat" } });
+  await podBitirdi(kapatti, "a", V1, { gizli: false });
+  assert.doesNotMatch(kapatti.son().text, /Kalite Kapısı/);
+});
+
+test("kusurlu sahnelerin kareleri resim olarak gelir; tanınmayan kusur kodu da anlaşılır yazılır", async () => {
+  const b = kur({ kv: { kalite_kapisi: "ac" } });
+  assert.equal((await b.api("kuyruk_api/done", { kusur_kare: { videoId: V1, baslik: "Fener", sahneler: [1, 3, 4], resimler: ["AAAA", "AAAA"] } })).status, 200);
+  assert.equal(b.tg.filter((m) => m.metod === "sendPhoto").length, 2);
+  await podBitirdi(b, "a", V1, { kusur: [{ kod: "kare_yepyeni", sahne: [2] }, { kod: "yuz", sahne: [] }, { bozuk: 1 }] });
+  assert.match(b.son().text, /⚠️ 2\. sahne: kare, tarifine uymuyor\n⚠️ Yüz, kişinin kendi portresine döndürülemedi/);
+});
+
+test("kapıdan söz eden pod kodları bottaki adlarla karşılanır", () => {
+  const pod = readFileSync(new URL("../video/otonom_kalite.py", import.meta.url), "utf8");
+  const kodlar = [...pod.matchAll(/^    \("(\w+)", re\.compile/gm), ...pod.match(/KLIP = \{(.+)\}/)[1].matchAll(/"(\w+)": /g)].map((m) => m[1]);
+  assert.equal(kodlar.length, 13);
+  for (const kod of kodlar) assert.doesNotMatch(kusurSozleri([{ kod, sahne: [1] }])[0], /tarifine uymuyor/, kod);
 });

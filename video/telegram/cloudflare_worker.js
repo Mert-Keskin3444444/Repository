@@ -38,6 +38,7 @@ import { fotoDosyasi, fotoKomutu, fotoSakla, fotoYaniti, isFotosu, kahramanGeldi
 import { tanitimKomutu, tanitimMi, tanitimPaketi, tanitimTusu, tanitimYaniti } from "./tanitim.js";
 import { otopilotKomutu, otopilotYaniti } from "./otopilot.js";
 import { incelemeDersi, incelemeGeldi, incelemeKomutu } from "./inceleme.js";
+import { kapiAcik, kapiBildirimi, kapidaDurur, kapiOnerisi, kusurKareleri } from "./kalite_kapisi.js";
 import { haftalikYedek, yedekDosyasi, yedekKomutu } from "./yedek.js";
 import { bekleyenOrnekler, sesDosyasi, sesimDuyuldu, sesimKaydi, sesimKomutu, sesimOrnegi, sesimYaniti } from "./sesim.js";
 import { isteyenYorum, yorumHaberi, yorumKomutu, yorumYaniti } from "./yorum.js";
@@ -4764,6 +4765,7 @@ async function uretimBildirimi(env, body) {
   if (body.sakli) return sakliYaz(env, body.sakli);
   if (body.kapak) return kapakGeldi(panelOrtami(env, chat_id), body.kapak);
   if (body.inceleme) return incelemeGeldi(panelOrtami(env, chat_id), body.inceleme);
+  if (body.kusur_kare) return kusurKareleri(panelOrtami(env, chat_id), body.kusur_kare);
   if (body.kahraman) return kahramanGeldi(panelOrtami(env, chat_id), body.kahraman);
   const durum = await kvGet(env, "uretim_durum", null, "json");
   if (body.ilerleme) {
@@ -4782,6 +4784,7 @@ async function uretimBildirimi(env, body) {
   }
   let is = null;
   if (id) {
+    body.kapi = Boolean(body.kusur && (body.yayin || body.tekrar)) && (await kapidaDurur(panelOrtami(env, chat_id), body)); // Kalite Kapısı: geçmiş kaydına da yazılır
     is = await isBitti(env, id);
     if (!body.sessiz) await gecmiseYaz(panelOrtami(env, chat_id), is, body).catch(() => {}); // kayıt hatası bildirimi engellemesin
     await env.CHAT_MEMORY.delete("uretim_durum").catch(() => {});
@@ -4791,6 +4794,7 @@ async function uretimBildirimi(env, body) {
   if (body.sessiz) return;
   const mesaj = { chat_id, text: (body.message || `✅ Video tamamlandı (#${id})`).slice(0, 4000) };
   const videoId = String(body.yayin?.videoId || "");
+  let acilacak = !videoId && !body.tekrar; // herkese kendiliğinden açıldı ya da takvimden açılacak
   if (videoId) {
     await env.CHAT_MEMORY.put(`yt_onay:${videoId}`, JSON.stringify({ yorum: body.yayin.yorum || "", baslik: body.yayin.baslik || "" }), { expirationTtl: 2592000 });
     mesaj.reply_markup = {
@@ -4800,16 +4804,25 @@ async function uretimBildirimi(env, body) {
         [{ text: "⏰ Zamanla", callback_data: `+/zamanla ${videoId}` }, { text: "✏️ Düzenle", callback_data: `+/yt ${videoId}` }],
       ],
     };
-    // Çizmeden düzeltilen video ikinci kopyadır: Mert ona ayrıca saat vermediyse takvim kendiliğinden yayınlamasın
-    const takvim = is?.yeniden && !is.yayin_ani ? null : await takvimBildirimi(panelOrtami(env, chat_id), videoId, mesaj.text, is?.yayin_ani).catch(() => null); // takvime konamazsa onay düğmeleri kalır
+    // Çizmeden düzeltilen video ikinci kopyadır: Mert ona ayrıca saat vermediyse takvim kendiliğinden yayınlamasın. Kapıda duran da takvime girmez.
+    if (body.kapi) ({ text: mesaj.text, tuslar: mesaj.reply_markup.inline_keyboard } = kapiBildirimi(body, is, mesaj.reply_markup.inline_keyboard[0]));
+    const takvim = body.kapi || (is?.yeniden && !is.yayin_ani) ? null : await takvimBildirimi(panelOrtami(env, chat_id), videoId, mesaj.text, is?.yayin_ani).catch(() => null); // takvime konamazsa onay düğmeleri kalır
     if (takvim) {
       mesaj.text = takvim.text;
       mesaj.reply_markup.inline_keyboard = [mesaj.reply_markup.inline_keyboard[0], ...takvim.tuslar];
     }
+    acilacak = Boolean(takvim);
     if (is?.yeniden?.eski) {
       const planli = (await kvGet(env, "yayin_plani", [], "json")).some((p) => p.videoId === is.yeniden.eski);
       mesaj.text += `\n\n🎛 Görüntü yeniden çizilmedi. ${planli ? "Eski video hâlâ takvimde; bunu açacaksan eskisini gizle, takvimden de çıkar." : "Eski video olduğu gibi duruyor; bunu açacaksan eskisini gizle."}`;
       mesaj.reply_markup.inline_keyboard.push([{ text: "🔒 Eskisini Gizle", callback_data: `+/yt_gizle ${is.yeniden.eski}` }]);
+    }
+  }
+  if (body.kusur && acilacak && !body.kapi && (await yayinModu(env)) !== "manuel") {
+    const oneri = await kapiOnerisi(panelOrtami(env, chat_id), body.kusur).catch(() => null);
+    if (oneri) {
+      mesaj.text += `\n\n${oneri.text}`;
+      mesaj.reply_markup = { inline_keyboard: [...(mesaj.reply_markup?.inline_keyboard || []), [oneri.tus]] };
     }
   }
   if (body.tekrar?.hazir_video) {
@@ -5200,9 +5213,9 @@ export default {
           return yeni ? [yeni] : liste;
         });
         if (!queue) return Response.json({ ok: false, error: "kuyruk okunamadi" }, { status: 503 });
-        const [bosta_sn, mod, okunus, ses_ornek, dil] = await Promise.all([bostaSn(env, kvGet), yayinModu(env), okunusOku(env, kvGet), bekleyenOrnekler(env, kvGet).catch(() => []), queue.length ? ikinciDil(panelOrtami(env, env.TELEGRAM_USER_ID)).catch(() => "") : ""]);
+        const [bosta_sn, mod, okunus, ses_ornek, dil, kapi] = await Promise.all([bostaSn(env, kvGet), yayinModu(env), okunusOku(env, kvGet), bekleyenOrnekler(env, kvGet).catch(() => []), queue.length ? ikinciDil(panelOrtami(env, env.TELEGRAM_USER_ID)).catch(() => "") : "", kapiAcik(panelOrtami(env, env.TELEGRAM_USER_ID))]);
         // Yarım emoji (metin sınırında kesilen) podda UTF-8'e çevrilemez: video üretilip yayında düşerdi.
-        return new Response(JSON.stringify({ ok: true, yt_upload_mode: mod, bosta_sn, okunus, ...(ses_ornek.length ? { ses_ornek } : {}), ...(dil ? { dil } : {}), yt_jeton: podunJetonu(env, request), queue }, tamHarfli), {
+        return new Response(JSON.stringify({ ok: true, yt_upload_mode: mod, ...(kapi ? { kalite_kapisi: true } : {}), bosta_sn, okunus, ...(ses_ornek.length ? { ses_ornek } : {}), ...(dil ? { dil } : {}), yt_jeton: podunJetonu(env, request), queue }, tamHarfli), {
           status: 200,
           headers: { "Content-Type": "application/json" },
         });
