@@ -325,21 +325,49 @@ GOZ = (
     (re.compile(rf"\b((?:his|her|their|with|the)\s+)({_ISLAK})red(?:dened)?,?\s+(?:and\s+)?((?:swollen|puffy|wet|tired|teary|watery|weary|sleepless)\s+)?(?=eyes\b)", re.I),
      lambda m: f"{m[1]}{m[2]}{m[3] or ''}" if m[2] or m[3] else f"{m[1]}tired, puffy "),
 )
+# "His eyes glow with hope": taksicinin gözü lamba gibi sarı ışık saçtı, "fiery eyes" kor gibi yandı. "Sparkle, gleam, shine, burn, blaze with ..." doğal kaldı.
+PARLAK_GOZ = (
+    (re.compile(r"\b(eyes\s+(?:\w+ly\s+)?)(?:glow(?P<ek>s|ing|ed)?|(?P<a>aglow))(?=(?:\s+\w+ly)?(?:\s+(?:with|from|at|in|as|when)\b|\s*(?:[,.;!]|$)))", re.I),
+     lambda m: f"{m[1]}sparkl{'ing' if m['a'] else {'s': 'es', 'ing': 'ing', 'ed': 'ed'}.get((m['ek'] or '').lower(), 'e')}"),
+    (re.compile(r"\b((?:his|her|their|with)\s+(?:(?:bright|wide|dark|big|large|\w+ly),?\s+)?)glowing\s+(?=(?:(?:brown|blue|green|grey|gray|hazel|dark)\s+)?eyes\b)", re.I), r"\1sparkling "),
+    (re.compile(r"\b(?:fiery|flaming)(?=,?\s+(?:(?:and\s+)?(?:angry|dark|brown|blue|green|grey|gray|hazel|determined)\s+)?eyes\b)", re.I), "fierce"),
+)
+# "Tears run down his cheeks and he wipes them with the back of his hand", "wipes the tears from his face with both hands": yüzüne su sıçramış gibi çizildi
+GOZYASI = (
+    (re.compile(r"\btears\s+(?:run|stream|roll|fall|pour|flow|slide|trickle)(ing)?\s+down\s+(his|her)\s+(?:(?:[\w-]+)\s+)?(?:cheeks?|face)(,?\s+(?:and|as|while)\s+)(he|she)\s+wipes\s+them\b", re.I),
+     lambda m: f"{'A' if m[0][0] == 'T' else 'a'} single tear run{'ning' if m[1] else 's'} down {m[2]} cheek{m[3]}{m[4]} wipes it"),
+    (re.compile(r"\bwip(es|ing)\s+(?:away\s+)?(?:the|his|her)\s+tears\s+(?:away\s+|off\s+)?(?:from|off)\s+(his|her)\s+(?:(?:[\w-]+)\s+)?(?:cheeks?|face|eyes)\s+with\s+both\s+(?:of\s+(?:his|her)\s+)?hands\b", re.I),
+     lambda m: f"{'W' if m[0][0] == 'W' else 'w'}ip{m[1]} a tear from {m[2]} cheek with {m[2]} thumb"),
+)
+SIHIRLI_GOZ = re.compile(r"\b(?:magic\w*|supernatural|spells?|energy|powers?|superhero\w*|sorcer\w+|wizards?|witch\w*|gods?|goddess\w*|angels?|mutants?|aliens?|glow\w*\s+(?:red|green|blue|white|gold\w*|"
+                         r"yellow|amber|orange|purple|violet|silver)|(?:red|green|blue|white|gold\w*|yellow|amber|orange|purple|violet|silver)\s+(?:glow|light)|in\s+the\s+dark(?:ness)?)\b", re.I)
 GOZU_BASKA = re.compile(r"\b(?:vampires?|demon\w*|devil\w*|zombies?|ghosts?|ghouls?|spirits?|possessed|undead|werewol\w+|albinos?|cyborgs?|glow\w*|burning|blazing|lenses|laser\w*|goggles|gemstones?|rub(?:y|ies)|glass)\b", re.I)
 
 
 def gozu_dogal(metin: str) -> str:
-    """"His eyes are red from crying" -> "His eyes are swollen from crying"; canavarın, robotun ve hayvanın gözüne dokunmaz."""
+    """"His eyes are red from crying" -> "His eyes are swollen from crying", "eyes glow with hope" -> "eyes sparkle with hope"; canavarın, robotun ve hayvanın gözüne dokunmaz."""
     from otonom_denetci import _INSANLAR, _MESLEK, _PATILI
 
     def cumle(m: re.Match) -> str:
         c = m[0]
-        if BOYALI_YUZ.search(c) or BURNU_BASKA.search(c) or GOZU_BASKA.search(c) or _PATILI.search(c) or not re.search(rf"\b(?:he|she|his|her|{_INSANLAR}|{_MESLEK})\b", c, re.I):
+        if BOYALI_YUZ.search(c) or BURNU_BASKA.search(c) or _PATILI.search(c) or not re.search(rf"\b(?:he|she|his|her|{_INSANLAR}|{_MESLEK})\b", c, re.I):
+            return c
+        if not SIHIRLI_GOZ.search(c):
+            for kalip, yerine in PARLAK_GOZ:
+                c = kalip.sub(yerine, c)
+        if GOZU_BASKA.search(c):
             return c
         for kalip, yerine in GOZ:
             c = kalip.sub(yerine, c)
         return c
-    return re.sub(r"[^.!?]*\beyes\b[^.!?]*", cumle, metin, flags=re.I) if re.search(r"\bred(?:dened)?\b", metin, re.I) else metin
+    return re.sub(r"[^.!?]*\beyes\b[^.!?]*", cumle, metin, flags=re.I) if "eyes" in metin.lower() and re.search(r"\b(?:red(?:dened)?|a?glow\w*|fiery|flaming)\b", metin, re.I) else metin
+
+
+def gozyasini_sil(metin: str) -> str:
+    """"Tears run down his cheeks and he wipes them with ..." -> "A single tear runs down his cheek and he wipes it with ..."."""
+    for kalip, yerine in GOZYASI:
+        metin = kalip.sub(yerine, metin)
+    return metin
 
 
 def _cizim_filmi(sahneler: list[str]) -> bool:
@@ -362,7 +390,7 @@ def benzetmesiz(metin: str, cizim: bool = False) -> str:
     for kalip, yerine in AG:
         metin = kalip.sub(yerine, metin)
     if not cizim:
-        metin = gozu_dogal(disi_dogal(burnu_dogal(yanagi_boyama(metin))))
+        metin = gozyasini_sil(gozu_dogal(disi_dogal(burnu_dogal(yanagi_boyama(metin)))))
     return KOYU_ARKA.sub(r"\1", AYAZ.sub("flushed", BENZETME.sub(yaz, metin)))
 
 
@@ -753,9 +781,32 @@ def _isaret_ayir(kalip: re.Pattern, sahneler: list[str]) -> tuple[list[str], lis
     return [kalip.sub("", s).strip() for s in sahneler], [benzetmesiz(m[1], cizim) if (m := kalip.search(s)) else "" for s in sahneler]
 
 
+_COCUK_SOZU = re.compile(r"\b(?:child|kid|girl|boy|teen\w*|toddler|baby|(?:\d|1\d|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\w+teen)[- ]years?[- ]old)\b", re.I)
+
+
+def ikinciyi_adiyla(metin: str, ikinci: str) -> str:
+    """İkinci kişi "the granddaughter, a girl of six" ise sahnedeki "the girl" -> "the granddaughter": kucaklama, kaldırma, bakılan kişi kuralları
+    onu adından tanır (29 Aralık). Kahraman da o sözle anılabiliyorsa ya da başka bir "girl" varsa metin aynen döner."""
+    from otonom_denetci import _insan
+
+    m = re.match(r"(the\s+[^,]{2,40}),\s+(?:an?|one)\s+([^,.]*)", ikinci, re.I)
+    tur = m and re.search(r"\b(girl|boy|man|woman|child|toddler|baby)\b", m[2], re.I)
+    kim = (_cumleler(metin) or [""])[0]
+    if not tur or re.search(rf"\b{tur[1]}\b", m[1], re.I) or not re.search(rf"\bthe\s+(?:[\w-]+\s+){{0,2}}{tur[1]}\b", metin, re.I):
+        return metin
+    ad, n = m[1][4:].strip(), tur[1].lower()
+    # Kahraman o sözle anılamaz: çocuk sözünde yetişkin, "man" sözünde kadın ya da hayvan
+    olmaz = not _insan(kim) and gercek_beden(kim) or (not _COCUK_SOZU.search(kim) if n not in ("man", "woman") else (_DISIL if n == "man" else _ERIL).search(kim) or _COCUK_SOZU.search(kim))
+    belirli = rf"\b(the)\s+(?:(?:little|small|young|tiny|old|elderly)\s+)*((?:sleeping|tired|frightened|scared|sick|poor|smiling|laughing|crying|weeping|shivering|sad|happy)\s+)?{n}\b"
+    if not olmaz or len(re.findall(belirli, metin, re.I)) != len(re.findall(rf"\b(?:{n}s?|{n}ren|{'women' if n == 'woman' else 'men' if n == 'man' else 'babies'})\b", metin, re.I)):
+        return metin
+    return re.sub(belirli, lambda x: f"{x[1]} {x[2] or ''}{ad}", metin, flags=re.I)
+
+
 def ikinci_ayir(sahneler: list[str]) -> tuple[list[str], list[str]]:
     """(ikinci kişinin cümlesi çıkarılmış sahneler, her sahnedeki ikinci kişinin tarifi ya da "")."""
-    return _isaret_ayir(IKINCI, sahneler)
+    metinler, tarifler = _isaret_ayir(IKINCI, sahneler)
+    return [ikinciyi_adiyla(m, t) if t else m for m, t in zip(metinler, tarifler)], tarifler
 
 
 def nesne_ayir(sahneler: list[str]) -> tuple[list[str], list[str]]:

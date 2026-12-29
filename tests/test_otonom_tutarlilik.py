@@ -514,6 +514,21 @@ def test_yakin_planda_yalniz_ikinci_kisi_taninir(olay, yalniz):
     assert k.yalniz_ikinci(DAGCI, olay, KARDES) is yalniz and not k.yalniz_ikinci(DAGCI, olay, "")
 
 
+@pytest.mark.parametrize("bas, ikinci, olay, beklenen", [
+    ("dede", "torun", "The old man carries the little girl in his arms.", "The old man carries the granddaughter in his arms."),
+    ("dede", "torun", "He lifts the sleeping girl. Close-up, focus on the girl.", "He lifts the sleeping granddaughter. Close-up, focus on the granddaughter."),
+    ("tilki", "torun", "The fox licks the girl's cheek.", "The fox licks the granddaughter's cheek."), ("kadin", "komsu", "She hands the old man a cup.", "She hands the neighbor a cup."),
+    ("dede", "torun", "A girl waves as the girl laughs.", ""), ("kiz", "torun", "The girl hugs the granddaughter.", ""), ("dede", "komsu", "The old man opens the door.", ""),
+    ("dede", "torun", "The girls run.", "")])
+def test_ikinci_kisi_genel_adiyla_anilinca_adi_yazilir(bas, ikinci, olay, beklenen):
+    """"The girl" denen torunda kucaklama, kaldırma ve bakılan kişi kuralları hiç işlemiyordu (29 Aralık)."""
+    bas = {"dede": "A retired tram driver of seventy-eight, stooped and thin.", "tilki": "A red fox with a white-tipped tail.", "kadin": "A young woman of twenty-five with red hair.",
+           "kiz": "A girl of ten with red hair."}[bas]
+    ikinci = {"torun": "the granddaughter, a girl of six with curly light brown hair.", "komsu": "the neighbor, an old man of seventy with a white beard."}[ikinci]
+    [metin], [tarif] = k.ikinci_ayir([f"{bas} A small attic room. Second character: {ikinci} {olay}"])
+    assert (metin, tarif) == (f"{bas} A small attic room. {beklenen or olay}", ikinci)
+
+
 @pytest.mark.parametrize("bas, ikinci, olay, yalniz", [
     ("dede", "torun", "The granddaughter whispers into the old man's ear.", False), ("dede", "torun", "The granddaughter smiles at the old man.", False),
     ("dede", "torun", "The granddaughter tugs at her grandfather's sleeve.", False), ("postaci", "ogul", "The son looks up at his mother.", False),
@@ -1417,6 +1432,21 @@ YORGUN = "tired and puffy, the lower lids swollen and pink"
                        "A man with blue eyes, red scarf and boots.", "Her grey eyes and short copper-red hair.", "He wears a red cap, his eyes wet.")]])
 def test_gozbebegi_kan_kirmizisi_cizilmez(metin, beklenen):
     """"His eyes are red from crying" taksicinin ve okullu kızın göz bebeğini kan kırmızısı parlattı (29 Aralık)."""
+    assert k.benzetmesiz(metin) == beklenen == k.benzetmesiz(beklenen)
+    assert k.benzetmesiz(metin, cizim=True) == metin
+
+
+@pytest.mark.parametrize("metin, beklenen", [
+    ("His eyes glow with hope.", "His eyes sparkle with hope."), ("She looks up, eyes glowing with wonder.", "She looks up, eyes sparkling with wonder."),
+    ("The old man smiles, his eyes aglow with pride.", "The old man smiles, his eyes sparkling with pride."), ("Her glowing eyes follow the kite.", "Her sparkling eyes follow the kite."),
+    ("Her dark eyes glow softly in the candlelight.", "Her dark eyes sparkle softly in the candlelight."), ("He glares with fiery eyes.", "He glares with fierce eyes."),
+    ("Tears run down his cheeks and he wipes them with the back of his hand.", "A single tear runs down his cheek and he wipes it with the back of his hand."),
+    ("She wipes the tears from her face with both hands.", "She wipes a tear from her cheek with her thumb."),
+    *[(x, x) for x in ("His eyes glow red.", "Her eyes glow blue as she casts the spell.", "The wizard's eyes glow in his hood.", "The cat's eyes glow in the dark.", "The robot's eyes glow softly.",
+                       "A vampire with glowing eyes watches him.", "The lantern glows in front of her eyes.", "Fiery red hair falls over her green eyes.", "The glowing lamp lights his eyes.",
+                       "His eyes gleam with determination.", "Tears stream down his face as he cries.", "He wipes away his tears with his sleeve.")]])
+def test_goz_lamba_gibi_isik_sacmaz(metin, beklenen):
+    """"His eyes glow with hope" taksicinin gözüne sarı bir lamba çizdi, "fiery eyes" kor gibi yaktı (29 Aralık)."""
     assert k.benzetmesiz(metin) == beklenen == k.benzetmesiz(beklenen)
     assert k.benzetmesiz(metin, cizim=True) == metin
 
