@@ -133,7 +133,7 @@ export function emirGoruntu(e) {
   const adlar = e.ayrinti.filter((x) => x.en);
   return [
     "Kanal sahibinin istedikleri, bütün alanlarda aynen uyulur:",
-    e.kisiler.length ? `- Kişiler: ${e.kisiler.map((k) => k.ad + (k.gorunus ? ` (${k.gorunus})` : "")).join("; ")}.${e.kisiler.length > 2 ? " Üçüncü kişi ucuncu alanında tarif edilir; iş emri onu ikinciyle aynı sahnede istiyorsa o sahnenin prompt'unda ikisi de anılır, üçüncünün yaşı, saçı ve giysisi kısaca yinelenir." : ""}` : "",
+    e.kisiler.length ? `- Kişiler: ${e.kisiler.map((k) => k.ad + (k.gorunus ? ` (${k.gorunus})` : "")).join("; ")}.${e.kisiler.length > 2 ? " Üçüncü kişi ucuncu alanında tarif edilir; iş emri onu ikinciyle aynı sahnede istiyorsa o sahnenin prompt'unda ikisi de kısa adıyla anılır." : ""}` : "",
     e.yer ? `- Yer ve hava: ${e.yer}` : "",
     adlar.length ? `- Şu ayrıntılar görünür ve karakter, nesne, dunya ya da prompt alanlarında tam bu İngilizce adlarla yazılır: ${adlar.map((x) => `"${x.en}" (${x.ne})`).join(", ")}.` : "",
     e.gorunum ? `- Görünüm ve kamera: ${e.gorunum}; ışık, renk ve kamera cümleleri buna uyar.` : "",
@@ -211,17 +211,17 @@ export function emreUydur(sor, emir, hikaye, sorunlar, kurallar, secenek) {
 }
 
 // ───────── Tek sahne değişikliği ─────────
-// Kuyruktaki işte sahneler birleştirilmiş hâlde durur: "kahraman. dünya ya da yer. (Second character: ...) (Key object: ...) eylem. stil."
-const ETIKET = /^(Second character|Key object): the ([^,]+), (.+?)\. /;
+// Kuyruktaki işte sahneler birleştirilmiş hâlde durur: "kahraman. dünya ya da yer. (Second character: ...) (Third character: ...) (Key object: ...) eylem. stil."
+const ETIKET = /^(Second character|Third character|Key object): the ([^,]+), (.+?)\. /;
 /**
  * İşin birleşik sahne metinlerini parçalarına ayırır: { gorsel, ikinci, ucuncu, nesne, sahneler: [{ yer, prompt, ara }] }. Bir sahnesi bile aynı
  * parçalardan harfi harfine geri kurulamıyorsa null: yarım anlaşılan metni yeniden yazmak öteki sahnelere uymayan bir kare çizdirir.
  */
-export function sahneleriAyir({ karakter, dunya, sahne_promptlari, ara_cekimler }) {
+export function sahneleriAyir({ karakter, dunya, sahne_promptlari, ara_cekimler, konusanlar }) {
   if (!karakter || !dunya || !sahne_promptlari?.length) return null;
-  const etiketler = {};
-  let ucuncu = null; // üç kişili hikâyede her sahne yanındaki kişinin kendi künyesini taşır
-  const ayir = (metin, son) => {
+  const kisiler = []; // üç kişili hikâyede her sahne yanındaki kişilerin kendi künyesini taşır
+  let nesne = null;
+  const ayir = (metin, son, sira) => {
     let kalan = String(metin);
     if (!kalan.startsWith(`${karakter}. `) || !kalan.endsWith(son)) return null;
     kalan = kalan.slice(karakter.length + 2, -son.length);
@@ -229,9 +229,11 @@ export function sahneleriAyir({ karakter, dunya, sahne_promptlari, ara_cekimler 
     if (yer === undefined) return null;
     kalan = kalan.slice((yer || dunya).length + 2);
     for (let m = kalan.match(ETIKET); m; m = kalan.match(ETIKET)) {
-      const kunye = { ad: m[2], tarif: m[3], cumle: m[0].slice(0, -2) };
-      if (!etiketler[m[1]]) etiketler[m[1]] = kunye;
-      else if (m[1] === "Second character" && kunye.cumle !== etiketler[m[1]].cumle) ucuncu ||= kunye;
+      // Aynı kişi bir sahnede ikinci, ötekinde üçüncü yazılabilir: künyesi hep "Second" diye tutulur, sahneye girerken sırasını alır.
+      const kunye = { ad: m[2], tarif: m[3], cumle: m[0].slice(0, -2).replace(/^Third/, "Second") };
+      if (m[1] === "Key object") nesne ||= kunye;
+      else if (konusanlar?.[sira]?.kim === "ikinci" && m[1] === "Second character") kisiler.unshift(kunye); // konuşan hep ikinci kişidir
+      else kisiler.push(kunye);
       kalan = kalan.slice(m[0].length);
     }
     return kalan ? { yer, prompt: kalan } : null;
@@ -239,10 +241,11 @@ export function sahneleriAyir({ karakter, dunya, sahne_promptlari, ara_cekimler 
   // Çizim tarzı bütün sahnelerin sonunda aynı duran tek cümledir.
   const gorsel = String(sahne_promptlari[0]).match(/(?<=\. )(?:(?!\. ).)+$/)?.[0];
   if (!gorsel) return null;
-  const sahneler = sahne_promptlari.map((x) => ayir(x, ` ${gorsel}`));
+  const sahneler = sahne_promptlari.map((x, i) => ayir(x, ` ${gorsel}`, i));
   if (!sahneler.every(Boolean)) return null;
   for (const a of ara_cekimler || []) if (sahneler[a.sahne - 1]) sahneler[a.sahne - 1].ara = ayir(a.prompt, ` ${gorsel}`)?.prompt || "";
-  return { gorsel: gorsel.replace(/\.$/, ""), ikinci: etiketler["Second character"] || null, ucuncu, nesne: etiketler["Key object"] || null, sahneler };
+  const [ikinci = null] = kisiler;
+  return { gorsel: gorsel.replace(/\.$/, ""), ikinci, ucuncu: kisiler.find((k) => k.cumle !== ikinci.cumle) || null, nesne, sahneler };
 }
 
 const SOZ_ISTEGI = /(?<!\p{L})(?:söz|cümle|laf|replik|seslendir|anlat|konuş|desin|söyle|diyor|diye)/iu;
@@ -276,7 +279,7 @@ export function sahneIstegi(b) {
       : `- seslendirme: ${b.konusan ? "sahnede konuşan kişinin ağzından " : ""}${b.sozBoyu} uzunluğunda, tek, doğal ve tam Türkçe cümle. Öteki sözlerin söylediğini yinelemez, sonunu önceden söylemez.\n`) +
     (b.soz ? `- Kanal sahibinin verdiği söz harfi harfine seslendirme olur: "${b.soz}"\n` : "") +
     (b.konusan ? '- Bu sahnede kişi sözünü ekranda söyler: ilk cümlenin öznesi o kalır, "speaks" silinmez, eli ve eşyası ağzına yaklaşmaz.\n' : "") +
-    (b.ucuncu ? "- İkinci ve üçüncü kişi adlarıyla anılır; istek ikisini birden istemiyorsa sahnede kahramanın yanında yalnız biri görünür.\n" : `- ${yeni}: yalnız istek sahneye yeni bir kişi ya da hayvan getiriyorsa yazılır: {"ad": prompt'ta aynen geçen kısa ad ("the grey cat"), "tarif": 12-22 İngilizce kelimeyle görünüşü}; yoksa null.${b.ikinci ? " İkinci kişi de o sahnedeyse yenisinin rengi ve giysisi prompt'ta da kısaca yazılır." : ""}\n`) +
+    (b.ucuncu ? "- İkinci ve üçüncü kişi adlarıyla anılır; istek ikisini birden istemiyorsa sahnede kahramanın yanında yalnız biri görünür.\n" : `- ${yeni}: yalnız istek sahneye yeni bir kişi ya da hayvan getiriyorsa yazılır: {"ad": prompt'ta aynen geçen kısa ad ("the grey cat"), "tarif": 12-22 İngilizce kelimeyle görünüşü}; yoksa null.\n`) +
     (b.sorunlar?.length ? `\nÖnceki denemen:\n${JSON.stringify(b.onceki)}\nBu denemede giderilecek kusurlar:\n${b.sorunlar.join("\n")}\n` : "") +
     `\nÖnce isteği anla, sonra yaz. JSON: {"anladigim": ne isteniyor, en çok 15 Türkçe kelime, "goruntu_degisir": true ya da false, "yer_degisir": true ya da false, "soz_degisir": true ya da false, "yer": "...", "prompt": "..."${s.ara ? ', "ara": "..."' : ""}, "seslendirme": "..."${b.ucuncu ? "" : `, "${yeni}": null`}}`
   );

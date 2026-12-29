@@ -46,19 +46,19 @@ export const diziKonusu = (konu, d) =>
 
 // Sahnelere aynen eklenen künyeler (cloudflare_worker.js ikinciKisi, anaNesne). Pod kişinin ve eşyanın görselini bu cümleden,
 // tohumunu da metninden alır: cümle aynı kalırsa bölümler arasında aynı yüz ve aynı eşya çizilir.
-const KUNYE = /\b(Second character|Key object): (the ([^,]+), .+?)([.!?])(?=\s|$)/g;
+const KUNYE = /\b(Second character|Third character|Key object): (the ([^,]+), .+?)([.!?])(?=\s|$)/g;
 export const tekler = (liste) => liste.filter((k, i) => liste.findIndex((x) => x.ad.toLowerCase() === k.ad.toLowerCase()) === i);
 const cumleler = (x) => x.split(/(?<=[.!?])\s+/).filter(Boolean);
 
 /**
  * İşin devamlılık notu: { ozet, son, dunya, kisiler, esyalar }. ozet Türkçe olay, son bittiği görüntü, dunya ana mekânın vakit ve
  * havasıyla tarifi, kisiler ikinci kişilerin, esyalar ana eşyaların tarifleri. Sahne metninin düzeni: "kahraman. dünya ya da yer.
- * (Second character: ...) (Key object: ...) eylem ... stil." Elle yeniden yazılmış, düzeni bozulmuş sahneden yalnız bulunabilen alınır.
+ * (Second character: ...) (Third character: ...) (Key object: ...) eylem ... stil." Elle yeniden yazılmış, düzeni bozulmuş sahneden yalnız bulunabilen alınır.
  */
 export function bolumNotu(is, karakter = is.karakter || "") {
   const metinler = (is.sahne_promptlari || []).map(String);
   const kunyeler = metinler.flatMap((x) => [...x.matchAll(KUNYE)]);
-  const [kisiler, esyalar] = ["Second character", "Key object"].map((tur) => tekler(kunyeler.filter((m) => m[1] === tur).map(([, , tarif, ad]) => ({ ad, tarif }))));
+  const [kisiler, esyalar] = [false, true].map((esya) => tekler(kunyeler.filter((m) => (m[1] === "Key object") === esya).map(([, , tarif, ad]) => ({ ad, tarif }))));
   const sahneler = metinler.map((x) => (karakter && x.startsWith(karakter) ? x.slice(karakter.length).replace(/^[.\s]+/, "") : "").replace(KUNYE, "").replace(/\s+/g, " "));
   const yerler = sahneler.map((x) => x.match(/^(?:Inside|Elsewhere)\b[^.]*\./)?.[0] || "");
   let dunya = is.dunya || "";
@@ -85,9 +85,10 @@ export function kisileriSabitle(is, taninan = []) {
   if (!is.sahne_promptlari) return is;
   const sahneSayisi = is.sahne_promptlari.length;
   let metinler = [...is.sahne_promptlari, ...(is.ara_cekimler || []).map((x) => x.prompt)].map(String);
-  for (const [kunye, tur, , ad, son] of new Map(metinler.flatMap((x) => [...x.matchAll(KUNYE)]).map((m) => [m[0], m])).values()) {
+  // Aynı kişi bir sahnede "Second", ötekinde "Third character" olabilir: tarifi ikisinde birlikte değişir.
+  for (const [, , tarif, ad, son] of new Map(metinler.flatMap((x) => [...x.matchAll(KUNYE)]).map((m) => [m[2] + m[4], m])).values()) {
     const k = taninan.find((y) => y.ad.toLowerCase() === ad.toLowerCase());
-    const yeni = k ? metinler.map((x) => x.replace(kunye, () => `${tur}: ${k.tarif}${son}`)) : metinler;
+    const yeni = k ? metinler.map((x) => x.replace(`: ${tarif}${son}`, () => `: ${k.tarif}${son}`)) : metinler;
     if (yeni.every((x, i) => x === metinler[i] || x.length <= PROMPT_HARF)) metinler = yeni;
   }
   const sahne_promptlari = metinler.slice(0, sahneSayisi);
