@@ -1238,8 +1238,28 @@ def test_ana_gorselde_karsi_cins_sorulur(tarif, oteki):
     ("She climbs the ladder. Full-body shot.", "", True), ("She looks up. Close-up of her face, 85mm lens.", "", True), ("She runs through a crowd of people. Wide full-body shot.", "", False),
     ("She waves at the inspector. Full-body shot.", "the inspector, a thin man in a brown suit.", False), ("Extreme close-up of the brass key in her palm, 100mm macro lens.", "", False)])
 def test_tek_kisilik_sahnede_karsi_cins_sorulur(olay, ikinci, var):
-    turler = [t for t, *_ in d.sahne_sorulari(f"A village doctor in her forties, slim. {DUNYA}.", olay, ikinci)]
-    assert turler.count("cins") == int(var)
+    sorular = [ne for t, ne, _ in d.sahne_sorulari(f"A village doctor in her forties, slim. {DUNYA}.", olay, ikinci) if t == "cins"]
+    assert sorular == ([d.CINS.format("man")] if var else [d.KISI_CINSI.format("brown suit", "woman")] if ikinci else [])
+
+
+_KAPTAN = "A ferry captain in her forties, a strong woman with short curly red hair, wearing a navy wool captain's coat, dark grey trousers and black rubber boots."
+_OGUL = "the son, a thin boy of eleven with straight black hair, wearing an orange life vest over a grey hoodie and blue jeans."
+_NINE = "the grandmother, a small old woman of seventy-five with white hair, wearing a long purple cardigan, a brown skirt and flat brown shoes."
+
+
+@pytest.mark.parametrize("olay, ikinci, ucuncu, sorulan", [
+    ("She hugs the son.", _OGUL, "", [("navy coat", "man"), ("orange vest", "woman")]), ("She hugs the grandmother.", _NINE, "", [("navy coat", "man"), ("purple cardigan", "man")]),
+    ("She hugs the son and the grandmother.", _OGUL, _NINE, [("navy coat", "man"), ("orange vest", "woman"), ("purple cardigan", "man")]),
+    ("She hugs the son and the dog.", _OGUL, "the dog, a brown medium-sized dog with a white chest and a red collar.", [("navy coat", "man"), ("orange vest", "woman")]),
+    ("She waves at the dog.", "the dog, a brown medium-sized dog with a white chest and a red collar.", "", [("navy coat", "man")]),
+    ("She takes off her coat and wraps it around the son.", _OGUL, "", [("orange vest", "woman")]),
+    ("She waves at the officer.", "the officer, a tall man of fifty with grey hair, wearing a navy uniform jacket and black shoes.", "", []),
+    ("She waves at the guard.", "the guard, a tall man of fifty with grey hair, wearing a dark green coat and black shoes.", "", [("navy coat", "man"), ("dark green coat", "woman")])])
+def test_birden_cok_kisilik_karede_herkesin_cinsi_giysisiyle_sorulur(olay, ikinci, ucuncu, sorulan):
+    """Kadın kaptan üç kişilik karede erkek yüzüyle çizildi (29 Aralık); cins yalnız tek kişilik karede soruluyordu."""
+    s = [x for x in d.sahne_sorulari(f"{_KAPTAN} {DUNYA}.", f"{olay} Full-body shot, eye level.", ikinci, "", "", ucuncu) if x[0] == "cins"]
+    assert s == [("cins", d.KISI_CINSI.format(*x), False) for x in sorulan]
+    assert all(d.onarim_metni(_KAPTAN, x, ikinci) == "" for x in s)
 
 
 @pytest.mark.parametrize("olay, kalan", [
