@@ -1732,6 +1732,49 @@ test("sahne metnine kopyalanan kahraman, eşya ve ikinci kişi tarifi adına ine
   assert.match(c, /He runs past the shepherd boy toward the gate/);
 });
 
+test("sandaldaki kahraman suyun içinde yazılmaz; suda yürüyenin ve sandala tutunanın derinliği kalır", async () => {
+  const SU = "The water stays around his waist and hides his legs.";
+  const yaz = async (is) => {
+    const b = await uret((p) => {
+      p.karakter = "A tall gaunt man in his late forties with pale blue eyes, short grey hair, a heavy navy blue raincoat, dark trousers and brown leather boots";
+      p.dunya = "A narrow wooden pier of wet grey planks, rough grey sea with steep choppy waves on the left, a brick warehouse on the right, late afternoon, heavy slate clouds";
+      p.sahneler[1].yer = "";
+      p.sahneler[1].prompt = `Waist-deep in the water, ${is} ${SU} His jaw is clenched against the rain. Waist-up medium tracking shot, 35mm lens.`;
+    });
+    return b.is.sahne_promptlari[1];
+  };
+  for (const is of [
+    "he steers the small boat from right to left toward the cliffs.",
+    "he pulls the oars with frantic strength, shoulders heaving.",
+    "soaked, he rows the wooden rowboat through the flooded street.",
+    "he kneels in the small red dinghy and ties the wet rope with both hands.",
+    "he heaves the empty net bags over the side of the boat, throwing his weight back. He throws the heavy net into the churning sea.",
+  ]) {
+    const x = await yaz(is);
+    assert.ok(!/waist-deep|stays around|Elsewhere/i.test(x), x);
+    assert.ok(x.includes(is.split(" ").slice(-3).join(" ")) && x.includes("His jaw is clenched"), x);
+  }
+  for (const is of [
+    "he pushes the boat toward the shore, back bending hard.",
+    "he wades toward the drifting boat with both arms raised.",
+    "he hauls the small boat by its rope, heels digging in.",
+    "he heaves the crying child over the side of the boat with both arms.",
+    "he bails out the sinking boat with a dented bucket.",
+    "he grabs the oar floating past him with one hand.",
+  ]) assert.match(await yaz(is), /Waist-deep in the water, .*stays around his waist/, is);
+});
+
+test("iki kolu yanındakilerin omzunda olan kahraman aynı anda dümen tutmaz", async () => {
+  const yaz = async (metin) => (await uret((p) => {
+    p.karakter = "A tall gaunt man in his late forties with pale blue eyes, short grey hair, a heavy navy blue raincoat, dark trousers and brown leather boots";
+    p.sahneler[2].prompt = `${metin} The boy clings to the raincoat, cheek pressed to the wet cloth. Medium wide tracking shot, 35mm lens.`;
+  })).is.sahne_promptlari[2];
+  const kucak = "He pulls the boy and the dog close on the bench, one arm around each of them.";
+  assert.doesNotMatch(await yaz(`${kucak} He steers the boat toward the shore, shoulders loose.`), /steers/);
+  assert.match(await yaz(`${kucak} He lifts his chin and smiles down at the boy.`), /each of them\. He lifts his chin/);
+  assert.match(await yaz("He pulls the wet rope with both hands, back bending. He steers the boat toward the shore."), /steers the boat/);
+});
+
 test("özne olmayan kahramanın tarifi nesne ve iyelik zamirine iner: \"knocks he over\" yazılmaz", async () => {
   const { is } = await uret((p) => {
     p.karakter = "A tall gaunt man in his late forties with pale blue eyes, short grey hair, a heavy navy blue raincoat and brown leather boots";
