@@ -132,6 +132,20 @@ test("avlu ve meydan iç mekân sayılmaz; eşyanın yazısı düşer, eşya kal
   assert.equal(gercekGok("Sunset sky is deep purple, warm orange light on the horizon"), "Sunset sky is pale, warm orange light on the horizon");
 });
 
+test("istekteki kalıbın boş yeri ve onluk çocuk yaşı görüntü metnine geçmez; tek kediye sürü adı istenmez", () => {
+  const KIZ = "A girl in her 7s, small build, with messy chestnut hair and hazel eyes, a cobalt blue raincoat, dark grey trousers and yellow rubber boots";
+  const dunyali = (dunya, konu) => olc(paket({ karakter: KIZ, dunya }), "pixar", konu || "Küçük kız çatıdaki yavru kediyi kurtarır").metin;
+  const SOKAK = "A cozy street with terracotta-roofed houses. The target lies on the left, the houses stand on the right. It is a cloudy afternoon";
+  const metin = dunyali(SOKAK);
+  assert.match(metin, /^A 7-year-old girl, small build/);
+  assert.ok(!/target/i.test(metin) && metin.includes("houses. The houses stand on the right. It is a cloudy"), metin);
+  assert.doesNotMatch(dunyali("A cozy street with houses. The houses stand on the right, the goal lies on the left. It is a cloudy afternoon"), /goal/);
+  assert.match(dunyali(SOKAK, "Küçük okçu hedefi tek okla vurur"), /The target lies on the left/);
+  const istek = (konu) => goruntuIstegi(konu, { kurgu: {}, sahneler: Array(4).fill({ olay: "Kız koşar.", seslendirme: "Kız durmadan koştu!" }) }, TARZLAR.pixar, { sahne: 4, sure: 20, yayin: "short" });
+  assert.match(istek("Küçük kız çatıdan atlar, yavru kediyi kurtarır"), /boyuyla \("the cat"\)/);
+  assert.match(istek("Göçebe develeri serbest bırakır, develer suya koşar"), /boyuyla \("the lead camel"\)/);
+});
+
 test("göğe ve renge benzeyen sözlere dokunulmaz", () => {
   for (const x of [
     "rough grey sea under a dark grey sky", "a clear blue sky, red roofs", "the sky above the red roofs is grey", "midday with bright sun, clear sky, soft golden light, muted palette",
