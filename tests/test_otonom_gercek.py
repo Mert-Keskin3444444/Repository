@@ -34,7 +34,7 @@ class Sahte(g.Gercek):
     """Ağı olmayan çizen: çizdiği karenin rengi (200, sıra, 0)."""
 
     def __init__(self, metinler, bozuk=()):
-        self.cihaz, self.dustu, self.dokunulan, self.yuz, self.bozuk = "cpu", False, 0, 0, bozuk
+        self.cihaz, self.dustu, self.dokunulan, self.yuz, self.el, self.bozuk = "cpu", False, 0, 0, 0, bozuk
         self.kod, self.cagri, self.metinden, self.kareden = metinler, [], "metin", "kare"
 
     def _ciz(self, pipe, ad, w, h, tohum, **ek):
@@ -69,7 +69,8 @@ def test_ana_kare_ve_portre_bastan_sahneler_kleinden_sonra_cizilir(tmp_path, mon
     assert adlar == [("metin", "ek"), ("metin", "ana"), ("kare", "sahne"), ("kare", "sahne")]
     assert not any("Wide master shot" in m for m, _ in klein) and all(n for _, n in klein)          # klein yalnız örneğe bakarak çizer
     assert all(Image.open(y).getpixel((5, 5))[0] == 200 for y in [s["ana"], *s["kareler"]])
-    assert s["gercek"] == {"kare": 2, "yuz": 0, "dustu": False}
+    assert s["gercek"] == {"kare": 2, "yuz": 0, "el": 0, "dustu": False}
+    assert s["son"] == STIL and s["metinler"] == [cizen.kod["sahne", i] for i in range(2)]          # klip yolu bunlarla aynı modelden geçer
     metin = cizen.kod["sahne", 1]
     assert metin.startswith(g.FOTOGRAF) and "a wiry man with short black hair" in metin and "thin woman of eighty" in metin and "helps the old woman" in metin and "reference" not in metin
     assert all(x[4] == g.GUC for x in cizen.cagri if x[0] == "kare")
@@ -151,14 +152,17 @@ def _iki_portre(kucuk):
 
 
 def _kimler(cizen):
-    return [x[1] if isinstance(x[1], str) else x[1][1].split(",")[0] for x in cizen.cagri if x[1] == "yuz" or x[1][0] == "kisi"]
+    """Sahnelerde yakından çizilenler; ilk ikisi portrelerin kırpıldığı görsellerdeki yüzlerdir."""
+    hepsi = [x[1] if isinstance(x[1], str) else x[1][1].split(",")[0] for x in cizen.cagri if x[1] == "yuz" or x[1][0] == "kisi"]
+    assert hepsi[:2] == ["A courier in his twenties", "the old woman"]
+    return hepsi[2:]
 
 
 def test_her_yuz_kendi_kisisinin_tarifiyle_cizilir(tmp_path, monkeypatch):
     """Kim olduğu yazılmayınca kadın kaptanın yüzü erkek çizilmişti. Bozuk yüz de sahibini bulur: karede sahnenin kişilerinden başkası yoktur."""
     sahne = [_yuz(0.1, iz=KADIN_YUZU), _yuz(0.09, (40, 60, 9, 9), BOZUK)]
     s, cizen, _ = _uret(tmp_path, monkeypatch, IKILI, _iki_portre(sahne))
-    assert _kimler(cizen) == ["the old woman", "A courier in his twenties"] * 2 and s["gercek"]["yuz"] == 4
+    assert _kimler(cizen) == ["the old woman", "A courier in his twenties"] * 2 and s["gercek"]["yuz"] == 6
     metin = next(m for ad, m in cizen.kod.items() if ad[0] == "kisi" and ad[1].startswith("the old woman"))
     assert "woman of eighty" in metin and "short white hair" in metin and "coat" not in metin and STIL in metin
 
@@ -177,13 +181,79 @@ def test_hayvanli_sahnede_taninmayan_yuze_dokunulmaz(tmp_path, monkeypatch):
     assert _kimler(cizen) == ["A courier in his twenties"] * 2
 
 
+def test_portre_kirpilmadan_once_kaynagindaki_yuz_yakindan_cizilir(tmp_path, monkeypatch):
+    """Ana karede yüz 80 pikseldir: portre bozuk yüzden kırpılırsa bütün film o yüzü taşır. Sahnelerin baktığı ana kare de düzelir."""
+    s, cizen, _ = _uret(tmp_path, monkeypatch, IKILI, _iki_portre([]))
+    sira = [x[1] if isinstance(x[1], str) else x[1][0] for x in cizen.cagri]
+    assert sira == ["ek", "ana", "kisi", "portre", "kisi", "portre", "sahne", "sahne"]
+    ana, ikinci = Image.open(s["ana"]), Image.open(s["portreler"][0]["yol"])
+    assert ana.getpixel((24, 24))[1] == 3 and ana.getpixel((60, 100))[1] == 2
+    assert ikinci.getpixel((24, 24))[1] == 5 and ikinci.getpixel((60, 100))[1] == 1
+
+
+def _elli(*eller):
+    """Elleri bulan sahte denetçi."""
+    def denet(kare, soru):
+        return [1.0] * len(soru)
+    denet.eller = lambda kare: list(eller)
+    denet.kutular = lambda kare, metin: []
+    return lambda cihaz: denet
+
+
+SOL, SAG = (0, 10, 30, 110), (32, 10, 64, 110)          # kişilerin kutuları
+
+
+def test_kucuk_el_sahibinin_tarifiyle_yakindan_cizilir(tmp_path, monkeypatch):
+    """Kimin kolu olduğu yazılmayınca esmer göçebenin eli bembeyaz çizildi. Sahibi, kutusunda yüzü tanınan kişidir; bilinmeyen ele dokunulmaz."""
+    yuzler = _iki_portre([_yuz(0.1, (10, 12, 9, 9), KURYE_YUZU), _yuz(0.09, (44, 12, 9, 9), KADIN_YUZU)])
+    eller = _elli(([24, 90, 32, 100], SOL), ([36, 60, 44, 68], SAG), ([50, 60, 58, 68], None))
+    s, cizen, _ = _uret(tmp_path, monkeypatch, IKILI, yuzler, denetci=eller)
+    el = [x for x in cizen.cagri if x[1][0] == "el"]
+    assert [x[1][1].split(",")[0] for x in el] == ["A courier in his twenties", "the old woman"] * 2 and all(x[4] == g.EL_GUC for x in el) and s["gercek"]["el"] == 4
+    assert "orange rain jacket" in cizen.kod[el[0][1]] and "dark green wool coat" in cizen.kod[el[1][1]] and STIL in cizen.kod[el[1][1]]
+    assert Image.open(s["kareler"][0]).getpixel((28, 95))[0] == 200
+
+
+def test_tek_kisilik_sahnede_yuzu_gorunmese_de_eli_duzelir(tmp_path, monkeypatch):
+    tekli = [f"{KURYE}. {YER}. {x} {STIL}" for x in ("He looks at the door.", "He walks away from the camera, seen from behind.")]
+    s, cizen, _ = _uret(tmp_path, monkeypatch, tekli, denetci=_elli(([24, 90, 32, 100], SOL)))
+    assert [x[1][0] for x in cizen.cagri if x[1][0] in ("sahne", "el")] == ["sahne", "el"] * 2 and s["gercek"]["el"] == 2
+
+
+def test_cizilince_el_kaybolursa_ya_da_cogalirsa_eski_kare_kalir(tmp_path, monkeypatch):
+    tekli = [f"{KURYE}. {YER}. {x} {STIL}" for x in ("He looks at the door.", "He runs along the wall.")]
+    eller = ([24, 90, 32, 100], SOL), ([10, 60, 18, 68], SOL)
+    monkeypatch.setattr(Sahte, "elleri_ciz", lambda self, kare, liste, tohum: setattr(self, "el", self.el + 2) or Image.new("RGB", kare.size, (90, 0, 0)))
+    sayi = []
+
+    def yukle(cihaz):
+        denet = _elli()(cihaz)
+        denet.eller = lambda kare: list(eller) if kare.getpixel((30, 100)) != (90, 0, 0) else sayi.append(1) or [*eller, eller[0]]
+        return denet
+    s, cizen, _ = _uret(tmp_path, monkeypatch, tekli, denetci=yukle)
+    assert len(sayi) == 2 and s["gercek"]["el"] == 0 and all(Image.open(x).getpixel((30, 100))[0] == 200 for x in s["kareler"])
+
+
+def test_el_metni_eldiveni_bilir_buyuk_ve_okunmayan_ele_dokunulmaz():
+    assert "with knuckles and nails" in g.el_metni("A man in a red coat.", STIL) and "with knuckles and nails" in g.el_metni("A man in fingerless gloves.", STIL)
+    assert "in the same glove" in g.el_metni("A man in black leather gloves.", STIL) and "nails" not in g.el_metni("A man in black leather gloves.", STIL)
+    c, kare = Sahte({}), Image.new("RGB", (64, 112))
+    assert c.elleri_ciz(kare, [([0, 0, 30, 40], "a"), ([10, 10, 12, 12], "b")], 1) is kare and not c.cagri and c.el == 0
+
+
 def test_mertin_fotografindaki_yuze_dokunulmaz(tmp_path, monkeypatch):
+    """Karenin geri kalanı gerçek fotoğraf olur, fotoğraftaki kişinin yüzü klein'in fotoğraftan çizdiği hâliyle kalır."""
     foto = tmp_path / "foto.jpg"
     Image.new("RGB", (64, 64)).save(foto)
-    s, cizen, _ = _uret(tmp_path, monkeypatch, SAHNELER, lambda kare: [_yuz(0.25)], referans=str(foto), foto=True)
-    assert s["yuzler"] and not any(x[1][0] == "portre" for x in cizen.cagri)
-    s, cizen, _ = _uret(tmp_path, monkeypatch, SAHNELER, lambda kare: [_yuz(0.25)])
-    assert any(x[1][0] == "portre" for x in cizen.cagri)
+
+    def yuzler(kare):
+        return [_yuz(0.25)] if kare.width == kare.height else [_yuz(0.1)]
+    s, cizen, _ = _uret(tmp_path, monkeypatch, [x.replace(KADIN, "").replace("helps the old woman", "runs") for x in SAHNELER], yuzler, referans=str(foto), foto=True)
+    assert s["yuzler"] and {x[1][0] if isinstance(x[1], tuple) else x[1] for x in cizen.cagri} == {"ana", "sahne"}
+    for yol in [s["ana"], *s["kareler"]]:
+        assert Image.open(yol).getpixel((24, 24)) == (0, 0, 200) and Image.open(yol).getpixel((60, 100))[0] == 200
+    s, cizen, _ = _uret(tmp_path, monkeypatch, SAHNELER, yuzler)
+    assert any(x[1][0] == "portre" for x in cizen.cagri) and any(x[1][0] == "kisi" for x in cizen.cagri)
 
 
 def test_kurulum_surumleri_koddan_alir_ve_yer_yoksa_isi_durdurmaz(tmp_path):

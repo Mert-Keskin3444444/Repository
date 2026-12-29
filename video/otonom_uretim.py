@@ -190,6 +190,7 @@ def sahne_kareleri(prompt, dikey, tohum, klasor, calistir, notlar, referans: str
                 notlar.append(f"{kisi} kişinin yüz portresi sahnelere örnek verildi")
             if gercek := cizim.get("gercek"):
                 notlar.append(f"{gercek['kare']} kare gerçek fotoğraf modelinden geçti" + (f", {gercek['yuz']} küçük yüz yakından çizildi" if gercek.get("yuz") else "")
+                              + (f", {gercek['el']} el yakından düzeltildi" if gercek.get("el") else "")
                               + (", UYARI: model yarıda düştü" if gercek.get("dustu") else ""))
             if uyum := [x for x in cizim.get("uyum") or [] if x is not None]:
                 notlar.append(f"kareler metinle denetlendi (uyum {min(uyum):.2f}-{max(uyum):.2f})")

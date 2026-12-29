@@ -613,6 +613,34 @@ def test_her_el_bir_bilege_dusmeli(monkeypatch, kisi, en_cok, bilekler, dogru):
     assert [denet(Image.new("RGB", (704, 1280)), [("el", en_cok, not hayvan)]) for _ in range(2)] == [[dogru]] * 2 and len(yuklenen) == (2 * kisi == en_cok and not hayvan)
 
 
+@pytest.mark.parametrize("bilekler, sahipler", [
+    ([(320, 420, 0.9), (0, 0, 0.1), (900, 900, 0.9), (0, 0, 0.1)], ["sol", "sol"]),      # iki kişinin de kutusundaki el, yakınındaki bileğin sahibinindir
+    ([(120, 420, 0.9), (0, 0, 0.1), (320, 440, 0.9), (0, 0, 0.1)], ["sag", "sol"]),
+    ([(120, 900, 0.9), (0, 0, 0.1), (600, 900, 0.9), (320, 420, 0.1)], [None, "sol"]),     # yakında görünen bilek yok
+    (None, [None, "sol"])])                                                                 # poz modeli yok
+def test_her_elin_sahibi_bilinir(monkeypatch, bilekler, sahipler):
+    torch = pytest.importorskip("torch")
+    from types import SimpleNamespace
+
+    from PIL import Image
+
+    kutu = {"sol": [0.0, 0.0, 400.0, 1000.0], "sag": [250.0, 0.0, 700.0, 1000.0]}
+    eller = [[300.0, 400.0, 360.0, 460.0], [100.0, 400.0, 150.0, 450.0], [400.0, 1100.0, 440.0, 1140.0]]           # sonuncusu kimsenin kutusunda değil
+
+    class Isle:
+        tokenizer = SimpleNamespace(encode=lambda x, add_special_tokens: [0])
+
+        def __call__(self, **_):
+            return type("Girdi", (dict,), {"input_ids": None, "to": lambda self, _: self})()
+
+        def post_process_grounded_object_detection(self, *_, **__):
+            return [{"scores": torch.tensor([0.5] * 3 + [0.9, 0.8]), "boxes": torch.tensor(eller + [kutu["sol"], kutu["sag"]]), "text_labels": ["a human hand"] * 3 + ["a person"] * 2}]
+    monkeypatch.setattr(d, "_modeller", lambda c: (Isle(), None, Isle(), lambda **_: None))
+    monkeypatch.setattr(d, "bilek_yukle", lambda c: bilekler and (lambda g, kisiler: [([bilekler[2 * [kutu["sol"], kutu["sag"]].index([round(v) for v in x]) + n] for x in kisiler for n in (0, 1)], [])]))
+    bulunan = d.denetci_yukle("cpu").eller(Image.new("RGB", (704, 1280)))
+    assert [[round(v) for v in el] for el, _ in bulunan] == eller[:2] and [k_ and [round(v) for v in k_] for _, k_ in bulunan] == [x and kutu[x] for x in sahipler]
+
+
 def test_bilekler_karedeki_yerine_doner(monkeypatch):
     torch = pytest.importorskip("torch")
     from types import SimpleNamespace

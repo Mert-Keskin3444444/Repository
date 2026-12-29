@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import gc
 import os
+import re
 
 MODEL = "Tongyi-MAI/Z-Image-Turbo"
 MODEL_SURUM = "f332072aa78be7aecdf3ee76d5c247082da564a6"
@@ -30,6 +31,10 @@ YUZ_IC, YUZ_DIS = 0.62, 0.95     # yüz kutusunun kaç katına kadar bütünüyl
 YUZ_EN_COK = 4              # bir karede yakından çizilen yüz sayısı
 YUZ_OKUNUR = 0.03           # bundan küçük yüz (1280 piksellik karede 38 piksel) izleyene de ulaşmaz
 TANIDIK = 0.2               # karede kişi sayısından çok yüz varsa ya da hayvan varsa yüzün o kişi sayılması için portresine en az benzerliği
+EL_GUC = 0.45               # 0,5'te el baştan uydurulur
+EL_PAY = 3.2                # dar kırpıkta (2,2) kol görünmediği için bütün kırpık ellerle doldu
+EL_EN_COK = 4
+EL_OKUNUR, EL_KUCUK = 0.03, 0.2         # elin uzun kenarı / kare boyu
 YUZ_KUCUK = 0.16            # yüz boyu / kare boyu: bundan büyük yüz karenin kendi çiziminde de ayrıntılıdır
 
 
@@ -44,6 +49,17 @@ FOTOGRAF = "Real unretouched photograph."
 # Kim olduğu yazılmayınca kızıl saçlı kadın kaptanın yüzü erkek çizildi (29 Aralık): tanınan her yüz kendi kişisinin tarifiyle çizilir
 YUZ_METNI = ("Real unretouched close-up photograph of a real person. {tarif} Natural, well proportioned features, both eyes clear and looking the same way, "
              "true skin with fine pores and small irregularities, realistic hair, the same expression and light. {son}")
+
+
+# Kimin kolu olduğu yazılmayınca esmer göçebenin eli bembeyaz çizildi: el de sahibinin tarifiyle çizilir (29 Aralık)
+EL_METNI = ("Real unretouched photograph. Cropped view of the arm and hand of this person: {tarif} The hand has five natural fingers, each separate, {eli}, "
+            "joined to the sleeve by the wrist, in the same pose, holding exactly what it already holds. {son}")
+_ELDIVEN = re.compile(r"\b(?:gloves?|gloved|mittens?|gauntlets?)\b", re.I)
+
+
+def el_metni(tarif: str, son: str) -> str:
+    eldiven = _ELDIVEN.search(tarif) and not re.search(r"\bfingerless\b", tarif, re.I)
+    return _temiz(EL_METNI.format(tarif=tarif, son=son, eli="in the same glove" if eldiven else "with knuckles and nails"))
 
 
 def _temiz(x: str) -> str:
@@ -80,7 +96,7 @@ class Gercek:
     def __init__(self, metinler: dict, cihaz: str):
         import torch
 
-        self.cihaz, self.dustu, self.dokunulan, self.yuz = cihaz, False, 0, 0
+        self.cihaz, self.dustu, self.dokunulan, self.yuz, self.el = cihaz, False, 0, 0, 0
         self.kod = dict(zip(metinler, kodla([_temiz(x) for x in metinler.values()], cihaz)))
         gc.collect()
         if cihaz == "cuda":
@@ -110,16 +126,29 @@ class Gercek:
 
     def yuzleri_ciz(self, kare, yuzler: list[tuple[dict, object]], tohum: int):
         """Karede küçük kalan yüzler tek tek kırpılıp yakından çizilir. yuzler: [(otonom_kimlik.kiyas_yukle()'nin bulduğu yüz, metninin adı)]."""
+        for n, (y, ad) in enumerate(x for x in yuzler[:YUZ_EN_COK] if YUZ_OKUNUR <= x[0]["boy"] < YUZ_KUCUK):
+            yeni = self._yakindan(kare, y["kutu"], ad, tohum + n, YUZ_GUC)
+            if yeni is None:
+                break
+            kare, self.yuz = yeni, self.yuz + 1
+        return kare
+
+    def _yakindan(self, kare, kutu, ad, tohum: int, guc: float, pay: float = YUZ_PAY):
+        """kutu'nun (sol, üst, en, boy) çevresi büyütülüp çizilir ve yerine konur; model düştüyse None."""
         from PIL import Image
 
-        for n, (y, ad) in enumerate(x for x in yuzler[:YUZ_EN_COK] if YUZ_OKUNUR <= x[0]["boy"] < YUZ_KUCUK):
-            yer = yuz_yeri(y["kutu"], *kare.size)
-            yakin = self._ciz(self.kareden, ad, YUZ_BOY, YUZ_BOY, tohum + n, image=kare.convert("RGB").crop(yer).resize((YUZ_BOY, YUZ_BOY), Image.LANCZOS),
-                              strength=YUZ_GUC)
-            if yakin is None:
-                break
-            kare = yuzu_koy(kare, yakin, yer, y["kutu"])
-            self.yuz += 1
+        yer = yuz_yeri(kutu, *kare.size, pay)
+        yakin = self._ciz(self.kareden, ad, YUZ_BOY, YUZ_BOY, tohum, image=kare.convert("RGB").crop(yer).resize((YUZ_BOY, YUZ_BOY), Image.LANCZOS), strength=guc)
+        return yakin and yuzu_koy(kare, yakin, yer, kutu)
+
+    def elleri_ciz(self, kare, eller: list[tuple[list[float], object]], tohum: int):
+        """Küçük eller de yüz gibi yakından çizilir. eller: [((sol, üst, sağ, alt), metninin adı)]."""
+        for n, ((x0, y0, x1, y1), ad) in enumerate(eller[:EL_EN_COK]):
+            if EL_OKUNUR <= max(x1 - x0, y1 - y0) / kare.height < EL_KUCUK:
+                yeni = self._yakindan(kare, (x0, y0, x1 - x0, y1 - y0), ad, tohum + 20 + n, EL_GUC, EL_PAY)
+                if yeni is None:
+                    break
+                kare, self.el = yeni, self.el + 1
         return kare
 
 
@@ -159,10 +188,10 @@ def hazirla(son: str, metinler: dict, cihaz: str) -> Gercek | None:
         return None
 
 
-def yuz_yeri(kutu, en: int, boy: int) -> tuple[int, int, int, int]:
+def yuz_yeri(kutu, en: int, boy: int, pay: float = YUZ_PAY) -> tuple[int, int, int, int]:
     """Yüzün çevresindeki karenin (sol, üst, sağ, alt) yeri; karenin dışına taşmaz."""
     x, y, w, h = kutu
-    kenar = round(min(max(w, h) * YUZ_PAY, en, boy))
+    kenar = round(min(max(w, h) * pay, en, boy))
     sol, ust = (round(min(max(orta - kenar / 2, 0), sinir - kenar)) for orta, sinir in ((x + w / 2, en), (y + h * 0.5, boy)))
     return sol, ust, sol + kenar, ust + kenar
 
