@@ -2918,3 +2918,44 @@ def test_cizilen_gorunumde_esya_ve_minik_kahraman_fotograf_diye_istenmez():
     assert "hotograph" not in k.nesne_prompt("a brass lantern.", son) and "Product photograph of" in k.nesne_prompt("a brass lantern.", "Real film frame.")
     minik = "A finger-high baker in his fifties, a blue apron. A wooden kitchen counter beside a coffee cup."
     assert k.minik_olcek(minik, son).startswith("Macro view from") and k.minik_olcek(minik, "Real film frame.").startswith("Macro photograph taken from")
+
+
+def test_boyundaki_damar_catlak_diye_cizilmez():
+    """"Veins bulge on his neck" kırmızı çatlak, "a vein throbs at his temple" siyah çatlak çizdirdi (29 Aralık)."""
+    for eski, yazilan in {
+        "Veins bulge on his neck and forehead as he shouts.": "His neck and jaw are tense as he shouts.",
+        "A vein throbs at his temple, his jaw set.": "His neck and jaw are tense, his jaw set.",
+        "Her lips press together, a vein beats in her neck.": "Her lips press together, her neck and jaw are tense.",
+        "He pulls the rope, the veins on his neck standing out.": "He pulls the rope, his neck and jaw tense.",
+        "He lifts the stone with bulging veins in his neck.": "He lifts the stone with his neck and jaw tense.",
+        "His neck veins bulge as he screams.": "His neck and jaw are tense as he screams.",
+        "The veins of his forehead are swollen and he screams.": "His neck and jaw are tense and he screams.",
+        "She watches a vein throb in his temple.": "She watches his neck and jaw tense.",
+        "Veins stand out on his neck, his forehead and his temples.": "His neck and jaw are tense.",
+    }.items():
+        assert k.benzetmesiz(eski) == yazilan
+    for kalan in ("Glowing blue veins spread across her face.", "Black veins crawl up his neck.", "A vein of gold runs through the rock beside his head.",
+                  "The horse gallops, veins standing out on its neck.", "The marble veins shine beside his face.", "The leaf veins glow near her face."):
+        assert k.benzetmesiz(kalan) == kalan
+
+
+def test_kan_deyimi_yuzden_kan_akitmaz():
+    """"The blood drains from his face" taksicinin gözünden çenesine kan akıttı (29 Aralık)."""
+    for eski, yazilan in {
+        "The blood drains from his face.": "His face goes pale.",
+        "She reads the letter, the color draining from her cheeks.": "She reads the letter, her face going pale.",
+        "Every drop of blood leaves the old man's face.": "The old man's face goes pale.",
+        "The blood slowly drains from the boy's face.": "The boy's face goes pale.",
+        "His face drains of blood and he steps back.": "His face goes pale and he steps back.",
+        "Their faces drain of color.": "Their faces go pale.",
+        "Blood rushes to her cheeks.": "Her cheeks are flushed.",
+        "He bows, blood rushing to his head.": "He bows, his cheeks flushed.",
+        "His blood runs cold.": "His eyes widen with fear.",
+        "Her blood freezes in her veins as the door opens.": "Her eyes widen with fear as the door opens.",
+        "His blood boils with rage and he shouts.": "His jaw is set with anger and he shouts.",
+        "His bloodless lips move.": "His pale lips move.",
+    }.items():
+        assert k.benzetmesiz(eski) == yazilan == k.benzetmesiz(eski, cizim=True)
+    for kalan in ("A drop of blood falls on the snow.", "Blood runs down his arm.", "Blood runs from his lips.", "The color of her dress fades from red to pink.",
+                  "Color fades from the sky.", "The last color leaves the sky behind her face.", "Heat rises from the road."):
+        assert k.benzetmesiz(kalan) == kalan
