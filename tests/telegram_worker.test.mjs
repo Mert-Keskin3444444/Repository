@@ -787,7 +787,7 @@ test("webhook koruması: anahtar kaydedilir, anahtarsız ve yanlış anahtarlı 
   assert.deepEqual(await (await worker.fetch(new Request("https://w/saglik"), b.env, {})).json(), { ok: true, nobet }, "anahtarsıza yalnız ayakta olduğu ve son turunun saati söylenir");
   assert.ok(Date.now() - Date.parse(nobet) < 60000, "nöbetçinin son çalışması dışarıdan görülür");
   assert.match(hazirlik, /1\. deneme: konu çıkmadı/);
-  assert.deepEqual(kalan, { ok: true, webhook_koruma: "on", telegram_anahtarla_ulasti: true, yayin_modu: "manuel", runpod: "v2", yazar: "", ortak: false, koc: "henüz ölçülmedi", dis_nobet: "", hazir_senaryo: 0, hazir_puan: [] });
+  assert.deepEqual(kalan, { ok: true, webhook_koruma: "on", telegram_anahtarla_ulasti: true, yayin_modu: "manuel", runpod: "v2", yazar: "", ortak: false, koc: "henüz ölçülmedi; son okuma: video listesi boş", dis_nobet: "", hazir_senaryo: 0, hazir_puan: [] });
   await worker.scheduled({}, b.env);
   assert.equal(kayitlar(b).length, 1);
 });
@@ -1917,6 +1917,39 @@ test("günlük kanal ölçümünü yazar yapar: zamanlayıcının 10 ms işlemci
   await worker.scheduled({}, b.env);
   await yazar.calistir();
   assert.equal(okuma, 1); // günde bir
+});
+
+test("okunamayan kanal ertesi güne kalmaz: bir saat sonra yeniden okunur, nedenini /saglik söyler", async () => {
+  const gun = 86400000, dun = JSON.stringify({ ts: Date.now() - 2 * gun, metin: "ESKİ DERS " });
+  const b = kur({ kv: { kanal_dersi: dun, video_olcum: JSON.stringify({ ts: Date.now() }), hedef: JSON.stringify({ ts: Date.now() }) } });
+  const asil = globalThis.fetch;
+  let acik = false, liste = false;
+  globalThis.fetch = async (url, init) => {
+    const u = String(url);
+    if (u.includes("/channels?")) return Response.json(acik ? { items: [{ contentDetails: { relatedPlaylists: { uploads: "UU" } } }] } : { error: { code: 403, errors: [{ reason: "quotaExceeded" }] } });
+    if (u.includes("/playlistItems?")) return Response.json(liste ? { items: [{ contentDetails: { videoId: "v1" } }] } : { error: { code: 503 } });
+    if (u.includes("/videos?part=snippet,statistics")) return Response.json({ items: [{ id: "v1", snippet: { title: "Bir", publishedAt: "2026-12-01T00:00:00Z" }, statistics: { viewCount: "500" }, status: { privacyStatus: "public" } }] });
+    return asil(url, init);
+  };
+  const ders = () => JSON.parse(b.store.get("kanal_dersi"));
+  const koc = async () => (await saglik(b)).koc;
+  await worker.scheduled({}, b.env);
+  assert.equal(ders().metin, "ESKİ DERS ");
+  assert.ok(Math.abs(Date.now() - gun + 3600000 - ders().ts) < 60000);
+  assert.equal(await koc(), "henüz ölçülmedi; son okuma: kanal okunamadı (quotaExceeded)");
+  acik = true;
+  await worker.scheduled({}, b.env);
+  assert.ok(ders().hata); // bir saat dolmadan yeniden sorulmaz
+  const saatSonra = async () => {
+    b.store.set("kanal_dersi", JSON.stringify({ ...ders(), ts: ders().ts - 3600000 }));
+    await worker.scheduled({}, b.env);
+  };
+  await saatSonra();
+  assert.equal(await koc(), "henüz ölçülmedi; son okuma: video listesi okunamadı (503)"); // kanal okundu, listesi okunamadı
+  liste = true;
+  await saatSonra();
+  assert.match(await koc(), /^1 video(?!.*son okuma)/);
+  assert.equal(ders().hata, undefined);
 });
 
 test("sahte soru, fiilsiz ve devrik biten cümle yakalanır; gerçek soru ve doğal cümle geçer", async () => {
