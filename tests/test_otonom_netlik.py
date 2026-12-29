@@ -11,7 +11,7 @@ sys.path[:0] = [str(KOK / "video"), str(KOK / "video/runpod")]
 
 import otonom_kareler as k  # noqa: E402
 import otonom_uretim as u  # noqa: E402
-from otonom_netlik import DERIN, netlestir, su_halkasi  # noqa: E402
+from otonom_netlik import DERIN, cizilir, genc_yuz, netlestir, su_halkasi  # noqa: E402
 
 BULANIK = re.compile(r"shallow|blur|bokeh|out[- ]of[- ]focus|soft[- ]focus|tilt[- ]shift|rack focus", re.I)
 
@@ -97,6 +97,26 @@ def test_su_yuzundeki_halka_dalgacik_diye_yazilir():
     for ayni in ("Smoke rings drift over the river.", "Iron rings hang on the pier wall above the water.", "A ring falls into the well.", "Rings spread on the wooden table.", "Gold rings glitter in the water.",
                  "He rings the bell by the sea.", "The phone rings by the pool.", "Two boxing rings. The river runs.", "She takes off her rings and washes her hands in the river."):
         assert su_halkasi(ayni) == ayni
+
+
+GOCEBE = ("A weathered nomad in his late thirties, lean and sun-scorched, dark brown eyes, sun-bleached hair tied back, wearing a sand-colored raincoat and weathered brown "
+          "leather ankle boots. A weathered wooden crate stands on the right.")
+
+
+def test_elliden_genc_kisi_yasli_cizdiren_sozlerle_anlatilmaz():
+    """Susuz Göçebe otuz sekiz yaşında yazıldı, ak saçlı ve altmışında çizildi (29 Aralık)."""
+    for once, sonra in (
+            (GOCEBE, "A nomad in his late thirties, lean and suntanned, dark brown eyes, light brown hair tied back, wearing a sand-colored raincoat and weathered brown "
+                     "leather ankle boots. A weathered wooden crate stands on the right."),
+            ("X. ||| A weathered old fisherman of forty-two, weathered face, sun-bleached brown hair.", "X. ||| An old fisherman of forty-two, suntanned face, sun-bleached brown hair."),
+            ("A lean, weathered man of forty with a weathered olive skin tone.", "A lean man of forty with a suntanned olive skin tone."),
+            ("A weathered desert guide, 45 years old, in a weathered coat.", "A desert guide, 45 years old, in a weathered coat."),
+            ("A weathered 38-year-old sailor with sun-bleached hair.", "A 38-year-old sailor with light brown hair."),
+            ("A shepherd in her forties, hair bleached by the desert sun, weathered and thin.", "A shepherd in her forties, light brown hair, suntanned and thin.")):
+        assert genc_yuz(once) == sonra and genc_yuz(sonra) == sonra and cizilir(once) == sonra
+    for ayni in ("A weathered nomad in his late sixties, sun-scorched, sun-bleached hair.", "A wooden boat of twenty feet, weathered and grey.", "A weathered statue of thirty soldiers.",
+                 "A weathered boat carries a boy of fourteen.", "A man in his thirties wearing a weathered leather jacket.", "A weathered old sailor with white hair."):
+        assert genc_yuz(ayni) == ayni
 
 
 def test_uretim_su_halkasini_dalgacik_diye_cizdirir(monkeypatch, tmp_path):

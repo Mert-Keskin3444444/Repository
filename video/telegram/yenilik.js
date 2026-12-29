@@ -54,7 +54,7 @@ export const BOLUMLER = [
       ["🧰 Hata Defteri", "Bot kendi hatasını bulur, kodunu düzeltir ve sana yazar.", "/onarim"],
       ["🧩 Özelliklerim", "Bota yeni özellik iste, kendisi yazıp eklesin.", "/ozellikler"],
       ["📍 Nerede Kaldık", "Kapanıp açılsa da kaldığı yeri bilir.", "/nerede"],
-      ["📘 Tek Başına Kullanma", "Bir sorunda ne yapacağın: bakiye, bağlantı, yedek.", "/devir"],
+      ["📘 Tek Başına Kullanma", "Bir sorunda ne yapacağın: bakiye, bağlantı, yedek, key.", "/devir"],
       ["🆘 Ekran görüntüsü yardımı", "Takıldığın ekranın görüntüsünü at, neye basacağını söylerim.", ""],
     ],
   },

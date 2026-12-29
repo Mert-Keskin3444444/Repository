@@ -31,7 +31,7 @@ test("ana sayfa diskin kaç gün dayanacağını söyler, her sayfası açılır
   const ana = await b.ac();
   assert.match(ana.text, /Bakiye <b>\$18\.72<\/b>, disk günde \$3\.27\. Hiç video yapmasan <b>yaklaşık 5 gün dayanır<\/b>/);
   const sayfalar = tuslar(ana).filter((t) => /^\/devir (?!hepsi)/.test(t));
-  assert.equal(sayfalar.length, 5);
+  assert.equal(sayfalar.length, 6);
   for (const s of sayfalar) {
     const m = await b.ac(s.split(" ")[1]);
     assert.equal(ekranKusuru(m), "", s);
@@ -46,7 +46,7 @@ test("Sohbete Gönder ekranı değiştirmez, hepsini tek yeni mesaj yapar", asyn
   const m = await b.ac("hepsi");
   assert.equal(m.metod, "sendMessage");
   assert.equal(ekranKusuru(m), "");
-  for (const parca of [/Para ve Disk/, /Bağlantı Bozulunca/, /Rollback/, /YouTube Studio/, /video-modeller/]) assert.match(m.text, parca);
+  for (const parca of [/Para ve Disk/, /Bağlantı Bozulunca/, /Rollback/, /YouTube Studio/, /Kurucu key'in yalnız bu Telegram hesabında/, /video-modeller/]) assert.match(m.text, parca);
 });
 
 test("RunPod okunamazsa ekran yine açılır, uydurma sayı yazılmaz", async () => {
