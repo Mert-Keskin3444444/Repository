@@ -9,8 +9,8 @@ import { sahneleriAyir } from "../video/telegram/istek.js";
 
 const KAYNAK = new URL("../video/telegram/cloudflare_worker.js", import.meta.url);
 const kopya = join(tmpdir(), `ucuncu_worker_${process.pid}.mjs`);
-writeFileSync(kopya, readFileSync(KAYNAK, "utf8").replace(/from "\.\//g, `from "${new URL("./", KAYNAK).href}`) + "\nexport { panelOrtami, paketDogrula, goruntuIstegi, hikayeIstegi, goruntuyuDuzelt, eksigiTamamla, TARZLAR, IKI_YAN, TARIFSIZ_UCUNCU, TARIFSIZ_KISI };\n");
-const { panelOrtami, paketDogrula, goruntuIstegi, hikayeIstegi, goruntuyuDuzelt, eksigiTamamla, TARZLAR, IKI_YAN, TARIFSIZ_UCUNCU, TARIFSIZ_KISI } = await import(pathToFileURL(kopya).href).finally(() => rmSync(kopya, { force: true }));
+writeFileSync(kopya, readFileSync(KAYNAK, "utf8").replace(/from "\.\//g, `from "${new URL("./", KAYNAK).href}`) + "\nexport { panelOrtami, paketDogrula, goruntuIstegi, hikayeIstegi, goruntuyuDuzelt, eksigiTamamla, TARZLAR, IKI_YAN, BELIRSIZ_KISI, TARIFSIZ_UCUNCU, TARIFSIZ_KISI, canliSay, yasAraligi };\n");
+const { panelOrtami, paketDogrula, goruntuIstegi, hikayeIstegi, goruntuyuDuzelt, eksigiTamamla, TARZLAR, IKI_YAN, BELIRSIZ_KISI, TARIFSIZ_UCUNCU, TARIFSIZ_KISI, canliSay, yasAraligi } = await import(pathToFileURL(kopya).href).finally(() => rmSync(kopya, { force: true }));
 
 const KONU = "Yaşlı balıkçı fırtınada torununu ve köpeğini kurtarmak için sandala atlar";
 const BALIKCI = "An old fisherman in his seventies, stout and stooped, with a thick white beard, pale grey eyes and deep wrinkles, wearing a mustard yellow waterproof jacket, dark wool trousers and black rubber boots";
@@ -109,6 +109,37 @@ test("adları benzeyen iki yan kişi karışmaz; iki kişiye birden uyan söz ki
   assert.deepEqual(yanlari(coban), ["", "shepherd boy", "boy", ""]);
 });
 
+test("kişi yaşını ve cinsini söyleyen sözden de tanınır; sahiplik sözü künyeye girmez", () => {
+  const KAPTAN = "A ferry captain in her forties, a strong woman with short curly red hair and green eyes, wearing a navy wool captain's coat with brass buttons, dark grey trousers and black rubber boots";
+  const OGUL = { ad: "her son", tarif: "a thin boy of eleven with straight black hair, a grey hooded sweatshirt, an orange life vest, blue jeans and black sneakers" };
+  const NINE = { ad: "the grandmother", tarif: "a small old woman of seventy-five with white hair in a bun, round glasses, a purple cardigan and a long brown skirt" };
+  const kaptan = olc(paket(["She pulls the boy away from the broken railing with both arms, back bending", "She kneels in front of the old woman and wraps a blanket around her shoulders", "The woman turns the big wooden wheel with both hands, shoulders leaning in", "She sits on the bench with her son asleep against her shoulder, hand on his hair"], { karakter: KAPTAN, ikinci: OGUL, ucuncu: NINE }));
+  assert.deepEqual(yanlari(kaptan), ["son", "grandmother", "", "son"]);
+  assert.ok(![IKI_YAN, BELIRSIZ_KISI, TARIFSIZ_UCUNCU].some((k) => kaptan.kusurlar.includes(k)), kaptan.kusurlar.join());
+  // Kahramanın cinsi tarifinde değil sahnelerinde yazılı.
+  const doktor = olc(paket(["The doctor lifts the patient onto the bench with both arms, back bending", "The doctor takes the lamp from the nurse and raises it, arm stretched out", "He presses a towel against the old man's arm, shoulders leaning in", "The woman hands him a blanket and he spreads it with both hands"], {
+    karakter: "A young doctor in a white coat with short black hair, brown eyes, blue trousers and white shoes",
+    ikinci: { ad: "the patient", tarif: "an old man of seventy with a bald head, a grey beard, striped blue pajamas and brown slippers" }, ucuncu: { ad: "the nurse", tarif: "a tall woman of thirty with red hair in a bun, a green uniform dress and white shoes" },
+  }), "Doktor, hasta ve hemşire vapurda mahsur kalır");
+  assert.deepEqual(yanlari(doktor), ["patient", "nurse", "patient", "nurse"]);
+  for (const [tarif, yas] of [["A fifty-five-year-old lock keeper", [55, 55]], ["A man in his late forties", [40, 49]], ["a girl of seven with braids", [7, 7]], ["a 72-year-old man", [72, 72]], ["A teenager in her teens", [13, 19]], ["a woman, aged eighty, in a coat", [80, 80]], ["A man in an old coat of three colors", null], ["one of three sisters", null]]) assert.deepEqual(yasAraligi(tarif), yas, tarif);
+});
+
+test("ikizler: ikisine birden uyan söz ve çoğul yazılan iki kişi kusurdur", () => {
+  const IKIZ = [{ ad: "the first twin", tarif: "a girl of seven with blonde braids, a red raincoat, blue jeans and white boots" }, { ad: "the second twin", tarif: "a girl of seven with dark curls, a green raincoat, black leggings and yellow boots" }];
+  const ikizli = (son, [ikinci, ucuncu] = IKIZ) => olc(paket(["He lifts the first twin over the railing with both arms, back bending", "He carries the second twin up the ladder, boots slipping", ILK[0], son], { ikinci, ucuncu }), "Balıkçı fırtınada ikizleri kurtarır");
+  const belirsiz = ikizli("He kneels and hugs the girl on the bench, arms closing around her");
+  assert.deepEqual(belirsiz.nerede[BELIRSIZ_KISI], [{ no: 4, soz: "girl" }]);
+  assert.deepEqual(yanlari(belirsiz), ["first twin", "second twin", "", ""]);
+  for (const son of ["He holds the twins by the hands and runs along the quay, coat flying", "He carries both girls up the slipway, one on each arm, knees bending", "He kneels on the stones and hugs them, shoulders shaking", "He pulls them both close under his jacket, back bending low"]) {
+    const p = ikizli(son);
+    assert.deepEqual([p.nerede[IKI_YAN]?.map((x) => x.no), p.kusurlar.includes(BELIRSIZ_KISI)], [[4], false], son);
+  }
+  for (const son of ["He runs past the children on the quay, arms pumping", "He grabs the wet ropes and pulls them hand over hand, back bending"]) assert.ok(!olc(paket([ILK[0], ILK[1], ILK[2], son])).kusurlar.includes(IKI_YAN), son);
+  const YAVRU = [{ ad: "the grey kitten", tarif: "a tiny grey kitten with blue eyes, white paws and a short tail" }, { ad: "the black kitten", tarif: "a tiny black kitten with yellow eyes, a white tail tip and long whiskers" }];
+  assert.ok(ikizli("He carries both kittens up the slipway inside his jacket, knees bending", YAVRU).kusurlar.includes(IKI_YAN));
+});
+
 test("ucuncu alanı yalnız konu ya da hikâye üç canlı sayıyorsa istenir; konuşmalı videoda istenmez", () => {
   const ayar = { sahne: 4, sure: 20, yayin: "short" };
   const hikaye = (kahraman = "", konusan) => ({ kurgu: { kahraman }, sahneler: SOZLER.map((seslendirme) => ({ olay: "Bir iş olur.", seslendirme, ...(konusan ? { konusan } : {}) })) });
@@ -122,6 +153,7 @@ test("ucuncu alanı yalnız konu ya da hikâye üç canlı sayıyorsa istenir; k
     assert.doesNotMatch(istek(konu), /ucuncu/, konu);
     assert.match(hikayeIstegi(konu, TARZLAR.sinematik, ayar), /Kahraman ve en çok bir kişi daha; en çok iki mekân/, konu);
   }
+  for (const [konu, n] of [["Kaptan fırtınada ikizleri kurtarır", 3], ["Genç balıkçı, yaşlı balıkçıyı ve köpeğini kurtarır", 3], ["Doktor, hasta ve hemşire vapurda mahsur kalır", 3], ["Kız, hasta annesine ilaç götürür", 2], ["Yaşlı balıkçı ağını atar, balıkçı eve döner", 1], ["Doktor hastaneye yetişir", 1]]) assert.equal(canliSay(konu), n, konu);
   assert.match(istek(TEK, hikaye("postacı, yaşlı kadın ve köpeği")), /"ucuncu"/);
   assert.match(istek(TEK, hikaye(), { ...ayar, emir: { kisiler: [{ ad: "a" }, { ad: "b" }, { ad: "c" }], ayrinti: [], istemez: [], olaylar: [] } }), /"ucuncu"/);
   assert.doesNotMatch(istek(KONU, hikaye("", "kahraman")), /"ucuncu"/);
