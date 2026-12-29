@@ -1337,7 +1337,9 @@ def test_ayazda_kizaran_yuz_kiragi_tutmaz(metin, beklenen):
     ("cheeks and nose red from the cold", "cheeks and nose flushed from the cold"), ("A rosy-cheeked old man", "An old man"), ("two red-cheeked boys", "two boys"),
     ("A man with pink cheeks opens a painted door.", "A man with a healthy complexion opens a painted door."),
     ("A clown with red cheeks. A quiet street.", "A clown with red cheeks. A quiet street."), ("A geisha with a painted face and red cheeks.", "A geisha with a painted face and red cheeks."),
-    ("red veins show on his cheeks", "red veins show on his cheeks"), ("a red scarf across her cheeks", "a red scarf across her cheeks")])
+    ("Tiny red veins show on his cheeks.", "His cheeks are flushed."), ("red veins show on his cheeks", "his cheeks are flushed"), ("Fine broken veins spread across her round cheeks and nose.", "Her round cheeks and nose are flushed."),
+    ("An old sailor, cheeks webbed with tiny red veins, a grey beard.", "An old sailor, flushed cheeks, a grey beard."), ("Blue veins stand out on his hands, his cheeks puff.", "Blue veins stand out on his hands, his cheeks puff."),
+    ("a red scarf across her cheeks", "a red scarf across her cheeks")])
 def test_yanaga_kirmizi_daire_boyanmaz(metin, beklenen):
     assert k.benzetmesiz(metin) == beklenen
 
