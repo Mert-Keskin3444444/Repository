@@ -514,6 +514,24 @@ def test_yakin_planda_yalniz_ikinci_kisi_taninir(olay, yalniz):
     assert k.yalniz_ikinci(DAGCI, olay, KARDES) is yalniz and not k.yalniz_ikinci(DAGCI, olay, "")
 
 
+@pytest.mark.parametrize("bas, ikinci, olay, yalniz", [
+    ("dede", "torun", "The granddaughter whispers into the old man's ear.", False), ("dede", "torun", "The granddaughter smiles at the old man.", False),
+    ("dede", "torun", "The granddaughter looks up at the ceiling.", True), ("dede", "torun", "The granddaughter, a little girl, bites into the bread.", True),
+    ("dede", "ogul", "The son nods to the old man.", False), ("dede", "ogul", "The son stands up, a tired young man.", True),
+    ("postaci", "kopek", "The stray dog licks the woman's cheek.", False), ("postaci", "kopek", "The stray dog watches the road.", True),
+    ("kopek", "oglan", "The boy strokes the animal.", False), ("kopek", "oglan", "The boy blows on his cold hands.", True)])
+def test_genel_adiyla_anilan_kahraman_sahnededir(bas, ikinci, olay, yalniz):
+    """Tarifi "a retired tram driver" olan dede sahnede "the old man" diye anılınca torunun yanında hiç çizilmiyordu (29 Aralık)."""
+    kim = {"dede": "A retired tram driver of seventy-eight, stooped and thin, with bushy white eyebrows, wearing a dark red cardigan.",
+           "torun": "the granddaughter, a girl of six with curly light brown hair, wearing a pale green nightgown.",
+           "ogul": "the son, a young man of twenty with short black hair, wearing a blue shirt.",
+           "postaci": "A mountain postwoman in her thirties, with a round freckled face, wearing a bright yellow parka.",
+           "kopek": "a large shaggy grey dog with one white front paw.", "oglan": "the boy, a boy of nine with red hair."}
+    ikinci = kim[ikinci] if ikinci != "kopek" else f"the stray dog, {kim['kopek']}"
+    assert k.yalniz_ikinci(kim[bas], f"{olay} Close-up of the face, 85mm lens at eye level.", ikinci) is yalniz
+    assert not k.yalniz_ikinci(kim[bas], f"{olay} Waist-up medium shot, focus on both faces.", ikinci)
+
+
 def test_yalniz_ikinci_kisinin_sahnesi_kendi_portresinden_cizilir(tmp_path, monkeypatch):
     """Kahramanın tarifi ve görseli verilince yakın plana iki yüz sığdırılır. Aynı yerdeki sonraki sahne de bu kareye bakmaz: kahraman onda yok."""
     from PIL import Image

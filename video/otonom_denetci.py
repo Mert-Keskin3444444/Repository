@@ -862,6 +862,9 @@ def sahne_sorulari(bas: str, ozel: str, ikinci: str = "", nesne: str = "", son: 
     s = [("eylem", EYLEM.format(_GORUNMEZ_IS.sub("", eylem).replace('"', "'")), True)] if eylem else []
     if k._kadraj_no(ozel, bas) == k.AYRINTI:
         kahramanin = re.match(rf"(?:\w+,?\s+)?(?:he|she|they|it|the\s+(?:[\w-]+\s+)?(?:{'|'.join(map(re.escape, k.adlari(bas)))}))\b", eylem, re.I)
+        # "The old man turns the key": tarifinde adamın işi yazar, yine de kadrajda olmayan kahramandır
+        genel = re.match(r"(?:\w+,?\s+)?the\s+(?:[\w-]+\s+){0,2}?(?:man|woman|boy|girl|child|kid|lady|animal|creature|beast)\b(?!['’])", eylem, re.I)
+        kahramanin = kahramanin or genel and any(re.search(x, genel[0], re.I) for x in k._genel_ad(bas, ikinci))
         return ([] if kahramanin else s) + _nesne_sorulari(ozel, nesne, True) + _sizma_sorulari(bas, ozel, "", True)
     sayi, ek = _insan(bas), _insan(ikinci) if ikinci else 0
     if uzakta := _yalniz_yonu(bas, ozel, ikinci):

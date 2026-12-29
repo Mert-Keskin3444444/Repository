@@ -1863,16 +1863,35 @@ def kaldirdigi_yaz(bas: str, ozel: str, ikinci: str, yakin: bool = False) -> str
     return re.sub(r",(?=\s*[,.;]|$)", "", kalip.sub(yaz, ozel, count=1))
 
 
+_ERIL, _DISIL = (re.compile(rf"\b(?:{x})\b", re.I) for x in (r"m[ae]n|boys?|brother|father|grandfather|husband|son|king|prince|he|his|him|bearded?|moustache|mustache",
+                                                            r"wom[ae]n|girls?|sister|mother|grandmother|wife|daughter|queen|princess|she|hers?"))
+
+
+def _genel_ad(bas: str, ikinci: str) -> list[str]:
+    """Tarifte işiyle geçen kahramanı sahnede anan genel adların kalıpları: "A retired tram driver of seventy-eight" için "the old man". İkinci
+    kişinin tarifinde geçen ad onundur, yaşı ayırmıyorsa. "Whispers into the old man's ear"de adam sayılmayınca torunun yanında hiç çizilmiyordu
+    (29 Aralık)."""
+    if gercek_beden(bas):
+        adlar = {"animal", "creature", "beast"}
+    else:
+        adlar = {"child", "kid"} | (set() if _DISIL.search(bas) else {"man", "boy"}) | (set() if _ERIL.search(bas) else {"woman", "girl", "lady"})
+    onun = {a for a in adlar if re.search(rf"\b{a}\b", ikinci, re.I)}
+    yas = r"(?:young|younger|little|small)" if _GENC.search(bas.lower()) else r"(?:old|older|elderly|aged)"
+    return [rf"\b{a}\b" for a in sorted(adlar - onun)] + [rf"\b{yas} {a}\b" for a in sorted(onun) if not re.search(rf"\b{yas}\b", ikinci, re.I)]
+
+
 def yalniz_ikinci(bas: str, ozel: str, ikinci: str) -> bool:
     """Yakın planda yalnız ikinci kişi mi görünüyor: "The younger brother looks upward from the darkness. ... Close-up of the face." Kahramanın tarifi
     ve görseli verilince aynı yakın plana iki yüz sığdırılır ya da kardeşe kahramanın montu giydirilir."""
+    if not ikinci or COGUL.match(ikinci) or re.search(r"\b(?:both|two|their|the) faces\b", ozel, re.I):
+        return False
     ozel = tek_olcek(ozel, bas)
-    if not ikinci or COGUL.match(ikinci) or "outside the frame" not in kadraj(ozel, bas):
+    if "outside the frame" not in kadraj(ozel, bas):
         return False
     adi, olay = re.sub(r"^(?:an?|the)\s+", "", re.split(r",|\b(?:is|with|has)\b", ikinci)[0].strip().rstrip("."), flags=re.I), olaylar(ozel)
     if not adi or not olay or not re.match(rf"(?:[A-Z][a-z]+(?:ing|ed)?\b[^,]{{0,50}},\s+)?(?:the\s+)?{re.escape(adi)}\b(?!['’])", olay[0], re.I):
         return False
-    kahraman = [rf"\b{re.escape(a)}\b" for a in {_ad(bas), *_ozel_ad(bas)} if a and a not in adi.lower().split()]
+    kahraman = [rf"\b{re.escape(a)}\b" for a in {_ad(bas), *_ozel_ad(bas)} if a and a not in adi.lower().split()] + _genel_ad(bas, ikinci)
     kadin, erkek = (re.search(p, ikinci, re.I) for p in (r"\b(?:woman|girl|sister|mother|grandmother|wife|daughter|queen|princess|she|her)\b",
                                                         r"\b(?:man|boy|brother|father|grandfather|husband|son|king|prince|he|his)\b"))
     baskasinin = r"\b(?:he|him|his)\b" if kadin else r"\b(?:she|her|hers)\b" if erkek else r"\b(?:he|him|his|she|her|hers)\b"
