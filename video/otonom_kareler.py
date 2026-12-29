@@ -281,6 +281,42 @@ def disi_dogal(metin: str) -> str:
     return re.sub(r"[^.!?]*\b(?:teeth|tooth)\b[^.!?]*", cumle, metin, flags=re.I)
 
 
+# "His eyes are red (from crying)": taksicinin ve okullu kızın göz bebeği kan kırmızısı parladı, dört çizimin dördünde. "Red-rimmed" ve "bloodshot" doğal
+# kaldı; "swollen from crying" ağlamış, "tired and puffy, the lower lids swollen and pink" yorgun bir göz verdi, "wet" yazınca bütün yüz terledi (29 Aralık).
+# Canavarda, robotta, hayvanda ve çizim filminde kırmızı göz kalır.
+_KIZARIK = r"red(?:dened)?(?:,?\s+(?:and\s+)?(?:wet|swollen|puffy|glistening|shining|tired|watery|teary|sore|raw|irritated))*(?:\s+(?:from|with|after)(?:\s+(?!and\b|as\b|while\b)[\w'’-]+){1,4})?"
+_ISLAK = r"(?:(?:wet|swollen|puffy|glistening|shining|tired|watery|teary|sore|raw)(?:,\s*|\s+)(?:and\s+)?)*"
+_AGLAMIS = re.compile(r"\b(?:cr(?:y|ies|ied|ying)|tears?|teary|weep\w*|wept|sob\w*|grief)\b", re.I)
+
+
+def _sis(m: re.Match) -> str:
+    return "swollen from crying" if _AGLAMIS.search(m[0]) else "tired and puffy, the lower lids swollen and pink"
+
+
+GOZ = (
+    (re.compile(rf"\b(eyes\s+(?:(?:are|were|look|turn|grow|become|have\s+turned|have\s+gone)\s+)?(?:still\s+|all\s+)?){_ISLAK}{_KIZARIK}(?=\s*(?:[,.;!]|$|(?:and|as|while|behind|above|under|below|beneath)\b))", re.I),
+     lambda m: f"{m[1]}{_sis(m)}"),
+    (re.compile(r"\b(eyes),\s+red(?:dened)?\s+(?:from|with|after)(?:\s+(?!and\b|as\b|while\b)[\w'’-]+){1,4}(?=\s*[,.;!])", re.I), lambda m: f"{m[1]}, {_sis(m)}"),
+    (re.compile(rf"\b((?:his|her|their|with|the)\s+)({_ISLAK})red(?:dened)?,?\s+(?:and\s+)?((?:swollen|puffy|wet|tired|teary|watery|weary|sleepless)\s+)?(?=eyes\b)", re.I),
+     lambda m: f"{m[1]}{m[2]}{m[3] or ''}" if m[2] or m[3] else f"{m[1]}tired, puffy "),
+)
+GOZU_BASKA = re.compile(r"\b(?:vampires?|demon\w*|devil\w*|zombies?|ghosts?|ghouls?|spirits?|possessed|undead|werewol\w+|albinos?|cyborgs?|glow\w*|burning|blazing|lenses|laser\w*|goggles|gemstones?|rub(?:y|ies)|glass)\b", re.I)
+
+
+def gozu_dogal(metin: str) -> str:
+    """"His eyes are red from crying" -> "His eyes are swollen from crying"; canavarın, robotun ve hayvanın gözüne dokunmaz."""
+    from otonom_denetci import _INSANLAR, _MESLEK, _PATILI
+
+    def cumle(m: re.Match) -> str:
+        c = m[0]
+        if BOYALI_YUZ.search(c) or BURNU_BASKA.search(c) or GOZU_BASKA.search(c) or _PATILI.search(c) or not re.search(rf"\b(?:he|she|his|her|{_INSANLAR}|{_MESLEK})\b", c, re.I):
+            return c
+        for kalip, yerine in GOZ:
+            c = kalip.sub(yerine, c)
+        return c
+    return re.sub(r"[^.!?]*\beyes\b[^.!?]*", cumle, metin, flags=re.I) if re.search(r"\bred(?:dened)?\b", metin, re.I) else metin
+
+
 def _cizim_filmi(sahneler: list[str]) -> bool:
     return bool(sahneler) and all(CIZIM.search(s) for s in sahneler)
 
@@ -300,7 +336,7 @@ def benzetmesiz(metin: str, cizim: bool = False) -> str:
     for kalip, yerine in AG:
         metin = kalip.sub(yerine, metin)
     if not cizim:
-        metin = disi_dogal(burnu_dogal(yanagi_boyama(metin)))
+        metin = gozu_dogal(disi_dogal(burnu_dogal(yanagi_boyama(metin))))
     return KOYU_ARKA.sub(r"\1", AYAZ.sub("flushed", BENZETME.sub(yaz, metin)))
 
 
@@ -1863,16 +1899,46 @@ def kaldirdigi_yaz(bas: str, ozel: str, ikinci: str, yakin: bool = False) -> str
     return re.sub(r",(?=\s*[,.;]|$)", "", kalip.sub(yaz, ozel, count=1))
 
 
+_ERIL, _DISIL = (re.compile(rf"\b(?:{x})\b", re.I) for x in (r"m[ae]n|boys?|brother|father|grandfather|husband|son|king|prince|he|his|him|bearded?|moustache|mustache",
+                                                            r"wom[ae]n|girls?|sister|mother|grandmother|wife|daughter|queen|princess|she|hers?"))
+
+
+_ERKEK_YAKIN = "grandfather|grandpa|granddad|father|dad|papa|uncle|husband|brother|son|grandson"
+_KADIN_YAKIN = "grandmother|grandma|granny|mother|mom|mum|mama|aunt|wife|sister|daughter|granddaughter"
+
+
+def _yakinligi(bas: str, ikinci: str) -> list[str]:
+    """İkinci kişinin ağzından kahramanın adı olabilecek yakınlık sözleri: dedenin yanındaki torun için "her grandfather" kahramandır."""
+    yakin = _ERKEK_YAKIN * (not _DISIL.search(bas)) + "|" + _KADIN_YAKIN * (not _ERIL.search(bas))
+    return [a for a in yakin.split("|") if a and ikinci and not gercek_beden(bas) and not re.search(rf"\b{a}\b", ikinci, re.I)]
+
+
+def _genel_ad(bas: str, ikinci: str) -> list[str]:
+    """Tarifte işiyle geçen kahramanı sahnede anan genel adların kalıpları: "A retired tram driver of seventy-eight" için "the old man", torununun
+    ağzından "her grandfather". İkinci kişinin tarifinde geçen ad onundur, yaşı ayırmıyorsa. "Whispers into the old man's ear"de adam sayılmayınca
+    torunun yanında hiç çizilmiyordu (29 Aralık)."""
+    if gercek_beden(bas):
+        return [rf"\b{a}\b" for a in ("animal", "creature", "beast") if not re.search(rf"\b{a}\b", ikinci, re.I)]
+    adlar = ["child", "kid"] + ["man", "boy"] * (not _DISIL.search(bas)) + ["woman", "girl", "lady"] * (not _ERIL.search(bas))
+    yas = r"(?:young|younger|little|small)" if _GENC.search(bas.lower()) else r"(?:old|older|elderly|aged)"
+    onun = [a for a in adlar if re.search(rf"\b{a}\b", ikinci, re.I)]
+    yakin = _yakinligi(bas, ikinci)
+    return ([rf"\b{a}\b" for a in adlar if a not in onun] + [rf"\b{yas} {a}\b" for a in onun if not re.search(rf"\b{yas}\b", ikinci, re.I)]
+            + ([rf"\b(?:his|her|its|their|the) (?:[\w-]+ )?(?:{'|'.join(yakin)})\b"] if yakin else []))
+
+
 def yalniz_ikinci(bas: str, ozel: str, ikinci: str) -> bool:
     """Yakın planda yalnız ikinci kişi mi görünüyor: "The younger brother looks upward from the darkness. ... Close-up of the face." Kahramanın tarifi
     ve görseli verilince aynı yakın plana iki yüz sığdırılır ya da kardeşe kahramanın montu giydirilir."""
+    if not ikinci or COGUL.match(ikinci) or re.search(r"\b(?:both|two|their|the) faces\b", ozel, re.I):
+        return False
     ozel = tek_olcek(ozel, bas)
-    if not ikinci or COGUL.match(ikinci) or "outside the frame" not in kadraj(ozel, bas):
+    if "outside the frame" not in kadraj(ozel, bas):
         return False
     adi, olay = re.sub(r"^(?:an?|the)\s+", "", re.split(r",|\b(?:is|with|has)\b", ikinci)[0].strip().rstrip("."), flags=re.I), olaylar(ozel)
     if not adi or not olay or not re.match(rf"(?:[A-Z][a-z]+(?:ing|ed)?\b[^,]{{0,50}},\s+)?(?:the\s+)?{re.escape(adi)}\b(?!['’])", olay[0], re.I):
         return False
-    kahraman = [rf"\b{re.escape(a)}\b" for a in {_ad(bas), *_ozel_ad(bas)} if a and a not in adi.lower().split()]
+    kahraman = [rf"\b{re.escape(a)}\b" for a in {_ad(bas), *_ozel_ad(bas)} if a and a not in adi.lower().split()] + _genel_ad(bas, ikinci)
     kadin, erkek = (re.search(p, ikinci, re.I) for p in (r"\b(?:woman|girl|sister|mother|grandmother|wife|daughter|queen|princess|she|her)\b",
                                                         r"\b(?:man|boy|brother|father|grandfather|husband|son|king|prince|he|his)\b"))
     baskasinin = r"\b(?:he|him|his)\b" if kadin else r"\b(?:she|her|hers)\b" if erkek else r"\b(?:he|him|his|she|her|hers)\b"

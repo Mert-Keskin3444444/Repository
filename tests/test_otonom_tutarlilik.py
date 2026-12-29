@@ -514,6 +514,25 @@ def test_yakin_planda_yalniz_ikinci_kisi_taninir(olay, yalniz):
     assert k.yalniz_ikinci(DAGCI, olay, KARDES) is yalniz and not k.yalniz_ikinci(DAGCI, olay, "")
 
 
+@pytest.mark.parametrize("bas, ikinci, olay, yalniz", [
+    ("dede", "torun", "The granddaughter whispers into the old man's ear.", False), ("dede", "torun", "The granddaughter smiles at the old man.", False),
+    ("dede", "torun", "The granddaughter tugs at her grandfather's sleeve.", False), ("postaci", "ogul", "The son looks up at his mother.", False),
+    ("dede", "torun", "The granddaughter looks up at the ceiling.", True), ("dede", "torun", "The granddaughter, a little girl, bites into the bread.", True),
+    ("dede", "ogul", "The son nods to the old man.", False), ("dede", "ogul", "The son stands up, a tired young man.", True),
+    ("postaci", "kopek", "The stray dog licks the woman's cheek.", False), ("postaci", "kopek", "The stray dog watches the road.", True),
+    ("kopek", "oglan", "The boy strokes the animal.", False), ("kopek", "oglan", "The boy blows on his cold hands.", True)])
+def test_genel_adiyla_anilan_kahraman_sahnededir(bas, ikinci, olay, yalniz):
+    """Tarifi "a retired tram driver" olan dede sahnede "the old man" diye anılınca torunun yanında hiç çizilmiyordu (29 Aralık)."""
+    kim = {"dede": "A retired tram driver of seventy-eight, stooped and thin, with bushy white eyebrows, wearing a dark red cardigan.",
+           "torun": "the granddaughter, a girl of six with curly light brown hair, wearing a pale green nightgown.",
+           "ogul": "the son, a young man of twenty with short black hair, wearing a blue shirt.",
+           "postaci": "A mountain postwoman in her thirties, with a round freckled face, wearing a bright yellow parka.",
+           "kopek": "a large shaggy grey dog with one white front paw.", "oglan": "the boy, a boy of nine with red hair."}
+    ikinci = kim[ikinci] if ikinci != "kopek" else f"the stray dog, {kim['kopek']}"
+    assert k.yalniz_ikinci(kim[bas], f"{olay} Close-up of the face, 85mm lens at eye level.", ikinci) is yalniz
+    assert not k.yalniz_ikinci(kim[bas], f"{olay} Waist-up medium shot, focus on both faces.", ikinci)
+
+
 def test_yalniz_ikinci_kisinin_sahnesi_kendi_portresinden_cizilir(tmp_path, monkeypatch):
     """Kahramanın tarifi ve görseli verilince yakın plana iki yüz sığdırılır. Aynı yerdeki sonraki sahne de bu kareye bakmaz: kahraman onda yok."""
     from PIL import Image
@@ -1379,6 +1398,25 @@ _ALTIN = "straight white teeth with one small gold tooth at the side"
                          "The tired captain finds a gold tooth in the sand.", "She laughs, white teeth showing.")]])
 def test_dis_sari_ve_karisik_cizilmez(metin, beklenen):
     """"A gold tooth" boksörün bütün dişlerini sarı ve düzensiz, "teeth clenched" karışık çizdirdi (28 Aralık)."""
+    assert k.benzetmesiz(metin) == beklenen == k.benzetmesiz(beklenen)
+    assert k.benzetmesiz(metin, cizim=True) == metin
+
+
+YORGUN = "tired and puffy, the lower lids swollen and pink"
+
+
+@pytest.mark.parametrize("metin, beklenen", [
+    ("His eyes are red from crying.", "His eyes are swollen from crying."), ("The old man turns, eyes red with tears, and smiles.", "The old man turns, eyes swollen from crying, and smiles."),
+    ("Her eyes are red from lack of sleep and she yawns.", f"Her eyes are {YORGUN} and she yawns."), ("His eyes are swollen and red as he opens the letter.", f"His eyes are {YORGUN} as he opens the letter."),
+    ("She looks down, her eyes red and swollen, and holds the photo.", f"She looks down, her eyes {YORGUN}, and holds the photo."),
+    ("His eyes, red from the smoke, search the room.", f"His eyes, {YORGUN}, search the room."),
+    ("His red eyes stare at the road.", "His tired, puffy eyes stare at the road."), ("Her tired red eyes follow the train.", "Her tired eyes follow the train."),
+    ("A woman with red eyes and black hair.", "A woman with tired, puffy eyes and black hair."),
+    *[(x, x) for x in ("Her eyes are red-rimmed and tired.", "Her red hair falls over her eyes.", "His eyes are fixed on the red door.", "His eyes glow red.",
+                       "The robot's eyes are red and he blinks.", "The rabbit's red eyes shine, he hops.", "The vampire opens his red eyes.",
+                       "A man with blue eyes, red scarf and boots.", "Her grey eyes and short copper-red hair.", "He wears a red cap, his eyes wet.")]])
+def test_gozbebegi_kan_kirmizisi_cizilmez(metin, beklenen):
+    """"His eyes are red from crying" taksicinin ve okullu kızın göz bebeğini kan kırmızısı parlattı (29 Aralık)."""
     assert k.benzetmesiz(metin) == beklenen == k.benzetmesiz(beklenen)
     assert k.benzetmesiz(metin, cizim=True) == metin
 
