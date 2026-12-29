@@ -28,7 +28,7 @@ import {
 import { onizlemeKomutu, sahneYaniti } from "./onizleme.js";
 import { gorunumKomutu, kapakGeldi, kapakZamanlayici, imzaYaniti } from "./gorunum.js";
 import { cizgiTohumu, GERCEKLIK, hamleCekirdegi, HAMLELER, KALIPLAR, karistir, tarzTohumu, tohumKonu } from "./konu.js";
-import { gercekcilestir, GERCEKCILIK_KURALLARI, gercekGok, gercekRenkli, giysiRengi, gokMaddesi, ufuksuz, yuzIsigi } from "./gercekcilik.js";
+import { gercekcilestir, GERCEKCILIK_KURALLARI, gercekGok, gercekRenkli, giysiRengi, gokIstendi, gokMaddesi, sadeUfuk, ufuksuz, yuzIsigi } from "./gercekcilik.js";
 import { CIZGI_DUNYASI, CIZGI_KONUSU, cizgiDunyasi, cizilenMi, dokuMaddesi, gorunumAnahtarlari, gorunumKurali, tarzAdaylari, tarzAgirligi, TARZLAR, turler, TURLER, turuOlur, yabanciDoku } from "./tarz.js";
 import { GERCEK_FINALI, GERCEK_KISI_YER, GERCEK_NOTU, GERCEK_SONU, GERCEK_SURE, gercekBasamak, gercekGorunum, gercekMetni, gercekOlay, gercekSorusu, olguyaUydur, siradakiOlaylar, uydurma } from "./gercek.js";
 import { takvimBildirimi, takvimKomutu } from "./takvim.js";
@@ -2385,7 +2385,8 @@ function paketDogrula(ham0, sahneSayisi, secilenStil, konu = "", istek = "") {
   const anlatilan = (Array.isArray(p?.sahneler) ? p.sahneler : []).slice(0, sahneSayisi).map((x) => tekSatir(`${tekSatir(x?.prompt)} ${tekSatir(x?.yer)}`));
   const vakit = ilkVakit(gorsel) || ilkVakit(vakitsizDunya) || cogunVakti(anlatilan);
   const yazilanGok = dunyaVakti(vakitsizDunya, vakit, vakitSozu(vakit, [gorsel, vakitsizDunya, ...anlatilan].join(" ")));
-  const hamDunya = gercekRenkli(stil) && !istek && !ISTENEN.gok.test(istenen) ? gercekGok(yazilanGok) : yazilanGok;
+  const gokSerbest = gercekRenkli(stil) ? gokIstendi(istenen) : ISTENEN.gok.test(istenen);
+  const hamDunya = gercekRenkli(stil) && !istek && !gokSerbest ? sadeUfuk(gercekGok(yazilanGok), yazilanGok) : yazilanGok;
   const vakitsiz = (c) => Boolean(vakit) && vakitler(c).some((v) => v !== vakit);
   const tarifli = [[stil.karakter || p?.karakter, zamiri(tarif)], ...[p?.ikinci, p?.ucuncu, p?.nesne].filter((k) => k?.ad && k?.tarif).map((k) => [k.tarif, `the ${tekSatir(k.ad).replace(/^(?:the|an?)\s+/i, "")}`])];
   const kisa = (x) => tarifli.reduce((m, [t, ad]) => tarifiKisa(m, t, ad), tekSatir(x));
@@ -2432,7 +2433,7 @@ function paketDogrula(ham0, sahneSayisi, secilenStil, konu = "", istek = "") {
   const kisaDunya = ay && tarifKisalt(vakitli, DUNYA_MAX - kelimeSay(ay), nesne);
   let dunya = ay && yanSayisi(kisaDunya) === yanSayisi(vakitli) ? `${kisaDunya}. ${ay}` : tarifKisalt(vakitli, DUNYA_MAX, nesne);
   ham.slice(0, sahneSayisi).forEach((x) => {
-    for (const alan of ISTENEN.gok.test(istenen) ? [] : ["prompt", "yer", "ara"]) x[alan] = gokSil(x[alan], gercekRenkli(stil) ? ufuksuz(dunya) : dunya);
+    for (const alan of gokSerbest ? [] : ["prompt", "yer", "ara"]) x[alan] = gercekRenkli(stil) ? sadeUfuk(gokSil(x[alan], ufuksuz(dunya)), dunya) : gokSil(x[alan], dunya);
     if (!ISTENEN.bakis.test(istenen) && kamerayaBakis(x.prompt, dunya, konu)) x.prompt = kameradanCevir(x.prompt);
   });
   if (baslik.length < BASLIK_ENAZ || aciklama.length < ACIKLAMA_ENAZ || yorum.length < YORUM_ENAZ) return null;
