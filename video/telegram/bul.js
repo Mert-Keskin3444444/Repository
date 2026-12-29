@@ -42,7 +42,7 @@ const EKRANLAR = [
   ["/ceviri", "🌍 8 Dile Çeviri", "ingilizce ispanyolca dil altyazı yabancı dünya"],
   ["/listeler", "📚 Oynatma Listeleri", "playlist liste"],
   ["/vitrin", "🏠 Kanal Sayfam", "açıklama anahtar kelime tanıtım videosu filmi fragman hakkında"],
-  ["/sosyal", "👥 Bağlı Hesaplar", "sosyal medya tiktok instagram reels hesap bağla ikinci kanal"],
+  ["/sosyal", "👥 Bağlı Hesaplar", "sosyal medya tiktok instagram reels hesap bağla ikinci kanal telegram kanalı grubu"],
   ["/karne", "🏅 Karne", "haftalık aylık rapor ne tutuyor en çok izlenen"],
   ["/istatistik", "📊 İstatistik", "izlenme abone sayı grafik"],
   ["/inceleme", "🔎 Video İncelemeleri", "kalite not puan kusur hata"],

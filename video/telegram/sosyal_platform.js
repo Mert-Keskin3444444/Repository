@@ -6,6 +6,7 @@ export const PLATFORMLAR = {
   facebook: { ad: "Facebook", simge: "📘", sinir: 2200 },
   threads: { ad: "Threads", simge: "🧵", sinir: 480 },
   twitter: { ad: "X", simge: "✖️", sinir: 270 },
+  telegram: { ad: "Telegram", simge: "📢", sinir: 1000 }, // video altına en çok 1024 harf
 };
 
 export const hesapAdi = (h) => `${PLATFORMLAR[h.platform].simge} ${PLATFORMLAR[h.platform].ad} • ${h.ad}`;

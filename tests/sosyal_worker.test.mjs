@@ -43,6 +43,7 @@ function kur({ kv = {}, kanallar = KANALLAR(), buffer = {}, youtube = {}, groq =
   const kayit = { tg: [], buffer: [], yukleme: [], gonderiler: [], groq: [] };
   const durum = { gecerli: true, kanallar, ...buffer };
   const yt = { izin: true, alinan: null, video: null, istekler: [], ...youtube };
+  const a = {};
   const env = {
     TELEGRAM_BOT_TOKEN: "T", TELEGRAM_USER_ID: "42", RUNPOD_API_KEY: "K", YOUTUBE_CLIENT_ID: "a", YOUTUBE_CLIENT_SECRET: "b", YOUTUBE_REFRESH_TOKEN: "c", ...(groq ? { GROQ_API_KEY: "G" } : {}),
     CHAT_MEMORY: {
@@ -66,6 +67,9 @@ function kur({ kv = {}, kanallar = KANALLAR(), buffer = {}, youtube = {}, groq =
       const m = { metod, ...(metod === "sendVideo" ? Object.fromEntries(await new Request(url, init).formData()) : JSON.parse(init.body)) };
       kayit.tg.push(m);
       if (m.text) gecerliMesaj(m);
+      const ozel = a.tgYanit?.(metod, m);
+      if (ozel instanceof Error) throw ozel;
+      if (ozel) return ozel instanceof Response ? ozel : j(ozel);
       return j({ ok: true, result: metod === "getWebhookInfo" ? { url: "https://w/" } : metod === "getFile" ? { file_path: "videos/1.mp4" } : { message_id: 900 + kayit.tg.length } });
     }
     if (url.includes("uploads.buffer.com") || url === "https://api.buffer.com") {
@@ -153,7 +157,7 @@ function kur({ kv = {}, kanallar = KANALLAR(), buffer = {}, youtube = {}, groq =
     await p;
   };
   const pod = (yol, method, body) => worker.fetch(new Request("https://w" + yol, { method, body, headers: { "x-mert-key": "K", "content-length": String(body.length) } }), env, { waitUntil: () => {} });
-  return {
+  Object.assign(a, {
     env, depo, kayit, durum, saat, yt,
     podIste: async (yol, govde, anahtar = "K") => {
       const r = await worker.fetch(new Request(`https://w${yol}`, { headers: { "x-mert-key": anahtar }, ...(govde ? { method: "POST", body: JSON.stringify(govde) } : {}) }), env, { waitUntil: () => {} });
@@ -161,6 +165,7 @@ function kur({ kv = {}, kanallar = KANALLAR(), buffer = {}, youtube = {}, groq =
     },
     dokun: (data) => gonder({ callback_query: { id: "1", data, from: { id: 42 }, message: { message_id: 7, chat: { id: 42 } } } }),
     yaz: (text, istem) => gonder({ message: { message_id: 55, text, from: { id: 42 }, chat: { id: 42 }, ...(istem ? { reply_to_message: { text: istem } } : {}) } }),
+    mesaj: (msg) => gonder({ message: { message_id: 56, from: { id: 42 }, chat: { id: 42, type: "private" }, ...msg } }),
     video: (ek = {}, caption, tur = "video", mesaj = {}) => gonder({ message: { message_id: 55, from: { id: 42 }, chat: { id: 42 }, caption, ...(tur === "animation" ? { document: { file_id: "F", mime_type: "video/mp4" } } : {}), [tur]: { file_id: "F", file_unique_id: "U", file_size: 6, width: 720, height: 1280, duration: 20, ...ek }, ...mesaj } }),
     zaman: () => worker.scheduled({}, env),
     birak: async (id = "is1", ek = {}) => {
@@ -171,7 +176,8 @@ function kur({ kv = {}, kanallar = KANALLAR(), buffer = {}, youtube = {}, groq =
     json: (k) => JSON.parse(depo.get(k)?.v || "null"),
     son: () => kayit.tg.filter((m) => m.text).at(-1),
     isler: () => JSON.parse(depo.get("sosyal_is")?.v || "[]"),
-  };
+  });
+  return a;
 }
 const dugmeler = (m) => (m.reply_markup?.inline_keyboard || []).flat();
 const veri = (m) => dugmeler(m).map((d) => d.callback_data).filter(Boolean);
@@ -1136,4 +1142,234 @@ test("çeviri satır satır, sahneye sığacak kadar kısa ve İngilizce harfler
     assert.deepEqual((({ ok, hata }) => [ok, hata])(await sor({ ...iyi, ...bozuk })), [false, "yapay zekâ sözleri çeviremedi"], JSON.stringify(bozuk).slice(0, 60));
   }
   for (const govde of [{}, { ...TR, satirlar: ["", ""] }, { ...TR, sahne_sn: 0 }]) assert.equal((await sor(iyi, govde)).hata, "metin eksik");
+});
+
+// ───────── Telegram kanalı ─────────
+const KANAL_NO = -1001234567890;
+/** Sahte kanal: `uye` botun oradaki durumu, `ret` sendVideo ve sendMessage'a kanaldan gelen yanıt. */
+const telegramli = (a, k = {}) => {
+  const kanal = { tip: "channel", ad: "Fener & Film", kullanici: "fenerfilm", uye: { status: "administrator", can_post_messages: true }, abone: 1520, giden: [], ...k };
+  a.tgYanit = (metod, m) => {
+    if (String(m.chat_id) !== String(kanal.no || KANAL_NO)) return undefined;
+    if (kanal.sus) return new Response("bad gateway", { status: 502 });
+    if (metod === "getChat") return kanal.uye ? { ok: true, result: { id: KANAL_NO, type: kanal.tip, title: kanal.ad, username: kanal.kullanici, permissions: kanal.izin } } : { ok: false, error_code: 400, description: "Bad Request: chat not found" };
+    if (metod === "getChatMember") return kanal.uye ? { ok: true, result: kanal.uye } : { ok: false, error_code: 403, description: "Forbidden: bot is not a member of the channel chat" };
+    if (metod === "getChatMemberCount") return { ok: true, result: kanal.abone };
+    const ret = typeof kanal.ret === "function" ? kanal.ret(metod, m) : kanal.ret;
+    if (ret) return ret;
+    kanal.giden.push(m);
+    return { ok: true, result: { message_id: 70 + kanal.giden.length, chat: { id: KANAL_NO, username: kanal.kullanici } } };
+  };
+  return kanal;
+};
+const kanalliBot = async (t, { kanal, hesap = {}, ...ayar } = {}) => {
+  const a = kur({ ...ayar, kv: { yt_upload_mode: "auto", uretim_gecmis: gecmis("yayinda"), sosyal_hesap: { baglantilar: [], hesaplar: [{ id: "h1", platform: "telegram", kanal: String(KANAL_NO), ad: "Fener & Film", kullanici: "fenerfilm", link: "https://t.me/fenerfilm", uye: 1520, acik: true, plan: null, ...hesap }] }, ...ayar.kv } });
+  saatli(t, a);
+  return { a, kanal: telegramli(a, kanal) };
+};
+const kanalSec = (a, chat_id = KANAL_NO) => a.mesaj({ chat_shared: { request_id: 1, chat_id } });
+
+test("Telegram kanalı tek dokunuşla bağlanır: düğme kanalı seçtirir, bot yönetici olur, olağan klavye geri gelir; aynı kanal iki kez eklenmez", async (t) => {
+  const a = kur({ kv: { yt_upload_mode: "auto" } });
+  saatli(t, a);
+  telegramli(a);
+  await a.dokun("/sosyal");
+  assert.match(a.son().text, /📢 Telegram\n {5}⚪ bağlı değil/);
+  await a.dokun("/sosyal bagla");
+  assert.ok(veri(a.son()).includes("/sosyal bagla telegram"));
+  await a.dokun("/sosyal bagla telegram");
+  const [[kanal, grup], [vazgec]] = a.son().reply_markup.keyboard;
+  assert.deepEqual([kanal, grup].map((d) => d.request_chat.chat_is_channel), [true, false]);
+  for (const { request_chat: r } of [kanal, grup]) for (const [izin, var_] of Object.entries(r.bot_administrator_rights)) assert.ok(!var_ || r.user_administrator_rights[izin], `kişinin izni botunkini kapsar: ${izin}`);
+  assert.deepEqual([kanal.request_chat.bot_administrator_rights.can_post_messages, kanal.request_chat.bot_administrator_rights.can_promote_members], [true, false], "bot yalnız gereken izni ister");
+  await kanalSec(a);
+  assert.ok(a.kayit.tg.some((m) => m.reply_markup?.is_persistent), "olağan alt klavye geri konur");
+  assert.match(a.son().text, /✅ Bağlandı[\s\S]*📢 Telegram • Fener &amp; Film[\s\S]*1\.520 abone/);
+  await kanalSec(a);
+  assert.deepEqual(a.json("sosyal_hesap").hesaplar.map((h) => [h.id, h.platform, h.kanal, h.acik]), [["h1", "telegram", String(KANAL_NO), true]]);
+  await a.dokun("/hesaplar");
+  assert.match(a.son().text, /Bağlı hesapların \(2\)[\s\S]*<a href="https:\/\/t\.me\/fenerfilm">📢 Telegram • Fener &amp; Film<\/a>/);
+  await a.dokun("/sosyal bagla telegram");
+  await a.yaz(vazgec.text);
+  assert.match(a.son().text, /kanal bağlanmadı/);
+  assert.ok(a.son().reply_markup.is_persistent);
+  await a.dokun("/sosyal kaldir h1 evet");
+  await a.dokun("/sosyal bagla telegram");
+  await a.mesaj({ text: "Yeni film", forward_origin: { type: "channel", chat: { id: KANAL_NO, title: "x" }, message_id: 3 } });
+  assert.equal(a.json("sosyal_hesap").hesaplar.length, 1, "kanaldan iletilen mesaj da bağlar");
+});
+
+test("bot kanalda değilse ya da izni yoksa neden ve çare yazar; Telegram susarsa kayıt bozulmaz; büyüyen grubun yeni kimliği alınır", async (t) => {
+  const a = kur();
+  saatli(t, a);
+  const kanal = telegramli(a, { uye: null });
+  await kanalSec(a);
+  assert.match(a.son().text, /KANAL BAĞLANMADI<\/b>\nNeden: bot orada değil[\s\S]*Yönetici Ekle/);
+  assert.equal(a.json("sosyal_hesap"), null);
+  kanal.uye = { status: "administrator", can_post_messages: false };
+  await a.dokun(veri(a.son())[0]);
+  assert.match(a.son().text, /paylaşma izni yok/);
+  kanal.sus = true;
+  await a.dokun(veri(a.son())[0]);
+  assert.match(a.son().text, /Telegram yanıt vermedi/);
+  Object.assign(kanal, { sus: false, tip: "supergroup", kullanici: undefined, uye: { status: "member" }, izin: { can_send_videos: true } });
+  const sahte = a.tgYanit;
+  a.tgYanit = (metod, m) => (m.chat_id === "-55" ? { ok: false, error_code: 400, description: "Bad Request: group chat was upgraded to a supergroup chat", parameters: { migrate_to_chat_id: KANAL_NO } } : sahte(metod, m));
+  await kanalSec(a, -55);
+  assert.match(a.son().text, /1\.520 üye/);
+  assert.deepEqual(a.json("sosyal_hesap").hesaplar.map((h) => [h.kanal, h.grup]), [[String(KANAL_NO), true]]);
+});
+
+test("grupta ve kanalda yazılanlar komut değildir: bot orada Mert'e bile yanıt vermez", async (t) => {
+  const a = kur();
+  saatli(t, a);
+  for (const from of [{ id: 42 }, { id: 7 }]) await a.mesaj({ text: "/bakiye", from, chat: { id: -100555, type: "supergroup" } });
+  assert.equal(a.kayit.tg.length, 0);
+  await a.mesaj({ text: "/bakiye", from: { id: 7 }, chat: { id: 7, type: "private" } });
+  assert.equal(a.son().text, "Yetkisiz erişim.");
+});
+
+test("herkese açılan video kanala dosyası, kapağı, yazısı ve YouTube düğmesiyle bir kez gider; sohbetteki bilgi sızmaz", async (t) => {
+  const { a, kanal } = await kanalliBot(t);
+  await a.birak("is1", { baslik: "Fener & <Deniz>" });
+  assert.equal(kanal.giden.length, 1);
+  const [m] = kanal.giden;
+  assert.deepEqual([m.metod, m.caption, m.parse_mode, m.supports_streaming, m.width], ["sendVideo", "<b>Fener &amp; &lt;Deniz&gt;</b>\n\nIşık söndü.\n\n#deniz #yapayzeka", "HTML", "true", "1080"]);
+  assert.equal(await m.video.text(), "abcdef");
+  assert.match(m.cover, /\/paylas\/is1\/\d+\/\w+\/kapak\.jpg$/);
+  assert.deepEqual(JSON.parse(m.reply_markup).inline_keyboard, [[{ text: "▶️ YouTube'da İzle", url: `https://www.youtube.com/shorts/${VID}` }]]);
+  assert.deepEqual(a.isler().map((i) => [i.durum, i.link]), [["yayinda", "https://t.me/fenerfilm/71"]]);
+  assert.ok(dugmeler(a.son()).some((d) => d.url === "https://t.me/fenerfilm/71"));
+  await a.birak();
+  await a.zaman();
+  await a.dokun("/sosyal paylas is1");
+  assert.equal(kanal.giden.length, 1, "aynı video ikinci kez gitmez");
+  await a.dokun("/sosyal sonuc");
+  assert.match(a.son().text, /Fener &amp; Film\n {5}1 video paylaşıldı • 👥 1\.520 abone/);
+});
+
+test("gizli, onay bekleyen ya da silinen video kanala gitmez; açılınca gider, Mert isterse bağlantısız hemen gider", async (t) => {
+  const { a, kanal } = await kanalliBot(t, { kv: { uretim_gecmis: gecmis("gizli") } });
+  await a.birak();
+  assert.match(a.son().text, /YouTube'da yayınlanınca gider/);
+  await a.zaman();
+  assert.equal(kanal.giden.length, 0);
+  a.depo.set("uretim_gecmis", { v: JSON.stringify(gecmis("yayinda")) });
+  await a.zaman();
+  assert.equal(kanal.giden.length, 1);
+  a.depo.set("uretim_gecmis", { v: JSON.stringify(gecmis("onay")) });
+  await a.birak("is2");
+  await a.dokun("/sosyal paylas is2 h1");
+  assert.equal(kanal.giden.length, 2);
+  assert.equal(kanal.giden[1].reply_markup, undefined, "açılmamış videonun bağlantısı verilmez");
+  await a.birak("is3");
+  a.depo.set("uretim_gecmis", { v: JSON.stringify(gecmis("silindi")) });
+  await a.zaman();
+  assert.deepEqual([kanal.giden.length, a.isler().find((i) => i.v === "is3").durum], [2, "iptal"]);
+});
+
+test("İngilizce kanala yalnız İngilizce sürüm gider, Türkçe videonun bağlantısı verilmez", async (t) => {
+  const { a, kanal } = await kanalliBot(t, { hesap: { dil: "en" } });
+  await a.birak("is1");
+  await a.birak("is1-en", { dil: "en", asil: "is1", baslik: "The Lamp" });
+  assert.deepEqual(kanal.giden.map((m) => [m.caption.split("\n")[0], m.reply_markup]), [["<b>The Lamp</b>", undefined]]);
+});
+
+test("kanalın kendi günü ve saati: video sırasını bekler; beklerken gizlenirse gitmez, yeniden açılınca gider", async (t) => {
+  const { a, kanal } = await kanalliBot(t, { hesap: { plan: { gunler: [1], saatler: [18] } } });
+  await a.birak();
+  assert.equal(new Date(a.isler()[0].ts).toISOString(), "2026-12-28T15:00:00.000Z");
+  a.saat.t = Date.parse("2026-12-28T14:45:00Z");
+  await a.zaman();
+  assert.equal(kanal.giden.length, 0, "saatinden önce gitmez");
+  a.depo.set("uretim_gecmis", { v: JSON.stringify(gecmis("gizli")) });
+  a.saat.t = Date.parse("2026-12-28T15:00:00Z");
+  await a.zaman();
+  assert.deepEqual([kanal.giden.length, a.isler()[0].durum], [0, "bekler"]);
+  a.depo.set("uretim_gecmis", { v: JSON.stringify(gecmis("yayinda")) });
+  await a.zaman(); // yeni sırası bir hafta sonrası
+  assert.equal(new Date(a.isler()[0].ts).toISOString(), "2027-01-04T15:00:00.000Z");
+  a.saat.t = Date.parse("2027-01-04T15:00:00Z");
+  await a.zaman();
+  assert.equal(kanal.giden.length, 1);
+});
+
+test("yanıtı kaybolan gönderi yinelenmez, Mert bakıp karar verir; yarıda kopan yükleme kendiliğinden yeniden gider", async (t) => {
+  const { a, kanal } = await kanalliBot(t, { kanal: { ret: () => new Response("bad gateway", { status: 502 }) } });
+  await a.birak();
+  const denendi = () => a.kayit.tg.filter((m) => m.metod === "sendVideo").length;
+  assert.equal(denendi(), 1);
+  assert.match(a.isler()[0].hata, /gitmiş olabilir/);
+  kanal.ret = null;
+  for (let i = 0; i < 3; i++) {
+    a.saat.t += 60 * DK;
+    await a.zaman();
+  }
+  await a.dokun("/sosyal paylas is1");
+  assert.equal(denendi(), 1, "gitmiş olabilecek video kendiliğinden ikinci kez gitmez");
+  await a.dokun("/sosyal dene is1");
+  assert.deepEqual([kanal.giden.length, a.isler()[0].durum], [1, "yayinda"]);
+
+  const asil = globalThis.fetch;
+  let kopacak = 1;
+  globalThis.fetch = (url, init) => (String(url).endsWith("/sendVideo") && kopacak-- > 0 ? Promise.reject(new Error("fetch failed")) : asil(url, init));
+  a.depo.set("uretim_gecmis", { v: JSON.stringify(gecmis("yayinda")) });
+  await a.birak("is2");
+  assert.match(a.isler()[1].hata, /bağlantı koptu/);
+  a.saat.t += 15 * DK;
+  await a.zaman();
+  assert.deepEqual([kanal.giden.length, a.isler()[1].durum], [2, "yayinda"]);
+});
+
+test("bot kanaldan çıkarılınca neden yazılır, iş takılmaz; yeniden bağlanınca düşen video gider", async (t) => {
+  const { a, kanal } = await kanalliBot(t, { kanal: { ret: { ok: false, error_code: 403, description: "Forbidden: bot was kicked from the channel chat" } } });
+  await a.birak();
+  const uyari = a.kayit.tg.find((m) => /video yüklenemedi/.test(m.text || ""));
+  assert.match(uyari.text, /çıkarılmış ya da izni alınmış/);
+  assert.ok(veri(uyari).includes("+/sosyal bagla telegram"));
+  await a.dokun("/sosyal hesap h1");
+  assert.match(a.son().text, /⚠️ bot orada paylaşamıyor/);
+  await a.birak("is2");
+  assert.equal(a.isler().length, 1, "yazılamayan kanala yeni iş açılmaz");
+  const asil = globalThis.fetch;
+  globalThis.fetch = async (url, init) => (String(url).endsWith("/sendVideo") ? Response.json({ ok: false, error_code: 403, description: "Forbidden" }) : asil(url, init));
+  await a.dokun("/sosyal dene is1");
+  assert.equal(a.isler()[0].durum, "hata", "dosyanın sonunu beklemeden gelen ret de tanınır");
+  globalThis.fetch = asil;
+  kanal.ret = null;
+  await kanalSec(a);
+  await a.zaman();
+  assert.deepEqual([kanal.giden.length, a.isler()[0].durum], [1, "yayinda"]);
+});
+
+test("günlük yoklama: çıkarılan bot video beklemeden haber verir, elle geri eklenince kendiliğinden sürer", async (t) => {
+  const { a, kanal } = await kanalliBot(t);
+  const uye = kanal.uye;
+  kanal.uye = null;
+  await a.zaman();
+  assert.match(a.son().text, /Yükleme alamayan hesap var: 📢 Telegram • Fener &amp; Film/);
+  Object.assign(kanal, { uye, ad: "Yeni Ad" });
+  a.saat.t += 24 * 60 * DK;
+  await a.zaman();
+  assert.deepEqual(a.json("sosyal_hesap").hesaplar.map((h) => [h.ad, h.kopuk]), [["Yeni Ad", false]]);
+});
+
+test("Telegram kapağı almazsa video kapaksız gider; 50 MB'tan büyük video YouTube önizlemesiyle gider, bağlantısı yoksa söylenir", async (t) => {
+  const { a, kanal } = await kanalliBot(t, { kanal: { ret: (_, m) => m.cover && { ok: false, error_code: 400, description: "Bad Request: failed to get HTTP URL content" } } });
+  await a.birak();
+  assert.deepEqual([kanal.giden.length, kanal.giden[0].cover], [1, undefined]);
+  const buyut = (id) => a.depo.set(`paylas:${id}:meta`, { ...a.depo.get(`paylas:${id}:meta`), v: JSON.stringify({ ...a.json(`paylas:${id}:meta`), boyut: 60 * 1024 * 1024 }) });
+  a.depo.set("uretim_gecmis", { v: JSON.stringify(gecmis("onay")) });
+  for (const id of ["is2", "is3"]) {
+    await a.birak(id);
+    buyut(id);
+  }
+  await a.dokun("/sosyal paylas is2");
+  assert.match(a.isler().find((i) => i.v === "is2").hata, /50 MB'tan büyük/);
+  a.depo.set("uretim_gecmis", { v: JSON.stringify(gecmis("yayinda")) });
+  await a.zaman();
+  const m = kanal.giden[1];
+  assert.deepEqual([m.metod, m.link_preview_options.url, m.link_preview_options.show_above_text], ["sendMessage", `https://www.youtube.com/shorts/${VID}`, true]);
+  assert.match(m.text, /^<b>Fener is3<\/b>/);
+  assert.equal(a.isler().find((i) => i.v === "is3").durum, "yayinda");
 });
