@@ -85,8 +85,9 @@ def kur(kurgu, ad: str, metin: dict, tts: str, kendi_ses, calistir, notlar: list
 
 def surumleri_yap(diller: list[str], job: dict, metin: dict, kurgu, dikey: bool, youtube_id: str, kendi_ses, calistir, bitis: float) -> None:
     """Sürümleri sırayla yapıp paylaşım sırasına koyar, her birinin sonucunu bota bildirir. Hiçbir hata dışarı çıkmaz."""
+    kim = str((job.get("yeniden") or {}).get("kim") or job.get("asil_id") or job["id"])      # "Yeniden Dene" bu videonun ekranını açar
     for dil in diller:
-        t0, notlar, sonuc = time.time(), [], {"dil": dil, "baslik": metin["baslik"], "is": str(job.get("asil_id") or job["id"])}
+        t0, notlar, sonuc = time.time(), [], {"dil": dil, "baslik": metin["baslik"], "is": kim}
         try:
             if bitis - t0 < EN_AZ_KALAN:
                 raise RuntimeError("işin süre sınırına az kalmıştı")
@@ -115,7 +116,7 @@ def sonradan_yap(diller: list[str], job: dict, metin: dict, dikey: bool, kendi_s
         kurgu = otonom_yeniden.ac(job, calistir, muzik_dosya)
     except Exception as exc:
         for dil in diller:
-            _bildir({"dil": dil, "baslik": metin["baslik"], "is": asil, "neden": f"{exc}"[:200]}, [])
+            _bildir({"dil": dil, "baslik": metin["baslik"], "is": str(job["yeniden"].get("kim") or asil), "neden": f"{exc}"[:200]}, [])
         return
     surumleri_yap(diller, {**job, "asil_id": asil}, metin, kurgu, dikey, str(job["yeniden"].get("eski") or ""), kendi_ses, calistir, bitis)
 

@@ -210,5 +210,5 @@ test("sahnesi değişen videonun öteki dildeki sürümü asıldan değil onun k
   assert.ok(veri(await b.dokun("/cizmeden b2")).includes("/cizmeden b2 dil"));
   await b.dokun("/cizmeden b2 dil es");
   const [yeni] = b.json("uret_kuyruk");
-  assert.deepEqual([yeni.hazir_video, yeni.yeniden], ["kurgu:b2", { asil: "b2", eski: VID2, diller: ["es"], ses: false, ton: false }]);
+  assert.deepEqual([yeni.hazir_video, yeni.yeniden], ["kurgu:b2", { asil: "b2", eski: VID2, diller: ["es"], kim: "b2", ses: false, ton: false }]);
 });
