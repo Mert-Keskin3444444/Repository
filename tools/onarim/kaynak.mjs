@@ -1,0 +1,58 @@
+// Yapay zekâya hangi işlevlerin kaynağı gösterilecek: hatanın geçtiği yerler, bozuk yazıyı yazan işlev, sonra o ekranda çalışan ötekiler.
+import { ACIK, bildirimler, KENDI_DOSYA } from "./kapi.mjs";
+import { DAGITICI, islevParcasi, izi } from "./istem.mjs";
+
+const BASLIK = /^(?:export )?(?:async )?(?:function (\w+)|const (\w+) = (?:async )?(?:\([^)]*\)|\w+) =>)/;
+
+/** { "panel.js": [{ ad, satir }] }: yalnız değiştirilebilen dosyalardaki işlevler. */
+export function islevler(dosyalar) {
+  const m = {};
+  for (const [ad, kod] of Object.entries(dosyalar)) {
+    if (!ACIK(ad)) continue;
+    if (KENDI_DOSYA.test(ad)) {
+      m[ad] = [{ ad: "ekran", satir: kod.split("\n").findIndex((s) => s.startsWith("export default")) + 1 }]; // özellik bütün hâlinde okunur
+      continue;
+    }
+    m[ad] = kod.split("\n").flatMap((s, i) => { const x = s.match(BASLIK); return x ? [{ ad: x[1] || x[2], satir: i + 1 }] : []; });
+  }
+  return m;
+}
+
+const sozleri = (m) => new Set(String(m).match(/\p{L}{4,}/gu) || []);
+/** Bozuk satırdaki kodda yazan sözler kalır, kayıttan gelenler maskelenir: yapay zekâ satırı tanır, içeriği görmez. */
+export function bozukMaske(satirlar, dosyalar) {
+  const bilinen = new Set(Object.values(dosyalar).flatMap((kod) => kod.match(/\p{L}+/gu) || []));
+  return satirlar.map((s) => s.replace(/\p{L}+/gu, (w) => (bilinen.has(w) ? w : w.replace(/\p{L}/gu, "x"))).replace(/\d{5,}/g, (r) => "0".repeat(r.length)));
+}
+
+/**
+ * Hatanın kaynağı. bozuk: ekrandaki kusurlu satırlar; kosan: o sırada çalışan işlevler; istenen: yapay zekânın okumak istedikleri ("panel.js:tarih").
+ * Dönen: { kaynak, kalan: gösterilmeyen işlevlerin adları }.
+ */
+export function hataKaynagi({ dosyalar, hata, bozuk = [], kosan = {}, istenen = [], sinir = 13000, ekSinir = 9000 }) {
+  const parcalar = [], gorulen = new Set();
+  let harf = 0;
+  const ekle = (dosya, satir, enCok, sigan) => {
+    const p = islevParcasi(dosyalar[dosya], satir, enCok), kimlik = `${dosya}:${p.bas}`;
+    if (gorulen.has(kimlik) || (parcalar.length && harf + p.metin.length > sigan)) return gorulen.has(kimlik);
+    gorulen.add(kimlik);
+    harf += p.metin.length;
+    parcalar.push(`// ${dosya}, lines ${p.bas}-${p.son}\n${p.metin}`);
+    return true;
+  };
+  const liste = Object.entries(islevler(dosyalar)).flatMap(([dosya, l]) => {
+    const govde = bildirimler(dosyalar[dosya]);
+    return l.filter((x) => kosan[dosya]?.includes(x.ad) && !DAGITICI.has(x.ad)).map((x) => ({ ...x, dosya, kimlik: `${dosya}:${x.ad}`, govde: govde.get(x.ad) || "" }));
+  });
+  for (const x of liste.filter((y) => istenen.includes(y.kimlik))) ekle(x.dosya, x.satir, 90, sinir);
+  // Yazıyı bozan işlev çoğu kez izde yoktur: yazdığı sözlerden bulunur.
+  const aranan = sozleri(bozuk.join(" "));
+  const uyan = (x) => [...sozleri(x.govde)].filter((s) => aranan.has(s)).length;
+  const yazan = aranan.size ? liste.map((x) => ({ x, n: uyan(x) })).filter((y) => y.n > 0).sort((a, b) => b.n - a.n || a.x.govde.length - b.x.govde.length).filter((y, i, l) => i < 2 && y.n >= 0.75 * l[0].n).map((y) => y.x) : [];
+  for (const x of yazan) ekle(x.dosya, x.satir, 90, sinir);
+  for (const [sira, c] of izi(hata.yigin).slice(0, 5).entries()) if (!sira || !DAGITICI.has(c.islev)) ekle(c.dosya, c.satir, sira ? 40 : 90, sinir);
+  // Gösterilen kodun çağırdığı küçük yardımcılar: neden çoğu kez bir adım ötededir.
+  const metin = parcalar.join("\n"), cagrilan = liste.filter((x) => new RegExp(`(?<![\\w$])${x.ad}\\(`).test(metin)).sort((a, b) => a.govde.length - b.govde.length);
+  const kalan = [...cagrilan.filter((x) => !ekle(x.dosya, x.satir, 60, ekSinir)), ...liste.filter((x) => !cagrilan.includes(x) && !istenen.includes(x.kimlik) && !yazan.includes(x))];
+  return { kaynak: parcalar.join("\n\n"), kalan: [...new Set(kalan.map((x) => x.kimlik))].filter((k) => !istenen.includes(k)) };
+}

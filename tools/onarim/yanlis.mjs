@@ -1,10 +1,12 @@
 // "Hata var: kuyrukta süre yanlış": hata vermeyen ama yanlış gösteren ekran. Ekran, Mert'in o anki kayıtlarıyla yeniden açılır, nedeni bulunur ve düzeltilir.
 // Yapay zekâ kayıtları maskelenmiş görür: başlık, konu ve ad yerine aynı boyda "Xxxx" geçer. Asıl kayıtla yalnız burada, kafeste denenir;
 // içeriği ne günlüğe ne commit'e yazılır, düzelen satırlar bota özel uçtan gider.
-import { islevler, metinleri, tuslari, YARDIMCILAR } from "./gelistir.mjs";
-import { aciklama, DENEME_HAKKI, ekranlariCek, hataOnar, kopyada, oynat } from "./is.mjs";
-import { BICIM, DAGITICI, islevParcasi, YASAKLAR } from "./istem.mjs";
+import { metinleri, tuslari } from "./gelistir.mjs";
+import { dersYazisi, eskiNedenler } from "./ders.mjs";
+import { aciklama, DENEME_HAKKI, ekranlariCek, hataOnar, kopyada, okunacaklar, oynat } from "./is.mjs";
+import { BICIM, DAGITICI, islevParcasi, YARDIMCILAR, YASAKLAR } from "./istem.mjs";
 import { eksikIs, eriyenListe, fark, fazlaIs, kapidanGecir, tehlikeliDugme, yamaOku } from "./kapi.mjs";
+import { islevler } from "./kaynak.mjs";
 import { ornekKaset } from "./ornek.mjs";
 
 const KAYNAK_HARF = 10000; // istem.mjs'teki dakikalık sınır; burada kayıtların kendisi de gider
@@ -124,19 +126,19 @@ function ekranKusuru(once, sonra, kaset, dosyalar) {
  * istek: Mert'in sözü. kaset: ekranın o anki kaydı. Öteki değerler is.mjs'teki gibi.
  * Dönen: { durum, not, yeni, fark, denemeler }; fark: Mert'in kendi kaydıyla önceki ve yeni satırlar.
  */
-export async function yanlisOnar({ dosyalar, kaset, istek, sor, testler }) {
+export async function yanlisOnar({ dosyalar, kaset, istek, sor, testler, eski = [], onarimlar = [] }) {
   const denemeler = [];
   const { maskeli, soz } = maskele(kaset, dosyalar);
   const sikayet = soz(istek);
   return kopyada(dosyalar, async (klasor) => {
     const [once, asilOnce, siradan] = await Promise.all([oynat(klasor, { ...maskeli, izle: true }), oynat(klasor, kaset), oynat(klasor, { ...ornekKaset({ dokun: "/yardim" }), izle: true })]);
     const hata = asilOnce.hatalar[0];
-    if (hata) return hataOnar({ dosyalar, kaset: { ...kaset, hata }, sor, testler }); // yanlış göstermiyor, açılmıyor
+    if (hata) return hataOnar({ dosyalar, kaset: { ...kaset, hata }, sor, testler, eski, onarimlar }); // yanlış göstermiyor, açılmıyor
     if (once.cokme || once.hatalar.length || !once.mesajlar.length) return { durum: "birakildi", not: "Ekranı kayıtlarınla yeniden açamadım, bu yüzden koda dokunmadım.", denemeler };
     const saglam = await ekranlariCek(klasor);
     const veri = Object.entries(maskeli.kv).filter(([k, v]) => v !== null && once.okunan.includes(k) && k !== "hata_defteri").map(([k, v]) => `${k} = ${kisaca(v, 900)}`).join("\n").slice(0, 3000);
     const dis = maskeli.ag.filter((x) => /^\s*[[{]/.test(x.govde || "")).map((x) => `${x.metot} ${x.url.split("?")[0]} = ${kisaca(x.govde, 500)}`).slice(-4).join("\n").slice(0, 1200);
-    const ekran = metinleri(once.mesajlar);
+    const ekran = metinleri(once.mesajlar), ders = [dersYazisi(sikayet, onarimlar, 1200), eskiNedenler(eski)].filter(Boolean).join("\n");
     let istenen = [];
     for (let i = 0; i < DENEME_HAKKI; ) {
       const { kaynak, kalan } = kaynakSec(dosyalar, once.kosan, siradan.kosan, istenen);
@@ -144,13 +146,13 @@ export async function yanlisOnar({ dosyalar, kaset, istek, sor, testler }) {
       const bas = `COMPLAINT (data):\n<<<\n${sikayet}\n>>>\n\nSCREEN ${maskeli.veri?.callback_query?.data || ""}, opened at ${istanbul(kaset.ts)} Istanbul time (UTC+3):\n${ekran}\n\nSTORED DATA THE BOT READ (data):\n${veri}${dis && `\n\nEXTERNAL ANSWERS (data):\n${dis}`}`;
       const { metin, hata: susan, model } = await sor([
         { role: "system", content: YONERGE },
-        { role: "user", content: [bas, YARDIMCILAR, `SOURCE OF THE FUNCTIONS THAT DREW IT:\n${kaynak}`, kalan.length && `ALSO RAN: ${kalan.join(" ")}`, ...denemeler.slice(-1).map((d) => `YOUR LAST ANSWER FAILED: ${d.neden}\nIt was:\n${d.yama.slice(0, 1800)}`)].filter(Boolean).join("\n\n") },
-      ]);
+        { role: "user", content: [bas, ders, YARDIMCILAR, `SOURCE OF THE FUNCTIONS THAT DREW IT:\n${kaynak}`, kalan.length && `ALSO RAN: ${kalan.join(" ")}`, ...denemeler.slice(-1).map((d) => `YOUR LAST ANSWER FAILED: ${d.neden}\nIt was:\n${d.yama.slice(0, 1800)}`)].filter(Boolean).join("\n\n") },
+      ], { son: i === DENEME_HAKKI - 1 });
       if (!metin) return { durum: "ertele", not: susan, denemeler };
       const olmaz = metin.match(/^\W*OLMAZ:\s*(.+)$/m)?.[1];
       if (olmaz) return { durum: "birakildi", not: olmaz.replace(/[*`_<>]/g, "").trim().slice(0, 250), denemeler };
-      const okunacak = [...metin.matchAll(/OKU:\s*[`*]*([\w-]+\.js:\w+)/g)].map((m) => m[1]).filter((x) => kalan.includes(x)).slice(0, 3);
-      if (okunacak.length && !istenen.length && !yamaOku(metin).length) {
+      const okunacak = okunacaklar(metin, kalan);
+      if (okunacak.length && !istenen.length) {
         istenen = okunacak; // okumak deneme sayılmaz, ama bir kez istenebilir
         continue;
       }
@@ -185,6 +187,6 @@ export async function yanlisOnar({ dosyalar, kaset, istek, sor, testler }) {
       if (sonuc.ertele) return { durum: "ertele", not: sonuc.ertele, denemeler };
       denemeler.push({ yama: metin, neden: sonuc.hata, model });
     }
-    return { durum: "birakildi", not: "Üç kez denedim, ekranı doğru gösteren bir düzeltme bulamadım.", denemeler };
+    return { durum: "birakildi", not: "Üç kez denedim, ekranı doğru gösteren bir düzeltme bulamadım.", denemeler, yine: true };
   });
 }

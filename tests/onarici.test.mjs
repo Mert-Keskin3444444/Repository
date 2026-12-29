@@ -189,6 +189,41 @@ test("canlıda açılmayan onarım geri alınır: bot eski sürümle çalışmay
   assert.equal(deftere()[0].durum, "birakildi");
 });
 
+test("yapamadığı işi bırakmaz: gece, önceki nedenleri ve kendi eski onarımını bilerek yeniden dener", async () => {
+  kaynakKoy(boz(saglam[DOSYA]));
+  kv.delete("hata_defteri");
+  await dokun("/kuyruk");
+  const olmayan = [1, 2, 3].map((n) => yama(BOZUK, `${BOZUK}\n  const bos${n} = 0;`));
+  yz = [...olmayan];
+  const g = await onarici();
+  let [k] = deftere();
+  assert.deepEqual([k.durum, k.gece, k.yine, k.nedenler.length], ["birakildi", true, 1, 3], g.cikti);
+  assert.match(g.soylenen, /henüz onaramadım[\s\S]*gece başka bir yoldan yeniden deneyeceğim/);
+  assert.match(await dokun("/onarim"), /🌙 gece yeniden deneyeceğim/);
+
+  const denendi = () => sorulan.some((x) => x.includes("ERROR: ")); // boş vakitte kendi fikrini sorması sayılmaz
+  await onarici("onar.mjs", { GECE_SAATI: "0" }); // daha dört saat geçmedi
+  assert.equal(denendi(), false);
+  defterYaz([{ ...k, degisti: Date.now() - 5 * 3600000 }]);
+  await onarici("onar.mjs", { GECE_SAATI: "24" }); // gündüz
+  assert.equal(denendi(), false);
+
+  yz = [...olmayan];
+  const ikinci = await onarici("onar.mjs", { GECE_SAATI: "0" });
+  [k] = deftere();
+  assert.deepEqual([k.durum, k.gece, k.yine], ["birakildi", true, 2]);
+  assert.equal(ikinci.soylenen, "", "her gece aynı kötü haber yazılmaz");
+  assert.match(sorulan[0], /ON EARLIER DAYS THIS JOB FAILED[\s\S]*Yamadan sonra hata sürüyor/);
+  assert.match(sorulan[0], /Your own earlier fix that worked \(\w+\.js\):\n- .*seslendirmeler\.length\);\n\+ .*seslendirmeler\?\.length/);
+
+  defterYaz([{ ...k, degisti: Date.now() - 5 * 3600000 }]);
+  yz = [yama(BOZUK, DUZGUN)];
+  const s = await onarici("onar.mjs", { GECE_SAATI: "0" });
+  [k] = deftere();
+  assert.deepEqual([k.durum, k.gece, k.nedenler], ["onarildi", undefined, undefined], s.cikti);
+  assert.match(s.soylenen, /Bir hatamı kendim onardım/);
+});
+
 test("istenen özellik yazılır: ikinci model beğenmezse yeniden yazılır, yapay zekâ susarsa istek sırada kalır", async () => {
   kaynakKoy(saglam[DOSYA]);
   kuyrukVer((x) => x);

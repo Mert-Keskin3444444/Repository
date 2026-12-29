@@ -232,6 +232,22 @@ test("botun kendi fikirleri günlük hakkın tamamını yiyemez; ölçüm botun 
   assert.equal((await yama({ olcum: true, az: true })).bos, undefined);
 });
 
+test("zor işi önce güçlü model yazar: gündüz bir kez, gece artan hakla; susarsa öteki yazar", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: Date.UTC(2026, 11, 30, 10) });
+  const b = kur({}, (url) => (url.includes("groq.com") ? Response.json({ choices: [{ message: { content: "groq yaması" } }] }) : null));
+  let susar = false;
+  b.env.AI = { run: async (model) => { if (susar) throw new Error("hak doldu"); return { response: `${model} yaması` }; } };
+  const yama = async (x) => (await (await b.uc("yama", { mesajlar: [], ...x })).json()).model;
+  assert.equal(await yama(), "groq gpt-oss-120b");
+  assert.deepEqual([await yama({ guclu: true }), await yama({ guclu: true })], ["cloudflare kimi-k2.5", "groq gpt-oss-120b"]);
+  t.mock.timers.setTime(Date.UTC(2026, 11, 30, 21));
+  susar = true;
+  assert.equal(await yama({ guclu: true }), "groq gpt-oss-120b");
+  susar = false;
+  assert.deepEqual([await yama({ guclu: true }), await yama({ guclu: true })], ["cloudflare kimi-k2.5", "groq gpt-oss-120b"]);
+  assert.equal(b.store.get("onarim_yz:2026-12-30"), "6"); // hangisi yazarsa yazsın bir istek bir hak
+});
+
 test("günün hakkı bitince bekleyen iş Mert'e bir kez yazılır, sırada kalır", async () => {
   const b = kur(calisan);
   await b.yaz("/gelistir yapılacaklar listesi ekle");

@@ -49,7 +49,7 @@ async function ekranlar(klasor) {
   return [...gorulen];
 }
 
-/** tur: kaçıncı tarama. bilinen: defterdeki imzalar. secilen: yalnız bu ekranlar. Dönen: { imza, yer, kaset } ya da null. */
+/** tur: kaçıncı tarama. bilinen: defterdeki imzalar. secilen: yalnız bu ekranlar. Dönen: { imza, yer, tara, kaset } ya da null. */
 export async function hataAra(dosyalar, tur, bilinen = [], secilen = null) {
   return kopyada(dosyalar, async (klasor) => {
     const komutlar = secilen || (await ekranlar(klasor)), eksik = eksikler();
@@ -61,10 +61,19 @@ export async function hataAra(dosyalar, tur, bilinen = [], secilen = null) {
       if (bulunan) return;
       const kaset = { ...ornekKaset({ dokun: x.dokun }, x.ek), tara: true };
       const hata = (await oynat(klasor, kaset)).hatalar.find((h) => h.imza && !bilinen.includes(h.imza));
-      if (hata) bulunan ||= { imza: hata.imza, yer: `${x.dokun.split(" ")[0]} (${x.ad})`, kaset: { ...kaset, hata } };
+      if (hata) bulunan ||= { imza: hata.imza, yer: `${x.dokun.split(" ")[0]} (${x.ad})`, tara: { dokun: x.dokun, ad: x.ad }, kaset: { ...kaset, hata } };
     });
     return bulunan;
   });
+}
+
+/** Daha önce bulunan hatanın kaseti yeniden kurulur; hata artık çıkmıyorsa null. */
+export async function yenidenBul(dosyalar, { dokun, ad }) {
+  const ek = eksikler().find(([x]) => x === ad)?.[1];
+  if (!ek) return null;
+  const kaset = { ...ornekKaset({ dokun }, ek), tara: true };
+  const hata = (await kopyada(dosyalar, (klasor) => oynat(klasor, kaset))).hatalar.find((h) => h.imza);
+  return hata ? { ...kaset, hata } : null;
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

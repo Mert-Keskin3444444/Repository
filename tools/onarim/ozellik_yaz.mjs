@@ -87,7 +87,7 @@ function yanitOku(metin) {
 }
 
 const YANIT_YZ = { url: "https://api.groq.com/openai/v1/chat/completions", metot: "POST", durum: 200, govde: JSON.stringify({ choices: [{ message: { content: '{"metin":"Örnek yapay zekâ yazısı"}' } }] }) };
-const ARAMA = { url: "https://html.duckduckgo.com/html/", metot: "GET", durum: 200, govde: '<a class="result__snippet" href="#">Örnek arama sonucu</a>' };
+const ARAMA = { url: "https://html.duckduckgo.com/html/", metot: "GET", durum: 200, govde: ["Birinci örnek arama sonucu", "İkinci örnek arama sonucu", "Üçüncü örnek arama sonucu"].map((x) => `<a class="result__snippet" href="#">${x}</a>`).join("\n") };
 const kasetKur = (adimlar) => ({ ...ornekKaset({ dokun: "/ozellikler" }), veri: adimlar.map((x) => (x.zaman ? { zaman: x.zaman } : guncelleme(x))), ag: [...Array(4).fill(YANIT_YZ), ...Array(4).fill(ARAMA), ...ornekKaset({ dokun: "/ozellikler" }).ag] });
 const gorunen = (s) => s.mesajlar.map((m) => `${m.metin.replace(/<[^>]+>/g, "")}\n${m.tuslar.map((t) => t.yazi).join("\n")}`).join("\n");
 
@@ -98,6 +98,8 @@ function kusuru(s, ne) {
   if (bozuk) return `${ne}: ekran bozuk: ${bozuk.kusur || "hata mesajı"}`;
   // Yapay zekâya soru sormak serbesttir; b'nin başka bir şey değiştirmesi zaten olanaksızdır, burada ikinci kez bakılır.
   const yasak = fazlaIs([], s.etkiler, "istek").find((x) => !/^dis:POST https:\/\/api\.groq\.com\//.test(x));
+  // Özellik kendisi sohbet kaydına yazamaz: soru sorulmadan yazılan yazı botun sohbetine düşmüştür.
+  if (yasak?.startsWith("kv:chat:")) return `${ne}: {"yaz"} adımındaki yazı özelliğe ulaşmadı, çünkü önceki adımda b.sor ile soru sorulmamış. Önce b.sor çağıran düğmeye bas ya da {"yaz"} adımını çıkar`;
   return yasak ? `${ne}: yasak iş: ${yasak}` : "";
 }
 
@@ -133,7 +135,7 @@ async function kullan(klasor, komut, kod, { adimlar, beklenen }) {
     const s = await oynat(klasor, kasetKur([...adimlar, { dokun }])), soru = s.mesajlar.at(-1)?.soru, hata = kusuru(s, `"${dokun}" düğmesi`);
     return { soru, hata: hata || (soru ? kusuru(await oynat(klasor, kasetKur([...adimlar, { dokun }, { yaz: soru }])), `"${dokun}" sorusuna "${soru}" yanıtı`) : "") };
   });
-  if (varMi("yanit") && !adimlar.some((x) => x.yaz) && !basilan.some((x) => x.soru)) return { hata: "yanit işlevi var ama hiçbir düğme b.sor ile soru sormuyor" };
+  if (varMi("yanit") && !adimlar.some((x) => x.yaz) && !basilan.some((x) => x.soru)) return { hata: "yanit işlevi var ama hiçbir düğme b.sor ile soru sormuyor. İstek yazı girmeyi gerektirmiyorsa yanit işlevini sil, gerektiriyorsa ekrana b.sor çağıran bir düğme ekle" };
   if (varMi("zaman") && !adimlar.some((x) => x.zaman)) {
     const saat = kod.match(/saatler:\s*\[\s*["'](\d\d:\d\d)/)?.[1] || "09:00";
     basilan.push({ hata: kusuru(await oynat(klasor, kasetKur([...adimlar, { zaman: saat }])), `${saat} olunca`) });
@@ -145,7 +147,7 @@ async function kullan(klasor, komut, kod, { adimlar, beklenen }) {
 /**
  * istek: tek özellik. eski: değiştirilecek özelliğin kimliği, yeniyse "". Öteki değerler ve dönen is.mjs'teki gibi; ekran: açılacak komut.
  */
-export async function ozellikYaz({ dosyalar, istek, eski = "", sor, testler }) {
+export async function ozellikYaz({ dosyalar, istek, eski = "", sor, testler, gecmis = "" }) {
   const denemeler = [], olan = ozellikler(dosyalar);
   if (!eski && olan.length >= EN_COK_OZELLIK) return { durum: "birakildi", not: `Kendi yazdığım ${olan.length} özellik var, daha fazlası karışıklık olur. Birini kaldırmamı istersen yerine bunu yazarım.`, denemeler };
   const eskiKod = eski && dosyalar[`ozellik_${eski}.js`], eskiKomut = eski && ozellikAlani(eskiKod, "komut");
@@ -157,6 +159,7 @@ export async function ozellikYaz({ dosyalar, istek, eski = "", sor, testler }) {
       { role: "system", content: YONERGE },
       { role: "user", content: [
         `OWNER'S WISH: ${istek}`,
+        gecmis,
         eski ? `Change this existing feature, keep everything else in it, keep komut and old records working. CURRENT FILE:\n${eskiKod}` : `Commands already used, choose another: ${olan.map((x) => x.komut).join(" ")}`,
         `SAMPLE DATA your DENEME steps run on (the record starts empty):\n${veri}`,
         once?.kesik ? `YOUR LAST ANSWER WAS CUT OFF: it was too long. Write a much shorter file.` : once ? `YOUR LAST ANSWER FAILED: ${once.neden}\n${once.neden.startsWith("BEKLENEN") ? "If the code is right, send only the corrected DENEME and BEKLENEN lines without the file. If the code is wrong, send the whole corrected answer." : "Send the whole corrected answer."} It was:\n${once.yama.slice(0, 7000)}` : eski ? "" : `EXAMPLE FILE. It is another feature that the bot already has: write a different file, with its own komut and ad named after the wish:\n${ORNEK}\nIts test was:\n${ORNEK_DENEMESI}`,
@@ -210,5 +213,5 @@ export async function ozellikYaz({ dosyalar, istek, eski = "", sor, testler }) {
     if (sonuc.yeni) return { durum: "onarildi", not: aciklama(metin), yeni: sonuc.yeni, ekran: komut, model, denemeler };
     denemeler.push({ yama: metin, neden: sonuc.hata, model, kod: y.kod, kesik });
   }
-  return { durum: "birakildi", not: "Üç kez yazdım, denemelerden geçen bir hâli çıkmadı. İsteği daha küçük ya da daha açık yazarsan yeniden denerim.", denemeler };
+  return { durum: "birakildi", not: "Üç kez yazdım, denemelerden geçen bir hâli çıkmadı. İsteği daha küçük ya da daha açık yazarsan yeniden denerim.", denemeler, yine: true };
 }

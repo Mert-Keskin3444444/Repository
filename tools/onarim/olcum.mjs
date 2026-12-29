@@ -26,6 +26,9 @@ export const HATALAR = [
   ["yanlis_ad", "panel.js", "if (tahmin.length) s.push(`Tahmini", "if (tahminler.length) s.push(`Tahmini", ornekKaset({ dokun: "/kuyruk" })],
   ["unutulan_await", "panel.js", "async function isDegistir(o, id, degistir) {\n  const kuyruk = await o.a.kuyrukOku(o.env);", "async function isDegistir(o, id, degistir) {\n  const kuyruk = o.a.kuyrukOku(o.env);", ornekKaset({ dokun: "/is_tasi a2 bas" })],
   ["bos_plan", "panel.js", 'oku(o, "yayin_plani", []), uretimOku(o)]);\n  // İlk', 'oku(o, "yayin_plani"), uretimOku(o)]);\n  // İlk', ornekKaset(null, { tur: "zaman", kv: { yayin_plani: null } })],
+  // 29 Aralık 2026'da botun kendi bulup onaramadığı iki gerçek hata.
+  ["gunsuz_olcum", "hedef.js", "gunluk = await gunlukOku(o), n = gecilen(", 'gunluk = await oku(o, "kanal_gunluk", []), n = gecilen(', { ...ornekKaset({ dokun: "/kazanc" }, { kv: { kanal_gunluk: ornekKayit(TS).kanal_gunluk.map((x, i) => (i ? x : { ...x, gun: "3 < 5 & <b>x</b>" })) } }), tara: true }],
+  ["basliksiz_video", "baslik.js", "if (!s?.title) return videoKarti(", "if (!s) return videoKarti(", ornekKaset({ dokun: "/basliklar yaz abcdefghijk" }, { dis: dis("youtube/v3/videos", (x) => (delete x.items[0].snippet.title, x)) })],
   ["kaldirilan_tarz", "dizi.js", 'o.a.TARZLAR[d.tarz]?.ad || ""', "o.a.TARZLAR[d.tarz].ad", ornekKaset({ dokun: "/dizi_ac d1" }, { kv: { diziler: [{ id: "d1", ad: "Kayıp Fener", tarz: "eski_tarz", karakter: "x", anlatici: "", bolumler: [{ no: 1, id: "g0", baslik: "Birinci", ts: TS }] }] } })],
 ];
 

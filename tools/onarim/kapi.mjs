@@ -3,12 +3,16 @@ export const KAYNAK = "video/telegram";
 
 // Onarıcı yalnız bu dosyaları değiştirebilir. Para, anahtar, giriş, yayın, kayıt katmanı, yabancıya yazı ve onarımın kendisi dışarıdadır; burada olmayan her yeni dosya kapalıdır.
 const ACIK_DOSYA = /^(?:asistan|ayar|cloudflare_worker|dizi|etkilesim|fikir|film|gorunum|gunler|hedef|inceleme|istek|koc|konu|konusma|menu|onizleme|ornek|ozellik_(?!liste\.)\w+|panel|tekrar|trend)\.js$/;
+// Hatası onarılabilir ama komutları iş yaptırır (ayar değiştirir, kuyruğa iş koyar, başlık yazar): bu komutların düğmesi yine yazdırılamaz.
+const EKRANI_ACIK = /^(?:acilis|baslik|bul|cizmeden|ilham|muzigim|plan|rehber|takim|telaffuz|yenilik)\.js$/;
+/** Yamanın girebileceği dosya mı? */
+export const ACIK = (dosya) => ACIK_DOSYA.test(dosya) || EKRANI_ACIK.test(dosya);
 /** Botun kendi yazdığı özellik dosyası. Botun içini görmez, yalnız ozellik.js'in verdiği b ile konuşur: kuralları ayrıdır (ozellikKusuru). */
 export const KENDI_DOSYA = /^ozellik_(?!liste\.)(\w+)\.js$/;
 // Bu adların geçtiği satır da, bu adı taşıyan işlevin içi de değiştirilemez.
 const KORUNAN = /RUNPOD\w*|YOUTUBE_\w+|\w*API_KEY|GITHUB_\w+|TELEGRAM_USER_ID|TELEGRAM_BOT_TOKEN|\w*SECRET\w*|senderId|webhook\w*|uretimPod\w*|yeniPodOlustur|podSurdur|podDurdur|podSil|podAc|bostaKalaniKapat|sessizPodlariDurdur|POD_ACAN|TEK_SEFERLIK|tekSefer|ytAccessToken|yayinModu\w*|yt_upload_mode|kalite_kapisi|kapida\w+|kapi(?:Acik|Yaz|Bildirimi)|body\.kapi|ytGizlilik|privacyStatus(?=["'`]?\s*[:,}])|\w*(?:[oO]tofabrika|[oO]toFabrika|otopilot|OTOFABRIKA)\w*|fabrika\w+|bosta\w*|anahtar\w*|gizliMi|podMu|podunJetonu|onKontrol|sosyal_\w+|sesim\w*|yorum_\w+|\bmethod\b|kaydet|hataYaz|kasetiKapat|gozle|onarim\w*|panelOrtami|keyKapisi|keyKomutu|keyYaniti|yetki\w*|YETKI|yapabilir|KURUCU\w*|kurucu\w*|istekIzi|istekBitti/;
 // Bunları çağıran işlev (büyük dağıtıcılarda o komutun parçası) olduğu gibi kalır: satır yerinde dursa bile önündeki onay ya da koşul oynatılamaz.
-const DONUK = /\b(?:yeniPodOlustur|podSurdur|podDurdur|podSil|podAc|uretimPoduAc|fabrikaBaslat|fabrikaDurdur|bostaKalaniKapat|sessizPodlariDurdur|senderId|keyKapisi|webhook\w*|function yt\(|ytGizlilik|privacyStatus(?=["'`]?\s*[:,}]))/;
+const DONUK = /\b(?:yeniPodOlustur|podSurdur|podDurdur|podSil|podAc|uretimPoduAc|fabrikaBaslat|fabrikaDurdur|bostaKalaniKapat|sessizPodlariDurdur|senderId|keyKapisi|webhook\w*|function yt\(|ytDegistir|ytGizlilik|privacyStatus(?=["'`]?\s*[:,}]))/;
 // Pod açan, kapatan, yayınlayan ve toplu silen komutlar: düğmesi de yazdırılamaz, yoksa Mert ne açtığını bilmeden basar.
 const TEHLIKELI_KOMUT = String.raw`\+?\/(?:ac|kapat|yeni_pod|olustur_pod|onay_pod|onay_sil|sil_pod|sil_liste|hepsinikapat|uret_baslat|uret_temizle|uret_sil|otofabrika|otopilot|yayinla|yayin_mod|yukle_tekrar|yt_gizle|anahtarlar|youtube_bagla|onarim|gelistir|evrim|is_sil|dizi_sil|ceviri)\b`;
 const TEHLIKELI_DAL = new RegExp(`(?:=== |case )["'\`]${TEHLIKELI_KOMUT}`);
@@ -97,7 +101,7 @@ export function tehlikeliIslevler(dosyalar) {
   for (const [dosya, kod] of Object.entries(dosyalar)) for (const [ad, g] of bildirimler(kod)) {
     if (!/^\w+$/.test(ad) || ad === "yaz" || ad === "default") continue;
     govde.set(ad, (govde.get(ad) || "") + g);
-    if (YAZICI.test(g.replace(KENDI_KAYDI, "")) || ((ACIK_DOSYA.test(dosya) || /^export\b/.test(g)) && youtubeaYazar(g))) kotu.add(ad); // kapalı dosyanın içinde kalan ada dışarıdan ulaşılamaz
+    if (YAZICI.test(g.replace(KENDI_KAYDI, "")) || ((ACIK(dosya) || /^export\b/.test(g)) && youtubeaYazar(g))) kotu.add(ad); // kapalı dosyanın içinde kalan ada dışarıdan ulaşılamaz
   }
   for (let n = 0; n !== kotu.size; ) {
     n = kotu.size;
@@ -136,14 +140,17 @@ const donuklar = (kod) => [...bildirimler(kod).values()].flatMap((g) => g.split(
 const baglar = (kod) => new Set([...kod.matchAll(/(?:\bfrom|\bimport)\s*["'`]([^"'`\n]+)["'`]/g)].map((m) => m[1]));
 const korunanBildirim = (ad) => ad === "default" || new RegExp(`^(?:${KORUNAN.source})$`).test(ad);
 /** Hatanın çıktığı yer yamanın değiştiremeyeceği bir yer mi? */
-export const korunanYer = (dosyalar, { dosya, satir }) => !KENDI_DOSYA.test(dosya) && (!ACIK_DOSYA.test(dosya) || korunanBildirim([...bildirimler(dosyalar[dosya].split("\n").slice(0, satir).join("\n")).keys()].at(-1)) || KORUNAN.test(dosyalar[dosya].split("\n")[satir - 1]));
+export const korunanYer = (dosyalar, { dosya, satir }) => !KENDI_DOSYA.test(dosya) && (!ACIK(dosya) || korunanBildirim([...bildirimler(dosyalar[dosya].split("\n").slice(0, satir).join("\n")).keys()].at(-1)) || KORUNAN.test(dosyalar[dosya].split("\n")[satir - 1]));
 
 /** "DOSYA: ad" ve BUL / KOY blokları. Dönen: [{ dosya, bul, koy }] */
 export function yamaOku(metin) {
   const bloklar = [];
   let dosya = "";
+  // Küçük model ayracı unutup iki ayrı kutu yazabiliyor (ilki eski, ikincisi yeni) ve satır sonlarına boşluk koyuyor.
+  let yazi = String(metin).replace(/\r/g, "").replace(/[ \t]+$/gm, "");
+  if (!/^\s*={5,}/m.test(yazi)) yazi = yazi.replace(/(<{5,}[^\n]*\n(?:(?!<{5,}|>{5,}).*\n)+)>{5,}[^\n]*\n\s*<{5,}[^\n]*\n/g, "$1=======\n");
   const parca = /(?:^|\n)[ \t*#`]*DOSYA:[ \t`*]*([\w./-]+)|<{5,}[^\n]*\n([\s\S]*?)\n?={5,}[^\n]*\n([\s\S]*?)\n?>{5,}/g;
-  for (const [, ad, bul, koy] of String(metin).replace(/\r/g, "").matchAll(parca)) {
+  for (const [, ad, bul, koy] of yazi.matchAll(parca)) {
     if (ad) dosya = ad.replace(/^.*\//, "");
     else bloklar.push({ dosya, bul, koy });
   }
@@ -160,7 +167,41 @@ function enYakin(satirlar, aranan) {
   }).filter(Boolean);
 }
 
-/** Birebir bulunamazsa satır sonu ve girinti farkı bağışlanır. Tek yere uymuyorsa hata yazısı döner. */
+const girinti = (s) => s.match(/^\s*/)[0].length;
+/**
+ * Arada satır atlanarak kopyalanmış BUL: yalnız değişen satırlar yerlerine konur, atlanan satır olduğu gibi kalır. BUL'un her satırı dosyada
+ * olmalı ve değişen her parçanın yeri tek olmalıdır, yoksa null döner.
+ */
+function satirSatir(satirlar, bul, koy) {
+  const a = bul.split("\n").filter((s) => s.trim()), b = koy.split("\n").filter((s) => s.trim()), es = (x, y) => x.trim() === y.trim();
+  const yer = (s) => satirlar.flatMap((x, i) => (es(x, s) ? [i] : []));
+  // BUL'un satırları dosyada sırayla: tek yeri olan satırdan başlanır, ötekiler ona en yakın yerde aranır.
+  const tek = a.findIndex((s) => yer(s).length === 1);
+  if (tek < 0) return null;
+  const no = [];
+  no[tek] = yer(a[tek])[0];
+  for (let i = tek + 1; i < a.length; i++) no[i] = yer(a[i]).find((n) => n > no[i - 1] && n - no[i - 1] <= 12);
+  for (let i = tek - 1; i >= 0; i--) no[i] = yer(a[i]).findLast((n) => n < no[i + 1] && no[i + 1] - n <= 12);
+  if (Array.from(no).some((n) => n === undefined)) return null;
+  // Ortak satırlar (en uzun ortak dizi) yerinde kalır
+  const en = Array.from({ length: a.length + 1 }, () => new Array(b.length + 1).fill(0));
+  for (let i = a.length - 1; i >= 0; i--) for (let j = b.length - 1; j >= 0; j--) en[i][j] = es(a[i], b[j]) ? en[i + 1][j + 1] + 1 : Math.max(en[i + 1][j], en[i][j + 1]);
+  const yeni = [...satirlar], kay = girinti(satirlar[no[0]]) - girinti(a[0]), isler = [];
+  const atlanan = (i) => i > 0 && i < a.length && satirlar.slice(no[i - 1] + 1, no[i]).some((s) => s.trim());
+  for (let i = 0, j = 0; i < a.length || j < b.length; ) {
+    if (i < a.length && j < b.length && es(a[i], b[j])) { i++; j++; continue; }
+    const [bas, ilk] = [i, j];
+    while ((i < a.length || j < b.length) && !(i < a.length && j < b.length && es(a[i], b[j]))) if (j >= b.length || (i < a.length && en[i + 1][j] >= en[i][j + 1])) i++; else j++;
+    const ekle = b.slice(ilk, j).map((s) => " ".repeat(Math.max(0, girinti(s) + kay)) + s.trim());
+    if (ekle.length === i - bas) ekle.forEach((s, n) => isler.push([no[bas + n], 1, s])); // satır satıra karşılık
+    else if (Array.from({ length: i - bas + 1 }, (_, n) => bas + n).some(atlanan)) return null; // yeni satır atlananın önüne mi ardına mı girecek, belli değil
+    else isler.push([bas < a.length ? no[bas] : no.at(-1) + 1, i > bas ? no[i - 1] - no[bas] + 1 : 0, ...ekle]);
+  }
+  for (const [yeri, sil, ...ekle] of isler.reverse()) yeni.splice(yeri, sil, ...ekle);
+  return yeni.join("\n");
+}
+
+/** Birebir bulunamazsa satır sonu, girinti ve atlanan satır bağışlanır. Tek yere uymuyorsa hata yazısı döner. */
 function yerlestir(kod, { bul, koy }) {
   if (!bul.trim()) return { hata: "BUL bloğu boş" };
   const n = kod.split(bul).length - 1;
@@ -169,8 +210,9 @@ function yerlestir(kod, { bul, koy }) {
   const duz = (s) => s.trim();
   const satirlar = kod.split("\n"), aranan = bul.replace(/^\n+|\n+$/g, "").split("\n").map(duz);
   const yerler = satirlar.flatMap((_, i) => (aranan.every((a, j) => duz(satirlar[i + j] ?? "\0") === a) ? [i] : []));
+  const parcali = yerler.length ? null : satirSatir(satirlar, bul, koy);
+  if (parcali) return { kod: parcali };
   if (yerler.length !== 1) return { hata: yerler.length ? `BUL bloğu dosyada ${yerler.length} yerde var, birkaç satır daha ekle` : ["BUL bloğu dosyada yok, kodu birebir kopyala.", ...enYakin(satirlar, aranan)].join(" Dosyadaki gerçek satır:\n") };
-  const girinti = (s) => s.match(/^\s*/)[0].length;
   const fark = girinti(satirlar[yerler[0]]) - girinti(bul.replace(/^\n+/, "").split("\n")[0]);
   const yeni = koy.split("\n").map((s) => (fark > 0 && s ? " ".repeat(fark) + s : s.slice(Math.min(-Math.min(fark, 0), girinti(s)))));
   satirlar.splice(yerler[0], aranan.length, ...yeni);
@@ -197,7 +239,7 @@ export function kapidanGecir(dosyalar, bloklar, tur = "hata") {
   const yeni = {};
   for (const b of bloklar) {
     if (!Object.hasOwn(dosyalar, b.dosya)) return { hata: `"${b.dosya}" adlı dosya yok` };
-    if (!ACIK_DOSYA.test(b.dosya)) return { hata: `${b.dosya} korunan dosya, değiştirilemez` };
+    if (!ACIK(b.dosya)) return { hata: `${b.dosya} korunan dosya, değiştirilemez` };
     const s = yerlestir(yeni[b.dosya] ?? dosyalar[b.dosya], b);
     if (s.hata) return { hata: `${b.dosya}: ${s.hata}` };
     yeni[b.dosya] = s.kod;
@@ -216,7 +258,7 @@ export function kapidanGecir(dosyalar, bloklar, tur = "hata") {
   for (const { ad } of asil) {
     const kod = yeni[ad];
     const eski = baglar(dosyalar[ad]);
-    const yabanci = [...baglar(kod)].find((x) => !eski.has(x) && (!/^\.\/\w+\.js$/.test(x) || !Object.hasOwn(dosyalar, x.slice(2)) || !ACIK_DOSYA.test(x.slice(2))));
+    const yabanci = [...baglar(kod)].find((x) => !eski.has(x) && (!/^\.\/\w+\.js$/.test(x) || !Object.hasOwn(dosyalar, x.slice(2)) || !ACIK(x.slice(2))));
     if (yabanci) return { hata: `İzin verilmeyen bağlantı: ${yabanci}` };
     const once = bildirimler(dosyalar[ad]), sonra = bildirimler(kod);
     const korunan = [...once.keys(), ...sonra.keys()].find((x) => korunanBildirim(x) && once.get(x)?.trim() !== sonra.get(x)?.trim());

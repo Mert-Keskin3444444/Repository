@@ -3,9 +3,11 @@ import { chmodSync, cpSync, mkdtempSync, readFileSync, readdirSync, rmSync, writ
 import { cpus, tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { dersYazisi, eskiNedenler } from "./ders.mjs";
 import { hataIstemi, izi } from "./istem.mjs";
 import { kafeste } from "./kafes.mjs";
 import { eksikIs, eriyenListe, fazlaIs, kapidanGecir, KENDI_DOSYA, korunanYer, ozellikAlani, yamaOku } from "./kapi.mjs";
+import { bozukMaske, hataKaynagi } from "./kaynak.mjs";
 import { ornekKaset } from "./ornek.mjs";
 
 export const DENEME_HAKKI = 3;
@@ -79,11 +81,15 @@ async function hataKaldiMi(klasor, kaset, tohumlar, once) {
   return "";
 }
 
+/** Yapay zekânın okumak istediği işlevler ("OKU: panel.js:tarih"); yama yazdıysa ya da adı listede yoksa []. */
+export const okunacaklar = (metin, kalan) => (yamaOku(metin).length ? [] : [...String(metin).matchAll(/OKU:\s*[`*]*([\w-]+\.js:\w+)/g)].map((m) => m[1]).filter((x) => kalan.includes(x)).slice(0, 3));
+
 /**
- * sor(mesajlar) → { metin } ya da { hata }: yapay zekâ. testler(yeniDosyalar) → "" ya da neden: bütün testler.
- * Dönen: { durum: "onarildi" | "birakildi" | "ertele", not, yeni, denemeler }.
+ * sor(mesajlar, ek) → { metin } ya da { hata }: yapay zekâ. testler(yeniDosyalar) → "" ya da neden: bütün testler.
+ * eski: önceki gecelerde neden olmadığı; onarimlar: botun kendi eski onarımları (ders.mjs).
+ * Dönen: { durum: "onarildi" | "birakildi" | "ertele", not, yeni, denemeler, yine: başka bir gün yeniden denenebilir, duzelmis: hata artık çıkmıyor }.
  */
-export async function hataOnar({ dosyalar, kaset, sor, testler }) {
+export async function hataOnar({ dosyalar, kaset, sor, testler, eski = [], onarimlar = [] }) {
   const denemeler = [];
   return kopyada(dosyalar, async (klasor) => {
     let once, tohum;
@@ -92,15 +98,28 @@ export async function hataOnar({ dosyalar, kaset, sor, testler }) {
       if (once.hatalar.some((h) => ayniHata(h, kaset.hata))) break;
       once = null;
     }
-    if (!once) return { durum: "birakildi", not: "Hatayı yeniden kuramadım, bu yüzden koda dokunmadım.", denemeler };
+    if (!once) return { durum: "birakildi", not: "Hatayı yeniden kuramadım, bu yüzden koda dokunmadım.", denemeler, duzelmis: true };
     const hata = once.hatalar.find((h) => ayniHata(h, kaset.hata));
     const iz = izi(hata.yigin);
     if (!iz.length) return { durum: "birakildi", not: "Hatanın kodun neresinde çıktığını bulamadım.", denemeler };
+    // Hatanın geçtiği yerler ve bozuk satır: yazıyı bozan işlev izde görünmeyebilir, kaynak.mjs onu yazdığı sözlerden bulur.
+    const { kosan = {} } = await oynat(klasor, { ...kaset, izle: true }, tohum);
+    const kusurlu = once.mesajlar.find((m) => m.bozuk?.length && !/^Hata:/.test(m.metin));
+    const bozuk = ["EkranKusuru", "TelegramReddi"].includes(hata.ad) ? bozukMaske(hata.bozuk || kusurlu?.bozuk || [], dosyalar) : [];
+    const ders = [dersYazisi(`${hata.ad}: ${hata.mesaj} ${bozuk.length ? kusurlu?.kusur || "" : ""}`, onarimlar), eskiNedenler(eski)].filter(Boolean).join("\n");
     if (iz.every((x) => korunanYer(dosyalar, x))) return { durum: "birakildi", not: "Hata kendim değiştiremediğim kodda: pod, para, anahtar, giriş, yayın ya da izleyiciye yazı.", denemeler };
     const saglam = await ekranlariCek(klasor);
+    let istenen = [];
     for (let i = 0; i < DENEME_HAKKI; i++) {
-      const { metin, hata: susan, model } = await sor(hataIstemi({ hata, kaset, dosyalar, once: denemeler }));
+      const { kaynak, kalan } = hataKaynagi({ dosyalar, hata, bozuk, kosan, istenen });
+      const { metin, hata: susan, model } = await sor(hataIstemi({ hata, kaynak, kalan, bozuk, kusur: kusurlu?.kusur, kaset, dosyalar, once: denemeler, ders }), { son: i === DENEME_HAKKI - 1 });
       if (!metin) return { durum: "ertele", not: susan, denemeler };
+      const okunacak = okunacaklar(metin, kalan);
+      if (okunacak.length && !istenen.length) {
+        istenen = okunacak; // okumak deneme sayılmaz, ama bir kez istenebilir
+        i--;
+        continue;
+      }
       const neden = await (async () => {
         const g = kapidanGecir(dosyalar, yamaOku(metin));
         if (g.hata) return g.hata;
@@ -116,7 +135,7 @@ export async function hataOnar({ dosyalar, kaset, sor, testler }) {
       if (neden.yeni) return { durum: "onarildi", not: aciklama(metin), yeni: neden.yeni, model, denemeler };
       denemeler.push({ yama: metin, neden, model });
     }
-    return { durum: "birakildi", not: "Üç denemede de bütün denemelerden geçen bir çözüm bulamadım.", denemeler };
+    return { durum: "birakildi", not: "Üç denemede de bütün denemelerden geçen bir çözüm bulamadım.", denemeler, yine: true };
   });
 }
 

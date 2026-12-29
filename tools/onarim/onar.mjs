@@ -1,16 +1,18 @@
 // Botun onarıcısı ve geliştiricisi. bot_onarim.yml 10 dakikada bir çalıştırır: node tools/onarim/onar.mjs
-// Sıra: canlı bot açık mı, geri alma isteği, yeni hatalar, Mert'in yanlış dediği ekranlar, istekleri; hiçbiri yoksa kendi kodunda hata arar ya da günün fikrini yazar.
+// Sıra: canlı bot açık mı, geri alma isteği, yeni hatalar, Mert'in yanlış dediği ekranlar, istekleri; hiçbiri yoksa gece, yapamadığı işi yeniden dener;
+// o da yoksa kendi kodunda hata arar ya da günün fikrini yazar.
 // Pod açmaz, para harcamaz. Depo ve günlük herkese açıktır: sohbet metni, istek ve hata mesajı yazılmaz.
 import { spawnSync } from "node:child_process";
 import { rmSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { kendiOnarimlari } from "./ders.mjs";
 import { fikirBul, istekYap } from "./gelistir.mjs";
 import { ayniHata, dosyalariOku, hataOnar, kopyada, oynat, testEt } from "./is.mjs";
 import { KENDI_DOSYA } from "./kapi.mjs";
 import { ornekKaset } from "./ornek.mjs";
 import { ozellikCikar } from "./ozellik_yaz.mjs";
 import { ortamda, uc, yapayZeka } from "./ortak.mjs";
-import { hataAra } from "./tara.mjs";
+import { hataAra, yenidenBul } from "./tara.mjs";
 import { botuUyandir } from "./uyandir.mjs";
 import { yanlisOnar } from "./yanlis.mjs";
 
@@ -19,6 +21,7 @@ const DAL = "feat/evrim-motoru";
 const GUN = 86400000;
 const GUNLUK_IS = 6; // onarim.js'teki sınırla aynı
 const YARIM_MS = 2 * 3600000; // onarıcı iş ortasında kapandıysa
+const GECE = Number(process.env.GECE_SAATI || 20), GECE_ARASI = 4 * 3600000; // UTC 20-24 (İstanbul 23-03): günün kullanılmayan yapay zekâ hakkı nasılsa yanacak
 const bekle = (ms) => new Promise((r) => setTimeout(r, ortamda("ARA_MS") ? Number(ortamda("ARA_MS")) : ms));
 
 function git(...a) {
@@ -143,23 +146,27 @@ async function depoyuUyanikTut() {
 }
 
 const BASLIKLAR = { hata: (k) => `Bot kendi hatasını onardı: ${k.islev || "ekran"}, ${k.ad}`, yanlis: () => "Bot, yanlış gösterdiği söylenen ekranı düzeltti", istek: () => "Bota istenen özellik eklendi", fikir: () => "Bot kendini geliştirdi" };
-/** Bir işi baştan sona bitirir. is: { imza, ad, istek?, kaset?, yeni? } */
+/** Bir işi baştan sona bitirir. is: { imza, ad, istek?, kaset?, yeni?, kendi?, gece?, nedenler? }. Yapılamayan iş nedenleriyle deftere döner, gece başka yoldan denenir. */
 async function isle(k, tur, calis) {
   await sonuc(k.imza, "deneniyor", k.yeni ? { yeni: k.yeni } : {});
   const testler = (yeni) => testEt(DEPO, yeni);
   let dolu = false; // günün yapay zekâ hakkı bittiyse iş yarına kalır
-  const sor = async (mesajlar, secenek) => { const y = await yapayZeka(mesajlar, { ...secenek, kendi: Boolean(k.yeni) }); dolu ||= Boolean(y.dolu); return y; };
-  const s = await calis({ dosyalar: dosyalariOku(`${DEPO}video/telegram`), sor, testler });
+  const kendi = Boolean(k.yeni || k.kendi);
+  // Daha güçlü ama hakkı az olan model: gece yeniden denenen işe ve Mert'in gördüğü işin son denemesine.
+  const sor = async (mesajlar, { son, ...secenek } = {}) => { const y = await yapayZeka(mesajlar, { ...secenek, kendi, ...(!secenek.yargic && !secenek.uzun && (k.gece || (son && !kendi)) && { guclu: true }) }); dolu ||= Boolean(y.dolu); return y; };
+  const s = await calis({ dosyalar: dosyalariOku(`${DEPO}video/telegram`), sor, testler, eski: k.nedenler || [], onarimlar: kendiOnarimlari(DEPO) });
   console.log(`${tur}: ${s.durum}, ${s.denemeler.length + (s.durum === "onarildi")} deneme`);
-  if (tur === "fikir") for (const x of [s.not, ...s.denemeler.map((d) => d.neden)]) console.log(`  ${x}`); // yalnız örnek kayıttan yazılır, özel bir şey taşımaz
-  if (s.durum === "ertele") return sonuc(k.imza, k.yeni ? "birakildi" : "yeni", { not: "Yapay zekâ yanıt vermedi, yeniden deneyeceğim.", dolu });
-  if (s.durum !== "onarildi") return sonuc(k.imza, "birakildi", { not: s.not });
+  const nedenler = s.denemeler.map((d) => String(d.neden).slice(0, 250));
+  if (kendi) for (const x of [s.not, ...nedenler]) console.log(`  ${x}`); // kendi bulduğu iş yalnız örnek kayıttan yazılır, özel bir şey taşımaz
+  if (s.durum === "ertele") return sonuc(k.imza, kendi || k.gece ? "birakildi" : "yeni", { not: "Yapay zekâ yanıt vermedi, yeniden deneyeceğim.", dolu, ...((kendi || k.gece) && { yine: "bekler" }) });
+  if (s.duzelmis && k.gece) return sonuc(k.imza, "duzelmis", { not: "Bu hata artık çıkmıyor." });
+  if (s.durum !== "onarildi") return sonuc(k.imza, "birakildi", { not: s.not, nedenler, ...(s.yine && { yine: "denendi" }) });
   for (const [ad, kod] of Object.entries(s.yeni)) writeFileSync(`${DEPO}video/telegram/${ad}`, kod);
   for (const ad of s.silinen || []) rmSync(`${DEPO}video/telegram/${ad}`);
   git("add", "-A", "video/telegram");
   if (!git("commit", "-q", "-m", `${BASLIKLAR[tur](k)}\n\nTestlerden ve denemelerden geçti. Telegram'da /onarim ekranından geri alınır.`).ok) return sonuc(k.imza, "birakildi", { not: "Değişiklik kaydedilemedi." });
   const y = await yayinla();
-  if (y.hata) return sonuc(k.imza, "birakildi", { not: `${y.hata}.` });
+  if (y.hata) return sonuc(k.imza, "birakildi", { not: `${y.hata}.`, ...(!y.hata.startsWith("Canlıda") && { yine: "denendi" }) }); // araya başka iş girdiyse gece yenisinin üstüne yazılır
   return sonuc(k.imza, "onarildi", { not: s.not, commit: y.commit, ...(s.fark && { fark: s.fark }), ...(s.ekran && { ekran: s.ekran }), ...(s.sonra?.length && { sonra: s.sonra }) });
 }
 
@@ -178,7 +185,11 @@ const sirada = (k) => k.durum === "yeni" || (k.durum === "deneniyor" && simdi - 
 const takildi = defter.filter((k) => sirada(k) && k.tur >= 3);
 for (const k of takildi) await sonuc(k.imza, "birakildi", { not: "Üç kez başladım, bitiremedim." });
 const is = defter.filter((k) => sirada(k) && !takildi.includes(k));
-const [hata, yanlis, istek] = [is.find((k) => !["istek", "yanlis", "surum"].includes(k.ad)), is.find((k) => k.ad === "yanlis"), is.find((k) => k.ad === "istek")];
+const hataMi = (k) => !["istek", "yanlis", "surum"].includes(k.ad);
+// Yeni iş yokken, gece: yapamadıklarının sırası. Mert'in işi kendi bulduğundan öncedir.
+const gece = is.length || new Date(simdi).getUTCHours() < GECE ? [] : defter.filter((k) => k.durum === "birakildi" && k.gece && simdi - k.degisti > GECE_ARASI).sort((a, b) => Boolean(a.kendi) - Boolean(b.kendi) || a.degisti - b.degisti).slice(0, 1);
+const [hata, yanlis, istek] = [hataMi, (k) => k.ad === "yanlis", (k) => k.ad === "istek"].map((f) => is.find(f) || gece.find(f));
+if (gece.length) console.log("Yapamadığım bir işi yeniden deniyorum.");
 
 if (uretiyor) console.log("Video üretiliyor, bot şimdi değiştirilmez.");
 else if (geri) {
@@ -187,7 +198,12 @@ else if (geri) {
 }
 else if (kapali) console.log("Kendini onarma kapalı.");
 else if (bugunku >= GUNLUK_IS) console.log("Günlük iş sınırı doldu.");
-else if (hata) {
+else if (hata?.tara) {
+  // Kendi aradığı hatanın kaseti saklanmaz, örnek kayıttan yeniden kurulur.
+  const kaset = await yenidenBul(dosyalariOku(`${DEPO}video/telegram`), hata.tara);
+  if (kaset) await isle(hata, "hata", (x) => hataOnar({ ...x, kaset }));
+  else await sonuc(hata.imza, "duzelmis", { not: "Bu hata artık çıkmıyor." });
+} else if (hata) {
   const r = await uc(`/onarim/kaset?imza=${hata.imza}`).catch(() => null);
   if (r?.status === 404) await sonuc(hata.imza, "birakildi", { not: "Hatanın ayrıntısı saklanamamış, yeniden kuramadım." });
   else if (r?.ok) {
@@ -200,19 +216,19 @@ else if (hata) {
   const r = await uc(`/onarim/kaset?imza=${yanlis.imza}`).catch(() => null);
   const kaset = r?.ok ? await r.json() : ornekKaset({ dokun: yanlis.ekran }); // kaydı alınamayan ekranın yanlışı örnek kayıtla aranır
   await isle(yanlis, "yanlis", (x) => yanlisOnar({ ...x, kaset, istek: yanlis.istek }));
-} else if (istek) await isle(istek, "istek", (x) => istekYap({ ...x, istek: istek.istek, parca: Boolean(istek.parca) }));
+} else if (istek) await isle(istek, istek.kendi ? "fikir" : "istek", (x) => istekYap({ ...x, istek: istek.istek, parca: Boolean(istek.parca || istek.kendi) }));
 else {
   // Boş vakit: hata arama yapay zekâ harcamaz, her turda başka yerlere bakar. Fikir günde iki kez: senaryo yazımının hakkı yenmesin.
-  const bulunan = await hataAra(dosyalariOku(`${DEPO}video/telegram`), Math.floor(simdi / 600000), defter.map((k) => k.imza));
+  const bulunan = await hataAra(dosyalariOku(`${DEPO}video/telegram`), Math.floor(simdi / 600000), defter.filter((k) => k.durum !== "duzelmis").map((k) => k.imza));
   console.log(bulunan ? "Kendi kodumda bir hata buldum." : "Kendi kodumda yeni hata bulunmadı.");
   const fikirAdi = `f${Math.floor(simdi / (GUN / 2))}`;
-  if (bulunan) await isle({ imza: bulunan.imza, ad: bulunan.kaset.hata.ad, islev: bulunan.kaset.hata.islev, yeni: { ad: bulunan.kaset.hata.ad, yer: bulunan.yer } }, "hata", (x) => hataOnar({ ...x, kaset: bulunan.kaset }));
+  if (bulunan) await isle({ imza: bulunan.imza, ad: bulunan.kaset.hata.ad, islev: bulunan.kaset.hata.islev, yeni: { ad: bulunan.kaset.hata.ad, yer: bulunan.yer, tara: bulunan.tara } }, "hata", (x) => hataOnar({ ...x, kaset: bulunan.kaset }));
   else if (!defter.some((k) => k.imza === fikirAdi)) {
     const gecmis = defter.filter((k) => k.ad === "istek" && k.kendi).map((k) => k.yer); // Mert'in istekleri karışmaz: fikir günlüğe yazılır
     // Günün ilk yarısında bir ekranını iyileştirir, ikinci yarısında kendine yeni bir özellik düşünür.
     const yeniOzellik = ortamda("FIKIR_TURU") ? ortamda("FIKIR_TURU") === "yeni" : new Date(simdi).getUTCHours() >= 12;
     const fikir = await fikirBul({ dosyalar: dosyalariOku(`${DEPO}video/telegram`), sor: (m, x) => yapayZeka(m, { ...x, kendi: true }), gecmis, zevk, yeniOzellik });
     console.log(`Fikrim: ${fikir || "yok"}`);
-    if (fikir) await isle({ imza: fikirAdi, ad: "istek", yeni: { ad: "istek", yer: fikir } }, "fikir", (x) => istekYap({ ...x, istek: fikir, parca: true })); // kendi fikri bölünmez
+    if (fikir) await isle({ imza: fikirAdi, ad: "istek", yeni: { ad: "istek", yer: fikir, istek: fikir } }, "fikir", (x) => istekYap({ ...x, istek: fikir, parca: true })); // kendi fikri bölünmez
   }
 }
