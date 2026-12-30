@@ -38,7 +38,7 @@ import { gunHaberi, gunKomutu } from "./gunler.js";
 import { fikirDuruyor, fikirKomutu, fikirKullanildi, fikirOlmadi, fikirYaniti, siradakiFikir } from "./fikir.js";
 import { fotoDosyasi, fotoKomutu, fotoSakla, fotoYaniti, isFotosu, kahramanGeldi, kahramanTusu } from "./foto.js";
 import { tanitimKomutu, tanitimMi, tanitimPaketi, tanitimTusu, tanitimYaniti } from "./tanitim.js";
-import { denemeHakki, otopilotKomutu, otopilotYaniti } from "./otopilot.js";
+import { denemeHakki, hepsiniVer, otopilotKomutu, otopilotYaniti, podunIsleri } from "./otopilot.js";
 import { incelemeDersi, incelemeGeldi, incelemeKomutu } from "./inceleme.js";
 import { kusurKomutu } from "./kusur_soyle.js";
 import { kapiAcik, kapiBildirimi, kapidaDurur, kapiOnerisi, kusurKareleri } from "./kalite_kapisi.js";
@@ -161,6 +161,7 @@ async function uretimPodlari(env, pods) {
 // "zaten açık" denmez, yoksa video hiç başlamaz. Yanıttaki "ikinci", kullanıcının kararını soran düğmenin yazısıdır: ona basınca ikinci=true gelir.
 // bekle: üretimi Mert başlattı, boş H100 yoksa iş bekleyişe girer (pod_bekle.js). Otopilot vermez: o kendi saatinde, kendi kotasıyla dener.
 async function uretimPoduAc(env, ikinci, bekle) {
+  if (bekle) await hepsiniVer(env); // Mert "Üret" dedi: açık olan deneme podu da onun işlerini alır
   const sonuc = await uretimPoduDene(env, ikinci, bekle);
   await podSonucu(env, sonuc);
   return sonuc;
@@ -177,7 +178,7 @@ async function uretimPoduDene(env, ikinci = false, bekle = false) {
       not: `⚠️ Üretim başlamadı: açık olan "${baska.name}" podu kuyruktaki videoları üretmiyor. O kapanınca yeniden dene. Beklemek istemezsen Telegram'daki "İkinci Podla Üret" düğmesine bas; o sürede iki podun ücreti yazar.`,
     };
   }
-  const engel = !ikinci && (await onKontrol(env, bakiye, await kuyrukOku(env).catch(() => []), await kvGet(env, "uretim_gecmis", [], "json")).catch(() => null));
+  const engel = !ikinci && (await onKontrol(env, bakiye, await podKuyrugu(env).catch(() => []), await kvGet(env, "uretim_gecmis", [], "json")).catch(() => null));
   if (engel) return { ok: false, ikinci: "▶️ Yine de Üret", not: `⚠️ Pod açılmadı. ${engel}\nYine de üretilsin dersen Telegram'daki "Yine de Üret" düğmesine bas.` };
   const duran = !env.ESKI_POD_OLMAZ && pods.find((p) => String(p.name || "").startsWith("mert-engine") && kartMi(p));
   if (duran) {
@@ -192,7 +193,7 @@ async function uretimPoduDene(env, ikinci = false, bekle = false) {
   return { ok: false, bekliyor: true, not: BEKLEME_SOZU };
 }
 /** Podun üreteceği bir iş duruyor mu: kuyruk, süren Oto-Fabrika ya da istenmiş ses örneği. */
-const uretilecekVar = async (env) => (await kuyrukOku(env)).length > 0 || (await fabrikaKalan(env)) > 0 || (await bekleyenOrnekler(env, kvGet, NABIZ_SINIR_MS)).length > 0;
+const uretilecekVar = async (env) => (await podKuyrugu(env)).length > 0 || (await fabrikaKalan(env)) > 0 || (await bekleyenOrnekler(env, kvGet, NABIZ_SINIR_MS)).length > 0;
 
 async function kvGet(env, key, varsayilan = null, type = "text") {
   if (!env.CHAT_MEMORY) return varsayilan;
@@ -221,6 +222,8 @@ async function kuyrukOku(env) {
   // Podun yenilediği iş yalnız eskisi hiç değişmediyse yerine geçer: Mert o sırada başlığını değiştirdiyse onunki kalır.
   return k.filter((x) => !(biten || []).includes(String(x.id))).map((x) => (yenilenen && x.id === yenilenen.is.id && JSON.stringify(x) === yenilenen.eski ? yenilenen.is : x));
 }
+
+const podKuyrugu = async (env) => podunIsleri(env, await kuyrukOku(env));
 
 // Pod biten işi kuyruğa yazarak silmez: KV başka bölgede 60 sn eski kalabilir, o sırada eklenen iş ezilirdi.
 // Bitenleri yalnız pod yazar, kuyruğu yalnız kullanıcı; bitmiş iş kuyruğun bir sonraki yazılışında düşer.
@@ -4154,7 +4157,7 @@ async function fabrikaBakiyesi(env) {
 }
 /** Üretilecek iş varsa podu hemen açar; yoksa ilk senaryoyu yazara verir, podu senaryo bitince o açar. */
 async function fabrikaBaslat({ env, chatId, messageId }, ikinci, bekle) {
-  const hazir = (await kuyrukOku(env)).length || (await fabrikaHazir(env));
+  const hazir = (await podKuyrugu(env)).length || (await fabrikaHazir(env));
   if (!hazir && (await yazaraVer(env, "fabrika", { fabrika: { ac: true, ikinci, bekle, chatId, messageId } }))) return {};
   return { pod: await uretimPoduAc(env, ikinci, bekle) };
 }
@@ -4314,7 +4317,7 @@ const panelOrtami = (env, chatId, messageId = null) => ({
   env,
   chatId,
   messageId,
-  a: { konuTarifi, KONU_MODELLER, tgCall, tgRender, groqJson, tekSatir, baslikKusuru, baslikHarfi, hayvanMi, konuHafizasi, konuYeni, konuHatirla, ilham, kvGet, runpodHesap, podListesi, kuyrukOku, surumBedeli, kopyaKapagi, kopyaYazisi, yayinModu, ytAccessToken, ytOturum, ytGizlilik, uretimPaketi, sahneDegistir, acilisYaz, merakYaz, kusurYuku, ajansKarari, konuyuYaz, planKonulari, kahramanaYaz, isEkle, sihirbazAyar, TARZLAR, isKur, yazaraVer, yazarDurumu, SENARYO_YAZAN, CEVIRI_ISI, fabrikaBaslat, planSuresi, runCommand, dugmeCalistir, guncellemeIsle, webSearch, ytSearch, konuKaydet, uretimPodlari, uretimPoduAc, OTOFABRIKA_MIN_BAKIYE, GITHUB_REPO },
+  a: { konuTarifi, KONU_MODELLER, tgCall, tgRender, groqJson, tekSatir, baslikKusuru, baslikHarfi, hayvanMi, konuHafizasi, konuYeni, konuHatirla, ilham, kvGet, runpodHesap, podListesi, kuyrukOku, kuyruktanSil, surumBedeli, kopyaKapagi, kopyaYazisi, yayinModu, ytAccessToken, ytOturum, ytGizlilik, uretimPaketi, sahneDegistir, acilisYaz, merakYaz, kusurYuku, ajansKarari, konuyuYaz, planKonulari, kahramanaYaz, isEkle, sihirbazAyar, TARZLAR, isKur, yazaraVer, yazarDurumu, SENARYO_YAZAN, CEVIRI_ISI, fabrikaBaslat, planSuresi, runCommand, dugmeCalistir, guncellemeIsle, webSearch, ytSearch, konuKaydet, uretimPodlari, uretimPoduAc, OTOFABRIKA_MIN_BAKIYE, GITHUB_REPO },
 });
 
 async function runCommand(cmdText, env, chatId, messageId) {
@@ -5757,7 +5760,7 @@ async function uretimBildirimi(env, body) {
     await env.CHAT_MEMORY.put(`yt_tekrar:${id}`, JSON.stringify(body.tekrar), { expirationTtl: 2592000 });
     mesaj.reply_markup = { inline_keyboard: [[{ text: "🔁 Yalnız Yüklemeyi Tekrarla", callback_data: `/yukle_tekrar ${id}` }]] };
   }
-  if (body.kapaniyor && (await kuyrukOku(env).catch(() => [])).length) {
+  if (body.kapaniyor && (await podKuyrugu(env).catch(() => [])).length) {
     mesaj.text += "\n\nKapanırken kuyruğa yeni iş düşmüş, o iş bekliyor:";
     mesaj.reply_markup = { inline_keyboard: [[{ text: "▶️ Podu Aç ve Üret", callback_data: "/uret_baslat" }]] };
   } else if (body.kapaniyor && (await kvGet(env, "otofabrika_mode")) === "on") {
@@ -6152,8 +6155,8 @@ export default {
       }
       if (reqUrl.pathname === "/kuyruk_api" && request.method === "GET") {
         const queue = await gozle(env, "kuyruk", null, async (env, yakala) => {
-          const liste = await kuyrukOku(env).catch(() => null);
-          if (liste?.length) return (await kusurluyuYenile(panelOrtami(env, env.TELEGRAM_USER_ID), liste).catch(yakala)) || liste;
+          const liste = await podKuyrugu(env).catch(() => null);
+          if (liste?.length) return podunIsleri(env, (await kusurluyuYenile(panelOrtami(env, env.TELEGRAM_USER_ID), liste).catch(yakala)) || liste).catch(() => liste);
           const yeni = liste && (await otoFabrikaIs(env).catch(yakala));
           return yeni ? [yeni] : liste;
         });

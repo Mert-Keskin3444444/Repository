@@ -6,8 +6,8 @@
  * sayısı kotası 0 ise kaç video üretileceğini para belirler: günlük kota, 30 günlük sınır ve bakiyeden hangisi en az yer bırakıyorsa o.
  * Üretimin kendisi /otofabrika ve kuyrukla aynı yoldan geçer: önce kuyruktaki işler biter, eksik kalanın konusunu bot seçer.
  * Kayıtlar: otopilot (VARSAYILAN'ın alanları + acildi, itibaren), otopilot_gun { gun, verilen, seans, pay, deneme, son, acilamadi, bitti },
- * otopilot_deneme { bas, kapali, gun, acilis, tekrar, engel }: denemelerin başladığı ve kapatıldığı an, o gün açılan pod, yeniden denenen iş,
- * "kuyruğunda iş var" haberinin günü.
+ * otopilot_deneme { bas, kapali, gun, acilis, tekrar }: denemelerin başladığı ve kapatıldığı an, o gün açılan pod, yeniden denenen iş.
+ * deneme_disi [id]: deneme başlarken kuyrukta bekleyen, deneme podunun görmeyeceği işler (podunIsleri).
  * pod_harcama { bas, son, acik, saat: $/saat, gunler: { "2027-01-04": $ } }: açık podun gerçek süresi (podSaati).
  */
 import { ANA, baglanti, ciz, dugme, e, gecmisOku, gun, hesap, ist, MOD_ADI, olculen, ortalama, para, parcala } from "./panel.js";
@@ -50,6 +50,7 @@ const yaz = (o, k, v) => o.env.CHAT_MEMORY.put(k, JSON.stringify(v));
  * kendi başlattığı videolar hiç sayılmaz. "Durdur"a basarsa denemeler kalıcı kapanır.
  */
 const DENEME_HAK = 3;
+const DISI = "deneme_disi";
 const DENEME_TARZLARI = Object.keys(DENEME_KONUSU); // saatlere sırayla dağılır
 const denemeSaatleri = (env) => {
   const l = String(env.DENEME_SAATLERI || "").split(",").map((s) => s.trim()).filter((s) => /^(\d{4}-\d\d-\d\d )?([01]\d|2[0-3]):[0-5]\d$/.test(s));
@@ -64,6 +65,15 @@ export async function denemeHakki(env, kvGet, n) {
   const x = (await kvGet(env, "otopilot_deneme", null, "json")) || {}, acilis = bugunAcilan(x) + n;
   await env.CHAT_MEMORY.put("otopilot_deneme", JSON.stringify({ ...x, gun: gun(), acilis: Math.max(0, acilis) }));
 }
+/**
+ * Kuyruğun, podun göreceği kısmı. Mert'in kuyrukta beklettiği işler denemeyi durdurmaz, deneme de onları üretmez: kuyrukta durur, Mert "Üret"
+ * deyince ya da deneme bitince (hepsiniVer) verilir. Deneme sürerken eklenen iş gizlenmez, açık podda hemen üretilir.
+ */
+export async function podunIsleri(env, kuyruk) {
+  const disi = (kuyruk.length && (await env.CHAT_MEMORY.get(DISI, { type: "json" }))) || [];
+  return kuyruk.filter((k) => !disi.includes(String(k.id)));
+}
+export const hepsiniVer = async (env) => (await env.CHAT_MEMORY.get(DISI)) && env.CHAT_MEMORY.delete(DISI);
 const bugunAcilan = (x) => (x?.gun === gun() ? x.acilis || 0 : 0);
 
 export async function otopilotAyari(o) {
@@ -405,6 +415,7 @@ export async function otopilotZamanlayici(o, bakiye, acikPod) {
   await denemeyiBaslat(o);
   const ayar = await otopilotAyari(o);
   const simdi = Date.now();
+  if (!ayar.deneme && (ayar.acik || acikPod === 0)) await hepsiniVer(env); // denemeler durduruldu ya da yerini Mert'in otopilotu aldı
   if (!ayar.acik || bakiye === null || acikPod === null) return;
   if (ayar.bitis && simdi >= ayar.bitis) {
     await Promise.all([bekleyeniSil(o), sondur(o, { ...ayar, bitis: 0 })]);
@@ -416,7 +427,7 @@ export async function otopilotZamanlayici(o, bakiye, acikPod) {
   const kalan = (await a.kvGet(env, "otofabrika_mode")) === "on" ? Number(await a.kvGet(env, "otofabrika_kalan", "0")) || 0 : 0;
   const suruyor = seans && kalan && !(bugunku.bitti && bugunku.seans === seans.ad);
   if (ayar.deneme && !acikPod && !suruyor && String(await a.kvGet(env, "otofabrika_takim")).startsWith(DENEME_TAKIMI)) {
-    await Promise.all([bekleyeniSil(o), uretimTakimi(o)]); // deneme bitti, hakkı doldu ya da saati geçti: işi, 15 saniyesi ve konusu Mert'in üretimine kalmaz
+    await Promise.all([bekleyeniSil(o), uretimTakimi(o), hepsiniVer(env)]); // deneme bitti, hakkı doldu ya da saati geçti: işi, 15 saniyesi ve konusu Mert'in üretimine kalmaz
   }
   if (!seans) {
     if (ayar.mod === "araliksiz" && kayit?.seans === "araliksiz" && kalan) await bekleyeniSil(o); // mola ya da seçilmeyen gün: sıradakiler beklesin
@@ -431,7 +442,7 @@ export async function otopilotZamanlayici(o, bakiye, acikPod) {
     return;
   }
   if (acikPod > 0 && kalan >= YEDEK_IS) return;
-  const [kuyruk, gecmis, harcama] = await Promise.all([a.kuyrukOku(env), gecmisOku(o), oku(o, "pod_harcama")]);
+  let [kuyruk, gecmis, harcama] = await Promise.all([a.kuyrukOku(env), gecmisOku(o), oku(o, "pod_harcama")]);
   if (!acikPod && d.deneme) {
     if (simdi - d.son < ARA_MS || (await a.yazarDurumu(env, "fabrika")).suruyor) return;
     // Yazar podu senaryo bitince açar: hazır senaryo hâlâ duruyorsa pod onu hiç almamıştır. Denemenin tek işi podda sıfıra iner: duruyorsa ya pod açılmamış ya da senaryo yazılamamıştır.
@@ -456,16 +467,15 @@ export async function otopilotZamanlayici(o, bakiye, acikPod) {
     }
   }
 
+  let denemeDisi = [];
   if (ayar.deneme) {
     const x = await oku(o, "otopilot_deneme");
     if (bugunAcilan(x) >= DENEME_HAK) return kaydet({ bitti: true });
-    // Pod açılınca kuyruğun tamamını üretir: Mert'in başlatmadığı işler deneme diye üretilmez. Podu düşen denemenin kuyrukta kalan işi ise
-    // sıradaki denemenin kendisi olur, bir kez.
-    if (kuyruk.some((k) => !k.deneme || k.id === x.tekrar)) {
-      if (x.engel === gun()) return;
-      await yaz(o, "otopilot_deneme", { ...x, engel: gun() });
-      return haber(o, [`🧪 Deneme bekliyor: kuyruğunda ${kuyruk.length} iş var. Onları üretince ya da silince sürer.`], [[dugme("▶️ Kuyruğu Üret", "/uret_baslat", "success"), dugme("📋 Kuyruk", "+/kuyruk")]]);
-    }
+    if (await a.kvGet(env, "pod_bekliyor")) return; // Mert'in başlattığı üretim boş H100 bekliyor: kart önce onun
+    // Podu düşen denemenin kuyrukta kalan işi sıradaki denemenin kendisi olur, bir kez; yine düştüyse kuyruktan çıkar, Mert'in poduna kalmasın.
+    if (kuyruk.some((k) => k.id === x.tekrar) && (await a.kuyruktanSil(env, x.tekrar))) await haber(o, ["🧪 Bir deneme videosu iki kez yarıda kaldı, işini kuyruktan çıkardım."]);
+    denemeDisi = kuyruk.filter((k) => !k.deneme || k.id === x.tekrar).map((k) => String(k.id));
+    kuyruk = kuyruk.filter((k) => !denemeDisi.includes(String(k.id)));
   }
   const son = gecmis.slice(0, 3);
   if (ayar.hatada && son.length === 3 && son.every((k) => ["hata", "yuklenemedi"].includes(k.durum) && k.ts > (ayar.acildi || 0))) {
@@ -508,7 +518,10 @@ export async function otopilotZamanlayici(o, bakiye, acikPod) {
   await kaydet({ ...sonra, acilamadi: false });
   if (yeni || ayar.deneme) await uretimTakimi(o, ayar.deneme ? `${DENEME_TAKIMI}${DENEME_TARZLARI[Math.max(0, ayar.saatler.indexOf(seans.ad))]}` : ayar.takim);
   await Promise.all([env.CHAT_MEMORY.put("otofabrika_kalan", String(yeni)), env.CHAT_MEMORY.put("otofabrika_mode", yeni ? "on" : "off")]);
-  if (ayar.deneme) await denemeHakki(env, a.kvGet, 1);
+  if (ayar.deneme) {
+    await yaz(o, DISI, denemeDisi);
+    await denemeHakki(env, a.kvGet, 1);
+  }
   const { pod } = yeni ? await a.fabrikaBaslat({ ...o, messageId: null }) : { pod: await a.uretimPoduAc(env) };
   if (ayar.deneme && pod && (pod.zaten || !(pod.ok || pod.belirsiz))) await denemeHakki(env, a.kvGet, -1); // pod boşsa yazar açacak: fabrikaYaz
   if (ayar.deneme && kuyruk.length && pod.ok) await yaz(o, "otopilot_deneme", { ...(await oku(o, "otopilot_deneme")), tekrar: kuyruk[0].id });

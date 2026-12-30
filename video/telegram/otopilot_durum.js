@@ -33,7 +33,6 @@ export async function otopilotDurumu(o) {
   return [
     !ayar.acik ? (x?.kapali ? "kapalı, denemeler durdurulmuş" : "kapalı") : ayar.deneme ? `deneme, bugün ${x.gun === gun() ? x.acilis || 0 : 0}/${ayar.kota} pod` : "Mert'in ayarıyla açık",
     seans && `seans ${seans.seans}: ${seans.deneme || 0}. deneme${seans.son ? ` ${saat(seans.son)}` : ""}${seans.acilamadi ? ", pod açılamadı" : ""}${seans.engel ? ", YouTube kapalı" : ""}${seans.bitti ? ", bitti" : ""}`,
-    x?.engel === gun() && "kuyrukta iş olduğu için bekliyor",
     `kuyruk ${kuyruk.length} iş (${kuyruk.filter((k) => k.deneme).length} deneme), seri ${mod === "on" ? Number(kalan) || 0 : 0}`,
     yazar.suruyor ? "senaryo yazılıyor" : hazir ? "senaryo hazır" : ara ? "senaryo yazılamadı" : "hazır senaryo yok",
     bekleyen && "boş H100 bekleniyor",
