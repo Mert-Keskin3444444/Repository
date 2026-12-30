@@ -307,6 +307,21 @@ test("yerin iki sıfatı arasındaki virgül adını bölmez: aynı atölye ayr�
   assert.deepEqual(yaz("Inside the dim, rustic wine cellar")[1], false);
 });
 
+test("itilen sandık avuç kadar yazılmaz; yerine başkası çıkan eşya adıyla anılıp çizilmez", () => {
+  const yaz = (ad, tarif, isler) => olc({ ...paket({ nesne: { ad, tarif } }), sahneler: isler.map((x) => ({ yer: "", ara: "", seslendirme: "Muhafız sandığı yağmurdan korumak için itti ve bekledi!", prompt: `${x}. Dust drifts past his face. Waist-up medium tracking shot, 35mm lens.` })) }, "sinematik", "Muhafız sandığı yağmurdan korur");
+  const esyasi = (p) => p.sahneler.map((x) => (x.prompt.match(/Key object: ([^.]*)\./) || ["", ""])[1]);
+  const KUTU = "a small, palm-sized wooden box with ornate brass engravings and a heavy red wax seal";
+  const a = yaz("the antique sealed chest", KUTU, ["He pushes the antique sealed chest toward the alley, boots skidding", "He pulls a burlap sack over the chest, arms straining", "He lifts the sack to reveal the dog's quilted bed underneath instead of the chest"]);
+  assert.deepEqual(esyasi(a), [...Array(2).fill("the antique sealed chest, a wooden box with ornate brass engravings and a heavy red wax seal"), ""]);
+  assert.match(a.sahneler[2].prompt, /reveal the dog's quilted bed underneath\. /);
+  // Elde açılan mücevher kutusu ve masada itilen kitap küçük kalır; "instead of running" cümlede kalır.
+  for (const [ad, isler] of [["the jewel chest", ["He opens the jewel chest with two fingers, leaning closer", "He holds the jewel chest up to the light, arm raised", "He walks instead of running, clutching the jewel chest"]], ["the leather book", ["He pushes the leather book across the counter, arm stretching", "He lifts the leather book over his head, arms shaking", "He walks instead of running, clutching the leather book"]]]) {
+    const b = yaz(ad, KUTU, isler);
+    assert.ok(esyasi(b).every((x) => /small, palm-sized/.test(x)), ad);
+    assert.match(b.sahneler[2].prompt, /instead of running/);
+  }
+});
+
 test("tek yanlı ayrıntının yanı yazılır, yüz ifadesi tarifte donmaz, geçici hâl kişinin adında kalmaz", () => {
   const KOSUCU = "A man in his early twenties, athletic build, tanned skin, short dark hair, amber eyes, wearing a cobalt blue jersey, charcoal shorts";
   const BLADE = `${KOSUCU} and a matte black carbon-fiber prosthetic running blade with an orange shock absorber`;
