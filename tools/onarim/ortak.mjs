@@ -33,7 +33,8 @@ export async function yapayZeka(mesajlar, secenek = {}) {
       return (await uc("/onarim/yama", { mesajlar, ...secenek, ...ek }, 170000)).json();
     };
     const y = await iste();
-    return y.bos ? await iste({ az: true }) : y; // model hakkını düşünürken bitirdiyse bir kez daha, az düşünerek
+    const az = y.bos && (await iste({ az: true }));
+    return az && (az.metin || !y.metin) ? az : y; // model hakkını düşünürken bitirdiyse bir kez daha, az düşünerek
   } catch (h) {
     return { hata: String(h?.message || h) };
   }

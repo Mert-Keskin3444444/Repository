@@ -27,6 +27,7 @@ import { ALANLAR, asamaYazisi, basariliMi, duzenlemeYaniti, hesap, kanalOku, kis
 import { ayarMetni, metindenAyar, komutKodu } from "./otopilot.js";
 import { kayitliSesler } from "./sesim.js";
 import { araOku, sessizAdi } from "./sessiz.js";
+import { bilemedi, dersMetni, dersOku, ogren } from "./ogren.js";
 import { gunluSaat, TAKVIM_SAATLERI, kalanPlanNotu, yayinOku, yayinsiz } from "./takvim.js";
 
 // [model, düşünme, yanıt sınırı]. Sınıra düşünme de girer: uzun yazıda 1500 yetmiyor, yanıt yarıda kesiliyordu. qwen'in dakikalık yanıt hakkı
@@ -1175,6 +1176,9 @@ export async function asistanYanitla(o, yazi) {
   const onceki = gecmis.slice(-8).map((m) => ({ role: m.role === "user" ? "user" : "assistant", content: kisa(m.parts?.[0]?.text, m.role === "user" ? 1000 : 500) }));
   let harf = sabit + istek.content.length + onceki.reduce((t, m) => t + m.content.length, 0);
   while (onceki.length && harf > ISTEK_HARF) harf -= onceki.shift().content.length; // en eskisi düşer
+  // Aynı söze ikinci kez takılmasın: Mert'in kendi sohbetinden çıkan dersler, yer varsa.
+  const ders = env.YETKI ? "" : dersMetni(await dersOku(o).catch(() => ({ dersler: [] })), metin);
+  if (harf + ders.length <= ISTEK_HARF) sistem.content += ders;
   const messages = [sistem, ...onceki, istek];
   const satirlar = [];
   const onaylar = [];
@@ -1184,6 +1188,8 @@ export async function asistanYanitla(o, yazi) {
   let bitti = false;
   let yarimEkran = ""; // düğmesi bulunamayan ekran: Mert boş dönmesin, kendisi görsün
   let uyarilan = ""; // düzeltilmesi istenen yanıt; ikinci yanıt gelmezse elde kalan odur
+  let neden = ""; // takıldıysa nedeni (ogren.js)
+  const yapilan = [];
   const bosMu = (cevap) => YAPTIM.test(cevap) || (sonHata.length > 0 && YAPILDI.test(cevap));
   const sozunuYaz = (cevap) => void satirlar.push(cevap, ...(bosMu(cevap) ? ["\nℹ️ Bu mesajda bir işlem çalıştırmadım. İş yapmamı istiyorsan ne yapacağımı açıkça yaz."] : []));
 
@@ -1236,6 +1242,7 @@ export async function asistanYanitla(o, yazi) {
         continue;
       }
       olan++;
+      yapilan.push(Object.fromEntries(["is", "deger", "alan"].filter((x) => v[x]).map((x) => [x, kisa(String(v[x]), 60)])));
       if (h.ekran && !(h.dugme && disVeri)) ekranlar.push(h.ekran);
       else if (h.dugme) {
         satirlar.push(h.metin);
@@ -1272,6 +1279,7 @@ export async function asistanYanitla(o, yazi) {
           continue;
         }
         const yakin = yakinEkran(metin);
+        neden = bosSoz ? "bos" : "yapamam";
         if (yakin) {
           ekranlar.push(yakin);
           bitti = true;
@@ -1279,6 +1287,7 @@ export async function asistanYanitla(o, yazi) {
         }
         if (bosSoz && sonHata.length) break; // boş söz yerine işin neden olmadığı söylenir
       }
+      if (bilemedi(cevap)) neden ||= "bilemedi";
       sozunuYaz(cevap);
       bitti = true;
       break;
@@ -1303,6 +1312,7 @@ export async function asistanYanitla(o, yazi) {
       messages.push({ role: "tool", tool_call_id: c.id, name: c.function?.name, content: String(sonuc).slice(0, 2500) });
     }
   }
+  if (!bitti) neden ||= sonHata.length ? "hata" : uyarilan ? "yapamam" : "yetismedi";
   if (!bitti && (uyarilan || !disVeri)) yarimEkran ||= yakinEkran(metin, sonHata.length ? 2 : 1);
   if (!bitti && yarimEkran) ekranlar.push(yarimEkran);
   else if (!bitti && uyarilan) sozunuYaz(uyarilan);
@@ -1334,6 +1344,7 @@ export async function asistanYanitla(o, yazi) {
   }
   const not = [yanit, onaylar.length ? "(onay düğmesi gösterildi, henüz yapılmadı)" : "", ekranlar.length ? `(ekran açıldı: ${ekranlar.join(", ")})` : ""].filter(Boolean).join("\n");
   await sohbeteYaz(not);
+  if (!env.YETKI) await ogren(o, { metin, neden, isler: yapilan, onceki: gecmis.findLast((m) => m.role === "user" && basla - m.ts < 600000)?.parts?.[0]?.text }).catch(() => {});
   if (hemen && !(await a.yazaraVer(env, `asistan:${hemen.v.kimlik || yeniKimlik()}:${hemen.v.surum || 0}`, { asistan: hemen.v }))) await uzunIs(o, hemen.v, OMUR_MS - (Date.now() - basla));
   return true;
 }

@@ -6,6 +6,7 @@ import { istekYap } from "./gelistir.mjs";
 import { izi } from "./istem.mjs";
 import { dosyalariOku, hataOnar, kopyada, oynat, testEt } from "./is.mjs";
 import { ornekDis, ornekKaset, ornekKayit } from "./ornek.mjs";
+import { SOHBET, sohbetEt } from "./sohbet.mjs";
 import { yapayZeka } from "./ortak.mjs";
 import { yanlisOnar } from "./yanlis.mjs";
 
@@ -91,5 +92,10 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     for (const x of s.denemeler) console.log(`  ✗ ${x.neden.slice(0, 700)}\n${x.yama.replace(/^/gm, "    | ")}`);
     for (const [dosya, kod] of Object.entries(s.yeni || {})) console.log(`  ${dosya}\n${kod.replace(/^/gm, "    + ")}`);
   }
-  console.log(`Sonuç: ${sonuc.filter((s) => s === "onarildi").length}/${sonuc.length} hata kendi başına kapandı.`);
+  for (const yaz of secilen.includes("sohbet") ? SOHBET : []) { // sorular da kayıtlar da uydurmadır, günlüğe yazılabilir
+    const s = await sohbetEt(saglam, yaz, (m, araclar) => yapayZeka(m, { olcum: true, araclar }));
+    console.log(`\n» ${yaz}\n${s.isler.map((x) => `  [iş] ${x}\n`).join("")}${s.yanit.replace(/^/gm, "  ")}${s.kusur ? `\n  ✗ ${s.kusur}` : ""}`);
+    sonuc.push(s.kusur ? "birakildi" : "onarildi");
+  }
+  console.log(`Sonuç: ${sonuc.filter((s) => s === "onarildi").length}/${sonuc.length} iş tamam.`);
 }
