@@ -260,6 +260,27 @@ def test_hayvanli_sahnede_taninmayan_yuze_dokunulmaz(tmp_path, monkeypatch):
     assert _kimler(cizen) == ["A courier in his twenties"] * 2
 
 
+@pytest.mark.parametrize("cevaplar, cizilen", [([0.99, 0.04, 0.5], ["A courier in his twenties", "the old woman"]), (None, ["A courier in his twenties"])])
+def test_hayvanin_yanindaki_kisinin_bozuk_yuzu_de_duzelir(tmp_path, monkeypatch, cevaplar, cizilen):
+    """Bozuk yüz portresine benzemediği için tam da düzelmesi gereken kişi köpekle birlikte atlanıyordu. Denetçi hangisinin insan olduğunu söyler."""
+    sorulan = []
+
+    def denet(kare, soru):
+        if soru and soru[0][0] == "insan":
+            if not cevaplar:
+                raise RuntimeError("x")
+            sorulan.append(kare.size)
+            return [cevaplar[(len(sorulan) - 1) % 3]]
+        return [1.0] * len(soru)
+    sahne = [_yuz(0.1, iz=KURYE_YUZU), _yuz(0.09, (40, 60, 9, 9), BOZUK), _yuz(0.08, (5, 60, 9, 9), BOZUK)]
+    kopekli = [x.replace(KADIN, f"{KADIN}A shaggy brown dog follows them. ") for x in IKILI]
+    _, cizen, _ = _uret(tmp_path, monkeypatch, kopekli, _iki_portre(sahne), denetci=lambda cihaz: denet)
+    assert _kimler(cizen) == cizilen * 2 and len(sorulan) == (6 if cevaplar else 0)
+    sorulan.clear()
+    _uret(tmp_path, monkeypatch, IKILI, _iki_portre(sahne), denetci=lambda cihaz: denet)
+    assert not sorulan                                              # hayvansız sahnede sorulmaz
+
+
 def test_portre_kirpilmadan_once_kaynagindaki_yuz_yakindan_cizilir(tmp_path, monkeypatch):
     """Ana karede yüz 80 pikseldir: portre bozuk yüzden kırpılırsa bütün film o yüzü taşır. Sahnelerin baktığı ana kare de düzelir."""
     s, cizen, _ = _uret(tmp_path, monkeypatch, IKILI, _iki_portre([]))

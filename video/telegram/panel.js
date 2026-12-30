@@ -743,7 +743,7 @@ async function istatistikEkrani(o) {
   for (const [ad, n] of [["Bugün", 1], ["7 gün", 7], ["30 gün", 30]]) {
     const sinir = gun(Date.now() - (n - 1) * 86400000);
     const d = g.filter((x) => gun(x.ts) >= sinir);
-    s.push(`${ad}: ${d.filter((x) => x.durum !== "hata").length} video • ${d.filter((x) => x.durum === "hata").length} hata • Kazanç: ${para(topla(d, (x) => x.usd))}`);
+    s.push(`${ad}: ${d.filter((x) => x.durum !== "hata").length} video • ${d.filter((x) => x.durum === "hata").length} hata • Harcama: ${para(topla(d, (x) => x.usd))}`);
   }
   const ort = ortalama(g);
   if (ort) s.push(`Video başına ortalama: ${ort.dk.toFixed(0)} dk • ${para(ort.usd)}`);
