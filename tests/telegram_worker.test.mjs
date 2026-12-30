@@ -2214,9 +2214,10 @@ test("gerçekçi oyunculuk: kameraya bakış ve hiç yakın çekim olmaması yen
   assert.match((await uret(["A wide shot tracks it.", "A close-up shot pushes in.", "The camera holds a full body side tracking shot."])).is.sahne_promptlari[2], /holds a medium side tracking shot\./);
   assert.match((await uret(["A wide shot tracks it.", "The camera holds a full body side tracking shot.", "A handheld shot drifts."])).is.sahne_promptlari[1], /holds a close-up tracking shot\./);
   // Takılıp aynı sözü tekrarlayan yazar botun süresini bitirmesin: bu iki sahne eski desenlerle 24 saniye sürüyordu.
-  const basla = performance.now();
+  const basla = process.cpuUsage(); // işlemci süresi: dolu makinede boşuna kalmasın
   await uret([`A ${"wide-".repeat(800)}view tracks it.`, "A close-up shot pushes in.", `A close-up holds. The camera shows a ${"wide-".repeat(800)}view.`]);
-  assert.ok(performance.now() - basla < 2500, `${Math.round(performance.now() - basla)} ms`);
+  const ms = Math.round(process.cpuUsage(basla).user / 1000);
+  assert.ok(ms < 2500, `${ms} ms`);
   assert.match((await uret(["A wide shot tracks it.", "A close-up shot pushes in.", "An establishing tracking shot drifts."], "Kapıyı hep uzaktan göster")).metin, /çok fazla tam boy çekim/);
   assert.match((await uret(["It runs toward the camera. A wide shot.", "A close-up shot pushes in.", "It runs toward the camera. A full-body shot drifts."])).metin, /çok fazla tam boy çekim/);
   assert.doesNotMatch((await uret(["A wide shot tracks it.", "A close-up shot pushes in.", "A medium-wide shot drifts."])).metin, /⚠️/);
