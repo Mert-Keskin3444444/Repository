@@ -571,7 +571,7 @@ const DOGA_SORUSU = "bu canlı bunu doğada gerçekten yapar mı (avcı avını 
 // her adaya aynı sorular tek tek sorulur, seçimi kod yapar. Sağlam cümle aynen kalır: düzeltirken "sandalyesini yakarak" yerine "son
 // çaresine başvuruyor" yazdı, konunun izleten ayrıntısı gitti.
 const kokler = (x) => new Set((tekSatir(x).toLocaleLowerCase("tr").match(/\p{L}{4,}/gu) || []).map((k) => k.slice(0, 5)));
-async function konuJurisi(env, adaylar, butce, iz, sorgu, hepsi = false) {
+async function konuJurisi(env, adaylar, butce, iz, sorgu, hepsi = false, sart = "") {
   const evet = (x) => /^(?:evet|true)/i.test(tekSatir(x)); // JSON'a true yazan model bütün adayları eletmesin
   const x = await groqJson(
     env,
@@ -583,12 +583,14 @@ async function konuJurisi(env, adaylar, butce, iz, sorgu, hepsi = false) {
       '"acik": on yaşındaki çocuk tek okuyuşta anlıyor, gözünde tek bir somut olay canlanıyor mu? Anlamsız, soyut, uydurma ya da yanlış ekli sözcük varsa hayır.\n' +
       `"cekim": ${sorgu}\n` +
       '"merak": kaybedilecek şey belli mi, izleyici sonunu bekler mi?\n' +
+      // "cekim" sorusunun sonuna eklenince ters anlaşıldı: istenen iki insan ve köpek "aynı sahnede iki insan ve bir hayvan" diye kusur sayıldı.
+      (sart ? `"sart": Bu video ısmarlama; istenen şu: "${sart}" Aday bunu veriyor mu? İstenen kişiler, hayvan, yer ya da iş adayda varsa evet, eksikse hayır; istenen kişi sayısı kusur değildir.\n` : "") +
       adaylar.map((a, i) => (tekSatir(a.tarz).toLowerCase() === "doga" ? `${i + 1}. aday gerçek bir doğa belgeseli, onda "yarar" şudur: ${DOGA_SORUSU}\n` : "")).join("") +
       (adaylar.some((a) => cizgiDunyasi(tekSatir(a.tarz).toLowerCase())) ? `${adaylar.map((a, i) => (cizgiDunyasi(tekSatir(a.tarz).toLowerCase()) ? i + 1 : 0)).filter(Boolean).join(". ve ")}. aday çizilen bir dünyada geçer: orada hayalî kahraman ve yer kusur değildir, sebep ile sonuç yine aranır.\n` : "") +
       '"kusur": adayın en büyük kusuru, en çok 10 kelime.\n' +
       '"fikir": cümlesi sağlamsa ""; mantığı ya da Türkçesi bozuksa kahramanı, yeri, eşyayı ve olayı koruyup yalnız o kusuru gideren 15-30 kelimelik tek akıcı Türkçe cümle; sürpriz sonu söylemez.\n' +
       '"neden": bu video neden sonuna kadar izlenir, tek kısa cümle.\n' +
-      `JSON: {"oylar": [aynı sırayla ${adaylar.length} aday, her biri {"no", "yarar", "beden", "acik", "cekim", "merak", "kusur", "fikir", "neden"}]}`,
+      `JSON: {"oylar": [aynı sırayla ${adaylar.length} aday, her biri {"no", "yarar", "beden", "acik", "cekim", "merak",${sart ? ' "sart",' : ""} "kusur", "fikir", "neden"}]}`,
     { maxTokens: 300 + 260 * adaylar.length, temperature: 0.3, butce, iz, modeller: [CF_GEMMA, "qwen/qwen3.8-27b", "openai/gpt-oss-120b"], gecerli: (p) => (Array.isArray(p?.oylar) && p.oylar.length ? p.oylar : null) }
   );
   if (!x) return null;
@@ -602,7 +604,7 @@ async function konuJurisi(env, adaylar, butce, iz, sorgu, hepsi = false) {
       const benzer = pay.indexOf(Math.max(...pay));
       const duzeltilmis = pay[benzer] >= 0.5 && kelimeSay(tekSatir(a.fikir)) >= 8;
       const no = duzeltilmis ? benzer : adaylar[Number(a?.no) - 1] ? Number(a.no) - 1 : i;
-      return { ...a, secim: no + 1, fikir: duzeltilmis ? a.fikir : adaylar[no]?.fikir, puan: ["yarar", "acik", "cekim", "merak"].filter((k) => evet(a?.[k])).length };
+      return { ...a, secim: no + 1, fikir: duzeltilmis ? a.fikir : adaylar[no]?.fikir, puan: ["yarar", "acik", "cekim", "merak"].filter((k) => evet(a?.[k])).length + (sart && evet(a?.sart) ? 2 : 0) };
     })
     .filter((a) => a.fikir && !kimyasalli(a.fikir) && evet(a.yarar) && evet(a.acik) && !/^(?:hayır|false)/i.test(tekSatir(a.beden)))
     .sort((a, b) => b.puan - a.puan || a.secim - b.secim);
@@ -4442,9 +4444,8 @@ async function takimKonusu(env, tarz, ayar) {
     if (adet === 1) return adaylar[0];
     const uygun = adaylar.filter((a) => !OKUNAN_KONU.test(a.fikir.toLocaleLowerCase("tr")));
     ilk ||= uygun[0] || adaylar[0];
-    // Yerel denemede editör, "iki insan ve bir hayvan" istenen denemeye bir robotlu konu seçti: denemenin şartını o da sorar.
-    const sorgu = konuTarifi(konusurMu(ayar, tarz) ? ayar : {}).sorgu + (ayar.deneme ? ` Şu şarta uymayan aday da hayır alır: ${ayar.deneme}` : "");
-    const juri = uygun.length ? await konuJurisi(env, uygun, KONU_SABIR_MS, [], sorgu) : null;
+    // Yerel denemede editör, "iki insan ve bir hayvan" istenen denemeye bir robotlu konu seçti: denemenin şartı ona da sorulur.
+    const juri = uygun.length ? await konuJurisi(env, uygun, KONU_SABIR_MS, [], konuTarifi(konusurMu(ayar, tarz) ? ayar : {}).sorgu, false, ayar.deneme) : null;
     if (juri?.secim) return { fikir: tekSatir(juri.fikir).slice(0, 300), tarz };
     if (!juri && uygun.length) break; // editör susuyor: ikinci tur da okunmaz
   }

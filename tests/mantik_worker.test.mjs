@@ -147,7 +147,7 @@ test("yazarın yazdığı deneme konusu editörden geçer: dört aday yazılır,
   for (const x of [/farklı türde olsun/, /En çok iki kişi/, /İlham/]) assert.ok(!x.test(istekler[0]), String(x));
   const juri = istekler.find((x) => /konu adayı:/.test(x));
   assert.ok(!/kükürt/.test(juri) && YENI.every((x) => juri.includes(x)), juri);
-  assert.match(juri, /"cekim": .*Şu şarta uymayan aday da hayır alır: Kahraman tek bir yetişkin olsun/); // robotlu konu "iki insan, bir hayvan" istenen denemeye seçilmişti
+  assert.match(juri, /"sart": .*istenen şu: "Kahraman tek bir yetişkin olsun[\s\S]*"merak", "sart", "kusur"/); // robotlu konu "iki insan, bir hayvan" istenen denemeye seçilmişti
   assert.deepEqual(konu, { fikir: YENI[1], tarz: "duygu" });
   const [tek, aceleci] = await groqla(yanit, () => takimKonusu(ENV(), "duygu", ayar));
   assert.equal(aceleci.length, 1);
