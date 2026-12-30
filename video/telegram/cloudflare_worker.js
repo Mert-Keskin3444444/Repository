@@ -458,8 +458,13 @@ async function konuHatirla(env, { gecmis, dizin }, yeniler) {
 // Denemenin şartı "iki insan ve bir hayvan, eski kentin taş zemininde" iken istek bir yandan robot, hayvan, efsane istiyor, bir yandan buzlu göl
 // ya da yelken yöntemi veriyordu: yazar hepsini tek cümleye tıkıştırdı ("yıkık kentin taşları arasında koşan robot ... yelkeni yamayarak").
 // Şart isteğin sonunda durunca da sekiz konunun altısı onu atladı: başta söylenir, konu cümlesinde yazması istenir.
+// "Sonunda üç kişi aynı karede" şartı konuya "aynı karede görülür" diye giriyor, kahramanın çocuk ya da yaşlı olması unutuluyordu.
+const SART_OZNESI = [
+  [/iki insan ve bir hayvan/, ' (özne "iki çırak ve köpekleri" ya da "bir anne, oğlu ve kedileri" gibi kurulur)'],
+  [/çocuk ya da yaşlı/, ' (özne her cümlede "[yaşı] yaşındaki [işi]" kalıbıyla yazılan bir çocuk ya da yaşlıdır, her konuda başka yaş ve başka iş; sonunda ona katılan iki kişi de kim olduklarıyla yazılır, "kare" ve "görülür" yazılmaz)'],
+];
 const sartSozu = (sart, adet) => ({
-  bas: `${adet > 1 ? "Hepsinin ortak şartı" : "Şartı"}: ${sart} Şarttaki kişiler ve yer ${adet > 1 ? "her " : ""}konu cümlesinde açıkça yazsın, istenen kişi sayısı tam olsun${/(?<!\p{L})(?:iki|üç)\s/u.test(sart) ? ' (özne "iki çırak ve köpekleri", "bir anne, oğlu ve kedileri" ya da "yaşlı dede ile iki torunu" gibi kurulur)' : ""}; kahraman gerçek bir insandır.`,
+  bas: `${adet > 1 ? "Hepsinin ortak şartı" : "Şartı"}: ${sart} Şarttaki kişiler ve yer ${adet > 1 ? "her " : ""}konu cümlesinde açıkça yazsın, istenen kişi sayısı tam olsun${SART_OZNESI.find(([r]) => r.test(sart))?.[1] || ""}; kahraman gerçek bir insandır, yaşı ve işi şarttaki gibidir. Cümle çekimli fiille biter.`,
   son: "Verilen yöntem şarttaki yere ya da kişilere uymuyorsa onu bırak, o kişilerin o yerde gerçekten yapabileceği başka bir iş bul. Olay baştan sona tek yerde geçer." + (adet > 1 ? " Konuların kişileri şarttaki gibi kalır; meslekleri, eşyaları ve yaptıkları iş birbirinden farklı olsun." : "") + "\n",
 });
 // Daha önce gösterilmiş konulara benzemeyen `adet` fikir döndürür; AI eksik verirse tohumlarla tamamlar.

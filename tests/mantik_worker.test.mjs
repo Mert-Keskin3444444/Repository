@@ -142,7 +142,7 @@ test("yazarın yazdığı deneme konusu editörden geçer: dört aday yazılır,
   };
   const ayar = { sure: 15, sahne: 3, takimTarz: "duygu", deneme: "Kahraman tek bir yetişkin olsun ve elleriyle yakından görünen bir iş yapsın." };
   const [konu, istekler] = await groqla(yanit, () => takimKonusu(ENV({ YAZIM_NOTU: "yazar" }), "duygu", ayar));
-  assert.match(istekler[0], /^4 ayrı video konusu bul\. Hepsinin ortak şartı: Kahraman tek bir yetişkin olsun .* her konu cümlesinde açıkça yazsın, istenen kişi sayısı tam olsun; kahraman gerçek bir insandır\.\nSırasıyla/);
+  assert.match(istekler[0], /^4 ayrı video konusu bul\. Hepsinin ortak şartı: Kahraman tek bir yetişkin olsun .* her konu cümlesinde açıkça yazsın, istenen kişi sayısı tam olsun; kahraman gerçek bir insandır, yaşı ve işi şarttaki gibidir\. Cümle çekimli fiille biter\.\nSırasıyla/);
   // Şartla çelişen sözler (robotlu kahraman, iki kişi sınırı, başka yerin ilhamı) istekte kalmaz.
   for (const x of [/farklı türde olsun/, /En çok iki kişi/, /İlham/]) assert.ok(!x.test(istekler[0]), String(x));
   const juri = istekler.find((x) => /konu adayı:/.test(x));
@@ -156,6 +156,9 @@ test("yazarın yazdığı deneme konusu editörden geçer: dört aday yazılır,
   assert.ok(/farklı türde olsun/.test(sartsiz[0]) && /En çok iki kişi/.test(sartsiz[0]) && /İlham/.test(sartsiz[0]) && !/şart/.test(sartsiz[0].split("Şu eski")[0]), sartsiz[0]);
   const [, ucKisi] = await groqla(yanit, () => takimKonusu(ENV({ YAZIM_NOTU: "yazar" }), "macera", { ...ayar, takimTarz: "macera", deneme: "Aynı sahnelerde iki insan ve bir hayvan birlikte görünsün." }));
   assert.match(ucKisi[0], /istenen kişi sayısı tam olsun \(özne "iki çırak ve köpekleri"/);
+  // Örnek kişi yazılınca model sekiz konunun beşinde onu aynen kopyaladı: kalıp verilir. "Aynı karede görünsün" sözü konuya geçmez.
+  const [, yasli] = await groqla(yanit, () => takimKonusu(ENV({ YAZIM_NOTU: "yazar" }), "tarih", { ...ayar, takimTarz: "tarih", deneme: "Kahraman bir çocuk ya da yaşlı bir insan olsun; sonunda üç kişi aynı karede görünsün." }));
+  assert.match(yasli[0], /"\[yaşı\] yaşındaki \[işi\]" kalıbıyla .* "kare" ve "görülür" yazılmaz/);
   assert.ok(tek.fikir && !/kükür/.test(tek.fikir), tek.fikir);
   // Editör cümleyi düzeltirken kimyasalı yemeğe katarsa o aday da düşer.
   const [secim] = await groqla(() => ({ oylar: [{ no: 1, yarar: "evet", beden: "evet", acik: "evet", cekim: "evet", merak: "evet", fikir: "Yaşlı marangoz sel basan atölyede rafı ipe asılarak tutar, kükürdü çorbaya katar" }] }), () => konuJurisi(ENV(), [{ fikir: YENI[0], tarz: "duygu" }], 9000, [], "?"));
