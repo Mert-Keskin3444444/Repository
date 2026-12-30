@@ -31,7 +31,8 @@ YUZ_GUC = 0.35              # 0,5 de aynı kişiyi çiziyor (portreye benzerlik 
 YUZ_BOY = 640               # kırpılan yüzün çizildiği kenar (piksel)
 YUZ_PAY = 2.2               # kırpığın kenarı / yüzün boyu: saç ve boyun da içinde
 YUZ_IC, YUZ_DIS = 0.62, 0.95     # yüz kutusunun kaç katına kadar bütünüyle yeni, kaç katından sonra bütünüyle eski
-YUZ_EN_COK = 4              # bir karede yakından çizilen yüz sayısı
+YUZ_EN_COK = 4              # her denemede yakından çizilen yüz sayısı
+KALABALIK = 12              # seçilen karede yakından çizilen yüz sayısı: ringin çevresindeki seyircilerin ağzı burnu kaymıştı
 YUZ_OKUNUR = 0.03           # bundan küçük yüz (1280 piksellik karede 38 piksel) izleyene de ulaşmaz
 TANIDIK = 0.2               # karede kişi sayısından çok yüz varsa ya da hayvan varsa yüzün o kişi sayılması için portresine en az benzerliği
 # 0,45 kucaktaki köpeği silip yerine boş bir avuç, 0,35 yatakta duran sağlam elin yerine kapalı bir yumruk çizdi; 0,3 yapışık parmağı yine de ayırıyor
@@ -184,9 +185,9 @@ class Gercek:
         self.dokunulan += yeni is not None
         return yeni or kare
 
-    def yuzleri_ciz(self, kare, yuzler: list[tuple[dict, object]], tohum: int):
+    def yuzleri_ciz(self, kare, yuzler: list[tuple[dict, object]], tohum: int, en_cok: int = YUZ_EN_COK):
         """Karede küçük kalan yüzler tek tek kırpılıp yakından çizilir. yuzler: [(otonom_kimlik.kiyas_yukle()'nin bulduğu yüz, metninin adı)]."""
-        for n, (y, ad) in enumerate(x for x in yuzler[:YUZ_EN_COK] if YUZ_OKUNUR <= x[0]["boy"] < YUZ_KUCUK):
+        for n, (y, ad) in enumerate(x for x in yuzler[:en_cok] if YUZ_OKUNUR <= x[0]["boy"] < YUZ_KUCUK):
             yeni = self._yakindan(kare, y["kutu"], ad, tohum + n, YUZ_GUC)
             if yeni is None:
                 break

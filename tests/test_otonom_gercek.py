@@ -241,6 +241,17 @@ def test_kalabalikta_gecenler_kahramana_benzetilmez(tmp_path, monkeypatch):
     assert _kimler(cizen) == ["the old woman", "yuz", "yuz"] * 2
 
 
+@pytest.mark.parametrize("deneme, sure, yuz", [(1, 0, 12), (3, 0, 12), (1, 1, 4)])
+def test_kalabaligin_kalan_yuzleri_yalniz_secilen_karede_cizilir(tmp_path, monkeypatch, deneme, sure, yuz):
+    """Ringin çevresindeki on iki seyirciden dördü düzeliyor, ötekilerin ağzı burnu kaymış kalıyordu. Süre daraldıysa yalnız dördü çizilir."""
+    sahne = [_yuz(0.1 - n / 1000, (4 * n, 60, 9, 9), BOZUK) for n in range(14)]
+    reddeden = lambda cihaz: lambda kare, soru: [0.0] * len(soru)       # noqa: E731
+    s, cizen, _ = _uret(tmp_path, monkeypatch, IKILI, _iki_portre(sahne), deneme=deneme, denetci=reddeden, sure=sure)
+    denenen = len(cizen.cagri and [x for x in cizen.cagri if x[1] == ("sahne", 0)])
+    assert denenen == deneme and _kimler(cizen).count("yuz") == 2 * (4 * deneme + yuz - 4)
+    assert s["gercek"]["yuz"] == 2 * yuz
+
+
 def test_hayvanli_sahnede_taninmayan_yuze_dokunulmaz(tmp_path, monkeypatch):
     """Yüz bulucu köpeği de yüz sayar: köpeğe insan yüzü çizilmesin."""
     sahne = [_yuz(0.1, iz=KURYE_YUZU), _yuz(0.09, (40, 60, 9, 9), BOZUK)]
