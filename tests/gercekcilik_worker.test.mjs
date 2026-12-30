@@ -460,9 +460,39 @@ test("konunun adını koyduğu eşya ya da ses filmde yoksa bilinir; tanınmayan
   const film = (...x) => ({ sahneler: x.map((olay) => ({ olay, seslendirme: olay })) });
   const F = film("Yaşlı adam karda köpeğini arar.", "Yaşlı adam ağır ağır yürür, izleri takip eder.");
   // Denetimin 41 konuluk denemesinden (#788): zarf, duygu, kişi, beden, yer adı ve "ile kaplı" araç değildir.
-  for (const x of ["Asker asla geri dönmez", "Kadın böyle bir gece görmemişti", "Çocuk özellikle geceyi seçer", "Çoban yayla yolunda kalır", "Kışla nöbetçisi kapıyı açar", "İşçi azimle duvarı örer", "Kadın ısrarla kapıyı çalar", "Genç hırsla koşar", "Çırak hevesle işe başlar", "Anne şefkatle bebeğini sarar", "Bekçi sadakatle bekler", "Gelin mutlulukla döner", "Çocuk şaşkınlıkla bakar", "Yaşlı adam yalnızlıkla boğuşur", "İki kardeş tesadüfle buluşur", "Asker ölümle yüzleşir", "Kadın geçmişiyle yüzleşir", "Yaşlı adam hafızasıyla savaşır", "Kız gülümsemesiyle herkesi kandırır", "Palyaço kahkahayla güler", "Boksör mücadeleyle kazanır", "Asker canıyla öder", "İşçi tüm gücüyle iter", "Adam bacağıyla kapıyı iter", "Dağcı buzla kaplı duvara tırmanır", "Kaptan fırtınayla boğuşarak ilerler", "Kurtla karşılaşan çoban kaçar", "Yaşlı kadın komşusuyla barışır", "Ayşe ile Mehmet kaçar", "Çoban ile köpeği dağda kalır", "Kız tarla yolunda kaybolur", "Kemancı kendi sesinden korkar", "Çocuk annesinin sesinden uzaklaşır", "Işıkla dolu odada uyanır", "Fenerle dolu sokakta koşar", "Halatla örülü köprüden geçer"]) assert.equal(konununAraci(x, F), "", x);
+  for (const x of ["Asker asla geri dönmez", "Kadın böyle bir gece görmemişti", "Çocuk özellikle geceyi seçer", "Çoban yayla yolunda kalır", "Kışla nöbetçisi kapıyı açar", "İşçi azimle duvarı örer", "Kadın ısrarla kapıyı çalar", "Genç hırsla koşar", "Çırak hevesle işe başlar", "Anne şefkatle bebeğini sarar", "Bekçi sadakatle bekler", "Gelin mutlulukla döner", "Çocuk şaşkınlıkla bakar", "Yaşlı adam yalnızlıkla boğuşur", "İki kardeş tesadüfle buluşur", "Asker ölümle yüzleşir", "Kadın geçmişiyle yüzleşir", "Yaşlı adam hafızasıyla savaşır", "Kız gülümsemesiyle herkesi kandırır", "Palyaço kahkahayla güler", "Boksör mücadeleyle kazanır", "Asker canıyla öder", "İşçi tüm gücüyle iter", "Adam bacağıyla kapıyı iter", "Dağcı buzla kaplı duvara tırmanır", "Kaptan fırtınayla boğuşarak ilerler", "Kurtla karşılaşan çoban kaçar", "Yaşlı kadın komşusuyla barışır", "Ayşe ile Mehmet kaçar", "Çoban ile köpeği dağda kalır", "Kız tarla yolunda kaybolur", "Kemancı kendi sesinden korkar", "Çocuk annesinin sesinden uzaklaşır", "Işıkla dolu odada uyanır", "Fenerle dolu sokakta koşar", "Halatla örülü köprüden geçer", "Neyle karşılaşacağını bilmeyen adam mağaraya girer"]) assert.equal(konununAraci(x, F), "", x);
   for (const [x, arac] of [["Kız uçurtmasıyla çatıdan iner", "uçurtmasıyla"], ["Demirci çekiciyle zinciri kırar", "çekiciyle"], ["Asker telsiz ile yardım ister", "telsiz"], ["Kör adam bastonuyla yolu bulur", "bastonuyla"], ["Çoban sürüsünü kaval sesinden bulur", "kaval sesi"], ["Dağcı köpeğini havlama sesinden bulur", "havlama sesi"]]) assert.equal(konununAraci(x, F), arac, x);
   for (const [x, f] of [["Balıkçı teknesiyle açılır", "Balıkçı sandalı dalgalara iter."], ["Kör adam bastonuyla yolu bulur", "Kör adam değneğini yere vurur."], ["Baba bebeği ağlama sesinden bulur", "Bebek enkazın altında ağlıyordu."], ["Bekçi el feneriyle çocuğu arar", "Bekçinin fenerinin ışığı söner."]]) assert.equal(konununAraci(x, film(f)), "", x);
   // Eski hazır senaryonun olayı İngilizcedir, dizi bölümünün konusu uzundur: ikisinde de susulur.
   assert.equal(konununAraci("Kız uçurtmasıyla çatıdan iner", film("The girl runs over the roof.")), "");
+});
+
+test("tamirci sahnesi yağmurlu sokağa taşınmaz, yatakta uyuyan dede saatçinin tarifini almaz", () => {
+  const SOKAK = "Dark cobblestone street, wet and reflective. The narrow alleyway lies on the left, the closed wooden shop doors stand on the right. Nighttime under a heavy charcoal sky, torrential rain falling vertically";
+  const KIZ = "A woman in her early 20s, slender build, pale skin, deep hazel eyes, messy chestnut hair, wearing a long dark navy wool coat, charcoal grey cotton trousers and worn black leather boots";
+  const SAATCI = { ad: "the watchmaker", tarif: "an elderly man with white thinning hair, wrinkled skin, wearing a stained beige canvas apron over a grey linen shirt" };
+  const KOSAR = "She runs from right to left toward the distant shop lights, the vintage watch pressed against her chest";
+  const TEZGAH = "She leans forward, offering the vintage watch to the watchmaker. The workbench is covered in fine metallic dust and tiny gears";
+  const YATAK = "She leans over the bed, pressing the ticking vintage watch against the ear of the sleeping grandfather";
+  const yaz = (cumleler = [KOSAR, TEZGAH, YATAK], { yerler = ["", "Inside the small dark workshop, wooden counters and cluttered tools", "Inside the dim bedroom, soft shadows and a heavy wooden bed"], ikinci = SAATCI, dunya = SOKAK } = {}) =>
+    olc({ ...paket({ dunya, karakter: KIZ, ikinci, nesne: { ad: "the vintage watch", tarif: "a palm-sized circular brass timepiece with a cracked glass face" } }), sahneler: cumleler.map((x, i) => ({ yer: yerler[i], ara: "", seslendirme: paket().sahneler[i].seslendirme, prompt: `${x}. Waist-up medium shot, 50mm lens` })) }, "duygu", "Genç kız, hasta dedesinin eski saatini gece yağmurunda kapı kapı dolaşıp tamir ettirir");
+  const a = yaz(), s = a.sahneler.map((x) => x.prompt);
+  assert.match(s[1], /Inside the small dark workshop/);
+  assert.doesNotMatch(s[1], /cobblestone/);
+  assert.match(s[2], /Inside the dim bedroom/);
+  assert.match(s[1], /Second character: the watchmaker/);
+  assert.doesNotMatch(s[2], /Second character/);
+  assert.ok(a.kusurlar.some((k) => /ucuncu alanında yazılmamış/.test(k)), a.kusurlar.join(" | "));
+  // Odasının eşyasını anmayan son sahne eskisi gibi ana mekâna döner.
+  assert.match(yaz([KOSAR, TEZGAH, "She lifts the ticking watch high and laughs, shoulders loose"]).sahneler[2].prompt, /cobblestone street/);
+  // Yazar aynı kişiyi genel adla ("the old man") anlatmışsa dede o olabilir; saatçinin adı geçen sahnede ve dedeli saatte de kişi değişmez.
+  assert.match(yaz(undefined, { ikinci: { ...SAATCI, ad: "the old man" } }).sahneler[2].prompt, /Second character: the old man/);
+  for (const x of ["She hugs the watchmaker tightly, her grandfather's cap in her hand", "The old man lifts the watch to the lamp and smiles, his hands steady", "The watchmaker winds the tall grandfather clock on the wall, sleeves rolled"]) {
+    const b = yaz([KOSAR, TEZGAH, x]);
+    assert.match(b.sahneler[2].prompt, /Second character: the watchmaker/, x);
+    assert.ok(!b.kusurlar.some((k) => /ucuncu alanında yazılmamış/.test(k)), x);
+  }
+  // Kahraman yaşlı bir adamsa dede kendisidir.
+  const dede = olc({ ...paket({ dunya: SOKAK, karakter: ADAM.replace("early forties", "late seventies"), ikinci: SAATCI }), sahneler: ["He runs toward the shop lights", "He hands the watch to the watchmaker", "The grandfather lifts the ticking watch high and laughs"].map((x) => ({ yer: "", ara: "", seslendirme: paket().sahneler[0].seslendirme, prompt: `${x}. Waist-up medium shot, 50mm lens` })) }, "duygu", "Dede eski saatini tamir ettirir");
+  assert.ok(!dede.kusurlar.some((k) => /ucuncu alanında yazılmamış/.test(k)), dede.kusurlar.join(" | "));
 });
