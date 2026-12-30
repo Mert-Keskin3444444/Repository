@@ -13,7 +13,7 @@ const NEDENLER = [
 ];
 const nedenAdi = (not) => NEDENLER.find(([d]) => d.test(not))?.[1] || "başka neden";
 
-export const podSonucu = (env, { ok, not }) =>
+export const podSonucu = async (env, { ok, not } = {}) => // kaydedilemezse pod açma yine de sürer
   env.CHAT_MEMORY.put(KAYIT, JSON.stringify({ ts: Date.now(), ok, neden: ok && !/zaten açık/.test(not) ? "açıldı" : nedenAdi(String(not)) })).catch(() => {});
 
 /** Yazarın son işi: "başladı" kaldıysa iş yarıda kesilmiştir. iz: hangi model neden düştü; tırnak içi (senaryodan parça olabilir) ve uzun kimlikler atılır. */

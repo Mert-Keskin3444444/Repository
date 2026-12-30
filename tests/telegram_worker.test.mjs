@@ -788,7 +788,7 @@ test("webhook koruması: anahtar kaydedilir, anahtarsız ve yanlış anahtarlı 
   assert.deepEqual(await (await worker.fetch(new Request("https://w/saglik"), b.env, {})).json(), { ok: true, nobet }, "anahtarsıza yalnız ayakta olduğu ve son turunun saati söylenir");
   assert.ok(Date.now() - Date.parse(nobet) < 60000, "nöbetçinin son çalışması dışarıdan görülür");
   assert.match(hazirlik, /1\. deneme: konu çıkmadı/);
-  assert.deepEqual(kalan, { ok: true, webhook_koruma: "on", telegram_anahtarla_ulasti: true, yayin_modu: "manuel", runpod: "v2", runpod_yetki: "acik", yazar: "", ortak: false, koc: "henüz ölçülmedi; son okuma: video listesi boş", baglanti: "YouTube açık (izin süresi bilinmiyor)", dis_nobet: "", otopilot: "kapalı • kuyruk 0 iş (0 deneme), seri 0 • hazır senaryo yok", hazir_senaryo: 0, hazir_puan: [] });
+  assert.deepEqual(kalan, { ok: true, webhook_koruma: "on", telegram_anahtarla_ulasti: true, yayin_modu: "manuel", runpod: "v2", runpod_yetki: "acik", yazar: "", ortak: false, koc: "henüz ölçülmedi; son okuma: video listesi boş", baglanti: "YouTube açık (izin süresi bilinmiyor); başka hesap yok, şimdiye dek bağlanan: 0", dis_nobet: "", otopilot: "kapalı • kuyruk 0 iş (0 deneme), seri 0 • hazır senaryo yok", hazir_senaryo: 0, hazir_puan: [] });
   await worker.scheduled({}, b.env);
   assert.equal(kayitlar(b).length, 1);
 });
@@ -3847,13 +3847,14 @@ const SAGLAM = { istek: "Fener sönmeden kapıya ulaşmak", sonuc: "oldu", olmaz
 test("hazırlıkta iki hikâye ayrı ayrı okunur: az kusurlusu, eşitse puanı yüksek olan seçilir", async () => {
   const kusurlu = { ...SAGLAM, sonuc: "boşta", olmaz: "Robot kapıyı eliyle söker", puan: { kanca: 9, merak: 9, surpriz: 9, duygu: 9, akis: 12 } };
   const YOL = ["Robot birinci yoldan sisin içine koşar ve feneri söner.", "Robot ikinci yoldan sisin içine koşar ve feneri söner."];
+  let fikir;
   const dene = async (...cevap) => {
     let yazilan = 0;
     const b = hazirKur({
       groq: (g) => {
         const m = g.messages[1].content;
         if (kararIstegi(g)) return { adaylar: [aday("Yaşlı balıkçı kopan halata asılıp batan kayığı buz tutmuş iskeleye çekerken iskele çöker", 9)] };
-        if (juriIstegi(g)) return JURI;
+        if (juriIstegi(g)) return fikir ? { fikir, oylar: [oy(1, { fikir })] } : JURI;
         if (elestiriIstegi(g)) return {};
         return m.includes("Şimdi SENİN konun") ? { ...paket(6), sahneler: paket(6).sahneler.map((x, i) => (i === 1 ? { ...x, olay: YOL[yazilan++] } : x)) } : paket(6);
       },
@@ -3877,6 +3878,11 @@ test("hazırlıkta iki hikâye ayrı ayrı okunur: az kusurlusu, eşitse puanı 
   assert.match((await dene({ ...SAGLAM, olmaz: "Yok, olay gerçekçi", sans: null, ayni: false }, { ...SAGLAM, olmaz: "Yok olan köprüde koşuyor", yeni: "Yok, son söz görüneni söylüyor" }))[1], /kusuru yok \/ olmaz iş\+bilinen final,/);
   // Konunun canlısını ya da nedenini atan hikâye geride kalır.
   assert.match((await dene({ ...SAGLAM, eksik: "Develer hiç görünmüyor, koku yerine ayak tabanı var" }, { ...SAGLAM, eksik: "Yok" }))[1], /kusuru konudan sapma \/ yok,.*: 2\. seçildi/);
+  // Konunun adını koyduğu araç filmde hiç geçmiyorsa editör görmese de kod görür; bedeniyle yaptığı iş ve eş adlı araç sapma değildir.
+  for (const [konu, kusur] of [["Yaşlı balıkçı batan kayığı düdüğüyle iskeleye çağırırken iskele buz tutup çöker", "konudan sapma"], ["Yaşlı balıkçı elleriyle tuttuğu batan kayığı buz tutmuş iskeleye çekerken iskele çöker", "yok"], ["Yaşlı balıkçı lambasıyla batan kayığı aydınlatıp iskeleye çekerken iskele çöker", "yok"]]) {
+    fikir = konu;
+    assert.match((await dene(SAGLAM, SAGLAM))[1], new RegExp(`kusuru ${kusur} / ${kusur},`), konu);
+  }
   // Okunamayan hikâye geride kalır; ikisi de okunamazsa ilkiyle sürer.
   assert.deepEqual(await dene(null, kusurlu), [2, "hikâye kusuru ? / unutulan istek+olmaz iş, söz kusuru 0/0, puanı ?/46: 2. seçildi (gpt-oss-120b)"]);
   assert.equal((await dene())[0], 1);

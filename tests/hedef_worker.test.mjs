@@ -94,10 +94,16 @@ test("alanı eksik ya da bozuk günlük kayıt atlanır, ekranda NaN çıkmaz", 
 });
 
 test("rapor izni yoksa yaklaşık olduğu yazılır ve izin düğmesi çıkar; bir günlük kesintide eski rapor durur", async () => {
-  const b = kur({ izlenme: null, kv: { kanal_gunluk: JSON.stringify([{ gun: gunu(60), abone: 1, izlenme: 200000 }]) } });
+  const kv = { kanal_gunluk: JSON.stringify([{ gun: gunu(60), abone: 1, izlenme: 200000 }]) };
+  const bagla = (x) => x.son().reply_markup.inline_keyboard.flat().some((d) => d.callback_data === "/youtube_bagla");
+  const b = kur({ izlenme: null, kv: { ...kv, koc: JSON.stringify({ ts: 1, hata: "izin", videolar: {} }) } });
   await b.dokun("/kazanc");
   assert.match(b.son().text, /<b>300\.000<\/b> \/ 3\.000\.000 izlenme[^]*yaklaşık hesaplandı/);
-  assert.ok(b.son().reply_markup.inline_keyboard.flat().some((x) => x.callback_data === "/youtube_bagla"));
+  assert.ok(bagla(b));
+  const nedensiz = kur({ izlenme: null, kv: { ...kv, koc: JSON.stringify({ ts: 1, hata: "403", videolar: {} }) } });
+  await nedensiz.dokun("/kazanc");
+  assert.match(nedensiz.son().text, /yaklaşık hesaplandı/);
+  assert.ok(!bagla(nedensiz), "nedeni bilinmeyen redde yeniden bağlama istenmez");
   const c = kur({ engaged: false });
   await c.dokun("/kazanc");
   assert.equal(c.kayit().shorts, 410000);
