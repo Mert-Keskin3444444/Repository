@@ -524,6 +524,27 @@ test("denemeler: senaryoyu yazar yazarken hak düşülmüş durur, senaryo çık
     assert.deepEqual([b.acilan(), JSON.parse(b.store.get("otopilot_deneme")).acilis], [0, 0]);
   }));
 
+test("denemeler: senaryosu yazılamayan saat bitti sayılmaz, dört kez denenir ve sonraki saate kalır", () =>
+  saatle(async (ilerlet) => {
+    const b = kur({ ...DENEME, kv: { otopilot_deneme: { bas: 1 } } });
+    const istenen = [];
+    const yazar = async (_, init) => { // işi alır ama modeller susar, senaryo çıkmaz: fabrikaYaz hakkı geri verir
+      if (init?.method !== "POST") return Response.json({ suruyor: false });
+      if (JSON.parse(init.body).fabrika.ac) istenen.push(new Date(Date.now() + 3 * SAAT).toISOString().slice(11, 16));
+      const k = b.json("otopilot_deneme");
+      b.store.set("otopilot_deneme", JSON.stringify({ ...k, acilis: 0 }));
+      return new Response("alindi");
+    };
+    b.env.YAZAR = { idFromName: (n) => n, get: () => ({ fetch: yazar }) };
+    ilerlet(15 * DK);
+    for (let i = 0; i < 20; i++) { await b.zaman(); ilerlet(15 * DK); }
+    assert.deepEqual([istenen, b.acilan()], [["09:05", "09:35", "10:05", "10:35"], 0]);
+    assert.match(b.haberler().at(-1), /senaryosu yazılamadı\. Sonraki saatte yeniden denerim/);
+    ilerlet(60 * DK); // 15:05
+    await b.zaman();
+    assert.equal(istenen.length, 5);
+  }));
+
 test("denemeler: tek seferlik saat yalnız o gün çalışır, kaçan saat sonrakine eklenmez", () =>
   saatle(async (ilerlet) => {
     const b = kur({ ...DENEME, env: { DENEME_SAATLERI: "09:00,15:00,21:00,2026-12-30 10:30,2026-12-29 11:30, bozuk" }, kv: { otopilot_deneme: { bas: SABAH + 14 * SAAT } } });

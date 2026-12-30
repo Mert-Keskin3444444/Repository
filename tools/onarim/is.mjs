@@ -4,9 +4,10 @@ import { cpus, tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { dersYazisi, eskiNedenler } from "./ders.mjs";
+import { bosYer, HAZIR_SINIRI, hazirAciklama, hazirAdaylar } from "./hazir_yama.mjs";
 import { hataIstemi, izi } from "./istem.mjs";
 import { kafeste } from "./kafes.mjs";
-import { eksikIs, eriyenListe, fazlaIs, kapidanGecir, KENDI_DOSYA, korunanYer, ozellikAlani, yamaOku } from "./kapi.mjs";
+import { eksikIs, eriyenListe, fark, fazlaIs, kapidanGecir, KENDI_DOSYA, korunanYer, ozellikAlani, sinirla, yamaOku } from "./kapi.mjs";
 import { bozukMaske, hataKaynagi } from "./kaynak.mjs";
 import { ornekKaset } from "./ornek.mjs";
 
@@ -83,6 +84,40 @@ async function hataKaldiMi(klasor, kaset, tohumlar, once, dosyalar) {
   return "";
 }
 
+/** Oynatmada görülen ilk hata, onarım için gerekenleriyle: { hata, bozuk, kosan }; hata yoksa null. */
+function gorulen(s, dosyalar, aranan = null) {
+  const hata = aranan ? s.hatalar.find((h) => ayniHata(h, aranan)) : s.hatalar[0];
+  if (!hata) return null;
+  const kusurlu = s.mesajlar.find((m) => m.bozuk?.length && !/^Hata:/.test(m.metin));
+  return { hata: { ...hata, mesaj: `${hata.mesaj} ${kusurlu?.kusur || ""}`.trim() }, bozuk: ["EkranKusuru", "TelegramReddi"].includes(hata.ad) ? bozukMaske(hata.bozuk || kusurlu?.bozuk || [], dosyalar) : [], kosan: s.kosan || {} };
+}
+/**
+ * Yapay zekâsız onarım: bilinen hata türlerinin düzeltmeleri sırayla oynatılır. Biri hatayı bir adım öteye taşıyorsa oradan sürdürülür (en çok üç adım).
+ * dene(yeni) → "" ya da neden: hatanın bütün denemeleri. Dönen: hatayı kapatanlar, en iyisi önce: [{ yeni, not, duzey }]. duzey 2: ekranda boş ya da uymayan söz kalıyor.
+ */
+export async function hazirYamalar({ dosyalar, kaset, hata, bozuk, kosan, tohum = 1, dene }) {
+  const kapatan = [], gorulenler = new Set();
+  let sira = [{ yeni: {}, adim: 1, notlar: [], duzey: 0, hata, bozuk, kosan }], hak = HAZIR_SINIRI;
+  while (sira.length && hak > 0 && !kapatan.some((x) => x.duzey < 2)) {
+    const adaylar = sira.flatMap((x) => hazirAdaylar({ ...x, dosyalar: { ...dosyalar, ...x.yeni } }).map((a) => ({ ...x, yeni: { ...x.yeni, [a.dosya]: a.kod }, notlar: [...x.notlar, a.not], duzey: Math.max(x.duzey, a.duzey) }))).sort((a, b) => a.duzey - b.duzey).slice(0, hak);
+    hak -= adaylar.length;
+    sira = [];
+    for (const s of await yanYana(adaylar, async (x) => {
+      const yamali = { ...dosyalar, ...x.yeni }, s = await kopyada(yamali, (k) => oynat(k, { ...kaset, izle: true }, tohum));
+      if (s.cokme) return null;
+      const kalan = gorulen(s, yamali);
+      if (kalan) return { sonraki: { ...x, ...kalan, adim: x.adim + 1 } };
+      return sinirla(dosyalar, x.yeni).hata || (await dene(x.yeni)) ? null : { kapatan: { yeni: x.yeni, not: x.notlar[0], duzey: Math.min(2, x.duzey + (bosYer(s.mesajlar) ? 2 : 0)), adim: x.adim } };
+    })) {
+      if (s?.kapatan) kapatan.push(s.kapatan);
+      const y = s?.sonraki, iz = y && `${y.hata.mesaj} ${izi(y.hata.yigin)[0]?.dosya}:${izi(y.hata.yigin)[0]?.satir}`;
+      // Hata yerinden kıpırdamadıysa aday işe yaramamıştır; aynı yeni yere varan ikinci aday da sayılmaz.
+      if (y && y.adim <= 3 && y.hata.ad !== "TelegramReddi" && iz !== `${hata.mesaj} ${izi(hata.yigin)[0]?.dosya}:${izi(hata.yigin)[0]?.satir}` && !gorulenler.has(iz)) sira.push(y), gorulenler.add(iz);
+    }
+  }
+  return kapatan.sort((a, b) => a.duzey - b.duzey || a.adim - b.adim);
+}
+
 /** Yapay zekânın okumak istediği işlevler ("OKU: panel.js:tarih"); yama yazdıysa ya da adı listede yoksa []. */
 export const okunacaklar = (metin, kalan) => (yamaOku(metin).length ? [] : [...String(metin).matchAll(/OKU:\s*[`*]*([\w-]+\.js:\w+)/g)].map((m) => m[1]).filter((x) => kalan.includes(x)).slice(0, 3));
 
@@ -110,33 +145,42 @@ export async function hataOnar({ dosyalar, kaset, sor, testler, eski = [], onari
     const bozuk = ["EkranKusuru", "TelegramReddi"].includes(hata.ad) ? bozukMaske(hata.bozuk || kusurlu?.bozuk || [], dosyalar) : [];
     const ders = [dersYazisi(`${hata.ad}: ${hata.mesaj} ${bozuk.length ? kusurlu?.kusur || "" : ""}`, onarimlar), eskiNedenler(eski)].filter(Boolean).join("\n");
     if (iz.every((x) => korunanYer(dosyalar, x))) return { durum: "birakildi", not: "Hata kendim değiştiremediğim kodda: pod, para, anahtar, giriş, yayın ya da izleyiciye yazı.", denemeler };
-    const saglam = await ekranlariCek(klasor);
+    const saglam = await ekranlariCek(klasor), tohumlar = [...new Set([tohum, 1, 2, 3])];
+    const dene = (yeni) => kopyada({ ...dosyalar, ...yeni }, (yamali) => hataKaldiMi(yamali, kaset, tohumlar, once, dosyalar));
+    /** Sağlam ekranlar aynı mı, bütün testler geçiyor mu? Geçiyorsa "". */
+    const saglamMi = (yeni) => kopyada({ ...dosyalar, ...yeni }, async (yamali) => {
+      const simdi = await ekranlariCek(yamali);
+      const bozulan = Object.keys(saglam).find((e) => !saglam[e].hata && JSON.stringify(simdi[e]) !== JSON.stringify(saglam[e])); // zaten bozuk açılan ekran değişmeli
+      return bozulan ? `Yama sağlam veriyle açılan ${bozulan} ekranını değiştirdi` : testler(yeni);
+    });
+    // Önce bilinen düzeltmeler: yapay zekânın hakkını yemez. Ekranda boş yer bırakanı yedekte bekler, yapay zekâ daha iyisini yazamazsa o girer.
+    const hazir = await hazirYamalar({ dosyalar, kaset, tohum, dene, ...gorulen({ ...once, kosan }, dosyalar, kaset.hata) });
+    const hazirDene = async (liste) => {
+      for (const x of liste.slice(0, 3)) if (!(await saglamMi(x.yeni))) return { durum: "onarildi", not: hazirAciklama(x.not), yeni: x.yeni, model: "hazır düzeltme", denemeler };
+      return null;
+    };
+    const cabuk = await hazirDene(hazir.filter((x) => x.duzey < 2));
+    if (cabuk) return cabuk;
+    const yedek = hazir.filter((x) => x.duzey > 1);
+    const ipucu = yedek.length ? `A MECHANICAL FIX THAT STOPS THE ERROR but leaves an empty or odd word on the screen; write a better one at the same place:\n${Object.entries(yedek[0].yeni).map(([ad, kod]) => { const f = fark(dosyalar[ad], kod); return `${ad}\n${f.cikan.map((x) => `- ${x}`).join("\n")}\n${f.eklenen.map((x) => `+ ${x}`).join("\n")}`; }).join("\n").slice(0, 900)}` : "";
     let istenen = [];
     for (let i = 0; i < DENEME_HAKKI; i++) {
       const { kaynak, kalan } = hataKaynagi({ dosyalar, hata, bozuk, kosan, istenen });
-      const { metin, hata: susan, model } = await sor(hataIstemi({ hata, kaynak, kalan, bozuk, kusur: kusurlu?.kusur, kaset, dosyalar, once: denemeler, ders }), { son: i === DENEME_HAKKI - 1 });
-      if (!metin) return { durum: "ertele", not: susan, denemeler };
+      const { metin, hata: susan, model } = await sor(hataIstemi({ hata, kaynak, kalan, bozuk, kusur: kusurlu?.kusur, kaset, dosyalar, once: denemeler, ders: [ipucu, ders].filter(Boolean).join("\n") }), { son: i === DENEME_HAKKI - 1 });
+      if (!metin) return (await hazirDene(yedek)) || { durum: "ertele", not: susan, denemeler };
       const okunacak = okunacaklar(metin, kalan);
       if (okunacak.length && !istenen.length) {
         istenen = okunacak; // okumak deneme sayılmaz, ama bir kez istenebilir
         i--;
         continue;
       }
-      const neden = await (async () => {
-        const g = kapidanGecir(dosyalar, yamaOku(metin));
-        if (g.hata) return g.hata;
-        return kopyada({ ...dosyalar, ...g.yeni }, async (yamali) => {
-          const kaldi = await hataKaldiMi(yamali, kaset, [...new Set([tohum, 1, 2, 3])], once, dosyalar);
-          if (kaldi) return kaldi;
-          const simdi = await ekranlariCek(yamali);
-          const bozulan = Object.keys(saglam).find((e) => !saglam[e].hata && JSON.stringify(simdi[e]) !== JSON.stringify(saglam[e])); // zaten bozuk açılan ekran değişmeli
-          if (bozulan) return `Yama sağlam veriyle açılan ${bozulan} ekranını değiştirdi`;
-          return (await testler(g.yeni)) || { yeni: g.yeni };
-        });
-      })();
-      if (neden.yeni) return { durum: "onarildi", not: aciklama(metin), yeni: neden.yeni, model, denemeler };
+      const g = kapidanGecir(dosyalar, yamaOku(metin));
+      const neden = g.hata || (await dene(g.yeni)) || (await saglamMi(g.yeni));
+      if (!neden) return { durum: "onarildi", not: aciklama(metin), yeni: g.yeni, model, denemeler };
       denemeler.push({ yama: metin, neden, model });
     }
+    const sonCare = await hazirDene(yedek);
+    if (sonCare) return sonCare;
     return { durum: "birakildi", not: "Üç denemede de bütün denemelerden geçen bir çözüm bulamadım.", denemeler, yine: true };
   });
 }
@@ -149,7 +193,7 @@ export const testEt = (depo, yeni) =>
   geciciKlasor(async (kopya) => {
     cpSync(depo, kopya, { recursive: true, filter: (yol) => !/[\\/](?:\.git|node_modules)$/.test(yol) });
     for (const [ad, kod] of Object.entries(yeni)) writeFileSync(join(kopya, "video/telegram", ad), kod);
-    const liste = readdirSync(join(kopya, "tests")).filter((f) => f.endsWith(".test.mjs") && !f.startsWith("onarici")).map((f) => join("tests", f)); // onarıcının kendi denemesi: yama ona dokunamaz
+    const liste = readdirSync(join(kopya, "tests")).filter((f) => f.endsWith(".test.mjs") && !f.startsWith("onarici")).map((f) => join("tests", f)); // onarıcının kendi denemesi: yama ona dokunamaz, kafes içinde kafes de açılmaz
     const kos = (l) => kafeste(["--test", "--test-reporter=tap", ...l], { cwd: kopya, saniye: 300, yerelAg: true });
     const s = await kos(liste);
     if (s.kod === 0) return "";

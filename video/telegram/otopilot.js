@@ -434,13 +434,14 @@ export async function otopilotZamanlayici(o, bakiye, acikPod) {
   const [kuyruk, gecmis, harcama] = await Promise.all([a.kuyrukOku(env), gecmisOku(o), oku(o, "pod_harcama")]);
   if (!acikPod && d.deneme) {
     if (simdi - d.son < ARA_MS || (await a.yazarDurumu(env, "fabrika")).suruyor) return;
-    // Yazar podu senaryo bitince açar: hazır senaryo hâlâ duruyorsa pod onu hiç almamıştır.
-    const alinmadi = kalan > 0 && (await a.kvGet(env, "otofabrika_hazir"));
+    // Yazar podu senaryo bitince açar: hazır senaryo hâlâ duruyorsa pod onu hiç almamıştır. Denemenin tek işi podda sıfıra iner: duruyorsa ya pod açılmamış ya da senaryo yazılamamıştır.
+    const hazir = await a.kvGet(env, "otofabrika_hazir");
+    const alinmadi = kalan > 0 && (hazir || ayar.deneme);
     const acilmadi = d.acilamadi || alinmadi;
     if (!acilmadi && !araliksiz) return kaydet({ bitti: true });
-    if (acilmadi && !araliksiz && d.deneme >= EN_COK_DENEME && !ayar.deneme) { // denemenin boş H100'ü saatinin sonuna kadar aranır
+    if (acilmadi && !araliksiz && d.deneme >= EN_COK_DENEME && !(ayar.deneme && (hazir || d.acilamadi))) { // denemenin boş H100'ü saatinin sonuna kadar aranır
       await kaydet({ bitti: true, verilen: d.verilen - (d.pay || 0) }); // üretilemeyen pay sonraki saate kalır
-      return haber(o, [`${d.neden || "⏳ Pod açılamadı."} Sonraki saatte yeniden denerim.`], [[dugme("▶️ Şimdi Dene", "/uret_baslat")]]);
+      return haber(o, [`${ayar.deneme && !d.acilamadi && !hazir ? "✍️ Deneme videosunun senaryosu yazılamadı." : d.neden || "⏳ Pod açılamadı."} Sonraki saatte yeniden denerim.`], [[dugme("▶️ Şimdi Dene", "/uret_baslat")]]);
     }
     if (acilmadi) d.verilen -= d.pay || 0;
     else {

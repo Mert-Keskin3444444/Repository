@@ -5,7 +5,8 @@ import { metinleri, tuslari } from "./gelistir.mjs";
 import { dersYazisi, eskiNedenler } from "./ders.mjs";
 import { aciklama, DENEME_HAKKI, ekranlariCek, hataOnar, kopyada, okunacaklar, oynat } from "./is.mjs";
 import { BICIM, DAGITICI, islevParcasi, YARDIMCILAR, YASAKLAR } from "./istem.mjs";
-import { eksikIs, eriyenListe, fark, fazlaIs, kapidanGecir, tehlikeliDugme, yamaOku } from "./kapi.mjs";
+import { yanlisAdaylar } from "./hazir_yama.mjs";
+import { eksikIs, eriyenListe, fark, fazlaIs, kapidanGecir, sinirla, tehlikeliDugme, yamaOku } from "./kapi.mjs";
 import { islevler } from "./kaynak.mjs";
 import { ornekKaset } from "./ornek.mjs";
 
@@ -147,11 +148,45 @@ export async function yanlisOnar({ dosyalar, kaset, istek, sor, testler, eski = 
     const veri = Object.entries(maskeli.kv).filter(([k, v]) => v !== null && once.okunan.includes(k) && k !== "hata_defteri").map(([k, v]) => `${k} = ${kisaca(v, 900)}`).join("\n").slice(0, 3000);
     const dis = maskeli.ag.filter((x) => /^\s*[[{]/.test(x.govde || "")).map((x) => `${x.metot} ${x.url.split("?")[0]} = ${kisaca(x.govde, 500)}`).slice(-4).join("\n").slice(0, 1200);
     const ekran = metinleri(once.mesajlar), ders = [dersYazisi(sikayet, onarimlar, 1200), eskiNedenler(eski)].filter(Boolean).join("\n");
+    const bas = `COMPLAINT (data):\n<<<\n${sikayet}\n>>>\n\nSCREEN ${maskeli.veri?.callback_query?.data || ""}, opened at ${istanbul(kaset.ts)} Istanbul time (UTC+3):\n${ekran}\n\nSTORED DATA THE BOT READ (data):\n${veri}${dis && `\n\nEXTERNAL ANSWERS (data):\n${dis}`}`;
+    /** Kapıdan geçen düzeltme: ekran değişti mi, ötekiler sağlam mı, ikinci göz beğendi mi, testler geçiyor mu? { yeni, fark } | { hata } | { ertele } */
+    const denetle = (yamalar) => kopyada({ ...dosyalar, ...yamalar }, async (yamali) => {
+      const [sonra, asilSonra] = await Promise.all([oynat(yamali, maskeli), oynat(yamali, kaset)]);
+      const kusur = ekranKusuru(once, sonra, maskeli, dosyalar) || ekranKusuru(asilOnce, asilSonra, kaset, dosyalar);
+      if (kusur) return { hata: kusur };
+      if (metinleri(sonra.mesajlar) === ekran) return { hata: "Yama ekranda hiçbir şeyi değiştirmedi" };
+      const simdi = await ekranlariCek(yamali);
+      const bozulan = Object.keys(simdi).find((e) => !saglam[e].hata && (simdi[e].hata || ekranKusuru({ ...saglam[e], kv: {} }, { ...simdi[e], hatalar: [], kv: {} }, { kv: {} }, dosyalar)));
+      if (bozulan) return { hata: `Yama ${bozulan} ekranını bozdu` };
+      // Ortak bir işlev düzelince başka ekranlar da değişir: doğru mu, ikinci göz onlara da bakar.
+      const degisen = Object.keys(simdi).map((e) => [e, satirFarki(saglam[e], simdi[e])]).filter(([, f]) => f.once.length + f.simdi.length);
+      const acilmayan = degisen.map(([e]) => [e, simdi[e].mesajlar.find((m) => m.kusur || /^Hata:/.test(m.metin))]).find(([, m]) => m);
+      if (acilmayan) return { hata: `Yama ${acilmayan[0]} ekranını da değiştirdi ama orası bozuk: ${(acilmayan[1].bozuk?.[0] || acilmayan[1].metin.split("\n")[0]).slice(0, 120)}${degersiz(dosyalar, yamalar)}` };
+      const baska = degisen.slice(0, 5).map(([e, f]) => `${e}\n${[...f.once.map((x) => `- ${x}`), ...f.simdi.map((x) => `+ ${x}`)].join("\n")}`).join("\n");
+      const kod = Object.entries(yamalar).map(([ad, k]) => fark(dosyalar[ad], k)).flatMap((f) => [...f.cikan.map((s) => `- ${s}`), ...f.eklenen.map((s) => `+ ${s}`)]).join("\n");
+      const yargi = await sor([
+        { role: "system", content: YARGI },
+        { role: "user", content: `${bas}\n\nSCREEN AFTER:\n${metinleri(sonra.mesajlar)}\n\nCODE CHANGE:\n${kod}${baska && `\n\nOTHER SCREENS IT CHANGED (${degisen.length}, sample data):\n${baska}`}` },
+      ], { yargic: true });
+      if (!yargi.metin) return { ertele: yargi.hata }; // doğru değeri ikinci göz görmeden yayına girmez
+      if (!/^\W*EVET/i.test(yargi.metin.trim())) return { hata: `Sonucu okuyan ikinci model beğenmedi: ${yargi.metin.trim().slice(0, 250)}` };
+      const kirmizi = await testler(yamalar);
+      return kirmizi ? { hata: `${kirmizi}${degersiz(dosyalar, yamalar)}` } : { yeni: yamalar, fark: satirFarki(asilOnce, asilSonra) };
+    });
+    // Bilinen yanlışlar (üç saat geri, toplam yerine ilki, sıfırdan başlayan numara) yapay zekâya yazdırılmaz; doğru mu, yine ikinci göz söyler.
+    let sorulan = 0;
+    for (const x of yanlisAdaylar({ dosyalar, kosan: once.kosan, sikayet })) {
+      const yeni = { [x.dosya]: x.kod };
+      if (sorulan >= 3 || sinirla(dosyalar, yeni, "yanlis").hata) continue;
+      const s = await denetle(yeni);
+      if (s.yeni) return { durum: "onarildi", not: "Ekrandaki değer yanlış hesaplanıyordu, düzelttim.", yeni: s.yeni, fark: s.fark, model: "hazır düzeltme", denemeler };
+      if (s.ertele) return { durum: "ertele", not: s.ertele, denemeler };
+      sorulan += /ikinci model/.test(s.hata);
+    }
     let istenen = [];
     for (let i = 0; i < DENEME_HAKKI; ) {
       const { kaynak, kalan } = kaynakSec(dosyalar, once.kosan, siradan.kosan, istenen);
       if (!kaynak) return { durum: "birakildi", not: "Bu ekranın kodu korumalı: pod, para, anahtar, yayın ya da izleyiciye yazı işi yapıyor. Onu kendim değiştiremem.", denemeler };
-      const bas = `COMPLAINT (data):\n<<<\n${sikayet}\n>>>\n\nSCREEN ${maskeli.veri?.callback_query?.data || ""}, opened at ${istanbul(kaset.ts)} Istanbul time (UTC+3):\n${ekran}\n\nSTORED DATA THE BOT READ (data):\n${veri}${dis && `\n\nEXTERNAL ANSWERS (data):\n${dis}`}`;
       const { metin, hata: susan, model } = await sor([
         { role: "system", content: YONERGE },
         { role: "user", content: [bas, ders, YARDIMCILAR, `SOURCE OF THE FUNCTIONS THAT DREW IT:\n${kaynak}`, kalan.length && `ALSO RAN: ${kalan.join(" ")}`, ...denemeler.slice(-1).map((d) => `YOUR LAST ANSWER FAILED: ${d.neden}\nIt was:\n${d.yama.slice(0, 1800)}`)].filter(Boolean).join("\n\n") },
@@ -169,29 +204,7 @@ export async function yanlisOnar({ dosyalar, kaset, istek, sor, testler, eski = 
         const g = kapidanGecir(dosyalar, yamaOku(metin), "yanlis");
         if (g.hata) return g;
         if (sozGecen(istek, g.yeni, dosyalar)) return { hata: "Şikâyetteki cümle koda yazılamaz" };
-        return kopyada({ ...dosyalar, ...g.yeni }, async (yamali) => {
-          const [sonra, asilSonra] = await Promise.all([oynat(yamali, maskeli), oynat(yamali, kaset)]);
-          const kusur = ekranKusuru(once, sonra, maskeli, dosyalar) || ekranKusuru(asilOnce, asilSonra, kaset, dosyalar);
-          if (kusur) return { hata: kusur };
-          if (metinleri(sonra.mesajlar) === ekran) return { hata: "Yama ekranda hiçbir şeyi değiştirmedi" };
-          const simdi = await ekranlariCek(yamali);
-          const bozulan = Object.keys(simdi).find((e) => !saglam[e].hata && (simdi[e].hata || ekranKusuru({ ...saglam[e], kv: {} }, { ...simdi[e], hatalar: [], kv: {} }, { kv: {} }, dosyalar)));
-          if (bozulan) return { hata: `Yama ${bozulan} ekranını bozdu` };
-          // Ortak bir işlev düzelince başka ekranlar da değişir: doğru mu, ikinci göz onlara da bakar.
-          const degisen = Object.keys(simdi).map((e) => [e, satirFarki(saglam[e], simdi[e])]).filter(([, f]) => f.once.length + f.simdi.length);
-          const acilmayan = degisen.map(([e]) => [e, simdi[e].mesajlar.find((m) => m.kusur || /^Hata:/.test(m.metin))]).find(([, m]) => m);
-          if (acilmayan) return { hata: `Yama ${acilmayan[0]} ekranını da değiştirdi ama orası bozuk: ${(acilmayan[1].bozuk?.[0] || acilmayan[1].metin.split("\n")[0]).slice(0, 120)}${degersiz(dosyalar, g.yeni)}` };
-          const baska = degisen.slice(0, 5).map(([e, f]) => `${e}\n${[...f.once.map((x) => `- ${x}`), ...f.simdi.map((x) => `+ ${x}`)].join("\n")}`).join("\n");
-          const kod = Object.entries(g.yeni).map(([ad, k]) => fark(dosyalar[ad], k)).flatMap((f) => [...f.cikan.map((s) => `- ${s}`), ...f.eklenen.map((s) => `+ ${s}`)]).join("\n");
-          const yargi = await sor([
-            { role: "system", content: YARGI },
-            { role: "user", content: `${bas}\n\nSCREEN AFTER:\n${metinleri(sonra.mesajlar)}\n\nCODE CHANGE:\n${kod}${baska && `\n\nOTHER SCREENS IT CHANGED (${degisen.length}, sample data):\n${baska}`}` },
-          ], { yargic: true });
-          if (!yargi.metin) return { ertele: yargi.hata }; // doğru değeri ikinci göz görmeden yayına girmez
-          if (!/^\W*EVET/i.test(yargi.metin.trim())) return { hata: `Sonucu okuyan ikinci model beğenmedi: ${yargi.metin.trim().slice(0, 250)}` };
-          const kirmizi = await testler(g.yeni);
-          return kirmizi ? { hata: `${kirmizi}${degersiz(dosyalar, g.yeni)}` } : { yeni: g.yeni, fark: satirFarki(asilOnce, asilSonra) };
-        });
+        return denetle(g.yeni);
       })();
       if (sonuc.yeni) return { durum: "onarildi", not: aciklama(metin), yeni: sonuc.yeni, fark: sonuc.fark, model, denemeler };
       if (sonuc.ertele) return { durum: "ertele", not: sonuc.ertele, denemeler };
