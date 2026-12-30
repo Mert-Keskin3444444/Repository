@@ -1,4 +1,6 @@
 // Yamanın kapısı: yapay zekânın yazdığı değişikliği uygular ve neye dokunabileceğini sınırlar. Kapıdan geçmek yetmez, ardından denenir.
+import { ornekKayit } from "./ornek.mjs";
+
 export const KAYNAK = "video/telegram";
 
 // Onarıcı yalnız bu dosyaları değiştirebilir. Para, anahtar, giriş, yayın, kayıt katmanı, yabancıya yazı ve onarımın kendisi dışarıdadır; burada olmayan her yeni dosya kapalıdır.
@@ -33,6 +35,7 @@ const YABANCI = [
   [/\bfetch\b|https?:|\bnavigator\b|\bnew Worker\b|\bcrypto\b|\bXMLHttpRequest\b|\bEventSource\b|\bnew Request\b|\bcaches\b/, "dış bağlantı"],
   [/\[\s*["'`][^\]]*["'`]\s*\+|\+\s*["'`][^\]]*["'`]\s*\]|\[\s*`[^`\]]*\$\{/, PARCALI],
   [/\bsetInterval\b|\bwhile\s*\(|\bdo\s*\{|\bfor\s*\([^;)]*;\s*;/, "bitmeyebilecek döngü"],
+  [/\bimport\s*\*/, "başka dosyanın bütününü alan kod"],
   [/\bchat_id\b(?!\s*:\s*(?:o\.)?chatId\b)/, "başka sohbete mesaj"],
   // Yanlış bir "bu kişi değilse dur" satırı Mert'i kendi botundan kilitler.
   [/\.\s*from\b(?!\s*\()|\[\s*["'`]from\b|\bfrom\b[^=;(]*\}\s*=|\bchatId\s*[!=]=|[!=]=\s*(?:o\.)?chatId\b|\bString\(\s*(?:o\.)?chatId/, "mesajın kimden geldiğine bakan kod"],
@@ -114,11 +117,94 @@ export function tehlikeliIslevler(dosyalar) {
   return { hepsi: new Set([...govde.keys(), "yaz"]), kotu };
 }
 
-/** Satırlarda değer ya da çağrı olarak geçen tehlikeli adlar. Türkçe cümle içindeki "zamanla" ya da "bak" sayılmaz. */
-function anilanlar(satirlar, adlar) {
+/** Kayıtların alan adları: "durum", "kanal" hem alan hem başka bir dosyadaki işlevin adıdır, k.durum'u okumak o işlevi çağırmaz. */
+const alanlari = (v) => (v && typeof v === "object" ? Object.entries(v).flatMap(([k, x]) => [...(Array.isArray(v) ? [] : [k]), ...alanlari(x)]) : []);
+const ALANLAR = new Set(alanlari(ornekKayit()));
+/** Dosyanın kendi bildirdiği ve başka dosyadan aldığı adlar: işlev burada yalnız bu adlarla ya da o.a üzerinden çağrılabilir. */
+const gorunenAdlar = (kod) => new Set([...bildirimler(kod).keys(), ...[...kod.matchAll(/\bimport\b([^;"'`]*)\bfrom\b/g)].map((m) => m[1])].flatMap((x) => x.match(/[\w$]+/g) || []));
+
+const ATAMA = String.raw`\s*(?:=(?![=>])|(?:[-+*/%&|^]|\*\*|<<|>>>?|&&|\|\||\?\?)=|\+\+|--)`;
+const ATANIR = new RegExp(`^${ATAMA}`), ZINCIRI_ATANIR = new RegExp(String.raw`^(?:\s*\??\.\s*[\w$]+|\s*(?:\?\.)?\[[^\]\n]*\])*${ATAMA}`);
+const PENCERE = 600;
+/** Metnin sonunda açık kalan ayraçların yerleri, en içteki önce. */
+function acikKalanlar(metin) {
+  const yerler = [];
+  for (let i = metin.length - 1, derin = 0; i >= 0; i--) {
+    if (/[)\]}]/.test(metin[i])) derin++;
+    else if (/[([{]/.test(metin[i]) && --derin < 0) (derin = 0), yerler.push(i);
+  }
+  return yerler;
+}
+/** "a.b[0]" gibi bir ifadenin başladığı yer. */
+function ifadeBasi(metin) {
+  let i = metin.length;
+  for (;;) {
+    const ayrac = metin.slice(0, i).match(/[)\]]\s*$/), ad = metin.slice(0, i).match(/[\w$]+\s*$/);
+    if (ayrac) {
+      let derin = 0;
+      for (i = ayrac.index; i >= 0; i--) if (/[)\]}]/.test(metin[i])) derin++; else if (/[([{]/.test(metin[i]) && !--derin) break;
+      if (i < 0) return 0;
+    } else if (ad) i = ad.index;
+    else return i;
+    const nokta = metin.slice(0, i).match(/\??\.\s*$/);
+    if (nokta) i = nokta.index;
+    else if (ad && !ayrac) return i;
+  }
+}
+/** Ayırma hedefi mi: [k.durum] = ..., ({ x: k.durum } = ...), for ([k.durum] of ...). sayac[k.durum] = 1 alanı yalnız okur. */
+function ayirmaHedefi(once, sonra) {
+  let kalan = sonra;
+  for (const yer of acikKalanlar(once).slice(0, 8)) {
+    let derin = 0, i = 0;
+    for (; i < kalan.length; i++) if (/[([{]/.test(kalan[i])) derin++; else if (/[)\]}]/.test(kalan[i]) && --derin < 0) break;
+    kalan = kalan.slice(i + 1);
+    const dizin = once[yer] === "[" && /[\w$)\]]\s*(?:\?\.\s*)?$/.test(once.slice(0, yer)) && !/\b(?:const|let|var|return|of|in)\s*$/.test(once.slice(0, yer));
+    if (dizin) return false;
+    if (once[yer] !== "(" && /^\s*(?:=(?![=>])|(?:of|in)\b)/.test(kalan)) return true;
+  }
+  return false;
+}
+/**
+ * Adı bir işlevle aynı olan kayıt alanına ("durum", "kanal") yazan yerlerin sayısı: [{ durum: 3 }, ...]. Alan yalnız okunur; atama, ++, delete,
+ * nesne anahtarı, ayırma ve adı yazı olarak taşımak ("durum") yazmak sayılır. Metin üç hâliyle okunur: olduğu gibi, yorumsuz, yazıları boşaltılmış.
+ */
+export function alanaYazan(kod, adlar) {
+  const yorumsuz = kod.replace(/\/\*[\s\S]*?\*\//g, " ").replace(/(^|[^:"'`\\])\/\/[^\n]*/g, "$1");
+  const bos = (x) => x.replace(/"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'/g, (t) => (adlar.includes(t.slice(1, -1)) ? t : `${t[0]}${"_".repeat(t.length - 2)}${t[0]}`));
+  return [kod, yorumsuz, bos(yorumsuz)].map((metin) => {
+    const say = {};
+    for (const m of metin.matchAll(new RegExp(`(?<![\\p{L}\\w$])(?:${adlar.join("|")})(?![\\p{L}\\w$])`, "gu"))) {
+      let once = metin.slice(Math.max(0, m.index - PENCERE), m.index).trimEnd(), sonra = metin.slice(m.index + m[0].length, m.index + m[0].length + PENCERE), alan = /(?<!\.\.)\.$/.test(once);
+      const tirnak = once.match(/["'`]$/)?.[0];
+      if (tirnak && sonra.startsWith(tirnak)) {
+        const uye = once.match(/(?<=[\w$)\]]\s*)(?:\?\.\s*)?\[\s*["'`]$/), kapanis = sonra.match(/^["'`]\s*\]/);
+        if (!uye || !kapanis) { say[m[0]] = (say[m[0]] || 0) + 1; continue; } // adı yazı olarak taşımak: k[ad] = ... diye yazılabilir
+        (once = once.slice(0, uye.index)), (sonra = sonra.slice(kapanis[0].length)), (alan = true);
+      } else if (alan) once = once.replace(/\??\.$/, "");
+      const bas = alan ? once.slice(0, ifadeBasi(once)) : once;
+      const yazar = /(?:\bdelete\b[^;]*|(?:\+\+|--)[\s(]*)$/.test(bas) || ayirmaHedefi(bas, sonra) || (alan
+        ? ATANIR.test(sonra) || /\bfor\s*(?:await\s*)?\(\s*$/.test(bas) && /^\s*(?:of|in)\b/.test(sonra)
+        : /(?:[{,]|\bObject\.assign\(|\b[gs]et)$/.test(once) && !/\$\{$/.test(once) && (/^\s*[:(]/.test(sonra) || /assign\($/.test(once) || (/^\s*[,}]/.test(sonra) && ((y) => y !== undefined && once[y] === "{" && once[y - 1] !== "$")(acikKalanlar(once)[0])))
+          || (!/\b(?:const|let|var|function|class|case)$/.test(once) && !/["'`\p{L}]$/u.test(once) && ZINCIRI_ATANIR.test(sonra)));
+      if (yazar) say[m[0]] = (say[m[0]] || 0) + 1;
+    }
+    return say;
+  });
+}
+
+/** Satırlarda değer ya da çağrı olarak geçen tehlikeli adlar. Türkçe cümle içindeki "zamanla" ya da "bak", kaydın alanı ve çağrılmayan, o dosyada işlev olmayan yerel ad sayılmaz. */
+function anilanlar(satirlar, adlar, gorunen) {
   const ad = `(${[...adlar].join("|")})(?![\\p{L}\\w])`;
   const desen = new RegExp(`(?<![\\p{L}\\w])${ad}\\s*(?:\\?\\.\\s*)?\\(|(?:^|[=([,{:?&|!>;"'\`]\\s*|\\.|\\b(?:return|await|new|else|void)\\s+)(?:(?:o\\.)?a\\.)?${ad}(?=\\s*(?:$|[;,)\\]}:?&|="'\`.]))`, "gu");
-  return satirlar.flatMap((s) => [...s.matchAll(desen)].map((m) => m[1] || m[2]));
+  return satirlar.flatMap((s) =>
+    [...s.matchAll(desen)].filter((m) => {
+      const adi = m[1] || m[2], yer = m.index + m[0].lastIndexOf(adi), once = s.slice(0, yer).trimEnd(), sonra = s.slice(yer + adi.length);
+      const siralama = /\(\s*a\s*,\s*b\s*\)\s*=>/.test(once) && !/\bo\s*\??\.\s*a\s*\??\.$/.test(once); // (a, b) => a.durum: buradaki a sıralanan kayıttır, botun kendisi değil
+      if (/(?<![\w$])a\s*\??\.$/.test(once) && !siralama) return true;
+      if (/["'`.]$/.test(once)) return Boolean(m[1]) || !ALANLAR.has(adi); // k.durum okunur, k.durum() okuma değildir; alana yazmak alanaYazan'da
+      return Boolean(m[1]) || gorunen.has(adi) || /\{[^{}]*$/.test(once) && /^[^{}]*\}\s*=(?!=)/.test(sonra);
+    }).map((m) => m[1] || m[2]),
+  );
 }
 
 /**
@@ -255,6 +341,11 @@ const eksilt = (a, b) => {
   const kalan = say(b);
   return a.filter((x) => !kalan.get(x) || (kalan.set(x, kalan.get(x) - 1), false));
 };
+/** a'nın, b'de düğme yazısı dışında aynısı olmayan satırları. */
+const eksiltYazisiz = (a, b) => {
+  const kalan = say(b.map(yazisiz));
+  return a.filter((s) => !kalan.get(yazisiz(s)) || (kalan.set(yazisiz(s), kalan.get(yazisiz(s)) - 1), false));
+};
 /** Eklenen ve çıkan satırlar; yer değiştiren satır sayılmaz. */
 export function fark(eski, yeni) {
   const a = eski.split("\n").map((s) => s.trim()).filter(Boolean), b = yeni.split("\n").map((s) => s.trim()).filter(Boolean);
@@ -265,7 +356,7 @@ export function fark(eski, yeni) {
  * Yamayı dosyalara uygular. dosyalar: { "panel.js": kod }. tur: "hata", "yanlis" ya da "istek".
  * Dönen: { yeni: { ad: kod } } ya da { hata: neden }.
  */
-export function kapidanGecir(dosyalar, bloklar, tur = "hata") {
+export function kapidanGecir(dosyalar, bloklar, tur = "hata", ek) {
   if (!bloklar.length) return { hata: "Yanıtta DOSYA satırı ve BUL/KOY bloğu yok" };
   const yeni = {};
   for (const b of bloklar) {
@@ -275,11 +366,13 @@ export function kapidanGecir(dosyalar, bloklar, tur = "hata") {
     if (s.hata) return { hata: `${b.dosya}: ${s.hata}` };
     yeni[b.dosya] = s.kod;
   }
-  return sinirla(dosyalar, yeni, tur);
+  return sinirla(dosyalar, yeni, tur, ek);
 }
 
-/** Değişmiş dosyalar kapıdan geçer mi? yeni: { ad: kod }, yalnız değişenler. Dönen: { yeni, satir } ya da { hata: neden }. */
-export function sinirla(dosyalar, yeni, tur = "hata") {
+/** Düğmenin yalnız yazısı değişmiş satır: komutu, rengi ve koşulu aynıdır. */
+const yazisiz = (s) => s.replace(/(\bdugme\(\s*)"[^"\\]*"(?=\s*,)/g, '$1""');
+/** Değişmiş dosyalar kapıdan geçer mi? yeni: { ad: kod }, yalnız değişenler. adDegisir: Mert düğmenin adını değiştirebilir. Dönen: { yeni, satir } ya da { hata: neden }. */
+export function sinirla(dosyalar, yeni, tur = "hata", { adDegisir = false } = {}) {
   const kapaliDosya = Object.keys(yeni).find((ad) => !Object.hasOwn(dosyalar, ad) || !ACIK(ad));
   if (kapaliDosya) return { hata: `${kapaliDosya} korunan dosya, değiştirilemez` };
   const farklar = Object.entries(yeni).map(([ad, kod]) => ({ ad, ...fark(dosyalar[ad], kod) }));
@@ -310,11 +403,18 @@ export function sinirla(dosyalar, yeni, tur = "hata") {
   // Mesaj gönderen satır bot anahtarının adını taşır; anahtara başka biçimde dokunulamaz.
   const mesajsiz = (d) => d.map((s) => s.replace(/tgCall\(\s*(?:o\.)?env\.TELEGRAM_BOT_TOKEN\s*,\s*"(?:sendMessage|editMessageText|answerCallbackQuery)"|tgRender\(\s*(?:o\.)?env\.TELEGRAM_BOT_TOKEN\b/g, ""));
   const kapali = new RegExp(`["'\`]${kapaliKomut(dosyalar)}`);
-  const korunan = [...mesajsiz(eklenen), ...mesajsiz(cikan)].map((s) => s.match(KORUNAN)?.[0] || (KOMUT.test(s) || kapali.test(s) ? "pod, yayın ya da silme düğmesi" : "")).find(Boolean);
+  const [girenler, gidenler] = adDegisir ? [eksiltYazisiz(eklenen, cikan), eksiltYazisiz(cikan, eklenen)] : [eklenen, cikan];
+  const korunan = [...mesajsiz(girenler), ...mesajsiz(gidenler)].map((s) => s.match(KORUNAN)?.[0] || (KOMUT.test(s) || kapali.test(s) ? "pod, yayın ya da silme düğmesi" : "")).find(Boolean);
   if (korunan) return { hata: `Korunan yere dokunuyor: ${korunan}` };
   const { hepsi, kotu } = tehlikeliIslevler(dosyalar);
-  const cagri = eksilt(anilanlar(eklenen, kotu), anilanlar(cikan, kotu));
+  const cagri = eksilt(asil.flatMap((f) => anilanlar(f.eklenen, kotu, gorunenAdlar(yeni[f.ad]))), asil.flatMap((f) => anilanlar(f.cikan, kotu, gorunenAdlar(dosyalar[f.ad]))));
   if (cagri.length) return { hata: `Korunan yere dokunuyor: ${cagri[0]} kayıtları, YouTube'u ya da podu değiştirir, yeni çağrısı eklenemez` };
+
+  const alanlar = [...ALANLAR].filter((x) => kotu.has(x));
+  for (const { ad } of alanlar.length ? asil : []) {
+    const once = alanaYazan(dosyalar[ad], alanlar), simdi = alanaYazan(yeni[ad], alanlar), alan = alanlar.find((x) => simdi.some((say, i) => (say[x] || 0) > (once[i][x] || 0)));
+    if (alan) return { hata: `Korunan yere dokunuyor: kaydın "${alan}" alanı yalnız okunur, değiştirilemez ve başka bir şeye ad olamaz` };
+  }
 
   const artan = (desen) => eklenen.filter((s) => desen.test(s)).length > cikan.filter((s) => desen.test(s)).length;
   // Satıra bölünmüş yazım: eklenen satırlar arka arkaya da okunur.

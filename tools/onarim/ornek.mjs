@@ -54,3 +54,14 @@ export function ornekKaset(adim, { kv = {}, dis = [], tur = "mesaj", ts = Date.p
   const depo = { ...ornekKayit(ts), ...kv };
   return { tur, veri: tur === "mesaj" ? guncelleme(adim) : adim, ts, kv: Object.fromEntries(Object.entries(depo).map(([k, v]) => [k, typeof v === "string" || v === null ? v : JSON.stringify(v)])), ag: [...dis, ...ornekDis()], ai: [] };
 }
+
+/** Aynı ekranların başka hâlleri: [ad, ornekKaset'in ikinci değeri]. */
+export function ornekHaller(ts = Date.parse("2026-12-28T09:00:00Z")) {
+  const { uretim_gecmis: gecmis, uret_kuyruk: kuyruk } = ornekKayit(ts);
+  const acik = { url: `${POD}pods`, metot: "GET", durum: 200, govde: JSON.stringify({ pods: [{ id: "p1", name: "mert-engine-h100-auto", status: "RUNNING", cost: 4.39, gpu: { id: "NVIDIA H100", count: 1 } }], pagination: { hasNextPage: false, nextCursor: null } }) };
+  return [
+    ["kayıt boşken", { kv: { uret_kuyruk: [], uretim_gecmis: [], yayin_plani: [], kanal_gunluk: [] } }],
+    ["hepsi bugün üretilmişken", { kv: { uretim_gecmis: gecmis.map((k, i) => ({ ...k, ts: ts - i * 600000 })) } }],
+    ["üretim sürerken", { kv: { uretim_durum: { id: kuyruk[0].id, baslik: kuyruk[0].baslik, asama: "çizim: parça 1/2", ts: ts - 60000 } }, dis: Array(6).fill(acik) }],
+  ];
+}

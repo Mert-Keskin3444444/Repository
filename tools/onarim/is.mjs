@@ -57,11 +57,12 @@ const EKRANLAR = ["/panel", "/kuyruk", "/is a1", "/is a3", "/gecmis", "/kayit g0
   "/hesaplar", "/inceleme", "/kusur", "/kusur g0 el 1", "/fikir", "/gunler", "/kazanc", "/imza", "/sesim", "/yorum", "/ozellikler", "/key"];
 /** Botun kendi yazdığı özelliklerin komutları. */
 const kendiEkranlar = (klasor) => Object.entries(dosyalariOku(klasor)).flatMap(([ad, kod]) => (KENDI_DOSYA.test(ad) ? ozellikAlani(kod, "komut") || [] : []));
-export const ekranlariCek = async (klasor) =>
+/** izle: ekranı çizerken çalışan işlevler de döner ("kosan"). */
+export const ekranlariCek = async (klasor, izle = false) =>
   Object.fromEntries(await yanYana([...EKRANLAR, ...kendiEkranlar(klasor)], async (dokun) => {
-    const s = await oynat(klasor, ornekKaset({ dokun }));
+    const s = await oynat(klasor, { ...ornekKaset({ dokun }), ...(izle && { izle }) });
     const kv = JSON.stringify(s.kv).replace(/\d{9,}|\d\d:\d\d:\d\d[.\d]*/g, "#"); // saat her oynatışta birkaç salise kayar
-    return [dokun, { mesajlar: s.mesajlar, etkiler: s.etkiler, kv, hata: s.cokme || s.hatalar[0]?.mesaj || "" }];
+    return [dokun, { mesajlar: s.mesajlar, etkiler: s.etkiler, kv, hata: s.cokme || s.hatalar[0]?.mesaj || "", ...(izle && { kosan: s.kosan || {}, okunan: s.okunan || [] }) }];
   }));
 
 /** Yamalı bot kaseti hatasız oynatıyor ve eskiden yaptığı her işi yapıyor mu? Sorunsuzsa "". */

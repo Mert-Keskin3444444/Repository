@@ -25,7 +25,7 @@ const EN_COK_DENEME = 4;
 const YEDEK_IS = 2; // aralıksız üretimde pod açıkken sırada bekleyen video: pod arada kapanıp açılmaz, "Durdur" da en çok bunu iptal eder
 const MOLA_BITIS = 8; // gece molası 00:00-08:00
 const EN_COK_SAAT = 6;
-const ACILIS_MS = 10 * 60000; // podun açılması, modellerin yüklenmesi ve kapanması yaklaşık bu kadar sürer
+const ACILIS_MS = 3 * 60000; // podun açılması ve kapanması: H100'deki ilk videonun podu 28 dakika açık kaldı, 26,4'ü üretimdi
 const OYNAMA = 0.3; // üçten az video varken tutarın ne kadar oynadığı bilinmez, bu pay sayılır
 
 const VARSAYILAN = {
@@ -48,15 +48,17 @@ const yaz = (o, k, v) => o.env.CHAT_MEMORY.put(k, JSON.stringify(v));
  * yükleyin". Saatler wrangler.toml'daki DENEME_SAATLERI'ndedir, satır silinirse deneme olmaz: "09:00" her gün, "2026-12-30 21:10" bir kereliktir.
  * Her saatte bir video; pod günde en çok DENEME_HAK kez açılır, açılıp düşen de sayılır. Mert'in kendi otopilotu açıksa onun ayarı geçerlidir,
  * kendi başlattığı videolar hiç sayılmaz. "Durdur"a basarsa denemeler kalıcı kapanır.
+ * Para sınırı (DENEME_GUNLUK) yalnız takılıp uzayan pod içindir: üç deneme yaklaşık 6 dolar eder. 8 dolarken günün üçüncüsü hiç açılmazdı: podun
+ * süresi 15 dakikalık turlarla sayılır, gece yarısını geçen video da ertesi güne yazılır.
  */
-const DENEME_HAK = 3;
+const DENEME_HAK = 3, DENEME_GUNLUK = 12;
 const DISI = "deneme_disi";
 const DENEME_TARZLARI = Object.keys(DENEME_KONUSU); // saatlere sırayla dağılır
 const denemeSaatleri = (env) => {
   const l = String(env.DENEME_SAATLERI || "").split(",").map((s) => s.trim()).filter((s) => /^(\d{4}-\d\d-\d\d )?([01]\d|2[0-3]):[0-5]\d$/.test(s));
   return { saatler: l.filter((s) => s.length === 5).slice(0, DENEME_HAK), ek: l.filter((s) => s.startsWith(`${gun()} `)).map((s) => s.slice(11)) };
 };
-const denemeAyari = (x, bas) => ({ ...VARSAYILAN, ...x, acik: true, deneme: true, kota: DENEME_HAK, gunluk: 8, sinir: 0, itibaren: bas, acildi: bas });
+const denemeAyari = (x, bas) => ({ ...VARSAYILAN, ...x, acik: true, deneme: true, kota: DENEME_HAK, gunluk: DENEME_GUNLUK, sinir: 0, itibaren: bas, acildi: bas });
 
 /** Denemenin bugünkü hakkı. Pod açılmadan önce düşülür (1), açılmadığı kesinse geri verilir (-1): yarıda kalan tur ve yanıt vermeyen RunPod
  * da sayılmış olur. */

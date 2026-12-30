@@ -5,6 +5,9 @@ olayda o düzen yoktur, bu yüzden üç ayrı kanıt aynı ana denk gelmelidir:
 2. görüntünün modelinin (Kandinsky) parçayla birlikte ürettiği seste tek ve baskın bir vuruş vardır,
 3. görüntüde o anda bir şey aniden durur (çarpan kapı, düşen taş) ya da aniden kopar (çatlayan duvar, kırılan cam).
 
+Dördüncü yol: ana eşya kırılınca sahne kırılma anını değil hemen sonrasını, yerdeki parçaları gösterir (otonom_kirik). Görüntüde aranacak an
+yoktur; ses kesmenin üstüne konur, izleyen kırılmayı duyar ve sonucunu görür (kirilma).
+
 Biri eksikse ses konmaz: yanlış ses, sessizlikten kötüdür. Modelin kendi sesi videoya girmez, yerine gerçek kayıt konur
 (video/ortam/olay, kaynakları katalog.json'da). Yavaşça açılan kapının gıcırtısı bilerek yok: anı görüntüden okunamıyor."""
 from __future__ import annotations
@@ -55,6 +58,8 @@ _YOK = {"kapi": r"\b(?:metal|steel|iron|bronze|glass|stone|car|van|taxi|cab|truc
         "catlak": r"\b(?:ice|icy|frozen|paper|egg\w*|smile|voice|rivers?|streams?|paths?|roads?|light|shadows?|sunbeams?)\b",
         "cam": r"\b(?:plastic|car|windshield|spyglass|hourglass|underwater|into (?:\w+ )?(?:light|flames?|colou?rs?|view|life|song))\b"}
 _OLMADI = re.compile(r"\b(?:not|never|without|almost|nearly|about to|before|if|would|could|might|may|threatens?|barely|instead|refuses?|imagines?|remembers?)\b|n't\b", re.I)
+# otonom_kirik'in kırılma sahnesine yazdığı cümle; mermer, alçı ve yeşim için kayıt yok
+_KIRIK = re.compile(r"\bJagged shards of broken (?:[\w-]+ ){0,6}?(?:(glass|crystal|obsidian)|(ceramic|porcelain|china|clay|terracotta|earthenware|stoneware)) lie scattered\b")
 _ANI = {"kapi": -1, "tas": -1, "catlak": 1, "cam": 1}       # görüntüde: -1 hareket durur, 1 hareket başlar
 
 
@@ -77,6 +82,27 @@ def olaylar(parca_promptlari: list[str]) -> list[str | None]:
     kayitli = {k["tur"] for k in _katalog()}
     bul = {s: olay(o[len(y):].strip()) for s, o, y in zip(sahneler, ozel, yerler)}
     return [bul[p] if bul[p] in kayitli else None for p in parca_promptlari]
+
+
+def kirilma(parca_promptlari: list[str], gecmeyen: list[str] = ()) -> tuple[int, str] | None:
+    """(parça, tür): kırılan ana eşyanın parçalarını gösteren sahnenin ilk parçası. Film onunla açılıyorsa önünde kesme yoktur, None.
+    gecmeyen: sahne başına denetçinin geçiremediği soru; "nesne" ise eşya karede hâlâ sağlam duruyor olabilir, sessiz kalınır."""
+    sahne = 0
+    for i, p in enumerate(parca_promptlari):
+        sahne += i > 0 and p != parca_promptlari[i - 1]
+        if m := _KIRIK.search(p):
+            return (i, "cam" if m[1] else "seramik") if i and "nesne" not in gecmeyen[sahne:sahne + 1] else None
+    return None
+
+
+def _gecmeyen(klasorler) -> list[str]:
+    """Kare kaydındaki (kareler.json) "gecmeyen" listesi; kayıt yoksa boş."""
+    for k in klasorler:
+        try:
+            return json.loads(Path(k, "kareler.json").read_text(encoding="utf-8")).get("gecmeyen") or []
+        except (OSError, ValueError):
+            continue
+    return []
 
 
 def _katalog() -> list[dict]:
@@ -123,10 +149,13 @@ def anlar(klip: str, yon: int, fps: int = 24) -> list[float]:
     return [t / fps for t in out]
 
 
-def plan(parca_promptlari: list[str], klipler: list[str], uzatma: float, parca_sn: float, oku) -> tuple[list[tuple[float, str]], str]:
+def plan(parca_promptlari: list[str], klipler: list[str], uzatma: float, parca_sn: float, oku, klasor: str = "") -> tuple[list[tuple[float, str]], str]:
     """([(videodaki an, tür)], not). klipler: parça başına görüntü; modelin kendi sesi yanında <klip>.ses.wav'dır, olmayan parça (Wan) atlanır.
-    oku(yol) -> (örnekler, hız). Not, elenen olayın da nedenini yazar."""
+    oku(yol) -> (örnekler, hız). klasor: işin çalışma klasörü; saklanan videoda kare kaydı kliplerin yanındadır. Not, elenen olayın da nedenini yazar."""
     out, notlar = [], []
+    if k := kirilma(parca_promptlari, _gecmeyen(dict.fromkeys([klasor, *(str(Path(x).parent) for x in klipler)]))):
+        out.append((k[0] * parca_sn * uzatma, k[1]))
+        notlar.append(f"{k[0] + 1}. sahne {k[1]} kesmede")
     for i, (tur, klip) in enumerate(zip(olaylar(parca_promptlari), klipler)):
         if not tur or not Path(klip + ".ses.wav").is_file():
             continue

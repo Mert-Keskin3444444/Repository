@@ -62,6 +62,8 @@ EL_UYUM = 0.75                          # çizilen elin kırpığı öncekine en
 KAYAN = 18, 34                          # taşınan çizimin altındaki video bu kadar ton değiştiyse (parmak kapandı) o yer bırakılmaya başlar, bırakılır
 KUTU = 512                  # büyütülen başın çizildiği boy
 GURULTU, BAS_ADIM = (0.85, 0.96), 4     # başın çizimi videodakinin bu kadar gürültülüsünden başlar: yüz zaten oysa, kaymışsa (384'lük çizimde)
+# Kazana eğilen demirci 0,96'da başını kaldırıp portresi gibi kameraya baktı (yüz eninin %22'si), 0,85'te eğik ve önüne bakar kaldı (%3; 30 Aralık)
+DURUS, DURUS_GURULTU = 0.07, (0.91, 0.85)   # çizilen yüz klipteki yerinden yüz eninin bu kadarından çok kaydıysa bu gürültülerle yeniden çizilir
 TUTULAN = 0.75              # ağız ve göz bu gürültüye inene kadar videodaki gibi tutulur
 BAS_KAT = 2.2               # baş kutusunun kenarı / yüzün eni: saç, sakal ve boyun da içinde
 BAS_EN = 20                 # bundan dar yüzde (video pikseli) kim olduğu okunmuyor
@@ -560,6 +562,29 @@ def _renklendir(x, esleme, m):
     return (x + m * (_renk_terimleri(x) @ esleme).permute(0, 3, 1, 2).clamp(-0.15, 0.15)).clamp(0, 1)
 
 
+def _renk_artigi(e, esli, t, m, o: float):
+    """_renk_esle'den geçmiş e (esli) ile t arasında, m maskesinin içinde kalan yaygın renk ve ışık farkı, ardından e'nin kendi yaygın rengi: (1, 6, h, w),
+    sekizde bir boyda. Eşleme bütün insana tek kuraldır: teni gerçek rengine döndürürken kulağın üstündeki parlak kır saçı morumsu bırakıyordu,
+    çizimin tutmadığı an o leke görünüyordu."""
+    import torch
+    b = round(e.shape[2] / (8 * o)), round(e.shape[3] / (8 * o))
+    fark, yer, ham = (_bul(_boyla(x, b), 1.5) for x in (m * (t - esli), m, e))
+    return torch.cat([(fark / (yer + 0.05)).clamp(-0.12, 0.12), ham], 1)
+
+
+def _artigi_tasi(artiklar, e, o: float):
+    """Çizimlerin renk artığı (_renk_artigi) bu karede, e'nin boyunda. artiklar: [(artık, yer haritası, pay)]. Dokunun tutması gerekmez, videonun oradaki
+    rengi çizilen karedekiyle aynı kalmışsa artık da geçerlidir; önünden el geçen yerde renk değişmiştir, el boyanmaz."""
+    boy = e.shape[2:]
+    b = artiklar[0][0].shape[2:]
+    simdi, toplam = _bul(_boyla(e, b), 1.5), 0
+    for artik, w, pay in artiklar:
+        yer = (_boyla(w.permute(0, 3, 1, 2), b).permute(0, 2, 3, 1) + 0.5) * w.new_tensor([b[1] / boy[1], b[0] / boy[0]]) - 0.5
+        fark, ham = _al(artik, yer).split(3, 1)
+        toplam = toplam + pay * fark * ((24 - (ham - simdi).abs().amax(1, keepdim=True) * 255) / 12).clamp(0, 1)
+    return _boyla(toplam / sum(p for *_, p in artiklar), boy)
+
+
 def _isigi_uydur(t, e, o: float):
     """Çizimin ışığı ve rengi videonunki olur. Fark yalnız kenarlara saygılı yayılır (guided filter), düz yayılınca başın çevresinde açık bir
     hale kalıyordu; küçük boyda hesaplanır ki çizimin ince dokusunu silmesin."""
@@ -700,25 +725,74 @@ def _tutulan(b, x: int, y: int, kenar: int, n: int):
     return agiz | np.any([np.hypot((xx - b[k]) / (0.17 * en), (yy - b[k + 1]) / (0.08 * boy)) < 1 for k in (4, 6)], 0)
 
 
+def _yuz_noktalari(kirpik, bul):
+    """(gözler, burun, ağız köşeleri: 5 x 2, yüzün eni) kare kırpıkta (RGB) ortaya en yakın yüzde; yüz yoksa None. Aynı yüzde tek bulgu, resmin boyu
+    değişince yüz eninin %4-9'u kadar oynuyor: üç boyda, düz ve aynalı bulgunun ortancası alınır."""
+    import cv2
+    kirpik, bulunan = np.asarray(kirpik)[..., ::-1], []
+    n = len(kirpik)
+    for boy in (320, 400, 512):
+        x = cv2.resize(kirpik, (boy, boy), interpolation=cv2.INTER_AREA if boy < n else cv2.INTER_CUBIC)
+        for ters in (False, True):
+            yuzler = bul(np.ascontiguousarray(x[:, ::-1]) if ters else x, 0.4)
+            if not len(yuzler):
+                continue
+            b = np.array(min(yuzler, key=lambda b: math.hypot(b[0] + b[2] / 2 - boy / 2, b[1] + b[3] / 2 - boy / 2)), float) * n / boy
+            nokta = b[4:14].reshape(5, 2)
+            bulunan.append((np.stack([n - nokta[:, 0], nokta[:, 1]], 1)[[1, 0, 2, 4, 3]] if ters else nokta, b[2]))
+    return tuple(np.median([x[k] for x in bulunan], 0) for k in (0, 1)) if len(bulunan) > 2 else None
+
+
+def _yerine_cek(yeni, eski, bul):
+    """(yeni, göz, burun ve ağzı eski'deki yerlerine çekilmiş hâliyle; çekmeden önceki kayması, yüz eni cinsinden). İkisi de aynı boyda kare kırpık (PIL).
+    Çizim başı portreye benzetirken biraz kaldırıyor ya da çeviriyor: gözler klipteki gözlerin birkaç piksel üstünde kalınca aradaki karelerde ikisi
+    birden görünüyordu (30 Aralık, kazana eğilen demirci). Yüz ikisinden birinde bulunamazsa olduğu gibi kalır, kayması None."""
+    import cv2
+    from PIL import Image
+    a, b = (_yuz_noktalari(x, bul) for x in (eski, yeni))
+    if a is None or b is None:
+        return yeni, None
+    (p, en), fark = a, b[0] - a[0]
+    kayma, n = float(np.hypot(*(fark / en).T).max()), yeni.height
+    if not 0.01 < kayma <= BAS_DONUS:
+        return yeni, kayma
+    pay = lambda uzak2: np.exp(-uzak2 / (2 * (0.4 * en) ** 2))                                # noqa: E731
+    agirlik = np.linalg.solve(pay(((p[:, None] - p[None]) ** 2).sum(-1)) + 0.02 * np.eye(5), fark)
+    yer = _yerler(n, n)
+    kay = sum(pay(((yer - k) ** 2).sum(-1))[..., None] * w for k, w in zip(p, agirlik))
+    return Image.fromarray(cv2.remap(np.asarray(yeni), (yer + kay).astype(np.float32), None, cv2.INTER_LANCZOS4, borderMode=cv2.BORDER_REFLECT)), kayma
+
+
 def _bas_metinleri(plan: dict) -> list[str]:
     """Kişi başına, başını çizdiren metin; düzeltilecek baş yoksa boş."""
     return [METIN_SAKALSIZ if x else METIN_BAS for x in plan.get("sakalsiz", [])] if plan.get("baslar") else []
 
 
-def _bas_ciz(boru, cihaz: str, resim, ham, baslar, portreler, gercek=None):
-    """(kimliği düzeltilmiş başlarıyla kare, başların maskeleri: boy x en x 3, 0..1). resim: çizilen kare, ham: videodaki ya da asıl kare (PIL);
-    baslar: [[kişinin sırası, gürültü, yüz satırı]], en çok üç; portreler: [(resim, metnin kodu)]. Baş hep videodakinden başlar: önceki çizimin
+def _bas_ciz(boru, cihaz: str, resim, ham, baslar, portreler, gercek=None, yuz_bul=None):
+    """(kimliği düzeltilmiş başlarıyla kare, başların maskeleri: boy x en x 3, 0..1, başların çizildiği gürültüler, 0: çizilmedi). resim: çizilen kare,
+    ham: videodaki ya da asıl kare (PIL); baslar: [[kişinin sırası, gürültü, yüz satırı]], en çok üç; portreler: [(resim, metnin kodu)]. Baş hep videodakinden başlar: önceki çizimin
     başından başlayınca ten her çizimde biraz daha lekeleniyor, yüz portreden uzaklaşıyordu (benzerlik 0,72, 0,53, 0,52; videodakinden 0,69).
-    gercek: otonom_gercek.Gercek ya da None; klein'in boyalı teni ve saçı ondan geçer."""
+    gercek: otonom_gercek.Gercek ya da None; klein'in boyalı teni ve saçı ondan geçer. yuz_bul: _yuz_bulucu'nunki; verilirse başın duruşu klipteki gibi
+    kalana kadar daha az gürültüyle yeniden çizilir, gözleri, burnu ve ağzı klipteki yerlerine çekilir."""
     from PIL import Image
-    kare, ham, maske = np.array(resim, np.float32), np.asarray(ham), np.zeros((*resim.size[::-1], 3), np.float32)
+    kare, ham, maske, gucler = np.array(resim, np.float32), np.asarray(ham), np.zeros((*resim.size[::-1], 3), np.float32), [0] * len(baslar)
     for sira, (kim, gurultu, *b) in sorted(enumerate(baslar[:3]), key=lambda x: x[1][4]):        # öndeki (büyük) yüz en son
         x, y, kenar = (round(v) for v in _bas_kutusu(b, *resim.size))
         kirp = Image.fromarray(ham[y:y + kenar, x:x + kenar])
         n = min(max(KUTU, round(kenar / 16) * 16), 768)
         girdi = kirp.resize((n, n), Image.LANCZOS)
         portre, kod = portreler[kim]
-        yeni = yaridan_ciz(boru, kod, n, cihaz, [girdi, portre], gurultu, _tutulan(b, x, y, kenar, n))
+        for guc in dict.fromkeys((gurultu, *(g for g in DURUS_GURULTU if g < gurultu))):
+            yeni, kayma = yaridan_ciz(boru, kod, n, cihaz, [girdi, portre], guc, _tutulan(b, x, y, kenar, n)), None
+            if yuz_bul:
+                yeni, kayma = _yerine_cek(yeni, girdi, yuz_bul)
+            if kayma is None or kayma <= DURUS:
+                break
+        else:                                                 # duruşu hiç tutmadı: o başın yeri karenin kendi çiziminden gelir
+            guc = 0
+        gucler[sira] = guc
+        if not guc:
+            continue
         yeni = gercek.dokun(yeni, ("bas", kim), 7, GERCEK_GUC) if gercek else yeni
         yeni = np.asarray(yeni.resize((kenar, kenar), Image.LANCZOS), np.float32)
         yy, xx = np.mgrid[:kenar, :kenar] + 0.5
@@ -732,7 +806,7 @@ def _bas_ciz(boru, cihaz: str, resim, ham, baslar, portreler, gercek=None):
         m, yeni = (m * m * (3 - 2 * m) * yer).astype(np.float32), yeni * isik
         kare[y:y + kenar, x:x + kenar] += m[..., None] * (yeni - kare[y:y + kenar, x:x + kenar])
         maske[y:y + kenar, x:x + kenar, sira] = m
-    return Image.fromarray(kare.clip(0, 255).round().astype(np.uint8)), maske
+    return Image.fromarray(kare.clip(0, 255).round().astype(np.uint8)), maske, gucler
 
 
 def gercek_yukle(plan: dict, cihaz: str):
@@ -928,7 +1002,7 @@ def ciz(klasor: str, cihaz: str = "cuda", sure: float = SURE, boru=None) -> tupl
     (en, boy), sure = plan["boy"], sure or SURE_KAT * plan["sn"]
     if not plan["sahneler"]:
         return 0, 0
-    basi = {int(i): x for i, x in plan.get("baslar", {}).items()}
+    basi = {int(i): [[*b] for b in x] for i, x in plan.get("baslar", {}).items()}
 
     def bassiz(e: Exception) -> dict:
         """Baş çizimi düşerse doku onunla birlikte gitmez: kalan sahneler yüzlerine dokunulmadan çizilir."""
@@ -939,6 +1013,11 @@ def ciz(klasor: str, cihaz: str = "cuda", sure: float = SURE, boru=None) -> tupl
         portreler = [(Image.open(Path(klasor, f"p_{n}.png")).convert("RGB"), metin_kodu(k, cihaz, x)) for n, x in enumerate(_bas_metinleri(plan))]
     except Exception as e:
         portreler, basi = [], bassiz(e)
+    yuz_bul = None
+    try:
+        yuz_bul = _yuz_bulucu() if basi else None
+    except Exception as e:                                    # yüzler yine çizilir, yalnız yerleri denetlenmez
+        print(f"[!] çizilen yüzlerin yeri denetlenemiyor ({type(e).__name__}: {e})"[:200].replace("\n", " "), flush=True)
     kod, harita, gercek = metin_kodu(k, cihaz, METIN), _Tasima(klasor), gercek_yukle(plan, cihaz)
     bul, insanlar, yerleri, el_bul, olc, el = None, None, None, None, None, 0
     if gercek and plan["tarifler"]:
@@ -1041,15 +1120,17 @@ def ciz(klasor: str, cihaz: str = "cuda", sure: float = SURE, boru=None) -> tupl
             cizilen += 1
             if i in basi:
                 try:
-                    o, maske = _bas_ciz(boru, cihaz, o, ham, basi[i], portreler, gercek)
+                    o, maske, gucler = _bas_ciz(boru, cihaz, o, ham, basi[i], portreler, gercek, yuz_bul)
                     o.save(os.path.join(klasor, f"b_{i}.png"))
                     maske = Image.fromarray((maske * 255).round().astype(np.uint8))
                     maske.save(os.path.join(klasor, f"m_{i}.png"))
                     m = _tensor(maske, cihaz).amax(1, keepdim=True)
                     onceki = i, onceki[1] + m * (_tensor(o, cihaz) - onceki[1]), (e, m if insan is None else torch.cat([m, insan[0]], 1)), onceki[3]
-                    kafa += len(basi[i])
+                    for bas_, guc_ in zip(plan["baslar"][str(i)], gucler):
+                        bas_[1] = guc_
+                    kafa += sum(map(bool, gucler))
                 except Exception as e:                        # önceki başlar bu sahnenin çizimlerine geçti: sahne başsız, baştan çizilir
-                    cizilen, kafa = cizilen - sira, kafa - sum(len(basi.get(x, ())) for x in sahne[:sira - 1])
+                    cizilen, kafa = cizilen - sira, kafa - sum(bool(b[1]) for x in sahne[:sira - 1] if x in basi for b in plan["baslar"][str(x)])
                     basi, onceki, sira = basi if yer_acildi(e) else bassiz(e), None, 0
                     for x in sahne:
                         for ad in "bmenk":
@@ -1074,6 +1155,7 @@ def ciz(klasor: str, cihaz: str = "cuda", sure: float = SURE, boru=None) -> tupl
                 except Exception as e_:
                     yerleri = None
                     print(f"[!] eller ayrıca çizilemedi ({type(e_).__name__}: {e_})"[:200].replace("\n", " "), flush=True)
+    Path(klasor, "plan.json").write_text(json.dumps(plan), encoding="utf-8")            # başların kullanılan gürültüsü
     print(f"[zaman] doku çizimi: {cizilen} kare" + (f", {kafa} yüz" if kafa else "") + (f", {el} el" if el else "") + f" {time.time() - bas:.1f} sn"
           + (f", {atlanan} sahne süreye sığmadı" if atlanan else "") + (f", {elsiz} karenin elleri süreye sığmadı" if elsiz else ""), flush=True)
     return cizilen, atlanan
@@ -1166,12 +1248,13 @@ class Doku:
                 p = cv2.imread(os.path.join(self.klasor, f"p_{kim}.png"))
                 portre[kim] = kimlik.yuz_izi(p, max(yuz_bul(p, 0.4), key=lambda v: v[2]))
             g, o = (cv2.imread(os.path.join(self.klasor, f"{x}_{i}.png")) for x in "gb")
-            if iyi := [n for n, (kim, gurultu, *b) in enumerate(yuzler) if oldu(g, o, kim, gurultu, b)]:
+            if iyi := [n for n, (kim, gurultu, *b) in enumerate(yuzler) if gurultu and oldu(g, o, kim, gurultu, b)]:
                 tutan[i] = iyi
         return tutan, sum(map(len, baslar.values())) - sum(map(len, tutan.values()))
 
     def _cizim(self, i: int, cihaz):
-        """(çizim, baş, renk eşlemesi) hedef boyda; baş: uydur'un bas'ı ya da None, eşleme: insanları gerçek fotoğraf modeli çizdiyse _renk_esle'ninki.
+        """(çizim, baş, renk) hedef boyda; baş: uydur'un bas'ı ya da None, renk: insanları gerçek fotoğraf modeli çizdiyse (_renk_esle, _renk_artigi);
+        başın girdisi o zaman eşlenmiş olarak verilir.
         Büyütme ağı kenarı keskin tutar ama gözeneği siler, düz büyütme tersini yapar: ayrıntılı yerde ikisinin ortası. Gök gibi düz yerde ağınki
         kalır, çizimin film kumu videoya geçmez."""
         import cv2
@@ -1197,7 +1280,12 @@ class Doku:
                 o = o * (1 - m) + g * m
             t, g = (_tensor(x.round().astype(np.uint8)[..., ::-1], cihaz) for x in (o, g))
             var = bas.any()                                   # insan o karede bulunamadıysa k_ dosyası bomboştur
-            esleme = _renk_esle(g, t, _tensor(bas, cihaz).amax(1, keepdim=True), min(t.shape[2:]) / 720) if insan and var else None
+            esleme = None
+            if insan and var:
+                yer, o_ = _tensor(bas, cihaz).amax(1, keepdim=True), min(t.shape[2:]) / 720
+                esleme, ham = _renk_esle(g, t, yer, o_), g
+                g = _renklendir(ham, esleme, yer)
+                esleme = esleme, _renk_artigi(ham, g, t, yer, o_)
             y = self.buyut(t).float()
             p, o = _parlaklik(y), min(y.shape[2:]) / 1080
             ayrinti = _bul((p - _bul(p, 2 * o)).abs(), 4 * o) * 255
@@ -1205,7 +1293,7 @@ class Doku:
             self.hazir[i] = ((y + kum * ((ayrinti - 0.6) / 1.8).clamp(0, 1) / 2).clamp(0, 1),
                              tuple(_boyla(x, y.shape[2:]) for x in (g, _tensor(bas, cihaz))) if var else None, esleme)
         y, bas, esleme = self.hazir[i]
-        return y.to(cihaz), bas and tuple(x.to(cihaz) for x in bas), None if esleme is None else esleme.to(cihaz)
+        return y.to(cihaz), bas and tuple(x.to(cihaz) for x in bas), esleme and tuple(x.to(cihaz) for x in esleme)
 
     def yerine_koy(self, y, ilk: int):
         """y: büyütülmüş kareler (B, 3, H, W; RGB 0..1), ilkinin numarası ilk."""
@@ -1227,21 +1315,22 @@ class Doku:
 
     def _isle(self, e, kare: int):
         boy, araliklar = e.shape[2:], self.uclar[kare]
-        o, uclar = min(boy) / 720, [(a, c, pay, *self._cizim(a, e.device)) for a, c, pay in araliklar[-1]]
+        artik, o, uclar = 0, min(boy) / 720, [(a, c, pay, *self._cizim(a, e.device)) for a, c, pay in araliklar[-1]]
         yerler = []
         for a, c, *_ in uclar:
             w, guven = self.harita.al(a, c, kare, boy, e.device)
             if len(araliklar) > 1:                            # iki aralığın ortasındaki çizim: iki komşusundan birine taşınan yer kalır
                 guven = guven.maximum(self.harita.al(a, araliklar[0][-1][1], kare, boy, e.device)[1])
             yerler.append((w, guven))
-        if boyali := [(pay * (guven + 0.01), pay, _al(bas[1], w).amax(1, keepdim=True), x) for (_, _, pay, _, bas, x), (w, guven) in zip(uclar, yerler) if x is not None]:
+        if boyali := [(pay * (guven + 0.01), pay, _al(bas[1], w).amax(1, keepdim=True), x, w)
+                      for (_, _, pay, _, bas, x), (w, guven) in zip(uclar, yerler) if x is not None]:
             # Karedeki insan, iki ucundaki çizimlerin renklerine yavaşça geçer
-            e = _renklendir(e, sum(p * x for _, p, _, x in boyali), sum(g * m for g, _, m, _ in boyali) / sum(g for g, *_ in boyali))
-        for n, ((_, _, pay, cizim, bas, esleme), (w, guven)) in enumerate(zip(uclar, yerler)):
-            if esleme is not None:
-                bas = _renklendir(bas[0], esleme, bas[1].amax(1, keepdim=True)), bas[1]
+            yer = sum(g * m for g, _, m, *_ in boyali) / sum(g for g, *_ in boyali)
+            artik = yer * _artigi_tasi([(x[1], w, p) for _, p, _, x, w in boyali], e, o)
+            e = _renklendir(e, sum(p * x[0] for _, p, _, x, _ in boyali), yer)
+        for n, ((_, _, pay, cizim, bas, _), (w, guven)) in enumerate(zip(uclar, yerler)):
             uclar[n] = *uydur(cizim, w, guven, e, o, bas), pay
-        return karistir(e, uclar, o)
+        return karistir((e + artik).clamp(0, 1), uclar, o)
 
 
 def hepsini_ciz(klasor: str, hizli: str, cihaz: str = "cuda") -> str:
@@ -1253,14 +1342,25 @@ def hepsini_ciz(klasor: str, hizli: str, cihaz: str = "cuda") -> str:
     import hizli_ciz
     isler = [x for x in (("HIZLI_CIZIM", hizli_ciz.METIN, hizli_ciz.ciz, hizli), ("DOKU_CIZIM", METIN, ciz, klasor)) if x[3]]
     plan = json.loads(Path(klasor, "plan.json").read_text(encoding="utf-8")) if klasor else {}
+    bas, sureler = time.time(), []
+
+    def gecti(ne: str):
+        nonlocal bas
+        sureler.append(f"{ne} {time.time() - bas:.0f}")
+        bas = time.time()
     for metin in dict.fromkeys([x[1] for x in isler] + _bas_metinleri(plan)):
         metin_kodu(k, cihaz, metin)                           # metin modeli çizen modelden önce yüklenip kalkar
+    gecti("metinler")
     boru, satirlar = k.cizici_yukle(cihaz), []
+    gecti("klein yüklemesi")
     for ad, _, isle, yer in isler:
         try:
             satirlar.append("{}={},{}".format(ad, *isle(yer, cihaz, boru=boru)))
         except Exception as e:
             print(f"[!] {ad} çizilemedi ({type(e).__name__}: {e})", flush=True)
+        gecti("hızlı yerler" if ad == "HIZLI_CIZIM" else "doku (modelleriyle)")
+    # Üretim çıktının yalnız son 700 harfini görür: bütün süreler en sonda, tek satırda
+    print(f"[zaman] bütün çizim, sn: {', '.join(sureler)}", flush=True)
     return "\n".join(satirlar)
 
 

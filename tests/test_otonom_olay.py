@@ -136,9 +136,55 @@ def test_uc_kanit_birden_aranir(klip):
     assert olay.plan(p, [klip, klip], 1.0, 5.0, OKU) == ([], "")
 
 
+SISE = "the sulfur bottle, a short thick amber glass bottle with a cork."
+VAZO = "the vase, a tall blue ceramic vase with a chipped rim."
+
+
+def kirik_film(esya, *eylemler):
+    """Kırılan ana eşyanın metnini üretimdeki kural yazar: cümlesi değişirse ses susmasın diye burada ikisi birlikte denenir."""
+    from otonom_kirik import kirik_hafizasi
+    return kirik_hafizasi(" ||| ".join(f"{KAHRAMAN} {YER} Key object: {esya} {e} {STIL}" for e in eylemler))[0].split(" ||| ")
+
+
+@pytest.mark.parametrize("esya,eylem,tur", [
+    (SISE, "He snaps the bottle against the iron rim of the forge.", "cam"),
+    (VAZO, "He smashes the vase on the stone floor.", "seramik"),
+    ("the teacup, a white and blue porcelain teacup.", "He drops the teacup, and the teacup shatters.", "seramik"),
+    ("the figurine, a small white marble figurine.", "He smashes the figurine on the stone floor.", None),       # mermer için kayıt yok
+])
+def test_kirilan_esyanin_sesi_kesmede(esya, eylem, tur):
+    ad = esya.split(",")[0]
+    p = kirik_film(esya, f"He lifts {ad}.", eylem, "He walks away.")
+    assert "lie scattered" in p[1]
+    assert olay.kirilma(p) == (tur and (1, tur))
+    assert olay.kirilma([p[0], p[0], p[1], p[1], p[2]]) == (tur and (2, tur))            # sahne iki parçaysa ilkinin başında
+    assert olay.kirilma(p[1:]) is None                                                   # film parçalarla açılıyor: önünde kesme yok
+    assert olay.kirilma(p, ["", "nesne", ""]) is None                                    # denetçi eşyayı hâlâ sağlam görmüş
+    assert olay.kirilma(p, ["nesne", "eylem", ""]) == (tur and (1, tur))
+
+
+def test_kirilmayan_filmde_kesmeye_ses_konmaz():
+    assert olay.kirilma(kirik_film(SISE, "He lifts the bottle.", "He sets the bottle down.", "He walks away.")) is None
+    assert olay.kirilma([prompt("He waits."), prompt("Shards of glass lie scattered on the floor."), prompt("A broken bottle lies near him.")]) is None
+
+
+def test_kirilma_mikste_kesmenin_ustunde(tmp_path):
+    p = kirik_film(SISE, "He lifts the bottle.", "He smashes the bottle against the iron rim.", "He walks away.")
+    assert olay.plan(p, [], 1.1, 5.0, OKU) == ([(5.5, "cam")], "2. sahne cam kesmede")
+    klasor = tmp_path / "is"
+    klasor.mkdir()
+    a, b, yer = str(klasor / "a.wav"), str(klasor / "b.wav"), oa.Yerlesim([], 1.0, 1.0, 0.0, 15.0)
+    assert "olay sesi: 2. sahne cam kesmede" in oa.miks_yaz([], yer, "korku", [5.0, 10.0], a, 1, p, muzik_duzeyi="yok")
+    x = mk.oku(a)
+    en = lambda s, e: float(np.abs(x[int(s * SR):int(e * SR)]).max())       # noqa: E731
+    assert en(5.0, 5.3) > 4 * en(4.0, 4.9)
+    (klasor / "kareler.json").write_text('{"gecmeyen": ["", "nesne", ""]}', encoding="utf-8")       # karede şişe hâlâ sağlam
+    assert "olay" not in oa.miks_yaz([], yer, "korku", [5.0, 10.0], b, 1, p, muzik_duzeyi="yok")
+
+
 def test_kayitlar():
     kat = olay._katalog()
-    assert {k["dosya"] for k in kat} == {f.name for f in olay.DIZIN.glob("*.opus")} and {k["tur"] for k in kat} == set(olay._OLAY)
+    assert {k["dosya"] for k in kat} == {f.name for f in olay.DIZIN.glob("*.opus")} and {k["tur"] for k in kat} == {*olay._OLAY, "seramik"}
     assert sum(f.stat().st_size for f in olay.DIZIN.iterdir()) < 1.5e5
     for k in kat:
         assert k["lisans"] == "CC0-1.0" or k["yukleyen"] and "publicdomain" in k["beyan"]      # docs/ses_kutuphanesi.md

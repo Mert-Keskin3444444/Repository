@@ -203,7 +203,10 @@ def _sahneyi_degistir(k, depo: str, no: int, metin: dict, is_id: str, calistir, 
     if not (kandinsky.acik() and kandinsky.hazir()):
         raise RuntimeError("görüntü modeli kurulu değil, sahne çizilemedi")
     # Eski kurallarla çizilmiş videonun kahramanı eski tarifiyle kalır: tarifi yalnız bu sahnede değişirse sahne ötekilerden kopar
-    sahneler[no] = u.netlestir((cizilir if cizilir(k.prompt) == k.prompt else su_halkasi)(yeni[no]))
+    sahneler[no] = yeni[no]
+    if cizilir(k.prompt) == k.prompt:           # film bütün hâlinde: feneri başka sahnede yanan filmde "unlit" sözüne dokunulmaz
+        sahneler = render.sahnelere_ayir(cizilir(" ||| ".join(sahneler)))
+    sahneler[no] = u.netlestir(su_halkasi(sahneler[no]))
     prompt, klasor, tohum = kirik_hafizasi(giysi_hafizasi(" ||| ".join(sahneler)))[0], k.klasor, zlib.crc32(is_id.encode()) % 100000
     dikey, kareler, resimler = k.boyut[1] > k.boyut[0], os.path.join(klasor, KARELER), os.path.join(klasor, "kareler")
     with open(os.path.join(klasor, "parcalar.json"), "w", encoding="utf-8") as f:       # pod kapanır da iş yarım kalırsa klasörü daemon'un temizliği siler

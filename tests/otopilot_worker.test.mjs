@@ -136,7 +136,7 @@ test("video sayısını para belirler: günlük kota, 30 günlük sınır ve bak
       assert.equal(b.acilan(), 1);
       return b.store.get("otofabrika_kalan");
     };
-    // Video 0,25 C; podun açılışı 0,10 C ve tutarların oynama payı da sayılır.
+    // Video 0,25 C; podun açılışı 0,03 C ve tutarların oynama payı da sayılır.
     assert.equal(await uretilen({ otopilot: { gunluk: C } }), "3");
     assert.equal(await uretilen({ bakiye: 2 + 0.8 * C }), "2"); // hesapta en az $2 kalır
     assert.equal(await uretilen({ bakiye: 20, otopilot: { taban: 20 - C } }), "3");
@@ -147,7 +147,7 @@ test("video sayısını para belirler: günlük kota, 30 günlük sınır ve bak
     // Tutarı çok oynayan videolarda pay büyür: ortalaması aynı olan üretimlerden bir güne daha azı sığar.
     const gecmis = (l) => ({ uretim_gecmis: l.map((usd, i) => biten(`s${i}`, GUN + i * SAAT, { usd: usd * C, dk: usd * 100 })) });
     assert.equal(await uretilen({ otopilot: { gunluk: 2 * C }, kv: gecmis([0.25, 0.25, 0.25, 0.25]) }), "7");
-    assert.equal(await uretilen({ otopilot: { gunluk: 2 * C }, kv: gecmis([0.1, 0.4, 0.1, 0.4]) }), "5");
+    assert.equal(await uretilen({ otopilot: { gunluk: 2 * C }, kv: gecmis([0.1, 0.4, 0.1, 0.4]) }), "6");
     ilerlet(0);
   }));
 
@@ -434,6 +434,32 @@ test("denemeler: önce haber, sonra yalnız üç saatte birer video; gün dönü
     assert.deepEqual([b.json("otopilot_deneme").gun, b.json("otopilot_deneme").acilis], ["2026-12-31", 3]);
     assert.ok(!b.store.has("otofabrika_takim")); // biten denemenin ayarı Mert'in üretimine kalmaz
     assert.deepEqual(b.haberler().slice(1, 4).map((m) => m.match(/Günün (\d)\. deneme videosu başladı/)?.[1]), ["1", "2", "3"]);
+  }));
+
+test("denemeler: gece yarısını geçen video ertesi günün parasına yazılsa da üç deneme açılır", () =>
+  saatle(async (ilerlet) => {
+    // İlk H100 videosunun ölçüsü: 28 dakika açık pod, 26,4 dakika üretim. Günlük 8 dolarla 21:00 denemesi açılmıyordu.
+    const video = (ts) => ({ ...biten(`v${ts}`, 0), ts, dk: 26.4, usd: 1.93 });
+    const b = kur({ ...DENEME, bakiye: 200, kv: { uretim_gecmis: [video(SABAH - 8.5 * SAAT)] } }), acilanlar = [];
+    b.store.set("pod_harcama", JSON.stringify({ bas: SABAH - 10 * SAAT, son: SABAH - 8 * SAAT, acik: false, gunler: { "2026-12-30": 2.75 } }));
+    let kapanis = 0;
+    for (let i = 0; i < 15 * 4; i++) {
+      if (kapanis && Date.now() >= kapanis) {
+        b.store.set("uretim_gecmis", JSON.stringify([video(kapanis - DK), ...b.json("uretim_gecmis")]));
+        b.store.set("otofabrika_mode", "off");
+        b.pods = [];
+        kapanis = 0;
+      }
+      const once = b.acilan();
+      await b.zaman();
+      if (b.acilan() > once) {
+        acilanlar.push(new Date(Date.now() + 3 * SAAT).toISOString().slice(11, 16));
+        b.pods = [POD];
+        kapanis = Date.now() + 28 * DK;
+      }
+      ilerlet(15 * DK);
+    }
+    assert.deepEqual(acilanlar, ["09:05", "15:05", "21:05"]);
   }));
 
 test("denemeler: Durdur kalıcıdır, kayıt silinse ya da yedekten dönülse de yeniden başlamaz", () =>

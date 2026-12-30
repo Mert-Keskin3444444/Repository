@@ -178,7 +178,44 @@ def kuru_cukur(metin: str) -> str:
     return re.sub(r"\b(the|this|that|its) basin\b", r"\1 dried-up hollow", _KURU_CUKUR.sub(yaz, metin), flags=re.I)
 
 
+# "A single brass lantern hanging unlit on its hook": 30 Aralık'ın H100 filminde (alz5c0g9) fener iki sahnede yandı. Camının karanlık olduğu yazılınca sönük
+# çizildi. Yalnız camlı fener ve gaz lambası: kâğıt fenerin, masa lambasının, mumun camı yoktur.
+_LAMBA = r"(?:lantern|(?:oil|kerosene|paraffin|gas|hurricane|storm|miner['’]s)\s+lamp)"
+_CAMSIZ = r"(?!(?:[\w-]+,?\s+){0,4}?(?:paper|silk|rice|stone|pumpkin|led|electric|sky|floating|toy|street)\b)"
+_SONUK_LAMBA = re.compile(
+    rf"\b(?P<art>an?|one|the|his|her)\s+{_CAMSIZ}(?P<tek>(?:single|lone|solitary)\s+)?(?:(?P<once>unlit),?\s+)?"
+    rf"(?P<sifat>(?:(?!(?:and|or|of|with|on|in|by|unlit|lit|dark|burning|glowing)\b)[\w-]+,?\s+){{0,4}}?)(?P<ad>{_LAMBA})\b(?!['’-])(?P<cam>\s+with\s+(?:(?!(?:and|on|in|hanging|unlit)\b)[\w-]+\s+){{1,4}}?glass\b)?"
+    r"(?:(?P<durus>\s+(?:that\s+)?(?:hang|stand|sitt?|rest|ly|lie)(?:s|ing)?|\s+left)\s+(?P<sonra>unlit)\b)?", re.I)
+_YANAR = (r"\b(?:light(?:s|ing)|ignit\w+|kindl\w+|strik\w+|relight\w*|turn\w*\s+on|switch\w*\s+on|flar\w+|glow\w*|burn\w*|blaz\w+|lit)\b[^.;]{0,40}\blamba\b(?![- ]?light)|"
+          r"\blamba\b(?![- ]?light)[^.;]{0,40}\b(?:flares?|glow\w*|burn\w*|ignites?|catches|flicker\w*|shin\w+|blaz\w+|(?<!\bno )flame|lit|lights\s+it|lighting\s+it|comes?\s+(?:on|alive|to\s+life))\b")
+_LAMBA_YANAR = re.compile(_YANAR.replace("lamba", r"(?:lanterns?|lamps?)") + r"|\bwick\b|\b(?:strikes?|striking|lights?|lighting)\s+(?:a|the|his|her)\s+match\b", re.I)
+
+
+def sonuk_lamba(metin: str) -> str:
+    """"A brass lantern hanging unlit" -> "a dark, unlit brass lantern with empty black glass and no flame hanging". Metin filmin bütünüdür: bir yerinde feneri yakan
+    ya da yanan bir fener varsa hiçbir şey değişmez."""
+    def yaz(m: re.Match) -> str:
+        if not (m["once"] or m["sonra"]):
+            return m[0]
+        art = "A" if m["art"][0].isupper() else "a"
+        art = m["art"] if m["art"].lower() not in ("a", "an") else art
+        cam = f"{m['cam']} and no flame" if m["cam"] else " with empty black glass and no flame"
+        return f"{art} {m['tek'] or ''}dark, unlit {m['sifat']}{m['ad']}{cam}{m['durus'] or ''}"
+    return metin if _LAMBA_YANAR.search(metin) else _SONUK_LAMBA.sub(yaz, metin)
+
+
+# Gömleğin "high collar"ı hiçbir karede dik çizilmedi: ana kare ve üç sahne devrik yaka verdi, klip metni "high" deyince yaka klip içinde büyüyüp yayıldı
+# (30 Aralık, alz5c0g9, 4,6. saniye). Parkanın, montun, üniformanın dik yakası ve kravatlı eski gömlek kalır.
+_GOMLEK_YAKASI = re.compile(r"\b((?:shirt|flannel|henley|polo)\s+with\s+(?:a|its)\s+)(?:(?:high|tall|raised|upturned|large|big),?\s+)+(?=collar\b)(?![^.]*\b(?:cravat|ruff|clerical|priest)\b)", re.I)
+
+
+def gomlek_yakasi(metin: str) -> str:
+    """"A wool shirt with a high collar" -> "a wool shirt with a small folded collar"."""
+    return _GOMLEK_YAKASI.sub(r"\1small folded ", metin)
+
+
 def cizilir(metin: str) -> str:
-    """Sahne metni, modelin yanlış çizdiği sözler düzeltilmiş: su halkası, hayvanın izi, genç kişiyi yaşlandıran sözler, montun altı, alt giysinin rengi, kuru havuz."""
-    metin = kuru_cukur(metin)
+    """Sahne metni, modelin yanlış çizdiği sözler düzeltilmiş: su halkası, hayvanın izi, genç kişiyi yaşlandıran sözler, montun altı, alt giysinin rengi, kuru havuz,
+    gömlek yakası, sönük fener."""
+    metin = sonuk_lamba(gomlek_yakasi(kuru_cukur(metin)))
     return koyu_gri(pantolonlu(genc_yuz(hayvan_izi(su_halkasi(metin)))))
