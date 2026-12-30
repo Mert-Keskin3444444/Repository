@@ -36,7 +36,7 @@ function kur(yanit = "Tamam.") {
     store, sorulan, acan: () => runpod.filter(podAcan).length,
     yaz: (text, yanitlanan) => gonder({ message: { text, from: { id: 42 }, chat: { id: 42 }, ...(yanitlanan && { reply_to_message: { text: yanitlanan } }) } }),
     dokun: (data) => gonder({ callback_query: { id: "1", data, from: { id: 42 }, message: { message_id: 7, chat: { id: 42 } } } }),
-    yonerge: () => sorulan.at(-1).messages[0].content,
+    yonerge: () => sorulan.at(-1).messages.slice(0, 2).map((m) => m.content).join("\n"),
   };
 }
 
@@ -84,6 +84,12 @@ test("defterdeki her iş asistanın gerçekten yapabildiği bir iştir ve kendi 
       }
     }
   }
+});
+
+test("doğru yazılmış söz yazım hatası sanılmaz: balık başlık, durdu durdur, sıralar sırada olmaz", () => {
+  const dogru = "balık durdu değildir sıralar takım gemisi bakıyor üretiyor anlattı kazandı temizlik değişik geçiş izlemek zamanda sonucu makine sunucu klip bilerek hatırlatır çeviren açılacak ayakları bekleyecek düzeldi okunur hepsine";
+  for (const soz of dogru.split(" ")) assert.equal(yaziyiAc(soz), "", soz);
+  for (const [yazi, acik] of [["kasda ne kldı", "kasada ne kaldı"], ["yutupta ne var", "youtube'ta ne var"], ["rpr istemiyom artk", "rapor istemiyorum artık"], ["bşlık değşitir", "başlık değiştir"], ["hergün at", "her gün at"]]) assert.equal(yaziyiAc(yazi), acik);
 });
 
 test("asistan açılmış yazıyı ve benzer örneği görür; kart açıldıysa ve mesaja yanıt verildiyse neyden söz edildiğini bilir", async () => {

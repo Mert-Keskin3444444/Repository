@@ -102,7 +102,12 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   }
   // "sohbet": her soru ayrı sohbette. "yaz:": tek sohbet. Sorular da kayıtlar da uydurmadır, günlüğe yazılabilir: buraya Mert'in sözü yazılmaz.
   for (const mesajlar of konusma ? [konusma] : secilen.includes("sohbet") ? SOHBET.map((x) => [x]) : []) {
-    await sohbetEt(saglam, mesajlar, (m, araclar) => yapayZeka(m, { olcum: true, araclar }), (yaz, s) => {
+    const soran = async (m, araclar) => {
+      const y = await yapayZeka(m, { olcum: true, araclar });
+      if (y.okunan) console.log(`  (${y.okunan[0]} token okundu, ${y.okunan[1]} tanesi hatırlandığı için haktan sayılmadı)`);
+      return y;
+    };
+    await sohbetEt(saglam, mesajlar, soran, (yaz, s) => {
       console.log(`\n» ${yaz}\n${s.isler.map((x) => `  [iş] ${x}\n`).join("")}${s.yanit.replace(/^/gm, "  ")}${s.kusur ? `\n  ✗ ${s.kusur}` : ""}`);
       sonuc.push(s.kusur ? "birakildi" : "onarildi");
     });

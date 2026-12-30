@@ -210,7 +210,7 @@ async function yamaYazdir(env, { mesajlar, yargic, uzun, kendi, olcum, az, guclu
     }
     const cagri = d?.choices?.[0]?.message?.tool_calls;
     // Düşünürken hakkı biten model yamayı yarıda keser ("DOSYA:" deyip kalır): boş yanıt gibi bir kez daha, az düşünerek sorulur.
-    if (metin || cagri?.length) return { model, metin, ...(cagri?.length && { cagri }), ...(!uzun && !yargic && !az && d.choices?.[0]?.finish_reason === "length" && { bos: true }) };
+    if (metin || cagri?.length) return { model, metin, ...(cagri?.length && { cagri }), ...(olcum && d.usage && { okunan: [d.usage.prompt_tokens, d.usage.prompt_tokens_details?.cached_tokens || 0] }), ...(!uzun && !yargic && !az && d.choices?.[0]?.finish_reason === "length" && { bos: true }) };
     denenen.push(`${model}: ${String(d?.error?.message || "boş yanıt").slice(0, 160)}`);
   }
   return { hata: denenen.join(" | "), ...(sayildi && !az && { bos: true }) };

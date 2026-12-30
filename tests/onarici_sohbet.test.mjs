@@ -27,7 +27,7 @@ test("botla kendi sistemimizden konuşulur: aynı sohbette önceki mesajları ve
   assert.match(s[1].yanit, /Dokunmadan yapmam/);
   assert.ok(s[1].tuslar.some((t) => t.yazi === "Vazgeç") && !s[2].kusur && s[2].isler.length === 0, JSON.stringify(s[2]).slice(0, 300));
   assert.match(sorulan[2].map((m) => m.content).join("\n"), /uçursana be kanka/, "önceki mesajı hatırlar");
-  assert.match(sorulan[3][0].content, /ÖĞRENDİKLERİN[^]*uçursana be kanka/, "öğrendiğini hatırlar");
+  assert.match(sorulan[3][1].content, /ÖĞRENDİKLERİN[^]*uçursana be kanka/, "öğrendiğini hatırlar");
 });
 
 const cagir = (ad, v) => ({ metin: "", cagri: [{ id: "1", type: "function", function: { name: ad, arguments: JSON.stringify(v) } }] });
@@ -43,7 +43,7 @@ test("kendi alıştırması: yanlış anladığı söz ancak dersle doğru anla�
     assert.ok(x.olcum && x.araclar.length);
     const soz = m.at(-1).content;
     if (soz === sozler[2]) return dogru(g3);
-    return soz === sozler[0] && m[0].content.includes("ÖĞRENDİKLERİN") ? dogru(g1) : cagir("yap", { islemler: [{ is: "ekran", deger: "kuyruk" }] });
+    return soz === sozler[0] && m[1].content.includes("ÖĞRENDİKLERİN") ? dogru(g1) : cagir("yap", { islemler: [{ is: "ekran", deger: "kuyruk" }] });
   } });
   assert.deepEqual([s.n, s.dogru, s.dersler], [2, 1, [{ soz: sozler[0], dogru: g1[2], isler: [{ is: "ekran", deger: "bakiye" }] }]], gunluk.join("\n"));
   assert.match(gunluk.join("\n"), /belirsiz bulundu/);

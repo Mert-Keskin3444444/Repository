@@ -216,7 +216,7 @@ test("botun kendi fikirleri günlük hakkın tamamını yiyemez; ölçüm botun 
   const b = kur({}, (url, govde) => {
     if (!url.includes("groq.com")) return null;
     modeller.push(govde.model);
-    return kapali ? Response.json({ error: { message: "rate limit" } }, { status: 429 }) : Response.json({ choices: [{ message: { content: metin } }] });
+    return kapali ? Response.json({ error: { message: "rate limit" } }, { status: 429 }) : Response.json({ choices: [{ message: { content: metin } }], usage: { prompt_tokens: 4500, prompt_tokens_details: { cached_tokens: 3900 } } });
   });
   const gun = new Date().toISOString().slice(0, 10), yama = async (x) => (await b.uc("yama", { mesajlar: [], ...x })).json();
   assert.match((await yama()).hata, /rate limit/);
@@ -226,7 +226,8 @@ test("botun kendi fikirleri günlük hakkın tamamını yiyemez; ölçüm botun 
   assert.equal((await yama({ kendi: true })).dolu, true);
   assert.equal((await yama()).metin, "yama");
   assert.equal(b.store.get(`onarim_yz:${gun}`), "13");
-  assert.equal((await yama({ olcum: true })).model, "groq gpt-oss-20b");
+  const olculen = await yama({ olcum: true });
+  assert.deepEqual([olculen.model, olculen.okunan], ["groq gpt-oss-20b", [4500, 3900]]); // kaçı hatırlandı: hak hesabı buna göre
   assert.deepEqual([b.store.get(`onarim_yz:${gun}`), b.store.get(`onarim_olcum:${gun}`), modeller.at(-1)], ["13", "1", "openai/gpt-oss-20b"]);
   metin = "";
   assert.equal((await yama({ olcum: true })).bos, true); // düşünürken hakkı bitti: onarıcı bir kez daha, az düşünerek sorar
