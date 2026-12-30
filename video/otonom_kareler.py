@@ -1253,12 +1253,26 @@ _CIKARIR = re.compile("|".join((
     # "The cat sleeps ... with the cap beside her paws": kasket başında kaldı (29 Aralık)
     rf"(?:\bwith|,)\s+(?:his|her|its|the)\s+(?:[\w-]+\s+){{0,4}}?(?P<g9>{_BASLIK_ADI})\s+(?:(?:lying|resting|placed|set|laid|left|still)\s+)?{_YANINDAKI}",
     rf"\b(?:his|her|its|the)\s+(?:[\w-]+\s+){{0,4}}?(?P<g10>{_BASLIK_ADI})\s+(?:lies|rests|sits|hangs|waits)\s+(?:\w+ly\s+)?{_YANINDAKI}")), re.I)
+ALTTAKI = "The {} is in {}."
+# Önceki sahnede çıkardığı ya da verdiği giysi (otonom_ayni.giysi_hafizasi yazar): "The guard is without the coat."
+ONSUZ = re.compile(rf"^The (?P<kim>[\w'-]+) is without the (?P<ad>{_BASLIK_ADI}|{_MONT_ADI})\.$", re.I)
+# Onu alanın sonraki sahneleri; (şapka, mont)
+GIYDI = ("The {giysi} is set on the {kim}'s head.", "The {giysi} is wrapped around the {kim}'s shoulders.")
+GIYDIGI = re.compile(rf"^The (?P<giysi>(?:[\w'-]+ )*(?:{_BASLIK_ADI}|{_MONT_ADI})) is (?:set on|wrapped around) the (?P<kim>[\w'-]+)'s (?:head|shoulders)\.$", re.I)
 _KOYAR = r"(?:an?|his|her|its|one)\s+(?:(?!(?:and|with|wearing|over|under|an?)\b)[\w'’-]+\s+){0,6}?"
+
+
+def giysi_notu(metin: str) -> tuple[str, str]:
+    """(otonom_ayni'nin yazdığı giysi cümleleri çıkmış metin, giysiyi kimin giydiğini söyleyen cümle ya da ""): giysi klibin eylemi değil, görünüşüdür."""
+    cumleler = _cumleler(metin)
+    return (" ".join(c for c in cumleler if not ONSUZ.match(c) and not GIYDIGI.match(c)) or metin,
+            " ".join(c for c in cumleler if GIYDIGI.match(c)) if any(map(ONSUZ.match, cumleler)) else "")
 
 
 def cikardigi(tarif: str, oteki: str, ozel: str) -> list[str]:
     """Kişinin bu sahnede üstünden çıkan şapkası ya da montu ("straw hat"in "hat"i). İki kişide de aynı addan varsa hangisi olduğu bilinmez."""
     adlar = dict.fromkeys(x.lower() for m in _CIKARIR.finditer(ozel) for a, x in m.groupdict().items() if x and a != "onun")
+    adlar |= {m["ad"].lower(): None for c in _cumleler(ozel) if (m := ONSUZ.match(c)) and m["kim"].lower() == _ad(tarif)}
     return [x for x in adlar if re.search(rf"\b{x}\b", tarif, re.I) and not re.search(rf"\b{x}\b", oteki, re.I)]
 
 
@@ -1272,31 +1286,95 @@ def giysisiz(tarif: str, ad: str) -> str:
     return tarif
 
 
+# Yalnız "a yellow raincoat and red rubber boots" yazılan çocuğun montu düşünce tarifte bot kalıyordu: model altını uydurur, üstü çıplak da çizebilir. Montun altında
+# üst giysi yoksa düz kazak, alt giysi yoksa düz pantolon yazılır. Yelek, askı, tulum ve önlük üst giysi sayılmaz: altı yine çıplak kalır.
+_ALTINDA_GIYSI = re.compile(r"(?:coat|jacket|parka|blazer|cardigan|cloak|cape)$", re.I)
+_UST_GIYSI = re.compile(r"\b(?:\w*shirt|tee|blouse|sweater|pullover|jumper|hoodie|turtleneck|tunic|jersey|polo|top|camisole|corset|(?!waist)\w*coat|jacket|parka|blazer|cardigan|\w*suit|uniform|"
+                        r"dress|gown|\w*robes?|kimono|cassock|habit|armou?r|pa?yjamas|pajamas|caftan|kaftan|thobe|djellaba|toga|outfit|costume|scrubs|coveralls?|shirtless|bare-?chested)\b", re.I)
+ALTINA_UST, ALTINA_ALT = "a plain grey long-sleeved sweater", "plain dark grey trousers"
+
+
+def montsuz_tarif(tarif: str, ad: str, butun: str = "") -> str:
+    """Tarifin montu (ad) çıkmış hâli; altında ne olduğu yazmayan insana düz kazak ve pantolon yazılır. butun: kişinin bütün tarifi, tarif onun bir cümlesiyse."""
+    from otonom_denetci import _insan
+    from otonom_netlik import _ALTI_VAR
+
+    yeni = giysisiz(tarif, ad)
+    if not _ALTINDA_GIYSI.search(ad) or _insan(butun or tarif) != 1:
+        return yeni
+    parca = re.compile(rf"(?P<once>\b(?:wearing|wears|dressed in|clad in|in|with)\s+(?:(?:only|just|nothing but)\s+)?|,\s*(?:and\s+)?|\s+and\s+|\s+over\s+){_KOYAR}{ad}\b"
+                       r"(?:\s+(?:buttoned|pulled|tied|with)\b[^,.;]*?(?=,|\.|;|\s+and\s))?(?P<ustu>\s+over(?!\s+(?:his|her|one)\b))?", re.I)
+    if not parca.search(tarif):
+        return yeni
+    kalan = parca.sub(" ", butun or tarif, count=1)
+    ek = [x for x, var in ((ALTINA_UST, _UST_GIYSI), (ALTINA_ALT, _ALTI_VAR)) if not var.search(kalan)]
+    if not ek:
+        return yeni
+
+    def yaz(m: re.Match) -> str:
+        surer = bool(m["ustu"]) or re.match(r"\s+and\s", tarif[m.end():])
+        return re.sub(r"(?:only|just|nothing but)\s+$", "", m["once"]) + (", " if surer else " and ").join(ek) + (" and" if m["ustu"] else "")
+    return parca.sub(yaz, tarif, count=1)
+
+
+# "The guard has taken off the long navy coat and wears only ..." paltoyu ceket yaptı: adı geçen giysi çiziliyor. Yalnız altındakiler yazılınca aynı tohumda
+# gömlekli, yüzü, duruşu ve yeri aynı adam çıktı (30 Aralık).
+MONTSUZ = ("Dress the {kim} in {kalan}.{kol} Everything else stays exactly the same: the same {kim} with the same face, hair and body, the same pose, the same place, "
+           "the same light, the same camera angle.")
+_KOLLU = re.compile(r"\b(?:shirt|blouse|sweater|pullover|jumper|hoodie|sweatshirt|turtleneck|tunic)$", re.I)
+
+
+def montunu_al(tarif: str, oteki: str, ozel: str) -> str:
+    """Tarifin bu sahnede üstünden çıkan montu düşmüş hâli."""
+    for ad in cikardigi(tarif, oteki, ozel) if tarif else []:
+        if _ALTINDA_GIYSI.search(ad) and (yeni := montsuz_tarif(tarif, ad)) != tarif and _giydikleri(yeni, False):
+            tarif = yeni
+    return tarif
+
+
+def montsuz_prompt(tarif: str, montsuz: str) -> str:
+    """Montlu görselden aynı kişiyi montsuz çizdiren düzeltme."""
+    kalan = [x for x in _giydikleri(montsuz, False, True) if not re.search(rf"\b{_BASLIK_ADI}$", x, re.I)]
+    kollu = next((re.sub(r"^an?\s+", "", x) for x in kalan if _KOLLU.search(x)), "")
+    return MONTSUZ.format(kim=_ad(tarif), kalan=_sirala(kalan), kol=f" Both arms are in {kollu} sleeves." if kollu else "")
+
+
 def cikan_baslik(tarif: str, oteki: str, ozel: str) -> str:
     """Kişinin bu sahnede başından çıkan şapkanın adı; yoksa boş."""
     return next((x for x in cikardigi(tarif, oteki, ozel) if re.fullmatch(_BASLIK_ADI, x, re.I)), "") if tarif else ""
 
 
+def giysi_sozu(tarif: str, ad: str) -> str:
+    """Giysinin tarifteki adı, en yakın iki niteliğiyle: "a long navy coat" -> "long navy coat"."""
+    m = re.search(rf"\b((?:(?!(?:an?|the|his|her|its|and|with|in|over|under|wearing|wears|of|one|single|long,)\b)[\w'’-]+\s+){{0,3}}){ad}\b", tarif, re.I)
+    return f"{m[1] if m else ''}{ad}".strip()
+
+
 def cikani_yaz(bas: str, ozel: str, ikinci: str = "") -> tuple[str, str, str]:
-    """(kahraman, olay, ikinci kişi): şapkasını çıkaranın tarifinden şapka düşer, başının açık olduğu yazılır. "He throws his straw hat into the air"
+    """(kahraman, olay, ikinci kişi): şapkasını ya da montunu çıkaranın tarifinden o giysi düşer, üstünde kalan yazılır. "He throws his straw hat into the air"
     iki şapka çizdirmişti; aynı tohumda şapka tarifte yazılmayıp "His head is bare." denince yalnız havadaki kaldı."""
     ortak = _cumleler(bas)
     dunya = _dunya(ortak)
-    kendi, ek = " ".join(c for c in ortak if c not in dunya), []
+    kendi, ek, olaylari = " ".join(c for c in ortak if c not in dunya), [], _cumleler(ozel)
     for kim, oteki in ((kendi, ikinci), (ikinci, kendi)):
         for ad in cikardigi(kim, oteki, ozel) if kim else []:
-            if not re.fullmatch(_BASLIK_ADI, ad, re.I):
-                continue
+            onceki = " ".join([*ortak, "|", ikinci])
             if kim is kendi:
-                ortak = [c if c in dunya else giysisiz(c, ad) for c in ortak]
+                ortak = [c if c in dunya else montsuz_tarif(c, ad, " ".join(c for c in ortak if c not in dunya)) for c in ortak]
             else:
-                ikinci = giysisiz(ikinci, ad)
-            ek.append(f"The head of the {_ad(kim)} is bare.")
-    if not ek:
-        return bas, ozel, ikinci
-    olaylari = _cumleler(ozel)
+                ikinci = montsuz_tarif(ikinci, ad)
+            if re.fullmatch(_BASLIK_ADI, ad, re.I):
+                ek.append(f"The head of the {_ad(kim)} is bare.")
+            elif " ".join([*ortak, "|", ikinci]) != onceki and _ALTINDA_GIYSI.search(ad):
+                # Tarifinden düşünce rengi de düşüyordu: "takes off her raincoat" yazan çocuğun elindeki sarı yağmurluk siyah çizildi (30 Aralık)
+                soz = giysi_sozu(kim, ad)
+                olaylari = [c if ONSUZ.match(c) or re.search(rf"\b{ad}\b", oteki, re.I) else re.sub(rf"\b(his|her|the)\s+{ad}\b", rf"\1 {soz}", c, flags=re.I) for c in olaylari]
+                altta = _giydikleri(" ".join(c for c in ortak if c not in dunya) if kim is kendi else ikinci, False)
+                ek += [ALTTAKI.format(_ad(kim), _sirala(altta))] if altta else []
     sira = next((i for i, c in enumerate(olaylari) if _CIKARIR.search(c)), len(olaylari) - 1)
-    return " ".join(ortak), " ".join([*olaylari[:sira + 1], *ek, *olaylari[sira + 1:]]), ikinci
+    if not ek and not any(map(ONSUZ.match, olaylari)):
+        return " ".join(ortak) if " ".join(ortak) != " ".join(_cumleler(bas)) else bas, ozel, ikinci
+    return " ".join(ortak), " ".join(c for c in [*olaylari[:sira + 1], *ek, *olaylari[sira + 1:]] if not ONSUZ.match(c)), ikinci
 
 
 # "In her thirties" yazan postacı ellisinde, "in her forties" yazan saatçi altmışına yakın çizildi. Söz dururken yanına yazılan "smooth firm skin" az
@@ -3492,7 +3570,11 @@ def iki_kisilik(bas: str, ozel: str, ikinci: str, yakin: bool, ucuncu: str = "")
         ikinci, ucuncu = ucuncu, ikinci
     if not ikinci or _insan(bas) != 1 or _insan(ikinci) != 1 or _yalniz_yonu(bas, ozel, ikinci):
         return ""
+    if not ucuncu and any(map(ONSUZ.match, _cumleler(ozel))):           # el değiştiren giysi yeni sahibinindir
+        bas, ozel, ikinci = cikani_yaz(bas, ozel, ikinci)
     biz, onun = _giydikleri(bas, yakin), _giydikleri(_giyerek(ikinci) if ucuncu else ikinci, yakin)
+    for m in filter(None, map(GIYDIGI.match, _cumleler(ozel))):
+        (biz if m["kim"].lower() == _ad(bas) else onun).insert(0, f"the {m['giysi']}")
     digeri = _giydikleri(_giyerek(ucuncu), yakin) if ucuncu and _insan(ucuncu) == 1 else []
     if not biz or not onun or any(re.search(_GIYSI_DEGISIR.format(re.escape(x.split()[-1])), ozel, re.I) for x in biz + onun + digeri):
         return ""
@@ -3792,6 +3874,8 @@ def sahne_promptu(bas: str, ozel: str, son: str, kimlik: str = KIMLIK, ikinci: s
     boyu = _avuc_boyu(bas, ozel, nesne) if nesne and no != AYRINTI else ""
     hayvan = _ikinci_hayvan(ikinci, son)
     uzun, kisa = (x.format(tarif="{tarif}", **hayvan) for x in (IKINCI_HAYVAN, KISA_IKINCI_HAYVAN)) if hayvan else (IKINCI_KIMLIK, KISA_IKINCI)
+    if any(map(GIYDIGI.match, _cumleler(ozel))):        # paltoyu çocuk giyiyor: "wearing nothing of the main character" ile çelişmesin
+        uzun, kisa = (x.replace(", wearing nothing of the main character", "") for x in (uzun, kisa))
     ucler = tuple(x.format(tarif="{tarif}", **y) for x in (UCUNCU_HAYVAN, KISA_UCUNCU_HAYVAN)) if (y := _ikinci_hayvan(ucuncu, son)) else (UCUNCU_KIMLIK, KISA_UCUNCU)
     ek, kisa_ek, uclu_ek = (" ".join(x for x in (y, kollar, UCAN.format(ucan).strip() if ucan else "", YUZEN.format(yuzen) if yuzen else "",
                                       MERDIVEN.format(*yon, cikan) if cikan else "") if x)
@@ -4299,9 +4383,13 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
     bitis = {(i, j): m for i, (o, b, t) in enumerate(zip(ozel, baslar, ikinciler)) if son_kare and not kalabalik[i] and not tek_ikinci[i] and not ucunculer[i]
              and not _AKAN.search(" ".join(_cumleler(sahneler[i])[:-1])) and "outside the frame" in kadraj(tek_olcek(f"{o} {son}", bas), bas)
              for j, m in enumerate(son_kare_metinleri(b, o, son, t))}
+    # Montlu ana görsele bakılınca mont adamın üstünde kalıyordu (28 Aralık): montu çıkan kişinin görseli bir kez de montsuz çizilir, o sahneler ona bakar.
+    # montu_yok[i]: {tarifi: montsuz tarifi}
+    montu_yok = [{} if a or kal or y else {x: acik for x, oteki in ((_tarifi(b), i), (i, _tarifi(b))) if x and (acik := montunu_al(x, oteki, o)) != x}
+                 for a, kal, y, b, o, i in zip(ayrinti, kalabalik, tek_ikinci, baslar, ozel, ikinciler)]
     # Ana mekânın ilk sahnesi yeri karşıdan tanıtır, sonrakilerde kamera bir yana döner; aracın içinde başlayan film dönük başlar. Birkaç kişilik, melez ve minik kahraman denenmedi.
     dunyada = [not y for y in yerler]
-    uygun = [YAN_ACIK and h > w and d and (any(dunyada[:i]) or onundeki(b, o) in _ARAC) and not (a or t or kal or yuksek_aci(b, o, son)) for i, (d, a, t, kal, b, o) in
+    uygun = [YAN_ACIK and h > w and d and (any(dunyada[:i]) or onundeki(b, o) in _ARAC) and not (a or t or kal or montu_yok[i] or yuksek_aci(b, o, son)) for i, (d, a, t, kal, b, o) in
              enumerate(zip(dunyada, ayrinti, tek_ikinci, kalabalik, baslar, ozel))]
     if not bas or COGUL.match(bas) or minik_olcek(bas, son) or melez_beden(bas):
         uygun = [False] * len(ozel)
@@ -4312,15 +4400,17 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
     kisiler = [{} if not kimlik.acik() or melez_beden(bas) or a or kal or _kadraj_no(tek_olcek(o, b), b) == 0 or _SIRTI_DONUK.search(o) else
                {x: ad for x, ad in ((t or _tarifi(bas), "the main character"), *((x, _ad_obegi(x).lower() if x else "") for x in (i, u))) if yuzu_olan(x, son)}
                for a, kal, o, b, t, i, u in zip(ayrinti, kalabalik, ozel, baslar, tek_ikinci, ikinciler, ucunculer)]
-    # Şapkası o sahnede başından çıkan kişi orada şapkasız tarifiyle geçer, ayrı bir portre alır. sapkasiz: {şapkasız tarifi: (tarifi, şapkanın adı)}
-    sapkasiz: dict[str, tuple[str, str]] = {}
+    # Şapkası ya da montu üstünden çıkan kişi o sahnede onsuz tarifiyle geçer, ayrı bir portre alır. sapkasiz: {onsuz tarifi: (tarifi, şapkanın adı, montsuz tarifi)}
+    sapkasiz: dict[str, tuple[str, str, str]] = {}
     for n, (gorunen, o, i) in enumerate(zip(kisiler, ozel, ikinciler)):
         kisiler[n] = {}
         for x, ad in gorunen.items():
-            if (baslik := cikan_baslik(x, _tarifi(bas) if x == i else i, o)) and (acik := giysisiz(x, baslik)) != x:
-                sapkasiz[acik] = x, baslik
-                x = acik
-            kisiler[n][x] = ad
+            acik = montu_yok[n].get(x, x)
+            if (baslik := cikan_baslik(x, _tarifi(bas) if x == i else i, o)) and giysisiz(acik, baslik) == acik:
+                baslik = ""
+            if (acik := giysisiz(acik, baslik) if baslik else acik) != x:
+                sapkasiz[acik] = x, baslik, montu_yok[n].get(x, "")
+            kisiler[n][acik] = ad
 
     def yan_metni(i: int, yuzler=()) -> str:
         return postlu(sahne_promptu(esyasiz_yer(yana_donuk_yer(baslar[i]), onde[i]), _AY_ISIGI.sub(_gece_isigi, esyali_olay(bas, ozel[i], onde[i])), son, YAN_KIMLIK,
@@ -4346,9 +4436,10 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
     onarim = {(i, n): m for i, soru in enumerate(sorular) for n, x in enumerate(soru)
               if denetci and not (i and ucunculer[i - 1]) and (m := onarim_metni(baslar[i - 1] if i else bas, x, ikinciler[i - 1] if i else ""))}
     fotodaki = (_cumleler(bas) or ["The main character"])[0]
-    yuz_metin = {("portre", x): YUZ_PORTRE.format(tarif=yuz_tarifi(x[:1].upper() + x[1:]) + (basi_acik(x) if x in sapkasiz else "")) for y in kisiler for x in y}
+    yuz_metin = {("portre", x): YUZ_PORTRE.format(tarif=yuz_tarifi(x[:1].upper() + x[1:]) + (basi_acik(x) if x in sapkasiz and sapkasiz[x][1] else "")) for y in kisiler for x in y}
     yuz_metin |= {("sahne", i): sahne_metni(i, y.values()) for i, y in enumerate(kisiler) if y} | {("yan", i): yan_metni(i, kisiler[i].values()) for i, y in enumerate(bakis) if y and kisiler[i]}
     yuz_metin |= {("onar", i, x): yuz_onarim_metni(x) for i, y in enumerate(kisiler) for x in y}
+    yuz_metin |= {("montsuz", acik): montsuz_prompt(x, acik) for y in montu_yok for x, acik in y.items()}
     # Sonrakiler çizilmiş karenin düzeltmesidir, görünümü o kareden alır
     metinler = ([cizim_dili(m, son) for m in [postlu(f"{DIZI_KIMLIK} {ana_metin}", bool(_insan(bas))) if referans else ana_metin,
                                               *map(sahne_metni, range(len(ozel))), *[p for _, p in ek.values()]]]
@@ -4397,7 +4488,7 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
         """{"gorsel", "yol", "yuz": yüzün izi, "plastik": teni düzelmedi mi}. Kaynaktaki yüze benzeyen ve tarifine uyan ilk çizim, yoksa benzeyenlerin en iyisi; hiçbiri benzemiyorsa None."""
         if not (asil := next(iter(yuz_puani(kaynak)), None)):
             return None
-        en, soru = None, yuz_portre_sorulari(tarif) + ([("cikan", GIYSILI.format(_anilan(tarif), f"a {sapkasiz[tarif][1]}"), False)] if tarif in sapkasiz else [])
+        en, soru = None, yuz_portre_sorulari(tarif) + ([("cikan", GIYSILI.format(_anilan(tarif), f"a {sapkasiz[tarif][1]}"), False)] if tarif in sapkasiz and sapkasiz[tarif][1] else [])
         for j in range(deneme):
             aday = klein(kod, kimlik.PORTRE, kimlik.PORTRE, zlib.crc32(tarif.encode()) + 40 + j, cihaz, [kimlik.yuz_kirp(kaynak, asil)])
             if gercek and not foto:         # Mert'in fotoğrafındaki kişinin yüzü yalnız fotoğrafından gelir
@@ -4542,11 +4633,31 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
             break
     ana_yol, bozuk_ana = os.path.join(klasor, "ana.png"), bozuk
     ana.save(ana_yol)
+    montsuz: dict[tuple[str, str], object] = {}
+
+    def montsuz_gorsel(x: str, acik: str):
+        """Kişinin montunu çıkarmış görseli; montu bütün denemelerde üstünde kalırsa None, sahne eskisi gibi montlu görsele bakar."""
+        if (x, acik) not in montsuz:
+            montsuz[x, acik], kaynak = None, ek_gorsel.get(x, ana)
+            giysi = next((m for m in re.findall(r"\b(?:jacket|parka|blazer|cardigan|cloak|cape)\b", x, re.I) if not re.search(rf"\b{m}\b", acik, re.I)), "coat")
+            soru = [("cikan", GIYSILI.format(_anilan(x) or _ad(x), f"a {giysi}"), False)]
+            for j in range(deneme):
+                aday = rengi_koru(klein(yuz_kod["montsuz", acik], w, h, tohum + 80 + j, cihaz, [kaynak]), kaynak)
+                puan, kusurlu = incele(aday, soru)
+                if kusurlu is None:
+                    montsuz[x, acik] = aday
+                    aday.save(os.path.join(klasor, f"montsuz_{len(montsuz) - 1:02d}.png"))
+                    break
+                print(f"[otonom_kareler] Montsuz görsel, {j + 1}. deneme: mont üstünde kaldı ({puan:.2f})", flush=True)
+        return montsuz[x, acik]
+
     if adlar and yuz_puani:
         try:
             for x, ad in adlar.items():
                 asil = sapkasiz[x][0] if x in sapkasiz else x
                 kaynak = yuzler[asil]["gorsel"] if asil in yuzler else ek_gorsel.get(asil, ana)
+                if x in sapkasiz and sapkasiz[x][2]:
+                    kaynak = montsuz_gorsel(asil, sapkasiz[x][2]) or kaynak
                 if gercek and not eski and asil not in yuzler and not (foto and ad == "kahraman"):
                     # Portre bu yüzden kırpılır: karede 80 piksel olan yüz önce yakından çizilir. Sahneler de bu görsele bakar
                     kaynak = gercek.yuzleri_ciz(kaynak, [(y, ("kisi", x)) for y in yuz_puani(kaynak)[:1]], tohum)
@@ -4610,14 +4721,16 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
                 liste.append(eski[ad][i] if ad != "sonlar" else None)
             continue
         adaylar, yandan, p, n, kusurlar, bozuk, islem = [], [], [], [], [], None, []
-        bakilan = ek_gorsel[tek_ikinci[i]] if tek_ikinci[i] else adresler.get(yerler[i], ana)
+        montlar = {x: g for x, acik in montu_yok[i].items() if (g := montsuz_gorsel(x, acik)) is not None}
+        bakilan = ek_gorsel[tek_ikinci[i]] if tek_ikinci[i] else adresler.get(yerler[i]) or montlar.get(_tarifi(baslar[i]), ana)
+        kisi_gorsel = ek_gorsel | {x: g for x, g in montlar.items() if x in ek_gorsel}
         oranlar = [(t, o(baslar[i], t)) for t, o in ((ikinciler[i], portre_orani), (ucunculer[i], portre_orani), (nesneler[i], esya_orani)) if t]
-        referanslar = [bakilan] + [kucult(ek_gorsel[t], o) if o < 1 and OLCEK_ACIK and not ayrinti[i] else ek_gorsel[t] for t, o in oranlar]
+        referanslar = [bakilan] + [kucult(kisi_gorsel[t], o) if o < 1 and OLCEK_ACIK and not ayrinti[i] else kisi_gorsel[t] for t, o in oranlar]
         # Yer değişince, ikinci kişi ya da kalabalık kadraja girince tam kadraj benzerliği kahraman aynıyken de düşer (0,14-0,21 ve
         # 0,10-0,27): alt sınır aranmaz. Aranınca kucağında köpek olan doğru kare dört kez çizildi ve köpeğin en az göründüğü aday öne
         # geçiyordu.
         sinir = AYRINTI_KABUL if ayrinti[i] else (0.0, KABUL[1]) if yeni_yer[i] or portreler[i] or kalabalik[i] else KABUL
-        benzer = [bakilan] + [ek_gorsel[t] for t in (ikinciler[i], ucunculer[i]) if t and not ayrinti[i]]
+        benzer = [bakilan] + [kisi_gorsel[t] for t in (ikinciler[i], ucunculer[i]) if t and not ayrinti[i]]
         gecti = False
         # Portrelerden biri eksikse hiçbiri verilmez: metin hepsini sırasıyla anar
         portreli = [yuzler[x] for x in kisiler[i]] if kisiler[i] and all(x in yuzler for x in kisiler[i]) else []

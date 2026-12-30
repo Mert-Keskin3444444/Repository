@@ -30,6 +30,19 @@ export function ayniSoz(a, b) {
   return ortak > 3 || (ortak === 3 && ortak / Math.min(x.size, y.size) >= 0.5);
 }
 
+/** İki cümle aynı sözcükleri aynı sırayla mı diziyor? "Kızının ilk adımlarını kutlamak için bu bisikleti bitirmeli miydi?" ... "Bu bisiklet,
+ *  kızının ilk adımlarını kutlamak için yapılmıştı!": soru ile cevabı aynı eşyayı anabilir, ama dört anlamlı sözcüğü art arda yineleyemez. */
+export function ayniDizi(a, b) {
+  const [x, y] = [a, b].map(kokler);
+  return x.some((_, i) =>
+    y.some((_, j) => {
+      let n = 0;
+      while (x[i + n] && x[i + n] === y[j + n]) n++;
+      return anlamli(x.slice(i, i + n).join(" "), new Set()).size > 3;
+    })
+  );
+}
+
 /** En az iki eski cümlede geçen, artık yıpranmış sözcükler (en yeni yazılışıyla). */
 export function yipranan(eskiler) {
   const say = new Map();
