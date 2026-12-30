@@ -3,9 +3,10 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { aliskanlik, bosYer, hazirAdaylar, yanlisAdaylar } from "../tools/onarim/hazir_yama.mjs";
 import { hataOnar, kopyada, oynat } from "../tools/onarim/is.mjs";
-import { sinirla } from "../tools/onarim/kapi.mjs";
+import { ozellikKusuru, sinirla } from "../tools/onarim/kapi.mjs";
 import { bozukBot, HATALAR, YANLISLAR } from "../tools/onarim/olcum.mjs";
 import { ornekKaset } from "../tools/onarim/ornek.mjs";
+import { ozellikYaz } from "../tools/onarim/ozellik_yaz.mjs";
 import { yanlisOnar } from "../tools/onarim/yanlis.mjs";
 import { boz, DOSYA, o, saglam, yama } from "./onarici_ornegi.mjs";
 
@@ -78,7 +79,7 @@ test("alışkanlık bu kodda en çok kullanılan karşılıktır; aynı adlı ka
 
 test("bozuk satırı düzelten aday, başka yerde e() ile yazılan alanı burada da kaçırır; beklenmeyen kayıt izde olmasa da bulunur", () => {
   const kod = {
-    "panel.js": 'import { e } from "./menu.js";\nexport async function liste(o) {\n  const kayit = oku2(o);\n  const s = [];\n  s.push(`Video adı ${v.baslik}`);\n  return s;\n}\nconst x = `${e(k.baslik || "Adsız")}`;\n',
+    "panel.js": 'import { e } from "./menu.js";\nexport async function liste(o) {\n  const kayit = oku2(o);\n  const s = [];\n  s.push(`Video adı ${v.baslik}`);\n  return s;\n}\nconst x = `${e(kisa(k.baslik || "Adsız", 60))}`;\n',
     "menu.js": "export async function oku2(o) {\n  return 1;\n}\n",
   };
   const l = hazirAdaylar({ dosyalar: kod, hata: { ad: "EkranKusuru", mesaj: "metinde undefined", yigin: "" }, bozuk: ["Video adı undefined"], kosan: { "panel.js": ["liste"] } }).map((x) => x.kod);
@@ -97,4 +98,25 @@ test("boş kalan yer görülür: içi boş kalın yazı, yalnız simge kalan dü
 test("yanlış türü şikâyetin sözüne göre aranır: ilgisiz yer değişmez", () => {
   const kosan = { [DOSYA]: ["kuyrukEkrani"] };
   assert.deepEqual(yanlisAdaylar({ dosyalar: saglam, kosan, sikayet: "renkler soluk" }), []);
+});
+
+test("botun kendi yazdığı özellikte küçük unutkanlık elden düzelir, dosya yapay zekâya yeniden yazdırılmaz", async () => {
+  const yanit = (govde, ek = "") => `NEDEN: Sırayı sayar.\nKOD:\n\`\`\`js\nexport default {\n  komut: "/sira_sayimi", ad: "🧮 Sıra Sayımı", aciklama: "Sıradakileri sayar",\n  async ekran(b) {\n${govde}\n  },\n${ek}};\n\`\`\`\nDENEME: {"dokun":"/sira_sayimi"}\nBEKLENEN: Sırada 3 video`;
+  for (const [ne, metin] of Object.entries({
+    "ada verirken await": yanit('    const l = b.kuyruk();\n    await b.goster([`Sırada ${l.length} video`]);'),
+    "ifadenin içinde await": yanit('    await b.goster([`Sırada ${b.kuyruk().filter((x) => x.id).length} video`]);'),
+    "aracın adı": yanit('    const l = await b.kuyruk();\n    await b.gosterim([`Sırada ${l.length} video`]);'),
+    "yanlış yazılan ad": yanit('    const liste = await b.kuyruk();\n    await b.goster([`Sırada ${listee.length} video`]);'),
+    "boş kayıt": yanit('    const k = await b.oku();\n    const l = await b.kuyruk();\n    await b.goster([`Sırada ${l.length} video`, k.notlar.join(" ")]);'),
+    "boşta duran yanit": yanit('    const l = await b.kuyruk();\n    await b.goster([`Sırada ${l.length} video`]);', '  async yanit(b, metin) {\n    await b.goster([b.e(metin)]);\n  },\n'),
+  })) {
+    const yanitlar = [metin, "EVET"], sorulan = [];
+    const s = await ozellikYaz({ dosyalar: saglam, istek: "sırada kaç video var söyle", sor: async (m, x) => (sorulan.push(x), { metin: yanitlar.shift() }), testler: async () => "" });
+    assert.deepEqual([s.durum, s.denemeler.length, sorulan.length], ["onarildi", 0, 2], `${ne}: ${s.denemeler[0]?.neden || s.not}`);
+    assert.ok(!ozellikKusuru(s.yeni["ozellik_sira_sayimi.js"]), ne);
+  }
+  // Ne yapacağı bilinmeyen hata yine yapay zekâya kalır.
+  const yanitlar = [yanit("    throw new Error('olmaz');")];
+  const s = await ozellikYaz({ dosyalar: saglam, istek: "sırada kaç video var söyle", sor: async () => (yanitlar.length ? { metin: yanitlar.shift() } : { hata: "hakkı bitti" }), testler: async () => "" });
+  assert.deepEqual([s.durum, s.denemeler.length], ["ertele", 1]);
 });
