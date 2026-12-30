@@ -148,5 +148,6 @@ def test_cikan_montun_rengi_olay_cumlesinde_yazilir():
         "She takes off her yellow raincoat and shakes it. The girl is in a plain grey")
     assert "The yellow raincoat hangs on the fence." in k.cikani_yaz(kiz, "The raincoat hangs on the fence. The girl is without the raincoat.")[1]
     assert "his long navy coat around" in k.cikani_yaz(f"{BEKCI} {YER}", "He takes off his long navy coat and wraps his long navy coat around the boy.")[1]
+    assert "hangs his long navy coat on the coat rack." in k.cikani_yaz(f"{BEKCI} {YER}", "He takes off his coat. He hangs his coat on the coat rack.")[1]
     ikisi = k.cikani_yaz(f"{BEKCI} {YER}", "He takes off his coat.", "the porter, a man of thirty with a brown coat, a blue shirt and black trousers.")[1]
     assert "takes off his coat." in ikisi           # iki kişinin de paltosu var: hangisinin olduğu belli değil

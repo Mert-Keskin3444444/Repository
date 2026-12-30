@@ -161,3 +161,23 @@ def test_uretim_su_halkasini_dalgacik_diye_cizdirir(monkeypatch, tmp_path):
     sahne = [f"An old fisherman in a yellow coat. A stone pier. {x} Film frame." for x in ("Rings spread on the water around him.", "He runs home.", "He opens the door.")]
     u.uret_video("7", " ||| ".join(sahne), "Bir. ||| İki. ||| Üç.", 15, "720p60", "oto", True, "Deniz", sys.executable, None, lambda _: None)
     assert "Ripples spread on the water" in giden[0] and "Rings" not in giden[0]
+
+
+@pytest.mark.parametrize("metin, beklenen", [
+    ("A shallow basin of dry clay sits on the left.", "A dried-up hollow with a floor of flat, cracked bare clay sits on the left."),
+    ("He kneels in a wide, empty basin of cracked, dry mud. He climbs out of the basin.",
+     "He kneels in a dried-up hollow with a floor of flat, cracked bare mud. He climbs out of the dried-up hollow."),
+    ("An old dried-up basin lies ahead.", "A dried-up hollow with a floor of flat, cracked bare clay lies ahead."),
+    ("She walks across the parched clay basin.", "She walks across the dried-up hollow with a floor of flat, cracked bare clay.")])
+def test_kuru_havuz_sulu_canak_diye_yazilmaz(metin, beklenen):
+    """Susuz Göçebe'de "a shallow basin of dry clay" su dolu bir havuz çizildi."""
+    assert cizilir(metin) == beklenen
+    assert cizilir(beklenen) == beklenen
+
+
+@pytest.mark.parametrize("metin", [
+    "He washes his hands in a clay basin.", "A marble basin of clear water stands in the courtyard.", "She dries the basin with a cloth.",
+    "A potter fills the basin with dry clay.", "A dry towel hangs over the basin.",
+    "Leaves lie in the cracked basin of the old fountain.", "A cracked basin stands on the kitchen shelf.", "An old dry basin stands by the well."])
+def test_gercek_legen_cukur_olmaz(metin):
+    assert cizilir(metin) == metin

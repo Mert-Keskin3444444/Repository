@@ -1368,7 +1368,7 @@ def cikani_yaz(bas: str, ozel: str, ikinci: str = "") -> tuple[str, str, str]:
             elif " ".join([*ortak, "|", ikinci]) != onceki and _ALTINDA_GIYSI.search(ad):
                 # Tarifinden düşünce rengi de düşüyordu: "takes off her raincoat" yazan çocuğun elindeki sarı yağmurluk siyah çizildi (30 Aralık)
                 soz = giysi_sozu(kim, ad)
-                olaylari = [c if ONSUZ.match(c) or re.search(rf"\b{ad}\b", oteki, re.I) else re.sub(rf"\b(his|her|the)\s+{ad}\b", rf"\1 {soz}", c, flags=re.I) for c in olaylari]
+                olaylari = [c if ONSUZ.match(c) or re.search(rf"\b{ad}\b", oteki, re.I) else re.sub(rf"\b(his|her|the)\s+{ad}\b(?!\s+(?:rack|hook|stand|hanger|peg|check|tree|room|rail|pocket|button|sleeve|collar)s?\b)", rf"\1 {soz}", c, flags=re.I) for c in olaylari]
                 altta = _giydikleri(" ".join(c for c in ortak if c not in dunya) if kim is kendi else ikinci, False)
                 ek += [ALTTAKI.format(_ad(kim), _sirala(altta))] if altta else []
     sira = next((i for i, c in enumerate(olaylari) if _CIKARIR.search(c)), len(olaylari) - 1)
