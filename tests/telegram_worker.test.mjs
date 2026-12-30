@@ -4761,6 +4761,11 @@ test("Oto-Fabrika: kapanmakta olan pod senaryoyu almazsa yenisi açılır; RunPo
   await c.env.YAZAR.calistir();
   assert.equal(c.acti(), false);
   assert.match(c.son().text, /Pod: ⚠️ açılamadı: RunPod yanıt vermedi/);
+  // Mert'in başlattığı seri üretim, senaryo yazıldıktan sonra da boş H100'ü bekler.
+  const d = nesneli({ runpodHata: { ac: [400, "There are no longer any instances available"] }, groq: () => paket(3) });
+  await d.dokun("/otofabrika ac 1");
+  await d.env.YAZAR.calistir();
+  assert.match(d.son().text, /1 video bekliyor[\s\S]*Pod: ⏳ Şu an boş H100 yok/);
 });
 
 test("Oto-Fabrika yazarı iki kez kesilirse yalnız pod bekleyen Mert'e söylenir", async () => {
