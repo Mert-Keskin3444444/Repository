@@ -5,10 +5,11 @@ import { createHash, createHmac } from "node:crypto";
 import { test } from "node:test";
 import { GIZLI_KAYIT } from "../video/telegram/kaset.js";
 import { dersMetni, duzeltiyor, takilmaSayisi } from "../video/telegram/ogren.js";
+import { nesneTaklit } from "./nesne_taklit.mjs";
 import { dosyalariOku } from "../tools/onarim/is.mjs";
-import { konusmaKusuru, sohbetEt } from "../tools/onarim/sohbet.mjs";
+import { konusmaKusuru, konusmaOku, sohbetEt } from "../tools/onarim/sohbet.mjs";
 
-const { default: worker } = await import("../video/telegram/cloudflare_worker.js");
+const { default: worker, OrtakDeger } = await import("../video/telegram/cloudflare_worker.js");
 const BASLIK = { "X-Telegram-Bot-Api-Secret-Token": createHmac("sha256", "T").update("mert-engine-webhook-v1").digest("hex") };
 const yap = (...islemler) => ({ tool_calls: [{ id: "c1", type: "function", function: { name: "yap", arguments: JSON.stringify({ islemler }) } }] });
 
@@ -79,6 +80,37 @@ test("Mert 'öyle değil' deyip düzeltince önceki sözü ders olur; düzgün g
   assert.deepEqual([dersler[0].soz, dersler[0].dogru], ["bana durumu bi göstersene hadi ya", "yok öyle değil izlenmeleri göster dedim sana"]);
 });
 
+test("ilgisiz ikinci söz ders doğurmaz; dolgu sözler benzerlik sayılmaz", async () => {
+  const b = kur(["Bunu yapamam, böyle bir özellik yok.", "Bunu yapamam, böyle bir özellik yok.", yap({ is: "ekran", deger: "bakiye" })]);
+  await b.yaz("kanka kadının sesini hemen değiştir de göster bana");
+  await b.yaz("kanka hemen bakiyemi göster bana bugün");
+  assert.deepEqual([b.ders().takilan.length, b.ders().dersler.length], [1, 0]);
+});
+
+test("ders ortak kayıttan okunur: eski KV kopyası dersi kaybettirmez, unutulanı geri getirmez", async () => {
+  const b = kur(["Bunu yapamam, böyle bir özellik yok.", "Bunu yapamam, böyle bir özellik yok.", yap({ is: "ekran", deger: "bakiye" }), "Bugün hava güzel."]);
+  b.env.ORTAK = nesneTaklit(OrtakDeger, b.env);
+  const eski = b.env.CHAT_MEMORY.get;
+  b.env.CHAT_MEMORY.get = async (k, o) => (k === "asistan_ders" ? null : eski(k, o)); // KV hâlâ ilk hâlini okuyor
+  await b.yaz("cüzdanda ne kaldı bi zahmet söylesene kanka");
+  await b.yaz("kanka cüzdanda kalan bakiyemi aç bakayım");
+  assert.equal(b.ders().dersler.length, 1);
+  const durum = await (await worker.fetch(new Request("https://w/onarim/durum", { headers: { "x-onarim": "gizli" } }), b.env, {})).json();
+  assert.deepEqual([durum.sohbet.takildi, durum.sohbet.ders], [1, 1]);
+  await b.dokun(`/onarim unut ${b.ders().dersler[0].ts}`);
+  await b.yaz("cüzdanda ne kaldı söylesene");
+  assert.ok(b.ders().dersler.length === 0 && !b.yonerge().includes("ÖĞRENDİKLERİN"));
+});
+
+test("ders ekranında en çok 8 düğme olur", async () => {
+  const b = kur([]);
+  b.store.set("asistan_ders", JSON.stringify({ takilan: [], dersler: Array.from({ length: 9 }, (_, i) => ({ ts: i + 1, soz: `söz ${i}`, dogru: `doğru ${i}`, isler: [] })) }));
+  await b.dokun("/onarim ders");
+  const tuslar = b.giden.findLast((m) => m.text?.includes("SOHBETTE ÖĞRENDİKLERİM")).reply_markup.inline_keyboard.flat();
+  assert.equal(tuslar.length, 8);
+  assert.equal(tuslar[0].callback_data, "/onarim unut 9");
+});
+
 test("düzeltme sözleri tanınır, sıradan istek düzeltme sayılmaz", () => {
   for (const x of ["öyle değil", "Yok ya öyle değil, kuyruğu aç", "yanlış anladın", "hayır, onu demedim", "anlamadın beni", "onu değil öbürünü"]) assert.ok(duzeltiyor(x), x);
   for (const x of ["kuyrukta süre yanlış yazıyo", "video güzel değil mi", "yeni video yap", "sesi değiştir"]) assert.ok(!duzeltiyor(x), x);
@@ -105,10 +137,24 @@ test("kişisel bilgi ve uzun rakam ders olarak saklanmaz", async () => {
 test("sohbet ölçümü: soru kafesin dışında yanıtlanır, bot işi yapar; uzun ve teknik söz kusur sayılır", async () => {
   const dosyalar = dosyalariOku(new URL("../video/telegram", import.meta.url).pathname);
   const yanit = [{ metin: "", cagri: [{ id: "1", type: "function", function: { name: "yap", arguments: JSON.stringify({ islemler: [{ is: "ekran", deger: "kuyruk" }] }) } }] }];
-  const s = await sohbetEt(dosyalar, "sırada ne varmış bi baksana kanka", async (m, araclar) => (assert.ok(m[0].content.length > 1000 && araclar.length), yanit.shift() || { hata: "bitti" }));
+  const [s] = await sohbetEt(dosyalar, ["sırada ne varmış bi baksana kanka"], async (m, araclar) => (assert.ok(m[0].content.length > 1000 && araclar.length), yanit.shift() || { hata: "bitti" }));
   assert.deepEqual([s.kusur, s.isler.length], ["", 1]);
   assert.match(s.yanit, /Başlık a1/);
   assert.equal(konusmaKusuru("Bakiyende 10 dolar var."), "");
   assert.match(konusmaKusuru("Bir. İki. Üç. Dört. Beş. Altı tane."), /uzun|yanıt/);
   assert.match(konusmaKusuru("Bunun için /kuyruk yaz."), /komut/);
+});
+
+test("botla kendi sistemimizden konuşulur: aynı sohbette önceki mesajları ve öğrendiğini hatırlar, düğmesine basılır", async () => {
+  assert.deepEqual(konusmaOku("yaz: selam, nasılsın | kuyruğu aç"), ["selam, nasılsın", "kuyruğu aç"]);
+  assert.equal(konusmaOku("kucuk,sohbet"), null);
+  const dosyalar = dosyalariOku(new URL("../video/telegram", import.meta.url).pathname);
+  const cagri = (v) => ({ metin: "", cagri: [{ id: "1", type: "function", function: { name: "yap", arguments: JSON.stringify({ islemler: [v] }) } }] });
+  const yanit = [{ metin: "Bunu yapamam, böyle bir özellik yok." }, { metin: "Bunu yapamam, böyle bir özellik yok." }, cagri({ is: "kuyruk_temizle" }), { metin: "Tamam." }];
+  const sorulan = [];
+  const s = await sohbetEt(dosyalar, ["bekleyenlerin hepsini uçursana be kanka", "bekleyenlerin hepsini sil kanka", "Vazgeç", "bekleyenlerin hepsini uçursana"], async (m) => (sorulan.push(m), yanit.shift() || { hata: "bitti" }));
+  assert.match(s[1].yanit, /Dokunmadan yapmam/);
+  assert.ok(s[1].tuslar.some((t) => t.yazi === "Vazgeç") && !s[2].kusur && s[2].isler.length === 0, JSON.stringify(s[2]).slice(0, 300));
+  assert.match(sorulan[2].map((m) => m.content).join("\n"), /uçursana be kanka/, "önceki mesajı hatırlar");
+  assert.match(sorulan[3][0].content, /ÖĞRENDİKLERİN[^]*uçursana be kanka/, "öğrendiğini hatırlar");
 });

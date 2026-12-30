@@ -12,8 +12,12 @@ const BILEMEDI = /bilmiyorum|anla(?:ya)?mad[ıi]m/iu;
 export const duzeltiyor = (metin) => DUZELTME.test(metin.trim());
 export const bilemedi = (cevap) => BILEMEDI.test(cevap);
 
-const kokleri = (x) => new Set((x.toLocaleLowerCase("tr").match(/[\p{L}\d]{3,}/gu) || []).map((k) => k.slice(0, 5)).filter((k) => !/^(?:için|bana|bunu|onu|şunu|değil|şimdi|video|lütfe|hadi|tamam|bir|yap|yapsa|olsun|istiy|demed)$/.test(k)));
+// Her cümlede geçebilen söz iki isteği benzer yapmaz.
+const DOLGU = new Set("abi acaba açar açsan ama anlad artık aynı baksa bana bari ben beni bi bide bile bir biraz bişey böyle bugün buna bunu daha değil demed dedim derke derken diye dostu eder efend et evet falan filan gel gene git gibi göste hadi hani hemen hep her hiç hocam için işte iste istey istiy kadar kanka kardeş lan lütfe misin mısın nasıl neden niye olan olsun olur ona ondan onu öyle rica sana selam sen sende senin söyle soruy sonra şey şimdi şöyle şunu şuna tamam tane var ver versen video yani yap yapar yapsa yaz yeni yine yok zahme".split(" ").map((k) => k.slice(0, 5)));
+const kokleri = (x) => new Set((x.toLocaleLowerCase("tr").match(/[\p{L}\d]{3,}/gu) || []).map((k) => k.slice(0, 5)).filter((k) => !DOLGU.has(k)));
 const ortak = (a, b) => [...a].filter((k) => b.has(k)).length;
+/** Aynı şey başka türlü mü söylenmiş: iki ortak kök ya da kısa olanın yarısı. */
+const ayniSey = (a, b) => ((n) => n > 0 && (n >= 2 || n >= Math.min(a.size, b.size) / 2))(ortak(a, b));
 /** Uzun rakam ve anahtar gibi görünen söz saklanmaz. */
 const temiz = (x) => String(x || "").replace(/\S+@\S+\.\S+/g, "…").replace(/\d{7,}/g, "…").replace(/(?!https?:)\S{30,}/g, "…").replace(/\s+/g, " ").trim().slice(0, SOZ);
 
@@ -29,11 +33,11 @@ export function dersMetni(d, metin) {
 
 /**
  * Yanıttan sonra. neden: takıldıysa NEDENLER'den biri; isler: bu mesajla olan işler [{ is, deger, alan }]; onceki: Mert'in bir önceki sözü.
- * Az önce takıldığı sözle ortak kelimesi olan bir iş yapıldıysa ikisi ders olur.
+ * Az önce takıldığı söze benzeyen bir iş yapıldıysa ikisi ders olur.
  */
 export async function ogren(o, { metin, neden, isler = [], onceki = "" }) {
   const d = await dersOku(o), simdi = Date.now(), k = kokleri(metin);
-  const son = d.takilan.findLast((x) => !x.ders && simdi - x.ts < ARA_MS && ortak(kokleri(x.soz), k));
+  const son = d.takilan.findLast((x) => !x.ders && simdi - x.ts < ARA_MS && ayniSey(kokleri(x.soz), k));
   const olan = !neden && isler.length > 0;
   if (duzeltiyor(metin) && onceki && !d.takilan.some((x) => x.soz === temiz(onceki) && simdi - x.ts < ARA_MS)) d.takilan.push({ ts: simdi, soz: temiz(onceki), neden: "duzeltti", ...(olan && { ders: true }) });
   else if (!neden && !(olan && son)) return;

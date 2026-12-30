@@ -27,6 +27,7 @@ const ORTAK = new Set([
   "uret_biten",
   "uret_yenilenen",
   "asistan_bekleyen",
+  "asistan_ders",
   "cizmeden_taslak",
   "diziler",
   "secimler",

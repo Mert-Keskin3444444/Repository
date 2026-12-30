@@ -6,7 +6,7 @@ import { istekYap } from "./gelistir.mjs";
 import { izi } from "./istem.mjs";
 import { dosyalariOku, hataOnar, kopyada, oynat, testEt } from "./is.mjs";
 import { ornekDis, ornekKaset, ornekKayit } from "./ornek.mjs";
-import { SOHBET, sohbetEt } from "./sohbet.mjs";
+import { konusmaOku, SOHBET, sohbetEt } from "./sohbet.mjs";
 import { yapayZeka } from "./ortak.mjs";
 import { yanlisOnar } from "./yanlis.mjs";
 
@@ -59,7 +59,8 @@ export async function bozukBot([, dosya, saglam, bozuk, kaset], dosyalar) {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const yazilan = (process.argv[2] || process.env.SECIM || "").split(",").filter(Boolean), kucuk = yazilan.includes("kucuk");
+  const secim = process.argv[2] || process.env.SECIM || "", konusma = konusmaOku(secim);
+  const yazilan = konusma ? ["yaz"] : secim.split(",").filter(Boolean), kucuk = yazilan.includes("kucuk");
   const secilen = yazilan.filter((x) => x !== "kucuk");
   const sor = async (m, x) => {
     const y = await yapayZeka(m, { ...x, ...(kucuk && { olcum: true }) });
@@ -92,10 +93,12 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     for (const x of s.denemeler) console.log(`  ✗ ${x.neden.slice(0, 700)}\n${x.yama.replace(/^/gm, "    | ")}`);
     for (const [dosya, kod] of Object.entries(s.yeni || {})) console.log(`  ${dosya}\n${kod.replace(/^/gm, "    + ")}`);
   }
-  for (const yaz of secilen.includes("sohbet") ? SOHBET : []) { // sorular da kayıtlar da uydurmadır, günlüğe yazılabilir
-    const s = await sohbetEt(saglam, yaz, (m, araclar) => yapayZeka(m, { olcum: true, araclar }));
-    console.log(`\n» ${yaz}\n${s.isler.map((x) => `  [iş] ${x}\n`).join("")}${s.yanit.replace(/^/gm, "  ")}${s.kusur ? `\n  ✗ ${s.kusur}` : ""}`);
-    sonuc.push(s.kusur ? "birakildi" : "onarildi");
+  // "sohbet": her soru ayrı sohbette. "yaz:": tek sohbet. Sorular da kayıtlar da uydurmadır, günlüğe yazılabilir: buraya Mert'in sözü yazılmaz.
+  for (const mesajlar of konusma ? [konusma] : secilen.includes("sohbet") ? SOHBET.map((x) => [x]) : []) {
+    await sohbetEt(saglam, mesajlar, (m, araclar) => yapayZeka(m, { olcum: true, araclar }), (yaz, s) => {
+      console.log(`\n» ${yaz}\n${s.isler.map((x) => `  [iş] ${x}\n`).join("")}${s.yanit.replace(/^/gm, "  ")}${s.kusur ? `\n  ✗ ${s.kusur}` : ""}`);
+      sonuc.push(s.kusur ? "birakildi" : "onarildi");
+    });
   }
   console.log(`Sonuç: ${sonuc.filter((s) => s === "onarildi").length}/${sonuc.length} iş tamam.`);
 }
