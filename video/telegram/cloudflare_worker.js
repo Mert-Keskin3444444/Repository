@@ -3591,7 +3591,7 @@ function goruntuIstegi(konu, hikaye, stil, ayar) {
     hayvanSatiri(konu, uc) +
     (hikaye.sahneler.some((x) => konusanMi(x.konusan)) || ayar.emir ? "" : ciftSatiri(hikaye.kurgu?.kahraman)) +
     (KIRAN_OLAY.test(hikaye.sahneler.map((x) => tekSatir(x.olay)).join(" ").toLocaleLowerCase("tr"))
-      ? "Kırılan, parçalanan eşya sonraki prompt'larda geçmez, kahraman onu bir daha eline almaz; kırıldığı sahnenin ara alanı eşyayı değil yalnız kırık parçalarını anlatır.\n"
+      ? 'Eşyanın kırıldığı sahnenin ilk cümlesi kırıldığı yeri de söyler ("against the iron rim", "on the stone floor"), ara alanı eşyayı değil yalnız kırık parçalarını anlatır. Kırılan eşya sonraki prompt\'larda geçmez, kahraman onu bir daha eline almaz.\n'
       : "") +
     (ayar.care?.metin || "") + // biten videolarda tekrarlayan kusurun çaresi (inceleme.js)
     "Işık, renk ve kahramanın hâli hikâyenin duygusunu taşısın; konuda verilen ayrıntılara aynen uy. Bütün alanlar İngilizce.\n\nJSON alanları:\n" +

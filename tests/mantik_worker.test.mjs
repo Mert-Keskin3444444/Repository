@@ -101,9 +101,9 @@ test("dünyası sönük fenerli filmde sahneyi fener aydınlatmaz; fener hikâye
 
 test("hikâyede kabı kırılan sahne varsa görüntü yazarına parçaların dönmeyeceği söylenir; kapağı kırılan piyanoda söylenmez", () => {
   const iste = (...olay) => goruntuIstegi("Demirci ocağı korur", { kurgu: {}, sahneler: olay.map((x) => ({ olay: x, seslendirme: "Demirci ocağın başında bekledi." })) }, TARZLAR.duygu, { sahne: 3, sure: 15, yayin: "short" });
-  assert.match(iste("Demirci koşar.", "Şişeyi ocağın demirine vurup kırar.", "Körüğü çeker."), /Kırılan, parçalanan eşya sonraki prompt'larda geçmez/);
-  assert.ok(!/Kırılan, parçalanan eşya/.test(iste("Piyanist yürür.", "Buz tutmuş kapağı dirseğiyle kırıp kaldırır.", "Piyanoyu çalar.")));
-  assert.ok(!/Kırılan, parçalanan eşya/.test(iste("Vazoyu düşürüp kırar.", "Parçaları altınla yapıştırır.", "Vazoyu rafa koyar.")));
+  assert.match(iste("Demirci koşar.", "Şişeyi ocağın demirine vurup kırar.", "Körüğü çeker."), /kırıldığı yeri de söyler \("against the iron rim"[^\n]*Kırılan eşya sonraki prompt'larda geçmez/);
+  assert.ok(!/Kırılan eşya sonraki/.test(iste("Piyanist yürür.", "Buz tutmuş kapağı dirseğiyle kırıp kaldırır.", "Piyanoyu çalar.")));
+  assert.ok(!/Kırılan eşya sonraki/.test(iste("Vazoyu düşürüp kırar.", "Parçaları altınla yapıştırır.", "Vazoyu rafa koyar.")));
 });
 
 /** Groq'a giden istekleri `yanit` cevaplar. */
