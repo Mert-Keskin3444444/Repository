@@ -421,6 +421,20 @@ def test_firtina_iki_sahne_arasinda_susmaz():
     assert _film(basi, ("Elsewhere, in a quiet kitchen with a wooden table.", "He sits down."), sonu)[1] == []
 
 
+def test_odadaki_ocak_sonraki_sahnede_susmaz():
+    """alz5c0g9 (30 Aralık): demirci üç sahne boyunca aynı ocağın başındaydı, çıtırtı ilk sahnenin sonunda kesildi."""
+    oda = "Interior of a modest stone forge, the forge stands on the right."
+    yak, dok = (oda, "He walks toward the glowing forge as the flickering fire casts shadows."), (oda, "He pours the mixture into the pot.")
+    assert _film(yak, dok, (oda, "He smiles faintly.")) == [["ates"]] * 3
+    assert _film(dok, yak)[0] == []                                              # ateş daha yanmadı
+    for biter in ("He walks out into the snow.", "He runs through the front door.", "He stamps out the flames.", "The hearth has gone cold.",
+                  "Only ashes remain on the floor.", "He wakes, morning light on his face."):
+        assert _film(yak, (oda, biter), dok)[1:] == [[], []], biter
+    assert _film(yak, ("Elsewhere, in a quiet kitchen with a wooden table.", "He sits down."))[1] == []
+    orman = "A forest clearing at night."
+    assert _film((orman, "He sits by the campfire."), (orman, "He runs between the trees."))[1] == ["gece"]      # dışarıda ateş geride kalır
+
+
 def test_kucuk_beden_yeri_kucultmez():
     yer = "The dried riverbed is a vast expanse of cracked mud."
     assert [a for a, *_ in o.sahne_sesleri(yer, "The fox kit runs, its tiny legs drive hard, tiny white-tipped paws trembling.")] == ["ruzgar"]

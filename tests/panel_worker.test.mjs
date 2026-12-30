@@ -603,7 +603,7 @@ test("iş kartı üretmeden önce tahmini süreyi ve ücreti yazar; ölçülmü�
   const a40 = gecmisKaydi("g3", "yayinda", { sure: 15, dk: 45, usd: 0.44 }); // eski kartın süresi H100'ün süresi gibi gösterilmez
   assert.match(await kart([ayni, farkli]), /⏱ Tahmini 24 dk • \$1[.,]76 \(bu ayardaki/);
   assert.match(await kart([ayni, a40]), /⏱ Tahmini 24 dk • \$1[.,]76/);
-  assert.match(await kart([a40]), /⏱ Tahmini 18 dk • \$1[.,]32 \(H100'de henüz video çizilmedi, eski sürelerden hesaplandı\)/);
+  assert.match(await kart([a40]), /⏱ Tahmini 26 dk • \$1[.,]94 \(H100'de henüz video çizilmedi, eski sürelerden hesaplandı\)/);
   assert.match(await kart([farkli]), /⏱ Tahmini 50 dk • \$3[.,]66 \(son videolarının ortalaması, ayarları farklı\)/);
   assert.match(await kart([]), /⏱ Pod açıkken saati \$4[.,]39; ilk videondan sonra/);
   assert.ok(!/⏱/.test(await kart([ayni], { yeniden: { ses: "kadin" } })), "çizmeden düzeltme üretim gibi hesaplanmaz");

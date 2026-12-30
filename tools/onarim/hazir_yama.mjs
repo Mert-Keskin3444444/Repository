@@ -3,10 +3,11 @@
 // Hakkı bitmez, uydurmaz, aynı hatada hep aynı sonucu verir. Bulamazsa ya da düzeltmesi ekranda boş yer bırakıyorsa iş yapay zekâya kalır.
 import { calisanlar, yazanIslevler } from "./kaynak.mjs";
 import { izi } from "./istem.mjs";
-import { KENDI_DOSYA } from "./kapi.mjs";
+import { ACIK, bildirimler, KENDI_DOSYA } from "./kapi.mjs";
 
 /** Testler yapay zekâ yolunu ayrıca denesin diye HAZIR_YAMA=0 ile kapatılır; canlıda hep açıktır. */
 const kapali = () => process.env.HAZIR_YAMA === "0";
+const TERS_SINIRI = 90; // yanlış gösteren ekranda denenen tek yerlik değişiklik
 export const HAZIR_SINIRI = 60; // bir hata için en çok bu kadar aday oynatılır: her biri saniyenin beşte biri
 const YAZI = /^(?:trim|slice|split|replace|replaceAll|toLocaleLowerCase|toLocaleUpperCase|toLowerCase|toUpperCase|startsWith|endsWith|match|matchAll|padStart|padEnd|charAt|substring|normalize)$/;
 const LISTE = /^(?:map|filter|find|findIndex|findLast|forEach|some|every|reduce|join|flatMap|sort|push|at|slice|entries|concat|reverse)$/;
@@ -379,4 +380,47 @@ export function yanlisAdaylar({ dosyalar, kosan, sikayet }) {
     }
   }
   return l.slice(0, HAZIR_SINIRI / 3);
+}
+
+// ───────── Tersine yazılmış yer ─────────
+// Hata vermeyen yanlışın çoğu tek yerdedir: ters karşılaştırma, ters çıkarma, bir fazla sayma, ilki yerine sonu. [söz, desen, doğrusu]; söz uyuyorsa önce denenir.
+const SAY = /fazla|eksik|kaç|say[ıi]|adet|toplam|tane/, SURE = /dakika|\bdk|saniye|\bsn|saat|süre|gün|uzun|kısa/, HANGI = /yok|duru|görün|gizli|olma|bit|hâlâ|hala|eksik|boş|ters|çık|geç|eski|karış|bekle|yanlış iş/, UC = /\bson|en |ilk|güncel|eski|yeni|rekor/;
+const AD = "[A-Za-z_]\\w*(?:\\??\\.\\w+)*(?:\\(\\))?", SUZ = "\\.(filter|find|findIndex|some|every)\\(\\((\\w+)\\) => ";
+const TERSLER = [
+  [SAY, /\.length [+-] 1(?![\w.])/g, ".length"],
+  [SAY, /(?<!![\w.?]*)\.length(?= ?[}),`])/g, ".length + 1"],
+  [UC, /Math\.min\(/g, "Math.max("],
+  [UC, /Math\.max\(/g, "Math.min("],
+  [UC, /(?<=[\w)\]])\[0\]/g, ".at(-1)"],
+  [UC, /\??\.at\(-1\)/g, "[0]"],
+  [/eksi|negatif|ters|kal|kaç|fark|önce/, new RegExp(`(?<![\\w.)\\]*/] ?)(${AD}) - (${AD})(?=[)}\\s,;])`, "g"), "$2 - $1"],
+  [/sıra|ters|en |önce|üst|alt/, /\.sort\(\((\w), (\w)\) => ([^;\n]*?)\b\1\b([^;\n]*?) - \3\2\4\)/g, ".sort(($1, $2) => $3$2$4 - $3$1$4)"],
+  [/sıra|ters|en |önce|üst|alt/, /\.sort\(\((\w), (\w)\) => ([^;\n]*?)\b\2\b([^;\n]*?) - \3\1\4\)/g, ".sort(($1, $2) => $3$1$4 - $3$2$4)"],
+  [/yüzde|oran|%|ortalama|başına|kaç/, new RegExp(`(?<![\\w.)\\]*/] ?)(${AD}) / (${AD})(?=[)}\\s,;])`, "g"), "$2 / $1"],
+  [SURE, /\/ 1000(?![\d_])/g, "/ 60000"],
+  [SURE, /\/ 60000(?![\d_])/g, "/ 1000"],
+  [SURE, /\/ 60(?![\d_])/g, "/ 3600"],
+  [SURE, /\/ 3600(?![\d_])/g, "/ 60"],
+  [SURE, /\/ 3600(?:000|_000)/g, "/ 60000"],
+  [HANGI, new RegExp(`${SUZ}!(\\2\\b[\\w.?]*)(?=\\)| &&| \\|\\|)`, "g"), ".$1(($2) => $3"],
+  [HANGI, new RegExp(`${SUZ}(\\2\\b[\\w.?]*)(?=\\)| &&| \\|\\|)`, "g"), ".$1(($2) => !$3"],
+  [HANGI, / !== /g, " === "],
+  [HANGI, / === /g, " !== "],
+  [HANGI, / <(=?) (?=[\w(])/g, " >$1 "],
+  [HANGI, / >(=?) (?=[\w(])/g, " <$1 "],
+];
+/** Yanlış gösteren ekranı çizen işlevlerde, tek yeri tersine çevirmenin bütün adayları: [{ dosya, kod }]. siradan: her ekranda çalışanlar, sona kalır. Doğrusunu sonuca bakan seçer. */
+export function tersAdaylar({ dosyalar, kosan, siradan = {}, sikayet }) {
+  if (kapali()) return [];
+  const soz = sikayet.toLocaleLowerCase("tr"), l = [], islevli = calisanlar(dosyalar, kosan), var_ = new Set(islevli.map((x) => x.kimlik));
+  // Ekranın satırları bir listede durup işlevini orada taşıyabilir: o liste de aranır.
+  const listeler = Object.keys(kosan).filter((dosya) => dosyalar[dosya] && ACIK(dosya) && !KENDI_DOSYA.test(dosya)).flatMap((dosya) => {
+    const govde = bildirimler(dosyalar[dosya]), satirlar = dosyalar[dosya].split("\n");
+    return kosan[dosya].filter((ad) => !var_.has(`${dosya}:${ad}`) && /=>/.test(govde.get(ad) || "")).map((ad) => ({ ad, dosya, govde: govde.get(ad), satir: satirlar.findIndex((s) => new RegExp(`^(?:export )?const ${ad} = [[{]`).test(s)) + 1 })).filter((x) => x.satir);
+  });
+  for (const x of [...islevli, ...listeler]) {
+    const kod = dosyalar[x.dosya], bas = yeri(kod, x.satir, 1), ortak = siradan[x.dosya]?.includes(x.ad) ? 4 : /Komutu$/.test(x.ad) ? 2 : 0; // komutlar yalnız "bu söz bana mı" diye bakmış olabilir
+    for (const [ne, desen, dogru] of TERSLER) for (const m of x.govde.matchAll(desen)) l.push({ dosya: x.dosya, sira: ortak + !ne.test(soz), kod: () => degis(kod, bas + m.index, bas + m.index + m[0].length, dogru.replace(/\$(\d)/g, (_, n) => m[n])) });
+  }
+  return l.sort((a, b) => a.sira - b.sira).slice(0, TERS_SINIRI).map((x) => ({ dosya: x.dosya, kod: x.kod() }));
 }

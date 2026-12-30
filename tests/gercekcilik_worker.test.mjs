@@ -296,6 +296,53 @@ test("bütün sahneler başka yerdeyse yerini adıyla anan final kalır, kırda 
   assert.deepEqual(yaz("Inside the smoky blacksmith workshop"), [true, false, true, false]);
 });
 
+test("yerin iki sıfatı arasındaki virgül adını bölmez: aynı atölye ayrı yer sayılmaz", () => {
+  const ATOLYE = "Interior of a dim, rustic sewing atelier with heavy oak beams and stone floors. The wooden workbench stands on the left, the tall arched window stands on the right. A stormy night rages outside, warm orange candlelight on the walls";
+  const yaz = (yer, dunya = ATOLYE) => olc({ ...paket({ dunya }), sahneler: ["He pulls the heavy cloth around his chest, shoulders straining", "He crawls across the cold floor, dragging the cloth behind him", "He lifts the cloth over the small flame, arms shaking"]
+    .map((x) => ({ yer, ara: "", seslendirme: "Terzi mumu korumak için kumaşa sarındı ve yürüdü!", prompt: `${x}. Dust drifts past his face. Waist-up medium tracking shot, 35mm lens.` })) }, "sinematik", "Terzi fırtınada mumu korur").sahneler.map((x) => /tall arched window stands on the right|round well mouth/.test(x.prompt));
+  assert.deepEqual(yaz("Inside the dim, rustic sewing atelier"), [true, true, true]);
+  assert.deepEqual(yaz("Inside the dimly lit, rustic sewing atelier"), [true, true, true]);
+  assert.deepEqual(yaz("Inside the dry, stone well", "Interior of a dry, narrow stone well with a round well mouth high above, pale daylight on the damp walls, moss and grey stones"), [true, true, true]);
+  // Sıfatları aynı olsa da başka oda ayrı yerdir.
+  assert.deepEqual(yaz("Inside the dim, rustic wine cellar")[1], false);
+});
+
+test("itilen sandık avuç kadar yazılmaz; yerine başkası çıkan eşya adıyla anılıp çizilmez", () => {
+  const yaz = (ad, tarif, isler) => olc({ ...paket({ nesne: { ad, tarif } }), sahneler: isler.map((x) => ({ yer: "", ara: "", seslendirme: "Muhafız sandığı yağmurdan korumak için itti ve bekledi!", prompt: `${x}. Dust drifts past his face. Waist-up medium tracking shot, 35mm lens.` })) }, "sinematik", "Muhafız sandığı yağmurdan korur");
+  const esyasi = (p) => p.sahneler.map((x) => (x.prompt.match(/Key object: ([^.]*)\./) || ["", ""])[1]);
+  const KUTU = "a small, palm-sized wooden box with ornate brass engravings and a heavy red wax seal";
+  const a = yaz("the antique sealed chest", KUTU, ["He pushes the antique sealed chest toward the alley, boots skidding", "He pulls a burlap sack over the chest, arms straining", "He lifts the sack to reveal the dog's quilted bed underneath instead of the chest"]);
+  assert.deepEqual(esyasi(a), [...Array(2).fill("the antique sealed chest, a wooden box with ornate brass engravings and a heavy red wax seal"), ""]);
+  assert.match(a.sahneler[2].prompt, /reveal the dog's quilted bed underneath\. /);
+  // Elde açılan mücevher kutusu ve masada itilen kitap küçük kalır; "instead of running" cümlede kalır.
+  for (const [ad, isler] of [["the jewel chest", ["He opens the jewel chest with two fingers, leaning closer", "He holds the jewel chest up to the light, arm raised", "He walks instead of running, clutching the jewel chest"]], ["the leather book", ["He pushes the leather book across the counter, arm stretching", "He lifts the leather book over his head, arms shaking", "He walks instead of running, clutching the leather book"]]]) {
+    const b = yaz(ad, KUTU, isler);
+    assert.ok(esyasi(b).every((x) => /small, palm-sized/.test(x)), ad);
+    assert.match(b.sahneler[2].prompt, /instead of running/);
+  }
+});
+
+test("rengi yazılmayan kilim her sahnede aynı renktir; rengi, malzemesi ya da sahnesi söyleyen eşyaya dokunulmaz", () => {
+  const yaz = (nesne, ilk = "She pulls a needle through the ancient rug, leaning forward") => olc({ ...paket({ nesne }), sahneler: [ilk, "She hauls the ancient rug toward the wall, shoulders heaving", "She knots the ancient rug around the stones, arms straining"].map((x) => ({ yer: "", ara: "", seslendirme: "Yaşlı kadın yırtık kilimi fırtınadan önce dikmeye çalıştı!", prompt: `${x}. Dust drifts past her face. Waist-up medium tracking shot, 35mm lens.` })) }, "sinematik", "Yaşlı kadın kilimi onarır").sahneler.map((x) => (x.prompt.match(/Key object: ([^.]*)\./) || ["", ""])[1]);
+  const KILIM = { ad: "the ancient rug", tarif: "a large, heavy woven rug with intricate geometric patterns, thick wool texture and frayed edges" };
+  assert.deepEqual(yaz(KILIM), Array(3).fill("the ancient rug, a large, heavy woven rug in faded red and cream with intricate geometric patterns, thick wool texture and frayed edges"));
+  assert.doesNotMatch(yaz({ ...KILIM, tarif: "a large woven rug with navy blue geometric patterns, thick wool texture and frayed edges" })[0], /faded red/);
+  assert.doesNotMatch(yaz(KILIM, "She pulls a needle through the dark green rug, leaning over the ancient rug")[1], /faded red/);
+  assert.doesNotMatch(yaz({ ad: "the iron needle", tarif: "a long thin iron needle with a round eye, a worn tip and a wool rug thread" }, "She pushes the iron needle through the ancient rug, leaning forward")[0], /faded red/);
+});
+
+test("finalde çekilen örtü eşyanın tarifinde durmaz, un yüze değil giysiye yazılır", () => {
+  const ASCI = "A man in his late 60s, stout build, weathered face with deep wrinkles and grey stubble, wearing a long coarse linen tunic, charcoal grey wool trousers and worn brown leather boots; his skin is perpetually dusted with fine white flour";
+  const HAMUR = { ad: "the dough", tarif: "a massive, soft mound of pale white dough, covered by a thin linen cloth" };
+  const yaz = (son, nesne = HAMUR, karakter = ASCI) => olc({ ...paket({ nesne, karakter }), sahneler: ["He kneads the dough on the wooden table, shoulders heaving", "He lifts the dough with both arms, back bending", son].map((x) => ({ yer: "", ara: "", seslendirme: "Yaşlı aşçı hamuru fırtınadan önce hazırlamaya çalıştı!", prompt: `${x}. Dust drifts past his face. Waist-up medium tracking shot, 35mm lens.` })) }, "sinematik", "Yaşlı aşçı hamur yoğurur").sahneler[0].prompt;
+  const a = yaz("He pulls the thin linen cloth over the dough, arms stretching");
+  assert.match(a, /Key object: the dough, a massive, soft mound of pale white dough\. /);
+  assert.match(a, /leather boots; faint traces of fine white flour on his sleeves\. /);
+  // Örtüsüne dokunulmayan eşya örtülü kalır; kurumlu yüz madencinin kendisidir.
+  assert.match(yaz("He pushes the dough toward the oven, back bending"), /covered by a thin linen cloth/);
+  assert.match(yaz("He pushes the dough toward the oven, back bending", HAMUR, ASCI.replace("fine white flour", "black coal soot")), /his skin is perpetually dusted with black coal soot/);
+});
+
 test("tek yanlı ayrıntının yanı yazılır, yüz ifadesi tarifte donmaz, geçici hâl kişinin adında kalmaz", () => {
   const KOSUCU = "A man in his early twenties, athletic build, tanned skin, short dark hair, amber eyes, wearing a cobalt blue jersey, charcoal shorts";
   const BLADE = `${KOSUCU} and a matte black carbon-fiber prosthetic running blade with an orange shock absorber`;

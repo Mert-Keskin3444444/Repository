@@ -2,8 +2,8 @@
  * Otopilotun ve denemelerin o anki hâli, tek satır. Pod beklenen saatte açılmadıysa nedeni buradan okunur: /saglik'in yetkili yanıtı verir,
  * yarım saatte bir koşan tools/onarim/uyandir.mjs günlüğe yazar. O günlük herkese açıktır: konu, başlık, tutar ve pod kimliği yazılmaz.
  */
-import { gun, ist } from "./panel.js";
-import { otopilotAyari } from "./otopilot.js";
+import { gun, ist, uretimOku, uretiyorMu, yuzde } from "./panel.js";
+import { otopilotAyari, podunIsleri } from "./otopilot.js";
 
 const KAYIT = "pod_son"; // son açma isteği: { ts, ok, neden }
 const YAZIM = "yazim_son"; // otopilotun son senaryosu: { ts, sonuc, neden }
@@ -25,16 +25,18 @@ const an = (ts) => (gun(ts) === gun() ? saat(ts) : `${gun(ts)} ${saat(ts)}`);
 
 export async function otopilotDurumu(o) {
   const { env, a } = o, oku = (k) => a.kvGet(env, k, null, "json");
-  const [ayar, d, x, kuyruk, mod, kalan, hazir, ara, yazar, bekleyen, pod, yazim] = await Promise.all([
+  const [ayar, d, x, kuyruk, mod, kalan, hazir, ara, yazar, bekleyen, pod, yazim, uretim] = await Promise.all([
     otopilotAyari(o), oku("otopilot_gun"), oku("otopilot_deneme"), a.kuyrukOku(env), a.kvGet(env, "otofabrika_mode"), a.kvGet(env, "otofabrika_kalan", "0"),
-    a.kvGet(env, "otofabrika_hazir"), a.kvGet(env, "otofabrika_ara"), a.yazarDurumu(env, "fabrika"), oku("pod_bekliyor"), oku(KAYIT), oku(YAZIM),
+    a.kvGet(env, "otofabrika_hazir"), a.kvGet(env, "otofabrika_ara"), a.yazarDurumu(env, "fabrika"), oku("pod_bekliyor"), oku(KAYIT), oku(YAZIM), uretimOku(o),
   ]);
   const seans = d?.gun === gun() && d.seans ? d : null;
+  const ayrik = kuyruk.length - (await podunIsleri(env, kuyruk)).length; // denemenin dokunmadığı işler; deneme bitince sıfırlanmalı
   return [
     !ayar.acik ? (x?.kapali ? "kapalı, denemeler durdurulmuş" : "kapalı") : ayar.deneme ? `deneme, bugün ${x.gun === gun() ? x.acilis || 0 : 0}/${ayar.kota} pod` : "Mert'in ayarıyla açık",
     seans && `seans ${seans.seans}: ${seans.deneme || 0}. deneme${seans.son ? ` ${saat(seans.son)}` : ""}${seans.acilamadi ? ", pod açılamadı" : ""}${seans.engel ? ", YouTube kapalı" : ""}${seans.bitti ? ", bitti" : ""}`,
-    `kuyruk ${kuyruk.length} iş (${kuyruk.filter((k) => k.deneme).length} deneme), seri ${mod === "on" ? Number(kalan) || 0 : 0}`,
+    `kuyruk ${kuyruk.length} iş (${kuyruk.filter((k) => k.deneme).length} deneme${ayrik ? `, ${ayrik} ayrılmış` : ""}), seri ${mod === "on" ? Number(kalan) || 0 : 0}`,
     yazar.suruyor ? "senaryo yazılıyor" : hazir ? "senaryo hazır" : ara ? "senaryo yazılamadı" : "hazır senaryo yok",
+    uretiyorMu(uretim) && `üretim %${yuzde(uretim.asama)} (${an(uretim.ts)})`,
     bekleyen && "boş H100 bekleniyor",
     yazim && `son yazım ${an(yazim.ts)}: ${yazim.sonuc}${yazim.neden ? ` (${yazim.neden})` : ""}`,
     pod && `son açma isteği ${an(pod.ts)}: ${pod.neden}`,

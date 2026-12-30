@@ -257,7 +257,7 @@ test("yanlış gösteren ekran: Mert söyler, bot nedenini bulur; yapay zekâ ba
   kv.delete("hata_defteri");
   kuyrukVer((x) => x);
   kv.set("uretim_gecmis", JSON.stringify(ornekKayit().uretim_gecmis));
-  assert.match(await dokun("/kuyruk"), /Tahmini: 8 dk/);
+  assert.match(await dokun("/kuyruk"), /Tahmini: 12 dk/);
   await soyle(`hata var: ${GIZLI} ile öteki iki işin süresi kuyrukta toplanmıyor`);
   assert.match(mesajlar[0].text, /Deftere yazdım[\s\S]*Ekran: \/kuyruk/);
   const [k] = deftere();
@@ -270,9 +270,9 @@ test("yanlış gösteren ekran: Mert söyler, bot nedenini bulur; yapay zekâ ba
   assert.ok(!sorulan.join("").includes(GIZLI), "başlık yapay zekâya gitti");
   assert.match(sorulan[0], /COMPLAINT \(data\)[\s\S]*Xxxxxxx xxxxx/); // hangi işten söz edildiği maskeli de olsa görünür
   assert.match(sorulan[2], /YOUR LAST ANSWER FAILED: Sonucu okuyan ikinci model beğenmedi/);
-  assert.match(s.soylenen, /Yazdığın hatayı düzelttim[\s\S]*Önce:[\s\S]*8 dk[\s\S]*Şimdi:[\s\S]*24 dk/);
+  assert.match(s.soylenen, /Yazdığın hatayı düzelttim[\s\S]*Önce:[\s\S]*12 dk[\s\S]*Şimdi:[\s\S]*35 dk/);
   assert.match(s.gecmis[0], /^Bot, yanlış gösterdiği söylenen ekranı düzeltti$/);
-  assert.match(await dokun("/kuyruk"), /Tahmini: 24 dk/);
+  assert.match(await dokun("/kuyruk"), /Tahmini: 35 dk/);
 
   await soyle("hata var: kuyrukta fiyatlar yanlış");
   yz = ["OLMAZ: Fiyatlar kayıtlarla aynı."];

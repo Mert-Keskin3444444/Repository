@@ -220,6 +220,17 @@ _INSAN = {"lokanta", "kalabalik"}
 _SES_DB = {"lokanta": -4.0, "kalabalik": -4.0, "saat": -3.0, "gar": -3.0, "araba": -2.0}       # konuşma uğultusu ve çark vuruşu, anlatıcıyı aynı düzeydeki yağmurdan çok örter
 
 
+# Odadaki ateşin sürdüğü artık bilinmiyor: kahraman dışarı çıkıyor, ocak küle dönmüş, oda su altında ya da ertesi sabah
+_ATES_BITER = re.compile(r"\b(?:outside|outdoors|(?:out|through|past|beyond) (?:of |into |onto |to |through )?(?:the|a|an|his|her|their) (?:[\w-]+ ){0,3}(?:door|doorway|gate|threshold|street|yard|courtyard|night|snow|rain|storm|room|house|hut|cabin|forge)"
+                         r"|(?:steps?|walks?|runs?|rush(?:es)?|bursts?|storms?|climbs?|leaps?) out(?! of (?:the )?(?:shadows?|dark\w*)\b)"
+                         r"|ashes|charred|flood\w*|pitch[- ]black|(?:complete|total|utter) darkness|morning|dawn|sunrise|(?:next|following) day|(?:hours|days|weeks|months|years) later)\b", re.I)
+
+
+def _icerde(yer: str) -> bool:
+    ilk = yer.split(",")[0]
+    return bool(re.match(r"\s*Inside\b", yer) or (not re.match(r"\s*Elsewhere\b", yer) and _IC.search(ilk) and not _DIS_YAPI.search(ilk)))
+
+
 def sahne_sesleri(yer: str, eylem: str = "") -> list[tuple[str, bool, float]]:
     """[(kayıt, boğuk mu, ek dB)], en çok iki ses. yer: sahnenin geçtiği yerin tarifi, eylem: o sahnede olan."""
     metin = _SAHTE.sub(" ", f"{yer} . {eylem}")
@@ -251,7 +262,7 @@ def sahne_sesleri(yer: str, eylem: str = "") -> list[tuple[str, bool, float]]:
         var -= {"ruzgar"}
     if "sualti" in var:
         return [("sualti", False, 0.0)]
-    icerde = bool(re.match(r"\s*Inside\b", yer) or (not re.match(r"\s*Elsewhere\b", yer) and _IC.search(yer.split(",")[0]) and not _DIS_YAPI.search(yer.split(",")[0])))
+    icerde = _icerde(yer)
     if "kus" in var and _GECE.search(metin):        # gece ormanında kuş değil böcek öter
         var = var - {"kus"} | {"gece"}
     if not icerde and not var & (set(_MEKAN) - {"kus", "gece", "ruzgar"}) and _ADA.search(yeri) and not _KARADA.search(metin) and not _MINIK.search(metin):
@@ -331,6 +342,12 @@ def plan(parca_promptlari: list[str]) -> list[list[tuple[str, bool, float]]]:
         if any(x[0] == "araba" for x in bul[once]) and not any(x[0] == "araba" for x in bul[s]):
             suren = [x for x in sahne_sesleri(y or dunya, f"{o} The car drives on.") if x[0] in kayitli]
             bul[s] = suren if any(x[0] == "araba" for x in suren) else bul[s]
+    # Odadaki ocak ikinci sahnede susmaz: aynı odada kalındıkça ve söndüğü yazmadıkça yanar (alz5c0g9: demirci ocağının sesi ilk sahnede kesildi)
+    for (once, y0), (s, y, o) in zip(zip(sahneler, yerler), list(zip(sahneler, yerler, ozel))[1:]):
+        if (any(x[0] == "ates" for x in bul[once]) and not any(x[0] == "ates" for x in bul[s]) and (y or dunya) == (y0 or dunya)
+                and _icerde(y or dunya) and not _ATES_BITER.search(o)):
+            suren = [x for x in sahne_sesleri(y or dunya, f"{o} The fire crackles.") if x[0] in kayitli]
+            bul[s] = suren if any(x[0] == "ates" for x in suren) else bul[s]
     return [bul[p] for p in parca_promptlari]
 
 

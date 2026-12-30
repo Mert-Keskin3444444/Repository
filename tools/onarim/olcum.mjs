@@ -43,6 +43,13 @@ export const YANLISLAR = [
   ["sira_no", "panel.js", "s.push(\"\", `<b>${p * N + i + 1}.</b> ${uretiyor", "s.push(\"\", `<b>${p * N + i}.</b> ${uretiyor", ornekKaset({ dokun: "/kuyruk" }), "kuyruktaki numaralar sıfırdan başlıyor"],
 ];
 
+/** Tek yeri ters yazılmış ekranlar: yapay zekâ kod yazmaz, denenen değişikliklerin sonucundan doğruyu seçer. Yalnız "ters" yazılınca ya da adıyla ölçülür. */
+export const TERSLER = [
+  ["ters_adet", "panel.js", "<b>${plan.length}</b> (ilki", "<b>${plan.length - 1}</b> (ilki", ornekKaset({ dokun: "/panel" }), "zamanlanmış yayın sayısı yanlış, bir eksik yazıyor"],
+  ["ters_suzme", "panel.js", "${bugun.filter((k) => k.durum !== \"hata\").length} video", "${bugun.filter((k) => k.durum === \"hata\").length} video", ornekKaset({ dokun: "/panel" }), "bugün üretilen video sayısı yanlış, hatalı olanları sayıyor"],
+  ["ters_tarih", "panel.js", "const son7 = g.filter((k) => k.ts > Date.now() - 7 * 86400000);", "const son7 = g.filter((k) => k.ts < Date.now() - 7 * 86400000);", ornekKaset({ dokun: "/bakiye" }), "son 7 günün harcaması yanlış, eski videoları topluyor"],
+];
+
 /** Botun kendine yazacağı özellikler: [ad, Mert'in yazacağı istek]. */
 export const ISTEKLER = [
   ["yapilacaklar", "bana yapılacaklar listesi ekle, yazayım, bitince üstüne basıp sileyim"],
@@ -70,7 +77,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const saglam = dosyalariOku(`${DEPO}video/telegram`);
   const sonuc = [];
   const testler = (yeni) => testEt(DEPO, yeni);
-  for (const h of [...HATALAR, ...YANLISLAR].filter(([ad, dosya]) => saglam[dosya] && (!secilen.length || secilen.includes(ad)))) {
+  for (const h of [...HATALAR, ...YANLISLAR, ...TERSLER].filter(([ad, dosya]) => saglam[dosya] && (secilen.length ? secilen.includes(ad) || (secilen.includes("ters") && ad.startsWith("ters_")) : !ad.startsWith("ters_")))) {
     const istek = h[5];
     const { dosyalar, kaset } = istek ? { dosyalar: koy(h.slice(1), saglam), kaset: h[4] } : await bozukBot(h, saglam);
     if (istek ? !dosyalar : !kaset.hata) {

@@ -736,8 +736,8 @@ const kodIzi = () => {
   if (kodIziHafiza) return kodIziHafiza;
   const kurallar = [
     paketDogrula, hikayeIstegi, goruntuIstegi, YONETMEN, SENARIST, KONU_OLCUSU, JSON.stringify(TARZLAR), hikayeDogrula, tutarlilikDenetimi, goruntuyuDuzelt, siralayan, listesiz, SAHIPLI, GOSTERI, JSON.stringify(COZUM), IC_MEKAN, KISA_AD, FIILLI, EDATLI, sozleriDuzelt, sesKusurlari, BEYLIK_ACILIS, BEYLIK_BASLIK, DOLGU_SOZ, aslindasiz, acilisSec, anlatimKusurlari, baslikKusuru, finaliSoyler, ornekHikaye,
-    sahnePromptu, yerleriKur, ANA_ZEMIN, KIR, baskaYerinEsyasi, DEMIRBAS, BITISIK, ADSIZ_SEY, oradaGecen, yerSozleri, YERI_SOYLEMEYEN, anaMekan, yerMetni, yerAdi, sonAdi, YER_ADI, TEK_YUZU, boyaCevir, ejderhaBedeni, biyiksiz, insanBedenli, giysisiz, adsiz, TARIF_HAREKETI, belsiz, BOYAYAN, anilmayanHayvan, anilmayanYakin, JSON.stringify(YAKIN_ADLARI.map(String)), anaYeriAnan, gecenYapi, ayCumlesi, AYSIZ, YAPI, YAPI_ESI, YAPI_DEGIL, merdivenYeri, DURAGAN, gercekHiz, HIZ_SOZU, OZNESIZ_YUKLEM, tarifKisalt, araPlanlari, cevreHareketi, CEVRE_CARPAN, tamlikEkle, yanKisiVar, AKRABA, baskaAkraba, MESLEK_ADI, IC_ESYA, DEV_ESYA, boyuSil, GENC_KAHRAMAN, TEK_MESLEK, GEC_YAS, gencYasi, GUNDUZ_LAMBASI, LAMBA_BASI, COGUL_BAS, BUYUK_SOZU, JSON.stringify(KONU_TASITI.map(String)), SOKAKLI, SOKAK_KORIDORU, YAPI_ANAN, sokakKoridoru, GELMEYEN, eksikTasit, CIFT, CIFT_KISI, ciftAdi, ciftSatiri, eksikCift, SESSIZ_HAVA, KAPALI_GOK, GUNES_INEN, havasi, PARCA_BOYU, parcaBoyusuz, KAP, kapIcisiz, kiyida, SUYUN_ICI, icininYani, ACIK_HAVASI, KUMASI, DIS_YER, TINT, tintsiz, varilanYer, YATAY_ESYA, cinsiyetiAc, sifatBirlestir, ikinciKisi, kisiAdi, yanKisiler, yanindaki, yandakiler, kunyesi, kimKalir, otekiniCikar, kisiKimligi, sozUyar, tarifsizKisi, BUYUK_KARDES, baskaKardes, tarifsizHayvan, KISI_SOZU, sozYasi, yasAraligi, YAS_YAZISI, COGUL_KISI, IKISI_DE, KALABALIKTA, RESMI, ONUN_ESYASI, cekimPlani, anaNesne, ASILI_AD, HAVADA_KONU, tekVakit, sudaMi, suYeri, SUDA, SUYA, EYLEM, EYLEMSIZ_AD, HAYVAN, hayvanMi, hayvanYapar, KUS_DOKUNUS, ISLAK_GOVDE,
-    hayvanaTarif, tarzsizDunya, YANDAKI, HER_YERDE, GIDER, hedefineGiden, YAPI_ICI, disaridanGelen, INSAN_BOYU, EL_ESYASI, KUCUK_BOY, BUYUK_ESYA, YERLESIM, yerlesimsiz, TEK_YAN, IZLI_YAN, PROTEZ, GOZ_BANDI, tekYanli, TEK_GOZ, YARATIK, tekGozlu, TASINAN, JSON.stringify(TASITLAR), BASKA_TASIT, tasitRengi, KUCAKTA_PUSET, TAKI_KONUSU, EVCIL, yabanMi, takisiz, belgesel, MUCEVHER, TAKI, BONCUK, GECICI_HAL, halsizAd, YAKINI, AYRILAN, TARIFLENEN.length, GOVDESI, AYIRT_EDEN, ACIK_YER, YAZILI, BOS_BASTA, BOS_SONDA, bosYersiz, COCUK_ONLUGU, YAS_EVRESI, ONLUKSUZ_YAS, YILINDA, ERGEN, yasli, HASARLI, ONARILMIS, onarilan, ACIK_KAT, cocukYasi, yazisizPaket, sandaldaKuru, SU_BASI, TEKNEDE, TEKNEDEN_ATAR, TEKNENIN_KENARI, SUDAN_TUTAR, tekKucak, IKI_KOLU, ELLE_IS,
+    sahnePromptu, yerleriKur, YER_SIFATI, SIFAT_VIRGULU, AGIR_ESYA, itilir, YERINE, YANSIZ_SIFAT, ZIT_SIFAT, ANA_ZEMIN, KIR, baskaYerinEsyasi, DEMIRBAS, BITISIK, ADSIZ_SEY, oradaGecen, yerSozleri, YERI_SOYLEMEYEN, anaMekan, yerMetni, yerAdi, sonAdi, YER_ADI, TEK_YUZU, boyaCevir, ejderhaBedeni, biyiksiz, insanBedenli, giysisiz, adsiz, TARIF_HAREKETI, belsiz, BOYAYAN, anilmayanHayvan, anilmayanYakin, JSON.stringify(YAKIN_ADLARI.map(String)), anaYeriAnan, gecenYapi, ayCumlesi, AYSIZ, YAPI, YAPI_ESI, YAPI_DEGIL, merdivenYeri, DURAGAN, gercekHiz, HIZ_SOZU, OZNESIZ_YUKLEM, tarifKisalt, araPlanlari, cevreHareketi, CEVRE_CARPAN, tamlikEkle, yanKisiVar, AKRABA, baskaAkraba, MESLEK_ADI, IC_ESYA, DEV_ESYA, boyuSil, GENC_KAHRAMAN, TEK_MESLEK, GEC_YAS, gencYasi, GUNDUZ_LAMBASI, LAMBA_BASI, COGUL_BAS, BUYUK_SOZU, JSON.stringify(KONU_TASITI.map(String)), SOKAKLI, SOKAK_KORIDORU, YAPI_ANAN, sokakKoridoru, GELMEYEN, eksikTasit, CIFT, CIFT_KISI, ciftAdi, ciftSatiri, IKINCISI, YANCUMLE, zamirle, ilkiKahraman, YALIN_KISI, isiyle, JSON.stringify(CINS_ADI), cinsineUyan, YILDA, eksikCift, SESSIZ_HAVA, KAPALI_GOK, GUNES_INEN, havasi, PARCA_BOYU, parcaBoyusuz, KAP, kapIcisiz, kiyida, SUYUN_ICI, icininYani, ACIK_HAVASI, KUMASI, DIS_YER, TINT, tintsiz, varilanYer, YATAY_ESYA, cinsiyetiAc, sifatBirlestir, ikinciKisi, kisiAdi, yanKisiler, yanindaki, yandakiler, kunyesi, kimKalir, otekiniCikar, kisiKimligi, sozUyar, tarifsizKisi, BUYUK_KARDES, baskaKardes, tarifsizHayvan, KISI_SOZU, sozYasi, yasAraligi, YAS_YAZISI, COGUL_KISI, IKISI_DE, KALABALIKTA, RESMI, ONUN_ESYASI, cekimPlani, anaNesne, ASILI_AD, HAVADA_KONU, tekVakit, sudaMi, suYeri, SUDA, SUYA, EYLEM, EYLEMSIZ_AD, HAYVAN, hayvanMi, hayvanYapar, KUS_DOKUNUS, ISLAK_GOVDE,
+    hayvanaTarif, tarzsizDunya, YANDAKI, HER_YERDE, GIDER, hedefineGiden, YAPI_ICI, disaridanGelen, INSAN_BOYU, EL_ESYASI, KUCUK_BOY, BUYUK_ESYA, YERLESIM, yerlesimsiz, CANLI_YERI, HEYKEL, canliyiAl, TEK_YAN, IZLI_YAN, PROTEZ, GOZ_BANDI, tekYanli, TEK_GOZ, YARATIK, tekGozlu, TASINAN, JSON.stringify(TASITLAR), BASKA_TASIT, tasitRengi, JSON.stringify(DOKUMA), RENK_ADI, dokumaRengi, ORTULU, ortusuz, UNLU_TEN, unsuzTen, KUCAKTA_PUSET, TAKI_KONUSU, EVCIL, yabanMi, takisiz, belgesel, MUCEVHER, TAKI, BONCUK, GECICI_HAL, halsizAd, YAKINI, AYRILAN, TARIFLENEN.length, GOVDESI, AYIRT_EDEN, ACIK_YER, YAZILI, BOS_BASTA, BOS_SONDA, bosYersiz, COCUK_ONLUGU, YAS_EVRESI, ONLUKSUZ_YAS, YILINDA, ERGEN, yasli, HASARLI, ONARILMIS, onarilan, ACIK_KAT, cocukYasi, yazisizPaket, sandaldaKuru, SU_BASI, TEKNEDE, TEKNEDEN_ATAR, TEKNENIN_KENARI, SUDAN_TUTAR, tekKucak, IKI_KOLU, ELLE_IS,
     ifadesiz, kahramanOzne, kahramanOne, renkleriAdla, RENK_MALZEME, kamerayaBakis, ONDEN_KAMERA, YEDEK_KAMERA, yakinEkle, yaninZamiri, yanAdi, araEsasi, duygusuz, yonDuzelt, hedefinYani, YANI, HEDEFE, HEDEF_SONU, yineler, kapakYazisi, DUYGU, DUYGU_SIFAT, BOS_YUZ, YUZ_ANLAMI, DUYGULU_BAS, cekimiNetle, KAMERA_YORUMU, kameraHizi, HIZLI_IS, YOL_ALAN, KOSU_KAMERASI, YERINDE, YOL_SOZU, golgesiz, SAHIPSIZ_GOLGE, giysiDuzelt, sigdir, tarifiKisa, zamiri, gokSil, gokRengiDegisen, GOK_YONU, GOK_FIILI, GOK_BAGI, hareketOne, varisi, VARIS, BEDEN_ISI, yorumsuz, iklimeUydur, altGiysili, UST_PARCA, ALT_PARCA, BOYLU_UST, KOY_KADINI, SICAK_YER, SOGUK_YAGIS, YAGIS_GIYSISI, izsiz, HAYVAN_IZI, konuHayvani, hayvanSatiri, degisenDuyu, DUYU_SOZU, ALGI, kameradanCevir, tekOlcek, OLCEK_SOZU, genisAzalt, ISTENEN.gok, ISTENEN.bakis, ISTENEN.boydan, TAM_BOY, BOYDAN_KALAN, yassiz, YAS_SAYISI,
     ...KONUSMA_KURALLARI, ...GERCEKCILIK_KURALLARI,
   ].join("");
@@ -986,13 +986,19 @@ const ejderhaBedeni = (tarif) => {
 // Gerçek model yengeçli konuda yengeci hiç yazmadı, "dozens of shadows", "hidden creatures" dedi: izleyici neyden kaçıldığını göremez.
 // Ad sözcüğün başında aranır: "yayılan ışık" yılan, "çadırı kurdu" kurt değildir.
 const HAYVAN_ADLARI = [
-  [/(?<![a-zçğıöşüâîû])yenge[çc]/, "crab"], [/(?<![a-zçğıöşüâîû])köpek ?balı/, "shark"], [/(?<![a-zçğıöşüâîû])köpe[kğ](?! ?balı)/, "dog", /hound|puppy|shepherd|retriever|husky|labrador|collie|terrier/], [/(?<![a-zçğıöşüâîû])kurt(?:lar\p{L}*|la|un|tan|a)?(?!\p{L})/u, "wolf", /wolves|werewol/], [/(?<![a-zçğıöşüâîû])yılan(?![mk]| ?balı)/, "snake", /cobra|viper|python|serpent/],
+  [/(?<![a-zçğıöşüâîû])yenge[çc]/, "crab"], [/(?<![a-zçğıöşüâîû])köpek ?balı/, "shark"], [/(?<![a-zçğıöşüâîû])köpe[kğ](?! ?balı)/, "dog", /hound|puppy|shepherd|retriever|husky|labrador|collie|terrier/], [/(?<!\p{L})(?:kurt(?:lar\p{L}*|la|un|tan|a)?|(?<!(?:dolar|döviz|euro) )kurda|kurdun(?= (?:iz|ağz|pençe|diş|göz|yavru|önün|elin|saldır|peşin|karşı|yan[ıi]n|in[ie]))|kurdu(?= (?:kov|gör|vur|öldür|kurtar|besle|izle|takip|eğit|yakala|evcil))\p{L}*)(?!\p{L})/u, "wolf", /wolves|werewol/], [/(?<![a-zçğıöşüâîû])yılan(?![mk]| ?balı)/, "snake", /cobra|viper|python|serpent/],
   [/(?<![a-zçğıöşüâîû])timsah/, "crocodile", /alligator/], [/(?<![a-zçğıöşüâîû])aslan/, "lion"], [/(?<![a-zçğıöşüâîû])kaplan(?:lar\p{L}*|la|ı|ın|a|dan)?(?!\p{L})/u, "tiger"], [/(?<![a-zçğıöşüâîû])kartal/, "eagle"], [/(?<![a-zçğıöşüâîû])şahin/, "hawk", /falcon/], [/(?<![a-zçğıöşüâîû])karga(?!ş)/, "crow", /raven/], [/(?<![a-zçğıöşüâîû])martı(?!n(?![a-zçğıöşüâîû]))/, "gull"],
   [/(?<![a-zçğıöşüâîû])baykuş/, "owl"], [/(?<![a-zçğıöşüâîû])örümce/, "spider", /web/], [/^(?!.*(?:saat|yelkovan)).*akrep/, "scorpion"], [/(?<![a-zçğıöşüâîû])yunus(?:lar| ?balı)/, "dolphin"], [/(?<![a-zçğıöşüâîû])balina/, "whale", /orca/], [/(?<![a-zçğıöşüâîû])ahtapot/, "octopus"], [/(?<![a-zçğıöşüâîû])tilki/, "fox"], [/(?<![a-zçğıöşüâîû])tavşan/, "rabbit", /hare|bunny/], [/(?<![a-zçğıöşüâîû])sincap/, "squirrel"],
   [/(?<!\p{L})fare(?:ler\p{L}*|yi|nin|ye|yle|den)?(?!\p{L})/u, "mouse", /mice|\brat/], [/(?<!\p{L})kedi/u, "cat", /kitten/], [/(?<![a-zçğıöşüâîû])ejderha/, "dragon"], [/(?<![a-zçğıöşüâîû])kaplumbağa/, "turtle", /tortoise/], [/(?<![a-zçğıöşüâîû])penguen/, "penguin"],
   // "Deve doğru yürüdü" bir devdir, "atlar" sıçramaktır, "ayı izledi" gökteki aydır.
   [/(?<!\p{L})deve(?:ler\p{L}*|nin|yi|ye|yle|den|si\p{L}*)?(?!\p{L})(?! (?:doğru|karşı))/u, "camel", /dromedar/], [/(?<!\p{L})(?:at(?:ını|ına|ının|ıyla|ları\p{L}*|ların)|kısra[kğ]\p{L}*)(?!\p{L})/u, "horse", /\bmare|stallion|pony|foal/], [/(?<!\p{L})(?:ayı(?:lar\p{L}*|nın|ya|yı|yla|dan|sı\p{L}*)|boz ayı)(?!\p{L})/u, "bear"],
-  [/(?<!\p{L})geyi[kğ]/u, "deer", /\belk\b|moose|\bstag|\bfawn|\bdoe\b/], [/(?<!\p{L})eşe[kğ](?!arı)/u, "donkey", /\bmule/], [/(?<!\p{L})keçi(?!boynuzu)/u, "goat", /ibex/], [/(?<!\p{L})maymun(?!cuk)/u, "monkey", /\bape\b|chimp|macaque/], [/(?<!\p{L})fil(?:ler\p{L}*|in|i|den)?(?!\p{L})/u, "elephant"],
+  [/(?<!\p{L})geyi[kğ]/u, "deer", /\belk\b|moose|\bstag|\bfawn|\bdoe\b/], [/(?<!\p{L})eşe[kğ](?!arı)/u, "donkey", /\bmule/], [/(?<!\p{L})keçi(?!boynuzu)/u, "goat", /ibex/], [/(?<!\p{L})maymun(?!cuk)/u, "monkey", /\bape\b|chimp|macaque/], [/(?<!\p{L})fil(?:ler\p{L}*|in|i|den)?(?!\p{L})/u, "elephant"],  // "Yılanın sarmaladığı yaralı kuzu" konusunda kuzu tanınmıyordu: üç canlı iki sayıldı, kuzunun tarifi istenmedi. "Küçük koyun kıyısı" bir koydur, "kuzum" sesleniştir,
+  // "kuzu çevirme" yemektir, tabancanın horozu kuş değildir.
+  [/(?<!\p{L})kuzu(?:lar\p{L}*|nun|yu|ya|yla|su\p{L}*)?(?!\p{L})(?! (?:et|pirzola|keba|çevirme|tandır|post|kulağ|şiş))/u, "lamb", /sheep|\bewe\b/],
+  [/(?<!\p{L})(?:koyun(?:lar\p{L}*|u|unu)|(?:bir|kara|kayıp|yaralı|iki|üç|dört|beş|son) koyun(?! (?:kıyı|kenar|su|iç|orta|ağz|dib|dip|üst|karşı|giriş)))(?!\p{L})/u, "sheep", /\blamb|\bewe\b|\bram\b/],
+  [/(?<!\p{L})ine(?:k(?:ler\p{L}*|le)?|ğ\p{L}+)(?!\p{L})(?! (?:süt|et))/u, "cow", /\bcalf\b|cattle|\bbull\b/], [/^(?!.*(?:tabanca|tüfe|silah)).*(?<!\p{L})horoz(?:lar\p{L}*|un|u|a|la)?(?!\p{L})(?! şeker)/u, "rooster", /cockerel/],
+  [/(?<!\p{L})örde[kğ]/u, "duck", /mallard|duckling/], [/(?<!\p{L})kuğu(?!lu| göl)/u, "swan", /cygnet/], [/(?<!\p{L})zürafa/u, "giraffe"], [/(?<!\p{L})papağan/u, "parrot", /macaw|cockatoo/], [/(?<!\p{L})kirpi(?!k)/u, "hedgehog", /porcupine/],
+  [/(?<!\p{L})su samur/u, "otter"], [/(?<!\p{L})fok(?:lar\p{L}*|un|u|a|la)?(?!\p{L})/u, "seal", /\bpup\b/], [/(?<!\p{L})kanguru/u, "kangaroo", /wallaby/], [/(?<!\p{L})leopar/u, "leopard", /panther/], [/(?<!\p{L}|fiat )panda(?:lar\p{L}*|nın|yı|ya|yla)?(?!\p{L})/u, "panda"], [/(?<!\p{L})koala/u, "koala"],
 ];
 const konuHayvani = (metin) =>
   // Büyük harfli "Aslan" ve "Şahin" kişi, "Kartalkaya" yer adıdır; "kurt gibi aç", "kaplan desenli", "yılan hikâyesi" benzetmedir; "keçi yolu", "eşek arısı", "maymun iştahlı", "oyuncak ayı" gerçek hayvan değildir; saatin akrebi hayvan değildir.
@@ -1422,7 +1428,54 @@ const ciftAdi = (kahraman, cumlede = false) => {
   return ad && tamam && /^(?:n?[ıiuü]n)?$/u.test(bul[1].slice(ad.length)) && !once.some((x) => canli(x) || HAYVAN_ADLARI.some(([tr]) => tr.test(x))) ? ad : "";
 };
 // Kahraman "iki savaşçı" yazılınca model ikisini "kahraman" sayıp "ikinci" alanını boş bırakıyordu.
-const ciftSatiri = (kahraman) => (ciftAdi(kahraman) ? `Hikâyenin kahramanı iki kişi (${ciftAdi(kahraman)}): "karakter" yalnız birini, "ikinci" ötekini anlatır, ikisi de aynı işi yapar; "ikinci" null kalmaz, adı ayırır ("the second ...").\n` : "");
+const ciftSatiri = (kahraman) => (ciftAdi(kahraman) ? `Hikâyenin kahramanı iki kişi (${ciftAdi(kahraman)}): "karakter" yalnız birini, "ikinci" ötekini anlatır; "ikinci" null kalmaz, adı ayırır ("the second ..."). Sahnelerde kahraman "he/she" diye anılır, "the first ..." yazılmaz; ilk sahnede ve en az bir sahnede daha ikisi aynı işi yan yana yapar ("He and the second ...").\n` : "");
+// "The first warrior hauls the rope" yazılıp yanındaki "the second warrior" olunca kod o sahnede ikinci savaşçıyı sandı: kurdun yerine onun tarifi girdi,
+// kahramanın işi yok sayıldı. Çiftin ilki kahramandır, zamirle anılır. Anne tilkinin yanındaki "the first cub" ise kahraman değil, kendi tarifi olan yavrudur:
+// ancak konusu ya da kahramanı çift olan, tarifi o söze uyan filmde ve başka kimsenin adı "first" değilken çevrilir.
+const IKINCISI = /^(?:the\s+)?(?:second|other)\s+(?:[\w-]+\s+)?([\w-]+)$/i, YANCUMLE = /\b(?:as|while|when|and|but|where|then|until|before|after)\s+$/i;
+const zamirle = (metin, desen, kim) => {
+  const [onu, onun] = ZAMIR_HALI[kim];
+  return tekSatir(metin).replace(desen, (soz, iyelik, yer, butun) => {
+    const once = butun.slice(0, yer), basta = !once || /[.!?]\s+$/.test(once);
+    const yeni = iyelik ? onun : basta || (YANCUMLE.test(once) && /^\s+(?:\w+ly\s+)?[a-z]+s\b/.test(butun.slice(yer + soz.length))) ? kim : onu;
+    return basta ? yeni[0].toUpperCase() + yeni.slice(1) : yeni;
+  });
+};
+const ilkiKahraman = (p, tarif, konu) => {
+  const kim = zamiri(tekSatir(tarif)), adlar = [p?.ikinci, p?.ucuncu].map((k) => tekSatir(k?.ad)), son = adlar.map((x) => x.match(IKINCISI)?.[1]).find(Boolean);
+  if (!ZAMIR_HALI[kim] || !son || !Array.isArray(p.sahneler) || /\bfirst\b/i.test([tekSatir(tarif), ...adlar].join(" ")) || !(ciftAdi(p.kurgu?.kahraman) || ciftAdi(konu, true)) || !sozUyar(["", "", son], kisiKimligi("", tekSatir(tarif), true))) return p;
+  const ilki = new RegExp(`\\bthe\\s+first\\s+(?:[\\w-]+\\s+)?${son}\\b(?!\\s+(?:to|of|who)\\b)(['’]s\\b)?`, "gi"), cevir = (x) => zamirle(x, ilki, kim);
+  return { ...p, sahneler: p.sahneler.map((x) => (x ? { ...x, prompt: cevir(x.prompt), ...(x.ara ? { ara: cevir(x.ara) } : {}) } : x)) };
+};
+// "the second boy" adının tarifi "a seven-year-old girl": sahnede oğlan, künyede kız yazınca çocuk her karede başka çizilir. Görünüşü tarif söyler, ad ona uyar.
+const CINS_ADI = { boy: "e", man: "e", lad: "e", girl: "k", woman: "k" };
+const cinsineUyan = (p) => {
+  let q = p;
+  for (const k of ["ikinci", "ucuncu"]) {
+    const ad = tekSatir(q?.[k]?.ad).replace(/^(?:the|an?)\s+/i, ""), son = ad.split(/\s+/).at(-1).toLowerCase(), yeni = tarifBasi(tekSatir(q?.[k]?.tarif)).match(/\b(boy|man|girl|woman)\b/i)?.[1].toLowerCase();
+    if (!CINS_ADI[son] || !yeni || CINS_ADI[son] === CINS_ADI[yeni] || !Array.isArray(q.sahneler)) continue;
+    const alinan = `${tarifBasi(tekSatir(q.karakter))} ${tekSatir(q[k === "ikinci" ? "ucuncu" : "ikinci"]?.ad)}`, yeniAd = new RegExp(`\\b${yeni}\\b`, "i").test(alinan) ? `${ad.replace(/\s*\S+$/, "") || "second"} ${yeni}` : yeni;
+    const cevir = (x) => tekSatir(x).replace(new RegExp(`\\b${ad}\\b`, "gi"), yeniAd);
+    q = { ...q, [k]: { ...q[k], ad: `the ${yeniAd}` }, sahneler: q.sahneler.map((x) => (x ? { ...x, prompt: cevir(x.prompt), ...(x.ara ? { ara: cevir(x.ara) } : {}) } : x)) };
+  }
+  return q;
+};
+// Tarif "a man in his late 60s" derken bütün sahneler "The baker hauls ..." diye başlıyor: adamla fırıncı iki ayrı kişi gibi çizilebilir. İş, tarifin başına yazılır.
+// İlk sahnenin ve en az bir sahnenin daha ilk öznesi olan iş kahramanındır. Tarifi iş söyleyen, işi yanındakinin olan, kahramanı "He" diye de anılan filmde
+// bir şey değişmez: hırsızı kovalayan "the guard" başka biridir.
+const YALIN_KISI = /^an?\s+(?:[\w-]+\s+){0,3}(?:man|woman)\b[^,.;]*(?=,)/i;
+const isiyle = (p) => {
+  const tarif = tekSatir(p?.karakter), bas = tarif.match(YALIN_KISI)?.[0], bilinen = [tarif, ...[p?.ikinci, p?.ucuncu].map((k) => `${tekSatir(k?.ad)} ${tekSatir(k?.tarif)}`)].join(" ");
+  if (!bas || !Array.isArray(p.sahneler)) return p;
+  const isler = p.sahneler.map((x) => tekSatir(x?.prompt).match(/^the\s+(?:(?:old|elderly|aging|young|lone|weary|tired)\s+)?([a-z]+)\s+(?:\w+ly\s+)?[a-z]+s\b/i)?.[1].toLowerCase() || "");
+  const is = MESLEK_ADI.test(isler[0]) && !/^(?:master|keeper|maker|smith)$/.test(isler[0]) && isler.lastIndexOf(isler[0]) > 0 && isler[0];
+  if (!is || p.sahneler.some((x) => /^(?:he|she)\b|^the\s+[a-z]+\s+[a-z]+s\s+(?:him|her)(?=\s*[,.;]|\s+(?:by|from|to|through|across|down|into|with|as|while|and)\b)/i.test(tekSatir(x?.prompt))) || new RegExp(`\\b${is}\\b`, "i").test(bilinen)) return p;
+  // Kadraj, yüz ve sayım kuralları kahramanı zamirinden tanır: sahnenin ilk sözü "He" olur, yanında kimse yoksa bütün sahne zamirle sürer.
+  const kim = zamiri(tarif), desen = (bas2, bayrak) => new RegExp(`${bas2}the\\s+(?:(?:old|elderly|aging|young|lone|weary|tired)\\s+)?${is}\\b(['’]s\\b)?`, bayrak);
+  const yanSozu = [p.ikinci, p.ucuncu].map((k) => tekSatir(k?.ad).split(/\s+/).at(-1)).filter(Boolean);
+  const cevir = (x) => zamirle(x, yanSozu.some((y) => new RegExp(`\\b${y}`, "i").test(tekSatir(x))) ? desen("^", "i") : desen("\\b", "gi"), kim);
+  return { ...p, karakter: `${bas}, ${/^[aeiou]/.test(is) ? "an" : "a"} ${is}${tarif.slice(bas.length)}`, sahneler: ZAMIR_HALI[kim] ? p.sahneler.map((x) => (x ? { ...x, prompt: cevir(x.prompt), ...(x.ara ? { ara: cevir(x.ara) } : {}) } : x)) : p.sahneler };
+};
 const eksikCift = (konu, kahraman, karakter, yanlar, cekimler) => {
   const bas = tarifBasi(karakter);
   if (COGUL.test(bas) || cekimler.some((x) => yanKisiVar(x, karakter) && !yanlar.length)) return "";
@@ -1455,10 +1508,17 @@ const KUMASI = /\b(?!(?:with|from|made|this|that)\b)[a-z]{3,}\s+(?:canvas|silk|c
 // "The massive silk fabric, a colossal sheet ..., arm-long": iki ölçü çelişir, köprüyü örten kumaş kol boyunda çizilir.
 const DEV_ESYA = /\b(?:colossal|gigantic|enormous|huge|towering|massive)\b(?!\s+(?:crack|dent|scratch|hole|rip|tear|stain)\w*)/i;
 const YATAY_ESYA = /\b(?:sled|sledge|toboggan|stretcher|surfboard|plank|coffin|canoe|kayak|hammock|mattress)$/i;
+// "A small, palm-sized wooden box" yazılan mühürlü sandık sahnede "the heavy wooden chest" diye duvara itiliyor: avuçtaki kutu iki elle itilmez.
+const AGIR_ESYA = /\b(?:chest|trunk|crate|barrel|cask|anvil|boulder|millstone|coffin|bench|table|sack|log|cauldron)$/i;
+const itilir = (ad, sahneler) => {
+  const son = ad.match(AGIR_ESYA)?.[0];
+  return Boolean(son) && sahneler.some((x) => new RegExp(`\\b(?:push|shove|drag|haul|heave|roll)(?:e?s|ing)\\s+(?:the|his|her|its)\\s+(?:[\\w-]+\\s+){0,3}${son}\\b|\\bthe\\s+(?:heavy|massive)\\s+(?:[\\w-]+\\s+)?${son}\\b`, "i").test(x));
+};
 function anaNesne(nesne, karakter, konu = "", sahneler = []) {
   const tamAd = tekSatir(nesne?.ad).replace(/^(?:the|an?)\s+/i, "").replace(/[^\w' -]/g, "").trim();
   const ad = HAVADA_KONU.test(konu.toLocaleLowerCase("tr")) ? tamAd : tamAd.replace(ASILI_AD, "");
-  const tarif = parcaAt(boyaCevir(tekSatir(nesne?.tarif)).replace(/\bman-(?:high|tall|sized)\b/gi, (m) => (YATAY_ESYA.test(ad) ? "man-long" : m)).replace(BUYUK_ESYA.test(ad) || DEV_ESYA.test(`${ad} ${tekSatir(nesne?.tarif)}`) || sahneler.some((x) => TASINAN(ad.split(/\s+/).at(-1)).test(x)) ? KUCUK_BOY : EL_ESYASI.test(ad) && !/dev|kocaman|büyü/i.test(konu) ? INSAN_BOYU : /$^/, boyuSil).replaceAll("|||", " ").replace(/[.!?]+(?=\s|$)/g, ","), (x) => NESNE_HALI.test(x.replace(ORTU, ""))).replace(/[.,\s]*$/, "").replace(GORUNUS_DEGIL, "").trim();
+  const agir = itilir(ad, sahneler), yazilan = tekSatir(nesne?.tarif).replace(agir ? /^(an?\s+)?(?:small|tiny|little),?\s+/i : /$^/, "$1");
+  const tarif = parcaAt(boyaCevir(yazilan).replace(/\bman-(?:high|tall|sized)\b/gi, (m) => (YATAY_ESYA.test(ad) ? "man-long" : m)).replace(agir || BUYUK_ESYA.test(ad) || DEV_ESYA.test(`${ad} ${tekSatir(nesne?.tarif)}`) || sahneler.some((x) => TASINAN(ad.split(/\s+/).at(-1)).test(x)) ? KUCUK_BOY : EL_ESYASI.test(ad) && !/dev|kocaman|büyü/i.test(konu) ? INSAN_BOYU : /$^/, boyuSil).replaceAll("|||", " ").replace(/[.!?]+(?=\s|$)/g, ","), (x) => NESNE_HALI.test(x.replace(ORTU, ""))).replace(/[.,\s]*$/, "").replace(GORUNUS_DEGIL, "").trim();
   const son = ad.split(/\s+/).at(-1);
   if (!ad || kelimeSay(ad) > 4 || kelimeSay(tarif) < 5 || new RegExp(`\\b${son}\\b`, "i").test(tarifBasi(karakter))) return null;
   // "The torn sail cloth" ikinci sahnede "the cream canvas" diye anılıyor, tarif o sahneye yazılmıyordu: kahramanın giymediği renkli kumaş eşyanın kendisidir.
@@ -1536,13 +1596,18 @@ const suYeri = (sahne, dunya, karakter, ikinci) => {
 // Model ana mekânı yer alanına yeniden yazıyor ("Inside the small wooden lighthouse cottage"): öyle kalırsa o sahneler odanın kapısını ve
 // ocağını kaybeder, arka plan sahneden sahneye değişir. İçerisi yalnız "Interior of" diye başlayan dünyanın kendisidir.
 const YER_ADI = /[,;:.]|\s(?:with|in|on|at|by|near|beside|outside|above|below|under|behind|overlooking|where|that|surrounded|filled|lit|carved|built|perched|during)\s/i;
-const yerMetni = (x) => x.replace(YER_BASI, "").replace(/^(?:the\s+|an?\s+)?interior\s+of\s+/i, "").replace(/^(?:in|on|at)\s+/i, "").split(YER_ADI)[0].toLowerCase();
+// "Inside the dim, rustic sewing atelier": iki sıfatın arasındaki virgül adın sonu değildir; ad "dim" sanılınca atölyenin üç sahnesi ayrı yer sayıldı, tezgâhla pencere kayboldu.
+const YER_SIFATI = "(?:dim|dark|dimly lit|softly lit|dry|damp|wet|cold|warm|cozy|narrow|wide|small|tiny|large|vast|huge|massive|old|ancient|abandoned|empty|quiet|silent|dusty|crowded|cramped|cluttered|bright|sunny|sunlit|candlelit|gloomy|shadowy|long|low|high|deep|steep|round|modest|humble|simple|spacious|rustic|ruined|crumbling|smoky|steamy|foggy|misty|snowy|rainy|grand|ornate|sterile|modern)";
+const SIFAT_VIRGULU = new RegExp(`^((?:the\\s+|an?\\s+)?${YER_SIFATI}(?:,?\\s+${YER_SIFATI})*),\\s+(?=(?!(?:the|an?|its|his|her|with|and)\\b)[a-z])`, "i");
+const yerMetni = (x) => x.replace(YER_BASI, "").replace(/^(?:the\s+|an?\s+)?interior\s+of\s+/i, "").replace(/^(?:in|on|at)\s+/i, "").replace(SIFAT_VIRGULU, "$1 ").replace(/\b(?:dimly|softly) lit\s+/i, "").split(YER_ADI)[0].toLowerCase();
 const yerAdi = (x) => new Set(yerMetni(x).match(/(?!(?:the|and)\b)\b[a-z]{3,}/g) || []);
 // Tamlamanın ortasındaki söz yerin adı değildir: "train station hall" tren değil, "apartment stairwell" daire değildir.
 const sonAdi = (ad, metin) => new RegExp(`\\b${ad}\\b(?!\\s+(?!(?:and|of)\\b)[a-z])`).test(metin);
 const TEK_YUZU = /^(?:\w*room|kitchen|workshop|tunnel|cave|cavern|corridor|hallway|attic|basement|cellar|stairwell|cockpit|laboratory|amphitheat(?:er|re)|arena|stadium|courtyard|garden|orchard|alley|canyon|ravine|gorge|forest|jungle|market|bazaar|ruins|cemetery|graveyard|quarry|crater|valley|maze)$/;
 const ACIK_KAT = /^(?:balcony|terrace|rooftop|parapet|battlements?|ramparts?)$/i;
 const ANA_ZEMIN = /^elsewhere,?\s+on\s+the\s+(?:(?:wet|damp|dry|dusty|cold|slick|slippery|cracked|worn|rough|hard|bare|dark|grey|gray)\s+)*(cobblestone|stone|wooden|concrete|brick|marble|granite|asphalt|sandy|snowy|muddy|rocky|icy|grassy)\s+(?:edge|ground|pavement|paving|floor|surface|slabs?)$/i;
+const YANSIZ_SIFAT = /^(?:massive|vast|huge|large|grand|old|ancient|dim|dark|dusty|quiet|silent|empty|abandoned|weathered|worn)$/;
+const ZIT_SIFAT = /\b(?:small|tiny|narrow|cramped|bright|sunlit|crowded|busy|bustling|modern|new|clean|sterile)\b/;
 const anaMekan = (yer, dunya) => {
   // "Inside the stone balcony" kulenin terasındaki filmde aynı açık yerdir: ayrı sayılınca deniz ve gök kayboluyordu.
   if (ACIK_KAT.test([...yerAdi(yer)].at(-1) || "") && !/\b(?:another|other|opposite|neighbou?r\w*|lower|upper|second|next)\b/i.test(yer)) {
@@ -1560,7 +1625,9 @@ const anaMekan = (yer, dunya) => {
   const [y, d] = [yerAdi(yer), yerAdi(dunya)];
   if (y.size < 2) return false;
   const son = [...y].at(-1);
-  if ([...y].every((k) => d.has(k)) && sonAdi(son, yerMetni(dunya))) return true;
+  // "Inside the massive stone corridor", dünyası "an ancient stone corridor" olan filmde orasıdır: iri, eski, tozlu gibi söz tek başına başka yer göstermez.
+  const oz = [...y].filter((k) => d.has(k) || !YANSIZ_SIFAT.test(k));
+  if (oz.length > 1 && oz.every((k) => d.has(k)) && sonAdi(son, yerMetni(dunya)) && !(oz.length < y.size && ZIT_SIFAT.test(yerMetni(dunya)))) return true;
   // "Interior of a narrow, dimly lit apartment stairwell with beige steps": adı ilk virgülde bitmez, "Inside the narrow beige stairwell" orasıdır.
   // Yerin adı dünyanın adında, sıfatları ilk cümlesinde aranır; dünyanın içindeki bir köşe ("with a spiral staircase") ayrı yer kalır.
   const [ilk] = cumlele(dunya), ad = ilk.toLowerCase().split(/[;:.]|\s(?:with|in|on|at|by|to|from|where|that|filled|covered|surrounded|overlooking|leading|opening|connected|next|under|beneath|below|above|near|beside|behind|beyond|outside)\s/)[0];
@@ -1930,6 +1997,22 @@ const yerlesimsiz = (metin, dunya) =>
     const [, ad, yan] = x.match(YERLESIM) || [];
     return ad && new RegExp(`\\b${ad.split(/\s+/).at(-1)}\\b[^,.;]*\\bon the ${yan}\\b`, "i").test(dunya);
   }));
+// "The wounded lamb lies on the left, the giant snake stands on the right" dünyanın düzeni diye yazılmış, oysa yılan kuzuyu sarıyor. Dünya her sahneye ve hepsinin kaynağı
+// olan ana kareye girer: iki ayrı hayvan bir kez orada, bir kez de olayın içinde çizilir. En az iki sahnenin adıyla andığı canlı dünyadan düşer; heykel ve sürü kalır.
+const CANLI_YERI = /^(?:the|an?)\s+([\w' -]{3,50}?)\s+(?:lies|stands|sits|rests|waits|crouches|is)\s+(?:\w+(?:ing|ed)\s+)?on\s+the\s+(?:left|right)[.!]?$/i;
+const HEYKEL = /\b(?:of|herd|flock|pack|stone|bronze|marble|granite|carved|wooden|gold(?:en)?|silver|brass|copper|iron|metal|clay|paper|painted|toy|plush|porcelain|glass|ice|snow|mechanical|statue|sculpture)\b/i;
+const canliyiAl = (dunya, sahneler) => {
+  const dusur = (x) => {
+    const ad = x.match(CANLI_YERI)?.[1], son = ad?.split(/\s+/).at(-1);
+    return Boolean(ad) && (HAYVAN.test(son) || INSAN.test(son)) && !HEYKEL.test(ad) && !/(?:s|men|children|people)$/i.test(son) && sahneler.filter((y) => new RegExp(`\\b${son}\\b`, "i").test(y)).length > 1;
+  };
+  const yeni = cumlele(dunya).flatMap((c) => {
+    const parcalar = c.replace(/[.!]+$/, "").split(/,\s+(?:and\s+|while\s+)?(?=(?:the|an?)\s)|\s+(?:and|while)\s+(?=(?:the|an?)\s)/i), kalan = parcalar.filter((x) => !dusur(x));
+    if (kalan.length === parcalar.length || !parcalar.every((x) => YERLESIM.test(x) || CANLI_YERI.test(x))) return [c];
+    return kalan.length ? [`${kalan[0][0].toUpperCase()}${kalan.join(", ").slice(1)}.`] : [];
+  }).join(" ");
+  return kelimeSay(yeni) < 8 ? dunya : yeni;
+};
 // "trudges up, shoulders swaying, hugging the puppy": iki kolu dolu kahramana gerçek FLUX üçüncü bir kol çizdi.
 const TASIYOR = /\b(?:carr(?:y|ies|ying)|hug(?:s|ging)?|cradl(?:es|ing)|clutch(?:es|ing)|(?:arms|hands) (?:wrapped|clasped))\b/i;
 const KOL_SALLAR = /^(?:and\s+)?(?:(?:his|her|both|with)\s+){0,2}(?:arms?|shoulders?)\s+(?:pump|swing|sway|flail|roll)ing\b/i;
@@ -2096,6 +2179,9 @@ const hareketOne = (metin, tarif, ikinci = "") => {
 };
 // "The tracks end at the water's edge, a silent testament to the camels' senses": çizilemeyen yorum sahnenin yerini yer.
 const yorumsuz = (metin) => metin.replace(/,\s+(?:an?|the)\s+(?:[\w-]+\s+){0,2}(?:testament|reminder|proof|promise)\s+(?:to|of|that)\b[^,.!?]*/gi, "");
+// "He lifts the sack to reveal the dog's bed instead of the chest": olmayan sandık adıyla anılınca çizilir, ana eşyanın tarifi de o sahneye girer.
+const YERINE = /,?\s+(?:instead of|rather than)\s+(?:the|an?|his|her|its|their|any)\s+(?:[\w'’-]+\s+){0,3}?[\w'’-]+(?=\s*(?:[.,;!?]|$))/gi;
+const yerinesiz = (metin) => metin.replace(YERINE, "");
 // Tarifte olmayan palto ya da ceket yalnız o sahnede belirir.
 const UST_GIYSI = /\b(his|her)\s+(?:[\w-]+\s+)?(rain ?coat|overcoat|coat|jacket|cloak|sweater|hoodie)\b/gi;
 // "Soaked to the chest" gerçek çizimde önü açık yağmurluk ve çıplak göğüs çizdirdi, "soaked" yetiyor (28 Aralık).
@@ -2689,8 +2775,11 @@ const yasli = (bas, sifat, ad, yas, kimin = "") => {
 // "A boy in his 7th year": "a 7-year-old boy". Askerin beşinci yılı mesleğinin yılıdır: yalnız çocuk sözünde 18'den küçük, yalnız "man", "woman" gibi
 // meslek olmayan adda 18 ve üstü yaş sayılır.
 const YILINDA = /\b(an?)\s+((?:[\w-]+\s+){0,3}?)(?:(boy|girl|child|kid|toddler)\s+in\s+(?:his|her|their)\s+([1-9]|1[0-7])|(man|woman|lady|gentleman|widow|widower|grandmother|grandfather)\s+in\s+(?:his|her)\s+(1[89]|[2-9]\d))(?:st|nd|rd|th)\s+year\b(?!\s+(?:of|as|at)\b)/gi;
+// "A boy in his ten years": yaş sayıyla ve başta yazılır.
+const YAS_SOZU = ["", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen"];
+const YILDA = new RegExp(`\\b(an?)\\s+((?:[\\w-]+\\s+){0,3}?)(boy|girl|child|kid|toddler)\\s+(?:in\\s+(?:his|her|their)|of)\\s+(${YAS_SOZU.slice(1).join("|")}|[1-9]|1[0-7])\\s+years(?:\\s+(?:old|of\\s+age))?(?=\\s*(?:[,.;]|$|with\\b|wearing\\b))`, "gi");
 const cocukYasi = (metin) =>
-  metin.replace(YAS_EVRESI, "").replace(YILINDA, (_, bas, sifat, cocuk, az, buyuk, cok) => yasli(bas, sifat, cocuk || buyuk, az || cok)).replace(COCUK_ONLUGU, (m, sifat, ad, yas) => yasli(m, sifat, ad, yas)).replace(ONLUKSUZ_YAS, (_, bas, sifat, ad, kimin, yas) => yasli(bas, sifat, ad, yas, kimin)).replace(ERGEN, (_, ad, ek) => COCUGU[ad.toLowerCase()] + ek);
+  metin.replace(YAS_EVRESI, "").replace(YILDA, (_, bas, sifat, ad, yas) => yasli(bas, sifat, ad, /\d/.test(yas) ? yas : String(YAS_SOZU.indexOf(yas.toLowerCase())))).replace(YILINDA, (_, bas, sifat, cocuk, az, buyuk, cok) => yasli(bas, sifat, cocuk || buyuk, az || cok)).replace(COCUK_ONLUGU, (m, sifat, ad, yas) => yasli(m, sifat, ad, yas)).replace(ONLUKSUZ_YAS, (_, bas, sifat, ad, kimin, yas) => yasli(bas, sifat, ad, yas, kimin)).replace(ERGEN, (_, ad, ek) => COCUGU[ad.toLowerCase()] + ek);
 // "A large, torn silk kite" tarifi, uçurtma onarılıp uçtuğu sahnede de yırtık çizdirir. Yırtığı kendi sahnesi söylüyorsa tarif sağlam hâlini anlatır.
 const HASARLI = /\b(?:torn|ripped|broken|cracked|damaged|tattered|shattered|snapped)\b/i, ONARILMIS = /\b(?:repaired|mended|patched|newly (?:sewn|stitched|tied))\b/i;
 const onarilan = (nesne, sahneler) => {
@@ -2785,6 +2874,28 @@ const yazisizPaket = (ham, sabit, konu = "") => {
 // "She drives the motorcycle", "She leaps the motorcycle across the void": tarifi hiçbir yerde yazmayan taşıt her sahnede başka renge boyanır. Bir
 // sahne rengini söylüyorsa ötekiler onu alır, söylemiyorsa hepsine aynı renk yazılır.
 const TASITLAR = [["motorcycle|motorbike|scooter|bicycle|bike", "dark green"], ["car|(?:pickup )?truck|van|pickup|jeep", "dark blue"], ["tractor", "red"], ["(?:row|sail|fishing |rowing )?boat|canoe|sled|sleigh|cart|wagon|carriage", "brown wooden"], ["kayak", "yellow"]];
+// "A large, heavy woven rug with intricate geometric patterns": ana eşyanın rengi hiç yazılmamış, kilim her sahnede başka renk çizilir. Dokumanın rengini malzemesi söylemez.
+const DOKUMA = [["rug|carpet|tapestry", "faded red and cream"], ["blanket|quilt|shawl", "dark green"], ["scarf", "mustard yellow"], ["kite|umbrella|parasol", "bright red"], ["curtains?", "dark red"]];
+const RENK_ADI = /\b(?:red|crimson|scarlet|burgundy|maroon|orange|amber|ochre|yellow|gold(?:en)?|mustard|green|olive|emerald|teal|turquoise|blue|navy|cobalt|indigo|purple|violet|lavender|pink|magenta|white|ivory|cream|beige|tan|brown|silver|gr[ae]y|charcoal|black|khaki|colou?r\w*|rainbow|plaid)\b/i;
+const dokumaRengi = (p) => {
+  const ad = tekSatir(p?.nesne?.ad), tarif = tekSatir(p?.nesne?.tarif), [adlar, renk] = DOKUMA.find(([x]) => new RegExp(`\\b(?:${x})$`, "i").test(ad)) || [];
+  if (!adlar || !Array.isArray(p.sahneler) || RENK_ADI.test(`${ad} ${tarif}`)) return p;
+  // Rengi sahne ya da dünya söylüyorsa dokunulmaz.
+  if (new RegExp(`${RENK_ADI.source}[^,.;]{0,30}\\b(?:${adlar})\\b|\\b(?:${adlar})\\b[^,.;]{0,30}${RENK_ADI.source}`, "i").test([tekSatir(p.dunya), ...p.sahneler.map((x) => tekSatir(x?.prompt))].join(" "))) return p;
+  const yeni = tarif.replace(new RegExp(`\\b(?:${adlar})\\b`, "i"), (x) => `${x} in ${renk}`);
+  return yeni === tarif ? p : { ...p, nesne: { ...p.nesne, tarif: yeni } };
+};
+// "The dough, a soft mound ..., covered by a thin linen cloth": örtü finalde çekiliyor, tarif her sahneye girdiği için aşçı ilk sahnede örtülü hamuru yoğuruyordu.
+const ORTULU = /,?\s*(?:covered|draped|wrapped)\s+(?:by|with|in|under)\s+(?:an?|the)\s+(?:[\w-]+\s+){0,2}(cloth|sheet|cover|blanket|tarp\w*|canvas|fabric|towel)(?=\s*(?:[,.;]|$))/i;
+const ortusuz = (p) => {
+  const tarif = tekSatir(p?.nesne?.tarif), kumas = tarif.match(ORTULU)?.[1];
+  if (!kumas || !Array.isArray(p.sahneler)) return p;
+  const isi = new RegExp(`\\b(?:pull|drape|lay|throw|spread|drag|draw|place|lift|remove|whip|yank|peel)(?:e?s|ing)?\\s+(?:off\\s+|away\\s+|back\\s+)?(?:the|an?|his|her|its)\\s+(?:[\\w-]+\\s+){0,3}${kumas}\\b`, "i");
+  return p.sahneler.some((x) => isi.test(tekSatir(x?.prompt))) ? { ...p, nesne: { ...p.nesne, tarif: tarif.replace(ORTULU, "") } } : p;
+};
+// "His skin is perpetually dusted with fine white flour": un her sahnede yüzü pudralı bir palyaçoya çevirir. İzi giyside kalır.
+const UNLU_TEN = /\b(his|her)\s+(?:skin|face)\s+is\s+(?:(?:perpetually|always|constantly|permanently|lightly|heavily|often)\s+)*(?:dusted|covered|coated|powdered)\s+with\s+((?:(?:fine|white|pale|light|thin)\s+){0,2}(?:flour|chalk|plaster|sawdust)(?:\s+dust)?)\b/i;
+const unsuzTen = (p) => (UNLU_TEN.test(tekSatir(p?.karakter)) ? { ...p, karakter: tekSatir(p.karakter).replace(UNLU_TEN, "faint traces of $2 on $1 sleeves") } : p);
 const BASKA_TASIT = /\b(?:train|subway|cable|tram|railway|rail|dining|sleeping|freight|passenger|cargo|police|fire|toy|race|mine|roller|shopping|other|second|passing|parked|approaching|oncoming|rival|enemy|lead|ice|food|golf)\b/i;
 const tasitRengi = (p) => {
   if (!Array.isArray(p?.sahneler)) return p;
@@ -2825,8 +2936,8 @@ function paketDogrula(ham0, sahneSayisi, secilenStil, konu = "", istek = "") {
   const suz = simsekSerbest ? (x) => x : simseksiz;
   // Tarzı kullanıcı seçmediyse AI'ın konuya göre seçtiği geçerlidir.
   const stil = secilenStil || OTO_TARZLAR[tekSatir(yazarin?.tarz).toLowerCase()] || TARZLAR.sinematik;
-  const yazili = yazisizPaket(istek || stil.karakter ? yazarin : hayvanaTarif(yazarin, konu), Boolean(istek), istenen);
-  const p = gercekcilestir(istek ? yazili : takisiz(stil.tekTon ? yazili : tasitRengi(yazili), stil.karakter ? null : stil, konu), stil, istenen, Boolean(istek));
+  const yazili = yazisizPaket(cinsineUyan(ilkiKahraman(istek || stil.karakter ? yazarin : isiyle(hayvanaTarif(yazarin, konu)), stil.karakter || yazarin?.karakter, konu)), Boolean(istek), istenen);
+  const p = gercekcilestir(istek ? yazili : takisiz(stil.tekTon ? yazili : dokumaRengi(tasitRengi(ortusuz(unsuzTen(yazili)))), stil.karakter ? null : stil, konu), stil, istenen, Boolean(istek));
   const baslik = sigdir(temizBaslik(p?.baslik));
   const aciklama = temizAciklama(p?.aciklama);
   const yorum = buyukI(tekSatir(p?.ilk_yorum));
@@ -2854,7 +2965,8 @@ function paketDogrula(ham0, sahneSayisi, secilenStil, konu = "", istek = "") {
   const nesne = tekSatir(p?.nesne?.ad ?? p?.nesne).toLowerCase().replace(/^(?:the|an?)\s+/, "").split(" ").at(-1);
   const esitle = (x) => sabahiEsitle(x, String(p?.dunya));
   const duzDunya = parcaAt(cumleAt(suz(esitle(renkleriAdla(tintsiz(tekSatir(p?.dunya))))), (c) => !c.includes(",") && GORUNMEZ.test(c)), (x) => GORUNMEZ.test(x)).replace(/\.*$/, "").replace(/^inside\b[\s,:]*/i, "Interior of ").replace(/^elsewhere\b[\s,:]*/i, "");
-  const vakitsizDunya = istek ? duzDunya : acikYer(tarzsizDunya(icininYani(duzDunya), hamGorsel));
+  const cekilen = (Array.isArray(p?.sahneler) ? p.sahneler : []).slice(0, sahneSayisi).map((x) => tekSatir(x?.prompt));
+  const vakitsizDunya = istek ? duzDunya : acikYer(tarzsizDunya(icininYani(canliyiAl(duzDunya, cekilen)), hamGorsel));
   const anlatilan = (Array.isArray(p?.sahneler) ? p.sahneler : []).slice(0, sahneSayisi).map((x) => tekSatir(`${tekSatir(x?.prompt)} ${tekSatir(x?.yer)}`));
   const vakit = ilkVakit(hamGorsel) || ilkVakit(vakitsizDunya) || cogunVakti(anlatilan);
   const yazilanGok = dunyaVakti(vakitsizDunya, vakit, vakitSozu(vakit, [hamGorsel, vakitsizDunya, ...anlatilan].join(" ")));
@@ -2881,7 +2993,7 @@ function paketDogrula(ham0, sahneSayisi, secilenStil, konu = "", istek = "") {
     .map((x) => ({ sirali: x.sirali, konusan: konusan(x), seslendirme: buyukI(konusan(x) ? sozuTemizle(tekSatir(x.seslendirme)) : tekSatir(x?.seslendirme)), prompt: suz(esitle(boyaCevir(adsiz(kisa(tintsiz(x?.prompt)), ad, tarif))).replaceAll("|||", " ")), yer: x?.yer && esitle(renkleriAdla(tekSatir(x.yer))), ara: esitle(adsiz(tintsiz(tekSatir(x?.ara)), ad, tarif)) }))
     // Model ara planı sahne promptunun sonuna da yazabiliyor: sahne iki ayrı çekim gibi çizilir.
     .map((x) => ({ ...x, prompt: cumlele(x.prompt).filter((c, i) => !i || !(/\bmacro insert shot\b/i.test(c) || (c.length > 20 && x.ara.includes(c.replace(/[.!?\s]+$/, ""))))).join(" ") }))
-    .map((x) => ({ ...x, ara: gercekHiz(x.ara, konu), prompt: golgesiz(yorumsuz(gercekHiz(x.prompt, konu)), `${konu} ${x.seslendirme}`) }))
+    .map((x) => ({ ...x, ara: gercekHiz(x.ara, konu), prompt: golgesiz(yorumsuz(yerinesiz(gercekHiz(x.prompt, konu))), `${konu} ${x.seslendirme}`) }))
     .map((x) => ({ ...x, prompt: tekOlcek(kameraHizi(cekimiNetle(hayvan ? uzaktanTutsun(belsiz(uzuvsuz(biyiksiz(soyunan && !p?.ikinci?.ad ? giysisiz(x.prompt, tarif) : x.prompt, tarif)))) : x.prompt))) }))
     .map((x) => ({ ...x, yer: x.yer && tekVakit(x.yer, vakit), ara: x.ara && tekVakit(x.ara, vakit), prompt: tekVakit(cumleAt(vakitSil(vakit === "gunduz" ? x.prompt.replace(LAMBA_BASI, (_, bas, kim) => bas + kim[0].toUpperCase() + kim.slice(1)) : x.prompt, vakit), vakitsiz), vakit) }))
     .map((x) => sokakKoridoru(x, duzDunya))
@@ -3023,6 +3135,12 @@ function paketDogrula(ham0, sahneSayisi, secilenStil, konu = "", istek = "") {
   if (tasit) kusurlar.push(`sözlerin anlattığı "${tasit[0]}" görüntüde hiç yok; dunya alanında yeri, rengi ve malzemesiyle ("${tasit[1]}") yazılsın, en az bir sahnede olayın içinde görünsün`);
   const cift = !yakini && !istek && !p?.emir && !konusanlar && !SECIMLI.test(konu) && !DIZI_BOLUMU.test(konu) && eksikCift(konu, p?.kurgu?.kahraman, karakter, cikan.map((k) => tekSatir(p[k].tarif)), cekim);
   if (cift) kusurlar.push(`konuda iki ${cift} var, filmde biri eksik; o da "${ikinci ? "ucuncu" : "ikinci"}" alanında kahramandan farklı yüzü, saçı ve giysi rengiyle, kendi kısa adıyla tarif edilsin, en az iki sahnede kahramanla aynı işi görünür biçimde yapsın`);
+  // İki savaşçının filminde ikincisi yalnız finalde göründü: sözler baştan beri ikisini anlatırken ekranda tek kişi vardı.
+  const esi = cift === "" && ciftAdi(p?.kurgu?.kahraman) && cikan.filter((k) => insanMi(tekSatir(p[k].tarif)) && !hayvanMi(tekSatir(p[k].tarif)));
+  if (esi?.length === 1 && cekim.length > 2 && cekim.filter((x) => yanlar[esi[0]].geciyor(x)).length < 2) {
+    const bos = cekim.findIndex((x) => !cikan.some((k) => yanlar[k].geciyor(x)));
+    bak((_, i) => i === bos, `iki ${ciftAdi(p.kurgu.kahraman)} yalnız bir sahnede birlikte; bu sahnede de "the ${kisiAdi(p[esi[0]].ad)}" kahramanla aynı işi yan yana yapsın`);
+  }
   if (anaYok) kusurlar.push(ANA_YOK);
   const eksik = eksikKusuru(emirEksigi(p?.emir, sahneler.map((x) => x.prompt).join(" ")));
   if (eksik) kusurlar.push(eksik);

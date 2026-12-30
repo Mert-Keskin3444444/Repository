@@ -166,7 +166,7 @@ export const karistir = (dizi, agirlik = () => 1) => [...dizi].map((x) => [-Math
 
 // "Yaşlı bir sokak köpeği, küçük bir kuşu kanatları altına alarak taşıyor" editörün dört sorusundan da geçmişti (25 Aralık): köpeğin kanadı yoktur.
 export const GERCEKLIK =
-  "Her canlı kendi gerçek bedeniyle iş görür (köpeğin kanadı, kuşun eli yoktur), her eşya kendi ağırlığındadır, sebep ile sonuç gerçek hayattaki gibi tutar. " +
+  "Her canlı kendi gerçek bedeniyle iş görür (köpeğin kanadı, kuşun eli yoktur), her eşya ve hayvan gerçek boyunda ve ağırlığındadır (dev kumaş, dev yılan olmaz), sebep ile sonuç gerçek hayattaki gibi tutar. " +
   "Soyut şey (zaman, sessizlik, gölge, rüya, umut) alınmaz, tutulmaz, toplanmaz. Masal, robot ve efsane konusunda tek bir olağanüstü şey olur, gerisi gerçektir. ";
 /** Her adayın çekirdeği olan gerçek yöntem; sonuncu aday serbesttir. doga: istenen tarzlar arasında doğa belgeseli var. */
 export const hamleCekirdegi = (adet, doga) =>
