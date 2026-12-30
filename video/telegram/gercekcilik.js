@@ -13,6 +13,9 @@ const tanim = (bir, ad) => (bir ? `${bir[0]}${/^[aeiou]/i.test(ad) ? "n" : ""} `
 /** "Vivid red wool scarf" düz boya gibi çizilir: rengin adı kalır, abartısı düşer. */
 export const boyasiz = (metin) => (typeof metin === "string" ? metin.replace(BOYA_SOZU, (m, bir, ad, harf) => tanim(bir, ad) + (!bir && /^[A-Z]/.test(m) ? harf.toUpperCase() : harf)) : metin);
 
+// "A single glowing violet pin on her collar": hemşirenin iğnesi hastanede lamba gibi yanar. Işıklı olması gereken eşya (fener, LED, kolye taşı) kalır.
+const PARLAYAN_GIYSI = new RegExp(`\\b(?:glowing|luminous|luminescent|shimmering|iridescent|radiant)\\s+(?=(?:${TON}[\\s-]+)?${RENK}\\s+(?:[\\w-]+\\s+){0,2}(?:pin|brooch|button|badge|patch|ribbon|thread|stripe|scarf|shawl|belt|sash|bow|cuff|collar|hat|cap|beanie|gloves?|jacket|coat|vest|shirt|dress|boots?|shoes?|socks?)\\b)`, "gi");
+const PARLAK_KONU = /parla|ışıl|ışık|sihir|büyü|fosfor/iu;
 const YUZ_YANI = "(?:hal(?:f|ves)|sides?|cheeks?|face|head|features|profile|rest|part(?:ly|ially)?|eyes?|jaw)";
 const KOYU = "(?:(?:deep|dark|full|heavy|hard|harsh|black|pitch|inky|total|complete|dense|thick|near|stark|sharp|cold)[\\s-]+)*(?:shadows?|darkness|blackness|shade)\\b";
 const YUZ_GOLGESI = new RegExp(`(\\b${YUZ_YANI}\\b[^.,;]{0,40}?\\bin\\s+)${KOYU}(?!\\s+(?:of|under|beneath|behind)\\b)`, "gi");
@@ -127,20 +130,50 @@ export const hayaletsiz = (p, stil, istenen) => {
   return { ...p, ...yok, sahneler };
 };
 
+// Mars'ta dışarıda koşan astronot kumaş tulumla, başı açık yazıldı. Havasız yere çıkan insan bütün filmde aynı başlığı takar, yüzü camdan görünür.
+// Yer kipi aranır: "a wide open space between the houses", "lunar light", "the temple of Mars" ve gökten geçen asteroit Dünya'dadır.
+const ZEMIN = "(?:soil|surface|ground|dust|plains?|dunes?|rocks?|desert|terrain|regolith|craters?|canyon|valley|landscape|highlands?|ridge|cliffs?|slope|sand)";
+const HAVASIZ = new RegExp(`\\b(?:on (?:Mars|the Moon|an? (?:[\\w-]+\\s+){0,2}asteroid)|(?:Martian|lunar|Mars(?!\\s+(?:the|an?|its|his|her)\\b)|Moon['’]s) (?:[\\w-]+\\s+){0,2}${ZEMIN}|${ZEMIN} of (?:Mars|the Moon|an? (?:[\\w-]+\\s+){0,2}asteroid)|(?:in|into|through) (?:(?:the )?(?:vacuum|void|emptiness|blackness|darkness) of )?(?:(?:outer|deep) )?space(?=\\s*(?:[,.;]|$|(?:above|near|beside|outside|around|with|under|over)\\b))|(?:floating|drifting|tethered) in (?:the )?open space|spacewalk\\w*)\\b`, "i");
+const HAVASIZ_ZEMIN = new RegExp(`\\b(?:across|over|on|through|along)\\s+the\\s+(?:[\\w-]+\\s+){0,2}(?:Martian|lunar)\\s+(?:[\\w-]+\\s+)?${ZEMIN}\\b`, "i");
+// Konusunda uzay geçmeyen filme başlık takılmaz.
+const UZAY_KONUSU = /uzay|mars|astronot|kozmonot|gezegen|astero|gök\s?taş|krater|yörünge|roket|koloni|(?<!\p{L})ay(?:['’]|da|ın)/iu;
+// "The cramped cockpit of a ship in deep space" içeridir, "the red plain beside the dome" dışarıdır.
+const ICERI = /^(?:inside|(?:the\s+|an?\s+)?interior|(?:(?!(?:outside|beside|near|by|around|behind|before|beyond|of|in|on|at|with|above|below|under|and|to)\b)[\w'’-]+\s+){0,5}(?:cockpit|cabin|module|corridor|airlock|laboratory|control room|spaceship|spacecraft|space station|dome|greenhouse|habitat))\b/i;
+const BASLIKLI = /\b(?:helmet|visor)\b/i;
+const INSAN_ADI = /\b(?:man|woman|boy|girl|person|teenager|child|astronaut|cosmonaut|engineer|scientist|pilot|explorer|botanist|miner)\b/i;
+const INSAN_DISI = /\b(?:robot|android|droid|alien|rover|dog|cat)\b/i;
+const BASLIK_ISTEK = /başlıksız|kasksız|(?:başlığını|kaskını)\s+(?:çıkar|at)|nefes al|terraform/iu;
+export const baslikli = (p, istenen) => {
+  if (!Array.isArray(p?.sahneler) || BASLIK_ISTEK.test(istenen)) return p;
+  if (!UZAY_KONUSU.test([istenen, ...p.sahneler.map((x) => x?.seslendirme)].join(" "))) return p;
+  const disarida = p.sahneler.some((x) => {
+    const yer = String(x?.yer || p.dunya || "");
+    return (!ICERI.test(yer) && HAVASIZ.test(yer)) || HAVASIZ_ZEMIN.test(x?.prompt || "");
+  });
+  const eksik = (t) => typeof t === "string" && INSAN_ADI.test(t.slice(0, 60)) && !INSAN_DISI.test(t.slice(0, 40)) && !BASLIKLI.test(t);
+  if (!disarida) return p;
+  const yan = (k) => (eksik(k?.tarif) ? { ...k, tarif: k.tarif.replace(/^[^,.;]+/, "$& in a clear glass space helmet") } : k);
+  return {
+    ...p, ...(eksik(p.karakter) ? { karakter: `${p.karakter.replace(/[.\s]*$/, "")}, a clear glass space helmet sealed to the collar` } : {}),
+    ...(p.ikinci ? { ikinci: yan(p.ikinci) } : {}), ...(p.ucuncu ? { ucuncu: yan(p.ucuncu) } : {}),
+  };
+};
+
 // Parlak rengi Mert kendisi istediyse kalır; "üç canlı", "alevler" renk değildir.
 const PARLAK_ISTEK = /fosforlu|(?:canlı|parlak|neon|doygun|alev)\s+(?:renk|kırmızı|turuncu|sarı|yeşil|mavi|pembe|mor)|cırtlak/;
 /** ham: yazarın paketi. sabit: yalnız bir sahnesi değişen işte kahraman ve dünya öteki sahnelerle aynı kalmalı. */
 export const gercekcilestir = (ham, stil, istenen, sabit) => {
   if (!gercekciMi(stil) || !ham) return ham;
-  const p = sabit ? ham : hayaletsiz(ham, stil, istenen);
+  const p = sabit ? ham : baslikli(hayaletsiz(ham, stil, istenen), istenen);
   const renk = !gercekRenkli(stil) || PARLAK_ISTEK.test(istenen) ? (x) => x : boyasiz;
-  const kisi = (k) => (k?.tarif ? { ...k, tarif: renk(k.tarif) } : k);
+  const sonuk = PARLAK_KONU.test(istenen) ? renk : (x) => (typeof x === "string" ? renk(x).replace(PARLAYAN_GIYSI, "") : x);
+  const kisi = (k) => (k?.tarif ? { ...k, tarif: sonuk(k.tarif) } : k);
   const sahne = (x) => (x && typeof x === "object" ? { ...x, prompt: renk(yumusakGolge(x.prompt)), yer: renk(x.yer), ara: renk(x.ara) } : x);
   return {
     ...p,
-    ...(sabit ? {} : { karakter: renk(p.karakter), dunya: renk(p.dunya), ...(p.ikinci ? { ikinci: kisi(p.ikinci) } : {}), ...(p.ucuncu ? { ucuncu: kisi(p.ucuncu) } : {}), ...(p.nesne ? { nesne: kisi(p.nesne) } : {}) }),
+    ...(sabit ? {} : { karakter: sonuk(p.karakter), dunya: renk(p.dunya), ...(p.ikinci ? { ikinci: kisi(p.ikinci) } : {}), ...(p.ucuncu ? { ucuncu: kisi(p.ucuncu) } : {}), ...(p.nesne ? { nesne: kisi(p.nesne) } : {}) }),
     ...(Array.isArray(p.sahneler) ? { sahneler: p.sahneler.map(sahne) } : {}),
   };
 };
 
-export const GERCEKCILIK_KURALLARI = [boyasiz, BOYA_SOZU, yumusakGolge, YUZ_GOLGESI, gercekGok, ONDEKI, ARDINDAN, DOLDURAN, gokIstendi, GOK_ISTEGI, ALCAK_GUNES, KAPALI, GECE, BOYALI_DUNYA, GOK_BOYASI, ufuksuz, UFUK, sadeUfuk, BOYALI_UFUK, gercekRenkli, giysiRengi, gokMaddesi, yuzIsigi, PARLAK_ISTEK, yeraltiGok, YERALTI, YERUSTU, tarzIsigi, ACIK_HAVA, TARZ_GUNESI, OCAK_ISIGI, hayaletsiz, HAYALET, HAYALET_CUMLE, HAYALET_ISTEK, HAYALLI_TARZ, gercekcilestir];
+export const GERCEKCILIK_KURALLARI = [boyasiz, BOYA_SOZU, yumusakGolge, YUZ_GOLGESI, gercekGok, ONDEKI, ARDINDAN, DOLDURAN, gokIstendi, GOK_ISTEGI, ALCAK_GUNES, KAPALI, GECE, BOYALI_DUNYA, GOK_BOYASI, ufuksuz, UFUK, sadeUfuk, BOYALI_UFUK, PARLAYAN_GIYSI, PARLAK_KONU, gercekRenkli, giysiRengi, gokMaddesi, yuzIsigi, PARLAK_ISTEK, yeraltiGok, YERALTI, YERUSTU, tarzIsigi, ACIK_HAVA, TARZ_GUNESI, OCAK_ISIGI, hayaletsiz, HAYALET, HAYALET_CUMLE, HAYALET_ISTEK, HAYALLI_TARZ, baslikli, HAVASIZ, HAVASIZ_ZEMIN, UZAY_KONUSU, ICERI, BASLIKLI, INSAN_ADI, INSAN_DISI, BASLIK_ISTEK, gercekcilestir];
