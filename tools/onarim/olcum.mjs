@@ -57,6 +57,18 @@ export const ISTEKLER = [
   ["abone_hedefi", "abone hedefi koyayım, ne kadar kaldığını ve bu hızla ne zaman olacağını göstersin"],
 ];
 
+/** Ekrandaki küçük istekler: [ad, istek, sonuçta görünmesi gereken]. Yalnız "dilek" yazılınca ya da adıyla ölçülür; sözler uydurmadır. */
+export const DILEKLER = [
+  ["dilek_dakika", "kuyrukta her işin yanında kaç dakika süreceği de yazsın", /dk|dakika/],
+  ["dilek_bos", "kuyruk boşken Kuyruk boş yerine Kuyrukta iş kalmadı yazsın", /Kuyrukta iş kalmadı/],
+  ["dilek_kaldir", "kuyruktaki Düzenlemek için numaraya dokun yazısını kaldır", null],
+  ["dilek_sirala", "geçmişte hatalı videolar en üstte dursun", null],
+  ["dilek_bu_ay", "bakiye ekranında bu ay ne kadar harcadığım da yazsın", /[Bb]u ay/],
+  ["dilek_hata", "ana ekranda bugün kaç videonun hata verdiği de yazsın", /hata/i],
+  ["dilek_kelime", "iş kartında anlatımın kaç kelime olduğu yazsın", /kelime/i],
+  ["dilek_pahali", "istatistikte en pahalı videom da görünsün", /pahalı/i],
+];
+
 /** Bozuk botu ve onun canlıda saklayacağı kaseti kurar. */
 export async function bozukBot([, dosya, saglam, bozuk, kaset], dosyalar) {
   const bozukDosyalar = koy([dosya, saglam, bozuk], dosyalar);
@@ -93,12 +105,15 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     for (const d of s.denemeler) console.log(`  ✗ ${d.neden}\n${d.yama.slice(0, 2500).replace(/^/gm, "    | ")}`); // örnek veridir, günlüğe yazılabilir
     if (process.env.AYRINTI && kaset.hata) console.log(kaset.hata.mesaj, izi(kaset.hata.yigin)[0], s.yeni ? "" : s.denemeler.map((d) => d.yama).join("\n---\n"));
   }
-  for (const [ad, istek] of ISTEKLER.filter(([ad]) => secilen.includes(ad))) { // yalnız adı yazılınca: her biri yapay zekânın günlük hakkından 4-7 istek yer
+  // Yalnız adı yazılınca: her biri yapay zekânın günlük hakkından 2-7 istek yer
+  for (const [ad, istek, beklenen] of [...ISTEKLER, ...DILEKLER].filter(([ad]) => secilen.includes(ad) || (secilen.includes("dilek") && ad.startsWith("dilek_")))) {
     const bas = Date.now(), s = await istekYap({ dosyalar: saglam, istek, sor, testler });
+    const yazilanlar = Object.entries(s.yeni || {}).map(([dosya, kod]) => { const once = new Set((saglam[dosya] || "").split("\n")); return [dosya, kod.split("\n").filter((x) => !once.has(x)).join("\n")]; });
+    if (s.durum === "onarildi" && beklenen && !yazilanlar.some(([, x]) => beklenen.test(x))) s.durum = "başka bir şey yaptı";
     sonuc.push(s.durum);
     console.log(`${ad}: ${s.durum}, ${s.denemeler.length + (s.durum === "onarildi")} deneme, ${Math.round((Date.now() - bas) / 1000)} sn ${s.model || ""}\n  ${s.not}`);
     for (const x of s.denemeler) console.log(`  ✗ ${x.neden.slice(0, 700)}\n${x.yama.replace(/^/gm, "    | ")}`);
-    for (const [dosya, kod] of Object.entries(s.yeni || {})) console.log(`  ${dosya}\n${kod.replace(/^/gm, "    + ")}`);
+    for (const [dosya, kod] of yazilanlar) console.log(`  ${dosya}\n${kod.replace(/^/gm, "    + ")}`);
   }
   // "sohbet": her soru ayrı sohbette. "yaz:": tek sohbet. Sorular da kayıtlar da uydurmadır, günlüğe yazılabilir: buraya Mert'in sözü yazılmaz.
   for (const mesajlar of konusma ? [konusma] : secilen.includes("sohbet") ? SOHBET.map((x) => [x]) : []) {

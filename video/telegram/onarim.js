@@ -185,7 +185,7 @@ async function yamaYazdir(env, { mesajlar, yargic, uzun, kendi, olcum, az, guclu
   const oku = (d) => d?.choices?.[0]?.message?.content || d?.response || d?.output?.flatMap((x) => x.content || []).find((c) => c.type === "output_text")?.text || "";
   const denenen = [];
   // Groq istekle yanıtı birlikte sayar, dakikada 8.000 token'ı aşan isteği hiç işlemez. Türkçe ve kod yaklaşık 2,9 harf/token.
-  const yanitHakki = uzun ? Math.max(2400, Math.min(4500, 7900 - Math.ceil(mesajlar.reduce((n, m) => n + m.content.length, 0) / 2.9))) : araclar ? 2200 : 2400; // 2200: canlı asistanın sınırı (asistan.js MODELLER)
+  const yanitHakki = araclar ? 2200 : Math.max(2400, Math.min(4500, 7900 - Math.ceil(mesajlar.reduce((n, m) => n + m.content.length, 0) / 2.9))); // 2200: canlı asistanın sınırı (asistan.js MODELLER)
   const gemma = ["cloudflare gemma-4-26b", async () => env.AI && (await cfSor(env, "@cf/google/gemma-4-26b-a4b-it", { messages: mesajlar, max_tokens: 1500 }, { messages: mesajlar, max_tokens: 1500 })).d];
   const groq = (ad) => [`groq ${ad}`, async () => (await groqSor(env, { ...govde, model: `openai/${ad}`, max_completion_tokens: yanitHakki }, 60000)).d];
   const cf120 = ["cloudflare gpt-oss-120b", async () => env.AI && (await cfSor(env, "@cf/openai/gpt-oss-120b", { ...govde, max_tokens: 6000 }, { messages: mesajlar, max_tokens: 6000 })).d];
