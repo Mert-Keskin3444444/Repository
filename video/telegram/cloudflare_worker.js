@@ -2535,9 +2535,10 @@ const tasitRengi = (p) => {
   for (const [adlar, varsayilan] of TASITLAR) {
     const [ad] = hepsi.join(" ").match(new RegExp(`\\b(?:${adlar})\\b`, "i")) || [];
     if (!ad || new RegExp(`\\b(?:${adlar})s?\\b`, "i").test(belli) || (/^(?:car|cart|wagon|carriage)$/i.test(ad) && /\b(?:trains?|locomotive|rails|railway|subway|tram)\b/i.test(`${belli} ${hepsi.join(" ")}`))) continue;
+    // Araya ikinci bir belirteç giremez: "The man drives the car" içinde renk adama yazılırdı.
     // "The fishing boat" ile sonraki sahnenin "the boat"u aynı teknedir.
     const cekirdek = /boat$/i.test(ad) ? "(?:fishing |rowing |row|sail)?boat" : /truck$/i.test(ad) ? "(?:pickup )?truck" : ad;
-    const obek = new RegExp(`\\b((?:rid(?:es|ing)|driv(?:es|ing)|steers?|pedals?|mounts?|straddles?|rows?|onto|on)\\s+an?|the|his|her|its)\\s+((?:(?!(?:and|of|with|in|on|to|from|by|at|into|onto|toward|towards|over|across|under|against|is|are)\\b)[\\w-]+,?\\s+){0,3}?)(${cekirdek})\\b(?!['’-]?s?\\s+(?:sheds?|houses?|yards?|docks?|ramps?|drivers?|horns?|wash|parks?|keys?|lanes?|tracks?)\\b)`, "gi");
+    const obek = new RegExp(`\\b((?:rid(?:es|ing)|driv(?:es|ing)|steers?|pedals?|mounts?|straddles?|rows?|onto|on)\\s+an?|the|his|her|its)\\s+((?:(?!(?:and|of|with|in|on|to|from|by|at|into|onto|toward|towards|over|across|under|against|is|are|as|while|beside|near|behind|the|an?|his|her|its|their)\\b)[\\w-]+,?\\s+){0,3}?)(${cekirdek})\\b(?!['’-]?s?\\s+(?:sheds?|houses?|yards?|docks?|ramps?|drivers?|horns?|wash|parks?|keys?|lanes?|tracks?)\\b)`, "gi");
     const bulunan = hepsi.map((x) => [...x.matchAll(obek)]), obekler = bulunan.flat();
     const renk = (sifat) => (sifat.match(new RegExp(RENK_MALZEME.source, "gi")) || []).join(" ").toLowerCase(), renkler = new Set(obekler.map((m) => renk(m[2])).filter(Boolean));
     if (bulunan.filter((x) => x.length).length < 2 || renkler.size > 1 || obekler.some((m) => BASKA_TASIT.test(m[2]))) continue;

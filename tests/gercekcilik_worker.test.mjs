@@ -354,6 +354,16 @@ test("tarifi yazılmayan taşıt her sahnede aynı renktedir, yanan evdeki final
   assert.deepEqual(cift("delivery van"), ["steers the dark blue delivery van", "pushes the dark blue delivery van"]);
   assert.deepEqual(cift("old fishing boat", "boat"), ["steers the old brown wooden fishing boat", "pushes the brown wooden boat"]);
   for (const x of ["rescue boat", "speed boat", "inflatable boat"]) assert.deepEqual(cift(x), [`steers the ${x}`, `pushes the ${x}`]);
+  // Renk yalnız taşıtın öbeğine girer; özneye, ele, dalgaya yazılmaz.
+  for (const [cumle, beklenen] of [["The man drives the car", "The man drives the dark blue car"], ["The girl steers her boat", "The girl steers her brown wooden boat"], ["The dog pulls the sled", "The dog pulls the brown wooden sled"], ["His hand grips the bicycle", "His hand grips the dark green bicycle"],
+    ["The courier leaves his motorcycle beside the bridge", "The courier leaves his dark green motorcycle beside the bridge"], ["The wave lifts the fishing boat", "The wave lifts the brown wooden fishing boat"], ["The boy pushes his old hay cart", "The boy pushes his old brown wooden hay cart"], ["The dust hides the road as the truck turns", "The dust hides the road as the dark blue truck turns"]]) {
+    const x = yaz([`She runs along the wet road, legs driving. ${cumle}`, `She drags the heavy crate, back bending. ${cumle}`, CIK]).slice(0, 2);
+    for (const y of x) {
+      assert.ok(y.includes(beklenen), `${beklenen}: ${y}`);
+      for (const [, obek] of y.matchAll(/\b(?:dark green|dark blue|brown wooden) ((?:[\w-]+ ){0,3}?(?:car|boat|sled|bicycle|motorcycle|cart|truck))\b/g)) assert.doesNotMatch(obek, /\b(?:the|an?|his|her|its|their)\b/);
+      assert.equal((y.match(/dark green|dark blue|brown wooden/g) || []).length, 1, y);
+    }
+  }
   // "In open air between the bridge gap" köprünün kendisidir; koridordaki final yerinde kalır.
   const KORIDOR = "Inside the smoky hallway of the burning house";
   const b = yaz([SUR, ATLA, CIK, "She holds the inhaler to the lips of the sleeping man, leaning close"], { yerler: ["", "Elsewhere, in open air between the bridge gap", KORIDOR, KORIDOR] });
