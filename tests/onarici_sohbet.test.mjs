@@ -49,3 +49,17 @@ test("kendi alıştırması: yanlış anladığı söz ancak dersle doğru anla�
   assert.match(gunluk.join("\n"), /belirsiz bulundu/);
   assert.deepEqual(await alistirma({ dosyalar, sira: 0, sor: async () => ({ hata: "günlük hak doldu", dolu: true }) }), { n: 0, dogru: 0, dersler: [] });
 });
+
+test("sohbet sınavında senaryo yazılmış sayılır: iş kuyruğa girer, sonraki söz onu düzeltir, senaryo yazanın sorusu haktan yemez", async () => {
+  const dosyalar = dosyalariOku(new URL("../video/telegram", import.meta.url).pathname), sorulan = [];
+  const cagri = (v) => ({ metin: "", cagri: [{ id: "1", type: "function", function: { name: "yap", arguments: JSON.stringify({ islemler: [v] }) } }] });
+  const s = await sohbetEt(dosyalar, ["komik bi kedi videosu yap", "yok köpek olsun, 20 saniye"], async (m) => {
+    sorulan.push(m);
+    const id = m[1].content.match(/düzeltmeleri bunun içindir: (\w+)/)?.[1];
+    return id ? cagri({ is: "senaryo_degistir", id, metin: "köpek olsun", sure: 20 }) : cagri({ is: "video_ekle", konu: "Balık tutan kediler" });
+  });
+  assert.equal(sorulan.length, 2);
+  assert.match(s[0].yanit, /Balık tutan kediler[^]*yazılmış sayıldı/);
+  const son = JSON.parse(s[1].kv.uret_kuyruk).at(-1);
+  assert.deepEqual([son.konu, son.sure, /köpek olsun/.test(son.istek)], ["Balık tutan kediler", 20, true], JSON.stringify(son));
+});

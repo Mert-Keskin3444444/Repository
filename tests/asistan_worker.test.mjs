@@ -3,7 +3,7 @@ import "./ozelliksiz.mjs";
 import assert from "node:assert/strict";
 import { createHash, createHmac } from "node:crypto";
 import { test } from "node:test";
-import { asistanZamanlayici, istenenSahneler, yazilanSahne, YAZIYLA_BASILAN } from "../video/telegram/asistan.js";
+import { asistanZamanlayici, istenenSahneler, kimliksiz, yazilanSahne, YAZIYLA_BASILAN } from "../video/telegram/asistan.js";
 import { VIDEO_AYAR } from "../video/telegram/ayar.js";
 import { nesneTaklit } from "./nesne_taklit.mjs";
 import { degistiren, runpodTaklit } from "./runpod_taklit.mjs";
@@ -537,6 +537,51 @@ test("videoya söylenen ses, ortak ayardaki sesin yerine geçer ve yeniden yazı
   assert.equal(b.kuyruk()[0].anlatici, "masal");
   await b.yaz("o kedi videosu gece geçsin ama");
   assert.deepEqual([b.kuyruk()[0].anlatici, b.kuyruk()[0].istek.endsWith("gece olsun")], ["masal", true]);
+});
+
+test("bot Mert'e iç kimlik yazmaz: yerine videonun adı gelir, bağlantı ve bilinmeyen söz değişmez", async () => {
+  const d = { kuyruk: [{ id: "m4x9k2ab", baslik: "Kayıp Fener" }, { id: "m4x9k3cd", baslik: "Son Mektup" }], taslaklar: [{ v: { kimlik: "m4xa11zz", konu: "Uçan kedi" } }], gecmis: [{ id: "m4w01abc", videoId: "dQw4w9WgXcQ", baslik: "Deniz (2. Bölüm)" }] };
+  for (const [yazi, olmali] of [
+    ["En başta m4x9k2ab, sonra m4x9k3cd.", 'En başta "Kayıp Fener", sonra "Son Mektup".'],
+    ["1. m4x9k2ab Kayıp Fener", "1. Kayıp Fener"],
+    ["Kayıp Fener (m4x9k2ab) en önde, m4xa11zz yazılıyor.", 'Kayıp Fener en önde, "Uçan kedi" yazılıyor.'],
+    ["dQw4w9WgXcQ izleniyor: https://youtu.be/dQw4w9WgXcQ", '"Deniz (2. Bölüm)" izleniyor: https://youtu.be/dQw4w9WgXcQ'],
+    ["m4x9k2abc diye bir iş yok, 720p60 iyi.", "m4x9k2abc diye bir iş yok, 720p60 iyi."],
+  ]) assert.equal(kimliksiz(yazi, d), olmali);
+  const b = kur({ kv: { uret_kuyruk: [is("m4x9k2ab", { baslik: "Kayıp Fener" })] }, yanitlar: ["Sırada m4x9k2ab var."] });
+  await b.yaz("sırada ne var bu akşam için");
+  assert.match(b.metinler(), /Sırada "Kayıp Fener" var\./);
+});
+
+test("Türkçe harfsiz yazılan 'şu', modele ve senariste 'su' diye gitmez", async () => {
+  const b = kur({ yanitlar: [yap({ is: "video_ekle", konu: "Balık tutan kediler" })] });
+  await b.yaz("bi video yap hani su kediler var ya balik tutan");
+  assert.match(b.kayit.ai[0].messages.at(-1).content, /hani şu kediler var ya/);
+  const kayitli = [...b.store.values()].map(String).join("\n"); // senaristin okuduğu istek ve sohbet
+  assert.ok(kayitli.includes("hani şu kediler var ya") && !kayitli.includes("hani su kediler"), kayitli.slice(0, 500));
+});
+
+test("kuyruktaki tek işin sesi, altyazısı, müziği o işte değişir: senaryo baştan yazılmaz, bütün videoların ayarı bozulmaz", async () => {
+  const soyle = async (soz, isi, ek = {}) => {
+    const b = kur({ kv: { uret_kuyruk: [is("a1", { anlatici_kayit: { ses: "s" } }), is("a2", ek)] }, yanitlar: [yap(isi)] });
+    await b.yaz(soz);
+    const [a1, a2] = b.kuyruk();
+    return { b, a1, a2, metin: b.metinler(), genel: ["wiz_cins", "wiz_altyazi", "wiz_anlatici", "wiz_muzik"].map((k) => b.store.get(k)).filter(Boolean) };
+  };
+  // Küçük model aynı isteği dört ayrı işle yazabiliyor; hepsi aynı kapıya çıkar.
+  for (const isi of [{ is: "cizmeden_duzelt", id: "a1", deger: "kadin" }, { is: "senaryo_degistir", id: "a1", metin: "sesi kadın olsun" }, { is: "senaryo_degistir", id: "1", deger: "kadin" }, { is: "ayar", id: "cins", deger: "kadin" }]) {
+    const s = await soyle("birincinin sesi kadın olsun", isi);
+    assert.deepEqual([s.a1.anlatici_cins, s.a1.anlatici_kayit, s.a2.anlatici_cins, s.genel, s.a1.seslendirmeler], ["kadin", undefined, undefined, [], is("a1").seslendirmeler], JSON.stringify(isi));
+    assert.match(s.metin, /güncellendi: kadın sesi okuyacak/);
+  }
+  assert.equal((await soyle("2. videonun altyazısı neon olsun", { is: "ayar", id: "altyazi", deger: "neon" })).a2.altyazi, "neon");
+  assert.equal((await soyle("ikincinin müziğini kıs", { is: "cizmeden_duzelt", id: "a2", deger: "muzik_kisik" })).a2.muzik, "kisik");
+  assert.equal((await soyle("2 yi müziksiz yap", { is: "ayar", id: "muzik", deger: "yok" })).a2.muzik, "yok");
+  assert.match((await soyle("ikincinin sesini değiştir", { is: "senaryo_degistir", id: "a2", metin: "sesini değiştir" })).metin, /Şu an: /); // hangi ses olduğunu söylemedi: yalnız o işin ses ekranı
+  const dizide = await soyle("ikincinin sesi erkek olsun", { is: "cizmeden_duzelt", id: "a2", deger: "erkek" }, { dizi: { id: "d1", bolum: 2 } });
+  assert.match(dizide.metin, /Serinin anlatıcısı her bölümde aynı kalır/);
+  // Sırası söylenmeyen söz bütün yeni videoların ayarıdır.
+  assert.deepEqual((await soyle("sesi hep kadın olsun", { is: "ayar", id: "cins", deger: "kadin" })).genel, ["kadin"]);
 });
 
 test("kuyruktaki videonun süresi, yönü ve hikâyesi sonradan değişir; yazılamazsa eski hâli kalır", async () => {

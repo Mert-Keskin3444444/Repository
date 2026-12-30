@@ -6,7 +6,7 @@ import { test } from "node:test";
 import { ornekKayit } from "../tools/onarim/ornek.mjs";
 import { podAcan, runpodTaklit } from "./runpod_taklit.mjs";
 import { onundekiMetni } from "../video/telegram/onundeki.js";
-import { benzerSozler, celisir, DEFTER, sozMetni, yaziyiAc } from "../video/telegram/soz_defteri.js";
+import { benzerSozler, celisir, DEFTER, harfDuzelt, sozMetni, yaziyiAc } from "../video/telegram/soz_defteri.js";
 
 const { default: worker } = await import("../video/telegram/cloudflare_worker.js");
 const BASLIK = { "X-Telegram-Bot-Api-Secret-Token": createHmac("sha256", "T").update("mert-engine-webhook-v1").digest("hex") };
@@ -140,4 +140,17 @@ test("kısaltılmış ekran adı yapay zekâya sorulmadan açılır; iş yapan s
   };
   for (const soz of ["kyrk gstr", "kuyruğu aç", "bky gstr", "bakye ne kdr", "istatislik", "yrmlar gstr", "yorumları göster", "geçmişi göster", "onay bekleyenleri göster", "ayrlar", "rpr gstr", "tt bagla"]) assert.ok(await kisayol(soz), soz);
   for (const soz of ["kyrktakini sil", "onu yynla", "vdeo üret gece", "kuyruk boş mu", "yrmlara cvp yaz", "istatistik kötü ya"]) assert.ok(!(await kisayol(soz)), soz);
+});
+
+test("Türkçe harfsiz yazılan mesajda \"su\" kesin kalıplarda \"şu\" okunur, su hikâyesine ve harfli mesaja karışılmaz", () => {
+  for (const [yazi, olmali] of [
+    ["ya bi video yap hani su kediler var ya balik kapan", "ya bi video yap hani şu kediler var ya balik kapan"],
+    ["su an kac is var", "şu an kac is var"],
+    ["Su videoyu sil kanka", "Şu videoyu sil kanka"],
+    ["su dans eden robot var ya onu yap", "şu dans eden robot var ya onu yap"],
+    ["sunu one al sunlari sil", "şunu one al şunlari sil"],
+    ["video yap su altinda yuzen balik adamla", ""], ["bir de su altinda gecsin", ""], ["su iciyo kedi", ""], ["bi su damlasi dussun", ""],
+    ["bi su perisi videosu yap", ""], ["su videosu yap bana", ""], ["su videolari yap hep", ""], ["hani su kaplumbagasi var ya onu yap", ""], ["hani su damlalari var ya", ""], ["bide su savasi olsun", ""],
+    ["hani su altında yüzen kedi", ""], ["kuyruğu aç su an", ""], ["susuz kalan ordek suya kossun", ""],
+  ]) assert.equal(harfDuzelt(yazi), olmali || yazi);
 });

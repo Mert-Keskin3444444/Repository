@@ -29,7 +29,7 @@ import { kayitliSesler } from "./sesim.js";
 import { araOku, sessizAdi } from "./sessiz.js";
 import { bilemedi, dersMetni, dersOku, ogren } from "./ogren.js";
 import { onundekiMetni } from "./onundeki.js";
-import { celisir, sadele, sozMetni, yaziyiAc } from "./soz_defteri.js";
+import { celisir, harfDuzelt, sadele, sozMetni, yaziyiAc } from "./soz_defteri.js";
 import { gunluSaat, TAKVIM_SAATLERI, kalanPlanNotu, yayinOku, yayinsiz } from "./takvim.js";
 
 // [model, düşünme, yanıt sınırı]. Sınıra düşünme de girer: uzun yazıda 1500 yetmiyor, yanıt yarıda kesiliyordu. qwen'in dakikalık yanıt hakkı
@@ -82,6 +82,29 @@ const GORUNTU_ISI = /sahne|hik[aâ]ye|senaryo|konu(?!ş)|kahraman|karakter|saniy
 function sesSozu(v) {
   const x = String((v.tekIs && v.yazi) || "").toLocaleLowerCase("tr");
   return x.length < 100 && SES_ISI.test(x) && !GORUNTU_ISI.test(x) ? x : "";
+}
+const KACINCI = ["ilk", "birinci", "ikinci", "üçüncü", "dördüncü", "beşinci"];
+/** "birincinin sesi", "2. videonun altyazısı", "3 nün müziği": kuyruktaki tek işten söz ediyorsa o iş. */
+function sozdekiIs(d, v) {
+  const m = sesSozu(v).match(new RegExp(`(?<![\\p{L}\\d.])(?:(\\d{1,2})\\s*\\.?\\s*['’]?|(${KACINCI.join("|")}))\\s*(?:(?:iş|video)\\p{L}*|(?:s[iıuü])?n[iıuü]n?|[iıuü]n|y?[iıuü])(?!\\p{L})`, "u"));
+  return m && d.kuyruk[(m[1] ? Number(m[1]) : Math.max(1, KACINCI.indexOf(m[2]))) - 1];
+}
+/**
+ * Kuyruktaki işin yalnız sesi, altyazısı ya da müziği söylendiyse o işin kendi ayarı değişir: senaryo baştan yazılmaz, bütün yeni
+ * videoların ayarına dokunulmaz. Başka bir şey de istendiyse null.
+ */
+function kuyrukSesi(d, v) {
+  const k = kuyrukta(d, v.id), x = sesSozu(v) ? v : { ...v, tekIs: true, yazi: v.metin };
+  const istek = cizmedenIstegi(x), cins = istek.find((y) => ["kadin", "erkek"].includes(y)), muzik = istek.find((y) => y.startsWith("muzik_"))?.slice(6);
+  const ek = { ...ayarlari(v), ...(cins ? { cins } : {}) }, soz = sesSozu(x);
+  if (!k || v.tarz || v.sahne || !(soz || Object.keys(ek).length || muzik) || (degisiklik(v) && !soz) || !Object.keys(ek).every((y) => SES_ALANI.includes(y))) return null;
+  const { hata } = degisebilir(d, v), ses = ek.ses || ek.cins || istek.includes("klon");
+  if (hata || k.bolumler || k.hazir_video) return { hata: hata || `${adi(k)} hazır videodan oluşuyor, sesi ve yazısı değişmez.` };
+  if ((k.dizi || k.secim) && (ses || (soz && !muzik && !ek.altyazi && !/altyaz|müzi/.test(soz)))) return { hata: "Serinin anlatıcısı her bölümde aynı kalır." };
+  if (istek.includes("klon")) return { ekran: `/is_anlatici ${k.id} klon` };
+  if (!Object.keys(ek).length && !muzik) return { ekran: `/is_${/altyaz/.test(soz) ? "altyazi" : /müzi/.test(soz) ? "muzik" : "anlatici"} ${k.id}` };
+  const ne = [ek.cins && `${{ kadin: "kadın", erkek: "erkek" }[ek.cins]} sesi okuyacak`, ek.ses && `ses ${SESLER[ek.ses]}`, ek.altyazi && `altyazı ${altyaziAdi(ek.altyazi)}`, muzik && { yok: "müziksiz", kisik: "müzik kısık" }[muzik]];
+  return { metin: `✏️ ${adi(k)} güncellendi: ${ne.filter(Boolean).join(", ")}`, calis: (s) => isDuzelt(s, k.id, { ...isAlani(ek), ...(muzik ? { muzik } : {}) }) };
 }
 function cizmedenIstegi(v) {
   const x = sesSozu(v), yapayZeka = `${v.ses || ""} ${v.deger || ""}`.split(/[\s,/]+/);
@@ -278,6 +301,18 @@ const araclar = (tarzlar) => [
 
 // ───────── İşler ─────────
 // hazirla(o, v, d) → { hata } | { metin, komut | calis | uzun, onay }. metin: Mert'in okuyacağı cümle; onay: düğme yazısı.
+/** Mert'in ekranında kimlik yazmaz: yapay zekâ "m4x9k2ab yayında" derse yerine videonun adı gelir. */
+export function kimliksiz(metin, d) {
+  const adlar = new Map([...d.gecmis.flatMap((k) => [[k.id, k.baslik], [k.videoId, k.baslik]]), ...d.taslaklar.map(({ v }) => [v.kimlik, v.konu]), ...d.kuyruk.map((k) => [k.id, k.baslik || k.konu])].filter(([id, ad]) => /^(?=.*\d)[\w-]{2,}$/.test(id || "") && ad));
+  for (const [id, ad] of adlar) {
+    if (!metin.includes(id)) continue;
+    const yazi = kisa(ad, 45), yer = `[(#"'\`]*(?<![\\p{L}\\w/=-])${id}(?![\\p{L}\\w-])[)"'\`]*`, kacir = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    metin = metin
+      .replace(new RegExp(`${yer}\\s*[:,-]?\\s*(?=["“(]?${kacir(ad.slice(0, 12))})|(?<=${kacir(ad.slice(-12))}["”]?)\\s*${yer}`, "gu"), "") // adı zaten yanında
+      .replace(new RegExp(yer, "gu"), () => `"${yazi}"`);
+  }
+  return metin;
+}
 const kuyrukta = (d, id) => d.kuyruk.find((k) => String(k.id) === String(id));
 const adi = (k) => tirnak(k.baslik || k.konu);
 const uretilen = (d, id) => d.gecmis.find((x) => x.id === String(id) || (id && x.videoId === id));
@@ -540,6 +575,8 @@ const ISLER = {
         if (!t.yaziliyor) return { metin: `🪄 ${ad} isteğine göre değişti${sureNotu(v)}`, calis: (s) => bekleyeniDegistir(s, t.v.kimlik, islenmis) };
         return { metin: `🪄 ${ad} yeni isteğinle baştan yazılıyor${sureNotu(v)}`, uzun: { ...islenmis(t.v), surum: (t.v.surum || 0) + 1 } };
       }
+      const yalnizSesi = kuyrukSesi(d, v);
+      if (yalnizSesi) return yalnizSesi;
       const { hata, k } = degisebilir(d, v);
       const biten = !kuyrukta(d, v.id) && uretilen(d, v.id);
       if (hata || bos) return (biten && Object.keys(ek).every((x) => SES_ALANI.includes(x)) && (await sahneAc(o, biten, v))) || { hata: hata || bos };
@@ -770,6 +807,7 @@ const ISLER = {
     ne: `BİTMİŞ videonun yalnız sesini, altyazısını, müziğini, kapak yazısını ya da tek sahnesini değiştirir, gerisi aynı kalır (id: üretim kaydı; altyazi, ses, deger: ${Object.keys(CIZMEDEN).join("/")}; sahne: numarası, metin: o sahnede ne değişsin)`,
     hazirla: async (o, v, d) => {
       const k = uretilen(d, v.id);
+      if (!k && kuyrukta(d, v.id)) return kuyrukSesi(d, v) || ISLER.senaryo_degistir.hazirla(o, v, d); // daha üretilmedi: kendi ayarı ya da senaryosu değişir
       return k ? (await sahneAc(o, k, v)) || cizmedenAc(o, k, v) : { hata: "Bu videonun üretim kaydı yok." };
     },
   },
@@ -823,6 +861,8 @@ const ISLER = {
   ayar: {
     ne: `bir ayarı değiştirir (id: ayarın adı, deger: seçeneği). ac/kapat olan ayarlar: ${AC_KAPAT.join(", ")}. Ötekiler: ${Object.entries(AYARLAR).filter(([k]) => !AC_KAPAT.includes(k)).map(([k, a]) => `${k}=${a.degerler.join("/")}`).join(", ")}`,
     hazirla: (o, v, d) => {
+      const tekIs = Object.hasOwn(VIDEO_AYAR, String(v.id)) && sozdekiIs(d, v), birIsin = tekIs && kuyrukSesi(d, { ...v, id: tekIs.id, ...(v.id === "altyazi" ? { altyazi: v.deger } : v.id === "anlatici" ? { ses: v.deger } : {}) });
+      if (birIsin) return birIsin; // "birincinin sesi kadın olsun" bütün videoların ayarı değildir
       if (!Object.hasOwn(AYARLAR, v.id)) v.id = yakinAyar(`${v.id} ${v.yazi || ""}`);
       const a = v.id && AYARLAR[v.id];
       if (!a) return { hata: `Böyle bir ayar yok. Ayarlar: ${Object.keys(AYARLAR).join(", ")}` };
@@ -1144,7 +1184,7 @@ export async function asistanYanitla(o, yazi) {
   const { env, a } = o;
   if (!env.GROQ_API_KEY || !env.CHAT_MEMORY) return false;
   const basla = Date.now();
-  let metin = String(yazi);
+  let metin = harfDuzelt(String(yazi));
   a.tgCall(env.TELEGRAM_BOT_TOKEN, "sendChatAction", { chat_id: o.chatId, action: "typing" }).catch(() => {});
   const anahtar = `chat:${o.chatId}`;
   const sohbet = async () => ((x) => (Array.isArray(x) ? x : []))(await oku(o, anahtar, []));
@@ -1297,7 +1337,7 @@ export async function asistanYanitla(o, yazi) {
       break;
     }
     if (!m.tool_calls?.length) {
-      const cevap = sade(m.content);
+      const cevap = kimliksiz(sade(m.content), d);
       if (videoMuDiyor(cevap, metin) && !(await yap([{ is: "video_ekle", konu: kisa(metin, SOZ_HARF) }])).length) break;
       const bosSoz = bosMu(cevap);
       if (bosSoz || YAPAMAM.test(cevap)) {
