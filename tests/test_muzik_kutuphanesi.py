@@ -191,6 +191,12 @@ def _duyulan_db(x):
     return 10 * np.log10(guc[np.fft.rfftfreq(len(x), 1 / SR) >= 250].sum() / guc.sum())
 
 
+def _telefonda_db(x):
+    """Telefon tek ses çalar: iki kanalın toplamının 250 Hz üstü, parçanın bütününe göre."""
+    guc = (np.abs(np.fft.rfft(x, axis=0)) ** 2).sum()
+    return 10 * np.log10(2 * (np.abs(np.fft.rfft(x.mean(1))[np.fft.rfftfreq(len(x), 1 / SR) >= 250]) ** 2).sum() / guc)
+
+
 def test_pesi_baskin_parca_telefonda_da_duyulur():
     sys.path.insert(0, str(RUNPOD.parent))
     import otonom_audio as oa
@@ -204,8 +210,23 @@ def test_pesi_baskin_parca_telefonda_da_duyulur():
     assert oa.duyulur(dengeli) is dengeli and not oa.duyulur(np.zeros((SR, 2), np.float32)).any()
     for ruh, bilgi in oa.RUHLAR.items():
         for tohum in range(len(bilgi.muzik)):
-            z, ad = oa.muzik_sec(ruh, 30.0, tohum)
-            assert _duyulan_db(z) > -9, ad
+            for sure in (15.0, 30.0):
+                z, ad = oa.muzik_sec(ruh, sure, tohum)
+                assert _duyulan_db(z) > -9 and _telefonda_db(z) > -8, (ad, sure, _telefonda_db(z))
+
+
+def test_iki_kanala_yayilmis_ezgi_telefonda_da_duyulur():
+    """8j963kz3 (29 Aralık): ezgi iki kanala yayılmıştı, stereo ölçü yeterli diyordu; telefonun tek sesinde müzik rüzgârın altında kaldı."""
+    sys.path.insert(0, str(RUNPOD.parent))
+    import otonom_audio as oa
+    t = np.arange(10 * SR) / SR
+    s = lambda hz: np.sin(2 * np.pi * hz * t)
+    pes, orta, yan = s(70), s(900) * .3, s(1300) * .42
+    x = np.stack([pes * .8 + orta + yan, pes * .8 + orta - yan], 1).astype(np.float32)
+    y = oa.duyulur(x)
+    assert _duyulan_db(x) > oa.DUYULAN_DB and _telefonda_db(x) < -9 and abs(_telefonda_db(y) - oa.DUYULAN_DB) < 0.3
+    ters = np.stack([pes * .3 + yan, pes * .3 - yan], 1).astype(np.float32)       # tek seste tümüyle kaybolan ezgi: pesi boşuna kısılmaz
+    assert oa.duyulur(ters) is ters
 
 
 def test_bir_tonda_ayni_parca_iki_kez_yok():

@@ -4560,11 +4560,14 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
             bakis = [""] * len(ozel)
     en_uzun, sigmayan, videoda = 0.0, set(), [0] * 4
 
+    def yetisir(kalan: int) -> bool:
+        return not sure or time.monotonic() - BASLADI + en_uzun * kalan < sure - SURE_PAYI
+
     def vakit_var(i: int) -> bool:
         """En uzun süren deneme kadar bir deneme daha yapılırsa kalan sahnelerin her birine de bir deneme kalıyor mu? Süre dolunca program dışarıdan
         kesiliyor ve çizilmiş bütün kareler çöpe gidiyordu: video o zaman kareleri olmadan, her klibi öncekinin son karesinden sürerek çizilir."""
         kalan = 1 if yalniz is not None else len(ozel) - i
-        if not sure or time.monotonic() - BASLADI + en_uzun * kalan < sure - SURE_PAYI:
+        if yetisir(kalan):
             return True
         if i not in sigmayan:
             print(f"[otonom_kareler] Sahne {i + 1}: süre daralıyor, kalan {kalan} sahneye yer bırakılıyor", flush=True)
@@ -4656,6 +4659,11 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
         sec = len(p) - 1 if gecti else n.index(max(n)) if max(n) > -9 else en_iyi(p, sinir[1])
         if islem:                       # atılan denemeler ve portreler sayılmaz: üç sahnede on iki düzelmeyen el yazılıyordu
             videoda = [x + y for x, y in zip(videoda, islem[sec])]
+            # Kalabalığın geri kalan yüzleri yalnız videoya giren karede çizilir: her denemede çizilse kareyi dört kat uzatırdı
+            if yuz_puani and len(seyirciler := yakin_yuzler(adaylar[sec], i)) > otonom_gercek.YUZ_EN_COK and yetisir(len(ozel) - i - 1 if yalniz is None else 0):
+                once = gercek.yuz
+                adaylar[sec] = gercek.yuzleri_ciz(adaylar[sec], seyirciler[otonom_gercek.YUZ_EN_COK:], tohum + 100 * i + 40, otonom_gercek.KALABALIK - otonom_gercek.YUZ_EN_COK)
+                videoda[1] += gercek.yuz - once
         if yeni_yer[i]:
             adresler[yerler[i]] = adaylar[sec]
         yol = os.path.join(klasor, f"sahne_{i:02d}.png")

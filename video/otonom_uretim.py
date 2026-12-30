@@ -445,8 +445,10 @@ def doku_acik() -> bool:
 
 
 def _yuz_hatasi(cikti: str) -> list[str]:
-    """doku_tazele'nin yüzleri portrelerinde tutamadığı iş için not: doku yine tazelenir, yüz videodaki gibi kalır."""
-    return [f"DİKKAT: {x[:160]}" for x in re.findall(r"^\[\S+\] (yüzler portre\w+ \w+ \(.+)", cikti, re.M)]
+    """doku_tazele'nin yüzleri portrelerinde tutamadığı, elleri çizemediği ya da gerçek fotoğraf modelini açamadığı iş için not: doku yine tazelenir,
+    yüz ve el videodaki gibi kalır, kareyi klein çizer."""
+    return [f"DİKKAT: {x[:160]}" for x in re.findall(r"^\[\S+\] ((?:yüzler portre\w+ \w+|(?:eller|insanlar) ayrıca çizilemedi) \(.+)", cikti, re.M)] + \
+        [f"DİKKAT: klipte gerçek fotoğraf modeli {x[:140]}" for x in re.findall(r"^\[otonom_gercek\] (.+)", cikti, re.M)]
 
 
 def yeniden_ciz(kaynak: str, klasor: str, calistir, notlar, kesmeler=(), doku: bool = True) -> list[str]:

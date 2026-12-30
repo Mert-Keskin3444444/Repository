@@ -241,6 +241,17 @@ def test_kalabalikta_gecenler_kahramana_benzetilmez(tmp_path, monkeypatch):
     assert _kimler(cizen) == ["the old woman", "yuz", "yuz"] * 2
 
 
+@pytest.mark.parametrize("deneme, sure, yuz", [(1, 0, 12), (3, 0, 12), (1, 1, 4)])
+def test_kalabaligin_kalan_yuzleri_yalniz_secilen_karede_cizilir(tmp_path, monkeypatch, deneme, sure, yuz):
+    """Ringin çevresindeki on iki seyirciden dördü düzeliyor, ötekilerin ağzı burnu kaymış kalıyordu. Süre daraldıysa yalnız dördü çizilir."""
+    sahne = [_yuz(0.1 - n / 1000, (4 * n, 60, 9, 9), BOZUK) for n in range(14)]
+    reddeden = lambda cihaz: lambda kare, soru: [0.0] * len(soru)       # noqa: E731
+    s, cizen, _ = _uret(tmp_path, monkeypatch, IKILI, _iki_portre(sahne), deneme=deneme, denetci=reddeden, sure=sure)
+    denenen = len(cizen.cagri and [x for x in cizen.cagri if x[1] == ("sahne", 0)])
+    assert denenen == deneme and _kimler(cizen).count("yuz") == 2 * (4 * deneme + yuz - 4)
+    assert s["gercek"]["yuz"] == 2 * yuz
+
+
 def test_hayvanli_sahnede_taninmayan_yuze_dokunulmaz(tmp_path, monkeypatch):
     """Yüz bulucu köpeği de yüz sayar: köpeğe insan yüzü çizilmesin."""
     sahne = [_yuz(0.1, iz=KURYE_YUZU), _yuz(0.09, (40, 60, 9, 9), BOZUK)]
@@ -488,3 +499,28 @@ def test_kurulum_surumleri_koddan_alir_ve_yer_yoksa_isi_durdurmaz(tmp_path):
     assert "g.MODEL_SURUM" in m and "g.AGIRLIK_SURUM" in m and len(g.MODEL_SURUM) == len(g.AGIRLIK_SURUM) == 40 and "gguf==" in m and "clear" not in m
     ortam = {**os.environ, "MERT_GERCEK": "0", "GORSEL_ENV": str(tmp_path / "yok"), "HF_HOME": str(tmp_path / "hf")}
     assert subprocess.run(["bash", str(betik)], env=ortam, capture_output=True).returncode == 0          # kapalıyken hiçbir şey inmez
+
+
+@pytest.mark.parametrize("inmeyen, rc, isaret", [("", 0, True), ("sam2", 0, False), ("Z-Image", 1, False)])
+def test_kurulum_insani_ayiran_model_yuzunden_dusmez(tmp_path, inmeyen, rc, isaret):
+    """Klipteki insanı arka plandan ayıran model inmezse kareleri çizen model yine kullanılır; sonraki iş, 12 GB yer istemeden bir daha dener."""
+    import otonom_denetci as d
+    ortam, hf, bin_ = tmp_path / "ortam", tmp_path / "hf", tmp_path / "bin"
+    for y in (ortam / "bin", ortam / "lib/python3.11/site-packages/gguf", hf, bin_, tmp_path / "sahte"):
+        y.mkdir(parents=True)
+    for y, metin in ((ortam / "bin/python", f'exec "{sys.executable}" "$@"'), (bin_ / "df", f"echo baslik\necho disk 1 1 {30 * 1048576} 1% /")):
+        y.write_text(f"#!/bin/sh\n{metin}\n")
+        y.chmod(0o755)
+    (tmp_path / "sahte/huggingface_hub.py").write_text(
+        f"def snapshot_download(m, *_, **ek):\n    if {inmeyen!r} and {inmeyen!r} in m:\n        raise OSError(m)\n    print('indi', m, ek['revision'])\n    return ''\nhf_hub_download = snapshot_download\n")
+    betik = tmp_path / "gercek_kurulum.sh"
+    betik.write_text((RUNPOD_DIR / "gercek_kurulum.sh").read_text(encoding="utf-8").replace('PYTHONPATH="$BURASI/.."', f'PYTHONPATH="{tmp_path}/sahte:{RUNPOD_DIR}/.."'))
+    kos = lambda: subprocess.run(["bash", str(betik)], capture_output=True, text=True, env={  # noqa: E731
+        **os.environ, "MERT_GERCEK": "1", "GORSEL_ENV": str(ortam), "HF_HOME": str(hf), "PATH": f"{bin_}:{os.environ['PATH']}"})
+    r, dosya = kos(), hf / ".gercek_hazir"
+    yazan = dosya.read_text().strip() if dosya.is_file() else ""
+    assert r.returncode == rc and yazan[:2] == {"": "v1", "sam2": "ek"}.get(inmeyen, ""), r.stdout + r.stderr
+    if inmeyen == "sam2":
+        (bin_ / "df").write_text((bin_ / "df").read_text().replace(str(30 * 1048576), str(5 * 1048576)))
+        assert "eski yoldan" in kos().stdout and dosya.read_text() == "eksik\n"
+    assert (f"indi {d.INSAN_MODEL} {d.INSAN_SURUM}" in r.stdout) == isaret and len(d.INSAN_SURUM) == 40 and ("eski yoldan" in r.stdout) == (inmeyen == "sam2")
