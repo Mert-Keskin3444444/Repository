@@ -81,13 +81,16 @@ function yazimBitti() {
   haber(biten.map((y) => sonucYazisi(y.sonuc)).join("\n"), biten.every((y) => y.sonuc.ok));
   dizilerZamani = 0;
   if (sekme() === "diziler") dizilerTazele();
+  const yazisiz = () => !$("cekmece").querySelector(".alan .dugme.sade:not([hidden])"); // kaydedilmemiş yazı silinmesin
+  // Olumsuz biten iş de kartı yeniler: "yazılıyor" yazısı kalkar, düğmeler geri gelir. Hatayla kesilenin sonucunda işin adı yoktur, kartın kendisine bakılır.
+  const kart = acikCekmece.startsWith("is:") && acikCekmece.slice(3);
+  if (kart && yazisiz() && (biten.some((y) => y.sonuc.id === kart) || ($("cekmece").querySelector("[data-suruyor]") && !suren().some((y) => y.is === kart)))) isAc(kart, true);
   for (const { id, sonuc } of biten) {
     // Yazılamayan konu kaybolmasın: boşsa yazı alanına geri döner.
     if (!sonuc.ok && sonuc.konu && !$("konu").value.trim()) taslak(($("konu").value = sonuc.konu));
-    const acik = acikCekmece === `is:${sonuc.id}` && !$("cekmece").querySelector(".alan .dugme.sade:not([hidden])"); // kaydedilmemiş yazı silinmesin
     // Hazır senaryo birkaç saniyede gelir, kartı açılır; dakikalar sonra biten, kullanıcının baktığı yeri kapatmaz.
     const hemen = !acikCekmece && baslatilan.has(id) && yeniIstendi();
-    if (sonuc.ok && sonuc.id && (acik || hemen)) isAc(sonuc.id, true);
+    if (sonuc.ok && sonuc.id && hemen) isAc(sonuc.id, true);
   }
 }
 
@@ -619,9 +622,9 @@ async function isAc(id, sessiz) {
     k.kusurlar?.length && !kilitli ? h("p.uyari", null, `Senaryo denetiminde kalan: ${k.kusurlar.join(", ")}. Yeniden yazdırabilirsin.`) : null,
     k.bolumler ? h("section", null, h("h3", null, "Filmin bölümleri"), h("ol.sahneler", null, k.bolumler.map((b, i) => h("li", null, h("b", null, i + 1), h("p", null, b.baslik))))) : null,
     k.seslendirmeler?.length ? sahneBolumu(k, r.onizleme, suruyor) : null,
-    suruyor?.cizim ? h("p", { role: "status" }, "Sahneler çiziliyor, bitince burada görünür.") : null,
+    suruyor?.cizim ? h("p", { role: "status", "data-suruyor": true }, "Sahneler çiziliyor, bitince burada görünür.") : null,
     k.secim ? h("section", null, h("h3", null, "İzleyici seçecek"), yollar(k.secim)) : null,
-    sabit || suruyor?.cizim ? null : yaziliyor ? h("p", null, "Bu senaryo şu an özenle yeniden yazılıyor, bitince burada değişir.") : h("section", null, h("h3", null, "Beğenmedin mi?"), h(".alan", null, h("label", { for: "a-istek" }, "Ne değişsin? Boş bırakırsan baştan yazılır."), istek, h("button.dugme.kucuk", { onclick: yenile }, "Senaryoyu yeniden yaz"))),
+    sabit || suruyor?.cizim ? null : yaziliyor ? h("p", { "data-suruyor": true }, "Bu senaryo şu an özenle yeniden yazılıyor, bitince burada değişir.") : h("section", null, h("h3", null, "Beğenmedin mi?"), h(".alan", null, h("label", { for: "a-istek" }, "Ne değişsin? Boş bırakırsan baştan yazılır."), istek, h("button.dugme.kucuk", { onclick: yenile }, "Senaryoyu yeniden yaz"))),
     sabit || k.dizi || k.secim ? null : h("section", null, h("h3", null, "Anlatıcı"), anlaticiSec(k.anlatici || "oto", (v) => komut(null, `/is_anlatici ${k.id} ${v}`, `Anlatıcı: ${D.secenek.anlatici.find((x) => x.id === v).ad}.`))),
     sabit || !D.secenek.kurgu || !k.kurgu || !(k.kurgu === "sinema" || k.ara_cekimler?.length) ? null : h("section", null, h("h3", null, "Kurgu"), kurguSec(k.kurgu, (v, ad) => komut(null, `/is_kurgu ${k.id} ${v}`, `Kurgu: ${ad}.`))),
     sabit ? null : h("section", null, h("h3", null, "Altyazı"), altyaziSec(k.altyazi || "oto", (v, ad) => komut(null, `/is_altyazi ${k.id} ${v}`, `Altyazı ${ad} oldu.`))),
