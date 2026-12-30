@@ -4956,7 +4956,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
   // bakiye, "hepsini bitir demiştim" pod kapatma değildir): onu asistan okur.
   const natural = cmd.startsWith("/") ? null : detectNaturalIntent(cmdText);
   const hemen = parts.length <= 3 || natural === "/uret_rastgele" || /^\/(kapanma|sessiz)/.test(natural);
-  if (natural && hemen) {
+  if (natural && hemen && !(await sohbeteYanit(env, chatId, cmdText))) {
     await runCommand(natural, env, chatId, messageId);
     return;
   }
@@ -5341,8 +5341,8 @@ const POD_SOZU = new RegExp(
     "heps\\w*|tum|tumunu|butun|all|her|sey\\w*|hersey\\w*|i|u|yi|yu|bir|su|o|bu|bunu|sunu|onu|ya|artik|hemen|simdi|lutfen|acil|hadi|tamam|bana|sen|abi|kanka|misin|musun|tekrar|yeniden)$"
 );
 
-function detectNaturalIntent(text) {
-  const t = text
+const duzYazi = (text) =>
+  text
     .toLowerCase()
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "") // ğ, ü, ş, ö, ç, "hikâye"deki â ve "İ" küçülünce ardında kalan nokta
@@ -5350,6 +5350,21 @@ function detectNaturalIntent(text) {
     .replace(/[^a-z0-9\s]/g, " ")
     .replace(/\s+/g, " ")
     .trim();
+// Neyi olduğu söylenmemiş eylem: "aç", "başlat", "sil". Neyden söz ettiğini sohbetten asistan bilir. Tek başına "aç" ya da "kaldır" eskiden pod açıyordu.
+const NESNESIZ = /^(?:ac|start|on|baslat|calistir|kaldir|sil|temizle|yeni)$/;
+const KAPAT_SOZU = /^(?:kpt|kapat|stop|off|durdur|kes|bitir)$/, CEVAP_SOZU = /^(?:youtube|yt|yayin|kanal|video|kart|ekran|link|model|kod|test)$/;
+/** Tek söz, konuşmanın devamı mı? "youtube" bot son on dakikada soru sorduysa, "kapat" bot bir şey yazdıysa ve açık pod yoksa: açık podu kapatmak hep kolay kalır. */
+async function sohbeteYanit(env, chatId, text) {
+  const t = duzYazi(text), kapat = KAPAT_SOZU.test(t);
+  if (NESNESIZ.test(t)) return true;
+  if (!kapat && !CEVAP_SOZU.test(t)) return false;
+  const son = (await kvGet(env, `chat:${chatId}`, [], "json"))?.at?.(-1);
+  if (son?.role !== "model" || Date.now() - (son.yanit || son.ts || 0) > 600000) return false;
+  return kapat ? podListesi(env).then(({ pods }) => !pods.some((p) => p.desiredStatus === "RUNNING"), () => false) : /\?/.test(son.parts?.[0]?.text || "");
+}
+
+function detectNaturalIntent(text) {
+  const t = duzYazi(text);
 
   // Alt bar temiz Türkçe buton eşleşmeleri (0 ms)
   if (t === "panel") return "/panel";
@@ -5385,7 +5400,7 @@ function detectNaturalIntent(text) {
   if (/^(bky|bk|para|pr|dolar|usd|bakiye|kac para|ne kadar)$/.test(t)) return "/bakiye";
   if (/^(kpt|kapat|stop|off|durdur|kes|bitir)$/.test(t)) return "/kapat";
   if (/^(hk|hepsi off|all off|tum kapat|hepsinikapat|acil|fren)$/.test(t)) return "/hepsinikapat";
-  if (/^(ac|start|on|baslat|calistir|kaldir)$/.test(t)) return "/ac";
+  if (/^(ac|start|on|baslat|calistir)$/.test(t)) return "/podlar"; // pod yalnız adı geçince ya da düğmesine basınca açılır
   if (/^(dsk|disk|dep|depo|depolama|alan|gb|vol|volume|hafiza)$/.test(t)) return "/depolama";
   if (/^(fyt|fiyat|fytlar|gpu|kart|ekran|ucrt|ucret)$/.test(t)) return "/gpulist";
   if (/^(oz|ozt|ozet|rpr|rapor|info|bilgi|ne var|nasil)$/.test(t)) return "/ozet";
@@ -5394,7 +5409,7 @@ function detectNaturalIntent(text) {
   if (/^(lnk|link|url|video|indir|mp4)$/.test(t)) return "/link";
   if (/^(pnl|panel|mn|menu|kmt|komut|yrd|yardim|help|btn|buton)$/.test(t)) return "/panel";
   if (/^(png|ping|hiz|test|check)$/.test(t)) return "/ping";
-  if (/^(sil|temizle|kaldir pod|pod sil)$/.test(t)) return "/sil_liste";
+  if (/^(sil|temizle|kaldir|kaldir pod|pod sil)$/.test(t)) return "/sil_liste";
   if (/^(yeni|yeni pod|yp|pod kur|pod olustur)$/.test(t)) return "/yeni_pod";
 
   // Çok kelimelik bozuk / devrik / yazım hatalı Türkçe ifadeler
