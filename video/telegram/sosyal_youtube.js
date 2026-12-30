@@ -7,6 +7,7 @@
 import { YuklemeHatasi } from "./buffer.js";
 import { izlemeAdresi } from "./panel.js";
 import { kapakResmi, videoAkisi } from "./paylas.js";
+import { izinBitti } from "./sosyal_platform.js";
 
 const API = "https://www.googleapis.com/youtube/v3/";
 const YUKLEME = "https://www.googleapis.com/upload/youtube/v3/";
@@ -26,7 +27,8 @@ export async function kanalJetonu(env, izin) {
   });
   const d = await r.json().catch(() => ({}));
   if (d.access_token) return d.access_token;
-  throw new YuklemeHatasi(/^(invalid_grant|unauthorized_client|invalid_client)$/.test(d.error) ? "kanalın YouTube izni kapanmış, yeniden bağlanmalı" : "Google oturumu yanıt vermedi", { anahtar: Boolean(d.error) && r.status < 500 && r.status !== 429 });
+  const bitti = izinBitti(d.error);
+  throw new YuklemeHatasi(bitti ? "kanalın YouTube izni kapanmış, yeniden bağlanmalı" : "Google oturumu yanıt vermedi", { anahtar: bitti });
 }
 
 async function hatasi(r) {

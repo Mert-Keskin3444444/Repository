@@ -7,6 +7,7 @@
  * (doğrudan bağlı YouTube kanalında b ve org yerine kendi izni durur: gizli; Telegram kanalında ikisi de yoktur, sosyal_telegram.js),
  * sosyal_is [{ id, v: videonun kimliği (paylas.js), h: hesap, durum, ts, medya, gonderi, link, hata, son: kapandığı an }].
  * kimlikler { kanal: hesap no }: kaldırılıp yeniden bağlanan hesap eski numarasını alır, gitmiş videolar ona yeniden gitmez.
+ * Bağlantı tek olumsuz yanıtla kopmuş sayılmaz: b.ret ve h.yok art arda kaç yoklamanın olumsuz olduğudur (sosyal.js yenile).
  */
 import { coz } from "./anahtar.js";
 import { YuklemeHatasi, gonderiAra, gonderiKur, gonderiOku, videoHazirMi, videoyuVer } from "./buffer.js";
@@ -24,6 +25,7 @@ const DAKIKA = 60000;
 const ONCE_MS = 20 * DAKIKA; // zamanlayıcı 15 dakikada bir çalışır: vakti yaklaşan video Buffer'a tam saatiyle verilir
 const KILIT_MS = 3 * DAKIKA;
 const EN_COK_DENEME = 5;
+const ANAHTAR_DENEME = 3;
 const SUSKUN_MS = 2 * 3600000;
 const TUR_ISI = 6; // Cloudflare bir çalışmada 50 dış isteğe izin verir, bir iş en çok altı ister; kalanı 15 dakika sonraki tur alır
 const SAKLANAN_IS = 60;
@@ -39,8 +41,9 @@ const hesaplari = (hesaplar, meta) => (meta?.kendi ? [ANA_KANAL, ...hesaplar] : 
 export const diliUyar = (h, meta) => Boolean(meta?.kendi) || (h.dil || "tr") === (meta?.dil || "tr");
 
 const oku = (o, k, v = null) => o.a.kvGet(o.env, k, v, "json");
-export const hesapOku = async (o) => {
-  const kayit = { baglantilar: [], hesaplar: [], ...(await oku(o, "sosyal_hesap", {})) };
+/** yazmak: üstüne yazılacak. Okunamayan kayıt boş sayılıp yazılırsa bütün hesaplar silinirdi: o zaman hata verilir. */
+export const hesapOku = async (o, yazmak = false) => {
+  const kayit = { baglantilar: [], hesaplar: [], ...(yazmak ? await o.env.CHAT_MEMORY.get("sosyal_hesap", { type: "json", kesin: true }) : await oku(o, "sosyal_hesap", {})) };
   return { ...kayit, kimlikler: { ...Object.fromEntries(kayit.hesaplar.map((h) => [h.kanal, h.id])), ...kayit.kimlikler } };
 };
 export const hesapYaz = (o, v) => o.env.CHAT_MEMORY.put("sosyal_hesap", JSON.stringify(v));
@@ -65,7 +68,7 @@ async function guncelle(o, id, degisen) {
 /** Hesabın neden yükleme alamadığı; sorun yoksa boş. */
 export const engeli = (h) =>
   h.ana ? "botun zaten yüklediği ana kanal"
-    : h.kopuk ? (h.platform === "telegram" ? `${h.neden}, yeniden bağla` : h.gizli ? "YouTube izni kapanmış, yeniden bağla" : "Buffer'da bağlantısı kopmuş, orada yeniden bağla")
+    : h.kopuk ? (h.platform === "telegram" ? `${h.neden}, yeniden bağla` : h.gizli ? "YouTube izni kapanmış, yeniden bağla" : h.yok ? "Buffer'da artık görünmüyor, orada yeniden ekle" : "Buffer'da bağlantısı kopmuş, orada yeniden bağla")
       : h.kilitli ? "Buffer'ın ücretsiz planı en çok 3 hesap alır, bu hesap kilitli"
         : h.kisisel ? "kişisel Instagram hesabı, otomatik yükleme almaz"
           : "";
@@ -270,9 +273,9 @@ async function telegramAdimi(o, is, hesap) {
   if (!r.belirsiz) await guncelle(o, is.id, { yolda: 0 });
   if (r.link !== undefined) return { durum: "yayinda", link: r.link, hata: "", bitti: Date.now() };
   if (r.tasindi || r.yazamiyor) {
-    const kayit = await hesapOku(o);
+    const kayit = await hesapOku(o, true);
     const h = kayit.hesaplar.find((x) => x.id === hesap.id);
-    if (h) await hesapYaz(o, (Object.assign(h, r.tasindi ? { kanal: r.tasindi } : { kopuk: true, neden: "bot orada paylaşamıyor, çıkarılmış ya da izni alınmış" }), kayit));
+    if (h) await hesapYaz(o, (Object.assign(h, r.tasindi ? { kanal: r.tasindi } : { kopuk: true, gonderemedi: true, neden: "bot orada paylaşamıyor, çıkarılmış ya da izni alınmış" }), kayit));
   }
   throw r.hata || new YuklemeHatasi("bot orada paylaşamıyor, çıkarılmış ya da izni alınmış", { anahtar: true });
 }
@@ -300,7 +303,9 @@ async function adim(o, is) {
     const kuruldu = is.durum === "gonderildi" && !h.red; // durumu okunamadı ama gönderi duruyor: yeniden kurulursa video iki kez çıkar
     if (kuruldu && h.yok) return { durum: "iptal" };
     const deneme = is.deneme + 1;
-    if (h.kalici || deneme >= EN_COK_DENEME) return { durum: "hata", hata: hataYazisi(h), anahtar: Boolean(h.anahtar), suskun: kuruldu };
+    // Buffer sağlam anahtarı da bir an tanımayabilir: Mert'ten yenisini istemeden önce iki tur daha denenir.
+    const kesin = h.kalici && !(h.anahtar && hesap.b && deneme < ANAHTAR_DENEME);
+    if (kesin || deneme >= EN_COK_DENEME) return { durum: "hata", hata: hataYazisi(h), anahtar: Boolean(h.anahtar), suskun: kuruldu };
     return { deneme, hata: hataYazisi(h), sonra: Date.now() + Math.max((h.bekle || 0) * 1000, 2 ** deneme * DAKIKA) };
   }
 }

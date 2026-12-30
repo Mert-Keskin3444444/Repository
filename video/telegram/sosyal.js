@@ -4,7 +4,7 @@
  * TikTok ve Instagram Buffer üzerinden bağlanır (nedeni buffer.js'in başında): Mert'ten istenen tek bilgi Buffer anahtarıdır. Ek YouTube
  * kanalı Google izniyle, Telegram kanalı seçilerek (sosyal_telegram.js) doğrudan bağlanır. Bot ikisini de şifreleyip saklar (anahtar.js), yapıştırılan anahtarın mesajını siler.
  */
-import { coz, sifrele, youtubeBagla } from "./anahtar.js";
+import { coz, kaliciNotu, kaliciTuslari, sifrele, youtubeBagla } from "./anahtar.js";
 import { bufferHesaplari } from "./buffer.js";
 import { ANA, ciz, dugme, e, gun, hataYazisi, ist, kanalOku, kisa, tarih } from "./panel.js";
 import { dilSatirlari } from "./dil.js";
@@ -14,9 +14,8 @@ import { gunlukSonuc, sonucEkrani } from "./sosyal_sonuc.js";
 import { dolguAyarla, dolguEkrani, dolguIlerlet } from "./sosyal_dolgu.js";
 import { yaziIste, yaziYaniti } from "./sosyal_video.js";
 import { anaKanalYaz, hesapAdi, PLATFORMLAR, SURUMLER } from "./sosyal_platform.js";
-import { engeli, hesapOku, hesapYaz, isOku, kartAc, paylas, sosyalIlerlet, vazgec, yenidenDene } from "./sosyal_yayin.js";
+import { engeli, hesapOku, hesapYaz, isOku, kanalOturumu, kartAc, paylas, sosyalIlerlet, vazgec, yenidenDene } from "./sosyal_yayin.js";
 import { iletilenKanal, kanalBilgisi, kanalIste, kanalSecildi, kanalVazgec } from "./sosyal_telegram.js";
-import { kanalJetonu } from "./sosyal_youtube.js";
 import { takvimSaatleri, TAKVIM_SAATLERI } from "./takvim.js";
 
 const ISTEM = "🔑 Buffer anahtarını yapıştır";
@@ -40,12 +39,12 @@ const durumu = (h) => (engeli(h) ? `⚠️ ${engeli(h)}` : h.acik ? `🟢 ${zama
  * kanal: okunamadıysa null. kapali: izin gitmiş, yeniden bağlanmalı.
  */
 async function anaKanal(o) {
-  const [{ token, kapali, biter }, kayitli] = await Promise.all([o.a.ytOturum(o.env), o.a.kvGet(o.env, "sosyal_ana", null, "json")]);
+  const [{ token, kapali, biter, kalici }, kayitli] = await Promise.all([o.a.ytOturum(o.env), o.a.kvGet(o.env, "sosyal_ana", null, "json")]);
   const kanal = token ? await kanalOku(o, token).catch(() => null) : null;
   if (kanal && (kanal.id !== kayitli?.id || kanal.ad !== kayitli.ad)) await anaKanalYaz(o.env, kanal);
   const bilinen = kanal || (kapali ? null : kayitli);
   return {
-    kanal, kapali, biter, adres: bilinen && kanalAdresi(bilinen.id), simge: kapali ? "⚠️" : kanal ? "🟢" : "🟡",
+    kanal, kapali, biter, kalici, adres: bilinen && kanalAdresi(bilinen.id), simge: kapali ? "⚠️" : kanal ? "🟢" : "🟡",
     ad: `▶️ YouTube • ${bilinen?.ad || "ana kanalın"}`,
     durum: kapali ? "⚠️ bağlı değil, izni kapanmış" : kanal ? `🟢 ana kanal, bot doğrudan yükler • 👥 ${sayi(kanal.abone)} abone` : "🟡 ana kanal, YouTube şu an yanıt vermedi",
   };
@@ -67,7 +66,7 @@ async function anaEkran(o, not = "") {
       `${baglantili(ana.ad, ana.adres)}\n     ${ana.durum}`,
       ...hesaplar.map((h) => `${baglantili(hesapAdi(h), profili(h))}\n     ${durumu(h)}`),
       ...eksik.map((p) => `${PLATFORMLAR[p].simge} ${PLATFORMLAR[p].ad}\n     ⚪ bağlı değil`),
-      bozuk ? "\n⚠️ Buffer anahtarı artık çalışmıyor, yenilenene kadar bu hesaplara yükleme durur." : null,
+      bozuk ? "\n⚠️ Buffer anahtarının süresi dolmuş ya da silinmiş, yenilenene kadar bu hesaplara yükleme durur. Hesaplarını yeniden bağlaman gerekmez, yalnız anahtar yenilenir." : null,
       hesaplar.length ? "\nAyrıntısı, açıp kapatmak, gün ve saat seçmek için aşağıdan hesaba dokun." : "\nTikTok ve Instagram'ı bir kez bağlaman yeterli, gerisini bot yapar. Bağlayınca eski videoların da günde bir tane yüklenebilir.",
     ],
     [
@@ -86,7 +85,7 @@ const TARIF = {
 };
 
 const UYELIK = "Buffer'a ücretsiz üye ol, gelen e-postadaki bağlantıyla adresini onayla. Kart istemez.";
-const ANAHTAR_ALMA = "Anahtar sayfasında <b>+ New Key</b>'e bas, süreyi <b>1 year</b> seç, kutuların hepsi işaretli kalsın. Çıkan anahtarı kopyala.";
+const ANAHTAR_ALMA = "Anahtar sayfasında <b>+ New Key</b>'e bas, süreyi <b>1 year</b> yap (Buffer 30 gün yazar, öyle kalırsa ayda bir yeniden istenir), kutuların hepsi işaretli kalsın. Çıkan anahtarı kopyala.";
 const baglanir = (platform) => `Hesaplar sayfasında <b>${PLATFORMLAR[platform].ad}</b>'ı seçip <b>Connect</b>'e bas. ${TARIF[platform][0]}`;
 /** Bağlamanın adımları, ekran görüntüsü yardımı için. Platform verilmezse ikisi de yazılır. */
 export const baglamaAdimlari = (platform) => [UYELIK, ...(platform ? [platform] : Object.keys(TARIF)).map(baglanir), ANAHTAR_ALMA, "Anahtarı botun Sosyal Medya ekranından açılan yere yapıştır."];
@@ -134,12 +133,14 @@ async function anahtarIste(o) {
   await anahtarBekle(o);
   await o.a.tgCall(o.env.TELEGRAM_BOT_TOKEN, "sendMessage", {
     chat_id: o.chatId,
-    text: `${ISTEM}\nAnahtarı kopyalayıp buraya gönder. Dener, çalışıyorsa şifreleyip saklarım ve mesajını silerim.`,
+    parse_mode: "HTML",
+    link_preview_options: { is_disabled: true },
+    text: `${ISTEM}\n${ANAHTAR_ALMA.replace("Anahtar sayfasında", `<a href="${ANAHTAR_SAYFASI}">Anahtar sayfasında</a>`)} Sonra buraya gönder: denerim, çalışıyorsa şifreleyip saklarım ve mesajını silerim.`,
     reply_markup: { force_reply: true, input_field_placeholder: "Buffer anahtarı" },
   });
 }
 
-const izinSonu = (ts) => (ts ? `\n⏳ Google bu izni ${tarih(ts)} gibi kapatır, çünkü uygulaman deneme modunda. Kalıcı olması için Google Cloud'da "Uygulamayı yayınla"ya bas, sonra kanalı bir kez daha bağla.` : null);
+const izinSonu = (ts) => (ts > Date.now() ? `\n${kaliciNotu(ts)}` : null);
 
 async function anaKanalEkrani(o) {
   const ana = await anaKanal(o);
@@ -149,9 +150,10 @@ async function anaKanalEkrani(o) {
       `<b>${e(ana.ad)}</b>`,
       ana.kanal ? "🟢 ana kanal, ürettiğin videolar önce buraya yüklenir" : ana.durum,
       ana.kanal ? kanalSayilari(ana.kanal) : ana.kapali ? "\nYeniden bağlanana kadar videolar üretilir ama kanala yüklenemez." : "\nBiraz sonra yeniden aç.",
-      izinSonu(ana.biter),
+      ana.kalici ? `\n${kaliciNotu()}` : izinSonu(ana.biter),
     ],
     [
+      ana.biter ? kaliciTuslari(o.env, "+/youtube_bagla") : null,
       ana.kapali ? [dugme("🔑 YouTube'u Bağla", "+/youtube_bagla", "primary")] : [ana.adres ? git("🔗 Kanalı Aç", ana.adres) : null, dugme("📺 Videolarım", "/videolar")].filter(Boolean),
       ana.kapali ? null : [dugme("🔁 Ana Kanalı Değiştir", "+/youtube_bagla")],
       [dugme("⬅ Geri", "/sosyal"), ANA],
@@ -163,7 +165,7 @@ async function hesapEkrani(o, id, not = "") {
   if (id === "ana") return anaKanalEkrani(o);
   const h = (await hesapOku(o)).hesaplar.find((x) => x.id === id);
   if (!h) return anaEkran(o, "Bu hesap artık bağlı değil.");
-  const [isler, kanal] = await Promise.all([isOku(o), h.gizli ? coz(o.env, h.gizli).then((izin) => kanalJetonu(o.env, izin)).then((token) => kanalOku(o, token)).catch(() => null) : null]);
+  const [isler, kanal] = await Promise.all([isOku(o), h.gizli ? kanalOturumu(o, h).then((token) => kanalOku(o, token)).catch(() => null) : null]);
   const yuklenen = isler.filter((i) => i.h === id && i.durum === "yayinda");
   const adres = profili(h);
   const engel = engeli(h);
@@ -179,7 +181,7 @@ async function hesapEkrani(o, id, not = "") {
       durumu(h),
       kanal ? kanalSayilari(kanal) : h.uye ? `👥 ${sayi(h.uye)} ${h.grup ? "üye" : "abone"}` : null,
       h.ana ? null : yuklenen.length ? `📤 Bottan son yükleme: ${tarih(Math.max(...yuklenen.map((i) => i.bitti || i.ts)))}` : "📤 Bottan henüz video yüklenmedi",
-      izinSonu(h.biter),
+      engel ? null : izinSonu(h.biter),
       h.kisisel ? "\nInstagram uygulamasında Ayarlar → Hesap türü ve araçlar → Profesyonel hesaba geç (ücretsiz). Sonra Buffer'da hesabı yeniden bağla ve Yenile'ye bas." : null,
       engel ? null : "",
       engel ? null : h.plan ? "Videolar sırayla bu gün ve saatlere konur, her saate bir video." : "Video YouTube'da yayınlanınca, en geç 15 dakika içinde buraya da yüklenir.",
@@ -188,6 +190,7 @@ async function hesapEkrani(o, id, not = "") {
       eskiler.satir,
     ],
     [
+      !engel && h.biter > Date.now() ? kaliciTuslari(o.env, "/sosyal bagla youtube") : null,
       adres ? [git("🔗 Profili Aç", adres)] : null,
       engel ? (h.ana ? null : h.platform === "telegram" ? [dugme("🔄 Yeniden Dene", `/sosyal kanal ${h.kanal}`), dugme("📢 Yeniden Bağla", "/sosyal bagla telegram", "primary")] : h.gizli ? [dugme("🔑 Kanalı Yeniden Bağla", "/sosyal bagla youtube", "primary")] : [git("🔧 Buffer'da Düzelt", KANALLAR), dugme("🔄 Yenile", "/sosyal yenile")]) : [h.acik ? dugme("⏸ Kapat", `/sosyal ac ${id} 0`) : dugme("▶️ Aç", `/sosyal ac ${id} 1`, "success")],
       ...(engel
@@ -198,7 +201,7 @@ async function hesapEkrani(o, id, not = "") {
             ...[["tr", "en"], ["es", "de"]].map((cift) => cift.map((d) => dugme(`${(h.dil || "tr") === d ? "✅ " : ""}🗣 ${SURUMLER[d]?.ad || "Türkçe"}`, `/sosyal dil ${id} ${d}`))),
           ]),
       eskiler.tus,
-      [dugme("🗑 Bağlantıyı Kaldır", `/sosyal kaldir ${h.b || h.id}`), dugme("⬅ Geri", "/sosyal")],
+      [dugme("🗑 Bağlantıyı Kaldır", `/sosyal kaldir ${(!h.yok && h.b) || h.id}`), dugme("⬅ Geri", "/sosyal")],
     ]
   );
 }
@@ -223,80 +226,120 @@ const hesapNo = ({ kimlikler }, kanal) => (kimlikler[kanal] ||= numara(Object.va
 /** Yeni hesap bağlandı ve botta video duruyorsa eskilerin de yüklenebileceği söylenir. */
 const eskiNotu = async (o) => ((await paylasListe(o.env)).length ? "\n⏪ Eski videolarını da yüklemek için aşağıdan hesaba dokun." : "");
 
-/** Buffer'daki hesapları kayda geçirir; tanınan hesabın açık/kapalı durumu ve planı korunur. */
+/** Art arda bu kadar olumsuz yoklamadan önce Buffer bağlantısı ya da hesabı kopmuş sayılmaz: tek yanıt yüzünden Mert'ten bir şey istenmez. */
+const KOPMA = 2;
+// gonderemedi: Telegram videoyu geri çevirdi ama kanal sağlam görünüyor. Saatte bir denense video her seferinde yeniden düşerdi, günde bir bakılır.
+const kopukMu = (x) => Boolean(x.bozuk || (x.kopuk && !x.gonderemedi));
+const suphelimi = (x) => kopukMu(x) || Boolean(x.ret || x.yok);
+
+/**
+ * Buffer'daki hesapları kayda geçirir; tanınan hesabın açık/kapalı durumu, dili ve planı korunur. Buffer'da görünmeyen hesap silinmez,
+ * orada yeniden eklenince (yeni kimlikle gelir) ya da başka Buffer üyeliğinden bağlanınca ayarlarıyla geri döner.
+ */
 async function hesaplariYaz(o, baglanti, kanallar) {
   const token = await o.a.ytAccessToken(o.env).catch(() => null);
   const anaKanal = kanallar.some((k) => k.service === "youtube") && token ? (await kanalOku(o, token).catch(() => null))?.ad : null;
-  const kayit = await hesapOku(o);
+  const kayit = await hesapOku(o, true);
+  const once = JSON.stringify(kayit);
   const b = kayit.baglantilar.find((x) => x.sahip === baglanti.sahip) || { id: numara(kayit.baglantilar.map((x) => x.id), "b"), sahip: baglanti.sahip };
-  Object.assign(b, baglanti, { bozuk: false });
-  // Aynı hesap iki Buffer anahtarıyla da görünebilir: iki kez yazılırsa video ona iki kez giderdi.
-  const digerleri = kayit.hesaplar.filter((h) => h.b !== b.id && !kanallar.some((k) => k.id === h.kanal));
+  const duzeldi = b.bozuk;
+  Object.assign(b, baglanti, { bozuk: false, ret: 0 });
+  const bozuklar = new Set(kayit.baglantilar.filter((x) => x.bozuk).map((x) => x.id));
+  const ayniHesap = (h, k) => h.b && h.platform === k.service && (h.servis ? h.servis === k.serviceId : h.kullanici === k.name) && (h.b === b.id || bozuklar.has(h.b)) && !kanallar.some((x) => x.id === h.kanal);
   const yeniler = [];
   for (const k of kanallar.filter((x) => PLATFORMLAR[x.service])) {
-    const eski = kayit.hesaplar.find((h) => h.kanal === k.id);
-    const h = { ...eski, id: hesapNo(kayit, k.id), b: b.id, org: k.org, kanal: k.id, platform: k.service, ad: kisa(k.displayName || k.name, 40), kullanici: k.name, link: /^https:/.test(k.externalLink) ? k.externalLink : "", kopuk: k.isDisconnected, kilitli: k.isLocked, kisisel: k.service === "instagram" && k.type === "profile" };
+    const eski = kayit.hesaplar.find((h) => h.kanal === k.id) || kayit.hesaplar.find((h) => ayniHesap(h, k));
+    if (eski) kayit.kimlikler[k.id] = eski.id;
+    const h = { ...eski, id: hesapNo(kayit, k.id), b: b.id, org: k.org, kanal: k.id, servis: k.serviceId, yok: 0, platform: k.service, ad: kisa(k.displayName || k.name, 40), kullanici: k.name, link: /^https:/.test(k.externalLink) ? k.externalLink : "", kopuk: k.isDisconnected, kilitli: k.isLocked, kisisel: k.service === "instagram" && k.type === "profile" };
     h.ana = h.platform === "youtube" && Boolean(anaKanal) && [k.displayName, k.name].includes(anaKanal);
     h.acik = eski ? eski.acik : !h.ana;
     yeniler.push(h);
   }
-  await hesapYaz(o, { ...kayit, baglantilar: [...kayit.baglantilar.filter((x) => x.id !== b.id), b], hesaplar: [...digerleri, ...yeniler] });
-  return { yeni: yeniler.filter((h) => !kayit.hesaplar.some((x) => x.id === h.id)), hepsi: yeniler, eski: kayit.hesaplar.filter((h) => h.b === b.id) };
+  // Aynı hesap iki Buffer anahtarıyla da görünebilir: iki kez yazılırsa video ona iki kez giderdi.
+  const guncel = (h) => {
+    const yok = Math.min((h.yok || 0) + 1, KOPMA);
+    return yeniler.find((y) => y.id === h.id) || (h.b === b.id ? { ...h, yok, kopuk: yok >= KOPMA } : h);
+  };
+  const eskisi = (h) => kayit.hesaplar.find((x) => x.id === h.id);
+  const hesaplar = [...kayit.hesaplar.map(guncel), ...yeniler.filter((h) => !eskisi(h))];
+  const baglantilar = [...new Set([...kayit.baglantilar, b])].filter((x) => x === b || !x.bozuk || hesaplar.some((h) => h.b === x.id));
+  const yazilacak = { ...kayit, baglantilar, hesaplar };
+  if (JSON.stringify(yazilacak) !== once) await hesapYaz(o, yazilacak); // saatlik yoklama değişmeyen kaydı yeniden yazmaz
+  return {
+    yeni: yeniler.filter((h) => !eskisi(h)), hepsi: yeniler,
+    bozulan: hesaplar.filter((h) => h.b === b.id && eskisi(h) && engeli(h) && !engeli(eskisi(h))),
+    duzelen: yeniler.filter((h) => eskisi(h) && !engeli(h) && (duzeldi || eskisi(h).kopuk)),
+  };
 }
 
-/** Bağlı her Buffer hesabını yeniden okur. Döner: eklenenler, sonradan bozulanlar ve okunamayan bağlantının hatası. */
-async function yenile(o) {
-  const sonuc = { yeni: [], bozulan: [], hata: null };
-  for (const h of (await hesapOku(o)).hesaplar.filter((x) => x.gizli && !x.kopuk)) {
-    const kapandi = await kanalJetonu(o.env, await coz(o.env, h.gizli)).then(() => false, (x) => x.anahtar);
-    if (!kapandi) continue;
-    const kayit = await hesapOku(o);
-    Object.assign(kayit.hesaplar.find((x) => x.id === h.id), { kopuk: true });
-    await hesapYaz(o, kayit);
-    sonuc.bozulan.push(h);
+/** Tek hesabın alanlarını, yazmadan hemen önce yeniden okuyarak değiştirir. */
+async function hesapGuncelle(o, id, degisen) {
+  const kayit = await hesapOku(o, true);
+  const h = kayit.hesaplar.find((x) => x.id === id);
+  if (h) await hesapYaz(o, (Object.assign(h, degisen), kayit));
+}
+
+/**
+ * Bağlantıları yeniden yoklar (bak: hangileri). Sağlam çıkan kopuk hesap kendiliğinden geri döner ve düşen yüklemeleri sürer.
+ * Döner: eklenenler, sonradan bozulanlar, düzelenler, okunamayan bağlantının hatası; anahtar: Buffer anahtarı şimdi kopmuş sayıldı.
+ */
+async function yenile(o, bak = () => true) {
+  const sonuc = { yeni: [], bozulan: [], duzelen: [], hata: null, anahtar: false };
+  const { baglantilar, hesaplar } = await hesapOku(o);
+  for (const h of hesaplar.filter((x) => x.gizli && bak(x))) {
+    const kopuk = await kanalOturumu(o, h).then(() => false, (x) => (x.anahtar ? true : null));
+    if (kopuk === null || kopuk === Boolean(h.kopuk)) continue; // ağ hatası bir şey söylemez
+    await hesapGuncelle(o, h.id, { kopuk });
+    sonuc[kopuk ? "bozulan" : "duzelen"].push(h);
   }
-  for (const { id, kanal } of (await hesapOku(o)).hesaplar.filter((x) => x.platform === "telegram")) {
-    const bilgi = await kanalBilgisi(o, kanal);
-    const kayit = await hesapOku(o);
-    const h = kayit.hesaplar.find((x) => x.id === id);
-    if (!bilgi || !h) continue;
-    const duzeldi = h.kopuk && !bilgi.neden;
-    if (bilgi.neden && !h.kopuk) sonuc.bozulan.push(h);
-    await hesapYaz(o, (Object.assign(h, bilgi, { kopuk: Boolean(bilgi.neden) }), kayit));
-    if (duzeldi) await yenidenDene(o, "", [h]);
+  for (const h of hesaplar.filter((x) => x.platform === "telegram" && bak(x))) {
+    const bilgi = await kanalBilgisi(o, h.kanal);
+    if (!bilgi) continue;
+    if (Boolean(bilgi.neden) !== Boolean(h.kopuk)) sonuc[bilgi.neden ? "bozulan" : "duzelen"].push(h);
+    await hesapGuncelle(o, h.id, { ...bilgi, kopuk: Boolean(bilgi.neden), gonderemedi: undefined });
   }
-  for (const b of (await hesapOku(o)).baglantilar) {
+  for (const b of baglantilar.filter((x) => bak(x) || hesaplar.some((h) => h.b === x.id && bak(h)))) {
     try {
       const { sahip, kanallar } = await bufferHesaplari(await coz(o.env, b.gizli));
-      const { yeni, hepsi, eski } = await hesaplariYaz(o, { sahip }, kanallar);
+      const { yeni, bozulan, duzelen } = await hesaplariYaz(o, { sahip }, kanallar);
       sonuc.yeni.push(...yeni);
-      sonuc.bozulan.push(...hepsi.filter((h) => engeli(h) && eski.some((x) => x.id === h.id && !engeli(x))));
+      sonuc.bozulan.push(...bozulan);
+      sonuc.duzelen.push(...duzelen);
     } catch (h) {
       sonuc.hata = h;
       if (!h.anahtar || b.bozuk) continue;
-      const kayit = await hesapOku(o);
-      kayit.baglantilar.find((x) => x.id === b.id).bozuk = true;
+      const kayit = await hesapOku(o, true);
+      const kopan = kayit.baglantilar.find((x) => x.id === b.id);
+      if (!kopan) continue;
+      kopan.ret = (kopan.ret || 0) + 1;
+      kopan.bozuk = sonuc.anahtar = kopan.ret >= KOPMA;
       await hesapYaz(o, kayit);
-      sonuc.anahtar = true;
     }
   }
+  if (sonuc.duzelen.length) await yenidenDene(o, "", sonuc.duzelen);
   return sonuc;
+}
+/** "Yeniden bağla" yazan ekran açılmadan önce kopuk görünen bağlantı bir kez daha denenir: düzelmişse Mert'ten bir şey istenmez. */
+async function kopuklariDene(o) {
+  const { baglantilar, hesaplar } = await hesapOku(o);
+  if ([...baglantilar, ...hesaplar].some(kopukMu)) await yenile(o, kopukMu);
 }
 
 /** Google izni verilen ek kanalı kaydeder (anahtar.js izinGeldi). Aynı kanal yeniden bağlanırsa izni yenilenir, ayarları durur. */
-export async function ekKanal(o, { jeton, kanal, omur }) {
+export async function ekKanal(o, { jeton, kanal, biter }) {
   const geri = [[dugme("🔁 Başka Kanal Dene", "/sosyal bagla youtube"), dugme("⬅ Sosyal Medya", "/sosyal")]];
   const token = await o.a.ytAccessToken(o.env).catch(() => null);
   if (token && (await kanalOku(o, token).catch(() => null))?.id === kanal.id) {
     return ciz(o, ["⚠️ <b>BU ZATEN ANA KANALIN</b>", `Bot ${e(kisa(kanal.ad, 60))} kanalına kendiliğinden yüklüyor. Google'ın hesap seçme sayfasında öteki kanalı seç.`], geri);
   }
-  const kayit = await hesapOku(o);
+  const kayit = await hesapOku(o, true);
   let h = kayit.hesaplar.find((x) => x.gizli && x.kanal === kanal.id);
   if (!h) kayit.hesaplar.push((h = { id: hesapNo(kayit, kanal.id), platform: "youtube", kanal: kanal.id, acik: true, plan: null }));
-  Object.assign(h, { ad: kisa(kanal.ad, 40), gizli: await sifrele(o.env, jeton), kopuk: false, biter: omur ? Date.now() + omur * 86400000 : null });
+  Object.assign(h, { ad: kisa(kanal.ad, 40), gizli: await sifrele(o.env, jeton), kopuk: false, biter });
   await hesapYaz(o, kayit);
   await yenidenDene(o, "", [h]);
-  await anaEkran(o, `✅ Bağlandı: ${e(hesapAdi(h))}${omur ? `\n⏳ Google bu izni ${omur} gün sonra kapatır, çünkü uygulaman deneme modunda. Kalıcı olması için Google Cloud'da "Uygulamayı yayınla"ya bas, sonra kanalı bir kez daha bağla.` : ""}${await eskiNotu(o)}`);
+  if (biter) return hesapEkrani(o, h.id, "✅ Bağlandı, tek bir adım kaldı."); // Kalıcı Yap düğmesi o ekranda
+  await anaEkran(o, `✅ Bağlandı: ${e(hesapAdi(h))}\n${kaliciNotu()}${await eskiNotu(o)}`);
 }
 
 /** Mert'in seçtiği Telegram kanalı ya da grubu. Aynı kanal yeniden seçilirse ayarları durur, düşen yüklemeleri sürer. */
@@ -314,10 +357,10 @@ async function telegramKanali(o, kanal, dugmeyle = false) {
       bilgi ? "\nKanalını aç, adına dokun: Yöneticiler → Yönetici Ekle → bu botu seç, <b>mesaj paylaşma</b> izni açık kalsın. Sonra Yeniden Dene'ye bas." : null,
     ], [[dugme("🔄 Yeniden Dene", `/sosyal kanal ${kanal}`, "primary")], [dugme("⬅ Sosyal Medya", "/sosyal"), ANA]]);
   }
-  const kayit = await hesapOku(o);
+  const kayit = await hesapOku(o, true);
   let h = kayit.hesaplar.find((x) => x.platform === "telegram" && x.kanal === bilgi.kanal);
   if (!h) kayit.hesaplar.push((h = { id: hesapNo(kayit, bilgi.kanal), platform: "telegram", acik: true, plan: null }));
-  Object.assign(h, bilgi, { kopuk: false });
+  Object.assign(h, bilgi, { kopuk: false, gonderemedi: undefined });
   await hesapYaz(o, kayit);
   await yenidenDene(o, "", [h]);
   await hesapEkrani(o, h.id, "✅ Bağlandı. Bundan sonra yapman gereken bir şey yok.");
@@ -357,7 +400,7 @@ export async function sosyalYaniti(o, istem, metin, mesajNo) {
 
 // ───────── Komut ve zamanlayıcı ─────────
 async function hesapDegistir(o, id, degistir) {
-  const kayit = await hesapOku(o);
+  const kayit = await hesapOku(o, true);
   const h = kayit.hesaplar.find((x) => x.id === id);
   if (h) await hesapYaz(o, (degistir(h), kayit));
   await hesapEkrani(o, id);
@@ -374,7 +417,10 @@ export async function sosyalKomutu(cmd, parts, o) {
   else if (is === "yenile") {
     const { yeni, hata } = await yenile(o);
     await anaEkran(o, hata ? `⚠️ ${e(kisa(hataYazisi(hata), 200))}` : await bulundu(o, yeni));
-  } else if (is === "hesap") await hesapEkrani(o, id);
+  } else if (is === "hesap") {
+    await kopuklariDene(o);
+    await hesapEkrani(o, id);
+  }
   else if (is === "ac") await hesapDegistir(o, id, (h) => void (h.acik = deger === "1"));
   else if (is === "dil") await hesapDegistir(o, id, (h) => void (h.dil = SURUMLER[deger] ? deger : undefined));
   else if (is === "doldur") {
@@ -386,13 +432,13 @@ export async function sosyalKomutu(cmd, parts, o) {
   } else if (is === "gun" && /^[0-6]$/.test(deger)) await hesapDegistir(o, id, (h) => h.plan && (h.plan.gunler = cevir(h.plan.gunler, Number(deger))));
   else if (is === "saat" && TAKVIM_SAATLERI.includes(Number(deger))) await hesapDegistir(o, id, (h) => h.plan && (h.plan.saatler = cevir(h.plan.saatler, Number(deger))));
   else if (is === "kaldir") {
-    const kayit = await hesapOku(o);
+    const kayit = await hesapOku(o, true);
     const kalkan = kayit.hesaplar.filter((h) => h.b === id || h.id === id);
     if (deger !== "evet" && kalkan.length) {
       await ciz(o, ["🗑 <b>BAĞLANTI KALDIRILSIN MI?</b>", `Bu hesaplara yükleme durur: ${kalkan.map((h) => e(hesapAdi(h))).join(", ")}. Yayındaki videolar silinmez.`], [[dugme("✅ Evet, Kaldır", `/sosyal kaldir ${id} evet`, "danger"), dugme("❌ Vazgeç", "/sosyal")]]);
     } else {
       await hesapYaz(o, { ...kayit, baglantilar: kayit.baglantilar.filter((b) => b.id !== id), hesaplar: kayit.hesaplar.filter((h) => !kalkan.includes(h)) });
-      await anaEkran(o, kalkan.some((h) => h.platform === "telegram") ? "✅ Bağlantı kaldırıldı. İstersen botu kanalın yöneticilerinden de çıkarabilirsin." : "✅ Bağlantı kaldırıldı, anahtarı da silindi.");
+      await anaEkran(o, kalkan.some((h) => h.platform === "telegram") ? "✅ Bağlantı kaldırıldı. İstersen botu kanalın yöneticilerinden de çıkarabilirsin." : kayit.baglantilar.some((b) => b.id === id) || kalkan.some((h) => h.gizli) ? "✅ Bağlantı kaldırıldı, anahtarı da silindi." : "✅ Hesap listeden kaldırıldı.");
     }
   } else if (is === "videolar") await videolarEkrani(o);
   else if (is === "sonuc") await sonucEkrani(o);
@@ -413,20 +459,49 @@ export async function sosyalKomutu(cmd, parts, o) {
   } else if (is === "dosya") {
     const meta = await paylasMeta(o.env, id);
     if (!meta || !(await dosyayiYolla(o, id, meta))) await ciz({ ...o, messageId: null }, ["⚠️ Dosya gönderilemedi, kopyası artık botta olmayabilir."], [[dugme("📲 Sosyal Medya", "/sosyal")]]);
-  } else await anaEkran(o);
+  } else {
+    await kopuklariDene(o);
+    await anaEkran(o);
+  }
   return true;
 }
 
-/** Her 15 dakikada: vakti gelen videolar yüklenir. Günde bir kez bağlantılar yoklanır, kopan hesap video beklemeden haber verilir. */
+/** Yayın günlüğü için kısa durum. Günlük herkese açıktır: hesabın adı, adresi ve kimliği yazılmaz. */
+export async function baglantiDurumu(o) {
+  const gunler = (ms) => Math.round(ms / 86400000);
+  const [{ token, kapali, biter, kalici }, { baglantilar, hesaplar }] = await Promise.all([o.a.ytOturum(o.env), hesapOku(o)]);
+  const izin = kalici ? "süresiz izin" : biter ? `izin ${gunler(biter - Date.now())} gün sonra dolar` : "izin süresi bilinmiyor";
+  const bagli = o.env.YOUTUBE_BAGLANDI ? `, bottan bağlanalı ${gunler(Date.now() - o.env.YOUTUBE_BAGLANDI)} gün` : "";
+  return [
+    `YouTube ${token ? "açık" : kapali ? "kapalı" : "yanıt vermedi"} (${izin}${bagli})`,
+    ...baglantilar.map((b) => `Buffer anahtarı ${b.bozuk ? "geçersiz" : b.ret ? "bir kez tanınmadı" : "sağlam"}`),
+    ...hesaplar.map((h) => `${h.platform} ${h.yok ? "Buffer'da görünmüyor" : h.kopuk ? "kopuk" : engeli(h) && !h.ana ? "yükleme almıyor" : h.acik ? "sağlam" : "kapalı"}${h.biter ? ` (izin ${gunler(h.biter - Date.now())} gün sonra dolar)` : ""}`),
+  ].join("; ");
+}
+
+const YAKIN_MS = 2 * 86400000;
+/**
+ * Her 15 dakikada: vakti gelen videolar yüklenir. Günde bir kez bütün bağlantılar, sorunlu görünenler saatte bir yoklanır: kopan hesap
+ * video beklemeden haber verilir, düzelen kendiliğinden sürer. Gece yeni kopma aranmaz, yalnız kopuklar düzeldi mi diye bakılır.
+ */
 export async function sosyalZamanlayici(o) {
   if (await sosyalIlerlet(o)) return; // yoklama, yükleme olmayan ilk tura kalır: dış istek hakkı ortaktır
-  const { hesaplar } = await hesapOku(o);
+  const { baglantilar, hesaplar } = await hesapOku(o);
   if (!hesaplar.length) return; // Mert'in kendi videosu, bağlı hesap olmadan da ana kanala gider: iş yukarıda yürür
   await dolguIlerlet(o, hesaplar);
-  if (ist().getUTCHours() < YOKLAMA_SAATI || (await o.env.CHAT_MEMORY.get("sosyal_yoklama")) === gun(Date.now())) return;
-  await o.env.CHAT_MEMORY.put("sosyal_yoklama", gun(Date.now()));
-  await gunlukSonuc(o);
-  const { bozulan, anahtar } = await yenile(o);
-  if (anahtar) await anaEkran({ ...o, messageId: null }, "🔔 Buffer bağlantısı koptu.");
-  else if (bozulan.length) await anaEkran({ ...o, messageId: null }, `🔔 Yükleme alamayan hesap var: ${bozulan.map((h) => e(hesapAdi(h))).join(", ")}`);
+  const gece = ist().getUTCHours() < YOKLAMA_SAATI;
+  const gunluk = !gece && (await o.env.CHAT_MEMORY.get("sosyal_yoklama")) !== gun(Date.now());
+  const sorunlu = gece ? kopukMu : suphelimi;
+  if (!gunluk && (ist().getUTCMinutes() >= 15 || ![...baglantilar, ...hesaplar].some(sorunlu))) return;
+  if (gunluk) {
+    await o.env.CHAT_MEMORY.put("sosyal_yoklama", gun(Date.now()));
+    await gunlukSonuc(o);
+  }
+  const { bozulan, duzelen, anahtar } = await yenile(o, gunluk ? undefined : sorunlu);
+  const yeniMesaj = { ...o, messageId: null }, adlari = (liste) => liste.map((h) => e(hesapAdi(h))).join(", ");
+  if (anahtar) await anaEkran(yeniMesaj, "🔔 Buffer bağlantısı koptu.");
+  else if (bozulan.length) await anaEkran(yeniMesaj, `🔔 Yükleme alamayan hesap var: ${adlari(bozulan)}`);
+  else if (duzelen.length) await anaEkran(yeniMesaj, `✅ Bağlantısı kendiliğinden düzeldi, yapman gereken bir şey yok: ${adlari(duzelen)}`);
+  if (!gunluk) return;
+  for (const h of hesaplar.filter((x) => x.gizli && !x.kopuk && x.biter > Date.now() && x.biter < Date.now() + YAKIN_MS)) await hesapEkrani(yeniMesaj, h.id, "⏳ <b>BU KANALIN İZNİ KAPANMAK ÜZERE</b>");
 }

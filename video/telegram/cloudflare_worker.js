@@ -69,7 +69,7 @@ import { araOku, sessizKomutu, sessizMi, sessizYaniti } from "./sessiz.js";
 import { nobetTut, onKontrol } from "./nobetci.js";
 import { bostaKalaniKapat, bostaSn, kapanmaKomutu, kapanmaYaniti, sureOku } from "./kapanma.js";
 import { okunusOku, telaffuzKomutu, telaffuzYaniti } from "./telaffuz.js";
-import { kanalIletisi, sosyalKomutu, sosyalYaniti, sosyalZamanlayici } from "./sosyal.js";
+import { baglantiDurumu, kanalIletisi, sosyalKomutu, sosyalYaniti, sosyalZamanlayici } from "./sosyal.js";
 import { kopyaKapagi, kopyaYazisi } from "./sosyal_kopya.js";
 import { videoMesaji, videosu } from "./sosyal_video.js";
 import { ornekHikaye } from "./ornek.js";
@@ -5936,8 +5936,8 @@ export default {
       const nobetSaati = (x) => (x ? new Date(x.ts).toISOString() : "");
       // Dışarıdan yalnız ayakta olduğu ve son turunun saati görülür: dış nöbetçi (video/nobetci) zamanlayıcının durduğunu bu saatten anlar.
       if (!(await onarimYetkisi(request, env))) return Response.json({ ok: true, nobet: nobetSaati(await kvGet(env, "nobetci", null, "json")) });
-      const [koruma, dogrulandi, yayin_modu, hazir, runpod, yazar, ortak, koc, nobet, dis_nobet, ders, runpod_yetki] = await Promise.all([kvGet(env, "webhook_koruma", "kurulmadi"), kvGet(env, "webhook_dogrulandi"), yayinModu(env), hazirOku(env), kvGet(env, "runpod_yol", ""), kvGet(env, "yazar_gun", ""), ortakCalisiyor(env), kvGet(env, "koc", null, "json"), kvGet(env, "nobetci", null, "json"), kvGet(env, "dis_nobet", ""), kvGet(env, "kanal_dersi", null, "json"), v2Yetkisi(env)]);
-      return Response.json({ ok: true, webhook_koruma: koruma, telegram_anahtarla_ulasti: Boolean(dogrulandi), yayin_modu, runpod, runpod_yetki, yazar, ortak, koc: kocDurumu(koc, ders?.hata), nobet: nobetSaati(nobet), dis_nobet, hazir_senaryo: hazir.liste.length, hazir_puan: hazir.liste.map((x) => x.puan ?? null), hazirlik: `${hazir.gun} ${hazir.deneme}. deneme: ${hazir.son}` });
+      const [koruma, dogrulandi, yayin_modu, hazir, runpod, yazar, ortak, koc, nobet, dis_nobet, ders, runpod_yetki, baglanti] = await Promise.all([kvGet(env, "webhook_koruma", "kurulmadi"), kvGet(env, "webhook_dogrulandi"), yayinModu(env), hazirOku(env), kvGet(env, "runpod_yol", ""), kvGet(env, "yazar_gun", ""), ortakCalisiyor(env), kvGet(env, "koc", null, "json"), kvGet(env, "nobetci", null, "json"), kvGet(env, "dis_nobet", ""), kvGet(env, "kanal_dersi", null, "json"), v2Yetkisi(env), baglantiDurumu(panelOrtami(env)).catch(() => "")]);
+      return Response.json({ ok: true, webhook_koruma: koruma, telegram_anahtarla_ulasti: Boolean(dogrulandi), yayin_modu, runpod, runpod_yetki, yazar, ortak, koc: kocDurumu(koc, ders?.hata), baglanti, nobet: nobetSaati(nobet), dis_nobet, hazir_senaryo: hazir.liste.length, hazir_puan: hazir.liste.map((x) => x.puan ?? null), hazirlik: `${hazir.gun} ${hazir.deneme}. deneme: ${hazir.son}` });
     }
     if (request.method !== "POST") {
       return new Response(null, { status: 404 });

@@ -4,12 +4,14 @@
  * Yenisi KV'de şifreli durur ("anahtarlar", AES-GCM; şifrenin anahtarı bot jetonundan türetilir) ve Worker'ın sırrının yerine geçer.
  * Sır sonradan Cloudflare'de değiştirilirse kayıt bırakılır: en son yenilenen geçerlidir.
  */
-import { ANA, ciz, dugme, e, hataYazisi, kanalOku, kisa } from "./panel.js";
+import { ANA, baglanti, ciz, dugme, e, hataYazisi, kanalOku, kisa } from "./panel.js";
+import { kocTazele } from "./koc.js";
+import { dayanikliKv } from "./kv.js";
 import { GROQ } from "./model.js";
 import { podListesi, v2Yetkisi } from "./runpod.js";
 import { sessizYukle } from "./sessiz.js";
 import { ekKanal } from "./sosyal.js";
-import { anaKanalYaz } from "./sosyal_platform.js";
+import { anaKanalYaz, izinBitti, KALICI_ADIM, kaliciSayfasi } from "./sosyal_platform.js";
 
 const KAYIT = "anahtarlar";
 const ESKI_ANAHTAR_MS = 12 * 3600000; // açık podun taşıdığı eski RunPod anahtarı bu kadar daha geçer
@@ -21,7 +23,6 @@ const IZINLER = [YT_IZNI, "https://www.googleapis.com/auth/youtube.readonly", RA
 const YT_JETON = "https://oauth2.googleapis.com/token";
 // Google izni yalnız istemcide kayıtlı adrese yollar. İlki "Masaüstü uygulaması" istemcisinde kayıtsız da geçer, ikincisi web istemcisinde.
 const GERI = ["http://127.0.0.1:8765/", "https://developers.google.com/oauthplayground"];
-const YAYINLA = "https://console.cloud.google.com/auth/audience";
 
 const ANAHTARLAR = {
   groq: {
@@ -106,12 +107,13 @@ export const podunJetonu = (env, istek) =>
 const bellek = new WeakMap(); // KV → { ts, degerler }: her istekte yeniden okunup çözülmesin
 
 async function kayitCoz(env) {
-  const kayit = (await env.CHAT_MEMORY.get(KAYIT, { type: "json" })) || {};
+  const kayit = (await dayanikliKv(env).CHAT_MEMORY.get(KAYIT, { type: "json" })) || {};
   const degerler = {};
   for (const [ad, k] of Object.entries(kayit)) {
     if (k.iz !== (await iz(env[ad]))) continue; // sır Cloudflare'de sonradan yenilenmiş
     const acik = await coz(env, k.v);
     if (acik) degerler[ad] = acik;
+    if (acik && ad === "YOUTUBE_REFRESH_TOKEN") Object.assign(degerler, { YOUTUBE_BITER: k.biter, YOUTUBE_BAGLANDI: k.ts });
     if (acik && k.eski && Date.now() - k.ts < ESKI_ANAHTAR_MS) degerler.POD_ESKI_ANAHTAR = await coz(env, k.eski);
   }
   return degerler;
@@ -122,20 +124,32 @@ export async function anahtarliEnv(ham, env) {
   if (!ham.CHAT_MEMORY) return env;
   let b = bellek.get(ham.CHAT_MEMORY);
   if (!b || Date.now() - b.ts > BELLEK_MS) {
-    const [degerler] = await Promise.all([kayitCoz(ham).catch(() => b?.degerler || {}), sessizYukle(ham).catch(() => {})]);
-    bellek.set(ham.CHAT_MEMORY, (b = { ts: Date.now(), degerler }));
+    const [degerler] = await Promise.all([kayitCoz(ham).catch(() => null), sessizYukle(ham).catch(() => {})]);
+    if (degerler) bellek.set(ham.CHAT_MEMORY, (b = { ts: Date.now(), degerler }));
+    else b ||= { degerler: {}, okunamadi: true };
   }
-  return { ...env, ...b.degerler, HAM_ENV: ham, ESKI_POD_OLMAZ: Boolean(b.degerler.RUNPOD_API_KEY || b.degerler.YOUTUBE_REFRESH_TOKEN) };
+  return { ...env, ...b.degerler, HAM_ENV: ham, KAYIT_OKUNAMADI: b.okunamadi, ESKI_POD_OLMAZ: Boolean(b.degerler.RUNPOD_API_KEY || b.degerler.YOUTUBE_REFRESH_TOKEN) };
 }
 
-/** podda: açık pod şu anki anahtarla çalışıyor, bir süre o da geçerli kalsın. */
-async function sakla(env, ad, deger, podda = false) {
+/** Google elimizdeki izni reddetti: Mert az önce yeniden bağladıysa bu bellek eskidir, kayıt baştan okunur. Döner: farklı bir izin bulundu mu. */
+async function izniTazele(env) {
+  if (!env.HAM_ENV) return false;
+  const degerler = await kayitCoz(env.HAM_ENV).catch(() => null);
+  if (!degerler) return void (env.KAYIT_OKUNAMADI = true);
+  bellek.set(env.HAM_ENV.CHAT_MEMORY, { ts: Date.now(), degerler });
+  if (!degerler.YOUTUBE_REFRESH_TOKEN || degerler.YOUTUBE_REFRESH_TOKEN === env.YOUTUBE_REFRESH_TOKEN) return false;
+  Object.assign(env, degerler);
+  return true;
+}
+
+/** podda: açık pod şu anki anahtarla çalışıyor, bir süre o da geçerli kalsın. biter: YouTube izninin son anı, süresizse 0. */
+async function sakla(env, ad, deger, { podda = false, biter } = {}) {
   const ham = env.HAM_ENV;
   const eski = podda ? env[ad] : undefined;
-  const kayit = (await env.CHAT_MEMORY.get(KAYIT, { type: "json" })) || {};
-  await env.CHAT_MEMORY.put(KAYIT, JSON.stringify({ ...kayit, [ad]: { v: await sifrele(env, deger), iz: await iz(ham[ad]), ts: Date.now(), ...(eski && { eski: await sifrele(env, eski) }) } }));
+  const kayit = (await env.CHAT_MEMORY.get(KAYIT, { type: "json", kesin: true })) || {};
+  await env.CHAT_MEMORY.put(KAYIT, JSON.stringify({ ...kayit, [ad]: { v: await sifrele(env, deger), iz: await iz(ham[ad]), ts: Date.now(), biter, ...(eski && { eski: await sifrele(env, eski) }) } }));
   // KV başka bölgede bir dakika eski kalabilir: burada yeni değer hemen geçerli olsun.
-  bellek.set(ham.CHAT_MEMORY, { ts: Date.now(), degerler: { ...bellek.get(ham.CHAT_MEMORY)?.degerler, [ad]: deger, ...(ad === "RUNPOD_API_KEY" && { POD_ESKI_ANAHTAR: eski }) } });
+  bellek.set(ham.CHAT_MEMORY, { ts: Date.now(), degerler: { ...bellek.get(ham.CHAT_MEMORY)?.degerler, [ad]: deger, ...(ad === "RUNPOD_API_KEY" && { POD_ESKI_ANAHTAR: eski }), ...(ad === "YOUTUBE_REFRESH_TOKEN" && { YOUTUBE_BITER: biter, YOUTUBE_BAGLANDI: Date.now() }) } });
   env[ad] = deger;
 }
 
@@ -150,13 +164,25 @@ const jetonIste = (env, alanlar) =>
 // Google deneme modundaki uygulamanın iznini 7 günde kapatır ve kalan süreyi saniye olarak yazar.
 const bitisi = (d) => (d.refresh_token_expires_in ? Date.now() + d.refresh_token_expires_in * 1000 : null);
 
-/** token: geçerli jeton ya da null. kapali: Google girişi kesin reddetti, yeniden bağlanmadan düzelmez (ağ hatası kapalı sayılmaz). biter: iznin son günü biliniyorsa zamanı. */
+/**
+ * token: geçerli jeton ya da null. kapali: Google girişi kesin reddetti, yeniden bağlanmadan düzelmez (ağ hatası kapalı sayılmaz).
+ * biter: iznin son günü biliniyorsa zamanı. kalici: izin süresiz verildi; ikisi de yoksa süresi bilinmiyor.
+ */
 export async function ytOturum(env) {
   if (!env.YOUTUBE_CLIENT_ID || !env.YOUTUBE_CLIENT_SECRET || !env.YOUTUBE_REFRESH_TOKEN) return { token: null, kapali: true };
-  const d = await jetonIste(env, { refresh_token: env.YOUTUBE_REFRESH_TOKEN, grant_type: "refresh_token" }).catch(() => ({}));
-  if (d.access_token) return { token: d.access_token, kapali: false, biter: bitisi(d) };
-  return { token: null, kapali: /^(?:invalid_grant|invalid_client|unauthorized_client|deleted_client)$/.test(d.error) };
+  const iste = () => jetonIste(env, { refresh_token: env.YOUTUBE_REFRESH_TOKEN, grant_type: "refresh_token" }).catch(() => ({}));
+  let d = await iste();
+  if (izinBitti(d.error) && (await izniTazele(env))) d = await iste();
+  if (d.access_token) return { token: d.access_token, kapali: false, biter: bitisi(d) || env.YOUTUBE_BITER || null, kalici: env.YOUTUBE_BITER === 0 && !bitisi(d) };
+  return { token: null, kapali: izinBitti(d.error) && !env.KAYIT_OKUNAMADI };
 }
+
+/** İzin süreliyse neden kapanacağı ve bir daha istenmemesi için yapılacak, süresizse kalıcı olduğu. */
+export const kaliciNotu = (biter) =>
+  biter
+    ? `⏳ Google bu izni ${Math.max(1, Math.round((biter - Date.now()) / 86400000))} gün sonra kapatır, çünkü uygulaman deneme modunda.\n♾ Bir daha istememem için: <b>Kalıcı Yap</b>'a bas, ${KALICI_ADIM} de. Sonra son bir kez <b>Yeniden Bağla</b>.`
+    : "♾ Bu bağlantı kalıcı, yeniden bağlaman gerekmez.";
+export const kaliciTuslari = (env, komut) => [baglanti("♾ Kalıcı Yap", kaliciSayfasi(env)), dugme("🔁 Yeniden Bağla", komut)];
 
 const izinAdresi = (env, { geri, durum, soru }) =>
   `https://accounts.google.com/o/oauth2/v2/auth?${new URLSearchParams({
@@ -189,18 +215,18 @@ export async function youtubeBagla(o, ek = false) {
     return ciz(o, ["⚠️ <b>GOOGLE DÖNÜŞ ADRESİNİ KABUL ETMİYOR</b>", "", "Google Cloud'da botun istemcisini aç, \"Yetkilendirilmiş yönlendirme URI'leri\"ne şunu ekle, kaydet ve yeniden dene:", `<code>${GERI[1]}</code>`], [[{ text: "🔧 Google Cloud", url: "https://console.cloud.google.com/auth/clients" }], [dugme("🔄 Yeniden Dene", ek ? "/sosyal bagla youtube" : "/youtube_bagla"), ANA]]);
   }
   await env.CHAT_MEMORY.put("yt_izin", JSON.stringify({ ...istek, ts: Date.now() }), { expirationTtl: IZIN_SN });
+  // Google uygulaması yayınlanmadan verilen izin 7 günde kapanır. Yayınlandığı yalnız süresiz bir izin görülünce bilinir; bilinmiyorsa önce o adım istenir.
+  const { kalici } = await ytOturum(env);
+  const adimlar = [
+    kalici ? null : `<b>Kalıcı Yap</b>'a bas, ${KALICI_ADIM} de. Bir kez yapılır; yapmazsan Google bağlantıyı 7 günde bir kapatır. "Üretimde" (In production) yazıyorsa zaten yapılmıştır.`,
+    `<b>Google'da İzin Ver</b>'e bas, ${ek ? "ekleyeceğin kanalın" : "kanalının"} Google hesabını seç ve izin ver. Sayfa Telegram'ın içinde açılıp hata verirse menüsünden "Tarayıcıda aç" de.`,
+    "\"Google bu uygulamayı doğrulamadı\" yazarsa \"Gelişmiş\"e, sonra \"git\" yazan bağlantıya bas. Uygulama senin. Kutular çıkarsa hepsini işaretle.",
+    sonAdim(istek),
+  ].filter(Boolean);
   await ciz(
     o,
-    [
-      ek ? "▶️ <b>BAŞKA YOUTUBE KANALI EKLE</b>" : "🔑 <b>YOUTUBE'U BAĞLA</b>",
-      "",
-      `1. Aşağıdaki düğmeye bas, ${ek ? "ekleyeceğin kanalın" : "kanalının"} Google hesabını seç ve izin ver. Sayfa Telegram'ın içinde açılıp hata verirse menüsünden "Tarayıcıda aç" de.`,
-      "2. \"Google bu uygulamayı doğrulamadı\" yazarsa \"Gelişmiş\"e, sonra \"git\" yazan bağlantıya bas. Uygulama senin. Kutular çıkarsa hepsini işaretle.",
-      `3. ${sonAdim(istek)}`,
-      "",
-      "<i>Bağlantı bir saat geçerli.</i>",
-    ],
-    [[{ text: "🔑 Google'da İzin Ver", url: izinAdresi(env, istek) }], [ANA]]
+    [ek ? "▶️ <b>BAŞKA YOUTUBE KANALI EKLE</b>" : "🔑 <b>YOUTUBE'U BAĞLA</b>", "", ...adimlar.map((a, i) => `${i + 1}. ${a}`), "", "<i>İzin sayfası bir saat geçerli.</i>"],
+    [kalici ? null : [baglanti("♾ Kalıcı Yap", kaliciSayfasi(env))], [baglanti("🔑 Google'da İzin Ver", izinAdresi(env, istek))], [ANA]]
   );
 }
 
@@ -209,11 +235,14 @@ const sonAdim = ({ geri }) =>
     ? "Sonunda <b>açılmayan bir sayfa</b> gelir, bu doğru. Adres çubuğundaki adresin tamamını (127.0.0.1 ile başlar) kopyala ve buraya gönder."
     : "Sonunda Google'ın bir sayfası açılır, orada hiçbir düğmeye basma. Adres çubuğundaki adresin tamamını kopyala ve buraya gönder.";
 /** Google'a yollanmış, dönüş adresi henüz gelmemiş izin; yoksa null. */
-export const bekleyenIzin = (env) => env.CHAT_MEMORY.get("yt_izin", { type: "json" });
+export async function bekleyenIzin(env) {
+  const istek = await env.CHAT_MEMORY.get("yt_izin", { type: "json" });
+  return istek && Date.now() - istek.ts < IZIN_SN * 1000 ? istek : null; // ortak kayıtta ömür yoktur (kv.js)
+}
 
 /** "Oldu mu", "YouTube bağlı mı": bağlıysa kanalını, yarım kaldıysa kalan adımı söyler, hiç başlamadıysa bağlamayı başlatır. */
 async function youtubeDurumu(o) {
-  const [{ token, kapali, biter }, istek] = await Promise.all([ytOturum(o.env), bekleyenIzin(o.env)]);
+  const [{ token, kapali, biter, kalici }, istek] = await Promise.all([ytOturum(o.env), bekleyenIzin(o.env)]);
   const kanal = token && (await kanalOku(o, token).catch(() => null));
   const ek = Boolean(istek?.durum.endsWith(EK));
   const yarim = istek?.geri && (ek || !token);
@@ -223,10 +252,10 @@ async function youtubeDurumu(o) {
     [
       token ? "✅ <b>YOUTUBE BAĞLI</b>" : kapali ? "⏳ <b>YOUTUBE HENÜZ BAĞLANMADI</b>" : "🟡 <b>YOUTUBE ŞU AN YANIT VERMİYOR</b>",
       token ? (kanal ? `📺 Kanal: <b>${e(kisa(kanal.ad, 60))}</b>. Videolar bu kanala yüklenir.` : "Oturum açık, videolar kanalına yüklenir.") : kapali ? null : "Bağlantı kopmuş görünmüyor, birazdan yeniden sor.",
-      biter ? `⏳ Google bu izni ${Math.max(1, Math.round((biter - Date.now()) / 86400000))} gün sonra kapatır, o zaman yeniden bağlarsın.` : null,
+      biter || kalici ? kaliciNotu(biter) : null,
       yarim ? `${token ? "\nEkleyeceğin öteki kanal henüz bağlanmadı. " : ""}Google'da izin verdiysen tek adım kaldı.\n\n👉 ${sonAdim(istek)}\n\nİzin vermediysen önce aşağıdaki düğmeye bas.` : null,
     ],
-    [yarim ? [{ text: "🔑 Google'da İzin Ver", url: izinAdresi(o.env, istek) }] : null, [ANA]]
+    [yarim ? [{ text: "🔑 Google'da İzin Ver", url: izinAdresi(o.env, istek) }] : null, biter ? kaliciTuslari(o.env, "/youtube_bagla") : null, [ANA]]
   );
 }
 
@@ -246,19 +275,21 @@ async function izinGeldi(o, metin) {
   if (d.scope && !d.scope.includes(YT_IZNI)) return olmadi("İzin sayfasındaki YouTube kutusu işaretlenmemiş. Baştan başla ve kutuların hepsini işaretle.");
   const kanal = await kanalOku(o, d.access_token);
   if (!kanal) return olmadi("Bu Google hesabında YouTube kanalı görünmüyor. Baştan başla ve kanalının hesabını seç.");
-  const gun = d.refresh_token_expires_in && Math.round(d.refresh_token_expires_in / 86400);
-  if (ek) return ekKanal(o, { jeton: d.refresh_token, kanal, omur: gun });
-  await sakla(env, "YOUTUBE_REFRESH_TOKEN", d.refresh_token);
+  const biter = bitisi(d);
+  if (ek) return ekKanal(o, { jeton: d.refresh_token, kanal, biter });
+  await sakla(env, "YOUTUBE_REFRESH_TOKEN", d.refresh_token, { biter: biter || 0 });
   await anaKanalYaz(env, kanal);
+  await kocTazele(env.CHAT_MEMORY).catch(() => {});
   await ciz(
     o,
     [
       "✅ <b>YOUTUBE BAĞLANDI</b>",
       `📺 Kanal: <b>${e(kisa(kanal.ad, 60))}</b>. Videolar bundan sonra bu kanala yüklenir.`,
       d.scope && !d.scope.includes(RAPOR_IZNI) ? "ℹ️ İzlenme raporu iznini vermedin: videolar yine yüklenir, yalnız izlenme süresi okunamaz." : null,
-      ...(gun ? ["", `⏳ Google bu izni ${gun} gün sonra kapatır, çünkü uygulaman deneme modunda. Kalıcı olması için Google Cloud'da "Uygulamayı yayınla"ya bas, sonra bir kez daha bağla.`] : []),
+      "",
+      kaliciNotu(biter),
     ],
-    [gun ? [{ text: "📢 Uygulamayı Yayınla", url: YAYINLA }] : null, [dugme("🔁 Başka Kanal Bağla", "+/youtube_bagla"), dugme("🎥 Son Üretimler", "+/gecmis")], [ANA]]
+    [biter ? kaliciTuslari(env, "+/youtube_bagla") : null, [biter ? null : dugme("🔁 Başka Kanal Bağla", "+/youtube_bagla"), dugme("🎥 Son Üretimler", "+/gecmis")].filter(Boolean), [ANA]]
   );
 }
 
@@ -285,7 +316,7 @@ export async function anahtarYaniti(o, metin, mesajNo) {
   const uyari = silindi ? null : "🧹 Mesajını silemedim, içinde anahtar olduğu için sen sil.";
   try {
     const not = await x.dene({ ...env, [x.sir]: metin }, o);
-    await sakla(env, x.sir, metin, x === ANAHTARLAR.runpod && Boolean(not));
+    await sakla(env, x.sir, metin, { podda: x === ANAHTARLAR.runpod && Boolean(not) });
     await ciz(o, ["✅ <b>ANAHTAR YENİLENDİ</b>", `${x.ad} artık yeni anahtarla çalışıyor.`, not || null, uyari], [[dugme("🩺 Sistem", "+/sistem"), ANA]]);
   } catch (h) {
     await ciz(o, ["⚠️ <b>ANAHTAR DEĞİŞMEDİ</b>", `${x.ad}: ${e(kisa(hataYazisi(h), 120))}. Eskisi duruyor.`, uyari], [[dugme("🔑 Anahtarlar", "+/anahtarlar"), ANA]]);

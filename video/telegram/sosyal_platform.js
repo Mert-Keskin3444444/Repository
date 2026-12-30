@@ -1,4 +1,16 @@
 // Sosyal medya platformları. Hiçbir şey içe aktarmaz: menü de sosyal medya dosyaları da buradan okur, halka oluşmaz.
+/** Google'ın yanıtı iznin gerçekten bittiğini mi söylüyor? Ağ hatası, dolan sınır ya da bozuk istek izni bitirmez: hesap yeniden istenmez. */
+export const izinBitti = (kod) => /^(?:invalid_grant|invalid_client|unauthorized_client|deleted_client)$/.test(kod);
+
+/**
+ * Google Cloud'un botun kendi projesindeki sayfası. İstemci kimliği proje numarasıyla başlar: Mert başka projede aramasın.
+ * kalici: uygulama "deneme" modunda kaldıkça Google verdiği her izni 7 günde kapatır; bu sayfadaki "Uygulamayı yayınla" süreyi kaldırır.
+ */
+const googleSayfasi = (env, yol) => `https://console.cloud.google.com/${yol}${((no) => (no ? `?project=${no}` : ""))(/^(\d{6,})-/.exec(env.YOUTUBE_CLIENT_ID)?.[1])}`;
+export const kaliciSayfasi = (env) => googleSayfasi(env, "auth/audience");
+export const raporSayfasi = (env) => googleSayfasi(env, "apis/library/youtubeanalytics.googleapis.com");
+export const KALICI_ADIM = 'açılan Google sayfasında <b>Uygulamayı yayınla</b> (Publish app), sonra <b>Onayla</b> (Confirm)';
+
 export const PLATFORMLAR = {
   tiktok: { ad: "TikTok", simge: "🎵", sinir: 2200 },
   instagram: { ad: "Instagram", simge: "📸", sinir: 2200 },

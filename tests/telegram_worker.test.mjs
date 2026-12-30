@@ -4621,6 +4621,19 @@ test("KV başka bölgede eski kalsa da kuyruk doğru okunur; ortak kayda ulaşı
   assert.deepEqual((await b.kuyrukta()).map((x) => x.id), ["a1", "b2"]);
 });
 
+test("bağlı hesaplar ve yenilenen izinler ortak kayıttadır; üstüne yazılacak kayda ulaşılamazsa eski kopya verilmez", async () => {
+  const b = nesneli();
+  const kv = dayanikliKv(b.env).CHAT_MEMORY;
+  for (const ad of ["sosyal_hesap", "anahtarlar", "yt_izin"]) {
+    await kv.put(ad, '{"n":2}');
+    b.store.set(ad, '{"n":1}');
+    assert.deepEqual(await kv.get(ad, { type: "json", kesin: true }), { n: 2 }, ad);
+  }
+  b.env.ORTAK.get = () => ({ fetch: async () => { throw new Error("overloaded"); } });
+  assert.deepEqual(await kv.get("sosyal_hesap", { type: "json" }), { n: 1 }, "ekran kopyayla da açılır");
+  await assert.rejects(kv.get("sosyal_hesap", { type: "json", kesin: true }), /overloaded/);
+});
+
 test("botun kendi yazdığı özelliğin kaydı da ortaktır: zamanlayıcı bir dakika önce eklenen satırı ezmez", async () => {
   const b = nesneli();
   const kv = dayanikliKv(b.env).CHAT_MEMORY;
