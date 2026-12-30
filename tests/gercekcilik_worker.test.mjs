@@ -331,6 +331,18 @@ test("rengi yazılmayan kilim her sahnede aynı renktir; rengi, malzemesi ya da 
   assert.doesNotMatch(yaz({ ad: "the iron needle", tarif: "a long thin iron needle with a round eye, a worn tip and a wool rug thread" }, "She pushes the iron needle through the ancient rug, leaning forward")[0], /faded red/);
 });
 
+test("finalde çekilen örtü eşyanın tarifinde durmaz, un yüze değil giysiye yazılır", () => {
+  const ASCI = "A man in his late 60s, stout build, weathered face with deep wrinkles and grey stubble, wearing a long coarse linen tunic, charcoal grey wool trousers and worn brown leather boots; his skin is perpetually dusted with fine white flour";
+  const HAMUR = { ad: "the dough", tarif: "a massive, soft mound of pale white dough, covered by a thin linen cloth" };
+  const yaz = (son, nesne = HAMUR, karakter = ASCI) => olc({ ...paket({ nesne, karakter }), sahneler: ["He kneads the dough on the wooden table, shoulders heaving", "He lifts the dough with both arms, back bending", son].map((x) => ({ yer: "", ara: "", seslendirme: "Yaşlı aşçı hamuru fırtınadan önce hazırlamaya çalıştı!", prompt: `${x}. Dust drifts past his face. Waist-up medium tracking shot, 35mm lens.` })) }, "sinematik", "Yaşlı aşçı hamur yoğurur").sahneler[0].prompt;
+  const a = yaz("He pulls the thin linen cloth over the dough, arms stretching");
+  assert.match(a, /Key object: the dough, a massive, soft mound of pale white dough\. /);
+  assert.match(a, /leather boots; faint traces of fine white flour on his sleeves\. /);
+  // Örtüsüne dokunulmayan eşya örtülü kalır; kurumlu yüz madencinin kendisidir.
+  assert.match(yaz("He pushes the dough toward the oven, back bending"), /covered by a thin linen cloth/);
+  assert.match(yaz("He pushes the dough toward the oven, back bending", HAMUR, ASCI.replace("fine white flour", "black coal soot")), /his skin is perpetually dusted with black coal soot/);
+});
+
 test("tek yanlı ayrıntının yanı yazılır, yüz ifadesi tarifte donmaz, geçici hâl kişinin adında kalmaz", () => {
   const KOSUCU = "A man in his early twenties, athletic build, tanned skin, short dark hair, amber eyes, wearing a cobalt blue jersey, charcoal shorts";
   const BLADE = `${KOSUCU} and a matte black carbon-fiber prosthetic running blade with an orange shock absorber`;
