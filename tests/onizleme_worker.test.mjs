@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import { test } from "node:test";
+import { kurucuBaglantisi } from "../video/telegram/site.js";
 import { ortakStil, sahneIstegiUygula, sahneYaniti, secilenSahneler } from "../video/telegram/onizleme.js";
 import { nesneTaklit } from "./nesne_taklit.mjs";
 
@@ -139,12 +140,14 @@ test("günlük hak senaryo yazarına kalır: sınır dolunca çizilmez", async (
   assert.equal(cf.album().length, 0);
 });
 
-test("çizilemeyen sahne ötekileri durdurmaz ve yarım albüm saklanmaz", async () => {
+test("çizilemeyen sahne ötekileri durdurmaz ve yarım albüm bütünmüş gibi yeniden yollanmaz", async () => {
   const b = kur({ cizim: (_, i) => { if (i === 2) throw new Error("model hatası"); } });
   await b.kos("/onizle a1");
   assert.deepEqual(b.album()[0].medya.map((x) => x.caption), ["1/3 • Söz 1", "3/3 • Söz 3"]);
   assert.match(b.metin(), /3 sahnenin 2 tanesi/);
-  assert.equal(b.json("onizleme:a1"), null);
+  assert.deepEqual([b.json("onizleme:a1").eksik, b.json("onizleme:a1").kareler.map((x) => x.n)], [true, [0, 2]]);
+  await b.kos("/onizle a1");
+  assert.deepEqual([b.cizilen.length, b.album()[1].medya.length, b.json("onizleme:a1").eksik], [8, 3, undefined], "yeni istek eksik sahneyi de çizer");
   const tek = kur({ kuyruk: [is("t", 1)] });
   await tek.kos("/onizle t");
   assert.equal(tek.album()[0].metod, "sendPhoto");
@@ -279,7 +282,8 @@ test("asistan aynı yoldan numarayla değiştirir: olmayan sahnede kuyruğa doku
   assert.equal(b.cizilen.length, 2);
 });
 
-test("uçtan uca: numaraya basılır, yanıt yazarda işlenir, gerçek sahneDegistir yalnız o sahneyi değiştirir", async () => {
+/** Gerçek sahneDegistir'in kabul ettiği tam senaryo; modelin yanıtı zinciri çana çevirir. */
+function canli(isEk = {}, ek = {}) {
   const karakter = "A man in his late sixties, stout build, thick white beard, grey eyes behind round glasses, wearing a worn brown leather apron over a cream linen shirt, dark wool trousers and brown leather boots";
   const dunya = "A narrow stone harbor in bright daylight under a clear pale blue sky. The calm green sea lies on the left, the red brick boathouse stands on the right. Dry grey stones, thick ropes and stacked wooden crates line the quay";
   const eylem = [
@@ -290,16 +294,86 @@ test("uçtan uca: numaraya basılır, yanıt yazarda işlenir, gerçek sahneDegi
   const stil = "Real film frame shot on 35mm, soft natural grain."; // işlerde tarz tek cümledir
   const kare = (x) => `${karakter}. ${dunya}. ${x} ${stil}`;
   const b = kur({
-    kuyruk: [is("a1", 3, { karakter, dunya, tarz: "sinematik", sahne_promptlari: eylem.map(kare), seslendirmeler: ["Yaşlı saatçi yıllar sonra o limana yeniden dönüyordu!", "Sandığın dibinden çıkan bu zincir kime aitti acaba?", "Çünkü o zinciri denize söz verdiği gün saklamıştı."] })],
+    ...ek,
+    kuyruk: [is("a1", 3, { karakter, dunya, tarz: "sinematik", sahne_promptlari: eylem.map(kare), ...isEk, seslendirmeler: ["Yaşlı saatçi yıllar sonra o limana yeniden dönüyordu!", "Sandığın dibinden çıkan bu zincir kime aitti acaba?", "Çünkü o zinciri denize söz verdiği gün saklamıştı."] })],
     groq: () => ({ goruntu_degisir: true, yer_degisir: false, soz_degisir: false, yer: "", prompt: "He hauls a small brass bell on a rope out of a crate hand over hand, shoulders heaving, heels digging into the stones. The rope slides over the wood and drops in loops. Splinters lift from the worn plank. The boathouse stands behind him. Side light catches his sleeves. A close-up handheld shot at chest height follows his hands and face.", ara: "", seslendirme: "", ikinci: null }),
   });
+  return { b, kareler: eylem.map(kare) };
+}
+
+test("uçtan uca: numaraya basılır, yanıt yazarda işlenir, gerçek sahneDegistir yalnız o sahneyi değiştirir", async () => {
+  const { b, kareler } = canli();
   await b.kos("/onizle a1");
   await b.dokun(b.tg.flatMap(tuslar).find((x) => x?.startsWith("/sahne a1 2 ")));
   await yanitYaz(b, b.tg.at(-1).text, "zincir yerine çan çıkarsın");
   const [x] = b.json("uret_kuyruk");
   assert.match(x.sahne_promptlari[1], /brass bell/, b.metin());
-  assert.deepEqual([x.sahne_promptlari[0], x.sahne_promptlari[2]], [kare(eylem[0]), kare(eylem[2])]);
+  assert.deepEqual([x.sahne_promptlari[0], x.sahne_promptlari[2]], [kareler[0], kareler[2]]);
   assert.equal(b.cizilen.length, 6);
   assert.equal(b.cizilen[4].get("prompt"), b.cizilen[0].get("prompt"), "kahramanın portresi aynı kalır");
   assert.match(b.cizilen[5].get("prompt"), /brass bell/);
+});
+
+/** Sitenin kurucu oturumuyla istek; resim ucu ham yanıt döndürür. */
+async function siteyle(b) {
+  const ac = (uc, veri, oturum) => worker.fetch(new Request(`https://w/site/api/${uc}`, { method: veri ? "POST" : "GET", headers: oturum ? { "X-Site": "1", Cookie: `__Host-oturum=${oturum}` } : {}, body: veri && JSON.stringify(veri) }), b.env, {});
+  const oturum = (await ac("giris", { kod: (await kurucuBaglantisi(b.env)).split("#giris=")[1] })).headers.get("set-cookie").match(/oturum=([^;]+)/)[1];
+  return { ham: (uc) => ac(uc, null, oturum), istek: async (uc, veri) => (await ac(uc, veri, oturum)).json() };
+}
+
+test("site: sahneler podsuz çizilir, resim sitede açılır, albüm Telegram'da bir kez durur ve ikisi aynı kaydı kullanır", async () => {
+  const b = kur({ inen: { f2: "bir", f4: "iki", f6: "uc" } });
+  const s = await siteyle(b);
+  assert.deepEqual((await s.istek("is?id=a1")).onizleme.kareler, []);
+  assert.equal((await s.ham("kare?id=a1&n=0")).status, 404);
+  const r = await s.istek("onizle", { id: "a1" });
+  assert.ok(r.ok && r.yazim && /çiziliyor/.test(r.mesaj), JSON.stringify(r));
+  assert.ok(!(await s.istek("onizle", { id: "a1" })).ok, "ikinci dokunuş ikinci çizim başlatmaz");
+  assert.equal((await s.istek("durum")).yazimlar[0].cizim, true);
+  await b.env.YAZAR.calistir();
+  const [y] = (await s.istek("durum")).yazimlar;
+  assert.deepEqual([y.sonuc.ok, y.sonuc.id, y.sonuc.mesaj], [true, "a1", "Sahneler çizildi."]);
+  assert.deepEqual([b.cizilen.length, b.album().length, b.metin()], [4, 1, ""], "sohbete yalnız albüm düşer");
+  const { onizleme } = await s.istek("is?id=a1");
+  assert.deepEqual([onizleme.kareler, onizleme.eksik, onizleme.izler.length], [[0, 1, 2], false, 3]);
+  const kareler = b.json("onizleme:a1").kareler;
+  b.env.CHAT_MEMORY.put("onizleme:a1", JSON.stringify({ ...b.json("onizleme:a1"), kareler: kareler.map((x, i) => ({ ...x, kimlik: `f${2 * i + 2}` })) }));
+  const kare = await s.ham("kare?id=a1&n=2");
+  assert.deepEqual([kare.status, kare.headers.get("content-type"), await kare.text()], [200, "image/jpeg", "uc"]);
+  for (const n of ["", "9", "-1", "x"]) assert.equal((await s.ham(`kare?id=a1&n=${n}`)).status, 404, n);
+  await b.kos("/onizle a1");
+  assert.equal(b.cizilen.length, 4, "Telegram aynı resimleri kullanır");
+});
+
+test("site: çizilemeyen iş yazara gitmez, nedeni söylenir", async () => {
+  const gun = new Date().toISOString().slice(0, 10);
+  const b = kur({ kuyruk: [is("a1"), is("h1", 3, { hazir_video: true })], kv: { onizleme_gun: { gun, n: 16 } } });
+  const s = await siteyle(b);
+  assert.match((await s.istek("onizle", { id: "a1" })).mesaj, /hakkı doldu/);
+  assert.match((await s.istek("onizle", { id: "yok" })).mesaj, /kuyrukta değil/);
+  assert.equal((await s.istek("onizle", { id: "h1" })).ok, false);
+  assert.equal((await s.istek("is?id=h1")).onizleme, null);
+  assert.equal(b.cizilen.length, 0);
+});
+
+test("site: tek sahne değişir, resmi gerçek bot anahtarıyla gider, sohbete yazı düşmez; eskimiş sayfa dokunamaz", async () => {
+  const { b, kareler } = canli({ foto: { dosya: "buyuk", kucuk: "orta", ad: "Pamuk", tanim: "beyaz kedi" } }, { inen: { orta: "fotograf" } });
+  const s = await siteyle(b);
+  const { izler } = (await s.istek("is?id=a1")).onizleme;
+  for (const [veri, neden] of [[{ n: 1, iz: izler[1], metin: " " }, /Boş/], [{ n: 1, iz: izler[1], metin: "/sil" }, /işaretiyle/], [{ n: 7, iz: "", metin: "gece" }, /Bu sahne yok/], [{ n: "1", iz: izler[1], metin: "gece" }, /Bu sahne yok/]])
+    assert.match((await s.istek("sahne", { id: "a1", ...veri })).mesaj, neden);
+  const degis = async (iz) => {
+    assert.ok((await s.istek("sahne", { id: "a1", n: 1, iz, metin: "zincir yerine çan çıkarsın" })).yazim);
+    await b.env.YAZAR.calistir();
+    return (await s.istek("durum")).yazimlar[0].sonuc;
+  };
+  for (const iz of ["eski", undefined]) assert.ok(!(await degis(iz)).ok);
+  assert.deepEqual([b.cizilen.length, b.json("uret_kuyruk")[0].sahne_promptlari], [0, kareler]);
+  const sonuc = await degis(izler[1]);
+  assert.deepEqual([sonuc.ok, sonuc.id, sonuc.mesaj], [true, "a1", "2. sahne değişti, öteki sahneler aynı."]);
+  const yeni = b.json("uret_kuyruk")[0].sahne_promptlari;
+  assert.match(yeni[1], /brass bell/);
+  assert.deepEqual([yeni[0], yeni[2]], [kareler[0], kareler[2]]);
+  assert.ok(b.cizilen.length === 2 && b.cizilen[0].get("input_image_0"), "portre Mert'in fotoğrafına bakar");
+  assert.deepEqual([b.album().length, b.tg.filter((m) => m.text).length], [1, 0]);
 });
