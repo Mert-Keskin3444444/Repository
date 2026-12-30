@@ -143,6 +143,20 @@ const BASLIKLI = /\b(?:helmet|visor)\b/i;
 const INSAN_ADI = /\b(?:man|woman|boy|girl|person|teenager|child|astronaut|cosmonaut|engineer|scientist|pilot|explorer|botanist|miner)\b/i;
 const INSAN_DISI = /\b(?:robot|android|droid|alien|rover|dog|cat)\b/i;
 const BASLIK_ISTEK = /başlıksız|kasksız|(?:başlığını|kaskını)\s+(?:çıkar|at)|nefes al|terraform/iu;
+// Tulumbacı kılığına giren kadının saçı "tucked under a mask" yazıldı, sahnede "eyes narrowed behind the mask": yüzü örtülü kahramanın yüzü hiçbir
+// karede tutmaz ve tulumbacı maske takmazdı. Konunun istemediği maske düşer; dalgıç, gaz, kaynak maskesi işin parçasıdır.
+const MASKE_ISTEK = /maske|peçe|haydut|hırsız|soygun|ninja|palyaço|cerrah|ameliyat|doktor|hemşire|salgın|dalgıç|dalış|kaynakç|(?<!\p{L})gaz(?!\p{L}|ete|i\p{L})|kahraman|karnaval|tiyatro|eskrim|arıc|zorro|mask/iu;
+const MASKE = "(?:(?!(?:diving|dive|snorkel|scuba|oxygen|gas|welding|welder\\S*|surgical|dust|respirator|sleep|death|the|an?|and|with|of)\\b)[\\p{L}'’-]+\\s+){0,3}(?:mask|balaclava)\\b(?!\\s+of\\b)";
+const MASKE_ALTI = new RegExp(`\\b((?:tucked|hidden|gathered|tied|pinned|concealed)\\s+(?:up\\s+)?(?:under|beneath|behind|inside))\\s+(?:an?|the|her|his)\\s+${MASKE}`, "iu");
+const MASKE_PARCASI = new RegExp(`,\\s+(?:and\\s+)?(?:wearing\\s+)?an?\\s+${MASKE}(?:\\s+(?:covering|hiding|over|across|on|pulled)\\s+[^,.;]*)?(?=[,.;]|$)`, "iu");
+const MASKE_ARDI = new RegExp(`\\s+(?:from\\s+)?(?:behind|under|beneath|through)\\s+(?:the|an?|her|his)\\s+${MASKE}`, "giu");
+export const maskesiz = (p, istenen) => {
+  if (typeof p?.karakter !== "string" || !Array.isArray(p.sahneler) || MASKE_ISTEK.test(istenen) || !INSAN_ADI.test(p.karakter.slice(0, 60))) return p;
+  const karakter = p.karakter.replace(MASKE_ALTI, "$1 a plain cloth cap").replace(MASKE_PARCASI, "");
+  if (karakter === p.karakter) return p;
+  const acik = (x) => (typeof x === "string" ? x.replace(MASKE_ARDI, "") : x);
+  return { ...p, karakter, sahneler: p.sahneler.map((x) => (x && typeof x === "object" ? { ...x, prompt: acik(x.prompt), ara: acik(x.ara) } : x)) };
+};
 // Dışarı çıkan astronotun "a fitted white pressure suit"i ince bir tulum gibi çizildi (denetimin denemesi, 30 Aralık). Yazarın rengi kalır, kumaşı kalınlaşır.
 const INCE_GIYSI = /\ban?\s+((?:(?!(?:an?|the|with|and|over|under|in|of|wearing|wears|dressed|(?:wo)?man|girl|boy|astronaut)\b)[\w-]+,?\s+){0,6}?)(?:jumpsuit|(?:pressure|space|flight|EVA)[- ]?suit|coveralls?)\b(?:\s+with\s+([^,.;]*))?(?:\s+over\s+[^,.;]*)?(?:,\s+(?:(?!with\b)[\w-]+\s+){0,4}(?:trousers|pants|leggings))?( and\b)?/i;
 const KALIN = /\b(?:bulky|thick|padded|quilted|multi-?layer\w*|pressurized|articulated)\b/i;
@@ -150,11 +164,12 @@ const GIYSI_RENGI = /\b(?:(?:dark|light|pale|deep|bright)\s+)?(?:(?:charcoal|nav
 const INCE_SOZ = /\b(?:jumpsuit|(?:pressure|flight) suit)\b/gi;
 const YAKA = /\b(?:collar|neck\w*|zip\w*|sleeves?|cuffs?)\b/i;
 const AYRI_GIYIM = /\b(?:boots?|shoes|gloves?|belt|scarf|cap)\b/i;
+const SIRT = " and a life-support pack on the back"; // göğüsteki donanımı da o getirdi (denetimin ikinci çizimi); uzun tarife sığmaz
 const kalinGiysili = (t) => typeof t !== "string" ? t : t.replace(INCE_GIYSI, (m, once, isaret = "", ve) => {
   if (KALIN.test(once)) return m;
   // "With a high collar and thick rubber boots": yaka düşer, çizme kalır.
   const parca = isaret.split(/\s+and\s+/).filter((x) => x && !YAKA.test(x)), [giyim, iz] = [true, false].map((v) => parca.filter((x) => AYRI_GIYIM.test(x) === v).map((x) => `${x}, `).join(""));
-  return `a thick ${once.match(GIYSI_RENGI)?.[0].toLowerCase() || "white"} spacesuit with ${iz}quilted padding and ribbed joints at the elbows and knees${giyim ? `, ${giyim.replace(/, $/, "")}` : ""}${ve ? "," : ""}`;
+  return `a thick ${once.match(GIYSI_RENGI)?.[0].toLowerCase() || "white"} spacesuit with ${iz}quilted padding${t.split(/\s+/).length > 48 ? " and" : ","} ribbed joints at the elbows and knees${t.split(/\s+/).length > 48 ? "" : SIRT}${giyim ? `, ${giyim.replace(/, $/, "")}` : ""}${ve ? "," : ""}`;
 });
 export const baslikli = (p, istenen) => {
   if (!Array.isArray(p?.sahneler) || BASLIK_ISTEK.test(istenen)) return p;
@@ -181,7 +196,7 @@ const PARLAK_ISTEK = /fosforlu|(?:canlı|parlak|neon|doygun|alev)\s+(?:renk|kır
 /** ham: yazarın paketi. sabit: yalnız bir sahnesi değişen işte kahraman ve dünya öteki sahnelerle aynı kalmalı. */
 export const gercekcilestir = (ham, stil, istenen, sabit) => {
   if (!gercekciMi(stil) || !ham) return ham;
-  const p = sabit ? ham : baslikli(hayaletsiz(ham, stil, istenen), istenen);
+  const p = sabit ? ham : maskesiz(baslikli(hayaletsiz(ham, stil, istenen), istenen), istenen);
   const renk = !gercekRenkli(stil) || PARLAK_ISTEK.test(istenen) ? (x) => x : boyasiz;
   const sonuk = PARLAK_KONU.test(istenen) ? renk : (x) => (typeof x === "string" ? renk(x).replace(PARLAYAN_GIYSI, "") : x);
   const kisi = (k) => (k?.tarif ? { ...k, tarif: sonuk(k.tarif) } : k);
@@ -193,4 +208,4 @@ export const gercekcilestir = (ham, stil, istenen, sabit) => {
   };
 };
 
-export const GERCEKCILIK_KURALLARI = [boyasiz, BOYA_SOZU, yumusakGolge, YUZ_GOLGESI, gercekGok, ONDEKI, ARDINDAN, DOLDURAN, gokIstendi, GOK_ISTEGI, ALCAK_GUNES, KAPALI, GECE, BOYALI_DUNYA, GOK_BOYASI, ufuksuz, UFUK, sadeUfuk, BOYALI_UFUK, PARLAYAN_GIYSI, PARLAK_KONU, gercekRenkli, giysiRengi, gokMaddesi, yuzIsigi, PARLAK_ISTEK, yeraltiGok, YERALTI, YERUSTU, tarzIsigi, ACIK_HAVA, TARZ_GUNESI, OCAK_ISIGI, hayaletsiz, HAYALET, HAYALET_CUMLE, HAYALET_ISTEK, HAYALLI_TARZ, baslikli, HAVASIZ, HAVASIZ_ZEMIN, UZAY_KONUSU, ICERI, BASLIKLI, INSAN_ADI, INSAN_DISI, BASLIK_ISTEK, kalinGiysili, YAKA, AYRI_GIYIM, INCE_GIYSI, KALIN, GIYSI_RENGI, INCE_SOZ, gercekcilestir];
+export const GERCEKCILIK_KURALLARI = [boyasiz, BOYA_SOZU, yumusakGolge, YUZ_GOLGESI, gercekGok, ONDEKI, ARDINDAN, DOLDURAN, gokIstendi, GOK_ISTEGI, ALCAK_GUNES, KAPALI, GECE, BOYALI_DUNYA, GOK_BOYASI, ufuksuz, UFUK, sadeUfuk, BOYALI_UFUK, PARLAYAN_GIYSI, PARLAK_KONU, gercekRenkli, giysiRengi, gokMaddesi, yuzIsigi, PARLAK_ISTEK, yeraltiGok, YERALTI, YERUSTU, tarzIsigi, ACIK_HAVA, TARZ_GUNESI, OCAK_ISIGI, hayaletsiz, HAYALET, HAYALET_CUMLE, HAYALET_ISTEK, HAYALLI_TARZ, baslikli, HAVASIZ, HAVASIZ_ZEMIN, UZAY_KONUSU, ICERI, BASLIKLI, INSAN_ADI, INSAN_DISI, BASLIK_ISTEK, maskesiz, MASKE_ISTEK, MASKE_ALTI, MASKE_PARCASI, MASKE_ARDI, kalinGiysili, SIRT, YAKA, AYRI_GIYIM, INCE_GIYSI, KALIN, GIYSI_RENGI, INCE_SOZ, gercekcilestir];
