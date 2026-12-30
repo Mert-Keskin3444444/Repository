@@ -28,9 +28,17 @@
  {
   "dosya": "cam.opus",
   "tur": "cam",
-  "vurus": 0.03,
+  "vurus": 0.04,
   "lisans": "CC0-1.0",
   "kaynak_url": "https://opengameart.org/content/glass-break",
-  "ad": "Till Behrend / glass_breaking"
+  "ad": "Till Behrend / glass_breaking + rubberduck / bfh1_glass_breaking_04 (https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx)"
+ },
+ {
+  "dosya": "seramik.opus",
+  "tur": "seramik",
+  "vurus": 0.0,
+  "lisans": "CC0-1.0",
+  "kaynak_url": "https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx",
+  "ad": "rubberduck / bfh1_rock_breaking_01, bfh1_rock_falling_05, bfh1_rock_falling_08 + dishes_03 (https://opengameart.org/content/100-cc0-sfx)"
  }
 ]
