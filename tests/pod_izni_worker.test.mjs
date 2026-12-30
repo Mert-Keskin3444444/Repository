@@ -1,4 +1,5 @@
-// Mert istemeden pod açılmaz (28 Aralık): zamanlayıcı, yarım iş, üretim saati, eksik bakiye ya da yabancı biri podu açamaz.
+// Mert istemeden pod açılmaz (28 Aralık): zamanlayıcı, yarım iş, üretim saati, eksik bakiye ya da yabancı biri podu açamaz. Tek istisna
+// onun 30 Aralık sözüyle günde en çok üç kez açılan deneme videolarıdır (DENEME_SAATLERI, otopilot_worker.test.mjs).
 import "./ozelliksiz.mjs";
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";

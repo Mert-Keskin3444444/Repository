@@ -3,11 +3,12 @@ import "./ozelliksiz.mjs";
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import { mock, test } from "node:test";
+import { nesneTaklit } from "./nesne_taklit.mjs";
 import { podAcan, runpodTaklit } from "./runpod_taklit.mjs";
 import { komutKodu, metindenAyar } from "../video/telegram/otopilot.js";
 import { KART_SAAT } from "../video/telegram/runpod.js";
 
-const worker = (await import("../video/telegram/cloudflare_worker.js")).default;
+const { default: worker, SenaryoYazari } = await import("../video/telegram/cloudflare_worker.js");
 const BASLIK = { "X-Telegram-Bot-Api-Secret-Token": createHmac("sha256", "T").update("mert-engine-webhook-v1").digest("hex") };
 const DK = 60000, SAAT = 60 * DK, GUN = 24 * SAAT;
 const SABAH = Date.parse("2026-12-30T08:50:00+03:00");
@@ -17,11 +18,11 @@ const C = KART_SAAT / 0.59, d = (x) => `\\$${(x * C).toFixed(2).replace(".", "\\
 const biten = (id, yas, ek = {}) => ({ id, baslik: `V ${id}`, videoId: "aaaaaaaaaaa", durum: "yayinda", dk: 25, usd: 0.25 * C, ts: SABAH - yas, ...ek });
 const POD = { id: "p1", name: "mert-engine-a40", desiredStatus: "RUNNING" };
 
-function kur({ kv = {}, pods = [], bakiye = 10 * C, runpod: ayar = {} } = {}) {
+function kur({ kv = {}, pods = [], bakiye = 10 * C, runpod: ayar = {}, env: ekEnv = {} } = {}) {
   const store = new Map(Object.entries({ uretim_gecmis: [biten("g1", GUN), biten("g2", 2 * GUN)], nobetci: { ts: SABAH + 9 * GUN, youtube: "acik" }, ...kv }).map(([k, v]) => [k, typeof v === "string" ? v : JSON.stringify(v)]));
   const tg = [], runpod = [], b = { store, tg, runpod, pods, bakiye, kopuk: false };
   const env = {
-    TELEGRAM_BOT_TOKEN: "T", TELEGRAM_USER_ID: "42", RUNPOD_API_KEY: "K", GROQ_API_KEY: "G", YOUTUBE_CLIENT_ID: "c", YOUTUBE_CLIENT_SECRET: "s", YOUTUBE_REFRESH_TOKEN: "r",
+    TELEGRAM_BOT_TOKEN: "T", TELEGRAM_USER_ID: "42", RUNPOD_API_KEY: "K", GROQ_API_KEY: "G", YOUTUBE_CLIENT_ID: "c", YOUTUBE_CLIENT_SECRET: "s", YOUTUBE_REFRESH_TOKEN: "r", ...ekEnv,
     CHAT_MEMORY: {
       get: async (k, o) => { const v = store.get(k) ?? null; return v && (o?.type || o) === "json" ? JSON.parse(v) : v; },
       put: async (k, v) => void store.set(k, v),
@@ -35,6 +36,7 @@ function kur({ kv = {}, pods = [], bakiye = 10 * C, runpod: ayar = {} } = {}) {
     return Response.json({});
   };
   return Object.assign(b, {
+    env,
     dokun: async (data) => {
       let p;
       await worker.fetch(new Request("https://w/", { method: "POST", headers: BASLIK, body: JSON.stringify({ callback_query: { id: "1", data, from: { id: 42 }, message: { message_id: 7, chat: { id: 42 } } } }) }), env, { waitUntil: (x) => (p = x) });
@@ -403,4 +405,166 @@ test("otopilot üretimi bağlı takımla başlatır; bağlı değilse takım kay
     const c = kur({ kv: { ...ACIK(), takimlar } });
     await c.zaman();
     assert.deepEqual([c.store.get("otofabrika_mode"), c.store.has("otofabrika_takim")], ["on", false]);
+  }));
+
+// ───────── Ekibin deneme videoları (Mert, 30 Aralık: "Günde vds 3 kere kullanabilirsiniz", zamanlı) ─────────
+const DENEME = { env: { DENEME_SAATLERI: "09:00,15:00,21:00" }, bakiye: 50 };
+/** Zamanlayıcının her turunda açılan podların saati (İstanbul). Pod bir tur açık kalır, sonra işini bitirip kapanır. */
+const izle = async (b, ilerlet, saat) => {
+  const acilanlar = [];
+  for (let i = 0; i < saat * 4; i++) {
+    const once = b.acilan();
+    await b.zaman();
+    b.pods = b.acilan() > once ? [POD] : [];
+    if (b.acilan() > once) acilanlar.push(new Date(Date.now() + 3 * SAAT).toISOString().slice(8, 16).replace("T", " "));
+    if (b.pods.length) b.store.set("otofabrika_mode", "off"); // pod işi aldı
+    ilerlet(15 * DK);
+  }
+  return acilanlar;
+};
+
+test("denemeler: önce haber, sonra yalnız üç saatte birer video; gün dönünce yeniden", () =>
+  saatle(async (ilerlet) => {
+    const b = kur(DENEME);
+    await b.zaman(); // 08:50
+    assert.match(b.haberler()[0], /Günde 3 deneme videosuna başlıyorum: 09:00, 15:00, 21:00/);
+    assert.deepEqual([b.acilan(), veri(b.son()).includes("/otopilot kapat"), b.store.has("otopilot")], [0, true, false]);
+    ilerlet(15 * DK);
+    assert.deepEqual(await izle(b, ilerlet, 47), ["30 09:05", "30 15:05", "30 21:05", "31 09:05", "31 15:05", "31 21:05"]);
+    assert.deepEqual([b.json("otopilot_deneme").gun, b.json("otopilot_deneme").acilis], ["2026-12-31", 3]);
+    assert.ok(!b.store.has("otofabrika_takim")); // biten denemenin ayarı Mert'in üretimine kalmaz
+    assert.deepEqual(b.haberler().slice(1, 4).map((m) => m.match(/Günün (\d)\. deneme videosu başladı/)?.[1]), ["1", "2", "3"]);
+  }));
+
+test("denemeler: Durdur kalıcıdır, kayıt silinse ya da yedekten dönülse de yeniden başlamaz", () =>
+  saatle(async (ilerlet) => {
+    const b = kur({ ...DENEME, kv: { otopilot: { acik: false, saatler: ["12:00"], kota: 7 } } });
+    await b.zaman();
+    await b.dokun("/otopilot");
+    assert.match(metin(b.son()), /🟢 açık[\s\S]*pod günde en çok 3 kez açılır[\s\S]*09:00, 15:00, 21:00/);
+    await b.dokun("/otopilot kapat");
+    assert.deepEqual([b.json("otopilot").kota, b.json("otopilot").saatler, b.json("otopilot").acik], [7, ["12:00"], false]); // Mert'in kendi ayarı durur
+    assert.deepEqual(await izle(b, ilerlet, 30), []);
+    b.store.delete("otopilot");
+    assert.deepEqual(await izle(b, ilerlet, 30), []);
+    assert.equal(b.haberler().length, 1);
+  }));
+
+test("denemeler: Mert'in kendi otopilotu açıksa ona dokunulmaz, denemenin ayarını değiştirirse otopilot onun olur", () =>
+  saatle(async (ilerlet) => {
+    const b = kur({ ...DENEME, kv: ACIK({ kota: 1 }) });
+    assert.deepEqual(await izle(b, ilerlet, 24), ["30 09:05"]);
+    assert.ok(!b.store.has("otopilot_deneme") && !b.haberler().some((m) => /deneme/.test(m)));
+    const c = kur(DENEME);
+    await c.zaman();
+    await c.dokun("/otopilot kota 1");
+    assert.deepEqual([c.json("otopilot").acik, c.json("otopilot").kota, c.json("otopilot").deneme], [true, 1, undefined]);
+    await c.dokun("/otopilot kapat");
+    assert.deepEqual(await izle(c, ilerlet, 30), []);
+  }));
+
+const YOK = [400, "There are no longer any instances available with the requested specifications."];
+test("denemeler: boş H100 yokken hak yanmaz, saatinin sonuna kadar yarım saatte bir denenir; saati geçen deneme Mert'in poduna kalmaz", () =>
+  saatle(async (ilerlet) => {
+    const tur = async (b, n) => { for (let i = 0; i < n; i++) { ilerlet(15 * DK); await b.zaman(); } };
+    const runpod = { hata: { ac: YOK } }, b = kur({ ...DENEME, kv: { otopilot_deneme: { bas: 1 } }, runpod });
+    await tur(b, 20); // 13:50
+    assert.deepEqual([b.json("otopilot_deneme").acilis, b.haberler().length, b.store.has("pod_bekliyor")], [0, 1, false]);
+    assert.match(b.haberler()[0], /Deneme videosu için pod henüz açılamadı, yarım saatte bir/);
+    delete runpod.hata; // kart boşaldı
+    const once = b.acilan();
+    await tur(b, 3);
+    b.pods = [POD];
+    await tur(b, 1);
+    assert.deepEqual([b.acilan() - once, b.json("otopilot_deneme").acilis], [1, 1]);
+    assert.match(b.haberler()[1], /Günün 1\. deneme videosu başladı/);
+    mock.timers.setTime(SABAH);
+    const c = kur({ ...DENEME, env: { DENEME_SAATLERI: "09:00" }, kv: { otopilot_deneme: { bas: 1 } }, runpod: { hata: { ac: YOK } } });
+    await tur(c, 27); // 15:35, saatin altı saatlik penceresi kapandı
+    assert.deepEqual([c.store.get("otofabrika_mode"), c.store.has("otofabrika_takim")], ["off", false]);
+  }));
+
+test("denemeler: açılmış olabilecek pod da sayılır, dördüncü kez açılmaz; dünün sayısı bugünü tutmaz", () =>
+  saatle(async (ilerlet) => {
+    const b = kur({ ...DENEME, kv: { otopilot_deneme: { bas: 1 } }, runpod: { hata: { ac: [502, "bad gateway"] } } });
+    ilerlet(15 * DK);
+    for (let i = 0; i < 50; i++) { await b.zaman(); ilerlet(15 * DK); }
+    assert.deepEqual([b.acilan(), b.json("otopilot_deneme").acilis], [3, 3]);
+    assert.deepEqual([b.store.get("otofabrika_mode"), b.store.get("otofabrika_takim") || ""], ["off", ""], "hakkı dolan deneme Mert'in poduna kalmaz");
+    for (const [gun, beklenen] of [["2026-12-30", 0], ["2026-12-29", 1]]) {
+      const c = kur({ ...DENEME, kv: { otopilot_deneme: { bas: 1, gun, acilis: 3 } } });
+      mock.timers.setTime(SABAH + 15 * DK);
+      await c.zaman();
+      assert.equal(c.acilan(), beklenen, gun);
+    }
+  }));
+
+test("denemeler: senaryoyu yazar yazarken hak düşülmüş durur, senaryo çıkmazsa pod açılmaz ve hak geri gelir", () =>
+  saatle(async (ilerlet) => {
+    const b = kur({ ...DENEME, kv: { otopilot_deneme: { bas: 1 } } });
+    b.env.YAZAR = nesneTaklit(SenaryoYazari, b.env);
+    ilerlet(15 * DK);
+    await b.zaman();
+    assert.deepEqual([b.acilan(), b.json("otopilot_deneme").acilis], [0, 1]);
+    mock.timers.reset(); // yazarın kendi beklemeleri gerçek saatle geçer
+    b.store.set("otofabrika_kalan", "0"); // yazım sürerken Durdur'a basıldı
+    await b.env.YAZAR.calistir();
+    assert.deepEqual([b.acilan(), JSON.parse(b.store.get("otopilot_deneme")).acilis], [0, 0]);
+  }));
+
+test("denemeler: tek seferlik saat yalnız o gün çalışır, kaçan saat sonrakine eklenmez", () =>
+  saatle(async (ilerlet) => {
+    const b = kur({ ...DENEME, env: { DENEME_SAATLERI: "09:00,15:00,21:00,2026-12-30 10:30,2026-12-29 11:30, bozuk" }, kv: { otopilot_deneme: { bas: SABAH + 14 * SAAT } } });
+    ilerlet(15 * DK);
+    assert.deepEqual(await izle(b, ilerlet, 30), ["30 10:35", "31 09:05"]);
+    // Boş kart ilk iki saat boyunca yoktu: üçüncü saatte üç video birden istenmez.
+    mock.timers.setTime(SABAH);
+    const c = kur({ ...DENEME, kv: { otopilot_deneme: { bas: 1 }, otopilot_gun: { gun: "2026-12-30", seans: "15:00", verilen: 0, deneme: 6, bitti: true } } });
+    mock.timers.setTime(SABAH + 12.25 * SAAT);
+    await c.zaman();
+    assert.deepEqual([c.acilan(), c.store.get("otofabrika_kalan")], [1, "1"]);
+  }));
+
+test("denemeler: Mert'in kendi başlattığı videolar üç hakka girmez, hak bitse de açılır", () =>
+  saatle(async () => {
+    const b = kur({ ...DENEME, kv: { otopilot_deneme: { bas: 1, gun: "2026-12-30", acilis: 3 }, otofabrika_takim: "deneme:duygu", uret_kuyruk: [is("a")] } });
+    await b.dokun("/uret_baslat");
+    assert.deepEqual([b.acilan(), b.json("otopilot_deneme").acilis], [1, 3]);
+  }));
+
+test("denemeler: açık pod, Mert'in kuyruğu, az bakiye ya da kapalı YouTube varken pod açılmaz", () =>
+  saatle(async (ilerlet) => {
+    ilerlet(15 * DK);
+    const kv = { otopilot_deneme: { bas: 1 } };
+    for (const [ad, x] of Object.entries({
+      "açık pod": { pods: [POD] },
+      kuyruk: { kv: { ...kv, uret_kuyruk: [is("a")] } },
+      bakiye: { bakiye: 4 },
+      "para kotası": { kv: { ...kv, pod_harcama: { gunler: { "2026-12-30": 12 } } } },
+      youtube: { kv: { ...kv, nobetci: { ts: SABAH + 9 * GUN, youtube: "kapali" } } },
+    })) {
+      const b = kur({ ...DENEME, kv, ...x });
+      for (let i = 0; i < 3; i++) await b.zaman();
+      assert.equal(b.acilan(), 0, ad);
+      assert.ok(b.haberler().length <= 1, ad);
+    }
+    const b = kur({ ...DENEME, kv: { ...kv, uret_kuyruk: [is("a")] } });
+    await b.zaman();
+    assert.match(b.haberler()[0], /Deneme bekliyor: kuyruğunda 1 iş var/);
+    b.store.set("uret_kuyruk", "[]"); // Mert üretti ya da sildi
+    ilerlet(15 * DK);
+    await b.zaman();
+    assert.equal(b.acilan(), 1);
+  }));
+
+test("denemeler: podu düşen denemenin kuyrukta kalan işi sıradaki denemede bir kez daha üretilir, sonra Mert'e bırakılır", () =>
+  saatle(async (ilerlet) => {
+    const b = kur({ ...DENEME, kv: { otopilot_deneme: { bas: 1 }, uret_kuyruk: [{ ...is("a"), deneme: true }] } });
+    ilerlet(15 * DK);
+    for (let i = 0; i < 8; i++) { await b.zaman(); ilerlet(15 * DK); }
+    assert.deepEqual([b.acilan(), b.json("otopilot_deneme").acilis, b.store.get("otofabrika_mode")], [1, 1, "off"], "yeni senaryo yazılmaz, kalan iş üretilir");
+    assert.doesNotMatch(b.haberler().join("\n"), /Deneme bekliyor/);
+    for (let i = 0; i < 4 * 24; i++) { await b.zaman(); ilerlet(15 * DK); } // iş yine kuyrukta: aynı iş durmadan pod açtırmaz
+    assert.equal(b.acilan(), 1);
+    assert.equal(b.haberler().filter((x) => /Deneme bekliyor: kuyruğunda 1 iş var/.test(x)).length, 2, "günde bir haber");
   }));
