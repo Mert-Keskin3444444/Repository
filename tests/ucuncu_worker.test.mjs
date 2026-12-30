@@ -336,6 +336,11 @@ test("iki yaşlı işçinin tarifi çocuğun sahnesine yazılmaz, sözlerin anla
   assert.ok(a.kusurlar.some((k) => TEKNE.test(k)), a.kusurlar.join());
   // Teknesi yazılan film, sözde ya da konuda anılmayan tekne kusur değildir; "gemici", "trend" araç sayılmaz.
   for (const x of [{ dunya: RIHTIM.replace("wooden docks", "an old fishing boat at the wooden docks") }, { sozler: soz.map((s) => s.replace("tekneyi", "zinciri").replace("tekne", "halat")) }, { konu: "Genç bir çırak limanda zinciri çeker" }, { konu: "Gemrik'te trend olan çırak", sozler: ["Bu trend nereden çıktı?", "Trend büyüdü ve herkes geldi!", "Trend bitti ama o kaldı."] }]) assert.ok(!yaz(x).kusurlar.some((k) => /görüntüde hiç yok/.test(k)), JSON.stringify(x));
+  // Uzay gemisinin koridoru, arabanın direksiyonu taşıtın kendisidir; adı konudan seçilir.
+  const uzay = (dunya, konu, arac) => yaz({ dunya, konu, sozler: [`Bu ${arac} neden durdu?`, "Işıklar birer birer söndü!", `Sonunda ${arac} yeniden çalıştı!`] }).kusurlar.find((k) => /görüntüde hiç yok/.test(k)) || "";
+  assert.equal(uzay("Interior of a narrow spacecraft corridor, ribbed metal walls, dim amber emergency lights, dark steel floor", "Mühendis uzay gemisini onarır", "gemi"), "");
+  assert.equal(uzay("A dusty desert road at midday, hot haze, a cracked dashboard and steering wheel in front, red hills on the right", "Adam çölde arabasını onarır", "araba"), "");
+  assert.match(uzay("A dusty desert road at midday, hot haze over the cracked asphalt, red rocky hills on the right", "Adam çölde kamyonunu onarır", "kamyon"), /"kamyon" görüntüde hiç yok.*\("truck"\)/);
   // Çocuk olan ya da yaşı bilinmeyen yan kişi "the child" sözüyle anılabilir; yetişkinin yanında "they" kalır.
   const COCUK = { ad: "the boy", tarif: "a 7-year-old boy, messy blonde hair, pale skin, wearing a teal knitted sweater and dark denim jeans" };
   assert.equal(yanlari(yaz({ ikinci: COCUK }))[2], "boy");

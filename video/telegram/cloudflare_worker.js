@@ -1390,17 +1390,17 @@ const canliSay = (metin) => {
 };
 const ucKisili = (konu, { emir, kurgu } = {}) => (emir?.kisiler?.length || 0) > 2 || [konu, kurgu?.kahraman].some((x) => canliSay(x) > 2 || /(?<!\p{L})aile(?!\p{L})/u.test(String(x || "").toLocaleLowerCase("tr")));
 // Konusu ve sözleri tekneyi anlatan filmde tekne hiç çizilmiyordu: yazar yalnız çapanın zincirini yazmıştı (30 Aralık denemesi).
-const KONU_TASITI = [
-  [/(?<!\p{L})(?:tekne(?!k|r)|gemi(?!r)|sandal(?!ye|et)|kayı[kğ](?!hane)|yelkenli|vapur)/u, "boat", /\b(?:\w*boats?|(?:steam|war|air)?ships?|vessels?|skiff|dinghy|canoe|kayak|ferry|schooner|yacht|trawler|raft|hull|deck|galley|sails?)\b/i],
-  [/(?<!\p{L})tren(?!d|ç)/u, "train", /\b(?:trains?|locomotive|carriages?|railcars?|wagons?|subway)\b/i],
-  [/(?<!\p{L})(?:araba(?!cı)|otomobil|kamyon|taksi(?!t|m)|minibüs|otobüs)/u, "car", /\b(?:cars?|trucks?|vans?|taxi|cab|vehicles?|bus|minibus|pickup|sedan|jeep|carts?|wagons?|carriages?|coach|automobile|lorry|limousine|convertible)\b/i],
-  [/(?<!\p{L})(?:bisiklet|motosiklet)/u, "bicycle", /\b(?:bicycles?|\w*bikes?|motorcycles?|scooter|handlebars?)\b/i],
-  [/(?<!\p{L})(?:uça(?:k(?!sa)|ğ)|helikopter)/u, "plane", /\b(?:\w*planes?|aircraft|jet|fuselage|cockpit|helicopter|chopper|glider)\b/i],
+const KONU_TASITI = [ // sağdaki sözlerden biri bile (içi, enkazı, parçası) filmde varsa taşıt görünüyordur
+  [/(?<!\p{L})(?:tekne(?!k|r)|gemi(?!r)|sandal(?!ye|et)|kayı[kğ](?!hane)|yelkenli|vapur)/u, "boat", /\b(?:\w*boats?|\w*ships?|\w*craft|vessels?|skiff|dinghy|canoe|kayak|ferry|steamer|schooner|yacht|trawler|raft|hull|deck|galley|sails?|mast|helm|oars?|cabin|cockpit|bulkhead|airlock|shuttle|capsule|wreck\w*)\b/i],
+  [/(?<!\p{L})tren(?!d|ç)/u, "train", /\b(?:trains?|locomotive|carriages?|railcars?|wagons?|subway|tram|compartment|cabin|cockpit|wreck\w*)\b/i],
+  [/(?<!\p{L})(?:araba(?!cı)|otomobil|kamyon|taksi(?!t|m)|minibüs|otobüs)/u, "car", /\b(?:cars?|\w*trucks?|vans?|taxi|cab|vehicles?|bus|minibus|pickup|sedan|jeep|carts?|wagons?|carriages?|chariot|coach|automobile|lorry|limousine|convertible|dashboard|windshield|steering|wreck\w*)\b/i],
+  [/(?<!\p{L})(?:bisiklet|motosiklet)/u, "bicycle", /\b(?:bicycles?|\w*bikes?|\w*cycles?|scooter|handlebars?|sidecar)\b/i],
+  [/(?<!\p{L})(?:uça(?:k(?!sa)|ğ)|helikopter)/u, "plane", /\b(?:\w*planes?|\w*craft|jet|fuselage|cockpit|cabin|helicopter|chopper|glider|wreck\w*)\b/i],
 ];
 const eksikTasit = (konu, sozler, film) => {
   const [k, soz] = [konu, sozler].map((x) => String(x || "").toLocaleLowerCase("tr"));
   const [tr, en] = KONU_TASITI.find(([ad, , es]) => ad.test(k) && ad.test(soz) && !es.test(film)) || [];
-  return tr ? [soz.match(new RegExp(`${tr.source}\\p{L}*`, "u"))[0], en] : null;
+  return tr ? [soz.match(new RegExp(`${tr.source}\\p{L}*`, "u"))[0], /bisiklet/.test(k) ? "bicycle" : en === "bicycle" ? "motorcycle" : en === "car" && /kamyon/.test(k) ? "truck" : en === "car" && /otobüs|minibüs/.test(k) ? "bus" : en] : null;
 };
 // "İki savaşçı ve bir kurt" konusunda film tek adam ve kurtla yazıldı, ikinci savaşçı hiçbir alanda yoktu (30 Aralık denemesi). Hikâyenin
 // kahramanı sayılmış olmalı: konudaki "iki asker botu", "iki çocuk babası" başka bir filmdir. "İki dost" insan ile hayvan da olabilir: yanında kim varsa yeter.
