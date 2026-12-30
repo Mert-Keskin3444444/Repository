@@ -43,6 +43,7 @@ import otonom_render as render  # noqa: E402
 import otonom_renk as renk  # noqa: E402
 import otonom_yerel as yerel  # noqa: E402
 from otonom_ayni import giysi_hafizasi  # noqa: E402
+from otonom_acik import acik_hafizasi  # noqa: E402
 from otonom_kirik import kirik_hafizasi  # noqa: E402
 from otonom_netlik import cizilir, netlestir  # noqa: E402
 
@@ -200,6 +201,7 @@ def sahne_kareleri(prompt, dikey, tohum, klasor, calistir, notlar, referans: str
             ayni = [p for i, p in enumerate(puan) if not any(yeni[i:i + 1] + ayrinti[i:i + 1])]     # yeni yerde ve ayrıntıda tam kadraj puanı ölçü değil
             notlar.append(f"{len(puan)} sahne tek ana görselden" + (f" (benzerlik {min(ayni):.2f}-{max(ayni):.2f})" if ayni else "")
                           + (f", {sum(yeni)} yeni yer" if any(yeni) else "") + (f", {cizim['sn']} sn" if cizim.get("sn") else "")
+                          + (f" ({', '.join(f'{ad} {x}' for ad, x in cizim['sureler'].items())})" if cizim.get("sureler") else "")
                           + (f", süre daraldığı için {cizim['sigmayan']} sahnede daha az deneme" if cizim.get("sigmayan") else ""))
             if son_kare:
                 notlar.append(f"{sum(map(bool, cizim.get('sonlar') or []))} sahnenin son karesi de çizildi")
@@ -931,6 +933,10 @@ def uret_video(is_id: str, prompt: str, seslendirme: str, sure: int, res: str, t
     if kirik != prompt:
         prompt, sahneler = kirik, render.sahnelere_ayir(kirik)
         notlar.append("kırılan eşya kırıldığı sahnede ve sonrasında kırık çizildi")
+    acilan, secilen = acik_hafizasi(prompt, secilen)
+    if acilan != prompt:
+        prompt, sahneler = acilan, render.sahnelere_ayir(acilan)
+        notlar.append("açılan eşya sonraki sahnelerde açık çizildi")
     aralar = kurgu_.bozmayan(sahneler, secilen)
     if len(aralar) < len(secilen):
         notlar.append("UYARI: tarifi sahnelerin düzenine uymayan ara plan çizilmedi: " +

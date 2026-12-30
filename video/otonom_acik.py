@@ -1,0 +1,126 @@
+"""Açılan ana eşya sonraki sahnelerde açık kalır.
+
+31 Aralık 2026, işlemcide aynı tohumla: "the letter, a folded yellowed paper letter with a red wax seal" yazan filmde adam mektubu açtı, "He reads the letter by the
+window" sahnesinde elinde yine katlı ve mühürlü mektup vardı. Eşyanın kendi görseli tariften bir kez çiziliyor, her sahneye o veriliyordu: tarif açılan sahneden sonra
+açık hâlini anlatır, o sahnelere eşyanın açık çizilmiş görseli gider. Kapanan eşya eski tarifine mühürsüz döner. Yalnız tanınan eşya ve fiil; belirsiz cümlede
+hiçbir şey değişmez.
+"""
+from __future__ import annotations
+
+import re
+
+from otonom_kareler import KAMERA, _adi, _cumleler, nesne_ayir, yerlere_ayir
+from otonom_kirik import _OLMADI, _obek
+
+_YAZILI = r"letter|note|telegram|invitation|document|contract|message"           # açılınca yazılı bir yaprak olur
+_KAGIT = rf"{_YAZILI}|map|scroll|parchment|newspaper|chart|blueprint"
+_KAPAKLI = r"box|chest|case|trunk|suitcase|tin|casket|coffer|crate|briefcase|toolbox|lunchbox|jewel(?:le)?ry box|music box"
+_KITAP = r"book|notebook|diary|journal|album|sketchbook|bible"
+_KAPALI = r"(?:closed|shut|sealed|folded|furled|rolled(?:[- ]up)?|unopened|locked|unread|latched)"
+_ACIK = re.compile(r"\b(?:open|opened|unfolded|unrolled|unfurled|half-open)\b", re.I)
+_ACAR = r"(?:opens|opening|unfolds|unfolding|unrolls|unrolling|unseals|unsealing|unfurls|unfurling)"
+_KAPAR = r"(?:closes|closing|shuts|shutting|folds|folding|reseals|seals|sealing|furls|furling|rolls\s+up|rolling\s+up|locks|locking)"
+_OKUR = r"(?:reads?|reading|re-?reads|stud(?:ies|ying))"
+_YAZAR = r"(?:writes?|writing|scribbles|scribbling|pens|signs|signing)"
+_MUHUR = re.compile(r",?\s*\b(?:with|and|bearing)\s+(?:an?\s+|its\s+)?(?:[\w-]+\s+){0,3}seal\b(?:\s+(?:on|across|over)\s+(?:its|the)\s+\w+)?", re.I)
+_KAGIT_SIFATI = re.compile(r"\b(?:yellowed|yellow|white|cream|ivory|brown|gr[ae]y|blue|pink|red|green|black|old|aged|ancient|faded|worn|weathered|crumpled|creased|wrinkled|stained|thin|thick|rough|lined|[a-z]+-stained)\b(?!-)", re.I)
+
+
+_TOKA = re.compile(r",?\s*\b(?:with|and|held\s+shut\s+by|tied\s+with)\s+(?:an?\s+|its\s+)?(?:[\w-]+\s+){0,3}(?:clasp|lock|strap|buckle|padlock|ribbon|cord|band)s?\b", re.I)
+
+
+def _belgisiz(ad: str) -> str:
+    return f"{'an' if ad[:1].lower() in 'aeiou' else 'a'} {ad}"
+
+
+def _halleri(tarif: str) -> tuple[str, str]:
+    """(açık hâli, açıldıktan sonra kapanmış hâli); açılmayan ya da zaten açık anlatılan eşyada ("", "")."""
+    ad = _adi(tarif).lower()
+    m = re.match(r"([^,]+,\s*)(?:an?|one)\s+(.+?)[.\s]*$", tarif.strip(), re.I | re.S)
+    if not m or _ACIK.search(tarif):
+        return "", ""
+    tur = next((t for t, x in (("yazili", _YAZILI), ("kagit", _KAGIT), ("kapakli", _KAPAKLI), ("kitap", _KITAP), ("oteki", "umbrella|parasol|fan")) if re.fullmatch(rf"(?:{x})", ad)), "")
+    if not tur:
+        return "", ""
+    if tur == "yazili":     # "An open, unfolded yellowed paper letter with a broken red wax seal" yine mühürlü bir zarf çizdirdi
+        yaprak = " ".join(["sheet of", *_KAGIT_SIFATI.findall(re.split(r"\bwith\b", _MUHUR.sub("", m[2]))[0].lower()), "paper"])
+        return f"{m[1]}an unfolded {yaprak} covered in handwriting.", f"{m[1]}a {yaprak} folded in half, blank on the outside."
+    govde = re.sub(rf"\b(?:(?:tightly|neatly|carefully|still|firmly)\s+)?{_KAPALI}\b,?\s*(?:and\s+(?={_KAPALI}))?", "", _MUHUR.sub("", m[2], count=1), flags=re.I).strip(" ,")
+    kapanan = _MUHUR.sub("", tarif, count=1)
+    if ad == "newspaper":       # "an open, unfolded gray newspaper" ortadan katlı çizildi
+        return f"{m[1]}{_belgisiz(govde)} spread wide open, two large pages side by side.", kapanan
+    if tur == "kitap":          # "an open thick leather book with a gold clasp" tokasından tutulu, kapalı bir kitap çizdirdi
+        sayfa = "handwriting" if ad in ("diary", "journal", "notebook") else "old photographs" if ad == "album" else "pencil drawings" if ad == "sketchbook" else "small print"
+        return f"{m[1]}an open {_TOKA.sub('', govde)}, its two facing pages covered in {sayfa}.", kapanan
+    return f"{m[1]}an open{', unfolded' * (tur == 'kagit')} {govde}{', its lid raised' * (tur == 'kapakli')}{', spread wide' * (ad == 'fan')}.", kapanan
+
+
+# "Is the box in this image open?" kapalı kutuya 0,01, açığa en az 0,92; şemsiyede 0,00 ve 0,93. Mektupta "open" ayırmaz (0,29-0,85), mühürlü zarf ayırır: 0,68-0,97 ve en çok 0,11
+MUHURLU, ACIK_MI = "Can you see a sealed envelope in this image?", "Is the {} in this image open?"
+_SORULUR = re.compile(rf"(?:{_KAPAKLI}|umbrella|parasol)", re.I)
+
+
+def acik_sorulari(nesneler: list[str], ozel: list[str]) -> list[list[tuple[str, str | int, bool]]]:
+    """Sahne başına denetçi sorusu: açık anlatılan eşya karede açık mı? nesneler: karede görünen ana eşyanın tarifi ya da "". Zarfı da anlatan sahnede zarf sorulmaz."""
+    return [[("acik", MUHURLU, False)] if re.search(r"^[^,]+, an unfolded sheet of [^,]*paper covered in handwriting\.$", t) and not re.search(r"\benvelopes?\b", o, re.I)
+            else [("acik", ACIK_MI.format(_adi(t).lower().split()[-1]), True)] if re.search(r"^[^,]+, an open\b", t) and _SORULUR.fullmatch(_adi(t)) else [] for t, o in zip(nesneler, ozel)]
+
+
+def _yapilan(c: str, once: str, ad: str, fiil: str) -> bool:
+    """Cümlede eşyaya bu iş yapılıyor mu: "opens the letter", "unfolds it" (önceki sözde eşya), "the box opens", "opens the lid of the box", "snaps the box shut"."""
+    n = _obek(ad)
+    m = (re.search(rf"\b{fiil}\s+(?:up\s+|out\s+)?(?:the\s+(?:lid|cover|clasp|latch|seal)\s+(?:of|on)\s+)?{n}(?!\s+(?:door|shop|room))", c, re.I)
+         or re.search(rf"\b{n}(?:['’]s\s+lid)?\s+(?:\w+ly\s+)?{fiil}\b", c, re.I))
+    if not m and (it := re.search(rf"\b{fiil}\s+it\b", c, re.I)):
+        arada = c[:it.start()]
+        yer = [x.end() for x in re.finditer(rf"\b{n}", arada, re.I)]
+        kalan = arada[yer[-1]:] if yer else arada if not once or re.search(rf"\b{n}[^.]*\.\s*$", once, re.I) else None      # sahnenin ilk sözündeki "it" ana eşyadır
+        if kalan is not None and not re.search(r"\b(?:the|an?)\s+(?:[\w-]+\s+){0,2}?(?:doors?|window|gate|box|letter|book|drawer|envelope|bag|curtains?|umbrella|jacket|coat|shirt|hands?|arms?|eyes?|map|paper|cloth)\b", kalan, re.I):
+            m = it
+    return bool(m) and not _OLMADI.search(re.split(r";", c[:m.end()])[-1])
+
+
+def _acildi(c: str, once: str, ad: str) -> bool:
+    n = _obek(ad)
+    return (_yapilan(c, once, ad, _ACAR)
+            or bool(re.search(rf"\b(?:breaks|breaking|cracks|cracking)\s+(?:the|its)\s+(?:[\w-]+\s+){{0,2}}seal\b(?:\s+(?:of|on)\s+{n})?", c, re.I) and re.search(rf"\b{re.escape(ad)}\b", f"{once} {c}", re.I))
+            or bool(re.search(rf"\b(?:tears|flips|pops|snaps|pries|swings|cracks|flicks|spreads|lifts|clicks|pushes|throws|flings|forces|shakes|pulls|eases)\s+(?:open\s+{n}|{n}\s+open)\b", c, re.I)) and not _OLMADI.search(c))
+
+
+def _kapandi(c: str, once: str, ad: str) -> bool:
+    return _yapilan(c, once, ad, _KAPAR) or bool(re.search(rf"\b(?:snaps|slams|claps|flips|clicks|pushes)\s+(?:shut\s+{_obek(ad)}|{_obek(ad)}\s+(?:shut|closed))\b", c, re.I))
+
+
+def acik_hafizasi(prompt: str, aralar: list[tuple[int, str]] | None = None) -> tuple[str, list[tuple[int, str]]]:
+    """(senaryo metni, ara planlar): ana eşyanın tarifi açıldığı sahneden sonra (okunduğu sahnede hemen) açık hâli. İkinci çağrıda bir şey değişmez."""
+    aralar = list(aralar or [])
+    sahneler = [s.strip() for s in prompt.split("|||") if s.strip()]
+    sahne_tarifleri = nesne_ayir(sahneler)[1]
+    adaylar = {t for t in sahne_tarifleri if t}
+    tarif = next((t for t in sahne_tarifleri if t and _halleri(t)[0] and adaylar <= {t, *_halleri(t)}), "")
+    if len(sahneler) < 2 or not tarif:
+        return prompt, aralar
+    acik, kapanan = _halleri(tarif)
+    ham = list(sahneler)            # yeniden çizilen sahnenin ham metni, ötekiler çoktan işlenmişken gelir
+    for hal in (acik, kapanan):
+        ham = [s.replace(f" {hal}", f" {tarif}") for s in ham]
+    sade, tarifler = nesne_ayir(ham)
+    ad, durum, yeni, hal = _adi(tarif), tarif, [], []
+    kagit = re.fullmatch(rf"(?:{_KAGIT})", ad, re.I)
+    for s, o, t in zip(ham, yerlere_ayir(sade)[2], tarifler):
+        cumleler = [c for c in _cumleler(o) if not KAMERA.search(c)]
+        simdi = durum
+        for j, c in enumerate(cumleler):
+            once = " ".join(cumleler[:j])
+            if _kapandi(c, once, ad):
+                durum = kapanan if durum == acik else tarif
+            elif _acildi(c, once, ad):
+                durum = acik
+            elif kagit and not _OLMADI.search(c) and (m := re.search(rf"\b(?:{_OKUR}|({_YAZAR}))\s+(?:\w+\s+)?(?:(?:from|on)\s+)?{_obek(ad)}", c, re.I)):
+                if not m[1]:
+                    durum = acik
+                simdi = acik
+        hal.append(simdi)
+        yeni.append(s.replace(f" {tarif}", f" {simdi}") if t else s)
+    aralar = [(no, p.replace(f" {tarif}", f" {hal[no]}") if no < len(hal) else p) for no, p in aralar]
+    return (prompt if yeni == sahneler else " ||| ".join(yeni)), aralar

@@ -255,13 +255,19 @@ def kirik_hafizasi(prompt: str, aralar: list[tuple[int, str]] | None = None) -> 
     return " ||| ".join(yeni), [(no, _ara(p, ad, ne)) if no in kirik else (no, p) for no, p in aralar]
 
 
+_GOZDEN_UZAK = re.compile(r"\b(?:pockets?|pocketing|(?:into|in|inside|under|behind)\s+(?:the|an?|his|her|their)\s+(?:[\w-]+\s+){0,2}(?:jacket|coat|bag|satchel|purse|drawer|box|envelope|pocket|back))\b", re.I)
+YIRTIK = "Is the paper in this image torn into pieces?"
+
+
 def kirik_sorulari(ozel: list[str], tarifler: list[str], ortak: str = "") -> list[list[tuple[str, str | int, bool]]]:
     """Sahne başına denetçi sorusu: kırık anlatılan eşya karede sağlam mı duruyor? "Can you see a bottle in this image?" sağlam şişeli beş çizime en az 0,97 "evet",
-    yalnız parçaları görünen ikisine en çok 0,11 aldı; "a whole, unbroken bottle" ikisini ayırmadı. Aynı eşyanın başkası metinde geçiyorsa sorulmaz."""
+    yalnız parçaları görünen ikisine en çok 0,11 aldı; "a whole, unbroken bottle" ikisini ayırmadı. Aynı eşyanın başkası metinde geçiyorsa sorulmaz.
+    Yırtılan kâğıtta "Is the paper ... torn into pieces?" bütün mektuba en çok 0,03, bütün kalan haritaya 0,20, yırtıklara 0,38-0,93 "evet" dedi."""
     tarif = next(filter(None, tarifler), "")
     ne, ad = malzeme(tarif), _adi(tarif)
     return [[("nesne", NESNE.format(f"{'an' if ad[0] in 'aeiou' else 'a'} {ad}"), False)]
-            if ne and not t and re.search(rf"\bbroken (?:pieces? of )?{ne}\b", o) and not _gecer(tarif, f"{ortak} {o}") else [] for o, t in zip(ozel, tarifler)]
+            if ne and not t and re.search(rf"\bbroken (?:pieces? of )?{ne}\b", o) and not _gecer(tarif, f"{ortak} {o}")
+            else [("yirtik", YIRTIK, True)] if not t and kagit(tarif) and re.search(r"\btorn pieces of\b", o) and not _GOZDEN_UZAK.search(o) else [] for o, t in zip(ozel, tarifler)]
 
 
 def _anilir(ozel: str, ad: str) -> bool:

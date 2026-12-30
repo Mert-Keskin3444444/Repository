@@ -77,12 +77,39 @@ jobs:
             echo "[i] shellcheck kurulu değil, bash -n ile test edildi"
           fi
 
-  # PR'ı birleştirenin baktığı tek satır: dört parçanın dördü de yeşilse yeşildir.
+  # Botun node testleri bir pytest testinin (test_worker_testleri) içinde koşuyor, hangi parçaya düşerse onu 5 dakikadan 15-19 dakikaya
+  # çıkarıyordu (30 Aralık 2026). Kendi iki makinesinde koşar; bütün dosyalar iki kümeden birine girer: adı AGIR'a uyanlar ve uymayanlar.
+  bot:
+    name: Bot testleri ${{ matrix.sira }}/2
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        sira: [1, 2]
+    steps:
+      - name: Kodu al
+        uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Bot testlerini çalıştır
+        env:
+          AGIR: "onarici_(hazir|kapi)"
+          SECIM: ${{ matrix.sira == 1 && '-vE' || '-E' }}
+        run: |
+          mapfile -t dosyalar < <(printf '%s\n' tests/*.test.mjs | grep "$SECIM" "$AGIR")
+          test "${#dosyalar[@]}" -gt 0
+          printf '%s\n' "${dosyalar[@]}"
+          node --test "${dosyalar[@]}"
+
+  # PR'ı birleştirenin baktığı tek satır: bütün parçalar yeşilse yeşildir.
   denetim:
     name: Lint & Kural Denetimleri (GPU'suz)
     runs-on: ubuntu-latest
-    needs: parca
+    needs: [parca, bot]
     if: always()
     steps:
-      - name: Dört parça da geçti mi?
-        run: test "${{ needs.parca.result }}" = success
+      - name: Bütün parçalar geçti mi?
+        run: test "${{ needs.parca.result }} ${{ needs.bot.result }}" = "success success"
