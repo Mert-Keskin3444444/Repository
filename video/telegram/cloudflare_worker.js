@@ -3397,6 +3397,24 @@ const HIKAYE_KUSURU = {
   eksik: ["konudan sapma", (x) => `Film konudan sapıyor: ${x} Konunun asıl işi, canlısı ve nedeni aynen kalsın, olaylarda görünsün.`],
   yeni: ["bilinen final", () => "Son söz zaten görüneni söylüyor. İzleyicinin ancak orada öğreneceği, izi ilk sahnede duran bir gerçeği söylesin."],
 };
+// "Köpeğini havlama sesinden bulup kurtarır" konusunda film tasmadaki zili çaldırdı, okuyan editör de "konudan sapma" demedi (30 Aralık): konunun
+// "feneriyle", "atkısıyla", "havlama sesinden" diye adını koyduğu araç ya da ses filmin hiçbir yerinde geçmiyorsa sapma sayılır.
+const ARAC = /(?<!\p{L})(\p{L}{2,}?)(?:(?<=[aeıioöuü])yl[ae]|(?<=[^aeıioöuü])l[ae]|\s+ile)(?!\p{L})|(?<!\p{L})(\p{L}{3,})\s+sesin(?:den|e)(?!\p{L})/gu;
+// Beden, duygu ve hâl sözleri araç değildir: "elleriyle kazar", "korkuyla bakar", "hızla koşar". Kişi adı yerine geçen söz ("kızıyla") başka adla anılabilir.
+const ARAC_DEGIL = /^(?:el(?:i|leri|ler)?$|kol|omu?z|parma|beden|göz|kar(?:nı|ın)|sırt|diş|ayak|ayağ|nefes|gövde|kuyru|kana[dt]|pençe|gaga|bütün|hız|öfke|kork|sevg|sevin|inat|umut|umud|sab[ıri]|cesare|dikkat|güç|zor|telaş|heyecan|merak|özle|özen|gurur|hüz|neşe|panik|sessiz|güven|hasret|karar|usta|acele|gizli|niyet|hayal|neden|sebe|amac|yardım|sayesi|şan[ss]|zaman|gün|dakika|saniye|yıl|birlik|kendi|kim|on(?:u?n|lar)?$|bu$|şu$|biz|siz|he[pr]|tek|bir|faz$|dam$|kuk$|tar$|ham$|mahal$|masal$|cüm$|anne|baba|dede|nine|kız|oğl|oğul|kardeş|arkadaş|eş[iı]|torun|dost|çocuk|çocuğ|adam|kadın|köpe|kedi|yavru|sahib)/u;
+const ES_ARAC = [["tekne", "sandal", "kayık", "gemi", "bot", "sal"], ["araba", "otomobil", "kamyon", "taksi", "cip", "araç", "minibüs"], ["fener", "lamba", "ışık", "meşale"], ["ip", "halat", "urgan"], ["atkı", "şal", "fular"], ["palto", "mont", "ceket", "kaban"], ["bisiklet", "pedal"], ["at", "kısrak", "aygır"]];
+const konununAraci = (konu, hikaye) => {
+  const olaylar = hikaye.sahneler.map((x) => x.olay || "").join(" ");
+  if (DIZI_BOLUMU.test(konu) || SECIMLI.test(konu) || !/[çğışöü]/i.test(olaylar)) return ""; // eski hazır senaryonun olayı İngilizcedir
+  const filmde = new Set(sirayla(`${olaylar} ${hikaye.sahneler.map((x) => x.seslendirme).join(" ")}`).map(kok));
+  for (const [hepsi, arac, ses] of konu.toLocaleLowerCase("tr").matchAll(ARAC)) {
+    const ad = arac || ses;
+    if (ARAC_DEGIL.test(ad)) continue;
+    const aile = ES_ARAC.find((l) => l.some((x) => kok(x) === kok(ad))) || [];
+    if (![ad, hepsi, ...aile].some((x) => filmde.has(kok(x)))) return ses ? `${ses} sesi` : hepsi.replace(/\s+ile$/, "");
+  }
+  return "";
+};
 async function hikayeOku(env, konu, hikaye, tarz, iz, butce) {
   const n = hikaye.sahneler.length;
   const gercek = gercekOlay(konu);
@@ -3417,9 +3435,11 @@ async function hikayeOku(env, konu, hikaye, tarz, iz, butce) {
     { maxTokens: 700, temperature: 0.2, butce, iz, modeller: [CF_GEMMA, "openai/gpt-oss-120b"], gecerli: (p) => (tekSatir(p?.istek) && tekSatir(p.sonuc) ? p : null) }
   );
   if (!x) return null;
+  const kayip = konununAraci(konu, hikaye);
   // "Yok, olay gerçekçi" kusur değildir, "Yok olan köprüde koşuyor" kusurdur.
   const dolu = (k) => !/^(?:(?:yok|hayır|hiçbiri|null|none|-)\s*(?:[.,;:(]|$)|$)/i.test(tekSatir(x[k]));
   // Yaşanmış olayda yardım gerçekten başkasından gelmiş olabilir: kusur sayılsa yazar yerine dönüş uydururdu.
+  if (kayip && !dolu("eksik")) x.eksik = `konudaki "${kayip}" filmin hiçbir sahnesinde ve sözünde geçmiyor.`;
   const kusurlar = Object.keys(HIKAYE_KUSURU).filter((k) => !(gercek && k === "sans")).filter((k) => (k === "sonuc" ? /^boş/i.test(tekSatir(x.sonuc)) : k === "yeni" ? !dolu(k) : dolu(k)));
   const puan = ["kanca", "merak", "surpriz", "duygu", "akis"].reduce((t, k) => t + Math.min(10, Math.max(0, Number(x.puan?.[k]) || 0)), 0);
   return { kusurlar, puan, notlar: kusurlar.map((k) => HIKAYE_KUSURU[k][1](tekSatir(k === "sonuc" ? x.istek : x[k]).slice(0, 200))) };
