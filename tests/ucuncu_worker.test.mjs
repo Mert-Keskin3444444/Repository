@@ -352,3 +352,84 @@ test("iki yaşlı işçinin tarifi çocuğun sahnesine yazılmaz, sözlerin anla
   assert.doesNotMatch(yaz({ yer: "Elsewhere, on the wet marble floor" }).sahneler[2].prompt, /The churning sea lies on the left/);
   assert.match(yaz({ yer: "Elsewhere, on the edge of the wooden pier" }).sahneler[2].prompt, /The churning sea lies on the left/);
 });
+
+test("olayın içindeki hayvan dünyanın düzeninden düşer; kuzu, koyun, inek konudan tanınır", () => {
+  const ZEYTINLIK = "Dusty ancient olive grove, dry cracked earth with scattered silver-green leaves, gnarled olive trees with thick bark. ";
+  const YERLESIM = "The wounded lamb lies on the left, the giant snake stands on the right";
+  const isler = ["He pushes the rusty knife between the thick scales of the snake", "He widens the gap between the snake and the lamb, straining", "He pulls the lamb out of the loosened coils of the snake"];
+  const dunyasi = (yerlesim, x = isler) => olc(paket(x, { ikinci: null, ucuncu: null, dunya: `${ZEYTINLIK}${yerlesim}. Afternoon sun, pale dusty sky` }), "Yaşlı köylü yılanın sardığı kuzuyu kurtarır").dunya;
+  assert.doesNotMatch(dunyasi(YERLESIM), /lamb|snake|\bon the (?:left|right)\b/);
+  assert.match(dunyasi(YERLESIM), /thick bark\. Afternoon sun/);
+  assert.match(dunyasi("The wounded lamb lies on the left, the stone well stands on the right"), /thick bark\. The stone well stands on the right\. Afternoon/);
+  // Tek sahnede anılan hayvan, heykel, sürü ve hayvanın adını taşıyan yapı dünyada kalır.
+  for (const [yerlesim, x] of [
+    ["The wounded deer lies on the left, the stone well stands on the right", ["He walks down the dusty path", "He climbs over the fallen trunk", "He lifts the deer out of the ditch"]],
+    ["The stone lion stands on the left, the iron gate stands on the right", ["He touches the lion with one hand", "He pushes the lion aside", "He walks through the gate"]],
+    ["The dense flock of sheep lies on the left, the stone well stands on the right", ["He calls the sheep", "He counts the sheep", "He walks beside the sheep"]],
+    ["The horse barn stands on the left, the stone well stands on the right", ["He leads the horse", "He feeds the horse", "He rides the horse"]],
+  ]) assert.match(dunyasi(yerlesim, x), new RegExp(yerlesim), yerlesim);
+  const hayvani = (konu) => (goruntuIstegi(konu, { kurgu: {}, sahneler: SOZLER.map((x) => ({ olay: x, seslendirme: x })) }, TARZLAR.sinematik, { sahne: 4, sure: 20, yayin: "short" }).match(/Konudaki hayvan \(([^)]*)\)/) || ["", ""])[1];
+  for (const [konu, hayvan] of [
+    ["Yaşlı köylü dev bir yılanın sarmaladığı yaralı bir kuzuyu kurtarır", "snake, lamb"], ["Çoban kayıp kuzusunu kar fırtınasında arar", "lamb"], ["Çoban koyunlarını kurda karşı korur", "wolf, sheep"], ["Çiftçi ineğini satmak zorunda kalır", "cow"], ["Horoz ötünce bütün köy uyanır", "rooster"], ["Avcı kurdun izini sürer", "wolf"], ["Çocuk yaralı kurdu kurtarır", "wolf"],
+    ["Aşçı kuzu çevirme yapar", ""], ["Kuzum dedi yaşlı kadın", ""], ["Dağcı çadırı kurdu ve bekledi", ""], ["Bu tuzağı sen mi kurdun", ""], ["Balıkçı küçük koyun kıyısında oturur", ""], ["Kuzeni ile yarışan çocuk", ""], ["Asansör inerken durur", ""], ["Dedektif tabancanın horozunu çeker", ""], ["Kuğulu Park'ta buluşan çift", ""], ["Mektubu masaya koyun", ""], ["İnek sütü satan adam", ""],
+  ]) assert.equal(hayvani(konu), hayvan, konu);
+});
+
+test("çiftin ilki kahramandır, zamirle anılır; ikincisi yalnız finalde görünüyorsa ilk sahnede de istenir", () => {
+  const KENT = "İki savaşçı ve bir kurt antik kentte mühürlü sandığı kayanın altından çeker";
+  const SAVASCI = "A man in his late 30s, muscular build, tan skin, short dark hair, deep brown eyes, wearing a long charcoal linen tunic, navy blue canvas trousers and worn brown leather boots";
+  const KURT = { ad: "the wolf", tarif: "a large grey wolf with thick fur, amber eyes and a bushy tail, standing on four powerful paws" };
+  const IKINCI = { ad: "the second warrior", tarif: "a man in his 40s with a braided red beard, a shaved head, a green wool cloak, grey trousers and black boots" };
+  const isler = ["The first warrior hauls the rope toward the chest, shoulders heaving", "The first warrior steps back as the shadow stretches toward the wolf", "The first warrior lifts the lid while the second warrior holds the wolf beside the first warrior's knee"];
+  const p = (x = isler, ek = {}, konu = KENT, kahraman = "iki savaşçı ve bir kurt") => { const y = paket(x, { karakter: SAVASCI, ikinci: IKINCI, ucuncu: KURT, dunya: "The stone plaza of a ruined city paved with cracked grey marble slabs, a sealed chest lies on the left, crumbling stone arches stand on the right, clear midday light", ...ek }); return olc({ ...y, kurgu: { ...y.kurgu, kahraman } }, konu); };
+  const a = p();
+  assert.deepEqual(yanlari(a), ["", "wolf", "second warrior"]);
+  assert.match(a.sahneler[0].prompt, /\. He hauls the rope toward the chest/);
+  assert.match(a.sahneler[2].prompt, /He lifts the lid while the second warrior holds the wolf beside his knee/);
+  assert.ok(!a.kusurlar.includes("kahramanın eylemi olmayan sahne"), a.kusurlar.join());
+  const TEK = 'iki savaşçı yalnız bir sahnede birlikte; bu sahnede de "the second warrior" kahramanla aynı işi yan yana yapsın';
+  assert.deepEqual(a.nerede[TEK], [{ no: 1, soz: "" }]);
+  assert.ok(!p([isler[0].replace("The first warrior hauls", "He and the second warrior haul"), ...isler.slice(1)]).kusurlar.includes(TEK));
+  // Anne tilkinin yanındaki "the first cub" kendi tarifi olan yavrudur; tek kahramanlı filmde "the first warrior" başka biri olabilir.
+  const TILKI = "A slender red fox with thick orange fur, a white chest, amber eyes and a long bushy tail, standing on four sturdy paws with dark pads";
+  const yavru = p(["The fox runs along the riverbank through the smoke", "The fox carries the first cub by its scruff across the stones", "The fox stands on the bank as the second cub trots toward her"], { karakter: TILKI, ikinci: { ad: "the first cub", tarif: "a small fox kit with pale orange fur, tiny ears and a white tail tip" }, ucuncu: { ad: "the second cub", tarif: "a tiny fox kit with dark russet fur, black eyes and one torn ear" } }, "Anne tilki iki yavrusunu yangından kurtarır", "anne tilki");
+  assert.match(yavru.sahneler[1].prompt, /carries the first cub by its scruff/);
+  assert.match(p(isler, {}, "Yaşlı kral savaşçılarını sınar", "yaşlı kral").sahneler[0].prompt, /The first warrior hauls/);
+});
+
+test("sahnelerin adıyla andığı iş kahramanın tarifine yazılır, sahne zamirle başlar; kovalayan bekçi kahraman sayılmaz", () => {
+  const ADAM = "A man in his late 60s, weathered skin with deep wrinkles, silver-grey stubble, stout build, amber eyes, wearing a coarse ochre linen tunic, dark brown wool trousers and worn leather sandals";
+  const COCUK = { ad: "the boy", tarif: "a 10-year-old boy, messy dark hair, tan skin, wearing a light grey cotton tunic and short brown breeches" };
+  const yaz = (isler, ek = {}) => olc(paket(isler, { karakter: ADAM, ikinci: COCUK, ucuncu: null, dunya: "Interior of a busy Roman market hall with stone pillars and terracotta floors, a wooden stall stands on the right, soft daylight", ...ek }), "Yaşlı fırıncı hamuru yere düşürmemek için çabalar");
+  const FIRINCI = ["The baker hauls the heavy dough from the stall, shoulders straining as the baker groans", "The baker stumbles while the boy lunges toward the baker's side, arm stretching", "The baker and the boy pull the flour sack against the stall, backs bending"];
+  const a = yaz(FIRINCI);
+  assert.ok(a.sahneler.every((x) => x.prompt.startsWith("A man in his late 60s, a baker, weathered skin")), a.sahneler[0].prompt.slice(0, 90));
+  assert.match(a.sahneler[0].prompt, /He hauls the heavy dough from the stall, shoulders straining as he groans/);
+  assert.match(a.sahneler[1].prompt, /He stumbles while the boy lunges toward the baker's side/);
+  assert.match(a.sahneler[2].prompt, /He and the boy pull the flour sack/);
+  const degismez = (isler, ek) => assert.doesNotMatch(yaz(isler, ek).sahneler[0].prompt, /late 60s, an? \w+,/);
+  degismez(["He runs through the hall, arms pumping", "The guard leaps over the stall, boots sliding", "The guard falls against the pillar, arms flailing"]);
+  degismez(["The guard chases him through the hall, boots pounding", "The guard leaps over the stall, boots sliding", "The guard falls against the pillar, arms flailing"]);
+  degismez(FIRINCI, { ikinci: { ad: "the baker", tarif: "an old man with a white apron, a bald head and a grey moustache, black trousers" } });
+  degismez([FIRINCI[0], "The dough slides off the stall as the boy catches it", "The boy pulls the flour sack against the stall, back bending"]);
+});
+
+test("yan kişinin adı tarifindeki cinse uyar, 'ten years' yaş olur, iri ve eski sözü aynı koridoru başka yer yapmaz", () => {
+  const OGLAN = "A boy in his ten years, lean build, hazel eyes, messy chestnut hair, wearing a long teal linen tunic, dark brown canvas trousers and tan leather sandals";
+  const KIZ = { ad: "the second boy", tarif: "a seven-year-old girl, blonde braided hair, blue eyes, a pale yellow cotton dress with a simple white collar" };
+  const YAVRU = { ad: "the dog", tarif: "a small golden retriever puppy with soft cream fur, a black nose and a wagging tail" };
+  const KORIDOR = "Interior of an ancient stone corridor, dusty limestone floors, weathered sandstone pillars. The sealed chest lies on the left, the iron gate stands on the right. Pale blue daylight filters through high cracks";
+  const isler = ["He and the second boy run toward the iron gate, arms pumping", "He and the second boy strain against the iron gate, shoulders heaving", "He pushes the bone toy under the gate, the second boy watching, the dog barking"];
+  const yaz = ({ yer = "Inside the massive stone corridor", ikinci = KIZ, karakter = OGLAN, dunya = KORIDOR } = {}) => { const p = paket(isler, { karakter, ikinci, ucuncu: YAVRU, dunya }); return olc({ ...p, kurgu: { ...p.kurgu, kahraman: "iki çocuk ve köpekleri" }, sahneler: p.sahneler.map((x, i) => ({ ...x, yer: i ? yer : "" })) }, "İki çocuk ve köpekleri demir kapıyı omuzlarıyla iter"); };
+  const a = yaz();
+  assert.ok(a.sahneler.every((x) => /^A 10-year-old boy, lean build/.test(x.prompt)), a.sahneler[0].prompt.slice(0, 60));
+  assert.deepEqual(yanlari(a), ["girl", "girl", "girl"]);
+  assert.match(a.sahneler[1].prompt, /He and the girl strain against the iron gate/);
+  assert.ok(a.sahneler.every((x) => !/second boy/.test(x.prompt) && /the iron gate stands on the right/.test(x.prompt)));
+  // Kahraman da kızsa ad "the second girl" kalır; tarifi adına uyan kişiye dokunulmaz.
+  assert.equal(yanlari(yaz({ karakter: OGLAN.replace("A boy in his", "A girl in her") }))[0], "second girl");
+  assert.equal(yanlari(yaz({ ikinci: { ...KIZ, tarif: KIZ.tarif.replace("girl", "boy") } }))[0], "second boy");
+  // Başka adlı oda ya da dar koridorun yanındaki iri koridor ayrı yerdir.
+  assert.doesNotMatch(yaz({ yer: "Inside the massive wine cellar" }).sahneler[1].prompt, /gate stands on the right/);
+  assert.doesNotMatch(yaz({ dunya: KORIDOR.replace("an ancient stone corridor", "a narrow stone corridor") }).sahneler[1].prompt, /gate stands on the right/);
+});
