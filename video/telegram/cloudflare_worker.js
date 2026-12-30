@@ -4152,6 +4152,7 @@ async function fabrikaBakiyesi(env) {
 }
 /** Üretilecek iş varsa podu hemen açar; yoksa ilk senaryoyu yazara verir, podu senaryo bitince o açar. */
 async function fabrikaBaslat({ env, chatId, messageId }, ikinci, bekle) {
+  if (bekle) await hepsiniVer(env); // Mert başlattı: denemenin ayırdığı işler de onun üretimine girer
   const hazir = (await podKuyrugu(env)).length || (await fabrikaHazir(env));
   if (!hazir && (await yazaraVer(env, "fabrika", { fabrika: { ac: true, ikinci, bekle, chatId, messageId } }))) return {};
   return { pod: await uretimPoduAc(env, ikinci, bekle) };

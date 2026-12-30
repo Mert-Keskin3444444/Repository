@@ -179,3 +179,30 @@ test("senaryo yazılamayan denemede hangi modelin neden düştüğü okunur; tı
   await yazimSonucu(b.env, "hata", ['TypeError: "Fener" org_01k3cp7mqzfrr9ty2x8v4w5n6d okunamadı']);
   assert.match(await b.otopilot(), /: hata \(TypeError: … … okunamadı\)$/);
 });
+
+dene("deneme podu açıkken Mert'in bekleyen işi iki ekranda da görünür, düğmesi işi açık poda verir", async () => {
+  const b = kur({ ortam: { DENEME_SAATLERI: "09:00,2026-12-30 20:10" } });
+  b.hata = {};
+  await b.tur();
+  assert.deepEqual([b.acilan(), JSON.parse(b.store.get("deneme_disi"))], [1, ["a"]]);
+  b.pods = [{ id: "yeni1", name: "mert-engine-h100-auto", desiredStatus: "RUNNING" }];
+  for (const ekran of ["/panel", "/kuyruk"]) {
+    await b.dokun(ekran);
+    assert.match(b.son().text.replace(/<\/?b>/g, ""), /Açık pod deneme videosu üretiyor, senin 1 işin bekliyor/);
+    assert.equal(veri(b.son()).filter((x) => x === "/uret_baslat").length, 1);
+  }
+  await b.dokun("/uret_baslat");
+  await b.dokun("/panel");
+  assert.doesNotMatch(b.son().text, /deneme videosu/);
+  assert.deepEqual([b.acilan(), b.store.has("deneme_disi"), JSON.parse(b.store.get("uret_kuyruk")).length], [1, false, 1]);
+});
+
+dene("deneme senaryosu yazılırken Mert Oto-Fabrika'yı başlatırsa bekleyen işi de verilir, pod hemen açılır", async () => {
+  const b = kur({ ortam: { DENEME_SAATLERI: "09:00,2026-12-30 20:10" } });
+  b.hata = {};
+  b.env.YAZAR = nesneTaklit(SenaryoYazari, b.env);
+  await b.tur();
+  assert.deepEqual([b.acilan(), b.store.has("deneme_disi")], [0, true]);
+  await b.dokun("/otofabrika ac 2");
+  assert.deepEqual([b.acilan(), b.store.has("deneme_disi")], [1, false]);
+});
