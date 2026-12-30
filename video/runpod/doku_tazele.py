@@ -1182,23 +1182,33 @@ class Doku:
                 m = cv2.GaussianBlur(m, (0, 0), max(1, w / 6))[..., None]
                 o = o * (1 - m) + g * m
             t, g = (_tensor(x.round().astype(np.uint8)[..., ::-1], cihaz) for x in (o, g))
-            esleme = _renk_esle(g, t, _tensor(bas, cihaz).amax(1, keepdim=True), min(t.shape[2:]) / 720) if insan else None
+            var = bas.any()                                   # insan o karede bulunamadıysa k_ dosyası bomboştur
+            esleme = _renk_esle(g, t, _tensor(bas, cihaz).amax(1, keepdim=True), min(t.shape[2:]) / 720) if insan and var else None
             y = self.buyut(t).float()
             p, o = _parlaklik(y), min(y.shape[2:]) / 1080
             ayrinti = _bul((p - _bul(p, 2 * o)).abs(), 4 * o) * 255
             kum = F.interpolate(t, size=y.shape[2:], mode="bicubic", align_corners=False) - y
-            self.hazir[i] = (y + kum * ((ayrinti - 0.6) / 1.8).clamp(0, 1) / 2).clamp(0, 1), None, esleme
-            if bas.any():
-                self.hazir[i] = self.hazir[i][0], tuple(_boyla(x, y.shape[2:]) for x in (g, _tensor(bas, cihaz))), esleme
+            self.hazir[i] = ((y + kum * ((ayrinti - 0.6) / 1.8).clamp(0, 1) / 2).clamp(0, 1),
+                             tuple(_boyla(x, y.shape[2:]) for x in (g, _tensor(bas, cihaz))) if var else None, esleme)
         y, bas, esleme = self.hazir[i]
         return y.to(cihaz), bas and tuple(x.to(cihaz) for x in bas), None if esleme is None else esleme.to(cihaz)
 
     def yerine_koy(self, y, ilk: int):
         """y: büyütülmüş kareler (B, 3, H, W; RGB 0..1), ilkinin numarası ilk."""
+        import torch
         with self.kilit:
             for b in range(len(y)):
-                if ilk + b in self.uclar:
-                    y[b:b + 1] = self._isle(y[b:b + 1].float(), ilk + b).to(y.dtype)
+                if ilk + b not in self.uclar:
+                    continue
+                try:
+                    yeni = self._isle(y[b:b + 1].float(), ilk + b)
+                except torch.cuda.OutOfMemoryError:           # bir kez daha: dokuyu bırakınca insanlar sahnenin ortasında videonun rengine dönerdi
+                    yeni = None
+                if yeni is None:
+                    self.hazir.clear()
+                    torch.cuda.empty_cache()
+                    yeni = self._isle(y[b:b + 1].float(), ilk + b)
+                y[b:b + 1] = yeni.to(y.dtype)
         return y
 
     def _isle(self, e, kare: int):

@@ -614,6 +614,28 @@ def test_insan_bir_karede_gozden_kacarsa_rengi_gidip_gelmez(gercekli, monkeypatc
     assert len([*klasor.glob("k_*.png")]) == kare and (np.ptp(acik) < 2) == (kare == 3), acik
 
 
+def test_bos_insan_maskesi_ve_dolan_kart_kalan_kareleri_dusurmez(gercekli, monkeypatch):
+    """Başı ve eli de çizilmeyen karenin maskesi boş kalınca kalan bütün kareler dokusuz kalıyordu. Kart belleği bir an dolunca da öyleydi."""
+    tmp_path, video, _ = gercekli
+    klasor, _ = _planla(tmp_path, video)
+    assert d.ciz(str(klasor), "cpu", 1e6) == (3, 0)
+    beklenen, asil, say = _uygula(klasor, video)[1], d.Doku._cizim, itertools.count()
+
+    def dolan(self, i, cihaz):
+        sonuc = asil(self, i, cihaz)
+        if next(say) == 4:
+            raise torch.cuda.OutOfMemoryError("dolu")
+        return sonuc
+    monkeypatch.setattr(d.Doku, "_cizim", dolan)
+    assert np.array_equal(_uygula(klasor, video)[1], beklenen) and next(say) > 5
+    monkeypatch.setattr(d.Doku, "_cizim", asil)
+    for ad in "en":
+        (klasor / f"{ad}_0.png").unlink()
+    cv2.imwrite(str(klasor / "k_0.png"), np.zeros((H, W), np.uint8))
+    acik = _acik(_uygula(klasor, video)[1], np.stack(video))
+    assert acik[0] < 4 < 6 < acik[-1]                                         # yalnız o karenin insanı eski yoldan, sonrakiler yerinde
+
+
 def test_akisin_kaydirdigi_kenar_insan_sayilmaz():
     m, kayan = torch.zeros(2, 1, 1, 416, 240)
     m[..., 100:300, 60:120], kayan[..., 100:300, 60:128] = 1, 1
