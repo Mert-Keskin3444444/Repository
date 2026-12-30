@@ -1,7 +1,7 @@
 /**
  * Boş H100 bekleyişi. Pod yalnız H100 ile açılır (Mert, 30 Aralık 2026: "H100 kalıcı olucak a40 falan yok"); diskin merkezinde o an boş kart
- * yoksa başlatılan iş kuyrukta durur, zamanlayıcı 15 dakikada bir dener ve kart boşalınca podu açıp Mert'e yazar. Bekleyişi yalnız başlatılmış
- * bir üretim kurar (uretimPoduAc). İş kalmadıysa, pod başka yoldan açıldıysa, Mert vazgeçtiyse ya da 24 saat dolduysa biter.
+ * yoksa başlatılan iş kuyrukta durur, zamanlayıcı 15 dakikada bir dener ve kart boşalınca podu açıp Mert'e yazar. Bekleyişi yalnız Mert'in
+ * başlattığı üretim kurar: otopilot kursaydı kapatılınca, molada ya da günlük hakkı dolunca da pod açılırdı. İş kalmadıysa, pod başka yoldan açıldıysa, Mert vazgeçtiyse ya da 24 saat dolduysa biter.
  * Kayıt: pod_bekliyor { ts, ikinci, haber, belirsiz }.
  */
 import { ANA, ciz, dugme, e, once } from "./panel.js";

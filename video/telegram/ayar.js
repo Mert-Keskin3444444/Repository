@@ -210,7 +210,7 @@ async function fabrikaEkrani(o, secim, adet, ikinci) {
     await env.CHAT_MEMORY.put("otofabrika_kalan", String(Math.min(5, Math.max(1, Number(adet) || 1))));
     await env.CHAT_MEMORY.put("otofabrika_mode", "on");
     await uretimTakimi(o); // elle başlatılan üretim o günkü video ayarlarıyla yapılır
-    ek = await a.fabrikaBaslat(o, ikinci === "ikinci");
+    ek = await a.fabrikaBaslat(o, ikinci === "ikinci", true);
   } else if (/^(kapat|off)$/.test(secim)) {
     await env.CHAT_MEMORY.put("otofabrika_mode", "off");
     await env.CHAT_MEMORY.put("otofabrika_kalan", "0");

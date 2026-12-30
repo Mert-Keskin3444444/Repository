@@ -1486,11 +1486,11 @@ test("sabit tarifte duygu kalmaz: kurtarılan kişi finalde de dehşet içinde �
   assert.match(x, /Second character: the younger brother, a teenage boy, pale face, wearing a thick cream wool sweater/);
   // Göz rengi, yara izi ve kıyafet durur; duygu bildiren ad ve sıfat gider.
   const y = await calistir("A frightened old man with sad brown eyes, a determined face, a grey beard, a scar on his cheek and a long green wool coat", "an anxious teenage boy with terrified eyes and a yellow raincoat, long braided hair and black boots");
-  assert.match(y, /An old man with brown eyes, a grey beard, a scar on his cheek, plain dark trousers and a long green wool coat/);
+  assert.match(y, /An old man with brown eyes, a grey beard, a scar on his left cheek, plain dark trousers and a long green wool coat/);
   assert.match(y, /the younger brother, a teenage boy with a yellow raincoat, long braided hair/);
   // Yüzün adı "and" ya da virgül önünde de boşta kalmaz, isli yüz durur.
   const z = await calistir("A woman with a haunted look, short grey hair, a scar on her cheek and a long green wool coat", "a teenage boy with a pale face, wide terrified eyes and a torn blue jacket, long braided hair and black boots");
-  assert.match(z, /A woman with short grey hair, a scar on her cheek/);
+  assert.match(z, /A woman with short grey hair, a scar on her left cheek/);
   assert.match(z, /a teenage boy with a pale face and a torn blue jacket/);
   assert.match(await calistir("A blacksmith with hopeful, wide brown eyes, face and hands covered in soot, a leather apron and a grey beard", "a teenage boy, pale face, wearing a thick cream wool sweater"), /A blacksmith with wide brown eyes, face and hands covered in soot/);
   assert.match(await calistir("A woman, her eyes wide and terrified, her face streaked with rain, a red wool coat, black boots and a grey scarf", "a teenage boy, pale face, wearing a thick cream wool sweater"), /A woman, her face streaked with rain, a red wool coat/);
@@ -4761,6 +4761,11 @@ test("Oto-Fabrika: kapanmakta olan pod senaryoyu almazsa yenisi açılır; RunPo
   await c.env.YAZAR.calistir();
   assert.equal(c.acti(), false);
   assert.match(c.son().text, /Pod: ⚠️ açılamadı: RunPod yanıt vermedi/);
+  // Mert'in başlattığı seri üretim, senaryo yazıldıktan sonra da boş H100'ü bekler.
+  const d = nesneli({ runpodHata: { ac: [400, "There are no longer any instances available"] }, groq: () => paket(3) });
+  await d.dokun("/otofabrika ac 1");
+  await d.env.YAZAR.calistir();
+  assert.match(d.son().text, /1 video bekliyor[\s\S]*Pod: ⏳ Şu an boş H100 yok/);
 });
 
 test("Oto-Fabrika yazarı iki kez kesilirse yalnız pod bekleyen Mert'e söylenir", async () => {

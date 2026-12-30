@@ -614,6 +614,23 @@ def test_insan_bir_karede_gozden_kacarsa_rengi_gidip_gelmez(gercekli, monkeypatc
     assert len([*klasor.glob("k_*.png")]) == kare and (np.ptp(acik) < 2) == (kare == 3), acik
 
 
+def test_kolun_onunden_acilan_yerde_arka_plan_cizgi_diye_uzamaz(tmp_path):
+    def guven(yer):
+        """Tam boyda 120x160'lık yer haritası planlayıcının yazdığı gibi diske gider, _Tasima'dan okunur."""
+        d._yaz(str(tmp_path / "t_0_1.npz"), [(1, yer.numpy().astype(np.float32), np.ones((120, 160), np.float32))], 0)
+        return d._Tasima(str(tmp_path)).al(0, 1, 1, (120, 160), "cpu")[1][0, 0]
+
+    y, x = torch.meshgrid(torch.arange(120.), torch.arange(160.), indexing="ij")
+    # Duran, kayan, bir saniyede üçte bir yaklaşan ya da yarı yarıya uzaklaşan görüntü olduğu gibi taşınır
+    for kx, ky in ((x, y), (x + 9, y - 4), (x * 0.67 + 20, y * 0.67 + 20), (x * 1.5 - 40, y * 1.5 - 30), (x * 2 - 80, y * 2 - 60)):
+        assert guven(torch.stack([kx, ky], 2))[8:-8, 8:-8].min() > 0.95
+    # Kol sağa 24 piksel kaydı: arkasında açılan yere çizimin üç pikseli lastik gibi çekilir, önündeki yer sıkışır
+    kol = torch.where(x < 60, 0, torch.where(x < 87, (x - 60) * 24 / 27, torch.where(x < 120, 24, torch.where(x < 140, 24 - (x - 120) * 1.2, 0))))
+    k = guven(torch.stack([x - kol, y], 2))
+    assert k[:, 66:82].max() < 0.1 and k[:, 126:134].max() < 0.5
+    assert min(k[:, 6:52].min(), k[:, 96:112].min(), k[:, 148:154].min()) > 0.95
+
+
 def test_bos_insan_maskesi_ve_dolan_kart_kalan_kareleri_dusurmez(gercekli, monkeypatch):
     """Başı ve eli de çizilmeyen karenin maskesi boş kalınca kalan bütün kareler dokusuz kalıyordu. Kart belleği bir an dolunca da öyleydi."""
     tmp_path, video, _ = gercekli

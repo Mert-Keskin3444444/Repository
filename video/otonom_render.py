@@ -156,16 +156,25 @@ def loralari_tak(pipe, cift: tuple[str, str]) -> None:
     pipe.set_adapters(["yuksek", "dusuk"], adapter_weights=[1.0, 1.0])
 
 
-def hizli_dikkat(pipe) -> str:
+def hizli_dikkat(pipe, cihaz: str = "cuda") -> str:
+    """Kartta gerçekten çalışan ilk hızlı dikkat çekirdeği. Ağ diskindeki SageAttention 2 yalnız A40 için derlidir (hiz_kurulum.sh): H100'de
+    sorunsuz yüklenir ama ilk çağrısında düşer. Bu yüzden önce küçük bir denemeden geçer; düşen çekirdek bırakılır, düz yolla çizilir."""
+    import torch
+
     for ad, paket in (("sage", "sageattention"), ("flash", "flash_attn")):
         try:
             __import__(paket)
+            from diffusers.models.attention_dispatch import dispatch_attention_fn
+
             for tr in (pipe.transformer, getattr(pipe, "transformer_2", None)):
                 if tr is not None:
                     tr.set_attention_backend(ad)
+            q = torch.randn(1, 256, 2, 128, dtype=torch.bfloat16, device=cihaz)
+            if not torch.isfinite(dispatch_attention_fn(q, q, q, backend=ad)).all():
+                raise RuntimeError("deneme sonucu bozuk")
             return paket
         except Exception as exc:
-            print(f"[otonom_render] {paket} kullanılamadı: {type(exc).__name__}", flush=True)
+            print(f"[otonom_render] {paket} kullanılamadı: {type(exc).__name__}: {str(exc)[:160]}", flush=True)
             for tr in (pipe.transformer, getattr(pipe, "transformer_2", None)):
                 if tr is not None and hasattr(tr, "reset_attention_backend"):
                     tr.reset_attention_backend()
