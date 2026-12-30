@@ -390,7 +390,7 @@ const toplamTahmin = () => {
 /** Yazılan senaryolar: Stüdyo ve Kuyruk'un başında durur. */
 const yazilanlar = () =>
   suren().map((y) => h(".baslat.yaziliyor", { role: "status" }, h("div", null, h("strong", null, y.ad),
-    h("span", null, `${y.is ? "Yeniden yazılıyor, bitene kadar eskisi durur" : "Senaryo özenle yazılıyor"}. ${y.dk ? `${y.dk} dakika oldu, genelde` : "Genelde"} 3-7 dakika sürer.`))));
+    h("span", null, y.cizim ? "Sahneleri çiziliyor, bir dakika kadar sürer. Pod açılmaz, ücret yazmaz." : `${y.is ? "Yeniden yazılıyor, bitene kadar eskisi durur" : "Senaryo özenle yazılıyor"}. ${y.dk ? `${y.dk} dakika oldu, genelde` : "Genelde"} 3-7 dakika sürer.`))));
 function baslatKarti() {
   const n = D.kuyruk.length;
   if (!n || D.uretim) return null;
@@ -548,6 +548,52 @@ function alanFormu(ad, alan, id, deger, sinir, bitince) {
   return h(".alan", null, h("label", { for: kutu.id }, h("span", null, ad), sayi), kutu, kaydet);
 }
 
+// Sahne taslakları (onizleme.js). Resim ucu X-Site başlığı ister, <img> onu taşıyamaz: resim istenip data: adresiyle konur.
+const resimler = new Map();
+async function sahneResmi(img, id, n, iz) {
+  const ad = `${id}:${n}:${iz}`;
+  if (!resimler.has(ad)) {
+    const r = await fetch(`api/kare?id=${encodeURIComponent(id)}&n=${n}`, { headers: { "X-Site": "1" } }).catch(() => null);
+    const veri = r?.ok && (await r.blob().catch(() => null));
+    if (!veri) return void img.replaceWith(h("p.not", null, "Resmi şu an getiremedim."));
+    resimler.set(ad, await new Promise((coz) => {
+      const o = new FileReader();
+      o.onload = () => coz(o.result);
+      o.readAsDataURL(veri);
+    }));
+    if (resimler.size > 30) resimler.delete(resimler.keys().next().value);
+  }
+  img.src = resimler.get(ad);
+}
+/** Kuyruktaki işin sahneleri: sözü, varsa taslak resmi, tarifi ve yalnız o sahneyi değiştiren kutu. o: önizleme bilgisi, çizilemeyen işte null. */
+function sahneBolumu(k, o, mesgul) {
+  const gonder = (e, uc, veri) => calis(e.currentTarget, async () => {
+    const r = await api(uc, { id: k.id, ...veri });
+    haber(r.mesaj, r.ok);
+    await tazele();
+    if (r.ok && acikCekmece === `is:${k.id}`) await isAc(k.id, true);
+  });
+  const degistir = (i) => {
+    const kutu = h("textarea", { id: `a-sahne${i}`, rows: 1, maxlength: 1000, placeholder: "Örneğin: gece olsun, yağmur yağsın", oninput: () => { dugme.hidden = !kutu.value.trim(); } });
+    const dugme = h("button.dugme.sade.kucuk", { hidden: true, onclick: (e) => gonder(e, "sahne", { n: i, iz: o.izler[i], metin: kutu.value }) }, "Yalnız bu sahneyi değiştir");
+    return h("details", null, h("summary", null, "Bu sahneyi değiştir"), h(".alan", null, h("label", { for: kutu.id }, "Ne değişsin?"), kutu, dugme));
+  };
+  const resim = ({ n: i, iz }) => {
+    const img = h(`img.taslak${k.yayin_turu === "video" ? ".yatay" : ""}`, { alt: `${i + 1}. sahnenin taslağı` });
+    sahneResmi(img, k.id, i, iz);
+    return img;
+  };
+  const kare = (i) => o?.kareler.find((x) => x.n === i);
+  const adet = o?.kareler.length;
+  return h("section", null, h("h3", null, "Senaryo"),
+    h("ol.sahneler", null, k.seslendirmeler.map((x, i) => h("li", null, h("b", null, i + 1), h("p", null, x),
+      kare(i) ? resim(kare(i)) : null,
+      k.sahne_promptlari?.[i] ? h("details", null, h("summary", null, "Görüntü tarifi"), k.sahne_promptlari[i]) : null,
+      o && !mesgul && k.sahne_promptlari[i] ? degistir(i) : null))),
+    !o ? null : adet ? h("p.not", null, "Resimler hızlı taslak: videoda kareler daha net çizilir ve bunlardan farklı olabilir.") : null,
+    !o || mesgul || (adet && !o.eksik) ? null : h(".taslak-iste", null, h("button.dugme.kucuk", { onclick: (e) => gonder(e, "onizle") }, adet ? "Eksik sahneleri yeniden çiz" : "Sahneleri gör"), h("p.not", null, "Ücretsizdir, pod açılmaz. Resimler Telegram'a da gelir.")));
+}
+
 const sesAdi = (id) => id && `anlatıcı: ${D.secenek.anlatici.find((x) => x.id === id)?.ad || id}`;
 async function isAc(id, sessiz) {
   const r = await api(`is?id=${encodeURIComponent(id)}`);
@@ -556,7 +602,8 @@ async function isAc(id, sessiz) {
   const canli = D.uretim?.id === k.id;
   const kilitli = canli || k.hazir_video;
   const sabit = kilitli || k.bolumler; // film hazır bölümlerden birleşir
-  const yaziliyor = suren().some((y) => y.is === k.id);
+  const suruyor = suren().find((y) => y.is === k.id);
+  const yaziliyor = suruyor && !suruyor.cizim;
   const istek = h("textarea", { id: "a-istek", rows: 1, maxlength: 500, placeholder: "Örneğin: daha komik olsun, finalde robot dans etsin" });
   const yenile = (e) => calis(e.currentTarget, async () => {
     const y = istek.value.trim() ? await api("duzenle", { alan: "istek", id: k.id, metin: istek.value }) : await api("komut", { komut: `/uret_yenile ${k.id}` });
@@ -564,15 +611,17 @@ async function isAc(id, sessiz) {
     await tazele();
     if (acikCekmece === `is:${id}`) isAc(id);
   });
+  const yer = sessiz && acikCekmece === `is:${id}` ? $("cekmece").scrollTop : 0; // kart yenilenirken bakılan sahne kaymasın
   cekmece(`is:${id}`, k.baslik || k.konu, [bicimAdi(k.yayin_turu), sureYaz(Number(k.sure) || 15), kalite(k.cozunurluk), D.tarzlar.find((t) => t.id === k.tarz)?.ad, sesAdi(k.anlatici)].filter(Boolean).join(", "),
     canli ? h("p", null, "Bu video şu an çekiliyor, değiştirilemez.") : null,
     k.dizi ? h("p", null, `${k.dizi.ad} dizisinin ${k.dizi.bolum}. bölümü.`) : null,
     h("p.metin", null, k.konu),
     k.kusurlar?.length && !kilitli ? h("p.uyari", null, `Senaryo denetiminde kalan: ${k.kusurlar.join(", ")}. Yeniden yazdırabilirsin.`) : null,
     k.bolumler ? h("section", null, h("h3", null, "Filmin bölümleri"), h("ol.sahneler", null, k.bolumler.map((b, i) => h("li", null, h("b", null, i + 1), h("p", null, b.baslik))))) : null,
-    k.seslendirmeler?.length ? h("section", null, h("h3", null, "Senaryo"), h("ol.sahneler", null, k.seslendirmeler.map((x, i) => h("li", null, h("b", null, i + 1), h("p", null, x), k.sahne_promptlari?.[i] ? h("details", null, h("summary", null, "Görüntü tarifi"), k.sahne_promptlari[i]) : null)))) : null,
+    k.seslendirmeler?.length ? sahneBolumu(k, r.onizleme, suruyor) : null,
+    suruyor?.cizim ? h("p", { role: "status" }, "Sahneler çiziliyor, bitince burada görünür.") : null,
     k.secim ? h("section", null, h("h3", null, "İzleyici seçecek"), yollar(k.secim)) : null,
-    sabit ? null : yaziliyor ? h("p", null, "Bu senaryo şu an özenle yeniden yazılıyor, bitince burada değişir.") : h("section", null, h("h3", null, "Beğenmedin mi?"), h(".alan", null, h("label", { for: "a-istek" }, "Ne değişsin? Boş bırakırsan baştan yazılır."), istek, h("button.dugme.kucuk", { onclick: yenile }, "Senaryoyu yeniden yaz"))),
+    sabit || suruyor?.cizim ? null : yaziliyor ? h("p", null, "Bu senaryo şu an özenle yeniden yazılıyor, bitince burada değişir.") : h("section", null, h("h3", null, "Beğenmedin mi?"), h(".alan", null, h("label", { for: "a-istek" }, "Ne değişsin? Boş bırakırsan baştan yazılır."), istek, h("button.dugme.kucuk", { onclick: yenile }, "Senaryoyu yeniden yaz"))),
     sabit || k.dizi || k.secim ? null : h("section", null, h("h3", null, "Anlatıcı"), anlaticiSec(k.anlatici || "oto", (v) => komut(null, `/is_anlatici ${k.id} ${v}`, `Anlatıcı: ${D.secenek.anlatici.find((x) => x.id === v).ad}.`))),
     sabit || !D.secenek.kurgu || !k.kurgu || !(k.kurgu === "sinema" || k.ara_cekimler?.length) ? null : h("section", null, h("h3", null, "Kurgu"), kurguSec(k.kurgu, (v, ad) => komut(null, `/is_kurgu ${k.id} ${v}`, `Kurgu: ${ad}.`))),
     sabit ? null : h("section", null, h("h3", null, "Altyazı"), altyaziSec(k.altyazi || "oto", (v, ad) => komut(null, `/is_altyazi ${k.id} ${v}`, `Altyazı ${ad} oldu.`))),
@@ -584,6 +633,7 @@ async function isAc(id, sessiz) {
       if ((await komut(d, `/uret_sil ${k.id}`, "Kuyruktan silindi."))?.ok) $("cekmece").close();
     } }, "Kuyruktan sil"))
   );
+  $("cekmece").scrollTop = yer;
 }
 
 const YAYIN_MODU = {

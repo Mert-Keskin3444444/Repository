@@ -1028,8 +1028,9 @@ export async function ytDegistir(o, id, alan, yeni) {
   const r = await yt(token, "videos?part=snippet", { method: "PUT", body: JSON.stringify({ id, snippet }) });
   if (!r?.id) return { hata: r?.error?.message || "bilinmeyen hata" };
   const yenilenir = cevrilmis(v) && (await ceviriSiraya(o, id, true));
+  const oteki = (await o.a.kopyaYazisi?.(o, id, alan, s[alan] || "", yeni)) || "";
   return {
-    not: yenilenir ? " Çevirilerini de birazdan yenilerim." : "",
+    not: (yenilenir ? " Çevirilerini de birazdan yenilerim." : "") + oteki,
     video: { id, baslik: s.title, ts: Date.parse(s.publishedAt) || 0, izlenme: Number(v.statistics?.viewCount || 0), yayinda: v.status?.privacyStatus === "public" },
   };
 }

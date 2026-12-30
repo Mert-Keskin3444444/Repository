@@ -292,7 +292,7 @@ dialog::backdrop{background:rgba(8,7,6,.74)}
 .cekmece{margin:0 0 0 auto;width:min(640px,100vw);height:100dvh;max-height:none;max-width:none;overflow-y:auto;overscroll-behavior:contain}
 .cekmece[open]{animation:kay .28s cubic-bezier(.2,.8,.2,1)}
 @keyframes kay{from{transform:translateX(50px);opacity:0}}
-.cekmece-ic{padding:26px clamp(18px,5vw,36px) calc(40px + env(safe-area-inset-bottom));display:grid;gap:28px}
+.cekmece-ic{padding:26px clamp(18px,5vw,36px) calc(40px + env(safe-area-inset-bottom));display:grid;grid-template-columns:minmax(0,1fr);gap:28px}
 .cekmece-bas{display:flex;gap:18px;justify-content:space-between;align-items:start}
 .cekmece-bas h2{font-size:46px;overflow-wrap:anywhere;min-width:0}
 .kapat{flex:none;width:44px;height:44px;border-radius:var(--r);border:1px solid var(--cizgi);background:none;cursor:pointer;font-size:20px;line-height:1}
@@ -309,6 +309,13 @@ dialog::backdrop{background:rgba(8,7,6,.74)}
 .sahneler p{font-size:18px}
 .sahneler details{grid-column:2;color:var(--soluk);font-size:16px;margin-top:5px}
 .sahneler summary{cursor:pointer;width:max-content}
+.sahneler .alan{margin-top:10px}
+.taslak{grid-column:2;width:min(180px,100%);aspect-ratio:9/16;object-fit:cover;border-radius:var(--r);background:var(--salon);margin-top:10px}
+.taslak.yatay{width:min(420px,100%);aspect-ratio:16/9}
+.sahneler .not,.sahneler+.not,.taslak-iste .not{color:var(--soluk);font-size:16px}
+.sahneler .not{grid-column:2}
+.sahneler+.not,.taslak-iste{margin-top:18px}
+.taslak-iste .not{margin-top:8px}
 .oynat{position:relative;border-radius:var(--r);overflow:hidden;background:var(--salon);aspect-ratio:16/9;max-height:62svh;width:100%;border:0;padding:0;display:block;cursor:pointer}
 .oynat.dikey{aspect-ratio:9/16;width:auto;height:min(62svh,560px);justify-self:center}
 .oynat img,.oynat iframe{width:100%;height:100%;border:0;object-fit:cover;display:block}

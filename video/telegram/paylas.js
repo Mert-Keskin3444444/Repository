@@ -38,8 +38,14 @@ export async function paylasAdresi(env, id, dosya = "video.mp4", sure = ADRES_SN
 export const paylasMeta = (env, id) => env.CHAT_MEMORY.get(anahtar(id, "meta"), "json").catch(() => null);
 
 /** Bilgi sonradan değişse de ömrü uzamaz: video parçalarından uzun yaşarsa dosyası silinmiş video paylaşılabilir görünürdü. */
-export const metaYaz = (env, id, meta) =>
-  env.CHAT_MEMORY.put(anahtar(id, "meta"), JSON.stringify(meta), { expirationTtl: Math.max(60, SAKLA_SN - Math.max(0, Math.floor((Date.now() - meta.ts) / 1000))), metadata: { ts: meta.ts } });
+const omru = (ts) => Math.max(60, SAKLA_SN - Math.max(0, Math.floor((Date.now() - ts) / 1000)));
+export const metaYaz = (env, id, meta) => env.CHAT_MEMORY.put(anahtar(id, "meta"), JSON.stringify(meta), { expirationTtl: omru(meta.ts), metadata: { ts: meta.ts } });
+
+/** Kapak resmi (base64); ts: videonun geldiği an. */
+export async function kapakYaz(env, id, kapak, ts) {
+  const jpg = baytlar(kapak);
+  await env.CHAT_MEMORY.put(anahtar(id, "kapak"), jpg, { expirationTtl: omru(ts), metadata: { boyut: jpg.length } });
+}
 
 async function anahtarlar(env, onEk) {
   const hepsi = [];
@@ -254,10 +260,7 @@ async function podYazar(istek, env, ctx, panelOrtami, id, no) {
   if (!v.baslik || !(v.parca_boyu > 0)) return yanit({ ok: false, error: "bilgi eksik" }, 400);
   const { kapak, tamam, ...bilgi } = v;
   const eski = await paylasMeta(env, id);
-  if (kapak) {
-    const jpg = baytlar(kapak);
-    await env.CHAT_MEMORY.put(anahtar(id, "kapak"), jpg, { expirationTtl: SAKLA_SN, metadata: { boyut: jpg.length } });
-  }
+  if (kapak) await kapakYaz(env, id, kapak, eski?.ts || Date.now());
   // Aynı dosya yeniden bırakıldıysa Mert'in değiştirdiği yazı ve hazır platform yazıları kalır.
   const yazi = eski?.yazilar && eski.sha256 === bilgi.sha256 ? { baslik: eski.baslik, aciklama: eski.aciklama, etiketler: eski.etiketler, yazilar: eski.yazilar } : {};
   const meta = { ...bilgi, ...yazi, ts: eski?.ts || Date.now() };

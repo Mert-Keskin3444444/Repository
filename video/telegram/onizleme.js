@@ -7,6 +7,8 @@
  *
  * Resimlerin altındaki numara tek sahneyi değiştirir (/sahne): Mert ne istediğini yazar, istek.js yalnız o sahnenin sözünü ve tarifini
  * düzeltir, yalnız o kare yeniden çizilir. Düğme ve istem sahnenin izini taşır: senaryo arada değiştiyse eski düğme yenisini bozmaz.
+ *
+ * Site de aynı resimleri gösterir. Resimlerin tek deposu Telegram olduğu için sitede çizilen albüm sohbete de düşer.
  */
 import { resimIndir } from "./foto.js";
 import { baytlar } from "./kv.js";
@@ -64,8 +66,12 @@ async function resim(env, prompt, [en, boy], tohum, referans) {
 const tohumu = (id) => [...String(id)].reduce((t, h) => (t * 31 + h.charCodeAt(0)) % 100000, 7);
 const HAK_BITTI = /neuron|daily free|allocation|\b(?:3036|4006)\b/i;
 
+/** Resim alıp vermek gerçek bot anahtarı ister; sitenin mesaj yakalayan ortamında o anahtar "bot" alanındadır (site.js yakalayan). */
+const botu = (o) => o.bot || o.env;
+
 /** Seçilen sahneleri sırayla çizer. Çizilemeyen sahne atlanır; hak biterse durur. */
-async function sahneleriCiz({ env, a }, is, sira) {
+async function sahneleriCiz(o, is, sira) {
+  const { env, a } = o;
   const yatay = is.yayin_turu === "video";
   const boy = (a, b) => (yatay ? [b, a] : [a, b]);
   const tohum = tohumu(is.id);
@@ -81,7 +87,7 @@ async function sahneleriCiz({ env, a }, is, sira) {
       return null;
     }
   };
-  const foto = is.foto?.kucuk ? await resimIndir(env, a.tgCall, is.foto.kucuk) : null;
+  const foto = is.foto?.kucuk ? await resimIndir(botu(o), a.tgCall, is.foto.kucuk) : null;
   const portre = is.karakter ? await dene(foto ? fotoPortresi(is) : portrePromptu(is), boy(272, 480), tohum, foto) : null;
   for (const n of sira) {
     const p = is.sahne_promptlari[n];
@@ -103,7 +109,7 @@ async function albumYolla(o, kareler) {
   });
   if (tek) form.append("caption", kareler[0].yazi);
   else form.append("media", JSON.stringify(ortam));
-  const r = await fetch(`https://api.telegram.org/bot${o.env.TELEGRAM_BOT_TOKEN}/${tek ? "sendPhoto" : "sendMediaGroup"}`, { method: "POST", body: form, signal: AbortSignal.timeout(60000) })
+  const r = await fetch(`https://api.telegram.org/bot${botu(o).TELEGRAM_BOT_TOKEN}/${tek ? "sendPhoto" : "sendMediaGroup"}`, { method: "POST", body: form, signal: AbortSignal.timeout(60000) })
     .then((x) => x.json()).catch(() => null);
   return r?.ok ? [r.result].flat().map((m) => m?.photo?.at(-1)?.file_id).filter(Boolean) : null;
 }
@@ -124,41 +130,79 @@ const senaryoIzi = (is) => JSON.stringify([is.karakter, is.sahne_promptlari, is.
 const yazisi = (is, n) => kisa(`${n + 1}/${is.sahne_promptlari.length} • ${is.seslendirmeler?.[n] || is.baslik || is.konu}`, 900);
 const geriTuslari = (is) => [is ? dugme("⬅ İş Kartı", `/is ${is.id}`) : dugme("📋 Kuyruk", "/kuyruk"), ANA];
 const sahneTuslari = (is, sira) => sira.map((n) => dugme(`✏️ ${n + 1}`, `/sahne ${is.id} ${n + 1} ${sahneIzi(is, n)}`));
+const kaydi = (o, is) => o.a.kvGet(o.env, `onizleme:${is.id}`, null, "json").then((k) => (k?.iz === resimIzi(is) ? k : null));
+/** Sahneleri çizip albüm olarak yollar ve saklar: { kareler: [{ n, kimlik }] } ya da { hata }. basla: çizim gerçekten başlarken çağrılır. */
+async function cizVeYolla(o, is, basla) {
+  const sira = secilenSahneler(is.sahne_promptlari.length);
+  if ((await harcanan(o)) + sira.length + 1 > GUNLUK_CIZIM) return { hata: GUN_DOLDU };
+  await basla?.(sira.length);
+  const { kareler, cizim, hakBitti } = await sahneleriCiz(o, is, sira);
+  await harca(o, cizim);
+  if (!kareler.length) return { hata: hakBitti ? GUN_DOLDU : "Sahneler şu an çizilemedi. Birazdan yeniden dener misin?" };
+  const kimlikler = await albumYolla(o, kareler.map((x) => ({ ...x, yazi: yazisi(is, x.n) })));
+  if (!kimlikler) return { hata: "Resimler çizildi ama Telegram'a gönderilemedi. Yeniden dener misin?" };
+  const gonderilen = kareler.map(({ n }, i) => ({ n, kimlik: kimlikler[i] })).filter((x) => x.kimlik);
+  // Yarım albüm "eksik" diye saklanır: site onu gösterir, yeni istek ise hepsini yeniden dener.
+  const eksik = gonderilen.length < sira.length;
+  await o.env.CHAT_MEMORY.put(`onizleme:${is.id}`, JSON.stringify({ iz: resimIzi(is), kareler: gonderilen, ...(eksik ? { eksik } : {}) }), { expirationTtl: SAKLA_SN });
+  return { kareler: gonderilen };
+}
+/** Önizlenemeyen işin nedeni ya da "". */
+async function engeli(o, is) {
+  const sabit = await sabitNotu(o, is);
+  if (sabit || !is.sahne_promptlari?.length) return sabit ? sabit.replace(/^⚠️ /u, "") : "Bu işin sahnesi yok.";
+  return o.env.AI ? "" : "Resim çizen yapay zekâya şu an ulaşılamıyor.";
+}
+
+// ───────── Site ─────────
+/** Sitenin iş kartına: çizilmiş sahneler (iz: resmin kendisinin, yeniden çizilince değişir) ve her sahnenin söz ve tarif izi. Önizlenemeyen işte null. */
+export async function onizlemeOku(o, is) {
+  if (await engeli(o, is)) return null;
+  const kayit = await kaydi(o, is);
+  return { kareler: kayit?.kareler.map((x) => ({ n: x.n, iz: ozet(x.kimlik) })) || [], eksik: Boolean(kayit?.eksik), izler: is.sahne_promptlari.map((_, n) => sahneIzi(is, n)) };
+}
+/** Çizilmiş sahnenin resmi (ArrayBuffer) ya da null. */
+export async function onizlemeResmi(o, is, n) {
+  const kare = (await kaydi(o, is))?.kareler.find((x) => x.n === n);
+  return kare ? resimIndir(o.env, o.a.tgCall, kare.kimlik) : null;
+}
+/** İstek yazara verilmeden önce bakılır: çizilemeyecekse nedeni, yoksa "". */
+export async function onizlemeEngeli(o, is) {
+  return (await engeli(o, is)) || ((await harcanan(o)) + secilenSahneler(is.sahne_promptlari.length).length + 1 > GUNLUK_CIZIM ? GUN_DOLDU : "");
+}
+/** Yazarın içinde çalışır: { ok, mesaj }. */
+export async function onizlemeCiz(o, id) {
+  const is = await isBul(o, id);
+  const hata = is ? await engeli(o, is) : "Bu iş artık kuyrukta değil.";
+  if (hata) return { ok: false, mesaj: hata };
+  const { kareler, hata: olmayan } = await cizVeYolla(o, is);
+  if (olmayan) return { ok: false, mesaj: olmayan };
+  const istenen = secilenSahneler(is.sahne_promptlari.length).length;
+  return { ok: true, mesaj: kareler.length < istenen ? `${istenen} sahnenin ${kareler.length} tanesi çizildi.` : "Sahneler çizildi." };
+}
+
 const isBul = async (o, id) => (await o.a.kuyrukOku(o.env)).find((k) => String(k.id) === id);
 
 /** "/onizle <iş>" ve "/sahne <iş> <numara> <iz>" */
 export async function onizlemeKomutu(cmd, parts, o) {
   if (cmd === "/sahne") return sahneSor(o, parts);
   if (cmd !== "/onizle") return false;
-  const { env } = o;
   const is = await isBul(o, parts[1]);
   const geri = geriTuslari(is);
   const hata = (metin) => ciz(o, [`⚠️ ${metin}`], [geri]).then(() => true);
   if (!is) return hata("Bu iş artık kuyrukta değil.");
-  const sabit = await sabitNotu(o, is);
-  if (sabit || !is.sahne_promptlari?.length) return hata(sabit ? sabit.replace(/^⚠️ /u, "") : "Bu işin sahnesi yok.");
-  if (!env.AI) return hata("Resim çizen yapay zekâya şu an ulaşılamıyor.");
+  const engel = await engeli(o, is);
+  if (engel) return hata(engel);
 
   const toplam = is.sahne_promptlari.length;
-  const sira = secilenSahneler(toplam);
-  const yazili = (x) => ({ ...x, yazi: yazisi(is, x.n) });
-  const iz = resimIzi(is);
-  const anahtar = `onizleme:${is.id}`;
   // Senaryo değişmediyse aynı resimler Telegram'ın kendi deposundan yeniden gider, haktan düşmez.
-  const eski = await o.a.kvGet(env, anahtar, null, "json");
-  let gonderilen = eski?.iz === iz ? eski.kareler : [];
-  if (gonderilen.length && !(await albumYolla(o, gonderilen.map(yazili)))) gonderilen = [];
+  const eski = await kaydi(o, is);
+  let gonderilen = eski && !eski.eksik ? eski.kareler : [];
+  if (gonderilen.length && !(await albumYolla(o, gonderilen.map((x) => ({ ...x, yazi: yazisi(is, x.n) }))))) gonderilen = [];
   if (!gonderilen.length) {
-    if ((await harcanan(o)) + sira.length + 1 > GUNLUK_CIZIM) return hata(GUN_DOLDU);
-    await ciz(o, [`🖼 <b>${sira.length} sahne çiziliyor</b>`, "Bir dakika kadar sürer. Pod açılmaz, ücret yazmaz."], []);
-    const { kareler, cizim, hakBitti } = await sahneleriCiz(o, is, sira);
-    await harca(o, cizim);
-    if (!kareler.length) return hata(hakBitti ? GUN_DOLDU : "Sahneler şu an çizilemedi. Birazdan yeniden dener misin?");
-    const kimlikler = await albumYolla(o, kareler.map(yazili));
-    if (!kimlikler) return hata("Resimler çizildi ama Telegram'a gönderilemedi. Yeniden dener misin?");
-    gonderilen = kareler.map(({ n }, i) => ({ n, kimlik: kimlikler[i] }));
-    // Yarım albüm saklanmaz: sonraki basışta eksik sahne de denensin.
-    if (kareler.length === sira.length && kimlikler.length === kareler.length) await env.CHAT_MEMORY.put(anahtar, JSON.stringify({ iz, kareler: gonderilen }), { expirationTtl: SAKLA_SN });
+    const r = await cizVeYolla(o, is, (n) => ciz(o, [`🖼 <b>${n} sahne çiziliyor</b>`, "Bir dakika kadar sürer. Pod açılmaz, ücret yazmaz."], []));
+    if (r.hata) return hata(r.hata);
+    gonderilen = r.kareler;
   }
   await ciz({ ...o, messageId: null }, [
     `🖼 <b>${gonderilen.length === toplam ? "Sahneler hazır" : `${toplam} sahnenin ${gonderilen.length} tanesi`}</b>`,
@@ -166,7 +210,7 @@ export async function onizlemeKomutu(cmd, parts, o) {
     "Beğenmediğin sahnenin numarasına bas, ne değişsin yaz: öteki sahneler aynı kalır.",
   ], [sahneTuslari(is, gonderilen.map((x) => x.n)), [dugme("▶️ Podu Aç ve Üret", "/uret_baslat", "success")], [dugme("🪄 Şunu Değiştir", `/duzenle istek ${is.id}`), dugme("🔁 Yeniden Yaz", `/uret_yenile ${is.id}`)], geri]);
   // "Çiziliyor" yazan mesaj eski ekranına döner.
-  if (o.messageId) await o.a.runCommand(`/is ${is.id}`, env, o.chatId, o.messageId);
+  if (o.messageId) await o.a.runCommand(`/is ${is.id}`, o.env, o.chatId, o.messageId);
   return true;
 }
 
@@ -245,7 +289,7 @@ export async function sahneIstegiUygula(o, id, n, metin, iz) {
   const { kimlik, hakBitti } = goruntu ? await sahneTaslagi(o, yeni, n) : {};
   // Öteki resimler hâlâ geçerli: sonraki "Sahneleri Gör" hepsini yeniden çizmesin.
   const anahtar = `onizleme:${id}`, eski = await o.a.kvGet(o.env, anahtar, null, "json");
-  if (kimlik && eski?.iz === resimIzi(is)) await o.env.CHAT_MEMORY.put(anahtar, JSON.stringify({ iz: resimIzi(yeni), kareler: eski.kareler.map((x) => (x.n === n ? { n, kimlik } : x)) }), { expirationTtl: SAKLA_SN });
+  if (kimlik && eski?.iz === resimIzi(is)) await o.env.CHAT_MEMORY.put(anahtar, JSON.stringify({ ...eski, iz: resimIzi(yeni), kareler: eski.kareler.map((x) => (x.n === n ? { n, kimlik } : x)) }), { expirationTtl: SAKLA_SN });
   await ciz({ ...o, messageId: null }, [
     `✅ <b>${no}. sahne değişti</b>, öteki sahneler aynı.`,
     kimlik ? null : `🎙 ${e(kisa(yeni.seslendirmeler?.[n] || "", 300))}`,

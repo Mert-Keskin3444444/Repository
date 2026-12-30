@@ -254,14 +254,15 @@ def uret(video: str, yazi: str, cikti: str, renk: str = "", rozet: str = "", olc
         return int(np.argmax(np.where(m, puan, -np.inf)))
 
     def yaz(sec: int, yol: str) -> None:
+        """Kapağı ve videodaki anını yazar: TikTok kapak resmi almaz, o anı ister (paylasim_gonder.py)."""
         yuz = max(yuzler[sec], key=lambda k: k[2], default=None) if sec < len(yuzler) else None
         Path(yol).write_bytes(_ciz(video, sec / ORNEK_FPS, kapak_ass(yazi, yazi_yeri(kareler[sec], yuz), w, h, renk or oy.TONLAR["sinematik"][1], rozet, dil), w, h, goruntu))
+        Path(yol + ".an").write_text(f"{sec / ORNEK_FPS:.3f}")
 
     w, h = boyut(KENAR)
     goruntu = suzgec(w, h) if suzgec else f"scale={w}:{h}:flags=lanczos"
     sec = kare_sec(acik)
     yaz(sec, cikti)
-    Path(cikti + ".an").write_text(f"{sec / ORNEK_FPS:.3f}")        # TikTok kapak resmi almaz, videodaki anı ister (paylasim_gonder.py)
     try:
         yollar = [cikti]
         for no in range(2, secenek + 1):

@@ -25,6 +25,7 @@ import { hex, kurucuBaglantisi, SITE_ADRESI } from "./site_imza.js";
 import { TAKVIM_SAATLERI, takvimSaatleri } from "./takvim.js";
 import { telaffuzYaniti } from "./telaffuz.js";
 import { gundemOku, trendFikirleri } from "./trend.js";
+import { onizlemeCiz, onizlemeEngeli, onizlemeOku, onizlemeResmi, sahneIstegiUygula } from "./onizleme.js";
 import { yorumYaniti } from "./yorum.js";
 import { ALANLAR, asamaYazisi, ayarlar, basariliMi, birlesikHarf, duzenlemeYaniti, hataYazisi, hesap, kanalOku, kisa, nedeni, ortalama, sonVideolar, uretimOku, uretiyorMu, yuzde } from "./panel.js";
 
@@ -195,7 +196,7 @@ function yakalayan(o) {
     else if (veri?.text && /^(?:send|edit)Message/.test(metod)) ekranlar.set(kimlik, veri);
     return { ok: true, result: { message_id: kimlik } };
   };
-  return { mesajlar, ekranlar, o: { ...o, env: { ...o.env, TELEGRAM_BOT_TOKEN: token }, messageId: 1 } };
+  return { mesajlar, ekranlar, o: { ...o, bot: o.env, env: { ...o.env, TELEGRAM_BOT_TOKEN: token }, messageId: 1 } };
 }
 const sonuc = (mesajlar) => {
   const mesaj = mesajlar.at(-1) || "";
@@ -224,7 +225,7 @@ async function yazdir(o, is, hemen) {
 }
 /** Yazarın içinde çalışır; o.env.YAZIM_NOTU doludur. */
 export async function siteYaz(o, is) {
-  const r = await { yeni: yeniYaz, komut: komutYaz, istem: istemYaz, duzenle: duzenleYaz }[is.uc](o, is);
+  const r = await { yeni: yeniYaz, komut: komutYaz, istem: istemYaz, duzenle: duzenleYaz, onizle: onizleYaz, sahne: sahneYaz }[is.uc](o, is);
   return { ...r, id: r.id || is.is, mesaj: adi(r.mesaj.split("\n")[0]) }; // komut bütün kartı döndürür
 }
 
@@ -232,7 +233,7 @@ export async function siteYaz(o, is) {
 const yazimlar = async (o) =>
   (await yuvalar(o)).flatMap(({ suruyor, is, sonuc }) => [
     ...(sonuc && Date.now() - sonuc.ts < SONUC_MS ? [{ id: sonuc.yazim, sonuc }] : []),
-    ...(suruyor && is?.site ? [{ id: is.site.id, ad: is.site.ad, is: is.site.is || "", ts: is.site.ts, dk: Math.floor((Date.now() - is.site.ts) / 60000) }] : []),
+    ...(suruyor && is?.site ? [{ id: is.site.id, ad: is.site.ad, is: is.site.is || "", ...(is.site.uc === "onizle" ? { cizim: true } : {}), ts: is.site.ts, dk: Math.floor((Date.now() - is.site.ts) / 60000) }] : []),
   ]);
 
 async function komut(o, metin) {
@@ -332,6 +333,35 @@ async function duzenleYaz(o, { alan, is, metin }) {
   const t = ALANLAR[alan];
   const y = yakalayan(o);
   if (!(await duzenlemeYaniti(y.o, `✏️ ${t.ad} • #${is}\n`, String(metin).trim()))) return { ok: false, mesaj: "Metin / işaretiyle başlayamaz." };
+  return sonuc(y.mesajlar);
+}
+
+// ───────── Sahne önizlemesi ─────────
+/** Podsuz taslaklar (onizleme.js): çizim bir dakika sürer, yazara verilir; resimler Telegram'a da gider. */
+async function onizle(o, { id }) {
+  const is = (await o.a.kuyrukOku(o.env)).find((k) => String(k.id) === String(id));
+  const engel = is ? await onizlemeEngeli(o, is) : "Bu iş artık kuyrukta değil.";
+  if (engel) return { ok: false, mesaj: engel };
+  const yazim = { uc: "onizle", anahtar: `is:${is.id}`, is: is.id, ad: is.baslik || kisa(is.konu, 90) };
+  const r = await yazdir(o, yazim, () => onizleYaz(o, yazim));
+  return r.yazim ? { ...r, mesaj: "Sahneler çiziliyor, bir dakika kadar sürer. Pod açılmaz, ücret yazmaz." } : r;
+}
+const onizleYaz = (o, { is }) => onizlemeCiz(o, String(is));
+
+/** Tek sahneyi isteğe göre değiştirir; öteki sahneler aynı kalır. iz: sayfanın gördüğü sahne, arada değiştiyse dokunulmaz. */
+async function sahne(o, { id, n, iz, metin }) {
+  metin = String(metin || "").trim();
+  if (!metin) return { ok: false, mesaj: "Boş bırakılamaz." };
+  if (metin.startsWith("/")) return { ok: false, mesaj: "Metin / işaretiyle başlayamaz." };
+  const is = (await o.a.kuyrukOku(o.env)).find((k) => String(k.id) === String(id));
+  if (!is || !Number.isInteger(n) || !is.sahne_promptlari?.[n]) return { ok: false, mesaj: is ? "Bu sahne yok." : "Bu iş artık kuyrukta değil." };
+  const yazim = { uc: "sahne", n, iz: String(iz || ""), metin, anahtar: `is:${is.id}`, is: is.id, ad: `${is.baslik || kisa(is.konu, 90)}, ${n + 1}. sahne` };
+  const r = await yazdir(o, yazim, () => sahneYaz(o, yazim));
+  return r.yazim ? { ...r, mesaj: `${n + 1}. sahne değiştiriliyor, birkaç dakika sürebilir. Öteki sahneler aynı kalır.` } : r;
+}
+async function sahneYaz(o, { is, n, iz, metin }) {
+  const y = yakalayan(o);
+  await sahneIstegiUygula(y.o, String(is), n, metin, iz);
   return sonuc(y.mesajlar);
 }
 
@@ -438,7 +468,12 @@ export async function siteIstegi(request, env, ortam) {
         return yanit(await gundem(o));
       case "GET is": {
         const is = (await o.a.kuyrukOku(env)).find((k) => String(k.id) === id);
-        return is ? yanit({ ok: true, is }) : yanit({ ok: false, mesaj: "Bu iş artık kuyrukta değil." }, 404);
+        return is ? yanit({ ok: true, is, onizleme: await onizlemeOku(o, is) }) : yanit({ ok: false, mesaj: "Bu iş artık kuyrukta değil." }, 404);
+      }
+      case "GET kare": {
+        const is = (await o.a.kuyrukOku(env)).find((k) => String(k.id) === id);
+        const resim = is && (await onizlemeResmi(o, is, Number(new URL(request.url).searchParams.get("n") || NaN)));
+        return resim ? new Response(resim, { headers: { "Content-Type": "image/jpeg", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" } }) : yanit({ ok: false, mesaj: "Bu resim artık yok." }, 404);
       }
       case "GET kayit": {
         const [yedek, tekrar] = await Promise.all([o.a.kvGet(env, `is_yedek:${id}`), o.a.kvGet(env, `yt_tekrar:${id}`)]);
@@ -450,6 +485,10 @@ export async function siteIstegi(request, env, ortam) {
         return yanit(await ekran(o, govde));
       case "POST duzenle":
         return yanit(await (govde.alan === "dizi" ? diziAdi : duzenle)(o, govde));
+      case "POST onizle":
+        return yanit(await onizle(o, govde));
+      case "POST sahne":
+        return yanit(await sahne(o, govde));
       case "POST yeni":
         return yanit(await yeniVideo(o, govde));
     }
