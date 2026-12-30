@@ -54,6 +54,18 @@ def test_ci_botun_butun_testlerini_kosar():
     assert "needs: [parca, bot]" in ci and '"${{ needs.parca.result }} ${{ needs.bot.result }}" = "success success"' in ci
 
 
+def test_yayin_butun_bot_testlerini_bekler():
+    """Canlıya yayın da aynı iki kümeyi koşar; kümelerden biri kırmızıysa, atlandıysa ya da bir dosya dışarıda kaldıysa bot yayınlanmaz."""
+    ci, yayin = [(KOK / ".github" / "workflows" / ad).read_text(encoding="utf-8") for ad in ("ci.yml", "deploy-worker.yml")]
+    kume = r'          AGIR: ".+"\n          SECIM: .+\n'
+    assert re.search(kume, yayin)[0] == re.search(kume, ci)[0]
+    kos = r'          mapfile -t dosyalar .+\n(?: {10}.+\n)+'
+    assert re.search(kos, yayin)[0] == re.search(kos, ci)[0]
+    test, deploy = yayin.split("\n  deploy:\n")
+    assert "sira: [1, 2]\n" in test and deploy.startswith("    needs: test\n") and "yayinla.mjs" in deploy and "yayinla.mjs" not in test.split("\njobs:\n")[1]
+    assert not re.search(r"^    if:|always\(\)|continue-on-error", test + deploy.split("Dış nöbetçiyi")[0], re.M)
+
+
 def test_yeni_is_metinleri_aynen_tasinir():
     m = y.is_metinleri(YENI)
     assert m["baslik"] == YENI["baslik"] and m["ilk_yorum"] == YENI["ilk_yorum"]

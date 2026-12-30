@@ -18,7 +18,35 @@ concurrency:
   group: deploy-worker
 
 jobs:
+  # ci.yml'deki "bot" işiyle aynı iki küme, iki makinede yan yana: yayın yaklaşık 3 dakika erken biter.
+  test:
+    name: Worker testleri ${{ matrix.sira }}/2
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      matrix:
+        sira: [1, 2]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Worker testleri
+        env:
+          AGIR: "onarici_(hazir|kapi)"
+          SECIM: ${{ matrix.sira == 1 && '-vE' || '-E' }}
+        run: |
+          for f in video/telegram/*.js video/telegram/public/site/*.js video/telegram/public/site/kisi/*.js video/nobetci/*.js; do node --check "$f"; done
+          mapfile -t dosyalar < <(printf '%s\n' tests/*.test.mjs | grep "$SECIM" "$AGIR")
+          test "${#dosyalar[@]}" -gt 0
+          printf '%s\n' "${dosyalar[@]}"
+          node --test "${dosyalar[@]}"
+
+  # /evrim yamaları da buradan geçer: iki kümeden biri kırmızıysa bu iş hiç başlamaz, canlı bot eski sürümde kalır.
   deploy:
+    needs: test
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -27,12 +55,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-
-      # /evrim yamaları da buradan geçer: test kırmızıysa canlı bot eski sürümde kalır.
-      - name: Worker testleri
-        run: |
-          for f in video/telegram/*.js video/telegram/public/site/*.js video/telegram/public/site/kisi/*.js video/nobetci/*.js; do node --check "$f"; done
-          node --test tests/*.test.mjs
 
       # Yayından sonra canlı botun ekranları açılır; biri kırıksa bot kendiliğinden önceki sürüme döner ve bu iş kırmızı biter.
       - name: Yayınla, canlıda dene, bozuksa geri dön
