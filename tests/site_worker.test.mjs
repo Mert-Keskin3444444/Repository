@@ -24,7 +24,7 @@ const paket = {
   sahneler: [1, 2, 3].map((i) => ({ seslendirme: `Oysa bu ${i}. sahnede anlatıcının cümlesi hikâyeyi hiç durmadan bir sonrakine taşır.`, prompt: "It walks slowly through a foggy pine forest while warm lantern light rolls over wet leaves and drifting mist. ".repeat(3) })),
 };
 
-function kur({ kv = KV(), pods = [], ytYok = false, aiYok = false, sahne = 3 } = {}) {
+function kur({ kv = KV(), pods = [], ytYok = false, aiYok = false, sahne = 3, hata = {} } = {}) {
   const store = new Map(Object.entries(kv).map(([k, v]) => [k, typeof v === "string" ? v : JSON.stringify(v)]));
   const tg = [], runpod = [];
   const env = {
@@ -42,7 +42,7 @@ function kur({ kv = KV(), pods = [], ytYok = false, aiYok = false, sahne = 3 } =
     if (url.includes("api.telegram.org")) { tg.push({ metod: url.split("/").pop(), ...b }); return Response.json({ ok: true, result: { url: "https://w/", message_id: 1 } }); }
     if (url.includes("runpod.io")) {
       if (url.endsWith("/pods") && b) await new Promise((r) => setTimeout(r, 40)); // gerçek açılış anında bitmez
-      return runpodTaklit(url, init, runpod, { pods, bakiye: 9, saatlik: 0.1 });
+      return runpodTaklit(url, init, runpod, { pods, bakiye: 9, saatlik: 0.1, hata });
     }
     if (url.includes("groq.com")) return Response.json({ choices: [{ message: { content: aiYok ? "{}" : JSON.stringify({ ...paket, ...(init.body.includes("Seçilen yol:") && { a: "halatı tutsun", b: "suya atlasın" }), sahneler: Array.from({ length: sahne }, (_, i) => paket.sahneler[i % 3]) }) } }] });
     if (url.includes("trends.google.com")) return new Response(["Fırtına", "Dolunay", "Kahve"].map((x) => `<item><title>${x}</title></item>`).join(""));
@@ -154,6 +154,26 @@ test("aynı anda iki kez başlatmak tek pod açar", async () => {
   assert.equal(b.runpod.filter((g) => g.islem === "ac").length, 1);
   assert.equal(r.filter((x) => x.ok).length, 1);
   assert.match(r.find((x) => !x.ok).mesaj, /zaten sürüyor/);
+});
+
+test("boş H100 beklenirken site bunu hata gibi göstermez, bekleyişi yazar ve bıraktırır", async () => {
+  const pods = [], b = kur({ pods, hata: { ac: [400, "There are no longer any instances available with the requested specifications."] } });
+  const o = await b.gir();
+  const komut = (komut) => b.istek("komut", { komut }, o), bekliyor = async () => (await b.istek("durum", null, o)).podBekliyor;
+  assert.equal(await bekliyor(), 0);
+  const r = await komut("/uret_baslat");
+  assert.ok(r.ok && /boş H100 yok/.test(r.mesaj), JSON.stringify(r));
+  assert.equal(await bekliyor(), b.json("pod_bekliyor").ts);
+  pods.push({ id: "p1", name: "mert-engine", desiredStatus: "RUNNING" }); // pod başka yoldan açıldı, kayıt bir tur daha durur
+  assert.equal(await bekliyor(), 0);
+  pods.pop();
+  assert.ok((await komut("/uret_baslat birak")).ok);
+  assert.deepEqual([await bekliyor(), b.json("pod_bekliyor"), b.json("uret_kuyruk").length], [0, null, 2]);
+  assert.equal(b.tg.length, 0);
+  // Bekletmeyen engel hâlâ hatadır.
+  const bozuk = kur({ hata: { ac: [500, "Internal"] } });
+  const r2 = await bozuk.istek("komut", { komut: "/uret_baslat" }, await bozuk.gir());
+  assert.ok(!r2.ok && !bozuk.json("pod_bekliyor"), JSON.stringify(r2));
 });
 
 test("listede olmayan komut çalışmaz; başarısız sonuç başarı gibi görünmez", async () => {

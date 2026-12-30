@@ -26,6 +26,7 @@ import { TAKVIM_SAATLERI, takvimSaatleri } from "./takvim.js";
 import { telaffuzYaniti } from "./telaffuz.js";
 import { gundemOku, trendFikirleri } from "./trend.js";
 import { onizlemeCiz, onizlemeEngeli, onizlemeOku, onizlemeResmi, sahneIstegiUygula } from "./onizleme.js";
+import { BEKLEME_SOZU, bekleyis } from "./pod_bekle.js";
 import { yorumYaniti } from "./yorum.js";
 import { ALANLAR, asamaYazisi, ayarlar, basariliMi, birlesikHarf, duzenlemeYaniti, hataYazisi, hesap, kanalOku, kisa, nedeni, ortalama, sonVideolar, uretimOku, uretiyorMu, yuzde } from "./panel.js";
 
@@ -37,7 +38,7 @@ const degerler = (alan) => Object.keys(VIDEO_AYAR[alan].degerler).join("|");
 // Siteden çalışabilecek komutların tamamı. Listede olmayan (pod silme, kod değiştirme...) reddedilir.
 const IZINLI = [
   `/is_tasi ${KIMLIK} (bas|yukari|asagi)`, `/is_kalite ${KIMLIK} (720p60|1080p60|4K60)`, `/uret_sil ${KIMLIK}`, "/uret_temizle evet",
-  `/uret_yenile ${KIMLIK}`, "/uret_baslat", `/tekrar ${KIMLIK}`, `/devam ${KIMLIK}`, `/yukle_tekrar ${KIMLIK}`,
+  `/uret_yenile ${KIMLIK}`, "/uret_baslat", "/uret_baslat birak", `/tekrar ${KIMLIK}`, `/devam ${KIMLIK}`, `/yukle_tekrar ${KIMLIK}`,
   `/kapat ${KIMLIK} evet`, "/hepsinikapat", "/link", "/sistem", "/yayin_mod (auto|manuel|takvim)", "/yayin_mod kapi (ac|kapat)", `/takvim (saat (${TAKVIM_SAATLERI.join("|")})|diz|bosalt)`, "/otofabrika (ac [135]|kapat)",
   `/yayinla ${VIDEO}`, `/yt_gizle ${VIDEO} evet`, `/zamanla ${VIDEO} (iptal|\\d{10})`,
   `/altyazi (${degerler("altyazi")})`, `/is_altyazi ${KIMLIK} (${degerler("altyazi")})`, `/is_anlatici ${KIMLIK} (${degerler("anlatici")})`,
@@ -96,10 +97,10 @@ export async function siteKomutu(cmd, parts, o) {
 async function durum(o) {
   const { env, a } = o;
   const oku = (k, v) => a.kvGet(env, k, v, "json");
-  const [h, u, kuyruk, gecmis, mod, fabrika, kalan, plan, ayar, wiz, gunluk, yazilan, fabrikaYazari, saatler, kapi] = await Promise.all([
+  const [h, u, kuyruk, gecmis, mod, fabrika, kalan, plan, ayar, wiz, gunluk, yazilan, fabrikaYazari, saatler, kapi, bekleyen] = await Promise.all([
     hesap(o), uretimOku(o), a.kuyrukOku(env), oku("uretim_gecmis", []), a.yayinModu(env), a.kvGet(env, "otofabrika_mode"),
     a.kvGet(env, "otofabrika_kalan", "0"), oku("yayin_plani", []), ayarlar(o), a.sihirbazAyar(env), oku("kanal_gunluk", []),
-    yazimlar(o), a.yazarDurumu(env, "fabrika"), takvimSaatleri(o), kapiAcik(o),
+    yazimlar(o), a.yazarDurumu(env, "fabrika"), takvimSaatleri(o), kapiAcik(o), bekleyis(env, a.kvGet),
   ]);
   const uretiyor = uretiyorMu(u) && (!h || h.uretim.length > 0); // pod kapandıysa son aşama artık geçerli değil
   return {
@@ -118,6 +119,7 @@ async function durum(o) {
         acikSn: Number(p.runtime?.uptimeInSeconds || 0), yuk: p.runtime?.gpus?.[0] ? Number(p.runtime.gpus[0].gpuUtilPercent || 0) : null,
       })),
     },
+    podBekliyor: bekleyen && h && !h.uretim.length ? bekleyen.ts : 0, // boş H100 bekleyişi (pod_bekle.js)
     ort: ortalama(gecmis),
     mod,
     kapi, // Kalite Kapısı
@@ -200,7 +202,7 @@ function yakalayan(o) {
 }
 const sonuc = (mesajlar) => {
   const mesaj = mesajlar.at(-1) || "";
-  const ok = basariliMi(mesaj);
+  const ok = mesaj === BEKLEME_SOZU || basariliMi(mesaj); // üretim istendi, kart boşalınca başlayacak: hata değil
   return { ok, mesaj: ok ? mesaj : nedeni(mesaj) };
 };
 
