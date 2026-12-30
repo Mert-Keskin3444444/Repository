@@ -227,7 +227,8 @@ test("editör konuyu düzeltirken filmden kişi ya da hayvan çıkaramaz; çıka
   const TEK = "Arkeolog, eski kentin taş zemininde sarsılan antik sütunu devrilmesin diye tüm gücüyle omuzlayarak tutar.", IYI = "İki arkeolog ile köpekleri, eski kentin taş zemininde devrilen antik sütunu sırt sırta omuzlayıp ayakta tutar.";
   assert.equal(kisisiDusen(IKILI, TEK), "iki");
   assert.equal(kisisiDusen("Kızı ve atı ile giden çoban", "Kızıl atıyla giden çoban"), "kızı");
-  for (const [a, b] of [[IKILI, IYI], ["Yaşlı demirci atölyesinde kızgın demiri döver", "Demirci, işliğinde demiri çekiçle döver"], ["Atkısını ikiye bölen terzi", "Terzi atkıyı keser"], ["Genç dağcı, uçurumdaki arkadaşını kurtarmak için kuşağını ip yapar", "Genç dağcı uçurumdaki arkadaşını yukarı çeker"]]) assert.equal(kisisiDusen(a, b), "", a);
+  for (const [a, b, kim] of [["Kadın arkadaşıyla kayayı iter", "Kadın kayayı iter", "arkadaş"], ["Balıkçı ve eşi ağı çeker", "Balıkçı ağı çeker", "eşi"], ["Dalgıç yavru foku kurtarır", "Dalgıç foku kurtarır", "yavru"], ["Yaşlı çift fırını yakar", "Yaşlı fırıncı fırını yakar", "çift"]]) assert.equal(kisisiDusen(a, b), kim, a);
+  for (const [a, b] of [[IKILI, IYI], ["Yaşlı demirci atölyesinde kızgın demiri döver", "Demirci, işliğinde demiri çekiçle döver"], ["Çiftçi eşit iki parçaya böler", "Çiftçi iki parçaya böler"], ["Atkısını ikiye bölen terzi", "Terzi atkıyı keser"], ["Genç dağcı, uçurumdaki arkadaşını kurtarmak için kuşağını ip yapar", "Genç dağcı uçurumdaki arkadaşını yukarı çeker"]]) assert.equal(kisisiDusen(a, b), "", a);
   const oy = (fikir) => ({ oylar: [{ no: 1, yarar: "evet", beden: "evet", acik: "evet", cekim: "evet", merak: "evet", fikir }] });
   for (const [duzelti, beklenen] of [[TEK, IKILI], [IYI, IYI]]) {
     const [x] = await groqla(() => oy(duzelti), () => konuJurisi(ENV(), [{ fikir: IKILI, tarz: "macera" }], 9000, [], "?"));
