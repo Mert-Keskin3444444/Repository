@@ -1,4 +1,5 @@
 """Sahneler arası giysi hafızası (otonom_ayni): bir sahnede çıkan ya da verilen giysi sonraki sahnelerde de öyle kalır."""
+import re
 import sys
 
 import pytest
@@ -8,6 +9,7 @@ sys.path[:0] = [str(VIDEO_ROOT), str(RUNPOD_DIR)]
 
 import otonom_ayni as a  # noqa: E402
 import otonom_denetci as d  # noqa: E402
+import otonom_gercek  # noqa: E402
 import otonom_hareket as h  # noqa: E402
 import otonom_kareler as k  # noqa: E402
 from test_otonom_kimlik import _uret  # noqa: E402
@@ -96,3 +98,44 @@ def test_denetci_paltonun_cikip_cikmadigina_bakar():
     cocuk = k.ikinci_ayir(sahneler)[1]
     sorular = [[x[1:] for x in d.sahne_sorulari(bas, o, c, "", son) if x[0] == "cikan"] for o, c in zip(ozel, cocuk)]
     assert sorular == [[], [("Is the man wearing a coat?", False)], [("Is the man wearing a coat?", False)]]
+
+
+CIPLAK_KALAN = [
+    ("A girl of nine with blonde braids, wearing a yellow raincoat and red rubber boots.", "raincoat", "She", "her", f"{k.ALTINA_UST}, {k.ALTINA_ALT} and red rubber boots"),
+    ("A young woman of twenty with long black hair, wearing a long green coat, blue jeans and brown boots.", "coat", "She", "her", f"{k.ALTINA_UST}, blue jeans and brown boots"),
+    ("A man of forty with a short beard, wearing a black leather jacket, blue jeans and boots.", "jacket", "He", "his", f"{k.ALTINA_UST}, blue jeans and boots"),
+    ("A man of sixty with white hair, wearing only a long coat.", "coat", "He", "his", f"{k.ALTINA_UST} and {k.ALTINA_ALT}"),
+    ("A farmer of fifty, a stooped man, wearing a brown jacket, denim overalls and a straw hat.", "jacket", "He", "his", f"{k.ALTINA_UST}, denim overalls and a straw hat"),
+    ("A woman of thirty with red hair, wearing a grey coat over a red dress and black boots.", "coat", "She", "her", "a red dress and black boots"),
+    ("A man of fifty with a moustache, wearing a long coat over a white shirt and leather boots.", "coat", "He", "his", f"{k.ALTINA_ALT} and a white shirt and leather boots")]
+
+
+@pytest.mark.parametrize("tarif, mont, o, onun, kalan", CIPLAK_KALAN)
+def test_montu_cikan_kisi_hicbir_metinde_ciplak_kalmaz(tarif, mont, o, onun, kalan, tmp_path, monkeypatch):
+    """Montun altında ne giydiği yazmayan çocuk "wearing red rubber boots" diye çizilirdi: klein, gerçek model, portre ve klip metninin hepsine bakılır."""
+    ikinci = "Second character: the shepherd boy, a boy of ten with freckles, a red wool parka and snow boots."
+    yazilan = []
+    monkeypatch.setattr(otonom_gercek, "hazirla", lambda son, m, *a, **b: yazilan.extend(m.values()))
+    for kisi, isler in ((tarif, [f"{o} walks to the door.", f"{o} takes off {onun} {mont} and drops it on the floor.", f"{o} waves at the window."]),
+                        ("A tall man of sixty with a white beard, wearing a white shirt and black trousers.",
+                         ["He walks to the door.", "The shepherd boy takes off his parka and drops it on the floor.", "The shepherd boy waves at the window while he smiles."])):
+        sahneler = a.giysi_hafizasi(" ||| ".join(f"{kisi} {YER} {ikinci + ' ' if kisi != tarif else ''}{s} {KAMERA} {STIL}" for s in isler)).split(" ||| ")
+        _, bas, ozel, _, _ = k.yerlere_ayir(sahneler)
+        c = k.ikinci_ayir(sahneler)[1]
+        montlu, tamam = (mont, kalan) if kisi == tarif else ("parka", f"{k.ALTINA_UST}, {k.ALTINA_ALT} and snow boots")
+        for i in (1, 2):
+            yeni = k.cikani_yaz(bas, ozel[i], c[i])
+            assert tamam in (yeni[0] if kisi == tarif else yeni[2]) and k.cikani_yaz(*yeni)[::2] == yeni[::2]
+        klip = h.hareket_metni(sahneler)
+        _, cizimler = _uret(tmp_path / montlu, monkeypatch, sahneler, lambda no, kod: [(1, 0)])
+        metinler = [*(klip[s] for s in sahneler[1:]), *(m for m, _, _ in cizimler), *yazilan]
+        assert any(m.startswith("Dress the ") for m in metinler)
+        for m in metinler:
+            for giyilen in re.findall(r"\b(?:wearing|wears|dressed in|is in|Dress the [\w ]+? in)\s+((?!nothing of)[^.]*)", m):
+                assert k._UST_GIYSI.search(giyilen) or "headscarf" in giyilen, m
+
+
+def test_hayvanin_ve_atkinin_altina_kazak_yazilmaz():
+    ayi, adam = "A brown bear, wearing a red coat and a hat.", "A man of forty, wearing a red scarf and boots."
+    assert k.montsuz_tarif(ayi, "coat") == "A brown bear, wearing a hat."
+    assert k.montsuz_tarif(adam, "scarf") == "A man of forty, wearing boots."

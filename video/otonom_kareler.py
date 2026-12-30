@@ -1285,7 +1285,37 @@ def giysisiz(tarif: str, ad: str) -> str:
     return tarif
 
 
-_ALTINDA_GIYSI = re.compile(r"(?:coat|jacket|parka|blazer|cardigan)$", re.I)
+# Yalnız "a yellow raincoat and red rubber boots" yazılan çocuğun montu düşünce tarifte bot kalıyordu: model altını uydurur, üstü çıplak da çizebilir. Montun altında
+# üst giysi yoksa düz kazak, alt giysi yoksa düz pantolon yazılır. Yelek, askı, tulum ve önlük üst giysi sayılmaz: altı yine çıplak kalır.
+_ALTINDA_GIYSI = re.compile(r"(?:coat|jacket|parka|blazer|cardigan|cloak|cape)$", re.I)
+_UST_GIYSI = re.compile(r"\b(?:\w*shirt|tee|blouse|sweater|pullover|jumper|hoodie|turtleneck|tunic|jersey|polo|top|camisole|corset|(?!waist)\w*coat|jacket|parka|blazer|cardigan|\w*suit|uniform|"
+                        r"dress|gown|\w*robes?|kimono|cassock|habit|armou?r|pa?yjamas|pajamas|caftan|kaftan|thobe|djellaba|toga|outfit|costume|scrubs|coveralls?|shirtless|bare-?chested)\b", re.I)
+ALTINA_UST, ALTINA_ALT = "a plain grey long-sleeved sweater", "plain dark grey trousers"
+
+
+def montsuz_tarif(tarif: str, ad: str, butun: str = "") -> str:
+    """Tarifin montu (ad) çıkmış hâli; altında ne olduğu yazmayan insana düz kazak ve pantolon yazılır. butun: kişinin bütün tarifi, tarif onun bir cümlesiyse."""
+    from otonom_denetci import _insan
+    from otonom_netlik import _ALTI_VAR
+
+    yeni = giysisiz(tarif, ad)
+    if not _ALTINDA_GIYSI.search(ad) or _insan(butun or tarif) != 1:
+        return yeni
+    parca = re.compile(rf"(?P<once>\b(?:wearing|wears|dressed in|clad in|in|with)\s+(?:(?:only|just|nothing but)\s+)?|,\s*(?:and\s+)?|\s+and\s+|\s+over\s+){_KOYAR}{ad}\b"
+                       r"(?:\s+(?:buttoned|pulled|tied|with)\b[^,.;]*?(?=,|\.|;|\s+and\s))?(?P<ustu>\s+over(?!\s+(?:his|her|one)\b))?", re.I)
+    if not parca.search(tarif):
+        return yeni
+    kalan = parca.sub(" ", butun or tarif, count=1)
+    ek = [x for x, var in ((ALTINA_UST, _UST_GIYSI), (ALTINA_ALT, _ALTI_VAR)) if not var.search(kalan)]
+    if not ek:
+        return yeni
+
+    def yaz(m: re.Match) -> str:
+        surer = bool(m["ustu"]) or re.match(r"\s+and\s", tarif[m.end():])
+        return re.sub(r"(?:only|just|nothing but)\s+$", "", m["once"]) + (", " if surer else " and ").join(ek) + (" and" if m["ustu"] else "")
+    return parca.sub(yaz, tarif, count=1)
+
+
 # "The guard has taken off the long navy coat and wears only ..." paltoyu ceket yaptı: adı geçen giysi çiziliyor. Yalnız altındakiler yazılınca aynı tohumda
 # gömlekli, yüzü, duruşu ve yeri aynı adam çıktı (30 Aralık).
 MONTSUZ = ("Dress the {kim} in {kalan}.{kol} Everything else stays exactly the same: the same {kim} with the same face, hair and body, the same pose, the same place, "
@@ -1294,9 +1324,9 @@ _KOLLU = re.compile(r"\b(?:shirt|blouse|sweater|pullover|jumper|hoodie|sweatshir
 
 
 def montunu_al(tarif: str, oteki: str, ozel: str) -> str:
-    """Tarifin bu sahnede üstünden çıkan montu düşmüş hâli. Altında ne olduğu yazılmayan mont kalır: çıkınca ne giydiği bilinmez."""
+    """Tarifin bu sahnede üstünden çıkan montu düşmüş hâli."""
     for ad in cikardigi(tarif, oteki, ozel) if tarif else []:
-        if _ALTINDA_GIYSI.search(ad) and (yeni := giysisiz(tarif, ad)) != tarif and _giydikleri(yeni, False):
+        if _ALTINDA_GIYSI.search(ad) and (yeni := montsuz_tarif(tarif, ad)) != tarif and _giydikleri(yeni, False):
             tarif = yeni
     return tarif
 
@@ -1323,12 +1353,12 @@ def cikani_yaz(bas: str, ozel: str, ikinci: str = "") -> tuple[str, str, str]:
         for ad in cikardigi(kim, oteki, ozel) if kim else []:
             onceki = " ".join([*ortak, "|", ikinci])
             if kim is kendi:
-                ortak = [c if c in dunya else giysisiz(c, ad) for c in ortak]
+                ortak = [c if c in dunya else montsuz_tarif(c, ad, " ".join(c for c in ortak if c not in dunya)) for c in ortak]
             else:
-                ikinci = giysisiz(ikinci, ad)
+                ikinci = montsuz_tarif(ikinci, ad)
             if re.fullmatch(_BASLIK_ADI, ad, re.I):
                 ek.append(f"The head of the {_ad(kim)} is bare.")
-            elif " ".join([*ortak, "|", ikinci]) != onceki and re.search(r"coat|jacket|parka|blazer|cardigan", ad, re.I):
+            elif " ".join([*ortak, "|", ikinci]) != onceki and _ALTINDA_GIYSI.search(ad):
                 altta = _giydikleri(" ".join(c for c in ortak if c not in dunya) if kim is kendi else ikinci, False)
                 ek += [ALTTAKI.format(_ad(kim), _sirala(altta))] if altta else []
     olaylari = _cumleler(ozel)
@@ -4590,7 +4620,7 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
         """Kişinin montunu çıkarmış görseli; montu bütün denemelerde üstünde kalırsa None, sahne eskisi gibi montlu görsele bakar."""
         if (x, acik) not in montsuz:
             montsuz[x, acik], kaynak = None, ek_gorsel.get(x, ana)
-            giysi = next((m for m in re.findall(r"\b(?:jacket|parka|blazer|cardigan)\b", x, re.I) if not re.search(rf"\b{m}\b", acik, re.I)), "coat")
+            giysi = next((m for m in re.findall(r"\b(?:jacket|parka|blazer|cardigan|cloak|cape)\b", x, re.I) if not re.search(rf"\b{m}\b", acik, re.I)), "coat")
             soru = [("cikan", GIYSILI.format(_anilan(x) or _ad(x), f"a {giysi}"), False)]
             for j in range(deneme):
                 aday = rengi_koru(klein(yuz_kod["montsuz", acik], w, h, tohum + 80 + j, cihaz, [kaynak]), kaynak)
