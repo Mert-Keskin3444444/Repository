@@ -396,3 +396,20 @@ test("çiftin ilki kahramandır, zamirle anılır; ikincisi yalnız finalde gör
   assert.match(yavru.sahneler[1].prompt, /carries the first cub by its scruff/);
   assert.match(p(isler, {}, "Yaşlı kral savaşçılarını sınar", "yaşlı kral").sahneler[0].prompt, /The first warrior hauls/);
 });
+
+test("sahnelerin adıyla andığı iş kahramanın tarifine yazılır, sahne zamirle başlar; kovalayan bekçi kahraman sayılmaz", () => {
+  const ADAM = "A man in his late 60s, weathered skin with deep wrinkles, silver-grey stubble, stout build, amber eyes, wearing a coarse ochre linen tunic, dark brown wool trousers and worn leather sandals";
+  const COCUK = { ad: "the boy", tarif: "a 10-year-old boy, messy dark hair, tan skin, wearing a light grey cotton tunic and short brown breeches" };
+  const yaz = (isler, ek = {}) => olc(paket(isler, { karakter: ADAM, ikinci: COCUK, ucuncu: null, dunya: "Interior of a busy Roman market hall with stone pillars and terracotta floors, a wooden stall stands on the right, soft daylight", ...ek }), "Yaşlı fırıncı hamuru yere düşürmemek için çabalar");
+  const FIRINCI = ["The baker hauls the heavy dough from the stall, shoulders straining as the baker groans", "The baker stumbles while the boy lunges toward the baker's side, arm stretching", "The baker and the boy pull the flour sack against the stall, backs bending"];
+  const a = yaz(FIRINCI);
+  assert.ok(a.sahneler.every((x) => x.prompt.startsWith("A man in his late 60s, a baker, weathered skin")), a.sahneler[0].prompt.slice(0, 90));
+  assert.match(a.sahneler[0].prompt, /He hauls the heavy dough from the stall, shoulders straining as he groans/);
+  assert.match(a.sahneler[1].prompt, /He stumbles while the boy lunges toward the baker's side/);
+  assert.match(a.sahneler[2].prompt, /He and the boy pull the flour sack/);
+  const degismez = (isler, ek) => assert.doesNotMatch(yaz(isler, ek).sahneler[0].prompt, /late 60s, an? \w+,/);
+  degismez(["He runs through the hall, arms pumping", "The guard leaps over the stall, boots sliding", "The guard falls against the pillar, arms flailing"]);
+  degismez(["The guard chases him through the hall, boots pounding", "The guard leaps over the stall, boots sliding", "The guard falls against the pillar, arms flailing"]);
+  degismez(FIRINCI, { ikinci: { ad: "the baker", tarif: "an old man with a white apron, a bald head and a grey moustache, black trousers" } });
+  degismez([FIRINCI[0], "The dough slides off the stall as the boy catches it", "The boy pulls the flour sack against the stall, back bending"]);
+});
