@@ -317,3 +317,17 @@ test("tek yanlı ayrıntının yanı yazılır, yüz ifadesi tarifte donmaz, ge�
   // Kahraman da oğlansa onları yalnız bu söz ayırır.
   assert.match(kosu("A 12-year-old boy, tanned skin, short dark hair, amber eyes, wearing a cobalt blue jersey, charcoal shorts and white running shoes", { ad: "the fallen boy", tarif: "a 7-year-old boy, messy blonde hair, wearing a soaked crimson singlet and grey shorts" }).metin.replaceAll("rival", "boy"), /the fallen boy/);
 });
+
+test("tek gözlü insanın gözü yüzünün ortasına yazılmaz; kucaklanan çan avuç içi kadar değildir", () => {
+  const KAPTAN = (goz) => `A man in his late sixties, tall and weathered, ${goz}, salt-and-pepper beard, wearing a navy wool tunic, charcoal trousers and brown leather boots`;
+  const CAN = { ad: "the brass bell", tarif: "a heavy, palm-sized bell made of tarnished yellow brass with deep scratches and a thick hemp rope" };
+  const yaz = (karakter, ilk = "He hauls the brass bell toward his chest, back bending", konu = "Tek gözlü yaşlı kaptan torununu çanla arar") => olc({ ...paket({ karakter, nesne: CAN }), sahneler: [ilk, "He swings the brass bell from right to left, shoulders heaving", "He pulls the wet rope in hand over hand"]
+    .map((x) => ({ yer: "", ara: "", seslendirme: "Yaşlı kaptan sisin içinde durmadan çanı çaldı!", prompt: `${x}. Close-up of the face, focusing on his single amber eye.` })) }, "sinematik", konu);
+  const a = yaz(KAPTAN("one single amber eye in the middle of his face, a dark leather eye patch over the left eye"));
+  assert.ok(a.sahneler.every((x) => /, an amber right eye, /.test(x.prompt) && /focusing on his amber eye/.test(x.prompt)) && !/middle of his face/.test(a.metin), a.metin);
+  assert.match(yaz(KAPTAN("one amber eye")).metin, /an amber right eye, a dark leather eye patch over the left eye/);
+  assert.match(yaz(KAPTAN("one blue eye and one brown eye")).metin, /one blue eye and one brown eye/);
+  assert.match(a.metin, /the brass bell, a heavy bell made of tarnished yellow brass/);
+  // Bir eliyle salladığı çan gerçekten avuç içi kadar olabilir.
+  assert.match(yaz(KAPTAN("brown eyes"), "He lifts the brass bell off the wet table, back bending").metin, /a heavy, palm-sized bell/);
+});
