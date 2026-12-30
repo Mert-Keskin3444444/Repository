@@ -31,13 +31,15 @@ def test_suya_dusen_sonraki_sahnede_islak_kurulaninca_kuru():
 
 
 @pytest.mark.parametrize("olay", [
-    "Soaked, he hauls the rope.", "He runs up the stairs, soaked, legs driving.", "He stands in the rain, soaked to the skin.", "He climbs out of the river onto the bank.", "He is pulled out of the water, dripping wet."])
+    "Soaked, he hauls the rope.", "He runs up the stairs, soaked, legs driving.", "He stands in the rain, soaked to the skin.", "He climbs out of the river onto the bank.", "He is pulled out of the water, dripping wet.",
+    "The storm roars as he climbs out of the sea."])
 def test_islak_anlatilan_sahnenin_kendisi_de_islak(olay):
     s = film(olay, "He walks home.")
     assert s[0].endswith(f"His {HEPSI}") and s[1] == f"He walks home. His {HEPSI}"
 
 
-@pytest.mark.parametrize("olay", ["A wave crashes over him.", "Rain soaks his coat.", "He dives off the pier into the green sea.", "He is swept off the deck into the freezing sea.", "He swims toward the boat."])
+@pytest.mark.parametrize("olay", ["A wave crashes over him.", "Rain soaks his coat.", "He dives off the pier into the green sea.", "He is swept off the deck into the freezing sea.", "He swims toward the boat.",
+                                  "The boat capsizes and he falls overboard.", "He stands on the rocks in the pouring rain."])
 def test_sonradan_islananin_kendi_sahnesi_kuru_baslar(olay):
     assert film(olay, "He walks home.") == [olay, f"He walks home. His {HEPSI}"]
 
@@ -45,7 +47,8 @@ def test_sonradan_islananin_kendi_sahnesi_kuru_baslar(olay):
 @pytest.mark.parametrize("olaylar", [
     ("He almost falls into the water.", "He walks home."), ("He jumps into the boat.", "He walks home."), ("He drops the letter into the river.", "He looks up."), ("He stands in the garden, drenched in golden light.", "He walks home."),
     ("Soaked in sweat, he lifts the crate.", "He wipes his sweat-soaked shirt.", "He rests."), ("A wave crashes over her. He runs to her.", "He holds her hand."), ("The rain drenches her garden.", "He walks home."),
-    ("He wades into the lake, soaked to the knees.", "He walks home."), ("The boy jumps into the pool.", "He laughs."), ("He falls into the river bank mud.", "He gets up."), ("He falls into bed.", "He sleeps.")])
+    ("He wades into the lake, soaked to the knees.", "He walks home."), ("The boy jumps into the pool.", "He laughs."), ("He falls into the river bank mud.", "He gets up."), ("He falls into bed.", "He sleeps."),
+    ("He watches as the boy falls into the river.", "He shouts."), ("He stands in the pouring rain under a black umbrella.", "He walks home."), ("He hears the heavy rain on the roof.", "He sleeps.")])
 def test_islanmayan_filme_dokunulmaz(olaylar):
     assert film(*olaylar) == list(olaylar)
 
@@ -95,7 +98,20 @@ def test_baskasinin_islagi_kahramana_yazilmaz(olaylar):
     assert film(*olaylar) == list(olaylar)
 
 
+def test_giysi_hafizasiyla_birlikte_ikinci_cagrida_degismez():
+    """Islak paltosunu çocuğa veren bekçi: palto çocukta, ikisi de ıslak; giysi cümleleri her çağrıda sona yazıldığı için ıslaklık onların önündedir."""
+    from otonom_ayni import giysi_hafizasi
+    ikinci = "Second character: the boy, a boy of nine wearing a red sweater and blue jeans. "
+    olaylar = [f"{ikinci}The boy falls into the grey sea.", f"{ikinci}He dives into the waves and pulls the boy out of the water.", f"{ikinci}He takes off his soaked jacket and wraps it around the boy's shoulders. Medium shot.",
+               f"{ikinci}They sit by the stove. Medium shot.", "He watches the sea."]
+    bir = islak_hafizasi(giysi_hafizasi(" ||| ".join(f"{POSTACI}{o}{SON}" for o in olaylar)))
+    assert islak_hafizasi(giysi_hafizasi(bir)) == bir
+    dort = bir.split(" ||| ")[3]
+    assert f"The postman's {HEPSI} The boy's {HEPSI} The postman is without the jacket." in dort and "is wrapped around the boy's shoulders. Medium shot." in dort
+
+
 def test_yalniz_giysisi_islanan():
+    assert film("He opens the door, water dripping from his coat.", "He sits down.")[1].startswith("He sits down. His clothes are soaking wet")
     assert film("His coat is soaked.", "He walks home.") == ["His coat is soaked. His clothes are soaking wet, dark and heavy with water.", "He walks home. His clothes are soaking wet, dark and heavy with water."]
     assert film("He holds the lantern, his wet hair hanging over his eyes.", "He walks home.")[1] == "He walks home. His hair is soaking wet."
 

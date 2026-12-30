@@ -10,7 +10,7 @@ from __future__ import annotations
 import re
 
 from otonom_ayni import _ekle
-from otonom_kareler import AYRINTI, KAMERA, _BASLIK_ADI, _ad, _cumleler, _kadraj_no, ikinci_ayir, nesne_ayir, tek_olcek, ucuncu_ayir, yerlere_ayir
+from otonom_kareler import AYRINTI, GIYDIGI, KAMERA, ONSUZ, _BASLIK_ADI, _ad, _cumleler, _kadraj_no, ikinci_ayir, nesne_ayir, tek_olcek, ucuncu_ayir, yerlere_ayir
 
 _SU = r"(?:water|waves?|river|lake|sea|ocean|pool|pond|stream|canal|surf|rapids|creek|lagoon|harbou?r|bay|floodwater|swamp|marsh|fountain)"
 _GIYSI = r"(?:clothes|clothing|coat|overcoat|raincoat|jacket|shirt|sweater|pullover|uniform|dress|trousers|jeans|suit|vest|tunic|robe|cloak|cape|pinafore|skirt|hoodie|cardigan|blouse|kaftan)"
@@ -23,11 +23,15 @@ _KENDI = re.compile(rf"(?:^(?:(?:still|now|completely|thoroughly|utterly)\s+)?|(
                     r"(?:in|with|by|from)\s+(?:the\s+)?(?:\w+\s+)?(?:rain|water|rainwater|seawater|spray|sea|waves?|storm))\b)", re.I)
 _USTU = re.compile(rf"\b(?P<iye>his|her)\s+{_SIFAT}{{0,2}}?(?:{_SIRILSIKLAM}|wet|dripping)\s+{_SIFAT}{{0,3}}?(?:(?P<sac>{_SAC})|(?P<giysi>{_GIYSI}))\b(?!\s+(?:sleeves?|cuffs?|hems?))|"
                    rf"\b(?P<sac2>{_SAC})\s+(?:(?:is|are|hangs?|clings?|sticks?|still|plastered)\s+)?{_SIFAT}{{0,3}}?(?:soaked|drenched|soaking|dripping|wet)\b|"
+                   rf"\b(?:water|rain|rainwater|seawater|drops)\s+(?:drip|run|stream|pour|fall|trickl)\w*\s+(?:from|off|down)\s+(?P<iye2>his|her)\s+{_SIFAT}{{0,2}}?(?:(?P<sac3>{_SAC})|(?P<giysi3>{_GIYSI}))\b|"
                    rf"\b(?P<giysi2>{_GIYSI})\s+(?:(?:is|are|hangs?|clings?|still)\s+)?{_SIFAT}{{0,3}}?(?:soaked|drenched|soaking|dripping|wet)\b(?!\s+(?:at|to)\s+the\s+(?:hem|cuffs?|sleeves?|knees?|elbows?))", re.I)
 _DUSER = re.compile(rf"\b(?:falls|jumps|dives|plunges|leaps|slips|tumbles|crashes|drops|topples|is\s+(?:\w+\s+)?(?:thrown|pulled|dragged|swept|knocked|pushed))\s+"
                     rf"(?:(?!(?:and|on|onto|to|towards?|beside|near|across|the|an?|his|her|its?|their|him|them|another|some|one)\b)[\w'’-]+\s+){{0,3}}?(?:(?:off|from|over)\s+(?:the|an?)\s+(?:[\w'’-]+\s+){{1,3}}?)?"
                     rf"(?:into|under|beneath)\s+(?:the|an?)\s+(?:(?!(?:and|with|of|from|near|by|on)\b)[\w'’-]+\s+){{0,3}}?{_SU}\b(?!\s+(?:bank|shore|side|edge|level|bottle|glass|tank|pump|street|road|house))|"
+                    r"\b(?:falls|jumps|dives|leaps|tumbles|slips|goes|is\s+(?:\w+\s+)?(?:thrown|pulled|dragged|swept|knocked|washed))\s+overboard\b|"
+                    r"\b(?:in|into|through|under)\s+(?:the\s+)?(?:pouring|driving|torrential|lashing|heavy)\s+rain\b|"
                     r"\b(?:swims|goes\s+under|sinks\s+(?:under|beneath|below))\b", re.I)
+_YAN_CUMLE = re.compile(r",?\s+\b(?:as|while|when|until|and|but|before|after|where|then)\s+(?=(?:the|an?|his|her|he|she|it|they)\b)", re.I)
 _SUDAN = rf"(?:up\s+)?(?:out\s+of|from)\s+(?:the|an?)\s+(?:(?!(?:and|with|of|from|near|by|on)\b)[\w'’-]+\s+){{0,3}}?{_SU}\b"
 _CIKAR = re.compile(rf"\b(?:climbs|crawls|emerges|rises|scrambles|staggers|stumbles|wades|bursts|(?:hauls|drags|pulls|heaves)\s+(?:himself|herself)|is\s+(?:pulled|dragged|lifted|hauled|fished))\s+{_SUDAN}", re.I)
 _CIKARIR = r"\b(?:pulls|drags|lifts|hauls|carries|fishes|heaves|scoops|saves|rescues)\s+(?:{})\s+"
@@ -38,6 +42,7 @@ _KURU = re.compile(rf"\b(?:changes?|changed|changing)\s+(?:into|(?:his|her)\s+cl
                    rf"\b(?:{_GIYSI}|{_SAC})\s+(?:(?:is|are|has|have)\s+)?(?:now\s+)?(?:dry|dried)\b|"
                    r"\b(?:next|following)\s+(?:morning|day|evening|night|week|month|spring|summer|autumn|winter|year)\b|\b(?:hours?|days?|nights?|weeks?|months?|seasons?|years?)\s+later\b|\blater\s+that\s+(?:day|night|evening|week)\b|"
                    r"\bby\s+(?:morning|dawn|noon|evening|nightfall)\b", re.I)
+_ORTULU_YAGMUR = re.compile(r"\brain\b.*\bumbrella|\bumbrella\b.*\brain\b", re.I | re.S)
 _OLMADI = re.compile(r"\b(?:almost|nearly|cannot|can't|does\s+not|doesn't|never|without|before|if|as\s+if|as\s+though|about\s+to|tries\s+to|dreams?|imagines?|remembers?|photo\w*|painting|picture)\b", re.I)
 _BEDENI = rf"(?:hands?|arms?|fingers|face|eyes|lips|jaw|chest|shoulders?|legs?|boots|teeth|breath|knees|{_GIYSI}|{_SAC})"
 _SUDA = re.compile(r"\b(?:swims|swimming|underwater|floats|floating|submerged)\b|\b(?:under|beneath|below)\s+(?:the\s+)?(?:water|surface|waves?)\b", re.I)
@@ -56,7 +61,7 @@ def _bastan_asagi(c: str) -> set[str]:
 
 def _ustu_islak(c: str, onun: str) -> set[str]:
     """Cümlede ıslak anlatılan saç ("hair") ve giysi ("clothes"). Başkasınınki ("he wrings out her wet dress") sayılmaz."""
-    return {"hair" if m["sac"] or m["sac2"] else "clothes" for m in _USTU.finditer(c) if (m["iye"] or onun).lower() == onun}
+    return {"hair" if m["sac"] or m["sac2"] or m["sac3"] else "clothes" for m in _USTU.finditer(c) if (m["iye"] or m["iye2"] or onun).lower() == onun}
 
 
 def _kisinin_hali(kisi: str, sahneler: list[tuple[str, str, list[str] | None]], bas_kisi: bool) -> list[str]:
@@ -88,22 +93,26 @@ def _kisinin_hali(kisi: str, sahneler: list[tuple[str, str, list[str] | None]], 
                 continue
             ozne = adi + r"(?!['’])" + ("" if belirsiz else rf"|{zamir}\b")
             iye = rf"{adi}['’]s" + ("" if belirsiz else rf"|{onun}")
-            govde = re.sub(r"^[^,;.]{0,40},\s+", "", c)
-            basi = lambda desen: re.match(desen, c, re.I) or re.match(desen, govde, re.I)  # noqa: E731,B023
-            kendi, bedeni = bool(basi(ozne)), bool(basi(rf"(?:{iye})\s+(?:[\w-]+\s+){{0,3}}?{_BEDENI}\b"))
+            # "The boat capsizes and he falls overboard", "He watches as the boy falls into the river": her yan cümle kendi öznesiyle okunur
+            kendi, bedeni = "", ""
+            for y in _YAN_CUMLE.split(c):
+                govde = re.sub(r"^[^,;.]{0,40},\s+", "", y)
+                if re.match(ozne, y, re.I) or re.match(ozne, govde, re.I):
+                    kendi += y + "; "
+                elif re.match(rf"(?:{iye})\s+(?:[\w-]+\s+){{0,3}}?{_BEDENI}\b", govde, re.I):
+                    bedeni += re.sub(rf"^(?:{iye})\b", onun if zamir else "his", govde, flags=re.I) + "; "
             onu_ = rf"{adi}(?!['’])" + ("" if belirsiz else rf"|{onu}")
-            burada |= kendi or bedeni or bool(re.search(rf"\b(?:hugs|holds|pulls|drags|hauls|carries|lifts|helps|wraps|embraces|leads|supports)\s+(?:{onu_})\b" + ("" if belirsiz else rf"|\b(?:while|as)\s+{zamir}\b"), c, re.I))
-            suda |= kendi and bool(_SUDA.search(c))
+            burada |= bool(kendi or bedeni or re.search(rf"\b(?:hugs|holds|pulls|drags|hauls|carries|lifts|helps|wraps|embraces|leads|supports)\s+(?:{onu_})\b", c, re.I))
+            suda |= bool(_SUDA.search(kendi))
             if not _OLMADI.search(c) and not (yazili and set(yazili["yer"].split(" and ")) <= simdi):
-                yer = set(yazili["yer"].split(" and ")) if yazili else _bastan_asagi(c) if kendi else set()
-                yer |= _ustu_islak(re.sub(rf"^(?:{iye})\b", "his", govde, flags=re.I) if bedeni else c, "his" if bedeni else onun) if (kendi or bedeni) and not yazili else set()
-                if kendi and _CIKAR.search(c) or re.search(_CIKARIR.format(onu_) + _SUDAN, c, re.I):
+                yer = set(yazili["yer"].split(" and ")) if yazili else _bastan_asagi(kendi) | _ustu_islak(kendi + bedeni, onun if zamir else "his")
+                if _CIKAR.search(kendi) or re.search(_CIKARIR.format(onu_) + _SUDAN, c, re.I):
                     yer = {"hair", "clothes"}
                 simdi |= yer
                 sonra |= yer
-                if kendi and _KURUTUR.search(c) or re.search(rf"\b(?:dries|towels)\s+(?:{onu_})\b", c, re.I):       # havluyla kurulanan bu karede daha ıslaktır
+                if _KURUTUR.search(kendi) or re.search(rf"\b(?:dries|towels)\s+(?:{onu_})\b", c, re.I):       # havluyla kurulanan bu karede daha ıslaktır
                     sonra = set()
-                if kendi and _DUSER.search(c) or not belirsiz and any(m["kim"].lower() in (onu, onun) for m in _VURUR.finditer(c)):
+                if _DUSER.search(kendi) and not _ORTULU_YAGMUR.search(o) or not belirsiz and any(m["kim"].lower() in (onu, onun) for m in _VURUR.finditer(c)):
                     sonra = {"hair", "clothes"}
             belirsiz = belirsiz or any(re.search(rf"\b{re.escape(_ad(x))}\b", c, re.I) for x in es)
         yer = [x for x in ("hair", "clothes") if x in simdi and not (x == "hair" and sapkali and "clothes" in simdi)]
@@ -112,6 +121,16 @@ def _kisinin_hali(kisi: str, sahneler: list[tuple[str, str, list[str] | None]], 
         yazilacak.append((f"{kimin} hair is soaking wet." if yer == ["hair"] else f"{kimin} {' and '.join(yer)} are {ISLAK}.") if var else "")
         islak = sonra
     return yazilacak
+
+
+def _yaz(sahne: str, son: str, cumle: str) -> str:
+    """Olayların ardına, giysi hafızasının cümlelerinin önüne: o, kendi cümlelerini her çağrıda silip sona yazar."""
+    c = _cumleler(_ekle(sahne, son, cumle))
+    i = j = c.index(cumle)
+    while j > 1 and (ONSUZ.match(c[j - 1]) or GIYDIGI.match(c[j - 1])):
+        j -= 1
+    c.insert(j, c.pop(i))
+    return " ".join(c)
 
 
 def islak_hafizasi(prompt: str) -> str:
@@ -137,7 +156,7 @@ def islak_hafizasi(prompt: str) -> str:
             kimler = {m["kim"] for c in _cumleler(ozel[i]) if (m := YAZILAN.search(c))}
             for h in haller:
                 if h[i] and not any(h[i].startswith(k) for k in kimler):
-                    s = _ekle(s, son, h[i])
+                    s = _yaz(s, son, h[i])
         yeni.append(s)
     return prompt if yeni == sahneler else " ||| ".join(yeni)
 
