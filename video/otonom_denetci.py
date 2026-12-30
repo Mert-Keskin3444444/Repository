@@ -173,7 +173,7 @@ _RENKLI = re.compile(rf"(?:dark|light|bright|pale|deep|striped|checkered|plaid|t
 KIL, GIYSILI = "Does the {} have {}?", "Is the {} wearing {}?"
 KAYMA = ("Are the feet of the {} visible in this image?", "Is this image split into two or more separate pictures side by side?")
 ESIK = {"eylem": 0.45, "kisi": 0.60, "kol": 0.25, "goz": 0.50, "el": 0.5, "ayak": 0.5, "kayma": 0.50, "tur": 0.50, "tek": 0.60, "ikiz": 0.35, "sizma": 0.50, "nesne": 0.55, "cift": 0.20, "bos": 0.50, "ters": 0.50, "iki": 0.35,
-        "gorunum": 0.40, "yas": 0.60, "orta": 0.25, "bas": 0.80, "cins": 0.60, "cocuk": 0.50, "uzuv": 0.80, "pati": 0.50, "kimse": 0.70, "cikan": 0.50, "bacak": 0.70, "ten": 0.52, "bozuk": 0.45, "bassiz": 0.60}
+        "gorunum": 0.40, "yas": 0.60, "orta": 0.25, "bas": 0.80, "cins": 0.60, "cocuk": 0.50, "uzuv": 0.80, "pati": 0.50, "kimse": 0.70, "cikan": 0.50, "bacak": 0.70, "ten": 0.52, "bozuk": 0.45, "bassiz": 0.57}
 # Boşta duran ayakkabı ayak sayılır: "steps over a pair of old shoes", "muddy boots by the door". Giyilen ayakkabıda sayım yapılır.
 _AYAKKABI = r"(?:shoe|boot|sandal|slipper|sneaker|skate)s?"
 _BOS_AYAKKABI = re.compile(
@@ -806,7 +806,7 @@ def _bacak_sorusu(bas: str, ozel: str = "", ikinci: str = "") -> list[tuple[str,
     return [("bacak", BACAK.format(kim), False)] if kim and _UZUN_ALT.search(tarif) and not _ACIK_BACAK.search(f"{tarif} {ozel}") and not k.GIZLI_ALT.search(ozel) else []
 
 
-# Başsız gövde (30 Aralık): başı silinen on dört karenin hepsi en çok 0,47, insanlı sağlam karelerin hepsi en az 0,73 aldı.
+# Başsız gövde (30 Aralık): başı silinen on dört karenin hepsi en çok 0,47, insanlı sağlam karelerin hepsi en az 0,68 aldı (en düşükler kenardan kesilen kalabalık).
 BASSIZ = "Does every person in this image have a head?"
 # Başı işi gereği görünmeyen kişi başsız sayılmasın: her deneme geri çevrilir, süre boşa giderdi
 _BASI_GIZLI = re.compile(r"\b(?:headless|umbrellas?|parasols?|underwater|submerg\w*|div(?:es?|ing)|plung\w*|upside|(?:lean|bend|climb|crawl|reach|peer|look|duck|squeez)\w*\s+(?:\w+\s+){0,2}?(?:into|inside|under|beneath|through)|"

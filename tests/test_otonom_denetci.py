@@ -268,7 +268,7 @@ def test_balikta_insan_bacagi_sorulur():
 
 
 def test_basi_olmayan_govde_geri_cevrilir():
-    """Başı silinen on dört karenin hepsi en çok 0,47, insanlı sağlam kareler en az 0,73 aldı (30 Aralık)."""
+    """Başı silinen on dört karenin hepsi en çok 0,47, insanlı sağlam kareler en az 0,68 aldı (30 Aralık)."""
     bas = "A weathered man of thirty with a red scarf and a beige linen coat. A dry desert."
     sorulur = lambda bas, ozel, *a: ("bassiz", d.BASSIZ, True) in d.sahne_sorulari(bas, ozel, *a)
     assert sorulur(bas, "He kneels on the cracked clay, digging with both hands. Medium shot.")
@@ -278,7 +278,7 @@ def test_basi_olmayan_govde_geri_cevrilir():
     for ozel in ("He dives into the lake.", "He leans into the engine, turning a wrench.", "He buries his head in his hands.", "He opens the umbrella.", "He crawls under the truck."):
         assert not sorulur(bas, f"{ozel} Medium shot."), ozel
     assert not sorulur("A small red fox with a white tail. A snowy forest.", "The fox runs across the snow. Wide shot.")
-    assert d.ESIK["bassiz"] == 0.60
+    assert 0.47 < d.ESIK["bassiz"] < 0.68
 
 
 def test_pantolonu_yazan_kahraman_ciplak_bacakli_cizilirse_geri_cevrilir():
