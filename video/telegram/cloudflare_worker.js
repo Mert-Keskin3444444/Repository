@@ -2564,10 +2564,11 @@ const yasli = (bas, sifat, ad, yas, kimin = "") => {
   const kisi = yas >= 18 ? ad : cocuk || (/^(?:boy|girl|child|kid|toddler|lad|teen\w*)$/i.test(ad) || HAYVAN.test(ad) || CANSIZ_KAHRAMAN.test(ad) ? ad : ad + eki);
   return `${/^A/.test(bas) ? "A" : "a"}${/^(?:8\d?|11|18)$/.test(yas) ? "n" : ""} ${yas}-year-old ${sifat.replace(/\b(?:old|elderly|aged|young|middle-aged)\s+/gi, "")}${kisi}`;
 };
-// "A boy in his 7th year": "a 7-year-old boy". Okulun üçüncü yılındaki öğrenci üç yaşında değildir.
-const YILINDA = /\b(an?)\s+((?:[\w-]+\s+){0,3}?)((?!(?:student|pupil|apprentice|trainee|intern|resident)\b)[\w-]+)\s+in\s+(his|her|their)\s+([4-9]|[1-9]\d)(?:st|nd|rd|th)\s+year\b(?!\s+(?:of|as|at)\b)/gi;
+// "A boy in his 7th year": "a 7-year-old boy". Askerin beşinci yılı mesleğinin yılıdır: yalnız çocuk sözünde 18'den küçük, yalnız "man", "woman" gibi
+// meslek olmayan adda 18 ve üstü yaş sayılır.
+const YILINDA = /\b(an?)\s+((?:[\w-]+\s+){0,3}?)(?:(boy|girl|child|kid|toddler)\s+in\s+(?:his|her|their)\s+([1-9]|1[0-7])|(man|woman|lady|gentleman|widow|widower|grandmother|grandfather)\s+in\s+(?:his|her)\s+(1[89]|[2-9]\d))(?:st|nd|rd|th)\s+year\b(?!\s+(?:of|as|at)\b)/gi;
 const cocukYasi = (metin) =>
-  metin.replace(YAS_EVRESI, "").replace(YILINDA, (_, bas, sifat, ad, kimin, yas) => yasli(bas, sifat, ad, yas, kimin)).replace(COCUK_ONLUGU, (m, sifat, ad, yas) => yasli(m, sifat, ad, yas)).replace(ONLUKSUZ_YAS, (_, bas, sifat, ad, kimin, yas) => yasli(bas, sifat, ad, yas, kimin)).replace(ERGEN, (_, ad, ek) => COCUGU[ad.toLowerCase()] + ek);
+  metin.replace(YAS_EVRESI, "").replace(YILINDA, (_, bas, sifat, cocuk, az, buyuk, cok) => yasli(bas, sifat, cocuk || buyuk, az || cok)).replace(COCUK_ONLUGU, (m, sifat, ad, yas) => yasli(m, sifat, ad, yas)).replace(ONLUKSUZ_YAS, (_, bas, sifat, ad, kimin, yas) => yasli(bas, sifat, ad, yas, kimin)).replace(ERGEN, (_, ad, ek) => COCUGU[ad.toLowerCase()] + ek);
 // "A large, torn silk kite" tarifi, uçurtma onarılıp uçtuğu sahnede de yırtık çizdirir. Yırtığı kendi sahnesi söylüyorsa tarif sağlam hâlini anlatır.
 const HASARLI = /\b(?:torn|ripped|broken|cracked|damaged|tattered|shattered|snapped)\b/i, ONARILMIS = /\b(?:repaired|mended|patched|newly (?:sewn|stitched|tied))\b/i;
 const onarilan = (nesne, sahneler) => {
