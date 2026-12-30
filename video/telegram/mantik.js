@@ -134,4 +134,30 @@ export function takiliCark(p, konu) {
   return { ...p, sahneler: p.sahneler.map((x, i) => (i < son && x?.prompt ? { ...x, prompt: String(x.prompt).replace(DONEN, "jammed $1") } : x)) };
 }
 
-export const MANTIK_KURALLARI = [kimyasalli, ZEHIR, KATILAN, YENEN, KATAR, ONLEYEN, kirilanEsya, JSON.stringify(KIRAR.map(String)), ONARIR, BOZUK, PARCA, BASKASI, geriGelen, parcaPlani, RENK, MALZEME, KIRILMAZ, sorulupGorunmeyen, JSON.stringify(ISLER), MECAZ, ATAR, sonukLamba, SONUK, guvertede, TEKNELI, TEKNE, GUVERTE, takiliCark, TAKILI, DONEN].map(String);
+// ───────── Olayda kahramanla birlikte iş gören, görüntüden düşmez ─────────
+// "İki çocuk ve köpekleri küreyi itiyor" olayının prompt'unda tek çocuk, "robot çocuklara tutunarak" olayınınkinde yalnız robot vardı. Uzaktan
+// görülen, koşulan, aranan canlı bilerek kadraj dışında kalabilir: yalnız aynı işi gören, tutunulan, kucaktaki canlı sorulur.
+const UZAKTAKI = /(?<!\p{L})(?:doğru|uza[kğ]|peş|için|gör|fark|bekle|ara(?:r|y)|bul|seslen|bağır|özle|düşün|hatırla|bırak|kurtar|koru|ulaş|çağır|izle)/u;
+const YAN_CANLILAR = [
+  ["köpe[kğ]", "köpe(?:k|ği|kleri)", /\b(?:dog|puppy|hound|husky|retriever|shepherd dog|sheepdog|terrier|collie|mastiff)\b/i],
+  ["kedi", "kedi(?:si|leri)?", /\b(?:cat|kitten)\b/i],
+  ["at", "at(?:ı|ları)", /\b(?:horse|mare|stallion|pony)\b/i],
+  ["(?:çocu[kğ]|torun)", "(?:çocu(?:k|ğu|klar|kları)|torun(?:u|ları))", /\b(?:child|boy|girl|kid|toddler|son|daughter|grandson|granddaughter)\b/i],
+];
+const CIFT_OLAY = /(?<!\p{L})iki\s+(?:\p{L}+\s+)?(?:çocuk|kardeş|arkadaş|savaşçı|kadın|adam|asker|denizci)(?!\p{L})/u;
+const YAN_INSAN = /\b(?:man|woman|boy|girl|child|warrior|soldier|sailor)\b/i;
+/** Olayda kahramanla birlikte iş gören yan kişinin kısa adı; yoksa "". yanlar: [{ ad, tarif }] */
+export function yanindaOlan(olay, yanlar) {
+  const x = kucuk(olay), kim = (r) => yanlar.find((k) => r.test(`${k.ad} ${String(k.tarif).split(",")[0]}`))?.ad;
+  if (!x || UZAKTAKI.test(x)) return "";
+  const cift = CIFT_OLAY.test(x) && kim(YAN_INSAN);
+  if (cift) return cift;
+  for (const [kok, yalin, r] of YAN_CANLILAR) {
+    const birlikte = `(?<!\\p{L})(?:(?:ve|ile)\\s+(?:\\p{L}+\\s+){0,2}${yalin}(?!\\p{L})|${kok}\\p{L}*\\s+(?:tutun|sarıl|yaslan|birlikte|beraber)|(?:kucağında|sırtında|omzunda|yanında)(?:ki)?\\s+(?:\\p{L}+\\s+){0,2}${kok}\\p{L}*(?!\\p{L}))`;
+    const ad = new RegExp(birlikte, "u").test(x) && kim(r);
+    if (ad) return ad;
+  }
+  return "";
+}
+
+export const MANTIK_KURALLARI = [kimyasalli, ZEHIR, KATILAN, YENEN, KATAR, ONLEYEN, kirilanEsya, JSON.stringify(KIRAR.map(String)), ONARIR, BOZUK, PARCA, BASKASI, geriGelen, parcaPlani, RENK, MALZEME, KIRILMAZ, sorulupGorunmeyen, JSON.stringify(ISLER), MECAZ, ATAR, sonukLamba, SONUK, guvertede, TEKNELI, TEKNE, GUVERTE, takiliCark, TAKILI, DONEN, yanindaOlan, UZAKTAKI, YAN_CANLILAR, CIFT_OLAY, YAN_INSAN].map(String);

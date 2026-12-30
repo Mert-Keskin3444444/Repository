@@ -31,7 +31,7 @@ import { yaziyiAc } from "./soz_defteri.js";
 import { gorunumKomutu, kapakGeldi, kapakZamanlayici, imzaYaniti } from "./gorunum.js";
 import { cizgiTohumu, GERCEKLIK, hamleCekirdegi, HAMLELER, KALIPLAR, karistir, tarzTohumu, tohumKonu } from "./konu.js";
 import { gercekcilestir, GERCEKCILIK_KURALLARI, gercekciMi, gercekGok, gercekRenkli, giysiRengi, gokIstendi, gokMaddesi, sadeUfuk, tarzIsigi, ufuksuz, yeraltiGok, yuzIsigi } from "./gercekcilik.js";
-import { geriGelen, guvertede, kimyasalli, kirilanEsya, MANTIK_KURALLARI, parcaPlani, sonukLamba, sorulupGorunmeyen, takiliCark } from "./mantik.js";
+import { geriGelen, guvertede, kimyasalli, kirilanEsya, MANTIK_KURALLARI, parcaPlani, sonukLamba, sorulupGorunmeyen, takiliCark, yanindaOlan } from "./mantik.js";
 import { CIZGI_DUNYASI, CIZGI_KONUSU, cizgiDunyasi, cizilenMi, dokuMaddesi, gorunumAnahtarlari, gorunumKurali, tarzAdaylari, tarzAgirligi, TARZLAR, turler, TURLER, turuOlur, yabanciDoku } from "./tarz.js";
 import { GERCEK_FINALI, GERCEK_KISI_YER, GERCEK_NOTU, GERCEK_SONU, GERCEK_SURE, gercekBasamak, gercekGorunum, gercekMetni, gercekOlay, gercekSorusu, olguyaUydur, siradakiOlaylar, uydurma } from "./gercek.js";
 import { takvimBildirimi, takvimKomutu } from "./takvim.js";
@@ -740,7 +740,7 @@ const kodIzi = () => {
     sahnePromptu, yerleriKur, YER_SIFATI, SIFAT_VIRGULU, AGIR_ESYA, itilir, YERINE, YANSIZ_SIFAT, ZIT_SIFAT, ANA_ZEMIN, KIR, baskaYerinEsyasi, DEMIRBAS, BITISIK, ADSIZ_SEY, oradaGecen, yerSozleri, YERI_SOYLEMEYEN, anaMekan, yerMetni, yerAdi, sonAdi, YER_ADI, TEK_YUZU, boyaCevir, ejderhaBedeni, biyiksiz, insanBedenli, giysisiz, adsiz, TARIF_HAREKETI, belsiz, BOYAYAN, anilmayanHayvan, anilmayanYakin, JSON.stringify(YAKIN_ADLARI.map(String)), anaYeriAnan, gecenYapi, ayCumlesi, AYSIZ, YAPI, YAPI_ESI, YAPI_DEGIL, merdivenYeri, DURAGAN, gercekHiz, HIZ_SOZU, OZNESIZ_YUKLEM, tarifKisalt, araPlanlari, cevreHareketi, CEVRE_CARPAN, tamlikEkle, yanKisiVar, AKRABA, baskaAkraba, MESLEK_ADI, IC_ESYA, DEV_ESYA, boyuSil, GENC_KAHRAMAN, TEK_MESLEK, GEC_YAS, gencYasi, GUNDUZ_LAMBASI, LAMBA_BASI, COGUL_BAS, BUYUK_SOZU, JSON.stringify(KONU_TASITI.map(String)), SOKAKLI, SOKAK_KORIDORU, YAPI_ANAN, sokakKoridoru, GELMEYEN, eksikTasit, CIFT, CIFT_KISI, ciftAdi, ciftSatiri, IKINCISI, YANCUMLE, zamirle, ilkiKahraman, YALIN_KISI, isiyle, JSON.stringify(CINS_ADI), cinsineUyan, YILDA, eksikCift, SESSIZ_HAVA, KAPALI_GOK, GUNES_INEN, havasi, PARCA_BOYU, parcaBoyusuz, KAP, kapIcisiz, kiyida, SUYUN_ICI, icininYani, ACIK_HAVASI, KUMASI, DIS_YER, TINT, tintsiz, varilanYer, YATAY_ESYA, cinsiyetiAc, sifatBirlestir, ikinciKisi, kisiAdi, yanKisiler, yanindaki, yandakiler, kunyesi, kimKalir, otekiniCikar, kisiKimligi, sozUyar, tarifsizKisi, BUYUK_KARDES, baskaKardes, tarifsizHayvan, KISI_SOZU, sozYasi, yasAraligi, YAS_YAZISI, COGUL_KISI, IKISI_DE, KALABALIKTA, RESMI, ONUN_ESYASI, cekimPlani, anaNesne, ASILI_AD, HAVADA_KONU, tekVakit, sudaMi, suYeri, SUDA, SUYA, EYLEM, EYLEMSIZ_AD, HAYVAN, hayvanMi, hayvanYapar, KUS_DOKUNUS, ISLAK_GOVDE,
     hayvanaTarif, tarzsizDunya, YANDAKI, HER_YERDE, GIDER, hedefineGiden, YAPI_ICI, disaridanGelen, INSAN_BOYU, EL_ESYASI, KUCUK_BOY, BUYUK_ESYA, YERLESIM, yerlesimsiz, CANLI_YERI, HEYKEL, canliyiAl, TEK_YAN, IZLI_YAN, PROTEZ, GOZ_BANDI, tekYanli, TEK_GOZ, YARATIK, tekGozlu, TASINAN, JSON.stringify(TASITLAR), BASKA_TASIT, tasitRengi, JSON.stringify(DOKUMA), RENK_ADI, dokumaRengi, ORTULU, ortusuz, UNLU_TEN, unsuzTen, KUCAKTA_PUSET, TAKI_KONUSU, EVCIL, yabanMi, takisiz, belgesel, MUCEVHER, TAKI, BONCUK, GECICI_HAL, halsizAd, YAKINI, AYRILAN, TARIFLENEN.length, GOVDESI, AYIRT_EDEN, ACIK_YER, YAZILI, BOS_BASTA, BOS_SONDA, bosYersiz, COCUK_ONLUGU, YAS_EVRESI, ONLUKSUZ_YAS, YILINDA, ERGEN, yasli, HASARLI, ONARILMIS, onarilan, ACIK_KAT, cocukYasi, yazisizPaket, sandaldaKuru, SU_BASI, TEKNEDE, TEKNEDEN_ATAR, TEKNENIN_KENARI, SUDAN_TUTAR, tekKucak, IKI_KOLU, ELLE_IS,
     ifadesiz, kahramanOzne, kahramanOne, renkleriAdla, RENK_MALZEME, kamerayaBakis, ONDEN_KAMERA, YEDEK_KAMERA, yakinEkle, yaninZamiri, yanAdi, araEsasi, duygusuz, yonDuzelt, hedefinYani, YANI, HEDEFE, HEDEF_SONU, yineler, kapakYazisi, DUYGU, DUYGU_SIFAT, BOS_YUZ, YUZ_ANLAMI, DUYGULU_BAS, cekimiNetle, KAMERA_YORUMU, kameraHizi, HIZLI_IS, YOL_ALAN, KOSU_KAMERASI, YERINDE, YOL_SOZU, golgesiz, SAHIPSIZ_GOLGE, giysiDuzelt, sigdir, tarifiKisa, zamiri, gokSil, gokRengiDegisen, GOK_YONU, GOK_FIILI, GOK_BAGI, hareketOne, varisi, VARIS, BEDEN_ISI, yorumsuz, iklimeUydur, altGiysili, UST_PARCA, ALT_PARCA, BOYLU_UST, KOY_KADINI, SICAK_YER, SOGUK_YAGIS, YAGIS_GIYSISI, izsiz, HAYVAN_IZI, konuHayvani, hayvanSatiri, degisenDuyu, DUYU_SOZU, ALGI, kameradanCevir, tekOlcek, OLCEK_SOZU, genisAzalt, ISTENEN.gok, ISTENEN.bakis, ISTENEN.boydan, TAM_BOY, BOYDAN_KALAN, yassiz, YAS_SAYISI, ROBOT_YASI, robotYassiz,
-    ...KONUSMA_KURALLARI, ...GERCEKCILIK_KURALLARI, ...MANTIK_KURALLARI, GERI_GELEN, KIRAN_OLAY,
+    ...KONUSMA_KURALLARI, ...GERCEKCILIK_KURALLARI, ...MANTIK_KURALLARI, GERI_GELEN, KIRAN_OLAY, OLAYDA_VAR,
   ].join("");
   let t = 7;
   for (let i = 0; i < kurallar.length; i++) t = (Math.imul(t, 31) + kurallar.charCodeAt(i)) | 0;
@@ -3158,6 +3158,11 @@ function paketDogrula(ham0, sahneSayisi, secilenStil, konu = "", istek = "") {
     const bos = cekim.findIndex((x) => !cikan.some((k) => yanlar[k].geciyor(x)));
     bak((_, i) => i === bos, `iki ${ciftAdi(p.kurgu.kahraman)} yalnız bir sahnede birlikte; bu sahnede de "the ${kisiAdi(p[esi[0]].ad)}" kahramanla aynı işi yan yana yapsın`);
   }
+  // Yan kişilerden biri sahnedeyse yeter: üç kişi bilerek yalnız finalde buluşur. Yüzün yakın planında kahraman tek kalır.
+  if (!istek && !konusanlar && cikan.length) bak((x, i) => {
+    const kim = !/\bclose-?up\b/i.test(x) && !/\b(?:they|both|the (?:two|children|boys|girls))\b/i.test(x) && !cikan.some((k) => yanlar[k].geciyor(x)) && yanindaOlan(p.sahneler[i]?.olay, cikan.map((k) => p[k]));
+    return kim && [`the ${kisiAdi(kim)}`];
+  }, OLAYDA_VAR);
   if (anaYok) kusurlar.push(ANA_YOK);
   const eksik = eksikKusuru(emirEksigi(p?.emir, sahneler.map((x) => x.prompt).join(" ")));
   if (eksik) kusurlar.push(eksik);
@@ -3218,7 +3223,9 @@ const ESYA_YERI = "başka yerde geçen sahne ana mekânın eşyasını kullanıy
 const ADSIZ = "sahnede ne olduğu yazılmamış bir şey var";
 const YAPIDA = "sahne ana mekânın tarifinde olmayan merdiven, köprü, çatı gibi bir yapıda geçiyor";
 const GERI_GELEN = "önceki sahnede kırılan ya da yanan eşya yeniden kullanılıyor";
+const OLAYDA_VAR = "sahnenin olayında kahramanla birlikte iş gören kişi ya da hayvan prompt'ta yok";
 const COZUM = {
+  [OLAYDA_VAR]: "o kişi ya da hayvan kısa adıyla ve yaptığı işle ilk cümleye girsin, kadraj ikisini de alsın (medium wide shot)",
   [GERI_GELEN]: "kahraman o eşyayı bir daha eline almaz; işini elleriyle ya da sahnede duran başka bir eşyayla bitirir, kırık parçalar en çok yerde durur",
   [ESYA_YERI]: 'olay o yerin kendi eşyasıyla yazılsın; ana mekânın eşyası şartsa sahnenin yer alanı "" olsun',
   [YAPIDA]: 'yer alanına o yapı yazılsın ("Inside a narrow stairwell, steep wooden stairs along a round stone wall"; 1. sahnede de okunur); hikâyenin çoğu oradaysa dunya\'ya eklensin',
@@ -3981,7 +3988,7 @@ async function uretimPaketi(env, konu, tarz, ayar, butce = AI_BUTCE_MS, iz = [])
     gecerli: (g) => {
       // Söz ve başlık hikâye turundan, görüntü alanları bu turdan gelir.
       const { karakter, ikinci, ucuncu, dunya, nesne } = g || {};
-      const birlesik = { ...hikaye, emir, karakter, ikinci, ucuncu, dunya, nesne, sahneler: hikaye.sahneler.map((x, i) => ({ ...(konusanMi(x.konusan) ? { konusan: x.konusan } : {}), seslendirme: x.seslendirme, yer: g?.sahneler?.[i]?.yer, prompt: g?.sahneler?.[i]?.prompt, ara: g?.sahneler?.[i]?.ara })) };
+      const birlesik = { ...hikaye, emir, karakter, ikinci, ucuncu, dunya, nesne, sahneler: hikaye.sahneler.map((x, i) => ({ ...(konusanMi(x.konusan) ? { konusan: x.konusan } : {}), olay: x.olay, seslendirme: x.seslendirme, yer: g?.sahneler?.[i]?.yer, prompt: g?.sahneler?.[i]?.prompt, ara: g?.sahneler?.[i]?.ara })) };
       const x = paketDogrula(birlesik, ayar.sahne, stil, konu);
       if (x && (!paket || x.kusurlar.length < paket.kusurlar.length)) {
         paket = x;

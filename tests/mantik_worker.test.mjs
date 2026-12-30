@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
-import { geriGelen, guvertede, kimyasalli, kirilanEsya, parcaPlani, sonukLamba, sorulupGorunmeyen, takiliCark } from "../video/telegram/mantik.js";
+import { geriGelen, guvertede, kimyasalli, kirilanEsya, parcaPlani, sonukLamba, sorulupGorunmeyen, takiliCark, yanindaOlan } from "../video/telegram/mantik.js";
 
 const KAYNAK = new URL("../video/telegram/cloudflare_worker.js", import.meta.url);
 const kopya = join(tmpdir(), `mantik_worker_${process.pid}.mjs`);
@@ -187,4 +187,28 @@ test("robotun tarifinden insan yaşı düşer, kalanı aynı kalır; insanın ya
   assert.ok(metin(`A robot in his late 40s equivalent, ${GOVDE}`).startsWith("A robot, bulky oxidized brass body"));
   assert.ok(metin(`A tall rusty robot in its early thirties, ${GOVDE}`).startsWith("A tall rusty robot, bulky"));
   assert.match(metin(DEMIRCI), /late seventies/);
+});
+
+test("olayda kahramanla birlikte iş gören kişi ya da hayvan prompt'ta yoksa kusurdur; uzaktan görülen, aranan ya da zaten yan kişisi olan sahne değildir", () => {
+  const COCUK = { ad: "the second boy", tarif: "a 12-year-old boy, straight black hair, pale skin, wearing a short teal linen shirt" }, KOPEK = { ad: "the dog", tarif: "a medium-sized golden retriever with thick wavy fur and a bushy tail" };
+  for (const [olay, ad] of [
+    ["İki çocuk ve köpekleri, dar taş sokakta devasa cam küreyi omuzlarıyla itiyor.", "the second boy"],
+    ["Robot, sarsılan teknede çocuklara tutunarak yırtık yelkeni diker.", "the second boy"],
+    ["Kadın ve köpeği yokuşu birlikte tırmanır.", "the dog"],
+    ["Yaşlı adam kucağındaki küçük köpekle merdiveni çıkar.", "the dog"],
+  ]) assert.equal(yanindaOlan(olay, [COCUK, KOPEK]), ad, olay);
+  for (const olay of [
+    "Balıkçı, kayalıkların dibinde titreyen küçük bir çocuk ve köpeği uzaktan fark eder.", "Fırıncı kadın dükkândan çıkıp köpeğin peşinden koşar.", "Robot çocukları korumak için tüm gücüyle beze asılır.",
+    "Çocuk taştan taşa atlar.", "Demirci, çekiç ve atölyenin körüğüyle demiri döver.", "Kedi şemsiyenin üstünden koşar.", "",
+  ]) assert.equal(yanindaOlan(olay, [COCUK, KOPEK]), "", olay);
+  const yalniz = "He pushes the pot from right to left toward the forge, shoulders straining under the weight. A waist-up medium tracking shot at eye level moves alongside him, 35mm lens.";
+  const film = (olay, prompt = yalniz) => {
+    const p = paket([yalniz, "He lifts the sulfur bottle beside the grandson, shoulders straining. A waist-up medium shot follows them at eye level.", prompt], { ikinci: { ad: "the grandson", tarif: "a 9-year-old boy, curly red hair, freckled cheeks, wearing a mustard wool sweater and grey shorts" } });
+    p.sahneler[2].olay = olay;
+    return olc(p);
+  };
+  const [KUSUR] = Object.entries(film("Demirci ve torunu tencereyi ocağa iter.").nerede).find(([, n]) => n[0].soz === "the grandson") || [];
+  assert.match(KUSUR || "", /olayında kahramanla birlikte iş gören/);
+  for (const p of [film("Demirci tencereyi ocağa iter."), film(undefined), film("Demirci ve torunu tencereyi ocağa iter.", yalniz.replace("He pushes", "He and the grandson push")), film("Demirci ve torunu tencereyi ocağa iter.", yalniz.replace(/A waist-up.*/, "A close-up of the face, 50mm lens, eye-level."))])
+    assert.ok(!p.kusurlar.includes(KUSUR), p.kusurlar.join());
 });
