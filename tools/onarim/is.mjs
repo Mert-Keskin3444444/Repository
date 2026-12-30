@@ -123,10 +123,10 @@ export const okunacaklar = (metin, kalan) => (yamaOku(metin).length ? [] : [...S
 
 /**
  * sor(mesajlar, ek) → { metin } ya da { hata }: yapay zekâ. testler(yeniDosyalar) → "" ya da neden: bütün testler.
- * eski: önceki gecelerde neden olmadığı; onarimlar: botun kendi eski onarımları (ders.mjs).
+ * eski: önceki gecelerde neden olmadığı; onarimlar: botun kendi eski onarımları (ders.mjs). yalnizHazir: yapay zekâya sorulmaz, yalnız bilinen düzeltmeler denenir.
  * Dönen: { durum: "onarildi" | "birakildi" | "ertele", not, yeni, denemeler, yine: başka bir gün yeniden denenebilir, duzelmis: hata artık çıkmıyor }.
  */
-export async function hataOnar({ dosyalar, kaset, sor, testler, eski = [], onarimlar = [] }) {
+export async function hataOnar({ dosyalar, kaset, sor, testler, eski = [], onarimlar = [], yalnizHazir = false }) {
   const denemeler = [];
   return kopyada(dosyalar, async (klasor) => {
     let once, tohum;
@@ -162,6 +162,7 @@ export async function hataOnar({ dosyalar, kaset, sor, testler, eski = [], onari
     const cabuk = await hazirDene(hazir.filter((x) => x.duzey < 2));
     if (cabuk) return cabuk;
     const yedek = hazir.filter((x) => x.duzey > 1);
+    if (yalnizHazir) return (await hazirDene(yedek)) || { durum: "birakildi", not: "Bildiğim düzeltmeler tutmadı.", denemeler };
     const ipucu = yedek.length ? `A MECHANICAL FIX THAT STOPS THE ERROR but leaves an empty or odd word on the screen; write a better one at the same place:\n${Object.entries(yedek[0].yeni).map(([ad, kod]) => { const f = fark(dosyalar[ad], kod); return `${ad}\n${f.cikan.map((x) => `- ${x}`).join("\n")}\n${f.eklenen.map((x) => `+ ${x}`).join("\n")}`; }).join("\n").slice(0, 900)}` : "";
     let istenen = [];
     for (let i = 0; i < DENEME_HAKKI; i++) {
@@ -188,19 +189,35 @@ export async function hataOnar({ dosyalar, kaset, sor, testler, eski = [], onari
 /** Yapay zekânın tek cümlelik açıklaması. */
 export const aciklama = (metin) => (String(metin).match(/NEDEN:\s*(.+)/)?.[1] || "").replace(/[*`_<>]/g, "").trim().slice(0, 200);
 
-/** Yamalı botla bütün testler, deponun kafesteki kopyasında. Geçerse "", geçmezse neden; depoya dokunmaz. */
-export const testEt = (depo, yeni) =>
+const kalanlar = (cikti) => [...cikti.matchAll(/^\s*not ok \d+ - (.+)\n([\s\S]*?)\n\s*\.\.\.$/gm)].map(([, ad, ek]) => ({ ad: ad.split("/").pop(), ek })); // hiç açılamayan test dosyası kendi adıyla görünür
+/**
+ * Yamalı botla bütün testler, deponun kafesteki kopyasında. Geçerse "", geçmezse neden; depoya dokunmaz.
+ * asil: yamasız dosyalar ({ ad: kod }). Yamasız da kalan testten yama sorumlu tutulmaz: ortam ya da saat yüzünden kalan tek test botun bütün onarımlarını durdurmasın.
+ */
+export const testEt = (depo, yeni, asil = Object.keys(yeni).length ? dosyalariOku(join(depo, "video/telegram")) : null) =>
   geciciKlasor(async (kopya) => {
     cpSync(depo, kopya, { recursive: true, filter: (yol) => !/[\\/](?:\.git|node_modules)$/.test(yol) });
-    for (const [ad, kod] of Object.entries(yeni)) writeFileSync(join(kopya, "video/telegram", ad), kod);
+    const bot = join(kopya, "video/telegram");
+    const yaz = (dosyalar) => { for (const [ad, kod] of Object.entries(dosyalar)) writeFileSync(join(bot, ad), kod); };
+    yaz(yeni);
     const liste = readdirSync(join(kopya, "tests")).filter((f) => f.endsWith(".test.mjs") && !f.startsWith("onarici")).map((f) => join("tests", f)); // onarıcının kendi denemesi: yama ona dokunamaz, kafes içinde kafes de açılmaz
     const kos = (l) => kafeste(["--test", "--test-reporter=tap", ...l], { cwd: kopya, saniye: 300, yerelAg: true });
     const s = await kos(liste);
     if (s.kod === 0) return "";
-    const kalan = [...s.cikti.matchAll(/^\s*not ok \d+ - (.+)\n([\s\S]*?)\n\s*\.\.\.$/gm)].filter(([, ad]) => !ad.endsWith(".mjs"));
+    let kalan = kalanlar(s.cikti);
     // Kura çeken testler ara sıra kendiliğinden kalabiliyor: kalan dosyalar iki kez daha koşar, ikisinde de geçerse yama suçlu değildir.
-    const kirik = [...new Set(kalan.map(([, , ek]) => liste.find((f) => ek.match(/^\s*location: '(.+?):\d+:\d+'/m)?.[1].endsWith(f))))];
-    if (kirik.length && kirik.length < 4 && kirik.every(Boolean) && (await kos(kirik)).kod === 0 && (await kos(kirik)).kod === 0) return "";
-    const beklenti = kalan[0]?.[2].match(/^\s*error: (?:\|-\n)?([\s\S]*?)\n\s*(?:code|name|stack):/m)?.[1].replace(/^ {4}/gm, "").trim().slice(0, 500);
-    return `Testlerden geçmedi: ${kalan.slice(0, 3).map(([, ad]) => ad).join("; ") || "test çalışmadı"}${beklenti ? `\nİlkinde beklenen ve bulunan:\n${beklenti}` : ""}`;
+    const kirik = [...new Set(kalan.map(({ ek }) => liste.find((f) => ek.match(/^\s*location: '(.+?):\d+:\d+'/m)?.[1].endsWith(f))))];
+    if (kirik.length && kirik.length < 4 && kirik.every(Boolean)) {
+      if ((await kos(kirik)).kod === 0 && (await kos(kirik)).kod === 0) return "";
+      if (asil) {
+        for (const ad of readdirSync(bot).filter((f) => f.endsWith(".js"))) rmSync(join(bot, ad));
+        yaz(asil);
+        const zatenKalan = new Set(kalanlar((await kos(kirik)).cikti).map((x) => x.ad));
+        kalan = kalan.filter((x) => !zatenKalan.has(x.ad));
+        if (zatenKalan.size) console.log(`${zatenKalan.size} deneme değişiklik olmadan da kalıyor: ${[...zatenKalan].slice(0, 3).join("; ")}`);
+        if (!kalan.length) return "";
+      }
+    }
+    const beklenti = (kalan[0]?.ad.endsWith(".mjs") ? s.cikti.match(/^# (\w*Error\b.+)$/m) : kalan[0]?.ek.match(/^\s*error: (?:\|-\n)?([\s\S]*?)\n\s*(?:code|name|stack):/m))?.[1].replace(/^ {4}/gm, "").trim().slice(0, 500);
+    return `Testlerden geçmedi: ${kalan.slice(0, 3).map((x) => x.ad).join("; ") || "test çalışmadı"}${beklenti ? `\nİlkinde beklenen ve bulunan:\n${beklenti}` : ""}`;
   });

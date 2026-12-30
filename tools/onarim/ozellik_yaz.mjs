@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { denemeOku, metinleri } from "./gelistir.mjs";
 import { aciklama, DENEME_HAKKI, kopyada, oynat, yanYana } from "./is.mjs";
+import { hazirAdaylar, kapanis } from "./hazir_yama.mjs";
 import { fazlaIs, KENDI_DOSYA, OZELLIK_SINIRI, ozellikAlani, ozellikKusuru } from "./kapi.mjs";
 import { SOZLUK } from "./istem.mjs";
 import { guncelleme, ornekKaset } from "./ornek.mjs";
@@ -124,8 +125,10 @@ async function ornekVeri(dosyalar) {
 /** Yeni özellik gerçekten kullanılır: boş kayıtla açılır, DENEME adımları yapılır, çıkan her düğmeye basılır. Sorunsuzsa { mesajlar }, değilse { hata }. */
 async function kullan(klasor, komut, kod, { adimlar, beklenen }) {
   const [liste, ilk, son] = await Promise.all([[{ dokun: "/ozellikler" }], [{ dokun: komut }], adimlar].map((a) => oynat(klasor, kasetKur(a))));
-  const hata = kusuru(liste, "Özellikler listesi") || kusuru(ilk, "Boş kayıtla açılış") || kusuru(son, "Deneme");
-  if (hata) return { hata };
+  /** iz: hatanın yeri; eldenDuzelt oradan başlar. */
+  const bak = (s, ne) => { const hata = kusuru(s, ne); return hata && { hata, iz: s.hatalar[0] || s.mesajlar.filter((m) => m.kusur && !/^Hata:/.test(m.metin)).map((m) => ({ ad: "EkranKusuru", mesaj: m.kusur, bozuk: m.bozuk }))[0] }; };
+  const acilis = bak(liste, "Özellikler listesi") || bak(ilk, "Boş kayıtla açılış") || bak(son, "Deneme");
+  if (acilis) return acilis;
   if (!ilk.mesajlar.length) return { hata: `${komut} hiçbir şey göstermiyor` };
   const duz = (x) => x.replace(/<[^>]+>/g, "").replace(/\s+/g, " ").replace(/(\d)\.(?=\d{3}(?!\d))/g, "$1").toLocaleLowerCase("tr").trim(), sayisiz = (x) => duz(x).replace(/\d+/g, "#");
   const sayiFarki = !beklenen || !duz(gorunen(son)).includes(duz(beklenen));
@@ -134,16 +137,39 @@ async function kullan(klasor, komut, kod, { adimlar, beklenen }) {
   // Modelin denemediği yanıt ve saat burada denenir: soru soran düğmeye basılıp örneği yazılır, saati geldi sayılır.
   const varMi = (islev) => new RegExp(`(?:^|[{,])\\s*(?:async\\s+)?${islev}\\s*[(:]`, "m").test(kod);
   const basilan = await yanYana(tuslar, async (dokun) => {
-    const s = await oynat(klasor, kasetKur([...adimlar, { dokun }])), soru = s.mesajlar.at(-1)?.soru, hata = kusuru(s, `"${dokun}" düğmesi`);
-    return { soru, hata: hata || (soru ? kusuru(await oynat(klasor, kasetKur([...adimlar, { dokun }, { yaz: soru }])), `"${dokun}" sorusuna "${soru}" yanıtı`) : "") };
+    const s = await oynat(klasor, kasetKur([...adimlar, { dokun }])), soru = s.mesajlar.at(-1)?.soru;
+    return { soru, ...(bak(s, `"${dokun}" düğmesi`) || (soru && bak(await oynat(klasor, kasetKur([...adimlar, { dokun }, { yaz: soru }])), `"${dokun}" sorusuna "${soru}" yanıtı`))) };
   });
   if (varMi("yanit") && !adimlar.some((x) => x.yaz) && !basilan.some((x) => x.soru)) return { hata: "yanit işlevi var ama hiçbir düğme b.sor ile soru sormuyor. İstek yazı girmeyi gerektirmiyorsa yanit işlevini sil, gerektiriyorsa ekrana b.sor çağıran bir düğme ekle" };
   if (varMi("zaman") && !adimlar.some((x) => x.zaman)) {
     const saat = kod.match(/saatler:\s*\[\s*["'](\d\d:\d\d)/)?.[1] || "09:00";
-    basilan.push({ hata: kusuru(await oynat(klasor, kasetKur([...adimlar, { zaman: saat }])), `${saat} olunca`) });
+    basilan.push(bak(await oynat(klasor, kasetKur([...adimlar, { zaman: saat }])), `${saat} olunca`) || {});
   }
-  const kirik = basilan.find((x) => x.hata)?.hata;
-  return kirik ? { hata: kirik } : { mesajlar: [...ilk.mesajlar, ...son.mesajlar], sayiFarki };
+  const kirik = basilan.find((x) => x.hata);
+  return kirik || { mesajlar: [...ilk.mesajlar, ...son.mesajlar], sayiFarki };
+}
+
+/** Hiçbir düğme yazı sormuyorsa yanit işlevi boşa durur: silinir. */
+function artikYanit(kod, hata) {
+  const m = /^yanit işlevi var/.test(hata) && !/\bb\.sor\(/.test(kod) && kod.match(/\n[ \t]*(?:async\s+)?yanit\s*\(/), ac = m ? kod.indexOf("{", kapanis(kod, m.index + m[0].length - 1)) : -1, son = ac < 0 ? -1 : kapanis(kod, ac);
+  return son < 0 ? [] : [`${kod.slice(0, m.index)}${kod.slice(son + 1).replace(/^,/, "")}`];
+}
+/**
+ * Yazdığı kod denemede takıldıysa önce bilinen düzeltmeler denenir (unutulan await, eksik karşılık, yanlış yazılan ad): küçük bir unutkanlık yüzünden bütün
+ * dosya yapay zekâya yeniden yazdırılmaz. Sonucu yine ikinci model okur, testler yine çalışır. Dönen: { kod, d } ya da null.
+ */
+export async function eldenDuzelt({ dosyalar, yeni, dosya, komut, y, d }) {
+  let kod = yeni[dosya];
+  for (let adim = 0; adim < 3 && d.hata; adim++) {
+    const dosyalari = { ...dosyalar, ...yeni, [dosya]: kod };
+    const basi = kod.split("\n").findIndex((s) => s.startsWith("export default")) + 1; // bozuk yazının yeri bilinmez: bütün dosyaya bakılır
+    const hazir = d.iz ? hazirAdaylar({ dosyalar: dosyalari, hata: { yigin: `at ekran (file:///${dosya}:${basi}:1)`, ...d.iz }, bozuk: d.iz.bozuk, kosan: { [dosya]: ["ekran"] } }).filter((x) => x.dosya === dosya).sort((a, b) => a.duzey - b.duzey).map((x) => x.kod) : [];
+    const sonuclar = await yanYana([...artikYanit(kod, d.hata), ...hazir].filter((k) => !ozellikKusuru(k)).slice(0, 12), async (k) => ({ kod: k, d: await kopyada({ ...dosyalari, [dosya]: k }, (klasor) => kullan(klasor, komut, k, y)) }));
+    const iyi = sonuclar.find((x) => !x.d.hata) || sonuclar.find((x) => x.d.hata !== d.hata);
+    if (!iyi) return null;
+    ({ kod, d } = iyi);
+  }
+  return d.hata ? null : { kod, d };
 }
 
 /**
@@ -200,8 +226,10 @@ export async function ozellikYaz({ dosyalar, istek, eski = "", sor, testler, gec
       return kopyada({ ...dosyalar, ...yeni }, async (klasor) => {
         const yazim = await oynat(klasor, { ...kasetKur([]), ozellik: kimlik });
         if (yazim.cokme || yazim.ozellikKusuru) return { hata: yazim.cokme ? `Dosya açılmıyor: ${yazim.cokme}` : yazim.ozellikKusuru };
-        const d = await kullan(klasor, komut, y.kod, y);
-        if (d.hata) return d;
+        let d = await kullan(klasor, komut, y.kod, y);
+        const duzelen = d.hata && (await eldenDuzelt({ dosyalar, yeni, dosya, komut, y, d }));
+        if (duzelen) (d = duzelen.d), (yeni[dosya] = y.kod = duzelen.kod);
+        if (d.hata) return { hata: d.hata };
         if (d.sayiFarki) {
           const hesap = await sor([{ role: "system", content: HESAP }, { role: "user", content: `WISH: ${istek}\n\nSAMPLE DATA:\n${veri}\n\nSTEPS: ${y.adimlar.map((x) => JSON.stringify(x)).join(" ")}\n\nSCREEN:\n${metinleri(d.mesajlar)}\n\nEXPECTED BY THE AUTHOR: ${y.beklenen || "not given"}` }]);
           if (!/^\W*EKRAN\W*$/im.test(hesap.metin || "") || /YANLIS:/.test(hesap.metin)) return { hata: `BEKLENEN sayılar ekrandakinden farklı. ${(hesap.metin || "").match(/YANLIS:.*/)?.[0].slice(0, 250) || ""} Görünenler:\n${metinleri(d.mesajlar).slice(0, 700)}` };

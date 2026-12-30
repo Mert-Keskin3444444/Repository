@@ -3,6 +3,7 @@
 // Hakkı bitmez, uydurmaz, aynı hatada hep aynı sonucu verir. Bulamazsa ya da düzeltmesi ekranda boş yer bırakıyorsa iş yapay zekâya kalır.
 import { calisanlar, yazanIslevler } from "./kaynak.mjs";
 import { izi } from "./istem.mjs";
+import { KENDI_DOSYA } from "./kapi.mjs";
 
 /** Testler yapay zekâ yolunu ayrıca denesin diye HAZIR_YAMA=0 ile kapatılır; canlıda hep açıktır. */
 const kapali = () => process.env.HAZIR_YAMA === "0";
@@ -125,7 +126,7 @@ export function aliskanlik(dosyalar, alan, alici) {
   return [...say.values()].sort((a, b) => b.n - a.n).map(({ ek, ayni }) => ({ ek, yabanci: !ayni && /"[^"]*\p{L}/u.test(ek) }));
 }
 /** Bu alan başka yerde ekrana e() ile mi yazılıyor? Öyleyse burada da öyle yazılır: başlıktaki < işareti sonraki hata olmasın. */
-const kacisli = (dosyalar, alan) => Object.values(dosyalar).some((kod) => new RegExp(`\\be\\((?:[^()\\n]|\\([^()\\n]*\\))*\\.${alan}\\b`).test(kod));
+const kacisli = (dosyalar, alan) => Object.values(dosyalar).some((kod) => new RegExp(`\\be\\([^\\n\`}]*\\.${alan}\\b`).test(kod));
 /** 0: bu kodun kendi yolu. 1: boş değer, ekranda boş yer bırakmıyorsa olur. 2: buraya uymayabilir, yalnız başka çare kalmazsa. */
 const duzeyi = (ek, yabanci = false) => (yabanci && /\p{L}|0$/u.test(ek) ? 2 : /(?:""|0|\{\}|\[\])$/.test(ek) ? 1 : 0);
 
@@ -285,7 +286,7 @@ export function hazirAdaylar({ dosyalar, hata, bozuk = [], kosan = {} }) {
   const bekle = ["TypeError", "EkranKusuru"].includes(hata.ad) ? beklenmeyen(dosyalar, [...yerler.slice(0, 5), ...calisanlar(dosyalar, kosan)]) : [];
   if (alan) l = [...yerler.slice(0, 1).flatMap((y) => yanlisAlan(dosyalar, y)), ...bekle, ...yerler.slice(0, 2).flatMap((y, i) => (i ? cagriDegeri(dosyalar, y) : eksikDeger(dosyalar, y, alan)))];
   else if (/Cannot convert undefined or null to object/.test(m)) l = [...bekle, ...yerler.slice(0, 1).flatMap((y) => eksikNesne(dosyalar, y))];
-  else if (/is not (?:a function|iterable)/.test(m)) l = yerler.slice(0, 1).flatMap((y) => [...(/^(?:undefined|null|object null)/.test(m) ? eksikListe(dosyalar, y) : []), ...islevDegil(dosyalar, y, m), ...bekle]);
+  else if (/is not (?:a function|iterable)/.test(m)) l = yerler.slice(0, 1).flatMap((y) => [...(/^b\.\w+ is not a function/.test(m) ? yanlisArac(dosyalar, y, m.match(/^b\.(\w+)/)[1]) : []), ...(/^(?:undefined|null|object null)/.test(m) ? eksikListe(dosyalar, y) : []), ...islevDegil(dosyalar, y, m), ...bekle]);
   else if (ad) l = yerler.slice(0, 1).flatMap((y) => yanlisAd(dosyalar, y, ad));
   else if (/undefined|NaN|\[object/.test(m)) l = [...bekle, ...bozukYazi(dosyalar, bozuk, kosan, false, yerler.slice(0, 2))];
   else if (/etiket|kaçırılmamış|can't parse/.test(m)) l = bozukYazi(dosyalar, bozuk, kosan, true, yerler.slice(0, 2));
@@ -322,12 +323,23 @@ function eksikNesne(dosyalar, { dosya, satir, sutun }) {
   const kod = dosyalar[dosya], ac = kod.indexOf("(", yeri(kod, satir, sutun)), son = ac < 0 ? -1 : kapanis(kod, ac);
   return son < 0 ? [] : [{ dosya, kod: degis(kod, ac + 1, son, `${/^await /.test(kod.slice(ac + 1)) ? `(${kod.slice(ac + 1, son)})` : kod.slice(ac + 1, son)} || {}`), not: "nesne", duzey: 1 }];
 }
+// Botun kendi özelliklerinin elindeki araçlar (ozellik.js): sonucu beklenmesi gerekenler ve ötekiler.
+const B_BEKLENEN = ["oku", "sakla", "kuyruk", "videolar", "izlenme", "kanal", "plan", "uretim", "yazdir", "ara", "goster", "bildir"];
+export const B_ARACLARI = [...B_BEKLENEN, "sor", "dugme", "ekranDugmesi", "izle", "simdi", "gunu", "vakit", "tarih", "say", "para", "kisa", "e"];
+/** "b.ekranaYaz is not a function": elindeki araçlardan adı en yakın olanı. */
+function yanlisArac(dosyalar, { dosya, satir, sutun }, ad) {
+  const kod = dosyalar[dosya], i = kod.indexOf(`b.${ad}`, Math.max(0, yeri(kod, satir, sutun) - ad.length - 4));
+  return i < 0 || !KENDI_DOSYA.test(dosya) ? [] : B_ARACLARI.map((x) => [benzer(ad, x), x]).filter(([n]) => n >= 0.4).sort((a, b) => b[0] - a[0]).slice(0, 4).map(([, x]) => ({ dosya, kod: degis(kod, i + 2, i + 2 + ad.length, x), not: "ad", duzey: 0 }));
+}
 /** Çalışan işlevlerde (önce izdekiler) beklemeden çağrılmış async işlevler: sonucu bir söz (Promise) olarak okunuyordur, hata çok sonra ve başka yerde çıkabilir. */
 function beklenmeyen(dosyalar, yerler) {
   const async_ = new Set(Object.values(dosyalar).flatMap((kod) => [...kod.matchAll(/^(?:export )?(?:async function (\w+)|const (\w+) = async\b)/gm)].map((m) => m[1] || m[2]))), l = [];
+  const elinden = new Set(B_BEKLENEN);
   for (const { dosya, satir } of yerler) {
     const kod = dosyalar[dosya], bas = yeri(kod, islevBasi(kod, satir), 1), sonu = kod.indexOf("\n}", bas);
-    for (const m of kod.slice(bas, sonu < 0 ? undefined : sonu).matchAll(/((?:const|let) (?:\w+|[{[][^=;]*[}\]]) = )((?:o\.a\.)?(\w+)\()/g)) if (async_.has(m[3])) l.push({ dosya, kod: degis(kod, bas + m.index + m[1].length, bas + m.index + m[1].length, "await "), not: "await", duzey: 0 });
+    for (const m of kod.slice(bas, sonu < 0 ? undefined : sonu).matchAll(/((?:const|let) (?:\w+|[{[][^=;]*[}\]]) = \(?)((?:o\.a\.|b\.)?(\w+)\()/g)) if (m[2].startsWith("b.") ? KENDI_DOSYA.test(dosya) && elinden.has(m[3]) : async_.has(m[3])) l.push({ dosya, kod: degis(kod, bas + m.index + m[1].length, bas + m.index + m[1].length, "await "), not: "await", duzey: 0 });
+    // Kendi özelliğinde: b.kuyruk().length → (await b.kuyruk()).length
+    if (KENDI_DOSYA.test(dosya)) for (const m of kod.matchAll(/(?<!await\s+)(?<![\w$.])b\.(\w+)\([^()]*\)(?=\s*(?:\??\.|\[))/g)) if (elinden.has(m[1])) l.push({ dosya, kod: degis(kod, m.index, m.index + m[0].length, `(await ${m[0]})`), not: "await", duzey: 0 });
   }
   return l;
 }

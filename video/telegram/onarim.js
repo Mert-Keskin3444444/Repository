@@ -236,8 +236,8 @@ const SONUC_YAZISI = {
   geri_alindi: (k) => `↩️ <b>Değişiklik geri alındı</b>\n${e(k.yer)} önceki hâline döndü.`,
   uyandi: (k) => `✅ <b>Kapanmıştım, uyandırıldım</b>\n${e(k.yer)} Bu arada yazdıkların şimdi işleniyor.`,
 };
-/** Onarıcının sonucu deftere işlenir; Mert'e yalnız iş bitince yazılır. */
-async function sonucUcu(env, { imza, durum, not = "", commit = "", yeni, fark, ekran, sonra, dolu, yine, nedenler }, tgCall) {
+/** Onarıcının sonucu deftere işlenir; Mert'e yalnız iş bitince yazılır. sessiz: eskiden bırakılan işe yeni ustalıkla bakış; tutmazsa defterdeki kaydı ve günün iş sayısı değişmez. */
+async function sonucUcu(env, { imza, durum, not = "", commit = "", yeni, fark, ekran, sonra, dolu, yine, nedenler, beceri, sessiz }, tgCall) {
   const kv = env.CHAT_MEMORY;
   const defter = await deftere(kv);
   // yeni: onarıcının boş vakitte kendi bulduğu iş; Mert'in defterinde de görünsün.
@@ -253,7 +253,7 @@ async function sonucUcu(env, { imza, durum, not = "", commit = "", yeni, fark, e
   // Büyük isteğin bir parçası bittiyse sıradaki parça deftere yeni iş olarak girer.
   const siradaki = durum === "onarildi" && (sonra || k.sonra || [])[0];
   if (siradaki) defter.push(yeniIs(siradaki, "", { parca: true, sonra: (sonra || k.sonra).slice(1) }));
-  Object.assign(k, { durum, not: kisa(not, 300), degisti: Date.now(), ...(commit ? { commit } : {}), ...(ekran && { ekran }), tur: (k.tur || 0) + ({ deneniyor: 1, yeni: -1 }[durum] || 0) }); // yapay zekâ yanıt vermediyse deneme sayılmaz
+  Object.assign(k, { durum, not: sessiz ? k.not : kisa(not, 300), degisti: sessiz ? k.degisti : Date.now(), ...(beceri && { beceri }), ...(commit ? { commit } : {}), ...(ekran && { ekran }), tur: (k.tur || 0) + ({ deneniyor: 1, yeni: -1 }[durum] || 0) }); // yapay zekâ yanıt vermediyse deneme sayılmaz
   // yine: iş olmadı ama olabilir; "denendi" bir hak yer, "bekler" (yapay zekâ yanıt vermedi) yemez.
   if (durum !== "deneniyor") {
     if (yine === "bekler" || (yine && (k.yine || 0) < GECE_HAKKI)) Object.assign(k, { gece: true, yine: (k.yine || 0) + (yine === "denendi") });
@@ -267,7 +267,7 @@ async function sonucUcu(env, { imza, durum, not = "", commit = "", yeni, fark, e
   if (bekliyor) await tgCall(env.TELEGRAM_BOT_TOKEN, "sendMessage", { chat_id: env.TELEGRAM_USER_ID, text: `⏳ <b>Bu iş sırada bekliyor</b>\n${e(k.yer)}\n\nBugünkü ücretsiz kod yazma hakkım bitti. Gece 03.00'te yenilenince kendiliğimden başlarım, yeniden yazman gerekmez.`, parse_mode: "HTML" });
   if (durum === "geri_alindi") await kv.delete("onarim_geri");
   // Kendi aradığı işte başarısız deneme Mert'i ilgilendirmez.
-  if (SONUC_YAZISI[durum] && !(durum === "birakildi" && (k.kendi || (k.gece && (k.yine > 1 || yine === "bekler"))))) {
+  if (SONUC_YAZISI[durum] && !sessiz && !(durum === "birakildi" && (k.kendi || (k.gece && (k.yine > 1 || yine === "bekler"))))) {
     const tuslar = [durum === "onarildi" && [k.kendi && k.ad === "istek" && dugme("👍 Beğendim", `/onarim begen ${imza}`), dugme("↩️ Geri Al", `/onarim geri ${imza}`)].filter(Boolean), [k.ekran && dugme("👀 Ekranı Aç", `+${k.ekran}`), dugme("🔧 Hata Defteri", "+/onarim")].filter(Boolean)].filter(Boolean);
     await tgCall(env.TELEGRAM_BOT_TOKEN, "sendMessage", { chat_id: env.TELEGRAM_USER_ID, text: `${SONUC_YAZISI[durum](k, fark)}${siradaki ? `\n\n⏭ <b>Sırada:</b> ${e(kisa(siradaki, 200))}` : ""}`, parse_mode: "HTML", reply_markup: { inline_keyboard: tuslar } });
   }
@@ -327,7 +327,7 @@ const SINIRLAR = [
   "<b>Yanlış gösteren ekran görürsen</b> o mesaja yanıt ver ve yaz: <code>hata var: süre yanlış</code>. Nedenini bulup düzeltirim, önceki ve yeni hâlini yazarım.",
   "<b>Yapabildiğim:</b> kodumdaki hataları onarmak, ekranlarımı değiştirmek, kendime yeni özellik yazmak: kendi ekranı, kaydı ve saati olan küçük araçlar. Büyük isteği parçalara bölerim. Pod açılmaz, para harcanmaz.",
   "<b>Dokunmadığım:</b> pod açma ve kapatma, para, anahtarlar, giriş ve yayın izinleri, YouTube'a yazılan her şey, testler, video üretim motoru. Yazdığım yeni özellik kuyruğu, videoları ve planı yalnız gösterir, değiştiremez.",
-  "<b>Elimden gelmeyen:</b> YouTube, RunPod ya da yapay zekâ servisi çökerse onu düzeltemem. Belirsiz isteği yapamayabilirim. Ölçüldü: bilerek konan 10 hatanın 8'ini kendi başıma kapattım. Yapamadığımı bırakmam, iki gece daha başka yoldan denerim.",
+  "<b>Elimden gelmeyen:</b> YouTube, RunPod ya da yapay zekâ servisi çökerse onu düzeltemem. Belirsiz isteği yapamayabilirim. Ölçüldü: kodumda rastgele yerlere konan 40 hatanın 37'sini yapay zekâya hiç sormadan kapattım. Yapamadığımı bırakmam: iki gece daha başka yoldan denerim, yeni bir düzeltme öğrenince ona yeniden bakarım.",
   `<b>Güvenlik:</b> yazdığım kod önce burada değil ayrı yerde denenir; bütün testleri geçmezse yayına girmez. Yayında ekranlar bozulursa önceki sürüme dönülür. Günde en çok ${GUNLUK_IS} iş, iş başına ${IS_BASINA_DENEME} deneme.`,
 ];
 
