@@ -459,6 +459,19 @@ def _boyla(x, boy):
     return F.interpolate(x, size=tuple(boy), mode="bilinear", antialias=boy[0] < x.shape[2], align_corners=False)
 
 
+def _esnemeyen(f):
+    """Akışın (1, 2, h, w piksel) çizimi olduğu gibi taşıdığı yer 1, lastik gibi uzattığı ya da sıkıştırdığı yer 0. Uzayan yer önü yeni açılan arka
+    plandır: geminin kenarı yelkenin üstüne, kolun yanına ince bir çizgi diye yayılıyordu ve iki yönlü akış bunu doğru sayıyordu."""
+    import torch.nn.functional as F
+    d = F.pad(f, (1, 1, 1, 1), mode="replicate")
+    xx, yx = ((d[:, :, 1:-1, 2:] - d[:, :, 1:-1, :-2]) / 2).split(1, 1)
+    xy, yy = ((d[:, :, 2:, 1:-1] - d[:, :, :-2, 1:-1]) / 2).split(1, 1)
+    yari, alan = ((1 + xx) ** 2 + xy ** 2 + yx ** 2 + (1 + yy) ** 2) / 2, (1 + xx) * (1 + yy) - xy * yx
+    kok = (yari ** 2 - alan ** 2).clamp(min=0).sqrt()
+    dar, genis = (yari - kok).clamp(min=0).sqrt(), (yari + kok).sqrt()    # en çok daralan ve en çok uzayan yönün katı
+    return _bul(-F.max_pool2d(-((dar - 0.3) / 0.25).clamp(0, 1) * ((2.4 - genis) / 0.7).clamp(0, 1), 3, 1, 1), 1)
+
+
 def _izgara(x):
     import torch
     y, e = (torch.arange(n, device=x.device, dtype=x.dtype) for n in x.shape[2:])
@@ -630,7 +643,7 @@ class _Tasima:
         i = int(np.flatnonzero(z["kareler"] == kare)[0])
         f = torch.from_numpy(z["kayma"][i]).to(cihaz).float().permute(2, 0, 1)[None] / 64
         olcek = boy[1] / (2 * f.shape[3])
-        g = torch.from_numpy(z["guven"][i]).to(cihaz).float()[None, None] / 255
+        g = torch.from_numpy(z["guven"][i]).to(cihaz).float()[None, None] / 255 * _esnemeyen(f)
         f = _boyla(f, boy) * olcek
         return _izgara(f) + f.permute(0, 2, 3, 1), _boyla(g, boy)
 

@@ -614,6 +614,19 @@ def test_insan_bir_karede_gozden_kacarsa_rengi_gidip_gelmez(gercekli, monkeypatc
     assert len([*klasor.glob("k_*.png")]) == kare and (np.ptp(acik) < 2) == (kare == 3), acik
 
 
+def test_kolun_onunden_acilan_yerde_arka_plan_cizgi_diye_uzamaz():
+    y, x = torch.meshgrid(torch.arange(60.), torch.arange(80.), indexing="ij")
+    akis = lambda dx, dy: torch.stack([dx, dy])[None]
+    # Duran, kayan ve bir saniyede üçte bir yaklaşan görüntü olduğu gibi taşınır
+    for f in (akis(x * 0, y * 0), akis(x * 0 + 9, y * 0 - 4), akis(x / 3, y / 3), akis(-x / 3, -y / 3)):
+        assert d._esnemeyen(f)[..., 4:-4, 4:-4].min() > 0.95
+    # Kol soldan sağa 12 piksel kaydı: arkasında açılan yere çizimin iki pikseli lastik gibi uzatılır, önündeki 12 piksel ikiye sıkışır
+    kol = torch.where(x < 30, 0, torch.where(x < 44, (x - 30) * 12 / 14, torch.where(x < 60, 12, torch.where(x < 70, 12 - (x - 60) * 1.2, 0))))
+    k = d._esnemeyen(akis(-kol, y * 0))[0, 0]
+    assert k[:, 32:42].max() < 0.1 and k[:, 62:68].max() < 0.3
+    assert min(k[:, :26].min(), k[:, 48:56].min(), k[:, 74:].min()) > 0.95
+
+
 def test_bos_insan_maskesi_ve_dolan_kart_kalan_kareleri_dusurmez(gercekli, monkeypatch):
     """Başı ve eli de çizilmeyen karenin maskesi boş kalınca kalan bütün kareler dokusuz kalıyordu. Kart belleği bir an dolunca da öyleydi."""
     tmp_path, video, _ = gercekli
