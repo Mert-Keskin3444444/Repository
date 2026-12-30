@@ -33,6 +33,7 @@ import { SURUMLER } from "./sosyal_platform.js";
 import { GROQ, modelDurumu } from "./model.js";
 import { bostaSn, sureAdi } from "./kapanma.js";
 import { yetkiliTuslar } from "./yetki.js";
+import { kendiRaporu, RAPOR_GUN, raporSatirlari } from "./kendi_rapor.js";
 
 const SURUM = "13"; // komut listesi veya alt klavye değişince artır: Telegram'a yeniden kaydedilir
 export const A40_SAAT = 0.59;
@@ -854,6 +855,7 @@ async function raporGonder(o) {
     return s.some(Boolean) ? ` (${s.filter(Boolean).join(", ")})` : "";
   };
   const ort = ortalama(g);
+  const kendi = await kendiRaporu(o.env).catch(() => null);
   await ciz(
     o,
     [
@@ -864,6 +866,7 @@ async function raporGonder(o) {
       `📋 Kuyrukta: ${kuyruk.length} iş${onay ? ` • 🔔 ${onay} onay bekliyor` : ""}`,
       k ? `📺 ${say(k.abone)} abone${artis("abone")} • ${say(k.izlenme)} izlenme${artis("izlenme")}` : "📺 YouTube verisi alınamadı",
       h ? `💰 ${h.bakiye === null ? "Bakiye okunamadı" : para(h.bakiye)}${ort?.usd && h.bakiye !== null ? ` • yaklaşık ${Math.floor(h.bakiye / ort.usd)} video` : ""}${h.acik.length ? ` • 🟢 ${h.acik.length} pod açık` : ""}` : "💰 Bakiye okunamadı",
+      ...(kendi ? ["", `🤖 <b>Son ${RAPOR_GUN} günde kendi başıma</b>`, ...raporSatirlari(kendi)] : []),
     ],
     [[dugme("📋 Kuyruk", "+/kuyruk"), dugme("📊 İstatistik", "+/istatistik")], [dugme("⚡ Panel", "+/panel")]]
   );

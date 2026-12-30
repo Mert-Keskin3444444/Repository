@@ -34,23 +34,25 @@ export function konusmaKusuru(yanit) {
 
 const mesajYaz = (m) => [m.metin.replace(/<[^>]+>/g, ""), m.tuslar.length && `[${m.tuslar.map((t) => t.yazi).join("] [")}]`].filter(Boolean).join("\n");
 
-/** Tek mesaj ya da düğme. sor(mesajlar, araclar): { metin, cagri } ya da { hata }. Dönen: { yanit, isler, kusur, kv, tuslar } */
-async function birMesaj(klasor, yaz, sor, { kv, tuslar = [], ts }) {
+/** Tek mesaj ya da düğme. sor(mesajlar, araclar): { metin, cagri } ya da { hata }. ilkIs: ilk iş çağrısında durulur, iş çalıştırılmaz. Dönen: { yanit, isler, cagrilar, kusur, kv, tuslar } */
+export async function birMesaj(klasor, yaz, sor, { kv, tuslar = [], ts = Date.parse("2026-12-28T09:00:00Z"), ilkIs = false }) {
   const sohbet = [], dugme = tuslar.find((t) => t.komut && t.yazi === yaz);
   const kaset = ornekKaset(dugme ? { dokun: dugme.komut } : { yaz }, { ts, kv });
   for (;;) {
     const s = await oynat(klasor, { ...kaset, sohbet });
     const soru = s.sorulan?.[sohbet.length];
     const isler = sohbet.flatMap((m) => (m.tool_calls || []).map((c) => `${c.function?.name} ${c.function?.arguments}`.slice(0, 300)));
+    const cagrilar = sohbet.flatMap((m) => m.tool_calls || []);
+    if (ilkIs && cagrilar.some((c) => !["bak", "ara"].includes(c.function?.name))) return { yanit: "", isler, cagrilar, kusur: "", kv, tuslar };
     if (!soru || sohbet.length >= EN_COK_SORU) {
       const yanit = s.cokme ? "" : s.mesajlar.map(mesajYaz).join("\n---\n").slice(0, 1500);
       // İşin ya da ekranın kendi yazısı ölçülmez, yalnız modelin kendi sözü.
       const sozu = sohbet.at(-1)?.tool_calls ? "" : sohbet.at(-1)?.content || "";
       const silinen = Object.fromEntries(Object.keys(kaset.kv).filter((k) => !(k in s.kv)).map((k) => [k, null]));
-      return { yanit, isler, kusur: s.cokme || (sozu ? konusmaKusuru(sozu) : yanit ? "" : "yanıt yok"), kv: { ...silinen, ...s.kv }, tuslar: s.mesajlar.flatMap((m) => m.tuslar) };
+      return { yanit, isler, cagrilar, soruldu: sohbet.length > 0, kusur: s.cokme || (sozu ? konusmaKusuru(sozu) : yanit ? "" : "yanıt yok"), kv: { ...silinen, ...s.kv }, tuslar: s.mesajlar.flatMap((m) => m.tuslar) };
     }
     const y = await sor(soru.messages, soru.tools);
-    if (y.hata) return { yanit: "", isler, kusur: y.hata, kv, tuslar };
+    if (y.hata) return { yanit: "", isler, cagrilar, hata: y.hata, kusur: y.hata, kv, tuslar };
     sohbet.push({ role: "assistant", content: y.metin || "", ...(y.cagri && { tool_calls: y.cagri }) });
   }
 }
@@ -59,12 +61,12 @@ async function birMesaj(klasor, yaz, sor, { kv, tuslar = [], ts }) {
 export const sohbetEt = (dosyalar, mesajlar, sor, gor = () => {}) =>
   kopyada(dosyalar, async (klasor) => {
     const sonuc = [];
-    let durum = { ts: Date.parse("2026-12-28T09:00:00Z") };
+    let durum = {};
     for (const yaz of mesajlar) {
       const s = await birMesaj(klasor, yaz, sor, durum);
       gor(yaz, s);
       sonuc.push(s);
-      durum = { kv: s.kv, tuslar: s.tuslar, ts: durum.ts + 60000 };
+      durum = { kv: s.kv, tuslar: s.tuslar, ts: (durum.ts || Date.parse("2026-12-28T09:00:00Z")) + 60000 };
     }
     return sonuc;
   });

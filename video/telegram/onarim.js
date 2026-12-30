@@ -11,7 +11,8 @@
 import { ANA, baglanti, ciz, dugme, e, kisa, tarih, uretimDurumu, uretiyorMu } from "./panel.js";
 import { DEFTER, DEFTER_BOYU, GIZLI_KAYIT, KASET_SN, kasetAdi, kasetYazisi, kaydet, onariciCalisiyor, ozet } from "./kaset.js";
 import { cfSor, groqSor } from "./model.js";
-import { dersOku, dersUnut, NEDENLER, takilmaSayisi } from "./ogren.js";
+import { kendiRaporu, RAPOR_GUN, raporSatirlari } from "./kendi_rapor.js";
+import { alistirmaYaz, dersOku, dersUnut, NEDENLER } from "./ogren.js";
 import { OZELLIKLER } from "./ozellik_liste.js";
 import { sirYedegi } from "./sir_yedegi.js";
 
@@ -136,8 +137,8 @@ async function durumOku(env) {
 async function durumUcu(env) {
   const durum = await durumOku(env);
   if (Date.now() - durum.nabiz > 20 * 60000) await env.CHAT_MEMORY.put("onarim_nabiz", String(Date.now()));
-  const d = await env.CHAT_MEMORY.get("asistan_ders", "json").catch(() => null);
-  return { ...durum, sohbet: takilmaSayisi({ takilan: d?.takilan || [], dersler: d?.dersler || [] }) }; // yalnız sayılar: onarıcının günlüğü herkese açık
+  const rapor = await kendiRaporu(env).catch(() => null);
+  return { ...durum, ...(rapor && { rapor, raporYazisi: raporSatirlari(rapor) }) }; // yalnız sayılar: onarıcının günlüğü herkese açık
 }
 
 const TETIK_ARASI = 14 * 60000, BOS_TUR = 50 * 60000;
@@ -305,6 +306,7 @@ export async function onarimIstegi(request, env, { guncellemeIsle, tgCall, zaman
   if (uc === "POST anahtar") return Response.json(await anahtarHaberi(env, await request.json(), tgCall));
   if (uc === "GET sir") return new Response(await sirYedegi(env)); // mühürlü: yalnız yayın işi açabilir
   if (uc === "POST yama") return Response.json(await yamaYazdir(env, await request.json()));
+  if (uc === "POST ders") return Response.json(await alistirmaYaz(env, await request.json()));
   if (uc === "POST sonuc") return Response.json(await sonucUcu(env, await request.json(), tgCall));
   if (uc !== "GET deneme") return new Response("", { status: 404 });
   const surum = env.SURUM || "";
@@ -383,9 +385,9 @@ async function dersEkrani(o, d) {
     o,
     [
       "🧠 <b>SOHBETTE ÖĞRENDİKLERİM</b>",
-      "Takıldığım ya da \"öyle değil\" dediğin sözü saklarım. Aynı şeyi başka türlü söyleyip işi yaptırınca ikisini eşleştirir, bir dahakine takılmam.",
+      "Takıldığım ya da \"öyle değil\" dediğin sözü saklarım. Aynı şeyi başka türlü söyleyip işi yaptırınca ikisini eşleştirir, bir dahakine takılmam. Boş vakitte de kendi kendime alıştırma yapar, yanlış anladığımı öğrenirim.",
       "",
-      ...(son.length ? son.map((x, i) => `<b>${i + 1}.</b> “${e(kisa(x.soz, 80))}” deyince: ${e(kisa(x.dogru, 80))}`) : ["Henüz öğrendiğim bir söz yok."]),
+      ...(son.length ? son.map((x, i) => `<b>${i + 1}.</b> “${e(kisa(x.soz, 80))}” deyince: ${e(kisa(x.dogru, 80))}${x.kendi ? " <i>(kendi alıştırmam)</i>" : ""}`) : ["Henüz öğrendiğim bir söz yok."]),
       ...(takilan.length ? ["", "❔ <b>Henüz çözemediklerim</b>", ...takilan.map((x) => `• “${e(kisa(x.soz, 80))}” (${NEDENLER[x.neden] || "takıldım"})`)] : []),
     ],
     [...son.map((x, i) => [dugme(`🗑 ${i + 1}. Dersi Unut`, `/onarim unut ${x.ts}`)]), [dugme("🔧 Kendini Onarma", "/onarim"), ANA]]
@@ -427,6 +429,9 @@ export async function onarimKomutu(cmd, parts, o) {
       begeni && `\n👍 Not ettim: ${e(begeni.yer)}\nBundan sonraki fikirlerimi buna benzetirim.`,
       geri && `\n↩️ Geri alınıyor, ${basladi ? "10-15 dakika içinde" : "sıradaki turda"} önceki hâline döner.`,
       tetik && `\n🔑 GitHub anahtarı ${tetik === "yok" ? "yok" : `kabul edilmedi (${e(tetik)})`}: işe GitHub'ın saatiyle, bazen saatler sonra başlıyorum. Anahtarı eklersen dakikalar içinde başlarım.`,
+      "",
+      `🤖 <b>Son ${RAPOR_GUN} günde kendi başıma</b>`,
+      ...raporSatirlari(await kendiRaporu(o.env)),
       "",
       "📒 <b>Defter</b>",
       ...(defter.length ? defter.slice(-8).reverse().map((k) => `${k.gece && k.durum === "birakildi" ? "🌙 gece yeniden deneyeceğim" : DURUMLAR[k.durum] || k.durum} • ${{ istek: "🧬 ", yanlis: "🔎 " }[k.ad] || ""}${e(k.yer)} • ${tarih(k.degisti || k.son)}`) : ["Boş, bilinen hata yok."]),
