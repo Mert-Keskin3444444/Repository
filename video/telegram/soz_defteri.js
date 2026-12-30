@@ -168,6 +168,8 @@ export const DEFTER = [
   ["birinciyi sil | ikinciyi at | sonuncuyu kaldır | ortadakini çıkar | şunu sil kuyruktan | iptal et şunu sıradan | vazgeçtim onu çıkar | ilk sıradaki gitsin | baştakini at istemiyorum | şunu at gitsin", [is("kuyruk_sil", { id: KUYRUKTAKI })]],
   ["şunu öne al | sonuncu ilk çıksın | üçüncüyü başa çek | önce bunu yap | bu acil öne geçsin", [is("kuyruk_tasi", { id: KUYRUKTAKI, deger: "bas" })]],
   ["bunu geriye al | bir sonraya kalsın bu", [is("kuyruk_tasi", { id: KUYRUKTAKI, deger: "asagi" })]],
+  ["birincinin sesi kadın olsun | kuyruktaki ikinciyi kadın okusun | ilk videonun sesini kadın yap", [is("cizmeden_duzelt", { id: KUYRUKTAKI, deger: "kadin" })]],
+  ["ikincinin sesi erkek olsun | kuyruktaki ilkini erkek okusun", [is("cizmeden_duzelt", { id: KUYRUKTAKI, deger: "erkek" })]],
   ["birinciyi 1080 yap | full hd olsun", [is("kuyruk_kalite", { id: KUYRUKTAKI, kalite: "1080p60" })]],
   ["4k olsun şu | kalitesini yükselt | en iyi kalitede çek", [is("kuyruk_kalite", { id: KUYRUKTAKI, kalite: "4K60" })]],
   ["kuyruktakinin adını değiştir | sıradakinin başlığı şöyle olsun", [is("kuyruk_duzenle", { id: KUYRUKTAKI, alan: "baslik", metin: "yeni başlık" })]],
@@ -259,6 +261,18 @@ export function celisir({ soz, isler = [] }) {
 }
 
 /** Yönergeye bu mesaj için eklenecek yazı; bilinen bir şey yoksa "". */
+/**
+ * Türkçe harfsiz yazılınca "şu" ile "su" aynı görünür: "hani su kediler var ya" sözünü model su kedisi sandı, not düşmek de yetmedi.
+ * Yalnız kesin kalıplar, yalnız hiç Türkçe harf taşımayan mesajda düzelir; "su altinda yuzen kedi" olduğu gibi kalır.
+ */
+export function harfDuzelt(metin) {
+  if (!/\bsu(?:nu|nun|nlar\w*)?\b/i.test(metin) || /[çğşöüâîûÇĞŞÖÜİı]/.test(metin)) return metin;
+  // "su videosu", "su perisi" gibi tamlamalar gerçek sudur; "su videoyu sil", "su kediler var ya" ise gösterme sözü.
+  return metin
+    .replace(/\b([Ss])u(?= (?:an|anda|anki|ana|siralar\w*|zaman\w*|video(?:yu|nun|ya|da|lari|larin)?|is|isi|isin|isler\w*|kuyruktaki\w*|podu?|sahne(?:yi|de|ler|leri)?|kanal|ekran|baslik|basligi|son|ilk|bizim|senin|benim)\b(?! (?:yap|cek|hazirla|olsun)))/g, (_, h) => (h === "S" ? "Şu" : "şu"))
+    .replace(/\bsu(?! \w*(?:s[iu]|g[iu]|lari|leri)\b)(?! (?:alt|ust|ic|dol|kenar|gib|damla|birik|yuz)\w*)(?=(?: \w+){1,3} var ya\b)/gi, "şu")
+    .replace(/\bsun(u|un|lar\w*)\b/g, "şun$1");
+}
 export function sozMetni(metin) {
   const acik = yaziyiAc(metin), l = benzerSozler(metin);
   return [

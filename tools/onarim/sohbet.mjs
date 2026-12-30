@@ -32,6 +32,22 @@ export function konusmaKusuru(yanit) {
   return teknik ? `teknik sözcük var: ${teknik[0]}` : "";
 }
 
+/**
+ * Senaryo yazımı kafeste sorulmaz (ölçümün hakkını yer): yazılmış sayılır, iş kuyruğa girer ya da değişir. Böylece "yok köpek olsun" gibi
+ * sonraki sözler canlıdaki gibi sınanır. Dönen: yeni kayıtlar, yazım yoksa null.
+ */
+export function yazilmisSay(kv, ts, islemler) {
+  const isler = Object.keys(kv).filter((k) => k.startsWith("asistan_is:") && kv[k]), duzeltme = islemler.filter((v) => v.is === "senaryo_degistir");
+  if (!isler.length && !duzeltme.length) return null;
+  const kuyruk = JSON.parse(kv.uret_kuyruk || "[]"), ornek = kuyruk[0] || {};
+  for (const v of [...isler.map((k) => JSON.parse(kv[k])), ...duzeltme]) {
+    const alan = { ...(v.sure && { sure: v.sure }), ...(v.bicim && { yayin_turu: v.bicim }), ...(v.altyazi && { altyazi: v.altyazi }), ...(v.kalite && { cozunurluk: v.kalite }), ...(v.ses && { anlatici: v.ses }) }, eski = kuyruk.find((k) => k.id === v.id) || kuyruk[Number(v.id) - 1];
+    if (v.is === "video_ekle") kuyruk.push({ ...ornek, id: v.kimlik, konu: v.konu, baslik: v.konu, istek: v.istek || v.konu, sure: 15, tarih: new Date(ts).toISOString(), ...alan });
+    else if (eski) Object.assign(eski, alan, v.metin && { istek: [eski.istek, v.metin].filter(Boolean).join(". ") });
+  }
+  return { ...Object.fromEntries(isler.map((k) => [k, null])), uret_kuyruk: JSON.stringify(kuyruk) };
+}
+
 const mesajYaz = (m) => [m.metin.replace(/<[^>]+>/g, ""), m.tuslar.length && `[${m.tuslar.map((t) => t.yazi).join("] [")}]`].filter(Boolean).join("\n");
 
 /** Tek mesaj ya da düğme. sor(mesajlar, araclar): { metin, cagri } ya da { hata }. ilkIs: ilk iş çağrısında durulur, iş çalıştırılmaz. Dönen: { yanit, isler, cagrilar, kusur, kv, tuslar } */
@@ -44,12 +60,14 @@ export async function birMesaj(klasor, yaz, sor, { kv, tuslar = [], ts = Date.pa
     const isler = sohbet.flatMap((m) => (m.tool_calls || []).map((c) => `${c.function?.name} ${c.function?.arguments}`.slice(0, 300)));
     const cagrilar = sohbet.flatMap((m) => m.tool_calls || []);
     if (ilkIs && cagrilar.some((c) => !["bak", "ara"].includes(c.function?.name))) return { yanit: "", isler, cagrilar, kusur: "", kv, tuslar };
-    if (!soru || sohbet.length >= EN_COK_SORU) {
-      const yanit = s.cokme ? "" : s.mesajlar.map(mesajYaz).join("\n---\n").slice(0, 1500);
+    const senaryo = sohbet.length > 0 && soru && soru.messages[0].content !== s.sorulan[0].messages[0].content; // yönergesi başka: soran asistan değil, senaryoyu yazan
+    if (!soru || senaryo || sohbet.length >= EN_COK_SORU) {
+      const yazilan = senaryo && yazilmisSay(s.kv, ts, cagrilar.flatMap((c) => { try { return JSON.parse(c.function.arguments).islemler || []; } catch { return []; } }));
+      const yanit = s.cokme ? "" : s.mesajlar.filter((m) => !yazilan || !/senaryoyu tamamlayamadı|Senaryo (?:yeniden )?yazılıyor|şu an yanıt veremedi/.test(m.metin)).map(mesajYaz).concat(yazilan ? "(sınav: senaryo yazılmış sayıldı)" : []).join("\n---\n").slice(0, 1500);
       // İşin ya da ekranın kendi yazısı ölçülmez, yalnız modelin kendi sözü.
       const sozu = sohbet.at(-1)?.tool_calls ? "" : sohbet.at(-1)?.content || "";
       const silinen = Object.fromEntries(Object.keys(kaset.kv).filter((k) => !(k in s.kv)).map((k) => [k, null]));
-      return { yanit, isler, cagrilar, soruldu: sohbet.length > 0, kusur: s.cokme || (sozu ? konusmaKusuru(sozu) : yanit ? "" : "yanıt yok"), kv: { ...silinen, ...s.kv }, tuslar: s.mesajlar.flatMap((m) => m.tuslar) };
+      return { yanit, isler, cagrilar, soruldu: sohbet.length > 0, kusur: s.cokme || (sozu ? konusmaKusuru(sozu) : yanit ? "" : "yanıt yok"), kv: { ...silinen, ...s.kv, ...yazilan }, tuslar: s.mesajlar.flatMap((m) => m.tuslar) };
     }
     const y = await sor(soru.messages, soru.tools);
     if (y.hata) return { yanit: "", isler, cagrilar, hata: y.hata, kusur: y.hata, kv, tuslar };
