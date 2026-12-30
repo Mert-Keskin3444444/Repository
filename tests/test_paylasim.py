@@ -49,11 +49,26 @@ def test_video_parcalar_halinde_bilgisiyle_gider(tmp_path, ag):
     assert bilgi["tamam"] and bilgi["sha256"] == hashlib.sha256(dosya).hexdigest() and bilgi["parca_boyu"] == 40_000
     assert (bilgi["en"], bilgi["boy"], bilgi["dikey"], bilgi["youtube"]) == (540, 960, True, "abcdefghijk")
     assert base64.b64decode(bilgi["kapak"]) == b"JPG" and bilgi["kapak_an"] == 0.5
-    assert "prompt" not in bilgi and bilgi["etiketler"] == ["deniz"]
+    assert "prompt" not in bilgi and not {"bekle", "kapak_anlar"} & set(bilgi) and bilgi["etiketler"] == ["deniz"]
     (tmp_path / "gelen.mp4").write_bytes(dosya)
     assert [a["codec_name"] for a in _akislar(str(tmp_path / "gelen.mp4"))] == ["h264", "aac"]
     assert dosya.index(b"moov") < dosya.index(b"mdat"), "platform dosyayı inerken okuyabilsin"
     assert not os.listdir(p.SIRA) and os.path.isfile(video)
+
+
+def test_gunu_bekleyen_video_ve_kapak_anlari_bota_soylenir(tmp_path, ag):
+    video = _video(tmp_path / "v.mp4")
+    (tmp_path / "v.mp4.kapak.jpg").write_bytes(b"JPG")
+    for ad, an in (("kapak", "1.500"), ("kapak2", "7.250"), ("kapak3", "0.000")):
+        (tmp_path / f"v.mp4.{ad}.jpg.an").write_text(an)
+    for i, (job, youtube, bekler) in enumerate((({"yayin_ani": 1}, "VID", True), ({"yeniden": {"sahne": 2}}, "VID", True), ({"yeniden": {"diller": ["en"]}}, "VID", False),
+                                                ({"yayin_ani": 1}, "", False), ({}, "VID", False))):        # YouTube'un almadığı video YouTube'u beklemez
+        ag.clear()
+        p.siraya_koy({"id": f"is{i}", **job}, METIN, video, True, youtube)
+        assert p.bekleyenleri_gonder() == 1
+        bilgi = json.loads(ag[-1][2])
+        assert bilgi.get("bekle", False) is bekler, job
+        assert (bilgi["kapak_an"], bilgi["kapak_anlar"]) == (1.5, [1.5, 7.25, 0.0])
 
 
 def test_uygun_goruntu_yeniden_kodlanmaz_4k_kuculur(tmp_path):

@@ -109,8 +109,8 @@ export function gonderi(platform, meta) {
 /** Düşen işi yeniden yola sokar. Susan işin (suskun) gönderisi platformda durur: yeniden kurulmaz, yalnız durumu sorulur. */
 const dirilt = (i) => Object.assign(i, { yolda: 0, durum: i.suskun ? "gonderildi" : "planli", ts: Math.max(i.ts, Date.now()), deneme: 0, sonra: 0, hata: "", anahtar: false, suskun: false });
 
-/** Videoya seçilen hesaplar için iş açar; biten ya da duran işi yeniden başlatır, süreni bırakır. */
-async function isAc(o, v, hesaplar, durum, hemen = false) {
+/** Videoya seçilen hesaplar için iş açar; biten ya da duran işi yeniden başlatır, süreni bırakır. enErken: o andan önce gitmez. */
+async function isAc(o, v, hesaplar, durum, hemen = false, enErken = 0) {
   const isler = await isOku(o);
   for (const h of hesaplar) {
     const eski = isler.find((i) => i.v === v && i.h === h.id);
@@ -121,9 +121,21 @@ async function isAc(o, v, hesaplar, durum, hemen = false) {
     }
     if (eski) isler.splice(isler.indexOf(eski), 1);
     // Kopyası Buffer'a ulaşmış iş yeniden denenirken video ikinci kez yüklenmez.
-    isler.push({ id: `${v}.${h.id}`, v, h: h.id, durum, ts: durum === "planli" ? (hemen ? Date.now() : vakti(h, isler)) : 0, deneme: 0, ...(hemen && { elle: true }), ...(eski ? { medya: eski.medya, hazir: eski.hazir, org: eski.org, sha: eski.sha, kuruluyor: eski.kuruluyor, yazi: eski.yazi, oturum: eski.oturum } : {}) });
+    isler.push({ id: `${v}.${h.id}`, v, h: h.id, durum, ts: durum === "planli" ? (hemen ? Date.now() : vakti(h, isler, Math.max(Date.now(), enErken))) : 0, deneme: 0, ...(hemen && { elle: true }), ...(eski ? { medya: eski.medya, hazir: eski.hazir, org: eski.org, sha: eski.sha, kuruluyor: eski.kuruluyor, yazi: eski.yazi, oturum: eski.oturum } : {}) });
   }
   await isYaz(o, isler);
+}
+
+const ytKaydi = async (o, meta) => (meta?.youtube ? (await oku(o, "uretim_gecmis", [])).find((k) => k.videoId === meta.youtube) : null);
+/**
+ * Video YouTube'da gizli duruyor ve onu yalnız Mert ya da onun verdiği saat açacak: ileri saat verildi, düzeltilmiş ikinci kopyadır ya da
+ * gizlendi. bekle: podun işareti, bitiş haberi daha ulaşmadıysa ona bakılır.
+ */
+async function acilmayiBekler(o, meta, mod) {
+  const k = await ytKaydi(o, meta);
+  if (!k) return Boolean(meta.youtube) && meta.bekle === true;
+  if (k.durum !== "onay") return ["gizli", "silindi"].includes(k.durum);
+  return mod === "auto" || Boolean(k.takvim_disi) || Number((await oku(o, `is_yedek:${k.id}`))?.yayin_ani) > Date.now();
 }
 
 /** Podun bıraktığı yeni video. Açık hesap yoksa false: o zaman dosyası Telegram'a yollanır. */
@@ -131,12 +143,14 @@ export async function videoGeldi(o, v, meta) {
   const acik = (await hesapOku(o)).hesaplar.filter((h) => acikMi(h) && diliUyar(h, meta));
   if (!acik.length) return false;
   const mod = await o.a.yayinModu(o.env);
-  // "manuel": Mert onaylamadan hiçbir yerde yayınlanmaz. "takvim": kendi günü olmayan hesap YouTube'daki saati bekler. Kapıda duran video hiçbir
-  // hesaba kendiliğinden gitmez. Telegram'da YouTube bağlantısı da gider: video açılmadan hiçbir modda çıkmaz.
-  const kapida = await kapidaMi(o, meta);
-  const bekler = (h) => mod === "manuel" || kapida || h.platform === "telegram" || (mod === "takvim" && !h.plan && meta.youtube);
+  // "manuel": Mert onaylamadan hiçbir yerde yayınlanmaz. "takvim": kendi günü olmayan hesap YouTube'daki saati bekler. Kapıda duran ya
+  // da gününü bekleyen video hiçbir hesaba kendiliğinden gitmez. Telegram'da YouTube bağlantısı da gider: video açılmadan hiçbir modda çıkmaz.
+  // YouTube'un almadığı video YouTube'u beklemez; Mert saat verdiyse öteki hesaplara o saatte gider.
+  const durur = mod === "manuel" || (await kapidaMi(o, meta)) || (await acilmayiBekler(o, meta, mod));
+  const bekler = (h) => durur || (meta.youtube && (h.platform === "telegram" || (mod === "takvim" && !h.plan)));
+  const an = meta.youtube ? 0 : Number((await oku(o, `is_yedek:${meta.asil || v}`))?.yayin_ani) || 0;
   await isAc(o, v, acik.filter(bekler), "bekler");
-  await isAc(o, v, acik.filter((h) => !bekler(h)), "planli");
+  await isAc(o, v, acik.filter((h) => !bekler(h)), "planli", false, an);
   await yaziHazirla(o, v, meta, acik.map((h) => h.platform));
   await kartGonder(o, v);
   await sosyalIlerlet(o);
@@ -245,11 +259,9 @@ async function kanalAdimi(o, is, hesap) {
 /** Telegram kanalı ya da grubu. Telegram gideni sordurmaz: yanıtı kaybolan gönderi kendiliğinden yinelenmez (yolda), Mert bakıp karar verir. */
 async function telegramAdimi(o, is, hesap) {
   if (is.ts > Date.now() + DAKIKA) return { sonra: is.ts }; // Buffer gibi ileri saate bırakılamaz
-  const [meta, gecmis, isler, { hesaplar }] = await Promise.all([paylasMeta(o.env, is.v), oku(o, "uretim_gecmis", []), isOku(o), hesapOku(o)]);
+  const [meta, isler, { hesaplar }] = await Promise.all([paylasMeta(o.env, is.v), isOku(o), hesapOku(o)]);
   if (!meta) throw new YuklemeHatasi(KOPYA_YOK, { kalici: true });
-  const k = gecmis.find((x) => x.videoId && x.videoId === meta.youtube);
-  if (!is.elle && ["gizli", "onay"].includes(k?.durum)) return { durum: "bekler" }; // sırasını beklerken gizlendi
-  if (!is.elle && k?.durum === "silindi") return { durum: "iptal" };
+  const k = await ytKaydi(o, meta);
   // İngilizce sürümün ve Mert'in kendi videosunun adresi, yüklendiği kanaldadır.
   const kendi = isler.find((i) => i.v === is.v && i.durum === "yayinda" && i.link && (i.h === ANA_KANAL.id || hesaplar.find((h) => h.id === i.h)?.platform === "youtube"));
   const youtube = !meta.dil && k?.durum === "yayinda" ? izlemeAdresi(k.videoId, k.tur) : kendi?.link || "";
@@ -271,6 +283,12 @@ async function adim(o, is) {
   if (!hesap) return { durum: "iptal", suskun: is.durum === "gonderildi" }; // gönderisi platformda durur: hesap yeniden bağlanınca ikincisi kurulmaz
   const meta = is.durum === "planli" && (await paylasMeta(o.env, is.v));
   if (meta && !diliUyar(hesap, meta)) return { durum: "iptal" }; // hesabın dili video sıradayken değişti
+  // Sırasını beklerken Mert YouTube'da gizledi ya da sildi: kendisi paylaş demedikçe öteki hesaplara da gitmez.
+  if (meta && !is.elle && !is.kuruluyor && !is.oturum) {
+    const durum = (await ytKaydi(o, meta))?.durum;
+    if (durum === "silindi") return { durum: "iptal" };
+    if (durum === "gizli" || (durum === "onay" && hesap.platform === "telegram")) return { durum: "bekler" };
+  }
   try {
     if (hesap.platform === "telegram") return await telegramAdimi(o, is, hesap);
     if (hesap.gizli || hesap.ana_kanal) return await kanalAdimi(o, is, hesap);
@@ -309,7 +327,7 @@ export async function sosyalIlerlet(o) {
 
 // ───────── Kart ─────────
 const DURUM_YAZISI = {
-  bekler: () => "🔔 YouTube'da yayınlanınca gider",
+  bekler: (i, olcum, meta) => (meta?.youtube ? "🔔 YouTube'da yayınlanınca gider" : "🔔 Şimdi Paylaş dersen gider"),
   planli: (i) => (i.ts > Date.now() ? `🗓 ${gunluSaat(i.ts)}` : i.hata ? `⏳ yeniden denenecek (${e(kisa(i.hata, 80))})` : "⏳ yükleniyor"),
   gonderildi: (i) => (i.ts > Date.now() ? `🗓 ${gunluSaat(i.ts)}` : "⏳ yayınlanıyor"),
   yayinda: (i, olcum) => `✅ yayında${olcum ? ` • 👁 ${Math.round(olcum.izlenme).toLocaleString("tr-TR")}` : ""}`,
@@ -332,8 +350,9 @@ async function videoKarti(o, v, not) {
       `📲 <b>${e(kisa(meta?.baslik || "Video", 90))}</b>`,
       SURUMLER[meta?.dil] ? `${SURUMLER[meta.dil].bayrak} ${SURUMLER[meta.dil].ad} sürüm` : null,
       "",
-      ...(satirlar.length ? satirlar.map(({ h, i }) => `${e(hesapAdi(h))}\n     ${i ? DURUM_YAZISI[i.durum](i, olcum.isler[i.id]) : "⚪ paylaşılmadı"}`) : ["Yükleme alabilecek hesap yok. Önce bir hesap bağla."]),
+      ...(satirlar.length ? satirlar.map(({ h, i }) => `${e(hesapAdi(h))}\n     ${i ? DURUM_YAZISI[i.durum](i, olcum.isler[i.id], meta) : "⚪ paylaşılmadı"}`) : ["Yükleme alabilecek hesap yok. Önce bir hesap bağla."]),
       meta ? null : "\nVideonun kopyası artık botta yok (30 gün saklanır).",
+      meta && !meta.youtube && !meta.kendi ? "\n⚠️ YouTube bu videoyu almadı, nedeni bitiş mesajında yazıyor." : null,
       meta && !meta.baslik ? "\n✏️ Paylaşmadan önce başlığını ve açıklamasını yaz." : null,
       meta?.kendi && !yapayMi(meta) ? "\n🤖 Yapay zekâ ile üretildiyse aşağıdan \"evet\" yap." : null,
       satirlar.some(({ h }) => meta?.yazilar?.[h.platform]) ? "\n✍️ TikTok ve Instagram'a kendi kısa yazısı gider. Yazıyı Değiştir'de görürsün." : null,

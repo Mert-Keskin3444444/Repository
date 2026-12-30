@@ -368,7 +368,8 @@ def test_uc_kapak_ayri_anlardan_secilir_ve_numarali_tek_resme_konur(tmp_path):
         baskin.append(max(range(3), key=lambda i: ham[i]))
     assert sorted(baskin) == [0, 1, 2]
     olcu = subprocess.check_output(["ffprobe", "-v", "error", "-show_entries", "stream=width,height", "-of", "csv=p=0", k.pano_yolu(kapak)], text=True).strip()
-    assert olcu == "1200,712" and Path(kapak + ".an").exists()
+    anlar = [float(Path(yol + ".an").read_text()) for yol in (kapak, k.secenek_yolu(kapak, 2), k.secenek_yolu(kapak, 3))]
+    assert olcu == "1200,712" and [int(an // 4) for an in anlar] == baskin, "her kapağın kendi anı yazılır"
     tek = str(tmp_path / "t.mp4.kapak.jpg")
     assert k.uret(v, "Kapıda Kim Var?", tek) and not Path(k.pano_yolu(tek)).exists()
 

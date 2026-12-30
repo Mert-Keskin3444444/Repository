@@ -148,8 +148,8 @@ def test_uctan_uca_her_sey_ayni_kadar_kayar(uret):
     assert all(x[i] == pytest.approx(y[i] + T, abs=.005) for x, y in zip(s[1:], d_) for i in (0, 1))
     baslar = [[int(m[1]) * 60 + float(m[2]) for m in re.finditer(r"Dialogue: \d,0:(\d\d):([\d.]+),.*(?:YORUM|ABONE)", x)] for x in olaylar]
     assert len(baslar[0]) >= 2 and [round(x + T, 1) for x in baslar[0]] == pytest.approx([round(x, 1) for x in baslar[1]], abs=.11)
-    kapak = [float(Path(x["yol"] + ".kapak.jpg.an").read_text()) for x in (duz, bas)]
-    assert kapak[1] == pytest.approx(kapak[0] + T, abs=.002) and Path(duz["yol"] + ".kapak.jpg").read_bytes() == Path(bas["yol"] + ".kapak.jpg").read_bytes()
+    kapak = [[float(p.read_text()) for p in sorted(Path(x["yol"]).parent.glob(Path(x["yol"]).name + ".kapak*.an"))] for x in (duz, bas)]
+    assert len(kapak[0]) > 1 and kapak[1] == pytest.approx([an + T for an in kapak[0]], abs=.002) and Path(duz["yol"] + ".kapak.jpg").read_bytes() == Path(bas["yol"] + ".kapak.jpg").read_bytes()
 
     # Ses: hikâyenin sözleri ve müziği aynı kadar kayar, başta merak sözü okunur, sesin boyu görüntüye uyar
     import muzik_kutuphanesi as mk
