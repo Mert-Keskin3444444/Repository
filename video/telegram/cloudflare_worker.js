@@ -26,6 +26,8 @@ import {
   ornekDiyalog, SOZ_EDITOR_KURALI, SOZ_EDITORU, sozMetni, sozTuru, sozuTemizle,
 } from "./konusma.js";
 import { onizlemeKomutu, sahneYaniti } from "./onizleme.js";
+import { bakildi } from "./onundeki.js";
+import { yaziyiAc } from "./soz_defteri.js";
 import { gorunumKomutu, kapakGeldi, kapakZamanlayici, imzaYaniti } from "./gorunum.js";
 import { cizgiTohumu, GERCEKLIK, hamleCekirdegi, HAMLELER, KALIPLAR, karistir, tarzTohumu, tohumKonu } from "./konu.js";
 import { gercekcilestir, GERCEKCILIK_KURALLARI, gercekciMi, gercekGok, gercekRenkli, giysiRengi, gokIstendi, gokMaddesi, sadeUfuk, tarzIsigi, ufuksuz, yeraltiGok, yuzIsigi } from "./gercekcilik.js";
@@ -5072,7 +5074,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
 
   // Kısa söz doğrudan ekrana gider. Uzun cümlede tek kelimeye bakmak yanıltır ("para kazanmayı anlatan video ekle"
   // bakiye, "hepsini bitir demiştim" pod kapatma değildir): onu asistan okur.
-  const natural = cmd.startsWith("/") ? null : detectNaturalIntent(cmdText);
+  const natural = cmd.startsWith("/") ? null : detectNaturalIntent(cmdText) || kisaltilmisEkran(cmdText);
   const hemen = parts.length <= 3 || natural === "/uret_rastgele" || /^\/(kapanma|sessiz)/.test(natural);
   if (natural && hemen && !(await sohbeteYanit(env, chatId, cmdText))) {
     await runCommand(natural, env, chatId, messageId);
@@ -5438,6 +5440,12 @@ const KONUSUZ = /^(?:yap|yaz|ver|uret|olustur|hazirla|cek|ekle|bul|at|soyle|et|b
 // Ekranın adı tek başına yazılınca doğrudan açılır.
 const EKRAN_ADLARI = Object.entries({
   "/kazanc": "kazanc(?:im)?|para kazanma(?: yolu)?",
+  "/uret_liste": "(?:uretim )?kuyru(?:k|gu)",
+  "/gecmis": "gecmis",
+  "/onaylar": "onay(?:lar)?(?: bekleyen(?:ler)?)?",
+  "/istatistik": "istatistik(?:ler)?",
+  "/yorumlar": "(?:youtube |yeni |son )?yorumlar",
+  "/ayarlar": "ayarlar",
   "/gunler": "ozel gun(?:ler)?",
   "/listeler": "oynatma liste(?:si|leri|lerim)(?:n?i)?",
   "/ceviri": "ceviri(?:ler|si)?",
@@ -5479,6 +5487,13 @@ async function sohbeteYanit(env, chatId, text) {
   const son = (await kvGet(env, `chat:${chatId}`, [], "json"))?.at?.(-1);
   if (son?.role !== "model" || Date.now() - (son.yanit || son.ts || 0) > 600000) return false;
   return kapat ? podListesi(env).then(({ pods }) => !pods.some((p) => p.desiredStatus === "RUNNING"), () => false) : /\?/.test(son.parts?.[0]?.text || "");
+}
+
+/** "kyrk gstr", "bky ne kdr": açılmış hâli yalnız bakılan bir ekransa yapay zekâya sorulmadan açılır. İş yapan söz buradan geçmez, asistan okur. */
+const BAKILAN = /^\/(?:uret_liste|bakiye|yorumlar|istatistik|ayarlar|gecmis|onaylar|ozet|karne|podlar|sosyal|kazanc|gunler|listeler|yenilikler|basliklar|rehber|panel|sessiz|kanal|sonvideolar|depolama)$/;
+function kisaltilmisEkran(text) {
+  const acik = text.trim().split(/\s+/).length <= 3 ? yaziyiAc(text) : "", komut = acik && detectNaturalIntent(acik);
+  return BAKILAN.test(komut || "") ? komut : null;
 }
 
 function detectNaturalIntent(text) {
@@ -5856,6 +5871,7 @@ async function uretimBildirimi(env, body) {
     await env.CHAT_MEMORY.put("uretim_durum", JSON.stringify({ ...durum, ts: Date.now() }), { expirationTtl: 21600 });
   }
   if (body.sessiz) return;
+  if (id) await bakildi(env, `/kayit ${id}`, { bitti: true });
   const mesaj = { chat_id, text: (body.message || `✅ Video tamamlandı (#${id})`).slice(0, 4000) };
   const videoId = String(body.yayin?.videoId || "");
   let acilacak = !videoId && !body.tekrar; // herkese kendiliğinden açıldı ya da takvimden açılacak
@@ -6058,7 +6074,8 @@ async function guncellemeIsle(hamEnv, update) {
   const { cb, msg, chatId, messageId, photos, voice, docImg, video, caption, text } = guncellemeOku(update);
   const yetki = await yetkisi(hamEnv, chatId);
   if (yetki === false) return; // kapıdan geçmeyen ya da yazar beklerken key'i kapanan biri
-  const env = kaydet(yetki ? { ...hamEnv, YETKI: yetki } : hamEnv, "mesaj", update);
+  const yanitlanan = !cb && msg?.reply_to_message?.text; // asistan neye yanıt verildiğini bilsin
+  const env = kaydet(yetki || yanitlanan ? { ...hamEnv, ...(yetki && { YETKI: yetki }), ...(yanitlanan && { YANITLANAN: yanitlanan }) } : hamEnv, "mesaj", update);
   // Senaryo yazan komut 30 saniyeye sığmaz: yazara gider, yazar yoksa burada çalışır.
   const yazdir = async (komut) => (await yazaraVer(env, komut, { message: { text: komut, from: msg.from, chat: msg.chat } })) || runCommand(komut, env, chatId, null);
   // Bir isteme verilen yanıt, yazılı ya da sesli, komut veya sohbet değil o istemin cevabıdır.
@@ -6142,6 +6159,7 @@ async function guncellemeIsle(hamEnv, update) {
     } else {
       // Yazarda aynı düğmenin ikinci dokunuşunu yazarın kendisi durdurur.
       await (env.YAZIM_NOTU ? runCommand : dugmeCalistir)(text, env, chatId, messageId);
+      await bakildi(env, text);
     }
   } catch (err) {
     await hataYaz(env, err, (not) => tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, `Hata: ${hataYazisi(err)}${not && `\n\n${not}`}`, MAIN_MENU));

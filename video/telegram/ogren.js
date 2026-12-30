@@ -14,7 +14,7 @@ export const bilemedi = (cevap) => BILEMEDI.test(cevap);
 
 // Her cümlede geçebilen söz iki isteği benzer yapmaz.
 const DOLGU = new Set("abi acaba açar açsan ama anlad artık aynı baksa bana bari ben beni bi bide bile bir biraz bişey böyle bugün buna bunu daha değil demed dedim derke derken diye dostu eder efend et evet falan filan gel gene git gibi göste hadi hani hemen hep her hiç hocam için işte iste istey istiy kadar kanka kardeş lan lütfe misin mısın nasıl neden niye olan olsun olur ona ondan onu öyle rica sana selam sen sende senin söyle soruy sonra şey şimdi şöyle şunu şuna tamam tane var ver versen video yani yap yapar yapsa yaz yeni yine yok zahme".split(" ").map((k) => k.slice(0, 5)));
-const kokleri = (x) => new Set((x.toLocaleLowerCase("tr").match(/[\p{L}\d]{3,}/gu) || []).map((k) => k.slice(0, 5)).filter((k) => !DOLGU.has(k)));
+export const kokleri = (x) => new Set((x.toLocaleLowerCase("tr").match(/[\p{L}\d]{3,}/gu) || []).map((k) => k.slice(0, 5)).filter((k) => !DOLGU.has(k)));
 const ortak = (a, b) => [...a].filter((k) => b.has(k)).length;
 /** Aynı şey başka türlü mü söylenmiş: iki ortak kök ya da kısa olanın yarısı. */
 const ayniSey = (a, b) => ((n) => n > 0 && (n >= 2 || n >= Math.min(a.size, b.size) / 2))(ortak(a, b));

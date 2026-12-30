@@ -38,6 +38,7 @@ test("kendi alıştırması: yanlış anladığı söz ancak dersle doğru anla�
   const sozler = ["kanka kasayı bi gösterir misin ne kalmış", "şu garip şeyi göster bakayım hele", "gece susmasını istiyorum orayı aç bana"];
   const s = await alistirma({ dosyalar, sira: 0, yaz: (x) => gunluk.push(x), sor: async (m, x) => {
     if (x.kendi) return { metin: sozler.map((y, i) => `${i + 1}. ${y}`).join("\n") };
+    if (x.yargic) assert.match(m[0].content, /what the bot did: \{"is":"ekran","deger":"kuyruk"\}/);
     if (x.yargic) return { metin: m[0].content.includes(sozler[0]) ? "1" : "0" };
     assert.ok(x.olcum && x.araclar.length);
     const soz = m.at(-1).content;

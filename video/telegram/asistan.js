@@ -28,6 +28,8 @@ import { ayarMetni, metindenAyar, komutKodu } from "./otopilot.js";
 import { kayitliSesler } from "./sesim.js";
 import { araOku, sessizAdi } from "./sessiz.js";
 import { bilemedi, dersMetni, dersOku, ogren } from "./ogren.js";
+import { onundekiMetni } from "./onundeki.js";
+import { celisir, sozMetni, yaziyiAc } from "./soz_defteri.js";
 import { gunluSaat, TAKVIM_SAATLERI, kalanPlanNotu, yayinOku, yayinsiz } from "./takvim.js";
 
 // [model, düşünme, yanıt sınırı]. Sınıra düşünme de girer: uzun yazıda 1500 yetmiyor, yanıt yarıda kesiliyordu. qwen'in dakikalık yanıt hakkı
@@ -1175,11 +1177,13 @@ export async function asistanYanitla(o, yazi) {
   const istek = { role: "user", content: metin.length > yer ? `${metin.slice(0, yer * 0.62)}\n(...)\n${metin.slice(-yer * 0.34)}` : metin };
   const onceki = gecmis.slice(-8).map((m) => ({ role: m.role === "user" ? "user" : "assistant", content: kisa(m.parts?.[0]?.text, m.role === "user" ? 1000 : 500) }));
   // Aynı söze ikinci kez takılmasın: benzer sözün dersi, eski mesajlardan önce gelir. Son iki mesaj ve yazının kendisi dersten önemlidir.
-  const ders = env.YETKI ? "" : dersMetni(await dersOku(o).catch(() => ({ dersler: [] })), metin);
-  let harf = sabit + istek.content.length + ders.length + onceki.reduce((t, m) => t + m.content.length, 0);
+  const acikMetin = yaziyiAc(metin) || metin; // model çözemezse ekran "kyrk" değil "kuyruk" diye aranır
+  // Üçü de yalnız bu mesaj için eklenir, önemlisi önce: önündeki video, kendi sözünden öğrenilen ders, söz defterindeki benzerler.
+  const ekler = env.YETKI ? [] : [await onundekiMetni(env, d, env.YANITLANAN).catch(() => ""), dersMetni({ dersler: (await dersOku(o).catch(() => ({ dersler: [] }))).dersler.filter((x) => !x.kendi || !celisir(x)) }, metin), sozMetni(metin)].filter(Boolean);
+  let harf = sabit + istek.content.length + ekler.join("").length + onceki.reduce((t, m) => t + m.content.length, 0);
   while (onceki.length > 2 && harf > ISTEK_HARF) harf -= onceki.shift().content.length; // en eskisi düşer
-  if (harf <= ISTEK_HARF) sistem.content += ders;
-  else harf -= ders.length;
+  while (ekler.length && harf > ISTEK_HARF) harf -= ekler.pop().length;
+  sistem.content += ekler.join("");
   while (onceki.length && harf > ISTEK_HARF) harf -= onceki.shift().content.length;
   const messages = [sistem, ...onceki, istek];
   const satirlar = [];
@@ -1280,7 +1284,7 @@ export async function asistanYanitla(o, yazi) {
           messages.push({ role: "assistant", content: cevap }, { role: "user", content: `(sistem) ${bosSoz ? "Hiçbir iş çalışmadı, yaptım ya da yapacağım deme. İş istediyse şimdi" : "Bunu yapabilirsin:"} \`yap\` aracıyla ${bosSoz ? "işi çağır" : "bagla, ekran, ayar ya da dugme_bas çağır"}. İş istemediyse sorusunu DURUM'dan yanıtla.` });
           continue;
         }
-        const yakin = yakinEkran(metin);
+        const yakin = yakinEkran(acikMetin);
         neden = bosSoz ? "bos" : "yapamam";
         if (yakin) {
           ekranlar.push(yakin);
@@ -1315,7 +1319,7 @@ export async function asistanYanitla(o, yazi) {
     }
   }
   if (!bitti) neden ||= sonHata.length ? "hata" : uyarilan ? "yapamam" : "yetismedi";
-  if (!bitti && (uyarilan || !disVeri)) yarimEkran ||= yakinEkran(metin, sonHata.length ? 2 : 1);
+  if (!bitti && (uyarilan || !disVeri)) yarimEkran ||= yakinEkran(acikMetin, sonHata.length ? 2 : 1);
   if (!bitti && yarimEkran) ekranlar.push(yarimEkran);
   else if (!bitti && uyarilan) sozunuYaz(uyarilan);
   else if (!bitti) satirlar.push(...(sonHata.length ? sonHata.map((x) => `⚠️ ${x.replace(/ (?:Ayarlar|Ekranlar|Düğmeler): .*/s, "")}`) : ["Bilgiyi topladım ama yanıtı yetiştiremedim, bir daha sorar mısın?"]));

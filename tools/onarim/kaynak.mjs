@@ -19,9 +19,11 @@ export function islevler(dosyalar) {
 }
 
 const sozleri = (m) => new Set(String(m).match(/\p{L}{4,}/gu) || []);
+/** Botun kendi yazıları. Söz defteri kod değil günlük konuşmadır: oradaki sözler sayılırsa kayıttaki aynı sözler maskesiz kalır. */
+export const botunYazilari = (dosyalar) => Object.keys(dosyalar).filter((ad) => ad !== "soz_defteri.js").map((ad) => dosyalar[ad]);
 /** Bozuk satırdaki kodda yazan sözler kalır, kayıttan gelenler maskelenir: yapay zekâ satırı tanır, içeriği görmez. */
 export function bozukMaske(satirlar, dosyalar) {
-  const bilinen = new Set(Object.values(dosyalar).flatMap((kod) => kod.match(/\p{L}+/gu) || []));
+  const bilinen = new Set(botunYazilari(dosyalar).flatMap((kod) => kod.match(/\p{L}+/gu) || []));
   return satirlar.map((s) => s.replace(/\p{L}+/gu, (w) => (bilinen.has(w) ? w : w.replace(/\p{L}/gu, "x"))).replace(/\d{5,}/g, (r) => "0".repeat(r.length)));
 }
 
