@@ -297,8 +297,9 @@ test("tek yanlı ayrıntının yanı yazılır, yüz ifadesi tarifte donmaz, ge�
   assert.ok(hep(yaz(BLADE, "Sağ bacağı protez koşucu yağmurda koşar"), /in place of the right lower leg/));
   assert.ok(hep(yaz(`${KOSUCU}, a black eye patch and a canvas bag slung over one shoulder`), /eye patch over the left eye and a canvas bag slung over the left shoulder/));
   assert.ok(hep(yaz(`${KOSUCU}, a thin scar across his cheek`), /scar across his left cheek/));
-  // Yanı yazılmış, iki yanı da olan ve insan olmayan değişmez.
-  for (const x of ["a prosthetic right leg", "a thin scar above his right eyebrow", "two prosthetic legs", "a red glove on one hand and a blue glove on the other"]) assert.ok(hep(yaz(`${KOSUCU}, ${x}`), new RegExp(x)), x);
+  assert.ok(hep(yaz(`${KOSUCU}, a deep cut across his cheek`), /cut across his left cheek/));
+  // Yanı yazılmış, iki yanı da olan, insan olmayan ve giysi kesimi değişmez; saçı gözünü örten ya da göz kırpan kişiye bant takılmaz.
+  for (const x of ["dark trousers cut at the knee", "black hair cut at the shoulder", "a long wool coat cut above the knee", "dark hair covering one eye", "a wide hat hiding one eye", "one eye closed", "a prosthetic right leg", "a thin scar above his right eyebrow", "two prosthetic legs", "a red glove on one hand and a blue glove on the other"]) assert.ok(hep(yaz(`${KOSUCU}, ${x}`), new RegExp(x)), x);
   // İfade cümlesi düşer, görünüş kalır.
   for (const x of ["; his expression is one of pure grit", ", with a look of fierce determination"]) {
     const m = yaz(`${KOSUCU}${x}`);
@@ -325,6 +326,8 @@ test("tek gözlü insanın gözü yüzünün ortasına yazılmaz; kucaklanan ça
     .map((x) => ({ yer: "", ara: "", seslendirme: "Yaşlı kaptan sisin içinde durmadan çanı çaldı!", prompt: `${x}. Close-up of the face, focusing on his single amber eye.` })) }, "sinematik", konu);
   const a = yaz(KAPTAN("one single amber eye in the middle of his face, a dark leather eye patch over the left eye"));
   assert.ok(a.sahneler.every((x) => /, an amber right eye, /.test(x.prompt) && /focusing on his amber eye/.test(x.prompt)) && !/middle of his face/.test(a.metin), a.metin);
+  assert.match(yaz(KAPTAN("one good amber eye"), undefined, "Yaşlı kaptan torununu çanla arar").metin, /an amber right eye, a dark leather eye patch over the left eye/);
+  assert.match(yaz(KAPTAN("one amber eye"), undefined, "Yaşlı kaptan torununu çanla arar").metin, /tall and weathered, one amber eye, /);
   assert.match(yaz(KAPTAN("one amber eye")).metin, /an amber right eye, a dark leather eye patch over the left eye/);
   assert.match(yaz(KAPTAN("one blue eye and one brown eye")).metin, /one blue eye and one brown eye/);
   assert.match(a.metin, /the brass bell, a heavy bell made of tarnished yellow brass/);
@@ -346,6 +349,11 @@ test("tarifi yazılmayan taşıt her sahnede aynı renktedir, yanan evdeki final
   assert.match(yaz([SUR, CIK, "She pushes the wet door open, shoulder first"])[0], /drives the motorcycle/);
   assert.match(yaz([SUR.replace("motorcycle", "car"), "She runs past the police car, legs driving", CIK])[0], /drives the car/);
   assert.match(yaz([SUR, ATLA, CIK], {}, "noir")[0], /drives the motorcycle/);
+  // Birleşik ad bölünmez, malzemesi belli tekneye ahşap yazılmaz.
+  const cift = (ad, oteki = ad) => yaz([`She steers the ${ad} hard to the side, leaning low`, `She pushes the ${oteki} off the rocks, back bending`, CIK]).slice(0, 2).map((x) => x.match(/(?:steers|pushes) the [\w -]*?(?= hard| off)/)[0]);
+  assert.deepEqual(cift("delivery van"), ["steers the dark blue delivery van", "pushes the dark blue delivery van"]);
+  assert.deepEqual(cift("old fishing boat", "boat"), ["steers the old brown wooden fishing boat", "pushes the brown wooden boat"]);
+  for (const x of ["rescue boat", "speed boat", "inflatable boat"]) assert.deepEqual(cift(x), [`steers the ${x}`, `pushes the ${x}`]);
   // "In open air between the bridge gap" köprünün kendisidir; koridordaki final yerinde kalır.
   const KORIDOR = "Inside the smoky hallway of the burning house";
   const b = yaz([SUR, ATLA, CIK, "She holds the inhaler to the lips of the sleeping man, leaning close"], { yerler: ["", "Elsewhere, in open air between the bridge gap", KORIDOR, KORIDOR] });

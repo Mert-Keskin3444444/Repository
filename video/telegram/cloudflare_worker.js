@@ -2476,17 +2476,22 @@ const cocukYasi = (metin) => metin.replace(YAS_EVRESI, "").replace(COCUK_ONLUGU,
 // "A carbon-fiber prosthetic running blade", "a bag slung over one shoulder": hangi yan olduğu yazılmazsa protez, bant ve yara izi kareden kareye yan
 // değiştirir. Konu "sağ bacağı" demiyorsa soldur.
 const TEK_YAN = /\b(over|on|across|through|in|around|above|below|under|along|behind)\s+(?:one|a single)\s+(eye|eyebrow|cheek|shoulder|ear|wrist|arm|forearm|knee|hand|ankle|leg|foot|thigh)\b(?![^.;]*\bthe other\b)/gi;
-const IZLI_YAN = /\b((?:scars?|birthmark|mole|tattoo|bandage|burn(?: mark)?|eye ?patch|cut)\b(?:(?!\b(?:left|right|both)\b)[^,.;]){0,30}?\b(?:his|her|its|the))\s+(eye|eyebrow|cheek|cheekbone|temple|shoulder|ear|wrist|forearm|arm|knee|hand|thigh)\b/gi;
+// "A red skirt cut above the knee" ve "hair cut at the shoulder" yara değildir.
+const IZLI_YAN = /\b((?:scars?|birthmark|mole|tattoo|bandage|burn(?: mark)?|eye ?patch|(?<=\ban?\s(?:deep|fresh|thin|small|long|shallow|bloody|healed|bleeding)\s)cut(?=\s+(?:on|across|over|along)\b))\b(?:(?!\b(?:left|right|both)\b)[^,.;]){0,30}?\b(?:his|her|its|the))\s+(eye|eyebrow|cheek|cheekbone|temple|shoulder|ear|wrist|forearm|arm|knee|hand|thigh)\b/gi;
 const PROTEZ = /\b((?:prosthetic|bionic|cybernetic|artificial|robotic|mechanical)\s+(?:[\w-]+\s+){0,2}?)(leg|arm|hand|foot|forearm|limb|blade)\b(?=\s*(?:[,.;]|$|(?:with|and|that|in|below|from|fitted|attached|ending|made)\b))/i;
 const GOZ_BANDI = /\beye ?patch\b(?=\s*(?:[,.;]|$|and\b))/i;
 // "Tek gözlü kaptan" için "one single amber eye in the middle of his face, a dark leather eye patch over the left eye" yazıldı: yüzün ortasına göz çizilir.
-const TEK_GOZ = /\b(?:(?:an?|one|his|her)\s+)?(?:single|lone|only|one)\s+(?:remaining\s+|good\s+)?((?:(?!and\b)[\w-]+,?\s+){0,3}?)eye\b(?!\s*patch)(?:\s+(?:in|at)\s+the\s+(?:middle|cent(?:er|re))\s+of\s+(?:his|her|its|the)\s+(?:face|forehead))?/i;
+// "Dark hair covering one eye" ve "with one eye closed" iki gözlü insandır: gözün eksik olduğunu yalnız single, only, yüzün ortası ya da yazılı bant söyler.
+const TEK_GOZ = /(?<!\b(?:cover(?:s|ing|ed)?|hid(?:es|ing|den)|shad(?:es|ing|owing)|wink(?:s|ing)|clos(?:es|ing)|over|across|obscur(?:es|ing)|fall(?:s|ing)\s+(?:over|across))\s+)\b(?:(?:an?|one|his|her)\s+)?(single|lone|only|one)\s+(remaining\s+|good\s+)?((?:(?!and\b)[\w-]+,?\s+){0,3}?)eye\b(?!\s*patch|\s+(?:is\s+|was\s+|half[\s-]+)?(?:closed|shut|hidden|covered|squint\w*|swollen|wink\w*|open|narrowed|obscured))(\s+(?:in|at)\s+the\s+(?:middle|cent(?:er|re))\s+of\s+(?:his|her|its|the)\s+(?:face|forehead))?/i;
 const YARATIK = /\b(?:cyclops|giant|monster|creature|alien|ogre|troll|robot|android|dragon)\b/i;
 const tekGozlu = (tarif, konu = "") => {
-  if (typeof tarif !== "string" || !TEK_GOZ.test(tarif) || YARATIK.test(tarif) || !insanMi(tarif) || /tepegöz/iu.test(konu)) return tarif;
-  const bant = tarif.match(/\beye ?patch\b[^,.;]*/i)?.[0] || "", kapali = bant.match(/\b(?:left|right)\b/i)?.[0].toLowerCase() || (/(?<!\p{L})sağ göz/iu.test(konu) ? "right" : "left");
+  const m = typeof tarif === "string" && tarif.match(TEK_GOZ);
+  if (!m || YARATIK.test(tarif) || !insanMi(tarif) || /tepegöz/iu.test(konu)) return tarif;
+  const bant = tarif.match(/\beye ?patch\b[^,.;]*/i)?.[0] || "";
+  if (!bant && !m[2] && !m[4] && /^one$/i.test(m[1]) && !/tek gözlü/iu.test(konu)) return tarif;
   if ((tarif.replace(/\beye ?patch\b[^,.;]*/gi, "").match(/\beyes?\b/gi) || []).length !== 1) return tarif;
-  return tarif.replace(TEK_GOZ, (_, renk) => `${/^[aeiou]/i.test(renk) ? "an" : "a"} ${renk}${kapali === "left" ? "right" : "left"} eye${bant ? "" : `, a dark leather eye patch over the ${kapali} eye`}`);
+  const kapali = bant.match(/\b(?:left|right)\b/i)?.[0].toLowerCase() || (/(?<!\p{L})sağ göz/iu.test(konu) ? "right" : "left");
+  return tarif.replace(TEK_GOZ, (_, a, b, renk) => `${/^[aeiou]/i.test(renk) ? "an" : "a"} ${renk}${kapali === "left" ? "right" : "left"} eye${bant ? "" : `, a dark leather eye patch over the ${kapali} eye`}`);
 };
 const tekYanli = (metin, konu = "") => {
   if (typeof metin !== "string") return metin;
@@ -2521,7 +2526,7 @@ const yazisizPaket = (ham, sabit, konu = "") => {
 };
 // "She drives the motorcycle", "She leaps the motorcycle across the void": tarifi hiçbir yerde yazmayan taşıt her sahnede başka renge boyanır. Bir
 // sahne rengini söylüyorsa ötekiler onu alır, söylemiyorsa hepsine aynı renk yazılır.
-const TASITLAR = [["motorcycle|motorbike|scooter|bicycle|bike", "dark green"], ["car|truck|van|pickup|jeep", "dark blue"], ["tractor", "red"], ["(?:row|sail|fishing |rowing )?boat|canoe|sled|sleigh|cart|wagon|carriage", "brown wooden"], ["kayak", "yellow"]];
+const TASITLAR = [["motorcycle|motorbike|scooter|bicycle|bike", "dark green"], ["car|(?:pickup )?truck|van|pickup|jeep", "dark blue"], ["tractor", "red"], ["(?:row|sail|fishing |rowing )?boat|canoe|sled|sleigh|cart|wagon|carriage", "brown wooden"], ["kayak", "yellow"]];
 const BASKA_TASIT = /\b(?:train|subway|cable|tram|railway|rail|dining|sleeping|freight|passenger|cargo|police|fire|toy|race|mine|roller|shopping|other|second|passing|parked|approaching|oncoming|rival|enemy|lead|ice|food|golf)\b/i;
 const tasitRengi = (p) => {
   if (!Array.isArray(p?.sahneler)) return p;
@@ -2530,15 +2535,25 @@ const tasitRengi = (p) => {
   for (const [adlar, varsayilan] of TASITLAR) {
     const [ad] = hepsi.join(" ").match(new RegExp(`\\b(?:${adlar})\\b`, "i")) || [];
     if (!ad || new RegExp(`\\b(?:${adlar})s?\\b`, "i").test(belli) || (/^(?:car|cart|wagon|carriage)$/i.test(ad) && /\b(?:trains?|locomotive|rails|railway|subway|tram)\b/i.test(`${belli} ${hepsi.join(" ")}`))) continue;
-    const obek = new RegExp(`\\b((?:rid(?:es|ing)|driv(?:es|ing)|steers?|pedals?|mounts?|straddles?|rows?|onto|on)\\s+an?|the|his|her|its)\\s+((?:(?!(?:and|of|with|in|on|to|from|by|at|into|onto|toward|towards|over|across|under|against|is|are)\\b)[\\w-]+,?\\s+){0,3}?)(${ad})\\b(?!['’-]?s?\\s+(?:sheds?|houses?|yards?|docks?|ramps?|drivers?|horns?|wash|parks?|keys?|lanes?|tracks?)\\b)`, "gi");
+    // "The fishing boat" ile sonraki sahnenin "the boat"u aynı teknedir.
+    const cekirdek = /boat$/i.test(ad) ? "(?:fishing |rowing |row|sail)?boat" : /truck$/i.test(ad) ? "(?:pickup )?truck" : ad;
+    const obek = new RegExp(`\\b((?:rid(?:es|ing)|driv(?:es|ing)|steers?|pedals?|mounts?|straddles?|rows?|onto|on)\\s+an?|the|his|her|its)\\s+((?:(?!(?:and|of|with|in|on|to|from|by|at|into|onto|toward|towards|over|across|under|against|is|are)\\b)[\\w-]+,?\\s+){0,3}?)(${cekirdek})\\b(?!['’-]?s?\\s+(?:sheds?|houses?|yards?|docks?|ramps?|drivers?|horns?|wash|parks?|keys?|lanes?|tracks?)\\b)`, "gi");
     const bulunan = hepsi.map((x) => [...x.matchAll(obek)]), obekler = bulunan.flat();
     const renk = (sifat) => (sifat.match(new RegExp(RENK_MALZEME.source, "gi")) || []).join(" ").toLowerCase(), renkler = new Set(obekler.map((m) => renk(m[2])).filter(Boolean));
     if (bulunan.filter((x) => x.length).length < 2 || renkler.size > 1 || obekler.some((m) => BASKA_TASIT.test(m[2]))) continue;
+    // Şişme bot, sürat teknesi ve kurtarma botu ahşap değildir.
+    if (!renkler.size && /wooden/.test(varsayilan) && obekler.some((m) => /\b(?:inflatable|rubber|speed|motor|rescue|patrol|life|fibergla\w+|plastic|power|jet)\b/i.test(m[2]))) continue;
     const yeni = [...renkler][0] || varsayilan;
     sahneler = sahneler.map((x, i) => {
       if (!bulunan[i].length || bulunan[i].some((m) => renk(m[2]))) return x;
       let ilk = true;
-      return { ...x, prompt: tekSatir(x.prompt).replace(obek, (m, bas, sifat, t) => (ilk ? ((ilk = false), `${bas.replace(/\ban$/i, "a")} ${sifat}${yeni} ${t}`) : m)) };
+      // Birleşik ad bölünmez: "the dark blue delivery van". Boy ve yaş sözü önde kalır: "the old red motorcycle".
+      return { ...x, prompt: tekSatir(x.prompt).replace(obek, (m, bas, sifat, t) => {
+        if (!ilk) return m;
+        ilk = false;
+        const on = sifat.match(/^(?:(?:old|new|small|little|tiny|big|large|huge|empty|long|heavy|battered|broken|fallen|same|open),?\s+)*/i)[0];
+        return `${bas.replace(/\ban$/i, "a")} ${on}${yeni} ${sifat.slice(on.length)}${t}`;
+      }) };
     });
   }
   return sahneler === p.sahneler ? p : { ...p, sahneler };
