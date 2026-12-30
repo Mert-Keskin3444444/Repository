@@ -267,6 +267,20 @@ def test_balikta_insan_bacagi_sorulur():
     assert 0.61 < d.ESIK["uzuv"] < 0.99 and d.onarim_metni(bas, soru) == ""
 
 
+def test_basi_olmayan_govde_geri_cevrilir():
+    """Başı silinen on dört karenin hepsi en çok 0,47, insanlı sağlam kareler en az 0,73 aldı (30 Aralık)."""
+    bas = "A weathered man of thirty with a red scarf and a beige linen coat. A dry desert."
+    sorulur = lambda bas, ozel, *a: ("bassiz", d.BASSIZ, True) in d.sahne_sorulari(bas, ozel, *a)
+    assert sorulur(bas, "He kneels on the cracked clay, digging with both hands. Medium shot.")
+    assert sorulur(bas, "He looks up at the sky. Close-up on his face.")
+    assert sorulur(bas, "He hugs the boy. Medium shot.", "A boy of nine with curly hair and a blue shirt")
+    # Başı işi gereği görünmeyen kişi başsız sayılmaz, hayvanda insan başı aranmaz
+    for ozel in ("He dives into the lake.", "He leans into the engine, turning a wrench.", "He buries his head in his hands.", "He opens the umbrella.", "He crawls under the truck."):
+        assert not sorulur(bas, f"{ozel} Medium shot."), ozel
+    assert not sorulur("A small red fox with a white tail. A snowy forest.", "The fox runs across the snow. Wide shot.")
+    assert d.ESIK["bassiz"] == 0.60
+
+
 def test_pantolonu_yazan_kahraman_ciplak_bacakli_cizilirse_geri_cevrilir():
     """Göçebe tarifinde pantolon yazarken montunun altında çıplak bacakla çizildi, denetçi geçirdi (29 Aralık): kusurlu on dokuz kare en çok 0,67."""
     gocebe = "A nomad in his thirties, his long fair hair tied back, wearing plain dark trousers, a sand-colored raincoat and dusty leather boots. A wide desert."

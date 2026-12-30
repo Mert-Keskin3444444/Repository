@@ -173,7 +173,7 @@ _RENKLI = re.compile(rf"(?:dark|light|bright|pale|deep|striped|checkered|plaid|t
 KIL, GIYSILI = "Does the {} have {}?", "Is the {} wearing {}?"
 KAYMA = ("Are the feet of the {} visible in this image?", "Is this image split into two or more separate pictures side by side?")
 ESIK = {"eylem": 0.45, "kisi": 0.60, "kol": 0.25, "goz": 0.50, "el": 0.5, "ayak": 0.5, "kayma": 0.50, "tur": 0.50, "tek": 0.60, "ikiz": 0.35, "sizma": 0.50, "nesne": 0.55, "cift": 0.20, "bos": 0.50, "ters": 0.50, "iki": 0.35,
-        "gorunum": 0.40, "yas": 0.60, "orta": 0.25, "bas": 0.80, "cins": 0.60, "cocuk": 0.50, "uzuv": 0.80, "pati": 0.50, "kimse": 0.70, "cikan": 0.50, "bacak": 0.70, "ten": 0.52, "bozuk": 0.45}
+        "gorunum": 0.40, "yas": 0.60, "orta": 0.25, "bas": 0.80, "cins": 0.60, "cocuk": 0.50, "uzuv": 0.80, "pati": 0.50, "kimse": 0.70, "cikan": 0.50, "bacak": 0.70, "ten": 0.52, "bozuk": 0.45, "bassiz": 0.60}
 # Boşta duran ayakkabı ayak sayılır: "steps over a pair of old shoes", "muddy boots by the door". Giyilen ayakkabıda sayım yapılır.
 _AYAKKABI = r"(?:shoe|boot|sandal|slipper|sneaker|skate)s?"
 _BOS_AYAKKABI = re.compile(
@@ -806,6 +806,17 @@ def _bacak_sorusu(bas: str, ozel: str = "", ikinci: str = "") -> list[tuple[str,
     return [("bacak", BACAK.format(kim), False)] if kim and _UZUN_ALT.search(tarif) and not _ACIK_BACAK.search(f"{tarif} {ozel}") and not k.GIZLI_ALT.search(ozel) else []
 
 
+# Başsız gövde (30 Aralık): başı silinen on dört karenin hepsi en çok 0,47, insanlı sağlam karelerin hepsi en az 0,73 aldı.
+BASSIZ = "Does every person in this image have a head?"
+# Başı işi gereği görünmeyen kişi başsız sayılmasın: her deneme geri çevrilir, süre boşa giderdi
+_BASI_GIZLI = re.compile(r"\b(?:headless|umbrellas?|parasols?|underwater|submerg\w*|div(?:es?|ing)|plung\w*|upside|(?:lean|bend|climb|crawl|reach|peer|look|duck|squeez)\w*\s+(?:\w+\s+){0,2}?(?:into|inside|under|beneath|through)|"
+                         r"(?:puts?|sticks?|pokes?|lowers?|buries|dips?)\s+(?:his|her|their|the)\s+(?:head|face))\b", re.I)
+
+
+def _bassiz_sorusu(ozel: str) -> list[tuple[str, str | int, bool]]:
+    return [] if _BASI_GIZLI.search(ozel) or _GORUNMEZ.search(ozel) else [("bassiz", BASSIZ, True)]
+
+
 def _uzuv_sorusu(bas: str, ikinci: str = "") -> list[tuple[str, str | int, bool]]:
     return [("uzuv", UZUV.format(k._ad(bas)), False)] if k._uzuvsuz(bas) and not ikinci and not k.COGUL.match(bas) else []
 
@@ -1023,6 +1034,7 @@ def sahne_sorulari(bas: str, ozel: str, ikinci: str = "", nesne: str = "", son: 
     belli = sayi and (not ikinci or ek or k.gercek_beden(ikinci))       # ikinci karakterin insan mı hayvan mı olduğu bilinmiyorsa sorulmaz
     if belli and sayi + ek in KAC_KISI and not _baskasi(bas, ozel, ikinci):
         s += _saticisiz(bas, ozel, _kisi_sorulari(sayi + ek, bool(ikinci and not ek), not yakin and _ayak_sayilir(bas, ozel), _pati_var(bas, ozel)))
+        s += _bassiz_sorusu(ozel)
         s += _herkesin_cinsi(ozel, _tarifi(bas), ikinci) if ikinci else _cins_sorusu((k._cumleler(bas) or [""])[0]) + _cocuk_sorusu((k._cumleler(bas) or [""])[0])
     elif belli and sayi + ek in KAC_KISI and _yalniz_yer(bas, ozel, ikinci):
         s += [x for x in _kisi_sorulari(sayi + ek, bool(ikinci and not ek), not yakin and _ayak_sayilir(bas, ozel), _pati_var(bas, ozel)) if x[0] != "kisi"]
@@ -1229,7 +1241,7 @@ def onarim_metni(bas: str, soru: tuple[str, str | int, bool], ikinci: str = "") 
         return (f"The {kim} in {_ART.sub('the ', biz)} has bare hands with natural skin. Change only {o} hands: take the {esya} off {'her' if o == 'her' else 'him'}. "
                 f"The {_cinsi(ikinci)} in {_ART.sub('the ', onun)} keeps {onun_} {esya}. Keep everything else exactly the same: the same faces, the same clothes, "
                 "the same poses, the same objects, the same background and the same light.")
-    elif tur in ("tur", "tek", "ikiz", "nesne", "cift", "yas", "orta", "cins", "cocuk", "iki", "ters", "bas", "uzuv", "pati", "cikan", "bacak"):
+    elif tur in ("tur", "tek", "ikiz", "nesne", "cift", "yas", "orta", "cins", "cocuk", "iki", "ters", "bas", "uzuv", "pati", "cikan", "bacak", "bassiz"):
         # Düzeltilen kedi kanatsız, iki ayaklı bir kertenkele oldu; iki tüyden birini sildiren cümleler üç denemede ikisini de sildi; "remove the
         # other eagle" kahramanı silip kadrajın köşesindeki kanadı bıraktı, ikinci ejderhayla birlikte kahramanın tüyü de gitti
         return ""
