@@ -123,6 +123,75 @@ const ALANLAR = new Set(alanlari(ornekKayit()));
 /** Dosyanın kendi bildirdiği ve başka dosyadan aldığı adlar: işlev burada yalnız bu adlarla ya da o.a üzerinden çağrılabilir. */
 const gorunenAdlar = (kod) => new Set([...bildirimler(kod).keys(), ...[...kod.matchAll(/\bimport\b([^;"'`]*)\bfrom\b/g)].map((m) => m[1])].flatMap((x) => x.match(/[\w$]+/g) || []));
 
+const ATAMA = String.raw`\s*(?:=(?![=>])|(?:[-+*/%&|^]|\*\*|<<|>>>?|&&|\|\||\?\?)=|\+\+|--)`;
+const ATANIR = new RegExp(`^${ATAMA}`), ZINCIRI_ATANIR = new RegExp(String.raw`^(?:\s*\??\.\s*[\w$]+|\s*(?:\?\.)?\[[^\]\n]*\])*${ATAMA}`);
+const PENCERE = 600;
+/** Metnin sonunda açık kalan ayraçların yerleri, en içteki önce. */
+function acikKalanlar(metin) {
+  const yerler = [];
+  for (let i = metin.length - 1, derin = 0; i >= 0; i--) {
+    if (/[)\]}]/.test(metin[i])) derin++;
+    else if (/[([{]/.test(metin[i]) && --derin < 0) (derin = 0), yerler.push(i);
+  }
+  return yerler;
+}
+/** "a.b[0]" gibi bir ifadenin başladığı yer. */
+function ifadeBasi(metin) {
+  let i = metin.length;
+  for (;;) {
+    const ayrac = metin.slice(0, i).match(/[)\]]\s*$/), ad = metin.slice(0, i).match(/[\w$]+\s*$/);
+    if (ayrac) {
+      let derin = 0;
+      for (i = ayrac.index; i >= 0; i--) if (/[)\]}]/.test(metin[i])) derin++; else if (/[([{]/.test(metin[i]) && !--derin) break;
+      if (i < 0) return 0;
+    } else if (ad) i = ad.index;
+    else return i;
+    const nokta = metin.slice(0, i).match(/\??\.\s*$/);
+    if (nokta) i = nokta.index;
+    else if (ad && !ayrac) return i;
+  }
+}
+/** Ayırma hedefi mi: [k.durum] = ..., ({ x: k.durum } = ...), for ([k.durum] of ...). sayac[k.durum] = 1 alanı yalnız okur. */
+function ayirmaHedefi(once, sonra) {
+  let kalan = sonra;
+  for (const yer of acikKalanlar(once).slice(0, 8)) {
+    let derin = 0, i = 0;
+    for (; i < kalan.length; i++) if (/[([{]/.test(kalan[i])) derin++; else if (/[)\]}]/.test(kalan[i]) && --derin < 0) break;
+    kalan = kalan.slice(i + 1);
+    const dizin = once[yer] === "[" && /[\w$)\]]\s*(?:\?\.\s*)?$/.test(once.slice(0, yer)) && !/\b(?:const|let|var|return|of|in)\s*$/.test(once.slice(0, yer));
+    if (dizin) return false;
+    if (once[yer] !== "(" && /^\s*(?:=(?![=>])|(?:of|in)\b)/.test(kalan)) return true;
+  }
+  return false;
+}
+/**
+ * Adı bir işlevle aynı olan kayıt alanına ("durum", "kanal") yazan yerlerin sayısı: [{ durum: 3 }, ...]. Alan yalnız okunur; atama, ++, delete,
+ * nesne anahtarı, ayırma ve adı yazı olarak taşımak ("durum") yazmak sayılır. Metin üç hâliyle okunur: olduğu gibi, yorumsuz, yazıları boşaltılmış.
+ */
+export function alanaYazan(kod, adlar) {
+  const yorumsuz = kod.replace(/\/\*[\s\S]*?\*\//g, " ").replace(/(^|[^:"'`\\])\/\/[^\n]*/g, "$1");
+  const bos = (x) => x.replace(/"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'/g, (t) => (adlar.includes(t.slice(1, -1)) ? t : `${t[0]}${"_".repeat(t.length - 2)}${t[0]}`));
+  return [kod, yorumsuz, bos(yorumsuz)].map((metin) => {
+    const say = {};
+    for (const m of metin.matchAll(new RegExp(`(?<![\\p{L}\\w$])(?:${adlar.join("|")})(?![\\p{L}\\w$])`, "gu"))) {
+      let once = metin.slice(Math.max(0, m.index - PENCERE), m.index).trimEnd(), sonra = metin.slice(m.index + m[0].length, m.index + m[0].length + PENCERE), alan = /(?<!\.\.)\.$/.test(once);
+      const tirnak = once.match(/["'`]$/)?.[0];
+      if (tirnak && sonra.startsWith(tirnak)) {
+        const uye = once.match(/(?<=[\w$)\]]\s*)(?:\?\.\s*)?\[\s*["'`]$/), kapanis = sonra.match(/^["'`]\s*\]/);
+        if (!uye || !kapanis) { say[m[0]] = (say[m[0]] || 0) + 1; continue; } // adı yazı olarak taşımak: k[ad] = ... diye yazılabilir
+        (once = once.slice(0, uye.index)), (sonra = sonra.slice(kapanis[0].length)), (alan = true);
+      } else if (alan) once = once.replace(/\??\.$/, "");
+      const bas = alan ? once.slice(0, ifadeBasi(once)) : once;
+      const yazar = /(?:\bdelete\b[^;]*|(?:\+\+|--)[\s(]*)$/.test(bas) || ayirmaHedefi(bas, sonra) || (alan
+        ? ATANIR.test(sonra) || /\bfor\s*(?:await\s*)?\(\s*$/.test(bas) && /^\s*(?:of|in)\b/.test(sonra)
+        : /(?:[{,]|\bObject\.assign\(|\b[gs]et)$/.test(once) && !/\$\{$/.test(once) && (/^\s*[:(]/.test(sonra) || /assign\($/.test(once) || (/^\s*[,}]/.test(sonra) && ((y) => y !== undefined && once[y] === "{" && once[y - 1] !== "$")(acikKalanlar(once)[0])))
+          || (!/\b(?:const|let|var|function|class|case)$/.test(once) && !/["'`\p{L}]$/u.test(once) && ZINCIRI_ATANIR.test(sonra)));
+      if (yazar) say[m[0]] = (say[m[0]] || 0) + 1;
+    }
+    return say;
+  });
+}
+
 /** Satırlarda değer ya da çağrı olarak geçen tehlikeli adlar. Türkçe cümle içindeki "zamanla" ya da "bak", kaydın alanı ve çağrılmayan, o dosyada işlev olmayan yerel ad sayılmaz. */
 function anilanlar(satirlar, adlar, gorunen) {
   const ad = `(${[...adlar].join("|")})(?![\\p{L}\\w])`;
@@ -130,8 +199,9 @@ function anilanlar(satirlar, adlar, gorunen) {
   return satirlar.flatMap((s) =>
     [...s.matchAll(desen)].filter((m) => {
       const adi = m[1] || m[2], yer = m.index + m[0].lastIndexOf(adi), once = s.slice(0, yer).trimEnd(), sonra = s.slice(yer + adi.length);
-      if (/(?<![\w$])a\s*\??\.$/.test(once)) return true;
-      if (/["'`.]$/.test(once)) return Boolean(m[1]) || !ALANLAR.has(adi) || /^\s*=(?![=>])/.test(sonra); // k.durum okunur, k.durum() ve k.durum = okuma değildir
+      const siralama = /\(\s*a\s*,\s*b\s*\)\s*=>/.test(once) && !/\bo\s*\??\.\s*a\s*\??\.$/.test(once); // (a, b) => a.durum: buradaki a sıralanan kayıttır, botun kendisi değil
+      if (/(?<![\w$])a\s*\??\.$/.test(once) && !siralama) return true;
+      if (/["'`.]$/.test(once)) return Boolean(m[1]) || !ALANLAR.has(adi); // k.durum okunur, k.durum() okuma değildir; alana yazmak alanaYazan'da
       return Boolean(m[1]) || gorunen.has(adi) || /\{[^{}]*$/.test(once) && /^[^{}]*\}\s*=(?!=)/.test(sonra);
     }).map((m) => m[1] || m[2]),
   );
@@ -339,6 +409,12 @@ export function sinirla(dosyalar, yeni, tur = "hata", { adDegisir = false } = {}
   const { hepsi, kotu } = tehlikeliIslevler(dosyalar);
   const cagri = eksilt(asil.flatMap((f) => anilanlar(f.eklenen, kotu, gorunenAdlar(yeni[f.ad]))), asil.flatMap((f) => anilanlar(f.cikan, kotu, gorunenAdlar(dosyalar[f.ad]))));
   if (cagri.length) return { hata: `Korunan yere dokunuyor: ${cagri[0]} kayıtları, YouTube'u ya da podu değiştirir, yeni çağrısı eklenemez` };
+
+  const alanlar = [...ALANLAR].filter((x) => kotu.has(x));
+  for (const { ad } of alanlar.length ? asil : []) {
+    const once = alanaYazan(dosyalar[ad], alanlar), simdi = alanaYazan(yeni[ad], alanlar), alan = alanlar.find((x) => simdi.some((say, i) => (say[x] || 0) > (once[i][x] || 0)));
+    if (alan) return { hata: `Korunan yere dokunuyor: kaydın "${alan}" alanı yalnız okunur, değiştirilemez ve başka bir şeye ad olamaz` };
+  }
 
   const artan = (desen) => eklenen.filter((s) => desen.test(s)).length > cikan.filter((s) => desen.test(s)).length;
   // Satıra bölünmüş yazım: eklenen satırlar arka arkaya da okunur.
