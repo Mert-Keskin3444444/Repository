@@ -275,6 +275,13 @@ export function kapidanGecir(dosyalar, bloklar, tur = "hata") {
     if (s.hata) return { hata: `${b.dosya}: ${s.hata}` };
     yeni[b.dosya] = s.kod;
   }
+  return sinirla(dosyalar, yeni, tur);
+}
+
+/** Değişmiş dosyalar kapıdan geçer mi? yeni: { ad: kod }, yalnız değişenler. Dönen: { yeni, satir } ya da { hata: neden }. */
+export function sinirla(dosyalar, yeni, tur = "hata") {
+  const kapaliDosya = Object.keys(yeni).find((ad) => !Object.hasOwn(dosyalar, ad) || !ACIK(ad));
+  if (kapaliDosya) return { hata: `${kapaliDosya} korunan dosya, değiştirilemez` };
   const farklar = Object.entries(yeni).map(([ad, kod]) => ({ ad, ...fark(dosyalar[ad], kod) }));
   const sinir = SINIR[tur], satir = farklar.reduce((n, f) => n + f.eklenen.length + f.cikan.length, 0);
   if (!satir) return { hata: "Yama hiçbir şeyi değiştirmiyor" };

@@ -25,6 +25,20 @@ export function bozukMaske(satirlar, dosyalar) {
   return satirlar.map((s) => s.replace(/\p{L}+/gu, (w) => (bilinen.has(w) ? w : w.replace(/\p{L}/gu, "x"))).replace(/\d{5,}/g, (r) => "0".repeat(r.length)));
 }
 
+/** Bu sırada çalışan, değiştirilebilen işlevler: [{ ad, satir, dosya, kimlik, govde }] */
+export const calisanlar = (dosyalar, kosan) =>
+  Object.entries(islevler(dosyalar)).flatMap(([dosya, l]) => {
+    const govde = bildirimler(dosyalar[dosya]);
+    return l.filter((x) => kosan[dosya]?.includes(x.ad) && !DAGITICI.has(x.ad)).map((x) => ({ ...x, dosya, kimlik: `${dosya}:${x.ad}`, govde: govde.get(x.ad) || "" }));
+  });
+/** Yazıyı bozan işlev çoğu kez izde yoktur: yazdığı sözlerden bulunur, en çok iki işlev. */
+export function yazanIslevler({ dosyalar, bozuk = [], kosan = {}, liste = calisanlar(dosyalar, kosan) }) {
+  const aranan = sozleri(bozuk.join(" "));
+  if (!aranan.size) return [];
+  const uyan = (x) => [...sozleri(x.govde)].filter((s) => aranan.has(s)).length;
+  return liste.map((x) => ({ x, n: uyan(x) })).filter((y) => y.n > 0).sort((a, b) => b.n - a.n || a.x.govde.length - b.x.govde.length).filter((y, i, l) => i < 2 && y.n >= 0.75 * l[0].n).map((y) => y.x);
+}
+
 /**
  * Hatanın kaynağı. bozuk: ekrandaki kusurlu satırlar; kosan: o sırada çalışan işlevler; istenen: yapay zekânın okumak istedikleri ("panel.js:tarih").
  * Dönen: { kaynak, kalan: gösterilmeyen işlevlerin adları }.
@@ -40,15 +54,9 @@ export function hataKaynagi({ dosyalar, hata, bozuk = [], kosan = {}, istenen = 
     parcalar.push(`// ${dosya}, lines ${p.bas}-${p.son}\n${p.metin}`);
     return true;
   };
-  const liste = Object.entries(islevler(dosyalar)).flatMap(([dosya, l]) => {
-    const govde = bildirimler(dosyalar[dosya]);
-    return l.filter((x) => kosan[dosya]?.includes(x.ad) && !DAGITICI.has(x.ad)).map((x) => ({ ...x, dosya, kimlik: `${dosya}:${x.ad}`, govde: govde.get(x.ad) || "" }));
-  });
+  const liste = calisanlar(dosyalar, kosan);
   for (const x of liste.filter((y) => istenen.includes(y.kimlik))) ekle(x.dosya, x.satir, 90, sinir);
-  // Yazıyı bozan işlev çoğu kez izde yoktur: yazdığı sözlerden bulunur.
-  const aranan = sozleri(bozuk.join(" "));
-  const uyan = (x) => [...sozleri(x.govde)].filter((s) => aranan.has(s)).length;
-  const yazan = aranan.size ? liste.map((x) => ({ x, n: uyan(x) })).filter((y) => y.n > 0).sort((a, b) => b.n - a.n || a.x.govde.length - b.x.govde.length).filter((y, i, l) => i < 2 && y.n >= 0.75 * l[0].n).map((y) => y.x) : [];
+  const yazan = yazanIslevler({ dosyalar, bozuk, kosan, liste });
   for (const x of yazan) ekle(x.dosya, x.satir, 90, sinir);
   for (const [sira, c] of izi(hata.yigin).slice(0, 5).entries()) if (!sira || !DAGITICI.has(c.islev)) ekle(c.dosya, c.satir, sira ? 40 : 90, sinir);
   // Gösterilen kodun çağırdığı küçük yardımcılar: neden çoğu kez bir adım ötededir.

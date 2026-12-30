@@ -291,6 +291,7 @@ test("boş vakitte arama: eski kayıtta kapanan ekran bulunur, sağlam ekranda h
 });
 
 // Ölçümde gerçek modelin yazdığı biçimler: doğru yazılmış kod, adımları başka biçimde yazdığı için geri çevriliyordu.
+process.env.HAZIR_YAMA = "0"; // aşağıda yapay zekâya giden istem denenir; yapay zekâsız onarım hazir_yama.test.mjs'de
 /** Yapay zekâya giden ilk istemler; yanıtlar sırayla verilir, bitince susar. */
 async function istemleri(ad, yanitlar = []) {
   const bot = await bozukBot(HATALAR.find((h) => h[0] === ad), saglam), sorulan = [];
