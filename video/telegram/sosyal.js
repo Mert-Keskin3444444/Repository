@@ -469,14 +469,15 @@ export async function sosyalKomutu(cmd, parts, o) {
 /** Yayın günlüğü için kısa durum. Günlük herkese açıktır: hesabın adı, adresi ve kimliği yazılmaz. */
 export async function baglantiDurumu(o) {
   const gunler = (ms) => Math.round(ms / 86400000);
-  const [{ token, kapali, biter, kalici }, { baglantilar, hesaplar }] = await Promise.all([o.a.ytOturum(o.env), hesapOku(o)]);
+  const [{ token, kapali, biter, kalici }, { baglantilar, hesaplar, kimlikler }] = await Promise.all([o.a.ytOturum(o.env), hesapOku(o)]);
   const izin = kalici ? "süresiz izin" : biter ? `izin ${gunler(biter - Date.now())} gün sonra dolar` : "izin süresi bilinmiyor";
   const bagli = o.env.YOUTUBE_BAGLANDI ? `, bottan bağlanalı ${gunler(Date.now() - o.env.YOUTUBE_BAGLANDI)} gün` : "";
   return [
     `YouTube ${token ? "açık" : kapali ? "kapalı" : "yanıt vermedi"} (${izin}${bagli})`,
     ...baglantilar.map((b) => `Buffer anahtarı ${b.bozuk ? "geçersiz" : b.ret ? "bir kez tanınmadı" : "sağlam"}`),
     ...hesaplar.map((h) => `${h.platform} ${h.yok ? "Buffer'da görünmüyor" : h.kopuk ? "kopuk" : engeli(h) && !h.ana ? "yükleme almıyor" : h.acik ? "sağlam" : "kapalı"}${h.biter ? ` (izin ${gunler(h.biter - Date.now())} gün sonra dolar)` : ""}`),
-  ].join("; ");
+    hesaplar.length ? "" : `başka hesap yok, şimdiye dek bağlanan: ${Object.keys(kimlikler).length}`, // sıfırdan büyükse kaldırılmış ya da kaybolmuştur
+  ].filter(Boolean).join("; ");
 }
 
 const YAKIN_MS = 2 * 86400000;

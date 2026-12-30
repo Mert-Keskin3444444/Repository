@@ -83,13 +83,16 @@ export function kocDersi(videolar) {
   return iyi ? `${iyi.ders}; böyle yazılan ${iyi.n} video ötekilerden daha çok izlendi.` : "";
 }
 
-const RAPOR_YOK = { 403: "YouTube oturumunda izlenme raporu izni yok", api: "Google Cloud'da YouTube Analytics API açılmamış" };
-/** Raporu Mert'in bir kez açması gereken yer: { neden, tus }; öteki hatalar (kota, ağ) kendiliğinden geçer, null döner. */
+const RAPOR_YOK = { izin: "YouTube oturumunda izlenme raporu izni yok", api: "Google Cloud'da YouTube Analytics API açılmamış" };
+/**
+ * Raporu Mert'in bir kez açması gereken yer: { neden, tus }. Yeniden bağlama yalnız Google "bu oturumda o izin yok" deyince istenir:
+ * nedeni bilinmeyen 403'te de istenince Mert bağladığı hâlde ekranlar her gün yeniden bağlatıyordu. Öteki hatalarda null döner.
+ */
 export const raporEksigi = (env, koc) =>
   RAPOR_YOK[koc?.hata]
     ? koc.hata === "api"
       ? { neden: `${RAPOR_YOK.api}. Aşağıdaki sayfada bir kez "Etkinleştir"e (Enable) bas, YouTube'u yeniden bağlaman gerekmez`, tus: { text: "📈 İzlenme Raporunu Aç", url: raporSayfasi(env) } }
-      : { neden: RAPOR_YOK[403], tus: { text: "🔑 Rapor İznini Ver", callback_data: "/youtube_bagla" } }
+      : { neden: RAPOR_YOK.izin, tus: { text: "🔑 Rapor İznini Ver", callback_data: "/youtube_bagla" } }
     : null;
 /** YouTube yeniden bağlanınca: ölçüm ertesi günü beklemez, ekranlar verilmiş izni yeniden istemez. */
 export async function kocTazele(kv) {
@@ -106,8 +109,12 @@ async function rapor(token, ek) {
   try {
     const r = await fetch(`https://youtubeanalytics.googleapis.com/v2/reports?${q}`, { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(10000) });
     const d = await r.json();
-    // "api": rapor servisi Google Cloud'da hiç açılmamış. YouTube'u yeniden bağlamak onu açmaz, bu yüzden izin eksiğinden (403) ayrılır.
-    if (!r.ok) return { hata: /SERVICE_DISABLED|accessNotConfigured/.test(JSON.stringify(d.error ?? "")) ? "api" : String(r.status) };
+    // "api": rapor servisi Google Cloud'da hiç açılmamış, YouTube'u yeniden bağlamak onu açmaz. "izin": oturum rapor izni olmadan verilmiş.
+    if (!r.ok) {
+      const nedenler = [...(d.error?.details || []), ...(d.error?.errors || [])].map((x) => x.reason).filter((x) => /^\w{1,60}$/.test(x));
+      const biri = (desen) => nedenler.some((x) => desen.test(x));
+      return { hata: biri(/^(?:SERVICE_DISABLED|accessNotConfigured)$/) ? "api" : biri(/^(?:ACCESS_TOKEN_SCOPE_INSUFFICIENT|insufficientPermissions)$/) ? "izin" : [r.status, nedenler[0]].filter(Boolean).join(" ") };
+    }
     return { satirlar: d.rows || [] };
   } catch {
     return { hata: "ağ" };
