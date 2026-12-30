@@ -304,7 +304,7 @@ test("kahramanı iki kişi olan filmde ikincisi kaybolmaz: istek onu ister, eksi
   assert.match(eksigi(p({}, "Savaşçılar ve kurt")), /iki savaşçı/);
   // İkinci savaşçı görünüyorsa, kahraman tek kişiyse ya da "iki" başka bir şeyi sayıyorsa kusur yoktur.
   assert.equal(eksigi(p({ ikinci: KURT, ucuncu: IKINCI, sahneler: paket([eylem[0].replace("He hauls", "He and the second warrior haul"), ...eylem.slice(1)]).sahneler })), "");
-  for (const [konu, kahraman] of [[KENT, "genç bir savaşçı"], ["Limanda bir çırak zinciri çeker", "Genç çırak ve yanındaki iki işçi"], ["İki çocuk babası bir işçi", "İki çocuk babası bir işçi"], ["İki asker botu bulan adam", "yaşlı adam"], ["Adam ve kurdu, iki dost", "iki dost"]]) assert.equal(eksigi(p({}, kahraman), konu), "", kahraman);
+  for (const [konu, kahraman] of [[KENT, "genç bir savaşçı"], ["Limanda bir çırak zinciri çeker", "Genç çırak ve yanındaki iki işçi"], ["İki çocuk babası bir işçi", "İki çocuk babası bir işçi"], ["İki asker botu bulan adam", "yaşlı adam"], ["Adam ve kurdu, iki dost", "iki dost"], ["İki yolcu taşıyan pilot dağa iner", "iki yolcu taşıyan pilot"], ["İki asker arkadaşını taşıyan doktor", "iki asker arkadaşını taşıyan doktor"]]) assert.equal(eksigi(p({}, kahraman), konu), "", kahraman);
   // İstek ikinci savaşçıyı baştan ister; tek kahramanlı hikâyenin isteği değişmez.
   const istek = (kahraman) => goruntuIstegi(KENT, { kurgu: { kahraman }, sahneler: SOZLER.slice(0, 3).map((x) => ({ olay: x, seslendirme: x })) }, TARZLAR.sinematik, { sahne: 3, sure: 15, yayin: "short" });
   assert.match(istek("iki savaşçı ve bir kurt"), /kahramanı iki kişi \(savaşçı\).*"ikinci" null kalmaz/);
@@ -336,6 +336,9 @@ test("iki yaşlı işçinin tarifi çocuğun sahnesine yazılmaz, sözlerin anla
   assert.ok(a.kusurlar.some((k) => TEKNE.test(k)), a.kusurlar.join());
   // Teknesi yazılan film, sözde ya da konuda anılmayan tekne kusur değildir; "gemici", "trend" araç sayılmaz.
   for (const x of [{ dunya: RIHTIM.replace("wooden docks", "an old fishing boat at the wooden docks") }, { sozler: soz.map((s) => s.replace("tekneyi", "zinciri").replace("tekne", "halat")) }, { konu: "Genç bir çırak limanda zinciri çeker" }, { konu: "Gemrik'te trend olan çırak", sozler: ["Bu trend nereden çıktı?", "Trend büyüdü ve herkes geldi!", "Trend bitti ama o kaldı."] }]) assert.ok(!yaz(x).kusurlar.some((k) => /görüntüde hiç yok/.test(k)), JSON.stringify(x));
+  // "Tren hiç gelmedi" diyen filmde tren istenmez.
+  const GAR = { dunya: "A quiet old railway platform with wet grey tiles, iron benches on the left, a brick waiting room on the right, pale morning light", konu: "Tren garında bekleyen köpek sahibini arar" };
+  for (const [soz2, istenir] of [["Ama o tren hiç gelmedi.", false], ["Son treni kaçırdı!", false], ["Gelen tren artık yok.", false], ["Tren durdu ve kapıları açıldı!", true]]) assert.equal(yaz({ ...GAR, sozler: ["Bu köpek kimi bekliyor?", soz2, "Yine de her sabah oradaydı."] }).kusurlar.some((k) => /görüntüde hiç yok/.test(k)), istenir, soz2);
   // Uzay gemisinin koridoru, arabanın direksiyonu taşıtın kendisidir; adı konudan seçilir.
   const uzay = (dunya, konu, arac) => yaz({ dunya, konu, sozler: [`Bu ${arac} neden durdu?`, "Işıklar birer birer söndü!", `Sonunda ${arac} yeniden çalıştı!`] }).kusurlar.find((k) => /görüntüde hiç yok/.test(k)) || "";
   assert.equal(uzay("Interior of a narrow spacecraft corridor, ribbed metal walls, dim amber emergency lights, dark steel floor", "Mühendis uzay gemisini onarır", "gemi"), "");

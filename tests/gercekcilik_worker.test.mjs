@@ -569,7 +569,7 @@ test("atölyenin içinde ikinci atölye ve odanın ortasında deniz çizilmez, k
   assert.match(yaz(undefined, { dunya: ATOLYE.replace("the workshop stands on the right", "the workshop door stands on the right") })[0], /shows through the windows on the left, the workshop door stands on the right/);
   assert.match(yaz(undefined, { dunya: "A dim seaside workshop on a cliff. The stormy sea lies on the left, the workshop stands on the right. Twilight" })[0], /The stormy sea lies on the left, the workshop stands on the right/);
   // Suya giren ya da teknedeki kahraman denizde kalır; kahramanın giydiği kumaş eşya sayılmaz.
-  for (const x of ["He swims through the dark waves, arms driving", "He stands in the small boat, holding the sail cloth", "He holds his breath under the surface, cheeks puffed"]) assert.match(yaz(x)[2], /out in the stormy sea/, x);
+  for (const x of ["He stands waist-deep, gripping the sail cloth", "He holds the sail cloth knee-deep in foam", "He swims through the dark waves, arms driving", "He stands in the small boat, holding the sail cloth", "He holds his breath under the surface, cheeks puffed"]) assert.match(yaz(x)[2], /out in the stormy sea/, x);
   assert.doesNotMatch(yaz(undefined, { karakter: TERZI.replace("charcoal grey heavy canvas apron", "heavy cream canvas apron") })[1], /Key object/);
 });
 
@@ -599,18 +599,34 @@ test("gündüz sahnesi sokak lambasıyla aydınlanmaz; gece filminde, dünyasın
   assert.match(yaz(SOKAK.replace("A pale grey morning sky, steady rain falling, soft diffused morning light", "Night, a dark sky, steady rain falling")), /dim street lamp/);
   assert.match(yaz(SOKAK.replace("wet and reflective", "wet and reflective, with iron street lamps")), /dim street lamp/);
   assert.match(yaz(undefined, "A broken street lamp blocks the alley"), /A broken street lamp blocks/);
+  // Cümlede kişinin işi varsa yalnız lambanın yan cümlesi düşer.
+  assert.match(yaz(undefined, "A street lamp flickers beside her, she lifts the wooden box"), /heaving\. She lifts the wooden box\. The walls/);
+  assert.match(yaz(undefined, "A street lamp lights her wet face"), /A street lamp lights her wet face/);
 });
 
 test("sözlerin genç dediği kahraman kırkına yakın çizilmez, dev kumaşa kol boyu yazılmaz", () => {
   const TERZI = "A man in his late 30s, lean build, weathered face with deep lines, hazel eyes, short dark hair, wearing a long charcoal linen tunic, dark olive canvas trousers and worn brown leather boots";
   const IPEK = { ad: "the massive silk fabric", tarif: "a colossal, billowing sheet of lavender silk, arm-long and incredibly lightweight, catching the wind" };
   const yaz = (kahraman, { karakter = TERZI, nesne = IPEK } = {}) => olc({ ...paket({ karakter, nesne, kurgu: { kahraman } }, { prompt: "He pins the massive silk fabric to the bridge, shoulders heaving. Waist-up medium tracking shot, 35mm lens" }) }, "duygu", "Köprüde bir terzi ipek kumaşı yere iğneler").metin;
-  for (const k of ["Genç terzi ve köprüdeki küçük kuş", "sokakta yaşayan genç adam", "genç bir kadın pilot"]) assert.match(yaz(k), /A man in his mid 20s, lean build, young face, hazel eyes/, k);
+  for (const k of ["Genç terzi ve köprüdeki küçük kuş", "sokakta yaşayan genç adam", "genç bir kadın pilot", "genç terzi Ayşe", "genç ama yorgun işçi", "Genç okçu kız"]) assert.match(yaz(k), /A man in his mid 20s, lean build, young face, hazel eyes/, k);
   // Genç olan başkasıysa, sözler genç demiyorsa, saçı kırsa ya da otuzlarının başındaysa yaşı değişmez.
-  for (const k of ["Genç kızın dedesi", "genç çırağın yaşlı ustası", "yorgun terzi", "yaşlı usta ve genç çırağı", "orta yaşlı, genç ruhlu adam", ""]) assert.match(yaz(k), /in his late 30s, lean build, weathered face/, k);
+  for (const k of ["Genç kızın dedesi", "genç çırağın yaşlı ustası", "yorgun terzi", "yaşlı usta ve genç çırağı", "orta yaşlı, genç ruhlu adam", "", "genç kızını arayan baba", "genç eşini kaybeden adam", "genç oğlunu bekleyen anne", "genç köpeğini arayan adam", "genç sporcuyu çalıştıran antrenör", "en genç torununu taşıyan dede", "genç kalmak isteyen kadın", "genç sanılan kaptan", "bir zamanlar genç olan boksör"]) assert.match(yaz(k), /in his late 30s, lean build, weathered face/, k);
   assert.match(yaz("genç terzi", { karakter: TERZI.replace("short dark hair", "short grey hair") }), /in his late 30s/);
   assert.match(yaz("genç terzi", { karakter: TERZI.replace("late 30s", "early 30s") }), /in his early 30s, lean build, weathered face/);
   assert.match(yaz("genç terzi"), /a colossal, billowing sheet of lavender silk, incredibly lightweight, catching the wind/);
   assert.match(yaz("genç terzi", { nesne: { ad: "the massive silk fabric", tarif: "a thin sheet of lavender silk, arm-long and light, with frayed edges" } }), /lavender silk, light, with frayed edges/);
   assert.match(yaz("genç terzi", { nesne: { ad: "the silk fabric", tarif: "a thin sheet of lavender silk, arm-long and light, with frayed edges" } }), /lavender silk, arm-long and light/);
+});
+
+test("dar sokaklı kentte koridor sokaktır, ayrı ve kapalı yer sayılmaz; yapının koridoru kendi yerinde kalır", () => {
+  const KENT = "An ancient stone city with narrow winding alleys and towering sandstone walls. The cobblestone ground is uneven. The high watchtower stands on the right. The sky is a pale, dusty blue under a clear midday sun";
+  const yaz = ({ dunya = KENT, yer = "Inside the steep stone corridor", ilk = "He rolls the glass sphere forward, shoulders straining. Sandstone walls frame the dim corridor", orta = "He heaves the sphere up the incline, legs shaking. High walls loom behind him" } = {}) =>
+    olc({ ...paket({ dunya }), sahneler: [ilk, orta, "He pushes the sphere against the tower, arms locked"].map((x, i) => ({ yer: i === 1 ? yer : "", ara: "", seslendirme: paket().sahneler[i].seslendirme, prompt: `${x}. Waist-up medium tracking shot, 35mm lens` })) }, "macera", "Adam cam küreyi dar sokaklardan geçirir");
+  const a = yaz(), ilkler = a.sahneler.map((x) => x.prompt);
+  assert.match(ilkler[0], /Sandstone walls frame the dim alley/);
+  assert.match(ilkler[1], /narrow winding alleys/);
+  assert.ok(!a.kusurlar.some((k) => /iç mekânda geçiyor|ana mekâna hiç/.test(k)), a.kusurlar.join());
+  assert.match(yaz({ yer: "Inside the dim stone corridor", orta: "He pushes past the wooden door, shoulders heaving" }).sahneler[1].prompt, /Inside the dim stone corridor/);
+  assert.match(yaz({ yer: "Inside the narrow hospital corridor" }).sahneler[1].prompt, /Inside the narrow hospital corridor/);
+  assert.match(yaz({ dunya: KENT.replace("narrow winding alleys", "broad paved squares") }).sahneler[0].prompt, /the dim corridor/);
 });
