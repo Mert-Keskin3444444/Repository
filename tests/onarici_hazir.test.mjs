@@ -1,14 +1,14 @@
 // Yapay zekâsız onarım: bilinen hata türleri yama yazdırılmadan kapanır; boş yer bırakan düzeltme yalnız yapay zekâ susunca girer; kapı bu yolda da aynıdır.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { aliskanlik, bosYer, hazirAdaylar, yanlisAdaylar } from "../tools/onarim/hazir_yama.mjs";
+import { aliskanlik, bosYer, hazirAdaylar, tersAdaylar, yanlisAdaylar } from "../tools/onarim/hazir_yama.mjs";
 import { hataOnar, kopyada, oynat } from "../tools/onarim/is.mjs";
 import { ozellikKusuru, sinirla } from "../tools/onarim/kapi.mjs";
 import { bozukBot, HATALAR, YANLISLAR } from "../tools/onarim/olcum.mjs";
 import { ornekKaset } from "../tools/onarim/ornek.mjs";
 import { ozellikYaz } from "../tools/onarim/ozellik_yaz.mjs";
 import { yanlisOnar } from "../tools/onarim/yanlis.mjs";
-import { boz, DOSYA, o, saglam, yama } from "./onarici_ornegi.mjs";
+import { boz, DOSYA, ISLEV, o, saglam, yama } from "./onarici_ornegi.mjs";
 
 /** Onarır; yapay zekâ sırayla verilen yanıtları yazar, bitince susar. */
 async function onar({ dosyalar, kaset }, yanitlar = [], testler = async () => "") {
@@ -95,9 +95,52 @@ test("boş kalan yer görülür: içi boş kalın yazı, yalnız simge kalan dü
   assert.equal(bosYer(m("🎬 <b>Kapı</b>\n\n1. Kapı • 10 sn", "🏠 Ana Ekran")), 0);
 });
 
+test("tek yeri ters yazılmış ekranda yapay zekâ kod yazmaz, denenen değişikliklerin sonucundan doğruyu seçer", async () => {
+  const oku = `(await ${o}.a.kuyrukOku(${o}.env))`, satir = (yazi) => `  await ciz(${o}, [\`Sayım: ${yazi}\`], []);`;
+  /** secim: seçenekleri görür, sırasını döner. */
+  const dene = async (dogru, yanlis, istek, secim, yargi = () => "EVET") => {
+    const dosyalar = { ...saglam, [DOSYA]: boz(saglam[DOSYA], satir(yanlis)) }, kaset = ornekKaset({ dokun: "/kuyruk" }), sorulan = [];
+    const s = await yanlisOnar({ dosyalar, kaset, istek, testler: async () => "", sor: async (m, x) => {
+      const secenek = m[1].content.split("TRIED CHANGES:\n")[1]?.split(/^\d+\)$/m).slice(1);
+      sorulan.push(secenek ? "seçim" : x?.yargic ? "yargı" : "yama");
+      return secenek ? { metin: String(secim(secenek)) } : x?.yargic ? { metin: yargi(m[1].content) } : { hata: "hakkı bitti" };
+    } });
+    return { ...s, sorulan, tamam: Boolean(s.yeni?.[DOSYA].includes(satir(dogru))) };
+  };
+  const dogruMu = (kod) => (x) => satir(kod).includes(x.split("→")[1].trim()), bul = (kod) => (l) => l.findIndex(dogruMu(kod)) + 1;
+  for (const [dogru, yanlis, istek] of [
+    [`\${${oku}.filter((x) => x.sure).length}`, `\${${oku}.filter((x) => !x.sure).length}`, "süresi olan işler görünmüyor"],
+    [`\${${oku}.map((x) => x.baslik || x.konu)[0]}`, `\${${oku}.map((x) => x.baslik || x.konu).at(-1)}`, "sıradaki ilk iş yanlış, sonuncuyu yazıyor"],
+  ]) {
+    const s = await dene(dogru, yanlis, istek, bul(dogru));
+    assert.deepEqual([s.durum, s.model, s.sorulan, s.tamam], ["onarildi", "seçerek düzeltme", ["seçim", "yargı"], true], `${istek}: ${s.not}`);
+  }
+  const [dogru, yanlis] = [`\${${oku}.length}`, `\${${oku}.length + 1}`];
+  // Yanlış seçimi ikinci göz durdurur, kalanlardan bir kez daha seçilir; hiçbiri doğru değilse iş eskisi gibi yapay zekâya kalır.
+  let kez = 0;
+  const ikinci = await dene(dogru, yanlis, "sayı tutmuyor", (l) => (kez++ ? bul(dogru)(l) : l.findIndex((x) => !dogruMu(dogru)(x)) + 1), () => (kez > 1 ? "EVET" : "HAYIR: tutmuyor"));
+  assert.deepEqual([ikinci.durum, ikinci.sorulan, ikinci.tamam], ["onarildi", ["seçim", "yargı", "seçim", "yargı"], true], ikinci.not);
+  assert.deepEqual((await dene(dogru, yanlis, "sayı tutmuyor", () => 0)).sorulan, ["seçim", "yama"]);
+});
+
 test("yanlış türü şikâyetin sözüne göre aranır: ilgisiz yer değişmez", () => {
   const kosan = { [DOSYA]: ["kuyrukEkrani"] };
   assert.deepEqual(yanlisAdaylar({ dosyalar: saglam, kosan, sikayet: "renkler soluk" }), []);
+});
+
+test("ters yazılabilen her tür için doğrusu adaylar arasındadır, şikâyete uyan tür önce gelir", () => {
+  for (const [dogru, yanlis] of [
+    ["l.sort((a, b) => Number(b.x || 0) - Number(a.x || 0))", "l.sort((a, b) => Number(a.x || 0) - Number(b.x || 0))"], ["Math.max(...l)", "Math.min(...l)"], ["l.at(-1)", "l[0]"], ["l[0]", "l.at(-1)"],
+    ["(bitis - bas)", "(bas - bitis)"], ["(biten / hepsi)", "(hepsi / biten)"], ["ms / 60000)", "ms / 1000)"], ["l.filter((x) => !x.gizli)", "l.filter((x) => x.gizli)"], ["l.filter((x) => x.acik)", "l.filter((x) => !x.acik)"],
+    ["l.find((x) => x.id === id)", "l.find((x) => x.id !== id)"], ["l.filter((x) => x.ts > sinir)", "l.filter((x) => x.ts < sinir)"], ["`${l.length}`", "`${l.length + 1}`"], ["`${l.length + 1}`", "`${l.length}`"],
+  ]) {
+    const koy = (kod) => ({ ...saglam, [DOSYA]: boz(saglam[DOSYA], `  const deneme = [${kod}];`) });
+    const l = tersAdaylar({ dosyalar: koy(yanlis), kosan: { [DOSYA]: [ISLEV] }, sikayet: "bu yanlış" });
+    assert.ok(l.some((x) => x.kod === koy(dogru)[DOSYA]), `${yanlis} → ${dogru}`);
+  }
+  const dosyalar = { ...saglam, [DOSYA]: boz(saglam[DOSYA], "  const a = l.at(-1), b = sure / 1000;") };
+  const ilk = (sikayet) => tersAdaylar({ dosyalar, kosan: { [DOSYA]: [ISLEV] }, sikayet }).findIndex((x) => x.kod.includes("b = sure / 60000"));
+  assert.ok(ilk("dakika tutmuyor") < ilk("son video yanlış"));
 });
 
 test("botun kendi yazdığı özellikte küçük unutkanlık elden düzelir, dosya yapay zekâya yeniden yazdırılmaz", async () => {

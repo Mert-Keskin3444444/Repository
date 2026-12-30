@@ -44,7 +44,7 @@ export async function oynat(klasor, kaset, tohum = 1) {
 export async function yanYana(liste, is) {
   const sonuc = [], sira = [...liste.entries()];
   await Promise.all(Array.from({ length: Math.min(4, cpus().length) }, async () => {
-    for (let x = sira.shift(); x; x = sira.shift()) sonuc[x[0]] = await is(x[1]);
+    for (let x = sira.shift(); x; x = sira.shift()) sonuc[x[0]] = await is(x[1], x[0]);
   }));
   return sonuc;
 }
