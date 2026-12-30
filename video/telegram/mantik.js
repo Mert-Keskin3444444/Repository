@@ -136,6 +136,22 @@ export function hayvanEsyasi(p) {
   const yaz = (x) => (typeof x === "string" ? x.replace(r, "$1$2$3") : x);
   return { ...p, dunya: yaz(p.dunya), ...(p.nesne ? { nesne: { ...p.nesne, ad: yaz(p.nesne.ad), tarif: yaz(p.nesne.tarif) } } : {}), sahneler: p.sahneler.map((x) => (x ? { ...x, prompt: yaz(x.prompt), ...(x.ara ? { ara: yaz(x.ara) } : {}) } : x)) };
 }
+// "The dog trots happily toward them ... Waist-up medium shot": pod bel üstü çekimi "göğsün altı kadraj dışında" diye çizdirir, yerdeki köpek ya hiç
+// görünmez ya da göğüs boyunda çizilir (yerel 13 hayvanlı sahnenin 6'sı). Ayakta duran insanın yanında yerde iş gören küçük hayvan varsa çekim dize iner.
+// Kucaktaki, masadaki, sarılınan hayvan ve diz çöken kahraman bel üstü çekime sığar: onlara dokunulmaz.
+const YER_HAYVANI = "dog|puppy|hound|wolf|fox|cat|kitten|goat|lamb|sheep|piglet|pig|rabbit|tortoise|turtle|hedgehog|duckling|duck|goose|penguin";
+const YERDE_YAPAR = "trot|run|walk|wag|stand|sit|lie|wait|sniff|bark|watch|circle|follow|jump|leap|rest|dig|paw|bound|emerge|scamper|dart|limp|dash|rush|stop|freeze|crouch|step|stay|move|hop|pad|bounce|curl";
+const YERDEKI = new RegExp(`\\b(?:the|a|an|his|her|their)\\s+(?:[\\w-]+\\s+){0,2}?(?:${YER_HAYVANI})\\s+(?:(?:\\w+ly|still)\\s+)?(?:${YERDE_YAPAR.split("|").map((x) => `${x}(?:s|es|ning|ting|ping|ging|ing)?`).join("|")}|lying|running|sitting|circling|bouncing|emerging|moving|freezing)\\b|\\b(?:and|with)\\s+(?:the|his|her|their)\\s+(?:\\w+\\s+)?(?:${YER_HAYVANI})\\s+(?:together|beside|at\\s+(?:his|her|their)\\s+(?:feet|side|heels))\\b`, "gi");
+const YUKARIDA = new RegExp(`\\b(?:hold|hug|embrac|cradl|carr[yi]|lift|clutch|scoop|pick|pull|strok|pet|pat|grip|gather)\\w*\\s+(?:up\\s+)?(?:[\\w'’-]+\\s+){0,5}?(?:${YER_HAYVANI})\\b|\\b(?:arms?|hands?)\\s+(?:wrapped\\s+)?(?:around|on|against)\\s+(?:[\\w'’-]+\\s+){0,3}?(?:${YER_HAYVANI}|each|them)\\b|\\b(?:into|in|against|on|onto|to)\\s+(?:his|her|their)\\s+(?:arms|lap|chest|shoulders?)\\b|\\b(?:${YER_HAYVANI})\\b[^.;]*\\b(?:on|onto|atop|inside|in)\\s+(?:the|a|an|his|her|its)\\s+(?:[\\w-]+\\s+){0,3}?(?:bench|workbench|table|counter|shelf|window\\s?sill|sill|ledge|branch|roof|desk|bed|sofa|couch|chair|stool|crate|barrel|rock|boulder|wall|railing|saddle|cart|seat|basket|boat|deck)\\b`, "i");
+const ALCALDI = /\b(?:kneel\w*|knelt|crouch\w*|squat\w*|sits?|sitting|seated|lies|lying|crawl\w*|bends?|bending|swims?|swimming|drives?|driving|steers?|rides?|riding|rows?|rowing|on (?:his|her|their|one) knees?|on all fours|lower(?:s|ing) (?:him|her)self)\b/i;
+const BEL_USTU = /\b(?:waist-?up(?:\s+medium)?|medium(?:\s+waist-?up)?)(?=\s+(?:(?!(?:wide|close|long|full)\b)[\w-]+\s+){0,2}shot\b)/gi;
+export function hayvanKadraji(prompt, karakter) {
+  const kim = String(karakter || "").split(/[,;]|\s(?:with|in|wearing)\s/)[0], metin = String(prompt || "");
+  if (!/\b(?:man|woman|boy|girl|child|teenager|robot|warrior|soldier|farmer)$/i.test(kim.trim())) return prompt;
+  YERDEKI.lastIndex = 0;
+  if (!YERDEKI.test(metin) || YUKARIDA.test(metin) || ALCALDI.test(metin.replace(YERDEKI, " "))) return prompt;
+  return metin.replace(BEL_USTU, (x) => `${/^[A-Z]/.test(x) ? "M" : "m"}edium wide`);
+}
 // "A single bright violet thread is woven into his jacket hem": elli dokuz kahramanın on beşinde ayırt edici parça dikişteki tek iplikti. Uzaktan
 // görünmez, çizilirse eteğinden parlak bir ip sarkar. Hikâyenin ipliği (kesilen, bağlanan, eşlenen) kalır.
 const DIKIS_IPLIGI = /\s*[;,.]\s*(?:and\s+)?(?:a|one)\s+single\s+(?:[\w-]+\s+){0,3}threads?\s+(?:(?:is|are)\s+)?(?:woven|stitched|sewn|embroidered|hangs|hanging)\s+(?:in|into|from|along|on)\s+(?:his|her|its|the)\s+[\w'’-]+(?:\s+[\w'’-]+){0,2}(?=\s*(?:[.;,]|$))/i;
@@ -195,4 +211,4 @@ const KISI_KOKLERI = ["iki(?=\\s)", "üç(?=\\s)", "köpe[kğ]", "kedi", "kurt(?
 /** Eski cümlede olup yenisinde olmayan ilk kişi ya da sayı; hepsi duruyorsa "". */
 export const kisisiDusen = (eski, yeni) => KISI_KOKLERI.map((r) => kucuk(eski).match(r)?.[0]).find((x, i) => x && !KISI_KOKLERI[i].test(kucuk(yeni))) || "";
 
-export const MANTIK_KURALLARI = [kimyasalli, ZEHIR, KATILAN, YENEN, KATAR, ONLEYEN, kirilanEsya, JSON.stringify(KIRAR.map(String)), ONARIR, BOZUK, PARCA, BASKASI, geriGelen, parcaPlani, RENK, MALZEME, KIRILMAZ, sorulupGorunmeyen, JSON.stringify(ISLER), MECAZ, ATAR, sonukLamba, SONUK, yananLamba, YAKAR, kamerasiz, KAMERALI, ipliksiz, DIKIS_IPLIGI, hayvanEsyasi, HAYVANIN, HAYVAN_ESYASI, guvertede, TEKNELI, TEKNE, GUVERTE, takiliCark, TAKILI, DONEN, yanindaOlan, UZAKTAKI, YAN_CANLILAR, CIFT_OLAY, YAN_INSAN, kisisiDusen].map(String);
+export const MANTIK_KURALLARI = [kimyasalli, ZEHIR, KATILAN, YENEN, KATAR, ONLEYEN, kirilanEsya, JSON.stringify(KIRAR.map(String)), ONARIR, BOZUK, PARCA, BASKASI, geriGelen, parcaPlani, RENK, MALZEME, KIRILMAZ, sorulupGorunmeyen, JSON.stringify(ISLER), MECAZ, ATAR, sonukLamba, SONUK, yananLamba, YAKAR, kamerasiz, KAMERALI, ipliksiz, DIKIS_IPLIGI, hayvanEsyasi, HAYVANIN, HAYVAN_ESYASI, hayvanKadraji, YERDEKI, YUKARIDA, ALCALDI, BEL_USTU, guvertede, TEKNELI, TEKNE, GUVERTE, takiliCark, TAKILI, DONEN, yanindaOlan, UZAKTAKI, YAN_CANLILAR, CIFT_OLAY, YAN_INSAN, kisisiDusen].map(String);

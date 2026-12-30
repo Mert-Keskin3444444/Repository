@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
-import { geriGelen, guvertede, hayvanEsyasi, ipliksiz, kamerasiz, kimyasalli, kirilanEsya, kisisiDusen, parcaPlani, sonukLamba, sorulupGorunmeyen, takiliCark, yananLamba, yanindaOlan } from "../video/telegram/mantik.js";
+import { geriGelen, guvertede, hayvanEsyasi, hayvanKadraji, ipliksiz, kamerasiz, kimyasalli, kirilanEsya, kisisiDusen, parcaPlani, sonukLamba, sorulupGorunmeyen, takiliCark, yananLamba, yanindaOlan } from "../video/telegram/mantik.js";
 
 const KAYNAK = new URL("../video/telegram/cloudflare_worker.js", import.meta.url);
 const kopya = join(tmpdir(), `mantik_worker_${process.pid}.mjs`);
@@ -295,4 +295,19 @@ test("aynı yere iki renk gün ışığı yazılmaz: soluk mavi ışığın yan�
   assert.doesNotMatch(x, /warm natural sunlight/i);
   assert.match(film("Warm natural sunlight filters through ceiling cracks, hazy air."), /Warm natural sunlight filters/);
   assert.match(film("Night, cool blue moonlight through a high window, dim warm tungsten lamp light."), /cool blue moonlight through a high window, dim warm tungsten lamp light/);
+});
+
+test("yerdeki köpek bel üstü çekimde görünmez: çekim dize iner; kucaktaki, tezgâhtaki hayvan, diz çöken kahraman ve öteki çekimler kalır", () => {
+  const KIM = "A man in his late 30s, athletic build", yaz = (x, kim = KIM) => hayvanKadraji(x, kim);
+  assert.equal(yaz("The dog trots happily toward them. Waist-up medium shot, tracking shot, the dog trotting beside them."), "The dog trots happily toward them. Medium wide shot, tracking shot, the dog trotting beside them.");
+  assert.equal(yaz("The dog wags its tail on the dry padding. A waist-up medium tracking shot."), "The dog wags its tail on the dry padding. A medium wide tracking shot.");
+  for (const x of [
+    "He kneels beside the dog. The dog wags its tail. A waist-up medium shot.", "He pulls the tiny kitten into his chest. The kitten watches him. Waist-up medium shot.", "The cat sits on the wooden workbench. A waist-up medium shot.",
+    "He pulls the old dog close, one arm around each of them. The dog stands still. Waist-up medium shot.", "He rows hard while the dog sits near. Waist-up medium shot.", "The dog trots beside him. A close-up of the face.", "The dog runs ahead. A medium close-up shot.",
+    "The dog runs ahead. A wide full-body shot.", "The horse trots past. Waist-up medium shot.", "The dog bowl sits there. Waist-up medium shot.",
+  ]) assert.equal(yaz(x), x);
+  assert.equal(yaz("The dog trots ahead. A waist-up medium shot.", "A stray dog with brown fur"), "The dog trots ahead. A waist-up medium shot.");
+  const son = olc(paket([SAHNELER[0], SAHNELER[1], "He steps back from the forge, boots planted wide, as the dog trots toward him. A waist-up medium shot follows them at eye level."], { ikinci: { ad: "the dog", tarif: "a medium-sized golden retriever with thick fur and a red collar" } })).sahneler[2].prompt;
+  assert.match(son, /medium wide shot/i);
+  assert.doesNotMatch(son, /waist-up/i);
 });
