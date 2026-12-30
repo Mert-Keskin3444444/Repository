@@ -292,7 +292,7 @@ def goruntu_uret(prompt, parca, dikey, is_id, tohum, py, klasor, calistir, notla
     threading.Thread(target=_modelleri_onden_oku, daemon=True, args=(
         os.path.join(klasor, "kareler"), kareler_bitti,
         lambda: kandinsky.onden_oku(False) if baska else render.on_oku(wan, HF_ORTAM["HF_HOME"]))).start()
-    kareler = None
+    kareler, t0 = None, time.time()
     if kare_ister:
         render.ilerleme_bildir("1/2 Görüntü: ortak ana görsel ve sahne kareleri çiziliyor")
         try:
@@ -305,9 +305,13 @@ def goruntu_uret(prompt, parca, dikey, is_id, tohum, py, klasor, calistir, notla
     else:
         kareler_bitti.set()
     if kareler and baska:
+        t1 = time.time()
         parcalar = kandinsky.uret(prompt, parca, kareler, tohum, is_id, CIKTI, klasor, calistir, notlar, sesi_bekle=sesi_bekle, konusma=konusma)
         if parcalar:
+            t2 = time.time()
             renk_esitle(parcalar, prompt, kareler, notlar, ana)
+            # Programların kendi yazdığı sürelerle farkı, kurulum denetimlerinin ve programların açılıp kapanmasının süresidir
+            notlar.append(f"görüntü adımı: kareler {t1 - t0:.0f} sn, klipler {t2 - t1:.0f} sn, renk {time.time() - t2:.0f} sn")
             return parcalar
     if kandinsky.acik():
         notlar.append("UYARI: Kandinsky " + ("kurulu değil ya da kart küçük" if not baska else "çizemedi" if kareler else "sahne karesi olmadan başlayamaz")

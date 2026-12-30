@@ -71,6 +71,7 @@ def test_wan_secilirse_wan(tmp_path, monkeypatch, kurulu):
 def test_varsayilan_kandinsky(tmp_path, monkeypatch, kurulu, model):
     out, cagri, notlar = _hat(tmp_path, monkeypatch, model)
     assert cagri == ["kandinsky"] and len(set(out)) == 2 and "Kandinsky (üretim=5s)" in notlar and "UYARI" not in notlar
+    assert "görüntü adımı: kareler 0 sn, klipler 0 sn, renk 0 sn" in notlar          # programların kendi ölçtüğünün dışında kalan süre buradan bulunur
 
 
 @pytest.mark.parametrize("mib, cizen", [("46068\n", "kandinsky"), ("24564\n", "wan"), ("", "kandinsky")])

@@ -286,6 +286,7 @@ def ciz(isler: list[dict], yukle=boru_hatti, karti_bekle=lambda: None) -> str:
     t0 = time.time()
     onden_oku(cizim_agi=False)
     pipe = yukle()
+    acilis = time.time() - t0           # programın kendisi (kitaplıklar, ağların kuruluşu); kalanı metin modelinin yüklenmesi ve işi
     onceden = otonom_kandinsky_hiz.metinleri_kodla(pipe, [i["metin"] for i in eksik])
     ag = otonom_kandinsky_hiz.derle(pipe) if os.environ.get("KANDINSKY_DERLE", "1") != "0" else {"durum": "derlemesiz"}
     onden_oku(cizim_agi=True)
@@ -321,7 +322,7 @@ def ciz(isler: list[dict], yukle=boru_hatti, karti_bekle=lambda: None) -> str:
         render.ilerleme_bildir(f"1/2 Görüntü: parça {no + 1}/{len(isler)} bitti" + (f", ~{kalan:.0f} dk kaldı" if kalan >= 1 else ""))
     for yazi in filter(None, [*denetim.notlar, denetim.ozet()]):
         print("[klip_denetimi] NOT:", yazi, flush=True)
-    return f"yükleme={yukleme:.0f}s sesi bekleme={bekleme:.0f}s üretim={time.time() - t0:.0f}s metinler={'bir kez' if onceden else 'her parçada'} kodlandı"\
+    return f"yükleme={yukleme:.0f}s (kuruluş {acilis:.0f}s) sesi bekleme={bekleme:.0f}s üretim={time.time() - t0:.0f}s metinler={'bir kez' if onceden else 'her parçada'} kodlandı"\
            f" çizim ağı {ag['durum']}"
 
 
