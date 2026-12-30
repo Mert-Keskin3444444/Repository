@@ -4128,7 +4128,7 @@ const fabrikaKonusu = async (env, ayar) => {
   const takimli = ayar.takim ? { ...env, AYAR: ayar } : env;
   const fikir = !ayar.deneme && (await siradakiFikir(env, kvGet));
   if (fikir) return { fikir, tarz, defter: true };
-  return tarz ? (await fikirUret(takimli, tarz, 1, ayar.sure, { ders: ayar.deneme ? `${ayar.deneme}\n` : "" }))[0] : ajansKarari(takimli, 9000);
+  return tarz ? (await fikirUret(takimli, tarz, 1, ayar.sure, { ders: ayar.deneme ? `Bu videonun şartı, yukarıdaki kişi sayısından, iskeletten ve ilhamdan önce gelir: ${ayar.deneme}\n` : "" }))[0] : ajansKarari(takimli, 9000);
 };
 const fabrikaAyari = (ayar, { fikir, defter }) => (defter ? { ...ayar, istek: fikir, sureSerbest: true } : ayar);
 const fabrikaKalan = async (env) => ((await kvGet(env, "otofabrika_mode")) === "on" ? Number(await kvGet(env, "otofabrika_kalan", "0")) || 0 : 0);
