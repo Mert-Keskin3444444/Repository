@@ -1,5 +1,5 @@
 """Mert Engine — biten videonun kesin kusurları (pod tarafı). Yalnız üretimin kendi ölçtüğü ya da düşürdüğü adım kusurdur: denetçinin geçiremediği
-kare, portresine dönmeyen yüz, kusurlu kalan klip, düşen müzik, altyazı, okuma. Görsel modelin sonradan gördükleri (inceleme.js) sayılmaz.
+kare, portresine dönmeyen yüz, kusurlu kalan klip, düşen gerçek fotoğraf modeli, müzik, altyazı, okuma. Görsel modelin sonradan gördükleri (inceleme.js) sayılmaz.
 
 Mert Kalite Kapısı'nı açtıysa (kalite_kapisi.js) böyle bir video kendiliğinden herkese açılmaz: gizli yüklenir, kusuru ve kareleriyle ona gelir.
 Kapı kapalıyken üretim ve yayın aynen sürer. Hiçbir hata dışarı çıkmaz: okunamayan not kusur sayılmaz, video yolunda gider.
@@ -21,6 +21,9 @@ KLIP = {"atlama": "başka görüntüye atlıyor", "karanlik": "ekran kararıyor"
 VIDEO = (
     ("yuz", re.compile(r"yüzler portre\w+ \w+ \(")),
     ("ana", re.compile(r"ortak ana görsel çizilemedi")),
+    # İnsanı gerçek gösteren adım: karede de klipte de düşerse ten çizgi film gibi kalır. "kart doldu, bir kez daha denenecek" kusur değildir
+    ("gercek", re.compile(r"gerçek fotoğraf modeli (?:kurulamadı|açılamadı|durdu|olmadan yeniden)|model yarıda düştü|insanlar ayrıca çizilemedi"
+                          r"|doku(?:su)? tazele(?:nemedi|me çalışmadı)|doku adımları bırakıldı")),
     ("muzik", re.compile(r"müzik konamadı")),
     ("altyazi", re.compile(r"altyazı yazılamadı")),
     ("okuma", re.compile(r"^satır \d+: ")),

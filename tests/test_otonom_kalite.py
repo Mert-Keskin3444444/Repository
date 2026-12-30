@@ -28,7 +28,8 @@ def test_olagan_notlar_kusur_sayilmaz():
                   "kareler metinle denetlendi (uyum 0.61-0.92)", "müzik sinematik/1.opus (CC0-1.0), ortam ruzgar",
                   "müziksiz", "altyazı: klasik", "altyazı sese hizalandı: 3/4 satır", "seslendirme voxcpm2, anlatıcı macera, 4 satır", "yüz portresine döndürüldü: 44 baş (tutmayan 12 başta videodaki yüz kaldı)",
                   "parça 2/4 üretim sırasında yeniden çizildi (ekran kararıyor), düzeldi", "klip denetimi: 4 klibe bakıldı, 1 yeniden çizim, 3 sn", "UYARI: kare denetçisi çalışmadı, kareler yalnız benzerlikle seçildi",
-                  "tek nefeste okunamadı (sessiz), satır satır okundu", "denetçinin geçiremediği: ana görsel el", "ara plan: 2. sahne", "DİKKAT: doku tazeleme çalışmadı", "1080x1920 60 fps 20.4 sn") == {}
+                  "tek nefeste okunamadı (sessiz), satır satır okundu", "denetçinin geçiremediği: ana görsel el", "ara plan: 2. sahne", "DİKKAT: küçük yüz netleştirme çalışmadı",
+                  "DİKKAT: klipte gerçek fotoğraf modeli kart doldu, bir kez daha denenecek: OutOfMemoryError: x", "1080x1920 60 fps 20.4 sn") == {}
 
 
 def test_kusurun_sahnesi_bulunur_ara_plan_girdigi_sahneye_yazilir():
@@ -43,6 +44,21 @@ def test_kusurun_sahnesi_bulunur_ara_plan_girdigi_sahneye_yazilir():
 def test_yuzun_cogu_portresine_donmediyse_kusurdur():
     assert kodlar("yüz portresine döndürüldü: 5 baş (tutmayan 6 başta videodaki yüz kaldı)") == {"yuz": []}
     assert kodlar("yüz portresine döndürüldü: 6 baş (tutmayan 6 başta videodaki yüz kaldı)") == {}
+
+
+def test_gercek_fotograf_modeli_dusen_video_kusurludur():
+    """Mert: "çizgi film kalitesinde" ten gitsin. O adım karede ya da klipte düşerse video kendiliğinden yayına çıkmaz."""
+    kare = [(KOK / f"video/{ad}.py").read_text(encoding="utf-8") for ad in ("otonom_uretim", "otonom_gercek")]
+    for soz in ("gerçek fotoğraf modeli kurulamadı", "gerçek fotoğraf modeli açılamadı", "gerçek fotoğraf modeli olmadan yeniden denendi", "model yarıda düştü", "ten ve kumaş dokusu tazelenemedi",
+                "doku tazeleme çalışmadı", "yüz, hareket ve doku adımları bırakıldı"):
+        assert soz in kare[0] and kodlar(f"UYARI: {soz}: x") == {"gercek": []}, soz
+    from otonom_uretim import _yuz_hatasi
+
+    for soz in ("durdu, kareler olduğu gibi kalacak", "açılamadı, kareler olduğu gibi kalacak"):
+        assert soz in kare[1] and kodlar(*_yuz_hatasi(f"[otonom_gercek] {soz}: ValueError: x")) == {"gercek": []}, soz
+    assert "kart doldu, bir kez daha denenecek" in kare[1]
+    klip = (KOK / "video/runpod/doku_tazele.py").read_text(encoding="utf-8")
+    assert "[!] insanlar ayrıca çizilemedi (" in klip and kodlar(*_yuz_hatasi("[!] insanlar ayrıca çizilemedi (kart belleği doldu), kalan kareler eski yoldan çizilecek")) == {"gercek": []}
 
 
 def test_desenler_notlari_yazan_kodun_sozleridir():

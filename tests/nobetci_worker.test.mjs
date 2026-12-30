@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import { test } from "node:test";
 import { nesneTaklit } from "./nesne_taklit.mjs";
-import { podAcan, runpodTaklit } from "./runpod_taklit.mjs";
+import { degistiren, podAcan, runpodTaklit } from "./runpod_taklit.mjs";
 
 const { default: worker, SenaryoYazari } = await import("../video/telegram/cloudflare_worker.js");
 const { sureAdi, sureOku } = await import("../video/telegram/kapanma.js");
@@ -14,7 +14,7 @@ const DK = 60000;
 const GROQ_LISTE = ["openai/gpt-oss-120b", "openai/gpt-oss-20b", "qwen/qwen3.8-27b"].map((id) => ({ id, context_window: 131072 }));
 
 /** google(form): jeton sunucusunun yanıtı. giris(url): izin sayfasının yönlendirdiği adres. */
-function kur({ kv = {}, pods = [], bakiye = 10, google, giris, groqModeller = () => Response.json({ data: GROQ_LISTE }), github, groq } = {}) {
+function kur({ kv = {}, pods = [], bakiye = 10, google, giris, groqModeller = () => Response.json({ data: GROQ_LISTE }), github, groq, yetki = 404 } = {}) {
   const store = new Map(Object.entries({ nobetci: { ts: Date.now(), youtube: "acik", groq: "acik", model: "" }, ...kv }).map(([k, v]) => [k, typeof v === "string" ? v : JSON.stringify(v)]));
   const kayit = { tg: [], runpod: [], jeton: [], anahtar: [] };
   const env = {
@@ -28,7 +28,7 @@ function kur({ kv = {}, pods = [], bakiye = 10, google, giris, groqModeller = ()
   };
   env.YAZAR = nesneTaklit(SenaryoYazari, env);
   const b = {
-    env, store, kayit, pods, bakiye,
+    env, store, kayit, pods, bakiye, yetki,
     json: (k) => JSON.parse(store.get(k) || "null"),
     son: () => kayit.tg.filter((m) => m.text).at(-1),
     metinler: () => kayit.tg.filter((m) => m.text).map((m) => m.text).join("\n---\n"),
@@ -68,7 +68,7 @@ function kur({ kv = {}, pods = [], bakiye = 10, google, giris, groqModeller = ()
     if (url.includes("runpod.io")) {
       const anahtar = init.headers.Authorization;
       if (anahtar && anahtar !== "Bearer K") kayit.anahtar.push(anahtar);
-      return runpodTaklit(url, anahtar ? { ...init, headers: { ...init.headers, Authorization: "Bearer K" } } : init, kayit.runpod, { pods: b.pods, bakiye: b.bakiye, gql: () => ({}) });
+      return runpodTaklit(url, anahtar ? { ...init, headers: { ...init.headers, Authorization: "Bearer K" } } : init, kayit.runpod, { pods: b.pods, bakiye: b.bakiye, gql: () => ({}), yetki: b.yetki });
     }
     throw new Error("beklenmeyen istek: " + url);
   };
@@ -126,6 +126,29 @@ test("nöbetçi geçersiz Groq anahtarını ve değişen modeli söyler", async 
   await b.tur();
   assert.equal(b.kayit.tg.filter((m) => /GROQ ANAHTARI GEÇERSİZ/.test(m.text)).length, 1);
   assert.equal(b.kayit.tg.filter((m) => /MODELİ DEĞİŞTİ/.test(m.text)).length, 1);
+});
+
+test("RunPod'un yeni yolunda pod açamayan anahtar, eski yol kapanmadan bir kez söylenir; sınama hiçbir poda dokunmaz", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: Date.parse("2026-12-30T09:00:00Z") });
+  const b = kur();
+  const say = () => b.kayit.tg.filter((m) => /RUNPOD ANAHTARI YENİLENMELİ/.test(m.text)).length;
+  const saat = async () => (zaman(t, 60 * DK), await b.tur());
+  await saat();
+  assert.equal(b.json("nobetci").runpod, "acik");
+  assert.doesNotMatch(b.metinler(), /RunPod anahtarı|RUNPOD/, "sağlam anahtar haber değildir");
+  b.yetki = 500;
+  await saat();
+  assert.equal(b.json("nobetci").runpod, "acik", "RunPod'un kendi arızası yetki kaybı sayılmaz");
+  b.yetki = 403;
+  for (let i = 0; i < 3; i++) await saat();
+  assert.equal(say(), 1, "aynı haber yinelenmez");
+  assert.ok(tuslar(b.kayit.tg.find((m) => /RUNPOD ANAHTARI/.test(m.text))).some((d) => d.callback_data === "+/anahtarlar runpod"));
+  await b.dokun("/sistem");
+  assert.match(b.son().text, /RunPod.*anahtarı yenile/);
+  b.yetki = 404;
+  await saat();
+  assert.match(b.metinler(), /RunPod anahtarı pod açıp kapatabiliyor/);
+  assert.equal(b.kayit.runpod.filter(degistiren).length, 0);
 });
 
 test("YouTube Telegram'dan yeniden bağlanır: adres yapıştırılır, yeni oturum şifreli saklanır, bot ve yeni pod onu kullanır", async () => {
@@ -248,6 +271,14 @@ test("eski RunPod anahtarına yenilenen YouTube oturumu verilmez", async () => {
   await b.yaz(yeni);
   const jeton = async (anahtar) => (await (await b.api("/kuyruk_api", null, anahtar)).json()).yt_jeton;
   assert.deepEqual([await jeton(yeni), await jeton("K")], ["yeni_gizli", undefined]);
+});
+
+test("yalnız okuyabilen RunPod anahtarı saklanmaz, hangi yetkinin seçileceği söylenir", async () => {
+  const b = kur();
+  b.yetki = 403;
+  await b.yaz("rpa_" + "R".repeat(40));
+  assert.match(b.son().text, /ANAHTAR DEĞİŞMEDİ[\s\S]*pod açamıyor[\s\S]*All[\s\S]*yetkisiyle[\s\S]*Eskisi duruyor/);
+  assert.equal(b.store.get("anahtarlar"), undefined);
 });
 
 test("GitHub jetonu yalnız depoya yazabiliyorsa saklanır", async () => {

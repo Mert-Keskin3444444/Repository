@@ -19,6 +19,7 @@ const EN_COK_SATIR = 6;
 const ADLAR = {
   yuz: "yüz, kişinin kendi portresine döndürülemedi",
   ana: "sahneler ortak kahraman görseli olmadan çizildi, kahraman değişmiş olabilir",
+  gercek: "gerçek fotoğraf modeli tam çalışmadı, insanlar yapay durabilir",
   muzik: "müzik konamadı",
   altyazi: "altyazı yazılamadı",
   okuma: "anlatımda duyulan bir kusur kaldı",

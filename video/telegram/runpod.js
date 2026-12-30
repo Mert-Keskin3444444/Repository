@@ -21,6 +21,15 @@ async function v2(env, yol, govde = null, sure = SURE_MS) {
   return { ok: r.ok && Boolean(veri), kod: r.status, veri, hata: veri?.detail || veri?.title || (r.ok ? "beklenmedik yanıt" : `HTTP ${r.status}`) };
 }
 
+/**
+ * Botun anahtarı v2'de pod açıp kapatabiliyor mu: "acik", "kapali", emin olunamazsa null. Olmayan bir podu durdurmak istenir, hiçbir poda dokunulmaz:
+ * yetkili anahtara "bulunamadı", yetkisize 401 ya da 403 gelir. Eski yol açıkken yetkisiz anahtar da çalışır görünür, kapandığı gün pod açılamazdı.
+ */
+export async function v2Yetkisi(env) {
+  const { kod } = await v2(env, "pods/yetkidenemesi0/action", { action: "stop" });
+  return kod === 404 ? "acik" : kod === 401 || kod === 403 ? "kapali" : null;
+}
+
 async function gql(env, query, variables = null) {
   const res = await fetch(`${GQL}?api_key=${encodeURIComponent(env.RUNPOD_API_KEY)}`, {
     method: "POST",
