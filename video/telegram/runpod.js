@@ -5,8 +5,10 @@ const GQL = "https://api.runpod.io/graphql";
 const SURE_MS = 10000; // düğmenin süresi 30 sn: v2 yanıtsız kalırsa eski yola da vakit kalsın
 export const AG_DISKI = "esp5gmxb9r";
 const BOLGE = "CA-MTL-1"; // ağ diski bu merkezde
-// Yedek video modeli (118 GB) 44 GB bellekte hiç denenmedi; ana model orada çiziyor (#482). Önce bu bellek istenir, boş makine yoksa sınırsız.
-export const EN_AZ_BELLEK_GB = 50;
+// Pod yalnız bu kartla açılır (Mert, 30 Aralık 2026: "H100 kalıcı olucak a40 falan yok"). Saat ücretini pod da bilir, videonun tutarını onunla hesaplar.
+export const KART = "NVIDIA H100 80GB HBM3";
+export const KART_SAAT = 4.39;
+export const kartMi = (pod) => /H100/.test(pod.machine?.gpuDisplayName || "");
 
 // Yanıtsız istek kod 0 ile döner.
 async function v2(env, yol, govde = null, sure = SURE_MS) {
@@ -81,15 +83,16 @@ export async function runpodHesap(env, ayrinti = false) {
 
 export const podListesi = (env) => runpodHesap(env);
 
-/** bellek: istenen en az GB, 0 ise sınır yok. bosYok: bu koşulda boş makine kalmamış, pod kesin açılmadı. */
-export async function yeniPodOlustur(env, bellek, gpu = "NVIDIA A40", ad = "mert-engine-a40-auto") {
+/** bosYok: şu an boş makine yok, pod kesin açılmadı. belirsiz: açılmış olabilir, ikinci istek gönderilmez. */
+export async function yeniPodOlustur(env, ad = "mert-engine-h100-auto") {
   const cevre = Object.fromEntries(["RUNPOD_API_KEY", "YOUTUBE_CLIENT_ID", "YOUTUBE_CLIENT_SECRET", "YOUTUBE_REFRESH_TOKEN"].map((k) => [k, env[k]]).filter(([, v]) => v));
+  cevre.MERT_GPU_HOURLY_USD = String(KART_SAAT);
   const image = "ghcr.io/mert-keskin3444444/mert-otonom:latest";
   const r = await v2(env, "pods", {
     name: ad,
     image,
     cloud: "SECURE",
-    gpu: { id: gpu, count: 1, ...(bellek ? { minRamPerGpu: bellek } : {}) },
+    gpu: { id: KART, count: 1 },
     dataCenterIds: [BOLGE],
     disk: 40,
     mounts: { network: [{ volumeId: AG_DISKI, path: "/workspace" }] },
@@ -98,15 +101,14 @@ export async function yeniPodOlustur(env, bellek, gpu = "NVIDIA A40", ad = "mert
   }, 20000);
   if (r.ok && r.veri.id) return { pod: podBicimi(r.veri), hata: "" };
   // Açılmış olabilecek podun üstüne ikinci istek çift ücret yazardı.
-  if (!kesinRet(r.kod)) return { pod: null, hata: `${r.hata}. ${ACILMIS_OLABILIR}` };
-  const dolu = (hata) => (/no (?:longer any )?instances|no resources|not have the resources/i.test(hata) ? { pod: null, bosYok: true, hata: `boş ${gpu.replace(/^NVIDIA /, "")} yok, birkaç dakika sonra yeniden dene` } : null);
+  if (!kesinRet(r.kod)) return { pod: null, belirsiz: true, hata: `${r.hata}. ${ACILMIS_OLABILIR}` };
+  const dolu = (hata) => (/no (?:longer any )?instances|no resources|not have the resources/i.test(hata) ? { pod: null, bosYok: true, hata: "boş H100 yok, birkaç dakika sonra yeniden dene" } : null);
   if (dolu(r.hata)) return dolu(r.hata);
   const e = await eskiYol(env, "mutation($input: PodFindAndDeployOnDemandInput!) { podFindAndDeployOnDemand(input: $input) { id name desiredStatus } }", {
     input: {
       cloudType: "SECURE",
       gpuCount: 1,
-      gpuTypeId: gpu,
-      ...(bellek ? { minMemoryInGb: bellek } : {}),
+      gpuTypeId: KART,
       volumeInGb: 0,
       containerDiskInGb: 40,
       networkVolumeId: AG_DISKI,
@@ -118,7 +120,7 @@ export async function yeniPodOlustur(env, bellek, gpu = "NVIDIA A40", ad = "mert
     },
   });
   const pod = e.veri?.podFindAndDeployOnDemand || null;
-  if (!pod && !e.hata) return { pod, hata: `${r.hata}. ${ACILMIS_OLABILIR}` };
+  if (!pod && !e.hata) return { pod, belirsiz: true, hata: `${r.hata}. ${ACILMIS_OLABILIR}` };
   return (!pod && dolu(e.hata)) || { pod, hata: e.hata || r.hata };
 }
 

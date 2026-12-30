@@ -6,7 +6,8 @@
  * Kayıt: dil_son (İngilizce), dil_son:<dil> { ts, baslik, sn: podun fazladan çalıştığı süre } ya da { ts, baslik, neden: yapılamadıysa };
  * dil_suruyor: pod şu an sürüm yapıyor.
  */
-import { A40_SAAT, ANA, ciz, dugme, e, gecmisOku, kisa, para } from "./panel.js";
+import { ANA, ciz, dugme, e, gecmisOku, kisa, para } from "./panel.js";
+import { KART_SAAT } from "./runpod.js";
 import { asili, basaKoy, bul, git, konusuyor } from "./cizmeden.js";
 import { paylasMeta } from "./paylas.js";
 import { SURUMLER } from "./sosyal_platform.js";
@@ -110,7 +111,7 @@ export async function dilIstegi(o, v) {
   return metin ? { ok: true, metin } : { ok: false, hata: "yapay zekâ sözleri çeviremedi" };
 }
 
-const ucret = (sn) => para((sn * A40_SAAT) / 3600);
+const ucret = (sn) => para((sn * KART_SAAT) / 3600);
 /** Düzeltilen videonun (cizmeden.js) öteki dillerdeki sürümlerinin podda tutacağı süre ve ücret; istenen dil yoksa boş. */
 export async function surumBedeli(o) {
   const diller = await surumDilleri(o), sn = diller.length * TAHMIN_SN;

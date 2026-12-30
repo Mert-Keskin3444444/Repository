@@ -54,3 +54,31 @@ def test_fark_cikarsa_kapanir(model, monkeypatch, capsys):
     assert h.hizlandir(model) is False
     assert "forward" not in model.blocks[0].__dict__ and "eski yol" in capsys.readouterr().out
     assert h.hizlandir(None) is False
+
+
+def _baska_kartin(*_a, **_k):
+    raise RuntimeError("CUDA error: no kernel image is available for execution on the device")
+
+
+@pytest.mark.parametrize("cekirdek, beklenen", [
+    (lambda query, key, value: query, "sageattention"),
+    (_baska_kartin, "sdpa"),
+    (lambda query, key, value: query * float("nan"), "sdpa"),
+])
+def test_dikkat_cekirdegi_kartta_calismiyorsa_duz_yolla_cizilir(model, monkeypatch, cekirdek, beklenen):
+    from diffusers.models import attention_dispatch as d
+
+    import otonom_render
+
+    sage = d.AttentionBackendName.SAGE
+    monkeypatch.setitem(sys.modules, "sageattention", type(sys)("sageattention"))
+    monkeypatch.setitem(sys.modules, "flash_attn", None)
+    monkeypatch.setattr(d, "_check_attention_backend_requirements", lambda _ad: None)
+    monkeypatch.setitem(d._AttentionBackendRegistry._backends, sage, cekirdek)
+    monkeypatch.setitem(d._AttentionBackendRegistry._supported_arg_names, sage, {"query", "key", "value"})
+    assert otonom_render.hizli_dikkat(type("Hat", (), {"transformer": model}), "cpu") == beklenen
+    secilen = {getattr(m.processor, "_attention_backend", None) for m in model.modules() if hasattr(m, "processor")}
+    assert secilen == {sage if beklenen == "sageattention" else None}
+    if beklenen == "sdpa":
+        gizli, zaman, metin = _girdi(1)
+        assert torch.isfinite(model(gizli, zaman, metin, return_dict=False)[0]).all()

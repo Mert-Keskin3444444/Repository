@@ -49,7 +49,7 @@ test("günlük kayıt: izin yoksa izlenmeyle çalışır, süre varsa karta dü�
   assert.equal(istek.searchParams.get("filters"), "video==v0,v1,v2,v3,v4,v5,v6,v7");
   assert.match(store.koc.ders, /^İlk söz soruyla/);
   assert.equal(kocDurumu(store.koc), "8 video, izlenme süresi okunamadı (403)");
-  assert.match(izlenmeSatiri(store.koc, "v0"), /okunamıyor: .*izni yok/);
+  assert.match(izlenmeSatiri(store.koc, "v0"), /okunamıyor: .*izni yok\. Ayarlar → Sistem → Anahtarlar'dan/);
   assert.equal(izlenmeSatiri(store.koc, "baska"), null);
   assert.equal(raporEksigi({}, store.koc).tus.callback_data, "/youtube_bagla");
   // Rapor servisi hiç açılmamışsa YouTube'u yeniden bağlamak işe yaramaz: Mert'ten o istenmez, açılacak sayfa gösterilir.

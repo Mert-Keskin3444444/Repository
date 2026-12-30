@@ -147,7 +147,7 @@ test("düzeltilen video takvim modunda bile kendiliğinden yayına girmez, ortal
   assert.match(m.text, /Eski video olduğu gibi duruyor/);
   const g = b.json("uretim_gecmis");
   assert.deepEqual([g[0].id, g[0].durum, g[0].takvim_disi, g[0].yeniden], [id, "onay", true, { asil: "a1", eski: VID, ses: true, ton: false, paylas: false }]);
-  assert.deepEqual(ortalama(g), { dk: 20, usd: 0.2 });
+  assert.equal(ortalama(g).dk, 8); // yalnız asıl videonun 20 dakikası, H100'e çevrilmiş
   // Yedeği tekrar üretilirse baştan çizilir
   assert.deepEqual([b.json(`is_yedek:${id}`).hazir_video, b.json(`is_yedek:${id}`).yeniden], [undefined, undefined]);
   // Düzeltilmişin düzeltmesi asıl görüntüden yapılır, yeni sesi yeniden okunur

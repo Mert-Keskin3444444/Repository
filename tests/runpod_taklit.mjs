@@ -23,8 +23,8 @@ export async function runpodTaklit(url, init, kayit, { pods = [], bakiye = 10, s
   const sorun = typeof h === "function" ? h(govde) : h;
   if (sorun) return Response.json({ title: "Error", status: sorun[0], detail: sorun[1] }, { status: sorun[0] });
   const bicim = (p, tek) => ({
-    id: p.id, name: p.name, status: p.desiredStatus, cost: p.costPerHr ?? 0.59, disk: 40, env: { GIZLI: "x" }, mounts: { network: [{ volumeId: "esp5gmxb9r", path: "/workspace" }] },
-    gpu: { id: "NVIDIA A40", count: 1, memory: p.memoryInGb ?? 50, vcpuCount: 9 },
+    id: p.id, name: p.name, status: p.desiredStatus, cost: p.costPerHr ?? 4.39, disk: 40, env: { GIZLI: "x" }, mounts: { network: [{ volumeId: "esp5gmxb9r", path: "/workspace" }] },
+    gpu: { id: p.kart ?? "NVIDIA H100 80GB HBM3", count: 1, memory: p.memoryInGb ?? 125, vcpuCount: 16 },
     // Canlı yük listede gelmez, yalnız tek pod sorulunca gelir.
     runtime: tek && p.runtime ? { uptime: p.runtime.uptimeInSeconds, gpus: p.runtime.gpus.map((g) => ({ util: g.gpuUtilPercent, memoryUtil: g.memoryUtilPercent })) } : null,
   });
@@ -37,7 +37,7 @@ export async function runpodTaklit(url, init, kayit, { pods = [], bakiye = 10, s
     pods: { pods: pods.map((p) => bicim(p)), pagination: { hasNextPage: false, nextCursor: null } },
     billing: { balanceAmount: bakiye, billingMode: "PREPAID" },
     account: { spendRate: { limit: 80, current: saatlik }, serverlessWorkers: { limit: 10 } },
-    catalog: { gpus: [{ id: "NVIDIA A40", name: "A40", memory: 48, price: { secure: 0.59, community: 0.35 } }] },
+    catalog: { gpus: [{ id: "NVIDIA A40", name: "A40", memory: 48, price: { secure: 0.59 } }, { id: "NVIDIA H100 80GB HBM3", name: "H100 SXM", memory: 80, price: { secure: 4.39 } }] },
     "network-volumes": { networkVolumes: [{ id: "esp5gmxb9r", name: "disk", size: 600, dataCenter: "CA-MTL-1", type: "HIGH_PERFORMANCE" }], pagination: { hasNextPage: false } },
   }[kaynak];
   assert.ok(yanit, `beklenmeyen RunPod yolu: ${url}`);

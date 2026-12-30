@@ -77,9 +77,10 @@ if (canli?.surum === SURUM) {
 
 if (!Object.keys(yeniKirik).length) {
   if (canli?.surum === SURUM) console.log(`Canlı bot denendi, ${canli.ekranlar.length} ekran açılıyor.`);
-  const { koc, baglanti } = (await sor("/saglik")) || {}; // öteki alanlar konu ve puan taşır, herkese açık günlüğe yazılmaz
+  const { koc, baglanti, runpod, runpod_yetki } = (await sor("/saglik")) || {}; // öteki alanlar konu ve puan taşır, herkese açık günlüğe yazılmaz
   if (koc) console.log(`Video koçu: ${koc}`);
   if (baglanti) console.log(`Bağlantılar: ${baglanti}`);
+  if (runpod_yetki) console.log(`RunPod: ${runpod}, pod açıp kapatma yetkisi: ${runpod_yetki}`);
   process.exit(0);
 }
 console.log("::error::Yeni sürüm canlıda kırık:", yeniKirik);

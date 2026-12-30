@@ -5,16 +5,19 @@ import { createHmac } from "node:crypto";
 import { mock, test } from "node:test";
 import { podAcan, runpodTaklit } from "./runpod_taklit.mjs";
 import { komutKodu, metindenAyar } from "../video/telegram/otopilot.js";
+import { KART_SAAT } from "../video/telegram/runpod.js";
 
 const worker = (await import("../video/telegram/cloudflare_worker.js")).default;
 const BASLIK = { "X-Telegram-Bot-Api-Secret-Token": createHmac("sha256", "T").update("mert-engine-webhook-v1").digest("hex") };
 const DK = 60000, SAAT = 60 * DK, GUN = 24 * SAAT;
 const SABAH = Date.parse("2026-12-30T08:50:00+03:00");
 const is = (id) => ({ id, konu: `Konu ${id}`, tarz: "anime", baslik: `Başlık ${id}`, sahne_promptlari: ["p"], seslendirmeler: ["s"], sure: 15, cozunurluk: "720p60", yayin_turu: "short" });
-const biten = (id, yas, ek = {}) => ({ id, baslik: `V ${id}`, videoId: "aaaaaaaaaaa", durum: "yayinda", dk: 25, usd: 0.25, ts: SABAH - yas, ...ek });
+// Denemelerin tutarları saati 0,59 dolarlık kartla kuruldu: C hepsini bugünkü kartın saatine taşır, d ekrandaki yazılışıdır.
+const C = KART_SAAT / 0.59, d = (x) => `\\$${(x * C).toFixed(2).replace(".", "\\.")}`;
+const biten = (id, yas, ek = {}) => ({ id, baslik: `V ${id}`, videoId: "aaaaaaaaaaa", durum: "yayinda", dk: 25, usd: 0.25 * C, ts: SABAH - yas, ...ek });
 const POD = { id: "p1", name: "mert-engine-a40", desiredStatus: "RUNNING" };
 
-function kur({ kv = {}, pods = [], bakiye = 10, runpod: ayar = {} } = {}) {
+function kur({ kv = {}, pods = [], bakiye = 10 * C, runpod: ayar = {} } = {}) {
   const store = new Map(Object.entries({ uretim_gecmis: [biten("g1", GUN), biten("g2", 2 * GUN)], nobetci: { ts: SABAH + 9 * GUN, youtube: "acik" }, ...kv }).map(([k, v]) => [k, typeof v === "string" ? v : JSON.stringify(v)]));
   const tg = [], runpod = [], b = { store, tg, runpod, pods, bakiye, kopuk: false };
   const env = {
@@ -56,14 +59,14 @@ const saatle = async (is) => {
 /** Bir gün boyunca zamanlayıcı 15 dakikada bir çalışır. */
 const gunBoyu = async (b, ilerlet, saat = 15) => { for (let i = 0; i < saat * 4; i++) { await b.zaman(); ilerlet(15 * DK); } };
 const veri = (m) => (m.reply_markup?.inline_keyboard || []).flat().map((d) => d.callback_data).filter(Boolean);
-const ACIK = (ek = {}) => ({ otopilot: { acik: true, saatler: ["09:00"], kota: 2, gunluk: 5, sinir: 10, acildi: SABAH - 5 * GUN, ...ek } });
+const ACIK = (ek = {}) => ({ otopilot: { acik: true, saatler: ["09:00"], kota: 2, gunluk: 5 * C, sinir: 10 * C, acildi: SABAH - 5 * GUN, ...ek } });
 const metin = (m) => String(m.text || "");
 
 test("Mert açmadıkça otopilot hiçbir zaman pod açmaz; ekranı kotayı ve parayı gösterir", () =>
   saatle(async (ilerlet) => {
     const b = kur({ kv: { uret_kuyruk: [is("a")] } });
     await b.dokun("/otopilot");
-    assert.match(metin(b.son()), /⚪ kapalı[\s\S]*Her gün 09:00[\s\S]*en çok \$1\.00[\s\S]*günde yaklaşık <b>3 video<\/b>, 30 günde \$22\.50[\s\S]*bot kendiliğinden pod açmaz/);
+    assert.match(metin(b.son()), /⚪ kapalı[\s\S]*Her gün 09:00[\s\S]*en çok \$1\.00[\s\S]*bir videoya yetmiyor: bir video yaklaşık \$1\.86[\s\S]*bot kendiliğinden pod açmaz/);
     for (const k of ["/otopilot kota 3", "/otopilot mod araliksiz", "/otopilot gunluk 5", "/otopilot mola", "/otopilot secenek", "/otopilot yaz"]) await b.dokun(k); // yalnız ayar değişir, açılmaz
     await b.dokun("/otopilot");
     assert.match(metin(b.son()), /⚪ kapalı[\s\S]*aralıksız, gece 00-08 molalı[\s\S]*3 video, en çok \$5\.00/);
@@ -75,7 +78,7 @@ test("Mert açmadıkça otopilot hiçbir zaman pod açmaz; ekranı kotayı ve pa
 test("kota saatlere bölünür: önce kuyruk, eksik kalanı yeni video; ertesi gün yeniden başlar", () =>
   saatle(async (ilerlet) => {
     const b = kur({ kv: { uret_kuyruk: [is("a")] } });
-    for (const k of ["/otopilot saat 18:00", "/otopilot kota 3", "/otopilot gunluk 5", "/otopilot ac"]) await b.dokun(k);
+    for (const k of ["/otopilot saat 18:00", "/otopilot kota 3", "/otopilot gunluk 40", "/otopilot sinir 100", "/otopilot ac"]) await b.dokun(k);
     assert.match(metin(b.son()), /🟢 açık[\s\S]*sıradaki: <b>Bugün 09:00/);
     await b.zaman(); // 08:50
     assert.equal(b.acilan(), 0);
@@ -131,25 +134,25 @@ test("video sayısını para belirler: günlük kota, 30 günlük sınır ve bak
       assert.equal(b.acilan(), 1);
       return b.store.get("otofabrika_kalan");
     };
-    // Video $0.25; podun açılışı $0.10 ve tutarların oynama payı da sayılır.
-    assert.equal(await uretilen({ otopilot: { gunluk: 1 } }), "3");
-    assert.equal(await uretilen({ bakiye: 2.8 }), "2"); // hesapta en az $2 kalır
-    assert.equal(await uretilen({ bakiye: 10, otopilot: { taban: 9 } }), "3");
-    assert.equal(await uretilen({ otopilot: { sinir: 1 } }), "1"); // 30 günde $0.50 harcanmış
-    assert.equal(await uretilen({ otopilot: { sinir: 0, gunluk: 3 } }), "10");
+    // Video 0,25 C; podun açılışı 0,10 C ve tutarların oynama payı da sayılır.
+    assert.equal(await uretilen({ otopilot: { gunluk: C } }), "3");
+    assert.equal(await uretilen({ bakiye: 2 + 0.8 * C }), "2"); // hesapta en az $2 kalır
+    assert.equal(await uretilen({ bakiye: 20, otopilot: { taban: 20 - C } }), "3");
+    assert.equal(await uretilen({ otopilot: { sinir: C } }), "1"); // 30 günde yarısı harcanmış
+    assert.equal(await uretilen({ otopilot: { sinir: 0, gunluk: 3 * C } }), "10");
     assert.equal(await uretilen({ otopilot: { kota: 2 } }), "2");
-    assert.equal(await uretilen({ otopilot: { gunluk: 1, saatler: ["09:00", "18:00"] } }), "2"); // para akşama da kalır
-    // Tutarı çok oynayan videolarda pay büyür: ortalaması yine $0.25 olan üretimlerden bir güne daha azı sığar.
-    const gecmis = (l) => ({ uretim_gecmis: l.map((usd, i) => biten(`s${i}`, GUN + i * SAAT, { usd })) });
-    assert.equal(await uretilen({ otopilot: { gunluk: 2 }, kv: gecmis([0.25, 0.25, 0.25, 0.25]) }), "7");
-    assert.equal(await uretilen({ otopilot: { gunluk: 2 }, kv: gecmis([0.1, 0.4, 0.1, 0.4]) }), "5");
+    assert.equal(await uretilen({ otopilot: { gunluk: C, saatler: ["09:00", "18:00"] } }), "2"); // para akşama da kalır
+    // Tutarı çok oynayan videolarda pay büyür: ortalaması aynı olan üretimlerden bir güne daha azı sığar.
+    const gecmis = (l) => ({ uretim_gecmis: l.map((usd, i) => biten(`s${i}`, GUN + i * SAAT, { usd: usd * C, dk: usd * 100 })) });
+    assert.equal(await uretilen({ otopilot: { gunluk: 2 * C }, kv: gecmis([0.25, 0.25, 0.25, 0.25]) }), "7");
+    assert.equal(await uretilen({ otopilot: { gunluk: 2 * C }, kv: gecmis([0.1, 0.4, 0.1, 0.4]) }), "5");
     ilerlet(0);
   }));
 
 test("günlük para sınırı: açılış ve oynama payıyla sığmayan video yarına kalır, nedeni tek satırdır", () =>
   saatle(async (ilerlet) => {
-    // İki videonun ortalaması kotaya tam sığar ($0.50 + $0.50), podun açılışıyla sığmaz: eskiden ikisi de verilir, kota aşılırdı.
-    const b = kur({ kv: { ...ACIK({ mod: "araliksiz", kota: 0, gunluk: 1, sinir: 0 }), uretim_gecmis: [1, 2, 3, 4].map((i) => biten(`g${i}`, i * GUN, { usd: 0.5 })) } });
+    // İki videonun ortalaması kotaya tam sığar, podun açılışıyla sığmaz: eskiden ikisi de verilir, kota aşılırdı.
+    const b = kur({ kv: { ...ACIK({ mod: "araliksiz", kota: 0, gunluk: C, sinir: 0 }), uretim_gecmis: [1, 2, 3, 4].map((i) => biten(`g${i}`, i * GUN, { usd: 0.5 * C })) } });
     ilerlet(15 * DK);
     await b.zaman();
     assert.equal(b.acilan(), 1);
@@ -160,12 +163,12 @@ test("günlük para sınırı: açılış ve oynama payıyla sığmayan video ya
     for (let i = 0; i < 4; i++) { ilerlet(15 * DK); await b.zaman(); }
     assert.equal(b.store.get("otofabrika_kalan"), "0"); // çizilen varken yenisi verilmez
     b.pods = [];
-    b.store.set("uretim_gecmis", JSON.stringify([biten("yeni", 0, { ts: Date.now(), usd: 0.5 }), ...b.json("uretim_gecmis")]));
+    b.store.set("uretim_gecmis", JSON.stringify([biten("yeni", 0, { ts: Date.now(), usd: 0.5 * C }), ...b.json("uretim_gecmis")]));
     ilerlet(15 * DK);
     await gunBoyu(b, ilerlet, 5);
     assert.equal(b.acilan(), 1);
     assert.equal(b.haberler().length, 2); // başlama ve durma
-    assert.match(b.haberler()[1], /^✈️ <b>OTOPİLOT<\/b>\n⏸ Bugünlük durdum\. Bugünkü para kotan \$1\.00, \$0\.\d\d harcandı\. Bir video yaklaşık \$0\.\d\d tutar, sığmayan yarına kalır\.$/);
+    assert.match(b.haberler()[1], /^✈️ <b>OTOPİLOT<\/b>\n⏸ Bugünlük durdum\. Bugünkü para kotan \$7\.44, \$\d\.\d\d harcandı\. Bir video yaklaşık \$\d\.\d\d tutar, sığmayan yarına kalır\.$/);
     ilerlet(GUN - 7 * SAAT); // ertesi gün
     await b.zaman();
     assert.equal(b.acilan(), 2);
@@ -182,12 +185,12 @@ test("bakiye, kota ve art arda hata pod açtırmaz, nedeni bir kez yazılır", (
       return b;
     };
     assert.match((await dene({ bakiye: 1.9 })).haberler()[0], /Bugünlük durdum\. Bakiye \$1\.90, hesapta en az \$2\.00/);
-    assert.match((await dene({ otopilot: { sinir: 5 }, kv: { uretim_gecmis: Array.from({ length: 20 }, (_, i) => biten(`d${i}`, GUN + i * SAAT)) } })).haberler()[0], /30 günlük sınırın \$5\.00, \$5\.00 harcandı/);
-    assert.match((await dene({ otopilot: { gunluk: 1 }, kv: { uretim_gecmis: Array.from({ length: 4 }, (_, i) => biten(`b${i}`, i * DK)) } })).haberler()[0], /Bugünkü para kotan \$1\.00, \$1\.00 harcandı/);
+    assert.match((await dene({ otopilot: { sinir: 5 * C }, kv: { uretim_gecmis: Array.from({ length: 20 }, (_, i) => biten(`d${i}`, GUN + i * SAAT)) } })).haberler()[0], new RegExp(`30 günlük sınırın ${d(5)}, ${d(5)} harcandı`));
+    assert.match((await dene({ otopilot: { gunluk: C }, kv: { uretim_gecmis: Array.from({ length: 4 }, (_, i) => biten(`b${i}`, i * DK)) } })).haberler()[0], new RegExp(`Bugünkü para kotan ${d(1)}, ${d(1)} harcandı`));
     // Pod kuyruğun tamamını üretir: kuyruğa yetmeyen para podu açtırmaz.
-    assert.match((await dene({ otopilot: { gunluk: 5 }, kv: { uret_kuyruk: Array.from({ length: 21 }, (_, i) => is(`k${i}`)) } })).haberler()[0], /Kuyruktaki 21 iş bekliyor: hepsi birden sığmıyor/);
+    assert.match((await dene({ otopilot: { gunluk: 5 * C }, kv: { uret_kuyruk: Array.from({ length: 21 }, (_, i) => is(`k${i}`)) } })).haberler()[0], /Kuyruktaki 21 iş bekliyor: hepsi birden sığmıyor/);
     for (const durum of ["hata", "yuklenemedi"]) {
-      const hatali = await dene({ kv: { uretim_gecmis: [1, 2, 3].map((i) => biten(`h${i}`, i * SAAT, { durum, usd: 0.1 })) } });
+      const hatali = await dene({ kv: { uretim_gecmis: [1, 2, 3].map((i) => biten(`h${i}`, i * SAAT, { durum, usd: 0.1 * C })) } });
       assert.match(hatali.haberler()[0], /Durdum[\s\S]*Son üç üretim hata verdi/);
       assert.equal(hatali.json("otopilot").acik, false);
       await hatali.dokun("/otopilot ac"); // Mert yeniden açınca eski hatalar sayılmaz
@@ -200,7 +203,8 @@ test("bakiye, kota ve art arda hata pod açtırmaz, nedeni bir kez yazılır", (
 test("aralıksız: açılınca hemen başlar, pod açıkken sıra dolu tutulur, kota dolunca durur, ertesi gün sürer", () =>
   saatle(async (ilerlet) => {
     const b = kur({ kv: { uret_kuyruk: [is("a")] } });
-    await b.dokun("/otopilot ac m k5 p5");
+    await b.dokun("/otopilot sinir 100");
+    await b.dokun("/otopilot ac m k5 p37");
     assert.equal(b.acilan(), 1);
     assert.match(b.haberler()[0], /Aralıksız üretim başladı/);
     assert.equal(b.store.get("otofabrika_kalan"), "2");
@@ -231,11 +235,11 @@ test("aralıksız: açılınca hemen başlar, pod açıkken sıra dolu tutulur, 
 
 test("aralıksız: para kotası, süren videonun parasını da sayar; molada ve süre dolunca durur", () =>
   saatle(async (ilerlet) => {
-    const b = kur({ pods: [POD], kv: ACIK({ mod: "araliksiz", kota: 0, gunluk: 1.2, mola: true, bitis: SABAH + 40 * SAAT }) });
+    const b = kur({ pods: [POD], kv: ACIK({ mod: "araliksiz", kota: 0, gunluk: 1.2 * C, mola: true, bitis: SABAH + 40 * SAAT }) });
     ilerlet(15 * DK);
     await b.zaman();
     assert.equal(b.store.get("otofabrika_kalan"), "2");
-    b.store.set("uretim_gecmis", JSON.stringify([biten("x", 0, { ts: Date.now() }), biten("y", 0, { ts: Date.now() })])); // $0.50 gitti, biri çiziliyor, biri sırada
+    b.store.set("uretim_gecmis", JSON.stringify([biten("x", 0, { ts: Date.now() }), biten("y", 0, { ts: Date.now() })])); // 0,50 C gitti, biri çiziliyor, biri sırada
     b.store.set("otofabrika_kalan", "1");
     ilerlet(15 * DK);
     await b.zaman();
@@ -257,7 +261,7 @@ test("aralıksız: para kotası, süren videonun parasını da sayar; molada ve 
 
 test("kota, videonun yazdığı tutara değil podun gerçekten açık kaldığı süreye bakar", () =>
   saatle(async (ilerlet) => {
-    const tut = (b) => Math.round(Object.values(b.json("pod_harcama").gunler).reduce((x, y) => x + y, 0) * 10000) / 10000;
+    const tut = (b) => Math.round(Object.values(b.json("pod_harcama").gunler).reduce((x, y) => x + y, 0) / C * 1000) / 1000;
     const b = kur({ pods: [POD], kv: { otopilot: JSON.stringify({ acik: false }) } });
     for (let i = 0; i < 4; i++) { ilerlet(15 * DK); await b.zaman(); } // bir saat açık
     assert.equal(tut(b), 0.59);
@@ -274,24 +278,36 @@ test("kota, videonun yazdığı tutara değil podun gerçekten açık kaldığı
     await b.zaman(); // son aralığın yarısı
     ilerlet(15 * DK);
     await b.zaman();
-    assert.equal(tut(b), 0.9588);
-    // Geçmişte 0,50 dolar yazıyor, günlük kota 1 dolar: yeni videoya yer var sanılmaz.
+    assert.equal(tut(b), 0.959);
+    // Geçmişte 0,50 C yazıyor, günlük kota C: yeni videoya yer var sanılmaz.
     b.store.set("uretim_gecmis", JSON.stringify([biten("x", 0, { ts: Date.now() }), biten("y", 0, { ts: Date.now() })]));
-    b.store.set("otopilot", JSON.stringify({ acik: true, mod: "araliksiz", gunluk: 1, kota: 0 }));
+    b.store.set("otopilot", JSON.stringify({ acik: true, mod: "araliksiz", gunluk: C, kota: 0 }));
     await b.zaman();
     assert.equal(b.acilan(), 0);
-    assert.match(b.haberler().at(-1), /para kotan \$1\.00, \$0\.96 harcandı\. Bir video yaklaşık \$0\.48/);
+    assert.match(b.haberler().at(-1), new RegExp(`para kotan ${d(1)}, ${d(0.9588)} harcandı\\. Bir video yaklaşık ${d(0.4794)}`));
+  }));
+
+test("kota, açık podun kendi saat ücretini sayar", () =>
+  saatle(async (ilerlet) => {
+    const b = kur({ pods: [{ ...POD, costPerHr: 2.99 }], kv: { otopilot: JSON.stringify({ acik: false }) } });
+    for (let i = 0; i < 4; i++) { ilerlet(15 * DK); await b.zaman(); }
+    const tut = () => Object.values(b.json("pod_harcama").gunler).reduce((x, y) => x + y, 0);
+    assert.ok(Math.abs(tut() - 2.99) < 1e-6);
+    b.pods = [];
+    ilerlet(15 * DK);
+    await b.zaman();
+    assert.ok(Math.abs(tut() - 2.99 * 1.125) < 1e-6, "kapanan podun son aralığı da kendi ücretiyle yazılır");
   }));
 
 test("bir kez düşen pod otopilotu kilitlemez: günde bir video yine denenir", () =>
   saatle(async () => {
-    const pod = (usd) => ({ bas: SABAH - 3 * GUN, son: SABAH - 2 * GUN, acik: false, gunler: { "2026-12-28": usd } });
+    const pod = (usd) => ({ bas: SABAH - 3 * GUN, son: SABAH - 2 * GUN, acik: false, gunler: { "2026-12-28": usd * C } });
     for (const [gecmis, gunluk, acilir] of [
-      [[biten("h", 2 * GUN, { durum: "hata", usd: 0.2 })], 1, 1], // hiç başarılı video yok, tahmin zaten bol: oranla büyütülmez
-      [[biten("x", 2 * GUN, { usd: 0.6 })], 1, 1], // çizim 0,60; boş geçen payla 1,20 ama kotaya sığar
-      [[biten("x", 2 * GUN, { usd: 1.2 })], 1, 0], // çizimin kendisi kotadan pahalı
+      [[biten("h", 2 * GUN, { durum: "hata", usd: 0.2 * C })], 1, 1], // hiç başarılı video yok, tahmin zaten bol: oranla büyütülmez
+      [[biten("x", 2 * GUN, { usd: 0.6 * C })], 1, 1], // çizim 0,60; boş geçen payla 1,20 ama kotaya sığar
+      [[biten("x", 2 * GUN, { usd: 1.2 * C })], 1, 0], // çizimin kendisi kotadan pahalı
     ]) {
-      const b = kur({ kv: { ...ACIK({ mod: "araliksiz", kota: 0, gunluk, sinir: 0 }), uretim_gecmis: gecmis, pod_harcama: pod(1.2) } });
+      const b = kur({ kv: { ...ACIK({ mod: "araliksiz", kota: 0, gunluk: gunluk * C, sinir: 0 }), uretim_gecmis: gecmis, pod_harcama: pod(1.2) } });
       await b.zaman();
       assert.equal(b.acilan(), acilir, JSON.stringify(gecmis));
     }
@@ -346,7 +362,7 @@ test("boş GPU yoksa yarım saatte bir, en çok dört kez dener; üretilemeyen p
     await gunBoyu(b, ilerlet, 5);
     assert.equal(b.acilan(), 4 * tekDeneme);
     assert.equal(b.haberler().length, 2);
-    assert.match(b.haberler()[1], /A40 açılamadı: .+ Sonraki saatte yeniden denerim\./);
+    assert.match(b.haberler()[1], /H100 açılamadı: .+ Sonraki saatte yeniden denerim\./);
     assert.equal(b.json("otopilot_gun").verilen, 0);
     delete ayar.hata;
     await gunBoyu(b, ilerlet, 2);

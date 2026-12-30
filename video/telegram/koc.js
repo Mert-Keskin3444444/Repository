@@ -157,7 +157,10 @@ export const kocSatiri = (koc) => (koc?.ders && Date.now() - koc.ts < DERS_OMRU 
 /** Video kartının satırları; ölçüm yoksa null. */
 export const izlenmeSatiri = (koc, id) => {
   const v = koc?.videolar?.[id];
-  if (v && RAPOR_YOK[koc.hata]) return `⏱ İzlenme süresi okunamıyor: ${RAPOR_YOK[koc.hata]}.`;
+  if (v && RAPOR_YOK[koc.hata]) {
+    const yol = koc.hata === "api" ? "Başka Açılış ekranındaki İzlenme Raporunu Aç düğmesiyle" : "Ayarlar → Sistem → Anahtarlar'dan YouTube'u yeniden bağlayınca";
+    return `⏱ İzlenme süresi okunamıyor: ${RAPOR_YOK[koc.hata]}. ${yol} açılır.`;
+  }
   const t = v?.terk;
   return [
     v?.yuzde > 0 && `⏱ Ortalama ${v.sn} saniye izlendi (%${v.yuzde})`,

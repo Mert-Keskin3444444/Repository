@@ -5,9 +5,10 @@
  * sayısı kotası 0 ise kaç video üretileceğini para belirler: günlük kota, 30 günlük sınır ve bakiyeden hangisi en az yer bırakıyorsa o.
  * Üretimin kendisi /otofabrika ve kuyrukla aynı yoldan geçer: önce kuyruktaki işler biter, eksik kalanın konusunu bot seçer.
  * Kayıtlar: otopilot (VARSAYILAN'ın alanları + acildi, itibaren), otopilot_gun { gun, verilen, seans, pay, deneme, son, acilamadi, bitti },
- * pod_harcama { bas, son, acik, gunler: { "2027-01-04": $ } }: açık podun gerçek süresi (podSaati).
+ * pod_harcama { bas, son, acik, saat: $/saat, gunler: { "2027-01-04": $ } }: açık podun gerçek süresi (podSaati).
  */
-import { A40_SAAT, ANA, baglanti, ciz, dugme, e, gecmisOku, gun, hesap, ist, MOD_ADI, ortalama, para, parcala, uretimMi } from "./panel.js";
+import { ANA, baglanti, ciz, dugme, e, gecmisOku, gun, hesap, ist, MOD_ADI, olculen, ortalama, para, parcala } from "./panel.js";
+import { KART_SAAT } from "./runpod.js";
 import { fikirSatiri } from "./fikir.js";
 import { takimAdi, takimSecEkrani, uretimTakimi } from "./takim.js";
 import { gunluSaat } from "./takvim.js";
@@ -125,21 +126,22 @@ function sonrakiAn(ayar, simdi) {
 /**
  * Üretim podunun açık kaldığı süreyi gün gün paraya çevirir; zamanlayıcının her turunda çağrılır. Geçmişteki tutar yalnız videonun çizildiği
  * dakikalardır: açılış, işler arası bekleme, kapanma ve yarıda düşen pod onda yoktur, kotalar yüzde 15-30 aşılırdı. Bakiyenin düşüşü ölçü
- * alınmaz, içinde diskin kirası da vardır. Pod turun kendisinde açılır ama iki tur arasında kapanır: son aralığın yarısı sayılır.
+ * alınmaz, içinde diskin kirası da vardır. ucret: açık podların saatlik tutarı; kapanan podunki son turdan bilinir. Pod turun kendisinde açılır ama iki tur arasında kapanır: son aralığın yarısı sayılır.
  */
-export async function podSaati(o, acikPod, simdi = Date.now()) {
+export async function podSaati(o, acikPod, ucret = 0, simdi = Date.now()) {
   if (acikPod === null) return;
   const x = (await oku(o, "pod_harcama")) || { bas: simdi, gunler: {} };
   if (!acikPod && !x.acik) return;
   const sure = !x.acik ? TUR_MS : Math.min(simdi - x.son, 2 * SAAT) / (acikPod ? 1 : 2);
+  const saat = ucret || x.saat || Math.max(1, acikPod) * KART_SAAT;
   const gunler = Object.fromEntries(Object.entries(x.gunler).filter(([g]) => g > gun(simdi - 32 * GUN)));
-  gunler[gun(simdi)] = (gunler[gun(simdi)] || 0) + (Math.max(1, acikPod) * sure * A40_SAAT) / SAAT;
-  await yaz(o, "pod_harcama", { ...x, son: simdi, acik: acikPod > 0, gunler });
+  gunler[gun(simdi)] = (gunler[gun(simdi)] || 0) + (sure * saat) / SAAT;
+  await yaz(o, "pod_harcama", { ...x, son: simdi, acik: acikPod > 0, saat: acikPod ? saat : undefined, gunler });
 }
 
 /** Bir videonun tutarı ortalamadan ne kadar oynuyor: son on üretimin standart sapması (ortalama ile aynı videolar), bilinmiyorsa null. */
 function oynama(gecmis) {
-  const l = gecmis.filter(uretimMi).slice(0, 10).map((k) => Number(k.usd) || 0);
+  const l = olculen(gecmis).slice(0, 10).map((k) => Number(k.usd) || 0);
   if (l.length < 3) return null;
   const orta = l.reduce((t, x) => t + x, 0) / l.length;
   return Math.sqrt(l.reduce((t, x) => t + (x - orta) ** 2, 0) / (l.length - 1));
@@ -150,7 +152,7 @@ function oynama(gecmis) {
  * işler; onlara bile yetmiyorsa yeter eksidir. gunde: boş bir günde sığan.
  * Çizimi başlayan video yarıda kesilmez, sınır bu yüzden baştan korunur: podun açılışı (pod kapalıysa) ve tutarların oynama payı da sayılır,
  * ancak onlarla birlikte sığan video verilir. Bir aylık denemelerde 1 dolarlık kota eskiden 1,44 dolara çıkabiliyordu.
- * Hiç üretim yoksa video başına bir saatlik kart ücreti sayılır. bakiye bilinmiyorsa yalnız kotalara bakılır. pod: pod_harcama; tutulmaya
+ * Hiç üretim yoksa video başına yarım saatlik kart ücreti sayılır. bakiye bilinmiyorsa yalnız kotalara bakılır. pod: pod_harcama; tutulmaya
  * başladığından beri geçmişle ikisinin büyüğü geçerlidir, video başına tutara podun boş geçen payı da eklenir. Bu payla kotayı aşan ama çizimi
  * kotaya sığan video, gün boşsa bir kez yine üretilir: yoksa bir kez düşen pod payı büyütür, üretilmediği için de pay hiç düzelmezdi.
  */
@@ -158,8 +160,8 @@ function butce(o, ayar, gecmis, bakiye, pod, bekleyen = 0, simdi = Date.now(), a
   const topla = (l) => l.reduce((t, k) => t + (Number(k.usd) || 0), 0);
   const ay = gecmis.filter((k) => k.ts > simdi - 30 * GUN), sayilan = topla(ay.filter((k) => k.ts >= (pod?.bas ?? Infinity)));
   const podAy = Object.entries(pod?.gunler || {}).reduce((t, [g, usd]) => t + (g > gun(simdi - 30 * GUN) ? usd : 0), 0);
-  const cizim = ortalama(gecmis)?.usd, basina = cizim ? cizim * (sayilan ? Math.min(2, Math.max(1, podAy / sayilan)) : 1) : A40_SAAT;
-  const sapma = oynama(gecmis) ?? OYNAMA * (cizim || basina), acilis = acikPod ? 0 : (A40_SAAT * ACILIS_MS) / SAAT;
+  const cizim = ortalama(gecmis)?.usd, basina = cizim ? cizim * (sayilan ? Math.min(2, Math.max(1, podAy / sayilan)) : 1) : KART_SAAT / 2;
+  const sapma = oynama(gecmis) ?? OYNAMA * (cizim || basina), acilis = acikPod ? 0 : (KART_SAAT * ACILIS_MS) / SAAT;
   // n video en çok n * tutar + √n * sapma + acilis eder; yere sığan en büyük n.
   const kac = (yer, tutar) => (yer > acilis ? Math.floor(((Math.sqrt(sapma ** 2 + 4 * tutar * (yer - acilis)) - sapma) / (2 * tutar)) ** 2 + 1e-6) : 0);
   const bosGunde = (yer) => kac(yer, basina) || Math.min(1, kac(yer, cizim || basina));

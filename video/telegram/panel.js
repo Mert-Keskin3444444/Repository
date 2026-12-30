@@ -32,10 +32,11 @@ import { cizmedenTuslari } from "./cizmeden.js";
 import { SURUMLER } from "./sosyal_platform.js";
 import { GROQ, modelDurumu } from "./model.js";
 import { bostaSn, sureAdi } from "./kapanma.js";
+import { KART_SAAT } from "./runpod.js";
 import { yetkiliTuslar } from "./yetki.js";
+import { kendiRaporu, RAPOR_GUN, raporSatirlari } from "./kendi_rapor.js";
 
 const SURUM = "13"; // komut listesi veya alt klavye değişince artır: Telegram'a yeniden kaydedilir
-export const A40_SAAT = 0.59;
 const GECMIS_SINIRI = 200;
 const YEDEK_SURESI = 30 * 86400;
 const SAATLER = [9, 12, 18, 21];
@@ -99,7 +100,7 @@ export const cubuk = (oran, n = 10) => {
   const dolu = Math.round(Math.min(1, Math.max(0, oran)) * n);
   return "▰".repeat(dolu) + "▱".repeat(n - dolu);
 };
-const once = (ts) => {
+export const once = (ts) => {
   const dk = Math.max(0, Math.round((Date.now() - Number(ts)) / 60000));
   return dk < 1 ? "şimdi" : dk < 60 ? `${dk} dk önce` : dk < 1440 ? `${Math.floor(dk / 60)} sa önce` : `${Math.floor(dk / 1440)} gün önce`;
 };
@@ -237,10 +238,21 @@ const yakinPlanli = (is) => is.kurgu !== "sade" && Boolean(is.ara_cekimler?.leng
 /** Baştan çizilip biten video: film ve çizmeden düzeltme maliyet ölçüsü değildir. */
 export const uretimMi = (k) => k.dk > 0 && k.durum !== "hata" && !k.yeniden && !String(k.id).startsWith("film_");
 
+// 30 Aralık 2026'ya kadarki videolar A40'ta (saati 0,59 $) çizildi. H100'ün işi kaç kat kısalttığı henüz ölçülmedi, bu oran tahmindir: H100'de
+// çizilen ilk video gelince yalnız onlara bakılır.
+export const KART_HIZI = 2.5;
+const bukartta = (k) => (Number(k.usd) || 0) * 60 > (k.dk * KART_SAAT) / 2;
+const cevir = (k) => ({ ...k, dk: k.dk / KART_HIZI, usd: ((k.dk / KART_HIZI) * KART_SAAT) / 60 });
+/** Süre ve tutar tahmininin dayandığı videolar: H100'de çizilenler, hiç yoksa eskilerin H100'e çevrilmişi. */
+export function olculen(gecmis) {
+  const tam = gecmis.filter(uretimMi), yeni = tam.filter(bukartta);
+  return yeni.length ? yeni : tam.map(cevir);
+}
+
 /** Aynı kalite, süre ve kurgudaki, yoksa bütün başarılı üretimlerin ortalaması. yalnizAyni: benzeri yoksa null. */
 export function ortalama(gecmis, is, yalnizAyni = false) {
   if (is?.bolumler || is?.yeniden) return null; // yeni üretim değiller: video ortalaması onlar için geçersiz
-  const tam = gecmis.filter(uretimMi);
+  const tam = olculen(gecmis);
   // Yakın planlı video daha uzun sürer; geçmişte yalnız onlar "sinema" işaretlidir.
   const ayni = is ? tam.filter((k) => k.res === is.cozunurluk && Number(k.sure) === Number(is.sure) && (k.kurgu === "sinema") === yakinPlanli(is)) : [];
   const d = (ayni.length || yalnizAyni ? ayni : tam).slice(0, 10);
@@ -251,7 +263,8 @@ export function ortalama(gecmis, is, yalnizAyni = false) {
 export function onHesap(gecmis, is) {
   if (is.yeniden || is.bolumler || is.hazir_video) return "";
   const ayni = ortalama(gecmis, is, true), ort = ayni || ortalama(gecmis, is);
-  if (!ort) return `⏱ Pod açıkken saati ${para(A40_SAAT)}; ilk videondan sonra tahmini süre ve ücret burada yazar`;
+  if (!ort) return `⏱ Pod açıkken saati ${para(KART_SAAT)}; ilk videondan sonra tahmini süre ve ücret burada yazar`;
+  if (!gecmis.some((k) => uretimMi(k) && bukartta(k))) return `⏱ Tahmini ${Math.max(1, Math.round(ort.dk))} dk • ${para(ort.usd)} (H100'de henüz video çizilmedi, eski sürelerden hesaplandı)`;
   return `⏱ Tahmini ${Math.max(1, Math.round(ort.dk))} dk • ${para(ort.usd)} (${ayni ? "bu ayardaki son videolarının ortalaması" : "son videolarının ortalaması, ayarları farklı"})`;
 }
 
@@ -301,7 +314,7 @@ export const ytKopuk = (o) => ciz(o, ["📺 <b>YouTube'a bağlanılamadı</b>", 
 // ───────── Ekranlar ─────────
 export const MOD_ADI = { auto: "🟢 otomatik", takvim: "🗓 takvimle", manuel: "⚪ onayınla" };
 async function anaEkran(o) {
-  const [h, durum, kuyruk, gecmis, mod, fabrika, kalan, plan, panelDurum] = await Promise.all([
+  const [h, durum, kuyruk, gecmis, mod, fabrika, kalan, plan, panelDurum, bekleyen] = await Promise.all([
     hesap(o),
     uretimOku(o),
     o.a.kuyrukOku(o.env).catch(() => null),
@@ -311,7 +324,9 @@ async function anaEkran(o) {
     o.a.kvGet(o.env, "otofabrika_kalan", "0"),
     oku(o, "yayin_plani", []),
     oku(o, "panel_durum", {}),
+    oku(o, "pod_bekliyor"),
   ]);
+  const bekliyor = bekleyen && h && !h.uretim.length;
   if (o.klavye || (!o.messageId && panelDurum.klavye !== SURUM)) {
     await o.a.tgCall(o.env.TELEGRAM_BOT_TOKEN, "sendMessage", { chat_id: o.chatId, text: `⌨️ Hızlı tuşlar hazır.${o.env.YETKI ? "" : "\n🧭 Neyin kurulu olduğunu, yeni özellikleri ve sırada ne olduğunu görmek için /rehber"}`, reply_markup: ALT_KLAVYE });
     if (!o.env.YETKI && panelDurum.klavye !== SURUM) await yaz(o, "panel_durum", { ...panelDurum, klavye: SURUM });
@@ -323,7 +338,7 @@ async function anaEkran(o) {
   const y = yuzde(durum?.asama);
   const s = [`⚡ <b>MERT ENGINE</b>  •  ${tarih()}`, ""];
   if (uretiyor) s.push("🎬 <b>Şu an üretiliyor</b>", e(kisa(durum.baslik, 80)), `${cubuk(y / 100)} %${y}`, `<i>${e(asamaYazisi(durum))} • ${once(durum.ts)}</i>`);
-  else s.push("🎬 <b>Üretim</b>: boşta");
+  else s.push(bekliyor ? "🎬 <b>Üretim</b>: ⏳ boş H100 bekleniyor, 15 dakikada bir deniyorum" : "🎬 <b>Üretim</b>: boşta");
   s.push(
     "",
     `📋 Kuyruk: <b>${kuyruk ? `${kuyruk.length} iş` : "okunamadı"}</b>`,
@@ -336,13 +351,13 @@ async function anaEkran(o) {
   if (h) {
     s.push(
       h.acik.length ? `🖥 Pod: 🟢 <b>${h.acik.length} açık</b> • ${para(topla(h.acik, (p) => p.costPerHr))}/sa` : "🖥 Pod: ⚪ kapalı",
-      o.env.YETKI && !o.env.YETKI.pod ? null : `💰 Bakiye: <b>${para(h.bakiye)}</b>${h.bakiye === null ? "" : ort?.usd ? ` • yaklaşık ${Math.floor(h.bakiye / ort.usd)} video` : ` • ${(h.bakiye / A40_SAAT).toFixed(1)} sa A40`}`
+      o.env.YETKI && !o.env.YETKI.pod ? null : `💰 Bakiye: <b>${para(h.bakiye)}</b>${h.bakiye === null ? "" : ort?.usd ? ` • yaklaşık ${Math.floor(h.bakiye / ort.usd)} video` : ` • ${(h.bakiye / KART_SAAT).toFixed(1)} sa H100`}`
     );
   } else s.push("🖥 RunPod şu an yanıt vermiyor");
   s.push(`🚀 Yayın: ${MOD_ADI[mod]}`);
   await ciz(o, s, [
     [dugme("🎲 Rastgele", "/uret_rastgele", "primary"), dugme("🪄 Yeni Video", "/kat_video")],
-    kuyruk?.length && h && !h.uretim.length ? [dugme(`▶️ Podu Aç ve Üret (${kuyruk.length})`, "/uret_baslat", "success")] : null,
+    bekliyor ? [dugme("✖️ H100 Beklemeyi Bırak", "/uret_baslat birak")] : kuyruk?.length && h && !h.uretim.length ? [dugme(`▶️ Podu Aç ve Üret (${kuyruk.length})`, "/uret_baslat", "success")] : null,
     onay ? [dugme(`🔔 Onay Bekleyen (${onay})`, "/onaylar", "success")] : null,
     h?.acik.length ? [dugme(`🖥 Podlar (${h.acik.length} açık)`, "/podlar")] : null,
     [dugme(`📋 Kuyruk${kuyruk?.length ? ` (${kuyruk.length})` : ""}`, "/kuyruk"), dugme("📺 Yayın", "/kat_yt")],
@@ -779,7 +794,7 @@ async function finansEkrani(o) {
       `Bakiye: <b>${para(h.bakiye)}</b>${ay.uyari && h.bakiye !== null && h.bakiye < ay.uyari ? " ⚠️" : ""}`,
       h.saatlik > 0 ? `Şu anki harcama: ${para(h.saatlik)}/saat (disk dahil)` : null,
       h.saatlik > 0 && h.bakiye !== null ? `Bu hızla: <b>${sureYaz(h.bakiye / h.saatlik)}</b> yeter` : null,
-      `A40 üretim: ${h.bakiye === null ? "" : `${(h.bakiye / A40_SAAT).toFixed(1)} saat `}(${para(A40_SAAT)}/saat)`,
+      `H100 üretim: ${h.bakiye === null ? "" : `${(h.bakiye / KART_SAAT).toFixed(1)} saat `}(${para(KART_SAAT)}/saat)`,
       "",
       ort ? `Video başına: ${para(ort.usd)} → yaklaşık <b>${ort.usd && h.bakiye !== null ? Math.floor(h.bakiye / ort.usd) : "?"} video</b>` : "Video başına maliyet ilk üretimden sonra hesaplanır.",
       `Son 7 gün üretim: ${son7.length} iş • ${para(topla(son7, (k) => k.usd))}`,
@@ -854,6 +869,7 @@ async function raporGonder(o) {
     return s.some(Boolean) ? ` (${s.filter(Boolean).join(", ")})` : "";
   };
   const ort = ortalama(g);
+  const kendi = await kendiRaporu(o.env).catch(() => null);
   await ciz(
     o,
     [
@@ -864,6 +880,7 @@ async function raporGonder(o) {
       `📋 Kuyrukta: ${kuyruk.length} iş${onay ? ` • 🔔 ${onay} onay bekliyor` : ""}`,
       k ? `📺 ${say(k.abone)} abone${artis("abone")} • ${say(k.izlenme)} izlenme${artis("izlenme")}` : "📺 YouTube verisi alınamadı",
       h ? `💰 ${h.bakiye === null ? "Bakiye okunamadı" : para(h.bakiye)}${ort?.usd && h.bakiye !== null ? ` • yaklaşık ${Math.floor(h.bakiye / ort.usd)} video` : ""}${h.acik.length ? ` • 🟢 ${h.acik.length} pod açık` : ""}` : "💰 Bakiye okunamadı",
+      ...(kendi ? ["", `🤖 <b>Son ${RAPOR_GUN} günde kendi başıma</b>`, ...raporSatirlari(kendi)] : []),
     ],
     [[dugme("📋 Kuyruk", "+/kuyruk"), dugme("📊 İstatistik", "+/istatistik")], [dugme("⚡ Panel", "+/panel")]]
   );
@@ -1246,8 +1263,8 @@ export async function panelKomutu(cmd, parts, o) {
 }
 
 // ───────── 15 dakikalık zamanlayıcı ─────────
-/** Zamanlı yayın, düşük bakiye uyarısı, yarıda kalan üretim, günlük rapor, hatırlatma ve kanal ölçümü. acikPod: açık üretim podu sayısı. RunPod okunamadıysa bakiye ve acikPod null gelir. */
-export async function panelZamanlayici(o, bakiye, acikPod = null) {
+/** Zamanlı yayın, düşük bakiye uyarısı, yarıda kalan üretim, günlük rapor, hatırlatma ve kanal ölçümü. acikPod: açık üretim podu sayısı, ucret: saatlik tutarları. RunPod okunamadıysa bakiye ve acikPod null gelir. */
+export async function panelZamanlayici(o, bakiye, acikPod = null, ucret = 0) {
   const { env, a } = o;
   const simdi = Date.now();
   const bugun = gun(simdi);
@@ -1308,7 +1325,7 @@ export async function panelZamanlayici(o, bakiye, acikPod = null) {
   isler.push(() => planZamanlayici(o));
   isler.push(() => ilhamZamanlayici(o));
   isler.push(() => karneZamanlayici(o));
-  isler.push(() => podSaati(o, acikPod));
+  isler.push(() => podSaati(o, acikPod, ucret));
   isler.push(() => otopilotZamanlayici(o, bakiye, acikPod));
   isler.push(() => yedekZamanlayici(o));
   isler.push(() => yorumZamanlayici(o));
