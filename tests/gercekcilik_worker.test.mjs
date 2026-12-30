@@ -436,3 +436,19 @@ test("koşu kamerası yalnız koşanındır, sahipsiz gölge çizilmez, karın a
   assert.ok(!SU_ALTI(`${KAZAR}. His eyes are fixed on a point beneath the surface`));
   assert.ok(SU_ALTI("He pushes the heavy stone aside beneath the surface, bubbles rising past his face") && SU_ALTI("He drags the rope under the water, arms straining"));
 });
+
+test("on dört yaşındaki çırak yetişkin çizilmez, onarılan uçurtma yırtık kalmaz, terasın balkonu ayrı yer sayılmaz", () => {
+  const KULE = "The stone terrace of a tall round tower, weathered grey granite blocks. The wide sea lies on the left, the tower door stands on the right. A pale overcast grey sky, soft daylight";
+  const CIRAK = "A man in his 14s, slender build, dark brown eyes, short black hair, wearing a coarse linen tunic, dusty ochre trousers and brown leather sandals";
+  const yaz = (ek = {}, cumleler = ["He leans hard against the stone railing, pulling the thread", "He pulls the thread through the torn silk, shoulders heaving", "He throws the repaired silk kite into the wind, arms swinging up"], yerler = ["", "Inside the stone balcony, weathered granite", ""]) =>
+    olc({ ...paket({ dunya: KULE, karakter: CIRAK, nesne: { ad: "the colorful kite", tarif: "a large, torn orange silk kite, made of thin weathered fabric and wooden struts" }, ...ek }), sahneler: cumleler.map((x, i) => ({ yer: yerler[i], ara: "", seslendirme: "Genç çırak rüzgâra karşı ipi bırakmadan çekti!", prompt: `${x}. The colorful kite snaps in the wind. Waist-up medium tracking shot, 35mm lens.` })) }, "tarih", "Genç çırak yırtılan kanadı onarır").sahneler.map((x) => x.prompt);
+  const a = yaz();
+  assert.ok(a.every((x) => /^A 14-year-old boy, slender build/.test(x)), a[0]);
+  assert.ok(a.every((x) => /the colorful kite, a large orange silk kite, made of/.test(x)), a[2]);
+  assert.ok(/The stone terrace of a tall round tower/.test(a[1]) && !/balcony/.test(a[1]), a[1]);
+  // Yırtığı hiçbir sahne söylemiyorsa ya da onarılmıyorsa tarif kalır; karşıdaki balkon başka yerdir.
+  assert.match(yaz({}, ["He leans hard against the stone railing, pulling the thread", "He pulls the thread through the torn silk, shoulders heaving", "He throws the silk kite into the wind, arms swinging up"])[0], /a large, torn orange silk kite/);
+  assert.match(yaz({}, undefined, ["", "Elsewhere, on the opposite stone balcony", ""])[1], /opposite stone balcony/);
+  for (const [once, sonra] of [["A woman in her 25s, tall build", "A 25-year-old woman, tall build"], ["A man in his 82s, thin build", "An 82-year-old man, thin build"], ["A man in his early teens, slender build", "A boy in his early teens, slender build"], ["A man in his early 40s, broad build", "A man in his early 40s, broad build"], ["A woman in her late teens, slim build", "A woman in her late teens, slim build"]])
+    assert.ok(yaz({ karakter: CIRAK.replace("A man in his 14s, slender build", once) })[0].startsWith(sonra), once);
+});
