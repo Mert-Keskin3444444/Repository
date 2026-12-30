@@ -246,11 +246,12 @@ test("iki kişi tek \"ikinci\" alanına yazıldıysa adları ve tarifleriyle ayr
   assert.ok(!/Third character/.test(film({ ad: "the villager", tarif: "a sturdy man in a tan linen shirt and a dark green wool jacket" })));
 });
 
-test("aynı yüklemde iki soru sözü kalmaz: \"nasıl kurtarabilir mi?\"", () => {
+test("aynı yüklemde iki soru sözü kalmaz (\"nasıl kurtarabilir mi?\"); \"mühürü\" \"mührü\" olur, \"omuz omuza\" kalır", () => {
   const soz = (x) => { const p = paket(); p.sahneler[1].seslendirme = x; return olc(p).sahneler[1].seslendirme; };
   assert.equal(soz("Bu kadar küçük bir parça, koca gemiyi nasıl kurtarabilir mi?"), "Bu kadar küçük bir parça, koca gemiyi nasıl kurtarabilir?");
   assert.equal(soz("Demirci o ateşe neden geri döndü mü?"), "Demirci o ateşe neden geri döndü?");
-  for (const x of ["Peki bunu nasıl yapacağını gerçekten biliyor mu?", "Köy bu soğukta ateşsiz kalabilir mi?", "Neden mi? Çünkü köyün son ateşi buydu!", "Neden sonra kapı yeniden açıldı mı?", "Neden sustu, yoksa korktu mu?"]) assert.equal(soz(x), x);
+  assert.equal(soz("Muhafız antik mühürü bırakıp şehire koştu, ağızını açmadı!"), "Muhafız antik mührü bırakıp şehre koştu, ağzını açmadı!");
+  for (const x of ["Köylüler omuz omuza verip mühürlü kapıyı itti!", "İki kardeş burun buruna geldi, nehirler taşmıştı.", "Akıllı köpek şehirlerarası yolda resimli kutuyu buldu.", "Peki bunu nasıl yapacağını gerçekten biliyor mu?", "Köy bu soğukta ateşsiz kalabilir mi?", "Neden mi? Çünkü köyün son ateşi buydu!", "Neden sonra kapı yeniden açıldı mı?", "Neden sustu, yoksa korktu mu?"]) assert.equal(soz(x), x);
 });
 
 test("ilk sahnesinde fener yanan filmin dünyasında da fener yanar; fener filmde yakılıyorsa ya da yandığı yazılmıyorsa sönük kalır", () => {
