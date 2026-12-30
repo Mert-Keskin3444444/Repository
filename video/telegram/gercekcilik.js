@@ -143,6 +143,19 @@ const BASLIKLI = /\b(?:helmet|visor)\b/i;
 const INSAN_ADI = /\b(?:man|woman|boy|girl|person|teenager|child|astronaut|cosmonaut|engineer|scientist|pilot|explorer|botanist|miner)\b/i;
 const INSAN_DISI = /\b(?:robot|android|droid|alien|rover|dog|cat)\b/i;
 const BASLIK_ISTEK = /başlıksız|kasksız|(?:başlığını|kaskını)\s+(?:çıkar|at)|nefes al|terraform/iu;
+// Dışarı çıkan astronotun "a fitted white pressure suit"i ince bir tulum gibi çizildi (denetimin denemesi, 30 Aralık). Yazarın rengi kalır, kumaşı kalınlaşır.
+const INCE_GIYSI = /\ban?\s+((?:(?!(?:an?|the|with|and|over|under|in|of|wearing|wears|dressed|(?:wo)?man|girl|boy|astronaut)\b)[\w-]+,?\s+){0,6}?)(?:jumpsuit|(?:pressure|space|flight|EVA)[- ]?suit|coveralls?)\b(?:\s+with\s+([^,.;]*))?(?:\s+over\s+[^,.;]*)?(?:,\s+(?:(?!with\b)[\w-]+\s+){0,4}(?:trousers|pants|leggings))?( and\b)?/i;
+const KALIN = /\b(?:bulky|thick|padded|quilted|multi-?layer\w*|pressurized|articulated)\b/i;
+const GIYSI_RENGI = /\b(?:(?:dark|light|pale|deep|bright)\s+)?(?:(?:charcoal|navy|slate|olive|sand|rust|cream|silver|steel)[- ])?(?:white|grey|gray|black|blue|orange|red|green|yellow|beige|tan|silver|colou?red)\b/i;
+const INCE_SOZ = /\b(?:jumpsuit|(?:pressure|flight) suit)\b/gi;
+const YAKA = /\b(?:collar|neck\w*|zip\w*|sleeves?|cuffs?)\b/i;
+const AYRI_GIYIM = /\b(?:boots?|shoes|gloves?|belt|scarf|cap)\b/i;
+const kalinGiysili = (t) => typeof t !== "string" ? t : t.replace(INCE_GIYSI, (m, once, isaret = "", ve) => {
+  if (KALIN.test(once)) return m;
+  // "With a high collar and thick rubber boots": yaka düşer, çizme kalır.
+  const parca = isaret.split(/\s+and\s+/).filter((x) => x && !YAKA.test(x)), [giyim, iz] = [true, false].map((v) => parca.filter((x) => AYRI_GIYIM.test(x) === v).map((x) => `${x}, `).join(""));
+  return `a thick ${once.match(GIYSI_RENGI)?.[0].toLowerCase() || "white"} spacesuit with ${iz}quilted padding and ribbed joints at the elbows and knees${giyim ? `, ${giyim.replace(/, $/, "")}` : ""}${ve ? "," : ""}`;
+});
 export const baslikli = (p, istenen) => {
   if (!Array.isArray(p?.sahneler) || BASLIK_ISTEK.test(istenen)) return p;
   if (!UZAY_KONUSU.test([istenen, ...p.sahneler.map((x) => x?.seslendirme)].join(" "))) return p;
@@ -152,10 +165,14 @@ export const baslikli = (p, istenen) => {
   });
   const eksik = (t) => typeof t === "string" && INSAN_ADI.test(t.slice(0, 60)) && !INSAN_DISI.test(t.slice(0, 40)) && !BASLIKLI.test(t);
   if (!disarida) return p;
-  const yan = (k) => (eksik(k?.tarif) ? { ...k, tarif: k.tarif.replace(/^[^,.;]+/, "$& in a clear glass space helmet") } : k);
+  const kalin = (t) => (typeof t === "string" && !/tulum/iu.test(istenen) && INSAN_ADI.test(t.slice(0, 60)) && !INSAN_DISI.test(t.slice(0, 40)) ? kalinGiysili(t) : t);
+  const yan = (k) => (k ? { ...k, tarif: kalin(eksik(k.tarif) ? k.tarif.replace(/^[^,.;]+/, "$& in a clear glass space helmet") : k.tarif) } : k);
+  const degisti = [p.karakter, p.ikinci?.tarif, p.ucuncu?.tarif].some((t) => kalin(t) !== t);
+  const giysi = (t) => (degisti && typeof t === "string" ? t.replace(INCE_SOZ, "spacesuit") : t);
   return {
-    ...p, ...(eksik(p.karakter) ? { karakter: `${p.karakter.replace(/[.\s]*$/, "")}, a clear glass space helmet sealed to the collar` } : {}),
+    ...p, karakter: kalin(eksik(p.karakter) ? `${p.karakter.replace(/[.\s]*$/, "")}, a clear glass space helmet sealed to the collar` : p.karakter),
     ...(p.ikinci ? { ikinci: yan(p.ikinci) } : {}), ...(p.ucuncu ? { ucuncu: yan(p.ucuncu) } : {}),
+    ...(degisti ? { sahneler: p.sahneler.map((x) => (x && typeof x === "object" ? { ...x, prompt: giysi(x.prompt), ara: giysi(x.ara) } : x)) } : {}),
   };
 };
 
@@ -176,4 +193,4 @@ export const gercekcilestir = (ham, stil, istenen, sabit) => {
   };
 };
 
-export const GERCEKCILIK_KURALLARI = [boyasiz, BOYA_SOZU, yumusakGolge, YUZ_GOLGESI, gercekGok, ONDEKI, ARDINDAN, DOLDURAN, gokIstendi, GOK_ISTEGI, ALCAK_GUNES, KAPALI, GECE, BOYALI_DUNYA, GOK_BOYASI, ufuksuz, UFUK, sadeUfuk, BOYALI_UFUK, PARLAYAN_GIYSI, PARLAK_KONU, gercekRenkli, giysiRengi, gokMaddesi, yuzIsigi, PARLAK_ISTEK, yeraltiGok, YERALTI, YERUSTU, tarzIsigi, ACIK_HAVA, TARZ_GUNESI, OCAK_ISIGI, hayaletsiz, HAYALET, HAYALET_CUMLE, HAYALET_ISTEK, HAYALLI_TARZ, baslikli, HAVASIZ, HAVASIZ_ZEMIN, UZAY_KONUSU, ICERI, BASLIKLI, INSAN_ADI, INSAN_DISI, BASLIK_ISTEK, gercekcilestir];
+export const GERCEKCILIK_KURALLARI = [boyasiz, BOYA_SOZU, yumusakGolge, YUZ_GOLGESI, gercekGok, ONDEKI, ARDINDAN, DOLDURAN, gokIstendi, GOK_ISTEGI, ALCAK_GUNES, KAPALI, GECE, BOYALI_DUNYA, GOK_BOYASI, ufuksuz, UFUK, sadeUfuk, BOYALI_UFUK, PARLAYAN_GIYSI, PARLAK_KONU, gercekRenkli, giysiRengi, gokMaddesi, yuzIsigi, PARLAK_ISTEK, yeraltiGok, YERALTI, YERUSTU, tarzIsigi, ACIK_HAVA, TARZ_GUNESI, OCAK_ISIGI, hayaletsiz, HAYALET, HAYALET_CUMLE, HAYALET_ISTEK, HAYALLI_TARZ, baslikli, HAVASIZ, HAVASIZ_ZEMIN, UZAY_KONUSU, ICERI, BASLIKLI, INSAN_ADI, INSAN_DISI, BASLIK_ISTEK, kalinGiysili, YAKA, AYRI_GIYIM, INCE_GIYSI, KALIN, GIYSI_RENGI, INCE_SOZ, gercekcilestir];
