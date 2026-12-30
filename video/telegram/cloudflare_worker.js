@@ -881,7 +881,8 @@ const EYLEMSIZ_AD = /\b(?:(?:the|an?|his|her|its)\s+[a-z]+ing(?=\s+[a-z])|dragon
 // İstem gereği hareket ilk cümlededir; sonraki cümlelerdeki "light rolls over" gibi çevre fiilleri kahramanı hareketli göstermesin.
 const durgunSahne = (prompt) => {
   const ilk = prompt.split(/[.!?]\s/)[0];
-  return DURAGAN.test(ilk) && !EYLEM.test(ilk.replace(EYLEMSIZ_AD, ""));
+  // "He plays the piano while the woman sits beside him": oturan kahraman değildir, sahne boş yere geri dönüyordu.
+  return DURAGAN.test(ilk.replace(/,?\s+(?:while|as)\s+(?:the|an?|his|her)\s+.*$/i, "")) && !EYLEM.test(ilk.replace(EYLEMSIZ_AD, ""));
 };
 
 // Hayvan kahramana insan yaşı veya insan uzvu yazılırsa video modeli insan kollu yaratık çiziyor.

@@ -1325,8 +1325,8 @@ test("yüklemi özneye uymayan söz yakalanır, sağlam cümle geçer", async ()
 
 test("duran kahraman hareketsiz sayılır, adın içindeki fiil (dragon, building, hunter) onu hareketli göstermez", async () => {
   const son = async (cumle) => (await uret((p) => { p.sahneler[1].prompt = `${cumle} A cold wind moves over the wet stones. Medium profile shot, eye-level, slow push-in.`; })).son;
-  for (const c of ["The dragon hovers above the now-open doorway.", "It stands in front of the building.", "It waits beside the old hunter.", "It stares at the descending line, eye narrowing against the swirling snow.", "It looks upward toward the climbing rope."]) assert.match(await son(c), /hareketsiz sahne/, c);
-  for (const c of ["It stands and drags the stone lid aside.", "It hovers, wings flapping hard against the wind.", "It stands building a raft from logs."]) assert.doesNotMatch(await son(c), /hareketsiz sahne/, c);
+  for (const c of ["The dragon hovers above the now-open doorway.", "It waits while the old hunter sits beside it.", "It stands in front of the building.", "It waits beside the old hunter.", "It stares at the descending line, eye narrowing against the swirling snow.", "It looks upward toward the climbing rope."]) assert.match(await son(c), /hareketsiz sahne/, c);
+  for (const c of ["It stands and drags the stone lid aside.", "It hovers, wings flapping hard against the wind.", "It stands building a raft from logs.", "It plays the old piano while the tired hunter sits beside it."]) assert.doesNotMatch(await son(c), /hareketsiz sahne/, c);
 });
 
 test("aynı bilgiyi iki kez veren söz kusurdur; final olmayanı, ikisi de değilse sonraki yeniden yazdırılır", async () => {
