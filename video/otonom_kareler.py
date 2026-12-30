@@ -1343,12 +1343,18 @@ def cikan_baslik(tarif: str, oteki: str, ozel: str) -> str:
     return next((x for x in cikardigi(tarif, oteki, ozel) if re.fullmatch(_BASLIK_ADI, x, re.I)), "") if tarif else ""
 
 
+def giysi_sozu(tarif: str, ad: str) -> str:
+    """Giysinin tarifteki adı, en yakın iki niteliğiyle: "a long navy coat" -> "long navy coat"."""
+    m = re.search(rf"\b((?:(?!(?:an?|the|his|her|its|and|with|in|over|under|wearing|wears|of|one|single|long,)\b)[\w'’-]+\s+){{0,3}}){ad}\b", tarif, re.I)
+    return f"{m[1] if m else ''}{ad}".strip()
+
+
 def cikani_yaz(bas: str, ozel: str, ikinci: str = "") -> tuple[str, str, str]:
     """(kahraman, olay, ikinci kişi): şapkasını ya da montunu çıkaranın tarifinden o giysi düşer, üstünde kalan yazılır. "He throws his straw hat into the air"
     iki şapka çizdirmişti; aynı tohumda şapka tarifte yazılmayıp "His head is bare." denince yalnız havadaki kaldı."""
     ortak = _cumleler(bas)
     dunya = _dunya(ortak)
-    kendi, ek = " ".join(c for c in ortak if c not in dunya), []
+    kendi, ek, olaylari = " ".join(c for c in ortak if c not in dunya), [], _cumleler(ozel)
     for kim, oteki in ((kendi, ikinci), (ikinci, kendi)):
         for ad in cikardigi(kim, oteki, ozel) if kim else []:
             onceki = " ".join([*ortak, "|", ikinci])
@@ -1359,9 +1365,11 @@ def cikani_yaz(bas: str, ozel: str, ikinci: str = "") -> tuple[str, str, str]:
             if re.fullmatch(_BASLIK_ADI, ad, re.I):
                 ek.append(f"The head of the {_ad(kim)} is bare.")
             elif " ".join([*ortak, "|", ikinci]) != onceki and _ALTINDA_GIYSI.search(ad):
+                # Tarifinden düşünce rengi de düşüyordu: "takes off her raincoat" yazan çocuğun elindeki sarı yağmurluk siyah çizildi (30 Aralık)
+                soz = giysi_sozu(kim, ad)
+                olaylari = [c if ONSUZ.match(c) or re.search(rf"\b{ad}\b", oteki, re.I) else re.sub(rf"\b(his|her|the)\s+{ad}\b", rf"\1 {soz}", c, flags=re.I) for c in olaylari]
                 altta = _giydikleri(" ".join(c for c in ortak if c not in dunya) if kim is kendi else ikinci, False)
                 ek += [ALTTAKI.format(_ad(kim), _sirala(altta))] if altta else []
-    olaylari = _cumleler(ozel)
     sira = next((i for i, c in enumerate(olaylari) if _CIKARIR.search(c)), len(olaylari) - 1)
     if not ek and not any(map(ONSUZ.match, olaylari)):
         return " ".join(ortak) if " ".join(ortak) != " ".join(_cumleler(bas)) else bas, ozel, ikinci

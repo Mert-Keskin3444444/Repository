@@ -9,17 +9,11 @@ from __future__ import annotations
 
 import re
 
-from otonom_kareler import (AYRINTI, GIYDI, GIYDIGI, KAMERA, _BASLIK_ADI, _CIKARIR, _KAMERAYA, ONSUZ, _ad, _cumleler, _kadraj_no, cikardigi, ikinci_ayir, tek_olcek,
+from otonom_kareler import (AYRINTI, GIYDI, GIYDIGI, KAMERA, _BASLIK_ADI, _CIKARIR, _KAMERAYA, ONSUZ, _ad, _cumleler, _kadraj_no, cikardigi, giysi_sozu, ikinci_ayir, tek_olcek,
                             ucuncu_ayir, yerlere_ayir)
 
 _VERIR = r"\b(?:wrap|drap|put|plac|lay|throw|slip|set|pull|tuck|tug|fasten|button|settl)\w*\s+(?:{giysi})\s+(?:[\w-]+\s+)?(?:around|over|on|onto|about|across)\s+(?P<kime>[^,.;]+)"
 _UZATIR = r"\b(?:hand|giv|offer|lend|pass)\w*\s+(?:{giysi})\s+(?:over\s+)?to\s+(?P<kime>[^,.;]+)|\b(?:hand|giv|offer|lend|pass)\w*\s+(?P<kime2>(?:the\s+)?[^,.;]+?)\s+(?:{giysi})(?=[\s,.;]|$)"
-
-
-def _giysi_sozu(tarif: str, ad: str) -> str:
-    """Giysinin tarifteki adı, en yakın iki niteliğiyle: "a long navy coat" -> "long navy coat"."""
-    m = re.search(rf"\b((?:(?!(?:an?|the|his|her|its|and|with|in|over|under|wearing|wears|of|one|single|long,)\b)[\w'’-]+\s+){{0,3}}){ad}\b", tarif, re.I)
-    return f"{m[1] if m else ''}{ad}".strip()
 
 
 def _alan(ozel: str, ad: str, veren: str, kisiler: dict[str, str]) -> str:
@@ -107,6 +101,6 @@ def giysi_hafizasi(prompt: str) -> str:
                 cikan.pop((sahibi, x), None)
             else:
                 cikan[sahibi, x] = _alan(o, x, sahibi, kisiler)
-                sozu[sahibi, x] = _giysi_sozu(kisiler[sahibi], x)
+                sozu[sahibi, x] = giysi_sozu(kisiler[sahibi], x)
     return " ||| ".join(sahneler)
 

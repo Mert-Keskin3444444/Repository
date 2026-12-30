@@ -139,3 +139,14 @@ def test_hayvanin_ve_atkinin_altina_kazak_yazilmaz():
     ayi, adam = "A brown bear, wearing a red coat and a hat.", "A man of forty, wearing a red scarf and boots."
     assert k.montsuz_tarif(ayi, "coat") == "A brown bear, wearing a hat."
     assert k.montsuz_tarif(adam, "scarf") == "A man of forty, wearing boots."
+
+
+def test_cikan_montun_rengi_olay_cumlesinde_yazilir():
+    """Tarifinden düşünce rengi de düşüyordu: "takes off her raincoat" yazan çocuğun elindeki sarı yağmurluk siyah çizildi."""
+    kiz = "A girl of nine with blonde braids, wearing a yellow raincoat and red rubber boots."
+    assert k.cikani_yaz(kiz, "She takes off her raincoat and shakes it. The raincoat drips.")[1].startswith(
+        "She takes off her yellow raincoat and shakes it. The girl is in a plain grey")
+    assert "The yellow raincoat hangs on the fence." in k.cikani_yaz(kiz, "The raincoat hangs on the fence. The girl is without the raincoat.")[1]
+    assert "his long navy coat around" in k.cikani_yaz(f"{BEKCI} {YER}", "He takes off his long navy coat and wraps his long navy coat around the boy.")[1]
+    ikisi = k.cikani_yaz(f"{BEKCI} {YER}", "He takes off his coat.", "the porter, a man of thirty with a brown coat, a blue shirt and black trousers.")[1]
+    assert "takes off his coat." in ikisi           # iki kişinin de paltosu var: hangisinin olduğu belli değil
