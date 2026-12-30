@@ -145,6 +145,17 @@ def pantolonlu(metin: str) -> str:
     return re.sub(r"[^.!?|]+", yaz, metin)
 
 
+# "Plain dark trousers" ana karede koyu gri, yan portrede lacivert çizildi (Susuz Göçebe, 30 Aralık). Eski filmlerde rengi böyle açık kalan tek giysi alt giysiydi
+# ("dark trousers", "dark wool trousers"): her karede aynı olsun diye koyu gri yazılır. Rengi ya da derisi yazan ("dark blue", "dark leather") olduğu gibi kalır.
+_KOYU_ALT = re.compile(r"\bdark(?:-colou?red)?(?=,?\s+(?:(?:wool|wool+en|cotton|linen|canvas|corduroy|tweed|velvet|work|cargo|uniform|dress|suit|school|long|loose|baggy|wide|slim|narrow|straight|thick|"
+                       r"thin|heavy|simple|plain|worn|old|patched|tailored|pleated|ankle-length|knee-length),?\s+){0,3}(?:trousers|pants|skirt)\b)", re.I)
+
+
+def koyu_gri(metin: str) -> str:
+    """"plain dark trousers" -> "plain dark grey trousers": rengi yazmayan koyu alt giysi sahneden sahneye renk değiştirmesin."""
+    return _KOYU_ALT.sub(lambda m: f"{m[0][:4]} grey", metin)
+
+
 def cizilir(metin: str) -> str:
-    """Sahne metni, modelin yanlış çizdiği sözler düzeltilmiş: su halkası, hayvanın izi, genç kişiyi yaşlandıran sözler, montun altı."""
-    return pantolonlu(genc_yuz(hayvan_izi(su_halkasi(metin))))
+    """Sahne metni, modelin yanlış çizdiği sözler düzeltilmiş: su halkası, hayvanın izi, genç kişiyi yaşlandıran sözler, montun altı, alt giysinin rengi."""
+    return koyu_gri(pantolonlu(genc_yuz(hayvan_izi(su_halkasi(metin)))))

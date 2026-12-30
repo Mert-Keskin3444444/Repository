@@ -11,7 +11,7 @@ sys.path[:0] = [str(KOK / "video"), str(KOK / "video/runpod")]
 
 import otonom_kareler as k  # noqa: E402
 import otonom_uretim as u  # noqa: E402
-from otonom_netlik import DERIN, cizilir, genc_yuz, hayvan_izi, netlestir, pantolonlu, su_halkasi  # noqa: E402
+from otonom_netlik import DERIN, cizilir, genc_yuz, hayvan_izi, koyu_gri, netlestir, pantolonlu, su_halkasi  # noqa: E402
 
 BULANIK = re.compile(r"shallow|blur|bokeh|out[- ]of[- ]focus|soft[- ]focus|tilt[- ]shift|rack focus", re.I)
 
@@ -137,10 +137,20 @@ def test_boyu_yazan_montun_altina_pantolon_yazilir():
     """Göçebe diz boyu yağmurluğun altında çıplak bacakla çizildi: tarifinde pantolon yoktu (29 Aralık)."""
     once = "A nomad in his late thirties, lean, wearing a sand-colored, knee-length raincoat with a wide collar and brown ankle boots. A desert."
     sonra = once.replace("wearing a", "wearing plain dark trousers, a")
-    assert pantolonlu(once) == sonra and pantolonlu(sonra) == sonra and cizilir(once) == sonra
+    assert pantolonlu(once) == sonra and pantolonlu(sonra) == sonra and cizilir(once) == sonra.replace("dark", "dark grey")
     for ayni in ("A woman in her thirties, wearing a knee-length coat and boots.", "A man of 40 wearing a knee-length coat over black trousers.", "A man wearing a long black coat.",
                  "A lean man wearing a blue judogi and a waist-length vest over his uniform.", "A robot wearing a waist-length cape.", "A man walks past a knee-length coat on a hanger."):
         assert pantolonlu(ayni) == ayni
+
+
+def test_rengi_yazmayan_koyu_pantolon_koyu_gri_yazilir():
+    """"Plain dark trousers" ana karede gri, yan portrede lacivert çizildi (30 Aralık): giysinin rengi filmin her karesinde aynı olsun."""
+    for once, sonra in (("wearing plain dark trousers, a coat", "wearing plain dark grey trousers, a coat"), ("a coat, dark wool trousers and boots", "a coat, dark grey wool trousers and boots"),
+                        ("in a long plain dark skirt", "in a long plain dark grey skirt"), ("Dark, loose cotton pants", "Dark grey, loose cotton pants"), ("dark-colored trousers", "dark grey trousers")):
+        assert koyu_gri(once) == sonra and koyu_gri(sonra) == sonra and cizilir(once) == sonra
+    for ayni in ("dark blue trousers", "dark leather trousers", "dark brown wool trousers", "black trousers", "a dark coat over grey trousers", "He walks into the dark. His trousers are wet.", "dark eyes, brown trousers",
+                 "dark-haired, in grey trousers", "the dark hem of the skirt"):
+        assert koyu_gri(ayni) == ayni
 
 
 def test_uretim_su_halkasini_dalgacik_diye_cizdirir(monkeypatch, tmp_path):

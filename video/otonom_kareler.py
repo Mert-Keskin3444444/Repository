@@ -1013,8 +1013,9 @@ KADRAJLAR = (
 AYRINTI, YAKIN_YUZ, TAM_BOY = 1, 3, 4             # KADRAJLAR'daki yerleri
 # "The water stays around his waist and hides his legs": tam boy kadrajın "every limb clearly visible" sözüyle çelişir
 _ORTU = r"(?:water|mud|snow|sand|fog|mist|grass|foam)"
+_SULAR = r"(?:rivers?|streams?|lakes?|sea|ocean|surf|waves|ponds?|pools?|shallows|swamps?|marsh|current|tide)"
 GIZLI_ALT = re.compile(rf"\b({_ORTU})\b[^.;]*\bhid(?:es?|ing) (?:his|her|its|their|the) (?:legs|feet|lower (?:body|half))\b|"
-                       rf"\b(?:waist|chest|shoulder|neck)-deep (?:in|into|through) (?:the )?(?:\w+ )?({_ORTU})\b", re.I)
+                       rf"\b(?:waist|chest|shoulder|neck)-deep (?:in|into|through) (?:(?:the|an?) )?(?:\w+ )?(?:({_ORTU})|{_SULAR})\b", re.I)
 GIZLI_KADRAJ = "Full-figure frame: the character fills most of the height of the frame, and the opaque {} covers everything below the {}."
 _ILGEC = r"as|while|in|on|at|by|near|beside|behind|before|under|over|from|with|and"
 _EK = re.compile(rf"\b(?:{_ILGEC})\b", re.I)
@@ -3289,13 +3290,14 @@ _SIFATLA_BITER = re.compile(
 
 
 # Yürüyen kahraman "close-up" yazsa da boydan çiziliyor: pantolonu ve çizmesi yakın plan diye metinden çıkınca göçebe çıplak bacakla, yalın ayak yürüdü.
-# Aynı tohumda ikisi yazılınca doğru giyindi, kadraj değişmedi (29 Aralık).
+# Aynı tohumda ikisi yazılınca doğru giyindi, kadraj değişmedi (29 Aralık). Suya eğilen de öyle: çömelince ayağı kadraja girdi, çizmesi yoktu (30 Aralık).
 _YURUR = re.compile(r"(?:^|\b(?:and|then|he|she|they)\s+|,\s+)(?:(?:\w+ly|then)\s+)?(?:walks?|follows?(?![^.;]*\b(?:eyes|gaze|finger)\b)|trudges?|strides?|marches|hurr(?:y|ies)|jogs?|sprints?|"
-                    r"strolls?|wanders?|limps?|hikes?|staggers?|plods?|treks?|dash(?:es)?|rush(?:es)?|runs?(?!\s+(?:his|her|their|an?|the|one|two)\b))\b", re.I)
+                    r"strolls?|wanders?|limps?|hikes?|staggers?|plods?|treks?|dash(?:es)?|rush(?:es)?|runs?(?!\s+(?:his|her|their|an?|the|one|two)\b)|"
+                    r"kneels?|crouch(?:es)?|squats?|stoops?|bends?(?!\s+(?:his|her|their|its|an?|the|over)\b))\b", re.I)
 
 
 def _yurur(bas: str, ozel: str) -> bool:
-    """Sahnenin ilk işi kahramanın yürümesi ya da koşması mı? Yan cümledeki ("while she runs toward him") sayılmaz."""
+    """Sahnenin ilk işi kahramanın yürümesi, koşması ya da yere çömelmesi mi? Yan cümledeki ("while she runs toward him") sayılmaz."""
     c = _cumleler(ozel)
     if len(c) > 1 and BASKA_YER.match(c[0]):
         c.pop(0)
@@ -3304,6 +3306,13 @@ def _yurur(bas: str, ozel: str) -> bool:
     ad = "|".join(map(re.escape, {_ad(bas), *_ozel_ad(bas)} - {""})) or "-"
     ana = re.split(r"\b(?:while|as|when|until|before|after)\b", c[0])[0]
     return bool(_YURUR.search(re.sub(rf"^(?:the\s+)?(?:{ad})\s+", "he ", ana, flags=re.I)))
+
+
+def bacagi_gorunur(bas: str, ozel: str) -> bool:
+    """Yakın kadraj istense de bacağı ve ayağı çizilen insan mı? Belinden aşağısı suyun, arabanın içindeyse değil."""
+    from otonom_denetci import _insan
+
+    return bool(_insan(bas)) and not GIZLI_ALT.search(ozel) and _yurur(bas, ozel)
 
 
 # "A single bright crimson scarf hangs loosely around his neck": giyer fiili olmayan cümledeki eşya
@@ -3689,7 +3698,9 @@ def gercek_sozu(bas: str, ozel: str, son: str, ikinci: str = "", ucuncu: str = "
     elif yakin:
         eylem = _cumleler(ozel)
         ozel = " ".join(y for y in [_ustu(eylem[0]) or eylem[0], *map(_ustu, eylem[1:])] if y)
-        dunya, kendi, ikinci, ucuncu = [y for y in map(_ustu, dunya) if y], [y for y in map(_ustu, kendi) if y] or kendi, _ustu(ikinci) or ikinci, _ustu(ucuncu) or ucuncu
+        if not bacagi_gorunur(bas, " ".join(eylem)):
+            kendi = [y for y in map(_ustu, kendi) if y] or kendi
+        dunya, ikinci, ucuncu = [y for y in map(_ustu, dunya) if y], _ustu(ikinci) or ikinci, _ustu(ucuncu) or ucuncu
     elif GIZLI_ALT.search(ozel) or aractaki(bas, ozel, no, yakin)[1]:
         kendi = [y for y in map(_ustu, kendi) if y] or kendi
     return tabela_resmi(otonom_gercek.sahne_metni(" ".join(kendi + dunya), ozel, son, ikinci, ucuncu))
@@ -3724,7 +3735,7 @@ def sahne_promptu(bas: str, ozel: str, son: str, kimlik: str = KIMLIK, ikinci: s
         olcek = GIZLI_KADRAJ.format(f"door of the {arac}", "waist")
     elif gizli:
         derin = re.search(r"\b(chest|shoulder|neck)-deep\b", ozel, re.I)
-        olcek = GIZLI_KADRAJ.format((gizli[1] or gizli[2]).lower(), derin[1].lower() if derin else "waist")
+        olcek = GIZLI_KADRAJ.format((gizli[1] or gizli[2] or "water").lower(), derin[1].lower() if derin else "waist")
     beden, ortak = gercek_beden(bas, son, yakin, _agziyla_tutar(ozel)), _cumleler(bas)
     if beden:
         olcek = olcek.replace("shoulders", "neck")      # omuz istenen kartal insan gibi oturup teli pençeleriyle tuttu
@@ -3752,7 +3763,7 @@ def sahne_promptu(bas: str, ozel: str, son: str, kimlik: str = KIMLIK, ikinci: s
     if yakin:
         dunya, tam = _dunya(ortak), ortak
         ortak = [y for y in map(_ustu, ortak) if y] or ortak
-        if insan and not arac and not GIZLI_ALT.search(ozel) and _yurur(bas, ozel):
+        if not arac and bacagi_gorunur(bas, ozel):
             altli = [y for y in (_ustu(c) if c in dunya else c for c in tam) if y]
         # Eylem cümlesi hiç düşmez: "one boot after another" gidince bel üstü istenen tırmanış gerçekten yakından çizildi
         eylem = _cumleler(ozel)
