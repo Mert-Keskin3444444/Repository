@@ -290,3 +290,65 @@ test("üçünün birlikte olduğu iş geri okunur, sahnesi değişir ve dizide a
   const sabit = kisileriSabitle(is, [{ ad: "granddaughter", tarif: eski }]).sahne_promptlari;
   assert.ok(sabit[1].includes(`Third character: ${eski}. `) && sabit[3].includes(`Second character: ${eski}. `), sabit.join("\n"));
 });
+
+test("kahramanı iki kişi olan filmde ikincisi kaybolmaz: istek onu ister, eksikse kusur sayılır, düzeltme kurdun üstüne yazmaz", async () => {
+  const KENT = "İki savaşçı ve bir kurt antik kentte mühürlü sandığı kayanın altından çeker";
+  const SAVASCI = "A man in his late 30s, muscular build, tan skin, short dark hair, deep brown eyes, wearing a long charcoal linen tunic, navy blue canvas trousers and worn brown leather boots";
+  const KURT = { ad: "the wolf", tarif: "a large grey wolf with thick fur, amber eyes and a bushy tail, standing on four powerful paws" };
+  const IKINCI = { ad: "the second warrior", tarif: "a man in his 40s with a braided red beard, a shaved head, a green wool cloak, grey trousers and black boots" };
+  const eylem = ["He hauls the rope toward the chest, shoulders heaving", "He steps back as the wolf bares its teeth at the shadow", "He lifts the lid of the chest with both hands, the wolf beside him"];
+  const p = (ek = {}, kahraman = "iki savaşçı ve bir kurt") => ({ ...paket(eylem, { karakter: SAVASCI, ikinci: null, ucuncu: KURT, dunya: "The stone plaza of a ruined city paved with cracked grey marble slabs, a sealed chest lies on the left, crumbling stone arches stand on the right, clear midday light", ...ek }), kurgu: { ...paket().kurgu, kahraman } });
+  const eksigi = (x, konu = KENT) => olc(x, konu).kusurlar.find((k) => /biri eksik/.test(k)) || "";
+  assert.match(eksigi(p()), /^konuda iki savaşçı var, filmde biri eksik; o da "ucuncu" alanında/);
+  assert.match(eksigi(p({ ucuncu: null, sahneler: undefined, ...{ sahneler: paket(eylem.map((x) => x.replace(/ as the wolf.*|, the wolf.*/, " from the shadow"))).sahneler } })), /o da "ikinci" alanında/);
+  assert.match(eksigi(p({}, "Savaşçılar ve kurt")), /iki savaşçı/);
+  // İkinci savaşçı görünüyorsa, kahraman tek kişiyse ya da "iki" başka bir şeyi sayıyorsa kusur yoktur.
+  assert.equal(eksigi(p({ ikinci: KURT, ucuncu: IKINCI, sahneler: paket([eylem[0].replace("He hauls", "He and the second warrior haul"), ...eylem.slice(1)]).sahneler })), "");
+  for (const [konu, kahraman] of [[KENT, "genç bir savaşçı"], ["Limanda bir çırak zinciri çeker", "Genç çırak ve yanındaki iki işçi"], ["İki çocuk babası bir işçi", "İki çocuk babası bir işçi"], ["İki asker botu bulan adam", "yaşlı adam"], ["Adam ve kurdu, iki dost", "iki dost"], ["İki yolcu taşıyan pilot dağa iner", "iki yolcu taşıyan pilot"], ["İki asker arkadaşını taşıyan doktor", "iki asker arkadaşını taşıyan doktor"]]) assert.equal(eksigi(p({}, kahraman), konu), "", kahraman);
+  // İstek ikinci savaşçıyı baştan ister; tek kahramanlı hikâyenin isteği değişmez.
+  const istek = (kahraman) => goruntuIstegi(KENT, { kurgu: { kahraman }, sahneler: SOZLER.slice(0, 3).map((x) => ({ olay: x, seslendirme: x })) }, TARZLAR.sinematik, { sahne: 3, sure: 15, yayin: "short" });
+  assert.match(istek("iki savaşçı ve bir kurt"), /kahramanı iki kişi \(savaşçı\).*"ikinci" null kalmaz/);
+  for (const x of ["genç bir savaşçı", "Genç çırak ve yanındaki iki işçi"]) assert.doesNotMatch(istek(x), /kahramanı iki kişi/);
+  // Kurt yalnız "ucuncu" alanına yazılmıştı; gelen ikinci savaşçı onun yerine geçmez.
+  globalThis.fetch = async () => new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify({ sahneler: [{ no: 1, prompt: `He and the second warrior haul the rope toward the chest, shoulders heaving. ${GERISI}` }], ucuncu: IKINCI }) } }] }));
+  const x = await goruntuyuDuzelt({ GROQ_API_KEY: "G" }, p(), KENT, { sahne: 3 }, olc(p(), KENT), 20000, [], ["openai/gpt-oss-20b"]);
+  assert.deepEqual([x.ham.ikinci.ad, x.ham.ucuncu.ad], ["the wolf", "the second warrior"]);
+  assert.deepEqual(yanlari(x.paket), ["second warrior", "wolf", "wolf"]);
+});
+
+test("iki yaşlı işçinin tarifi çocuğun sahnesine yazılmaz, sözlerin anlattığı tekne filmde eksikse söylenir, limanın kendi zemini ayrı yer sayılmaz", () => {
+  const LIMAN = "Viktorya limanında genç bir çırak ağır çapa zincirini çekerek teknesini iskeleye bağlar";
+  const CIRAK = "A man in his early 20s, lean and wiry build, tanned skin, short messy brown hair, dark eyes, wearing a long coarse charcoal linen shirt, worn navy blue wool trousers and heavy dark leather boots";
+  const ISCILER = { ad: "the two workers", tarif: "two older men, weathered skin, grey hair, wearing heavy brown canvas aprons over stained tan shirts" };
+  const RIHTIM = "Victorian era harbor, cobblestone pier, wooden docks, dark grey stone walls. The churning sea lies on the left, the wooden pier stands on the right. A heavy grey sky looms, white-capped waves crashing against the stone";
+  const ilk = ["He hauls the heavy anchor chain toward the pier, shoulders heaving", "The two workers pull the chain beside him, boots sliding", "He holds the taut chain while a small child clings to a floating plank behind it"];
+  const soz = ["Fırtına yaklaşırken bu çırak neden zinciri çekiyor?", "Zincir çözülünce tekne kıyıdan hızla uzaklaşacak!", "Çırak tekneyi değil, dalgaların arasındaki çocuğu kurtardı!"];
+  const yaz = ({ dunya = RIHTIM, yer = "Elsewhere, on the wet cobblestone edge", isler = ilk, ikinci = ISCILER, konu = LIMAN, sozler = soz } = {}) => {
+    const p = paket(isler, { karakter: CIRAK, ikinci, ucuncu: null, dunya });
+    return olc({ ...p, kurgu: { ...p.kurgu, kahraman: "genç çırak" }, sahneler: p.sahneler.map((x, i) => ({ ...x, seslendirme: sozler[i], yer: i === 2 ? yer : "" })) }, konu);
+  };
+  const a = yaz();
+  assert.deepEqual(yanlari(a), ["", "two workers", ""]);
+  assert.match(a.sahneler[1].prompt, /the two workers, two older men/);
+  assert.deepEqual(a.nerede[TARIFSIZ_UCUNCU], [{ no: 3, soz: "child" }]);
+  assert.match(a.sahneler[2].prompt, /The churning sea lies on the left/);
+  const TEKNE = /sözlerin anlattığı "tekne" görüntüde hiç yok/;
+  assert.ok(a.kusurlar.some((k) => TEKNE.test(k)), a.kusurlar.join());
+  // Teknesi yazılan film, sözde ya da konuda anılmayan tekne kusur değildir; "gemici", "trend" araç sayılmaz.
+  for (const x of [{ dunya: RIHTIM.replace("wooden docks", "an old fishing boat at the wooden docks") }, { sozler: soz.map((s) => s.replace("tekneyi", "zinciri").replace("tekne", "halat")) }, { konu: "Genç bir çırak limanda zinciri çeker" }, { konu: "Gemrik'te trend olan çırak", sozler: ["Bu trend nereden çıktı?", "Trend büyüdü ve herkes geldi!", "Trend bitti ama o kaldı."] }]) assert.ok(!yaz(x).kusurlar.some((k) => /görüntüde hiç yok/.test(k)), JSON.stringify(x));
+  // "Tren hiç gelmedi" diyen filmde tren istenmez.
+  const GAR = { dunya: "A quiet old railway platform with wet grey tiles, iron benches on the left, a brick waiting room on the right, pale morning light", konu: "Tren garında bekleyen köpek sahibini arar" };
+  for (const [soz2, istenir] of [["Ama o tren hiç gelmedi.", false], ["Son treni kaçırdı!", false], ["Gelen tren artık yok.", false], ["Tren durdu ve kapıları açıldı!", true]]) assert.equal(yaz({ ...GAR, sozler: ["Bu köpek kimi bekliyor?", soz2, "Yine de her sabah oradaydı."] }).kusurlar.some((k) => /görüntüde hiç yok/.test(k)), istenir, soz2);
+  // Uzay gemisinin koridoru, arabanın direksiyonu taşıtın kendisidir; adı konudan seçilir.
+  const uzay = (dunya, konu, arac) => yaz({ dunya, konu, sozler: [`Bu ${arac} neden durdu?`, "Işıklar birer birer söndü!", `Sonunda ${arac} yeniden çalıştı!`] }).kusurlar.find((k) => /görüntüde hiç yok/.test(k)) || "";
+  assert.equal(uzay("Interior of a narrow spacecraft corridor, ribbed metal walls, dim amber emergency lights, dark steel floor", "Mühendis uzay gemisini onarır", "gemi"), "");
+  assert.equal(uzay("A dusty desert road at midday, hot haze, a cracked dashboard and steering wheel in front, red hills on the right", "Adam çölde arabasını onarır", "araba"), "");
+  assert.match(uzay("A dusty desert road at midday, hot haze over the cracked asphalt, red rocky hills on the right", "Adam çölde kamyonunu onarır", "kamyon"), /"kamyon" görüntüde hiç yok.*\("truck"\)/);
+  // Çocuk olan ya da yaşı bilinmeyen yan kişi "the child" sözüyle anılabilir; yetişkinin yanında "they" kalır.
+  const COCUK = { ad: "the boy", tarif: "a 7-year-old boy, messy blonde hair, pale skin, wearing a teal knitted sweater and dark denim jeans" };
+  assert.equal(yanlari(yaz({ ikinci: COCUK }))[2], "boy");
+  assert.equal(yanlari(yaz({ isler: [ilk[0], ilk[1], "He holds the taut chain with the workers while a small child clings to a plank"] }))[2], "two workers");
+  // Başka malzeme ya da adı olan yer ayrı kalır.
+  assert.doesNotMatch(yaz({ yer: "Elsewhere, on the wet marble floor" }).sahneler[2].prompt, /The churning sea lies on the left/);
+  assert.match(yaz({ yer: "Elsewhere, on the edge of the wooden pier" }).sahneler[2].prompt, /The churning sea lies on the left/);
+});
