@@ -44,7 +44,7 @@ const tuslar = (m) => m.reply_markup.inline_keyboard.flat();
 const izin = { ekran: true, yer: "google", yazilar: "127.0.0.1:8765/?code=4/0Ab Bu siteye ulaşılamıyor. 127.0.0.1 bağlanmayı reddetti.", dugmeler: ["Yeniden yükle"] };
 
 test("takıldığı ekranda sıradaki adım yazılır, ilgili ekranın ve sayfanın düğmesi gelir", async () => {
-  const b = kur({ gorsel: izin, yardim: { ne: "Google izni verilmiş, bu sayfanın açılmaması doğru.", adimlar: ["1. Adres çubuğundaki adresin tamamını kopyala.", "Buraya yapıştırıp gönder."], emin: true, ekran: "/youtube_bagla", bot_hatasi: false }, kv: { yt_izin: { geri: "http://127.0.0.1:8765/", ts: 1 } } });
+  const b = kur({ gorsel: izin, yardim: { ne: "Google izni verilmiş, bu sayfanın açılmaması doğru.", adimlar: ["1. Adres çubuğundaki adresin tamamını kopyala.", "Buraya yapıştırıp gönder."], emin: true, ekran: "/youtube_bagla", bot_hatasi: false }, kv: { yt_izin: { geri: "http://127.0.0.1:8765/", durum: "x", ts: Date.now() } } });
   const m = await b.foto("burda kalıyo");
   assert.match(m.text, /GOOGLE EKRANI[\s\S]*bu sayfanın açılmaması doğru[\s\S]*<b>1\.<\/b> Adres çubuğundaki adresin tamamını kopyala\.\n<b>2\.<\/b> Buraya yapıştırıp gönder\./);
   assert.deepEqual(tuslar(m).map((t) => t.callback_data || t.url), ["+/youtube_bagla", "https://console.cloud.google.com/auth/audience", "/panel"]);

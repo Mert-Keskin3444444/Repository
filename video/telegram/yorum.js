@@ -107,11 +107,16 @@ async function taslakYaz(o, kanal, yorumlar, yeniden = false) {
   )) || {};
 }
 
+/** Asıl kanal. Google bir an yanıt vermeyince "YouTube'u bağla" denmez: kopuk yalnız izin gerçekten kapandıysa. */
+async function kanalim(o) {
+  const { token, kapali: kopuk } = await o.a.ytOturum(o.env), kanal = token && (await kanalOku(o, token));
+  return { token, kanal, kopuk, hata: kopuk ? "YouTube bağlantısı eksik." : "YouTube şu an yanıt vermedi." };
+}
+
 /** Bekleyen yorumları okur, yenilerine taslak yazar ve kaydı günceller: kayıt ya da { hata }. */
 async function yenile(o) {
-  const [token, eski] = await Promise.all([o.a.ytAccessToken(o.env), kayitOku(o)]);
-  const kanal = token && (await kanalOku(o, token));
-  if (!kanal) return { hata: token ? "YouTube şu an yanıt vermedi." : "YouTube bağlantısı eksik.", kopuk: !token };
+  const [{ token, kanal, hata, kopuk }, eski] = await Promise.all([kanalim(o), kayitOku(o)]);
+  if (!kanal) return { hata, kopuk };
   const cevap = await yt(token, `commentThreads?part=snippet,replies&allThreadsRelatedToChannelId=${kanal.id}&maxResults=50&order=time&textFormat=plainText`);
   if (!Array.isArray(cevap?.items)) return { hata: `Yorumlar okunamadı: ${cevap?.error?.message || "YouTube yanıt vermedi"}` };
   const dusen = dusenler(eski), bekleyen = await bekleyenler(token, cevap.items.filter((c) => !dusen.has(c.snippet?.topLevelComment?.id)), kanal.id);
@@ -152,8 +157,8 @@ export async function isteyenYorum(env, kvGet, konu) {
 }
 /** Son yorumlardan çıkan video istekleri, en çok kişinin istediği önce: { liste: [{ fikir, kac }], okunan } ya da { hata }. Yapılmış konu alınmaz. */
 export async function izleyiciKonulari(o) {
-  const { env, a } = o, token = await a.ytAccessToken(env), kanal = token && (await kanalOku(o, token));
-  if (!kanal) return { hata: token ? "YouTube şu an yanıt vermedi." : "YouTube bağlantısı eksik.", kopuk: !token };
+  const { env, a } = o, { token, kanal, hata, kopuk } = await kanalim(o);
+  if (!kanal) return { hata, kopuk };
   const cevap = await yt(token, `commentThreads?part=snippet&allThreadsRelatedToChannelId=${kanal.id}&maxResults=100&order=time&textFormat=plainText`);
   if (!Array.isArray(cevap?.items)) return { hata: `Yorumlar okunamadı: ${cevap?.error?.message || "YouTube yanıt vermedi"}` };
   const yorumlar = cevap.items
@@ -263,8 +268,8 @@ const hataEkrani = (o, { hata, kopuk }) =>
 
 /** Verilen yanıtları gönderir. Listeden önce düşerler: yarıda kesilirse gitmeyenleri YouTube yeniden "bekliyor" gösterir. */
 async function yolla(o, gidecek) {
-  const token = await o.a.ytAccessToken(o.env), kanal = token && (await kanalOku(o, token));
-  if (!kanal) return hataEkrani(o, { hata: token ? "YouTube şu an yanıt vermedi, göndermedim." : "YouTube bağlantısı eksik.", kopuk: !token });
+  const { token, kanal, hata, kopuk } = await kanalim(o);
+  if (!kanal) return hataEkrani(o, { hata: kopuk ? hata : "YouTube şu an yanıt vermedi, göndermedim.", kopuk });
   const digerleri = (liste) => liste.filter((y) => !gidecek.some((g) => g.id === y.id));
   await guncelle(o, (k) => ({ liste: digerleri(k.liste), yolda: Object.fromEntries([...yoldakiler(k), ...gidecek.map((y) => [y.id, Date.now()])]) }));
   const giden = [], kalan = [], nedenler = new Set();

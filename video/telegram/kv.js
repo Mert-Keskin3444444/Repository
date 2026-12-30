@@ -44,6 +44,8 @@ const ORTAK = new Set([
   "otopilot_gun",
   "sosyal_hesap",
   "sosyal_is",
+  "anahtarlar",
+  "yt_izin",
   "yarim_isler",
   "fikirler",
   "yorum_taslak",
@@ -120,9 +122,13 @@ export function dayanikliKv(env) {
   return {
     ...env,
     CHAT_MEMORY: {
+      // kesin: okunan kaydın üstüne yazılacak. Asıl kayda ulaşılamadıysa eski kopya verilmez, hata verilir: eskisi yenisinin üstüne yazılırdı.
       get: async (ad, tur) => {
-        const r = ortak(ad) ? await ortagaSor(env, ad).catch(() => null) : null;
-        if (!r || r.status === 404) return kv.get(ad, tur);
+        const r = ortak(ad) ? await ortagaSor(env, ad).catch((h) => {
+          if (tur?.kesin) throw h;
+          return null;
+        }) : null;
+        if (!r || r.status === 404) return kv.get(ad, tur?.kesin ? { type: tur.type } : tur);
         if (r.status === 204) return null;
         const metin = await r.text();
         return (tur?.type || tur) === "json" ? JSON.parse(metin) : metin;

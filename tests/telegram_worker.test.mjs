@@ -788,7 +788,7 @@ test("webhook koruması: anahtar kaydedilir, anahtarsız ve yanlış anahtarlı 
   assert.deepEqual(await (await worker.fetch(new Request("https://w/saglik"), b.env, {})).json(), { ok: true, nobet }, "anahtarsıza yalnız ayakta olduğu ve son turunun saati söylenir");
   assert.ok(Date.now() - Date.parse(nobet) < 60000, "nöbetçinin son çalışması dışarıdan görülür");
   assert.match(hazirlik, /1\. deneme: konu çıkmadı/);
-  assert.deepEqual(kalan, { ok: true, webhook_koruma: "on", telegram_anahtarla_ulasti: true, yayin_modu: "manuel", runpod: "v2", runpod_yetki: "acik", yazar: "", ortak: false, koc: "henüz ölçülmedi; son okuma: video listesi boş", dis_nobet: "", hazir_senaryo: 0, hazir_puan: [] });
+  assert.deepEqual(kalan, { ok: true, webhook_koruma: "on", telegram_anahtarla_ulasti: true, yayin_modu: "manuel", runpod: "v2", runpod_yetki: "acik", yazar: "", ortak: false, koc: "henüz ölçülmedi; son okuma: video listesi boş", baglanti: "YouTube açık (izin süresi bilinmiyor)", dis_nobet: "", hazir_senaryo: 0, hazir_puan: [] });
   await worker.scheduled({}, b.env);
   assert.equal(kayitlar(b).length, 1);
 });
@@ -4622,6 +4622,19 @@ test("KV başka bölgede eski kalsa da kuyruk doğru okunur; ortak kayda ulaşı
   assert.deepEqual((await b.kuyrukta()).map((x) => x.id), ["b2"]);
   b.env.ORTAK.get = () => ({ fetch: async () => { throw new Error("overloaded"); } });
   assert.deepEqual((await b.kuyrukta()).map((x) => x.id), ["a1", "b2"]);
+});
+
+test("bağlı hesaplar ve yenilenen izinler ortak kayıttadır; üstüne yazılacak kayda ulaşılamazsa eski kopya verilmez", async () => {
+  const b = nesneli();
+  const kv = dayanikliKv(b.env).CHAT_MEMORY;
+  for (const ad of ["sosyal_hesap", "anahtarlar", "yt_izin"]) {
+    await kv.put(ad, '{"n":2}');
+    b.store.set(ad, '{"n":1}');
+    assert.deepEqual(await kv.get(ad, { type: "json", kesin: true }), { n: 2 }, ad);
+  }
+  b.env.ORTAK.get = () => ({ fetch: async () => { throw new Error("overloaded"); } });
+  assert.deepEqual(await kv.get("sosyal_hesap", { type: "json" }), { n: 1 }, "ekran kopyayla da açılır");
+  await assert.rejects(kv.get("sosyal_hesap", { type: "json", kesin: true }), /overloaded/);
 });
 
 test("botun kendi yazdığı özelliğin kaydı da ortaktır: zamanlayıcı bir dakika önce eklenen satırı ezmez", async () => {

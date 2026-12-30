@@ -2,7 +2,7 @@
  * Nöbetçi: bot kendi bağlantılarını saatte bir dener. Biri koparsa Mert'e bir kez, ne yapacağını ve düğmesini yazar; düzelince de söyler.
  * Pod açmaz, hiçbir şeyi kendisi değiştirmez. RunPod'da yalnız anahtarın yetkisine bakar; ulaşılamadığını zamanlayıcının kendisi (runpodErisimi) söyler.
  */
-import { anahtarliEnv, ytOturum } from "./anahtar.js";
+import { anahtarliEnv, kaliciNotu, kaliciTuslari, ytOturum } from "./anahtar.js";
 import { ciz, dugme, e, ortalama, para } from "./panel.js";
 import { GROQ, modelDurumu } from "./model.js";
 import { v2Yetkisi } from "./runpod.js";
@@ -30,8 +30,10 @@ async function groqDurumu(env) {
 
 const HABER = {
   youtube: {
-    kapali: () => [["🔑 <b>YOUTUBE OTURUMU KAPANDI</b>", "Google, botun kanalına girişini kapattı. Bağlayana kadar videolar yüklenemez, yayın ve sayılar durur.", "", "Telefondan bir dakikada yeniden bağlarsın:"], [BAGLA, PANEL]],
-    bitiyor: (biter) => [["⏳ <b>YOUTUBE OTURUMU KAPANMAK ÜZERE</b>", `Google iznin süresi ${Math.max(1, Math.round((biter - Date.now()) / 3600000))} saat içinde doluyor. Şimdi yeniden bağlarsan yayın hiç durmaz:`], [BAGLA, PANEL]],
+    kapali: () => [["🔑 <b>YOUTUBE OTURUMU KAPANDI</b>", "Google, botun kanalına girişini kapattı. Bağlayana kadar videolar yüklenemez, yayın ve sayılar durur.", "", "Telefondan bir dakikada yeniden bağlarsın. Açılan ekrandaki ilk adımı (Kalıcı Yap) da yaparsan bir daha istemem:"], [BAGLA, PANEL]],
+    bitiyor: (biter, env) => [["⏳ <b>YOUTUBE OTURUMU KAPANMAK ÜZERE</b>", `Google iznin süresi ${Math.max(1, Math.round((biter - Date.now()) / 3600000))} saat içinde doluyor. Şimdi yeniden bağlarsan yayın hiç durmaz.`, "", kaliciNotu(biter)], [kaliciTuslari(env, "+/youtube_bagla"), PANEL]],
+    // Süreli izin ilk görüldüğünde bir kez: kapanmasını beklemeden kalıcı yapılabilsin.
+    sureli: (biter, env) => [["♾ <b>YOUTUBE'U KALICI BAĞLA</b>", "YouTube bağlı ve çalışıyor.", "", kaliciNotu(biter)], [kaliciTuslari(env, "+/youtube_bagla"), PANEL]],
     acik: () => [["✅ YouTube oturumu yeniden açık, yükleme ve yayın çalışıyor."], [PANEL]],
   },
   groq: {
@@ -52,13 +54,14 @@ export async function nobetTut(o) {
   const [youtube, groq, runpod] = await Promise.all([youtubeDurumu(env), groqDurumu(env), v2Yetkisi(env)]);
   const adi = (x) => x.split("/").at(-1);
   const model = groq.durum === "acik" ? groq.kalkan.map((x) => (x.yerine ? `${adi(x.model)} kaldırıldı, yerine ${adi(x.yerine)} yazıyor` : `${adi(x.model)} kaldırıldı, öteki modeller yazıyor`)).join("\n") : eski.model || "";
-  const yeni = { ts: Date.now(), youtube: youtube.durum || eski.youtube, groq: groq.durum || eski.groq, runpod: runpod || eski.runpod, model };
+  const yeni = { ts: Date.now(), youtube: youtube.durum || eski.youtube, groq: groq.durum || eski.groq, runpod: runpod || eski.runpod, model, sureli: youtube.durum === "acik" || youtube.durum === "bitiyor" ? Boolean(youtube.biter) : eski.sureli };
   // Önce kayıt: yazılamazsa aynı haber her 15 dakikada bir gelirdi.
   await env.CHAT_MEMORY.put("nobetci", JSON.stringify(yeni));
   for (const [ad, ek] of [["youtube", youtube.biter], ["groq"], ["runpod"]]) {
     if (yeni[ad] === eski[ad] || (yeni[ad] === "acik" && eski[ad] !== "kapali")) continue;
-    await ciz({ ...o, acil: ad === "youtube" && yeni.youtube === "kapali" }, ...HABER[ad][yeni[ad]](ek));
+    await ciz({ ...o, acil: ad === "youtube" && yeni.youtube === "kapali" }, ...HABER[ad][yeni[ad]](ek, env));
   }
+  if (yeni.sureli && !eski.sureli && yeni.youtube === "acik") await ciz(o, ...HABER.youtube.sureli(youtube.biter, env));
   if (model && model !== eski.model) await ciz(o, ["🤖 <b>YAPAY ZEKÂ MODELİ DEĞİŞTİ</b>", e(model), "", "<i>Senin yapacağın bir şey yok, senaryolar yazılmayı sürdürüyor.</i>"], [PANEL]);
 }
 

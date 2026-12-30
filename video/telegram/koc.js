@@ -5,6 +5,8 @@
  * Günde bir, kanalDersiYenile'nin çektiği listeyle çalışır, videoları ikinci kez istemez. İzlenme süresi YouTube Analytics'ten gelir;
  * oturumun o izni yoksa ders izlenmeye göre çıkar. Aynı izinle videonun hangi sahnesinde bırakıldığı da ölçülür. Örnek azsa ya da fark belirgin değilse ders boş kalır: rastlantı kural olmasın.
  */
+import { raporSayfasi } from "./sosyal_platform.js";
+
 const GUN_MS = 86400000;
 const EN_COK_VIDEO = 30;
 const GRUP = 4; // karşılaştırılan iki yanın her birinde en az bu kadar video
@@ -81,6 +83,22 @@ export function kocDersi(videolar) {
   return iyi ? `${iyi.ders}; böyle yazılan ${iyi.n} video ötekilerden daha çok izlendi.` : "";
 }
 
+const RAPOR_YOK = { 403: "YouTube oturumunda izlenme raporu izni yok", api: "Google Cloud'da YouTube Analytics API açılmamış" };
+/** Raporu Mert'in bir kez açması gereken yer: { neden, tus }; öteki hatalar (kota, ağ) kendiliğinden geçer, null döner. */
+export const raporEksigi = (env, koc) =>
+  RAPOR_YOK[koc?.hata]
+    ? koc.hata === "api"
+      ? { neden: `${RAPOR_YOK.api}. Aşağıdaki sayfada bir kez "Etkinleştir"e (Enable) bas, YouTube'u yeniden bağlaman gerekmez`, tus: { text: "📈 İzlenme Raporunu Aç", url: raporSayfasi(env) } }
+      : { neden: RAPOR_YOK[403], tus: { text: "🔑 Rapor İznini Ver", callback_data: "/youtube_bagla" } }
+    : null;
+/** YouTube yeniden bağlanınca: ölçüm ertesi günü beklemez, ekranlar verilmiş izni yeniden istemez. */
+export async function kocTazele(kv) {
+  const [koc, ders, hedef] = await Promise.all(["koc", "kanal_dersi", "hedef"].map((ad) => kv.get(ad, { type: "json" })));
+  if (koc?.hata) await kv.put("koc", JSON.stringify({ ...koc, hata: "" }));
+  if (hedef?.yaklasik) await kv.put("hedef", JSON.stringify({ ...hedef, ts: 0 }));
+  if (ders) await kv.put("kanal_dersi", JSON.stringify({ ...ders, ts: 0 }));
+}
+
 /** YouTube Analytics raporu: { satirlar } ya da { hata }. */
 async function rapor(token, ek) {
   const gun = (ms) => new Date(ms).toISOString().slice(0, 10);
@@ -88,7 +106,8 @@ async function rapor(token, ek) {
   try {
     const r = await fetch(`https://youtubeanalytics.googleapis.com/v2/reports?${q}`, { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(10000) });
     const d = await r.json();
-    if (!r.ok) return { hata: String(r.status) };
+    // "api": rapor servisi Google Cloud'da hiç açılmamış. YouTube'u yeniden bağlamak onu açmaz, bu yüzden izin eksiğinden (403) ayrılır.
+    if (!r.ok) return { hata: /SERVICE_DISABLED|accessNotConfigured/.test(JSON.stringify(d.error ?? "")) ? "api" : String(r.status) };
     return { satirlar: d.rows || [] };
   } catch {
     return { hata: "ağ" };
@@ -138,7 +157,10 @@ export const kocSatiri = (koc) => (koc?.ders && Date.now() - koc.ts < DERS_OMRU 
 /** Video kartının satırları; ölçüm yoksa null. */
 export const izlenmeSatiri = (koc, id) => {
   const v = koc?.videolar?.[id];
-  if (v && koc.hata === "403") return "⏱ İzlenme süresi okunamıyor: YouTube oturumunda izlenme raporu izni yok. Ayarlar → Sistem → Anahtarlar'dan YouTube'u yeniden bağlayınca açılır.";
+  if (v && RAPOR_YOK[koc.hata]) {
+    const yol = koc.hata === "api" ? "Başka Açılış ekranındaki İzlenme Raporunu Aç düğmesiyle" : "Ayarlar → Sistem → Anahtarlar'dan YouTube'u yeniden bağlayınca";
+    return `⏱ İzlenme süresi okunamıyor: ${RAPOR_YOK[koc.hata]}. ${yol} açılır.`;
+  }
   const t = v?.terk;
   return [
     v?.yuzde > 0 && `⏱ Ortalama ${v.sn} saniye izlendi (%${v.yuzde})`,

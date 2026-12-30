@@ -6,6 +6,7 @@
  * saate sayılmaz. Ölçüm günde bir YouTube Analytics'ten gelir; o izin yoksa kanalın günlük toplamından yaklaşık hesaplanır.
  * Kayıt "hedef": { ts, abone, video, kanal, shorts, saat, rapor: son raporun anı ya da yaklasik, basamak: haberi verilmiş en yüksek basamak }.
  */
+import { raporEksigi } from "./koc.js";
 import { ANA, baglanti, ciz, cubuk, dugme, gun, kanalOku, say, sonVideolar } from "./panel.js";
 
 const GUN = 86400000;
@@ -104,10 +105,12 @@ async function ekran(o, h) {
     if (!n) s.push("", `<b>2. basamak: ${liste[1].ne}</b>`, `${say(liste[1].abone)} abone ve ${say(liste[1].shorts)} Shorts izlenmesi ya da ${say(liste[1].saat)} saat.`);
     if (simdi < DEGISIM) s.push("", "⚠️ YouTube 1 Şubat 2027'den sonra başvuranlardan reklam geliri için iki katını isteyecek: 20 milyon Shorts izlenmesi ya da 8.000 saat.");
   }
-  s.push("", h.yaklasik ? "<i>YouTube rapor izni olmadığı için izlenme kanalın toplamından yaklaşık hesaplandı, izlenme saati okunamadı.</i>" : "<i>Kesin sayı YouTube Studio'nun Kazanç sayfasındadır, burası birkaç gün farklı olabilir.</i>");
+  // Neyin eksik olduğunu video koçu bilir; o ölçmediyse izin sayılır.
+  const eksik = h.yaklasik ? raporEksigi(o.env, (await oku(o, "koc")) || { hata: "403" }) : null;
+  s.push("", h.yaklasik ? `<i>YouTube raporu okunamadığı için izlenme kanalın toplamından yaklaşık hesaplandı, izlenme saati okunamadı.${eksik ? ` Nedeni: ${eksik.neden}.` : ""}</i>` : "<i>Kesin sayı YouTube Studio'nun Kazanç sayfasındadır, burası birkaç gün farklı olabilir.</i>");
   await ciz(o, s, [
     [baglanti("🌐 YouTube Studio'da Kazanç", `https://studio.youtube.com/channel/${h.kanal}/monetization`)],
-    h.yaklasik ? [dugme("🔑 Rapor İznini Ver", "/youtube_bagla")] : null,
+    eksik ? [eksik.tus] : null,
     ...tuslar,
   ]);
 }

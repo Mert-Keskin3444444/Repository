@@ -158,7 +158,7 @@ test("YouTube Telegram'dan yeniden bağlanır: adres yapıştırılır, yeni otu
     kv: { uret_kuyruk: [{ id: "a", konu: "x", baslik: "B" }] },
   });
   await b.dokun("/youtube_bagla");
-  const adres = new URL(tuslar(b.son()).find((d) => d.url).url);
+  const adres = new URL(tuslar(b.son()).find((d) => d.url?.startsWith("https://accounts.google.com/")).url);
   assert.equal(adres.searchParams.get("redirect_uri"), "http://127.0.0.1:8765/");
   assert.equal(adres.searchParams.get("access_type"), "offline");
   assert.deepEqual(adres.searchParams.get("scope").split(" ").map((x) => x.split("/").at(-1)), ["youtube.force-ssl", "youtube.readonly", "yt-analytics.readonly"]);
@@ -193,7 +193,7 @@ test("dönüş adresi iPhone'un kopyaladığı gibi, http:// olmadan ve yanında
   for (const sar of [(x) => x, (x) => `http://${x}`, (x) => `bu geldi ${x} oldu mu`, (x) => `${x}\n`]) {
     const b = kur({ google: (f) => (f.grant_type === "authorization_code" ? { access_token: "yeni_tok", refresh_token: "yeni_gizli", scope: "https://www.googleapis.com/auth/youtube.force-ssl" } : { error: "invalid_grant" }) });
     await b.dokun("/youtube_bagla");
-    const link = () => new URL(tuslar(b.son()).find((d) => d.url).url);
+    const link = () => new URL(tuslar(b.son()).find((d) => d.url?.startsWith("https://accounts.google.com/")).url);
     const durum = link().searchParams.get("state");
     await b.yaz("/youtube_bagla durum");
     assert.match(b.son().text, /HENÜZ BAĞLANMADI[\s\S]*tek adım kaldı[\s\S]*127\.0\.0\.1/);
@@ -212,11 +212,78 @@ test("dönüş adresi iPhone'un kopyaladığı gibi, http:// olmadan ve yanında
   assert.match(bagli.son().text, /YOUTUBE BAĞLI[\s\S]*Pıt/);
 });
 
+const GOOGLE_SAYFASI = (tur) => (d) => d.url?.startsWith(tur === "izin" ? "https://accounts.google.com/" : "https://console.cloud.google.com/auth/audience");
+const baglan = async (b) => {
+  await b.dokun("/youtube_bagla");
+  const durum = new URL(tuslar(b.son()).find(GOOGLE_SAYFASI("izin")).url).searchParams.get("state");
+  await b.yaz(`http://127.0.0.1:8765/?state=${durum}&code=4%2Fabc&scope=x`);
+};
+
+test("izin kalıcı olmadan önce Google'da yayınlama adımı istenir; süresiz izin görülünce o adım kalkar ve kalıcı olduğu yazar", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: Date.parse("2026-12-28T09:00:00Z") });
+  let omur = 604800;
+  const b = kur({
+    google: (f) => (f.grant_type === "authorization_code" ? { access_token: "tok", refresh_token: `izin${omur}`, scope: "https://www.googleapis.com/auth/youtube.force-ssl", ...(omur && { refresh_token_expires_in: omur }) } : { access_token: "tok" }),
+    kv: { koc: { ts: 1, hata: "403", ders: "", videolar: {} }, kanal_dersi: { ts: Date.now(), metin: "ders" }, hedef: { ts: Date.now(), yaklasik: true } },
+  });
+  b.env.YOUTUBE_CLIENT_ID = "123456789012-abc.apps.googleusercontent.com";
+  await b.dokun("/youtube_bagla");
+  assert.match(b.son().text, /1\. <b>Kalıcı Yap[^]*Uygulamayı yayınla[^]*2\. <b>Google'da İzin Ver/);
+  assert.equal(tuslar(b.son()).find(GOOGLE_SAYFASI()).url, "https://console.cloud.google.com/auth/audience?project=123456789012", "botun kendi projesi açılır");
+  await baglan(b);
+  assert.match(b.son().text, /YOUTUBE BAĞLANDI[^]*7 gün sonra kapatır[^]*Kalıcı Yap/);
+  assert.ok(tuslar(b.son()).some(GOOGLE_SAYFASI()));
+  assert.deepEqual([b.json("koc").hata, b.json("kanal_dersi"), b.json("hedef").ts], ["", { ts: 0, metin: "ders" }, 0], "verilen rapor izni ertesi güne kadar yeniden istenmez");
+
+  // Google kalan süreyi yenilerken yazmasa da bağlanırken yazdığı bilinir. Kalıcı yapma haberi bir kez gelir, kapanmadan önce yine uyarılır.
+  const say = (desen) => b.kayit.tg.filter((m) => desen.test(m.text)).length;
+  for (let i = 0; i < 3; i++) (zaman(t, 60 * DK), await b.tur());
+  assert.deepEqual([say(/YOUTUBE'U KALICI BAĞLA/), say(/KAPANMAK ÜZERE/)], [1, 0]);
+  zaman(t, 125 * 60 * DK);
+  await b.tur();
+  assert.equal(say(/KAPANMAK ÜZERE/), 1);
+
+  omur = 0;
+  await baglan(b);
+  assert.match(b.son().text, /YOUTUBE BAĞLANDI[^]*♾ Bu bağlantı kalıcı/);
+  await b.dokun("/youtube_bagla");
+  assert.doesNotMatch(b.son().text, /Kalıcı Yap/);
+  await b.dokun("/sosyal hesap ana");
+  assert.match(b.son().text, /♾ Bu bağlantı kalıcı/);
+  const once = b.kayit.tg.length;
+  for (let i = 0; i < 24 * 9; i += 12) (zaman(t, 12 * 60 * DK), await b.tur());
+  assert.ok(!b.kayit.tg.slice(once).some((m) => /YOUTUBE (?:OTURUMU|'U)/.test(m.text || "")), "süresiz izin bir daha istenmez");
+});
+
+test("botun başka kopyası eski izni hatırlıyorsa ya da kayıt okunamadıysa YouTube kapandı denmez", async () => {
+  const google = (f) => (f.grant_type === "authorization_code" ? { access_token: "tok", refresh_token: "yeni", scope: "https://www.googleapis.com/auth/youtube.force-ssl" } : f.refresh_token === "yeni" ? { access_token: "tok" } : { error: "invalid_grant" });
+  const b = kur({ google });
+  const birinci = b.env.CHAT_MEMORY, ikinci = { ...birinci };
+  b.env.CHAT_MEMORY = ikinci;
+  await b.dokun("/sistem"); // ikinci kopya kaydı izin yenilenmeden belleğe aldı
+  assert.match(b.son().text, /YouTube.*oturum kapalı/);
+  b.env.CHAT_MEMORY = birinci;
+  await baglan(b);
+  b.env.CHAT_MEMORY = ikinci;
+  await b.dokun("/sistem");
+  assert.doesNotMatch(b.son().text, /oturum kapalı/);
+  // Yeni açılan kopya kaydı okuyamadı: elindeki eski izin geçmez ama bu, bağlantının koptuğunu göstermez.
+  b.env.CHAT_MEMORY = { ...birinci, get: async (k, o) => { if (k === "anahtarlar") throw new Error("KV yanıt vermedi"); return birinci.get(k, o); } };
+  await b.dokun("/sistem");
+  assert.match(b.son().text, /Google şu an yanıt vermiyor/);
+  assert.doesNotMatch(b.son().text, /oturum kapalı/);
+  await b.yaz("gsk_" + "c".repeat(40));
+  assert.match(b.son().text, /DEĞİŞMEDİ/, "okunamayan kaydın üstüne yazılmaz: YouTube izni silinirdi");
+  b.env.CHAT_MEMORY = { ...birinci };
+  await b.dokun("/sistem");
+  assert.doesNotMatch(b.son().text, /oturum kapalı/);
+});
+
 test("Google dönüş adresini kabul etmezse sıradaki denenir, hiçbiri olmazsa ne ekleneceği söylenir", async () => {
   const hata = "https://accounts.google.com/signin/oauth/error?authError=x";
   const web = kur({ giris: (geri) => (geri.includes("127.0.0.1") ? hata : "https://accounts.google.com/v3/signin/identifier") });
   await web.dokun("/youtube_bagla");
-  assert.equal(new URL(tuslar(web.son()).find((d) => d.url).url).searchParams.get("redirect_uri"), "https://developers.google.com/oauthplayground");
+  assert.equal(new URL(tuslar(web.son()).find((d) => d.url?.startsWith("https://accounts.google.com/")).url).searchParams.get("redirect_uri"), "https://developers.google.com/oauthplayground");
   const hic = kur({ giris: () => hata });
   await hic.dokun("/youtube_bagla");
   assert.match(hic.son().text, /KABUL ETMİYOR[\s\S]*oauthplayground/);
@@ -266,7 +333,7 @@ test("eski RunPod anahtarına yenilenen YouTube oturumu verilmez", async () => {
   const yeni = "rpa_" + "C".repeat(40);
   const b = kur({ pods: [pod()], google: (f) => (f.grant_type === "authorization_code" ? { access_token: "t", refresh_token: "yeni_gizli" } : { access_token: "t" }) });
   await b.dokun("/youtube_bagla");
-  const durum = new URL(tuslar(b.son()).find((d) => d.url).url).searchParams.get("state");
+  const durum = new URL(tuslar(b.son()).find((d) => d.url?.startsWith("https://accounts.google.com/")).url).searchParams.get("state");
   await b.yaz(`http://127.0.0.1:8765/?state=${durum}&code=4%2Fabc`);
   await b.yaz(yeni);
   const jeton = async (anahtar) => (await (await b.api("/kuyruk_api", null, anahtar)).json()).yt_jeton;

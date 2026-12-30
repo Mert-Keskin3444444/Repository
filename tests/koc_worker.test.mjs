@@ -1,7 +1,7 @@
 // Video koçu: ders yalnız ölçüye dayanır, isteğe tek satır girer, izin yokken bot çalışmaya devam eder.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ilkKalan, izlenmeSatiri, kocDersi, kocDurumu, kocSatiri, kocYenile, terkYeri } from "../video/telegram/koc.js";
+import { ilkKalan, izlenmeSatiri, kocDersi, kocDurumu, kocSatiri, kocYenile, terkYeri, raporEksigi } from "../video/telegram/koc.js";
 
 const GUN = 86400000;
 const SORU = ["Yaşlı balıkçı fenerini neden denize attı?", "Son."];
@@ -51,6 +51,17 @@ test("günlük kayıt: izin yoksa izlenmeyle çalışır, süre varsa karta dü�
   assert.equal(kocDurumu(store.koc), "8 video, izlenme süresi okunamadı (403)");
   assert.match(izlenmeSatiri(store.koc, "v0"), /okunamıyor: .*izni yok\. Ayarlar → Sistem → Anahtarlar'dan/);
   assert.equal(izlenmeSatiri(store.koc, "baska"), null);
+  assert.equal(raporEksigi({}, store.koc).tus.callback_data, "/youtube_bagla");
+  // Rapor servisi hiç açılmamışsa YouTube'u yeniden bağlamak işe yaramaz: Mert'ten o istenmez, açılacak sayfa gösterilir.
+  const eskiFetch = globalThis.fetch;
+  globalThis.fetch = async () => Response.json({ error: { code: 403, errors: [{ reason: "accessNotConfigured" }], details: [{ reason: "SERVICE_DISABLED" }] } }, { status: 403 });
+  await kocYenile(env, oku, "tok", videolar);
+  const eksik = raporEksigi({ YOUTUBE_CLIENT_ID: "123456789012-abc.apps.googleusercontent.com" }, store.koc);
+  assert.match(eksik.neden, /yeniden bağlaman gerekmez/);
+  assert.equal(eksik.tus.url, "https://console.cloud.google.com/apis/library/youtubeanalytics.googleapis.com?project=123456789012");
+  assert.equal(raporEksigi({}, { hata: "ağ" }), null);
+  globalThis.fetch = eskiFetch;
+  await kocYenile(env, oku, "tok", [...videolar, { ...videolar[0], id: "gizli", status: { privacyStatus: "private" } }]);
   assert.match(kocSatiri(store.koc), /ölçülen ders: İlk söz soruyla.*\n$/);
   assert.equal(kocSatiri({ ...store.koc, ts: Date.now() - 22 * GUN }), "");
   assert.equal(kocSatiri(null) + kocSatiri({ ts: Date.now(), ders: "" }), "");

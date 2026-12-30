@@ -15,6 +15,7 @@
 import { gerideKalanlar } from "./baslik.js";
 import { videolariOku } from "./karne.js";
 import { sahneIstegiUygula } from "./onizleme.js";
+import { raporEksigi } from "./koc.js";
 import { ANA, ciz, dugme, e, gecmisOku, isDegistir, kisa, para, sabitNotu, say } from "./panel.js";
 
 const GUN = 86400000;
@@ -212,6 +213,7 @@ async function acilisEkrani(o) {
   const [okunan, koc, { deneme, gecmis, suren }] = await Promise.all([videolariOku(o), oku(o, "koc"), surenler(o)]);
   const son = [[dugme("🔄 Yenile", "/acilis"), dugme("📋 Kuyruk", "/kuyruk")], [ANA]];
   if (!okunan) return ciz(o, ["🎣 <b>BAŞKA AÇILIŞ</b>", "YouTube verisi şu an alınamadı. Birazdan yenile."], son);
+  const eksik = raporEksigi(o.env, koc);
   const liste = tutmayanlar({ videolar: okunan.videolar, koc, gecmis, deneme }).slice(0, EKRANDA);
   const denenen = Object.values(deneme).filter((x) => x.durum || suren.has(x.video)).slice(0, EKRANDA);
   await ciz(
@@ -223,12 +225,12 @@ async function acilisEkrani(o) {
       ...(liste.length
         ? [`<b>${liste[0].oran ? "İlk sahnede bırakılanlar" : "Kanalın gerisinde kalanlar"}</b>`, ...liste.map((v, i) => `<b>${i + 1}.</b> ${e(kisa(v.baslik, 80))}\n     👁 ${say(v.izlenme)}${v.oran ? `, ilk sahnede yaklaşık %${v.oran} kadarı çıkıyor` : ""}`), "", "Başka açılış için numaraya dokun."]
         : ["🟢 Açılışı tutmayan video yok."]),
-      koc.hata === "403" ? "\n⏱ Hangi sahnede bırakıldığını göremiyorum: YouTube oturumunda izlenme raporu izni yok." : null,
+      eksik ? `\n⏱ Hangi sahnede bırakıldığını göremiyorum: ${eksik.neden}.` : null,
       ...(denenen.length ? ["", "<b>Denediklerin</b>", ...denenen.map((x) => `• ${e(kisa(x.baslik, 70))}\n     ${SONUC[x.durum] || "⏳ sürüyor"}`)] : []),
       "",
       "Kuyruktaki videonun açılışı ücretsiz değişir: kuyrukta videoyu aç, 🎣 Başka Açılış'a dokun.",
     ],
-    [liste.length ? liste.map((v, i) => dugme(`${i + 1}`, `/acilis yaz ${v.id}`)) : null, koc.hata === "403" ? [dugme("📺 YouTube'u Yeniden Bağla", "/youtube_bagla")] : null, ...son]
+    [liste.length ? liste.map((v, i) => dugme(`${i + 1}`, `/acilis yaz ${v.id}`)) : null, eksik ? [eksik.tus] : null, ...son]
   );
 }
 

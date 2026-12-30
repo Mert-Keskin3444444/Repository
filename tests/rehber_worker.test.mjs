@@ -8,7 +8,7 @@ async function ac({ kv = {}, token = "t", bakiye = 9, mod = "manuel" } = {}) {
   const o = {
     env: { TELEGRAM_BOT_TOKEN: "T", CHAT_MEMORY: { put: async (k) => void yazilan.push(k) } }, chatId: 42, messageId: 7,
     a: {
-      kvGet: async (_e, k, v = null) => kv[k] ?? v, ytAccessToken: async () => token, yayinModu: async () => mod,
+      kvGet: async (_e, k, v = null) => kv[k] ?? v, ytOturum: async () => ({ token, kapali: !token }), yayinModu: async () => mod,
       runpodHesap: async () => (bakiye === null ? null : { bakiye, pods: [] }), uretimPodlari: async () => [],
       tgCall: async (_t, metod, m) => (tg.push({ metod, ...m }), { ok: true, result: {} }), tgRender: async (_t, _c, _m, text, reply_markup) => void tg.push({ text, reply_markup }),
     },

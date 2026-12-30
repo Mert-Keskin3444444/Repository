@@ -26,10 +26,10 @@ const ISTERSEN = [
 
 async function durum(o) {
   const oku = (k, v) => o.a.kvGet(o.env, k, v, "json");
-  const [token, h, gecmis, mod, sosyal, otopilot, fikirler, kahramanlar, ses] = await Promise.all([
-    o.a.ytAccessToken(o.env), hesap(o), gecmisOku(o), o.a.yayinModu(o.env), oku("sosyal_hesap", {}), otopilotAyari(o), oku("fikirler", []), oku("kahramanlar", []), oku("sesim", null),
+  const [yt, h, gecmis, mod, sosyal, otopilot, fikirler, kahramanlar, ses] = await Promise.all([
+    o.a.ytOturum(o.env), hesap(o), gecmisOku(o), o.a.yayinModu(o.env), oku("sosyal_hesap", {}), otopilotAyari(o), oku("fikirler", []), oku("kahramanlar", []), oku("sesim", null),
   ]);
-  return { youtube: Boolean(token), bakiye: h?.bakiye ?? null, gecmis, mod, hesaplar: (sosyal.hesaplar || []).filter((x) => !x.ana), otopilot: otopilot.acik, fikirler, kahramanlar, ses };
+  return { youtube: yt.token ? true : yt.kapali ? false : null, bakiye: h?.bakiye ?? null, gecmis, mod, hesaplar: (sosyal.hesaplar || []).filter((x) => !x.ana), otopilot: otopilot.acik, fikirler, kahramanlar, ses };
 }
 
 async function rehberEkrani(o) {
