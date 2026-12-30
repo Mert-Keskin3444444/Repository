@@ -42,6 +42,7 @@ import otonom_kurgu as kurgu_  # noqa: E402
 import otonom_render as render  # noqa: E402
 import otonom_renk as renk  # noqa: E402
 import otonom_yerel as yerel  # noqa: E402
+from otonom_ayni import giysi_hafizasi  # noqa: E402
 from otonom_netlik import cizilir, netlestir  # noqa: E402
 
 CIKTI = os.environ.get("MERT_OUT_DIR", "/workspace/outputs")
@@ -895,6 +896,9 @@ def uret_video(is_id: str, prompt: str, seslendirme: str, sure: int, res: str, t
     if (net := netlestir(prompt)) != prompt:
         prompt = net
         notlar.append("sahne metnindeki bulanıklık isteği net görüntüye çevrildi")
+    if (giysili := giysi_hafizasi(prompt)) != prompt:
+        prompt = giysili
+        notlar.append("bir sahnede çıkan ya da verilen giysi sonraki sahnelerde de öyle kaldı")
     is_id = re.sub(r"\W", "", is_id) or str(int(time.time()))
     tohum = zlib.crc32(is_id.encode()) % 100000
     parca = max(1, min(6, -(-sure // int(PARCA_SN))))

@@ -1,0 +1,152 @@
+"""Sahneler arası giysi hafızası (otonom_ayni): bir sahnede çıkan ya da verilen giysi sonraki sahnelerde de öyle kalır."""
+import re
+import sys
+
+import pytest
+from conftest import RUNPOD_DIR, VIDEO_ROOT
+
+sys.path[:0] = [str(VIDEO_ROOT), str(RUNPOD_DIR)]
+
+import otonom_ayni as a  # noqa: E402
+import otonom_denetci as d  # noqa: E402
+import otonom_gercek  # noqa: E402
+import otonom_hareket as h  # noqa: E402
+import otonom_kareler as k  # noqa: E402
+from test_otonom_kimlik import _uret  # noqa: E402
+
+BEKCI = ("A railway guard in his fifties, tall and lean, with a short grey beard, brown eyes and short grey hair, wearing a long navy coat, a red cap, a white shirt "
+         "and black trousers.")
+COCUK = "Second character: the lost boy, a boy of seven with curly black hair, a round face, a thin grey sweater, brown trousers and small brown boots."
+YER = "A snowy mountain railway station at blue dusk, a wooden waiting room with warm windows, a green steam train and an iron platform clock."
+STIL = "Quiet winter drama look, 40mm lens, natural light."
+KAMERA = "Blue dusk light strikes from the right. Medium shot, 50mm lens at eye level, static shot, focus on his face."
+MONTSUZ, SARILI = "The guard is without the coat.", "The long navy coat is wrapped around the boy's shoulders."
+VERIR = "The railway guard takes off his navy coat and wraps it around the lost boy's shoulders."
+
+
+def film(*isler, ikili=None):
+    """Her iş bir sahne; ikili: ikinci kişinin göründüğü sahneler (verilmezse hepsi)."""
+    return " ||| ".join(" ".join(x for x in (BEKCI, YER, COCUK if ikili is None or i in ikili else "", s, KAMERA, STIL) if x) for i, s in enumerate(isler))
+
+
+def ekler(prompt):
+    return [[c for c in k._cumleler(s) if k.ONSUZ.match(c) or k.GIYDIGI.match(c)] for s in prompt.split(" ||| ")]
+
+
+def test_verilen_palto_cocukta_kalir():
+    f = a.giysi_hafizasi(film("He kneels in the snow.", VERIR, "The lost boy looks up at the clock and smiles.", "He waves at the train.", ikili=(0, 1, 2)))
+    assert ekler(f) == [[], [], [MONTSUZ, SARILI], [MONTSUZ]]
+    assert f.index(MONTSUZ) < f.index("Blue dusk light", f.index(MONTSUZ))        # ışık ve kamera cümlelerinin önünde
+    assert a.giysi_hafizasi(f) == f
+
+
+@pytest.mark.parametrize("ikinci", [
+    "He puts his navy coat back on and buttons it.", "Snow settles on his long navy coat.", "He pulls the collar of his coat up against the wind."])
+def test_geri_giyilen_palto_yeniden_onundur(ikinci):
+    assert ekler(a.giysi_hafizasi(film("He kneels.", VERIR, ikinci, "He waves at the train."))) == [[], [], [], []]
+
+
+@pytest.mark.parametrize("isler", [
+    ("He kneels in the snow.", "He holds his red cap against his chest.", "He walks to the train."),          # elindeki şapkayı sonra yine takar
+    ("He kneels in the snow.", "He waves his red cap at the train.", "He walks to the train."),
+    ("He kneels in the snow.", "He looks at the clock.", "The coat is wrapped around the boy's shoulders."),   # yazarın kendi cümlesi
+    ("He takes off his navy coat.",)])
+def test_giysisi_cikmayan_filmin_metni_degismez(isler):
+    assert a.giysi_hafizasi(film(*isler)) == film(*isler)
+
+
+def test_notlu_sahnede_iki_kisi_kendi_giysisinde_yazilir():
+    sahneler = a.giysi_hafizasi(film("He kneels.", VERIR, "The lost boy runs along the platform while he runs behind him.")).split(" ||| ")
+    _, bas, ozel, son, _ = k.yerlere_ayir(sahneler)
+    m = k.sahne_promptu(bas, ozel[2], son, k.KIMLIK, k.ikinci_ayir(sahneler)[1][2])
+    bekci, cocuk = m.split("the lost boy with", 1)
+    assert "coat" not in bekci and "white shirt" in bekci and cocuk.index("long navy coat") < cocuk.index("grey sweater")
+    assert "wearing nothing of the main character" not in m and "without the" not in m
+
+
+def test_klip_metninde_palto_cocugun_ustundedir():
+    sahneler = a.giysi_hafizasi(film("He kneels.", VERIR, "The lost boy runs along the platform while he runs behind him.")).split(" ||| ")
+    m = h.hareket_metni(sahneler)[sahneler[2]]
+    assert "wearing a red cap, a white shirt" in m and "without the" not in m
+    assert m.index("Second character: the lost boy") < m.index(SARILI) and m.count("coat") == 1
+
+
+def test_paltosuz_sahnenin_ornegi_de_paltosuzdur(tmp_path, monkeypatch):
+    """Metin paltosuz, örnek görsel paltolu kalınca bekçi sonraki sahnede yine paltosuyla çizildi."""
+    sahneler = a.giysi_hafizasi(film("He kneels in the snow.", VERIR, "The lost boy looks up at the clock while he stands behind him.", "He waves at the train.",
+                                     ikili=(0, 1, 2))).split(" ||| ")
+    _, cizimler = _uret(tmp_path, monkeypatch, sahneler, lambda no, kod: [(1, 0)])
+    montsuz = [(r, g) for m, r, g in cizimler if m.startswith("Dress the guard in a white shirt and black trousers. Both arms are in white shirt sleeves.")]
+    assert len(montsuz) == 1
+    (ana,), gorsel = montsuz[0]
+    son = [r for m, r, _ in cizimler if "waves at the train" in m]
+    ilk = [r for m, r, _ in cizimler if "kneels in the snow" in m]
+    assert son and all(r[0] is not ana for r in son) and ilk and all(r[0] is ana for r in ilk)
+    assert (tmp_path / "montsuz_00.png").is_file()
+
+
+def test_montsuz_tarif_paltoyu_ve_yalniz_paltoyu_birakir():
+    x = d._tarifi(f"{BEKCI} {YER}")
+    y = k.montunu_al(x, COCUK, VERIR)
+    assert y == x.replace("a long navy coat, ", "")
+    assert k.montsuz_prompt(x, y).startswith("Dress the guard in a white shirt and black trousers.")
+
+
+def test_denetci_paltonun_cikip_cikmadigina_bakar():
+    sahneler = a.giysi_hafizasi(film("He kneels.", VERIR, "The lost boy runs along the platform while he runs behind him.")).split(" ||| ")
+    _, bas, ozel, son, _ = k.yerlere_ayir(sahneler)
+    cocuk = k.ikinci_ayir(sahneler)[1]
+    sorular = [[x[1:] for x in d.sahne_sorulari(bas, o, c, "", son) if x[0] == "cikan"] for o, c in zip(ozel, cocuk)]
+    assert sorular == [[], [("Is the man wearing a coat?", False)], [("Is the man wearing a coat?", False)]]
+
+
+CIPLAK_KALAN = [
+    ("A girl of nine with blonde braids, wearing a yellow raincoat and red rubber boots.", "raincoat", "She", "her", f"{k.ALTINA_UST}, {k.ALTINA_ALT} and red rubber boots"),
+    ("A young woman of twenty with long black hair, wearing a long green coat, blue jeans and brown boots.", "coat", "She", "her", f"{k.ALTINA_UST}, blue jeans and brown boots"),
+    ("A man of forty with a short beard, wearing a black leather jacket, blue jeans and boots.", "jacket", "He", "his", f"{k.ALTINA_UST}, blue jeans and boots"),
+    ("A man of sixty with white hair, wearing only a long coat.", "coat", "He", "his", f"{k.ALTINA_UST} and {k.ALTINA_ALT}"),
+    ("A farmer of fifty, a stooped man, wearing a brown jacket, denim overalls and a straw hat.", "jacket", "He", "his", f"{k.ALTINA_UST}, denim overalls and a straw hat"),
+    ("A woman of thirty with red hair, wearing a grey coat over a red dress and black boots.", "coat", "She", "her", "a red dress and black boots"),
+    ("A man of fifty with a moustache, wearing a long coat over a white shirt and leather boots.", "coat", "He", "his", f"{k.ALTINA_ALT} and a white shirt and leather boots")]
+
+
+@pytest.mark.parametrize("tarif, mont, o, onun, kalan", CIPLAK_KALAN)
+def test_montu_cikan_kisi_hicbir_metinde_ciplak_kalmaz(tarif, mont, o, onun, kalan, tmp_path, monkeypatch):
+    """Montun altında ne giydiği yazmayan çocuk "wearing red rubber boots" diye çizilirdi: klein, gerçek model, portre ve klip metninin hepsine bakılır."""
+    ikinci = "Second character: the shepherd boy, a boy of ten with freckles, a red wool parka and snow boots."
+    yazilan = []
+    monkeypatch.setattr(otonom_gercek, "hazirla", lambda son, m, *a, **b: yazilan.extend(m.values()))
+    for kisi, isler in ((tarif, [f"{o} walks to the door.", f"{o} takes off {onun} {mont} and drops it on the floor.", f"{o} waves at the window."]),
+                        ("A tall man of sixty with a white beard, wearing a white shirt and black trousers.",
+                         ["He walks to the door.", "The shepherd boy takes off his parka and drops it on the floor.", "The shepherd boy waves at the window while he smiles."])):
+        sahneler = a.giysi_hafizasi(" ||| ".join(f"{kisi} {YER} {ikinci + ' ' if kisi != tarif else ''}{s} {KAMERA} {STIL}" for s in isler)).split(" ||| ")
+        _, bas, ozel, _, _ = k.yerlere_ayir(sahneler)
+        c = k.ikinci_ayir(sahneler)[1]
+        montlu, tamam = (mont, kalan) if kisi == tarif else ("parka", f"{k.ALTINA_UST}, {k.ALTINA_ALT} and snow boots")
+        for i in (1, 2):
+            yeni = k.cikani_yaz(bas, ozel[i], c[i])
+            assert tamam in (yeni[0] if kisi == tarif else yeni[2]) and k.cikani_yaz(*yeni)[::2] == yeni[::2]
+        klip = h.hareket_metni(sahneler)
+        _, cizimler = _uret(tmp_path / montlu, monkeypatch, sahneler, lambda no, kod: [(1, 0)])
+        metinler = [*(klip[s] for s in sahneler[1:]), *(m for m, _, _ in cizimler), *yazilan]
+        assert any(m.startswith("Dress the ") for m in metinler)
+        for m in metinler:
+            for giyilen in re.findall(r"\b(?:wearing|wears|dressed in|is in|Dress the [\w ]+? in)\s+((?!nothing of)[^.]*)", m):
+                assert k._UST_GIYSI.search(giyilen) or "headscarf" in giyilen, m
+
+
+def test_hayvanin_ve_atkinin_altina_kazak_yazilmaz():
+    ayi, adam = "A brown bear, wearing a red coat and a hat.", "A man of forty, wearing a red scarf and boots."
+    assert k.montsuz_tarif(ayi, "coat") == "A brown bear, wearing a hat."
+    assert k.montsuz_tarif(adam, "scarf") == "A man of forty, wearing boots."
+
+
+def test_cikan_montun_rengi_olay_cumlesinde_yazilir():
+    """Tarifinden düşünce rengi de düşüyordu: "takes off her raincoat" yazan çocuğun elindeki sarı yağmurluk siyah çizildi."""
+    kiz = "A girl of nine with blonde braids, wearing a yellow raincoat and red rubber boots."
+    assert k.cikani_yaz(kiz, "She takes off her raincoat and shakes it. The raincoat drips.")[1].startswith(
+        "She takes off her yellow raincoat and shakes it. The girl is in a plain grey")
+    assert "The yellow raincoat hangs on the fence." in k.cikani_yaz(kiz, "The raincoat hangs on the fence. The girl is without the raincoat.")[1]
+    assert "his long navy coat around" in k.cikani_yaz(f"{BEKCI} {YER}", "He takes off his long navy coat and wraps his long navy coat around the boy.")[1]
+    ikisi = k.cikani_yaz(f"{BEKCI} {YER}", "He takes off his coat.", "the porter, a man of thirty with a brown coat, a blue shirt and black trousers.")[1]
+    assert "takes off his coat." in ikisi           # iki kişinin de paltosu var: hangisinin olduğu belli değil

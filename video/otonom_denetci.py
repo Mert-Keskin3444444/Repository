@@ -833,13 +833,14 @@ def _kimse_sorusu(bas: str, ozel: str = "", ikinci: str = "") -> list[tuple[str,
 
 
 def _cikan_sorusu(bas: str, ozel: str, ikinci: str = "") -> list[tuple[str, str | int, bool]]:
-    """Bu sahnede çıkan şapka hâlâ başta mı: "He throws his straw hat into the air" karesinde biri havada biri başta iki şapka vardı. Kalabalıkta
-    "the man" seyirci de olabilir, sorulmaz. Ölçü (28 Aralık): şapkalı yedi kişiye 0,95-0,99, şapkası çıkmış ya da hiç olmayan altı kişiye en çok 0,10."""
+    """Bu sahnede çıkan şapka ya da mont hâlâ üstünde mi: "He throws his straw hat into the air" karesinde biri havada biri başta iki şapka vardı. Kalabalıkta
+    "the man" seyirci de olabilir, sorulmaz. Ölçü (28 Aralık): şapkalı yedi kişiye 0,95-0,99, şapkası çıkmış ya da hiç olmayan altı kişiye en çok 0,10.
+    Mont (30 Aralık): paltolu dört kareye 0,98-0,99, paltosunu çocuğa vermiş aynı adamın beş karesine en çok 0,32."""
     if _baskasi(bas, ozel, ikinci):
         return []
     kendi = _tarifi(bas)
     return [("cikan", GIYSILI.format(kim, f"a {x}"), False) for kisi, oteki in ((kendi, ikinci), (ikinci, kendi)) if kisi and (kim := _anilan(kisi, oteki))
-            for x in k.cikardigi(kisi, oteki, ozel) if re.fullmatch(k._BASLIK_ADI, x, re.I)]
+            for x in k.cikardigi(kisi, oteki, ozel) if re.fullmatch(rf"{k._BASLIK_ADI}|(?:over|rain)?coat|jacket|parka", x, re.I)]
 
 
 def ana_sorulari(bas: str) -> list[tuple[str, str | int, bool]]:
