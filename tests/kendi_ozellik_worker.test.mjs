@@ -5,7 +5,7 @@ import { createHmac } from "node:crypto";
 import { join } from "node:path";
 import { after, before, beforeEach, mock, test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dosyalariOku } from "../tools/onarim/is.mjs";
 import { listeKur, ORNEK } from "../tools/onarim/ozellik_yaz.mjs";
@@ -173,4 +173,14 @@ test("alt ekranda kapatma değil özelliğin ana ekranına dönüş düğmesi du
 
 test("özellik günleri İstanbul saatiyle karşılaştırır", async () => {
   assert.match(await dokun("/kotu gun"), /2026-12-28 2026-12-27 2026-12-27 2026-12-28/);
+});
+
+test("zamanlayıcıyı çalıştıran her test botun kendi özelliklerini susturur: yeni özellik ne o testleri ne yayını bozar", () => {
+  // 30 Aralık 2026: her akşam 20.00'de yazan özellik iki ayrı testin mesaj sayısını bozdu, bu yüzden üç denemede de eklenemedi.
+  const klasor = fileURLToPath(new URL("./", import.meta.url));
+  const eksik = readdirSync(klasor).filter((f) => f.endsWith(".test.mjs") && !["kendi_ozellik_worker.test.mjs", "dis_nobetci.test.mjs"].includes(f)).filter((f) => {
+    const kod = readFileSync(join(klasor, f), "utf8");
+    return /\bscheduled\b|panelZamanlayici/.test(kod) && !/^import "\.\/ozelliksiz\.mjs";$/m.test(kod.split(/^import .*video\/telegram/m)[0]);
+  });
+  assert.deepEqual(eksik, [], 'bu dosyalarda ilk satıra import "./ozelliksiz.mjs"; yaz');
 });
