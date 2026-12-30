@@ -287,3 +287,85 @@ test("bütün sahneler başka yerdeyse yerini adıyla anan final kalır, kırda 
   // Kapalı yerde komşu sahne yerinde kalır, yalnız sonuncusu döner.
   assert.deepEqual(yaz("Inside the smoky blacksmith workshop"), [true, false, true, false]);
 });
+
+test("tek yanlı ayrıntının yanı yazılır, yüz ifadesi tarifte donmaz, geçici hâl kişinin adında kalmaz", () => {
+  const KOSUCU = "A man in his early twenties, athletic build, tanned skin, short dark hair, amber eyes, wearing a cobalt blue jersey, charcoal shorts";
+  const BLADE = `${KOSUCU} and a matte black carbon-fiber prosthetic running blade with an orange shock absorber`;
+  const yaz = (karakter, konu = "Genç koşucu yağmurda koşar", ek = {}) => olc(paket({ karakter, ...ek }), "sinematik", konu);
+  const hep = (x, r) => x.sahneler.every((y) => r.test(y.prompt));
+  assert.ok(hep(yaz(BLADE), /running blade in place of the left lower leg with an orange shock absorber/));
+  assert.ok(hep(yaz(BLADE, "Sağ bacağı protez koşucu yağmurda koşar"), /in place of the right lower leg/));
+  assert.ok(hep(yaz(`${KOSUCU}, a black eye patch and a canvas bag slung over one shoulder`), /eye patch over the left eye and a canvas bag slung over the left shoulder/));
+  assert.ok(hep(yaz(`${KOSUCU}, a thin scar across his cheek`), /scar across his left cheek/));
+  assert.ok(hep(yaz(`${KOSUCU}, a deep cut across his cheek`), /cut across his left cheek/));
+  // Yanı yazılmış, iki yanı da olan, insan olmayan ve giysi kesimi değişmez; saçı gözünü örten ya da göz kırpan kişiye bant takılmaz.
+  for (const x of ["dark trousers cut at the knee", "black hair cut at the shoulder", "a long wool coat cut above the knee", "dark hair covering one eye", "a wide hat hiding one eye", "one eye closed", "a prosthetic right leg", "a thin scar above his right eyebrow", "two prosthetic legs", "a red glove on one hand and a blue glove on the other"]) assert.ok(hep(yaz(`${KOSUCU}, ${x}`), new RegExp(x)), x);
+  // İfade cümlesi düşer, görünüş kalır.
+  for (const x of ["; his expression is one of pure grit", ", with a look of fierce determination"]) {
+    const m = yaz(`${KOSUCU}${x}`);
+    assert.ok(!/grit|determination/.test(m.metin) && hep(m, /charcoal shorts/), m.metin);
+  }
+  assert.ok(hep(yaz(`${KOSUCU}, his face weathered by pain and wind`), /his face weathered by pain and wind/));
+
+  // "Fallen" o anın hâlidir; "He remains" düşen rakibindir, koşucunun işi sayılmaz.
+  const RAKIP = { ad: "the fallen rival", tarif: "a man in his thirties, messy blonde hair, pale skin, wearing a soaked crimson singlet and grey shorts" };
+  const kosu = (karakter, ikinci = RAKIP) => yaz(karakter, "Genç koşucu düşen rakibini kaldırır", { ikinci, sahneler: ["He runs hard down the wet track, arms pumping. Rain hits his face", "The fallen rival rests on the slick track, clutching his knee. He remains on the ground while the rain pours down", "He pulls the fallen rival up by the arm, back bending"]
+    .map((x) => ({ yer: "", ara: "", seslendirme: "Genç koşucu yağmurda durmadan ileri doğru koştu!", prompt: `${x}. Waist-up medium tracking shot, 35mm lens.` })) });
+  const k = kosu(KOSUCU);
+  assert.ok(!/fallen/i.test(k.metin) && /Second character: the rival, a man in his thirties/.test(k.metin), k.metin);
+  assert.match(k.sahneler[1].prompt, /The rival rests on the slick track, clutching his knee\. He remains/);
+  assert.ok(k.kusurlar.includes("kahramanın eylemi olmayan sahne"), k.kusurlar.join());
+  // Kahraman da oğlansa onları yalnız bu söz ayırır.
+  assert.match(kosu("A 12-year-old boy, tanned skin, short dark hair, amber eyes, wearing a cobalt blue jersey, charcoal shorts and white running shoes", { ad: "the fallen boy", tarif: "a 7-year-old boy, messy blonde hair, wearing a soaked crimson singlet and grey shorts" }).metin.replaceAll("rival", "boy"), /the fallen boy/);
+});
+
+test("tek gözlü insanın gözü yüzünün ortasına yazılmaz; kucaklanan çan avuç içi kadar değildir", () => {
+  const KAPTAN = (goz) => `A man in his late sixties, tall and weathered, ${goz}, salt-and-pepper beard, wearing a navy wool tunic, charcoal trousers and brown leather boots`;
+  const CAN = { ad: "the brass bell", tarif: "a heavy, palm-sized bell made of tarnished yellow brass with deep scratches and a thick hemp rope" };
+  const yaz = (karakter, ilk = "He hauls the brass bell toward his chest, back bending", konu = "Tek gözlü yaşlı kaptan torununu çanla arar") => olc({ ...paket({ karakter, nesne: CAN }), sahneler: [ilk, "He swings the brass bell from right to left, shoulders heaving", "He pulls the wet rope in hand over hand"]
+    .map((x) => ({ yer: "", ara: "", seslendirme: "Yaşlı kaptan sisin içinde durmadan çanı çaldı!", prompt: `${x}. Close-up of the face, focusing on his single amber eye.` })) }, "sinematik", konu);
+  const a = yaz(KAPTAN("one single amber eye in the middle of his face, a dark leather eye patch over the left eye"));
+  assert.ok(a.sahneler.every((x) => /, an amber right eye, /.test(x.prompt) && /focusing on his amber eye/.test(x.prompt)) && !/middle of his face/.test(a.metin), a.metin);
+  assert.match(yaz(KAPTAN("one good amber eye"), undefined, "Yaşlı kaptan torununu çanla arar").metin, /an amber right eye, a dark leather eye patch over the left eye/);
+  assert.match(yaz(KAPTAN("one amber eye"), undefined, "Yaşlı kaptan torununu çanla arar").metin, /tall and weathered, one amber eye, /);
+  assert.match(yaz(KAPTAN("one amber eye")).metin, /an amber right eye, a dark leather eye patch over the left eye/);
+  assert.match(yaz(KAPTAN("one blue eye and one brown eye")).metin, /one blue eye and one brown eye/);
+  assert.match(a.metin, /the brass bell, a heavy bell made of tarnished yellow brass/);
+  // Bir eliyle salladığı çan gerçekten avuç içi kadar olabilir.
+  assert.match(yaz(KAPTAN("brown eyes"), "He lifts the brass bell off the wet table, back bending").metin, /a heavy, palm-sized bell/);
+});
+
+test("tarifi yazılmayan taşıt her sahnede aynı renktedir, yanan evdeki final kırık köprüye taşınmaz", () => {
+  const KOPRU = "The crumbling concrete bridge structure with rusted steel rebar. The broken road lies on the left, the burning house stands on the right. A pale grey sky, drifting smoke. Soft daylight";
+  const KURYE = "A woman in her late twenties, athletic build, tan skin, hazel eyes, dark brown hair in a bun, wearing a cropped black nylon jacket, violet canvas trousers and dark grey leather boots";
+  const yaz = (cumleler, { yerler = [], konu = "Motokurye yıkılan köprüden geçer", ...ek } = {}, tarz = "macera") => olc({ ...paket({ dunya: KOPRU, karakter: KURYE, ...ek }), sahneler: cumleler
+    .map((x, i) => ({ yer: yerler[i] || "", ara: "", seslendirme: "Genç kurye yıkılan köprüde durmadan ileri sürdü!", prompt: `${x}. Dust drifts past her face. Waist-up medium tracking shot, 35mm lens.` })) }, tarz, konu).sahneler.map((x) => x.prompt);
+  const SUR = "She drives the motorcycle hard toward the gap, leaning low", ATLA = "She leaps the motorcycle across the gap, arms braced", CIK = "She runs up the charred stairs, legs driving";
+  const a = yaz([SUR, ATLA, CIK]);
+  assert.ok(/drives the dark green motorcycle/.test(a[0]) && /leaps the dark green motorcycle/.test(a[1]), a.join("\n"));
+  // Bir sahne rengini söylüyorsa ötekiler onu alır; tarifli, tek sahnelik, başkasının ve tek tonlu dünyanın taşıtı değişmez.
+  assert.match(yaz([SUR.replace("the motorcycle", "the old red motorcycle"), ATLA, CIK])[1], /leaps the red motorcycle/);
+  assert.match(yaz([SUR, ATLA, CIK], { nesne: { ad: "the motorcycle", tarif: "a heavy matte silver motorcycle with a round headlight and a torn seat" } })[1], /leaps the motorcycle/);
+  assert.match(yaz([SUR, CIK, "She pushes the wet door open, shoulder first"])[0], /drives the motorcycle/);
+  assert.match(yaz([SUR.replace("motorcycle", "car"), "She runs past the police car, legs driving", CIK])[0], /drives the car/);
+  assert.match(yaz([SUR, ATLA, CIK], {}, "noir")[0], /drives the motorcycle/);
+  // Birleşik ad bölünmez, malzemesi belli tekneye ahşap yazılmaz.
+  const cift = (ad, oteki = ad) => yaz([`She steers the ${ad} hard to the side, leaning low`, `She pushes the ${oteki} off the rocks, back bending`, CIK]).slice(0, 2).map((x) => x.match(/(?:steers|pushes) the [\w -]*?(?= hard| off)/)[0]);
+  assert.deepEqual(cift("delivery van"), ["steers the dark blue delivery van", "pushes the dark blue delivery van"]);
+  assert.deepEqual(cift("old fishing boat", "boat"), ["steers the old brown wooden fishing boat", "pushes the brown wooden boat"]);
+  for (const x of ["rescue boat", "speed boat", "inflatable boat"]) assert.deepEqual(cift(x), [`steers the ${x}`, `pushes the ${x}`]);
+  // Renk yalnız taşıtın öbeğine girer; özneye, ele, dalgaya yazılmaz.
+  for (const [cumle, beklenen] of [["The man drives the car", "The man drives the dark blue car"], ["The girl steers her boat", "The girl steers her brown wooden boat"], ["The dog pulls the sled", "The dog pulls the brown wooden sled"], ["His hand grips the bicycle", "His hand grips the dark green bicycle"],
+    ["The courier leaves his motorcycle beside the bridge", "The courier leaves his dark green motorcycle beside the bridge"], ["The wave lifts the fishing boat", "The wave lifts the brown wooden fishing boat"], ["The boy pushes his old hay cart", "The boy pushes his old brown wooden hay cart"], ["The dust hides the road as the truck turns", "The dust hides the road as the dark blue truck turns"]]) {
+    const x = yaz([`She runs along the wet road, legs driving. ${cumle}`, `She drags the heavy crate, back bending. ${cumle}`, CIK]).slice(0, 2);
+    for (const y of x) {
+      assert.ok(y.includes(beklenen), `${beklenen}: ${y}`);
+      for (const [, obek] of y.matchAll(/\b(?:dark green|dark blue|brown wooden) ((?:[\w-]+ ){0,3}?(?:car|boat|sled|bicycle|motorcycle|cart|truck))\b/g)) assert.doesNotMatch(obek, /\b(?:the|an?|his|her|its|their)\b/);
+      assert.equal((y.match(/dark green|dark blue|brown wooden/g) || []).length, 1, y);
+    }
+  }
+  // "In open air between the bridge gap" köprünün kendisidir; koridordaki final yerinde kalır.
+  const KORIDOR = "Inside the smoky hallway of the burning house";
+  const b = yaz([SUR, ATLA, CIK, "She holds the inhaler to the lips of the sleeping man, leaning close"], { yerler: ["", "Elsewhere, in open air between the bridge gap", KORIDOR, KORIDOR] });
+  assert.deepEqual(b.map((x) => /crumbling concrete bridge/.test(x)), [true, true, false, false], b.join("\n"));
+});
