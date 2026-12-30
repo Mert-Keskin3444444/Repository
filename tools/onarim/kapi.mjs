@@ -1,4 +1,6 @@
 // Yamanın kapısı: yapay zekânın yazdığı değişikliği uygular ve neye dokunabileceğini sınırlar. Kapıdan geçmek yetmez, ardından denenir.
+import { ornekKayit } from "./ornek.mjs";
+
 export const KAYNAK = "video/telegram";
 
 // Onarıcı yalnız bu dosyaları değiştirebilir. Para, anahtar, giriş, yayın, kayıt katmanı, yabancıya yazı ve onarımın kendisi dışarıdadır; burada olmayan her yeni dosya kapalıdır.
@@ -33,6 +35,7 @@ const YABANCI = [
   [/\bfetch\b|https?:|\bnavigator\b|\bnew Worker\b|\bcrypto\b|\bXMLHttpRequest\b|\bEventSource\b|\bnew Request\b|\bcaches\b/, "dış bağlantı"],
   [/\[\s*["'`][^\]]*["'`]\s*\+|\+\s*["'`][^\]]*["'`]\s*\]|\[\s*`[^`\]]*\$\{/, PARCALI],
   [/\bsetInterval\b|\bwhile\s*\(|\bdo\s*\{|\bfor\s*\([^;)]*;\s*;/, "bitmeyebilecek döngü"],
+  [/\bimport\s*\*/, "başka dosyanın bütününü alan kod"],
   [/\bchat_id\b(?!\s*:\s*(?:o\.)?chatId\b)/, "başka sohbete mesaj"],
   // Yanlış bir "bu kişi değilse dur" satırı Mert'i kendi botundan kilitler.
   [/\.\s*from\b(?!\s*\()|\[\s*["'`]from\b|\bfrom\b[^=;(]*\}\s*=|\bchatId\s*[!=]=|[!=]=\s*(?:o\.)?chatId\b|\bString\(\s*(?:o\.)?chatId/, "mesajın kimden geldiğine bakan kod"],
@@ -114,11 +117,24 @@ export function tehlikeliIslevler(dosyalar) {
   return { hepsi: new Set([...govde.keys(), "yaz"]), kotu };
 }
 
-/** Satırlarda değer ya da çağrı olarak geçen tehlikeli adlar. Türkçe cümle içindeki "zamanla" ya da "bak" sayılmaz. */
-function anilanlar(satirlar, adlar) {
+/** Kayıtların alan adları: "durum", "kanal" hem alan hem başka bir dosyadaki işlevin adıdır, k.durum'u okumak o işlevi çağırmaz. */
+const alanlari = (v) => (v && typeof v === "object" ? Object.entries(v).flatMap(([k, x]) => [...(Array.isArray(v) ? [] : [k]), ...alanlari(x)]) : []);
+const ALANLAR = new Set(alanlari(ornekKayit()));
+/** Dosyanın kendi bildirdiği ve başka dosyadan aldığı adlar: işlev burada yalnız bu adlarla ya da o.a üzerinden çağrılabilir. */
+const gorunenAdlar = (kod) => new Set([...bildirimler(kod).keys(), ...[...kod.matchAll(/\bimport\b([^;"'`]*)\bfrom\b/g)].map((m) => m[1])].flatMap((x) => x.match(/[\w$]+/g) || []));
+
+/** Satırlarda değer ya da çağrı olarak geçen tehlikeli adlar. Türkçe cümle içindeki "zamanla" ya da "bak", kaydın alanı ve çağrılmayan, o dosyada işlev olmayan yerel ad sayılmaz. */
+function anilanlar(satirlar, adlar, gorunen) {
   const ad = `(${[...adlar].join("|")})(?![\\p{L}\\w])`;
   const desen = new RegExp(`(?<![\\p{L}\\w])${ad}\\s*(?:\\?\\.\\s*)?\\(|(?:^|[=([,{:?&|!>;"'\`]\\s*|\\.|\\b(?:return|await|new|else|void)\\s+)(?:(?:o\\.)?a\\.)?${ad}(?=\\s*(?:$|[;,)\\]}:?&|="'\`.]))`, "gu");
-  return satirlar.flatMap((s) => [...s.matchAll(desen)].map((m) => m[1] || m[2]));
+  return satirlar.flatMap((s) =>
+    [...s.matchAll(desen)].filter((m) => {
+      const adi = m[1] || m[2], yer = m.index + m[0].lastIndexOf(adi), once = s.slice(0, yer).trimEnd(), sonra = s.slice(yer + adi.length);
+      if (/(?<![\w$])a\s*\??\.$/.test(once)) return true;
+      if (/["'`.]$/.test(once)) return Boolean(m[1]) || !ALANLAR.has(adi) || /^\s*=(?![=>])/.test(sonra); // k.durum okunur, k.durum() ve k.durum = okuma değildir
+      return Boolean(m[1]) || gorunen.has(adi) || /\{[^{}]*$/.test(once) && /^[^{}]*\}\s*=(?!=)/.test(sonra);
+    }).map((m) => m[1] || m[2]),
+  );
 }
 
 /**
@@ -255,6 +271,11 @@ const eksilt = (a, b) => {
   const kalan = say(b);
   return a.filter((x) => !kalan.get(x) || (kalan.set(x, kalan.get(x) - 1), false));
 };
+/** a'nın, b'de düğme yazısı dışında aynısı olmayan satırları. */
+const eksiltYazisiz = (a, b) => {
+  const kalan = say(b.map(yazisiz));
+  return a.filter((s) => !kalan.get(yazisiz(s)) || (kalan.set(yazisiz(s), kalan.get(yazisiz(s)) - 1), false));
+};
 /** Eklenen ve çıkan satırlar; yer değiştiren satır sayılmaz. */
 export function fark(eski, yeni) {
   const a = eski.split("\n").map((s) => s.trim()).filter(Boolean), b = yeni.split("\n").map((s) => s.trim()).filter(Boolean);
@@ -265,7 +286,7 @@ export function fark(eski, yeni) {
  * Yamayı dosyalara uygular. dosyalar: { "panel.js": kod }. tur: "hata", "yanlis" ya da "istek".
  * Dönen: { yeni: { ad: kod } } ya da { hata: neden }.
  */
-export function kapidanGecir(dosyalar, bloklar, tur = "hata") {
+export function kapidanGecir(dosyalar, bloklar, tur = "hata", ek) {
   if (!bloklar.length) return { hata: "Yanıtta DOSYA satırı ve BUL/KOY bloğu yok" };
   const yeni = {};
   for (const b of bloklar) {
@@ -275,11 +296,13 @@ export function kapidanGecir(dosyalar, bloklar, tur = "hata") {
     if (s.hata) return { hata: `${b.dosya}: ${s.hata}` };
     yeni[b.dosya] = s.kod;
   }
-  return sinirla(dosyalar, yeni, tur);
+  return sinirla(dosyalar, yeni, tur, ek);
 }
 
-/** Değişmiş dosyalar kapıdan geçer mi? yeni: { ad: kod }, yalnız değişenler. Dönen: { yeni, satir } ya da { hata: neden }. */
-export function sinirla(dosyalar, yeni, tur = "hata") {
+/** Düğmenin yalnız yazısı değişmiş satır: komutu, rengi ve koşulu aynıdır. */
+const yazisiz = (s) => s.replace(/(\bdugme\(\s*)"[^"\\]*"(?=\s*,)/g, '$1""');
+/** Değişmiş dosyalar kapıdan geçer mi? yeni: { ad: kod }, yalnız değişenler. adDegisir: Mert düğmenin adını değiştirebilir. Dönen: { yeni, satir } ya da { hata: neden }. */
+export function sinirla(dosyalar, yeni, tur = "hata", { adDegisir = false } = {}) {
   const kapaliDosya = Object.keys(yeni).find((ad) => !Object.hasOwn(dosyalar, ad) || !ACIK(ad));
   if (kapaliDosya) return { hata: `${kapaliDosya} korunan dosya, değiştirilemez` };
   const farklar = Object.entries(yeni).map(([ad, kod]) => ({ ad, ...fark(dosyalar[ad], kod) }));
@@ -310,10 +333,11 @@ export function sinirla(dosyalar, yeni, tur = "hata") {
   // Mesaj gönderen satır bot anahtarının adını taşır; anahtara başka biçimde dokunulamaz.
   const mesajsiz = (d) => d.map((s) => s.replace(/tgCall\(\s*(?:o\.)?env\.TELEGRAM_BOT_TOKEN\s*,\s*"(?:sendMessage|editMessageText|answerCallbackQuery)"|tgRender\(\s*(?:o\.)?env\.TELEGRAM_BOT_TOKEN\b/g, ""));
   const kapali = new RegExp(`["'\`]${kapaliKomut(dosyalar)}`);
-  const korunan = [...mesajsiz(eklenen), ...mesajsiz(cikan)].map((s) => s.match(KORUNAN)?.[0] || (KOMUT.test(s) || kapali.test(s) ? "pod, yayın ya da silme düğmesi" : "")).find(Boolean);
+  const [girenler, gidenler] = adDegisir ? [eksiltYazisiz(eklenen, cikan), eksiltYazisiz(cikan, eklenen)] : [eklenen, cikan];
+  const korunan = [...mesajsiz(girenler), ...mesajsiz(gidenler)].map((s) => s.match(KORUNAN)?.[0] || (KOMUT.test(s) || kapali.test(s) ? "pod, yayın ya da silme düğmesi" : "")).find(Boolean);
   if (korunan) return { hata: `Korunan yere dokunuyor: ${korunan}` };
   const { hepsi, kotu } = tehlikeliIslevler(dosyalar);
-  const cagri = eksilt(anilanlar(eklenen, kotu), anilanlar(cikan, kotu));
+  const cagri = eksilt(asil.flatMap((f) => anilanlar(f.eklenen, kotu, gorunenAdlar(yeni[f.ad]))), asil.flatMap((f) => anilanlar(f.cikan, kotu, gorunenAdlar(dosyalar[f.ad]))));
   if (cagri.length) return { hata: `Korunan yere dokunuyor: ${cagri[0]} kayıtları, YouTube'u ya da podu değiştirir, yeni çağrısı eklenemez` };
 
   const artan = (desen) => eklenen.filter((s) => desen.test(s)).length > cikan.filter((s) => desen.test(s)).length;

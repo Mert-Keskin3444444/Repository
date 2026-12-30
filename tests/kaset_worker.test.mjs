@@ -234,6 +234,12 @@ test("botun kendi fikirleri günlük hakkın tamamını yiyemez; ölçüm botun 
   assert.equal((await yama({ olcum: true, az: true })).bos, undefined);
 });
 
+test("kısa istekte düşünmeye ve yazmaya daha çok yer kalır, istekle yanıt birlikte Groq'un dakikalık sınırını aşmaz", async () => {
+  const yer = [], b = kur({}, (url, govde) => (url.includes("groq.com") ? (yer.push(govde.max_completion_tokens), Response.json({ choices: [{ message: { content: "yama" } }] })) : null));
+  for (const harf of [6000, 12000, 15000]) await b.uc("yama", { mesajlar: [{ role: "user", content: "x".repeat(harf) }] });
+  assert.deepEqual(yer, [4500, 3762, 2727]);
+});
+
 test("zor işi önce güçlü model yazar: gündüz bir kez, gece artan hakla; susarsa öteki yazar", async (t) => {
   t.mock.timers.enable({ apis: ["Date"], now: Date.UTC(2026, 11, 30, 10) });
   const b = kur({}, (url) => (url.includes("groq.com") ? Response.json({ choices: [{ message: { content: "groq yaması" } }] }) : null));

@@ -62,7 +62,7 @@ export const ekranlariCek = async (klasor, izle = false) =>
   Object.fromEntries(await yanYana([...EKRANLAR, ...kendiEkranlar(klasor)], async (dokun) => {
     const s = await oynat(klasor, { ...ornekKaset({ dokun }), ...(izle && { izle }) });
     const kv = JSON.stringify(s.kv).replace(/\d{9,}|\d\d:\d\d:\d\d[.\d]*/g, "#"); // saat her oynatışta birkaç salise kayar
-    return [dokun, { mesajlar: s.mesajlar, etkiler: s.etkiler, kv, hata: s.cokme || s.hatalar[0]?.mesaj || "", ...(izle && { kosan: s.kosan || {} }) }];
+    return [dokun, { mesajlar: s.mesajlar, etkiler: s.etkiler, kv, hata: s.cokme || s.hatalar[0]?.mesaj || "", ...(izle && { kosan: s.kosan || {}, okunan: s.okunan || [] }) }];
   }));
 
 /** Yamalı bot kaseti hatasız oynatıyor ve eskiden yaptığı her işi yapıyor mu? Sorunsuzsa "". */
