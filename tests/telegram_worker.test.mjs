@@ -788,7 +788,7 @@ test("webhook koruması: anahtar kaydedilir, anahtarsız ve yanlış anahtarlı 
   assert.deepEqual(await (await worker.fetch(new Request("https://w/saglik"), b.env, {})).json(), { ok: true, nobet }, "anahtarsıza yalnız ayakta olduğu ve son turunun saati söylenir");
   assert.ok(Date.now() - Date.parse(nobet) < 60000, "nöbetçinin son çalışması dışarıdan görülür");
   assert.match(hazirlik, /1\. deneme: konu çıkmadı/);
-  assert.deepEqual(kalan, { ok: true, webhook_koruma: "on", telegram_anahtarla_ulasti: true, yayin_modu: "manuel", runpod: "v2", runpod_yetki: "acik", yazar: "", ortak: false, koc: "henüz ölçülmedi; son okuma: video listesi boş", baglanti: "YouTube açık (izin süresi bilinmiyor)", dis_nobet: "", hazir_senaryo: 0, hazir_puan: [] });
+  assert.deepEqual(kalan, { ok: true, webhook_koruma: "on", telegram_anahtarla_ulasti: true, yayin_modu: "manuel", runpod: "v2", runpod_yetki: "acik", yazar: "", ortak: false, koc: "henüz ölçülmedi; son okuma: video listesi boş", baglanti: "YouTube açık (izin süresi bilinmiyor); başka hesap yok, şimdiye dek bağlanan: 0", dis_nobet: "", hazir_senaryo: 0, hazir_puan: [] });
   await worker.scheduled({}, b.env);
   assert.equal(kayitlar(b).length, 1);
 });

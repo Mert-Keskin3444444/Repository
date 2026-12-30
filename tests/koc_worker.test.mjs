@@ -49,6 +49,9 @@ test("günlük kayıt: izin yoksa izlenmeyle çalışır, süre varsa karta dü�
   assert.equal(istek.searchParams.get("filters"), "video==v0,v1,v2,v3,v4,v5,v6,v7");
   assert.match(store.koc.ders, /^İlk söz soruyla/);
   assert.equal(kocDurumu(store.koc), "8 video, izlenme süresi okunamadı (403)");
+  assert.deepEqual([izlenmeSatiri(store.koc, "v0"), raporEksigi({}, store.koc)], [null, null], "nedeni bilinmeyen redde YouTube'u yeniden bağlaması istenmez");
+  globalThis.fetch = async () => Response.json({ error: { code: 403, errors: [{ reason: "insufficientPermissions" }], details: [{ reason: "ACCESS_TOKEN_SCOPE_INSUFFICIENT" }] } }, { status: 403 });
+  await kocYenile(env, oku, "tok", videolar);
   assert.match(izlenmeSatiri(store.koc, "v0"), /okunamıyor: .*izni yok\. Ayarlar → Sistem → Anahtarlar'dan/);
   assert.equal(izlenmeSatiri(store.koc, "baska"), null);
   assert.equal(raporEksigi({}, store.koc).tus.callback_data, "/youtube_bagla");
@@ -60,6 +63,9 @@ test("günlük kayıt: izin yoksa izlenmeyle çalışır, süre varsa karta dü�
   assert.match(eksik.neden, /yeniden bağlaman gerekmez/);
   assert.equal(eksik.tus.url, "https://console.cloud.google.com/apis/library/youtubeanalytics.googleapis.com?project=123456789012");
   assert.equal(raporEksigi({}, { hata: "ağ" }), null);
+  globalThis.fetch = async () => Response.json({ error: { code: 403, errors: [{ reason: "forbidden" }] } }, { status: 403 });
+  await kocYenile(env, oku, "tok", videolar);
+  assert.match(kocDurumu(store.koc), /\(403 forbidden\)$/, "bilinmeyen redin nedeni yayın günlüğünden okunur");
   globalThis.fetch = eskiFetch;
   await kocYenile(env, oku, "tok", [...videolar, { ...videolar[0], id: "gizli", status: { privacyStatus: "private" } }]);
   assert.match(kocSatiri(store.koc), /ölçülen ders: İlk söz soruyla.*\n$/);

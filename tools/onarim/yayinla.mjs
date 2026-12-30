@@ -77,7 +77,12 @@ if (canli?.surum === SURUM) {
 
 if (!Object.keys(yeniKirik).length) {
   if (canli?.surum === SURUM) console.log(`Canlı bot denendi, ${canli.ekranlar.length} ekran açılıyor.`);
-  const { koc, baglanti, runpod, runpod_yetki } = (await sor("/saglik")) || {}; // öteki alanlar konu ve puan taşır, herkese açık günlüğe yazılmaz
+  let saglik = null; // öteki alanlar konu ve puan taşır, herkese açık günlüğe yazılmaz
+  for (let i = 0; i < 5 && !saglik?.baglanti; i++) {
+    if (i) await bekle(); // yayından hemen sonra bir istek hâlâ eski sürüme düşebiliyor: yeni alan o yanıtta yoktur
+    saglik = await sor("/saglik");
+  }
+  const { koc, baglanti, runpod, runpod_yetki } = saglik || {};
   if (koc) console.log(`Video koçu: ${koc}`);
   if (baglanti) console.log(`Bağlantılar: ${baglanti}`);
   if (runpod_yetki) console.log(`RunPod: ${runpod}, pod açıp kapatma yetkisi: ${runpod_yetki}`);
