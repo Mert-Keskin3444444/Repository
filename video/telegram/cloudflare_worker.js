@@ -716,7 +716,7 @@ const kodIzi = () => {
   if (kodIziHafiza) return kodIziHafiza;
   const kurallar = [
     paketDogrula, hikayeIstegi, goruntuIstegi, YONETMEN, SENARIST, KONU_OLCUSU, JSON.stringify(TARZLAR), hikayeDogrula, tutarlilikDenetimi, goruntuyuDuzelt, siralayan, listesiz, SAHIPLI, GOSTERI, JSON.stringify(COZUM), IC_MEKAN, KISA_AD, FIILLI, EDATLI, sozleriDuzelt, sesKusurlari, BEYLIK_ACILIS, BEYLIK_BASLIK, DOLGU_SOZ, aslindasiz, acilisSec, anlatimKusurlari, baslikKusuru, finaliSoyler, ornekHikaye,
-    sahnePromptu, yerleriKur, baskaYerinEsyasi, DEMIRBAS, BITISIK, ADSIZ_SEY, oradaGecen, yerSozleri, YERI_SOYLEMEYEN, anaMekan, boyaCevir, ejderhaBedeni, biyiksiz, insanBedenli, giysisiz, adsiz, TARIF_HAREKETI, belsiz, BOYAYAN, anilmayanHayvan, anilmayanYakin, JSON.stringify(YAKIN_ADLARI.map(String)), anaYeriAnan, gecenYapi, ayCumlesi, AYSIZ, YAPI, YAPI_ESI, YAPI_DEGIL, merdivenYeri, DURAGAN, gercekHiz, HIZ_SOZU, OZNESIZ_YUKLEM, tarifKisalt, araPlanlari, cevreHareketi, CEVRE_CARPAN, tamlikEkle, yanKisiVar, cinsiyetiAc, sifatBirlestir, ikinciKisi, kisiAdi, yanKisiler, yanindaki, yandakiler, kunyesi, kimKalir, otekiniCikar, kisiKimligi, sozUyar, tarifsizKisi, tarifsizHayvan, KISI_SOZU, sozYasi, yasAraligi, YAS_YAZISI, COGUL_KISI, IKISI_DE, KALABALIKTA, RESMI, ONUN_ESYASI, cekimPlani, anaNesne, ASILI_AD, HAVADA_KONU, tekVakit, sudaMi, suYeri, SUDA, SUYA, EYLEM, EYLEMSIZ_AD, HAYVAN, hayvanMi, hayvanYapar, KUS_DOKUNUS, ISLAK_GOVDE,
+    sahnePromptu, yerleriKur, baskaYerinEsyasi, DEMIRBAS, BITISIK, ADSIZ_SEY, oradaGecen, yerSozleri, YERI_SOYLEMEYEN, anaMekan, yerMetni, yerAdi, sonAdi, YER_ADI, boyaCevir, ejderhaBedeni, biyiksiz, insanBedenli, giysisiz, adsiz, TARIF_HAREKETI, belsiz, BOYAYAN, anilmayanHayvan, anilmayanYakin, JSON.stringify(YAKIN_ADLARI.map(String)), anaYeriAnan, gecenYapi, ayCumlesi, AYSIZ, YAPI, YAPI_ESI, YAPI_DEGIL, merdivenYeri, DURAGAN, gercekHiz, HIZ_SOZU, OZNESIZ_YUKLEM, tarifKisalt, araPlanlari, cevreHareketi, CEVRE_CARPAN, tamlikEkle, yanKisiVar, cinsiyetiAc, sifatBirlestir, ikinciKisi, kisiAdi, yanKisiler, yanindaki, yandakiler, kunyesi, kimKalir, otekiniCikar, kisiKimligi, sozUyar, tarifsizKisi, BUYUK_KARDES, baskaKardes, tarifsizHayvan, KISI_SOZU, sozYasi, yasAraligi, YAS_YAZISI, COGUL_KISI, IKISI_DE, KALABALIKTA, RESMI, ONUN_ESYASI, cekimPlani, anaNesne, ASILI_AD, HAVADA_KONU, tekVakit, sudaMi, suYeri, SUDA, SUYA, EYLEM, EYLEMSIZ_AD, HAYVAN, hayvanMi, hayvanYapar, KUS_DOKUNUS, ISLAK_GOVDE,
     hayvanaTarif, tarzsizDunya, YANDAKI, HER_YERDE, GIDER, hedefineGiden, INSAN_BOYU, EL_ESYASI, KUCUK_BOY, BUYUK_ESYA, YERLESIM, yerlesimsiz, YAKINI, AYRILAN, TARIFLENEN.length, GOVDESI, AYIRT_EDEN, ACIK_YER, YAZILI, BOS_BASTA, BOS_SONDA, bosYersiz, COCUK_ONLUGU, YAS_EVRESI, cocukYasi, yazisizPaket, sandaldaKuru, SU_BASI, TEKNEDE, TEKNEDEN_ATAR, TEKNENIN_KENARI, SUDAN_TUTAR, tekKucak, IKI_KOLU, ELLE_IS,
     ifadesiz, kahramanOzne, kahramanOne, renkleriAdla, RENK_MALZEME, kamerayaBakis, ONDEN_KAMERA, YEDEK_KAMERA, yakinEkle, yaninZamiri, yanAdi, araEsasi, duygusuz, yonDuzelt, hedefinYani, YANI, HEDEFE, HEDEF_SONU, yineler, kapakYazisi, DUYGU, DUYGU_SIFAT, BOS_YUZ, DUYGULU_BAS, cekimiNetle, KAMERA_YORUMU, giysiDuzelt, sigdir, tarifiKisa, zamiri, gokSil, gokRengiDegisen, GOK_YONU, GOK_FIILI, GOK_BAGI, hareketOne, varisi, VARIS, BEDEN_ISI, yorumsuz, iklimeUydur, altGiysili, UST_PARCA, ALT_PARCA, BOYLU_UST, KOY_KADINI, SICAK_YER, SOGUK_YAGIS, YAGIS_GIYSISI, izsiz, HAYVAN_IZI, konuHayvani, hayvanSatiri, degisenDuyu, DUYU_SOZU, ALGI, kameradanCevir, tekOlcek, OLCEK_SOZU, genisAzalt, ISTENEN.gok, ISTENEN.bakis, ISTENEN.boydan, TAM_BOY, BOYDAN_KALAN, yassiz, YAS_SAYISI,
     ...KONUSMA_KURALLARI, ...GERCEKCILIK_KURALLARI,
@@ -1299,10 +1299,20 @@ const otekiniCikar = (metin, kalan, giden) => {
 };
 // İkinci kişisi tarifli hikâyede sahneye giren başka biri: sözü tarifli kişilerin hiçbirine uymaz. "Children throw petals" kalabalıktır.
 const KALABALIKTA = /^\s+(?:in|among|from|across|at the edge of) (?:the|a) (?:[\w-]+ )?(?:crowd|audience|line|queue|distance)\b/i;
+// Küçük kardeşi tarifli hikâyenin sonunda "the older brother hauls them in" yazıldı: söz "brother" diye küçüğe uydu, halatı çeken ağabey tarifsiz kaldı.
+// Kahraman da erkekse ağabey odur; kadınsa ağabey başka biridir.
+const BUYUK_KARDES = /\b(older|elder|eldest|big|younger|little|baby)\s+(brother|sister)\b(?!['’]s\b)/gi;
+const baskaKardes = (metin, kahraman, adlar) =>
+  [...metin.matchAll(BUYUK_KARDES)].find(([, yas, kim]) => {
+    const kucuk = /^(?:younger|little|baby)$/i.test(yas), ayni = adlar.filter((x) => new RegExp(`\\b${kim}$`, "i").test(x));
+    return kahraman.cins && kahraman.cins !== sozCinsi(kim.toLowerCase()) && ayni.length && ayni.every((x) => (kucuk ? /\b(?:older|elder|eldest|big)\b/i : /\b(?:younger|little|baby|small)\b/i).test(x));
+  });
 const tarifsizKisi = (p, karakter, sahneler) => {
   const kisiler = [["", karakter, true, sahneler], ...[p?.ikinci, p?.ucuncu].filter((k) => tekSatir(k?.ad)).map((k) => [kisiAdi(k.ad), tekSatir(k.tarif)])].map((x) => kisiKimligi(...x));
   return (sahne) => {
     const metin = cumlele(sahne).filter((c) => !RESIMDEKI.test(c)).join(" ");
+    const kardes = baskaKardes(metin, kisiler[0], [p?.ikinci, p?.ucuncu].map((k) => kisiAdi(k?.ad)));
+    if (kardes) return [`${kardes[1]} ${kardes[2]}`];
     return [...metin.matchAll(KISI_SOZU)].find((m) => {
       const sonra = metin.slice(m.index + m[0].length);
       return !/^['’]s\b/.test(sonra) && !KALABALIKTA.test(sonra) && !kisiler.some((k) => sozUyar(m, k, true));
@@ -1435,7 +1445,10 @@ const suYeri = (sahne, dunya, karakter, ikinci) => {
 // Model ana mekânı yer alanına yeniden yazıyor ("Inside the small wooden lighthouse cottage"): öyle kalırsa o sahneler odanın kapısını ve
 // ocağını kaybeder, arka plan sahneden sahneye değişir. İçerisi yalnız "Interior of" diye başlayan dünyanın kendisidir.
 const YER_ADI = /[,;:.]|\s(?:with|in|on|at|by|near|beside|outside|above|below|under|behind|overlooking|where|that|surrounded|filled|lit|carved|built|perched|during)\s/i;
-const yerAdi = (x) => new Set(x.replace(YER_BASI, "").replace(/^(?:the\s+|an?\s+)?interior\s+of\s+/i, "").replace(/^(?:in|on|at)\s+/i, "").split(YER_ADI)[0].toLowerCase().match(/(?!(?:the|and)\b)\b[a-z]{3,}/g) || []);
+const yerMetni = (x) => x.replace(YER_BASI, "").replace(/^(?:the\s+|an?\s+)?interior\s+of\s+/i, "").replace(/^(?:in|on|at)\s+/i, "").split(YER_ADI)[0].toLowerCase();
+const yerAdi = (x) => new Set(yerMetni(x).match(/(?!(?:the|and)\b)\b[a-z]{3,}/g) || []);
+// Tamlamanın ortasındaki söz yerin adı değildir: "train station hall" tren değil, "apartment stairwell" daire değildir.
+const sonAdi = (ad, metin) => new RegExp(`\\b${ad}\\b(?!\\s+(?!(?:and|of)\\b)[a-z])`).test(metin);
 const anaMekan = (yer, dunya) => {
   if (/^inside\b/i.test(yer) && !/^(?:the\s+|an?\s+)?interior\b/i.test(dunya)) return false;
   // "A scorched forest edge bordering a wide, rushing river" dünyasında "Elsewhere, by the rushing river" aynı yerdir: ayrı sayılınca iki sahne
@@ -1443,11 +1456,13 @@ const anaMekan = (yer, dunya) => {
   const kiyi = yer.match(/^elsewhere,?\s+(?:right\s+)?(?:by|near|beside|next to|along|at the (?:edge|foot|side) of)\s+the\s+((?:[\w-]+\s+){0,2}[\w-]+)$/i)?.[1].toLowerCase().split(/\s+/);
   if (kiyi) return kiyi.every((k) => new RegExp(`\\b${k}\\b`, "i").test(dunya)) && !new RegExp(`\\b(?:distant|far\\w*|remote)\\b[^,.;]*\\b${kiyi.at(-1)}\\b|\\b${kiyi.at(-1)}\\b[^,.;]*\\b(?:horizon|distance|far)\\b`, "i").test(dunya);
   const [y, d] = [yerAdi(yer), yerAdi(dunya)];
-  if (y.size > 1 && [...y].every((k) => d.has(k))) return true;
+  if (y.size < 2) return false;
+  const son = [...y].at(-1);
+  if ([...y].every((k) => d.has(k)) && sonAdi(son, yerMetni(dunya))) return true;
   // "Interior of a narrow, dimly lit apartment stairwell with beige steps": adı ilk virgülde bitmez, "Inside the narrow beige stairwell" orasıdır.
   // Yerin adı dünyanın adında, sıfatları ilk cümlesinde aranır; dünyanın içindeki bir köşe ("with a spiral staircase") ayrı yer kalır.
-  const [ilk] = cumlele(dunya), ad = ilk.toLowerCase().split(/[;:.]|\s(?:with|in|on|at|by|to|from|where|that|filled|covered|surrounded|overlooking|leading|opening|connected|next|under|beneath|below|above|near|beside|behind|beyond|outside)\s/)[0].match(/[a-z]{3,}/g) || [];
-  return y.size > 1 && ad.includes([...y].at(-1)) && [...y].every((k) => new RegExp(`\\b${k}\\b`, "i").test(ilk));
+  const [ilk] = cumlele(dunya), ad = ilk.toLowerCase().split(/[;:.]|\s(?:with|in|on|at|by|to|from|where|that|filled|covered|surrounded|overlooking|leading|opening|connected|next|under|beneath|below|above|near|beside|behind|beyond|outside)\s/)[0];
+  return sonAdi(son, ad) && [...y].every((k) => new RegExp(`\\b${k}\\b`, "i").test(ilk));
 };
 // Finalde "The riverbed is now transformed by the sudden spring" yazarken yer alanına "in the cool wet mud beneath the surface" dendi:
 // ana mekânı cümlenin öznesi yapan sahne oradadır, uzaktan görünen ("The city lies far below") değildir.

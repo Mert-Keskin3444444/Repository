@@ -184,6 +184,9 @@ test("dünyada anılan kıyının yanı ayrı yer değildir, uzaktakinin yanı a
   const MERDIVEN = "Interior of a narrow, dimly lit apartment stairwell with aged beige concrete steps and a small storage room, leading to the boiler room. The heavy wooden door stands on the right, the steep staircase lies on the left. Midday, soft grey light";
   assert.doesNotMatch(yaz("Inside the narrow beige stairwell", MERDIVEN).metin, /Inside the/);
   assert.match(yaz("Inside the small storage room", MERDIVEN).metin, /Inside the small storage room/);
+  assert.match(yaz("Inside the narrow apartment", MERDIVEN).metin, /Inside the narrow apartment/);
+  assert.match(yaz("Inside the small train", "Interior of a small train station hall, damp and old. The ticket desk stands on the right, the iron gate lies on the left. Midday, soft grey light").metin, /Inside the small train/);
+  assert.doesNotMatch(yaz("Inside the damp sea cave", "Interior of a dark, damp sea cave and wet rock floor. The pool lies on the left, the rock shelf stands on the right. Midday, soft grey light").metin, /Inside the damp/);
   assert.match(yaz("Inside the dark boiler room", MERDIVEN).metin, /Inside the dark boiler room/);
   const ORMAN = "A scorched forest edge bordering a wide, rushing river. The river lies on the left, the burning forest stands on the right. A heavy grey sky filled with smoke";
   const kiyi = yaz("Elsewhere, by the rushing river", ORMAN);
