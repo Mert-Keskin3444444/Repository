@@ -1,4 +1,5 @@
 // Yönetim paneli testleri: gerçek Worker girişi, sahte Telegram/RunPod/YouTube. Telegram'ın reddedeceği ekran burada kırılır.
+import "./ozelliksiz.mjs";
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import { readFileSync } from "node:fs";

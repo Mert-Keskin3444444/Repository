@@ -452,11 +452,11 @@ def _yuz_hatasi(cikti: str) -> list[str]:
         [f"DİKKAT: klipte gerçek fotoğraf modeli {x[:140]}" for x in re.findall(r"^\[otonom_gercek\] (.+)", cikti, re.M)]
 
 
-def yeniden_ciz(kaynak: str, klasor: str, calistir, notlar, kesmeler=(), doku: bool = True) -> list[str]:
+def yeniden_ciz(kaynak: str, klasor: str, calistir, notlar, kesmeler=()) -> list[str]:
     """Kare çizen modele yeniden çizdirir: hareketten lekeye dönen el ve yüz (runpod/hizli_ciz.py), gerçek ten ve kumaş dokusu için her sahneden
     birkaç kare (runpod/doku_tazele.py). hd60'a verilecek seçenekler; çizilen yoksa boş. Planlar işlemcide aynı anda çıkar, model bir kez yüklenir."""
     bulan, cizen = next((p for p in GPU_PYTHONLARI if os.path.exists(p)), None), os.path.join(GORSEL_ENV, "bin/python")
-    isler = {"hizli": os.environ.get("MERT_HIZLI_CIZ", "1") != "0" and hareket_netlik_acik(), "doku": doku and doku_acik()}
+    isler = {"hizli": os.environ.get("MERT_HIZLI_CIZ", "1") != "0" and hareket_netlik_acik(), "doku": doku_acik()}
     yerler = {ad: os.path.join(klasor, ad) for ad in isler}
     for yer in yerler.values():
         shutil.rmtree(yer, ignore_errors=True)
@@ -560,7 +560,7 @@ def altmis_fps(kaynak: str, coz: str, klasor: str, calistir, notlar, kesmeler=()
     adaylar = []                    # (ad, ek adımları var mı, komut)
     if buyut:
         _buyutme_hazirla(coz, calistir, notlar)
-        netlik += yeniden_ciz(kaynak, klasor, calistir, notlar, kesmeler, coz != "4k") if gercekci else []
+        netlik += yeniden_ciz(kaynak, klasor, calistir, notlar, kesmeler) if gercekci else []
         adaylar += [(f"ESRGAN+RIFE {coz}", bool(ek), [py, str(KOK / "runpod/hd60.py"), "--video", kaynak, "--hedef", coz,
                                                       "--fps", str(FPS), "--crf", ARA_CRF[coz], *kes, *ek, "--out", out])
                     for ek in ([netlik, []] if netlik else [[]]) for py in pyler]

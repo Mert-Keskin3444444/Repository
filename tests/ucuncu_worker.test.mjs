@@ -55,6 +55,21 @@ test("üçüncü kişisi olmayan senaryonun metni harfi harfine aynı kalır", (
   assert.deepEqual(yanlari(temel), ["", "granddaughter", "", "granddaughter"]);
 });
 
+test("küçük kardeşi tarifli hikâyede finalde çıkan ağabey tarifsiz sayılır, kahramanın kendisi sayılmaz", () => {
+  const KUCUK = { ad: "the little brother", tarif: "a 6-year-old boy with messy blond hair and pale skin, wearing a yellow cotton shirt and blue shorts" };
+  const KIZ = "A woman in her early twenties, slender and athletic, with olive skin, dark brown eyes and long raven hair, wearing a teal wool coat, dark linen trousers and brown leather boots";
+  const kardesli = (son, karakter = KIZ, ozne = "She", ek = {}) => olc(paket(["runs along the muddy bank, boots splashing", "pulls the little brother out of the foam by the arm", "wraps the coat around the little brother, back bending", son]
+    .map((x) => `${ozne} ${x}`), { karakter, ikinci: KUCUK, ucuncu: null, ...ek }), "Genç kadın ırmağa düşen küçük kardeşini kurtarır");
+  const SON = "holds the little brother tight as the older brother hauls them in with a thick rope";
+  assert.deepEqual(kardesli(SON).nerede[TARIFSIZ_UCUNCU], [{ no: 4, soz: "older brother" }]);
+  const ERKEK = "A man in his early twenties, slender and athletic, with olive skin, dark brown eyes and short raven hair, wearing a teal wool coat, dark linen trousers and brown leather boots";
+  for (const p of [
+    kardesli("lifts the little brother onto the dry stones, shoulders heaving"),
+    kardesli("carries the little brother up the bank. The older brother breathes hard", ERKEK, "He"),
+    kardesli(SON, KIZ, "She", { ucuncu: { ad: "the older brother", tarif: "a tall man in his thirties with a dark beard, wearing a long orange raincoat and black rubber boots" } }),
+  ]) assert.ok(!p.kusurlar.includes(TARIFSIZ_UCUNCU), JSON.stringify(p.nerede));
+});
+
 test("iki yan kişi ara sahnede birlikteyse kusurdur, önce anılanın tarifi girer; kanal sahibinin kendi hikâyesinde kusur sayılmaz", () => {
   const ortada = (x) => [ILK[0], ILK[1], x, ILK[3]];
   const ikisi = ortada("He kneels on the quay and holds the dog while the granddaughter leans against his shoulder, arms shaking");

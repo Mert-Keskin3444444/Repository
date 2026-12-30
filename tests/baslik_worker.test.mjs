@@ -1,4 +1,5 @@
 // Başlık tazeleme: yalnız geride kalan video önerilir, başlık yalnız dokununca değişir, sonuç üç gün sonra ölçülür, eskisi geri gelir.
+import "./ozelliksiz.mjs";
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import { mock, test } from "node:test";

@@ -216,7 +216,7 @@ else if (hata?.tara) {
   const r = await uc(`/onarim/kaset?imza=${yanlis.imza}`).catch(() => null);
   const kaset = r?.ok ? await r.json() : ornekKaset({ dokun: yanlis.ekran }); // kaydı alınamayan ekranın yanlışı örnek kayıtla aranır
   await isle(yanlis, "yanlis", (x) => yanlisOnar({ ...x, kaset, istek: yanlis.istek }));
-} else if (istek) await isle(istek, istek.kendi ? "fikir" : "istek", (x) => istekYap({ ...x, istek: istek.istek, parca: Boolean(istek.parca || istek.kendi) }));
+} else if (istek) await isle(istek, istek.kendi ? "fikir" : "istek", (x) => istekYap({ ...x, istek: istek.istek, parca: Boolean(istek.parca || istek.kendi), fikir: Boolean(istek.kendi) }));
 else {
   // Boş vakit: hata arama yapay zekâ harcamaz, her turda başka yerlere bakar. Fikir günde iki kez: senaryo yazımının hakkı yenmesin.
   const bulunan = await hataAra(dosyalariOku(`${DEPO}video/telegram`), Math.floor(simdi / 600000), defter.filter((k) => k.durum !== "duzelmis").map((k) => k.imza));
@@ -229,6 +229,6 @@ else {
     const yeniOzellik = ortamda("FIKIR_TURU") ? ortamda("FIKIR_TURU") === "yeni" : new Date(simdi).getUTCHours() >= 12;
     const fikir = await fikirBul({ dosyalar: dosyalariOku(`${DEPO}video/telegram`), sor: (m, x) => yapayZeka(m, { ...x, kendi: true }), gecmis, zevk, yeniOzellik });
     console.log(`Fikrim: ${fikir || "yok"}`);
-    if (fikir) await isle({ imza: fikirAdi, ad: "istek", yeni: { ad: "istek", yer: fikir, istek: fikir } }, "fikir", (x) => istekYap({ ...x, istek: fikir, parca: true })); // kendi fikri bölünmez
+    if (fikir) await isle({ imza: fikirAdi, ad: "istek", yeni: { ad: "istek", yer: fikir, istek: fikir } }, "fikir", (x) => istekYap({ ...x, istek: fikir, parca: true, fikir: true })); // kendi fikri bölünmez
   }
 }
