@@ -1,10 +1,11 @@
 // Botun onarıcısı ve geliştiricisi. bot_onarim.yml 10 dakikada bir çalıştırır: node tools/onarim/onar.mjs
 // Sıra: canlı bot açık mı, geri alma isteği, yeni hatalar, Mert'in yanlış dediği ekranlar, istekleri; hiçbiri yoksa gece, yapamadığı işi yeniden dener;
-// o da yoksa kendi kodunda hata arar ya da günün fikrini yazar.
+// o da yoksa kendi kodunda hata arar, günün fikrini yazar ya da kendi kendine konuşma alıştırması yapar.
 // Pod açmaz, para harcamaz. Depo ve günlük herkese açıktır: sohbet metni, istek ve hata mesajı yazılmaz.
 import { spawnSync } from "node:child_process";
 import { rmSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { alistirma } from "./alistirma.mjs";
 import { kendiOnarimlari } from "./ders.mjs";
 import { fikirBul, istekYap } from "./gelistir.mjs";
 import { ayniHata, dosyalariOku, hataOnar, kopyada, oynat, testEt } from "./is.mjs";
@@ -20,6 +21,7 @@ const DEPO = process.env.DEPO || fileURLToPath(new URL("../../", import.meta.url
 const DAL = "feat/evrim-motoru";
 const GUN = 86400000;
 const GUNLUK_IS = 6; // onarim.js'teki sınırla aynı
+const ALISTIRMA_ARASI = GUN / 2; // canlı asistanın da kullandığı küçük modelin günlük hakkı yenmesin
 const YARIM_MS = 2 * 3600000; // onarıcı iş ortasında kapandıysa
 const GECE = Number(process.env.GECE_SAATI || 20), GECE_ARASI = 4 * 3600000; // UTC 20-24 (İstanbul 23-03): günün kullanılmayan yapay zekâ hakkı nasılsa yanacak
 const bekle = (ms) => new Promise((r) => setTimeout(r, ortamda("ARA_MS") ? Number(ortamda("ARA_MS")) : ms));
@@ -177,7 +179,7 @@ if (!durum) {
   process.exit(0);
 }
 console.log(durum.tetik ? "Bot onarıcıyı kendisi de başlatabiliyor." : "Botta GitHub anahtarı yok: onarıcı yalnız zamanlayıcıyla başlar.");
-if (durum.sohbet) console.log(`Sohbette son bir gün: ${durum.sohbet.takildi} kez takıldım${durum.sohbet.takildi ? ` (${Object.entries(durum.sohbet.nedenler).map(([k, n]) => `${k} ${n}`).join(", ")})` : ""}, bildiğim ders ${durum.sohbet.ders}.`); // sözün kendisi buraya gelmez
+for (const x of durum.raporYazisi || []) console.log(x); // yalnız sayılar ve kusur türleri: Mert'in sözü buraya gelmez
 await depoyuUyanikTut();
 const { defter, kapali, geri, uretiyor, zevk } = durum;
 const simdi = Date.now();
@@ -231,5 +233,9 @@ else {
     const fikir = await fikirBul({ dosyalar: dosyalariOku(`${DEPO}video/telegram`), sor: (m, x) => yapayZeka(m, { ...x, kendi: true }), gecmis, zevk, yeniOzellik });
     console.log(`Fikrim: ${fikir || "yok"}`);
     if (fikir) await isle({ imza: fikirAdi, ad: "istek", yeni: { ad: "istek", yer: fikir, istek: fikir } }, "fikir", (x) => istekYap({ ...x, istek: fikir, parca: true, fikir: true })); // kendi fikri bölünmez
+  } else if (durum.rapor && simdi - durum.rapor.alistirma.son > ALISTIRMA_ARASI) {
+    // Kendi kendine konuşma alıştırması: sözler uydurmadır, günlüğe yazılabilir.
+    const s = await alistirma({ dosyalar: dosyalariOku(`${DEPO}video/telegram`), sira: Math.floor(simdi / ALISTIRMA_ARASI), sor: yapayZeka, yaz: console.log });
+    await uc("/onarim/ders", s).catch(() => console.log("Alıştırmanın sonucu bota yazılamadı."));
   }
 }

@@ -1174,11 +1174,13 @@ export async function asistanYanitla(o, yazi) {
   const yer = Math.min(4096, Math.max(1850, ISTEK_ENCOK - sabit));
   const istek = { role: "user", content: metin.length > yer ? `${metin.slice(0, yer * 0.62)}\n(...)\n${metin.slice(-yer * 0.34)}` : metin };
   const onceki = gecmis.slice(-8).map((m) => ({ role: m.role === "user" ? "user" : "assistant", content: kisa(m.parts?.[0]?.text, m.role === "user" ? 1000 : 500) }));
-  let harf = sabit + istek.content.length + onceki.reduce((t, m) => t + m.content.length, 0);
-  while (onceki.length && harf > ISTEK_HARF) harf -= onceki.shift().content.length; // en eskisi düşer
-  // Aynı söze ikinci kez takılmasın: Mert'in kendi sohbetinden çıkan dersler, yer varsa.
+  // Aynı söze ikinci kez takılmasın: benzer sözün dersi, eski mesajlardan önce gelir. Son iki mesaj ve yazının kendisi dersten önemlidir.
   const ders = env.YETKI ? "" : dersMetni(await dersOku(o).catch(() => ({ dersler: [] })), metin);
-  if (harf + ders.length <= ISTEK_HARF) sistem.content += ders;
+  let harf = sabit + istek.content.length + ders.length + onceki.reduce((t, m) => t + m.content.length, 0);
+  while (onceki.length > 2 && harf > ISTEK_HARF) harf -= onceki.shift().content.length; // en eskisi düşer
+  if (harf <= ISTEK_HARF) sistem.content += ders;
+  else harf -= ders.length;
+  while (onceki.length && harf > ISTEK_HARF) harf -= onceki.shift().content.length;
   const messages = [sistem, ...onceki, istek];
   const satirlar = [];
   const onaylar = [];

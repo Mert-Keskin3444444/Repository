@@ -4,9 +4,10 @@ import assert from "node:assert/strict";
 import { createHash, createHmac } from "node:crypto";
 import { test } from "node:test";
 import { GIZLI_KAYIT } from "../video/telegram/kaset.js";
-import { dersMetni, duzeltiyor, takilmaSayisi } from "../video/telegram/ogren.js";
+import { ALISTIRMA_ISI, dersMetni, duzeltiyor, takilmaSayisi } from "../video/telegram/ogren.js";
 import { nesneTaklit } from "./nesne_taklit.mjs";
 import { dosyalariOku } from "../tools/onarim/is.mjs";
+import { alistirma, dogruMu, GOREVLER } from "../tools/onarim/alistirma.mjs";
 import { konusmaKusuru, konusmaOku, sohbetEt } from "../tools/onarim/sohbet.mjs";
 
 const { default: worker, OrtakDeger } = await import("../video/telegram/cloudflare_worker.js");
@@ -57,7 +58,7 @@ test("takıldığı söz başka türlü söylenip iş olunca ders olur, benzeri 
   assert.deepEqual([ders.soz, ders.isler[0].is], ["cüzdanda ne kaldı bi zahmet söylesene kanka", "ekran"]);
   assert.ok(!b.sorulan[0].messages[0].content.includes("ÖĞRENDİKLERİN"));
   await b.yaz("cüzdanda ne kaldı söylesene");
-  assert.match(b.yonerge(), /MERT'İN SÖZLERİNDEN ÖĞRENDİKLERİN[^]*"cüzdanda ne kaldı bi zahmet söylesene kanka" = "kanka cüzdanda derken/);
+  assert.match(b.yonerge(), /ÖĞRENDİKLERİN[^]*"cüzdanda ne kaldı bi zahmet söylesene kanka" = "kanka cüzdanda derken/);
   await b.yaz("bugün nasılsın iyi misin sen");
   assert.ok(!b.yonerge().includes("ÖĞRENDİKLERİN"), "ilgisiz söze ders karışmaz");
 
@@ -96,7 +97,7 @@ test("ders ortak kayıttan okunur: eski KV kopyası dersi kaybettirmez, unutulan
   await b.yaz("kanka cüzdanda kalan bakiyemi aç bakayım");
   assert.equal(b.ders().dersler.length, 1);
   const durum = await (await worker.fetch(new Request("https://w/onarim/durum", { headers: { "x-onarim": "gizli" } }), b.env, {})).json();
-  assert.deepEqual([durum.sohbet.takildi, durum.sohbet.ders], [1, 1]);
+  assert.deepEqual([durum.rapor.sohbet.takildi, durum.rapor.sohbet.ders], [1, 1]);
   await b.dokun(`/onarim unut ${b.ders().dersler[0].ts}`);
   await b.yaz("cüzdanda ne kaldı söylesene");
   assert.ok(b.ders().dersler.length === 0 && !b.yonerge().includes("ÖĞRENDİKLERİN"));
@@ -123,7 +124,9 @@ test("öğrenilen söz bottan çıkmaz: hata kaydına girmez, onarıcıya yalnı
   assert.ok(GIZLI_KAYIT.test("asistan_ders"));
   const yanit = await (await worker.fetch(new Request("https://w/onarim/durum", { headers: { "x-onarim": "gizli" } }), b.env, {})).text();
   assert.ok(!yanit.includes("cüzdan"), yanit);
-  assert.deepEqual(JSON.parse(yanit).sohbet, { takildi: 1, nedenler: { yapamam: 1 }, ders: 1 });
+  const { rapor, raporYazisi } = JSON.parse(yanit);
+  assert.deepEqual(rapor.sohbet, { takildi: 2, nedenler: { yapamam: 1, bos: 1 }, ders: 1 });
+  assert.match(raporYazisi.join("\n"), /Sohbet: 2 kez takıldım, 1 söz öğrendim/);
   assert.deepEqual(takilmaSayisi({ takilan: [], dersler: [] }), { takildi: 0, nedenler: {}, ders: 0 });
 });
 
@@ -157,4 +160,65 @@ test("botla kendi sistemimizden konuşulur: aynı sohbette önceki mesajları ve
   assert.ok(s[1].tuslar.some((t) => t.yazi === "Vazgeç") && !s[2].kusur && s[2].isler.length === 0, JSON.stringify(s[2]).slice(0, 300));
   assert.match(sorulan[2].map((m) => m.content).join("\n"), /uçursana be kanka/, "önceki mesajı hatırlar");
   assert.match(sorulan[3][0].content, /ÖĞRENDİKLERİN[^]*uçursana be kanka/, "öğrendiğini hatırlar");
+});
+
+const cagir = (ad, v) => ({ metin: "", cagri: [{ id: "1", type: "function", function: { name: ad, arguments: JSON.stringify(v) } }] });
+test("kendi alıştırması: yanlış anladığı söz ancak dersle doğru anlaşılıyorsa öğrenilir, belirsiz söz sayılmaz", async () => {
+  const dosyalar = dosyalariOku(new URL("../video/telegram", import.meta.url).pathname), gunluk = [];
+  const dogru = (g) => cagir("yap", { islemler: [{ is: g[0], ...(g[1] && { deger: g[1] }) }] });
+  const [g1, , g3] = [0, 1, 2].map((i) => GOREVLER[(i * 7) % GOREVLER.length]);
+  const sozler = ["kanka kasayı bi gösterir misin ne kalmış", "şu garip şeyi göster bakayım hele", "gece susmasını istiyorum orayı aç bana"];
+  const s = await alistirma({ dosyalar, sira: 0, yaz: (x) => gunluk.push(x), sor: async (m, x) => {
+    if (x.kendi) return { metin: sozler.map((y, i) => `${i + 1}. ${y}`).join("\n") };
+    if (x.yargic) return { metin: m[0].content.includes(sozler[0]) ? "1" : "0" };
+    assert.ok(x.olcum && x.araclar.length);
+    const soz = m.at(-1).content;
+    if (soz === sozler[2]) return dogru(g3);
+    return soz === sozler[0] && m[0].content.includes("ÖĞRENDİKLERİN") ? dogru(g1) : cagir("yap", { islemler: [{ is: "ekran", deger: "kuyruk" }] });
+  } });
+  assert.deepEqual([s.n, s.dogru, s.dersler], [2, 1, [{ soz: sozler[0], dogru: g1[2], isler: [{ is: "ekran", deger: "bakiye" }] }]], gunluk.join("\n"));
+  assert.match(gunluk.join("\n"), /belirsiz bulundu/);
+  assert.deepEqual(await alistirma({ dosyalar, sira: 0, sor: async () => ({ hata: "günlük hak doldu", dolu: true }) }), { n: 0, dogru: 0, dersler: [] });
+});
+
+test("alıştırma görevleri botta gerçekten var, hiçbiri para harcatmaz, silmez, yayınlamaz", async () => {
+  for (const [is, deger] of GOREVLER) {
+    assert.ok(ALISTIRMA_ISI.has(is), is);
+    if (!["ekran", "bagla"].includes(is)) continue;
+    const b = kur([yap({ is, deger })]);
+    await b.yaz("kanka şurayı bi hallet hele görelim");
+    assert.ok(b.giden.length && !b.giden.some((m) => /Ekranlar:|Dokunmadan yapmam/.test(m.text || "")), `${is} ${deger}: ${b.giden.at(-1)?.text}`);
+  }
+  assert.ok(dogruMu([{ function: { name: "ekran", arguments: '{"deger":"bakiye"}' } }], GOREVLER[0]) && !dogruMu([], GOREVLER[0]));
+  assert.ok(!dogruMu([{ function: { name: "yap", arguments: '{"islemler":[{"is":"ekran","deger":"bakiye"},{"is":"hepsini_kapat"}]}' } }], GOREVLER[0]), "yanına başka iş ekleyen geçmez");
+});
+
+test("alıştırmada öğrenilen ders bota yazılır; tehlikeli iş ders olmaz, Mert'in dersi önce gelir", async () => {
+  const b = kur(["Merhaba."]);
+  const yolla = (govde, anahtar = "gizli") => worker.fetch(new Request("https://w/onarim/ders", { method: "POST", headers: { "x-onarim": anahtar }, body: JSON.stringify(govde) }), b.env, {});
+  assert.equal((await yolla({}, "yanlis")).status, 401);
+  await yolla({ n: 3, dogru: 1, dersler: [
+    { soz: "kasayı göstersene ne kalmış", dogru: "bakiye ekranını açmak", isler: [{ is: "ekran", deger: "bakiye", id: "x" }] },
+    { soz: "hepsini uçur gitsin", dogru: "podları kapatmak", isler: [{ is: "hepsini_kapat" }] },
+  ] });
+  assert.deepEqual(b.ders().dersler.map(({ ts, ...x }) => x), [{ soz: "kasayı göstersene ne kalmış", dogru: "bakiye ekranını açmak", isler: [{ is: "ekran", deger: "bakiye" }], kendi: true }]);
+  const durum = await (await worker.fetch(new Request("https://w/onarim/durum", { headers: { "x-onarim": "gizli" } }), b.env, {})).json();
+  assert.deepEqual([durum.rapor.alistirma.soz, durum.rapor.alistirma.dogru, durum.rapor.alistirma.ogrendi], [3, 1, 1]);
+  assert.ok(Date.now() - durum.rapor.alistirma.son < 60000);
+  const soz = "kasayı göstersene ne kalmış";
+  assert.ok(dersMetni({ dersler: [{ soz, dogru: "kendi", isler: [], kendi: true }, { soz, dogru: "Mert", isler: [] }] }, soz).indexOf('"Mert"') < dersMetni({ dersler: [{ soz, dogru: "kendi", isler: [], kendi: true }, { soz, dogru: "Mert", isler: [] }] }, soz).indexOf('"kendi"'));
+});
+
+test("kendi raporu: yapamadığını da yazar, video başlığı ve söz girmez; /onarim ekranında görünür", async () => {
+  const b = kur([]), ts = Date.now();
+  b.store.set("hata_defteri", JSON.stringify([{ imza: "a", ad: "istek", yer: "gizli yer", durum: "onarildi", degisti: ts }, { imza: "b", ad: "TypeError", yer: "x", durum: "birakildi", degisti: ts }, { imza: "c", ad: "istek", yer: "y", durum: "onarildi", degisti: ts - 9 * 86400000 }]));
+  b.store.set("inceleme", JSON.stringify({ videolar: [{ is: "g1", b: "Gizli Başlık", ts, n: 2, k: { fazla_kisi: [1] }, o: {}, d: [] }, { is: "g2", b: "Gizli Başlık", ts, n: 2, k: {}, o: {}, d: [] }], dersler: { fazla_kisi: { care: 0, ts } }, tutan: {} }));
+  const { raporYazisi } = await (await worker.fetch(new Request("https://w/onarim/durum", { headers: { "x-onarim": "gizli" } }), b.env, {})).json();
+  assert.deepEqual(raporYazisi, [
+    "🔧 Kodum: 1 işi bitirdim, 1 işi yapamadım.",
+    "🎬 Videolar: 2 videoya baktım, 1 tanesinde kusur gördüm. En çok: fazladan kişi ya da ikinci bir kahraman var (1). Şu an 1 ders uyguluyorum.",
+    "💬 Sohbet: hiç takılmadım, 0 söz öğrendim.",
+  ]);
+  await b.dokun("/onarim");
+  assert.match(b.giden.findLast((m) => m.text?.includes("KENDİNİ ONARMA VE")).text, /Son 7 günde kendi başıma<\/b>\n🔧 Kodum: 1 işi bitirdim/);
 });
