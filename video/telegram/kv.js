@@ -43,6 +43,7 @@ const ORTAK = new Set([
   "otopilot",
   "otopilot_gun",
   "otopilot_deneme",
+  "deneme_disi",
   "sosyal_hesap",
   "sosyal_is",
   "anahtarlar",

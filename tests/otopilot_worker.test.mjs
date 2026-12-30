@@ -565,13 +565,12 @@ test("denemeler: Mert'in kendi başlattığı videolar üç hakka girmez, hak bi
     assert.deepEqual([b.acilan(), b.json("otopilot_deneme").acilis], [1, 3]);
   }));
 
-test("denemeler: açık pod, Mert'in kuyruğu, az bakiye ya da kapalı YouTube varken pod açılmaz", () =>
+test("denemeler: açık pod, az bakiye ya da kapalı YouTube varken pod açılmaz", () =>
   saatle(async (ilerlet) => {
     ilerlet(15 * DK);
     const kv = { otopilot_deneme: { bas: 1 } };
     for (const [ad, x] of Object.entries({
       "açık pod": { pods: [POD] },
-      kuyruk: { kv: { ...kv, uret_kuyruk: [is("a")] } },
       bakiye: { bakiye: 4 },
       "para kotası": { kv: { ...kv, pod_harcama: { gunler: { "2026-12-30": 12 } } } },
       youtube: { kv: { ...kv, nobetci: { ts: SABAH + 9 * GUN, youtube: "kapali" } } },
@@ -581,23 +580,72 @@ test("denemeler: açık pod, Mert'in kuyruğu, az bakiye ya da kapalı YouTube v
       assert.equal(b.acilan(), 0, ad);
       assert.ok(b.haberler().length <= 1, ad);
     }
-    const b = kur({ ...DENEME, kv: { ...kv, uret_kuyruk: [is("a")] } });
-    await b.zaman();
-    assert.match(b.haberler()[0], /Deneme bekliyor: kuyruğunda 1 iş var/);
-    b.store.set("uret_kuyruk", "[]"); // Mert üretti ya da sildi
-    ilerlet(15 * DK);
-    await b.zaman();
-    assert.equal(b.acilan(), 1);
   }));
 
-test("denemeler: podu düşen denemenin kuyrukta kalan işi sıradaki denemede bir kez daha üretilir, sonra Mert'e bırakılır", () =>
+const podaVerilen = async (b) => (await (await worker.fetch(new Request("https://w/kuyruk_api", { headers: { "x-mert-key": "K" } }), b.env, {})).json()).queue.map((k) => k.id);
+const kuyruk = (b, f) => b.store.set("uret_kuyruk", JSON.stringify(f(b.json("uret_kuyruk"))));
+
+test("denemeler: Mert'in kuyrukta bekleyen işi denemeyi durdurmaz, deneme podu da onu üretmez", () =>
   saatle(async (ilerlet) => {
-    const b = kur({ ...DENEME, kv: { otopilot_deneme: { bas: 1 }, uret_kuyruk: [{ ...is("a"), deneme: true }] } });
+    const b = kur({ ...DENEME, kv: { otopilot_deneme: { bas: 1 }, uret_kuyruk: [is("a"), is("b")] } });
     ilerlet(15 * DK);
-    for (let i = 0; i < 8; i++) { await b.zaman(); ilerlet(15 * DK); }
-    assert.deepEqual([b.acilan(), b.json("otopilot_deneme").acilis, b.store.get("otofabrika_mode")], [1, 1, "off"], "yeni senaryo yazılmaz, kalan iş üretilir");
-    assert.doesNotMatch(b.haberler().join("\n"), /Deneme bekliyor/);
-    for (let i = 0; i < 4 * 24; i++) { await b.zaman(); ilerlet(15 * DK); } // iş yine kuyrukta: aynı iş durmadan pod açtırmaz
+    await b.zaman();
     assert.equal(b.acilan(), 1);
-    assert.equal(b.haberler().filter((x) => /Deneme bekliyor: kuyruğunda 1 iş var/.test(x)).length, 2, "günde bir haber");
+    b.pods = [POD];
+    assert.deepEqual(await podaVerilen(b), []);
+    kuyruk(b, (l) => [...l, { ...is("deneme"), deneme: true }]); // bot denemenin senaryosunu kuyruğa koydu
+    b.store.set("otofabrika_kalan", "0");
+    assert.deepEqual(await podaVerilen(b), ["deneme"]);
+    kuyruk(b, (l) => [...l, is("yeni")]); // Mert o sırada yeni video istedi: açık podda hemen üretilir
+    assert.deepEqual(await podaVerilen(b), ["deneme", "yeni"]);
+    kuyruk(b, (l) => l.filter((k) => k.id !== "deneme" && k.id !== "yeni"));
+    b.pods = []; // pod işini bitirip kapandı
+    for (let i = 0; i < 8; i++) { ilerlet(15 * DK); await b.zaman(); }
+    assert.equal(b.acilan(), 1, "Mert'in işi için kendiliğinden pod açılmaz");
+    assert.deepEqual(b.json("uret_kuyruk").map((k) => k.id), ["a", "b"]);
+    await b.dokun("/uret_baslat");
+    assert.equal(b.acilan(), 2);
+    assert.deepEqual(await podaVerilen(b), ["a", "b"]);
+  }));
+
+test("denemeler: Mert'in dokunuşu bekleyen işlerini geri verir, durdurması deneme poduna onları ürettirmez", () =>
+  saatle(async (ilerlet) => {
+    ilerlet(15 * DK);
+    const basla = async () => {
+      const b = kur({ ...DENEME, kv: { otopilot_deneme: { bas: 1 }, uret_kuyruk: [is("a")] } });
+      await b.zaman();
+      b.pods = [POD];
+      assert.deepEqual([b.acilan(), await podaVerilen(b)], [1, []]);
+      return b;
+    };
+    const b = await basla(); // deneme podu açıkken "Üret": ikinci pod açılmaz, açık pod onun işini de alır
+    await b.dokun("/uret_baslat");
+    assert.deepEqual([b.acilan(), await podaVerilen(b)], [1, ["a"]]);
+    const c = await basla(); // denemeleri durdurdu: "Üret" demedi, süren pod işine dokunmaz
+    await c.dokun("/otopilot kapat");
+    await c.zaman();
+    assert.deepEqual(await podaVerilen(c), []);
+    c.pods = [];
+    await c.zaman();
+    assert.deepEqual([c.acilan(), await podaVerilen(c)], [1, ["a"]]);
+    const e = await basla(); // kendi otopilotunu açtı: bekleyenler onun
+    await e.dokun("/otopilot ac");
+    await e.zaman();
+    assert.deepEqual(await podaVerilen(e), ["a"]);
+    const f = kur({ ...DENEME, kv: { otopilot_deneme: { bas: 1 }, uret_kuyruk: [is("a")], pod_bekliyor: { ts: Date.now() } }, runpod: { hata: { ac: YOK } } }); // başlattığı üretim boş kart bekliyor: kart önce onun
+    await f.zaman();
+    assert.deepEqual([f.store.has("otofabrika_takim"), f.store.has("pod_bekliyor"), f.runpod.filter((g) => g.islem === "ac").length], [false, true, 1]);
+  }));
+
+test("denemeler: podu düşen denemenin kuyrukta kalan işi sıradaki denemede bir kez daha üretilir, yine düşerse kuyruktan çıkar", () =>
+  saatle(async (ilerlet) => {
+    const b = kur({ ...DENEME, kv: { otopilot_deneme: { bas: 1 }, uret_kuyruk: [is("mert"), { ...is("a"), deneme: true }] } });
+    ilerlet(15 * DK);
+    await b.zaman();
+    assert.deepEqual([b.acilan(), await podaVerilen(b), b.store.get("otofabrika_mode")], [1, ["a"], "off"], "yeni senaryo yazılmaz, kalan iş üretilir");
+    for (let i = 0; i < 8; i++) { ilerlet(15 * DK); await b.zaman(); }
+    assert.equal(b.acilan(), 1);
+    for (let i = 0; i < 16; i++) { ilerlet(15 * DK); await b.zaman(); } // 15:05: iş yine duruyor, pod onu bitirememiş
+    assert.deepEqual([b.json("uret_kuyruk").map((k) => k.id), b.store.get("otofabrika_takim"), b.acilan()], [["mert"], "deneme:macera", 2]);
+    assert.equal(b.haberler().filter((x) => /iki kez yarıda kaldı/.test(x)).length, 1);
   }));

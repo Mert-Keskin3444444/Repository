@@ -163,10 +163,7 @@ dene("deneme podu açılmadıysa nedeni /saglik'ten tek satırda okunur; konu ve
   b.hata = {};
   await b.tur(2);
   assert.match(await b.otopilot(), /bugün 1\/3 pod • seans 20:10: 2\. deneme 20:45 •[\s\S]*son açma isteği 20:45: açıldı$/);
-  const c = kur({ ortam: { DENEME_SAATLERI: "09:00,2026-12-30 20:10" } }); // kuyrukta Mert'in kendi işi var
-  await c.tur();
-  assert.match(await c.otopilot(), /kuyrukta iş olduğu için bekliyor • kuyruk 1 iş \(0 deneme\)/);
-  assert.ok(!/Fener|yeni1/.test((await b.otopilot()) + (await c.otopilot())));
+  assert.ok(!/Fener|yeni1/.test(await b.otopilot()));
 });
 
 test("senaryo yazılamayan denemede hangi modelin neden düştüğü okunur; tırnak içi ve uzun kimlik günlüğe çıkmaz", async () => {
