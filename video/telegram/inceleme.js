@@ -90,7 +90,7 @@ const IKINCI_GOZ = new Set(["el", "yuz"]); // görsel modelin bunlardaki sözü 
 // Poddaki denetçinin adları (video/otonom_denetci.py) ve üretim notlarının sözleri (otonom_uretim.py, otonom_klip_denetimi.py)
 export const DENETCI = {
   kisi: "fazla_kisi", kimse: "fazla_kisi", ikiz: "fazla_kisi", el: "el", kol: "el", ayak: "el", uzuv: "el", pati: "el", eylem: "eylem", renk: "renk",
-  nesne: "esya", tek: "esya", iki: "esya", cift: "esya", sizma: "esya", benzerlik: "gorunum", gorunum: "gorunum", yas: "gorunum", orta: "gorunum",
+  nesne: "esya", sonuk: "esya", tek: "esya", iki: "esya", cift: "esya", sizma: "esya", benzerlik: "gorunum", gorunum: "gorunum", yas: "gorunum", orta: "gorunum",
   cins: "gorunum", cocuk: "gorunum", cikan: "gorunum", ters: "gorunum", yuz: "gorunum", goz: "gorunum", tur: "gorunum", bas: "gorunum",
   bacak: "gorunum", bassiz: "gorunum", ten: "ten",
 };
