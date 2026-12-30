@@ -83,7 +83,7 @@ def alarm():
     signal.signal(signal.SIGALRM, eski)
 
 
-@pytest.mark.parametrize("modul", ["otonom_kareler", "otonom_denetci", "otonom_hareket", "otonom_ortam", "otonom_kurgu", "otonom_netlik", "otonom_ayni"])
+@pytest.mark.parametrize("modul", ["otonom_kareler", "otonom_denetci", "otonom_hareket", "otonom_ortam", "otonom_kurgu", "otonom_netlik", "otonom_ayni", "otonom_kirik"])
 def test_kalip_kilitlenmez(modul, alarm):
     zar = random.Random(29)
     kaliplar = {p for ad, x in vars(importlib.import_module(modul)).items() if not ad.startswith("__") for p in _kaliplar(x)}

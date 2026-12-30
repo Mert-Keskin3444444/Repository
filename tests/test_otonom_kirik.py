@@ -1,0 +1,88 @@
+"""Kırılan ana eşya kırıldığı sahnede ve sonrasında kırık anlatılır (otonom_kirik)."""
+import sys
+from pathlib import Path
+
+import pytest
+
+sys.path[:0] = [str(Path(__file__).resolve().parents[1] / "video")]
+
+import otonom_kareler as k  # noqa: E402
+from otonom_kirik import kirik_hafizasi, kirik_sorulari, malzeme  # noqa: E402
+
+BAS = "A young potter of thirty, a woman with short black hair, wearing a grey apron over a white shirt. A small sunlit workshop with wooden shelves. "
+SON = " Real live-action film frame, natural light."
+VAZO = "the blue vase, a tall slender ceramic vase, cobalt blue, with a white rim."
+SISE = "the sulfur bottle, a short thick glass bottle, deep amber, with a single cracked seam, palm-sized."
+
+
+def film(tarif, *olaylar, ara=None):
+    """[sahnelerin olay metni], [ara planlar]; "Key object: ..." yalnız eşyayı anan sahnede, Worker'ın yazdığı gibi."""
+    ad = k._adi(tarif)
+    ham = " ||| ".join(f"{BAS}{f'Key object: {tarif} ' if ad in o else ''}{o}{SON}" for o in olaylar)
+    aralar = [(no, f"{BAS}Key object: {tarif} {p}{SON}") for no, p in ara or []]
+    yeni, yeni_ara = kirik_hafizasi(ham, aralar)
+    assert kirik_hafizasi(yeni, yeni_ara) == (yeni, yeni_ara)              # ikinci çağrıda bir şey değişmez
+    sade = lambda x: x.replace(BAS, "").replace(SON, "")  # noqa: E731
+    return [sade(x) for x in yeni.split(" ||| ")], [(no, sade(p)) for no, p in yeni_ara]
+
+
+def test_kirilan_sise_sonraki_sahnelerde_saglam_cizilmez():
+    """alz5c0g9 (30 Aralık 2026): demirci şişeyi kırdı, şişe ara çekimde ve finalde yine sağlamdı."""
+    s, ara = film(SISE, "He lifts the sulfur bottle from the bench. Medium shot.",
+                  "He snaps the bottle in one swift motion, crushing it against the iron rim of the forge. His jaw tightens. Close-up.",
+                  "He pours the last drops from the broken bottle onto the mixture. Medium shot.",
+                  ara=[(1, "Shards spray across the coals. Macro insert shot of the sulfur bottle shattering on the rim.")])
+    assert s[0].startswith("Key object: the sulfur bottle")
+    assert s[1] == "Jagged shards of broken deep amber glass lie scattered against the iron rim of the forge under his empty hands. His jaw tightens. Close-up."
+    assert s[2] == "He pours the last drops from the jagged broken piece of deep amber glass onto the mixture. Medium shot."
+    assert ara == [(1, "Shards spray across the coals. Macro insert shot of the jagged shards of broken deep amber glass on the rim.")]
+
+
+def test_kirildigi_sahnenin_oteki_isleri_kalir():
+    s, _ = film(VAZO, "She lifts the vase.", "She trips on the step, and the vase slips from her hands and shatters on the cobblestones, and she falls to her knees. Medium shot.",
+                "She sweeps the shards of the vase into a pile.")
+    assert s[1:] == ["She trips on the step. Jagged shards of broken blue ceramic lie scattered on the cobblestones in front of her. She falls to her knees. Medium shot.",
+                     "She sweeps the shards of broken blue ceramic into a pile."]
+    s, _ = film(VAZO, "She lifts the vase.", "She raises the vase over her head and smashes it on the stone floor, shards flying. Close-up.", "She kneels beside the broken vase.")
+    assert s[1:] == ["Jagged shards of broken blue ceramic lie scattered on the stone floor in front of her. She stands still, looking down at the shards. Close-up.", "She kneels beside the jagged broken pieces of blue ceramic."]
+
+
+def test_esya_kirilmadan_once_is_yapiyorsa_o_sahne_kalir():
+    s, _ = film(VAZO, "She carries the vase across the square, stumbles, and the vase shatters on the ground.", "She kneels beside the broken vase.")
+    assert s[0].startswith("Key object:") and s[1] == "She kneels beside the jagged broken pieces of blue ceramic."
+
+
+def test_onarilan_esya_yeniden_saglamdir():
+    s, _ = film(VAZO, "She lifts the vase.", "The vase falls and shatters on the floor.", "She glues the vase back together with gold.", "She holds the vase up to the light.")
+    assert s[1] == "Jagged shards of broken blue ceramic lie scattered on the floor in front of the potter. The potter stands still, looking down at the shards."
+    assert s[2].endswith("She glues the vase back together with gold.") and s[3].startswith("Key object: the blue vase")
+
+
+@pytest.mark.parametrize("olay", [
+    "She catches the vase before it shatters.", "The vase almost breaks.", "She breaks the silence and sets the vase down.", "The vase breaks the light into colors.",
+    "She throws the vase at the mirror, shattering it.", "She smashes the window beside the vase.", "She snaps the lid of the vase shut.", "The vase's reflection shatters on the water.",
+])
+def test_kirilmayan_ya_da_belirsiz_olan_degismez(olay):
+    s, _ = film(VAZO, "She lifts the vase.", olay, "She polishes the vase.")
+    assert s[1:] == [f"Key object: {VAZO} {olay}", f"Key object: {VAZO} She polishes the vase."]
+
+
+@pytest.mark.parametrize("tarif, beklenen", [
+    (VAZO, "blue ceramic"), (SISE, "deep amber glass"), ("the glass bottle, a clear glass bottle with a red cap.", "clear glass"), ("the snow globe, a small glass globe with a tiny house inside.", "glass"),
+    ("the teacup, a white and blue porcelain teacup.", "white and blue porcelain"), ("the iron bowl, a cast iron bowl.", ""), ("the mirror, a round broken mirror.", ""), ("the letter, a folded yellow letter.", ""),
+])
+def test_yalniz_tuzla_buz_olan_esya(tarif, beklenen):
+    assert malzeme(tarif) == beklenen
+
+
+def test_kirik_sahnede_saglam_gorsel_referans_verilmez():
+    s, _ = film(SISE, "He lifts the sulfur bottle.", "He smashes the bottle against the anvil.", "He stares at the broken bottle.")
+    assert k.nesne_ayir([f"{BAS}{x}{SON}" for x in s])[1] == [SISE, "", ""]
+
+
+def test_denetci_kirilan_esyanin_saglamini_arar():
+    s, _ = film(SISE, "He lifts the sulfur bottle.", "He smashes the bottle against the anvil.", "He walks away.")
+    ozel, tarifler = k.nesne_ayir([f"{BAS}{x}{SON}" for x in s])
+    assert kirik_sorulari(ozel, tarifler) == [[], [("nesne", "Can you see a bottle in this image?", False)], []]
+    assert kirik_sorulari(ozel, tarifler, "Shelves lined with bottles.") == [[], [], []]       # karede başka şişe olabilir
+    assert kirik_sorulari(["He walks."], [""]) == [[]]
