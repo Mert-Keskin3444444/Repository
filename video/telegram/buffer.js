@@ -85,10 +85,11 @@ export async function gonderiKur(anahtar, girdi) {
 
 export const gonderiOku = async (anahtar, id) => (await sorgu(anahtar, `query($id: PostId!) { post(input: { id: $id }) { ${GONDERI} } }`, { id })).post;
 
+const YENI_ONCE = [{ field: "createdAt", direction: "desc" }];
 /** Yanıtı kaybolan kurma isteği gerçekte geçti mi? Aynı yazıyla o andan sonra kurulan gönderi varsa odur. */
 export async function gonderiAra(anahtar, org, kanal, yazi, ts) {
   const { posts } = await sorgu(anahtar, `query($girdi: PostsInput!) { posts(first: 20, input: $girdi) { edges { node { ${GONDERI} createdAt } } } }`, {
-    girdi: { organizationId: org, filter: { channelIds: [kanal], startDate: new Date(ts - 60000).toISOString() } },
+    girdi: { organizationId: org, filter: { channelIds: [kanal], createdAt: { start: new Date(ts - 60000).toISOString() } }, sort: YENI_ONCE },
   });
   return posts.edges.map((x) => x.node).find((p) => p.text.trim() === yazi.trim() && Date.parse(p.createdAt) > ts - 60000) || null;
 }
@@ -96,7 +97,7 @@ export async function gonderiAra(anahtar, org, kanal, yazi, ts) {
 /** Son yayınlanan gönderilerin ölçümleri: { gönderi kimliği: { views: 12, reactions: 3, … } }. Buffer bunları günde bir kez yeniler. */
 export async function gonderiOlcumleri(anahtar, org, kanallar, baslangic) {
   const { posts } = await sorgu(anahtar, "query($girdi: PostsInput!) { posts(first: 100, input: $girdi) { edges { node { id metrics { type value } } } } }", {
-    girdi: { organizationId: org, filter: { channelIds: kanallar, status: ["sent"], startDate: new Date(baslangic).toISOString() } },
+    girdi: { organizationId: org, filter: { channelIds: kanallar, status: ["sent"], createdAt: { start: new Date(baslangic).toISOString() } }, sort: YENI_ONCE },
   });
   return Object.fromEntries(posts.edges.filter((x) => x.node.metrics?.length).map((x) => [x.node.id, Object.fromEntries(x.node.metrics.map((m) => [m.type, m.value]))]));
 }

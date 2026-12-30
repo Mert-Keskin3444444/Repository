@@ -101,7 +101,7 @@ function kur({ kv = {}, kanallar = KANALLAR(), buffer = {}, youtube = {}, groq =
       if (q.includes("post(") && durum.sorguHatasi) return durum.sorguHatasi();
       if (q.includes("post(")) return j({ data: { post: { ...kayit.gonderiler.find((g) => g.id === v.id), ...durum.sonuc } } });
       if (q.includes("posts(") && durum.bozukYanit) return j({ data: { posts: {} } });
-      if (q.includes("posts(")) return j({ data: { posts: { edges: kayit.gonderiler.filter((g) => v.girdi.filter.channelIds.includes(g.girdi.channelId)).map((node) => ({ node: { ...node, metrics: q.includes("metrics") ? durum.olcum?.[node.id] : undefined } })) } } });
+      if (q.includes("posts(")) return j({ data: { posts: { edges: kayit.gonderiler.filter((g) => v.girdi.filter.channelIds.includes(g.girdi.channelId) && g.createdAt >= v.girdi.filter.createdAt.start).map((node) => ({ node: { ...node, metrics: q.includes("metrics") ? durum.olcum?.[node.id] : undefined } })) } } });
       throw new Error("bilinmeyen sorgu: " + q);
     }
     if (url.includes("oauth2.googleapis")) {
@@ -711,7 +711,7 @@ test("bağlı hesapta patlayan ya da bini geçen video bir kez haber verilir, ha
     const a = await bagli(t, { kanallar: KANALLAR().slice(0, 1), kv: { yt_upload_mode: "auto", ...kv } });
     const isler = Array.from({ length: 7 }, (_, n) => ({ id: `v${n}.h1`, v: `v${n}`, h: "h1", durum: "yayinda", gonderi: `g${n}`, link: "https://tiktok.com/1", ts: a.saat.t, bitti: a.saat.t - 5 * 24 * 60 * DK }));
     a.depo.set("sosyal_is", { v: JSON.stringify(isler) });
-    a.kayit.gonderiler.push(...isler.map((i) => ({ id: i.gonderi, status: "sent", text: "", createdAt: "", girdi: { channelId: "kt" } })));
+    a.kayit.gonderiler.push(...isler.map((i) => ({ id: i.gonderi, status: "sent", text: "", createdAt: new Date(i.bitti).toISOString(), girdi: { channelId: "kt" } })));
     const izlenme = (...d) => (a.durum.olcum = Object.fromEntries(d.map((value, n) => [`g${n}`, [{ type: "views", value }]])));
     const haberler = () => a.kayit.tg.filter((m) => /PATLIYOR|İZLENMEYİ GEÇTİ/.test(m.text || ""));
     izlenme(200, 210, 190, 205, 1500, 220, 900);
@@ -1522,6 +1522,139 @@ test("Buffer'a verilen video, bağlantı kaldırılıp yeniden kurulunca ikinci 
     a.saat.t += 15 * DK;
     await a.zaman();
     assert.deepEqual([a.isler()[0].durum, a.kayit.gonderiler.length], ["yayinda", 1], komut);
+    t.mock.restoreAll();
+  }
+});
+
+test("ileri saat verilen ya da düzeltilen video YouTube'da açılmadan hiçbir hesaba gitmez, otomatik modda da", async (t) => {
+  const ileri = Date.parse("2026-12-31T15:00:00Z");
+  for (const [ad, kv, ek] of [
+    ["saat verildi", { yt_upload_mode: "auto", uretim_gecmis: gecmis("onay"), "is_yedek:is1": { id: "is1", yayin_ani: ileri } }, {}],
+    ["saat verildi, hesabın kendi günü var, takvim", { yt_upload_mode: "takvim", uretim_gecmis: gecmis("onay"), "is_yedek:is1": { id: "is1", yayin_ani: ileri } }, {}],
+    ["düzeltilen video", { yt_upload_mode: "takvim", uretim_gecmis: [{ ...gecmis("onay")[0], takvim_disi: true }] }, {}],
+    ["bitiş haberi daha ulaşmadı", { yt_upload_mode: "auto" }, { bekle: true }],
+    ["gizlendikten sonra gelen yabancı sürüm", { yt_upload_mode: "auto", uretim_gecmis: gecmis("gizli") }, {}],
+  ]) {
+    const a = await bagli(t, { kv });
+    if (kv.yt_upload_mode === "takvim") await a.dokun("/sosyal plan h1 1");
+    await a.birak("is1", ek);
+    await a.zaman();
+    assert.equal(a.kayit.gonderiler.length, 0, ad);
+    assert.ok(a.isler().every((i) => i.durum === "bekler"), ad);
+    const yazim = t.mock.method(a.env.CHAT_MEMORY, "put");
+    await a.zaman();
+    assert.deepEqual(yazim.mock.calls.filter((c) => /^(sosyal_|paylas:)/.test(c.arguments[0])), [], `${ad}: beklerken kayıt yazılmaz`);
+    a.depo.set("uretim_gecmis", { v: JSON.stringify(gecmis("yayinda")) });
+    for (let i = 0; i < 4; i++) {
+      await a.zaman();
+      a.saat.t += 15 * DK;
+    }
+    assert.ok(a.isler().every((i) => i.durum !== "bekler"), `${ad}: açılınca yola çıkar`);
+    if (kv.yt_upload_mode === "auto") assert.equal(a.kayit.gonderiler.length, 2, `${ad}: her hesaba bir kez`);
+    t.mock.restoreAll();
+  }
+  const planli = await bagli(t, { kv: { yt_upload_mode: "takvim", uretim_gecmis: gecmis("onay") } });
+  await planli.dokun("/sosyal plan h1 1");
+  await planli.birak();
+  assert.deepEqual(planli.isler().map((i) => i.durum).sort(), ["bekler", "planli"], "olağan videoda kendi günü olan hesap takvimi beklemez");
+});
+
+test("sırası gelmeden YouTube'da gizlenen ya da silinen video öteki hesaplara gitmez; Mert elle paylaşırsa gider", async (t) => {
+  for (const [durum, beklenen] of [["gizli", "bekler"], ["silindi", "iptal"]]) {
+    const a = await bagli(t, { kv: { yt_upload_mode: "auto", uretim_gecmis: gecmis("yayinda") }, kanallar: KANALLAR().slice(0, 1) });
+    await a.dokun("/sosyal plan h1 1");
+    await a.birak();
+    const [{ ts }] = a.isler();
+    assert.ok(ts > a.saat.t && a.isler()[0].durum === "planli");
+    a.depo.set("uretim_gecmis", { v: JSON.stringify(gecmis(durum)) });
+    a.saat.t = ts;
+    await a.zaman();
+    assert.deepEqual([a.kayit.gonderiler.length, a.kayit.yukleme.length, a.isler()[0].durum], [0, 0, beklenen], durum);
+    if (durum === "gizli") {
+      a.depo.set("uretim_gecmis", { v: JSON.stringify(gecmis("yayinda")) });
+      await a.zaman();
+      assert.equal(a.isler()[0].durum, "planli", "yeniden açılınca sırasına girer");
+      a.saat.t = a.isler()[0].ts;
+      await a.zaman();
+    } else await a.dokun("/sosyal paylas is1");
+    assert.equal(a.kayit.gonderiler.length, 1, "yeniden açılan da elle paylaşılan da gider");
+    t.mock.restoreAll();
+  }
+});
+
+test("YouTube'un almadığı video öteki hesapları bekletmez: saat verildiyse o saatte, verilmediyse hemen gider, nedeni kartta yazar", async (t) => {
+  const ileri = Date.parse("2026-12-28T15:00:00Z");
+  const a = await bagli(t, { kv: { yt_upload_mode: "auto", "is_yedek:is1": { id: "is1", yayin_ani: ileri } } });
+  await a.birak("is1", { youtube: "", bekle: true });
+  assert.deepEqual([a.kayit.gonderiler.length, a.isler().map((i) => [i.durum, i.ts])], [0, [["planli", ileri], ["planli", ileri]]]);
+  assert.match(a.son().text, /YouTube bu videoyu almadı/);
+  a.saat.t = ileri;
+  await a.zaman();
+  assert.equal(a.kayit.gonderiler.length, 2);
+  await a.birak("is2", { youtube: "" });
+  assert.equal(a.kayit.gonderiler.length, 4);
+  t.mock.restoreAll();
+  const onayli = await bagli(t, { kv: { yt_upload_mode: "manuel" } });
+  await onayli.birak("is1", { youtube: "" });
+  assert.equal(onayli.kayit.gonderiler.length, 0);
+  assert.match(onayli.son().text, /Şimdi Paylaş dersen gider/);
+  assert.doesNotMatch(onayli.son().text, /YouTube'da yayınlanınca/);
+  t.mock.restoreAll();
+  const { a: b, kanal } = await kanalliBot(t, {});
+  await b.birak("is1", { youtube: "" });
+  assert.deepEqual([kanal.giden.length, kanal.giden[0]?.reply_markup], [1, undefined], "Telegram kanalına da bağlantısız gider");
+});
+
+/** Ana kanaldaki videonun başlığı, açıklaması ve kapağı: YouTube'un sahte kaydı. */
+const anaVideo = (a, snippet) => {
+  const asil = globalThis.fetch, yt = { snippet: { categoryId: "24", ...snippet }, kapak: "" };
+  globalThis.fetch = async (url, init = {}) => {
+    if (init.headers?.Authorization === "Bearer tok" && /youtube\/v3\/videos\?/.test(url)) {
+      if (init.method === "PUT") yt.snippet = JSON.parse(init.body).snippet;
+      return Response.json({ id: VID, items: [{ id: VID, snippet: yt.snippet, statistics: {}, status: { privacyStatus: "private" } }] });
+    }
+    if (/thumbnails\/set/.test(url)) return (yt.kapak = Buffer.from(init.body).toString()), Response.json(yt.kapakRet ? { error: { message: "forbidden" } } : { items: [{}] });
+    return asil(url, init);
+  };
+  return yt;
+};
+const YT = { title: "Fener is1", description: "Işık söndü.\n\nBu video yapay zekâ ile üretildi.\n\n#shorts #deniz #yapayzeka" };
+
+test("YouTube'daki başlık ya da açıklama değişince sırada bekleyen paylaşım da yenisiyle gider; Mert'in kendi paylaşım yazısı kalır", async (t) => {
+  const a = await bagli(t, { kv: { yt_upload_mode: "manuel", uretim_gecmis: gecmis("onay") } });
+  anaVideo(a, YT);
+  await a.birak("is1", { yazilar: { tiktok: { yazi: "eski kısa yazı", etiketler: [] } } });
+  await a.birak("is1-en", { dil: "en", asil: "is1", baslik: "The Lamp" });
+  await a.yaz("Son Işık", `✏️ Video başlığı • #${VID}\n`);
+  assert.match(a.son().text, /Video başlığı değişti\..*Öteki hesaplara da yenisi gider/);
+  await a.yaz("Fenerci son kez yaktı.\n\nBu video yapay zekâ ile üretildi.\n\n#shorts #deniz #yapayzeka", `✏️ Video açıklaması • #${VID}\n`);
+  let m = a.json("paylas:is1:meta");
+  assert.deepEqual([m.baslik, m.aciklama, m.yazilar], ["Son Işık", "Fenerci son kez yaktı.", undefined]);
+  assert.equal(a.json("paylas:is1-en:meta").baslik, "The Lamp");
+  await a.dokun("/sosyal paylas is1");
+  assert.ok(a.kayit.gonderiler.length === 2 && a.kayit.gonderiler.every((g) => g.text.startsWith("Son Işık\n\nFenerci son kez yaktı.\n\n#deniz")), a.kayit.gonderiler[0].text);
+  await a.yaz("Son Işık 2", `✏️ Video başlığı • #${VID}\n`);
+  assert.doesNotMatch(a.son().text, /Öteki hesaplara/, "giden paylaşım değişmez");
+  // Mert'in paylaşıma özel yazısı
+  await a.yaz("Benim başlığım\nBenim açıklamam", "✏️ Paylaşım yazısı • #is1\n");
+  await a.yaz("Üçüncü", `✏️ Video başlığı • #${VID}\n`);
+  await a.yaz("Yeni açıklama", `✏️ Video açıklaması • #${VID}\n`);
+  m = a.json("paylas:is1:meta");
+  assert.deepEqual([m.baslik, m.aciklama, m.yazilar], ["Benim başlığım", "Benim açıklamam", {}]);
+});
+
+test("seçilen kapak öteki hesaplara da gider: resmi, TikTok ve Instagram'ın istediği anı; anı bilinmeyen eski kayıtta an değişmez", async (t) => {
+  const JPG = ["bir", "iki", "uc"].map((x) => Buffer.from(x).toString("base64"));
+  for (const [ek, ret, an] of [[{ kapak_anlar: [3.2, 7.5, 9] }, false, 7.5], [{ kapak_anlar: [3.2, 7.5, 9] }, true, 7.5], [{}, false, 3.2]]) {
+    const a = await bagli(t, { kv: { yt_upload_mode: "manuel", uretim_gecmis: gecmis("onay"), [`yt_kapaklar:${VID}`]: ["", "Fener", ...JPG].join("|") } });
+    const yt = anaVideo(a, YT);
+    yt.kapakRet = ret; // YouTube kapağı almasa da seçim öteki hesaplarda geçerlidir
+    await a.birak("is1", { kapak: JPG[0], kapak_an: 3.2, ...ek });
+    await a.dokun(`+/kapak_sec ${VID} 2`);
+    assert.deepEqual([yt.kapak, a.depo.get("paylas:is1:kapak").v.toString(), a.json("paylas:is1:meta").kapak_an], ["iki", "iki", an]);
+    assert.match(a.son().text, ret ? /takılamadı: forbidden\nÖteki hesaplara yine de bu kapak gider/ : /Öteki hesaplara da yenisi gider/);
+    await a.dokun("/sosyal paylas is1");
+    assert.equal(a.kayit.gonderiler[0].girdi.assets[0].video.metadata.thumbnailOffset, an * 1000);
     t.mock.restoreAll();
   }
 });

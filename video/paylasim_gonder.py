@@ -59,13 +59,16 @@ def kopya_komutu(video: str, cikti: str, olcu: dict, boyut: int, en_buyuk: int =
 
 def siraya_koy(job: dict, metin: dict, video: str, dikey: bool, youtube_id: str = "", dil: str = "", kac_dil: int = 1) -> None:
     """Yalnız yüklemesi tekrarlanan iş, ilk işin kimliğiyle gider: bot aynı videoyu iki kez paylaşmaz. dil: "en", "es" ya da "de" ise o
-    dildeki sürüm (otonom_dil.py), kac_dil: videonun çıktığı öteki dillerin sayısı. youtube_id yine Türkçesininki: o herkese açılınca bu da çıkar."""
+    dildeki sürüm (otonom_dil.py), kac_dil: videonun çıktığı öteki dillerin sayısı. youtube_id yine Türkçesininki: o herkese açılınca bu da çıkar.
+    bekle: YouTube'daki videoyu Mert ya da onun verdiği saat açacak, öteki hesaplara da o zamana kadar gitmez."""
     try:
+        duzeltme = job.get("yeniden") or {}
         asil = re.sub(r"[^\w-]", "", str(job.get("asil_id") or job["id"]))[:57]
         kimlik = f"{asil}-{dil}" if dil else asil
         kayit = {"video": os.path.abspath(video), "deneme": 0, "ts": time.time(), **({"en_buyuk": min(EN_BUYUK_SURUM, SURUMLER_TOPLAMI // kac_dil)} if dil else {}), "bilgi": {
             "is": kimlik, "dikey": bool(dikey), "gercekci": bool(metin.get("gercekci", True)), "youtube": youtube_id, **({"dil": dil, "asil": asil} if dil else {}),
             **({"kapi": True} if otonom_kalite.tutulur(video) else {}),         # kusurlu video öteki hesaplarda da Mert'i bekler
+            **({"bekle": True} if youtube_id and (job.get("yayin_ani") or (duzeltme and not duzeltme.get("diller"))) else {}),
             **{k: metin[k] for k in ("baslik", "aciklama", "etiketler", "ilk_yorum")}}}
         os.makedirs(SIRA, exist_ok=True)
         yol = os.path.join(SIRA, f"{kimlik}.json")
@@ -77,16 +80,18 @@ def siraya_koy(job: dict, metin: dict, video: str, dikey: bool, youtube_id: str 
 
 
 def _kapak(video: str) -> dict:
-    """Tasarımlı kapak ve seçildiği an. TikTok kapak resmi almaz, videodan bir an ister."""
-    kapak = {}
+    """Tasarımlı kapak ve seçildiği an. TikTok kapak resmi almaz, videodan bir an ister. kapak_anlar: Mert'in bottan seçebildiği kapakların
+    hepsinin anı; başkasını seçerse bot onunkini kullanır (sosyal_kopya.js)."""
+    kapak, anlar = {}, []
     try:
         with open(f"{video}.kapak.jpg", "rb") as f:
             kapak["kapak"] = base64.b64encode(f.read()).decode()
-        with open(f"{video}.kapak.jpg.an", encoding="utf-8") as f:
-            kapak["kapak_an"] = float(f.read())
+        for ek in ("kapak", "kapak2", "kapak3"):
+            with open(f"{video}.{ek}.jpg.an", encoding="utf-8") as f:
+                anlar.append(float(f.read()))
     except (OSError, ValueError):
         pass
-    return kapak
+    return {**kapak, **({"kapak_an": anlar[0]} if anlar else {}), **({"kapak_anlar": anlar} if len(anlar) > 1 else {})}
 
 
 def gonder(kayit: dict) -> None:

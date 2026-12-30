@@ -156,14 +156,15 @@ export async function kapakSec(o, videoId, no) {
   if (!no && kapaklar.length) return de("🖼 Hangi kapak takılsın? Numarasına dokun.", secimTuslari(videoId, kapaklar.length, -1));
   if (!jpg) return de("⚠️ Bu videonun kapakları artık saklanmıyor. Kapağı YouTube Studio'dan değiştirebilirsin.");
   const tuslar = secimTuslari(videoId, kapaklar.length, no - 1);
+  const oteki = (await a.kopyaKapagi?.(o, videoId, jpg, no)) || "";
   const isleniyor = short && (await a.kvGet(env, BEKLEYEN, [], "json")).some((x) => x.videoId === videoId);
   if (isleniyor) {
     await kapakBeklet(o, videoId, baslik, jpg);
-    return de(`✅ ${no}. kapağı seçtin. YouTube videoyu işleyince takacağım.`, tuslar);
+    return de(`✅ ${no}. kapağı seçtin. YouTube videoyu işleyince takacağım.${oteki}`, tuslar);
   }
   const token = await a.ytAccessToken(env);
   const hata = token ? await kapakTak(token, videoId, jpg) : "YouTube bağlantısı yenilenemedi";
-  await de(hata ? `❌ ${no}. kapak takılamadı: ${hata.slice(0, 200)}` : `✅ ${no}. kapak takıldı. YouTube'da görünmesi birkaç dakika sürebilir.`, tuslar);
+  await de(hata ? `❌ ${no}. kapak takılamadı: ${hata.slice(0, 200)}${oteki && "\nÖteki hesaplara yine de bu kapak gider."}` : `✅ ${no}. kapak takıldı. YouTube'da görünmesi birkaç dakika sürebilir.${oteki}`, tuslar);
 }
 
 /** İşlenmesi biten Short'lara kapağını takar. Takılamazsa nedenini bir kez söyler. */

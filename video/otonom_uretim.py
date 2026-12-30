@@ -47,6 +47,7 @@ from otonom_netlik import cizilir, netlestir  # noqa: E402
 CIKTI = os.environ.get("MERT_OUT_DIR", "/workspace/outputs")
 PARCA_SN = oa.PARCA_SN
 FPS = 60
+KAPAKLAR = (".kapak.jpg", ".kapak2.jpg", ".kapak3.jpg")
 DIZILER = os.environ.get("MERT_DIZI_DIR", "/workspace/diziler")
 GORSEL_ENV = os.environ.get("MERT_GORSEL_ENV", "/workspace/envs/gorsel")
 GPU_PYTHONLARI = ("/workspace/pyenv/bin/python", "/workspace/envs/video/bin/python", sys.executable)
@@ -685,7 +686,7 @@ def eski_videoyu_ayir(yol: str) -> None:
     bitmiş videoyu yalnız Mert siler. Yeni ad arşive ve video listesine uyar, işin kendi videosu sanılmaz."""
     if os.path.isfile(yol):
         yeni = re.sub(r"(_[^_/]+\.mp4)$", rf"-eski-{int(os.path.getmtime(yol))}\1", yol)
-        for ek in ("", ".kapak.jpg", ".kapak.jpg.an", ".kapak2.jpg", ".kapak3.jpg", ".kapaklar.jpg", ".notlar.json", ".kusur.json", ".sesler.json", ".srt", ".basta"):
+        for ek in ("", *KAPAKLAR, *(x + ".an" for x in KAPAKLAR), ".kapaklar.jpg", ".notlar.json", ".kusur.json", ".sesler.json", ".srt", ".basta"):
             if os.path.isfile(yol + ek):
                 os.replace(yol + ek, yeni + ek)
         arsiv_gonder.adi_degisti(yol, yeni)
@@ -864,8 +865,9 @@ def kapakla(k: Kurgu, yazi: str, metinler, yer: oa.Yerlesim, out: str, notlar, d
                           cekimler=[(i * PARCA_SN * yer.uzatma, (i + 1) * PARCA_SN * yer.uzatma, p) for i, p in enumerate(cekim)], dil=dil,
                           secenek=otonom_kapak.SECENEK if dil == "tr" else 1,          # Mert yalnız asıl videonun kapağını seçer
                           suzgec=functools.partial(gorunum_suzgeci, k.prompt))
-        if (kayma := otonom_basta.suresi(out)) and os.path.isfile(an := out + ".kapak.jpg.an"):      # kapağın anı videonun kendisinde aranır
-            Path(an).write_text(f"{float(Path(an).read_text()) + kayma:.3f}")
+        for an in (out + ek + ".an" for ek in KAPAKLAR):        # kapağın anı videonun kendisinde aranır
+            if (kayma := otonom_basta.suresi(out)) and os.path.isfile(an):
+                Path(an).write_text(f"{float(Path(an).read_text()) + kayma:.3f}")
     except Exception as exc:
         notlar.append(f"UYARI: yazılı kapak üretilemedi: {type(exc).__name__}: {exc}"[:200])
 
