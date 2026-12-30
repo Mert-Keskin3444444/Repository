@@ -125,6 +125,17 @@ export function yananLamba(p) {
 const KAMERALI = /\s+as the camera (?:moves|pulls|glides|drifts|slides) (?:away|back|out)(?=\s*[,.])/gi;
 export const kamerasiz = (p) => (Array.isArray(p?.sahneler) ? { ...p, sahneler: p.sahneler.map((x) => (x?.prompt ? { ...x, prompt: String(x.prompt).replace(KAMERALI, "") } : x)) } : p);
 
+// "The dog bowl sits beneath the descending weight": kabın adındaki köpek filmin köpeği sayıldı, yalnız yüzün göründüğü sahneye köpeğin tarifi de
+// yazıldı. Köpeğin kendisi filmdeyse eşyasının adından düşer; pod da kişiyi bu addan tanır. "The dog's collar" köpeğin üstündedir, kalır.
+const HAYVANIN = "dog|puppy|cat|kitten|horse|pony|bird|goat|lamb|rabbit", HAYVAN_ESYASI = "bowl|dish|leash|bed|toy|food|cage|kennel|crate|basket|blanket";
+export function hayvanEsyasi(p) {
+  const adlar = [p?.karakter, p?.ikinci?.ad, p?.ikinci?.tarif, p?.ucuncu?.ad, p?.ucuncu?.tarif].map((x) => String(x || "").split(",")[0]).join(" ").toLowerCase();
+  const tur = HAYVANIN.split("|").filter((x) => new RegExp(`\\b${x}\\b`).test(adlar)).join("|");
+  if (!tur || !Array.isArray(p.sahneler)) return p;
+  const r = new RegExp(`\\b(?:${tur})\\s+((?:(?:old|small|empty|metal|ceramic|wooden|leather|red|blue|torn)\\s+){0,2})(${HAYVAN_ESYASI})(s?)\\b`, "gi");
+  const yaz = (x) => (typeof x === "string" ? x.replace(r, "$1$2$3") : x);
+  return { ...p, dunya: yaz(p.dunya), ...(p.nesne ? { nesne: { ...p.nesne, ad: yaz(p.nesne.ad), tarif: yaz(p.nesne.tarif) } } : {}), sahneler: p.sahneler.map((x) => (x ? { ...x, prompt: yaz(x.prompt), ...(x.ara ? { ara: yaz(x.ara) } : {}) } : x)) };
+}
 // "A single bright violet thread is woven into his jacket hem": elli dokuz kahramanın on beşinde ayırt edici parça dikişteki tek iplikti. Uzaktan
 // görünmez, çizilirse eteğinden parlak bir ip sarkar. Hikâyenin ipliği (kesilen, bağlanan, eşlenen) kalır.
 const DIKIS_IPLIGI = /\s*[;,.]\s*(?:and\s+)?(?:a|one)\s+single\s+(?:[\w-]+\s+){0,3}threads?\s+(?:(?:is|are)\s+)?(?:woven|stitched|sewn|embroidered|hangs|hanging)\s+(?:in|into|from|along|on)\s+(?:his|her|its|the)\s+[\w'’-]+(?:\s+[\w'’-]+){0,2}(?=\s*(?:[.;,]|$))/i;
@@ -184,4 +195,4 @@ const KISI_KOKLERI = ["iki(?=\\s)", "üç(?=\\s)", "köpe[kğ]", "kedi", "kurt(?
 /** Eski cümlede olup yenisinde olmayan ilk kişi ya da sayı; hepsi duruyorsa "". */
 export const kisisiDusen = (eski, yeni) => KISI_KOKLERI.map((r) => kucuk(eski).match(r)?.[0]).find((x, i) => x && !KISI_KOKLERI[i].test(kucuk(yeni))) || "";
 
-export const MANTIK_KURALLARI = [kimyasalli, ZEHIR, KATILAN, YENEN, KATAR, ONLEYEN, kirilanEsya, JSON.stringify(KIRAR.map(String)), ONARIR, BOZUK, PARCA, BASKASI, geriGelen, parcaPlani, RENK, MALZEME, KIRILMAZ, sorulupGorunmeyen, JSON.stringify(ISLER), MECAZ, ATAR, sonukLamba, SONUK, yananLamba, YAKAR, kamerasiz, KAMERALI, ipliksiz, DIKIS_IPLIGI, guvertede, TEKNELI, TEKNE, GUVERTE, takiliCark, TAKILI, DONEN, yanindaOlan, UZAKTAKI, YAN_CANLILAR, CIFT_OLAY, YAN_INSAN, kisisiDusen].map(String);
+export const MANTIK_KURALLARI = [kimyasalli, ZEHIR, KATILAN, YENEN, KATAR, ONLEYEN, kirilanEsya, JSON.stringify(KIRAR.map(String)), ONARIR, BOZUK, PARCA, BASKASI, geriGelen, parcaPlani, RENK, MALZEME, KIRILMAZ, sorulupGorunmeyen, JSON.stringify(ISLER), MECAZ, ATAR, sonukLamba, SONUK, yananLamba, YAKAR, kamerasiz, KAMERALI, ipliksiz, DIKIS_IPLIGI, hayvanEsyasi, HAYVANIN, HAYVAN_ESYASI, guvertede, TEKNELI, TEKNE, GUVERTE, takiliCark, TAKILI, DONEN, yanindaOlan, UZAKTAKI, YAN_CANLILAR, CIFT_OLAY, YAN_INSAN, kisisiDusen].map(String);

@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
-import { geriGelen, guvertede, ipliksiz, kamerasiz, kimyasalli, kirilanEsya, kisisiDusen, parcaPlani, sonukLamba, sorulupGorunmeyen, takiliCark, yananLamba, yanindaOlan } from "../video/telegram/mantik.js";
+import { geriGelen, guvertede, hayvanEsyasi, ipliksiz, kamerasiz, kimyasalli, kirilanEsya, kisisiDusen, parcaPlani, sonukLamba, sorulupGorunmeyen, takiliCark, yananLamba, yanindaOlan } from "../video/telegram/mantik.js";
 
 const KAYNAK = new URL("../video/telegram/cloudflare_worker.js", import.meta.url);
 const kopya = join(tmpdir(), `mantik_worker_${process.pid}.mjs`);
@@ -274,4 +274,16 @@ test("dikişteki tek iplik kahramanın tarifinden düşer; hikâyede iplik iş g
   const iplikli = `${K}; a single bright cyan thread woven into his tunic hem.`;
   assert.equal(yaz(iplikli, "He pulls the cyan thread through the torn silk."), iplikli);
   assert.equal(yaz(iplikli, "He runs.", { ad: "the thread", tarif: "a long cyan thread" }), iplikli);
+});
+
+test("köpeğin kabı köpek sayılmaz: film köpekliyse eşyanın adından hayvan düşer, köpeğin kendisi ve köpeksiz film olduğu gibi kalır", () => {
+  const KOPEK = { ad: "the dog", tarif: "a medium-sized golden retriever with thick fur, wet nose and a sturdy build" };
+  const film = (prompt, ikinci = KOPEK) => hayvanEsyasi({ karakter: "A man in his 30s", dunya: "A stone hall.", ikinci, nesne: { ad: "the dog bowl", tarif: "a small dented ceramic bowl" }, sahneler: [{ prompt }] });
+  const x = film("The dog bowl sits beneath the column. He lifts the old dog leash.");
+  assert.equal(x.sahneler[0].prompt, "The bowl sits beneath the column. He lifts the old leash.");
+  assert.equal(x.nesne.ad, "the bowl");
+  for (const m of ["The dog runs beside the bowl. The dog's head turns.", "The mail clerk fastens a small shiny metal tag to the dog's collar."]) assert.equal(film(m).sahneler[0].prompt, m);
+  assert.equal(film("The dog bowl sits on the floor.", null).sahneler[0].prompt, "The dog bowl sits on the floor.");
+  const p = olc(paket([SAHNELER[0], "He pushes the pot, jaw clenched. The dog bowl rattles beneath the falling stone. A waist-up medium shot follows him at eye level.", "He hugs the dog beside the forge, boots planted wide. A medium wide shot follows them at eye level."], { ikinci: KOPEK }));
+  assert.deepEqual(p.sahneler.map((y) => /Second character: the dog/.test(y.prompt)), [false, false, true]);
 });
