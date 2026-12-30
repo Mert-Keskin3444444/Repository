@@ -131,15 +131,21 @@ export const hayaletsiz = (p, stil, istenen) => {
 };
 
 // Mars'ta dışarıda koşan astronot kumaş tulumla, başı açık yazıldı. Havasız yere çıkan insan bütün filmde aynı başlığı takar, yüzü camdan görünür.
-const HAVASIZ = /\b(?:Mars|Martian|lunar|(?:on|of) the Moon|(?:outer|open) space|spacewalk\w*|asteroid)\b/;
-const HAVASIZ_ZEMIN = /\b(?:across|over|on|through|along)\s+the\s+(?:[\w-]+\s+){0,2}(?:Martian|lunar)\s+(?:soil|surface|ground|dust|plains?|dunes?|rocks?|desert|terrain|regolith)\b/i;
-const ICERI = /^(?:inside|(?:the\s+|an?\s+)?interior)\b/i;
+// Yer kipi aranır: "a wide open space between the houses", "lunar light", "the temple of Mars" ve gökten geçen asteroit Dünya'dadır.
+const ZEMIN = "(?:soil|surface|ground|dust|plains?|dunes?|rocks?|desert|terrain|regolith|craters?|canyon|valley|landscape|highlands?|ridge|cliffs?|slope|sand)";
+const HAVASIZ = new RegExp(`\\b(?:on (?:Mars|the Moon|an? (?:[\\w-]+\\s+){0,2}asteroid)|(?:Martian|lunar|Mars(?!\\s+(?:the|an?|its|his|her)\\b)|Moon['’]s) (?:[\\w-]+\\s+){0,2}${ZEMIN}|${ZEMIN} of (?:Mars|the Moon|an? (?:[\\w-]+\\s+){0,2}asteroid)|(?:in|into|through) (?:(?:the )?(?:vacuum|void|emptiness|blackness|darkness) of )?(?:(?:outer|deep) )?space(?=\\s*(?:[,.;]|$|(?:above|near|beside|outside|around|with|under|over)\\b))|(?:floating|drifting|tethered) in (?:the )?open space|spacewalk\\w*)\\b`, "i");
+const HAVASIZ_ZEMIN = new RegExp(`\\b(?:across|over|on|through|along)\\s+the\\s+(?:[\\w-]+\\s+){0,2}(?:Martian|lunar)\\s+(?:[\\w-]+\\s+)?${ZEMIN}\\b`, "i");
+// Konusunda uzay geçmeyen filme başlık takılmaz.
+const UZAY_KONUSU = /uzay|mars|astronot|kozmonot|gezegen|astero|gök\s?taş|krater|yörünge|roket|koloni|(?<!\p{L})ay(?:['’]|da|ın)/iu;
+// "The cramped cockpit of a ship in deep space" içeridir, "the red plain beside the dome" dışarıdır.
+const ICERI = /^(?:inside|(?:the\s+|an?\s+)?interior|(?:(?!(?:outside|beside|near|by|around|behind|before|beyond|of|in|on|at|with|above|below|under|and|to)\b)[\w'’-]+\s+){0,5}(?:cockpit|cabin|module|corridor|airlock|laboratory|control room|spaceship|spacecraft|space station|dome|greenhouse|habitat))\b/i;
 const BASLIKLI = /\b(?:helmet|visor)\b/i;
 const INSAN_ADI = /\b(?:man|woman|boy|girl|person|teenager|child|astronaut|cosmonaut|engineer|scientist|pilot|explorer|botanist|miner)\b/i;
 const INSAN_DISI = /\b(?:robot|android|droid|alien|rover|dog|cat)\b/i;
 const BASLIK_ISTEK = /başlıksız|kasksız|(?:başlığını|kaskını)\s+(?:çıkar|at)|nefes al|terraform/iu;
 export const baslikli = (p, istenen) => {
   if (!Array.isArray(p?.sahneler) || BASLIK_ISTEK.test(istenen)) return p;
+  if (!UZAY_KONUSU.test([istenen, ...p.sahneler.map((x) => x?.seslendirme)].join(" "))) return p;
   const disarida = p.sahneler.some((x) => {
     const yer = String(x?.yer || p.dunya || "");
     return (!ICERI.test(yer) && HAVASIZ.test(yer)) || HAVASIZ_ZEMIN.test(x?.prompt || "");
@@ -170,4 +176,4 @@ export const gercekcilestir = (ham, stil, istenen, sabit) => {
   };
 };
 
-export const GERCEKCILIK_KURALLARI = [boyasiz, BOYA_SOZU, yumusakGolge, YUZ_GOLGESI, gercekGok, ONDEKI, ARDINDAN, DOLDURAN, gokIstendi, GOK_ISTEGI, ALCAK_GUNES, KAPALI, GECE, BOYALI_DUNYA, GOK_BOYASI, ufuksuz, UFUK, sadeUfuk, BOYALI_UFUK, PARLAYAN_GIYSI, PARLAK_KONU, gercekRenkli, giysiRengi, gokMaddesi, yuzIsigi, PARLAK_ISTEK, yeraltiGok, YERALTI, YERUSTU, tarzIsigi, ACIK_HAVA, TARZ_GUNESI, OCAK_ISIGI, hayaletsiz, HAYALET, HAYALET_CUMLE, HAYALET_ISTEK, HAYALLI_TARZ, baslikli, HAVASIZ, HAVASIZ_ZEMIN, ICERI, BASLIKLI, INSAN_ADI, INSAN_DISI, BASLIK_ISTEK, gercekcilestir];
+export const GERCEKCILIK_KURALLARI = [boyasiz, BOYA_SOZU, yumusakGolge, YUZ_GOLGESI, gercekGok, ONDEKI, ARDINDAN, DOLDURAN, gokIstendi, GOK_ISTEGI, ALCAK_GUNES, KAPALI, GECE, BOYALI_DUNYA, GOK_BOYASI, ufuksuz, UFUK, sadeUfuk, BOYALI_UFUK, PARLAYAN_GIYSI, PARLAK_KONU, gercekRenkli, giysiRengi, gokMaddesi, yuzIsigi, PARLAK_ISTEK, yeraltiGok, YERALTI, YERUSTU, tarzIsigi, ACIK_HAVA, TARZ_GUNESI, OCAK_ISIGI, hayaletsiz, HAYALET, HAYALET_CUMLE, HAYALET_ISTEK, HAYALLI_TARZ, baslikli, HAVASIZ, HAVASIZ_ZEMIN, UZAY_KONUSU, ICERI, BASLIKLI, INSAN_ADI, INSAN_DISI, BASLIK_ISTEK, gercekcilestir];

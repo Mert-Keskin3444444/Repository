@@ -25,7 +25,7 @@ const paket = (ek = {}, sahne = {}) => ({
   ...ek,
 });
 const olc = (p, tarz = "sinematik", konu = "Göçebe çölde su arar", istek) => {
-  const x = paketDogrula(p, 3, TARZLAR[tarz], konu, istek);
+  const x = paketDogrula(p, p.sahneler.length, TARZLAR[tarz], konu, istek);
   return { ...x, metin: x.sahneler.map((s) => s.prompt).join("\n") };
 };
 
@@ -226,6 +226,13 @@ test("içi anlatılan yapıya doğru giden kahraman dışarıda çizilir; havas�
   assert.ok(!/glass space helmet/.test(yaz(kosan, { karakter: `${KADIN}, a white helmet with a gold visor` }).metin));
   assert.ok(!/helmet/.test(yaz(kosan, { karakter: "A small robot with a dented silver metal body, two round blue glass eyes, rubber treads, thin steel arms and one bright orange stripe on its chest" }).metin));
   assert.ok(!/helmet/.test(yaz(kosan, {}, "Astronot kadın Mars'ta başlığını çıkarıp nefes alır").metin));
+  // Dünya'da geçen filmde uzay sözü başlık taktırmaz; konusu uzay olsa da olmasa da.
+  const kaskli = (dunya, konu = "Uzay meraklısı kadın Mars'ı arar") => /helmet/.test(yaz("She drags the heavy crate forward, legs driving", { dunya: `${dunya} The old well lies on the left, the stone gate stands on the right. Soft daylight` }, konu).metin);
+  for (const d of ["A wide open space between the old houses of a mountain village.", "A quiet village street under lunar light.", "The marble temple of Mars in ancient Rome at noon.", "A harbor quay, an asteroid streaks across the night sky.", "A dusty workshop, a deep scratch mars the wooden surface.",
+    "The cramped cockpit of a small ship in deep space.", "The glass dome of a colony on Mars."]) assert.ok(!kaskli(d), d);
+  for (const d of ["The barren red surface of Mars, jagged rocks.", "A rocky plain on Mars, a pale ochre sky.", "The grey lunar plain, sharp black shadows.", "A dusty crater on the Moon, a black sky.", "The red plain beside the dome of a colony on Mars.", "A broken satellite drifting in outer space, distant stars."]) assert.ok(kaskli(d), d);
+  // Konusunda ve sesinde uzay geçmeyen filmde yer adı tek başına yetmez.
+  assert.ok(!/helmet/.test(olc(paket({ dunya: "The barren red surface of Mars, jagged rocks. The old well lies on the left, the stone gate stands on the right", karakter: KADIN }), "sinematik", "Kadın çölde kuyuya koşar").metin));
   // Kapısına giden içeridedir.
   assert.doesNotMatch(yaz("She walks toward the greenhouse door, legs driving").metin, /outside the/);
 });
@@ -269,4 +276,14 @@ test("gerçekçi görünümlerin hepsi gerçek film karesi diye başlar, boya ve
     assert.match(t.gorsel, /^Real live-action [^,]*\bframe\b/, k);
     assert.doesNotMatch(t.gorsel, /\blook\b|painterly|magical|epic fantasy|animat|vivid|golden/i, k);
   }
+});
+
+test("bütün sahneler başka yerdeyse yerini adıyla anan final kalır, kırda süren komşu sahneler ana mekâna döner", () => {
+  const SIRT = "The misty highland ridge, damp mossy earth and grey stones. The resting place lies on the left, the village valley below stands on the right. A pale grey dawn sky hangs heavy with thick fog. Soft natural light";
+  const KIZ = "A young woman in her late teens, athletic build, olive skin, hazel eyes, dark chestnut hair in a rough braid, wearing a long teal linen tunic, dark charcoal wool trousers and brown leather boots";
+  const yaz = (yer, son = "She throws a dry branch onto the woodpile, igniting the village hearth") => olc({ ...paket({ dunya: SIRT, karakter: KIZ }), sahneler: [["", "She runs across the damp ridge, legs driving"], [yer, "She pulls the broken arrow out of the bark, back bending"], [yer, "She pushes the heavy shield forward, shoulders straining"], ["Inside the village square", son]]
+    .map(([y, x]) => ({ yer: y, ara: "", seslendirme: "Genç kız sisin içinde durmadan yukarı doğru koştu!", prompt: `${x}. Dust drifts past her face. Waist-up medium tracking shot, 35mm lens.` })) }, "sinematik", "Genç kız sisli tepede ok arar").sahneler.map((x) => /misty highland ridge/.test(x.prompt));
+  assert.deepEqual(yaz("Inside the misty hollow"), [true, true, true, false]);
+  // Kapalı yerde komşu sahne yerinde kalır, yalnız sonuncusu döner.
+  assert.deepEqual(yaz("Inside the smoky blacksmith workshop"), [true, false, true, false]);
 });
