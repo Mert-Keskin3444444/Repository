@@ -17,6 +17,7 @@ import { BASLIK, BOZUK, DOSYA, DUZGUN, ISLEV, boz, o, saglam, yama } from "./ona
 
 const KOK = fileURLToPath(new URL("../", import.meta.url));
 const GIZLI = "Dedemin gizli hatırası";
+process.env.HAZIR_YAMA = "0"; // bu dosya yapay zekânın yazdığı yamaları dener; yapay zekâsız onarım kendi testinde ve hazir_yama.test.mjs'de
 
 let kok, uzak, canliYeri, sunucu, env, yz = [], sorulan = [], mesajlar = [];
 const kv = new Map();
@@ -67,7 +68,7 @@ async function onarici(betik = "onar.mjs", ek = {}) {
   // yayın durdu). Taramanın kendisi onarici_kapi.test.mjs'de sabit dilimle denenir.
   const p = spawn(process.execPath, [`tools/onarim/${betik}`], {
     cwd: depo,
-    env: { PATH: process.env.PATH, HOME: kok, DEPO: depo, DEPO_ADRESI: uzak, BOT_ADRESI: `http://127.0.0.1:${sunucu.address().port}`, WRANGLER: `${process.execPath} ${join(kok, "wrangler.mjs")}`, ARA_MS: "1", CF_ADRESI: "http://127.0.0.1:9", CLOUDFLARE_API_TOKEN: "cf", TARAMA_BOYU: "0", ...ek },
+    env: { PATH: process.env.PATH, HOME: kok, DEPO: depo, DEPO_ADRESI: uzak, BOT_ADRESI: `http://127.0.0.1:${sunucu.address().port}`, WRANGLER: `${process.execPath} ${join(kok, "wrangler.mjs")}`, ARA_MS: "1", CF_ADRESI: "http://127.0.0.1:9", CLOUDFLARE_API_TOKEN: "cf", TARAMA_BOYU: "0", HAZIR_YAMA: "0", ...ek },
   });
   let cikti = "";
   p.stdout.on("data", (d) => (cikti += d));
@@ -437,4 +438,18 @@ test("canlı bot çökerse önceki sürüme bir kez dönülür", async () => {
   writeFileSync(canliYeri, `${bozukKlasor}\nbozuk`);
   assert.match((await onarici()).cikti, /önceki sürüme dönüldü/);
   assert.equal(canli()[0], klasor);
+});
+
+test("yapay zekâ hiç yanıt vermese de bilinen hatayı bot kendi onarır, yayınlar ve söyler", async () => {
+  kaynakKoy(boz(saglam[DOSYA]));
+  kv.delete("hata_defteri");
+  kuyrukVer((x) => (delete x.seslendirmeler, x));
+  assert.match(await dokun("/kuyruk"), /Hata/);
+  yz = [];
+  const s = await onarici("onar.mjs", { HAZIR_YAMA: "1" });
+  assert.equal(deftere()[0].durum, "onarildi", s.cikti);
+  assert.ok(!sorulan.some((x) => x.includes("ERROR: ")), "onarım yapay zekâya soruldu");
+  assert.ok(!s.kod.includes(BOZUK));
+  assert.match(s.soylenen, /Bir hatamı kendim onardım[\s\S]*bir bilgi eksikti/);
+  assert.match(await dokun("/kuyruk"), /Dedemin gizli hatırası/);
 });
