@@ -378,6 +378,9 @@ test("belgeselde yaban hayvanının takısı olmaz; evcil hayvan, kuşun kendi t
   assert.ok(!/bead|turquoise/.test(a.metin) && a.sahneler.every((x) => /dark eyes, a small pale scar above the left eye\. Her fur is matted/.test(x.prompt)), a.metin);
   const TILKI = "A young red fox with thick orange fur, a white chest and amber eyes, wearing a small cyan silk scarf around its neck";
   assert.ok(!/scarf/.test(yaz(TILKI, "doga", "Kaçan tilki büyük nehri geçer").metin));
+  // "Polar bear mother" da hayvandır; aynı parçadaki göz rengi boncukla birlikte düşmez.
+  const ANNE = yaz("A polar bear mother with thick white fur, dark brown eyes and one single bright turquoise bead embedded within her thick neck fur");
+  assert.ok(!/bead/.test(ANNE.metin) && /thick white fur, dark brown eyes, a small pale scar above the left eye/.test(ANNE.metin), ANNE.metin);
   assert.match(yaz(TILKI, "sinematik", "Kaçan tilki büyük nehri geçer").metin, /cyan silk scarf/);
   assert.ok(!/bead/.test(yaz(AYI, "sinematik").metin));
   assert.match(yaz("A black-capped crow with glossy feathers, a white collar of feathers and dark eyes").metin, /white collar of feathers/);
@@ -395,6 +398,8 @@ test("kimdi ve neydi ile biten cümle sorudur; kucakta koşulan puset değil beb
   const kos = (x) => yaz("Hiçbir araba durmadı, koştu!", x).sahneler[1].prompt;
   assert.match(kos("He runs through the snow, both of his arms wrapped around the baby stroller"), /arms wrapped around the bundled baby\./);
   assert.match(kos("He pushes the baby stroller through the deep snow, back bending"), /pushes the baby stroller/);
+  assert.match(kos("He holds the baby stroller against his chest, running through the snow"), /holds the bundled baby against his chest/);
+  for (const x of ["He holds the stroller in place, leaning into the wind", "He carries the stroller up the icy stairs", "He holds the stroller close to the wall, back bending"]) assert.match(kos(x), /(?:holds|carries) the stroller/, x);
 });
 
 test("gece filminde ışığın doğduğunu anlatan yan cümle bütünüyle düşer, yanındaki iş kalır", () => {
@@ -418,6 +423,9 @@ test("koşu kamerası yalnız koşanındır, sahipsiz gölge çizilmez, karın a
   assert.match(yaz(KAZAR).metin, /showing the whole face, gentle push-in, crisp detail\./);
   assert.match(yaz("He pulls the grandson and the dog close on the bench, one arm around each of them", { kamera: "Medium wide shot, 35mm, tracking shot moving back in front of him at running speed" }).metin, /35mm, tracking shot, gentle push-in\./);
   assert.match(yaz("He climbs up the icy slope, shoulders heaving").metin, /moving back in front of him at walking speed, crisp detail/);
+  // Tanınmayan fiilde kamera cümlesi olduğu gibi kalır: yanlışlıkla duran sahne, hızlı kameradan kötüdür (denetim, #784).
+  for (const x of ["He darts between the grey trees", "He crosses the river", "He cuts through the deep drifts", "He crashes through the door", "He dives under the falling beam", "He storms down the corridor", "He follows the trail of blood"]) assert.match(yaz(x).metin, /moving back in front of him at running speed/, x);
+  for (const x of ["The camera keeps moving back in front of him at running speed", "The shot is moving back in front of him at running speed"]) assert.match(yaz(KAZAR, { kamera: `${x}, 35mm lens` }).metin, / The camera pushes in gently, 35mm lens\./, x);
   for (const x of ["He runs down the long slope, boots sliding in the snow", "Soaked, he sprints through the deep snow, legs driving", "He drives the old truck across the ice, leaning low", "He clutches the rope, jaw set. He runs toward the drifts"]) assert.match(yaz(x).metin, /moving back in front of him at running speed/, x);
   const GOLGE = `${KAZAR}. A single patch of dark shadow sits in the center`;
   assert.ok(!/shadow/.test(yaz(GOLGE).metin) && !/shadow/.test(yaz(`${KAZAR}. A dark shadow falls across the snowy slope`).metin));
