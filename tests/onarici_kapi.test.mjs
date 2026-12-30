@@ -1,11 +1,11 @@
 // Yamanın nelere dokunamayacağı ve boş vakitte hata arama.
 import assert from "node:assert/strict";
-import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { kafeste } from "../tools/onarim/kafes.mjs";
-import { hataOnar, kopyada, oynat } from "../tools/onarim/is.mjs";
+import { hataOnar, kopyada, oynat, testEt } from "../tools/onarim/is.mjs";
 import { eriyenListe, fazlaIs, kapidanGecir, korunanYer, ozellikKusuru, tehlikeliDugme, yamaOku } from "../tools/onarim/kapi.mjs";
 import { denemeOku, istekYap } from "../tools/onarim/gelistir.mjs";
 import { ornekKaset } from "../tools/onarim/ornek.mjs";
@@ -416,4 +416,29 @@ test("harcanan paraya kazanç denmez; kendi fikri ikinci model okumadan yayına 
   assert.match(s.sorulan.at(-1)[0], /CODE CHANGE:\n- .*x\.usd[^]*\+ .*üretime gitti/);
   assert.equal((await calis(OKU, iyi)).durum, "ertele");
   assert.match(ozellikKusuru(ORNEK.replace(/async ekran\(b.*\{$/m, "$&\n    const s = `Bugünkü gelir: ${b.para((await b.videolar())[0]?.usd)}`;")), /harcanan paradır/);
+});
+
+test("yamasız da kalan test botun onarımını durdurmaz; yamanın bozduğu test yine durdurur", async () => {
+  const depo = mkdtempSync(join(tmpdir(), "testler-"));
+  const koy = (ad, kod) => writeFileSync(join(depo, ad), kod);
+  for (const k of ["video", "video/telegram", "tests"]) mkdirSync(join(depo, k));
+  koy("package.json", '{"type":"module"}');
+  koy("video/telegram/a.js", "export const a = 1;\n");
+  const bas = 'import assert from "node:assert/strict"; import { test } from "node:test"; import { a } from "../video/telegram/a.js";\n';
+  koy("tests/a.test.mjs", `${bas}test("a sayıdır", () => assert.equal(typeof a, "number"));`);
+  koy("tests/ortam.test.mjs", `${bas}test("ortam yüzünden kalan", () => assert.ok(!a));`);
+  const dosya = (kod) => ({ "a.js": kod });
+  try {
+    assert.equal(await testEt(depo, dosya("export const a = 2;\n")), "");
+    assert.match(await testEt(depo, dosya('export const a = "2";\n')), /^Testlerden geçmedi: a sayıdır\nİlkinde/);
+    assert.match(await testEt(depo, dosya("export const a = yok;\n")), /a\.test\.mjs[^]*yok is not defined/, "botu hiç açtırmayan yama");
+    assert.match(await testEt(depo, {}), /ortam yüzünden kalan/);
+    assert.equal(await testEt(depo, {}, dosya("export const a = 1;\n")), "");
+    // Adı onarici ile başlamayan deneme kafes açarsa hemen kalır: bot onu kendi test turunda koşamazdı.
+    const asil = process.argv[1];
+    process.argv[1] = "/depo/tests/baska_worker.test.mjs";
+    await assert.rejects(kafeste(["-e", ""], { cwd: "/", saniye: 5 }), /onarici ile başlar/).finally(() => (process.argv[1] = asil));
+  } finally {
+    rmSync(depo, { recursive: true, force: true });
+  }
 });

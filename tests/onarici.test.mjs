@@ -453,3 +453,26 @@ test("yapay zekâ hiç yanıt vermese de bilinen hatayı bot kendi onarır, yay�
   assert.match(s.soylenen, /Bir hatamı kendim onardım[\s\S]*bir bilgi eksikti/);
   assert.match(await dokun("/kuyruk"), /Dedemin gizli hatırası/);
 });
+
+test("eskiden bıraktığı hataya, yeni bir düzeltme öğrenince sessizce bir kez daha bakar; tutarsa yayınlar", async () => {
+  kaynakKoy(boz(saglam[DOSYA]));
+  kv.delete("hata_defteri");
+  kuyrukVer((x) => (delete x.seslendirmeler, x));
+  await dokun("/kuyruk");
+  const eski = { ...deftere()[0], durum: "birakildi", not: "olmadı", yine: 2, degisti: Date.now() - 1000 };
+  defterYaz([eski]);
+  yz = [];
+  const olmadi = await onarici("onar.mjs", { GECE_SAATI: "24" }); // hazır düzeltme kapalı: bildiği yetmiyor
+  let [k] = deftere();
+  assert.deepEqual([k.durum, k.not, k.degisti, k.beceri, k.gece], ["birakildi", "olmadı", eski.degisti, 1, undefined], olmadi.cikti);
+  assert.equal(olmadi.soylenen, "", "aynı kötü haber yeniden yazılmaz");
+  assert.ok(!sorulan.some((x) => x.includes("ERROR: ")), "yapay zekânın hakkı harcanmaz");
+  assert.ok(!/eskiden bıraktığım/.test((await onarici("onar.mjs", { GECE_SAATI: "24" })).cikti), "bir kez bakılır");
+
+  defterYaz([eski]);
+  const s = await onarici("onar.mjs", { GECE_SAATI: "24", HAZIR_YAMA: "1" });
+  [k] = deftere();
+  assert.equal(k.durum, "onarildi", s.cikti);
+  assert.ok(!s.kod.includes(BOZUK));
+  assert.match(s.soylenen, /Bir hatamı kendim onardım/);
+});
