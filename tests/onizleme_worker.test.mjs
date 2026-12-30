@@ -335,7 +335,7 @@ test("site: sahneler podsuz çizilir, resim sitede açılır, albüm Telegram'da
   assert.deepEqual([y.sonuc.ok, y.sonuc.id, y.sonuc.mesaj], [true, "a1", "Sahneler çizildi."]);
   assert.deepEqual([b.cizilen.length, b.album().length, b.metin()], [4, 1, ""], "sohbete yalnız albüm düşer");
   const { onizleme } = await s.istek("is?id=a1");
-  assert.deepEqual([onizleme.kareler, onizleme.eksik, onizleme.izler.length], [[0, 1, 2], false, 3]);
+  assert.deepEqual([onizleme.kareler.map((x) => x.n), onizleme.eksik, onizleme.izler.length], [[0, 1, 2], false, 3]);
   const kareler = b.json("onizleme:a1").kareler;
   b.env.CHAT_MEMORY.put("onizleme:a1", JSON.stringify({ ...b.json("onizleme:a1"), kareler: kareler.map((x, i) => ({ ...x, kimlik: `f${2 * i + 2}` })) }));
   const kare = await s.ham("kare?id=a1&n=2");
@@ -343,6 +343,14 @@ test("site: sahneler podsuz çizilir, resim sitede açılır, albüm Telegram'da
   for (const n of ["", "9", "-1", "x"]) assert.equal((await s.ham(`kare?id=a1&n=${n}`)).status, 404, n);
   await b.kos("/onizle a1");
   assert.equal(b.cizilen.length, 4, "Telegram aynı resimleri kullanır");
+  // Sahnenin sözü aynı kalsa da yeniden çizilen resmin izi değişir: sayfa sakladığı eski resmi göstermez.
+  b.store.set("uret_kuyruk", JSON.stringify([{ ...b.json("uret_kuyruk")[0], yayin_turu: "video" }]));
+  assert.deepEqual((await s.istek("is?id=a1")).onizleme.kareler, [], "biçim değişince eski resim geçmez");
+  await s.istek("onizle", { id: "a1" });
+  await b.env.YAZAR.calistir();
+  const yeni = (await s.istek("is?id=a1")).onizleme;
+  assert.deepEqual(yeni.izler, onizleme.izler);
+  assert.ok(yeni.kareler.length === 3 && yeni.kareler.every((x, i) => x.iz && x.iz !== onizleme.kareler[i].iz));
 });
 
 test("site: çizilemeyen iş yazara gitmez, nedeni söylenir", async () => {

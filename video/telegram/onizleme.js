@@ -155,11 +155,11 @@ async function engeli(o, is) {
 }
 
 // ───────── Site ─────────
-/** Sitenin iş kartına: çizilmiş sahnelerin numaraları ve her sahnenin izi. Önizlenemeyen işte null. */
+/** Sitenin iş kartına: çizilmiş sahneler (iz: resmin kendisinin, yeniden çizilince değişir) ve her sahnenin söz ve tarif izi. Önizlenemeyen işte null. */
 export async function onizlemeOku(o, is) {
   if (await engeli(o, is)) return null;
   const kayit = await kaydi(o, is);
-  return { kareler: kayit?.kareler.map((x) => x.n) || [], eksik: Boolean(kayit?.eksik), izler: is.sahne_promptlari.map((_, n) => sahneIzi(is, n)) };
+  return { kareler: kayit?.kareler.map((x) => ({ n: x.n, iz: ozet(x.kimlik) })) || [], eksik: Boolean(kayit?.eksik), izler: is.sahne_promptlari.map((_, n) => sahneIzi(is, n)) };
 }
 /** Çizilmiş sahnenin resmi (ArrayBuffer) ya da null. */
 export async function onizlemeResmi(o, is, n) {

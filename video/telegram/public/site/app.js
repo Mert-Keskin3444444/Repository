@@ -578,15 +578,16 @@ function sahneBolumu(k, o, mesgul) {
     const dugme = h("button.dugme.sade.kucuk", { hidden: true, onclick: (e) => gonder(e, "sahne", { n: i, iz: o.izler[i], metin: kutu.value }) }, "Yalnız bu sahneyi değiştir");
     return h("details", null, h("summary", null, "Bu sahneyi değiştir"), h(".alan", null, h("label", { for: kutu.id }, "Ne değişsin?"), kutu, dugme));
   };
-  const resim = (i) => {
+  const resim = ({ n: i, iz }) => {
     const img = h(`img.taslak${k.yayin_turu === "video" ? ".yatay" : ""}`, { alt: `${i + 1}. sahnenin taslağı` });
-    sahneResmi(img, k.id, i, o.izler[i]);
+    sahneResmi(img, k.id, i, iz);
     return img;
   };
+  const kare = (i) => o?.kareler.find((x) => x.n === i);
   const adet = o?.kareler.length;
   return h("section", null, h("h3", null, "Senaryo"),
     h("ol.sahneler", null, k.seslendirmeler.map((x, i) => h("li", null, h("b", null, i + 1), h("p", null, x),
-      o?.kareler.includes(i) ? resim(i) : null,
+      kare(i) ? resim(kare(i)) : null,
       k.sahne_promptlari?.[i] ? h("details", null, h("summary", null, "Görüntü tarifi"), k.sahne_promptlari[i]) : null,
       o && !mesgul && k.sahne_promptlari[i] ? degistir(i) : null))),
     !o ? null : adet ? h("p.not", null, "Resimler hızlı taslak: videoda kareler daha net çizilir ve bunlardan farklı olabilir.") : null,
