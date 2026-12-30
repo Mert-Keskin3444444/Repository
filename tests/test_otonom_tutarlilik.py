@@ -3621,14 +3621,17 @@ def test_boydan_portrede_giysinin_hepsi_yazilir(giyer, giysiler):
 @pytest.mark.parametrize(("olay", "yurur"), [
     ("He rises, dust clinging to his raincoat, and follows the damp camel hoofprints.", True), ("Soaked, he trudges up the stone steps.", True), ("The nomad quickly walks along the wall.", True),
     ("The old caretaker sweeps wet leaves while she runs toward him.", False), ("He runs his hand along the wall.", False), ("He follows the bird with his eyes.", False), ("Water runs down his face.", False),
-    ("He kneels beside the box.", False)])
+    ("He kneels beside the box.", True), ("He bends, cupping the clear water in his hands.", True), ("Slowly, he crouches at the water's edge.", True), ("He bends his head over the letter.", False),
+    ("He bends over the workbench.", False), ("He stands waist-deep in the river and bends down.", False)])
 def test_yakin_planda_yuruyenin_pantolonu_yazilir(monkeypatch, olay, yurur):
-    """"Close-up" istenen sahnede yürüyen göçebe boydan çizildi; pantolonu ve çizmesi metinden çıkınca çıplak bacakla, yalın ayak yürüdü (29 Aralık)."""
+    """"Close-up" istenen sahnede yürüyen göçebe boydan çizildi; pantolonu ve çizmesi metinden çıkınca çıplak bacakla, yalın ayak yürüdü (29 Aralık).
+    Bel üstü istenen sahnede suya eğilen göçebenin de ayağı göründü, çıplaktı (30 Aralık)."""
     bas = "A nomad in his late thirties, wearing a grey wool coat, blue jeans and brown boots. Endless dunes under an orange sky. A crate stands on the right."
     ozel = f"{olay} The wind blows softly. A close-up shot of his face."
     metin = k.sahne_promptu(bas, ozel, "Natural light.")
     assert "outside the frame" in metin and "grey wool coat" in metin
     assert ("blue jeans and brown boots" in metin) == yurur
+    assert ("blue jeans and brown boots" in k.gercek_sozu(bas, ozel, "Natural light.")) == yurur     # gerçek fotoğraf modeli çizmeli ayağı çıplak ayağa çevirdi
     if yurur:           # yer kalmayınca önce pantolon gider, hiçbir cümlenin yerini almaz
         monkeypatch.setattr(k, "PROMPT_HARF", len(k.sahne_promptu(bas, ozel, "Natural light.")) - 20)
         kisa = k.sahne_promptu(bas, ozel, "Natural light.")

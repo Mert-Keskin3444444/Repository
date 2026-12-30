@@ -28,6 +28,9 @@ ADIM = 9                    # model kartındaki sayı: 8 çizim adımı
 # Dokunuşun gücü: 0 aynı kare, 1 yepyeni kare. 9 adımda kademelidir: 0,23-0,33 son üç, 0,34-0,44 son dört, 0,45-0,55 son beş adımı çizer
 GUC = 0.3                   # 0,35 fırtınalı denizin ufkunu silip yerine tarifteki depoyu koydu, tekneyi öne çekti; 0,3 yalnız teni, kumaşı, suyu gerçekleştirdi
 YUZ_GUC = 0.35              # 0,5 de aynı kişiyi çiziyor (portreye benzerlik 0,41-0,52, burada 0,43-0,51) ama ifadeyi ve konuşan ağzı değiştiriyor
+# Kahramanın yüzü klein'in kendi karesinden alınır: bütün kare geçişinden alınınca güneşte yanık, kızarmış ve yaşlı çıkıyordu (30 Aralık, "Susuz Göçebe").
+# Klein'inki portreye bakarak çizilmiştir, teni doğaldır; 0,3 ağzı ve bakışı da korur
+YUZ_ILK_GUC = 0.3
 YUZ_BOY = 640               # kırpılan yüzün çizildiği kenar (piksel)
 YUZ_PAY = 2.2               # kırpığın kenarı / yüzün boyu: saç ve boyun da içinde
 YUZ_IC, YUZ_DIS = 0.62, 0.95     # yüz kutusunun kaç katına kadar bütünüyle yeni, kaç katından sonra bütünüyle eski
@@ -185,22 +188,25 @@ class Gercek:
         self.dokunulan += yeni is not None
         return yeni or kare
 
-    def yuzleri_ciz(self, kare, yuzler: list[tuple[dict, object]], tohum: int, en_cok: int = YUZ_EN_COK):
-        """Karede küçük kalan yüzler tek tek kırpılıp yakından çizilir. yuzler: [(otonom_kimlik.kiyas_yukle()'nin bulduğu yüz, metninin adı)]."""
+    def yuzleri_ciz(self, kare, yuzler: list[tuple[dict, object]], tohum: int, en_cok: int = YUZ_EN_COK, ilk=None):
+        """Karede küçük kalan yüzler tek tek kırpılıp yakından çizilir. yuzler: [(otonom_kimlik.kiyas_yukle()'nin bulduğu yüz, metninin adı)].
+        ilk: karenin bu modelden geçmemiş hâli; sahnenin kişilerinin yüzü oradan alınır, portresi olmayan geçenlerin yüzü kareden."""
         for n, (y, ad) in enumerate(x for x in yuzler[:en_cok] if YUZ_OKUNUR <= x[0]["boy"] < YUZ_KUCUK):
-            yeni = self._yakindan(kare, y["kutu"], ad, tohum + n, YUZ_GUC)
+            kisi = ilk is not None and ad != "yuz"
+            yeni = self._yakindan(kare, y["kutu"], ad, tohum + n, YUZ_ILK_GUC if kisi else YUZ_GUC, kaynak=ilk if kisi else None)
             if yeni is None:
                 break
             kare, self.yuz = yeni, self.yuz + 1
         return kare
 
-    def _yakindan(self, kare, kutu, ad, tohum: int, guc: float, pay: float = YUZ_PAY, olur=lambda eski, yeni: True):
-        """kutu'nun (sol, üst, en, boy) çevresi büyütülüp çizilir ve yerine konur; model düştüyse ya da çizim olur'dan geçmediyse None."""
+    def _yakindan(self, kare, kutu, ad, tohum: int, guc: float, pay: float = YUZ_PAY, olur=lambda eski, yeni: True, kaynak=None):
+        """kutu'nun (sol, üst, en, boy) çevresi büyütülüp çizilir ve yerine konur; model düştüyse ya da çizim olur'dan geçmediyse None.
+        kaynak: çizimin başladığı kare, verilmezse karenin kendisi."""
         from PIL import Image
 
         yer = yuz_yeri(kutu, *kare.size, pay)
         boy = max(YUZ_BOY, (yer[2] - yer[0]) // 16 * 16)
-        eski = kare.convert("RGB").crop(yer).resize((boy, boy), Image.LANCZOS)
+        eski = (kaynak or kare).convert("RGB").crop(yer).resize((boy, boy), Image.LANCZOS)
         yakin = self._ciz("kareden", ad, boy, boy, tohum, image=eski, strength=guc)
         return yuzu_koy(kare, yakin, yer, kutu) if yakin is not None and olur(eski, yakin) else None
 
@@ -273,6 +279,16 @@ def yuz_yeri(kutu, en: int, boy: int, pay: float = YUZ_PAY) -> tuple[int, int, i
     kenar = round(min(max(w, h) * pay, en, boy))
     sol, ust = (round(min(max(orta - kenar / 2, 0), sinir - kenar)) for orta, sinir in ((x + w / 2, en), (y + h * 0.5, boy)))
     return sol, ust, sol + kenar, ust + kenar
+
+
+def degiseni_tasi(ilk, once, sonra):
+    """ilk karenin, once ile sonra arasında değişen yerleri (düzeltilen eller) sonra'dan alınmış hâli: yanağa yaslanan düzelmiş el geri bozulmaz."""
+    from PIL import Image, ImageChops
+
+    if sonra is once:
+        return ilk
+    fark = ImageChops.difference(once.convert("RGB"), sonra.convert("RGB")).convert("L").point(lambda x: 255 if x else 0)
+    return Image.composite(sonra.convert("RGB"), ilk.convert("RGB"), fark)
 
 
 def yuzu_koy(kare, parca, yer, kutu):
