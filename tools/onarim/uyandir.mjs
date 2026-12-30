@@ -91,6 +91,7 @@ export async function botuUyandir() {
   }
   if (saglik?.nobet && (ortamda("NEDEN") === "zaman" || Date.now() - Date.parse(saglik.nobet) > NOBET_ESKI_MS))
     console.log(wrangler("telegram", "triggers", "deploy").status === 0 ? "Botun zamanlayıcısı yeniden kuruldu." : "::error::Botun zamanlayıcısı kurulamadı.");
+  if (saglik?.otopilot) console.log(`Otopilot: ${saglik.otopilot}`);
   const gun = (geri) => new Date(Date.now() - geri * 86400000).toISOString().slice(0, 10);
   if (saglik && "dis_nobet" in saglik && ![gun(0), gun(1)].includes(saglik.dis_nobet))
     console.log(wrangler("nobetci", "deploy").status === 0 ? "Dış nöbetçi durmuştu, yeniden yayınlandı." : "::error::Dış nöbetçi yayınlanamadı.");

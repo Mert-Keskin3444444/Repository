@@ -44,6 +44,7 @@ import { kusurKomutu } from "./kusur_soyle.js";
 import { kapiAcik, kapiBildirimi, kapidaDurur, kapiOnerisi, kusurKareleri } from "./kalite_kapisi.js";
 import { haftalikYedek, yedekDosyasi, yedekKomutu } from "./yedek.js";
 import { muzigimDosyasi, muzigimKomutu, muzigimYaniti } from "./muzigim.js";
+import { otopilotDurumu, podSonucu, yazimSonucu } from "./otopilot_durum.js";
 import { BEKLEME_SOZU, beklemeyeAl, beklemeyiBirak, BIRAK, podBekle } from "./pod_bekle.js";
 import { bekleyenOrnekler, sesDosyasi, sesimDuyuldu, sesimKaydi, sesimKomutu, sesimOrnegi, sesimYaniti } from "./sesim.js";
 import { isteyenYorum, yorumHaberi, yorumKomutu, yorumYaniti } from "./yorum.js";
@@ -159,7 +160,12 @@ async function uretimPodlari(env, pods) {
 // Üretim için tek pod garantisi: açık pod varsa yenisini AÇMAZ (çift GPU faturası olmasın). Açık olan deneme poduysa
 // "zaten açık" denmez, yoksa video hiç başlamaz. Yanıttaki "ikinci", kullanıcının kararını soran düğmenin yazısıdır: ona basınca ikinci=true gelir.
 // bekle: üretimi Mert başlattı, boş H100 yoksa iş bekleyişe girer (pod_bekle.js). Otopilot vermez: o kendi saatinde, kendi kotasıyla dener.
-async function uretimPoduAc(env, ikinci = false, bekle = false) {
+async function uretimPoduAc(env, ikinci, bekle) {
+  const sonuc = await podAcmayiDene(env, ikinci, bekle);
+  await podSonucu(env, sonuc);
+  return sonuc;
+}
+async function podAcmayiDene(env, ikinci = false, bekle = false) {
   const { pods, bakiye } = await podListesi(env);
   const [acik] = await uretimPodlari(env, pods);
   if (acik) return { ok: true, zaten: true, not: `🟢 Pod zaten açık: ${acik.name} (${acik.id})` };
@@ -3518,7 +3524,7 @@ async function sonOkuma(env, konu, paket, butce, iz, kurgu, gecmis = [], emir = 
   return { ...paket, sahneler: paket.sahneler.map((e, i) => ({ ...e, seslendirme: s[i] })), kusurlar: paket.kusurlar.filter((k) => !asil.has(k) || sonra.has(k)) };
 }
 
-async function uretimPaketi(env, konu, tarz, ayar, butce = AI_BUTCE_MS) {
+async function uretimPaketi(env, konu, tarz, ayar, butce = AI_BUTCE_MS, iz = []) {
   const hazir = hazirPaketler.get(konu);
   hazirPaketler.delete(konu); // "Yeniden Yaz" aynı konuyu gerçekten yeniden yazdırır
   if (hazir?.imza === hazirImza(ayar)) return merakEkle(env, konu, ayar, hazir.paket, butce);
@@ -3526,7 +3532,6 @@ async function uretimPaketi(env, konu, tarz, ayar, butce = AI_BUTCE_MS) {
   // Yaşanmış olayda kişilere söz yazmak uydurmak olur: anlatıcı anlatır.
   const gercek = ayar.istek ? null : gercekOlay(konu);
   if (gercek && konusmali(ayar)) ayar = { ...ayar, konusma: "kapali" };
-  const iz = [];
   const sabirli = butce > SABIR_MS;
   const sor = (...x) => groqJson(env, ...x);
   // Reklamda dönüş ve sürpriz son yoktur: ürün tanıtımını kendi yazarı yazar.
@@ -4072,6 +4077,7 @@ async function fabrikaYaz(env, is) {
     await fabrikaAdimi(env, is, ekran);
   } catch (h) {
     if (is.ac) await ekran({ ok: false, not: `⚠️ açılamadı: ${hataYazisi(h)}` });
+    await yazimSonucu(env, "hata", [`${h?.name}: ${hataYazisi(h)}`]);
     await hataYaz(env, h);
   }
   if (is.ac && !is.acildi) await denemeHakki(env, kvGet, -1);
@@ -4088,7 +4094,10 @@ async function fabrikaAdimi(env, is, ekran) {
     const ayar = await fabrikaAyar(env);
     const konu = await fabrikaKonusu(env, ayar);
     const { fikir, tarz, defter } = konu;
-    const { ham, ...paket } = (await uretimPaketi(env, fikir, tarz, fabrikaAyari(ayar, konu))) || {};
+    const iz = [];
+    await yazimSonucu(env, "başladı");
+    const { ham, ...paket } = (await uretimPaketi(env, fikir, tarz, fabrikaAyari(ayar, konu), undefined, iz)) || {};
+    await yazimSonucu(env, paket.sahneler ? "yazıldı" : "yazılamadı", iz);
     if (paket.sahneler) {
       hazir = { ts: Date.now(), imza: hazirImza(ayar), fikir, tarz, ...(defter ? { defter } : {}), paket };
       await env.CHAT_MEMORY.put("otofabrika_hazir", JSON.stringify(hazir));
@@ -6085,7 +6094,7 @@ export default {
       // Dışarıdan yalnız ayakta olduğu ve son turunun saati görülür: dış nöbetçi (video/nobetci) zamanlayıcının durduğunu bu saatten anlar.
       if (!(await onarimYetkisi(request, env))) return Response.json({ ok: true, nobet: nobetSaati(await kvGet(env, "nobetci", null, "json")) });
       const [koruma, dogrulandi, yayin_modu, hazir, runpod, yazar, ortak, koc, nobet, dis_nobet, ders, runpod_yetki, baglanti] = await Promise.all([kvGet(env, "webhook_koruma", "kurulmadi"), kvGet(env, "webhook_dogrulandi"), yayinModu(env), hazirOku(env), kvGet(env, "runpod_yol", ""), kvGet(env, "yazar_gun", ""), ortakCalisiyor(env), kvGet(env, "koc", null, "json"), kvGet(env, "nobetci", null, "json"), kvGet(env, "dis_nobet", ""), kvGet(env, "kanal_dersi", null, "json"), v2Yetkisi(env), baglantiDurumu(panelOrtami(env)).catch(() => "")]);
-      return Response.json({ ok: true, webhook_koruma: koruma, telegram_anahtarla_ulasti: Boolean(dogrulandi), yayin_modu, runpod, runpod_yetki, yazar, ortak, koc: kocDurumu(koc, ders?.hata), baglanti, nobet: nobetSaati(nobet), dis_nobet, hazir_senaryo: hazir.liste.length, hazir_puan: hazir.liste.map((x) => x.puan ?? null), hazirlik: `${hazir.gun} ${hazir.deneme}. deneme: ${hazir.son}` });
+      return Response.json({ ok: true, webhook_koruma: koruma, telegram_anahtarla_ulasti: Boolean(dogrulandi), yayin_modu, runpod, runpod_yetki, yazar, ortak, koc: kocDurumu(koc, ders?.hata), baglanti, nobet: nobetSaati(nobet), dis_nobet, otopilot: await otopilotDurumu(panelOrtami(env, env.TELEGRAM_USER_ID)).catch((h) => `okunamadı: ${hataYazisi(h).slice(0, 80)}`), hazir_senaryo: hazir.liste.length, hazir_puan: hazir.liste.map((x) => x.puan ?? null), hazirlik: `${hazir.gun} ${hazir.deneme}. deneme: ${hazir.son}` });
     }
     if (request.method !== "POST") {
       return new Response(null, { status: 404 });

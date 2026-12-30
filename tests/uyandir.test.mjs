@@ -91,6 +91,8 @@ test("sağlam bota dokunulmaz; geçici arıza ve dolan günlük hak kapanma say�
     assert.deepEqual([s.canli, s.komutlar], ["a", []], String(kod));
     assert.match(s.cikti, /Bot açık/);
   }
+  const s = await kos({ surumler: { a: 200 }, canli: "a", saglik: { ok: true, nobet: new Date().toISOString(), dis_nobet: gun(), otopilot: "deneme, bugün 0/3 pod" } });
+  assert.match(s.cikti, /Otopilot: deneme, bugün 0\/3 pod\n[\s\S]*Bot açık/);
 });
 
 test("açılmayan bot, çalışan en yakın önceki sürüme döner; bozuk olanlar atlanır", async () => {
