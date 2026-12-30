@@ -369,3 +369,30 @@ test("tarifi yazılmayan taşıt her sahnede aynı renktedir, yanan evdeki final
   const b = yaz([SUR, ATLA, CIK, "She holds the inhaler to the lips of the sleeping man, leaning close"], { yerler: ["", "Elsewhere, in open air between the bridge gap", KORIDOR, KORIDOR] });
   assert.deepEqual(b.map((x) => /crumbling concrete bridge/.test(x)), [true, true, false, false], b.join("\n"));
 });
+
+test("belgeselde yaban hayvanının takısı olmaz; evcil hayvan, kuşun kendi tüyü, masal dünyası ve konunun istediği eşya kalır", () => {
+  const AYI = "A mother polar bear with a massive build, thick creamy-white fur, small black nose and dark eyes. Her fur is matted with ice crystals. One single bright turquoise bead is embedded deep within her thick neck fur as a unique mark";
+  const yaz = (karakter, tarz = "doga", konu = "Anne kutup ayısı yavrusunu kıyıya taşır", ek = {}) => olc({ ...paket({ karakter, ...ek }), sahneler: ["The bear runs over the cracked ice, paws pounding", "The bear drags the cub out of the water, shoulders straining", "The bear pushes through the deep snow, head low"]
+    .map((x) => ({ yer: "", ara: "", seslendirme: "Anne ayı kırılan buzda durmadan kıyıya koştu!", prompt: `${x}. The turquoise bead glints on its neck. Waist-up medium tracking shot, long telephoto lens.` })) }, tarz, konu);
+  const a = yaz(AYI);
+  assert.ok(!/bead|turquoise/.test(a.metin) && a.sahneler.every((x) => /dark eyes, a small pale scar above the left eye\. Her fur is matted/.test(x.prompt)), a.metin);
+  const TILKI = "A young red fox with thick orange fur, a white chest and amber eyes, wearing a small cyan silk scarf around its neck";
+  assert.ok(!/scarf/.test(yaz(TILKI, "doga", "Kaçan tilki büyük nehri geçer").metin));
+  assert.match(yaz(TILKI, "sinematik", "Kaçan tilki büyük nehri geçer").metin, /cyan silk scarf/);
+  assert.ok(!/bead/.test(yaz(AYI, "sinematik").metin));
+  assert.match(yaz("A black-capped crow with glossy feathers, a white collar of feathers and dark eyes").metin, /white collar of feathers/);
+  assert.match(yaz(AYI, "pixar").metin, /turquoise bead/);
+  assert.match(yaz(AYI, "doga", "Boynunda boncuk olan ayı yavrusunu arar").metin, /turquoise bead/);
+  assert.match(yaz("A scruffy brown terrier dog with wiry fur and dark eyes, wearing a red leather collar").metin, /red leather collar/);
+  assert.match(yaz("A woman in her thirties, brown eyes, black hair, wearing a grey coat, dark trousers and a red wool scarf").metin, /red wool scarf/);
+});
+
+test("kimdi ve neydi ile biten cümle sorudur; kucakta koşulan puset değil bebektir", () => {
+  const yaz = (ses, prompt = "He runs down the long dune, boots sliding in the sand") => olc({ ...paket(), sahneler: paket().sahneler.map((x, i) => (i === 1 ? { ...x, seslendirme: ses, prompt: `${prompt}. Waist-up medium tracking shot, 35mm lens.` } : x)) });
+  const SAHTE = "soru olmayan cümlede soru işareti";
+  for (const x of ["Durakta tek başına ağlayan kimdi?", "Kapının ardındaki ses neydi?", "Bu eski anahtar kiminki?", "Son trenin yolcusu kimmiş?", "Bunca yol nedendi?"]) assert.ok(!yaz(x).kusurlar.includes(SAHTE), x);
+  for (const x of ["Göçebe suyun yanına kaçtı?", "Kapıda kimse yoktu?"]) assert.ok(yaz(x).kusurlar.includes(SAHTE), x);
+  const kos = (x) => yaz("Hiçbir araba durmadı, koştu!", x).sahneler[1].prompt;
+  assert.match(kos("He runs through the snow, both of his arms wrapped around the baby stroller"), /arms wrapped around the bundled baby\./);
+  assert.match(kos("He pushes the baby stroller through the deep snow, back bending"), /pushes the baby stroller/);
+});
