@@ -352,3 +352,25 @@ test("iki yaşlı işçinin tarifi çocuğun sahnesine yazılmaz, sözlerin anla
   assert.doesNotMatch(yaz({ yer: "Elsewhere, on the wet marble floor" }).sahneler[2].prompt, /The churning sea lies on the left/);
   assert.match(yaz({ yer: "Elsewhere, on the edge of the wooden pier" }).sahneler[2].prompt, /The churning sea lies on the left/);
 });
+
+test("olayın içindeki hayvan dünyanın düzeninden düşer; kuzu, koyun, inek konudan tanınır", () => {
+  const ZEYTINLIK = "Dusty ancient olive grove, dry cracked earth with scattered silver-green leaves, gnarled olive trees with thick bark. ";
+  const YERLESIM = "The wounded lamb lies on the left, the giant snake stands on the right";
+  const isler = ["He pushes the rusty knife between the thick scales of the snake", "He widens the gap between the snake and the lamb, straining", "He pulls the lamb out of the loosened coils of the snake"];
+  const dunyasi = (yerlesim, x = isler) => olc(paket(x, { ikinci: null, ucuncu: null, dunya: `${ZEYTINLIK}${yerlesim}. Afternoon sun, pale dusty sky` }), "Yaşlı köylü yılanın sardığı kuzuyu kurtarır").dunya;
+  assert.doesNotMatch(dunyasi(YERLESIM), /lamb|snake|\bon the (?:left|right)\b/);
+  assert.match(dunyasi(YERLESIM), /thick bark\. Afternoon sun/);
+  assert.match(dunyasi("The wounded lamb lies on the left, the stone well stands on the right"), /thick bark\. The stone well stands on the right\. Afternoon/);
+  // Tek sahnede anılan hayvan, heykel, sürü ve hayvanın adını taşıyan yapı dünyada kalır.
+  for (const [yerlesim, x] of [
+    ["The wounded deer lies on the left, the stone well stands on the right", ["He walks down the dusty path", "He climbs over the fallen trunk", "He lifts the deer out of the ditch"]],
+    ["The stone lion stands on the left, the iron gate stands on the right", ["He touches the lion with one hand", "He pushes the lion aside", "He walks through the gate"]],
+    ["The dense flock of sheep lies on the left, the stone well stands on the right", ["He calls the sheep", "He counts the sheep", "He walks beside the sheep"]],
+    ["The horse barn stands on the left, the stone well stands on the right", ["He leads the horse", "He feeds the horse", "He rides the horse"]],
+  ]) assert.match(dunyasi(yerlesim, x), new RegExp(yerlesim), yerlesim);
+  const hayvani = (konu) => (goruntuIstegi(konu, { kurgu: {}, sahneler: SOZLER.map((x) => ({ olay: x, seslendirme: x })) }, TARZLAR.sinematik, { sahne: 4, sure: 20, yayin: "short" }).match(/Konudaki hayvan \(([^)]*)\)/) || ["", ""])[1];
+  for (const [konu, hayvan] of [
+    ["Yaşlı köylü dev bir yılanın sarmaladığı yaralı bir kuzuyu kurtarır", "snake, lamb"], ["Çoban kayıp kuzusunu kar fırtınasında arar", "lamb"], ["Çoban koyunlarını kurda karşı korur", "wolf, sheep"], ["Çiftçi ineğini satmak zorunda kalır", "cow"], ["Horoz ötünce bütün köy uyanır", "rooster"], ["Avcı kurdun izini sürer", "wolf"], ["Çocuk yaralı kurdu kurtarır", "wolf"],
+    ["Aşçı kuzu çevirme yapar", ""], ["Kuzum dedi yaşlı kadın", ""], ["Dağcı çadırı kurdu ve bekledi", ""], ["Bu tuzağı sen mi kurdun", ""], ["Balıkçı küçük koyun kıyısında oturur", ""], ["Kuzeni ile yarışan çocuk", ""], ["Asansör inerken durur", ""], ["Dedektif tabancanın horozunu çeker", ""], ["Kuğulu Park'ta buluşan çift", ""], ["Mektubu masaya koyun", ""], ["İnek sütü satan adam", ""],
+  ]) assert.equal(hayvani(konu), hayvan, konu);
+});
