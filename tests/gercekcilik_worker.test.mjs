@@ -187,6 +187,11 @@ test("dünyada anılan kıyının yanı ayrı yer değildir, uzaktakinin yanı a
   assert.match(yaz("Inside the narrow apartment", MERDIVEN).metin, /Inside the narrow apartment/);
   assert.match(yaz("Inside the small train", "Interior of a small train station hall, damp and old. The ticket desk stands on the right, the iron gate lies on the left. Midday, soft grey light").metin, /Inside the small train/);
   assert.doesNotMatch(yaz("Inside the damp sea cave", "Interior of a dark, damp sea cave and wet rock floor. The pool lies on the left, the rock shelf stands on the right. Midday, soft grey light").metin, /Inside the damp/);
+  // Antik tiyatronun ve tünelin dışı anlatılmaz, "Interior of" yazmasa da orasıdır; fenerin dışını anlatan dünyada fenerin içi ayrıdır.
+  const YANLAR = " The cracked marble floor lies on the left, the massive stone arch stands on the right. Midday, pale grey light";
+  assert.doesNotMatch(yaz("Inside the crumbling stone amphitheater", `A crumbling ancient stone amphitheater.${YANLAR}`).metin, /Inside the/);
+  assert.match(yaz("Inside the white stone lighthouse", `A white stone lighthouse on a cliff.${YANLAR}`).metin, /Inside the white stone lighthouse/);
+  assert.match(yaz("Inside the dark mine tunnel", `A rocky mountainside with a dark mine tunnel.${YANLAR}`).metin, /Inside the dark mine tunnel/);
   assert.match(yaz("Inside the dark boiler room", MERDIVEN).metin, /Inside the dark boiler room/);
   const ORMAN = "A scorched forest edge bordering a wide, rushing river. The river lies on the left, the burning forest stands on the right. A heavy grey sky filled with smoke";
   const kiyi = yaz("Elsewhere, by the rushing river", ORMAN);
