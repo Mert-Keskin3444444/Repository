@@ -6,8 +6,8 @@ const DURUM = { surdur: "STARTING", durdur: "EXITED" };
 export const degistiren = (g) => g.islem !== "oku";
 export const podAcan = (g) => g.islem === "ac" || g.islem === "surdur";
 
-/** hata: {islem: [kod, açıklama] ya da isteğin gövdesinden bunu üreten işlev}. yetki: anahtar yetkisi denemesinin yanıtı. kartlar: diskin merkezinde boş kartlar. gql: eski yolun yanıtı; verilmezse eski yola gitmek hatadır. */
-export async function runpodTaklit(url, init, kayit, { pods = [], bakiye = 10, saatlik = 0, hata = {}, gql = null, yetki = 404, kartlar = [] } = {}) {
+/** hata: {islem: [kod, açıklama] ya da isteğin gövdesinden bunu üreten işlev}. yetki: anahtar yetkisi denemesinin yanıtı. gql: eski yolun yanıtı; verilmezse eski yola gitmek hatadır. */
+export async function runpodTaklit(url, init, kayit, { pods = [], bakiye = 10, saatlik = 0, hata = {}, gql = null, yetki = 404 } = {}) {
   const govde = init.body ? JSON.parse(init.body) : null;
   if (url.includes("/graphql")) {
     assert.ok(gql, "eski RunPod yoluna gidildi");
@@ -17,18 +17,14 @@ export async function runpodTaklit(url, init, kayit, { pods = [], bakiye = 10, s
   assert.equal(init.headers.Authorization, "Bearer K");
   if (url.endsWith("/pods/yetkidenemesi0/action")) return Response.json({}, { status: yetki }); // v2Yetkisi: olmayan pod, hiçbir poda dokunmaz
   const [kaynak, id, eylem] = new URL(url).pathname.replace(/^\/v2\//, "").split("/");
-  if (id === "datacenters") {
-    kayit.push({ islem: "oku", id: eylem, yol: new URL(url).pathname });
-    return Response.json({ id: eylem, gpuAvailability: kartlar.map((k) => ({ id: k, name: k, availability: "LOW" })) });
-  }
   const islem = eylem ? ISLEM[govde.action] : kaynak === "pods" && govde ? "ac" : "oku";
   kayit.push({ islem, id, govde, yol: new URL(url).pathname });
   const h = hata[islem] || hata[kaynak];
   const sorun = typeof h === "function" ? h(govde) : h;
   if (sorun) return Response.json({ title: "Error", status: sorun[0], detail: sorun[1] }, { status: sorun[0] });
   const bicim = (p, tek) => ({
-    id: p.id, name: p.name, status: p.desiredStatus, cost: p.costPerHr ?? 0.59, disk: 40, env: { GIZLI: "x" }, mounts: { network: [{ volumeId: "esp5gmxb9r", path: "/workspace" }] },
-    gpu: { id: "NVIDIA A40", count: 1, memory: p.memoryInGb ?? 50, vcpuCount: 9 },
+    id: p.id, name: p.name, status: p.desiredStatus, cost: p.costPerHr ?? 4.39, disk: 40, env: { GIZLI: "x" }, mounts: { network: [{ volumeId: "esp5gmxb9r", path: "/workspace" }] },
+    gpu: { id: p.kart ?? "NVIDIA H100 80GB HBM3", count: 1, memory: p.memoryInGb ?? 125, vcpuCount: 16 },
     // Canlı yük listede gelmez, yalnız tek pod sorulunca gelir.
     runtime: tek && p.runtime ? { uptime: p.runtime.uptimeInSeconds, gpus: p.runtime.gpus.map((g) => ({ util: g.gpuUtilPercent, memoryUtil: g.memoryUtilPercent })) } : null,
   });
@@ -41,7 +37,7 @@ export async function runpodTaklit(url, init, kayit, { pods = [], bakiye = 10, s
     pods: { pods: pods.map((p) => bicim(p)), pagination: { hasNextPage: false, nextCursor: null } },
     billing: { balanceAmount: bakiye, billingMode: "PREPAID" },
     account: { spendRate: { limit: 80, current: saatlik }, serverlessWorkers: { limit: 10 } },
-    catalog: { gpus: [{ id: "NVIDIA A40", name: "A40", memory: 48, price: { secure: 0.59, community: 0.35 } }] },
+    catalog: { gpus: [{ id: "NVIDIA A40", name: "A40", memory: 48, price: { secure: 0.59 } }, { id: "NVIDIA H100 80GB HBM3", name: "H100 SXM", memory: 80, price: { secure: 4.39 } }] },
     "network-volumes": { networkVolumes: [{ id: "esp5gmxb9r", name: "disk", size: 600, dataCenter: "CA-MTL-1", type: "HIGH_PERFORMANCE" }], pagination: { hasNextPage: false } },
   }[kaynak];
   assert.ok(yanit, `beklenmeyen RunPod yolu: ${url}`);

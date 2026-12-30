@@ -44,6 +44,7 @@ import { kusurKomutu } from "./kusur_soyle.js";
 import { kapiAcik, kapiBildirimi, kapidaDurur, kapiOnerisi, kusurKareleri } from "./kalite_kapisi.js";
 import { haftalikYedek, yedekDosyasi, yedekKomutu } from "./yedek.js";
 import { muzigimDosyasi, muzigimKomutu, muzigimYaniti } from "./muzigim.js";
+import { BEKLEME_SOZU, beklemeyeAl, beklemeyiBirak, BIRAK, podBekle } from "./pod_bekle.js";
 import { bekleyenOrnekler, sesDosyasi, sesimDuyuldu, sesimKaydi, sesimKomutu, sesimOrnegi, sesimYaniti } from "./sesim.js";
 import { isteyenYorum, yorumHaberi, yorumKomutu, yorumYaniti } from "./yorum.js";
 import { ceviriKomutu, siradakiniCevir } from "./ceviri.js";
@@ -75,7 +76,7 @@ import { ornekHikaye } from "./ornek.js";
 import { adaysizOrnek, EMIR_ACIK_FINAL, EMIR_ACIK_SON, emirBasamak, emirDenetle, emirEksigi, emirGoruntu, EMIR_FINALI, EMIR_KISI_YER, emirKonusu, emirMetni, EMIR_SONU, emreUydur, eksikKusuru, eksikSozler, istekCoz, istenenSozler, istenenTekSoz, sahneIstegi, sahneleriAyir, sigacakSahne, sozluKonu, sozuKoru } from "./istek.js";
 import { kocDurumu, kocSatiri, kocYenile } from "./koc.js";
 import { ayniSoz, benzeyen, SOZ_HAFIZASI, tekrarUyarisi } from "./tekrar.js";
-import { agDiskleri, EN_AZ_BELLEK_GB, gpuFiyatlari, KART, kartBos, podDurdur, podListesi, podSil, podSurdur, runpodHesap, v2Yetkisi, yeniPodOlustur } from "./runpod.js";
+import { agDiskleri, gpuFiyatlari, KART, kartMi, KART_SAAT, podDurdur, podListesi, podSil, podSurdur, runpodHesap, v2Yetkisi, yeniPodOlustur } from "./runpod.js";
 
 // Cloudflare waitUntil yanittan sonra en fazla 30 sn calisir; AI cagrilari bu butcenin altinda kalmali.
 const AI_BUTCE_MS = 24000;
@@ -170,34 +171,34 @@ async function uretimPoduAc(env, ikinci = false) {
   }
   const engel = !ikinci && (await onKontrol(env, bakiye, await kuyrukOku(env).catch(() => []), await kvGet(env, "uretim_gecmis", [], "json")).catch(() => null));
   if (engel) return { ok: false, ikinci: "▶️ Yine de Üret", not: `⚠️ Pod açılmadı. ${engel}\nYine de üretilsin dersen Telegram'daki "Yine de Üret" düğmesine bas.` };
-  const duran = (dar) => !env.ESKI_POD_OLMAZ && pods.find((p) => String(p.name || "").startsWith("mert-engine") && (p.memoryInGb < EN_AZ_BELLEK_GB) === dar);
-  const surdur = async (p) => {
-    if (!p) return null;
-    const { ok, belirsiz } = await podSurdur(env, p.id);
-    if (ok) return { ok: true, not: `🟢 Pod başlatıldı: ${p.name} (${p.id})${p.machine?.gpuDisplayName === "L40S" ? "" : YEDEK_NOTU}${darNotu(p)}` };
-    return belirsiz ? { ok: false, not: `⏳ RunPod yanıt vermedi, ${p.name} açılmış olabilir. İkinci pod açmadım, birazdan yeniden dene.` } : null;
-  };
-  const ac = async (bellek) => {
-    const { pod, hata, bosYok } = await yeniPodOlustur(env, bellek);
-    if (pod?.id) return { ok: true, not: `🟢 Yeni A40 pod açıldı: ${pod.name} (${pod.id})${YEDEK_NOTU}${darNotu(pod)}` };
-    return bosYok && bellek ? null : { ok: false, not: `⏳ A40 açılamadı: ${hata}` };
-  };
-  if (await kartBos(env, KART)) {
-    const { pod, belirsiz, hata } = await yeniPodOlustur(env, EN_AZ_BELLEK_GB, KART, "mert-engine-l40s-auto");
-    if (pod?.id) return { ok: true, not: `🟢 Yeni L40S pod açıldı: ${pod.name} (${pod.id})` };
-    if (belirsiz) return { ok: false, not: `⏳ L40S açılamadı: ${hata}` };
+  const duran = !env.ESKI_POD_OLMAZ && pods.find((p) => String(p.name || "").startsWith("mert-engine") && kartMi(p));
+  if (duran) {
+    const { ok, belirsiz } = await podSurdur(env, duran.id);
+    if (ok) return { ok: true, not: `🟢 Pod başlatıldı: ${duran.name} (${duran.id})` };
+    if (belirsiz) return { ok: false, belirsiz, not: `⏳ RunPod yanıt vermedi, ${duran.name} açılmış olabilir. İkinci pod açmadım, birazdan yeniden dene.` };
   }
-  // Dar bellekli makine yalnız başkası yoksa kullanılır: yedek video modeli orada düşebilir.
-  return (await surdur(duran(false))) || (await ac(EN_AZ_BELLEK_GB)) || (await surdur(duran(true))) || ac(0);
+  const { pod, hata, bosYok, belirsiz } = await yeniPodOlustur(env);
+  if (pod?.id) return { ok: true, not: `🟢 Yeni H100 pod açıldı: ${pod.name} (${pod.id})` };
+  if (!bosYok || !(await uretilecekVar(env))) return { ok: false, belirsiz, not: `⏳ H100 açılamadı: ${hata}` };
+  await beklemeyeAl(env, kvGet, ikinci);
+  return { ok: false, bekliyor: true, not: BEKLEME_SOZU };
 }
-const YEDEK_NOTU = "\nDiskin merkezinde boş L40S yoktu, bu video A40'la çiziliyor.";
-const darNotu = (p) => (p.memoryInGb < EN_AZ_BELLEK_GB ? `\nBelleği ${p.memoryInGb} GB, ${EN_AZ_BELLEK_GB} GB'lık boş makine yoktu.` : "");
+/** Podun üreteceği bir iş duruyor mu: kuyruk, süren Oto-Fabrika ya da istenmiş ses örneği. */
+const uretilecekVar = async (env) => (await kuyrukOku(env)).length > 0 || (await fabrikaKalan(env)) > 0 || (await bekleyenOrnekler(env, kvGet, NABIZ_SINIR_MS)).length > 0;
 
 async function kvGet(env, key, varsayilan = null, type = "text") {
   if (!env.CHAT_MEMORY) return varsayilan;
   const v = await env.CHAT_MEMORY.get(key, { type }).catch(() => null);
   return v ?? varsayilan;
 }
+
+// Boş H100 beklenen üretim (pod_bekle.js): düğmelerle aynı kilitten geçer, aynı anda iki pod açılmaz.
+const bekleyeniDene = async (env, acik) =>
+  podBekle(panelOrtami(env, env.TELEGRAM_USER_ID), { acik, isVar: await uretilecekVar(env) }, async (ikinci) => {
+    let pod;
+    await tekSefer(env, "pod", async () => (pod = await uretimPoduAc(env, ikinci)));
+    return pod;
+  });
 
 // Panel, daemon ve kuyruk aynı varsayılanı okur: ayarlanmamışsa MANUEL (onaysız herkese açık yayın yok).
 async function yayinModu(env) {
@@ -4004,18 +4005,16 @@ async function ytGizlilik(token, videoId, hedef) {
 const renderPodMenu = (env, chatId, messageId, header = "") => podEkrani(panelOrtami(env, chatId, messageId), header);
 
 async function renderGpuList(env, chatId, messageId) {
-  const wanted = ["A40", "RTX 4090", "RTX A6000", "L40S", "A100 PCIe", "H100"];
-  const all = await gpuFiyatlari(env);
-  const picked = all.filter((g) => wanted.some((w) => String(g.displayName || "").includes(w)));
+  const picked = (await gpuFiyatlari(env)).filter((g) => g.id === KART);
 
-  const lines = ["💸 CANLI RUNPOD GPU FİYATLARI (saatlik):"];
+  const lines = ["💸 CANLI RUNPOD FİYATI (saatlik):"];
   for (const g of picked.slice(0, 10)) {
     const p = g.securePrice || g.communityPrice;
     const priceStr = p ? `$${Number(p).toFixed(2)}/sa` : "—";
     lines.push(`• ${g.displayName} (${g.memoryInGb} GB): ${priceStr}`);
   }
   lines.push("");
-  lines.push("Not: Pod, ağ diskinle aynı merkezde (CA-MTL-1) açılır: boş L40S varsa onunla, yoksa A40'la.");
+  lines.push("Pod yalnız bu kartla, ağ diskinin merkezinde (CA-MTL-1, Montreal) açılır.");
 
   await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, lines.join("\n"), {
     inline_keyboard: [
@@ -4102,51 +4101,25 @@ async function runCommand(cmdText, env, chatId, messageId) {
   if (await ozellikKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await yarimKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
 
-  if (cmd === "/yeni_pod") {
-    const wanted = ["A40", "RTX 4090", "RTX A6000", "L40S", "A100 PCIe", "H100"];
-    const picked = (await gpuFiyatlari(env)).filter((x) =>
-      wanted.some((w) => String(x.displayName || "").includes(w))
-    );
-    const rows = picked.slice(0, 6).map((x) => {
-      const pr = x.securePrice || x.communityPrice;
-      const ps = pr ? `$${Number(pr).toFixed(2)}/sa` : "—";
-      return [
-        {
-          text: `${x.displayName} (${x.memoryInGb}GB) • ${ps}`,
-          callback_data: `/onay_pod ${x.id}`,
-        },
-      ];
-    });
-    rows.push([{ text: "⬅ Podlara Dön", callback_data: "/podlar" }]);
-    await tgRender(
-      env.TELEGRAM_BOT_TOKEN,
-      chatId,
-      messageId,
-      "➕ YENİ POD OLUŞTUR\nGPU seç (onay ekranı açılır):",
-      { inline_keyboard: rows }
-    );
-    return;
-  }
-
-  if (cmd === "/onay_pod" || cmd === "/olustur_pod") {
+  // Eski mesajlardaki "/onay_pod NVIDIA A40" düğmeleri de H100 açar.
+  if (cmd === "/yeni_pod" || cmd === "/onay_pod" || cmd === "/olustur_pod") {
     const [acik] = await uretimPodlari(env, (await podListesi(env)).pods);
     if (acik) {
-      await renderPodMenu(env, chatId, messageId, `⚠️ Yeni pod açılmadı: ${acik.name} (${acik.id}) zaten üretiyor. İkinci pod aynı videoyu bir daha üretir, ücret iki kat yazar. Başka kart istiyorsan önce onu kapat.`);
+      await renderPodMenu(env, chatId, messageId, `⚠️ Yeni pod açılmadı: ${acik.name} (${acik.id}) zaten üretiyor. İkinci pod aynı videoyu bir daha üretir, ücret iki kat yazar.`);
       return;
     }
   }
 
-  if (cmd === "/onay_pod") {
-    const gpuTypeId = parts.slice(1).join(" ");
+  if (cmd === "/yeni_pod" || cmd === "/onay_pod") {
     await tgRender(
       env.TELEGRAM_BOT_TOKEN,
       chatId,
       messageId,
-      `⚠️ YENİ POD ONAYI\nGPU: ${gpuTypeId}\nDisk: mevcut esp5gmxb9r ağ diski\n\nBaşlatılsın mı?`,
+      `⚠️ YENİ POD ONAYI\nKart: H100 (80 GB), saati $${KART_SAAT}\nDisk: mevcut esp5gmxb9r ağ diski\n\nBaşlatılsın mı?`,
       {
         inline_keyboard: [
           [
-            { text: "✅ Evet, Aç", callback_data: `/olustur_pod ${gpuTypeId}` },
+            { text: "✅ Evet, Aç", callback_data: "/olustur_pod" },
             { text: "❌ İptal", callback_data: "/podlar" },
           ],
         ],
@@ -4156,9 +4129,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
   }
 
   if (cmd === "/olustur_pod") {
-    const iste = (bellek) => yeniPodOlustur(env, bellek, parts.slice(1).join(" "), "mert-engine-auto");
-    const genis = await iste(EN_AZ_BELLEK_GB);
-    const { pod, hata } = genis.bosYok ? await iste(0) : genis;
+    const { pod, hata } = await yeniPodOlustur(env);
     const note = pod ? `✅ Pod açıldı: ${pod.name} (${pod.id}) — ${pod.desiredStatus}` : `❌ Pod açılamadı: ${hata}`;
     await renderPodMenu(env, chatId, messageId, note);
     return;
@@ -4244,7 +4215,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
   if (cmd === "/ac") {
     if (podId) {
       const { pods } = await podListesi(env);
-      const uretimPodu = String(pods.find((p) => p.id === podId)?.name || "").startsWith("mert-engine");
+      const secilen = pods.find((p) => p.id === podId), uretimPodu = String(secilen?.name || "").startsWith("mert-engine");
       const [acik] = (await uretimPodlari(env, pods)).filter((p) => p.id !== podId);
       // İki üretim podu aynı videoyu iki kez üretir. Başka adlı pod deneme içindir: iki ücreti Mert bilerek onaylar.
       if (acik && (uretimPodu || parts[2] !== "evet")) {
@@ -4254,6 +4225,10 @@ async function runCommand(cmdText, env, chatId, messageId) {
           await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, `${not}\nBunu da açarsan iki podun ücreti birden yazar.`, {
             inline_keyboard: [[{ text: "🟢 Yine de Aç", callback_data: `/ac ${podId} evet` }, { text: "Vazgeç", callback_data: "/podlar" }]],
           });
+        return;
+      }
+      if (uretimPodu && !kartMi(secilen)) {
+        await renderPodMenu(env, chatId, messageId, `${secilen.name} H100 değil, açılmadı.\n${(await uretimPoduAc(env)).not}`);
         return;
       }
       const { ok, hata, belirsiz } = await podSurdur(env, podId);
@@ -4442,10 +4417,18 @@ async function runCommand(cmdText, env, chatId, messageId) {
     return;
   }
 
+  if (cmd === "/uret_baslat" && parts[1] === "birak") {
+    await beklemeyiBirak(env);
+    await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, "✖️ Beklemeyi bıraktım. İşlerin kuyrukta duruyor, istediğinde başlatırsın.", {
+      inline_keyboard: [[{ text: "▶️ Şimdi Dene", callback_data: "/uret_baslat" }, { text: "📋 Kuyruk", callback_data: "/uret_liste" }]],
+    });
+    return;
+  }
+
   if (cmd === "/uret_baslat") {
     const kuyruk = await kuyrukOku(env);
     const ornek = (await bekleyenOrnekler(env, kvGet)).length ? "🎤 Klonlanan sesin örneği hazırlanıyor, birkaç dakikada buraya gelir.\n" : "";
-    const { ok, not, ikinci } = kuyruk.length || ornek ? await uretimPoduAc(env, parts[1] === "ikinci") : { ok: false, not: "Kuyruk boş, önce bir video ekle." };
+    const { ok, not, ikinci, bekliyor } = kuyruk.length || ornek ? await uretimPoduAc(env, parts[1] === "ikinci") : { ok: false, not: "Kuyruk boş, önce bir video ekle." };
     await tgRender(
       env.TELEGRAM_BOT_TOKEN,
       chatId,
@@ -4456,7 +4439,9 @@ async function runCommand(cmdText, env, chatId, messageId) {
           [
             ok || !(kuyruk.length || ornek)
               ? { text: "🪄 Yeni Video", callback_data: "/uret_sihirbaz" }
-              : { text: "🔄 Tekrar Dene", callback_data: "/uret_baslat" },
+              : bekliyor
+                ? BIRAK
+                : { text: "🔄 Tekrar Dene", callback_data: "/uret_baslat" },
             { text: "📋 Kuyruk", callback_data: "/uret_liste" },
           ],
           ...(ikinci ? [[{ text: ikinci, callback_data: "/uret_baslat ikinci" }]] : []),
@@ -5974,7 +5959,7 @@ export default {
       // Üretim sürerken alarm verme; 40 dk'dır ses çıkmıyorsa pod unutulmuş/takılmış demektir.
       const uretiyor = uretiyorMu(await uretimDurumu(kvGet, env)) || (await surumSuruyor(env, kvGet));
       const sesli = await sessizPodlariDurdur(env, me.pods || []);
-      const isVar = uretiyor || (await kuyrukOku(env)).length > 0 || (await fabrikaKalan(env)) > 0 || (await bekleyenOrnekler(env, kvGet, NABIZ_SINIR_MS)).length > 0;
+      const isVar = uretiyor || (await uretilecekVar(env));
       const acik = await bostaKalaniKapat(panelOrtami(env, env.TELEGRAM_USER_ID), sesli, isVar);
       // Yeni açılan pod modelleri yüklerken ses çıkarmaz: ilk 25 dakikada unutulmuş sayılmaz.
       const yasi = await Promise.all(acik.map(async (p) => Date.now() - Number(await kvGet(env, `pod_ilk:${p.id}`, "0"))));
@@ -6001,6 +5986,7 @@ export default {
     }
     // Para güvenliği yukarıda bitti; rapor ve hatırlatmalar ondan sonra.
     const uretenler = liste && (await uretimPodlari(env, liste.pods));
+    if (liste) await bekleyeniDene(env, uretenler.length > 0).catch(yakala);
     await panelZamanlayici(panelOrtami(env, env.TELEGRAM_USER_ID), liste ? liste.bakiye : null, uretenler && uretenler.length, (uretenler || []).reduce((t, p) => t + (Number(p.costPerHr) || 0), 0)).catch(yakala);
     await diskZamanlayici(panelOrtami(env, env.TELEGRAM_USER_ID), liste?.bakiye).catch(yakala);
     await yarimZamanlayici(panelOrtami(env, env.TELEGRAM_USER_ID)).catch(yakala);

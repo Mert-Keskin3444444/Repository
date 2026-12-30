@@ -68,6 +68,7 @@ const ORTAK = new Set([
   "key_deneyen_bot",
   "key_deneyen_site",
   "site_nesil",
+  "pod_bekliyor",
 ]);
 
 /** Durable Object: 200 değer, 204 silinmiş, 404 hiç yazılmamış. */
