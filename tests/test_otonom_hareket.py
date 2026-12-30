@@ -1,5 +1,7 @@
 import os, re, sys
 
+import pytest
+
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "video"))
 import otonom_hareket as oh  # noqa: E402
 
@@ -145,7 +147,7 @@ def test_ayrinti_planinda_kisiler_yazilmaz_yer_kalir():
     x = BAS + "Second character: a boy in a red coat. " + NESNE + "The card slides into the slot. Macro insert shot of the bank card, gentle push-in." + SON
     m = oh.hareket_metni([x, A])
     assert m[x].startswith("The card slides into the slot. Macro insert shot of the bank card") and m[x].endswith("A stormy harbor with wet stone.")
-    assert "blue jacket" not in m[x] and "red coat" not in m[x] and "Key object" not in m[x] and "blue jacket" in m[A]
+    assert "blue jacket" not in m[x] and "red coat" not in m[x] and "Key object: the bank card, a thin blue plastic card. A stormy" in m[x] and "blue jacket" in m[A]
     # Yüz yakın planı ayrıntı değildir: kahraman yazılır
     y = BAS + "He strains against the rope. A close-up of the face, 85mm lens." + SON
     assert "blue jacket" in oh.hareket_metni([y, A])[y]
@@ -186,7 +188,7 @@ def test_tek_sahnede_ana_nesne_mekana_karismaz():
         kahraman, bas, ozel, _, _ = oh.sahneleri_ayir([x])
         assert (kahraman, bas) == ("A young man in a blue jacket.", BAS.strip())
         assert ozel == ["He pushes the card into the lock. A tracking shot follows."]
-        assert oh.hareket_metni([x])[x].startswith(f"{kim} pushes the card into the lock.") and "Key object" not in oh.hareket_metni([x])[x]
+        assert oh.hareket_metni([x])[x].startswith(f"{kim} pushes the thin blue plastic card into the lock.") and "Key object" not in oh.hareket_metni([x])[x]
 
 
 def test_ana_nesne_klip_boyunca_ayni_kalsin_diye_yazilir(monkeypatch):
@@ -200,14 +202,15 @@ def test_ana_nesne_klip_boyunca_ayni_kalsin_diye_yazilir(monkeypatch):
         return [oh.hareket_metni(s, tam_yer=True)[x] for x in s]
     olaylar = ("He holds the wooden box against his chest and smiles.", "He opens the wooden box and gasps.", "He looks up at the sky and waits.",
                "He leans back. He laughs. He nods. The box lies on the ground with its brass clasp broken.", "He pulls it closer and shivers.")
+    monkeypatch.setenv("MERT_NESNE_METNI", "0")
     kapali = metin(*olaylar)
     assert not any("clasp" in x or "Key object" in x for x in kapali)
-    monkeypatch.setenv("MERT_NESNE_METNI", "1")
+    monkeypatch.delenv("MERT_NESNE_METNI")
     duran, acilan, gorunmeyen, anlatan, zamir = metin(*olaylar)
     # Boyu yazılmaz: ekmekten söz etmek klibe ekmek getirebilir. Hâli (closed) de yazılmaz: ilk karede zaten görünür
     assert "Key object: the wooden box, a palm-sized cedar box with a brass clasp. A narrow stone street" in duran and "bread" not in duran
     # Hâli değişen, karede olmayan ya da yalnız zamirle anılan nesnenin tarifi yazılmaz; sahnenin kendi cümlesi varsa o yazılır
-    assert (acilan, gorunmeyen, zamir) == (kapali[1], kapali[2], kapali[4])
+    assert (acilan, gorunmeyen, zamir) == (kapali[1].replace("the wooden box", "the cedar wooden box"), kapali[2], kapali[4])
     assert "The box lies on the ground with its brass clasp broken. A narrow stone street" in anlatan and "Key object" not in anlatan
 
 
@@ -323,3 +326,23 @@ def test_uc_kisilik_sahnenin_klibi_ucunu_de_anlatir():
     assert f"Second character: {ogul} Third character: {nine}" in klip
     tek = oh.hareket_metni(sahneler[1:])[sahneler[1]]                      # tek sahneli video da işareti olaya karıştırmaz
     assert "hugs the boy and the grandmother. Medium wide shot from the knees up" in tek and tek.count("Third character:") == 1
+
+
+@pytest.mark.parametrize("tarif, olay, beklenen", [
+    ("the sulfur bottle, a short thick glass bottle, deep amber, with a single cracked seam.", "He snaps the bottle, crushing it against the rim. The bottle is gone.",
+     "He snaps the short thick glass bottle, crushing it against the rim. The bottle is gone."),
+    ("the sulfur bottle, a short thick glass bottle, deep amber.", "He pours the last drop from the broken bottle.", "He pours the last drop from the broken short thick glass bottle."),
+    ("the bank card, a thin deep blue plastic card with a silver chip.", "He breaks the bank card in two.", "He breaks the thin deep blue plastic bank card in two."),
+    ("the oil lantern, an unlit iron lantern with green glass.", "The oil lantern goes out.", "The iron oil lantern goes out."),
+    ("the paper tube, a sheet of cream paper rolled into a tight narrow tube.", "He opens the paper tube.", "He opens the paper tube."),
+    ("the sulfur bottle, a short thick glass bottle.", "He snaps the bottle cap off.", "He snaps the bottle cap off."),
+    ("the medicine box, a palm-sized box.", "He opens the medicine box.", "He opens the medicine box.")])
+def test_hali_degisen_esya_bicimiyle_anilir(tarif, olay, beklenen):
+    """Kırılan kısa şişe klibin sonunda uzun boyunlu bir bira şişesi olarak geri geldi (30 Aralık, alz5c0g9)."""
+    assert oh._bicimiyle(tarif, olay) == beklenen
+
+
+def test_nesne_cumlesi_yarim_kalmaz():
+    assert oh._nesne_cumlesi("the honey bowl, a shallow bronze bowl with a dented rim, half filled with thick honey.", "She lifts the honey bowl.", "She lifts the honey bowl.") == (
+        "Key object: the honey bowl, a shallow bronze bowl with a dented rim.")
+    assert "rolled into a tight narrow tube" in oh._nesne_cumlesi("the paper tube, a sheet of paper rolled into a tight narrow tube.", "He holds the paper tube.", "")

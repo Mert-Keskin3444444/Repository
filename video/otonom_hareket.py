@@ -79,11 +79,11 @@ _YER = re.compile(r"\b(?:takes place|interior|inside|elsewhere|village|city|town
                   r"evening|dusk|dawn|twilight|sunset|sunrise)\b", re.I)
 EYLEM_SOZCUK, GORUNUM_SOZCUK, YER_SOZCUK = 70, 45, 25
 # Ana nesnenin tarifi klibe giden metinde yoktu: balıkçının sandalındaki branda metinde geçmeyince 2,3. saniyede kayboldu (25 Aralık,
-# gerçek kart). Etkisi kartta ölçülene kadar kapalı; MERT_NESNE_METNI=1 açar.
+# gerçek kart); ilk karesinde kısa ve kalın çizilen kehribar şişe klip içinde uzun bir bira şişesine döndü (30 Aralık, alz5c0g9, 0,05 ve 1,5. saniye). MERT_NESNE_METNI=0 kapatır.
 _BOYU = re.compile(r",?\s*\b(?:(?:about|roughly|nearly|almost) )?(?:as [\w-]+ as|the size of|no (?:bigger|larger) than)\b[^,.]*", re.I)
 # Tarifteki hâl sözü ilk karede zaten görünür, sahne onu her fiille bozabilir ("reads the letter", "the lantern glows"): hiç yazılmaz.
 _HALI = re.compile(r"\s*\b(?:(?:tightly|firmly|still|half|partly|neatly|carefully)[ -])?(?:(?:sealed|filled|wrapped|packed)(?: (?:with|in|by) (?!(?:with|and (?:an?|its|two))\b)[^\s,.]+(?: (?!(?:with|and (?:an?|its|two))\b)(?=\w)[^\s,.]+)*)?|"
-                   r"stuffed(?: full)?|closed|open(?:ed)?|shut|(?:un)?(?:locked|lit|folded|rolled|opened)(?: up)?|glowing|burning|flickering|intact|unbroken|empty|full(?! moon))(?= |,|\.|$)", re.I)
+                   r"stuffed(?: full)?|closed|open(?:ed)?|shut|(?:un)?(?:locked|lit|folded|rolled|opened)(?: up)?(?! into\b)|glowing|burning|flickering|intact|unbroken|empty|full(?! moon))(?= |,|\.|$)", re.I)
 _BOL = re.compile(r"[,.;]|\b(?:with|on|in|of|and|at|for|by|over|under|that|its|an?|the|one|two|[\w-]+ed)\b", re.I)
 _PARCA_DEGIL = set("half side sides end ends top bottom back front edge edges middle center surface size shape color pattern light hand".split())
 # Nesnenin hâlini değiştiren iş: tarifi ("a closed box", "an unlit lantern") artık doğru olmayabilir. Fiil nesnenin hemen önünde ya da
@@ -171,7 +171,25 @@ def _nesne_cumlesi(tarif: str, sahne: str, eylem: str) -> str:
     yalin = _HALI.sub("", tarif)
     if yalin != tarif:                                              # "an unlit brass lamp" -> "a brass lamp"
         yalin = re.sub(r"\ban? (?=(\w))", lambda m: "an " if m[1].lower() in "aeiou" else "a ", yalin, count=1)
-    return "Key object: " + _kisalt(ad + virgul + re.sub(r"\s+", " ", yalin), GORUNUM_SOZCUK)
+    return "Key object: " + _kisalt(ad + virgul + re.sub(r"[\s,]+\.", ".", re.sub(r"\s+", " ", yalin)), GORUNUM_SOZCUK)
+
+
+# "The bottle cap", "the box lid": ardından gelen söz asıl eşyadır
+_BASKA_AD = r"(?:caps?|lids?|necks?|racks?|shelf|shelves|corks?|stand|holder|rims?|shop|store|maker|edges?|handles?|glass)"
+
+
+def _bicimiyle(tarif: str, eylem: str) -> str:
+    """Hâli değişen ana nesne eylemde biçimiyle anılır: "He snaps the bottle" -> "He snaps the short thick glass bottle", "the broken
+    bottle" -> "the broken short thick glass bottle". Tarif cümlesi o sahnede yazılmaz (kırılan şişe sağlam anlatılmasın); biçimi hiç yazmayınca kırılan
+    kısa şişe klibin sonunda uzun boyunlu bir şişe olarak geri geldi (30 Aralık, alz5c0g9)."""
+    ad, _, ayrinti = tarif.partition(",")
+    ad = ad.lower().split()[ad.lower().split()[0] in ("the", "a", "an"):]
+    m = re.match(rf"\s*(?:an?|one)\s+((?:(?!(?:of|with|into|in|on|and|for|to|from|by|like)\b)[\w-]+,?\s+)+?){re.escape(ad[-1])}\b", ayrinti, re.I)
+    sifat = [x for x in re.split(r",?\s+", _HALI.sub("", f" {m[1]}").strip()) if x and x.lower() not in ad and not re.search(r"-(?:sized|long|high|tall|wide)$", x)] if m else []
+    if not sifat:
+        return eylem
+    onceki = "".join(rf"(?:{re.escape(x)}\s+)?" for x in ad[:-1])
+    return re.sub(rf"\b(the(?:\s+(?:broken|cracked|shattered|crushed|torn|open|opened|empty))?)\s+({onceki}{re.escape(ad[-1])})\b(?!['’-]|\s+(?:of|{_BASKA_AD})\b)", lambda x: f"{x[1]} {' '.join(sifat)} {x[2]}", eylem, count=1, flags=re.I)
 
 
 def _gorunum(kahraman: str, ikinci: str, yer: str, ayrinti: bool = False, tam_yer: bool = False, nesne: str = "", ucuncu: str = "") -> str:
@@ -286,7 +304,7 @@ def hareket_metni(sahneler: list[str], kare: bool = True, tam_yer: bool = False,
     yazilan = [ic_hava(s) for s in farkli]          # ilk karede pencerenin dışında kalan yağmur klipte de içeri yağmasın
     kahraman, bas, ozel, son, yerler = sahneleri_ayir(yazilan)
     kisiler, ucunculer = ikinci_ayir(yazilan)[1], ucuncu_ayir(yazilan)[1]
-    nesneler = nesne_ayir(yazilan)[1] if os.environ.get("MERT_NESNE_METNI", "").strip() == "1" else [""] * len(farkli)
+    nesneler = nesne_ayir(yazilan)[1] if os.environ.get("MERT_NESNE_METNI", "").strip() != "0" else [""] * len(farkli)
     stil = _temizle(_DURAGAN.sub("film footage", son))
     sonuc = {}
     for s, o, yer, ikinci, ucuncu, nesne in zip(farkli, ozel, yerler, kisiler, ucunculer, nesneler):
@@ -316,6 +334,8 @@ def hareket_metni(sahneler: list[str], kare: bool = True, tam_yer: bool = False,
             tarif, ikinci = " ".join([ikinci[:1].upper() + ikinci[1:], *_dunya(_cumleler(tarif))]), ""
         if giyilen and ikinci and not ayrinti:      # bekçinin paltosu bu sahnede çocuğun üstünde
             ikinci = f"{ikinci} {giyilen}"
-        sonuc[s] = " ".join(x for x in (eylem, _tempo(eylem), stil, _gorunum(tarif, ikinci, yer, ayrinti, tam_yer,
-                                                                                _nesne_cumlesi(nesne, sahne, eylem), "" if ayrinti else ucuncu)) if x)
+        esya = _nesne_cumlesi(nesne, sahne, eylem)
+        if nesne and not esya:
+            eylem = _bicimiyle(nesne, eylem)
+        sonuc[s] = " ".join(x for x in (eylem, _tempo(eylem), stil, _gorunum(tarif, ikinci, yer, ayrinti, tam_yer, esya, "" if ayrinti else ucuncu)) if x)
     return {s: esya_yaz(m, kahraman or bas) for s, m in sonuc.items()}
