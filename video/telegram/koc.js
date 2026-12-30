@@ -138,7 +138,7 @@ export const kocSatiri = (koc) => (koc?.ders && Date.now() - koc.ts < DERS_OMRU 
 /** Video kartının satırları; ölçüm yoksa null. */
 export const izlenmeSatiri = (koc, id) => {
   const v = koc?.videolar?.[id];
-  if (v && koc.hata === "403") return "⏱ İzlenme süresi okunamıyor: YouTube oturumunda izlenme raporu izni yok.";
+  if (v && koc.hata === "403") return "⏱ İzlenme süresi okunamıyor: YouTube oturumunda izlenme raporu izni yok. Ayarlar → Sistem → Anahtarlar'dan YouTube'u yeniden bağlayınca açılır.";
   const t = v?.terk;
   return [
     v?.yuzde > 0 && `⏱ Ortalama ${v.sn} saniye izlendi (%${v.yuzde})`,
