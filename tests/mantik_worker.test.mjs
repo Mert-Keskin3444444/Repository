@@ -287,3 +287,12 @@ test("köpeğin kabı köpek sayılmaz: film köpekliyse eşyanın adından hayv
   const p = olc(paket([SAHNELER[0], "He pushes the pot, jaw clenched. The dog bowl rattles beneath the falling stone. A waist-up medium shot follows him at eye level.", "He hugs the dog beside the forge, boots planted wide. A medium wide shot follows them at eye level."], { ikinci: KOPEK }));
   assert.deepEqual(p.sahneler.map((y) => /Second character: the dog/.test(y.prompt)), [false, false, true]);
 });
+
+test("aynı yere iki renk gün ışığı yazılmaz: soluk mavi ışığın yanında tarzdan kopyalanan sarı güneş rengini bırakır", () => {
+  const film = (isik) => olc(paket(SAHNELER, { dunya: `A vast ancient stone chamber with cracked mosaics. The workbench lies on the left, the brick forge stands on the right. ${isik}` })).sahneler[0].prompt;
+  const x = film("Pale blue daylight filters through ceiling cracks, hazy air, warm natural sunlight hitting the stone surfaces.");
+  assert.match(x, /Pale blue daylight filters through ceiling cracks/);
+  assert.doesNotMatch(x, /warm natural sunlight/i);
+  assert.match(film("Warm natural sunlight filters through ceiling cracks, hazy air."), /Warm natural sunlight filters/);
+  assert.match(film("Night, cool blue moonlight through a high window, dim warm tungsten lamp light."), /cool blue moonlight through a high window, dim warm tungsten lamp light/);
+});
