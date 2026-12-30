@@ -112,4 +112,58 @@ export function sonukLamba(dunya, sahneler) {
   return sahneler.map((x) => String(x || "").replace(isik, (tam, sifat) => (/^[A-Z]/.test(tam) ? ((y) => y[0].toUpperCase() + y.slice(1))(`${sifat || "soft "}light`) : `${sifat || "soft "}light`)));
 }
 
-export const MANTIK_KURALLARI = [kimyasalli, ZEHIR, KATILAN, YENEN, KATAR, ONLEYEN, kirilanEsya, JSON.stringify(KIRAR.map(String)), ONARIR, BOZUK, PARCA, BASKASI, geriGelen, parcaPlani, RENK, MALZEME, KIRILMAZ, sorulupGorunmeyen, JSON.stringify(ISLER), MECAZ, ATAR, sonukLamba, SONUK].map(String);
+// ───────── Üstünde durulan tekne dünyada yazar, takılan pervane dönmez ─────────
+// "The stormy harbor lies on the left, the wooden pier stands on the right": balıkçı "the tilting deck" üstündeydi ama tekneyi hiçbir alan
+// anlatmıyordu; her sahnede başka tekne ya da iskele çizilirdi. Yalnız konunun küçük teknesi tanınır, gemiye dokunulmaz.
+const TEKNELI = /(?<!\p{L})(?:tekne(?!k|r)|yelkenli)/u;
+const TEKNE = /\b(?:\w*boats?|\w*ships?|vessel|trawler|yacht|schooner|ferry|raft|skiff|dinghy|deck)\b/i;
+const GUVERTE = /\b(?:the|his|her|their)\s+(?:[\w-]+,?\s+){0,2}deck\b(?!\s+(?:of\s+(?:cards|the\s+(?:bus|house|bridge|cabin))|chair))/i;
+export function guvertede(p, konu) {
+  const k = kucuk(konu), dunya = String(p?.dunya || "").trim();
+  if (!dunya || !Array.isArray(p.sahneler) || !TEKNELI.test(k) || /^interior\b/i.test(dunya)) return p;
+  if (TEKNE.test([dunya, p.karakter, p.nesne?.ad, p.nesne?.tarif].join(" ")) || p.sahneler.some((x) => String(x?.yer || "").trim()) || !p.sahneler.some((x) => GUVERTE.test(String(x?.prompt || "")))) return p;
+  const tekne = /yelkenli/.test(k) ? "small white wooden sailboat" : /balıkçı/.test(k) ? "small weathered white fishing boat" : "small weathered white wooden boat";
+  return { ...p, dunya: `The wet wooden deck of a ${tekne}. ${dunya}` };
+}
+// "Teknenin pervanesine dolanan ağları keser" konusunda sahneler "the spinning propeller" yazdı: adam dönen pervaneye elini uzatıyordu.
+const TAKILI = /(?<!\p{L})(pervane|çark(?!ı?felek|ı?feleğ)|dişli)\p{L}*\s+(?:dolan|takıl|sıkış)/u;
+const DONEN = /\b(?:spinning|churning|whirling|whirring|rotating|turning)\s+(propeller|blades?|gears?|cogs?|wheel)\b/gi;
+export function takiliCark(p, konu) {
+  if (!TAKILI.test(kucuk(konu)) || !Array.isArray(p?.sahneler)) return p;
+  const son = p.sahneler.length - 1; // sonunda kurtulan pervane dönebilir
+  return { ...p, sahneler: p.sahneler.map((x, i) => (i < son && x?.prompt ? { ...x, prompt: String(x.prompt).replace(DONEN, "jammed $1") } : x)) };
+}
+
+// ───────── Olayda kahramanla birlikte iş gören, görüntüden düşmez ─────────
+// "İki çocuk ve köpekleri küreyi itiyor" olayının prompt'unda tek çocuk, "robot çocuklara tutunarak" olayınınkinde yalnız robot vardı. Uzaktan
+// görülen, koşulan, aranan canlı bilerek kadraj dışında kalabilir: yalnız aynı işi gören, tutunulan, kucaktaki canlı sorulur.
+const UZAKTAKI = /(?<!\p{L})(?:doğru|uza[kğ]|peş|için|gör|fark|bekle|ara(?:r|y)|bul|seslen|bağır|özle|düşün|hatırla|bırak|kurtar|koru|ulaş|çağır|izle)/u;
+const YAN_CANLILAR = [
+  ["köpe[kğ]", "köpe(?:k|ği|kleri)", /\b(?:dog|puppy|hound|husky|retriever|shepherd dog|sheepdog|terrier|collie|mastiff)\b/i],
+  ["kedi", "kedi(?:si|leri)?", /\b(?:cat|kitten)\b/i],
+  ["at", "at(?:ı|ları)", /\b(?:horse|mare|stallion|pony)\b/i],
+  ["(?:çocu[kğ]|torun)", "(?:çocu(?:k|ğu|klar|kları)|torun(?:u|ları))", /\b(?:child|boy|girl|kid|toddler|son|daughter|grandson|granddaughter)\b/i],
+];
+const CIFT_OLAY = /(?<!\p{L})iki\s+(?:\p{L}+\s+)?(?:çocuk|kardeş|arkadaş|savaşçı|kadın|adam|asker|denizci)(?!\p{L})/u;
+const YAN_INSAN = /\b(?:man|woman|boy|girl|child|warrior|soldier|sailor)\b/i;
+/** Olayda kahramanla birlikte iş gören yan kişinin kısa adı; yoksa "". yanlar: [{ ad, tarif }] */
+export function yanindaOlan(olay, yanlar) {
+  const x = kucuk(olay), kim = (r) => yanlar.find((k) => r.test(`${k.ad} ${String(k.tarif).split(",")[0]}`))?.ad;
+  if (!x || UZAKTAKI.test(x)) return "";
+  const cift = CIFT_OLAY.test(x) && kim(YAN_INSAN);
+  if (cift) return cift;
+  for (const [kok, yalin, r] of YAN_CANLILAR) {
+    const birlikte = `(?<!\\p{L})(?:(?:ve|ile)\\s+(?:\\p{L}+\\s+){0,2}${yalin}(?!\\p{L})|${kok}\\p{L}*\\s+(?:tutun|sarıl|yaslan|birlikte|beraber)|(?:kucağında|sırtında|omzunda|yanında)(?:ki)?\\s+(?:\\p{L}+\\s+){0,2}${kok}\\p{L}*(?!\\p{L}))`;
+    const ad = new RegExp(birlikte, "u").test(x) && kim(r);
+    if (ad) return ad;
+  }
+  return "";
+}
+
+// ───────── Editör cümleyi düzeltirken filmden kimseyi çıkarmaz ─────────
+// "İki arkeolog ve sadık köpekleri ... sütunu omuzlarlar" cümlesi editörden "Arkeolog ... sütunu tüm gücüyle omuzlar" diye döndü; film tek kişiyle yazıldı.
+const KISI_KOKLERI = ["iki(?=\\s)", "üç(?=\\s)", "köpe[kğ]", "kedi", "kurt(?!ar|ul)|kurdu", "at(?:ı|ıyla|la|lar|ları|larıyla)?(?!\\p{L})", "kuş(?!a[kğt])", "kuzu", "çocu[kğ]", "torun", "oğl(?!a[kğ])|oğul", "kız(?:ı|ıyla|lar|ları|larıyla)?(?!\\p{L})", "anne", "baba", "dede", "nine", "karde[şs]", "çıra[kğ]"].map((k) => new RegExp(`(?<!\\p{L})(?:${k})`, "u"));
+/** Eski cümlede olup yenisinde olmayan ilk kişi ya da sayı; hepsi duruyorsa "". */
+export const kisisiDusen = (eski, yeni) => KISI_KOKLERI.map((r) => kucuk(eski).match(r)?.[0]).find((x, i) => x && !KISI_KOKLERI[i].test(kucuk(yeni))) || "";
+
+export const MANTIK_KURALLARI = [kimyasalli, ZEHIR, KATILAN, YENEN, KATAR, ONLEYEN, kirilanEsya, JSON.stringify(KIRAR.map(String)), ONARIR, BOZUK, PARCA, BASKASI, geriGelen, parcaPlani, RENK, MALZEME, KIRILMAZ, sorulupGorunmeyen, JSON.stringify(ISLER), MECAZ, ATAR, sonukLamba, SONUK, guvertede, TEKNELI, TEKNE, GUVERTE, takiliCark, TAKILI, DONEN, yanindaOlan, UZAKTAKI, YAN_CANLILAR, CIFT_OLAY, YAN_INSAN, kisisiDusen].map(String);
