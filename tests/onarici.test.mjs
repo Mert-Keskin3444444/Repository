@@ -257,7 +257,7 @@ test("yanlış gösteren ekran: Mert söyler, bot nedenini bulur; yapay zekâ ba
   kv.delete("hata_defteri");
   kuyrukVer((x) => x);
   kv.set("uretim_gecmis", JSON.stringify(ornekKayit().uretim_gecmis));
-  assert.match(await dokun("/kuyruk"), /Tahmini: 8 dk/);
+  assert.match(await dokun("/kuyruk"), /Tahmini: 12 dk/);
   await soyle(`hata var: ${GIZLI} ile öteki iki işin süresi kuyrukta toplanmıyor`);
   assert.match(mesajlar[0].text, /Deftere yazdım[\s\S]*Ekran: \/kuyruk/);
   const [k] = deftere();
