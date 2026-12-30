@@ -5,7 +5,7 @@
 set -euo pipefail
 
 REPO_URL="https://github.com/Mert-Keskin3444444/Repository"
-BRANCH="main"
+BRANCH="feat/evrim-motoru"       # güncel kod bu dalda
 APP_DIR="/opt/reymantis"
 DATA_DIR="/data/reymantis"
 SERVICE_USER="reymantis"
