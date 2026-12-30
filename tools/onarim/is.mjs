@@ -193,7 +193,7 @@ export const testEt = (depo, yeni) =>
   geciciKlasor(async (kopya) => {
     cpSync(depo, kopya, { recursive: true, filter: (yol) => !/[\\/](?:\.git|node_modules)$/.test(yol) });
     for (const [ad, kod] of Object.entries(yeni)) writeFileSync(join(kopya, "video/telegram", ad), kod);
-    const liste = readdirSync(join(kopya, "tests")).filter((f) => f.endsWith(".test.mjs") && !f.startsWith("onarici")).map((f) => join("tests", f)); // onarıcının kendi denemesi: yama ona dokunamaz
+    const liste = readdirSync(join(kopya, "tests")).filter((f) => f.endsWith(".test.mjs") && !f.startsWith("onarici")).map((f) => join("tests", f)); // onarıcının kendi denemesi: yama ona dokunamaz, kafes içinde kafes de açılmaz
     const kos = (l) => kafeste(["--test", "--test-reporter=tap", ...l], { cwd: kopya, saniye: 300, yerelAg: true });
     const s = await kos(liste);
     if (s.kod === 0) return "";

@@ -23,6 +23,7 @@ function ac(arglar, { cwd, giris = "", saniye, yerelAg }) {
 let hazir;
 /** node'u kafeste çalıştırır. Dönen: { kod, sureDoldu, cikti, hata }. Kafes kurulamıyorsa kod hiç çalıştırılmaz. */
 export async function kafeste(arglar, secenek) {
+  if (/(?:^|\/)(?!onarici)[^/]*\.test\.mjs$/.test(process.argv[1] || "")) throw new Error("Kafes açan denemenin adı onarici ile başlar: bot kendi test turunu kafeste koşar, orada ikinci kafes açılmaz.");
   hazir ||= ac(["true"], { cwd: "/", saniye: 20, yerelAg: true });
   const h = await hazir;
   if (h.kod !== 0) throw new Error(`Deneme kafesi kurulamadı: ${h.hata.trim().slice(-200) || h.kod}`);
