@@ -6,7 +6,7 @@
  */
 import { ANA, ciz, dugme, e, hataYazisi, kanalOku, kisa } from "./panel.js";
 import { GROQ } from "./model.js";
-import { podListesi } from "./runpod.js";
+import { podListesi, v2Yetkisi } from "./runpod.js";
 import { sessizYukle } from "./sessiz.js";
 import { ekKanal } from "./sosyal.js";
 import { anaKanalYaz } from "./sosyal_platform.js";
@@ -44,6 +44,7 @@ const ANAHTARLAR = {
     yol: ['RunPod\'da "API Keys" bölümünü aç, "Create API Key"e bas, yetki olarak "All" seç.', "Çıkan <code>rpa_</code> ile başlayan anahtarı kopyala ve buraya gönder."],
     dene: async (env) => {
       const acik = (await podListesi(env)).pods.filter((p) => p.desiredStatus === "RUNNING");
+      if ((await v2Yetkisi(env)) === "kapali") throw new Error('bu anahtar pod açamıyor, "All" yetkisiyle yeni bir anahtar oluştur');
       return acik.length ? "⚠️ Şu an açık olan pod eski anahtarla çalışıyor. İşini bitirir ve haber verir; eski anahtarı RunPod'da sildiysen kendini kapatamaz, onu ben kapatırım." : "";
     },
   },

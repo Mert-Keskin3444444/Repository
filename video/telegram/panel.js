@@ -892,7 +892,10 @@ async function sistemEkrani(o) {
       return w.pending_update_count ? `${w.pending_update_count} mesaj sırada` : "";
     }),
     olc("Kayıt deposu", async () => `${(await a.kuyrukOku(env)).length} iş kuyrukta`),
-    olc("RunPod", async () => para((await a.podListesi(env)).bakiye)),
+    olc("RunPod", async () => {
+      const [{ bakiye }, nobet] = await Promise.all([a.podListesi(env), a.kvGet(env, "nobetci", null, "json")]);
+      return `${para(bakiye)}${nobet?.runpod === "kapali" ? ", anahtarı yenile: pod açma izni eksik" : ""}`;
+    }),
     olc("YouTube", async () => {
       const { token, kapali, biter } = await a.ytOturum(env);
       if (!token) throw new Error(kapali ? "oturum kapalı, Anahtarlar'dan yeniden bağla" : "Google şu an yanıt vermiyor");

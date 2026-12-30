@@ -1,10 +1,11 @@
 /**
  * Nöbetçi: bot kendi bağlantılarını saatte bir dener. Biri koparsa Mert'e bir kez, ne yapacağını ve düğmesini yazar; düzelince de söyler.
- * Pod açmaz, hiçbir şeyi kendisi değiştirmez. RunPod'a ulaşılamadığını zamanlayıcının kendisi (runpodErisimi) haber verir.
+ * Pod açmaz, hiçbir şeyi kendisi değiştirmez. RunPod'da yalnız anahtarın yetkisine bakar; ulaşılamadığını zamanlayıcının kendisi (runpodErisimi) söyler.
  */
 import { anahtarliEnv, ytOturum } from "./anahtar.js";
 import { ciz, dugme, e, ortalama, para } from "./panel.js";
 import { GROQ, modelDurumu } from "./model.js";
+import { v2Yetkisi } from "./runpod.js";
 import { sirYedekle } from "./sir_yedegi.js";
 
 const ARALIK_MS = 55 * 60000;
@@ -37,6 +38,10 @@ const HABER = {
     kapali: () => [["🔑 <b>GROQ ANAHTARI GEÇERSİZ</b>", "Sohbet, sesli mesaj ve konu bulma durdu. Anahtarı ücretsiz yenilersin:"], [[dugme("🔑 Anahtarı Yenile", "+/anahtarlar groq", "primary")], PANEL]],
     acik: () => [["✅ Groq anahtarı yeniden geçerli."], [PANEL]],
   },
+  runpod: {
+    kapali: () => [["🔑 <b>RUNPOD ANAHTARI YENİLENMELİ</b>", "RunPod, botun kullandığı eski bağlantıyı 2027'nin başında kapatıyor. Anahtarının yeni bağlantıda pod açıp kapatma izni yok: o gün gelince video üretilemez.", "", "Yeni anahtarı bir dakikada alırsın:"], [[dugme("🔑 Anahtarı Yenile", "+/anahtarlar runpod", "primary")], PANEL]],
+    acik: () => [["✅ RunPod anahtarı pod açıp kapatabiliyor."], [PANEL]],
+  },
 };
 
 /** 15 dakikalık zamanlayıcı çağırır; işini saatte bir yapar. */
@@ -44,13 +49,13 @@ export async function nobetTut(o) {
   const { env } = o;
   const eski = (await o.a.kvGet(env, "nobetci", null, "json")) || {};
   if (Date.now() - (eski.ts || 0) < ARALIK_MS) return;
-  const [youtube, groq] = await Promise.all([youtubeDurumu(env), groqDurumu(env)]);
+  const [youtube, groq, runpod] = await Promise.all([youtubeDurumu(env), groqDurumu(env), v2Yetkisi(env)]);
   const adi = (x) => x.split("/").at(-1);
   const model = groq.durum === "acik" ? groq.kalkan.map((x) => (x.yerine ? `${adi(x.model)} kaldırıldı, yerine ${adi(x.yerine)} yazıyor` : `${adi(x.model)} kaldırıldı, öteki modeller yazıyor`)).join("\n") : eski.model || "";
-  const yeni = { ts: Date.now(), youtube: youtube.durum || eski.youtube, groq: groq.durum || eski.groq, model };
+  const yeni = { ts: Date.now(), youtube: youtube.durum || eski.youtube, groq: groq.durum || eski.groq, runpod: runpod || eski.runpod, model };
   // Önce kayıt: yazılamazsa aynı haber her 15 dakikada bir gelirdi.
   await env.CHAT_MEMORY.put("nobetci", JSON.stringify(yeni));
-  for (const [ad, ek] of [["youtube", youtube.biter], ["groq"]]) {
+  for (const [ad, ek] of [["youtube", youtube.biter], ["groq"], ["runpod"]]) {
     if (yeni[ad] === eski[ad] || (yeni[ad] === "acik" && eski[ad] !== "kapali")) continue;
     await ciz({ ...o, acil: ad === "youtube" && yeni.youtube === "kapali" }, ...HABER[ad][yeni[ad]](ek));
   }
