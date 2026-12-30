@@ -376,6 +376,13 @@ def test_kahramanin_uzun_isi_dusmez_kisalir():
     ("He pours the oil and looks up at the door.", "", True, None),
     ("He walks along the pier and folds the map.", "", True, None),
     ("He wipes the dust from his chin.", "", True, None),
+    *[(x, "", True, None) for x in ("He opens the door.", "He opens the curtains.", "He opens the umbrella.", "He rolls the barrel across the floor.", "He fills his lungs with cold air.",
+                                    "He brushes the snow off his shoulders.", "He ties the horse to the post.", "He folds his arms.", "He cuts through the field.", "He weaves between the stalls.",
+                                    "He wraps the scarf tighter.", "He hammers on the gate.")],
+    *[(x, "", True, x + " His eyes stay on what his hands are doing.") for x in ("He opens the old wooden box.", "He rolls the dough thin.", "He fills the kettle.", "He brushes mud from a spiral stone.",
+                                                                                "He ties the red ribbon.", "He carves a small wooden bird.", "He turns the brass key.")],
+    ("He carves a wooden bird with a small knife.", "He carves a wooden bird with a small knife. Dust drifts in the air. Shavings fall. His eyes are closed.", True, None),
+    ("He pours tea into a cup.", "He pours tea into a cup. Steam rises. His gaze drifts to the photograph on the wall.", True, None),
     ("Rain hammers the roof.", "", True, None)])
 def test_bakisin_yeri_klip_metninde_kalir(eylem, sahne, yalniz, beklenen):
     """Bakış cümlesi düşünce demirci klip boyunca kameraya baktı (30 Aralık, alz5c0g9, 1,5-4,6. saniye)."""
@@ -387,3 +394,8 @@ def test_konusan_kisinin_bakisi_yazilmaz():
     y = DEMIRCI + " A stone forge with a dirt floor. He walks to the door. Medium shot at eye level." + SON
     assert "His eyes stay on what his hands are doing." in oh.hareket_metni([x, y])[x]
     assert "eyes stay" not in oh.hareket_metni([x, y], konusan={x})[x]
+
+
+@pytest.mark.parametrize("kisi", ["A blind old carpenter in a brown shirt.", "An old man with bandaged eyes and a grey coat.", "A young man in dark glasses and a black suit."])
+def test_gormeyen_kisi_eline_bakmaz(kisi):
+    assert oh._bakisli("He carves a wooden bird.", "He carves a wooden bird.", kisi, True) == "He carves a wooden bird."

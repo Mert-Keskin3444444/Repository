@@ -172,10 +172,19 @@ def _eylem(metin: str, kahraman: str = "") -> str:
 _BAKIS = re.compile(r"\b(?:eyes?|gaz(?:e[sd]?|ing)|star(?:es|ing)|glanc(?:es|ing)|look(?:s|ing)?|watch(?:es|ing)?|peer(?:s|ing)?|squint(?:s|ing)?|blink(?:s|ing)?|eyelids|face|head(?!-)|reads?|reading|asleep|sleep(?:s|ing)?)\b", re.I)
 _BAKILAN = re.compile(r"(?:^|,\s+|\band\s+)(?:(?:his|her|its|their)\s+)?(?:[\w-]+\s+)?(?:eyes|gaze|face|stare)\s+(?:(?:stays?|remains?|is|are|still)\s+)*(?:(?:fixed|locked|set|trained|riveted|focused)\s+)"
                       r"(?:up)?on\s+((?:the|his|her|its|their|an?)\s+[^,.;]+?)(?=\s+(?:that|which|while|as|and|with)\b|[,.;]|$)", re.I)
-# Gözü elinde olan işler; taşımak, sürmek, tutunmak ve yüzünü silmek değildir
-_EL_ISI = re.compile(r"\b(?<!rain )(?<!water )(?<!light )(?<!smoke )(?<!snow )(?<!blood )(?<!sweat )(?:pour|cut|carv|slic|chop|stir|hammer|writ|unlock|unwrap|unfold|fold|wrap|t(?:ie|y)|paint|sew|stitch|knead|mix|screw|twist|polish|sharpen|snap|dig|brush|roll|open|assembl|repair|mend|fill|weigh|"
-                     r"measur|scrap|solder|weav|knit|engrav|sketch|draw)(?:s|es|ing|ting|ping|ging)\b(?!\s+(?:his|her|their)\s+(?:eyes?|mouth|arms?|hair|face|jaw|chin|forehead|way)\b)|"
-                     r"\b(?:turn|pull)(?:s|ing)\s+(?:the|a|an)\s+(?:[\w-]+\s+){0,3}?(?:key|knob|dial|screw|page|valve|crank|lens|glove|ring|bolt|thread)\b", re.I)
+# Gözü elinde olan işler: kapı, perde, şemsiye açmak, fıçı yuvarlamak, ciğerini doldurmak, omzundaki karı silkmek değildir. Birden çok anlamı olan fiilde nesne sayılır
+_NESNESI = r"\s+(?:the|an?|his|her|their|another|two|three)\s+(?:[\w-]+\s+){0,3}?"
+_BEDENI = (r"(?:arms?|hands?|legs?|knees?|elbows?|shoulders?|hair|beard|face|eyes?|mouth|jaw|chin|forehead|brows?|cheeks?|teeth|lungs|head|neck|heels?|feet|foot|ankles?|fingers|coat|jacket|cloak|cape|scarf|shawl|blanket|"
+           r"sleeves?|trousers|skirt|dress|mane|way|path)")
+_EL_ISI = re.compile(
+    rf"\b(?:(?:pour|cut|carv|slic|chop|stir|hammer|unlock|unwrap|unfold|fold|wrap|paint|sew|stitch|knead|mix|screw|polish|sharpen|assembl|repair|mend|weigh|measur|scrap|solder|weav|knit|engrav|sketch|brush)(?:s|es|ing|ting)"
+    rf"(?=\s+(?!(?:through|across|between|around|on|at|in|off|out|away|back|up|down|past|along|towards?|to|into|open|shut|under|over|by|her\s+way|his\s+way)\b))(?![^.,;]*\b{_BEDENI}\b)|writ(?:es|ing)\b|"
+    rf"open(?:s|ing){_NESNESI}(?:letter|box|book|notebook|envelope|jar|drawer|case|locket|watch|parcel|package|chest|tin|pouch|purse|wallet|scroll|map)\b|"
+    rf"roll(?:s|ing){_NESNESI}(?:dough|pastry|paper|parchment|sheet|scroll|map|bandage|clay|cigarette|yarn|wire)\b|"
+    rf"fill(?:s|ing){_NESNESI}(?:cup|mug|glass|bowl|jar|bottle|flask|canteen|kettle|pot|lamp|lantern|pen|bag|sack|basket)\b|"
+    rf"(?:un)?t(?:ies|ying){_NESNESI}(?:knot|ribbon|(?:shoe)?laces?|string|thread|bandage|bow|cord)\b|"
+    rf"(?:turn|twist|pull)(?:s|ing){_NESNESI}(?:key|knob|dial|screw|page|valve|crank|lens|glove|bolt|thread|wire|cap|lid)\b|draw(?:s|ing){_NESNESI}(?:picture|line|circle|sketch|portrait|plan|symbol|letter)\b)", re.I)
+_GORMEZ = re.compile(r"\b(?:blind(?!s\b|ly\b|ing\b)|sightless|unseeing|blindfold\w*|bandaged\s+eyes|(?:dark|black|tinted)\s+glasses|sunglasses)\b", re.I)
 # Yürürken, konuşurken, karşısındakine ya da uzağa bakarken gözü elinde değildir
 _ELE_BAKMAZ = re.compile(r"\b(?:bow|wav|sing|danc|perform|speak|talk|say|shout|scream|call|laugh|smil|greet|hug|embrac|run|walk|climb|crawl|rid|driv|swim|jump|leap|aim|throw|point|arriv|enter|follow|camera|viewer|audience|crowd|"
                          r"behind (?:him|her|them)|above (?:his|her|their) head|steps? (?:into|through|onto|out|down|up)|goes|going|stair(?:s|case|way))(?:s|es|ing|ning|ping|ming)?\b", re.I)
@@ -183,12 +192,12 @@ _ELE_BAKMAZ = re.compile(r"\b(?:bow|wav|sing|danc|perform|speak|talk|say|shout|s
 
 def _bakisli(eylem: str, sahne: str, kahraman: str, yalniz: bool) -> str:
     """Bakışın yeri klip metninde kalır. "His weathered face stays fixed on the flame" sınıra sığmayıp düşünce demirci klip boyunca kameraya baktı (30 Aralık, alz5c0g9,
-    1,5-4,6. saniye). Sahne hiç söylemiyorsa ve tek başına elleriyle çalışıyorsa gözü elindedir; yürüyende, konuşanda, karşısında biri olanda bir şey eklenmez."""
+    1,5-4,6. saniye). Sahne hiç söylemiyorsa ve tek başına elleriyle çalışıyorsa gözü elindedir; yürüyende, konuşanda, görmeyende, karşısında biri olanda bir şey eklenmez."""
     from otonom_denetci import _insan
 
     c = _cumleler(eylem)
     is_ = next((i for i, x in enumerate(c) if not _KAMERA.search(x) and _isi(x, kahraman)), None)
-    govde = " ".join(x for x in c if not _KAMERA.search(x))
+    govde, tamami = (" ".join(x for x in y if not _KAMERA.search(x)) for y in (c, _cumleler(_temizle(sahne))))
     if is_ is None or _BAKIS.search(govde):
         return eylem
     m = next((m for x in _cumleler(_temizle(sahne)) if x not in c and not _KAMERA.search(x) and (m := _BAKILAN.search(x))), None)
@@ -196,7 +205,7 @@ def _bakisli(eylem: str, sahne: str, kahraman: str, yalniz: bool) -> str:
     if m:
         kimin = {"h": "His", "s": "Her", "t": "Their"}[onun[0][0].lower()] if onun and onun[0].lower() != "her" else "Her" if onun else "The"
         c.insert(is_ + 1, f"{kimin} eyes stay on {m[1]}.")
-    elif onun and yalniz and not _ELE_BAKMAZ.search(govde) and not _hizli(c[is_]) and _insan(kahraman) == 1:
+    elif onun and yalniz and not _BAKIS.search(tamami) and not _GORMEZ.search(f"{kahraman} {tamami}") and not _ELE_BAKMAZ.search(govde) and not _hizli(c[is_]) and _insan(kahraman) == 1:
         is_ = next((i for i, x in enumerate(c) if not _KAMERA.search(x) and _isi(x, kahraman) and _EL_ISI.search(x)), None)
         if is_ is None:
             return eylem
