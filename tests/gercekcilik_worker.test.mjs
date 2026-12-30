@@ -10,8 +10,8 @@ import { TARZLAR } from "../video/telegram/tarz.js";
 
 const KAYNAK = new URL("../video/telegram/cloudflare_worker.js", import.meta.url);
 const kopya = join(tmpdir(), `gercekcilik_worker_${process.pid}.mjs`);
-writeFileSync(kopya, readFileSync(KAYNAK, "utf8").replace(/from "\.\//g, `from "${new URL("./", KAYNAK).href}`) + "\nexport { goruntuIstegi, paketDogrula };\n");
-const { goruntuIstegi, paketDogrula } = await import(pathToFileURL(kopya).href).finally(() => rmSync(kopya, { force: true }));
+writeFileSync(kopya, readFileSync(KAYNAK, "utf8").replace(/from "\.\//g, `from "${new URL("./", KAYNAK).href}`) + "\nexport { goruntuIstegi, konununAraci, paketDogrula };\n");
+const { goruntuIstegi, konununAraci, paketDogrula } = await import(pathToFileURL(kopya).href).finally(() => rmSync(kopya, { force: true }));
 
 const ADAM = "A lean man in his early forties with short dark hair, brown eyes, a vivid crimson wool scarf, a sand-colored linen coat, dark trousers and worn leather boots";
 const DUNYA = "Endless dunes of cracked ochre sand stretch under a blazing orange sky, a dry clay basin lies on the left, a weathered wooden crate stands on the right, midday heat haze";
@@ -422,9 +422,10 @@ test("koşu kamerası yalnız koşanındır, sahipsiz gölge çizilmez, karın a
   const KAZAR = "He kneels on the frozen slope, digging into the thick snow from right to left toward the deep drifts. His breath forms thick clouds in the cold air";
   assert.match(yaz(KAZAR).metin, /showing the whole face, gentle push-in, crisp detail\./);
   assert.match(yaz("He pulls the grandson and the dog close on the bench, one arm around each of them", { kamera: "Medium wide shot, 35mm, tracking shot moving back in front of him at running speed" }).metin, /35mm, tracking shot, gentle push-in\./);
+  assert.match(yaz("He kneels and claws at the ice, digging down into the snow").metin, /gentle push-in/);
   assert.match(yaz("He climbs up the icy slope, shoulders heaving").metin, /moving back in front of him at walking speed, crisp detail/);
   // Tanınmayan fiilde kamera cümlesi olduğu gibi kalır: yanlışlıkla duran sahne, hızlı kameradan kötüdür (denetim, #784).
-  for (const x of ["He darts between the grey trees", "He crosses the river", "He cuts through the deep drifts", "He crashes through the door", "He dives under the falling beam", "He storms down the corridor", "He follows the trail of blood"]) assert.match(yaz(x).metin, /moving back in front of him at running speed/, x);
+  for (const x of ["He darts between the grey trees", "He crosses the river", "He cuts through the deep drifts", "He crashes through the door", "He dives under the falling beam", "He storms down the corridor", "He follows the trail of blood", "He clutches the satchel, weaving between the cars", "He sits in the kayak, paddling through the rapids", "He looks back over his shoulder, legs pumping through the snow", "He holds the torch high and heads down the tunnel", "He grips the reins as the horse tears across the plain"]) assert.match(yaz(x).metin, /moving back in front of him at running speed/, x);
   for (const x of ["The camera keeps moving back in front of him at running speed", "The shot is moving back in front of him at running speed"]) assert.match(yaz(KAZAR, { kamera: `${x}, 35mm lens` }).metin, / The camera pushes in gently, 35mm lens\./, x);
   for (const x of ["He runs down the long slope, boots sliding in the snow", "Soaked, he sprints through the deep snow, legs driving", "He drives the old truck across the ice, leaning low", "He clutches the rope, jaw set. He runs toward the drifts"]) assert.match(yaz(x).metin, /moving back in front of him at running speed/, x);
   const GOLGE = `${KAZAR}. A single patch of dark shadow sits in the center`;
@@ -434,4 +435,34 @@ test("koşu kamerası yalnız koşanındır, sahipsiz gölge çizilmez, karın a
   const SU_ALTI = (x) => yaz(x).kusurlar.some((k) => /su altında geçiyor/.test(k));
   assert.ok(!SU_ALTI(`${KAZAR}. His eyes are fixed on a point beneath the surface`));
   assert.ok(SU_ALTI("He pushes the heavy stone aside beneath the surface, bubbles rising past his face") && SU_ALTI("He drags the rope under the water, arms straining"));
+});
+
+test("on dört yaşındaki çırak yetişkin çizilmez, onarılan uçurtma yırtık kalmaz, terasın balkonu ayrı yer sayılmaz", () => {
+  const KULE = "The stone terrace of a tall round tower, weathered grey granite blocks. The wide sea lies on the left, the tower door stands on the right. A pale overcast grey sky, soft daylight";
+  const CIRAK = "A man in his 14s, slender build, dark brown eyes, short black hair, wearing a coarse linen tunic, dusty ochre trousers and brown leather sandals";
+  const yaz = (ek = {}, cumleler = ["He leans hard against the stone railing, pulling the thread", "He pulls the thread through the torn silk, shoulders heaving", "He throws the repaired silk kite into the wind, arms swinging up"], yerler = ["", "Inside the stone balcony, weathered granite", ""]) =>
+    olc({ ...paket({ dunya: KULE, karakter: CIRAK, nesne: { ad: "the colorful kite", tarif: "a large, torn orange silk kite, made of thin weathered fabric and wooden struts" }, ...ek }), sahneler: cumleler.map((x, i) => ({ yer: yerler[i], ara: "", seslendirme: "Genç çırak rüzgâra karşı ipi bırakmadan çekti!", prompt: `${x}. The colorful kite snaps in the wind. Waist-up medium tracking shot, 35mm lens.` })) }, "tarih", "Genç çırak yırtılan kanadı onarır").sahneler.map((x) => x.prompt);
+  const a = yaz();
+  assert.ok(a.every((x) => /^A 14-year-old boy, slender build/.test(x)), a[0]);
+  assert.ok(a.every((x) => /the colorful kite, a large orange silk kite, made of/.test(x)), a[2]);
+  assert.ok(/The stone terrace of a tall round tower/.test(a[1]) && !/balcony/.test(a[1]), a[1]);
+  // Yırtığı hiçbir sahne söylemiyorsa ya da onarılmıyorsa tarif kalır; karşıdaki balkon başka yerdir.
+  assert.match(yaz({}, ["He leans hard against the stone railing, pulling the thread", "He pulls the thread through the torn silk, shoulders heaving", "He throws the silk kite into the wind, arms swinging up"])[0], /a large, torn orange silk kite/);
+  assert.match(yaz({}, undefined, ["", "Elsewhere, on the opposite stone balcony", ""])[1], /opposite stone balcony/);
+  for (const [once, sonra] of [["A woman in her 25s, tall build", "A 25-year-old woman, tall build"], ["A man in his 82s, thin build", "An 82-year-old man, thin build"], ["A man in his early teens, slender build", "A boy in his early teens, slender build"], ["A man in his early 40s, broad build", "A man in his early 40s, broad build"], ["A woman in her late teens, slim build", "A woman in her late teens, slim build"],
+    ["An old woman in her 82s, thin build", "An 82-year-old woman, thin build"], ["A young fisherman in his 14s, slender build", "A 14-year-old boy, slender build"], ["A young apprentice in his 16s, slender build", "A 16-year-old apprentice boy, slender build"]])
+    assert.ok(yaz({ karakter: CIRAK.replace("A man in his 14s, slender build", once) })[0].startsWith(sonra), once);
+  // "Eyes fixed ahead" ya da başka eşyanın onarılması atkının yırtığını silmez.
+  for (const x of ["He runs along the terrace, eyes fixed ahead", "He lifts the repaired wooden ladder over the wall, back bending"]) assert.match(yaz({ nesne: { ad: "the red scarf", tarif: "a torn red wool scarf, frayed at both ends" } }, ["He leans hard against the stone railing, his torn red scarf flying", "He pulls the rope hand over hand, shoulders heaving. The red scarf whips", `${x}. The red scarf whips`])[2], /the red scarf, a torn red wool scarf/, x);
+});
+
+test("konunun adını koyduğu eşya ya da ses filmde yoksa bilinir; tanınmayan söz hiçbir şey yapmaz", () => {
+  const film = (...x) => ({ sahneler: x.map((olay) => ({ olay, seslendirme: olay })) });
+  const F = film("Yaşlı adam karda köpeğini arar.", "Yaşlı adam ağır ağır yürür, izleri takip eder.");
+  // Denetimin 41 konuluk denemesinden (#788): zarf, duygu, kişi, beden, yer adı ve "ile kaplı" araç değildir.
+  for (const x of ["Asker asla geri dönmez", "Kadın böyle bir gece görmemişti", "Çocuk özellikle geceyi seçer", "Çoban yayla yolunda kalır", "Kışla nöbetçisi kapıyı açar", "İşçi azimle duvarı örer", "Kadın ısrarla kapıyı çalar", "Genç hırsla koşar", "Çırak hevesle işe başlar", "Anne şefkatle bebeğini sarar", "Bekçi sadakatle bekler", "Gelin mutlulukla döner", "Çocuk şaşkınlıkla bakar", "Yaşlı adam yalnızlıkla boğuşur", "İki kardeş tesadüfle buluşur", "Asker ölümle yüzleşir", "Kadın geçmişiyle yüzleşir", "Yaşlı adam hafızasıyla savaşır", "Kız gülümsemesiyle herkesi kandırır", "Palyaço kahkahayla güler", "Boksör mücadeleyle kazanır", "Asker canıyla öder", "İşçi tüm gücüyle iter", "Adam bacağıyla kapıyı iter", "Dağcı buzla kaplı duvara tırmanır", "Kaptan fırtınayla boğuşarak ilerler", "Kurtla karşılaşan çoban kaçar", "Yaşlı kadın komşusuyla barışır", "Ayşe ile Mehmet kaçar", "Çoban ile köpeği dağda kalır", "Kız tarla yolunda kaybolur", "Kemancı kendi sesinden korkar", "Çocuk annesinin sesinden uzaklaşır", "Işıkla dolu odada uyanır", "Fenerle dolu sokakta koşar", "Halatla örülü köprüden geçer"]) assert.equal(konununAraci(x, F), "", x);
+  for (const [x, arac] of [["Kız uçurtmasıyla çatıdan iner", "uçurtmasıyla"], ["Demirci çekiciyle zinciri kırar", "çekiciyle"], ["Asker telsiz ile yardım ister", "telsiz"], ["Kör adam bastonuyla yolu bulur", "bastonuyla"], ["Çoban sürüsünü kaval sesinden bulur", "kaval sesi"], ["Dağcı köpeğini havlama sesinden bulur", "havlama sesi"]]) assert.equal(konununAraci(x, F), arac, x);
+  for (const [x, f] of [["Balıkçı teknesiyle açılır", "Balıkçı sandalı dalgalara iter."], ["Kör adam bastonuyla yolu bulur", "Kör adam değneğini yere vurur."], ["Baba bebeği ağlama sesinden bulur", "Bebek enkazın altında ağlıyordu."], ["Bekçi el feneriyle çocuğu arar", "Bekçinin fenerinin ışığı söner."]]) assert.equal(konununAraci(x, film(f)), "", x);
+  // Eski hazır senaryonun olayı İngilizcedir, dizi bölümünün konusu uzundur: ikisinde de susulur.
+  assert.equal(konununAraci("Kız uçurtmasıyla çatıdan iner", film("The girl runs over the roof.")), "");
 });
