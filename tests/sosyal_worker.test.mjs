@@ -1,7 +1,7 @@
 // Sosyal medya: Buffer anahtarıyla hesap bağlama, biten videonun hesaplara yüklenmesi, gün ve saat planı, hatalar. Buffer ve Telegram sahtedir.
 import "./ozelliksiz.mjs";
 import assert from "node:assert/strict";
-import { createHmac } from "node:crypto";
+import { createHash, createHmac } from "node:crypto";
 import { test } from "node:test";
 import { gizliMi, sifrele } from "../video/telegram/anahtar.js";
 import { kanalaKoy } from "../video/telegram/sosyal_telegram.js";
@@ -540,6 +540,16 @@ test("Buffer sağlam anahtarı bir an tanımazsa Mert'ten bir şey istenmez; ger
   a.durum.gecerli = true;
   assert.match(await saatler(a, 2), /kendiliğinden düzeldi, yapman gereken bir şey yok: 🎵 TikTok/);
   assert.deepEqual([b().bozuk, a.isler()[0].durum, a.kayit.gonderiler.length], [false, "gonderildi", 1], "düşen video da kendiliğinden gider");
+});
+
+test("/saglik bağlantıların durumunu adsız ve kimliksiz söyler: yayın günlüğü herkese açıktır", async (t) => {
+  const a = await bagli(t);
+  Object.assign(a.env, { ONARIM_OZET: createHash("sha256").update("onarim").digest("hex") });
+  const sor = async (basliklar) => (await worker.fetch(new Request("https://w/saglik", { headers: basliklar }), a.env, {})).json();
+  const { baglanti } = await sor({ "x-onarim": "onarim" });
+  assert.match(baglanti, /^YouTube açık \(izin süresi bilinmiyor\); Buffer anahtarı sağlam; tiktok sağlam; instagram sağlam/);
+  for (const ozel of ["mert", "Kanal & Co", "UC1", ANAHTAR, "sahip1"]) assert.ok(!baglanti.toLowerCase().includes(ozel.toLowerCase()), ozel);
+  assert.equal((await sor({})).baglanti, undefined);
 });
 
 test("kopuk görünen bağlantı, ekran açılınca yeniden denenir: düzelmişse yeniden bağlama istenmez", async (t) => {
