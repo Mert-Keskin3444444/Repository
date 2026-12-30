@@ -178,7 +178,17 @@ def kuru_cukur(metin: str) -> str:
     return re.sub(r"\b(the|this|that|its) basin\b", r"\1 dried-up hollow", _KURU_CUKUR.sub(yaz, metin), flags=re.I)
 
 
+# Gömleğin "high collar"ı hiçbir karede dik çizilmedi: ana kare ve üç sahne devrik yaka verdi, klip metni "high" deyince yaka klip içinde büyüyüp yayıldı
+# (30 Aralık, alz5c0g9, 4,6. saniye). Parkanın, montun, üniformanın dik yakası ve kravatlı eski gömlek kalır.
+_GOMLEK_YAKASI = re.compile(r"\b((?:shirt|flannel|henley|polo)\s+with\s+(?:a|its)\s+)(?:(?:high|tall|raised|upturned|large|big),?\s+)+(?=collar\b)(?![^.]*\b(?:cravat|ruff|clerical|priest)\b)", re.I)
+
+
+def gomlek_yakasi(metin: str) -> str:
+    """"A wool shirt with a high collar" -> "a wool shirt with a small folded collar"."""
+    return _GOMLEK_YAKASI.sub(r"\1small folded ", metin)
+
+
 def cizilir(metin: str) -> str:
-    """Sahne metni, modelin yanlış çizdiği sözler düzeltilmiş: su halkası, hayvanın izi, genç kişiyi yaşlandıran sözler, montun altı, alt giysinin rengi, kuru havuz."""
-    metin = kuru_cukur(metin)
+    """Sahne metni, modelin yanlış çizdiği sözler düzeltilmiş: su halkası, hayvanın izi, genç kişiyi yaşlandıran sözler, montun altı, alt giysinin rengi, kuru havuz, gömlek yakası."""
+    metin = gomlek_yakasi(kuru_cukur(metin))
     return koyu_gri(pantolonlu(genc_yuz(hayvan_izi(su_halkasi(metin)))))
