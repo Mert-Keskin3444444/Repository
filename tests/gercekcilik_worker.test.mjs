@@ -206,6 +206,25 @@ test("dünyanın sağını solunu yineleyen cümle sahneden düşer, işi ya da 
   assert.match(yaz("The cottages on the right tremble in the wind."), /The cottages on the right tremble/);
 });
 
+test("içi anlatılan yapıya doğru giden kahraman dışarıda çizilir; havasız yere çıkan insan bütün filmde başlık takar", () => {
+  const SERA = "Interior of a geodesic glass greenhouse on Mars. The seedling beds lie on the left, the steel airlock stands on the right. Dark volcanic soil on the ground. A pale ochre sky behind the glass, a swirling dust storm. Soft daylight";
+  const KADIN = "A woman in her late thirties, athletic build, olive skin, dark brown eyes, short black hair, wearing a sand-colored canvas jumpsuit with a high collar and thick rubber boots";
+  const yaz = (ilk, ek = {}, konu = "Mars'ta astronot kadın serasını korur", tarz = "bilimkurgu") => olc({ ...paket({ dunya: SERA, karakter: KADIN, ...ek }), sahneler: [ilk, "She presses a silver blanket against the cracked glass, shoulders straining", "She lifts the broken pot off the ground, back bending"]
+    .map((x) => ({ yer: "", ara: "", seslendirme: "Astronot kadın fırtınada durmadan serasına koştu!", prompt: `${x}. Dust drifts past her face. Waist-up medium tracking shot, 35mm lens.` })) }, tarz, konu);
+  const kosan = "She runs across the red Martian soil toward the greenhouse, legs driving";
+  const x = yaz(kosan);
+  assert.match(x.sahneler[0].prompt, /Elsewhere, on the rocky red plain outside the geodesic glass greenhouse on Mars, in a dust storm/);
+  assert.ok(x.sahneler.every((y) => y.prompt.includes("a clear glass space helmet sealed to the collar")) && /Interior of a geodesic/.test(x.sahneler[1].prompt), x.metin);
+  // İçeride kalan, başlığı yazılmış olan, robot olan ve başlığını çıkaran kişiye başlık eklenmez.
+  const iceride = yaz("She walks between the seedling beds toward the steel airlock, legs driving");
+  assert.ok(!/helmet|outside the/.test(iceride.metin), iceride.metin);
+  assert.ok(!/glass space helmet/.test(yaz(kosan, { karakter: `${KADIN}, a white helmet with a gold visor` }).metin));
+  assert.ok(!/helmet/.test(yaz(kosan, { karakter: "A small robot with a dented silver metal body, two round blue glass eyes, rubber treads, thin steel arms and one bright orange stripe on its chest" }).metin));
+  assert.ok(!/helmet/.test(yaz(kosan, {}, "Astronot kadın Mars'ta başlığını çıkarıp nefes alır").metin));
+  // Kapısına giden içeridedir.
+  assert.doesNotMatch(yaz("She walks toward the greenhouse door, legs driving").metin, /outside the/);
+});
+
 test("göğe ve renge benzeyen sözlere dokunulmaz", () => {
   for (const x of [
     "rough grey sea under a dark grey sky", "a clear blue sky, red roofs", "the sky above the red roofs is grey", "midday with bright sun, clear sky, soft golden light, muted palette",

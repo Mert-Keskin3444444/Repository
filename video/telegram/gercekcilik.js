@@ -127,12 +127,35 @@ export const hayaletsiz = (p, stil, istenen) => {
   return { ...p, ...yok, sahneler };
 };
 
+// Mars'ta dışarıda koşan astronot kumaş tulumla, başı açık yazıldı. Havasız yere çıkan insan bütün filmde aynı başlığı takar, yüzü camdan görünür.
+const HAVASIZ = /\b(?:Mars|Martian|lunar|(?:on|of) the Moon|(?:outer|open) space|spacewalk\w*|asteroid)\b/;
+const HAVASIZ_ZEMIN = /\b(?:across|over|on|through|along)\s+the\s+(?:[\w-]+\s+){0,2}(?:Martian|lunar)\s+(?:soil|surface|ground|dust|plains?|dunes?|rocks?|desert|terrain|regolith)\b/i;
+const ICERI = /^(?:inside|(?:the\s+|an?\s+)?interior)\b/i;
+const BASLIKLI = /\b(?:helmet|visor)\b/i;
+const INSAN_ADI = /\b(?:man|woman|boy|girl|person|teenager|child|astronaut|cosmonaut|engineer|scientist|pilot|explorer|botanist|miner)\b/i;
+const INSAN_DISI = /\b(?:robot|android|droid|alien|rover|dog|cat)\b/i;
+const BASLIK_ISTEK = /başlıksız|kasksız|(?:başlığını|kaskını)\s+(?:çıkar|at)|nefes al|terraform/iu;
+export const baslikli = (p, istenen) => {
+  if (!Array.isArray(p?.sahneler) || BASLIK_ISTEK.test(istenen)) return p;
+  const disarida = p.sahneler.some((x) => {
+    const yer = String(x?.yer || p.dunya || "");
+    return (!ICERI.test(yer) && HAVASIZ.test(yer)) || HAVASIZ_ZEMIN.test(x?.prompt || "");
+  });
+  const eksik = (t) => typeof t === "string" && INSAN_ADI.test(t.slice(0, 60)) && !INSAN_DISI.test(t.slice(0, 40)) && !BASLIKLI.test(t);
+  if (!disarida) return p;
+  const yan = (k) => (eksik(k?.tarif) ? { ...k, tarif: k.tarif.replace(/^[^,.;]+/, "$& in a clear glass space helmet") } : k);
+  return {
+    ...p, ...(eksik(p.karakter) ? { karakter: `${p.karakter.replace(/[.\s]*$/, "")}, a clear glass space helmet sealed to the collar` } : {}),
+    ...(p.ikinci ? { ikinci: yan(p.ikinci) } : {}), ...(p.ucuncu ? { ucuncu: yan(p.ucuncu) } : {}),
+  };
+};
+
 // Parlak rengi Mert kendisi istediyse kalır; "üç canlı", "alevler" renk değildir.
 const PARLAK_ISTEK = /fosforlu|(?:canlı|parlak|neon|doygun|alev)\s+(?:renk|kırmızı|turuncu|sarı|yeşil|mavi|pembe|mor)|cırtlak/;
 /** ham: yazarın paketi. sabit: yalnız bir sahnesi değişen işte kahraman ve dünya öteki sahnelerle aynı kalmalı. */
 export const gercekcilestir = (ham, stil, istenen, sabit) => {
   if (!gercekciMi(stil) || !ham) return ham;
-  const p = sabit ? ham : hayaletsiz(ham, stil, istenen);
+  const p = sabit ? ham : baslikli(hayaletsiz(ham, stil, istenen), istenen);
   const renk = !gercekRenkli(stil) || PARLAK_ISTEK.test(istenen) ? (x) => x : boyasiz;
   const kisi = (k) => (k?.tarif ? { ...k, tarif: renk(k.tarif) } : k);
   const sahne = (x) => (x && typeof x === "object" ? { ...x, prompt: renk(yumusakGolge(x.prompt)), yer: renk(x.yer), ara: renk(x.ara) } : x);
@@ -143,4 +166,4 @@ export const gercekcilestir = (ham, stil, istenen, sabit) => {
   };
 };
 
-export const GERCEKCILIK_KURALLARI = [boyasiz, BOYA_SOZU, yumusakGolge, YUZ_GOLGESI, gercekGok, ONDEKI, ARDINDAN, DOLDURAN, gokIstendi, GOK_ISTEGI, ALCAK_GUNES, KAPALI, GECE, BOYALI_DUNYA, GOK_BOYASI, ufuksuz, UFUK, sadeUfuk, BOYALI_UFUK, gercekRenkli, giysiRengi, gokMaddesi, yuzIsigi, PARLAK_ISTEK, yeraltiGok, YERALTI, YERUSTU, tarzIsigi, ACIK_HAVA, TARZ_GUNESI, OCAK_ISIGI, hayaletsiz, HAYALET, HAYALET_CUMLE, HAYALET_ISTEK, HAYALLI_TARZ, gercekcilestir];
+export const GERCEKCILIK_KURALLARI = [boyasiz, BOYA_SOZU, yumusakGolge, YUZ_GOLGESI, gercekGok, ONDEKI, ARDINDAN, DOLDURAN, gokIstendi, GOK_ISTEGI, ALCAK_GUNES, KAPALI, GECE, BOYALI_DUNYA, GOK_BOYASI, ufuksuz, UFUK, sadeUfuk, BOYALI_UFUK, gercekRenkli, giysiRengi, gokMaddesi, yuzIsigi, PARLAK_ISTEK, yeraltiGok, YERALTI, YERUSTU, tarzIsigi, ACIK_HAVA, TARZ_GUNESI, OCAK_ISIGI, hayaletsiz, HAYALET, HAYALET_CUMLE, HAYALET_ISTEK, HAYALLI_TARZ, baslikli, HAVASIZ, HAVASIZ_ZEMIN, ICERI, BASLIKLI, INSAN_ADI, INSAN_DISI, BASLIK_ISTEK, gercekcilestir];

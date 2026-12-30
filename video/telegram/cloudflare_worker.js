@@ -717,7 +717,7 @@ const kodIzi = () => {
   const kurallar = [
     paketDogrula, hikayeIstegi, goruntuIstegi, YONETMEN, SENARIST, KONU_OLCUSU, JSON.stringify(TARZLAR), hikayeDogrula, tutarlilikDenetimi, goruntuyuDuzelt, siralayan, listesiz, SAHIPLI, GOSTERI, JSON.stringify(COZUM), IC_MEKAN, KISA_AD, FIILLI, EDATLI, sozleriDuzelt, sesKusurlari, BEYLIK_ACILIS, BEYLIK_BASLIK, DOLGU_SOZ, aslindasiz, acilisSec, anlatimKusurlari, baslikKusuru, finaliSoyler, ornekHikaye,
     sahnePromptu, yerleriKur, baskaYerinEsyasi, DEMIRBAS, BITISIK, ADSIZ_SEY, oradaGecen, yerSozleri, YERI_SOYLEMEYEN, anaMekan, yerMetni, yerAdi, sonAdi, YER_ADI, boyaCevir, ejderhaBedeni, biyiksiz, insanBedenli, giysisiz, adsiz, TARIF_HAREKETI, belsiz, BOYAYAN, anilmayanHayvan, anilmayanYakin, JSON.stringify(YAKIN_ADLARI.map(String)), anaYeriAnan, gecenYapi, ayCumlesi, AYSIZ, YAPI, YAPI_ESI, YAPI_DEGIL, merdivenYeri, DURAGAN, gercekHiz, HIZ_SOZU, OZNESIZ_YUKLEM, tarifKisalt, araPlanlari, cevreHareketi, CEVRE_CARPAN, tamlikEkle, yanKisiVar, cinsiyetiAc, sifatBirlestir, ikinciKisi, kisiAdi, yanKisiler, yanindaki, yandakiler, kunyesi, kimKalir, otekiniCikar, kisiKimligi, sozUyar, tarifsizKisi, BUYUK_KARDES, baskaKardes, tarifsizHayvan, KISI_SOZU, sozYasi, yasAraligi, YAS_YAZISI, COGUL_KISI, IKISI_DE, KALABALIKTA, RESMI, ONUN_ESYASI, cekimPlani, anaNesne, ASILI_AD, HAVADA_KONU, tekVakit, sudaMi, suYeri, SUDA, SUYA, EYLEM, EYLEMSIZ_AD, HAYVAN, hayvanMi, hayvanYapar, KUS_DOKUNUS, ISLAK_GOVDE,
-    hayvanaTarif, tarzsizDunya, YANDAKI, HER_YERDE, GIDER, hedefineGiden, INSAN_BOYU, EL_ESYASI, KUCUK_BOY, BUYUK_ESYA, YERLESIM, yerlesimsiz, YAKINI, AYRILAN, TARIFLENEN.length, GOVDESI, AYIRT_EDEN, ACIK_YER, YAZILI, BOS_BASTA, BOS_SONDA, bosYersiz, COCUK_ONLUGU, YAS_EVRESI, cocukYasi, yazisizPaket, sandaldaKuru, SU_BASI, TEKNEDE, TEKNEDEN_ATAR, TEKNENIN_KENARI, SUDAN_TUTAR, tekKucak, IKI_KOLU, ELLE_IS,
+    hayvanaTarif, tarzsizDunya, YANDAKI, HER_YERDE, GIDER, hedefineGiden, YAPI_ICI, disaridanGelen, INSAN_BOYU, EL_ESYASI, KUCUK_BOY, BUYUK_ESYA, YERLESIM, yerlesimsiz, YAKINI, AYRILAN, TARIFLENEN.length, GOVDESI, AYIRT_EDEN, ACIK_YER, YAZILI, BOS_BASTA, BOS_SONDA, bosYersiz, COCUK_ONLUGU, YAS_EVRESI, cocukYasi, yazisizPaket, sandaldaKuru, SU_BASI, TEKNEDE, TEKNEDEN_ATAR, TEKNENIN_KENARI, SUDAN_TUTAR, tekKucak, IKI_KOLU, ELLE_IS,
     ifadesiz, kahramanOzne, kahramanOne, renkleriAdla, RENK_MALZEME, kamerayaBakis, ONDEN_KAMERA, YEDEK_KAMERA, yakinEkle, yaninZamiri, yanAdi, araEsasi, duygusuz, yonDuzelt, hedefinYani, YANI, HEDEFE, HEDEF_SONU, yineler, kapakYazisi, DUYGU, DUYGU_SIFAT, BOS_YUZ, DUYGULU_BAS, cekimiNetle, KAMERA_YORUMU, giysiDuzelt, sigdir, tarifiKisa, zamiri, gokSil, gokRengiDegisen, GOK_YONU, GOK_FIILI, GOK_BAGI, hareketOne, varisi, VARIS, BEDEN_ISI, yorumsuz, iklimeUydur, altGiysili, UST_PARCA, ALT_PARCA, BOYLU_UST, KOY_KADINI, SICAK_YER, SOGUK_YAGIS, YAGIS_GIYSISI, izsiz, HAYVAN_IZI, konuHayvani, hayvanSatiri, degisenDuyu, DUYU_SOZU, ALGI, kameradanCevir, tekOlcek, OLCEK_SOZU, genisAzalt, ISTENEN.gok, ISTENEN.bakis, ISTENEN.boydan, TAM_BOY, BOYDAN_KALAN, yassiz, YAS_SAYISI,
     ...KONUSMA_KURALLARI, ...GERCEKCILIK_KURALLARI,
   ].join("");
@@ -1571,6 +1571,16 @@ const hedefineGiden = (sahne, yer, dunya) => {
   return [...dunya.matchAll(YANDAKI)].some(([, ad]) => !HER_YERDE.test(ad) && ![...yerSozleri(ad)].some((k) => kendi.has(k)) &&
     new RegExp(`\\b${GIDER}\\b[^,;]*?\\b(?:towards?|to|into|through|up to)\\s+the\\s+(?:[\\w-]+\\s+)?${ad.replace(/[^\w -]/g, ".")}\\b`, "i").test(cumlele(sahne)[0]));
 };
+// Mars filminin dünyası "Interior of a geodesic glass greenhouse on Mars" idi, ilk sahnede kadın "runs across the red soil toward the greenhouse":
+// seranın içinde seraya koşuyordu. İçi anlatılan yapıya doğru giden kahraman o yapının dışındadır.
+const DISTAN = "greenhouse|cabin|hut|house|cottage|barn|stable|shed|lighthouse|tower|station|temple|church|mosque|castle|palace|fortress|tent|igloo|cave|factory|warehouse|workshop|garage|hangar|hospital|school|museum|library|bakery|shop|mill|windmill|observatory|shelter|bunker|dome|spaceship";
+const YAPI_ICI = new RegExp(`^(?:the\\s+|an?\\s+)?interior\\s+of\\s+(?:the\\s+|an?\\s+)?((?:[\\w-]+,?\\s+){0,5}?(${DISTAN}))\\b(?!['’-]|\\s+(?!(?:and|on|in|at|by|with|near|under|where|filled|high|deep|during|perched|built)\\b)[a-z])(\\s+on\\s+(?:Mars|the\\s+Moon))?`, "i");
+const disaridanGelen = (sahne, dunya) => {
+  const [, ad, yapi, gezegen = ""] = dunya.match(YAPI_ICI) || [];
+  if (!ad || !new RegExp(`\\b${GIDER}\\b[^,;]*?\\b(?:towards?|to)\\s+the\\s+(?:[\\w-]+\\s+){0,2}${yapi}\\b(?!['’-]|\\s+(?!(?:and|as|while|with|through|in|on|under|before|from)\\b)[a-z])`, "i").test(cumlele(sahne)[0])) return "";
+  const zemin = /mars/i.test(gezegen) ? "on the rocky red plain " : gezegen ? "on the dusty grey plain " : "", firtina = dunya.match(/\b(?:dust|sand|snow|thunder)[- ]?storm\b|\bblizzard\b/i)?.[0].toLowerCase();
+  return `Elsewhere, ${zemin}outside the ${ad.toLowerCase()}${gezegen}${firtina ? `, in a ${firtina}` : ""}`;
+};
 function yerleriKur(sahneler, dunya, karakter, ikinciler, kisiler = karakter) {
   // Dünya tarifi yazılmayınca vakit de düşer, pencereler gece yerine bembeyaz çıkabilir.
   const [vakit] = vakitler(dunya);
@@ -1588,9 +1598,9 @@ function yerleriKur(sahneler, dunya, karakter, ikinciler, kisiler = karakter) {
   const kelimeler = (x) => new Set(x.toLowerCase().match(/[a-z]{3,}/g) || []);
   const bilinen = [];
   const yerler = sahneler.map((x, i) => {
-    const ham = tekSatir(x?.yer).replace(/[.!?|]+/g, "").trim() || suYeri(x.prompt, dunya, karakter, ikinciler[i]);
+    const ham = tekSatir(x?.yer).replace(/[.!?|]+/g, "").trim() || (sahneler.length > 2 && disaridanGelen(x.prompt, dunya)) || suYeri(x.prompt, dunya, karakter, ikinciler[i]);
     const govde = ham.replace(YER_BASI, "");
-    if (sahneler.length < 3 || kelimeSay(govde) < 3 || (!i && !gecenYapi(x.prompt, dunya)?.test(govde) && !oradaGecen(x.prompt, ham, dunya, kisiler))) return "";
+    if (sahneler.length < 3 || kelimeSay(govde) < 3 || (!i && !gecenYapi(x.prompt, dunya)?.test(govde) && !oradaGecen(x.prompt, ham, dunya, kisiler) && ham !== disaridanGelen(x.prompt, dunya))) return "";
     const disari = /^elsewhere/i.test(ham) || (!YER_BASI.test(ham) && !IC_MEKAN.test(ham) && !IC_DUNYA.test(ham));
     const yer = merdivenYeri(`${disari ? "Elsewhere, " : "Inside "}${govde.replace(/^(The|An?)\b/, (a) => a.toLowerCase())}`);
     if (anaMekan(yer, dunya) || anaYeriAnan(x.prompt, yer, dunya) || hedefineGiden(x.prompt, yer, dunya)) return "";
