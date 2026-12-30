@@ -590,3 +590,13 @@ test("kapalı gökten güneş inmez, parçanın boyu eşyaya yazılmaz, görünm
   assert.match(yaz(KENT, { ad: "the brass box", tarif: "a small brass box, palm-sized, with a scratched lid and a tiny lock" }, "He opens the brass box, shoulders heaving").metin, /a small brass box, palm-sized, with a scratched lid/);
   assert.ok(yaz(KENT, SANDIK, "He carries the sealed chest into the dark interior of the cabin").kusurlar.some((k) => ICERIDE.test(k)));
 });
+
+test("gündüz sahnesi sokak lambasıyla aydınlanmaz; gece filminde, dünyasında lamba olan sokakta ve lambanın kendisi işin içindeyken kalır", () => {
+  const SOKAK = "The cobblestone street of a quiet bakery district, wet and reflective. The bakery stands on the right, the narrow alley lies on the left. A pale grey morning sky, steady rain falling, soft diffused morning light";
+  const yaz = (dunya = SOKAK, isik = "The light comes from a dim street lamp, casting long shadows") => olc(paket({ dunya }, { prompt: `She pushes past the wooden crates, shoulders heaving. ${isik}. The walls are dark and mossy. Waist-up medium tracking shot, 35mm lens` }), "duygu", "Fırıncı kadın yağmurda sokak köpeğinin peşinden koşar").metin;
+  assert.doesNotMatch(yaz(), /street lamp/);
+  assert.match(yaz(), /The walls are dark and mossy/);
+  assert.match(yaz(SOKAK.replace("A pale grey morning sky, steady rain falling, soft diffused morning light", "Night, a dark sky, steady rain falling")), /dim street lamp/);
+  assert.match(yaz(SOKAK.replace("wet and reflective", "wet and reflective, with iron street lamps")), /dim street lamp/);
+  assert.match(yaz(undefined, "A broken street lamp blocks the alley"), /A broken street lamp blocks/);
+});
