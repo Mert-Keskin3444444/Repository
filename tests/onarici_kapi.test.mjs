@@ -392,6 +392,10 @@ test("model hakkını düşünürken bitirip yazmazsa bir kez daha, az düşüne
   globalThis.fetch = async (_, ek) => (giden.push(JSON.parse(ek.body)), Response.json(giden.length === 1 ? { hata: "boş yanıt", bos: true } : { metin: "yama" }));
   try {
     assert.deepEqual([await yapayZeka([], { uzun: true }), giden], [{ metin: "yama" }, [{ mesajlar: [], uzun: true }, { mesajlar: [], uzun: true, az: true }]]);
+    // Yarıda kesilen yama da öyle; ikinci soru yanıtsız kalırsa elde olan kaybolmaz.
+    giden.length = 0;
+    globalThis.fetch = async (_, ek) => (giden.push(JSON.parse(ek.body)), Response.json(giden.length === 1 ? { metin: "DOSYA:", bos: true } : { hata: "günlük hak doldu", dolu: true }));
+    assert.deepEqual([(await yapayZeka([])).metin, giden.length], ["DOSYA:", 2]);
   } finally {
     globalThis.fetch = eski;
   }

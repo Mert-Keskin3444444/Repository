@@ -86,6 +86,13 @@ globalThis.fetch = async (istek, ek = {}) => {
   const url = String(istek?.url || istek), metot = ek.method || istek?.method || "GET";
   const tg = url.match(/api\.telegram\.org\/bot[^/]+\/(\w+)/);
   if (tg) return Response.json(telegram(tg[1], JSON.parse(ek.body || "{}")));
+  // Sohbet ölçümü: botun yapay zekâya sorduğu dışarı verilir, yanıtı bir sonraki oynatmada kasette durur (sohbet.mjs).
+  if (kaset.sohbet && /\/chat\/completions$/.test(url)) {
+    const yanit = kaset.sohbet[sorulan.length];
+    sorulan.push(JSON.parse(ek.body));
+    if (!yanit) throw new TypeError("yanıtı henüz yok");
+    return Response.json({ choices: [{ message: yanit }] });
+  }
   // RunPod'un GraphQL adresi okumayı da POST ile ister: "mutation" yoksa yalnız sorudur.
   if (metot !== "GET") etkiler.push(`${/\/graphql$/.test(yolu(url)) && !/\bmutation\b/.test(String(ek.body)) ? "sorgu" : "dis"}:${metot} ${yolu(url)}`);
   sizdi("istekte", `${url} ${JSON.stringify([...new Headers(ek.headers || istek?.headers)])} ${ek.body || ""}`, new URL(url).hostname);
@@ -93,6 +100,7 @@ globalThis.fetch = async (istek, ek = {}) => {
   if (!x || x.kopuk) throw new TypeError(x?.kopuk || "fetch failed");
   return new Response([101, 204, 205, 304].includes(x.durum) ? null : x.govde ?? "", { status: x.durum || 200 });
 };
+const sorulan = [];
 const yz = [...(kaset.ai || [])];
 const okunan = new Set();
 const depo = new Map(Object.entries(kaset.kv || {}).filter(([, v]) => v !== null));
@@ -183,4 +191,4 @@ kapsam(({ url, functions }) => {
   if (ad) kosan[ad] = [...new Set(functions.filter((f) => f.functionName && f.ranges[0].count).map((f) => f.functionName))];
 });
 const yazimKusuru = kaset.ozellik && (await import("./ozellik.js")).ozellikKusuru(OZELLIKLER[kaset.ozellik]);
-process.stdout.write(`\n${JSON.stringify({ ...(yazimKusuru && { ozellikKusuru: yazimKusuru }), hatalar, mesajlar, etkiler, kosan, okunan: [...okunan], kv: Object.fromEntries(depo) })}`, () => process.exit(0));
+process.stdout.write(`\n${JSON.stringify({ ...(yazimKusuru && { ozellikKusuru: yazimKusuru }), ...(kaset.sohbet && { sorulan }), hatalar, mesajlar, etkiler, kosan, okunan: [...okunan], kv: Object.fromEntries(depo) })}`, () => process.exit(0));

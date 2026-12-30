@@ -64,9 +64,11 @@ export const ekranlariCek = async (klasor) =>
   }));
 
 /** Yamalı bot kaseti hatasız oynatıyor ve eskiden yaptığı her işi yapıyor mu? Sorunsuzsa "". */
-async function hataKaldiMi(klasor, kaset, tohumlar, once) {
+async function hataKaldiMi(klasor, kaset, tohumlar, once, dosyalar) {
   for (const s of await yanYana(tohumlar, (t) => oynat(klasor, kaset, t))) {
     if (s.cokme) return `Yamadan sonra bot açılmıyor: ${s.cokme}`;
+    const kalan = s.hatalar[0]?.ad === "EkranKusuru" && bozukMaske(s.hatalar[0].bozuk || [], dosyalar);
+    if (kalan?.length) return `Yamadan sonra ekranda bozuk satır sürüyor, bu satırı yazan yer başka: ${kalan.slice(0, 3).join(" / ")}`;
     if (s.hatalar.length) return `Yamadan sonra hata sürüyor: ${s.hatalar[0].ad}: ${s.hatalar[0].mesaj}${izi(s.hatalar[0].yigin)[0] ? ` (${izi(s.hatalar[0].yigin)[0].dosya}:${izi(s.hatalar[0].yigin)[0].satir})` : ""}`;
     const bozuk = s.mesajlar.find((m) => m.kusur || /^Hata:/.test(m.metin));
     if (bozuk) return `Yamadan sonra ekran bozuk: ${bozuk.kusur || "hata mesajı"}`;
@@ -124,7 +126,7 @@ export async function hataOnar({ dosyalar, kaset, sor, testler, eski = [], onari
         const g = kapidanGecir(dosyalar, yamaOku(metin));
         if (g.hata) return g.hata;
         return kopyada({ ...dosyalar, ...g.yeni }, async (yamali) => {
-          const kaldi = await hataKaldiMi(yamali, kaset, [...new Set([tohum, 1, 2, 3])], once);
+          const kaldi = await hataKaldiMi(yamali, kaset, [...new Set([tohum, 1, 2, 3])], once, dosyalar);
           if (kaldi) return kaldi;
           const simdi = await ekranlariCek(yamali);
           const bozulan = Object.keys(saglam).find((e) => !saglam[e].hata && JSON.stringify(simdi[e]) !== JSON.stringify(saglam[e])); // zaten bozuk açılan ekran değişmeli

@@ -177,6 +177,7 @@ if (!durum) {
   process.exit(0);
 }
 console.log(durum.tetik ? "Bot onarıcıyı kendisi de başlatabiliyor." : "Botta GitHub anahtarı yok: onarıcı yalnız zamanlayıcıyla başlar.");
+if (durum.sohbet) console.log(`Sohbette son bir gün: ${durum.sohbet.takildi} kez takıldım${durum.sohbet.takildi ? ` (${Object.entries(durum.sohbet.nedenler).map(([k, n]) => `${k} ${n}`).join(", ")})` : ""}, bildiğim ders ${durum.sohbet.ders}.`); // sözün kendisi buraya gelmez
 await depoyuUyanikTut();
 const { defter, kapali, geri, uretiyor, zevk } = durum;
 const simdi = Date.now();

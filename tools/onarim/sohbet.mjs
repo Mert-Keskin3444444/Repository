@@ -1,0 +1,70 @@
+// Botla kendi sistemimizden konuşma: Mert'in Telegram hesabı gerekmez, canlı bota ve sohbetine dokunulmaz. Botun kodunun kopyası uydurma kayıtla
+// kafeste çalışır, ağa çıkmaz: yapay zekâya sorduğu dışarı alınır, yanıtı canlıda da ilk sorulan küçük model verir ve kasete konup mesaj baştan oynatılır.
+// Kullanım (olcum.mjs, secim): "sohbet" ya da "yaz: ilk mesaj | yanıtına göre ikinci mesaj". Düğmeye basmak için düğmenin yazısı yazılır.
+import { kopyada, oynat } from "./is.mjs";
+import { ornekKaset } from "./ornek.mjs";
+
+/** Günlük dilde sorular. Yeni video isteği yoktur: senaryo yazımı ölçümün bütün hakkını yer. */
+export const SOHBET = [
+  "kaç param kaldı bu parayla kaç video çıkar",
+  "sırada ne var ne zaman biter",
+  "pod açık mı şuan para yiyo mu",
+  "bi video yüklenememiş niye",
+  "son videoda kadının kolu iki tane çıkmış",
+  "kuyrukta süre yanlış yazıyo",
+  "en çok hangi ülkeden izliyolar",
+  "sen kendini düzeltebiliyo musun nasıl yapıyosun",
+  "canım sıkkın bugün hiç izlenmiyo videolar",
+];
+const EN_COK_SORU = 3, EN_COK_CUMLE = 5;
+
+/** "yaz: a | b" seçimindeki mesajlar; başka seçimde null. */
+export const konusmaOku = (secim) => /^\s*yaz\s*:/i.test(secim) ? secim.replace(/^\s*yaz\s*:/i, "").split("|").map((x) => x.trim()).filter(Boolean).slice(0, 8) : null;
+
+/** Kuralların makineyle görülebilenleri: kısa, sade, boş yere "yaptım" demeyen yanıt. Kusursuzsa "". */
+export function konusmaKusuru(yanit) {
+  if (!yanit.trim()) return "yanıt yok";
+  const cumle = yanit.split(/(?<=[.!?…])\s+|\n+/).filter((s) => /\p{L}{2}/u.test(s)).length;
+  if (cumle > EN_COK_CUMLE) return `uzun: ${cumle} cümle`;
+  if (/\*\*|^#+ |^\s*\|/m.test(yanit)) return "markdown var";
+  if (/(?:^|\s)\/[a-z]\w+/.test(yanit)) return "komut adı var";
+  const teknik = yanit.match(/\b(?:undefined|NaN|null|JSON|API|DURUM|webhook|kv)\b/);
+  return teknik ? `teknik sözcük var: ${teknik[0]}` : "";
+}
+
+const mesajYaz = (m) => [m.metin.replace(/<[^>]+>/g, ""), m.tuslar.length && `[${m.tuslar.map((t) => t.yazi).join("] [")}]`].filter(Boolean).join("\n");
+
+/** Tek mesaj ya da düğme. sor(mesajlar, araclar): { metin, cagri } ya da { hata }. Dönen: { yanit, isler, kusur, kv, tuslar } */
+async function birMesaj(klasor, yaz, sor, { kv, tuslar = [], ts }) {
+  const sohbet = [], dugme = tuslar.find((t) => t.komut && t.yazi === yaz);
+  const kaset = ornekKaset(dugme ? { dokun: dugme.komut } : { yaz }, { ts, kv });
+  for (;;) {
+    const s = await oynat(klasor, { ...kaset, sohbet });
+    const soru = s.sorulan?.[sohbet.length];
+    const isler = sohbet.flatMap((m) => (m.tool_calls || []).map((c) => `${c.function?.name} ${c.function?.arguments}`.slice(0, 300)));
+    if (!soru || sohbet.length >= EN_COK_SORU) {
+      const yanit = s.cokme ? "" : s.mesajlar.map(mesajYaz).join("\n---\n").slice(0, 1500);
+      // İşin ya da ekranın kendi yazısı ölçülmez, yalnız modelin kendi sözü.
+      const sozu = sohbet.at(-1)?.tool_calls ? "" : sohbet.at(-1)?.content || "";
+      const silinen = Object.fromEntries(Object.keys(kaset.kv).filter((k) => !(k in s.kv)).map((k) => [k, null]));
+      return { yanit, isler, kusur: s.cokme || (sozu ? konusmaKusuru(sozu) : yanit ? "" : "yanıt yok"), kv: { ...silinen, ...s.kv }, tuslar: s.mesajlar.flatMap((m) => m.tuslar) };
+    }
+    const y = await sor(soru.messages, soru.tools);
+    if (y.hata) return { yanit: "", isler, kusur: y.hata, kv, tuslar };
+    sohbet.push({ role: "assistant", content: y.metin || "", ...(y.cagri && { tool_calls: y.cagri }) });
+  }
+}
+
+/** Mesajlar aynı sohbette sırayla gider: bot öncekileri ve öğrendiklerini hatırlar. gor(mesaj, sonuç) her yanıttan sonra çağrılır. */
+export const sohbetEt = (dosyalar, mesajlar, sor, gor = () => {}) =>
+  kopyada(dosyalar, async (klasor) => {
+    const sonuc = [];
+    let durum = { ts: Date.parse("2026-12-28T09:00:00Z") };
+    for (const yaz of mesajlar) {
+      const s = await birMesaj(klasor, yaz, sor, durum);
+      gor(yaz, s);
+      sonuc.push(s);
+      durum = { kv: s.kv, tuslar: s.tuslar, ts: durum.ts + 60000 };
+    }
+    return sonuc;
+  });
