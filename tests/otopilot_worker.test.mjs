@@ -1,4 +1,5 @@
 // Otopilot: para harcayan tek kendiliğinden iş. Kapalıyken, sınır dolunca, bakiye yetmeyince ya da RunPod okunamayınca pod açılmamalı.
+import "./ozelliksiz.mjs";
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import { mock, test } from "node:test";

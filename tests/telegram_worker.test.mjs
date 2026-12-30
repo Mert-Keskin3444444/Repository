@@ -1,4 +1,5 @@
 // Telegram Worker uçtan uca testleri: gerçek fetch() girişi, sahte Telegram/RunPod/Groq/YouTube.
+import "./ozelliksiz.mjs";
 import { dayanikliKv } from "../video/telegram/kv.js";
 import { DOGA_ANLARI, HAMLELER, tarzTohumu, tohumKonu } from "../video/telegram/konu.js";
 import assert from "node:assert/strict";

@@ -1,4 +1,5 @@
 // Hata defteri: kod hatası okunan kayıtlarla birlikte saklanır, Mert yanıtsız kalmaz, defter bozulsa da bot çalışır.
+import "./ozelliksiz.mjs";
 import assert from "node:assert/strict";
 import { createHash, createHmac } from "node:crypto";
 import { test } from "node:test";

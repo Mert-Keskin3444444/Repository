@@ -1,4 +1,5 @@
 // Asistan testleri: gerçek Worker girişi, sahte Telegram/RunPod/YouTube; yapay zekânın yanıtı testte yazılır.
+import "./ozelliksiz.mjs";
 import assert from "node:assert/strict";
 import { createHash, createHmac } from "node:crypto";
 import { test } from "node:test";

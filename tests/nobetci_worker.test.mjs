@@ -1,4 +1,5 @@
 // Nöbetçi, anahtar yenileme ve pod kapanma süresi: botun kendi başına ayakta kalması.
+import "./ozelliksiz.mjs";
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import { test } from "node:test";

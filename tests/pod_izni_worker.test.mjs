@@ -1,4 +1,5 @@
 // Mert istemeden pod açılmaz (28 Aralık): zamanlayıcı, yarım iş, üretim saati, eksik bakiye ya da yabancı biri podu açamaz.
+import "./ozelliksiz.mjs";
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import { test } from "node:test";

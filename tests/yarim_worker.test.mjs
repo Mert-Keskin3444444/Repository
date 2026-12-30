@@ -1,4 +1,5 @@
 // Bot işin ortasında kapanıp açılınca kaldığı yeri bilir.
+import "./ozelliksiz.mjs";
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import { test } from "node:test";

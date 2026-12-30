@@ -1,4 +1,5 @@
 // Başka açılış: yalnız ilk sahne değişir, eski video yerinde kalır, ikisi yayındayken hangisinin izlettiği ölçülür.
+import "./ozelliksiz.mjs";
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import { mock, test } from "node:test";

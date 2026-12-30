@@ -1,4 +1,5 @@
 // Haftalık karne ve patlayan video haberi: gerçek Worker girişi, sahte Telegram ve YouTube, elle ilerletilen saat.
+import "./ozelliksiz.mjs";
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import { mock, test } from "node:test";

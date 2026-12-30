@@ -51,6 +51,9 @@ the new lines
 Repeat DOSYA and the block for each edit.`;
 export const YASAKLAR = "Never touch anything about pods, RunPod, money, API keys, tokens, webhook checks, user id checks, YouTube permissions or publishing mode. No new dependencies, network calls, eval, import or require. Lines and functions that open or close pods, publish, delete or check the user must stay exactly as they are. Never print, copy, spread or rename o, o.a or env; pass them only as the first argument of an existing bot function.";
 
+/** Ekranda birimi yazmayan sayıların anlamı. 30 Aralık 2026'da bot, videoya harcanan paranın önüne kendi fikriyle "Kazanç:" yazdı. */
+export const SOZLUK = `WHAT THE NUMBERS MEAN: every $ amount (usd) is money SPENT on renting the GPU that made the video; the bot does not know any earnings, so never call it kazanç or gelir. dk = minutes the production took, not the length of the video. sn, sure = length of the video in seconds. bakiye = GPU credit left. izlenme, abone = YouTube views and subscribers.`;
+
 export const YARDIMCILAR = `Helpers used in the screens: ciz(o, lines, buttonRows) draws an HTML screen; dugme(label, "/command arg") makes a button; e(x) escapes HTML; kisa(x, n) shortens; oku(o, key, default) reads JSON from storage; yaz(o, key, value) writes JSON; tarih(ts) formats a time; para(n) formats dollars; o.a.kuyrukOku(o.env) returns the queue; gecmisOku(o) returns finished videos; topla(list, fn) sums.`;
 
 const HATA_YONERGESI = `You repair one bug in a live Telegram bot (Cloudflare Worker, plain ES modules, comments in Turkish).

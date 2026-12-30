@@ -1,4 +1,5 @@
 // Sosyal medya: Buffer anahtarıyla hesap bağlama, biten videonun hesaplara yüklenmesi, gün ve saat planı, hatalar. Buffer ve Telegram sahtedir.
+import "./ozelliksiz.mjs";
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import { test } from "node:test";
