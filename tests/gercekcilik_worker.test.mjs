@@ -220,6 +220,14 @@ test("içi anlatılan yapıya doğru giden kahraman dışarıda çizilir; havas�
   const x = yaz(kosan);
   assert.match(x.sahneler[0].prompt, /Elsewhere, on the rocky red plain outside the geodesic glass greenhouse on Mars, in a dust storm/);
   assert.ok(x.sahneler.every((y) => y.prompt.includes("a clear glass space helmet sealed to the collar")) && /Interior of a geodesic/.test(x.sahneler[1].prompt), x.metin);
+  // İnce tulum kalın uzay giysisi olur; rengi, işareti, çizmesi kalır. Zaten kalın yazılan ve Mert'in kendisinin tulum istediği giysi değişmez.
+  assert.ok(x.sahneler.every((y) => y.prompt.includes("wearing a thick sand-colored spacesuit with quilted padding and ribbed joints at the elbows and knees")) && !/jumpsuit/.test(x.metin), x.metin);
+  for (const [once, sonra] of [
+    ["a fitted white pressure suit with orange shoulder stripes, grey gloves", "a thick white spacesuit with orange shoulder stripes, quilted padding and ribbed joints at the elbows and knees, grey gloves"],
+    ["a navy blue jumpsuit, dark utility trousers, and black boots", "a thick navy blue spacesuit with quilted padding and ribbed joints at the elbows and knees, and black boots"],
+    ["a bulky white space suit, grey gloves", "a bulky white space suit, grey gloves"], ["a dark blue suit and a tie", "a dark blue suit and a tie"],
+  ]) assert.ok(yaz(kosan, { karakter: KADIN.replace(/a sand-colored.*$/, once) }).metin.includes(sonra), once);
+  assert.match(yaz(kosan, {}, "Mars'ta tulumlu astronot kadın serasını korur").metin, /canvas jumpsuit/);
   // İçeride kalan, başlığı yazılmış olan, robot olan ve başlığını çıkaran kişiye başlık eklenmez.
   const iceride = yaz("She walks between the seedling beds toward the steel airlock, legs driving");
   assert.ok(!/helmet|outside the/.test(iceride.metin), iceride.metin);
