@@ -322,6 +322,15 @@ test("itilen sandık avuç kadar yazılmaz; yerine başkası çıkan eşya adıy
   }
 });
 
+test("rengi yazılmayan kilim her sahnede aynı renktir; rengi, malzemesi ya da sahnesi söyleyen eşyaya dokunulmaz", () => {
+  const yaz = (nesne, ilk = "She pulls a needle through the ancient rug, leaning forward") => olc({ ...paket({ nesne }), sahneler: [ilk, "She hauls the ancient rug toward the wall, shoulders heaving", "She knots the ancient rug around the stones, arms straining"].map((x) => ({ yer: "", ara: "", seslendirme: "Yaşlı kadın yırtık kilimi fırtınadan önce dikmeye çalıştı!", prompt: `${x}. Dust drifts past her face. Waist-up medium tracking shot, 35mm lens.` })) }, "sinematik", "Yaşlı kadın kilimi onarır").sahneler.map((x) => (x.prompt.match(/Key object: ([^.]*)\./) || ["", ""])[1]);
+  const KILIM = { ad: "the ancient rug", tarif: "a large, heavy woven rug with intricate geometric patterns, thick wool texture and frayed edges" };
+  assert.deepEqual(yaz(KILIM), Array(3).fill("the ancient rug, a large, heavy woven rug in faded red and cream with intricate geometric patterns, thick wool texture and frayed edges"));
+  assert.doesNotMatch(yaz({ ...KILIM, tarif: "a large woven rug with navy blue geometric patterns, thick wool texture and frayed edges" })[0], /faded red/);
+  assert.doesNotMatch(yaz(KILIM, "She pulls a needle through the dark green rug, leaning over the ancient rug")[1], /faded red/);
+  assert.doesNotMatch(yaz({ ad: "the iron needle", tarif: "a long thin iron needle with a round eye, a worn tip and a wool rug thread" }, "She pushes the iron needle through the ancient rug, leaning forward")[0], /faded red/);
+});
+
 test("tek yanlı ayrıntının yanı yazılır, yüz ifadesi tarifte donmaz, geçici hâl kişinin adında kalmaz", () => {
   const KOSUCU = "A man in his early twenties, athletic build, tanned skin, short dark hair, amber eyes, wearing a cobalt blue jersey, charcoal shorts";
   const BLADE = `${KOSUCU} and a matte black carbon-fiber prosthetic running blade with an orange shock absorber`;
