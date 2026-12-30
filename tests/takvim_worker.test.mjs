@@ -1,4 +1,5 @@
 // Yayın takvimi testleri: gerçek Worker girişi, sahte Telegram ve YouTube. Bot, asistan ve site aynı takvimi kullanır.
+import "./ozelliksiz.mjs";
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import { readFileSync } from "node:fs";

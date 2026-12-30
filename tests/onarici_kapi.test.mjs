@@ -13,7 +13,7 @@ import { listeKur, ORNEK } from "../tools/onarim/ozellik_yaz.mjs";
 import { hataAra, yenidenBul } from "../tools/onarim/tara.mjs";
 import { dersYazisi } from "../tools/onarim/ders.mjs";
 import { bozukBot, HATALAR } from "../tools/onarim/olcum.mjs";
-import { BASLIK, DOSYA, boz, o, saglam } from "./onarici_ornegi.mjs";
+import { BASLIK, DOSYA, boz, o, saglam, yama } from "./onarici_ornegi.mjs";
 
 const TURLER = ["hata", "istek"];
 const dene = (dosya, bul, koy, tur = "hata", dosyalar = saglam) => kapidanGecir(dosyalar, yamaOku(`DOSYA: ${dosya}\n<<<<<<< BUL\n${bul}\n=======\n${koy}\n>>>>>>> KOY`), tur).hata || "";
@@ -395,4 +395,20 @@ test("model hakkını düşünürken bitirip yazmazsa bir kez daha, az düşüne
   } finally {
     globalThis.fetch = eski;
   }
+});
+
+test("harcanan paraya kazanç denmez; kendi fikri ikinci model okumadan yayına girmez, okuyan model değişen kodu da görür", async () => {
+  // 30 Aralık 2026: bot kendi fikriyle İstatistik ekranında üretim masrafının önüne "Kazanç:" yazdı, ikinci model yalnız ekranı gördüğü için onayladı.
+  const satir = saglam["panel.js"].match(/^.* hata • .*topla\(d, \(x\) => x\.usd\).*$/m)[0], degis = (yeni) => yama(satir, satir.replace(/ hata • .*$/, ` hata • ${yeni}\`);`)) + 'DENEME: {"dokun":"/istatistik"}\n';
+  const TUTAR = "${para(topla(d, (x) => x.usd))}";
+  const calis = (...yanitlar) => {
+    const sorulan = [], sor = async (m, ek) => (sorulan.push([m[1].content, ek]), yanitlar.shift() || { hata: "günlük hak doldu" });
+    return istekYap({ dosyalar: saglam, istek: "/istatistik: tutarın ne olduğu yazsın", parca: true, fikir: true, sor, testler: async () => "" }).then((s) => ({ ...s, sorulan }));
+  };
+  const OKU = { metin: "OKU: panel.js:istatistikEkrani" }, iyi = { metin: `${degis(`${TUTAR} üretime gitti`)}BEKLENEN: üretime gitti` };
+  const s = await calis(OKU, { metin: `${degis(`Kazanç : ${TUTAR}`)}BEKLENEN: Kazanç :` }, iyi, { metin: "EVET" });
+  assert.deepEqual([s.durum, s.denemeler.map((d) => d.neden)], ["onarildi", ["usd videoya harcanan paradır, bakiye RunPod'da kalan paradır: kazanç, gelir ya da kâr diye yazılamaz"]]);
+  assert.match(s.sorulan.at(-1)[0], /CODE CHANGE:\n- .*x\.usd[^]*\+ .*üretime gitti/);
+  assert.equal((await calis(OKU, iyi)).durum, "ertele");
+  assert.match(ozellikKusuru(ORNEK.replace(/async ekran\(b.*\{$/m, "$&\n    const s = `Bugünkü gelir: ${b.para((await b.videolar())[0]?.usd)}`;")), /harcanan paradır/);
 });

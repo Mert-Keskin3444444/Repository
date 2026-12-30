@@ -42,6 +42,9 @@ const YERLESIK = new Set(["Object", "Array", "String", "Number", "Boolean", "Mat
 const KAPALI_AD = new RegExp(`(?<![\\w$.\\p{L}])(?:${[...new Set([...Object.getOwnPropertyNames(globalThis), "caches", "self", "HTMLRewriter", "scheduler", "WebSocketPair", "addEventListener", "module", "exports"])].filter((ad) => /^\w+$/.test(ad) && !YERLESIK.has(ad)).join("|")})(?![\\w$\\p{L}])(?!\\s*:)`, "u");
 /** Özellik dosyasının "komut", "ad" gibi yazı alanı; yoksa "". */
 export const ozellikAlani = (kod, ad) => kod.split(/^export default \{/m)[1]?.match(new RegExp(`(?:^|,)\\s*${ad}:\\s*(["'\`])((?:(?!\\1)[^\\n])+)\\1`, "m"))?.[2] || "";
+// Botun bildiği para videoya harcanan ve RunPod'da kalandır: ona kazanç diyen satır yazılamaz.
+const YANLIS_PARA = (kod) => kod.split("\n").some((s) => /\b(?:usd|bakiye)\b/.test(s) && /kazan(?:ç|c)|(?<!\p{L})(?:gelir(?:in|i|iniz|ler)?\s*:|kâr(?!\p{L}))/iu.test(s));
+const PARA_NEDENI = "usd videoya harcanan paradır, bakiye RunPod'da kalan paradır: kazanç, gelir ya da kâr diye yazılamaz";
 export const OZELLIK_SINIRI = { satir: 160, harf: 10000 };
 /** Botun kendi özellik dosyasının kusuru; sağlamsa "". */
 export function ozellikKusuru(kod) {
@@ -51,6 +54,7 @@ export function ozellikKusuru(kod) {
   const yabanci = YABANCI.find(([desen, ne]) => (ne === PARCALI ? /[\w$)\]](?:\?\.)?\[(?:[^\]\n]*["'`]\s*\+|[^\]\n]*\+\s*["'`]|\s*`[^`\]]*\$\{)/ : desen).test(kod));
   if (yabanci) return `İzin verilmeyen kod: ${yabanci[1]}`;
   if (/\bObject\.(?:define\w+|setPrototypeOf|getPrototypeOf)\b/.test(kod)) return "İzin verilmeyen kod: ortak nesneleri değiştiren kod";
+  if (YANLIS_PARA(kod)) return PARA_NEDENI;
   const ad = kod.match(KAPALI_AD)?.[0];
   if (ad) return `İzin verilmeyen kod: ${ad}`;
   const komut = kod.match(new RegExp(TEHLIKELI_KOMUT))?.[0];
@@ -279,6 +283,7 @@ export function kapidanGecir(dosyalar, bloklar, tur = "hata") {
     const kusur = ozellikKusuru(yeni[ad]) || (tur !== "istek" && eklenen.some((s) => GIZLEYEN.test(s)) ? GIZLEDI : "");
     if (kusur) return { hata: kusur };
   }
+  if (farklar.some((f) => YANLIS_PARA(f.eklenen.join("\n")))) return { hata: PARA_NEDENI };
   const asil = farklar.filter((f) => !KENDI_DOSYA.test(f.ad));
   const eklenen = asil.flatMap((f) => f.eklenen), cikan = asil.flatMap((f) => f.cikan);
 
