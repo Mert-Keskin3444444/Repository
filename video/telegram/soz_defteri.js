@@ -10,16 +10,20 @@ import { kokleri } from "./ogren.js";
 // ───────── Kısaltmalar ─────────
 const KISALTMA = Object.fromEntries(
   Object.entries({
-    pod: "vds pot podd makina makine sunucu server gpu", youtube: "yt ytb ytu youtub yutub yutup utub utup", instagram: "ig insta inst instgrm", tiktok: "tt tiktk tktk", telegram: "tg telgram tlgrm",
-    video: "vid vdo vido vidyo vidio wideo klip", videolar: "vidler vidlar vdlr", bakiye: "bky bkye", saniye: "sn sny", dakika: "dk dkka dkk", saat: "sa", tamam: "tm tmm tmam tmmdr ok oki okey okay", selam: "slm sa slmm slam", "ne haber": "nbr naber nbeer nabr napıyon napıyosun nasılsın",
+    pod: "vds pot podd server gpu", youtube: "yt ytb ytu youtub yutub yutup utub utup", instagram: "ig insta inst instgrm", tiktok: "tt tiktk tktk", telegram: "tg telgram tlgrm",
+    video: "vid vdo vido vidyo vidio wideo", videolar: "vidler vidlar vdlr", bakiye: "bky bkye", kasada: "kasda", kaldı: "kldı kldi kaldi", saniye: "sn sny", dakika: "dk dkka dkk", saat: "sa", tamam: "tm tmm tmam tmmdr ok oki okey okay", selam: "slm sa slmm slam", "ne haber": "nbr naber nbeer nabr napıyon napıyosun nasılsın",
     kanka: "knk knka kank kanki", teşekkürler: "eyw eyv eyvallah tşk tşkler tsk tskler saol sağol sagol", bir: "bi", "bir de": "bide", "bir daha": "bidaha bidha bdaha", "bir şey": "bşy bişi bişey bisey bisi", "her şey": "hrşy herşey hersey", bakayım: "bkm bakim bakıyım", göster: "gstr gster goster",
     kapat: "kpt kpat", aç: "ac", söyle: "syl sölye söle", hesap: "hsb hsp", mesaj: "msj msg", lazım: "lzm lazm", nerede: "nrde nerde", nasıl: "nsl nasl", niye: "nie niy", neden: "ndn", kaç: "kc kaq", kadar: "kdr kdar", şimdi: "şmd şimdik", yarın: "yrn", akşam: "akş aksm", bugün: "bgn", değil: "dgl diil deil",
-    bölüm: "blm", sonra: "snr", görüntü: "grntü grnt", istatistik: "ist istat", rapor: "rpr", trend: "trnd", abone: "abn", izlenme: "izl", yorum: "yrm", otopilot: "oto otp opt otoplt", paylaş: "pylş", lütfen: "pls plz ltf lütfn", var: "vr", yok: "yk", için: "icn", istiyorum: "istiyom istiom istiyrm", yapıyorum: "yapıyom", bana: "bna", "ne zaman": "nezman nzmn nezaman",
+    bölüm: "blm", sonra: "snr", görüntü: "grntü grnt", istatistik: "ist istat", rapor: "rpr", trend: "trnd", abone: "abn", izlenme: "izl", yorum: "yrm", otopilot: "oto otp opt otoplt", paylaş: "pylş", lütfen: "pls plz ltf lütfn", var: "vr", yok: "yk", için: "icn", istiyorum: "istiyom istiom istiyrm", istemiyorum: "istemiyom istemiom istemiyrm", "her gün": "hergün hergun", artık: "artk artik", yapıyorum: "yapıyom", bana: "bna", "ne zaman": "nezman nzmn nezaman",
   }).flatMap(([tam, kisalar]) => kisalar.split(" ").map((k) => [k, tam.replaceAll("_", " ")]))
 );
 // Hattın sözleri: ünlüsü düşmüş ("kyrk") ya da yanlış yazılmış ("istatislik") söz bunlardan birine çok benziyorsa odur. Sık geçen önce.
 const BILINEN =
   "kuyruk bakiye istatistik yayınla yayın takvim onay geçmiş video videolar yorum altyazı sessiz otopilot hesap bağla rapor ayarlar başlık sahne senaryo üretim izlenme abone instagram youtube tiktok telegram panel göster kapat gönder değiştir düzelt başlat durdur hatırlatma bildirim kazanç kanal trend fikir çeviri liste karne kalite dikey yatay anlatıcı müzik kapak bölüm zamanla yarın akşam sabah bugün şimdi tekrar yeniden hepsini sonuncu birinci ikinci üçüncü yükle otomatik telaffuz okunuş açıklama etiket oynatma telefon para temizle boşalt uzat kısalt sırada bekleyen başla".split(" ");
+// Doğru yazılmış ama yukarıdakilerden birine benzeyen sözlerin başları ("balık" başlık, "durdu" durdur, "değildir" değiştir değildir).
+// 59 bin Türkçe sözle denenerek çıkarıldı: böyle başlayan söz yazım hatası sayılmaz.
+const GERCEK = new Set(
+  "acar aciklami aciklanab aciklanac aciklanam aciklanan aciklanm aciklay altyap anlatil anlatim anlatirim anlatiriz arar atar ayak ayarla ayik bakir bakiyor bala bali bari basik basli bast beklemeni beklen bekleyec bekleyel bekleyem bekleyer bekleyi besle bila bildig bildird bildiri bildirme bildirmis bile bilin bilir biricik birini bise bosala bosaldi bosalir bosaliy bosalma bosalmi cevir ceviz cevril cevrim degisir degisti demi durdu durur duzeld duzelec duzeli duzelme gecis gecme gecmiyo gelm gemisi gezm gondo hatirlama hatirlami hatirlan hatirlar hatirlatac hatirlatal hatirlatan hatirlatay hatirlati hatirlatti hatirlaya hazirlam hazirlan hepiniz hepsind hepsine ikind ikiniz islenmek islenmem islenmes izleme izleneb izlenec izlenen izlener izlenmis kalitim kalits kalp kazan kisalig klip maki okla okum okunm okunup okunur okunuy oynama oynan oynatan sala sensi sesiz sessio siradi siral siray sonucu sonunu sunu sura takd takim taks takt takviye telegrap temize temizli ucucu ucunu uretici uretil uretip uretir uretiyo uretme uretmis yaki yaygi yayilac yayilan yayilar yayim yedi yenik yenil zamana zamand zamanli zamans".split(" "));
 const SADE = { ı: "i", İ: "i", ş: "s", ç: "c", ğ: "g", ö: "o", ü: "u", â: "a", î: "i", û: "u" };
 /** Türkçe harfleri düşmüş yazı da aynı sayılır: "goster" = "göster". */
 export const sadele = (x) => x.toLocaleLowerCase("tr").replace(/[ıİşçğöüâîû]/g, (h) => SADE[h]);
@@ -48,18 +52,21 @@ function sozAc(soz) {
 function sozuAc(soz) {
   const kucuk = soz.toLocaleLowerCase("tr"), [govde, ek = ""] = kucuk.split(/['’]/), sade = sadele(govde);
   if (Object.hasOwn(KISALTMA, govde)) return KISALTMA[govde];
-  const cogul = govde.match(/^(.{2,})(l[ae]r.*)$/); // "yrmlar", "vidlerim"
+  const cogul = govde.match(/^(.{3,})(l[ae]r.*)$/); // "yrmlar", "vidlerim"
   if (cogul && Object.hasOwn(KISALTMA, cogul[1])) return KISALTMA[cogul[1]] + cogul[2];
+  const ekli = govde.match(/^(.{4,}?)([dt][ae]n?|[dt][ae]ki|n?[ıiuü]n|y?[aeıiuü])$/); // "yutupta", "tiktka"
+  if (ekli && Object.hasOwn(KISALTMA, ekli[1]) && !KISALTMA[ekli[1]].startsWith(govde) && !govde.startsWith(KISALTMA[ekli[1]])) return `${KISALTMA[ekli[1]]}'${ekli[2]}`;
   if (/\d/.test(govde) || govde.length < 2) return soz;
   if (BILINEN_SADE.some(([, s]) => s.endsWith("k") && sade.startsWith(`${s.slice(0, -1)}g`))) return soz; // kuyruğu, başlığı: yumuşayan k yazım hatası değildir
   const tam = BILINEN_SADE.find(([, s]) => sade.startsWith(s));
   if (tam) return tam[0] + govde.slice(tam[0].length); // yalnız Türkçe harfi eksikti
   if (!/[aeiou]/.test(sade)) return sade.length < 3 ? soz : BILINEN_SADE.find(([, , k]) => k === sade)?.[0] || BILINEN_SADE.find(([, , k]) => k.length > 3 && sade.length > 3 && (k.startsWith(sade) || sade.startsWith(k)))?.[0] || soz;
+  for (let n = 4; n <= sade.length; n++) if (GERCEK.has(sade.slice(0, n))) return soz;
   // Yazım hatası: sözün, bilinen söz boyundaki başı ona bir iki harf uzaksa. Kısa sözlerde gerçek başka bir söz olabilir, dokunulmaz.
   let en = null;
   for (const [b, s] of BILINEN_SADE) {
     if (s.length < 6 || sade.length < 5 || sade[0] !== s[0]) continue;
-    const izin = s.length >= 8 ? 2 : 1;
+    const izin = s.length >= 9 ? 2 : 1;
     for (const boy of [s.length, s.length + 1, s.length - 1]) {
       const n = boy > sade.length ? izin + 1 : uzaklik(sade.slice(0, boy), s, izin);
       if (n <= izin && (!en || n < en.n || (n === en.n && s.length > en.boy))) en = { n, b, boy: s.length };
@@ -109,7 +116,7 @@ export const DEFTER = [
   ["ayarlar | ayarları aç | ayarlara gir", [ekran("ayarlar")]],
   ["podları göster | pod listesi | makineleri göster | hangi podlar var | sunucuları göster | makinelere bakayım", [ekran("podlar")]],
   ["rapor | günün raporunu ver | rapor at bakayım | günlük özet gelsin", [ekran("rapor")]],
-  ["ne tutuyo bu ara | trend ne | şu ara ne izleniyo | gündemde ne var | hangi konu patlar | millet ne izliyo bugünlerde | popüler konular ne", [ekran("trend")]],
+  ["ne tutuyo bu ara | youtubeda ne patlıyo | bu aralar ne tutuyor | trend ne | şu ara ne izleniyo | gündemde ne var | hangi konu patlar | millet ne izliyo bugünlerde | popüler konular ne", [ekran("trend")]],
   ["karne | hangi videom iyi gitmiş | en çok hangisi tuttu | videolarımın notu | hangisi tuttu hangisi batmış | en iyi videom hangisi", [ekran("karne")]],
   ["ne zaman para kazanırım | bu kanal ne zaman kazandırır | kazanca ne kadar kaldı | kaç abone lazım para için | reklam geliri ne zaman açılır | para kazanma şartı ne", [ekran("para_kazanma")]],
   ["fikirler | defterde ne var | yazdığım fikirleri göster | aklıma gelenleri aç | not ettiklerim nerde | kaydettiğim konular", [ekran("fikirler")]],
@@ -158,7 +165,7 @@ export const DEFTER = [
   ["sesi daha neşeli olsun | genç biri okusun", [is("senaryo_degistir", { id: SON_ISTENEN, ses: "eglence" })]],
   ["ikinci sahnede kar yağsın | 2. sahneyi değiştir | orta sahne sıkıcı", [is("senaryo_degistir", { id: SON_ISTENEN, sahne: 2, metin: "o sahnede ne değişecek" })]],
   // Kuyruk
-  ["birinciyi sil | ikinciyi at | sonuncuyu kaldır | ortadakini çıkar | şunu sil kuyruktan | iptal et şunu sıradan | vazgeçtim onu çıkar | ilk sıradaki gitsin", [is("kuyruk_sil", { id: KUYRUKTAKI })]],
+  ["birinciyi sil | ikinciyi at | sonuncuyu kaldır | ortadakini çıkar | şunu sil kuyruktan | iptal et şunu sıradan | vazgeçtim onu çıkar | ilk sıradaki gitsin | baştakini at istemiyorum | şunu at gitsin", [is("kuyruk_sil", { id: KUYRUKTAKI })]],
   ["şunu öne al | sonuncu ilk çıksın | üçüncüyü başa çek | önce bunu yap | bu acil öne geçsin", [is("kuyruk_tasi", { id: KUYRUKTAKI, deger: "bas" })]],
   ["bunu geriye al | bir sonraya kalsın bu", [is("kuyruk_tasi", { id: KUYRUKTAKI, deger: "asagi" })]],
   ["birinciyi 1080 yap | full hd olsun", [is("kuyruk_kalite", { id: KUYRUKTAKI, kalite: "1080p60" })]],
@@ -168,8 +175,10 @@ export const DEFTER = [
   ["sahneleri göster | nasıl görünecek bakayım | önce resmini göster | çizmeden bakayım", [is("sahneleri_goster", { id: KUYRUKTAKI })]],
   // Biten video
   ["yayınla | at gitsin | yayına al | bas yayına | herkese aç | çıksın yayına | paylaş gitsin | koy youtube a | tamam güzel yükle | yolla gitsin", [is("yayinla", { id: SON_YT })]],
-  ["akşama çıksın | yarın sabah atarsın | saat 7 de yayınlansın | cumaya koy bunu | öğlen paylaş | gece 11 de at | haftaya pazartesi çıksın | iki saat sonra yayınla", [is("zamanla", { id: SON_YT, deger: "YYYY-AA-GG 20:00" })]],
+  ["akşama çıksın | yarın sabah atarsın | saat 7 de yayınlansın | cumaya koy bunu | akşam paylaş | gece 11 de at | haftaya pazartesi çıksın | iki saat sonra yayınla", [is("zamanla", { id: SON_YT, deger: "YYYY-AA-GG 20:00" })]],
   ["yayınını iptal et | çıkmasın yarın | saatini kaldır | ertele yayınını | planlamayı iptal et", [is("zamanla", { id: SON_YT, deger: "iptal" })]],
+  ["öğlen paylaş | öğlen at bunu | saat 1 de çıksın", [is("zamanla", { id: SON_YT, deger: "YYYY-AA-GG 13:00" })]],
+  ["her gün öğlen bir tane at | her gün saat 1 de bir video çıksın", [is("yayin_takvimi", { deger: "13" })]],
   ["her gün 9da ve 6da çıksın | günde iki kere yayınla sabah akşam", [is("yayin_takvimi", { deger: "9,18" })]],
   ["gizle bunu | yayından kaldır | kimse görmesin | geri çek videoyu | sakla şu videoyu | özel yap videoyu", [is("gizle", { id: SON_YT })]],
   ["yüklenmemiş | youtube a gitmemiş | tekrar yükle | yükleme takıldı | bir daha at youtube a | yüklenememiş tekrar dene | youtube almamış videoyu", [is("yukle_tekrar", { id: SON })]],

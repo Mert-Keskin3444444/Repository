@@ -29,7 +29,7 @@ import { kayitliSesler } from "./sesim.js";
 import { araOku, sessizAdi } from "./sessiz.js";
 import { bilemedi, dersMetni, dersOku, ogren } from "./ogren.js";
 import { onundekiMetni } from "./onundeki.js";
-import { celisir, sozMetni, yaziyiAc } from "./soz_defteri.js";
+import { celisir, sadele, sozMetni, yaziyiAc } from "./soz_defteri.js";
 import { gunluSaat, TAKVIM_SAATLERI, kalanPlanNotu, yayinOku, yayinsiz } from "./takvim.js";
 
 // [model, düşünme, yanıt sınırı]. Sınıra düşünme de girer: uzun yazıda 1500 yetmiyor, yanıt yarıda kesiliyordu. qwen'in dakikalık yanıt hakkı
@@ -412,6 +412,17 @@ let sonKimlikAni = 0;
 /** Tek mesajda istenen videolar aynı milisaniyede numaralanır; iki rastgele harf yetmez, aynı kimliği alan iki videodan biri ötekinin yerine geçerdi. */
 export const yeniKimlik = () => (sonKimlikAni = Math.max(Date.now(), sonKimlikAni + 1)).toString(36).slice(-6) + Math.random().toString(36).slice(2, 4).padEnd(2, "0");
 const taslakta = (d, id) => d.taslaklar.find((t) => t.v.kimlik === String(id || ""));
+
+/** Küçük model kuyruktaki işi kimliğiyle değil sırasıyla ("3", "sonuncu") ya da başlığıyla söyleyebiliyor: tek karşılığı varsa o işin kimliği. */
+const IS_DEGISTIREN = /^(?:kuyruk_|senaryo_degistir|sahneleri_goster)/;
+function isKimligi(d, id) {
+  const s = String(id ?? "").trim();
+  if (!s || kuyrukta(d, s) || uretilen(d, s) || taslakta(d, s)) return id;
+  const sira = /^#?\d{1,2}\.?$/.test(s) ? Number(s.replace(/\D/g, "")) : /^(?:en )?son(?:uncu|daki)?$/i.test(s) ? d.kuyruk.length : /^(?:ilk|birinci|baştaki)$/i.test(s) ? 1 : 0;
+  if (sira) return d.kuyruk[sira - 1]?.id ?? id;
+  const ayni = d.kuyruk.filter((k) => k.baslik && sadele(k.baslik) === sadele(s));
+  return ayni.length === 1 ? ayni[0].id : id;
+}
 
 /** Yazılmaya başlayan videoyu duyurur: Mert o sırada düzeltme yazarsa yeni video açılmaz, bu iş değişir. */
 async function taslakYaz(o, v) {
@@ -1170,9 +1181,11 @@ export async function asistanYanitla(o, yazi) {
   const dusunmeSonu = Date.now() + DUSUNME_MS;
   const d = await durumOku(o);
   const tools = araclar(Object.keys(a.TARZLAR));
-  const sistem = { role: "system", content: `${YONERGE}\n\nDURUM\n${durumMetni(d)}` };
+  // Yönerge ve araçlar her mesajda harfi harfine aynıdır, değişen her şey arkalarından gelir: Groq aynı başlangıcı yeniden okumaz ve dakikalık haktan saymaz.
+  const sistem = { role: "system", content: YONERGE };
+  const durum = { role: "user", content: `DURUM (bot yazdı, Mert değil)\n${durumMetni(d)}` };
   // Yazının tamamı senariste gider; asistana, ne istendiğini anlayacağı kadarı yeter. Kuyruk ne kadar doluysa yazıya o kadar az yer kalır.
-  const sabit = sistem.content.length + JSON.stringify(tools).length;
+  const sabit = sistem.content.length + durum.content.length + JSON.stringify(tools).length;
   const yer = Math.min(4096, Math.max(1850, ISTEK_ENCOK - sabit));
   const istek = { role: "user", content: metin.length > yer ? `${metin.slice(0, yer * 0.62)}\n(...)\n${metin.slice(-yer * 0.34)}` : metin };
   const onceki = gecmis.slice(-8).map((m) => ({ role: m.role === "user" ? "user" : "assistant", content: kisa(m.parts?.[0]?.text, m.role === "user" ? 1000 : 500) }));
@@ -1183,9 +1196,9 @@ export async function asistanYanitla(o, yazi) {
   let harf = sabit + istek.content.length + ekler.join("").length + onceki.reduce((t, m) => t + m.content.length, 0);
   while (onceki.length > 2 && harf > ISTEK_HARF) harf -= onceki.shift().content.length; // en eskisi düşer
   while (ekler.length && harf > ISTEK_HARF) harf -= ekler.pop().length;
-  sistem.content += ekler.join("");
+  durum.content += ekler.join("");
   while (onceki.length && harf > ISTEK_HARF) harf -= onceki.shift().content.length;
-  const messages = [sistem, ...onceki, istek];
+  const messages = [sistem, durum, ...onceki, istek];
   const satirlar = [];
   const onaylar = [];
   const ekranlar = [];
@@ -1220,6 +1233,7 @@ export async function asistanYanitla(o, yazi) {
     const sahneGecti = [metin, ...gecmis.slice(-3).map((m) => m.parts?.[0]?.text)].some((x) => /sahne/iu.test(x));
     for (const ham of liste.slice(0, IS_SINIRI)) {
       const { istek, kimlik, surum, karakter, foto, soz, onceki, yazilan, sahneler: _, yayin_ani: _y, yayinNotu: _n, ...v } = ham || {}; // iç alanlar, yapay zekâdan alınmaz
+      if (IS_DEGISTIREN.test(v.is)) v.id = isKimligi(d, v.id);
       if (yayin && [...SAATLI, "zamanla"].includes(v.is)) {
         // Birkaç videoya tek saat verildiyse aynı anda değil, birer saat arayla çıkarlar.
         const an = yayin + 3600000 * yayinSira++;

@@ -349,6 +349,27 @@ test("dolu kuyruk ve uzun sohbette bile istek Groq'un 8000 token sınırına sı
   assert.ok(harf / 2.9 + g.max_completion_tokens <= 7900, `${harf} harf ≈ ${Math.round(harf / 2.9)} + ${g.max_completion_tokens}`);
 });
 
+test("model kuyruktaki işi sırasıyla ya da başlığıyla söylerse doğru iş bulunur; karşılığı yoksa tahmin edilmez", async () => {
+  const kuyruk = [is("k1a"), is("k2b", { baslik: "Kırmızı Balon" }), is("k3c")];
+  for (const [id, beklenen] of [["3", "k3c"], ["#1", "k1a"], ["sonuncu", "k3c"], ["ilk", "k1a"], ["kırmızı balon", "k2b"], ["k2b", "k2b"], ["7", ""], ["yok", ""]]) {
+    const b = kur({ kv: { uret_kuyruk: kuyruk }, yanitlar: [yap({ is: "kuyruk_kalite", id, kalite: "4K60" })] });
+    await b.yaz("şunu 4k yap");
+    assert.deepEqual(b.kuyruk().filter((k) => k.cozunurluk === "4K60").map((k) => k.id), beklenen ? [beklenen] : [], id);
+  }
+});
+
+test("istek her mesajda harfi harfine aynı başlar: yönerge ve araçlar değişmez, kayıtlar ve sözler arkadan gelir", async () => {
+  // Groq aynı başlangıcı hatırlar ve dakikada 8000 token'lık haktan saymaz; araya giren tek değişken söz bunu bozar.
+  const b = kur({ kv: { uret_kuyruk: [is("a")] }, yanitlar: ["Tamam.", "Olur."] });
+  await b.yaz("kyrk gstr bana bi zahmet knk");
+  b.store.set("uret_kuyruk", JSON.stringify([is("a"), is("b")]));
+  await b.yaz("peki bugün hava nasıl olacak acaba");
+  const [x, y] = b.kayit.ai;
+  assert.deepEqual([x.messages[0], x.tools], [y.messages[0], y.tools]);
+  assert.match(durumu(x), /^DURUM[^]*Kuyruk \(1 iş/);
+  assert.match(durumu(y), /^DURUM[^]*Kuyruk \(2 iş/);
+});
+
 test("sıra ve kalite sonucu doğru anlatılır: senaryodaki söz hata, yapılmayan iş başarı sayılmaz", async () => {
   const ek = { baslik: "Hazine bulunamadı", seslendirmeler: ["Dinozorlar artık yok."] };
   const b = kur({ kv: { uret_kuyruk: [is("a", ek), is("b", ek)] }, yanitlar: [yap({ is: "kuyruk_kalite", id: "b", kalite: "4K60" }, { is: "kuyruk_altyazi", id: "b", deger: "karaoke" }, { is: "kuyruk_tasi", id: "a", deger: "yukari" })] });
@@ -361,7 +382,8 @@ test("sıra ve kalite sonucu doğru anlatılır: senaryodaki söz hata, yapılma
   assert.deepEqual(b.kuyruk().map((k) => [k.id, k.cozunurluk]), [["a", "720p60"], ["b", "4K60"]]);
 });
 
-const durumdaki = (govde, desen) => govde.messages[0].content.match(desen)?.[1];
+const durumu = (govde) => govde.messages[1].content;
+const durumdaki = (govde, desen) => durumu(govde).match(desen)?.[1];
 const YAZILAN = /yazılmayı bekleyen \(id konu\): (\w+) /;
 
 test("Mert'in kendi cümlesi senaryo yazarına eksiksiz gider ve işte saklanır; birden çok videoda karışmasın diye gitmez", async () => {
@@ -580,7 +602,7 @@ test("art arda gelen kısa mesaj, öncekinin sonucunu görerek okunur", async ()
   const b = kur({
     yanitlar: [
       () => new Promise((r) => setTimeout(() => r(yap({ is: "video_ekle", konu: "Kedi", sure: 10 })), 300)),
-      (g) => (assert.ok(durumdaki(g, YAZILAN) || /Kuyruk \(1 iş/.test(g.messages[0].content)), assert.equal(g.messages.filter((m) => m.content === "yatay olsun ama tamam mı").length, 1), "Tamam."),
+      (g) => (assert.ok(durumdaki(g, YAZILAN) || /Kuyruk \(1 iş/.test(durumu(g))), assert.equal(g.messages.filter((m) => m.content === "yatay olsun ama tamam mı").length, 1), "Tamam."),
     ],
   });
   const ilk = b.yaz("bana bir kedi videosu yap");
@@ -679,10 +701,10 @@ test("birkaç mesaja bölünen fikir senariste Mert'in kendi sözleriyle gider; 
 test("yapay zekâ düzeltmenin hangi videoya ait olduğunu bilir: en son istenen videonun konusu DURUM'dadır", async () => {
   const b = kur({ kv: { uret_kuyruk: [{ ...is("a2"), konu: "karlı dağda kaybolan çocuk ve beyaz kurt", istek: "çocuk ve kurt", tarih: "2026-12-28 11:20" }, { ...is("a1"), istek: "robot", tarih: "2026-12-28 09:05" }, { ...is("a3"), tarih: "2026-12-28 11:30" }] }, yanitlar: ["Tamam"] });
   await b.yaz("naber");
-  assert.match(b.kayit.ai[0].messages[0].content, /en son istediği video, düzeltmeleri bunun içindir: a2 "karlı dağda kaybolan çocuk ve beyaz kurt"/);
+  assert.match(durumu(b.kayit.ai[0]), /en son istediği video, düzeltmeleri bunun içindir: a2 "karlı dağda kaybolan çocuk ve beyaz kurt"/);
   const bos = kur({ kv: { uret_kuyruk: [is("a3")] }, yanitlar: ["Tamam"] });
   await bos.yaz("naber");
-  assert.doesNotMatch(bos.kayit.ai[0].messages[0].content, /en son istediği video, düzeltmeleri/);
+  assert.doesNotMatch(durumu(bos.kayit.ai[0]), /en son istediği video, düzeltmeleri/);
 });
 
 test("yeni ekranlar adıyla yazılınca yapay zekâya sormadan, başka sözle istenince asistanla açılır", async () => {
@@ -874,8 +896,8 @@ test("bağlama kısa sözle başlar, \"oldu mu\" kalan adımı söyler; yapay ze
   await basi.dokun("/youtube_bagla");
   await basi.yaz("google bu izni neden istiyo anlamadım ki bi anlat");
   assert.equal(basi.kayit.ai.length, 3);
-  assert.match(basi.kayit.ai[0].messages[0].content, /YouTube kanalı: BAĞLI DEĞİL/);
-  assert.match(basi.kayit.ai[2].messages[0].content, /Yarım kalan adım: YouTube bağlama/);
+  assert.match(durumu(basi.kayit.ai[0]), /YouTube kanalı: BAĞLI DEĞİL/);
+  assert.match(durumu(basi.kayit.ai[2]), /Yarım kalan adım: YouTube bağlama/);
 });
 
 test("listede olmayan iş düğmesiyle yapılır: ayar doğrudan, para ve silme Mert'in dokunuşuyla; düğme yoksa ekran açılır", async () => {

@@ -37,7 +37,7 @@ function kur(yanitlar) {
     yaz: (text) => gonder({ message: { text, from: { id: 42 }, chat: { id: 42 } } }),
     dokun: (data) => gonder({ callback_query: { id: "1", data, from: { id: 42 }, message: { message_id: 7, chat: { id: 42 } } } }),
     ders: () => JSON.parse(store.get("asistan_ders") || '{"takilan":[],"dersler":[]}'),
-    yonerge: () => sorulan.at(-1).messages[0].content,
+    yonerge: () => sorulan.at(-1).messages.slice(0, 2).map((m) => m.content).join("\n"),
   };
 }
 
@@ -54,7 +54,7 @@ test("takıldığı söz başka türlü söylenip iş olunca ders olur, benzeri 
   await b.yaz("kanka cüzdanda derken bakiyemi soruyorum onu aç");
   const [ders] = b.ders().dersler;
   assert.deepEqual([ders.soz, ders.isler[0].is], ["cüzdanda ne kaldı bi zahmet söylesene kanka", "ekran"]);
-  assert.ok(!b.sorulan[0].messages[0].content.includes("ÖĞRENDİKLERİN"));
+  assert.ok(!b.sorulan[0].messages[1].content.includes("ÖĞRENDİKLERİN"));
   await b.yaz("cüzdanda ne kaldı söylesene");
   assert.match(b.yonerge(), /ÖĞRENDİKLERİN[^]*"cüzdanda ne kaldı bi zahmet söylesene kanka" = "kanka cüzdanda derken/);
   await b.yaz("bugün nasılsın iyi misin sen");
