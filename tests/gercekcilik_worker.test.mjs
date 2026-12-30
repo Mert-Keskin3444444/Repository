@@ -180,6 +180,11 @@ test("dünyanın hedefine giden sahne içeride sayılmaz, final taşınmaz; elde
 test("dünyada anılan kıyının yanı ayrı yer değildir, uzaktakinin yanı ayrıdır; köprü kol boyunda yazılmaz", () => {
   const yaz = (yer, dunya) => olc({ ...paket({ dunya, nesne: { ad: "the log bridge", tarif: "a thick charred wooden log with peeling bark, roughly arm-long" } }), sahneler: [["", "He runs through the smoke"], [yer, "He crawls over the log bridge, shoulders shaking"], ["", "He drags the wet branch over the stones, back bending"]]
     .map(([y, x]) => ({ yer: y, ara: "", seslendirme: "Adam yanan ormandan nehre doğru durmadan koştu!", prompt: `${x}. Ash drifts past his face. Waist-up medium tracking shot, 35mm lens.` })) }, "doga", "Adam orman yangınından kaçar");
+  // Aynı merdiven boşluğu iki yer sayılınca kapısını kaybeder; dünyanın içindeki köşe ve komşu oda ayrı yerdir.
+  const MERDIVEN = "Interior of a narrow, dimly lit apartment stairwell with aged beige concrete steps and a small storage room, leading to the boiler room. The heavy wooden door stands on the right, the steep staircase lies on the left. Midday, soft grey light";
+  assert.doesNotMatch(yaz("Inside the narrow beige stairwell", MERDIVEN).metin, /Inside the/);
+  assert.match(yaz("Inside the small storage room", MERDIVEN).metin, /Inside the small storage room/);
+  assert.match(yaz("Inside the dark boiler room", MERDIVEN).metin, /Inside the dark boiler room/);
   const ORMAN = "A scorched forest edge bordering a wide, rushing river. The river lies on the left, the burning forest stands on the right. A heavy grey sky filled with smoke";
   const kiyi = yaz("Elsewhere, by the rushing river", ORMAN);
   assert.ok(kiyi.sahneler[1].prompt.includes("the burning forest stands on the right") && !/Elsewhere/.test(kiyi.metin) && !/arm-long/.test(kiyi.metin), kiyi.metin);

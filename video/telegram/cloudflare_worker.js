@@ -1443,7 +1443,11 @@ const anaMekan = (yer, dunya) => {
   const kiyi = yer.match(/^elsewhere,?\s+(?:right\s+)?(?:by|near|beside|next to|along|at the (?:edge|foot|side) of)\s+the\s+((?:[\w-]+\s+){0,2}[\w-]+)$/i)?.[1].toLowerCase().split(/\s+/);
   if (kiyi) return kiyi.every((k) => new RegExp(`\\b${k}\\b`, "i").test(dunya)) && !new RegExp(`\\b(?:distant|far\\w*|remote)\\b[^,.;]*\\b${kiyi.at(-1)}\\b|\\b${kiyi.at(-1)}\\b[^,.;]*\\b(?:horizon|distance|far)\\b`, "i").test(dunya);
   const [y, d] = [yerAdi(yer), yerAdi(dunya)];
-  return y.size > 1 && [...y].every((k) => d.has(k));
+  if (y.size > 1 && [...y].every((k) => d.has(k))) return true;
+  // "Interior of a narrow, dimly lit apartment stairwell with beige steps": adı ilk virgülde bitmez, "Inside the narrow beige stairwell" orasıdır.
+  // Yerin adı dünyanın adında, sıfatları ilk cümlesinde aranır; dünyanın içindeki bir köşe ("with a spiral staircase") ayrı yer kalır.
+  const [ilk] = cumlele(dunya), ad = ilk.toLowerCase().split(/[;:.]|\s(?:with|in|on|at|by|to|from|where|that|filled|covered|surrounded|overlooking|leading|opening|connected|next|under|beneath|below|above|near|beside|behind|beyond|outside)\s/)[0].match(/[a-z]{3,}/g) || [];
+  return y.size > 1 && ad.includes([...y].at(-1)) && [...y].every((k) => new RegExp(`\\b${k}\\b`, "i").test(ilk));
 };
 // Finalde "The riverbed is now transformed by the sudden spring" yazarken yer alanına "in the cool wet mud beneath the surface" dendi:
 // ana mekânı cümlenin öznesi yapan sahne oradadır, uzaktan görünen ("The city lies far below") değildir.
