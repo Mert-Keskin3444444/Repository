@@ -184,6 +184,29 @@ def test_gercek_legen_cukur_olmaz(metin):
 
 
 @pytest.mark.parametrize("metin, beklenen", [
+    ("Walls of rough stone with iron hooks and a single brass lantern hanging unlit on its hook; the pot lies on the left.",
+     "Walls of rough stone with iron hooks and a single dark, unlit brass lantern with empty black glass and no flame hanging on its hook; the pot lies on the left."),
+    ("An unlit oil lamp stands on the table.", "A dark, unlit oil lamp with empty black glass and no flame stands on the table."),
+    ("He carries an unlit iron lantern with cracked green glass.", "He carries a dark, unlit iron lantern with cracked green glass and no flame."),
+    ("Soft lantern light fills the room. An unlit lantern hangs by the door.",
+     "Soft lantern light fills the room. A dark, unlit lantern with empty black glass and no flame hangs by the door.")])
+def test_sonuk_fener_karanlik_camla_yazilir(metin, beklenen):
+    """30 Aralık'ın H100 filminde "hanging unlit" fener iki sahnede yandı; camı karanlık yazılınca dört çizimin dördünde sönük."""
+    assert cizilir(metin) == beklenen
+    assert cizilir(beklenen) == beklenen
+    # Yeniden çizilen sahnenin ham metni, düzeltilmiş öteki sahnelerle aynı olur
+    assert cizilir(f"{beklenen} ||| {metin}") == f"{beklenen} ||| {beklenen}"
+
+
+@pytest.mark.parametrize("metin", [
+    "An unlit lantern hangs by the door. ||| He lights the lantern with a match.", "An unlit lantern hangs by the door. ||| He strikes a match and warm light fills the hut.",
+    "An unlit lantern hangs by the door. ||| The lantern flickers to life.", "He lifts the unlit lantern and lights it.", "An unlit paper lantern sways in the wind.",
+    "An unlit candle stands on the table.", "A brass lantern hangs on its hook.", "A lit lantern hangs by the door.", "One tall iron lamp, dark and unlit."])
+def test_yanan_ya_da_camsiz_fenere_dokunulmaz(metin):
+    assert cizilir(metin) == metin
+
+
+@pytest.mark.parametrize("metin, beklenen", [
     ("wearing a coarse charcoal wool shirt with a high collar, faded brown trousers", "wearing a coarse charcoal wool shirt with a small folded collar, faded brown trousers"),
     ("a heavy navy blue technical parka with a high stiff collar", None),
     ("a white high-collared shirt and a white cravat", None),

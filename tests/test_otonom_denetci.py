@@ -281,6 +281,14 @@ def test_basi_olmayan_govde_geri_cevrilir():
     assert 0.47 < d.ESIK["bassiz"] < 0.68
 
 
+def test_sonuk_yazilan_fener_yanarsa_geri_cevrilir():
+    """alz5c0g9'da yanan fenerli iki kare doğru cevaba 0,04 ve 0,05, sönük fenerli sekiz çizim en az 0,62 verdi."""
+    assert d.lamba_sorusu("A stone forge with a single dark, unlit brass lantern with empty black glass and no flame hanging on its hook.") == [("sonuk", d.LAMBA.format("lantern"), False)]
+    assert d.lamba_sorusu("A dark, unlit oil lamp with empty black glass and no flame.") == [("sonuk", d.LAMBA.format("lamp"), False)]
+    assert not d.lamba_sorusu("A brass lantern hangs on its hook.") and not d.lamba_sorusu("A dark, unlit room. A lantern glows.")
+    assert 0.05 < d.ESIK["sonuk"] < 0.62 and d.onarim_metni("An old man. A forge.", ("sonuk", d.LAMBA.format("lantern"), False)) == ""
+
+
 def test_pantolonu_yazan_kahraman_ciplak_bacakli_cizilirse_geri_cevrilir():
     """Göçebe tarifinde pantolon yazarken montunun altında çıplak bacakla çizildi, denetçi geçirdi (29 Aralık): kusurlu on dokuz kare en çok 0,67."""
     gocebe = "A nomad in his thirties, his long fair hair tied back, wearing plain dark trousers, a sand-colored raincoat and dusty leather boots. A wide desert."
@@ -745,6 +753,22 @@ def _ciz(monkeypatch, denet, sahneler, tmp_path, deneme=4, puan=0.7, istek=None,
 
 
 SAHNELER = [f"{ADAM}. {DUNYA}. {x}. Epic film look." for x in ("He runs", "He falls")]
+
+
+def test_yanan_fenerli_ana_gorsel_ve_kare_yeniden_cizilir(tmp_path, monkeypatch):
+    from otonom_netlik import cizilir
+
+    film = cizilir(" ||| ".join(f"{ADAM}. Interior of a stone forge with a single brass lantern hanging unlit on its hook. {x}. Epic film look."
+                                for x in ("He runs", "He falls", "Close-up of the hot coals"))).split(" ||| ")
+    soran = {}
+
+    def denet(g, q):
+        soran.setdefault(g.info["tohum"], []).extend(q)
+        return [0.05 if x[0] == "sonuk" and g.info["tohum"] == 107 else 0.9 for x in q]                # ikinci sahnede fener yanıyor
+    _, tohumlar = _ciz(monkeypatch, denet, film, tmp_path)
+    lamba = ("sonuk", d.LAMBA.format("lantern"), False)
+    assert lamba in soran[7] and lamba in soran[107] and 108 in tohumlar and 109 not in tohumlar
+    assert not any(lamba in q for t, q in soran.items() if t >= 207)                                    # ayrıntı planında fener kadrajda değildir
 
 
 def test_metne_uymayan_kare_yeniden_cizilir_en_iyisi_secilir(tmp_path, monkeypatch):
