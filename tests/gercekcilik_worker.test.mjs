@@ -600,3 +600,17 @@ test("gündüz sahnesi sokak lambasıyla aydınlanmaz; gece filminde, dünyasın
   assert.match(yaz(SOKAK.replace("wet and reflective", "wet and reflective, with iron street lamps")), /dim street lamp/);
   assert.match(yaz(undefined, "A broken street lamp blocks the alley"), /A broken street lamp blocks/);
 });
+
+test("sözlerin genç dediği kahraman kırkına yakın çizilmez, dev kumaşa kol boyu yazılmaz", () => {
+  const TERZI = "A man in his late 30s, lean build, weathered face with deep lines, hazel eyes, short dark hair, wearing a long charcoal linen tunic, dark olive canvas trousers and worn brown leather boots";
+  const IPEK = { ad: "the massive silk fabric", tarif: "a colossal, billowing sheet of lavender silk, arm-long and incredibly lightweight, catching the wind" };
+  const yaz = (kahraman, { karakter = TERZI, nesne = IPEK } = {}) => olc({ ...paket({ karakter, nesne, kurgu: { kahraman } }, { prompt: "He pins the massive silk fabric to the bridge, shoulders heaving. Waist-up medium tracking shot, 35mm lens" }) }, "duygu", "Köprüde bir terzi ipek kumaşı yere iğneler").metin;
+  for (const k of ["Genç terzi ve köprüdeki küçük kuş", "sokakta yaşayan genç adam", "genç bir kadın pilot"]) assert.match(yaz(k), /A man in his mid 20s, lean build, young face, hazel eyes/, k);
+  // Genç olan başkasıysa, sözler genç demiyorsa, saçı kırsa ya da otuzlarının başındaysa yaşı değişmez.
+  for (const k of ["Genç kızın dedesi", "genç çırağın yaşlı ustası", "yorgun terzi", "yaşlı usta ve genç çırağı", "orta yaşlı, genç ruhlu adam", ""]) assert.match(yaz(k), /in his late 30s, lean build, weathered face/, k);
+  assert.match(yaz("genç terzi", { karakter: TERZI.replace("short dark hair", "short grey hair") }), /in his late 30s/);
+  assert.match(yaz("genç terzi", { karakter: TERZI.replace("late 30s", "early 30s") }), /in his early 30s, lean build, weathered face/);
+  assert.match(yaz("genç terzi"), /a colossal, billowing sheet of lavender silk, incredibly lightweight, catching the wind/);
+  assert.match(yaz("genç terzi", { nesne: { ad: "the massive silk fabric", tarif: "a thin sheet of lavender silk, arm-long and light, with frayed edges" } }), /lavender silk, light, with frayed edges/);
+  assert.match(yaz("genç terzi", { nesne: { ad: "the silk fabric", tarif: "a thin sheet of lavender silk, arm-long and light, with frayed edges" } }), /lavender silk, arm-long and light/);
+});
