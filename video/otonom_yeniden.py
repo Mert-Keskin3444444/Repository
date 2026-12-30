@@ -190,6 +190,7 @@ def _sahneyi_degistir(k, depo: str, no: int, metin: dict, is_id: str, calistir, 
     import otonom_uretim as u
     import otonom_yerel as yerel
     from otonom_ayni import giysi_hafizasi
+    from otonom_kirik import kirik_hafizasi
     from otonom_netlik import cizilir, su_halkasi
 
     sahneler, yeni = render.sahnelere_ayir(k.prompt), render.sahnelere_ayir(metin["prompt"])
@@ -203,7 +204,7 @@ def _sahneyi_degistir(k, depo: str, no: int, metin: dict, is_id: str, calistir, 
         raise RuntimeError("görüntü modeli kurulu değil, sahne çizilemedi")
     # Eski kurallarla çizilmiş videonun kahramanı eski tarifiyle kalır: tarifi yalnız bu sahnede değişirse sahne ötekilerden kopar
     sahneler[no] = u.netlestir((cizilir if cizilir(k.prompt) == k.prompt else su_halkasi)(yeni[no]))
-    prompt, klasor, tohum = giysi_hafizasi(" ||| ".join(sahneler)), k.klasor, zlib.crc32(is_id.encode()) % 100000
+    prompt, klasor, tohum = kirik_hafizasi(giysi_hafizasi(" ||| ".join(sahneler)))[0], k.klasor, zlib.crc32(is_id.encode()) % 100000
     dikey, kareler, resimler = k.boyut[1] > k.boyut[0], os.path.join(klasor, KARELER), os.path.join(klasor, "kareler")
     with open(os.path.join(klasor, "parcalar.json"), "w", encoding="utf-8") as f:       # pod kapanır da iş yarım kalırsa klasörü daemon'un temizliği siler
         json.dump([], f)

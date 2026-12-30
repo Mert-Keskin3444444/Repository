@@ -1,0 +1,204 @@
+"""Bir sahnede kırılan ana eşya o sahnede ve sonrasında kırık kalır.
+
+30 Aralık 2026, alz5c0g9: "He snaps the bottle in one swift motion, crushing it against the iron rim" diyen sahnede şişe elde sağlam çizildi, klipte boynu elin içinde eridi;
+ara çekimde kırıkların ortasında, finalde yine elde sağlam duruyordu. Ana eşyanın sağlam görseli referans verilmeyince de değişmedi: "the bottle" sözü sağlam şişe
+çizdiriyor. Kırılma anı yerine hemen sonrası yazılınca ("Jagged shards of broken amber glass lie scattered against the iron rim ...") üç çizimde de yalnız parçalar vardı.
+
+Metin baştan sona burada değişir; kare, klip ve denetçi aynı sahneyi okur. Yalnız tanınan söz ve malzeme değişir, belirsiz cümleye dokunulmaz.
+"""
+from __future__ import annotations
+
+import re
+
+from otonom_denetci import NESNE, _RENK
+from otonom_kareler import KAMERA, _KAMERAYA, _ad, _adi, _cumleler, _gecer, nesne_ayir, olaylar, yerlere_ayir
+
+_CAM = r"bottle|jar|vial|flask|carafe|decanter|hourglass|goblet|chandelier|bulb|lens|mirror|globe|orb|beaker|tumbler|monocle"
+_SERAMIK = r"vase|bowl|cup|mug|teacup|teapot|jug|pitcher|urn|plate|saucer|figurine|pot|tile|dish|platter|amphora|piggy bank|mask|statuette|ornament"
+_MALZEME = r"glass|crystal|porcelain|ceramic|clay|terracotta|earthenware|stoneware|china|marble|plaster|jade|alabaster|obsidian"
+# "Metal bowl", "wooden mask": bunlar tuzla buz olmaz
+_KIRILMAZ = re.compile(r"\b(?:metal|iron|steel|brass|copper|bronze|tin|pewter|silver-plated|wooden|wood|oak|leather|plastic|paper|cloth|woven|rubber|enamel(?:led|ed)?|cast)\b", re.I)
+_ZATEN = re.compile(r"\b(?:broken|shattered|smashed|shards?|fragments?|halves|half of|pieces? of|chipped away)\b", re.I)
+_TON = r"(?:deep|dark|pale|light|bright|soft|smoky|milky|frosted)"
+
+_BIRAK = r"(?!\s+(?:shut|closed|off|free|loose|back|up|(?:on|down)(?!\s+(?:on|onto|against|the|his|her|its|an?)\b)|into\s+(?:place|focus|view|song|flames?))\b)"
+_KIRAR = r"(?:shatter(?:s|ing)|smash(?:es|ing)|crush(?:es|ing)|break(?:s|ing)|snap(?:s|ping))"
+_KIRILIR = r"(?:shatters|smashes|breaks|bursts|explodes)"
+_DUSER = r"(?:slips|falls|drops|tumbles|crashes|hits|strikes|topples|flies|rolls|lands|slams)"
+_KIRILIRKEN = r"(?:shatter(?:s|ing)|smash(?:es|ing)|break(?:s|ing))"
+_NESNESIZ = r"(?!\s+(?:the|his|her|its|their|a|an|it|him|them|free|loose|away|through|open|down)\b)"
+_OLMADI = re.compile(r"\b(?:not|never|without|almost|nearly|about\s+to|before|if|as\s+though|would|could|might|may|threat\w+|barely|instead|refuses?|imagin\w+|remember\w*|dream\w*|until|unless|"
+                     r"ready\s+to|tr(?:y|ies|ying)\s+to|wants?\s+to|fear\w*|afraid|keeps?|stops?|prevents?|sav(?:es|ing)|catch(?:es|ing))\b|n['’]t\b", re.I)
+# Eşya yeniden sağlam: "He glues the bowl back together", "the restored vase", "a new bottle"
+_ONARILDI = r"(?:repair|mend|restor|fix(?:es|ing|ed)|glu(?:e|ing)|rebuil|reassembl|whole\s+again|intact|unbroken|back\s+together|(?:new|another|second|other|identical|spare)\s+(?:[\w-]+\s+){0,3}?%s)"
+_YER = re.compile(r"\b(?:(?:on|onto|against|across|over|upon)\s+(?:the|his|her|its|a|an)\s+(?:(?!(?:and|as|while|with|that|which)\b)[\w'’-]+\s*){1,6}?(?:of\s+(?:the|his|her)\s+[\w-]+)?|"
+                  r"at\s+(?:his|her|their)\s+feet)(?=\s*(?:[,.;]|$|(?:and|as|while|with|sending|scattering)\b))", re.I)
+_YERDE = re.compile(r"\b(?:floor|ground|street|pavement|cobble\w*|road|sidewalk|deck|sand|grass|snow|dirt|steps?|stairs|wall)\b", re.I)
+
+
+# "the window beside the vase": araya giren söz sıfat olmalı
+_BAGLAR = (r"(?:and|or|but|of|on|in|into|onto|with|without|from|at|to|by|as|while|when|against|near|next|over|under|behind|beside|between|through|inside|outside|around|before|after|across|along|past|"
+           r"above|below|beneath|towards?|off|out|for|like|the|his|her|its|their|an?|that|which|who|is|are|shards?|pieces?|fragments?)")
+
+
+def _obek(ad: str) -> str:
+    """Eşyanın adının geçtiği söz öbeği: "the heavy sulfur bottle"; "the bottle's neck" ve "the bottle cap" eşyanın kendisi değildir."""
+    return (rf"(?:the|his|her|its|their|an?)\s+(?:(?!{_BAGLAR}\b)[\w'’-]+,?\s+){{0,4}}?{re.escape(ad)}\b"
+            r"(?!['’]s\b|-|\s+(?:cap|cork|lid|label|stopper|neck|shop|maker|holder|opener|rack|shelf|collection)\b)")
+
+
+def malzeme(tarif: str) -> str:
+    """Kırıldığında parçalarının neye benzediği: "deep amber glass". Tuzla buz olmayan ya da zaten kırık anlatılan eşyada ""."""
+    ad = _adi(tarif)
+    if not ad or _KIRILMAZ.search(tarif) or _ZATEN.search(tarif):
+        return ""
+    m = re.search(rf"\b({_MALZEME})\b", tarif, re.I)
+    ne = m[1].lower() if m else "glass" if re.fullmatch(_CAM, ad) else "ceramic" if re.fullmatch(_SERAMIK, ad) else ""
+    if not ne:
+        return ""
+    govde = re.split(r"\b(?:with|bearing|holding|containing|filled|sealed|marked|its|topped)\b", tarif, maxsplit=1)[0]        # "with a red cap" gövdenin rengi değildir
+    renk = re.search(rf"\b(?:{_TON}\s+)?(?:{_RENK}|clear|transparent)(?:(?:\s+and\s+|-and-)(?:{_RENK}))?\b", govde, re.I)
+    return f"{renk[0].lower()} {ne}" if renk else ne
+
+
+def _kirilma(c: str, once: str, ad: str) -> re.Match | None:
+    """Cümlede eşyanın kırıldığını söyleyen yer; olmamış, belirsiz ya da başka şeyin kırıldığı cümlede None."""
+    n = _obek(ad)
+    m = (re.search(rf"\b{_KIRAR}\s+{n}{_BIRAK}", c, re.I)
+         or re.search(rf"\b{n}(?:,?\s+(?:\w+ly|then|finally|now))?\s+{_KIRILIR}\b{_NESNESIZ}", c, re.I)
+         or re.search(rf"\b{n}\s+{_DUSER}\b[^.;]{{0,60}}?(?:,\s*|\s+and\s+){_KIRILIRKEN}\b{_NESNESIZ}", c, re.I))
+    if not m and (it := re.search(rf"\b{_KIRAR}\s+it\b{_BIRAK}", c, re.I)):
+        arada = c[:it.start()]
+        yer = [x.end() for x in re.finditer(rf"\b{n}", arada, re.I)]
+        kalan = arada[yer[-1]:] if yer else arada if re.search(rf"\b{n}[^.]*\.\s*$", once, re.I) else None
+        # "He throws the bottle at the mirror, shattering it": kırılan hangisi, belli değil
+        if kalan is not None and not re.search(rf"\b(?:{_CAM}|{_SERAMIK}|{_MALZEME}|windows?|windowpane|ice|lock)\b", kalan, re.I):
+            m = it
+    if m and re.match(r"snap", m[0], re.I) and re.match(r"\s+open\b", c[m.end():], re.I):        # kutunun kapağı
+        return None
+    return m if m and not _OLMADI.search(re.split(r";", c[:m.end()])[-1]) else None
+
+
+def _cumle(metin: str) -> str:
+    """Yan cümleden kalan söz, kendi başına cümle: "As she trips," -> "She trips."; özne ve fiil kalmadıysa ""."""
+    x = re.sub(r"(?:[\s,;]+(?:and|as|while|then|when|until|with|sending|before))*[\s,;.!?]*$", "", metin.strip(), flags=re.I)
+    x = re.sub(r"^(?:and|as|while|when|then)\s+", "", x, flags=re.I)
+    return f"{x[:1].upper()}{x[1:]}." if len(x.split()) >= 3 and re.match(r"(?:he|she|it|they|the|his|her)\b", x, re.I) else ""
+
+
+def _onu(ozel: str, kahraman: str) -> str:
+    z = re.search(r"\b(he|she|they)\b", ozel, re.I)
+    return {"he": "him", "she": "her", "they": "them"}[z[1].lower()] if z else f"the {_ad(kahraman) or 'character'}"
+
+
+def _parcali(c: str, ad: str, ne: str) -> str:
+    """Kırıldıktan sonraki cümle: eşyanın adı yerine parçası. "Shards of the vase" -> "shards of broken blue ceramic"."""
+    c = re.sub(rf"\b(shards?|pieces?|fragments?|remains|splinters?|bits)\s+of\s+{_obek(ad)}", rf"\1 of broken {ne}", c, flags=re.I)
+    c = re.sub(rf"\b(?:the|his|her|its|their|an?)\s+(?:[\w-]+\s+){{0,3}}?{re.escape(ad)}['’]s\s+(?=(?:shards?|pieces?|fragments?|remains)\b)", f"the broken {ne} ", c, flags=re.I)
+
+    def yaz(m: re.Match) -> str:
+        bas = "The" if m[0][0].isupper() else "a" if re.match(r"an?\s", m[0], re.I) else "the"
+        cok = re.search(r"\b(?:beside|at|over|on|onto|around|near|toward|towards|among|before|to)\s+$", c[:m.start()], re.I)       # "kneels beside the broken vase"
+        return f"{'the' if cok and bas == 'a' else bas} jagged broken piece{'s' if cok else ''} of {ne}"
+
+    return re.sub(rf"\b{_obek(ad)}", yaz, c, flags=re.I)
+
+
+def _sonrasi(ozel: str, ad: str, ne: str, kahraman: str) -> str:
+    """Eşyanın kırıldığı sahne: kırılma anı yerine hemen sonrası, parçalar kahramanın önünde. Eşyayı sağlam anlatan öteki cümleler düşer."""
+    cikti: list[str] = []
+    cumleler, kirildi, parcalar = _cumleler(ozel), False, ""
+    for i, c in enumerate(cumleler):
+        m = None if kirildi else _kirilma(c, " ".join(cumleler[:i]), ad)
+        if m:
+            kirildi = True
+            once, sonra = c[:m.start()], c[m.end():]
+            elde = re.match(r"(?:shatter|smash|crush|break|snap)", m[0], re.I)
+            yer = _YER.search(m[0] + sonra) or _YER.search(c)
+            bag = re.search(r"(?:,\s*)?\b(?:and|as|while)\s+((?:he|she|they|the|his|her)\s+(?!own\b).*)$", sonra, re.I)
+            onu = _onu(ozel, kahraman)
+            if not re.search(rf"\b{re.escape(ad)}\b", once, re.I) and re.search(r"(?:,|\band|\bas|\bwhile|\buntil)\s*$", once.rstrip() if elde else once, re.I) and _cumle(once):
+                cikti.append(_cumle(once))
+            yeri = f" {re.sub(r'^onto', 'on', yer[0].strip(), flags=re.I)}" if yer else ""
+            onun = {"him": "his", "her": "her", "them": "their"}.get(onu, "the")
+            yakini = "" if re.search(r"\bfeet$", yeri) else f" under {onun} empty hands" if elde and not _YERDE.search(yeri) else f" in front of {onu}"
+            parcalar = f"Jagged shards of broken {ne} lie scattered{yeri}{yakini}."
+            cikti.append(parcalar)
+            if bag and not re.search(rf"\b{re.escape(ad)}\b", bag[1], re.I) and _cumle(bag[1]):
+                cikti.append(_cumle(bag[1]))
+        elif re.search(rf"\b{re.escape(ad)}\b", c, re.I) and not KAMERA.search(_KAMERAYA.sub(" ", c)):
+            if kirildi and (yeni := _parcali(c, ad, ne)) != c and re.search(r"\b(?:shards?|pieces?|fragments?|remains)\b", c, re.I):
+                cikti.append(yeni)
+        else:
+            cikti.append(_parcali(c, ad, ne))
+    # Kişinin işi kırmaktı, o cümle gidince kadın parçaları bırakıp yürüyüp gidiyordu
+    if not any(re.match(rf"(?:he|she|they|his|her|their|the\s+(?:[\w-]+\s+){{0,3}}?{re.escape(_ad(kahraman) or '-')})\b", x, re.I) for x in olaylar(" ".join(cikti))):
+        kim = {"him": "He stands", "her": "She stands", "them": "They stand"}.get(_onu(ozel, kahraman)) or f"The {_ad(kahraman) or 'character'} stands"
+        cikti.insert(cikti.index(parcalar) + 1, f"{kim} still, looking down at the shards.")
+    return " ".join(cikti)
+
+
+def _hazirlik(ozel: str, ad: str) -> bool:
+    """Eşya aynı sahnede kırılmadan önce başka bir işte mi: "She runs through the market clutching the vase". Kaldırıp vurması hazırlıktır, iş sayılmaz."""
+    cumleler = _cumleler(ozel)
+    for i, c in enumerate(cumleler):
+        if m := _kirilma(c, " ".join(cumleler[:i]), ad):
+            once = " ".join([*cumleler[:i], re.sub(rf"\b{_obek(ad)}\s*$", "", c[:m.start()] + (c[m.start():m.end()] if not re.match(_KIRAR, m[0], re.I) else ""))])
+            once = re.sub(rf"\b(?:lift|rais|swing|grab|grip|hoist|hold|tak|pick|throw|hurl|toss|fling|heav|drop|slam)\w*\s+(?:up\s+)?{_obek(ad)}", "", once, flags=re.I)
+            return bool(re.search(rf"\b(?:he|she|they|the)\b[^.]*\b(?:run|walk|climb|danc|rid|carr|cross|sprint|hurr|rush|pour|drink|fill|wash|polish|paint|shap|clutch|cradl)\w*[^.]*\b{re.escape(ad)}\b", once, re.I))
+    return False
+
+
+def kirik_hafizasi(prompt: str, aralar: list[tuple[int, str]] | None = None) -> tuple[str, list[tuple[int, str]]]:
+    """(senaryo metni, ara planlar): ana eşyanın kırıldığı sahne ve sonrakiler onu kırık anlatır, onarıldığı sahneden sonrası eskisi gibidir. İkinci çağrıda bir şey değişmez."""
+    aralar = list(aralar or [])
+    sahneler = [s.strip() for s in prompt.split("|||") if s.strip()]
+    if len(sahneler) < 2:
+        return prompt, aralar
+    sade, tarifler = nesne_ayir(sahneler)
+    tarif = next(filter(None, tarifler), "")
+    ne, ad = malzeme(tarif), _adi(tarif)
+    if not ne or any(t and t != tarif for t in tarifler):
+        return prompt, aralar
+    kahraman, _, ozel, _, _ = yerlere_ayir(sade)
+    kirik: dict[int, str] = {}          # sahne no -> eşyayı kırık anlatan olay metni
+    durum = False
+    for i, o in enumerate(ozel):
+        cumleler = _cumleler(o)
+        if durum:
+            if re.search(_ONARILDI % re.escape(ad), o, re.I):
+                break
+            kirik[i] = _parcali(o, ad, ne)
+            continue
+        if any(_kirilma(c, " ".join(cumleler[:j]), ad) for j, c in enumerate(cumleler)):
+            durum = True
+            if i == len(ozel) - 1 or not _hazirlik(o, ad):
+                kirik[i] = _sonrasi(o, ad, ne, kahraman)
+        elif i and any(_anilir(x, ad) for x in ozel[:i]) and re.search(rf"\b(?:broken|shattered|smashed)\s+(?:[\w-]+\s+){{0,3}}?{re.escape(ad)}\b|\b(?:shards|fragments|broken pieces)\s+of\s+{_obek(ad)}", o, re.I):
+            durum = True
+            kirik[i] = _parcali(o, ad, ne)
+    if not kirik:
+        return prompt, aralar
+    # Sağlam tarif ("Key object: ...") sade'de yoktur: kırık sahneye eşyanın sağlam görseli referans verilmez, denetçi de onu sormaz
+    yeni = [x.replace(o, kirik[i]) if i in kirik and o and o in x else s for i, (s, x, o) in enumerate(zip(sahneler, sade, ozel))]
+    return " ||| ".join(yeni), [(no, _ara(p, ad, ne)) if no in kirik else (no, p) for no, p in aralar]
+
+
+def kirik_sorulari(ozel: list[str], tarifler: list[str], ortak: str = "") -> list[list[tuple[str, str | int, bool]]]:
+    """Sahne başına denetçi sorusu: kırık anlatılan eşya karede sağlam mı duruyor? "Can you see a bottle in this image?" sağlam şişeli beş çizime en az 0,97 "evet",
+    yalnız parçaları görünen ikisine en çok 0,11 aldı; "a whole, unbroken bottle" ikisini ayırmadı. Aynı eşyanın başkası metinde geçiyorsa sorulmaz."""
+    tarif = next(filter(None, tarifler), "")
+    ne, ad = malzeme(tarif), _adi(tarif)
+    return [[("nesne", NESNE.format(f"{'an' if ad[0] in 'aeiou' else 'a'} {ad}"), False)]
+            if ne and not t and re.search(rf"\bbroken (?:pieces? of )?{ne}\b", o) and not _gecer(tarif, f"{ortak} {o}") else [] for o, t in zip(ozel, tarifler)]
+
+
+def _anilir(ozel: str, ad: str) -> bool:
+    return bool(re.search(rf"\b(?<!broken )(?<!shattered ){re.escape(ad)}\b", ozel, re.I))
+
+
+def _ara(p: str, ad: str, ne: str) -> str:
+    """Kırıldığı sahnenin ara planı: "Macro insert shot of the sulfur bottle ..." -> "... of the jagged shards of broken deep amber glass"."""
+    p = re.sub(rf"(Macro insert shot of )the\s+(?:[\w-]+\s+){{0,3}}?{re.escape(ad)}\b(?!['’]s)(?:\s+(?:shatter|break|smash|burst|crack|explod)ing\b(?:\s+apart)?)?", rf"\1the jagged shards of broken {ne}", nesne_ayir([p])[0][0], flags=re.I)
+    p = re.sub(r",?\s+as\s+it\s+(?:shatters|breaks|smashes|bursts|explodes)\b(?:\s+apart)?", "", p, flags=re.I)
+    return " ".join(_parcali(c, ad, ne) for c in _cumleler(p))

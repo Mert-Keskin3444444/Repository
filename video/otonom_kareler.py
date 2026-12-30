@@ -4280,6 +4280,7 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
     import otonom_el
     import otonom_gercek
     import otonom_kimlik as kimlik
+    from otonom_kirik import kirik_sorulari
     from otonom_denetci import (GIYSILI, TEN, _anilan, _insan, _tarifi, ana_sorulari, boy_plani, cift_sorulari, kayma_sorulari, kesince_bozulan, kusur, notu,
                                 onarim_metni, portre_orani, portre_sorulari, sahne_sorulari, son_kare_metinleri, yakin_plan, yerinde_duruyor, yan_portre_sorulari, yuz_onarim_metni,
                                 yuz_kusur_sorulari, yuz_portre_sorulari)
@@ -4372,12 +4373,14 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
                for i, y in enumerate(yerler)]
     yeni_yer = [ilk and not a for ilk, a in zip(ilk_kez, kahramansiz)]
     kalabalik = [bool(_kalabalik(o, b, t)[0]) for o, b, t in zip(ozel, baslar, ikinciler)]
-    nesneler = [_bakilan_nesne(t, o) for t, o in zip(asilisiz(nesne_ayir(sahneler)[1], ozel), ozel)]
+    tarifler = nesne_ayir(sahneler)[1]
+    nesneler = [_bakilan_nesne(t, o) for t, o in zip(asilisiz(tarifler, ozel), ozel)]
     ek = {t: ("ikinci", ikinci_prompt(t, son)) for t in [*portreler, *ucunculer] if t} | {t: ("nesne", nesne_prompt(t, son)) for t in nesneler if t}
     ana_nesne = next(filter(None, nesneler), "")
     ana_metin = ana_prompt(bas, ozel, son, ana_nesne, "second" if referans else "")
     ana_esya = ana_nesne if ana_nesne and not elde_tasinir(bas, ozel, ana_nesne) else ""
-    sorular = [ana_sorulari(bas) + cift_sorulari(bas, "", ana_esya)] + [sahne_sorulari(b, o, t, n, son, u) for o, b, t, n, u in zip(ozel, baslar, ikinciler, nesneler, ucunculer)]
+    sorular = [ana_sorulari(bas) + cift_sorulari(bas, "", ana_esya)] + [sahne_sorulari(b, o, t, n, son, u) + x
+                                                                    for o, b, t, n, u, x in zip(ozel, baslar, ikinciler, nesneler, ucunculer, kirik_sorulari(ozel, tarifler, f"{bas} {son}"))]
     # Son kare yalnız kişinin yakından göründüğü sahnede: yerin azı görünür, kamera dönünce gerisini model uydurur. Geniş planda yer zaten
     # kareyi doldurur ve son kare ilk karenin kopyası çıktı. Kalabalığın yüzleri iki karede tutmaz.
     bitis = {(i, j): m for i, (o, b, t) in enumerate(zip(ozel, baslar, ikinciler)) if son_kare and not kalabalik[i] and not tek_ikinci[i] and not ucunculer[i]

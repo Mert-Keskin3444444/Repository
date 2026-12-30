@@ -265,9 +265,10 @@ test("göğe ve renge benzeyen sözlere dokunulmaz", () => {
   assert.equal(gercekGok("a heavy, overcast sky in deep violet and purple hues, dusk"), "a heavy, overcast sky, muted grey, dusk");
   // Uzun ve yinelenen metinde desenler yavaşlamaz.
   for (const x of ["sky, tinged ", "vivid, ", "deep orange and ", "half of his face ", "the orange-red-gold ", "gökyüzü ", "kızıl ", "the spirit ", "his old spirit gently ", ", warm natural "]) {
-    const bas = performance.now(), uzun = x.repeat(400);
+    const uzun = x.repeat(400), bas = process.cpuUsage(); // duvar saati değil işlemci süresi: dolu makinede boşuna kalmasın
     hayaletsiz({ sahneler: [{ prompt: uzun }] }, TARZLAR.sinematik, ""), boyasiz(uzun), yumusakGolge(uzun), gercekGok(uzun), sadeUfuk(uzun), gokIstendi(uzun), tarzIsigi(uzun, uzun), yeraltiGok(`A tunnel. ${uzun}`);
-    assert.ok(performance.now() - bas < 200, `${x}: ${performance.now() - bas} ms`);
+    const ms = process.cpuUsage(bas).user / 1000;
+    assert.ok(ms < 200, `${x}: ${Math.round(ms)} ms`);
   }
 });
 
