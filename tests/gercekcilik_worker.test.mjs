@@ -457,7 +457,7 @@ test("on dört yaşındaki çırak yetişkin çizilmez, onarılan uçurtma yırt
   // Yırtığı hiçbir sahne söylemiyorsa ya da onarılmıyorsa tarif kalır; karşıdaki balkon başka yerdir.
   assert.match(yaz({}, ["He leans hard against the stone railing, pulling the thread", "He pulls the thread through the torn silk, shoulders heaving", "He throws the silk kite into the wind, arms swinging up"])[0], /a large, torn orange silk kite/);
   assert.match(yaz({}, undefined, ["", "Elsewhere, on the opposite stone balcony", ""])[1], /opposite stone balcony/);
-  for (const [once, sonra] of [["A woman in her 25s, tall build", "A 25-year-old woman, tall build"], ["A man in his 82s, thin build", "An 82-year-old man, thin build"], ["A man in his early teens, slender build", "A boy in his early teens, slender build"], ["A man in his early 40s, broad build", "A man in his early 40s, broad build"], ["A woman in her late teens, slim build", "A woman in her late teens, slim build"],
+  for (const [once, sonra] of [["A woman in her 25s, tall build", "A 25-year-old woman, tall build"], ["A man in his 82s, thin build", "An 82-year-old man, thin build"], ["A man in his early teens, slender build", "A boy in his early teens, slender build"], ["A boy in his 7th year, slender build", "A 7-year-old boy, slender build"], ["A student in his 3rd year, slender build", "A student in his 3rd year, slender build"], ["A man in his early 40s, broad build", "A man in his early 40s, broad build"], ["A woman in her late teens, slim build", "A woman in her late teens, slim build"],
     ["An old woman in her 82s, thin build", "An 82-year-old woman, thin build"], ["A young fisherman in his 14s, slender build", "A 14-year-old boy, slender build"], ["A young apprentice in his 16s, slender build", "A 16-year-old apprentice boy, slender build"]])
     assert.ok(yaz({ karakter: CIRAK.replace("A man in his 14s, slender build", once) })[0].startsWith(sonra), once);
   // "Eyes fixed ahead" ya da başka eşyanın onarılması atkının yırtığını silmez.
@@ -542,6 +542,9 @@ test("konunun istemediği maske yüzü örtmez, avuç içi bebek düzgün yazıl
   assert.match(a[0], /against her chest, eyes narrowed\./);
   assert.match(a[0], /the rag doll, a palm-sized, tattered cloth doll/);
   assert.match(a[2], /Inside the ruined shop/);
+  // Sesin kendisi çizilmez: "The sound vibrates through the air" cümlesi yer tutar, müzik kutusu kalır.
+  const ses = olc(paket({}, { prompt: "He blows the silver whistle, cheeks puffed out. The sound vibrates through the air as dust dances. The music box stands on the crate. Waist-up medium shot, 35mm lens" })).metin;
+  assert.ok(!/The sound/.test(ses) && /The music box stands/.test(ses), ses);
   // Yüzü örten parça tek başına düşer; konunun istediği, işin gereği olan ve mecaz olan maske kalır.
   assert.match(yaz(KADIN.replace("hair tucked under a mask", "hair, a black cloth mask covering her mouth and nose"))[0], /thick raven hair, wearing a long/);
   assert.match(yaz(undefined, "Maskeli kadın tulumbacı kardeşini kurtarır")[0], /tucked under a mask[\s\S]*behind the tulumbac[ıi] mask/);
