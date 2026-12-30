@@ -396,3 +396,13 @@ test("kimdi ve neydi ile biten cümle sorudur; kucakta koşulan puset değil beb
   assert.match(kos("He runs through the snow, both of his arms wrapped around the baby stroller"), /arms wrapped around the bundled baby\./);
   assert.match(kos("He pushes the baby stroller through the deep snow, back bending"), /pushes the baby stroller/);
 });
+
+test("gece filminde ışığın doğduğunu anlatan yan cümle bütünüyle düşer, yanındaki iş kalır", () => {
+  const GARAJ = "Interior of a dim garage, concrete floor, wooden workbenches. The workbench lies on the left, the heavy garage door stands on the right. Nighttime, pitch black sky visible through a high window, dim warm tungsten lamp light";
+  const yaz = (cumle, dunya = GARAJ) => olc({ ...paket({ dunya }), sahneler: paket().sahneler.map((x, i) => (i === 2 ? { ...x, prompt: `${cumle}. Waist-up medium tracking shot, 35mm lens.` } : x)) }, "duygu", "Baba bir gecede bisiklet yapar").sahneler[2].prompt;
+  assert.match(yaz("He pushes the bicycle forward as the morning light begins to filter through the door, back bending"), /pushes the bicycle forward, back bending\./);
+  assert.match(yaz("He pushes the bicycle forward as the first morning light breaks over the wall and lifts the seat"), /forward as the first light breaks over the wall and lifts the seat\./);
+  assert.match(yaz("As the morning breaks, he pushes the bicycle forward"), /\. He pushes the bicycle forward\./);
+  assert.match(yaz("He pushes the bicycle forward as the lamp light begins to fade, back bending"), /as the lamp light begins to fade, back bending/);
+  assert.match(yaz("He pushes the bicycle forward as the morning light begins to filter through the door", GARAJ.replace("Nighttime, pitch black sky", "Early morning, pale sky")), /as the morning light begins to filter through the door\./);
+});

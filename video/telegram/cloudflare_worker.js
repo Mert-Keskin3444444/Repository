@@ -1959,7 +1959,10 @@ const vakitSil = (metin, vakit, yerine = "") =>
     const w = `(?:${VAKITLER[v].source.slice(3, -3)})`, k = (desen) => new RegExp(desen, "gi");
     const an = `(?:(?:just|shortly|right|late|early) )?(?:at|in|on|during|before|after|around|by) (?:(?:the|an?) )?(?:(?:early|late|dark|cold|quiet|rainy|snowy|stormy|foggy|misty|windy|cloudy|clear) )?${w}${VAKIT_ARDI}`;
     return m
+      // "She sits on the bicycle as the morning light begins to filter through the door": gece filminde ışığın doğuşu çizilmez, yan cümle bütünüyle düşer.
+      .replace(k(`,? (?:just )?(?:as|while|when) (?:the|an?) (?:(?:first|early|pale|soft|golden|faint) ){0,2}${w} (?:light|sun|sky|rays?) (?:slowly |gently |just )?(?:(?:begins?|starts?) to )?(?:filter|stream|spill|creep|seep|pour|break|rise|dawn|brighten|lighten|fade|glow|flood)s?\\b(?:(?! and )[^,.;:!?])*(?=[,.;:!?]|$)`), "")
       .replace(k(`\\b(?:the|an?) (?:(?:first|last|early|pale|soft|golden|warm|cold|faint) ){0,2}(light|glow|rays?|darkness|shadows?|silence|cold|chill) of (?:(?:the|an?) )?(?:(?:early|late) )?${w}\\b`), (_, ad) => `the ${/light|glow|ray/i.test(ad) ? "faint " : ""}${ad}`)
+      .replace(k(`(^|[.!?] )(?:as|while|when) (?:the )?${w} (?:falls|breaks|comes|settles|arrives|approaches|fades|ends|begins|deepens|nears), (\\w)`), (_, bas, harf) => bas + harf.toUpperCase())
       .replace(k(`,? (?:just )?(?:as|while|when|until|before|after) (?:the )?${w} (?:falls|breaks|comes|settles|arrives|approaches|fades|ends|begins|deepens|nears)\\b${VAKIT_ARDI}`), "")
       .replace(k(`(^|[.!?] )${an},? ?(\\w?)`), (_, bas, harf) => bas + harf.toUpperCase())
       .replace(k(` ${an}`), () => { const x = yerine && ` ${yerine}`; yerine = ""; return x; })
