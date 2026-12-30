@@ -1,0 +1,156 @@
+// İlk H100 denemesinin (30 Aralık 2026, alz5c0g9) dört hikâye kusuru: zehirli iş, geri gelen kırık şişe, filmde olmayan soru, sönük fenerin ışığı.
+import assert from "node:assert/strict";
+import { readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+import { pathToFileURL } from "node:url";
+import { geriGelen, kimyasalli, kirilanEsya, parcaPlani, sonukLamba, sorulupGorunmeyen } from "../video/telegram/mantik.js";
+
+const KAYNAK = new URL("../video/telegram/cloudflare_worker.js", import.meta.url);
+const kopya = join(tmpdir(), `mantik_worker_${process.pid}.mjs`);
+writeFileSync(kopya, readFileSync(KAYNAK, "utf8").replace(/from "\.\//g, `from "${new URL("./", KAYNAK).href}`) + "\nexport { paketDogrula, goruntuIstegi, hikayeOku, takimKonusu, konuJurisi, TARZLAR, GERI_GELEN };\n");
+const { paketDogrula, goruntuIstegi, hikayeOku, takimKonusu, konuJurisi, TARZLAR, GERI_GELEN } = await import(pathToFileURL(kopya).href).finally(() => rmSync(kopya, { force: true }));
+
+const KONU = "Yaşlı demirci, ocağındaki alevi söndürmemek için kükürt şişesiyle mendili tek hamlede sarmalayıp şişeyi kırarak son damla yanan kükürdü tencerenin altına itti.";
+const DEMIRCI = "A weathered old blacksmith in his late seventies, lean and slightly stooped, deep-set brown eyes, a thin white beard, wearing a coarse charcoal wool shirt with a high collar, a faded brown leather apron, rough brown trousers and sturdy black leather boots";
+const DUNYA = "Interior of a modest stone forge, the floor a dark packed earth dusted with ash, walls of rough gray stone with iron hooks and a single brass lantern hanging unlit on its hook; The pot lies on the left, the forge stands on the right; soft amber light filters through a small high window";
+const SISE = { ad: "the sulfur bottle", tarif: "a short thick glass bottle, deep amber, with a single cracked seam, palm-sized, its surface dull from heat" };
+const SOZLER = ["Demirci, elindeki mendille neden kükürt şişesini ateşe doğru fırlattı?", "Bu tehlikeli hamle, ocaktaki son alevi kurtarmak içindi!", "Sabah köy yine onun dövdüğü nallarla yola çıktı."];
+const SAHNELER = [
+  "He lifts the sulfur bottle, wrapped in a cloth, from the bench and walks deliberately toward the glowing forge, shoulders straining. A close-up handheld shot follows him, 50mm lens.",
+  "He snaps the bottle in one swift motion, crushing it against the iron rim of the forge. The sulfur sizzles on the coals. A waist-up medium tracking shot at eye level moves alongside him.",
+  "He steps forward, planting both feet on the floor, then pours the remaining sulfur vapor from the broken bottle onto the coals, arms extending. A waist-up medium shot follows his gaze, while soft lantern light reflects off the pot's surface.",
+];
+const ARA = "The bottle trembles as sparks strike its side. Macro insert shot of the sulfur bottle, deep amber glass with a cracked seam, eye-level, shallow depth of field, gentle push-in.";
+const paket = (sahneler = SAHNELER, ek = {}, ara = ARA) => ({
+  baslik: "Yaşlı demirci sönmekteki ocağı nasıl canlandırdı?", aciklama: "Yaşlı bir demirci ocağının son alevini korumaya çalışıyor. Siz olsanız ne yapardınız?", ilk_yorum: "O ocağın başında siz ne yapardınız?", anlatici: "sinematik",
+  karakter: DEMIRCI, ikinci: null, nesne: SISE, dunya: DUNYA,
+  kurgu: { kahraman: "yaşlı demirci", amac: "ocağı canlı tutmak", engel: "sönen alev", donus: "şişeyi ocakta kırar", final: "ocak yeniden yanar" },
+  sahneler: sahneler.map((prompt, i) => ({ yer: "", prompt, ara: i === 1 ? ara : "", seslendirme: SOZLER[i] })),
+  ...ek,
+});
+const olc = (p, istek) => paketDogrula(p, 3, TARZLAR.duygu, "Yaşlı demirci ocağındaki son alevi söndürmemek için uğraşır", istek);
+
+test("kimyasalı yenen, içilen ya da ilaç olan şeye katan cümle tanınır; yalnız biri geçiyorsa ya da katılması önleniyorsa dokunulmaz", () => {
+  for (const x of [
+    KONU, "Kükürt, tenceredeki o şifalı karışımı kaynatmak için tek çareydi.", "Aşçı çorbaya çamaşır suyu döküp rengini açar.", "Şifacı kadın cıvayı şuruba damlatır.", "Genç simyacı zehri şerbete katıp kralı iyileştirir.",
+  ]) assert.ok(kimyasalli(x), x);
+  for (const x of [
+    "Kükürt ocağında göçükte kalan madenci, son feneriyle arkadaşını çıkarır.", "Zehirli yılanı bebeğin süt kabından uzaklaştıran çoban köpeği", "Yılan zehriyle baygın düşen çobana dağın öbür yanından ilaç yetiştiren çocuk",
+    "Kükürtlü kaplıcada şifa arayan yaşlı kadın", "Kükürt kokulu mağarada ilaç kutusunu arayan dağcı", "Cıva gibi bir çocuk fırından ekmek kapıp kaçar", "Bulaşıkçı, dibi tutmuş tencereyi deterjanla ovar",
+    "Çorbaya zehir katıldığını gören çırak, kral içmeden tencereyi devirir.", "Kahve lekesine çamaşır suyu döken terzi gelinliği kurtarır", "Benzini biten kamyoncu, köylünün verdiği ekmeği paylaşır",
+    "Zehir gibi soğukta çorba dağıtan kadın, son kaseyi köpeğe verir", "Yemek masasının altına saklanan çocuk cıva dolu termometreyi kırar", "Ressam tinerle fırçasını temizler. Kedi sütünü içer.",
+  ]) assert.equal(kimyasalli(x), "", x);
+});
+
+test("kırılan şişe sonraki sahnede kullanılırsa kusurdur ve sağlam tarifi o sahneye yazılmaz; kırıldığı sahnenin ara planı yalnız parçalarını gösterir", () => {
+  const p = olc(paket());
+  assert.deepEqual(p.nerede[GERI_GELEN], [{ no: 3, soz: "the broken bottle" }]);
+  assert.deepEqual(p.sahneler.map((x) => x.prompt.includes("Key object: the sulfur bottle")), [true, true, false]);
+  const [ara] = p.ara_cekimler;
+  assert.equal(ara.sahne, 2);
+  assert.match(ara.prompt, /Macro insert shot of the deep amber glass shards, sharp broken edges/);
+  assert.ok(!/\bbottle\b/.test(ara.prompt), ara.prompt);
+  // Yerde duran parçalar kusur değildir, parçaları anlatan ara plan yazıldığı gibi kalır.
+  const parcali = "Sparks whip over the broken pieces of the bottle on the coals. Macro insert shot of the glowing amber splinters, eye-level, shallow depth of field, gentle push-in.";
+  const iyi = olc(paket([SAHNELER[0], SAHNELER[1], "He pumps the bellows with both arms, boots braced among the shards of the bottle. A waist-up medium shot follows him at eye level."], {}, parcali));
+  assert.ok(!iyi.kusurlar.includes(GERI_GELEN), iyi.kusurlar.join());
+  assert.match(iyi.ara_cekimler[0].prompt, /Sparks whip over the broken pieces of the bottle/);
+  assert.ok(!iyi.ara_cekimler[0].prompt.includes("Key object"), iyi.ara_cekimler[0].prompt);
+  // Mert'in değiştirdiği tek sahnede onun dediği kalır.
+  assert.ok(!olc(paket(), "şişeyi yeniden kullansın").kusurlar.includes(GERI_GELEN));
+});
+
+test("onarılan, başka olan ya da yalnız bir yanı kırılan eşya geri gelmiş sayılmaz", () => {
+  const bak = (...x) => { const k = kirilanEsya(x); return k && x.slice(k.sahne + 1).map((y) => geriGelen(y, k)).join(""); };
+  assert.equal(bak("The vase slips from her hands and shatters on the floor.", "She hugs the vase to her chest."), "the vase");
+  assert.equal(bak("She burns the letter over the candle flame.", "She holds the letter to her heart."), "the letter");
+  assert.equal(bak("The vase slips from her hands and shatters on the floor.", "She gathers the pieces of the vase, tears on her cheek."), "");
+  assert.equal(bak("She smashes the oil jar against the wall.", "She lifts the water jar."), "");
+  assert.equal(bak("He breaks the bottle against the hull.", "He raises the new bottle.", "He steps over the broken bottle."), "");
+  for (const x of [
+    ["The vase slips from her hands and shatters on the floor.", "She kneels and glues the vase with gold lacquer.", "She lifts the vase."],
+    ["He snaps the lantern shut.", "He raises the lantern."], ["The bottle breaks the surface of the water.", "He grabs the bottle."], ["The boy breaks the bottle's wax seal.", "He tilts the bottle."],
+    ["He breaks the bread in half.", "He eats the bread."], ["He breaks the glass case with his elbow.", "He raises the lamp."],
+  ]) assert.equal(kirilanEsya(x), null, x[0]);
+  assert.match(parcaPlani({ ad: "vase", sifat: "" }, "a tall round vase, white and glossy"), /Macro insert shot of the white ceramic shards/);
+  assert.equal(parcaPlani({ ad: "cup", sifat: "paper" }), "", "kâğıt bardak parçalanmaz");
+});
+
+test("açılış sorusunun sorduğu iş filmde yoksa kusurdur; görünüyorsa, mecazsa ya da tanınmıyorsa değildir", () => {
+  const kusuru = (p) => olc(p).kusurlar.find((k) => k.startsWith("açılış sözü kahramanın neden"));
+  assert.match(kusuru(paket()), /"fırlattı"/);
+  assert.equal(kusuru(paket([SAHNELER[0], "He hurls the bottle into the forge, shoulder whipping forward. Sparks burst over the rim. A waist-up medium tracking shot moves alongside him.", SAHNELER[1]])), undefined);
+  assert.equal(sorulupGorunmeyen("Demirci neden şişeyi ateşe fırlattı?", ["The flickering fire casts dancing shadows on the walls", "He snaps the bottle"]), "fırlattı", "ışığın gölge düşürmesi fırlatmak değildir");
+  assert.equal(sorulupGorunmeyen("Balıkçı neden son ağını denize attı?", ["Balıkçı ağını sandala çeker, ateş yakar."]), "attı");
+  for (const [soz, ...olay] of [
+    ["Balıkçı neden son ağını denize attı?", "Balıkçı ağı denize atar."], ["Kadın neden kendi evini yakıyor?", "Kadın meşaleyi çatıya tutar, saman tutuşur."], ["Kral neden tacını toprağa gömdü?", "He digs a hole and lays the crown inside."],
+    ["Kadın neden kocasının kalbini kırdı?", "Kadın trene biner."], ["Adam neden kendini denize attı?", "Adam iskeleden atlar."], ["Çocuk neden çığlık attı?", "Çocuk geri çekilir."], ["Neden kimse ona yardım etmedi?", "Adam yürür."],
+    ["Demirci şişeyi ateşe fırlattı!", "Demirci şişeyi kırar."], ["Demirci neden şişeyi ateşe fırlattı?", ""],
+  ]) assert.equal(sorulupGorunmeyen(soz, olay), "", soz);
+});
+
+test("dünyası sönük fenerli filmde sahneyi fener aydınlatmaz; fener hikâyede yanıyorsa ışığı kalır", () => {
+  assert.match(olc(paket()).sahneler[2].prompt, /while soft light reflects off the pot/);
+  const [ilk, son] = sonukLamba(DUNYA, ["He lights the lantern with a match.", "Soft lantern light fills the forge."]);
+  assert.deepEqual([ilk, son], ["He lights the lantern with a match.", "Soft lantern light fills the forge."]);
+  assert.deepEqual(sonukLamba("a brass lantern on its hook", ["soft lantern light"]), ["soft lantern light"]);
+  assert.deepEqual(sonukLamba("an unlit oil lamp on the table", ["the warm lamplight on her face"]), ["the warm light on her face"]);
+});
+
+test("hikâyede kabı kırılan sahne varsa görüntü yazarına parçaların dönmeyeceği söylenir; kapağı kırılan piyanoda söylenmez", () => {
+  const iste = (...olay) => goruntuIstegi("Demirci ocağı korur", { kurgu: {}, sahneler: olay.map((x) => ({ olay: x, seslendirme: "Demirci ocağın başında bekledi." })) }, TARZLAR.duygu, { sahne: 3, sure: 15, yayin: "short" });
+  assert.match(iste("Demirci koşar.", "Şişeyi ocağın demirine vurup kırar.", "Körüğü çeker."), /kırıldığı yeri de söyler \("against the iron rim"[^\n]*Kırılan eşya sonraki prompt'larda geçmez/);
+  assert.ok(!/Kırılan eşya sonraki/.test(iste("Piyanist yürür.", "Buz tutmuş kapağı dirseğiyle kırıp kaldırır.", "Piyanoyu çalar.")));
+  assert.ok(!/Kırılan eşya sonraki/.test(iste("Vazoyu düşürüp kırar.", "Parçaları altınla yapıştırır.", "Vazoyu rafa koyar.")));
+});
+
+/** Groq'a giden istekleri `yanit` cevaplar. */
+async function groqla(yanit, is) {
+  const eski = globalThis.fetch, istekler = [];
+  globalThis.fetch = async (_, { body }) => {
+    const metin = JSON.parse(body).messages.at(-1).content;
+    istekler.push(metin);
+    return Response.json({ choices: [{ message: { content: JSON.stringify(yanit(metin, istekler.length)) } }] });
+  };
+  try { return [await is(), istekler]; } finally { globalThis.fetch = eski; }
+}
+const ENV = (ek = {}) => ({ GROQ_API_KEY: "x", TELEGRAM_USER_ID: "1", CHAT_MEMORY: { get: async () => null, put: async () => {}, delete: async () => {} }, ...ek });
+
+test("hikâyeyi okuyan hakem kusur bulmasa da kimyasalı ve filmde olmayan soruyu kod bulur; konuyu öyle yazan Mert ise kalır", async () => {
+  const hakem = () => ({ istek: "ocağı yakmak", sonuc: "oldu", olmaz: "", sans: "", ayni: "", geri: "", eksik: "", yeni: "kükürdün işi", puan: { kanca: 6, merak: 6, surpriz: 6, duygu: 6, akis: 6 } });
+  const hikaye = { sahneler: [
+    { olay: "Demirci şişeyi beze sarıp ocağa yürür.", seslendirme: SOZLER[0] }, { olay: "Şişeyi ocağın demirine vurup kırar.", seslendirme: SOZLER[1] },
+    { olay: "Kırık şişeden kalanı tencereye döker.", seslendirme: "Kükürt, tenceredeki o şifalı karışımı kaynatmak için tek çareydi." },
+  ] };
+  const [okunan, [istek]] = await groqla(hakem, () => hikayeOku(ENV(), "Yaşlı demirci ocağını söndürmemeye çalışır", hikaye, "duygu", [], 9000));
+  assert.deepEqual(okunan.kusurlar, ["olmaz", "soru"]);
+  assert.match(okunan.notlar[0], /Bu kimyasal zehirdir/);
+  assert.match(okunan.notlar[1], /neden "fırlattı" diye soruyor/);
+  assert.match(istek, /"geri": önceki sahnede kırılan, yanan, dökülen ya da biten eşyayı/);
+  assert.deepEqual((await groqla(hakem, () => hikayeOku(ENV(), KONU, hikaye, "duygu", [], 9000)))[0].kusurlar, ["soru"]);
+  const [geri] = await groqla(() => ({ ...hakem(), geri: "3. sahnede kırılan şişe yeniden dökülüyor" }), () => hikayeOku(ENV(), KONU, { sahneler: hikaye.sahneler.map((x) => ({ ...x, seslendirme: "Demirci ocağın başında durdu." })) }, "duygu", [], 9000));
+  assert.deepEqual(geri.kusurlar, ["geri"]);
+});
+
+test("yazarın yazdığı deneme konusu editörden geçer: dört aday yazılır, sağlamı seçilir; zehirli konu adaya giremez, acelede tek konu yazılır", async () => {
+  const YENI = ["Yaşlı marangoz sel basan atölyede kopan rafı ipe asılarak yerinde tutar", "Genç terzi yırtılan yelkeni kaptan denize açılmadan elleriyle diker", "Fırıncı kadın sönen ocağın önünde son hamuru göğsünde ısıtarak yoğurur"];
+  const yanit = (metin) => {
+    if (/konu adayı:/.test(metin)) return { oylar: metin.match(/^\d+\. .+$/gm).slice(0, 4).map((x, i) => ({ no: i + 1, yarar: i === 1 ? "evet" : "hayır", beden: "evet", acik: "evet", cekim: "evet", merak: "evet", kusur: "", fikir: "", neden: "" })) };
+    return { fikirler: [KONU, ...YENI] };
+  };
+  const ayar = { sure: 15, sahne: 3, takimTarz: "duygu", deneme: "Kahraman tek bir yetişkin olsun ve elleriyle yakından görünen bir iş yapsın." };
+  const [konu, istekler] = await groqla(yanit, () => takimKonusu(ENV({ YAZIM_NOTU: "yazar" }), "duygu", ayar));
+  assert.match(istekler[0], /^4 ayrı video konusu bul[\s\S]*Bu videoların hepsinin şartı, .* Kahraman tek bir yetişkin olsun/);
+  const juri = istekler.find((x) => /konu adayı:/.test(x));
+  assert.ok(!/kükürt/.test(juri) && YENI.every((x) => juri.includes(x)), juri);
+  assert.deepEqual(konu, { fikir: YENI[1], tarz: "duygu" });
+  const [tek, aceleci] = await groqla(yanit, () => takimKonusu(ENV(), "duygu", ayar));
+  assert.equal(aceleci.length, 1);
+  assert.match(aceleci[0], /^1 ayrı video konusu bul[\s\S]*Bu videonun şartı/);
+  assert.ok(tek.fikir && !/kükür/.test(tek.fikir), tek.fikir);
+  // Editör cümleyi düzeltirken kimyasalı yemeğe katarsa o aday da düşer.
+  const [secim] = await groqla(() => ({ oylar: [{ no: 1, yarar: "evet", beden: "evet", acik: "evet", cekim: "evet", merak: "evet", fikir: "Yaşlı marangoz sel basan atölyede rafı ipe asılarak tutar, kükürdü çorbaya katar" }] }), () => konuJurisi(ENV(), [{ fikir: YENI[0], tarz: "duygu" }], 9000, [], "?"));
+  assert.equal(secim.secim, 0);
+});
