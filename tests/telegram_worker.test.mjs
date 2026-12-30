@@ -1352,6 +1352,10 @@ test("aynı bilgiyi iki kez veren söz kusurdur; final olmayanı, ikisi de deği
   const final = "Torununu halata kilitleyip kendini iskeleye bıraktı!";
   assert.doesNotMatch((await calistir(["", "O halatı bırakıp iskeleye tutunmadı, neden?", final])).metin, /yineleyen/);
   assert.match((await calistir(["", "O halatı bırakıp iskeleye hiç tutunmadı!", final])).metin, /yineleyen/);
+  // Dört anlamlı sözcüğü aynı sırayla yineleyen soru ile cevap artık iki kez söylenmiş bir cümledir.
+  const cevap = "Bu bisiklet, kızının ilk adımlarını kutlamak için yapılmıştı!";
+  assert.match((await calistir(["", "Kızının ilk adımlarını kutlamak için bu bisikleti bitirmeli miydi?", cevap])).metin, /yineleyen/);
+  assert.doesNotMatch((await calistir(["", "Bu bisikletin gidonunda neden eski bir yürüteç parçası vardı?", cevap])).metin, /yineleyen/);
   assert.match((await calistir(["O halatı bırakıp iskeleye tutunmadı, neden?", "Halatı bırakan adam iskeleye bir türlü tutunmadı!"])).metin, /yineleyen/);
 });
 

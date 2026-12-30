@@ -76,7 +76,7 @@ import { videoMesaji, videosu } from "./sosyal_video.js";
 import { ornekHikaye } from "./ornek.js";
 import { adaysizOrnek, EMIR_ACIK_FINAL, EMIR_ACIK_SON, emirBasamak, emirDenetle, emirEksigi, emirGoruntu, EMIR_FINALI, EMIR_KISI_YER, emirKonusu, emirMetni, EMIR_SONU, emreUydur, eksikKusuru, eksikSozler, istekCoz, istenenSozler, istenenTekSoz, sahneIstegi, sahneleriAyir, sigacakSahne, sozluKonu, sozuKoru } from "./istek.js";
 import { kocDurumu, kocSatiri, kocYenile } from "./koc.js";
-import { ayniSoz, benzeyen, SOZ_HAFIZASI, tekrarUyarisi } from "./tekrar.js";
+import { ayniDizi, ayniSoz, benzeyen, SOZ_HAFIZASI, tekrarUyarisi } from "./tekrar.js";
 import { agDiskleri, gpuFiyatlari, KART, kartMi, KART_SAAT, podDurdur, podListesi, podSil, podSurdur, runpodHesap, v2Yetkisi, yeniPodOlustur } from "./runpod.js";
 
 // Cloudflare waitUntil yanittan sonra en fazla 30 sn calisir; AI cagrilari bu butcenin altinda kalmali.
@@ -2211,7 +2211,8 @@ const finalPayi = (konu) => (DIZI_BOLUMU.test(konu) ? 2 : 1);
 // "O halatı bırakıp iskeleye tutunmadı, neden?" ... "Torununu halata kilitleyip kendini iskeleye bıraktı!"
 const yineler = (sozler, i, j, konu) => {
   const [once, sonra] = [Math.min(i, j), Math.max(i, j)];
-  return i !== j && !(sonra >= sozler.length - finalPayi(konu) && sozler[once].trim().endsWith("?")) && ayniSoz(sozler[i], sozler[j]);
+  const cevap = sonra >= sozler.length - finalPayi(konu) && sozler[once].trim().endsWith("?");
+  return i !== j && (cevap ? ayniDizi : ayniSoz)(sozler[i], sozler[j]);
 };
 // Konu "su kokusuna doğru" diyordu, son söz "ayak tabanındaki sinirler nemi algılayıp suyu buldu" (8j963kz3): uydurma bilgi, konunun verdiği nedenin yerini aldı.
 const DUYULAR = [["koku", /(?<!\p{L})(?:kok[ul]|burn[ua]|burun)/u], ["ses", /(?<!\p{L})(?:ses(?!siz)|işit|kula[kğ])/u], ["titreşim", /(?<!\p{L})titreşim/u]];
