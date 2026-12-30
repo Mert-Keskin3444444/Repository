@@ -4,6 +4,9 @@
 ara çekimde kırıkların ortasında, finalde yine elde sağlam duruyordu. Ana eşyanın sağlam görseli referans verilmeyince de değişmedi: "the bottle" sözü sağlam şişe
 çizdiriyor. Kırılma anı yerine hemen sonrası yazılınca ("Jagged shards of broken amber glass lie scattered against the iron rim ...") üç çizimde de yalnız parçalar vardı.
 
+Yırtılan mektup da öyleydi: "tears the letter in half" sahnesi doğru çizildi, sonraki sahnede "drops the torn letter into the stove" mühürlü, bütün bir mektup
+çizdirdi. "The torn pieces of yellowed paper" yazılıp mektubun görseli verilmeyince yalnız yırtık parçalar vardı.
+
 Metin baştan sona burada değişir; kare, klip ve denetçi aynı sahneyi okur. Yalnız tanınan söz ve malzeme değişir, belirsiz cümleye dokunulmaz.
 """
 from __future__ import annotations
@@ -149,6 +152,59 @@ def _hazirlik(ozel: str, ad: str) -> bool:
     return False
 
 
+_KAGIT = (r"letter|love letter|note|page|envelope|telegram|contract|map|ticket|newspaper|poster|drawing|sketch|certificate|invitation|card|postcard|document|paper|parchment|"
+          r"photo|photograph|photo\w* print|banknote|will|deed|recipe|list|blueprint")
+_KAGIT_DEGIL = re.compile(r"\b(?:torn|tattered|ripped|shredded|half of|framed|laminated|leather|metal|wooden|plastic|glass|stone|digital|electronic|book|notebook)\b", re.I)
+_YIRTAR = r"(?:tears|tearing|rips|ripping|shreds|shredding)"
+_PARCAYA = r"(?:in\s+(?:half|two|pieces)|into\s+(?:[\w-]+\s+){0,2}?(?:pieces|halves|shreds|strips|bits|scraps|confetti)|to\s+(?:pieces|shreds|bits)|apart|up)\b"
+_YIRTIKLAR = r"(?:halves|half|pieces?|scraps?|shreds|bits|strips|fragments?|remains|remnants)"
+
+
+def kagit(tarif: str) -> str:
+    """Yırtıldığında parçalarının neye benzediği: "yellowed paper". Kâğıt olmayan ya da zaten yırtık anlatılan eşyada ""."""
+    ad = _adi(tarif)
+    if not ad or not re.fullmatch(_KAGIT, ad, re.I) or _KAGIT_DEGIL.search(tarif):
+        return ""
+    govde = re.split(r"\b(?:with|bearing|holding|containing|sealed|marked|its|showing|in|tied|covered)\b", tarif, maxsplit=1)[0]
+    renk = re.search(rf"\b(?:{_TON}\s+)?(?:{_RENK}|yellowed|cream|ivory|aged|sepia)\b", govde, re.I)
+    return (f"{renk[0].lower()} " if renk else "") + ("photo paper" if ad.startswith("photo") else "parchment" if ad == "parchment" else "paper")
+
+
+def _yirtilma(c: str, once: str, ad: str) -> bool:
+    """Cümle eşyanın yırtılıp parçalandığını söylüyor mu? "Tears open the letter", "tears the letter from his hand", "tears a page from the book" yırtılma değildir."""
+    n = _obek(ad)
+    m = (re.search(rf"\b{_YIRTAR}\s+(?:up\s+|apart\s+)?{n}(?=\s+{_PARCAYA}|\s*(?:[,.;]|$)|\s+with\s+(?:both|his|her|trembling|shaking)\b)", c, re.I)
+         or re.search(rf"\b{n}(?:\s+\w+ly)?\s+(?:tears|rips)\s+{_PARCAYA}", c, re.I))
+    if not m and (it := re.search(rf"\b{_YIRTAR}\s+it\s+(?:\w+ly\s+)?{_PARCAYA}", c, re.I)):
+        m = it if re.search(rf"\b{n}", c[:it.start()], re.I) or re.search(rf"\b{n}[^.]*\.\s*$", once, re.I) else None
+    return bool(m) and not _OLMADI.search(re.split(r";", c[:m.end()])[-1])
+
+
+def _yirtik(c: str, ad: str, ne: str) -> str:
+    """Yırtıldıktan sonraki cümle: "the torn letter" -> "the torn pieces of yellowed paper"; "the letter falls" -> "the torn piece of yellowed paper falls"."""
+    c = re.sub(rf"\b(?P<kac>two\s+)?(?:torn\s+|ripped\s+)?(?P<ne>{_YIRTIKLAR})\s+of\s+{_obek(ad)}", lambda m: f"{m['kac'] or ''}torn {m['ne']} of {ne}", c, flags=re.I)
+
+    def yaz(m: re.Match) -> str:
+        tek = re.match(r"\s+(?:\w+ly\s+)?(?!(?:as|across|towards|its|his|this|pieces|always|besides)\b)\w+s\b", c[m.end():], re.I)
+        return f"{'The' if m[0][0].isupper() else 'the'} torn piece{'' if tek else 's'} of {ne}"
+    return re.sub(rf"\b{_obek(ad)}", yaz, c, flags=re.I)
+
+
+def _yirtik_film(sahneler: list[str], sade: list[str], ozel: list[str], ad: str, ne: str, aralar: list[tuple[int, str]]) -> tuple[list[str], list[tuple[int, str]]]:
+    """Yırtıldığı sahne aynen kalır (yırtılma anı doğru çiziliyor), sonrakiler parçalarını anlatır; birleştirildiği sahneden sonrası eskisi gibidir."""
+    yirtik: set[int] = set()
+    for i, o in enumerate(ozel):
+        if yirtik or any(_yirtilma(c, " ".join(_cumleler(o)[:j]), ad) for j, c in enumerate(_cumleler(o))):
+            if yirtik and re.search(_ONARILDI % re.escape(ad) + rf"|\b(?:tap(?:es|ing)|stitch(?:es|ing)|piec(?:es|ing)\s+(?:it|them|the|his|her))\b[^.]*\b(?:{_YIRTIKLAR}|{re.escape(ad)}|together)\b", o, re.I):
+                break
+            yirtik.add(i)
+    ilk = min(yirtik, default=None)
+    if ilk is None or len(yirtik) < 2:
+        return sahneler, aralar
+    yeni = [x.replace(o, _yirtik(o, ad, ne)) if i in yirtik and i != ilk and o and o in x else s for i, (s, x, o) in enumerate(zip(sahneler, sade, ozel))]
+    return yeni, [(no, _yirtik(nesne_ayir([p])[0][0], ad, ne)) if no in yirtik and no != ilk else (no, p) for no, p in aralar]
+
+
 def kirik_hafizasi(prompt: str, aralar: list[tuple[int, str]] | None = None) -> tuple[str, list[tuple[int, str]]]:
     """(senaryo metni, ara planlar): ana eşyanın kırıldığı sahne ve sonrakiler onu kırık anlatır, onarıldığı sahneden sonrası eskisi gibidir. İkinci çağrıda bir şey değişmez."""
     aralar = list(aralar or [])
@@ -158,9 +214,12 @@ def kirik_hafizasi(prompt: str, aralar: list[tuple[int, str]] | None = None) -> 
     sade, tarifler = nesne_ayir(sahneler)
     tarif = next(filter(None, tarifler), "")
     ne, ad = malzeme(tarif), _adi(tarif)
-    if not ne or any(t and t != tarif for t in tarifler):
+    if not (ne or kagit(tarif)) or any(t and t != tarif for t in tarifler):
         return prompt, aralar
     kahraman, _, ozel, _, _ = yerlere_ayir(sade)
+    if not ne:
+        yeni, aralar = _yirtik_film(sahneler, sade, ozel, ad, kagit(tarif), aralar)
+        return (prompt if yeni == sahneler else " ||| ".join(yeni)), aralar
     kirik: dict[int, str] = {}          # sahne no -> eşyayı kırık anlatan olay metni
     durum = False
     for i, o in enumerate(ozel):

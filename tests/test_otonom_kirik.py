@@ -7,7 +7,7 @@ import pytest
 sys.path[:0] = [str(Path(__file__).resolve().parents[1] / "video")]
 
 import otonom_kareler as k  # noqa: E402
-from otonom_kirik import kirik_hafizasi, kirik_sorulari, malzeme  # noqa: E402
+from otonom_kirik import kagit, kirik_hafizasi, kirik_sorulari, malzeme  # noqa: E402
 
 BAS = "A young potter of thirty, a woman with short black hair, wearing a grey apron over a white shirt. A small sunlit workshop with wooden shelves. "
 SON = " Real live-action film frame, natural light."
@@ -86,3 +86,36 @@ def test_denetci_kirilan_esyanin_saglamini_arar():
     assert kirik_sorulari(ozel, tarifler) == [[], [("nesne", "Can you see a bottle in this image?", False)], []]
     assert kirik_sorulari(ozel, tarifler, "Shelves lined with bottles.") == [[], [], []]       # karede başka şişe olabilir
     assert kirik_sorulari(["He walks."], [""]) == [[]]
+
+
+MEKTUP = "the letter, a folded yellowed paper letter with a red wax seal."
+
+
+def test_yirtilan_mektup_sonraki_sahnede_yirtik_kalir():
+    """"Drops the torn letter into the stove" mühürlü, bütün bir mektup çizdirdi (31 Aralık 2026, işlemcide aynı tohumla); yırtıldığı sahne doğruydu, aynen kalır."""
+    s, ara = film(MEKTUP, "She opens the letter at the table.", "She tears the letter in half with both hands.", "She drops the torn letter into the iron stove. The letter falls onto the coals.",
+                  "She looks at the two halves of the letter.", ara=[(1, "Macro insert shot of the letter tearing in half."), (2, "Macro insert shot of the letter on the coals.")])
+    assert s[1] == f"Key object: {MEKTUP} She tears the letter in half with both hands."
+    assert s[2] == "She drops the torn pieces of yellowed paper into the iron stove. The torn piece of yellowed paper falls onto the coals."
+    assert s[3] == "She looks at the two torn halves of yellowed paper."
+    assert ara == [(1, f"Key object: {MEKTUP} Macro insert shot of the letter tearing in half."), (2, "Macro insert shot of the torn pieces of yellowed paper on the coals.")]
+
+
+def test_yapistirilan_mektup_yeniden_butundur():
+    s, _ = film(MEKTUP, "She grips the letter. She rips it to pieces.", "The pieces of the letter drift to the floor.", "She tapes the pieces of the letter back together.", "She reads the letter.")
+    assert s[1] == "The torn pieces of yellowed paper drift to the floor."
+    assert s[2:] == [f"Key object: {MEKTUP} She tapes the pieces of the letter back together.", f"Key object: {MEKTUP} She reads the letter."]
+
+
+@pytest.mark.parametrize("olay", [
+    "She tears open the letter.", "She tears the letter open.", "She tears the letter from his hand.", "She almost tears the letter in half.", "She tears a page from the notebook beside the letter.",
+    "She folds the letter in half.", "Before she tears the letter up, she stops."])
+def test_yirtilmayan_mektuba_dokunulmaz(olay):
+    assert film(MEKTUP, olay, "She reads the letter.")[0] == [f"Key object: {MEKTUP} {olay}", f"Key object: {MEKTUP} She reads the letter."]
+
+
+@pytest.mark.parametrize("tarif, beklenen", [
+    (MEKTUP, "yellowed paper"), ("the ticket, a small red paper ticket with a gold edge.", "red paper"), ("the note, a folded note.", "paper"),
+    ("the notebook, a brown leather notebook.", ""), ("the letter, a torn yellowed letter.", ""), ("the photograph, a framed photograph.", ""), (VAZO, "")])
+def test_yalniz_kagit_yirtilir(tarif, beklenen):
+    assert kagit(tarif) == beklenen
