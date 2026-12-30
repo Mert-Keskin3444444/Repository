@@ -455,8 +455,15 @@ async function konuHatirla(env, { gecmis, dizin }, yeniler) {
   await env.CHAT_MEMORY.put("konu_dizini", JSON.stringify(dizin)).catch(() => {});
 }
 
+// Denemenin şartı "iki insan ve bir hayvan, eski kentin taş zemininde" iken istek bir yandan robot, hayvan, efsane istiyor, bir yandan buzlu göl
+// ya da yelken yöntemi veriyordu: yazar hepsini tek cümleye tıkıştırdı ("yıkık kentin taşları arasında koşan robot ... yelkeni yamayarak").
+// Şart isteğin sonunda durunca da sekiz konunun altısı onu atladı: başta söylenir, konu cümlesinde yazması istenir.
+const sartSozu = (sart, adet) => ({
+  bas: `${adet > 1 ? "Hepsinin ortak şartı" : "Şartı"}: ${sart} Şarttaki kişiler ve yer ${adet > 1 ? "her " : ""}konu cümlesinde açıkça yazsın, istenen kişi sayısı tam olsun${/(?<!\p{L})(?:iki|üç)\s/u.test(sart) ? ' (özne "iki çırak ve köpekleri", "bir anne, oğlu ve kedileri" ya da "yaşlı dede ile iki torunu" gibi kurulur)' : ""}; kahraman gerçek bir insandır.`,
+  son: "Verilen yöntem şarttaki yere ya da kişilere uymuyorsa onu bırak, o kişilerin o yerde gerçekten yapabileceği başka bir iş bul. Olay baştan sona tek yerde geçer." + (adet > 1 ? " Konuların kişileri şarttaki gibi kalır; meslekleri, eşyaları ve yaptıkları iş birbirinden farklı olsun." : "") + "\n",
+});
 // Daha önce gösterilmiş konulara benzemeyen `adet` fikir döndürür; AI eksik verirse tohumlarla tamamlar.
-async function fikirUret(env, tarzKey, adet, sure, { tur = "", ders = "" } = {}) {
+async function fikirUret(env, tarzKey, adet, sure, { tur = "", ders = "", sart = "" } = {}) {
   const hafiza = await konuHafizasi(env);
   const { gecmis, dizin } = hafiza;
   const ayar = await sihirbazAyar(env);
@@ -471,10 +478,10 @@ async function fikirUret(env, tarzKey, adet, sure, { tur = "", ders = "" } = {})
   const p = await groqJson(
     env,
     "Milyonlarca izlenen kısa videoların yaratıcı yönetmenisin. Klişe fikir vermezsin; Türkçen kusursuz ve doğaldır. SADECE geçerli JSON döndür.",
-    `${adet} ayrı video konusu bul. Sırasıyla tarzları:\n` +
-      tarzlar.map((t, i) => `${i + 1}. ${TARZLAR[t].ad}: ${TARZLAR[t].yon}.${konuTurleri[i] ? ` Türü ${TURLER[konuTurleri[i]].yon}.` : ""} ${tarif.cekirdek && t !== "doga" && i % 2 ? `Çekirdeği şu gerçek yöntem olsun, kahramanı ve yeri sen bul: ${hamleler[i % hamleler.length]}` : `Olay iskeleti: ${kaliplar[i % kaliplar.length]}. İlham (aynen kullanma): ${tohum(t)}`}`).join("\n") +
+    `${adet} ayrı video konusu bul. ${sart ? `${sartSozu(sart, adet).bas}\n` : ""}Sırasıyla tarzları:\n` +
+      tarzlar.map((t, i) => `${i + 1}. ${TARZLAR[t].ad}: ${TARZLAR[t].yon}.${konuTurleri[i] ? ` Türü ${TURLER[konuTurleri[i]].yon}.` : ""} ${tarif.cekirdek && t !== "doga" && i % 2 ? `Çekirdeği şu gerçek yöntem olsun, kahramanı ve yeri sen bul: ${hamleler[i % hamleler.length]}` : `Olay iskeleti: ${kaliplar[i % kaliplar.length]}.${sart ? "" : ` İlham (aynen kullanma): ${tohum(t)}`}`}`).join("\n") +
       `\n\nHer konu: 12-28 kelimelik tek cümle; belirli bir kahraman, belirli bir mekân, kahramanın ulaşmak istediği somut bir AMAÇ, önüne çıkan gözle görülür bir ENGEL veya zamana karşı yarış ve sonunu merak ettiren bir dönüm noktası içersin. ${sure} saniyede tamamen görüntüyle anlatılabilsin. ` +
-      "Gerçek kişi, marka, telifli karakter ve ekranda okunması gereken yazı olmasın. Konular birbirine benzemesin. " + tarif.olcu + (tarzlar.some((t) => cizilenMi(TARZLAR[t])) ? CIZGI_KONUSU : "") + tarif.fark + "\n" +
+      "Gerçek kişi, marka, telifli karakter ve ekranda okunması gereken yazı olmasın. Konular birbirine benzemesin. " + (sart ? tarif.olcu.replace("En çok iki kişi, en çok iki mekân", "Şarttakilerden başka kişi olmasın, tek mekân") : tarif.olcu) + (tarzlar.some((t) => cizilenMi(TARZLAR[t])) ? CIZGI_KONUSU : "") + (sart ? sartSozu(sart, adet).son : tarif.fark + "\n") +
       ders +
       `Şu eski konulara da benzemesin:\n${gecmis.slice(-25).join("\n") || "-"}\n\nJSON: {"fikirler":["...", ...]}`,
     { maxTokens: 1500, temperature: 1, butce: 11000, modeller: KONU_MODELLER, gecerli: (x) => (Array.isArray(x?.fikirler) && x.fikirler.length ? x.fikirler : null) }
@@ -2779,9 +2786,9 @@ const yasli = (bas, sifat, ad, yas, kimin = "") => {
 // "A boy in his 7th year": "a 7-year-old boy". Askerin beşinci yılı mesleğinin yılıdır: yalnız çocuk sözünde 18'den küçük, yalnız "man", "woman" gibi
 // meslek olmayan adda 18 ve üstü yaş sayılır.
 const YILINDA = /\b(an?)\s+((?:[\w-]+\s+){0,3}?)(?:(boy|girl|child|kid|toddler)\s+in\s+(?:his|her|their)\s+([1-9]|1[0-7])|(man|woman|lady|gentleman|widow|widower|grandmother|grandfather)\s+in\s+(?:his|her)\s+(1[89]|[2-9]\d))(?:st|nd|rd|th)\s+year\b(?!\s+(?:of|as|at)\b)/gi;
-// "A boy in his ten years": yaş sayıyla ve başta yazılır.
+// "A boy in his ten years", "A man in his 12 years": yaş sayıyla ve başta yazılır, on yedisine kadar adı çocuktur.
 const YAS_SOZU = ["", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen"];
-const YILDA = new RegExp(`\\b(an?)\\s+((?:[\\w-]+\\s+){0,3}?)(boy|girl|child|kid|toddler)\\s+(?:in\\s+(?:his|her|their)|of)\\s+(${YAS_SOZU.slice(1).join("|")}|[1-9]|1[0-7])\\s+years(?:\\s+(?:old|of\\s+age))?(?=\\s*(?:[,.;]|$|with\\b|wearing\\b))`, "gi");
+const YILDA = new RegExp(`\\b(an?)\\s+((?:[\\w-]+\\s+){0,3}?)(boy|girl|child|kid|toddler|man|woman)\\s+(?:in\\s+(?:his|her|their)|of)\\s+(${YAS_SOZU.slice(1).join("|")}|[1-9]|1[0-7])\\s+years(?:\\s+(?:old|of\\s+age))?(?=\\s*(?:[,.;]|$|with\\b|wearing\\b))`, "gi");
 const cocukYasi = (metin) =>
   metin.replace(YAS_EVRESI, "").replace(YILDA, (_, bas, sifat, ad, yas) => yasli(bas, sifat, ad, /\d/.test(yas) ? yas : String(YAS_SOZU.indexOf(yas.toLowerCase())))).replace(YILINDA, (_, bas, sifat, cocuk, az, buyuk, cok) => yasli(bas, sifat, cocuk || buyuk, az || cok)).replace(COCUK_ONLUGU, (m, sifat, ad, yas) => yasli(m, sifat, ad, yas)).replace(ONLUKSUZ_YAS, (_, bas, sifat, ad, kimin, yas) => yasli(bas, sifat, ad, yas, kimin)).replace(ERGEN, (_, ad, ek) => COCUGU[ad.toLowerCase()] + ek);
 // "A large, torn silk kite" tarifi, uçurtma onarılıp uçtuğu sahnede de yırtık çizdirir. Yırtığı kendi sahnesi söylüyorsa tarif sağlam hâlini anlatır.
@@ -4424,10 +4431,9 @@ const fabrikaKonusu = async (env, ayar) => {
 // Yazarın acelesi yoksa dört konu yazılır, Rastgele'deki gibi başka bir model sınar; hiçbiri geçmezse bir kez daha yazılır.
 async function takimKonusu(env, tarz, ayar) {
   const adet = env.YAZIM_NOTU ? 4 : 1;
-  const ders = ayar.deneme ? `${adet > 1 ? "Bu videoların hepsinin" : "Bu videonun"} şartı, yukarıdaki kişi sayısından, iskeletten ve ilhamdan önce gelir: ${ayar.deneme}\n` : "";
   let ilk;
   for (let tur = 0; tur < 2; tur++) {
-    const adaylar = await fikirUret(env, tarz, adet, ayar.sure, { ders });
+    const adaylar = await fikirUret(env, tarz, adet, ayar.sure, { sart: ayar.deneme || "" });
     if (adet === 1) return adaylar[0];
     const uygun = adaylar.filter((a) => !OKUNAN_KONU.test(a.fikir.toLocaleLowerCase("tr")));
     ilk ||= uygun[0] || adaylar[0];
