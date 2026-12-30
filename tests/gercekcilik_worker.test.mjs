@@ -504,3 +504,23 @@ test("tamirci sahnesi yağmurlu sokağa taşınmaz, yatakta uyuyan dede saatçin
   const dede = olc({ ...paket({ dunya: SOKAK, karakter: ADAM.replace("early forties", "late seventies"), ikinci: SAATCI }), sahneler: ["He runs toward the shop lights", "He hands the watch to the watchmaker", "The grandfather lifts the ticking watch high and laughs"].map((x) => ({ yer: "", ara: "", seslendirme: paket().sahneler[0].seslendirme, prompt: `${x}. Waist-up medium shot, 50mm lens` })) }, "duygu", "Dede eski saatini tamir ettirir");
   assert.ok(!dede.kusurlar.some((k) => /ucuncu alanında yazılmamış/.test(k)), dede.kusurlar.join(" | "));
 });
+
+test("ton sözü gündüz ışığını silmez, kızak ayakta durmaz, uzaktaki köye varan son sahne köydedir", () => {
+  const YAMAC = "A steep, snow-covered mountain slope with jagged icy ridges. The wreckage of a plane lies on the left, the distant village valley stands on the right. The sky is a pale, freezing grey with heavy swirling snow obscuring the horizon. Harsh, flat daylight with a cold blue tint and visible wind-blown snow particles";
+  const PILOT = "A woman in her late 30s, athletic build, tan skin, hazel eyes, dark brown hair tied in a tight bun, wearing a heavy navy blue parka, charcoal grey thermal trousers and weathered black leather boots";
+  const KIZAK = { ad: "the sled", tarif: "a wooden sled made of dark pine, roughly man-high, with thick hemp ropes" };
+  const yaz = (son = "She pulls the sled into the village outskirts, shoulders heaving", { dunya = YAMAC, nesne = KIZAK, orta = "She pulls the sled through the deep snow, shoulders heaving" } = {}) =>
+    olc({ ...paket({ dunya, karakter: PILOT, nesne }), sahneler: ["She hauls the empty sled across the slope, legs straining through deep snow", orta, son].map((x, i) => ({ yer: "", ara: "", seslendirme: paket().sahneler[i].seslendirme, prompt: `${x}. Waist-up medium tracking shot, 35mm lens` })) }, "macera", "Kadın pilot yaralı yolcuyu kızakla köye çeker").sahneler.map((x) => x.prompt);
+  const a = yaz();
+  assert.match(a[0], /Harsh, flat daylight/);
+  assert.doesNotMatch(a[0], /tint/);
+  assert.match(a[0], /a wooden sled made of dark pine, roughly man-long/);
+  assert.match(a[2], /Elsewhere, on the snowy edge of the village, its first houses standing close on both sides, under a pale freezing grey sky with heavy swirling snow/);
+  assert.doesNotMatch(a[2], /wreckage/);
+  // Köye doğru giden, köyün ışıklarını gören ya da köyü uzakta olmayan filmin sahnesi ana mekânda kalır; ortadaki sahne taşınmaz.
+  for (const x of ["She pulls the sled toward the village, shoulders heaving", "She runs down into the village valley, shoulders heaving", "She pulls the sled past the last ridge, the village glowing below"]) assert.match(yaz(x)[2], /The wreckage of a plane/, x);
+  assert.match(yaz(undefined, { dunya: YAMAC.replace("the distant village valley", "the village square") })[2], /The wreckage of a plane/);
+  assert.match(yaz("She lifts the rope high, laughing", { orta: "She pulls the sled into the village, shoulders heaving" })[1], /The wreckage of a plane/);
+  // Kapı gibi ayakta duran eşyanın boyu değişmez.
+  assert.match(yaz(undefined, { nesne: { ad: "the wooden shield", tarif: "a wooden shield made of dark pine, roughly man-high, with thick hemp ropes" }, orta: "She drags the wooden shield through the deep snow, shoulders heaving" })[1], /roughly man-high/);
+});
