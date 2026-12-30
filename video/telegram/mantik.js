@@ -125,6 +125,11 @@ export function yananLamba(p) {
 const KAMERALI = /\s+as the camera (?:moves|pulls|glides|drifts|slides) (?:away|back|out)(?=\s*[,.])/gi;
 export const kamerasiz = (p) => (Array.isArray(p?.sahneler) ? { ...p, sahneler: p.sahneler.map((x) => (x?.prompt ? { ...x, prompt: String(x.prompt).replace(KAMERALI, "") } : x)) } : p);
 
+// "A single bright violet thread is woven into his jacket hem": elli dokuz kahramanın on beşinde ayırt edici parça dikişteki tek iplikti. Uzaktan
+// görünmez, çizilirse eteğinden parlak bir ip sarkar. Hikâyenin ipliği (kesilen, bağlanan, eşlenen) kalır.
+const DIKIS_IPLIGI = /\s*[;,.]\s*(?:and\s+)?(?:a|one)\s+single\s+(?:[\w-]+\s+){0,3}threads?\s+(?:(?:is|are)\s+)?(?:woven|stitched|sewn|embroidered|hangs|hanging)\s+(?:in|into|from|along|on)\s+(?:his|her|its|the)\s+[\w'’-]+(?:\s+[\w'’-]+){0,2}(?=\s*(?:[.;,]|$))/i;
+export const ipliksiz = (p) => (typeof p?.karakter === "string" && ![...(Array.isArray(p.sahneler) ? p.sahneler : []).map((x) => x?.prompt), p.nesne?.ad, p.nesne?.tarif].some((x) => /\bthread/i.test(String(x || ""))) ? { ...p, karakter: p.karakter.replace(DIKIS_IPLIGI, "") } : p);
+
 // ───────── Üstünde durulan tekne dünyada yazar, takılan pervane dönmez ─────────
 // "The stormy harbor lies on the left, the wooden pier stands on the right": balıkçı "the tilting deck" üstündeydi ama tekneyi hiçbir alan
 // anlatmıyordu; her sahnede başka tekne ya da iskele çizilirdi. Yalnız konunun küçük teknesi tanınır, gemiye dokunulmaz.
@@ -179,4 +184,4 @@ const KISI_KOKLERI = ["iki(?=\\s)", "üç(?=\\s)", "köpe[kğ]", "kedi", "kurt(?
 /** Eski cümlede olup yenisinde olmayan ilk kişi ya da sayı; hepsi duruyorsa "". */
 export const kisisiDusen = (eski, yeni) => KISI_KOKLERI.map((r) => kucuk(eski).match(r)?.[0]).find((x, i) => x && !KISI_KOKLERI[i].test(kucuk(yeni))) || "";
 
-export const MANTIK_KURALLARI = [kimyasalli, ZEHIR, KATILAN, YENEN, KATAR, ONLEYEN, kirilanEsya, JSON.stringify(KIRAR.map(String)), ONARIR, BOZUK, PARCA, BASKASI, geriGelen, parcaPlani, RENK, MALZEME, KIRILMAZ, sorulupGorunmeyen, JSON.stringify(ISLER), MECAZ, ATAR, sonukLamba, SONUK, yananLamba, YAKAR, kamerasiz, KAMERALI, guvertede, TEKNELI, TEKNE, GUVERTE, takiliCark, TAKILI, DONEN, yanindaOlan, UZAKTAKI, YAN_CANLILAR, CIFT_OLAY, YAN_INSAN, kisisiDusen].map(String);
+export const MANTIK_KURALLARI = [kimyasalli, ZEHIR, KATILAN, YENEN, KATAR, ONLEYEN, kirilanEsya, JSON.stringify(KIRAR.map(String)), ONARIR, BOZUK, PARCA, BASKASI, geriGelen, parcaPlani, RENK, MALZEME, KIRILMAZ, sorulupGorunmeyen, JSON.stringify(ISLER), MECAZ, ATAR, sonukLamba, SONUK, yananLamba, YAKAR, kamerasiz, KAMERALI, ipliksiz, DIKIS_IPLIGI, guvertede, TEKNELI, TEKNE, GUVERTE, takiliCark, TAKILI, DONEN, yanindaOlan, UZAKTAKI, YAN_CANLILAR, CIFT_OLAY, YAN_INSAN, kisisiDusen].map(String);

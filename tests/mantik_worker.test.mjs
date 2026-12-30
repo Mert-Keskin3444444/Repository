@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
-import { geriGelen, guvertede, kamerasiz, kimyasalli, kirilanEsya, kisisiDusen, parcaPlani, sonukLamba, sorulupGorunmeyen, takiliCark, yananLamba, yanindaOlan } from "../video/telegram/mantik.js";
+import { geriGelen, guvertede, ipliksiz, kamerasiz, kimyasalli, kirilanEsya, kisisiDusen, parcaPlani, sonukLamba, sorulupGorunmeyen, takiliCark, yananLamba, yanindaOlan } from "../video/telegram/mantik.js";
 
 const KAYNAK = new URL("../video/telegram/cloudflare_worker.js", import.meta.url);
 const kopya = join(tmpdir(), `mantik_worker_${process.pid}.mjs`);
@@ -261,4 +261,16 @@ test("ilk sahnesinde fener yanan filmin dünyasında da fener yanar; fener filmd
   for (const x of [film(D, "He saws the wood in soft lantern light."), film(D, "He strikes a match. The lantern glows.", "He saws."), film(D, "He saws the wood.", "The lantern flickers to life."), film(D, "He saws the wood.", "The lantern glows."), film("The lantern hangs lit.", "The lantern glows.")]) assert.equal(yananLamba(x).dunya, x.dunya);
   assert.equal(kamerasiz(film("", "He pulls back from the workbench as the camera moves away, revealing the tiny toy ship.")).sahneler[0].prompt, "He pulls back from the workbench, revealing the tiny toy ship.");
   assert.equal(kamerasiz(film("", "He runs as the camera follows him.")).sahneler[0].prompt, "He runs as the camera follows him.");
+});
+
+test("dikişteki tek iplik kahramanın tarifinden düşer; hikâyede iplik iş görüyorsa ve atkı gibi görünen parça olduğu gibi kalır", () => {
+  const yaz = (karakter, prompt = "He runs.", nesne) => ipliksiz({ karakter, nesne, sahneler: [{ prompt }] }).karakter;
+  const K = "A man in his 30s, lean build, wearing a tan canvas jacket and worn brown leather boots";
+  assert.equal(yaz(`${K}; one single bright violet thread stitched into his jacket hem.`), `${K}.`);
+  assert.equal(yaz(`${K}; a single cobalt blue thread is woven into his tunic's hem`), K);
+  assert.equal(yaz(`${K}. One single turquoise thread is woven into his tunic cuff.`), `${K}.`);
+  for (const x of [`${K}; a single bright cyan silk scarf tied around his neck.`, `${K}; a single bright cyan thread wound around his wrist.`]) assert.equal(yaz(x), x);
+  const iplikli = `${K}; a single bright cyan thread woven into his tunic hem.`;
+  assert.equal(yaz(iplikli, "He pulls the cyan thread through the torn silk."), iplikli);
+  assert.equal(yaz(iplikli, "He runs.", { ad: "the thread", tarif: "a long cyan thread" }), iplikli);
 });
