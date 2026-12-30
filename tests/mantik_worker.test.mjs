@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
-import { geriGelen, guvertede, kimyasalli, kirilanEsya, kisisiDusen, parcaPlani, sonukLamba, sorulupGorunmeyen, takiliCark, yanindaOlan } from "../video/telegram/mantik.js";
+import { geriGelen, guvertede, kamerasiz, kimyasalli, kirilanEsya, kisisiDusen, parcaPlani, sonukLamba, sorulupGorunmeyen, takiliCark, yananLamba, yanindaOlan } from "../video/telegram/mantik.js";
 
 const KAYNAK = new URL("../video/telegram/cloudflare_worker.js", import.meta.url);
 const kopya = join(tmpdir(), `mantik_worker_${process.pid}.mjs`);
@@ -251,4 +251,14 @@ test("aynı yüklemde iki soru sözü kalmaz: \"nasıl kurtarabilir mi?\"", () =
   assert.equal(soz("Bu kadar küçük bir parça, koca gemiyi nasıl kurtarabilir mi?"), "Bu kadar küçük bir parça, koca gemiyi nasıl kurtarabilir?");
   assert.equal(soz("Demirci o ateşe neden geri döndü mü?"), "Demirci o ateşe neden geri döndü?");
   for (const x of ["Peki bunu nasıl yapacağını gerçekten biliyor mu?", "Köy bu soğukta ateşsiz kalabilir mi?", "Neden mi? Çünkü köyün son ateşi buydu!", "Neden sonra kapı yeniden açıldı mı?", "Neden sustu, yoksa korktu mu?"]) assert.equal(soz(x), x);
+});
+
+test("ilk sahnesinde fener yanan filmin dünyasında da fener yanar; fener filmde yakılıyorsa ya da yandığı yazılmıyorsa sönük kalır", () => {
+  const film = (dunya, ...m) => ({ dunya, sahneler: m.map((prompt) => ({ prompt })) });
+  const D = "Interior of a rustic workshop. The antique lantern hangs unlit on a wooden peg.";
+  assert.equal(yananLamba(film(D, "He saws the wood. The antique lantern provides a soft, flickering amber light from the side.", "He sands it.")).dunya, D.replace("unlit", "lit"));
+  assert.equal(yananLamba(film("An unlit brass lantern stands on the shelf.", "The glowing brass lantern lights his cheek.")).dunya, "An lit brass lantern stands on the shelf.".replace("An lit", "A lit"));
+  for (const x of [film(D, "He saws the wood in soft lantern light."), film(D, "He strikes a match. The lantern glows.", "He saws."), film(D, "He saws the wood.", "The lantern flickers to life."), film(D, "He saws the wood.", "The lantern glows."), film("The lantern hangs lit.", "The lantern glows.")]) assert.equal(yananLamba(x).dunya, x.dunya);
+  assert.equal(kamerasiz(film("", "He pulls back from the workbench as the camera moves away, revealing the tiny toy ship.")).sahneler[0].prompt, "He pulls back from the workbench, revealing the tiny toy ship.");
+  assert.equal(kamerasiz(film("", "He runs as the camera follows him.")).sahneler[0].prompt, "He runs as the camera follows him.");
 });

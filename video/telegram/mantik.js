@@ -112,6 +112,19 @@ export function sonukLamba(dunya, sahneler) {
   return sahneler.map((x) => String(x || "").replace(isik, (tam, sifat) => (/^[A-Z]/.test(tam) ? ((y) => y[0].toUpperCase() + y.slice(1))(`${sifat || "soft "}light`) : `${sifat || "soft "}light`)));
 }
 
+// "The antique lantern hangs unlit on a wooden peg" yazan filmin ilk sahnesinde "the antique lantern provides a soft, flickering amber light" vardı: aynı
+// fener bir cümlede sönük, ötekinde yanıyor. İlk sahnede yanıyorsa ve hiçbir sahnede yakılmıyorsa film boyunca yanar.
+const YAKAR = /\b(?:strikes?|ignit\w+|kindl\w+|relight\w*|lights? (?:the|his|her|a|an) (?:[\w-]+ ){0,2}(?:lantern|lamp|candle|torch|chandelier|wick)s?|turn\w* on|switch\w* on|(?:flares?|flickers?|bursts?|springs?) (?:on|up|to life|into (?:life|flame))|match(?:es)?)\b/i;
+export function yananLamba(p) {
+  const dunya = String(p?.dunya || ""), m = dunya.match(SONUK), ad = (m?.[1] || m?.[2] || "").toLowerCase();
+  if (!ad || !Array.isArray(p.sahneler) || p.sahneler.some((x) => YAKAR.test(String(x?.prompt || "")))) return p;
+  const yaniyor = new RegExp(`\\b${ad}s?\\s+(?:\\w+ly\\s+)?(?:provides?|casts?|gives?|throws?|sheds?|glows?|burns?|flickers?|shines?|illuminates?)\\b|\\b(?:glowing|burning|flickering|blazing|lit)\\s+(?:[\\w-]+\\s+){0,2}${ad}s?\\b`, "i");
+  return yaniyor.test(String(p.sahneler[0]?.prompt || "")) ? { ...p, dunya: dunya.replace(SONUK, (x) => x.replace(/\bunlit\b/i, "lit")).replace(/\b(A)n (?=lit\b)/gi, "$1 ") } : p;
+}
+// "He pulls back from the workbench as the camera moves away, revealing the tiny toy ship": eylem cümlesindeki kamera ikinci bir hareket ister.
+const KAMERALI = /\s+as the camera (?:moves|pulls|glides|drifts|slides) (?:away|back|out)(?=\s*[,.])/gi;
+export const kamerasiz = (p) => (Array.isArray(p?.sahneler) ? { ...p, sahneler: p.sahneler.map((x) => (x?.prompt ? { ...x, prompt: String(x.prompt).replace(KAMERALI, "") } : x)) } : p);
+
 // ───────── Üstünde durulan tekne dünyada yazar, takılan pervane dönmez ─────────
 // "The stormy harbor lies on the left, the wooden pier stands on the right": balıkçı "the tilting deck" üstündeydi ama tekneyi hiçbir alan
 // anlatmıyordu; her sahnede başka tekne ya da iskele çizilirdi. Yalnız konunun küçük teknesi tanınır, gemiye dokunulmaz.
@@ -166,4 +179,4 @@ const KISI_KOKLERI = ["iki(?=\\s)", "üç(?=\\s)", "köpe[kğ]", "kedi", "kurt(?
 /** Eski cümlede olup yenisinde olmayan ilk kişi ya da sayı; hepsi duruyorsa "". */
 export const kisisiDusen = (eski, yeni) => KISI_KOKLERI.map((r) => kucuk(eski).match(r)?.[0]).find((x, i) => x && !KISI_KOKLERI[i].test(kucuk(yeni))) || "";
 
-export const MANTIK_KURALLARI = [kimyasalli, ZEHIR, KATILAN, YENEN, KATAR, ONLEYEN, kirilanEsya, JSON.stringify(KIRAR.map(String)), ONARIR, BOZUK, PARCA, BASKASI, geriGelen, parcaPlani, RENK, MALZEME, KIRILMAZ, sorulupGorunmeyen, JSON.stringify(ISLER), MECAZ, ATAR, sonukLamba, SONUK, guvertede, TEKNELI, TEKNE, GUVERTE, takiliCark, TAKILI, DONEN, yanindaOlan, UZAKTAKI, YAN_CANLILAR, CIFT_OLAY, YAN_INSAN, kisisiDusen].map(String);
+export const MANTIK_KURALLARI = [kimyasalli, ZEHIR, KATILAN, YENEN, KATAR, ONLEYEN, kirilanEsya, JSON.stringify(KIRAR.map(String)), ONARIR, BOZUK, PARCA, BASKASI, geriGelen, parcaPlani, RENK, MALZEME, KIRILMAZ, sorulupGorunmeyen, JSON.stringify(ISLER), MECAZ, ATAR, sonukLamba, SONUK, yananLamba, YAKAR, kamerasiz, KAMERALI, guvertede, TEKNELI, TEKNE, GUVERTE, takiliCark, TAKILI, DONEN, yanindaOlan, UZAKTAKI, YAN_CANLILAR, CIFT_OLAY, YAN_INSAN, kisisiDusen].map(String);
