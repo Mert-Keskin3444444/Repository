@@ -287,3 +287,33 @@ test("bütün sahneler başka yerdeyse yerini adıyla anan final kalır, kırda 
   // Kapalı yerde komşu sahne yerinde kalır, yalnız sonuncusu döner.
   assert.deepEqual(yaz("Inside the smoky blacksmith workshop"), [true, false, true, false]);
 });
+
+test("tek yanlı ayrıntının yanı yazılır, yüz ifadesi tarifte donmaz, geçici hâl kişinin adında kalmaz", () => {
+  const KOSUCU = "A man in his early twenties, athletic build, tanned skin, short dark hair, amber eyes, wearing a cobalt blue jersey, charcoal shorts";
+  const BLADE = `${KOSUCU} and a matte black carbon-fiber prosthetic running blade with an orange shock absorber`;
+  const yaz = (karakter, konu = "Genç koşucu yağmurda koşar", ek = {}) => olc(paket({ karakter, ...ek }), "sinematik", konu);
+  const hep = (x, r) => x.sahneler.every((y) => r.test(y.prompt));
+  assert.ok(hep(yaz(BLADE), /running blade in place of the left lower leg with an orange shock absorber/));
+  assert.ok(hep(yaz(BLADE, "Sağ bacağı protez koşucu yağmurda koşar"), /in place of the right lower leg/));
+  assert.ok(hep(yaz(`${KOSUCU}, a black eye patch and a canvas bag slung over one shoulder`), /eye patch over the left eye and a canvas bag slung over the left shoulder/));
+  assert.ok(hep(yaz(`${KOSUCU}, a thin scar across his cheek`), /scar across his left cheek/));
+  // Yanı yazılmış, iki yanı da olan ve insan olmayan değişmez.
+  for (const x of ["a prosthetic right leg", "a thin scar above his right eyebrow", "two prosthetic legs", "a red glove on one hand and a blue glove on the other"]) assert.ok(hep(yaz(`${KOSUCU}, ${x}`), new RegExp(x)), x);
+  // İfade cümlesi düşer, görünüş kalır.
+  for (const x of ["; his expression is one of pure grit", ", with a look of fierce determination"]) {
+    const m = yaz(`${KOSUCU}${x}`);
+    assert.ok(!/grit|determination/.test(m.metin) && hep(m, /charcoal shorts/), m.metin);
+  }
+  assert.ok(hep(yaz(`${KOSUCU}, his face weathered by pain and wind`), /his face weathered by pain and wind/));
+
+  // "Fallen" o anın hâlidir; "He remains" düşen rakibindir, koşucunun işi sayılmaz.
+  const RAKIP = { ad: "the fallen rival", tarif: "a man in his thirties, messy blonde hair, pale skin, wearing a soaked crimson singlet and grey shorts" };
+  const kosu = (karakter, ikinci = RAKIP) => yaz(karakter, "Genç koşucu düşen rakibini kaldırır", { ikinci, sahneler: ["He runs hard down the wet track, arms pumping. Rain hits his face", "The fallen rival rests on the slick track, clutching his knee. He remains on the ground while the rain pours down", "He pulls the fallen rival up by the arm, back bending"]
+    .map((x) => ({ yer: "", ara: "", seslendirme: "Genç koşucu yağmurda durmadan ileri doğru koştu!", prompt: `${x}. Waist-up medium tracking shot, 35mm lens.` })) });
+  const k = kosu(KOSUCU);
+  assert.ok(!/fallen/i.test(k.metin) && /Second character: the rival, a man in his thirties/.test(k.metin), k.metin);
+  assert.match(k.sahneler[1].prompt, /The rival rests on the slick track, clutching his knee\. He remains/);
+  assert.ok(k.kusurlar.includes("kahramanın eylemi olmayan sahne"), k.kusurlar.join());
+  // Kahraman da oğlansa onları yalnız bu söz ayırır.
+  assert.match(kosu("A 12-year-old boy, tanned skin, short dark hair, amber eyes, wearing a cobalt blue jersey, charcoal shorts and white running shoes", { ad: "the fallen boy", tarif: "a 7-year-old boy, messy blonde hair, wearing a soaked crimson singlet and grey shorts" }).metin.replaceAll("rival", "boy"), /the fallen boy/);
+});
