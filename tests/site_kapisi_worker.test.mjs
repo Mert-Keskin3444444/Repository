@@ -72,7 +72,8 @@ test("key'i olmayan siteyi göremez: yalnız key kutusu gelir, hiçbir dosya ve 
       const r = await b.ac(yol, { cerez: sahte });
       assert.deepEqual([r.status, await r.text()], [404, ""], yol);
     }
-    for (const uc of ["durum", "kanal", "diziler", "gundem", "is?id=a1", "kayit?id=a1", "benim"]) assert.equal((await b.ac(`/site/api/${uc}`, { cerez: sahte })).status, 401, uc);
+    for (const uc of ["durum", "kanal", "diziler", "gundem", "is?id=a1", "kayit?id=a1", "kare?id=a1&n=0", "benim"]) assert.equal((await b.ac(`/site/api/${uc}`, { cerez: sahte })).status, 401, uc);
+    for (const uc of ["onizle", "sahne"]) assert.equal((await b.ac(`/site/api/${uc}`, { cerez: sahte, veri: { id: "a1", n: 0, metin: "x" } })).status, 401, uc);
     for (const uc of ["komut", "ekran", "duzenle", "yeni", "istek"]) assert.equal((await b.ac(`/site/api/${uc}`, { cerez: sahte, veri: { komut: "/uret_baslat", konu: "Denizden korkan korsan" } })).status, 401, uc);
   }
   assert.deepEqual(b.verilen, []);
@@ -137,8 +138,8 @@ test("key'li kişi key'iyle, bağlantıyla ya da Telegram'dan girer ve yalnız k
       assert.deepEqual([d.ad, d.tur, d.istekler.map((x) => [x.konu, x.durum, x.video])], ["Ali", tur, [["Ali'nin korsanı", "yayinda", VID]]]);
       assert.match(d.sure, /gün.* kaldı/);
       assert.doesNotMatch(JSON.stringify(d), /Can|Gizli|UYE-|ADMIN-/);
-      for (const uc of ["durum", "kanal", "diziler", "gundem", "is?id=a1", "kayit?id=a1"]) assert.equal((await b.ac(`/site/api/${uc}`, { cerez })).status, 403, uc);
-      for (const uc of ["komut", "ekran", "duzenle", "yeni"]) assert.equal((await b.ac(`/site/api/${uc}`, { cerez, veri: { komut: "/uret_baslat" } })).status, 403, uc);
+      for (const uc of ["durum", "kanal", "diziler", "gundem", "is?id=a1", "kayit?id=a1", "kare?id=a1&n=0"]) assert.equal((await b.ac(`/site/api/${uc}`, { cerez })).status, 403, uc);
+      for (const uc of ["komut", "ekran", "duzenle", "yeni", "onizle", "sahne"]) assert.equal((await b.ac(`/site/api/${uc}`, { cerez, veri: { komut: "/uret_baslat" } })).status, 403, uc);
       const acilan = [];
       for (const yol of DOSYALAR) if ((await b.ac(yol, { cerez })).status === 200) acilan.push(yol);
       assert.deepEqual(acilan.filter((x) => !x.includes("/font/")).sort(), ["/site/ikon.svg", "/site/kisi/kisi.css", "/site/kisi/kisi.js"]);
