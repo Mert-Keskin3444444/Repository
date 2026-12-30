@@ -288,8 +288,11 @@ def yeniden(tmp_path, monkeypatch):
 HEPSI = ["ciz", "hd60.py", "planla doku", "planla hizli"]
 
 
-def test_en_hizli_yerler_ve_doku_tek_yuklemede_yeniden_cizdirilir(yeniden, tmp_path):
+def test_en_hizli_yerler_ve_doku_tek_yuklemede_yeniden_cizdirilir(yeniden, tmp_path, monkeypatch):
+    okunan, bitti = [], threading.Event()
+    monkeypatch.setattr(u.render, "on_oku", lambda m, ev: okunan.append(m) or (len(okunan) == 6 and bitti.set()))
     adimlar, notlar, k = yeniden()
+    assert bitti.wait(5) and okunan[:2] == [u.otonom_kareler.MODEL, u.otonom_gercek.AGIRLIK]        # planlar çıkarken ağırlıklar belleğe alınır
     assert adimlar == HEPSI and notlar == ["en hızlı yerler yeniden çizildi: 12 kare", "ten ve kumaş dokusu tazelendi: 600 kare"]
     yer = lambda komut, ek: komut[komut.index(ek) + 1]            # noqa: E731
     assert (yer(k["ciz"], "--hizli"), yer(k["ciz"], "--klasor")) == (str(tmp_path / "hizli"), str(tmp_path / "doku"))
@@ -336,8 +339,9 @@ def test_yeniden_cizim_duserse_video_onsuz_cikar(yeniden):
     # Podun günlüğüne girilmez: neden ve süre videonun notlarına yazılır
     _, notlar, _ = yeniden(cikan="[zaman] hızlı yer çizimi: 4 resim 9.0 sn\n[zaman] doku çizimi: 40 kare 70.0 sn\nHIZLI_CIZIM=1,0\nDOKU_CIZIM=40,0",
                            net="DOKU=-1\nATLANAN=Doku tazeleme atlandı: KeyError 'x'\nADIM_SN=hareket 9, büyütme 8, en çok 20 GB")
-    assert "yeniden çizim adımı: hızlı yer çizimi: 4 resim 9.0 sn, doku çizimi: 40 kare 70.0 sn" in notlar
-    assert "büyütme adımında atlanan: Doku tazeleme atlandı: KeyError 'x'" in notlar and "büyütme adımı: hareket 9, büyütme 8, en çok 20 GB" in notlar
+    assert "yeniden çizim adımı (0 sn, planı 0 sn): hızlı yer çizimi: 4 resim 9.0 sn, doku çizimi: 40 kare 70.0 sn" in notlar
+    assert "büyütme adımında atlanan: Doku tazeleme atlandı: KeyError 'x'" in notlar
+    assert "büyütme adımı (0 sn, denetimi 0 sn): hareket 9, büyütme 8, en çok 20 GB" in notlar
     assert not any("çizildi" in n for n in yeniden(net="HAREKET_NET=-1,0")[1])          # netleştirme düştü: çizim videoda yok
     adimlar, notlar, _ = yeniden(dusen=("hd60",))                                       # büyütme düştü, yalnız RIFE çalıştı
     assert adimlar == sorted([*HEPSI, "rife_interp.py"]) and not any("çizildi" in n or "tazelendi" in n for n in notlar)

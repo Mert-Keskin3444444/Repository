@@ -204,3 +204,14 @@ def test_sonuk_fener_karanlik_camla_yazilir(metin, beklenen):
     "An unlit candle stands on the table.", "A brass lantern hangs on its hook.", "A lit lantern hangs by the door.", "One tall iron lamp, dark and unlit."])
 def test_yanan_ya_da_camsiz_fenere_dokunulmaz(metin):
     assert cizilir(metin) == metin
+
+
+@pytest.mark.parametrize("metin, beklenen", [
+    ("wearing a coarse charcoal wool shirt with a high collar, faded brown trousers", "wearing a coarse charcoal wool shirt with a small folded collar, faded brown trousers"),
+    ("a heavy navy blue technical parka with a high stiff collar", None),
+    ("a white high-collared shirt and a white cravat", None),
+    ("a white shirt with a high collar and a black cravat", None),
+    ("a linen shirt with a white collar", None)])
+def test_gomlegin_dik_yakasi_devrik_yazilir(metin, beklenen):
+    """Bütün kareler devrik yaka verdi, klip metnindeki "high" yakayı klip içinde büyüttü (30 Aralık, alz5c0g9)."""
+    assert cizilir(metin) == (beklenen or metin)

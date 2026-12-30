@@ -412,6 +412,65 @@ def test_kayan_yuz_portresine_doner_ve_goruldugu_an_belirir(kimlikli, monkeypatc
     assert disari.max() < 12                                                  # başın dışı videodaki gibi
 
 
+NOKTA = np.array([[190, 200], [310, 200], [250, 270], [200, 330], [300, 330]], float)       # gözler, burun, ağız köşeleri
+
+
+def _noktali(kay=(0, 0), n=512):
+    """Yüz yerine geçen beş nokta: gözler kırmızı, burun yeşil, ağız mavi. (RGB)"""
+    from PIL import Image
+    r = np.full((n, n, 3), 90, np.uint8)
+    for (x, y), renk in zip(NOKTA + kay, [(255, 0, 0)] * 2 + [(0, 255, 0)] + [(0, 0, 255)] * 2):
+        cv2.circle(r, (round(x), round(y)), 11, renk, -1)
+    return Image.fromarray(r)
+
+
+def _nokta_bul(k, esik):
+    """YuNet gibi: soldaki göz ve soldaki ağız köşesi önce gelir."""
+    nokta = []
+    for renk, sayi in ((2, 2), (1, 1), (0, 2)):
+        yer = (k[..., renk] > 150) & (np.delete(k, renk, 2).max(2) < 60)
+        m = cv2.connectedComponentsWithStats(yer.astype(np.uint8))[3][1:]
+        if len(m) != sayi:
+            return []
+        nokta += sorted(m.tolist())
+    en = 240 * k.shape[1] / 512
+    x, y = np.mean(nokta, 0)
+    return [np.float32([x - en / 2, y - 0.6 * en, en, 1.2 * en, *np.ravel(nokta), 0.9])]
+
+
+def test_cizilen_yuz_klipteki_yerine_cekilir():
+    """30 Aralık: kazana eğilen demircinin çizilen gözleri klipteki gözlerinin biraz üstünde kalmıştı, aradaki karelerde ikisi birden görünüyordu."""
+    eski, yeni = _noktali(), _noktali(np.array([[2, -26], [3, -24], [4, -16], [0, -6], [0, -5]]))
+    y, kayma = d._yerine_cek(yeni, eski, _nokta_bul)
+    assert 0.1 < kayma < 0.12
+    assert np.abs(d._yuz_noktalari(y, _nokta_bul)[0] - NOKTA).max() < 3 and np.abs(np.asarray(y, int) - np.asarray(yeni))[:, :40].max() == 0
+    uzak = _noktali((0, -60))
+    assert d._yerine_cek(uzak, eski, _nokta_bul)[0] is uzak                   # başka yöne dönmüş yüz gerilmez, sonra elenir
+    assert d._yerine_cek(yeni, eski, lambda *a: []) == (yeni, None) and d._yerine_cek(eski, eski, _nokta_bul) == (eski, 0)
+
+
+def test_basini_kaldiran_cizim_daha_az_gurultuyle_yinelenir(monkeypatch):
+    istek, kaymalar = [], {0.96: -52, 0.91: -30, 0.85: -8}
+
+    def yari(boru, kod, n, cihaz, resimler, gurultu, tut):
+        istek.append(gurultu)
+        return _noktali((0, kaymalar[gurultu]), n)
+    monkeypatch.setattr(d, "yaridan_ciz", yari)
+    monkeypatch.setattr(d, "_ten_isigi", lambda *a: np.ones(3))
+    monkeypatch.setattr(d, "_on_plan", lambda eski, yeni, uzak, yuz, ten: (np.ones(uzak.shape, np.float32), ten))
+    kare, b = _noktali(), _nokta_bul(np.asarray(_noktali())[..., ::-1], 0)[0]
+    for ilk, beklenen in ((0.96, [0.96, 0.91, 0.85]), (0.85, [0.85])):
+        istek.clear()
+        y, _, guc = d._bas_ciz(None, "cpu", kare, kare, [[0, ilk, *b[:14]]], [(kare, None)], None, _nokta_bul)
+        assert istek == beklenen and guc == [0.85] and np.abs(d._yuz_noktalari(y, _nokta_bul)[0] - NOKTA).max() < 3
+    kaymalar[0.85] = -30                                                      # hiçbirinde tutmadı: o başa dokunulmaz
+    y, maske, guc = d._bas_ciz(None, "cpu", kare, kare, [[0, 0.85, *b[:14]]], [(kare, None)], None, _nokta_bul)
+    assert guc == [0] and not maske.any() and np.array_equal(y, kare)
+    istek.clear()
+    d._bas_ciz(None, "cpu", kare, kare, [[0, 0.96, *b[:14]]], [(kare, None)])
+    assert istek == [0.96]                                                    # yüz bulucu yoksa eskisi gibi
+
+
 def test_portreye_yaklasmayan_ya_da_donen_bas_kullanilmaz(kimlikli, monkeypatch):
     from PIL import Image
     tmp_path, video = kimlikli
@@ -653,6 +712,30 @@ def test_bos_insan_maskesi_ve_dolan_kart_kalan_kareleri_dusurmez(gercekli, monke
     assert acik[0] < 4 < 6 < acik[-1]                                         # yalnız o karenin insanı eski yoldan, sonrakiler yerinde
 
 
+def test_cizimin_tutmadigi_yerde_sac_morarmaz(gercekli):
+    """30 Aralık: teni gerçek rengine döndüren eşleme kulağın üstündeki parlak kır saçı morumsu bırakıyordu; çizimin tutmadığı karelerde leke görünüyordu."""
+    tmp_path, video, _ = gercekli
+    klasor, p = _planla(tmp_path, video)
+    sac = np.s_[330:370, 150:200]                                             # videoda morumsu, çizimde kır
+    ham = [k.copy() for k in video]
+    for i, k in enumerate(ham):
+        k[sac] = (k[sac] * 0.2 + (185, 150, 160)).astype(np.uint8)
+        if i in p["sahneler"][0]:
+            cizim = k.copy()
+            cizim[sac] = np.uint8([165, 165, 165])
+            cv2.imwrite(str(klasor / f"g_{i}.png"), k)
+            cv2.imwrite(str(klasor / f"o_{i}.png"), cizim)
+            cv2.imwrite(str(klasor / f"k_{i}.png"), np.where(np.arange(W) > INSAN, 255, 0).astype(np.uint8)[None].repeat(H, 0))
+    for yol in klasor.glob("t_*.npz"):
+        with np.load(yol) as z:
+            z = {k: z[k].copy() for k in z.files}
+        z["guven"][:, 330 // 2:370 // 2, 150 // 2:200 // 2] = 0               # dokusu hiç tutmuyor
+        np.savez(yol, **z)
+    y = _uygula(klasor, ham)[1]
+    mor = lambda x: np.array([k[sac][8:-8, 8:-8, 0].mean() - k[sac][8:-8, 8:-8, 1].mean() for k in x])      # noqa: E731
+    assert mor(np.stack(ham).astype(float)).min() > 30 and np.abs(mor(y)).max() < 9, mor(y)
+
+
 def test_akisin_kaydirdigi_kenar_insan_sayilmaz():
     m, kayan = torch.zeros(2, 1, 1, 416, 240)
     m[..., 100:300, 60:120], kayan[..., 100:300, 60:128] = 1, 1
@@ -720,7 +803,7 @@ def test_basin_yanindaki_arka_plan_videodaki_kalir(monkeypatch):
         cv2.ellipse(resim, merkez, (30, 42), 0, 0, 360, ten, -1)
     monkeypatch.setattr(d, "yaridan_ciz", lambda boru, kod, n, *a, **kw: Image.fromarray(yeni[y:y + k, x:x + k]).resize((n, n)))
     monkeypatch.setattr(d, "_ten_isigi", lambda *a: np.ones(3))
-    kare, maske = d._bas_ciz(None, "cpu", Image.fromarray(ham), Image.fromarray(ham), [[0, 0.96, *b[:14]]], [(None, None)])
+    kare, maske, _ = d._bas_ciz(None, "cpu", Image.fromarray(ham), Image.fromarray(ham), [[0, 0.96, *b[:14]]], [(None, None)])
     fark = np.abs(np.asarray(kare, int) - ham).max(2)
     assert fark[merkez[1], merkez[0]] > 40 and fark[159, 148:160].max() <= 2 and maske[..., 0][merkez[1], merkez[0]] == 1
 
@@ -788,7 +871,7 @@ def test_iki_kisiden_yalniz_tutan_basi_kullanilir(plan, monkeypatch):
     portreler = [(Image.new("RGB", (64, 64)), x) for x in "ab"]
     sol, sag = (list(_yuz(x, 120, en=30))[:14] for x in (30, 170))
     o, g = (Image.open(klasor / f"{x}_9.png").convert("RGB") for x in "og")
-    b, m = d._bas_ciz(None, "cpu", o, g, [[1, 0.85, *sol], [0, 0.96, *sag]], portreler)
+    b, m, _ = d._bas_ciz(None, "cpu", o, g, [[1, 0.85, *sol], [0, 0.96, *sag]], portreler)
     assert sorted(istenen) == [("a", 0.96), ("b", 0.85)] and m.shape == (H, W, 3) and not (m[..., 0] * m[..., 1]).any() and not m[..., 2].any()
     b.save(klasor / "b_9.png")
     Image.fromarray((m * 255).round().astype(np.uint8)).save(klasor / "m_9.png")

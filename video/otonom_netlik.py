@@ -204,8 +204,18 @@ def sonuk_lamba(metin: str) -> str:
     return metin if _LAMBA_YANAR.search(metin) else _SONUK_LAMBA.sub(yaz, metin)
 
 
+# Gömleğin "high collar"ı hiçbir karede dik çizilmedi: ana kare ve üç sahne devrik yaka verdi, klip metni "high" deyince yaka klip içinde büyüyüp yayıldı
+# (30 Aralık, alz5c0g9, 4,6. saniye). Parkanın, montun, üniformanın dik yakası ve kravatlı eski gömlek kalır.
+_GOMLEK_YAKASI = re.compile(r"\b((?:shirt|flannel|henley|polo)\s+with\s+(?:a|its)\s+)(?:(?:high|tall|raised|upturned|large|big),?\s+)+(?=collar\b)(?![^.]*\b(?:cravat|ruff|clerical|priest)\b)", re.I)
+
+
+def gomlek_yakasi(metin: str) -> str:
+    """"A wool shirt with a high collar" -> "a wool shirt with a small folded collar"."""
+    return _GOMLEK_YAKASI.sub(r"\1small folded ", metin)
+
+
 def cizilir(metin: str) -> str:
     """Sahne metni, modelin yanlış çizdiği sözler düzeltilmiş: su halkası, hayvanın izi, genç kişiyi yaşlandıran sözler, montun altı, alt giysinin rengi, kuru havuz,
-    sönük fener."""
-    metin = sonuk_lamba(kuru_cukur(metin))
+    gömlek yakası, sönük fener."""
+    metin = sonuk_lamba(gomlek_yakasi(kuru_cukur(metin)))
     return koyu_gri(pantolonlu(genc_yuz(hayvan_izi(su_halkasi(metin)))))

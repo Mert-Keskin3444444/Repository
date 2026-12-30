@@ -477,16 +477,22 @@ def yeniden_ciz(kaynak: str, klasor: str, calistir, notlar, kesmeler=()) -> list
             notlar.append(f"DİKKAT: {ne[ad]}: {cikti[-120:]}")
         notlar.extend(_yuz_hatasi(cikti))
         return rc == 0 and bool(re.search(r"_KARE=[1-9]", cikti))
+    bas = time.time()
+    if any(isler.values()):
+        # Çizen modeller (~25 GB) planlar işlemcide çıkarken belleğe alınır: ağ diski tek okuyucuya 0,6, sekiz okuyucuya 2,5 GB/sn veriyor
+        threading.Thread(target=lambda: [render.on_oku(m, HF_ORTAM["HF_HOME"]) for m in (
+            otonom_kareler.MODEL, otonom_gercek.AGIRLIK, otonom_denetci.EL_MODEL, otonom_denetci.INSAN_MODEL, otonom_denetci.POZ_MODEL, otonom_kareler.OLCER)], daemon=True).start()
     with ThreadPoolExecutor(2) as havuz:
         acik = [ad for ad, x in isler.items() if x]
         var = [ad for ad, x in zip(acik, havuz.map(planla, acik)) if x]
+    plan_sn = time.time() - bas
     if not var:
         return []
     render.ilerleme_bildir("1/2 60 fps: hızlı hareketler ve doku yeniden çiziliyor")
     rc, cikti = calistir([cizen, betikler["doku"], "ciz", *(["--hizli", yerler["hizli"]] if "hizli" in var else []),
                           *(["--klasor", yerler["doku"]] if "doku" in var else [])], 3600, HF_ORTAM)
     if sureler := re.findall(r"^\[zaman\] (.+)", cikti, re.M):
-        notlar.append("yeniden çizim adımı: " + ", ".join(sureler))
+        notlar.append(f"yeniden çizim adımı ({time.time() - bas:.0f} sn, planı {plan_sn:.0f} sn): " + ", ".join(sureler))
     notlar.extend(_yuz_hatasi(cikti))
     secenek = {"hizli": "--hizli-yama", "doku": "--doku"}
     cizilen = {ad: re.search(rf"{ad.upper()}_CIZIM=([1-9]\d*),(\d+)", cikti) for ad in var} if rc == 0 else {}
@@ -544,7 +550,8 @@ def _buyutme_notlari(cikti: str, klasor: str, notlar) -> None:
     if m := re.search(r"^ATLANAN=(.+)", cikti, re.M):
         notlar.append(f"büyütme adımında atlanan: {m[1]}")
     if m := re.search(r"^ADIM_SN=(.+)", cikti, re.M):
-        notlar.append(f"büyütme adımı: {m[1]}")
+        s = re.search(r"^BUYUTME_SN=(\d+),(\d+)", cikti, re.M)
+        notlar.append(f"büyütme adımı{f' ({s[1]} sn, denetimi {s[2]} sn)' if s else ''}: {m[1]}")
 
 
 def altmis_fps(kaynak: str, coz: str, klasor: str, calistir, notlar, kesmeler=(), gercekci: bool = False) -> str | None:
@@ -580,6 +587,7 @@ def altmis_fps(kaynak: str, coz: str, klasor: str, calistir, notlar, kesmeler=()
         gecen = time.time() - bas
         if rc == 0 and _altmis_mi(out, sure):
             derece, olcum = _buyutme_sapmasi(kaynak, out, o, ad, notlar, _serbest_yerler(klasor) if "--doku" in cmd else None)
+            cikti += f"\nBUYUTME_SN={gecen:.0f},{time.time() - bas - gecen:.0f}"
             if derece > (0 if ekli and yeter() else 1):         # yalnız ayrıntı değiştiyse düz büyütmeye düşmek daha da bulanık yapardı
                 sapan = ad, ekli
                 hatalar.append(f"{ad}: görüntü kaynağından saptı, {olcum}")
