@@ -572,3 +572,21 @@ test("atölyenin içinde ikinci atölye ve odanın ortasında deniz çizilmez, k
   for (const x of ["He swims through the dark waves, arms driving", "He stands in the small boat, holding the sail cloth", "He holds his breath under the surface, cheeks puffed"]) assert.match(yaz(x)[2], /out in the stormy sea/, x);
   assert.doesNotMatch(yaz(undefined, { karakter: TERZI.replace("charcoal grey heavy canvas apron", "heavy cream canvas apron") })[1], /Key object/);
 });
+
+test("kapalı gökten güneş inmez, parçanın boyu eşyaya yazılmaz, görünmeyen hava cümlesi düşer, sandığın içi oda sayılmaz", () => {
+  const KENT = "The ancient stone plaza of a ruined city, paved with cracked grey marble slabs. The sealed chest lies on the left, the stone arches stand on the right. The sky is a pale, overcast grey. Warm natural sunlight filters through the dust. The atmosphere is heavy with ancient silence.";
+  const SANDIK = { ad: "the sealed chest", tarif: "a heavy wooden chest with iron bands, palm-sized lid, featuring a bright metallic surface on its top" };
+  const yaz = (dunya = KENT, nesne = SANDIK, son = "He lifts the lid of the sealed chest, eyes on the empty wooden interior") => olc({ ...paket({ dunya, nesne }), sahneler: ["He hauls the sealed chest, shoulders heaving", "He pushes the stone away, boots sliding", son].map((x, i) => ({ yer: "", ara: "", seslendirme: paket().sahneler[i].seslendirme, prompt: `${x}. Waist-up medium tracking shot, 35mm lens` })) }, "macera", "Adam sandığı açar");
+  const a = yaz();
+  assert.match(a.metin, /The sky is a pale grey with bright gaps in the clouds\. Warm natural sunlight filters through the dust\. /);
+  assert.doesNotMatch(a.metin, /silence|palm-sized/);
+  assert.match(a.metin, /a heavy wooden chest with iron bands, featuring a bright metallic surface/);
+  const ICERIDE = /iç mekânda geçiyor/;
+  assert.ok(!a.kusurlar.some((k) => ICERIDE.test(k)), a.kusurlar.join());
+  // Güneşi olmayan kapalı gök, yağmur, ışığı anlatan hava cümlesi, eşyanın kendi boyu ve gerçek iç mekân olduğu gibi kalır.
+  assert.match(yaz(KENT.replace("Warm natural sunlight filters through the dust.", "Soft even light.")).metin, /pale, overcast grey/);
+  assert.match(yaz(KENT.replace("overcast grey.", "overcast grey. Steady rain falls.")).metin, /pale, overcast grey/);
+  assert.match(yaz(KENT.replace("heavy with ancient silence", "thick with a blue-gray palette")).metin, /The atmosphere is thick with a blue-gray palette/);
+  assert.match(yaz(KENT, { ad: "the brass box", tarif: "a small brass box, palm-sized, with a scratched lid and a tiny lock" }, "He opens the brass box, shoulders heaving").metin, /a small brass box, palm-sized, with a scratched lid/);
+  assert.ok(yaz(KENT, SANDIK, "He carries the sealed chest into the dark interior of the cabin").kusurlar.some((k) => ICERIDE.test(k)));
+});

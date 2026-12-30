@@ -290,3 +290,28 @@ test("üçünün birlikte olduğu iş geri okunur, sahnesi değişir ve dizide a
   const sabit = kisileriSabitle(is, [{ ad: "granddaughter", tarif: eski }]).sahne_promptlari;
   assert.ok(sabit[1].includes(`Third character: ${eski}. `) && sabit[3].includes(`Second character: ${eski}. `), sabit.join("\n"));
 });
+
+test("kahramanı iki kişi olan filmde ikincisi kaybolmaz: istek onu ister, eksikse kusur sayılır, düzeltme kurdun üstüne yazmaz", async () => {
+  const KENT = "İki savaşçı ve bir kurt antik kentte mühürlü sandığı kayanın altından çeker";
+  const SAVASCI = "A man in his late 30s, muscular build, tan skin, short dark hair, deep brown eyes, wearing a long charcoal linen tunic, navy blue canvas trousers and worn brown leather boots";
+  const KURT = { ad: "the wolf", tarif: "a large grey wolf with thick fur, amber eyes and a bushy tail, standing on four powerful paws" };
+  const IKINCI = { ad: "the second warrior", tarif: "a man in his 40s with a braided red beard, a shaved head, a green wool cloak, grey trousers and black boots" };
+  const eylem = ["He hauls the rope toward the chest, shoulders heaving", "He steps back as the wolf bares its teeth at the shadow", "He lifts the lid of the chest with both hands, the wolf beside him"];
+  const p = (ek = {}, kahraman = "iki savaşçı ve bir kurt") => ({ ...paket(eylem, { karakter: SAVASCI, ikinci: null, ucuncu: KURT, dunya: "The stone plaza of a ruined city paved with cracked grey marble slabs, a sealed chest lies on the left, crumbling stone arches stand on the right, clear midday light", ...ek }), kurgu: { ...paket().kurgu, kahraman } });
+  const eksigi = (x, konu = KENT) => olc(x, konu).kusurlar.find((k) => /biri eksik/.test(k)) || "";
+  assert.match(eksigi(p()), /^konuda iki savaşçı var, filmde biri eksik; o da "ucuncu" alanında/);
+  assert.match(eksigi(p({ ucuncu: null, sahneler: undefined, ...{ sahneler: paket(eylem.map((x) => x.replace(/ as the wolf.*|, the wolf.*/, " from the shadow"))).sahneler } })), /o da "ikinci" alanında/);
+  assert.match(eksigi(p({}, "Savaşçılar ve kurt")), /iki savaşçı/);
+  // İkinci savaşçı görünüyorsa, kahraman tek kişiyse ya da "iki" başka bir şeyi sayıyorsa kusur yoktur.
+  assert.equal(eksigi(p({ ikinci: KURT, ucuncu: IKINCI, sahneler: paket([eylem[0].replace("He hauls", "He and the second warrior haul"), ...eylem.slice(1)]).sahneler })), "");
+  for (const [konu, kahraman] of [[KENT, "genç bir savaşçı"], ["Limanda bir çırak zinciri çeker", "Genç çırak ve yanındaki iki işçi"], ["İki çocuk babası bir işçi", "İki çocuk babası bir işçi"], ["İki asker botu bulan adam", "yaşlı adam"], ["Adam ve kurdu, iki dost", "iki dost"]]) assert.equal(eksigi(p({}, kahraman), konu), "", kahraman);
+  // İstek ikinci savaşçıyı baştan ister; tek kahramanlı hikâyenin isteği değişmez.
+  const istek = (kahraman) => goruntuIstegi(KENT, { kurgu: { kahraman }, sahneler: SOZLER.slice(0, 3).map((x) => ({ olay: x, seslendirme: x })) }, TARZLAR.sinematik, { sahne: 3, sure: 15, yayin: "short" });
+  assert.match(istek("iki savaşçı ve bir kurt"), /kahramanı iki kişi \(savaşçı\).*"ikinci" null kalmaz/);
+  for (const x of ["genç bir savaşçı", "Genç çırak ve yanındaki iki işçi"]) assert.doesNotMatch(istek(x), /kahramanı iki kişi/);
+  // Kurt yalnız "ucuncu" alanına yazılmıştı; gelen ikinci savaşçı onun yerine geçmez.
+  globalThis.fetch = async () => new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify({ sahneler: [{ no: 1, prompt: `He and the second warrior haul the rope toward the chest, shoulders heaving. ${GERISI}` }], ucuncu: IKINCI }) } }] }));
+  const x = await goruntuyuDuzelt({ GROQ_API_KEY: "G" }, p(), KENT, { sahne: 3 }, olc(p(), KENT), 20000, [], ["openai/gpt-oss-20b"]);
+  assert.deepEqual([x.ham.ikinci.ad, x.ham.ucuncu.ad], ["the wolf", "the second warrior"]);
+  assert.deepEqual(yanlari(x.paket), ["second warrior", "wolf", "wolf"]);
+});
