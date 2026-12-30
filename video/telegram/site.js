@@ -28,7 +28,7 @@ import { gundemOku, trendFikirleri } from "./trend.js";
 import { onizlemeCiz, onizlemeEngeli, onizlemeOku, onizlemeResmi, sahneIstegiUygula } from "./onizleme.js";
 import { BEKLEME_SOZU, bekleyis } from "./pod_bekle.js";
 import { yorumYaniti } from "./yorum.js";
-import { ALANLAR, asamaYazisi, ayarlar, basariliMi, birlesikHarf, duzenlemeYaniti, hataYazisi, hesap, kanalOku, kisa, nedeni, ortalama, sonVideolar, uretimOku, uretiyorMu, yuzde } from "./panel.js";
+import { denemeDisi, ALANLAR, asamaYazisi, ayarlar, basariliMi, birlesikHarf, duzenlemeYaniti, hataYazisi, hesap, kanalOku, kisa, nedeni, ortalama, sonVideolar, uretimOku, uretiyorMu, yuzde } from "./panel.js";
 
 export { kurucuBaglantisi, SITE_ADRESI };
 
@@ -120,6 +120,7 @@ async function durum(o) {
       })),
     },
     podBekliyor: bekleyen && h && !h.uretim.length ? bekleyen.ts : 0, // boş H100 bekleyişi (pod_bekle.js)
+    denemeDisi: await denemeDisi(o, kuyruk, h), // açık pod deneme üretirken Mert'in bekleyen işi
     ort: ortalama(gecmis),
     mod,
     kapi, // Kalite Kapısı

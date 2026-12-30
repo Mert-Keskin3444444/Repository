@@ -398,6 +398,9 @@ function baslatKarti() {
   if (D.podBekliyor) return h(".baslat", { role: "status" },
     h("div", null, h("strong", null, "Boş H100 bekleniyor"), h("span", null, `Üretim ${once(D.podBekliyor)} istendi, işlerin kuyrukta duruyor. 15 dakikada bir denenir, kart boşalınca kendiliğinden başlar ve Telegram'a yazılır.`)),
     h("button.dugme.sade", { onclick: (e) => komut(e.currentTarget, "/uret_baslat birak", "Beklemeyi bıraktım, işlerin kuyrukta duruyor.") }, "Beklemeyi bırak"));
+  if (D.denemeDisi) return h(".baslat", { role: "status" },
+    h("div", null, h("strong", null, "Deneme videosu üretiliyor"), h("span", null, `Senin ${D.denemeDisi} işin bekliyor, deneme ona dokunmaz. İstersen açık pod onu da üretir.`)),
+    h("button.dugme", { onclick: (e) => komut(e.currentTarget, "/uret_baslat") }, "Benimkileri de üret"));
   const n = D.kuyruk.length;
   if (!n || D.uretim) return null;
   const ureten = D.pod?.liste.some((p) => p.uretim);

@@ -22,7 +22,7 @@ import { ilhamZamanlayici } from "./ilham.js";
 import { kaliteSatiri } from "./inceleme.js";
 import { kusurSozleri } from "./kalite_kapisi.js";
 import { karneZamanlayici } from "./karne.js";
-import { otopilotZamanlayici, podSaati } from "./otopilot.js";
+import { otopilotZamanlayici, podSaati, podunIsleri } from "./otopilot.js";
 import { yedekZamanlayici } from "./yedek.js";
 import { yorumZamanlayici } from "./yorum.js";
 import { ceviriSiraya, ceviriZamanlayici, cevrilmis } from "./ceviri.js";
@@ -313,6 +313,9 @@ export const ytKopuk = (o) => ciz(o, ["📺 <b>YouTube'a bağlanılamadı</b>", 
 
 // ───────── Ekranlar ─────────
 export const MOD_ADI = { auto: "🟢 otomatik", takvim: "🗓 takvimle", manuel: "⚪ onayınla" };
+/** Açık pod ekibin denemesini üretirken Mert'in kuyrukta bekleyen, o podun almayacağı iş sayısı. "Üret"e basınca açık pod onları da alır. */
+export const denemeDisi = async (o, kuyruk, h) => (kuyruk?.length && h?.uretim.length ? kuyruk.length - (await podunIsleri(o.env, kuyruk).catch(() => kuyruk)).length : 0);
+const disiDugmesi = (n) => dugme(`▶️ Benimkileri de Üret (${n})`, "/uret_baslat", "success");
 async function anaEkran(o) {
   const [h, durum, kuyruk, gecmis, mod, fabrika, kalan, plan, panelDurum, bekleyen] = await Promise.all([
     hesap(o),
@@ -327,6 +330,7 @@ async function anaEkran(o) {
     oku(o, "pod_bekliyor"),
   ]);
   const bekliyor = bekleyen && h && !h.uretim.length;
+  const disi = await denemeDisi(o, kuyruk, h);
   if (o.klavye || (!o.messageId && panelDurum.klavye !== SURUM)) {
     await o.a.tgCall(o.env.TELEGRAM_BOT_TOKEN, "sendMessage", { chat_id: o.chatId, text: `⌨️ Hızlı tuşlar hazır.${o.env.YETKI ? "" : "\n🧭 Neyin kurulu olduğunu, yeni özellikleri ve sırada ne olduğunu görmek için /rehber"}`, reply_markup: ALT_KLAVYE });
     if (!o.env.YETKI && panelDurum.klavye !== SURUM) await yaz(o, "panel_durum", { ...panelDurum, klavye: SURUM });
@@ -342,6 +346,7 @@ async function anaEkran(o) {
   s.push(
     "",
     `📋 Kuyruk: <b>${kuyruk ? `${kuyruk.length} iş` : "okunamadı"}</b>`,
+    disi ? `🧪 Açık pod deneme videosu üretiyor, senin <b>${disi} işin</b> bekliyor` : null,
     `🎞 Bugün: <b>${bugun.filter((k) => k.durum !== "hata").length} video</b>${bugun.length ? ` • ${para(topla(bugun, (k) => k.usd))}` : ""}`,
     onay ? `🔔 Onayını bekleyen: <b>${onay} video</b>` : null,
     plan.length ? `⏰ Zamanlanmış yayın: <b>${plan.length}</b> (ilki ${tarih(Math.min(...plan.map((p) => p.ts)))})` : null,
@@ -357,7 +362,7 @@ async function anaEkran(o) {
   s.push(`🚀 Yayın: ${MOD_ADI[mod]}`);
   await ciz(o, s, [
     [dugme("🎲 Rastgele", "/uret_rastgele", "primary"), dugme("🪄 Yeni Video", "/kat_video")],
-    bekliyor ? [dugme("✖️ H100 Beklemeyi Bırak", "/uret_baslat birak")] : kuyruk?.length && h && !h.uretim.length ? [dugme(`▶️ Podu Aç ve Üret (${kuyruk.length})`, "/uret_baslat", "success")] : null,
+    bekliyor ? [dugme("✖️ H100 Beklemeyi Bırak", "/uret_baslat birak")] : kuyruk?.length && h && !h.uretim.length ? [dugme(`▶️ Podu Aç ve Üret (${kuyruk.length})`, "/uret_baslat", "success")] : disi ? [disiDugmesi(disi)] : null,
     onay ? [dugme(`🔔 Onay Bekleyen (${onay})`, "/onaylar", "success")] : null,
     h?.acik.length ? [dugme(`🖥 Podlar (${h.acik.length} açık)`, "/podlar")] : null,
     [dugme(`📋 Kuyruk${kuyruk?.length ? ` (${kuyruk.length})` : ""}`, "/kuyruk"), dugme("📺 Yayın", "/kat_yt")],
@@ -400,6 +405,8 @@ async function kuyrukEkrani(o, sayfa = 0) {
   const tahmin = kuyruk.map((k) => ortalama(gecmis, k)).filter(Boolean);
   if (tahmin.length) s.push(`Tahmini: ${Math.round(topla(tahmin, (t) => t.dk))} dk • ${para(topla(tahmin, (t) => t.usd))}`);
   if (uretiyor) s.push("", `⚙️ <b>${e(kisa(durum.baslik, 80))}</b>`, `${cubuk(yuzde(durum.asama) / 100)} %${yuzde(durum.asama)}`, `<i>${e(asamaYazisi(durum))} • ${once(durum.ts)}</i>`);
+  const disi = await denemeDisi(o, kuyruk, h);
+  if (disi) s.push("", `🧪 Açık pod deneme videosu üretiyor, senin ${disi} işin bekliyor.`);
   if (!kuyruk.length) s.push("", "Kuyruk boş. Yeni Video ile konu seç ya da doğrudan yaz:", "<code>/uret kayıp yıldızı arayan robot</code>");
   const dilim = kuyruk.slice(p * N, p * N + N);
   dilim.forEach((k, i) => {
@@ -409,7 +416,7 @@ async function kuyrukEkrani(o, sayfa = 0) {
   await ciz(o, s, [
     ...parcala(dilim.map((k, i) => dugme(`${p * N + i + 1}`, `/is ${k.id}`)), 4),
     son ? [p > 0 && dugme("◀️", `/kuyruk ${p - 1}`), dugme(`${p + 1}/${son + 1}`, `/kuyruk ${p}`), p < son && dugme("▶️", `/kuyruk ${p + 1}`)].filter(Boolean) : null,
-    kuyruk.length && !uretiyor ? [dugme("▶️ Podu Aç ve Üret", "/uret_baslat", "success")] : null,
+    disi ? [disiDugmesi(disi)] : kuyruk.length && !uretiyor ? [dugme("▶️ Podu Aç ve Üret", "/uret_baslat", "success")] : null,
     [dugme("🪄 Yeni Video", "/kat_video", kuyruk.length ? undefined : "primary"), dugme("🔄 Yenile", "/kuyruk")],
     [...(kuyruk.length ? [dugme("🗑 Hepsini Sil", "/uret_temizle", "danger")] : []), ANA],
   ]);

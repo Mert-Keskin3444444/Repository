@@ -156,6 +156,16 @@ test("aynı anda iki kez başlatmak tek pod açar", async () => {
   assert.match(r.find((x) => !x.ok).mesaj, /zaten sürüyor/);
 });
 
+test("deneme podu açıkken site Mert'in bekleyen işini söyler, başlatınca açık pod onu da alır", async () => {
+  const pods = [], b = kur({ kv: { ...KV(), deneme_disi: ["a1", "a2"] }, pods });
+  const o = await b.gir(), disi = async () => (await b.istek("durum", null, o)).denemeDisi;
+  assert.equal(await disi(), 0, "pod kapalıyken olağan başlatma düğmesi durur");
+  pods.push({ id: "p1", name: "mert-engine", desiredStatus: "RUNNING" });
+  assert.equal(await disi(), 2);
+  assert.ok((await b.istek("komut", { komut: "/uret_baslat" }, o)).ok);
+  assert.deepEqual([await disi(), b.json("deneme_disi")], [0, null]);
+});
+
 test("boş H100 beklenirken site bunu hata gibi göstermez, bekleyişi yazar ve bıraktırır", async () => {
   const pods = [], b = kur({ pods, hata: { ac: [400, "There are no longer any instances available with the requested specifications."] } });
   const o = await b.gir();
