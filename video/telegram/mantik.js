@@ -1,0 +1,115 @@
+/**
+ * Hikâyenin gerçekte tutması: ilk H100 denemesinin (30 Aralık 2026, alz5c0g9) görüntüsü çok iyi, hikâyesi bozuktu. Tencereye içilecek bir
+ * karışıma kükürt döküldü, ikinci sahnede kırılan şişe üçüncüde yeniden kullanıldı, açılış sorusunun sorduğu fırlatma filmde hiç olmadı, sönük
+ * fener son sahneyi aydınlattı. Kuralların hepsi izin listesidir: tanınmayan söz, eşya ya da iş hiçbir şeyi değiştirmez.
+ */
+const kucuk = (x) => String(x || "").toLocaleLowerCase("tr");
+const cumleler = (x) => String(x || "").split(/(?<=[.!?])\s+/);
+
+// ───────── Kimyasal, yenen ve içilen şeye karışmaz ─────────
+// "Kükürtlü su", "kükürt kokan kaplıca", "cıva gibi çocuk", "zehirli mantar" birer yer, huy ya da türdür: kimyasal bir yere dökülmüyordur.
+const DEYIM = "(?!\\p{L}*\\s+(?:gibi|kok|renk|sarısı))";
+const ZEHIR = new RegExp(`(?<!\\p{L})(?:kükür[td](?!l[üu])|cıva(?!l[ıi])|tiner(?!l)|arsenik(?!l)|siyanür(?!l)|kezzap|tuz ruhu|amonya[kğ](?!l)|antifriz)${DEYIM}`, "u");
+// Bunlar yenen şeyin yanında olağandır (deterjanla yıkanan tencere, zehirlenen çobana yetişen ilaç): ancak içine katılınca sayılır.
+const KATILAN = new RegExp(`(?<!\\p{L})(?:zehir(?!l)|zehr[iea]|asi[td](?!l)|çamaşır suyu|deterjan(?!l)|böcek ilac|fare zehr|benzin(?!l)|gaz ?yağı)${DEYIM}`, "u");
+const YENEN = /(?<!\p{L})(?:tencere|çorba|yeme[kğ](?!\p{L}*\s+(?:masa|oda|için))|yiyece[kğ]|içece[kğ]|içki|şerbet|şurup|iksir|ila[cç]|şifa|hamur|ekme[kğ](?!\s+(?:tekne|para))|aş[ıi]na(?!\p{L})|süt(?:[üe]|ün|üne|ünü|ten)?(?!\p{L})|kahve(?!\s*reng|\p{L}*\s+leke)|(?:bardak|fincan|demli)\s+çay|çay(?:danlık|\s+bardağ)|reçel|turşu|yoğurt|pilav|salata|limonata|içir|içiyor|içti|içer(?!i)|yudum)/u;
+const KATAR = /(?<!\p{L})(?:kat(?:ar|ıp|tı|ıyor|arak|an|ılan|ılır|mak)|karıştır|ekle(?!m)|dök(?!ül)|damlat|serp|boşalt|içir|kaynat)/u;
+const ONLEYEN = /(?<!\p{L})(?:engelle|durdur|önle|uyar[ıaıd]|iç(?:il)?me(?:den|sin)|ye(?:n)?me(?:den|sin))/u;
+/** Kimyasalı yenen, içilen ya da ilaç olan şeye katan cümle; yoksa "". Katılmasını önleyen kahramanın konusu kalır. */
+export function kimyasalli(metin) {
+  return cumleler(kucuk(metin)).find((c) => {
+    const kimyasal = c.match(ZEHIR) || (KATAR.test(c) && c.match(KATILAN));
+    return kimyasal && !ONLEYEN.test(c) && !/panzehir/.test(c) && YENEN.test(c.replace(/böcek ilac\p{L}*|fare zehr\p{L}*/gu, ""));
+  }) || "";
+}
+
+// ───────── Kırılan, yanan eşya geri gelmez ─────────
+const KIRILGAN = "bottle|jar|vase|vial|flask|phial|mirror|lantern|lamp|bulb|pot|bowl|cup|mug|jug|pitcher|plate|teapot|teacup|urn|pane|globe|hourglass";
+const YANICI = "letter|map|photograph|photo|note|book|notebook|diary|paper|scroll|drawing|painting";
+const SAHIPLI = "(?:the|his|her|its|their)\\s+((?:(?!(?:and|or|of|with|into|against|from|to|on|in)\\b)[\\w-]+\\s+){0,3})";
+const ARDI = "(?=\\s*(?:[,.;:!?]|$)|\\s+(?:and|in|into|on|onto|against|with|over|at|to|as|while|before|under|beneath|between|by|for|across|down|apart|completely)\\b)";
+const KIRAR = [
+  [KIRILGAN, new RegExp(`\\b(?:snaps|breaks|shatters|smashes|crushes)\\s+${SAHIPLI}(${KIRILGAN})\\b${ARDI}`, "i")],
+  [KIRILGAN, new RegExp(`\\b${SAHIPLI}(${KIRILGAN})\\s+(?:(?:slips|falls|drops|hits|strikes|crashes)\\b[^.;]{0,60}?\\b(?:and|,)\\s+)?(?:shatters|smashes|bursts|explodes|splinters|breaks(?=\\s*(?:[,.;]|$)|\\s+(?:apart|into|against|on|to pieces)\\b))`, "i")],
+  [YANICI, new RegExp(`\\b(?:burns|incinerates|shreds)\\s+${SAHIPLI}(${YANICI})\\b${ARDI}`, "i")],
+  [YANICI, new RegExp(`\\b${SAHIPLI}(${YANICI})\\s+(?:burns|crumbles)\\s+(?:to|into)\\s+(?:ash|ashes|dust)\\b`, "i")],
+];
+const ONARIR = /\b(?:repair(?:s|ed|ing)?|mend(?:s|ed|ing)?|glu(?:e|es|ed|ing)|restor(?:e|es|ed|ing)|reassembl\w+|reattach\w*|kintsugi|(?:puts?|fits?|joins?|piec(?:es|ing)|press(?:es)?)\b[^.;]{0,40}\b(?:back together|together again|together))\b/i;
+const BOZUK = /\b(?:broken|shattered|smashed|crushed|burn(?:t|ed)|burning|charred|torn|shredded|cracked|ruined|scattered)\b/i;
+const PARCA = /\b(?:shards?|fragments?|pieces?|splinters?|remains|remnants|ashes|ash|neck|base|rim|stump|scraps?|slivers?)\s+of\s*$/i;
+const BASKASI = /\b(?:another|new|second|other|spare|fresh|next|different|third|remaining|last|empty)\b/i;
+const sozler = (x) => String(x || "").toLowerCase().match(/[a-z]+/g) || [];
+/** Eşyanın kırıldığı ya da yandığı ilk sahne: { sahne, ad, sifat, yanan }; onarılıyorsa ya da kırılan yoksa null. */
+export function kirilanEsya(sahneler) {
+  for (const [sahne, metin] of sahneler.entries()) {
+    for (const [liste, desen] of KIRAR) {
+      const m = String(metin || "").match(desen);
+      if (m && !BASKASI.test(m[1]) && !sahneler.slice(sahne).some((x) => ONARIR.test(x))) return { sahne, ad: m[2].toLowerCase(), sifat: m[1].trim(), yanan: liste === YANICI };
+    }
+  }
+  return null;
+}
+/** Kırılan eşyayı sağlammış gibi anan ya da kırığından bir şey döken yer; yoksa "". */
+export function geriGelen(metin, kirilan) {
+  const desen = new RegExp(`\\b${SAHIPLI}(${kirilan.ad})\\b(?!['’]s\\s+(?:shards|pieces|remains)|\\s+(?:shards|fragments|pieces|glass|neck))`, "gi");
+  for (const m of String(metin || "").matchAll(desen)) {
+    const once = metin.slice(Math.max(0, m.index - 60), m.index);
+    const ortak = !m[1].trim() || !kirilan.sifat || sozler(m[1]).some((x) => sozler(kirilan.sifat).includes(x)) || BOZUK.test(m[1]);
+    if (!ortak || BASKASI.test(m[1]) || PARCA.test(once)) continue; // "the water jar" kırılan "the oil jar" değildir
+    if (!BOZUK.test(m[1]) || /\b(?:pours?|tips?|empties|drinks?|sips?|spills?)\b[^.;]*\b(?:from|out of)\s*$/i.test(once)) return m[0];
+  }
+  return "";
+}
+const RENK = /\b(?:(?:deep|dark|pale|light|bright)\s+)?(?:amber|blue|green|red|brown|white|black|yellow|orange|purple|pink|gray|grey|turquoise|teal|clear|golden)\b/i;
+const MALZEME = /\b(?:glass|clay|ceramic|porcelain|terracotta|earthenware|crystal|stoneware)\b/i;
+const KIRILMAZ = /\b(?:paper|plastic|wooden|wood|metal|tin|iron|steel|copper|brass|bronze|silver|leather|cardboard)\b/i;
+/** Kırıldığı anın yakın planı: yarım saniye önce parçalanan şişe yakın planda sapasağlam duruyordu. Ahşap, metal kap parçalanmaz: "". */
+export function parcaPlani(kirilan, tarif = "") {
+  if (kirilan.yanan) return "Thin black ash flakes curl and drift in the draft. Macro insert shot of the curled ash flakes, faint orange edges fading to gray, shallow depth of field";
+  const anlatilan = `${kirilan.sifat} ${tarif}`;
+  if (KIRILMAZ.test(anlatilan) && !MALZEME.test(anlatilan) && !/^(?:lantern|lamp|bulb|mirror|globe|hourglass)$/.test(kirilan.ad)) return "";
+  const malzeme = anlatilan.match(MALZEME)?.[0].toLowerCase() || (/^(?:pot|bowl|cup|mug|plate|teapot|teacup|urn|vase|pitcher|jug)$/.test(kirilan.ad) ? "ceramic" : "glass");
+  const renk = tarif.match(RENK)?.[0].toLowerCase();
+  const parca = `${renk ? `${renk} ` : ""}${malzeme} shards`;
+  return `Scattered ${parca} slide apart and settle where they fell. Macro insert shot of the ${parca}, sharp broken edges catching the light, shallow depth of field`;
+}
+
+// ───────── Açılış sorusunun sorduğu iş filmde görünür ─────────
+// Satır: sorulan iş, olayda onun yerine geçen Türkçe sözler ve İngilizce prompt'taki karşılıkları. Işığın "casts shadows"u fırlatmak değildir.
+const ISLER = [
+  ["fırlat|savur|at", "fırlat|savur|at", "(?:throw|cast)(?:s|ing)?\\b(?!\\s+(?:[\\w-]+\\s+){0,3}(?:shadows?|light|glow|glances?|reflections?|patterns?))|threw|hurl|toss|fling|flung|lob|pitches|sling|slung|launch"],
+  ["kır|parçala", "kır|parçala", "break|broke|snap|smash|shatter|crush|crack|split|burst|splinter"],
+  ["yak|tutuştur", "yak|tutuş|alev", "burn|light|lit|ignit|torch|flame|fire|blaze|kindl|spark|strik"],
+  ["koş", "koş|fırla(?!t)|atıl|kaç|seğirt|hızla", "r[ua]n|sprint|rac|dash|rush|charg|bolt|hurr|flee|chas"],
+  ["göm", "göm|toprağ|çukur", "bur(?:y|i)|dig|dug|cover|earth|soil"],
+  ["yırt", "yırt|kopar", "tear|tore|rip|shred"],
+  ["devir", "devir|devril|yık", "topple|knock|tip|push|overturn|fall|crash|shov|kick"],
+];
+// "Kalbini kırdı", "çığlık attı", "yüzünü yastığa gömdü", "kendini denize attı" sorulan işin kendisi değildir.
+const MECAZ = /(?<!\p{L})(?:kendi(?:ni|sini)|kalbini|gururunu|rekor\p{L}*|direksiyon\p{L}*|canını|içini|yüreğini|yüzünü|başını|kafasını|saç\p{L}*|tehdit\p{L}*|elini|gözünü|sırtına|omzuna|cebine|boynuna)(?!\p{L})/u;
+// "Attı" ancak bir şeyi bir yere atmaktır: "ağını denize attı".
+const ATAR = /(?<!\p{L})\p{L}+[ıiuü]\s+(?:\p{L}+\s+){0,3}\p{L}+[ae]\s+at(?:tı|ıyor|ar|mış|acak)(?:du|tı|ydı)?["”’]?\s*\?/u;
+const cekimli = (kokler) => `(?<!\\p{L})(?:${kokler.split("|").map((k) => (k === "at" ? "at(?=tı|ıyor|ar(?!a|l)|ıp|mış|acak|arak)" : k)).join("|")})`;
+const SORULAN = ISLER.map(([kokler, benzeri, ing]) => [new RegExp(`(?<!\\p{L})(?:neden|niçin|niye)(?!\\p{L}).*${cekimli(kokler)}(?:tı|ti|tu|tü|dı|di|du|dü|ıyor|iyor|uyor|üyor|ar|er|ır|ir|ur|ür|mış|miş|muş|müş)(?:du|tı|ti|tu|tü)?["”’]?\\s*\\?`, "u"), new RegExp(cekimli(benzeri), "u"), new RegExp(`\\b(?:${ing})`, "i")]);
+/** "Neden şişeyi ateşe fırlattı?" diye açılan filmde fırlatma yoksa sorulan iş; varsa, tanınmıyorsa ya da soru başkaysa "". */
+export function sorulupGorunmeyen(acilis, olaylar) {
+  const soz = kucuk(acilis), olay = olaylar.join(" ");
+  const bulunan = SORULAN.find(([soru]) => soru.test(soz));
+  if (!bulunan || !olay.trim() || MECAZ.test(soz) || (/(?<!\p{L})at\p{L}*["”’]?\s*\?/u.test(soz) && !ATAR.test(soz)) || bulunan[1].test(kucuk(olay)) || bulunan[2].test(olay)) return "";
+  return soz.replace(/["”’?\s]+$/, "").split(/\s+/).at(-1);
+}
+
+// ───────── Sönük lamba ışık vermez ─────────
+const LAMBA = "(?:lantern|lamp|candle|torch|oil lamp|chandelier)";
+const SONUK = new RegExp(`\\b(${LAMBA})s?\\b(?:\\s+(?!(?:and|the|a|an|while|as)\\b)[\\w-]+){0,2}\\s+unlit\\b|\\bunlit\\s+(?:[\\w-]+\\s+){0,2}(${LAMBA})s?\\b`, "i");
+const LAMBA_ISIGI = `(?:(?:soft|warm|dim|faint|golden|amber|flickering|gentle|yellow|orange)\\s+){0,2}`;
+/** Dünyası "a lantern hanging unlit" diyen filmde sahnenin "soft lantern light" sözü "soft light" olur; lambayı yakan filme dokunulmaz. */
+export function sonukLamba(dunya, sahneler) {
+  const m = String(dunya || "").match(SONUK), ad = (m?.[1] || m?.[2] || "").toLowerCase();
+  const yanar = new RegExp(`\\b(?:light(?:s|ing)|ignit\\w+|kindl\\w+|strik\\w+|relight\\w*|turn\\w* on|switch\\w* on|flar\\w+|flicker\\w* (?:on|to life)|glow\\w*|burn\\w*|lit)\\b[^.;]{0,40}\\b${ad}s?\\b(?!\\s*light)|\\b${ad}s?\\b(?!\\s*light)[^.;]{0,40}\\b(?:flares?|glows?|glowing|burns?|burning|ignites?|catches|flickers?|flickering|blazes?|lit|shines?)\\b|\\bmatch(?:es)?\\b`, "i");
+  if (!ad || sahneler.some((x) => yanar.test(x))) return sahneler;
+  const isik = new RegExp(`\\b(${LAMBA_ISIGI})${ad}[- ]?light\\b`, "gi");
+  return sahneler.map((x) => String(x || "").replace(isik, (tam, sifat) => (/^[A-Z]/.test(tam) ? ((y) => y[0].toUpperCase() + y.slice(1))(`${sifat || "soft "}light`) : `${sifat || "soft "}light`)));
+}
+
+export const MANTIK_KURALLARI = [kimyasalli, ZEHIR, KATILAN, YENEN, KATAR, ONLEYEN, kirilanEsya, JSON.stringify(KIRAR.map(String)), ONARIR, BOZUK, PARCA, BASKASI, geriGelen, parcaPlani, RENK, MALZEME, KIRILMAZ, sorulupGorunmeyen, JSON.stringify(ISLER), MECAZ, ATAR, sonukLamba, SONUK].map(String);
