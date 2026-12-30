@@ -109,7 +109,7 @@ async function yayinla({ yeni, eski = () => ({}), yukleme = 0 }) {
     const ekran = url.searchParams.get("ekran");
     const r = (canli() === "yeni" ? yeni : eski)(ekran || url.pathname) || {};
     res.statusCode = r.durum || 200;
-    res.end(JSON.stringify(url.pathname === "/saglik" ? { ok: true } : ekran ? { hata: r.hata || "" } : { surum: canli() === "yeni" ? "sha1" : "sha0", ekranlar: ["/panel", "/kuyruk"] }));
+    res.end(JSON.stringify(url.pathname === "/saglik" ? { ok: true, ...r.saglik } : ekran ? { hata: r.hata || "" } : { surum: canli() === "yeni" ? "sha1" : "sha0", ekranlar: ["/panel", "/kuyruk"] }));
   });
   await new Promise((r) => sunucu.listen(0, r));
   const p = spawn(process.execPath, [fileURLToPath(new URL("../tools/onarim/yayinla.mjs", import.meta.url))], {
@@ -129,6 +129,13 @@ test("sağlam sürüm yayında kalır", async () => {
   assert.equal(s.kod, 0, s.cikti);
   assert.equal(s.canli, "yeni");
   assert.ok(!s.komutlar.includes("rollback"));
+});
+
+test("yayından sonra ilk yanıt eski sürümden gelirse bağlantı durumu yeniden sorulur, günlüğe düşer", async () => {
+  let n = 0;
+  const s = await yayinla({ yeni: (y) => (y === "/saglik" && ++n > 2 ? { saglik: { baglanti: "YouTube açık (süresiz izin)" } } : {}) });
+  assert.equal(s.kod, 0, s.cikti);
+  assert.match(s.cikti, /^Bağlantılar: YouTube açık \(süresiz izin\)$/m);
 });
 
 test("yeni sürümde ekran kırılırsa önceki sürüme dönülür ve iş kırmızı biter", async () => {
