@@ -177,9 +177,11 @@ t_net = time.time() - t_net
 # 4K'da RIFE akışı zaten 0.5 ölçekte (~1920x1080) hesaplıyor, kaynakta 720p tam ölçek benzer ayrıntı verir;
 # kazanç kayıpsız 4K ara dosyanın ve 4K RIFE geçişinin kalkması, kareler tek son kodlamaya gider.
 # 1080p/60 değişmedi: orada RIFE büyütülmüş 1080p karede (tam ölçek akış) daha ayrıntılı ara kare üretir.
+# --doku varsa 4K'da da ara kareler büyütmeden sonra üretilir: çizimler kaynağın kare numaralarına bağlıdır. Atlanınca insanlar yalnız 4K'da boyalı
+# ten ve kayan yüzle kalıyordu; büyütülen kare de 900 yerine 360 olur.
 kaynak, video_fps, fps_degisti = netten, src_fps, False
 _RIFE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "rife_interp.py")
-if src_fps and (a.fps < src_fps - 0.5 or (a.hedef == "4k" and abs(a.fps - src_fps) >= 0.01)):
+if src_fps and (a.fps < src_fps - 0.5 or (a.hedef == "4k" and not a.doku and abs(a.fps - src_fps) >= 0.01)):
     kaynak, fps_degisti = os.path.join(tmp, "fps.mp4"), True
     sys.path.insert(0, os.path.dirname(_RIFE))
     import kodlayici
