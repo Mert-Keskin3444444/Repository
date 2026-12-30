@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
-import { geriGelen, kimyasalli, kirilanEsya, parcaPlani, sonukLamba, sorulupGorunmeyen } from "../video/telegram/mantik.js";
+import { geriGelen, guvertede, kimyasalli, kirilanEsya, parcaPlani, sonukLamba, sorulupGorunmeyen, takiliCark } from "../video/telegram/mantik.js";
 
 const KAYNAK = new URL("../video/telegram/cloudflare_worker.js", import.meta.url);
 const kopya = join(tmpdir(), `mantik_worker_${process.pid}.mjs`);
@@ -145,6 +145,7 @@ test("yazarın yazdığı deneme konusu editörden geçer: dört aday yazılır,
   assert.match(istekler[0], /^4 ayrı video konusu bul[\s\S]*Bu videoların hepsinin şartı, .* Kahraman tek bir yetişkin olsun/);
   const juri = istekler.find((x) => /konu adayı:/.test(x));
   assert.ok(!/kükürt/.test(juri) && YENI.every((x) => juri.includes(x)), juri);
+  assert.match(juri, /"cekim": .*Şu şarta uymayan aday da hayır alır: Kahraman tek bir yetişkin olsun/); // robotlu konu "iki insan, bir hayvan" istenen denemeye seçilmişti
   assert.deepEqual(konu, { fikir: YENI[1], tarz: "duygu" });
   const [tek, aceleci] = await groqla(yanit, () => takimKonusu(ENV(), "duygu", ayar));
   assert.equal(aceleci.length, 1);
@@ -153,4 +154,37 @@ test("yazarın yazdığı deneme konusu editörden geçer: dört aday yazılır,
   // Editör cümleyi düzeltirken kimyasalı yemeğe katarsa o aday da düşer.
   const [secim] = await groqla(() => ({ oylar: [{ no: 1, yarar: "evet", beden: "evet", acik: "evet", cekim: "evet", merak: "evet", fikir: "Yaşlı marangoz sel basan atölyede rafı ipe asılarak tutar, kükürdü çorbaya katar" }] }), () => konuJurisi(ENV(), [{ fikir: YENI[0], tarz: "duygu" }], 9000, [], "?"));
   assert.equal(secim.secim, 0);
+});
+
+test("güvertede geçen filmin teknesi dünyada yazar: küçük teknenin adı konudan gelir; tekne yazılmışsa, güverte anılmıyorsa ya da konu gemiyse dokunulmaz", () => {
+  const LIMAN = "The stormy harbor lies on the left, the wooden pier stands on the right.";
+  const film = (dunya, prompt, ek = {}) => ({ karakter: "A man", dunya, sahneler: [{ prompt }, { prompt: "He looks up.", ...ek }] });
+  const G = "He fights against the tilting deck, hacking at the heavy net.";
+  assert.equal(guvertede(film(LIMAN, G), "Genç balıkçı, teknenin pervanesine dolanan ağları keser").dunya, `The wet wooden deck of a small weathered white fishing boat. ${LIMAN}`);
+  assert.match(guvertede(film(LIMAN, "She grips the rope on the wet deck."), "Yelkenli fırtınada savrulur").dunya, /^The wet wooden deck of a small white wooden sailboat\. /);
+  for (const [konu, x] of [
+    ["Balıkçı teknesinde ağ çeken adam", film("A small red boat rocks on the sea.", G)],
+    ["Tekneyi bekleyen kız", film(LIMAN, "She waits on the wooden deck of the house.")],
+    ["Teknede kumar oynayan denizciler", film(LIMAN, "He shuffles the deck of cards.")],
+    ["Teknik ekip köprüyü onarır", film("The bridge spans the river.", G)],
+    ["Gemi kaptanı fırtınada dümeni tutar", film(LIMAN, G)],
+    ["Tekneden inen balıkçı", film(LIMAN, "He walks along the pier.")],
+    ["Balıkçı teknesinde ağ çeken adam", film(LIMAN, G, { yer: "a narrow alley" })],
+  ]) assert.equal(guvertede(x, konu).dunya, x.dunya, konu);
+});
+
+test("bir şeyin takıldığı pervane ve çark finale kadar dönmez; takılmayan döner", () => {
+  const film = (m) => ({ sahneler: [{ prompt: m }, { prompt: m }] });
+  const yaz = (m, konu) => takiliCark(film(m), konu).sahneler.map((x) => x.prompt);
+  assert.deepEqual(yaz("He leans toward the spinning propeller.", "Teknenin pervanesine dolanan ağı keser"), ["He leans toward the jammed propeller.", "He leans toward the spinning propeller."]);
+  assert.match(yaz("He pulls near the turning wheel.", "Değirmen çarkına takılan dalı çıkarır")[0], /the jammed wheel/);
+  for (const [m, konu] of [["He watches the spinning propeller.", "Dönen pervaneye bakan çocuk"], ["The spinning wheel shines.", "Çarkıfeleğe takılan uçurtma"], ["The rotating gears hum.", "Dişli takımını onaran usta"]]) assert.equal(yaz(m, konu)[0], m, konu);
+});
+
+test("robotun tarifinden insan yaşı düşer, kalanı aynı kalır; insanın yaşı durur", () => {
+  const metin = (karakter) => olc(paket(undefined, { karakter })).sahneler[0].prompt;
+  const GOVDE = "bulky oxidized brass body with visible rivets, two round amber eyes, heavy matte grey metal limbs, scuffed and dented surface";
+  assert.ok(metin(`A robot in his late 40s equivalent, ${GOVDE}`).startsWith("A robot, bulky oxidized brass body"));
+  assert.ok(metin(`A tall rusty robot in its early thirties, ${GOVDE}`).startsWith("A tall rusty robot, bulky"));
+  assert.match(metin(DEMIRCI), /late seventies/);
 });

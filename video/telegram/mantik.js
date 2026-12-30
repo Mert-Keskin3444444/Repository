@@ -112,4 +112,26 @@ export function sonukLamba(dunya, sahneler) {
   return sahneler.map((x) => String(x || "").replace(isik, (tam, sifat) => (/^[A-Z]/.test(tam) ? ((y) => y[0].toUpperCase() + y.slice(1))(`${sifat || "soft "}light`) : `${sifat || "soft "}light`)));
 }
 
-export const MANTIK_KURALLARI = [kimyasalli, ZEHIR, KATILAN, YENEN, KATAR, ONLEYEN, kirilanEsya, JSON.stringify(KIRAR.map(String)), ONARIR, BOZUK, PARCA, BASKASI, geriGelen, parcaPlani, RENK, MALZEME, KIRILMAZ, sorulupGorunmeyen, JSON.stringify(ISLER), MECAZ, ATAR, sonukLamba, SONUK].map(String);
+// ───────── Üstünde durulan tekne dünyada yazar, takılan pervane dönmez ─────────
+// "The stormy harbor lies on the left, the wooden pier stands on the right": balıkçı "the tilting deck" üstündeydi ama tekneyi hiçbir alan
+// anlatmıyordu; her sahnede başka tekne ya da iskele çizilirdi. Yalnız konunun küçük teknesi tanınır, gemiye dokunulmaz.
+const TEKNELI = /(?<!\p{L})(?:tekne(?!k|r)|yelkenli)/u;
+const TEKNE = /\b(?:\w*boats?|\w*ships?|vessel|trawler|yacht|schooner|ferry|raft|skiff|dinghy|deck)\b/i;
+const GUVERTE = /\b(?:the|his|her|their)\s+(?:[\w-]+,?\s+){0,2}deck\b(?!\s+(?:of\s+(?:cards|the\s+(?:bus|house|bridge|cabin))|chair))/i;
+export function guvertede(p, konu) {
+  const k = kucuk(konu), dunya = String(p?.dunya || "").trim();
+  if (!dunya || !Array.isArray(p.sahneler) || !TEKNELI.test(k) || /^interior\b/i.test(dunya)) return p;
+  if (TEKNE.test([dunya, p.karakter, p.nesne?.ad, p.nesne?.tarif].join(" ")) || p.sahneler.some((x) => String(x?.yer || "").trim()) || !p.sahneler.some((x) => GUVERTE.test(String(x?.prompt || "")))) return p;
+  const tekne = /yelkenli/.test(k) ? "small white wooden sailboat" : /balıkçı/.test(k) ? "small weathered white fishing boat" : "small weathered white wooden boat";
+  return { ...p, dunya: `The wet wooden deck of a ${tekne}. ${dunya}` };
+}
+// "Teknenin pervanesine dolanan ağları keser" konusunda sahneler "the spinning propeller" yazdı: adam dönen pervaneye elini uzatıyordu.
+const TAKILI = /(?<!\p{L})(pervane|çark(?!ı?felek|ı?feleğ)|dişli)\p{L}*\s+(?:dolan|takıl|sıkış)/u;
+const DONEN = /\b(?:spinning|churning|whirling|whirring|rotating|turning)\s+(propeller|blades?|gears?|cogs?|wheel)\b/gi;
+export function takiliCark(p, konu) {
+  if (!TAKILI.test(kucuk(konu)) || !Array.isArray(p?.sahneler)) return p;
+  const son = p.sahneler.length - 1; // sonunda kurtulan pervane dönebilir
+  return { ...p, sahneler: p.sahneler.map((x, i) => (i < son && x?.prompt ? { ...x, prompt: String(x.prompt).replace(DONEN, "jammed $1") } : x)) };
+}
+
+export const MANTIK_KURALLARI = [kimyasalli, ZEHIR, KATILAN, YENEN, KATAR, ONLEYEN, kirilanEsya, JSON.stringify(KIRAR.map(String)), ONARIR, BOZUK, PARCA, BASKASI, geriGelen, parcaPlani, RENK, MALZEME, KIRILMAZ, sorulupGorunmeyen, JSON.stringify(ISLER), MECAZ, ATAR, sonukLamba, SONUK, guvertede, TEKNELI, TEKNE, GUVERTE, takiliCark, TAKILI, DONEN].map(String);
