@@ -13,6 +13,9 @@ const tanim = (bir, ad) => (bir ? `${bir[0]}${/^[aeiou]/i.test(ad) ? "n" : ""} `
 /** "Vivid red wool scarf" düz boya gibi çizilir: rengin adı kalır, abartısı düşer. */
 export const boyasiz = (metin) => (typeof metin === "string" ? metin.replace(BOYA_SOZU, (m, bir, ad, harf) => tanim(bir, ad) + (!bir && /^[A-Z]/.test(m) ? harf.toUpperCase() : harf)) : metin);
 
+// "A single glowing violet pin on her collar": hemşirenin iğnesi hastanede lamba gibi yanar. Işıklı olması gereken eşya (fener, LED, kolye taşı) kalır.
+const PARLAYAN_GIYSI = new RegExp(`\\b(?:glowing|luminous|luminescent|shimmering|iridescent|radiant)\\s+(?=(?:${TON}[\\s-]+)?${RENK}\\s+(?:[\\w-]+\\s+){0,2}(?:pin|brooch|button|badge|patch|ribbon|thread|stripe|scarf|shawl|belt|sash|bow|cuff|collar|hat|cap|beanie|gloves?|jacket|coat|vest|shirt|dress|boots?|shoes?|socks?)\\b)`, "gi");
+const PARLAK_KONU = /parla|ışıl|ışık|sihir|büyü|fosfor/iu;
 const YUZ_YANI = "(?:hal(?:f|ves)|sides?|cheeks?|face|head|features|profile|rest|part(?:ly|ially)?|eyes?|jaw)";
 const KOYU = "(?:(?:deep|dark|full|heavy|hard|harsh|black|pitch|inky|total|complete|dense|thick|near|stark|sharp|cold)[\\s-]+)*(?:shadows?|darkness|blackness|shade)\\b";
 const YUZ_GOLGESI = new RegExp(`(\\b${YUZ_YANI}\\b[^.,;]{0,40}?\\bin\\s+)${KOYU}(?!\\s+(?:of|under|beneath|behind)\\b)`, "gi");
@@ -157,13 +160,14 @@ export const gercekcilestir = (ham, stil, istenen, sabit) => {
   if (!gercekciMi(stil) || !ham) return ham;
   const p = sabit ? ham : baslikli(hayaletsiz(ham, stil, istenen), istenen);
   const renk = !gercekRenkli(stil) || PARLAK_ISTEK.test(istenen) ? (x) => x : boyasiz;
-  const kisi = (k) => (k?.tarif ? { ...k, tarif: renk(k.tarif) } : k);
+  const sonuk = PARLAK_KONU.test(istenen) ? renk : (x) => (typeof x === "string" ? renk(x).replace(PARLAYAN_GIYSI, "") : x);
+  const kisi = (k) => (k?.tarif ? { ...k, tarif: sonuk(k.tarif) } : k);
   const sahne = (x) => (x && typeof x === "object" ? { ...x, prompt: renk(yumusakGolge(x.prompt)), yer: renk(x.yer), ara: renk(x.ara) } : x);
   return {
     ...p,
-    ...(sabit ? {} : { karakter: renk(p.karakter), dunya: renk(p.dunya), ...(p.ikinci ? { ikinci: kisi(p.ikinci) } : {}), ...(p.ucuncu ? { ucuncu: kisi(p.ucuncu) } : {}), ...(p.nesne ? { nesne: kisi(p.nesne) } : {}) }),
+    ...(sabit ? {} : { karakter: sonuk(p.karakter), dunya: renk(p.dunya), ...(p.ikinci ? { ikinci: kisi(p.ikinci) } : {}), ...(p.ucuncu ? { ucuncu: kisi(p.ucuncu) } : {}), ...(p.nesne ? { nesne: kisi(p.nesne) } : {}) }),
     ...(Array.isArray(p.sahneler) ? { sahneler: p.sahneler.map(sahne) } : {}),
   };
 };
 
-export const GERCEKCILIK_KURALLARI = [boyasiz, BOYA_SOZU, yumusakGolge, YUZ_GOLGESI, gercekGok, ONDEKI, ARDINDAN, DOLDURAN, gokIstendi, GOK_ISTEGI, ALCAK_GUNES, KAPALI, GECE, BOYALI_DUNYA, GOK_BOYASI, ufuksuz, UFUK, sadeUfuk, BOYALI_UFUK, gercekRenkli, giysiRengi, gokMaddesi, yuzIsigi, PARLAK_ISTEK, yeraltiGok, YERALTI, YERUSTU, tarzIsigi, ACIK_HAVA, TARZ_GUNESI, OCAK_ISIGI, hayaletsiz, HAYALET, HAYALET_CUMLE, HAYALET_ISTEK, HAYALLI_TARZ, baslikli, HAVASIZ, HAVASIZ_ZEMIN, ICERI, BASLIKLI, INSAN_ADI, INSAN_DISI, BASLIK_ISTEK, gercekcilestir];
+export const GERCEKCILIK_KURALLARI = [boyasiz, BOYA_SOZU, yumusakGolge, YUZ_GOLGESI, gercekGok, ONDEKI, ARDINDAN, DOLDURAN, gokIstendi, GOK_ISTEGI, ALCAK_GUNES, KAPALI, GECE, BOYALI_DUNYA, GOK_BOYASI, ufuksuz, UFUK, sadeUfuk, BOYALI_UFUK, PARLAYAN_GIYSI, PARLAK_KONU, gercekRenkli, giysiRengi, gokMaddesi, yuzIsigi, PARLAK_ISTEK, yeraltiGok, YERALTI, YERUSTU, tarzIsigi, ACIK_HAVA, TARZ_GUNESI, OCAK_ISIGI, hayaletsiz, HAYALET, HAYALET_CUMLE, HAYALET_ISTEK, HAYALLI_TARZ, baslikli, HAVASIZ, HAVASIZ_ZEMIN, ICERI, BASLIKLI, INSAN_ADI, INSAN_DISI, BASLIK_ISTEK, gercekcilestir];

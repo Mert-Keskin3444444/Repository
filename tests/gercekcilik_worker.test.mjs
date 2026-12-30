@@ -230,6 +230,15 @@ test("içi anlatılan yapıya doğru giden kahraman dışarıda çizilir; havas�
   assert.doesNotMatch(yaz("She walks toward the greenhouse door, legs driving").metin, /outside the/);
 });
 
+test("gerçekçi tarzda giysi ve iğne ışık saçmaz; ışıklı eşya, konusu parlayan ve çizilen tarz değişmez", () => {
+  const HEMSIRE = "A woman in her late thirties, athletic build, pale skin, dark brown hair tied in a bun, wearing a teal cotton scrub top and navy trousers; a single glowing violet pin on her collar";
+  const yaz = (karakter, tarz = "korku", konu = "Hemşire hastanede çocuğu arar") => olc(paket({ karakter }), tarz, konu).metin;
+  assert.match(yaz(HEMSIRE), /a single violet pin on her collar/);
+  assert.match(yaz(HEMSIRE.replace("violet pin", "violet LED light")), /glowing violet LED light/);
+  assert.match(yaz(HEMSIRE, "korku", "Hemşirenin parlayan iğnesi yolu gösterir"), /glowing violet pin/);
+  assert.match(yaz(HEMSIRE, "pixar"), /glowing violet pin/);
+});
+
 test("göğe ve renge benzeyen sözlere dokunulmaz", () => {
   for (const x of [
     "rough grey sea under a dark grey sky", "a clear blue sky, red roofs", "the sky above the red roofs is grey", "midday with bright sun, clear sky, soft golden light, muted palette",
