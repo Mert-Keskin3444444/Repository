@@ -288,6 +288,12 @@ test("boş vakitte arama: eski kayıtta kapanan ekran bulunur, sağlam ekranda h
   const b = await hataAra({ ...saglam, [DOSYA]: boz(saglam[DOSYA]) }, 0, [], ["/kuyruk"]);
   assert.match(b?.yer || "", /^\/kuyruk \(uret_kuyruk\.seslendirmeler yok\)/);
   assert.equal(await hataAra(saglam, 0, [], ["/kuyruk"]), null);
+  // Zamanlayıcının hatası Mert'e görünmez: tek kayıt hiç yazılmamışken ve RunPod yanıt vermezken de çalıştırılır.
+  const bas = "export async function yarimZamanlayici(o) {\n", kirik = saglam["yarim.js"].replace(bas, `${bas}  (await o.a.kvGet(o.env, "otopilot", null, "json")).acik;\n`);
+  assert.notEqual(kirik, saglam["yarim.js"]);
+  const z = await hataAra({ ...saglam, "yarim.js": kirik }, 0, [], ["⏰"]);
+  assert.deepEqual([z?.yer, z?.tara], ["Zamanlayıcı (otopilot yok)", { dokun: "⏰", ad: "otopilot yok" }]);
+  assert.equal((await yenidenBul({ ...saglam, "yarim.js": kirik }, z.tara)).hata.imza, z.imza);
 });
 
 // Ölçümde gerçek modelin yazdığı biçimler: doğru yazılmış kod, adımları başka biçimde yazdığı için geri çevriliyordu.
