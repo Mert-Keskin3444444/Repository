@@ -1620,7 +1620,7 @@ const disaridanGelen = (sahne, dunya) => {
 // "Street of the Ottoman bazaar, ..., wooden shop structures": tek cümlelik dünyada dükkân sözü geçse de adı sokak olan yer dışarıdır.
 const DIS_YER = /\b(?:street|road|alley|square|courtyard|harbou?r|pier|beach|shore|riverbank|field|forest|slope|hillside|desert|rooftop)\b/;
 // Yağmurlu sokakta geçen filmin tamirci sahnesi, "workbench" ve lamba sayılıyken dünyanın sokağına taşındı: atölye tezgâhı yağmurun altında çizilirdi.
-const IC_ESYA = /\b(?:work(?:bench|space|top)|(?:hospital |wooden |narrow |unmade )?bed(?:side|post|sheets?)?|pillows?|blankets? (?:on|over) the bed|desk|bookshel(?:f|ves)|sofa|couch|armchair|fireplace|stove|kitchen \w+|sink|bathtub|cradle|crib|wardrobe|ceiling|curtains?|nightstand|chandelier|(?<=\btowards?\s+the\s+)exit)\b(?!\s+of\b)/i;
+const IC_ESYA = /\b(?:work(?:bench|space|top)|(?<!\b(?:river|lake|flower|garden|seed(?:ling)?|truck|creek|stream|sea|ocean|rose|dry|gravel|sand|coral|oyster|rail|road|cargo|pickup|reed|hot)[- ])bed(?:side|post|sheets?)?|pillows?|blankets? (?:on|over) the bed|desk|bookshel(?:f|ves)|sofa|couch|armchair|fireplace|stove|kitchen \w+|sink|bathtub|cradle|crib|wardrobe|ceiling|curtains?|nightstand|chandelier|(?<=\btowards?\s+the\s+)exit)\b(?!\s+of\b)/i;
 // Dünyada "the distant village" sağda dururken finalde "She pulls the sled into the village": yer yazılmayınca köye varan kadın yine uçağın enkazı
 // yanında çizilir. Uzakta denen yerleşime giren son sahne oradadır.
 const varilanYer = (sahne, dunya) => {

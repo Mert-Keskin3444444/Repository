@@ -164,11 +164,12 @@ const GIYSI_RENGI = /\b(?:(?:dark|light|pale|deep|bright)\s+)?(?:(?:charcoal|nav
 const INCE_SOZ = /\b(?:jumpsuit|(?:pressure|flight) suit)\b/gi;
 const YAKA = /\b(?:collar|neck\w*|zip\w*|sleeves?|cuffs?)\b/i;
 const AYRI_GIYIM = /\b(?:boots?|shoes|gloves?|belt|scarf|cap)\b/i;
+const SIRT = " and a life-support pack on the back"; // göğüsteki donanımı da o getirdi (denetimin ikinci çizimi); uzun tarife sığmaz
 const kalinGiysili = (t) => typeof t !== "string" ? t : t.replace(INCE_GIYSI, (m, once, isaret = "", ve) => {
   if (KALIN.test(once)) return m;
   // "With a high collar and thick rubber boots": yaka düşer, çizme kalır.
   const parca = isaret.split(/\s+and\s+/).filter((x) => x && !YAKA.test(x)), [giyim, iz] = [true, false].map((v) => parca.filter((x) => AYRI_GIYIM.test(x) === v).map((x) => `${x}, `).join(""));
-  return `a thick ${once.match(GIYSI_RENGI)?.[0].toLowerCase() || "white"} spacesuit with ${iz}quilted padding and ribbed joints at the elbows and knees${giyim ? `, ${giyim.replace(/, $/, "")}` : ""}${ve ? "," : ""}`;
+  return `a thick ${once.match(GIYSI_RENGI)?.[0].toLowerCase() || "white"} spacesuit with ${iz}quilted padding${t.split(/\s+/).length > 48 ? " and" : ","} ribbed joints at the elbows and knees${t.split(/\s+/).length > 48 ? "" : SIRT}${giyim ? `, ${giyim.replace(/, $/, "")}` : ""}${ve ? "," : ""}`;
 });
 export const baslikli = (p, istenen) => {
   if (!Array.isArray(p?.sahneler) || BASLIK_ISTEK.test(istenen)) return p;
@@ -207,4 +208,4 @@ export const gercekcilestir = (ham, stil, istenen, sabit) => {
   };
 };
 
-export const GERCEKCILIK_KURALLARI = [boyasiz, BOYA_SOZU, yumusakGolge, YUZ_GOLGESI, gercekGok, ONDEKI, ARDINDAN, DOLDURAN, gokIstendi, GOK_ISTEGI, ALCAK_GUNES, KAPALI, GECE, BOYALI_DUNYA, GOK_BOYASI, ufuksuz, UFUK, sadeUfuk, BOYALI_UFUK, PARLAYAN_GIYSI, PARLAK_KONU, gercekRenkli, giysiRengi, gokMaddesi, yuzIsigi, PARLAK_ISTEK, yeraltiGok, YERALTI, YERUSTU, tarzIsigi, ACIK_HAVA, TARZ_GUNESI, OCAK_ISIGI, hayaletsiz, HAYALET, HAYALET_CUMLE, HAYALET_ISTEK, HAYALLI_TARZ, baslikli, HAVASIZ, HAVASIZ_ZEMIN, UZAY_KONUSU, ICERI, BASLIKLI, INSAN_ADI, INSAN_DISI, BASLIK_ISTEK, maskesiz, MASKE_ISTEK, MASKE_ALTI, MASKE_PARCASI, MASKE_ARDI, kalinGiysili, YAKA, AYRI_GIYIM, INCE_GIYSI, KALIN, GIYSI_RENGI, INCE_SOZ, gercekcilestir];
+export const GERCEKCILIK_KURALLARI = [boyasiz, BOYA_SOZU, yumusakGolge, YUZ_GOLGESI, gercekGok, ONDEKI, ARDINDAN, DOLDURAN, gokIstendi, GOK_ISTEGI, ALCAK_GUNES, KAPALI, GECE, BOYALI_DUNYA, GOK_BOYASI, ufuksuz, UFUK, sadeUfuk, BOYALI_UFUK, PARLAYAN_GIYSI, PARLAK_KONU, gercekRenkli, giysiRengi, gokMaddesi, yuzIsigi, PARLAK_ISTEK, yeraltiGok, YERALTI, YERUSTU, tarzIsigi, ACIK_HAVA, TARZ_GUNESI, OCAK_ISIGI, hayaletsiz, HAYALET, HAYALET_CUMLE, HAYALET_ISTEK, HAYALLI_TARZ, baslikli, HAVASIZ, HAVASIZ_ZEMIN, UZAY_KONUSU, ICERI, BASLIKLI, INSAN_ADI, INSAN_DISI, BASLIK_ISTEK, maskesiz, MASKE_ISTEK, MASKE_ALTI, MASKE_PARCASI, MASKE_ARDI, kalinGiysili, SIRT, YAKA, AYRI_GIYIM, INCE_GIYSI, KALIN, GIYSI_RENGI, INCE_SOZ, gercekcilestir];

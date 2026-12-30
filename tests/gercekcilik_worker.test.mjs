@@ -221,10 +221,10 @@ test("içi anlatılan yapıya doğru giden kahraman dışarıda çizilir; havas�
   assert.match(x.sahneler[0].prompt, /Elsewhere, on the rocky red plain outside the geodesic glass greenhouse on Mars, in a dust storm/);
   assert.ok(x.sahneler.every((y) => y.prompt.includes("a clear glass space helmet sealed to the collar")) && /Interior of a geodesic/.test(x.sahneler[1].prompt), x.metin);
   // İnce tulum kalın uzay giysisi olur; rengi, işareti, çizmesi kalır. Zaten kalın yazılan ve Mert'in kendisinin tulum istediği giysi değişmez.
-  assert.ok(x.sahneler.every((y) => y.prompt.includes("wearing a thick sand-colored spacesuit with quilted padding and ribbed joints at the elbows and knees")) && !/jumpsuit/.test(x.metin), x.metin);
+  assert.ok(x.sahneler.every((y) => y.prompt.includes("wearing a thick sand-colored spacesuit with quilted padding, ribbed joints at the elbows and knees and a life-support pack on the back")) && !/jumpsuit/.test(x.metin), x.metin);
   for (const [once, sonra] of [
-    ["a fitted white pressure suit with orange shoulder stripes, grey gloves", "a thick white spacesuit with orange shoulder stripes, quilted padding and ribbed joints at the elbows and knees, grey gloves"],
-    ["a navy blue jumpsuit, dark utility trousers, and black boots", "a thick navy blue spacesuit with quilted padding and ribbed joints at the elbows and knees, and black boots"],
+    ["a fitted white pressure suit with orange shoulder stripes, grey gloves", "a thick white spacesuit with orange shoulder stripes, quilted padding, ribbed joints at the elbows and knees and a life-support pack on the back, grey gloves"],
+    ["a navy blue jumpsuit, dark utility trousers, and black boots", "a thick navy blue spacesuit with quilted padding, ribbed joints at the elbows and knees and a life-support pack on the back, and black boots"],
     ["a bulky white space suit, grey gloves", "a bulky white space suit, grey gloves"], ["a dark blue suit and a tie", "a dark blue suit and a tie"],
   ]) assert.ok(yaz(kosan, { karakter: KADIN.replace(/a sand-colored.*$/, once) }).metin.includes(sonra), once);
   assert.match(yaz(kosan, {}, "Mars'ta tulumlu astronot kadın serasını korur").metin, /canvas jumpsuit/);
@@ -485,6 +485,8 @@ test("tamirci sahnesi yağmurlu sokağa taşınmaz, yatakta uyuyan dede saatçin
   const yaz = (cumleler = [KOSAR, TEZGAH, YATAK], { yerler = ["", "Inside the small dark workshop, wooden counters and cluttered tools", "Inside the dim bedroom, soft shadows and a heavy wooden bed"], ikinci = SAATCI, dunya = SOKAK } = {}) =>
     olc({ ...paket({ dunya, karakter: KIZ, ikinci, nesne: { ad: "the vintage watch", tarif: "a palm-sized circular brass timepiece with a cracked glass face" } }), sahneler: cumleler.map((x, i) => ({ yer: yerler[i], ara: "", seslendirme: paket().sahneler[i].seslendirme, prompt: `${x}. Waist-up medium shot, 50mm lens` })) }, "duygu", "Genç kız, hasta dedesinin eski saatini gece yağmurunda kapı kapı dolaşıp tamir ettirir");
   const a = yaz(), s = a.sahneler.map((x) => x.prompt);
+  // "The dry river bed" yatak değildir.
+  assert.match(yaz([KOSAR, TEZGAH, "She runs along the dry river bed laughing, the watch high in her hand"]).sahneler[2].prompt, /cobblestone street/);
   assert.match(s[1], /Inside the small dark workshop/);
   assert.doesNotMatch(s[1], /cobblestone/);
   assert.match(s[2], /Inside the dim bedroom/);
