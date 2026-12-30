@@ -16,7 +16,7 @@ export const KASET_SN = 14 * 86400;
 const OMUR_MS = 16 * 60000; // yazarın alarmı en çok 15 dakika sürer: bundan eski kaset kapanmadan kalmıştır
 const GOVDE_SINIRI = 300000;
 // Anahtar taşıyan kayıt ve adres kasete hiç girmez.
-export const GIZLI_KAYIT = /anahtar|token|secret|sifre|parola|jeton|oturum|giris|izin|(?:^|_)key/i;
+export const GIZLI_KAYIT = /anahtar|token|secret|sifre|parola|jeton|oturum|giris|izin|(?:^|_)key|^asistan_ders$/i;
 const GIZLI_ADRES = /oauth2|\/token\b/i;
 
 const acik = new Set(); // süren işlerin kasetleri

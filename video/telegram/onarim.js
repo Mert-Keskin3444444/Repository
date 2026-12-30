@@ -11,11 +11,12 @@
 import { ANA, baglanti, ciz, dugme, e, kisa, tarih, uretimDurumu, uretiyorMu } from "./panel.js";
 import { DEFTER, DEFTER_BOYU, GIZLI_KAYIT, KASET_SN, kasetAdi, kasetYazisi, kaydet, onariciCalisiyor, ozet } from "./kaset.js";
 import { cfSor, groqSor } from "./model.js";
+import { dersOku, dersUnut, NEDENLER, takilmaSayisi } from "./ogren.js";
 import { OZELLIKLER } from "./ozellik_liste.js";
 import { sirYedegi } from "./sir_yedegi.js";
 
 /** Yalnız okuyan ekranlar. "/" ile başlayan düğme, ötekiler Mert'in yazdığı mesaj gibi işlenir. */
-export const DENENEN_EKRANLAR = ["/panel", "/kat_video", "/uret_sihirbaz", "/kuyruk", "/gecmis", "/onaylar", "/otofabrika", "/ayarlar", "/video_ayar", "/yardim", "/onarim", "/nerede", "/otopilot", "/sosyal",
+export const DENENEN_EKRANLAR = ["/panel", "/kat_video", "/uret_sihirbaz", "/kuyruk", "/gecmis", "/onaylar", "/otofabrika", "/ayarlar", "/video_ayar", "/yardim", "/onarim", "/onarim ders", "/nerede", "/otopilot", "/sosyal",
   "/hesaplar", "/karne", "/takvim", "/inceleme", "/kusur", "/fikir", "/gunler", "/kazanc", "/imza", "/sesim", "/muzigim", "/telaffuz", "/yorum", "/foto", "/tanitim", "/plan", "kuyruk", "/yenilikler", "/ozellikler", "/key", ...Object.values(OZELLIKLER).map((x) => x.komut)];
 const ETIKETLER = new Set(["b", "i", "u", "s", "a", "code", "pre", "blockquote", "tg"]);
 
@@ -135,7 +136,8 @@ async function durumOku(env) {
 async function durumUcu(env) {
   const durum = await durumOku(env);
   if (Date.now() - durum.nabiz > 20 * 60000) await env.CHAT_MEMORY.put("onarim_nabiz", String(Date.now()));
-  return durum;
+  const d = await env.CHAT_MEMORY.get("asistan_ders", "json").catch(() => null);
+  return { ...durum, sohbet: takilmaSayisi({ takilan: d?.takilan || [], dersler: d?.dersler || [] }) }; // yalnız sayılar: onarıcının günlüğü herkese açık
 }
 
 const TETIK_ARASI = 14 * 60000, BOS_TUR = 50 * 60000;
@@ -174,15 +176,15 @@ async function jetonHaberi(o) {
 }
 
 /** Önce Groq'un 120b'si, hakkı dolduysa Cloudflare'deki aynı model; yargic: sonucu okuyan başka bir model; uzun: dosyanın tamamı yazılacak; guclu: zor iş, önce daha güçlü model; kendi: botun kendi fikri; olcum: başarı ölçümü; az: az düşünsün. Yanıt { model, metin } ya da { hata, dolu, bos: yanıt hakkı düşünürken bitti }. */
-async function yamaYazdir(env, { mesajlar, yargic, uzun, kendi, olcum, az, guclu }) {
+async function yamaYazdir(env, { mesajlar, yargic, uzun, kendi, olcum, az, guclu, araclar }) {
   const kv = env.CHAT_MEMORY, sayac = `onarim_${olcum ? "olcum" : yargic ? "yargi" : "yz"}:${bugun()}`;
   const n = Number((await kv.get(sayac, "text")) || 0);
   if (n >= (olcum ? GUNLUK_OLCUM : yargic ? GUNLUK_YARGI : kendi ? KENDI_PAYI : GUNLUK_YZ)) return { hata: "günlük hak doldu", dolu: true };
-  const govde = { messages: mesajlar, temperature: 0.2, reasoning_effort: az ? "low" : "medium" };
+  const govde = { messages: mesajlar, temperature: 0.2, reasoning_effort: az ? "low" : "medium", ...(olcum && araclar && { tools: araclar, tool_choice: "auto", disable_tool_validation: true }) }; // araclar: asistanın sohbeti ölçülürken
   const oku = (d) => d?.choices?.[0]?.message?.content || d?.response || d?.output?.flatMap((x) => x.content || []).find((c) => c.type === "output_text")?.text || "";
   const denenen = [];
   // Groq istekle yanıtı birlikte sayar, dakikada 8.000 token'ı aşan isteği hiç işlemez. Türkçe ve kod yaklaşık 2,9 harf/token.
-  const yanitHakki = uzun ? Math.max(2400, Math.min(4500, 7900 - Math.ceil(mesajlar.reduce((n, m) => n + m.content.length, 0) / 2.9))) : 2400;
+  const yanitHakki = uzun ? Math.max(2400, Math.min(4500, 7900 - Math.ceil(mesajlar.reduce((n, m) => n + m.content.length, 0) / 2.9))) : araclar ? 2200 : 2400; // 2200: canlı asistanın sınırı (asistan.js MODELLER)
   const gemma = ["cloudflare gemma-4-26b", async () => env.AI && (await cfSor(env, "@cf/google/gemma-4-26b-a4b-it", { messages: mesajlar, max_tokens: 1500 }, { messages: mesajlar, max_tokens: 1500 })).d];
   const groq = (ad) => [`groq ${ad}`, async () => (await groqSor(env, { ...govde, model: `openai/${ad}`, max_completion_tokens: yanitHakki }, 60000)).d];
   const cf120 = ["cloudflare gpt-oss-120b", async () => env.AI && (await cfSor(env, "@cf/openai/gpt-oss-120b", { ...govde, max_tokens: 6000 }, { messages: mesajlar, max_tokens: 6000 })).d];
@@ -205,7 +207,9 @@ async function yamaYazdir(env, { mesajlar, yargic, uzun, kendi, olcum, az, guclu
       await kv.put(sayac, String(n + 1), { expirationTtl: 2 * 86400 }); // servisin hiç işlemediği istek haktan sayılmaz
       sayildi = true;
     }
-    if (metin) return { model, metin };
+    const cagri = d?.choices?.[0]?.message?.tool_calls;
+    // Düşünürken hakkı biten model yamayı yarıda keser ("DOSYA:" deyip kalır): boş yanıt gibi bir kez daha, az düşünerek sorulur.
+    if (metin || cagri?.length) return { model, metin, ...(cagri?.length && { cagri }), ...(!uzun && !yargic && !az && d.choices?.[0]?.finish_reason === "length" && { bos: true }) };
     denenen.push(`${model}: ${String(d?.error?.message || "boş yanıt").slice(0, 160)}`);
   }
   return { hata: denenen.join(" | "), ...(sayildi && !az && { bos: true }) };
@@ -372,6 +376,23 @@ export async function yanlisBildir(o, isle, ekran, soz) {
   if (!kapali) await tetikle(o, true);
 }
 
+/** Sohbette öğrendikleri: Mert yanlış öğrenileni unutturur. */
+async function dersEkrani(o, d) {
+  const son = d.dersler.slice(-6).reverse(), takilan = d.takilan.filter((x) => !x.ders).slice(-5).reverse();
+  await ciz(
+    o,
+    [
+      "🧠 <b>SOHBETTE ÖĞRENDİKLERİM</b>",
+      "Takıldığım ya da \"öyle değil\" dediğin sözü saklarım. Aynı şeyi başka türlü söyleyip işi yaptırınca ikisini eşleştirir, bir dahakine takılmam.",
+      "",
+      ...(son.length ? son.map((x, i) => `<b>${i + 1}.</b> “${e(kisa(x.soz, 80))}” deyince: ${e(kisa(x.dogru, 80))}`) : ["Henüz öğrendiğim bir söz yok."]),
+      ...(takilan.length ? ["", "❔ <b>Henüz çözemediklerim</b>", ...takilan.map((x) => `• “${e(kisa(x.soz, 80))}” (${NEDENLER[x.neden] || "takıldım"})`)] : []),
+    ],
+    [...son.map((x, i) => [dugme(`🗑 ${i + 1}. Dersi Unut`, `/onarim unut ${x.ts}`)]), [dugme("🔧 Kendini Onarma", "/onarim"), ANA]]
+  );
+  return true;
+}
+
 /** /onarim: defter, açma kapama ve geri alma. /gelistir <istek> (eski adıyla /evrim): bota yeni özellik. */
 export async function onarimKomutu(cmd, parts, o) {
   const gelistir = cmd === "/gelistir" || cmd === "/evrim";
@@ -383,6 +404,7 @@ export async function onarimKomutu(cmd, parts, o) {
     return true;
   }
   const [, is, imza] = gelistir ? [] : parts;
+  if (is === "ders" || is === "unut") return dersEkrani(o, is === "unut" ? await dersUnut(o, imza) : await dersOku(o));
   if (istek) await defterEkle(kv, istek);
   if (is === "kapat") await kv.put("onarim_kapali", "1");
   if (is === "ac") await kv.delete("onarim_kapali");
@@ -413,7 +435,7 @@ export async function onarimKomutu(cmd, parts, o) {
     ],
     [
       [dugme("🧬 Yeni Özellik İste", "/gelistir"), dugme("📍 Nerede Kaldık", "/nerede")],
-      [dugme("🧩 Özelliklerim", "/ozellikler"), tetik && dugme("🔑 GitHub Anahtarı", "/anahtarlar github")].filter(Boolean),
+      [dugme("🧩 Özelliklerim", "/ozellikler"), dugme("🧠 Sohbette Öğrendiklerim", "/onarim ders"), tetik && dugme("🔑 GitHub Anahtarı", "/anahtarlar github")].filter(Boolean),
       son && !geri ? [dugme("↩️ Son Değişikliği Geri Al", `/onarim geri ${son.imza}`)] : null,
       [kapali ? dugme("▶️ Aç", "/onarim ac") : dugme("⏸ Kapat", "/onarim kapat"), dugme("🔄 Yenile", "/onarim"), ANA],
     ]
