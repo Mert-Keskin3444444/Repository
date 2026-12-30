@@ -5,7 +5,7 @@ import { createHmac } from "node:crypto";
 import { mock, test } from "node:test";
 import { nesneTaklit } from "./nesne_taklit.mjs";
 import { podAcan, runpodTaklit } from "./runpod_taklit.mjs";
-import { komutKodu, metindenAyar } from "../video/telegram/otopilot.js";
+import { komutKodu, metindenAyar, otopilotAyari, otopilotSaati, otopilotSaatiYaz } from "../video/telegram/otopilot.js";
 import { KART_SAAT } from "../video/telegram/runpod.js";
 
 const { default: worker, SenaryoYazari } = await import("../video/telegram/cloudflare_worker.js");
@@ -461,6 +461,18 @@ test("denemeler: Mert'in kendi otopilotu açıksa ona dokunulmaz, denemenin ayar
     assert.deepEqual([c.json("otopilot").acik, c.json("otopilot").kota, c.json("otopilot").deneme], [true, 1, undefined]);
     await c.dokun("/otopilot kapat");
     assert.deepEqual(await izle(c, ilerlet, 30), []);
+  }));
+
+test("denemeler: karnenin saat önerisi yalnız Mert'in kaydına yazılır, denemenin ayarı oraya girmez", () =>
+  saatle(async () => {
+    const b = kur({ ...DENEME, env: { DENEME_SAATLERI: "09:00" }, kv: { otopilot_deneme: { bas: 1 }, otopilot: { acik: false, kota: 2, saatler: ["18:00"] } } });
+    const o = { env: b.env, a: { kvGet: async (_, k, v = null) => b.json(k) ?? v } };
+    assert.equal((await otopilotAyari(o)).deneme, true);
+    assert.equal(otopilotSaati(await otopilotAyari(o)), null, "denemenin saati öneriye konu olmaz");
+    await otopilotSaatiYaz(o, "20:00");
+    const { acik, kota, saatler, deneme, ek } = b.json("otopilot");
+    assert.deepEqual([acik, kota, saatler, deneme, ek], [false, 2, ["20:00"], undefined, undefined]);
+    assert.equal((await otopilotAyari(o)).deneme, true, "denemeler sürer");
   }));
 
 const YOK = [400, "There are no longer any instances available with the requested specifications."];

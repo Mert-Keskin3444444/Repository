@@ -355,8 +355,9 @@ async function kaydet(o, x, not, ekran = otopilotEkrani) {
 const bekleyeniSil = (o) => Promise.all([o.env.CHAT_MEMORY.put("otofabrika_mode", "off"), o.env.CHAT_MEMORY.put("otofabrika_kalan", "0")]);
 
 /** Karnenin bulduğu tutan saat, tek saat seçiliyse onun yerine geçer. */
-export const otopilotSaati = (ayar) => (ayar.acik && ayar.mod === "saat" && ayar.saatler.length === 1 ? ayar.saatler[0] : null);
-export const otopilotSaatiYaz = async (o, saat) => yaz(o, "otopilot", { ...(await otopilotAyari(o)), saatler: [saat], itibaren: Date.now() });
+export const otopilotSaati = (ayar) => (ayar.acik && !ayar.deneme && ayar.mod === "saat" && ayar.saatler.length === 1 ? ayar.saatler[0] : null);
+// Mert'in kendi kaydına yazılır: denemeler sürerken onların ayarı oraya girmez, kapalı otopilotu açılmaz.
+export const otopilotSaatiYaz = async (o, saat) => yaz(o, "otopilot", { ...VARSAYILAN, ...(await oku(o, "otopilot")), saatler: [saat], itibaren: Date.now() });
 
 /** Otopilot komutuysa çalıştırıp true döner. */
 export async function otopilotKomutu(cmd, parts, o) {
