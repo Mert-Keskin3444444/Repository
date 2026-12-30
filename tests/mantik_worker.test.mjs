@@ -234,3 +234,13 @@ test("editör konuyu düzeltirken filmden kişi ya da hayvan çıkaramaz; çıka
     assert.equal(x.fikir, beklenen);
   }
 });
+
+test("iki kişi tek \"ikinci\" alanına yazıldıysa adları ve tarifleriyle ayrılır; tarifi ayrılmayan ya da üçüncüsü yazılmış film olduğu gibi kalır", () => {
+  const FINAL = "He pulls the villager and the ranger close beside the forge, one arm around each of them. A medium wide shot follows them at eye level, 35mm lens.";
+  const film = (ikinci, ucuncu) => olc(paket([SAHNELER[0], "He lifts the pot beside the villager, shoulders straining under the weight. A waist-up medium shot follows them at eye level.", FINAL], { ikinci, ucuncu })).sahneler[2].prompt;
+  const AD = "the villager and the ranger";
+  const son = film({ ad: AD, tarif: "a sturdy man in a tan linen shirt and a young ranger in a forest green heavy wool jacket" });
+  assert.match(son, /Second character: the villager, a sturdy man in a tan linen shirt\. Third character: the ranger, a young ranger in a forest green heavy wool jacket/);
+  assert.ok(!/Third character/.test(film({ ad: AD, tarif: "two sturdy men in tan linen shirts and dark wool trousers" })));
+  assert.ok(!/Third character/.test(film({ ad: "the villager", tarif: "a sturdy man in a tan linen shirt and a dark green wool jacket" })));
+});
