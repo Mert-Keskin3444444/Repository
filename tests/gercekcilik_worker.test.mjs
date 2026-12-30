@@ -296,6 +296,17 @@ test("bütün sahneler başka yerdeyse yerini adıyla anan final kalır, kırda 
   assert.deepEqual(yaz("Inside the smoky blacksmith workshop"), [true, false, true, false]);
 });
 
+test("yerin iki sıfatı arasındaki virgül adını bölmez: aynı atölye ayrı yer sayılmaz", () => {
+  const ATOLYE = "Interior of a dim, rustic sewing atelier with heavy oak beams and stone floors. The wooden workbench stands on the left, the tall arched window stands on the right. A stormy night rages outside, warm orange candlelight on the walls";
+  const yaz = (yer, dunya = ATOLYE) => olc({ ...paket({ dunya }), sahneler: ["He pulls the heavy cloth around his chest, shoulders straining", "He crawls across the cold floor, dragging the cloth behind him", "He lifts the cloth over the small flame, arms shaking"]
+    .map((x) => ({ yer, ara: "", seslendirme: "Terzi mumu korumak için kumaşa sarındı ve yürüdü!", prompt: `${x}. Dust drifts past his face. Waist-up medium tracking shot, 35mm lens.` })) }, "sinematik", "Terzi fırtınada mumu korur").sahneler.map((x) => /tall arched window stands on the right|round well mouth/.test(x.prompt));
+  assert.deepEqual(yaz("Inside the dim, rustic sewing atelier"), [true, true, true]);
+  assert.deepEqual(yaz("Inside the dimly lit, rustic sewing atelier"), [true, true, true]);
+  assert.deepEqual(yaz("Inside the dry, stone well", "Interior of a dry, narrow stone well with a round well mouth high above, pale daylight on the damp walls, moss and grey stones"), [true, true, true]);
+  // Sıfatları aynı olsa da başka oda ayrı yerdir.
+  assert.deepEqual(yaz("Inside the dim, rustic wine cellar")[1], false);
+});
+
 test("tek yanlı ayrıntının yanı yazılır, yüz ifadesi tarifte donmaz, geçici hâl kişinin adında kalmaz", () => {
   const KOSUCU = "A man in his early twenties, athletic build, tanned skin, short dark hair, amber eyes, wearing a cobalt blue jersey, charcoal shorts";
   const BLADE = `${KOSUCU} and a matte black carbon-fiber prosthetic running blade with an orange shock absorber`;
