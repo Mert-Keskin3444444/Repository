@@ -1,0 +1,259 @@
+/**
+ * Söz defteri: Mert aceleyle, kısaltarak, yazım hatasıyla ve yarım cümleyle yazar. Bu dosya iki şey yapar, ikisi de yapay zekâ harcamaz:
+ * 1. Yazıyı açar: "kyrk gstr" → "kuyruk göster", "yt yrmlar" → "youtube yorumlar".
+ * 2. Ekibin hazırladığı, onun gibi yazılmış sözlerden en benzerlerini ve ne istediklerini bulur.
+ * Bulunanlar asistanın yönergesine yalnız o mesaj için eklenir: yönerge büyümez, bildiği söz sayısı sınırsız artabilir.
+ * Yeni söz öğretmek için DEFTER'e satır eklenir. Mert'in gerçek mesajı buraya yazılmaz: depo herkese açıktır.
+ */
+import { kokleri } from "./ogren.js";
+
+// ───────── Kısaltmalar ─────────
+const KISALTMA = Object.fromEntries(
+  Object.entries({
+    pod: "vds pot podd makina makine sunucu server gpu", youtube: "yt ytb ytu youtub yutub yutup utub utup", instagram: "ig insta inst instgrm", tiktok: "tt tiktk tktk", telegram: "tg telgram tlgrm",
+    video: "vid vdo vido vidyo vidio wideo klip", videolar: "vidler vidlar vdlr", bakiye: "bky bkye", saniye: "sn sny", dakika: "dk dkka dkk", saat: "sa", tamam: "tm tmm tmam tmmdr ok oki okey okay", selam: "slm sa slmm slam", "ne haber": "nbr naber nbeer nabr napıyon napıyosun nasılsın",
+    kanka: "knk knka kank kanki", teşekkürler: "eyw eyv eyvallah tşk tşkler tsk tskler saol sağol sagol", bir: "bi", "bir de": "bide", "bir daha": "bidaha bidha bdaha", "bir şey": "bşy bişi bişey bisey bisi", "her şey": "hrşy herşey hersey", bakayım: "bkm bakim bakıyım", göster: "gstr gster goster",
+    kapat: "kpt kpat", aç: "ac", söyle: "syl sölye söle", hesap: "hsb hsp", mesaj: "msj msg", lazım: "lzm lazm", nerede: "nrde nerde", nasıl: "nsl nasl", niye: "nie niy", neden: "ndn", kaç: "kc kaq", kadar: "kdr kdar", şimdi: "şmd şimdik", yarın: "yrn", akşam: "akş aksm", bugün: "bgn", değil: "dgl diil deil",
+    bölüm: "blm", sonra: "snr", görüntü: "grntü grnt", istatistik: "ist istat", rapor: "rpr", trend: "trnd", abone: "abn", izlenme: "izl", yorum: "yrm", otopilot: "oto otp opt otoplt", paylaş: "pylş", lütfen: "pls plz ltf lütfn", var: "vr", yok: "yk", için: "icn", istiyorum: "istiyom istiom istiyrm", yapıyorum: "yapıyom", bana: "bna", "ne zaman": "nezman nzmn nezaman",
+  }).flatMap(([tam, kisalar]) => kisalar.split(" ").map((k) => [k, tam.replaceAll("_", " ")]))
+);
+// Hattın sözleri: ünlüsü düşmüş ("kyrk") ya da yanlış yazılmış ("istatislik") söz bunlardan birine çok benziyorsa odur. Sık geçen önce.
+const BILINEN =
+  "kuyruk bakiye istatistik yayınla yayın takvim onay geçmiş video videolar yorum altyazı sessiz otopilot hesap bağla rapor ayarlar başlık sahne senaryo üretim izlenme abone instagram youtube tiktok telegram panel göster kapat gönder değiştir düzelt başlat durdur hatırlatma bildirim kazanç kanal trend fikir çeviri liste karne kalite dikey yatay anlatıcı müzik kapak bölüm zamanla yarın akşam sabah bugün şimdi tekrar yeniden hepsini sonuncu birinci ikinci üçüncü yükle otomatik telaffuz okunuş açıklama etiket oynatma telefon para temizle boşalt uzat kısalt sırada bekleyen başla".split(" ");
+const SADE = { ı: "i", İ: "i", ş: "s", ç: "c", ğ: "g", ö: "o", ü: "u", â: "a", î: "i", û: "u" };
+/** Türkçe harfleri düşmüş yazı da aynı sayılır: "goster" = "göster". */
+export const sadele = (x) => x.toLocaleLowerCase("tr").replace(/[ıİşçğöüâîû]/g, (h) => SADE[h]);
+const iskelet = (x) => sadele(x).replace(/[aeiou]/g, "");
+const BILINEN_SADE = BILINEN.map((b) => [b, sadele(b), iskelet(b)]);
+/** Kaç harf değişince biri ötekine dönüşür (yan yana yer değiştiren harf bir sayılır); en çoktan büyükse en çok + 1. */
+function uzaklik(a, b, enCok) {
+  if (Math.abs(a.length - b.length) > enCok) return enCok + 1;
+  const t = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]);
+  for (let j = 0; j <= b.length; j++) t[0][j] = j;
+  for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) {
+    t[i][j] = Math.min(t[i - 1][j] + 1, t[i][j - 1] + 1, t[i - 1][j - 1] + (a[i - 1] !== b[j - 1]));
+    if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) t[i][j] = Math.min(t[i][j], t[i - 2][j - 2] + 1);
+  }
+  return t[a.length][b.length];
+}
+/** Tek sözün açılmış hâli; bilinmiyorsa kendisi. Aynı söz bir mesajda birkaç kez sorulur, bir kez hesaplanır. */
+const acilanlar = new Map();
+function sozAc(soz) {
+  if (!acilanlar.has(soz)) {
+    if (acilanlar.size > 3000) acilanlar.clear();
+    acilanlar.set(soz, sozuAc(soz));
+  }
+  return acilanlar.get(soz);
+}
+function sozuAc(soz) {
+  const kucuk = soz.toLocaleLowerCase("tr"), [govde, ek = ""] = kucuk.split(/['’]/), sade = sadele(govde);
+  if (Object.hasOwn(KISALTMA, govde)) return KISALTMA[govde];
+  const cogul = govde.match(/^(.{2,})(l[ae]r.*)$/); // "yrmlar", "vidlerim"
+  if (cogul && Object.hasOwn(KISALTMA, cogul[1])) return KISALTMA[cogul[1]] + cogul[2];
+  if (/\d/.test(govde) || govde.length < 2) return soz;
+  if (BILINEN_SADE.some(([, s]) => s.endsWith("k") && sade.startsWith(`${s.slice(0, -1)}g`))) return soz; // kuyruğu, başlığı: yumuşayan k yazım hatası değildir
+  const tam = BILINEN_SADE.find(([, s]) => sade.startsWith(s));
+  if (tam) return tam[0] + govde.slice(tam[0].length); // yalnız Türkçe harfi eksikti
+  if (!/[aeiou]/.test(sade)) return sade.length < 3 ? soz : BILINEN_SADE.find(([, , k]) => k === sade)?.[0] || BILINEN_SADE.find(([, , k]) => k.length > 3 && sade.length > 3 && (k.startsWith(sade) || sade.startsWith(k)))?.[0] || soz;
+  // Yazım hatası: sözün, bilinen söz boyundaki başı ona bir iki harf uzaksa. Kısa sözlerde gerçek başka bir söz olabilir, dokunulmaz.
+  let en = null;
+  for (const [b, s] of BILINEN_SADE) {
+    if (s.length < 6 || sade.length < 5 || sade[0] !== s[0]) continue;
+    const izin = s.length >= 8 ? 2 : 1;
+    for (const boy of [s.length, s.length + 1, s.length - 1]) {
+      const n = boy > sade.length ? izin + 1 : uzaklik(sade.slice(0, boy), s, izin);
+      if (n <= izin && (!en || n < en.n || (n === en.n && s.length > en.boy))) en = { n, b, boy: s.length };
+    }
+  }
+  return en ? en.b : `${govde}${ek && ` ${ek}`}`;
+}
+const EN_COK_SOZ = 12; // uzun yazı hikâyedir: içindeki sözler hattın sözlerine benzetilmez
+/** Yazının kısaltmaları ve yazım hataları açılmış hâli. Değişen yoksa "". */
+export function yaziyiAc(metin) {
+  const sozler = String(metin).trim().split(/\s+/);
+  if (sozler.length > EN_COK_SOZ) return "";
+  const acik = sozler.map((s) => { const [, on, ic, son] = s.match(/^([^\p{L}\d]*)(.*?)([^\p{L}\d]*)$/su); return ic ? on + sozAc(ic) + son : s; });
+  const once = sozler.map((s) => sadele(s)).join(" "), sonra = acik.map((s) => sadele(s)).join(" ");
+  return once === sonra ? "" : acik.join(" ");
+}
+
+// ───────── Defter ─────────
+const is = (ad, ek = {}) => ({ is: ad, ...ek }), ekran = (deger) => is("ekran", { deger }), ayar = (id, deger) => is("ayar", { id, deger });
+const KUYRUKTAKI = "KUYRUKTAKİ ID", SON = "SON ÜRETİLENİN ID", SON_YT = "SON ÜRETİLENİN videoId", SON_ISTENEN = "EN SON İSTENENİN ID";
+/** [Mert'in söyleyebileceği sözler, karşılığı]. Karşılık iş dizisi ya da işsiz yanıtın nasıl olacağıdır. */
+export const DEFTER = [
+  // Sohbet: iş çağrılmaz
+  ["selam kanka | sa hocam | ne haber | naber kanka nasıl gidiyo | günaydın | iyi akşamlar | orda mısın | napıyosun kanka | iyi misin | burda mısın bot | hoş geldin", "yalnız sohbet: kısa, sıcak selam ver, istersen durumdan tek cümle ekle"],
+  ["sağol kanka | eline sağlık | süpersin | aferin sana | iyi iş çıkardın | harikasın be | adamsın | sen bi tanesin | çok iyi oldu bu ellerine sağlık | hızlısın ha", "yalnız sohbet: kısaca teşekkür et"],
+  ["canım sıkkın | moralim bozuk | yoruldum bugün | izlenmiyo ya bıktım | hiç hevesim kalmadı | kafam çok dolu bugün | kimse izlemiyo bizi | bıktım bu işten", "yalnız sohbet: önce onu anladığını söyle, sonra tek küçük öneri"],
+  ["iyi geceler | ben kaçtım | hadi görüşürüz | yatıyorum ben | çıkıyorum ben sonra bakarız | görüşürüz dostum", "yalnız sohbet: kısaca vedalaş, arkada süren iş varsa söyle"],
+  ["sen nesin | neler yapabiliyosun | adın ne senin | bana ne faydan var | sana ne yazabilirim | ne işe yarıyosun | neler biliyosun sen | seni kim yaptı", "yalnız sohbet: ne yapabildiğini üç cümleyle anlat, iş çağırma"],
+  ["bu iş para kazandırır mı | bizden olur mu sence | bu kanal büyür mü | ne düşünüyosun bu konuda", "yalnız sohbet: fikrini söyle, bildiğin sayıyla destekle, bilmediğine tahminim de"],
+  ["he tamam | iyi o zaman | anladım | peki | olur | neyse boşver | tamamdır | eyvallah tamam | öyle olsun | hıhı", "yalnız sohbet: tek cümle; önceki mesajda sorduğun iş varsa onu yap"],
+  // Durum soruları: DURUM'dan yanıt
+  ["pod açık mı | pod kapandı mı | makine çalışıyo mu | para yiyo mu şu an pod | açık pod kaldı mı | makine kapalı di mi | boşa çalışan bir şey var mı | pod ne alemde", "DURUM'daki podlara bakıp tek cümleyle söyle, iş çağırma"],
+  ["kaç param var | para kaldı mı | bakiye | bakiye ne | ne kadar kaldı param | cüzdan | kasada ne var | cepte ne kaldı | dolar kaldı mı", "DURUM'daki bakiyeyi söyle, iş çağırma"],
+  ["bu parayla kaç video çıkar | kaç video eder | kaç tane daha çekerim | param kaç videoya yeter | elimdeki para neye yeter", "bakiyeyi video başına ortalama ücrete böl, sonucu söyle, iş çağırma"],
+  ["sırada ne var | kuyrukta kaç video var | sırada kim var | kaç iş bekliyo | kaç tane kaldı sırada | bekleyen iş var mı", "DURUM'daki kuyruğu kısaca say, iş çağırma"],
+  ["ne kadar kaldı | bitti mi | ne zaman biter | kaçta biter video | üretim nasıl gidiyo | yüzde kaçta | hazır mı video | kaç dakkası kaldı | daha çok var mı | video ne oldu", "DURUM'da şu an üretilene bak: yüzdesini ve kalanı söyle; üretim yoksa yok de, iş çağırma"],
+  ["ne var ne yok | durum ne | nasıl gidiyo işler | son durum | özet geç | her şey yolunda mı | neler oldu ben yokken | bugün ne yaptın | gelişme var mı", "DURUM'dan üç cümlelik özet: üretim, kuyruk, son video; iş çağırma"],
+  ["bu ay ne kadar harcadık | kaç para gitti | toplam masraf ne | ne kadar harcamışız | bu hafta çok para yaktık mı | masrafımız ne kadar | video başı kaça geliyo", [ekran("istatistik")]],
+  // Ekranlar
+  ["kuyruğu göster | kuyruğu aç | sırayı göster | listeyi aç bakayım | sıradakiler gelsin | bekleyenleri dök önüme", [ekran("kuyruk")]],
+  ["istatistik | istatistikleri aç | sayılara bakayım | izlenmeler nasıl | kaç izlenmişiz | abone kaç oldu | kaç kişi izlemiş | kanal büyüyo mu | rakamlar ne alemde", [ekran("istatistik")]],
+  ["yorum | yorum var mı | kim ne demiş | izleyenler ne yazmış | yorumlara bakayım | millet beğenmiş mi | yorumlara cevap yazalım | ne diyolar videoya", [ekran("yorumlar")]],
+  ["onay bekleyen var mı | onaylanacakları aç | bekleyen videolar | onaylık ne var | benim onayımı bekleyen | neyi onaylıcam", [ekran("onaylar")]],
+  ["eski videolar | geçmişi aç | daha önce ne ürettik | biten videolar | önceki yaptıklarımız | geçen haftaki videolar", [ekran("gecmis")]],
+  ["yayındaki videolar | kanaldaki videoları göster | videolarımı aç", [ekran("videolar")]],
+  ["takvim | hangi gün ne çıkıyo | yayın planını göster | bu hafta ne var | ne zaman ne çıkacak | hangi saatte ne yayınlanıyo", [ekran("takvim")]],
+  ["ayarlar | ayarları aç | ayarlara gir", [ekran("ayarlar")]],
+  ["podları göster | pod listesi | makineleri göster | hangi podlar var | sunucuları göster | makinelere bakayım", [ekran("podlar")]],
+  ["rapor | günün raporunu ver | rapor at bakayım | günlük özet gelsin", [ekran("rapor")]],
+  ["ne tutuyo bu ara | trend ne | şu ara ne izleniyo | gündemde ne var | hangi konu patlar | millet ne izliyo bugünlerde | popüler konular ne", [ekran("trend")]],
+  ["karne | hangi videom iyi gitmiş | en çok hangisi tuttu | videolarımın notu | hangisi tuttu hangisi batmış | en iyi videom hangisi", [ekran("karne")]],
+  ["ne zaman para kazanırım | bu kanal ne zaman kazandırır | kazanca ne kadar kaldı | kaç abone lazım para için | reklam geliri ne zaman açılır | para kazanma şartı ne", [ekran("para_kazanma")]],
+  ["fikirler | defterde ne var | yazdığım fikirleri göster | aklıma gelenleri aç | not ettiklerim nerde | kaydettiğim konular", [ekran("fikirler")]],
+  ["yardım | ne yapcam bilmiyorum | nasıl kullanılıyo bu | nereden başlıcam | bana anlat nasıl çalışıyo | kullanmayı öğret", [ekran("rehber")]],
+  ["nerede kalmıştık | en son ne yapıyoduk | yarım kalan ne vardı", [ekran("nerede_kaldik")]],
+  ["yeni ne eklendi | bota ne geldi | yenilikler | son güncelleme ne", [ekran("yenilikler")]],
+  ["bot nasıl | sistem sağlam mı | bir sorun var mı sistemde | anahtarlar çalışıyo mu | bozuk bir şey var mı sende | her yer çalışıyo mu", [ekran("sistem")]],
+  ["yanlış okuyo kelimeyi | adı yanlış söylüyo | telaffuzu bozuk | şu kelimeyi böyle okusun | ismi düzgün okumuyo | söyleyişi yanlış", [ekran("okunus_defteri")]],
+  ["başlıklar tutmuyo | başlığı kötü olanlar | yeni başlık öner | tıklanmıyo videolar", [ekran("yeni_baslik")]],
+  ["kendi sesimle konuşsun | sesimi ekleyeyim | benim sesim olsun", [is("kendi_sesim", { deger: "ac" })]],
+  ["kendi müziğimi koyayım | arkaya şarkımı ekle | müzik yüklicem", [ekran("kendi_muzigim")]],
+  ["bayram ne zaman | özel gün var mı yakında | yılbaşı videosu ne zaman", [ekran("ozel_gunler")]],
+  ["hangi hesaplar bağlı | sosyal hesaplarım | instagram bağlı mı | tiktok bağlı mı | nerelere paylaşıyoruz", [ekran("sosyal_medya")]],
+  ["siteyi aç | sitenin linki ne | internetten bakayım", [ekran("site")]],
+  ["yedek al | her şeyi yedekle", [ekran("yedek")]],
+  ["şu kanal gibi yap | örnek aldığım kanallar | rakip kanalı ekle", [ekran("ilham_kanallari")]],
+  // Bağlama
+  ["youtube bağla | youtube bağlıcam | youtube hesabını ekle | youtube düştü bağlayalım | kanalı bağlayalım", [is("bagla", { deger: "youtube" })]],
+  ["instagram bağla | instagram bağlıcam | instagram ekle | instagram da paylaşsın | reels e de atsın | instaya da gitsin videolar", [is("bagla", { deger: "instagram" })]],
+  ["tiktok bağla | tiktok bağlıcam | tiktok a da gitsin | tiktok hesabım da olsun | tiktok ekle | tiktokta da çıksın", [is("bagla", { deger: "tiktok" })]],
+  // Yeni video
+  ["video yap | bir video çıkar | hadi yeni video | bana video yap | patlat bir tane | hadi bir tane yapalım | yap bir şeyler | kafana göre bir video at", [is("video_ekle")]],
+  ["çölde kaybolan robot | yağmurda bekleyen köpek | karlı dağda yalnız asker | denizin altında şehir | terk edilmiş köyde kedi | mars ta kaybolan astronot | ormanda yaşlı balıkçı", [is("video_ekle", { konu: "yazdığı görüntü" })]],
+  ["bana bir tane korku yap | komik bir şey olsun | duygusal video istiyorum | çocuklara masal | gerilim bir şey yap | güldüren video olsun | aşk hikayesi yap", [is("video_ekle", { konu: "yazdığı tür" })]],
+  ["30 saniyelik olsun kedi videosu | uzun bir uzay videosu yap", [is("video_ekle", { konu: "konu", sure: 30 })]],
+  ["kısa bir araba videosu | 10 saniyelik deniz videosu", [is("video_ekle", { konu: "konu", sure: 10 })]],
+  ["yatay bir dağ videosu yap | dikey değil yatay çek şehir videosu", [is("video_ekle", { konu: "konu", bicim: "video" })]],
+  ["üç tane yap kafana göre | sen bul 3 video çek | üç video hazırla farklı farklı", [is("seri_uretim", { deger: "3" })]],
+  ["beş video çıkar konuyu sen seç", [is("seri_uretim", { deger: "5" })]],
+  ["seriyi durdur | tamam yeter daha üretme | şu bitince dur | üretmeyi kes artık | sıradakine geçme", [is("seri_durdur")]],
+  ["başlat | hadi başla | üretime başla | çalıştır | yürü | kuyruğu üret | hadi çeksin | hepsini sırayla çek | bas gitsin üretsin | al başla | motoru çalıştır", [is("uretimi_baslat")]],
+  ["yeni dizi başlat | aynı adamla devam eden bir hikaye olsun | bölüm bölüm gitsin | dizi yapalım | seri hikaye başlasın", [is("dizi_baslat", { konu: "dizinin konusu" })]],
+  ["dizinin devamını yaz | sıradaki bölümü çek | ikinci bölüm gelsin | devamı gelsin dizinin", [is("dizi_bolum")]],
+  ["sonunu izleyen seçsin | a mı b mi diye sorsun | yorumlara göre devam etsin", [is("etkilesimli_video", { konu: "konu" })]],
+  ["bu haftanın bölümlerini birleştir | hepsini tek film yap", [is("film_yap", { deger: "7" })]],
+  ["fotoğraftan film yap | resmimi oynat | bu fotoğraf canlansın", [ekran("fotograftan_film")]],
+  ["ürün tanıtımı yap | reklam videosu lazım | dükkanımı tanıt", [ekran("urun_tanitimi")]],
+  ["aynısından bir tane daha | buna benzer yap | bunun gibi olsun yine | tekrar üret bunu | baştan çek | bunun bir benzeri | aynı tarz bir video daha", [is("yeniden_uret", { id: SON })]],
+  ["not al bunu | aklında dursun | unutma şunu | sonra yaparız bunu | kenara yaz | bir ara yaparız | şu konu aklında bulunsun | ileride çekeriz bunu | listeye al bu fikri", [is("fikir_yaz", { metin: "fikrin tamamı" })]],
+  // Düzeltme: en son istediği video
+  ["gece olsun | arkada deniz olsun | sonu mutlu bitsin | adam yaşlı olsun | yok kedi değil köpek | bir de yağmur yağsın | daha korkunç olsun | kadın değil çocuk olsun | karlı bir yerde geçsin | sonunda kurtulsun | kahraman kız olsun", [is("senaryo_degistir", { id: SON_ISTENEN, metin: "ne değişecek" })]],
+  ["yatay olsun | youtube boyu olsun bu | dikey olmasın yatay yap bunu", [is("senaryo_degistir", { id: SON_ISTENEN, bicim: "video" })]],
+  ["dikey olsun | shorts olsun bu | yatay olmasın dikey yap bunu | telefon boyu olsun", [is("senaryo_degistir", { id: SON_ISTENEN, bicim: "short" })]],
+  ["20 saniye olsun | biraz uzat 20 olsun", [is("senaryo_degistir", { id: SON_ISTENEN, sure: 20 })]],
+  ["altyazısız olsun | bunda yazı olmasın", [is("senaryo_degistir", { id: SON_ISTENEN, altyazi: "yok" })]],
+  ["sesi daha neşeli olsun | genç biri okusun", [is("senaryo_degistir", { id: SON_ISTENEN, ses: "eglence" })]],
+  ["ikinci sahnede kar yağsın | 2. sahneyi değiştir | orta sahne sıkıcı", [is("senaryo_degistir", { id: SON_ISTENEN, sahne: 2, metin: "o sahnede ne değişecek" })]],
+  // Kuyruk
+  ["birinciyi sil | ikinciyi at | sonuncuyu kaldır | ortadakini çıkar | şunu sil kuyruktan | iptal et şunu sıradan | vazgeçtim onu çıkar | ilk sıradaki gitsin", [is("kuyruk_sil", { id: KUYRUKTAKI })]],
+  ["şunu öne al | sonuncu ilk çıksın | üçüncüyü başa çek | önce bunu yap | bu acil öne geçsin", [is("kuyruk_tasi", { id: KUYRUKTAKI, deger: "bas" })]],
+  ["bunu geriye al | bir sonraya kalsın bu", [is("kuyruk_tasi", { id: KUYRUKTAKI, deger: "asagi" })]],
+  ["birinciyi 1080 yap | full hd olsun", [is("kuyruk_kalite", { id: KUYRUKTAKI, kalite: "1080p60" })]],
+  ["4k olsun şu | kalitesini yükselt | en iyi kalitede çek", [is("kuyruk_kalite", { id: KUYRUKTAKI, kalite: "4K60" })]],
+  ["kuyruktakinin adını değiştir | sıradakinin başlığı şöyle olsun", [is("kuyruk_duzenle", { id: KUYRUKTAKI, alan: "baslik", metin: "yeni başlık" })]],
+  ["kuyruğu temizle | kuyrukta ne varsa sil | hepsini sil sıradakilerin | kuyruk sıfırlansın | sırayı boşalt | kuyrukta bir şey kalmasın", [is("kuyruk_temizle")]],
+  ["sahneleri göster | nasıl görünecek bakayım | önce resmini göster | çizmeden bakayım", [is("sahneleri_goster", { id: KUYRUKTAKI })]],
+  // Biten video
+  ["yayınla | at gitsin | yayına al | bas yayına | herkese aç | çıksın yayına | paylaş gitsin | koy youtube a | tamam güzel yükle | yolla gitsin", [is("yayinla", { id: SON_YT })]],
+  ["akşama çıksın | yarın sabah atarsın | saat 7 de yayınlansın | cumaya koy bunu | öğlen paylaş | gece 11 de at | haftaya pazartesi çıksın | iki saat sonra yayınla", [is("zamanla", { id: SON_YT, deger: "YYYY-AA-GG 20:00" })]],
+  ["yayınını iptal et | çıkmasın yarın | saatini kaldır | ertele yayınını | planlamayı iptal et", [is("zamanla", { id: SON_YT, deger: "iptal" })]],
+  ["her gün 9da ve 6da çıksın | günde iki kere yayınla sabah akşam", [is("yayin_takvimi", { deger: "9,18" })]],
+  ["gizle bunu | yayından kaldır | kimse görmesin | geri çek videoyu | sakla şu videoyu | özel yap videoyu", [is("gizle", { id: SON_YT })]],
+  ["yüklenmemiş | youtube a gitmemiş | tekrar yükle | yükleme takıldı | bir daha at youtube a | yüklenememiş tekrar dene | youtube almamış videoyu", [is("yukle_tekrar", { id: SON })]],
+  ["kolu üç tane | elleri bozuk | yüzü kaymış | parmakları tuhaf | adamın kafası yamuk | kıyafeti değişmiş | gözleri kayık | bacağı yok gibi | yüz bozulmuş sahnede | altı parmağı var | köpek iki başlı çıkmış | adam eriyo gibi | ışık patlamış", [is("sorun_bildir", { id: SON, metin: "gördüğü bozukluk" })]],
+  ["müzik çok bağırıyo | müziğini kıs | müzik sesi bastırıyo | fon müziği çok yüksek", [is("cizmeden_duzelt", { id: SON, deger: "muzik_kisik" })]],
+  ["müziği kaldır bundan | müziksiz olsun bu", [is("cizmeden_duzelt", { id: SON, deger: "muzik_yok" })]],
+  ["kadın okusun bunu | sesini değiştir bunun | kadın sesi olsun", [is("cizmeden_duzelt", { id: SON, deger: "kadin" })]],
+  ["erkek okusun bunu | kalın bir adam sesi olsun", [is("cizmeden_duzelt", { id: SON, deger: "erkek" })]],
+  ["sesi kısık | sessizlik var ortada | ses kopuk kopuk | konuşma ağızla uyuşmuyo | ses boğuk geliyo | anlatan duyulmuyo | ses gitmiş", [is("sorun_bildir", { id: SON, deger: "ses" })]],
+  ["üçüncü sahne olmamış yeniden çek | şu sahneyi baştan yap | ortadaki sahneyi yeniden çiz", [is("cizmeden_duzelt", { id: SON, sahne: 3, metin: "o sahnede ne değişecek" })]],
+  ["başlığını değiştir | başlık şu olsun", [is("yt_duzenle", { id: SON_YT, alan: "baslik", metin: "yeni başlık" })]],
+  ["açıklamasını düzelt | altına şunu yaz | açıklamaya ekle", [is("yt_duzenle", { id: SON_YT, alan: "aciklama", metin: "yeni açıklama" })]],
+  ["ingilizcesini de yap | başka dillere çevir | yabancılar da izlesin | ingilizce altyazı koy", [is("ceviri", { id: SON_YT })]],
+  ["nasıl olmuş | beğendin mi | güzel mi sence | iyi çıkmış mı | kaç puan aldı | sence kötü mü olmuş | içime sinmedi sen ne dersin", "DURUM'daki ya da önceki mesajdaki nota göre yorumla, kusuru varsa söyle; bilmiyorsan izleyip beğenmesini söyle, iş çağırma"],
+  // Kendiliğinden çalışma
+  ["kendi kendine üretsin | her gün bir tane çıksın | ben yokken de çalışsın | otomatik olsun her şey | ben karışmayım sen yap hep | her sabah kendin video çıkar | günde 2 tane çek kendi kendine", [is("otopilot", { deger: "günde 1 video" })]],
+  ["otopilotu kapat | kendi kendine üretmesin | otomatiği durdur | artık kendin yapma | kendi başına video çekme | bana sormadan üretme", [is("otopilot_kapat")]],
+  ["podu kapat | kapat makineyi | para yemesin kapat | pod boşuna açık kapat | boşa yanıyo kapat şunu | sunucuyu durdur", [is("pod_kapat")]],
+  ["bütün podları kapat | hepsini kapat ne varsa", [is("hepsini_kapat")]],
+  ["kaç dakika sonra kapanıyo pod | pod daha geç kapansın | hemen kapanmasın makine | biraz açık kalsın pod", [ekran("kapanma_suresi")]],
+  // Ayar
+  ["bundan sonra hepsi yatay olsun | artık uzun video olsun | bundan sonra dikey istemiyorum yatay çek", [ayar("bicim", "video")]],
+  ["videolar dikey çıksın bundan sonra | hep shorts olsun artık | bundan sonra yatay istemiyorum dikey çek", [ayar("bicim", "short")]],
+  ["bundan sonra hep 4k olsun | kalite en yüksek kalsın | hepsi 4k çıksın artık", [ayar("kalite", "4K60")]],
+  ["hep 30 saniye olsun bundan sonra | videolar uzasın artık", [ayar("sure", "30")]],
+  ["hep kadın okusun | anlatıcı hep kadın olsun", [ayar("cins", "kadin")]],
+  ["müzik olmasın hiçbirinde | bundan sonra müziksiz | fon müziği istemiyorum artık", [ayar("muzik", "yok")]],
+  ["bakiye 5 doların altına inince haber ver | param azalınca söyle | para bitmeden uyar beni", [ayar("bakiye_uyarisi", "5")]],
+  ["köşeye kanal adımı yaz | logomu koy videolara", [is("kanal_imzasi", { metin: "yazılacak ad" })]],
+  ["sesli konuşma olsun karakterler | karakterler konuşsun hep", [ayar("konusma", "acik")]],
+  ["altyazı rengi sarı olsun | altyazıyı değiştir hep | altyazı büyük olsun | altyazı stili", [ekran("altyazi")]],
+  ["altyazı hiç olmasın artık | altyazıları komple kapat", [ayar("altyazi", "yok")]],
+  ["otomatik altyazı eklesin | altyazı olsun videolarda", [ayar("altyazi", "oto")]],
+  ["altyazı neon olsun bundan sonra | neon altyazı koy hep", [ayar("altyazi", "neon")]],
+  ["gece ses çıkarma | gece bildirim atma | gece mesaj gelmesin | geceleri ötmesin | uyurken yazma bana | sessiz saatleri aç | gece telefonum çalmasın | geceleri rahatsız etme", [ayar("sessiz_saatler", "23:00-08:00")]],
+  ["rapor atma artık | her gün rapor yazma | raporu kapat | bildirim gelmesin rapor | akşam raporu gelmesin artık", [ayar("gunluk_rapor", "kapat")]],
+  ["bana sormadan yayınla | otomatik yayınlasın | onay bekleme direk at | biten direk çıksın | onaysız yayınlansın hepsi", [ayar("yayin_modu", "auto")]],
+  ["bana sormadan yayınlama | önce bana göster | ben onaylamadan çıkmasın | yayınlamadan önce sor bana", [ayar("yayin_modu", "manuel")]],
+  // Bot
+  ["şunu da yapabilsen | bota şu özelliği ekle | sana yeni özellik lazım | keşke şöyle bir şey olsa sende | bunu öğrenmen lazım | sana bir şey öğretcem | bot şunu da yapsın | şöyle bir düğme olsa", [is("bota_ozellik", { metin: "istediği özellik" })]],
+  ["ekranda sayı yanlış | saat yanlış yazıyo | bu ekran hatalı | düğme çalışmıyo | tarih yanlış görünüyo | basıyom olmuyo | sayılar tutmuyo ekranda | yazı bozuk çıkıyo", [is("sorun_bildir", { metin: "yanlış olan" })]],
+];
+
+const uclu = (x) => { const s = ` ${x} `; return new Set(Array.from({ length: Math.max(1, s.length - 2) }, (_, i) => s.slice(i, i + 3))); };
+// Dizin bir kez, bot açılırken kurulur; mesaj gelince yalnız ortak kökü ya da üçlüsü olan sözlere bakılır: işlemci hakkı 10 ms.
+const ornekler = DEFTER.flatMap(([sozler], satir) => sozler.split("|").map((s) => { const soz = s.trim(), acik = yaziyiAc(soz) || soz; return { soz, satir, kok: new Set([...kokleri(acik)].map(sadele)), uclu: uclu(sadele(acik)) }; }));
+// Az geçen söz daha çok şey anlatır: "takvim" bir ekranı, "bunu" hiçbir şeyi.
+const satirlari = new Map(), kokten = new Map(), ucluden = new Map();
+const ekle = (m, k, i) => void (m.get(k)?.push(i) || m.set(k, [i]));
+ornekler.forEach((x, i) => {
+  for (const k of x.kok) { ekle(kokten, k, i); satirlari.set(k, (satirlari.get(k) || new Set()).add(x.satir)); }
+  for (const k of x.uclu) ekle(ucluden, k, i);
+});
+const agirlik = (k) => Math.log(1 + DEFTER.length / (satirlari.get(k)?.size || 1));
+const toplami = (kok) => [...kok].reduce((t, k) => t + agirlik(k), 0);
+for (const x of ornekler) x.agirlik = toplami(x.kok);
+
+/** Yazıya en çok benzeyen örnekler: [{ soz, karsilik, puan }], her satırdan en iyisi. */
+export function benzerSozler(metin, enCok = 3) {
+  const acik = yaziyiAc(metin) || String(metin), sade = sadele(acik.replace(/[^\p{L}\d\s]/gu, " ").replace(/\s+/g, " ").trim());
+  if (!sade || sade.split(" ").length > EN_COK_SOZ) return [];
+  const kok = new Set([...kokleri(acik)].map(sadele)), u = uclu(sade), toplam = toplami(kok);
+  const ortakKok = new Float64Array(ornekler.length), ortakUc = new Uint16Array(ornekler.length), en = new Map();
+  for (const k of kok) for (const i of kokten.get(k) || []) ortakKok[i] += agirlik(k);
+  for (const k of u) for (const i of ucluden.get(k) || []) ortakUc[i]++;
+  ornekler.forEach((x, i) => {
+    if (!ortakUc[i] && !ortakKok[i]) return;
+    const puan = 0.6 * (toplam && x.agirlik ? (2 * ortakKok[i]) / (toplam + x.agirlik) : 0) + 0.4 * ((2 * ortakUc[i]) / (u.size + x.uclu.size));
+    if (puan >= 0.3 && !(en.get(x.satir)?.puan >= puan)) en.set(x.satir, { soz: x.soz, puan, karsilik: DEFTER[x.satir][1] });
+  });
+  return [...en.entries()].sort(([a, x], [b, y]) => y.puan - x.puan || a - b).slice(0, enCok).map(([, x]) => x);
+}
+
+/** Botun alıştırmada kendi öğrendiği ders, ekibin yazdığı örnekle çelişiyor mu? Çelişirse ekibin örneği geçerlidir. */
+export function celisir({ soz, isler = [] }) {
+  const b = benzerSozler(soz, 1)[0];
+  return Boolean(b && b.puan >= 0.45 && typeof b.karsilik !== "string" && !b.karsilik.some((v) => isler.some((y) => y.is === v.is && (!v.deger || !y.deger || v.deger === y.deger))));
+}
+
+/** Yönergeye bu mesaj için eklenecek yazı; bilinen bir şey yoksa "". */
+export function sozMetni(metin) {
+  const acik = yaziyiAc(metin), l = benzerSozler(metin);
+  return [
+    acik && `\n\nYAZININ AÇILMIŞ HÂLİ (tahmin; kısaltma ve yazım hataları): "${acik}"`,
+    l.length && `\n\nMERT BÖYLE SÖYLEYİNCE NE İSTER (örnek; kimliği, konuyu ve değeri onun sözünden ve DURUM'dan al)\n${l.map((x) => `"${x.soz}" → ${typeof x.karsilik === "string" ? x.karsilik : JSON.stringify({ islemler: x.karsilik })}`).join("\n")}`,
+  ].filter(Boolean).join("");
+}
