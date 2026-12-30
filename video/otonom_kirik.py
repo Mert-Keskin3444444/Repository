@@ -82,6 +82,12 @@ def _kirilma(c: str, once: str, ad: str) -> re.Match | None:
     return m if m and not _OLMADI.search(re.split(r";", c[:m.end()])[-1]) else None
 
 
+# "Shattered amber glass erupts, scattering across the ember bed as ...": parçalar ilk karede yerde, klipte bir daha havaya fırlamasınlar
+_FIRLAR = re.compile(rf"(?:(?:the|its|a|an|shattered|broken|jagged|sharp|tiny|small|glittering|glinting|flying|razor-sharp|{_TON[3:-1]}|{_RENK})\s+){{0,5}}"
+                     rf"(?:(?:{_MALZEME})(?:\s+(?:shards?|fragments?|splinters?|pieces))?|shards?|fragments?|splinters?|pieces|shower\s+of\s+[\w\s-]+?)\s+"
+                     r"(?:\w+ly\s+)?(?:erupts?|explodes?|bursts?|fly|flies|sprays?|scatters?|showers?|rains?|sprinkles?|leaps?)\b", re.I)
+
+
 def _cumle(metin: str) -> str:
     """Yan cümleden kalan söz, kendi başına cümle: "As she trips," -> "She trips."; özne ve fiil kalmadıysa ""."""
     x = re.sub(r"(?:[\s,;]+(?:and|as|while|then|when|until|with|sending|before))*[\s,;.!?]*$", "", metin.strip(), flags=re.I)
@@ -132,8 +138,10 @@ def _sonrasi(ozel: str, ad: str, ne: str, kahraman: str) -> str:
         elif re.search(rf"\b{re.escape(ad)}\b", c, re.I) and not KAMERA.search(_KAMERAYA.sub(" ", c)):
             if kirildi and (yeni := _parcali(c, ad, ne)) != c and re.search(r"\b(?:shards?|pieces?|fragments?|remains)\b", c, re.I):
                 cikti.append(yeni)
-        else:
+        elif not kirildi or not _FIRLAR.match(c):
             cikti.append(_parcali(c, ad, ne))
+        elif (yan := re.search(r"\b(?:as|while)\s+((?:he|she|they|the|his|her)\s.+)$", c, re.I)) and not re.match(r"the\s+(?:glass|shards|pieces|fragments)\b", yan[1], re.I):
+            cikti.append(_cumle(yan[1]))
     # Kişinin işi kırmaktı, o cümle gidince kadın parçaları bırakıp yürüyüp gidiyordu
     if not any(re.match(rf"(?:he|she|they|his|her|their|the\s+(?:[\w-]+\s+){{0,3}}?{re.escape(_ad(kahraman) or '-')})\b", x, re.I) for x in olaylar(" ".join(cikti))):
         kim = {"him": "He stands", "her": "She stands", "them": "They stand"}.get(_onu(ozel, kahraman)) or f"The {_ad(kahraman) or 'character'} stands"
@@ -167,7 +175,9 @@ def kagit(tarif: str) -> str:
         return ""
     govde = re.split(r"\b(?:with|bearing|holding|containing|sealed|marked|its|showing|in|tied|covered)\b", tarif, maxsplit=1)[0]
     renk = re.search(rf"\b(?:{_TON}\s+)?(?:{_RENK}|yellowed|cream|ivory|aged|sepia)\b", govde, re.I)
-    return (f"{renk[0].lower()} " if renk else "") + ("photo paper" if ad.startswith("photo") else "parchment" if ad == "parchment" else "paper")
+    if ad.startswith("photo"):          # "photo paper" yere bir yığın bütün fotoğraf çizdirdi
+        return ("a black and white" if re.search(r"\bblack[- ]and[- ]white\b", tarif, re.I) else "an old") + " photograph"
+    return (f"{renk[0].lower()} " if renk else "") + ("parchment" if ad == "parchment" else "map paper" if ad == "map" else "paper")
 
 
 def _yirtilma(c: str, once: str, ad: str) -> bool:
@@ -185,6 +195,8 @@ def _yirtik(c: str, ad: str, ne: str) -> str:
     c = re.sub(rf"\b(?P<kac>two\s+)?(?:torn\s+|ripped\s+)?(?P<ne>{_YIRTIKLAR})\s+of\s+{_obek(ad)}", lambda m: f"{m['kac'] or ''}torn {m['ne']} of {ne}", c, flags=re.I)
 
     def yaz(m: re.Match) -> str:
+        if re.search(rf"\btorn {_YIRTIKLAR} of $", c[:m.start()], re.I):       # "torn pieces of an old photograph" zaten yazılmış
+            return m[0]
         tek = re.match(r"\s+(?:\w+ly\s+)?(?!(?:as|across|towards|its|his|this|pieces|always|besides)\b)\w+s\b", c[m.end():], re.I)
         return f"{'The' if m[0][0].isupper() else 'the'} torn piece{'' if tek else 's'} of {ne}"
     return re.sub(rf"\b{_obek(ad)}", yaz, c, flags=re.I)

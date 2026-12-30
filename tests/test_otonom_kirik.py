@@ -47,6 +47,13 @@ def test_kirildigi_sahnenin_oteki_isleri_kalir():
     assert s[1:] == ["Jagged shards of broken blue ceramic lie scattered on the stone floor in front of her. She stands still, looking down at the shards. Close-up.", "She kneels beside the jagged broken pieces of blue ceramic."]
 
 
+def test_parcalar_yerdeyken_bir_daha_havaya_firlamaz():
+    """alz5c0g9'un klip metninde parçalar ilk karede yerdeyken "Shattered amber glass erupts" duruyordu; yan cümledeki iş kalır."""
+    s, _ = film(SISE, "He lifts the sulfur bottle.", "He snaps the bottle against the iron rim. Shattered amber glass erupts, scattering across the ember bed as the last drop of sulfur hisses onto the coals. "
+                "Tiny shards spray everywhere. His jaw tightens.", "He rests.")
+    assert s[1] == "Jagged shards of broken deep amber glass lie scattered against the iron rim under his empty hands. The last drop of sulfur hisses onto the coals. His jaw tightens."
+
+
 def test_esya_kirilmadan_once_is_yapiyorsa_o_sahne_kalir():
     s, _ = film(VAZO, "She carries the vase across the square, stumbles, and the vase shatters on the ground.", "She kneels beside the broken vase.")
     assert s[0].startswith("Key object:") and s[1] == "She kneels beside the jagged broken pieces of blue ceramic."
@@ -101,6 +108,11 @@ def test_yirtilan_mektup_sonraki_sahnede_yirtik_kalir():
     assert ara == [(1, f"Key object: {MEKTUP} Macro insert shot of the letter tearing in half."), (2, "Macro insert shot of the torn pieces of yellowed paper on the coals.")]
 
 
+def test_yirtilan_fotograf():
+    s, _ = film("the photograph, a faded sepia photograph of a girl.", "She holds the photograph.", "She tears up the photograph.", "She gathers the photograph from the floor.", "She kisses a piece of the photograph.")
+    assert s[2:] == ["She gathers the torn pieces of an old photograph from the floor.", "She kisses a torn piece of an old photograph."]
+
+
 def test_yapistirilan_mektup_yeniden_butundur():
     s, _ = film(MEKTUP, "She grips the letter. She rips it to pieces.", "The pieces of the letter drift to the floor.", "She tapes the pieces of the letter back together.", "She reads the letter.")
     assert s[1] == "The torn pieces of yellowed paper drift to the floor."
@@ -116,6 +128,7 @@ def test_yirtilmayan_mektuba_dokunulmaz(olay):
 
 @pytest.mark.parametrize("tarif, beklenen", [
     (MEKTUP, "yellowed paper"), ("the ticket, a small red paper ticket with a gold edge.", "red paper"), ("the note, a folded note.", "paper"),
+    ("the photograph, a faded black and white photograph of a girl.", "a black and white photograph"), ("the map, an old brown treasure map.", "brown map paper"),
     ("the notebook, a brown leather notebook.", ""), ("the letter, a torn yellowed letter.", ""), ("the photograph, a framed photograph.", ""), (VAZO, "")])
 def test_yalniz_kagit_yirtilir(tarif, beklenen):
     assert kagit(tarif) == beklenen
