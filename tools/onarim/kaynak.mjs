@@ -42,6 +42,20 @@ export function yazanIslevler({ dosyalar, bozuk = [], kosan = {}, liste = calisa
 }
 
 /**
+ * Her ekranı hangi işlevin yazdığı, ekran kafeste açılarak bulunur: komuttan işleve giden yol koda bakarak her zaman görünmez.
+ * ekranlar: is.mjs ekranlariCek(klasor, true). Dönen: [{ ekran, baslik, metin, yazan: ["panel.js:kuyrukEkrani"], kapali: yazan dosya değiştirilemez }]
+ */
+export function ekranYerleri(dosyalar, ekranlar) {
+  const govdeler = Object.entries(dosyalar).flatMap(([dosya, kod]) => [...bildirimler(kod)].map(([ad, govde]) => ({ dosya, ad, govde, kimlik: `${dosya}:${ad}` })));
+  return Object.entries(ekranlar).map(([ekran, { mesajlar, kosan = {} }]) => {
+    const satirlar = mesajlar.flatMap((m) => [...m.metin.replace(/<[^>]+>/g, "").split("\n"), ...m.tuslar.map((t) => t.yazi)]);
+    const yazan = yazanIslevler({ dosyalar, bozuk: satirlar, liste: govdeler.filter((x) => kosan[x.dosya]?.includes(x.ad) && !DAGITICI.has(x.ad)) });
+    const acik = yazan.filter((x) => ACIK(x.dosya)).map((x) => x.kimlik);
+    return { ekran, baslik: (satirlar[0] || "").trim(), metin: satirlar.join("\n"), yazan: acik, kapali: !ACIK(yazan[0]?.dosya || "") };
+  });
+}
+
+/**
  * Hatanın kaynağı. bozuk: ekrandaki kusurlu satırlar; kosan: o sırada çalışan işlevler; istenen: yapay zekânın okumak istedikleri ("panel.js:tarih").
  * Dönen: { kaynak, kalan: gösterilmeyen işlevlerin adları }.
  */

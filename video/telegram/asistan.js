@@ -40,7 +40,8 @@ const OMUR_MS = 28000;
 const DUSUNME_MS = 11000;
 const YAZIM_EN_AZ_MS = 14000;
 const TUR_SINIRI = 3;
-const ISTEK_ENCOK = 16400; // en dolu kuyrukla bile aşılmaz
+const YAZI_EN_AZ = 1850; // Mert'in uzun yazısından asistanın her durumda gördüğü pay
+const ISTEK_DAR = 16150; // sabit kısım bu payla bunu aşarsa durum yazısı kısalır; sınıra (16.530) boşluk kalır
 const ISTEK_HARF = 15500; // istek + yanıt 8000 token'ı aşarsa Groq hiç işlemez (Türkçe ≈ 2,9 harf/token, araç sonucuna pay kalır)
 const IS_SINIRI = 5; // ücretsiz Worker'da çağrı başına 50 alt istek var
 const ZAMANLAYICIDA = 2;
@@ -167,8 +168,9 @@ const taslaklar = (yazilan, bekleyen, kuyruk) => [
   ...bekleyen.filter((v) => v.kimlik).map((v) => ({ v })),
 ];
 
-function durumMetni(d) {
-  const ort = ortalama(d.gecmis);
+/** dar: istek sınıra dayanınca önce başlıklar kısalır (1, 2), en sonda kuyruğun yalnız başı yazılır (3); ötekiler sırasıyla söylenebilir (isKimligi). */
+function durumMetni(d, dar = 0) {
+  const ort = ortalama(d.gecmis), sec = (...x) => x[dar];
   return [
     `Saat: ${new Date().toLocaleString("tr-TR", { timeZone: "Europe/Istanbul", dateStyle: "full", timeStyle: "short" })} (${new Date(Date.now() + 3 * 3600000).toISOString().slice(0, 16).replace("T", " ")})`,
     d.h ? `Bakiye: ${d.h.bakiye === null ? "okunamadı" : para(d.h.bakiye)}. Podlar: ${d.h.pods.map((p) => `${p.id} ${p.name} ${p.desiredStatus !== "RUNNING" ? "kapalı" : d.h.uretim.includes(p) ? "AÇIK" : "AÇIK (kuyruğu üretmiyor)"}`).join("; ") || "yok"}` : "Bakiye ve podlar şu an okunamadı.",
@@ -180,13 +182,14 @@ function durumMetni(d) {
     `Yeni video ayarı: ${d.wiz.sure} sn, ${d.wiz.res}, ${d.wiz.yayin}, altyazı ${d.wiz.altyazi}, ses ${d.wiz.anlatici}.`,
     `Kuyruk (${d.kuyruk.length} iş; sıra. id başlık):`,
     // Dolu kuyrukta başlıklar kısalır: tarz anahtarları da aynı isteğe sığar
-    ...d.kuyruk.slice(0, 30).map((k, i) => `${i + 1}. ${k.id} ${kisa(k.baslik || k.konu, d.kuyruk.length > 20 ? 32 : 45)} | ${k.sure || 15}sn ${k.cozunurluk || ""}${k.yayin_ani ? ` | yayın ${gunluSaat(k.yayin_ani)}` : ""}`),
-    d.taslaklar.length ? `Senaryosu yazılan veya yazılmayı bekleyen (id konu): ${d.taslaklar.slice(0, 8).map(({ v, yaziliyor }) => `${v.kimlik} ${kisa(v.konu || "konusunu ben seçiyorum", 60)}${yaziliyor ? " (şu an yazılıyor)" : ""}`).join("; ")}` : "",
+    ...d.kuyruk.slice(0, sec(30, 30, 30, 12)).map((k, i) => `${i + 1}. ${k.id} ${kisa(k.baslik || k.konu, sec(d.kuyruk.length > 20 ? 32 : 45, 22, 13, 13))} | ${k.sure || 15}sn ${k.cozunurluk || ""}${k.yayin_ani ? ` | yayın ${gunluSaat(k.yayin_ani)}` : ""}`),
+    dar === 3 && d.kuyruk.length > 12 ? `(${d.kuyruk.length - 12} iş daha var; onları sıra numarasıyla yaz)` : "",
+    d.taslaklar.length ? `Senaryosu yazılan veya yazılmayı bekleyen (id konu): ${d.taslaklar.slice(0, 8).map(({ v, yaziliyor }) => `${v.kimlik} ${kisa(v.konu || "konusunu ben seçiyorum", sec(60, 40, 24, 24))}${yaziliyor ? " (şu an yazılıyor)" : ""}`).join("; ")}` : "",
     sonIstenen(d),
     "Son üretilenler (id videoId durum başlık):",
-    ...d.gecmis.slice(0, 8).map((k) => `${k.id} ${k.videoId || "-"} ${k.durum} ${kisa(k.baslik, 45)}`),
-    d.diziler.length ? `Diziler (id ad bölüm): ${d.diziler.slice(-8).map((x) => `${x.id} ${kisa(x.ad, 30)} ${x.bolumler.length}`).join("; ")}` : "",
-    d.plan.length ? `Zamanlanmış yayın: ${d.plan.map((p) => `${p.videoId} ${saat(p.ts)}`).join("; ")}` : "",
+    ...d.gecmis.slice(0, 8).map((k) => `${k.id} ${k.videoId || "-"} ${k.durum} ${kisa(k.baslik, sec(45, 28, 18, 18))}`),
+    d.diziler.length ? `Diziler (id ad bölüm): ${d.diziler.slice(-8).map((x) => `${x.id} ${kisa(x.ad, sec(30, 24, 14, 14))} ${x.bolumler.length}`).join("; ")}` : "",
+    d.plan.length ? `Zamanlanmış yayın: ${d.plan.slice(0, sec(20, 20, 10, 5)).map((p) => `${p.videoId} ${saat(p.ts)}`).join("; ")}` : "",
   ].filter(Boolean).join("\n");
 }
 
@@ -1183,10 +1186,15 @@ export async function asistanYanitla(o, yazi) {
   const tools = araclar(Object.keys(a.TARZLAR));
   // Yönerge ve araçlar her mesajda harfi harfine aynıdır, değişen her şey arkalarından gelir: Groq aynı başlangıcı yeniden okumaz ve dakikalık haktan saymaz.
   const sistem = { role: "system", content: YONERGE };
-  const durum = { role: "user", content: `DURUM (bot yazdı, Mert değil)\n${durumMetni(d)}` };
+  const durum = { role: "user", content: "" };
+  const araclarHarf = JSON.stringify(tools).length;
+  for (const dar of [0, 1, 2, 3]) {
+    durum.content = `DURUM (bot yazdı, Mert değil)\n${durumMetni(d, dar)}`;
+    if (sistem.content.length + durum.content.length + araclarHarf + YAZI_EN_AZ <= ISTEK_DAR) break;
+  }
   // Yazının tamamı senariste gider; asistana, ne istendiğini anlayacağı kadarı yeter. Kuyruk ne kadar doluysa yazıya o kadar az yer kalır.
-  const sabit = sistem.content.length + durum.content.length + JSON.stringify(tools).length;
-  const yer = Math.min(4096, Math.max(1850, ISTEK_ENCOK - sabit));
+  const sabit = sistem.content.length + durum.content.length + araclarHarf;
+  const yer = Math.min(4096, Math.max(YAZI_EN_AZ, ISTEK_DAR - sabit));
   const istek = { role: "user", content: metin.length > yer ? `${metin.slice(0, yer * 0.62)}\n(...)\n${metin.slice(-yer * 0.34)}` : metin };
   const onceki = gecmis.slice(-8).map((m) => ({ role: m.role === "user" ? "user" : "assistant", content: kisa(m.parts?.[0]?.text, m.role === "user" ? 1000 : 500) }));
   // Aynı söze ikinci kez takılmasın: benzer sözün dersi, eski mesajlardan önce gelir. Son iki mesaj ve yazının kendisi dersten önemlidir.

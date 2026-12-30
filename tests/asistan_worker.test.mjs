@@ -338,15 +338,33 @@ test("düz yazıyla söylenen bozukluk doğru yere gider: video kusuru kayda ve 
   assert.equal(e.b.json("inceleme"), null);
 });
 
-test("dolu kuyruk ve uzun sohbette bile istek Groq'un 8000 token sınırına sığar", async () => {
-  const kuyruk = Array.from({ length: 30 }, (_, i) => is(`abcdef${10 + i}`, { baslik: "Uzun başlık ".repeat(8) }));
+test("dolu kuyruk ve uzun sohbette bile istek Groq'un 8000 token sınırına en az 300 harf boşlukla sığar", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: Date.UTC(2026, 8, 30, 20, 45) }); // istekte saat yazar: uzunluk dakikaya göre oynamasın
+  const ts = Date.now(), uzun = "Uzun başlık ".repeat(8);
+  const kuyruk = Array.from({ length: 30 }, (_, i) => is(`abcdef${10 + i}`, { baslik: uzun }));
   const chat = Array.from({ length: 10 }, (_, i) => ({ role: i % 2 ? "model" : "user", parts: [{ text: "uzun söz ".repeat(200) }] }));
-  const gecmis = Array.from({ length: 20 }, (_, i) => ({ id: `kayit${i}`, videoId: VID, durum: "yayinda", baslik: "Uzun başlık ".repeat(8), dk: 20, usd: 0.2, ts: Date.now() }));
-  const b = kur({ kv: { uret_kuyruk: kuyruk, "chat:42": chat, uretim_gecmis: gecmis }, yanitlar: ["Tamam."] });
-  await b.yaz("çok uzun yazı ".repeat(290));
-  const g = b.kayit.ai[0];
-  const harf = JSON.stringify(g.tools).length + g.messages.reduce((t, m) => t + m.content.length, 0);
-  assert.ok(harf / 2.9 + g.max_completion_tokens <= 7900, `${harf} harf ≈ ${Math.round(harf / 2.9)} + ${g.max_completion_tokens}`);
+  const uretim_gecmis = Array.from({ length: 20 }, (_, i) => ({ id: `kayit${i}`, videoId: VID, durum: "yayinda", baslik: uzun, dk: 20, usd: 0.2, ts }));
+  const diziler = Array.from({ length: 8 }, (_, i) => ({ id: `dizi${i}`, ad: uzun, bolumler: [1, 2, 3] }));
+  const taslak = Array.from({ length: 8 }, (_, i) => ({ kimlik: `taslak${10 + i}`, konu: uzun, sure: 15 }));
+  const yayin_plani = Array.from({ length: 30 }, () => ({ videoId: VID, ts: ts + 86400000 }));
+  const olc = async (kv) => {
+    const b = kur({ kv: { uret_kuyruk: kuyruk, "chat:42": chat, uretim_gecmis, ...kv }, yanitlar: ["Tamam."] });
+    await b.yaz("çok uzun yazı ".repeat(290));
+    const g = b.kayit.ai[0], durum = g.messages[1].content;
+    const harf = JSON.stringify(g.tools).length + g.messages.reduce((n, m) => n + m.content.length, 0);
+    assert.ok((harf + 300) / 2.9 + g.max_completion_tokens <= 7900, `${harf} harf ≈ ${Math.round(harf / 2.9)} + ${g.max_completion_tokens}`);
+    assert.ok(g.messages.at(-1).content.length > 1700); // Mert'in yazısının payı yenmez
+    return durum;
+  };
+  const dolu = await olc({});
+  for (const k of kuyruk) assert.ok(dolu.includes(k.id)); // başlık kısalır, iş listeden düşmez
+  // Taslak, dizi, takvim, üretim de aynı anda doluyken: kuyruğun başı yazılır, kalanı sırasıyla söylenir
+  const tasan = await olc({
+    uret_kuyruk: kuyruk.map((k) => ({ ...k, istek: uzun, yayin_ani: ts + 86400000 })), diziler, asistan_bekleyen: taslak, yayin_plani,
+    uretim_durum: { id: "abcdef10", baslik: uzun, asama: "1/2", ts },
+  });
+  assert.match(tasan, /abcdef10[\s\S]*\(18 iş daha var; onları sıra numarasıyla yaz\)/);
+  assert.match(tasan, /taslak10[\s\S]*dizi0/);
 });
 
 test("model kuyruktaki işi sırasıyla ya da başlığıyla söylerse doğru iş bulunur; karşılığı yoksa tahmin edilmez", async () => {
