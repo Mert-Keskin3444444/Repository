@@ -37,9 +37,19 @@ function ozet(o, t) {
 }
 
 // ───────── Otomatik üretim ─────────
+/** Ekibin deneme videosu (otopilot.js): Mert'in o günkü ayarları, 15 saniye, ekin adını taşıdığı tarz. Takımlar listesinde görünmez. Konusunu
+ * Mert'in fikir defterinden almaz (fabrikaKonusu), motorun en zorlandığı insanları ister. */
+export const DENEME_TAKIMI = "deneme:";
+export const DENEME_KONUSU = {
+  duygu: "Kahraman tek bir yetişkin olsun ve elleriyle yakından görünen bir iş yapsın: bir şeyi bağlasın, onarsın ya da yoğursun.",
+  macera: "Aynı sahnelerde iki insan ve bir hayvan birlikte görünsün; eski bir kentin taş zemininde yürüsünler.",
+  tarih: "Kahraman bir çocuk ya da yaşlı bir insan olsun; sonunda üç kişi aynı karede görünsün.",
+};
 /** Takımla başlatılmış otomatik üretimin ayarı; takım yoksa ya da silindiyse verilen ayarın kendisi. */
 export async function takimliAyar(env, kvGet, ayar) {
   const id = await kvGet(env, "otofabrika_takim");
+  const tarz = id?.startsWith(DENEME_TAKIMI) && id.slice(DENEME_TAKIMI.length);
+  if (tarz) return { ...ayar, sure: 15, sahne: 3, takim: "Deneme", takimTarz: tarz, deneme: DENEME_KONUSU[tarz] };
   const t = id && (await oku(env, kvGet)).find((x) => x.id === id);
   if (!t) return ayar;
   const d = degerleri(t), sure = Number(d.sure);

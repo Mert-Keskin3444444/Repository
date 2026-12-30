@@ -38,7 +38,7 @@ import { gunHaberi, gunKomutu } from "./gunler.js";
 import { fikirDuruyor, fikirKomutu, fikirKullanildi, fikirOlmadi, fikirYaniti, siradakiFikir } from "./fikir.js";
 import { fotoDosyasi, fotoKomutu, fotoSakla, fotoYaniti, isFotosu, kahramanGeldi, kahramanTusu } from "./foto.js";
 import { tanitimKomutu, tanitimMi, tanitimPaketi, tanitimTusu, tanitimYaniti } from "./tanitim.js";
-import { otopilotKomutu, otopilotYaniti } from "./otopilot.js";
+import { denemeHakki, otopilotKomutu, otopilotYaniti } from "./otopilot.js";
 import { incelemeDersi, incelemeGeldi, incelemeKomutu } from "./inceleme.js";
 import { kusurKomutu } from "./kusur_soyle.js";
 import { kapiAcik, kapiBildirimi, kapidaDurur, kapiOnerisi, kusurKareleri } from "./kalite_kapisi.js";
@@ -3906,7 +3906,7 @@ function isKur(konu, tarz, ayar, paket) {
 async function isEkle(env, konu, tarz, ayar, paket) {
   const yorum = await isteyenYorum(env, kvGet, konu).catch(() => ""); // bu konuyu bir izleyici istediyse sözü videonun başında görünür
   const istek = await istekIzi(env, konu).catch(() => ({})); // key'le giren birinin isteğiyse bitince ona da haber gider
-  const is = { ...isKur(konu, tarz, ayar, paket), ...(yorum ? { yorum } : {}), ...istek };
+  const is = { ...isKur(konu, tarz, ayar, paket), ...(yorum ? { yorum } : {}), ...istek, ...(ayar.deneme ? { deneme: true } : {}) };
   const kuyruk = await kuyrukOku(env);
   if (kuyruk.length >= 30) throw new Error("Kuyruk dolu (30 iş). Önce birkaçını üret veya sil.");
   kuyruk.push(is);
@@ -4038,9 +4038,9 @@ const fabrikaHazir = async (env) => {
 const fabrikaKonusu = async (env, ayar) => {
   const tarz = Object.hasOwn(TARZLAR, ayar.takimTarz || "") ? ayar.takimTarz : "";
   const takimli = ayar.takim ? { ...env, AYAR: ayar } : env;
-  const fikir = await siradakiFikir(env, kvGet);
+  const fikir = !ayar.deneme && (await siradakiFikir(env, kvGet));
   if (fikir) return { fikir, tarz, defter: true };
-  return tarz ? (await fikirUret(takimli, tarz, 1, ayar.sure))[0] : ajansKarari(takimli, 9000);
+  return tarz ? (await fikirUret(takimli, tarz, 1, ayar.sure, { ders: ayar.deneme ? `${ayar.deneme}\n` : "" }))[0] : ajansKarari(takimli, 9000);
 };
 const fabrikaAyari = (ayar, { fikir, defter }) => (defter ? { ...ayar, istek: fikir, sureSerbest: true } : ayar);
 const fabrikaKalan = async (env) => ((await kvGet(env, "otofabrika_mode")) === "on" ? Number(await kvGet(env, "otofabrika_kalan", "0")) || 0 : 0);
@@ -4074,11 +4074,13 @@ async function fabrikaYaz(env, is) {
     if (is.ac) await ekran({ ok: false, not: `⚠️ açılamadı: ${hataYazisi(h)}` });
     await hataYaz(env, h);
   }
+  if (is.ac && !is.acildi) await denemeHakki(env, kvGet, -1);
 }
 // Kapanmakta olan pod RunPod'un listesinde bir süre daha açık görünür. Açık pod boştaysa kuyruğa 5 saniyede bir bakar: bu sürede
 // senaryoyu almadıysa kapanmıştır.
 const POD_ALIR_MS = 60000;
-async function fabrikaAdimi(env, { ac, ikinci, bekle }, ekran) {
+async function fabrikaAdimi(env, is, ekran) {
+  const { ac, ikinci, bekle } = is;
   if (!(await fabrikaKalan(env))) return;
   let hazir = await fabrikaHazir(env);
   if (!hazir) {
@@ -4100,6 +4102,7 @@ async function fabrikaAdimi(env, { ac, ikinci, bekle }, ekran) {
   const podAc = async () => {
     let pod = { ok: true, not: "🟡 başka bir düğmeyle açılıyor." };
     await tekSefer(env, "pod", async () => (pod = await uretimPoduAc(env, ikinci, bekle)));
+    is.acildi ||= (pod.ok || pod.belirsiz) && !pod.zaten;
     return pod;
   };
   const pod = await podAc();
