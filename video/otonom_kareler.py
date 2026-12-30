@@ -17,6 +17,29 @@ import time
 import zlib
 
 BASLADI = time.monotonic()      # programın açılışı: --sure bundan sayılır
+SURELER: dict[str, float] = {}  # hangi iş kaç saniye sürdü (nota yazılır): kare adımı videonun beşte biri, nerede geçtiği bilinmiyordu
+
+
+class Sureli:
+    """Bir modelin ya da işlevin her çağrısını SURELER'e yazar; geri kalan her şeyi olduğu gibi durur."""
+
+    def __init__(self, asil, ad: str):
+        self._asil, self._ad = asil, ad
+
+    def __call__(self, *a, **k):
+        bas = time.monotonic()
+        try:
+            return self._asil(*a, **k)
+        finally:
+            SURELER[self._ad] = SURELER.get(self._ad, 0.0) + time.monotonic() - bas
+
+    def __getattr__(self, ad: str):
+        return Sureli(x, self._ad) if callable(x := getattr(self._asil, ad)) else x
+
+
+def sure_dokumu(toplam: float) -> dict[str, int]:
+    """{"klein": 120, ..., "öteki": 15}: ölçülen işler ve toplamdan geriye kalan, saniye."""
+    return {ad: round(x) for ad, x in [*SURELER.items(), ("öteki", max(0.0, toplam - sum(SURELER.values())))] if round(x)}
 SURE_PAYI = 90                  # saniye: son denemenin uzaması ve kayıt
 INSAN_YUZU = "Is this the face of a human?"     # hayvanlı sahnede yüzü yakından çizilmeden önce kırpığa sorulur
 INSAN_ESIK = 0.25               # köpek, kedi, tilki, kuş, maymun, robot en çok 0,04; bulanık ve kaymış insan yüzleri 0,68-0,95, plastik olanlar 0,53-0,59
@@ -4303,7 +4326,7 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
             otonom_gercek._bosalt(cihaz)
 
     def klein(*a):
-        return yer_acarak(lambda: ciz(pipe, *a))
+        return yer_acarak(lambda: Sureli(ciz, "klein")(pipe, *a))
 
     def incele(gorsel, soru) -> tuple[float, int | None]:
         """(karenin notu, geçemediği sorunun sırası ya da None)."""
@@ -4450,7 +4473,8 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
                                               *map(sahne_metni, range(len(ozel))), *[p for _, p in ek.values()]]]
         + list(bitis.values()) + list(yan_metin.values()) + list(onarim.values())
         + ([FOTO_PORTRE.format(fotodaki.rstrip("."), son)] if foto else []))
-    kodlar = promptlari_kodla([tabela_resmi(yas_sayisi(m)) for m in [*metinler, *yuz_metin.values()]], cihaz)
+    SURELER["açılış"] = time.monotonic() - BASLADI
+    kodlar = Sureli(promptlari_kodla, "modeller")([tabela_resmi(yas_sayisi(m)) for m in [*metinler, *yuz_metin.values()]], cihaz)
     kodlar, yuz_kod = kodlar[:len(metinler)], dict(zip(yuz_metin, kodlar[len(metinler):]))
     foto_kod = kodlar.pop() if foto else None
     onarim = dict(zip(onarim, kodlar[len(kodlar) - len(onarim):])) | {(k[1] + 1, ("yuz", k[2])): x for k, x in yuz_kod.items() if k[0] == "onar"}
@@ -4459,19 +4483,22 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
     gc.collect()
     duz = [gercek_sozu(*x) for x in zip(baslar, ozel, [son] * len(ozel), ikinciler, ucunculer)]
     # Gerçekçi tarzda referanssız kareleri baştan, ötekileri klein'den sonra bir kez daha çizen model (otonom_gercek)
-    gercek = otonom_gercek.hazirla(son, {"ana": tabela_resmi(ana_metin), "yuz": otonom_gercek.YUZ_METNI.format(tarif="", son=son)}
+    gercek = Sureli(otonom_gercek.hazirla, "modeller")(son, {"ana": tabela_resmi(ana_metin), "yuz": otonom_gercek.YUZ_METNI.format(tarif="", son=son)}
                                    | {("ek", t): tabela_resmi(p) for t, (_, p) in ek.items()}
                                    | {("portre", x): YUZ_FOTO.format(tarif=yuz_tarifi(x[:1].upper() + x[1:])) for y in kisiler for x in y}
                                    | {("kisi", x): otonom_gercek.YUZ_METNI.format(tarif=yuz_tarifi(x[:1].upper() + x[1:]), son=son) for y in kisiler for x in y}
                                    | {("el", i): otonom_gercek.el_metni(x, son) for i, x in enumerate(duz) if any(y and _insan(y) for y in (tek_ikinci[i] or baslar[i], ikinciler[i], ucunculer[i]))}
                                    | {("sahne", i): x for i, x in enumerate(duz)}, cihaz)
-    pipe = cizici_yukle(cihaz)
-    olcer = olcer_yukle(cihaz)
+    pipe = Sureli(cizici_yukle, "modeller")(cihaz)
+    olcer = Sureli(olcer_yukle, "modeller")(cihaz)
+    if hasattr(gercek, "_ciz"):
+        gercek._ciz = Sureli(gercek._ciz, "gerçek fotoğraf")
 
     def olc(*a):
         return yer_acarak(lambda: olcer(*a))
 
-    denet = denetci(cihaz) if denetci else None
+    denet = Sureli(denetci, "modeller")(cihaz) if denetci else None
+    denet = denet and Sureli(denet, "denetçi")
 
     def portre_ciz(kod, tarif: str, soru: list, ad: str, bakilan=None):
         """Tohum tariften: aynı kişi ve aynı nesne dizinin sonraki bölümünde de aynı çizilir. Kusuru geçtiği bütün sahnelere kopyalanır,
@@ -4871,8 +4898,8 @@ def main() -> int:
                           a.yalniz - 1 if a.yalniz else None, eski, a.sure)
     gecen = round(time.monotonic() - BASLADI)
     with open(a.sonuc, "w", encoding="utf-8") as f:
-        json.dump({**sonuc, "sn": gecen}, f)
-    print(f"[otonom_kareler] ÖZET: {len(sahneler)} sahne tek ana görselden, {gecen}s", flush=True)
+        json.dump({**sonuc, "sn": gecen, "sureler": (dokum := sure_dokumu(gecen))}, f, ensure_ascii=False)
+    print(f"[otonom_kareler] ÖZET: {len(sahneler)} sahne tek ana görselden, {gecen}s ({', '.join(f'{ad} {x}' for ad, x in dokum.items())})", flush=True)
     return 0
 
 

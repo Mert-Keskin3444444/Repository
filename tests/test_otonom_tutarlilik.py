@@ -906,19 +906,36 @@ def test_nottaki_benzerlik_yeni_yeri_ve_ayrintiyi_saymaz(tmp_path):
     assert notlar == ["4 sahne tek ana görselden (benzerlik 0.60-0.80), 1 yeni yer"]
 
 
+def test_kare_adiminin_suresi_islere_ayrilir(monkeypatch):
+    class Denetci:
+        kutular = staticmethod(lambda x: [x])
+        esik = 3
+
+        def __call__(self, a, *, b=1):
+            return a + b
+    an = iter([0.0, 2.0, 10.0, 14.0, 20.0, 21.0])
+    monkeypatch.setattr(k, "SURELER", {})
+    monkeypatch.setattr(k.time, "monotonic", lambda: next(an))
+    denet = k.Sureli(Denetci(), "denetçi")
+    assert denet(1, b=4) == 5 and denet.kutular("x") == ["x"] and denet.esik == 3 and getattr(denet, "eller", None) is None
+    with pytest.raises(ZeroDivisionError):
+        k.Sureli(lambda: 1 / 0, "klein")()
+    assert k.sure_dokumu(30) == {"denetçi": 6, "klein": 1, "öteki": 23}
+
+
 def test_kare_adimi_kesilecegi_saniyeyi_bilir_ve_suresi_notta_yazar(tmp_path):
     cagri = []
 
     def calistir(cmd, zaman, ortam):
         if cmd[0] != "bash":
             cagri.append((cmd[cmd.index("--sure") + 1], zaman))
-            Path(cmd[cmd.index("--sonuc") + 1]).write_text(json.dumps({"kareler": ["x"] * 2, "benzerlik": [0.6, 0.8], "sn": 512, "sigmayan": 1,
+            Path(cmd[cmd.index("--sonuc") + 1]).write_text(json.dumps({"kareler": ["x"] * 2, "benzerlik": [0.6, 0.8], "sn": 512, "sureler": {"klein": 200, "denetçi": 90}, "sigmayan": 1,
                                                                        "gercek": {"kare": 2, "yuz": 1, "el": 0, "supheli_el": 3, "dustu": False}}))
         return 0, "ok"
     notlar = []
     assert u.sahne_kareleri("a ||| b", True, 1, str(tmp_path), calistir, notlar)
     assert len(cagri) == 1 and float(cagri[0][0]) == cagri[0][1] == 1500
-    assert notlar == ["2 sahne tek ana görselden (benzerlik 0.60-0.80), 512 sn, süre daraldığı için 1 sahnede daha az deneme",
+    assert notlar == ["2 sahne tek ana görselden (benzerlik 0.60-0.80), 512 sn (klein 200, denetçi 90), süre daraldığı için 1 sahnede daha az deneme",
                       "2 kare gerçek fotoğraf modelinden geçti, 1 küçük yüz yakından çizildi, 3 el düzgün çıkmadı"]
 
 

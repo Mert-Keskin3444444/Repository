@@ -43,6 +43,7 @@ def haller(tarif, *olaylar):
     ("the book, a thick closed leather book with a gold clasp.", "the book, an open thick leather book, its two facing pages covered in small print."),
     ("the diary, a small red diary.", "the diary, an open small red diary, its two facing pages covered in handwriting."),
     ("the fan, a folded red silk fan with gold birds.", "the fan, an open red silk fan with gold birds, spread wide."),
+    ("the locket, a small gold locket on a thin chain.", ""),        # açık anlatılınca iki ayrı parçaya bölündü
     ("the box, an open wooden box.", ""),
     ("the lantern, a brass lantern.", ""),
     ("the envelope, a sealed white envelope.", ""),

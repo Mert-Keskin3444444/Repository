@@ -39,7 +39,7 @@ def _halleri(tarif: str) -> tuple[str, str]:
     m = re.match(r"([^,]+,\s*)(?:an?|one)\s+(.+?)[.\s]*$", tarif.strip(), re.I | re.S)
     if not m or _ACIK.search(tarif):
         return "", ""
-    tur = next((t for t, x in (("yazili", _YAZILI), ("kagit", _KAGIT), ("kapakli", _KAPAKLI), ("kitap", _KITAP), ("oteki", "locket|umbrella|parasol|fan")) if re.fullmatch(rf"(?:{x})", ad)), "")
+    tur = next((t for t, x in (("yazili", _YAZILI), ("kagit", _KAGIT), ("kapakli", _KAPAKLI), ("kitap", _KITAP), ("oteki", "umbrella|parasol|fan")) if re.fullmatch(rf"(?:{x})", ad)), "")
     if not tur:
         return "", ""
     if tur == "yazili":     # "An open, unfolded yellowed paper letter with a broken red wax seal" yine mühürlü bir zarf çizdirdi
@@ -52,7 +52,7 @@ def _halleri(tarif: str) -> tuple[str, str]:
     if tur == "kitap":          # "an open thick leather book with a gold clasp" tokasından tutulu, kapalı bir kitap çizdirdi
         sayfa = "handwriting" if ad in ("diary", "journal", "notebook") else "old photographs" if ad == "album" else "pencil drawings" if ad == "sketchbook" else "small print"
         return f"{m[1]}an open {_TOKA.sub('', govde)}, its two facing pages covered in {sayfa}.", kapanan
-    return f"{m[1]}an open{', unfolded' * (tur == 'kagit')} {govde}{ {'kapakli': ', its lid raised'}.get(tur) or {'fan': ', spread wide', 'locket': ', its two halves side by side'}.get(ad, '') }.", kapanan
+    return f"{m[1]}an open{', unfolded' * (tur == 'kagit')} {govde}{', its lid raised' * (tur == 'kapakli')}{', spread wide' * (ad == 'fan')}.", kapanan
 
 
 # "Is the box in this image open?" kapalı kutuya 0,01, açığa en az 0,92; şemsiyede 0,00 ve 0,93. Mektupta "open" ayırmaz (0,29-0,85), mühürlü zarf ayırır: 0,68-0,97 ve en çok 0,11

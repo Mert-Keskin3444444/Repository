@@ -201,6 +201,7 @@ def sahne_kareleri(prompt, dikey, tohum, klasor, calistir, notlar, referans: str
             ayni = [p for i, p in enumerate(puan) if not any(yeni[i:i + 1] + ayrinti[i:i + 1])]     # yeni yerde ve ayrıntıda tam kadraj puanı ölçü değil
             notlar.append(f"{len(puan)} sahne tek ana görselden" + (f" (benzerlik {min(ayni):.2f}-{max(ayni):.2f})" if ayni else "")
                           + (f", {sum(yeni)} yeni yer" if any(yeni) else "") + (f", {cizim['sn']} sn" if cizim.get("sn") else "")
+                          + (f" ({', '.join(f'{ad} {x}' for ad, x in cizim['sureler'].items())})" if cizim.get("sureler") else "")
                           + (f", süre daraldığı için {cizim['sigmayan']} sahnede daha az deneme" if cizim.get("sigmayan") else ""))
             if son_kare:
                 notlar.append(f"{sum(map(bool, cizim.get('sonlar') or []))} sahnenin son karesi de çizildi")
