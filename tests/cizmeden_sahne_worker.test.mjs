@@ -115,7 +115,7 @@ test("sahne seçilir, istek yazılır, taslağı gelir; yalnız Sıraya Koy kuyr
   await b.dokun(`${KOMUT} sahne 2 yaz`);
   assert.equal(b.tg.at(-1).reply_markup.force_reply, true);
   m = await b.yanitla("zincir yerine çan çıkarsın", b.tg.at(-1).text);
-  assert.match(m.text, /hızlı taslaktır[\s\S]*<b>2\. sahne<\/b> baştan çizilir, isteğin: zincir yerine çan çıkarsın[\s\S]*Yaklaşık 15 dakika[\s\S]*gizli yüklenir/);
+  assert.match(m.text, /hızlı taslaktır[\s\S]*<b>2\. sahne<\/b> baştan çizilir, isteğin: zincir yerine çan çıkarsın[\s\S]*Yaklaşık 6 dakika[\s\S]*gizli yüklenir/);
   assert.equal(b.tg.filter((x) => x.form).length, 1, "taslak yollandı");
   assert.match(b.cizilen.at(-1), /brass bell/);
   assert.match(b.istemler[0], /seslendirme bu sahnede değişmez/);
