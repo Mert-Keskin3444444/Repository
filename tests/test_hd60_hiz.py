@@ -193,6 +193,29 @@ def test_cizilen_doku_buyutulmus_kareye_islenir_bozuk_plan_videoyu_dusurmez(tmp_
     assert ince["plan"] > 1.5 * ince["bozuk"]
 
 
+def test_4k_60_fps_videoda_da_doku_islenir(tmp_path, monkeypatch):
+    """Çizimler kaynağın karelerine bağlıdır: 4K'da ara kareler önce üretilince insanlar boyalı tenle, portresinden kayan yüzle kalıyordu."""
+    import cv2
+    sys.path.insert(0, str(RUNPOD))
+    import doku_tazele
+    monkeypatch.setattr(doku_tazele, "_yuz_bulucu", lambda: lambda k, esik: [])
+    giris, plan = tmp_path / "x.mp4", tmp_path / "plan"
+    _kaynak(giris, n=4, ses=False)
+    assert doku_tazele.planla(str(giris), str(plan)) >= 2
+    for g in plan.glob("g_*.png"):
+        cv2.imwrite(str(plan / g.name.replace("g_", "o_")), cv2.imread(str(g)))
+    rife = tmp_path / "rife.py"                                               # ara kare ağının yerine: gelen kareleri sayar
+    rife.write_text("import sys\nn = len(sys.stdin.buffer.read())\nopen(sys.argv[sys.argv.index('--out') + 1], 'w').write('x')\n"
+                    "print('RIFE', n / (3840 * 2160 * 3), *sys.argv, flush=True)\n")
+    yonelt = (f"import sys, subprocess\nsys.path.insert(0, {str(RUNPOD)!r})\nimport doku_tazele\ndoku_tazele.yeni_yuz_bulan = lambda: None\nasil = subprocess.Popen\n"
+              f"class Popen(asil):\n    def __init__(self, k, *a, **e):\n        super().__init__([{str(rife)!r} if 'rife_interp' in str(x) else x for x in k], *a, **e)\n"
+              "subprocess.Popen = Popen\n")
+    r = subprocess.run([sys.executable, "-c", yonelt + _SAHTE, "--video", str(giris), "--out", str(tmp_path / "y.mp4"), "--hedef", "4k", "--fps", "60",
+                        "--doku", str(plan)], capture_output=True, text=True, cwd=tmp_path, timeout=600)
+    komut = next((x for x in r.stdout.splitlines() if x.startswith("RIFE")), r.stdout + r.stderr)
+    assert komut.startswith("RIFE 4.0 ") and "--ham 3840x2160" in komut and "--fps 60" in komut and "DOKU=4,0" in r.stdout, r.stdout + r.stderr
+
+
 def test_netlestirilen_etiketsiz_kopya_once_rife_giderse_rengi_kaymaz(tmp_path):
     """Kopya etiketsiz RGB'dir: büyütmeden önceki RIFE'a asıl videonun matrisi verilmezse kareler koyulaşıp yeşile kayar."""
     (tmp_path / "sahte").mkdir()
@@ -331,7 +354,7 @@ _RIFE_REPO = next((p for p in (os.environ.get("RIFE_REPO"), "/tmp/rife_test/Prac
 
 def test_4k_fps_yukseltme_buyutmeden_once_kaynakta():
     h = (RUNPOD / "hd60.py").read_text(encoding="utf-8")
-    assert '(a.hedef == "4k" and abs(a.fps - src_fps) >= 0.01)' in h
+    assert '(a.hedef == "4k" and not a.doku and abs(a.fps - src_fps) >= 0.01)' in h
 
 
 @pytest.mark.skipif(_RIFE_REPO is None, reason="RIFE modeli yok (tests/rife_60fps.sh indirir)")

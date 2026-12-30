@@ -343,14 +343,27 @@ def test_yeniden_cizim_duserse_video_onsuz_cikar(yeniden):
     assert adimlar == sorted([*HEPSI, "rife_interp.py"]) and not any("çizildi" in n or "tazelendi" in n for n in notlar)
 
 
-def test_cizgi_film_4k_ve_kapali_ayar_yeniden_cizdirmez(yeniden, monkeypatch):
+def test_cizgi_film_ve_kapali_ayar_yeniden_cizdirmez_4k_cizdirir(yeniden, monkeypatch):
     assert yeniden(gercekci=False)[0] == ["hd60.py"]
-    adimlar, _, k = yeniden(coz="4k")                               # 4K'da ara kareler büyütmeden önce üretilir, kare numaraları tutmaz
-    assert "planla doku" not in adimlar and "--hizli-yama" in k["hd60.py"]
+    adimlar, _, k = yeniden(coz="4k")
+    assert adimlar == HEPSI and {"--hizli-yama", "--doku"} <= {*k["hd60.py"]}
+    k2 = yeniden()[2]                                                # çizim büyütmeden önce, kaynağın boyunda: 4K'da da aynı komutlar
+    assert all(k[x] == k2[x] for x in HEPSI if x != "hd60.py")
     monkeypatch.setenv("MERT_HIZLI_CIZ", "0")
     assert "planla hizli" not in yeniden()[0]
     monkeypatch.setenv("MERT_DOKU", "0")
     assert yeniden(net="HAREKET_NET=240,0")[:2] == (["hd60.py"], [])
+
+
+def test_en_uzun_4k_video_isin_suresine_sigar():
+    """Botun en uzun videosu 30 saniye. Görüntüsü 29 Aralık'ta kartta saniye başına 130 sn sürdü; 4K büyütmenin sınırı adımınkidir (3600 sn)."""
+    sys.path.insert(0, str(u.KOK / "runpod"))
+    import doku_tazele
+    import otonom_daemon
+    ayar = (u.KOK / "telegram/ayar.js").read_text(encoding="utf-8")
+    en_uzun = max(int(x) for x in re.search(r"sure: \{.*?\[([\d, ]+)\]", ayar)[1].split(","))
+    yukleme = 300
+    assert en_uzun == 30 and en_uzun * (130 + doku_tazele.SURE_KAT) + yukleme + 3600 + u.SON_ADIMLAR_SN < otonom_daemon.IS_SINIRI_SEC
 
 
 @pytest.mark.parametrize("w,h,buyutulur", [(468, 832, True), (832, 468, True), (704, 1280, False), (1280, 704, False)])
