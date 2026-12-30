@@ -524,3 +524,24 @@ test("ton sözü gündüz ışığını silmez, kızak ayakta durmaz, uzaktaki k
   // Kapı gibi ayakta duran eşyanın boyu değişmez.
   assert.match(yaz(undefined, { nesne: { ad: "the wooden shield", tarif: "a wooden shield made of dark pine, roughly man-high, with thick hemp ropes" }, orta: "She drags the wooden shield through the deep snow, shoulders heaving" })[1], /roughly man-high/);
 });
+
+test("konunun istemediği maske yüzü örtmez, avuç içi bebek düzgün yazılır, çarşıdaki yıkık dükkânın içi sokak olmaz", () => {
+  const CARSI = "Street of the Ottoman bazaar, cobblestone ground covered in ash, wooden shop structures with carved facades, the burning bazaar stands on the right, the smoke-filled alley lies on the left, daytime with a heavy grey sky";
+  const KADIN = "A woman in her early 20s, slender build, olive skin, dark brown eyes, thick raven hair tucked under a mask, wearing a long coarse linen tunic, charcoal grey wool trousers and worn leather boots";
+  const BEBEK = { ad: "the rag doll", tarif: "a palm-sized, tattered cloth doll made of faded cream linen with mismatched button eyes" };
+  const DUKKAN = "Inside the ruined shop, charred timber and floating ash";
+  const yaz = (karakter = KADIN, konu = "Genç bir kadın tulumbacı kılığına girip kardeşini kurtarır") => olc({ ...paket({ dunya: CARSI, karakter, nesne: BEBEK }), sahneler: [
+    ["", "She runs from left to right toward the burning bazaar, the rag doll against her chest, eyes narrowed behind the tulumbacı mask"],
+    [DUKKAN, "She pushes through the collapsing wooden beams, shoulders heaving, the charred timber cracking over the shop"],
+    [DUKKAN, "She pulls the rag doll away from the heat, moving toward the exit with a sudden burst of speed. Ash swirls around her"],
+  ].map(([yer, x], i) => ({ yer, ara: "", seslendirme: paket().sahneler[i].seslendirme, prompt: `${x}. Waist-up medium tracking shot, 35mm lens` })) }, "tarih", konu).sahneler.map((x) => x.prompt);
+  const a = yaz();
+  assert.ok(a.every((x) => x.includes("raven hair tucked under a plain cloth cap, wearing") && !/mask/.test(x)), a[0]);
+  assert.match(a[0], /against her chest, eyes narrowed\./);
+  assert.match(a[0], /the rag doll, a palm-sized, tattered cloth doll/);
+  assert.match(a[2], /Inside the ruined shop/);
+  // Yüzü örten parça tek başına düşer; konunun istediği, işin gereği olan ve mecaz olan maske kalır.
+  assert.match(yaz(KADIN.replace("hair tucked under a mask", "hair, a black cloth mask covering her mouth and nose"))[0], /thick raven hair, wearing a long/);
+  assert.match(yaz(undefined, "Maskeli kadın tulumbacı kardeşini kurtarır")[0], /tucked under a mask[\s\S]*behind the tulumbac[ıi] mask/);
+  assert.match(yaz(KADIN.replace("tucked under a mask", "tied back, a clear diving mask"))[0], /a clear diving mask/);
+});
