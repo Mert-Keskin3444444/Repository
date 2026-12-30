@@ -1,20 +1,22 @@
 // Boş H100 bekleyişi: iş kuyrukta durur, zamanlayıcı dener, kart boşalınca pod bir kez açılır. İş kalmadıysa ya da Mert vazgeçtiyse pod açılmamalı.
 import "./ozelliksiz.mjs";
 import assert from "node:assert/strict";
-import { createHmac } from "node:crypto";
+import { createHash, createHmac } from "node:crypto";
 import { mock, test } from "node:test";
+import { nesneTaklit } from "./nesne_taklit.mjs";
 import { podAcan, runpodTaklit } from "./runpod_taklit.mjs";
 
-const worker = (await import("../video/telegram/cloudflare_worker.js")).default;
+const { yazimSonucu } = await import("../video/telegram/otopilot_durum.js");
+const { default: worker, SenaryoYazari } = await import("../video/telegram/cloudflare_worker.js");
 const BASLIK = { "X-Telegram-Bot-Api-Secret-Token": createHmac("sha256", "T").update("mert-engine-webhook-v1").digest("hex") };
 const DK = 60000, YOK = [400, "There are no longer any instances available with the requested specifications."];
 const IS = { id: "a", konu: "x", baslik: "Fener", sahne_promptlari: ["p"], seslendirmeler: ["s"], sure: 15, cozunurluk: "720p60" };
 
-function kur({ kv = {}, bakiye = 100, gql = null } = {}) {
+function kur({ kv = {}, bakiye = 100, gql = null, ortam = {} } = {}) {
   const store = new Map(Object.entries({ uret_kuyruk: [IS], nobetci: { ts: Date.now() + 30 * 24 * 60 * DK, youtube: "acik" }, ...kv }).map(([k, v]) => [k, typeof v === "string" ? v : JSON.stringify(v)]));
   const tg = [], runpod = [], b = { store, tg, pods: [], hata: { ac: YOK } };
   const env = {
-    TELEGRAM_BOT_TOKEN: "T", TELEGRAM_USER_ID: "42", RUNPOD_API_KEY: "K", GROQ_API_KEY: "G", YOUTUBE_CLIENT_ID: "c", YOUTUBE_CLIENT_SECRET: "s", YOUTUBE_REFRESH_TOKEN: "r",
+    TELEGRAM_BOT_TOKEN: "T", TELEGRAM_USER_ID: "42", RUNPOD_API_KEY: "K", GROQ_API_KEY: "G", YOUTUBE_CLIENT_ID: "c", YOUTUBE_CLIENT_SECRET: "s", YOUTUBE_REFRESH_TOKEN: "r", ...ortam,
     CHAT_MEMORY: {
       get: async (k, o) => { const v = store.get(k) ?? null; return v && (o?.type || o) === "json" ? JSON.parse(v) : v; },
       put: async (k, v) => void store.set(k, v),
@@ -28,12 +30,14 @@ function kur({ kv = {}, bakiye = 100, gql = null } = {}) {
     return Response.json({});
   };
   return Object.assign(b, {
+    env,
     dokun: async (data) => {
       let p;
       await worker.fetch(new Request("https://w/", { method: "POST", headers: BASLIK, body: JSON.stringify({ callback_query: { id: "1", data, from: { id: 42 }, message: { message_id: 7, chat: { id: 42 } } } }) }), env, { waitUntil: (x) => (p = x) });
       await p;
     },
     tur: async (n = 1) => { for (let i = 0; i < n; i++) { mock.timers.setTime(Date.now() + 15 * DK); await worker.scheduled({}, env, {}); } },
+    otopilot: async () => (await (await worker.fetch(new Request("https://w/saglik", { headers: { "x-onarim": "onarim" } }), { ...env, ONARIM_OZET: createHash("sha256").update("onarim").digest("hex") }, {})).json()).otopilot,
     acilan: () => runpod.filter(podAcan).length,
     bekliyor: () => JSON.parse(store.get("pod_bekliyor") || "null"),
     haber: (desen) => tg.filter((m) => m.metod === "sendMessage" && desen.test(m.text || "")),
@@ -150,4 +154,31 @@ dene("24 saat boş kart çıkmazsa beklemek biter ve Mert'e yazılır; başka en
   await c.tur(2);
   assert.equal(c.haber(/ÜRETİM BAŞLAYAMADI/).length, 1);
   assert.equal(c.bekliyor(), null);
+});
+
+dene("deneme podu açılmadıysa nedeni /saglik'ten tek satırda okunur; konu ve pod kimliği yazılmaz", async () => {
+  const b = kur({ kv: { uret_kuyruk: [{ ...IS, deneme: true }] }, ortam: { DENEME_SAATLERI: "09:00,2026-12-30 20:10" } });
+  await b.tur();
+  assert.equal(await b.otopilot(), "deneme, bugün 0/3 pod • seans 20:10: 1. deneme 20:15, pod açılamadı • kuyruk 1 iş (1 deneme), seri 0 • hazır senaryo yok • son açma isteği 20:15: boş H100 yok");
+  b.hata = {};
+  await b.tur(2);
+  assert.match(await b.otopilot(), /bugün 1\/3 pod • seans 20:10: 2\. deneme 20:45 •[\s\S]*son açma isteği 20:45: açıldı$/);
+  const c = kur({ ortam: { DENEME_SAATLERI: "09:00,2026-12-30 20:10" } }); // kuyrukta Mert'in kendi işi var
+  await c.tur();
+  assert.match(await c.otopilot(), /kuyrukta iş olduğu için bekliyor • kuyruk 1 iş \(0 deneme\)/);
+  assert.ok(!/Fener|yeni1/.test((await b.otopilot()) + (await c.otopilot())));
+});
+
+test("senaryo yazılamayan denemede hangi modelin neden düştüğü okunur; tırnak içi ve uzun kimlik günlüğe çıkmaz", async () => {
+  const b = kur({ kv: { uret_kuyruk: [], otofabrika_mode: "on", otofabrika_kalan: "1" } });
+  b.env.YAZAR = nesneTaklit(SenaryoYazari, b.env);
+  const yaz = async () => {
+    await b.env.YAZAR.get(b.env.YAZAR.idFromName("fabrika")).fetch("https://yazar/", { method: "POST", body: JSON.stringify({ fabrika: { ac: true } }) });
+    await b.env.YAZAR.calistir();
+    return b.otopilot();
+  };
+  assert.match(await yaz(), /seri 1 • senaryo yazılamadı • son yazım (\S+ )?\d\d:\d\d: yazılamadı \([^•]*sn [^•]*\)$/);
+  assert.equal(b.acilan(), 0);
+  await yazimSonucu(b.env, "hata", ['TypeError: "Fener" org_01k3cp7mqzfrr9ty2x8v4w5n6d okunamadı']);
+  assert.match(await b.otopilot(), /: hata \(TypeError: … … okunamadı\)$/);
 });

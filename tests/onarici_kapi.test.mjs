@@ -188,6 +188,10 @@ test("kapı: korunan dosyalar, giriş kapısı ve korunan işlevlerin içi deği
   const satir = saglam[W].split("\n").findIndex((s) => s.startsWith("async function webhookGecerli")) + 2;
   assert.equal(korunanYer(saglam, { dosya: W, satir }), true);
   assert.equal(korunanYer(saglam, { dosya: DOSYA, satir: saglam[DOSYA].split("\n").indexOf(BASLIK) + 1 }), false);
+  const podAcan = saglam[W].split("\n").findIndex((s) => /await yeniPodOlustur\(env\)/.test(s));
+  const ustu = saglam[W].split("\n").slice(0, podAcan).findLastIndex((s) => /^async function /.test(s));
+  assert.match(saglam[W].split("\n")[ustu], /uretimPod/);
+  for (let s = ustu; s <= podAcan; s++) assert.equal(korunanYer(saglam, { dosya: W, satir: s + 1 }), true, "pod açan işlev korunur");
 });
 
 test("kapı: ekran ekleyen, kendi kaydını tutan zararsız değişiklik geçer", () => {
