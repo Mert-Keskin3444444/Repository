@@ -1,4 +1,5 @@
-// Boş vakitte hata arama: botun bütün ekranları gerçekte görülen eksiklerle açılır (eski kayıtta olmayan alan, boş liste, YouTube'un hata yanıtı).
+// Boş vakitte hata arama: botun bütün ekranları ve zamanlayıcısı gerçekte görülen eksiklerle çalıştırılır (eski kayıtta olmayan alan, boş liste,
+// YouTube'un ya da RunPod'un hata yanıtı).
 // Her turda başka bir dilim denenir; birkaç günde hepsi döner. Yapay zekâ harcamaz.
 import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
@@ -11,9 +12,23 @@ const HARF = "3 < 5 & <b>x</b> \"y\"";
 // Para harcatan, silen ve yapay zekâya yazdıran komutlar taranmaz: hepsi sahte dünyada çalışır ama sonuçları bir şey öğretmez.
 const ATLA = /uret_baslat|hepsinikapat|kapat |\/ac |sil|olustur|onay_pod|uret_|onizle|secim_|dizi_yaz|dizi_yeni|dizi_bolum|asistan|trend|film_kur|yukle|yayinla|yeni_pod|konusma|devam|senaryo|yorumlar/;
 
+/** Kaydın bütün alanlarının yolu; liste içindeyse ilk satırınki: [["plan"], ["hesaplar"], ["hesaplar", 0, "ad"], ...] */
+const yollar = (o, yol = []) =>
+  Array.isArray(o) ? (o[0] && typeof o[0] === "object" ? yollar(o[0], [...yol, 0]) : []) : o && typeof o === "object" ? Object.keys(o).flatMap((k) => [[...yol, k], ...yollar(o[k], [...yol, k])]) : [];
+function yolsuz(kayit, yol) {
+  const kopya = structuredClone(kayit);
+  delete yol.slice(0, -1).reduce((o, k) => o[k], kopya)[yol.at(-1)];
+  return kopya;
+}
+
 function eksikler() {
   const liste = [];
   for (const [ad, deger] of Object.entries(ornekKayit())) {
+    if (deger && typeof deger === "object" && !Array.isArray(deger)) {
+      // Tek kayıt (otopilot, hesaplar, ölçüm): alanı eksik ya da içindeki listenin ilk satırı yarım kalmış.
+      liste.push([`${ad} yok`, { kv: { [ad]: null } }]);
+      for (const yol of yollar(deger)) liste.push([`${ad}.${yol.join(".")} yok`, { kv: { [ad]: yolsuz(deger, yol) } }]);
+    }
     if (!Array.isArray(deger)) continue;
     liste.push([`${ad} boş`, { kv: { [ad]: [] } }], [`${ad} yok`, { kv: { [ad]: null } }]);
     for (const alan of new Set(deger.flatMap(Object.keys))) {
@@ -23,20 +38,23 @@ function eksikler() {
       if (typeof deger[0][alan] === "string") liste.push([`${ad}.${alan} işaretli yazı`, degis((x) => ({ ...x, [alan]: HARF }))]);
     }
   }
+  for (const x of ornekDis().filter((y) => y.metot === "GET" && y.url.includes("runpod.io"))) {
+    const ad = x.url.split("/v2/")[1], govde = JSON.parse(x.govde);
+    const degis = (g, durum = 200) => ({ dis: Array(6).fill({ ...x, durum, govde: typeof g === "string" ? g : JSON.stringify(g) }) });
+    liste.push([`${ad} hata`, degis({ error: "internal" }, 500)], [`${ad} bozuk yanıt`, degis("<html>502</html>", 502)], [`${ad} liste yok`, degis({})]);
+    for (const yol of yollar(govde)) liste.push([`${ad}.${yol.join(".")} yok`, degis(yolsuz(govde, yol))]);
+  }
   for (const x of ornekDis().filter((y) => y.metot === "GET" && y.url.includes("googleapis.com/youtube"))) {
     const ad = x.url.split("/").pop(), govde = JSON.parse(x.govde);
     const degis = (g) => ({ dis: Array(6).fill({ ...x, govde: JSON.stringify(g) }) });
     liste.push([`${ad} hata`, degis({ error: { code: 403, message: "quotaExceeded" } })], [`${ad} boş`, degis({ items: [] })], [`${ad} liste yok`, degis({})]);
-    const alt = (o, yol = []) => (o && typeof o === "object" && !Array.isArray(o) ? Object.keys(o).flatMap((k) => [[...yol, k], ...alt(o[k], [...yol, k])]) : []);
-    for (const yol of alt(govde.items[0])) {
-      if (yol.length === 1 && yol[0] === "id") continue;
-      const kopya = structuredClone(govde);
-      delete yol.slice(0, -1).reduce((o, k) => o[k], kopya.items[0])[yol.at(-1)];
-      liste.push([`${ad}.${yol.join(".")} yok`, degis(kopya)]);
-    }
+    for (const yol of yollar(govde.items[0])) if (yol.length > 1 || yol[0] !== "id") liste.push([`${ad}.${yol.join(".")} yok`, degis({ ...govde, items: [yolsuz(govde.items[0], yol), ...govde.items.slice(1)] })]);
   }
   return liste;
 }
+
+const SAATLI = "⏰"; // ekran değil, botun dakikada bir çalışan zamanlayıcısı: hatası Mert'e görünmez, işi sessizce durdurur
+const kasetKur = (dokun, ek) => ({ ...(dokun === SAATLI ? ornekKaset({}, { ...ek, tur: "zaman" }) : ornekKaset({ dokun }, ek)), tara: true });
 
 /** Sağlam kayıtla erişilebilen ekranlar. */
 async function ekranlar(klasor) {
@@ -52,16 +70,16 @@ async function ekranlar(klasor) {
 /** tur: kaçıncı tarama. bilinen: defterdeki imzalar. secilen: yalnız bu ekranlar. Dönen: { imza, yer, tara, kaset } ya da null. */
 export async function hataAra(dosyalar, tur, bilinen = [], secilen = null) {
   return kopyada(dosyalar, async (klasor) => {
-    const komutlar = secilen || (await ekranlar(klasor)), eksik = eksikler();
+    const komutlar = secilen || [SAATLI, ...(await ekranlar(klasor))], eksik = eksikler();
     const hepsi = komutlar.flatMap((dokun) => eksik.map(([ad, ek]) => ({ dokun, ad, ek, sira: createHash("sha1").update(dokun + ad).digest("hex") }))).sort((a, b) => (a.sira < b.sira ? -1 : 1));
     const bas = (tur * DILIM) % hepsi.length;
     const dilim = [...hepsi, ...hepsi].slice(bas, bas + DILIM);
     let bulunan = null;
     await yanYana(dilim, async (x) => {
       if (bulunan) return;
-      const kaset = { ...ornekKaset({ dokun: x.dokun }, x.ek), tara: true };
+      const kaset = kasetKur(x.dokun, x.ek);
       const hata = (await oynat(klasor, kaset)).hatalar.find((h) => h.imza && !bilinen.includes(h.imza));
-      if (hata) bulunan ||= { imza: hata.imza, yer: `${x.dokun.split(" ")[0]} (${x.ad})`, tara: { dokun: x.dokun, ad: x.ad }, kaset: { ...kaset, hata } };
+      if (hata) bulunan ||= { imza: hata.imza, yer: `${x.dokun === SAATLI ? "Zamanlayıcı" : x.dokun.split(" ")[0]} (${x.ad})`, tara: { dokun: x.dokun, ad: x.ad }, kaset: { ...kaset, hata } };
     });
     return bulunan;
   });
@@ -71,7 +89,7 @@ export async function hataAra(dosyalar, tur, bilinen = [], secilen = null) {
 export async function yenidenBul(dosyalar, { dokun, ad }) {
   const ek = eksikler().find(([x]) => x === ad)?.[1];
   if (!ek) return null;
-  const kaset = { ...ornekKaset({ dokun }, ek), tara: true };
+  const kaset = kasetKur(dokun, ek);
   const hata = (await kopyada(dosyalar, (klasor) => oynat(klasor, kaset))).hatalar.find((h) => h.imza);
   return hata ? { ...kaset, hata } : null;
 }

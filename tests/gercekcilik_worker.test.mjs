@@ -221,10 +221,10 @@ test("içi anlatılan yapıya doğru giden kahraman dışarıda çizilir; havas�
   assert.match(x.sahneler[0].prompt, /Elsewhere, on the rocky red plain outside the geodesic glass greenhouse on Mars, in a dust storm/);
   assert.ok(x.sahneler.every((y) => y.prompt.includes("a clear glass space helmet sealed to the collar")) && /Interior of a geodesic/.test(x.sahneler[1].prompt), x.metin);
   // İnce tulum kalın uzay giysisi olur; rengi, işareti, çizmesi kalır. Zaten kalın yazılan ve Mert'in kendisinin tulum istediği giysi değişmez.
-  assert.ok(x.sahneler.every((y) => y.prompt.includes("wearing a thick sand-colored spacesuit with quilted padding and ribbed joints at the elbows and knees")) && !/jumpsuit/.test(x.metin), x.metin);
+  assert.ok(x.sahneler.every((y) => y.prompt.includes("wearing a thick sand-colored spacesuit with quilted padding, ribbed joints at the elbows and knees and a life-support pack on the back")) && !/jumpsuit/.test(x.metin), x.metin);
   for (const [once, sonra] of [
-    ["a fitted white pressure suit with orange shoulder stripes, grey gloves", "a thick white spacesuit with orange shoulder stripes, quilted padding and ribbed joints at the elbows and knees, grey gloves"],
-    ["a navy blue jumpsuit, dark utility trousers, and black boots", "a thick navy blue spacesuit with quilted padding and ribbed joints at the elbows and knees, and black boots"],
+    ["a fitted white pressure suit with orange shoulder stripes, grey gloves", "a thick white spacesuit with orange shoulder stripes, quilted padding, ribbed joints at the elbows and knees and a life-support pack on the back, grey gloves"],
+    ["a navy blue jumpsuit, dark utility trousers, and black boots", "a thick navy blue spacesuit with quilted padding, ribbed joints at the elbows and knees and a life-support pack on the back, and black boots"],
     ["a bulky white space suit, grey gloves", "a bulky white space suit, grey gloves"], ["a dark blue suit and a tie", "a dark blue suit and a tie"],
   ]) assert.ok(yaz(kosan, { karakter: KADIN.replace(/a sand-colored.*$/, once) }).metin.includes(sonra), once);
   assert.match(yaz(kosan, {}, "Mars'ta tulumlu astronot kadın serasını korur").metin, /canvas jumpsuit/);
@@ -457,7 +457,7 @@ test("on dört yaşındaki çırak yetişkin çizilmez, onarılan uçurtma yırt
   // Yırtığı hiçbir sahne söylemiyorsa ya da onarılmıyorsa tarif kalır; karşıdaki balkon başka yerdir.
   assert.match(yaz({}, ["He leans hard against the stone railing, pulling the thread", "He pulls the thread through the torn silk, shoulders heaving", "He throws the silk kite into the wind, arms swinging up"])[0], /a large, torn orange silk kite/);
   assert.match(yaz({}, undefined, ["", "Elsewhere, on the opposite stone balcony", ""])[1], /opposite stone balcony/);
-  for (const [once, sonra] of [["A woman in her 25s, tall build", "A 25-year-old woman, tall build"], ["A man in his 82s, thin build", "An 82-year-old man, thin build"], ["A man in his early teens, slender build", "A boy in his early teens, slender build"], ["A man in his early 40s, broad build", "A man in his early 40s, broad build"], ["A woman in her late teens, slim build", "A woman in her late teens, slim build"],
+  for (const [once, sonra] of [["A woman in her 25s, tall build", "A 25-year-old woman, tall build"], ["A man in his 82s, thin build", "An 82-year-old man, thin build"], ["A man in his early teens, slender build", "A boy in his early teens, slender build"], ["A boy in his 7th year, slender build", "A 7-year-old boy, slender build"], ["An old woman in her 81st year, thin build", "An 81-year-old woman, thin build"], ...["A student in his 3rd year", "A soldier in his 5th year", "A doctor in her 6th year", "A prisoner in his 12th year", "A sailor in his 20th year", "A man in his 5th year"].map((x) => [`${x}, slender build`, `${x}, slender build`]), ["A man in his early 40s, broad build", "A man in his early 40s, broad build"], ["A woman in her late teens, slim build", "A woman in her late teens, slim build"],
     ["An old woman in her 82s, thin build", "An 82-year-old woman, thin build"], ["A young fisherman in his 14s, slender build", "A 14-year-old boy, slender build"], ["A young apprentice in his 16s, slender build", "A 16-year-old apprentice boy, slender build"]])
     assert.ok(yaz({ karakter: CIRAK.replace("A man in his 14s, slender build", once) })[0].startsWith(sonra), once);
   // "Eyes fixed ahead" ya da başka eşyanın onarılması atkının yırtığını silmez.
@@ -485,6 +485,8 @@ test("tamirci sahnesi yağmurlu sokağa taşınmaz, yatakta uyuyan dede saatçin
   const yaz = (cumleler = [KOSAR, TEZGAH, YATAK], { yerler = ["", "Inside the small dark workshop, wooden counters and cluttered tools", "Inside the dim bedroom, soft shadows and a heavy wooden bed"], ikinci = SAATCI, dunya = SOKAK } = {}) =>
     olc({ ...paket({ dunya, karakter: KIZ, ikinci, nesne: { ad: "the vintage watch", tarif: "a palm-sized circular brass timepiece with a cracked glass face" } }), sahneler: cumleler.map((x, i) => ({ yer: yerler[i], ara: "", seslendirme: paket().sahneler[i].seslendirme, prompt: `${x}. Waist-up medium shot, 50mm lens` })) }, "duygu", "Genç kız, hasta dedesinin eski saatini gece yağmurunda kapı kapı dolaşıp tamir ettirir");
   const a = yaz(), s = a.sahneler.map((x) => x.prompt);
+  // "The dry river bed" yatak değildir.
+  assert.match(yaz([KOSAR, TEZGAH, "She runs along the dry river bed laughing, the watch high in her hand"]).sahneler[2].prompt, /cobblestone street/);
   assert.match(s[1], /Inside the small dark workshop/);
   assert.doesNotMatch(s[1], /cobblestone/);
   assert.match(s[2], /Inside the dim bedroom/);
@@ -523,4 +525,28 @@ test("ton sözü gündüz ışığını silmez, kızak ayakta durmaz, uzaktaki k
   assert.match(yaz("She lifts the rope high, laughing", { orta: "She pulls the sled into the village, shoulders heaving" })[1], /The wreckage of a plane/);
   // Kapı gibi ayakta duran eşyanın boyu değişmez.
   assert.match(yaz(undefined, { nesne: { ad: "the wooden shield", tarif: "a wooden shield made of dark pine, roughly man-high, with thick hemp ropes" }, orta: "She drags the wooden shield through the deep snow, shoulders heaving" })[1], /roughly man-high/);
+});
+
+test("konunun istemediği maske yüzü örtmez, avuç içi bebek düzgün yazılır, çarşıdaki yıkık dükkânın içi sokak olmaz", () => {
+  const CARSI = "Street of the Ottoman bazaar, cobblestone ground covered in ash, wooden shop structures with carved facades, the burning bazaar stands on the right, the smoke-filled alley lies on the left, daytime with a heavy grey sky";
+  const KADIN = "A woman in her early 20s, slender build, olive skin, dark brown eyes, thick raven hair tucked under a mask, wearing a long coarse linen tunic, charcoal grey wool trousers and worn leather boots";
+  const BEBEK = { ad: "the rag doll", tarif: "a palm-sized, tattered cloth doll made of faded cream linen with mismatched button eyes" };
+  const DUKKAN = "Inside the ruined shop, charred timber and floating ash";
+  const yaz = (karakter = KADIN, konu = "Genç bir kadın tulumbacı kılığına girip kardeşini kurtarır") => olc({ ...paket({ dunya: CARSI, karakter, nesne: BEBEK }), sahneler: [
+    ["", "She runs from left to right toward the burning bazaar, the rag doll against her chest, eyes narrowed behind the tulumbacı mask"],
+    [DUKKAN, "She pushes through the collapsing wooden beams, shoulders heaving, the charred timber cracking over the shop"],
+    [DUKKAN, "She pulls the rag doll away from the heat, moving toward the exit with a sudden burst of speed. Ash swirls around her"],
+  ].map(([yer, x], i) => ({ yer, ara: "", seslendirme: paket().sahneler[i].seslendirme, prompt: `${x}. Waist-up medium tracking shot, 35mm lens` })) }, "tarih", konu).sahneler.map((x) => x.prompt);
+  const a = yaz();
+  assert.ok(a.every((x) => x.includes("raven hair tucked under a plain cloth cap, wearing") && !/mask/.test(x)), a[0]);
+  assert.match(a[0], /against her chest, eyes narrowed\./);
+  assert.match(a[0], /the rag doll, a palm-sized, tattered cloth doll/);
+  assert.match(a[2], /Inside the ruined shop/);
+  // Sesin kendisi çizilmez: "The sound vibrates through the air" cümlesi yer tutar, müzik kutusu kalır.
+  const ses = olc(paket({}, { prompt: "He blows the silver whistle, cheeks puffed out. The sound vibrates through the air as dust dances. The music box stands on the crate. Waist-up medium shot, 35mm lens" })).metin;
+  assert.ok(!/The sound/.test(ses) && /The music box stands/.test(ses), ses);
+  // Yüzü örten parça tek başına düşer; konunun istediği, işin gereği olan ve mecaz olan maske kalır.
+  assert.match(yaz(KADIN.replace("hair tucked under a mask", "hair, a black cloth mask covering her mouth and nose"))[0], /thick raven hair, wearing a long/);
+  assert.match(yaz(undefined, "Maskeli kadın tulumbacı kardeşini kurtarır")[0], /tucked under a mask[\s\S]*behind the tulumbac[ıi] mask/);
+  assert.match(yaz(KADIN.replace("tucked under a mask", "tied back, a clear diving mask"))[0], /a clear diving mask/);
 });

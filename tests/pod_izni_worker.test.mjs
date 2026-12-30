@@ -10,9 +10,9 @@ import { podAcan, runpodTaklit } from "./runpod_taklit.mjs";
 const { default: worker } = await import("../video/telegram/cloudflare_worker.js");
 const is = (id) => ({ id, konu: "Kapı", baslik: "Kapı", tarz: "Anime", sahne_promptlari: ["p"], seslendirmeler: ["s"], sure: 5 });
 
-function kur(kv = {}) {
+function kur(kv = {}, pods = [{ id: "eski1", name: "mert-engine-a40-auto", desiredStatus: "EXITED" }]) {
   const store = new Map(Object.entries(kv).map(([k, v]) => [k, typeof v === "string" ? v : JSON.stringify(v)]));
-  const runpod = [], tg = [];
+  const runpod = [], tg = [], sorulan = [];
   const env = {
     TELEGRAM_BOT_TOKEN: "T", TELEGRAM_USER_ID: "42", RUNPOD_API_KEY: "K", GROQ_API_KEY: "G", YOUTUBE_CLIENT_ID: "i", YOUTUBE_CLIENT_SECRET: "s", YOUTUBE_REFRESH_TOKEN: "r",
     CHAT_MEMORY: {
@@ -24,19 +24,21 @@ function kur(kv = {}) {
   globalThis.fetch = async (url, init = {}) => {
     url = String(url);
     // Kapalı üretim podu listede duruyor: yalnız "yeni pod" değil, onu sürdürmek de açmaktır.
-    if (url.includes("runpod.io")) return runpodTaklit(url, init, runpod, { pods: [{ id: "eski1", name: "mert-engine-a40-auto", desiredStatus: "EXITED" }] });
+    if (url.includes("runpod.io")) return runpodTaklit(url, init, runpod, { pods });
     if (url.includes("oauth2.googleapis.com")) return Response.json({ access_token: "x" }); // YouTube kopuksa pod Mert'e sorulmadan açılmaz
+    if (url.includes("groq.com") && String(init.body).includes("Sen Mert'in Telegram botundaki")) return sorulan.push(init.body), Response.json({ choices: [{ message: { content: "Tamam." } }] });
     if (url.includes("api.telegram.org")) tg.push({ metod: url.split("/").pop(), ...JSON.parse(init.body || "{}") });
     return Response.json(url.includes("api.telegram.org") ? { ok: true, result: { message_id: 1, url: "https://w/" } } : {});
   };
-  const dokun = async (data, kim = 42) => {
-    let biten;
-    const govde = { callback_query: { id: "1", data, from: { id: kim }, message: { message_id: 7, chat: { id: kim } } } };
+  const gonder = async (govde) => {
+    const biten = [];
     const headers = { "X-Telegram-Bot-Api-Secret-Token": createHmac("sha256", "T").update("mert-engine-webhook-v1").digest("hex") };
-    await worker.fetch(new Request("https://w/", { method: "POST", headers, body: JSON.stringify(govde) }), env, { waitUntil: (p) => (biten = p) });
-    await biten;
+    await worker.fetch(new Request("https://w/", { method: "POST", headers, body: JSON.stringify(govde) }), env, { waitUntil: (p) => biten.push(p) });
+    await Promise.all(biten);
   };
-  return { env, store, runpod, tg, dokun, acan: () => runpod.filter(podAcan).length };
+  const dokun = (data, kim = 42) => gonder({ callback_query: { id: "1", data, from: { id: kim }, message: { message_id: 7, chat: { id: kim } } } });
+  const yaz = (text) => gonder({ message: { text, from: { id: 42 }, chat: { id: 42 } } });
+  return { env, store, runpod, tg, sorulan, dokun, yaz, acan: () => runpod.filter(podAcan).length };
 }
 
 test("zamanlayıcı iki gün boyunca hiçbir saatte pod açmaz: kuyruk dolu, iş yarım, üretim saati gelmiş, fabrika açık kalmış", async (t) => {
@@ -93,4 +95,37 @@ test("site de Mert'in kapısından geçer: girişsiz istek ve Araçlar'ın okuma
   assert.equal(b.acan(), 0);
   assert.ok((await istek("ekran", { komut: "/uret_baslat" }, oturum)).ok);
   assert.ok(b.acan() >= 1);
+});
+
+// Bot "TikTok'u bağlayayım mı?" diye sorunca yazılan "aç" ücretli pod açıyordu.
+const dedi = (soz, dk = 1) => ({ "chat:42": [{ role: "user", parts: [{ text: "x" }], ts: 1 }, { role: "model", parts: [{ text: soz }], yanit: Date.now() - dk * 60000 }] });
+test("yazıyla pod yalnız adıyla ve açık emirle açılır: tek söz, soru ve olumsuz cümle açmaz", async () => {
+  for (const soz of [
+    "aç", "Aç", "ac", "aç!", "start", "on", "başlat", "çalıştır", "kaldır", "tamam aç", "evet başlat", "hadi aç", "aç bakalım", "yeniden başlat", "hepsini aç", "tekrar çalıştır",
+    "podu açma", "vds açma sakın", "pod açık mı", "podu açayım mı", "pod açıldı mı", "sunucu açılsın mı", "pod neden açık", "vds aç mı dedim", "podu kim açtı",
+  ]) for (const kv of [{}, dedi("TikTok'u bağlayayım mı?"), dedi("Üretimi başlatayım mı?")]) {
+    const b = kur({ uret_kuyruk: [is("a1")], ...kv });
+    await b.yaz(soz);
+    assert.equal(b.acan(), 0, soz);
+  }
+  for (const soz of ["podu aç", "pod aç", "vds'yi aç", "sunucuyu başlat", "hadi podu aç", "makineyi çalıştır"]) {
+    const b = kur({ uret_kuyruk: [is("a1")] });
+    await b.yaz(soz);
+    assert.ok(b.acan() >= 1, soz);
+  }
+});
+
+test("tek söz konuşmanın devamıysa asistana gider; açık podu kapatmak tek sözle kalır", async () => {
+  const ACIK = [{ id: "acik1", name: "mert-engine-h100-auto", desiredStatus: "RUNNING" }];
+  // [bot az önce ne dedi, Mert ne yazdı, asistana gider mi, açık podlar]
+  for (const [kv, soz, asistan, pods] of [
+    [dedi("TikTok'u bağlayayım mı?"), "aç", true], [{}, "aç", true], [{}, "kaldır", true], [dedi("Hangisini istemiyorsun?"), "sil", true],
+    [dedi("Otopilot açık, günde 1 video."), "kapat", true], [dedi("Otopilot açık, günde 1 video."), "kapat", false, ACIK], [{}, "kapat", false, ACIK], [{}, "kapat", false], [dedi("Otopilot açık.", 30), "kapat", false],
+    [dedi("Hangi hesabı bağlayalım?"), "youtube", true], [dedi("YouTube bağlı."), "youtube", false], [{}, "youtube", false], [dedi("Neler yapayım?"), "kuyruk", false], [dedi("Neler yapayım?"), "bakiye", false],
+  ]) {
+    const b = kur(kv, pods);
+    await b.yaz(soz);
+    assert.equal(b.sorulan.length > 0, asistan, `${JSON.stringify(kv).slice(0, 160)} → ${soz}`);
+    assert.equal(b.runpod.some((g) => g.islem === "durdur"), Boolean(pods), soz);
+  }
 });
