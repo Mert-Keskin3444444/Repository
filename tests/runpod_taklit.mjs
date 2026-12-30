@@ -6,8 +6,8 @@ const DURUM = { surdur: "STARTING", durdur: "EXITED" };
 export const degistiren = (g) => g.islem !== "oku";
 export const podAcan = (g) => g.islem === "ac" || g.islem === "surdur";
 
-/** hata: {islem: [kod, açıklama] ya da isteğin gövdesinden bunu üreten işlev}. yetki: anahtar yetkisi denemesinin yanıtı. gql: eski yolun yanıtı; verilmezse eski yola gitmek hatadır. */
-export async function runpodTaklit(url, init, kayit, { pods = [], bakiye = 10, saatlik = 0, hata = {}, gql = null, yetki = 404 } = {}) {
+/** hata: {islem: [kod, açıklama] ya da isteğin gövdesinden bunu üreten işlev}. yetki: anahtar yetkisi denemesinin yanıtı. kartlar: diskin merkezinde boş kartlar. gql: eski yolun yanıtı; verilmezse eski yola gitmek hatadır. */
+export async function runpodTaklit(url, init, kayit, { pods = [], bakiye = 10, saatlik = 0, hata = {}, gql = null, yetki = 404, kartlar = [] } = {}) {
   const govde = init.body ? JSON.parse(init.body) : null;
   if (url.includes("/graphql")) {
     assert.ok(gql, "eski RunPod yoluna gidildi");
@@ -17,6 +17,10 @@ export async function runpodTaklit(url, init, kayit, { pods = [], bakiye = 10, s
   assert.equal(init.headers.Authorization, "Bearer K");
   if (url.endsWith("/pods/yetkidenemesi0/action")) return Response.json({}, { status: yetki }); // v2Yetkisi: olmayan pod, hiçbir poda dokunmaz
   const [kaynak, id, eylem] = new URL(url).pathname.replace(/^\/v2\//, "").split("/");
+  if (id === "datacenters") {
+    kayit.push({ islem: "oku", id: eylem, yol: new URL(url).pathname });
+    return Response.json({ id: eylem, gpuAvailability: kartlar.map((k) => ({ id: k, name: k, availability: "LOW" })) });
+  }
   const islem = eylem ? ISLEM[govde.action] : kaynak === "pods" && govde ? "ac" : "oku";
   kayit.push({ islem, id, govde, yol: new URL(url).pathname });
   const h = hata[islem] || hata[kaynak];

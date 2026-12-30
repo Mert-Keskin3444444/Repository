@@ -1245,8 +1245,8 @@ export async function panelKomutu(cmd, parts, o) {
 }
 
 // ───────── 15 dakikalık zamanlayıcı ─────────
-/** Zamanlı yayın, düşük bakiye uyarısı, yarıda kalan üretim, günlük rapor, hatırlatma ve kanal ölçümü. acikPod: açık üretim podu sayısı. RunPod okunamadıysa bakiye ve acikPod null gelir. */
-export async function panelZamanlayici(o, bakiye, acikPod = null) {
+/** Zamanlı yayın, düşük bakiye uyarısı, yarıda kalan üretim, günlük rapor, hatırlatma ve kanal ölçümü. acikPod: açık üretim podu sayısı, ucret: saatlik tutarları. RunPod okunamadıysa bakiye ve acikPod null gelir. */
+export async function panelZamanlayici(o, bakiye, acikPod = null, ucret = 0) {
   const { env, a } = o;
   const simdi = Date.now();
   const bugun = gun(simdi);
@@ -1307,7 +1307,7 @@ export async function panelZamanlayici(o, bakiye, acikPod = null) {
   isler.push(() => planZamanlayici(o));
   isler.push(() => ilhamZamanlayici(o));
   isler.push(() => karneZamanlayici(o));
-  isler.push(() => podSaati(o, acikPod));
+  isler.push(() => podSaati(o, acikPod, ucret));
   isler.push(() => otopilotZamanlayici(o, bakiye, acikPod));
   isler.push(() => yedekZamanlayici(o));
   isler.push(() => yorumZamanlayici(o));

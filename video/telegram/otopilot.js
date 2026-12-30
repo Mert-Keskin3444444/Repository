@@ -5,7 +5,7 @@
  * sayısı kotası 0 ise kaç video üretileceğini para belirler: günlük kota, 30 günlük sınır ve bakiyeden hangisi en az yer bırakıyorsa o.
  * Üretimin kendisi /otofabrika ve kuyrukla aynı yoldan geçer: önce kuyruktaki işler biter, eksik kalanın konusunu bot seçer.
  * Kayıtlar: otopilot (VARSAYILAN'ın alanları + acildi, itibaren), otopilot_gun { gun, verilen, seans, pay, deneme, son, acilamadi, bitti },
- * pod_harcama { bas, son, acik, gunler: { "2027-01-04": $ } }: açık podun gerçek süresi (podSaati).
+ * pod_harcama { bas, son, acik, saat: $/saat, gunler: { "2027-01-04": $ } }: açık podun gerçek süresi (podSaati).
  */
 import { A40_SAAT, ANA, baglanti, ciz, dugme, e, gecmisOku, gun, hesap, ist, MOD_ADI, ortalama, para, parcala, uretimMi } from "./panel.js";
 import { fikirSatiri } from "./fikir.js";
@@ -125,16 +125,17 @@ function sonrakiAn(ayar, simdi) {
 /**
  * Üretim podunun açık kaldığı süreyi gün gün paraya çevirir; zamanlayıcının her turunda çağrılır. Geçmişteki tutar yalnız videonun çizildiği
  * dakikalardır: açılış, işler arası bekleme, kapanma ve yarıda düşen pod onda yoktur, kotalar yüzde 15-30 aşılırdı. Bakiyenin düşüşü ölçü
- * alınmaz, içinde diskin kirası da vardır. Pod turun kendisinde açılır ama iki tur arasında kapanır: son aralığın yarısı sayılır.
+ * alınmaz, içinde diskin kirası da vardır. ucret: açık podların saatlik tutarı (L40S, A40'ın iki katına yakın); kapanan podunki son turdan bilinir. Pod turun kendisinde açılır ama iki tur arasında kapanır: son aralığın yarısı sayılır.
  */
-export async function podSaati(o, acikPod, simdi = Date.now()) {
+export async function podSaati(o, acikPod, ucret = 0, simdi = Date.now()) {
   if (acikPod === null) return;
   const x = (await oku(o, "pod_harcama")) || { bas: simdi, gunler: {} };
   if (!acikPod && !x.acik) return;
   const sure = !x.acik ? TUR_MS : Math.min(simdi - x.son, 2 * SAAT) / (acikPod ? 1 : 2);
+  const saat = ucret || x.saat || Math.max(1, acikPod) * A40_SAAT;
   const gunler = Object.fromEntries(Object.entries(x.gunler).filter(([g]) => g > gun(simdi - 32 * GUN)));
-  gunler[gun(simdi)] = (gunler[gun(simdi)] || 0) + (Math.max(1, acikPod) * sure * A40_SAAT) / SAAT;
-  await yaz(o, "pod_harcama", { ...x, son: simdi, acik: acikPod > 0, gunler });
+  gunler[gun(simdi)] = (gunler[gun(simdi)] || 0) + (sure * saat) / SAAT;
+  await yaz(o, "pod_harcama", { ...x, son: simdi, acik: acikPod > 0, saat: acikPod ? saat : undefined, gunler });
 }
 
 /** Bir videonun tutarı ortalamadan ne kadar oynuyor: son on üretimin standart sapması (ortalama ile aynı videolar), bilinmiyorsa null. */

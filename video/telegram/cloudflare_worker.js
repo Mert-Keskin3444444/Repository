@@ -75,7 +75,7 @@ import { ornekHikaye } from "./ornek.js";
 import { adaysizOrnek, EMIR_ACIK_FINAL, EMIR_ACIK_SON, emirBasamak, emirDenetle, emirEksigi, emirGoruntu, EMIR_FINALI, EMIR_KISI_YER, emirKonusu, emirMetni, EMIR_SONU, emreUydur, eksikKusuru, eksikSozler, istekCoz, istenenSozler, istenenTekSoz, sahneIstegi, sahneleriAyir, sigacakSahne, sozluKonu, sozuKoru } from "./istek.js";
 import { kocDurumu, kocSatiri, kocYenile } from "./koc.js";
 import { ayniSoz, benzeyen, SOZ_HAFIZASI, tekrarUyarisi } from "./tekrar.js";
-import { agDiskleri, EN_AZ_BELLEK_GB, gpuFiyatlari, podDurdur, podListesi, podSil, podSurdur, runpodHesap, v2Yetkisi, yeniPodOlustur } from "./runpod.js";
+import { agDiskleri, EN_AZ_BELLEK_GB, gpuFiyatlari, KART, kartBos, podDurdur, podListesi, podSil, podSurdur, runpodHesap, v2Yetkisi, yeniPodOlustur } from "./runpod.js";
 
 // Cloudflare waitUntil yanittan sonra en fazla 30 sn calisir; AI cagrilari bu butcenin altinda kalmali.
 const AI_BUTCE_MS = 24000;
@@ -174,17 +174,23 @@ async function uretimPoduAc(env, ikinci = false) {
   const surdur = async (p) => {
     if (!p) return null;
     const { ok, belirsiz } = await podSurdur(env, p.id);
-    if (ok) return { ok: true, not: `🟢 Pod başlatıldı: ${p.name} (${p.id})${darNotu(p)}` };
+    if (ok) return { ok: true, not: `🟢 Pod başlatıldı: ${p.name} (${p.id})${p.machine?.gpuDisplayName === "L40S" ? "" : YEDEK_NOTU}${darNotu(p)}` };
     return belirsiz ? { ok: false, not: `⏳ RunPod yanıt vermedi, ${p.name} açılmış olabilir. İkinci pod açmadım, birazdan yeniden dene.` } : null;
   };
   const ac = async (bellek) => {
     const { pod, hata, bosYok } = await yeniPodOlustur(env, bellek);
-    if (pod?.id) return { ok: true, not: `🟢 Yeni A40 pod açıldı: ${pod.name} (${pod.id})${darNotu(pod)}` };
+    if (pod?.id) return { ok: true, not: `🟢 Yeni A40 pod açıldı: ${pod.name} (${pod.id})${YEDEK_NOTU}${darNotu(pod)}` };
     return bosYok && bellek ? null : { ok: false, not: `⏳ A40 açılamadı: ${hata}` };
   };
+  if (await kartBos(env, KART)) {
+    const { pod, belirsiz, hata } = await yeniPodOlustur(env, EN_AZ_BELLEK_GB, KART, "mert-engine-l40s-auto");
+    if (pod?.id) return { ok: true, not: `🟢 Yeni L40S pod açıldı: ${pod.name} (${pod.id})` };
+    if (belirsiz) return { ok: false, not: `⏳ L40S açılamadı: ${hata}` };
+  }
   // Dar bellekli makine yalnız başkası yoksa kullanılır: yedek video modeli orada düşebilir.
   return (await surdur(duran(false))) || (await ac(EN_AZ_BELLEK_GB)) || (await surdur(duran(true))) || ac(0);
 }
+const YEDEK_NOTU = "\nDiskin merkezinde boş L40S yoktu, bu video A40'la çiziliyor.";
 const darNotu = (p) => (p.memoryInGb < EN_AZ_BELLEK_GB ? `\nBelleği ${p.memoryInGb} GB, ${EN_AZ_BELLEK_GB} GB'lık boş makine yoktu.` : "");
 
 async function kvGet(env, key, varsayilan = null, type = "text") {
@@ -4009,7 +4015,7 @@ async function renderGpuList(env, chatId, messageId) {
     lines.push(`• ${g.displayName} (${g.memoryInGb} GB): ${priceStr}`);
   }
   lines.push("");
-  lines.push("Not: Mevcut esp5gmxb9r ağ diskin CA-MTL-1 A40'a bağlıdır.");
+  lines.push("Not: Pod, ağ diskinle aynı merkezde (CA-MTL-1) açılır: boş L40S varsa onunla, yoksa A40'la.");
 
   await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, lines.join("\n"), {
     inline_keyboard: [
@@ -5994,7 +6000,8 @@ export default {
       await yakala(h);
     }
     // Para güvenliği yukarıda bitti; rapor ve hatırlatmalar ondan sonra.
-    await panelZamanlayici(panelOrtami(env, env.TELEGRAM_USER_ID), liste ? liste.bakiye : null, liste ? (await uretimPodlari(env, liste.pods)).length : null).catch(yakala);
+    const uretenler = liste && (await uretimPodlari(env, liste.pods));
+    await panelZamanlayici(panelOrtami(env, env.TELEGRAM_USER_ID), liste ? liste.bakiye : null, uretenler && uretenler.length, (uretenler || []).reduce((t, p) => t + (Number(p.costPerHr) || 0), 0)).catch(yakala);
     await diskZamanlayici(panelOrtami(env, env.TELEGRAM_USER_ID), liste?.bakiye).catch(yakala);
     await yarimZamanlayici(panelOrtami(env, env.TELEGRAM_USER_ID)).catch(yakala);
     await onarimNobeti(panelOrtami(env, env.TELEGRAM_USER_ID)).catch(yakala);

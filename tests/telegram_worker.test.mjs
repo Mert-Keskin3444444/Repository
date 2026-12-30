@@ -54,7 +54,7 @@ const istekBak = (g) => {
 };
 afterEach(() => assert.deepEqual(bozukIstekler.splice(0), []));
 
-function kur({ webhook = {}, pods = [], kv = {}, groq, bakiye = 10, stopHata = false, runpodHata = {}, eskiYol = () => ({ errors: [{ message: "pod not found" }] }), tgEdit, ytAciklama = "D" } = {}) {
+function kur({ webhook = {}, pods = [], kv = {}, groq, bakiye = 10, stopHata = false, runpodHata = {}, eskiYol = () => ({ errors: [{ message: "pod not found" }] }), kartlar = [], tgEdit, ytAciklama = "D" } = {}) {
   // Testler pazartesi 10'da da koşar: o saatte gelen karne sayılan mesajlara karışmasın.
   const store = new Map(Object.entries({ karne_gun: new Date(Date.now() + 3 * 3600000).toISOString().slice(0, 10), gun_kapali: "1", plan_kapali: "1", yorum_kapali: "1", nobetci: JSON.stringify({ ts: Date.now() }), ...kv })); // nöbetçinin denemesi: nobetci_worker.test.mjs
   const kayit = { tg: [], runpod: [], groq: [], yt: [] };
@@ -80,7 +80,7 @@ function kur({ webhook = {}, pods = [], kv = {}, groq, bakiye = 10, stopHata = f
       if (metod === "getWebhookInfo") return j({ ok: true, result: { url: "https://w/", max_connections: 40, ...webhook } });
       return j({ ok: true, result: { message_id: 900 } });
     }
-    if (url.includes("runpod.io")) return runpodTaklit(url, init, kayit.runpod, { pods, bakiye, hata: { surdur: [409, "no gpu"], ...(stopHata ? { durdur: [404, "pod not found"] } : {}), ...runpodHata }, gql: eskiYol });
+    if (url.includes("runpod.io")) return runpodTaklit(url, init, kayit.runpod, { pods, bakiye, hata: { surdur: [409, "no gpu"], ...(stopHata ? { durdur: [404, "pod not found"] } : {}), ...runpodHata }, gql: eskiYol, kartlar });
     if (url.includes("groq.com")) {
       kayit.groq.push(istekBak(govde));
       const c = groq?.(govde);
@@ -894,6 +894,26 @@ test("RunPod'un yeni yolunda açılmakta olan pod açık sayılır; dar bellekli
     await y.dokun("/uret_baslat");
     assert.deepEqual(y.kayit.runpod.filter(podAcan).map((g) => [g.islem, g.govde.gpu?.minRamPerGpu].filter(Boolean).join(" ")), islemler);
     assert.match(y.son().text, mesaj);
+  }
+});
+
+test("üretim podu önce L40S ile açılır; diskin merkezinde boşu yoksa ya da RunPod vermezse A40 açılır ve mesaj söyler", async () => {
+  const kv = { uret_kuyruk: JSON.stringify([{ id: "a", konu: "x" }]) };
+  const YOK = [400, "There are no longer any instances available with the requested specifications."];
+  const L40S = "NVIDIA L40S", A40 = "NVIDIA A40";
+  const yalnizL40S = (yanit) => ({ ac: (g) => (g.gpu.id === L40S ? yanit : null) });
+  for (const [kartlar, runpodHata, istenen, mesaj] of [
+    [[L40S, A40], {}, [L40S], /^🟢 Yeni L40S pod açıldı: mert-engine-l40s-auto/],
+    [[A40], {}, [A40], /Yeni A40 pod açıldı[\s\S]*boş L40S yoktu, bu video A40'la çiziliyor/],
+    [[L40S], yalnizL40S(YOK), [L40S, A40], /Yeni A40 pod açıldı[\s\S]*boş L40S yoktu/], // katalogdan sonra kapıldı
+    [[L40S], yalnizL40S([502, "bad gateway"]), [L40S], /L40S açılamadı[\s\S]*açılmış olabilir/], // ikinci pod istenmez
+  ]) {
+    const b = kur({ kv, runpodHata, kartlar, eskiYol: () => ({}) });
+    await b.dokun("/uret_baslat");
+    const acan = b.kayit.runpod.filter(podAcan).map((g) => g.govde);
+    assert.deepEqual(acan.map((g) => g.gpu.id), istenen);
+    assert.deepEqual(acan.map((g) => g.env.MERT_GPU_HOURLY_USD), istenen.map((k) => (k === L40S ? "1.09" : "0.59")), "videonun tutarı kartın kendi ücretinden hesaplanır");
+    assert.match(b.son().text, mesaj);
   }
 });
 

@@ -283,6 +283,18 @@ test("kota, videonun yazdığı tutara değil podun gerçekten açık kaldığı
     assert.match(b.haberler().at(-1), /para kotan \$1\.00, \$0\.96 harcandı\. Bir video yaklaşık \$0\.48/);
   }));
 
+test("kota, açık kartın kendi ücretini sayar: L40S'in saati A40'ınkinin iki katına yakın", () =>
+  saatle(async (ilerlet) => {
+    const b = kur({ pods: [{ ...POD, costPerHr: 1.09 }], kv: { otopilot: JSON.stringify({ acik: false }) } });
+    for (let i = 0; i < 4; i++) { ilerlet(15 * DK); await b.zaman(); }
+    const tut = () => Object.values(b.json("pod_harcama").gunler).reduce((x, y) => x + y, 0);
+    assert.ok(Math.abs(tut() - 1.09) < 1e-6);
+    b.pods = [];
+    ilerlet(15 * DK);
+    await b.zaman();
+    assert.ok(Math.abs(tut() - 1.09 * 1.125) < 1e-6, "kapanan podun son aralığı da kendi ücretiyle yazılır");
+  }));
+
 test("bir kez düşen pod otopilotu kilitlemez: günde bir video yine denenir", () =>
   saatle(async () => {
     const pod = (usd) => ({ bas: SABAH - 3 * GUN, son: SABAH - 2 * GUN, acik: false, gunler: { "2026-12-28": usd } });

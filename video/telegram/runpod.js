@@ -81,9 +81,20 @@ export async function runpodHesap(env, ayrinti = false) {
 
 export const podListesi = (env) => runpodHesap(env);
 
-/** bellek: istenen en az GB, 0 ise sınır yok. bosYok: bu koşulda boş makine kalmamış, pod kesin açılmadı. */
-export async function yeniPodOlustur(env, bellek, gpu = "NVIDIA A40", ad = "mert-engine-a40-auto") {
+// Mert'in kalıcı kartı L40S (30 Aralık 2026), boşu yoksa A40. Pod saat ücretini buradan öğrenir, videonun tutarını onunla hesaplar.
+export const KART = "NVIDIA L40S", YEDEK_KART = "NVIDIA A40";
+const SAATLIK = { [KART]: 1.09, [YEDEK_KART]: 0.59 };
+
+/** Kart, ağ diskinin merkezinde şu an boş mu? Pod istemeden katalogdan okunur; okunamazsa false: yedek kart beklemeden açılır. */
+export async function kartBos(env, gpu) {
+  const { veri } = await v2(env, `catalog/datacenters/${BOLGE}?include=GPU_AVAILABILITY`, null, 5000);
+  return (veri?.gpuAvailability || []).some((g) => g.id === gpu && g.availability !== "NONE");
+}
+
+/** bellek: istenen en az GB, 0 ise sınır yok. bosYok: bu koşulda boş makine kalmamış, pod kesin açılmadı. belirsiz: açılmış olabilir, ikinci pod istenmez. */
+export async function yeniPodOlustur(env, bellek, gpu = YEDEK_KART, ad = "mert-engine-a40-auto") {
   const cevre = Object.fromEntries(["RUNPOD_API_KEY", "YOUTUBE_CLIENT_ID", "YOUTUBE_CLIENT_SECRET", "YOUTUBE_REFRESH_TOKEN"].map((k) => [k, env[k]]).filter(([, v]) => v));
+  if (SAATLIK[gpu]) cevre.MERT_GPU_HOURLY_USD = String(SAATLIK[gpu]);
   const image = "ghcr.io/mert-keskin3444444/mert-otonom:latest";
   const r = await v2(env, "pods", {
     name: ad,
@@ -98,7 +109,7 @@ export async function yeniPodOlustur(env, bellek, gpu = "NVIDIA A40", ad = "mert
   }, 20000);
   if (r.ok && r.veri.id) return { pod: podBicimi(r.veri), hata: "" };
   // Açılmış olabilecek podun üstüne ikinci istek çift ücret yazardı.
-  if (!kesinRet(r.kod)) return { pod: null, hata: `${r.hata}. ${ACILMIS_OLABILIR}` };
+  if (!kesinRet(r.kod)) return { pod: null, belirsiz: true, hata: `${r.hata}. ${ACILMIS_OLABILIR}` };
   const dolu = (hata) => (/no (?:longer any )?instances|no resources|not have the resources/i.test(hata) ? { pod: null, bosYok: true, hata: `boş ${gpu.replace(/^NVIDIA /, "")} yok, birkaç dakika sonra yeniden dene` } : null);
   if (dolu(r.hata)) return dolu(r.hata);
   const e = await eskiYol(env, "mutation($input: PodFindAndDeployOnDemandInput!) { podFindAndDeployOnDemand(input: $input) { id name desiredStatus } }", {
@@ -118,7 +129,7 @@ export async function yeniPodOlustur(env, bellek, gpu = "NVIDIA A40", ad = "mert
     },
   });
   const pod = e.veri?.podFindAndDeployOnDemand || null;
-  if (!pod && !e.hata) return { pod, hata: `${r.hata}. ${ACILMIS_OLABILIR}` };
+  if (!pod && !e.hata) return { pod, belirsiz: true, hata: `${r.hata}. ${ACILMIS_OLABILIR}` };
   return (!pod && dolu(e.hata)) || { pod, hata: e.hata || r.hata };
 }
 
