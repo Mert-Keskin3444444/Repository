@@ -331,3 +331,23 @@ test("tek gözlü insanın gözü yüzünün ortasına yazılmaz; kucaklanan ça
   // Bir eliyle salladığı çan gerçekten avuç içi kadar olabilir.
   assert.match(yaz(KAPTAN("brown eyes"), "He lifts the brass bell off the wet table, back bending").metin, /a heavy, palm-sized bell/);
 });
+
+test("tarifi yazılmayan taşıt her sahnede aynı renktedir, yanan evdeki final kırık köprüye taşınmaz", () => {
+  const KOPRU = "The crumbling concrete bridge structure with rusted steel rebar. The broken road lies on the left, the burning house stands on the right. A pale grey sky, drifting smoke. Soft daylight";
+  const KURYE = "A woman in her late twenties, athletic build, tan skin, hazel eyes, dark brown hair in a bun, wearing a cropped black nylon jacket, violet canvas trousers and dark grey leather boots";
+  const yaz = (cumleler, { yerler = [], konu = "Motokurye yıkılan köprüden geçer", ...ek } = {}, tarz = "macera") => olc({ ...paket({ dunya: KOPRU, karakter: KURYE, ...ek }), sahneler: cumleler
+    .map((x, i) => ({ yer: yerler[i] || "", ara: "", seslendirme: "Genç kurye yıkılan köprüde durmadan ileri sürdü!", prompt: `${x}. Dust drifts past her face. Waist-up medium tracking shot, 35mm lens.` })) }, tarz, konu).sahneler.map((x) => x.prompt);
+  const SUR = "She drives the motorcycle hard toward the gap, leaning low", ATLA = "She leaps the motorcycle across the gap, arms braced", CIK = "She runs up the charred stairs, legs driving";
+  const a = yaz([SUR, ATLA, CIK]);
+  assert.ok(/drives the dark green motorcycle/.test(a[0]) && /leaps the dark green motorcycle/.test(a[1]), a.join("\n"));
+  // Bir sahne rengini söylüyorsa ötekiler onu alır; tarifli, tek sahnelik, başkasının ve tek tonlu dünyanın taşıtı değişmez.
+  assert.match(yaz([SUR.replace("the motorcycle", "the old red motorcycle"), ATLA, CIK])[1], /leaps the red motorcycle/);
+  assert.match(yaz([SUR, ATLA, CIK], { nesne: { ad: "the motorcycle", tarif: "a heavy matte silver motorcycle with a round headlight and a torn seat" } })[1], /leaps the motorcycle/);
+  assert.match(yaz([SUR, CIK, "She pushes the wet door open, shoulder first"])[0], /drives the motorcycle/);
+  assert.match(yaz([SUR.replace("motorcycle", "car"), "She runs past the police car, legs driving", CIK])[0], /drives the car/);
+  assert.match(yaz([SUR, ATLA, CIK], {}, "noir")[0], /drives the motorcycle/);
+  // "In open air between the bridge gap" köprünün kendisidir; koridordaki final yerinde kalır.
+  const KORIDOR = "Inside the smoky hallway of the burning house";
+  const b = yaz([SUR, ATLA, CIK, "She holds the inhaler to the lips of the sleeping man, leaning close"], { yerler: ["", "Elsewhere, in open air between the bridge gap", KORIDOR, KORIDOR] });
+  assert.deepEqual(b.map((x) => /crumbling concrete bridge/.test(x)), [true, true, false, false], b.join("\n"));
+});

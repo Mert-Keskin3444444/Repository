@@ -718,7 +718,7 @@ const kodIzi = () => {
   const kurallar = [
     paketDogrula, hikayeIstegi, goruntuIstegi, YONETMEN, SENARIST, KONU_OLCUSU, JSON.stringify(TARZLAR), hikayeDogrula, tutarlilikDenetimi, goruntuyuDuzelt, siralayan, listesiz, SAHIPLI, GOSTERI, JSON.stringify(COZUM), IC_MEKAN, KISA_AD, FIILLI, EDATLI, sozleriDuzelt, sesKusurlari, BEYLIK_ACILIS, BEYLIK_BASLIK, DOLGU_SOZ, aslindasiz, acilisSec, anlatimKusurlari, baslikKusuru, finaliSoyler, ornekHikaye,
     sahnePromptu, yerleriKur, KIR, baskaYerinEsyasi, DEMIRBAS, BITISIK, ADSIZ_SEY, oradaGecen, yerSozleri, YERI_SOYLEMEYEN, anaMekan, yerMetni, yerAdi, sonAdi, YER_ADI, TEK_YUZU, boyaCevir, ejderhaBedeni, biyiksiz, insanBedenli, giysisiz, adsiz, TARIF_HAREKETI, belsiz, BOYAYAN, anilmayanHayvan, anilmayanYakin, JSON.stringify(YAKIN_ADLARI.map(String)), anaYeriAnan, gecenYapi, ayCumlesi, AYSIZ, YAPI, YAPI_ESI, YAPI_DEGIL, merdivenYeri, DURAGAN, gercekHiz, HIZ_SOZU, OZNESIZ_YUKLEM, tarifKisalt, araPlanlari, cevreHareketi, CEVRE_CARPAN, tamlikEkle, yanKisiVar, cinsiyetiAc, sifatBirlestir, ikinciKisi, kisiAdi, yanKisiler, yanindaki, yandakiler, kunyesi, kimKalir, otekiniCikar, kisiKimligi, sozUyar, tarifsizKisi, BUYUK_KARDES, baskaKardes, tarifsizHayvan, KISI_SOZU, sozYasi, yasAraligi, YAS_YAZISI, COGUL_KISI, IKISI_DE, KALABALIKTA, RESMI, ONUN_ESYASI, cekimPlani, anaNesne, ASILI_AD, HAVADA_KONU, tekVakit, sudaMi, suYeri, SUDA, SUYA, EYLEM, EYLEMSIZ_AD, HAYVAN, hayvanMi, hayvanYapar, KUS_DOKUNUS, ISLAK_GOVDE,
-    hayvanaTarif, tarzsizDunya, YANDAKI, HER_YERDE, GIDER, hedefineGiden, YAPI_ICI, disaridanGelen, INSAN_BOYU, EL_ESYASI, KUCUK_BOY, BUYUK_ESYA, YERLESIM, yerlesimsiz, TEK_YAN, IZLI_YAN, PROTEZ, GOZ_BANDI, tekYanli, TEK_GOZ, YARATIK, tekGozlu, TASINAN, GECICI_HAL, halsizAd, YAKINI, AYRILAN, TARIFLENEN.length, GOVDESI, AYIRT_EDEN, ACIK_YER, YAZILI, BOS_BASTA, BOS_SONDA, bosYersiz, COCUK_ONLUGU, YAS_EVRESI, cocukYasi, yazisizPaket, sandaldaKuru, SU_BASI, TEKNEDE, TEKNEDEN_ATAR, TEKNENIN_KENARI, SUDAN_TUTAR, tekKucak, IKI_KOLU, ELLE_IS,
+    hayvanaTarif, tarzsizDunya, YANDAKI, HER_YERDE, GIDER, hedefineGiden, YAPI_ICI, disaridanGelen, INSAN_BOYU, EL_ESYASI, KUCUK_BOY, BUYUK_ESYA, YERLESIM, yerlesimsiz, TEK_YAN, IZLI_YAN, PROTEZ, GOZ_BANDI, tekYanli, TEK_GOZ, YARATIK, tekGozlu, TASINAN, JSON.stringify(TASITLAR), BASKA_TASIT, tasitRengi, GECICI_HAL, halsizAd, YAKINI, AYRILAN, TARIFLENEN.length, GOVDESI, AYIRT_EDEN, ACIK_YER, YAZILI, BOS_BASTA, BOS_SONDA, bosYersiz, COCUK_ONLUGU, YAS_EVRESI, cocukYasi, yazisizPaket, sandaldaKuru, SU_BASI, TEKNEDE, TEKNEDEN_ATAR, TEKNENIN_KENARI, SUDAN_TUTAR, tekKucak, IKI_KOLU, ELLE_IS,
     ifadesiz, kahramanOzne, kahramanOne, renkleriAdla, RENK_MALZEME, kamerayaBakis, ONDEN_KAMERA, YEDEK_KAMERA, yakinEkle, yaninZamiri, yanAdi, araEsasi, duygusuz, yonDuzelt, hedefinYani, YANI, HEDEFE, HEDEF_SONU, yineler, kapakYazisi, DUYGU, DUYGU_SIFAT, BOS_YUZ, YUZ_ANLAMI, DUYGULU_BAS, cekimiNetle, KAMERA_YORUMU, giysiDuzelt, sigdir, tarifiKisa, zamiri, gokSil, gokRengiDegisen, GOK_YONU, GOK_FIILI, GOK_BAGI, hareketOne, varisi, VARIS, BEDEN_ISI, yorumsuz, iklimeUydur, altGiysili, UST_PARCA, ALT_PARCA, BOYLU_UST, KOY_KADINI, SICAK_YER, SOGUK_YAGIS, YAGIS_GIYSISI, izsiz, HAYVAN_IZI, konuHayvani, hayvanSatiri, degisenDuyu, DUYU_SOZU, ALGI, kameradanCevir, tekOlcek, OLCEK_SOZU, genisAzalt, ISTENEN.gok, ISTENEN.bakis, ISTENEN.boydan, TAM_BOY, BOYDAN_KALAN, yassiz, YAS_SAYISI,
     ...KONUSMA_KURALLARI, ...GERCEKCILIK_KURALLARI,
   ].join("");
@@ -1626,7 +1626,10 @@ function yerleriKur(sahneler, dunya, karakter, ikinciler, kisiler = karakter) {
   // Yerini adıyla anan sahne ("igniting the village hearth" köy meydanında) en son taşınır; kırda geçen filmin aynı çukurda süren komşusu da birlikte döner.
   if (anaYok) {
     const anan = (i) => { const s = yerSozleri(sahneler[i].prompt); return [...yerSozleri(yerler[i].replace(YER_BASI, ""))].some((k) => s.has(k)); };
-    const at = [(y, i) => i && !anan(i), (y, i) => i && !oradaGecen(sahneler[i].prompt, y, dunya, kisiler)].map((f) => yerler.findLastIndex(f)).find((x) => x > 0) || yerler.length - 1;
+    // Kırık köprü filminde "in open air between the bridge gap" köprünün kendisidir: yanan evin koridorundaki final köprüye taşınmaz.
+    const kapali = (y) => IC_DUNYA.test(y.replace(YER_BASI, "")) || IC_MEKAN.test(y), adi = yerAdi(dunya.split(/[.;]/)[0]);
+    const kendisi = (y) => !kapali(y) && [...yerAdi(y)].some((k) => adi.has(k) && !/^(?:misty|foggy|snowy|rainy|sandy|rocky|dusty|open|wide|narrow|deep|high|low|quiet|empty|abandoned)$/.test(k));
+    const at = [(y, i) => i && !kapali(dunya.split(/[.;]/)[0]) && kendisi(y), (y, i) => i && !anan(i), (y, i) => i && !oradaGecen(sahneler[i].prompt, y, dunya, kisiler)].map((f) => yerler.findLastIndex(f)).find((x) => x > 0) || yerler.length - 1;
     const donen = yerler[at], tasinan = yerler.map((y, i) => i === at || (i > 0 && y === donen && KIR.test(y) && KIR.test(dunya.split(/[,.]/)[0]) && !anan(i)));
     tasinan.forEach((x, i) => { if (x) yerler[i] = ""; });
   }
@@ -2516,6 +2519,30 @@ const yazisizPaket = (ham, sabit, konu = "") => {
   const kisi = (k) => (k?.tarif ? { ...k, tarif: tekGozlu(tekYanli(cocukYasi(yazisiz(k.tarif)), konu), konu) } : k), sahne = (x) => (x && typeof x === "object" ? { ...x, prompt: gozu(yazisiz(x.prompt)), ...(x.ara ? { ara: gozu(yazisiz(x.ara)) } : {}) } : x);
   return { ...p, ...(sabit ? {} : { ...(p.karakter ? { karakter: tekGozlu(tekYanli(cocukYasi(yazisiz(p.karakter)), konu), konu) } : {}), ...(p.dunya ? { dunya: bosYersiz(p.dunya, konu) } : {}), ...(p.ikinci ? { ikinci: kisi(p.ikinci) } : {}), ...(p.ucuncu ? { ucuncu: kisi(p.ucuncu) } : {}), ...(p.nesne?.tarif ? { nesne: { ...p.nesne, tarif: cocukYasi(yazisiz(p.nesne.tarif)) } } : {}) }), ...(Array.isArray(p.sahneler) ? { sahneler: p.sahneler.map(sahne) } : {}) };
 };
+// "She drives the motorcycle", "She leaps the motorcycle across the void": tarifi hiçbir yerde yazmayan taşıt her sahnede başka renge boyanır. Bir
+// sahne rengini söylüyorsa ötekiler onu alır, söylemiyorsa hepsine aynı renk yazılır.
+const TASITLAR = [["motorcycle|motorbike|scooter|bicycle|bike", "dark green"], ["car|truck|van|pickup|jeep", "dark blue"], ["tractor", "red"], ["(?:row|sail|fishing |rowing )?boat|canoe|sled|sleigh|cart|wagon|carriage", "brown wooden"], ["kayak", "yellow"]];
+const BASKA_TASIT = /\b(?:train|subway|cable|tram|railway|rail|dining|sleeping|freight|passenger|cargo|police|fire|toy|race|mine|roller|shopping|other|second|passing|parked|approaching|oncoming|rival|enemy|lead|ice|food|golf)\b/i;
+const tasitRengi = (p) => {
+  if (!Array.isArray(p?.sahneler)) return p;
+  const belli = [p.karakter, p.dunya, ...[p.ikinci, p.ucuncu, p.nesne].flatMap((k) => [k?.ad, k?.tarif])].map(tekSatir).join(" "), hepsi = p.sahneler.map((x) => `${tekSatir(x?.yer)}. ${tekSatir(x?.prompt)}`);
+  let sahneler = p.sahneler;
+  for (const [adlar, varsayilan] of TASITLAR) {
+    const [ad] = hepsi.join(" ").match(new RegExp(`\\b(?:${adlar})\\b`, "i")) || [];
+    if (!ad || new RegExp(`\\b(?:${adlar})s?\\b`, "i").test(belli) || (/^(?:car|cart|wagon|carriage)$/i.test(ad) && /\b(?:trains?|locomotive|rails|railway|subway|tram)\b/i.test(`${belli} ${hepsi.join(" ")}`))) continue;
+    const obek = new RegExp(`\\b((?:rid(?:es|ing)|driv(?:es|ing)|steers?|pedals?|mounts?|straddles?|rows?|onto|on)\\s+an?|the|his|her|its)\\s+((?:(?!(?:and|of|with|in|on|to|from|by|at|into|onto|toward|towards|over|across|under|against|is|are)\\b)[\\w-]+,?\\s+){0,3}?)(${ad})\\b(?!['’-]?s?\\s+(?:sheds?|houses?|yards?|docks?|ramps?|drivers?|horns?|wash|parks?|keys?|lanes?|tracks?)\\b)`, "gi");
+    const bulunan = hepsi.map((x) => [...x.matchAll(obek)]), obekler = bulunan.flat();
+    const renk = (sifat) => (sifat.match(new RegExp(RENK_MALZEME.source, "gi")) || []).join(" ").toLowerCase(), renkler = new Set(obekler.map((m) => renk(m[2])).filter(Boolean));
+    if (bulunan.filter((x) => x.length).length < 2 || renkler.size > 1 || obekler.some((m) => BASKA_TASIT.test(m[2]))) continue;
+    const yeni = [...renkler][0] || varsayilan;
+    sahneler = sahneler.map((x, i) => {
+      if (!bulunan[i].length || bulunan[i].some((m) => renk(m[2]))) return x;
+      let ilk = true;
+      return { ...x, prompt: tekSatir(x.prompt).replace(obek, (m, bas, sifat, t) => (ilk ? ((ilk = false), `${bas.replace(/\ban$/i, "a")} ${sifat}${yeni} ${t}`) : m)) };
+    });
+  }
+  return sahneler === p.sahneler ? p : { ...p, sahneler };
+};
 /** istek: yalnız bir sahnesi değişen işte Mert'in yazdığı istek. */
 function paketDogrula(ham0, sahneSayisi, secilenStil, konu = "", istek = "") {
   const istenen = `${konu} ${istek}`.toLocaleLowerCase("tr");
@@ -2524,7 +2551,8 @@ function paketDogrula(ham0, sahneSayisi, secilenStil, konu = "", istek = "") {
   const suz = simsekSerbest ? (x) => x : simseksiz;
   // Tarzı kullanıcı seçmediyse AI'ın konuya göre seçtiği geçerlidir.
   const stil = secilenStil || OTO_TARZLAR[tekSatir(yazarin?.tarz).toLowerCase()] || TARZLAR.sinematik;
-  const p = gercekcilestir(yazisizPaket(istek || stil.karakter ? yazarin : hayvanaTarif(yazarin, konu), Boolean(istek), istenen), stil, istenen, Boolean(istek));
+  const yazili = yazisizPaket(istek || stil.karakter ? yazarin : hayvanaTarif(yazarin, konu), Boolean(istek), istenen);
+  const p = gercekcilestir(istek || stil.tekTon ? yazili : tasitRengi(yazili), stil, istenen, Boolean(istek));
   const baslik = sigdir(temizBaslik(p?.baslik));
   const aciklama = temizAciklama(p?.aciklama);
   const yorum = buyukI(tekSatir(p?.ilk_yorum));
