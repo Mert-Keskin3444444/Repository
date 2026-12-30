@@ -618,17 +618,19 @@ def miks_yaz(satirlar, yer: Yerlesim, ruh: str, sahne_kesmeleri: list[float], ou
         bilgi += f", ayak sesi: {ozet}" if ozet else ""
     except Exception as exc:        # ortam sesi gibi: hatası videoyu düşürmez
         bilgi += f", adım sesi atlandı ({type(exc).__name__}: {str(exc)[:80]})"
+    olay = []
     try:
         import otonom_olay
-        olay, ozet = otonom_olay.plan(list(parca_promptlari), list(klipler), yer.uzatma, PARCA_SN, lambda yol: (mk.oku(yol), SR))
+        olay, ozet = otonom_olay.plan(list(parca_promptlari), list(klipler), yer.uzatma, PARCA_SN, lambda yol: (mk.oku(yol), SR), str(Path(out_wav).parent))
         if olay:
             mix = mix + otonom_olay.iz(ses, olay, SR, mk.oku)
         bilgi += f", olay sesi: {ozet}" if ozet else ""
     except Exception as exc:
         bilgi += f", olay sesi atlandı ({type(exc).__name__}: {str(exc)[:80]})"
     # Söz sürerken geçiş sesi konmaz: hece hışırtının altında kalmasın (sesin kesmeden 0,3 sn öncesine kadarki başı duyulmayacak kadar kısık)
+    # Kesmede eşya kırılıyorsa da konmaz: hışırtı kırılmayı örter
     sessiz = [k for k in (sahne_kesmeleri if nefes is None else sahne_kesmeleri[:-1])
-              if not np.any(np.abs(ses[int(max(0, k - 0.3) * SR):int((k + sm.GECIS_SON) * SR)]) > 0.01)]
+              if not any(abs(t - k) < 0.3 for t, _ in olay) and not np.any(np.abs(ses[int(max(0, k - 0.3) * SR):int((k + sm.GECIS_SON) * SR)]) > 0.01)]
     if sessiz:
         mix = mix + sm.gecis_izi(ses, n, sessiz, bool(satirlar))
     mix = yayin_seviyesi(mix)
