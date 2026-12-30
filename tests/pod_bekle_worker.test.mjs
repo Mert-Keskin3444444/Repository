@@ -163,6 +163,9 @@ dene("deneme podu açılmadıysa nedeni /saglik'ten tek satırda okunur; konu ve
   b.hata = {};
   await b.tur(2);
   assert.match(await b.otopilot(), /bugün 1\/3 pod • seans 20:10: 2\. deneme 20:45 •[\s\S]*son açma isteği 20:45: açıldı$/);
+  b.pods = [{ id: "yeni1", name: "mert-engine-h100-auto", desiredStatus: "RUNNING" }];
+  b.store.set("uretim_durum", JSON.stringify({ id: "a", baslik: "Fener", asama: "parça 2/4", ts: Date.now() }));
+  assert.match(await b.otopilot(), /hazır senaryo yok • üretim %\d+ \(20:45\) • son açma isteği/);
   assert.ok(!/Fener|yeni1/.test(await b.otopilot()));
 });
 
@@ -185,6 +188,7 @@ dene("deneme podu açıkken Mert'in bekleyen işi iki ekranda da görünür, dü
   b.hata = {};
   await b.tur();
   assert.deepEqual([b.acilan(), JSON.parse(b.store.get("deneme_disi"))], [1, ["a"]]);
+  assert.match(await b.otopilot(), /kuyruk 1 iş \(0 deneme, 1 ayrılmış\)/);
   b.pods = [{ id: "yeni1", name: "mert-engine-h100-auto", desiredStatus: "RUNNING" }];
   for (const ekran of ["/panel", "/kuyruk"]) {
     await b.dokun(ekran);

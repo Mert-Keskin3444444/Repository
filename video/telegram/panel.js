@@ -238,9 +238,9 @@ const yakinPlanli = (is) => is.kurgu !== "sade" && Boolean(is.ara_cekimler?.leng
 /** Baştan çizilip biten video: film ve çizmeden düzeltme maliyet ölçüsü değildir. */
 export const uretimMi = (k) => k.dk > 0 && k.durum !== "hata" && !k.yeniden && !String(k.id).startsWith("film_");
 
-// 30 Aralık 2026'ya kadarki videolar A40'ta (saati 0,59 $) çizildi. H100'ün işi kaç kat kısalttığı henüz ölçülmedi, bu oran tahmindir: H100'de
-// çizilen ilk video gelince yalnız onlara bakılır.
-export const KART_HIZI = 2.5;
+// 30 Aralık 2026'ya kadarki videolar A40'ta (saati 0,59 $) çizildi: 15 saniyelik video 45 dakika. H100'deki ilk video aynı işi 26,4 dakikada
+// bitirdi (pod açılışından kapanışa 28 dakika, 2,05 $). Ortalama artık yalnız H100'de çizilenlere bakar; bu oran geçmişi boş olana ve tek sahneye kalır.
+export const KART_HIZI = 1.7;
 const bukartta = (k) => (Number(k.usd) || 0) * 60 > (k.dk * KART_SAAT) / 2;
 const cevir = (k) => ({ ...k, dk: k.dk / KART_HIZI, usd: ((k.dk / KART_HIZI) * KART_SAAT) / 60 });
 /** Süre ve tutar tahmininin dayandığı videolar: H100'de çizilenler, hiç yoksa eskilerin H100'e çevrilmişi. */
