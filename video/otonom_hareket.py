@@ -77,7 +77,9 @@ _YER = re.compile(r"\b(?:takes place|interior|inside|elsewhere|village|city|town
                   r"cathedral|church|ruins|tower|lighthouse|market|shop|store|bakery|caf[eé]|restaurant|library|museum|theat(?:er|re)|hall|hallway|corridor|cellar|attic|basement|field|farm|barn|"
                   r"garden|park|school|hospital|laboratory|lab|factory|workshop|warehouse|garage|hangar|cabin|cockpit|road|highway|bridge|sky|space|planet|night|noon|midday|morning|afternoon|"
                   r"evening|dusk|dawn|twilight|sunset|sunrise)\b", re.I)
-EYLEM_SOZCUK, GORUNUM_SOZCUK, YER_SOZCUK = 70, 45, 25
+# Kişinin tarifi 45 sözcükte kesilince önlük ve üstündeki turuncu yama klip metnine hiç girmedi, yama klip içinde kayboldu (30 Aralık, alz5c0g9). Worker tek renkli
+# işareti ("one bright crimson scarf") hep en sona yazar: sınırı aşan tarifte sondaki söz değil, ondan öncekiler düşer.
+EYLEM_SOZCUK, KISI_SOZCUK, GORUNUM_SOZCUK, YER_SOZCUK = 70, 70, 45, 25
 # Ana nesnenin tarifi klibe giden metinde yoktu: balıkçının sandalındaki branda metinde geçmeyince 2,3. saniyede kayboldu (25 Aralık,
 # gerçek kart); ilk karesinde kısa ve kalın çizilen kehribar şişe klip içinde uzun bir bira şişesine döndü (30 Aralık, alz5c0g9, 0,05 ve 1,5. saniye). MERT_NESNE_METNI=0 kapatır.
 _BOYU = re.compile(r",?\s*\b(?:(?:about|roughly|nearly|almost) )?(?:as [\w-]+ as|the size of|no (?:bigger|larger) than)\b[^,.]*", re.I)
@@ -115,6 +117,13 @@ def _kisalt(cumle: str, sinir: int) -> str:
     return (bas.rsplit(",", 1)[0] if "," in bas else bas).rstrip(",;: ") + "."
 
 
+def _kisi_kisalt(cumle: str) -> str:
+    p = cumle.split(", ")
+    while len(" ".join(p).split()) > KISI_SOZCUK and len(p) > 3:
+        p.pop(-2)
+    return _kisalt(", ".join(p), KISI_SOZCUK)
+
+
 def _hizli(cumle: str) -> bool:
     """Öznenin yaptığı iş hızlı mı? Yan cümledeki ("as the wave crashes") ve girişteki ("With the storm crashing, ...") hız sayılmaz."""
     p = re.split(r"[,;:]\s*", _SAHTE_HIZ.sub(" ", cumle))
@@ -132,22 +141,68 @@ def _tempo(eylem: str) -> str:
     return TEMPO.removesuffix(KAMERA_TEMPO) if _SABIT_KAMERA.search(eylem) else TEMPO
 
 
+def _isi(cumle: str, kahraman: str) -> bool:
+    """_isini_soyler, bir de virgülsüz giriş: "With both hands he steadies the rim"."""
+    return _isini_soyler(cumle, kahraman) or bool(re.match(r"(?:With|Using)\s+(?:(?!(?:he|she|they)\b)[\w'’-]+\s+){1,5}(?:he|she|they)\s+(?!(?:is|are|was|were|has|have|wears?|seems?|looks|remains?)\b)[a-z]+", cumle, re.I))
+
+
 def _eylem(metin: str, kahraman: str = "") -> str:
     """Eylemin kendisi: ilk cümle ve kamera cümlesi hep kalır. Senaryoda ikinci ve üçüncü cümle eylemin sürmesi ve tepkidir, sınıra
     sığarsa kalır; dokuyu, mekânı ve ışığı anlatan sonrakiler atılır: onlar ilk karede zaten çizili. Sonraki cümlede kahramanın bir işi varsa o önce
-    alınır: "He bends, cupping the clear water in his hands" dördüncü cümleydi, klipte göçebe suya varıp elleri boş durdu (29 Aralık)."""
+    alınır: "He bends, cupping the clear water in his hands" dördüncü cümleydi, klipte göçebe suya varıp elleri boş durdu (29 Aralık).
+    Kahramanın sınıra sığmayan işi düşmez, virgülünde kısalır: "then pours ... onto the bubbling mixture, his arms extending ..."."""
     c = _cumleler(_temizle(metin))
     if not c:
         return ""
     kamera = next((i for i in reversed(range(1, len(c))) if _KAMERA.search(c[i])), 0)
     sozcuk = sum(len(c[i].split()) for i in {0, kamera})
     secilen = {0, kamera}
-    isi = [i for i in range(3, len(c)) if kahraman and _isini_soyler(c[i], kahraman)][:1]
+    isi = [i for i in range(3, len(c)) if kahraman and _isi(c[i], kahraman)][:1]
     for i in [*isi, 1, 2]:
-        if i < len(c) and i != kamera and len(secilen - {0, kamera}) < 2 and not _DEKOR.search(c[i]) and sozcuk + len(c[i].split()) <= EYLEM_SOZCUK:
+        if i >= len(c) or i == kamera or i in secilen or len(secilen - {0, kamera}) >= 2 or _DEKOR.search(c[i]):
+            continue
+        if sozcuk + len(c[i].split()) > EYLEM_SOZCUK and kahraman and _isi(c[i], kahraman) and "," in " ".join(c[i].split()[8:max(8, EYLEM_SOZCUK - sozcuk)]):
+            c[i] = _kisalt(c[i], EYLEM_SOZCUK - sozcuk)
+        if sozcuk + len(c[i].split()) <= EYLEM_SOZCUK:
             sozcuk += len(c[i].split())
             secilen.add(i)
     return " ".join(c[i] for i in sorted(secilen))
+
+
+_BAKIS = re.compile(r"\b(?:eyes?|gaz(?:e[sd]?|ing)|star(?:es|ing)|glanc(?:es|ing)|look(?:s|ing)?|watch(?:es|ing)?|peer(?:s|ing)?|squint(?:s|ing)?|blink(?:s|ing)?|eyelids|face|head(?!-)|reads?|reading|asleep|sleep(?:s|ing)?)\b", re.I)
+_BAKILAN = re.compile(r"(?:^|,\s+|\band\s+)(?:(?:his|her|its|their)\s+)?(?:[\w-]+\s+)?(?:eyes|gaze|face|stare)\s+(?:(?:stays?|remains?|is|are|still)\s+)*(?:(?:fixed|locked|set|trained|riveted|focused)\s+)"
+                      r"(?:up)?on\s+((?:the|his|her|its|their|an?)\s+[^,.;]+?)(?=\s+(?:that|which|while|as|and|with)\b|[,.;]|$)", re.I)
+# Gözü elinde olan işler; taşımak, sürmek, tutunmak ve yüzünü silmek değildir
+_EL_ISI = re.compile(r"\b(?<!rain )(?<!water )(?<!light )(?<!smoke )(?<!snow )(?<!blood )(?<!sweat )(?:pour|cut|carv|slic|chop|stir|hammer|writ|unlock|unwrap|unfold|fold|wrap|t(?:ie|y)|paint|sew|stitch|knead|mix|screw|twist|polish|sharpen|snap|dig|brush|roll|open|assembl|repair|mend|fill|weigh|"
+                     r"measur|scrap|solder|weav|knit|engrav|sketch|draw)(?:s|es|ing|ting|ping|ging)\b(?!\s+(?:his|her|their)\s+(?:eyes?|mouth|arms?|hair|face|jaw|chin|forehead|way)\b)|"
+                     r"\b(?:turn|pull)(?:s|ing)\s+(?:the|a|an)\s+(?:[\w-]+\s+){0,3}?(?:key|knob|dial|screw|page|valve|crank|lens|glove|ring|bolt|thread)\b", re.I)
+# Yürürken, konuşurken, karşısındakine ya da uzağa bakarken gözü elinde değildir
+_ELE_BAKMAZ = re.compile(r"\b(?:bow|wav|sing|danc|perform|speak|talk|say|shout|scream|call|laugh|smil|greet|hug|embrac|run|walk|climb|crawl|rid|driv|swim|jump|leap|aim|throw|point|arriv|enter|follow|camera|viewer|audience|crowd|"
+                         r"behind (?:him|her|them)|above (?:his|her|their) head|steps? (?:into|through|onto|out|down|up)|goes|going|stair(?:s|case|way))(?:s|es|ing|ning|ping|ming)?\b", re.I)
+
+
+def _bakisli(eylem: str, sahne: str, kahraman: str, yalniz: bool) -> str:
+    """Bakışın yeri klip metninde kalır. "His weathered face stays fixed on the flame" sınıra sığmayıp düşünce demirci klip boyunca kameraya baktı (30 Aralık, alz5c0g9,
+    1,5-4,6. saniye). Sahne hiç söylemiyorsa ve tek başına elleriyle çalışıyorsa gözü elindedir; yürüyende, konuşanda, karşısında biri olanda bir şey eklenmez."""
+    from otonom_denetci import _insan
+
+    c = _cumleler(eylem)
+    is_ = next((i for i, x in enumerate(c) if not _KAMERA.search(x) and _isi(x, kahraman)), None)
+    govde = " ".join(x for x in c if not _KAMERA.search(x))
+    if is_ is None or _BAKIS.search(govde):
+        return eylem
+    m = next((m for x in _cumleler(_temizle(sahne)) if x not in c and not _KAMERA.search(x) and (m := _BAKILAN.search(x))), None)
+    onun = re.search(r"\b(?:he|his|she|her|they|their)\b", c[is_], re.I)
+    if m:
+        kimin = {"h": "His", "s": "Her", "t": "Their"}[onun[0][0].lower()] if onun and onun[0].lower() != "her" else "Her" if onun else "The"
+        c.insert(is_ + 1, f"{kimin} eyes stay on {m[1]}.")
+    elif onun and yalniz and not _ELE_BAKMAZ.search(govde) and not _hizli(c[is_]) and _insan(kahraman) == 1:
+        is_ = next((i for i, x in enumerate(c) if not _KAMERA.search(x) and _isi(x, kahraman) and _EL_ISI.search(x)), None)
+        if is_ is None:
+            return eylem
+        kimin = "Her" if onun[0].lower() in ("she", "her") else "Their" if onun[0][0].lower() == "t" else "His"
+        c.insert(is_ + 1, f"{kimin} eyes stay on what {kimin.lower()} hands are doing.")
+    return " ".join(c)
 
 
 def _nesne_cumlesi(tarif: str, sahne: str, eylem: str) -> str:
@@ -207,7 +262,7 @@ def _gorunum(kahraman: str, ikinci: str, yer: str, ayrinti: bool = False, tam_ye
     else:
         yerler = _cumleler(yer)[:1] if yer else [x for x in aday if _YER.search(x)][:1] or aday[:1]
     kisi = [] if ayrinti else kisi + ([f"Second character: {ikinci}"] if ikinci else []) + ([f"Third character: {ucuncu}"] if ucuncu else [])
-    return " ".join([_kisalt(x, GORUNUM_SOZCUK) for x in kisi] + [nesne] * bool(nesne) + [_kisalt(x, YER_SOZCUK) for x in yerler])
+    return " ".join([_kisi_kisalt(x) for x in kisi] + [nesne] * bool(nesne) + [_kisalt(x, YER_SOZCUK) for x in yerler])
 
 
 def yuzsuz(kahraman: str) -> str:
@@ -294,11 +349,12 @@ def sahneleri_ayir(sahneler: list[str]) -> tuple[str, str, list[str], str, list[
     return kahraman, bas, ozel, son, yerler
 
 
-def hareket_metni(sahneler: list[str], kare: bool = True, tam_yer: bool = False, sirttan=(), donuk=()) -> dict[str, str]:
+def hareket_metni(sahneler: list[str], kare: bool = True, tam_yer: bool = False, sirttan=(), donuk=(), konusan=()) -> dict[str, str]:
     """{worker'ın sahne metni: Wan'a gidecek metin}: eylem, tempo, stil, kahraman, ikinci kişi ve yer.
     İlk karesi olmayan sahnede (kare=False) görünüm yalnız metinde yazılıdır: hiçbir cümle düşmez, yavaşlatan sözler çıkar,
     tempo eklenir. Metin parçalara ayrılamazsa da böyledir. tam_yer: yer tek cümleyle değil bütün cümleleriyle yazılır (Kandinsky).
     sirttan: kahramanın sırttan göründüğü sahneler; tarifinde yüzü yazılmaz (Kandinsky).
+    konusan: karedeki kişinin konuştuğu sahneler; bakışı konuşma metni yazar.
     donuk: kameranın yana döndüğü ya da yukarıdan baktığı sahneler; ilk karede olmayan ay ve "solda kule, sağda çeşme" düzeni yazılmaz."""
     farkli = list(dict.fromkeys(sahneler))
     yazilan = [ic_hava(s) for s in farkli]          # ilk karede pencerenin dışında kalan yağmur klipte de içeri yağmasın
@@ -334,6 +390,8 @@ def hareket_metni(sahneler: list[str], kare: bool = True, tam_yer: bool = False,
             tarif, ikinci = " ".join([ikinci[:1].upper() + ikinci[1:], *_dunya(_cumleler(tarif))]), ""
         if giyilen and ikinci and not ayrinti:      # bekçinin paltosu bu sahnede çocuğun üstünde
             ikinci = f"{ikinci} {giyilen}"
+        if not ayrinti and s not in sirttan and s not in konusan:
+            eylem = _bakisli(eylem, sahne, kahraman, not ikinci and not ucuncu)
         esya = _nesne_cumlesi(nesne, sahne, eylem)
         if nesne and not esya:
             eylem = _bicimiyle(nesne, eylem)

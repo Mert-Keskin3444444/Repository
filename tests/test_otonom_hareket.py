@@ -346,3 +346,44 @@ def test_nesne_cumlesi_yarim_kalmaz():
     assert oh._nesne_cumlesi("the honey bowl, a shallow bronze bowl with a dented rim, half filled with thick honey.", "She lifts the honey bowl.", "She lifts the honey bowl.") == (
         "Key object: the honey bowl, a shallow bronze bowl with a dented rim.")
     assert "rolled into a tight narrow tube" in oh._nesne_cumlesi("the paper tube, a sheet of paper rolled into a tight narrow tube.", "He holds the paper tube.", "")
+
+
+DEMIRCI = ("A weathered old blacksmith in his late seventies, standing about five foot eight, lean and slightly stooped, deep-set brown eyes, a thin white beard framing a lined face, "
+           "hair sparse and gray, wearing a coarse charcoal wool shirt with a small folded collar, faded brown leather apron bearing a single orange patch on the left chest, "
+           "rough brown trousers, sturdy black leather boots with worn soles.")
+
+
+def test_uzun_tarifte_sondaki_renkli_isaret_kalir():
+    """45 sözcükte kesilen tarifte önlük ve yama yoktu, yama klip içinde kayboldu (30 Aralık, alz5c0g9)."""
+    assert oh._kisi_kisalt(DEMIRCI) == DEMIRCI
+    uzun = DEMIRCI.replace("rough brown trousers", "rough brown wool trousers patched at both knees, a wide belt of cracked black leather").replace(".", ", one bright crimson scarf around his neck.")
+    kisa = oh._kisi_kisalt(uzun)
+    assert "orange patch" in kisa and kisa.endswith("one bright crimson scarf around his neck.") and len(kisa.split()) <= oh.KISI_SOZCUK
+
+
+def test_kahramanin_uzun_isi_dusmez_kisalir():
+    """Kükürdü tencereye dökmesi sınıra sığmayınca klip metninden bütünüyle düşüyordu."""
+    m = oh._eylem("He steps forward, planting both feet firmly on the soot-blackened floor, and thrusts his torso toward the heavy iron pot. With both hands he steadies the rim, then pours "
+                  "the remaining sulfur vapor from the jagged broken piece of deep amber glass onto the bubbling mixture, his arms extending and shoulders straining under the effort. "
+                  "A waist-up medium shot follows his focused gaze, while soft lantern light reflects off the pot’s surface.", DEMIRCI)
+    assert "deep amber glass onto the bubbling mixture. A waist-up medium shot" in m and "shoulders straining" not in m
+
+
+@pytest.mark.parametrize("eylem, sahne, yalniz, beklenen", [
+    ("He lifts the bottle from the bench.", "He lifts the bottle from the bench. His weathered face stays fixed on the flame.", False, "He lifts the bottle from the bench. His eyes stay on the flame."),
+    ("He pours the oil into the lamp. A close-up shot holds.", "", True, "He pours the oil into the lamp. His eyes stay on what his hands are doing. A close-up shot holds."),
+    ("He pours the oil into the lamp.", "", False, None),
+    ("He pours the oil and looks up at the door.", "", True, None),
+    ("He walks along the pier and folds the map.", "", True, None),
+    ("He wipes the dust from his chin.", "", True, None),
+    ("Rain hammers the roof.", "", True, None)])
+def test_bakisin_yeri_klip_metninde_kalir(eylem, sahne, yalniz, beklenen):
+    """Bakış cümlesi düşünce demirci klip boyunca kameraya baktı (30 Aralık, alz5c0g9, 1,5-4,6. saniye)."""
+    assert oh._bakisli(eylem, sahne or eylem, DEMIRCI, yalniz) == (beklenen or eylem)
+
+
+def test_konusan_kisinin_bakisi_yazilmaz():
+    x = DEMIRCI + " A stone forge with a dirt floor. He pours the oil into the lamp. Medium shot at eye level." + SON
+    y = DEMIRCI + " A stone forge with a dirt floor. He walks to the door. Medium shot at eye level." + SON
+    assert "His eyes stay on what his hands are doing." in oh.hareket_metni([x, y])[x]
+    assert "eyes stay" not in oh.hareket_metni([x, y], konusan={x})[x]
