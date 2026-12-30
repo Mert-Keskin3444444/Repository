@@ -550,3 +550,25 @@ test("konunun istemediği maske yüzü örtmez, avuç içi bebek düzgün yazıl
   assert.match(yaz(undefined, "Maskeli kadın tulumbacı kardeşini kurtarır")[0], /tucked under a mask[\s\S]*behind the tulumbac[ıi] mask/);
   assert.match(yaz(KADIN.replace("tucked under a mask", "tied back, a clear diving mask"))[0], /a clear diving mask/);
 });
+
+test("atölyenin içinde ikinci atölye ve odanın ortasında deniz çizilmez, kıyıda duran terzi denizin içinde durmaz", () => {
+  const ATOLYE = "Interior of a dim seaside workshop, wooden floorboards with salt stains, iron tools. The stormy sea lies on the left, the workshop stands on the right. Twilight, a heavy charcoal sky, violent wind rattling the windowpanes";
+  const TERZI = "A 45-year-old man, sturdy build, dark brown eyes, wearing a charcoal grey heavy canvas apron over a faded navy linen shirt, dark brown wool trousers and worn leather boots";
+  const YELKEN = { ad: "the torn sail cloth", tarif: "a large piece of heavy cream canvas with a jagged dark rip and frayed edges" };
+  const DENIZ = "Elsewhere, out in the stormy sea below the workshop";
+  const yaz = (son = "He holds the torn sail cloth against the wind, bracing for the storm. Eyes searching the crashing waves", { dunya = ATOLYE, yer = DENIZ, karakter = TERZI } = {}) =>
+    olc({ ...paket({ dunya, karakter, nesne: YELKEN }), sahneler: ["He sews the torn sail cloth, shoulders tensing", "He knots the snapped thread, leaning forward. Fine textures of the cream canvas are visible", son].map((x, i) => ({ yer: i > 1 ? yer : "", ara: "", seslendirme: paket().sahneler[i].seslendirme, prompt: `${x}. Waist-up medium shot, 50mm lens, tracking shot moving back in front of him at running speed` })) }, "duygu", "Terzi fırtınada yırtık yelkeni diker").sahneler.map((x) => x.prompt);
+  const a = yaz();
+  assert.match(a[0], /iron tools\. The stormy sea shows through the windows on the left\. Twilight/);
+  assert.match(a[1], /Key object: the torn sail cloth/);
+  assert.match(a[2], /Elsewhere, on the shore beside the stormy sea below the workshop/);
+  // "Sail cloth" ve "crashing waves" koşu değildir: elinde kumaş tutan adamın önünden kamera koşmaz.
+  assert.match(a[2], /tracking shot, gentle push-in/);
+  // Penceresi yazılmayan yerin denizi, başka adlı eşya ve dışarıda geçen dünya olduğu gibi kalır.
+  assert.match(yaz(undefined, { dunya: ATOLYE.replace("violent wind rattling the windowpanes", "violent wind") })[0], /The stormy sea lies on the left\. Twilight/);
+  assert.match(yaz(undefined, { dunya: ATOLYE.replace("the workshop stands on the right", "the workshop door stands on the right") })[0], /shows through the windows on the left, the workshop door stands on the right/);
+  assert.match(yaz(undefined, { dunya: "A dim seaside workshop on a cliff. The stormy sea lies on the left, the workshop stands on the right. Twilight" })[0], /The stormy sea lies on the left, the workshop stands on the right/);
+  // Suya giren ya da teknedeki kahraman denizde kalır; kahramanın giydiği kumaş eşya sayılmaz.
+  for (const x of ["He swims through the dark waves, arms driving", "He stands in the small boat, holding the sail cloth", "He holds his breath under the surface, cheeks puffed"]) assert.match(yaz(x)[2], /out in the stormy sea/, x);
+  assert.doesNotMatch(yaz(undefined, { karakter: TERZI.replace("charcoal grey heavy canvas apron", "heavy cream canvas apron") })[1], /Key object/);
+});
