@@ -94,6 +94,31 @@ dene("kimse üretim başlatmadıysa kuyrukta iş olsa da bot kendiliğinden pod 
   assert.equal(b.acilan(), 0);
 });
 
+dene("otopilotun bulamadığı kart bekleyişe girmez: kapatılınca ya da saati geçince pod açılmaz; Mert'in başlattığı bekleyiş sürer", async () => {
+  const otopilot = { acik: true, saatler: ["21:00"], kota: 1, gunluk: 50, sinir: 0, acildi: 1 }; // 18:00 UTC
+  const kv = () => ({ otopilot, uretim_gecmis: [{ id: "g", durum: "yayinda", dk: 20, usd: 1.5, ts: Date.now() - 48 * 60 * DK }] });
+  for (const bitir of [(b) => b.dokun("/otopilot kapat"), (b) => b.tur(24)]) { // kapatır ya da o saatin dört denemesi biter
+    const b = kur({ kv: kv() });
+    await b.tur(5);
+    assert.ok(b.acilan() > 0, "otopilot denedi");
+    assert.equal(b.bekliyor(), null);
+    await bitir(b);
+    b.hata = {};
+    const once = b.acilan();
+    await b.tur(8);
+    assert.deepEqual([b.acilan(), b.haber(BEKLENIYOR).length], [once, 0]);
+    mock.timers.setTime(Date.parse("2026-12-30T17:00:00Z"));
+  }
+  const m = kur({ kv: { ...kv(), uret_kuyruk: [IS] } });
+  await m.dokun("/uret_baslat");
+  await m.dokun("/otopilot kapat");
+  await m.tur();
+  assert.ok(m.bekliyor());
+  m.hata = {};
+  await m.tur();
+  assert.equal(m.haber(ACILDI).length, 1);
+});
+
 dene("yanıtı kaybolan açılışta ikinci pod istenmez; pod listede görünürse haber verilir, görünmezse yeniden denenir", async () => {
   const b = kur();
   await b.dokun("/uret_baslat");

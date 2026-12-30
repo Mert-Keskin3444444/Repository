@@ -158,7 +158,8 @@ async function uretimPodlari(env, pods) {
 
 // Üretim için tek pod garantisi: açık pod varsa yenisini AÇMAZ (çift GPU faturası olmasın). Açık olan deneme poduysa
 // "zaten açık" denmez, yoksa video hiç başlamaz. Yanıttaki "ikinci", kullanıcının kararını soran düğmenin yazısıdır: ona basınca ikinci=true gelir.
-async function uretimPoduAc(env, ikinci = false) {
+// bekle: üretimi Mert başlattı, boş H100 yoksa iş bekleyişe girer (pod_bekle.js). Otopilot vermez: o kendi saatinde, kendi kotasıyla dener.
+async function uretimPoduAc(env, ikinci = false, bekle = false) {
   const { pods, bakiye } = await podListesi(env);
   const [acik] = await uretimPodlari(env, pods);
   if (acik) return { ok: true, zaten: true, not: `🟢 Pod zaten açık: ${acik.name} (${acik.id})` };
@@ -180,7 +181,7 @@ async function uretimPoduAc(env, ikinci = false) {
   }
   const { pod, hata, bosYok, belirsiz } = await yeniPodOlustur(env);
   if (pod?.id) return { ok: true, not: `🟢 Yeni H100 pod açıldı: ${pod.name} (${pod.id})` };
-  if (!bosYok || !(await uretilecekVar(env))) return { ok: false, belirsiz, not: `⏳ H100 açılamadı: ${hata}` };
+  if (!bosYok || !bekle || !(await uretilecekVar(env))) return { ok: false, belirsiz, not: `⏳ H100 açılamadı: ${hata}` };
   await beklemeyeAl(env, kvGet, ikinci);
   return { ok: false, bekliyor: true, not: BEKLEME_SOZU };
 }
@@ -197,7 +198,7 @@ async function kvGet(env, key, varsayilan = null, type = "text") {
 const bekleyeniDene = async (env, acik) =>
   podBekle(panelOrtami(env, env.TELEGRAM_USER_ID), { acik, isVar: await uretilecekVar(env) }, async (ikinci) => {
     let pod;
-    await tekSefer(env, "pod", async () => (pod = await uretimPoduAc(env, ikinci)));
+    await tekSefer(env, "pod", async () => (pod = await uretimPoduAc(env, ikinci, true)));
     return pod;
   });
 
@@ -3901,10 +3902,10 @@ async function fabrikaBakiyesi(env) {
   return false;
 }
 /** Üretilecek iş varsa podu hemen açar; yoksa ilk senaryoyu yazara verir, podu senaryo bitince o açar. */
-async function fabrikaBaslat({ env, chatId, messageId }, ikinci) {
+async function fabrikaBaslat({ env, chatId, messageId }, ikinci, bekle) {
   const hazir = (await kuyrukOku(env)).length || (await fabrikaHazir(env));
-  if (!hazir && (await yazaraVer(env, "fabrika", { fabrika: { ac: true, ikinci, chatId, messageId } }))) return {};
-  return { pod: await uretimPoduAc(env, ikinci) };
+  if (!hazir && (await yazaraVer(env, "fabrika", { fabrika: { ac: true, ikinci, bekle, chatId, messageId } }))) return {};
+  return { pod: await uretimPoduAc(env, ikinci, bekle) };
 }
 /** Pod bir videoyu üretirken sonraki senaryo yazılır. */
 async function fabrikaHazirlat(env) {
@@ -3924,7 +3925,7 @@ async function fabrikaYaz(env, is) {
 // Kapanmakta olan pod RunPod'un listesinde bir süre daha açık görünür. Açık pod boştaysa kuyruğa 5 saniyede bir bakar: bu sürede
 // senaryoyu almadıysa kapanmıştır.
 const POD_ALIR_MS = 60000;
-async function fabrikaAdimi(env, { ac, ikinci }, ekran) {
+async function fabrikaAdimi(env, { ac, ikinci, bekle }, ekran) {
   if (!(await fabrikaKalan(env))) return;
   let hazir = await fabrikaHazir(env);
   if (!hazir) {
@@ -3945,7 +3946,7 @@ async function fabrikaAdimi(env, { ac, ikinci }, ekran) {
   if (!hazir) return ekran({ ok: false, not: "⚠️ açılmadı, yapay zekâ şu an yanıt veremedi ve senaryo yazılamadı." });
   const podAc = async () => {
     let pod = { ok: true, not: "🟡 başka bir düğmeyle açılıyor." };
-    await tekSefer(env, "pod", async () => (pod = await uretimPoduAc(env, ikinci)));
+    await tekSefer(env, "pod", async () => (pod = await uretimPoduAc(env, ikinci, bekle)));
     return pod;
   };
   const pod = await podAc();
@@ -4249,7 +4250,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
         return;
       }
       if (uretimPodu && !kartMi(secilen)) {
-        await renderPodMenu(env, chatId, messageId, `${secilen.name} H100 değil, açılmadı.\n${(await uretimPoduAc(env)).not}`);
+        await renderPodMenu(env, chatId, messageId, `${secilen.name} H100 değil, açılmadı.\n${(await uretimPoduAc(env, false, true)).not}`);
         return;
       }
       const { ok, hata, belirsiz } = await podSurdur(env, podId);
@@ -4262,11 +4263,11 @@ async function runCommand(cmdText, env, chatId, messageId) {
         await renderPodMenu(env, chatId, messageId, belirsiz ? `⏳ RunPod yanıt vermedi, ${podId.slice(0, 6)} açılmış olabilir. Başka pod açmadım, birazdan bu ekranı yenile.` : `❌ ${podId.slice(0, 6)} açılamadı: ${hata.slice(0, 120)}`);
         return;
       }
-      const yedek = await uretimPoduAc(env);
+      const yedek = await uretimPoduAc(env, false, true);
       await renderPodMenu(env, chatId, messageId, `⚠️ ${podId.slice(0, 6)} açılamadı (${hata.slice(0, 60)}).\n${yedek.not}`);
       return;
     }
-    await renderPodMenu(env, chatId, messageId, (await uretimPoduAc(env)).not);
+    await renderPodMenu(env, chatId, messageId, (await uretimPoduAc(env, false, true)).not);
     return;
   }
 
@@ -4449,7 +4450,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
   if (cmd === "/uret_baslat") {
     const kuyruk = await kuyrukOku(env);
     const ornek = (await bekleyenOrnekler(env, kvGet)).length ? "🎤 Klonlanan sesin örneği hazırlanıyor, birkaç dakikada buraya gelir.\n" : "";
-    const { ok, not, ikinci, bekliyor } = kuyruk.length || ornek ? await uretimPoduAc(env, parts[1] === "ikinci") : { ok: false, not: "Kuyruk boş, önce bir video ekle." };
+    const { ok, not, ikinci, bekliyor } = kuyruk.length || ornek ? await uretimPoduAc(env, parts[1] === "ikinci", true) : { ok: false, not: "Kuyruk boş, önce bir video ekle." };
     await tgRender(
       env.TELEGRAM_BOT_TOKEN,
       chatId,
