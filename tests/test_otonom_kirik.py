@@ -7,6 +7,7 @@ import pytest
 sys.path[:0] = [str(Path(__file__).resolve().parents[1] / "video")]
 
 import otonom_kareler as k  # noqa: E402
+import otonom_denetci as denetci  # noqa: E402
 from otonom_kirik import kagit, kirik_hafizasi, kirik_sorulari, malzeme  # noqa: E402
 
 BAS = "A young potter of thirty, a woman with short black hair, wearing a grey apron over a white shirt. A small sunlit workshop with wooden shelves. "
@@ -93,6 +94,12 @@ def test_denetci_kirilan_esyanin_saglamini_arar():
     assert kirik_sorulari(ozel, tarifler) == [[], [("nesne", "Can you see a bottle in this image?", False)], []]
     assert kirik_sorulari(ozel, tarifler, "Shelves lined with bottles.") == [[], [], []]       # karede başka şişe olabilir
     assert kirik_sorulari(["He walks."], [""]) == [[]]
+
+
+def test_yirtik_kagit_denetciye_sorulur():
+    ozel = ["She tears the letter in half.", "She drops the torn pieces of yellowed paper into the iron stove.", "She pockets the torn pieces of yellowed paper.", "She walks to the window."]
+    assert kirik_sorulari(ozel, [MEKTUP, "", "", ""]) == [[], [("yirtik", "Is the paper in this image torn into pieces?", True)], [], []]
+    assert 0.20 < denetci.ESIK["yirtik"] < 0.38 and denetci.onarim_metni("An old man. A kitchen.", ("yirtik", "Is the paper in this image torn into pieces?", True)) == ""
 
 
 MEKTUP = "the letter, a folded yellowed paper letter with a red wax seal."

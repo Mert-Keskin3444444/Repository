@@ -4,6 +4,7 @@ import http.client
 import io
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -36,8 +37,21 @@ ESKI = {
 def test_worker_testleri():
     if not shutil.which("node"):
         pytest.skip("node yok")
+    if os.environ.get("PARCA"):
+        pytest.skip("CI'da kendi iki makinesinde koşar: ci.yml, Bot testleri")
     r = subprocess.run(["node", "--test", *map(str, sorted((KOK / "tests").glob("*.test.mjs")))], capture_output=True, text=True)
     assert r.returncode == 0, r.stdout[-4000:] + r.stderr[-1000:]
+
+
+def test_ci_botun_butun_testlerini_kosar():
+    """test_worker_testleri CI'da atlanır, yerine ci.yml'in "bot" işi koşar: her dosya iki kümeden birinde olmalı, biri düşerse PR yeşil görünmemeli."""
+    ci = (KOK / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    agir = re.search(r'AGIR: "(.+)"', ci)[1]
+    adlar = [f"tests/{x.name}" for x in (KOK / "tests").glob("*.test.mjs")]
+    kume = [[x for x in adlar if bool(re.search(agir, x)) == secim] for secim in (False, True)]
+    assert all(kume) and sorted(kume[0] + kume[1]) == sorted(adlar)
+    assert "matrix.sira == 1 && '-vE' || '-E'" in ci and "sira: [1, 2]\n" in ci
+    assert "needs: [parca, bot]" in ci and '"${{ needs.parca.result }} ${{ needs.bot.result }}" = "success success"' in ci
 
 
 def test_yeni_is_metinleri_aynen_tasinir():

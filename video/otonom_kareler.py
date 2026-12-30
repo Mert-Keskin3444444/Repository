@@ -4280,6 +4280,7 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
     import otonom_el
     import otonom_gercek
     import otonom_kimlik as kimlik
+    from otonom_acik import acik_sorulari
     from otonom_kirik import kirik_sorulari
     from otonom_denetci import (GIYSILI, TEN, _anilan, _insan, _tarifi, ana_sorulari, boy_plani, cift_sorulari, kayma_sorulari, kesince_bozulan, kusur, lamba_sorusu, notu,
                                 onarim_metni, portre_orani, portre_sorulari, sahne_sorulari, son_kare_metinleri, yakin_plan, yerinde_duruyor, yan_portre_sorulari, yuz_onarim_metni,
@@ -4380,8 +4381,8 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
     ana_metin = ana_prompt(bas, ozel, son, ana_nesne, "second" if referans else "")
     ana_esya = ana_nesne if ana_nesne and not elde_tasinir(bas, ozel, ana_nesne) else ""
     sorular = [ana_sorulari(bas) + cift_sorulari(bas, "", ana_esya) + lamba_sorusu(bas)] + [
-        sahne_sorulari(b, o, t, n, son, u) + x + (lamba_sorusu(f"{b} {o}") if _kadraj_no(o, b) != AYRINTI else [])
-        for o, b, t, n, u, x in zip(ozel, baslar, ikinciler, nesneler, ucunculer, kirik_sorulari(ozel, tarifler, f"{bas} {son}"))]
+        sahne_sorulari(b, o, t, n, son, u) + x + y + (lamba_sorusu(f"{b} {o}") if _kadraj_no(o, b) != AYRINTI else [])
+        for o, b, t, n, u, x, y in zip(ozel, baslar, ikinciler, nesneler, ucunculer, kirik_sorulari(ozel, tarifler, f"{bas} {son}"), acik_sorulari(nesneler, ozel))]
     # Son kare yalnız kişinin yakından göründüğü sahnede: yerin azı görünür, kamera dönünce gerisini model uydurur. Geniş planda yer zaten
     # kareyi doldurur ve son kare ilk karenin kopyası çıktı. Kalabalığın yüzleri iki karede tutmaz.
     bitis = {(i, j): m for i, (o, b, t) in enumerate(zip(ozel, baslar, ikinciler)) if son_kare and not kalabalik[i] and not tek_ikinci[i] and not ucunculer[i]

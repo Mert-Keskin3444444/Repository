@@ -771,6 +771,21 @@ def test_yanan_fenerli_ana_gorsel_ve_kare_yeniden_cizilir(tmp_path, monkeypatch)
     assert not any(lamba in q for t, q in soran.items() if t >= 207)                                    # ayrıntı planında fener kadrajda değildir
 
 
+def test_acilan_kutu_kapali_cizilirse_kare_yeniden_cizilir(tmp_path, monkeypatch):
+    from otonom_acik import acik_hafizasi
+
+    film = acik_hafizasi(" ||| ".join(f"{ADAM}. {DUNYA}. Key object: the music box, a small closed walnut music box. {x}. Epic film look."
+                                      for x in ("He opens the music box", "He listens to the music box")))[0].split(" ||| ")
+    acik, soran = ("acik", "Is the box in this image open?", True), {}
+
+    def denet(g, q):
+        soran.setdefault(g.info["tohum"], []).extend(q)
+        return [0.05 if x == acik and g.info["tohum"] == 107 else 0.9 for x in q]                          # ikinci sahnede kutu kapalı
+    _, tohumlar = _ciz(monkeypatch, denet, film, tmp_path)
+    assert acik in soran[107] and 108 in tohumlar and 109 not in tohumlar
+    assert acik not in soran[7]
+
+
 def test_metne_uymayan_kare_yeniden_cizilir_en_iyisi_secilir(tmp_path, monkeypatch):
     notlar = {7: 0.9, 107: 0.1, 108: 0.2, 109: 0.8, 8: 0.9}                              # ikinci sahne üçüncü denemede tutuyor
     s, tohumlar = _ciz(monkeypatch, lambda g, q: [notlar[g.info["tohum"]]] * len(q), SAHNELER, tmp_path)
