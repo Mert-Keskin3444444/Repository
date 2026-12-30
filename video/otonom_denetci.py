@@ -29,6 +29,8 @@ SAYIM = {"el": ("a human hand. a person.", re.compile("hand"), 0.33, 0.2, 0.08),
 # eşikle aranır: fazla eller 0,26-0,30 alıyor, dalgıcın belindeki çanta 0,22.
 POZ_MODEL = "usyd-community/vitpose-plus-base"          # Apache 2.0, 0,5 GB
 POZ_SURUM = "92be54d7a29e42fad47b6e2ca01dd9e685a61e0d"
+INSAN_MODEL = "facebook/sam2.1-hiera-base-plus"         # Apache 2.0, 0,3 GB: insanı saçına kadar arka plandan ayırır (runpod/doku_tazele.py)
+INSAN_SURUM = "b7320756a13354e7530a63935656d35b2f91a290"
 BILEK = {"el": 0.25, "gizli": 0.2, "uzak": 0.9}
 KENAR = (640, 960)                  # 704x1280 kare bu kutuya küçültülür; el ve göz sayısı bu boyda okunuyor
 
