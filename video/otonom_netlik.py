@@ -156,6 +156,29 @@ def koyu_gri(metin: str) -> str:
     return _KOYU_ALT.sub(lambda m: f"{m[0][:4]} grey", metin)
 
 
+# "A shallow basin of dry clay sits on the left": klein kenarı yuvarlak bir çanak çizdi, kart onu suyla doldurdu, susuz adamın yanında havuz durdu (Susuz Göçebe, 29 Aralık).
+# "A shallow hollow of bare cracked clay" iki tohumun birinde yine suluydu; tabanı da yazılınca ikisinde de kuru bir çukur çıktı (30 Aralık). "He washes in a clay basin" leğendir, kalır.
+_KURU = r"(?:dry|dried(?:[- ](?:up|out))?|parched|cracked|sun-?(?:baked|dried|cracked)|baked|barren|waterless)"
+_CATLAK = r"(?:dried[- ](?:up|out)|parched|cracked|sun-?(?:baked|dried|cracked)|barren|waterless)"
+_KIL = r"(?P<{}>clay|mud|earth|soil|silt|dirt)"
+_CUKUR_SIFATI = r"(?:(?:shallow|wide|small|large|broad|deep|round|natural|old|ancient|empty|vast|low),?\s+)"
+_KURU_CUKUR = re.compile(rf"\b(?P<art>an?|the|this|that|one)\s+(?:{_CUKUR_SIFATI}{{0,3}}(?:{_KURU},?\s+)?basin\s+of\s+(?:{_KURU}(?:,|\s+and)?\s+){{1,3}}{_KIL.format('a')}|"
+                         rf"{_CUKUR_SIFATI}{{0,3}}(?:{_CATLAK},?\s+){{1,3}}{_CUKUR_SIFATI}{{0,2}}(?:{_KIL.format('b')}\s+)?basin(?!\s+of\b))\b", re.I)
+_LEGEN = re.compile(r"\b(?:wash\w*|potter\w*|pottery|kitchen|bathroom|sinks?|taps?|faucets?|fountains?|porcelain|ceramic|towels?|shelf|table)\b", re.I)
+
+
+def kuru_cukur(metin: str) -> str:
+    """"A shallow basin of dry clay" -> "A dried-up hollow with a floor of flat, cracked bare clay"; öyle bir yer yoksa metnin kendisi."""
+    if not _KURU_CUKUR.search(metin) or any(_LEGEN.search(c) for c in re.findall(r"[^.!?|]*\bbasin\b[^.!?|]*", metin, re.I)):
+        return metin
+
+    def yaz(m: re.Match) -> str:
+        art = {"an": "a", "An": "A"}.get(m["art"], m["art"])
+        return f"{art} dried-up hollow with a floor of flat, cracked bare {(m['a'] or m['b'] or 'clay').lower()}"
+    return re.sub(r"\b(the|this|that|its) basin\b", r"\1 dried-up hollow", _KURU_CUKUR.sub(yaz, metin), flags=re.I)
+
+
 def cizilir(metin: str) -> str:
-    """Sahne metni, modelin yanlış çizdiği sözler düzeltilmiş: su halkası, hayvanın izi, genç kişiyi yaşlandıran sözler, montun altı, alt giysinin rengi."""
+    """Sahne metni, modelin yanlış çizdiği sözler düzeltilmiş: su halkası, hayvanın izi, genç kişiyi yaşlandıran sözler, montun altı, alt giysinin rengi, kuru havuz."""
+    metin = kuru_cukur(metin)
     return koyu_gri(pantolonlu(genc_yuz(hayvan_izi(su_halkasi(metin)))))
