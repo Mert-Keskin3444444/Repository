@@ -374,6 +374,7 @@ test("kanal büyümesi gün gün sayılır: dünkü artış bugünkünün içine
   assert.match(b.son().text, /110 abone \(bugün \+5, dün \+15\) • 5\.000 izlenme \(bugün \+300, dün \+700\)/);
   await b.dokun("/istatistik");
   assert.match(b.son().text, /Bugün: \+5 abone • \+300 izlenme\n7 gün: \+50 abone • \+4\.000 izlenme/);
+  assert.match(b.son().text, /Bugün: \d+ video • \d+ hata • Harcama: \$/); // k.usd RunPod'a ödenendir: bot kendi değişikliğinde "Kazanç" yazmıştı
   const eksik = kur({ kv: { kanal_gunluk: gunluk.slice(0, 3) } }); // bu gece YouTube okunamadı
   await eksik.dokun("/rapor");
   assert.match(eksik.son().text, /110 abone \(dünden beri \+20\)/);

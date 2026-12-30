@@ -18,6 +18,8 @@ import zlib
 
 BASLADI = time.monotonic()      # programın açılışı: --sure bundan sayılır
 SURE_PAYI = 90                  # saniye: son denemenin uzaması ve kayıt
+INSAN_YUZU = "Is this the face of a human?"     # hayvanlı sahnede yüzü yakından çizilmeden önce kırpığa sorulur
+INSAN_ESIK = 0.25               # köpek, kedi, tilki, kuş, maymun, robot en çok 0,04; bulanık ve kaymış insan yüzleri 0,68-0,95, plastik olanlar 0,53-0,59
 
 MODEL = "black-forest-labs/FLUX.2-klein-4B"
 MODEL_SURUM = "e7b7dc27f91deacad38e78976d1f2b499d76a294"
@@ -4427,10 +4429,17 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
 
     def yakin_yuzler(kare, i: int) -> list[tuple[dict, object]]:
         """Yakından çizilecek yüzler, her biri kendi kişisinin metniyle. Karede sahnenin kişilerinden çok yüz varsa yalnız portresine benzeyen o kişidir,
-        ötekiler geçenlerdir. Yüz bulucu köpeği, tilkiyi insanla aynı puanla yüz sayar: hayvanlı sahnede tanınmayan yüze dokunulmaz."""
+        ötekiler geçenlerdir. Yüz bulucu köpeği, tilkiyi insanla aynı puanla yüz sayar: hayvanlı sahnede yüzün insan olup olmadığı denetçiye sorulur,
+        sorulamazsa tanınmayan yüze dokunulmaz."""
         gorunen, sahnede = gorunen_yuzler(kare, otonom_gercek.YUZ_OKUNUR), list(kisiler[i])
         hayvan = bool((_HAYVAN_ADI | YAVRU | _YARATIKLAR | {"animal", "creature"}) & {
             x.removesuffix("s") for x in re.findall(r"[a-z]+", " ".join((baslar[i], ozel[i], ikinciler[i], ucunculer[i])).lower())})
+        if hayvan and denet:
+            try:
+                gorunen = [y for y in gorunen if yer_acarak(lambda y=y: denet(kimlik.yuz_kirp(kare, y), [("insan", INSAN_YUZU, True)]), birak=False)[0] >= INSAN_ESIK]
+                hayvan = False
+            except Exception as exc:
+                print(f"[otonom_kareler] yüzün insan olduğu sorulamadı: {type(exc).__name__}: {str(exc)[:160]}", flush=True)
         yalniz_onlar = not hayvan and len(gorunen) <= len(sahnede)
         portreli = [x for x in sahnede if x in yuzler] or list(yuzler)
         kim = {id(e[0]): x for x, e in zip(portreli, kimlik.eslestir(gorunen, [yuzler[x]["yuz"] for x in portreli])) if e and (yalniz_onlar or e[1] >= otonom_gercek.TANIDIK)}
@@ -4660,9 +4669,10 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
         if islem:                       # atılan denemeler ve portreler sayılmaz: üç sahnede on iki düzelmeyen el yazılıyordu
             videoda = [x + y for x, y in zip(videoda, islem[sec])]
             # Kalabalığın geri kalan yüzleri yalnız videoya giren karede çizilir: her denemede çizilse kareyi dört kat uzatırdı
-            if yuz_puani and len(seyirciler := yakin_yuzler(adaylar[sec], i)) > otonom_gercek.YUZ_EN_COK and yetisir(len(ozel) - i - 1 if yalniz is None else 0):
+            if (yuz_puani and yetisir(len(ozel) - i - 1 if yalniz is None else 0)
+                    and len(gorunen_yuzler(adaylar[sec], otonom_gercek.YUZ_OKUNUR)) > otonom_gercek.YUZ_EN_COK):
                 once = gercek.yuz
-                adaylar[sec] = gercek.yuzleri_ciz(adaylar[sec], seyirciler[otonom_gercek.YUZ_EN_COK:], tohum + 100 * i + 40, otonom_gercek.KALABALIK - otonom_gercek.YUZ_EN_COK)
+                adaylar[sec] = gercek.yuzleri_ciz(adaylar[sec], yakin_yuzler(adaylar[sec], i)[otonom_gercek.YUZ_EN_COK:], tohum + 100 * i + 40, otonom_gercek.KALABALIK - otonom_gercek.YUZ_EN_COK)
                 videoda[1] += gercek.yuz - once
         if yeni_yer[i]:
             adresler[yerler[i]] = adaylar[sec]
