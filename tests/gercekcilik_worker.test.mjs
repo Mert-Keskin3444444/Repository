@@ -406,3 +406,24 @@ test("gece filminde ışığın doğduğunu anlatan yan cümle bütünüyle dü�
   assert.match(yaz("He pushes the bicycle forward as the lamp light begins to fade, back bending"), /as the lamp light begins to fade, back bending/);
   assert.match(yaz("He pushes the bicycle forward as the morning light begins to filter through the door", GARAJ.replace("Nighttime, pitch black sky", "Early morning, pale sky")), /as the morning light begins to filter through the door\./);
 });
+
+test("koşu kamerası yalnız koşanındır, sahipsiz gölge çizilmez, karın altı su altı değildir", () => {
+  const KAR = "A vast, snow-covered mountain slope under a pale grey sky. The deep snow drifts lie on the left, the jagged granite peaks stand on the right. Diffuse daylight";
+  const ON = "Three-quarter front tracking shot showing the whole face, moving back in front of him at running speed, crisp detail";
+  const yaz = (is, { kamera = ON, ses = "Köpeğinin sesi karın altından geliyordu, durmadan kazdı!" } = {}) => {
+    const x = olc({ ...paket({ dunya: KAR, karakter: ADAM.replace("sand-colored linen coat", "navy blue parka") }), sahneler: paket().sahneler.map((s, i) => (i ? s : { ...s, seslendirme: ses, prompt: `${is}. ${kamera}.` })) }, "macera", "Dağcı çığ altında kalan köpeğini kurtarır");
+    return { metin: x.sahneler[0].prompt, kusurlar: x.kusurlar };
+  };
+  const KAZAR = "He kneels on the frozen slope, digging into the thick snow from right to left toward the deep drifts. His breath forms thick clouds in the cold air";
+  assert.match(yaz(KAZAR).metin, /showing the whole face, gentle push-in, crisp detail\./);
+  assert.match(yaz("He pulls the grandson and the dog close on the bench, one arm around each of them", { kamera: "Medium wide shot, 35mm, tracking shot moving back in front of him at running speed" }).metin, /35mm, tracking shot, gentle push-in\./);
+  assert.match(yaz("He climbs up the icy slope, shoulders heaving").metin, /moving back in front of him at walking speed, crisp detail/);
+  for (const x of ["He runs down the long slope, boots sliding in the snow", "Soaked, he sprints through the deep snow, legs driving", "He drives the old truck across the ice, leaning low", "He clutches the rope, jaw set. He runs toward the drifts"]) assert.match(yaz(x).metin, /moving back in front of him at running speed/, x);
+  const GOLGE = `${KAZAR}. A single patch of dark shadow sits in the center`;
+  assert.ok(!/shadow/.test(yaz(GOLGE).metin) && !/shadow/.test(yaz(`${KAZAR}. A dark shadow falls across the snowy slope`).metin));
+  assert.match(yaz(GOLGE, { ses: "Üzerine düşen dev gölge kimindi, dağcı bilmiyordu!" }).metin, /dark shadow sits in the center/);
+  assert.match(yaz(`${KAZAR}. His shadow stretches down the slope before him`).metin, /His shadow stretches/);
+  const SU_ALTI = (x) => yaz(x).kusurlar.some((k) => /su altında geçiyor/.test(k));
+  assert.ok(!SU_ALTI(`${KAZAR}. His eyes are fixed on a point beneath the surface`));
+  assert.ok(SU_ALTI("He pushes the heavy stone aside beneath the surface, bubbles rising past his face") && SU_ALTI("He drags the rope under the water, arms straining"));
+});
