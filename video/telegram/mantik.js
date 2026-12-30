@@ -160,4 +160,10 @@ export function yanindaOlan(olay, yanlar) {
   return "";
 }
 
-export const MANTIK_KURALLARI = [kimyasalli, ZEHIR, KATILAN, YENEN, KATAR, ONLEYEN, kirilanEsya, JSON.stringify(KIRAR.map(String)), ONARIR, BOZUK, PARCA, BASKASI, geriGelen, parcaPlani, RENK, MALZEME, KIRILMAZ, sorulupGorunmeyen, JSON.stringify(ISLER), MECAZ, ATAR, sonukLamba, SONUK, guvertede, TEKNELI, TEKNE, GUVERTE, takiliCark, TAKILI, DONEN, yanindaOlan, UZAKTAKI, YAN_CANLILAR, CIFT_OLAY, YAN_INSAN].map(String);
+// ───────── Editör cümleyi düzeltirken filmden kimseyi çıkarmaz ─────────
+// "İki arkeolog ve sadık köpekleri ... sütunu omuzlarlar" cümlesi editörden "Arkeolog ... sütunu tüm gücüyle omuzlar" diye döndü; film tek kişiyle yazıldı.
+const KISI_KOKLERI = ["iki(?=\\s)", "üç(?=\\s)", "köpe[kğ]", "kedi", "kurt(?!ar|ul)|kurdu", "at(?:ı|ıyla|la|lar|ları|larıyla)?(?!\\p{L})", "kuş(?!a[kğt])", "kuzu", "çocu[kğ]", "torun", "oğl(?!a[kğ])|oğul", "kız(?:ı|ıyla|lar|ları|larıyla)?(?!\\p{L})", "anne", "baba", "dede", "nine", "karde[şs]", "çıra[kğ]"].map((k) => new RegExp(`(?<!\\p{L})(?:${k})`, "u"));
+/** Eski cümlede olup yenisinde olmayan ilk kişi ya da sayı; hepsi duruyorsa "". */
+export const kisisiDusen = (eski, yeni) => KISI_KOKLERI.map((r) => kucuk(eski).match(r)?.[0]).find((x, i) => x && !KISI_KOKLERI[i].test(kucuk(yeni))) || "";
+
+export const MANTIK_KURALLARI = [kimyasalli, ZEHIR, KATILAN, YENEN, KATAR, ONLEYEN, kirilanEsya, JSON.stringify(KIRAR.map(String)), ONARIR, BOZUK, PARCA, BASKASI, geriGelen, parcaPlani, RENK, MALZEME, KIRILMAZ, sorulupGorunmeyen, JSON.stringify(ISLER), MECAZ, ATAR, sonukLamba, SONUK, guvertede, TEKNELI, TEKNE, GUVERTE, takiliCark, TAKILI, DONEN, yanindaOlan, UZAKTAKI, YAN_CANLILAR, CIFT_OLAY, YAN_INSAN, kisisiDusen].map(String);

@@ -31,7 +31,7 @@ import { yaziyiAc } from "./soz_defteri.js";
 import { gorunumKomutu, kapakGeldi, kapakZamanlayici, imzaYaniti } from "./gorunum.js";
 import { cizgiTohumu, GERCEKLIK, hamleCekirdegi, HAMLELER, KALIPLAR, karistir, tarzTohumu, tohumKonu } from "./konu.js";
 import { gercekcilestir, GERCEKCILIK_KURALLARI, gercekciMi, gercekGok, gercekRenkli, giysiRengi, gokIstendi, gokMaddesi, sadeUfuk, tarzIsigi, ufuksuz, yeraltiGok, yuzIsigi } from "./gercekcilik.js";
-import { geriGelen, guvertede, kimyasalli, kirilanEsya, MANTIK_KURALLARI, parcaPlani, sonukLamba, sorulupGorunmeyen, takiliCark, yanindaOlan } from "./mantik.js";
+import { geriGelen, guvertede, kimyasalli, kirilanEsya, kisisiDusen, MANTIK_KURALLARI, parcaPlani, sonukLamba, sorulupGorunmeyen, takiliCark, yanindaOlan } from "./mantik.js";
 import { CIZGI_DUNYASI, CIZGI_KONUSU, cizgiDunyasi, cizilenMi, dokuMaddesi, gorunumAnahtarlari, gorunumKurali, tarzAdaylari, tarzAgirligi, TARZLAR, turler, TURLER, turuOlur, yabanciDoku } from "./tarz.js";
 import { GERCEK_FINALI, GERCEK_KISI_YER, GERCEK_NOTU, GERCEK_SONU, GERCEK_SURE, gercekBasamak, gercekGorunum, gercekMetni, gercekOlay, gercekSorusu, olguyaUydur, siradakiOlaylar, uydurma } from "./gercek.js";
 import { takvimBildirimi, takvimKomutu } from "./takvim.js";
@@ -602,7 +602,7 @@ async function konuJurisi(env, adaylar, butce, iz, sorgu, hepsi = false, sart = 
       const yeni = kokler(a?.fikir);
       const pay = asil.map((k) => [...k].filter((y) => yeni.has(y)).length / (k.size || 1));
       const benzer = pay.indexOf(Math.max(...pay));
-      const duzeltilmis = pay[benzer] >= 0.5 && kelimeSay(tekSatir(a.fikir)) >= 8;
+      const duzeltilmis = pay[benzer] >= 0.5 && kelimeSay(tekSatir(a.fikir)) >= 8 && kisisiDusen(adaylar[benzer].fikir, a.fikir) === "";
       const no = duzeltilmis ? benzer : adaylar[Number(a?.no) - 1] ? Number(a.no) - 1 : i;
       return { ...a, secim: no + 1, fikir: duzeltilmis ? a.fikir : adaylar[no]?.fikir, puan: ["yarar", "acik", "cekim", "merak"].filter((k) => evet(a?.[k])).length + (sart && evet(a?.sart) ? 2 : 0) };
     })

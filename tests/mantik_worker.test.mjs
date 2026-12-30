@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
-import { geriGelen, guvertede, kimyasalli, kirilanEsya, parcaPlani, sonukLamba, sorulupGorunmeyen, takiliCark, yanindaOlan } from "../video/telegram/mantik.js";
+import { geriGelen, guvertede, kimyasalli, kirilanEsya, kisisiDusen, parcaPlani, sonukLamba, sorulupGorunmeyen, takiliCark, yanindaOlan } from "../video/telegram/mantik.js";
 
 const KAYNAK = new URL("../video/telegram/cloudflare_worker.js", import.meta.url);
 const kopya = join(tmpdir(), `mantik_worker_${process.pid}.mjs`);
@@ -220,4 +220,17 @@ test("olayda kahramanla birlikte iş gören kişi ya da hayvan prompt'ta yoksa k
   assert.match(KUSUR || "", /olayında kahramanla birlikte iş gören/);
   for (const p of [film("Demirci tencereyi ocağa iter."), film(undefined), film("Demirci ve torunu tencereyi ocağa iter.", yalniz.replace("He pushes", "He and the grandson push")), film("Demirci ve torunu tencereyi ocağa iter.", yalniz.replace(/A waist-up.*/, "A close-up of the face, 50mm lens, eye-level."))])
     assert.ok(!p.kusurlar.includes(KUSUR), p.kusurlar.join());
+});
+
+test("editör konuyu düzeltirken filmden kişi ya da hayvan çıkaramaz; çıkarırsa yazarın cümlesi kalır", async () => {
+  const IKILI = "İki arkeolog ve sadık köpekleri, eski kentin taş zemininde sarsılan antik sütunu tutmak için ağırlığı omuzlarlar.";
+  const TEK = "Arkeolog, eski kentin taş zemininde sarsılan antik sütunu devrilmesin diye tüm gücüyle omuzlayarak tutar.", IYI = "İki arkeolog ile köpekleri, eski kentin taş zemininde devrilen antik sütunu sırt sırta omuzlayıp ayakta tutar.";
+  assert.equal(kisisiDusen(IKILI, TEK), "iki");
+  assert.equal(kisisiDusen("Kızı ve atı ile giden çoban", "Kızıl atıyla giden çoban"), "kızı");
+  for (const [a, b] of [[IKILI, IYI], ["Yaşlı demirci atölyesinde kızgın demiri döver", "Demirci, işliğinde demiri çekiçle döver"], ["Atkısını ikiye bölen terzi", "Terzi atkıyı keser"], ["Genç dağcı, uçurumdaki arkadaşını kurtarmak için kuşağını ip yapar", "Genç dağcı uçurumdaki arkadaşını yukarı çeker"]]) assert.equal(kisisiDusen(a, b), "", a);
+  const oy = (fikir) => ({ oylar: [{ no: 1, yarar: "evet", beden: "evet", acik: "evet", cekim: "evet", merak: "evet", fikir }] });
+  for (const [duzelti, beklenen] of [[TEK, IKILI], [IYI, IYI]]) {
+    const [x] = await groqla(() => oy(duzelti), () => konuJurisi(ENV(), [{ fikir: IKILI, tarz: "macera" }], 9000, [], "?"));
+    assert.equal(x.fikir, beklenen);
+  }
 });
