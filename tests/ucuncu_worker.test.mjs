@@ -413,3 +413,23 @@ test("sahnelerin adıyla andığı iş kahramanın tarifine yazılır, sahne zam
   degismez(FIRINCI, { ikinci: { ad: "the baker", tarif: "an old man with a white apron, a bald head and a grey moustache, black trousers" } });
   degismez([FIRINCI[0], "The dough slides off the stall as the boy catches it", "The boy pulls the flour sack against the stall, back bending"]);
 });
+
+test("yan kişinin adı tarifindeki cinse uyar, 'ten years' yaş olur, iri ve eski sözü aynı koridoru başka yer yapmaz", () => {
+  const OGLAN = "A boy in his ten years, lean build, hazel eyes, messy chestnut hair, wearing a long teal linen tunic, dark brown canvas trousers and tan leather sandals";
+  const KIZ = { ad: "the second boy", tarif: "a seven-year-old girl, blonde braided hair, blue eyes, a pale yellow cotton dress with a simple white collar" };
+  const YAVRU = { ad: "the dog", tarif: "a small golden retriever puppy with soft cream fur, a black nose and a wagging tail" };
+  const KORIDOR = "Interior of an ancient stone corridor, dusty limestone floors, weathered sandstone pillars. The sealed chest lies on the left, the iron gate stands on the right. Pale blue daylight filters through high cracks";
+  const isler = ["He and the second boy run toward the iron gate, arms pumping", "He and the second boy strain against the iron gate, shoulders heaving", "He pushes the bone toy under the gate, the second boy watching, the dog barking"];
+  const yaz = ({ yer = "Inside the massive stone corridor", ikinci = KIZ, karakter = OGLAN, dunya = KORIDOR } = {}) => { const p = paket(isler, { karakter, ikinci, ucuncu: YAVRU, dunya }); return olc({ ...p, kurgu: { ...p.kurgu, kahraman: "iki çocuk ve köpekleri" }, sahneler: p.sahneler.map((x, i) => ({ ...x, yer: i ? yer : "" })) }, "İki çocuk ve köpekleri demir kapıyı omuzlarıyla iter"); };
+  const a = yaz();
+  assert.ok(a.sahneler.every((x) => /^A 10-year-old boy, lean build/.test(x.prompt)), a.sahneler[0].prompt.slice(0, 60));
+  assert.deepEqual(yanlari(a), ["girl", "girl", "girl"]);
+  assert.match(a.sahneler[1].prompt, /He and the girl strain against the iron gate/);
+  assert.ok(a.sahneler.every((x) => !/second boy/.test(x.prompt) && /the iron gate stands on the right/.test(x.prompt)));
+  // Kahraman da kızsa ad "the second girl" kalır; tarifi adına uyan kişiye dokunulmaz.
+  assert.equal(yanlari(yaz({ karakter: OGLAN.replace("A boy in his", "A girl in her") }))[0], "second girl");
+  assert.equal(yanlari(yaz({ ikinci: { ...KIZ, tarif: KIZ.tarif.replace("girl", "boy") } }))[0], "second boy");
+  // Başka adlı oda ya da dar koridorun yanındaki iri koridor ayrı yerdir.
+  assert.doesNotMatch(yaz({ yer: "Inside the massive wine cellar" }).sahneler[1].prompt, /gate stands on the right/);
+  assert.doesNotMatch(yaz({ dunya: KORIDOR.replace("an ancient stone corridor", "a narrow stone corridor") }).sahneler[1].prompt, /gate stands on the right/);
+});
