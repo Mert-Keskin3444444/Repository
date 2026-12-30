@@ -11,7 +11,7 @@ from __future__ import annotations
 import os
 import re
 
-from otonom_kareler import (AYRINTI, BASKA_YER, IKINCI, NESNE, adlari, _dunya, _gecer, _isini_soyler, _kadraj_no, bakilan_ikinci, cikani_yaz, esya_yaz, ic_hava,
+from otonom_kareler import (AYRINTI, BASKA_YER, IKINCI, NESNE, adlari, _dunya, _gecer, _isini_soyler, _kadraj_no, bakilan_ikinci, cikani_yaz, esya_yaz, giysi_notu, ic_hava,
                             ikinci_ayir, kahramani_adiyla, kuslarin_isi, merdiven_kamerasi, nesne_ayir, tek_olcek, ucuncu_ayir, yalniz_ikinci, yana_donuk_yer, yerlere_ayir)
 
 NEGATIF = "慢动作，慢镜头，升格镜头，动作迟缓，slow motion"
@@ -302,6 +302,7 @@ def hareket_metni(sahneler: list[str], kare: bool = True, tam_yer: bool = False,
         if not kare or not kahraman or not eylem:
             sonuc[s] = f'{_temizle(_DURAGAN.sub("film footage", ic_hava(s)))} {_tempo(eylem)}'
             continue
+        eylem, giyilen = giysi_notu(eylem)
         eylem = _eylem(eylem, kahraman)
         ayrinti = _kadraj_no(tek_olcek(o, kahraman), kahraman) == AYRINTI
         tarif = kahraman if yer else bas
@@ -313,6 +314,8 @@ def hareket_metni(sahneler: list[str], kare: bool = True, tam_yer: bool = False,
             tarif, _, ikinci = cikani_yaz(tarif, o, ikinci)
         if not ucuncu and yalniz_ikinci(tarif, o, ikinci):         # ilk kare de yalnız ikinci kişiyi gösterir: kahramanın tarifi yüzünü kahramana çevirirdi
             tarif, ikinci = " ".join([ikinci[:1].upper() + ikinci[1:], *_dunya(_cumleler(tarif))]), ""
+        if giyilen and ikinci and not ayrinti:      # bekçinin paltosu bu sahnede çocuğun üstünde
+            ikinci = f"{ikinci} {giyilen}"
         sonuc[s] = " ".join(x for x in (eylem, _tempo(eylem), stil, _gorunum(tarif, ikinci, yer, ayrinti, tam_yer,
                                                                                 _nesne_cumlesi(nesne, sahne, eylem), "" if ayrinti else ucuncu)) if x)
     return {s: esya_yaz(m, kahraman or bas) for s, m in sonuc.items()}
