@@ -4639,12 +4639,12 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
             adaylar.append(rengi_koru(klein(onarim[i + 1, bozuk], w, h, tohumu, cihaz, [kaynak, *asil]), kaynak) if kaynak
                            else klein(yan if yandan[-1] else kod, w, h, tohumu, cihaz, yan_ref if yandan[-1] else referanslar))
             if gercek:
-                once = gercek.sayilar()
-                adaylar[-1] = gercege(adaylar[-1], ("sahne", i), tohumu)
+                once, ham = gercek.sayilar(), adaylar[-1]
+                adaylar[-1] = elsiz = gercege(ham, ("sahne", i), tohumu)
                 if vakit_var(i):
-                    adaylar[-1] = yakin_eller(adaylar[-1], i, tohumu)
+                    adaylar[-1] = yakin_eller(elsiz, i, tohumu)
                 if yuz_puani:
-                    adaylar[-1] = gercek.yuzleri_ciz(adaylar[-1], yakin_yuzler(adaylar[-1], i), tohumu)
+                    adaylar[-1] = gercek.yuzleri_ciz(adaylar[-1], yakin_yuzler(adaylar[-1], i), tohumu, ilk=otonom_gercek.degiseni_tasi(ham, elsiz, adaylar[-1]))
                 islem.append([x - y for x, y in zip(gercek.sayilar(), once)])
             p.append(max(olc(g, adaylar[-1:])[0] for g in benzer))
             # Yeni yerin ve ayrıntının rengi ana kareninkine benzemek zorunda değildir

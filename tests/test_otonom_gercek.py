@@ -186,6 +186,25 @@ def test_kucuk_yuz_yakindan_cizilir_buyuk_ve_okunmayan_yuze_dokunulmaz():
     assert kare.getpixel((24, 24))[0] == 200 and kare.getpixel((45, 24)) == (0, 0, 200) and kare.getpixel((24, 60)) == (0, 0, 200)
 
 
+def test_kisinin_yuzu_klein_karesinden_gecenin_yuzu_kareden_alinir():
+    """Bütün kare geçişinden alınan yüz kızarmış ve on yaş yaşlı çıkıyordu (30 Aralık): kahramanınki klein'in karesinden, onun ağzı ve bakışıyla başlar."""
+    c, baslangic = Sahte({}), []
+    asil = c._ciz
+    c._ciz = lambda *x, **ek: baslangic.append((x[1], ek["image"].getpixel((320, 320)), ek["strength"])) or asil(*x, **ek)
+    kare = c.yuzleri_ciz(Image.new("RGB", (64, 112), (90, 0, 0)), [(_yuz(), ("kisi", "a")), (_yuz(kutu=(40, 60, 9, 9)), "yuz")], 1, ilk=Image.new("RGB", (64, 112), (0, 0, 200)))
+    assert baslangic == [(("kisi", "a"), (0, 0, 200), g.YUZ_ILK_GUC), ("yuz", (90, 0, 0), g.YUZ_GUC)]
+    assert kare.getpixel((24, 24))[0] == 200 and kare.getpixel((5, 100)) == (90, 0, 0)          # yüzün dışı karenin kendisidir
+
+
+def test_duzelen_el_yuzle_birlikte_geri_bozulmaz():
+    """Yanağa yaslanan el yakından düzeltildikten sonra yüz klein'in karesinden çizilir: düzelen yer o kareye de taşınır."""
+    ilk, once = Image.new("RGB", (64, 112), (0, 0, 200)), Image.new("RGB", (64, 112), (90, 0, 0))
+    sonra = once.copy()
+    sonra.paste((0, 250, 0), (10, 10, 20, 20))
+    yeni = g.degiseni_tasi(ilk, once, sonra)
+    assert yeni.getpixel((15, 15)) == (0, 250, 0) and yeni.getpixel((25, 15)) == (0, 0, 200) and g.degiseni_tasi(ilk, once, once) is ilk
+
+
 def test_yuz_kare_kenarindaysa_kirpik_tasmaz():
     for kutu in ((0, 0, 30, 36), (170, 300, 30, 40), (60, 100, 140, 170)):
         sol, ust, sag, alt = g.yuz_yeri(kutu, 200, 340)
@@ -231,6 +250,7 @@ def test_her_yuz_kendi_kisisinin_tarifiyle_cizilir(tmp_path, monkeypatch):
     sahne = [_yuz(0.1, iz=KADIN_YUZU), _yuz(0.09, (40, 60, 9, 9), BOZUK)]
     s, cizen, _ = _uret(tmp_path, monkeypatch, IKILI, _iki_portre(sahne))
     assert _kimler(cizen) == ["the old woman", "A courier in his twenties"] * 2 and s["gercek"]["yuz"] == 4          # iki portrenin yüzü sayılmaz
+    assert [x[4] for x in cizen.cagri if x[1][0] == "kisi"] == [g.YUZ_GUC] * 2 + [g.YUZ_ILK_GUC] * 4            # portrelerin kaynağı ana karedir
     metin = next(m for ad, m in cizen.kod.items() if ad[0] == "kisi" and ad[1].startswith("the old woman"))
     assert "woman of eighty" in metin and "short white hair" in metin and "coat" not in metin and STIL in metin
 
