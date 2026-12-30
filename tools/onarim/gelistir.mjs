@@ -4,29 +4,32 @@ import { dosyalariOku, ekranlariCek, kopyada, oynat, aciklama, DENEME_HAKKI } fr
 import { eskiNedenler } from "./ders.mjs";
 import { bicim, islevParcasi, SOZLUK, YARDIMCILAR } from "./istem.mjs";
 import { eriyenListe, fark, fazlaIs, kapidanGecir, KENDI_DOSYA, tehlikeliDugme, yamaOku } from "./kapi.mjs";
-import { islevler } from "./kaynak.mjs";
+import { ekranYerleri, islevler } from "./kaynak.mjs";
 import { guncelleme, ornekKaset, ornekKayit } from "./ornek.mjs";
 import { ozellikCikar, ozellikler, ozellikYaz } from "./ozellik_yaz.mjs";
 
 const KAYNAK_HARF = 10100;
 /** Komutun hangi işlevde karşılandığı: "/kuyruk → panel.js:kuyrukEkrani" */
 export function komutlar(dosyalar) {
-  const harita = islevler(dosyalar);
-  const yeri = new Map(Object.entries(harita).flatMap(([ad, l]) => l.map((x) => [x.ad, `${ad}:${x.ad}`])));
+  const harita = islevler(dosyalar), genel = Object.entries(harita).flatMap(([ad, l]) => l.map((x) => [x.ad, `${ad}:${x.ad}`]));
   const liste = new Map();
-  for (const kod of Object.values(dosyalar)) for (const { 1: komut, index } of kod.matchAll(/(?:case|cmd ===) "(\/\w+)"/g)) {
-    const govde = kod.slice(index, index + 700).split(/\bbreak;|\breturn true;|\n\s*}\n/)[0];
-    const adlar = [...govde.matchAll(/\b(\w+)\(/g)].map((m) => m[1]).filter((ad) => yeri.has(ad));
-    const islev = adlar.find((ad) => /(?:Ekrani|Karti|Komutu)$/.test(ad)) || adlar.find((ad) => !/^(?:tg\w+|kv\w+|e|kisa|dugme|ciz|oku|yaz|para|tarih|yt\w+)$/.test(ad));
-    if (islev && !liste.has(komut)) liste.set(komut, yeri.get(islev));
+  for (const [dosya, kod] of Object.entries(dosyalar)) {
+    const yeri = new Map([...genel, ...(harita[dosya] || []).map((x) => [x.ad, `${dosya}:${x.ad}`])]); // aynı adlı işlevlerden komutun kendi dosyasındaki
+    for (const { 1: komut, index } of kod.matchAll(/(?:case|cmd ===) "(\/\w+)"/g)) {
+      const govde = kod.slice(index, index + 700).split(/\bbreak;|\breturn true;|\n\s*}\n/)[0];
+      const adlar = [...govde.matchAll(/\b(\w+)\(/g)].map((m) => m[1]).filter((ad) => yeri.has(ad));
+      const islev = adlar.find((ad) => /(?:Ekrani|Karti|Komutu)$/.test(ad)) || adlar.find((ad) => !/^(?:tg\w+|kv\w+|e|kisa|dugme|ciz|oku|yaz|para|tarih|yt\w+)$/.test(ad));
+      if (islev && !liste.has(komut)) liste.set(komut, yeri.get(islev));
+    }
   }
   return [...liste].map(([komut, islev]) => `${komut} → ${islev}`);
 }
 
 const SECIM_YONERGESI = `You plan one change in a Telegram bot written in plain JavaScript (Cloudflare Worker, code and comments in Turkish).
 Read the owner's wish and reply with exactly one of these answers and nothing else:
-A) The wish changes a screen or message the bot already has. Name the functions to read and edit, 1 to 5 lines, most important first:
+A) The wish changes a screen or message the bot already has. Name the functions to read and edit, 1 to 5 lines, most important first; SCREENS tells which function draws which screen:
 OKU: panel.js:kuyrukEkrani
+A screen marked CLOSED cannot be edited: choose B if the wanted thing can also live on its own new screen, else F.
 B) The wish is something new that can live on its own: its own screen, list, notes, counter, goal, reminder, or a daily or weekly message. Such a feature can read the queue, produced videos, their views and costs, daily subscriber totals and the publishing plan, keep its own record, ask the owner questions, write text with AI and search the web:
 YENI
 C) The wish talks about one of the bot's OWN FEATURES listed below and asks to change or fix that very feature. A new message, list, counter or report is B, even when an own feature is similar or also writes at a fixed time:
@@ -121,6 +124,47 @@ async function onuMu(sor, istek, { ad, kimlik, aciklama }) {
   return !/AYRI/i.test(metin || "");
 }
 
+const bilinen = new WeakMap();
+/** Örnek kayıtla açılan ekranlar ve onları yazan işlevler; aynı dosyalar için bir kez bakılır. */
+function ekranBilgisi(dosyalar) {
+  if (!bilinen.has(dosyalar)) bilinen.set(dosyalar, kopyada(dosyalar, (klasor) => ekranlariCek(klasor, true)).then((ekranlar) => ({ ekranlar, yerler: ekranYerleri(dosyalar, ekranlar) })));
+  return bilinen.get(dosyalar);
+}
+const kucuk = (x) => String(x).toLocaleLowerCase("tr");
+/** Modelin "OKU:" satırlarındaki yerler. Dosyayı atlayabilir, adı yarım yazabilir ya da ekranın komutunu söyleyebilir. */
+export function yerleriOku(metin, harita, ekranlar) {
+  const hepsi = Object.entries(harita).flatMap(([dosya, l]) => l.map((x) => `${dosya}:${x.ad}`)), adi = (k) => k.split(":")[1];
+  const bul = (dosya, ad) => {
+    const ayni = hepsi.filter((k) => adi(k) === ad);
+    if (ayni.length) return ayni.find((k) => k === `${dosya}:${ad}`) || (ayni.length === 1 ? ayni[0] : "");
+    const yakin = ad.length > 7 ? hepsi.filter((k) => kucuk(adi(k)).startsWith(kucuk(ad).slice(0, Math.ceil(ad.length * 0.8)))) : [];
+    return yakin.length === 1 ? yakin[0] : "";
+  };
+  const yerler = [...String(metin).matchAll(/OKU:\s*(.+)/g)].flatMap(([, satir]) => {
+    const tam = [...satir.matchAll(/([\w-]+\.js)[\s:.#`*]+(\w+)/g)].map(([, dosya, ad]) => bul(dosya, ad)).filter(Boolean);
+    if (tam.length) return tam;
+    const komutla = [...satir.matchAll(/\/\w+/g)].flatMap(([k]) => ekranlar.find((x) => x.ekran === k)?.yazan || []);
+    return komutla.length ? komutla : [...satir.matchAll(/\b\w{4,}\b/g)].map(([ad]) => bul("", ad)).filter(Boolean);
+  });
+  return [...new Set(yerler)].slice(0, 5);
+}
+/** İsteğin sözünü ettiği ekran: komutu yazılıysa o, yoksa başlığı ve yazıları isteğe en çok benzeyen; belli değilse undefined. */
+export function istekEkrani(istek, ekranlar) {
+  const adli = [...(/ana (?:ekran|menü|sayfa)/iu.test(istek) ? "/panel" : istek).matchAll(/\/\w+/g)].map(([k]) => ekranlar.find((x) => x.ekran === k)).find(Boolean);
+  if (adli) return adli;
+  const adlari = ({ baslik, ekran }) => kucuk(`${baslik} ${ekran.slice(1)}`).replace(/ğ/g, "k");
+  const kokler = [...new Set((kucuk(istek).replace(/ğ/g, "k").match(/\p{L}{4,}/gu) || []).map((k) => k.slice(0, 5)))];
+  const gecen = (yazi, k) => new RegExp(`(?<!\\p{L})${k}`, "u").test(yazi);
+  const metni = (x) => (x.ekran === "/yardim" ? "" : kucuk(x.metin).replace(/ğ/g, "k")); // yardım bütün ekranların sözlerini taşır
+  const kac = new Map(kokler.map((k) => [k, ekranlar.filter((x) => gecen(metni(x), k)).length]));
+  const puanli = ekranlar.map((x) => {
+    const uyan = kokler.filter((k) => gecen(metni(x), k)), baslikta = kokler.filter((k) => gecen(adlari(x), k));
+    const puan = [...uyan, ...Array(4).fill(baslikta).flat()].reduce((t, k) => t + Math.log((ekranlar.length + 1) / ((kac.get(k) || 0) + 0.5)), 0);
+    return { x, puan, yeter: baslikta.length > 0 || uyan.length > 1 };
+  }).filter((y) => y.yeter).sort((a, b) => b.puan - a.puan);
+  return puanli[0]?.x;
+}
+
 /**
  * sor(mesajlar, ek) ve testler: is.mjs'teki gibi. parca: istek zaten büyük bir isteğin bölünmüş parçası.
  * fikir: botun kendi fikri; acelesi yoktur, ikinci model okumadan yayına girmez. eski: önceki gecelerde neden olmadığı. Dönen: { durum, not, yeni, denemeler, yine } ve varsa silinen: çıkan dosyalar, ekran: yeni özelliğin komutu, sonra: büyük isteğin sıradaki parçaları.
@@ -128,9 +172,15 @@ async function onuMu(sor, istek, { ad, kimlik, aciklama }) {
 export async function istekYap({ dosyalar, istek, sor, testler, parca = false, fikir = false, eski: nedenler = [] }) {
   const denemeler = [], kendi = ozellikler(dosyalar), gecmis = eskiNedenler(nedenler);
   const harita = Object.fromEntries(Object.entries(islevler(dosyalar)).filter(([ad]) => !KENDI_DOSYA.test(ad)));
+  const { ekranlar: eskiEkranlar, yerler: hepsi } = await ekranBilgisi(dosyalar);
+  const yerler = hepsi.filter((x) => !kendi.some((o) => x.ekran === `/${o.kimlik}`)), ekranAdi = new Set(yerler.map((x) => x.ekran));
+  const liste = yerler.filter((x) => !x.ekran.includes(" ")).map((x) => `${x.ekran} "${x.baslik.slice(0, 40)}" → ${x.kapali ? "CLOSED" : x.yazan.join(" ")}`.toWellFormed());
+  const islevde = new Map();
+  for (const [komut, islev] of komutlar(dosyalar).map((x) => x.split(" → "))) if (!ekranAdi.has(komut) && !islev.startsWith("cloudflare_worker.js")) islevde.set(islev, `${islevde.get(islev) || ""}${komut} `); // o dosyadakiler iş yaptırır
+  const otekiler = [...islevde].map(([islev, l]) => `${l}→ ${islev}`).join("\n");
   const secim = await sor([
     { role: "system", content: SECIM_YONERGESI },
-    { role: "user", content: `OWNER'S WISH: ${istek}\n\nOWN FEATURES:\n${kendi.map((x) => `${x.kimlik}: ${x.ad}, ${x.aciklama}`).join("\n") || "none"}\n\nCOMMANDS:\n${komutlar(dosyalar).join("\n").slice(0, 6000)}\n\nFUNCTIONS:\n${Object.entries(harita).map(([f, l]) => `${f}: ${l.map((x) => x.ad).join(" ")}`).join("\n").slice(0, 11000)}` },
+    { role: "user", content: `OWNER'S WISH: ${istek}\n\nOWN FEATURES:\n${kendi.map((x) => `${x.kimlik}: ${x.ad}, ${x.aciklama}`).join("\n") || "none"}\n\nSCREENS:\n${liste.join("\n")}\n\nOTHER COMMANDS:\n${otekiler.slice(0, 2600)}\n\nFUNCTIONS:\n${Object.entries(harita).map(([f, l]) => `${f}: ${l.map((x) => x.ad).filter((ad) => ad.length > 3).join(" ")}`).join("\n").slice(0, 10500)}` },
   ]);
   if (!secim.metin) return { durum: "ertele", not: secim.hata, denemeler };
   const secilen = (ad) => [...secim.metin.matchAll(new RegExp(`^[\\W_]*${ad}:\\s*(.+)$`, "gm"))].map((m) => m[1].replace(/[*`_]+$|^[*`]+/g, "").trim());
@@ -149,8 +199,13 @@ export async function istekYap({ dosyalar, istek, sor, testler, parca = false, f
   }
   if (eski && !(await onuMu(sor, istek, kendi.find((x) => x.kimlik === eski)))) eski = "";
   if (eski || (!secilen("OKU").length && /YENI|DEGISTIR/.test(secim.metin))) return ozellikYaz({ dosyalar, istek, eski, sor, testler, gecmis, fikir });
-  let kaynak = "";
-  for (const [, dosya, ad] of secim.metin.matchAll(/OKU:\s*[`*]*([\w-]+\.js):(\w+)/g)) {
+  let kaynak = "", okunan = yerleriOku(secim.metin, harita, yerler);
+  if (!okunan.length) {
+    const ekran = istekEkrani(istek, yerler);
+    if (ekran?.kapali) return { durum: "birakildi", not: `${ekran.ekran} ekranını kendim değiştiremem: yayın, hesap, para ya da anahtar işine bakan bir dosyada.`, denemeler };
+    okunan = ekran?.yazan || [];
+  }
+  for (const [dosya, ad] of okunan.map((k) => k.split(":"))) {
     const yer = harita[dosya]?.find((x) => x.ad === ad);
     if (!yer) continue;
     const p = islevParcasi(dosyalar[dosya], yer.satir, 110);
@@ -161,7 +216,6 @@ export async function istekYap({ dosyalar, istek, sor, testler, parca = false, f
   const cikarma = /kaldır|çıkar|sil(?:insin|me)|gizle|gösterme|olmasın/i.test(istek);
   const ornek = Object.entries(ornekKayit()).map(([k, v]) => `${k}: ${bicim(v)}`.slice(0, 450)).join("\n");
   return kopyada(dosyalar, async (klasor) => {
-    const eskiEkranlar = await ekranlariCek(klasor);
     for (let i = 0; i < DENEME_HAKKI; i++) {
       const onceki = denemeler.map((d, n) => `ATTEMPT ${n + 1} FAILED: ${d.neden}\nIts answer was:\n${d.yama.slice(0, 2200)}`).slice(-1).join("\n\n");
       const { metin, hata, model } = await sor([
@@ -211,8 +265,9 @@ export async function fikirBul({ dosyalar, sor, gecmis, zevk = {}, yeniOzellik =
   const yeni = yeniOzellik && kendi.length < KENDI_FIKRI_SINIRI;
   const bilgi = await (async () => {
     if (yeni) return `ITS OWN FEATURES NOW:\n${kendi.map((x) => `${x.ad}: ${x.aciklama}`).join("\n") || "none"}\n\nSCREENS IT ALREADY HAS:\n${metinleri((await kopyada(dosyalar, (klasor) => oynat(klasor, ornekKaset({ dokun: "/yardim" })))).mesajlar)}`;
-    const ekranlar = await kopyada(dosyalar, ekranlariCek);
-    const adlar = Object.keys(ekranlar).filter((a) => !/podlar|bakiye|yardim|otofabrika/.test(a));
+    const { ekranlar, yerler } = await ekranBilgisi(dosyalar);
+    const kapali = new Set(yerler.filter((x) => x.kapali).map((x) => x.ekran)); // değiştiremeyeceği ekrana fikir üretmez
+    const adlar = Object.keys(ekranlar).filter((a) => !kapali.has(a) && !/podlar|bakiye|yardim|otofabrika/.test(a));
     const bas = Math.floor(Date.now() / 86400000) % adlar.length; // her gün başka ekranlar
     return [...adlar.slice(bas), ...adlar.slice(0, bas)].slice(0, 5).map((a) => `SCREEN ${a}:\n${metinleri(ekranlar[a].mesajlar)}`).join("\n\n");
   })();

@@ -181,3 +181,14 @@ def test_kuru_havuz_sulu_canak_diye_yazilmaz(metin, beklenen):
     "Leaves lie in the cracked basin of the old fountain.", "A cracked basin stands on the kitchen shelf.", "An old dry basin stands by the well."])
 def test_gercek_legen_cukur_olmaz(metin):
     assert cizilir(metin) == metin
+
+
+@pytest.mark.parametrize("metin, beklenen", [
+    ("wearing a coarse charcoal wool shirt with a high collar, faded brown trousers", "wearing a coarse charcoal wool shirt with a small folded collar, faded brown trousers"),
+    ("a heavy navy blue technical parka with a high stiff collar", None),
+    ("a white high-collared shirt and a white cravat", None),
+    ("a white shirt with a high collar and a black cravat", None),
+    ("a linen shirt with a white collar", None)])
+def test_gomlegin_dik_yakasi_devrik_yazilir(metin, beklenen):
+    """Bütün kareler devrik yaka verdi, klip metnindeki "high" yakayı klip içinde büyüttü (30 Aralık, alz5c0g9)."""
+    assert cizilir(metin) == (beklenen or metin)
