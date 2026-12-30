@@ -14,7 +14,8 @@ import { anlaticiAdi, anlaticiMi, secenekEkrani } from "./ayar.js";
 import { altyaziAdi, altyaziEkrani, altyaziMi } from "./gorunum.js";
 import { HAZIR, muzikAdi, muzikDuzeyiMi, muzikEkrani, parcaBul } from "./muzigim.js";
 import { sahneTaslagi } from "./onizleme.js";
-import { A40_SAAT, ANA, ciz, dugme, e, gecmisOku, kisa, para } from "./panel.js";
+import { ANA, ciz, dugme, e, gecmisOku, KART_HIZI, kisa, para } from "./panel.js";
+import { KART_SAAT } from "./runpod.js";
 import { sesimSozu } from "./sesim.js";
 
 const SAKLI = "kurgu_sakli"; // [{ id: iş, ts, cins: okuyanın cinsi, ruh: tonu, sahne: kareleri de saklı }]
@@ -70,10 +71,10 @@ function parcalari(is, no) {
   const n = is.sahne_promptlari.length, adet = Math.max(1, Math.min(6, Math.ceil((Number(is.sure) || n * 5) / 5)));
   return Array.from({ length: adet }, (_, i) => i).filter((i) => Math.floor((i * n) / adet) === no - 1);
 }
-/** Kare, model açılışı, 60 fps ve son kurgu ~8 dakika, her 5 saniyelik klip ~7 dakikadır; podun açılışı ücrete dörtte bir ekler. */
+/** A40'ta kare, model açılışı, 60 fps ve son kurgu ~8 dakika, her 5 saniyelik klip ~7 dakikaydı, H100'e çevrilir; podun açılışı ücrete dörtte bir ekler. */
 function sahneBedeli(is, no) {
-  const dk = 8 + 7 * Math.max(1, parcalari(is, no).length);
-  return `⏱ Yaklaşık ${dk} dakika sürer, podun açılışıyla birlikte tahmini ${para((dk * A40_SAAT * 1.25) / 60)} tutar.`;
+  const dk = Math.round((8 + 7 * Math.max(1, parcalari(is, no).length)) / KART_HIZI);
+  return `⏱ Yaklaşık ${dk} dakika sürer, podun açılışıyla birlikte tahmini ${para((dk * KART_SAAT * 1.25) / 60)} tutar.`;
 }
 
 /** İlk video hiç yayınlanmadıysa öteki hesaplara, öteki dildekilere de ilk kez düzeltilen gider. */

@@ -3,13 +3,12 @@
  * kuyruk sorgusunda /kuyruk_api'den okur, açıkken değişse de geçerlidir. Pod kendini kapatamazsa bostaKalaniKapat kapatır.
  */
 import { ANA, ciz, dugme, para } from "./panel.js";
-import { podDurdur } from "./runpod.js";
+import { KART_SAAT, podDurdur } from "./runpod.js";
 
 const KAYIT = "pod_bosta_sn";
 const VARSAYILAN_SN = 60;
 const EN_AZ_SN = 30; // pod kuyruğa 5 saniyede bir bakar: daha kısası art arda gelen iki işin arasında da kapatırdı
 const EN_COK_SN = 3600;
-const A40_SAAT = 0.59;
 const HAZIR = [30, 60, 120, 300, 600, 1800];
 const ISTEM = "⏱ Pod boşta kaç saniye ya da dakika beklesin?";
 const PAY_MS = 12 * 60000; // zamanlayıcı 15 dakikada bir bakar: pod kendi süresinin üstüne en az bir tur bekler, arşive yollanan video yarım kalmaz
@@ -65,7 +64,7 @@ async function kapanmaEkrani(o, metin) {
       not ? `${not}\n` : null,
       "⏱ <b>POD NE ZAMAN KAPANSIN?</b>",
       "",
-      `İş bitince boş bekleme: <b>${sureAdi(sn)}</b> (en çok ${para((sn * A40_SAAT) / 3600)} tutar)`,
+      `İş bitince boş bekleme: <b>${sureAdi(sn)}</b> (en çok ${para((sn * KART_SAAT) / 3600)} tutar)`,
       "Bu süre içinde yeni iş gelmezse pod kendini siler. Kendini kapatamazsa ben kapatırım. Üretim sürerken hiç kapanmaz.",
     ],
     [secenek.slice(0, 3), secenek.slice(3), [dugme("✍️ Süreyi Kendim Yazayım", "/kapanma yaz", "primary")], [dugme("⬅ Ayarlar", "/ayarlar"), ANA]]
