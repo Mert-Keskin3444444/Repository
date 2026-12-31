@@ -10,8 +10,8 @@ import { karisikKonu, sartliIsler } from "../video/telegram/konu.js";
 
 const KAYNAK = new URL("../video/telegram/cloudflare_worker.js", import.meta.url);
 const kopya = join(tmpdir(), `mantik_worker_${process.pid}.mjs`);
-writeFileSync(kopya, readFileSync(KAYNAK, "utf8").replace(/from "\.\//g, `from "${new URL("./", KAYNAK).href}`) + "\nexport { paketDogrula, goruntuIstegi, hikayeOku, takimKonusu, konuJurisi, TARZLAR, GERI_GELEN };\n");
-const { paketDogrula, goruntuIstegi, hikayeOku, takimKonusu, konuJurisi, TARZLAR, GERI_GELEN } = await import(pathToFileURL(kopya).href).finally(() => rmSync(kopya, { force: true }));
+writeFileSync(kopya, readFileSync(KAYNAK, "utf8").replace(/from "\.\//g, `from "${new URL("./", KAYNAK).href}`) + "\nexport { paketDogrula, goruntuIstegi, hikayeOku, takimKonusu, konuJurisi, TARZLAR, GERI_GELEN, insanFilmi };\n");
+const { paketDogrula, goruntuIstegi, hikayeOku, takimKonusu, konuJurisi, TARZLAR, GERI_GELEN, insanFilmi } = await import(pathToFileURL(kopya).href).finally(() => rmSync(kopya, { force: true }));
 
 const KONU = "Yaşlı demirci, ocağındaki alevi söndürmemek için kükürt şişesiyle mendili tek hamlede sarmalayıp şişeyi kırarak son damla yanan kükürdü tencerenin altına itti.";
 const DEMIRCI = "A weathered old blacksmith in his late seventies, lean and slightly stooped, deep-set brown eyes, a thin white beard, wearing a coarse charcoal wool shirt with a high collar, a faded brown leather apron, rough brown trousers and sturdy black leather boots";
@@ -834,4 +834,17 @@ test("denemenin şartına uyan işler tek ve yalındır, yapay zekâ susunca kon
   assert.deepEqual([l.length, l.at(-1)], [hepsi.length, eski]);
   assert.equal(sartliIsler("Kahraman bir robot olsun."), null);
   assert.equal(sartliIsler(""), null);
+});
+
+test("kuş ve hayvan bedeni kuralları insan kahramana yazılmaz, yanındaki hayvana tek cümle yeter", () => {
+  for (const [konu, kahraman, tur] of [
+    ["Dağcı zirveye tırmanır", "Dağcı", "insan"], ["Yaşlı köylü sarığını sarkıtır", "Yaşlı köylü ve kuyudaki torunu", "insan"], ["Balıkçı ağını örer", "Kadın balıkçı", "insan"],
+    ["Çoban atını kurtarır", "Çoban", "yaninda"], ["Arkeolog kapıyı iter", "Arkeolog, dedesi ve köpeği", "yaninda"], ["Kurt adama yaklaşır", "Yaşlı adam ve kurt", "yaninda"],
+    ["Dolunay", "Kurt adam", ""], ["Kedi aşçı pizza yapar", "Şef kedi Pamuk", ""], ["Robot kapıyı açar", "Küçük robot", ""], ["Kıyıda", "Deniz kızı", ""], ["Kıyıda", "", ""],
+  ]) assert.equal(insanFilmi(konu, kahraman), tur, kahraman);
+  const istek = (konu, kahraman) => goruntuIstegi(konu, { kurgu: { kahraman }, sahneler: Array(3).fill({ olay: "Dağcı ipe asılır.", seslendirme: "Dağcı ipe asıldı!" }) }, TARZLAR.macera, { sahne: 3, sure: 15, yayin: "short" });
+  assert.doesNotMatch(istek("Dağcı zirveye tırmanır", "Dağcı"), /hayvan ya da yaratıksa|Yandaki hayvan/);
+  const yan = istek("Çoban atını kurtarır", "Çoban");
+  assert.ok(/Yandaki hayvan kendi bedeniyle yazılır/.test(yan) && !/hayvan ya da yaratıksa/.test(yan));
+  assert.match(istek("Kedi aşçı pizza yapar", "Şef kedi Pamuk"), /Kahraman hayvan ya da yaratıksa türünün gerçek anatomisini/);
 });
