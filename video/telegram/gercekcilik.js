@@ -114,9 +114,17 @@ const ACIK_GOK = /\bclear (?:[\w-]+ )?sk(?:y|ies)\b|(?<!\b(?:dark|slate|steel|ch
 const SICAK_KAYNAK = /\b(?:warm\w*|amber|golden|orange|sunset|sunrise|sun|sunlight|sunlit|fire(?:s|light|lit|place|places)?|flames?|embers?|candle(?:s|light|lit)?|lanterns?|lamp(?:s|light|lit)?|torch(?:es|light|lit)?|sunshine|hearth|furnace|forge|lights)\b/i, TARZ_SICAK = /(,\s*soft )warm(?= light\b)/i;
 // "Pale grey morning sky ... a muted blue-grey color palette" altında da (31 Aralık, 76. deneme): soğuk renkli dünyada yüze sıcak ışık vurmaz.
 const SOGUK_ISIK = /\b(?:cool|cold|bluish|blue(?:-gr[ae]y)?|gr[ae]y-blue)(?:[- ]toned)?,?\s+(?:(?:natural|moody|dim|diffused|misty|desaturated|muted|subdued)\s+)?(?:colou?r\s+)?(?:light(?!\s+(?:breeze|wind|rain|mist|snow))|palette|tones|atmosphere)\b/i;
+// "Pale grey sky, overcast weather ... Warm natural sunlight filters through the clouds" (95. deneme): yazar tarzın güneşini kapalı göğe kopyalıyor, aynı karede iki ayrı ışık istenir.
+// Işık göğe uyar. Bulutun aralığından süzülen ışın, gün batımı ve açık gök yerinde kalır.
+const GRI_GOK = /\bovercast\b|\b(?:pale|flat|dull|leaden|uniform|heavy|solid)?[\s,]*gr[ae]y(?:ish)?\s+(?:(?:morning|winter|autumn|afternoon|cloudy)\s+)?sky\b|\bsky\s+(?:is|hangs?|remains)\s+(?:an?\s+)?(?:(?:pale|flat|dull|heavy|low|solid|soft)[,\s]+)*gr[ae]y\b/i;
+const GOKTE_ARALIK = /\b(?:gaps?|breaks?|breaking|parting|parted|patch(?:es|y)?|rays?|shafts?|beams?|sunset|sunrise|dawn|dusk|golden\s+hour|partly|partially|clear|blue|sunny)\b/i;
+const KOPYA_GUNES = /\b(w)arm\s+(?:natural\s+|bright\s+|golden\s+)?sunlight\b/gi;
+export const kapaliGok = (dunya) => GRI_GOK.test(dunya) && !GOKTE_ARALIK.test(dunya) && !/^interior\b/i.test(dunya);
+export const gunessiz = (metin) => String(metin).replace(KOPYA_GUNES, (_, w) => `${w === "W" ? "S" : "s"}oft grey daylight`);
 export const tarzIsigi = (gorsel, dunya, gece) => {
   const kapaliYer = /^interior\b/i.test(dunya) || YERALTI.test(String(dunya).split(/\.\s/)[0]);
   if (gece || kapaliYer || ((KAPALI.test(dunya) || SERT_GOK.test(dunya)) && !ACIK_HAVA.test(dunya))) gorsel = gorsel.replace(TARZ_GUNESI, "$1motivated natural light");
+  else if (kapaliGok(dunya) && !ACIK_HAVA.test(dunya)) gorsel = gorsel.replace(TARZ_GUNESI, "$1soft natural daylight");
   const ilk = String(dunya).split(/[.;]\s/)[0];
   if (kapaliYer || (KENT.test(ilk) && !KIR_SOZU.test(dunya))) gorsel = gorsel.replace(GENIS_MANZARA, "");
   if (!kapaliYer && (SERT_GOK.test(dunya) || SOGUK_ISIK.test(dunya)) && !ACIK_GOK.test(dunya) && !SICAK_KAYNAK.test(dunya)) gorsel = gorsel.replace(TARZ_SICAK, "$1natural");
@@ -236,4 +244,4 @@ export const gercekcilestir = (ham, stil, istenen, sabit) => {
   };
 };
 
-export const GERCEKCILIK_KURALLARI = [KENT, KIR_SOZU, String(tarzIsigi), KARANLIK_FON, KARARAN_YAPI, LOS_DUNYA, boyasiz, BOYA_SOZU, yumusakGolge, YUZ_GOLGESI, gercekGok, ONDEKI, ARDINDAN, DOLDURAN, gokIstendi, GOK_ISTEGI, ALCAK_GUNES, KAPALI, GECE, BOYALI_DUNYA, GOK_BOYASI, ufuksuz, UFUK, sadeUfuk, BOYALI_UFUK, PARLAYAN_GIYSI, PARLAK_KONU, gercekRenkli, JSON.stringify(AYIRT_EDEN), giysiRengi, gokMaddesi, yuzIsigi, PARLAK_ISTEK, yeraltiGok, YERALTI, YERUSTU, tarzIsigi, SERT_GOK, SOGUK_ISIK, GUNES_OPMUS, ACIK_GOK, SICAK_KAYNAK, TARZ_SICAK, ACIK_HAVA, TARZ_GUNESI, OCAK_ISIGI, hayaletsiz, HAYALET, HAYALET_CUMLE, HAYALET_ISTEK, HAYALLI_TARZ, baslikli, HAVASIZ, HAVASIZ_ZEMIN, UZAY_KONUSU, ICERI, BASLIKLI, INSAN_ADI, INSAN_DISI, BASLIK_ISTEK, maskesiz, MASKE_ISTEK, MASKE_ALTI, MASKE_PARCASI, MASKE_ARDI, kalinGiysili, SIRT, YAKA, AYRI_GIYIM, INCE_GIYSI, KALIN, GIYSI_RENGI, INCE_SOZ, gercekcilestir];
+export const GERCEKCILIK_KURALLARI = [GRI_GOK, GOKTE_ARALIK, KOPYA_GUNES, KENT, KIR_SOZU, String(tarzIsigi), KARANLIK_FON, KARARAN_YAPI, LOS_DUNYA, boyasiz, BOYA_SOZU, yumusakGolge, YUZ_GOLGESI, gercekGok, ONDEKI, ARDINDAN, DOLDURAN, gokIstendi, GOK_ISTEGI, ALCAK_GUNES, KAPALI, GECE, BOYALI_DUNYA, GOK_BOYASI, ufuksuz, UFUK, sadeUfuk, BOYALI_UFUK, PARLAYAN_GIYSI, PARLAK_KONU, gercekRenkli, JSON.stringify(AYIRT_EDEN), giysiRengi, gokMaddesi, yuzIsigi, PARLAK_ISTEK, yeraltiGok, YERALTI, YERUSTU, tarzIsigi, SERT_GOK, SOGUK_ISIK, GUNES_OPMUS, ACIK_GOK, SICAK_KAYNAK, TARZ_SICAK, ACIK_HAVA, TARZ_GUNESI, OCAK_ISIGI, hayaletsiz, HAYALET, HAYALET_CUMLE, HAYALET_ISTEK, HAYALLI_TARZ, baslikli, HAVASIZ, HAVASIZ_ZEMIN, UZAY_KONUSU, ICERI, BASLIKLI, INSAN_ADI, INSAN_DISI, BASLIK_ISTEK, maskesiz, MASKE_ISTEK, MASKE_ALTI, MASKE_PARCASI, MASKE_ARDI, kalinGiysili, SIRT, YAKA, AYRI_GIYIM, INCE_GIYSI, KALIN, GIYSI_RENGI, INCE_SOZ, gercekcilestir];

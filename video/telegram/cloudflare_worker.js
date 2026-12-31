@@ -32,7 +32,7 @@ import { yaziyiAc } from "./soz_defteri.js";
 import { gorunumKomutu, kapakGeldi, kapakZamanlayici, imzaYaniti } from "./gorunum.js";
 import { YONTEM_IZI, yontemBilgisi } from "./yontem.js";
 import { cizgiTohumu, GERCEKLIK, hamleCekirdegi, HAMLELER, KALIPLAR, karisikKonu, karistir, sartliIsler, tarzTohumu, tohumKonu, YALIN_KONU } from "./konu.js";
-import { ayirtEden, gercekcilestir, GERCEKCILIK_KURALLARI, gercekciMi, gercekGok, gercekRenkli, giysiRengi, gokIstendi, gokMaddesi, sadeUfuk, tarzIsigi, ufuksuz, yeraltiGok, yuzIsigi } from "./gercekcilik.js";
+import { ayirtEden, gercekcilestir, GERCEKCILIK_KURALLARI, gercekciMi, gercekGok, gercekRenkli, giysiRengi, gokIstendi, gokMaddesi, sadeUfuk, gunessiz, kapaliGok, tarzIsigi, ufuksuz, yeraltiGok, yuzIsigi } from "./gercekcilik.js";
 import { adsizYavru, ANLASILIR, ANLASILIR_KURALLARI, anlasilirSatiri, kurtarilmayan, renksiz, sozuBitir, tersineKurtaran, yeriDegisen } from "./anlasilir.js";
 import { adiylaAnilan, esyaDurusu, isiKarisan, tekHayvanAdi, yanOzelAdi, finaliKoru, tekElden, bosunaIceri, direksiyonda, surusSatiri, elindekiNesne, buharsizNefes, duzgunTarif, yasliAdam, tekMalzeme, dinenHava, ipucuGecKalan, ipucuGorunmeyen, ipucuSatiri, izleneniCevir, esyaninAdi, geriGelen, bacakKadraji, tarzKopyasiz, tekMercek, yatanYer, sayiliCogul, dusmusHali, yonsuzDuran, kisitliKonu, yansiyanIsik, verilenParca, hayvaninAdi, guvertede, hayvanEsyasi, hayvanKadraji, ipliksiz, kamerasiz, kimyasalli, kirilanEsya, kisisiDusen, MANTIK_KURALLARI, parcaPlani, sonukLamba, devKaldiran, sariliUcan, sorulupGorunmeyen, takiliCark, yananLamba, yanindaOlan } from "./mantik.js";
 import { CIZGI_DUNYASI, CIZGI_KONUSU, cizgiDunyasi, cizilenMi, dokuMaddesi, gorunumAnahtarlari, gorunumKurali, tarzAdaylari, tarzAgirligi, TARZLAR, turler, TURLER, turuOlur, yabanciDoku } from "./tarz.js";
@@ -1729,6 +1729,8 @@ const suYeri = (sahne, dunya, karakter, ikinci) => {
   // "Below the steel deck" geminin içini çizdirir: güvertenin suyu geminin yanındadır.
   const yan = kiyi ? `${kiyi[1] ? "below" : "just off"} the ${kiyi[0].toLowerCase()}` : /\bdeck\b/i.test(dunya) ? "beside the ship" : "";
   if (!yan || /\bflooded\b/i.test(dunya) || !sudaMi(sahne, karakter, ikinci)) return "";
+  // "Waist-deep in the water, he stacks the flour sacks ... The cottage stands on the right" (95. deneme): sahne dünyanın evini yerinde gösteriyorsa kıyıdadır, açık suda değil.
+  if ([...sahne.matchAll(/\bthe\s+(?:[\w-]+\s+){0,2}?([\w-]+)\s+(?:stands|sits|rises|lies)\s+on\s+the\s+(left|right)\b/gi)].some(([, ad, y]) => !/^(?:sea|river|lake|ocean|water|waves?|boat|ship)$/i.test(ad) && new RegExp(`\\b${ad}\\b[^.;]*\\bon the ${y}\\b`, "i").test(dunya))) return "";
   return `Elsewhere, out in the open ${dunya.match(/\b(?:sea|river|lake)\b/i)?.[0].toLowerCase() || "water"} ${yan}, ${/\b(?:storm\w*|waves?|rough|choppy)\b/i.test(dunya) ? "steep choppy waves and white foam" : "water"} all around`;
 };
 // Model ana mekânı yer alanına yeniden yazıyor ("Inside the small wooden lighthouse cottage"): öyle kalırsa o sahneler odanın kapısını ve
@@ -3323,7 +3325,8 @@ function paketDogrula(ham0, sahneSayisi, secilenStil, konu = "", istek = "") {
   const vakit = ilkVakit(hamGorsel) || ilkVakit(vakitsizDunya) || cogunVakti(anlatilan);
   const yazilanGok = dunyaVakti(vakitsizDunya, vakit, vakitSozu(vakit, [hamGorsel, vakitsizDunya, ...anlatilan].join(" ")));
   const gokSerbest = gercekRenkli(stil) ? gokIstendi(istenen) : ISTENEN.gok.test(istenen);
-  const hamDunya = gercekRenkli(stil) && !istek && !gokSerbest ? sadeUfuk(gercekGok(yeraltiGok(yazilanGok)), yazilanGok) : yazilanGok;
+  const kapaliGunduz = gercekRenkli(stil) && !istek && !gokSerbest && vakit !== "gece" && kapaliGok(yazilanGok);
+  const hamDunya = gercekRenkli(stil) && !istek && !gokSerbest ? sadeUfuk(gercekGok(yeraltiGok(kapaliGunduz ? gunessiz(yazilanGok) : yazilanGok)), yazilanGok) : yazilanGok;
   // Tek sahnesi değişen işte tarz cümlesi de öteki sahnelerle aynı kalır.
   const gorsel = gercekciMi(stil) && !istek ? tarzIsigi(hamGorsel, hamDunya, vakit === "gece") : hamGorsel;
   const vakitsiz = (c) => (Boolean(vakit) && vakitler(c).some((v) => v !== vakit)) || (vakit === "gunduz" && GUNDUZ_LAMBASI.test(c) && !/\b(?:street ?(?:lamp|light)|fog|storm)/i.test(vakitsizDunya));

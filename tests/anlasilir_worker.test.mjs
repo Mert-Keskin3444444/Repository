@@ -247,7 +247,9 @@ test("kuyu, köprü ve uçurum filminde 'abyss, void' yerin kendi adıyla yazıl
   assert.equal(f("The stone well stands on the right", "The rope slides into the abyss, his eyes searching the dark void."), "The stone well stands on the right | The rope slides into the well shaft, his eyes searching the dark well shaft.");
   assert.equal(f("The deep abyss lies on the left, the stone bridge stands on the right", "She leaps across a massive void.", { yer: "Elsewhere, at the edge of the deep stone abyss" }), "The deep gorge lies on the left, the stone bridge stands on the right | She leaps across a massive gorge. | Elsewhere, at the edge of the deep stone gorge");
   assert.match(f("A cliff above the stormy sea", "He looks into the abyss."), /into the drop\./);
-  for (const [d, m] of [["A space station above a blue planet", "She floats into the void."], ["Coral reef, underwater cliffs", "The diver sinks into the abyss."], ["A quiet kitchen", "He stares into the void."], ["A cliff with a sleeping dragon", "The abyss glows."], ["The stone bridge", "He walks as well."]]) assert.equal(f(d, m), `${d} | ${m}`);
+  for (const [d, m] of [["A space station above a blue planet", "She floats into the void."], ["Coral reef, underwater cliffs", "The diver sinks into the abyss."], ["A quiet kitchen", "He stares into the void."], ["A cliff with a sleeping dragon", "The abyss glows."], ["The stone bridge", "He walks as well."],
+    // denetim, #888
+    ["The stone bridge over a gorge", "He feels a void in his chest."], ["The stone bridge over a gorge", "He stares into the void of his phone."], ["A mountain cabin", "He stares into the void."]]) assert.equal(f(d, m), `${d} | ${m}`);
 });
 
 test("aşağı sarkıtılan kumaşın üst ucu kahramanın elindedir: elinden düşmez, tutunan çocuğu boşta bırakmaz", () => {
@@ -264,6 +266,18 @@ test("aşağı sarkıtılan kumaşın üst ucu kahramanın elindedir: elinden d�
   ayni(p("The white turban falls into the well. He stares after it."));
   ayni({ ...p("The grandson grabs the white turban and laughs."), dunya: "A sunny courtyard" });
   ayni({ ...p("The grandson holds the lantern."), nesne: { ad: "the lantern" } });
+  // Yan kişi aşağıda değilse üst uç da yoktur (denetim, #888).
+  for (const [dunya, ad, kim, m] of [["A snowy ledge in front of a house", "the red scarf", "the girl", "The girl wraps the red scarf around her neck."], ["A bedroom with a hole in the wall", "the sheet", "the girl", "The girl holds the sheet over her head."],
+    ["A hole in the fence", "the belt", "the boy", "The boy holds the belt."], ["A drop of rain, green yard", "the rope", "the boy", "The boy holds the rope and laughs."], ["A cliff above the valley", "the rope", "the boy", "The boy grips the rope beside him, safe on the grass."],
+    ["The stone well stands on the right", "the red scarf", "the girl", "The girl wraps the red scarf around her neck."]]) ayni({ ...p(m), dunya, nesne: { ad }, ikinci: { ad: kim, tarif: "a child" } });
+  const ipli = (m) => ustUcuElde({ ...p("He lowers the rope over the cliff.", m), dunya: "A steep cliff", nesne: { ad: "the rope" } }).sahneler[1].prompt;
+  for (const m of ["The grandson catches the rope.", "The grandson wraps the rope around his waist at the bottom of the gorge.", "The grandson hangs on the rope."]) assert.match(ipli(m), /he pulls with both hands on the top end of the rope/, m);
   const kacan = p("The white turban falls into the well.", "He holds the white turban again."); kacan.sahneler[0].olay = "Sarık elinden kayıp kuyuya düşer."; ayni(kacan);
   assert.deepEqual(ustUcuElde({}), {});
+});
+
+test("su henüz basmadıysa set kuran kahraman kuru kıyıda durur; su basan evde derinlik yazılır", () => {
+  for (const x of ["Çiftçi, taşan dereyi durdurmak için un çuvallarını üst üste yığar", "Köylüler selin önüne kum torbalarından duvar yığar"]) assert.match(anlasilirSatiri(x, ["Çiftçi, sel sularının yükseldiği derenin kenarında çuvalları sürükler."]), /^Su henüz basmadı: kahraman kıyıda/, x);
+  for (const x of ["Usta selin bastığı evde çatıyı baltayla delip çıkar", "Adam beline kadar suyun içinde çuvalları üst üste yığar, selden evini korur"]) assert.match(anlasilirSatiri(x, []), /derinliği bütün filmde tek sözle/, x);
+  for (const x of ["Köylü çuvalları arabaya yükler", "Çocuk dereye taş atar", "Fırıncı un çuvalını açar"]) assert.equal(anlasilirSatiri(x, []), "", x);
 });

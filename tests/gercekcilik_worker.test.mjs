@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
-import { boyasiz, gercekGok, gokIstendi, hayaletsiz, sadeUfuk, tarzIsigi, yeraltiGok, yumusakGolge } from "../video/telegram/gercekcilik.js";
+import { boyasiz, gercekGok, gokIstendi, gunessiz, hayaletsiz, kapaliGok, sadeUfuk, tarzIsigi, yeraltiGok, yumusakGolge } from "../video/telegram/gercekcilik.js";
 import { TARZLAR } from "../video/telegram/tarz.js";
 
 const KAYNAK = new URL("../video/telegram/cloudflare_worker.js", import.meta.url);
@@ -909,4 +909,22 @@ test("seyircinin yanlış sandığı şey görüntü isteğine girmez, gerçek o
   assert.doesNotMatch(istek, /canavar/i);
   for (const x of ["Aslında içindeki bir köpekti", "pati izi", "Sandık denize kayacak", '"amac":"Sandığı açmak"']) assert.ok(istek.includes(x), x);
   assert.equal(kurgu.yanilgi.length > 0, true); // hikâyenin kendisi değişmez, sözleri yazan turlar okumaya devam eder
+});
+
+test("kapalı gri göğün altında tarzın sıcak güneşi yazılmaz; bulut aralığı, gün batımı, açık gök ve içerisi kalır", () => {
+  const KIYI = "The muddy riverbank with a small wooden cottage standing on the right, the raging river lies on the left. Pale grey sky, overcast weather. Warm natural sunlight filters through the clouds";
+  assert.equal(kapaliGok(KIYI), true);
+  assert.match(gunessiz(KIYI), /Soft grey daylight filters through the clouds$/);
+  assert.match(tarzIsigi(TARZLAR.macera.gorsel, "Jagged cliffs above the waves. A pale grey sky hangs above"), /, soft natural daylight, true-to-life/);
+  for (const d of ["A gorge under a pale grey sky with bright gaps in the clouds", "A harbor under a grey sky at sunset", "A valley under a clear blue sky, grey rocks", "Interior of a barn, grey sky through the window", "A grey stone wall under the sun"]) assert.equal(kapaliGok(d), false, d);
+  const film = (dunya) => olc(paket({ dunya }), "macera", "Çiftçi taşan dereyi durdurmak için un çuvallarını üst üste yığar").metin;
+  assert.doesNotMatch(film(KIYI), /warm natural sunlight/i);
+  assert.match(film(KIYI.replace("Pale grey sky, overcast weather", "Clear blue sky")), /warm natural sunlight/i);
+});
+
+test("suyun içindeki kahraman dünyanın evini yerinde gösteriyorsa kıyıdadır, açık suya taşınmaz", () => {
+  const dunya = "The muddy riverbank with a small wooden cottage standing on the right. The raging river lies on the left, flowing with turbulent waves. Daytime with a pale grey sky";
+  const film = (son) => { const p = paket({ dunya }); p.sahneler[1] = { ...p.sahneler[1], yer: "", prompt: `Waist-deep in the water, he stacks the flour sacks one by one to form a makeshift dam. The sacks thud against each other. ${son} Wet canvas fibers cling to the mud-streaked surfaces. Close-up of the face, handheld shot, shallow depth of field.` }; return olc(p, "macera", "Çiftçi un çuvallarını yığar").sahneler[1].prompt; };
+  assert.doesNotMatch(film("The cottage stands on the right, protected by the new wall."), /Elsewhere/);
+  assert.match(film("The waves roll past his shoulders."), /Elsewhere, out in the open river just off the riverbank/);
 });
