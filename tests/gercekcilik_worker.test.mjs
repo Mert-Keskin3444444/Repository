@@ -129,9 +129,9 @@ test("tarifi tek sahnede geçen köpek ikinci kişi olur ve her sahnede aynı ç
   };
   const KUSUR = "ikinci kişi var ama ikinci alanında tarifi yok";
   const x = olc(kopekli(" a scruffy terrier with wet matted brown fur,"), "duygu", KONU);
-  const [bir, iki, uc] = x.sahneler.map((s) => s.prompt), CUMLE = "Second character: the lead dog, a scruffy terrier with wet matted brown fur.";
+  const [bir, iki, uc] = x.sahneler.map((s) => s.prompt), CUMLE = "Second character: the dog, a scruffy terrier with wet matted brown fur.";
   assert.ok(!bir.includes("Second character") && iki.includes(CUMLE) && uc.includes(CUMLE), iki);
-  assert.ok(iki.includes("The lead dog scurries away") && !x.kusurlar.includes(KUSUR), String(x.kusurlar));
+  assert.ok(iki.includes("The dog scurries away") && !x.kusurlar.includes(KUSUR), String(x.kusurlar));
   assert.ok(uc.includes("features a small metal tag.") && !/engraved/.test(uc), uc);
   assert.ok(olc(kopekli(""), "duygu", KONU).kusurlar.includes(KUSUR));
   // Küçük robot da öyledir: "the robot's casing" onu gösterir, "the robot's toolbox" göstermez.
