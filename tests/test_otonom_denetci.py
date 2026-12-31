@@ -1318,7 +1318,7 @@ She covers her mouth with her hand.|He is covered in mud.|His face is half hidde
 He stands in silhouette against the fire.|Her dark silhouette fills the doorway.|The silhouette of the man stands on the hill.|He takes cover behind the wall.|Covered in ash, he crawls out.|He lies buried in snow.|She pulls the covers up.
 The dust covers her hair.|A shot of the man from high above.|Seen from far above, he runs.|Years later, the man sits by the fire."""
 _ACIKTA = """Sparkling grains cover the sugar near his hands.|He leans on the hood of the taxi.|He slams the hood shut.|He climbs onto the truck's hood.|A hidden panel slides open.|A thin veil of mist swirls.
-The rushing water hides his legs.|The water hides its lower body.|A dark silhouette is in the foreground.|The city silhouette glows.|The dark silhouette of the train emerges from the mist.|The silhouette of a tall pine tree stands behind him.|Dim blue light filters from far above.|Rain drips from far above.
+The rushing water hides his legs.|The water hides its lower body.|A dark silhouette is in the foreground.|The city silhouette glows.|The dark silhouette of the train emerges from the mist.|The silhouette of a tall pine tree stands behind him.|She takes off her helmet and shakes her hair.|He checks the strap of the saddle blanket.|Dim blue light filters from far above.|Rain drips from far above.
 The iron bars are covered in frost.|He opens the canvas cover.|He covers the pot with a lid.|He buries the box in the sand.|Old tool marks cover the timber.|He closes the book cover.
 The map is hidden under the stone.|He buries his hands in his pockets.|Snow covers the street."""
 

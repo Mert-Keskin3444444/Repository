@@ -142,7 +142,7 @@ _SEYIN = (r"(?: [\w-]+){0,2} (?:city|town|skyline|village|trains?|locomotive|car
           r"minarets?|temple|ruins|factory|cranes?|mountains?|peaks?|hills?|ridge|cliffs?|trees?|forest|pines?|branch(?:es)?|machine|gate|fence)\b")
 _KISISI = r"(?:he|she|it|they|man|woman|boy|girl|child|faces?|heads?|hair|bod(?:y|ies)|chests?|shoulders?|coats?|jackets?|clothes|shirt|dress)"
 _GORUNMEZ = re.compile(r"\b(?:(?<!car )(?<!van )(?<!taxi )(?<!truck )(?<!['’]s )(?<!on the )(?<!onto the )(?<!against the )(?<!across the )(?<!off the )(?<!opens the )(?<!closes the )(?<!slams the )"
-                       r"hood(?!\s+of\b)|helmet|visor|mask|veil(?!s?\s+of\b)|blanket|towel|"
+                       r"hood(?!\s+of\b)|(?<!off his )(?<!off her )(?<!removes his )(?<!removes her )helmet|visor|mask|veil(?!s?\s+of\b)|(?<!saddle )(?<!horse )blanket|towel|"
                        rf"(?:cover|hid|bur)(?:s|es|ies|ed|ied|e|den|ing|ying)?\s+{_ORTULEN}|(?:takes?|taking|ducks? for|dives? for|runs? for) cover|(?:the|his|her) covers|"
                        rf"{_KISISI}\s+(?:(?:is|are|was|now|still|half|partly|partially|completely|fully|almost|remains?|stays?|stands?|sits?|lies)\s+){{0,3}}(?:covered|buried|hidden)|"
                        r"(?:covered|buried) (?:from head|head to|to (?:his|her|the) (?:neck|chin|chest))|(?:(?:he|she|it|they|man|woman|boy|girl|child)\s+(?:\w+ly\s+)?)hides?\s+(?:behind|under|beneath|in|inside|among|from)|"

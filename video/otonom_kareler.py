@@ -1142,9 +1142,15 @@ def olaylar(ozel: str) -> list[str]:
     return [c for c in _cumleler(ozel) if not BASKA_YER.match(c) and not KAMERA.search(_KAMERAYA.sub(" ", c))]
 
 
+# "Medium wide shot, eye-level, gentle push-in, her and the gull both whole in the frame": üç sahnede de aynı yazılan çekim filmin görünümü sanıldı, ana kareye,
+# martının portresine ve sargının ürün fotoğrafına girdi. Kızın ana karesinde iki martı çıktı, sahnede de ikisi kaldı (205. prova).
+_CEKIM_CUMLESI = re.compile(r"(?![^,.]*(?:\b(?:film|movie|documentary|photograph\w*|footage|animation|render\w*|cartoon|anime)\b|\blook(?=[,.]|$)|\bshot\s+(?:on|with|in)\s))"
+                            r"(?:(?:an?|the)\s+)?(?:\w+[ \-\u2011]){0,6}?(?:close-?ups?|shot|view)\b|(?:the\s+)?camera\s+(?:\w+ly\s+)?(?:is\s|[a-z]+s\b)", re.I)
+
+
 def ortak_ayir(sahneler: list[str]) -> tuple[str, list[str], str]:
     """(ortak baş, sahneye özel kısımlar, ortak son). Worker her sahnenin başına kahramanı ve dünyayı, sonuna görsel
-    stili birebir aynı cümlelerle koyar; ayrım bu yüzden metinden güvenle çıkar."""
+    stili birebir aynı cümlelerle koyar; ayrım bu yüzden metinden güvenle çıkar. Çekimi anlatan cümle hep sahnenindir."""
     c = [_cumleler(s) for s in sahneler]
     if len(c) < 2:
         return "", list(sahneler), ""
@@ -1155,7 +1161,9 @@ def ortak_ayir(sahneler: list[str]) -> tuple[str, list[str], str]:
     son = 0
     while son < en_az - bas and len({x[-1 - son] for x in c}) == 1:
         son += 1
-    return " ".join(c[0][:bas]), [" ".join(x[bas:len(x) - son]) for x in c], " ".join(c[0][len(c[0]) - son:])
+    sonlar = c[0][len(c[0]) - son:]
+    cekim = [x for x in sonlar if _CEKIM_CUMLESI.match(x)]
+    return " ".join(c[0][:bas]), [" ".join(x[bas:len(x) - son] + cekim) for x in c], " ".join(x for x in sonlar if x not in cekim)
 
 
 def cogul(tarif: str) -> int:
@@ -3001,6 +3009,9 @@ _ACAR = r"(?:open|unfold|unroll)(?:s|ing)?"  # sandık, kutu açılınca yerinde
 # "She kneads the bread dough on the wooden table" (201. deneme, 1 Ocak): yoğrulan hamur ana karede arkadaki masada da durdu, ilk sahnede iki hamur çizildi. İki elle işlenen eşya elde tutulan gibidir.
 _ELDE_ISLER = (r"(?:(?:knead|mend|knit|braid|mold|mould|sew|stitch|embroider|fold|peel|whittle|weave|knot|untie|tie|polish|darn|crochet|carve|shape|shake|wrap|haul|hug|spread|play)(?:e?s)?|"
                r"(?:knead|mend|knitt|braid|mold|mould|sew|stitch|embroider|fold|peel|whittl|weav|knott|unty|ty|polish|darn|crochet|carv|shap|shak|wrapp|haul|hugg|spread|play)ing)")
+# "He plays a gentle lullaby, the violin tucked under his chin" (221. deneme): fiil eşyanın önünde değil, keman yine eldedir
+_ELINDE_DURUR = (r"(?:is\s+)?(?:tucked|held|cradled|clutched|gripped|clasped|pressed|balanced|nestled|squeezed)\s+(?:\w+ly\s+)?(?:under|in|against|between|on|at|to)\s+(?:his|her|their|both|one)\s+"
+                 r"(?:\w+\s+)?(?:chin|arms?|hands?|palms?|fingers?|fingertips|lap|chest|fists?|knees|teeth|lips|cheek|ear)\b")
 _ACILAN = {"umbrella", "parasol", "fan", "letter", "envelope", "note", "map", "scroll", "locket", "book", "diary", "notebook", "newspaper"}
 _GIYILI = re.compile(r"\b(?:around|on|over|across|in)\s+(?:his|her|its|their)\s+(?:neck|fingers?|wrists?|head|back|shoulders?|chest|waist|ears?|hair|feet)\b", re.I)
 # Elle tutulur ama yerinden oynamaz; büyük eşya da taşınmaz
@@ -3046,7 +3057,7 @@ def elde_tasinir(bas: str, ozel: list[str], nesne: str) -> bool:
     kendi = re.sub(rf"\b{re.escape(_adi(nesne) or '-')}[\s-]+(?={re.escape(_ad(bas) or '-')}\b)", "", " ".join(c for c in ortak if c not in dunya), flags=re.I)
     if not nesne or not bas or _gecer(nesne, kendi) or _sabit_esya(nesne) or _GIYILI.search(nesne) or re.search(r"\b(?:embedded|mounted|fixed|bolted|growing|carved)\s+(?:in|into|on|to|from)\b", nesne, re.I):
         return False
-    return _ele_alinir(nesne, ozel, f"(?:{_ELINE_ALIR}|{_ELDE_ISLER}{f'|{_ACAR}' if _adi(nesne) in _ACILAN else ''})")
+    return any(re.search(rf"\b{re.escape(_adi(nesne))}\s+{_ELINDE_DURUR}", o, re.I) for o in ozel) or _ele_alinir(nesne, ozel, f"(?:{_ELINE_ALIR}|{_ELDE_ISLER}{f'|{_ACAR}' if _adi(nesne) in _ACILAN else ''})")
 
 
 # "The hanging stone, ... dangling from the bridge's central arch": taşın portresi ipte asılı çizildi, onu eline alan adamın karelerinde ip ve
