@@ -54,6 +54,7 @@ def adlar(yer, eylem=""):
     ("A narrow neon-lit city alley at night", ["trafik"]), ("A wide city street at dusk", ["trafik"]), ("A rooftop high above the city", ["trafik"]),
     ("A city rooftop in strong wind", ["ruzgar"]), ("A city street in heavy rain", ["yagmur"]), ("A burning city street", ["ates"]),
     ("A cozy cabin with a crackling fireplace", ["ates"]), ("A living room, the fireplace glows softly", ["ates"]), ("The fireplace is lit", ["ates"]), ("He reads by the fire", ["ates"]),
+    ("Inside an old brick bakery, a glowing stone oven stands on the left", ["ates"]), ("Inside the bakery, a wood-fired oven burns on the left", ["ates"]), ("Inside a rustic kitchen, a large stone oven in the corner", []), ("Inside a modern kitchen, a glowing oven display", []),
     ("In the warm glow of a fireplace", ["ates"]), ("An old man in a dark room, flames dance in the fireplace", ["ates"]), ("A busy tavern with a crackling fire", ["ates", "lokanta"]),
     ("A campfire on a sandy beach at night", ["ates", "dalga"]), ("A campfire inside a cave at night", ["ates", "magara"]), ("He warms his hands by the campfire, heavy rain falls", ["yagmur", "ates"]),
     ("A burning house at night", ["ates"]), ("A village engulfed in flames", ["ates"]), ("A crowded market, the houses are on fire", ["ates"]), ("A forest on fire", ["ates"]), ("A forest fire tearing through pine trees", ["ates"]), ("A smoldering campfire at dawn", ["kus"]),

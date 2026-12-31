@@ -23,6 +23,7 @@ YURUYUS_SN = 0.38                                   # yürüyen insanın adımla
 UYUM = 0.8
 _YURU = (r"(?:walks?|wades?|strides?|marche?s?|paces?|strolls?|trudges?|hurries|hurry|wanders?|sprints?|jogs?|runs?)\b(?!\s+(?:the|an?|his|her|their)\s+(?:hand|finger|eye)s?\b)"
          r"|steps?\s+(?:\w+ly\s+)?(?:across|along|through|down|up|towards?)\b"
+         r"|(?:leads?|leading)\s+(?:the|an?|his|her|their)\s+(?:[\w-]+\s+){0,3}(?:donkey|mule|goat|horse|mare|stallion|pony|foal|camel|cow|ox|calf|sheep|lamb|dog|boy|girl|child)\b[^.;]*?\b(?:across|along|through|down|up|towards?|over|out of|past|into)\b"      # yularından tutup götüren de yürür
          r"|(?:climbs?|ascends?|descends?)\b[^.,]*\b(?:stairs|steps|staircase|stairway)\b|(?:is|are|keeps?|starts?)\s+(?:\w+ly\s+)?(?:walking|striding|marching|trudging|pacing)\b")
 # Ayak sesi duyulmayan ya da başka duyulan yerler
 _YOK = re.compile(r"\b(?:ice|icy|frozen|mud\w*|swamp\w*|marsh\w*|bog|metal|steel|iron|grat(?:e|ing)s?|carpet\w*|rugs?|glass|(?:ankle|shin|knee|thigh|hip|waist|chest)[- ]deep|flood ?waters?|(?:rising|rushing|surging) water"

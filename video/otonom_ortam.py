@@ -60,7 +60,7 @@ _SAHTE = re.compile("|".join((
     r"\b(?:paintings?|pictures?|photos?|photographs?|posters?|drawings?|sketch(?:es)?|illustrations?|models?|maps?|murals?|statues?|toys?) of [^.,;]+",
     r"\b(?:like|as if) [^.,;]+")), re.I)
 # Yanan ateş: kamp ateşi kendiliğinden, şömine ancak yandığı yazıyorsa. Mum, lamba ve şömine rafı ateş değildir
-_OCAK = r"(?:fire ?places?|hearths?|wood ?stoves?|fire ?pits?|braziers?)(?! (?:mantel\w*|shelf|tools?|pokers?|screens?)\b)"
+_OCAK = r"(?:fire ?places?|hearths?|wood ?stoves?|fire ?pits?|braziers?|(?:brick|stone|clay|earthen|mud|wood-?fired|wood-?burning|bread|baker'?s) ovens?|tandoors?)(?! (?:mantel\w*|shelf|tools?|pokers?|screens?)\b)"
 _YANAR = (r"(?:crackl\w*|roar(?:s|ing)|blaz(?:es|ing)|glow(?:s|ing)|flames?|flaming|fire|burn(?:s|ing)|embers|flicker(?:s|ing))\b"
           r"(?! (?:[\w-]+ ){0,2}(?:candle\w*|lamps?|lanterns?|lights?|screens?|tv|television|by (?:a|the|one) \w+))")
 _ISIK = r"(?:candle\w*|lamps?|lanterns?|lights?|torch\w*|cigar\w*|sun\w*|neon|screens?|windows?|moon\w*|eyes)"
