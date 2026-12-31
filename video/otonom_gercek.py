@@ -113,7 +113,7 @@ def sahne_metni(bas: str, ozel: str, son: str, *yanlar: str) -> str:
     return _temiz(f"{FOTOGRAF} {bas} {' '.join(x[:1].upper() + x[1:] for x in yanlar if x)} {aletsiz(ozel)} {aletsiz(son, True)}")
 
 
-def _yuzsuz(cumle: str) -> str:
+def yuzsuz(cumle: str) -> str:
     """Cümlenin yüzü ve saçı anlatan parçaları çıkmış hâli; hepsi öyleyse ""."""
     parca, kalan, ile = re.split(r"([,;]\s+(?:and\s+)?|\s+and\s+|\s+with\s+)", _YUZ_SIFATI.sub(r"\1 ", cumle).rstrip(".!? ")), "", False
     for bag, x in zip(["", *parca[1::2]], parca[::2]):
@@ -126,11 +126,25 @@ def _yuzsuz(cumle: str) -> str:
     return f"{kalan[:1].upper()}{kalan[1:]}." if len(kalan.split()) > 1 else ""
 
 
+# "A small wooden cabin at night, a snowstorm outside the window on the left": elin yakın çiziminde kar odanın içine, hırkanın koluna yağdı (31 Aralık, bebek provası).
+# Camın ötesindeki hava ele yazılmaz; açıkta yağan kar ve pencereden uzanan el kalır.
+_CAMIN_DISI = re.compile(r"(?:^|[,;]|\b(?:while|as|and|with)\b)\s*(?:(?:and|with|while|as)\s+)*(?:(?!(?:he|she|they|his|her|with|and|while|as|of|in|on|at)\b)[\w-]+\s+){0,4}?"
+                         r"(?:snow\w*|blizzard|rain\w*|(?:thunder)?storm|hail|sleet|sandstorm|lightning)\b(?:(?!\b(?:he|she|they|his|her|hands?|arms?)\b)[^,;.]){0,40}?"
+                         r"\b(?:outside|beyond|behind|(?<!in )through|against|on|down)\s+(?:the|a|an)\s+(?:[\w-]+\s+){0,3}?(?:window(?:s|panes?)?|glass(?!\s+of\b)|panes?|porthole|windshield)\b"
+                         r"(?:(?!\b(?:he|she|they|while|as|and|with)\b)[^,;.])*", re.I)
+
+
+def camin_ici(cumle: str) -> str:
+    kalan = _CAMIN_DISI.sub(" ", cumle)
+    kalan = re.sub(r"\s+(?=[,;.])", "", re.sub(r"^[\s,;]*(?:(?:while|as|and|with)\s+)?", "", kalan)) if kalan != cumle else cumle
+    return f"{kalan[:1].upper()}{kalan[1:]}" if re.search(r"\w", kalan) else ""
+
+
 def el_metni(sahne: str, son: str) -> str:
     """sahne: sahne_metni'nin çıktısı (kareler.json'daki "metinler" de odur). Kadraj cümleleri ve yüz tarifi çıkar: kırpıkta bütün beden, elin üstünde
     yüz çizilmesin."""
     cumleler = re.split(r"(?<=[.!?])\s+", _temiz(sahne).removeprefix(FOTOGRAF).removesuffix(_temiz(son := aletsiz(son, True))).strip())
-    sahne = " ".join(filter(None, (_yuzsuz(x) for x in cumleler if not _KADRAJ_CUMLESI.search(x))))
+    sahne = " ".join(filter(None, (yuzsuz(camin_ici(x)) for x in cumleler if not _KADRAJ_CUMLESI.search(x))))
     # Birkaç kişiden yalnız biri eldivenliyse ötekinin çıplak eline eldiven yazılmaz
     eli = ("bare, with knuckles and nails" if not _ELDIVEN.search(sahne) else "in the same gloves" if len(_GIYEN.findall(sahne)) < 2 else
            "gloved or bare exactly as it already is")
