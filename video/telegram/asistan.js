@@ -32,7 +32,7 @@ import { defterMetni, onarimSozu } from "./onarim.js";
 import { bilemedi, dersMetni, dersOku, ogren } from "./ogren.js";
 import { onundekiMetni } from "./onundeki.js";
 import { bilgileri, bilgiMetni, soruNotu } from "./bilgi_defteri.js";
-import { turleri, yolMetni, zorMu } from "./dusunme_yolu.js";
+import { hesaplar, hesapNotu, hesapSorusuMu, kanalOzeti, turleri, yolMetni, zorMu } from "./dusunme_yolu.js";
 import { benzerSozler, celisir, harfDuzelt, KUYRUKTAKI, ORNEK_SOZLER, sadele, SON, SON_ISTENEN, SON_YT, sozMetni, yaziyiAc } from "./soz_defteri.js";
 import { gunluSaat, TAKVIM_SAATLERI, kalanPlanNotu, yayinOku, yayinsiz } from "./takvim.js";
 
@@ -356,14 +356,21 @@ async function videoBul(o, id) {
   return v ? { ad: tirnak(v.snippet?.title), acik: v.status?.privacyStatus === "public" } : { hata: "Video YouTube'da bulunamadı." };
 }
 
+// Küçük model değeri bazen Mert'in sözüyle yazıyor: "dikey", "4k".
+const bicimSec = (x) => (/^(?:short|dik)/i.test(x) ? "short" : /^(?:video$|yatay)/i.test(x) ? "video" : "");
+const kaliteSec = (x) => (String(x || "").length > 1 && KALITELER.find((k) => k.toLowerCase().startsWith(String(x).toLowerCase()))) || "";
+/** "Kuyruktaki ikinciyi dikey yap" için kuyruk_duzenle yazarsa: değişen metin değil, o videonun ayarıdır. */
+const AYAR_ALANI = { bicim: "bicim", yayin_turu: "bicim", sure: "sure", kalite: "kalite", cozunurluk: "kalite", altyazi: "altyazi", ses: "ses", tarz: "tarz" };
+const ayarIsi = (v) => (v?.is === "kuyruk_duzenle" && Object.hasOwn(AYAR_ALANI, v.alan || "") ? { is: "senaryo_degistir", id: v.id, [AYAR_ALANI[v.alan]]: v.alan === "sure" ? parseInt(v.deger ?? v.metin, 10) : v.deger || v.metin } : v);
+
 /** Mert'in o video için söylediği ayarlar; geçersiz olan yok sayılır. Video 5 saniyelik sahnelerden oluşur, en çok 6 sahne. */
 function ayarlari(v) {
   const sure = Number(v.sure);
   const baslik = kisa(String(v.baslik || "").replace(/[<>]/g, "").replace(/\s+/g, " ").trim(), 95);
   return {
     ...(sure > 0 ? { sure: Math.min(30, Math.max(5, Math.round(sure / 5) * 5)) } : {}),
-    ...(KALITELER.includes(v.kalite) ? { kalite: v.kalite } : {}),
-    ...(["short", "video"].includes(v.bicim) ? { bicim: v.bicim } : {}),
+    ...(kaliteSec(v.kalite) ? { kalite: kaliteSec(v.kalite) } : {}),
+    ...(bicimSec(v.bicim) ? { bicim: bicimSec(v.bicim) } : {}),
     ...(altyaziMi(v.altyazi) ? { altyazi: v.altyazi } : {}),
     ...(Object.hasOwn(SESLER, v.ses) ? { ses: v.ses } : {}),
     ...(baslik ? { baslik } : {}),
@@ -709,8 +716,8 @@ const ISLER = {
   kuyruk_kalite: {
     ne: "işin kalitesini değiştirir (id, kalite)",
     hazirla: (o, v, d) => {
-      const { hata, k } = degisebilir(d, v);
-      return hata || !KALITELER.includes(v.kalite) ? { hata: hata || "Kalite 720p, 1080p veya 4K olabilir." } : { metin: `📺 ${adi(k)} artık ${v.kalite}`, komut: `/is_kalite ${k.id} ${v.kalite}` };
+      const { hata, k } = degisebilir(d, v), kalite = kaliteSec(v.kalite || v.deger);
+      return hata || !kalite ? { hata: hata || "Kalite 720p, 1080p veya 4K olabilir." } : { metin: `📺 ${adi(k)} artık ${kalite}`, komut: `/is_kalite ${k.id} ${kalite}` };
     },
   },
   kuyruk_altyazi: {
@@ -1147,6 +1154,19 @@ async function bak(o, v, d) {
   return komut ? komutCalistir(o, komut) : "Böyle bir bilgi yok.";
 }
 
+const KANAL_BEKLEME_MS = 5000;
+/** Kanal sorusu için videoların sayıları (dusunme_yolu.js); YouTube bağlı değilse ya da gecikirse "" ve yanıt beklemez. */
+async function kanalVerisi(o) {
+  const topla = async () => {
+    const token = await o.a.ytAccessToken(o.env), kanal = token && (await kanalOku(o, token));
+    if (!kanal) return "";
+    const [videolar, koc] = await Promise.all([sonVideolar(token, kanal.liste, 15), oku(o, "koc").catch(() => null)]);
+    const olcu = (id) => ((v) => [v?.yuzde > 0 && `ortalama %${v.yuzde} izlendi`, v?.terk?.sahne && `en çok ${v.terk.sahne}. sahnede bırakıldı`].filter(Boolean).join(", "))(koc?.videolar?.[id]);
+    return kanalOzeti({ kanal, videolar, olcu, ders: koc?.ders || "" });
+  };
+  return Promise.race([topla().catch(() => ""), new Promise((ok) => setTimeout(ok, KANAL_BEKLEME_MS, ""))]);
+}
+
 /** Son başlatılan işten beri Mert'in yazdıkları: fikrini birkaç mesaja bölmüş olabilir. */
 function oncekiSozler(gecmis, simdi) {
   const son = gecmis.findLastIndex((m) => m.role !== "user" && /🎬|🪄|📺/u.test(m.parts?.[0]?.text));
@@ -1329,10 +1349,13 @@ export async function asistanYanitla(o, yazi) {
   // Aynı söze ikinci kez takılmasın: benzer sözün dersi, eski mesajlardan önce gelir. Son iki mesaj ve yazının kendisi dersten önemlidir.
   const acikMetin = yaziyiAc(metin) || metin; // model çözemezse ekran "kyrk" değil "kuyruk" diye aranır
   // Üçü de yalnız bu mesaj için eklenir, önemlisi önce: önündeki video, kendi sözünden öğrenilen ders, söz defterindeki benzerler.
-  const tur_ = turleri(metin), bildigi = env.YETKI || (VIDEO_EMRI.test(metin) && !tur_.cok) ? [] : bilgileri(metin), ekranAcar = (deger) => /(?<!\p{L})(?:aç|göster|getir|gör[eü])/iu.test(metin) || benzerSozler(metin).some((x) => x.puan > 0.6 && typeof x.karsilik !== "string" && x.karsilik.some((y) => !deger || (y.is === "ekran" && y.deger === deger)));
-  const yalnizBilgi = bildigi.length > 0 && !ekranAcar() && !(tur_.hesap && /\d/.test(metin)) && !["kosul", "cok", "kod", "oneri", "itiraz"].some((t) => tur_[t]);
-  const bilgi = bildigi.length && !yalnizBilgi ? bilgiMetni(metin, tur_.cok) : "";
-  const ekler = env.YETKI ? [] : [yolMetni(tur_, metin, tur_.hesap ? await hesapVerisi(o, d) : {}), bilgi, await onundekiMetni(env, d, env.YANITLANAN || kisaYanit(metin, gecmis)).catch(() => ""), dersMetni({ dersler: (await dersOku(o).catch(() => ({ dersler: [] }))).dersler.filter((x) => !x.kendi || !celisir(x)) }, metin), await defterMetni(env, metin).catch(() => ""), bildigi.length && !tur_.cok ? "" : sozMetni(metin)].filter(Boolean); // bilgi sorusunda iş örnekleri küçük modeli işe itiyor
+  const ogrendi = await dersOku(o).catch(() => ({ dersler: [] })), tur_ = turleri(metin), bildigi = env.YETKI || (VIDEO_EMRI.test(metin) && !tur_.cok) ? [] : bilgileri(metin, ogrendi.bilgiler), ekranAcar = (deger) => /(?<!\p{L})(?:aç|göster|getir|gör[eü])/iu.test(metin) || benzerSozler(metin).some((x) => x.puan > 0.6 && typeof x.karsilik !== "string" && x.karsilik.some((y) => !deger || (y.is === "ekran" && y.deger === deger)));
+  const hesapV = { bakiye: d.h?.bakiye || 0, ...(tur_.hesap && (await hesapVerisi(o, d))) }, cikan = tur_.hesap && !env.YETKI ? hesaplar(metin, hesapV) : [];
+  const yalnizSoru = !ekranAcar() && !["kosul", "cok", "kod", "oneri", "itiraz", "kanal"].some((t) => tur_[t]);
+  const yalnizBilgi = bildigi.length > 0 && yalnizSoru && !(tur_.hesap && /\d/.test(metin));
+  const yalnizHesap = !yalnizBilgi && cikan.length > 0 && yalnizSoru && !VIDEO_EMRI.test(metin) && hesapSorusuMu(metin);
+  const bilgi = bildigi.length && !yalnizBilgi ? bilgiMetni(metin, tur_.cok, ogrendi.bilgiler) : "";
+  const ekler = env.YETKI ? [] : [yalnizHesap ? "" : yolMetni(tur_, metin, { ...hesapV, kanal: tur_.kanal ? await kanalVerisi(o) : "" }), bilgi, await onundekiMetni(env, d, env.YANITLANAN || kisaYanit(metin, gecmis)).catch(() => ""), dersMetni({ dersler: ogrendi.dersler.filter((x) => !x.kendi || !celisir(x)) }, metin), await defterMetni(env, metin).catch(() => ""), bildigi.length && !tur_.cok ? "" : sozMetni(metin)].filter(Boolean); // bilgi sorusunda iş örnekleri küçük modeli işe itiyor
   let harf = sabit + istek.content.length + ekler.join("").length + onceki.reduce((t, m) => t + m.content.length, 0);
   while (onceki.length > 2 && harf > ISTEK_HARF) harf -= onceki.shift().content.length; // en eskisi düşer
   while (ekler.length && harf > ISTEK_HARF) harf -= ekler.pop().length;
@@ -1356,7 +1379,7 @@ export async function asistanYanitla(o, yazi) {
   // Küçük model {"is": "video_ekle", ...} yerine bazen {"video_ekle": {...}} yazıyor.
   const isBicimi = (v) => {
     const ad = !v?.is && Object.keys(v || {}).find((k) => Object.hasOwn(ISLER, k) && v[k] && typeof v[k] === "object");
-    return ad ? { is: ad, ...v[ad] } : v;
+    return ayarIsi(ad ? { is: ad, ...v[ad] } : v);
   };
   async function yap(islemler) {
     const yayin = yayinOku(metin);
@@ -1429,12 +1452,14 @@ export async function asistanYanitla(o, yazi) {
     return hatalar;
   }
 
-  // Ekibin bildiği sorunun yanıtı hazırdır. Araç verilmez: istek üçte birine iner, model soruyu iş sanamaz. Yazamazsa bilginin kendisi gider, bot susmaz.
-  if (yalnizBilgi) {
-    const m = await sor(env, [sistem, durum, ...onceki, { ...istek, content: istek.content + soruNotu(bildigi) }], null, dusunmeSonu, BILGI_MODELLERI);
-    const cevap = m ? kimliksiz(sade(m.content), d).trim() : "";
-    satirlar.push(cevap.length > 30 && !/^[{[]/.test(cevap) && !bilemedi(cevap) && !YAPAMAM.test(cevap) ? cevap : bildigi[0].karsilik);
-    bitti = true;
+  // Ekibin bildiği sorunun ve kodun yaptığı hesabın yanıtı hazırdır. Araç verilmez: istek üçte birine iner, model soruyu iş sanamaz. Yazamazsa bilginin ya da hesabın kendisi gider, bot susmaz.
+  if (yalnizBilgi || yalnizHesap) {
+    const m = await sor(env, [sistem, durum, ...onceki, { ...istek, content: istek.content + (yalnizBilgi ? soruNotu(bildigi) : hesapNotu(cikan)) }], null, dusunmeSonu, BILGI_MODELLERI);
+    const cevap = m ? kimliksiz(sade(m.content), d).trim() : "", olur = cevap.length > (yalnizBilgi ? 30 : 5) && !/^[{[]/.test(cevap) && !bilemedi(cevap) && !YAPAMAM.test(cevap);
+    if (yalnizBilgi || !/^\W*H[İI]K[AÂ]YE/iu.test(cevap)) {
+      satirlar.push(olur ? cevap : yalnizBilgi ? bildigi[0].karsilik : cikan.join("\n"));
+      bitti = true;
+    }
   }
 
   let sonHata = [];

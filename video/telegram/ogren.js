@@ -2,8 +2,8 @@
  * Asistan sohbetten öğrenir. Takıldığı ya da Mert'in "öyle değil" dediği söz saklanır; Mert aynı şeyi başka türlü söyleyip iş olunca ikisi ders olur
  * ve benzer söz bir daha gelince asistan o dersi görür. Yalnız kurucunun kendi sohbeti: kayıt botta kalır, dışarıya sözün kendisi değil sayısı çıkar.
  */
-const KAYIT = "asistan_ders"; // { takilan: [{ ts, soz, neden }], dersler: [{ ts, soz, dogru, isler, kendi: alıştırmada öğrendi }] }
-const EN_COK = 40, KENDI_EN_COK = 20, ARA_MS = 10 * 60000, GUN_MS = 86400000, SOZ = 160;
+const KAYIT = "asistan_ders"; // { takilan: [{ ts, soz, neden }], dersler: [{ ts, soz, dogru, isler, kendi: alıştırmada öğrendi }], bilgiler: [{ ts, soz, bilgi: bilgi defterindeki satırın adı }] }
+const EN_COK = 40, KENDI_EN_COK = 20, BILGI_EN_COK = 60, ARA_MS = 10 * 60000, GUN_MS = 86400000, SOZ = 160;
 /** Neden takıldı: günlükte ve ekranda görünen adı. */
 export const NEDENLER = { yapamam: "yapamam dedi", bos: "iş yapmadan yaptım dedi", hata: "iş olmadı", yetismedi: "yanıtı yetişmedi", bilemedi: "bilemedi", duzeltti: "Mert düzeltti" };
 const DUZELTME = /^(?:(?:yok|hay[ıi]r|ya|of|yaa+|abi|kanka)[\s,]+)*(?:öyle değil|onu (?:demedim|demiyorum|istemedim)|yanl[ıi]ş anla|anlamad[ıi]n|beni anlam[ıi]yo|(?:onu|o|bu|bunu) değil|ne alaka)/iu;
@@ -22,7 +22,7 @@ const ayniSey = (a, b) => ((n) => n > 0 && (n >= 2 || n >= Math.min(a.size, b.si
 const temiz = (x) => String(x || "").slice(0, 3 * SOZ).replace(/\S+@\S+\.\S+/g, "…").replace(/\d{7,}/g, "…").replace(/(?!https?:)\S{30,}/g, "…").replace(/\s+/g, " ").trim().slice(0, SOZ);
 
 export const dersOku = async (o) => ({ takilan: [], dersler: [], ...((await o.a.kvGet(o.env, KAYIT, null, "json")) || {}) });
-const dersYaz = (o, d) => o.env.CHAT_MEMORY.put(KAYIT, JSON.stringify({ takilan: d.takilan.slice(-EN_COK), dersler: [...d.dersler.filter((x) => x.kendi).slice(-KENDI_EN_COK), ...d.dersler.filter((x) => !x.kendi).slice(-EN_COK)] }));
+const dersYaz = (o, d) => o.env.CHAT_MEMORY.put(KAYIT, JSON.stringify({ takilan: d.takilan.slice(-EN_COK), dersler: [...d.dersler.filter((x) => x.kendi).slice(-KENDI_EN_COK), ...d.dersler.filter((x) => !x.kendi).slice(-EN_COK)], ...(d.bilgiler?.length && { bilgiler: d.bilgiler.slice(-BILGI_EN_COK) }) }));
 
 /** Bu söze benzeyen dersler, yönergenin sonuna eklenecek yazı olarak; yoksa "". */
 export function dersMetni(d, metin) {
@@ -52,20 +52,22 @@ export async function ogren(o, { metin, neden, isler = [], onceki = "" }) {
 
 /** Botun alıştırmasından ders olabilecek işler: hiçbiri para harcamaz, silmez, yayınlamaz. */
 export const ALISTIRMA_ISI = new Set(["ekran", "bagla", "sorun_bildir", "fikir_yaz", "bota_ozellik"]);
-/** Onarıcının boş vakitte yaptırdığı alıştırma (tools/onarim/alistirma.mjs): { n: sorulan söz, dogru: ilk seferde anlaşılan, dersler: [{ soz, dogru, isler }] }. */
-export async function alistirmaYaz(env, { n = 0, dogru = 0, dersler = [] }) {
+/** Onarıcının boş vakitte yaptırdığı alıştırma (tools/onarim/alistirma.mjs): { n: sorulan söz, dogru: ilk seferde anlaşılan, dersler: [{ soz, dogru, isler }], bilgiler: [{ soz, bilgi }] }. */
+export async function alistirmaYaz(env, { n = 0, dogru = 0, dersler = [], bilgiler = [] }) {
   const o = { env, a: { kvGet: (e, ad, v, tur) => e.CHAT_MEMORY.get(ad, tur) } }, simdi = Date.now(), gun = new Date(simdi).toISOString().slice(0, 10);
   const gecerli = dersler.slice(0, 5).filter((x) => temiz(x.soz) && temiz(x.dogru) && Array.isArray(x.isler) && x.isler.length === 1 && ALISTIRMA_ISI.has(x.isler[0]?.is))
     .map((x, i) => ({ ts: simdi + i, soz: temiz(x.soz), dogru: temiz(x.dogru), isler: [{ is: x.isler[0].is, ...(x.isler[0].deger && { deger: String(x.isler[0].deger).slice(0, 60) }) }], kendi: true }));
-  if (gecerli.length) {
+  const sorular = bilgiler.slice(0, 9).map((x, i) => ({ ts: simdi + 10 + i, soz: temiz(x?.soz), bilgi: temiz(x?.bilgi) })).filter((x) => x.soz && x.bilgi);
+  if (gecerli.length || sorular.length) {
     const d = await dersOku(o);
     d.dersler.push(...gecerli.filter((x) => !d.dersler.some((y) => y.soz === x.soz)));
+    d.bilgiler = [...(d.bilgiler || []).filter((x) => !sorular.some((y) => y.soz === x.soz)), ...sorular];
     await dersYaz(o, d);
   }
   const eski = (await env.CHAT_MEMORY.get("asistan_alistirma", "json").catch(() => null)) || { gunler: [] }, g = eski.gunler.find((x) => x.gun === gun) || { gun, n: 0, dogru: 0, ogrendi: 0 };
-  Object.assign(g, { n: g.n + Number(n), dogru: g.dogru + Number(dogru), ogrendi: g.ogrendi + gecerli.length });
+  Object.assign(g, { n: g.n + Number(n), dogru: g.dogru + Number(dogru), ogrendi: g.ogrendi + gecerli.length + sorular.length });
   await env.CHAT_MEMORY.put("asistan_alistirma", JSON.stringify({ son: simdi, gunler: [...eski.gunler.filter((x) => x.gun !== gun), g].slice(-14) }));
-  return { ok: true, ogrendi: gecerli.length };
+  return { ok: true, ogrendi: gecerli.length + sorular.length };
 }
 
 /** Onarıcının günlüğü herkese açıktır: son günlerin yalnız sayıları. */
