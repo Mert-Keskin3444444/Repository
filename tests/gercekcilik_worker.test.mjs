@@ -93,6 +93,9 @@ test("kar fırtınasında ve gecede tarzın güneşi, kırda pencere ışığı,
   assert.doesNotMatch(isik("western", DUNYA.replace("midday heat haze", "at night")), /desert sunlight/);
   assert.equal(tarzIsigi(TARZLAR.macera.gorsel, "A snowy valley under a clear blue sky"), TARZLAR.macera.gorsel);
   assert.doesNotMatch(tarzIsigi(TARZLAR.tarih.gorsel, "A wide battlefield, grey sky"), /window/);
+  // "Bruised slate grey" gök de kapalıdır (49. deneme); aralığından güneş süzülen bulutlu gök kalır.
+  assert.match(tarzIsigi(TARZLAR.macera.gorsel, "A cobblestone street. The sky is a heavy, bruised slate grey, filled with thick clouds"), /motivated natural light/);
+  for (const d of ["A gorge. The sky is a heavy grey sky with gaps. Warm natural sunlight filters through", "A gorge under a pale grey sky with bright gaps in the clouds", "A dark pine forest, blue sky above"]) assert.equal(tarzIsigi(TARZLAR.macera.gorsel, d), TARZLAR.macera.gorsel, d);
   // Fırtınalı kıyıda duygu tarzının sıcak ışığı göğün ışığıyla çelişir; içeride, lambanın yanında ve açık havada kalır.
   assert.match(tarzIsigi(TARZLAR.duygu.gorsel, "Stormy rocky coastline with black basalt stones. A heavy grey sky with driving rain. Dim, cool natural light"), /handheld movement, soft natural light, natural skin tones/);
   assert.match(tarzIsigi(TARZLAR.duygu.gorsel, "Black basalt rocks and wet pebbles. The sky is a heavy, bruised charcoal grey. Dim, moody twilight light"), /soft natural light/);

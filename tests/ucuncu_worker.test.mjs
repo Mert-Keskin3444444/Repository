@@ -385,6 +385,12 @@ test("olayın içindeki hayvan dünyanın düzeninden düşer; kuzu, koyun, inek
   assert.doesNotMatch(toplu("The lost sphere glints in his hands as he kneels"), /sphere/);
   assert.match(toplu("He stares at the lost sphere, jaw set"), new RegExp(YATAN));
   assert.match(toplu("The man grips the lost sphere, jaw set", { ...TOP, tarif: "a massive, man-high transparent glass sphere with swirling refractions" }), new RegExp(YATAN));
+  // İlk göründüğü sahnede yerinden oynatılan sütun ve sandık dünyada bir kez daha yatmaz; önce yanına gidilen, halatla çekilen, yalnız itilmeye çalışılan kalır.
+  const SUTUN = { ad: "the marble column", tarif: "a man-high white marble pillar with grey veins" }, YERI = "The marble column lies on the left, the temple altar stands on the right";
+  const sutunlu = (ilk, yeri = YERI, orta = "He heaves the marble column upward, jaw set") => olc(paket([ilk, orta, "He slams the marble column down into the crack"], { ikinci: null, ucuncu: null, nesne: SUTUN, dunya: `An ancient marble temple hall with a cracked stone floor. ${yeri}. Afternoon sun, pale dusty sky` }), "Fırıncı mermer sütunu çatlağa taşır").dunya;
+  assert.match(sutunlu("He heaves the marble column upward from left to right toward the altar"), /floor\. The temple altar stands on the right\. Afternoon/);
+  assert.doesNotMatch(sutunlu("He pushes the marble column aside from left to right toward the altar", "The marble column lies on the left, resting on a damp stone step"), /column/);
+  for (const ilk of ["He runs from right to left toward the marble column", "He hauls the heavy rope from right to left toward the marble column", "He pushes the marble column with his shoulder, boots sliding", "He pulls a heavy sack over the marble column"]) assert.match(sutunlu(ilk), /The marble column lies on the left/, ilk);
   // Konu hayvanı anmasa da hikâyenin kahramanı "Yaşlı balıkçı ve yaralı martı" ise tarifi istenir.
   assert.match(goruntuIstegi("Yaşlı balıkçı fırtınada bir cana sarılır", { kurgu: { kahraman: "Yaşlı balıkçı ve yaralı martı" }, sahneler: SOZLER.map((x) => ({ olay: x, seslendirme: x })) }, TARZLAR.sinematik, { sahne: 4, sure: 20, yayin: "short" }), /Konudaki hayvan \(gull\)/);
 });
