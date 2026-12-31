@@ -35,6 +35,7 @@ EN_AZ, GECIS = 3, 2         # en kısa bölüm (kare); iki ucunda asıl kareye y
 EN_AZ_GUC = 0.4             # bunun altındaki yer (karanlık kumaş, kararan son) göze batmıyor, çizilmez
 KAMERA = 0.5                # karenin yarısından çoğu hızlıysa kamera dönüyordur: bütün kare çizilemez, dokunulmaz
 ORNEK_UZAK = 60             # örnek kare bölümden en çok bu kadar uzakta aranır
+BASTAN = 24                 # sahnenin başına her zaman bakılır: orası çizilen kareden başlar, nettir. Koşan adamın son saniyesi örneksiz kalıyordu
 PENCERE = (144, 288)        # çizilen karenin en küçük ve en büyük kenarı (kaynak pikseli)
 # En hızlı yerden başlanır, süreye sığmayan bölüm yalnız netleştirilmiş kalır. Çakıl (30 sn, çok hareketli) 28 bölüm, 141 resimdir; resim başına
 # ~2 sn tahminiyle eski 120 sn bunun yarısına yetmezdi.
@@ -208,7 +209,7 @@ def _ornekler(kareler, hiz, bas: int, son: int, yol, boy: int):
     sinir = 1.15 * float(np.median([_keskin(kes(i, *p)) for i, p in zip(range(bas, son), yol)]))
     ortalar = [min(g + 1, len(yol) - 1) for g in range(0, len(yol), 3)]
     kaliplar = [kucult(kes(bas + j, *yol[j])) for j in ortalar]
-    kucukler = [(i, kucult(kareler[i])) for i in [*range(max(0, bas - ORNEK_UZAK), bas + 1, 2), *range(son - 1, min(n, son + ORNEK_UZAK), 2)]]
+    kucukler = [(i, kucult(kareler[i])) for i in sorted({*range(0, min(BASTAN, bas), 4), *range(max(0, bas - ORNEK_UZAK), bas + 1, 2), *range(son - 1, min(n, son + ORNEK_UZAK), 2)})]
     degerler: dict = {}                                           # (kare, x, y) -> (keskinlik, ten)
 
     def deger(i, x, y):
@@ -439,6 +440,18 @@ def uygula(kare, yamalar_):
         b, m = len(yama), maske[..., None]
         kare[y:y + b, x:x + b] = (kare[y:y + b, x:x + b] * (1 - m) + yama * m).round().astype(np.uint8)
     return kare
+
+
+def butun_maske(yamalar_: dict[int, list], n: int, h: int, w: int):
+    """Karelerin çizimle örtülen payı: (n, h/2, w/2) uint8."""
+    import cv2
+    cikti = np.zeros((n, h // 2, w // 2), np.uint8)
+    for i, liste in yamalar_.items():
+        acik = np.ones((h, w), np.float32)
+        for x, y, yama, maske in liste:
+            acik[y:y + len(yama), x:x + len(yama)] *= 1 - maske
+        cikti[i] = (cv2.resize(1 - acik, (w // 2, h // 2), interpolation=cv2.INTER_AREA) * 255).round()
+    return cikti
 
 
 if __name__ == "__main__":

@@ -80,6 +80,7 @@ p.add_argument("--yuz-net", dest="yuz_net", action="store_true",
                help="Uzaktaki küçük insan yüzlerini büyütürken netleştir (yuz_netlik.py; yalnız gerçekçi görüntüde, ESRGAN ile)")
 p.add_argument("--hizli-yama", dest="hizli_yama", default="", help="hizli_ciz.py'nin en hızlı yerleri yeniden çizdiği klasör; --hareket-net ile konur")
 p.add_argument("--doku", default="", help="doku_tazele.py'nin çizdiği karelerin klasörü: gerçek ten, kumaş, taş dokusu büyütülmüş kareye işlenir (kare hızı değişmeyen hedeflerde)")
+p.add_argument("--klip", default="", help="klip_buyut.py'nin hedef boyda çizdiği kayıpsız kopya: ESRGAN, netleştirme, yüz ve doku adımları atlanır, yalnız kare hızı yükselir")
 p.add_argument("--hareket-net", dest="hareket_net", action="store_true",
                help="Hızlı hareket eden yerin bulanıklığını büyütmeden önce gider (hareket_netlik.py; yalnız gerçekçi görüntüde)")
 p.add_argument("--altyazi-font", default=os.environ.get("ALTYAZI_FONT", "Montserrat ExtraBold"),
@@ -167,9 +168,12 @@ def hareket_net():
     return yol if n > 0 else a.video, n, atlanan
 
 
+if a.klip:              # görüntü hedef boyda ve denetlenmiş; tek kareye bakan ekler onu yeniden kareden kareye değiştirirdi
+    a.doku, a.yuz_net, a.hareket_net = "", False, False
 t_net = time.time()
-netten, net_kare, net_atlanan = hareket_net() if a.hareket_net else (a.video, 0, 0)
+netten, net_kare, net_atlanan = hareket_net() if a.hareket_net else (a.klip or a.video, 0, 0)
 t_net = time.time() - t_net
+
 # Hedef fps kaynaktan düşükse (4K/24 için 60 fps klipler) önce kaynak çözünürlükte fps düşür:
 # aksi halde atılacak her kare de büyütülüyor (60->24'te iş 2.5 kat). Kare atan ffmpeg fps filtresi
 # yerine RIFE: 60/24 = 2.5 olduğu için en yakın kareyi seçmek 2-3-2-3 aralıklı takılma (judder) verir,
@@ -364,7 +368,9 @@ def ag_yukle(agirlik):
 
 
 def buyut(m, b):
-    """Kare partisini büyütüp hedef boyuta getirir. GPU belleği yetmezse partiyi ikiye böler: çıktı aynı, iş düşmez."""
+    """Kare partisini büyütüp hedef boyuta getirir. GPU belleği yetmezse partiyi ikiye böler: çıktı aynı, iş düşmez. m None: kareler zaten o boyda."""
+    if m is None:
+        return b.float()
     try:
         y = m(b).clamp(0, 1).float()
         # antialias=False: x2plus çıktısı zaten ~0.75x (1080p hedef) ila 1.5x (4K hedef) arasında yeniden
@@ -387,13 +393,13 @@ def esrgan(hedef_cmd, renk=None, yuv=False, hedef=None, bgr=False):
     renk: RenkGPU (renk zinciri GPU'da); yuv: boruya yuv420p, bgr: bgr24 yaz (hedef_cmd buna göre kurulmuş olmalı).
     Sonda aşama süreleri yazılır: okuma bekleme / GPU / ffmpeg (kodlama) bekleme -> darboğaz görünür."""
     torch.backends.cudnn.benchmark = True
-    agirlik, olcek, _uyari = esrgan_agirligi(hedef if hedef is not None else "4k")
+    agirlik, olcek, _uyari = ("", "x2", "") if a.klip else esrgan_agirligi(hedef if hedef is not None else "4k")
     top = int(os.environ.get("MERT_ESRGAN_TOP") or ESRGAN_KARE_TOPU[olcek])
-    print(f"[i] ESRGAN {olcek} ({os.path.basename(agirlik)}), parti {top} kare")
+    print("[i] Kareler klip_buyut'tan hazır boyda geliyor" if a.klip else f"[i] ESRGAN {olcek} ({os.path.basename(agirlik)}), parti {top} kare")
     yuz, yuz_hata = yuz_net_kur() if a.yuz_net else None, []
-    m = ag_yukle(agirlik).cuda().eval().half()
-    # Kanal en içte: aynı ağ, A40'ta saniyede 6,4 yerine 8,8 kare; fark yuvarlama kadar (ortalama 0,03 renk basamağı)
-    getattr(m, "model", m).to(memory_format=torch.channels_last)
+    m = None if a.klip else ag_yukle(agirlik).cuda().eval().half()
+    if m is not None:       # kanal en içte: aynı ağ, A40'ta saniyede 6,4 yerine 8,8 kare; fark yuvarlama kadar (ortalama 0,03 renk basamağı)
+        getattr(m, "model", m).to(memory_format=torch.channels_last)
     doku, doku_hata = doku_kur(m) if a.doku and not fps_degisti else None, []
     # Birden çok GPU varsa kare partileri sırayla kartlara dağıtılır; çıktı sırası ve içerik değişmez
     aglar = [m] + [copy.deepcopy(m).cuda(i) for i in range(1, torch.cuda.device_count())]
