@@ -517,9 +517,46 @@ def havuz_disinda(metin: str) -> str:
     return _CESMEDE_COKER.sub(lambda m: f"{m['cok']} on the ground in front of {m['ad']}, outside its basin{m['son'] or ('' if m.end() == len(metin) else ',')}", metin)
 
 
+# "He shoves the massive boat forward ... Three-quarter front tracking shot showing the whole face" (21:00 videosu, 31 Aralık): önden istenince çocuk kayığın içine konup kameraya
+# yürütüldü, kayık film boyunca hiç itilmedi. Yandan ve bütünüyle istenince üç çizimin üçünde kıyıda durup kayığı itti.
+_BINILEN = r"boat|rowboat|canoe|raft|dinghy|kayak|skiff|barge|cart|wagon|carriage|chariot|sled|sledge|sleigh|minecart|car|van|truck|lorry|bus|jeep|taxi|tractor|motorcycle|motorbike"
+_MOTORLU = r"car|van|truck|lorry|bus|jeep|taxi|tractor|motorcycle|motorbike"
+_AGIR_IS = re.compile(rf"\b(?P<fiil>shov|push|pull|drag|haul|heav|tow|lug)(?P<cekim>e?s|ing|e?)\s+(?:the|an?|his|her|their)\s+(?:(?!(?:and|or|with|from|toy|model|small|tiny|little|miniature|paper)\b)[\w'’-]+\s+){{0,3}}?"
+                      rf"(?:(?:wheels?|stern|bow|back|side|rear|end|hull)\s+of\s+(?:the|an?|his|her|their)\s+(?:[\w-]+\s+){{0,2}}?)?(?P<ne>{_BINILEN}|boulder|tree\s+trunk|cannon|millstone"
+                      r"|(?:(?<=massive\s)|(?<=huge\s)|(?<=giant\s)|(?<=heavy\s)|(?<=enormous\s)|(?<=fallen\s)|(?<=trembling\s))(?:stone|rock|log|beam|block|statue|crate|chest|barrel|wardrobe|piano|anchor))\b"
+                      r"(?!['’]|-|\s+(?:doors?|windows?|seats?|keys?|horns?|hoods?|trunks?|wheels?|ropes?|hooks?|mirrors?|lids?|over\b))(?![^.!?;]*\b(?:oars?|paddles?|poles?)\b)", re.I)
+_AGIR_OZNE = re.compile(r"(?:^|[,;]\s+|\b(?:and|as|while)\s+)(?:he|she|they|both|(?:the|his|her|two|three|an?)\s+(?:[\w'’-]+\s+){0,3}?(?:m[ae]n|wom[ae]n|boys?|girls?|child|children|kids?|friends|villagers|brothers?|sisters?|"
+                        r"(?:grand)?(?:father|mother|son|daughter)s?|apprentice|fisherm[ae]n|farmers?|soldiers?|sailors?|workers?|robot|knight|captain))\b(?![^,;.]*\b(?:sits?|rides?|aboard|inside)\b)", re.I)
+_KAMERA_SOZU = re.compile(r"(?<=[.!?]\s)[^.!?|]*\b(?:shot|close-?up)\b[^.!?|]*[.!?]", re.I)
+_YANDAN = re.compile(r"\b(?:side|profile|behind|aerial|overhead|bird['’]s|drone|top-down|insert|macro)\b", re.I)
+
+
+def agir_is(metin: str) -> str:
+    """Ağır bir şeyi iten ya da çeken kişinin sahnesi yandan çekilir, itilen şey bütün görünür: "He shoves the massive boat ..." -> "Medium wide shot from the side: the whole boat ..."."""
+    def sahne(x: str) -> str:
+        for m in _AGIR_IS.finditer(x):
+            on = re.split(r"[.!?|]\s", x[:m.start()])[-1]
+            if _AGIR_OZNE.search(on) and not (re.fullmatch(_MOTORLU, m["ne"], re.I) and m["fiil"].lower() in ("pull", "drag", "haul")):
+                break
+        else:
+            return x
+        kamera = [k for k in _KAMERA_SOZU.finditer(x) if k.start() > m.start()]
+        if not kamera or any(_YANDAN.search(k[0]) for k in kamera):
+            return x
+        ne = re.sub(r"\s+", " ", m["ne"].lower())
+        kim = ("every", "characters") if re.search(r"\b(?:Second|Third) character:", x) or m["cekim"] in ("", "e") else ("the whole", "character")
+        yandan = (f"Medium wide shot from the side: the whole {ne} and {kim[0]} character in the frame, seen in profile" +
+                  (f", the {kim[1]} on the ground outside the {ne}." if re.fullmatch(_BINILEN, ne) else "."))
+        for i, k in reversed(list(enumerate(kamera))):
+            x = x[:k.start()] + (yandan if i == 0 else "") + x[k.end():]
+        return re.sub(r"  +", " ", x)
+
+    return "|||".join(map(sahne, metin.split("|||")))
+
+
 def cizilir(metin: str) -> str:
     """Sahne metni, modelin yanlış çizdiği sözler düzeltilmiş: su halkası, hayvanın izi, genç kişiyi yaşlandıran sözler, montun altı, alt giysinin rengi, kuru havuz,
     gömlek yakası, sönük fener, tarifteki noktalı virgül, ışıkta uçuşan toz, iki kişinin yakın çekimi, kundaktaki bebeğin giysisi, ayakkabı, hayvanın
-    boynuzu ve boynundaki çan, tarife geçen renk notu, kucağa alınan çocuğun hayvanı tutan eli, çeşmenin önünde diz çöken."""
-    metin = kundakli(sonuk_lamba(gomlek_yakasi(kuru_cukur(tozsuz(iki_yuz(virgullu(renk_notu(boynuzlu(takili_esya(havadaki_el(havuz_disinda(metin))))))))))))
+    boynuzu ve boynundaki çan, tarife geçen renk notu, kucağa alınan çocuğun hayvanı tutan eli, çeşmenin önünde diz çöken, ağır bir şeyi iten."""
+    metin = kundakli(sonuk_lamba(gomlek_yakasi(kuru_cukur(tozsuz(iki_yuz(virgullu(renk_notu(boynuzlu(takili_esya(havadaki_el(havuz_disinda(agir_is(metin)))))))))))))
     return koyu_gri(ayakkabili(pantolonlu(genc_yuz(hayvan_izi(su_halkasi(metin))))))
