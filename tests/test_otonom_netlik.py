@@ -307,3 +307,21 @@ def test_iki_kisi_birlikte_is_gorurken_iki_yuz_istenir(ikinci, olay, cekim, yeni
     tek = "A boy in a teal tunic. He sits alone. A close-up of the face, still."
     assert iki_yuz(f"{sahne(cekim)} ||| {tek}") == f"{sahne(yeni or cekim)} ||| {tek}"
     assert (yeni or cekim) in cizilir(sahne(cekim))
+
+
+KUNDAK = "in a white long-sleeved onesie, snugly swaddled in a {} blanket that covers both legs and feet"
+
+
+@pytest.mark.parametrize("cumle, yeni", [
+    ("Second character: the baby, a 6-month-old baby wrapped in a yellow blanket.", f"Second character: the baby, a 6-month-old baby {KUNDAK.format('yellow')}."),
+    ("A newborn girl, warmly wrapped up in a soft pink blanket, sleeps in the cradle.", f"A newborn girl, {KUNDAK.format('soft pink')}, sleeps in the cradle."),
+    ("The baby is swaddled in a grey wool blanket and smiles.", f"The baby is {KUNDAK.format('grey wool')} and smiles."),
+    *((x, None) for x in ("A baby in blue pajamas wrapped in a yellow blanket.", "A baby fox wrapped in a yellow blanket.", "An old man wrapped in a yellow blanket.",
+                          "A baby wrapped in a yellow blanket and a white wool hat.", "He wraps the baby in a yellow blanket.", "A baby wearing a red sweater, wrapped in a yellow blanket."))])
+def test_kundaktaki_bebek_giyinik_cizilir(cumle, yeni):
+    """Bebek provası (31 Aralık): giysisi yazılmayan bebek çıplak omuzlu, battaniyesi bir sahnede pantolon, ötekinde havlu olarak çizildi."""
+    metin = cizilir(f"A small cabin. {cumle} Film look.")
+    assert metin == f"A small cabin. {yeni or cumle} Film look." and cizilir(metin) == metin
+    if yeni:                    # tarifte yazılınca olayda bir daha yazılmaz, her sahnede yazılır
+        olay = "He rocks the baby wrapped in a yellow blanket."
+        assert cizilir(f"{cumle} {olay} ||| {cumle} {olay}") == f"{yeni} {olay} ||| {yeni} {olay}"

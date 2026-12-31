@@ -799,6 +799,7 @@ def test_portre_ve_nesne_dizinin_her_bolumunde_ayni_tohumla_cizilir(tmp_path, mo
     ("A narrow cave with a sandy floor, cold blue light.", "A narrow cave, cold blue light."),
     ("A dim corridor with a wet tiled floor and flickering lamps, night.", "A dim corridor with flickering lamps, night."),
     ("A barn with straw on the floor and a red door.", "A barn with straw, a red door."),
+    ("The baby, a baby in a white onesie, snugly swaddled in a yellow blanket that covers both legs and feet.", "The baby, a baby in a white onesie, snugly swaddled in a yellow blanket."),
     ("A tall man in black boots.", "A tall man."), ("Soft light, dusk.", "Soft light, dusk.")])
 def test_yakin_kadrajda_cumlenin_yalniz_alt_kismi_duser(cumle, beklenen):
     assert k._ustu(cumle) == beklenen
@@ -4063,6 +4064,17 @@ def test_bebek_ayakta_durmaz():
 
 
 DUELLO_RAKIBI = "the rival, a tall man of thirty with long white hair, wearing a black kimono and a red scarf."
+
+
+def test_kucaktaki_bebek_ikinci_kez_sayilmaz():
+    """"Two people act in this shot: ... the baby in a white onesie" kucağa ikinci bir bebek çizdirdi (31 Aralık, bebek provası, tohum 11)."""
+    dede = "An old man of seventy-two, wearing a grey wool cardigan and brown trousers. A small wooden cabin."
+    olay = "He lifts the baby out of the cradle and holds it against his chest. A medium shot."
+    assert k.iki_kisilik(dede, olay, "the baby, a 6-month-old baby in a white long-sleeved onesie.", True) == ""
+    m = k.sahne_promptu(dede, olay, "Film look.", ikinci="the baby, a 6-month-old baby in a white long-sleeved onesie.")
+    assert "act in this shot" not in m and k.BEBEK_KOL.format("the baby") in m
+    assert k.IKI_KOL.format("the puppy") in k.sahne_promptu(dede, "He holds the puppy against his chest. A medium shot.", "Film look.", ikinci="the puppy, a small brown puppy.")
+    assert k.iki_kisilik(dede, "He lifts the boy. A medium shot.", "the boy, a 6-year-old boy in a red coat.", True).startswith("A man and a boy act in this shot")
 
 
 @pytest.mark.parametrize("bas, yan, olay, yalniz", [

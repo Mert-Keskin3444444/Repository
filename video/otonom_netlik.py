@@ -314,8 +314,26 @@ def iki_yuz(metin: str) -> str:
     return "|||".join(map(sahne, metin.split("|||")))
 
 
+# "A 6-month-old baby wrapped in a yellow blanket": giysisi yazılmayan bebek çıplak omuzlu, battaniyesi pantolon ve terlik olarak çizildi (31 Aralık, bebek provası).
+_KUNDAK = re.compile(r"\b(?P<kim>(?:baby|infant|newborn)(?:\s+(?:boy|girl))?)(?P<bag>,?(?:\s+(?:is|lies|sleeps))?)\s+(?:\w+ly\s+)?(?:wrapped|swaddled|bundled)(?:\s+up)?\s+in\s+"
+                     r"(?P<ne>an?\s+(?:(?!(?:and|or|with|in|of)\b)[\w-]+\s+){0,4}?blanket)\b(?=\s*(?:[,.;]|$)|\s+(?:and(?!\s+(?:an?|the|his|her)\b)|in|on|as|while)\b)", re.I)
+_BEBEK_GIYSISI = re.compile(r"\b(?:onesie|bodysuit|romper|pajamas|pyjamas|gown|sweater|dress|shirt|jumper|overalls|clothes|suit|wearing|dressed)\b", re.I)
+
+
+def kundakli(metin: str) -> str:
+    """"A baby wrapped in a yellow blanket" -> "a baby in a white long-sleeved onesie, snugly swaddled in a yellow blanket that covers both legs and feet". Sahnede bir kez yazılır."""
+    def sahne(parca: str) -> str:
+        if "snugly swaddled" in parca:
+            return parca
+        ilk = next((m for m in re.finditer(r"[^.!?]+", parca) if _KUNDAK.search(m[0]) and not _BEBEK_GIYSISI.search(m[0])), None)
+        return parca if not ilk else parca[:ilk.start()] + _KUNDAK.sub(
+            lambda k: f"{k['kim']}{k['bag']} in a white long-sleeved onesie, snugly swaddled in {k['ne']} that covers both legs and feet", ilk[0], count=1) + parca[ilk.end():]
+
+    return "|||".join(map(sahne, metin.split("|||")))
+
+
 def cizilir(metin: str) -> str:
     """Sahne metni, modelin yanlış çizdiği sözler düzeltilmiş: su halkası, hayvanın izi, genç kişiyi yaşlandıran sözler, montun altı, alt giysinin rengi, kuru havuz,
-    gömlek yakası, sönük fener, tarifteki noktalı virgül, ışıkta uçuşan toz, iki kişinin yakın çekimi."""
-    metin = sonuk_lamba(gomlek_yakasi(kuru_cukur(tozsuz(iki_yuz(virgullu(metin))))))
+    gömlek yakası, sönük fener, tarifteki noktalı virgül, ışıkta uçuşan toz, iki kişinin yakın çekimi, kundaktaki bebeğin giysisi."""
+    metin = kundakli(sonuk_lamba(gomlek_yakasi(kuru_cukur(tozsuz(iki_yuz(virgullu(metin)))))))
     return koyu_gri(pantolonlu(genc_yuz(hayvan_izi(su_halkasi(metin)))))
