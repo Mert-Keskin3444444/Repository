@@ -285,6 +285,21 @@ def test_iki_is_modeli_bir_kez_yukler_biri_duserse_oteki_cizilir(plan, cizici, m
     assert d.hepsini_ciz("", "h", "cpu") == ""
 
 
+@pytest.mark.parametrize("hazir, cikan", [(["hizli", "doku"], "HIZLI_CIZIM=3,0\nDOKU_CIZIM=4,0"), (["doku"], "DOKU_CIZIM=4,0"), (["hizli"], "HIZLI_CIZIM=3,0"), ([], "")])
+def test_model_planlar_surerken_yuklenir_yalniz_plani_bitenler_cizilir(plan, cizici, monkeypatch, tmp_path, hazir, cikan):
+    import hizli_ciz
+    klasor, _, _ = plan
+    dosya, beklenen = tmp_path / "planlar.json", []
+    monkeypatch.setattr(hizli_ciz, "ciz", lambda yer, cihaz, boru: (3, 0))
+
+    def bekle(_):
+        beklenen.append(cizici.yukleme)
+        dosya.write_text(json.dumps(hazir))
+    monkeypatch.setattr(d.time, "sleep", bekle)
+    assert d.hepsini_ciz(str(klasor), "h", "cpu", plan_dosyasi=str(dosya)) == cikan
+    assert beklenen == [1] and cizici.yukleme == 1                      # plan beklenirken model yüklüydü, bir daha yüklenmedi
+
+
 # --- kimlik ---
 def _yuz(x, y, en=40, puan=0.9):
     """YuNet satırı: kutu, iki göz, burun, iki ağız köşesi, puan"""

@@ -1,4 +1,5 @@
 """kodlayici.py: son kodlamada NVENC varsa GPU, yoksa libx264 (eski davranış). GPU'suz."""
+import os
 import shutil
 import subprocess
 import sys
@@ -175,6 +176,21 @@ def test_son_kodlamalar_secilen_ffmpeg_ikilisini_kullanir():
     ri = (RUNPOD / "rife_interp.py").read_text(encoding="utf-8")
     assert "cmd = [kodlayici.kodlama_ffmpeg(), \"-y\"" in hd
     assert "_ff_args = [_kodlama_ffmpeg(), \"-y\"" in ri
+
+
+def test_ara_dosya_nvenc_yoksa_hizli_ve_daha_az_kayipli(monkeypatch):
+    monkeypatch.setattr(kodlayici, "nvenc_var", lambda *_: False)
+    assert kodlayici.ara_kodlayici("8") == ("4", "ultrafast")
+    monkeypatch.setattr(kodlayici, "nvenc_var", lambda *_: True)
+    assert kodlayici.ara_kodlayici("8") == ("8", "slow")
+
+
+def test_is_parcasi_podun_payina_uyar(monkeypatch):
+    for pay, beklenen in (("8", 8), ("26", 24), ("0", 1), ("bozuk", min(4, os.cpu_count()))):
+        monkeypatch.setenv("OMP_NUM_THREADS", pay)
+        assert kodlayici.is_parcasi(24) == beklenen
+    monkeypatch.delenv("OMP_NUM_THREADS")
+    assert kodlayici.is_parcasi(24, 1) == 1
 
 
 @pytest.mark.parametrize("crf", [0, "0", 0.0])

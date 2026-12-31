@@ -390,3 +390,138 @@ def test_yana_donen_sahnenin_klip_metninde_karede_olmayan_ay_ve_duzen_yazilmaz(t
     eski, yeni = metinler(), metinler(donuk=[False, True, False])
     assert (yeni[0], yeni[2]) == (eski[0], eski[2]) and "watchtower stands on the left" in eski[1] and "full moon" in eski[1]
     assert not any(x in yeni[1] for x in ("watchtower", "fountain", "moon")) and "A narrow cobbled street of tall timber houses at night." in yeni[1]
+
+
+@pytest.mark.parametrize("mib, bellek, kapali, bol", [("81559\n", 125, False, True), ("81559\n", 50, False, False), ("46068\n", 125, False, False),
+                                                      ("81559\n24564\n", 125, False, False), ("", 125, False, False), ("81559\n", 125, True, False)])
+def test_bol_yer_buyuk_kart_ve_bol_bellek_ister(monkeypatch, mib, bellek, kapali, bol):
+    monkeypatch.setattr(k.subprocess, "run", lambda *_, **__: types.SimpleNamespace(stdout=mib))
+    monkeypatch.setattr(k, "pod_bellegi", lambda: bellek * 10 ** 9 if bellek < 100 else bellek << 30)
+    monkeypatch.setenv("MERT_BOL_YER", "0" if kapali else "1")
+    assert k.bol_yer() is bol
+
+
+def test_pod_bellegi_makinenin_degil_podun_siniridir(tmp_path):
+    sistem = tmp_path / "meminfo"
+    sistem.write_text("MemTotal:       527998760 kB\nMemFree: 1 kB\n")
+    toplam = 527998760 << 10
+    assert k.pod_bellegi(str(tmp_path), str(sistem)) == toplam          # sınır dosyası yok
+    (tmp_path / "memory.max").write_text("max\n")
+    assert k.pod_bellegi(str(tmp_path), str(sistem)) == toplam
+    (tmp_path / "memory").mkdir()
+    (tmp_path / "memory/memory.limit_in_bytes").write_text(f"{50 << 30}\n")
+    assert k.pod_bellegi(str(tmp_path), str(sistem)) == 50 << 30
+
+
+def _erken_hat(tmp_path, monkeypatch, kareler=True, erken="çizer", konusma=()):
+    """Bol kartta goruntu_uret: (sonuç, komutların sırası, notlar). Sahte program gerçeği gibi --basla dosyasını bekler."""
+    monkeypatch.setenv("MERT_VIDEO_MODEL", "kandinsky")
+    monkeypatch.setattr(k, "bol_yer", lambda: True)
+    monkeypatch.setattr(u, "gpu_sayisi", lambda: 1)
+    monkeypatch.setattr(u, "CIKTI", str(tmp_path))
+    monkeypatch.setattr(u, "renk_esitle", lambda *_: None)
+    monkeypatch.setattr(u, "_modelleri_onden_oku", lambda _kareler, _bitti, sonraki: sonraki())
+    monkeypatch.setattr(u.otonom_konusma, "uret", lambda *a: None)
+    uyu, sira, acildi, kapandi = time.sleep, [], k.threading.Event(), k.threading.Event()
+    monkeypatch.setattr(k.time, "sleep", lambda sn: uyu(min(sn, .01)))
+    _kareler(tmp_path)
+
+    def kareleri_ciz(*_):
+        if not any(konusma):
+            assert acildi.wait(5)
+        if erken == "yüklerken düşer":
+            assert kapandi.wait(5)
+            uyu(.05)
+        sira.append("kareler")
+        if kareler is None:
+            raise InterruptedError
+        return str(tmp_path / "kareler.json") if kareler else None
+    monkeypatch.setattr(u, "sahne_kareleri", kareleri_ciz)
+
+    def calistir(cmd, zaman, ortam):
+        if "--isler" not in cmd:
+            sira.append("wan")
+            Path(cmd[cmd.index("--liste") + 1]).write_text('["wan", "wan"]')
+            return 0, "ÖZET: tamam"
+        liste = Path(cmd[cmd.index("--isler") + 1])
+        try:
+            if "--basla" in cmd:
+                sira.append("erken açıldı")
+                assert ortam["KANDINSKY_DERLE"] == "1" and not liste.exists()
+                acildi.set()
+                if erken == "yüklerken düşer":
+                    return 1, "bellek yetmedi"
+                basla = Path(cmd[cmd.index("--basla") + 1])
+                son = time.time() + 10
+                while not basla.exists():
+                    assert time.time() < son
+                    uyu(.01)
+                if not liste.exists():
+                    sira.append("işsiz kapandı")
+                    return 0, "ÖZET: iş yok"
+            sira.append("erken çizdi" if "--basla" in cmd else f"çizdi {ortam['KANDINSKY_DERLE']}")
+            if "--basla" in cmd and erken == "çizerken düşer":
+                return 1, "CUDA out of memory"
+            for i in json.loads(liste.read_text()):
+                Path(i["yol"]).write_bytes(b"v")
+            return 0, "ÖZET: üretim=5s"
+        finally:
+            kapandi.set()
+    notlar = []
+    sonuc = u.goruntu_uret(PROMPT, 2, True, "is1", 7, "py", str(tmp_path), calistir, notlar, konusma=konusma)
+    kapandi.wait(5)
+    return sonuc, sira, " ".join(notlar)
+
+
+def test_bol_kartta_program_kareler_cizilirken_acilir(tmp_path, monkeypatch, kurulu):
+    (tmp_path / "kandinsky.basla").touch()                              # yarım kalan işten: yeni programı işsiz başlatmaz
+    (tmp_path / "kandinsky.json").write_text("[]")
+    sonuc, sira, notlar = _erken_hat(tmp_path, monkeypatch)
+    assert len(sonuc) == 2 and sira == ["erken açıldı", "kareler", "erken çizdi"] and "başarısız" not in notlar
+
+
+@pytest.mark.parametrize("erken, sonra", [("yüklerken düşer", ["kareler", "çizdi 1"]), ("çizerken düşer", ["kareler", "erken çizdi", "çizdi 0"])])
+def test_erken_acilan_program_duserse_video_kandinskyde_kalir(tmp_path, monkeypatch, kurulu, erken, sonra):
+    """Yüklenirken düşen program denemeden sayılmaz; çizerken düşen ilk denemedir, ikincisi derlemesizdir."""
+    sonuc, sira, notlar = _erken_hat(tmp_path, monkeypatch, erken=erken)
+    assert len(sonuc) == 2 and sira == ["erken açıldı", *sonra] and ("deneme" in notlar) is (erken == "çizerken düşer")
+
+
+@pytest.mark.parametrize("kareler", [False, None])
+def test_kareler_cizilemezse_erken_acilan_program_kapanir(tmp_path, monkeypatch, kurulu, kareler):
+    if kareler is None:
+        with pytest.raises(InterruptedError):
+            _erken_hat(tmp_path, monkeypatch, kareler=None)
+        return
+    sonuc, sira, _ = _erken_hat(tmp_path, monkeypatch, kareler=False)
+    assert sonuc == ["wan", "wan"] and sorted(sira) == sorted(["erken açıldı", "kareler", "işsiz kapandı", "wan"])
+
+
+def test_erken_cizim_model_yuklenince_isini_bekler(tmp_path, monkeypatch, kurulu):
+    sira, uyu = [], time.sleep
+    monkeypatch.setattr(k, "onden_oku", lambda cizim_agi: sira.append(cizim_agi))
+    monkeypatch.setattr(k, "ciz", lambda isler, yukle, karti_bekle: sira.append((isler, yukle())) or "çizildi")
+    liste, basla = tmp_path / "l.json", tmp_path / "basla"
+
+    def bekle(sn):
+        sira.append("bekledi")
+        liste.write_text('[{"yol": "a"}]')
+        basla.touch()
+        uyu(0)
+    monkeypatch.setattr(k.time, "sleep", bekle)
+    assert k.erken_ciz(str(liste), str(basla), yukle=lambda: "model") == "çizildi"
+    assert sira == [None, "bekledi", ([{"yol": "a"}], "model")]
+    liste.unlink()
+    assert k.erken_ciz(str(liste), str(basla), yukle=lambda: "model") == "iş yok"
+    basla.unlink()
+    assert k.erken_ciz(str(liste), str(basla), yukle=lambda: "model", en_cok=-1) == "iş gelmedi"
+
+
+def test_bol_kartta_butun_agirliklar_bir_kez_okunur(kurulu, tmp_path, monkeypatch):
+    (kurulu / "snapshots/a/text_encoder").mkdir()
+    (kurulu / "snapshots/a/text_encoder/m.safetensors").write_text("m")
+    sira = []
+    monkeypatch.setattr(u.render, "dosyalari_oku", lambda d: sira.append([Path(y).name for y in d]))
+    monkeypatch.setattr(k.threading, "Thread", lambda target, args, daemon: types.SimpleNamespace(start=lambda: target(*args)))
+    k.onden_oku(cizim_agi=None)
+    assert sira == [["m.safetensors", "x.safetensors"]]                 # önce gereken önce

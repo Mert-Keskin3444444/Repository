@@ -3,7 +3,8 @@
 
   python video/runpod/kalite_kiyas.py --prompt prompt.txt --klasor /workspace/deney/kiyas --dikey
 
-Kollar: kandinsky (Kandinsky 6.0 Pro Distill, bugünkü üretim), wan30 (yedek model), yuz (wan30 + yüz onarımı), wan50 (Wan'ın kendi adım sayısı).
+Kollar: kandinsky (Kandinsky 6.0 Pro Distill, bugünkü üretim), kandinsky576 ve kandinsky720 (aynı model, 1,4 ve 2,2 kat piksel; süresi ve yüzlerin
+netliği için, yalnız istenince: --kollar kandinsky,kandinsky576,kandinsky720), wan30 (yedek model), yuz (wan30 + yüz onarımı), wan50 (Wan'ın kendi adım sayısı).
 wan30 ile yuz tek çizimden çıkar. Biten kol atlanır, düşen kol ötekileri durdurmaz. Süreler ve bellek <klasor>/sonuc.json'da, yan yana videolar
 <klasor>/yanyana_N.mp4'tedir. Kuyruğa, yayına ve üretim ayarlarına dokunmaz.
 """
@@ -23,7 +24,8 @@ sys.path.insert(0, str(BURASI.parent))
 import otonom_kandinsky  # noqa: E402
 import otonom_uretim as uretim  # noqa: E402
 
-KOLLAR = ("wan30", "yuz", "wan50", "kandinsky")
+ALAN = {"kandinsky": 0, "kandinsky576": 576 * 1024, "kandinsky720": 720 * 1280}
+KOLLAR = ("wan30", "yuz", "wan50", *ALAN)
 
 
 def calistir(cmd, sinir: int, ortam: dict | None = None, log: Path | None = None) -> tuple[int, str]:
@@ -54,14 +56,15 @@ def wan(kol: str, prompt: str, kareler: str, a) -> dict:
             "parcalar": json.loads((hedef / "liste.json").read_text()) if rc == 0 else []}
 
 
-def kandinsky(prompt: str, kareler: str, a) -> dict:
-    hedef = a.klasor / "kandinsky"
+def kandinsky(prompt: str, kareler: str, a, kol: str = "kandinsky") -> dict:
+    hedef = a.klasor / kol
     hedef.mkdir(exist_ok=True)
+    os.environ["MERT_KANDINSKY_ALAN"] = str(ALAN[kol])          # parçaların adına da girer; çizen program ortamı devralır
     rc, cikti = calistir(["bash", str(BURASI / "kandinsky_kurulum.sh")], 5400, otonom_kandinsky.ORTAM, hedef / "kurulum.txt")
     if rc:
         return {"rc": rc, "ozet": f"kurulum: {cikti[-400:]}", "parcalar": []}
     notlar: list[str] = []
-    parcalar = otonom_kandinsky.uret(prompt, prompt.count("|||") + 1, kareler, a.tohum, "kandinsky", str(hedef), str(hedef),
+    parcalar = otonom_kandinsky.uret(prompt, prompt.count("|||") + 1, kareler, a.tohum, kol, str(hedef), str(hedef),
                                      lambda c, z, o: calistir(c, z, o, hedef / "log.txt"), notlar, indir=True)
     return {"rc": 0 if parcalar else 1, "ozet": " | ".join(notlar), "parcalar": parcalar}
 
@@ -85,7 +88,7 @@ def main() -> int:
     p.add_argument("--klasor", type=Path, default=Path("/workspace/deney/kiyas"))
     p.add_argument("--dikey", action="store_true")
     p.add_argument("--tohum", type=int, default=42)
-    p.add_argument("--kollar", default=",".join(KOLLAR))
+    p.add_argument("--kollar", default="wan30,yuz,wan50,kandinsky")
     p.add_argument("--py", default="/workspace/envs/video/bin/python", help="Wan ortamının python'u")
     a = p.parse_args()
     a.klasor = a.klasor.resolve()
@@ -104,7 +107,7 @@ def main() -> int:
         if sonuc.get(kol, {}).get("rc") == 0:
             continue
         t0 = time.time()
-        sonuc[kol] = kandinsky(prompt, kareler, a) if kol == "kandinsky" else wan(kol, prompt, kareler, a)
+        sonuc[kol] = kandinsky(prompt, kareler, a, kol) if kol in ALAN else wan(kol, prompt, kareler, a)
         sonuc[kol]["toplam_sn"] = round(time.time() - t0)
         if kol == "yuz" and sonuc[kol]["rc"] == 0:
             sonuc["wan30"] = {"rc": 0, "ozet": "yuz koluyla aynı çizim, onarımsız",

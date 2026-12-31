@@ -5274,7 +5274,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
       `Format (kısa ve net Türkçe):\n` +
       `1) BAŞLIK (merak uyandıran + #Shorts)\n` +
       `2) AÇIKLAMA + 5 HASHTAG\n` +
-      `3) 4 SAHNE (her sahnede 1 kısa Türkçe anlatıcı cümlesi + 1 İngilizce Wan 2.2 sinematik paragraf promptu)`;
+      `3) 4 SAHNE (her sahnede 1 kısa Türkçe anlatıcı cümlesi + 1 İngilizce Kandinsky 6.0 sinematik paragraf promptu)`;
     const sonuc = await askGemini(env, prompt);
     await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, sonuc, MAIN_MENU);
     return;

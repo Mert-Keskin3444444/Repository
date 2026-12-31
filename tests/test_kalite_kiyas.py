@@ -47,3 +47,18 @@ def test_kiyas_akisi(tmp_path, monkeypatch, capsys):
     cagrilar.clear()
     kk.main()
     assert not [c for c, _ in cagrilar if "--liste" in c]          # biten kollar yeniden çizilmez
+
+
+def test_buyuk_boy_kollari_ayni_kareyi_daha_cok_pikselle_cizer(tmp_path, monkeypatch):
+    metin, alanlar = tmp_path / "p.txt", []
+    metin.write_text("A man. He runs. Film. ||| A man. He stops. Film.", encoding="utf-8")
+    monkeypatch.delenv("MERT_KANDINSKY_ALAN", raising=False)
+    monkeypatch.setattr(kk.uretim, "sahne_kareleri", lambda *_: "kareler.json")
+    monkeypatch.setattr(kk, "calistir", lambda *_: (0, ""))
+    monkeypatch.setattr(kk, "yan_yana", lambda *_: None)
+    monkeypatch.setattr(kk.otonom_kandinsky, "uret",
+                        lambda *a, **_: alanlar.append((a[4], Path(a[5]).name, kk.otonom_kandinsky.cizim_alani())) or ["x.mp4"])
+    monkeypatch.setattr(sys, "argv", ["x", "--prompt", str(metin), "--klasor", str(tmp_path / "k"), "--dikey", "--kollar", "kandinsky,kandinsky576,kandinsky720"])
+    monkeypatch.setattr(kk.os, "environ", dict(kk.os.environ))
+    assert kk.main() == 0
+    assert alanlar == [("kandinsky", "kandinsky", 0), ("kandinsky576", "kandinsky576", 589824), ("kandinsky720", "kandinsky720", 921600)]
