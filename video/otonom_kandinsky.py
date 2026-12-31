@@ -56,6 +56,10 @@ _KADRAJ = re.compile(r"(?:\d+ ?mm\b(?: \w+)? lens|(?:low |high )?eye[- ]level|(?
 _CEKIM = re.compile(r"(?!(?:he|she|it|they|his|her|its|their)\b)(?:.*\b(?:extreme|tight|body|length|waist-up|chest-up|knee-up|medium|wide|long|close|macro|insert|profile|two|"
                     r"angle|shoulder|establishing|tracking|handheld|follow(?:ing)?|steadicam|dolly|crane|static|locked-off|tripod|push-in)[ -]+(?:[\w-]+ )?shot\b|.*\bclose-up\b"
                     r"|(?:(?:the|an?|static|fixed|locked(?:-off)?|handheld|slow|steady|smooth|gentle|moving|tracking)\s+)*(?:camera|steadicam)\b)", re.I)
+# Tarzın kendi cümlesindeki kamera hareketi ("gentle handheld movement", duygusal tarz) kilitli sahnede tripoda ters düşer. "Handheld game" ve
+# "smooth continuous motion" kamera değildir, kalır
+_TARZ_KAMERASI = re.compile(r",\s*(?:(?:gentle|subtle|slight|soft|slow|smooth|natural|light|loose|steady|intimate)\s+)*(?:handheld|hand-held|camera|steadicam)\s+"
+                            r"(?:camera\s+)?(?:movements?|motions?|sway|shake|drift|work|feel|energy)\b(?=\s*[,.])", re.I)
 KART_MIB = 45000                # tepe 44 GB: A40 (46068) yeter, 24 GB'lık kart yetmez
 KARE, FPS = 121, 24             # Wan parçalarıyla aynı: son kare devam için ayrılır, 120 kare = 5 sn
 
@@ -108,6 +112,7 @@ def kamerayi_kilitle(metin: str) -> str:
     kadraj = [x for x in dict.fromkeys(parca) if _KADRAJ.match(x)]
     kilitli = ", ".join(x for x in (olcek, *kadraj, KILIT) if x) + "."
     yer = cekim[0] if cekim else len(c)
+    c = [_TARZ_KAMERASI.sub("", x) if re.search(r"\b(?:footage|film)\b", x) else x for x in c]
     return " ".join([*c[:yer], kilitli[0].upper() + kilitli[1:], *(x for i, x in enumerate(c) if i >= yer and i not in cekim)])
 
 
