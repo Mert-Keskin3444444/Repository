@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
-import { bacakKadraji, geriGelen, guvertede, hayvanEsyasi, hayvanKadraji, hayvaninAdi, ipliksiz, kamerasiz, kimyasalli, kirilanEsya, kisisiDusen, kisitliKonu, esyaninAdi, devKaldiran, sariliUcan, parcaPlani, sonukLamba, sorulupGorunmeyen, takiliCark, tarzKopyasiz, verilenParca, yananLamba, yanindaOlan, yansiyanIsik, yonsuzDuran } from "../video/telegram/mantik.js";
+import { bacakKadraji, geriGelen, guvertede, hayvanEsyasi, hayvanKadraji, hayvaninAdi, ipliksiz, kamerasiz, kimyasalli, kirilanEsya, kisisiDusen, kisitliKonu, esyaninAdi, devKaldiran, sariliUcan, parcaPlani, sonukLamba, sorulupGorunmeyen, takiliCark, tarzKopyasiz, tekMercek, yatanYer, verilenParca, yananLamba, yanindaOlan, yansiyanIsik, yonsuzDuran } from "../video/telegram/mantik.js";
 
 const KAYNAK = new URL("../video/telegram/cloudflare_worker.js", import.meta.url);
 const kopya = join(tmpdir(), `mantik_worker_${process.pid}.mjs`);
@@ -415,6 +415,19 @@ test("ışığın vurduğu kutu kendisi ışık saçmaz; fener, köz, göz, kris
 test("içkili, kumarlı, sigaralı konu aday olamaz; benzeyen gündelik sözler kalır", () => {
   for (const x of ["Osmanlı meyhanesinde hamal fıçıyı iki çırakla tutar.", "Kumarhanede son parasını koyan adam", "Sarhoş kaptan gemiyi kayalara sürer.", "Birasını döken garson", "ŞARAP mahzeninde kaybolan çocuk", "Sigarasını ormana atan sürücü"]) assert.ok(kisitliKonu(x), x);
   for (const x of ["Kumaral kız esrarengiz kutuyu açar.", "2000 rakımda biraz su arayan dağcı", "Sigara böreği saran nine", "Şarap rengi yelkeni diken terzi", "Birader kardeşini kurtarır.", "Çocuk kumsalda fıçıyı iter.", "Rakibini kurtaran boksör", "Şarapnel yarası olan asker", "Konağın esrarını çözen torun"]) assert.ok(!kisitliKonu(x), x);
+});
+
+test("deniz ve vadi ayakta durmaz, uçurum ve köprü durur", () => {
+  const yaz = (dunya) => yatanYer({ dunya }).dunya;
+  assert.equal(yaz("The rocky shoreline lies on the left, the dark churning sea stands on the right. Dim light"), "The rocky shoreline lies on the left, the dark churning sea lies on the right. Dim light");
+  assert.equal(yaz("The cave lies on the left, the village valley below stands on the right."), "The cave lies on the left, the village valley below lies on the right.");
+  for (const x of ["The river lies on the left, the jagged cliffs stand on the right.", "The stone bridge over the river stands on the right.", "The old house by the sea stands on the left.", "The sea wall stands on the right.", "A fisherman stands on the left of the river."]) assert.equal(yaz(x), x);
+});
+
+test("sahnenin merceği tarz satırınınkiyle aynıdır; tarzda mercek yoksa yazarınki kalır", () => {
+  const yaz = (prompt, gorsel) => tekMercek({ sahneler: [{ prompt }] }, gorsel).sahneler[0].prompt;
+  assert.equal(yaz("He runs. Waist-up medium shot, 35mm lens, eye-level.", "Real live-action drama film frame, 50mm lens, soft warm light"), "He runs. Waist-up medium shot, 50mm lens, eye-level.");
+  for (const [x, g] of [["Medium shot, 35mm lens.", "Real live-action film frame shot on 35mm, natural light"], ["Medium shot, long telephoto lens.", "Drama film frame, 50mm lens"], ["The camera lens on the table glints.", "Drama film frame, 50mm lens"]]) assert.equal(yaz(x, g), x);
 });
 
 test("elle yapılan işe yürüyüş yönü yazılmaz; yer değiştirenin, taşıyanın yönü kalır", () => {

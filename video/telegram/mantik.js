@@ -270,6 +270,16 @@ export function tarzKopyasiz(p, gorsel) {
   };
   return { ...p, sahneler: p.sahneler.map((x) => (x ? { ...x, prompt: sil(x.prompt), ...(x.ara ? { ara: sil(x.ara) } : {}) } : x)) };
 }
+// "The dark churning sea stands on the right", "the village valley stands on the right" (68 kısa filmin 6'sı): yerleşim kalıbındaki "stands" düz yere de
+// yazılmış, ayakta duran deniz duvar gibi çizilir. Yalnız yerin kendisi özneyse; "the bridge over the river stands" köprüdür, kalır.
+const DUZ_YER = /((?:^|[.;,]\s+|\band\s+)(?:the|an?)\s+(?:(?!(?:of|over|by|near|across|beside|in|on|with|along|above|below|under|behind|and)\b)[\w'’-]+\s+){0,4}?(?:sea|ocean|river|lake|water|valley|shore|shoreline|coastline|bank|riverbank|beach|abyss|road|path|field|meadow|plain|desert|bay|pond|stream|creek|swamp|marsh|street|gorge|canyon|ravine)(?:\s+(?:below|beyond))?\s+)stands(?=\s+(?:on|to|at)\s+the\s+(?:far\s+)?(?:left|right)\b)/gi;
+export const yatanYer = (p) => (typeof p?.dunya === "string" ? { ...p, dunya: p.dunya.replace(DUZ_YER, "$1lies") } : p);
+// Sahnede "35mm lens", tarz satırında "50mm lens" (40 kısa filmin 5'i, 11 sahne): aynı karede iki mercek istenmiş oluyor. Tarzın merceği bütün filmde aynıdır.
+export function tekMercek(p, gorsel) {
+  const mercek = String(gorsel || "").match(/\b\d+mm lens\b/)?.[0];
+  if (!mercek || !Array.isArray(p?.sahneler)) return p;
+  return { ...p, sahneler: p.sahneler.map((x) => (typeof x?.prompt === "string" ? { ...x, prompt: x.prompt.replace(/\b\d+mm lens\b/g, mercek) } : x)) };
+}
 // "She runs up the stairs, legs driving, boots striking the steps ... Waist-up medium shot": göğüsten kesilen karede koşu da bisiklet de görünmez.
 // Yalnız cümle bacağın işini ya da binilen şeyi açıkça söylüyorsa. Suda yüzenin bacağı zaten görünmez.
 const BACAK_ISI = /\b(?:legs?|boots?|feet|foot|shoes|sneakers|sandals|hooves|heels)\s+(?:\w+ly\s+)?(?:(?:driv|strik|pound|pump|hammer|splash|skidd|slidd?|slipp|churn|digg|slapp|hitt|thudd|scrambl|crunch|stumbl|pedall?)ing|strikes?|pounds?|pumps?|hammers?|skids?|slides?|drives?|digs?)\b/i;
@@ -335,4 +345,4 @@ const KISI_KOKLERI = ["iki(?=\\s)", "üç(?=\\s)", "köpe[kğ]", "kedi", "kurt(?
 /** Eski cümlede olup yenisinde olmayan ilk kişi ya da sayı; hepsi duruyorsa "". */
 export const kisisiDusen = (eski, yeni) => KISI_KOKLERI.map((r) => kucuk(eski).match(r)?.[0]).find((x, i) => x && !KISI_KOKLERI[i].test(kucuk(yeni))) || "";
 
-export const MANTIK_KURALLARI = [esyaninAdi, BOY_SIFATI, devKaldiran, DEV_YUK, YUK_ALETI, EL_KADAR, sariliUcan, KUS_TR, KUSUN, ARADA, ...KANAT_SARAN, KUS_UCAR, KENDI_UCAR, IYILESIR, String(eldeYonsuz), EL_ISI_YONU, YER_DEGISTIREN, KISITLI, kimyasalli, ZEHIR, KATILAN, YENEN, KATAR, ONLEYEN, kirilanEsya, JSON.stringify(KIRAR.map(String)), ONARIR, BOZUK, PARCA, BASKASI, geriGelen, parcaPlani, RENK, MALZEME, KIRILMAZ, sorulupGorunmeyen, JSON.stringify(ISLER), MECAZ, ATAR, sonukLamba, SONUK, yananLamba, YAKAR, kamerasiz, KAMERALI, ipliksiz, DIKIS_IPLIGI, hayvanEsyasi, HAYVANIN, HAYVAN_ESYASI, hayvanKadraji, YERDEKI, YUKARIDA, ALCALDI, BEL_USTU, bacakKadraji, tarzKopyasiz, verilenParca, hayvaninAdi, yansiyanIsik, ISIK_VEREN, VURAN_ISIK, YAN_HAYVAN, ADSIZ_HAYVAN, PARCA_ADI, USTU, BAGLI, BEDENI, BASKASINA, yonsuzDuran, DURAN_YON, BACAK_ISI, BINEN, SUDA, guvertede, TEKNELI, TEKNE, GUVERTE, takiliCark, TAKILI, DONEN, yanindaOlan, UZAKTAKI, YAN_CANLILAR, CIFT_OLAY, YAN_INSAN, kisisiDusen].map(String);
+export const MANTIK_KURALLARI = [String(yatanYer), DUZ_YER, tekMercek, esyaninAdi, BOY_SIFATI, devKaldiran, DEV_YUK, YUK_ALETI, EL_KADAR, sariliUcan, KUS_TR, KUSUN, ARADA, ...KANAT_SARAN, KUS_UCAR, KENDI_UCAR, IYILESIR, String(eldeYonsuz), EL_ISI_YONU, YER_DEGISTIREN, KISITLI, kimyasalli, ZEHIR, KATILAN, YENEN, KATAR, ONLEYEN, kirilanEsya, JSON.stringify(KIRAR.map(String)), ONARIR, BOZUK, PARCA, BASKASI, geriGelen, parcaPlani, RENK, MALZEME, KIRILMAZ, sorulupGorunmeyen, JSON.stringify(ISLER), MECAZ, ATAR, sonukLamba, SONUK, yananLamba, YAKAR, kamerasiz, KAMERALI, ipliksiz, DIKIS_IPLIGI, hayvanEsyasi, HAYVANIN, HAYVAN_ESYASI, hayvanKadraji, YERDEKI, YUKARIDA, ALCALDI, BEL_USTU, bacakKadraji, tarzKopyasiz, verilenParca, hayvaninAdi, yansiyanIsik, ISIK_VEREN, VURAN_ISIK, YAN_HAYVAN, ADSIZ_HAYVAN, PARCA_ADI, USTU, BAGLI, BEDENI, BASKASINA, yonsuzDuran, DURAN_YON, BACAK_ISI, BINEN, SUDA, guvertede, TEKNELI, TEKNE, GUVERTE, takiliCark, TAKILI, DONEN, yanindaOlan, UZAKTAKI, YAN_CANLILAR, CIFT_OLAY, YAN_INSAN, kisisiDusen].map(String);
