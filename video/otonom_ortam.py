@@ -340,6 +340,16 @@ def _gok_sesi(sahne: str, kahraman: str) -> list[str]:
 _DUZ = str.maketrans("\u2010\u2011\u2019", "--'")        # yazar "knee\u2011deep" ve "it\u2019s raining" da yazar, kalıplar düz işareti arar
 
 
+def dunya_tarifi(kahraman: str, bas: str) -> str:
+    """Ana mekânın tarifi. Film hiç yer değiştirmediyse ortak başta, kahramanın ardındadır."""
+    if dunya := bas[len(kahraman):].strip():
+        return dunya
+    c = re.split(r"(?<=[.!?])\s+", bas)[1:]
+    while c and _KAHRAMAN.search(c[0]):
+        c.pop(0)
+    return " ".join(c)
+
+
 def plan(parca_promptlari: list[str]) -> list[list[tuple[str, bool, float]]]:
     """Parça başına ortam sesleri. Prompt düzeni: "kahraman. dünya ya da yer. sahne. stil." """
     from otonom_hareket import sahneleri_ayir
@@ -350,12 +360,7 @@ def plan(parca_promptlari: list[str]) -> list[list[tuple[str, bool, float]]]:
     ozel = [" ".join([o, *_gok_sesi(s, kahraman)]) for s, o in zip(sahneler, ozel)]
     if not kahraman:                                # kahraman, yer ve stil birbirinden ayrılamadı
         return [[] for _ in parca_promptlari]
-    dunya = bas[len(kahraman):].strip()
-    if not dunya:                                   # hiç yer değişmediyse dünya tarifi ortak başta, kahramanın ardındadır
-        c = re.split(r"(?<=[.!?])\s+", bas)[1:]
-        while c and _KAHRAMAN.search(c[0]):
-            c.pop(0)
-        dunya = " ".join(c)
+    dunya = dunya_tarifi(kahraman, bas)
     kayitli = {k["tur"] for k in _katalog()}        # kaydı kaldırılan ses atlanır, sahnenin öbür sesi sürer
     bul = {s: [x for x in sahne_sesleri(y or dunya, o) if x[0] in kayitli] for s, y, o in zip(sahneler, yerler, ozel)}
     # Hava filmin ortak havasıdır: bir sahnede gök gürlüyorsa öteki yağmurlu sahneler de aynı fırtınadadır
