@@ -314,12 +314,16 @@ export function yamaOku(metin) {
   const bloklar = [];
   let dosya = "";
   // Küçük model ayracı unutup iki ayrı kutu yazabiliyor (ilki eski, ikincisi yeni) ve satır sonlarına boşluk koyuyor.
-  let yazi = String(metin).replace(/\r/g, "").replace(/[ \t]+$/gm, "");
-  if (!/^\s*={5,}/m.test(yazi)) yazi = yazi.replace(/(<{5,}[^\n]*\n)((?:(?!<{5,}|>{5,}).*\n)+)>{5,}[^\n]*\n\s*<{5,}[^\n]*\n((?:(?!<{5,}|>{5,}).*\n)+)/g, (hepsi, bas, eski, yeni) => {
+  let yazi = `${String(metin).replace(/\r/g, "").replace(/[ \t]+$/gm, "")}\n`;
+  // Bitiş çizgisini eski satırların altına da çekebiliyor: hemen altında ======= varsa çizgi fazladır.
+  yazi = yazi.replace(/(<{5,}[^\n]*\n(?:(?![<>=]{5,}).*\n)+)>{5,}[^\n]*\n\s*={5,}[^\n]*\n(?:\s*<{5,}[^\n]*\n)?/g, "$1=======\n");
+  const dolu = (x) => x.split("\n").map((s) => s.trim()).filter((s) => s.length > 3), ortak = (a, b) => { const y = new Set(dolu(b)); return dolu(a).some((s) => y.has(s)); };
+  if (!/^\s*={5,}/m.test(yazi)) yazi = yazi.replace(/(<{5,}[^\n]*\n)((?:(?!<{5,}|>{5,}).*\n)+)>{5,}[^\n]*\n\s*<{5,}[^\n]*\n((?:(?!<{5,}|>{5,}).*\n)+)/g, (hepsi, bas, eski, yeni) =>
     // Hiç ortak satırı olmayan uzun kutular eskinin yenisi değil, kodun ardışık iki parçasıdır: model yeni satırları hiç yazmamıştır.
-    const l = (x) => x.split("\n").map((s) => s.trim()).filter((s) => s.length > 3), y = new Set(l(yeni));
-    return l(eski).length > 3 && !l(eski).some((s) => y.has(s)) ? hepsi : `${bas}${eski}=======\n${yeni}`;
-  });
+    dolu(eski).length > 3 && !ortak(eski, yeni) ? hepsi : `${bas}${eski}=======\n${yeni}`);
+  // ======= hiç yoksa ve çizginin altında kod sürüyorsa ayraç o çizgidir. Altındaki açıklama kod sanılmaz.
+  yazi = yazi.replace(/(<{5,}[^\n]*\n(?:(?![<>=]{5,}).*\n)+)>{5,}[^\n]*\n((?:(?![<>=]{5,}|[ \t]*```|[ \t*#`]*(?:DOSYA|DENEME|BEKLENEN|NEDEN|OKU):).*\n)+)(?:>{5,}[^\n]*\n)?/g, (hepsi, eski, yeni) =>
+    dolu(yeni).length && (ortak(eski, yeni) || dolu(yeni).every((s) => /[;{}(),[\]`]$|^\/\//.test(s))) ? `${eski}=======\n${yeni.trimEnd()}\n>>>>>>> KOY\n` : hepsi);
   const parca = /(?:^|\n)[ \t*#`]*DOSYA:[ \t`*]*([\w./-]+)|<{5,}[^\n]*\n([\s\S]*?)\n?={5,}[^\n]*\n([\s\S]*?)\n?>{5,}/g;
   for (const [, ad, bul, koy] of yazi.matchAll(parca)) {
     if (ad) dosya = ad.replace(/^.*\//, "");
