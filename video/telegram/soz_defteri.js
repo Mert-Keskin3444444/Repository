@@ -230,34 +230,40 @@ export const DEFTER = [
 export const ORNEK_SOZLER = new Set(DEFTER.flatMap(([, k]) => (typeof k === "string" ? [] : k.flatMap((x) => [x.metin, x.konu]))).filter(Boolean));
 
 const uclu = (x) => { const s = ` ${x} `; return new Set(Array.from({ length: Math.max(1, s.length - 2) }, (_, i) => s.slice(i, i + 3))); };
-// Dizin bir kez, bot açılırken kurulur; mesaj gelince yalnız ortak kökü ya da üçlüsü olan sözlere bakılır: işlemci hakkı 10 ms.
-const ornekler = DEFTER.flatMap(([sozler], satir) => sozler.split("|").map((s) => { const soz = s.trim(), acik = yaziyiAc(soz) || soz; return { soz, satir, kok: new Set([...kokleri(acik)].map(sadele)), uclu: uclu(sadele(acik)) }; }));
-// Az geçen söz daha çok şey anlatır: "takvim" bir ekranı, "bunu" hiçbir şeyi.
-const satirlari = new Map(), kokten = new Map(), ucluden = new Map();
-const ekle = (m, k, i) => void (m.get(k)?.push(i) || m.set(k, [i]));
-ornekler.forEach((x, i) => {
-  for (const k of x.kok) { ekle(kokten, k, i); satirlari.set(k, (satirlari.get(k) || new Set()).add(x.satir)); }
-  for (const k of x.uclu) ekle(ucluden, k, i);
-});
-const agirlik = (k) => Math.log(1 + DEFTER.length / (satirlari.get(k)?.size || 1));
-const toplami = (kok) => [...kok].reduce((t, k) => t + agirlik(k), 0);
-for (const x of ornekler) x.agirlik = toplami(x.kok);
+/**
+ * [[sözler "a | b", karşılık]] listesinde arayan işlev: ara(metin, enCok) → yazıya en çok benzeyenler [{ soz, karsilik, puan }], her satırdan en iyisi.
+ * Dizin bir kez, bot açılırken kurulur; mesaj gelince yalnız ortak kökü ya da üçlüsü olan sözlere bakılır: işlemci hakkı 10 ms.
+ */
+export function dizinKur(defter, enCokSoz = EN_COK_SOZ) {
+  const ornekler = defter.flatMap(([sozler], satir) => sozler.split("|").map((s) => { const soz = s.trim(), acik = yaziyiAc(soz) || soz; return { soz, satir, kok: new Set([...kokleri(acik)].map(sadele)), uclu: uclu(sadele(acik)) }; }));
+  // Az geçen söz daha çok şey anlatır: "takvim" bir ekranı, "bunu" hiçbir şeyi.
+  const satirlari = new Map(), kokten = new Map(), ucluden = new Map();
+  const ekle = (m, k, i) => void (m.get(k)?.push(i) || m.set(k, [i]));
+  ornekler.forEach((x, i) => {
+    for (const k of x.kok) { ekle(kokten, k, i); satirlari.set(k, (satirlari.get(k) || new Set()).add(x.satir)); }
+    for (const k of x.uclu) ekle(ucluden, k, i);
+  });
+  const agirlik = (k) => Math.log(1 + defter.length / (satirlari.get(k)?.size || 1));
+  const toplami = (kok) => [...kok].reduce((t, k) => t + agirlik(k), 0);
+  for (const x of ornekler) x.agirlik = toplami(x.kok);
+  return (metin, enCok = 3) => {
+    const acik = yaziyiAc(metin) || String(metin), sade = sadele(acik.replace(/[^\p{L}\d\s]/gu, " ").replace(/\s+/g, " ").trim());
+    if (!sade || sade.split(" ").length > enCokSoz) return [];
+    const kok = new Set([...kokleri(acik)].map(sadele)), u = uclu(sade), toplam = toplami(kok);
+    const ortakKok = new Float64Array(ornekler.length), ortakUc = new Uint16Array(ornekler.length), en = new Map();
+    for (const k of kok) for (const i of kokten.get(k) || []) ortakKok[i] += agirlik(k);
+    for (const k of u) for (const i of ucluden.get(k) || []) ortakUc[i]++;
+    ornekler.forEach((x, i) => {
+      if (!ortakUc[i] && !ortakKok[i]) return;
+      const puan = 0.6 * (toplam && x.agirlik ? (2 * ortakKok[i]) / (toplam + x.agirlik) : 0) + 0.4 * ((2 * ortakUc[i]) / (u.size + x.uclu.size));
+      if (puan >= 0.3 && !(en.get(x.satir)?.puan >= puan)) en.set(x.satir, { soz: x.soz, puan, karsilik: defter[x.satir][1] });
+    });
+    return [...en.entries()].sort(([a, x], [b, y]) => y.puan - x.puan || a - b).slice(0, enCok).map(([, x]) => x);
+  };
+}
 
 /** Yazıya en çok benzeyen örnekler: [{ soz, karsilik, puan }], her satırdan en iyisi. */
-export function benzerSozler(metin, enCok = 3) {
-  const acik = yaziyiAc(metin) || String(metin), sade = sadele(acik.replace(/[^\p{L}\d\s]/gu, " ").replace(/\s+/g, " ").trim());
-  if (!sade || sade.split(" ").length > EN_COK_SOZ) return [];
-  const kok = new Set([...kokleri(acik)].map(sadele)), u = uclu(sade), toplam = toplami(kok);
-  const ortakKok = new Float64Array(ornekler.length), ortakUc = new Uint16Array(ornekler.length), en = new Map();
-  for (const k of kok) for (const i of kokten.get(k) || []) ortakKok[i] += agirlik(k);
-  for (const k of u) for (const i of ucluden.get(k) || []) ortakUc[i]++;
-  ornekler.forEach((x, i) => {
-    if (!ortakUc[i] && !ortakKok[i]) return;
-    const puan = 0.6 * (toplam && x.agirlik ? (2 * ortakKok[i]) / (toplam + x.agirlik) : 0) + 0.4 * ((2 * ortakUc[i]) / (u.size + x.uclu.size));
-    if (puan >= 0.3 && !(en.get(x.satir)?.puan >= puan)) en.set(x.satir, { soz: x.soz, puan, karsilik: DEFTER[x.satir][1] });
-  });
-  return [...en.entries()].sort(([a, x], [b, y]) => y.puan - x.puan || a - b).slice(0, enCok).map(([, x]) => x);
-}
+export const benzerSozler = dizinKur(DEFTER);
 
 /** Botun alıştırmada kendi öğrendiği ders, ekibin yazdığı örnekle çelişiyor mu? Çelişirse ekibin örneği geçerlidir. */
 export function celisir({ soz, isler = [] }) {
