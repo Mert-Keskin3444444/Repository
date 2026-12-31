@@ -4431,7 +4431,7 @@ async function sonOkuma(env, konu, paket, butce, iz, kurgu, gecmis = [], emir = 
     `Konu: "${konu}"\n${bilinenler(konu)}${kurgu?.final ? `Final: ${kurgu.final}\nİpucu: ${kurgu.ipucu || ""}\n` : ""}Videonun sahneleri:\n` +
       paket.sahneler.map((s, i) => `${i + 1}. Görüntü: ${s.eylem.slice(0, 220)}\n   Söz: ${s.seslendirme}`).join("\n") +
       "\n\nSözleri, videoyu ilk kez izleyen biri gibi sırayla sesli oku. Çoğu söz sağlamdır ve aynen kalır; daha güzeli yazılabilir diye söz değiştirilmez. Yalnız şu altı kusur düzeltilir:\n" +
-      "- \"bozuk\": Türkçe konuşan kimse böyle söylemez; işi yapan ile fiil uyuşmuyor ya da sözcük o işi anlatmıyor (ses mağarayı \"sarsmaz\", ışık duvarı \"tamamen yakmaz\", ağırlık merdiveni \"yıkıyordu\" denmez), ya da sorunun iki ucu aynı şeyi söylüyor (\"boşa mı gidecekti, yoksa umut mu bitti?\"; bir ucu iyi, bir ucu kötü sonuç olur).\n" +
+      "- \"bozuk\": Türkçe konuşan kimse böyle söylemez; işi yapan ile fiil uyuşmuyor ya da sözcük o işi anlatmıyor (ses mağarayı \"sarsmaz\", ışık duvarı \"tamamen yakmaz\", ağırlık merdiveni \"yıkıyordu\" denmez), eki yersiz (\"keçiyi geçirecek kalasını uzattı\" değil \"kalası uzattı\"), ya da sorunun iki ucu aynı şeyi söylüyor (\"boşa mı gidecekti, yoksa umut mu bitti?\"; bir ucu iyi, bir ucu kötü sonuç olur).\n" +
       "- \"kopuk\": önceki sözleri duyan izleyici kimden ya da hangi olaydan söz edildiğini çıkaramıyor. Merak uyandırmak için bilerek saklanan ad kusur değildir.\n" +
       "- \"tekrar\": önceki bir sözün aynısını başka sözcüklerle söylüyor.\n" +
       "- \"amacsiz\": yalnız ikinci söz için; ilk iki sözü duyan izleyici kahramanın neyi istediğini ya da kimi kurtarmaya çalıştığını hâlâ bilmiyor. O amaç ikinci söze katılır.\n" +
