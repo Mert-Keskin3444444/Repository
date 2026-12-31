@@ -1329,6 +1329,11 @@ def test_kahramanin_isi_yaziliysa_ayakta_denmez(olay):
     assert k.yatanin_yaninda(KOSUCU, f"{olay} Wide shot.", RAKIP) == (olay.split(". ")[0].rstrip(".") + ".", "")
 
 
+def test_tekerlekli_sandalyedeki_kahraman_ayaga_kaldirilmaz():
+    bas = "A man in his early 20s, short dark hair, wearing a cobalt blue jersey, sitting in a red wheelchair."
+    assert k.yatanin_yaninda(bas, "The rival lies on the track. Wide shot.", RAKIP) == ("The rival lies on the track.", "")
+
+
 def test_yandaki_yatmiyorsa_sahne_sirasi_degismez():
     for ikinci, olay in ((RAKIP, "The rival stands on the track."), (RAKIP, "He stops. The rival lies on the track."), ("the dog, a large shaggy grey dog.", "The dog lies on the rug."),
                          (CIRAKLAR, "The apprentice boys lie on the floor."), ("", "He runs past.")):

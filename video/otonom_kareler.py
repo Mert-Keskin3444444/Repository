@@ -3777,7 +3777,7 @@ def yatanin_yaninda(bas: str, ozel: str, ikinci: str) -> tuple[str, str]:
     olay = yatan_olay(ikinci[:1].upper() + ikinci[1:], ozel) if a and b and _insan(bas) == 1 and _insan(ikinci) == 1 else ""
     # "He kneels beside him": aynı cinsten iki kişide "he" kahramandır ve ayakta değildir
     hepsi = " ".join(olaylar(ozel))
-    if not olay or not ikincinin_isi(bas, ozel, ikinci) or _baskasi(bas, hepsi, ikinci, yer=False) or re.search(
+    if not olay or re.search(r"\b(?:wheelchair|crutch\w*|legless|bedridden|baby|infant|toddler)\b", bas, re.I) or not ikincinin_isi(bas, ozel, ikinci) or _baskasi(bas, hepsi, ikinci, yer=False) or re.search(
             rf"\b(?:hero|protagonist|main character|alone|one another|each other)\b|\b(?:beside|over|above|near|by|at|to|towards?|behind|past|with|for|around) (?:him|her)\b|"
             rf"(?<!^)\b(?:{'|'.join(map(re.escape, adlari(ikinci)))})\b", re.sub(r"^the\s+", "", hepsi, flags=re.I), re.I):
         return olay, ""
