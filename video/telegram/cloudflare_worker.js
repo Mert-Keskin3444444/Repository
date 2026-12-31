@@ -3004,7 +3004,7 @@ const tekYanli = (metin, konu = "") => {
     .replace(GOZ_BANDI, (m, at, t) => (parcada(t, at) ? m : `${m} over the ${yan("eye")} eye`));
 };
 // "Second character: the fallen rival": o anki hâli adına yazılan kişi, ayağa kalkıp koştuğu finalde de yerde çizilir. Tarifinin anlattığı yara kalır.
-const GECICI_HAL = /\b(?:fallen|trapped|stranded|lost|missing|rescued|unconscious|drowning|crying|weeping|sobbing|sleeping|exhausted|frightened|terrified|scared|panicked|desperate|worried)\s+(?=(?:[\w-]+\s+)?([\w-]+)$)/i;
+const GECICI_HAL = /\b(?:fallen|trapped|stranded|lost|missing|rescued|unconscious|drowning|crying|weeping|sobbing|sleeping|exhausted|frightened|terrified|scared|panicked|desperate|worried|shivering|trembling|freezing|screaming|smiling|angry|sad|soaked|fleeing|running)\s+(?=(?:[\w-]+\s+)?([\w-]+)$)/i;
 const halsizAd = (p) => {
   let sonuc = p;
   for (const alan of ["ikinci", "ucuncu"]) {

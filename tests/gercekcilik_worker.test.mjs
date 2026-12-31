@@ -384,6 +384,9 @@ test("tek yanlı ayrıntının yanı yazılır, yüz ifadesi tarifte donmaz, ge�
   assert.ok(!/fallen/i.test(k.metin) && /Second character: the rival, a man in his thirties/.test(k.metin), k.metin);
   assert.match(k.sahneler[1].prompt, /The rival rests on the slick track, clutching his knee\. He remains/);
   assert.ok(k.kusurlar.includes("kahramanın eylemi olmayan sahne"), k.kusurlar.join());
+  // "The shivering boy" battaniyenin altında ısındığı finalde de titrer çizilir; yaralı kişinin sargısı kalır.
+  assert.match(kosu(KOSUCU, { ...RAKIP, ad: "the shivering rival" }).metin, /Second character: the rival, /);
+  assert.match(kosu(KOSUCU, { ...RAKIP, ad: "the wounded rival" }).metin, /Second character: the wounded rival, /);
   // Kahraman da oğlansa onları yalnız bu söz ayırır.
   assert.match(kosu("A 12-year-old boy, tanned skin, short dark hair, amber eyes, wearing a cobalt blue jersey, charcoal shorts and white running shoes", { ad: "the fallen boy", tarif: "a 7-year-old boy, messy blonde hair, wearing a soaked crimson singlet and grey shorts" }).metin.replaceAll("rival", "boy"), /the fallen boy/);
 });
