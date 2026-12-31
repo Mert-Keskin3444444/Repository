@@ -1217,3 +1217,15 @@ test("götürülen sürü ve taş yandan görünür, ayağın dibindeki iş bel 
   assert.match(film("He grips the wooden box, the neighbor resting beside him, the second neighbor near them", { ikinci: KOMSU, ucuncu: KIZ, sira: 1, kamera: ". Close-up of the face, 50mm lens" }), /Medium wide shot, 50mm lens/);
   assert.match(film("He grips the wooden box, the neighbor resting beside him", { ikinci: KOMSU, sira: 1, kamera: ". Close-up of the face, 50mm lens" }), /Waist-up medium shot, both faces in the frame, 50mm lens/);
 });
+
+test("üç sahnesi de aynı geniş çekim olan filmde eldeki iş yakına gelir; yere, suya, ikinci kişiye bakan iş geniş kalır", () => {
+  const KOMSU = { ad: "the neighbor", tarif: "a middle-aged man, short grey hair, wearing a blue linen tunic and brown trousers" };
+  const film = (isler, ikinci = null) => olc({ ...paket({ dunya: "Interior of a dim stone workshop, packed earth floor. The heavy door stands on the left, the workbench stands on the right.", ikinci }), sahneler: isler.map((x, i) => ({ yer: "", ara: "", seslendirme: paket().sahneler[i].seslendirme, prompt: `${x}. The dust drifts in the light` })) }, "duygu", "Yaşlı usta kapıyı kayışla bağlar").sahneler.map((s) => (/Waist-up medium shot, eye-level, gentle push-in, the whole face and both hands in the frame/.test(s.prompt) ? "B" : /Medium wide shot, eye-level, gentle push-in/.test(s.prompt) ? "G" : "?")).join("");
+  const AGIR = "He heaves the heavy wooden door into place, shoulders shaking", KAPI = "He shoves the heavy wooden door shut with his whole weight, jaw set";
+  assert.equal(film([AGIR, "He pulls the thick leather strap through the narrow gap between the door and the frame, his muscles tensing. His brow furrows", KAPI]), "GBG");
+  assert.equal(film([AGIR, KAPI, "He pulls the thick leather strap through the narrow gap between the door and the frame, his muscles tensing. His brow furrows"]), "GGB");
+  // Yakına gelecek sahne yalnız açılışsa açılış yaklaşır.
+  assert.equal(film(["He pulls the thick leather strap through the narrow gap between the door and the frame, his muscles tensing. His brow furrows", AGIR, KAPI]), "BGG");
+  // Yaklaşınca işi ya da gelen kişiyi kesecek sahnede film olduğu gibi kalır.
+  for (const [x, k] of [["He drops the leather strap beside the heavy door. His brow furrows", null], ["He pulls the strap through the gap between the door and the cold ground. His brow furrows", null], ["He pulls the thick leather strap through the narrow gap between the door and the frame. His brow furrows as the neighbor waits", KOMSU], ["He kneels by the heavy door, pulling the thick leather strap through the narrow gap between the door and the frame. His brow furrows", null]]) assert.equal(film([AGIR, x, KAPI], k), "GGG", x);
+});
