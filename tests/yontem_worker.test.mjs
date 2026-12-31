@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import "../video/telegram/cloudflare_worker.js";
 import { HAMLELER, sartliIsler } from "../video/telegram/konu.js";
+import { GERCEK_OLAYLAR } from "../video/telegram/gercek.js";
 import { yontemBilgisi } from "../video/telegram/yontem.js";
 
 test("listedeki her şaşırtıcı yöntemin gerçekte nasıl durduğu bilinir; kısalan konuda da tanınır", () => {
@@ -123,4 +124,24 @@ test("altmış kısa konu daha: kaza, zanaat, gök olayı, hayvan; benzer sözl�
     "robot süpürge", "klonlama deneyi", "kara delikanlı", "dağ evinde yaşlı adam", "leylak toplayan kız", "kirpikleri uzun kız", "filizlenen aşk", "dolu bardak", "bardak dolu yağmur suyu", "sevgi dolu yağmurlu gün", "gökkuşağı renkli şemsiye", "köpek kuyruğunun peşinde dönüyor",
     "Selin annesini kurtarıyor", "Köpek kurtaran çocuk", "Kapıyı açan rüzgâr", "Arı kovanı bulan ayı", "Selçuk'ta deve güreşi", "zamanla büyüyen ağaç", "film çeken çocuk", "fildişi kolye", "fil dişi", "gorilla cam", "yunus emre", "yunus okula gidiyor", "bekçi köpeği", "kumdan kale", "hazine bakanı", "aslanlar uyuyor", "iki kedi kavga ediyor", "taklacı güvercin", "kedi ağaca tırmanıyor",
   ]) assert.equal(yontemBilgisi(konu), "", konu);
+});
+
+test("Rastgele'nin gerçek olaylarında aletin ve kişinin görünüşü bilinir; başka renk, başka kişi söyleyen konu onu almaz", () => {
+  // Otuz üç gerçek olayın hiçbirinde görüntü yazarına işin nasıl durduğu yazılmıyordu: "ilk otomobil"in ön camı, balonun sepetinde ateşi olabilirdi.
+  for (const [ad, soz] of Object.entries({
+    Bobbie: /çoban köpeği/, "Pelorus Jack": /başı küt/, Owney: /Çuvallar/, "Bertha Benz": /ön camı, kapısı, yuvarlak direksiyonu yoktur/, "Cliff Young": /iş tulumu/, Blondin: /sırığı iki eliyle/, "Postacı Cheval": /tek tekerlekli/,
+    "Louis Braille": /kabaran noktaların/, Laennec: /düz bir silindirdir/, "Kar Tanesi Bentley": /Siyah kadife/, Moko: /sığ suda/, Tama: /üç renklidir/, Hoover: /Fok tombul/, "Vecihi Hürkuş": /çift kanatlıdır/, "Abebe Bikila": /her sahnede çıplaktır/,
+    Togo: /Önde tek köpek/, "Haçiko": /akitadır/, "Cırt cırtın doğuşu": /minicik bir kanca/, "Dashrath Manjhi": /keskiyi kayaya/, "Mary Anning": /kayaya gömülü/, "Alain Bombard": /iki yanı şişkin boru/, Eratosthenes: /gölge kısadır/, "Gertrude Ederle": /kalın yağdan/,
+    "Joshua Slocum": /tek direkli/, "Makasçı Jack": /Babun iri/, "Sekiz Numaralı Sınıfın Kedisi": /tekirdir/, "Balondaki koyun": /Ateş yerdedir, balonla uçmaz/, Leeuwenhoek: /pirinç levhadır/, "Maria Sibylla Merian": /kahverengi koza/, "Nansen'in gemisi": /yuvarlak karınlı/,
+    "John Harrison": /cep saatidir/, "Fleming'in küflü tabağı": /noktasız temiz bir halka/, "Nek Chand": /tabak kırığıyla/,
+  })) {
+    const g = GERCEK_OLAYLAR.find((x) => x.ad === ad);
+    if (!g) continue; // olayı listenin sahibi çıkardıysa bu sınav susar
+    const y = yontemBilgisi(g.konu);
+    assert.match(y, soz, g.konu);
+    assert.ok(y.length <= 345 && !y.includes('"'), `${ad}: ${y.length}`);
+    assert.doesNotMatch(y, /Bobbie|Pelorus|Owney|Benz|Cliff|Blondin|Cheval|Braille|Laennec|Bentley|Moko|Tama(?!m)|Hoover|Hürkuş|Bikila|Togo|Haçiko|Mestral|Manjhi|Anning|Bombard|Eratosthenes|Ederle|Slocum|Leeuwenhoek|Merian|Nansen|Harrison|Fleming|Chand/, `${ad}: gerçek ad kareye gitmez`);
+  }
+  for (const [konu, soz] of [["Siyah kedi okulun sınıfına giriyor", /tekirdir/], ["Kadın doktor kâğıdı rulo yapıp dinliyor", /Doktor otuzlarında/], ["Beyaz köpek istasyonda sahibini bekliyor", /akitadır/], ["Robot kaptan tarladaki tekneyi onarıyor", /Kaptan ellilerinde/], ["Çiftçi kar altında tarlasına gidiyor", /kadife/], ["Balon patlayınca çocuk ağlıyor", /Balon üç/]])
+    assert.doesNotMatch(yontemBilgisi(konu), soz, konu);
 });
