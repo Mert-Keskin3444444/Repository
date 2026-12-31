@@ -341,6 +341,24 @@ def sahne_sesleri(yer: str, eylem: str = "") -> list[tuple[str, bool, float]]:
             for i, a in enumerate(x for x in sec if x)]
 
 
+# Görünen arılar ya da vızıldayan kovan duyulur. Saç modeli, benzetme, süs, ölü arı ve boş kovan sayılmaz; arı yağmurda, karda ve gece uçmaz
+_KOVAN = r"(?:bee ?hives?|bee[- ]box(?:es)?|apiar(?:y|ies))(?! (?:hair\w*|bun|updo|style\w*|shape\w*|oven|tomb|pattern))"
+_ARI = re.compile(r"(?<!spelling )\b(?:honey|bumble)?bees\b(?!['’]? ?wax)", re.I)
+_VIZILTI = re.compile(rf"\bbuzz(?:es|ing)?\b[^.;]*\b{_KOVAN}|\b{_KOVAN}[^.;]*\b(?:buzz|hum)(?:s|es|ming|zing|ing)?\b|(?:buzz|hum)(?:ming|zing|ing)? (?:sound )?(?:of|from|inside|within|from inside|from within) (?:the|a|his|her) (?:[\w-]+ ){{0,2}}{_KOVAN}", re.I)
+_ARISIZ = re.compile(rf"\b(?:(?:like|as) (?:[\w-]+ ){{0,4}}bees|(?:no|without|dead|lifeless|frozen|sleeping|missing|painted|carved|embroidered|printed|drawn|engraved|toy|paper|plastic|robot\w*|mechanical|clockwork|golden|metal|giant|enormous) (?:[\w-]+ )?(?:\w+)?bees"
+                     rf"|bees (?:\w+ )?(?:gone|dead|still|silent|sleep\w*|left|vanish\w*|disappear\w*|on (?:his|her|the|a) (?:shirt|dress|apron|label|jar|scarf|sweater|page|wall\w*|\w*screen|television))"
+                     rf"|(?:empty|abandoned|deserted|dead|silent|burn\w*|broken|toy|miniature) (?:[\w-]+ )?{_KOVAN}|{_KOVAN} (?:is|are|stands?|lies?) (?:\w+ )?(?:empty|silent|dead|abandoned)"
+                     r"|(?:photo\w*|pictures?|paintings?|drawings?|posters?|jars?|mural) of (?:[\w-]+ ){0,3}\w*bees)\b", re.I)
+
+
+def _arili(metinler: list[str]) -> list[bool]:
+    """Sahne başına arı vızıltısı. Kovanın canlı olduğu bir sahnede anlaşıldıysa kovanın göründüğü öteki sahnelerde de vızıldar."""
+    if any(_ARISIZ.search(m) for m in metinler):
+        return [False] * len(metinler)
+    acik = [bool(_ARI.search(m) or _VIZILTI.search(m) or re.search(rf"\b{_KOVAN}", m, re.I) and re.search(r"\bbuzzing\b", m, re.I)) for m in metinler]
+    return [a or any(acik) and bool(re.search(rf"\b{_KOVAN}", m, re.I)) for a, m in zip(acik, metinler)]
+
+
 def _katalog() -> list[dict]:
     return json.loads((DIZIN / "katalog.json").read_text(encoding="utf-8"))
 
@@ -415,6 +433,11 @@ def plan(parca_promptlari: list[str]) -> list[list[tuple[str, bool, float]]]:
             bul[s] = kus
         elif (not bul[s] or bul[s] == [("trafik", True, UZAK_DB)]) and any(v and v[0][0] == "ruzgar" for v in ayni) and not _DURGUN.search(o) and not _YANGIN.search(o):
             bul[s] = [("ruzgar", False, HAFIF_DB)]
+    # Arılar yerin sesine eklenir, yerin kendi sesi değişmez
+    metinler = [_DISARISI.sub(" ", f"{y or dunya} . {o}") for y, o in zip(yerler, ozel)]
+    for s, m, var in zip(sahneler, metinler, _arili(metinler) if "ari" in kayitli else []):
+        if var and not {x[0] for x in bul[s]} & {*_HAVA, "sualti", "araba", "gece"} and not any(k.search(m) for k in (_GECE, _KIS, _YANGIN, _UZAY)):
+            bul[s] = [*bul[s], ("ari", False, 0.0)]
     return [bul[p] for p in parca_promptlari]
 
 

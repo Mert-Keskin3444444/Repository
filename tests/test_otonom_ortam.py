@@ -251,7 +251,7 @@ def test_iceride_ates_net_firtina_boguk():
 
 def test_kayitlar_serbest_kaynakli_ve_kucuk():
     kat = json.loads((o.DIZIN / "katalog.json").read_text(encoding="utf-8"))
-    assert {k["tur"] for k in kat} == {*o._KELIME, "araba", "kent"}
+    assert {k["tur"] for k in kat} == {*o._KELIME, "araba", "kent", "ari"}
     for k in kat:
         assert k["lisans"] in o.LISANSLAR and (k["lisans"] == "CC0-1.0" or k["yukleyen"] and "publicdomain" in k["beyan"])      # docs/ses_kutuphanesi.md
         assert re.match(r"https://(opengameart\.org/content|archive\.org/details)/", k["kaynak_url"]) and k["ad"]
@@ -567,3 +567,26 @@ def test_eski_kentte_yuruyen_filmde_sokagin_sesi_kesilmez():
         "He kneels by the wall as a light wind moves Leyla's coat.",
         "He pushes the wooden door open and steps into the dark house.")]
     assert o.plan(p) == [[("kent", False, o.HAFIF_DB)], [("kent", False, o.HAFIF_DB)], []]
+
+
+@pytest.mark.parametrize("sahne,var", [
+    ("He lifts the lid and bees crawl over the honeycomb.", True), ("A low hum from inside the beehive.", True), ("The beehive buzzes on the grass.", True),
+    ("The workers move like busy bees.", False), ("She wears her hair in a beehive bun and hums a tune.", False), ("He opens the empty beehive.", False),
+    ("Dead bees lie on the floor.", False), ("The bees are gone.", False), ("The beehive stands by the fence.", False), ("A phone is buzzing on the table.", False),
+    ("A painting of three bees hangs there.", False), ("Bees hover outside the window.", False), ("A swarm of drones is buzzing over the city.", False)])
+def test_ari_yalniz_canli_kovanda_vizildar(sahne, var):
+    assert o._arili([o._DISARISI.sub(" ", sahne)]) == [var]
+
+
+def test_kovan_tasinirken_film_boyunca_vizildar():
+    """31 Aralık'ta yazılan "Arıcı" filmi: adam kovana sarılıp yürüyor, içinden vızıltı geliyor diye yazıyordu, hiç duyulmuyordu."""
+    k = "A 75-year-old man with short white hair, wearing a long charcoal linen tunic and brown leather boots."
+    yer = "The dusty farm path lies on the left, the old wooden barn stands on the right."
+    kovan = "Key object: the beehive, a wooden beehive with a small smoking hole."
+    p = [f"{k} {yer} {kovan} {e} Real live-action period film frame, natural film grain." for e in (
+        "He walks along the path, both of his arms wrapped around the beehive.",
+        "He pulls the beehive tighter against his chest. The rhythmic buzzing vibrates through the wooden edges.",
+        "He opens the lid, revealing a tiny grey bird chick nestled among the bees.")]
+    assert o.plan(p) == [[("kus", False, 0.0), ("ari", False, 0.0)]] * 3             # kuşların düzeyi değişmez, vızıltı eklenir
+    assert o.plan([x.replace("The dusty farm path", "At night, the farm path") for x in p]) == [[("gece", False, 0.0)]] * 3
+    assert not any("ari" in [a for a, _, _ in v] for v in o.plan([x.replace("He opens the lid", "Rain falls. He opens the lid") for x in p])[2:])
