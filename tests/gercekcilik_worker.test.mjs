@@ -92,6 +92,10 @@ test("kar fırtınasında ve gecede tarzın güneşi, kırda pencere ışığı,
   assert.match(isik("macera", "Interior of a vast stone chamber with cracked mosaics. The column lies on the left, the arch stands on the right"), /adventure film frame, motivated natural light, true-to-life colors/);
   assert.doesNotMatch(isik("western", DUNYA.replace("midday heat haze", "at night")), /desert sunlight/);
   assert.equal(tarzIsigi(TARZLAR.macera.gorsel, "A snowy valley under a clear blue sky"), TARZLAR.macera.gorsel);
+  // Eski kentin sokağında uçsuz bucaksız manzara istenmez; kıyı kasabasında, dağın eteğindeki kentte istenir.
+  assert.doesNotMatch(tarzIsigi(TARZLAR.macera.gorsel, "A narrow cobbled street in an ancient city, tall sandstone walls. The gate stands on the right"), /landscape/);
+  assert.match(tarzIsigi(TARZLAR.macera.gorsel, "A narrow cobbled street in an ancient city, tall sandstone walls. The gate stands on the right"), /film frame, warm natural sunlight/);
+  for (const d of ["A town square below snowy mountains", "A dirt road through a wheat field, the city far on the horizon"]) assert.match(tarzIsigi(TARZLAR.macera.gorsel, d), /sweeping natural landscape/, d);
   assert.doesNotMatch(tarzIsigi(TARZLAR.tarih.gorsel, "A wide battlefield, grey sky"), /window/);
   // Soğuk renkli dünyada yüze sıcak ışık vurmaz; serin esinti ışık değildir, sıcak lamba ve açık gök kalır.
   for (const d of ["A rocky shore under a pale grey morning sky. Misty with soft, diffused natural light and a muted blue-grey color palette", "Twilight sky with a soft pink glow, dim blue light casting long shadows"]) assert.match(tarzIsigi(TARZLAR.duygu.gorsel, d), /soft natural light/, d);
