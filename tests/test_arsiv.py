@@ -89,6 +89,46 @@ def test_klip_sesleri_videoyla_birlikte_gelir(depo, tmp_path):
     assert abs(float(sure) - 1) < 0.05
 
 
+def test_kareler_videoyla_birlikte_gelir(depo, tmp_path, monkeypatch):
+    import subprocess
+    yol, klasor = _video("otonom_k_720p60.mp4"), tmp_path / "is[k]"
+    kareler = klasor / "kareler"        # otonom_kareler.py buraya çizer
+    assert '"--klasor", os.path.join(klasor, "kareler")' in Path(g.__file__).with_name("otonom_uretim.py").read_text(encoding="utf-8")
+    kareler.mkdir(parents=True)
+    for ad in ("ana", "ikinci_00", "sahne_00", "sahne_01", "yan_yer"):
+        subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc=s=1080x1920", "-frames:v", "1", str(kareler / f"{ad}.png")], check=True)
+    (kareler / "yuz_kahraman.png").write_bytes(b"bozuk")
+    g.kareleri_sakla(yol, str(klasor))
+    boy = {ad: len(x) for ad, x in json.loads(Path(yol + ".kareler.json").read_text()).items()}
+    assert set(boy) == {"ana", "ikinci_00", "sahne_00", "sahne_01", "yan_yer"}
+    assert g.bekleyenleri_gonder() == 1
+    [kimlik] = [k for k in depo.v if "/" not in k]
+    hedef = arsiv_al.indir(kimlik, "Bearer x", str(tmp_path))
+    kareler = sorted(Path(hedef[:-4] + "_kareler").iterdir())
+    assert [k.name for k in kareler] == ["ana.jpg", "ikinci_00.jpg", "sahne_00.jpg", "sahne_01.jpg", "yan_yer.jpg"]
+    assert kareler[0].read_bytes()[:2] == b"\xff\xd8" and "kareler" not in json.loads(Path(hedef[:-4] + ".json").read_text())
+    # Sınır dolunca portre dışarıda kalır, ana görsel ve sahneler gider
+    monkeypatch.setattr(g, "KARE_SINIRI", sum(boy[ad] for ad in ("ana", "sahne_00", "sahne_01")) * 3 // 4 + 10)
+    g.kareleri_sakla(yol, str(klasor))
+    assert set(json.loads(Path(yol + ".kareler.json").read_text())) == {"ana", "sahne_00", "sahne_01"}
+    g.kareleri_sakla(str(tmp_path / "yok.mp4"), str(tmp_path / "olmayan"))
+    assert not os.path.exists(tmp_path / "yok.mp4.kareler.json")
+
+
+def test_kareli_bilgi_geri_cevrilirse_video_karesiz_gider(depo, monkeypatch):
+    yol = _video("otonom_b_720p60.mp4")
+    Path(yol + ".kareler.json").write_text(json.dumps({"ana": "QUJD"}))
+
+    def agir(istek, timeout=0):
+        if istek.get_method() == "POST" and b'"kareler"' in istek.data:
+            raise g.urllib.error.HTTPError(istek.full_url, 503, "CPU", {}, None)
+        return depo(istek, timeout)
+    monkeypatch.setattr("urllib.request.urlopen", agir)
+    assert g.bekleyenleri_gonder() == 1
+    [kimlik] = [k for k in depo.v if "/" not in k]
+    assert json.loads(depo.v[kimlik])["tamam"] is True
+
+
 def test_sesi_olmayan_uretim_arsive_eskisi_gibi_gider(depo):
     yol = _video("otonom_w_720p60.mp4")
     Path(yol + ".x.ses.wav").write_bytes(b"bozuk")

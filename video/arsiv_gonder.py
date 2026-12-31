@@ -23,6 +23,7 @@ PARCA = 20 * 1024 * 1024
 EN_BUYUK = 200 * 1024 * 1024        # daha büyüğü (4K) 1080p60 kopya olarak gider; aslı diskte kalır
 BUTCE_SN = 300
 GUNLUK = os.path.join(os.environ.get("MERT_LOG_DIR", "/workspace/logs"), "otonom_daemon.log")
+KARE_SINIRI = 450_000               # bayt; kareler bilgi kaydının içinde gider, Worker onu bir istekte çözer
 GUNLUK_SINIRI = 4_000_000           # harf; aşan günlüğün başı ve sonu kalır
 _vazgecilen: set[str] = set()       # bu açılışta başarısız olanlar: her turda yeniden denenip podu açık tutmasın
 
@@ -128,6 +129,15 @@ def _kopya(yol: str, bitis: float) -> str:
     return kucuk
 
 
+def _bilgiyi_yaz(kimlik: str, bilgi: dict, bitis: float, **ek) -> None:
+    try:
+        _istek(kimlik, "POST", json.dumps({**bilgi, **ek}).encode(), bitis - time.time())
+    except OSError:
+        if not bilgi.pop("kareler", None):
+            raise
+        _istek(kimlik, "POST", json.dumps({**bilgi, **ek}).encode(), bitis - time.time())      # kareler yüzünden video arşivsiz kalmasın
+
+
 def gonder(yol: str, bitis: float) -> None:
     kaynak = _kopya(yol, bitis)
     with open(kaynak, "rb") as f:
@@ -146,13 +156,18 @@ def gonder(yol: str, bitis: float) -> None:
             bilgi["klip_sesleri"] = json.load(f)
     except (OSError, ValueError):
         pass
-    _istek(kimlik, "POST", json.dumps(bilgi).encode(), bitis - time.time())
+    try:
+        with open(yol + ".kareler.json", encoding="utf-8") as f:
+            bilgi["kareler"] = json.load(f)
+    except (OSError, ValueError):
+        pass
+    _bilgiyi_yaz(kimlik, bilgi, bitis)
     with open(kaynak, "rb") as f:
         for no in range(bilgi["parca"]):
             if time.time() > bitis:
                 raise TimeoutError("arşiv süre bütçesi doldu")
             _istek(f"{kimlik}/{no}", "PUT", f.read(PARCA), bitis - time.time())
-    _istek(kimlik, "POST", json.dumps({**bilgi, "tamam": True}).encode(), bitis - time.time())
+    _bilgiyi_yaz(kimlik, bilgi, bitis, tamam=True)
 
 
 def not_birak(yol: str, bilgi: dict) -> None:
@@ -183,6 +198,32 @@ def sesleri_sakla(yol: str, parcalar: list[str]) -> None:
                 json.dump(sesler, f)
         except OSError as exc:
             print(f"[arsiv] sesler yazılamadı: {type(exc).__name__}", flush=True)
+
+
+def kareleri_sakla(yol: str, is_klasoru: str) -> None:
+    """Ana görsel, boş yer, portreler ve sahnelerin ilk kareleri küçültülüp videonun yanına yazılır; arşive onunla gider. Mekân ya da kişi
+    sahneden sahneye değişince neden yalnız bunlarda görünür: ana görsel mi öyle çizildi, sahne mi ondan saptı."""
+    klasor, kareler, toplam = os.path.join(is_klasoru, "kareler"), {}, 0
+    # Önce ana görsel ve sahneler: sınır dolarsa portreler dışarıda kalır
+    for ad in sorted((os.path.basename(p)[:-4] for p in glob.glob(os.path.join(glob.escape(klasor), "*.png"))),
+                     key=lambda ad: (not ad.startswith(("ana", "sahne_", "yan_")), ad)):
+        try:
+            jpg = subprocess.run(["ffmpeg", "-v", "error", "-i", os.path.join(klasor, ad + ".png"), "-vf", "scale=432:-2", "-q:v", "6", "-f", "mjpeg", "-"],
+                                 capture_output=True, check=True, timeout=20).stdout
+        except (OSError, subprocess.SubprocessError) as exc:
+            print(f"[arsiv] {ad} saklanamadı: {type(exc).__name__}", flush=True)
+            continue
+        if toplam + len(jpg) > KARE_SINIRI:
+            continue
+        toplam += len(jpg)
+        kareler[ad] = base64.b64encode(jpg).decode()
+    if kareler:
+        try:
+            with open(yol + ".kareler.json", "w", encoding="utf-8") as f:
+                json.dump(kareler, f)
+        except OSError as exc:
+            print(f"[arsiv] kareler yazılamadı: {type(exc).__name__}", flush=True)
+    print(f"[arsiv] {len(kareler)} kare videoyla gidecek ({toplam // 1000} KB)", flush=True)
 
 
 def bekleyenleri_gonder() -> int:

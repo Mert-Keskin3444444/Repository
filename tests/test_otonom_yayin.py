@@ -10,6 +10,7 @@ import subprocess
 import sys
 import urllib.error
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -570,7 +571,7 @@ def test_process_job_uctan_uca(daemon, tmp_path, mod):
 @pytest.mark.parametrize("yayin,yapilir", [({"ok": True, "video_id": "VID", "url": "u", "hata": "", "uyarilar": []}, True), ({"ok": False, "hata": "kota", "uyarilar": []}, False)])
 def test_ingilizce_surum_turkcesi_yayinlaninca_yapilir_ara_klasor_hep_silinir(daemon, tmp_path, yayin, yapilir):
     import otonom_uretim
-    olay, kurgu, parca = [], object(), tmp_path / "otonom_chunk_a_00.mp4"
+    olay, kurgu, parca = [], SimpleNamespace(klasor=str(tmp_path / "ara_a")), tmp_path / "otonom_chunk_a_00.mp4"
     parca.write_bytes(b"x")
     daemon.setattr(otonom_uretim, "uret_video", lambda *a, kurgu_kalsin, **k: {"yol": str(tmp_path / "a.mp4"), "ses_ok": True, "parcalar": [str(parca)], "notlar": [], "kurgu": kurgu if kurgu_kalsin else None})
     daemon.setattr(d, "_latest_mp4_fps", lambda p=None: 60.0)
