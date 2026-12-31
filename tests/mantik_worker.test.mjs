@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
-import { bacakKadraji, geriGelen, guvertede, hayvanEsyasi, hayvanKadraji, hayvaninAdi, ipliksiz, kamerasiz, kimyasalli, kirilanEsya, kisisiDusen, parcaPlani, sonukLamba, sorulupGorunmeyen, takiliCark, tarzKopyasiz, verilenParca, yananLamba, yanindaOlan, yonsuzDuran } from "../video/telegram/mantik.js";
+import { bacakKadraji, geriGelen, guvertede, hayvanEsyasi, hayvanKadraji, hayvaninAdi, ipliksiz, kamerasiz, kimyasalli, kirilanEsya, kisisiDusen, parcaPlani, sonukLamba, sorulupGorunmeyen, takiliCark, tarzKopyasiz, verilenParca, yananLamba, yanindaOlan, yansiyanIsik, yonsuzDuran } from "../video/telegram/mantik.js";
 
 const KAYNAK = new URL("../video/telegram/cloudflare_worker.js", import.meta.url);
 const kopya = join(tmpdir(), `mantik_worker_${process.pid}.mjs`);
@@ -396,4 +396,11 @@ test("adıyla anılmayan yavru kedi adını alır; adı geçen sahne, iki hayvan
   const film = (prompt, ek = {}) => hayvaninAdi({ karakter: "A woman in her late 70s, petite and frail", ikinci: null, ucuncu: KEDI, sahneler: [{ prompt }], ...ek }).sahneler[0].prompt;
   assert.equal(film("She sews the button, eyes fixed on the tiny creature."), "She sews the button, eyes fixed on the cat.");
   for (const [x, ek] of [["The cat blinks. She holds the tiny creature.", {}], ["The giant creature rises.", {}], ["She lifts the tiny creature.", { ikinci: { ad: "the dog", tarif: "a brown dog" } }], ["He lifts the small creature.", { karakter: "A stray dog, brown fur" }]]) assert.equal(film(x, ek), x);
+});
+
+test("ışığın vurduğu kutu kendisi ışık saçmaz; fener, köz, göz, kristal ve kendiliğinden parlayan şey kalır", () => {
+  const yaz = (prompt) => yansiyanIsik({ sahneler: [{ prompt }] }).sahneler[0].prompt;
+  assert.equal(yaz("He smiles. The small white box glows softly in the warm light."), "He smiles. The small white box is lit by the warm light.");
+  assert.equal(yaz("The stone tiles glow under the intense light."), "The stone tiles are lit by the intense light.");
+  for (const x of ["The antique lantern glows softly in the dim light.", "The robot's amber eye glows in the low light.", "The crystal glows under the pale light.", "The amulet glows brightly.", "The heated iron glows in the dark."]) assert.equal(yaz(x), x);
 });
