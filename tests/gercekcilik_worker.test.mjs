@@ -137,8 +137,10 @@ test("tarifi tek sahnede geçen köpek ikinci kişi olur ve her sahnede aynı ç
   // Küçük robot da öyledir: "the robot's casing" onu gösterir, "the robot's toolbox" göstermez.
   const robotlu = (son) => { const p = paket(); p.sahneler[1].prompt = "She braces the pipe while the small robot thrusts its arm into the tear. Waist-up medium tracking shot, 35mm lens."; p.sahneler[2].prompt = `${son} Waist-up medium tracking shot, 35mm lens.`; return olc(p, "bilimkurgu", "Mühendis küçük robotuyla sızan boruyu kapatır").kusurlar.includes(KUSUR); };
   assert.ok(robotlu("She leans hard against the small robot's casing, shoulders shaking.") && !robotlu("She drags the robot's toolbox across the floor, back bending hard."));
-  // Tek sahnesi değişen işte ve hayvanı konuda geçmeyen filmde yeni kişi uydurulmaz.
-  for (const [konu, istek] of [[KONU, "koşsun"], ["Fırıncı kadın yağmurda koşar"]]) assert.doesNotMatch(olc(kopekli(" a scruffy terrier with wet matted brown fur,"), "duygu", konu, istek).metin, /Second character/);
+  // Tek sahnesi değişen işte yeni kişi uydurulmaz. Konuda geçmese de yazarın kendisinin tarif ettiği köpek ikinci kişidir, tarifsizi değildir.
+  assert.doesNotMatch(olc(kopekli(" a scruffy terrier with wet matted brown fur,"), "duygu", KONU, "koşsun").metin, /Second character/);
+  assert.match(olc(kopekli(" a scruffy terrier with wet matted brown fur,"), "duygu", "Fırıncı kadın yağmurda koşar").metin, /Second character: the dog, a scruffy terrier dog with wet matted brown fur/);
+  assert.doesNotMatch(olc(kopekli(""), "duygu", "Fırıncı kadın yağmurda koşar").metin, /Second character/);
 });
 
 test("avlu ve meydan iç mekân sayılmaz; eşyanın yazısı düşer, eşya kalır; ufkun ışığı iki renk olmaz", () => {
@@ -963,6 +965,16 @@ test("yazılmayan kamerayı sahnenin sırası değil yapılan iş seçer; bütü
   for (const x of ["He moves the needle through the blanket", "He pulls the net toward his chest, back bending", "He unwinds the scarf from his neck"]) assert.doesNotMatch(cek([x, BAKIS, KOSU])[0], /moving back|moving beside/, x);
   assert.match(cek([KOSU, "He ties the rope around the post beside the boy", BAKIS], { ikinci: { ad: "the boy", tarif: "a 9-year-old boy, curly red hair, freckled cheeks, wearing a mustard wool sweater and grey shorts" } })[1], /^Medium wide shot/);
   assert.ok(!cek([KOSU, BAKIS, YIGMA, DIKIS, KOSU]).join().includes("the action"));
+  // Yakın çekim izin listesidir: listede olmayan iş hangi sırada olursa olsun bütün bedeniyle görünür (denetim, #891).
+  for (const x of ["dances alone in the rain", "falls to his knees", "hangs from the gate by one hand", "tiptoes along the ledge", "slips and falls", "kicks the ball", "bends down and picks up the coin", "spins around and raises his arms", "sits down on the bench", "steps back from the well", "crosses the street with a tray", "sweeps the floor", "hugs the old dog", "enters the house", "dismounts the horse in the square", "slips on the wet step, eyes wide", "braces his shoulder against a massive pillar, eyes narrowed", "turns back toward the runner", "reaches the hospital entrance", "pushes the metal rod into the crevice from left to right", "pulls the dog into the boat alongside the boy", "opens the heavy chest", "reaches toward the chimney, his body far over the edge"])
+    for (const i of [1, 2]) { const c = [KOSU, KOSU, KOSU]; c[i] = `He ${x}`; assert.match(cek(c)[i], /^Medium wide shot/, x); }
+  for (const x of ["writes a letter", "ties the thin string", "opens the small tin box", "lights a match", "turns the brass key", "repairs the tiny clock gear", "pours tea into the cup", "drinks from the bottle", "plays the violin", "pulls the cyan thread through the torn silk, leaning forward toward the sky"]) assert.match(cek([KOSU, `He ${x}`, YIGMA])[1], /^Close-up shot/, x);
+  // Yanındakinin yürümesi duran kahramanı yola çıkarmaz.
+  assert.match(cek([KOSU, "He halts abruptly, the helper walking closely beside him", YIGMA])[1], /^Close-up of the face/);
+  // Yazarın bel üstü çekimi de yalnız yüze sığan işte yakına çevrilir; hiçbiri sığmıyorsa yüz çekimi eksik sayılmaz.
+  assert.match(cek([KOSU, "He kicks the ball across the yard", YIGMA], {}, "Medium shot, 50mm lens")[1], /^Medium shot/);
+  // Çaydanlığın eli yoktur.
+  assert.doesNotMatch(cek(["It hops through the deep snow", "It holds the small lid over the snail", "It gathers dry twigs"], { karakter: "A small teapot, round body made of bright turquoise ceramic with a glossy finish, a stout handle on the side, a short spout and two tiny black eyes" }).join(), /hands/);
   // Yakın çekimde bota çarpan su kamerayı aşağı indirir; işin kendisi ayaktaysa ve geniş çekimde kalır.
   const suyu = (x) => olc({ ...paket({ karakter: ADAM }), sahneler: [KOSU, x, YIGMA].map((y) => ({ yer: "", ara: "", seslendirme: "Yaşlı adam fırtınada durmadan işine devam etti!", prompt: `${y}. Cold rain laps at his boots. His jaw is tight, breath held` })) }, "sinematik", "Yaşlı adam fırtınada evini korur").sahneler.map((y) => /laps at his boots/.test(y.prompt));
   assert.deepEqual(suyu(BAKIS), [true, false, true]);
@@ -970,5 +982,23 @@ test("yazılmayan kamerayı sahnenin sırası değil yapılan iş seçer; bütü
   // Yazarın yüz çekimi: çuval yığan, kum kazan geniş çekilir, bakan ve iplik geçiren yakında kalır; direksiyondaki de öyle.
   const YUZ = "Close-up of the face, 50mm lens, focusing on his intense gaze, handheld shot";
   assert.equal(cek([KOSU, YIGMA, BAKIS], {}, YUZ)[1], "Medium wide shot, 50mm lens, handheld shot");
-  for (const x of [BAKIS, "He pulls the needle through the thick cloth", "He tightens the bolts on the lamp, breath held", "He grips the steering wheel, eyes widening", "He leans forward, eyes wide, staring at the door"]) assert.equal(cek([KOSU, x, BAKIS], {}, YUZ)[1], YUZ, x);
+  for (const x of [BAKIS, "He pulls the needle through the thick cloth", "He tightens the bolts on the lamp, breath held", "He grips the steering wheel, eyes widening", "He leans forward, eyes wide, staring at the door", "He falls asleep, face calm", "He slips the key into the lock, jaw tight", "He spins the brass dial, eyes narrowed"]) assert.equal(cek([KOSU, x, BAKIS], {}, YUZ)[1], YUZ, x);
+  for (const x of ["He slips on the wet step, eyes wide", "He leaps across the gap, eyes wide", "He dismounts the horse, face calm"]) assert.match(cek([KOSU, x, BAKIS], {}, YUZ)[1], /^Medium wide shot/, x);
+});
+
+test("iki kişiyi tek tarifle yazan adda bir kişi kalır, eksik kişi yazara söylenir; yalnız bir sahnede tanıtılan hayvan ikinci kişi olur", () => {
+  const TARIF = "A young man in his 30s, short dark hair, tan skin, wearing a coarse tan canvas vest over a cream linen shirt";
+  const yaz = (ikinci, cumleler) => olc({ ...paket(), ikinci, sahneler: cumleler.map((x) => ({ yer: "", ara: "", seslendirme: "Arıcı kovanı durmadan taşımaya devam etti!", prompt: `${x}. Dust drifts in the pale light. Waist-up medium shot, 35mm lens.` })) }, "sinematik", "Arıcı kovanı taşır");
+  const a = yaz({ ad: "the assistant and son", tarif: TARIF }, ["He walks along the path, both arms around the hive", "The assistant and son walk beside him", "He opens the small lid, the assistant and the son watching"]);
+  assert.match(a.metin, /Second character: the assistant, a young man/);
+  assert.match(a.metin, /The assistant walks beside him/);
+  assert.doesNotMatch(a.metin, /and (?:the )?son/);
+  assert.ok(a.kusurlar.some((x) => /iki ayrı kişiyi/.test(x)), a.kusurlar.join());
+  // Siyah beyaz kedi tek canlıdır, "both" diye anlatılan ikizler iki kişidir.
+  assert.match(yaz({ ad: "the twin boy and girl", tarif: "Both seven years old, curly red hair, freckled cheeks, wearing matching mustard wool sweaters and grey shorts" }, ["He walks along the path", "The twin boy and girl run beside him", "He kneels beside them"]).metin, /twin boy and girl/);
+  const b = yaz(null, ["He walks along the dark path", "He lowers the lamp to the ground", "The cat, a small ginger tabby with soft fur, approaches him"]);
+  assert.match(b.metin, /Second character: the cat, a small ginger tabby cat with soft fur\. (?:Key object[^.]*\. )?The cat approaches him/);
+  assert.equal(b.metin.match(/Second character/g).length, 1);
+  // Tarifi kısa kalan hayvan sahnede yazıldığı gibi durur.
+  assert.match(yaz(null, ["He walks along the dark path", "He lowers the lamp to the ground", "The cat, a grey tabby, approaches him"]).metin, /The cat, a grey tabby, approaches him/);
 });

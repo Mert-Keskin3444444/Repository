@@ -2199,9 +2199,9 @@ test("kamera cümlesi doğru tanınır: elde taşınan fener ve fışkıran su k
 });
 
 test("gerçekçi oyunculuk: kameraya bakış ve hiç yakın çekim olmaması yeniden yazdırılır, sahne sahne ölçek istenir", async () => {
-  const uret = async (ekler, konu = "kapı") => {
+  const uret = async (ekler, konu = "kapı", is = "stares into") => {
     const p = paket(3);
-    ekler.forEach((x, i) => { p.sahneler[i].prompt += x; });
+    ekler.forEach((x, i) => { p.sahneler[i].prompt = p.sahneler[i].prompt.replace(/^Scene \d\.\s*/, "").replaceAll("walks slowly through", is) + x; });
     const b = kur({ groq: () => p });
     await b.dokun(`/uret ${konu}`);
     return { metin: b.son().text, istek: b.kayit.groq[1].messages[1].content, is: b.kuyruk()[0] };
@@ -2209,6 +2209,10 @@ test("gerçekçi oyunculuk: kameraya bakış ve hiç yakın çekim olmaması yen
   const genis = ["A wide shot tracks it.", "A tracking shot follows it.", "A handheld shot drifts."];
   const a = await uret(genis);
   assert.match(a.metin, /hiç yakın çekim yok/);
+  // Bütün sahneleri yürüyen ya da dans eden kahramanın filminden yüz çekimi istenmez, bel üstü çekimi de yüze çevrilmez.
+  const danseden = await uret([...genis.slice(0, 2), "A medium shot drifts."], "kapı", "dances alone in");
+  assert.doesNotMatch(danseden.metin, /hiç yakın çekim yok/);
+  assert.match(danseden.is.sahne_promptlari[2], /A medium shot drifts/);
   // Bel üstü çekim varsa kod onu yakına çevirir; yüze yaklaşan kamera da yakın çekimdir.
   for (const son of ["A medium shot drifts.", "The camera pushes in slowly on her face."]) assert.doesNotMatch((await uret([genis[0], genis[1], son])).metin, /⚠️/, son);
   assert.match(a.istek, /1\) three-quarter front tracking shot showing the whole face, 2\) close-up of the face, 3\) waist-up medium shot;/);
@@ -3284,7 +3288,7 @@ test("yüzde asılı duran damla sahneden düşer, zemindeki ve havadaki su kal�
   assert.ok(!x.includes("hang in his beard") && !x.includes("clinging to his brow") && x.includes("His jaw is set."), x);
   // Yakına çevrilen çekimin kamera hareketi silinmez, yoksa sahne durağan çıkar.
   const y = paket(3);
-  y.sahneler.forEach((s, i) => { s.prompt = s.prompt.replace(/[^.]*\b(?:shot|camera|close-up)\b[^.]*\.?/gi, "") + [" Full-body wide tracking shot, eye-level.", " Medium tracking shot, 50mm lens, eye-level.", " Waist-up medium handheld shot, eye-level."][i]; });
+  y.sahneler.forEach((s, i) => { s.prompt = s.prompt.replaceAll("walks slowly through", "stares into").replace(/^Scene \d\.\s*|[^.]*\b(?:shot|camera|close-up)\b[^.]*\.?/gi, "") + [" Full-body wide tracking shot, eye-level.", " Medium tracking shot, 50mm lens, eye-level.", " Waist-up medium handheld shot, eye-level."][i]; });
   const yakin = kur({ groq: () => y });
   await yakin.dokun("/uret kapı");
   assert.match(yakin.kuyruk()[0].sahne_promptlari[1], /Close-up tracking shot, 50mm lens/);
