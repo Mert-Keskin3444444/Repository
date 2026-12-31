@@ -3538,7 +3538,8 @@ test("izletme gücü: masal girişi ve soyut son yeniden yazdırılır, somut s�
   const SON = "Mektupları üç yavru kediye yer açmak için boşaltmıştı.";
   assert.equal(await uret(ILK, SON), "");
   for (const x of ["Bir zamanlar sisli bir ormanda yolunu arayan küçük bir robot tek başına koşardı.", "Uzak bir ormanın derinliklerinde küçük ve yalnız bir bakır robot sessizce yaşıyordu."]) assert.match(await uret(x, SON), /yavaş açılış/, x);
-  for (const x of ["Kartal çocuğu kayanın üzerine bıraktı, altın ışık yayıldı ve bir efsane doğdu.", "Kumların arasından fışkıran su, umudu yeniden yeşertti.", "Son anda baykuş kırık kanadıyla bile bu koca şehrin kaderini yeniden yazdı.", "Ödülünü alan küçük robot mutfakta parlıyor, peki sizin en büyük sırrınız ne?"]) assert.match(await uret(ILK, x), /soyut veya klişe son/, x);
+  for (const x of ["Kartal çocuğu kayanın üzerine bıraktı, altın ışık yayıldı ve bir efsane doğdu.", "Kumların arasından fışkıran su, umudu yeniden yeşertti.", "Son anda baykuş kırık kanadıyla bile bu koca şehrin kaderini yeniden yazdı.", "Ödülünü alan küçük robot mutfakta parlıyor, peki sizin en büyük sırrınız ne?", "O küçük ayakkabı, kasabadaki bir yetimin tek dayanağıydı!"]) assert.match(await uret(ILK, x), /soyut veya klişe son/, x);
+  for (const x of ["O kırık saat, babasından kalan tek hatırasıydı.", "Tek dayanağı olan duvara çarpan çoban, köpeğini kucağına aldı."]) assert.doesNotMatch(await uret(ILK, x), /soyut veya klişe son/, x);
 });
 
 test("Rastgele konuyu Türkçesi sağlam modele seçtirir, hikâyeyi yazan büyük modelin dakikalık hakkı dolmaz", async () => {

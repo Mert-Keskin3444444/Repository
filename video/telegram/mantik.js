@@ -247,7 +247,7 @@ export function devKaldiran(konu, hikaye) {
 const DURAN_YON = /\b(crouch(?:es)?|kneels?|squats?|stands?|sits?)\s+from\s+(?:left\s+to\s+right|right\s+to\s+left)\s+(?:in)?to(?:wards?)?\s+(?=(?:the|a|an|his|her|their)\s)/gi;
 // "He kneels on the rocks, struggling to wrap the old net around the bird from right to left toward the sea", "He saws a sliver of wood from left to right
 // toward the workbench": yürüyüş kalıbı elle yapılan işe yazılmış (yerel 34 kısa filmin 7'si). Yer değiştiren, taşıyan, iten kahramanın yönü kalır.
-const EL_ISI_YONU = /^((?:[^.]{0,40}?,\s+)?(?:he|she|they|the\s+(?:[\w-]+\s+){1,3}?)\s*(?:kneels?|crouch(?:es)?|squats?|sits?|sands?|saws?|sews?|stitch(?:es)?|carves?|kneads?|polish(?:es)?|hammers?|knits?|ties?|knots?|wraps?|mends?|repairs?|paints?|(?:pull|mov|push|guid|draw|work|driv|slid|pass|weav)(?:e?s|es)?\s+(?:a|the|his|her)\s+(?:[\w-]+\s+){0,2}(?:needle|paintbrush|brush|chisel))\b[^.]*?)\s+from\s+(?:left\s+to\s+right|right\s+to\s+left)(?:\s+(?:in)?to(?:wards?)?\s+(?:the|a|an|his|her|their)\s+(?:(?!(?:and|as|while)\b)[^\s.,;]+\s*){1,5})?(?=\s*[.,;]|\s+(?:and|as|while)\b|$)/i;
+const EL_ISI_YONU = /^((?:[^.]{0,40}?,\s+)?(?:he|she|they|the\s+(?:[\w-]+\s+){1,3}?)\s*(?:kneels?|crouch(?:es)?|squats?|sits?|(?:leans?|bends?|hunch(?:es)?|stoops?)\s+(?:\w+ly\s+|close\s+)?over|sands?|saws?|sews?|stitch(?:es)?|carves?|kneads?|polish(?:es)?|hammers?|knits?|ties?|knots?|wraps?|mends?|repairs?|paints?|(?:pull|mov|push|guid|draw|work|driv|slid|pass|weav)(?:e?s|es)?\s+(?:a|the|his|her)\s+(?:[\w-]+\s+){0,2}(?:needle|paintbrush|brush|chisel))\b[^.]*?)\s+from\s+(?:left\s+to\s+right|right\s+to\s+left)(?:\s+(?:in)?to(?:wards?)?\s+(?:the|a|an|his|her|their)\s+(?:(?!(?:and|as|while)\b)[^\s.,;]+\s*){1,5})?(?=\s*[.,;]|\s+(?:and|as|while)\b|$)/i;
 const YER_DEGISTIREN = /\b(?:roll|slid|rid|driv|row|paddl|steer|sail|fl(?:y|ies)|glid|rac|mov|drift|float|run|walk|march|climb|crawl|swim|push|pull|drag|haul|carr|lift|throw|swing|toss|pass|slip|skid|turn|look|gaz|star|glanc|crossing|spin|gallop|trot|canter|horse(?!sho)|pony|donkey|camel|sled(?!ge)|sleigh|cart|wagon|ski|skat|surf|leap|jump|dash|sprint|rush|chas)\w*\b/i;
 // "He crouches behind the wall as the enemy patrol from left to right": yön yan cümledeki devriyenindir (denetim, #831).
 const BASKA_OZNE = /\b(?:as|while|when|where|until|before)\s+(?!(?:he|she|they)\b)/i;
@@ -787,7 +787,7 @@ export function esyaDurusu(p) {
 // hâl dünyanın değil sahnenindir: sıfat dünyadan düşer, değişene kadarki sahneler onu kendi cümlesinde söyler.
 const DEGISEN = [
   ["leaking", /\b(?:dry|sealed|patched|stops?\s+leaking|no\s+longer\s+leaks?)\b/i], ["burning|blazing|flaming", /\b(?:extinguished|smou?ldering|put\s+out|(?:fire|flames?)\s+(?:is|are|goes|go|dies?)\s+out)\b/i],
-  ["locked|closed|shut|sealed", /\b(?:opens?|open|opened|ajar|swings?\s+(?:wide|back|inward|outward))\b/i], ["broken|jammed|stuck", /\b(?:repaired|mended|fixed|whole\s+again|spins?|turns?\s+(?:again|smoothly|freely)|works?\s+again)\b/i],
+  ["locked|closed|shut|sealed", /\b(?:opens?|open|opened|ajar|swings?\s+(?:wide|back|inward|outward))\b/i], ["broken|jammed|stuck", /\b(?:repaired|mended|fixed|sturdy|intact|stands?\s+(?:\w+ly\s+)?(?:upright|firm|steady|straight)|without\s+wobbling|whole\s+again|spins?|turns?\s+(?:again|smoothly|freely)|works?\s+again)\b/i],
   ["unlit|extinguished", /\b(?:lit|burns?|blaz(?:es|ing)|glows?|alight|flares?)\b/i],
 ];
 export function degisenHal(p) {
@@ -803,6 +803,9 @@ export function degisenHal(p) {
     if (ilk < 0) continue;
     const sil = (x) => x.replace(new RegExp(`\\b(${hal})\\s+(?=(?:[\\w-]+\\s+){0,2}?${ad}\\b)`, "gi"), "").replace(/\b([Aa]n?)\s+(?=([a-z]))/g, (_, a, h) => `${a[0]}${/[aeiou]/.test(h) ? "n" : ""} `);
     dunya = sil(dunya);
+    // "The broken chair lies on the left", son sahnede sandalye "stands perfectly upright" (133. deneme): kahramanın elinden geçen eşya bir de sabit yerinde durmaz, dünyada yalnız ötekinin yeri kalır.
+    if (/broken/.test(hal) && sahneler.filter((x) => new RegExp(`(?:^|[.!?]\\s+)(?:He|She)\\s[^.;]*?\\b(?:the|his|her|its)\\s+(?:[\\w-]+\\s+){0,3}?${ad}\\b(?!['’-])`).test(String(x?.prompt || ""))).length > 1)
+      dunya = dunya.replace(new RegExp(`(^|[.;]\\s+)The\\s+(?:[\\w-]+\\s+){0,2}?${ad}\\s+(?:lies|stands|sits)\\s+on\\s+the\\s+(?:left|right),\\s+(?:and\\s+)?the\\b`, "i"), "$1The");
     // Değişmeden önceki sahne eşyayı sıfatsız anıyorsa sıfatı kendi söyler: açılışta tank yine sızdırır, kapı yine kapalıdır.
     sahneler = sahneler.map((x, i) => (typeof x?.prompt !== "string" ? x : { ...x, prompt: i >= ilk ? sil(x.prompt) : new RegExp(`\\b(?:${hal})\\b[^.;]*\\b${ad}\\b|\\b${ad}\\b[^.;]*\\b(?:${hal})\\b`, "i").test(x.prompt) ? x.prompt : x.prompt.replace(new RegExp(`\\b(the|his|her|its)\\s+((?:[\\w-]+\\s+){0,2}?${ad})\\b(?!['’-])`, "i"), `$1 ${sifat.toLowerCase()} $2`) }));
   }
