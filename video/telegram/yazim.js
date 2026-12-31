@@ -119,4 +119,20 @@ const ZAMANI_KAYAN = /(?<!\p{L})([Hh])(er\s+(?:sabah|gün|akşam|gece|öğle|haf
 const BOS_YIYECEK = /(?<!\p{L})((?:ekmek|simit|pasta|poğaça|börek|sandviç|kurabiye|elma|çiçek|mektup|hediye|oyuncak)\s+)boş(?=\s+(?:kal|dur|bekl))/gu;
 export const ekUyumu = (metin) => (typeof metin === "string" ? parcaBirakir(metin).replace(/(?<=\p{L})(?<!(?<!\p{L})[Hh])([aıeiouöü])y(?:(d)([ıiuü])|(m)([ıiuü])[sş])(?=(?:[mnk]|n[ıiuü]z|l[ae]r)?(?!\p{L}))/gu, (_, u, d, _1, m) => `${u}y${d || m}${UYUM[u]}${m ? "ş" : ""}`).replace(AYNI_FIIL, "").replace(ZAMANI_KAYAN, (_, h, z, kim) => (h === "H" ? `${kim[0].toLocaleUpperCase("tr")}${kim.slice(1)} h${z}` : `${kim} h${z}`)).replace(BOS_YIYECEK, "$1sahipsiz") : metin);
 /** Kod izi için. */
-export const YAZIM_IZI = [...PARCA_ESYA.map(String), String(parcaBirakir), String(katla), String(baslangic), String(YABANCI), String(ekle), EK, INCE_EK, AD_IS, IYELIK, JSON.stringify(YUMUSAK), String(tamSozcuk), SIK, SADE, String(sozcuk), String(konusmaDili), String(duzgunYaz), String(ekUyumu), AYNI_FIIL, ZAMANI_KAYAN, BOS_YIYECEK].join();
+// "Kaptan ellerini dürmenden çeker" (210. deneme, konu "geminin dümenini"): sözlükte olmayan sözcükten tek harf atılınca hikâyenin bildiği bir sözcüğün kökü çıkıyorsa fazla harf yazım yanlışıdır. Eski 346 hikâyede başka hiçbir sözcüğe dokunmaz.
+const kelimeler = (x) => String(x || "").toLocaleLowerCase("tr").match(/\p{L}+/gu) || [], bilinir = (w) => sozcuk(katla(w)) === w, ortakBas = (a, b) => { let i = 0; while (i < a.length && a[i] === b[i]) i++; return i; }, ekMi = (x) => !x || EK.test(katla(x));
+export const harfFazlasi = (p, konu = "") => {
+  if (!Array.isArray(p?.sahneler) || !konu) return p;
+  const kon = new Set(kelimeler(konu)), hepsi = new Set([...p.sahneler.flatMap((x) => [x?.olay, x?.seslendirme]), p.baslik].flatMap(kelimeler));
+  const supheli = [...hepsi].filter((w) => w.length > 5 && w.length < 24 && !kon.has(w) && !bilinir(w));
+  if (!supheli.length) return p;
+  const iyi = [...new Set([...kon, ...hepsi])].filter((w) => w.length > 4 && (kon.has(w) || !supheli.includes(w)) && (kon.has(w) || bilinir(w))), duzelt = new Map();
+  for (const w of supheli) {
+    if (iyi.some((t) => ortakBas(w, t) >= Math.min(5, t.length))) continue;
+    for (let i = 1; i < w.length && !duzelt.has(w); i++) { const a = w.slice(0, i) + w.slice(i + 1); if (iyi.some((t) => { const o = ortakBas(a, t); return o > 4 && ekMi(a.slice(o)) && ekMi(t.slice(o)); })) duzelt.set(w, a); }
+  }
+  if (!duzelt.size) return p;
+  const yaz = (m) => (typeof m !== "string" ? m : m.replace(/\p{L}+/gu, (w) => { const d = duzelt.get(w.toLocaleLowerCase("tr")); return !d ? w : w[0] === w[0].toLocaleLowerCase("tr") ? d : w === w.toLocaleUpperCase("tr") ? d.toLocaleUpperCase("tr") : d[0].toLocaleUpperCase("tr") + d.slice(1); }));
+  return { ...p, ...Object.fromEntries(["baslik", "aciklama", "ilk_yorum", "kapak"].filter((k) => typeof p[k] === "string").map((k) => [k, yaz(p[k])])), sahneler: p.sahneler.map((x) => (x && typeof x === "object" ? { ...x, olay: yaz(x.olay), seslendirme: yaz(x.seslendirme) } : x)) };
+};
+export const YAZIM_IZI = [String(harfFazlasi), ...PARCA_ESYA.map(String), String(parcaBirakir), String(katla), String(baslangic), String(YABANCI), String(ekle), EK, INCE_EK, AD_IS, IYELIK, JSON.stringify(YUMUSAK), String(tamSozcuk), SIK, SADE, String(sozcuk), String(konusmaDili), String(duzgunYaz), String(ekUyumu), AYNI_FIIL, ZAMANI_KAYAN, BOS_YIYECEK].join();
