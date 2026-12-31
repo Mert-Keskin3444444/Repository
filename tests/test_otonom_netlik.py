@@ -11,7 +11,7 @@ sys.path[:0] = [str(KOK / "video"), str(KOK / "video/runpod")]
 
 import otonom_kareler as k  # noqa: E402
 import otonom_uretim as u  # noqa: E402
-from otonom_netlik import (agir_is, ayak_renkli, ayakkabili, boynuzlu, dokmeden, DERIN, cizilir, elinde_kalir, genc_yuz, giyen, havadaki_el, havuz_disinda, hayvan_izi, iki_yuz, koyu_gri, netlestir, pantolonlu, renk_notu,  # noqa: E402
+from otonom_netlik import (agir_is, ayak_renkli, ayakkabili, boynuzlu, dokmeden, DERIN, cizilir, elinde_kalir, genc_yuz, giyen, havadaki_el, havuz_disinda, hayvan_izi, iki_yuz, koyu_gri, kucakta_oturan, netlestir, pantolonlu, renk_notu,  # noqa: E402
                            su_halkasi, takili_esya, tam_boy, tozsuz, virgullu, yasiyla_anilan, yatan_kalir)
 
 BULANIK = re.compile(r"shallow|blur|bokeh|out[- ]of[- ]focus|soft[- ]focus|tilt[- ]shift|rack focus", re.I)
@@ -647,3 +647,12 @@ def test_eldeki_ana_esya_aradaki_sahnede_de_eldedir():
     assert "still holds" not in orta("He walks on.", ilk=kosar + " He drops it into the mud.")
     assert "still holds" not in orta("He walks on.", son=f"{bas}{papatya}He finds the white daisy on the rails.")
     assert "still holds" not in orta("He walks on.", son=f"{bas}He sits down.")
+
+
+@pytest.mark.parametrize("olay, ek", [
+    ("She strokes the cat's fur on the velvet sofa. The cat purrs against her lap.", "She sits on the velvet sofa, both feet on the floor. "), ("He holds the drum on his lap on the wooden pier.", "He sits on the wooden pier. "),
+    ("She sits on the velvet sofa. The cat purrs on her lap.", ""), ("She strokes the cat on the velvet sofa.", ""), ("The cat jumps on her lap. She smiles.", "")])
+def test_kucaginda_bir_sey_olan_oturur(olay, ek):
+    """197. deneme (31 Aralık): kedi kucağındaydı ama oturduğu yazılmadı, kadın kanepenin ucuna yarım ilişmiş çizildi."""
+    bas = "A woman in her 20s, wearing a blue blouse. A warm room. "
+    assert kucakta_oturan(bas + olay) == bas + ek + olay

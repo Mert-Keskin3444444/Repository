@@ -721,6 +721,27 @@ def elinde_kalir(metin: str) -> str:
     return " ||| ".join(cikti) if degisti else metin
 
 
+# "She strokes the grey cat's soft fur on the velvet sofa ... against her lap" (197. deneme, 31 Aralık): oturduğu yazılmayınca kadın kanepenin kesik ucuna yarım ilişti. Kucağı olan oturuyordur.
+_KUCAK = re.compile(r"\b(?:on|in|against|across|upon)\s+(his|her)\s+lap\b", re.I)
+_OTURAK = re.compile(r"\b(?:on|in|across|along)\s+(the\s+(?:[\w-]+\s+){0,2}?(?P<ad>sofa|couch|bed|bench|armchair|chair|stool|swing|steps?|rug|carpet|floor|grass|deck|pier|sand|blanket))\b", re.I)
+_DURUSU = re.compile(r"\b(?:he|she)\b[^.!?|]*\b(?:sits?|sitting|seated|kneels?|kneeling|crouch\w*|squat\w*|lies|lying|stands?|standing|reclin\w*|rid(?:es|ing)|driv(?:es|ing)|rows?|rowing|perch\w*|curls?|walks?|runs?)\b", re.I)
+
+
+def kucakta_oturan(metin: str) -> str:
+    """Kucağında bir şey olan kahramanın oturduğu yazılır: "She strokes the cat on the velvet sofa." -> "She sits on the velvet sofa. She strokes the cat on the velvet sofa."."""
+    if not _KUCAK.search(metin):
+        return metin
+    cikti = []
+    for s in metin.split("|||"):
+        c = re.split(r"(?<=[.!?])\s+", s.strip())
+        i = next((j for j, x in enumerate(c) if re.match(r"(?:he|she)\b", x, re.I)), None)
+        if i is not None and _KUCAK.search(s) and not _DURUSU.search(" ".join(c[i:])) and (y := _OTURAK.search(" ".join(c[i:]))):
+            ic = "in" if y["ad"].lower() in ("armchair", "swing") else "on"
+            c.insert(i, f"{c[i].split()[0]} sits {ic} {y[1]}{', both feet on the floor' if y['ad'].lower() in ('sofa', 'couch', 'bench', 'armchair', 'chair') else ''}.")
+        cikti.append(" ".join(c))
+    return " ||| ".join(cikti)
+
+
 # "The man lies on the stone" (Diyojen provası, 31 Aralık): iki erkekli sahnede kahramanın kısa adı yalnız "the man" olunca ihtiyarla komutan yer değiştirdi. Sahnede aynı cinsten
 # ikinci biri varsa kahraman yaşıyla anılır: "A man in his late 60s" -> "An old man in his late 60s".
 _YASLA_ANILAN = re.compile(r"((?:^|\|\|\|)\s*)A\s+(man|woman)(?=\s+in\s+(?:his|her)\s+(?:(?:early|mid|late)[\s-]+)?(?:(?P<genc>twenties|20s)|(?P<yasli>sixties|seventies|eighties|nineties|[6-9]0s))\b)", re.I)
@@ -743,6 +764,6 @@ def cizilir(metin: str) -> str:
     """Sahne metni, modelin yanlış çizdiği sözler düzeltilmiş: su halkası, hayvanın izi, genç kişiyi yaşlandıran sözler, montun altı, alt giysinin rengi, kuru havuz,
     gömlek yakası, sönük fener, tarifteki noktalı virgül, ışıkta uçuşan toz, iki kişinin yakın çekimi, kundaktaki bebeğin giysisi, ayakkabı ve rengi, hayvanın
     boynuzu ve boynundaki çan, tarife geçen renk notu, kucağa alınan çocuğun hayvanı tutan eli, çeşmenin önünde diz çöken, ağır bir şeyi iten, noktalı boy ölçüsü, "wearing" yazmayan giysi sıralaması,
-    yattığı yerden kalkmayan, elindeki eşyayı bırakmayan kahraman, yaşıyla anılan kahraman."""
-    metin = kundakli(sonuk_lamba(gomlek_yakasi(kuru_cukur(tozsuz(iki_yuz(virgullu(renk_notu(boynuzlu(takili_esya(havadaki_el(havuz_disinda(agir_is(yatan_kalir(elinde_kalir(yasiyla_anilan(giyen(tam_boy(metin))))))))))))))))))
+    yattığı yerden kalkmayan, elindeki eşyayı bırakmayan, kucağında bir şey olan kahraman, yaşıyla anılan kahraman."""
+    metin = kundakli(sonuk_lamba(gomlek_yakasi(kuru_cukur(tozsuz(iki_yuz(virgullu(renk_notu(boynuzlu(takili_esya(havadaki_el(havuz_disinda(agir_is(yatan_kalir(kucakta_oturan(elinde_kalir(yasiyla_anilan(giyen(tam_boy(metin)))))))))))))))))))
     return koyu_gri(ayak_renkli(ayakkabili(pantolonlu(genc_yuz(hayvan_izi(su_halkasi(metin)))))))
