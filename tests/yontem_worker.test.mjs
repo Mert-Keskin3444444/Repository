@@ -22,6 +22,23 @@ test("denemenin macera şartındaki on iki işin hepsi tanınır", () => {
   for (const x of isler) assert.ok(yontemBilgisi(x), x);
 });
 
+test("denemenin duygu ve tarih şartlarındaki işlerin hepsi tanınır; üzüm teknesi kayık değildir", () => {
+  for (const sart of ["Kahraman tek bir yetişkin olsun", "Kahraman bir çocuk ya da yaşlı bir insan olsun"]) {
+    const { isler } = sartliIsler(sart);
+    assert.equal(isler.length, 12);
+    for (const x of isler) assert.ok(yontemBilgisi(x), x);
+  }
+  for (const [konu, soz] of [
+    ["75 yaşındaki değirmenci büyük taş teknede üzümü ayağıyla ezer", /kayık değildir/], ["Kadın bahçıvan delinen davula yeni deriyi iki eliyle gererek bağlar", /ancak deri gerildikten sonra/],
+    ["Yaşlı kunduracı kopan çocuk ayakkabısını iplikle diker", /kimsenin ayağında değildir/], ["Çoban çocuk fırtınadan önce koyunları ağıla sokar", /tek açıklığı vardır/],
+    ["68 yaşındaki çömlekçi kadın sisli kıyıda büyük bir ateş yakıp dönen kayığa yol gösterir", /Ateş kuru kıyıda/],
+  ]) assert.match(yontemBilgisi(konu), soz, konu);
+  for (const x of [
+    "Balıkçı ağını denize atar", "Örümcek ağında düğüm düğüm ip", "Kadın vazoyu masadan düşürür", "Adam sandalyenin üstüne çıkıp deri ceketini asar", "Kuş sepetin üstüne konar", "Kız yeni ayakkabısıyla koşar", "Çocuk uçurtmasını gömleğine sarar", "Davulcu deri ceketiyle sahneye çıkar",
+    "Adam menteşeyi yağlar, kapı sessizce açılır", "Çocuk salıncakta sallanır, dal kırılır", "Kadın fidan diker", "Çocuk ayaklarıyla çamura basıp güler", "Kurt ağılın çevresinde dolaşır", "Kız bağda üzüm toplar", "Korsan kıyıdaki gemileri ateşe verir", "Kaptan kıyıya bakıp gemisinde ateş yakar", "Kar yolu kapatır, adam küreğe yaslanır",
+  ]) assert.equal(yontemBilgisi(x), "", x);
+});
+
 test("aynı eşyanın geçtiği başka işe yöntem yazılmaz", () => {
   for (const x of [
     "Kadın buz tutan merdivenden dikkatle iner", "Adam merdivenle çatıya çıkıp buz sarkıtlarını kırar", "Balıkçı çizmesiyle sandala biner", "Çoban, buz tutan gölde sürünün peşinden koşar", "Oduncu kütükleri arabaya taşır", "Çocuk atın gözlerine bakıp korkusunu yener",

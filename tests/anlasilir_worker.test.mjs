@@ -1,7 +1,7 @@
 // Görüntü modeline giden metin tek okumada anlaşılır mı? Örnekler 31 Aralık 09:00 denemesinin (b5t229ac, "Kenan sel sularında") kendi metnidir.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { havasizdaAcar, adsizYavru, aletiElinde, boslukAdi, ustUcuElde, anlasilirSatiri, dogruKat, dusuncesiz, kayipEsya, kayissiz, kucaktaki, kurtarilmayan, olcusuz, renksiz, sadeEsya, sessiz, sozuBitir, suSeviyesi, tavanYukarida, tersineKurtaran, ulasilanEl, vurulanKarede, yerdekineSarilan, yeriDegisen, yerindekiAski } from "../video/telegram/anlasilir.js";
+import { ayagindaki, eldekiDurmaz, kaldirilanYuk, golgeKisi, kendiTasmasi, notsuz, havasizdaAcar, dostaVuran, kendiYani, adsizYavru, aletiElinde, boslukAdi, ustUcuElde, anlasilirSatiri, dogruKat, dusuncesiz, kayipEsya, kayissiz, kucaktaki, kurtarilmayan, olcusuz, renksiz, sadeEsya, sessiz, sozuBitir, suSeviyesi, tavanYukarida, tersineKurtaran, ulasilanEl, vurulanKarede, yerdekineSarilan, yeriDegisen, yerindekiAski } from "../video/telegram/anlasilir.js";
 import { hamleCekirdegi, HAMLELER, karisikKonu, YALIN_KONU } from "../video/telegram/konu.js";
 
 const ADAM = "A man in his mid-forties, lean and weathered, dark brown eyes, short graying hair, wearing a faded charcoal work shirt, dark denim trousers and scuffed brown leather work boots";
@@ -309,4 +309,67 @@ test("ufkun ve zeminin sağı solu olmaz; kırık zemin yerini söyler", () => {
   assert.equal(f("The savanna. The horizon lies on the left, the acacia grove stands on the right. A clear sky."), "The savanna, the acacia grove stands on the right. A clear sky.");
   assert.equal(f("The hoop stands on the right, the court floor lies on the left."), "The hoop stands on the right.");
   for (const x of ["The cracked marble floor lies on the left, the stone arch stands on the right.", "The floor lamp stands on the left, the sofa sits on the right."]) assert.equal(f(x), x);
+});
+
+test("dost olunacak canlıya vurulmaz, bedeninden parça sökülmez; batan dikeni çıkarmak ve ağrıyan dişi çekmek yardımdır", () => {
+  const KONU = "Küçük kız ile ejderha arkadaş oluyor";
+  for (const x of ["Küçük kız, mağaranın içinde dev ejderhanın parlayan mavi puluna sert bir taşla vurarak onu yerinden çıkarmaya çalışır.", "Kız ejderhanın kuyruğundan bir pul koparır.", "Çocuk köpeğe sopayla vurur.", "Kız ejderhanın pulunu söker."]) assert.equal(dostaVuran(KONU, ["Kız mağaraya girer.", x]), x);
+  for (const x of ["Kız ejderhanın kanadına batan dikeni söker.", "Kız ejderhanın kanadına saplanan oku söker.", "Kız ejderhanın ağrıyan dişini çeker.", "Çocuk köpeğin patisindeki dikeni çıkarır.", "Güneş ejderhanın pullarına vurur.", "Ejderhanın kanadı kapıya vurur.", "Kız ejderhanın ayağına dolanan zinciri taşla vurarak kırar.", "Kız ejderhanın boynundaki zinciri baltayla keser.", "Çoban koyunun tüylerini kırpar.", "Kız köpeğin tırnaklarını keser.", "Kız ejderhanın pullarını kazıyıp temizler.", "Kız ejderhaya sopayla ateşi gösterir.", "Çocuk, atın ayağına takılan çiviyi çekiçle vurarak çıkarır."]) assert.equal(dostaVuran(KONU, [x]), "", x);
+  assert.equal(dostaVuran("Şövalye ejderhayla savaşır", ["Şövalye ejderhaya kılıçla vurur."]), "");
+});
+
+test("içinde durulan yer kendi sağında durmaz: atölyenin içinde ikinci atölye, güvertenin yanında ikinci gemi çizilmez", () => {
+  const yaz = (dunya) => kendiYani({ dunya, sahneler: [] }).dunya;
+  assert.equal(yaz("Interior of a rustic seaside workshop with wooden walls. The stormy ocean lies on the left, the workshop stands on the right. Dim light"), "Interior of a rustic seaside workshop with wooden walls. The stormy ocean lies on the left. Dim light");
+  assert.equal(yaz("Interior of a large wooden barn filled with thick black smoke, the burning barn stands on the right, the open field lies on the left"), "Interior of a large wooden barn filled with thick black smoke, the open field lies on the left");
+  assert.equal(yaz("The deck of a massive wooden galley, dark oak planks, the ocean lies on the left, the ship stands on the right; a stormy grey sky above"), "The deck of a massive wooden galley, dark oak planks, the ocean lies on the left; a stormy grey sky above");
+  for (const d of ["The deck of a wooden galley, the enemy ship stands on the right", "The deck of a steel trawler, the small lifeboat hangs on the left, the wheelhouse stands on the right", "Interior of a small workshop, the wooden workbench stands on the right", "A quiet village square, the village inn stands on the right", "A wooden workshop beside the sea, the workshop stands on the right", "Interior of a hospital corridor, the opposite corridor lies on the left", "Interior of a modest stone forge, the glowing forge stands on the right"]) assert.equal(yaz(d), d);
+});
+
+test("yönetmen notu (Micro detail:, marking the end of the scene, highlighting his resolve) resme gitmez, görünen ayrıntı kalır", () => {
+  const n = (x) => m(notsuz(film(x)));
+  assert.equal(n("Micro detail: a single drop of water rolls down the eagle's wing. The camera holds."), "A single drop of water rolls down the eagle's wing. The camera holds.");
+  assert.equal(n("She sits on the bench, marking the end of the scene."), "She sits on the bench.");
+  assert.equal(n("Light catches the edge of his scar, highlighting his resolve."), "Light catches the edge of his scar.");
+  assert.equal(n("The camera pushes in tightly on the card, emphasizing the transformation."), "The camera pushes in tightly on the card.");
+  for (const x of ["The sky glows faintly with a silver rim, highlighting the eagle's feathers.", "He signals the end of the race with a red flag.", "She walks to the board, marking the end of the line with chalk.", "He pulls the lever, closing the scene door behind him.", "The sign reads: closed."]) assert.equal(n(x), x);
+});
+
+test("anladığı şey ve dikiş dikerken boynuna bakması yazılmaz, gördüğü şey kalır", () => {
+  const n = (x) => m(dusuncesiz(film(x)));
+  assert.equal(n("The old man's shoulders drop as he realizes the identity of the stranger. Rain falls."), "The old man's shoulders drop. Rain falls.");
+  assert.equal(n("He kneels, pulling a needle through his boot, eyes fixed on the silver locket around his neck."), "He kneels, pulling a needle through his boot.");
+  for (const x of ["He stops as he notices the silver necklace in the feathers.", "The cub relaxes as it recognizes her.", "She stands still, eyes fixed on the silver locket around his neck.", "As he recalls the horse, it turns."]) assert.equal(n(x), x);
+});
+
+test("yürüyen gölge sonradan görünen kişinin karaltısıdır, duvara düşen gölge gölge kalır", () => {
+  const s = (x, ikinci = { ad: "the son", tarif: "a man in his late 30s, short dark hair, wearing a navy jacket" }) => golgeKisi({ ...film([x, "The son reaches out and hands him the shoebox."]), ikinci }).sahneler[0].prompt;
+  assert.equal(s("He flinches as a large shadow rushes toward him from the right."), "He flinches as the dark silhouette of a man rushes toward him from the right.");
+  assert.equal(s("A tall dark shadow steps out of the alley."), "The dark silhouette of a tall man steps out of the alley.");
+  for (const x of ["The shadow of the wall reaches the well.", "A long shadow falls across the floor.", "A dark shadow moves across the wall.", "The shadow disappears into the light."]) assert.equal(s(x), x);
+  assert.equal(s("A large shadow rushes toward him.", { ad: "the dog", tarif: "a big black dog with a red collar" }), "A large shadow rushes toward him.");
+  assert.equal(s("A large shadow rushes toward him.", null), "A large shadow rushes toward him.");
+});
+
+test("elindeki eşya bir de karenin ortasında durmaz, köpek kendi boynundaki tasmayı koklamaz", () => {
+  const kutu = (x, ad = "the wooden box") => m(eldekiDurmaz(film(x, { nesne: { ad, tarif: "a palm-sized mahogany box" } })));
+  assert.equal(kutu("He grips the wooden box on the rocks. The dark mahogany wooden box sits prominently in the center of the frame. Rain falls."), "He grips the wooden box on the rocks. Rain falls.");
+  for (const x of ["He kneels before the wooden box. The wooden box sits in the center of the frame.", "He holds the wooden box. The wooden box is cracked.", "He holds the rope. The wooden box sits in the center of the frame.", "He holds the wooden box. The wooden table stands in the center of the room."]) assert.equal(kutu(x), x);
+  const kopek = (x, tarif = "a golden retriever dog, wearing an old brown leather collar") => m(kendiTasmasi(film(x, { ikinci: { ad: "the dog", tarif } })));
+  assert.equal(kopek("The dog trots beside him, sniffing the old brown leather collar with curiosity."), "The dog trots beside him, sniffing the ground with curiosity.");
+  for (const x of ["He picks up the lost collar, sniffing the collar.", "The dog sniffs the wooden box."]) assert.equal(kopek(x), x);
+  assert.equal(kopek("The dog sniffs the old leather collar on the table.", "a golden retriever dog, thick fur"), "The dog sniffs the old leather collar on the table.");
+});
+
+test("ayağındaki ayakkabı tarifteki ayakkabıdır, tek insanın kaldırdığı taş dev değildir", () => {
+  const a = (x, karakter = "A man in his late 60s, wearing a long brown tunic and worn tan leather sandals") => m(ayagindaki({ ...film(x), karakter }));
+  assert.equal(a("He runs toward the arch, heavy boots thudding against the marble."), "He runs toward the arch, sandals thudding against the marble.");
+  assert.equal(a("She sprints up the steps, her shoes striking the stone.", "A girl, 9, barefoot, wearing a blue dress"), "She sprints up the steps, her bare feet striking the stone.");
+  for (const x of ["He runs, sandals thudding against the marble.", "The soldier runs past, heavy boots thudding on the marble.", "He looks at the row of boots standing by the door.", "He and the soldier run, boots striking the stone.", "He takes off the boots, boots slipping on the mud."]) assert.equal(a(x), x);
+  assert.equal(a("He runs, boots thudding on the road.", "A man in a grey coat"), "He runs, boots thudding on the road.");
+  const k = (x, karakter = "A man in his late 60s, coarse grey beard") => m(kaldirilanYuk({ ...film(x), karakter }));
+  assert.equal(k("He heaves a massive, heavy stone slab upward, jaw clenched."), "He heaves a heavy stone slab upward, jaw clenched.");
+  assert.equal(k("She lifts the huge wooden beam."), "She lifts the heavy wooden beam.");
+  for (const x of ["He lifts the massive stone with a lever.", "He pushes the massive stone.", "He raises the giant flag.", "He lifts the stone."]) assert.equal(k(x), x);
+  assert.equal(k("He lifts the massive boulder.", "A giant stone golem, a man made of rock"), "He lifts the massive boulder.");
 });

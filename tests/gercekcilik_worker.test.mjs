@@ -552,8 +552,8 @@ test("koşu kamerası yalnız koşanındır, sahipsiz gölge çizilmez, karın a
   // Kutuyu açanın, diz çökenin önünden yürüyüş hızıyla kaçılmaz; atta, salda, trende oturan ya da yürürken bir şey açan yol alır.
   const YURUYUS = { kamera: "Three-quarter front tracking shot showing the whole face, moving back in front of him at walking speed" };
   for (const x of ["He opens the small wooden box on the stone pedestal, his expression softening into realization", "He kneels in the deep snow, digging with both hands"]) assert.match(yaz(x, YURUYUS).metin, /whole face, gentle push-in\./, x);
-  for (const x of ["He heaves his entire weight against the ancient column from left to right, shoulders straining", "He kneels on the wooden boat, pulling the boy close with one arm", "He settles back as the lamp glows, shoulders dropping", "He pulls his wool cap off and bows his head"]) assert.match(yaz(x, YURUYUS).metin, /whole face, gentle push-in\./, x);
-  for (const x of ["He leans his shoulder into the wind and walks along the ridge", "He pulls the boat close to the shore, boots digging into the mud", "He sits back on the horse as it trots along the shore", "He sinks into the water and swims toward the raft"]) assert.match(yaz(x, YURUYUS).metin, /moving back in front of him at walking speed/, x);
+  for (const x of ["He heaves his entire weight against the ancient column from left to right, shoulders straining", "He kneels on the wooden boat, pulling the boy close with one arm", "He settles back as the lamp glows, shoulders dropping", "He pulls his wool cap off and bows his head", "He holds the glowing crystal in both hands, leaning toward the massive head", "He leans over the sleeping baby, breath held"]) assert.match(yaz(x, YURUYUS).metin, /whole face, gentle push-in\./, x);
+  for (const x of ["He leans his shoulder into the wind and walks along the ridge", "He pulls the boat close to the shore, boots digging into the mud", "He sits back on the horse as it trots along the shore", "He sinks into the water and swims toward the raft", "He grips the reins, leaning forward as the horse tears across the plain", "He leans down over the handlebars, legs pumping", "He holds the lamp high, bending low as he moves down the tunnel"]) assert.match(yaz(x, YURUYUS).metin, /moving back in front of him at walking speed/, x);
   for (const x of ["He opens the wooden door and steps into the hall", "He opens the umbrella as the crowd surges", "He opens his arms and heads for the finish line", "He sits on the horse, crossing the shallow river", "He sits on the wooden raft, both hands on the pole", "He looks at the folded map, brows tight", "He kneels, then crawls under the beam"]) assert.match(yaz(x, YURUYUS).metin, /moving back in front of him at walking speed/, x);
   assert.match(yaz("He pulls the loaded sled along the ridge, legs driving", { kamera: YURUYUS.kamera.replace("walking", "pulling") }).metin, /in front of him at walking speed/);
   assert.match(yaz("He rolls out dough on the wooden counter, flour puffing", { kamera: YURUYUS.kamera.replace("walking", "working") }).metin, /showing the whole face, gentle push-in/);
@@ -1001,4 +1001,23 @@ test("iki kişiyi tek tarifle yazan adda bir kişi kalır, eksik kişi yazara s�
   assert.equal(b.metin.match(/Second character/g).length, 1);
   // Tarifi kısa kalan hayvan sahnede yazıldığı gibi durur.
   assert.match(yaz(null, ["He walks along the dark path", "He lowers the lamp to the ground", "The cat, a grey tabby, approaches him"]).metin, /The cat, a grey tabby, approaches him/);
+});
+
+test("güverteden denize atlayan kahraman finalde beline kadar suyla güverteye konmaz; iki kolla sarılan vazo avuca sığmaz", () => {
+  const DENIZ = "Elsewhere, in the churning white foam below the ship";
+  const vazolu = (yerler, cumleler) => olc({ ...paket({ dunya: "The deck of a massive wooden galley, dark oak planks with salt crust, the ocean lies on the left; a stormy grey sky above, foamy waves crashing against the hull", nesne: { ad: "the golden vase", tarif: "a palm-sized, heavy golden vase with intricate swirling engravings and a polished surface" } }), sahneler: cumleler.map((x, i) => ({ yer: yerler[i], ara: "", seslendirme: "Denizci altın vazoyu dalgalardan korumaya çalıştı!", prompt: `${x}. Salt spray drifts past. Waist-up medium shot, 35mm lens.` })) }, "mitoloji", "Denizci altın vazoyu fırtınadan korur");
+  const a = vazolu(["", DENIZ, DENIZ], ["He grips the golden vase with both of his arms wrapped around it", "He plunges into the dark water, clutching the golden vase", "Waist-deep in the water, he holds the golden vase as the waves calm"]);
+  assert.match(a.sahneler[2].prompt, /Elsewhere, in the churning white foam below the ship/);
+  assert.doesNotMatch(a.sahneler[2].prompt, /The deck of a massive wooden galley/);
+  assert.ok(!a.kusurlar.some((k) => /ana mekâna hiç dönmüyor/.test(k)), a.kusurlar.join());
+  assert.match(a.metin, /the golden vase, a heavy golden vase with intricate/);
+  // Sudan çıkmış kahraman güverteye döner.
+  assert.match(vazolu(["", DENIZ, "Elsewhere, on the wet planks near the mast"], ["He grips the golden vase", "He plunges into the dark water, clutching the golden vase", "He kneels on the deck, the golden vase in his lap"]).sahneler[2].prompt, /The deck of a massive wooden galley/);
+});
+
+test("meydanın, tarlanın içi oda değildir: göğüyle \"Elsewhere\" yazılır, oda içeride kalır", () => {
+  const yer = (y) => olc({ ...paket({ dunya: "A misty highland ridge, damp mossy earth, grey stones on the left, a wooden fence on the right. A pale grey dawn sky hangs heavy with thick fog", nesne: null }), sahneler: [["", "She runs across the damp ridge toward the wooden fence"], ["", "She kneels beside the grey stones, both hands on the moss"], [y, "She leans over the burning woodpile, her hands open to the flames"]].map(([k, x]) => ({ yer: k, ara: "", seslendirme: "Kız köyün sönen ateşini yeniden yaktı!", prompt: `${x}. Medium wide shot, eye-level.` })) }).sahneler[2].prompt;
+  assert.match(yer("Inside the village square"), /Elsewhere, in the village square, under a pale grey dawn sky/);
+  assert.match(yer("Inside the frozen wheat field at the foot of the hill"), /Elsewhere, in the frozen wheat field at the foot of the hill/);
+  for (const y of ["Inside the small village bakery, brick oven and wooden shelves", "Inside the covered market square, wooden stalls", "Inside the garden shed, tools on the wall"]) assert.match(yer(y), new RegExp(y.split(",")[0]));
 });
