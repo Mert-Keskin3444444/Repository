@@ -3792,6 +3792,16 @@ def _giydikleri(tarif: str, yakin: bool, hepsi: bool = False) -> list[str]:
     return p + [x for x in _PARLAK_EK.findall(f" {giyer}")[:1] if x.split()[-1].lower() not in " ".join(p).lower()]
 
 
+# "a dark blue wool shawl over a long grey dress": şalın, önlüğün, hırkanın altındaki elbise bacakları örter; özetten düşünce üç kişilik karede hiç yazılmıyordu (31 Aralık provası).
+_ETEKLI = r"\s+over\s+(?:an?|her|his)\s+(?:[\w-]+,?\s+){0,4}?(?:dress|gown|robe|skirt|kaftan|caftan)\b"
+
+
+def _etegiyle(tarif: str, giydikleri: list[str]) -> list[str]:
+    """Kişinin giysileri, altındaki uzun elbisesiyle; elbise ayrıca sayılıyorsa eklenmez."""
+    hepsi = ", ".join(giydikleri)
+    return [x + m[0] if (m := re.search(rf"(?<={re.escape(x)}){_ETEKLI}", tarif)) and m[0].split()[-1] not in hepsi else x for x in giydikleri]
+
+
 _KEL = re.compile(r"\b(?:(shaved|shaven|bald)\s+(?:head|scalp)|head\s+(?:is\s+)?(?:\w+ly\s+)?(shaved|bald)|(bald)(?!\s+(?:eagle|spot|patch|vulture|ibis))|(buzz) ?cut)\b", re.I)
 
 
@@ -3950,6 +3960,7 @@ def iki_kisilik(bas: str, ozel: str, ikinci: str, yakin: bool, ucuncu: str = "")
     # Keşişin "wool habit"i tanınmayınca cümle bütünüyle düştü, halatı çeken üç kişiden torun hiç çizilmedi (31 Aralık): giysi yazılamıyorsa kişiler yine sayılır.
     ucu_de, giysisiz = bool(ucuncu) and _insan(ucuncu) == 1, degisen or not biz or not onun
     sayilir = giysisiz or ucu_de and not digeri
+    biz, onun, digeri = _etegiyle(bas, biz), _etegiyle(ikinci, onun), _etegiyle(ucuncu, digeri)
     if giysisiz and ucuncu and not (ucu_de or gercek_beden(ucuncu)):
         return ""
     a, b = adindan_cinsi(bas), adindan_cinsi(ikinci)
@@ -4474,6 +4485,8 @@ def sahne_promptu(bas: str, ozel: str, son: str, kimlik: str = KIMLIK, ikinci: s
             dusen.append((ortak, ortak.pop(ortak_no)))
         elif ortak and (kisa := re.split(r",\s", ortak[0])[0].rstrip(".") + ".") != ortak[0]:
             ortak[0] = kisa     # dünya tarifi kalır: o düşünce sahnelerin ışığı ve renkleri ana görselden ayrıldı
+        elif (eteksiz := re.sub(_ETEKLI, "", one)) != one:
+            one = eteksiz
         else:
             return metin
     # Son düşen uzun cümle yer açtıysa ondan önce boşuna düşen kısa cümle geri gelir: önce en önemlisi
@@ -4997,7 +5010,7 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
         durus = YUZER_DURUS if _uzuvsuz(bas, _YUZER) else DORT_AYAK_YAN if gercek_beden(bas) and _ad(bas) in _DOGRULAN and not _DIK_DURAN.search(_cumleler(bas)[0]) else "standing at a three-quarter angle" if gercek_beden(bas) else "facing the camera"        # karşıdan çizilen penguenin yüzü bozuktu
         portre = esya_yaz(YAN_PORTRE.format(_kisa_ad(bas), "seen at a three-quarter angle" if _esya_mi(bas) else durus), bas)
         # Giysinin adı yazılmayınca yağmurda ıslanan düz lacivert mayoya çizgi geldi, sonraki üç sahne de çizgili çıktı (29 Aralık)
-        if _insan(bas) and (giydigi := _giydikleri(bas, False, True)):
+        if _insan(bas) and (giydigi := _etegiyle(bas, _giydikleri(bas, False, True))):
             portre = portre.replace("the same colors and materials.", f"the same colors and materials: {_sirala(giydigi)}.")
         if _esya_mi(bas):           # tarif yazılmayınca kâğıt geminin kırmızı bayrağı portrede kayboldu
             portre = f"{portre} {_cumleler(bas)[0]}"

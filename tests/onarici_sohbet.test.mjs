@@ -41,14 +41,16 @@ test("kendi alıştırması: yanlış anladığı söz ancak dersle doğru anla�
     if (x.kendi) return { metin: sozler.map((y, i) => `${i + 1}. ${y}`).join("\n") };
     if (x.yargic) assert.match(m[0].content, /what the bot did: \{"is":"ekran","deger":"kuyruk"\}/);
     if (x.yargic) return { metin: m[0].content.includes(sozler[0]) ? "1" : "0" };
-    assert.ok(x.olcum && x.araclar.length);
+    assert.ok(x.olcum && x.alistirma && x.araclar.length);
     const soz = m.at(-1).content;
     if (soz === sozler[2]) return dogru(g3);
     return soz === sozler[0] && m[1].content.includes("ÖĞRENDİKLERİN") ? dogru(g1) : cagir("yap", { islemler: [{ is: "ekran", deger: "kuyruk" }] });
   } });
   assert.deepEqual([s.n, s.dogru, s.dersler], [2, 1, [{ soz: sozler[0], dogru: g1[2], isler: [{ is: "ekran", deger: "bakiye" }] }]], gunluk.join("\n"));
   assert.match(gunluk.join("\n"), /belirsiz bulundu/);
-  assert.deepEqual(await alistirma({ dosyalar, sira: 0, sor: async () => ({ hata: "günlük hak doldu", dolu: true }) }), { n: 0, dogru: 0, dersler: [] });
+  assert.deepEqual(await alistirma({ dosyalar, sira: 0, sor: async () => ({ hata: "günlük hak doldu", dolu: true }) }), { n: 0, dogru: 0, dersler: [], yarim: true });
+  const kesilen = await alistirma({ dosyalar, sira: 0, sor: async (m, x) => (x.kendi ? { metin: `1. ${sozler[0]}` } : { hata: "günlük hak doldu", dolu: true }) });
+  assert.deepEqual(kesilen, { n: 0, dogru: 0, dersler: [], yarim: true });
 });
 
 test("bilgi alıştırması: bulamadığı soruluşu hakem onaylarsa öğrenir, başka konunun sorusunu öğrenmez", async () => {
@@ -58,7 +60,7 @@ test("bilgi alıştırması: bulamadığı soruluşu hakem onaylarsa öğrenir, 
   assert.deepEqual(s, { n: 2, dogru: 1, bilgiler: [{ soz: yeni, bilgi: bilgiAdi(adlar) }] }, gunluk.join("\n"));
   assert.equal(bilgiBul(yeni, s.bilgiler)[0].karsilik, bilgi);
   assert.deepEqual(bilgiBul("son videoyu sil", s.bilgiler), []);
-  assert.deepEqual(await bilgiAlistirmasi({ sira: 0, sor: async () => ({ hata: "günlük hak doldu" }) }), { n: 0, dogru: 0, bilgiler: [] });
+  assert.deepEqual(await bilgiAlistirmasi({ sira: 0, sor: async () => ({ hata: "günlük hak doldu" }) }), { n: 0, dogru: 0, bilgiler: [], yarim: true });
 });
 
 test("sohbet sınavında senaryo yazılmış sayılır: iş kuyruğa girer, sonraki söz onu düzeltir, senaryo yazanın sorusu haktan yemez", async () => {

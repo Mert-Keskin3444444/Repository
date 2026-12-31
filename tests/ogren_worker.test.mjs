@@ -164,6 +164,18 @@ test("alıştırmada öğrenilen ders bota yazılır; tehlikeli iş ders olmaz, 
   assert.ok(dersMetni({ dersler: [{ soz, dogru: "kendi", isler: [], kendi: true }, { soz, dogru: "Mert", isler: [] }] }, soz).indexOf('"Mert"') < dersMetni({ dersler: [{ soz, dogru: "kendi", isler: [], kendi: true }, { soz, dogru: "Mert", isler: [] }] }, soz).indexOf('"kendi"'));
 });
 
+test("yarıda kalan alıştırma sırasını yakmaz: hak yenilenince yeniden yapılır, daha geç de kalmaz", async (t) => {
+  const { alistirmaYaz } = await import("../video/telegram/ogren.js"), YARIM_GUN = 43200000;
+  const sonra = async (saat, yarim) => {
+    const b = kur([]), simdi = Date.parse(`2027-01-05T${saat}:00Z`);
+    t.mock.timers.enable({ apis: ["Date"], now: simdi });
+    await alistirmaYaz(b.env, { yarim });
+    t.mock.timers.reset();
+    return new Date(JSON.parse(b.store.get("asistan_alistirma")).son + YARIM_GUN).toISOString().slice(5, 16);
+  };
+  assert.deepEqual([await sonra("18:46", true), await sonra("06:46", true), await sonra("18:46", undefined)], ["01-06T00:00", "01-05T18:46", "01-06T06:46"]);
+});
+
 test("alıştırmada öğrenilen soruluş bota yazılır: aynı soru gelince bilgisi yönergeye girer, ekranda görünür", async () => {
   const b = kur(["Sebebi disk kirası.", "Sebebi disk kirası."]), soz = "makine uyurken cüzdandan ne eksiliyo", bilgi = bilgiAdi(BILGI.find(([, x]) => x.includes("disk"))[0]);
   const yolla = (govde) => worker.fetch(new Request("https://w/onarim/ders", { method: "POST", headers: { "x-onarim": "gizli" }, body: JSON.stringify(govde) }), b.env, {});

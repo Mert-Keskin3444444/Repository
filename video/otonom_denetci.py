@@ -784,7 +784,9 @@ YAS = "Does the person in this image look {} years old?"
 _ONLUK = {"twent": 20, "thirt": 30, "fort": 40, "fift": 50, "sixt": 60, "sevent": 70, "eight": 80, "ninet": 90}
 _YAZILI_YAS = re.compile(
     rf"\bin (?:his|her|their) (?:(?:early|mid|late)[- ])?(?:(\d0)s\b|({'|'.join(_ONLUK)})ies\b|(teens)\b)|"
-    rf"^(?:(?-i:[A-ZÇĞİÖŞÜ][\w'’-]*(?: [A-ZÇĞİÖŞÜ][\w'’-]*){{0,2}}), )?(?:an?|the) (?:[\w-]+ ){{0,2}}?(?:(\d\d)|({'|'.join(_ONLUK)})y(?:-\w+)?|(\w+teen))[- ]years?[- ]old\b|(?<![\d-])(\d\d) years old\b|\baged? (\d\d)\b|^[^,]*, (\d\d)(?=,|$)", re.I)
+    rf"^(?:(?-i:[A-ZÇĞİÖŞÜ][\w'’-]*(?: [A-ZÇĞİÖŞÜ][\w'’-]*){{0,2}}), )?(?:an?|the) (?:[\w-]+ ){{0,2}}?(?:(\d\d)|({'|'.join(_ONLUK)})y(?:-\w+)?|(\w+teen))[- ]years?[- ]old\b|(?<![\d-])(\d\d) years old\b|\baged? (\d\d)\b|^[^,]*, (\d\d)(?=,|$)|"
+    # "the grandmother, a woman of seventy with a wrinkled face": yaşı isimden sonra yazılan ninenin genç çizildiği hiç sorulmuyordu (21.00 provası, 31 Aralık)
+    rf"^(?:[^,.]*, )?(?:an?|the) (?:[\w-]+ ){{1,4}}?of (?:(\d\d)|({'|'.join(_ONLUK)})y(?:-\w+)?)(?=[,.]| (?:with|in|wearing|who)\b|$)", re.I)
 
 
 def _yas_sorulari(kahraman: str) -> list[tuple[str, str | int, bool]]:

@@ -63,7 +63,7 @@ Which one of these does he want?
 ${GOREVLER.map(([, , ne], i) => `${i + 1}. ${ne}`).join("\n")}
 ${yapilan ? `${GOREVLER.length + 1}. what the bot did: ${yapilan}\n` : ""}Answer with only the number. If it could be more than one of them${yapilan ? `, if what the bot did also fits,` : ""} or none, answer 0.` }];
 
-/** sira: kaçıncı alıştırma, her seferinde başka işler sorulur. Dönen: { n, dogru, dersler: [{ soz, dogru, isler }] } */
+/** sira: kaçıncı alıştırma, her seferinde başka işler sorulur. Dönen: { n, dogru, dersler: [{ soz, dogru, isler }], yarim: yapay zekâ yanıt vermediği için bitmedi } */
 export async function alistirma({ dosyalar, sira, sor, yaz = () => {} }) {
   const gorevler = Array.from({ length: TUR }, (_, i) => GOREVLER[((sira * TUR + i) * 7) % GOREVLER.length]); // 7: art arda gelenler benzer ekran olmasın
   const y = await sor(yazdir(gorevler), { kendi: true });
@@ -71,15 +71,18 @@ export async function alistirma({ dosyalar, sira, sor, yaz = () => {} }) {
   const sonuc = { n: 0, dogru: 0, dersler: [] };
   if (!sozler.some(Boolean)) {
     yaz(`Alıştırma yapılamadı: ${y.hata || "söz yazılamadı"}`);
-    return sonuc;
+    return { ...sonuc, yarim: true };
   }
   await kopyada(dosyalar, async (klasor) => {
-    const dene = (soz, dersler = []) => birMesaj(klasor, soz, (m, araclar) => sor(m, { olcum: true, araclar }), { ilkIs: true, kv: { asistan_ders: { takilan: [], dersler } } });
+    const dene = (soz, dersler = []) => birMesaj(klasor, soz, (m, araclar) => sor(m, { olcum: true, alistirma: true, araclar }), { ilkIs: true, kv: { asistan_ders: { takilan: [], dersler } } });
     for (const [i, soz] of sozler.entries()) {
       const g = gorevler[i];
       if (!soz) continue;
       const s = await dene(soz);
-      if (s.hata) return void yaz(`Alıştırma yarıda kaldı: ${s.hata.slice(0, 120)}`);
+      if (s.hata) {
+        sonuc.yarim = true;
+        return void yaz(`Alıştırma yarıda kaldı: ${s.hata.slice(0, 120)}`);
+      }
       if (!s.soruldu && !s.cagrilar.length) continue; // söz yapay zekâya gitmeden ekranı açtı
       if (dogruMu(s.cagrilar, g)) {
         sonuc.n++, sonuc.dogru++;
@@ -124,13 +127,16 @@ ${bulunan ? `2. ${kisaBilgi(bulunan)}\n` : ""}Answer with only the number.${bulu
 
 /**
  * Bilgi defterinin alıştırması. Defterdeki bilgi başka sözlerle sorulur; bulunamıyorsa ve hakem de "bu bilgi yanıtlar" diyorsa soruluş öğrenilir.
- * Dönen: { n, dogru, bilgiler: [{ soz, bilgi }] }
+ * Dönen: { n, dogru, bilgiler: [{ soz, bilgi }], yarim }
  */
 export async function bilgiAlistirmasi({ sira, sor, yaz = () => {} }) {
   const satirlar = Array.from({ length: SORULAN }, (_, i) => BILGI[((sira * SORULAN + i) * 11) % BILGI.length]), sonuc = { n: 0, dogru: 0, bilgiler: [] };
   const y = await sor(sorulus(satirlar), { kendi: true });
   const sozler = [...(y.metin || "").matchAll(/^\s*(\d)[.)]\s*(.{6,120})$/gm)].map((x) => [satirlar[Number(x[1]) - 1], x[2].replace(/^["“']|["”']$/g, "").trim()]).filter(([s]) => s).slice(0, SORULAN * SORULUS);
-  if (!sozler.length) yaz(`Bilgi alıştırması yapılamadı: ${y.hata || "soru yazılamadı"}`);
+  if (!sozler.length) {
+    yaz(`Bilgi alıştırması yapılamadı: ${y.hata || "soru yazılamadı"}`);
+    sonuc.yarim = true;
+  }
   for (const [[adlar, bilgi], soz] of sozler) {
     const bulunan = bilgileri(soz, sonuc.bilgiler);
     if (bulunan.some((x) => x.karsilik === bilgi)) {
@@ -142,7 +148,7 @@ export async function bilgiAlistirmasi({ sira, sor, yaz = () => {} }) {
     if (h.metin?.match(/\d/)?.[0] !== "1") {
       if (h.hata) {
         yaz(`Bilgi alıştırması yarıda kaldı: ${h.hata.slice(0, 120)}`);
-        return sonuc;
+        return { ...sonuc, yarim: true };
       }
       yaz(`– "${soz}" bu bilginin sorusu bulunmadı, sayılmadı`);
       continue;
