@@ -27,24 +27,24 @@ async function satirYolla({ env, a }, satir) {
   return gecici(r?.status);
 }
 /** Dönen: gidemedi, sonra yinelenmeli. */
-const yolla = (o, { mesaj, satir }) => (mesaj ? mesajYolla(o, mesaj) : satirYolla(o, satir));
+const haberDene = (o, { mesaj, satir }) => (mesaj ? mesajYolla(o, mesaj) : satirYolla(o, satir));
 
-async function gonder(o, x) {
-  if (!(await yolla(o, x))) return;
+async function haberiYolla(o, x) {
+  if (!(await haberDene(o, x))) return;
   const kv = o.env.CHAT_MEMORY;
   await kv.put(KALAN, JSON.stringify([...((await kv.get(KALAN, { type: "json" })) || []), { ...x, n: 1 }].slice(-EN_COK)), { expirationTtl: 86400 });
 }
 /** Videonun sonucunu Mert'e yazar. İş kuyruktan düştüğü için pod bu mesajı bir daha yollamaz. */
-export const sonucuSoyle = (o, mesaj) => gonder(o, { mesaj });
+export const sonucuSoyle = (o, mesaj) => haberiYolla(o, { mesaj });
 /** Ekibe tek satır. GitHub anahtarı yoksa ya da geçersizse hiçbir şey yapmaz. */
-export const ekibeSoyle = (o, satir) => gonder(o, { satir });
+export const ekibeSoyle = (o, satir) => haberiYolla(o, { satir });
 
 /** 15 dakikalık tur: gidemeyenler yeniden yollanır, dördüncü denemede de gitmeyen bırakılır. KV'nin günlük yazma hakkı azdır: turda tek yazış. */
 export async function kalanHaberler(o) {
   const kv = o.env.CHAT_MEMORY, kalan = await kv?.get(KALAN, { type: "json" });
   if (!kalan?.length) return;
   const yine = [];
-  for (const x of kalan) if ((await yolla(o, x)) && x.n + 1 < DENEME) yine.push({ ...x, n: x.n + 1 });
+  for (const x of kalan) if ((await haberDene(o, x)) && x.n + 1 < DENEME) yine.push({ ...x, n: x.n + 1 });
   await (yine.length ? kv.put(KALAN, JSON.stringify(yine), { expirationTtl: 86400 }) : kv.delete(KALAN));
 }
 

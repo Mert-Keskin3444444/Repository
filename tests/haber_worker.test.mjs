@@ -1,7 +1,7 @@
 // Biten videonun haberi: Mert'inki kaybolmaz, ekibinki bir kez ve herkese açık depoya konusuz gider.
 import "./ozelliksiz.mjs";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { test } from "node:test";
 import { haberSatiri, kalanHaberler, sonucuSoyle } from "../video/telegram/haber.js";
 
@@ -101,4 +101,12 @@ test("kalıcı arıza KV'nin günlük yazma hakkını bitirmez: turda tek yazı�
     await r.bitti({ id: "a1", message: YAYINDA });
     assert.deepEqual([r.haber.length, r.yazma()], [1, 0]);
   }
+});
+
+test("yeni işlevler başka dosyadakiyle aynı adı taşıyıp botun kendi kendini onarmasını kilitlemez", async () => {
+  const { tehlikeliIslevler } = await import("../tools/onarim/kapi.mjs");
+  const klasor = new URL("../video/telegram/", import.meta.url);
+  const { kotu } = tehlikeliIslevler(Object.fromEntries(readdirSync(klasor).filter((x) => x.endsWith(".js")).map((x) => [x, readFileSync(new URL(x, klasor), "utf8")])));
+  // Onarıcı işlevleri adıyla tanır. Adı "gonder" olan yeni bir işlev, içinde gonder() geçen tgCall'ı ve onu çağıran yüz ekranı korunan yer saydırmıştı.
+  assert.deepEqual(["tgCall", "tgRender", "ciz", "kuyrukEkrani", "gecmisEkrani"].filter((x) => kotu.has(x)), []);
 });
