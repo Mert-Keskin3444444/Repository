@@ -18,6 +18,8 @@ test("bilinen soru doğru cevabını bulur", () => {
     ["deprem nasıl olur", /Yer kabuğunun/], ["deprem neden oluyor", /Yer kabuğunun/], ["dinozorlar nasıl yok oldu", /göktaşı/], ["piramitler nasıl yapıldı", /ücretli işçiler/],
     ["kediler neden mırlar", /gırtlak/], ["kara delik nedir", /ışık bile çıkamaz/], ["gemiler nasıl yüzüyor", /yana iter/], ["neden rüya görüyoruz", /araştırılıyor/],
     ["tırtıl nasıl kelebek olur", /kozasında/], ["elma neden kararır", /oksijene/], ["köpekler neden havlar", /haber verir/], ["dondurma yiyince neden başımız ağrır", /damarlar/],
+    ["boğalar kırmızı renge kızar mı", /göremez/], ["devekuşu kafasını kuma gömer mi", /gömmez/], ["yarasalar kör mü", /kör değildir/], ["Çin Seddi uzaydan görünür mü", /seçilmez/], ["uzayda ses duyulur mu", /duyulmaz/],
+    ["deniz neden mavi", /kırmızı ışığı yutar/], ["kutup ışıkları nasıl oluşur", /mıknatıslığı/], ["uykusuz kalırsak ne olur", /kaçak uykular/], ["kediler neden kutuları sever", /pusuda/],
   ]) assert.match(soruBilgisi(konu)?.cevap || "", soz, konu);
 });
 
@@ -33,12 +35,23 @@ test("bilinmeyen genel soru uydurulmaz, bilinmeyen diye söylenir", () => {
   assert.match(soruSatiri(soruBilgisi("saat nasıl çalışır")), /ders kitaplarında yazan sebeptir; kesin bilinmiyorsa öyle söylenir/);
 });
 
+test("işin nasıl yapıldığı sorulunca film işi yapar", () => {
+  for (const konu of ["menemen nasıl yapılır", "çay nasıl demlenir", "kılıç nasıl yapılır"]) {
+    const s = soruBilgisi(konu);
+    assert.ok(s?.yapilis && !s.cevap, konu);
+    assert.match(soruSatiri(s), /işi baştan sona gerçek sırasıyla/);
+    assert.match(soruBasamak(5, s), /son öğe biten iş/);
+  }
+  assert.ok(!soruBilgisi("saat nasıl çalışır").yapilis);
+});
+
 test("hikâye olan soru soru sayılmaz", () => {
   for (const konu of [
     "kedi neden ağlıyor", "gemi neden battı", "gemi neden batıyor", "uçak neden düştü", "köpek neden sahibini terk etti", "kız nasıl kurtuldu", "yaşlı adam neden her gece kapıyı açık bırakır",
     "adam neden durakta bekler", "dedem neden her sabah denize bakar", "aşk nedir", "çocuk neden ağlıyor", "kurt neden köyü koruyor", "en iyi arkadaşım", "en hızlı atı alan çocuk", "en büyük pişmanlığım",
     "en yaşlı balıkçının son avı", "en hızlı koşucu bacağını kaybediyor", "köyün en yaşlı ağacı kesiliyor", "dünyanın en yalnız balinası", "dünyanın en küçük itfaiyecisi", "en yaşlı adam", "nasıl oldu bilmiyorum ama köpek konuştu",
     "Ay'a giden çocuk", "bir köpek nasıl kahraman oldu", "kayıp gemi nasıl bulundu", "Yağmurda dans eden kız", "", null,
+    "kedi neden siyah kutunun içinde", "köpek sahibini bulabilir mi", "kız annesini kurtarabilir mi", "kız neden üzgün", "sır nedir", "kaybolan kedi eve döner mi", "dağcı fırtınada kalırsa ne olur", "Titanik nasıl battı", "en hızlı araba yarışı",
   ]) assert.equal(soruBilgisi(konu), null, String(konu));
 });
 

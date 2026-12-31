@@ -31,7 +31,7 @@ import { bakildi } from "./onundeki.js";
 import { yaziyiAc } from "./soz_defteri.js";
 import { gorunumKomutu, kapakGeldi, kapakZamanlayici, imzaYaniti } from "./gorunum.js";
 import { YONTEM_IZI, gercekHayvani, yontemBilgisi } from "./yontem.js";
-import { TANINAN_IZI, cagDisiSoz, cagaUygun, cagaUygunHikaye, cagGorunumu, cagSatiri, gizliGorunen, gizliKisi, ozgunAd, rivayetce, taninanOlay, tanikli, yakistirilanSoz, yerGorunumu } from "./taninan.js";
+import { TANINAN_IZI, cagDisiSoz, cagaUygun, cagaUygunHikaye, cagGorunumu, cagSatiri, gizliGorunen, gizliKisi, olayKonusu, ozgunAd, rivayetce, taninanOlay, tanikli, yakistirilanSoz, yerGorunumu } from "./taninan.js";
 import { duzgunYaz, YAZIM_IZI } from "./yazim.js";
 import { SORU_FINALI, SORU_IZI, SORU_SONU, soruBasamak, soruBilgisi, soruFilmi, soruGorunumu, soruHakemi, soruSatiri, yalnizSoru } from "./soru.js";
 import { cizgiTohumu, GERCEKLIK, hamleCekirdegi, HAMLELER, KALIPLAR, karisikKonu, karistir, sartliIsler, tarzTohumu, tohumKonu, yakininYasi, YALIN_KONU } from "./konu.js";
@@ -4245,7 +4245,7 @@ function hikayeIstegi(konu, stil, ayar, gecmis = [], ders = "") {
     (cizgiDunyasi(tarzAnahtari(stil)) && !emir && !gercek ? CIZGI_DUNYASI : "") +
     `Son sahneye kadar final gizlidir${gercek || soru ? "" : ": önceki sözler yanılgıyı doğruymuş gibi anlatır"}; başlık, kapak, açıklama ve ilk yorum finalin sözcüklerini kullanmaz.\n` +
     "Konu insan hikâyesi değilse (doğa, süreç, nesne) amaç ve engel o sürecin kendisidir: avını yakalamak, fırtınaya dayanmak, parçanın yerine oturması. Sakin konuda da bir olay ve ilerleme bulunsun; bilgi uydurma.\n" +
-    (diyalog ? "" : emir?.olaylar.length > 1 && n > 1 ? emirBasamak(emir, n) : gercek && n > 1 ? gercekBasamak(n, gercek) : soru && n > 2 ? soruBasamak(n) : basamakIstegi(n, konu)) +
+    (diyalog ? "" : emir?.olaylar.length > 1 && n > 1 ? emirBasamak(emir, n) : gercek && n > 1 ? gercekBasamak(n, gercek) : soru && n > 2 ? soruBasamak(n, soru) : basamakIstegi(n, konu)) +
     (diyalog
       ? diyalog.acilis
       : n > 1
@@ -4705,7 +4705,12 @@ async function uretimPaketi(env, konu, tarz, ayar, butce = AI_BUTCE_MS, iz = [])
   if (ayar.istek) ayar = { ...ayar, istek: ozgunAd(duzgunYaz(ayar.istek, false)), ...(ayar.baglam ? { baglam: ozgunAd(duzgunYaz(ayar.baglam, false)) } : {}) };
   // Yaşanmış olayda kişilere söz yazmak uydurmak olur: anlatıcı anlatır.
   // "İstanbul'un fethi" ya da "gökyüzü neden mavi" yazdıysa iş emri çıkarılmaz: olay bellidir, yalnız bilinenler anlatılır. Yanına kendi ayrıntısını yazdıysa hikâye onundur.
-  if (ayar.istek && (taninanOlay(ayar.istek) || yalnizSoru(ayar.istek))) {
+  // "Haçiko", "penisilini kim buldu": olayın kendi konu cümlesiyle anlatılır (taninan.js).
+  const bilinen = olayKonusu(ayar.istek || konu);
+  if (bilinen) {
+    konu = bilinen;
+    ayar = { ...ayar, istek: undefined };
+  } else if (ayar.istek && (taninanOlay(ayar.istek) || yalnizSoru(ayar.istek))) {
     konu = ayar.istek;
     ayar = { ...ayar, istek: undefined };
   }

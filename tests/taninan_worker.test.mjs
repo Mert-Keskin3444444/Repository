@@ -1,8 +1,8 @@
 // Mert'in elle yazdığı bilinen konular (video/telegram/taninan.js): İstanbul'un fethi, Nasreddin Hoca, Titanik.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { GERCEK_OLAYLAR, olguyaUydur, uydurma } from "../video/telegram/gercek.js";
-import { CAGLAR, TANINANLAR, VARLIKLAR, cagGorunumu, cagSatiri, cagDisiSoz, cagYili, cagaUygun, cagaUygunHikaye, cagi, gizliGorunen, ozgunAd, rivayetce, taninanOlay, tanikli, yakistirilanSoz, yerGorunumu } from "../video/telegram/taninan.js";
+import { GERCEK_OLAYLAR, gercekOlay, olguyaUydur, uydurma } from "../video/telegram/gercek.js";
+import { CAGLAR, TANINANLAR, VARLIKLAR, cagGorunumu, cagSatiri, cagDisiSoz, cagYili, cagaUygun, cagaUygunHikaye, cagi, gizliGorunen, olayKonusu, ozgunAd, rivayetce, taninanOlay, tanikli, yakistirilanSoz, yerGorunumu } from "../video/telegram/taninan.js";
 
 test("bilinen olayın iki ayrı siteden kaynağı, beş kısa bilgisi ve çağı var", () => {
   for (const x of TANINANLAR) {
@@ -190,4 +190,17 @@ test("Atatürk'e ve kutsal kişiye söylemediği söz yakıştırılmaz; konuda 
   for (const x of ["Atatürk'ün treni gara giriyordu.", "Çocuk Atatürk'e el salladı, sözsüz kaldı.", "Papatyayı Atatürk'e uzattı."]) assert.equal(yakistirilanSoz(k, [x]), "", x);
   assert.equal(yakistirilanSoz("Atatürk çocuklara bayram sözü verdi", ["Atatürk'ün sözü tutuldu."]), "");
   assert.equal(yakistirilanSoz("Çoban sözünü tutuyor", ["Dedesinin sözü aklındaydı."]), "");
+});
+
+test("olayın adını ya da sorusunu yazan o olayı alır, kendi hikâyesini yazan kendi hikâyesini", () => {
+  const olay = (k) => gercekOlay(olayKonusu(k))?.ad || taninanOlay(olayKonusu(k))?.ad;
+  for (const [konu, ad] of [
+    ["Haçiko", "Haçiko"], ["Hachiko'nun hikâyesi", "Haçiko"], ["sadık köpek Haçiko sahibini bekliyor", "Haçiko"], ["penisilini kim buldu?", "Fleming'in küflü tabağı"], ["cırt cırt nasıl icat edildi", "Cırt cırtın doğuşu"],
+    ["stetoskopu kim buldu", "Laennec"], ["Braille alfabesini kim buldu", "Louis Braille"], ["dünyanın çevresini kim ölçtü", "Eratosthenes"], ["Vecihi Hürkuş kendi uçağını yapıyor", "Vecihi Hürkuş"], ["mikropları ilk kim gördü", "Leeuwenhoek"],
+    ["telefonu kim icat etti", "Graham Bell"], ["ampulü kim buldu", "Edison"], ["uçağı kim icat etti", "Wright kardeşler"], ["yer çekimini kim buldu", "Newton"], ["Suyun kaldırma kuvvetini kim buldu", "Arşimet"], ["ay'a ilk kim gitti", "Neil Armstrong"],
+    ["Everest'e ilk kim çıktı", "Hillary ile Tenzing"], ["İstanbul nasıl fethedildi", "Sultan Mehmet"],
+  ]) assert.equal(olay(konu), ad, konu);
+  assert.equal(taninanOlay("Titanik nasıl battı")?.ad, "Titanik");
+  for (const konu of ["Haçiko adlı robot köpek", "Titanik'te kaybolan kedi", "Dünyanın çevresini dolaşan çocuk", "Vecihi dede torununu arıyor", "çocuk ilk balonunu alıyor", "Togo'da bir köy", "bombardıman uçağı", "telefonu kim çaldı", "kar tanesi", "konuşan fok", "Yaşlı balıkçı denize açılıyor", ""])
+    assert.equal(olayKonusu(konu), "", konu);
 });

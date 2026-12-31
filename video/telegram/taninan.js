@@ -6,7 +6,7 @@
  * CAGLAR: konuda adı geçen kişi, masal kahramanı ya da çağ. Olay serbesttir, yalnız görünüş ve bilinen sonuç korunur.
  * Kalıplar izin listesidir: tanınmayan konuda hiçbir şey yazılmaz. Yaşayan kimse ve felaket kurbanının ölümü olgulara girmez.
  */
-import { gercekOlay } from "./gercek.js";
+import { GERCEK_OLAYLAR, gercekOlay } from "./gercek.js";
 const soz = (x) => new RegExp(`(?<!\\p{L})(?:${x})`, "u");
 const kucuk = (x) => String(x || "").toLocaleLowerCase("tr").replace(/[’`]/g, "'").replace(/â/g, "a").replace(/î/g, "i").replace(/\s+/g, " ").trim();
 
@@ -101,6 +101,11 @@ export const TANINANLAR = [
     olgular: ["Kral Midas dokunduğu her şeyin altın olmasını diledi", "Eline aldığı dal bir anda altına döndü", "Kral Midas ekmeği tutunca o da sert altına dönüştü", "Aç kalan kral dileğinin geri alınması için yalvardı", "Kral Midas nehirde yıkandı, altın gücü akıp suya karıştı"],
     kaynak: ["https://en.wikipedia.org/wiki/Midas", "https://interestingliterature.com/2021/03/king-midas-golden-touch-myth-summary-analysis/", "https://www.thecollector.com/king-midas-golden-touch/"],
   },
+  {
+    ad: "Titanik", cag: "titanik", kalip: ["titani[kc]", "bat\\p{L}*|buz ?dağ\\p{L}*"], serbest: "titani|bat|buz|dağ|çarp|gemi|nasıl|neden|niye|niçin|ilk|yolculuk|sefer|gece|dev|okyanus|atlantik|gerçek|hikaye",
+    olgular: ["Titanik ilk yolculuğunda buzlu sulara hızını kesmeden girdi", "Gözcülerin dürbünü yoktu, buzdağını çok geç gördüler", "Titanik dönmeye çalıştı, buzdağı gövdesini suyun altında birkaç yerden açtı", "Su bölme bölme doldu, gemi ağır ağır öne eğildi", "Titanik'te yolcuların ancak yarısına yetecek kadar filika vardı"],
+    kaynak: ["https://www.history.com/articles/why-did-the-titanic-sink", "https://www.pbs.org/video/10-mistakes-that-sank-the-titanic-4cohho/", "https://www.nationalgeographic.com/history/history-magazine/article/despite-the-warning-iceberg-right-ahead-the-titanic-was-doomed"],
+  },
 ].map((x) => ({ ...x, kalip: x.kalip.map(soz), serbest: new RegExp(`^(?:${x.serbest})`, "u") }));
 
 // Kendi olayını yazan ("Fatih'in atı gece kampta kayboluyor") kendi hikâyesini ister: konudaki her sözcük o olayın sözüyse olay anlatılır, yabancı sözcük varsa yalnız çağı bilinir.
@@ -110,6 +115,56 @@ export const taninanOlay = (konu) => {
   const k = kucuk(konu), sozler = k.match(/[\p{L}\d]+(?:'\p{L}+)?/gu) || [];
   const x = sozler.length <= 12 && TANINANLAR.find((y) => y.kalip.every((r) => r.test(k)) && sozler.every((s) => y.serbest.test(s) || BAGLAR.test(s)));
   return x ? { ...x, konu: String(konu) } : undefined;
+};
+
+// "Haçiko", "penisilini kim buldu": olayı biliyoruz ama yalnız uzun konu cümlesiyle tanıyorduk; adını ya da sorusunu yazan Mert'e uydurma bir hikâye çıkıyordu.
+// Satır: [olayın adı, konuda geçmesi gereken, yanında geçebilecek sözler]. Yabancı söz varsa ("Haçiko adlı robot") konu Mert'indir.
+const ADIYLA = [
+  ["Haçiko", "ha(?:ç|ch)iko", "köpek|sadık|sahib|sahip|bekl|istasyon|tren|japon|tokyo|her|akşam|yıl"],
+  ["Togo", "togo", "köpek|kızak|alaska|ilaç|ilac|nome|serum|kasaba|buz"],
+  ["Bobbie", "bobbie", "köpek|eve|dön|kaybol|yürü"],
+  ["Pelorus Jack", "pelorus", "jack|yunus|gemi|kılavuz|yol|göster"],
+  ["Owney", "owney", "köpek|posta|postane|tren"],
+  ["Bertha Benz", "bertha", "benz|araba|otomobil|yolculuk|yolculuğ|uzun|sür"],
+  ["Cliff Young", "cliff young", "cliff|young|çiftçi|koş|yarış|maraton|patates"],
+  ["Blondin", "blondin", "ip|cambaz|niagara|şelale|yürü|geç|omlet"],
+  ["Postacı Cheval", "cheval", "postacı|saray|ideal|taş|yap"],
+  ["Louis Braille", "braille|körler alfabe|görme engelli\\p{L}* alfabe", "louis|körler|kör|görme|engelli|alfabe|yazı|okuma"],
+  ["Laennec", "laennec|stetoskop", "stetoskop|doktor|kağıt|rulo|kalp"],
+  ["Kar Tanesi Bentley", "bentley(?=.*kar)|kar tane\\p{L}*.*bentley", "kar|tane|bentley|wilson|fotoğraf|çek|çiftçi"],
+  ["Hoover", "hoover(?=.*fok)", "hoover|fok|konuş|insan|gibi"],
+  ["Vecihi Hürkuş", "vecihi", "hürkuş|uçak|uçağ|uç|pilot|türk|kendi|yap"],
+  ["Abebe Bikila", "bikila", "abebe|yalınayak|çıplak|ayak|maraton|roma|koş|kazan|olimpiyat"],
+  ["Cırt cırtın doğuşu", "cırt ?cırt|mestral", "cırt|bant|köpek|diken|tohum|mühendis|mestral|george|de"],
+  ["Dashrath Manjhi", "manjhi", "dashrath|dağ|tepe|del|yol|aç|köy|çekiç|tek|başına"],
+  ["Mary Anning", "mary anning", "mary|anning|fosil|kız|deniz|canavar|iktiyozor|dinozor"],
+  ["Alain Bombard", "bombard(?!ıman)", "alain|doktor|okyanus|bot|geç|tek|başına"],
+  ["Eratosthenes", "eratosten\\p{L}*|eratosthenes|dünya'?n[ıi]n (?:çevre|büyüklü[ğk])\\p{L}*", "dünya|çevre|büyüklü|ölç|hesapla|gölge|çubuk|eratost"],
+  ["Gertrude Ederle", "ederle", "gertrude|manş|yüz|kadın|geç"],
+  ["Joshua Slocum", "slocum", "joshua|kaptan|dünya|tek|başına|dolaş|yelken|tekne"],
+  ["Makasçı Jack", "(?:makasçı|babun) (?:jack|makasçı)|babun\\p{L}*.*(?:tren|demiryolu|istasyon)", "makasçı|babun|jack|tren|demiryolu|istasyon|çalış|maymun|işçi"],
+  ["Leeuwenhoek", "leeuwenhoek|(?:mikrop|bakteri)\\p{L}* (?:ilk )?kim", "mikrop|bakteri|ilk|gör|mercek|kumaş|tüccar|antonie|van"],
+  ["Maria Sibylla Merian", "merian", "maria|sibylla|böcek|kelebek|ressam|çiz"],
+  ["Nansen'in gemisi", "nansen", "gemi|kutup|buz|fram|kaşif|kaşifi|don"],
+  ["John Harrison", "john harrison|boylam\\p{L}*", "john|harrison|saat|marangoz|boylam|deniz|ölç|hesapla|sorun"],
+  ["Fleming'in küflü tabağı", "fleming|penisilin\\p{L}*|antibiyoti[kğ]\\p{L}*", "alexander|penisilin|antibiyoti|küf|tabak|tesadüf|şans|eseri"],
+  ["Nek Chand", "nek chand", "nek|chand|gizli|bahçe|kaya|orman|heykel"],
+  ["Balondaki koyun", "montgolfier|balon\\p{L}*(?=.*koyun)|ilk (?:sıcak hava )?balon\\p{L}*", "montgolfier|kardeş|sıcak|hava|balon|ilk|koyun|ördek|horoz|uç|uçuş|yolcu|versay"],
+].map(([ad, kalip, serbest]) => [GERCEK_OLAYLAR.find((x) => x.ad === ad), soz(kalip), new RegExp(`^(?:${serbest})`, "u")]);
+const SORAN_SOZ = /^(?:kim\p{L}*|ne\p{L}*|nasıl|neden|niye|niçin|ilk|ica[td]\p{L}*|bul\p{L}*|keş\p{L}*|yap(?:tı|an|ıldı|ılmış)|gerçek\p{L}*|hikaye\p{L}*|öykü\p{L}*|hayat\p{L}*|olay\p{L}*|ünlü|meşhur|tarih\p{L}*|edil\p{L}*)$/u;
+// Kişinin adı geçmeyen soru: "telefonu kim icat etti".
+const BULAN = "(?: ilk)? kim(?:ler)? (?:ica[td]|bul|keş|yap|gör|uçur|geliştir)\\p{L}*(?: et\\p{L}*)?", SORULAN = [
+  ["(?:ilk )?telefonu" + BULAN, "Graham Bell'in ilk telefonu"], ["(?:ilk )?ampulü" + BULAN, "Edison ampulü icat ediyor"], ["(?:ilk )?uçağı" + BULAN, "Wright kardeşlerin ilk uçuşu"],
+  ["yer ?çekimini" + BULAN, "Newton ve elma"], ["(?:suyun )?kaldırma kuvvetini" + BULAN, "Arşimet hamamda buldum diyor"], ["jüpiter'?in uydularını" + BULAN, "Galileo Jüpiter'in uydularını buluyor"],
+  ["ay'?a ilk (?:kim|kimler) (?:çık|git|ayak bas)\\p{L}*|ay'?a ilk (?:ayak basan|çıkan|giden)(?: insan| kişi)? kim\\p{L}*", "Ay'a ilk ayak basan insan"], ["everest'?e ilk (?:kim|kimler) (?:çık|tırman)\\p{L}*", "Everest'e ilk tırmanış"],
+  ["istanbul'?u? (?:nasıl|kim) feth\\p{L}*(?: et\\p{L}*)?", "İstanbul'un fethi"],
+].map(([a, b]) => [new RegExp(`^(?:${a})$`, "u"), b]);
+/** Konu bilinen bir olayın adı ya da sorusuysa o olayın kendi konu cümlesi; değilse "". */
+export const olayKonusu = (konu) => {
+  const k = kucuk(konu).replace(/[?!.,"]+/g, "").replace(/\s+(?:anlat|açıkla)$/, "").trim(), sozler = k.match(/[\p{L}\d]+(?:'\p{L}+)?/gu) || [];
+  if (!k || sozler.length > 10) return "";
+  const x = ADIYLA.find(([olay, kalip, serbest]) => olay && kalip.test(k) && sozler.every((s) => kalip.test(s) || serbest.test(s) || SORAN_SOZ.test(s) || BAGLAR.test(s)));
+  return x ? x[0].konu : SORULAN.find(([a]) => a.test(k))?.[1] || "";
 };
 
 /** [kalıp, görünüş, hikâye notu]. Görünüş görüntü yönetmenine gider, not yazara. İlk uyan geçerlidir: kişi önce, çağ sonra gelir. */
@@ -469,6 +524,6 @@ const YASANMIS_SOZU = "Bu olay GERÇEKTEN YAŞANDI.";
 /** Rivayet, efsane ve fıkra "gerçekten yaşandı" diye anlatılmaz. */
 export const rivayetce = (metin, olay) => (olay?.rivayet ? metin.replace(YASANMIS_SOZU, `Bu, ${olay.rivayet}.`).replace("bu olay gerçekten yaşandı", `bu, ${olay.rivayet}`).replace("Bu hikâye gerçek bir olaydan esinlendi, görüntüler", `Kaynak: ${olay.rivayet}. Görüntüler`) : metin);
 
-export const TANINAN_IZI = [ICATLAR.join(), String(icatsiz), String(cagDisiSoz), String(hamYil), String(cagYili), ESKI_CAG.join(), CAG_DISI.join(), MODERN, ARABA_KOLU, String(imle), String(imsiz), String(cagaCevir), ILK_ARABA, KOSEDE_TEKER, SURER, CEKIM, String(ilkAraba), String(cagaUygun), JSON.stringify(DIREKSIYON), String(cagaUygunHikaye), JSON.stringify(TANINANLAR.map((x) => [x.ad, x.olgular, String(x.kalip), String(x.serbest)])), CAGLAR.map(String).join(), String(KALMA), VARLIKLAR.map(String).join(), String(taninanOlay), String(SANILAN), String(BUGUNKU), String(BUGUNDEN), String(BENZEYEN), String(YADIGAR), String(HAYVANIN_ADI), String(HAYVANA_KONAN), String(KUTSAL), String(KUTSAL_ADI), String(ATATURK), String(gizliKisi), String(ONUN_ISI), String(SOZ_YAKISTIRAN), String(gizliGorunen), String(tanikli), YERLER.join(), String(yerGorunumu), OZGUN.join(), String(ekle), String(ozgunAd), String(cagSatiri), String(cagGorunumu), String(rivayetce)].join();
+export const TANINAN_IZI = [ADIYLA.map((x) => [x[0]?.ad, x[1], x[2]].join()).join(), SORULAN.join(), String(SORAN_SOZ), String(olayKonusu), ICATLAR.join(), String(icatsiz), String(cagDisiSoz), String(hamYil), String(cagYili), ESKI_CAG.join(), CAG_DISI.join(), MODERN, ARABA_KOLU, String(imle), String(imsiz), String(cagaCevir), ILK_ARABA, KOSEDE_TEKER, SURER, CEKIM, String(ilkAraba), String(cagaUygun), JSON.stringify(DIREKSIYON), String(cagaUygunHikaye), JSON.stringify(TANINANLAR.map((x) => [x.ad, x.olgular, String(x.kalip), String(x.serbest)])), CAGLAR.map(String).join(), String(KALMA), VARLIKLAR.map(String).join(), String(taninanOlay), String(SANILAN), String(BUGUNKU), String(BUGUNDEN), String(BENZEYEN), String(YADIGAR), String(HAYVANIN_ADI), String(HAYVANA_KONAN), String(KUTSAL), String(KUTSAL_ADI), String(ATATURK), String(gizliKisi), String(ONUN_ISI), String(SOZ_YAKISTIRAN), String(gizliGorunen), String(tanikli), YERLER.join(), String(yerGorunumu), OZGUN.join(), String(ekle), String(ozgunAd), String(cagSatiri), String(cagGorunumu), String(rivayetce)].join();
 /** Yazımı düzelten sözlük için (yazim.js). */
 export const OZGUN_ADLAR = () => OZGUN.map(([ad, r]) => `${ad} ${r.source.replace(/\\p\{L\}[*+]?|\\[a-z][*+]?|\(\?[:=!<]+/g, " ").replace(/\[[^\]]*\]\??/g, " ")}`).join(" ");
