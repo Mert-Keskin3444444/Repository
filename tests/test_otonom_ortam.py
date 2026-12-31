@@ -609,7 +609,7 @@ def test_eski_kentte_gecide_giren_kahramanin_ardinda_meydanin_sesi_surer():
          f"{k} {yer} He pulls the fox toward the light. The light catches the floating dust motes in the air, his scarf flying behind him. {stil}"]
     assert o.plan(p) == [[("kent", False, o.HAFIF_DB)]] * 3
     assert o.plan([p[0], p[1].replace("narrow stone passage", "secret passage"), p[2]])[1] == []
-    assert o.plan([x.replace("historical city square", "ruined ancient city square") for x in p]) == [[]] * 3            # yıkıntının sesi yok
+    assert o.plan([x.replace("historical city square", "ruined ancient city square") for x in p]) == [[("ruzgar", False, o.HAFIF_DB)]] * 3            # yıkıntıda güvercin yok, hafif rüzgâr var
 
 
 @pytest.mark.parametrize("yer,eylem,ses", [
@@ -622,3 +622,111 @@ def test_eski_kentte_gecide_giren_kahramanin_ardinda_meydanin_sesi_surer():
     ("Interior of a suburban house.", "She sits by the window.", None)])
 def test_sakin_mahalle_sokagi_sessiz_kalmaz(yer, eylem, ses):
     assert [a for a, _, _ in o.sahne_sesleri(yer, eylem)] == [ses] * bool(ses)
+
+
+KASABA = "A sunny village hillside with a winding paved road. The road lies on the left, stone houses stand on the right. Clear blue sky."
+SAGANAK = "A cozy residential neighborhood with terracotta-roofed houses and cobbled ground. Grey sky, steady rain falling."
+DENIZ = "The churning ocean lies on the left, the jagged black cliffs stand on the right. Steady rain falls from a grey sky."
+SISLI = "The misty harbor lies on the left, the wooden pier stands on the right. Thick pale fog."
+
+
+@pytest.mark.parametrize("dunya,yer,eylem,ses", [
+    # 102 denemede tek sahnede susan ya da değişen sesler (yerel_12, 13, 3, 4, 30, 78, 32)
+    (KASABA, "Elsewhere, on the steep stone stairs, under a pale clear blue sky.", "He descends the stone stairs rapidly.", ["kus"]),
+    (SAGANAK, "Elsewhere, a steep wooden ladder leans against the terracotta tiles, in daylight.", "He climbs the wooden ladder.", ["yagmur"]),
+    (DENIZ, "Elsewhere, on the wet black rocks.", "He pulls the grandson onto the wooden boat.", ["yagmur", "dalga"]),
+    (DENIZ, "Elsewhere, out in the open water below the cliffs.", "He rows hard.", ["yagmur", "dalga"]),
+    (SISLI, "Inside the small round wooden boat.", "He pulls the heavy hemp rope.", ["dalga"]),
+    (SISLI, "Elsewhere, on the wet rocky shore.", "He grips the box.", ["dalga"]),
+    # Başka yer gerçekten başka bir yerse filmin sesi oraya taşınmaz
+    (KASABA, "Elsewhere, in a quiet kitchen with a wooden table.", "He sits down.", []),
+    (KASABA, "Elsewhere, at the bottom of the deep stone well, round stone walls close on every side.", "He looks up.", []),
+    (KASABA, "Elsewhere, inside the old greenhouse.", "He waters a plant.", []),
+    (SAGANAK, "Elsewhere, in a quiet kitchen with a wooden table.", "He sits down.", []),
+    (SAGANAK, "Elsewhere, on a dusty desert road under a blue sky.", "He walks on.", ["ruzgar"]),
+    (DENIZ, "Elsewhere, on the rocks of a sunny mountain meadow.", "He sits down.", ["kus"]),
+    (SISLI, "Inside the small cabin of the boat.", "He sits down.", []),
+    (SISLI, "Elsewhere, in the narrow street of the town.", "He walks on.", []),
+])
+def test_baska_kosede_cevrenin_sesi_susmaz(dunya, yer, eylem, ses):
+    film = _film((dunya, "He looks around slowly."), (yer, eylem), (dunya, "He walks on slowly."))
+    assert film[1] == ses, film
+    assert film[0] == film[2] != []
+
+
+def test_yagmurdan_iceri_girince_yagmur_disarida_surer():
+    sokak = "Dark cobblestone street at night, wet and reflective, heavy rain falling."
+    kosu, atolye, oda = (sokak, "Soaked, he runs toward the shop lights."), ("Inside the small dark workshop, wooden counters, at night.", "He leans forward."), \
+        ("Inside the dim bedroom, a heavy wooden bed, at night.", "He leans over the bed.")
+    assert _film(kosu, atolye, oda) == [["yagmur"]] * 3
+    ic = o.plan([f"{FENERCI} {y} {e} {MERCEK}" for y, e in (kosu, atolye)])[1]
+    assert ic[0][1] is True and ic[0][2] < -5                                   # duvarın ardından
+    for yer, eylem in (("Inside the small workshop, sunlit wooden counters, in daylight.", "He leans forward."),       # başka gün
+                       ("Inside the small dark workshop, at night.", "The rain has stopped and he breathes."),
+                       ("Inside the deep underground tunnel, at night.", "He walks on.")):
+        assert "yagmur" not in _film(kosu, (yer, eylem))[1], yer
+    assert _film((sokak, "He runs toward the shop lights."), atolye)[1] == []       # ıslandığı yazmıyor: aradan ne kadar geçtiği bilinmiyor
+
+
+def test_kaya_tuneli_ve_yikik_dunya():
+    magara = "Interior of a vast limestone cavern with a pale sand floor."
+    assert _film((magara, "He looks around."), (magara, "He walks on."), ("Inside a narrow rock tunnel at the top of the stairway, rough ochre walls.", "He crawls on."))[2] == ["magara"]
+    assert _film((magara, "He looks around."), (magara, "He walks on."), ("Inside a narrow kitchen, white walls.", "He sits down."))[2] == []
+    yikik, saglam = "Exterior of a ruined metropolitan street, cracked asphalt covered in thick sand.", "Exterior of a wide metropolitan street, clean asphalt."
+    gar = ("Inside the subway station.", "He plays the wooden violin.")
+    assert _film((yikik, "He walks on."), (yikik, "He runs."), gar)[2] == [] and _film((saglam, "He walks on."), (saglam, "He runs."), gar)[2] == ["gar"]
+
+
+@pytest.mark.parametrize("yer,eylem,ses", [
+    ("Elsewhere, in the dry creek bed, under a pale dusty blue sky.", "She steers the horse down the slope toward the creek bed.", ["ruzgar"]),
+    ("A dry creek bed below a wooden bridge.", "Water rushes back, the river roars toward them.", ["dere"]),
+    ("The riverbank with muddy slopes. The rushing river lies on the left, white foamy waves in the water.", "He runs.", ["dere"]),
+    ("A river mouth where the river meets the sea, white foamy waves.", "He runs.", ["dalga"]),
+    ("Elsewhere, out in the choppy dark water below the ice floes.", "He swims.", ["dalga"]),
+    ("Elsewhere, in the churning white foam below the ship.", "He swims.", ["dalga"]),
+    ("Interior of a bustling Roman market hall with stone pillars.", "He hauls the dough.", ["kalabalik"]),
+    ("Interior of an empty Roman market hall with stone pillars.", "He hauls the dough.", []),
+    ("Interior of a dim 17th-century Ottoman tavern, stone floors.", "He holds the barrel.", []),
+    ("Interior of a dim 17th-century Ottoman tavern, stone floors.", "The other customers laugh.", ["lokanta"]),
+    # Uçuşan toz, ufak çizik, sandıktan çıkan gölge eski kenti susturmaz; uçan kent, minyatür ve yanardağ susturur
+    ("Ancient stone city plaza, clear air with floating dust motes.", "He walks.", ["kent"]),
+    ("Ancient stone city plaza.", "Tiny scratches on the glass catch the sun.", ["kent"]),
+    ("Ancient stone city plaza.", "A massive shadow erupts from the chest.", ["kent"]),
+    ("An ancient floating stone city plaza.", "He walks.", []),
+    ("A tiny ancient stone city plaza on a table.", "He walks.", []),
+    ("The ancient stone plaza of a ruined city, paved with cracked grey marble slabs.", "He walks.", ["ruzgar"]),
+    ("A crumbling ancient stone amphitheater.", "He walks.", ["ruzgar"]),
+    ("Interior of a ruined city palace.", "He walks.", []),
+    ("A map of the ruined city on a table.", "He points at it.", []),
+    ("Ancient stone city plaza below a volcano.", "The mountain erupts.", []),
+])
+def test_102_denemede_bulunan_yanlis_sesler(yer, eylem, ses):
+    assert [a for a, *_ in o.sahne_sesleri(yer, eylem)] == ses
+
+
+def test_ucurumun_basinda_guvercin_degil_ruzgar():
+    meydan = "Ancient stone city plaza with cracked cobblestones. The deep drop lies on the left."
+    assert _film((meydan, "He runs."), (meydan, "He clings to a stone on the cliff edge."), (meydan, "He stands up.")) == [["ruzgar"]] * 3
+    assert _film((meydan, "He runs."), (meydan, "He stands up.")) == [["kent"]] * 2
+
+
+@pytest.mark.parametrize("yer,eylem,ses", [
+    ("A steep rocky mountain cliffside during a heavy blizzard, thick snow swirling.", "She holds the lamb amidst the storm.", ["ruzgar"]),
+    ("A narrow snowy mountain road at dusk.", "She carries the dog through the storm.", ["ruzgar"]),
+    ("A caravan camp among the dunes.", "The storm swallows the tents.", ["ruzgar"]),
+    ("A narrow snowy mountain road at dusk.", "Thunder rolls, the storm turns the snow to rain.", ["firtina"]),
+    ("A fishing village.", "The storm tears at her snow-white sail.", ["firtina"]),
+    # Perondaki kamera trenin içinde değildir
+    ("The train station platform is made of polished grey granite.", "The mother steps down. A warm light from the train interior hits them.", ["gar"]),
+    ("The train station platform is made of polished grey granite.", "He leaps onto the roof of the train.", ["tren"]),
+])
+def test_kar_firtinasi_ve_peron(yer, eylem, ses):
+    assert [a for a, *_ in o.sahne_sesleri(yer, eylem)] == ses
+
+
+def test_kalabalik_yakin_planda_susmaz():
+    gar, carsi = "Interior of a massive grand railway station with high vaulted ceilings.", "A wide stone square in an old town."
+    basi, sonu = "He walks through the crowd of people.", "The crowd of passengers parts."
+    assert _film((gar, basi), (gar, "He blows the whistle toy."), (gar, sonu)) == [["kalabalik", "gar"]] * 3
+    assert _film((carsi, basi), (carsi, "The square is empty and silent now."), (carsi, sonu))[1] != ["kalabalik"]
+    assert "kalabalik" not in _film((gar, basi), (gar, "He blows the whistle toy."), (gar, "He sits down."))[1]
