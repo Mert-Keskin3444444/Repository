@@ -427,13 +427,13 @@ export function yanindaOlan(olay, yanlar) {
 const IPUCU_ESYASI = [
   ["tüfe[kğ]", "rifle", "guns?|shotguns?|muskets?"], ["atkı|fular", "scarf", "scarves|shawl|cloth"], ["şapka|kasket", "hat", "caps?|beret|beanie"], ["oyunca[kğ]|bez bebe[kğ]", "toy", "dolls?|teddy|puppet|figurine|model"],
   ["fotoğraf", "photograph", "photos?|pictures?|portraits?|camera"], ["tasma", "collar", "leash|harness"], ["mektu[pb]", "letter", "envelopes?|papers?|notes?"], ["kolye|madalyon", "necklace", "pendants?|lockets?|medallions?|amulets?|chain"],
-  ["yüzü[kğ](?!oyun)", "ring", "band"], ["pusula", "compass", "compasses"], ["harita", "map", "parchment|scroll"], ["defter", "notebook", "books?|diary|journal"], ["kita[pb](?!e)", "book", "notebook|volume|tome"], ["madalya(?!on)", "medal", "medals"],
-  ["fener", "lantern", "lamps?|flashlight|torch|lighthouse"], ["künye", "tag", "tags"], ["eldiven", "glove", "mittens?"], ["bıça[kğ]|hançer", "knife", "knives|daggers?|blades?"], ["baston", "cane", "sticks?|staff"],
+  ["yüzü[kğ](?!oyun|\\p{L}*\\s+parma[kğ])", "ring", "band"], ["pusula", "compass", "compasses"], ["harita", "map", "parchment|scroll"], ["defter", "notebook", "books?|diary|journal"], ["kita[pb](?!e|lı[kğ])", "book", "notebook|volume|tome"], ["madalya(?!on)", "medal", "medals"],
+  ["fener(?!bahçe)", "lantern", "lamps?|flashlight|torch|lighthouse"], ["künye", "tag", "tags"], ["eldiven", "glove", "mittens?"], ["bıça[kğ](?!\\p{L}*\\s+sırt)|hançer", "knife", "knives|daggers?|blades?"], ["baston", "cane", "sticks?|staff"],
   ["düdü[kğ]", "whistle", "whistles"], ["gözlü[kğ]", "glasses", "goggles|spectacles"], ["rozet", "badge", "pins?|brooch"], ["mendil", "handkerchief", "kerchief|cloth"], ["matara", "canteen", "flask|bottle"], ["bilet", "ticket", "slip|paper"],
-  ["(?:cep|kol|köstekli) saat", "watch", "watches|clocks?"], ["anahtar", "key", "keychain|keyring|keyhole|wrench|spanner"], ["zil(?!iyon)|çan(?!a[kğ]|ta|kır)", "bell", "\\w*bells?"], ["kutu(?!p|r)", "box", "\\w*box(?:es)?|case|crate|(?<!(?:his|her|its|their)\\s)chest|package|container"], ["ayakkabı", "shoe", "boots?|sneakers|slippers|sandals"],
-].map(([tr, ad, benzeri]) => [new RegExp(`(?<!\\p{L})(?:${tr})(?![cç][ıiuü])(?!\\p{L}*\\s+ses)`, "u"), new RegExp(`\\b(?:${ad}s?|${benzeri})\\b`, "i"), ad]);
-// Aranan, kaybolan, hatırlanan eşya o sahnede yoktur; çan sesi de görünmez.
-const ORADA_YOK = /(?<!\p{L})(?:kayb|kayıp|ara(?:r|yan|yıp|maya|dığı)|unut|yok(?!uş|sul)|hatırla|hayal|düşün|rüya)/u;
+  ["(?:cep|kol|köstekli) saat", "watch", "watches|clocks?"], ["(?<!elektrik )anahtar", "key", "keychain|keyring|keyhole|wrench|spanner"], ["zil(?!iyon)|çan(?!a[kğ]|ta|kır)", "bell", "\\w*bells?"], ["kutu(?!p|r)", "box", "\\w*box(?:es)?|case|crate|(?<!(?:his|her|its|their)\\s)chest|package|container"], ["ayakkabı", "shoe", "boots?|sneakers|slippers|sandals"],
+].map(([tr, ad, benzeri]) => [new RegExp(`(?<!\\p{L})(?:${tr})(?![cç][ıiuü])(?!l[ıiuü](?!\\p{L}))(?!\\p{L}*\\s+ses)`, "u"), new RegExp(`\\b(?:${ad}s?|${benzeri})\\b`, "i"), ad]);
+// Aranan, bulunamayan, çalınan, özlenen, hatırlanan eşya o sahnede yoktur ("Zili çalar" oradadır); çan sesi de görünmez. "Gözlüklü adam" eşyayı değil kişiyi söyler.
+const ORADA_YOK = /(?<!\p{L})(?:kayb|kayıp|yitir|yitik|ara(?:r|y(?:an|ıp|ış|acak)|ma(?:ya|k)|dı|n(?:an|ıyor|ır|dı))|arıyor|bulam[aı]|bulun(?:amaz|am[ıa]y|mu?yor)|çalın|olma(?:dı[kğ]|ya[nc]|z)|özl[eü]|unut|yok(?!uş|sul)|hatırla|anımsa|hayal|düşün|rüya|yerinde değil)/u;
 const olayinEsyasi = (ipucu, olay) => (ORADA_YOK.test(kucuk(olay)) ? null : IPUCU_ESYASI.find(([tr]) => tr.test(kucuk(ipucu)) && tr.test(kucuk(olay))) || null);
 /** Görüntü yazarına: ipucu eşyasının adı hangi sahnelerin olayında geçiyorsa o prompt'larda görünür. Eşya tanınmıyorsa ya da olaylarda yoksa "". */
 export function ipucuSatiri(ipucu, olaylar) {

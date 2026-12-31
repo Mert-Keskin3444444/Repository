@@ -558,6 +558,13 @@ test("finalin dayandığı ipucu eşyası olayda yazıyorsa karede de görünür
   ]) assert.equal(ipucuGorunmeyen(ipucu, olay, gorunen, "", filmde), "", olay);
   assert.equal(ipucuGorunmeyen("Duvardaki eski fener", "Madenci feneri yere bırakır.", `${KOSAR} Soft light hits his chest.`), "the lantern");
   assert.equal(ipucuGorunmeyen("Dedesinin tahta kutusu", "Çocuk kutuyu göğsüne bastırır.", "He runs, arms against his chest."), "the box");
+  // Denetimin örnekleri (#854): orada olmayan eşya kahramanın eline yazılmaz.
+  for (const [ipucu, olay] of [
+    ["Kaptanın pusulası", "Kaptan pusulasını arıyor."], ["Kaptanın pusulası", "Kaptan pusulasını arıyordu."], ["Kaptanın pusulası", "Kaptan pusulasının arayışında yürür."], ["Kaptanın pusulası", "Kaptan pusulasını bulamaz."], ["Kaptanın pusulası", "Kaptan pusulasını bulamayınca durur."],
+    ["Kadının yüzüğü", "Kadın yüzüğünün çalındığını anlar."], ["Kadının yüzüğü", "Kadın çalınan yüzüğün izini sürer."], ["Kızın kolyesi", "Kız kolyenin olmadığını görür."], ["Çocuğun atkısı", "Çocuk atkısını özler."], ["Evin anahtarı", "Adam elektrik anahtarına basar."],
+    ["Dedenin kitabı", "Kız kitaplığın önünde durur."], ["Avcının bıçağı", "Avcı bıçak sırtı kayalıkta yürür."], ["Adamın gözlüğü", "Gözlüklü adam kapıya koşar."], ["Madencinin feneri", "Çocuk Fenerbahçe formasıyla koşar."], ["Kadının yüzüğü", "Kadın yüzük parmağını sarar."],
+  ]) assert.equal(ipucuGorunmeyen(ipucu, olay, KOSAR), "", olay);
+  for (const [ipucu, olay, ad] of [["Kulenin çanı", "Çırak çanı çalar.", "the bell"], ["Kapının zili", "Postacı zili çalar.", "the bell"], ["Kaptanın pusulası", "Kaptan arada bir pusulasına bakar.", "the compass"], ["Dedenin kitabı", "Kız kitabı göğsüne bastırır.", "the book"], ["Avcının bıçağı", "Avcı arabadan bıçağını alır.", "the knife"]]) assert.equal(ipucuGorunmeyen(ipucu, olay, KOSAR), ad, olay);
   assert.equal(ipucuGorunmeyen("Yoksul kızın kolyesi", "Yoksul kız kolyesini sıkar.", KOSAR), "the necklace");
   // Görüntü yazarı baştan uyarılır; yine unutursa o sahne düzeltmeye gider.
   assert.match(ipucuSatiri(TUFEK, [KOSU, "Tüfeklerini yere fırlatırlar.", "Tilkiyi çekerler."]), /^İpucu eşyası \(rifle\) 1\. ve 2\. sahnenin olayında geçiyor/);
