@@ -244,6 +244,11 @@ test("iki kişi tek \"ikinci\" alanına yazıldıysa adları ve tarifleriyle ayr
   assert.match(son, /Second character: the villager, a sturdy man in a tan linen shirt\. Third character: the ranger, a young ranger in a forest green heavy wool jacket/);
   assert.ok(!/Third character/.test(film({ ad: AD, tarif: "two sturdy men in tan linen shirts and dark wool trousers" })));
   assert.ok(!/Third character/.test(film({ ad: "the villager", tarif: "a sturdy man in a tan linen shirt and a dark green wool jacket" })));
+  // "the assistant and son", tek genç adam tarifi (31 Aralık): iki kişiden biri filmden düşer, düzeltme turu ayrı yazdırır.
+  const GENC = "a young man in his 30s, short dark hair, tan skin, wearing a coarse tan canvas vest over a cream linen shirt";
+  const kusuru = (ikinci, ucuncu) => olc(paket([SAHNELER[0], "He lifts the pot beside the son, shoulders straining under the weight. A waist-up medium shot follows them at eye level.", SAHNELER[2]], { ikinci, ucuncu })).kusurlar.some((k) => /iki ayrı kişiyi tek adla/.test(k));
+  assert.ok(kusuru({ ad: "the assistant and son", tarif: GENC }));
+  for (const [ad, tarif, ucuncu] of [["the son", GENC], ["the black and white cat", "a small black and white cat with green eyes and a long bushy tail"], [AD, "two sturdy men in tan linen shirts and dark wool trousers"], ["the assistant and son", GENC, { ad: "the dog", tarif: "a small brown terrier with wiry fur and floppy ears" }]]) assert.ok(!kusuru({ ad, tarif }, ucuncu), ad);
 });
 
 test("aynı yüklemde iki soru sözü kalmaz (\"nasıl kurtarabilir mi?\"); \"mühürü\" \"mührü\" olur, \"omuz omuza\" kalır", () => {
