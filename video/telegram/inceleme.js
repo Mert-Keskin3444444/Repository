@@ -54,7 +54,7 @@ export const KUSURLAR = {
   },
   eylem: {
     ad: "sahnedeki iş tarif edildiği gibi yapılmıyor",
-    en: "the action the narration names never reaches its target or result: the tool does not touch the thing it should hit, or the character stops and stares into the camera instead",
+    en: "the action the narration names never reaches its target or result: the tool does not touch the thing it should hit",
     care: ["Her sahnede tek hareket olsun: insan yürüsün, çeksin ya da itsin; hayvan koşsun, atlasın, uçsun.", "İş, kahramanın sürdürdüğü anda ve bütün bedeniyle gösterilsin; başlangıcını ve sonucunu söz anlatsın."],
   },
   ayni_kadraj: {
@@ -76,6 +76,11 @@ export const KUSURLAR = {
     ad: "sırtı dönük kahraman kameraya dönüyor",
     care: ["İlk sahne üç çeyrek önden açılsın; kahraman bütün sahnelerde yandan ya da önden görünsün.", "Kahraman her sahnede başından sonuna aynı yöne ilerlesin, ilk sahne üç çeyrek önden açılsın."],
   },
+  bakis: {
+    ad: "kişi işini bırakıp kameraya bakıyor",
+    en: "a character stops what they are doing and stares into the camera although the narration does not ask for it",
+    care: ["Kahraman sahne boyunca yaptığı işe ya da gittiği yere baksın.", "Kahraman üç çeyrek önden görünsün, yüzü olayın olduğu yöne dönük kalsın."],
+  },
   kadraj: {
     ad: "kahramanın başı kadrajdan çıkıyor",
     en: "the main character's head is in the first frame but the last frame shows only the torso, legs or feet",
@@ -92,7 +97,7 @@ export const KUSURLAR = {
   atlama: { ad: "sahnenin ortasında görüntü atlıyor" },
 };
 // Kusurun nottan götürdüğü: hikâyeyi bozan ve gözü tırmalayan çok, yalnız süsü bozan az.
-const AGIRLIK = { yuz: 16, atlama: 14, gorunum: 13, ten: 12, el: 12, renk: 12, soz_uyusmuyor: 12, fazla_kisi: 10, karanlik: 9, donuk: 9, esya: 8, eylem: 7, kadraj: 10, ayni_kadraj: 6, yazi: 5, donen: 4 };
+const AGIRLIK = { yuz: 16, atlama: 14, gorunum: 13, ten: 12, el: 12, renk: 12, soz_uyusmuyor: 12, fazla_kisi: 10, karanlik: 9, donuk: 9, esya: 8, eylem: 7, kadraj: 10, bakis: 7, ayni_kadraj: 6, yazi: 5, donen: 4 };
 const IKINCI_GOZ = new Set(["el", "yuz"]); // görsel modelin bunlardaki sözü kesin sayılmaz
 
 // Poddaki denetçinin adları (video/otonom_denetci.py) ve üretim notlarının sözleri (otonom_uretim.py, otonom_klip_denetimi.py)
@@ -102,7 +107,7 @@ export const DENETCI = {
   cins: "gorunum", cocuk: "gorunum", cikan: "gorunum", ters: "gorunum", yuz: "gorunum", goz: "gorunum", tur: "gorunum", bas: "gorunum",
   bacak: "gorunum", bassiz: "gorunum", ten: "ten",
 };
-const NOTLAR = [[/kameraya dön/, "donen"], [/başı kadrajdan çık/, "kadraj"], [/hiç kıpırdamıyor/, "donuk"], [/renkler patlıyor/, "renk"], [/başka görüntüye atlıyor/, "atlama"]];
+const NOTLAR = [[/kameraya dön/, "donen"], [/başı kadrajdan çık/, "kadraj"], [/başka bir şeye dönüş/, "esya"], [/bırakıp kameraya bak/, "bakis"], [/hiç kıpırdamıyor/, "donuk"], [/renkler patlıyor/, "renk"], [/başka görüntüye atlıyor/, "atlama"]];
 
 const oku = async (o) => ({ videolar: [], dersler: {}, tutan: {}, ...(await o.a.kvGet(o.env, "inceleme", null, "json")) });
 const yaz = (o, k) => o.env.CHAT_MEMORY.put("inceleme", JSON.stringify(k));
