@@ -446,6 +446,23 @@ test("işi biten pod kendini kapatamazsa bot kapatır; işi olan ya da deneme po
   assert.ok(!durdu(await dondu({ pods: [pod({ name: "kalite-kiyas" })] })));
 });
 
+test("denemeden sonra ek çizim yapan pod yarıda kapatılmaz, süresi dolunca kapatılır", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: Date.parse("2026-12-28T09:00:00Z") });
+  const b = kur({ pods: [pod()] });
+  const durdu = () => b.kayit.runpod.some((g) => g.islem === "durdur");
+  await b.api("/kuyruk_api/done", { nabiz: "mesgul_p1" });
+  for (let dk = 0; dk < 45; dk += 15) {
+    await b.api("/kuyruk_api/done", { nabiz: "p1" });
+    await b.tur();
+    assert.ok(!durdu(), `${dk}. dakika`);
+    zaman(t, 15 * DK);
+  }
+  assert.doesNotMatch(b.metinler(), /ALARM/);
+  await b.api("/kuyruk_api/done", { nabiz: "p1" }); // program yaşıyor ama pod kapanmadı
+  await b.tur();
+  assert.ok(durdu());
+});
+
 test("bot kendiliğinden pod açmaz: kuyrukta iş olsa da iki gün boyunca Mert'in düğmesini bekler", async (t) => {
   t.mock.timers.enable({ apis: ["Date"], now: Date.parse("2026-12-28T09:00:00Z") });
   const b = kur({ kv: { yt_upload_mode: "auto", uret_kuyruk: [{ id: "mert1", konu: "x", baslik: "Mert'in işi" }] } });

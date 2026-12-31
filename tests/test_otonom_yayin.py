@@ -813,6 +813,64 @@ def test_her_isin_gunlugu_kapanmadan_ayrilir(daemon):
     assert olay == ["önceki açılış", "a1", "gönder", "kapat"]
 
 
+def _kiyasli_kosu(daemon, tmp_path, betik, deneme=True, gelen=()):
+    """Deneme işi biter, ardından cosmos.py yerine verilen betik koşar. gelen: betik koşarken kuyruğa düşen işler."""
+    olay, kuyruk, hazir = [], [{"id": "a1", **({"deneme": True} if deneme else {})}], tmp_path / "basladi"
+    (tmp_path / "cosmos.py").write_text(f"import os, pathlib, sys, time\npathlib.Path({str(hazir)!r}).write_text(sys.argv[1])\n{betik}\n")
+    daemon.setattr(d, "KIYAS", str(tmp_path / "cosmos.py"))
+    daemon.setattr(d, "POLL_SEC", 0.05)
+    daemon.setenv("MERT_IS_ID", "a1")
+    daemon.setattr(d, "son_aktivite", lambda: 0.0)
+    daemon.setattr(d, "IDLE_STOP_SEC", -1)
+    daemon.setattr(d, "bildir", lambda p, deneme=3: olay.append(p.get("nabiz") or p.get("ilerleme") or "haber") if "kapaniyor" not in p and "id" not in p else True)
+
+    def oku():
+        if gelen and hazir.exists():
+            kuyruk.extend(gelen)
+            gelen.clear()
+        return {"queue": list(kuyruk)}
+
+    def is_yap(job, mod, dil):
+        olay.append((job["id"], d.os.environ["MERT_DENEME"]))
+        d.isi_bitir({"id": job["id"], "message": ""})
+
+    daemon.setattr(d, "fetch_queue", oku)
+    daemon.setattr(d, "process_job", is_yap)
+    daemon.setattr(d.arsiv_gonder, "yarim_gunlugu_birak", lambda: None)
+    daemon.setattr(d.arsiv_gonder, "gunluk_birak", lambda jid: olay.append(f"günlük {jid}"))
+    daemon.setattr(d.arsiv_gonder, "bekleyenleri_gonder", lambda: olay.append("arşiv"))
+    daemon.setattr(d, "terminate_self_pod", lambda: olay.append("kapat") or True)
+    d.main()
+    return olay, hazir
+
+
+@pytest.mark.parametrize("betik,sinir,haber", [("print('ILERLEME=çiziyor')", 40, []), ("raise SystemExit(3)", 40, []), ("time.sleep(60)", 0.5, ["mesgul_P", "haber"])])
+def test_denemeden_sonra_kiyas_bir_kez_kosar_ve_pod_yine_kapanir(daemon, tmp_path, betik, sinir, haber):
+    """Kıyas bitse de çökse de takılsa da pod kapanır; deneme videosu ondan önce arşive gider, "ilerleme" botu yeniden üretim sandırmaz."""
+    daemon.setattr(d, "KIYAS_SEC", sinir)
+    daemon.setattr(d, "KIYAS_HABER_SEC", 0.1 if haber else 60)
+    olay, hazir = _kiyasli_kosu(daemon, tmp_path, betik)
+    assert olay == [("a1", "1"), "günlük a1", "arşiv", *haber, "günlük a1", "arşiv", "kapat"]
+    assert hazir.read_text() == "a1"
+
+
+def test_kiyas_mertin_isini_bekletmez(daemon, tmp_path):
+    t0 = d.time.time()
+    olay, _ = _kiyasli_kosu(daemon, tmp_path, "time.sleep(60)", gelen=[{"id": "mert"}])
+    assert d.time.time() - t0 < 20
+    assert olay[3:] == ["günlük a1", ("mert", ""), "günlük mert", "arşiv", "kapat"]
+
+
+def test_kiyas_yalniz_denemede_kosar(daemon, tmp_path):
+    olay, hazir = _kiyasli_kosu(daemon, tmp_path, "", deneme=False)
+    assert olay == [("a1", ""), "günlük a1", "arşiv", "kapat"] and not hazir.exists()
+
+
+def test_bot_kiyas_bitmeden_podu_kapatmaz():
+    js = Path(d.__file__).with_name("telegram") / "kapanma.js"
+    assert int(re.search(r"MESGUL_MS = (\d+) \* 60000", js.read_text(encoding="utf-8"))[1]) * 60 > d.KIYAS_SEC
+
+
 @pytest.mark.parametrize("kod,deneme", [(503, 3), (400, 1)])
 def test_yalniz_gecici_hata_yeniden_denenir(kod, deneme):
     n = []

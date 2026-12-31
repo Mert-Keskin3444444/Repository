@@ -12,6 +12,7 @@ const EN_COK_SN = 3600;
 const HAZIR = [30, 60, 120, 300, 600, 1800];
 const ISTEM = "⏱ Pod boşta kaç saniye ya da dakika beklesin?";
 const PAY_MS = 12 * 60000; // zamanlayıcı 15 dakikada bir bakar: pod kendi süresinin üstüne en az bir tur bekler, arşive yollanan video yarım kalmaz
+const MESGUL_MS = 45 * 60000; // denemeden sonraki ek çizim en çok 40 dakika sürer (otonom_daemon.py KIYAS_SEC); pod başlarken bir kez haber verir
 
 export const bostaSn = async (env, kvGet) => Number(await kvGet(env, KAYIT)) || VARSAYILAN_SN;
 export const sureAdi = (sn) => (sn < 60 || sn % 60 ? `${sn < 60 ? "" : `${Math.floor(sn / 60)} dk `}${sn % 60} sn` : `${sn / 60} dk`);
@@ -100,6 +101,7 @@ export async function bostaKalaniKapat(o, pods, isVar) {
     }
     if (!ilk) await env.CHAT_MEMORY.put(k, String(Date.now()), { expirationTtl: 86400 });
     if (!ilk || Date.now() - ilk < PAY_MS + (await bostaSn(env, a.kvGet)) * 1000) continue; // kendi kapanması beklenir
+    if (Date.now() - Number(await a.kvGet(env, `pod_nabiz:mesgul_${p.id}`, "0")) < MESGUL_MS) continue;
     const { ok, hata } = await podDurdur(env, p.id);
     if (ok) await env.CHAT_MEMORY.delete(k);
     await a.tgCall(env.TELEGRAM_BOT_TOKEN, "sendMessage", {

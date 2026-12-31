@@ -48,6 +48,9 @@ EN_FAZLA_DENEME = 2
 # Takilan render/ffmpeg podu saatlerce acik tutmasin: bir isin toplam sure siniri
 IS_SINIRI_SEC = int(os.environ.get("MERT_IS_SINIRI_SEC", "10800"))
 SES_ORNEGI_SEC = 1500
+KIYAS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "runpod", "cosmos.py")
+KIYAS_SEC = 40 * 60     # telegram/kapanma.js MESGUL_MS bundan uzundur: bot podu ek çizimin ortasında kapatmaz
+KIYAS_HABER_SEC = 60    # daha önce koştuysa hemen çıkar: o zaman ne bota ne Mert'e haber gider
 NABIZ_SEC = 600
 _is_bitis = float("inf")
 _yazilamayan: dict = {}      # disk dolu/salt okunurken yazılamayan iş durumları
@@ -715,6 +718,46 @@ def _yayinla_ve_bitir(job: dict, metin: dict, yt_mode: str, mp4_path: str | None
     return str(yayin["video_id"]) if yayin.get("ok") else ""
 
 
+def _motor_kiyasi(jid: str) -> None:
+    """Denemenin videosu yayına ve arşive gittikten sonra aynı kareler başka bir motora da çizdirilir (runpod/cosmos.py). Kuyruğa iş düştüğü
+    an ve süre dolunca kesilir: Mert'in videosu onu beklemez, pod da onun yüzünden açık kalmaz."""
+    if not os.path.isfile(KIYAS):
+        return
+    os.environ.pop("MERT_IS_ID", None)      # biten işin adıyla ilerleme gitmesin: bot onu yeniden "üretiliyor" sayardı
+    t0, neden, soylendi = time.time(), "süre doldu", False
+    try:
+        proc = subprocess.Popen([sys.executable, KIYAS, jid], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
+                                text=True, errors="replace", env={**os.environ, "PYTHONUNBUFFERED": "1"}, start_new_session=True)
+    except OSError as exc:
+        print(f"[kiyas] başlamadı: {type(exc).__name__}", flush=True)
+        return
+    okuyucu = threading.Thread(target=_ciktiyi_aktar, args=(proc.stdout, collections.deque(maxlen=1)), daemon=True)
+    okuyucu.start()
+    try:
+        while time.time() - t0 < KIYAS_SEC:
+            try:
+                neden = f"bitti, rc={proc.wait(timeout=POLL_SEC)}"
+                break
+            except subprocess.TimeoutExpired:
+                if _bekleyen_is_var():
+                    neden = "kuyruğa iş geldi"
+                    break
+                if not soylendi and time.time() - t0 >= KIYAS_HABER_SEC:
+                    soylendi = True
+                    bildir({"nabiz": f"mesgul_{RUNPOD_POD_ID}"}, deneme=2)
+                    bildir({"message": f"🔬 Deneme videosu bitti. Pod aynı sahneleri ikinci bir motora da çizdiriyor, en çok {KIYAS_SEC // 60} dakika sürer, sonra kapanır. "
+                                       "Üret'e basarsan bunu bırakıp senin videona geçer."}, deneme=1)
+    finally:
+        try:
+            os.killpg(proc.pid, signal.SIGKILL)
+        except (ProcessLookupError, PermissionError):
+            pass
+        proc.wait()
+        okuyucu.join(timeout=10)
+    print(f"[kiyas] #{jid}: {neden}, {time.time() - t0:.0f} sn", flush=True)
+    arsiv_gonder.gunluk_birak(jid)      # günlük kıyasın satırlarıyla bir daha gider
+
+
 def son_aktivite() -> float:
     """Podda calisan uretim sureci varsa simdiyi, yoksa en son yazilan cikti dosyasinin zamanini dondurur."""
     try:
@@ -745,6 +788,7 @@ def main() -> None:
         raise SystemExit("RUNPOD_API_KEY ortam degiskeni eksik!")
     son_is = time.time()
     kapanis_denemesi = 0
+    kiyas = ""      # son iş denemeyse onun kimliği
     print(f"[daemon] basladi: pod {RUNPOD_POD_ID or '?'}, bosta {IDLE_STOP_SEC} sn sonra kapanir", flush=True)
     silinen = eski_ara_dosyalari_sil()
     if silinen:
@@ -765,6 +809,7 @@ def main() -> None:
             job = siradaki_is([*(data.get("queue") or []), *diskteki_isler()])
             if job:
                 print(f"[daemon] is basladi: #{job.get('id')} {job.get('baslik') or job.get('konu')}", flush=True)
+                os.environ["MERT_DENEME"] = "1" if job.get("deneme") else ""
                 try:
                     process_job(job, str(data.get("yt_upload_mode", "manuel")), data.get("diller") or [data.get("dil")])
                 except Exception as exc:
@@ -775,9 +820,14 @@ def main() -> None:
                         kayit["hata"] = f"{type(exc).__name__}: {exc}"[:300]
                         _durum_yaz(durum)
                 arsiv_gonder.gunluk_birak(str(job.get("id", "")))
+                kiyas = str(job.get("id", "")) if job.get("deneme") else ""
                 son_is = time.time()
                 continue
             arsiv_gonder.bekleyenleri_gonder()      # kuyruk boş: üretim ve yayın bitti, boşta sayacı bundan etkilenmez
+            if kiyas:
+                jid, kiyas = kiyas, ""
+                _motor_kiyasi(jid)
+                continue        # önce kuyruğa bakılır, çıkan dosyalar sonra arşive gider
         except Exception as exc:
             print(f"[daemon] kuyruga ulasilamadi: {type(exc).__name__}: {exc}")
             sinir = max(bosta, ERISIM_YOK_STOP_SEC)
