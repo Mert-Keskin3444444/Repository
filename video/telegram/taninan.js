@@ -57,7 +57,7 @@ export const TANINANLAR = [
   },
   {
     ad: "Nasreddin Hoca", cag: "nasreddin hoca", rivayet: "bir Nasreddin Hoca fıkrası", kalip: ["nasr?ett?d?d?in|nasreddin|nasrettin", "ters\\p{L}*"], serbest: "nasre|hoca|eşe[kğ]|ters|bin|neden|niçin|niye",
-    olgular: ["Nasreddin Hoca eşeğine ters binmiş gidiyordu, herkes ona bakıyordu", "Görenler Hoca'nın şaşırdığını sandı", "Hoca düz binse arkasından gelenlere sırtını dönmüş olacaktı", "Onlar öne geçse bu kez Hoca'ya sırtlarını döneceklerdi", "Nasreddin Hoca ters binince arkadan gelenlerle yüz yüze gitti"],
+    olgular: ["Nasreddin Hoca eşeğine ters binmiş gidiyordu, herkes ona bakıyordu", "Görenler Hoca'nın şaşırdığını sandı", "Hoca düz binse arkasından gelenlere sırtını dönmüş olacaktı", "Onlar öne geçse bu kez Hoca'ya sırtlarını döneceklerdi", "Nasreddin Hoca, arkadan gelenlere sırtını dönmemek için ters binmişti"],
     kaynak: ["https://acikders.ankara.edu.tr/mod/resource/view.php?id=144385", "https://dergipark.org.tr/tr/pub/millifolklor/article/1245970"],
   },
 ].map((x) => ({ ...x, kalip: x.kalip.map(soz), serbest: new RegExp(`^(?:${x.serbest})`, "u") }));
@@ -76,7 +76,7 @@ const TARIH = "Konu bilinen bir tarihe dayanıyor: kişi, çağ ve bilinen sonu�
 const MASAL = "Konu herkesin bildiği bir masaldır: kahramanın huyu ve masalın bilinen yanı değişmez.";
 const HOCA = "Nasreddin Hoca hazırcevap ve sevecendir; final onun beklenmedik ama kendi içinde mantıklı, güldüren cevabıdır, kimse aşağılanmaz.";
 export const CAGLAR = [
-  ["(?:fatih sultan|fatih(?!a)(?=.*(?:feth|fetih|gemi\\p{L}* (?:\\p{L}+ )?karadan|surlar|kuşat))|sultan mehmet|istanbul'?un fethi|ulubatlı hasan)", '1453 baharı: taş surlar, kürekli ahşap kadırgalar, tunç toplar, sarık, kaftan, zincir zırh, sivri çelik miğfer; fes, üniforma, tüfek yok. Padişah "a 21-year-old man with a short dark beard, an aquiline nose, a large white turban and a crimson kaftan"', TARIH],
+  ["(?:fatih sultan|fatih(?!a)(?=.*(?:feth|fetih|gemi\\p{L}* (?:\\p{L}+ )?karadan|surlar|kuşat))|sultan mehmet|istanbul'?un fethi|ulubatlı hasan)", '1453 baharı: taş surlar, kürekli ahşap kadırgalar, tunç toplar, sarık, kaftan, zincir zırh, sivri çelik miğfer; tüfek yok. Karadan giden gemiyi yüzlerce asker halatla çeker, gemi yağlı kütükte kayar. Padişah "a 21-year-old man with a short dark beard, an aquiline nose, a large white turban and a crimson kaftan"', TARIH],
   ["(?:seyit onbaşı|koca seyit|çanakkale (?:savaş|zafer|cephe|geçilmez)|gelibolu(?=.*(?:savaş|siper|cephe|asker))|conkbayır|anzak)", '1915 Çanakkale: haki yün üniforma, kumaş başlık, dolak sarılı bacaklar, toprak siper, kıyıda toprak tabyada büyük demir top, ufukta gri çelik zırhlılar; çelik miğfer ve yeni silah yok', TARIH],
   ["(?:kurtuluş savaş|kuva-?y|milli mücadele|şerife bacı|kara fatma|sakarya (?:savaş|meydan)|büyük taarruz|kağnı\\p{L}* (?:\\p{L}+ ){0,2}?(?:cephane|mermi))", '1921 Anadolu\'su: tekerleği som ahşap kağnı, iki öküz, ahşap cephane sandıkları, baş örtüsü, yamalı yün yelek, şalvar, çarık, toprak yol; motorlu araç, elektrik direği yok', TARIH],
   ["(?:hezarfen|evliya çelebi)", '1630\'ların İstanbul\'u: ahşap evler, kürekli kayıklar, sarık, kaftan; Galata Kulesi "a tall round stone tower with a conical lead roof"; uçan kişinin kanatları "two large eagle-shaped wings of wood and stretched cloth strapped to his arms"', TARIH],
@@ -134,6 +134,7 @@ export const VARLIKLAR = [
   ["(?:poseidon|neptün(?! gezegen))", 'Poseidon uzun beyaz sakallı, iri yarı, göğsüne kumaş atılı bir adamdır, elinde üç dişli uzun bir mızrak vardır; denizden belinden yukarısı çıkar, dalgalar kolunun yönüne kalkar'],
   ["zeus", 'Zeus beyaz sakallı, güçlü, beyaz kumaşa sarılı bir adamdır, elinde parlayan bir şimşek tutar; bulutların üstündeki mermer sütunların önünde durur'],
   ["noel baba", 'Noel Baba beyaz sakallı, tombul, yuvarlak gözlüklü yaşlı bir adamdır: beyaz kürk kenarlı kırmızı palto ve başlık, siyah kemer, siyah çizme, sırtında kahverengi çuval; kızağını ren geyikleri çeker'],
+  ["(?<!mutfak )(?<!temizlik )robot(?!ik|\\p{L}* (?:süpürge|kol))", 'robotun tarifi, kahraman değilse "ikinci" alanında, boyu, gövdesinin rengi ve gözlerinin ışığıyla yazılır ("a human-sized dented grey steel robot with a round head and two glowing amber eyes"); derisi, dudağı ve dişi yoktur; işi olan her sahnede yalnız eli değil bütün bedeni görünür'],
   ["cadı(?!r)", 'cadı sivri siyah şapkalı, koyu yün pelerinlidir; süpürgeyle uçarken sapa ata biner gibi oturur ve iki eliyle sapı tutar'],
 ].map(([a, b]) => [soz(a), b]);
 // "Köylülerin hayalet sandığı ışık": seyircinin yanlış sandığı varlık çizilmez.

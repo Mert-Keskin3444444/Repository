@@ -2756,6 +2756,13 @@ test("çok kısa yazılan konu eksiğini tamamlar, iş emri olan konu da işin d
   assert.ok(h.includes('SENİN konun: "İki adam dövüşüyor."')); // konu videonun tarifi değil, olayın kendisidir
   assert.ok(e && h.includes("İŞ EMRİ") && h.includes("Konu kısa yazılmış") && h.includes("aralarında bir kol boyu mesafeyle"));
   assert.ok(g.includes("aralarında bir kol boyu mesafeyle"));
+  // Veren ile alanı değiştiren iş emri düzelir: olay, konuyu yazanın kendi cümlesidir. Emir ayrıntı eklediyse ya da olay birden çoksa dokunulmaz.
+  const [r] = await yazdir("kız çocuğu ağlayan robota çiçek veriyor", { ...bos, kisiler: [{ ad: "kız çocuğu" }, { ad: "robot" }], olaylar: ["Ağlayan robot, kız çocuğuna çiçek veriyor."], ozet: "Bir kız çocuğunun, ağlayan bir robota çiçek verdiği anı konu alan kısa bir video." });
+  assert.ok(r.includes('SENİN konun: "Kız çocuğu ağlayan robota çiçek veriyor."') && r.includes("1) Kız çocuğu ağlayan robota çiçek veriyor.") && !r.includes("kız çocuğuna çiçek"));
+  const [k] = await yazdir("iki adam dövüşüyor çok heyecanlı olsun", { ...bos, kisiler: [{ ad: "iki adam" }], olaylar: ["İki adam dövüşüyor."], ozet: "İki adam sokakta heyecanla dövüşüyor." });
+  assert.ok(k.includes("1) İki adam dövüşüyor.") && !k.includes("dövüşüyor çok heyecanlı olsun."));
+  const [c] = await yazdir("köpek kediyi kovalıyor, sonra kedi ağaca çıkıyor", { ...bos, kisiler: [{ ad: "köpek" }, { ad: "kedi" }], olaylar: ["Kedi köpeği kovalıyor.", "Kedi korkup ağaca çıkıyor."], ozet: "Bir kedinin köpeği kovalaması ve ağaca çıkması anlatılıyor." });
+  assert.ok(c.includes("1) Köpek kediyi kovalıyor.\n2) Kedi korkup ağaca çıkıyor.") && !c.includes("Kedi köpeği"));
   // Kişisi yazılmayan konuda "başkası eklenmez" denmez: olayı yaşayan biri gerekir.
   const [d] = await yazdir("deprem oluyor evde", { ...bos, olaylar: ["Evde deprem oluyor."], ozet: "Bir evde deprem oluyor." });
   assert.ok(d.includes("tek bir kahraman ve belirli tek bir yer seç") && !d.includes("Kişiler ve yerler iş emrindekilerdir"));

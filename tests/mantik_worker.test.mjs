@@ -821,6 +821,9 @@ test("direksiyondaki kahraman aracın içindedir; araçtan inen, oyuncak araba s
   const yaz = (sahneler, ek = {}) => direksiyonda({ karakter: "A man in his 30s, navy shirt", dunya: YOL, nesne: TAKSI, ...ek, sahneler: sahneler.map((prompt) => ({ yer: "", prompt })) });
   const x = yaz(["He swerves the taxi sharply from right to left toward the empty lane, his body jolting. The tires screech against the asphalt. The taxi sits in the center. Three-quarter front tracking shot, eye-level, moving back in front of him at driving speed.",
     "He slams the brakes hard, eyes widening. White smoke billows from the taxi behind him. Close-up of the face."]);
+  // "The camera is seen from the passenger side" kamera çizdirir, "windshield behind him" ön camı arkaya koyar (163. deneme).
+  const kamerali = "He grips the steering wheel with both sides of his body leaning forward. Rain runs down the windshield behind him. A close-up of the face. The camera is seen from the passenger side.";
+  assert.equal(yaz([kamerali, "He turns the steering wheel."]).sahneler[0].prompt, "He grips the steering wheel with both hands, his body leaning forward. Rain runs down the rear window behind him. Waist-up medium shot seen from the passenger side, eye-level, gentle push-in, the steering wheel in front of him.");
   assert.equal(x.dunya, "The front seat of a yellow taxi, the black steering wheel and the dashboard in front. Behind the windows, urban asphalt road with yellow lane markings; the glass skyscrapers, the empty lane. Midday");
   assert.equal(x.nesne, null);
   assert.equal(x.sahneler[0].prompt, "He steers the taxi sharply, his body jolting. Three-quarter front shot, eye-level, seen from the passenger side, the steering wheel in front of him.");
