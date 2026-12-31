@@ -920,6 +920,23 @@ def _bassiz_sorusu(ozel: str) -> list[tuple[str, str | int, bool]]:
     return [] if _BASI_GIZLI.search(ozel) or _GORUNMEZ.search(ozel) else [("bassiz", BASSIZ, True)]
 
 
+# İki büyüğün elden ele verdiği eşya aralarındaki çocuğun yüzü hizasındadır: gemi maketi yedi çizimin beşinde oğlanın gözlerini ya da bütün yüzünü örttü, yerini
+# anlatan beş söz de tutmadı (31 Aralık, 21:00 provası). "evet" örtülen beş karede 0,35-0,87, yüzü görünen 27 karede en çok 0,13.
+ORTULEN_YUZ = "Is the face of the {} hidden behind an object?"
+_YUZUNU_ORTER = re.compile(r"\b(?:hid(?:es?|ing|den)|peek\w*|peer\w*|behind|cover\w*|mask\w*|veil\w*|visor|helmet|binoculars|spyglass|telescope|magnifying|camera\s+to|mirror|umbrella|drink\w*|sip\w*|gulp\w*|blow\w*|bit(?:es?|ing)|"
+                           r"eat\w*|smell\w*|sniff\w*|kiss\w*|hug\w*|embrac\w*|read\w*|sleep\w*|asleep|bow(?:s|ing)|under(?:neath)?|inside|back\s+to|turn\w*\s+away|to\s+(?:(?:his|her|its|their|the)\s+)?(?:[\w-]+['’]s\s+)?"
+                           r"(?:eyes?|lips|mouth|nose|face|cheeks?|forehead|ears?|head)|(?:over|against|into|on|onto)\s+(?:his|her)\s+(?:head|face|eyes))\b", re.I)
+
+
+def _ortulen_yuz(bas: str, ozel: str, kisiler, nesne: str) -> list[tuple[str, str | int, bool]]:
+    """Başkasıyla aynı karedeki çocuğun yüzü olaydaki eşyanın arkasında mı kalmış? Aynı adla anılan iki çocukta hangisi olduğu belli değildir."""
+    olay = " ".join(k.olaylar(ozel))
+    if not nesne or not k._gecer(nesne, olay) or k._kadraj_no(ozel, bas) in (0, k.AYRINTI) or _YUZUNU_ORTER.search(olay) or sum(_insan(x) == 1 for x in kisiler if x) < 2:
+        return []
+    adlar = [m[0].lower() for x in kisiler if x and k.cocuk_mu(x) and (m := re.search(r"\b(?:boy|girl)\b", (k._cumleler(x) or [""])[0], re.I))]
+    return [("bas", ORTULEN_YUZ.format(ad), False) for ad in dict.fromkeys(adlar) if adlar.count(ad) == 1]
+
+
 def _uzuv_sorusu(bas: str, ikinci: str = "") -> list[tuple[str, str | int, bool]]:
     return [("uzuv", UZUV.format(k._ad(bas)), False)] if k._uzuvsuz(bas) and not ikinci and not k.COGUL.match(bas) else []
 
@@ -1174,6 +1191,7 @@ def sahne_sorulari(bas: str, ozel: str, ikinci: str = "", nesne: str = "", son: 
     if ucuncu and ikinci and bas:
         s = _uclu_sorulari(bas, ozel, ikinci, ucuncu, sahne_sorulari(bas, ozel, ikinci, nesne, son), sahne_sorulari(bas, ozel, ucuncu, nesne, son))
         s = [x for i, x in enumerate(s) if x[0] != "eylem" or not i] + _oteki_isler(bas, k.tek_olcek(ozel, bas), ikinci, ucuncu)
+        s = [x for x in s if x[0] != "bas"] + _ortulen_yuz(bas, k.tek_olcek(ozel, bas), (bas, ikinci, ucuncu), nesne)
         return [("eylem", re.sub(r'"(.+)"', lambda m: f'"{_adi_kim(m[1], bas, ikinci, ucuncu)}"', x[1]), *x[2:]) if x[0] == "eylem" else x for x in s]
     if not bas:         # tek sahnelik işte tarif olaydan ayrılamaz: ilk cümle kahramanın boyunu anlatır
         return []
@@ -1230,7 +1248,7 @@ def sahne_sorulari(bas: str, ozel: str, ikinci: str = "", nesne: str = "", son: 
             + _gorunum_sorulari(_tarifi(bas), _anilan(bas, ikinci) or _tur(bas) or k._ad(bas) or "character", ozel, k._kadraj_no(ozel, bas) == 0,
                                 k._kadraj_no(ozel, bas) == len(k.KADRAJLAR) - 1, _giydirilen(ikinci, ozel))
             + (_gorunum_sorulari(ikinci, _anilan(ikinci, bas) or _kim(ikinci), ozel, genis=k._kadraj_no(ozel, bas) == len(k.KADRAJLAR) - 1, altta=_giydirilen(_tarifi(bas), ozel))
-               if ikinci and not uzakta else []) + ([] if uzakta or not ikinci else _oteki_isler(bas, ozel, ikinci)))
+               if ikinci and not uzakta else []) + ([] if uzakta or not ikinci else _oteki_isler(bas, ozel, ikinci) + _ortulen_yuz(bas, ozel, (bas, ikinci), nesne)))
 
 
 def _duran(cumle: str, ad: str) -> bool:

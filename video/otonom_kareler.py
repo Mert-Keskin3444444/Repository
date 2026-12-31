@@ -1539,6 +1539,8 @@ _COCUK = re.compile(r"\b(?:boy|girl|child|kid)\s+of\s+(?:three|four|five|six|sev
 
 def cocuk_mu(tarif: str) -> bool:
     """Kahraman yaşı yazılı, on üçünü geçmemiş bir çocuk mu? "A man with a boy of ten" değildir."""
+    # "the Yusuf, an 8-year-old boy with ...", "the grandson, a boy of seven ...": bot yandakini adıyla yazar, ne olduğu virgülden sonradır
+    tarif = re.sub(r"^the\s+(?:[\w'’-]+\s+){0,2}[\w'’-]+,\s+(?=an?\s|\d|\w+[- ]years?\b)", "", tarif, flags=re.I)
     return bool(re.search(r"\b(?:boy|girl|child|kid)\b", _ad_obegi(tarif), re.I) and _COCUK.search((_cumleler(tarif) or [""])[0]))
 
 
