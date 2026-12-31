@@ -40,7 +40,7 @@ alınamaz bir talep riski taşır. GM (13:14) bunu ölçümle (PDM kapalıyken A
 1. PDM klipleri kataloğa `yukleyen` + `beyan` (ham lisans metni) alanlarıyla girer —
    bu ikisi okunamayan öğe PDM olarak da kataloğa **girmez** (`archive_ara`).
 2. PDM klipleri ayrıca `pdm_manifest.json`'a yazılır. Repodaki ortam sesleri ayrı klasördedir; oradaki PDM
-   kayıtları `video/ortam/araba.opus`, `video/ortam/ates.opus`, `video/ortam/gar.opus`, `video/ortam/saat.opus` ve `video/ortam/sualti.opus`. Kaldırmak için dosyayı ve
+   kayıtları `video/ortam/araba.opus`, `video/ortam/ates.opus`, `video/ortam/gar.opus`, `video/ortam/saat.opus`, `video/ortam/su.opus` ve `video/ortam/sualti.opus`. Kaldırmak için dosyayı ve
    `video/ortam/katalog.json` satırını silmek yeter, sahne o ses olmadan sürer.
    Ayak sesleri de PDM'dir: `video/ortam/ayak/` içindeki dört kayıt ve kendi `katalog.json`'ı; satırı silinen zemin sessiz kalır.
    Olay seslerinden (`video/ortam/olay/`) kapının çarpması da PDM'dir; taş, çatlak, cam ve seramik CC0'dır. Satırı silinen olay sessiz kalır.

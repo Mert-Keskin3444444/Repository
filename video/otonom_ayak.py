@@ -24,7 +24,7 @@ _YURU = (r"(?:walks?|strides?|marche?s?|paces?|strolls?|trudges?|hurries|hurry|w
          r"|steps?\s+(?:\w+ly\s+)?(?:across|along|through|down|up|towards?)\b"
          r"|(?:climbs?|ascends?|descends?)\b[^.,]*\b(?:stairs|steps|staircase|stairway)\b|(?:is|are|keeps?|starts?)\s+(?:\w+ly\s+)?(?:walking|striding|marching|trudging|pacing)\b")
 # Ayak sesi duyulmayan ya da başka duyulan yerler
-_YOK = re.compile(r"\b(?:ice|icy|frozen|mud\w*|swamp\w*|marsh\w*|bog|metal|steel|iron|grat(?:e|ing)s?|carpet\w*|rugs?|glass|ankle-deep|knee-deep|waist-deep"
+_YOK = re.compile(r"\b(?:ice|icy|frozen|mud\w*|swamp\w*|marsh\w*|bog|metal|steel|iron|grat(?:e|ing)s?|carpet\w*|rugs?|glass|(?:ankle|shin|knee|thigh|hip|waist|chest)[- ]deep|flood ?waters?|(?:rising|rushing|surging) water"
                   r"|shallows|surf|puddles?|flooded|underwater|seabed|barefoot|bare feet|spacewalk\w*|moon|lunar|mars|zero gravity)\b", re.I)
 _MALZEME = {"kar": r"snow\w*",
             "cakil": r"gravel|pebbles?|shingle|rubble|debris|scree",

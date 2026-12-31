@@ -37,6 +37,7 @@ def prompt(eylem, yer=LIMAN, kahraman=KAHRAMAN):
     ("He walks along the beach.", "", "kum"),
     ("He runs down the stairs.", "Inside a tower with rusted iron stairs.", None),
     ("He runs through ankle-deep water on the stone street.", "", None),
+    ("He runs across the wooden attic floor through the floodwater.", "", None),
     ("He walks barefoot on the marble floor.", "", None),
     ("He walks on.", "Endless white light.", None),
 ])
