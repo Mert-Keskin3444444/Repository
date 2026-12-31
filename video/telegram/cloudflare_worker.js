@@ -31,7 +31,7 @@ import { yaziyiAc } from "./soz_defteri.js";
 import { gorunumKomutu, kapakGeldi, kapakZamanlayici, imzaYaniti } from "./gorunum.js";
 import { cizgiTohumu, GERCEKLIK, hamleCekirdegi, HAMLELER, KALIPLAR, karistir, tarzTohumu, tohumKonu } from "./konu.js";
 import { ayirtEden, gercekcilestir, GERCEKCILIK_KURALLARI, gercekciMi, gercekGok, gercekRenkli, giysiRengi, gokIstendi, gokMaddesi, sadeUfuk, tarzIsigi, ufuksuz, yeraltiGok, yuzIsigi } from "./gercekcilik.js";
-import { dinenHava, ipucuGecKalan, ipucuGorunmeyen, ipucuSatiri, izleneniCevir, esyaninAdi, geriGelen, bacakKadraji, tarzKopyasiz, tekMercek, yatanYer, sayiliCogul, dusmusHali, yonsuzDuran, kisitliKonu, yansiyanIsik, verilenParca, hayvaninAdi, guvertede, hayvanEsyasi, hayvanKadraji, ipliksiz, kamerasiz, kimyasalli, kirilanEsya, kisisiDusen, MANTIK_KURALLARI, parcaPlani, sonukLamba, devKaldiran, sariliUcan, sorulupGorunmeyen, takiliCark, yananLamba, yanindaOlan } from "./mantik.js";
+import { tekMalzeme, dinenHava, ipucuGecKalan, ipucuGorunmeyen, ipucuSatiri, izleneniCevir, esyaninAdi, geriGelen, bacakKadraji, tarzKopyasiz, tekMercek, yatanYer, sayiliCogul, dusmusHali, yonsuzDuran, kisitliKonu, yansiyanIsik, verilenParca, hayvaninAdi, guvertede, hayvanEsyasi, hayvanKadraji, ipliksiz, kamerasiz, kimyasalli, kirilanEsya, kisisiDusen, MANTIK_KURALLARI, parcaPlani, sonukLamba, devKaldiran, sariliUcan, sorulupGorunmeyen, takiliCark, yananLamba, yanindaOlan } from "./mantik.js";
 import { CIZGI_DUNYASI, CIZGI_KONUSU, cizgiDunyasi, cizilenMi, dokuMaddesi, gorunumAnahtarlari, gorunumKurali, tarzAdaylari, tarzAgirligi, TARZLAR, turler, TURLER, turuOlur, yabanciDoku } from "./tarz.js";
 import { GERCEK_FINALI, GERCEK_KISI_YER, GERCEK_NOTU, GERCEK_SONU, GERCEK_SURE, gercekBasamak, gercekGorunum, gercekMetni, gercekOlay, gercekSorusu, olguyaUydur, siradakiOlaylar, uydurma } from "./gercek.js";
 import { takvimBildirimi, takvimKomutu } from "./takvim.js";
@@ -1930,7 +1930,11 @@ function yerleriKur(sahneler, dunya, karakter, ikinciler, kisiler = karakter) {
   const LAMBA = /\b(?:lamps?|lanterns?|candles?|bulbs?|neon|ceiling|windows?|fire\w*|torch\w*)\b/i;
   const gok = (cumlele(dunya).find((c) => GOK.test(c) && (/\b(?:sky|skies|clouds?|overcast)\b/i.test(dunya) || !(IC_MEKAN.test(dunya) || IC_DUNYA.test(dunya)))) || "").replace(/[.\s]+$/, "")
     // "The sky is a pale, freezing grey with swirling snow": ilk parça yüklemiyle birlikte düşünce geriye "freezing grey with swirling snow" kalıyordu.
-    .replace(/^The\s+sky\s+is\s+(?:an?\s+)?((?:(?:very|pale|dark|clear|deep|bright|light|heavy|dull|flat|cold|freezing|icy|hazy|misty|stormy|overcast|gr[ea]y|blue|black|white|slate|charcoal|steel|leaden),?\s*)+?)(?=\s+with\b|\s*$|,\s+(?:with|and|the|an?)\b)/i, (_, x) => `under ${/^[aeiou]/i.test(x) ? "an" : "a"} ${x.trim()} sky`).replace(/^under an? [^.]*? sky/, (x) => x.replaceAll(", ", " ")).split(/,\s+/)
+    .replace(/^The\s+sky\s+is\s+(?:an?\s+)?((?:(?:very|pale|dark|clear|deep|bright|light|heavy|dull|flat|cold|freezing|icy|hazy|misty|stormy|overcast|gr[ea]y|blue|black|white|slate|charcoal|steel|leaden),?\s*)+?)(?=\s+with\b|\s*$|,\s+(?:with|and|the|an?)\b)/i, (_, x) => `under ${/^[aeiou]/i.test(x) ? "an" : "a"} ${x.trim()} sky`)
+    // "A heavy grey sky hangs low, filled with driving rain": yüklemli parça düşünce kıyı "filled with driving rain" kalıyordu.
+    .replace(/^(An?\s+(?:[\w-]+,?\s+){1,5}sky)\s+(?:hangs|looms|stretches|spreads)(?:\s+(?:low|above|overhead))*(?:\s+over\s+the\s+[\w-]+)?(?=\s*(?:,|$)|\s+(?:heavy\s+)?with\b)/i, (_, x) => `under ${x[0].toLowerCase()}${x.slice(1)}`)
+    .replace(/,\s+filled\s+with\s+(?=(?:[\w-]+\s+){0,2}(?:rain|snow|sleet|hail|fog|mist)\b)/i, ", in ")
+    .replace(/^under an? [^.]*? sky/, (x) => x.replaceAll(", ", " ")).split(/,\s+/)
     // "A moonlit sandy beach under a dark navy night sky": denizde geçen sahneye kumsal değil yalnız gökyüzü eklenir.
     .map((x) => x.replace(/^.*?\s(?=(?:under|beneath|below)\s+(?:an?|the)\s+(?:[\w-]+\s+){0,5}(?:sky|skies|clouds?)\b)/i, ""))
     .filter((x) => (GOK.test(x) || HAVA.test(x) || vakitler(x).length) && !LAMBA.test(x) && !/\b(?:is|are|hangs?|falls?|stands?|lies|on the (?:left|right)|palette)\b/i.test(x)).join(", ");
@@ -3863,7 +3867,7 @@ function hikayeDogrula(p, n, konu = "", gecmis = [], ayar = {}) {
   // Elenen final adayları sonraki turlara gitmez: biri "hastanın ölü bedeni" diyordu, görüntüye karışır.
   const { final_adaylari, bilgi, ...kurgu } = p.kurgu || {};
   const { acilis_adaylari, basamaklar, ...gerisi } = p;
-  const secilen = sahneler.slice(0, n);
+  const secilen = tekMalzeme(sahneler.slice(0, n));
   if (n > 1) secilen[0] = { ...secilen[0], seslendirme: acilisSec(secilen[0].seslendirme, acilis_adaylari, konusanMi(secilen[0].konusan) ? "konusma" : p?.anlatici, n, p.kurgu, konu, gecmis.map((g) => g.ilk)) };
   return { ...gerisi, kurgu, sahneler: secilen };
 }

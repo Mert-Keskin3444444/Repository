@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
-import { bacakKadraji, dinenHava, ipucuGecKalan, ipucuGorunmeyen, ipucuSatiri, geriGelen, guvertede, hayvanEsyasi, hayvanKadraji, hayvaninAdi, ipliksiz, kamerasiz, kimyasalli, kirilanEsya, kisisiDusen, kisitliKonu, esyaninAdi, devKaldiran, sariliUcan, parcaPlani, sonukLamba, sorulupGorunmeyen, takiliCark, tarzKopyasiz, tekMercek, yatanYer, sayiliCogul, dusmusHali, verilenParca, yananLamba, yanindaOlan, yansiyanIsik, yonsuzDuran } from "../video/telegram/mantik.js";
+import { tekMalzeme, bacakKadraji, dinenHava, ipucuGecKalan, ipucuGorunmeyen, ipucuSatiri, geriGelen, guvertede, hayvanEsyasi, hayvanKadraji, hayvaninAdi, ipliksiz, kamerasiz, kimyasalli, kirilanEsya, kisisiDusen, kisitliKonu, esyaninAdi, devKaldiran, sariliUcan, parcaPlani, sonukLamba, sorulupGorunmeyen, takiliCark, tarzKopyasiz, tekMercek, yatanYer, sayiliCogul, dusmusHali, verilenParca, yananLamba, yanindaOlan, yansiyanIsik, yonsuzDuran } from "../video/telegram/mantik.js";
 
 const KAYNAK = new URL("../video/telegram/cloudflare_worker.js", import.meta.url);
 const kopya = join(tmpdir(), `mantik_worker_${process.pid}.mjs`);
@@ -492,6 +492,35 @@ test("sahnenin merceği tarz satırınınkiyle aynıdır; tarzda mercek yoksa ya
   for (const [x, g] of [["Medium shot, 35mm lens.", "Real live-action film frame shot on 35mm, natural light"], ["Medium shot, long telephoto lens.", "Drama film frame, 50mm lens"], ["The camera lens on the table glints.", "Drama film frame, 50mm lens"]]) assert.equal(yaz(x, g), x);
 });
 
+test("kürek çekilen filmin teknesi dünyada yazar; kıyıda duran, dünyası tekneyi anlatan ya da kürek çekilmeyen film değişmez", () => {
+  // 78. yerel senaryo: ilk sahne ağ çeken adamı gösteriyor, tekneyi hiçbir alan anlatmıyordu.
+  const DENIZ = "The stormy sea lies on the left, the rocky coastline stands on the right.", KONU = "70 yaşındaki balıkçı ağlarını çekmek için kürek çekerken dalgayı görür";
+  const film = (...x) => ({ karakter: "A man", dunya: DENIZ, sahneler: x.map((y) => (typeof y === "string" ? { prompt: y } : y)) });
+  const AG = "He hauls the heavy fishing net.", KUREK = "The first assistant and the second assistant row frantically toward the rocky shore.", KIYI = { yer: "on the wet rocky shore", prompt: "He grips the box on the rocks." };
+  assert.equal(guvertede(film(AG, KUREK, KIYI), KONU).dunya, `The wet wooden floor of a small weathered brown wooden rowing boat with two long oars. ${DENIZ}`);
+  assert.match(guvertede(film(AG, "He pulls the wooden oars through the foam."), "Balıkçı küreklere asılır").dunya, /rowing boat/);
+  for (const [konu, x] of [
+    [KONU, film(AG, KUREK, KIYI.prompt)],
+    [KONU, film("He walks along the pier.", KUREK)],
+    [KONU, film(KUREK, { yer: "in the cabin", prompt: AG })],
+    [KONU, { ...film(AG, KUREK), dunya: `A small blue boat rocks on the sea. ${DENIZ}` }],
+    [KONU, film("Two rows of nets hang above him.", "A row of gulls watches.")],
+    ["Bahçıvan kürek ile kar atar", film(AG, KUREK)],
+  ]) assert.equal(guvertede(x, konu).dunya, x.dunya, `${konu} ${x.sahneler[0].prompt}`);
+});
+
+test("işin içindeki ana nesneye doğru çekilmez, itilmez; yeri dünyada yazan ya da koşulan nesnenin yönü kalır", () => {
+  const yaz = (prompt, ad, dunya = "") => yonsuzDuran({ dunya, nesne: { ad }, sahneler: [{ prompt }] }).sahneler[0].prompt;
+  assert.equal(yaz("Soaked, he hauls the heavy fishing net from right to left toward the wooden box. His jaw is set.", "the wooden box"), "Soaked, he hauls the heavy fishing net. His jaw is set.");
+  assert.equal(yaz("He and the second archaeologist push the ancient seal aside from right to left toward the metal rod.", "the metal rod"), "He and the second archaeologist push the ancient seal aside.");
+  for (const [x, ad, dunya] of [
+    ["He hauls the heavy ropes from right to left toward the sealed chest.", "the sealed chest", "The sealed chest lies on the left."],
+    ["She runs from right to left toward the wooden box.", "the wooden box"],
+    ["He pushes the cart from left to right toward the iron gate.", "the wooden box"],
+    ["He drags the wooden box from left to right toward the door.", "the wooden box"],
+  ]) assert.equal(yaz(x, ad, dunya), x);
+});
+
 test("elle yapılan işe yürüyüş yönü yazılmaz; yer değiştirenin, taşıyanın yönü kalır", () => {
   const yaz = (prompt) => yonsuzDuran({ sahneler: [{ prompt }] }).sahneler[0].prompt;
   assert.equal(yaz("He kneels on the wet basalt rocks, struggling to wrap the old net around the injured bird from right to left toward the sea. His jaw is set."), "He kneels on the wet basalt rocks, struggling to wrap the old net around the injured bird. His jaw is set.");
@@ -621,4 +650,13 @@ test("kovalanan hayvan 'turuncu şekil' diye anılmaz: yalnızsa adıyla yazıl�
   assert.equal(yaz("He runs, eyes fixed on the fleeing animal.", KOPEK), "He runs, eyes fixed on the fleeing dog.");
   const kayikci = { ikinci: AVCI };
   assert.equal(yaz("He rows, eyes fixed on the dark shape.", kayikci), "He rows, eyes fixed on the dark shape.");
+});
+
+test("aynı kutu bir sahnede metal, finalde ahşap olmaz", () => {
+  const olay = (...o) => tekMalzeme(o.map((x) => ({ olay: x, seslendirme: x }))).map((x) => x.olay).join(" | ");
+  // 78. yerel senaryo: balıkçı ağın dibinde metal kutu görüyor, kıyıda ahşap kutu çıkarıyordu.
+  assert.equal(olay("Gözü ağın dibindeki metal kutuya takılır.", "Dalga yaklaşır.", "Ağların arasından eski bir ahşap kutuyu çıkarır."), "Gözü ağın dibindeki ahşap kutuya takılır. | Dalga yaklaşır. | Ağların arasından eski bir ahşap kutuyu çıkarır.");
+  assert.match(olay("Metal bir sandığı taşır.", "Koşar.", "Ahşap sandığı açar."), /^Ahşap bir sandığı/);
+  // İç içe iki kutu, öteki kutu, iki ayrı kılıç ve iki ayrı duvar olduğu gibi kalır.
+  for (const x of [["Ahşap kutuyu açar.", "Kutunun içinden küçük metal kutu çıkar."], ["Ahşap kutuyu taşır.", "Diğer metal kutuyu açar."], ["Tahta kılıcını sallar.", "Kral ona çelik kılıcı verir."], ["Taş duvarı iter.", "Tahta duvarı kırar."], ["Demir levhayı kaldırır.", "Metal levhayı atar."]]) assert.equal(olay(...x), x.join(" | "));
 });
