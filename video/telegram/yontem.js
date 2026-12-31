@@ -548,3 +548,5 @@ const GERCEK_HAYVAN = {
 export const gercekHayvani = (olay) => { const x = GERCEK_HAYVAN[olay?.ad]; return x ? { tr: x[0], iz: new RegExp(`(?<!${HARF})(?:${x[1]})`, "u"), en: x[2] } : null; };
 /** Kod izi için: kural değişince ön hazırlanmış paket yeniden yazılır. */
 export const YONTEM_IZI = [...GERCEK, ...YONTEMLER, ...KISA].map(([a, b, c]) => `${a.join()}${b || ""}${c}`).join() + JSON.stringify(GERCEK_HAYVAN);
+/** Yazımı düzelten sözlük için (yazim.js): kalıplar ve metinler, düzenli ifade işaretleri olmadan. */
+export const sozlukMetni = () => [...GERCEK_ISLER, ...YONTEMLER, ...KISA_ISLER].map(([a, , c]) => `${a.map(String).join(" ").replace(/\\p\{L\}[*+]?|\\[a-z][*+]?|\(\?[:=!<]+/g, " ").replace(/\[[^\]]*\]/g, " ")} ${c}`).join(" ");
