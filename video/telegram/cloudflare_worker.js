@@ -4123,11 +4123,11 @@ const konununAraci = (konu, hikaye) => {
 };
 async function hikayeOku(env, konu, hikaye, tarz, iz, butce) {
   const n = hikaye.sahneler.length;
-  const gercek = gercekOlay(konu);
+  const gercek = gercekOlay(konu), dogrusu = gercek ? "" : yontemBilgisi(konu);
   const x = await groqJson(
     env,
     "Sen acımasız bir senaryo editörüsün. SADECE geçerli JSON döndür.",
-    `Konu: "${konu}"\n${n * PARCA_SN} saniyelik kısa film:\n${hikaye.sahneler.map((x, i) => `${i + 1}. Görüntü: ${x.olay}\n   Söz: ${x.seslendirme}`).join("\n")}\n\n` +
+    `Konu: "${konu}"\n${dogrusu ? `Bu iş gerçekte böyle yapılır, tersini gösteren sahne "olmaz" sayılır: ${dogrusu}\n` : ""}${n * PARCA_SN} saniyelik kısa film:\n${hikaye.sahneler.map((x, i) => `${i + 1}. Görüntü: ${x.olay}\n   Söz: ${x.seslendirme}`).join("\n")}\n\n` +
       "Bunu telefonda ilk kez gören biri gibi sırayla izle, sonra soruları cevapla. Konunun kendisi (kahramanı, eşyası, yeri, işi) ve anlatıcı sesi kusur değildir.\n" +
       '"istek": kahramanın konuda istediği şey, en çok 8 kelime.\n' +
       '"sonuc": son sahnede o istek ne durumda: elde ettiyse "oldu"; başka bir şey için bile bile vazgeçtiyse ve nedeni anlaşılıyorsa "vazgeçti"; film onu unuttuysa "boşta".\n' +

@@ -133,6 +133,13 @@ test("hikâyeyi okuyan hakem kusur bulmasa da kimyasalı ve filmde olmayan soruy
   assert.deepEqual((await groqla(hakem, () => hikayeOku(ENV(), KONU, hikaye, "duygu", [], 9000)))[0].kusurlar, ["soru"]);
   const [geri] = await groqla(() => ({ ...hakem(), geri: "3. sahnede kırılan şişe yeniden dökülüyor" }), () => hikayeOku(ENV(), KONU, { sahneler: hikaye.sahneler.map((x) => ({ ...x, seslendirme: "Demirci ocağın başında durdu." })) }, "duygu", [], 9000));
   assert.deepEqual(geri.kusurlar, ["geri"]);
+  // İşin gerçekte nasıl yapıldığı hakeme de söylenir (94. deneme: buzun üstüne yatırılan merdivenin "tepesine" çıkılıyordu).
+  const BUZ = "Adam, ince buzdaki köpeğe merdivenin üstünde sürünerek ulaşır", [, [buz]] = await groqla(hakem, () => hikayeOku(ENV(), BUZ, hikaye, "duygu", [], 9000));
+  assert.match(buz, /Bu iş gerçekte böyle yapılır, tersini gösteren sahne "olmaz" sayılır: Merdiven dik durmaz/);
+  assert.doesNotMatch(istek, /gerçekte böyle yapılır/);
+  const kare = (konu) => goruntuIstegi(konu, { kurgu: { kahraman: "adam" }, sahneler: Array(3).fill({ olay: "Adam ilerler.", seslendirme: "Adam ilerledi!" }) }, TARZLAR.duygu, { sahne: 3, sure: 15, yayin: "short" });
+  assert.match(kare(BUZ), /Konudaki iş karede böyle durur, prompt'lar buna uyar: Merdiven dik durmaz/);
+  assert.doesNotMatch(kare("Yaşlı demirci ocağını söndürmemeye çalışır"), /karede böyle durur/);
 });
 
 test("yazarın yazdığı deneme konusu editörden geçer: dört aday yazılır, sağlamı seçilir; zehirli konu adaya giremez, acelede tek konu yazılır", async () => {

@@ -175,6 +175,12 @@ test("ikizler: ikisine birden uyan söz ve çoğul yazılan iki kişi kusurdur",
   assert.ok(ikizli("He carries both kittens up the slipway inside his jacket, knees bending", YAVRU).kusurlar.includes(IKI_YAN));
 });
 
+test("yazara konudaki yöntemin gerçekte nasıl yapıldığı söylenir, tanınmayan konuda söylenmez", () => {
+  const ayar = { sahne: 3, sure: 15, yayin: "short" }, istek = (konu) => hikayeIstegi(konu, TARZLAR.duygu, ayar);
+  assert.match(istek("Adam, ince buzdaki köpeğe merdivenin üstünde sürünerek ulaşır"), /Konudaki iş gerçekte böyle yapılır, olaylar ve sözler buna uyar: Merdiven dik durmaz/);
+  assert.doesNotMatch(istek("Bir postacı karda son mektubu yetiştirmeye çalışır"), /gerçekte böyle yapılır/);
+});
+
 test("ucuncu alanı yalnız konu ya da hikâye üç canlı sayıyorsa istenir; konuşmalı videoda istenmez", () => {
   const ayar = { sahne: 4, sure: 20, yayin: "short" };
   const hikaye = (kahraman = "", konusan) => ({ kurgu: { kahraman }, sahneler: SOZLER.map((seslendirme) => ({ olay: "Bir iş olur.", seslendirme, ...(konusan ? { konusan } : {}) })) });
