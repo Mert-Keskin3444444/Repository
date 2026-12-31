@@ -137,7 +137,7 @@ def _yuz_sor(c: np.ndarray, soru: str = "sirt") -> bool:
         r = subprocess.run([py, os.path.abspath(__file__), yol, str(len(c) / FPS), soru], capture_output=True, text=True, timeout=90,
                            env={a: d for a, d in os.environ.items() if a != "PYTHONPATH"})
     if r.returncode:
-        raise RuntimeError(r.stderr.strip()[-200:])
+        raise RuntimeError((r.stderr.strip().splitlines() or [f"yüz ölçümü {r.returncode} koduyla düştü"])[-1][:200])      # izin son satırı: hatanın kendisi
     return r.stdout.strip().endswith("DÖNDÜ")
 
 
@@ -169,7 +169,7 @@ class Denetim:
     def __init__(self, bildir=lambda yazi: None, parca: int = 0):
         self.hak = max(EN_COK, parca)
         self.kalan, self.notlar, self.bildir = self.hak, [], bildir
-        self.klip, self.sure, self.hatalar = 0, 0.0, []
+        self.klip, self.eksik, self.sure, self.hatalar = 0, 0, 0.0, []
 
     def _bak(self, c: np.ndarray, sirttan: bool, bas: bool, metin: str) -> list[str]:
         t0 = time.time()
@@ -178,11 +178,14 @@ class Denetim:
         return kusur
 
     def ozet(self) -> str:
-        """Videonun notlarına her zaman düşen satır: denetimin çalıştığı pod günlüğüne bakmadan görülür. Hiç bakılmadıysa boş."""
+        """Videonun notlarına her zaman düşen satır: denetimin çalıştığı pod günlüğüne bakmadan görülür. Hiç bakılmadıysa boş.
+        31 Aralık'ta (bipddbg3) yüz ölçümü de klip gözü de hiç çalışmadı, not yine "3 klibe bakıldı" diye başlıyordu: ölçülemeyen klip bakılmış sayılmaz."""
         if not self.klip:
             return ""
-        return (f"klip denetimi: {self.klip} klibe bakıldı, {self.hak - self.kalan} yeniden çizim, {self.sure:.0f} sn" +
-                (f"; {len(self.hatalar)} bakış çalışmadı ({self.hatalar[-1][:120]})" if self.hatalar else ""))
+        is_ = f"{self.hak - self.kalan} yeniden çizim, {self.sure:.0f} sn"
+        if not self.hatalar:
+            return f"klip denetimi: {self.klip} klibe bakıldı, {is_}"
+        return f"DİKKAT: klip denetimi eksik kaldı: {self.klip} klibin {self.eksik} tanesinde bakış çalışmadı, {is_} ({'; '.join(h[:120] for h in dict.fromkeys(self.hatalar))})"[:400]
 
     def en_iyi(self, ciz, tohum: int, ad: str, sirttan: bool = False, metin: str = ""):
         """ciz(tohum) -> (kareler, ses). metin: klibin kendi metni. Kusurlu klip bir kez yeniden çizilir; ikinci çizim daha iyi değilse ya da düşerse ilki kalır."""
@@ -190,6 +193,13 @@ class Denetim:
         if os.environ.get("MERT_KLIP_DENETIMI", "1") == "0":        # aynı tohumla kıyas koşularında kapatılır
             return ilk
         self.klip += 1
+        once = len(self.hatalar)
+        try:
+            return self._sec(ilk, ciz, tohum, ad, sirttan, metin)
+        finally:
+            self.eksik += len(self.hatalar) > once
+
+    def _sec(self, ilk, ciz, tohum: int, ad: str, sirttan: bool, metin: str):
         try:
             bas = bool(metin) and basi_kalmali(metin)
         except Exception as exc:

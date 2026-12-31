@@ -107,7 +107,7 @@ def test_ikinci_cizim_ya_da_denetim_duserse_ilk_klip_kalir(olc, monkeypatch, cap
     monkeypatch.setattr(d, "denetle", lambda c: 1 / 0)
     ciz, cagri = olc(["atlama"])
     assert x.en_iyi(ciz, 2, "p")[1] == "ses2" and cagri == [2] and "bakılamadı" in capsys.readouterr().out
-    assert x.ozet().endswith("; 1 bakış çalışmadı (ZeroDivisionError: division by zero)")
+    assert x.ozet() == "DİKKAT: klip denetimi eksik kaldı: 2 klibin 1 tanesinde bakış çalışmadı, 1 yeniden çizim, 0 sn (ZeroDivisionError: division by zero)"
     ciz, _ = olc(RuntimeError("ilk çizim"))
     with pytest.raises(RuntimeError, match="ilk çizim"):    # ilk çizimin hatası bugünkü gibi yukarı çıkar
         x.en_iyi(ciz, 3, "p")
@@ -137,6 +137,45 @@ def test_yuz_uretimin_pythonunda_sorulur(monkeypatch, tmp_path):
         d._yuz_sor(_klip(120))
     monkeypatch.delenv("MERT_ANA_PYTHON")
     assert d._yuz_sor(_klip(120)) is False
+
+
+@pytest.mark.skipif(not shutil.which("ffmpeg"), reason="ffmpeg yok")
+def test_olcum_gercek_komutla_kosar_kutuphanesi_eksik_python_tek_satirla_yazilir(monkeypatch, tmp_path):
+    """bipddbg3: üretimin python'u sanılan yorumlayıcıda cv2 yoktu, nota yarım bir hata izi düştü. Burada sahte yanıt yok, dosya gerçekten çalışır."""
+    py = tmp_path / "ciplak"
+    py.write_text(f'#!/bin/sh\nexec "{sys.executable}" -S "$@"\n')           # kurulu kütüphaneleri görmeyen python
+    py.chmod(0o755)
+    monkeypatch.setenv("MERT_ANA_PYTHON", str(py))
+    with pytest.raises(RuntimeError, match=r"^ModuleNotFoundError: No module named '\w+'$"):
+        d._yuz_sor(_klip(48), "bas")
+    py.write_text("#!/bin/sh\nexit 9\n")
+    with pytest.raises(RuntimeError, match="9 koduyla"):
+        d._yuz_sor(_klip(48), "bas")
+    pytest.importorskip("cv2")
+    try:
+        __import__("otonom_yuz").bulucu_yolu()
+    except OSError as exc:
+        pytest.skip(f"yüz bulucu inmedi: {exc}")
+    monkeypatch.setenv("MERT_ANA_PYTHON", sys.executable)
+    assert d._yuz_sor(_klip(48), "bas") is False and d._yuz_sor(_klip(48)) is False
+
+
+def test_olculemeyen_klip_bakilmis_sayilmaz(olc, monkeypatch):
+    import otonom_klip_goz
+    import otonom_kalite
+
+    def dus(hata):
+        raise RuntimeError(hata)
+    monkeypatch.setattr(d, "_yuz_sor", lambda c, soru="sirt": dus("ModuleNotFoundError: No module named 'cv2'"))
+    goz = [lambda: dus("klip gözü: ModuleNotFoundError: No module named 'transformers'"), list, list]
+    monkeypatch.setattr(otonom_klip_goz, "bak", lambda c, m: goz.pop(0)())
+    x, metin = d.Denetim(), "He strikes the beam." + TARIF.format(ADAM)
+    ciz, _ = olc([], [], [])
+    for t in (1, 2, 3):
+        x.en_iyi(ciz, t, f"parça {t}/3", metin=metin)
+    assert x.ozet() == ("DİKKAT: klip denetimi eksik kaldı: 3 klibin 3 tanesinde bakış çalışmadı, 0 yeniden çizim, 0 sn (RuntimeError: ModuleNotFoundError: "
+                        "No module named 'cv2'; RuntimeError: klip gözü: ModuleNotFoundError: No module named 'transformers')")
+    assert otonom_kalite.kusurlar([x.ozet()], 3, 3) == []                          # denetimin aksaması videonun kusuru değildir
 
 
 def test_yuz_dondu_ayni_olcuyu_kullanir(monkeypatch):
