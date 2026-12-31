@@ -413,7 +413,12 @@ BALTA = "Key object: the axe, a heavy steel-head axe with a worn wooden handle. 
     ("She swings the pickaxe hard at the frozen ground.", "the frozen ground"), ("He hammers the glowing blade on the anvil.", "the glowing blade"),
     ("He swings the heavy axe.", "the same spot"),
     ("He strikes the beam with the axe and it breaks.", ""), ("He swings the axe one last time.", ""), ("He strikes a match.", ""), ("She swings the lantern.", ""),
-    ("Rain hammers the roof as he runs.", ""), ("He swings the axe at the wolf.", ""), ("His heart pounds.", ""), ("He throws the axe into the lake.", ""), ("He hits the brakes.", "")])
+    ("Rain hammers the roof as he runs.", ""), ("He swings the axe at the wolf.", ""), ("His heart pounds.", ""), ("He throws the axe into the lake.", ""), ("He hits the brakes.", ""),
+    ("He chops vegetables on a wooden board.", "the vegetables"), ("He pounds on a heavy wooden door with both fists.", "the heavy wooden door"), ("The hammer strikes the anvil.", "the anvil"),
+    ("He hammers the nail into the hull.", "the nail"), ("She keeps hammering the loose plank.", "the loose plank"), ("He runs through the pounding rain.", ""), ("He puts the bread on the chopping board.", ""),
+    ("The hammering wind shakes the house.", ""), ("He hacks into the server.", ""), ("He hacks the terminal while alarms flash.", ""), ("He swings the axe over his shoulder and walks into the forest.", ""),
+    ("He brings the hammer to the old man.", ""), ("He hits the brakes as the hammer slides off the seat.", ""), ("He slams the door, the axe in his other hand.", ""), ("Feet pounding on the road, he runs.", ""),
+    ("The horse pounds along the track.", ""), ("He hits the button with the hammer.", ""), ("The rain hammers the roof as he waits.", ""), ("The boxer hits the heavy bag.", "")])
 def test_aletle_vurulan_yer(cumle, yer):
     assert oh.vurulan(cumle) == yer
 
@@ -425,6 +430,11 @@ def test_vurus_klibin_sonuna_kadar_surer():
     assert m.startswith("He swings the axe upward as he strikes the wooden beam. Blow after blow lands on the wooden beam, and the work goes on until the very last moment. ")
     assert oh.SAKIN_TEMPO in m and "within a second or two" not in m and "Mira" not in m
     assert "a heavy steel-head single-bladed axe with a worn wooden handle. The axe keeps exactly the same shape" in m
+
+
+def test_eriyen_ya_da_bukulen_esyanin_bicimi_ayni_kalir_denmez():
+    for sahne, sert in (("He bends the key in the fire until it glows.", False), ("The key slowly melts in the crucible.", False), ("He holds the key against his chest.", True)):
+        assert ("keeps exactly the same shape" in oh._nesne_cumlesi("the key, a small brass key with a round head.", sahne, sahne)) is sert, sahne
 
 
 def test_cekilemeyen_cumle_klibe_girmez():

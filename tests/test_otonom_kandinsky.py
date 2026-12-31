@@ -558,6 +558,15 @@ def test_yakin_planda_kadrajda_ne_kaldigi_yazilir(tmp_path):
     assert ["boots" in x for x in m[:4]] == [False, False, False, True] and all(x.count(k.MEKAN) == 1 for x in m)
 
 
+def test_kadraj_cumlesi_yuzun_dondugu_yeri_soyler():
+    """"His eyes stay on ..." yazan 9 sahnenin 5'inde kişi yine kameraya baktı (31 Aralık)."""
+    kadraj = k.KADRAJDA.format("the face and the shoulders")
+    assert "the face, turned toward the beam, and the shoulders stay" in k.bakisli(kadraj, "He strikes the beam. His eyes stay on the beam.")
+    assert "the face, turned toward the flame, and the shoulders stay" in k.bakisli(kadraj, "He leans in, his gaze fixed on the flame.")
+    assert "the face, turned down toward the work, and both working hands stay" in k.bakisli(k.KADRAJDA.format("the face and both working hands"), "He sews. His eyes stay on what his hands are doing.")
+    assert k.bakisli(kadraj, "He strikes the beam.") == kadraj and k.bakisli(kadraj, "His eyes stay on the camera.") == kadraj and k.bakisli("", "His eyes stay on the beam.") == ""
+
+
 def test_iki_kisi_ve_insan_olmayan_kahramanin_kadraji():
     ikili = f"{KENAN} Second character: Mira, a five-year-old girl in a red sweater. He hugs the girl. Close-up shot. Film look."
     tek = f"{KENAN} He runs. Wide shot. Film look."

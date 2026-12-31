@@ -53,13 +53,28 @@ _SAHTE_HIZ = re.compile("|".join((
 # Aletle vurulan iş tek hareket değil, süren bir iştir. "Is finished within a second or two" deyince adam baltayı bir buçuk saniyede indirdi, kalan üç buçuk saniye
 # kameraya dönüp boş durdu; savrulurken balta iki ağızlı oldu ve hiçbir şeye değmedi (31 Aralık, b5t229ac). Sonucu yazılan vuruş (kırılır, devrilir) bir kez olur.
 _ALET = r"(?:axe|hatchet|(?:sledge)?hammer|mallet|pick(?:axe)?|crowbar|adze|maul)"
-_VURUR = re.compile(r"(?<!\brain )(?<!\bhail )(?<!\bwave )(?<!\bwaves )(?<!\bsurf )(?<!\bwind )(?<!\bstorm )(?<!\bsea )(?<!\bwater )(?<!\bheart )(?<!\bpulse )(?<!\bblood )(?<!\bhooves )(?<!\bsun )(?<!\bheat )"
-                    rf"\b(?:hammer|chop|hack|pound)(?:s|ing|ping)\b(?! (?:of|heart|in (?:his|her) (?:chest|ears)))|\b(?:swing|strike|smashe|slam|hit|bring)s\b[^.;]*\b{_ALET}\b|\b{_ALET}\s+(?:strikes|hits|smashes|slams|bites)\b", re.I)
-_VURULAN = re.compile(rf"\b(?:strik(?:es|ing)|hit(?:s|ting)|(?:hammer|pound|hack)(?:s|ing)|chop(?:s|ping)|smash(?:es|ing)|slam(?:s|ming)|(?:swing|bring)s\s+(?:the|an?|his|her)\s+(?:[\w-]+\s+){{0,3}}?{_ALET})\s+"
-                      r"(?:(?:down|hard|away|again)\s+)*(?:(?:at|into|onto|on|against|through)\s+)?(?:the|an?|his|her)\s+((?:(?!(?:with|and|as|in|on|of|at|to|until)\b)[\w-]+\s+){0,3}?[\w-]+)"
-                      r"(?=\s+(?:with|and|as|in|on|of|at|to|until|while|again|above|below|before|beneath|behind|beside|that|which)\b|\s*[,.;]|$)", re.I)
-VURMA_FIILI = re.compile(r"\b(?:swing|strike|hammer|chop|hack|pound|smashe|slam|hit|bring)s\b", re.I)
+_VURULAN_AD = (r"(?:(?:the|an?|his|her|their)\s+)?((?:(?!(?:with|and|as|in|on|of|at|to|until|while|into|over|along|across|through|down|up|off|away|out|back|by|for|from|like|against)\b)[\w-]+\s+){0,3}?"
+               r"(?!(?:with|and|as|in|on|of|at|to|until|while|into|over|along|across|through|down|up|off|away|out|back|by|for|from|like|against)\b)[\w-]+)"
+               r"(?=\s+(?:with|and|as|in|on|of|at|to|until|while|again|above|below|before|beneath|behind|beside|that|which|over|from|by|into|onto|through|under|against|across|along|for|one|\w+ly)\b|\s*[,.;]|\s*$)")
+_BELIRLI = r"(?=(?:the|an?|his|her|their)\s)"
+_ALETLE = rf"(?:the|an?|his|her)\s+(?:[\w-]+\s+){{0,3}}?{_ALET}"
+_SONRA = r"(?:(?:away|down|hard|again|repeatedly|\w+ly)\s+)*"
+_VURULAN = tuple(re.compile(x, re.I) for x in (
+    rf"\b(?:swing|bring|slam|smashe|drive|strike|hit)s\s+{_ALETLE}\s+{_SONRA}(?:at|into|against|on|onto|through)\s+{_BELIRLI}{_VURULAN_AD}",        # swings the axe into the beam
+    rf"\b{_ALET}\s+(?:strikes|hits|smashes|slams|bites|pounds)\s+{_SONRA}(?:(?:at|into|against|on|onto|through)\s+)?{_BELIRLI}{_VURULAN_AD}",         # the hammer strikes the anvil
+    rf"\b(?:strikes|hits|smashes|striking|hitting|smashing)\s+{_SONRA}(?:(?:at|into|against|on|through)\s+)?{_BELIRLI}{_VURULAN_AD}",                 # strikes the beam (aletle)
+    rf"\b(?:hammers|chops|pounds|hacks(?!\s+into\b))\s+{_SONRA}(?:(?:at|into|against|on|through)\s+)?{_VURULAN_AD}",                                  # chops vegetables
+    rf"\b(?:hammering|chopping|pounding|hacking(?!\s+into\b))\s+{_SONRA}(?:(?:at|into|against|on|through)\s+)?{_BELIRLI}{_VURULAN_AD}"))              # keeps hammering the nail
+_ALETLI = re.compile(rf"\b(?:with|using|swings?|swinging|raises|lifts)\s+{_ALETLE}\b|\b(?:strikes|hits|smashes)\s+with\s+{_ALETLE}\b", re.I)
+_BOS_VURUS = re.compile(rf"\b(?:hammers|chops|pounds|hacks)\s+away\b[^.;]*\b{_ALET}\b|\bswings\s+{_ALETLE}(?=\s*(?:[.,;]|$)|\s+(?:again|over and over|repeatedly|hard|down|downward|upward|with all)\b)", re.I)
+# Kendisi vuran (yağmur, dalga, kalp, ayak, nal) ve vurulan iş sayılmayan (fren, düğme, yol, sunucu, omuz) şeyler
+_VURAN_DOGA = re.compile(r"\b(?:rain|hail|sleet|waves?|surf|wind|gale|storm|thunder|sea|water|sun|heat|hearts?|heartbeat|pulse|blood|headache|music|drums?|bass|feet|foot|footsteps|boots|shoes|paws|hoof|hooves|horses?|horsemen|riders?|"
+                         r"stallion|mare|herd)\b", re.I)
+_VURUS_DEGIL = re.compile(r"\b(?:brakes?|buttons?|switch(?:es)?|pedals?|gas|keyboard|keypad|piano|road|track|trail|street|path|pavement|sidewalk|tarmac|asphalt|server|system|computer|network|account|database|code|"
+                          r"mainframe|terminal|firewall|laptop|phone|shoulders?|palm|fist|fists|air|waves?|pose|note|chord|match|deal|bell|gong|drums?|ball)$", re.I)
+_YURUR = re.compile(r"(?:^(?:[\w'’-]+\s+){1,3}?|\b(?:and|then|he|she|they|while|,)\s+)(?:\w+ly\s+)?(?:walk|run|sprint|stride|march|rush|ride|race|flee|hurrie|leave|stroll|wander|gallop|jog|trudge|climb)s\b", re.I)
 _SONUCLU = re.compile(r"\b(?:break(?:s|ing)|broke\w*|shatter\w*|splits?|splitting|snap(?:s|ping)|collaps\w*|gives? way|crack(?:s|ing)? open|burst\w*|falls?|topples?|explod\w*|throw(?:s|ing)?|once|one (?:last|final|single)|final(?:ly)?|last)\b", re.I)
+VURMA_FIILI = re.compile(r"\b(?:swing|strike|hammer|chop|hack|pound|smashe|slam|hit|bring)s\b", re.I)
 _YAN = re.compile(r"\s+(?:as|while|when|before|until|where|like|because|so that)\s+", re.I)
 _ON_BAS = re.compile(r"(?:As|While|When|After|Before|Once|With|In|On|At|Under|Beneath|Inside|Outside|Behind|Beside|Near|Among|Between|Above|Below|Through|Across|From|Amid)\b", re.I)
 _BIRLESIK = re.compile(r"\bslow-(?!motion)[a-z]+\s*", re.I)
@@ -146,17 +161,25 @@ def _hizli(cumle: str) -> bool:
 
 
 def vurulan(cumle: str) -> str:
-    """Aletle üst üste vurulan şey: "He swings the axe as he strikes the wooden beam" -> "the wooden beam". Neye vurulduğu yazmıyorsa "the same spot"; vuruş yoksa,
-    sonucu yazılıysa ya da insana, hayvana vuruluyorsa ""."""
+    """Aletle üst üste vurulan şey: "He swings the axe as he strikes the wooden beam" -> "the wooden beam", "He chops vegetables" -> "the vegetables". Vuran yağmur, dalga,
+    ayak ise, vururken yürünüyorsa, sonucu yazılıysa ya da insana, hayvana, frene, düğmeye vuruluyorsa ""."""
     from otonom_denetci import _INSANLAR
 
-    if not _VURUR.search(cumle) or _SONUCLU.search(cumle):
+    if _SONUCLU.search(cumle) or _YURUR.search(cumle):
         return ""
-    adlar_ = [m[1] for m in _VURULAN.finditer(cumle) if not re.search(rf"\b{_ALET}$", m[1], re.I)]
     canli = "|".join(" ".join(a for *_, a in HAYVANLAR).split())
-    if any(re.search(rf"\b(?:{_INSANLAR}|{canli}|him|her|them|heads?|face|chest|back|enemy)\b", x, re.I) for x in adlar_) or re.search(r"\b(?:strikes|hits|smashes) (?:him|her|them)\b", cumle, re.I):
+    canli = re.compile(rf"\b(?:{_INSANLAR}|{canli}|him|her|them|heads?|face|chest|back|enemy|enemies|crowd)\b", re.I)
+    if re.search(r"\b(?:strikes|hits|smashes|pounds) (?:him|her|them)\b(?!\s+[a-z]+)", cumle, re.I):
         return ""
-    return f"the {adlar_[-1]}" if adlar_ else "the same spot"
+    for no, kalip in enumerate(_VURULAN):
+        if no == 2 and not _ALETLI.search(cumle):
+            continue
+        for m in kalip.finditer(cumle):
+            once = re.split(r"[,;]|\b(?:and|as|while|then)\b", cumle[:m.start()])[-1]
+            if _VURAN_DOGA.search(once) or re.search(rf"\b{_ALET}$|ly$", m[1], re.I):
+                continue
+            return "" if _VURUS_DEGIL.search(m[1]) or canli.search(m[1]) else f"the {m[1]}"
+    return "the same spot" if _BOS_VURUS.search(cumle) else ""
 
 
 def _vuruslu(eylem: str) -> str:
@@ -275,14 +298,18 @@ def _nesne_cumlesi(tarif: str, sahne: str, eylem: str) -> str:
         yalin = re.sub(r"\ban? (?=(\w))", lambda m: "an " if m[1].lower() in "aeiou" else "a ", yalin, count=1)
     if not re.search(r"\b(?:double|two|twin)\b|-?blade", yalin, re.I):       # savrulurken iki ağızlı oldu
         yalin = re.sub(r"\baxe\b", "single-bladed axe", yalin, count=1, flags=re.I)
+    bicimi = re.search(rf"\b{_BICIMI_DEGISIR}\s+(?:[\w-]+\s+){{0,4}}?{kendi}|{kendi}\s+(?:[\w-]+\s+){{0,2}}?{_BICIMI_DEGISIR}\b", _temizle(sahne), re.I)     # "He bends the key in the fire until it melts"
     ad_ = ad[:1].upper() + ad[1:]
     return ("Key object: " + _kisalt(ad + virgul + re.sub(r"[\s,]+\.", ".", re.sub(r"\s+", " ", yalin)), GORUNUM_SOZCUK) +
-            (f" {ad_} keeps exactly the same shape, size and parts from start to end." if _SERT.search(ad) else ""))
+            (f" {ad_} keeps exactly the same shape, size and parts from start to end." if _SERT.search(ad) and not bicimi else ""))
 
 
 # Biçimi hiç değişmeyen sert eşya; ip, kumaş, hamur, kitap iş görürken biçim değiştirir
 _SERT = re.compile(rf"\b(?:{_ALET}|saw|chisel|shovel|spade|scythe|sickle|sword|dagger|knife|spear|wrench|key|compass|watch|clock|lantern|lamp|bottle|flask|jar|mug|cup|bowl|locket|telescope|"
                    r"camera|phone|radio|violin|guitar|flute|bell|crown|ring|coin|helmet|shield|gear|cane|oar|figurine|statue|medal|music box)$", re.I)
+
+_BICIMI_DEGISIR = (r"(?:bend(?:s|ing)?|bent|melt\w*|molten|forg(?:es|ed|ing)|reshap\w*|warp\w*|dent(?:s|ed|ing)?|crush\w*|crumpl\w*|dissolv\w*|dismantl\w*|disassembl\w*|assembl\w*|sharpen\w*|"
+                   r"(?:takes?|taking|falls?|comes?) apart)")
 
 
 # "The bottle cap", "the box lid": ardından gelen söz asıl eşyadır

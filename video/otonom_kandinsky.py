@@ -203,6 +203,17 @@ def yakin_kalan(sahneler: list[str], kilitli=()) -> dict[str, str]:
     return sonuc
 
 
+def bakisli(kadraj: str, eylem: str) -> str:
+    """Kadraj cümlesine yüzün döndüğü yer: "His eyes stay on ..." yazan 9 sahnenin 5'inde kişi yine de 3 saniyeden uzun kameraya baktı (31 Aralık, denetimin ölçümü)."""
+    import otonom_hareket as h
+
+    m = re.search(r"\beyes stay on (what (?:his|her|their) hands are doing|[^.,;]+)", eylem) or next((m for c in h._cumleler(eylem) if (m := h._BAKILAN.search(c))), None)
+    if not m or len(m[1].split()) > 8 or re.search(r"\b(?:camera|lens|viewer|reflection|mirror)\b", m[1], re.I):
+        return kadraj
+    yer = "down toward the work" if m[1].startswith("what ") else f"toward {m[1]}"
+    return re.sub(r": the face and\b", f": the face, turned {yer}, and", kadraj, count=1)
+
+
 def sirttan(sahneler: list[str]) -> set[str]:
     """Kahramanın sırttan göründüğü (omuz üstü ya da arkadan çekilen) ve sahnede dönmesi istenmeyen sahneler."""
     import otonom_hareket as h
@@ -268,7 +279,7 @@ def isler_yap(prompt: str, parca: int, kareler: str, tohum: int, etiket: str, ou
     son = [sonlar[s] if sahne[i + 1:i + 2] != [s] else None for i, s in enumerate(sahne)]
     metin = [mekani_sabitle((kisa if s else tam)[p]).replace(MEKAN, NET + MEKAN, 1) for p, s in zip(promptlar, son)]
     metin = [kamerayi_kilitle(m) if s or k or p in duran else m for m, p, s, k in zip(metin, promptlar, son, konusan)]
-    metin = [m.replace(MEKAN, (SIRTTAN if p in arkadan else yakin.get(p, "")) + MEKAN, 1) for m, p in zip(metin, promptlar)]
+    metin = [m.replace(MEKAN, (SIRTTAN if p in arkadan else bakisli(yakin.get(p, ""), m.split(MEKAN)[0])) + MEKAN, 1) for m, p in zip(metin, promptlar)]
     olay = [" ".join(otonom_hareket._cumleler(m.split(MEKAN)[0])) for m in metin]
     anlatim = [otonom_konusma.anlatim(m, k["kisi"]) if k else "" for m, k in zip(metin, konusan)]
     metin = [otonom_konusma.metne_ekle(m, k["kisi"], k["soz"]) if k else m if _SES_CIKARIR.search(o) else m + SESSIZ for m, k, o in zip(metin, konusan, olay)]
