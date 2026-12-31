@@ -456,13 +456,16 @@ def test_su_basmis_odada_su_sonraki_sahnede_susmaz():
     # "slow orbit" kameranın dönmesidir: tek sahnede yağmur, şelale ya da deniz altı sesi kesiliyordu
     ("An attic apartment on a rainy evening", "They look out at the rain. Medium shot, slow orbit.", ["yagmur"]), ("A sandy seabed with a sunken ship", "A shark glides past. Wide shot, slow orbit.", ["sualti"]),
     ("A rainy street", "The camera orbits around the man.", ["yagmur"]), ("A rainy street", "A sweeping orbit shot circles him.", ["yagmur"]),
+    ("A rainy street", "The camera moves in slow orbit.", ["yagmur"]), ("A rainy street", "The camera glides in an orbit around him.", ["yagmur"]),
+    ("A rainy street", "Low orbit around the man.", ["yagmur"]), ("A rainy street", "The camera drifts in orbit around her.", ["yagmur"]), ("A rainy glass dome in orbit", "", []),
     ("A ship in low earth orbit, rain of sparks", "", []), ("A rainy dome", "An orbital station turns overhead.", []), ("A rainy world", "The probe orbits the red planet.", []),
     # Boş olan şapkadır, pazar değil
     ("A crowded night market street", "He looks into the empty top hat.", ["kalabalik"]), ("A market street, empty and closed", "", []),
     ("A flat plain of sea ice", "It shuffles against the wind.", ["ruzgar"]), ("A flat plain of sea ice", "The penguin pushes into the crowd of its huddle.", ["ruzgar"]),
     ("A town square", "The crowd cheers as a flock of birds rises.", ["kalabalik"]), ("A frozen sea in Alaska, blowing snow", "The dog leads the team.", ["ruzgar"]), ("A frozen sea", "", ["ruzgar"]),
     ("The open English Channel, cold grey waves", "She swims.", ["dalga"]), ("A white studio", "Her hair falls in dark waves over her shoulders.", []), ("An abandoned sky-city of rusted towers", "", ["ruzgar"]),
-    ("A small railway station in the eighteen-nineties", "The dog waits on the platform.", []),
+    ("A small railway station in the eighteen-nineties", "The dog waits on the platform.", []), ("A small railway station in the eighteen-tens", "", []),
+    ("A small railway station", "The eighteen-year-old girl waits on the platform.", ["gar"]),
 ])
 def test_tek_sahnede_kesilen_ya_da_yanlis_calan_ses(yer, eylem, ses):
     assert adlar(yer, eylem) == ses

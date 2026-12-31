@@ -194,7 +194,8 @@ UZAK_DB = -4.0
 _SAHA = re.compile(r"\b(?:stadium|goalposts?|football|soccer|baseball|rugby)\b", re.I)      # çimi tarla sanılmasın
 _UZAY = re.compile(r"\b(?:space ?(?:stations?|ships?|craft)|spacecraft|starships?|(?:outer|interstellar|(?<!a )deep) space|through space(?! (?:of|between|under|behind|beside|left)\b)|(?:void|vastness|emptiness|blackness|darkness|depths|edge) of (?:open )?space|planets?|asteroids?|galax(?:y|ies)|mars|lunar|moon(?:'s)? surface|surface of the moon"
                    # "slow orbit" kameranın kişinin çevresinde dönmesidir
-                   r"|(?:in|into|from|above|out of|reach\w*|leav\w*|low|high|earth) (?:[\w-]+ )?orbit\b(?! (?:shot|camera)\b)|orbital (?:station|platform|dock|lab\w*|outpost)|(?<!camera )orbit(?:s|ing) (?:[\w-]+ ){0,3}(?:earth|planet|moon|sun|star|world)"
+                   r"|(?:earth|lunar|martian|planetary) orbit\b|(?:into|from|above|out of|reach\w*|leav\w*) orbit\b(?! (?:shot|camera|around (?:him|her|them|it|the (?:man|woman|boy|girl|couple)))\b)"
+                   r"|(?<!moves )(?<!glides )(?<!drifts )in orbit\b(?! around (?:him|her|them|it|the (?:man|woman|boy|girl|couple))\b)|orbital (?:station|platform|dock|lab\w*|outpost)|(?<!camera )orbit(?:s|ing) (?:[\w-]+ ){0,3}(?:earth|planet|moon|sun|star|world)"
                    # Aya bakılan ya da önünden bulut geçen gece yeryüzündedir
                    r"|(?<!eyes )(?<!gaze )(?<!fixed )(?<!focused )(?<!trained )(?<!locked )on the moon|(?:walk|step|bound|driv|roll|trudg|hik)\w* (?:across|over) the moon"
                    r"|(?:astronauts?|cosmonauts?|rovers?|landers?|buggy)\b[^.;]{0,60}\b(?:across|over) the moon)\b", re.I)
@@ -209,7 +210,7 @@ _DURAN_SAAT = re.compile(r"^(?!.*\b(?:gears|cogs|cogwheels|clockwork|clocks|mech
 # Garın önü, çatısı, uzaktan görünen peron: orada tren duyulmaz. Terk edilmiş, su basmış ya da buharlı trenli garda bugünün treni geçmez
 _GAR_DISI = re.compile(rf"\b(?:front of|across from|outside|roof of|views? of|overlook(?:s|ing)|near|behind|opposite|past|toward\w*|to|leaves|leaving|model of|above) (?:a|an|the) (?:[\w-]+ ){{0,2}}{_RAYLI} (?:station|terminal|platform)s?\b", re.I)
 _GARSIZ = re.compile(r"\b(?:abandoned|derelict|disused|overgrown|ruined|post-apocalyptic|silent|hushed|motionless|frozen in (?:time|place)|museum|diorama|flooded|submerged|sunken|closed (?:[\w-]+ ){0,2}station|station (?:is |was )?closed"
-                     r"|(?:model|toy|miniature|tiny) (?:[\w-]+ )?(?:trains?|railway|station|platform|world|city|village)|steam (?:trains?|engines?|locomotives?)|victorian|(?:18|19)th[- ]century|18\d\ds?|19[0-4]\ds?|(?:seventeen|eighteen)[- ]\w+|nineteen[- ](?:hundreds|tens|twenties|thirties|forties)|wild west|old west|cinema|movie theater|on (?:a|the) (?:[\w-]+ )?screen|dream(?:s|ing)? (?:of|about))\b", re.I)
+                     r"|(?:model|toy|miniature|tiny) (?:[\w-]+ )?(?:trains?|railway|station|platform|world|city|village)|steam (?:trains?|engines?|locomotives?)|victorian|(?:18|19)th[- ]century|18\d\ds?|19[0-4]\ds?|(?:seventeen|eighteen)[- ](?:hundreds?|tens|(?:twen|thir|for|fif|six|seven|eigh|nine)t(?:y|ies))|nineteen[- ](?:hundreds|tens|twenties|thirties|forties)|wild west|old west|cinema|movie theater|on (?:a|the) (?:[\w-]+ )?screen|dream(?:s|ing)? (?:of|about))\b", re.I)
 _GELINLIK = re.compile(r"\b(?:brides?|bridal|gowns?|dress|wedding|veil|lace|silk|satin|velvet|ballroom|palace|throne)\b", re.I)     # "her long train rolls along the floor"
 _DURAN_TREN = re.compile(r"\b(?:abandoned|derelict|wrecked|rust(?:ed|ing|y)|overgrown|parked|stationary|stopped|motionless|derailed|museum|model)\b", re.I)
 _AKVARYUM = re.compile(r"\b(?:aquariums?|fish ?(?:tanks?|bowls?))\b", re.I)
