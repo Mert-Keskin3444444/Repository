@@ -11,7 +11,7 @@ from __future__ import annotations
 import os
 import re
 
-from otonom_kareler import (AYRINTI, BASKA_YER, IKINCI, NESNE, adlari, _dunya, _gecer, _isini_soyler, _kadraj_no, bakilan_ikinci, cikani_yaz, esya_yaz, giysi_notu, ic_hava,
+from otonom_kareler import (AYRINTI, BASKA_YER, HAYVANLAR, IKINCI, NESNE, adlari, _dunya, _gecer, _isini_soyler, _kadraj_no, _ustu, bakilan_ikinci, cikani_yaz, esya_yaz, giysi_notu, ic_hava,
                             ikinci_ayir, kahramani_adiyla, kuslarin_isi, merdiven_kamerasi, nesne_ayir, tek_olcek, ucuncu_ayir, yalniz_ikinci, yana_donuk_yer, yerlere_ayir)
 
 NEGATIF = "慢动作，慢镜头，升格镜头，动作迟缓，slow motion"
@@ -50,6 +50,31 @@ _SAHTE_HIZ = re.compile("|".join((
     r"\bfight(?:s|ing)? (?:back |off |against )?(?:the |his |her |its )?(?:heat|cold|tears|urge|fear|panic|sleep|smile|pain|exhaustion)\b",
     r"\b(?:heart|heartbeat|pulse|mind|thoughts?|blood|breath|eyes|gaze|glance|hands?|fingers?|light|sunlight|moonlight|glow|beams?|rays?|shadows?|hair|curtains?|fabric|leaves|snow\w*|rain|petals?|"
     r"dust|steam|smoke|sparks?|silence|night|dusk|darkness|tears?|sweat|drops?|droplets?|beads?|strands?) (?:of \w+ )?(?:(?:is|are|\w+ly) )?" + rf"(?:{_CEKIMLI}|{_YALIN})\b")), re.I)
+# Aletle vurulan iş tek hareket değil, süren bir iştir. "Is finished within a second or two" deyince adam baltayı bir buçuk saniyede indirdi, kalan üç buçuk saniye
+# kameraya dönüp boş durdu; savrulurken balta iki ağızlı oldu ve hiçbir şeye değmedi (31 Aralık, b5t229ac). Sonucu yazılan vuruş (kırılır, devrilir) bir kez olur.
+_ALET = r"(?:axe|hatchet|(?:sledge)?hammer|mallet|pick(?:axe)?|crowbar|adze|maul)"
+_VURULAN_AD = (r"(?:(?:the|an?|his|her|their)\s+)?((?:(?!(?:with|and|as|in|on|of|at|to|until|while|into|over|along|across|through|down|up|off|away|out|back|by|for|from|like|against)\b)[\w-]+\s+){0,3}?"
+               r"(?!(?:with|and|as|in|on|of|at|to|until|while|into|over|along|across|through|down|up|off|away|out|back|by|for|from|like|against)\b)[\w-]+)"
+               r"(?=\s+(?:with|and|as|in|on|of|at|to|until|while|again|above|below|before|beneath|behind|beside|that|which|over|from|by|into|onto|through|under|against|across|along|for|one|\w+ly)\b|\s*[,.;]|\s*$)")
+_BELIRLI = r"(?=(?:the|an?|his|her|their)\s)"
+_ALETLE = rf"(?:the|an?|his|her)\s+(?:[\w-]+\s+){{0,3}}?{_ALET}"
+_SONRA = r"(?:(?:away|down|hard|again|repeatedly|\w+ly)\s+)*"
+_VURULAN = tuple(re.compile(x, re.I) for x in (
+    rf"\b(?:swing|bring|slam|smashe|drive|strike|hit)s\s+{_ALETLE}\s+{_SONRA}(?:at|into|against|on|onto|through)\s+{_BELIRLI}{_VURULAN_AD}",        # swings the axe into the beam
+    rf"\b{_ALET}\s+(?:strikes|hits|smashes|slams|bites|pounds)\s+{_SONRA}(?:(?:at|into|against|on|onto|through)\s+)?{_BELIRLI}{_VURULAN_AD}",         # the hammer strikes the anvil
+    rf"\b(?:strikes|hits|smashes|striking|hitting|smashing)\s+{_SONRA}(?:(?:at|into|against|on|through)\s+)?{_BELIRLI}{_VURULAN_AD}",                 # strikes the beam (aletle)
+    rf"\b(?:hammers|chops|pounds|hacks(?!\s+into\b))\s+{_SONRA}(?:(?:at|into|against|on|through)\s+)?{_VURULAN_AD}",                                  # chops vegetables
+    rf"\b(?:hammering|chopping|pounding|hacking(?!\s+into\b))\s+{_SONRA}(?:(?:at|into|against|on|through)\s+)?{_BELIRLI}{_VURULAN_AD}"))              # keeps hammering the nail
+_ALETLI = re.compile(rf"\b(?:with|using|swings?|swinging|raises|lifts)\s+{_ALETLE}\b|\b(?:strikes|hits|smashes)\s+with\s+{_ALETLE}\b", re.I)
+_BOS_VURUS = re.compile(rf"\b(?:hammers|chops|pounds|hacks)\s+away\b[^.;]*\b{_ALET}\b|\bswings\s+{_ALETLE}(?=\s*(?:[.,;]|$)|\s+(?:again|over and over|repeatedly|hard|down|downward|upward|with all)\b)", re.I)
+# Kendisi vuran (yağmur, dalga, kalp, ayak, nal) ve vurulan iş sayılmayan (fren, düğme, yol, sunucu, omuz) şeyler
+_VURAN_DOGA = re.compile(r"\b(?:rain|hail|sleet|waves?|surf|wind|gale|storm|thunder|sea|water|sun|heat|hearts?|heartbeat|pulse|blood|headache|music|drums?|bass|feet|foot|footsteps|boots|shoes|paws|hoof|hooves|horses?|horsemen|riders?|"
+                         r"stallion|mare|herd)\b", re.I)
+_VURUS_DEGIL = re.compile(r"\b(?:brakes?|buttons?|switch(?:es)?|pedals?|gas|keyboard|keypad|piano|road|track|trail|street|path|pavement|sidewalk|tarmac|asphalt|server|system|computer|network|account|database|code|"
+                          r"mainframe|terminal|firewall|laptop|phone|shoulders?|palm|fist|fists|air|waves?|pose|note|chord|match|deal|bell|gong|drums?|ball)$", re.I)
+_YURUR = re.compile(r"(?:^(?:[\w'’-]+\s+){1,3}?|\b(?:and|then|he|she|they|while|,)\s+)(?:\w+ly\s+)?(?:walk|run|sprint|stride|march|rush|ride|race|flee|hurrie|leave|stroll|wander|gallop|jog|trudge|climb)s\b", re.I)
+_SONUCLU = re.compile(r"\b(?:break(?:s|ing)|broke\w*|shatter\w*|splits?|splitting|snap(?:s|ping)|collaps\w*|gives? way|crack(?:s|ing)? open|burst\w*|falls?|topples?|explod\w*|throw(?:s|ing)?|once|one (?:last|final|single)|final(?:ly)?|last)\b", re.I)
+VURMA_FIILI = re.compile(r"\b(?:swing|strike|hammer|chop|hack|pound|smashe|slam|hit|bring)s\b", re.I)
 _YAN = re.compile(r"\s+(?:as|while|when|before|until|where|like|because|so that)\s+", re.I)
 _ON_BAS = re.compile(r"(?:As|While|When|After|Before|Once|With|In|On|At|Under|Beneath|Inside|Outside|Behind|Beside|Near|Among|Between|Above|Below|Through|Across|From|Amid)\b", re.I)
 _BIRLESIK = re.compile(r"\bslow-(?!motion)[a-z]+\s*", re.I)
@@ -79,7 +104,8 @@ _YER = re.compile(r"\b(?:takes place|interior|inside|elsewhere|village|city|town
                   r"evening|dusk|dawn|twilight|sunset|sunrise)\b", re.I)
 # Kişinin tarifi 45 sözcükte kesilince önlük ve üstündeki turuncu yama klip metnine hiç girmedi, yama klip içinde kayboldu (30 Aralık, alz5c0g9). Worker tek renkli
 # işareti ("one bright crimson scarf") hep en sona yazar: sınırı aşan tarifte sondaki söz değil, ondan öncekiler düşer.
-EYLEM_SOZCUK, KISI_SOZCUK, GORUNUM_SOZCUK, YER_SOZCUK = 70, 70, 45, 25
+# Yerin cümlesi 25 sözcükte kesilince "floor slick with rising flood water" metne girmedi, evi su basan sahnenin yeri klipte kuruydu (31 Aralık, b5t229ac).
+EYLEM_SOZCUK, KISI_SOZCUK, GORUNUM_SOZCUK, YER_SOZCUK = 70, 90, 45, 60
 # Ana nesnenin tarifi klibe giden metinde yoktu: balıkçının sandalındaki branda metinde geçmeyince 2,3. saniyede kayboldu (25 Aralık,
 # gerçek kart); ilk karesinde kısa ve kalın çizilen kehribar şişe klip içinde uzun bir bira şişesine döndü (30 Aralık, alz5c0g9, 0,05 ve 1,5. saniye). MERT_NESNE_METNI=0 kapatır.
 _BOYU = re.compile(r",?\s*\b(?:(?:about|roughly|nearly|almost) )?(?:as [\w-]+ as|the size of|no (?:bigger|larger) than)\b[^,.]*", re.I)
@@ -134,9 +160,39 @@ def _hizli(cumle: str) -> bool:
     return bool(_HIZLI.search(_YAN.split(p[0])[0]) or any(_HIZLI.match(re.sub(r"^(?:and |then )+", "", x)) for x in p[1:]))
 
 
+def vurulan(cumle: str) -> str:
+    """Aletle üst üste vurulan şey: "He swings the axe as he strikes the wooden beam" -> "the wooden beam", "He chops vegetables" -> "the vegetables". Vuran yağmur, dalga,
+    ayak ise, vururken yürünüyorsa, sonucu yazılıysa ya da insana, hayvana, frene, düğmeye vuruluyorsa ""."""
+    from otonom_denetci import _INSANLAR
+
+    if _SONUCLU.search(cumle) or _YURUR.search(cumle):
+        return ""
+    canli = "|".join(" ".join(a for *_, a in HAYVANLAR).split())
+    canli = re.compile(rf"\b(?:{_INSANLAR}|{canli}|him|her|them|heads?|face|chest|back|enemy|enemies|crowd)\b", re.I)
+    if re.search(r"\b(?:strikes|hits|smashes|pounds) (?:him|her|them)\b(?!\s+[a-z]+)", cumle, re.I):
+        return ""
+    for no, kalip in enumerate(_VURULAN):
+        if no == 2 and not _ALETLI.search(cumle):
+            continue
+        for m in kalip.finditer(cumle):
+            once = re.split(r"[,;]|\b(?:and|as|while|then)\b", cumle[:m.start()])[-1]
+            if _VURAN_DOGA.search(once) or re.search(rf"\b{_ALET}$|ly$", m[1], re.I):
+                continue
+            return "" if _VURUS_DEGIL.search(m[1]) or canli.search(m[1]) else f"the {m[1]}"
+    return "the same spot" if _BOS_VURUS.search(cumle) else ""
+
+
+def _vuruslu(eylem: str) -> str:
+    """Vuruşun klibin sonuna kadar sürdüğünü ve değdiği yeri söyleyen cümle, vuran cümlenin ardına."""
+    c = _cumleler(eylem)
+    if c and (yer := vurulan(c[0])):
+        c.insert(1, f"Blow after blow lands on {yer}, and the work goes on until the very last moment.")
+    return " ".join(c)
+
+
 def _tempo(eylem: str) -> str:
     """Eylemin ilk cümlesine göre tempo cümlesi. Sabit kamera isteyen sahnede kameranın hareketi istenmez."""
-    if not _hizli((_cumleler(eylem) or [""])[0]):
+    if vurulan((_cumleler(eylem) or [""])[0]) or not _hizli((_cumleler(eylem) or [""])[0]):
         return SAKIN_TEMPO
     return TEMPO.removesuffix(KAMERA_TEMPO) if _SABIT_KAMERA.search(eylem) else TEMPO
 
@@ -144,6 +200,11 @@ def _tempo(eylem: str) -> str:
 def _isi(cumle: str, kahraman: str) -> bool:
     """_isini_soyler, bir de virgülsüz giriş: "With both hands he steadies the rim"."""
     return _isini_soyler(cumle, kahraman) or bool(re.match(r"(?:With|Using)\s+(?:(?!(?:he|she|they)\b)[\w'’-]+\s+){1,5}(?:he|she|they)\s+(?!(?:is|are|was|were|has|have|wears?|seems?|looks|remains?)\b)[a-z]+", cumle, re.I))
+
+
+# Filme çekilemeyen cümle: "He thinks of Mira", "Kenan hears a faint cry". Yerini çekilebilen bir cümle alsın; "feels along the wall" bir harekettir
+_GORUNMEZ = re.compile(r"(?:[\w'’-]+,?\s+){1,4}?(?:thinks?|remembers?|recalls?|knows?|reali[sz]es?|hopes?|wonders?|believes?|imagines?|understands?|wishes|hears?|senses?|"
+                       r"feels?(?!\s+(?:along|around|about|for|under|across|his\s+way|her\s+way)\b))\b", re.I)
 
 
 def _eylem(metin: str, kahraman: str = "") -> str:
@@ -157,9 +218,9 @@ def _eylem(metin: str, kahraman: str = "") -> str:
     kamera = next((i for i in reversed(range(1, len(c))) if _KAMERA.search(c[i])), 0)
     sozcuk = sum(len(c[i].split()) for i in {0, kamera})
     secilen = {0, kamera}
-    isi = [i for i in range(3, len(c)) if kahraman and _isi(c[i], kahraman)][:1]
+    isi = [i for i in range(3, len(c)) if kahraman and not _GORUNMEZ.match(c[i]) and _isi(c[i], kahraman)][:1]
     for i in [*isi, 1, 2]:
-        if i >= len(c) or i == kamera or i in secilen or len(secilen - {0, kamera}) >= 2 or _DEKOR.search(c[i]):
+        if i >= len(c) or i == kamera or i in secilen or len(secilen - {0, kamera}) >= 2 or _DEKOR.search(c[i]) or _GORUNMEZ.match(c[i]):
             continue
         if sozcuk + len(c[i].split()) > EYLEM_SOZCUK and kahraman and _isi(c[i], kahraman) and "," in " ".join(c[i].split()[8:max(8, EYLEM_SOZCUK - sozcuk)]):
             c[i] = _kisalt(c[i], EYLEM_SOZCUK - sozcuk)
@@ -235,7 +296,20 @@ def _nesne_cumlesi(tarif: str, sahne: str, eylem: str) -> str:
     yalin = _HALI.sub("", tarif)
     if yalin != tarif:                                              # "an unlit brass lamp" -> "a brass lamp"
         yalin = re.sub(r"\ban? (?=(\w))", lambda m: "an " if m[1].lower() in "aeiou" else "a ", yalin, count=1)
-    return "Key object: " + _kisalt(ad + virgul + re.sub(r"[\s,]+\.", ".", re.sub(r"\s+", " ", yalin)), GORUNUM_SOZCUK)
+    if not re.search(r"\b(?:double|two|twin)\b|-?blade", yalin, re.I):       # savrulurken iki ağızlı oldu
+        yalin = re.sub(r"\baxe\b", "single-bladed axe", yalin, count=1, flags=re.I)
+    bicimi = re.search(rf"\b{_BICIMI_DEGISIR}\s+(?:[\w-]+\s+){{0,4}}?{kendi}|{kendi}\s+(?:[\w-]+\s+){{0,2}}?{_BICIMI_DEGISIR}\b", _temizle(sahne), re.I)     # "He bends the key in the fire until it melts"
+    ad_ = ad[:1].upper() + ad[1:]
+    return ("Key object: " + _kisalt(ad + virgul + re.sub(r"[\s,]+\.", ".", re.sub(r"\s+", " ", yalin)), GORUNUM_SOZCUK) +
+            (f" {ad_} keeps exactly the same shape, size and parts from start to end." if _SERT.search(ad) and not bicimi else ""))
+
+
+# Biçimi hiç değişmeyen sert eşya; ip, kumaş, hamur, kitap iş görürken biçim değiştirir
+_SERT = re.compile(rf"\b(?:{_ALET}|saw|chisel|shovel|spade|scythe|sickle|sword|dagger|knife|spear|wrench|key|compass|watch|clock|lantern|lamp|bottle|flask|jar|mug|cup|bowl|locket|telescope|"
+                   r"camera|phone|radio|violin|guitar|flute|bell|crown|ring|coin|helmet|shield|gear|cane|oar|figurine|statue|medal|music box)$", re.I)
+
+_BICIMI_DEGISIR = (r"(?:bend(?:s|ing)?|bent|melt\w*|molten|forg(?:es|ed|ing)|reshap\w*|warp\w*|dent(?:s|ed|ing)?|crush\w*|crumpl\w*|dissolv\w*|dismantl\w*|disassembl\w*|assembl\w*|sharpen\w*|"
+                   r"(?:takes?|taking|falls?|comes?) apart)")
 
 
 # "The bottle cap", "the box lid": ardından gelen söz asıl eşyadır
@@ -256,10 +330,19 @@ def _bicimiyle(tarif: str, eylem: str) -> str:
     return re.sub(rf"\b(the(?:\s+(?:broken|cracked|shattered|crushed|torn|open|opened|empty))?)\s+({onceki}{re.escape(ad[-1])})\b(?!['’-]|\s+(?:of|{_BASKA_AD})\b)", lambda x: f"{x[1]} {' '.join(sifat)} {x[2]}", eylem, count=1, flags=re.I)
 
 
-def _gorunum(kahraman: str, ikinci: str, yer: str, ayrinti: bool = False, tam_yer: bool = False, nesne: str = "", ucuncu: str = "") -> str:
+# Kamera yürüyünce "solda" ve "sağda" tutmaz: yön düşer, eşyanın adı kalır (adı yazılmayan ev kayboluyordu, 25 Aralık)
+_YONU = re.compile(r"\s+(?:(?:lies?|stands?|spreads?|rises?|sits?|looms?|hangs?|stretch(?:es)?|waits?|runs?|extends?|towers?|rests?|is|are)\s+)?(?:on|to|at)\s+(?:the|one's)\s+(?:far\s+)?(?:left|right)(?:\s+side)?(?=\s*[,.;]|\s+and\b|$)", re.I)
+
+
+# Yakın planda yerdeki su da kadrajın altındadır: "the water lies on the left"
+_YERDEKI_SU = re.compile(r"(?:the|an?)\s+(?:[\w-]+\s+){0,3}(?:water|puddles?|mud|slush)\s+(?:lies|pools|covers|spreads|stands|rises)\b", re.I)
+
+
+def _gorunum(kahraman: str, ikinci: str, yer: str, ayrinti: bool = False, tam_yer: bool = False, nesne: str = "", ucuncu: str = "", yakin: bool = False, yonsuz: bool = False) -> str:
     """Kahraman dönünce giysisi ve yüzü, kamera dönünce yer değişmesin diye: giysi (yoksa ilk cümle), göz ve saç, ikinci kişi, tek yer cümlesi.
     Yalnız bir eşyayı gösteren ayrıntı planında kişiler yazılmaz: karede olmayan adam klibin içinde belirmesin.
-    tam_yer: yerin bütün cümleleri yazılır (ayrıntı planı dışında). nesne: ana nesnenin cümlesi, kişilerden sonra gelir."""
+    tam_yer: yerin bütün cümleleri yazılır (ayrıntı planı dışında). nesne: ana nesnenin cümlesi, kişilerden sonra gelir.
+    yakin: göğüsten aşağısı kadrajda değil; pantolon, bot ve zemin yazılmaz. yonsuz: yerin "solda", "sağda" sözleri düşer."""
     c = _cumleler(kahraman)
     kisi = [x for x in c if _GIYSI.search(x)][:1] or c[:1]
     if c and c[0] not in kisi and (_YAPAY.search(c[0]) or not _INSAN.search(c[0])):
@@ -271,6 +354,11 @@ def _gorunum(kahraman: str, ikinci: str, yer: str, ayrinti: bool = False, tam_ye
     else:
         yerler = _cumleler(yer)[:1] if yer else [x for x in aday if _YER.search(x)][:1] or aday[:1]
     kisi = [] if ayrinti else kisi + ([f"Second character: {ikinci}"] if ikinci else []) + ([f"Third character: {ucuncu}"] if ucuncu else [])
+    if yakin:
+        kisi, yerler = [_ustu(x) or x for x in kisi], [y for y in map(_ustu, yerler) if y]
+        yerler = [y for x in yerler if (y := ", ".join(z for z in re.split(r"[,;]\s+", x) if not _YERDEKI_SU.match(z)))]
+    if yonsuz:
+        yerler = [_YONU.sub("", x) for x in yerler]
     return " ".join([_kisi_kisalt(x) for x in kisi] + [nesne] * bool(nesne) + [_kisalt(x, YER_SOZCUK) for x in yerler])
 
 
@@ -358,12 +446,14 @@ def sahneleri_ayir(sahneler: list[str]) -> tuple[str, str, list[str], str, list[
     return kahraman, bas, ozel, son, yerler
 
 
-def hareket_metni(sahneler: list[str], kare: bool = True, tam_yer: bool = False, sirttan=(), donuk=(), konusan=()) -> dict[str, str]:
+def hareket_metni(sahneler: list[str], kare: bool = True, tam_yer: bool = False, sirttan=(), donuk=(), konusan=(), yakin=(), kilitli=None) -> dict[str, str]:
     """{worker'ın sahne metni: Wan'a gidecek metin}: eylem, tempo, stil, kahraman, ikinci kişi ve yer.
     İlk karesi olmayan sahnede (kare=False) görünüm yalnız metinde yazılıdır: hiçbir cümle düşmez, yavaşlatan sözler çıkar,
     tempo eklenir. Metin parçalara ayrılamazsa da böyledir. tam_yer: yer tek cümleyle değil bütün cümleleriyle yazılır (Kandinsky).
     sirttan: kahramanın sırttan göründüğü sahneler; tarifinde yüzü yazılmaz (Kandinsky).
     konusan: karedeki kişinin konuştuğu sahneler; bakışı konuşma metni yazar.
+    yakin: göğüsten aşağısının klip boyunca kadraj dışında kaldığı sahneler; pantolon, bot ve zemin yazılmaz (Kandinsky).
+    kilitli: kamerası duran sahneler; ötekilerde yerin "solda", "sağda" sözleri düşer. None: hiçbirinde düşmez.
     donuk: kameranın yana döndüğü ya da yukarıdan baktığı sahneler; ilk karede olmayan ay ve "solda kule, sağda çeşme" düzeni yazılmaz."""
     farkli = list(dict.fromkeys(sahneler))
     yazilan = [ic_hava(s) for s in farkli]          # ilk karede pencerenin dışında kalan yağmur klipte de içeri yağmasın
@@ -387,6 +477,9 @@ def hareket_metni(sahneler: list[str], kare: bool = True, tam_yer: bool = False,
             continue
         eylem, giyilen = giysi_notu(eylem)
         eylem = _eylem(eylem, kahraman)
+        if s in yakin:                              # "water splashing over his boots": kadrajda olmayan bot için kamera aşağı inmesin
+            ilk, *kalan = _cumleler(eylem)
+            eylem = " ".join(y for y in (_ustu(ilk) or ilk, *(x if _KAMERA.search(x) else _ustu(x) for x in kalan)) if y)
         ayrinti = _kadraj_no(tek_olcek(o, kahraman), kahraman) == AYRINTI
         tarif = kahraman if yer else bas
         if s in sirttan:
@@ -401,8 +494,10 @@ def hareket_metni(sahneler: list[str], kare: bool = True, tam_yer: bool = False,
             ikinci = f"{ikinci} {giyilen}"
         if not ayrinti and s not in sirttan and s not in konusan:
             eylem = _bakisli(eylem, sahne, kahraman, not ikinci and not ucuncu)
+        eylem = _vuruslu(eylem)
         esya = _nesne_cumlesi(nesne, sahne, eylem)
         if nesne and not esya:
             eylem = _bicimiyle(nesne, eylem)
-        sonuc[s] = " ".join(x for x in (eylem, _tempo(eylem), stil, _gorunum(tarif, ikinci, yer, ayrinti, tam_yer, esya, "" if ayrinti else ucuncu)) if x)
+        sonuc[s] = " ".join(x for x in (eylem, _tempo(eylem), stil, _gorunum(tarif, ikinci, yer, ayrinti, tam_yer, esya, "" if ayrinti else ucuncu, s in yakin,
+                                                                             kilitli is not None and s not in kilitli)) if x)
     return {s: esya_yaz(m, kahraman or bas) for s, m in sonuc.items()}
