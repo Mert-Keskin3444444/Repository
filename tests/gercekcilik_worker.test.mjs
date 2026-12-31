@@ -1078,5 +1078,15 @@ test("yere indirilen meşale yüz çekiminde kalmaz; yere dayanan kulak ve elde 
   assert.match(iki.prompt, /medium wide shot, eye-level\./i);
   assert.match(bir.prompt, /both his hands gripping the torch/);
   assert.match(bir.prompt, /The sky beyond the exit is a dim twilight grey/);
-  for (const x of ["He presses his ear to the ground, eyes closed. Close-up of the face, eye-level", "He holds the folded letter in his hands, eyes wet. Close-up of the face, eye-level"]) assert.match(film(x)[1].prompt, /close-up/i, x);
+  for (const x of ["He presses his ear to the ground, eyes closed. Close-up of the face, eye-level", "He holds his breath above the ice, eyes wide. Close-up of the face, eye-level", "He holds the folded letter in his hands, eyes wet. Close-up of the face, eye-level"]) assert.match(film(x)[1].prompt, /close-up/i, x);
+});
+
+test("finaldeki yoldaşı ikinci söz dost diye önceden söylemez; başka bir dost geçen film kalır", () => {
+  const sizar = (iki, final = "Aslında keçi, genç kızın tek yoldaşıydı") => {
+    const p = paket({ kurgu: { kahraman: "Yaşlı çoban ve kızı", amac: "Keçiyi derin çukurun ötesine geçirmek", engel: "Sokaktaki derin çukur", donus: "Kalası bastırıp sabitler", final, ipucu: "Kızın elindeki boş bağ", yanilgi: "Çobanın sıradan bir hayvanı geçirdiği sanılır", soru: "Çoban neden bu yolu seçti?" } });
+    return olc({ ...p, sahneler: p.sahneler.map((x, i) => ({ ...x, seslendirme: ["Çoban derin çukurun üstüne kalas uzattı!", iki, "Bu küçük keçi, kızın tek yoldaşıydı."][i] })) }, "macera", "Yaşlı çoban, kızı ve keçisiyle çukura kalas uzatır").kusurlar.includes("finali önceden söyleyen söz");
+  };
+  assert.ok(sizar("Kızın tek dostu kalasın üstünde titriyordu!"));
+  assert.ok(!sizar("Kalas çatırdadı, keçi yarı yolda durdu!"));
+  assert.ok(!sizar("Kızın tek dostu kalasın üstünde titriyordu!", "Aslında kalas, çobanın evinin son kirişiydi"));
 });

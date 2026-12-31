@@ -1,7 +1,7 @@
 // Görüntü modeline giden metin tek okumada anlaşılır mı? Örnekler 31 Aralık 09:00 denemesinin (b5t229ac, "Kenan sel sularında") kendi metnidir.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { sapindanTutan, tekKezOlcek, cocukKadraji, cozulenKosum, cuvalBezi, olmayanUcurum, olumsuzsuz, ucOzne, ustundenAlinan, ayagindaki, eldekiDurmaz, kaldirilanYuk, golgeKisi, kendiTasmasi, notsuz, havasizdaAcar, dostaVuran, kendiYani, adsizYavru, aletiElinde, boslukAdi, ustUcuElde, anlasilirSatiri, dogruKat, dusuncesiz, kayipEsya, kayissiz, kucaktaki, kurtarilmayan, olcusuz, renksiz, sadeEsya, sessiz, sozuBitir, suSeviyesi, tavanYukarida, tersineKurtaran, ulasilanEl, vurulanKarede, yerdekineSarilan, yeriDegisen, yerindekiAski } from "../video/telegram/anlasilir.js";
+import { ikiKezYanda, dolanEsya, tekBasina, kumesiz, sapindanTutan, tekKezOlcek, cocukKadraji, cozulenKosum, cuvalBezi, olmayanUcurum, olumsuzsuz, ucOzne, ustundenAlinan, ayagindaki, eldekiDurmaz, kaldirilanYuk, golgeKisi, kendiTasmasi, notsuz, havasizdaAcar, dostaVuran, kendiYani, adsizYavru, aletiElinde, boslukAdi, ustUcuElde, anlasilirSatiri, dogruKat, dusuncesiz, kayipEsya, kayissiz, kucaktaki, kurtarilmayan, olcusuz, renksiz, sadeEsya, sessiz, sozuBitir, suSeviyesi, tavanYukarida, tersineKurtaran, ulasilanEl, vurulanKarede, yerdekineSarilan, yeriDegisen, yerindekiAski } from "../video/telegram/anlasilir.js";
 import { hamleCekirdegi, HAMLELER, karisikKonu, YALIN_KONU } from "../video/telegram/konu.js";
 
 const ADAM = "A man in his mid-forties, lean and weathered, dark brown eyes, short graying hair, wearing a faded charcoal work shirt, dark denim trousers and scuffed brown leather work boots";
@@ -453,5 +453,46 @@ test("yanan meşaleye iki kolla sarılınmaz, sapından tutulur; büyük yüke v
 test("kamera cümlesinde aynı ölçek iki kez yazılmaz, farklı ölçek ve başka cümle kalır", () => {
   const t = tekKezOlcek;
   assert.equal(t("He walks. Medium wide shot, the apprentice holds the torch, tracking shot, medium wide shot."), "He walks. Medium wide shot, the apprentice holds the torch, tracking shot.");
-  for (const x of ["He walks. Medium wide shot, tracking shot, shallow depth of field.", "He walks. Wide shot, then a medium wide shot.", "He walks. Medium shot of the man, medium shot of the dog."]) assert.equal(t(x), x);
+  for (const x of ["He walks. Medium wide shot, tracking shot, shallow depth of field.", "He walks. Wide shot, then a medium wide shot.", "He walks. Medium shot of the man, medium shot of the dog.", "He walks. Medium shot of the man, wide shot of the valley.", "He walks. Medium shot, focusing on his strained face."]) assert.equal(t(x), x);
+  assert.equal(t("He turns the wheel. Waist-up medium shot, tracking shot, medium wide shot, sharp focus."), "He turns the wheel. Medium wide shot, tracking shot, sharp focus.");
+  assert.equal(t("He walks. Handheld shot, sharp focus on his grit."), "He walks. Handheld shot, sharp focus.");
+  assert.equal(t("He walks. Handheld shot, focusing on the physical effort."), "He walks. Handheld shot.");
+});
+
+test("sokaktaki çukur uçurum diye yazılmaz; figür olarak boşluğa bakan, köprülü ve dağ yolu kalır", () => {
+  const f = (dunya, prompt) => { const y = boslukAdi(film(prompt, { dunya })); return `${y.dunya} | ${m(y)}`; };
+  assert.equal(f("The ancient stone street of a ruined city. The deep dark abyss lies on the left", "He heaves a beam toward the abyss."), "The ancient stone street of a ruined city. The deep dark pit lies on the left | He heaves a beam toward the pit.");
+  for (const [d, x] of [["A narrow street, a shop on the left", "He stares into the void."], ["A quiet office", "He stares into the abyss."]]) assert.equal(f(d, x), `${d} | ${x}`);
+  assert.match(f("A mountain road. The dark abyss lies on the left", "He runs beside the abyss."), /gorge/);
+});
+
+test("kamera cümlesi \"grup\" demez, kimin göründüğü sahnede yazılıdır; bir çift eldiven ve yüz odağı kalır", () => {
+  const t = (x) => m(kumesiz(film(x)));
+  assert.equal(t("The goat trots. A medium wide shot, tracking shot, focusing on the group."), "The goat trots. A medium wide shot, tracking shot.");
+  assert.equal(t("They run. Front tracking shot, sharp focus on the trio, eye-level."), "They run. Front tracking shot, eye-level.");
+  for (const x of ["He sews. Close-up shot, focusing on the pair of gloves.", "He walks. Medium shot, focusing on his face.", "The group walks along the road. Wide shot."]) assert.equal(t(x), x);
+});
+
+test("yardım edenler görünürken söz \"tek başına\" demez; soru, olumsuz söz ve yalnız sahne kalır", () => {
+  const t = (olay, seslendirme) => tekBasina([{ olay: "Çark durur.", seslendirme: "Su kesildi!" }, { olay, seslendirme }]);
+  const YARDIM = "Değirmenci yürürken, iki komşusu hızla değirmene koşarak çarkın kenarlarından destek verirler.", SOZ = "Köyün ekmeği tehlikedeydi, o bu yükü tek başına sırtlanmıştı!";
+  assert.equal(t(YARDIM, SOZ), SOZ);
+  assert.equal(t("Komşuları yardımına koşar.", SOZ), SOZ);
+  for (const [olay, soz] of [["Değirmenci çarkın içinde yürür.", SOZ], [YARDIM, "Bu çarkı tek başına nasıl döndürecekti?"], [YARDIM, "Artık tek başına değildi!"], [YARDIM, "Tek başına başaramazdı, komşuları koştu!"], [YARDIM, "Saatlerce tek başına yürüdü, ta ki komşuları gelene dek!"], ["Komşuları uzaktan onu izler.", SOZ], ["Meşaleli köylülerin önünde kollarını açar.", "Bütün köyün önüne tek başına geçti."]]) assert.equal(t(olay, soz), "", soz);
+  assert.equal(tekBasina(undefined), "");
+});
+
+test("dolan çuvalın adı ve tarifi boş demez, dolana kadarki sahneler der; hiç dolmayan çanta kalır", () => {
+  const SAHNE = ["He walks inside the wheel. The empty flour sacks lie in the corner.", "He pushes the timber. The flour sacks lie in the shadows.", "He turns the wheel. The empty flour sacks now bulge with heavy grain."];
+  const y = dolanEsya(film(SAHNE, { nesne: { ad: "the empty flour sacks", tarif: "large coarse beige linen sacks, limp and hollow, tied with string" } }));
+  assert.deepEqual(y.nesne, { ad: "the flour sacks", tarif: "large coarse beige linen sacks, tied with string" });
+  assert.deepEqual(y.sahneler.map((x) => x.prompt), [SAHNE[0], "He pushes the timber. The empty flour sacks lie in the shadows.", "He turns the wheel. The flour sacks now bulge with heavy grain."]);
+  for (const p of [film(SAHNE.slice(0, 2), { nesne: { ad: "the empty flour sacks", tarif: "limp sacks" } }), film(["He runs.", "The bowl is full of milk."], { nesne: { ad: "the bowl", tarif: "a small bowl" } }), film(["He runs.", "The backpack lies open, his eyes brimming with tears."], { nesne: { ad: "the empty backpack", tarif: "a tan backpack, empty and slumped" } }), film("He runs.", { nesne: "the empty cup" })]) assert.equal(dolanEsya(p), p);
+});
+
+test("işi yazılan komşu aynı cümlede ikinci kez yanda durmaz; bir kez anılan ve başka cümledeki kalır", () => {
+  const EK = { ikinci: { ad: "the neighbor", tarif: "A sturdy man" }, ucuncu: { ad: "the second neighbor", tarif: "A slender man" } }, t = (x, ek = EK) => m(ikiKezYanda(film(x, ek)));
+  assert.equal(t("He turns the wheel, the second neighbor helping him pull the lever, the neighbor beside him, the second neighbor near them. Dust settles."), "He turns the wheel, the second neighbor helping him pull the lever, the neighbor beside him. Dust settles.");
+  for (const x of ["He turns the wheel, the neighbor beside him, the second neighbor near them.", "He waves at the neighbor. He turns, the neighbor beside him.", "He takes the neighbor's hat, the neighbor beside him."]) assert.equal(t(x), x);
+  assert.equal(t("He runs, the dog near him.", {}), "He runs, the dog near him.");
 });

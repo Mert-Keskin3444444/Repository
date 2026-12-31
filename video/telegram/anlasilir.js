@@ -288,12 +288,15 @@ const BOSLUK_YERI = /\b(?:space(?:ship|craft|suit)?|cosmic|galax\w+|planets?|ast
 const KUYULU = /\b(?:the|an?|old|stone|brick|deep|dark|dry|ancient|abandoned|village|mossy)\s+well\b(?!-)/i;
 const YAR = /\b(?:bridge|cliffs?|cliffside|clifftop|ravine|gorge|canyon|precipice|ledge|mountain\w*|chasm|ridge|rooftops?)\b/i;
 const KAPALI_YER = /\b(?:interior|inside|cabin|(?:bed|class|well-)?room|house|home|cottage|hut|corridor|hallway|hall|kitchen|workshop|attic|basement|apartment|office|shop|tent|theat(?:er|re)|station)\b/i;
+// "The ancient stone street ... The deep dark abyss lies on the left" (108. deneme): konu sokaktaki çukurdu, sokağın yanına uçurum çizilirdi. Yalnız dünya tarifinde yeri yazılan boşluk çukurdur.
+const SOKAK_YERI = /\b(?:street|alley|courtyard|town\s+square|market\s+square|pav(?:ed|ing))\b/i;
+const sokakCukuru = (dunya, metin) => { BOSLUK.lastIndex = 0; const orada = BOSLUK.test(String(dunya || "")); BOSLUK.lastIndex = 0; return orada && SOKAK_YERI.test(dunya) && !YAR.test(metin); };
 export const boslukAdi = (p) => {
   if (!dolu(p)) return p;
   const metin = [p.dunya, ...p.sahneler.map((x) => `${x?.yer || ""} ${x?.prompt || ""}`)].join(" ");
   BOSLUK.lastIndex = 0;
   if (!BOSLUK.test(metin) || BOSLUK_YERI.test(`${metin} ${p.karakter || ""}`)) return p;
-  const ad = KUYULU.test(String(p.dunya)) ? "well shaft" : !YAR.test(metin) || KAPALI_YER.test(cumleler(p.dunya)[0] || "") ? "" : /\b(?:sea|ocean|waves?|city|street|rooftops?|lake)\b/i.test(String(p.dunya)) ? "drop" : "gorge";
+  const ad = KUYULU.test(String(p.dunya)) ? "well shaft" : sokakCukuru(p.dunya, metin) ? "pit" : !YAR.test(metin) || KAPALI_YER.test(cumleler(p.dunya)[0] || "") ? "" : /\b(?:sea|ocean|waves?|city|street|rooftops?|lake)\b/i.test(String(p.dunya)) ? "drop" : "gorge";
   const yaz = (x) => (typeof x === "string" ? x.replace(BOSLUK, (_, a, sifat) => `${/^an$/i.test(a) ? a.slice(0, 1) : a} ${sifat}${ad}`) : x);
   return ad ? { ...p, dunya: yaz(p.dunya), sahneler: p.sahneler.map((x) => (x ? { ...x, prompt: yaz(x.prompt), ...(x.yer ? { yer: yaz(x.yer) } : {}), ...(x.ara ? { ara: yaz(x.ara) } : {}) } : x)) } : p;
 };
@@ -449,8 +452,36 @@ export const sapindanTutan = (p) => her(p, (m) => m
   .replace(YERDE_ALEV, "$1 $2 just above the $3"));
 // "Medium wide shot, the apprentice holds ..., tracking shot, medium wide shot": yakın çekim dize inince aynı ölçek iki kez kalır.
 const IKI_OLCEK = /\b((?:medium\s+wide|waist-?up\s+medium|full-?body|wide|medium|close-?up)\s+shot)\b([^.]*?),\s*\1\b(?!\s+of\b)/gi;
-export const tekKezOlcek = (metin) => (typeof metin === "string" ? metin.replace(IKI_OLCEK, "$1$2") : metin);
-export const ANLASILIR = [notsuz, dusuncesiz, golgeKisi, eldekiDurmaz, kendiTasmasi, ayagindaki, kaldirilanYuk, ustundenAlinan, olumsuzsuz, ucOzne, cuvalBezi, cozulenKosum, cocukKadraji, sessiz, kayipEsya, olcusuz, sadeEsya, yerindekiAski, kayissiz, dogruKat, suSeviyesi, kucaktaki, ulasilanEl, aletiElinde, tavanYukarida, kendiYani, vurulanKarede, yerdekineSarilan, boslukAdi, ustUcuElde, sapindanTutan];
+// "Waist-up medium shot, tracking shot, medium wide shot" (112. deneme): iki ayrı ölçekten geniş olanı kalır, üç kişi bel üstüne sığmaz.
+const IKI_AYRI = /\b(w|m)(?:aist-?up(?:\s+medium)?|edium)\s+shot\b((?:,\s+(?:[\w-]+\s+){0,3}?(?:shot|push-in|eye-level)){0,3}),\s+(medium\s+wide|wide|full-?body)\s+shot\b(?=\s*[,.]|$)/gi;
+// "Sharp focus on his grit": soyut söz çizilmez, "grit" kum tanesi olur.
+const SOYUT_ODAK = /\b((?:sharp|medium|soft|crisp|clear)\s+)?(focus)(?:ing|ed)?\s+on\s+(?:the|his|her|its)\s+(?:[\w-]+\s+)?(?:grit|determination|resolve|effort|struggle|emotion|exhaustion|intensity|tension|desperation|courage)\b(?=\s*[,.]|$)/gi;
+export const tekKezOlcek = (metin) => (typeof metin !== "string" ? metin : metin
+  .replace(IKI_OLCEK, "$1$2")
+  .replace(IKI_AYRI, (_, b, ara, genis) => `${/[A-Z]/.test(b) ? genis[0].toUpperCase() : genis[0].toLowerCase()}${genis.slice(1)} shot${ara}`)
+  .replace(new RegExp(`,\\s*${SOYUT_ODAK.source}`, "gi"), (_, nasil) => (nasil ? `, ${nasil}focus` : "")));
+// "A medium wide shot, tracking shot, focusing on the group" (108, 111 ve 267. deneme): iki kişiyle bir keçi varken "group" kareye yabancı insan ekletir. Kimin göründüğünü sahne zaten söylüyor.
+const KUME_ODAGI = /,\s*(?:(?:sharp|medium|soft|crisp|clear|tight)\s+)?(?:focus(?:ed|ing)?\s+on|centered\s+on|framing|capturing|following)\s+the\s+(?:entire\s+|whole\s+|small\s+)?(?:group|trio|duo|pair)\b(?!\s+(?:of|as|while)\b)(?!['’])/gi;
+export const kumesiz = (p) => her(p, (m) => m.replace(KUME_ODAGI, ""));
+// "The second neighbor helping him pull the lever, the neighbor beside him, the second neighbor near them" (112. deneme): yazar istekteki kalıbı sona ekledi, aynı kişi bir cümlede iki yerde
+// durdu ve kareye üçüncü komşu girerdi. İşi zaten yazılan kişinin işsiz ikinci anılışı düşer.
+export const ikiKezYanda = (p) => {
+  const adlar = [p?.ikinci?.ad, p?.ucuncu?.ad].map((x) => (typeof x === "string" ? x.toLowerCase().replace(/^(?:the|an?|his|her)\s+/, "").replace(/[^a-z\s-]/g, "").trim() : "")).filter(Boolean);
+  return !adlar.length || !dolu(p) ? p : her(p, (m) => adlar.reduce((x, ad) => x.replace(new RegExp(`(\\b(?:the|his|her)\\s+${ad}\\b(?!['’])[^.!?]*?),\\s+(?:and\\s+)?(?:the|his|her)\\s+${ad}\\s+(?:close\\s+)?(?:beside|near|next\\s+to|behind)\\s+(?:him|her|them|it)(?=\\s*[,.])`, "gi"), "$1"), m));
+};
+// "The empty flour sacks now bulge with heavy grain" (112. deneme): ana eşyanın adı ve tarifi her sahnede "empty, limp and hollow" der, dolan çuval son karede yine boş çizilir.
+// Boş hâl eşyanın adı değil, dolana kadarki sahnelerin sözüdür.
+const DOLAR = "(?:now\\s+|finally\\s+|slowly\\s+)?(?:bulges?|brims?|overflows?|swells?|fills?\\s+(?:up|with)|(?:is|are|stands?)\\s+(?:now\\s+)?(?:full|filled|brimming|overflowing))\\b";
+export const dolanEsya = (p) => {
+  const ad = p?.nesne?.ad, isim = typeof ad === "string" && /\bempty\s/i.test(ad) ? ad.match(/([a-z]{3,})\s*$/i)?.[1] : "";
+  if (!isim || !dolu(p)) return p;
+  const dolar = new RegExp(`\\b${isim}\\s+${DOLAR}`, "i"), ilk = p.sahneler.findIndex((x, i) => i && dolar.test(String(x?.prompt || "")));
+  if (ilk < 0) return p;
+  const bossuz = (x) => String(x || "").replace(/\bempty\s+/gi, ""), bos = new RegExp(`\\b(the|his|her)\\s+((?:[\\w-]+\\s+){0,2}?${isim})\\b(?!['’-])`, "i"), yalin = bossuz(ad);
+  const tarif = typeof p.nesne.tarif === "string" ? p.nesne.tarif.split(/,\s*/).filter((x) => !/^(?:(?:and|now|limp|hollow|empty|flat|slack|slumped|sagging|deflated|collapsed)\s*)+[.]?$/i.test(x)).join(", ") : p.nesne.tarif;
+  return { ...p, nesne: { ...p.nesne, ad: yalin, tarif: typeof tarif === "string" ? bossuz(tarif) : tarif }, sahneler: p.sahneler.map((x, i) => (typeof x?.prompt !== "string" ? x : { ...x, prompt: i >= ilk ? x.prompt.replace(new RegExp(`\\bempty\\s+(?=(?:[\\w-]+\\s+){0,2}?${isim}\\b)`, "gi"), "") : /\bempty\b/i.test(x.prompt) ? x.prompt : x.prompt.replace(bos, "$1 empty $2") })) };
+};
+export const ANLASILIR = [notsuz, dusuncesiz, golgeKisi, eldekiDurmaz, kendiTasmasi, ayagindaki, kaldirilanYuk, ustundenAlinan, olumsuzsuz, ucOzne, cuvalBezi, cozulenKosum, cocukKadraji, sessiz, kayipEsya, olcusuz, sadeEsya, yerindekiAski, kayissiz, dogruKat, suSeviyesi, kucaktaki, ulasilanEl, aletiElinde, tavanYukarida, kendiYani, vurulanKarede, yerdekineSarilan, boslukAdi, ustUcuElde, sapindanTutan, kumesiz, ikiKezYanda, dolanEsya];
 
 // "Zaman daralıyor ve" diye biten söz, altyazıda ve seste yarım kalır. Üç noktayla bilerek kesilen söz durur.
 const ASILI = /[,\s]+(?:ve|veya|ya da|fakat|çünkü|ama)\s*(?:\.(?!\.)|!|$)/iu;
@@ -461,6 +492,13 @@ export const sozuBitir = (soz) => {
 
 // "Eski kentin taş sokağında atın nallarına bez bağlar": yazar sokağın yanına uçurum koydu ("çocuğu uçuruma sürükleyebilirdi", 102. deneme), dünya tarifinde uçurum yok, sahne havada kaldı.
 const DUZ_YER = /(?<!\p{L})(?:soka[kğ]|çarşı|meydan|kent(?:in|te|teki)|mahalle|pazar(?!t|lı)|oda(?:da|sı|nın)|mutfak|mutfağ|dükk[aâ]n|atölye|okul|hastane|avlu|bahçe)\p{L}*/u, YUKSEK_YER = /(?<!\p{L})(?:uçurum|dağ(?!ıt|ıl|ın(?:ık|ıt))|yamaç|yamac|kayalı[kğ]|kanyon|vadi|tepe|çatı|dam(?:da|a|dan)|kule|köprü|sur(?:lar|un|dan|da)|balkon|kuyu|falez|yar(?:ın|dan|a)(?!\p{L}))\p{L}*/u;
+// Olay "iki komşusu koşarak çarka destek verir", söz "o bu yükü tek başına sırtlanmıştı!" (112. deneme): aynı anda gördüğümüzün tersi söylenir. Soran, olumsuz ve "dakikalarca, ta ki" diyen söz kalır.
+const YARDIMCI = /(?<!\p{L})(?:komşu|arkadaş|köylü|torun|kardeş|usta|çırak|oğl|kız|eşi|baba|anne|dost|dede|nine|yolcu|balıkçı|işçi)/u, YARDIM_EDER = /(?<!\p{L})(?:yardım(?:a|ına)?\s(?:koş|gel|et|ed|yetiş)|destek\s(?:ver|ol)|omuz\sver|el\sat(?:ar|ıp|tı)|birlikte\s(?:it|çek|çevir|döndür|kaldır|taşı|tut))/u;
+export const tekBasina = (sahneler) => {
+  const kucuk = (x) => String(x || "").toLocaleLowerCase("tr"), yalniz = /(?<!\p{L})(?:tek|yalnız)\s+başına(?!\s*(?:değil|kal(?:a|ma)|başar|yap(?:a|ı)ma|gel(?:e|i)me|yet(?:e|i)?(?:m|ş)))(?!\p{L})/u;
+  const x = (sahneler || []).find((y) => { const soz = kucuk(y?.seslendirme); return yalniz.test(soz) && !/\?|ta\s*ki|derken|önce|artık|değil|dek(?!\p{L})|kadar/u.test(soz) && YARDIMCI.test(kucuk(y?.olay)) && YARDIM_EDER.test(kucuk(y?.olay)); });
+  return x ? String(x.seslendirme).trim() : "";
+};
 export const olmayanUcurum = (konu, sahneler) => {
   const k = String(konu || "").toLocaleLowerCase("tr");
   if (!DUZ_YER.test(k) || YUKSEK_YER.test(k)) return "";
@@ -565,4 +603,4 @@ export const adsizYavru = (konu, sahneler) => {
   const kucuk = (x) => String(x || "").toLocaleLowerCase("tr"), hepsi = (sahneler || []).flatMap((x) => [x?.olay, x?.seslendirme]).map((x) => String(x || ""));
   return YAVRUSU_BELLI.test([konu, ...hepsi].map(kucuk).join(" ")) ? "" : hepsi.find((x) => BIR_YAVRU.test(kucuk(x))) || "";
 };
-export const ANLASILIR_KURALLARI = [SAPA_SARILAN, YERDE_ALEV, IKI_OLCEK, KOSUM, KUCUK_COCUK, DUZ_YER, YUKSEK_YER, String(olmayanUcurum), CUVAL_BEZI, OLMAYAN_LISTE, UC_OZNE, USTLUK, JSON.stringify(ORTER), GERER, AYAKLIK, BASAR, KALDIRILAN, KENDI_TASMASI, FILM_NOTU, FILM_SONU, ANLAYINCA, BOYNUNA_BAKAN, IGNELI, YURUYEN_GOLGE, INSAN_TURU.join(), DOST_OLUR, DOSTA_VURMA, ICI, GUVERTE, String(kendiYaniKalibi), HAVASIZ_TR, HAVALI_YER, BASLIK_ACAR, String(havasizdaAcar), BOSLUK, BOSLUK_YERI, KUYULU, YAR, IPLIK, SARKILAN, ASAGIDA, YUKARI_CIKMIS, KAPALI_YER, String(boslukAdi), String(ustUcuElde), TUTAR, YAVRU_TR, BIR_YAVRU, YAVRUSU_BELLI, String(adsizYavru), YERDEKI_CANLI, String(YERI_BELLI), String(yeriDegisen), SARILAN_HAYVAN, IKISINE, TEKINE, HAYVAN_SONU, KUCUK_KISI, COKTU, KURTARIR, TEHLIKE_ICI, KURTULAN, CIKIYOR, String(kurtarilmayan), ...ANLASILIR.map(String), KAYIP_ESYA, RENK_SOZU, String(renksiz), DUSUNCE, DUSUNURKEN, YORUM, HISSI, BASKIN, DERINLIK.join(), SIG, SIG_ZEMIN, SUYU_YANDA, BASAN_YER, KURUDA, CIKAR, KATLAR.join(), USTUNDE_KISI, RESIMLI_ESYA, RENK, OLCU_SOZU, RAKAM_BOY, SES_PARCASI, SES_CIKARAN, TAKILAN, UZANAN_EL, KUCUK, YETISKINI_CEKER, KUCAKTA, COCUK_ADI, KAYIS, ASILAN, ALET, ISLAK_BAS, VURUR, HEDEF, SAVRULAN, ALETSIZ, TAVAN_YANDA, HAVUZ, ASILI, String(sozuBitir), SU_TR, SET_CEKER, NEHIRDE, EVDE, KENDI_MAHSUR, BASKASI_MAHSUR, SUYA_BATAN, ACIKTA_MAHSUR, ORTULU, YIKINTI, MAHSUR_TR, String(anlasilirSatiri), ASAGI_CEKER, SUDA_GUVENLI, String(tersineKurtaran)].map(String);
+export const ANLASILIR_KURALLARI = [String(ikiKezYanda), IKI_AYRI, SOYUT_ODAK, String(tekKezOlcek), String(dolanEsya), DOLAR, YARDIMCI, YARDIM_EDER, String(tekBasina), KUME_ODAGI, SOKAK_YERI, String(sokakCukuru), SAPA_SARILAN, YERDE_ALEV, IKI_OLCEK, KOSUM, KUCUK_COCUK, DUZ_YER, YUKSEK_YER, String(olmayanUcurum), CUVAL_BEZI, OLMAYAN_LISTE, UC_OZNE, USTLUK, JSON.stringify(ORTER), GERER, AYAKLIK, BASAR, KALDIRILAN, KENDI_TASMASI, FILM_NOTU, FILM_SONU, ANLAYINCA, BOYNUNA_BAKAN, IGNELI, YURUYEN_GOLGE, INSAN_TURU.join(), DOST_OLUR, DOSTA_VURMA, ICI, GUVERTE, String(kendiYaniKalibi), HAVASIZ_TR, HAVALI_YER, BASLIK_ACAR, String(havasizdaAcar), BOSLUK, BOSLUK_YERI, KUYULU, YAR, IPLIK, SARKILAN, ASAGIDA, YUKARI_CIKMIS, KAPALI_YER, String(boslukAdi), String(ustUcuElde), TUTAR, YAVRU_TR, BIR_YAVRU, YAVRUSU_BELLI, String(adsizYavru), YERDEKI_CANLI, String(YERI_BELLI), String(yeriDegisen), SARILAN_HAYVAN, IKISINE, TEKINE, HAYVAN_SONU, KUCUK_KISI, COKTU, KURTARIR, TEHLIKE_ICI, KURTULAN, CIKIYOR, String(kurtarilmayan), ...ANLASILIR.map(String), KAYIP_ESYA, RENK_SOZU, String(renksiz), DUSUNCE, DUSUNURKEN, YORUM, HISSI, BASKIN, DERINLIK.join(), SIG, SIG_ZEMIN, SUYU_YANDA, BASAN_YER, KURUDA, CIKAR, KATLAR.join(), USTUNDE_KISI, RESIMLI_ESYA, RENK, OLCU_SOZU, RAKAM_BOY, SES_PARCASI, SES_CIKARAN, TAKILAN, UZANAN_EL, KUCUK, YETISKINI_CEKER, KUCAKTA, COCUK_ADI, KAYIS, ASILAN, ALET, ISLAK_BAS, VURUR, HEDEF, SAVRULAN, ALETSIZ, TAVAN_YANDA, HAVUZ, ASILI, String(sozuBitir), SU_TR, SET_CEKER, NEHIRDE, EVDE, KENDI_MAHSUR, BASKASI_MAHSUR, SUYA_BATAN, ACIKTA_MAHSUR, ORTULU, YIKINTI, MAHSUR_TR, String(anlasilirSatiri), ASAGI_CEKER, SUDA_GUVENLI, String(tersineKurtaran)].map(String);
