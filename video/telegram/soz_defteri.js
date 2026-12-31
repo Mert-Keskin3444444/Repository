@@ -260,7 +260,6 @@ export function celisir({ soz, isler = [] }) {
   return Boolean(b && b.puan >= 0.45 && typeof b.karsilik !== "string" && !b.karsilik.some((v) => isler.some((y) => y.is === v.is && (!v.deger || !y.deger || v.deger === y.deger))));
 }
 
-/** Yönergeye bu mesaj için eklenecek yazı; bilinen bir şey yoksa "". */
 /**
  * Türkçe harfsiz yazılınca "şu" ile "su" aynı görünür: "hani su kediler var ya" sözünü model su kedisi sandı, not düşmek de yetmedi.
  * Yalnız kesin kalıplar, yalnız hiç Türkçe harf taşımayan mesajda düzelir; "su altinda yuzen kedi" olduğu gibi kalır.
@@ -273,6 +272,8 @@ export function harfDuzelt(metin) {
     .replace(/\bsu(?! \w*(?:s[iu]|g[iu]|lari|leri)\b)(?! (?:alt|ust|ic|dol|kenar|gib|damla|birik|yuz)\w*)(?=(?: \w+){1,3} var ya\b)/gi, "şu")
     .replace(/\bsun(u|un|lar\w*)\b/g, "şun$1");
 }
+
+/** Yönergeye bu mesaj için eklenecek yazı; bilinen bir şey yoksa "". */
 export function sozMetni(metin) {
   const acik = yaziyiAc(metin), l = benzerSozler(metin);
   return [

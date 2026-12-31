@@ -100,7 +100,7 @@ export async function hazirYamalar({ dosyalar, kaset, hata, bozuk, kosan, tohum 
   const kapatan = [], gorulenler = new Set();
   let sira = [{ yeni: {}, adim: 1, notlar: [], duzey: 0, hata, bozuk, kosan }], hak = HAZIR_SINIRI;
   while (sira.length && hak > 0 && !kapatan.some((x) => x.duzey < 2)) {
-    const adaylar = sira.flatMap((x) => hazirAdaylar({ ...x, dosyalar: { ...dosyalar, ...x.yeni } }).map((a) => ({ ...x, yeni: { ...x.yeni, [a.dosya]: a.kod }, notlar: [...x.notlar, a.not], duzey: Math.max(x.duzey, a.duzey) }))).sort((a, b) => a.duzey - b.duzey).slice(0, hak);
+    const adaylar = sira.flatMap((x) => hazirAdaylar({ ...x, dosyalar: { ...dosyalar, ...x.yeni } }).map((a) => ({ ...x, yeni: { ...x.yeni, [a.dosya]: a.kod }, notlar: [...x.notlar, a.not], duzey: Math.max(x.duzey, a.duzey) }))).filter((x) => !sinirla(dosyalar, x.yeni).hata).sort((a, b) => a.duzey - b.duzey).slice(0, hak); // kapıdan geçmeyecek aday oynatma hakkını yemesin
     hak -= adaylar.length;
     sira = [];
     for (const s of await yanYana(adaylar, async (x) => {
@@ -151,7 +151,7 @@ export async function hataOnar({ dosyalar, kaset, sor, testler, eski = [], onari
     /** Sağlam ekranlar aynı mı, bütün testler geçiyor mu? Geçiyorsa "". */
     const saglamMi = (yeni) => kopyada({ ...dosyalar, ...yeni }, async (yamali) => {
       const simdi = await ekranlariCek(yamali);
-      const bozulan = Object.keys(saglam).find((e) => !saglam[e].hata && JSON.stringify(simdi[e]) !== JSON.stringify(saglam[e])); // zaten bozuk açılan ekran değişmeli
+      const bozulan = Object.keys(saglam).find((e) => !saglam[e].hata && !saglam[e].mesajlar.some((m) => m.kusur) && JSON.stringify(simdi[e]) !== JSON.stringify(saglam[e])); // zaten bozuk açılan ya da "undefined" gösteren ekran değişmeli
       return bozulan ? `Yama sağlam veriyle açılan ${bozulan} ekranını değiştirdi` : testler(yeni);
     });
     // Önce bilinen düzeltmeler: yapay zekânın hakkını yemez. Ekranda boş yer bırakanı yedekte bekler, yapay zekâ daha iyisini yazamazsa o girer.

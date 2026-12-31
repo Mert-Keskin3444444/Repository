@@ -3,7 +3,7 @@
 import { dosyalariOku, ekranlariCek, kopyada, oynat, aciklama, DENEME_HAKKI } from "./is.mjs";
 import { eskiNedenler } from "./ders.mjs";
 import { bicim, islevParcasi, SOZLUK, YARDIMCILAR } from "./istem.mjs";
-import { eriyenListe, fark, fazlaIs, kapidanGecir, KENDI_DOSYA, tehlikeliDugme, yamaOku } from "./kapi.mjs";
+import { ekranNotu, eriyenListe, fark, fazlaIs, kapidanGecir, KENDI_DOSYA, tehlikeliDugme, yamaOku } from "./kapi.mjs";
 import { ekranYerleri, islevler } from "./kaynak.mjs";
 import { guncelleme, ornekHaller, ornekKaset, ornekKayit } from "./ornek.mjs";
 import { ozellikCikar, ozellikler, ozellikYaz } from "./ozellik_yaz.mjs";
@@ -110,7 +110,7 @@ export async function ozellikDene(eskiKlasor, yeniKlasor, { adimlar, beklenen },
   if (yasak.length) return { hata: `Değişiklik yasak bir iş yaptırıyor: ${yasak.slice(0, 3).join(", ")}` };
   const eriyen = eriyenListe(kaset.kv || {}, once.kv, sonra.kv);
   if (eriyen) return { hata: `Değişiklik ${eriyen} kaydını siliyor` };
-  const bozulan = Object.entries(simdi).find(([ad, x]) => (x.hata && !eskiEkranlar[ad].hata) || x.mesajlar.some((m) => m.kusur));
+  const bozulan = Object.entries(simdi).find(([ad, x]) => (x.hata && !eskiEkranlar[ad].hata) || (x.mesajlar.some((m) => m.kusur) && !eskiEkranlar[ad].mesajlar.some((m) => m.kusur)));
   if (bozulan) return { hata: `${bozulan[0]} ekranı bozuldu: ${bozulan[1].hata || "Telegram'ın kabul etmeyeceği mesaj"}` };
   const kalan = tuslari({ ...simdi, deneme: sonra }), onceki = tuslari({ ...eskiEkranlar, deneme: once }), giden = [...onceki].filter((t) => !kalan.has(t) && !t.startsWith("deneme "));
   const eski = dosyalariOku(eskiKlasor), tehlikeli = [...kalan].find((t) => !onceki.has(t) && tehlikeliDugme(t.replace(/^\S+ /, ""), eski));
@@ -240,7 +240,7 @@ export async function istekYap({ dosyalar, istek, sor, testler, parca = false, f
     if (!yer) continue;
     const p = islevParcasi(dosyalar[dosya], yer.satir, 110);
     if (kaynak && kaynak.length + p.metin.length > KAYNAK_HARF) continue;
-    kaynak += `// ${dosya}, lines ${p.bas}-${p.son}\n${p.metin}\n\n`;
+    kaynak += `// ${dosya}, lines ${p.bas}-${p.son}\n${ekranNotu(dosya, ad)}${p.metin}\n\n`;
   }
   if (!kaynak) return { durum: "birakildi", not: "İsteğin kodun neresini ilgilendirdiğini bulamadım. Daha açık yazarsan yeniden denerim.", denemeler };
   const cikarma = /kaldır|çıkar|sil(?:insin|me)|gizle|gösterme|olmasın/i.test(istek);

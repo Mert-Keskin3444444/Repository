@@ -1,5 +1,5 @@
 // Yapay zekâya hangi işlevlerin kaynağı gösterilecek: hatanın geçtiği yerler, bozuk yazıyı yazan işlev, sonra o ekranda çalışan ötekiler.
-import { ACIK, bildirimler, KENDI_DOSYA } from "./kapi.mjs";
+import { ACIK_YER, bildirimler, ekranNotu, KENDI_DOSYA } from "./kapi.mjs";
 import { DAGITICI, islevParcasi, izi } from "./istem.mjs";
 
 const BASLIK = /^(?:export )?(?:async )?(?:function (\w+)|const (\w+) = (?:async )?(?:\([^)]*\)|\w+) =>)/;
@@ -8,12 +8,12 @@ const BASLIK = /^(?:export )?(?:async )?(?:function (\w+)|const (\w+) = (?:async
 export function islevler(dosyalar) {
   const m = {};
   for (const [ad, kod] of Object.entries(dosyalar)) {
-    if (!ACIK(ad)) continue;
     if (KENDI_DOSYA.test(ad)) {
       m[ad] = [{ ad: "ekran", satir: kod.split("\n").findIndex((s) => s.startsWith("export default")) + 1 }]; // özellik bütün hâlinde okunur
       continue;
     }
-    m[ad] = kod.split("\n").flatMap((s, i) => { const x = s.match(BASLIK); return x ? [{ ad: x[1] || x[2], satir: i + 1 }] : []; });
+    m[ad] = kod.split("\n").flatMap((s, i) => { const x = s.match(BASLIK); return x && ACIK_YER(ad, x[1] || x[2]) ? [{ ad: x[1] || x[2], satir: i + 1 }] : []; });
+    if (!m[ad].length) delete m[ad];
   }
   return m;
 }
@@ -50,8 +50,8 @@ export function ekranYerleri(dosyalar, ekranlar) {
   return Object.entries(ekranlar).map(([ekran, { mesajlar, kosan = {} }]) => {
     const satirlar = mesajlar.flatMap((m) => [...m.metin.replace(/<[^>]+>/g, "").split("\n"), ...m.tuslar.map((t) => t.yazi)]);
     const yazan = yazanIslevler({ dosyalar, bozuk: satirlar, liste: govdeler.filter((x) => kosan[x.dosya]?.includes(x.ad) && !DAGITICI.has(x.ad)) });
-    const acik = yazan.filter((x) => ACIK(x.dosya)).map((x) => x.kimlik);
-    return { ekran, baslik: (satirlar[0] || "").trim(), metin: satirlar.join("\n"), yazan: acik, kapali: !ACIK(yazan[0]?.dosya || "") };
+    const acik = yazan.filter((x) => ACIK_YER(x.dosya, x.ad)).map((x) => x.kimlik);
+    return { ekran, baslik: (satirlar[0] || "").trim(), metin: satirlar.join("\n"), yazan: acik, kapali: !yazan[0] || !ACIK_YER(yazan[0].dosya, yazan[0].ad) };
   });
 }
 
@@ -63,11 +63,11 @@ export function hataKaynagi({ dosyalar, hata, bozuk = [], kosan = {}, istenen = 
   const parcalar = [], gorulen = new Set();
   let harf = 0;
   const ekle = (dosya, satir, enCok, sigan) => {
-    const p = islevParcasi(dosyalar[dosya], satir, enCok), kimlik = `${dosya}:${p.bas}`;
+    const p = islevParcasi(dosyalar[dosya], satir, enCok), kimlik = `${dosya}:${p.bas}`, ad = p.metin.match(BASLIK);
     if (gorulen.has(kimlik) || (parcalar.length && harf + p.metin.length > sigan)) return gorulen.has(kimlik);
     gorulen.add(kimlik);
     harf += p.metin.length;
-    parcalar.push(`// ${dosya}, lines ${p.bas}-${p.son}\n${p.metin}`);
+    parcalar.push(`// ${dosya}, lines ${p.bas}-${p.son}\n${ekranNotu(dosya, ad?.[1] || ad?.[2])}${p.metin}`);
     return true;
   };
   const liste = calisanlar(dosyalar, kosan);

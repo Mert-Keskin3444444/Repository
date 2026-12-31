@@ -463,8 +463,9 @@ test("eskiden bıraktığı hataya, yeni bir düzeltme öğrenince sessizce bir 
   defterYaz([eski]);
   yz = [];
   const olmadi = await onarici("onar.mjs", { GECE_SAATI: "24" }); // hazır düzeltme kapalı: bildiği yetmiyor
+  const beceri = Number(readFileSync(new URL("../tools/onarim/onar.mjs", import.meta.url), "utf8").match(/const BECERI = (\d+)/)[1]); // her yeni düzeltmede artar
   let [k] = deftere();
-  assert.deepEqual([k.durum, k.not, k.degisti, k.beceri, k.gece], ["birakildi", "olmadı", eski.degisti, 1, undefined], olmadi.cikti);
+  assert.deepEqual([k.durum, k.not, k.degisti, k.beceri, k.gece], ["birakildi", "olmadı", eski.degisti, beceri, undefined], olmadi.cikti);
   assert.equal(olmadi.soylenen, "", "aynı kötü haber yeniden yazılmaz");
   assert.ok(!sorulan.some((x) => x.includes("ERROR: ")), "yapay zekânın hakkı harcanmaz");
   assert.ok(!/eskiden bıraktığım/.test((await onarici("onar.mjs", { GECE_SAATI: "24" })).cikti), "bir kez bakılır");
