@@ -256,3 +256,25 @@ def test_yeniden_cizim_hakki_parca_sayisi_kadar(olc):
     for t in range(1, 5):
         x.en_iyi(ciz, t, f"parça {t}/4")
     assert len(cagri) == 8 and x.kalan == 0 and "4 yeniden çizim" in x.ozet() and d.Denetim(parca=1).kalan == d.EN_COK
+
+
+def test_klip_gozunun_bulgusu_yeniden_cizdirir_hatasi_klibi_bozuk_saymaz(olc, monkeypatch):
+    import otonom_klip_goz
+    yanit, sorulan = [["esya", "bakis"], ["bakis"], RuntimeError("klip gözü: kart dolu")], []
+
+    def bak(c, metin):
+        sorulan.append(metin)
+        y = yanit.pop(0)
+        if isinstance(y, Exception):
+            raise y
+        return y
+    monkeypatch.setattr(otonom_klip_goz, "bak", bak)
+    monkeypatch.setattr(d, "basi_kalmali", lambda m: False)
+    x = d.Denetim()
+    ciz, cagri = olc([], [], [], [])
+    assert x.en_iyi(ciz, 1, "parça 1/3", metin="m1")[1] == "ses1001"
+    assert x.notlar == ["parça 1/3 üretim sırasında yeniden çizildi (elindeki eşya başka bir şeye dönüşüyor, kişi işini bırakıp kameraya bakıyor), "
+                        "kalan kusur: kişi işini bırakıp kameraya bakıyor"]
+    assert x.en_iyi(ciz, 2, "parça 2/3", metin="m2")[1] == "ses2" and "kart dolu" in x.ozet()
+    x.en_iyi(ciz, 3, "parça 3/3")                                                 # metni verilmeyen klibe gözle bakılmaz
+    assert sorulan == ["m1", "m1", "m2"] and cagri == [1, 1001, 2, 3]

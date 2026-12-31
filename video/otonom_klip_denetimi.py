@@ -2,7 +2,8 @@
 """Yeni çizilen klibi daha üretim sürerken denetler: kusurluysa bir kez başka tohumla yeniden çizilir, ikisinden iyisi videoya girer.
 
 Bakılanlar: klibin ortasında başka görüntüye atlama, hiç kıpırdamayan görüntü, renklerin patlaması, ekranın kararması ve sırtı dönük
-kahramanın kameraya dönüp uydurma bir yüz göstermesi, başın kadrajdan çıkıp geri gelmemesi. Sınırlar 28 Aralık'ta 25 ham klipte ve arşivdeki 9 videonun 51 sahnesinde ölçüldü:
+kahramanın kameraya dönüp uydurma bir yüz göstermesi, başın kadrajdan çıkıp geri gelmemesi; gören modelle
+(otonom_klip_goz) eşyanın başka şeye dönüşmesi ve kişinin işini bırakıp kameraya bakması. Sınırlar 28 Aralık'ta 25 ham klipte ve arşivdeki 9 videonun 51 sahnesinde ölçüldü:
 hiçbiri takılmıyor, videolardaki 42 sahne geçişinin hepsi atlama diye bulunuyor. El, parmak ve yüz bozukluğu burada aranmaz: onu kareleri
 çizerken otonom_denetci görür.
 
@@ -29,7 +30,8 @@ ATLAMA, BENZER, CEVRE = 20, .75, 2.5
 KIPIRTI = 6                 # yarım saniyede en çok değişen onda birlik alanın farkı; en durgun sağlam sahnede 24
 KARANLIK = 5                # ortalama ışık; en karanlık gece sahnesinde 22
 ADLAR = {"atlama": "ortasında başka görüntüye atlıyor", "karanlik": "ekran kararıyor", "renk": "renkler patlıyor",
-         "kadraj": "kahramanın başı kadrajdan çıkıyor", "yuz": "sırtı dönük kahraman kameraya dönüyor", "donuk": "görüntü hiç kıpırdamıyor"}      # ağırdan hafife
+         "kadraj": "kahramanın başı kadrajdan çıkıyor", "yuz": "sırtı dönük kahraman kameraya dönüyor",
+         "esya": "elindeki eşya başka bir şeye dönüşüyor", "donuk": "görüntü hiç kıpırdamıyor", "bakis": "kişi işini bırakıp kameraya bakıyor"}      # ağırdan hafife
 
 
 def gri(c: np.ndarray, n: int = 4) -> np.ndarray:
@@ -139,10 +141,15 @@ def _yuz_sor(c: np.ndarray, soru: str = "sirt") -> bool:
     return r.stdout.strip().endswith("DÖNDÜ")
 
 
-def _kusurlar(c: np.ndarray, sirttan: bool, hatalar: list[str], bas: bool = False) -> list[str]:
+def _kusurlar(c: np.ndarray, sirttan: bool, hatalar: list[str], bas: bool = False, metin: str = "") -> list[str]:
     """Denetimin kendi hatası klibi bozuk saymaz ve üretimi durdurmaz; hatalar'a eklenir."""
+    def gozle() -> list[str]:
+        import otonom_klip_goz
+        return otonom_klip_goz.bak(c, metin)
+
     kusur = []
-    for bak in (lambda: denetle(c), lambda: ["yuz"] if sirttan and _yuz_sor(c) else ["kadraj"] if bas and not sirttan and _yuz_sor(c, "bas") else []):
+    for bak in (lambda: denetle(c), lambda: ["yuz"] if sirttan and _yuz_sor(c) else ["kadraj"] if bas and not sirttan and _yuz_sor(c, "bas") else [],
+                *([gozle] if metin else [])):
         try:
             kusur += bak()
         except Exception as exc:
@@ -164,9 +171,9 @@ class Denetim:
         self.kalan, self.notlar, self.bildir = self.hak, [], bildir
         self.klip, self.sure, self.hatalar = 0, 0.0, []
 
-    def _bak(self, c: np.ndarray, sirttan: bool, bas: bool) -> list[str]:
+    def _bak(self, c: np.ndarray, sirttan: bool, bas: bool, metin: str) -> list[str]:
         t0 = time.time()
-        kusur = _kusurlar(c, sirttan, self.hatalar, bas)
+        kusur = _kusurlar(c, sirttan, self.hatalar, bas, metin)
         self.sure += time.time() - t0
         return kusur
 
@@ -188,7 +195,7 @@ class Denetim:
         except Exception as exc:
             bas = False
             self.hatalar.append(f"{type(exc).__name__}: {exc}")
-        kusur = self._bak(ilk[0], sirttan, bas)
+        kusur = self._bak(ilk[0], sirttan, bas, metin)
         if not kusur:
             return ilk
         neden = ", ".join(ADLAR[k] for k in kusur)
@@ -200,7 +207,7 @@ class Denetim:
         self.bildir(f"{ad} yeniden çiziliyor, {neden}")
         try:
             yeni = ciz(tohum + TOHUM_KAY)
-            yeni_kusur = self._bak(yeni[0], sirttan, bas)
+            yeni_kusur = self._bak(yeni[0], sirttan, bas, metin)
         except Exception as exc:
             self.notlar.append(f"DİKKAT: {ad} kusurlu kaldı ({neden}), ikinci çizim düştü: {type(exc).__name__}: {exc}"[:200])
             return ilk
