@@ -2302,3 +2302,15 @@ def test_agizda_cikan_cop_sorulur():
     assert not sor("He opens the gate. Medium shot.", bas="An old man with a white beard and a wooden pipe, wearing a blue coat.")
     assert not sor("It crosses the yard. Medium shot.", bas="A white goat with two short horns.")
     assert sor("He rocks the baby. Medium shot.", "the Ali, a baby boy in a yellow romper.") == [erkek]                      # bebeğin eli hep ağzındadır
+
+
+@pytest.mark.parametrize("tarif, sorulan", [
+    ("the grandmother, a woman of seventy with a wrinkled face, wearing a white headscarf.", [("yas", d.YAS.format("older than 50"), True)]),
+    ("A potter of sixty-four, a man with short grey hair.", [("yas", d.YAS.format("older than 50"), True)]),
+    ("the soldier, a man of thirty with a black mustache.", [("orta", d.YAS.format("older than 50"), False)]),
+    ("A girl of twenty with braids.", [("yas", d.YAS.format("younger than 35"), True)]),
+    ("the officer, a tall man of fifty with grey hair.", []), ("the grandson, a boy of seven.", []),
+    ("A captain of twenty ships with a red coat.", []), ("A woman in the city of sixty bridges, wearing red.", [])])
+def test_isimden_sonra_yazilan_yas_da_sorulur(tarif, sorulan):
+    """"a woman of seventy" yazan ninenin genç çizildiği hiç sorulmuyordu (21.00 provası, 31 Aralık)."""
+    assert d._yas_sorulari(tarif) == sorulan
