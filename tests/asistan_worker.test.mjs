@@ -3,10 +3,11 @@ import "./ozelliksiz.mjs";
 import assert from "node:assert/strict";
 import { createHash, createHmac } from "node:crypto";
 import { test } from "node:test";
-import { asistanZamanlayici, istenenSahneler, kimliksiz, yazilanSahne, YAZIYLA_BASILAN } from "../video/telegram/asistan.js";
+import { asistanZamanlayici, istenenSahneler, kimliksiz, soylenenSira, yazilanSahne, YAZIYLA_BASILAN } from "../video/telegram/asistan.js";
 import { VIDEO_AYAR } from "../video/telegram/ayar.js";
 import { nesneTaklit } from "./nesne_taklit.mjs";
 import { degistiren, runpodTaklit } from "./runpod_taklit.mjs";
+import { ORNEK_SOZLER } from "../video/telegram/soz_defteri.js";
 
 const { default: worker, SenaryoYazari, OrtakDeger } = await import("../video/telegram/cloudflare_worker.js");
 const BASLIK = { "X-Telegram-Bot-Api-Secret-Token": createHmac("sha256", "T").update("mert-engine-webhook-v1").digest("hex") };
@@ -636,10 +637,42 @@ test("ek söz modelden ikinci bir video olarak dönerse o video değişir; gerç
   // Defterdeki örneğin kimlik yeri aynen kopyalansa da, yalnız aynı konu yeniden yazılsa da ilk video değişir.
   assert.deepEqual(await dene("gece olsun bide fırtına", ikinci, { is: "senaryo_degistir", id: "EN SON İSTENENİN ID", metin: "gece olsun, fırtına çıksın" }), ["gece olsun, fırtına çıksın"]);
   assert.deepEqual(await dene("gece olsun bide fırtına", ikinci), ["gece olsun bide fırtına"]);
-  for (const soz of ["devamında kurt gelsin", "evi yansın sonunda"]) assert.deepEqual(await dene(soz, ikinci), [soz]);
+  for (const soz of ["devamında kurt gelsin", "evi yansın sonunda", "daha korkunç olsun"]) assert.deepEqual(await dene(soz, ikinci), [soz]);
+  for (const [soz, yeniKonu] of [["adam değil kadın olsun", "Deniz fenerinde yaşayan yaşlı kadın"], ["yok fener olmasın saat kulesi olsun", "Saat kulesinde yaşayan adam"]]) assert.deepEqual(await dene(soz, { ...ikinci, konu: yeniKonu }), [soz], soz);
+  assert.deepEqual(await dene("kedi değil köpek olsun", { ...ikinci, konu: "Köpek" }), ["aynı", "yeni"]); // o videoda kedi yoktu
   assert.deepEqual(await dene("adamın şapkası kırmızı olsun", { ...ikinci, konu: `${konu}, kırmızı şapkalı` }), ["adamın şapkası kırmızı olsun"]);
   for (const soz of ["aynısından bir tane daha", "bunun yatay hâlini de istiyorum", "bide geceleyin geçen videosunu yap", "yenisini de istiyorum gece olsun", "bundan bi tane de gece", "bir tane de karlı istiyorum", "devamı da olsun", "ingilizcesi de olsun", "öbürü karda geçsin", "deniz fenerinde yaşayan yaşlı adam videosu"]) assert.deepEqual(await dene(soz, ikinci), ["aynı", "yeni"], soz);
   assert.deepEqual(await dene("çölde susuz kalan deve", { is: "video_ekle", konu: "Çölde susuz kalan deve", sure: 10 }), ["aynı", "yeni"]);
+});
+
+test("söylenen sıra: yalnız tek işi gösteren söz bulunur; adet, saat, hariç, sondan ve birden çok sıra bulunmaz", () => {
+  for (const [soz, sira] of [["kuyruktaki 3 işi sil",0],["ilk 3 işi sil",0],["sırada 3 iş var birini sil",0],["saat 2'de yayınla kuyruktakini",0],["saat 3'te çıksın bu",0],["2 yıl önceki fenerli videoyu sil",0],["birinci hariç hepsini sil",0],["ikinci hariç hepsini sil",0],["sondan ikinciyi sil",0],["sondan 2.yi sil",0],["üçüncü bölümü sil",0],["ikinci adamın saçı kızıl olsun",0],["ilk iş olarak bunu sil",0],["10 u sil",0],
+    ["2 yi sil",2],["2.yi sil",2],["2'yi sil",2],["3 ü öne al",3],["3.yü öne al",3],["baştakini at",1],["en baştakini at",1],["sonuncuyu başa al",5],["beşinciyi sil",5],["ilk videoyu sil",1],["ikincinin sesi kadın olsun",2],["ikinciyi sil",2],["sondakini at",5],["ortadakini çıkar",3],["2. videoyu sil",2],["ilkini sil",1],["ilk sıradaki gitsin",1],["dördüncü videoyu öne al",4],["ikincisini sil",2],["4'ün adını değiştir",4],["1.yi at",1],["en sondaki gitsin",5],
+    ["birinci ve ikinciyi sil",0],["1 ve 2 yi sil",0],["2,3 ü sil",0],["ikinciyi ya da üçüncüyü öne al",0],["2. sahnesi karlı olan 3.yü öne al",3],["ikinci sahnesi güzel olanı öne al",0],["2 videoyu sil",0],["3'ünü sil",0],["saat 3 ü bekle",0],["ikinciyi değil üçüncüyü sil",0],["1080'i sil",0],["1,5 dakikalık olanı sil",0],["son 2 yi sil",0],["ilk ikisini sil",0],["ikinciden sonrakini sil",0],["birinciliği kazanan adamı sil",0],["sonunda ağlayanı sil",0],["2 işi birden sil",0],["4k yap",0],["ikinci dünya savaşını öne al",0],["ilk işi sil",1],["5 i sil hadi",5],["2. işi öne al",2],["bugünkü 2.yi sil",2],["sondaki önce çıksın",5],["2.yi sonra at",2],["ikincinin öncesindekini sil",0]]) assert.equal(soylenenSira(5, soz), sira, soz);
+  assert.equal(soylenenSira(4, "ortadakini sil"), 0);
+});
+
+test("bota yeni beceri istenince model bilmiyorum dese de istek geliştirme defterine girer; soruda ve kısa sözde girmez", async () => {
+  const dene = async (soz) => {
+    const b = kur({ yanitlar: ["Bunu bilmiyorum.", "Bunu bilmiyorum.", "Bunu bilmiyorum."] });
+    await b.yaz(soz);
+    return /geliştirme defterime yazdım/.test(b.metinler());
+  };
+  for (const soz of ["şunu öğrenmen lazım izleyici sayısını grafikle göster", "şunu da yapabilsen keşke, yorumları renkli göster"]) assert.equal(await dene(soz), true, soz);
+  for (const soz of ["bunu öğrenmen lazım", "şunu öğren bakayım, dün kaç kişi izledi?"]) assert.equal(await dene(soz), false, soz);
+});
+
+test("model söz defterindeki örneğin yer tutucusunu kopyalarsa Mert'in sözünden doğrusu konur", async () => {
+  const dene = async (soz, isi, kv = {}) => {
+    const b = kur({ kv: { uret_kuyruk: ["a1", "a2", "a3"].map((x) => is(x)), ...kv }, yanitlar: [yap(isi), "Hangisi?"] });
+    await b.yaz(soz);
+    return b;
+  };
+  for (const [soz, kalan] of [["ikinciyi öne çek", "a2,a1,a3"], ["3.yü öne al", "a3,a1,a2"], ["sondaki önce çıksın", "a3,a1,a2"], ["ortadakini öne al hadi", "a2,a1,a3"], ["şunu öne alsana baştan söylüyorum", "a1,a2,a3"], ["ikinciyi ya da üçüncüyü öne al", "a1,a2,a3"], ["ikinci sahnesi güzel olanı öne al", "a1,a2,a3"], ["2. sahnesi karlı olan 3.yü öne al", "a3,a1,a2"]])
+    assert.equal((await dene(soz, { is: "kuyruk_tasi", id: "KUYRUKTAKİ ID", deger: "bas" })).kuyruk().map((k) => k.id).join(), kalan, soz);
+  assert.deepEqual((await dene("bunu unutma sakın, sisli limanda bekleyen köpek", { is: "fikir_yaz", metin: "fikrin tamamı" })).json("fikirler").map((x) => /sisli limanda/.test(JSON.stringify(x))), [true]);
+  assert.equal((await dene("ikincinin adı değişsin", { is: "kuyruk_duzenle", id: "a2", alan: "baslik", metin: "yeni başlık" })).kuyruk()[1].baslik === "yeni başlık", false);
+  for (const x of ["ne değişecek", "fikrin tamamı", "yeni başlık", "konu"]) assert.ok(ORNEK_SOZLER.has(x), x);
 });
 
 test("\"aç\", \"olur\" gibi kısa söz botun az önce yazdığı cümleyle birlikte okunur; eski ya da uzun söze eklenmez", async () => {
