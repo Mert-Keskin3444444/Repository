@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
-import { bacakKadraji, dinenHava, ipucuGecKalan, ipucuGorunmeyen, ipucuSatiri, geriGelen, guvertede, hayvanEsyasi, hayvanKadraji, hayvaninAdi, ipliksiz, kamerasiz, kimyasalli, kirilanEsya, kisisiDusen, kisitliKonu, esyaninAdi, devKaldiran, sariliUcan, parcaPlani, sonukLamba, sorulupGorunmeyen, takiliCark, tarzKopyasiz, tekMercek, yatanYer, sayiliCogul, dusmusHali, verilenParca, yananLamba, yanindaOlan, yansiyanIsik, yonsuzDuran } from "../video/telegram/mantik.js";
+import { yasliAdam, tekMalzeme, bacakKadraji, dinenHava, ipucuGecKalan, ipucuGorunmeyen, ipucuSatiri, geriGelen, guvertede, hayvanEsyasi, hayvanKadraji, hayvaninAdi, ipliksiz, kamerasiz, kimyasalli, kirilanEsya, kisisiDusen, kisitliKonu, esyaninAdi, devKaldiran, sariliUcan, parcaPlani, sonukLamba, sorulupGorunmeyen, takiliCark, tarzKopyasiz, tekMercek, yatanYer, sayiliCogul, dusmusHali, verilenParca, yananLamba, yanindaOlan, yansiyanIsik, yonsuzDuran } from "../video/telegram/mantik.js";
 
 const KAYNAK = new URL("../video/telegram/cloudflare_worker.js", import.meta.url);
 const kopya = join(tmpdir(), `mantik_worker_${process.pid}.mjs`);
@@ -368,6 +368,7 @@ test("paslı anahtar: elde çevrilen anahtar yerde bir daha çizilmez, çömelen
   assert.match(x.sahneler[1].prompt, /The dog trots beside him/);
   const YABANCI = /ana mekânın eşyasını/;
   assert.ok(!x.kusurlar.some((k) => YABANCI.test(k)), x.kusurlar.join());
+  assert.ok(!film(SON.replace("now stands ajar behind them", "stands open"), "Inside the cool stone chamber").kusurlar.some((k) => YABANCI.test(k)));
   assert.ok(film(SON.replace("now stands ajar behind them", "glows in the sun"), "Inside the cool stone chamber").kusurlar.some((k) => YABANCI.test(k)));
   // Fener yerinde ışık verir, sandık zaten yerdedir: ikisi de dünyada kalır.
   assert.match(film(SON, "", { dunya: MEYDAN.replace("heavy rusted key", "heavy oak chest") }).sahneler[0].prompt, /heavy oak chest lies on the left/);
@@ -489,6 +490,35 @@ test("sahnenin merceği tarz satırınınkiyle aynıdır; tarzda mercek yoksa ya
   const yaz = (prompt, gorsel) => tekMercek({ sahneler: [{ prompt }] }, gorsel).sahneler[0].prompt;
   assert.equal(yaz("He runs. Waist-up medium shot, 35mm lens, eye-level.", "Real live-action drama film frame, 50mm lens, soft warm light"), "He runs. Waist-up medium shot, 50mm lens, eye-level.");
   for (const [x, g] of [["Medium shot, 35mm lens.", "Real live-action film frame shot on 35mm, natural light"], ["Medium shot, long telephoto lens.", "Drama film frame, 50mm lens"], ["The camera lens on the table glints.", "Drama film frame, 50mm lens"]]) assert.equal(yaz(x, g), x);
+});
+
+test("kürek çekilen filmin teknesi dünyada yazar; kıyıda duran, dünyası tekneyi anlatan ya da kürek çekilmeyen film değişmez", () => {
+  // 78. yerel senaryo: ilk sahne ağ çeken adamı gösteriyor, tekneyi hiçbir alan anlatmıyordu.
+  const DENIZ = "The stormy sea lies on the left, the rocky coastline stands on the right.", KONU = "70 yaşındaki balıkçı ağlarını çekmek için kürek çekerken dalgayı görür";
+  const film = (...x) => ({ karakter: "A man", dunya: DENIZ, sahneler: x.map((y) => (typeof y === "string" ? { prompt: y } : y)) });
+  const AG = "He hauls the heavy fishing net.", KUREK = "The first assistant and the second assistant row frantically toward the rocky shore.", KIYI = { yer: "on the wet rocky shore", prompt: "He grips the box on the rocks." };
+  assert.equal(guvertede(film(AG, KUREK, KIYI), KONU).dunya, `The wet wooden floor of a small weathered brown wooden rowing boat with two long oars. ${DENIZ}`);
+  assert.match(guvertede(film(AG, "He pulls the wooden oars through the foam."), "Balıkçı küreklere asılır").dunya, /rowing boat/);
+  for (const [konu, x] of [
+    [KONU, film(AG, KUREK, KIYI.prompt)],
+    [KONU, film("He walks along the pier.", KUREK)],
+    [KONU, film(KUREK, { yer: "in the cabin", prompt: AG })],
+    [KONU, { ...film(AG, KUREK), dunya: `A small blue boat rocks on the sea. ${DENIZ}` }],
+    [KONU, film("Two rows of nets hang above him.", "A row of gulls watches.")],
+    ["Bahçıvan kürek ile kar atar", film(AG, KUREK)],
+  ]) assert.equal(guvertede(x, konu).dunya, x.dunya, `${konu} ${x.sahneler[0].prompt}`);
+});
+
+test("işin içindeki ana nesneye doğru çekilmez, itilmez; yeri dünyada yazan ya da koşulan nesnenin yönü kalır", () => {
+  const yaz = (prompt, ad, dunya = "") => yonsuzDuran({ dunya, nesne: { ad }, sahneler: [{ prompt }] }).sahneler[0].prompt;
+  assert.equal(yaz("Soaked, he hauls the heavy fishing net from right to left toward the wooden box. His jaw is set.", "the wooden box"), "Soaked, he hauls the heavy fishing net. His jaw is set.");
+  assert.equal(yaz("He and the second archaeologist push the ancient seal aside from right to left toward the metal rod.", "the metal rod"), "He and the second archaeologist push the ancient seal aside.");
+  for (const [x, ad, dunya] of [
+    ["He hauls the heavy ropes from right to left toward the sealed chest.", "the sealed chest", "The sealed chest lies on the left."],
+    ["She runs from right to left toward the wooden box.", "the wooden box"],
+    ["He pushes the cart from left to right toward the iron gate.", "the wooden box"],
+    ["He drags the wooden box from left to right toward the door.", "the wooden box"],
+  ]) assert.equal(yaz(x, ad, dunya), x);
 });
 
 test("elle yapılan işe yürüyüş yönü yazılmaz; yer değiştirenin, taşıyanın yönü kalır", () => {
@@ -620,4 +650,33 @@ test("kovalanan hayvan 'turuncu şekil' diye anılmaz: yalnızsa adıyla yazıl�
   assert.equal(yaz("He runs, eyes fixed on the fleeing animal.", KOPEK), "He runs, eyes fixed on the fleeing dog.");
   const kayikci = { ikinci: AVCI };
   assert.equal(yaz("He rows, eyes fixed on the dark shape.", kayikci), "He rows, eyes fixed on the dark shape.");
+});
+
+test("aynı kutu bir sahnede metal, finalde ahşap olmaz", () => {
+  const olay = (...o) => tekMalzeme(o.map((x) => ({ olay: x, seslendirme: x }))).map((x) => x.olay).join(" | ");
+  // 78. yerel senaryo: balıkçı ağın dibinde metal kutu görüyor, kıyıda ahşap kutu çıkarıyordu.
+  assert.equal(olay("Gözü ağın dibindeki metal kutuya takılır.", "Dalga yaklaşır.", "Ağların arasından eski bir ahşap kutuyu çıkarır."), "Gözü ağın dibindeki ahşap kutuya takılır. | Dalga yaklaşır. | Ağların arasından eski bir ahşap kutuyu çıkarır.");
+  assert.match(olay("Uzakta metal bir sandığı fark eder, koşar.", "Koşar.", "Ahşap sandığı açar."), /^Uzakta ahşap bir sandığı/);
+  assert.match(olay("Çamurda cam kolye parlar.", "Eğilir.", "Altın kolyeyi takar."), /^Çamurda altın kolye parlar/);
+  // Denetimin ters örnekleri (#862): kırılan, itilen, açılan, atılan ya da alet olan eşya başkasıdır.
+  for (const x of [["Müzedeki cam kutuyu kırar.", "Kaçar.", "Altın kutuyu masaya koyar."], ["Demir çubukla taşı kaldırır.", "Kazar.", "Kristal çubuğu bulur."], ["Taş levhayı iter.", "Eğilir.", "Altın levhayı okur."], ["Plastik kutuyu çöpe atar.", "Yürür.", "Ahşap kutuyu açar."], ["Tahta sandığı açar, boştur.", "Yanındaki demir sandığı fark eder.", "Demir sandığı kaldırır."], ["Metal bir sandığı taşır.", "Koşar.", "Ahşap sandığı açar."], ["Metal kutuyu görür ve kırar.", "Koşar.", "Ahşap kutuyu açar."]]) assert.equal(olay(...x), x.join(" | "));
+  // İç içe iki kutu, öteki kutu, iki ayrı kılıç ve iki ayrı duvar olduğu gibi kalır.
+  for (const x of [["Ahşap kutuyu açar.", "Kutunun içinden küçük metal kutu çıkar."], ["Ahşap kutuyu taşır.", "Diğer metal kutuyu açar."], ["Tahta kılıcını sallar.", "Kral ona çelik kılıcı verir."], ["Taş duvarı iter.", "Tahta duvarı kırar."], ["Demir levhayı kaldırır.", "Metal levhayı atar."]]) assert.equal(olay(...x), x.join(" | "));
+});
+
+test("iki adamdan yaşlısı, oğlunun cümlesinde \"the old man\" diye anılır", () => {
+  const YASLI = "A man in his late 70s, frail build, weathered face", OGUL = { ad: "the son", tarif: "a man in his late 30s, short dark hair, wearing a navy blue jacket" };
+  const yaz = (prompt, karakter = YASLI, ikinci = OGUL) => yasliAdam({ karakter, ikinci, sahneler: [{ prompt }] }).sahneler[0].prompt;
+  // 79. yerel senaryo: iki kişi de "a man", omzuna dokunulan belli değildi.
+  assert.equal(yaz("The son reaches out, gently touching the man's shoulder. The man's expression shifts."), "The son reaches out, gently touching the old man's shoulder. The old man's expression shifts.");
+  assert.equal(yaz("The son hugs the man.", "An elderly man, thin white hair"), "The son hugs the old man.");
+  assert.equal(yaz("The son hugs the man.", "A man in his late sixties, tall"), "The son hugs the old man.");
+  for (const [x, k, i] of [
+    ["The son hugs the man.", "A man in his 40s, short dark hair"],
+    ["The boy hugs the man.", YASLI, { ad: "the boy", tarif: "a 5-year-old boy, messy hair" }],
+    ["The friend hugs the man.", YASLI, { ad: "the friend", tarif: "a man in his 70s, white beard" }],
+    ["The young man hugs the man.", YASLI, { ad: "the young man", tarif: "a man in his 20s, dark hair" }],
+    ["He looks up at the man beside him.", YASLI],
+    ["The daughter hugs the man.", YASLI, { ad: "the daughter", tarif: "a woman in her 30s, dark hair" }],
+  ]) assert.equal(yaz(x, k, i), x);
 });

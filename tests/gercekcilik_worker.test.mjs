@@ -616,6 +616,10 @@ test("ton sözü gündüz ışığını silmez, kızak ayakta durmaz, uzaktaki k
   assert.match(a[0], /a wooden sled made of dark pine, roughly man-long/);
   assert.match(a[2], /Elsewhere, on the snowy edge of the village, its first houses standing close on both sides, under a pale freezing grey sky with heavy swirling snow/);
   assert.doesNotMatch(a[2], /wreckage/);
+  // 78. yerel senaryo: gök yüklemle yazılınca düşüyor, köyün kenarı "filled with driving rain" kalıyordu.
+  const gokle = (x) => yaz(undefined, { dunya: YAMAC.replace("The sky is a pale, freezing grey with heavy swirling snow obscuring the horizon", x) })[2];
+  assert.match(gokle("A heavy grey sky hangs low, filled with driving snow"), /close on both sides, under a heavy grey sky, in driving snow/);
+  assert.match(gokle("A pale overcast sky looms over the horizon, grey and heavy"), /close on both sides, under a pale overcast sky\b/);
   // Köye doğru giden, köyün ışıklarını gören ya da köyü uzakta olmayan filmin sahnesi ana mekânda kalır; ortadaki sahne taşınmaz.
   for (const x of ["She pulls the sled toward the village, shoulders heaving", "She runs down into the village valley, shoulders heaving", "She pulls the sled past the last ridge, the village glowing below"]) assert.match(yaz(x)[2], /The wreckage of a plane/, x);
   assert.match(yaz(undefined, { dunya: YAMAC.replace("the distant village valley", "the village square") })[2], /The wreckage of a plane/);
@@ -684,6 +688,10 @@ test("kapalı gökten güneş inmez, parçanın boyu eşyaya yazılmaz, görünm
   assert.match(yaz(KENT.replace("Warm natural sunlight filters through the dust.", "Soft even light.")).metin, /pale, overcast grey/);
   assert.match(yaz(KENT.replace("overcast grey.", "overcast grey. Steady rain falls.")).metin, /pale, overcast grey/);
   assert.match(yaz(KENT.replace("heavy with ancient silence", "thick with a blue-gray palette")).metin, /The atmosphere is thick with a blue-gray palette/);
+  // 79. yerel senaryo: ayakkabı kutusu avuç içi kadar yazılmıştı; oyuncağı öyle kalır.
+  assert.match(yaz(KENT, { ad: "the shoebox", tarif: "a rectangular cardboard shoebox, slightly damp at the corners, light tan color, palm-sized" }, "He opens the shoebox, shoulders heaving").metin, /damp at the corners, light tan color\./);
+  assert.match(yaz(KENT, { ad: "the baby boots", tarif: "a pair of knitted wool boots, light tan color, slightly damp at the toes, palm-sized" }, "He lifts the baby boots, shoulders heaving").metin, /palm-sized/);
+  assert.match(yaz(KENT, { ad: "the toy basket", tarif: "a woven straw toy basket, slightly damp at the corners, light tan color, palm-sized" }, "He opens the toy basket, shoulders heaving").metin, /palm-sized/);
   assert.match(yaz(KENT, { ad: "the brass box", tarif: "a small brass box, palm-sized, with a scratched lid and a tiny lock" }, "He opens the brass box, shoulders heaving").metin, /a small brass box, palm-sized, with a scratched lid/);
   assert.ok(yaz(KENT, SANDIK, "He carries the sealed chest into the dark interior of the cabin").kusurlar.some((k) => ICERIDE.test(k)));
 });
