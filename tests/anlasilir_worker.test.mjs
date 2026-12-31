@@ -1,7 +1,7 @@
 // Görüntü modeline giden metin tek okumada anlaşılır mı? Örnekler 31 Aralık 09:00 denemesinin (b5t229ac, "Kenan sel sularında") kendi metnidir.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { anlasilirSatiri, dogruKat, dusuncesiz, kayissiz, kucaktaki, olcusuz, sadeEsya, sozuBitir, suSeviyesi, ulasilanEl, vurulanKarede, yerindekiAski } from "../video/telegram/anlasilir.js";
+import { anlasilirSatiri, dogruKat, dusuncesiz, kayipEsya, kayissiz, kucaktaki, olcusuz, renksiz, sadeEsya, sozuBitir, suSeviyesi, ulasilanEl, vurulanKarede, yerindekiAski } from "../video/telegram/anlasilir.js";
 import { hamleCekirdegi, HAMLELER, karisikKonu, YALIN_KONU } from "../video/telegram/konu.js";
 
 const ADAM = "A man in his mid-forties, lean and weathered, dark brown eyes, short graying hair, wearing a faded charcoal work shirt, dark denim trousers and scuffed brown leather work boots";
@@ -101,4 +101,48 @@ test("yapay zekânın konusu tek iştir: birkaç işi tek cümleye sıkıştıra
   for (const x of [...HAMLELER, "Çatı ustası Kenan, selin bastığı evde çatıyı içeriden baltayla delip çıkar.", "Kedi aşçı pizza yapıyor", "Yaşlı bir terzi, kitap dolabının arkasındaki kapıyı makasıyla açıyor."]) assert.ok(!karisikKonu(x), x);
   assert.match(YALIN_KONU, /TEK işi/);
   assert.match(hamleCekirdegi(4, false), /cümlesini olduğu gibi koru/);
+});
+
+test("sel suyla ölçülür: ışığın bastığı tarla, bel boyu buğday ve su pompası sel değildir; sokakta oda ve duvar yazılmaz", () => {
+  // Denetimin #869 okumasındaki ters örnekler.
+  for (const p of [
+    film(["He walks through waist-high wheat as sunlight floods the field.", "He kneels by the river water."], { dunya: "A golden wheat field under a wide sky" }),
+    film(["The knee-high console blinks beside the water pump.", "He reads the flood gauge."], { dunya: "Interior of a small control room, grey steel panels" }),
+    film(["He wades through knee-deep snow.", "The house is flooded with warm light."], { dunya: "A snowy village street at dusk" }),
+    film(["He stands on the bridge, the floodlights on.", "He drinks water."], { dunya: "A steel bridge at night" }),
+  ]) assert.deepEqual(suSeviyesi(p), p, p.sahneler[0].prompt);
+  const s = suSeviyesi(film(["He wades knee-deep through the floodwater.", "He lifts the crate."], { dunya: "A narrow old street, the ground covered with murky water, brick houses on both sides" }));
+  assert.match(s.dunya, /the whole street flooded knee-deep with murky brown water, brick houses/);
+  assert.doesNotMatch(s.dunya, /room|wall to wall/);
+  assert.match(m(s, 1), /The water stays around his knees\./);
+  const b = film(["The boy walks through the waist-high wheat beside him."], { ikinci: { ad: "the boy", tarif: "a 6-year-old boy in a blue shirt" } });
+  assert.deepEqual(kucaktaki(b), b);
+});
+
+test("'He misses the ledge' olaydır, 'He misses his father' düşüncedir; düşünürken tuttuğu eşya sahnede kalır", () => {
+  const yaz = (x) => m(dusuncesiz(film(x)));
+  for (const x of ["He misses the ledge. He falls onto the lower roof.", "She prays before the altar, hands clasped."]) assert.equal(yaz(x), x);
+  assert.equal(yaz("He misses his father. He climbs the ladder."), "He climbs the ladder.");
+  assert.equal(yaz("He thinks of Mira, gripping the axe with both hands. The beam creaks."), "He keeps gripping the axe with both hands. The beam creaks.");
+  assert.equal(yaz("He thinks of Mira, hoping the roof holds. He runs."), "He runs.");
+});
+
+test("virgülle biten söz virgülsüz biter; kilitli kapıyı açmak ve pencere ardında kalmak mahsur kalmak değildir", () => {
+  assert.equal(sozuBitir("Ama o gün,"), "Ama o gün.");
+  assert.equal(sozuBitir("Su yükseliyor ve,"), "Su yükseliyor!");
+  assert.equal(sozuBitir("Peki kapı açılacak mı?"), "Peki kapı açılacak mı?");
+  for (const x of ["Çilingir kilitli kapıyı açıyor", "Pencerenin arkasında kalan kedi miyavlar", "Dalgıç gemi enkazına iner", "Kadın kapağı sıkışan kavanozu açar", "Şemsiyesiz kız yağmurun altında kalır"]) assert.equal(anlasilirSatiri(x, []), "", x);
+  for (const x of ["İtfaiyeci enkazın altında kalan kızı çıkarır", "Çocuk asansörde kilitli kalır", "Madenci göçükten arkadaşını çıkarır", "Çoban yarıkta sıkışan kuzuyu çeker", "Kapının arkasında kalan köpeği kurtarır"]) assert.match(anlasilirSatiri(x, []), /Mahsur kalan/, x);
+});
+
+test("aranan kolye dünyada yerde yatmaz, kayıp şehir kalır; siyah beyaz filmde renk yerine ton yazılır", () => {
+  const d = (dunya) => kayipEsya({ dunya }).dunya;
+  assert.equal(d("Dark urban alleyway, tall stone buildings, the lost necklace lies on the left, the stone wall stands on the right. Nighttime, heavy rain falling."), "Dark urban alleyway, tall stone buildings, the stone wall stands on the right. Nighttime, heavy rain falling.");
+  for (const x of ["A green valley. The lost city stands on the right, the river lies on the left, under a wide blue sky.", "A small room with one window, the brass key lies on the left, the oak door stands on the right."]) assert.equal(d(x), x);
+  const NOIR = { gorsel: "Real live-action 1940s film noir frame in black and white" };
+  const f = film("He lifts the bright red scarf under the green lamp.", { karakter: "A man in his 40s, pale blue eyes, brown hair, dark navy coat; one single emerald green silk tie at his neck" });
+  const y = renksiz(f, NOIR);
+  assert.equal(y.karakter, "A man in his 40s, pale eyes, dark hair, dark coat; one single pale silk tie at his neck");
+  assert.equal(m(y), "He lifts the pale scarf under the pale lamp.");
+  assert.deepEqual(renksiz(f, { gorsel: "Real live-action drama film frame" }), f);
 });

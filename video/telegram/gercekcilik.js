@@ -77,6 +77,8 @@ export const ayirtEden = (konu) => AYIRT_EDEN[[...String(konu || "")].reduce((t,
 export const giysiRengi = (stil) =>
   gercekRenkli(stil)
     ? 'TEK ayırt edici renk olsun, gerçek kumaş boyası gibi ("[brick red] wool"; vivid, neon yazma)'
+    : stil?.tekTon
+    ? 'TEK ayırt edici ton ya da desen olsun ("pale striped"; renk adı yazma)'
     : "TEK doygun renk olsun";
 export const gokMaddesi = (stil) =>
   gercekRenkli(stil)
