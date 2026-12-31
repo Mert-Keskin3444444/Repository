@@ -96,10 +96,12 @@ export const yeraltiGok = (dunya) => {
 };
 // Tarzın değişmez cümlesindeki güneş kar fırtınasında, gecede ve tünelde öteki sözlerle çelişiyor; "window and fire light" kırda pencere çizdiriyor.
 const ACIK_HAVA = /\b(?:clear (?:[\w-]+ )?sk(?:y|ies)|sunny|sunlit|sunlight|bright sun|blue sk(?:y|ies))\b/i;
+const GENIS_MANZARA = /,\s*sweeping natural landscape\b/i; // taş odanın ya da mağaranın içinde geçen filmde duvarın yerine vadi açar
 const TARZ_GUNESI = /(,\s*)(?:[\w-]+\s+){0,3}sunlight\b/i, OCAK_ISIGI = /\bnatural window and fire light\b/i;
 export const tarzIsigi = (gorsel, dunya, gece) => {
   const kapaliYer = /^interior\b/i.test(dunya) || YERALTI.test(String(dunya).split(/\.\s/)[0]);
   if (gece || kapaliYer || (KAPALI.test(dunya) && !ACIK_HAVA.test(dunya))) gorsel = gorsel.replace(TARZ_GUNESI, "$1motivated natural light");
+  if (kapaliYer) gorsel = gorsel.replace(GENIS_MANZARA, "");
   return kapaliYer || /\b(?:windows?|(?:camp|bon)?fires?|torch(?:es)?|candles?|lanterns?|lamps?|hearth|furnace|forge)\b/i.test(dunya) ? gorsel : gorsel.replace(OCAK_ISIGI, "motivated natural light");
 };
 

@@ -89,6 +89,7 @@ test("kar fırtınasında ve gecede tarzın güneşi, kırda pencere ışığı,
   assert.ok(!/sunlight/.test(isik("macera", TIPI)) && isik("macera", TIPI).includes("sweeping natural landscape, motivated natural light, true-to-life colors"));
   assert.match(isik("macera", TIPI, "Göçebe çölde su arar", "koşsun"), /warm natural sunlight/);
   assert.match(isik("macera", DUNYA), /warm natural sunlight/);
+  assert.match(isik("macera", "Interior of a vast stone chamber with cracked mosaics. The column lies on the left, the arch stands on the right"), /adventure film frame, motivated natural light, true-to-life colors/);
   assert.doesNotMatch(isik("western", DUNYA.replace("midday heat haze", "at night")), /desert sunlight/);
   assert.equal(tarzIsigi(TARZLAR.macera.gorsel, "A snowy valley under a clear blue sky"), TARZLAR.macera.gorsel);
   assert.doesNotMatch(tarzIsigi(TARZLAR.tarih.gorsel, "A wide battlefield, grey sky"), /window/);

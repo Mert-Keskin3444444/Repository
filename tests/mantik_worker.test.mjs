@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
-import { bacakKadraji, geriGelen, guvertede, hayvanEsyasi, hayvanKadraji, ipliksiz, kamerasiz, kimyasalli, kirilanEsya, kisisiDusen, parcaPlani, sonukLamba, sorulupGorunmeyen, takiliCark, tarzKopyasiz, yananLamba, yanindaOlan } from "../video/telegram/mantik.js";
+import { bacakKadraji, geriGelen, guvertede, hayvanEsyasi, hayvanKadraji, ipliksiz, kamerasiz, kimyasalli, kirilanEsya, kisisiDusen, parcaPlani, sonukLamba, sorulupGorunmeyen, takiliCark, tarzKopyasiz, yananLamba, yanindaOlan, yonsuzDuran } from "../video/telegram/mantik.js";
 
 const KAYNAK = new URL("../video/telegram/cloudflare_worker.js", import.meta.url);
 const kopya = join(tmpdir(), `mantik_worker_${process.pid}.mjs`);
@@ -330,4 +330,34 @@ test("yanan ahırdan çıkan çiftçi: çimende dönüp ahıra bakan sahne dış
   assert.doesNotMatch(film("He sits on the hay-covered floor, looking back at the barn door. The horse lowers its head beside him."), /outside the/i);
   assert.doesNotMatch(film("He steps into the open doorway, shoulders heaving, looking back at the forge.", DUNYA), /outside the/i);
   assert.equal(tarzKopyasiz({ sahneler: [{ prompt: `${TARZ}.` }] }, TARZ).sahneler[0].prompt, `${TARZ}.`);
+});
+
+test("paslı anahtar: elde çevrilen anahtar yerde bir daha çizilmez, çömelen kişiye yön yazılmaz, aralanan kapı içeriden görünür, köpek tek kalan kahramanın yanındadır", () => {
+  const MEYDAN = "Ancient stone city plaza with weathered sandstone paving. The sealed stone door stands on the right, the heavy rusted key lies on the left. Clear midday sky.";
+  const ek = {
+    dunya: MEYDAN, nesne: { ad: "the rusty key", tarif: "a heavy iron key covered in thick orange rust" },
+    ikinci: { ad: "the second archaeologist", tarif: "a woman in her 30s, blonde hair in a tight braid, wearing a sage green vest over a white cotton shirt" },
+    ucuncu: { ad: "the dog", tarif: "a medium-sized golden retriever with thick honey-colored fur and a dark brown leather collar" },
+  };
+  const film = (son, yer = "", daha = {}) => {
+    const p = paket([
+      "He and the second archaeologist crouch from left to right toward the sealed stone door. The rusty key grinds in the lock. A three-quarter front tracking shot shows his face.",
+      "He turns the key with sudden force, shoulders heaving, teeth gritted. The second archaeologist watches closely. The dog trots beside them, tail raised. The stone slab groans in its frame. Fine sand falls from the edge. A close-up of the face.",
+      son,
+    ], { ...ek, ...daha });
+    p.sahneler[2].yer = yer;
+    return olc(p);
+  };
+  const SON = "He pulls the second archaeologist and the dog close, one arm around each of them. The heavy stone door now stands ajar behind them. A waist-up medium shot.";
+  const x = film(SON, "Inside the cool stone chamber"), hepsi = x.sahneler.map((y) => y.prompt).join("\n");
+  assert.doesNotMatch(hepsi, /key lies on the left/);
+  assert.match(x.sahneler[0].prompt, /The sealed stone door stands on the right\./);
+  assert.match(x.sahneler[0].prompt, /crouch facing the sealed stone door/);
+  assert.match(x.sahneler[1].prompt, /The dog trots beside him/);
+  const YABANCI = /ana mekânın eşyasını/;
+  assert.ok(!x.kusurlar.some((k) => YABANCI.test(k)), x.kusurlar.join());
+  assert.ok(film(SON.replace("now stands ajar behind them", "glows in the sun"), "Inside the cool stone chamber").kusurlar.some((k) => YABANCI.test(k)));
+  // Fener yerinde ışık verir, sandık zaten yerdedir: ikisi de dünyada kalır.
+  assert.match(film(SON, "", { dunya: MEYDAN.replace("heavy rusted key", "heavy oak chest") }).sahneler[0].prompt, /heavy oak chest lies on the left/);
+  assert.equal(yonsuzDuran({ sahneler: [{ prompt: "He runs from left to right toward the door." }] }).sahneler[0].prompt, "He runs from left to right toward the door.");
 });
