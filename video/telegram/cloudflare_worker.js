@@ -462,7 +462,8 @@ async function konuHatirla(env, { gecmis, dizin }, yeniler) {
 // Şart isteğin sonunda durunca da sekiz konunun altısı onu atladı: başta söylenir, konu cümlesinde yazması istenir.
 // "Sonunda üç kişi aynı karede" şartı konuya "aynı karede görülür" diye giriyor, kahramanın çocuk ya da yaşlı olması unutuluyordu.
 const SART_OZNESI = [
-  [/iki insan ve bir hayvan/, ' (özne "iki çırak ve köpekleri" ya da "bir anne, oğlu ve kedileri" gibi kurulur)'],
+  // "İki çırak ve köpekleri" örneği kopyalandı: on konunun yedisi "iki arkeolog ve köpekleri" oldu. Birbirine benzeyen iki kişiyi izleyici de model de karıştırır, işi kimin yaptığı belli olmaz.
+  [/iki insan ve bir hayvan/, ' (özne "[kişi], [ondan yaşça çok farklı yakını] ve [hayvanları]" kalıbıyla kurulur, her konuda başka kişiler; işi baştaki kişi yapar, ötekiler onun yanındadır)'],
   [/çocuk ya da yaşlı/, ' (özne her cümlede "[yaşı] yaşındaki [işi]" kalıbıyla yazılan bir çocuk ya da yaşlıdır, her konuda başka yaş ve başka iş; sonunda ona katılan iki kişi de kim olduklarıyla yazılır, "kare" ve "görülür" yazılmaz)'],
 ];
 const sartSozu = (sart, adet) => ({

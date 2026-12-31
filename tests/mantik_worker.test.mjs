@@ -155,7 +155,8 @@ test("yazarın yazdığı deneme konusu editörden geçer: dört aday yazılır,
   const [, sartsiz] = await groqla(yanit, () => takimKonusu(ENV({ YAZIM_NOTU: "yazar" }), "duygu", { ...ayar, deneme: undefined }));
   assert.ok(/farklı türde olsun/.test(sartsiz[0]) && /En çok iki kişi/.test(sartsiz[0]) && /İlham/.test(sartsiz[0]) && !/şart/.test(sartsiz[0].split("Şu eski")[0]), sartsiz[0]);
   const [, ucKisi] = await groqla(yanit, () => takimKonusu(ENV({ YAZIM_NOTU: "yazar" }), "macera", { ...ayar, takimTarz: "macera", deneme: "Aynı sahnelerde iki insan ve bir hayvan birlikte görünsün." }));
-  assert.match(ucKisi[0], /istenen kişi sayısı tam olsun \(özne "iki çırak ve köpekleri"/);
+  assert.match(ucKisi[0], /istenen kişi sayısı tam olsun \(özne "\[kişi\], \[ondan yaşça çok farklı yakını\] ve \[hayvanları\]"/);
+  assert.match(ucKisi[0], /işi baştaki kişi yapar/); // "iki arkeolog ve köpekleri": birbirine benzeyen iki kişi karışıyordu
   // Örnek kişi yazılınca model sekiz konunun beşinde onu aynen kopyaladı: kalıp verilir. "Aynı karede görünsün" sözü konuya geçmez.
   const [, yasli] = await groqla(yanit, () => takimKonusu(ENV({ YAZIM_NOTU: "yazar" }), "tarih", { ...ayar, takimTarz: "tarih", deneme: "Kahraman bir çocuk ya da yaşlı bir insan olsun; sonunda üç kişi aynı karede görünsün." }));
   assert.match(yasli[0], /"\[yaşı\] yaşındaki \[işi\]" kalıbıyla .* "kare" ve "görülür" yazılmaz/);
