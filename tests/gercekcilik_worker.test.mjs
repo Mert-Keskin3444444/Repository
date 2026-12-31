@@ -738,6 +738,9 @@ test("kapalı gökten güneş inmez, parçanın boyu eşyaya yazılmaz, görünm
   assert.doesNotMatch(sapka.metin, /sitting upright/);
   // 79. yerel senaryo: ayakkabı kutusu avuç içi kadar yazılmıştı; oyuncağı öyle kalır.
   assert.match(yaz(KENT, { ad: "the shoebox", tarif: "a rectangular cardboard shoebox, slightly damp at the corners, light tan color, palm-sized" }, "He opens the shoebox, shoulders heaving").metin, /damp at the corners, light tan color\./);
+  // Avuç kadar fener ve ekmek bıçağı olmaz (107 ve 136. denemeler); boy düşünce "a antique" kalmaz.
+  assert.match(yaz(KENT, { ad: "the old lantern", tarif: "a palm-sized antique brass lantern with a cracked glass pane and a tarnished handle" }, "He lifts the old lantern, shoulders heaving").metin, /Key object: the old lantern, an antique brass lantern with a cracked glass pane/);
+  assert.match(yaz(KENT, { ad: "the bread knife", tarif: "a small silver steel knife with a dark wooden handle and scratched edges, palm-sized" }, "He grips the bread knife, shoulders heaving").metin, /scratched edges\./);
   assert.match(yaz(KENT, { ad: "the baby boots", tarif: "a pair of knitted wool boots, light tan color, slightly damp at the toes, palm-sized" }, "He lifts the baby boots, shoulders heaving").metin, /palm-sized/);
   assert.match(yaz(KENT, { ad: "the toy basket", tarif: "a woven straw toy basket, slightly damp at the corners, light tan color, palm-sized" }, "He opens the toy basket, shoulders heaving").metin, /palm-sized/);
   assert.match(yaz(KENT, { ad: "the brass box", tarif: "a small brass box, palm-sized, with a scratched lid and a tiny lock" }, "He opens the brass box, shoulders heaving").metin, /a small brass box, palm-sized, with a scratched lid/);
