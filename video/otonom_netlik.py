@@ -870,13 +870,33 @@ def damlali_su(metin: str) -> str:
     return _DAMLALI.sub(lambda m: f"{m[0].split()[0]} {'with ' if m[0].lower().startswith('filled') else ''}clear see-through water, one thin wispy cloud of {m['ne'].replace('thick ', '')} drifting in the middle of it", metin)
 
 
+# "wearing a mustard yellow tunic and dark navy trousers, paired with worn brown leather sandals" (205. deneme, 1 Ocak): giysi listesi "paired" diye bitiyor, sandalet portrede yazılmıyordu.
+# "a coat layered over a shirt", "suspenders holding up brown trousers": giysi "layered" ve "holding" sözünde kesiliyordu.
+_GIYSI_ADI = (r"(?:coat|jacket|shirt|t-shirt|tunic|dress|gown|robe|skirt|trousers|pants|jeans|shorts|boots|shoes|sneakers|sandals|slippers|loafers|clogs|socks|scarf|shawl|hat|cap|gloves|mittens|"
+              r"apron|vest|waistcoat|sweater|cardigan|hoodie|cloak|cape|blouse|overalls|suit|leggings|breeches|chinos|headscarf|belt)")
+_ESLI = re.compile(r",?\s+(?:and\s+)?(?:(?:paired|teamed|matched|coupled|combined|completed|finished|complemented|worn|along|together)\s+(?:off\s+)?(?:with|by)|plus|as\s+well\s+as)\s+"
+                   rf"(?P<ne>(?:(?:an?|his|her|the|some)\s+)?(?:[\w-]+,?\s+){{0,5}}?{_GIYSI_ADI}\b)", re.I)
+_KATLI = re.compile(rf"\b(?:layered|worn|thrown|pulled|draped|slipped)\s+over\s+(?=(?:an?|his|her|the)\s+(?:[\w-]+,?\s+){{0,5}}?{_GIYSI_ADI}\b)", re.I)
+_ASKILI = re.compile(rf"\bsuspenders\s+holding\s+up\s+(?=(?:(?:an?|his|her|the)\s+)?(?:[\w-]+,?\s+){{0,5}}?{_GIYSI_ADI}\b)", re.I)
+_GIYIMLI = re.compile(r"\b(?:wearing|wears|dressed\s+in)\s+[^.;|]+", re.I)
+
+
+def esli_giysi(metin: str) -> str:
+    """Giysi listesindeki "paired with", "layered over", "holding up" bağları sade sıralamaya döner; başka cümledeki aynı sözlere dokunulmaz."""
+    def liste(m: re.Match) -> str:
+        c = _ASKILI.sub("suspenders, ", _KATLI.sub("over ", m[0]))
+        return _ESLI.sub(lambda e: (", " if ", and " in c[e.end():] else ", and ") + e["ne"], c)
+
+    return _GIYIMLI.sub(liste, metin)
+
+
 def cizilir(metin: str) -> str:
     """Sahne metni, modelin yanlış çizdiği sözler düzeltilmiş: su halkası, hayvanın izi, genç kişiyi yaşlandıran sözler, montun altı, alt giysinin rengi, kuru havuz, gömlek
     yakası, sönük fener, tarifteki noktalı virgül, ışıkta uçuşan toz, iki kişinin ve hayvanla yüz yüze gelenin yakın çekimi, kundaktaki bebeğin giysisi, ayakkabı ve
     rengi, hayvanın boynuzu ve boynundaki çan, tarife geçen renk notu, kucağa alınan çocuğun hayvanı tutan eli, çeşmenin önünde diz çöken, ağır bir şeyi iten, dik bir
     şeye tırmanan, noktalı boy ölçüsü, "wearing" yazmayan giysi sıralaması, yattığı yerden kalkmayan, elindeki eşyayı bırakmayan, kucağında bir şey olan kahraman,
-    yaşıyla anılan kahraman, hayvanın ardından anılan omuz ve atkı, masanın üstündeki eşyanın dünyadaki yeri, suya damlayan süt."""
-    for kural in (tam_boy, giyen, yasiyla_anilan, elinde_kalir, kucakta_oturan, yatan_kalir, agir_is, tirmanan, havuz_disinda, havadaki_el, takili_esya, boynuzlu,
+    yaşıyla anılan kahraman, hayvanın ardından anılan omuz ve atkı, masanın üstündeki eşyanın dünyadaki yeri, suya damlayan süt, "paired with" diye eklenen ayakkabı."""
+    for kural in (tam_boy, giyen, esli_giysi, yasiyla_anilan, elinde_kalir, kucakta_oturan, yatan_kalir, agir_is, tirmanan, havuz_disinda, havadaki_el, takili_esya, boynuzlu,
                   renk_notu, virgullu, hayvanla_yuz_yuze, iki_yuz, tozsuz, kuru_cukur, gomlek_yakasi, sonuk_lamba, kundakli, su_halkasi, hayvan_izi, genc_yuz,
                   pantolonlu, ayakkabili, ayak_renkli, koyu_gri, ustunde_duran, damlali_su, hayvandan_sonra):
         metin = kural(metin)

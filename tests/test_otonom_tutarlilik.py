@@ -949,7 +949,8 @@ def test_kare_adimi_kesilecegi_saniyeyi_bilir_ve_suresi_notta_yazar(tmp_path):
 @pytest.mark.parametrize("cizim, sozu", [
     ({"gercek": {}, "gercek_hata": ""}, None), ({"gercek": {}, "gercek_hata": "OSError"}, "UYARI: gerçek fotoğraf modeli açılamadı (OSError), kareler ondan geçmeden çizildi"),
     ({"gercek": {"kare": 1, "dustu": True}, "gercek_hata": "OutOfMemoryError"}, "1 kare gerçek fotoğraf modelinden geçti, UYARI: model yarıda düştü (OutOfMemoryError)"),
-    ({"gercek": {"kare": 2}, "yargicsiz": True}, "2 kare gerçek fotoğraf modelinden geçti, UYARI: el yargıcı açılamadı, ellere bakılmadı")])
+    ({"gercek": {"kare": 2}, "yargicsiz": True}, "2 kare gerçek fotoğraf modelinden geçti, UYARI: el yargıcı açılamadı, ellere bakılmadı"),
+    ({"yazi": [0, 0]}, None), ({"yazi": [3, 0]}, "karelerde 3 uydurma yazı silindi"), ({"yazi": [1, 2]}, "karelerde 1 uydurma yazı silindi, 2 silinemedi")])
 def test_calismayan_gercek_model_uretim_notunda_gorunur(tmp_path, cizim, sozu):
     def calistir(cmd, zaman, ortam):
         if cmd[0] != "bash":
@@ -3701,6 +3702,13 @@ def test_salin_altindaki_elbise_ozetten_dusmez(tarif, giysiler):
     """Üç kişilik karede kimin ne giydiği yalnız ilk cümlede yazılır: elbise düşünce ninenin altını model uyduruyordu (31 Aralık provası)."""
     tam = f"The grandmother, a woman of seventy, {tarif}."
     assert k._etegiyle(tam, k._giydikleri(tam, False)) == giysiler
+
+
+def test_yelegin_altindaki_gomlek_yalniz_tek_basina_portrede_yazilir():
+    tam = "A man of forty wearing a brown wool vest over a cream linen shirt, dark brown trousers and brown boots."
+    giydigi = k._giydikleri(tam, False, True)
+    assert k._etegiyle(tam, giydigi, True) == ["a brown wool vest over a cream linen shirt", "dark brown trousers", "brown boots"]
+    assert k._etegiyle(tam, giydigi) == giydigi and "shirt" not in " ".join(giydigi)
 
 
 def test_verilen_salin_altindaki_elbise_giysinin_el_degistirdigini_gizlemez():

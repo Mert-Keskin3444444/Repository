@@ -227,6 +227,8 @@ def sahne_kareleri(prompt, dikey, tohum, klasor, calistir, notlar, referans: str
                               + (f", UYARI: model yarıda düştü ({cizim.get('gercek_hata')})" if gercek.get("dustu") else ""))
             elif cizim.get("gercek_hata"):
                 notlar.append(f"UYARI: gerçek fotoğraf modeli açılamadı ({cizim['gercek_hata']}), kareler ondan geçmeden çizildi")
+            if any(yazi := cizim.get("yazi") or []):
+                notlar.append(f"karelerde {yazi[0]} uydurma yazı silindi" + (f", {yazi[1]} silinemedi" if yazi[1] else ""))
             if uyum := [x for x in cizim.get("uyum") or [] if x is not None]:
                 notlar.append(f"kareler metinle denetlendi (uyum {min(uyum):.2f}-{max(uyum):.2f})")
             # Bot sonraki senaryoyu buna göre kurar (inceleme.js): biçimi ondan habersiz değişmez
