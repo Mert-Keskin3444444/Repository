@@ -1,7 +1,7 @@
 // Görüntü modeline giden metin tek okumada anlaşılır mı? Örnekler 31 Aralık 09:00 denemesinin (b5t229ac, "Kenan sel sularında") kendi metnidir.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { anlasilirSatiri, dogruKat, dusuncesiz, kayipEsya, kayissiz, kucaktaki, olcusuz, renksiz, sadeEsya, sozuBitir, suSeviyesi, ulasilanEl, vurulanKarede, yerindekiAski } from "../video/telegram/anlasilir.js";
+import { anlasilirSatiri, dogruKat, dusuncesiz, kayipEsya, kayissiz, kucaktaki, olcusuz, renksiz, sadeEsya, sessiz, sozuBitir, suSeviyesi, tersineKurtaran, ulasilanEl, vurulanKarede, yerindekiAski } from "../video/telegram/anlasilir.js";
 import { hamleCekirdegi, HAMLELER, karisikKonu, YALIN_KONU } from "../video/telegram/konu.js";
 
 const ADAM = "A man in his mid-forties, lean and weathered, dark brown eyes, short graying hair, wearing a faded charcoal work shirt, dark denim trousers and scuffed brown leather work boots";
@@ -152,4 +152,25 @@ test("aranan kolye dünyada yerde yatmaz, kayıp şehir kalır; siyah beyaz film
   const z = renksiz(film("He peels an orange beside an amber glass bottle, an orange scarf on his arm, and holds the golden key.", { nesne: { ad: "the golden key", tarif: "a golden key with a round head" } }), NOIR);
   assert.equal(m(z), "He peels an orange beside a pale glass bottle, a pale scarf on his arm, and holds the pale key.");
   assert.deepEqual(z.nesne, { ad: "the pale key", tarif: "a pale key with a round head" });
+});
+
+test("sel sularında kurtarılan suya indirilmez; tekneye, sala indirmek ve selsiz film kalır", () => {
+  const t = (konu, ...olaylar) => tersineKurtaran(konu, olaylar);
+  const kopek = "Kenan, yukarıdaki boşlukta titreyen küçük köpek yavrusunu yakalayıp aşağı çeker.";
+  assert.equal(t("Çatı ustası Kenan, selin bastığı evde çatıyı içeriden baltayla delip çıkar", "Kenan baltayı vurur.", kopek), kopek);
+  for (const x of [["Selin damdaki kediyi indirir", "Selin kediyi aşağı indirir."], ["Sel basan köyde baba kızını kurtarır", "Baba kızını aşağı, tekneye indirir."], ["Sel basan köyde baba kızını kurtarır", "Baba kızını sudan yukarı çeker."], ["Sel basan evde Ali kapıyı açar", "Ali perdeyi aşağı çeker."]]) assert.equal(t(...x), "", x[1]);
+});
+
+test("ses çizilmez: duvarda yankılanan 'crack' düşer, gerçek çatlak kalır; boy ölçüsü rakamla yazılmaz", () => {
+  // 25-30 Aralık canlı paketlerinin kendi cümleleri.
+  const yaz = (x) => m(sessiz(film(x)));
+  assert.equal(yaz("His jaw tightens, eyes narrow, and a sharp crack reverberates through the stone walls. He runs."), "His jaw tightens, eyes narrow. He runs.");
+  assert.equal(yaz("The dragon hovers, quartz crystals trembling, a soft hum filling the air."), "The dragon hovers, quartz crystals trembling.");
+  assert.equal(yaz("Mist drifts, while distant thunder rolls faintly. He climbs."), "Mist drifts. He climbs.");
+  for (const x of ["A deep crack runs across the wall. He runs.", "The thunder rolls over the hills as he runs.", "The barrel rolls down the hill.", "The crowd fills the hall."]) assert.equal(yaz(x), x);
+  const boy = (karakter) => olcusuz({ karakter }).karakter;
+  assert.equal(boy("A weathered old blacksmith in his late seventies, standing about five foot eight, lean and slightly stooped, brown eyes, white beard"), "A weathered old blacksmith in his late seventies, lean and slightly stooped, brown eyes, white beard");
+  assert.equal(boy("A man in his late thirties, 6’1” tall, muscular build, weather-worn face, deep green eyes, short hair"), "A man in his late thirties, muscular build, weather-worn face, deep green eyes, short hair");
+  assert.equal(boy("A man in his mid-30s, 180 cm, lean build, short dark hair, brown eyes, light stubble, grey shirt"), "A man in his mid-30s, lean build, short dark hair, brown eyes, light stubble, grey shirt");
+  for (const x of ["A compact robot about 30 cm tall, slender metallic frame with rounded joints and bright teal eyes that glow softly", "A 6 foot long green snake with yellow eyes, smooth scales, a narrow head, and a rattle on its thick tail"]) assert.equal(boy(x), x);
 });

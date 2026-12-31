@@ -713,6 +713,9 @@ test("spor salonunda ağızdan buhar çıkmaz, sıçrayanın ayakları görünü
   // 88. yerel senaryo: kadın basketbolcu son saniyede sayı atıyor.
   const SALON = "Interior of a large basketball arena, polished oak floor, midday light from high skylights";
   const yaz = (dunya, prompt) => buharsizNefes({ dunya, sahneler: [{ prompt }] }).sahneler[0].prompt;
+  // 30 Aralık canlı paketi: yanan demirci ocağının başında ağızdan buhar çıkıyordu; soğuk gecede kalır.
+  assert.equal(yaz("Interior of a modest stone forge, pale gray afternoon", "He walks toward the glowing forge. His face stays fixed on the flame, breath visible in the cool air."), "He walks toward the glowing forge. His face stays fixed on the flame.");
+  assert.equal(yaz("A snowy forest at night", "He feeds the crackling fire, breath visible in the cold air."), "He feeds the crackling fire, breath visible in the cold air.");
   assert.equal(yaz(SALON, "She dribbles the ball toward the hoop, her breath heavy and visible. Her damp forehead shines."), "She dribbles the ball toward the hoop, her breath heavy. Her damp forehead shines.");
   assert.equal(yaz(SALON, "His breathing is heavy and visible."), "His breathing is heavy.");
   for (const [dunya, prompt] of [["Interior of a frozen warehouse, midday", "Her breath heavy and visible."], [SALON, "His breathing is heavy and visible in the cold air."], ["A rocky ridge under a pale sky", "Her breath heavy and visible."], [SALON, "The ball is heavy and visible."]]) assert.equal(yaz(dunya, prompt), prompt);

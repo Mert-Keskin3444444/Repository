@@ -87,7 +87,16 @@ export const sadeEsya = (p) => {
 
 // "his only distinct hue is the green strap" ve "about 1.78 m tall" yazara verilen ölçüdür, çizilecek bir şey söylemez.
 const OLCU_SOZU = /[;,]?\s*(?:and\s+)?(?:his|her|its|the|their)\s+(?:only|single|one|sole)\s+(?:distinct\w*|vivid|bright|notable|accent|striking)?\s*(?:hue|colou?r|accent)\s+(?:is|being|comes?\s+from)\s+[^.;,]*/gi;
-const RAKAM_BOY = /,?\s*(?:about|around|roughly|approximately)?\s*\b[12][.,]\d{1,2}\s*(?:m|met(?:er|re)s?)\s+tall\b/gi;
+const SAYI = "(?:four|five|six|seven|[4-7])";
+// "Standing about five foot eight", "6’1” tall", "180 cm" (canlı paketler): boy ölçüsü çizilmez, rakam ve yazı çizdirebilir.
+const RAKAM_BOY = new RegExp(`,?\\s*(?:standing\\s+)?(?:at\\s+)?(?:about|around|roughly|approximately|nearly|over)?\\s*(?:\\b[12][.,]\\d{1,2}\\s*(?:m|met(?:er|re)s?)\\s+tall\\b|\\b1[4-9]\\d\\s*cm(?:\\s+tall)?\\b|\\b${SAYI}[-\\s]+(?:foot|feet)(?:[-\\s]+(?:\\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|eleven)(?:\\s+inch(?:es)?)?)?(?:\\s+tall)?(?=\\s*(?:,|\\.|with\\b|$))|\\b[4-7]\\s*['’′]\\s*(?:\\d{1,2}\\s*(?:["”″]|''|’’)?)?\\s+tall\\b)`, "gi");
+// "A sharp crack reverberates through the stone walls", "a soft hum filling the air" (canlı paketler): ses çizilmez, "crack" duvara çatlak çizdirir.
+const SES_PARCASI = /(^|[.!?]\s+|,\s*|\s+)(?:(?:and|while|as|with)\s+)?(?:(?:an?|the)\s+|(?=(?:distant|faint|soft|low|deep)\s))(?:[\w-]+\s+){0,2}?(?:(?:hum(?:ming)?|rumble|roar|creak|groan|howl|cry|scream|thud|clang|clank|hiss|thunder)\s+(?:reverberat|echo|resonat|resound|fill|ring|boom|roll)|crack\s+(?:reverberat|echo|resonat|resound|ring))(?:e?s|ing)\b(?![^,.;]*\s(?:as|while|when|until|and)\s)[^,.;]*/gi;
+export const sessiz = (p) => (!dolu(p) ? p : her(p, (m) => {
+  const c = cumleler(m).map((x) => (KAMERALI.test(x) ? x : x.replace(SES_PARCASI, (_, bas) => (/[.!?]/.test(bas) ? bas : "")).replace(/^[\s,;]+|\s+(?=[,.;])/g, "").replace(/(?:,|\s+and)+\s*([.!?])?$/, "$1")));
+  const kalan = c.filter((x) => /[a-z]{3}/i.test(x)).map((x) => buyuk(/[.!?]$/.test(x) ? x : `${x}.`));
+  return kalan.some((x) => !KAMERALI.test(x)) ? kalan.join(" ") : m;
+}));
 export const olcusuz = (p) => {
   if (typeof p?.karakter !== "string") return p;
   const k = p.karakter.replace(OLCU_SOZU, "").replace(RAKAM_BOY, "").trim();
@@ -190,7 +199,7 @@ export const kayissiz = (p) =>
     : { ...her(dolu(p) ? p : { ...p, sahneler: [] }, (m) => m.replace(/\b(the|his|her)\s+((?:\w+\s+)?)(?:strap|sash|harness)\b/gi, "$1 $2scarf")), ...(dolu(p) ? {} : { sahneler: p.sahneler }), karakter: p.karakter.replace(KAYIS, "$1wool scarf around $2 neck") };
 
 /** paketDogrula bu sırayla uygular: önce olmayan şeyler düşer, sonra kalan metin ölçülür. */
-export const ANLASILIR = [dusuncesiz, kayipEsya, olcusuz, sadeEsya, yerindekiAski, kayissiz, dogruKat, suSeviyesi, kucaktaki, ulasilanEl, vurulanKarede];
+export const ANLASILIR = [dusuncesiz, sessiz, kayipEsya, olcusuz, sadeEsya, yerindekiAski, kayissiz, dogruKat, suSeviyesi, kucaktaki, ulasilanEl, vurulanKarede];
 
 // "Zaman daralıyor ve" diye biten söz, altyazıda ve seste yarım kalır. Üç noktayla bilerek kesilen söz durur.
 const ASILI = /[,\s]+(?:ve|veya|ya da|fakat|çünkü|ama)\s*(?:\.(?!\.)|!|$)/iu;
@@ -208,4 +217,13 @@ export const anlasilirSatiri = (konu, olaylar) => {
   return (SU_TR.test(x) ? "Suyun derinliği bütün filmde tek sözle yazılır (knee-deep, waist-deep ya da chest-deep); dunya aynı derinliği söyler, zemin görünmez.\n" : "") +
     (MAHSUR_TR.test(x) ? "Mahsur kalan kişi kurtarılana kadar karede yoktur, o sahnelerin prompt'unda adı bile geçmez (düşünülmez, duyulmaz); önce yalnız uzanan eli, son sahnede kendisi görünür. Kurtarılan, kurtaranı çekmez.\n" : "");
 };
-export const ANLASILIR_KURALLARI = [...ANLASILIR.map(String), KAYIP_ESYA, RENK_SOZU, String(renksiz), DUSUNCE, DUSUNURKEN, YORUM, HISSI, BASKIN, DERINLIK.join(), SIG, SIG_ZEMIN, SUYU_YANDA, BASAN_YER, KURUDA, CIKAR, KATLAR.join(), USTUNDE_KISI, RESIMLI_ESYA, RENK, OLCU_SOZU, RAKAM_BOY, TAKILAN, UZANAN_EL, KUCUK, YETISKINI_CEKER, KUCAKTA, COCUK_ADI, KAYIS, ASILAN, ALET, VURUR, HEDEF, ASILI, String(sozuBitir), SU_TR, YIKINTI, MAHSUR_TR, String(anlasilirSatiri)].map(String);
+// "Boşlukta titreyen küçük köpek yavrusunu yakalayıp aşağı çeker" (93. deneme): çatıdaki köpek, sel basmış odaya indirilince kurtarma tersine döndü. Tekneye, sala indirmek olur.
+const ASAGI_CEKER = /(?<!\p{L})(?:köpe|kedi|yavru|kuzu|keçi|kuş|kız|oğl|çocu|torun|kardeş|anne|baba|dede|nine|adam|kadın|dost|arkadaş)\p{L}*\s+(?:\p{L}+\s+){0,4}?(?:aşağı(?:ya)?|suya|suyun\s+içine)\s+(?:doğru\s+)?(?:çek|indir|al(?!t|d[ıi]r)|sarkıt)\p{L}*/u;
+const SUDA_GUVENLI = /(?<!\p{L})(?:tekne|sandal|kayı[kğ]|bot(?:a|un|u)?(?!\p{L})|sal(?:a|ın|ı)?(?!\p{L})|kıyı|karaya)/u;
+/** Sel sularında kurtarılanı suya indiren olay; yoksa "". */
+export const tersineKurtaran = (konu, olaylar) => {
+  const l = (olaylar || []).map((x) => String(x || ""));
+  if (!SU_TR.test(`${konu} ${l.join(" ")}`.toLocaleLowerCase("tr"))) return "";
+  return l.find((x) => { const k = x.toLocaleLowerCase("tr"); return ASAGI_CEKER.test(k) && !SUDA_GUVENLI.test(k); }) || "";
+};
+export const ANLASILIR_KURALLARI = [...ANLASILIR.map(String), KAYIP_ESYA, RENK_SOZU, String(renksiz), DUSUNCE, DUSUNURKEN, YORUM, HISSI, BASKIN, DERINLIK.join(), SIG, SIG_ZEMIN, SUYU_YANDA, BASAN_YER, KURUDA, CIKAR, KATLAR.join(), USTUNDE_KISI, RESIMLI_ESYA, RENK, OLCU_SOZU, RAKAM_BOY, SES_PARCASI, TAKILAN, UZANAN_EL, KUCUK, YETISKINI_CEKER, KUCAKTA, COCUK_ADI, KAYIS, ASILAN, ALET, VURUR, HEDEF, ASILI, String(sozuBitir), SU_TR, YIKINTI, MAHSUR_TR, String(anlasilirSatiri), ASAGI_CEKER, SUDA_GUVENLI, String(tersineKurtaran)].map(String);
