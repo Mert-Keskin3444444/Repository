@@ -87,7 +87,7 @@ export const sadeEsya = (p) => {
 
 // "his only distinct hue is the green strap" ve "about 1.78 m tall" yazara verilen ölçüdür, çizilecek bir şey söylemez.
 const OLCU_SOZU = /[;,]?\s*(?:and\s+)?(?:his|her|its|the|their)\s+(?:only|single|one|sole)\s+(?:distinct\w*|vivid|bright|notable|accent|striking)?\s*(?:hue|colou?r|accent)\s+(?:is|being|comes?\s+from)\s+[^.;,]*/gi;
-const RAKAM_BOY = /,?\s*(?:about|around|roughly|approximately)?\s*\b[12][.,]\d{1,2}\s*(?:m|met(?:er|re)s?)\s+tall\b/gi;
+const RAKAM_BOY = /,?\s*(?:(?:about|around|roughly|approximately)\s+)?\b[12][.,]\d{1,2}\s*(?:m|met(?:er|re)s?)\s+tall\b/gi;
 export const olcusuz = (p) => {
   if (typeof p?.karakter !== "string") return p;
   const k = p.karakter.replace(OLCU_SOZU, "").replace(RAKAM_BOY, "").trim();

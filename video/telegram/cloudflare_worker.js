@@ -1035,7 +1035,7 @@ const HAYVAN_ADLARI = [
 ];
 const konuHayvani = (metin) =>
   // Büyük harfli "Aslan" ve "Şahin" kişi, "Kartalkaya" yer adıdır; "kurt gibi aç", "kaplan desenli", "yılan hikâyesi" benzetmedir; "keçi yolu", "eşek arısı", "maymun iştahlı", "oyuncak ayı" gerçek hayvan değildir; saatin akrebi hayvan değildir.
-  metin.replace(/(?<!\p{L})(?:Aslan|Şahin|Kartal)(?!\p{L})|(?<!\p{L})Kartal(?=[a-zçğıöşü]{3})\p{L}+/gu, "").toLocaleLowerCase("tr").replace(/\p{L}+ (?:gibi|gözü|dişi|desen|hik[aâ]ye)|(?<!\p{L})(?:keçi (?:yol|boynuz|inad|inat)|eşek (?:arı|şaka)|maymun iştah|deve (?:kuş|diken|tüy)|geyik muhabbet|oyuncak \p{L})\p{L}*/gu, "");
+  metin.replace(/(?<!\p{L})(?:Aslan|Şahin|Kartal)(?!\p{L})|(?<!\p{L})Kartal(?=[a-zçğıöşü]{3})\p{L}+/gu, "").toLocaleLowerCase("tr").replace(/(?<!\p{L})\p{L}+ (?:gibi|gözü|dişi|desen|hik[aâ]ye)|(?<!\p{L})(?:keçi (?:yol|boynuz|inad|inat)|eşek (?:arı|şaka)|maymun iştah|deve (?:kuş|diken|tüy)|geyik muhabbet|oyuncak \p{L})\p{L}*/gu, "");
 // Konu "develeri serbest bırakıp takip eder" diyordu, görüntüde yalnız "camel tracks" vardı: bir tek deve çizilmedi (8j963kz3, 29 Aralık).
 // "The camel tracks the scent", "the camel leaves deep tracks" ise devenin kendisidir.
 const HAYVAN_IZI = "(?:(?:foot|hoof|paw)[- ]?(?:prints?|steps?|pads?)|(?:tracks?|prints?|droppings)(?! (?:the|an?|it|him|her|them|its|his|their|down)\\b))\\b";
@@ -2637,7 +2637,10 @@ const sozCiftleri = (x) => sirayla(x).map(kok).flatMap((k, i, d) => (i ? [[d[i -
 // Kapak (siki) izleyicinin ilk gördüğü iki üç sözcüktür: ipucunun sözcüğü bile orada sürprizi söyler ("KALBİMİ TAŞIYORUM").
 // "Dedektif kolyeyi değil, bambaşka bir şeyi arıyordu!" (31 Aralık, 90. deneme): final "kolyeyi değil, fotoğrafı arıyordu" iken yanılgıyı ilk
 // sözde bozar. Finalin "... değil" diye geri çevirdiği söz, konu öyle demiyorsa, önceden geri çevrilmez.
-const degilKokleri = (x) => sozKokleri([...String(x || "").toLocaleLowerCase("tr").matchAll(/((?:\p{L}+\s+)?\p{L}+)\s+değil(?!\p{L})/gu)].map((m) => m[1]).join(" "));
+const degilKokleri = (x) => {
+  const l = String(x || "").toLocaleLowerCase("tr").match(/\p{L}+|[^\p{L}\s]+/gu) || [], harf = (k) => k && /^\p{L}/u.test(k);
+  return sozKokleri(l.flatMap((k, i) => (k !== "değil" || !harf(l[i - 1]) ? [] : harf(l[i - 2]) ? [l[i - 2], l[i - 1]] : [l[i - 1]])).join(" "));
+};
 const finaliSoyler = (metin, kurgu, konu, siki = false) => {
   const geri = degilKokleri(kurgu?.final), acikca = degilKokleri(konu);
   if ([...degilKokleri(metin)].some((k) => geri.has(k) && !acikca.has(k))) return true;
