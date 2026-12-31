@@ -34,6 +34,8 @@ test("zaten doğru yazılmış sözcük bozulmaz (949 denetimi)", () => {
 test("ünlüden sonra gelen ek son ünlüye uyar; doğru yazılan ve haydi değişmez", () => {
   for (const [y, d] of [["Çünkü o yabancı, adamın oğluydi!", "Çünkü o yabancı, adamın oğluydu!"], ["Komşusu köylüymis.", "Komşusu köylüymüş."], ["Kapıdaki kediydı.", "Kapıdaki kediydi."], ["Hepsi oradaydilar.", "Hepsi oradaydılar."]]) assert.equal(ekUyumu(y), d);
   for (const x of ["Haydi kalk!", "Günaydın komşu", "Haydut kaçtı", "Aydın bir gece", "Kaydı ve düştü", "Leydi güldü", "Paydos zili", "O gün duyduğu ses", "Boynundaki kolyeydi", "Kaydırak"]) assert.equal(ekUyumu(x), x, x);
+  for (const [y, d] of [["Kedi süpürgenin dönmesini bekleyerek bekler.", "Kedi süpürgenin dönmesini bekler."], ["Adam yokuşta koşarak koşar.", "Adam yokuşta koşar."], ["Kız gülerek güldü.", "Kız güldü."], ["Çocuk kapıda bekleyerek bekliyor.", "Çocuk kapıda bekliyor."]]) assert.equal(ekUyumu(y), d);
+  for (const x of ["Yere bakarak bakır kabı tutar.", "Koşarak kaçar.", "Bekleyerek beklediği haberi alır.", "Gülerek gülü uzatır.", "Yazarak yazıyı bitirir.", "Sayarak sayfayı çevirir."]) assert.equal(ekUyumu(x), x, x);
   assert.equal(ekUyumu(undefined), undefined);
 });
 
