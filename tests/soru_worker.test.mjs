@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
-import { SORU_FINALI, soruBasamak, soruBilgisi, soruFilmi, soruGorunumu, soruHakemi, soruSatiri, yalnizSoru } from "../video/telegram/soru.js";
+import { basligiUydur, soruBasligi, SORU_FINALI, soruBasamak, soruBilgisi, soruFilmi, soruGorunumu, soruHakemi, soruSatiri, yalnizSoru } from "../video/telegram/soru.js";
 
 const KAYNAK = new URL("../video/telegram/cloudflare_worker.js", import.meta.url);
 const kopya = join(tmpdir(), `soru_worker_${process.pid}.mjs`);
@@ -85,4 +85,15 @@ test("hikâye isteğinde üç uydurma aday yerine doğru cevap durur", () => {
   assert.ok(y.includes("final_adaylari") && !y.includes("bilgi sorusudur"));
   assert.ok(/insan yoktur/.test(z) && !/avuçtaki/.test(z));
   assert.ok(Math.max(x.length, z.length) < 14205, `${x.length} ${z.length}`);
+});
+
+test("başlık filmin cevapladığı soruyu sorar", () => {
+  assert.equal(soruBasligi("gökyüzü neden mavi"), "Gökyüzü neden mavi?");
+  assert.equal(soruBasligi("dünyanın en hızlı hayvanı"), "Dünyanın en hızlı hayvanı hangisi?");
+  assert.equal(soruBasligi("en tehlikeli hayvanlar"), "En tehlikeli hayvanlar hangileri?");
+  assert.equal(soruBasligi("Yağmurda dans eden kız") + soruBasligi("gökyüzünün neden mavi olduğunu anlatan video"), "");
+  const sozler = ["Küçük çocuk, devasa kayığı yağlı kalaslarla neden sürüklüyor?", "Bu ağır yükü tek başına çekmesi imkansız!", "Bu çaba, babasından kalan son mirası korumak içindi."];
+  assert.equal(basligiUydur("Küçük çırak dev kayığı yağlı kalaslarla nasıl çekti?", sozler), "Küçük çırak dev kayığı yağlı kalaslarla neden çekti?");
+  assert.equal(basligiUydur("Dev kayık nasıl çekildi?", ["Çırak kalasları neden yağladı?", "Yağlı kalaslar sayesinde kayık kaydı.", "Hepsi babası içindi."]), "Dev kayık nasıl çekildi?");
+  assert.equal(basligiUydur("Küçük çırağın büyük yükü", sozler), "Küçük çırağın büyük yükü");
 });

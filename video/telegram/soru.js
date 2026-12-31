@@ -235,5 +235,17 @@ export const soruBasamak = (n, s) => {
   const sira = ["soruyu doğuran çarpıcı görüntü", ...orta.slice(0, Math.max(0, n - 2)), "cevap: sebep ile sonuç aynı karede"].slice(-n);
   return `"basamaklar": tam ${n} öğelik dizi; her öğe izleyicinin o sahnede İLK KEZ öğrendiği şey, en çok 10 kelimelik tek cümle. Sırayla: ${sira.map((x, i) => `${i + 1}) ${x}`).join("; ")}. Her basamak öncekinin sonucudur.\n`;
 };
+// Soruyu arayan izleyici başlıkta sorunun kendisini görür: "Gökyüzü neden mavi?"
+export const soruBasligi = (konu) => {
+  const s = soruBilgisi(konu), x = String(konu || "").replace(/[\s.!?…"]+$/, "").trim();
+  if (!s || x.length > 60 || /(?:anlat|video|hakkında|olduğu)/iu.test(x)) return "";
+  const soru = EN.test(duz(x)) && !/hangi/iu.test(x) ? `${x}${/(?:l[ae]r|l[ae]rı|l[ae]ri)$/u.test(x) ? " hangileri" : " hangisi"}` : x;
+  return `${soru.replace(/^\p{Ll}/u, (h) => h.toLocaleUpperCase("tr"))}?`;
+};
+// "Küçük çırak dev kayığı yağlı kalaslarla nasıl çekti?" başlıklı film "neden sürüklüyor?" diye açılıp nedeni söylüyordu (31 Aralık 21:00 videosu): başlık filmin cevapladığı soruyu sorar.
+export const basligiUydur = (baslik, sozler) => {
+  const b = String(baslik || ""), s = (sozler || []).map((x) => String(x || "").toLocaleLowerCase("tr")), son = s.at(-1) || "";
+  return /(?<!\p{L})nasıl(?!\p{L})[^?]*\?$/u.test(b) && !s.some((x) => /(?<!\p{L})(?:nasıl|yöntem\p{L}*|böylece|sayesinde)(?!\p{L})/u.test(x)) && s.some((x) => /(?<!\p{L})(?:neden|niye|niçin)(?!\p{L})/u.test(x)) && /(?<!\p{L})(?:için(?:di|miş)?|çünkü)(?!\p{L})/u.test(son) ? b.replace(/(?<!\p{L})nasıl(?!\p{L})/u, "neden") : b;
+};
 /** Kod izi için. */
-export const SORU_IZI = [JSON.stringify(CEVAPLAR), JSON.stringify(ENLER), SORU, String(DUYGU), String(KISI), String(GENIS), String(OLAN), String(SUREN), String(SIRALAMA), String(SIFAT), String(BITEN), String(YAPILIR), String(duz), String(soruBilgisi), String(soruFilmi), String(yalnizSoru), String(INSANLI), String(soruHakemi), String(soruBasamak), String(soruSatiri), String(soruGorunumu), SORU_FINALI, SORU_SONU].join();
+export const SORU_IZI = [String(soruBasligi), String(basligiUydur), JSON.stringify(CEVAPLAR), JSON.stringify(ENLER), SORU, String(DUYGU), String(KISI), String(GENIS), String(OLAN), String(SUREN), String(SIRALAMA), String(SIFAT), String(BITEN), String(YAPILIR), String(duz), String(soruBilgisi), String(soruFilmi), String(yalnizSoru), String(INSANLI), String(soruHakemi), String(soruBasamak), String(soruSatiri), String(soruGorunumu), SORU_FINALI, SORU_SONU].join();

@@ -1,7 +1,7 @@
 // Görüntü modeline giden metin tek okumada anlaşılır mı? Örnekler 31 Aralık 09:00 denemesinin (b5t229ac, "Kenan sel sularında") kendi metnidir.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { duserekBiten, trenRayda, rayinYaninda, rayYaniKare, basrolYerinde, konanBalon, acikKokpit, ipucuKalir, pervaneCeviren, gorunmeyenUcus, inmisUcak, kapininOnu, kasabayaVaran, kacanaDogru, acilanYol, adsizEsya, adsizHayvan, adsizYavru, aletiElinde, ANLASILIR, anlasilirSatiri, asiliEl, ayagindaki, ayakkabili, ayaklaEzen, benzetmesiz, birlikteTutan, bosAlet, bosCikan, boslukAdi, boynundaki, catlaktakiCanli, cekenHayvan, cocukKadraji, cocukYaninda, cozulenKosum, cuvalBezi, davulDerisi, dizindekiIs, dogruKat, dolanEsya, dostaVuran, dovusKaresi, duranEsya, dururkenVerir, dusuncesiz, duzelenEsya, duzTas, eldekiBoyu, eldekiDurmaz, eldeKullanilan, esyaCikanKisi, fidanDestegi, gizliGoz, golgeKisi, golgeliYan, gomuluTandir, gorunmeyenVarlik, gorunmeyenYakin, gorunmeyenYoldas, gorusAcik, halDegisen, havalanan, havasizdaAcar, hayvaniTarifle, icineSigan, ikiKezYanda, ikiYerde, ipKalinligi, kalabalikYapar, kalanSuru, kalasKoprusu, kaldirilanYuk, kalpSozu, kapananDelik, karayaCeken, kayanGemi, kayanTekne, kayipEsya, kayissiz, kendiKumasi, kendindenKalan, kendiTasmasi, kendiYani, kirilanDunya, kirisikBelirmez, kokusuz, kosanaYetisen, kovalananKarede, kovalayanAraba, tersBinen, kucaktaki, kucaktanUzanan, kumesiz, kurtarilmayan, notsuz, numaraliKisi, olcusuz, olmayanUcurum, olumsuzsuz, ondekiTakip, orulenDal, pisenHamur, renkliEsya, renkNotsuz, renksiz, sadeEsya, sapindanTutan, sessiz, SIG_IS, sigCukur, sigDere, solanIleTaze, soyutHedef, sozuBitir, sudanKurtarilan, surenAtes, suruSuren, suSeviyesi, tasitKadraji, tavanYukarida, tehlikeyeAtan, tekBasina, tekKapi, tekKezOlcek, tekTasma, tekYon, tekYonluIsik, tepkiyiYaz, tersHediye, tersineKurtaran, tokmakla, ucluKadraj, ucOzne, ucurtmaIpi, ulasilanEl, ustUcuElde, ustundenAlinan, varilmayanYer, varlikKarede, vurulanKarede, yanlariUyan, yarimKalanIs, yerdekineSarilan, yeriDegisen, yerindeGeren, yerindekiAski, yerindenKalkan } from "../video/telegram/anlasilir.js";
+import { agirIten, cumleliYaz, disaridaOcak, duyulanSes, esyaRengi, tekIsliKol, duserekBiten, trenRayda, rayinYaninda, rayYaniKare, basrolYerinde, konanBalon, acikKokpit, ipucuKalir, pervaneCeviren, gorunmeyenUcus, inmisUcak, kapininOnu, kasabayaVaran, kacanaDogru, acilanYol, adsizEsya, adsizHayvan, adsizYavru, aletiElinde, ANLASILIR, anlasilirSatiri, asiliEl, ayagindaki, ayakkabili, ayaklaEzen, benzetmesiz, birlikteTutan, bosAlet, bosCikan, boslukAdi, boynundaki, catlaktakiCanli, cekenHayvan, cocukKadraji, cocukYaninda, cozulenKosum, cuvalBezi, davulDerisi, dizindekiIs, dogruKat, dolanEsya, dostaVuran, dovusKaresi, duranEsya, dururkenVerir, dusuncesiz, duzelenEsya, duzTas, eldekiBoyu, eldekiDurmaz, eldeKullanilan, esyaCikanKisi, fidanDestegi, gizliGoz, golgeKisi, golgeliYan, gomuluTandir, gorunmeyenVarlik, gorunmeyenYakin, gorunmeyenYoldas, gorusAcik, halDegisen, havalanan, havasizdaAcar, hayvaniTarifle, icineSigan, ikiKezYanda, ikiYerde, ipKalinligi, kalabalikYapar, kalanSuru, kalasKoprusu, kaldirilanYuk, kalpSozu, kapananDelik, karayaCeken, kayanGemi, kayanTekne, kayipEsya, kayissiz, kendiKumasi, kendindenKalan, kendiTasmasi, kendiYani, kirilanDunya, kirisikBelirmez, kokusuz, kosanaYetisen, kovalananKarede, kovalayanAraba, tersBinen, kucaktaki, kucaktanUzanan, kumesiz, kurtarilmayan, notsuz, numaraliKisi, olcusuz, olmayanUcurum, olumsuzsuz, ondekiTakip, orulenDal, pisenHamur, renkliEsya, renkNotsuz, renksiz, sadeEsya, sapindanTutan, sessiz, SIG_IS, sigCukur, sigDere, solanIleTaze, soyutHedef, sozuBitir, sudanKurtarilan, surenAtes, suruSuren, suSeviyesi, tasitKadraji, tavanYukarida, tehlikeyeAtan, tekBasina, tekKapi, tekKezOlcek, tekTasma, tekYon, tekYonluIsik, tepkiyiYaz, tersHediye, tersineKurtaran, tokmakla, ucluKadraj, ucOzne, ucurtmaIpi, ulasilanEl, ustUcuElde, ustundenAlinan, varilmayanYer, varlikKarede, vurulanKarede, yanlariUyan, yarimKalanIs, yerdekineSarilan, yeriDegisen, yerindeGeren, yerindekiAski, yerindenKalkan } from "../video/telegram/anlasilir.js";
 import { hamleCekirdegi, HAMLELER, karisikKonu, yakininYasi, YALIN_KONU } from "../video/telegram/konu.js";
 
 const ADAM = "A man in his mid-forties, lean and weathered, dark brown eyes, short graying hair, wearing a faded charcoal work shirt, dark denim trousers and scuffed brown leather work boots";
@@ -1504,4 +1504,58 @@ test("film kahraman havada düşerken bitmez", () => {
     ["Pilot fırtınada", "Uçak sarsılıp düşerken pilot paraşütle atlar."], ["Çocuk kâğıt uçak yapıyor", "Uçak yere düşer, çocuk güler."], ["Balon yolculuğu", "Balon sepeti çayıra iner, düşen şapkasını alır."],
   ]) assert.equal(duserekBiten(k, son(o)), "", o);
   assert.equal(duserekBiten("Leonardo", [{ olay: kotu }]), "");
+});
+
+// 31 Aralık 21:00 videosu (bvjcs0b9): kayığı iten çocuk kayığın içinde çizildi, bez yoktan kırmızı oldu, kilise ve ocak belirdi.
+const kare = (prompt, ek = {}) => ({ karakter: "A young apprentice boy, about ten, wearing a linen shirt", dunya: "Exterior of a quiet riverbank, damp planks form a ramp for the heavy boat. The shore lies on the left", sahneler: [{ prompt }], ...ek });
+const KAMERA = "Three-quarter front tracking shot showing the whole face, handheld, following his stride.";
+
+test("noktalı virgülle zincirlenen sahne cümlelere ayrılır, kişinin tarifinden renk vurgusu düşer", () => {
+  const p = cumleliYaz({ karakter: "A boy, wearing a linen shirt with an orange collar; a single bright orange wool collar stands out against the muted earth tones", dunya: "Exterior of a riverbank; the water glistens; the shore lies on the left", sahneler: [{ prompt: "He shoves the boat forward; his face tightens, eyes fixed ahead; three-quarter front shot, handheld; The wind blows." }, null] });
+  assert.equal(p.sahneler[0].prompt, "He shoves the boat forward. His face tightens, eyes fixed ahead. Three-quarter front shot, handheld. The wind blows.");
+  assert.equal(p.dunya, "Exterior of a riverbank. The water glistens. The shore lies on the left");
+  assert.equal(p.karakter, "A boy, wearing a linen shirt with an orange collar");
+  assert.equal(cumleliYaz({ karakter: "A man in a coat; a soft flat cap sits on his head", sahneler: [] }).karakter, "A man in a coat; a soft flat cap sits on his head");
+  assert.equal(cumleliYaz({ karakter: "A man in a coat; a single red scarf stands out against the grey", sahneler: [] }).karakter, "A man in a coat, a red scarf");
+  assert.equal(cumleliYaz(null), null);
+});
+
+test("ağır şeyi iten ya da çeken onun dışında, yandan ve bütün görünür", () => {
+  const yaz = (m) => agirIten(kare(m)).sahneler[0].prompt;
+  const it = yaz(`He shoves the massive boat forward, hands gripping the hull. His face tightens. ${KAMERA}`);
+  assert.match(it, /He is outside the boat, on the ground behind it, his whole body leaning into it\./);
+  assert.match(it, /Medium wide tracking shot from the side, eye-level, his whole body and the whole boat in the frame\./);
+  assert.ok(!/whole face/.test(it));
+  assert.match(yaz(`She pulls the heavy wooden boat ashore. ${KAMERA}`), /She is outside the boat, on the ground in front of it, her whole body leaning back\./);
+  assert.match(yaz(`She pushes the heavy wooden cart uphill. ${KAMERA}`), /behind it, her whole body leaning into it\./);
+  assert.ok(!/outside/.test(yaz(`He pushes the boulder from behind it, back bending. ${KAMERA}`)));
+  for (const m of [
+    `He pulls the granddaughter over the side of the boat. ${KAMERA}`, `He pushes the boat door open. ${KAMERA}`, `He pushes the boat off with an oar, seated inside. ${KAMERA}`, `He pulls the little toy car along the floor. ${KAMERA}`,
+    `He pushes the stone with an iron lever. ${KAMERA}`, `He pulls the boat's rope tight. ${KAMERA}`, `He walks along the shore. ${KAMERA}`, `He heaves a heavy stone slab upward, jaw clenched. ${KAMERA}`, `He pulls the heavy anchor chain to the left. ${KAMERA}`, `He pulls the loaded sled along the ridge. ${KAMERA}`, `He pulls the dog into the boat. ${KAMERA}`, `He pulls the stone from his shoe. ${KAMERA}`,
+  ]) assert.equal(yaz(m), m, m);
+});
+
+test("eşya tarifindeki rengiyle kalır, yalnız duyulan çan ve dışarıdaki ocak çizilmez, kol iki işe sarılmaz", () => {
+  const bez = { ad: "the torn cloth", tarif: "a ragged strip of faded brown linen" };
+  const renk = (m, nesne = bez) => esyaRengi(kare(m, { nesne })).sahneler[0].prompt;
+  assert.equal(renk("He pulls the boat, the torn cloth dangling from the interior, bright crimson against the muted wood, the boat rests."), "He pulls the boat, the torn cloth dangling from the interior, the boat rests.");
+  assert.equal(renk("He lifts the bright red torn cloth."), "He lifts the torn cloth.");
+  for (const m of ["He lifts the brown torn cloth.", "He sees a red boat beside the torn cloth.", "He wears a red scarf."]) assert.equal(renk(m), m, m);
+  assert.equal(renk("He lifts the red cloth.", { ad: "the cloth", tarif: "a hand-size strip" }), "He lifts the red cloth.");
+  assert.match(renk("She brings a fresh, glowing red flower. The red flower opens.", { ad: "the flower", tarif: "a withered brown flower" }), /glowing red flower\. The red flower/);
+  const ses = (m, ek) => duyulanSes(kare(m, ek)).sahneler[0].prompt, uc = "He pulls the boat. His shoulders slump. The sand compresses.";
+  assert.equal(ses(`${uc} The distant bell of the village church tolls softly, while a lone gull circles above.`), uc);
+  assert.ok(ses(`${uc} The bronze bell rings above him.`, { nesne: { ad: "the bronze bell", tarif: "a small bell" } }).includes("bell rings"));
+  assert.ok(ses(`He pulls the bell rope. His arms strain. The dust falls. The old bell rings loudly.`).includes("bell rings"));
+  assert.ok(ses(`${uc} The cold wind whistles through the reeds.`).includes("wind whistles"));
+  const ocak = (dunya, m, konu = "") => disaridaOcak(kare(m, { dunya }), konu);
+  const x = ocak("Exterior of a riverbank. A faint mist rises, and the soft firelight from a nearby hearth flickers on the wet wood. The shore lies on the left", "He pushes the boat. A soft glow from the hearth catches his cheek. The riverbank remains dim, the hearth light glints on the wood.");
+  assert.equal(x.dunya, "Exterior of a riverbank. A faint mist rises. The shore lies on the left");
+  assert.equal(x.sahneler[0].prompt, "He pushes the boat. The riverbank remains dim.");
+  const ic = kare("He sits. The hearth light glows.", { dunya: "Interior of a cottage, a stone hearth glows on the left" });
+  assert.deepEqual(disaridaOcak(ic, ""), ic);
+  const k = ocak("Exterior of a yard, a clay hearth glows on the left", "He bakes bread.", "Kadın bahçede ocağın başında ekmek pişiriyor");
+  assert.match(k.dunya, /hearth/);
+  assert.equal(tekIsliKol(kare("He slides his fingers along the oily planks, both arms wrapped around the boat's side as he works.")).sahneler[0].prompt, "He slides his fingers along the oily planks.");
+  assert.match(tekIsliKol(kare("He holds the dog, both arms wrapped around it.")).sahneler[0].prompt, /both arms wrapped/);
 });
