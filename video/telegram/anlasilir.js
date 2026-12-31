@@ -918,7 +918,10 @@ const EVDEKI = /^(?:dog|puppy|hound|cat|kitten|horse|foal|goat|lamb|calf|sheep|d
 /** Sahnenin son sözü: yan hayvan o sahnede adıyla geçiyorsa "the trapped animal" da odur. Kadroyu seçen kimKalir adsız söze baktığı için ondan SONRA çalışır. Evcil hayvanın filminde yalın "the creature" karşıdaki yaratık olabilir (#858), kalır. */
 export const adsizHayvan = (metin, adlar) => {
   const hepsi = [...new Set(adlar.map((a) => String(a || "").trim().match(HAYVAN_ADI)?.[1].toLowerCase()).filter(Boolean))], ad = hepsi[0];
-  return hepsi.length !== 1 || !new RegExp(`\\b${ad}\\b`, "i").test(metin) ? metin : metin.replace(ADSIZ_HAYVAN, (x, bas) => (EVDEKI.test(ad) && !/animal$/i.test(x) && !CARESIZ.test(x) ? x : `${bas}${ad}`));
+  const anan = new RegExp(`\\b${ad}\\b`, "i");
+  if (hepsi.length !== 1 || !anan.test(metin)) return metin;
+  // Aynı cümlede adı geçiyorsa ("pulling the fox close, their arms around the shivering animal") ikinci kez adıyla yazmak iki tilki çizdirir.
+  return cumleler(metin).map((c) => (anan.test(c) ? c : c.replace(ADSIZ_HAYVAN, (x, bas) => (EVDEKI.test(ad) && !/animal$/i.test(x) && !CARESIZ.test(x) ? x : `${bas}${ad}`)))).join(" ");
 };
 // "Eyes fixed on the distant goal" (29), "eyes locked on the target" (3. deneme): soyut hedef çizilmez, karede nişan tahtası ya da kale belirir. Kişi ileriye bakar; ok atanın hedefi kalır.
 const SOYUT_HEDEF = /\b((?:fixed|locked|focused|set|trained)\s+(?:\w+ly\s+)?)on\s+(?:the|his|her|their)\s+(?:(?:distant|final|only|far-off|ultimate)\s+){0,2}(goal|objective|destination|mission|target)\b(?=\s*(?:[,.;]|ahead\b|$))(?:\s+ahead\b)?/gi, NISANCI = /\b(?:arrow|bow|archer|dart|sling|spear|rifle|gun|ball|net|goalpost|hoop|javelin|stone|axe|knife)s?\b/i;

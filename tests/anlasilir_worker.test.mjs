@@ -1010,7 +1010,7 @@ test("adsız eşya ana eşyanın adıyla söylenir: \"the small object\", \"crea
 test("sahnedeki yan hayvan adıyla anılır: \"the trapped creature\" tilkidir; adı geçmeyen, iki hayvanlı ya da karşıdaki yaratık olabilecek söz kalır (73, 273. denemeler)", () => {
   assert.equal(adsizHayvan("He kneels beside the trapped animal. The fox struggles.", ["the fox"]), "He kneels beside the trapped fox. The fox struggles.");
   assert.equal(adsizHayvan("The dragon roars. She nears the creature.", ["the dragon"]), "The dragon roars. She nears the dragon.");
-  for (const [t, adlar] of [["He nears the animal.", ["the fox"]], ["The dog growls at the creature.", ["the dog"]], ["The fox and the lamb stare at the animal.", ["the fox", "the lamb"]], ["The dog sniffs the animal-skin rug.", ["the dog"]], ["The boy pets the animal.", ["the boy"]]]) assert.equal(adsizHayvan(t, adlar), t);
+  for (const [t, adlar] of [["He nears the animal.", ["the fox"]], ["The dog barks. It growls at the creature.", ["the dog"]], ["He pulls the fox close, his arms around the shivering animal.", ["the fox"]], ["The fox and the lamb stare at the animal.", ["the fox", "the lamb"]], ["The dog sniffs the animal-skin rug.", ["the dog"]], ["The boy pets the animal.", ["the boy"]]]) assert.equal(adsizHayvan(t, adlar), t);
 });
 
 test("soyut hedefe bakılmaz: \"eyes fixed on the distant goal\" ileriye bakar, ok atanın hedefi kalır (3 ve 29. denemeler)", () => {
