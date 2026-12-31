@@ -293,9 +293,20 @@ def goruntu_uret(prompt, parca, dikey, is_id, tohum, py, klasor, calistir, notla
     cizer = kandinsky.python() if baska else py
     yerel.basla([GORSEL_ENV] * kare_ister + [os.path.dirname(os.path.dirname(cizer))])
     calistir, kareler_bitti = yerel.sar(calistir), threading.Event()
-    threading.Thread(target=_modelleri_onden_oku, daemon=True, args=(
-        os.path.join(klasor, "kareler"), kareler_bitti,
-        lambda: kandinsky.onden_oku(False) if baska else render.on_oku(wan, HF_ORTAM["HF_HOME"]))).start()
+    erkenler, kilit = [], threading.Lock()
+
+    def goruntu_modeli() -> None:
+        """İlk kare çizilince. Bol kartta program da açılır; konuşan kişi varsa açılmaz, önce S2V çizer ve kartı o ister."""
+        if not baska:
+            render.on_oku(wan, HF_ORTAM["HF_HOME"])
+        elif any(konusma) or not kandinsky.bol_yer():
+            kandinsky.onden_oku(False)
+        else:
+            with kilit:
+                if not kareler_bitti.is_set():
+                    erkenler.append(kandinsky.Erken(klasor, parca, calistir))
+
+    threading.Thread(target=_modelleri_onden_oku, daemon=True, args=(os.path.join(klasor, "kareler"), kareler_bitti, goruntu_modeli)).start()
     kareler, t0 = None, time.time()
     if kare_ister:
         render.ilerleme_bildir("1/2 Görüntü: ortak ana görsel ve sahne kareleri çiziliyor")
@@ -303,14 +314,23 @@ def goruntu_uret(prompt, parca, dikey, is_id, tohum, py, klasor, calistir, notla
             kareler = sahne_kareleri(prompt, dikey, tohum, klasor, calistir, notlar, dizi_gorseli(dizi), foto)
         finally:
             kareler_bitti.set()
+            with kilit:
+                erken = erkenler[0] if erkenler else None
+            if erken and not kareler:
+                erken.birak()
         if not kareler and ana and ana < parca:         # zincirde ara plan yakından değil, önceki sahnenin son karesinden başlardı
             prompt, parca = " ||| ".join(render.sahnelere_ayir(prompt)[:ana]), ana
             notlar.append("ortak görsel olmadığı için ara plan çizilmedi")
     else:
         kareler_bitti.set()
+        erken = None
     if kareler and baska:
         t1 = time.time()
-        parcalar = kandinsky.uret(prompt, parca, kareler, tohum, is_id, CIKTI, klasor, calistir, notlar, sesi_bekle=sesi_bekle, konusma=konusma)
+        try:
+            parcalar = kandinsky.uret(prompt, parca, kareler, tohum, is_id, CIKTI, klasor, calistir, notlar, sesi_bekle=sesi_bekle, konusma=konusma, erken=erken)
+        finally:
+            if erken:
+                erken.birak()
         if parcalar:
             t2 = time.time()
             renk_esitle(parcalar, prompt, kareler, notlar, ana)
@@ -464,7 +484,8 @@ def _yuz_hatasi(cikti: str) -> list[str]:
 
 def yeniden_ciz(kaynak: str, klasor: str, calistir, notlar, kesmeler=()) -> list[str]:
     """Kare çizen modele yeniden çizdirir: hareketten lekeye dönen el ve yüz (runpod/hizli_ciz.py), gerçek ten ve kumaş dokusu için her sahneden
-    birkaç kare (runpod/doku_tazele.py). hd60'a verilecek seçenekler; çizilen yoksa boş. Planlar işlemcide aynı anda çıkar, model bir kez yüklenir."""
+    birkaç kare (runpod/doku_tazele.py). hd60'a verilecek seçenekler; çizilen yoksa boş. Planlar işlemcide aynı anda çıkar, o sırada çizen
+    program açılıp modeli karta yükler; model bir kez yüklenir. Planlar boş çıkarsa program çizmeden kapanır."""
     bulan, cizen = next((p for p in GPU_PYTHONLARI if os.path.exists(p)), None), os.path.join(GORSEL_ENV, "bin/python")
     isler = {"hizli": os.environ.get("MERT_HIZLI_CIZ", "1") != "0" and hareket_netlik_acik(), "doku": doku_acik()}
     yerler = {ad: os.path.join(klasor, ad) for ad in isler}
@@ -490,15 +511,24 @@ def yeniden_ciz(kaynak: str, klasor: str, calistir, notlar, kesmeler=()) -> list
         # Çizen modeller (~25 GB) planlar işlemcide çıkarken belleğe alınır: ağ diski tek okuyucuya 0,6, sekiz okuyucuya 2,5 GB/sn veriyor
         threading.Thread(target=lambda: [render.on_oku(m, HF_ORTAM["HF_HOME"]) for m in (
             otonom_kareler.MODEL, otonom_gercek.AGIRLIK, otonom_denetci.EL_MODEL, otonom_denetci.INSAN_MODEL, otonom_denetci.POZ_MODEL, otonom_kareler.OLCER)], daemon=True).start()
-    with ThreadPoolExecutor(2) as havuz:
-        acik = [ad for ad, x in isler.items() if x]
-        var = [ad for ad, x in zip(acik, havuz.map(planla, acik)) if x]
-    plan_sn = time.time() - bas
+    acik, var, plan_dosyasi = [ad for ad, x in isler.items() if x], [], Path(klasor, "planlar.json")
+    if not acik:
+        return []
+    plan_dosyasi.unlink(missing_ok=True)
+    with ThreadPoolExecutor(3) as havuz:
+        cizim = havuz.submit(calistir, [cizen, betikler["doku"], "ciz", *(["--hizli", yerler["hizli"]] if "hizli" in acik else []),
+                                        *(["--klasor", yerler["doku"]] if "doku" in acik else []), "--plan-dosyasi", str(plan_dosyasi)], 3600, HF_ORTAM)
+        try:
+            var = [ad for ad, x in zip(acik, havuz.map(planla, acik)) if x]
+        finally:                                              # plan düşse de çizen program beklemede kalmasın
+            plan_dosyasi.with_suffix(".tmp").write_text(json.dumps(var), encoding="utf-8")
+            os.replace(plan_dosyasi.with_suffix(".tmp"), plan_dosyasi)
+        plan_sn = time.time() - bas
+        if var:
+            render.ilerleme_bildir("1/2 60 fps: hızlı hareketler ve doku yeniden çiziliyor")
+        rc, cikti = cizim.result()
     if not var:
         return []
-    render.ilerleme_bildir("1/2 60 fps: hızlı hareketler ve doku yeniden çiziliyor")
-    rc, cikti = calistir([cizen, betikler["doku"], "ciz", *(["--hizli", yerler["hizli"]] if "hizli" in var else []),
-                          *(["--klasor", yerler["doku"]] if "doku" in var else [])], 3600, HF_ORTAM)
     if sureler := re.findall(r"^\[zaman\] (.+)", cikti, re.M):
         notlar.append(f"yeniden çizim adımı ({time.time() - bas:.0f} sn, planı {plan_sn:.0f} sn): " + ", ".join(sureler))
     notlar.extend(_yuz_hatasi(cikti))
@@ -584,11 +614,12 @@ def altmis_fps(kaynak: str, coz: str, klasor: str, calistir, notlar, kesmeler=()
             notlar.append(f"atlanan kareler aranamadı: {type(exc).__name__}: {exc}"[:160])
     netlik = (["--yuz-net"] if yuz_netlik_acik() else []) + (["--hareket-net"] if hareket_netlik_acik() else []) if gercekci else []
     adaylar = []                    # (ad, ek adımları var mı, komut)
+    ara = (ARA_CRF[coz], "medium") if coz == "4k" else kodlayici.ara_kodlayici(ARA_CRF[coz])
     if buyut:
         _buyutme_hazirla(coz, calistir, notlar)
         netlik += yeniden_ciz(kaynak, klasor, calistir, notlar, kesmeler) if gercekci else []
         adaylar += [(f"ESRGAN+RIFE {coz}", bool(ek), [py, str(KOK / "runpod/hd60.py"), "--video", kaynak, "--hedef", coz,
-                                                      "--fps", str(FPS), "--crf", ARA_CRF[coz], *kes, *ek, "--out", out])
+                                                      "--fps", str(FPS), "--crf", ara[0], "--preset", ara[1], *kes, *ek, "--out", out])
                     for ek in ([netlik, []] if netlik else [[]]) for py in pyler]
     adaylar += [("RIFE", False, [py, str(KOK / "runpod/rife_interp.py"), "--video", kaynak, "--fps", str(FPS), "--crf", "10",
                                  "--preset", "fast", *kes, "--out", out]) for py in pyler]

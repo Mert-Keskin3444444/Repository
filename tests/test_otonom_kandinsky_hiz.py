@@ -117,6 +117,17 @@ def test_cizim_agi_bellege_geri_yazilmaz(monkeypatch):
     assert beklenen == ["kart"] * 2 and tasiyici.birakilan == [("dit",), ("dit",), ("vae",), ("dit",)]
 
 
+def test_bol_kartta_cizim_agi_kartta_kalir_metin_modeli_kalmaz(monkeypatch):
+    monkeypatch.setattr(torch.cuda, "synchronize", lambda: None)
+    ag = Agirlikli()
+    tasiyici, ilk = Tasiyici(ag), ag.yerler()
+    assert h.geri_yazma(types.SimpleNamespace(raw_dit=ag, offload=tasiyici), kartta_kal=True)
+    tasiyici.kullan("dit")
+    kartta = ag.yerler()
+    tasiyici.release("text_embedder", "dit", "vae", "audio_vae", "vocoder")
+    assert ag.yerler() == kartta != ilk and "dit" in tasiyici._on_compute and tasiyici.birakilan == [("text_embedder",)]
+
+
 def test_tasiyicisi_degisen_kandinsky_eski_yoluyla_surer(capsys):
     ag = Agirlikli()
     baska = Tasiyici(Agirlikli())

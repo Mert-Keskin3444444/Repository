@@ -124,6 +124,22 @@ def video_kodlayici(crf, preset: str = "medium", ffmpeg=None) -> list:
     return ["-c:v", "libx264", "-preset", preset, "-crf", str(crf)]
 
 
+def ara_kodlayici(crf, preset: str = "slow") -> tuple[str, str]:
+    """Bir kez daha kodlanacak 1080p/720p ara dosyanın (crf, preset)'i. H100'de NVENC yoktur, x264 slow işlemciyi doldurup büyütmeyi
+    bekletiyordu. Dosyanın boyu önemsiz: ultrafast crf 4, slow crf 8'den kaynağa daha yakın (300 kare 1080p60, 4 çekirdek: 4,4 / 70 sn,
+    PSNR 52,7 / 46,3 dB; ikisinden kodlanan son video aynı, 38,22 dB. 31 Aralık 2026). NVENC varsa istenen ayar kalır."""
+    return (str(crf), preset) if nvenc_var(kodlama_ffmpeg()) else ("4", "ultrafast")
+
+
+def is_parcasi(en_cok: int, az: int = 4) -> int:
+    """Aynı anda koşacak iş sayısı: podun gerçek işlemci payı (daemon OMP_NUM_THREADS ile verir), en çok en_cok; bilinmiyorsa az.
+    os.cpu_count() podda makinenin bütün çekirdeklerini gösterir."""
+    try:
+        return max(1, min(en_cok, int(os.environ["OMP_NUM_THREADS"])))
+    except (KeyError, ValueError):
+        return min(az, os.cpu_count() or 1)
+
+
 # --- renk matrisi ---------------------------------------------------------------
 # ffmpeg ham RGB kareyi varsayılan olarak BT.601 ile YUV'a çevirir ve etiket koymaz. Otonom hattın videoları BT.709
 # etiketlidir: 60 fps adımı 601 yazıp son kodlama 709 deyince bütün renkler kayıyordu (kırmızı 200,40,40 -> 211,53,35;

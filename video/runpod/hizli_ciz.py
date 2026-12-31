@@ -19,6 +19,7 @@ import os
 import pickle
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor
 from itertools import pairwise
 from pathlib import Path
 
@@ -247,8 +248,9 @@ def _kes(kare, x: int, y: int, boy: int):
 def planla(video: str, klasor: str, kesmeler=()) -> int:
     """Dört bölmeli resimleri ve plan.json'u yazar; yeniden çizilecek kare sayısını döndürür."""
     import cv2
+    import kodlayici
     from hareket_netlik import sahneler
-    cv2.setNumThreads(4)
+    cv2.setNumThreads(4)                                          # akışın sonucu iş parçacığı sayısına bağlıdır, çekirdek çoksa da değişmez
     okuyan, kareler = cv2.VideoCapture(video), []
     while True:
         tamam, k = okuyan.read()
@@ -256,13 +258,17 @@ def planla(video: str, klasor: str, kesmeler=()) -> int:
             break
         kareler.append(k)
     okuyan.release()
-    bolumler = []
-    for a, b in sahneler(len(kareler), kesmeler):
-        for p in sahne_plani(kareler[a:b]):
+    bolumler, araliklar, pay = [], sahneler(len(kareler), kesmeler), kodlayici.is_parcasi(24)
+    with ThreadPoolExecutor(max(1, pay // 2)) as havuz:
+        planlar = list(havuz.map(lambda s: sahne_plani(kareler[s[0]:s[1]]), araliklar))
+    for (a, _), plan in zip(araliklar, planlar):
+        for p in plan:
             bolumler.append({**p, "ilk": p["ilk"] + a, "ornekler": [(i + a, x, y) for i, x, y in p["ornekler"]]})
     bolumler.sort(key=lambda p: -p["puan"])                       # süre yetmezse en hızlı yerler çizilmiş olsun
     Path(klasor).mkdir(parents=True, exist_ok=True)
-    for no, p in enumerate(bolumler):
+
+    def resimle(x) -> None:
+        no, p = x
         sayi, p["resimler"] = len(p["yol"]), []
         for g in range(0, sayi, 3):
             i, x, y = p["ornekler"][g // 3]
@@ -271,6 +277,9 @@ def planla(video: str, klasor: str, kesmeler=()) -> int:
             ad = f"{no:03d}_{g // 3:03d}.png"
             cv2.imwrite(os.path.join(klasor, "g_" + ad), np.vstack([np.hstack(bolme[:2]), np.hstack(bolme[2:])]))
             p["resimler"].append(ad)
+
+    with ThreadPoolExecutor(pay) as havuz:
+        list(havuz.map(resimle, enumerate(bolumler)))
     Path(klasor, "plan.json").write_text(json.dumps(bolumler), encoding="utf-8")
     return sum(len(p["yol"]) for p in bolumler)
 

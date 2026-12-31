@@ -19,6 +19,8 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
+import kodlayici
+
 KLASOR = os.environ.get("MERT_YUZ_KLASOR", "/workspace/loras")
 BULUCU = ("yunet_2023mar.onnx", "https://huggingface.co/opencv/face_detection_yunet/resolve/main/face_detection_yunet_2023mar.onnx",
           "8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4")
@@ -331,7 +333,7 @@ def ayrinti_birlestir(girdi: np.ndarray, onarilan: np.ndarray) -> np.ndarray:
                     top += a * cv2.remap(ek[j].astype(np.float32), m, None, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
                     ag = ag + a
         return np.clip(girdi[t] + top / ag, 0, 255).round().astype(np.uint8)
-    with ThreadPoolExecutor(6) as havuz:
+    with ThreadPoolExecutor(kodlayici.is_parcasi(24, 6)) as havuz:
         return np.stack(list(havuz.map(kare, range(len(girdi)))))
 
 

@@ -29,6 +29,8 @@ from pathlib import Path
 
 import numpy as np
 
+import kodlayici
+
 METIN = ("The exact same photograph, with the same subjects, the same faces and expressions, the same pose, framing, colours and light, but captured "
          "by a better camera: every surface keeps exactly the material it already has and shows its true fine texture, down to the smallest natural "
          "detail. Crisp natural film still.")
@@ -392,7 +394,7 @@ def planla(video: str, klasor: str, kesmeler=(), kareler_json: str = "") -> int:
     cizim = [round(x * KISA / min(en, boy) / 16) * 16 for x in (en, boy)]
     yuz_bul, kimlik, tum_baslar, kutular, olcek = _yuz_bulucu(), _Kimlik(kareler_json, klasor), {}, {}, cizim[0] / en
     sinirlar, bitti = [*sorted({k for k in kesmeler if k > 0}), 1 << 60], False
-    with ThreadPoolExecutor(min(8, os.cpu_count() or 1)) as havuz:       # pod 96 çekirdek gösterir, payı 7,65
+    with ThreadPoolExecutor(kodlayici.is_parcasi(24, 8)) as havuz:       # A40 podunun payı 8, H100'ünki 26 çekirdek
         for sinir in sinirlar:                                # sahne sahne okunur: uzun video belleğe bütün olarak alınmaz
             kareler = []
             while not bitti and bas + len(kareler) < sinir:
@@ -1333,26 +1335,45 @@ class Doku:
         return karistir((e + artik).clamp(0, 1), uclar, o)
 
 
-def hepsini_ciz(klasor: str, hizli: str, cihaz: str = "cuda") -> str:
+def plani_bekle(yol: str, en_cok: float = 960) -> list[str]:
+    """Planı biten işlerin adları ("hizli", "doku"): üretim, planlar bitince bu dosyaya yazar (otonom_uretim.yeniden_ciz)."""
+    son = time.time() + en_cok
+    while not os.path.isfile(yol):
+        if time.time() > son:
+            raise TimeoutError("planlar bitmedi")
+        time.sleep(.1)
+    return json.loads(Path(yol).read_text(encoding="utf-8"))
+
+
+def hepsini_ciz(klasor: str, hizli: str, cihaz: str = "cuda", plan_dosyasi: str = "") -> str:
     """Hızlı yerleri (hizli_ciz planı) ve dokuyu modeli bir kez yükleyip çizer; biri düşerse öteki yine çizilir. Üretimin okuduğu satırları
-    döndürür, düşen işin satırı yoktur."""
+    döndürür, düşen işin satırı yoktur. plan_dosyasi: planlar işlemcide sürerken model yüklenir, sonra plani_bekle'nin verdiği işler çizilir."""
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
     import otonom_kareler as k
     from hizli_ciz import metin_kodu
     import hizli_ciz
-    isler = [x for x in (("HIZLI_CIZIM", hizli_ciz.METIN, hizli_ciz.ciz, hizli), ("DOKU_CIZIM", METIN, ciz, klasor)) if x[3]]
-    plan = json.loads(Path(klasor, "plan.json").read_text(encoding="utf-8")) if klasor else {}
-    bas, sureler = time.time(), []
+    bas, sureler, boru = time.time(), [], None
 
     def gecti(ne: str):
         nonlocal bas
         sureler.append(f"{ne} {time.time() - bas:.0f}")
         bas = time.time()
-    for metin in dict.fromkeys([x[1] for x in isler] + _bas_metinleri(plan)):
-        metin_kodu(k, cihaz, metin)                           # metin modeli çizen modelden önce yüklenip kalkar
-    gecti("metinler")
-    boru, satirlar = k.cizici_yukle(cihaz), []
-    gecti("klein yüklemesi")
+    if plan_dosyasi:
+        for metin in (hizli_ciz.METIN, METIN, METIN_BAS, METIN_SAKALSIZ):       # kodları diskte saklıdır, metin modeli yalnız ilk videoda yüklenir
+            metin_kodu(k, cihaz, metin)
+        boru = k.cizici_yukle(cihaz)
+        gecti("planlar sürerken klein yüklemesi")
+        hazir = plani_bekle(plan_dosyasi)
+        klasor, hizli = klasor if "doku" in hazir else "", hizli if "hizli" in hazir else ""
+        gecti("planları bekleme")
+    isler = [x for x in (("HIZLI_CIZIM", hizli_ciz.METIN, hizli_ciz.ciz, hizli), ("DOKU_CIZIM", METIN, ciz, klasor)) if x[3]]
+    plan, satirlar = json.loads(Path(klasor, "plan.json").read_text(encoding="utf-8")) if klasor else {}, []
+    if boru is None:
+        for metin in dict.fromkeys([x[1] for x in isler] + _bas_metinleri(plan)):
+            metin_kodu(k, cihaz, metin)                       # metin modeli çizen modelden önce yüklenip kalkar
+        gecti("metinler")
+        boru = k.cizici_yukle(cihaz)
+        gecti("klein yüklemesi")
     for ad, _, isle, yer in isler:
         try:
             satirlar.append("{}={},{}".format(ad, *isle(yer, cihaz, boru=boru)))
@@ -1372,8 +1393,9 @@ if __name__ == "__main__":
     p.add_argument("--kesmeler", default="")
     p.add_argument("--kareler", default="", help="planla: kare adımının sonucu (kareler.json)")
     p.add_argument("--hizli", default="", help="ciz: hizli_ciz.py planının klasörü")
+    p.add_argument("--plan-dosyasi", dest="plan_dosyasi", default="", help="ciz: model planlar sürerken yüklenir, planı biten işler bu dosyadan okunur")
     a = p.parse_args()
     if a.adim == "planla":
         print(f"DOKU_KARE={planla(a.video, a.klasor, [int(k) for k in a.kesmeler.split(',') if k.strip()], a.kareler)}", flush=True)
     else:
-        print(hepsini_ciz(a.klasor, a.hizli), flush=True)
+        print(hepsini_ciz(a.klasor, a.hizli, plan_dosyasi=a.plan_dosyasi), flush=True)

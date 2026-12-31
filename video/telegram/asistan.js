@@ -83,12 +83,8 @@ function sesSozu(v) {
   const x = String((v.tekIs && v.yazi) || "").toLocaleLowerCase("tr");
   return x.length < 100 && SES_ISI.test(x) && !GORUNTU_ISI.test(x) ? x : "";
 }
-const KACINCI = ["ilk", "birinci", "ikinci", "üçüncü", "dördüncü", "beşinci"];
 /** "birincinin sesi", "2. videonun altyazısı", "3 nün müziği": kuyruktaki tek işten söz ediyorsa o iş. */
-function sozdekiIs(d, v) {
-  const m = sesSozu(v).match(new RegExp(`(?<![\\p{L}\\d.])(?:(\\d{1,2})\\s*\\.?\\s*['’]?|(${KACINCI.join("|")}))\\s*(?:(?:iş|video)\\p{L}*|(?:s[iıuü])?n[iıuü]n?|[iıuü]n|y?[iıuü])(?!\\p{L})`, "u"));
-  return m && d.kuyruk[(m[1] ? Number(m[1]) : Math.max(1, KACINCI.indexOf(m[2]))) - 1];
-}
+const sozdekiIs = (d, v) => d.kuyruk[soylenenSira(d.kuyruk.length, sesSozu(v)) - 1];
 /**
  * Kuyruktaki işin yalnız sesi, altyazısı ya da müziği söylendiyse o işin kendi ayarı değişir: senaryo baştan yazılmaz, bütün yeni
  * videoların ayarına dokunulmaz. Başka bir şey de istendiyse null.
@@ -1191,6 +1187,8 @@ async function kisaYol(o, metin, gecmis) {
   const kapanan = x.length < 100 && kapatDiyor(x) && !/sahne|hik[aâ]ye|(?:bu|şu|son|o) video/.test(x) && AYARLAR[yakinAyar(x)];
   if (kapanan && kapanan.degerler.includes("kapat")) return `${kapanan.komut} kapat`;
   if (SONU_BASTA.test(x)) return "/video_ayar acilis ac";
+  // "videoda kelimeyi yanlış okuyo, nereden düzeltiyoduk": tek videoyu değil düzeltilecek yeri soruyor.
+  if (x.length < 100 && /(?:yanlış|kötü|bozuk|garip)\s+(?:oku|söylü|telaffuz)|okunuş|telaffuz|söyleniş/.test(x) && /(?:ner[e]?den?|nasıl)\s+(?:düzel|değiş|ayarla|öğret)/.test(x)) return "/telaffuz";
   if (x.length > 120 || /video|sahne|hik[aâ]ye/.test(x)) return "";
   if (IZIN_TAKILDI.test(x) && (await bekleyenIzin(o.env))) return "/youtube_bagla durum";
   if (/(?<!\p{L})yede[kğ]/u.test(x) && !/(?<!\p{L})geri/u.test(x) && /(?<!\p{L})(?:al|ver|indir|gönder|çıkar)(?!an|[ıi]p)/u.test(x)) return "/yedek al";
