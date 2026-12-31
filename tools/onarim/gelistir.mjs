@@ -237,7 +237,9 @@ export async function istekYap({ dosyalar, istek, sor, testler, parca = false, f
     return kirmizi ? { durum: "birakildi", not: "Özelliği çıkarınca denemeler geçmedi, yerinde bıraktım.", denemeler } : { durum: "onarildi", not: `${kendi.find((x) => x.kimlik === kalkan).ad} özelliğini kaldırdım.`, ...s, denemeler };
   }
   if (eski && !(await onuMu(sor, istek, kendi.find((x) => x.kimlik === eski)))) eski = "";
-  if (eski || (!secilen("OKU").length && /YENI|DEGISTIR/.test(secim.metin))) return ozellikYaz({ dosyalar, istek, eski, sor, testler, gecmis, fikir });
+  // Kendi fikri "/kazanc ekranına kalan yazılsın" diye var olan ekranı anlatıyorsa yeni özellik değil o ekran yazılır: ayrı ekranda yazınca hiçbir hâli beğenilmiyordu.
+  const anilan = fikir && /^\W*\/\w+/.test(istek) && istekEkrani(istek.match(/\/\w+/)[0], yerler);
+  if (eski || (!secilen("OKU").length && /YENI|DEGISTIR/.test(secim.metin) && !(anilan && !anilan.kapali))) return ozellikYaz({ dosyalar, istek, eski, sor, testler, gecmis, fikir });
   let kaynak = "", okunan = yerleriOku(secim.metin, harita, yerler);
   if (!okunan.length) {
     const ekran = istekEkrani(istek, yerler);
@@ -251,6 +253,7 @@ export async function istekYap({ dosyalar, istek, sor, testler, parca = false, f
     if (kaynak && kaynak.length + p.metin.length > KAYNAK_HARF) continue;
     kaynak += `// ${dosya}, lines ${p.bas}-${p.son}\n${ekranNotu(dosya, ad)}${p.metin}\n\n`;
   }
+  if (!kaynak && fikir) return ozellikYaz({ dosyalar, istek, eski: "", sor, testler, gecmis, fikir }); // hangi ekran olduğu bulunamayan kendi fikri, ayrı bir araç olarak yazılır
   if (!kaynak) return { durum: "birakildi", not: "İsteğin kodun neresini ilgilendirdiğini bulamadım. Daha açık yazarsan yeniden denerim.", denemeler };
   const cikarma = /kaldır|çıkar|sil(?:insin|me)|gizle|gösterme|olmasın/i.test(istek);
   const siralama = /(?<!\p{L})(?:önce|sonra|üst|alt|baş[ta]|son[ad]|sıra|yer(?:in|ler)|taşı|yan ?yana)/iu.test(istek); // yer değiştiren yazı önceden de ekrandadır

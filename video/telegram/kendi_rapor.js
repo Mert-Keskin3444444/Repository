@@ -17,7 +17,7 @@ export async function kendiRaporu(env, simdi = Date.now()) {
   for (const v of videolar) for (const kod of Object.keys(v.k || {})) if (KUSURLAR[kod]) kusurlar[kod] = (kusurlar[kod] || 0) + 1;
   const gunler = (alistirma?.gunler || []).filter((g) => yeni(Date.parse(g.gun))), topla = (alan) => gunler.reduce((t, g) => t + (g[alan] || 0), 0);
   return {
-    kod: { bitti: say("onarildi"), yapamadi: say("birakildi", "yetmedi"), geri: say("geri_alindi"), sirada: say("yeni", "deneniyor") },
+    kod: { bitti: say("onarildi", "eklendi"), yapamadi: say("birakildi", "yetmedi"), geri: say("geri_alindi"), sirada: say("yeni", "deneniyor") },
     video: { bakilan: videolar.length, kusurlu: videolar.filter((v) => Object.keys(v.k || {}).length).length, kusurlar, ders: inceleme?.ogren === false ? 0 : Object.keys(inceleme?.dersler || {}).length },
     sohbet: takilmaSayisi({ takilan: ders?.takilan || [], dersler: ders?.dersler || [] }, simdi, RAPOR_GUN),
     alistirma: { soz: topla("n"), dogru: topla("dogru"), ogrendi: topla("ogrendi"), son: alistirma?.son || 0 },

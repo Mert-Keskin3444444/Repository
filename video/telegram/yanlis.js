@@ -33,7 +33,7 @@ const dugmeEkrani = (komut) => {
 export const sade = (x) => String(x || "").toLocaleLowerCase("tr").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ı/g, "i").replace(/[^a-z0-9]+/g, " ").trim();
 const adindan = (yazi) => KENDI.find((x) => yazi.includes(sade(x.ad)))?.komut || EKRANLAR.find(([desen]) => desen.test(yazi))?.[1] || "";
 /** "Takvimde kuyruktaki video yok": önce "-de" ile söylenen ilk yer. */
-const sozdenEkran = (soz) => {
+export const sozdenEkran = (soz) => {
   const t = sade(soz);
   return t.split(" ").filter((k) => /[dt][ae]$/.test(k)).map(adindan).find(Boolean) || adindan(t);
 };
