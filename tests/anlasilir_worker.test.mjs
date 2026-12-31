@@ -1,7 +1,7 @@
 // Görüntü modeline giden metin tek okumada anlaşılır mı? Örnekler 31 Aralık 09:00 denemesinin (b5t229ac, "Kenan sel sularında") kendi metnidir.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { surenAtes, bosCikan, ucluKadraj, duzTas, ikiKezYanda, dolanEsya, tekBasina, kumesiz, sapindanTutan, tekKezOlcek, cocukKadraji, cozulenKosum, cuvalBezi, olmayanUcurum, olumsuzsuz, ucOzne, ustundenAlinan, ayagindaki, eldekiDurmaz, kaldirilanYuk, golgeKisi, kendiTasmasi, notsuz, havasizdaAcar, dostaVuran, kendiYani, adsizYavru, aletiElinde, boslukAdi, ustUcuElde, anlasilirSatiri, dogruKat, dusuncesiz, kayipEsya, kayissiz, kucaktaki, kurtarilmayan, olcusuz, renksiz, sadeEsya, sessiz, sozuBitir, suSeviyesi, tavanYukarida, tersineKurtaran, ulasilanEl, vurulanKarede, yerdekineSarilan, yeriDegisen, yerindekiAski } from "../video/telegram/anlasilir.js";
+import { varilmayanYer, surenAtes, bosCikan, ucluKadraj, duzTas, ikiKezYanda, dolanEsya, tekBasina, kumesiz, sapindanTutan, tekKezOlcek, cocukKadraji, cozulenKosum, cuvalBezi, olmayanUcurum, olumsuzsuz, ucOzne, ustundenAlinan, ayagindaki, eldekiDurmaz, kaldirilanYuk, golgeKisi, kendiTasmasi, notsuz, havasizdaAcar, dostaVuran, kendiYani, adsizYavru, aletiElinde, boslukAdi, ustUcuElde, anlasilirSatiri, dogruKat, dusuncesiz, kayipEsya, kayissiz, kucaktaki, kurtarilmayan, olcusuz, renksiz, sadeEsya, sessiz, sozuBitir, suSeviyesi, tavanYukarida, tersineKurtaran, ulasilanEl, vurulanKarede, yerdekineSarilan, yeriDegisen, yerindekiAski } from "../video/telegram/anlasilir.js";
 import { hamleCekirdegi, HAMLELER, karisikKonu, YALIN_KONU } from "../video/telegram/konu.js";
 
 const ADAM = "A man in his mid-forties, lean and weathered, dark brown eyes, short graying hair, wearing a faded charcoal work shirt, dark denim trousers and scuffed brown leather work boots";
@@ -538,4 +538,16 @@ test("konunun yaktığı büyük ateş son sahnede yok olmaz; sönen ateş, baş
   for (const [x, konu] of [[[ILK, "He points at the boat, firelight on his face, flames behind him. Wide shot."], K], [[ILK, "The fire dies down. He sits. Wide shot.", "He sleeps. Wide shot."], K], [[ILK, "He smiles. Close-up of the face."], K], [[ILK, "He runs through the dark forest. Wide shot."], K], [[ILK, "He wades into the water. Wide shot."], K], [[ILK, "He points at the boat. Wide shot."], "Taş ustası dönen kayığa el sallar"], [["He runs. Wide shot.", "He points at the boat. Wide shot."], K]]) assert.equal(t(x, konu), x.at(-1), x.at(-1));
   const baska = surenAtes({ ...film([ILK, "He eats. Wide shot."], ADAM), sahneler: [{ prompt: ILK }, { prompt: "He eats. Wide shot.", yer: "Inside a small hut" }] }, K);
   assert.equal(baska.sahneler[1].prompt, "He eats. Wide shot.");
+});
+
+test("konunun söylediği yere varılmayan hikâye geri döner; varılan, eş anlamlısı geçen ve yeri olmayan konu kalır", () => {
+  const v = (konu, olay) => varilmayanYer(konu, [{ olay: "Kadın küpü yana eğer.", seslendirme: "Küp çatlarsa su biter!" }, { olay, seslendirme: "Su yerini buldu." }]);
+  const KUP = "Çömlekçi kadın dev su küpünü kenarı üstünde döndürerek kapıya götürür", KAYIK = "Balıkçı ağır kayığı yağlı kalasların üstünde halatla karaya çeker", SURU = "Çoban kız sürüyü değneğiyle taş ağıla sokar";
+  assert.equal(v(KUP, "Komşular küpü köyün ortasındaki kuyuya bırakır."), "kapıya götürür");
+  assert.equal(v(KUP, "Kadın küpü eşiğin yanına diker."), "");
+  assert.equal(v(KAYIK, "Kayık karanlık suda batar."), "karaya çeker");
+  assert.equal(v(KAYIK, "Kayık kıyıda durur."), "");
+  assert.equal(v(SURU, "Sürü ovada otlar."), "ağıla sokar");
+  for (const konu of ["Balıkçı ağı onarır", "Kadın kapıyı omzuyla iterek açar", "Hamal devrilen ağacı halatla yana çeker"]) assert.equal(v(konu, "Rüzgâr eser."), "", konu);
+  assert.equal(varilmayanYer(KUP, undefined), "kapıya götürür");
 });
