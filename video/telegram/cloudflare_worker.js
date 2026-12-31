@@ -32,7 +32,7 @@ import { yaziyiAc } from "./soz_defteri.js";
 import { gorunumKomutu, kapakGeldi, kapakZamanlayici, imzaYaniti } from "./gorunum.js";
 import { YONTEM_IZI, gercekHayvani, yontemBilgisi } from "./yontem.js";
 import { ikinciUnlu, TANINAN_IZI, cagDisiSoz, cagaUygun, cagaUygunHikaye, cagGorunumu, cagSatiri, gizliGorunen, gizliKisi, olayKonusu, ozgunAd, rivayetce, taninanOlay, tanikli, yakistirilanSoz, yerGorunumu } from "./taninan.js";
-import { duzgunYaz, YAZIM_IZI } from "./yazim.js";
+import { duzgunYaz, ekUyumu, YAZIM_IZI } from "./yazim.js";
 import { deyimGoruntu, deyimSatiri, deyimsiz, DEYIM_IZI, kansizTer } from "./deyim.js";
 import { basligiUydur, soruBasligi, SORU_FINALI, SORU_IZI, SORU_SONU, soruBasamak, soruBilgisi, soruFilmi, soruGorunumu, soruHakemi, soruSatiri, yalnizSoru } from "./soru.js";
 import { cizgiTohumu, GERCEKLIK, hamleCekirdegi, HAMLELER, KALIPLAR, karisikKonu, karistir, sartliIsler, tarzTohumu, KONU_SADE_IZI, konuSade, tohumKonu, yakininYasi, YALIN_KONU } from "./konu.js";
@@ -4295,7 +4295,7 @@ function hikayeIstegi(konu, stil, ayar, gecmis = [], ders = "") {
       : `"anlatici": hikâyenin duygusuna en uygun ses; yalnız şu anahtarlardan biri: ${Object.entries(ANLATICILAR).map(([k, v]) => `"${k}" (${v})`).join(", ")}.\n`) +
     `"sahneler": tam ${n} öğelik dizi; her öğe ${diyalog ? diyalog.alanlar : '{"olay","seslendirme"}'}.\n` +
     (diyalog ? diyalog.olay + diyalog.soz :
-    "- olay: o 5 saniyede ekranda görülen şey, 12-22 kelimelik tek Türkçe cümle: kahramanın bütün bedeniyle yaptığı TEK sürekli iş (koşmak, tırmanmak, kürek çekmek, sürünmek gibi) ve bunun aynı karede görünen sonucu. Bir olaya ikinci iş sığmaz (KÖTÜ: \"baltayı savurur, kirişi kırar, kızını çeker\"). İş elle anlaşılsın: iter, çeker, tutar, taşır, açar, bağlar; alet savrulacaksa tek ve ağır bir vuruştur, vurulan şey de yazılır. Kahramanın aradığı ya da kurtaracağı kişi bulunana kadar hiçbir olayda görünmez; kurtaran ondan güçlüdür, onu güvenli yere çıkarır (sudan yukarı, ateşten dışarı). " +
+    "- olay: o 5 saniyede ekranda görülen şey, 12-22 kelimelik tek Türkçe cümle: kahramanın bütün bedeniyle yaptığı TEK sürekli iş (koşmak, tırmanmak, kürek çekmek, sürünmek gibi) ve bunun aynı karede görünen sonucu. Bir olaya ikinci iş sığmaz (KÖTÜ: \"baltayı savurur, kirişi kırar, kızını çeker\"). İş elle anlaşılsın: iter, çeker, tutar, taşır, açar, bağlar; alet savrulacaksa tek ve ağır bir vuruştur, vurulan şey de yazılır. Aranan ya da kurtarılan kişi bulunana kadar hiçbir olayda görünmez; kurtaran ondan güçlüdür, onu güvenli yere çıkarır (sudan yukarı, ateşten dışarı). " +
     (n > 1
       ? "1. sahne eylemin ortasında, en çarpıcı görüntüyle açılsın, ipucu orada görünsün. Her olay öncekinin SONUCUYLA başlasın ve durumu değiştirsin; aynı hareket iki kez olmasın; kırılan, yanan, dökülen eşya sonra kullanılmasın. Dönüş sondan bir önceki, final son sahnede; finalin andığı kişi görünür; son görüntü ilkini başka gözle hatırlatsın. "
       : "") +
@@ -4397,6 +4397,8 @@ function goruntuIstegi(konu, hikaye, stil, ayar) {
 // 100-141. denemelerin 38'inden 22'si "Bu yaşlı kadın neden ...?" diye açılıyordu: istek "en çok neden? dedirten" deyince yazar içinde "neden" geçeni seçmiş, "Marangoz, en değerli deri kayışını
 // bozuk bir kapıya sarıyordu!" elde kalmıştı. Soru zaten ikinci sözdeyse ya da önceki videonun açılışı da soruysa aynı kipteki düz aday öne geçer.
 const SORU_ACILIS = /(?<!\p{L})(?:neden|niye|niçin|nasıl)(?!\p{L})|\?\s*$/u;
+/** Ek uyumu ("oğluydi") hikâyenin izleyiciye giden bütün metinlerinde. */
+const uyumluYaz = (p) => (p && typeof p === "object" ? { ...p, ...Object.fromEntries(["baslik", "aciklama", "ilk_yorum", "kapak"].filter((k) => typeof p[k] === "string").map((k) => [k, ekUyumu(p[k])])), ...(Array.isArray(p.sahneler) ? { sahneler: p.sahneler.map((x) => (x && typeof x === "object" ? { ...x, olay: ekUyumu(x.olay), seslendirme: ekUyumu(x.seslendirme) } : x)) } : {}) } : p);
 const sozKipi = (x) => { const k = x.toLocaleLowerCase("tr").replace(/[\s.!?…]+$/, ""); return /yor(?:lar)?$/.test(k) ? "yor" : /[dt][ıiuü](?:lar|ler)?$/.test(k) ? "di" : /[ae]c[ae][kğ]/.test(k) ? "ecek" : ""; };
 function acilisSec(soz, adaylar, ton, n, kurgu, konu, eskiler = [], otekiler = []) {
   const sinir = sesSiniri(tekSatir(ton).toLowerCase(), 0, n);
@@ -4409,7 +4411,7 @@ function acilisSec(soz, adaylar, ton, n, kurgu, konu, eskiler = [], otekiler = [
 
 // Birinci turun yanıtı ikinciye verilecek kadar tam mı? Sahne sayısı fazlaysa kırpılır.
 function hikayeDogrula(p, n, konu = "", gecmis = [], ayar = {}) {
-  p = cagaUygunHikaye(rayinYaninda(bindigiyleGiden(konanBalon(inmisUcak(kayanGemi(nazikDokunanHikaye(kansizTer(sureliGecmis(olaniSoran(durmayanSoru(p))))))))), konu), konu);
+  p = cagaUygunHikaye(rayinYaninda(bindigiyleGiden(konanBalon(inmisUcak(kayanGemi(nazikDokunanHikaye(kansizTer(sureliGecmis(olaniSoran(durmayanSoru(uyumluYaz(p)))))))))), konu), konu);
   const diyalog = konusurMu(ayar, tekSatir(p?.tarz).toLowerCase());
   // Etkileşimli bölümün son sözünü bot yazar, onu anlatıcı okur (etkilesim.js).
   const konusan = (x, i) => (diyalog ? { konusan: i === n - 1 && SECIMLI.test(konu) ? "anlatici" : konusanAdi(x?.konusan) || "anlatici" } : {});

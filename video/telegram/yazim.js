@@ -97,7 +97,7 @@ export const duzgunYaz = (metin, konusma = true) => {
   if (typeof metin !== "string" || !metin || /[çğışöüâîûÇĞİŞÖÜ]/.test(metin) || YABANCI.test(metin)) return typeof metin === "string" ? duz : metin;
   let bilinen = 0, hepsi = 0;
   const y = duz.replace(/[A-Za-zçğıöşüÇĞİÖŞÜ]+/g, (w) => {
-    const k = w.replace(/I/g, "i").toLowerCase(), d = /^[a-z]+$/.test(k) && k.length > 1 ? sozcuk(k) : k;
+    const k = w.replace(/I/g, "i").toLowerCase(), d = /^[a-z]+$/.test(k) && k.length > 1 && k.length < 40 ? sozcuk(k) : k;
     hepsi++;
     if (d) bilinen++;
     const s = d || k;
@@ -105,5 +105,8 @@ export const duzgunYaz = (metin, konusma = true) => {
   });
   return bilinen * 2 >= hepsi ? y.replace(/(?<=(?:kamera|bakış|görüş|çekim|dik|geniş|dar)\s+)acı(?=\p{L}*(?!\p{L}))/gu, "açı").replace(/(?<!gece\s)(?<=\p{L}\s)yarısı(?=$|\s+(?:yap|izle|kazan|düzenle|başl))/u, "yarışı") : duz; // "araba yarisi" yarıştır, "gece yarisi" yarı
 };
+// "Oğluydi", "köylüymis": ünlüden sonra gelen ekin ünlüsü hep son ünlüye uyar (200. deneme). Kaynaştırma "y"sinden sonrası olduğu için tek istisnası "haydi"dir.
+const UYUM = { a: "ı", "ı": "ı", e: "i", i: "i", o: "u", u: "u", "ö": "ü", "ü": "ü" };
+export const ekUyumu = (metin) => (typeof metin === "string" ? metin.replace(/(?<=\p{L})(?<!(?<!\p{L})[Hh])([aıeiouöü])y(?:(d)([ıiuü])|(m)([ıiuü])[sş])(?=(?:[mnk]|n[ıiuü]z|l[ae]r)?(?!\p{L}))/gu, (_, u, d, _1, m) => `${u}y${d || m}${UYUM[u]}${m ? "ş" : ""}`) : metin);
 /** Kod izi için. */
-export const YAZIM_IZI = [String(katla), String(baslangic), String(YABANCI), String(ekle), EK, INCE_EK, AD_IS, IYELIK, JSON.stringify(YUMUSAK), String(tamSozcuk), SIK, SADE, String(sozcuk), String(konusmaDili), String(duzgunYaz)].join();
+export const YAZIM_IZI = [String(katla), String(baslangic), String(YABANCI), String(ekle), EK, INCE_EK, AD_IS, IYELIK, JSON.stringify(YUMUSAK), String(tamSozcuk), SIK, SADE, String(sozcuk), String(konusmaDili), String(duzgunYaz), String(ekUyumu)].join();
