@@ -209,7 +209,7 @@ export const yonsuzDuran = (p) => (Array.isArray(p?.sahneler) ? { ...p, sahneler
 // "A violet silk scarf wrapped loosely around her neck" sabit tariftedir, sonra aynı atkı kuzunun beline bağlanır: kahraman boynunda ikinci bir atkıyla çizilir.
 // Parça tariften çıkar; kullanıldığı sahneye dek üstünde olduğunu sahnenin kendisi söyler. Sonradan yine takılıyorsa ya da takıldığı yer yazılmamışsa dokunulmaz.
 const PARCA_ADI = "scarf|shawl|sash|belt|bandanna|bandana|kerchief|handkerchief|ribbon|apron|scrap|cloth";
-const USTU = "(?:his|her)\\s+(?:\\w+\\s+)?(?:neck|waist|shoulders?|wrist|head|hips|hair|arm|chest)";
+const USTU = "(?:his|her)\\s+(?:\\w+\\s+)?(?:neck|waist|shoulders?|wrist|head|hips|hair|arm|chest|(?:hem|sleeve|cuff|collar|lapel|pocket|belt)\\b)";
 const BAGLI = "(?:tied|wrapped|knotted|draped|looped|slung|wound)";
 // "She pulls the scarf tighter", "over her nose against the dust", "around the lower half of her face": atkı sahibinin üstünde kalır (denetim, #826).
 // Verilmiş sayılması için çıkarıldığı, yırtıldığı ya da başka bir şeye bağlandığı açıkça yazmalıdır.
@@ -225,6 +225,8 @@ export function verilenParca(p) {
   const baskasinda = new RegExp([
     `\\b(?:unties|removes|takes\\s+off)\\s+${adiyla}`, `\\btears?\\s+${adiyla}\\s+(?:into|apart|in\\s+(?:half|two))\\b`, `\\b(?:uses?|using)\\s+${adiyla}\\s+(?:as|to)\\b`,
     `\\b(?:ties|tying|wraps?|wrapping|loops?|looping|knots?|throws?|lowers?|winds?|binds?|drapes?)\\s+${adiyla}\\s+${BASKASINA}`, `\\b${son}\\s+(?:is\\s+|now\\s+)*(?:\\w+ly\\s+)?${BAGLI}\\s+${BASKASINA}`,
+    // "The horse's head is lowered, eyes covered by the saffron silk cloth" (31 Aralık): paltosunun ucundaki bez atın gözündedir.
+    `(?:^|[.!?]\\s+)the\\s+(?!(?:[\\w-]+\\s+){0,2}(?:man|woman|boy|girl)\\b)(?![^.]*\\b(?:his|her|their)\\s+(?:[\\w-]+\\s+)?${BEDENI}\\b)[^.]*\\b(?:covered|blindfolded|bandaged)\\s+(?:by|with)\\s+${adiyla}`,
   ].join("|"), "i");
   const metin = p.sahneler.map((x) => String(x?.prompt || "")), ilk = metin.findIndex((x) => baskasinda.test(x) && !ustunde.test(x));
   if (ilk < 0 || metin.slice(ilk).some((x) => ustunde.test(x))) return p;

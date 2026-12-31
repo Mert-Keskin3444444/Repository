@@ -330,6 +330,13 @@ test("yanan ahırdan çıkan çiftçi: çimende dönüp ahıra bakan sahne dış
   assert.doesNotMatch(film("He sits on the hay-covered floor, looking back at the barn door. The horse lowers its head beside him."), /outside the/i);
   assert.doesNotMatch(film("He steps into the open doorway, shoulders heaving, looking back at the forge.", DUNYA), /outside the/i);
   assert.equal(tarzKopyasiz({ sahneler: [{ prompt: `${TARZ}.` }] }, TARZ).sahneler[0].prompt, `${TARZ}.`);
+  // 31 Aralık: "back" yazılmadan bakan da çimdedir; içeride kapıya, direğe bakan ve karın adını taşıyan yerde duran değildir.
+  assert.match(film("He stands on the grass of the open field, chest heaving, looking at the burning barn. The horse stands calm beside him."), /outside the large wooden barn/i);
+  assert.match(film("He sits on the wet grass, watching the barn. The horse stands calm beside him."), /outside the large wooden barn/i);
+  for (const is of ["He stands on the grass, looking at the barn door", "He stands on the snow-dusted floor, looking at the barn", "He leans on the stall, looking at the barn", "He hauls the horse, thinking of the grass, looking at the barn"]) assert.doesNotMatch(film(`${is}. The horse lowers its head beside him.`), /outside the/i, is);
+  // Ahırın içinde ikinci bir yanan ahır durmaz, düzen ilk cümlede yazılsa da.
+  const ikinciAhir = film("He pulls the horse along the stalls.", "Interior of a large wooden barn with charred beams, the burning barn stands on the right, the open field lies on the left, dim daylight through the smoke.");
+  assert.ok(/the open field lies on the left/.test(ikinciAhir) && !/burning barn/.test(ikinciAhir), ikinciAhir);
 });
 
 test("paslı anahtar: elde çevrilen anahtar yerde bir daha çizilmez, çömelen kişiye yön yazılmaz, aralanan kapı içeriden görünür, köpek tek kalan kahramanın yanındadır", () => {
@@ -396,6 +403,13 @@ test("kuzuya bağlanan atkı kahramanın boynunda ikinci kez çizilmez: tariften
   ]) assert.deepEqual(verilenParca(film(`${is}.`, "She walks on.")), film(`${is}.`, "She walks on."), is);
   for (const is of ["She ties the violet scarf to the branch", "She wraps the scarf around the lamb", "She throws the scarf over the edge", "She takes off the scarf", "She tears the scarf into strips", "She uses the scarf as a rope", "The scarf is tied to its collar"])
     assert.doesNotMatch(verilenParca(film(`${is}.`, "She walks on.")).karakter, /scarf/, is);
+  // Paltosunun ucundaki bez atın gözünü örterken palto ikinci bir bezle çizilmez (31 Aralık).
+  const CIFTCI = "A man in his 70s, short silver hair, wearing a long charcoal wool coat, dark brown trousers and heavy leather boots; a single piece of bright saffron silk cloth tied to his coat hem.", BEZ = "the saffron silk cloth";
+  const at = (is, iki = "He hauls the horse forward.") => verilenParca({ ...film(iki, "He stands on the grass.", CIFTCI, BEZ), sahneler: [is, iki, "He stands on the grass."].map((prompt) => ({ prompt })) });
+  assert.doesNotMatch(at("He drags the horse. The horse's head is lowered, eyes covered by the saffron silk cloth.").karakter, /cloth/);
+  const ikinci = at("He runs into the smoke.", "He pulls hard. The horse is blindfolded with the saffron silk cloth.");
+  assert.ok(!/cloth/.test(ikinci.karakter) && ikinci.sahneler[0].prompt.endsWith("The saffron silk cloth is tied to his coat hem."), JSON.stringify(ikinci));
+  for (const is of ["The man's mouth is covered by the saffron silk cloth.", "The smoke rises, his mouth covered with the saffron silk cloth.", "He coughs, mouth covered by the saffron silk cloth."]) assert.match(at(is).karakter, /cloth tied to his coat hem/, is);
 });
 
 test("adıyla anılmayan yavru kedi adını alır; adı geçen sahne, iki hayvanlı film ve dev yaratık kalır", () => {
