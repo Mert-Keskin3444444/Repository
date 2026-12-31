@@ -3,6 +3,8 @@ import json
 import shutil
 import subprocess
 import sys
+import threading
+import time
 from pathlib import Path
 
 import numpy as np
@@ -110,6 +112,27 @@ def test_yeniden_cizilen_yer_netlestirmenin_ustune_konur(tmp_path, monkeypatch):
     assert np.array_equal(_oku(cikis)[0], once)
     sonuc = json.loads((yer / "sonuc.json").read_text())        # neden videonun notuna yazılır
     assert sonuc["kare"] == 0 and sonuc["hata"]
+
+
+@ffmpeg_ister
+def test_cizimlerin_yeri_netlestirme_surerken_asil_karelerden_olculur(tmp_path, monkeypatch):
+    once, yer, netlesti, gorulen = _video(tmp_path / "a.mkv", [5]), tmp_path / "hizli", threading.Event(), []
+    yer.mkdir()
+
+    class Ag(_Koyult):
+        def forward(self, x):
+            netlesti.set()
+            return super().forward(x)
+
+    def yamalar(klasor, kareler, yuz_say):
+        assert netlesti.wait(10)
+        time.sleep(.3)
+        gorulen.append(np.array_equal(np.stack(kareler), once))
+        return {}, 0
+    monkeypatch.setattr(h.hizli_ciz, "yuz_sayar", lambda: "bulucu")
+    monkeypatch.setattr(h.hizli_ciz, "yamalar", yamalar)
+    assert h.netlestir(str(tmp_path / "a.mkv"), str(tmp_path / "net.mkv"), [], "cpu", Ag(), str(yer)) == (20, 0)
+    assert gorulen == [True] and not np.array_equal(_oku(tmp_path / "net.mkv")[0], once)
 
 
 def test_keskinlesen_kenar_cevresindeki_renkleri_asmaz():

@@ -29,6 +29,7 @@ import subprocess
 import sys
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import numpy as np
@@ -455,22 +456,34 @@ def ciz(video: str, cikti: str, tw: int, th: int, kesmeler=(), pipe=None, yerler
     return n
 
 
-def _hizli_ciz(kaynak: str, klasor: str, kes: str, calistir, notlar: list, bulan: str) -> str:
+def _hizli_ciz(kaynak: str, klasor: str, kes: str, calistir, notlar: list, bulan: str, erken: bool = False) -> str:
     """En hızlı yerleri (dönen baş, sallanan el) kare çizen modele yeniden çizdirir (runpod/hizli_ciz.py): klibin bütününe bakan model bulanık yüzü
-    bulanık bırakıyor. Döner: çizimlerin klasörü, netleştirme onları yerine koyar, büyütme de korur (hizliyi_koru); çizilen yoksa boş."""
+    bulanık bırakıyor. Döner: çizimlerin klasörü, netleştirme onları yerine koyar, büyütme de korur (hizliyi_koru); çizilen yoksa boş.
+    erken: çizen model, plan işlemcide çıkarken karta yüklenir (doku_tazele --plan-dosyasi); düşerse çizim sonradan yeniden denenir."""
     import otonom_render as render
 
     cizen, yer = os.path.join(os.environ.get("MERT_GORSEL_ENV", "/workspace/envs/gorsel"), "bin/python"), os.path.join(klasor, "hizli")
     shutil.rmtree(yer, ignore_errors=True)
     if os.environ.get("MERT_HIZLI_CIZ", "1") == "0" or not os.path.exists(cizen):
         return ""
-    betik = os.path.dirname(os.path.abspath(__file__))
-    rc, yazi = calistir([bulan, os.path.join(betik, "hizli_ciz.py"), "planla", "--video", kaynak, "--klasor", yer, "--kesmeler", kes], 900, None)
-    if not rc:
-        if not re.search(r"_KARE=[1-9]", yazi):
-            return ""                                           # sahnelerde hızlı yer yok
+    betik, planlar, havuz, var = os.path.dirname(os.path.abspath(__file__)), Path(klasor, "hizli_plani.json"), ThreadPoolExecutor(1), False
+    ciz = [cizen, os.path.join(betik, "doku_tazele.py"), "ciz", "--hizli", yer]
+    planlar.unlink(missing_ok=True)                             # yarım kalan işin dosyası programı erken başlatmasın
+    cizim = havuz.submit(calistir, [*ciz, "--plan-dosyasi", str(planlar)], 1800, CIZEN_ORTAM) if erken else None
+    try:
+        rc, yazi = calistir([bulan, os.path.join(betik, "hizli_ciz.py"), "planla", "--video", kaynak, "--klasor", yer, "--kesmeler", kes], 900, None)
+        var = not rc and bool(re.search(r"_KARE=[1-9]", yazi))
+    finally:                                                    # plan düşse de boş çıksa da program beklemede kalmaz, çizmeden kapanır
+        planlar.with_suffix(".yarim").write_text(json.dumps(["hizli"] if var else []), encoding="utf-8")
+        os.replace(planlar.with_suffix(".yarim"), planlar)
+        havuz.shutdown(wait=False)
+    if var:
         render.ilerleme_bildir("1/2 60 fps: hızlı hareketler yeniden çiziliyor")
-        rc, yazi = calistir([cizen, os.path.join(betik, "doku_tazele.py"), "ciz", "--hizli", yer], 900, CIZEN_ORTAM)
+        rc, yazi = cizim.result() if cizim else (1, "")
+        if rc:
+            rc, yazi = calistir(ciz, 900, CIZEN_ORTAM)
+    elif not rc:
+        return ""                                               # sahnelerde hızlı yer yok
     ozet = re.search(r"HIZLI_CIZIM=([1-9]\d*),(\d+)", yazi)
     if rc or not ozet:
         notlar.append(f"DİKKAT: en hızlı yerler yeniden çizilemedi: {yazi[-120:]}")
@@ -543,7 +556,7 @@ def sec(kaynak: str, klasor: str, hedef: str, boy: tuple[int, int], kesmeler, ca
         komut = [kandinsky.python(), os.path.abspath(__file__), "ciz", "--out", cikti, "--boy", f"{boy[0]}x{boy[1]}", "--yerler", yerler, "--kesmeler", kes]
         erken = Erken(klasor, komut, calistir) if netlestiren and os.environ.get("MERT_KLIP_ERKEN", "1") != "0" and kandinsky.bol_yer() else None
         if netlestiren:
-            hizli = _hizli_ciz(kaynak, klasor, kes, calistir, ek, netlestiren)
+            hizli = _hizli_ciz(kaynak, klasor, kes, calistir, ek, netlestiren, erken is not None)
             hizli_sn = time.time() - bas
             rc, yazi = calistir([netlestiren, os.path.abspath(__file__), "net", "--video", kaynak, "--out", net, "--yerler", yerler, "--kesmeler", kes,
                                  *(["--yama", hizli] if hizli else [])], 600, None)

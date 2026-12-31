@@ -350,6 +350,39 @@ def test_klip_birakilirsa_hizli_yerin_notu_iki_kez_yazilmaz(tmp_path, monkeypatc
     assert secenek == [] and len(notlar) == 1 and "eski yoldan" in notlar[0]        # eski yol o yerleri kendisi çizer ve kendisi yazar
 
 
+@pytest.mark.parametrize("plan, erken_rc, olanlar", [
+    ((0, "HIZLI_KARE=9"), 0, ["açıldı", "plan", ["hizli"]]), ((0, "HIZLI_KARE=9"), 1, ["açıldı", "plan", ["hizli"], "yeniden"]),
+    ((0, "HIZLI_KARE=0"), 0, ["açıldı", "plan", []]), ((1, "cv2 yok"), 0, ["açıldı", "plan", []])], ids=["çizer", "düşer", "hızlı yer yok", "plan düştü"])
+def test_h100de_cizen_model_plan_cikarken_yuklenir(tmp_path, monkeypatch, plan, erken_rc, olanlar):
+    """Plan 14 sn sürerken klein beklenip sonra 36 sn'de yükleniyordu (31 Aralık, bvjcs0b9). Çizen program hiçbir durumda beklemede kalmaz."""
+    (tmp_path / "gorsel/bin").mkdir(parents=True)
+    (tmp_path / "gorsel/bin/python").touch()
+    monkeypatch.setenv("MERT_GORSEL_ENV", str(tmp_path / "gorsel"))
+    monkeypatch.setattr("otonom_render.ilerleme_bildir", lambda _: None)
+    (tmp_path / "hizli_plani.json").write_text('["hizli"]')     # yarım kalan işin dosyası
+    olan, notlar, acildi, bitti = [], [], threading.Event(), threading.Event()
+
+    def calistir(cmd, sure, ortam):
+        if cmd[2] == "planla":
+            assert acildi.wait(5)
+            olan.append("plan")
+            return plan
+        if "--plan-dosyasi" not in cmd:
+            olan.append("yeniden")
+            return 0, "HIZLI_CIZIM=3,0"
+        assert ortam == kb.CIZEN_ORTAM and not os.path.exists(cmd[-1])
+        olan.append("açıldı")
+        acildi.set()
+        while not os.path.exists(cmd[-1]):
+            time.sleep(.01)
+        olan.append(json.loads(Path(cmd[-1]).read_text()))
+        bitti.set()
+        return erken_rc, "bellek yetmedi" if erken_rc else "HIZLI_CIZIM=3,0"
+    yer = kb._hizli_ciz("x.mp4", str(tmp_path), "6", calistir, notlar, "gpu-python", True)
+    assert bitti.wait(5) and olan == olanlar and bool(yer) == ("=9" in plan[1])
+    assert notlar == (["DİKKAT: en hızlı yerler yeniden çizilemedi: cv2 yok"] if plan[0] else [])
+
+
 def test_hizli_notu_nedeni_yazar(tmp_path):
     assert "konulamadı: sonucu okunamadı" in kb._hizli_notu(str(tmp_path))
     (tmp_path / "sonuc.json").write_text('{"kare": 0, "atilan": 0, "hata": "error: x"}')
