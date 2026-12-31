@@ -775,7 +775,9 @@ test("direksiyondaki kahraman aracın içindedir; araçtan inen, oyuncak araba s
   const satir = (konu, ...olaylar) => surusSatiri(konu, olaylar);
   assert.match(satir("İki taksici trafikte kapışıyor", "Selim direksiyonu sertçe kırar.", "Aniden fren yapar.", "Şeridi boşaltıp kenara çekilir."), /her sahnede direksiyonda.*dunya "The front seat of a \[renk\] taxi/);
   assert.match(satir("Kamyoncu yolda kalan kızı bulur", "Kamyonu dağ yolunda sürer.", "Kamyondan iner."), /1\. sahnede direksiyonda.*Inside the front seat of a \[renk\] truck/);
-  for (const x of [["Taksici kayıp yolcuyu arar", "Taksinin yanında bekler."], ["Kaptan fırtınada direksiyonu kırar", "Dümeni çevirir."], ["Çocuk oyuncağını arar", "Kutuyu kenara çeker."]]) assert.equal(satir(...x), "", x[0]);
+  assert.match(satir("Kadın pilot fırtınada uçağı indiriyor", "Kokpitte levyeyi iki eliyle çeker.", "Uçağı bulutların altına indirir."), /her sahnede kokpitin.*dunya "The cockpit of a small \[renk\] plane/);
+  assert.match(satir("Pilot helikopterle dağcıyı kurtarıyor", "Helikopteri kayalığa doğru alçaltır.", "Dağcıya elini uzatır."), /1\. sahnede kokpitin.*Inside the cockpit of a small \[renk\] helicopter/);
+  for (const x of [["Çocuk kâğıt uçağını kurtarıyor", "Uçağını ağaçtan indirir gibi dalı sallar."], ["Yolcu uçakta kayboluyor", "Koridorda yürür."], ["Taksici kayıp yolcuyu arar", "Taksinin yanında bekler."], ["Kaptan fırtınada direksiyonu kırar", "Dümeni çevirir."], ["Çocuk oyuncağını arar", "Kutuyu kenara çeker."]]) assert.equal(satir(...x), "", x[0]);
 });
 
 test("tek sopayı iki çocuk birden savurmaz; birlikte itilen taş kalır; sokaktaki olay bir anlığına odaya girmez", () => {
