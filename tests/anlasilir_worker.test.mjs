@@ -1,7 +1,7 @@
 // Görüntü modeline giden metin tek okumada anlaşılır mı? Örnekler 31 Aralık 09:00 denemesinin (b5t229ac, "Kenan sel sularında") kendi metnidir.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { kalasKoprusu, kucaktanUzanan, boynundaki, renkNotsuz, karayaCeken, birlikteTutan, ikiYerde, ayaklaEzen, SIG_IS, cocukYaninda, sigCukur, acilanYol, sigDere, yarimKalanIs, ayakkabili, eldeKullanilan, kalanSuru, suruSuren, kosanaYetisen, cekenHayvan, asiliEl, gorunmeyenYoldas, varilmayanYer, surenAtes, bosCikan, ucluKadraj, duzTas, ikiKezYanda, dolanEsya, tekBasina, kumesiz, sapindanTutan, tekKezOlcek, cocukKadraji, cozulenKosum, cuvalBezi, olmayanUcurum, olumsuzsuz, ucOzne, ustundenAlinan, ayagindaki, eldekiDurmaz, kaldirilanYuk, golgeKisi, kendiTasmasi, notsuz, havasizdaAcar, dostaVuran, kendiYani, adsizYavru, aletiElinde, boslukAdi, ustUcuElde, anlasilirSatiri, dogruKat, dusuncesiz, kayipEsya, kayissiz, kucaktaki, kurtarilmayan, olcusuz, renksiz, sadeEsya, sessiz, sozuBitir, suSeviyesi, tavanYukarida, tersineKurtaran, ulasilanEl, vurulanKarede, yerdekineSarilan, yeriDegisen, yerindekiAski } from "../video/telegram/anlasilir.js";
+import { eldekiBoyu, kalasKoprusu, kucaktanUzanan, boynundaki, renkNotsuz, karayaCeken, birlikteTutan, ikiYerde, ayaklaEzen, SIG_IS, cocukYaninda, sigCukur, acilanYol, sigDere, yarimKalanIs, ayakkabili, eldeKullanilan, kalanSuru, suruSuren, kosanaYetisen, cekenHayvan, asiliEl, gorunmeyenYoldas, varilmayanYer, surenAtes, bosCikan, ucluKadraj, duzTas, ikiKezYanda, dolanEsya, tekBasina, kumesiz, sapindanTutan, tekKezOlcek, cocukKadraji, cozulenKosum, cuvalBezi, olmayanUcurum, olumsuzsuz, ucOzne, ustundenAlinan, ayagindaki, eldekiDurmaz, kaldirilanYuk, golgeKisi, kendiTasmasi, notsuz, havasizdaAcar, dostaVuran, kendiYani, adsizYavru, aletiElinde, boslukAdi, ustUcuElde, anlasilirSatiri, dogruKat, dusuncesiz, kayipEsya, kayissiz, kucaktaki, kurtarilmayan, olcusuz, renksiz, sadeEsya, sessiz, sozuBitir, suSeviyesi, tavanYukarida, tersineKurtaran, ulasilanEl, vurulanKarede, yerdekineSarilan, yeriDegisen, yerindekiAski } from "../video/telegram/anlasilir.js";
 import { hamleCekirdegi, HAMLELER, karisikKonu, yakininYasi, YALIN_KONU } from "../video/telegram/konu.js";
 
 const ADAM = "A man in his mid-forties, lean and weathered, dark brown eyes, short graying hair, wearing a faded charcoal work shirt, dark denim trousers and scuffed brown leather work boots";
@@ -812,4 +812,12 @@ test("yaş yakınlığa uyar: otuz beş yaşında dede olmaz, başkasının toru
   assert.equal(yakininYasi("15 yaşındaki hamal, küçük oğlu ve atıyla yürür"), "35 yaşındaki hamal, küçük oğlu ve atıyla yürür");
   for (const x of ["70 yaşındaki seyyah, torunu ve eşeğiyle yürür", "10 yaşındaki torunu ve köpeğiyle yaşlı çoban yolu açar", "Genç hamal, küçük kardeşi ve eşeğiyle yürür", "20 yaşındaki çırak, ustasının torununu kurtarır", "20 yaşındaki balıkçı, kızı kurtarır", "12 yaşındaki çoban kız, dedesi ve koyunlarıyla yürür",
     "16 yaşındaki çoban, ağanın kızı ve atıyla yürür", "Yaşlı çoban, 9 yaşındaki torunu ve keçisiyle yürür", ""]) assert.equal(yakininYasi(x), x);
+});
+
+test("iğne kendi boyunda iridir; konu dev iğne istiyorsa ve büyük olan başka bir şeyse kalır", () => {
+  const X = "He pushes a massive iron needle through the sole. The massive door stands behind him.";
+  assert.equal(m(eldekiBoyu(film(X), "Genç kunduracı ayakkabıyı iri iğneyle diker")), "He pushes a thick finger-long iron needle through the sole. The massive door stands behind him.");
+  assert.equal(eldekiBoyu(film(X, { nesne: { ad: "the giant needle", tarif: "a huge steel needle" } }), "Usta diker").nesne.tarif, "a thick finger-long steel needle");
+  for (const konu of ["Dev iğneyle bulutu diken terzi", "Minik terzi iğneyi mızrak gibi tutar", "Devasa iğne sokağa düşer"]) assert.equal(m(eldekiBoyu(film(X), konu)), X, konu);
+  assert.deepEqual(eldekiBoyu({}), {});
 });
