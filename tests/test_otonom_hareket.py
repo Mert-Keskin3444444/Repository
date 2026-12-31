@@ -233,7 +233,7 @@ def test_nesnenin_hali_tarife_yazilmaz():
             ("the clay vase, an intact red clay vase with a thin white crack.", "He glues the clay vase back together.", "a red clay vase with a thin white crack."),
             ("the backpack, a red canvas backpack stuffed full with two leather straps.", "He unzips the backpack.", "a red canvas backpack with two leather straps."),
             ("the broken compass, a brass compass with a cracked face.", "He holds the broken compass.", "a brass compass with a cracked face.")):
-        assert oh._nesne_cumlesi(tarif, olay, olay) == f"Key object: {tarif.partition(',')[0]}, {beklenen}", tarif
+        assert oh._nesne_cumlesi(tarif, olay, olay).split(" The ")[0] == f"Key object: {tarif.partition(',')[0]}, {beklenen}", tarif
 
 
 def test_sarilan_kisi_acele_etmez():
@@ -344,7 +344,7 @@ def test_hali_degisen_esya_bicimiyle_anilir(tarif, olay, beklenen):
 
 def test_nesne_cumlesi_yarim_kalmaz():
     assert oh._nesne_cumlesi("the honey bowl, a shallow bronze bowl with a dented rim, half filled with thick honey.", "She lifts the honey bowl.", "She lifts the honey bowl.") == (
-        "Key object: the honey bowl, a shallow bronze bowl with a dented rim.")
+        "Key object: the honey bowl, a shallow bronze bowl with a dented rim. The honey bowl keeps exactly the same shape, size and parts from start to end.")
     assert "rolled into a tight narrow tube" in oh._nesne_cumlesi("the paper tube, a sheet of paper rolled into a tight narrow tube.", "He holds the paper tube.", "")
 
 
@@ -399,3 +399,52 @@ def test_konusan_kisinin_bakisi_yazilmaz():
 @pytest.mark.parametrize("kisi", ["A blind old carpenter in a brown shirt.", "An old man with bandaged eyes and a grey coat.", "A young man in dark glasses and a black suit."])
 def test_gormeyen_kisi_eline_bakmaz(kisi):
     assert oh._bakisli("He carves a wooden bird.", "He carves a wooden bird.", kisi, True) == "He carves a wooden bird."
+
+
+KENAN = ("A man in his mid-forties, lean and weathered, short graying hair with a thin beard, wearing a faded charcoal work shirt with a bright green leather strap across his chest, "
+         "sturdy dark denim trousers, and scuffed brown leather work boots. ")
+TAVAN = ("Interior of a cramped attic room, wooden beams darkened by age, plaster walls cracked, floor slick with rising flood water that glistens under a soft warm light; "
+         "the water lies on the left, the wooden rafters stand on the right; late afternoon sky visible through a small cracked window. ")
+BALTA = "Key object: the axe, a heavy steel-head axe with a worn wooden handle. "
+
+
+@pytest.mark.parametrize("cumle, yer", [
+    ("He swings the axe upward, water splashing over his boots as he strikes the wooden beam.", "the wooden beam"),
+    ("She swings the pickaxe hard at the frozen ground.", "the frozen ground"), ("He hammers the glowing blade on the anvil.", "the glowing blade"),
+    ("He swings the heavy axe.", "the same spot"),
+    ("He strikes the beam with the axe and it breaks.", ""), ("He swings the axe one last time.", ""), ("He strikes a match.", ""), ("She swings the lantern.", ""),
+    ("Rain hammers the roof as he runs.", ""), ("He swings the axe at the wolf.", ""), ("His heart pounds.", ""), ("He throws the axe into the lake.", ""), ("He hits the brakes.", "")])
+def test_aletle_vurulan_yer(cumle, yer):
+    assert oh.vurulan(cumle) == yer
+
+
+def test_vurus_klibin_sonuna_kadar_surer():
+    """Balta "bir iki saniyede biten hızlı hareket" istenince 1,5. saniyede indi, adam kalan sürede boş durdu (31 Aralık, b5t229ac)."""
+    x = KENAN + TAVAN + BALTA + "He swings the axe upward as he strikes the wooden beam. He thinks of Mira, trapped above. Dust falls on his sleeve." + SON
+    m = oh.hareket_metni([x, KENAN + TAVAN + "He runs up the stairs." + SON], tam_yer=True)[x]
+    assert m.startswith("He swings the axe upward as he strikes the wooden beam. Blow after blow lands on the wooden beam, and the work goes on until the very last moment. ")
+    assert oh.SAKIN_TEMPO in m and "within a second or two" not in m and "Mira" not in m
+    assert "a heavy steel-head single-bladed axe with a worn wooden handle. The axe keeps exactly the same shape" in m
+
+
+def test_cekilemeyen_cumle_klibe_girmez():
+    m = oh._eylem("He opens the letter. He feels the weight of the years. She remembers the war. His hands shake. A close-up shot holds.", KENAN)
+    assert m == "He opens the letter. His hands shake. A close-up shot holds."
+    assert "feels along the wall" in oh._eylem("He opens the door. He feels along the wall for the switch.", KENAN)
+    assert oh._eylem("He hears a faint cry.", KENAN) == "He hears a faint cry."                 # tek cümle kalır
+
+
+def test_yakin_planda_kadrajin_altindaki_yazilmaz():
+    """Kilitli yakın planda metin pantolonu ve botları anlatınca görüntü yüzden bacaklara indi (31 Aralık, b5t229ac, 6-10. saniye)."""
+    x = KENAN + TAVAN + "He strikes the beam, water splashing over his boots. A close-up shot, shallow depth of field." + SON
+    y = KENAN + TAVAN + "He walks to the window. Wide shot." + SON
+    eski, yeni = (oh.hareket_metni([x, y], tam_yer=True, yakin=yk, kilitli={x})[x] for yk in ((), {x}))
+    assert all(s in eski for s in ("boots", "trousers", "floor slick", "the water lies on the left"))
+    assert not any(s in yeni for s in ("boots", "trousers", "floor", "water")) and "bright green leather strap across his chest" in yeni and "cracked window" in yeni
+
+
+def test_su_basan_ev_kuru_anlatilmaz_yonler_yuruyen_kamerada_duser():
+    x, y = (KENAN + TAVAN + e + SON for e in ("He walks to the window.", "He runs up the stairs."))
+    m = oh.hareket_metni([x, y], tam_yer=True, kilitli={y})
+    assert all("floor slick with rising flood water" in s for s in m.values())
+    assert "; the water, the wooden rafters; late afternoon sky" in m[x] and "the water lies on the left" in m[y]

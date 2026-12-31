@@ -208,7 +208,7 @@ def test_dunya_tarifi_son_karesiz_parcada_tam_yazilir(tmp_path):
     yollar = _kareler(tmp_path)
     (tmp_path / "kareler.json").write_text(json.dumps({"kareler": yollar, "sonlar": [None, yollar[0]]}))
     ilk, ikinci = (i["metin"] for i in k.isler_yap(prompt, 2, str(tmp_path / "kareler.json"), 7, "is1", str(tmp_path)))
-    for c in ("wheat field", "windmill stands on the left", "pale moon"):
+    for c in ("wheat field", "A windmill.", "pale moon"):                    # kamera yürüyor: eşyanın adı kalır, yönü düşer
         assert ilk.count(c) == 1
     assert "wheat field" in ikinci and "windmill" not in ikinci
     assert "building" not in ilk + ikinci
@@ -320,7 +320,7 @@ def test_mekan_cumlesi_her_sahnede_bir_kez_ve_kamera_gezdirilmez(tmp_path):
     isler = k.isler_yap(prompt, 3, str(tmp_path / "kareler.json"), 7, "is1", str(tmp_path))
     for i, m in zip(isler, wan.values()):
         assert i["metin"].count(k.MEKAN) == 1 and h.KAMERA_TEMPO not in i["metin"]
-        assert i["metin"].replace(k.NET + k.MEKAN, "") == m.replace(h.KAMERA_TEMPO, "")        # yer tarifi yok: tam metin de aynıdır
+        assert i["metin"].replace(k.NET + k.MEKAN, "") == m.replace(h.KAMERA_TEMPO, "") + k.SESSIZ        # yer tarifi yok: tam metin de aynıdır
 
 
 class _Tensor:
@@ -400,7 +400,7 @@ def test_yana_donen_sahnenin_klip_metninde_karede_olmayan_ay_ve_duzen_yazilmaz(t
         return [i["metin"] for i in k.isler_yap(prompt, 3, str(tmp_path / "kareler.json"), 7, "is1", str(tmp_path))]
 
     eski, yeni = metinler(), metinler(donuk=[False, True, False])
-    assert (yeni[0], yeni[2]) == (eski[0], eski[2]) and "watchtower stands on the left" in eski[1] and "full moon" in eski[1]
+    assert (yeni[0], yeni[2]) == (eski[0], eski[2]) and "The tall wooden watchtower, a small stone fountain." in eski[1] and "full moon" in eski[1]
     assert not any(x in yeni[1] for x in ("watchtower", "fountain", "moon")) and "A narrow cobbled street of tall timber houses at night." in yeni[1]
 
 
@@ -537,3 +537,45 @@ def test_bol_kartta_butun_agirliklar_bir_kez_okunur(kurulu, tmp_path, monkeypatc
     monkeypatch.setattr(k.threading, "Thread", lambda target, args, daemon: types.SimpleNamespace(start=lambda: target(*args)))
     k.onden_oku(cizim_agi=None)
     assert sira == [["m.safetensors", "x.safetensors"]]                 # önce gereken önce
+
+
+KENAN = ("A man in his mid-forties, lean and weathered, short graying hair, wearing a faded charcoal work shirt, dark denim trousers, and brown leather work boots. "
+         "Interior of a cramped attic room, plaster walls cracked, floor slick with flood water.")
+
+
+def _metinler(tmp_path, olaylar, bas=KENAN, **ek):
+    _kareler(tmp_path, len(olaylar))
+    return [i["metin"] for i in k.isler_yap(" ||| ".join(f"{bas} {e} Film look." for e in olaylar), len(olaylar), str(tmp_path / "kareler.json"), 7, "is1", str(tmp_path), **ek)]
+
+
+def test_yakin_planda_kadrajda_ne_kaldigi_yazilir(tmp_path):
+    """b5t229ac'ın 2. klibi: kamera kilitliydi ama metin botları anlatıyordu, görüntü yüzden bacaklara indi."""
+    m = _metinler(tmp_path, ["He looks up at the beam. A close-up shot, shallow depth of field.", "He holds the rope. Waist-up medium shot.",
+                             "He turns away from the window. Close-up shot.", "He walks to the window. Wide shot.",
+                             "He looks up. Close-up shot. The camera slowly pulls back to reveal the flooded room."])
+    kalan = [k.KADRAJDA.format("the face and the shoulders"), k.KADRAJDA.format("the face and the chest")]
+    assert kalan[0] in m[0] and kalan[1] in m[1] and not any("framing never changes" in x for x in m[2:4])
+    assert ["boots" in x for x in m[:4]] == [False, False, False, True] and all(x.count(k.MEKAN) == 1 for x in m)
+
+
+def test_iki_kisi_ve_insan_olmayan_kahramanin_kadraji():
+    ikili = f"{KENAN} Second character: Mira, a five-year-old girl in a red sweater. He hugs the girl. Close-up shot. Film look."
+    tek = f"{KENAN} He runs. Wide shot. Film look."
+    assert k.yakin_kalan([ikili, tek]) == {ikili: k.KADRAJDA.format("both faces")}
+    tilki = [f"A ginger fox with a white chest and black legs. A snowy forest. {e} Film look." for e in ("It looks up. Close-up shot.", "It runs. Wide shot.")]
+    assert k.yakin_kalan(tilki) == {tilki[0]: ""}
+
+
+def test_yerinde_durup_aletle_vuranda_kamera_kilitlenir(tmp_path):
+    vuran = "He swings the axe upward as he strikes the wooden beam. A tracking shot keeps pace with the action."
+    m = _metinler(tmp_path, [vuran, "He runs across the attic and swings the axe at the door. A tracking shot keeps pace with the action.", "He runs. A tracking shot follows."])
+    assert [k.KILIT in x.lower() for x in m] == [True, False, False] and "tracking" not in m[0] and "Blow after blow lands on the wooden beam" in m[0]
+
+
+def test_konusmayanin_klibinde_ses_yalniz_ortamdir(tmp_path):
+    """Model görüntüyle birlikte ses de üretiyor; metin sesi anlatmayınca kişi konuşuyormuş gibi dudağını oynattı (b5t229ac, 2-5. saniye)."""
+    olay = ["He opens the yellow crystal box.", "He whispers her name.", "He laughs.", "He sits beside the neighbour."]
+    assert [k.SESSIZ in x for x in _metinler(tmp_path, olay)] == [True, False, False, True]
+    ses = {"kisi": {"kim": "kahraman", "ses": "erkek_genc1", "ad": ""}, "soz": "Gel.", "satir": 0, "sira": 0, "ses": "a.wav"}
+    konusan = _metinler(tmp_path, olay, konusma=[ses])[0]
+    assert k.SESSIZ not in konusan and konusan.count("<AUDCAP>") == 1
