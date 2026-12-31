@@ -739,6 +739,19 @@ test("dünyada solda duran eşya açılışta ortada çizilmez; sonraki sahne, b
   for (const x of ["The crack stands in the center, splitting the floor", "Dust swirls around the column in the center", "The column stands firm, dust settling in the center"]) assert.ok(yaz(x).includes(x), yaz(x));
 });
 
+test("içine eğildiği tekne avuç içi kadar değildir, teknenin içi oda sayılmaz, ipin yönü tekneye döner, kum tanesi cümlesi düşer", () => {
+  const KIYI = "A coastal village shore with jagged dark rocks and wet sand. The crashing white waves lie on the left, the broken wooden boat stands on the right. A heavy grey sky, soft daylight";
+  const TEKNE = { ad: "the small wooden boat", tarif: "a small, battered wooden boat with peeling white paint and salt-crusted edges, palm-sized in scale relative to the man" };
+  const film = (iki, nesne = TEKNE) => olc({ ...paket({ dunya: KIYI, nesne }), sahneler: ["He hauls the thick rope hand over hand, heels digging into the wet sand from right to left toward the small wooden boat. A single grain of sand rests on the dark wool of his trouser", iki, "He sits on the wet sand beside the small wooden boat, shoulders dropping"].map((x, i) => ({ yer: "", ara: "", seslendirme: paket().sahneler[i].seslendirme, prompt: `${x}. Waist-up medium tracking shot, 35mm lens` })) }, "duygu", "Yaşlı balıkçı kırık tekneyi halatla kıyıya bağlar");
+  const x = film("He leans deeply into the small wooden boat, back bending, eyes searching the dark interior"), ilk = x.sahneler[0].prompt;
+  assert.ok(/Key object: the small wooden boat, a small, battered wooden boat with peeling white paint and salt-crusted edges\./.test(ilk), ilk);
+  assert.ok(ilk.includes("into the wet sand from left to right toward the small wooden boat") && !/grain of sand/.test(ilk), ilk);
+  assert.ok(!x.kusurlar.some((k) => /iç mekânda/.test(k)), String(x.kusurlar));
+  assert.match(film("He lifts the small wooden boat to his eyes, brows tight").sahneler[0].prompt, /palm-sized/);
+  assert.match(film("He leans into the toy wooden boat, brows tight", { ...TEKNE, ad: "the toy wooden boat" }).metin, /palm-sized/);
+  assert.ok(film("He walks down the dim corridor, shoulders heaving").kusurlar.some((k) => /iç mekânda/.test(k)));
+});
+
 test("hayvanın bel üstü çekimi 'medium' olur, 'medium' iki kez yazılmaz", () => {
   const kartal = (cekim) => olc({ ...paket({ karakter: "An ancient golden eagle, sharp amber eyes, dark brown feathers, a small pale scar above the left eye", dunya: "A mountain pass, a wooden bridge lies on the left, grey cliffs stand on the right, soft daylight" }), sahneler: [0, 1, 2].map((i) => ({ yer: "", ara: "", seslendirme: paket().sahneler[i].seslendirme, prompt: `The eagle dives past the cliffs, wings beating hard. ${cekim} captures the motion` })) }, "doga", "Kartal vadiyi geçer").sahneler[0].prompt;
   for (const x of ["Medium waist-up shot", "A waist-up medium shot", "A medium waist-up tracking shot", "Waist-up shot"]) {

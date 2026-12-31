@@ -263,6 +263,39 @@ export function esyaninAdi(p) {
 const ISIK_VEREN = /\b(?:lamps?|lanterns?|candles?|fires?|flames?|embers?|coals?|torch(?:es)?|bulbs?|moon|sun|stars?|eyes?|windows?|screens?|crystals?|orbs?|neon|signs?|metal|iron|glass|lava|fireflies|firefly|jellyfish|sky|horizon|portals?|runes?|spheres?)\b/i;
 const VURAN_ISIK = /(^|[.!?]\s+)((?:the|his|her|its|their|a|an)\s+(?:[\w'’-]+\s+){0,4}?[\w'’-]+)\s+glow(s?)\s+(?:(?:softly|gently|warmly|faintly|quietly)\s+)?(?:in|under)\s+(?=the\s+(?:[\w-]+\s+){0,3}(?:light|candlelight|sunlight|lamplight|moonlight|firelight|daylight)\b)/gi;
 export const yansiyanIsik = (p) => (Array.isArray(p?.sahneler) ? { ...p, sahneler: p.sahneler.map((x) => (typeof x?.prompt === "string" ? { ...x, prompt: x.prompt.replace(VURAN_ISIK, (m, bas, ne, tek) => (ISIK_VEREN.test(ne) ? m : `${bas}${ne} ${tek ? "is" : "are"} lit by `)) } : x)) } : p);
+// "Fırtına dindiğinde balıkçı sepetteki yavruya sarılır", oysa dünya "under a relentless storm, with sea spray misting the air": dünya her sahneye girdiği için
+// finalde de fırtına çizilir (31 Aralık). Finalde dinen hava dünyadan çıkar, onu önceki dış sahneler kendi cümlesiyle söyler. Islak zemin ve gri gök kalır.
+const DINDI = /(?<!\p{L})(?<!(?:iç|kalb|yüreğ|ruh|zihn|kafas|göğs|gözler|aralar)\p{L}{1,2}[dt][ae]ki\s)(?:fırtına|yağmur|sağanak|tipi|kar(?: yağışı)?)\s+(?:nihayet\s+|sonunda\s+|artık\s+)?(?:din|kesil|durul|dur|bit)(?:ince|unca|di|du|ti|er|ir|ur|iyor|uyor|miş|muş|diğinde|duğunda|tiğinde)(?!\p{L})/iu;
+const DINDI_EN = /\b(?:storm|rain|downpour|blizzard|snowfall)\s+(?:(?:has|have|had)\s+)?(?:now\s+|finally\s+)?(?:subsided|passed|ended|stopped|cleared|calmed|eased|died\s+down)\b|\bafter\s+the\s+(?:storm|rain|downpour|blizzard)\b/i;
+const YAGAN = "storm|thunderstorm|rainstorm|rain|downpour|blizzard|snowstorm|snowfall";
+const HAVA_EKI = [
+  /,?\s*(?:\s(?:with|and)\s+)?(?:the\s+)?(?:(?:heavy|driving|thick|cold|fine|hard|relentless|salty)\s+)*(?:sea\s+spray|spray|rain|sleet|raindrops|hail|snow|snowflakes)\s+(?:misting|lashing|pouring|falling|whipping|driving|beating|streaking|pounding|filling|hammering|blowing|swirling|drumming)\b[^,.;]*/gi,
+  new RegExp(`\\s+(?:under|in|during|amid)\\s+(?:(?:an?|the)\\s+)?(?:[\\w-]+,?\\s+){0,3}?(?:${YAGAN})\\b(?!\\s+(?:clouds?|sky|light))`, "gi"),
+];
+const YAGIS_CUMLESI = new RegExp(`^(?:(?:an?|the)\\s+)?(?:[\\w-]+,?\\s+){0,3}?(?:${YAGAN})\\s+(?!clouds?\\b|sky\\b|and\\b|drains?\\b)[a-z]+s\\b`, "i");
+const YAGAN_VAR = new RegExp(`\\b(?:${YAGAN})\\b(?!\\s+(?:puddles|drains?|barrels?|gutters?)|-)`, "i");
+const FIRTINA_SAHNESI = { storm: "A storm rages, hard wind driving through the air.", rain: "Heavy rain pours down.", snow: "Thick snow whips through the air." };
+export function dinenHava(p) {
+  const s = Array.isArray(p?.sahneler) ? p.sahneler : [], son = s.at(-1);
+  if (s.length < 2 || typeof p.dunya !== "string" || /^\s*(?:the\s+|an?\s+)?(?:interior|inside)\b/i.test(p.dunya) || !(DINDI.test(String(son?.olay || "")) || DINDI_EN.test(String(son?.prompt || "")))) return p;
+  if (!YAGAN_VAR.test(p.dunya) && !/\b(?:stormy|rainy)\b/i.test(p.dunya)) return p;
+  const soz = `${son?.olay || ""} ${son?.prompt || ""}`, tur = /(?<!\p{L})(?:tipi|kar(?: yağışı)?)(?!\p{L})|\b(?:blizzard|snowstorm|snowfall)\b/iu.test(`${soz} ${p.dunya}`) ? "snow" : /(?<!\p{L})(?:yağmur|sağanak)|\b(?:rain|downpour)\s+(?:has|have|had|stop|end)/iu.test(soz) ? "rain" : "storm";
+  // "A sudden downpour creates splashing puddles on the uneven stones": yağmurun kendi cümlesi bütünüyle düşer, yer söylüyorsa kalır.
+  const yagissiz = p.dunya.split(/(?<=[.!?])\s+/).filter((c, i) => !i || !YAGIS_CUMLESI.test(c) || /\bon\s+the\s+(?:left|right)\b/i.test(c)).join(" ");
+  const dunya = HAVA_EKI.reduce((m, r) => m.replace(r, ""), yagissiz).replace(/\bstorm\s+(?=clouds?\b)/gi, "").replace(/\b(an?\s+)?(?:stormy|rainy)(?:,\s*|\s+)(?=([a-z]))/gi, (_, bir, h) => (bir ? `${bir[0]}${/[aeiou]/i.test(h) ? "n" : ""} ` : ""));
+  // Yağış cümlenin kendisiyse ("A violent storm rages over the cliffs") sökülünce cümle bozulur: dokunulmaz.
+  if (YAGAN_VAR.test(dunya) || /\b(?:is|are|with|and|under|a|an|the)\s*[.,;]|(?:^|[.]\s*)[,;]/i.test(dunya)) return p;
+  return {
+    ...p, dunya,
+    sahneler: s.map((x, i) => {
+      const metin = String(x?.prompt || "");
+      if (!metin) return x;
+      if (i === s.length - 1) return DINDI_EN.test(metin) || /\bcalm|\bstill\s+(?:air|sea|water)\b/i.test(metin) ? x : { ...x, prompt: metin.replace(/(?<=[.!?])\s+|$/, (b) => ` The ${tur === "snow" ? "snow" : tur} has passed, the air is still.${b}`) };
+      if (/^\s*(?:the\s+)?in(?:side|terior)\b/i.test(String(x?.yer || "")) || /\b(?:storm\w*|wind|gusts?|rain\w*|spray|downpour|blizzard|snow\w*)\b/i.test(metin)) return x;
+      return { ...x, prompt: metin.replace(/(?<=[.!?])\s+|$/, (b) => ` ${FIRTINA_SAHNESI[tur]}${b}`) };
+    }),
+  };
+}
 // Yazar tarz satırını her prompt'un sonuna kopyalayınca aynı cümle iki kez gidiyor, sahnenin payından 160 harf yiyordu.
 export function tarzKopyasiz(p, gorsel) {
   const bas = String(gorsel || "").split(",")[0].trim().toLowerCase();
@@ -370,4 +403,4 @@ const KISI_KOKLERI = ["iki(?=\\s)", "üç(?=\\s)", "köpe[kğ]", "kedi", "kurt(?
 /** Eski cümlede olup yenisinde olmayan ilk kişi ya da sayı; hepsi duruyorsa "". */
 export const kisisiDusen = (eski, yeni) => KISI_KOKLERI.map((r) => kucuk(eski).match(r)?.[0]).find((x, i) => x && !KISI_KOKLERI[i].test(kucuk(yeni))) || "";
 
-export const MANTIK_KURALLARI = [sayiliCogul, COGUL_AD, dusmusHali, DUSTUGU_YER, String(yatanYer), DUZ_YER, tekMercek, esyaninAdi, BOY_SIFATI, devKaldiran, DEV_YUK, YUK_ALETI, EL_KADAR, sariliUcan, KUS_TR, KUSUN, ARADA, ...KANAT_SARAN, KUS_UCAR, KENDI_UCAR, IYILESIR, String(eldeYonsuz), EL_ISI_YONU, BASKA_OZNE, YER_DEGISTIREN, KISITLI, kimyasalli, ZEHIR, KATILAN, YENEN, KATAR, ONLEYEN, kirilanEsya, JSON.stringify(KIRAR.map(String)), ONARIR, BOZUK, PARCA, BASKASI, geriGelen, parcaPlani, RENK, MALZEME, KIRILMAZ, sorulupGorunmeyen, JSON.stringify(ISLER), MECAZ, ATAR, sonukLamba, SONUK, yananLamba, YAKAR, kamerasiz, KAMERALI, ipliksiz, DIKIS_IPLIGI, hayvanEsyasi, HAYVANIN, HAYVAN_ESYASI, hayvanKadraji, YERDEKI, YUKARIDA, ALCALDI, BEL_USTU, bacakKadraji, tarzKopyasiz, verilenParca, hayvaninAdi, yansiyanIsik, ISIK_VEREN, VURAN_ISIK, YAN_HAYVAN, ADSIZ_HAYVAN, PARCA_ADI, USTU, BAGLI, BEDENI, BASKASINA, yonsuzDuran, DURAN_YON, BACAK_ISI, BINEN, SUDA, guvertede, TEKNELI, TEKNE, GUVERTE, takiliCark, TAKILI, DONEN, yanindaOlan, UZAKTAKI, YAN_CANLILAR, CIFT_OLAY, YAN_INSAN, kisisiDusen].map(String);
+export const MANTIK_KURALLARI = [String(dinenHava), DINDI, DINDI_EN, HAVA_EKI.join(), YAGIS_CUMLESI, YAGAN_VAR, JSON.stringify(FIRTINA_SAHNESI), sayiliCogul, COGUL_AD, dusmusHali, DUSTUGU_YER, String(yatanYer), DUZ_YER, tekMercek, esyaninAdi, BOY_SIFATI, devKaldiran, DEV_YUK, YUK_ALETI, EL_KADAR, sariliUcan, KUS_TR, KUSUN, ARADA, ...KANAT_SARAN, KUS_UCAR, KENDI_UCAR, IYILESIR, String(eldeYonsuz), EL_ISI_YONU, BASKA_OZNE, YER_DEGISTIREN, KISITLI, kimyasalli, ZEHIR, KATILAN, YENEN, KATAR, ONLEYEN, kirilanEsya, JSON.stringify(KIRAR.map(String)), ONARIR, BOZUK, PARCA, BASKASI, geriGelen, parcaPlani, RENK, MALZEME, KIRILMAZ, sorulupGorunmeyen, JSON.stringify(ISLER), MECAZ, ATAR, sonukLamba, SONUK, yananLamba, YAKAR, kamerasiz, KAMERALI, ipliksiz, DIKIS_IPLIGI, hayvanEsyasi, HAYVANIN, HAYVAN_ESYASI, hayvanKadraji, YERDEKI, YUKARIDA, ALCALDI, BEL_USTU, bacakKadraji, tarzKopyasiz, verilenParca, hayvaninAdi, yansiyanIsik, ISIK_VEREN, VURAN_ISIK, YAN_HAYVAN, ADSIZ_HAYVAN, PARCA_ADI, USTU, BAGLI, BEDENI, BASKASINA, yonsuzDuran, DURAN_YON, BACAK_ISI, BINEN, SUDA, guvertede, TEKNELI, TEKNE, GUVERTE, takiliCark, TAKILI, DONEN, yanindaOlan, UZAKTAKI, YAN_CANLILAR, CIFT_OLAY, YAN_INSAN, kisisiDusen].map(String);
