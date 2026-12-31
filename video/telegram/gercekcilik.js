@@ -113,7 +113,7 @@ const SERT_GOK = /\b(?:storm\w*|torrential|driving rain|heavy rain|blizzard|over
 const ACIK_GOK = /\bclear (?:[\w-]+ )?sk(?:y|ies)\b|(?<!\b(?:dark|slate|steel|charcoal|grey|gray|leaden)[\s-])\bblue sk(?:y|ies)\b|\bsunny\b/i;
 const SICAK_KAYNAK = /\b(?:warm\w*|amber|golden|orange|sunset|sunrise|sun|sunlight|sunlit|fire(?:s|light|lit|place|places)?|flames?|embers?|candle(?:s|light|lit)?|lanterns?|lamp(?:s|light|lit)?|torch(?:es|light|lit)?|sunshine|hearth|furnace|forge|lights)\b/i, TARZ_SICAK = /(,\s*soft )warm(?= light\b)/i;
 // "Pale grey morning sky ... a muted blue-grey color palette" altında da (31 Aralık, 76. deneme): soğuk renkli dünyada yüze sıcak ışık vurmaz.
-const SOGUK_ISIK = /\b(?:cool|cold|bluish|blue(?:-gr[ae]y)?|gr[ae]y-blue)(?:[- ]toned)?\s+(?:(?:natural|moody|dim|diffused|misty)\s+)?(?:colou?r\s+)?(?:light(?!\s+(?:breeze|wind|rain|mist|snow))|palette|tones|atmosphere)\b/i;
+const SOGUK_ISIK = /\b(?:cool|cold|bluish|blue(?:-gr[ae]y)?|gr[ae]y-blue)(?:[- ]toned)?,?\s+(?:(?:natural|moody|dim|diffused|misty|desaturated|muted|subdued)\s+)?(?:colou?r\s+)?(?:light(?!\s+(?:breeze|wind|rain|mist|snow))|palette|tones|atmosphere)\b/i;
 export const tarzIsigi = (gorsel, dunya, gece) => {
   const kapaliYer = /^interior\b/i.test(dunya) || YERALTI.test(String(dunya).split(/\.\s/)[0]);
   if (gece || kapaliYer || ((KAPALI.test(dunya) || SERT_GOK.test(dunya)) && !ACIK_HAVA.test(dunya))) gorsel = gorsel.replace(TARZ_GUNESI, "$1motivated natural light");

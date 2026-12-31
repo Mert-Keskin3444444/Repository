@@ -723,7 +723,9 @@ export function esyaDurusu(p) {
   if (!Array.isArray(p?.sahneler) || typeof p.dunya !== "string") return p;
   const yerler = p.sahneler.map((x) => String(x?.yer || "").replace(/\s+/g, " ").trim()), duruslar = yerler.map((y) => y.match(DURUS)), ilk = duruslar.find(Boolean);
   const ayni = (m) => m && m[1].toLowerCase() === ilk[1].toLowerCase();
-  if (!ilk || duruslar.filter(ayni).length < 2 || !new RegExp(`\\b${ilk[2]}\\b`, "i").test(p.dunya)) return p;
+  // Düzeltme turu onu tek sahnede bıraktı: eşya başka sahnede de anılıyorsa duruş yine bütün filmindir.
+  const esya = ilk?.[1].match(/^(?:the|an?)\s+(?:[\w-]+\s+)*?([\w-]+)\s+(?:lies|rests|stretches|leans|hangs|stands|sits)\b/i)?.[1], baskada = esya && p.sahneler.some((x, i) => !duruslar[i] && new RegExp(`\\b${esya}\\b`, "i").test(String(x?.prompt || "")));
+  if (!ilk || (duruslar.filter(ayni).length < 2 && !baskada) || !new RegExp(`\\b${ilk[2]}\\b`, "i").test(p.dunya)) return p;
   const cumle = `${ilk[1][0].toUpperCase()}${ilk[1].slice(1)}.`, uzun = `${p.dunya} ${cumle}`.split(/\s+/).length > 62;
   return { ...p, dunya: uzun || p.dunya.toLowerCase().includes(ilk[1].toLowerCase()) ? p.dunya : `${p.dunya.replace(/([^.!?])\s*$/, "$1.")} ${cumle}`, sahneler: p.sahneler.map((x, i) => (ayni(duruslar[i]) ? { ...x, yer: "" } : x)) };
 }

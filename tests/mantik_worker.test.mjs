@@ -879,6 +879,9 @@ test("yer alanına yazılan eşyanın duruşu dünyanın cümlesi olur, sahne ba
   const x = f([`${DURUR}.`, `Elsewhere, ${DURUR.toLowerCase()}`, `${DURUR}.`]);
   assert.equal(x.dunya, `${GOL}. ${DURUR}.`);
   assert.deepEqual(x.sahneler.map((y) => y.yer), ["", "", ""]);
+  // Düzeltme turu duruşu yalnız ilk sahnede bıraktı, merdiven ikinci sahnede de anılıyor.
+  const tek = esyaDurusu({ dunya: GOL, sahneler: [{ yer: `${DURUR}.`, prompt: "He crawls." }, { yer: "", prompt: "The ice beneath the ladder groans." }, { yer: "", prompt: "He smiles." }] });
+  assert.ok(tek.dunya.endsWith(`${DURUR}.`) && tek.sahneler[0].yer === "", tek.dunya);
   // Tek sahnedeki duruş, dünyada olmayan zemin ve gerçek yer kalır.
   for (const y of [["", `${DURUR}.`, ""], ["", "A steep wooden ladder leans against the terracotta tiles.", "A steep wooden ladder leans against the terracotta tiles."], ["", "Inside the narrow stone passage", "Inside the narrow stone passage"], ["Elsewhere, on the far shore of the frozen lake", "Elsewhere, on the far shore of the frozen lake", ""]]) assert.deepEqual(f(y).sahneler.map((z) => z.yer), y);
   assert.equal(esyaDurusu(undefined), undefined);
