@@ -389,6 +389,13 @@ test("kuzuya bağlanan atkı kahramanın boynunda ikinci kez çizilmez: tariften
     film("She ties the violet scarf to the branch.", undefined, KIZ.replace(" wrapped loosely around her neck", "")),
     film("She hauls the rope upward.", undefined, KIZ, "the rope"),
   ]) assert.deepEqual(verilenParca(p), p);
+  // Atkı sahibinin üstünde kalan işte verilmiş sayılmaz (denetim, #826).
+  for (const is of [
+    "She pulls the scarf tighter", "She pulls the scarf over her nose against the dust", "She pulls the scarf", "She pulls the scarf to the side", "She wraps the scarf around the lower half of her face", "She wraps the scarf over the nose and mouth",
+    "The scarf is wrapped tightly around her face", "She throws the scarf back over her shoulder", "She loops the scarf around the back of her head", "She holds the scarf to the light", "She uses the scarf",
+  ]) assert.deepEqual(verilenParca(film(`${is}.`, "She walks on.")), film(`${is}.`, "She walks on."), is);
+  for (const is of ["She ties the violet scarf to the branch", "She wraps the scarf around the lamb", "She throws the scarf over the edge", "She takes off the scarf", "She tears the scarf into strips", "She uses the scarf as a rope", "The scarf is tied to its collar"])
+    assert.doesNotMatch(verilenParca(film(`${is}.`, "She walks on.")).karakter, /scarf/, is);
 });
 
 test("adıyla anılmayan yavru kedi adını alır; adı geçen sahne, iki hayvanlı film ve dev yaratık kalır", () => {
@@ -407,5 +414,5 @@ test("ışığın vurduğu kutu kendisi ışık saçmaz; fener, köz, göz, kris
 
 test("içkili, kumarlı, sigaralı konu aday olamaz; benzeyen gündelik sözler kalır", () => {
   for (const x of ["Osmanlı meyhanesinde hamal fıçıyı iki çırakla tutar.", "Kumarhanede son parasını koyan adam", "Sarhoş kaptan gemiyi kayalara sürer.", "Birasını döken garson", "ŞARAP mahzeninde kaybolan çocuk", "Sigarasını ormana atan sürücü"]) assert.ok(kisitliKonu(x), x);
-  for (const x of ["Kumaral kız esrarengiz kutuyu açar.", "2000 rakımda biraz su arayan dağcı", "Sigara böreği saran nine", "Şarap rengi yelkeni diken terzi", "Birader kardeşini kurtarır.", "Çocuk kumsalda fıçıyı iter.", "Rakibini kurtaran boksör"]) assert.ok(!kisitliKonu(x), x);
+  for (const x of ["Kumaral kız esrarengiz kutuyu açar.", "2000 rakımda biraz su arayan dağcı", "Sigara böreği saran nine", "Şarap rengi yelkeni diken terzi", "Birader kardeşini kurtarır.", "Çocuk kumsalda fıçıyı iter.", "Rakibini kurtaran boksör", "Şarapnel yarası olan asker", "Konağın esrarını çözen torun"]) assert.ok(!kisitliKonu(x), x);
 });
