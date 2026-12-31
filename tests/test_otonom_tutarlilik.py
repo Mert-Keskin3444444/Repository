@@ -1340,6 +1340,28 @@ def test_yandaki_yatmiyorsa_sahne_sirasi_degismez():
         assert k.yatanin_yaninda(KOSUCU, f"{olay} Wide shot.", ikinci) == ("", "")
 
 
+def test_kahraman_once_hareket_ederse_yatan_yan_karakter_yine_basa_alinir():
+    """"He stops and looks back. The rival lies on the slick track." iki rakip çizdirdi; yatan önce, kahraman adıyla ardından yazılınca iki tohumda da tek rakip (31 Aralık)."""
+    def metin(ozel, ucuncu="", ikinci=RAKIP):
+        return k.sahne_promptu(f"{KOSUCU} A quiet wide place.", ozel, "Film look.", ikinci=ikinci, ucuncu=ucuncu)
+    olay, yeni = "The rival lies on the slick track, clutching his knee.", "The man with short dark hair stops and looks back over his shoulder."
+    m = metin(f"He stops and looks back over his shoulder. {olay} Rain falls hard. Medium wide shot.")
+    assert f"{olay} {yeni} " in m and m.count(olay) == 1 and "He stops and looks back" not in m and m.index("act in this shot") < m.index(olay) and "Rain falls hard." in m
+    assert yeni not in metin(f"He stops and looks back over his shoulder. {olay} Close-up of the face.")
+    assert yeni not in metin(f"He stops and looks back over his shoulder. {olay} Medium wide shot.", "the coach, a man of sixty with grey hair, wearing a black coat.")
+
+
+@pytest.mark.parametrize("olay, sonuc", [
+    ("The man sprints past the rival. The rival lies on the track.", "The man with short dark hair sprints past the rival."),
+    ("He kneels beside the rival. The rival lies on the track.", "The man with short dark hair kneels beside the rival.")]
+    + [(x, "") for x in ("He pushes the rival. The rival lies on the track.", "He carries his rival to the bench. The rival lies on the bench.", "She smiles. The rival lies on the track.", "Rain falls. The rival lies on the track.",
+                         "The man's shoes splash. The rival lies on the track.", "The man and the rival collide. The rival lies on the track.", "He stops. The rival stands on the track.", "He stops. He lies on the track.",
+                         "He stops. He turns. The rival lies on the track.", "He stops.", "The rival lies on the track. He stops.")])
+def test_yalniz_kahramanin_kendi_isi_yatanin_ardina_gecer(olay, sonuc):
+    assert k.once_kahraman(KOSUCU, f"{olay} Wide shot.", RAKIP)[2] == sonuc
+    assert k.once_kahraman(KOSUCU, f"{olay} Wide shot.", "the dog, a large shaggy grey dog.") == ("", "", "")
+
+
 def test_ayakta_ya_da_oturarak_uyuyan_yere_yatirilmaz():
     for bas, olay in (("A man in a grey coat.", "He sleeps standing, forehead against the wall."), ("A man in a grey coat.", "He sleeps in the driver's seat."),
                       ("A barn owl with white feathers.", "The owl sleeps on a branch."), ("A grey horse with a white mane.", "The horse sleeps in the stable.")):

@@ -1475,6 +1475,40 @@ def test_kesim_yuzu_istenen_plana_getirir_esyayi_kesmez(no, yuz, kalacak, oran):
     assert all(sol <= b[0] + 6 and b[2] - 6 <= sag and ust <= b[1] + 10 and b[3] - 10 <= alt for b in kalacak if b[3] < 630)
 
 
+def test_calisan_eller_ve_isledigi_sey_kesilmez():
+    """Fırıncı provası (31 Aralık): hamur yoğurma karesi yüze yaklaşınca hamurun yarısı, örgü çöreğin karesinde ellerin ikisi de kadrajdan çıktı."""
+    yogurma, eller = [164, 151, 254, 256], [[153, 512, 247, 584], [228, 503, 299, 575]]
+    assert k.yaklasma_kutusu(352, 640, 2, yogurma, [])[3] < 592                                 # hamurun altı 592'de
+    sol, ust, sag, alt = k.yaklasma_kutusu(352, 640, 2, yogurma, [], eller=eller)
+    assert alt >= 610 and sol <= 130 and sag >= 320 and ust <= 151 - 50
+    orgu, el = [152, 133, 275, 271], [[221, 443, 327, 542]]
+    assert k.yaklasma_kutusu(352, 640, k.YAKIN_YUZ, orgu, [])[3] < 480
+    sol, ust, sag, alt = k.yaklasma_kutusu(352, 640, k.YAKIN_YUZ, orgu, [], eller=el)
+    assert alt >= 570 and sag >= 348 and (alt - ust) / 640 < 0.92
+    assert k.yaklasma_kutusu(352, 640, k.YAKIN_YUZ, [148, 71, 214, 179], [], eller=[[150, 560, 210, 620]]) is None      # sığmıyorsa kare bütün kalır
+
+
+@pytest.mark.parametrize("olay, calisir", [
+    ("She kneads a ball of dough on the wooden table. Medium shot.", True), ("She braids three strands of dough into a loaf. Close-up.", True), ("He holds the old key in the light. Close-up.", True),
+    ("He looks at the ring in his left palm. Close-up.", True), ("He ties the ribbon. Close-up.", True), ("He repairs the watch. Close-up.", True), ("He holds his breath. Close-up.", False),
+    ("She holds back tears. Close-up.", False), ("He stares at the storm. Medium shot.", False), ("A woman with a long braid smiles. Close-up.", False)])
+def test_isin_ellerde_gectigi_olaydan_anlasilir(olay, calisir):
+    assert k.eliyle_calisir(olay) is calisir
+
+
+def test_eller_yalniz_is_ellerdeyken_aranir(monkeypatch):
+    from PIL import Image
+
+    def bul(g, soz):
+        return [(0.6, [164, 151, 254, 256])]
+    kare, eller = Image.new("RGB", (352, 640)), lambda g: [[153, 512, 247, 584], [228, 503, 299, 575]]
+    kareden = []
+    monkeypatch.setattr(Image.Image, "crop", lambda g, kutu: kareden.append(kutu) or g)
+    k.yaklastir(kare, 2, bul, k.INSAN_YUZU, [])
+    k.yaklastir(kare, 2, bul, k.INSAN_YUZU, [], eller=eller)
+    assert kareden[0][3] < 592 < 610 <= kareden[1][3]
+
+
 def test_yatay_kare_kesilmez():
     assert k.yaklasma_kutusu(1280, 704, 2, [600, 200, 680, 290], []) is None
 
