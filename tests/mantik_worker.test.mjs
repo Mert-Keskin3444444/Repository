@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
-import { bacakKadraji, geriGelen, guvertede, hayvanEsyasi, hayvanKadraji, hayvaninAdi, ipliksiz, kamerasiz, kimyasalli, kirilanEsya, kisisiDusen, kisitliKonu, sariliUcan, parcaPlani, sonukLamba, sorulupGorunmeyen, takiliCark, tarzKopyasiz, verilenParca, yananLamba, yanindaOlan, yansiyanIsik, yonsuzDuran } from "../video/telegram/mantik.js";
+import { bacakKadraji, geriGelen, guvertede, hayvanEsyasi, hayvanKadraji, hayvaninAdi, ipliksiz, kamerasiz, kimyasalli, kirilanEsya, kisisiDusen, kisitliKonu, devKaldiran, sariliUcan, parcaPlani, sonukLamba, sorulupGorunmeyen, takiliCark, tarzKopyasiz, verilenParca, yananLamba, yanindaOlan, yansiyanIsik, yonsuzDuran } from "../video/telegram/mantik.js";
 
 const KAYNAK = new URL("../video/telegram/cloudflare_worker.js", import.meta.url);
 const kopya = join(tmpdir(), `mantik_worker_${process.pid}.mjs`);
@@ -441,4 +441,15 @@ test("kanadı yeni sarılan ya da kırık kuş aynı filmde uçmaz; iyileşirse,
   const [okunan] = await groqla(hakem, () => hikayeOku(ENV(), KONUSU, film("Balıkçı kayalara diz çöker.", SARAR, UCAR), "duygu", [], 9000));
   assert.deepEqual(okunan.kusurlar, ["olmaz"]);
   assert.match(okunan.notlar[0], /yeni sarılmış kuş birkaç saniye sonra uçamaz/);
+});
+
+test("dev sütunu, kayayı kimse çıplak elle kaldıramaz; omuzla tutmak, itmek, makara, robot ve küçük taş olur", async () => {
+  const film = (olay) => ({ sahneler: [{ olay: "Usta tozu siler.", seslendirme: "Usta durdu." }, { olay, seslendirme: "Usta durdu." }] });
+  const KALDIRIR = "Seksen yaşındaki mermer ustası, dev sütunu ağır ağır kaldırırken zemindeki tozların sızdığını fark eder.";
+  assert.equal(devKaldiran("Mermer ustası sütunu yerine oturtur", film(KALDIRIR)), KALDIRIR);
+  assert.ok(devKaldiran("Çoban yolu açar", film("Çoban devasa kayayı iki eliyle havaya kaldırır.")));
+  for (const [konu, x] of [
+    ["", "Usta dev sütunu makarayla yavaşça kaldırır."], ["", "Arkeolog sarsılan dev sütunu omuzlayarak tutar."], ["", "Kemerin altındaki küçük kızın üstündeki taşı kaldırır."], ["", "Çocuklar devasa kapıyı omuzlarıyla iter."],
+    ["Robot işçi tapınağı onarır", KALDIRIR], ["", "Usta dev sütunun yanında elini kaldırır."], ["", "Usta dev sütunu görünce kollarını kaldırır."], ["", "Adam dev kayayı kaldıramaz, geri çekilir."], ["", "Turist dev heykelin önündeki kaldırımda oturur."],
+  ]) assert.equal(devKaldiran(konu, film(x)), "", x);
 });

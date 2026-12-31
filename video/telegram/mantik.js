@@ -167,6 +167,15 @@ export function sariliUcan(konu, hikaye) {
   const ilk = olay.findIndex((x) => KANAT_SARAN.test(x)), sonra = ilk < 0 && !KANAT_SARAN.test(k) ? -1 : olay.findIndex((x, i) => i > ilk && KUS_UCAR.test(x));
   return sonra < 0 ? "" : String(hikaye.sahneler[sonra].olay || "").trim();
 }
+// "Seksen yaşındaki usta dev sütunu ağır ağır kaldırırken" (31 Aralık): tonlarca ağırlığı çıplak elle hiç kimse kaldıramaz. Devrileni omuzuyla tutmak, itmek ve
+// makara, halat, kaldıraç kullanmak olur; güçlü yaratık, robot ve büyü de olur.
+const DEV_YUK = /(?<!\p{L})(?:dev|devasa|koca(?:man)?|tonluk|tonlarca)\s+(?:\p{L}+\s+){0,2}?(?:sütun(?:u|ları)|heykel(?:i|leri)|kaya(?:yı|ları)|anıt(?:ı|ları)|obeliski|(?:taş|mermer|granit)\s+blo(?:ğu|kları))\s+(?:(?!\p{L}+[ıiuü]n[ıiuü]\s)\p{L}+\s+){0,4}?(?:kaldır(?!ım|aç|am)|sırtla(?!n))\p{L}*/u;
+const YUK_ALETI = /makara|kaldıraç|manivela|levye|halat|vinç|kriko|palanga|zincir|rampa|tomruk|(?<!\p{L})(?:fil|öküz|at)(?:ler|lar)?(?!\p{L})|robot|(?<!\p{L})dev(?=\s+(?:adam|yaratık|goril|ayı))|ejderha|büyü(?!k)|sihir|süper|tanrı|herkül|mitoloj|kaldıramaz|kaldıramı/u;
+/** İnsanın çıplak elle dev bir sütunu, kayayı kaldırdığı olay; yoksa "". */
+export function devKaldiran(konu, hikaye) {
+  if (YUK_ALETI.test(kucuk([konu, ...(hikaye?.sahneler || []).map((x) => x?.olay)].join(" ")))) return "";
+  return String((hikaye?.sahneler || []).find((x) => DEV_YUK.test(kucuk(x?.olay)))?.olay || "").trim();
+}
 // "They crouch from left to right toward the sealed door": yön kalıbı çömelmiş, diz çökmüş, duran kişiye de yazılmış. Yürümeyen kişi hedefe bakar.
 const DURAN_YON = /\b(crouch(?:es)?|kneels?|squats?|stands?|sits?)\s+from\s+(?:left\s+to\s+right|right\s+to\s+left)\s+(?:in)?to(?:wards?)?\s+(?=(?:the|a|an|his|her|their)\s)/gi;
 // "He kneels on the rocks, struggling to wrap the old net around the bird from right to left toward the sea", "He saws a sliver of wood from left to right
@@ -294,4 +303,4 @@ const KISI_KOKLERI = ["iki(?=\\s)", "üç(?=\\s)", "köpe[kğ]", "kedi", "kurt(?
 /** Eski cümlede olup yenisinde olmayan ilk kişi ya da sayı; hepsi duruyorsa "". */
 export const kisisiDusen = (eski, yeni) => KISI_KOKLERI.map((r) => kucuk(eski).match(r)?.[0]).find((x, i) => x && !KISI_KOKLERI[i].test(kucuk(yeni))) || "";
 
-export const MANTIK_KURALLARI = [sariliUcan, KUS_TR, KANAT_SARAN, KUS_UCAR, IYILESIR, String(eldeYonsuz), EL_ISI_YONU, YER_DEGISTIREN, KISITLI, kimyasalli, ZEHIR, KATILAN, YENEN, KATAR, ONLEYEN, kirilanEsya, JSON.stringify(KIRAR.map(String)), ONARIR, BOZUK, PARCA, BASKASI, geriGelen, parcaPlani, RENK, MALZEME, KIRILMAZ, sorulupGorunmeyen, JSON.stringify(ISLER), MECAZ, ATAR, sonukLamba, SONUK, yananLamba, YAKAR, kamerasiz, KAMERALI, ipliksiz, DIKIS_IPLIGI, hayvanEsyasi, HAYVANIN, HAYVAN_ESYASI, hayvanKadraji, YERDEKI, YUKARIDA, ALCALDI, BEL_USTU, bacakKadraji, tarzKopyasiz, verilenParca, hayvaninAdi, yansiyanIsik, ISIK_VEREN, VURAN_ISIK, YAN_HAYVAN, ADSIZ_HAYVAN, PARCA_ADI, USTU, BAGLI, BEDENI, BASKASINA, yonsuzDuran, DURAN_YON, BACAK_ISI, BINEN, SUDA, guvertede, TEKNELI, TEKNE, GUVERTE, takiliCark, TAKILI, DONEN, yanindaOlan, UZAKTAKI, YAN_CANLILAR, CIFT_OLAY, YAN_INSAN, kisisiDusen].map(String);
+export const MANTIK_KURALLARI = [devKaldiran, DEV_YUK, YUK_ALETI, sariliUcan, KUS_TR, KANAT_SARAN, KUS_UCAR, IYILESIR, String(eldeYonsuz), EL_ISI_YONU, YER_DEGISTIREN, KISITLI, kimyasalli, ZEHIR, KATILAN, YENEN, KATAR, ONLEYEN, kirilanEsya, JSON.stringify(KIRAR.map(String)), ONARIR, BOZUK, PARCA, BASKASI, geriGelen, parcaPlani, RENK, MALZEME, KIRILMAZ, sorulupGorunmeyen, JSON.stringify(ISLER), MECAZ, ATAR, sonukLamba, SONUK, yananLamba, YAKAR, kamerasiz, KAMERALI, ipliksiz, DIKIS_IPLIGI, hayvanEsyasi, HAYVANIN, HAYVAN_ESYASI, hayvanKadraji, YERDEKI, YUKARIDA, ALCALDI, BEL_USTU, bacakKadraji, tarzKopyasiz, verilenParca, hayvaninAdi, yansiyanIsik, ISIK_VEREN, VURAN_ISIK, YAN_HAYVAN, ADSIZ_HAYVAN, PARCA_ADI, USTU, BAGLI, BEDENI, BASKASINA, yonsuzDuran, DURAN_YON, BACAK_ISI, BINEN, SUDA, guvertede, TEKNELI, TEKNE, GUVERTE, takiliCark, TAKILI, DONEN, yanindaOlan, UZAKTAKI, YAN_CANLILAR, CIFT_OLAY, YAN_INSAN, kisisiDusen].map(String);
