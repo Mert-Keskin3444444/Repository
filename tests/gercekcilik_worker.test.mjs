@@ -95,7 +95,7 @@ test("kar fırtınasında ve gecede tarzın güneşi, kırda pencere ışığı,
   assert.doesNotMatch(tarzIsigi(TARZLAR.tarih.gorsel, "A wide battlefield, grey sky"), /window/);
   // Fırtınalı kıyıda duygu tarzının sıcak ışığı göğün ışığıyla çelişir; içeride, lambanın yanında ve açık havada kalır.
   assert.match(tarzIsigi(TARZLAR.duygu.gorsel, "Stormy rocky coastline with black basalt stones. A heavy grey sky with driving rain. Dim, cool natural light"), /handheld movement, soft natural light, natural skin tones/);
-  for (const d of ["Interior of a workshop, a stormy sky outside the window", "A stormy harbor under a heavy grey sky, warm lamps on the pier", "A quiet village garden in the afternoon", "A dark alley under a leaden sky at sunset"]) assert.equal(tarzIsigi(TARZLAR.duygu.gorsel, d), TARZLAR.duygu.gorsel, d);
+  for (const d of ["Interior of a workshop, a stormy sky outside the window", "A stormy harbor under a heavy grey sky, warm lamps on the pier", "A quiet village garden in the afternoon", "A dark alley under a leaden sky at sunset", "A dark pine forest, blue sky above", "A dark pine forest under a pale sky", "A field, the sky above heavy stone walls"]) assert.equal(tarzIsigi(TARZLAR.duygu.gorsel, d), TARZLAR.duygu.gorsel, d);
   for (const d of ["Interior of a stone hall", "A camp by the river, a campfire burns"]) assert.equal(tarzIsigi(TARZLAR.tarih.gorsel, d), TARZLAR.tarih.gorsel);
   const TUNEL = "Interior of a dark concrete metro tunnel. The rising water lies on the left, the rusted iron valve stands on the right. Midnight, pitch black sky visible through a distant vent, heavy mist drifting through the air";
   assert.equal(yeraltiGok(TUNEL), TUNEL.replace("pitch black sky visible through a distant vent, ", ""));

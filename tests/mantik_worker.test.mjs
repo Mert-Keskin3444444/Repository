@@ -421,10 +421,12 @@ test("elle yapılan işe yürüyüş yönü yazılmaz; yer değiştirenin, taş�
   const yaz = (prompt) => yonsuzDuran({ sahneler: [{ prompt }] }).sahneler[0].prompt;
   assert.equal(yaz("He kneels on the wet basalt rocks, struggling to wrap the old net around the injured bird from right to left toward the sea. His jaw is set."), "He kneels on the wet basalt rocks, struggling to wrap the old net around the injured bird. His jaw is set.");
   assert.equal(yaz("He sands a rusted metal piece from right to left toward the workbench, his shoulders tensing."), "He sands a rusted metal piece, his shoulders tensing.");
+  assert.equal(yaz("He hammers the glowing horseshoe from left to right toward the anvil."), "He hammers the glowing horseshoe.");
   assert.equal(yaz("She pulls a silver needle through the thick weave, leaning forward from left to right toward the stone house."), "She pulls a silver needle through the thick weave, leaning forward.");
   for (const x of [
     "He runs from right to left toward the cracked arch, boots thudding.", "He sits in the kayak, paddling from left to right toward the falls.", "She kneels on the sled, sliding from left to right toward the frozen gate.",
     "He kneels and pushes the crate from right to left toward the ramp.", "He hauls the thick rope from right to left toward the chest.", "He crouches low, crawling from left to right toward the door.", "She sews the sail. The boat drifts from left to right toward the pier.",
+    "She sits on the galloping horse from left to right toward the hill.", "He sits on the cart from left to right toward the village.", "He sits tall in the saddle, trotting from left to right toward the gate.",
   ]) assert.equal(yaz(x), x);
 });
 
@@ -436,7 +438,12 @@ test("kanadı yeni sarılan ya da kırık kuş aynı filmde uçmaz; iyileşirse,
   for (const [konu, f] of [
     [KONUSU, film(SARAR, "Balıkçı martıyı kucağında eve götürür.")], [KONUSU, film(SARAR, "Günler sonra martı kanat çırparak gökyüzüne yükselir.")], [KONUSU, film(SARAR, "Fırtına uçurtmayı gökyüzüne yükseltir.")],
     [KONUSU, film("Martılar havalanır.", SARAR)], ["Kanadı kırık kartal iyileşip göğe yükselir", film(SARAR, UCAR)], ["Balıkçı ağa takılan martıyı çözer", film("Balıkçı ağı keser.", UCAR)], [KONUSU, film(SARAR, "Kurtarma helikopteri havalanır, kuş kutuda uyur.")],
+    // Kanat kuşun değilse, araya başka nesne giriyorsa ya da uçan başka bir kuşsa kusur yoktur (denetim, #831).
+    ["", film("Kız pencerenin kırık kanadını bağlar.", "Bir kuş havalanır.")], ["Kanadı kırık uçağı onaran pilot", film("Pilot motoru söker.", "Martılar havalanır.")], ["", film("Usta değirmenin kanadını halatla bağlar.", "Kuş havalanır.")],
+    ["", film("Kız kelebeğin kanadını sarar.", "Kuş göğe yükselir.")], ["", film("Çocuk meleğin kanadını sarar.", "Güvercin havalanır.")], ["", film("Kartal yavrusunu kanadıyla sararak korur.", "Kartal havalanır.")],
+    [KONUSU, film(SARAR, "Martılar havalanır.")], [KONUSU, film(SARAR, "Kartal havalanır.")], [KONUSU, film(SARAR, "Martı kutuda uyurken helikopter havalanır.")], ["", film("Balıkçı martının kanadını tutup yelkeni bağlar.", UCAR)], ["", film("Kız kartalın yavrusunun kanadını sarar.", "Kartal havalanır.")],
   ]) assert.equal(sariliUcan(konu, f), "", JSON.stringify(f));
+  for (const f of [film("Balıkçı leyleğin kanadını sarar.", "Leylek göğe yükselir."), film("Kız ördeğin kırık kanadını temiz bir bezle sarar.", "Ördek havalanır."), film("Doktor kartalın kanadına atel takar.", "Kartal kanat çırparak göğe yükselir."), film("Kız kuş yavrusunun kanadını sarar.", "Yavru kuş havalanır."), film("Martının kanadı kırık.", "Kuş birden balıkçının avucundan havalanır.")]) assert.equal(sariliUcan("", f), f.sahneler[1].olay);
   const hakem = () => ({ istek: "kuşu kurtarmak", sonuc: "oldu", olmaz: "", sans: "", ayni: "", geri: "", eksik: "", yeni: "kolye", puan: { kanca: 6, merak: 6, surpriz: 6, duygu: 6, akis: 6 } });
   const [okunan] = await groqla(hakem, () => hikayeOku(ENV(), KONUSU, film("Balıkçı kayalara diz çöker.", SARAR, UCAR), "duygu", [], 9000));
   assert.deepEqual(okunan.kusurlar, ["olmaz"]);
@@ -447,15 +454,18 @@ test("dev sütunu, kayayı kimse çıplak elle kaldıramaz; omuzla tutmak, itmek
   const film = (olay) => ({ sahneler: [{ olay: "Usta tozu siler.", seslendirme: "Usta durdu." }, { olay, seslendirme: "Usta durdu." }] });
   const KALDIRIR = "Seksen yaşındaki mermer ustası, dev sütunu ağır ağır kaldırırken zemindeki tozların sızdığını fark eder.";
   assert.equal(devKaldiran("Mermer ustası sütunu yerine oturtur", film(KALDIRIR)), KALDIRIR);
-  assert.ok(devKaldiran("Çoban yolu açar", film("Çoban devasa kayayı iki eliyle havaya kaldırır.")));
+  for (const x of ["Çoban devasa kayayı iki eliyle havaya kaldırır.", "Adam koca bir kayayı tek başına kaldırır.", "Kız dev taş heykeli zorlanarak kaldırır.", "Adam dev kayayı başının üstüne kaldırır."]) assert.equal(devKaldiran("Çoban yolu açar", film(x)), x);
   for (const [konu, x] of [
     ["", "Usta dev sütunu makarayla yavaşça kaldırır."], ["", "Arkeolog sarsılan dev sütunu omuzlayarak tutar."], ["", "Kemerin altındaki küçük kızın üstündeki taşı kaldırır."], ["", "Çocuklar devasa kapıyı omuzlarıyla iter."],
     ["Robot işçi tapınağı onarır", KALDIRIR], ["", "Usta dev sütunun yanında elini kaldırır."], ["", "Usta dev sütunu görünce kollarını kaldırır."], ["", "Adam dev kayayı kaldıramaz, geri çekilir."], ["", "Turist dev heykelin önündeki kaldırımda oturur."],
+    ["", "Usta dev heykeli örten bezi kaldırır."], ["", "Asker dev heykeli selamlayıp şapkayı kaldırır."], ["", "Usta dev sütunu temizlerken fırçayı kaldırır."], ["", "Asker dev heykeli selamlayarak el kaldırır."], ["", "Kocaman adam küçük heykeli kaldırır."], ["", "Usta dev heykeli silmek için bez kaldırır."],
   ]) assert.equal(devKaldiran(konu, film(x)), "", x);
 });
 
 test("dünyadaki eşya ana nesneyle aynıysa onun adını alır; rengi, malzemesi ya da sayısı başka olan kalır", () => {
-  const yaz = (dunya, ad) => esyaninAdi({ dunya, nesne: { ad, tarif: "" } }).dunya;
+  const yaz = (dunya, ad, tarif = "") => esyaninAdi({ dunya, nesne: { ad, tarif } }).dunya;
+  // El kadar ana nesne ile dünyadaki büyüğü iki ayrı eşyadır (denetim, #831).
+  for (const [d, ad, tarif] of [["The giant clock rises above the square.", "the pocket clock"], ["The large boat rests on the shore.", "the toy boat"], ["The large key rests on the wall.", "the brass key", "palm-sized, polished brass"]]) assert.equal(yaz(d, ad, tarif), d);
   assert.equal(yaz("Interior of a temple. The giant column lies on the left, the altar stands on the right.", "the marble column"), "Interior of a temple. The marble column lies on the left, the altar stands on the right.");
   assert.equal(yaz("A square. The well lies on the left, a massive old statue stands on the right.", "the old bronze statue"), "A square. The well lies on the left, the old bronze statue stands on the right.");
   for (const [d, ad] of [["The red door stands on the left.", "the stone door"], ["The giant column lies on the left, a broken column stands on the right.", "the marble column"], ["The tall columns stand on the left.", "the marble column"], ["The giant column of smoke rises.", "the marble column"], ["The giant altar stands on the left.", "the marble column"], ["The massive wooden chest lies on the left.", "the wooden chest"]]) assert.equal(yaz(d, ad), d);
