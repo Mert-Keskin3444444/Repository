@@ -3827,6 +3827,22 @@ def yatanin_yaninda(bas: str, ozel: str, ikinci: str) -> tuple[str, str]:
     return olay, f"The {_kisa_ad(bas)}{_basi(bas)} is on {'his' if a in ('man', 'boy') else 'her'} feet beside {'him' if b in ('man', 'boy') else 'her'}."
 
 
+def once_kahraman(bas: str, ozel: str, ikinci: str) -> tuple[str, str, str]:
+    """"He stops and looks back over his shoulder. The rival lies on the slick track.": kahramanın işi önce yazılınca yan karakter yine iki kez çizildi
+    (31 Aralık, film 29). Dönen: (yatan olay, kahramanın cümlesi, onun ardına yazılacak hâli); ikisi bu sırayla başa alınınca tek kişi yattı."""
+    from otonom_denetci import _insan, adindan_cinsi
+
+    isler, kisi = olaylar(ozel), ikinci[:1].upper() + ikinci[1:]
+    if len(isler) < 2 or not (a := adindan_cinsi(bas)) or not adindan_cinsi(ikinci) or _insan(bas) != 1 or _insan(ikinci) != 1 or not yatan_olay(kisi, isler[1]):
+        return "", "", ""
+    ozne = re.match(rf"(?:{'he' if a in ('man', 'boy') else 'she'}|the\s+{re.escape(_kisa_ad(bas))})\s+(?=[a-z])(?!(?:and|with|in|of|who)\b)", isler[0], re.I)
+    # "He carries the grandmother to the bed": taşınan kişi hem kucakta hem yatakta çizilir, sırayı değiştirmek düzeltmez
+    adi = rf"(?:the\s+|his\s+|her\s+)?(?:{'|'.join(map(re.escape, adlari(ikinci)))})\b"
+    if not ozne or not re.match(adi, isler[1], re.I) or re.search(rf"\b{adi}", re.sub(rf"\b(?:past|beside|towards?|at|over|to|behind|around|near|from|for)\s+{adi}", "", isler[0], flags=re.I), re.I):
+        return "", "", ""
+    return isler[1], isler[0], f"The {_kisa_ad(bas)}{_basi(bas)} {isler[0][ozne.end():]}"
+
+
 def kahramani_adiyla(bas: str, ozel: str, ikinci: str) -> str:
     """İki kadın ya da iki erkek birlikteyken "She kneels in front of the grandmother" -> "The ferry captain kneels ...". İkincinin tarifinden hemen sonra gelen
     "She" büyükanne sanıldı: kaptan ayakta kaldı, büyükanne diz çöktü (29 Aralık). İkincinin özne olduğu cümleden sonraki zamir kime ait belli değildir, kalır."""
@@ -4143,6 +4159,9 @@ def sahne_promptu(bas: str, ozel: str, son: str, kimlik: str = KIMLIK, ikinci: s
     if yandaki[0] in sahne:
         one = " ".join(x for x in (one, *yandaki) if x)
         sahne.remove(yandaki[0])
+    elif ikili and not (ucuncu or yatan or alcak) and (once := once_kahraman(bas, " ".join(sahne), ikinci))[0] in sahne and once[1] in sahne:
+        one = f"{one} {once[0]} {once[2]}"
+        sahne = [c for c in sahne if c not in once[:2]]
 
     def kur() -> str:
         metin = _makine(" ".join(x for x in (
@@ -4248,8 +4267,8 @@ def yuz_kutulari(bulunan: list[tuple[float, list[float]]], h: int) -> list[list[
 
 
 def yaklasma_kutusu(w: int, h: int, no: int | None, yuz: list[float], kalacak: list[list[float]],
-                    kisiler: list[list[float]] | tuple = ()) -> tuple[int, int, int, int] | None:
-    """Yüzü istenen plana getiren kesim (sol, üst, sağ, alt); gerek yoksa ya da ana eşya (kalacak) ve öteki kişiler sığmıyorsa None."""
+                    kisiler: list[list[float]] | tuple = (), eller: list[list[float]] | tuple = ()) -> tuple[int, int, int, int] | None:
+    """Yüzü istenen plana getiren kesim (sol, üst, sağ, alt); gerek yoksa ya da ana eşya (kalacak), öteki kişiler ve çalışan eller sığmıyorsa None."""
     if no not in YUZ_PAYI or h <= w:
         return None
     orta_x, orta_y, boy = (yuz[0] + yuz[2]) / 2, (yuz[1] + yuz[3]) / 2, yuz[3] - yuz[1]
@@ -4259,6 +4278,8 @@ def yaklasma_kutusu(w: int, h: int, no: int | None, yuz: list[float], kalacak: l
               ([b[0] - pay, b[1] - pay, b[2] + pay, b[3] + pay], False)) for b in kalacak]
     # Dökümhane provasında (31 Aralık) omzu kare kenarına değen torun halat gibi sayıldı: yarısı yetti, yüzü kesik kaldı. Kişi kenara değse de bütündür.
     parca += [([max(b[0] - pay, 0.0), max(b[1] - pay, 0.0), min(b[2] + pay, w), min(b[3] + pay, h)], False) for b in kisiler]
+    # Fırıncı provası (31 Aralık): hamur yoğuran ellerin altı kesildi, hamurun yarısı kadrajdan çıktı. Çalışan elin altında ve yanında işlediği şey durur.
+    parca += [([max(b[0] - 3 * pay, 0.0), max(b[1] - pay, 0.0), min(b[2] + 3 * pay, w), min(b[3] + 3 * pay, h)], False) for b in eller]
     oran = max(EN_DAR, boy / h / YUZ_PAYI[no])
     while oran <= DEGMEZ:
         en, yuk = oran * w, oran * h
@@ -4277,9 +4298,21 @@ def yaklasma_kutusu(w: int, h: int, no: int | None, yuz: list[float], kalacak: l
     return None
 
 
-def yaklastir(kare, no: int | None, kutular, yuz_sozu: str, kalacak: list[str]):
+_EL_ISINDE = re.compile(r"\b(?:both|his|her)\s+(?:[\w-]+\s+)?(?:hands?|fingers?|fingertips|palms?|thumbs?)\b|\b(?:grip|clutch|cradl|squeez|braid|plait|weav|thread)(?:e?s|ing)\b|"
+                        r"\bhold(?:s|ing)\b(?!\s+(?:back|still|on|out|(?:his|her|its)\s+(?:breath|gaze|ground|head|chin)))", re.I)
+
+
+def eliyle_calisir(ozel: str) -> bool:
+    """Olay ellerde mi geçiyor: "She kneads a ball of dough", "He holds the old key in his palm"."""
+    from otonom_hareket import _EL_ISI
+
+    return any(_EL_ISI.search(c) or _EL_ISINDE.search(c) for c in olaylar(ozel))
+
+
+def yaklastir(kare, no: int | None, kutular, yuz_sozu: str, kalacak: list[str], eller=None):
     """Yakın planda istenenden uzak çizilen kareyi yüze doğru keser; gerekmiyorsa ya da güvenli değilse None.
-    kutular: denetçinin bulucusu, (görsel, söz) -> [(puan, kutu)]. kalacak: kesilmemesi gerekenlerin adları ("the brass lantern")."""
+    kutular: denetçinin bulucusu, (görsel, söz) -> [(puan, kutu)]. kalacak: kesilmemesi gerekenlerin adları ("the brass lantern").
+    eller: iş ellerde geçiyorsa görseldeki ellerin kutularını veren işlev."""
     w, h = kare.size
     if no not in YUZ_PAYI or h <= w or not (yuzler := yuz_kutulari(kutular(kare, yuz_sozu), h)):
         return None
@@ -4299,7 +4332,7 @@ def yaklastir(kare, no: int | None, kutular, yuz_sozu: str, kalacak: list[str]):
             (kisiler if ad.startswith("a ") else yerler).append(bulunan[0])         # "a dog" kahramanın yanındaki hayvandır, "the rope" eşya
     from PIL import Image
 
-    kutu = yaklasma_kutusu(w, h, no, asil, yerler, kisiler)
+    kutu = yaklasma_kutusu(w, h, no, asil, yerler, kisiler, eller(kare) if eller else ())
     return kare.crop(kutu).resize((w, h), Image.LANCZOS) if kutu else None
 
 
@@ -4572,7 +4605,8 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
             return kare
         try:
             yakin = (boydan_yaklastir(kare, denet.kutular, *plan) if yukaridan else
-                     yaklastir(kare, _kadraj_no(tek_olcek(ozel[i], baslar[i]), baslar[i]), denet.kutular, *plan))
+                     yaklastir(kare, _kadraj_no(tek_olcek(ozel[i], baslar[i]), baslar[i]), denet.kutular, *plan,
+                               eller=getattr(denet, "eller", None) if eliyle_calisir(ozel[i]) else None))
             if yakin is None:
                 return kare
             # "She walks from left to right" bacaklar kadrajdan çıkınca 0,80'den 0,05'e düşüyor: yürüyenin işi kesilmiş karede sorulmaz
