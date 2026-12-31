@@ -34,7 +34,7 @@ import { YONTEM_IZI, yontemBilgisi } from "./yontem.js";
 import { TANINAN_IZI, cagGorunumu, cagSatiri, rivayetce, taninanOlay } from "./taninan.js";
 import { cizgiTohumu, GERCEKLIK, hamleCekirdegi, HAMLELER, KALIPLAR, karisikKonu, karistir, sartliIsler, tarzTohumu, tohumKonu, yakininYasi, YALIN_KONU } from "./konu.js";
 import { penceresiz, ayirtEden, gercekcilestir, GERCEKCILIK_KURALLARI, gercekciMi, gercekGok, gercekRenkli, giysiRengi, gokIstendi, gokMaddesi, havasizdaAcan, sadeUfuk, gunessiz, gunessizSahne, kapaliGok, tarzIsigi, ufuksuz, yeraltiGok, cikistakiGok, yuzIsigi } from "./gercekcilik.js";
-import { adsizHayvan, KALP_SOZU, kalpSozu, KENDINDEN_KALAN, kendindenKalan, gorunmeyenYakin, gorunmeyenVarlik, sudanKurtarilan, catlaktakiCanli, TERS_HEDIYE, tersHediye, SIG_IS, KONULU, yarimKalanIs, gorunmeyenYoldas, varilmayanYer, bosCikan, tekBasina, tekKezOlcek, adsizYavru, ANLASILIR, ANLASILIR_KURALLARI, anlasilirSatiri, dostaVuran, havasizdaAcar, kurtarilmayan, olmayanUcurum, renksiz, sozuBitir, tersineKurtaran, yeriDegisen } from "./anlasilir.js";
+import { esyaCikanKisi, KISI_NO, numaraliKisi, adsizHayvan, KALP_SOZU, kalpSozu, KENDINDEN_KALAN, kendindenKalan, gorunmeyenYakin, gorunmeyenVarlik, sudanKurtarilan, catlaktakiCanli, TERS_HEDIYE, tersHediye, SIG_IS, KONULU, yarimKalanIs, gorunmeyenYoldas, varilmayanYer, bosCikan, tekBasina, tekKezOlcek, adsizYavru, ANLASILIR, ANLASILIR_KURALLARI, anlasilirSatiri, dostaVuran, havasizdaAcar, kurtarilmayan, olmayanUcurum, renksiz, sozuBitir, tersineKurtaran, yeriDegisen } from "./anlasilir.js";
 import { kisitliSoz, adiylaAnilan, esyaDurusu, isiKarisan, degisenHal, tekHayvanAdi, yanOzelAdi, finaliKoru, tekElden, bosunaIceri, direksiyonda, surusSatiri, elindekiNesne, buharsizNefes, duzgunTarif, yasliAdam, tekMalzeme, dinenHava, aletiGorunmeyen, ipucuGecKalan, ipucuGorunmeyen, ipucuSatiri, izleneniCevir, esyaninAdi, geriGelen, bacakKadraji, tarzKopyasiz, tekMercek, yatanYer, sayiliCogul, dusmusHali, yonsuzDuran, kisitliKonu, yansiyanIsik, verilenParca, hayvaninAdi, guvertede, hayvanEsyasi, hayvanKadraji, ipliksiz, kamerasiz, kimyasalli, kirilanEsya, kisisiDusen, MANTIK_KURALLARI, parcaPlani, sonukLamba, devKaldiran, sariliUcan, sorulupGorunmeyen, takiliCark, yananLamba, yanindaOlan } from "./mantik.js";
 import { CIZGI_DUNYASI, CIZGI_KONUSU, cizgiDunyasi, cizilenMi, dokuMaddesi, gorunumAnahtarlari, gorunumKurali, tarzAdaylari, tarzAgirligi, TARZLAR, turler, TURLER, turuOlur, yabanciDoku } from "./tarz.js";
 import { GERCEK_FINALI, GERCEK_KISI_YER, GERCEK_NOTU, GERCEK_SONU, GERCEK_SURE, gercekBasamak, gercekGorunum, gercekMetni, gercekOlay as yazilanOlay, gercekSorusu, olguyaUydur, siradakiOlaylar, uydurma } from "./gercek.js";
@@ -2986,6 +2986,7 @@ function anlatimKusurlari(sozler, ton, kurgu, konu = "") {
     [TERS_HEDIYE, tersHediye(son, konu) ? 1 : 0],
     [KENDINDEN_KALAN, say((x) => kendindenKalan(x, konu))],
     [KALP_SOZU, say((x) => kalpSozu(x, konu))],
+    [KISI_NO, say(numaraliKisi)],
     [FINAL_YOK, sozler.length > 1 && !SECIMLI.test(konu) && sozler.slice(-finalPayi(konu)).every((x) => finalsizSon(x, kurgu)) ? 1 : 0],
     [FINAL_SIZDI, say((x, i) => i < sozler.length - finalPayi(konu) && finaliSoyler(x, kurgu, konu))],
     [DOLGULU, say(dolgulu) > 1 ? say(dolgulu) : 0],
@@ -4176,7 +4177,7 @@ const basamakIstegi = (n, konu) => {
 // "Deprem oluyor", "iki adam dövüşüyor": kim, nerede, ne uğruna yazmıyor. Yazar boşluğu soyut sözle dolduruyordu ("kaderleri değişecek"); eksik olanı somut şeylerle tamamlasın.
 const kisaKonu = (konu, emir) =>
   (emir ? emir.yer || emir.olaylar.length > 1 : kelimeSay(konu) > 6) ? "" :
-    "Konu kısa yazılmış: yazılan iş, kişi ve sayı aynen kalır, eksiğini sen somut şeylerle tamamla: kahramanın yaşı ve mesleği, belirli tek bir yer ve vakit, uğruna çabaladığı gözle görülen bir eşya ya da canlı. Bunlar kurguda ve olaylarda adıyla geçer.\n";
+    "Konu kısa yazılmış: yazılan iş, kişi ve sayı aynen kalır, eksiğini sen somut şeylerle tamamla: kahramanın yaşı ve mesleği, belirli tek bir yer ve vakit, uğruna çabaladığı gözle görülen bir eşya ya da canlı. Kişi numarayla değil işiyle anılır (\"birinci adam\" değil \"yaşlı demirci\"). Bunlar kurguda ve olaylarda geçer.\n";
 // Uzun iş emrinde istek Groq'un dakikasına sığmaz: işin yapılışı o zaman yazılmaz, emir zaten ayrıntılıdır.
 const KISA_EMIR = 900, ISTEK_PAYI = 1700;
 const EMIR_KISISIZ = "Konuda kişi yazmıyor: olayı yaşayan tek bir kahraman ve belirli tek bir yer seç, ikisi de her sahnede aynı kalır; kıyafet, vakit ve hava yalnız iş emrinde değişiyorsa değişir";
@@ -4500,6 +4501,8 @@ async function hikayeOku(env, konu, hikaye, tarz, iz, butce) {
   if (varis && !dolu("olmaz")) x.olmaz = `Konu "${varis}" diyor, hiçbir olay oraya varmıyor: son olayda kahraman tam o yere ulaşır, iş orada biter.`;
   const icki = kisitliSoz(konu, [hikaye.baslik, hikaye.kapak, hikaye.aciklama, hikaye.ilk_yorum, ...hikaye.sahneler.flatMap((s) => [s.olay, s.seslendirme])]);
   if (icki && !dolu("olmaz")) x.olmaz = `"${icki}" Çocukların da izlediği kanalda içki, sigara ve kumar gösterilmez; yerine su, ekmek, pekmez gibi bir şey olsun.`;
+  const esya = gercek ? "" : esyaCikanKisi(konu, [hikaye.kurgu?.final, hikaye.sahneler.at(-1)?.seslendirme]);
+  if (esya && !dolu("olmaz")) x.olmaz = `"${esya}" Konudaki kişi gerçek bir insandır, robot ya da heykel çıkmaz: sürpriz onun kim olduğu ya da bunu neden yaptığıdır.`;
   const yarim = gercek ? "" : yarimKalanIs(konu, [hikaye.kurgu?.final, hikaye.sahneler.at(-1)?.seslendirme]);
   if (yarim && !dolu("olmaz")) x.olmaz = `"${yarim}" Kahramanın işi yarım kalıyor: gelenler onu kurtarmaz, işi onunla birlikte bitirir; son olayda iş tamamlanmış görünür.`;
   const yavru = gercek ? "" : adsizYavru(konu, hikaye.sahneler);
