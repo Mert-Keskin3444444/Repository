@@ -1,7 +1,7 @@
 // Görüntü modeline giden metin tek okumada anlaşılır mı? Örnekler 31 Aralık 09:00 denemesinin (b5t229ac, "Kenan sel sularında") kendi metnidir.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { eldeKullanilan, kalanSuru, suruSuren, kosanaYetisen, cekenHayvan, asiliEl, gorunmeyenYoldas, varilmayanYer, surenAtes, bosCikan, ucluKadraj, duzTas, ikiKezYanda, dolanEsya, tekBasina, kumesiz, sapindanTutan, tekKezOlcek, cocukKadraji, cozulenKosum, cuvalBezi, olmayanUcurum, olumsuzsuz, ucOzne, ustundenAlinan, ayagindaki, eldekiDurmaz, kaldirilanYuk, golgeKisi, kendiTasmasi, notsuz, havasizdaAcar, dostaVuran, kendiYani, adsizYavru, aletiElinde, boslukAdi, ustUcuElde, anlasilirSatiri, dogruKat, dusuncesiz, kayipEsya, kayissiz, kucaktaki, kurtarilmayan, olcusuz, renksiz, sadeEsya, sessiz, sozuBitir, suSeviyesi, tavanYukarida, tersineKurtaran, ulasilanEl, vurulanKarede, yerdekineSarilan, yeriDegisen, yerindekiAski } from "../video/telegram/anlasilir.js";
+import { ayakkabili, eldeKullanilan, kalanSuru, suruSuren, kosanaYetisen, cekenHayvan, asiliEl, gorunmeyenYoldas, varilmayanYer, surenAtes, bosCikan, ucluKadraj, duzTas, ikiKezYanda, dolanEsya, tekBasina, kumesiz, sapindanTutan, tekKezOlcek, cocukKadraji, cozulenKosum, cuvalBezi, olmayanUcurum, olumsuzsuz, ucOzne, ustundenAlinan, ayagindaki, eldekiDurmaz, kaldirilanYuk, golgeKisi, kendiTasmasi, notsuz, havasizdaAcar, dostaVuran, kendiYani, adsizYavru, aletiElinde, boslukAdi, ustUcuElde, anlasilirSatiri, dogruKat, dusuncesiz, kayipEsya, kayissiz, kucaktaki, kurtarilmayan, olcusuz, renksiz, sadeEsya, sessiz, sozuBitir, suSeviyesi, tavanYukarida, tersineKurtaran, ulasilanEl, vurulanKarede, yerdekineSarilan, yeriDegisen, yerindekiAski } from "../video/telegram/anlasilir.js";
 import { hamleCekirdegi, HAMLELER, karisikKonu, YALIN_KONU } from "../video/telegram/konu.js";
 
 const ADAM = "A man in his mid-forties, lean and weathered, dark brown eyes, short graying hair, wearing a faded charcoal work shirt, dark denim trousers and scuffed brown leather work boots";
@@ -647,4 +647,16 @@ test("yan yana duran üç insan bel üstü çekime sığmaz", () => {
   // Sarılan, oturan üçlü birbirine yakındır; iki kişilik sahne ve robot kahraman kalır.
   for (const y of ["The neighbor woman hugs the girl. The neighbor man stands beside her. Waist-up medium shot.", "The neighbor woman sits beside the girl. The neighbor man sits near them. Waist-up medium shot.", "The neighbor woman holds the girl by the hand. Waist-up medium shot."]) assert.equal(p(y), y);
   assert.equal(p(x, undefined, undefined, "A brass robot with round eyes"), x);
+});
+
+test("ateşin başındaki komşu yalın ayak değildir; suda, kumda, çamurda ve konu öyle diyorsa kalır", () => {
+  const t = (tarif, konu = "Çömlekçi kadın sönen ocağı körükle canlandırır", dunya = "Interior of a rustic pottery workshop", olay = "İki komşu içeri girer.") => ayakkabili({ dunya, ikinci: { ad: "the first neighbor", tarif }, ucuncu: null, sahneler: [{ olay, prompt: "She leans." }] }, konu).ikinci.tarif;
+  assert.equal(t("a middle-aged woman, wearing a sage green linen blouse and tan canvas trousers, no shoes."), "a middle-aged woman, wearing a sage green linen blouse and tan canvas trousers, plain leather shoes.");
+  assert.equal(t("a small boy, wearing a grey cotton tunic and bare feet"), "a small boy, wearing a grey cotton tunic and plain leather shoes");
+  const X = "a younger man, wearing a navy blue cotton shirt and grey linen trousers, barefoot";
+  assert.equal(t(X, "Çocuk üzümü ayağıyla ezer"), X);
+  assert.equal(t(X, undefined, "A wide sandy beach at dawn"), X);
+  assert.equal(t(X, undefined, undefined, "Komşu yalın ayak çamura girer."), X);
+  for (const y of ["a brown dog, bare feet", "a man, wearing a linen shirt and leather boots"]) assert.equal(t(y), y);
+  assert.equal(ayakkabili({ sahneler: [{ prompt: "x" }] }, undefined).ikinci, undefined);
 });
