@@ -767,5 +767,7 @@ test("gündüz açık havada kapanış karesinin fonu siyah olmaz; geceye, loş 
   const yaz = (dunya, yer = "") => olc(paket({ dunya }, { yer, prompt: `He runs down the long dune, boots sliding in the sand. ${FON}. Waist-up medium tracking shot, 35mm lens.` }), "tarih").sahneler[0].prompt;
   const CIFTLIK = "A dusty farm path lies on the left, the old wooden barn stands on the right. The ground is dry, cracked earth under a pale grey sky";
   assert.match(yaz(CIFTLIK), /The background remains out of focus/);
+  const kilise = olc(paket({ dunya: CIFTLIK }, { prompt: "He runs down the long dune, boots sliding in the sand. A single strand of coarse hair caught on a stone edge is visible. The barn stands dark in the background. A single strand of white hair drifts near his temple. Waist-up medium tracking shot, 35mm lens." }), "tarih").sahneler[0].prompt;
+  assert.ok(/The barn stands in the background\. A single strand of white hair drifts near his temple/.test(kilise) && !/coarse hair/.test(kilise), kilise);
   for (const dunya of [`${CIFTLIK} at night, moonlit clouds`, "Interior of an old barn, wooden beams and dusty straw, a wooden table lies on the left, pale light through the cracks"]) assert.match(yaz(dunya), /remains dark and out of focus/, dunya);
 });
