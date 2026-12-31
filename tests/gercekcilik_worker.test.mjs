@@ -864,3 +864,12 @@ test("konuda geçmeyen ikinci kişi finalin sürpriziyse açılış onu söyleme
   assert.ok(!sizar("Kadın basketbolcu babası için son saniyede sayı atıyor"));
   assert.ok(!sizar("Kadın basketbolcu son saniyede sayı atıyor", { amac: "Babasına verdiği sözü tutmak" }));
 });
+
+test("finalin \"... değil\" diye geri çevirdiği söz açılışta geri çevrilmez; konu öyle diyorsa ya da başka bir şey geri çevriliyorsa söylenir", () => {
+  const sizar = (ilk, konu = "Dedektif kayıp kolyenin peşinde", final = "Aslında dedektif kolyeyi değil, Leyla'nın kaybettiği çocukluk fotoğrafını arıyordu") => {
+    const p = paket({ kurgu: { kahraman: "Dedektif Demir ve kolyenin sahibi Leyla", amac: "Kayıp kolyeyi karanlık sokaklarda bulmak", engel: "Yağmurlu gecede her köşede beliren gölgeler", donus: "Cebindeki fotoğrafı uzatır", final, ipucu: "Dedektifin cebindeki yırtık ve eski bir fotoğraf", yanilgi: "İzleyici dedektifin değerli bir takıyı geri getirdiğini sanır", soru: "Dedektif neden kolyeyi bulduğunda duraksadı?" } });
+    return olc({ ...p, sahneler: p.sahneler.map((x, i) => ({ ...x, seslendirme: [ilk, "Yağmur bastırdı, sokağın sonunda bir gölge belirdi!", "Aradığı mücevher değil, bir kadının çocukluk fotoğrafıymış!"][i] })) }, "noir", konu).kusurlar.includes("finali önceden söyleyen söz");
+  };
+  assert.ok(sizar("Dedektif Demir, yağmurun altında kolyeyi değil, bambaşka bir şeyi arıyordu!"));
+  for (const x of [["Dedektif Demir kolyeyi yağmurun altında, karanlık sokakta arıyordu!"], ["Bu yağmurda o sokağa girmek hiç kolay değildi!"], ["Köşede bekleyen gölge dost değil, iz süren biriydi!"], ["Demir kolyeyi değil, başka bir şeyi arıyordu!", "Dedektif kolyeyi değil fotoğrafı arıyor"]]) assert.ok(!sizar(...x), x[0]);
+});
