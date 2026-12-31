@@ -817,6 +817,14 @@ test("içine eğildiği tekne avuç içi kadar değildir, teknenin içi oda say�
   assert.ok(film("He walks down the dim corridor, shoulders heaving").kusurlar.some((k) => /iç mekânda/.test(k)));
 });
 
+test("kuyuya sarkıtılan sarığın, düğümlenen ipin kısa boyu yazılmaz; boyundaki atkının, eldeki ipin boyu kalır", () => {
+  const film = (ilk, ad, tarif) => olc({ ...paket({ dunya: "A dry village yard with a round stone well on the left and a low mud wall on the right. Soft daylight", nesne: { ad, tarif } }), sahneler: [ilk, "He braces both feet against the stone rim, shoulders tense", "He sits on the dry ground beside the well, breathing out"].map((x, i) => ({ yer: "", ara: "", seslendirme: paket().sahneler[i].seslendirme, prompt: `${x}. Medium wide shot, 35mm lens` })) }, "macera", "Yaşlı köylü kuyunun başında bekler").metin;
+  const SARIK = ["the white turban", "a long, soft white cotton fabric with heavy woven edges, arm-long when folded"];
+  for (const x of ["He lowers the white turban into the dark well, arms straining", "The white turban dangles over the edge of the well as he grips it", "He unwinds the white turban from his head, jaw set"]) { const m = film(x, ...SARIK); assert.ok(m.includes("heavy woven edges") && !/arm-long|when folded/.test(m), m); }
+  assert.match(film("He holds the white turban against his chest, jaw set", ...SARIK), /arm-long when folded/);
+  assert.match(film("He wraps the grey rope around the post, jaw set", "the grey rope", "a thin grey hemp rope with a frayed end, arm-long"), /arm-long/);
+});
+
 test("hayvanın bel üstü çekimi 'medium' olur, 'medium' iki kez yazılmaz", () => {
   const kartal = (cekim) => olc({ ...paket({ karakter: "An ancient golden eagle, sharp amber eyes, dark brown feathers, a small pale scar above the left eye", dunya: "A mountain pass, a wooden bridge lies on the left, grey cliffs stand on the right, soft daylight" }), sahneler: [0, 1, 2].map((i) => ({ yer: "", ara: "", seslendirme: paket().sahneler[i].seslendirme, prompt: `The eagle dives past the cliffs, wings beating hard. ${cekim} captures the motion` })) }, "doga", "Kartal vadiyi geçer").sahneler[0].prompt;
   for (const x of ["Medium waist-up shot", "A waist-up medium shot", "A medium waist-up tracking shot", "Waist-up shot"]) {
