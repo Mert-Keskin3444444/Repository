@@ -110,9 +110,9 @@ async function zamanlayiciDene(env, zamanla) {
  * Ortam sıfırdan kurulur: canlı kayıt, pod, YouTube ve GitHub anahtarı verilmez, mesajlar Telegram'a gitmez. Dönen: her söze botun yazdıkları.
  */
 async function gorselDene(env, isle, { resim, sozler = [""], defter = [] }) {
-  const sayac = `onarim_olcum:${bugun()}`, n = Number((await env.CHAT_MEMORY.get(sayac, "text")) || 0);
-  if (n >= GUNLUK_OLCUM) return { hata: "günlük hak doldu" };
-  await env.CHAT_MEMORY.put(sayac, String(n + 2 * sozler.length), { expirationTtl: 2 * 86400 });
+  const sayac = `onarim_gorsel:${bugun()}`, n = Number((await env.CHAT_MEMORY.get(sayac, "text")) || 0); // görsel modellerin hakkı ayrıdır
+  if (n >= GUNLUK_GORSEL) return { hata: "günlük hak doldu" };
+  await env.CHAT_MEMORY.put(sayac, String(n + sozler.length), { expirationTtl: 2 * 86400 });
   const kayit = new Map([[DEFTER, JSON.stringify(defter)], ["onarim_nabiz", String(Date.now())]]), id = Number(env.TELEGRAM_USER_ID), kisi = { from: { id }, chat: { id } };
   let mesajlar = [];
   const kuru = {
@@ -140,6 +140,7 @@ const GECE_HAKKI = 2; // yapılamayan iş en çok bu kadar gece yeniden denenir
 /** Güçlü model günde kaç kez yazar: Cloudflare'in bedava hakkını senaryo ve önizleme de yer, gündüz bir kez; hakkın yenilenmesine dört saat kala artanı kullanılır. */
 const gucluHakki = (ts = Date.now()) => (new Date(ts).getUTCHours() < 20 ? 1 : 3);
 const KENDI_PAYI = 12; // kendi fikirleri bundan çok yazdırmaz: kalan Mert'in isteklerine ve hatalara durur
+const GUNLUK_GORSEL = 24; // resimden anlama ölçümünde söz sayısı: üç resmin bir turu 7 söz
 const GUNLUK_OLCUM = 40; // yaklaşık 2.500 token'lık birim; ölçüm onarımın hakkından yemez
 const deftere = async (kv) => (await kv.get(DEFTER, "json").catch(() => null)) || [];
 const bugun = () => new Date().toISOString().slice(0, 10);
