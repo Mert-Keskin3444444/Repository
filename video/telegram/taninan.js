@@ -175,7 +175,7 @@ const ILK_ARABA = /\b(?:the|her|his|an?)\s+(?:(?:three|four)-wheeled\s+|strange\
 const ilkAraba = (m, i) => {
   if (!m.match(ILK_ARABA)) return m;
   let kac = 0;
-  const c = m.split(/(?<=[.!?])\s+/).map((z) => (CEKIM.test(z) ? z : z.replace(ILK_ARABA, (w) => (kac++ ? "the motor carriage" : "the open three-wheeled motor carriage with thin spoked wheels, a high bench seat and no roof").replace(/^t/, w[0] === w[0].toUpperCase() ? "T" : "t"))));
+  const c = m.split(/(?<=[.!?])\s+/).map((z) => (CEKIM.test(z) ? z : z.replace(ILK_ARABA, (w) => (kac++ ? "the motor carriage" : "the open dark green three-wheeled motor carriage with thin spoked wheels, a high bench seat and no roof").replace(/^t/, w[0] === w[0].toUpperCase() ? "T" : "t"))));
   if (i || !SURER.test(m)) return c.join(" ");
   return [...c.filter((z) => !CEKIM.test(z) && !KOSEDE_TEKER.test(z)), "Medium wide tracking shot from the front left, moving back at the same speed, eye-level, the motor carriage and its driver whole in the frame."].join(" ");
 };
