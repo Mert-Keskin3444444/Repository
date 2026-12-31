@@ -1,7 +1,7 @@
 // Görüntü modeline giden metin tek okumada anlaşılır mı? Örnekler 31 Aralık 09:00 denemesinin (b5t229ac, "Kenan sel sularında") kendi metnidir.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { cekenHayvan, asiliEl, gorunmeyenYoldas, varilmayanYer, surenAtes, bosCikan, ucluKadraj, duzTas, ikiKezYanda, dolanEsya, tekBasina, kumesiz, sapindanTutan, tekKezOlcek, cocukKadraji, cozulenKosum, cuvalBezi, olmayanUcurum, olumsuzsuz, ucOzne, ustundenAlinan, ayagindaki, eldekiDurmaz, kaldirilanYuk, golgeKisi, kendiTasmasi, notsuz, havasizdaAcar, dostaVuran, kendiYani, adsizYavru, aletiElinde, boslukAdi, ustUcuElde, anlasilirSatiri, dogruKat, dusuncesiz, kayipEsya, kayissiz, kucaktaki, kurtarilmayan, olcusuz, renksiz, sadeEsya, sessiz, sozuBitir, suSeviyesi, tavanYukarida, tersineKurtaran, ulasilanEl, vurulanKarede, yerdekineSarilan, yeriDegisen, yerindekiAski } from "../video/telegram/anlasilir.js";
+import { kosanaYetisen, cekenHayvan, asiliEl, gorunmeyenYoldas, varilmayanYer, surenAtes, bosCikan, ucluKadraj, duzTas, ikiKezYanda, dolanEsya, tekBasina, kumesiz, sapindanTutan, tekKezOlcek, cocukKadraji, cozulenKosum, cuvalBezi, olmayanUcurum, olumsuzsuz, ucOzne, ustundenAlinan, ayagindaki, eldekiDurmaz, kaldirilanYuk, golgeKisi, kendiTasmasi, notsuz, havasizdaAcar, dostaVuran, kendiYani, adsizYavru, aletiElinde, boslukAdi, ustUcuElde, anlasilirSatiri, dogruKat, dusuncesiz, kayipEsya, kayissiz, kucaktaki, kurtarilmayan, olcusuz, renksiz, sadeEsya, sessiz, sozuBitir, suSeviyesi, tavanYukarida, tersineKurtaran, ulasilanEl, vurulanKarede, yerdekineSarilan, yeriDegisen, yerindekiAski } from "../video/telegram/anlasilir.js";
 import { hamleCekirdegi, HAMLELER, karisikKonu, YALIN_KONU } from "../video/telegram/konu.js";
 
 const ADAM = "A man in his mid-forties, lean and weathered, dark brown eyes, short graying hair, wearing a faded charcoal work shirt, dark denim trousers and scuffed brown leather work boots";
@@ -593,4 +593,11 @@ test("bütün bedeniyle görünen kişinin ayrı bir eli karanlıkta asılı dur
   const t = (prompt) => asiliEl({ sahneler: [{ prompt }] }).sahneler[0].prompt;
   assert.equal(t("The little brother stands by the open door, a small trembling hand visible in the shadow. Medium wide shot."), "The little brother stands by the open door. Medium wide shot.");
   for (const x of ["He grips the rope, a small scar visible on his hand. Medium shot.", "She waves, one hand on the rail. Medium shot.", "A small hand reaches from behind the tree. Medium shot.", "He kneels, his hand visible on the stone. Medium shot."]) assert.equal(t(x), x);
+});
+
+test("koşanın yanındaki hayvan yürüyerek yetişmez", () => {
+  const t = (prompt) => kosanaYetisen({ sahneler: [{ prompt }] }).sahneler[0].prompt;
+  assert.equal(t("He rushes toward the small wooden hut on the right. The donkey walks calmly beside him. Medium wide shot."), "He rushes toward the small wooden hut on the right. The donkey trots beside him. Medium wide shot.");
+  assert.equal(t("She runs along the shore. The old dog walks behind her. Medium wide shot."), "She runs along the shore. The old dog runs behind her. Medium wide shot.");
+  for (const x of ["He walks up the street. The donkey walks calmly beside him. Medium wide shot.", "He runs his hand along the wall. The donkey walks calmly beside him. Medium wide shot.", "He rushes to the door. The donkey walks away from the well. Medium wide shot.", "Water runs down the street. The donkey walks beside him. Medium wide shot."]) assert.equal(t(x), x);
 });
