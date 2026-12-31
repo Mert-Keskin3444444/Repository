@@ -238,9 +238,10 @@ def plan(parca_promptlari: list[str], klipler: list[str], uzatma: float, parca_s
     return out, "; ".join(notlar)
 
 
-def iz(ses: np.ndarray, olay_: list[tuple[float, str]], sr: int, oku) -> np.ndarray:
+def iz(ses: np.ndarray, olay_: list[tuple[float, str]], sr: int, oku, liste_db: float = TEKRAR_DB) -> np.ndarray:
     """Mono olay katmanı [n, 1]. Kaydın vuruşu olayın anına gelir, öncesi (kapının savrulması, taşın ilk çıtırtısı) olduğu gibi kalır.
-    Üst üste inen vuruşun kaydında birkaç ayrı vuruş vardır ("vurus" listedir): sırayla çalınır, art arda iki vuruş aynı ses olmaz."""
+    Üst üste inen vuruşun kaydında birkaç ayrı vuruş vardır ("vurus" listedir): sırayla çalınır, art arda iki vuruş aynı ses olmaz.
+    liste_db: o kayıtların, tek olaya göre düzeyi."""
     import sfx_miks as sm
     from otonom_ortam import LISANSLAR
 
@@ -255,7 +256,7 @@ def iz(ses: np.ndarray, olay_: list[tuple[float, str]], sr: int, oku) -> np.ndar
         if isinstance(v, list):
             k = no % len(v)
             on = min(v)                                 # her vuruşun önündeki pay, ilkininki kadar
-            x = x[int((v[k] - on) * sr):int((v[k + 1] - on) * sr) if k + 1 < len(v) else None] * np.float32(10 ** (TEKRAR_DB / 20))
+            x = x[int((v[k] - on) * sr):int((v[k + 1] - on) * sr) if k + 1 < len(v) else None] * np.float32(10 ** (liste_db / 20))
             v = on
         bas = int((t - v) * sr)
         x = x[max(0, -bas):]
