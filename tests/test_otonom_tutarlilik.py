@@ -3865,6 +3865,20 @@ def test_uc_kisilik_uzun_metinde_yer_ve_hava_kalir(yer, kalan):
             assert metin.count("as there, wearing nothing of the main character") == 1 and "Both keep the same face" in metin
 
 
+def test_iki_kisilik_uzun_metinde_yerin_ilk_parcasi_kalir():
+    """Yerin cümlesi bütün sığmayınca büsbütün düşüyordu: gece ve sağanak metinde hiç yoktu (31 Aralık)."""
+    yer = "A narrow old city street at night in heavy rain"
+    bas = ("A bicycle courier in her twenties, a wiry woman with short curly red hair, freckles and green eyes, wearing a yellow rain jacket with a reflective stripe, dark grey trousers and black "
+           f"trainers. {yer}, wet cobblestones, closed shops with metal shutters, a red neon pharmacy sign and a row of bare plane trees along the kerb. The bus stop stands on the left, the pharmacy "
+           "stands on the right. Cold blue night with yellow street lamps, navy, white and orange palette.")
+    olay = ("She holds the glass bottle in both hands and offers it to the old woman, rain dripping from her sleeves. The old woman reaches out with trembling fingers and her eyes fill with relief. "
+            "Yellow lamp light strikes from the left. Full-body shot, 35mm lens at eye level.")
+    metin = k.sahne_promptu(bas, olay, "Realistic drama look, 40mm lens, handheld camera, natural light, fine skin and fabric texture.", k.KIMLIK, yuzler=("the main character", "the old woman"),
+                            ikinci="the old woman, a small woman of seventy-five with white hair in a low bun, wearing a dark green wool coat with large buttons, a grey scarf and black boots.",
+                            nesne="the glass bottle, a palm-sized round glass medicine bottle with a cork and a paper label.")
+    assert f"{yer}. " in metin and "bare plane trees" not in metin and len(metin) <= k.PROMPT_HARF
+
+
 def test_uc_kisinin_cinsi_ilk_cumlede_yazar():
     """"The ferry captain with short curly red hair" kadını söylemiyordu, kaptan bir denemede erkek yüzlü çizildi (29 Aralık)."""
     def ilk(ikinci, ucuncu):

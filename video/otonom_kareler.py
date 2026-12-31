@@ -1148,6 +1148,16 @@ def cogul(tarif: str) -> int:
     return (2 if m["iki"] or m["ikisi"] else 3) if m else 0 if not COGUL.match(tarif) else 2 if re.match(r"(?:Two|Twin|A (?:pair|couple))\b", tarif, re.I) else 3
 
 
+def sayisini_yaz(ozel: str, *yanlar: str) -> str:
+    """"The apprentice boys run toward the barrel" -> "The two apprentice boys run toward the barrel": sayısı yalnız tarifte ve ilk cümlede yazan
+    iki çırak iki kadrajda da üç çocuk çizildi, olayda yazınca iki çocuk (31 Aralık, film 65)."""
+    for yan in yanlar:
+        ad = re.match(r"(?:the|his|her|their)\s+([\w'’-]+(?:\s+[\w'’-]+){0,4}?)\s*,", yan, re.I)
+        if ad and cogul(yan) == 2 and not re.search(r"\b(?:two|twins?|both|pair|couple|duo)\b", ad[1], re.I):
+            ozel = re.sub(rf"(?<!of )(?<!both )\b(the|his|her|their)\s+(?={re.escape(ad[1])}\b)", r"\1 two ", ozel, count=1, flags=re.I)
+    return ozel
+
+
 def _isaret_ayir(kalip: re.Pattern, sahneler: list[str]) -> tuple[list[str], list[str]]:
     cizim = _cizim_filmi(sahneler)
     return [kalip.sub("", s).strip() for s in sahneler], [benzetmesiz(m[1], cizim) if (m := kalip.search(s)) else "" for s in sahneler]
@@ -4182,8 +4192,8 @@ def sahne_promptu(bas: str, ozel: str, son: str, kimlik: str = KIMLIK, ikinci: s
     # Son düşen uzun cümle yer açtıysa ondan önce boşuna düşen kısa cümle geri gelir: önce en önemlisi
     for liste, cumle in reversed(dusen):
         yer = sum(sirasi.get(x, -1) < sirasi[cumle] for x in liste)
-        # Üç kişilik karede yerin cümlesi bütün sığmazsa ilk parçası yazılır: "The wet deck of an old white river ferry at night in heavy rain."
-        ilk = [re.split(r",\s", cumle)[0].rstrip(".") + "."] if ucuncu and cumle == yeri else []
+        # Yerin cümlesi bütün sığmazsa ilk parçası yazılır: "The wet deck of an old white river ferry at night in heavy rain."
+        ilk = [re.split(r",\s", cumle)[0].rstrip(".") + "."] if cumle == yeri else []
         for soz in dict.fromkeys([cumle, *ilk]):
             liste.insert(yer, soz)
             if sigar(aday := kur()):
@@ -4592,7 +4602,7 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
     ayrinti = [_kadraj_no(tek_olcek(o, bas), bas) == AYRINTI for o in ozel]
     # İkinci kişinin ve ana nesnenin tek görseli çizilir, geçtikleri sahnelere referans olur
     ikinciler = ikinci_ayir(sahneler)[1]
-    ozel = [yatan_ikinci(yatan_ikinci(o, i), u) for o, i, u in zip(ozel, ikinciler, ucunculer)]
+    ozel = [sayisini_yaz(yatan_ikinci(yatan_ikinci(o, i), u), i, u) for o, i, u in zip(ozel, ikinciler, ucunculer)]
     # Her sahnenin başında duran tarif. Yakın planda yalnız ikinci kişi varsa kahramanın yerine o geçer, referansı da kendi portresidir.
     baslar = [kahraman_metni if y else bas for y in yerler]
     tek_ikinci = [t if yalniz_ikinci(b, o, t) and not u else "" for b, o, t, u in zip(baslar, ozel, ikinciler, ucunculer)]
