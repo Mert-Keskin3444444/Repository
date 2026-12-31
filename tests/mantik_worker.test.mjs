@@ -361,3 +361,17 @@ test("paslı anahtar: elde çevrilen anahtar yerde bir daha çizilmez, çömelen
   assert.match(film(SON, "", { dunya: MEYDAN.replace("heavy rusted key", "heavy oak chest") }).sahneler[0].prompt, /heavy oak chest lies on the left/);
   assert.equal(yonsuzDuran({ sahneler: [{ prompt: "He runs from left to right toward the door." }] }).sahneler[0].prompt, "He runs from left to right toward the door.");
 });
+
+test("sürünün tarifi kuzunun tarifi sayılmaz: iki sahnede görünen kuzu tarifsizse kusurdur, tarifi yazılınca kusur kalkar", () => {
+  const SURU = { ad: "the flock", tarif: "a group of fluffy white sheep with thick woolly coats and dark hooves, moving through the deep snow" };
+  const KUZU = { ad: "the lamb", tarif: "a small newborn lamb with short curly cream wool, a black nose and thin dark legs, wearing a tiny brass bell" };
+  const film = (ek) => paketDogrula(paket([
+    "She runs through the deep snow, legs driving through the white drifts. A three-quarter front tracking shot shows her whole face.",
+    "She ties the wool scarf around the lamb's middle and hauls it upward, shoulders heaving. A close-up of the face.",
+    "She pulls the lamb into her chest, both arms wrapped around it, as the flock comes out of the mist. A waist-up medium shot.",
+  ], { karakter: "A shepherd girl of sixteen with long dark brown hair and a teal wool tunic, brown trousers and leather boots", dunya: "A snowy mountain ridge with grey rocks. The cliff edge lies on the left, the valley stands on the right. Dim grey daylight.", nesne: null, ikinci: SURU, ...ek }), 3, TARZLAR.duygu, "Çoban kız fırtınada uçuruma düşen kuzuyu atkısıyla yukarı çeker").kusurlar;
+  const TARIFSIZ = /ucuncu alanında yazılmamış/;
+  assert.ok(film().some((k) => TARIFSIZ.test(k)), film().join());
+  const tam = film({ ucuncu: KUZU });
+  assert.ok(!tam.some((k) => TARIFSIZ.test(k)), tam.join());
+});
