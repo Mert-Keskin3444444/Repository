@@ -339,7 +339,7 @@ test("kuyunun başındaki oda bütün sahnelerde aynıdır, kuyunun dibi kendi d
   assert.match(oda[2], /Elsewhere, at the bottom of the deep stone well, round stone walls close on every side, pale daylight falling from the opening far above\./);
   assert.doesNotMatch(oda[2], /stands on the right/);
   // Kuyunun başı ve bütünü kuyuda geçen film olduğu gibi kalır; başka bir oda ilk sahnenin yeri diye ana mekân olmaz.
-  assert.doesNotMatch(yaz(["", "", "Elsewhere, beside the old stone well in the yard"])[2], /at the bottom of the deep/);
+  for (const y of ["Elsewhere, beside the old stone well in the yard", "Elsewhere, leaning over the depths of the old well", "Inside the old stone well house with wooden beams"]) assert.doesNotMatch(yaz(["", "", y])[2], /at the bottom of the deep/, y);
   assert.doesNotMatch(yaz(["", "", "Inside the dark bottom of the well"], "Interior of a dry, narrow stone well, moss and grey stones, pale daylight")[2], /Elsewhere/);
   assert.match(yaz(["Inside the cramped attic room", "Inside the cramped attic room", ""], "Interior of a rustic house, oak table on the left, the door stands on the right, daylight")[1], /Inside the cramped attic room/);
 });

@@ -1957,11 +1957,11 @@ const ilkininYeri = (sahneler, dunya) => {
   return [...new Set(y.match(/[a-z]{4,}/g) || [])].filter((k) => k !== "inside" && k !== "interior" && d.has(k)).length >= 3 ? y : "";
 };
 // "Elsewhere, in the dark depths of the well": kuyunun dibi kuyunun başındaki oda ya da avlu değildir. Dibi, kendi duvarları ve yukarıdaki ışığıyla yazılır.
-const KUYU_DIBI = /\b(?:bottom|base|depths?|floor|inside|down)\b[^,.;]*?\b((?:(?:old|ancient|deep|stone|brick|round|circular|narrow|dry|mossy)\s+){0,3})well\b(?!-|\s+(?:room|house))/i;
+const KUYU_DIBI = /\b(?:bottom|depths?|floor|inside|down in)\b[^,.;]*?\b((?:(?:old|ancient|deep|stone|brick|round|circular|narrow|dry|mossy)\s+){0,3})well\b(?!-|\s+(?:room|house))/i;
 const KUYU_FILMI = /^(?:(?:the|an?)\s+)?(?:interior|bottom|depths?|inside)\s+of\s+(?:the|an?)\s+(?:(?:old|ancient|deep|dark|dry|damp|wet|cold|narrow|round|circular|stone|brick|mossy|abandoned|crumbling|muddy)[,\s]+){0,6}well\b(?!-|\s+(?:room|house))/i;
 const kuyuDibi = (yer, dunya) => {
   const m = yer.match(KUYU_DIBI);
-  if (!m || /\b(?:beside|near|by|outside|edge|rim|mouth)\b/i.test(yer) || KUYU_FILMI.test(dunya)) return "";
+  if (!m || /\b(?:beside|near|by|outside|edge|rim|mouth|over|looking|above)\b/i.test(yer) || KUYU_FILMI.test(dunya)) return "";
   const tas = /\bbrick\b/i.test(yer) ? "brick" : "stone", su = /\b(?:dry|water\w*|mud\w*)\b/i.exec(yer)?.[0].toLowerCase();
   return `Elsewhere, at the bottom of the deep ${tas} well, round ${tas} walls close on every side${su === "dry" ? ", dry earth underfoot" : su ? ", shallow dark water underfoot" : ""}, ${vakitler(dunya)[0] === "gece" ? "pale moonlight" : "pale daylight"} falling from the opening far above`;
 };
