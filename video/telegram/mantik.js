@@ -458,11 +458,11 @@ const SAKLI = /(?<!\p{L})(?:içinde(?:ki\p{L}*)?|altında(?:ki\p{L}*)?|ardında(
 // Tasma, düğme, sandık, gözlük, parmaklık aynı seslerle biter ama eşyadır.
 const SOYUT = /^(?:ölüm|sevgi|sevda|aşk|özlem|korku(?!lu[kğ])|anı(?:s[ıi]|lar\p{L}*)?$|hatıra|acı(?:s[ıi]|lar\p{L}*)?$|umu[td]|keder|hüz[üu]?n|pişman|vicdan|sır(?:r\p{L}*|lar\p{L}*)?$|yalan|düşünce|inan[cç]|şüphe|kuşku|merak|gurur|öfke|yas[ıi]?$|hayal|rüya|kararı?$|davranış|bakış|gülüş|gülümse|duruş|yürüyüş|susuş|söz(?:ü|ler\p{L}*)?$|gerçe[kğ]|geçmiş|sadakat|güven|cesaret|sab[ır]|zaman|eme[kğ]|niyet|huzur|üzüntü|sevin[cç])/u;
 const EYLEMI = /m[ae]s[ıi]$|[dt][ıiuü]ğ[ıiuü]$/u, HALI_ADI = /l[ıiuü][kğ][ıiuü]?$/u;
-const ESYA_ADI = /^(?:(?:el|tas|as|yaz|sar|dol|kıy|bas|kaz|oy|kav|hur|ya|ar|sine|lok|doku|dondur)ması|(?:çiz|düğ|çeş|dil|işle|döv|süsle|ör|böl|kes)mesi|(?:san|fın|kan)dığı|yastığı|düdüğü|(?:ba|göz|baş|ön|ter|yağmur|çaydan|şeker|tuz|biber|kol|kulak|kitap|mezar|batak|diz|mum|kül|sabun|çalı|taş|kum|saz|ayakkabı|parmak|korku|çiçek|anahtar|bıçak|ok|göğüs|omuz|ağız|boyun|bilek|gece|gelin|ağaç|odun|kömür|buz|yem|su|ara|pul|çul|kı|de|çe|o|i|bö|havlu|tepsi|fişek|ekmek|ateş|yüz|kapak)l[ıiuü][kğ][ıiuü]?)$/u;
+const ESYA_ADI = /^(?:(?:el|tas|as|yaz|sar|dol|kıy|bas|kaz|oy|kav|hur|ya|ar|sine|lok|doku|dondur)ması|(?:çiz|düğ|çeş|dil|işle|döv|süsle|ör|böl|kes)mesi|(?:san|fın|kan)dığı|(?:yas|yır|ar|fıs)tığı|(?:pa|las|çen|ker|plas|te)tiği|gediği|kütüğü|koltuğu|düdüğü|(?:ba|göz|baş|ön|ter|yağmur|çaydan|şeker|tuz|biber|kol|kulak|kitap|mezar|batak|diz|mum|kül|sabun|çalı|taş|kum|saz|ayakkabı|parmak|korku|çiçek|anahtar|bıçak|ok|göğüs|omuz|ağız|boyun|bilek|gece|gelin|ağaç|odun|kömür|buz|yem|su|ara|pul|çul|kı|de|çe|o|i|bö|havlu|tepsi|fişek|ekmek|ateş|yüz|kapak)l[ıiuü][kğ][ıiuü]?)$/u;
 const soyutMu = (bas) => SOYUT.test(bas) || ((EYLEMI.test(bas) || HALI_ADI.test(bas)) && !ESYA_ADI.test(bas));
 const govde = (k) => k.slice(0, 4).replace(/[ğbcd]$/, (h) => ({ ğ: "k", b: "p", c: "ç", d: "t" })[h]);
 // "Ağda titreyen bir tüy": yazar tüyü beyaz, finalde çıkan kuşu renksiz yazdı; ikisi ayrı renkte çizilirse cevap tutmaz.
-const HAYVAN_PARCASI = /^(?:tüy|pati|pençe|gaga|yele|toyna[kğ])/u;
+const HAYVAN_PARCASI = /^(?:tüy(?:ü|ler\p{L}*)?|pati(?:si|ler\p{L}*)?|pençe(?:si|ler\p{L}*)?|gaga(?:sı|lar\p{L}*)?|yele(?:si|ler\p{L}*)?|toyna(?:k|ğı|klar\p{L}*))$/u; // patika, patik, yelek değil
 /** Görüntü yazarına: ipucu hangi sahnelerin olayında geçiyorsa o prompt'larda, hiçbirinde geçmiyorsa ilk sahnede görünür. */
 export function ipucuSatiri(ipucu, olaylar) {
   const metin = kucuk(ipucu).trim().replace(/["”.]+/g, ""), sozler = metin.match(/\p{L}+/gu) || [];

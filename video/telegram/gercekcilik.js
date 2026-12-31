@@ -107,7 +107,7 @@ const TARZ_GUNESI = /(,\s*)(?:[\w-]+\s+){0,3}sunlight\b/i, OCAK_ISIGI = /\bnatur
 // "A dark pine forest, blue sky above" kapalı gök değildir (denetim, #831): koyuluk göğün kendi sıfatı olmalı.
 const SERT_GOK = /\b(?:storm\w*|torrential|driving rain|heavy rain|blizzard|overcast|(?:heavy|leaden|slate|charcoal|bruised|dark)(?:[\s,-]+(?:and|heavy|leaden|slate|charcoal|bruised|dark|low|grey|gray|black|blue|purple|cloudy|clouded|rainy|winter|evening|morning|cold|steel|iron))*[\s,-]+sky|sky\s+(?:(?:is|hangs?|looms?|turns?|grows?|an?|low|low and|thick and|thick|deep|very)[\s,]+){0,4}(?:heavy|leaden|slate|bruised|dark))\b/i;
 const ACIK_GOK = /\bclear (?:[\w-]+ )?sk(?:y|ies)\b|(?<!\b(?:dark|slate|steel|charcoal|grey|gray|leaden)[\s-])\bblue sk(?:y|ies)\b|\bsunny\b/i;
-const SICAK_KAYNAK = /\b(?:warm\w*|amber|golden|orange|sunset|sunrise|sun|sunlight|sunlit|fires?|flames?|embers?|candles?|lanterns?|lamps?|torch(?:es)?|hearth|furnace|forge|lights)\b/i, TARZ_SICAK = /(,\s*soft )warm(?= light\b)/i;
+const SICAK_KAYNAK = /\b(?:warm\w*|amber|golden|orange|sunset|sunrise|sun|sunlight|sunlit|fire(?:s|light|lit|place|places)?|flames?|embers?|candle(?:s|light|lit)?|lanterns?|lamp(?:s|light|lit)?|torch(?:es|light|lit)?|sunshine|hearth|furnace|forge|lights)\b/i, TARZ_SICAK = /(,\s*soft )warm(?= light\b)/i;
 // "Pale grey morning sky ... a muted blue-grey color palette" altında da (31 Aralık, 76. deneme): soğuk renkli dünyada yüze sıcak ışık vurmaz.
 const SOGUK_ISIK = /\b(?:cool|cold|bluish|blue(?:-gr[ae]y)?|gr[ae]y-blue)(?:[- ]toned)?\s+(?:(?:natural|moody|dim|diffused|misty)\s+)?(?:colou?r\s+)?(?:light(?!\s+(?:breeze|wind|rain|mist|snow))|palette|tones|atmosphere)\b/i;
 export const tarzIsigi = (gorsel, dunya, gece) => {
@@ -214,12 +214,13 @@ const LOS_DUNYA = /^interior\b|\b(?:dark(?:ness|ened)?|dim(?:ly)?|dusk|twilight|
 const PARLAK_ISTEK = /fosforlu|(?:canlı|parlak|neon|doygun|alev)\s+(?:renk|kırmızı|turuncu|sarı|yeşil|mavi|pembe|mor)|cırtlak/;
 /** ham: yazarın paketi. sabit: yalnız bir sahnesi değişen işte kahraman ve dünya öteki sahnelerle aynı kalmalı. */
 // "Sun-kissed skin" ten rengini değil yüze vuran güneşi çizdirir: sisli kıyıda, fırtınada, içeride ten esmer yazılır.
-const GUNES_OPMUS = /\bsun-?\s?kissed\b/gi;
+// "Sun-kissed blonde hair" saçtır, yalnız söz düşer.
+const GUNES_OPMUS = /\bsun-?\s?kissed\b(?:\s+(?=((?:[\w-]+\s+){0,2}(?:hair|curls|locks|waves|strands|braids?|ponytail|beard|fur|highlights|streaks))\b))?/gi;
 export const gercekcilestir = (ham, stil, istenen, sabit) => {
   if (!gercekciMi(stil) || !ham) return ham;
   const p = sabit ? ham : maskesiz(baslikli(hayaletsiz(ham, stil, istenen), istenen), istenen);
   const renk = !gercekRenkli(stil) || PARLAK_ISTEK.test(istenen) ? (x) => x : boyasiz;
-  const sonuk = PARLAK_KONU.test(istenen) ? renk : (x) => (typeof x === "string" ? renk(x).replace(PARLAYAN_GIYSI, "").replace(GUNES_OPMUS, "tanned") : x);
+  const sonuk = PARLAK_KONU.test(istenen) ? renk : (x) => (typeof x === "string" ? renk(x).replace(PARLAYAN_GIYSI, "").replace(GUNES_OPMUS, (m, sac) => (sac ? "" : m.replace(/sun-?\s?kissed/i, "tanned"))) : x);
   const kisi = (k) => (k?.tarif ? { ...k, tarif: sonuk(k.tarif) } : k);
   const fon = (metin, yer) => (typeof metin === "string" && p.dunya && !LOS_DUNYA.test(p.dunya) && !String(yer || "").trim() ? metin.replace(KARANLIK_FON, "$1 ").replace(KARARAN_YAPI, "$1 ") : metin);
   const sahne = (x) => (x && typeof x === "object" ? { ...x, prompt: fon(renk(yumusakGolge(x.prompt)), x.yer), yer: renk(x.yer), ara: renk(x.ara) } : x);

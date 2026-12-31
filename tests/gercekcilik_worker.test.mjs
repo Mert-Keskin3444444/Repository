@@ -95,10 +95,12 @@ test("kar fırtınasında ve gecede tarzın güneşi, kırda pencere ışığı,
   assert.doesNotMatch(tarzIsigi(TARZLAR.tarih.gorsel, "A wide battlefield, grey sky"), /window/);
   // Soğuk renkli dünyada yüze sıcak ışık vurmaz; serin esinti ışık değildir, sıcak lamba ve açık gök kalır.
   for (const d of ["A rocky shore under a pale grey morning sky. Misty with soft, diffused natural light and a muted blue-grey color palette", "Twilight sky with a soft pink glow, dim blue light casting long shadows"]) assert.match(tarzIsigi(TARZLAR.duygu.gorsel, d), /soft natural light/, d);
-  for (const d of ["A garden with a cool light breeze", "A misty pier in cool blue light, amber lamps on the posts", "A meadow under a clear blue sky, cool light"]) assert.equal(tarzIsigi(TARZLAR.duygu.gorsel, d), TARZLAR.duygu.gorsel, d);
-  const ten = (stil, konu = "Yaşlı kadın bahçede kedisini arar") => { const y = paket({ karakter: "A woman in her late 70s, petite and frail, with deeply wrinkled sun-kissed skin and silver hair tied in a loose bun, wearing a long wool cardigan and grey trousers" }); return olc(y, stil, konu).karakter; };
+  for (const d of ["A garden with a cool light breeze", "A misty pier in cool blue light, amber lamps on the posts", "A street at dusk, cold blue light, windows glowing with candlelight", "A camp in cold blue light, firelight on the tents", "A square in cool blue light and lamplight", "A meadow under a clear blue sky, cool light"]) assert.equal(tarzIsigi(TARZLAR.duygu.gorsel, d), TARZLAR.duygu.gorsel, d);
+  const ten = (stil, konu = "Yaşlı kadın bahçede kedisini arar", yuz = "with deeply wrinkled sun-kissed skin and silver hair tied in a loose bun") => { const y = paket({ karakter: `A woman in her late 70s, petite and frail, ${yuz}, wearing a long wool cardigan and grey trousers` }); return olc(y, stil, konu).karakter; };
   assert.match(ten("duygu"), /deeply wrinkled tanned skin/);
   assert.match(ten("anime"), /sun-kissed skin/);
+  assert.match(ten("duygu", undefined, "with pale skin and sun-kissed blonde hair in a loose bun"), /with pale skin and blonde hair in a loose bun/);
+  assert.match(ten("duygu", undefined, "with sun-kissed, freckled cheeks and grey hair"), /with tanned, freckled cheeks and grey hair/);
   // "Bruised slate grey" gök de kapalıdır (49. deneme); aralığından güneş süzülen bulutlu gök kalır.
   assert.match(tarzIsigi(TARZLAR.macera.gorsel, "A cobblestone street. The sky is a heavy, bruised slate grey, filled with thick clouds"), /motivated natural light/);
   for (const d of ["A gorge. The sky is a heavy grey sky with gaps. Warm natural sunlight filters through", "A gorge under a pale grey sky with bright gaps in the clouds", "A dark pine forest, blue sky above"]) assert.equal(tarzIsigi(TARZLAR.macera.gorsel, d), TARZLAR.macera.gorsel, d);
