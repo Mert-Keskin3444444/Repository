@@ -95,6 +95,16 @@ def _uret(tmp_path, monkeypatch, sahneler, yuzler=lambda kare: [], bozuk=(), yar
     return s, cizen[0] if cizen else None, klein
 
 
+def test_ana_nesnenin_tarifi_gercek_modele_de_yazilir():
+    """31 Aralık, saatçi provası: "the watch" yalnız adıyla gidince kadının elindeki cep saati kaşığa ve telefona benzer bir levhaya döndü."""
+    saat = "the watch, a round silver pocket watch with a white dial."
+    metin = k.gercek_sozu(BALIKCI, "He leans in. He opens the watch with a thin tool. His eyes narrow. Medium shot.", STIL, "", "", saat)
+    assert "He opens the watch with a thin tool. The watch is a round silver pocket watch with a white dial. His eyes narrow." in metin
+    for olay in ("He looks at the sea. Medium shot.", "He opens the box. Close-up."):              # sahnede geçmeyen nesne karede belirmesin
+        assert k.gercek_sozu(BALIKCI, olay, STIL, "", "", saat) == k.gercek_sozu(BALIKCI, olay, STIL)
+    assert "The gloves, a pair of worn leather gloves." in k.gercek_sozu(BALIKCI, "He pulls on the gloves. Medium shot.", STIL, "", "", "the gloves, a pair of worn leather gloves.")
+
+
 def test_ana_kare_ve_portre_bastan_sahneler_kleinden_sonra_cizilir(tmp_path, monkeypatch):
     s, cizen, klein = _uret(tmp_path, monkeypatch, SAHNELER)
     adlar = [(x[0], x[1] if isinstance(x[1], str) else x[1][0]) for x in cizen.cagri]

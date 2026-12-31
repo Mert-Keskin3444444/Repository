@@ -1282,6 +1282,59 @@ def test_yatan_kahraman(bas, olay, yatan):
     assert m.count(olay) == 1
 
 
+RAKIP, CIRAKLAR = "the rival, a man in his 20s, messy blonde hair, wearing a crimson running singlet", "the apprentice boys, two young boys, wearing canvas aprons"
+
+
+@pytest.mark.parametrize("ikinci, olay, yeni", [
+    (RAKIP, "The rival collapses on the slick track, clutching his knee.", "The rival lies on the slick track, clutching his knee."),
+    (RAKIP, "He runs past. The rival crumples to the ground behind him.", "He runs past. The rival lies on the ground behind him."),
+    (RAKIP, "The rival loses his footing and falls onto the wet road.", "The rival lies on the wet road."),
+    (RAKIP, "The rival trips over the wire and falls to the ground.", "The rival lies on the ground."),
+    (RAKIP, "The rival suddenly collapses.", "The rival lies on the ground."), (RAKIP, "The rival collapses in the mud.", "The rival lies in the mud."),
+    (RAKIP, "The rival collapses face down on the track.", "The rival lies face down on the track."),
+    (RAKIP, "He turns as the rival collapses on the track.", "He turns as the rival lies on the track."),
+    (RAKIP, "The rival falls down onto the wet asphalt.", "The rival lies on the wet asphalt."),
+    (CIRAKLAR, "The apprentice boys collapse on the floor, laughing.", "The apprentice boys lie on the floor, laughing."),
+    ("the dog, a small terrier", "The dog falls into the snow.", "The dog lies in the snow."), ("the dog, a small terrier", "The dog falls on its side in the snow.", "The dog lies on its side in the snow.")]
+    + [(RAKIP, x, x) for x in ("The rival falls to his knees.", "The rival collapses into her arms.", "The rival falls to the ground and gets up.", "He falls to the ground as the rival runs past.",
+                               "He catches the rival as he falls to the ground.", "The rival's cap falls to the ground.", "Rain falls on the track.", "A shadow falls on the ground beside the rival.",
+                               "The rival falls asleep on the floor.", "The rival slumps against the wall.", "The rival falls down the stairs.", "The rival falls behind.")]
+    + [("", "The rival collapses on the track.", "The rival collapses on the track.")])
+def test_dusen_yan_karakter_dusmus_haliyle_yazilir(ikinci, olay, yeni):
+    """"The rival collapses on the slick track" iki kadrajda da iki rakip çizdirdi: biri ayakta, biri yerde (31 Aralık, film 29)."""
+    assert k.yatan_ikinci(f"{olay} Wide shot.", ikinci) == f"{yeni} Wide shot."
+
+
+KOSUCU, NINE = ("A man in his early 20s, athletic build, short dark hair, wearing a cobalt blue jersey.",
+                "the grandmother, a woman of eighty with white hair, wearing a blue nightgown.")
+
+
+@pytest.mark.parametrize("bas, ikinci, olay, durus", [
+    (KOSUCU, RAKIP, "The rival lies on the slick track, clutching his knee.", "The man with short dark hair is on his feet beside him."),
+    ("A boy of nine with curly red hair, wearing a green sweater.", NINE, "The grandmother lies in the bed, her eyes closed.", "The boy with curly red hair is on his feet beside her.")])
+def test_yandaki_kisi_yatarken_olay_basa_alinir_kahraman_ayakta_yazilir(bas, ikinci, olay, durus):
+    """Olay metnin ortasında kalınca iki tohumda da bir rakip yerde yatıyor, biri ayakta ya da koşuyordu; başta yazılınca tek rakip (31 Aralık, film 29)."""
+    def metin(ozel, ucuncu=""):
+        return k.sahne_promptu(f"{bas} A quiet wide place.", ozel, "Film look.", ikinci=ikinci, ucuncu=ucuncu)
+    m = metin(f"{olay} Rain falls hard. Medium wide shot.")
+    assert f"{olay} {durus} Candid frame" in m and m.count(olay) == 1 and m.index("act in this shot") < m.index(olay)
+    assert durus not in metin(f"{olay} Close-up of the face.")
+    assert durus not in metin(f"{olay} Medium wide shot.", "the coach, a man of sixty with grey hair, wearing a black coat.")
+
+
+@pytest.mark.parametrize("olay", ["The rival lies on the track while the man kneels beside him.", "The rival lies on the track. He kneels beside him.", "The rival lies on the track as the hero runs past.",
+                                  "The rival lies on the track. The runner stops.", "The rival lies on the track. Two medics rush in.", "The rival lies on the track, alone.",
+                                  "The rival lies on the track. He looks down at the fallen rival."])
+def test_kahramanin_isi_yaziliysa_ayakta_denmez(olay):
+    assert k.yatanin_yaninda(KOSUCU, f"{olay} Wide shot.", RAKIP) == (olay.split(". ")[0].rstrip(".") + ".", "")
+
+
+def test_yandaki_yatmiyorsa_sahne_sirasi_degismez():
+    for ikinci, olay in ((RAKIP, "The rival stands on the track."), (RAKIP, "He stops. The rival lies on the track."), ("the dog, a large shaggy grey dog.", "The dog lies on the rug."),
+                         (CIRAKLAR, "The apprentice boys lie on the floor."), ("", "He runs past.")):
+        assert k.yatanin_yaninda(KOSUCU, f"{olay} Wide shot.", ikinci) == ("", "")
+
+
 def test_ayakta_ya_da_oturarak_uyuyan_yere_yatirilmaz():
     for bas, olay in (("A man in a grey coat.", "He sleeps standing, forehead against the wall."), ("A man in a grey coat.", "He sleeps in the driver's seat."),
                       ("A barn owl with white feathers.", "The owl sleeps on a branch."), ("A grey horse with a white mane.", "The horse sleeps in the stable.")):
@@ -2265,6 +2318,20 @@ _KISI = "A tall man in a grey coat. "
 def test_ic_mekanda_yagmur_pencerenin_disinda(yer, yazilan):
     assert k.ic_hava(_KISI + yer) == _KISI + (yazilan or yer)
     assert k.ic_hava(k.ic_hava(_KISI + yer)) == k.ic_hava(_KISI + yer)
+
+
+@pytest.mark.parametrize("isik, yazilan", [
+    ("Late afternoon, soft grey rain light and a warm lamp glow, a palette of mustard and oak brown.",
+     "Late afternoon, soft grey light and a warm lamp glow, rain running down the closed window, a palette of mustard and oak brown."),
+    ("Dim rainy evening, a warm lamp glow.", "Dim evening, rain running down the closed window, a warm lamp glow."),
+    ("Cold snowy morning light.", "Cold morning light, snow falling outside the closed window."), ("Rain light.", "Overcast light, rain running down the closed window."),
+    ("Grey rain-filtered light through the window.", "Grey light through the window."), ("A storm lantern light glows.", ""), ("She steps out into the rainy night.", ""), ("Soft light, rain against the glass.", "")])
+def test_ic_mekanda_yagmurlu_isik_odaya_yagmur_yagdirmaz(isik, yazilan):
+    """31 Aralık, saatçi provası: "soft grey rain light" dükkânın içinde, kadının önünde yağmur çizgileri çizdirdi."""
+    dukkan = "A narrow repair shop with a worn oak workbench. A tall window stands on the left. "
+    assert k.ic_hava(f"{dukkan}{isik} She smiles.") == f"{dukkan}{yazilan or isik} She smiles."
+    assert k.ic_hava(f"{dukkan}{yazilan or isik} She smiles.") == f"{dukkan}{yazilan or isik} She smiles."
+    assert k.ic_hava(f"A narrow city street at night. {isik} He runs.") == f"A narrow city street at night. {isik} He runs."
 
 
 @pytest.mark.parametrize("metin, yeni", [
