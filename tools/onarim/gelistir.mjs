@@ -85,23 +85,52 @@ export function denemeOku(metin) {
   return { adimlar: adimlar.slice(0, 6), beklenen: beklenen || "" };
 }
 
-const SAYI = /\d+(?:[.,]\d+)*/g;
+const SAYI = "\\d+(?:[.,]\\d+)*", BOS = "(?:\\$?\\{[^}]*\\}|<[^>]+>|…|\\.{3,}|(?<![\\p{L}\\d])[nx](?![\\p{L}\\d]))", BOS_YER = new RegExp(`${BOS}(?:[\\s.]*${BOS})*|(${SAYI})`, "gu");
+/** Karşılaştırılacak yazı: Telegram etiketleri ve boşluk farkı yok, küçük harf. */
+const duzYazi = (x) => x.replace(/<\/?(?:a|b|i|u|s|code|pre|blockquote|tg-spoiler)\b[^>]*>/gi, "").replace(/\uFE0F/g, "").replace(/\s+/g, " ").toLocaleLowerCase("tr").trim();
+/** BEKLENEN satırından ekranda aranacak yazılar: satırın kendisi, bir cümlenin içinde tırnakla verdiyse o parçalar. */
+const aranacak = (beklenen) => [beklenen, ...[...beklenen.matchAll(/[“"]([^”"]{4,})[”"]/g)].map((m) => m[1])].map(duzYazi).filter((x) => x.length > 1);
+/** Sayının ya da "${n}", "N", "..." gibi boş bırakılmış yerin tutmadığı arama; içinde boş yer ya da yazı yoksa null. Üçten çok boş yer aramayı katlanarak yavaşlatır, o da null. */
+function esnekArama(x) {
+  const yazi = x.replace(BOS_YER, " "), yerler = [...x.matchAll(BOS_YER)];
+  if (!yerler.length || !/\p{L}{2}/u.test(yazi) || yerler.filter((m) => !m[1]).length > 3) return null;
+  let son = 0, desen = "";
+  for (const m of yerler) (desen += x.slice(son, m.index).replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + (m[1] ? SAYI : ".{1,60}?")), (son = m.index + m[0].length);
+  return new RegExp(desen + x.slice(son).replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gu");
+}
 const CIFT_SOZ = /(?<!\p{L})(\p{L}{4,}):?[ \t]+\1(?!\p{L})/iu;
 const simgeler = (satirlar) => satirlar.join(" ").match(/\p{Extended_Pictographic}/gu) || [];
-/** Yeni özelliğin gerçekten çalıştığını ve hiçbir şeyi götürmediğini dener. Sorunsuzsa { once, sonra }, değilse { hata }. */
+/**
+ * BEKLENEN yazı ekrana geldi mi? "yeni": geldi. "benzer": model örnek kayıttaki sayıyı yanlış hesaplamış, yerini boş bırakmış ya da BEKLENEN'i hiç yazmamış
+ * ama aynı yazı başka değerle (hiç yazmadıysa yeni bir satır) gelmiş; kararı ikinci model koda bakarak verir. "onceden": değişiklikten önce de vardı. "": yok.
+ */
+export function beklenenGeldi(beklenen, once, sonra) {
+  const aranan = aranacak(beklenen), a = duzYazi(once), b = duzYazi(sonra), kac = (x, r) => (x.match(r) || []).length;
+  if (aranan.some((x) => b.includes(x) && !a.includes(x))) return "yeni";
+  const eski = new Set(once.split("\n").map(duzYazi));
+  if (aranan.length ? aranan.map(esnekArama).some((r) => r && kac(b, r) > kac(a, r)) : sonra.split("\n").some((x) => duzYazi(x) && !eski.has(duzYazi(x)))) return "benzer";
+  return aranan.some((x) => b.includes(x)) ? "onceden" : "";
+}
+/** Ekranda önce olup sonra hiçbir izi kalmayan ilk satır: ne kendisi ne de bir sözünü ya da sayısını taşıyan yeni bir satır var. */
+export function kaybolan(once, sonra) {
+  const satirlar = (s) => s.split("\n").map(duzYazi).filter(Boolean), sozler = (x) => x.match(/\p{L}{3,}|\d+(?:[.,]\d+)*/gu) || [];
+  const [a, b] = [satirlar(once), satirlar(sonra)], yeni = new Set(b.filter((x) => !a.includes(x)).flatMap(sozler));
+  return a.find((x) => sozler(x).length && !b.includes(x) && !sozler(x).some((y) => yeni.has(y))) || "";
+}
+/**
+ * Yeni özelliğin gerçekten çalıştığını ve hiçbir şeyi götürmediğini dener. Sorunsuzsa { once, sonra, sayiFarki }, değilse { hata, gorunmedi }.
+ * sayiFarki: yazı ekrana beklenenden başka bir sayıyla geldi. gorunmedi: denenen ekranda yeni bir şey yok.
+ */
 export async function ozellikDene(eskiKlasor, yeniKlasor, { adimlar, beklenen }, eskiEkranlar, cikarma, siralama, { istek = "", eklenen = [] } = {}) {
-  if (!adimlar.length || beklenen.length < 2) return { hata: "DENEME ya da BEKLENEN satırı yok" };
+  if (!adimlar.length) return { hata: "DENEME satırı yok" };
   const gorunen = (s) => s.mesajlar.map((m) => `${m.metin.replace(/<[^>]+>/g, "")}\n${m.tuslar.map((t) => t.yazi).join("\n")}`).join("\n");
-  const aranan = beklenen.replace(/<[^>]+>/g, "");
   // Yalnız sıra istendiyse yeni bir yazı yoktur, model BEKLENEN'e çoğu zaman kendi açıklamasını yazar: aynı satırlar başka sıradaysa istek olmuştur.
   const satirlari = (s) => gorunen(s).split("\n").map((x) => x.replace(/^\d+\.\s*/, "").trim()).filter(Boolean);
   const yerDegisti = (a, b) => siralama && satirlari(a).join("\n") !== satirlari(b).join("\n") && satirlari(a).sort().join("\n") === satirlari(b).sort().join("\n");
   // "Yavaş yavaş" gibi ikileme istekte ya da yazılan satırda aynen geçiyorsa bilerek yazılmıştır; kusur, sözün yanına gelen değerle ikilenmesidir.
   const kucuk = (x) => x.toLocaleLowerCase("tr"), bilerek = (cift) => kucuk(istek).includes(kucuk(cift)) || (!cift.includes(":") && eklenen.some((x) => x.includes(cift)));
-  // Model örnek kayıttaki sayıyı çoğu zaman yanlış hesaplar. Aynı yazı başka sayıyla ekrana yeni geldiyse iş yapılmıştır, sayıya ikinci model koddan bakar.
-  const kacKez = (s) => gorunen(s).replace(SAYI, "#").split(aranan.replace(SAYI, "#")).length;
-  const sayiylaGeldi = (a, b) => !cikarma && /\d/.test(aranan) && /\p{L}{2}/u.test(aranan) && kacKez(b) > kacKez(a);
-  let kaset, once, sonra, goruldu = false;
+  const bak = (a, b) => beklenenGeldi(beklenen, gorunen(a), gorunen(b));
+  let kaset, once, sonra, geldi = "", goruldu = false;
   // Yeni yazı yalnız boş listede, hata olan günde ya da üretim sürerken çıkıyor olabilir: örnek kayıttan sonra o hâller de denenir, hiçbirinde yeni hata çıkmamalı.
   for (const [ad, hal] of [["", {}], ...ornekHaller()]) {
     const k = { ...ornekKaset(adimlar[0], hal), veri: adimlar.map(guncelleme) };
@@ -110,15 +139,16 @@ export async function ozellikDene(eskiKlasor, yeniKlasor, { adimlar, beklenen },
     const cift = gorunen(b).match(CIFT_SOZ)?.[0];
     if (cift && !gorunen(a).includes(cift) && !bilerek(cift)) return { hata: `Ekranda ${ad && `${ad} `}aynı söz art arda iki kez yazıyor: "${cift}"` };
     if (b.hatalar.length && !(ad && a.hatalar.length)) return { hata: `Deneme ${ad && `${ad} `}hata verdi: ${b.hatalar[0].ad}: ${b.hatalar[0].mesaj}` };
-    const oldu = !goruldu && (cikarma ? JSON.stringify(a.mesajlar) !== JSON.stringify(b.mesajlar) : gorunen(b).includes(aranan) || yerDegisti(a, b));
-    if (!ad || oldu || (!goruldu && !sayiylaGeldi(once, sonra) && sayiylaGeldi(a, b))) [kaset, once, sonra, goruldu] = [k, a, b, oldu];
+    const ne = bak(a, b), oldu = !goruldu && (cikarma ? JSON.stringify(a.mesajlar) !== JSON.stringify(b.mesajlar) : ne === "yeni" || (siralama && ne === "onceden") || yerDegisti(a, b));
+    if (!ad || oldu || (!goruldu && geldi !== "benzer" && ne === "benzer")) [kaset, once, sonra, geldi, goruldu] = [k, a, b, ne, oldu];
   }
   const kusurlu = sonra.mesajlar.find((m) => m.kusur || /^Hata:/.test(m.metin));
   if (kusurlu) return { hata: `Denemede ekran bozuk: ${kusurlu.kusur || "hata mesajı"}` };
-  const sayiFarki = (!gorunen(sonra).includes(aranan) || gorunen(once).includes(aranan)) && !yerDegisti(once, sonra) && sayiylaGeldi(once, sonra);
-  if (!cikarma && !sayiFarki && !gorunen(sonra).includes(aranan) && !yerDegisti(once, sonra)) return { gorunmedi: true, hata: `BEKLENEN yazı denemenin sonunda görünmüyor. Ekranda şu var:\n${gorunen(sonra).slice(0, 700)}` };
-  if (!cikarma && !sayiFarki && !siralama && gorunen(once).includes(aranan)) return { hata: "BEKLENEN yazı değişiklikten önce de görünüyordu, yeni olanı göstermiyor" };
+  const sayiFarki = !cikarma && !goruldu && geldi === "benzer";
+  if (!cikarma && !goruldu && !sayiFarki) return { gorunmedi: true, hata: geldi ? "BEKLENEN yazı değişiklikten önce de görünüyordu, yeni olanı göstermiyor" : `BEKLENEN yazı denemenin sonunda görünmüyor. Ekranda şu var:\n${gorunen(sonra).slice(0, 700)}` };
   if (JSON.stringify(once.mesajlar) === JSON.stringify(sonra.mesajlar)) return { hata: "Deneme değişiklikten önce ve sonra aynı sonucu veriyor" };
+  const kayip = !cikarma && !siralama && !/yerine|değiş|değil|olsun|düzelt|kısal|sade|birleş|açık yaz/iu.test(istek) && kaybolan(...[once, sonra].map((s) => s.mesajlar.map((m) => m.metin).join("\n")));
+  if (kayip) return { hata: `"${kayip.slice(0, 80)}" satırı ekrandan kayboldu, istek ise yalnız ekleme istiyor: eski satırı KOY'un içine de yaz, yenisini yanına ekle` };
   const simdi = await ekranlariCek(yeniKlasor);
   const yasak = [...fazlaIs(once.etkiler, sonra.etkiler, "istek"), ...Object.entries(simdi).flatMap(([ad, x]) => fazlaIs(eskiEkranlar[ad].etkiler, x.etkiler, "istek"))];
   if (yasak.length) return { hata: `Değişiklik yasak bir iş yaptırıyor: ${yasak.slice(0, 3).join(", ")}` };
@@ -295,7 +325,7 @@ export async function istekYap({ dosyalar, istek, sor, testler, parca = false, f
           const kod = Object.entries(g.yeni).map(([ad, k]) => fark(dosyalar[ad], k)).flatMap((f) => [...f.cikan.map((s) => `- ${s}`), ...f.eklenen.map((s) => `+ ${s}`)]).join("\n").slice(0, 3000);
           const yargi = await sor([
             { role: "system", content: YARGI_YONERGESI },
-            { role: "user", content: `WISH: ${istek}\n\nBEFORE:\n${metinleri(d.once.mesajlar)}\n\nAFTER:\n${metinleri(d.sonra.mesajlar)}\n\nCODE CHANGE:\n${kod}${d.sayiFarki ? `\n\nThe author cannot run the code and guessed "${deneme.beklenen}", but the screen shows another number. Say EVET only if the code takes the value the wish asks for.` : ""}` },
+            { role: "user", content: `WISH: ${istek}\n\nBEFORE:\n${metinleri(d.once.mesajlar)}\n\nAFTER:\n${metinleri(d.sonra.mesajlar)}\n\nCODE CHANGE:\n${kod}${d.sayiFarki ? `\n\nThe author cannot run the code and ${deneme.beklenen ? `guessed "${deneme.beklenen}", but the screen shows it differently` : "did not say what should appear"}. Say EVET only if the code takes the value the wish asks for.` : ""}` },
           ], { yargic: true });
           if (!yargi.metin && (fikir || d.sayiFarki)) return { ertele: yargi.hata };
           if (yargi.metin && !/^\W*EVET/i.test(yargi.metin.trim())) return { hata: `Sonucu okuyan ikinci model beğenmedi: ${yargi.metin.trim().slice(0, 250)}` };
