@@ -396,6 +396,10 @@ test("paslı anahtar: elde çevrilen anahtar yerde bir daha çizilmez, çömelen
   // Fener yerinde ışık verir, sandık zaten yerdedir: ikisi de dünyada kalır.
   assert.match(film(SON, "", { dunya: MEYDAN.replace("heavy rusted key", "heavy oak chest") }).sahneler[0].prompt, /heavy oak chest lies on the left/);
   assert.equal(yonsuzDuran({ sahneler: [{ prompt: "He runs from left to right toward the door." }] }).sahneler[0].prompt, "He runs from left to right toward the door.");
+  const yerinde = (prompt) => yonsuzDuran({ sahneler: [{ prompt }] }).sahneler[0].prompt; // yaslanan bedenin, bakan gözün yönü olmaz (76, 91)
+  assert.equal(yerinde("He struggles, leaning his weight into the knots from left to right toward the heavy fishing net. Rain falls."), "He struggles, leaning his weight into the knots. Rain falls.");
+  assert.equal(yerinde("His muscles tense, eyes fixed on the crashing waves from right to left."), "His muscles tense, eyes fixed on the crashing waves.");
+  for (const x of ["Eyes fixed on the car racing from left to right, he waits.", "Eyes fixed on the wolf as it runs from left to right.", "He runs from left to right toward the net, eyes fixed on the door.", "He pushes the cart from left to right toward the gate, leaning his weight into the handle."]) assert.equal(yerinde(x), x);
 });
 
 test("sürünün tarifi kuzunun tarifi sayılmaz: iki sahnede görünen kuzu tarifsizse kusurdur, tarifi yazılınca kusur kalkar", () => {
