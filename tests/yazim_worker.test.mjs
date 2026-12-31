@@ -1,7 +1,7 @@
 // "cocuk ucurtma ucuruyo" yazılsa da konu tanınır. Harf tamamlanır, sözcük değişmez.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { duzgunYaz, konusmaDili } from "../video/telegram/yazim.js";
+import { duzgunYaz, ekUyumu, konusmaDili } from "../video/telegram/yazim.js";
 import { yontemBilgisi } from "../video/telegram/yontem.js";
 import { ozgunAd } from "../video/telegram/taninan.js";
 
@@ -29,6 +29,12 @@ test("zaten doğru yazılmış sözcük bozulmaz (949 denetimi)", () => {
     assert.equal(duzgunYaz(x), x, x);
   for (const [a, b] of [["ask acisi ceken kadin", "aşk acısı çeken kadın"], ["kamera acisi degisen film", "kamera açısı değişen film"], ["dedesinin sakladigi mektubu bulan kiz", "dedesinin sakladığı mektubu bulan kız"], ["kuyuya dusen kopegi kurtariyor", "kuyuya düşen köpeği kurtarıyor"], ["kitabi yakan adam", "kitabı yakan adam"], ["binanin yapisi", "binanın yapısı"], ["kedi neden mirlar", "kedi neden mırlar"], ["turkce konusan robot", "türkçe konuşan robot"], ["basarisiz sihirbaz", "başarısız sihirbaz"]])
     assert.equal(duzgunYaz(a), b, a);
+});
+
+test("ünlüden sonra gelen ek son ünlüye uyar; doğru yazılan ve haydi değişmez", () => {
+  for (const [y, d] of [["Çünkü o yabancı, adamın oğluydi!", "Çünkü o yabancı, adamın oğluydu!"], ["Komşusu köylüymis.", "Komşusu köylüymüş."], ["Kapıdaki kediydı.", "Kapıdaki kediydi."], ["Hepsi oradaydilar.", "Hepsi oradaydılar."]]) assert.equal(ekUyumu(y), d);
+  for (const x of ["Haydi kalk!", "Günaydın komşu", "Haydut kaçtı", "Aydın bir gece", "Kaydı ve düştü", "Leydi güldü", "Paydos zili", "O gün duyduğu ses", "Boynundaki kolyeydi", "Kaydırak"]) assert.equal(ekUyumu(x), x, x);
+  assert.equal(ekUyumu(undefined), undefined);
 });
 
 test("tek sözcüklük çok uzun yazı botun işlemci hakkını yemez", () => {

@@ -1,3 +1,4 @@
+import { soyutSatiri, soyutlar } from "../video/telegram/deyim.js";
 import { soruFilmi } from "../video/telegram/soru.js";
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -25,7 +26,7 @@ test("deyim anlamıyla anlatılır, hayvanı ve eşyası konu sayılmaz", () => 
   assert.equal(deyimsiz("Yaşlı balıkçı ağını çeker"), "Yaşlı balıkçı ağını çeker");
   for (const x of ["Timsah gözyaşları döken politikacı", "Akrep burcu falcı", "Ailenin kara koyunu eve dönüyor", "Bir taşla iki kuş vuran esnaf", "Kurt gibi acıkan çocuk"]) assert.equal(hayvanSatiri(x), "", x);
   assert.match(hayvanSatiri("Timsahtan kaçan balıkçı"), /crocodile/);
-  assert.equal(yontemBilgisi("Yılan hikâyesine dönen dava"), "");
+  assert.match(yontemBilgisi("Yılan hikâyesine dönen dava"), /yüksek kürsüde hâkim/);
   assert.ok(yontemBilgisi("Yılan çölde ilerliyor"));
 });
 
@@ -40,4 +41,14 @@ test("iki yazar da deyimin anlamını alır; deyimsiz konuda istek uzamaz", () =
   assert.equal(deyimSatiri("Yaşlı balıkçı ağını çeker") + deyimGoruntu("Yaşlı balıkçı ağını çeker"), "");
   assert.ok(deyimSatiri("Dut yemiş bülbül gibi susan, iki gözü iki çeşme, burnu havada gelin").length < 620);
   assert.equal(kansizTer({ sahneler: [{ olay: "Adam düğümleri kan ter içinde çözer.", seslendirme: "Kan ter içinde kaldı!" }, { olay: "Kan ter içinde koşar." }] }).sahneler.map((x) => x.olay + (x.seslendirme || "")).join("|"), "Adam düğümleri ter içinde çözer.Kan ter içinde kaldı!|Ter içinde koşar.");
+});
+
+test("konu yalnız bir duygunun adıysa gözle görülen bir işe çevrilir", () => {
+  const ilk = (d) => d[0];
+  for (const [k, iz] of [["aşk", /yapılan işten/], ["Yalnızlık", /boş duran ikinci/], ["bir ihanet hikâyesi", /güvenilen kişinin/], ["gerçek dostluk", /geri döner/], ["anne sevgisi", /bir emekle/], ["Umut üzerine kısa film", /bir kez daha/], ["ölüm", /ölen gösterilmez/], ["zaman", /aynı açıdan/]]) assert.match(soyutSatiri(k, ilk), iz, k);
+  assert.match(soyutSatiri("ihanet ve intikam", ilk), /güvenilen kişinin.*elindekini bırakır/);
+  for (const k of ["aşk mektubu bulan postacı", "ölüm vadisi", "zaman makinesi", "sır tutan papağan", "barış isimli çocuk", "korku filmi izleyen çocuk", "adalet sarayı", "sabır taşı", "hırsız", "özgürlük heykeli", "bir adam", "güvercin", "güvenlik görevlisi", "", undefined]) { assert.deepEqual(soyutlar(k), [], k); assert.equal(soyutSatiri(k), "", k); }
+  // Her işin üç örneği vardır, tırnak ve ünlü kapanış yoktur.
+  assert.match(hikayeIstegi("yalnızlık", TARZLAR.duygu, { sahne: 3 }), /Konu yalnız bir duygunun adıdır/);
+  assert.doesNotMatch(hikayeIstegi("Yaşlı balıkçı ağını çeker", TARZLAR.duygu, { sahne: 3 }), /duygunun adıdır/);
 });

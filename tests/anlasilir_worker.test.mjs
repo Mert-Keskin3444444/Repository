@@ -1,7 +1,7 @@
 // Görüntü modeline giden metin tek okumada anlaşılır mı? Örnekler 31 Aralık 09:00 denemesinin (b5t229ac, "Kenan sel sularında") kendi metnidir.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { yanindakiKisi, elleTutulan, suCanlisi, hayvanKahraman, iceriGiren, OLAY_YERI_YAZILI, engelineAykiri, deriToynak, kimlerKadrajda, olaniSoran, sureliGecmis, durmayanSoru, giysiYokSoz, olayinYeri, ondaliksiz, turu, isiyleAnilan, kalabalikGelir, kapaliGoz, oburuGorunur, tekRenkGiysi, saatinIcinde, olaydakiHayvan, kasGorunmez, nazikDokunan, nazikDokunanHikaye, konuyaBakan, agirIten, cumleliYaz, disaridaOcak, duyulanSes, esyaRengi, tekIsliKol, duserekBiten, trenRayda, rayinYaninda, rayYaniKare, basrolYerinde, konanBalon, acikKokpit, ipucuKalir, pervaneCeviren, gorunmeyenUcus, inmisUcak, kapininOnu, kasabayaVaran, kacanaDogru, acilanYol, adsizEsya, adsizHayvan, adsizYavru, aletiElinde, ANLASILIR, anlasilirSatiri, asiliEl, ayagindaki, ayakkabili, ayaklaEzen, benzetmesiz, birlikteTutan, bosAlet, bosCikan, boslukAdi, boynundaki, catlaktakiCanli, cekenHayvan, cocukKadraji, cocukYaninda, cozulenKosum, cuvalBezi, davulDerisi, dizindekiIs, dogruKat, dolanEsya, dostaVuran, dovusKaresi, duranEsya, dururkenVerir, dusuncesiz, duzelenEsya, duzTas, eldekiBoyu, eldekiDurmaz, eldeKullanilan, esyaCikanKisi, fidanDestegi, gizliGoz, golgeKisi, golgeliYan, gomuluTandir, gorunmeyenVarlik, gorunmeyenYakin, gorunmeyenYoldas, gorusAcik, halDegisen, havalanan, havasizdaAcar, hayvaniTarifle, icineSigan, ikiKezYanda, ikiYerde, ipKalinligi, kalabalikYapar, kalanSuru, kalasKoprusu, kaldirilanYuk, kalpSozu, kapananDelik, karayaCeken, kayanGemi, kayanTekne, kayipEsya, kayissiz, kendiKumasi, kendindenKalan, kendiTasmasi, kendiYani, kirilanDunya, kirisikBelirmez, kokusuz, kosanaYetisen, kovalananKarede, kovalayanAraba, tersBinen, kucaktaki, kucaktanUzanan, kumesiz, kurtarilmayan, notsuz, numaraliKisi, olcusuz, olmayanUcurum, olumsuzsuz, ondekiTakip, orulenDal, pisenHamur, renkliEsya, renkNotsuz, renksiz, sadeEsya, sapindanTutan, sessiz, SIG_IS, sigCukur, sigDere, solanIleTaze, soyutHedef, sozuBitir, sudanKurtarilan, surenAtes, suruSuren, suSeviyesi, tasitKadraji, tavanYukarida, tehlikeyeAtan, tekBasina, tekKapi, tekKezOlcek, tekTasma, tekYon, tekYonluIsik, tepkiyiYaz, tersHediye, tersineKurtaran, tokmakla, ucluKadraj, ucOzne, ucurtmaIpi, ulasilanEl, ustUcuElde, ustundenAlinan, varilmayanYer, varlikKarede, vurulanKarede, yanlariUyan, yarimKalanIs, yerdekineSarilan, yeriDegisen, yerindeGeren, yerindekiAski, yerindenKalkan } from "../video/telegram/anlasilir.js";
+import { yerindeYon, suyunBoyu, gogeBakan, sahipsizEl, yanindakiKisi, elleTutulan, suCanlisi, hayvanKahraman, iceriGiren, OLAY_YERI_YAZILI, engelineAykiri, deriToynak, kimlerKadrajda, olaniSoran, sureliGecmis, durmayanSoru, giysiYokSoz, olayinYeri, ondaliksiz, turu, isiyleAnilan, kalabalikGelir, kapaliGoz, oburuGorunur, tekRenkGiysi, saatinIcinde, olaydakiHayvan, kasGorunmez, nazikDokunan, nazikDokunanHikaye, konuyaBakan, agirIten, cumleliYaz, disaridaOcak, duyulanSes, esyaRengi, tekIsliKol, duserekBiten, trenRayda, rayinYaninda, rayYaniKare, basrolYerinde, konanBalon, acikKokpit, ipucuKalir, pervaneCeviren, gorunmeyenUcus, inmisUcak, kapininOnu, kasabayaVaran, kacanaDogru, acilanYol, adsizEsya, adsizHayvan, adsizYavru, aletiElinde, ANLASILIR, anlasilirSatiri, asiliEl, ayagindaki, ayakkabili, ayaklaEzen, benzetmesiz, birlikteTutan, bosAlet, bosCikan, boslukAdi, boynundaki, catlaktakiCanli, cekenHayvan, cocukKadraji, cocukYaninda, cozulenKosum, cuvalBezi, davulDerisi, dizindekiIs, dogruKat, dolanEsya, dostaVuran, dovusKaresi, duranEsya, dururkenVerir, dusuncesiz, duzelenEsya, duzTas, eldekiBoyu, eldekiDurmaz, eldeKullanilan, esyaCikanKisi, fidanDestegi, gizliGoz, golgeKisi, golgeliYan, gomuluTandir, gorunmeyenVarlik, gorunmeyenYakin, gorunmeyenYoldas, gorusAcik, halDegisen, havalanan, havasizdaAcar, hayvaniTarifle, icineSigan, ikiKezYanda, ikiYerde, ipKalinligi, kalabalikYapar, kalanSuru, kalasKoprusu, kaldirilanYuk, kalpSozu, kapananDelik, karayaCeken, kayanGemi, kayanTekne, kayipEsya, kayissiz, kendiKumasi, kendindenKalan, kendiTasmasi, kendiYani, kirilanDunya, kirisikBelirmez, kokusuz, kosanaYetisen, kovalananKarede, kovalayanAraba, tersBinen, kucaktaki, kucaktanUzanan, kumesiz, kurtarilmayan, notsuz, numaraliKisi, olcusuz, olmayanUcurum, olumsuzsuz, ondekiTakip, orulenDal, pisenHamur, renkliEsya, renkNotsuz, renksiz, sadeEsya, sapindanTutan, sessiz, SIG_IS, sigCukur, sigDere, solanIleTaze, soyutHedef, sozuBitir, sudanKurtarilan, surenAtes, suruSuren, suSeviyesi, tasitKadraji, tavanYukarida, tehlikeyeAtan, tekBasina, tekKapi, tekKezOlcek, tekTasma, tekYon, tekYonluIsik, tepkiyiYaz, tersHediye, tersineKurtaran, tokmakla, ucluKadraj, ucOzne, ucurtmaIpi, ulasilanEl, ustUcuElde, ustundenAlinan, varilmayanYer, varlikKarede, vurulanKarede, yanlariUyan, yarimKalanIs, yerdekineSarilan, yeriDegisen, yerindeGeren, yerindekiAski, yerindenKalkan } from "../video/telegram/anlasilir.js";
 import { hamleCekirdegi, HAMLELER, karisikKonu, yakininYasi, YALIN_KONU } from "../video/telegram/konu.js";
 
 const ADAM = "A man in his mid-forties, lean and weathered, dark brown eyes, short graying hair, wearing a faded charcoal work shirt, dark denim trousers and scuffed brown leather work boots";
@@ -297,6 +297,9 @@ test("açıkta mahsur kalan baştan görünür, enkazda ve kuyuda kalan kurtarı
   assert.match(anlasilirSatiri("Göçebe, taşkın nehri geçerken atının kuyruğuna tutunur", []), /tek sözle yazılır/);
   assert.match(anlasilirSatiri("Sel basan köyde nehirden kaçan aile evin çatısına çıkar", []), /kapı, pencere/);
   // Mahsur kalan kahramanın kendisiyse karede hep vardır.
+  for (const x of ["Asansörde mahsur kalan iki yabancı", "Mağarada mahsur kalan çocuklar şarkı söylüyor", "Göçük altında kalan madenci ışığı bekliyor", "Tünelde sıkışan iki arkadaş çıkış arar", "Depoda kilitli kalan yaşlı kadın ekmek yapıyor"]) assert.match(anlasilirSatiri(x, []), /^Mahsur kalan filmin kahramanıdır/, x);
+  for (const x of ["Enkaz altında kalan çocuk için gelen köpek", "Asansörde mahsur kalan kız kardeşini kurtaran genç", "Mahsur kalan kediyi indiren itfaiyeci", "Karda mahsur kalan köpeği kurtaran çoban"]) assert.doesNotMatch(anlasilirSatiri(x, []), /filmin kahramanıdır/, x);
+  assert.equal(anlasilirSatiri("Zeytin ağacı altında kalan mektup", []), "");
   for (const x of ["Kaptan ıssız adada mahsur kalır, sal yapar", "Çocuk asansörde kilitli kalır", "Astronot uzay gemisinde mahsur kalınca radyoyu onarır", "Dağcı kar mağarasında mahsur kalır"]) assert.doesNotMatch(anlasilirSatiri(x, []), /Mahsur kalan/, x);
 });
 
@@ -1830,4 +1833,75 @@ test("elle tutulmayan şey ana eşya olmaz (194. deneme)", () => {
   for (const x of ["the long shadow", "the strange light", "the smell of bread", "the voice from the well", "the echo", "the reflection in the mirror"]) assert.equal(n(x), null, x);
   for (const x of ["the shadow puppet", "the traffic light", "the flashlight", "the voice recorder", "the wind chime", "the light bulb", "the music box", "the mirror", "the lantern light"]) assert.ok(n(x), x);
   assert.deepEqual(elleTutulan({ nesne: null }), { nesne: null });
+});
+
+test("tutulan elin sahibi yazılır: karanlıktan bedensiz el çıkmaz", () => {
+  const p = (prompt, ikinci = { ad: "the son", tarif: "A young man in his 20s, messy dark hair" }) => sahipsizEl({ karakter: "A man in his late 50s, tall and lean", ikinci, sahneler: [{ olay: "Adam uzanan eli tutar.", prompt }] }).sahneler[0].prompt;
+  assert.equal(p("He grabs the reaching hand with all his strength. The son grips his forearm tightly."), "He grabs the son's reaching hand with all his strength. The son grips his forearm tightly.");
+  assert.equal(p("His gaze shifts to the outstretched hand below. The light is dim."), "His gaze shifts to the son's outstretched hand below. The son's face and shoulders are in plain sight behind that hand. The light is dim.");
+  // Kendi eli, tırabzan, hayvanlı film ve tek kişilik film değişmez.
+  for (const x of ["He reaches out with an outstretched hand.", "He grips the hand rail.", "His trembling hand holds the key.", "He places a hand on the wheel."]) assert.equal(p(x), x, x);
+  assert.equal(p("He grabs the reaching hand.", { ad: "the dog", tarif: "A small brown dog" }), "He grabs the reaching hand.");
+  assert.equal(p("He grabs the reaching hand.", null), "He grabs the reaching hand.");
+});
+
+test("göğe bakanın baktığı şey karede görünür", () => {
+  const g = (olay, prompt, konu = "", karakter = "A man in his late 20s, athletic build") => gogeBakan({ karakter, sahneler: [{ olay, prompt }] }, konu).sahneler[0].prompt;
+  const K = "Medium wide shot, eye-level, gentle push-in, the whole face and both hands in the frame.";
+  assert.equal(g("Çoban gökyüzünde asılı duran ışığa bakar.", `He stands on the hill, eyes fixed on the pale light in the sky. The soft light from the sky hits his face. ${K}`, "Kuyruklu yıldızı ilk gören çoban"),
+    "He stands on the hill, eyes fixed on the comet, a soft round glow with one long faint tail, in the sky. The soft light from the sky hits his face. Medium wide low-angle shot from the side, gentle push-in, him in the lower corner with his face turned up, the comet with its long tail whole in the sky above him.");
+  assert.match(g("Kız gökyüzüne bakıp balonu izler.", `The girl looks up. The red balloon drifts in the sky. ${K}`, "", "A girl around 8 years old, slim"), /her in the lower corner with her face turned up, the red balloon whole in the sky above her\.$/);
+  // Gökte bakılan şey yazılı değilse, olay göğe bakmıyorsa ya da kamera zaten alttansa değişmez.
+  for (const [o, m] of [["Çocuk gökyüzüne doğru bakar.", `He looks up at the blue sky. ${K}`], ["Adam kapıya bakar.", `The bright star shines in the sky. ${K}`], ["Adam gökyüzüne bakar.", "The bright star shines in the sky. Low-angle shot of him."], ["Adam gökyüzüne bakar.", `He walks on. The soft light from the sky hits his face. ${K}`]]) assert.equal(g(o, m), m, o);
+});
+
+test("suyun boyu olayın dediği yerdedir", () => {
+  const g = (olay, prompt) => suyunBoyu({ karakter: "An elderly man in his 70s", sahneler: [{ olay, prompt }] }).sahneler[0].prompt;
+  const D = "Waist-deep in the water, he hauls the box upward. The water stays around his waist and hides his legs. The rising water splashes against his chest and shoulders. He holds the box against his chest.";
+  assert.equal(g("Su seviyesi hızla yükselip ayaklarına vururken, adam kutuyu çıkarır.", D), "Ankle-deep in the water, he hauls the box upward. The water reaches only his ankles, both legs are visible above it. The rising water splashes against his shins. He holds the box against his chest.");
+  assert.match(g("Adam dizlerine kadar suyun içinde yürür.", D), /^Knee-deep in the water, .*reaches only his knees, .*splashes against his knees\./);
+  for (const o of ["Adam beline kadar suyun içinde yürür.", "Su ayaklarına vurur, sonra göğsüne kadar yükselir.", "Köpek adamın ayaklarına kadar gelir.", "Adam suda ilerler.", ""]) assert.equal(g(o, D), D, o);
+  assert.equal(g("Su ayaklarına vurur.", "He stands on the shore."), "He stands on the shore.");
+});
+
+test("elinde tuttuğu eşya ayrıca masada durmaz: dünyadaki yeri de düşer", () => {
+  const f = (dunya, ...m) => eldekiDurmaz({ karakter: "A man in his early 40s", dunya, nesne: { ad: "the empty pea box", tarif: "a small cardboard box" }, sahneler: m.map((prompt) => ({ prompt })) });
+  const D = "Interior of a dim radio studio, a heavy oak desk in the center. The empty pea box lies on the desk. The microphone stands on the left.", K = "Medium wide shot, eye-level.";
+  const a = f(D, `He shakes the empty pea box in front of the microphone. The empty pea box sits on the oak desk. ${K}`, `He sets the empty pea box down on the desk. The empty pea box remains on the oak desk. ${K}`);
+  assert.equal(a.dunya, "Interior of a dim radio studio, a heavy oak desk in the center. The microphone stands on the left.");
+  assert.equal(a.sahneler[0].prompt, `He shakes the empty pea box in front of the microphone. ${K}`);
+  assert.match(a.sahneler[1].prompt, /remains on the oak desk/);
+  // Eline almadan önceki sahnede yeri yazılı kalır.
+  const b = f("A dim studio with bare walls. The empty pea box lies on the left, the oak desk stands on the right.", `He looks at the empty pea box. ${K}`, `He holds the empty pea box. ${K}`);
+  assert.equal(b.dunya, "A dim studio with bare walls. The oak desk stands on the right.");
+  assert.equal(b.sahneler[0].prompt, `He looks at the empty pea box. The empty pea box lies on the left. ${K}`);
+  // Eline hiç almıyorsa, kapağını tutuyorsa ya da eşya göğsündeyse değişmez.
+  for (const m of ["He looks at the empty pea box.", "He lifts the empty pea box lid.", "He walks past the desk."]) assert.equal(f(D, `${m} ${K}`).dunya, D, m);
+  const c = `He holds the empty pea box. The empty pea box rests against his chest. ${K}`;
+  assert.equal(f(D, c).sahneler[0].prompt, c);
+});
+
+test("yerinde yapılan işin yürüyüş yönü olmaz", () => {
+  const y = (olay, prompt) => yerindeYon({ karakter: "A man in his early 40s", sahneler: [{ olay, prompt }] }).sahneler[0].prompt;
+  assert.equal(y("Sanatçı ayakta durarak kutuyu sallıyor.", "He shakes the box in front of the microphone, moving from left to right toward the booth. The lamp glows."), "He shakes the box in front of the microphone. The lamp glows.");
+  assert.equal(y("Kız pula sert bir taşla vurarak onu yerinden çıkarmaya çalışır.", "She strikes the scale with a stone, moving from right to left toward the dragon's side."), "She strikes the scale with a stone.");
+  assert.equal(y("Kardeşi sepeti izler.", "The little brother watches the basket from right to left toward the rising balloon."), "The little brother watches the basket.");
+  assert.equal(y("Adam eğilir.", "He leans forward toward the glass from right to left, holding a flashlight."), "He leans forward toward the glass, holding a flashlight.");
+  assert.equal(y("Çocuk çömelir.", "He kneels from right to left toward the kite, his fingers trembling."), "He kneels beside the kite, his fingers trembling.");
+  for (const [o, m] of [["Adam kapıya doğru yürürken kutuyu sallar.", "He shakes the box, moving from left to right toward the door."], ["Selim kenara çekilir.", "Selim steers the taxi, moving from right to left toward the curb."], ["Adam koşar.", "He runs from right to left toward the gate."], ["", "He shakes the box, moving from left to right toward the door."], ["Adam bıçağı iter.", "He kneels on the earth, pushing the knife into the gap from right to left."], ["Robot sandığa yaslanır.", "It leans against the frozen crate from right to left toward the ledge."]]) assert.equal(y(o, m), m, m);
+});
+
+test("göğe bakan ve uzanan el kurallarının istisnaları", () => {
+  const K = "Medium wide shot, eye-level, gentle push-in, the whole face and both hands in the frame.";
+  const g = (olay, prompt, konu = "") => gogeBakan({ karakter: "A woman in her 30s", sahneler: [{ olay, prompt }] }, konu).sahneler[0].prompt;
+  // Havanın ışığı bakılan şey değildir; olay ışığı söylüyorsa ya da göze çarpıyorsa odur.
+  for (const m of [`She looks up. A soft light fills the sky. ${K}`, `She looks up. The light stays the same under the grey sky. ${K}`, `She looks up. The pale light glows in the sky. ${K}`]) assert.equal(g("Kadın gökyüzüne bakar.", m), m);
+  assert.match(g("Kadın gökyüzündeki ışığa bakar.", `She looks up. The pale light glows in the sky. ${K}`), /the pale light whole in the sky above her/);
+  assert.match(g("Kadın gökyüzüne bakar.", `She looks up. A strange light hovers in the sky. ${K}`), /the strange light whole in the sky above her/);
+  // Uçağı süren, içeriden bakan ve sepette duran değişmez.
+  for (const [o, m] of [["Pilot gökyüzünde uçağı sürer, göstergeye bakar.", `She checks the dial. The plane crosses the sky. ${K}`], ["Kadın gökyüzüne bakar.", `Inside the cockpit, she looks at the sky. The plane tilts in the sky. ${K}`], ["Kadın gökyüzüne bakar.", `She steers the balloon. The balloon drifts in the sky. ${K}`]]) assert.equal(g(o, m), m, m);
+  assert.match(g("Kadın gökyüzündeki kuyruklu yıldızı gösterir.", `She points up. The bright star shines in the sky. ${K}`, "kuyruklu yıldız"), /She points up\. The comet, a soft round glow/);
+  const e = (prompt) => sahipsizEl({ karakter: "A woman in her 30s", ikinci: { ad: "the man", tarif: "A man in his 40s, tall" }, sahneler: [{ olay: "", prompt }] }).sahneler[0].prompt;
+  for (const m of ["She holds a small hand mirror.", "She reaches for the small hand lamp.", "She walks toward the strong hand-carved door."]) assert.equal(e(m), m, m);
+  assert.match(e("She grabs the outstretched hand and pulls."), /^She grabs the man's outstretched hand and pulls\. The man's face/);
 });
