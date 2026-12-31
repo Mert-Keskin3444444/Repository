@@ -37,7 +37,7 @@ export const KUSURLAR = {
   },
   esya: {
     ad: "ana eşya değişiyor ya da çoğalıyor",
-    en: "the key object changes shape, colour or size between scenes, or appears twice",
+    en: "the key object changes shape, colour or size between scenes or from the first to the last frame of one scene, or appears twice",
     care: ["Ana nesne iri, tek parça ve tek renk olsun; adı yalnız işe yaradığı sahnede geçsin.", "Ana nesne bütün sahnelerde aynı yerde dursun, kahraman onun yanına gelsin."],
   },
   soz_uyusmuyor: {
@@ -52,6 +52,7 @@ export const KUSURLAR = {
   },
   eylem: {
     ad: "sahnedeki iş tarif edildiği gibi yapılmıyor",
+    en: "the action the narration names never reaches its target or result: the tool does not touch the thing it should hit, or the character stops and stares into the camera instead",
     care: ["Her sahnede tek hareket olsun: insan yürüsün, çeksin ya da itsin; hayvan koşsun, atlasın, uçsun.", "İş, kahramanın sürdürdüğü anda ve bütün bedeniyle gösterilsin; başlangıcını ve sonucunu söz anlatsın."],
   },
   ayni_kadraj: {
@@ -75,7 +76,8 @@ export const KUSURLAR = {
   },
   kadraj: {
     ad: "kahramanın başı kadrajdan çıkıyor",
-    care: ["İş kahramanın göğsü hizasında yapılsın; yüzü ve elleri sahnenin başından sonuna birlikte görünsün.", "Yakın çekim yerine bel üstü çekim olsun; kahraman ayakta kalsın, eşya eline göğüs hizasında gelsin."],
+    en: "the main character's head is in the first frame but the last frame shows only the torso, legs or feet",
+    care: ["Olay kahramanın baş ve göğüs hizasında geçsin; başı sahnenin başından sonuna görünsün.", "Yakın çekim yerine bel üstü çekim olsun; kahramanın baktığı şey yüzüyle aynı yükseklikte dursun."],
   },
   el: {
     ad: "el, kol ya da bacak bozuk",
