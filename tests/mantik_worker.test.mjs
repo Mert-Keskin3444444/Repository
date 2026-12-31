@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
-import { geriGelen, guvertede, kimyasalli, kirilanEsya, kisisiDusen, parcaPlani, sonukLamba, sorulupGorunmeyen, takiliCark, yanindaOlan } from "../video/telegram/mantik.js";
+import { bacakKadraji, geriGelen, guvertede, hayvanEsyasi, hayvanKadraji, ipliksiz, kamerasiz, kimyasalli, kirilanEsya, kisisiDusen, parcaPlani, sonukLamba, sorulupGorunmeyen, takiliCark, tarzKopyasiz, yananLamba, yanindaOlan, yonsuzDuran } from "../video/telegram/mantik.js";
 
 const KAYNAK = new URL("../video/telegram/cloudflare_worker.js", import.meta.url);
 const kopya = join(tmpdir(), `mantik_worker_${process.pid}.mjs`);
@@ -227,7 +227,8 @@ test("editör konuyu düzeltirken filmden kişi ya da hayvan çıkaramaz; çıka
   const TEK = "Arkeolog, eski kentin taş zemininde sarsılan antik sütunu devrilmesin diye tüm gücüyle omuzlayarak tutar.", IYI = "İki arkeolog ile köpekleri, eski kentin taş zemininde devrilen antik sütunu sırt sırta omuzlayıp ayakta tutar.";
   assert.equal(kisisiDusen(IKILI, TEK), "iki");
   assert.equal(kisisiDusen("Kızı ve atı ile giden çoban", "Kızıl atıyla giden çoban"), "kızı");
-  for (const [a, b] of [[IKILI, IYI], ["Yaşlı demirci atölyesinde kızgın demiri döver", "Demirci, işliğinde demiri çekiçle döver"], ["Atkısını ikiye bölen terzi", "Terzi atkıyı keser"], ["Genç dağcı, uçurumdaki arkadaşını kurtarmak için kuşağını ip yapar", "Genç dağcı uçurumdaki arkadaşını yukarı çeker"]]) assert.equal(kisisiDusen(a, b), "", a);
+  for (const [a, b, kim] of [["Kadın arkadaşıyla kayayı iter", "Kadın kayayı iter", "arkadaş"], ["Balıkçı ve eşi ağı çeker", "Balıkçı ağı çeker", "eşi"], ["Dalgıç yavru foku kurtarır", "Dalgıç foku kurtarır", "yavru"], ["Yaşlı çift fırını yakar", "Yaşlı fırıncı fırını yakar", "çift"]]) assert.equal(kisisiDusen(a, b), kim, a);
+  for (const [a, b] of [[IKILI, IYI], ["Yaşlı demirci atölyesinde kızgın demiri döver", "Demirci, işliğinde demiri çekiçle döver"], ["Çiftçi eşit iki parçaya böler", "Çiftçi iki parçaya böler"], ["Atkısını ikiye bölen terzi", "Terzi atkıyı keser"], ["Genç dağcı, uçurumdaki arkadaşını kurtarmak için kuşağını ip yapar", "Genç dağcı uçurumdaki arkadaşını yukarı çeker"]]) assert.equal(kisisiDusen(a, b), "", a);
   const oy = (fikir) => ({ oylar: [{ no: 1, yarar: "evet", beden: "evet", acik: "evet", cekim: "evet", merak: "evet", fikir }] });
   for (const [duzelti, beklenen] of [[TEK, IKILI], [IYI, IYI]]) {
     const [x] = await groqla(() => oy(duzelti), () => konuJurisi(ENV(), [{ fikir: IKILI, tarz: "macera" }], 9000, [], "?"));
@@ -243,4 +244,120 @@ test("iki kişi tek \"ikinci\" alanına yazıldıysa adları ve tarifleriyle ayr
   assert.match(son, /Second character: the villager, a sturdy man in a tan linen shirt\. Third character: the ranger, a young ranger in a forest green heavy wool jacket/);
   assert.ok(!/Third character/.test(film({ ad: AD, tarif: "two sturdy men in tan linen shirts and dark wool trousers" })));
   assert.ok(!/Third character/.test(film({ ad: "the villager", tarif: "a sturdy man in a tan linen shirt and a dark green wool jacket" })));
+});
+
+test("aynı yüklemde iki soru sözü kalmaz (\"nasıl kurtarabilir mi?\"); \"mühürü\" \"mührü\" olur, \"omuz omuza\" kalır", () => {
+  const soz = (x) => { const p = paket(); p.sahneler[1].seslendirme = x; return olc(p).sahneler[1].seslendirme; };
+  assert.equal(soz("Bu kadar küçük bir parça, koca gemiyi nasıl kurtarabilir mi?"), "Bu kadar küçük bir parça, koca gemiyi nasıl kurtarabilir?");
+  assert.equal(soz("Demirci o ateşe neden geri döndü mü?"), "Demirci o ateşe neden geri döndü?");
+  assert.equal(soz("Muhafız antik mühürü bırakıp şehire koştu, ağızını açmadı!"), "Muhafız antik mührü bırakıp şehre koştu, ağzını açmadı!");
+  for (const x of ["Köylüler omuz omuza verip mühürlü kapıyı itti!", "İki kardeş burun buruna geldi, nehirler taşmıştı.", "Göğüs göğüse çarpıştılar, kimse geri adım atmadı!", "Akıllı köpek şehirlerarası yolda resimli kutuyu buldu.", "Peki bunu nasıl yapacağını gerçekten biliyor mu?", "Köy bu soğukta ateşsiz kalabilir mi?", "Neden mi? Çünkü köyün son ateşi buydu!", "Neden sonra kapı yeniden açıldı mı?", "Neden sustu, yoksa korktu mu?"]) assert.equal(soz(x), x);
+});
+
+test("ilk sahnesinde fener yanan filmin dünyasında da fener yanar; fener filmde yakılıyorsa ya da yandığı yazılmıyorsa sönük kalır", () => {
+  const film = (dunya, ...m) => ({ dunya, sahneler: m.map((prompt) => ({ prompt })) });
+  const D = "Interior of a rustic workshop. The antique lantern hangs unlit on a wooden peg.";
+  assert.equal(yananLamba(film(D, "He saws the wood. The antique lantern provides a soft, flickering amber light from the side.", "He sands it.")).dunya, D.replace("unlit", "lit"));
+  assert.equal(yananLamba(film("An unlit brass lantern stands on the shelf.", "The glowing brass lantern lights his cheek.")).dunya, "An lit brass lantern stands on the shelf.".replace("An lit", "A lit"));
+  for (const x of [film(D, "He saws the wood in soft lantern light."), film(D, "He strikes a match. The lantern glows.", "He saws."), film(D, "He saws the wood.", "The lantern flickers to life."), film(D, "He saws the wood.", "The lantern glows."), film("The lantern hangs lit.", "The lantern glows.")]) assert.equal(yananLamba(x).dunya, x.dunya);
+  assert.equal(kamerasiz(film("", "He pulls back from the workbench as the camera moves away, revealing the tiny toy ship.")).sahneler[0].prompt, "He pulls back from the workbench, revealing the tiny toy ship.");
+  assert.equal(kamerasiz(film("", "He runs as the camera follows him.")).sahneler[0].prompt, "He runs as the camera follows him.");
+});
+
+test("dikişteki tek iplik kahramanın tarifinden düşer; hikâyede iplik iş görüyorsa ve atkı gibi görünen parça olduğu gibi kalır", () => {
+  const yaz = (karakter, prompt = "He runs.", nesne) => ipliksiz({ karakter, nesne, sahneler: [{ prompt }] }).karakter;
+  const K = "A man in his 30s, lean build, wearing a tan canvas jacket and worn brown leather boots";
+  assert.equal(yaz(`${K}; one single bright violet thread stitched into his jacket hem.`), `${K}.`);
+  assert.equal(yaz(`${K}; a single cobalt blue thread is woven into his tunic's hem`), K);
+  assert.equal(yaz(`${K}. One single turquoise thread is woven into his tunic cuff.`), `${K}.`);
+  for (const x of [`${K}; a single bright cyan silk scarf tied around his neck.`, `${K}; a single bright cyan thread wound around his wrist.`]) assert.equal(yaz(x), x);
+  const iplikli = `${K}; a single bright cyan thread woven into his tunic hem.`;
+  assert.equal(yaz(iplikli, "He pulls the cyan thread through the torn silk."), iplikli);
+  assert.equal(yaz(iplikli, "He runs.", { ad: "the thread", tarif: "a long cyan thread" }), iplikli);
+});
+
+test("köpeğin kabı köpek sayılmaz: film köpekliyse eşyanın adından hayvan düşer, köpeğin kendisi ve köpeksiz film olduğu gibi kalır", () => {
+  const KOPEK = { ad: "the dog", tarif: "a medium-sized golden retriever with thick fur, wet nose and a sturdy build" };
+  const film = (prompt, ikinci = KOPEK) => hayvanEsyasi({ karakter: "A man in his 30s", dunya: "A stone hall.", ikinci, nesne: { ad: "the dog bowl", tarif: "a small dented ceramic bowl" }, sahneler: [{ prompt }] });
+  const x = film("The dog bowl sits beneath the column. He lifts the old dog leash.");
+  assert.equal(x.sahneler[0].prompt, "The bowl sits beneath the column. He lifts the old leash.");
+  assert.equal(x.nesne.ad, "the bowl");
+  for (const m of ["The dog runs beside the bowl. The dog's head turns.", "The mail clerk fastens a small shiny metal tag to the dog's collar."]) assert.equal(film(m).sahneler[0].prompt, m);
+  assert.equal(film("The dog bowl sits on the floor.", null).sahneler[0].prompt, "The dog bowl sits on the floor.");
+  const p = olc(paket([SAHNELER[0], "He pushes the pot, jaw clenched. The dog bowl rattles beneath the falling stone. A waist-up medium shot follows him at eye level.", "He hugs the dog beside the forge, boots planted wide. A medium wide shot follows them at eye level."], { ikinci: KOPEK }));
+  assert.deepEqual(p.sahneler.map((y) => /Second character: the dog/.test(y.prompt)), [false, false, true]);
+});
+
+test("aynı yere iki renk gün ışığı yazılmaz: soluk mavi ışığın yanında tarzdan kopyalanan sarı güneş rengini bırakır", () => {
+  const film = (isik) => olc(paket(SAHNELER, { dunya: `A vast ancient stone chamber with cracked mosaics. The workbench lies on the left, the brick forge stands on the right. ${isik}` })).sahneler[0].prompt;
+  const x = film("Pale blue daylight filters through ceiling cracks, hazy air, warm natural sunlight hitting the stone surfaces.");
+  assert.match(x, /Pale blue daylight filters through ceiling cracks/);
+  assert.doesNotMatch(x, /warm natural sunlight/i);
+  assert.match(film("Warm natural sunlight filters through ceiling cracks, hazy air."), /Warm natural sunlight filters/);
+  assert.match(film("Night, cool blue moonlight through a high window, dim warm tungsten lamp light."), /cool blue moonlight through a high window, dim warm tungsten lamp light/);
+});
+
+test("yerdeki köpek bel üstü çekimde görünmez: çekim dize iner; kucaktaki, tezgâhtaki hayvan, diz çöken kahraman ve öteki çekimler kalır", () => {
+  const yaz = hayvanKadraji;
+  assert.equal(yaz("The dog trots happily toward them. Waist-up medium shot, tracking shot, the dog trotting beside them."), "The dog trots happily toward them. Medium wide shot, tracking shot, the dog trotting beside them.");
+  assert.equal(yaz("The dog wags its tail on the dry padding. A waist-up medium tracking shot."), "The dog wags its tail on the dry padding. A medium wide tracking shot.");
+  for (const x of [
+    "He kneels beside the dog. The dog wags its tail. A waist-up medium shot.", "He pulls the tiny kitten into his chest. The kitten watches him. Waist-up medium shot.", "The cat sits on the wooden workbench. A waist-up medium shot.",
+    "He pulls the old dog close, one arm around each of them. The dog stands still. Waist-up medium shot.", "He rows hard while the dog sits near. Waist-up medium shot.", "The dog trots beside him. A close-up of the face.", "The dog runs ahead. A medium close-up shot.",
+    "The dog runs ahead. A wide full-body shot.", "The horse trots past. Waist-up medium shot.", "The dog bowl sits there. Waist-up medium shot.",
+  ]) assert.equal(yaz(x), x);
+  const film = (ek) => olc(paket([SAHNELER[0], SAHNELER[1], "He drags the heavy pot from the forge as the dog trots toward him, shoulders heaving. A waist-up medium shot follows them at eye level."], { ikinci: { ad: "the dog", tarif: "a medium-sized golden retriever with thick fur and a red collar" }, ...ek })).sahneler[2].prompt;
+  assert.match(film(), /medium wide shot/i);
+  assert.doesNotMatch(film(), /waist-up/i);
+  assert.doesNotMatch(film({ karakter: "A large grey wolf with amber eyes, thick fur and a pale scar across its muzzle" }), /medium wide/i);
+});
+
+test("koşan bacak ve binilen bisiklet göğüsten kesilmez: bel üstü çekim dize iner; elin topuğu, duran bisiklet, yüzen ve yakın plan kalır", () => {
+  assert.equal(bacakKadraji("She runs up the stairs, legs driving, boots striking the steps. Waist-up medium shot, tracking shot."), "She runs up the stairs, legs driving, boots striking the steps. Medium wide shot, tracking shot.");
+  assert.equal(bacakKadraji("The girl rides the small bicycle through the door. A waist-up medium shot."), "The girl rides the small bicycle through the door. A medium wide shot.");
+  for (const x of ["He swims, legs kicking hard. Medium shot.", "The bicycle stands by the wall. Medium shot.", "He steers the boat past a horse. Waist-up medium shot.", "The heels of his hands sliding along the rope. Waist-up medium shot.", "He rides the bicycle downhill. Close-up of the face.", "He runs, boots pounding the road. A full-body tracking shot."]) assert.equal(bacakKadraji(x), x);
+});
+
+test("yanan ahırdan çıkan çiftçi: çimende dönüp ahıra bakan sahne dışarıdadır, kopyalanan tarz satırı bir kez geçer, atın yelesinden boş göz kalmaz", () => {
+  const AHIR = "Interior of a large wooden barn filled with thick black smoke, wooden beams and hay scattered on the floor. The open field lies on the left, the stalls stand on the right. Orange glow of the fire and dim daylight.";
+  const TARZ = TARZLAR.duygu.gorsel;
+  const AT = { ad: "the horse", tarif: "a large chestnut horse with a thick mane and wide, panicked eyes, muscular build, wearing a dark leather bridle" };
+  const film = (son, dunya = AHIR) => olc(paket(["He hauls the horse through the thick smoke, shoulders heaving, jaw clenched. A three-quarter front tracking shot shows his face.", "He pulls the bridle hard, teeth gritted. A close-up of the face.", `${son} A waist-up medium shot, handheld. ${TARZ}.`], { dunya, ikinci: AT, nesne: null })).sahneler[2].prompt;
+  const x = film("He stands on the grass, breathing heavily, looking back at the burning barn. The horse lowers its head beside him.");
+  assert.match(x, /outside the large wooden barn/i);
+  assert.equal(x.split(TARZ.split(",")[0]).length, 2);
+  assert.match(x, /a thick mane, muscular build/);
+  assert.doesNotMatch(film("He sits on the hay-covered floor, looking back at the barn door. The horse lowers its head beside him."), /outside the/i);
+  assert.doesNotMatch(film("He steps into the open doorway, shoulders heaving, looking back at the forge.", DUNYA), /outside the/i);
+  assert.equal(tarzKopyasiz({ sahneler: [{ prompt: `${TARZ}.` }] }, TARZ).sahneler[0].prompt, `${TARZ}.`);
+});
+
+test("paslı anahtar: elde çevrilen anahtar yerde bir daha çizilmez, çömelen kişiye yön yazılmaz, aralanan kapı içeriden görünür, köpek tek kalan kahramanın yanındadır", () => {
+  const MEYDAN = "Ancient stone city plaza with weathered sandstone paving. The sealed stone door stands on the right, the heavy rusted key lies on the left. Clear midday sky.";
+  const ek = {
+    dunya: MEYDAN, nesne: { ad: "the rusty key", tarif: "a heavy iron key covered in thick orange rust" },
+    ikinci: { ad: "the second archaeologist", tarif: "a woman in her 30s, blonde hair in a tight braid, wearing a sage green vest over a white cotton shirt" },
+    ucuncu: { ad: "the dog", tarif: "a medium-sized golden retriever with thick honey-colored fur and a dark brown leather collar" },
+  };
+  const film = (son, yer = "", daha = {}) => {
+    const p = paket([
+      "He and the second archaeologist crouch from left to right toward the sealed stone door. The rusty key grinds in the lock. A three-quarter front tracking shot shows his face.",
+      "He turns the key with sudden force, shoulders heaving, teeth gritted. The second archaeologist watches closely. The dog trots beside them, tail raised. The stone slab groans in its frame. Fine sand falls from the edge. A close-up of the face.",
+      son,
+    ], { ...ek, ...daha });
+    p.sahneler[2].yer = yer;
+    return olc(p);
+  };
+  const SON = "He pulls the second archaeologist and the dog close, one arm around each of them. The heavy stone door now stands ajar behind them. A waist-up medium shot.";
+  const x = film(SON, "Inside the cool stone chamber"), hepsi = x.sahneler.map((y) => y.prompt).join("\n");
+  assert.doesNotMatch(hepsi, /key lies on the left/);
+  assert.match(x.sahneler[0].prompt, /The sealed stone door stands on the right\./);
+  assert.match(x.sahneler[0].prompt, /crouch facing the sealed stone door/);
+  assert.match(x.sahneler[1].prompt, /The dog trots beside him/);
+  const YABANCI = /ana mekânın eşyasını/;
+  assert.ok(!x.kusurlar.some((k) => YABANCI.test(k)), x.kusurlar.join());
+  assert.ok(film(SON.replace("now stands ajar behind them", "glows in the sun"), "Inside the cool stone chamber").kusurlar.some((k) => YABANCI.test(k)));
+  // Fener yerinde ışık verir, sandık zaten yerdedir: ikisi de dünyada kalır.
+  assert.match(film(SON, "", { dunya: MEYDAN.replace("heavy rusted key", "heavy oak chest") }).sahneler[0].prompt, /heavy oak chest lies on the left/);
+  assert.equal(yonsuzDuran({ sahneler: [{ prompt: "He runs from left to right toward the door." }] }).sahneler[0].prompt, "He runs from left to right toward the door.");
 });

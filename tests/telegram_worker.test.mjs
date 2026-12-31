@@ -3213,7 +3213,7 @@ test("prompt sınırı aşılınca sürprizi gösteren cümle kalır; ikinci ki�
   const b = kur({ groq: () => p });
   await b.dokun("/uret kapı");
   const son = b.kuyruk()[0].sahne_promptlari[2];
-  assert.ok(son.length <= 1600 && son.includes(GORUNEN) && son.includes("Waist-up medium tracking shot"), son);
+  assert.ok(son.length <= 1600 && son.includes(GORUNEN) && son.includes("Medium wide tracking shot"), son);
   assert.ok(son.includes("Light from the lamp post hits his face from the left") && !son.includes("Meltwater") && son.includes("pale blue eyes and a scar on his chin. He wears"), son);
   assert.ok(son.includes("wearing a thin, torn red hooded jacket. ") && !son.includes("little protection"), son);
   const nesne = son.match(/Key object: the ([^.]+)\./)[1];

@@ -70,6 +70,10 @@ export const ufuksuz = (dunya) => dunya.replace(UFUK, "");
 export const gercekciMi = (stil) => stil?.grup === "gercek";
 /** Rengi de gerçek olan tarz: neon şehrin göğü ve yağmurluğu parlak olabilir, siyah beyaz filmde renk zaten yazılmaz. */
 export const gercekRenkli = (stil) => gercekciMi(stil) && !stil.tekTon && !/\bneon\b/i.test(stil.gorsel || "");
+// Kahramanı uzaktan ayıran parça. Model tek örneği kopyalıyor: istekte yalnız atkı yazınca iki filmin ikisinde kahraman mavi atkılı çıktı, çölde de çıkardı.
+// Örnek konuya göre döner, hep iki seçenek verilir ki yerin iklimine ve işe uyan seçilsin. Aynı konuda hep aynıdır.
+const AYIRT_EDEN = ["yelek/omuz çantası", "geniş kemer/önlük", "şapka/yelek", "omuz çantası/atkı", "önlük/şapka"];
+export const ayirtEden = (konu) => AYIRT_EDEN[[...String(konu || "")].reduce((t, h) => (t * 31 + h.codePointAt(0)) % 9973, 7) % AYIRT_EDEN.length];
 export const giysiRengi = (stil) =>
   gercekRenkli(stil)
     ? 'TEK ayırt edici renk olsun, gerçek kumaş boyası gibi ("[brick red] wool"; vivid, neon yazma)'
@@ -96,10 +100,12 @@ export const yeraltiGok = (dunya) => {
 };
 // Tarzın değişmez cümlesindeki güneş kar fırtınasında, gecede ve tünelde öteki sözlerle çelişiyor; "window and fire light" kırda pencere çizdiriyor.
 const ACIK_HAVA = /\b(?:clear (?:[\w-]+ )?sk(?:y|ies)|sunny|sunlit|sunlight|bright sun|blue sk(?:y|ies))\b/i;
+const GENIS_MANZARA = /,\s*sweeping natural landscape\b/i; // taş odanın ya da mağaranın içinde geçen filmde duvarın yerine vadi açar
 const TARZ_GUNESI = /(,\s*)(?:[\w-]+\s+){0,3}sunlight\b/i, OCAK_ISIGI = /\bnatural window and fire light\b/i;
 export const tarzIsigi = (gorsel, dunya, gece) => {
   const kapaliYer = /^interior\b/i.test(dunya) || YERALTI.test(String(dunya).split(/\.\s/)[0]);
   if (gece || kapaliYer || (KAPALI.test(dunya) && !ACIK_HAVA.test(dunya))) gorsel = gorsel.replace(TARZ_GUNESI, "$1motivated natural light");
+  if (kapaliYer) gorsel = gorsel.replace(GENIS_MANZARA, "");
   return kapaliYer || /\b(?:windows?|(?:camp|bon)?fires?|torch(?:es)?|candles?|lanterns?|lamps?|hearth|furnace|forge)\b/i.test(dunya) ? gorsel : gorsel.replace(OCAK_ISIGI, "motivated natural light");
 };
 
@@ -208,4 +214,4 @@ export const gercekcilestir = (ham, stil, istenen, sabit) => {
   };
 };
 
-export const GERCEKCILIK_KURALLARI = [boyasiz, BOYA_SOZU, yumusakGolge, YUZ_GOLGESI, gercekGok, ONDEKI, ARDINDAN, DOLDURAN, gokIstendi, GOK_ISTEGI, ALCAK_GUNES, KAPALI, GECE, BOYALI_DUNYA, GOK_BOYASI, ufuksuz, UFUK, sadeUfuk, BOYALI_UFUK, PARLAYAN_GIYSI, PARLAK_KONU, gercekRenkli, giysiRengi, gokMaddesi, yuzIsigi, PARLAK_ISTEK, yeraltiGok, YERALTI, YERUSTU, tarzIsigi, ACIK_HAVA, TARZ_GUNESI, OCAK_ISIGI, hayaletsiz, HAYALET, HAYALET_CUMLE, HAYALET_ISTEK, HAYALLI_TARZ, baslikli, HAVASIZ, HAVASIZ_ZEMIN, UZAY_KONUSU, ICERI, BASLIKLI, INSAN_ADI, INSAN_DISI, BASLIK_ISTEK, maskesiz, MASKE_ISTEK, MASKE_ALTI, MASKE_PARCASI, MASKE_ARDI, kalinGiysili, SIRT, YAKA, AYRI_GIYIM, INCE_GIYSI, KALIN, GIYSI_RENGI, INCE_SOZ, gercekcilestir];
+export const GERCEKCILIK_KURALLARI = [boyasiz, BOYA_SOZU, yumusakGolge, YUZ_GOLGESI, gercekGok, ONDEKI, ARDINDAN, DOLDURAN, gokIstendi, GOK_ISTEGI, ALCAK_GUNES, KAPALI, GECE, BOYALI_DUNYA, GOK_BOYASI, ufuksuz, UFUK, sadeUfuk, BOYALI_UFUK, PARLAYAN_GIYSI, PARLAK_KONU, gercekRenkli, JSON.stringify(AYIRT_EDEN), giysiRengi, gokMaddesi, yuzIsigi, PARLAK_ISTEK, yeraltiGok, YERALTI, YERUSTU, tarzIsigi, ACIK_HAVA, TARZ_GUNESI, OCAK_ISIGI, hayaletsiz, HAYALET, HAYALET_CUMLE, HAYALET_ISTEK, HAYALLI_TARZ, baslikli, HAVASIZ, HAVASIZ_ZEMIN, UZAY_KONUSU, ICERI, BASLIKLI, INSAN_ADI, INSAN_DISI, BASLIK_ISTEK, maskesiz, MASKE_ISTEK, MASKE_ALTI, MASKE_PARCASI, MASKE_ARDI, kalinGiysili, SIRT, YAKA, AYRI_GIYIM, INCE_GIYSI, KALIN, GIYSI_RENGI, INCE_SOZ, gercekcilestir];
