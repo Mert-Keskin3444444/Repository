@@ -1,7 +1,7 @@
 // Görüntü modeline giden metin tek okumada anlaşılır mı? Örnekler 31 Aralık 09:00 denemesinin (b5t229ac, "Kenan sel sularında") kendi metnidir.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { kasGorunmez, nazikDokunan, nazikDokunanHikaye, konuyaBakan, agirIten, cumleliYaz, disaridaOcak, duyulanSes, esyaRengi, tekIsliKol, duserekBiten, trenRayda, rayinYaninda, rayYaniKare, basrolYerinde, konanBalon, acikKokpit, ipucuKalir, pervaneCeviren, gorunmeyenUcus, inmisUcak, kapininOnu, kasabayaVaran, kacanaDogru, acilanYol, adsizEsya, adsizHayvan, adsizYavru, aletiElinde, ANLASILIR, anlasilirSatiri, asiliEl, ayagindaki, ayakkabili, ayaklaEzen, benzetmesiz, birlikteTutan, bosAlet, bosCikan, boslukAdi, boynundaki, catlaktakiCanli, cekenHayvan, cocukKadraji, cocukYaninda, cozulenKosum, cuvalBezi, davulDerisi, dizindekiIs, dogruKat, dolanEsya, dostaVuran, dovusKaresi, duranEsya, dururkenVerir, dusuncesiz, duzelenEsya, duzTas, eldekiBoyu, eldekiDurmaz, eldeKullanilan, esyaCikanKisi, fidanDestegi, gizliGoz, golgeKisi, golgeliYan, gomuluTandir, gorunmeyenVarlik, gorunmeyenYakin, gorunmeyenYoldas, gorusAcik, halDegisen, havalanan, havasizdaAcar, hayvaniTarifle, icineSigan, ikiKezYanda, ikiYerde, ipKalinligi, kalabalikYapar, kalanSuru, kalasKoprusu, kaldirilanYuk, kalpSozu, kapananDelik, karayaCeken, kayanGemi, kayanTekne, kayipEsya, kayissiz, kendiKumasi, kendindenKalan, kendiTasmasi, kendiYani, kirilanDunya, kirisikBelirmez, kokusuz, kosanaYetisen, kovalananKarede, kovalayanAraba, tersBinen, kucaktaki, kucaktanUzanan, kumesiz, kurtarilmayan, notsuz, numaraliKisi, olcusuz, olmayanUcurum, olumsuzsuz, ondekiTakip, orulenDal, pisenHamur, renkliEsya, renkNotsuz, renksiz, sadeEsya, sapindanTutan, sessiz, SIG_IS, sigCukur, sigDere, solanIleTaze, soyutHedef, sozuBitir, sudanKurtarilan, surenAtes, suruSuren, suSeviyesi, tasitKadraji, tavanYukarida, tehlikeyeAtan, tekBasina, tekKapi, tekKezOlcek, tekTasma, tekYon, tekYonluIsik, tepkiyiYaz, tersHediye, tersineKurtaran, tokmakla, ucluKadraj, ucOzne, ucurtmaIpi, ulasilanEl, ustUcuElde, ustundenAlinan, varilmayanYer, varlikKarede, vurulanKarede, yanlariUyan, yarimKalanIs, yerdekineSarilan, yeriDegisen, yerindeGeren, yerindekiAski, yerindenKalkan } from "../video/telegram/anlasilir.js";
+import { durmayanSoru, isiyleAnilan, kalabalikGelir, kapaliGoz, oburuGorunur, tekRenkGiysi, saatinIcinde, olaydakiHayvan, kasGorunmez, nazikDokunan, nazikDokunanHikaye, konuyaBakan, agirIten, cumleliYaz, disaridaOcak, duyulanSes, esyaRengi, tekIsliKol, duserekBiten, trenRayda, rayinYaninda, rayYaniKare, basrolYerinde, konanBalon, acikKokpit, ipucuKalir, pervaneCeviren, gorunmeyenUcus, inmisUcak, kapininOnu, kasabayaVaran, kacanaDogru, acilanYol, adsizEsya, adsizHayvan, adsizYavru, aletiElinde, ANLASILIR, anlasilirSatiri, asiliEl, ayagindaki, ayakkabili, ayaklaEzen, benzetmesiz, birlikteTutan, bosAlet, bosCikan, boslukAdi, boynundaki, catlaktakiCanli, cekenHayvan, cocukKadraji, cocukYaninda, cozulenKosum, cuvalBezi, davulDerisi, dizindekiIs, dogruKat, dolanEsya, dostaVuran, dovusKaresi, duranEsya, dururkenVerir, dusuncesiz, duzelenEsya, duzTas, eldekiBoyu, eldekiDurmaz, eldeKullanilan, esyaCikanKisi, fidanDestegi, gizliGoz, golgeKisi, golgeliYan, gomuluTandir, gorunmeyenVarlik, gorunmeyenYakin, gorunmeyenYoldas, gorusAcik, halDegisen, havalanan, havasizdaAcar, hayvaniTarifle, icineSigan, ikiKezYanda, ikiYerde, ipKalinligi, kalabalikYapar, kalanSuru, kalasKoprusu, kaldirilanYuk, kalpSozu, kapananDelik, karayaCeken, kayanGemi, kayanTekne, kayipEsya, kayissiz, kendiKumasi, kendindenKalan, kendiTasmasi, kendiYani, kirilanDunya, kirisikBelirmez, kokusuz, kosanaYetisen, kovalananKarede, kovalayanAraba, tersBinen, kucaktaki, kucaktanUzanan, kumesiz, kurtarilmayan, notsuz, numaraliKisi, olcusuz, olmayanUcurum, olumsuzsuz, ondekiTakip, orulenDal, pisenHamur, renkliEsya, renkNotsuz, renksiz, sadeEsya, sapindanTutan, sessiz, SIG_IS, sigCukur, sigDere, solanIleTaze, soyutHedef, sozuBitir, sudanKurtarilan, surenAtes, suruSuren, suSeviyesi, tasitKadraji, tavanYukarida, tehlikeyeAtan, tekBasina, tekKapi, tekKezOlcek, tekTasma, tekYon, tekYonluIsik, tepkiyiYaz, tersHediye, tersineKurtaran, tokmakla, ucluKadraj, ucOzne, ucurtmaIpi, ulasilanEl, ustUcuElde, ustundenAlinan, varilmayanYer, varlikKarede, vurulanKarede, yanlariUyan, yarimKalanIs, yerdekineSarilan, yeriDegisen, yerindeGeren, yerindekiAski, yerindenKalkan } from "../video/telegram/anlasilir.js";
 import { hamleCekirdegi, HAMLELER, karisikKonu, yakininYasi, YALIN_KONU } from "../video/telegram/konu.js";
 
 const ADAM = "A man in his mid-forties, lean and weathered, dark brown eyes, short graying hair, wearing a faded charcoal work shirt, dark denim trousers and scuffed brown leather work boots";
@@ -1630,4 +1630,65 @@ test("trenin gelişi olaydır, sonraki cümlenin baktığı zil kalır (949 dene
   const ses = (m) => duyulanSes(kare(m)).sahneler[0].prompt;
   for (const x of ["He grips his bag. The train rolls into the station and stops. Steam covers the platform. He steps forward.", "He opens the door. The bell above the door rings. He looks up at it. Dust falls.", "He opens the door. The bell above the door rings. It swings on its hook. Dust falls."]) assert.equal(ses(x), x);
   assert.equal(ses("He grips his bag. A distant train whistles in the night. Steam covers the platform. He steps forward."), "He grips his bag. Steam covers the platform. He steps forward.");
+});
+
+test("olayda geçen hayvan kareye yeriyle girer; sesi, izi, kabı, heykeli ya da özel ad hayvan sayılmaz (10, 13, 165, 198. denemeler)", () => {
+  const KADIN = "A woman in her 40s, wearing a navy apron", ADAM = "A man in his 20s, wearing an olive jacket", CEKIM = "Three-quarter front tracking shot showing the whole face, eye-level.";
+  const y = (olay, prompt, ek = {}, karakter = ADAM) => olaydakiHayvan({ karakter, sahneler: [{ olay, prompt: `${prompt} Rain falls. ${CEKIM}` }], ...ek }).sahneler[0].prompt;
+  assert.match(y("Fırıncı kadın dükkândan çıkıp köpeğin peşinden koşar.", "She runs down the alley.", { ucuncu: { ad: "the dog", tarif: "a scruffy terrier" } }, KADIN), /^She runs down the alley\. The dog runs a few steps ahead of her, its whole body in the frame\. Rain falls\. Medium wide tracking shot from the side, eye-level, her and the dog whole in the frame\.$/);
+  assert.match(y("Küçük kız çatıdaki yavru kediye doğru koşar.", "She runs toward the houses.", {}, "A girl, seven years old"), /A slim grey tabby cat with white paws and green eyes, is in plain sight up on the roof/);
+  assert.match(y("Genç padişah atının üzerinde şehrin kapısından içeri girer.", "He enters the gate."), /He rides a strong horse [^.]*, the whole horse and the rider in the frame\./);
+  assert.match(y("Gözlemci savanadaki çitaya bakarken gökyüzünde bir karaltı belirir.", "He lowers the binoculars."), /cheetah [^.]* is in plain sight out on the open plain/);
+  assert.match(y("İki arkeolog sütunu iterken köpekleri yanlarında bekler.", "He and the second archaeologist push the column."), /stays close beside them/);
+  const DUZ = (olay, m = "He walks on.", ek = {}) => assert.equal(y(olay, m, ek), `${m} Rain falls. ${CEKIM}`, olay);
+  for (const o of ["Adam köpeğin mama kabını görür.", "Adam deve kuşu yumurtasını taşır.", "Kasap kuzu etini keser.", "Çocuk tavuk çorbasını içer.", "Usta ata yadigârı saati kurar.", "Pilot kuş bakışı köye bakar.", "Çiftçi fare tuzağını kurar.", "Adam karga tulumba taşınır.", "Demirci at nalını döver.", "Çocuk köpek heykelinin yanında durur.", "Balıkçı kedi gibi sessizce yürür.", "Yunus sahile koşar.", "Kaptan Aslan dümeni çevirir.", "Adam atkısını çözüp atar.", "Terzi ipliği keser, iğneyi atılan kumaşa saplar.", "Elif fileden geçen topa bakar.", "Kralın önündeki sepetin içinde koyun, ördek ve horoz hareket eder.", "Çoban oyuncak köpeği cebine koyar.", "Kadın kuş sesine uyanır.", "Çocuk at arabasına biner.", "Adam kendini ayırmaya çalışır."]) DUZ(o);
+  assert.match(y("Genç adam ata doğru koşar.", "He runs."), /horse/);
+  assert.match(y("Çoban deve kervanını bekler.", "He waits."), /camel/);
+  DUZ("Adam köpeği okşar.", "He strokes the dog.");
+  DUZ("Adam köpeği okşar.", "He strokes the wet animal.");
+});
+
+test("dişli, içinde durduğu saatle yazılır (199. deneme, saat nasıl çalışır)", () => {
+  const y = (m, konu, ek = {}) => saatinIcinde(kare(m, ek), konu).sahneler[0].prompt;
+  assert.equal(y("He peers at the frozen gears. Dust settles.", "saat nasıl çalışır"), "He peers at the frozen gears of the open table clock. Dust settles.");
+  assert.equal(y("He turns the golden gears.", "saat ustası ve çırağı", { nesne: { ad: "the pocket watch" } }), "He turns the golden gears of the open pocket watch.");
+  assert.equal(y("He climbs toward the mechanism.", "durmuş saat kulesini onaran usta", { nesne: { ad: "the pocket watch" } }), "He climbs toward the mechanism of the tower clock.");
+  for (const [m, k] of [["He peers at the gears of the old clock.", "saat nasıl çalışır"], ["He turns the gears of the mill.", "değirmenci"], ["He oils the frozen gears.", "saat üçte buluşan çiftçiler"], ["He looks at the wall.", "saatçi"], ["He oils the rusty gears.", "bisiklet nasıl çalışır"]]) assert.equal(y(m, k), m);
+});
+
+test("kapalı göz bir yere bakmaz, gözün o anki hâli tarife yazılmaz (194. deneme, Diyojen)", () => {
+  const Y = "A thin man in his 60s, a single worn brown cloth around his body with a deep saffron wool texture; weathered skin, eyes closed in peace";
+  const p = kapaliGoz({ karakter: Y, sahneler: [{ prompt: "He lies on the stone with his eyes tightly shut. His face remains serene, eyes fixed on the unseen warmth above. His eyes open slowly. His face softens, eyes fixed on the sky." }] }, "Diyojen güneşleniyor");
+  assert.equal(p.karakter, "A thin man in his 60s, a single worn brown cloth around his body with a deep saffron wool texture; weathered skin");
+  assert.equal(p.sahneler[0].prompt, "He lies on the stone with his eyes tightly shut. His face remains serene. His eyes open slowly. His face softens, eyes fixed on the sky.");
+  assert.equal(tekRenkGiysi(p).karakter, "A thin man in his 60s, a single worn brown cloth around his body; weathered skin");
+  assert.equal(tekRenkGiysi({ karakter: "A man, brown coat with a thick wool texture" }).karakter, "A man, brown coat with a thick wool texture");
+  assert.match(kapaliGoz({ karakter: Y, sahneler: [{ prompt: "He walks." }] }, "Kör müzisyen piyano çalıyor").karakter, /eyes closed in peace$/);
+  const iki = { karakter: "A man, short hair", ikinci: { ad: "the nurse", tarif: "a woman, blue eyes" }, sahneler: [{ prompt: "He sleeps with his eyes closed. The nurse leans over him, eyes fixed on the clock." }] };
+  assert.equal(kapaliGoz(iki, "hemşire").sahneler[0].prompt, iki.sahneler[0].prompt);
+});
+
+test("askerleriyle gelen komutanın askerleri karededir, geri çekilen kişi yüz çekiminin dışında kalmaz (194. deneme)", () => {
+  const FATIH = { ad: "the conqueror", tarif: "a young man, bronze breastplate" }, F = (olay, prompt, ek = {}) => ({ karakter: "A thin man in his 60s, gray beard", ikinci: FATIH, sahneler: [{ olay, prompt }], ...ek });
+  const g = (olay, prompt, ek) => kalabalikGelir(F(olay, prompt, ek)).sahneler[0].prompt;
+  assert.equal(g("Büyük İskender, kalabalık asker ordusuyla yaklaşır.", "The conqueror walks toward him. Dust rises. Waist-up medium shot, eye-level."),
+    "The conqueror walks toward him. Behind the conqueror, several rows of soldiers, dressed for the same era, follow close together. Dust rises. Medium wide shot, eye-level, gentle push-in, him in the foreground, the conqueror and the soldiers behind, all whole in the frame.");
+  assert.match(g("Komutan askerleriyle tepede durur.", "He stands on the hill. Waist-up medium shot, eye-level.", { ikinci: null }), /Behind him, several rows of soldiers, dressed for the same era, stand close together\. Medium wide shot, eye-level, gentle push-in, him in front and the soldiers behind/);
+  for (const o of ["Çocuk oyuncak askerleriyle oynar.", "Komutan askerleriyle görünmez.", "Adam işçilere bakar.", "Usta ustalığıyla övünür."]) assert.equal(g(o, "He sits on the floor. Dust rises.", { ikinci: null }), "He sits on the floor. Dust rises.", o);
+  assert.equal(g("Komutan askerleriyle yaklaşır.", "He walks with his soldiers. Dust rises."), "He walks with his soldiers. Dust rises.");
+  const y = (m) => oburuGorunur(F("", m)).sahneler[0].prompt;
+  assert.equal(y("He lifts his head as the conqueror takes a single step back. Close-up shot, eye-level."), "He lifts his head as the conqueror takes a single step back. Medium wide shot, eye-level, gentle push-in, him and the conqueror both whole in the frame.");
+  for (const m of ["He takes a step back from the conqueror. Close-up shot, eye-level.", "The conqueror looks at him. Close-up shot, eye-level."]) assert.equal(y(m), m);
+  const a = (m, ek) => isiyleAnilan(F("", m, ek)).sahneler[0].prompt;
+  assert.equal(a("The conqueror walks toward the philosopher, his sandals clicking."), "The conqueror walks toward him, his sandals clicking.");
+  assert.equal(a("The conqueror walks toward the philosopher.", { ucuncu: { ad: "the philosopher", tarif: "an old man" } }), "The conqueror walks toward the philosopher.");
+  assert.equal(a("He walks toward the philosopher."), "He walks toward the philosopher.");
+});
+
+test("yerinden kıpırdamayan adama 'neden durmadı' diye sorulmaz (194. deneme)", () => {
+  const h = (olay) => durmayanSoru({ sahneler: [{ olay: "x", seslendirme: "Diyojen neden durmadı?" }, { olay, seslendirme: "y" }] }).sahneler[0].seslendirme;
+  assert.equal(h("Diyojen, yerinden hiç kıpırdamadan başını kaldırır."), "Diyojen neden yerinden bile kalkmadı?");
+  assert.equal(h("Diyojen koşar."), "Diyojen neden durmadı?");
+  const tren = { sahneler: [{ olay: "Tren geçer.", seslendirme: "Tren neden durmadı?" }, { olay: "Adam yerinden kıpırdamadan yatar.", seslendirme: "y" }] };
+  assert.equal(durmayanSoru(tren), tren);
 });

@@ -47,7 +47,7 @@ test("türler: çizilen görünümde her konuya ayrı tür, türü belli tarzda 
 
 test("çizgi dünyasının tohumları tükenmez ve tam cümledir; dudak oynatan model yalnız insan yüzlü tarzda çalışır", () => {
   const l = new Set(Array.from({ length: 400 }, cizgiTohumu));
-  assert.ok(l.size > 380);
+  assert.ok(l.size > 350, String(l.size)); // altı bin anlamlı birleşimden 400 çekiliş; eskiden 13.824 birleşimin çoğu mantıksızdı
   for (const x of l) assert.match(x, /^\p{Lu}[^.]+, [^.]+(?:yor)\.$/u);
   const acik = { konusma: "acik" };
   assert.deepEqual(["sinematik", "anime", "pixar", "western"].map((k) => konusurMu(acik, k)), [true, true, true, true]);
