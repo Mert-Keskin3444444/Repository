@@ -38,6 +38,14 @@ _MEKAN = {"ahsap": r"piers?|docks?|jett(?:y|ies)|decks?|cabin|attic|barn",
           "tas": r"streets?|roads?|alleys?|quays?|corridors?|hallways?|halls?|stations?|platforms?|plaza|squares?|rooftops?|tunnels?|stairs|staircase|stairway|steps|castle|temple|museum"
                  r"|lobby|factory|hospital|warehouse|bridges?|courtyards?|lighthouse|cathedral|church|garage|market\w*"}
 
+# Ayağın altında olan söylenmişse zemin odur: "walks along the platform. Snow crunches under his shoes"
+_ALTINDA = re.compile(r"[^.;]*\b(?:under|beneath|around|against|on) (?:his|her|their) (?:[\w-]+ )?(?:feet|shoes|boots|sneakers|soles|heels|footsteps|steps)\b", re.I)
+_KARLI = re.compile(r"\b(?:snowy|snow-?covered|snowbound|snow-?capped|(?:deep|fresh|thick) snow|(?:covered|buried|blanketed) (?:in|with|by) (?:[\w-]+ )?snow)\b", re.I)
+_ICERI = re.compile(r"\b(?:inside|interior|indoors?|\w*room|hall|hallway|corridor|cabin|house|station hall|tunnel|stairwell|stairs|staircase|castle|church|museum|hospital|factory|warehouse)\b", re.I)
+_DOSEME = re.compile(r"\b([\w-]+)(?: [\w-]+)? (?:floors?|flooring|floorboards?)\b", re.I)
+# Yürüse de ayağı yere basmayan kahraman
+_AYAKSIZ = re.compile(r"\b(?:serpent|snake|mermaid|merman|centaur|ghost|spectre|specter|hologram|fish tail|tail fin|hoo(?:f|ves|fed))\b(?! (?:tattoo|skin|print|pendant|ring|brooch|bracelet|necklace))", re.I)
+
 
 def _bul(sozluk: dict[str, str], metin: str) -> tuple[str, str] | None:
     """Metinde en önce geçen (zemin, söz)."""
@@ -48,6 +56,11 @@ def _bul(sozluk: dict[str, str], metin: str) -> tuple[str, str] | None:
 def zemin(eylem: str, yer: str) -> str | None:
     """Ayağın bastığı zemin: önce eylemin ilk cümlesi, sonra tamamı, sonra yerin tarifi. Malzeme sözü mekân adından önce gelir;
     eylemde yalnız adı geçen mekânın malzemesi yer tarifinden okunur ("runs down the pier" + "a narrow stone pier")."""
+    if m := _ALTINDA.search(eylem):
+        if _YOK.search(m[0]):
+            return None
+        if b := _bul(_MALZEME, m[0]):
+            return b[0]
     for metin in (re.split(r"(?<=[.!?])\s", eylem)[0], eylem, yer):
         if _YOK.search(metin):
             return None
@@ -57,7 +70,13 @@ def zemin(eylem: str, yer: str) -> str | None:
             tarif = re.search(rf"[^,.;]*\b{re.escape(b[1])}\b", yer, re.I)
             if tarif and _YOK.search(tarif[0]):
                 return None
-            return (tarif and _bul(_MALZEME, tarif[0]) or b)[0]
+            if tarif and (m := _bul(_MALZEME, tarif[0])):
+                return m[0]
+            if _KARLI.search(yer) and not _ICERI.search(b[1]) and not _ICERI.search(re.split(r"[,.]", yer)[0]):
+                return "kar"
+            if _ICERI.search(b[1]) and (dos := _DOSEME.search(yer)):      # koridorun döşemesi yer tarifinde ayrı yazar: "hallway at night, a dusty wooden floor"
+                return None if _YOK.search(dos[0]) else (_bul(_MALZEME, dos[0]) or b)[0]
+            return b[0]
     return None
 
 
@@ -65,13 +84,14 @@ def zeminler(parca_promptlari: list[str]) -> list[str | None]:
     """Parça başına zemin; parçada yürüyen ya da koşan insan yoksa ya da zeminin kaydı yoksa None."""
     import otonom_hareket
     import otonom_render as render
+    from otonom_ortam import dunya_tarifi
 
     sahneler = list(dict.fromkeys(parca_promptlari))
     kahraman, bas, ozel, _, yerler = otonom_hareket.sahneleri_ayir(sahneler)
-    if not kahraman:
+    if not kahraman or _AYAKSIZ.search(re.split(r"(?<=[.!?])\s+", kahraman)[0]):
         return [None] * len(parca_promptlari)
     kayitli = {k["tur"] for k in _katalog()}
-    metin, dunya = otonom_hareket.hareket_metni(sahneler), bas[len(kahraman):].strip()
+    metin, dunya = otonom_hareket.hareket_metni(sahneler), dunya_tarifi(kahraman, bas)
     bul = {s: zemin(o[len(y):].strip(), y or dunya) if render.insan_yapiyor(metin[s], _YURU) or render.insan_yapiyor(metin[s], render._KOSU) else None
            for s, o, y in zip(sahneler, ozel, yerler)}
     return [bul[p] if bul[p] in kayitli else None for p in parca_promptlari]
