@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
-import { boyasiz, gercekGok, gokIstendi, gunessiz, gunessizSahne, hayaletsiz, kapaliGok, sadeUfuk, tarzIsigi, yeraltiGok, yumusakGolge } from "../video/telegram/gercekcilik.js";
+import { cikistakiGok, boyasiz, gercekGok, gokIstendi, gunessiz, gunessizSahne, hayaletsiz, kapaliGok, sadeUfuk, tarzIsigi, yeraltiGok, yumusakGolge } from "../video/telegram/gercekcilik.js";
 import { TARZLAR } from "../video/telegram/tarz.js";
 
 const KAYNAK = new URL("../video/telegram/cloudflare_worker.js", import.meta.url);
@@ -1064,4 +1064,19 @@ test("eşeğin boynundaki yuları çözen kahraman yüz çekiminde kalmaz; çeki
   assert.match(film("She sews the torn button on her tunic with a needle. Close-up of the face, handheld shot"), /close-up/i);
   const IPEK = { ad: "the massive fabric", tarif: "a colossal, billowing sheet of iridescent lavender silk, incredibly lightweight" };
   assert.match(film("She pulls the massive fabric toward the donkey. Medium wide shot", IPEK), /billowing sheet of iridescent lavender silk/);
+});
+
+test("kapalı geçidin göğü çıkışın ötesindedir; penceresi, yarığı ya da açık tavanı olan yer ve sokak kalır", () => {
+  assert.equal(cikistakiGok("Interior of a dark stone archway, heavy granite walls, the exit lies on the left. The sky is a dim twilight grey, air is thick with dust"), "Interior of a dark stone archway, heavy granite walls, the exit lies on the left. The sky beyond the exit is a dim twilight grey, air is thick with dust");
+  for (const d of ["An ancient street, the exit lies on the left. The sky is grey", "Interior of a barn, the entrance lies on the left. The sky is a pale grey seen through high openings", "Interior of a workshop, a tall window on the right, the exit is on the left. The sky is grey", "Interior of a dark stone archway. The sky is grey", "Interior of a cave, the mouth lies on the left, warm lamp light"]) assert.equal(cikistakiGok(d), d);
+});
+
+test("yere indirilen meşale yüz çekiminde kalmaz; yere dayanan kulak ve elde tutulan mektup kalır", () => {
+  const film = (iki) => olc({ ...paket({ karakter: "A man in his early 20s, tan skin, short messy dark hair, wearing a long ochre linen tunic and dark brown canvas trousers", dunya: "Interior of a dark stone archway, the exit lies on the left. The sky is a dim twilight grey", nesne: { ad: "the torch", tarif: "a long wooden stick with a burning cloth bundle tied to the end" } }),
+    sahneler: ["He walks from right to left toward the exit, both of his arms wrapped around the torch. Medium wide shot, 35mm lens", iki, "He lifts the torch above his head. Medium wide shot, 35mm lens"].map((x, i) => ({ yer: "", ara: "", seslendirme: paket().sahneler[i].seslendirme, prompt: x })) }, "tarih", "Genç çırak karanlık kemerli geçidi yanan bezle aydınlatır").sahneler;
+  const [bir, iki] = film("He lowers the torch toward the ground, eyes wide with concern. The wet cobblestones gleam. Close-up of the face, eye-level, handheld shot");
+  assert.match(iki.prompt, /medium wide shot, eye-level/i);
+  assert.match(bir.prompt, /both his hands gripping the torch/);
+  assert.match(bir.prompt, /The sky beyond the exit is a dim twilight grey/);
+  for (const x of ["He presses his ear to the ground, eyes closed. Close-up of the face, eye-level", "He holds the folded letter in his hands, eyes wet. Close-up of the face, eye-level"]) assert.match(film(x)[1].prompt, /close-up/i, x);
 });

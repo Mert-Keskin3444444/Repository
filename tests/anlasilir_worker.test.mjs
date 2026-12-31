@@ -1,7 +1,7 @@
 // Görüntü modeline giden metin tek okumada anlaşılır mı? Örnekler 31 Aralık 09:00 denemesinin (b5t229ac, "Kenan sel sularında") kendi metnidir.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { cocukKadraji, cozulenKosum, cuvalBezi, olmayanUcurum, olumsuzsuz, ucOzne, ustundenAlinan, ayagindaki, eldekiDurmaz, kaldirilanYuk, golgeKisi, kendiTasmasi, notsuz, havasizdaAcar, dostaVuran, kendiYani, adsizYavru, aletiElinde, boslukAdi, ustUcuElde, anlasilirSatiri, dogruKat, dusuncesiz, kayipEsya, kayissiz, kucaktaki, kurtarilmayan, olcusuz, renksiz, sadeEsya, sessiz, sozuBitir, suSeviyesi, tavanYukarida, tersineKurtaran, ulasilanEl, vurulanKarede, yerdekineSarilan, yeriDegisen, yerindekiAski } from "../video/telegram/anlasilir.js";
+import { sapindanTutan, tekKezOlcek, cocukKadraji, cozulenKosum, cuvalBezi, olmayanUcurum, olumsuzsuz, ucOzne, ustundenAlinan, ayagindaki, eldekiDurmaz, kaldirilanYuk, golgeKisi, kendiTasmasi, notsuz, havasizdaAcar, dostaVuran, kendiYani, adsizYavru, aletiElinde, boslukAdi, ustUcuElde, anlasilirSatiri, dogruKat, dusuncesiz, kayipEsya, kayissiz, kucaktaki, kurtarilmayan, olcusuz, renksiz, sadeEsya, sessiz, sozuBitir, suSeviyesi, tavanYukarida, tersineKurtaran, ulasilanEl, vurulanKarede, yerdekineSarilan, yeriDegisen, yerindekiAski } from "../video/telegram/anlasilir.js";
 import { hamleCekirdegi, HAMLELER, karisikKonu, YALIN_KONU } from "../video/telegram/konu.js";
 
 const ADAM = "A man in his mid-forties, lean and weathered, dark brown eyes, short graying hair, wearing a faded charcoal work shirt, dark denim trousers and scuffed brown leather work boots";
@@ -440,4 +440,18 @@ test("küçük çocuk yetişkinin yanında ayaktaysa çekim dize iner; kucaktaki
   const y = "The little boy stands beside her. Waist-up medium shot.";
   assert.equal(c(y, { ad: "the little boy", tarif: "a 14-year-old boy in a grey coat" }), y);
   assert.equal(c(y, OGLAN, { karakter: "A 7-year-old girl, a small woman's hat on her head" }), y);
+});
+
+test("yanan meşaleye iki kolla sarılınmaz, sapından tutulur; büyük yüke ve bebeğe sarılan kol kalır", () => {
+  const t = (x) => m(sapindanTutan(film(x)));
+  assert.equal(t("He walks toward the exit, both of his arms wrapped around the torch. The cloth burns."), "He walks toward the exit, both his hands gripping the torch. The cloth burns.");
+  assert.equal(t("She leads the horse, both of her arms wrapped around the leather reins."), "She leads the horse, both her hands gripping the leather reins.");
+  assert.equal(t("He holds the torch on the ground, the dog walks beside him."), "He holds the torch just above the ground, the dog walks beside him.");
+  for (const x of ["He runs, both of his arms wrapped around the bundled baby.", "Both of his arms wrapped around the beehive, he runs.", "He clings on, both arms wrapped around the wooden pole.", "She wraps both of her arms around the lamp.", "He leans in, both of his arms wrapped around the lamp post.", "Both of his arms wrapped around the sack of candle wax, he walks.", "The lantern stands on the ground.", "He holds the lantern low."]) assert.equal(t(x), x);
+});
+
+test("kamera cümlesinde aynı ölçek iki kez yazılmaz, farklı ölçek ve başka cümle kalır", () => {
+  const t = (x) => m(tekKezOlcek(film(x)));
+  assert.equal(t("He walks. Medium wide shot, the apprentice holds the torch, tracking shot, medium wide shot."), "He walks. Medium wide shot, the apprentice holds the torch, tracking shot.");
+  for (const x of ["He walks. Medium wide shot, tracking shot, shallow depth of field.", "He walks. Wide shot, then a medium wide shot.", "He walks. Medium shot of the man, medium shot of the dog."]) assert.equal(t(x), x);
 });

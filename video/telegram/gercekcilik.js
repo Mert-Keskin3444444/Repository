@@ -100,6 +100,13 @@ export const yeraltiGok = (dunya) => {
     return kalan ? kalan[0].toUpperCase() + kalan.slice(1) + (x.endsWith(".") ? "." : "") : "";
   }).filter(Boolean).join(" ").replace(/\.$/, (n) => (String(dunya).endsWith(".") ? n : ""));
 };
+// "Interior of a dark stone archway ..., the exit lies on the left. The sky is a dim twilight grey" (106. deneme): kapalı yerde gök tavana çizilir. Çıkışı anılan yerde gök o çıkıştan görünür.
+const KAPALI_YER = /^Interior\s+of\b/i, GOK_OZNE = /(^|[.;,]\s+)(the\s+sky)(?=\s+(?:is|has|glows|remains|stays)\b)/i;
+const ACIK_TAVAN = /\b(?:roofless|open[- ](?:air|roof(?:ed)?|top(?:ped)?)|collapsed|broken\s+(?:roof|ceiling)|gaps?|cracks?|holes?|slits?|skylight|windows?|through|outside|beyond|glass|transparent|courtyard|stadium|arena)\b/i;
+export const cikistakiGok = (dunya) => {
+  const d = String(dunya || ""), yer = d.match(/\bthe\s+(?:[\w-]+\s+)?(exit|entrance|opening|doorway|mouth)\s+(?:lies|is|stands|sits|opens|waits)\b/i)?.[1];
+  return !yer || !KAPALI_YER.test(d) || ACIK_TAVAN.test(d) ? d : d.replace(GOK_OZNE, (_, bas, gok) => `${bas}${gok} beyond the ${yer.toLowerCase()}`);
+};
 // Tarzın değişmez cümlesindeki güneş kar fırtınasında, gecede ve tünelde öteki sözlerle çelişiyor; "window and fire light" kırda pencere çizdiriyor.
 const ACIK_HAVA = /\b(?:clear (?:[\w-]+ )?sk(?:y|ies)|sunny|sunlit|sunlight|bright sun|blue sk(?:y|ies))\b/i;
 const GENIS_MANZARA = /,\s*sweeping natural landscape\b/i; // taş odanın ya da mağaranın içinde geçen filmde duvarın yerine vadi açar
@@ -269,4 +276,4 @@ export const gercekcilestir = (ham, stil, istenen, sabit) => {
   };
 };
 
-export const GERCEKCILIK_KURALLARI = [GUNES_ACAR, String(gunessizSahne), BASLIK_ACAN, String(havasizdaAcan), HAVALI_HAYVAN, NEFESSIZ, HAYVAN_GIYSISI, YALIN_TUY, String(giyimliHayvan), String(disardaMi), GRI_GOK, GOKTE_ARALIK, KOPYA_GUNES, KENT, KIR_SOZU, String(tarzIsigi), KARANLIK_FON, KARARAN_YAPI, LOS_DUNYA, boyasiz, BOYA_SOZU, yumusakGolge, YUZ_GOLGESI, gercekGok, ONDEKI, ARDINDAN, DOLDURAN, gokIstendi, GOK_ISTEGI, ALCAK_GUNES, KAPALI, GECE, BOYALI_DUNYA, GOK_BOYASI, ufuksuz, UFUK, sadeUfuk, BOYALI_UFUK, PARLAYAN_GIYSI, PARLAK_KONU, gercekRenkli, JSON.stringify(AYIRT_EDEN), giysiRengi, gokMaddesi, yuzIsigi, PARLAK_ISTEK, yeraltiGok, YERALTI, YERUSTU, tarzIsigi, SERT_GOK, SOGUK_ISIK, GUNES_OPMUS, ACIK_GOK, SICAK_KAYNAK, TARZ_SICAK, ACIK_HAVA, TARZ_GUNESI, OCAK_ISIGI, hayaletsiz, HAYALET, HAYALET_CUMLE, HAYALET_ISTEK, HAYALLI_TARZ, baslikli, HAVASIZ, HAVASIZ_ZEMIN, UZAY_KONUSU, ICERI, BASLIKLI, INSAN_ADI, INSAN_DISI, BASLIK_ISTEK, maskesiz, MASKE_ISTEK, MASKE_ALTI, MASKE_PARCASI, MASKE_ARDI, kalinGiysili, SIRT, YAKA, AYRI_GIYIM, INCE_GIYSI, KALIN, GIYSI_RENGI, INCE_SOZ, gercekcilestir];
+export const GERCEKCILIK_KURALLARI = [GUNES_ACAR, KAPALI_YER, GOK_OZNE, ACIK_TAVAN, String(cikistakiGok), String(gunessizSahne), BASLIK_ACAN, String(havasizdaAcan), HAVALI_HAYVAN, NEFESSIZ, HAYVAN_GIYSISI, YALIN_TUY, String(giyimliHayvan), String(disardaMi), GRI_GOK, GOKTE_ARALIK, KOPYA_GUNES, KENT, KIR_SOZU, String(tarzIsigi), KARANLIK_FON, KARARAN_YAPI, LOS_DUNYA, boyasiz, BOYA_SOZU, yumusakGolge, YUZ_GOLGESI, gercekGok, ONDEKI, ARDINDAN, DOLDURAN, gokIstendi, GOK_ISTEGI, ALCAK_GUNES, KAPALI, GECE, BOYALI_DUNYA, GOK_BOYASI, ufuksuz, UFUK, sadeUfuk, BOYALI_UFUK, PARLAYAN_GIYSI, PARLAK_KONU, gercekRenkli, JSON.stringify(AYIRT_EDEN), giysiRengi, gokMaddesi, yuzIsigi, PARLAK_ISTEK, yeraltiGok, YERALTI, YERUSTU, tarzIsigi, SERT_GOK, SOGUK_ISIK, GUNES_OPMUS, ACIK_GOK, SICAK_KAYNAK, TARZ_SICAK, ACIK_HAVA, TARZ_GUNESI, OCAK_ISIGI, hayaletsiz, HAYALET, HAYALET_CUMLE, HAYALET_ISTEK, HAYALLI_TARZ, baslikli, HAVASIZ, HAVASIZ_ZEMIN, UZAY_KONUSU, ICERI, BASLIKLI, INSAN_ADI, INSAN_DISI, BASLIK_ISTEK, maskesiz, MASKE_ISTEK, MASKE_ALTI, MASKE_PARCASI, MASKE_ARDI, kalinGiysili, SIRT, YAKA, AYRI_GIYIM, INCE_GIYSI, KALIN, GIYSI_RENGI, INCE_SOZ, gercekcilestir];
