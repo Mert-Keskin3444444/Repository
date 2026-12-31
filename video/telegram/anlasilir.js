@@ -544,7 +544,7 @@ const VARIS = [["kapı", /kapı|eşi[kğ]/u], ["ağıl", /(?<!\p{L})ağıl/u], [
 export const varilmayanYer = (konu, sahneler) => {
   const k = String(konu || "").toLocaleLowerCase("tr"), metin = (sahneler || []).map((x) => `${x?.olay || ""} ${x?.seslendirme || ""}`).join(" ").toLocaleLowerCase("tr");
   for (const [ad, gecer] of VARIS) {
-    const m = k.match(new RegExp(`(?<!\\p{L})(?:${ad})(?:s?[ıiuü]n[ae]|y?[ae])\\s+(?:götür|taşı|ulaştır|sok|indir|getir|çek|çıkar)(?!y?[ae]?m(?:[ae]z|[ıiuü]yor)|\\p{L}*?rken)\\p{L}*(?!\\p{L}|\\s+(?:çalış|uğraş|iste|için|üzere|zorunda))`, "u"));
+    const m = k.match(new RegExp(`(?<!\\p{L})(?:${ad})(?:s?[ıiuü]n[ae]|y?[ae])\\s+(?:götür|taşı|ulaştır|sok|indir|getir|çek|çıkar)(?!y?[ae]?m(?:[ae]z|[ae]d|[ıiuü]yor)|\\p{L}*?rken)\\p{L}*(?!\\p{L}|\\s+(?:çalış|uğraş|iste|için|üzere|zorunda))`, "u"));
     if (m && !gecer.test(metin)) return m[0];
   }
   return "";
