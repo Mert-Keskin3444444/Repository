@@ -342,6 +342,40 @@ export function adiylaAnilan(p) {
     .replace(d("(?<!\\p{L})(as|while|when|where|until|before|because|that|and)\\s+@(?=\\s+(?:is|has|[a-z]{2,}s)\\s)", "gu"), `$1 ${o}`).replace(d("(?<!\\p{L})@(?!\\p{L})", "gu"), onu) : metin);
   return { ...p, nesne: p.nesne?.tarif ? { ...p.nesne, tarif: cevir(p.nesne.tarif) } : p.nesne, sahneler: p.sahneler.map((x) => ({ ...x, prompt: cevir(x?.prompt), ...(x?.ara ? { ara: cevir(x.ara) } : {}) })) };
 }
+// Düzeltme turu ikinci çocuğa "Leo" adını verdi (31 Aralık, 84. deneme): "Second character: the Leo". Görüntü modeli özel adı tanımaz; yan kişi tarifindeki adla anılır,
+// kahraman da aynıysa "the second boy" olur. Yalnız tek sözcüklük, her yerde büyük harfle ve artıksız yazılan ad çevrilir.
+const YAN_ADI = /^(?:the\s+)?(\p{Lu}\p{Ll}{1,11})$/u;
+const YAN_SOZU = /^(?:an?|the)\s+(?:(?!(?:with|in|wearing|who|and|of)\b)[\w-]+,?\s+){0,5}?(boy|girl|man|woman|child|toddler|baby|dog|puppy|cat|kitten|horse|pony|wolf|fox|bear|lion|tiger|bird|parrot|owl|eagle|rabbit|robot|dragon)\b/i;
+const ROL_ADI = /^(?:grand\w+|mother|father|mom|mum|dad|uncle|aunt|captain|doctor|nurse|chef|coach|king|queen|prince|princess|santa|god|goddess|boy|girl|man|woman|child|baby|dog|puppy|cat|kitten|horse|wolf|fox|bear|lion|tiger|bird|robot|dragon|defenders?|crowd|players?)$/i;
+export function yanOzelAdi(p) {
+  if (!Array.isArray(p?.sahneler)) return p;
+  let yeni = p;
+  for (const alan of ["ikinci", "ucuncu"]) {
+    const kisi = yeni[alan], ad = String(kisi?.ad || "").trim().match(YAN_ADI)?.[1], soz = String(kisi?.tarif || "").match(YAN_SOZU)?.[1]?.toLowerCase();
+    const metinler = yeni.sahneler.map((x) => `${x?.yer || ""} ${x?.prompt || ""} ${x?.ara || ""}`).join(" ");
+    if (!ad || !soz || ROL_ADI.test(ad) || new RegExp(`(?<![\\w-])${ad.toLowerCase()}(?![\\w-])`).test(`${metinler} ${kisi.tarif}`)) continue;
+    const oteki = [yeni.karakter, yeni[alan === "ikinci" ? "ucuncu" : "ikinci"]?.tarif].filter((x) => String(x || "").match(YAN_SOZU)?.[1]?.toLowerCase() === soz).length;
+    const kisa = `${["", "second ", "third "][oteki]}${soz}`, cevir = (x) => (typeof x === "string" ? x.replace(new RegExp(`(^|[.!?]\\s+)(?:[Tt]he\\s+)?${ad}(?![\\w-])`, "g"), `$1The ${kisa}`).replace(new RegExp(`(?<![\\w-])(?:the\\s+)?${ad}(?![\\w-])`, "g"), `the ${kisa}`) : x);
+    yeni = { ...yeni, [alan]: { ...kisi, ad: `the ${kisa}`, tarif: cevir(kisi.tarif) }, ...(yeni.nesne?.tarif ? { nesne: { ...yeni.nesne, tarif: cevir(yeni.nesne.tarif) } } : {}), sahneler: yeni.sahneler.map((x) => (x ? { ...x, prompt: cevir(x.prompt), ...(x.yer ? { yer: cevir(x.yer) } : {}), ...(x.ara ? { ara: cevir(x.ara) } : {}) } : x)) };
+  }
+  return yeni;
+}
+// Düzeltme turu 84'ün finalini baştan yazdı: gülümseyen yaşlı amca gitti, iki çocuk kaçtı; kusur azaldığı için paket kabul edildi. Son sahnede ya da filmin tek sahnesinde
+// görünen yan kişi düzeltmede kayboluyorsa o sahne eski hâliyle kalır.
+export function finaliKoru(eski, yeni) {
+  if (!Array.isArray(eski?.sahneler) || !Array.isArray(yeni?.sahneler)) return yeni;
+  const kokler = (k) => String(k?.ad || "").toLowerCase().match(/[a-z]+(?=\s*$)/)?.[0] || "", anar = (x, ad) => new RegExp(`\\b${ad}\\b`, "i").test(String(x?.prompt || "")), son = eski.sahneler.length - 1, geri = new Set();
+  for (const alan of ["ikinci", "ucuncu"]) {
+    const ad = kokler(eski[alan]);
+    if (ad.length < 3) continue;
+    // Aynı alandaki kişinin adı değiştiyse ("the man" yerine "the ranger") yeni adıyla aranır; adı öteki alana geçtiyse ya da duruyorsa kendi adıyla.
+    const bugun = [kokler(yeni.ikinci), kokler(yeni.ucuncu)].includes(ad) || !kokler(yeni[alan]) ? [ad] : [ad, kokler(yeni[alan])];
+    const nerede = eski.sahneler.flatMap((x, i) => (anar(x, ad) ? [i] : [])), kaybolan = nerede.filter((i) => !bugun.some((b) => anar(yeni.sahneler[i], b)));
+    if (kaybolan.includes(son)) geri.add(son);
+    if (kaybolan.length === nerede.length) kaybolan.forEach((i) => geri.add(i));
+  }
+  return geri.size ? { ...yeni, sahneler: yeni.sahneler.map((x, i) => (geri.has(i) ? { ...x, prompt: eski.sahneler[i].prompt, yer: eski.sahneler[i].yer } : x)) } : yeni;
+}
 // "The flour cloud lies on the left, the wooden counter stands on the right" (81. deneme): düzen kalıbına un bulutu yazılmış, dünya her sahneye girdiği için finalde de
 // havada un bulutu asılı kalır. Havada duran şeyin yeri düşer, ötekininki kalır.
 const HAVADAKI = "(?:the\\s+)(?:[\\w-]+\\s+){0,3}(?:cloud|smoke|steam|sparks?|glow|light|sunlight|moonlight|shadow|breeze|wind|smell|scent|aroma|sound|echo)s?\\s+(?:lies?|stands?|sits?|rests?|hangs?|drifts?)\\s+(?:on|to)\\s+the\\s+(?:left|right)(?:\\s+side)?";
@@ -584,4 +618,4 @@ const KISI_KOKLERI = ["iki(?=\\s)", "üç(?=\\s)", "köpe[kğ]", "kedi", "kurt(?
 /** Eski cümlede olup yenisinde olmayan ilk kişi ya da sayı; hepsi duruyorsa "". */
 export const kisisiDusen = (eski, yeni) => KISI_KOKLERI.map((r) => kucuk(eski).match(r)?.[0]).find((x, i) => x && !KISI_KOKLERI[i].test(kucuk(yeni))) || "";
 
-export const MANTIK_KURALLARI = [SICRAYAN, NEFES_BUHARI, SOGUK_SOZ, String(buharsizNefes), TASIDIGI, String(elindekiNesne), JSON.stringify(AD_ZAMIRI), String(adiylaAnilan), HAVADA_BAS, HAVADA_SON, DORT_AYAK, INSAN_GIYSISI, String(duzgunTarif), YASLI, String(yasliAdam), KUREKLI, KUREK_CEKEN, KARADA, String(kurekte), NESNEYE, String(nesneyeYonsuz), MALZEMELI, GORULEN, MADEN, AGAC, String(tekMalzeme), String(ipucuGecKalan), IZLENEN_SEKIL, HALI, EVCIL, String(izleneniCevir), String(ipucuBasi), IZ, SOYUT, EYLEMI, HALI_ADI, ESYA_ADI, String(soyutMu), HAYVAN_PARCASI, String(ipucuGorunmeyen), String(ipucuSatiri), IPUCU_ESYASI.join(), ORADA_YOK, String(olayinEsyasi), GORUNMEZ, SAKLI, String(govde), String(boynundanAlan), String(ustundeki), BOYUN_PARCASI, String(dinenHava), String(araya), DINDI, DINDI_EN, HAVA_EKI.join(), YAGIS_CUMLESI, YAGAN_VAR, JSON.stringify(FIRTINA_SAHNESI), sayiliCogul, COGUL_AD, dusmusHali, DUSTUGU_YER, String(yatanYer), DUZ_YER, tekMercek, esyaninAdi, BOY_SIFATI, devKaldiran, DEV_YUK, YUK_ALETI, EL_KADAR, sariliUcan, KUS_TR, KUSUN, ARADA, ...KANAT_SARAN, KUS_UCAR, KENDI_UCAR, IYILESIR, String(eldeYonsuz), EL_ISI_YONU, BASKA_OZNE, YER_DEGISTIREN, KISITLI, kimyasalli, ZEHIR, KATILAN, YENEN, KATAR, ONLEYEN, kirilanEsya, JSON.stringify(KIRAR.map(String)), ONARIR, BOZUK, PARCA, BASKASI, geriGelen, parcaPlani, RENK, MALZEME, KIRILMAZ, sorulupGorunmeyen, JSON.stringify(ISLER), MECAZ, ATAR, sonukLamba, SONUK, yananLamba, YAKAR, kamerasiz, KAMERALI, ipliksiz, DIKIS_IPLIGI, hayvanEsyasi, HAYVANIN, HAYVAN_ESYASI, hayvanKadraji, YERDEKI, YUKARIDA, ALCALDI, BEL_USTU, bacakKadraji, tarzKopyasiz, verilenParca, hayvaninAdi, yansiyanIsik, ISIK_VEREN, VURAN_ISIK, YAN_HAYVAN, ADSIZ_HAYVAN, PARCA_ADI, USTU, BAGLI, BEDENI, BASKASINA, yonsuzDuran, DURAN_YON, BACAK_ISI, BINEN, SUDA, guvertede, TEKNELI, TEKNE, GUVERTE, takiliCark, TAKILI, DONEN, yanindaOlan, UZAKTAKI, YAN_CANLILAR, CIFT_OLAY, YAN_INSAN, kisisiDusen].map(String);
+export const MANTIK_KURALLARI = [YAN_ADI, YAN_SOZU, ROL_ADI, String(yanOzelAdi), String(finaliKoru), SICRAYAN, NEFES_BUHARI, SOGUK_SOZ, String(buharsizNefes), TASIDIGI, String(elindekiNesne), JSON.stringify(AD_ZAMIRI), String(adiylaAnilan), HAVADA_BAS, HAVADA_SON, DORT_AYAK, INSAN_GIYSISI, String(duzgunTarif), YASLI, String(yasliAdam), KUREKLI, KUREK_CEKEN, KARADA, String(kurekte), NESNEYE, String(nesneyeYonsuz), MALZEMELI, GORULEN, MADEN, AGAC, String(tekMalzeme), String(ipucuGecKalan), IZLENEN_SEKIL, HALI, EVCIL, String(izleneniCevir), String(ipucuBasi), IZ, SOYUT, EYLEMI, HALI_ADI, ESYA_ADI, String(soyutMu), HAYVAN_PARCASI, String(ipucuGorunmeyen), String(ipucuSatiri), IPUCU_ESYASI.join(), ORADA_YOK, String(olayinEsyasi), GORUNMEZ, SAKLI, String(govde), String(boynundanAlan), String(ustundeki), BOYUN_PARCASI, String(dinenHava), String(araya), DINDI, DINDI_EN, HAVA_EKI.join(), YAGIS_CUMLESI, YAGAN_VAR, JSON.stringify(FIRTINA_SAHNESI), sayiliCogul, COGUL_AD, dusmusHali, DUSTUGU_YER, String(yatanYer), DUZ_YER, tekMercek, esyaninAdi, BOY_SIFATI, devKaldiran, DEV_YUK, YUK_ALETI, EL_KADAR, sariliUcan, KUS_TR, KUSUN, ARADA, ...KANAT_SARAN, KUS_UCAR, KENDI_UCAR, IYILESIR, String(eldeYonsuz), EL_ISI_YONU, BASKA_OZNE, YER_DEGISTIREN, KISITLI, kimyasalli, ZEHIR, KATILAN, YENEN, KATAR, ONLEYEN, kirilanEsya, JSON.stringify(KIRAR.map(String)), ONARIR, BOZUK, PARCA, BASKASI, geriGelen, parcaPlani, RENK, MALZEME, KIRILMAZ, sorulupGorunmeyen, JSON.stringify(ISLER), MECAZ, ATAR, sonukLamba, SONUK, yananLamba, YAKAR, kamerasiz, KAMERALI, ipliksiz, DIKIS_IPLIGI, hayvanEsyasi, HAYVANIN, HAYVAN_ESYASI, hayvanKadraji, YERDEKI, YUKARIDA, ALCALDI, BEL_USTU, bacakKadraji, tarzKopyasiz, verilenParca, hayvaninAdi, yansiyanIsik, ISIK_VEREN, VURAN_ISIK, YAN_HAYVAN, ADSIZ_HAYVAN, PARCA_ADI, USTU, BAGLI, BEDENI, BASKASINA, yonsuzDuran, DURAN_YON, BACAK_ISI, BINEN, SUDA, guvertede, TEKNELI, TEKNE, GUVERTE, takiliCark, TAKILI, DONEN, yanindaOlan, UZAKTAKI, YAN_CANLILAR, CIFT_OLAY, YAN_INSAN, kisisiDusen].map(String);

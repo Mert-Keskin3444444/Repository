@@ -4442,7 +4442,7 @@ test("İngilizce sahnedeki Türkçe ad senaryoyu düşürmez: düz harfle yazıl
     p.sahneler[1].prompt = "Ayşe pulls Çağrı out of the way with both hands as the cart rolls past. Medium-wide shot.";
   });
   assert.match(is.karakter, /^Ayse, an elderly woman/);
-  assert.match(is.sahne_promptlari[1], /near Kiz Kulesi at dusk.*sis kebab.*Second character: the Cagri, a tall young man.*Ayse pulls Cagri/);
+  assert.match(is.sahne_promptlari[1], /near Kiz Kulesi at dusk.*sis kebab.*Second character: the man, a tall young man.*Ayse pulls the man/); // yan kişi özel adıyla değil tarifindeki adla anılır
   assert.ok(!/[ğşıİĞŞ]/.test(is.sahne_promptlari.join()));
   assert.equal(await uret((p) => { p.sahneler[1].prompt = "Yaşlı kadın ıslak taşların üstünde koşar ve kapıyı iki eliyle açar. Orta plan."; }), undefined);
 });

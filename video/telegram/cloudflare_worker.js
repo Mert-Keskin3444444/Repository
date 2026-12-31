@@ -32,7 +32,7 @@ import { yaziyiAc } from "./soz_defteri.js";
 import { gorunumKomutu, kapakGeldi, kapakZamanlayici, imzaYaniti } from "./gorunum.js";
 import { cizgiTohumu, GERCEKLIK, hamleCekirdegi, HAMLELER, KALIPLAR, karistir, tarzTohumu, tohumKonu } from "./konu.js";
 import { ayirtEden, gercekcilestir, GERCEKCILIK_KURALLARI, gercekciMi, gercekGok, gercekRenkli, giysiRengi, gokIstendi, gokMaddesi, sadeUfuk, tarzIsigi, ufuksuz, yeraltiGok, yuzIsigi } from "./gercekcilik.js";
-import { adiylaAnilan, elindekiNesne, buharsizNefes, duzgunTarif, yasliAdam, tekMalzeme, dinenHava, ipucuGecKalan, ipucuGorunmeyen, ipucuSatiri, izleneniCevir, esyaninAdi, geriGelen, bacakKadraji, tarzKopyasiz, tekMercek, yatanYer, sayiliCogul, dusmusHali, yonsuzDuran, kisitliKonu, yansiyanIsik, verilenParca, hayvaninAdi, guvertede, hayvanEsyasi, hayvanKadraji, ipliksiz, kamerasiz, kimyasalli, kirilanEsya, kisisiDusen, MANTIK_KURALLARI, parcaPlani, sonukLamba, devKaldiran, sariliUcan, sorulupGorunmeyen, takiliCark, yananLamba, yanindaOlan } from "./mantik.js";
+import { adiylaAnilan, yanOzelAdi, finaliKoru, elindekiNesne, buharsizNefes, duzgunTarif, yasliAdam, tekMalzeme, dinenHava, ipucuGecKalan, ipucuGorunmeyen, ipucuSatiri, izleneniCevir, esyaninAdi, geriGelen, bacakKadraji, tarzKopyasiz, tekMercek, yatanYer, sayiliCogul, dusmusHali, yonsuzDuran, kisitliKonu, yansiyanIsik, verilenParca, hayvaninAdi, guvertede, hayvanEsyasi, hayvanKadraji, ipliksiz, kamerasiz, kimyasalli, kirilanEsya, kisisiDusen, MANTIK_KURALLARI, parcaPlani, sonukLamba, devKaldiran, sariliUcan, sorulupGorunmeyen, takiliCark, yananLamba, yanindaOlan } from "./mantik.js";
 import { CIZGI_DUNYASI, CIZGI_KONUSU, cizgiDunyasi, cizilenMi, dokuMaddesi, gorunumAnahtarlari, gorunumKurali, tarzAdaylari, tarzAgirligi, TARZLAR, turler, TURLER, turuOlur, yabanciDoku } from "./tarz.js";
 import { GERCEK_FINALI, GERCEK_KISI_YER, GERCEK_NOTU, GERCEK_SONU, GERCEK_SURE, gercekBasamak, gercekGorunum, gercekMetni, gercekOlay, gercekSorusu, olguyaUydur, siradakiOlaylar, uydurma } from "./gercek.js";
 import { takvimBildirimi, takvimKomutu } from "./takvim.js";
@@ -3189,7 +3189,7 @@ function paketDogrula(ham0, sahneSayisi, secilenStil, konu = "", istek = "") {
   const istenen = `${konu} ${istek}`.toLocaleLowerCase("tr");
   const sade = secilenStil?.karakter ? ingilizceSade(ham0) : iklimeUydur(ingilizceSade(ham0), istenen);
   // Yazarın metni bu sırayla temizlenir; ad en başta zamire döner, çünkü sonraki kurallar "He", "She" ile başlayan cümleyi arar.
-  const temiz = [adiylaAnilan, duzgunTarif, sayiliCogul, dusmusHali, yatanYer, esyaninAdi, dinenHava, yansiyanIsik, verilenParca, hayvaninAdi, hayvanEsyasi, ipliksiz, kamerasiz, yonsuzDuran, yasliAdam, yananLamba, elindekiNesne, buharsizNefes];
+  const temiz = [yanOzelAdi, adiylaAnilan, duzgunTarif, sayiliCogul, dusmusHali, yatanYer, esyaninAdi, dinenHava, yansiyanIsik, verilenParca, hayvaninAdi, hayvanEsyasi, ipliksiz, kamerasiz, yonsuzDuran, yasliAdam, yananLamba, elindekiNesne, buharsizNefes];
   const yazarin = yeriniDoldur(istek ? sade : guvertede(takiliCark(temiz.reduce((p, kural) => kural(p), sade), konu), konu));
   const simsekSerbest = simsekKonusu(konu);
   const suz = simsekSerbest ? (x) => x : simseksiz;
@@ -3408,7 +3408,7 @@ function paketDogrula(ham0, sahneSayisi, secilenStil, konu = "", istek = "") {
   const tasit = !istek && !SECIMLI.test(konu) && !DIZI_BOLUMU.test(konu) && eksikTasit(konu, sahneler.map((x) => x.seslendirme), [gorunen, karakter, dunya, ...yerler, tekSatir(p?.nesne?.ad), tekSatir(p?.nesne?.tarif)].join(" "));
   if (tasit) kusurlar.push(`sözlerin anlattığı "${tasit[0]}" görüntüde hiç yok; dunya alanında yeri, rengi ve malzemesiyle ("${tasit[1]}") yazılsın, en az bir sahnede olayın içinde görünsün`);
   const cift = !yakini && !istek && !p?.emir && !konusanlar && !SECIMLI.test(konu) && !DIZI_BOLUMU.test(konu) && eksikCift(konu, p?.kurgu?.kahraman, karakter, cikan.map((k) => tekSatir(p[k].tarif)), cekim);
-  if (cift) kusurlar.push(`konuda iki ${cift} var, filmde biri eksik; o da "${ikinci ? "ucuncu" : "ikinci"}" alanında kahramandan farklı yüzü, saçı ve giysi rengiyle, kendi kısa adıyla tarif edilsin, en az iki sahnede kahramanla aynı işi görünür biçimde yapsın`);
+  if (cift) kusurlar.push(`konuda iki ${cift} var, filmde biri eksik; o da "${ikinci ? "ucuncu" : "ikinci"}" alanında kahramandan farklı yüzü, saçı ve giysi rengiyle, kendi kısa adıyla ("the second ..." gibi, özel ad değil) tarif edilsin, en az iki sahnede kahramanla aynı işi görünür biçimde yapsın`);
   // İki savaşçının filminde ikincisi yalnız finalde göründü: sözler baştan beri ikisini anlatırken ekranda tek kişi vardı.
   const esi = cift === "" && ciftAdi(p?.kurgu?.kahraman) && cikan.filter((k) => insanMi(tekSatir(p[k].tarif)) && !hayvanMi(tekSatir(p[k].tarif)));
   if (esi?.length === 1 && cekim.length > 2 && cekim.filter((x) => yanlar[esi[0]].geciyor(x)).length < 2) {
@@ -3957,7 +3957,8 @@ async function goruntuyuDuzelt(env, yazilan, konu, ayar, paket, butce, iz, model
   // Kusur belli sahnelerdeyse yalnız onlar gönderilir: bütün sahneleri gören model hepsini baştan yazıyordu (603 token, 160 yerine).
   const yalniz = kusur.every((k) => paket.nerede?.[k]?.[0].no) && !ilkYerKusuru(paket, kusur) ? new Set(kusur.flatMap((k) => paket.nerede[k].map((x) => x.no))) : null;
   const genel = !yalniz || kusur.some((k) => /alanı/.test(k) || paket.nerede[k].length === ham.sahneler.length);
-  const olan = ham.sahneler.map((x, i) => ({ no: i + 1, ...(x.konusan ? { konusan: x.konusan } : {}), yer: x.yer || "", prompt: x.prompt }));
+  // Olayı görmeyen model finali değiştiriyordu: 84'te kapıda gülümseyen yaşlı amca gitti, çocuklar kaçtı.
+  const olan = ham.sahneler.map((x, i) => ({ no: i + 1, ...(tekSatir(x.olay) && tekSatir(x.olay) !== tekSatir(x.seslendirme) ? { olay: tekSatir(x.olay) } : {}), ...(x.konusan ? { konusan: x.konusan } : {}), yer: x.yer || "", prompt: x.prompt }));
   const oteki = olan.filter((x) => yalniz && !yalniz.has(x.no));
   const alanlar = { karakter: cocukTarifi(ham.karakter, ham.kurgu?.kahraman), ikinci: ham.ikinci, ...(ham.ucuncu ? { ucuncu: ham.ucuncu } : {}), nesne: ham.nesne, dunya: ham.dunya, sahneler: olan.filter((x) => !yalniz || yalniz.has(x.no)) };
   return groqJson(
@@ -3966,7 +3967,7 @@ async function goruntuyuDuzelt(env, yazilan, konu, ayar, paket, butce, iz, model
     `Konu: "${konu}"\nGörüntü tarifleri:\n${JSON.stringify(alanlar)}\n\n` +
       (oteki.length ? `Öteki sahnelerin başı (yalnız bilgi, yazma):\n${oteki.map((x) => `${x.no}. ${cumlele(x.prompt)[0]}`).join("\n")}\n\n` : "") +
       `Kusurlar:\n${kusurYaz(paket, kusur)}\n\n` +
-      "Yalnız bu kusurları gider; olay, sıra ve öteki sözler kelimesi kelimesine kalsın. Tarifler İngilizcedir. " +
+      "Yalnız bu kusurları gider; olay, sıra ve öteki sözler kelimesi kelimesine kalsın. Prompt'ta görünen kişi sahneden çıkmasın, son sahne olayının anlattığı işi göstersin. Tarifler İngilizcedir. " +
       (paket.konusanlar ? "konusan alanı olan sahnede o kişi sözünü ekranda söyler: ilk cümlenin öznesi o kalsın, \"speaks\" silinmesin, eli ve eşyası ağzına yaklaşmasın. " : "") +
       `Yazdığın her prompt ${sahneBoyu(paket.stil)} olsun. ` +
       'yer: sahne dunya\'nın anlattığından başka ya da kapalı bir yerde geçiyorsa o yeri rengi ve eşyasıyla anlatan, "Inside" ya da "Elsewhere" ile başlayan, noktasız tek cümle; dunya\'nın anlattığı yerdeyse boş.\n' +
@@ -3980,7 +3981,7 @@ async function goruntuyuDuzelt(env, yazilan, konu, ayar, paket, butce, iz, model
       gecerli: (p) => {
         const yeni = (Array.isArray(p?.sahneler) ? p.sahneler : []).filter((x) => x && typeof x === "object");
         const metin = (x, eski) => (typeof x === "string" && x.trim() ? x : eski);
-        const tam = {
+        const tam = finaliKoru(ham, {
           ...ham,
           karakter: metin(p?.karakter, ham.karakter),
           dunya: metin(p?.dunya, ham.dunya),
@@ -3991,7 +3992,7 @@ async function goruntuyuDuzelt(env, yazilan, konu, ayar, paket, butce, iz, model
             const y = yeni.find((k) => Number(k.no) === i + 1);
             return y ? { ...x, prompt: tekSatir(y.prompt).length > 30 ? y.prompt : x.prompt, yer: typeof y.yer === "string" && kusur.some((k) => YER_KUSURU.test(k) || k === ANA_YOK) ? uzunu(y.yer, x.yer) : x.yer } : x;
           }),
-        };
+        });
         const x = paketDogrula(tam, ayar.sahne, paket.stil, konu);
         if (x && x.kusurlar.length < paket.kusurlar.length) return { paket: x, ham: tam };
         iz.push(`düzeltme geçmedi: ${x?.kusurlar.join(", ") || "eksik paket"}`);

@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
-import { buharsizNefes, elindekiNesne, adiylaAnilan, duzgunTarif, yasliAdam, tekMalzeme, bacakKadraji, dinenHava, ipucuGecKalan, ipucuGorunmeyen, ipucuSatiri, geriGelen, guvertede, hayvanEsyasi, hayvanKadraji, hayvaninAdi, ipliksiz, kamerasiz, kimyasalli, kirilanEsya, kisisiDusen, kisitliKonu, esyaninAdi, devKaldiran, sariliUcan, parcaPlani, sonukLamba, sorulupGorunmeyen, takiliCark, tarzKopyasiz, tekMercek, yatanYer, sayiliCogul, dusmusHali, verilenParca, yananLamba, yanindaOlan, yansiyanIsik, yonsuzDuran } from "../video/telegram/mantik.js";
+import { yanOzelAdi, finaliKoru, buharsizNefes, elindekiNesne, adiylaAnilan, duzgunTarif, yasliAdam, tekMalzeme, bacakKadraji, dinenHava, ipucuGecKalan, ipucuGorunmeyen, ipucuSatiri, geriGelen, guvertede, hayvanEsyasi, hayvanKadraji, hayvaninAdi, ipliksiz, kamerasiz, kimyasalli, kirilanEsya, kisisiDusen, kisitliKonu, esyaninAdi, devKaldiran, sariliUcan, parcaPlani, sonukLamba, sorulupGorunmeyen, takiliCark, tarzKopyasiz, tekMercek, yatanYer, sayiliCogul, dusmusHali, verilenParca, yananLamba, yanindaOlan, yansiyanIsik, yonsuzDuran } from "../video/telegram/mantik.js";
 
 const KAYNAK = new URL("../video/telegram/cloudflare_worker.js", import.meta.url);
 const kopya = join(tmpdir(), `mantik_worker_${process.pid}.mjs`);
@@ -723,4 +723,30 @@ test("ana nesneyle aynı eşya sabit tariften çıkar; başka eşya, iki eşya v
   assert.equal(yaz("A lean man in a grey coat, holding an old baseball bat, wearing brown boots"), "A lean man in a grey coat, wearing brown boots");
   for (const x of ["A lean man; he carries a canvas bag.", "A lean man; he carries a bat and a lantern.", "A lean man with a bat tattoo on his arm."]) assert.equal(yaz(x), x);
   assert.equal(yaz("A lean man; he carries a baseball bat.", "the rusted baseball bat", "He runs"), "A lean man; he carries a baseball bat.");
+});
+
+test("yan kişi özel adıyla değil tarifindeki adla anılır", () => {
+  const OGLAN = "A 10-year-old boy, slim build, short brown hair", LEO = "a 9-year-old boy, energetic build, curly blonde hair";
+  const yaz = (ek, prompt, karakter = OGLAN) => yanOzelAdi({ karakter, ikinci: null, ucuncu: null, ...ek, sahneler: [{ yer: "", prompt }] });
+  const x = yaz({ ucuncu: { ad: "Leo", tarif: LEO } }, "He runs while Leo follows behind him. Leo jumps over a puddle, eyes on Leo's ball.");
+  assert.equal(x.ucuncu.ad, "the second boy");
+  assert.equal(x.sahneler[0].prompt, "He runs while the second boy follows behind him. The second boy jumps over a puddle, eyes on the second boy's ball.");
+  assert.equal(yaz({ ikinci: { ad: "the Mira", tarif: "a young woman with red hair" } }, "The Mira lifts the lamp.").sahneler[0].prompt, "The woman lifts the lamp.");
+  assert.equal(yaz({ ikinci: { ad: "Rex", tarif: "a large brown dog with a white chest" } }, "Rex barks at the door.").sahneler[0].prompt, "The dog barks at the door.");
+  for (const kisi of [{ ad: "the old man", tarif: "an elderly man in his 80s" }, { ad: "Grandpa", tarif: "an elderly man in his 80s" }, { ad: "The Captain", tarif: "a man in his 50s" }, { ad: "Leo", tarif: "curly blonde hair, a yellow shirt" }, { ad: "Rose", tarif: "a young woman holding a rose" }]) {
+    const p = { karakter: OGLAN, ikinci: kisi, sahneler: [{ prompt: `${kisi.ad} opens the door.` }] };
+    assert.deepEqual(yanOzelAdi(p), p, kisi.ad);
+  }
+});
+
+test("düzeltme turu finaldeki kişiyi sahneden silemez", () => {
+  const AMCA = { ad: "the old man", tarif: "an elderly man in his 80s" }, COCUK = { ad: "the second boy", tarif: "a 9-year-old boy" };
+  const eski = { ikinci: AMCA, ucuncu: null, sahneler: [{ yer: "", prompt: "He swings the bat." }, { yer: "", prompt: "He stands frozen." }, { yer: "Inside the small room", prompt: "The old man opens the door and smiles." }] };
+  const yaz = (son, ek = {}) => finaliKoru(eski, { ...eski, ucuncu: COCUK, sahneler: [{ yer: "", prompt: "He swings the bat beside the second boy." }, eski.sahneler[1], { yer: "", prompt: son }], ...ek });
+  const x = yaz("He runs across the street while the second boy follows him.");
+  assert.deepEqual(x.sahneler[2], eski.sahneler[2]);
+  assert.match(x.sahneler[0].prompt, /beside the second boy/);
+  assert.equal(yaz("He lowers the bat as the old man smiles at him.").sahneler[2].prompt, "He lowers the bat as the old man smiles at him.");
+  assert.equal(yaz("He lowers the bat as the neighbour smiles.", { ikinci: { ad: "the neighbour", tarif: AMCA.tarif }, ucuncu: null }).sahneler[2].prompt, "He lowers the bat as the neighbour smiles.");
+  assert.equal(finaliKoru({ ...eski, ikinci: null }, { ...eski, sahneler: [{ prompt: "a" }, { prompt: "b" }, { prompt: "c" }] }).sahneler[2].prompt, "c");
 });
