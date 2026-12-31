@@ -382,6 +382,13 @@ test("kanal büyümesi gün gün sayılır: dünkü artış bugünkünün içine
   const yeni = kur();
   await yeni.dokun("/rapor");
   assert.match(yeni.son().text, /110 abone • 5\.000 izlenme/);
+  assert.match(yeni.son().text, /^💰 Bakiye: \$\d/m);
+  const kisitli = kur({ bakiye: null }); // podlar okunuyor, bakiye izni yok: bot kendi değişikliğinde "Bakiye: Bakiye okunamadı" yazmıştı
+  await kisitli.dokun("/rapor");
+  assert.match(kisitli.son().text, /^💰 Bakiye: okunamadı/m);
+  const yok = kur({ runpodYok: true });
+  await yok.dokun("/rapor");
+  assert.match(yok.son().text, /^💰 Bakiye okunamadı$/m);
 });
 
 test("düşük bakiye bir kez uyarır; RunPod okunamadığında sahte uyarı gelmez", async () => {

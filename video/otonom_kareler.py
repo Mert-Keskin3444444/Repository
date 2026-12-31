@@ -239,6 +239,29 @@ def tuylu_yaka(metin: str) -> str:
                    if _TUYLU.search(c) and not _GIYIMLI.search(c) else c for c in re.split(r"(?<=[.!?])(?= )", metin))
 
 
+# "A shaggy white sheepdog with a black patch over its left eye": lekenin tek olduğu yazılmayınca gövdeye de leke çizilebiliyor. Yalnız yüzündeki tek leke
+# yazılıysa gövdenin rengi de söylenir; başka yerinin rengi de yazılıysa ("brown spots", "a black tail", "white and brown cow") dokunulmaz.
+_YUZDE = r"(?:left\s+|right\s+)?(?:eye|ear|cheek|nose|muzzle|forehead|face)"
+_YUZ_LEKESI = re.compile(rf"(?<!\band )(?<![-/])\b(?P<renk>{_POST_RENGI})\s+(?:(?!(?:with|and|or)\b)[\w-]+,?\s+){{0,4}}?{_POST_CANLI}\b[^.;]*?(?:\b(?:with|has|and)|,)\s+(?:an?|one)\s+(?:(?!(?:with|and|or)\b)[\w-]+\s+){{0,3}}?"
+                         rf"(?P<leke>{_POST_RENGI})\s+(?:patch|spot|marking|splotch|blotch|ring|circle)\s+(?:over|around|on|across|above|covering|under|near)\s+(?:its|his|her|one|the)\s+{_YUZDE}"
+                         rf"(?=\s*[,.;]|\s*$|\s+(?:and|with)\s+(?!(?:its|his|her|the|one|{_YUZDE})\b))", re.I)
+_GOVDE_RENGI = re.compile(rf"\b{_POST_RENGI}\s+(?:[\w-]+\s+)?(?:patch(?:es)?|spots?|markings?|stripes?|saddle|back|chest|belly|bib|tail|legs?|paws?|socks?|stockings|ears?|muzzle|mane|speckles|flecks|tips?|"
+                          r"fur|flanks?|sides?|head|face|hooves|underside)\b|\b(?:body|everywhere|all over|spotted|striped|speckled|patchy|dappled|mottled|brindled?|piebald|calico|tabby|tortoiseshell)\b", re.I)
+
+
+def tek_leke(metin: str) -> str:
+    """"A white sheepdog with a black patch over its left eye, ..." -> "... over its left eye, an all-white body, ..."."""
+    def yaz(c: str) -> str:
+        m = _YUZ_LEKESI.search(c)
+        if (not m or m["renk"].lower() == m["leke"].lower() or _GOVDE_RENGI.search(c[:m.start("leke")] + c[m.end():])
+                or re.search(r"\b(?:man|woman|boy|girl|child|person|he|she)\b", c[:m.start()], re.I)):        # "a man with a white dog and a black patch over his eye"
+            return c
+        renk = re.sub(r"^(?:snow|snowy|jet)-", "", m["renk"].lower())
+        return f"{c[:m.end()]}, an all-{renk} body{c[m.end():]}"
+
+    return "".join(yaz(c) for c in re.split(r"(?<=[.!?])(?= )", metin)) if re.search(r"\b(?:patch|spot|marking|splotch|blotch|ring|circle)\b", metin, re.I) else metin
+
+
 def postu_yaz(metin: str) -> str:
     """"An old wolf with a thick grey coat" -> "An old wolf with thick grey fur", "snow on its wet coat" -> "snow on its wet fur"."""
     if "coat" not in metin.lower() or not re.search(rf"{_POST_CANLI}\b", metin, re.I) or _PALTOLU.search(metin):
@@ -695,7 +718,7 @@ def benzetmesiz(metin: str, cizim: bool = False) -> str:
         surer = m[4] or re.match(r" (?!and\b|or\b)[a-z]", metin[m.end():])
         return boy if m[5] else f", {boy}," if surer else f", {boy}"
     metin = tek_kollu(_SEPETTEN.sub(r"\1 on \2", metin) if "basket" in metin else metin)
-    metin = _UZUN_FAVORI.sub(r"\1sideburns", ucarak_biner(ipte_oturan(kani_dogal(postu_yaz(tuylu_yaka(turunu_yaz(elinde_tutar(metin))))))))
+    metin = _UZUN_FAVORI.sub(r"\1sideburns", ucarak_biner(ipte_oturan(kani_dogal(postu_yaz(tuylu_yaka(tek_leke(turunu_yaz(elinde_tutar(metin)))))))))
     for kalip, yerine in AG:
         metin = kalip.sub(yerine, metin)
     if not cizim:
@@ -2742,9 +2765,16 @@ def nesne_prompt(tarif: str, son: str) -> str:
     return f"{'Picture' if CIZIM.search(son) else 'Product photograph'} of {tarif} The object alone, seen whole from a slight angle, on a plain gray surface. {son}".strip()
 
 
+# Önden çizilen köpeğin gövdesi görünmüyordu: tarifi yalnız gözünün üstünde kara leke olan beyaz köpeğe bir sahnede böğründe ikinci bir leke geldi, ötekilerde yoktu
+# (31 Aralık provası). Yandan duran portre postunu bütün sahnelere gösterir. "its body seen from the side ... from the nose to the tail visible" kedinin arkasını kareden taşırdı;
+# başı söylenmeyen köpek yana baktı, lekesi öbür gözüne geçti.
+YANDAN_PORTRE = "turned three-quarters to the side so that its whole flank shows, its head turned toward the camera, small in the frame with empty space on both sides, the whole body visible"
+
+
 def ikinci_prompt(tarif: str, son: str) -> str:
     durus = f"Alone in front of a plain gray wall, {YUZER_DURUS}" if _uzuvsuz(tarif, _YUZER) else "Standing alone in front of a plain gray wall"
-    return f"Full-body portrait of {tarif} {durus}, the whole body visible. {son}".strip()
+    dort_ayak = _ikinci_hayvan(tarif, son).get("ortu") == "fur" and not _DIK_DURAN.search(tarif)
+    return f"Full-body portrait of {tarif} {durus}, {YANDAN_PORTRE if dort_ayak else 'the whole body visible'}. {son}".strip()
 
 
 # Bir hayvanın ağzında ya da pençesinde taşıyabileceği eşya. "small" yalnız eşyanın kendisi için: "a tall tower with a small window" küçük değildir.
