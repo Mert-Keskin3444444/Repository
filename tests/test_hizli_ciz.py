@@ -84,6 +84,14 @@ def test_duran_yavas_ve_kamerasi_donen_sahneye_dokunulmaz(kareler):
     assert h.sahne_plani(kareler) == []
 
 
+def test_720p_cizen_motorda_yalniz_cok_hizli_yer_yeniden_cizilir():
+    """Cosmos3'te 8-11 piksel giden el ve yüz nettir (31 Aralık, bvjcs0b9): yeniden çizmek onu boşuna değiştirirdi."""
+    buyut = lambda kareler: [cv2.resize(k, (720, 1280), interpolation=cv2.INTER_CUBIC) for k in kareler]
+    orta, hizli = (_sahne([0] * 8 + [v] * 10 + [0] * 8) for v in (5, 9))        # 468x832'de 10 ve 18 piksel
+    assert h.sahne_plani(orta) and h.sahne_plani(hizli)
+    assert not h.sahne_plani(buyut(orta)) and h.sahne_plani(buyut(hizli))
+
+
 def test_kamera_savrulurken_yalniz_ten_cizilir():
     """Kamera da akınca karenin yarısından çoğu hızlı sayılıyor, koşan adamın savrulan yumruğu o anda leke kalıyordu."""
     kareler, duran, x = _sahne(HAREKET), _sahne([0] * 28, kamera=12), 10
