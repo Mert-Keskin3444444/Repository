@@ -484,9 +484,32 @@ def dokmeden(olay: str) -> str:
     return re.sub(r"[^.!?]+[.!?]", cumle, olay)
 
 
+# "He lifts the grandson into his arms, the boy's small hands clutching the goat's fur" (15:00 videosu, 31 Aralık): çocuk havadayken yerdeki keçinin kürkünü tutsun diye keçi de adamın
+# kucağına çıktı, yerde ikinci bir çocuk belirdi. O söz düşer; cümlede hayvanı başka anan yoksa yanlarında durduğu yazılır. Atın sırtına kaldırılan çocuğa dokunulmaz.
+_BUYUK_HAYVAN = "wolf|dog|bear|horse|stallion|mare|foal|deer|stag|doe|goat|sheep|ram|ewe|cow|bull|calf|ox|yak|bison|buffalo|camel|donkey|mule|pony|llama|alpaca|moose|elk|reindeer"
+_KUCAGA_KALKAN = re.compile(r"\b(?:lifts|hoists|picks|scoops|swings|gathers|sweeps)\s+(?:up\s+)?(?:(?:the|his|her)\s+(?:(?!(?:and|from|of)\b)[\w-]+\s+){0,3}?(?:boy|girl|child|kid|toddler|baby|son|daughter|grandson|granddaughter|"
+                            r"brother|sister|nephew|niece)|him|her)\s+(?:up\s+)?(?:(?:in|into)\s+(?:his|her)\s+(?:strong\s+)?arms|(?:off|from)\s+the\s+(?:ground|floor|snow|grass|sand)|high|up)\b", re.I)
+_HAYVANI_TUTAR = re.compile(r"\s*,?\s+(?:(?:and|as|while)\s+)?(?:(?:the|his|her)\s+(?:[\w-]+['’]s\s+)?(?:(?!(?:and|as|while)\b)[\w-]+\s+){0,2}?[\w-]+\s+(?:is\s+|are\s+)?(?:\w+ly\s+)?)?"
+                            r"(?:clutch|grip|grab|hold|touch|strok|pat(?=s|t)|pet(?=s|t)|hug|cling)[a-z]*\s+(?:(?:on|onto|to)\s+)?(?:the|his|her|its)\s+(?:(?!(?:and|of|with|toy|wooden|stuffed|plush|carved)\b)[\w-]+\s+){0,2}?"
+                            rf"(?P<hayvan>{_BUYUK_HAYVAN})\b(?:['’]s?\s+(?:(?!(?:and|as|while)\b)[\w-]+\s+){{0,2}}?(?:fur|coat|back|necks?|mane|hair|horns?|head|ears?|collar|flank|side|wool|tail|muzzle|nose))?"
+                            r"(?=\s*(?:[,.;]|$|(?:and|as|while)\b))", re.I)
+
+
+def havadaki_el(metin: str) -> str:
+    """"He lifts the grandson into his arms, the boy's hands clutching the goat's fur as they step off." -> "He lifts the grandson into his arms, the goat standing beside them as they step off."."""
+    def yaz(c: re.Match) -> str:
+        cumle = c[0]
+        if not (k := _KUCAGA_KALKAN.search(cumle)) or re.match(r"\s+(?:to|onto|on|toward|towards)\b", cumle[k.end():], re.I) or not (h := _HAYVANI_TUTAR.search(cumle, k.end())):
+            return cumle
+        ad = h["hayvan"].lower()
+        oteki = re.search(rf"\b{ad}\b(?!['’])", f"{cumle[:h.start()]} {cumle[h.end():]}", re.I)
+        return f"{cumle[:h.start()]}{'' if oteki else f', the {ad} standing beside them'}{cumle[h.end():]}"
+    return re.sub(r"[^.!?|]+", yaz, metin)
+
+
 def cizilir(metin: str) -> str:
     """Sahne metni, modelin yanlış çizdiği sözler düzeltilmiş: su halkası, hayvanın izi, genç kişiyi yaşlandıran sözler, montun altı, alt giysinin rengi, kuru havuz,
     gömlek yakası, sönük fener, tarifteki noktalı virgül, ışıkta uçuşan toz, iki kişinin yakın çekimi, kundaktaki bebeğin giysisi, ayakkabı, hayvanın
-    boynuzu ve boynundaki çan, tarife geçen renk notu."""
-    metin = kundakli(sonuk_lamba(gomlek_yakasi(kuru_cukur(tozsuz(iki_yuz(virgullu(renk_notu(boynuzlu(takili_esya(metin))))))))))
+    boynuzu ve boynundaki çan, tarife geçen renk notu, kucağa alınan çocuğun hayvanı tutan eli."""
+    metin = kundakli(sonuk_lamba(gomlek_yakasi(kuru_cukur(tozsuz(iki_yuz(virgullu(renk_notu(boynuzlu(takili_esya(havadaki_el(metin)))))))))))
     return koyu_gri(ayakkabili(pantolonlu(genc_yuz(hayvan_izi(su_halkasi(metin))))))

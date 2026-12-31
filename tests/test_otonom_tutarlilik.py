@@ -4153,3 +4153,14 @@ def test_hayvanli_sahnede_yuzun_insan_oldugu_soruyla_sorulur():
     """Aşağıdaki bulucu sözü ("a human face.") sorunun adını ezmişti."""
     assert k.INSAN_MI.endswith("?") and not k.INSAN_YUZU.endswith("?")
     assert '("insan", INSAN_MI, True)' in Path(k.__file__).read_text(encoding="utf-8")
+
+
+def test_ana_gorselde_ucurumun_ustundeki_kalas_cizilmez():
+    """Mekân sözündeki kalas ana görselde avluyu kaplayan tahta yola döndü, boş yerin karesine ve sahnelere geçti (31 Aralık). Uçurum kalır; kalası kimse kaldırmıyorsa o da kalır."""
+    olay = "He steadies the rough brown plank across the dark ravine."
+    m = k.ana_prompt(_KALAS_YERI, ["He looks around.", olay], "Film look.")
+    assert "plank" not in m and "A deep gap splits the ground across the place." in m
+    assert "The wooden plank lies across the gap" in k.ana_prompt(_KALAS_YERI, ["He walks over the plank."], "Film look.")
+    # Uçurumsuz eşya yerinde durur: "The chest stands by the wall" ana görselde sonraki sahnelere örnektir
+    sandik = _KALAS_YERI.replace("The wooden plank lies across the gap", "The wooden chest stands by the wall")
+    assert "The wooden chest stands by the wall" in k.ana_prompt(sandik, ["He opens the chest and lifts the chest."], "Film look.")

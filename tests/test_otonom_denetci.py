@@ -512,7 +512,10 @@ def test_duzeltilemeyen_kusurda_kare_bastan_cizilir(tmp_path, monkeypatch):
     assert tohumlar[:2] == [7, 8] and istek[0] == istek[1]
 
 
-DURAN = """He huddles in the corner, soaked, both of his arms wrapped around a tiny candle. He shields the flame, chest heaving, eyes wide and desperate.
+DURAN = """She passes the shuttle through the warp threads.
+He pushes the saw across the plank, sawdust falling.
+He slides the plane down the plank.
+He huddles in the corner, soaked, both of his arms wrapped around a tiny candle. He shields the flame, chest heaving, eyes wide and desperate.
 He watches as the tiny candle flame dies, his face falling into shadow. The cracked lantern lies dark on the floor beside him.
 He leans over the low stone wall and stretches his whole arm down toward the envelope. His fingertips tremble above the paper, teeth gritted.
 The old baker throws both arms around his neck and he hugs her back, his eyes closing. Tears run into the striped scarf.
@@ -524,7 +527,10 @@ He pulls the scarf tighter around his neck, shivering. Snow gathers on his shoul
 Hands trembling, he unfolds the yellowed map.
 He holds the letter, creased and yellowed, and reads it by the candle.
 His face falls, lit by the fire, and tears run into his beard.""".splitlines()
-GIDEN = """He squeezes between two crowded stalls toward the camera, both arms wrapped around the music box.
+GIDEN = """He pushes the plane into the hangar.
+He pulls the cord through the forest.
+He pushes the cart across the yard.
+He squeezes between two crowded stalls toward the camera, both arms wrapped around the music box.
 He climbs the final wet steps, shivering, both of his arms wrapped around the cracked lantern.
 He holds his hat and runs.
 He holds the lantern as the boat drifts past the pier.
@@ -2203,3 +2209,18 @@ def test_yandakinin_kendi_cumlesindeki_isi_de_sorulur(bas, olay, yanlar, isler):
 def test_yandakinin_isi_yakin_planda_sorulmaz():
     olay = "He ties the rope to the ring. The granddaughter strokes the donkey's neck. Close-up of his face, static camera."
     assert sum(x[0] == "eylem" for x in d.sahne_sorulari(COMLEKCI, olay, CIRAK_KIZ)) <= 1
+
+
+@pytest.mark.parametrize("sac, soru", [
+    ("short black hair with a few gray strands", "short black hair streaked with gray"),
+    ("short dark hair streaked with silver", "short dark hair streaked with gray"),
+    ("short black hair graying at the temples", "short black hair streaked with gray"),
+    ("black hair, with some grey streaks at the temples", "black hair streaked with gray"),
+    ("shoulder-length brown hair with a single white streak", "shoulder-length brown hair streaked with white"),
+    ("short graying hair with a thin beard", "short graying hair"),
+    ("long black hair with white flowers", "long black hair"),
+    ("short white hair", "short white hair")])
+def test_akli_sac_akiyla_sorulur(sac, soru):
+    """Kemal'in "short black hair with a few gray strands" saçı yalnız siyah soruldu: dört portre elendi, akı kaybolan sahne seçildi (31 Aralık)."""
+    tarif = f"A man in his late thirties, sturdy build, dark brown eyes, {sac}, wearing a long brown wool coat."
+    assert ("gorunum", f"Does the man have {soru}?", True) in d.yuz_portre_sorulari(tarif)

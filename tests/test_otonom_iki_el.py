@@ -70,3 +70,14 @@ def test_film_uretilirken_iki_el_yazilir(monkeypatch, tmp_path):
     with pytest.raises(Dur):
         k.kareleri_uret([f"{ortak}She walks to the window. Medium wide shot.{son}", f"{ortak}{IS} Close-up of the face.{son}"], 352, 640, 7, 1, str(tmp_path), "cpu")
     assert any(IKI in m and k.ELLER_KADRAJ in m for m in metinler) and not any(IS in m for m in metinler)
+
+
+def test_iki_kisinin_ortak_kadraji_uzatilan_esyayi_ve_cocugu_kesmez():
+    """Bot iki kişinin yakın sahnesine "Waist-up medium shot, both faces in the frame" yazar (#921): "göğsün altı kadraj dışında" sözü eli ve kısa boylu çocuğu dışarıda bırakıyordu."""
+    son, cocuk = "Film look.", "the boy, an 8-year-old boy with messy black hair, wearing a cream tunic and brown trousers"
+    oda, olay = f"{USTA} A small clock shop.", "She holds out a small wooden flute to the boy. Waist-up medium shot, both faces in the frame."
+    m = k.sahne_promptu(oda, olay, son, k.KIMLIK, cocuk)
+    assert k.IKILI_KADRAJ in m and "below the chest" not in m and "outside the frame" in k.IKILI_KADRAJ
+    # Yanındaki yoksa ya da insan değilse eski kadraj
+    assert k.IKILI_KADRAJ not in k.sahne_promptu(oda, olay, son)
+    assert k.IKILI_KADRAJ not in k.sahne_promptu(oda, olay.replace("the boy", "the dog"), son, k.KIMLIK, "the dog, a brown dog with floppy ears")

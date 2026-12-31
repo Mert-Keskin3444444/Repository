@@ -11,7 +11,7 @@ sys.path[:0] = [str(KOK / "video"), str(KOK / "video/runpod")]
 
 import otonom_kareler as k  # noqa: E402
 import otonom_uretim as u  # noqa: E402
-from otonom_netlik import (ayakkabili, boynuzlu, dokmeden, DERIN, cizilir, genc_yuz, hayvan_izi, iki_yuz, koyu_gri, netlestir, pantolonlu, renk_notu,  # noqa: E402
+from otonom_netlik import (ayakkabili, boynuzlu, dokmeden, DERIN, cizilir, genc_yuz, havadaki_el, hayvan_izi, iki_yuz, koyu_gri, netlestir, pantolonlu, renk_notu,  # noqa: E402
                            su_halkasi, takili_esya, tozsuz)
 
 BULANIK = re.compile(r"shallow|blur|bokeh|out[- ]of[- ]focus|soft[- ]focus|tilt[- ]shift|rack focus", re.I)
@@ -416,3 +416,19 @@ def test_paltolu_kadinin_bacagi_ciplak_kalmaz():
     assert "wearing plain dark trousers, a navy blue wool coat" in pantolonlu(kaptan)
     for ayni in ("A woman in her forties, wearing a grey wool coat over a long dress.", "A man of forty, wearing a wool coat."):
         assert pantolonlu(ayni) == ayni
+
+
+@pytest.mark.parametrize("once, sonra", [
+    ("He lifts the grandson into his arms, the boy’s small hands clutching the goat’s fur as they step off the plank. The goat’s bell jingles.",
+     "He lifts the grandson into his arms, the goat standing beside them as they step off the plank. The goat’s bell jingles."),
+    ("He lifts the girl up, her hand stroking the donkey while the donkey stands still.", "He lifts the girl up while the donkey stands still."),
+    ("He lifts the grandson up onto the horse, the boy gripping the horse's mane.", None),
+    ("He lifts the boy up, the boy hugging the puppy.", None),
+    ("He lifts the boy into his arms and the boy holds the wooden toy horse.", None),
+    ("He lifts his hand and strokes the goat's neck.", None),
+    ("He picks the boy up, one hand holding the donkey's rope.", None),
+])
+def test_kucaga_alinan_cocuk_yerdeki_hayvani_tutmaz(once, sonra):
+    """Havadaki çocuk keçinin kürkünü tutsun diye keçi de adamın kucağına çıktı, yerde ikinci bir çocuk belirdi (15:00 videosu, 31 Aralık)."""
+    assert havadaki_el(once) == (sonra or once)
+    assert (sonra or once) in cizilir(once)
