@@ -86,7 +86,15 @@ _TREN_ADI = (r"(?<!camel )(?<!mule )(?<!wagon )(?:train(?! of\b)|"
              r"trains(?= (?:\w+ly )?(?:pull|roll|rush|speed|arriv|depart|pass|rumbl|roar|screech|thunder|wait|stand|com|go|run|beyond|behind|in\b|at\b|and\b|beside)|\W*(?:$|[.,;])))")
 _RAY_ADI = rf"(?:{_RAYLI} tracks|(?:{_RAYLI}|rusty|rusted|gleaming|shining|iron|empty|parallel) rails|railway)"
 _RAY = rf"(?:{_TREN_ADI}|{_RAY_ADI}|(?:beside|along|above|between|onto|over|off|across|toward|down|near|from|by) the (?:empty |dark |rusty |wet )?(?:tracks|rails))"
+_DERIN = r"(?:ankle|shin|knee|thigh|hip|waist|chest|shoulder|neck)[- ]deep"
 _KELIME = {
+    # Su basmış oda: yalnız içeride çalar (sahne_sesleri). Işığın, anıların bastığı oda su basmış değildir
+    "su": rf"flood ?waters?(?! (?:stains?|marks?|lines?|levels?|damage)\b)|{_DERIN} (?:in |into |through )?(?:the |a )?(?:[\w-]+ ){{0,3}}(?:sea)?water|(?:sea)?water (?:is |now |already |rises )?{_DERIN}"
+          r"|wad(?:es?|ing) (?:\w+ly )?(?:through|across|in) (?:the |a )?(?:[\w-]+ ){0,3}water|(?:rising|rushing|surging|churning) (?:[\w-]+ )?(?:sea)?water(?! (?:bottle|glass|pipe)s?\b)"
+          r"|(?:sea)?water (?:\w+ly )?(?:pour(?:s|ing)?|gush\w*|rush\w*|burst\w*|surg\w*|flood(?:s|ing)?) (?:in\b(?! (?:a|an|the|his|her|their)\b)|against the (?:[\w-]+ ){0,2}walls?|(?:into|through|across|over|under|down) (?:the|a) (?:[\w-]+ ){0,2}"
+          r"(?:\w*room|house|cabin|cellar|basement|hallway|corridor|attic|kitchen|floor\w*|door\w*|windows?|walls?|hull|ceiling|roof|cracks?|gap|hole|breach|hatch|seam|stairs|staircase|steps|threshold))"
+          r"|(?:sea)?water (?:\w+ly )?(?:rises?|rising|climbs?|creeps?) (?:\w+ly |up |past |over |around |above |to |toward ){0,3}(?:the|his|her|their) "
+          r"(?:[\w-]+ )?(?:floor\w*|room|walls?|stairs|staircase|steps|door|ceiling|ankles?|knees?|legs?|thighs?|waist|chest|shoulders?|neck|chin)",
     "saat": rf"(?:inside|in|into|within|through|up) (?:a|an|the) (?:(?!{_ARA_SOZ}\b)[\w-]+ ){{0,3}}clock ?tower(?! (?:square|street|plaza|district)\b)|clock ?tower(?:'s)? (?:interior|mechanism|gears|works?|machinery)|clockworks?(?: (?:mechanism|machinery|gears))"
             r"|(?<!front of a )(?<!front of the )(?<!front of an old )(?:clock|watch)(?:maker|smith)(?:'?s'?)? (?:[\w-]+ )?(?:workshop|shop|studio|bench)|clock (?:shop|workshop|room)|(?:ticking|chiming) clocks|clocks (?:\w+ )?tick(?:s|ing)?"
             rf"|(?:giant|huge|massive|enormous|colossal|great|turning|rotating|grinding|clock) (?:(?!(?:{_ARA_SOZ}|robots?)\b)[\w-]+ ){{0,2}}(?:gears|cogs|cogwheels)",
@@ -212,18 +220,26 @@ _UZAK_SIMSEK = re.compile(r"\b(?:distant|faraway|far-?off)[ ,](?:\w+ )?(?:lightn
                           r"|\b(?:lightning|thunder)\b(?: (?!(?:from|in) (?:his|her|the) (?:hands?|sword|eyes)|silent)\w+){0,3} (?:in the distance|on the horizon|far away)\b", re.I)
 _DIS_YAPI = re.compile(r"^(?!.*\b(?:interior|inside|indoors?|\w*rooms?|lobby|kitchen|office|attic|basement|cellar|library|laboratory|workshop|studio|hallway|corridor|cell|apartment|hospital|museum|factory|warehouse|bakery)\b).*\b(?:ruins of|(?:on|atop) (?:top of )?(?:a|an|the) (?:[\w-]+ )?(?:hill|hilltop|mountain|mountaintop|cliff)(?! (?:of|bikes?)\b))\b", re.I)
 _KAHRAMAN = re.compile(r"\b(?:he|she|they|his|her|him|their)\b|^its?\b", re.I)
-_HAVA, _MEKAN = ("firtina", "yagmur"), ("saat", "tren", "lokanta", "kalabalik", "gar", "dalga", "dere", "magara", "trafik", "kus", "gece", "ruzgar")
-_ICERIDE_NET = {"magara", "sualti", "saat", "tren", "gar", "lokanta", "kalabalik", "ates"}         # sesin kendisi içeride
+_HAVA, _MEKAN = ("firtina", "yagmur"), ("saat", "tren", "su", "lokanta", "kalabalik", "gar", "dalga", "dere", "magara", "trafik", "kus", "gece", "ruzgar")
+_ICERIDE_NET = {"magara", "su", "sualti", "saat", "tren", "gar", "lokanta", "kalabalik", "ates"}         # sesin kendisi içeride
 _YOLCULU = {"saat", "tren", "gar", "lokanta", "kalabalik", "ates"}
 _DISARISI = re.compile(r"[^,.;]*\b(?:outside|(?:beyond|through|past|out) the [^,.;]*window\w*|far below|in the distance)\b[^,.;]*", re.I)
 _INSAN = {"lokanta", "kalabalik"}
 _SES_DB = {"lokanta": -4.0, "kalabalik": -4.0, "saat": -3.0, "gar": -3.0, "araba": -2.0}       # konuşma uğultusu ve çark vuruşu, anlatıcıyı aynı düzeydeki yağmurdan çok örter
 
 
-# Odadaki ateşin sürdüğü artık bilinmiyor: kahraman dışarı çıkıyor, ocak küle dönmüş, oda su altında ya da ertesi sabah
-_ATES_BITER = re.compile(r"\b(?:outside|outdoors|(?:out|through|past|beyond) (?:of |into |onto |to |through )?(?:the|a|an|his|her|their) (?:[\w-]+ ){0,3}(?:door|doorway|gate|threshold|street|yard|courtyard|night|snow|rain|storm|room|house|hut|cabin|forge)"
-                         r"|(?:steps?|walks?|runs?|rush(?:es)?|bursts?|storms?|climbs?|leaps?) out(?! of (?:the )?(?:shadows?|dark\w*)\b)"
-                         r"|ashes|charred|flood\w*|pitch[- ]black|(?:complete|total|utter) darkness|morning|dawn|sunrise|(?:next|following) day|(?:hours|days|weeks|months|years) later)\b", re.I)
+# Odadaki ses artık bilinmiyor: kahraman dışarı çıkıyor ya da ertesi sabah. Ateş ayrıca küle dönmüş, oda su altında kalmış olabilir
+_ODA_BITER = (r"outside|outdoors|(?:out|through|past|beyond) (?:of |into |onto |to |through )?(?:the|a|an|his|her|their) (?:[\w-]+ ){0,3}(?:door|doorway|gate|threshold|street|yard|courtyard|night|snow|rain|storm|room|house|hut|cabin|forge)"
+              r"|(?:steps?|walks?|runs?|rush(?:es)?|bursts?|storms?|climbs?|leaps?) out(?! of (?:the )?(?:shadows?|dark\w*)\b)|morning|dawn|sunrise|(?:next|following) day|(?:hours|days|weeks|months|years) later")
+_ATES_BITER = re.compile(rf"\b(?:{_ODA_BITER}|ashes|charred|flood\w*|pitch[- ]black|(?:complete|total|utter) darkness)\b", re.I)
+_ODA_BITER = re.compile(rf"\b(?:{_ODA_BITER})\b", re.I)
+
+
+# Küvetin, havuzun, tepsinin suyu odayı basmaz; çekilmiş, donmuş ya da ayna gibi duran su akmaz
+_SU_BASMAZ = re.compile(r"\b(?:bath ?tubs?|bath ?water|hot tubs?|(?:swimming|thermal|indoor) pools?|(?:a|the) (?:[\w-]+ )?(?:pool|sink|basin)|hammam|hamam|sauna|shower (?:stall|cabin|curtain|head)|kettle|fountains?|aquariums?|fish tanks?|miniature|toy|dollhouse|diorama|snow ?globes?"
+                        r"|water (?:[\w-]+ ){0,3}(?:in|inside|into|on) (?:a|an|the|his|her) (?:[\w-]+ )?(?:glass|bowl|cup|pot|pan|tank|tub|jar|barrel|bottle|flask|vat|beaker|turbine|pipes?|screen|monitor|painting|photo(?:graph)?)"
+                        r"|(?:still|stagnant|calm|motionless|glassy|mirror[- ]like|frozen) (?:[\w-]+ ){0,2}water"
+                        r"|(?:flood ?)?waters? (?:(?:has|have|had|is|are|finally|slowly|now|already|quickly) )*(?:reced\w*|drain\w*|subsid\w*|retreat\w*|gone|dried|dries|froz\w*|freez\w*)|(?:receding|receded|drained) (?:flood ?)?waters?|after the flood)\b", re.I)
 
 
 def _icerde(yer: str) -> bool:
@@ -263,6 +279,8 @@ def sahne_sesleri(yer: str, eylem: str = "") -> list[tuple[str, bool, float]]:
     if "sualti" in var:
         return [("sualti", False, 0.0)]
     icerde = _icerde(yer)
+    if not icerde or _SU_BASMAZ.search(metin):
+        var -= {"su"}
     if "kus" in var and _GECE.search(metin):        # gece ormanında kuş değil böcek öter
         var = var - {"kus"} | {"gece"}
     if not icerde and not var & (set(_MEKAN) - {"kus", "gece", "ruzgar"}) and _ADA.search(yeri) and not _KARADA.search(metin) and not _MINIK.search(metin):
@@ -348,6 +366,11 @@ def plan(parca_promptlari: list[str]) -> list[list[tuple[str, bool, float]]]:
                 and _icerde(y or dunya) and not _ATES_BITER.search(o)):
             suren = [x for x in sahne_sesleri(y or dunya, f"{o} The fire crackles.") if x[0] in kayitli]
             bul[s] = suren if any(x[0] == "ates" for x in suren) else bul[s]
+    # Su basmış odada kalındıkça su da susmaz (b5t229ac: ev su altındaydı, hiç su sesi yoktu)
+    for (once, y0), (s, y, o) in zip(zip(sahneler, yerler), list(zip(sahneler, yerler, ozel))[1:]):
+        if any(x[0] == "su" for x in bul[once]) and not any(x[0] == "su" for x in bul[s]) and (y or dunya) == (y0 or dunya) and not _ODA_BITER.search(o):
+            suren = [x for x in sahne_sesleri(y or dunya, f"{o} The floodwater rises.") if x[0] in kayitli]
+            bul[s] = suren if any(x[0] == "su" for x in suren) else bul[s]
     return [bul[p] for p in parca_promptlari]
 
 

@@ -169,6 +169,16 @@ def test_ingilizce_harf_kurallari():
         assert g[-1][2] not in ("into", "the", "and", "a"), "ekran edat ya da tanımlıkla bitmez"
 
 
+def test_baglacta_kalan_satir_okunmaz():
+    """b5t229ac: ilk sahne "zaman daralıyor ve" diye bitiyordu, anlatıcı da altyazı da orada kaldı."""
+    assert oa.satirlari_ayir("Kenan baltayı savuruyor, zaman daralıyor ve ||| Zaman daralıyor ve. ||| Kapıyı açtı, ama ||| Bir adım attı ya da,") == [
+        "Kenan baltayı savuruyor, zaman daralıyor.", "Zaman daralıyor.", "Kapıyı açtı.", "Bir adım attı."]
+    # Soru, bilerek yarım bırakılan söz ve devrik cümle olduğu gibi okunur
+    tam = ["Sizin sırrınız ne?", "Kapıyı açtı ama…", "Korkuyordu çünkü.", "Bilmiyorum ki.", "Ve."]
+    assert oa.satirlari_ayir(" ||| ".join(tam)) == tam
+    assert oa.satirlari_ayir("Nadie la ve ||| Ella lo ama", turkce=False) == ["Nadie la ve.", "Ella lo ama."]      # İspanyolcada fiil
+
+
 def test_ispanyolca_ve_almanca_harf_kurallari():
     assert oy.buyut("¿señal o ilusión?", "es") == "¿SEÑAL O ILUSIÓN?" and oy.buyut("große Tür", "de") == "GROSSE TÜR"
     assert hz.okunuslar("«¿Quién?», gritó ella: Mañana, pingüino…", "es") == ["quién", "gritó", "ella", "mañana", "pingüino"]

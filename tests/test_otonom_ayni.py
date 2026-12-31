@@ -151,3 +151,83 @@ def test_cikan_montun_rengi_olay_cumlesinde_yazilir():
     assert "hangs his long navy coat on the coat rack." in k.cikani_yaz(f"{BEKCI} {YER}", "He takes off his coat. He hangs his coat on the coat rack.")[1]
     ikisi = k.cikani_yaz(f"{BEKCI} {YER}", "He takes off his coat.", "the porter, a man of thirty with a brown coat, a blue shirt and black trousers.")[1]
     assert "takes off his coat." in ikisi           # iki kişinin de paltosu var: hangisinin olduğu belli değil
+
+
+# --- 31 Aralık 2026, b5t229ac: düşünülen kız sahnede, görülen el hiçbir karede, kayış üç sahnede üç biçimde ---
+BABA = "A man in his mid-forties, lean and weathered, short graying hair with a thin beard, wearing a faded charcoal work shirt with a bright green leather strap across his chest, and dark trousers."
+KIZ = "Second character: the Mira, 5-year-old girl with short brown hair, wearing a tiny red sweater and muddy shoes."
+KAYISLI = "a bright green leather strap running diagonally over the outside of his clothes from the left shoulder down to the right hip"
+TAVAN = "A cramped attic room, wooden beams darkened by age."
+
+
+def baba(*isler):
+    """(ikinci kişi yazılı mı, iş) çiftleri; son sahnede kız her zaman var."""
+    return " ||| ".join(" ".join(x for x in (BABA, TAVAN, KIZ if kiz else "", s, STIL) if x) for kiz, s in (*isler, (True, "Mira hugs him.")))
+
+
+def isi(prompt, no=0):
+    s = prompt.split(" ||| ")[no]
+    return s[s.index(TAVAN) + len(TAVAN) + 1:-len(STIL) - 1]
+
+
+@pytest.mark.parametrize("is_, kalan", [
+    ("He lifts the axe. He thinks of Mira, his daughter, trapped above.", "He lifts the axe."),
+    ("He lifts the axe and thinks of Mira.", "He lifts the axe."),
+    ("He hears Mira's voice behind the wall. He presses his ear to the wood.", "He presses his ear to the wood."),
+    ("Mira’s voice echoes from above. He climbs onto the table.", "He climbs onto the table."),
+    ("Mira waits upstairs. He hammers at the boards.", "He hammers at the boards.")])
+def test_yalniz_anilan_kisi_sahneye_girmez(is_, kalan):
+    f = a.sahne_hafizasi(baba((True, is_)))
+    assert isi(f) == kalan and "Second character" not in f.split(" ||| ")[0]
+    assert isi(f, 1) == f"{KIZ} Mira hugs him."
+    assert a.sahne_hafizasi(f) == f
+
+
+@pytest.mark.parametrize("is_", [
+    "He calls for Mira. Mira runs to him.", "He looks for the girl. She hides behind the door.", "Mira is trapped under the beam. He lifts the beam.", "He looks for Mira under the table and she giggles.",
+    "He hears a faint cry. Mira's small hand clutches his wrist.", "He holds a photo of Mira. He wipes the dust from it.", "He thinks of Mira.", "He and Mira climb the ladder.", "He lifts the axe. He hears Mira giggling beside him."])
+def test_sahnedeki_kisi_kalir(is_):
+    assert isi(a.sahne_hafizasi(baba((True, is_)))) == f"{KIZ} {is_}"
+
+
+def test_ikinci_kisi_cikinca_ucuncu_ikinci_olur():
+    kopek = "Third character: the old neighbour, a woman of seventy with white hair, wearing a blue coat."
+    f = a.sahne_hafizasi(baba((True, f"{kopek} He thinks of Mira. The old neighbour hands him the axe.")))
+    assert isi(f) == f"{kopek.replace('Third', 'Second')} The old neighbour hands him the axe."
+
+
+@pytest.mark.parametrize("is_, kalan", [
+    ("He spots a small hand reaching through the broken beam gap. A close-up shot pushes in.",
+     "A small child's hand in the sleeve of a tiny red sweater reaches through the broken beam gap right in front of his face, and he looks straight at it. A close-up shot pushes in."),
+    ("He sees a hand waving above the crowd, then he runs.", "A hand waves above the crowd right in front of him, and he looks straight at it, then he runs."),      # kimin eli belli değil
+    ("He notices an old hand coming out of the dark as he turns.", "An old hand comes out of the dark right in front of him, and he looks straight at it as he turns.")])
+def test_gorulen_el_karede_yazilir(is_, kalan):
+    f = a.sahne_hafizasi(baba((False, is_)))
+    assert isi(f) == kalan and a.sahne_hafizasi(f) == f
+
+
+@pytest.mark.parametrize("is_", ["He sees the hand of the clock moving to twelve.", "He sees his hand reaching for the rope.", "He notices a robot arm waving above the belt.", "He spots a small boat drifting."])
+def test_baska_eller_oldugu_gibi_kalir(is_):
+    assert isi(a.sahne_hafizasi(baba((False, is_)))) == is_
+
+
+def test_ikinci_kisi_yaziliysa_eli_ayri_yazilmaz():
+    assert isi(a.sahne_hafizasi(baba((True, "He spots a small hand reaching through the gap. Mira smiles.")))) == f"{KIZ} He spots a small hand reaching through the gap. Mira smiles."
+
+
+def test_capraz_kayisin_iki_ucu_butun_sahnelerde_ayni_yazilir():
+    f = a.sahne_hafizasi(baba((False, "He lifts the axe.")))
+    assert [s.count(KAYISLI) for s in f.split(" ||| ")] == [1, 1] and "across his chest" not in f
+
+
+@pytest.mark.parametrize("tarif", [
+    "He pulls the strap across his chest and buckles it.", "A dog with a red strap across its chest.", "A shirtless warrior with a leather baldric across his chest.",
+    "A soldier wearing a leather bandolier over his chest from the left shoulder to the right hip."])
+def test_hareket_hayvan_ve_ciplak_gogus_kayisina_dokunulmaz(tarif):
+    assert a.kayisi_belli(tarif) == tarif
+
+
+def test_uretimin_cagirdigi_giysi_hafizasi_bu_kurallari_da_uygular():
+    f = a.giysi_hafizasi(film("He kneels in the snow. He thinks of the lost boy.", VERIR, "The lost boy smiles."))
+    assert COCUK not in f.split(" ||| ")[0] and "thinks of" not in f and ekler(f) == [[], [], [MONTSUZ, SARILI]]
+    assert a.giysi_hafizasi(f) == f

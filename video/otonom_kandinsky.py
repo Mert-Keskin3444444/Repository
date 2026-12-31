@@ -367,7 +367,7 @@ def ciz(isler: list[dict], yukle=boru_hatti, karti_bekle=lambda: None) -> str:
     yukleme, t0 = time.time() - t0, time.time()
     karti_bekle()
     bekleme, t0 = time.time() - t0, time.time()
-    cizim, denetim = [], otonom_klip_denetimi.Denetim(lambda yazi: render.ilerleme_bildir(f"1/2 Görüntü: {yazi}"))
+    cizim, denetim = [], otonom_klip_denetimi.Denetim(lambda yazi: render.ilerleme_bildir(f"1/2 Görüntü: {yazi}"), len(isler))
     for n, i in enumerate(eksik, 1):
         no = isler.index(i)
         kare = i["kare"] or isler[no - 1]["yol"] + ".son.png"
@@ -382,7 +382,7 @@ def ciz(isler: list[dict], yukle=boru_hatti, karti_bekle=lambda: None) -> str:
                 raise RuntimeError(f"{KARE} kare beklenirken {len(c)} kare üretildi")
             return c, cikti.audio
 
-        c, ses = denetim.en_iyi(klip, i["tohum"], f"parça {no + 1}/{len(isler)}", i.get("sirttan", False))
+        c, ses = denetim.en_iyi(klip, i["tohum"], f"parça {no + 1}/{len(isler)}", i.get("sirttan", False), i["metin"])
         # Son kare kırpılmadan saklanır: devam parçası modelin ürettiği kadrajla başlar
         Image.fromarray(c[-1]).save(i["yol"] + ".son.png")
         try:

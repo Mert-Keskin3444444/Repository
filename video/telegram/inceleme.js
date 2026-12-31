@@ -39,7 +39,7 @@ export const KUSURLAR = {
   },
   esya: {
     ad: "ana eşya değişiyor ya da çoğalıyor",
-    en: "the key object changes shape, colour or size between scenes, or appears twice",
+    en: "the key object changes shape, colour or size between scenes or from the first to the last frame of one scene, or appears twice",
     care: ["Ana nesne iri, tek parça ve tek renk olsun; adı yalnız işe yaradığı sahnede geçsin.", "Ana nesne bütün sahnelerde aynı yerde dursun, kahraman onun yanına gelsin."],
   },
   soz_uyusmuyor: {
@@ -54,6 +54,7 @@ export const KUSURLAR = {
   },
   eylem: {
     ad: "sahnedeki iş tarif edildiği gibi yapılmıyor",
+    en: "the action the narration names never reaches its target or result: the tool does not touch the thing it should hit, or the character stops and stares into the camera instead",
     care: ["Her sahnede tek hareket olsun: insan yürüsün, çeksin ya da itsin; hayvan koşsun, atlasın, uçsun.", "İş, kahramanın sürdürdüğü anda ve bütün bedeniyle gösterilsin; başlangıcını ve sonucunu söz anlatsın."],
   },
   ayni_kadraj: {
@@ -75,6 +76,11 @@ export const KUSURLAR = {
     ad: "sırtı dönük kahraman kameraya dönüyor",
     care: ["İlk sahne üç çeyrek önden açılsın; kahraman bütün sahnelerde yandan ya da önden görünsün.", "Kahraman her sahnede başından sonuna aynı yöne ilerlesin, ilk sahne üç çeyrek önden açılsın."],
   },
+  kadraj: {
+    ad: "kahramanın başı kadrajdan çıkıyor",
+    en: "the main character's head is in the first frame but the last frame shows only the torso, legs or feet",
+    care: ["Olay kahramanın baş ve göğüs hizasında geçsin; başı sahnenin başından sonuna görünsün.", "Yakın çekim yerine bel üstü çekim olsun; kahramanın baktığı şey yüzüyle aynı yükseklikte dursun."],
+  },
   el: {
     ad: "el, kol ya da bacak bozuk",
     en: "a clearly deformed, extra or missing hand, arm or leg",
@@ -86,7 +92,7 @@ export const KUSURLAR = {
   atlama: { ad: "sahnenin ortasında görüntü atlıyor" },
 };
 // Kusurun nottan götürdüğü: hikâyeyi bozan ve gözü tırmalayan çok, yalnız süsü bozan az.
-const AGIRLIK = { yuz: 16, atlama: 14, gorunum: 13, ten: 12, el: 12, renk: 12, soz_uyusmuyor: 12, fazla_kisi: 10, karanlik: 9, donuk: 9, esya: 8, eylem: 7, ayni_kadraj: 6, yazi: 5, donen: 4 };
+const AGIRLIK = { yuz: 16, atlama: 14, gorunum: 13, ten: 12, el: 12, renk: 12, soz_uyusmuyor: 12, fazla_kisi: 10, karanlik: 9, donuk: 9, esya: 8, eylem: 7, kadraj: 10, ayni_kadraj: 6, yazi: 5, donen: 4 };
 const IKINCI_GOZ = new Set(["el", "yuz"]); // görsel modelin bunlardaki sözü kesin sayılmaz
 
 // Poddaki denetçinin adları (video/otonom_denetci.py) ve üretim notlarının sözleri (otonom_uretim.py, otonom_klip_denetimi.py)
@@ -96,7 +102,7 @@ export const DENETCI = {
   cins: "gorunum", cocuk: "gorunum", cikan: "gorunum", ters: "gorunum", yuz: "gorunum", goz: "gorunum", tur: "gorunum", bas: "gorunum",
   bacak: "gorunum", bassiz: "gorunum", ten: "ten",
 };
-const NOTLAR = [[/kameraya dön/, "donen"], [/hiç kıpırdamıyor/, "donuk"], [/renkler patlıyor/, "renk"], [/başka görüntüye atlıyor/, "atlama"]];
+const NOTLAR = [[/kameraya dön/, "donen"], [/başı kadrajdan çık/, "kadraj"], [/hiç kıpırdamıyor/, "donuk"], [/renkler patlıyor/, "renk"], [/başka görüntüye atlıyor/, "atlama"]];
 
 const oku = async (o) => ({ videolar: [], dersler: {}, tutan: {}, ...(await o.a.kvGet(o.env, "inceleme", null, "json")) });
 const yaz = (o, k) => o.env.CHAT_MEMORY.put("inceleme", JSON.stringify(k));

@@ -2,7 +2,7 @@
 """Yeni çizilen klibi daha üretim sürerken denetler: kusurluysa bir kez başka tohumla yeniden çizilir, ikisinden iyisi videoya girer.
 
 Bakılanlar: klibin ortasında başka görüntüye atlama, hiç kıpırdamayan görüntü, renklerin patlaması, ekranın kararması ve sırtı dönük
-kahramanın kameraya dönüp uydurma bir yüz göstermesi. Sınırlar 28 Aralık'ta 25 ham klipte ve arşivdeki 9 videonun 51 sahnesinde ölçüldü:
+kahramanın kameraya dönüp uydurma bir yüz göstermesi, başın kadrajdan çıkıp geri gelmemesi. Sınırlar 28 Aralık'ta 25 ham klipte ve arşivdeki 9 videonun 51 sahnesinde ölçüldü:
 hiçbiri takılmıyor, videolardaki 42 sahne geçişinin hepsi atlama diye bulunuyor. El, parmak ve yüz bozukluğu burada aranmaz: onu kareleri
 çizerken otonom_denetci görür.
 
@@ -11,6 +11,7 @@ ciz() Kandinsky'nin python'unda çalışır, orada yüz bulucu yoktur: yüz dene
 from __future__ import annotations
 
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -19,7 +20,7 @@ import time
 import numpy as np
 
 FPS = 24
-EN_COK = 2                  # bir videoda en çok bu kadar yeniden çizim: her biri A40'ta ~6 dk
+EN_COK = 2                  # bir videoda en az bu kadar yeniden çizim hakkı vardır; çok parçalı videoda parça sayısı kadardır (H100'de biri ~2 dk)
 TOHUM_KAY = 1000
 # Komşu iki karenin farkı (0-255), yapı benzerliği ve çevredeki en büyük farka oranı. Gerçek atlamada fark 24-86, benzerlik en çok .71, oran
 # 3'ün üstünde. Kamerayla birlikte takla atan robotta fark 20'ye çıkıyor, benzerlik .65'e iniyor ama çevresi de öyle: oran 1,1.
@@ -28,7 +29,7 @@ ATLAMA, BENZER, CEVRE = 20, .75, 2.5
 KIPIRTI = 6                 # yarım saniyede en çok değişen onda birlik alanın farkı; en durgun sağlam sahnede 24
 KARANLIK = 5                # ortalama ışık; en karanlık gece sahnesinde 22
 ADLAR = {"atlama": "ortasında başka görüntüye atlıyor", "karanlik": "ekran kararıyor", "renk": "renkler patlıyor",
-         "yuz": "sırtı dönük kahraman kameraya dönüyor", "donuk": "görüntü hiç kıpırdamıyor"}      # ağırdan hafife
+         "kadraj": "kahramanın başı kadrajdan çıkıyor", "yuz": "sırtı dönük kahraman kameraya dönüyor", "donuk": "görüntü hiç kıpırdamıyor"}      # ağırdan hafife
 
 
 def gri(c: np.ndarray, n: int = 4) -> np.ndarray:
@@ -89,8 +90,40 @@ def yuz_dondu(yol: str, sure: float) -> bool:
     return bool(otonom_kandinsky.uydurulan_yuzler(otonom_kapak.yuzleri_olc(yol), sure, [True]))
 
 
-def _yuz_sor(c: np.ndarray) -> bool:
-    """yuz_dondu'yu üretimin python'unda çalıştırır; yanıt gelmezse klip sağlam sayılır."""
+# 31 Aralık 2026, b5t229ac'ın 2. klibi: "Close-up shot ... static camera locked on a tripod" yazdığı hâlde kadraj 1,2 saniyede yüzden bacaklara indi
+# ve üç saniye orada kaldı. İlk saniyede iri görünen (en az .12) yüzün iki saniye görünmeden bitmesi, arşivdeki 12 videonun 57 beş saniyelik
+# diliminde yalnız o klipte var. Eşiğin hemen altındakiler: yüzü ,08-,10 olan robot ve 1,5 saniye dönüp ,06'lık yüzü gizlenen adam.
+IRI_BAS, BASSIZ_SN = .12, 2.0
+# Metin bunu zaten istiyorsa kusur değildir: arkasını dönen, uzaklaşan, kadrajdan çıkan kişi, elleri ya da eşyayı gösteren yakın plan, eğilen kamera
+_BAS_GIDER = re.compile(
+    r"\bturn(?:s|ing)? (?:away|a?round|back|(?:his|her|their) (?:back|head|face)|to(?:ward)? )|\b(?:walk|run|sprint|swim|ride|drive|march|head|stride|rush|race|sail|fly)\w* (?:away|off|out)\b|"
+    r"\bout of (?:the )?(?:frame|shot|view|sight)\b|\b(?:he|she|they) (?:leaves?|exits?)\b|\b(?:disappear|vanish|div|plung|submerg)(?:e|es|s|ing)?\b|\b(?:back|face) (?:to|from) the (?:camera|lens)\b|"
+    r"\bfrom behind\b|\bover[- ](?:the[- ])?(?:his |her |their )?shoulder\b|\b(?:close-?up|macro|insert)(?: shot)? (?:of|on) (?!(?:his|her|their|the(?: \w+['’]s)?) (?:\w+ )?face)|"
+    r"\b(?:tilt|pan|crane|lower|drop|descend|orbit|circl)(?:s|es|ing)?\b(?=[^.]*\b(?:camera|shot|frame)\b)|\b(?:camera|shot|frame)\b[^.]*\b(?:tilt|pan|crane|lower|drop|descend|orbit|circl)(?:s|es|ing)?\b|"
+    r"\b(?:he|she|they|and) (?:falls?|collapses?|lies?|lays?|ducks?)\b (?:down|on|to|behind|under|flat|back)|\bcovers? (?:his|her|their) face\b", re.I)
+
+
+def basi_kalmali(metin: str) -> bool:
+    """Klip metni insan kahramanı anlatıyor ve başının kadrajdan çıkmasını istemiyor mu?"""
+    from otonom_denetci import _insan
+    from otonom_kareler import _cumleler
+
+    sahne, _, tarif = metin.partition("The place never changes")
+    tarif = re.split(r"\b(?:Second character|Key object):", tarif)[0]     # tarz cümlelerinden sonra kahraman, sonra yer
+    return not _BAS_GIDER.search(sahne) and any(_insan(c) for c in _cumleler(tarif))
+
+
+def bas_cikti(yuzler: list) -> bool:
+    """İlk saniyede iri görünen yüz sonradan kayboluyor ve klip biterken en az iki saniyedir görünmüyor mu? yuzler: otonom_kapak.yuzleri_olc ölçümü."""
+    from otonom_kapak import ORNEK_FPS as hiz
+
+    iri = sum(any(y[2] >= IRI_BAS for y in k) for k in yuzler[:hiz])
+    son = next((n for n, k in enumerate(reversed(yuzler)) if k), len(yuzler))
+    return iri >= hiz - 1 and son >= BASSIZ_SN * hiz
+
+
+def _yuz_sor(c: np.ndarray, soru: str = "sirt") -> bool:
+    """yuz_dondu'yu (soru "bas" ise bas_cikti'yi) üretimin python'unda çalıştırır; yanıt gelmezse klip sağlam sayılır."""
     import otonom_render as render
 
     py = os.environ.get("MERT_ANA_PYTHON", "")
@@ -99,17 +132,17 @@ def _yuz_sor(c: np.ndarray) -> bool:
     with tempfile.TemporaryDirectory() as klasor:
         yol = os.path.join(klasor, "klip.mp4")
         render.video_yaz(c, yol, FPS)
-        r = subprocess.run([py, os.path.abspath(__file__), yol, str(len(c) / FPS)], capture_output=True, text=True, timeout=90,
+        r = subprocess.run([py, os.path.abspath(__file__), yol, str(len(c) / FPS), soru], capture_output=True, text=True, timeout=90,
                            env={a: d for a, d in os.environ.items() if a != "PYTHONPATH"})
     if r.returncode:
         raise RuntimeError(r.stderr.strip()[-200:])
     return r.stdout.strip().endswith("DÖNDÜ")
 
 
-def _kusurlar(c: np.ndarray, sirttan: bool, hatalar: list[str]) -> list[str]:
+def _kusurlar(c: np.ndarray, sirttan: bool, hatalar: list[str], bas: bool = False) -> list[str]:
     """Denetimin kendi hatası klibi bozuk saymaz ve üretimi durdurmaz; hatalar'a eklenir."""
     kusur = []
-    for bak in (lambda: denetle(c), lambda: ["yuz"] if sirttan and _yuz_sor(c) else []):
+    for bak in (lambda: denetle(c), lambda: ["yuz"] if sirttan and _yuz_sor(c) else ["kadraj"] if bas and not sirttan and _yuz_sor(c, "bas") else []):
         try:
             kusur += bak()
         except Exception as exc:
@@ -126,13 +159,14 @@ def _agirlik(kusur: list[str]) -> int:
 class Denetim:
     """Bir videonun bütün parçaları için: yeniden çizim hakkını ve notları tutar."""
 
-    def __init__(self, bildir=lambda yazi: None):
-        self.kalan, self.notlar, self.bildir = EN_COK, [], bildir
+    def __init__(self, bildir=lambda yazi: None, parca: int = 0):
+        self.hak = max(EN_COK, parca)
+        self.kalan, self.notlar, self.bildir = self.hak, [], bildir
         self.klip, self.sure, self.hatalar = 0, 0.0, []
 
-    def _bak(self, c: np.ndarray, sirttan: bool) -> list[str]:
+    def _bak(self, c: np.ndarray, sirttan: bool, bas: bool) -> list[str]:
         t0 = time.time()
-        kusur = _kusurlar(c, sirttan, self.hatalar)
+        kusur = _kusurlar(c, sirttan, self.hatalar, bas)
         self.sure += time.time() - t0
         return kusur
 
@@ -140,16 +174,21 @@ class Denetim:
         """Videonun notlarına her zaman düşen satır: denetimin çalıştığı pod günlüğüne bakmadan görülür. Hiç bakılmadıysa boş."""
         if not self.klip:
             return ""
-        return (f"klip denetimi: {self.klip} klibe bakıldı, {EN_COK - self.kalan} yeniden çizim, {self.sure:.0f} sn" +
+        return (f"klip denetimi: {self.klip} klibe bakıldı, {self.hak - self.kalan} yeniden çizim, {self.sure:.0f} sn" +
                 (f"; {len(self.hatalar)} bakış çalışmadı ({self.hatalar[-1][:120]})" if self.hatalar else ""))
 
-    def en_iyi(self, ciz, tohum: int, ad: str, sirttan: bool = False):
-        """ciz(tohum) -> (kareler, ses). Kusurlu klip bir kez yeniden çizilir; ikinci çizim daha iyi değilse ya da düşerse ilki kalır."""
+    def en_iyi(self, ciz, tohum: int, ad: str, sirttan: bool = False, metin: str = ""):
+        """ciz(tohum) -> (kareler, ses). metin: klibin kendi metni. Kusurlu klip bir kez yeniden çizilir; ikinci çizim daha iyi değilse ya da düşerse ilki kalır."""
         ilk = ciz(tohum)
         if os.environ.get("MERT_KLIP_DENETIMI", "1") == "0":        # aynı tohumla kıyas koşularında kapatılır
             return ilk
         self.klip += 1
-        kusur = self._bak(ilk[0], sirttan)
+        try:
+            bas = bool(metin) and basi_kalmali(metin)
+        except Exception as exc:
+            bas = False
+            self.hatalar.append(f"{type(exc).__name__}: {exc}")
+        kusur = self._bak(ilk[0], sirttan, bas)
         if not kusur:
             return ilk
         neden = ", ".join(ADLAR[k] for k in kusur)
@@ -161,7 +200,7 @@ class Denetim:
         self.bildir(f"{ad} yeniden çiziliyor, {neden}")
         try:
             yeni = ciz(tohum + TOHUM_KAY)
-            yeni_kusur = self._bak(yeni[0], sirttan)
+            yeni_kusur = self._bak(yeni[0], sirttan, bas)
         except Exception as exc:
             self.notlar.append(f"DİKKAT: {ad} kusurlu kaldı ({neden}), ikinci çizim düştü: {type(exc).__name__}: {exc}"[:200])
             return ilk
@@ -174,4 +213,8 @@ class Denetim:
 
 
 if __name__ == "__main__":
-    print("DÖNDÜ" if yuz_dondu(sys.argv[1], float(sys.argv[2])) else "DÖNMEDİ")
+    if sys.argv[3:4] == ["bas"]:
+        import otonom_kapak
+        print("DÖNDÜ" if bas_cikti(otonom_kapak.yuzleri_olc(sys.argv[1])) else "DÖNMEDİ")
+    else:
+        print("DÖNDÜ" if yuz_dondu(sys.argv[1], float(sys.argv[2])) else "DÖNMEDİ")

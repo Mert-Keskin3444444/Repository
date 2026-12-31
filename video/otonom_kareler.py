@@ -3462,6 +3462,9 @@ def tek_olcek(ozel: str, kahraman: str = "") -> str:
     return " ".join(c for i, c in enumerate(cumleler) if i == 0 or i not in kamera)
 
 
+_IKI_OZNE = re.compile(r"((?:He|She|They|(?:The|His|Her)\s+(?:[\w-]+\s+){0,2}?[\w-]+))\s+and\s+((?:the|his|her|an?)\s)", re.I)
+
+
 def _ustu(cumle: str) -> str:
     """Yakın kadraj için cümlenin bel altını ve zemini anlatan parçaları çıkmış hâli. Cümlenin tamamı atılınca aynı cümledeki
     gömlek de, ıslak zeminde duran kart da kayboluyordu (24 Aralık denetimi)."""
@@ -3480,13 +3483,15 @@ def _ustu(cumle: str) -> str:
                 giyer = m[0] if m and not alt(m[0]) else ""
                 continue
             x = kisa
-        elif i and not kalan and not giyer and re.match(r"(?:\w+(?:ing|ed)|with|its|their)\b", x, re.I):
-            continue            # atılan zeminin sıfatı: "asphalt covers the ground, glowing with neon"
+        elif i and not kalan and not giyer and re.match(r"(?:\w+(?:ing|ed)|with|its|their)\b|[a-z-]+(?:\s+and\s+[a-z-]+)?$", x):
+            continue            # atılan zeminin sıfatı: "asphalt covers the ground, glowing with neon", "the water laps at his boots, cold and relentless, urging him on"
         kalan.append(f"{giyer} {x}".strip())
         giyer = ""
     if not kalan and len(giyer.split()) > 3:
         kalan = [re.sub(r"\s+(?:wears?|wearing|dressed in|in)$", "", giyer, flags=re.I)]
     metin = ", ".join(kalan)
+    if ikili := _IKI_OZNE.match(cumle):         # "He and the girl strain ..., legs digging into the stone" -> "He, the girl strain ..." olmaz
+        metin = re.sub(rf"^{re.escape(ikili[1])}, (?={re.escape(ikili[2])})", f"{ikili[1]} and ", metin)
     return metin[:1].upper() + metin[1:] + (cumle[-1] if metin and cumle[-1] in ".!?" else "")
 
 
@@ -3597,6 +3602,12 @@ def bacagi_gorunur(bas: str, ozel: str) -> bool:
 _TAKTIGI = re.compile(rf"\b((?:an?|one)\s+(?:(?!(?:and|or|with|of|in|on|from|to)\b)[\w-]+,?\s+){{0,5}}(?:{_UST_AKSESUAR}))\s+(?:hangs|is|rests|sits|lies|wrapped|tied|knotted|slung|around|on)\b", re.I)
 
 
+# "a faded charcoal work shirt with a bright green leather strap across his chest": gömleğin eki sayılıp düşünce iki kişilik karenin özetinde kayış hiç geçmedi, finalde
+# yarım çizildi, klipte kayboldu (b5t229ac, 31 Aralık). Kişiyi sahneden sahneye tanıtan tek parlak renk budur.
+_PARLAK_EK = re.compile(rf"\s(?:with|and|over)\s+((?:an?|one)\s+(?:(?!(?:and|or|with|of|in|on|from|to)\b)[\w-]+,?\s+){{0,2}}?(?:bright|vivid|neon)\s+(?:(?!(?:and|or|with|of|in|on|from|to)\b)[\w-]+,?\s+){{1,3}}?"
+                        rf"(?:straps?|sash|armband|patch|bandolier|ribbon|rosette|suspenders|belt|{_UST_AKSESUAR}))\b", re.I)
+
+
 def _giydikleri(tarif: str, yakin: bool, hepsi: bool = False) -> list[str]:
     """Tarifte yazan giysiler; uzunsa yalnız üst giysi ve en sonuncusu ("white gloves"), yakın planda bel altı yok. hepsi: uzunu da kısalmaz ve
     ayrı cümledeki atkı da yazılır. Boydan portrede göçebenin pantolonu listede yoktu: paçası dizinde bitti, sonraki sahne çıplak ayaklı çıktı."""
@@ -3626,7 +3637,7 @@ def _giydikleri(tarif: str, yakin: bool, hepsi: bool = False) -> list[str]:
     if len(" ".join(p)) > 80:
         esas = next((x for x in p if ust.split()[-1] in x.lower()), ust)
         p = [esas] + [x for x in p[-1:] if x != esas]
-    return p
+    return p + [x for x in _PARLAK_EK.findall(f" {giyer}")[:1] if x.split()[-1].lower() not in " ".join(p).lower()]
 
 
 _KEL = re.compile(r"\b(?:(shaved|shaven|bald)\s+(?:head|scalp)|head\s+(?:is\s+)?(?:\w+ly\s+)?(shaved|bald)|(bald)(?!\s+(?:eagle|spot|patch|vulture|ibis))|(buzz) ?cut)\b", re.I)
@@ -4039,6 +4050,9 @@ def gercek_sozu(bas: str, ozel: str, son: str, ikinci: str = "", ucuncu: str = "
         ilk = next((c for c in _cumleler(ozel) if _gecer(nesne, c)), "")
         ozel = ozel.replace(ilk, f"{ilk} {_esya_cumlesi(nesne)}", 1) if ilk else ozel
     return tabela_resmi(otonom_gercek.sahne_metni(" ".join(kendi + dunya), ozel, son, ikinci, ucuncu))
+
+
+HAYVAN_PAYI = 0.15          # elin kırpığının bu kadarını doldurmayan hayvan metinde anılmaz: kuyruğunun ucu görünen köpeğin yüzü kızın eteğine çizildi (31 Aralık)
 
 
 def hayvansiz(ozel: str, hayvanlar: list[str]) -> str:
@@ -4902,13 +4916,15 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
             eller, yerler = bul(kare), None
 
             def metni(yer):
-                """Hayvan elin yanında değilse kırpığın metni onu anmaz; nerede olduğu bilinmiyorsa anar."""
+                """Hayvan kırpıkta yoksa ya da yalnız ucu görünüyorsa metni onu anmaz; nerede olduğu bilinmiyorsa anar."""
                 nonlocal yerler
                 if ("el_yalniz", i) not in gercek.kod or not getattr(denet, "kutular", None):
                     return "el", i
                 if yerler is None:
                     yerler = [k for x in hayvanlar[i] for p, k in denet.kutular(kare, f"a {_adi(x)}.") if p >= 0.25]
-                return "el" if not yerler or any(k[0] < yer[2] and yer[0] < k[2] and k[1] < yer[3] and yer[1] < k[3] for k in yerler) else "el_yalniz", i
+                kirpik = (yer[2] - yer[0]) * (yer[3] - yer[1])
+                payi = max((max(0, min(k[2], yer[2]) - max(k[0], yer[0])) * max(0, min(k[3], yer[3]) - max(k[1], yer[1])) / kirpik for k in yerler), default=1)
+                return "el" if payi >= HAYVAN_PAYI else "el_yalniz", i
 
             yeni = gercek.elleri_ciz(kare, eller, metni, tohumu, olc, otonom_el.puan)
             if yeni is kare or len(bul(yeni)) == len(eller):

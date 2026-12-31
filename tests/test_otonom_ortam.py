@@ -421,6 +421,37 @@ def test_firtina_iki_sahne_arasinda_susmaz():
     assert _film(basi, ("Elsewhere, in a quiet kitchen with a wooden table.", "He sits down."), sonu)[1] == []
 
 
+@pytest.mark.parametrize("yer,eylem,ses", [
+    ("Interior of a cramped attic room", "Kenan stands waist-deep in floodwater, swinging an axe.", ["su"]),
+    ("Inside a wooden kitchen", "Water pours in through the broken door and rises around her knees.", ["su"]),
+    ("Inside a submarine cabin", "Seawater bursts through the hull seam.", ["su"]),
+    ("Inside a dim hallway", "She wades through the black water toward the stairs.", ["su"]),
+    ("Inside a cottage", "He shields a tiny candle. The water surges against the timber walls.", ["su"]),
+    ("Inside a flooded basement", "The floodwater climbs the stairs behind him.", ["su"]),
+    ("Inside a small house, rain hammering the roof", "Floodwater rushes in under the door.", ["su", "yagmur"]),
+    ("Inside a flooded basement", "He holds a lamp.", ["magara"]),
+    # Oda su basmış değil: ışık, küvet, bardak, ekran, çekilmiş ya da duran su, izi kalan sel
+    ("Inside a study", "Moonlight floods the room and memories flood back.", []), ("Inside a bathroom", "Water rises to her chin in the bathtub.", []),
+    ("Inside a kitchen", "Water pours into the glass on the table.", []), ("Inside a laboratory", "The churning water in the glass tank glows.", []),
+    ("Inside an office", "The water level is rising on the screen.", []), ("Inside a library", "Ankle-deep in paper, he reads.", []),
+    ("Inside a cottage", "Brown floodwater stains mark the wall.", []), ("Inside a cottage", "The flood water has finally drained away.", []),
+    ("Inside a cellar", "He stands knee-deep in still black water.", []), ("Inside a throne room", "Rushing water pours from the marble fountain.", []),
+])
+def test_su_basmis_odada_su_duyulur(yer, eylem, ses):
+    assert adlar(yer, eylem) == ses
+
+
+def test_su_basmis_odada_su_sonraki_sahnede_susmaz():
+    """b5t229ac: ev su altındaydı, üç sahnede de su sesi yoktu."""
+    oda = "Interior of a cramped attic room with low wooden beams."
+    sel, el = (oda, "He stands waist-deep in floodwater."), (oda, "He spots a small hand behind the broken beam.")
+    assert _film(sel, el, (oda, "He pulls the girl up.")) == [["su"]] * 3
+    assert _film(el, sel)[0] == []                                               # su daha basmadı
+    for biter in ("The water has drained and he sits down.", "The next morning he sweeps the floor.", "He climbs out through the roof window."):
+        assert _film(sel, (oda, biter))[1] == [], biter
+    assert _film(sel, ("Elsewhere, in a quiet kitchen with a wooden table.", "He sits down."))[1] == []
+
+
 def test_odadaki_ocak_sonraki_sahnede_susmaz():
     """alz5c0g9 (30 Aralık): demirci üç sahne boyunca aynı ocağın başındaydı, çıtırtı ilk sahnenin sonunda kesildi."""
     oda = "Interior of a modest stone forge, the forge stands on the right."
