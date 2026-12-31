@@ -123,10 +123,21 @@ export const VARLIKLAR = [
   ["(?:tek ?boynuz|unicorn)", 'tek boynuzlu at dört bacaklı beyaz bir attır, alnının ortasında tek düz sarmal boynuzu vardır, kanadı yoktur'],
   ["(?:kanatlı at|pegasus)", 'kanatlı at dört bacaklı bir attır, omuzlarından iki büyük tüylü kanat çıkar; uçarken kanatlar birlikte iner kalkar, bacaklar koşar gibi bükülür'],
   ["ninja", 'ninja koyu pamuklu giysi, parmağı ayrık bez ayakkabı ve yüzünün altını örten bez takar, yalnız gözleri görünür; alçak ve sessiz hareket eder'],
+  ["şahmeran", 'şahmeranın belden yukarısı taçlı, uzun siyah saçlı bir kadın, aşağısı pullu tek bir yılan gövdesidir: "below the waist one long thick snake body covered in green and gold scales"; bacağı yoktur, kıvrılarak ilerler, yüzü iyidir'],
+  ["(?:anka(?! ?ra)(?: kuşu)?|zümrüdüanka|simurg)(?!\\p{L}*ra)", 'anka kuşu bir insandan büyüktür: kartal gagalı, kızıl ve altın tüylü, kuyruğunda üç uzun tüy vardır; iki kanat birlikte iner kalkar, tüyleri her sahnede aynı renktir'],
+  ["peri(?:ler|si|yi|nin|ye|yle)?(?!\\p{L})(?! baca)", 'peri bir karış boyundadır, sırtında dört saydam yusufçuk kanadı vardır, yaprak yeşili sade bir elbise giyer; havada süzülür, ölçüsü yanındaki çiçekten ve elden okunur'],
+  ["(?:lambanın cini|lambadan çıkan cin|cin\\p{L}* (?:\\p{L}+ ){0,3}lamba|lamba\\p{L}* (?:\\p{L}+ ){0,3}cin(?:i|den)?(?!\\p{L}))", 'lambanın cini bakır tenli, iri omuzlu, küçük beyaz sarıklı ve gülümseyen bir adamdır; belden aşağısı lambanın ağzına inen dumandır, bacağı yoktur; pirinç lamba avuç kadardır, hep aynı elde durur'],
+  ["tepegöz", 'tepegöz insandan iki kat uzun bir devdir, alnının ortasında tek ve iri bir gözü vardır, iki yanında göz yoktur; post giyer, kalın bir sopa taşır'],
+  ["(?:yeti(?!ş|m|n|r|s|k)|koca ?ayak)", 'yeti iki ayağı üstünde yürüyen, insandan uzun, baştan ayağa uzun tüylü bir yaratıktır: karda beyaz, ormanda kahverengi, her sahnede aynı renk; yüzü ve avuçları çıplak gri deridir, iri ayak izi bırakır'],
+  ["medusa", 'Medusa yeşilimsi tenli bir kadındır, başında saç yerine ince canlı yılanlar vardır; bakışını gören taş kesilir: önce eli, sonra bütün bedeni gri taşa döner'],
+  ["(?:minotor|minotaur)", 'minotor boğa başlı, insan gövdeli bir yaratıktır: iki kalın boynuz, geniş omuz, iki kol, iki bacak; taş duvarlı labirentte yaşar'],
+  ["(?:poseidon|neptün(?! gezegen))", 'Poseidon uzun beyaz sakallı, iri yarı, göğsüne kumaş atılı bir adamdır, elinde üç dişli uzun bir mızrak vardır; denizden belinden yukarısı çıkar, dalgalar kolunun yönüne kalkar'],
+  ["zeus", 'Zeus beyaz sakallı, güçlü, beyaz kumaşa sarılı bir adamdır, elinde parlayan bir şimşek tutar; bulutların üstündeki mermer sütunların önünde durur'],
+  ["noel baba", 'Noel Baba beyaz sakallı, tombul, yuvarlak gözlüklü yaşlı bir adamdır: beyaz kürk kenarlı kırmızı palto ve başlık, siyah kemer, siyah çizme, sırtında kahverengi çuval; kızağını ren geyikleri çeker'],
   ["cadı(?!r)", 'cadı sivri siyah şapkalı, koyu yün pelerinlidir; süpürgeyle uçarken sapa ata biner gibi oturur ve iki eliyle sapı tutar'],
 ].map(([a, b]) => [soz(a), b]);
 // "Köylülerin hayalet sandığı ışık": seyircinin yanlış sandığı varlık çizilmez.
-const SANILAN = /(?<!\p{L})(?:san(?:ır|dığı|dı|ıyor|an|ılan|ıp)|zannet)\p{L}*|(?<!\p{L})(?:hayalet|vampir|zombi|uzaylı|cadı|korsan|mumya|ninja|şövalye|kovboy|deniz ?kızı)\p{L}*\s+(?:değil|gibi|kadar|misali)(?!\p{L})/u;
+const SANILAN = /(?<!\p{L})(?:san(?:ır|dığı|dı|ıyor|an|ılan|ıp)|zannet)\p{L}*|(?<!\p{L})(?:hayalet|vampir|zombi|uzaylı|cadı|korsan|mumya|ninja|şövalye|kovboy|deniz ?kızı|yeti|peri|cin|medusa|zeus|noel baba|şahmeran)\p{L}*\s+(?:değil|gibi|kadar|misali)(?!\p{L})/u;
 // "Titanik maketi yapan dede", "Apollo adlı köpek", "Sezar salatası", "Cadılar Bayramı", "korsan kostümlü çocuk": söz bir adın, eşyanın, kılığın ya da gösterinin içindedir; konu bugünde geçer.
 const BUGUNKU = new RegExp(`(?<!\\p{L})(?:${["kostüm", "kılığı(?:nda|na|ndaki)(?!\\p{L})", "kıyafet(?:li|i(?:yle|nde|ni)?)(?!\\p{L})(?! değiş)", "maskesi", "maket", "oyunca(?:k(?!ç)|ğ)", "oyunu(?!n)", "heykel(?!t)(?!\\p{L}* (?:\\p{L}+ )?(?:yont|yap|oy|dik|inşa))", "biblo", "figürü", "kukla", "gölge oyun", "çıkartma", "poster", "afiş", "dövme(?:si|li)(?!\\p{L})",
   "satranç (?:taş|takım)", "lego", "puzzle", "yapboz", "film", "sinema", "tiyatro", "dizisi", "çizgi roman", "konser", "festival", "partisi", "cadılar bayram", "lunapark", "(?:adlı|adında|isimli|ismini|lakaplı)(?!\\p{L})", "adını (?:ver|koy)"].join("|")})`, "u");
