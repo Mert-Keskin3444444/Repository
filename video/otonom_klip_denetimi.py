@@ -21,6 +21,7 @@ import time
 import numpy as np
 
 FPS = 24
+BAKIS_FARK = .5             # iki çizimde de kişi kameraya bakıyorsa ikincisi en az bu kadar az bakıyorsa seçilir (otonom_klip_goz.son_bakis, 0-5)
 EN_COK = 2                  # bir videoda en az bu kadar yeniden çizim hakkı vardır; çok parçalı videoda parça sayısı kadardır (H100'de biri ~2 dk)
 TOHUM_KAY = 1000
 # Komşu iki karenin farkı (0-255), yapı benzerliği ve çevredeki en büyük farka oranı. Gerçek atlamada fark 24-86, benzerlik en çok .71, oran
@@ -158,6 +159,12 @@ def _kusurlar(c: np.ndarray, sirttan: bool, hatalar: list[str], bas: bool = Fals
     return kusur
 
 
+def _bakis() -> float:
+    """Az önce bakılan klipte kameraya bakışın toplamı."""
+    import otonom_klip_goz
+    return otonom_klip_goz.son_bakis()
+
+
 def _agirlik(kusur: list[str]) -> int:
     sira = list(ADLAR)[::-1]
     return sum(2 ** sira.index(k) for k in kusur)
@@ -214,17 +221,20 @@ class Denetim:
             self.notlar.append(f"DİKKAT: {ad} kusurlu kaldı ({neden}), yeniden çizim hakkı bitmişti")
             return ilk
         self.kalan -= 1
+        ilk_bakis = _bakis() if "bakis" in kusur else 0.0           # ikinci bakış bunun üstüne yazar
         self.bildir(f"{ad} yeniden çiziliyor, {neden}")
         try:
             yeni = ciz(tohum + TOHUM_KAY)
             yeni_kusur = self._bak(yeni[0], sirttan, bas, metin)
+            # Aynı kusurlar kaldı ama kişi kameraya belirgin daha az bakıyor: bvjcs0b9'un son klibinde ilk çizim 3,09, ikinci 1,64
+            azaldi = "bakis" in kusur and _agirlik(yeni_kusur) == _agirlik(kusur) and _bakis() < ilk_bakis - BAKIS_FARK
         except Exception as exc:
             self.notlar.append(f"DİKKAT: {ad} kusurlu kaldı ({neden}), ikinci çizim düştü: {type(exc).__name__}: {exc}"[:200])
             return ilk
-        if _agirlik(yeni_kusur) >= _agirlik(kusur):
+        if _agirlik(yeni_kusur) >= _agirlik(kusur) and not azaldi:
             self.notlar.append(f"DİKKAT: {ad} kusurlu kaldı ({neden}), ikinci çizim de düzeltmedi")
             return ilk
-        self.notlar.append(f"{ad} üretim sırasında yeniden çizildi ({neden})" +
+        self.notlar.append(f"{ad} üretim sırasında yeniden çizildi ({neden})" + (", kameraya bakış azaldı, bitmedi" if azaldi else "") +
                            (f", kalan kusur: {', '.join(ADLAR[k] for k in yeni_kusur)}" if yeni_kusur else ", düzeldi"))
         return yeni
 
