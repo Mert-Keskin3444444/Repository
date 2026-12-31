@@ -346,9 +346,9 @@ def test_mekan_cumlesi_her_sahnede_bir_kez_ve_kamera_gezdirilmez(tmp_path):
     assert sum(h.KAMERA_TEMPO in m for m in wan.values()) == 1
     _kareler(tmp_path, 3)
     isler = k.isler_yap(prompt, 3, str(tmp_path / "kareler.json"), 7, "is1", str(tmp_path))
-    for i, m in zip(isler, wan.values()):
+    for i, m, yuz in zip(isler, wan.values(), ("", " His face stays turned toward the sea from start to end.", "")):
         assert i["metin"].count(k.MEKAN) == 1 and h.KAMERA_TEMPO not in i["metin"]
-        assert i["metin"].replace(k.NET + k.MEKAN, "") == m.replace(h.KAMERA_TEMPO, "") + k.SESSIZ        # yer tarifi yok: tam metin de aynıdır
+        assert i["metin"].replace(k.NET + yuz + k.MEKAN, "") == m.replace(h.KAMERA_TEMPO, "") + k.SESSIZ        # yer tarifi yok: tam metin de aynıdır
 
 
 class _Tensor:
@@ -581,7 +581,7 @@ def test_yakin_planda_kadrajda_ne_kaldigi_yazilir(tmp_path):
     m = _metinler(tmp_path, ["He looks up at the beam. A close-up shot, shallow depth of field.", "He holds the rope. Waist-up medium shot.",
                              "He turns away from the window. Close-up shot.", "He walks to the window. Wide shot.",
                              "He looks up. Close-up shot. The camera slowly pulls back to reveal the flooded room."])
-    kalan = [k.KADRAJDA.format("the face and the shoulders"), k.KADRAJDA.format("the face and the chest")]
+    kalan = [k.KADRAJDA.format("the face, turned toward the beam, and the shoulders"), k.KADRAJDA.format("the face and the chest")]
     assert kalan[0] in m[0] and kalan[1] in m[1] and not any("framing never changes" in x for x in m[2:4])
     assert ["boots" in x for x in m[:4]] == [False, False, False, True] and all(x.count(k.MEKAN) == 1 for x in m)
 
@@ -605,6 +605,7 @@ def test_kadraj_cumlesi_yuzun_dondugu_yeri_soyler():
 @pytest.mark.parametrize("eylem, yuz", [
     ("He pushes the plank across the pit. His brow furrows, eyes fixed on the narrow gap ahead. A tracking shot follows him.", " His face stays turned toward the narrow gap from start to end."),
     ("She steadies the plank. Her eyes track the animal’s progress, muscles tensing.", " Her face stays turned toward the animal from start to end."),
+    ("She heaves the sack onto the table, eyes on the flour.", " Her face stays turned toward the flour from start to end."),
     ("The man lifts the boy into his arms. His eyes stay on the boy. His smile widens.", " His face stays turned toward the boy from start to end."),
     ("He runs down the street.", ""), ("His eyes stay on the camera.", "")])
 def test_kadraj_cumlesi_olmayan_sahnede_yuzun_yonu_ayri_cumledir(eylem, yuz):
@@ -632,6 +633,13 @@ def test_yerinde_durup_aletle_vuranda_kamera_kilitlenir(tmp_path):
     vuran = "He swings the axe upward as he strikes the wooden beam. A tracking shot keeps pace with the action."
     m = _metinler(tmp_path, [vuran, "He runs across the attic and swings the axe at the door. A tracking shot keeps pace with the action.", "He runs. A tracking shot follows."])
     assert [k.KILIT in x.lower() for x in m] == [True, False, False] and "tracking" not in m[0] and "Blow after blow lands on the wooden beam" in m[0]
+
+
+def test_konusanin_yuzu_baska_yere_donmez(tmp_path):
+    """Konuşanın nereye baktığını konuşma metni yazar; olaydaki bakış onunla çelişmesin."""
+    ses = {"kisi": {"kim": "kahraman", "ses": "erkek_genc1", "ad": ""}, "soz": "Gel.", "satir": 0, "sira": 0, "ses": "a.wav"}
+    olay = ["He whispers her name, eyes on the letter.", "He folds the shirt, eyes on the letter."]
+    assert ["turned toward the letter" in x for x in _metinler(tmp_path, olay, konusma=[ses, None])] == [False, True]
 
 
 def test_konusmayanin_klibinde_ses_yalniz_ortamdir(tmp_path):

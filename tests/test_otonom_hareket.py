@@ -407,6 +407,49 @@ def test_kucagina_aldigina_bakar(eylem, beklenen):
     assert oh._bakisli(eylem, eylem, DEMIRCI, False, ["boy", "grandson", "goat"]) == (beklenen or eylem)
 
 
+DOKUMACI = "An elderly woman in her seventies, slight and stooped, wearing a long moss-green wool dress."
+
+
+@pytest.mark.parametrize("eylem, bakis", [
+    ("She ties the two ends into a small knot.", "what her hands are doing"),
+    ("She kneads the dough while Yusuf sprinkles flour.", "what her hands are doing"),
+    ("She pours tea into three cups. Yusuf and Emine laugh.", "what her hands are doing"),
+    ("She braids Emine's hair with quick fingers.", "what her hands are doing"),
+    ("The elderly woman drapes the red blanket over Yusuf's shoulders as Emine watches from the doorway.", "Yusuf"),
+    ("She places the crown on the boy's head.", "the boy"),
+    ("She hands the warm bread to Yusuf.", "Yusuf"),
+    ("She gives the boy a wooden horse.", "the boy"),
+    ("She wipes the tear from the boy's cheek.", "the boy"),
+    *[(x, None) for x in ("She walks beside Yusuf through the bazaar.", "She embraces Yusuf and Emine.", "She passes the bread to the left side of the table.",
+                          "She puts her hand on Yusuf's shoulder and points at the hills.", "She laughs with Yusuf over the map.", "She holds the boy's hand.", "She looks at Emine and pours the tea.")]])
+def test_yaninda_biri_varken_de_isine_bakar(eylem, bakis):
+    """Bakış yalnız tek kişilik sahnede yazılıyordu; üç kişilik karede işi yapan kişinin yüzü kameraya kalıyordu."""
+    c = oh._cumleler(eylem)
+    beklenen = " ".join([c[0], f"Her eyes stay on {bakis}.", *c[1:]]) if bakis else eylem
+    assert oh._bakisli(eylem, eylem, DOKUMACI, False, ["yusuf", "boy", "emine"]) == beklenen
+
+
+def test_yanindakinin_adlari():
+    assert oh._anilanlar("Yusuf, an 8-year-old boy with curly brown hair.", DOKUMACI) == ["yusuf", "boy"]
+    assert oh._anilanlar("Emine, a woman in her thirties.", DOKUMACI) == ["emine"]           # "the woman" kahramanın kendisi de olabilir
+
+
+@pytest.mark.parametrize("eylem, beklenen", [
+    ("He bends over the table, jaw set, eyes on the flour.", ("the flour", "his")),
+    ("His eyes scan the faint, moist camel tracks that glisten.", ("the faint moist camel tracks", "his")),
+    ("She looks down at the letter in her hands.", ("the letter in her hands", "her")),
+    ("She looks at the letter, jaw tight.", ("the letter", "her")),
+    ("She watches the kite rise.", ("the kite", "her")),
+    ("Yusuf looks at her, and she looks at the bread.", ("the bread", "her")),
+    ("Her eyes stay on Yusuf.", ("Yusuf", "her")),
+    ("It watches the door.", ("the door", "its")),
+    *[(x, None) for x in ("She turns and looks at the door.", "He glances at the clock.", "He looks up, eyes wide.", "She looks over her shoulder at the gate.", "The boy looks at the needle.", "He looks tired.",
+                          "She lifts her head and looks at the sky.")]])
+def test_bakilan_yer(eylem, beklenen):
+    """"Eyes on the lever", "looks down at the letter" bakışın yeridir; bir anlık bakış klip boyunca sürmez."""
+    assert oh.baktigi(eylem) == beklenen
+
+
 @pytest.mark.parametrize("yer, olay, kalan", [
     ("The wooden plank lies across the gap, its rough brown surface gleaming in the light. The walls crumble.", "He steadies the rough plank, both hands gripping its ends as he pushes it into place.", "The walls crumble."),
     ("The wooden plank lies across the gap.", "He steadies the plank as the goat steps onto it.", None),
