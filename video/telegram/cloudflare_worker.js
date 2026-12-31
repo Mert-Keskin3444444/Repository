@@ -32,7 +32,7 @@ import { yaziyiAc } from "./soz_defteri.js";
 import { gorunumKomutu, kapakGeldi, kapakZamanlayici, imzaYaniti } from "./gorunum.js";
 import { YONTEM_IZI, gercekHayvani, yontemBilgisi } from "./yontem.js";
 import { ikinciUnlu, TANINAN_IZI, cagDisiSoz, cagaUygun, cagaUygunHikaye, cagGorunumu, cagSatiri, gizliGorunen, gizliKisi, olayKonusu, ozgunAd, rivayetce, taninanOlay, tanikli, yakistirilanSoz, yerGorunumu } from "./taninan.js";
-import { duzgunYaz, ekUyumu, harfFazlasi, YAZIM_IZI } from "./yazim.js";
+import { duzgunYaz, ekUyumu, harfFazlasi, karaDelik, YAZIM_IZI } from "./yazim.js";
 import { deyimGoruntu, deyimSatiri, soyutSatiri, deyimsiz, DEYIM_IZI, kansizTer } from "./deyim.js";
 import { basligiUydur, soruBasligi, SORU_FINALI, SORU_IZI, SORU_SONU, soruBasamak, soruBilgisi, soruFilmi, soruGorunumu, soruHakemi, soruSatiri, yalnizSoru } from "./soru.js";
 import { cizgiTohumu, GERCEKLIK, hamleCekirdegi, HAMLELER, KALIPLAR, karisikKonu, karistir, sartliIsler, tarzTohumu, KONU_SADE_IZI, konuSade, tohumKonu, yakininYasi, YALIN_KONU } from "./konu.js";
@@ -2631,7 +2631,7 @@ function genisAzalt(promptlar, hayvan) {
 // Yakın çekim hiç yoksa ortadaki bel üstü çekim yakına çevrilir.
 function yakinEkle(promptlar, hayvan) {
   if (promptlar.length < 3 || promptlar.some((x) => YAKIN.test(x) || YUZE_GIDEN.test(x))) return promptlar;
-  const at = promptlar.findIndex((x, i) => i && cumlele(x).some((c) => olcek(c) === "orta") && !(hayvan && hayvanYapar(x, TUTMA)) && !/\bwhole in the frame\b/i.test(x) && yuzeSigan(x));
+  const at = promptlar.findIndex((x, i) => i && cumlele(x).some((c) => olcek(c) === "orta") && !(hayvan && hayvanYapar(x, TUTMA)) && !/\b(?:whole|both clearly) in the frame\b/i.test(x) && yuzeSigan(x));
   return promptlar.map((x, i) => (i === at ? x.replace(/\b(?:waist-?up medium|medium waist-?up|waist-?up|medium)\s+((?:[\w-]+\s+){0,2})shot\b/gi, (m, ara) => `${/^[A-Z]/.test(m) ? "C" : "c"}lose-up ${(ara.match(/\b(?:handheld|tracking|steadicam|dolly)\s/gi) || []).join("")}shot`).replace(/\b(close-up\s[^.]*?)\bthe whole head and body in the frame\b/gi, "$1the whole head in the frame") : x)); // yakın çekim ile bütün beden bir arada istenmez
 }
 // Canlı yazar kamerayı çoğu kez hiç yazmıyor: 29 ve 31 Aralık filmlerinin üç sahnesi de buradan aldı. Eski sıra "A close-up shot pushes in on the action" diyordu;
@@ -4424,7 +4424,7 @@ function acilisSec(soz, adaylar, ton, n, kurgu, konu, eskiler = [], otekiler = [
 
 // Birinci turun yanıtı ikinciye verilecek kadar tam mı? Sahne sayısı fazlaysa kırpılır.
 function hikayeDogrula(p, n, konu = "", gecmis = [], ayar = {}) {
-  p = cagaUygunHikaye(rayinYaninda(bindigiyleGiden(konanBalon(inmisUcak(kayanGemi(nazikDokunanHikaye(kolayDegil(kansizTer(sureliGecmis(olaniSoran(durmayanSoru(iciSonraAcilir(uyumluYaz(harfFazlasi(p, konu)), konu))))))))))), konu), konu);
+  p = cagaUygunHikaye(rayinYaninda(bindigiyleGiden(konanBalon(inmisUcak(kayanGemi(nazikDokunanHikaye(kolayDegil(kansizTer(sureliGecmis(olaniSoran(durmayanSoru(iciSonraAcilir(uyumluYaz(karaDelik(harfFazlasi(p, konu), konu)), konu))))))))))), konu), konu);
   const diyalog = konusurMu(ayar, tekSatir(p?.tarz).toLowerCase());
   // Etkileşimli bölümün son sözünü bot yazar, onu anlatıcı okur (etkilesim.js).
   const konusan = (x, i) => (diyalog ? { konusan: i === n - 1 && SECIMLI.test(konu) ? "anlatici" : konusanAdi(x?.konusan) || "anlatici" } : {});

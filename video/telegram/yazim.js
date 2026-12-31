@@ -135,4 +135,11 @@ export const harfFazlasi = (p, konu = "") => {
   const yaz = (m) => (typeof m !== "string" ? m : m.replace(/\p{L}+/gu, (w) => { const d = duzelt.get(w.toLocaleLowerCase("tr")); return !d ? w : w[0] === w[0].toLocaleLowerCase("tr") ? d : w === w.toLocaleUpperCase("tr") ? d.toLocaleUpperCase("tr") : d[0].toLocaleUpperCase("tr") + d.slice(1); }));
   return { ...p, ...Object.fromEntries(["baslik", "aciklama", "ilk_yorum", "kapak"].filter((k) => typeof p[k] === "string").map((k) => [k, yaz(p[k])])), sahneler: p.sahneler.map((x) => (x && typeof x === "object" ? { ...x, olay: yaz(x.olay), seslendirme: yaz(x.seslendirme) } : x)) };
 };
-export const YAZIM_IZI = [String(harfFazlasi), ...PARCA_ESYA.map(String), String(parcaBirakir), String(katla), String(baslangic), String(YABANCI), String(ekle), EK, INCE_EK, AD_IS, IYELIK, JSON.stringify(YUMUSAK), String(tamSozcuk), SIK, SADE, String(sozcuk), String(konusmaDili), String(duzgunYaz), String(ekUyumu), AYNI_FIIL, ZAMANI_KAYAN, BOS_YIYECEK].join();
+// "Köpek o kara delikten çıkabilir miydi?" (224. deneme, göl buzu): konu uzay değilken "kara delik" gökteki kara deliği çağırır; buzdaki, duvardaki, yerdeki delik karanlıktır.
+const UZAYLI = /uzay|yıldız|galaksi|gezegen|astronot|astronom|evren(?!sel)|teleskop|roket|kozm/iu, KARA_DELIK = /(?<!\p{L})([Kk])ara(?=\s+deli[kğ])/gu;
+export const karaDelik = (p, konu = "") => {
+  if (!Array.isArray(p?.sahneler) || UZAYLI.test(`${konu} ${p.sahneler.map((x) => x?.olay || "").join(" ")}`)) return p;
+  const yaz = (m) => (typeof m !== "string" ? m : m.replace(KARA_DELIK, "$1aranlık").replace(/(?<!\p{L})KARA(?=\s+DELİ[KĞ])/gu, "KARANLIK"));
+  return { ...p, ...Object.fromEntries(["baslik", "aciklama", "ilk_yorum", "kapak"].filter((k) => typeof p[k] === "string").map((k) => [k, yaz(p[k])])), sahneler: p.sahneler.map((x) => (x && typeof x === "object" ? { ...x, olay: yaz(x.olay), seslendirme: yaz(x.seslendirme) } : x)) };
+};
+export const YAZIM_IZI = [String(UZAYLI), String(KARA_DELIK), String(karaDelik), String(harfFazlasi), ...PARCA_ESYA.map(String), String(parcaBirakir), String(katla), String(baslangic), String(YABANCI), String(ekle), EK, INCE_EK, AD_IS, IYELIK, JSON.stringify(YUMUSAK), String(tamSozcuk), SIK, SADE, String(sozcuk), String(konusmaDili), String(duzgunYaz), String(ekUyumu), AYNI_FIIL, ZAMANI_KAYAN, BOS_YIYECEK].join();

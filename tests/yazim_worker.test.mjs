@@ -1,7 +1,7 @@
 // "cocuk ucurtma ucuruyo" yazılsa da konu tanınır. Harf tamamlanır, sözcük değişmez.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { duzgunYaz, ekUyumu, harfFazlasi, konusmaDili } from "../video/telegram/yazim.js";
+import { duzgunYaz, ekUyumu, harfFazlasi, karaDelik, konusmaDili } from "../video/telegram/yazim.js";
 import { yontemBilgisi } from "../video/telegram/yontem.js";
 import { ozgunAd } from "../video/telegram/taninan.js";
 
@@ -57,4 +57,13 @@ test("konunun sözcüğüne karışan fazla harf atılır, bilinen sözcüğe do
   const q = harfFazlasi(p, "Kaptan geminin dümenini torununa bırakıyor");
   assert.equal(q.sahneler[1].olay, "Kaptan ellerini dümenden çeker."); assert.equal(q.sahneler[1].seslendirme, "Dümen artık torununundu."); assert.equal(q.sahneler[0], q.sahneler[0]); assert.equal(q.baslik, p.baslik);
   for (const [konu, olay] of [["Avcı kapanı kuruyor", "Avcı kaplanı görür."], ["Kız kalemini arıyor", "Kız kalemliği açar."], ["Çoban sürüsünü arıyor", "Çoban sürgüyü çeker."], ["Balıkçı ağını topluyor", "Rüzgârın sesi sislerin içinden gelir."]]) { const x = { sahneler: [{ olay, seslendirme: olay }] }; assert.equal(harfFazlasi(x, konu).sahneler[0].olay, olay, konu); }
+});
+
+test("buzdaki delik karanlıktır, uzaydaki kara deliktir", () => {
+  const p = { baslik: "Kara delikten çıkan köpek", kapak: "KARA DELİK!", ilk_yorum: "O kara delikten çıkar mıydı?", sahneler: [{ olay: "Köpek buzdaki kara deliğe düşer.", seslendirme: "Kara delik büyüyordu!" }] };
+  const q = karaDelik(p, "Göl buzunda kalan köpek");
+  assert.equal(q.baslik, "Karanlık delikten çıkan köpek"); assert.equal(q.kapak, "KARANLIK DELİK!"); assert.equal(q.ilk_yorum, "O karanlık delikten çıkar mıydı?");
+  assert.equal(q.sahneler[0].olay, "Köpek buzdaki karanlık deliğe düşer."); assert.equal(q.sahneler[0].seslendirme, "Karanlık delik büyüyordu!");
+  assert.equal(karaDelik(p, "Uzayda kara deliğe yaklaşan gemi"), p);
+  assert.equal(karaDelik({ ...p, sahneler: [{ olay: "Astronot kara deliği izler." }] }, "Son görev").baslik, p.baslik);
 });
