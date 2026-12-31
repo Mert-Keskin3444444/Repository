@@ -485,6 +485,8 @@ test("koşu kamerası yalnız koşanındır, sahipsiz gölge çizilmez, karın a
   assert.match(yaz(KAZAR).metin, /showing the whole face, gentle push-in, crisp detail\./);
   assert.match(yaz("He pulls the grandson and the dog close on the bench, one arm around each of them", { kamera: "Medium wide shot, 35mm, tracking shot moving back in front of him at running speed" }).metin, /35mm, tracking shot, gentle push-in\./);
   assert.match(yaz("He kneels and claws at the ice, digging down into the snow").metin, /gentle push-in/);
+  assert.match(yaz("He braces his trembling legs against the rock, straining to hold the rope").metin, /gentle push-in/); // fıçıyı tutan hamal koşu kamerasıyla çekilecekti
+  assert.match(yaz("He braces himself, sprinting through the falling rocks").metin, /at running speed/);
   assert.match(yaz("He climbs up the icy slope, shoulders heaving").metin, /moving back in front of him at walking speed, crisp detail/);
   // Tanınmayan fiilde kamera cümlesi olduğu gibi kalır: yanlışlıkla duran sahne, hızlı kameradan kötüdür (denetim, #784).
   for (const x of ["He darts between the grey trees", "He crosses the river", "He cuts through the deep drifts", "He crashes through the door", "He dives under the falling beam", "He storms down the corridor", "He follows the trail of blood", "He clutches the satchel, weaving between the cars", "He sits in the kayak, paddling through the rapids", "He looks back over his shoulder, legs pumping through the snow", "He holds the torch high and heads down the tunnel", "He grips the reins as the horse tears across the plain"]) assert.match(yaz(x).metin, /moving back in front of him at running speed/, x);
