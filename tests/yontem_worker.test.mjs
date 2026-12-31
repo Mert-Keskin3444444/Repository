@@ -115,12 +115,12 @@ test("altmış kısa konu daha: kaza, zanaat, gök olayı, hayvan; benzer sözl�
     ["kirpi", /Dikenini fırlatmaz/], ["tırtıl kelebeğe dönüşüyor", /baş aşağı asılıdır/], ["tohum ağaca dönüşüyor", /yalnız bitki büyür/], ["Adam çantasını kum fırtınasından korur", /turuncu bir duvar/], ["dolu yağıyor", /yuvarlak buz/], ["ay tutulması", /bakır kırmızısı/],
     ["güneş tutulması", /beyaz bir taç/], ["kuzey ışıkları", /mor perdeler/], ["köpek sahibini bekliyor", /Zaman mevsimden okunur/], ["çocuk sınavı kazanıyor", /kâğıdın arkası/], ["asker evine dönüyor", /çantayı yere bırakınca/], ["saatçi zamanı durduruyor", /asılıdır/],
     ["büyücü iksir yapıyor", /rengi bir kez değişir/], ["ahtapot kavanozu açıyor", /sekiz kolu/], ["balina kayığa yaklaşıyor", /kimseyi yutmaz/], ["fil yavrusunu kurtarıyor", /tek hortumu/], ["goril çocuğu koruyor", /sırtı gümüşidir/], ["gece bekçisi ses duyuyor", /elindeki fenerdir/],
-    ["dondurma yiyen çocuk", /Lokma küçüktür/],
+    ["dondurma yiyen çocuk", /Lokma küçüktür/], ["selin sürüklediği arabadan çocuğu kurtarıyor", /hep aynı yöne akar/], ["köpek çocuğu kurtarıyor", /köpek gibi yapar/], ["adam gıcırdayan kapıyı açıyor", /menteşeli yanından/],
   ]) assert.match(yontemBilgisi(konu), iz, konu);
   for (const konu of [
     "ikiz gezegen", "kazak ören nine", "kadın kazandığı parayı dağıtıyor", "çocuk oyuncak arabayı itiyor", "kadın bebek arabasını itiyor", "çocuk kâğıt uçak yapıyor", "ayıp eden çocuk", "aslanlı kapı", "deveci pehlivan", "devekuşu koşuyor", "meteoroloji uzmanı",
     "evlilik yıldönümü", "deniz adlı kız ilk kez sahneye çıkıyor", "halatı çeken gemici", "kız kedisini arıyor", "camdan bakan kedi", "cama vuran kuş", "halıyı silkeleyen kadın", "ekmek arası köfte", "kahverengi at", "toplantı", "oyuncaklarını toplayan çocuk", "pamuk prenses",
     "robot süpürge", "klonlama deneyi", "kara delikanlı", "dağ evinde yaşlı adam", "leylak toplayan kız", "kirpikleri uzun kız", "filizlenen aşk", "dolu bardak", "bardak dolu yağmur suyu", "sevgi dolu yağmurlu gün", "gökkuşağı renkli şemsiye", "köpek kuyruğunun peşinde dönüyor",
-    "zamanla büyüyen ağaç", "film çeken çocuk", "fildişi kolye", "fil dişi", "gorilla cam", "yunus emre", "yunus okula gidiyor", "bekçi köpeği", "kumdan kale", "hazine bakanı", "aslanlar uyuyor", "iki kedi kavga ediyor", "taklacı güvercin", "kedi ağaca tırmanıyor",
+    "Selin annesini kurtarıyor", "Köpek kurtaran çocuk", "Kapıyı açan rüzgâr", "Arı kovanı bulan ayı", "Selçuk'ta deve güreşi", "zamanla büyüyen ağaç", "film çeken çocuk", "fildişi kolye", "fil dişi", "gorilla cam", "yunus emre", "yunus okula gidiyor", "bekçi köpeği", "kumdan kale", "hazine bakanı", "aslanlar uyuyor", "iki kedi kavga ediyor", "taklacı güvercin", "kedi ağaca tırmanıyor",
   ]) assert.equal(yontemBilgisi(konu), "", konu);
 });
