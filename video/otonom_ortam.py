@@ -115,6 +115,7 @@ _KELIME = {
     "firtina": r"thunder(?:storms?|claps?)?|lightning|storm|stormy|rainstorms?|hurricane|typhoon|tempest",
     "yagmur": r"rain(?:s|y|fall|drops?)?|it(?:'s| is| was) (?:still |now )?raining|downpour|drizzl\w+",
     "dalga": r"sea|seas|bosph?orus|ocean|seaside|seashore|shoreline|surf|beach|harbou?r|coast|coastal (?:\w+ )?(?:village|town|cliffs?|rocks|waters|path)"
+             r"|seaports?|(?:busy|old|ancient|medieval|fishing|trading|bustling|stone|wooden|small|foggy) ports?(?! (?:hole|authority|wine|city councils?)\b)|port of (?!(?:call|entry)\b)\w+|(?<!river )wharf|(?<!river )wharves"
              r"|tidal waves?|(?:crashing|massive|giant|huge|towering) waves?|english channel"
              r"|(?:high|gr[ae]y|dark|black|cold|icy|foam(?:y|ing)|choppy|rolling|rough|stormy),? (?:(?:high|gr[ae]y|dark|black|cold|icy|foam(?:y|ing)|choppy|rolling|rough|stormy|green|blue|and) ){0,2}waves(?! (?:hair|on (?:his|her|their|its) (?:head|shoulders?))\b)"
              r"|(?<!heat )(?<!sound )(?<!shock )(?<!radio )(?<!light )(?<!energy )waves (?:\w+ly )?(?:(?:crash|lap|slap|slam|pound|batter|toss|splash|smash)\w*|(?:break|roll|rise|swell|surge)\w* (?:in|on|onto|over|under|beneath|around|against|along|above|toward\w*)\b(?! (?:his|her|their) (?:[\w-]+ )?(?:hair|shoulders?|forehead|face|back|neck)\b))",
@@ -129,7 +130,7 @@ _KELIME = {
             rf"|(?:roaring|crackling|blazing|(?<!ly )lit|glowing|burning) (?:[\w-]+ )?{_OCAK}|{_OCAK}(?: (?:is|was|already|freshly|now))* lit(?! by\b)|{_OCAK}(?:(?!\b{_ISIK}\b)[^.;]){{0,40}}?\b{_YANAR}"
             rf"|(?:fire|flames?|logs|embers) (?:[\w-]+ ){{0,4}}in (?:the|a|his|her|their) (?:[\w-]+ ){{0,2}}{_OCAK}"
             rf"|(?:fire|flames|logs) (?:\w+ly )?(?:burns?|crackles?|roars?|blazes?|glows?|flickers?){_MECAZ}|(?:glowing|burning) (?:coals|embers)"
-            rf"|(?:glowing|burning|blazing|roaring) (?:forge|furnace)|(?:a|the|his|her|their|old|stone|smith's) forge(?:(?!\b{_ISIK}\b)[^.;]){{0,40}}?\b(?:{_YANAR}|coals)|{_BUYUK_YANGIN}",
+            rf"|(?:glowing|burning|blazing|roaring) (?:forge|furnace)|(?:a|an|the|his|her|their|old|stone|smith's|small|iron|brick|coal|open|village|blacksmith's) forge(?:(?!\b{_ISIK}\b)[^.;]){{0,40}}?\b(?:{_YANAR}|coals)|{_BUYUK_YANGIN}",
     "ruzgar": _ESINTI + r"|mountain (?:pass|peak|ridge|summit|slope|top|path|trail|ledge)s?|mountainside|mountaintop|cliffs?|canyon|gorge|chasm|ravine|deserts?|dunes"
               r"|steppe|tundra|glaciers?|above the clouds|(?:through|across) the (?:open )?sky|hot[- ]air balloon(?:'s)? (?:basket|flight|flies|drifts|floats|rises|high|above|over)",
 }
@@ -172,7 +173,7 @@ _ESKI_SEHIR = re.compile(r"\b(?:medieval|ancient|old town|old city|cobble\w*|vic
 _KENT_ADI = (r"(?:streets?|alley(?:way)?s?|lanes?|(?:town|city|market|main|central|stone|paved|old|public|village) squares?|plazas?|piazzas?|city|town|medina|kasbah|citadel|quarters?|neighbou?rhoods?)"
              r"(?! (?:halls?|council|car|bus|hotel|hospital|office|apartment|map|model|guard)\b)")
 _KENT = re.compile(rf"\b(?:old|ancient|medieval|historic(?:al)?|walled|fortified|ottoman|roman|byzantine|renaissance)(?:,? (?!(?:on|in|at|by|of|with|near|and|across|down|along|from|the|an?)\b)[\w-]+){{0,3}} {_KENT_ADI}\b"
-                   rf"|\bstone (?:[\w-]+ )?(?:streets?|alley(?:way)?s?|lanes?|city|town|quarter)\b|(?=.*\b(?:cobble\w*|(?:stone|sandstone|limestone|whitewashed|adobe|mud-?brick|half-timbered) (?:[\w-]+ )?houses)\b).*\b{_KENT_ADI}\b", re.I | re.S)
+                   rf"|\bcaravanserais?\b|\bstone (?:[\w-]+ )?(?:streets?|alley(?:way)?s?|lanes?|city|town|quarter)\b|(?=.*\b(?:cobble\w*|(?:stone|sandstone|limestone|whitewashed|adobe|mud-?brick|half-timbered) (?:[\w-]+ )?houses)\b).*\b{_KENT_ADI}\b", re.I | re.S)
 _KENTSIZ = re.compile(r"\b(?:neon\w*|skyscrapers?|high-rises?|traffic|cars?|taxis?|tram\w*|modern|futuristic|cyberpunk|sunken|flooded|submerged|ruin\w*|war-torn|apocalyp\w*|zombies?|floating|flying|sky-city|cloud city|alien|elven"
                       r"|underground|subterranean|buried|burn\w*|storm\w*|battle|siege|abandoned|ghost|graves?|tombs?|desert)\b"
                       # sokağa bakan dükkân ya da eve giren kişi: sahne artık içeridedir
@@ -184,7 +185,8 @@ _ACIKLIK = re.compile(r"\b(?:(?<!silicon )(?<!uncanny )valleys?(?! (?:girls?|of 
     r"|(?:vast|endless|open|flat|frozen|snowy|icy|barren|grassy|green|empty|windmill|desolate) (?:[\w-]+ )?plains?(?!-)(?! (?!(?:at|with|under|in|on|where|full|beneath|below|covered|dotted|near|by|of|and|that|as|during|stretch\w*)\b)\w)|(?:snow|ice) ?fields?(?! of\b)|(?:snowy|snow-covered|icy|frozen) (?:[\w-]+ )?(?:fields?|hills?|hilltops?|mountains?|landscape|wilderness)"
     r"|(?:frozen|icy) (?:[\w-]+ )?(?:sea|ocean|bay)(?! (?:food|water)\b)|ice floes?|pack ice|icebergs?|(?:sky|cloud)[- ]city|city (?:in|above|among) the (?:sky|clouds)"
     r"|(?:ant)?arctic|(?:floating|flying|sky) (?:[\w-]+ )?islands?|islands? (?:floating|hovering|drifting) (?:[\w-]+ )?(?:in|above|over|among)|(?:northern|polar|southern) lights|aurora"
-    r"|dunes?"
+    r"|dunes?|(?:great |half-built |unfinished |stepped )?pyramids?(?! (?:schemes?|charts?|of (?:boxes|cans|cups|books|crates|glasses|oranges|fruit)|scale|scales)\b)|sphinx"
+    r"|(?:city|fortress|fortification|castle|citadel) walls?(?! (?:art|paper|clock|lamp|map|calendar)\b)"
     r"|hilltops?|(?:on|atop) (?:top of )?(?:a|an|the) (?:(?!grassy|green)[\w-]+ )?(?:hill|mountain)(?! (?:of|bikes?|goats?|lions?)\b)|ruins of (?:a|an|the) (?:[\w-]+ ){0,2}(?:temple|castle|city|fortress|monastery|palace|village|town|kingdom)"
     r"|(?:western|frontier) (?:[\w-]+ )?(?:towns?|streets?)|(?:wild|old) west (?:towns?|streets?)|tumbleweeds?|battlements?|ramparts?"
     r"|(?:top of|atop) (?:a|an|the) (?:[\w-]+ ){0,3}(?:towers?|walls?|crane|mast|bridge|dam|skyscraper|building)(?! of\b)|(?:suspension|rope|hanging) bridges?|viaducts?"
