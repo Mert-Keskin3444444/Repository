@@ -81,3 +81,14 @@ def test_dogru_alanla_konusma_metni_islenir(sm):
     """speech ile gönderilen metin kabul edilir ve TTS ön sesi tetiklenecek şekilde req'e taşınır."""
     req = sm.GenerateRequest(prompt="bir adam kameraya bakıyor", speech="Merhaba, hoş geldiniz", voice="erkek")
     assert req.speech == "Merhaba, hoş geldiniz" and sm._ses_bekleniyor(req)
+
+
+def test_ses_tinisi_chip_grid_tum_profilleri_kapsar(sm):
+    """KK #305 onay notu (17 Ara): #315'in eklediği enerjik_erkek/enerjik_kadin profilleri
+    chip listesinde eksik kalmıştı — eksiklik hata değil ama drift riski. Artık ui.py'nin
+    ses-tini-grid'i ses_profilleri.PROFILLER'daki her anahtarı içerdiği test edilir."""
+    import ses_profilleri
+    ui = (RUNPOD / "ui.py").read_text(encoding="utf-8")
+    izgara = ui[ui.index('id="ses-tini-grid"'):ui.index("</div>\n    </div>", ui.index('id="ses-tini-grid"'))]
+    chip_degerleri = set(re.findall(r'voice-chip[^"]*"\s+data-val="(\w+)"', izgara))
+    assert set(ses_profilleri.PROFILLER) <= chip_degerleri
