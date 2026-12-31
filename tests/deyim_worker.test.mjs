@@ -26,7 +26,7 @@ test("deyim anlamıyla anlatılır, hayvanı ve eşyası konu sayılmaz", () => 
   assert.equal(deyimsiz("Yaşlı balıkçı ağını çeker"), "Yaşlı balıkçı ağını çeker");
   for (const x of ["Timsah gözyaşları döken politikacı", "Akrep burcu falcı", "Ailenin kara koyunu eve dönüyor", "Bir taşla iki kuş vuran esnaf", "Kurt gibi acıkan çocuk"]) assert.equal(hayvanSatiri(x), "", x);
   assert.match(hayvanSatiri("Timsahtan kaçan balıkçı"), /crocodile/);
-  assert.equal(yontemBilgisi("Yılan hikâyesine dönen dava"), "");
+  assert.match(yontemBilgisi("Yılan hikâyesine dönen dava"), /yüksek kürsüde hâkim/);
   assert.ok(yontemBilgisi("Yılan çölde ilerliyor"));
 });
 
