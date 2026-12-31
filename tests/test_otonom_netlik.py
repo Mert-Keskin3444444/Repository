@@ -11,7 +11,8 @@ sys.path[:0] = [str(KOK / "video"), str(KOK / "video/runpod")]
 
 import otonom_kareler as k  # noqa: E402
 import otonom_uretim as u  # noqa: E402
-from otonom_netlik import (agir_is, ayak_renkli, ayakkabili, boynuzlu, dokmeden, DERIN, cizilir, elinde_kalir, genc_yuz, giyen, havadaki_el, havuz_disinda, hayvan_izi, hayvanla_yuz_yuze, iki_yuz, koyu_gri, kucakta_oturan, netlestir, pantolonlu, renk_notu,  # noqa: E402
+from otonom_netlik import (agir_is, ayak_renkli, ayakkabili, boynuzlu, dokmeden, DERIN, cizilir, elinde_kalir,  # noqa: E402
+                           genc_yuz, giyen, havadaki_el, havuz_disinda, hayvan_izi, hayvanla_yuz_yuze, iki_yuz, koyu_gri, kucakta_oturan, netlestir, pantolonlu, renk_notu, tirmanan,  # noqa: E402
                            su_halkasi, takili_esya, tam_boy, tozsuz, virgullu, yasiyla_anilan, yatan_kalir)
 
 BULANIK = re.compile(r"shallow|blur|bokeh|out[- ]of[- ]focus|soft[- ]focus|tilt[- ]shift|rack focus", re.I)
@@ -668,3 +669,26 @@ def test_hayvana_sokulanin_yuz_cekimi_ikisini_gosterir(olay, yeni):
     bas = "A woman in her 20s, wearing a blue blouse. A warm room. Second character: the grey cat, a slim tabby cat with white paws. "
     assert hayvanla_yuz_yuze(bas + olay) == bas + (yeni or olay)
     assert hayvanla_yuz_yuze(bas.replace("the grey cat, a slim tabby cat", "the boy, a small boy") + olay).endswith(olay)
+
+
+_KIRMIZILI = "A tall man in a red coat. A windy cliff"
+_GERI_KAMERA = "Three-quarter front tracking shot showing the whole face, moving back in front of {} at walking speed, eye-level."
+
+
+@pytest.mark.parametrize("olay,onu,yeni", [
+    ("He climbs the wooden scaffolding of the winged machine toward the cliff edge.", "him", "on the wooden scaffolding, the camera rising slowly with him."),
+    ("She climbs up the rope ladder, her hair wet.", "her", "both hands and both feet on the rope ladder, the camera rising slowly with her."),
+    ("The boy climbs down the old oak tree.", "him", "on the old oak tree, the camera sinking slowly with him."),
+    ("The cat climbs the tree trunk.", "it", "all its feet on the tree trunk, the camera rising slowly with it."),
+])
+def test_dik_seye_tirmananin_onunden_yurunmez(olay, onu, yeni):
+    """Uçan makinenin iskelesine tırmanan, yürüyüş kamerasıyla iki kişi çizildi: biri tırmanıyor, biri kameraya yürüyordu (193. deneme)."""
+    y = tirmanan(f"{_KIRMIZILI}. {olay} {_GERI_KAMERA.format(onu)} Real film. ||| {_KIRMIZILI}. He sits.")
+    assert f"{olay} Medium wide shot from the side, eye-level, " in y and yeni in y and "walking speed" not in y and y.endswith(f"Real film. ||| {_KIRMIZILI}. He sits.")
+
+
+@pytest.mark.parametrize("olay", ["He climbs the stone stairs to the tower.", "He climbs the snowy hill toward the wall.", "He climbs into the machine.", "He walks to the ladder.",
+                                  "He climbs the mountain path between rock walls.", "He climbs the rope bridge."])
+def test_yuruyerek_cikanin_kamerasi_kalir(olay):
+    metin = f"{_KIRMIZILI}. {olay} {_GERI_KAMERA.format('him')}"
+    assert tirmanan(metin) == metin
