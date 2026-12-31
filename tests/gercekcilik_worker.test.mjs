@@ -1090,3 +1090,11 @@ test("finaldeki yoldaşı ikinci söz dost diye önceden söylemez; başka bir d
   assert.ok(!sizar("Kalas çatırdadı, keçi yarı yolda durdu!"));
   assert.ok(!sizar("Kızın tek dostu kalasın üstünde titriyordu!", "Aslında kalas, çobanın evinin son kirişiydi"));
 });
+
+test("bütün bedenle itilen taş avuç içi kadar yazılmaz; yuvaya itilen küçük taş ve cepteki eşya kalır", () => {
+  const film = (ilk, nesne = { ad: "the stone", tarif: "a single, ancient sandstone fragment, weathered and cracked, about the size of a palm" }) => olc({ ...paket({ karakter: "A man in his late thirties, salt-and-pepper hair, wearing a dark brown leather jacket and dark trousers", dunya: "A mountain pass at night. The bridge lies on the left", nesne }),
+    sahneler: [ilk, `He looks at ${nesne.ad}, jaw set. Medium wide shot, 35mm lens`, `He walks away from ${nesne.ad}. Medium wide shot, 35mm lens`].map((x, i) => ({ yer: "", ara: "", seslendirme: paket().sahneler[i].seslendirme, prompt: x })) }, "macera", "Çakıl dağ geçidindeki taşı iter").sahneler[0].prompt;
+  assert.match(film("He pushes the trembling stone, his shoulders tense. Medium wide shot, 35mm lens"), /Key object: the stone, a single, ancient sandstone fragment, weathered and cracked\./);
+  assert.match(film("He pushes the stone into the slot, his shoulders tense. Medium wide shot, 35mm lens"), /about the size of a palm/);
+  assert.match(film("He grips the stone in one hand. Medium wide shot, 35mm lens"), /about the size of a palm/);
+});
