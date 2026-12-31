@@ -11,8 +11,8 @@ sys.path[:0] = [str(KOK / "video"), str(KOK / "video/runpod")]
 
 import otonom_kareler as k  # noqa: E402
 import otonom_uretim as u  # noqa: E402
-from otonom_netlik import (agir_is, ayakkabili, boynuzlu, dokmeden, DERIN, cizilir, genc_yuz, havadaki_el, havuz_disinda, hayvan_izi, iki_yuz, koyu_gri, netlestir, pantolonlu, renk_notu,  # noqa: E402
-                           su_halkasi, takili_esya, tozsuz)
+from otonom_netlik import (agir_is, ayak_renkli, ayakkabili, boynuzlu, dokmeden, DERIN, cizilir, genc_yuz, havadaki_el, havuz_disinda, hayvan_izi, iki_yuz, koyu_gri, netlestir, pantolonlu, renk_notu,  # noqa: E402
+                           su_halkasi, takili_esya, tam_boy, tozsuz, virgullu)
 
 BULANIK = re.compile(r"shallow|blur|bokeh|out[- ]of[- ]focus|soft[- ]focus|tilt[- ]shift|rack focus", re.I)
 
@@ -489,3 +489,60 @@ def test_agir_isi_birlikte_yapanlarin_hepsi_karede():
     y = cizilir(f"{KISI} The two friends haul the fishing boat onto the beach. Medium two-shot, handheld. ||| {KISI} He looks at the sea. Close-up shot.")
     assert "the whole boat and every character in the frame, seen in profile, the characters on the ground outside the boat." in y
     assert y.endswith("He looks at the sea. Close-up shot.")                       # öteki sahne değişmez
+
+
+@pytest.mark.parametrize("eski,yeni", [
+    ("a linen shirt, dark brown wool trousers, and worn leather boots", "a linen shirt, dark brown wool trousers, and worn brown leather boots"),   # 21:00 videosu, 31 Aralık
+    ("a khaki uniform and polished combat boots", "a khaki uniform and polished black combat boots"),
+    ("a red raincoat and rubber boots", "a red raincoat and dark green rubber boots"),
+    ("a green hoodie, blue jeans and running shoes", "a green hoodie, blue jeans and grey running shoes"),
+    ("a pair of leather sandals and a white tunic", "a pair of brown leather sandals and a white tunic"),
+    ("dark trousers tucked into tall leather boots", "dark trousers tucked into tall brown leather boots"),
+])
+def test_rengi_yazmayan_ayakkabiya_renk_yazilir(eski, yeni):
+    assert ayak_renkli(f"A boy of ten, wearing {eski}. A shed.") == f"A boy of ten, wearing {yeni}. A shed."
+
+
+@pytest.mark.parametrize("metin", [
+    "A woman, wearing a blue dress and black leather boots. A street.",
+    "A man, wearing boots of black leather and a hat. A street.",
+    "A woman in her twenties, wearing a tutu and ballet slippers. A stage.",
+    "A tabby cat wearing tall leather boots. A castle.",                           # insan değil
+    "A man, wearing a red scarf and leather boots. A hall. He pulls on his black boots.",      # olay rengini söylüyor
+    "A boy of ten, wearing a linen shirt. The water laps at his boots.",
+])
+def test_ayakkabinin_rengi_yazili_ya_da_belirsizse_dokunulmaz(metin):
+    assert ayak_renkli(metin) == metin
+
+
+def test_ayakkabinin_rengi_her_sahnede_ayni_yazilir():
+    kisi = "A boy of ten, wearing a linen shirt, grey trousers and worn leather boots."
+    y = cizilir(f"{kisi} A shed. He opens the door. Medium shot. ||| {kisi} A shed. He runs. Close-up shot.")
+    assert y.count("worn brown leather boots") == 2 and cizilir(y) == y
+
+
+def test_noktali_boy_olcusu_tarifi_bolmez():
+    """b5t229ac (31 Aralık 09:00): "about 1.78 m tall" tarifi "1." yerinde kesti, ne renk notu silindi ne ayakkabıya bakıldı."""
+    kisi = ("A man in his mid-forties, about 1.78 m tall, wearing a charcoal work shirt with a bright green leather strap across his chest, sturdy dark denim trousers, and scuffed leather work boots; "
+            "his only distinct hue is the green strap.")
+    y = cizilir(f"{kisi} An attic. He lifts the beam. Medium shot.")
+    assert y.startswith("A man in his mid-forties, about 178 cm tall, wearing a charcoal work shirt with a bright green leather strap across his chest, sturdy dark denim trousers, "
+                        "and scuffed brown leather work boots. An attic.")
+    assert cizilir(y) == y
+
+
+@pytest.mark.parametrize("eski,yeni", [
+    ("a 1.8-meter-tall woman", "a 180-cm-tall woman"), ("a girl, 1.2 metres tall", "a girl, 120 cm tall"), ("a robot, 2.05m tall", "a robot, 205 cm tall"),
+    ("the clock says 5.30 minutes", None), ("a 1.4 mm gap", None), ("a 12.5 m wall", None), ("shot at f/1.8, mid-morning", None)])
+def test_boy_olcusu_santim_yazilir(eski, yeni):
+    assert tam_boy(eski) == (yeni or eski)
+
+
+@pytest.mark.parametrize("eski,yeni", [
+    ("A girl, wearing a blue jersey, navy shorts, and white sneakers; she wears a worn leather bracelet on her wrist. A hall.",
+     "A girl, wearing a blue jersey, navy shorts, and white sneakers, a worn leather bracelet on her wrist. A hall."),
+    ("A boy, wearing a red coat; he wears a green hat. A yard.", "A boy, wearing a red coat and a green hat. A yard."),
+    ("A boy, slender; he wears a green hat. A yard.", "A boy, slender; he wears a green hat. A yard."),
+])
+def test_noktali_virgulden_sonraki_giysi_siralamaya_girer(eski, yeni):
+    assert virgullu(eski) == yeni
