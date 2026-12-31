@@ -349,11 +349,13 @@ From the screens below, choose ONE small improvement to an existing screen: a cl
 ${SOZLUK}
 Reply with one line only, in Turkish: FIKIR: which screen (its command) and exactly what should be written there`;
 const YENI_FIKIR_YONERGESI = `You are the Telegram bot's own developer. With this bot the owner makes short AI videos for YouTube, TikTok and Instagram. The owner is not technical and wants few, simple, really useful things.
-Invent ONE small new feature the bot does not have yet, that saves the owner time or helps the channel grow. It lives on its own screen and may write a daily or weekly message. It can only read the queue, produced videos (title, length, status, minutes, cost, date), views per video, daily subscriber totals and the publishing plan, ask the owner questions, keep its own small record, write text with AI and search the web. It cannot start pods, spend money, publish, delete or change videos.
+Invent ONE small new feature the bot does not have yet, that saves the owner time or helps the channel grow. Its screen shows ONE list or ONE number, nothing more: a feature with three parts never gets finished. It lives on its own screen and may write a daily or weekly message. It can only read the queue, produced videos (title, length, status, minutes, cost, date), views per video, daily subscriber totals and the publishing plan, ask the owner questions, keep its own small record, write text with AI and search the web. It cannot start pods, spend money, publish, delete or change videos.
 ${SOZLUK}
 Reply with one line only, in Turkish: FIKIR: what it is called, what its screen shows, and when it writes by itself`;
 /** Botun kendi fikriyle ekleyeceği özellik bu sayıda durur: geri kalan yer Mert'in isteklerinindir. */
 const KENDI_FIKRI_SINIRI = 8;
+// 31 Aralık 2026: "en çok etkileşim alan 5 video, öne çıkan yorumlar ve önerilen yanıtlar" fikri iki hakkı yaktı. Özellik yorumu ve beğeniyi okuyamaz.
+const OKUYAMADIGI = /yorum|beğeni|etkileşim|tıklan|izlenme süre|izleyici(?:nin|lerin) (?:yaş|ülke)/;
 
 /** Botun kendi fikri; yoksa "". yeniOzellik: küçük iyileştirme yerine yeni özellik. zevk: Mert'in beğendiği ve geri aldığı eski fikirler. */
 export async function fikirBul({ dosyalar, sor, gecmis, zevk = {}, yeniOzellik = false }) {
@@ -368,9 +370,14 @@ export async function fikirBul({ dosyalar, sor, gecmis, zevk = {}, yeniOzellik =
     return [...adlar.slice(bas), ...adlar.slice(0, bas)].slice(0, 5).map((a) => `SCREEN ${a}:\n${metinleri(ekranlar[a].mesajlar)}`).join("\n\n");
   })();
   const liste = (x) => (x || []).join("\n").slice(0, 1200) || "-";
-  const { metin } = await sor([
+  const mesajlar = [
     { role: "system", content: yeni ? YENI_FIKIR_YONERGESI : FIKIR_YONERGESI },
     { role: "user", content: `${bilgi}\n\nTHE OWNER LIKED THESE, think in this direction:\n${liste(zevk.begenilen)}\n\nTHE OWNER REMOVED THESE, nothing similar:\n${liste(zevk.istenmeyen)}\n\nALREADY TRIED, choose something else:\n${liste(gecmis)}` },
-  ]);
-  return (String(metin || "").match(/FIKIR:\s*(.+)/)?.[1] || "").replace(/[*`_]/g, "").trim().slice(0, 400);
+  ];
+  const oku = ({ metin }) => (String(metin || "").match(/FIKIR:\s*(.+)/)?.[1] || "").replace(/[*`_]/g, "").trim().slice(0, 400);
+  const ilk = oku(await sor(mesajlar)), olmaz = (x) => yeni && x.toLocaleLowerCase("tr").match(OKUYAMADIGI)?.[0];
+  if (!olmaz(ilk)) return ilk;
+  // Yapılamayacak fikre kod yazdırmak üç hak yakar, yenisini sormak bir hak
+  const ikinci = oku(await sor([...mesajlar, { role: "assistant", content: `FIKIR: ${ilk}` }, { role: "user", content: `The bot cannot read that ("${olmaz(ilk)}"). Choose another feature that uses only the data listed above. One line: FIKIR: ...` }]));
+  return olmaz(ikinci) ? "" : ikinci;
 }
