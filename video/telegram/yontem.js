@@ -54,7 +54,7 @@ const YONTEMLER = [
   [["çan(?:ı|ın|a)?", "kum(?:u|la)?", "yığ\\p{L}*|yüksel\\p{L}*"], null, "Çan kum yığınının tepesinde durur; yığın yükseldikçe çan da yükselir ve en sonunda kulenin hizasına gelir."],
   [["çark(?:ın|ının)?\\s+iç\\p{L}*", "yürü\\p{L}*|döndür\\p{L}*"], null, "Çark adamdan birkaç kat büyük, tahta bir tekerlektir; kahraman onun içinde, altta yürür, çark döner, kendisi aynı yerde kalır."],
   [["kaya(?:yı|nın|ya)?", "tahta\\p{L}*|takoz\\p{L}*", "çak(?:ar|ıp|arak|tığı)"], null, "Tahta takozlar kayanın çatlağına çakılır, üstlerine su dökülür; çatlak boydan boya açılır, kaya iki parça olur. Kaya patlamaz."],
-  [["küp(?:ü|ünü|ün)?", "kenar\\p{L}*", "dön\\p{L}*|çevir\\p{L}*|yuvarla\\p{L}*"], null, "Küp göğüs boyundadır; kahraman onu biraz yana eğip alt kenarının üstünde döndüre döndüre ilerletir, küp yere yatmaz."],
+  [["küp(?:ü|ünü|ün)?", "kenar\\p{L}*", "dön\\p{L}*|çevir\\p{L}*|yuvarla\\p{L}*"], null, "Küp göğüs boyundadır; kahraman onu biraz yana eğip alt kenarının üstünde döndüre döndüre ilerletir, küp yere yatmaz; kapıya varınca eşiğin yanında dik durur."],
   [["(?:devril|yıkıl)\\p{L}*\\s+ağa[cç]\\p{L}*|ağacı", "eşe[ğk]\\p{L}*", "halat\\p{L}*|ip(?:le|i)?", "çek\\p{L}*|kaldır\\p{L}*|sürükle\\p{L}*"], null, "Halatın bir ucu devrilmiş ağaca, öteki ucu eşeğin göğüs kayışına bağlıdır; eşek yürüdükçe ağaç yolun kenarına sürüklenir."],
   [["araba\\p{L}*", "uçurum\\p{L}*", "taş\\p{L}*\\s+(?:yığ|koy|doldur)\\p{L}*", "sark\\p{L}*|asılı|dengele\\p{L}*|koltu\\p{L}*"], null, "Arabanın önü boşlukta, arka tekerlekleri yerdedir; kahraman dışarıda, arabanın arkasındadır, taşları arka koltuğa koydukça araba geriye yaslanır, içerideki ondan sonra iner."],
   // yükseklik, uçurum
