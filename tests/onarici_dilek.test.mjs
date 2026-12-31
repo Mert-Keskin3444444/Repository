@@ -1,7 +1,7 @@
 // Mert'in küçük isteklerinde doğru yazılmış kod boşuna geri çevrilmemeli; tehlikeli kod yine geri çevrilmeli.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { beklenenGeldi, istekYap, kaybolan, ozellikDene } from "../tools/onarim/gelistir.mjs";
+import { beklenenGeldi, fikirBul, istekYap, kaybolan, ozellikDene } from "../tools/onarim/gelistir.mjs";
 import { dosyalariOku, ekranlariCek, kopyada } from "../tools/onarim/is.mjs";
 import { sinirla, sozTekrari } from "../tools/onarim/kapi.mjs";
 
@@ -108,6 +108,19 @@ test("botun kendi fikri ekranı bakiyesiz hâliyle de çizer, satırın simgesin
   assert.match(simgesiz.denemeler[0].neden, /simgesi \(💰\) kayboldu/);
   assert.match(cift.denemeler[0].neden, /"para" sözü bir hâlde iki kez/);
   assert.match(gizliCift.denemeler[0].neden, /bakiye okunamazken aynı söz art arda iki kez yazıyor: "para: para"/);
+});
+
+test("botun yeni özellik fikri okuyamadığı şeyi isterse kod yazılmadan bir kez yenisi sorulur, yine olmazsa vazgeçilir", async () => {
+  const bul = async (yeniOzellik, ...yanitlar) => {
+    const sorulan = [], sor = async (m) => (sorulan.push(m.at(-1).content), { metin: `FIKIR: ${yanitlar[sorulan.length - 1]}` });
+    return [await fikirBul({ dosyalar: dosyalar, sor, gecmis: [], yeniOzellik }), sorulan];
+  };
+  const kotu = "Haftalık Etkileşim Özeti, en çok etkileşim alan 5 videoyu, öne çıkan yorumları ve önerilen yanıtları listeler.", iyi = "Haftanın Videosu, bu hafta en çok izlenen videoyu gösterir, pazar akşamı yazar.";
+  const [secilen, sorulan] = await bul(true, kotu, iyi);
+  assert.deepEqual([secilen, sorulan.length], [iyi, 2]);
+  assert.match(sorulan[1], /cannot read that \("etkileşim"\)/);
+  assert.equal((await bul(true, kotu, kotu))[0], "");
+  assert.deepEqual([(await bul(true, iyi))[1].length, (await bul(false, "/yorumlar ekranında yorum sayısı yazsın"))[1].length], [1, 1]); // var olan ekranın iyileştirmesi süzülmez
 });
 
 test("kodu yazan ekranın o anki hâlini, kayıttaki değerleri ve çağrılan yardımcıları görür; istek yer sorusunun sonundadır", async () => {
