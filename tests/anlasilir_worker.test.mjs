@@ -1697,7 +1697,7 @@ test("ondalık sayı cümleyi bölmez: 1.78 m tam sayı olur, diyafram ve kadraj
   for (const [a, b] of [
     ["a heavy iron gate, about 1.78 m tall, stands shut.", "a heavy iron gate, about 178 cm tall, stands shut."], ["a 1.5-meter plank", "a 150-cm plank"], ["a 1.9-metre-tall man", "a 190-cm-tall man"], ["Close-up shot, 85mm lens at f/1.8, soft light.", "Close-up shot, 85mm lens, soft light."],
     ["wide frame, 2.39:1 aspect ratio, dusk", "wide frame, dusk"], ["about 1.200 people", "about 1200 people"], ["a 2.5 ton stone", "a 3 ton stone"], ["a 0.3 inch needle", "a 1 inch needle"],
-    ["He turns 35 in 1953. The clock shows 12.", "He turns 35 in 1953. The clock shows 12."], ["35mm film grain, 24 frames.", "35mm film grain, 24 frames."],
+    ["He turns 35 in 1953. The clock shows 12.", "He turns 35 in 1953. The clock shows 12."], ["35mm film grain, 24 frames.", "35mm film grain, 24 frames."], ["He arrives at 09.30.", "He arrives at 09:30."], ["The clock shows 9.05.", "The clock shows 9:05."], ["The T4 bus stops at 2.50 meters.", "The T4 bus stops at 250 cm."],
   ]) assert.equal(ondaliksiz(a), b);
   const p = cumleliYaz(film("He pushes the gate, 1.78 m tall. The hinge breaks.", { dunya: "A yard with a wall 2.4 m high", ikinci: { ad: "the guard", tarif: "a man 1.9 m tall" } }));
   assert.equal(m(p), "He pushes the gate, 178 cm tall. The hinge breaks.");
@@ -1742,6 +1742,9 @@ test("bacakları olmayan yürümez, görmeyen bakmaz, duymayan duymaz; başkası
   assert.equal(e(JACK, "Babun Jack, James Wide'ın yanında raylı arabayı iterek ilerler.", "İşaretçi James Wide ve babun Jack"), null);
   for (const [k, o, ad] of [["Kör müzisyen piyano çalıyor", "Kör müzisyen, salondaki kalabalığa bakar."], ["Sağır çocuk davul çalıyor", "Çocuk davulun sesini duyunca güler.", "Çocuk"], ["Tekerlekli sandalyedeki kız basketbol oynuyor", "Kız potaya doğru koşar.", "Genç kız Elif"], ["Tek kollu balıkçı ağ çekiyor", "Balıkçı iki eliyle ağa asılır.", "Balıkçı"]]) assert.ok(e(k, o, ad), o);
   for (const [k, o, ad] of [["Kör müzisyen piyano çalıyor", "Müzisyenin kızı ona bakar."], ["Kör bir adam denizi ilk kez görüyor", "Adam denize bakar.", "Kör adam"], ["Kör bıçak bileyen usta", "Usta bıçağa bakar.", "Usta"], ["Sağır çocuk davul çalıyor", "Sağır çocuk elini davula koyup titreşimi hisseder.", "Çocuk"], ["Tekerlekli sandalye yapan usta", "Usta atölyede yürür.", "Usta"], ["Protez bacaklı koşucu", "Koşucu pistte koşar.", "Koşucu"], ["Felçli adam ve köpeği", "Köpek koşar.", "Felçli adam ve köpek"], ["Kör kuyuya düşen çocuk", "Çocuk yukarı bakar.", "Çocuk"]]) assert.equal(e(k, o, ad), null, o);
+  // Görmeyen adamdır, köpeği görür; "kör eder" ve "sağır olmadan" kişi anlatmaz (958 denetimi).
+  for (const [k, o, ad] of [["Kör adamın köpeği yolu bulur", "Köpek yolu görür.", "Rehber köpek Karabaş"], ["Kör adamın köpeği yolu bulur", "Köpek yolu görür."], ["Kör kadının kızı resim yapıyor", "Kız annesine bakar.", "Küçük kız"], ["Sağır çocuğun annesi", "Anne sesi duyar.", "Anne"], ["Güneş gözlerini kör eder", "Adam göğe bakar.", "Adam"], ["Besteci sağır olmadan önce", "Besteci sesi duyar.", "Besteci"], ["Sağır edici patlama", "İşçi patlamayı duyar.", "İşçi"]]) assert.equal(e(k, o, ad), null, `${k}: ${o}`);
+  for (const [k, o, ad] of [["Kör adamın köpeği yolu bulur", "Adam yola bakar.", "Kör adam"], ["Kör kadın resim yapıyor", "Kadın resme bakar."]]) assert.ok(e(k, o, ad), o);
 });
 
 test("geniş çekim karede kim varsa onu adıyla ister: babunun sahnesinde yüz ve iki el istenmez (188. deneme)", () => {
