@@ -3,6 +3,8 @@
  * Buradaki kurallar paketi modele giderken tek okumada anlaşılır hâle getirir. Hepsi 31 Aralık 09:00 denemesinin (b5t229ac, "Kenan sel sularında")
  * kareleriyle bulundu: canlıdaki bütün kurallar o pakette hiçbir kusur görmemişti. Tanınmayan metinde hiçbiri bir şey yapmaz.
  */
+import { BEL_USTU } from "./mantik.js";
+
 const cumleler = (x) => String(x || "").split(/(?<=[.!?])\s+/).filter(Boolean);
 const buyuk = (x) => x.charAt(0).toUpperCase() + x.slice(1);
 const her = (p, f) => ({ ...p, sahneler: p.sahneler.map((x, i) => (x && typeof x.prompt === "string" ? { ...x, prompt: f(x.prompt, i, x) } : x)) });
@@ -221,7 +223,30 @@ export const kayissiz = (p) =>
     : { ...her(dolu(p) ? p : { ...p, sahneler: [] }, (m) => m.replace(/\b(the|his|her)\s+((?:\w+\s+)?)(?:strap|sash|harness)\b/gi, "$1 $2scarf")), ...(dolu(p) ? {} : { sahneler: p.sahneler }), karakter: p.karakter.replace(KAYIS, "$1wool scarf around $2 neck") };
 
 /** paketDogrula bu sırayla uygular: önce olmayan şeyler düşer, sonra kalan metin ölçülür. */
-export const ANLASILIR = [dusuncesiz, sessiz, kayipEsya, olcusuz, sadeEsya, yerindekiAski, kayissiz, dogruKat, suSeviyesi, kucaktaki, ulasilanEl, aletiElinde, tavanYukarida, vurulanKarede];
+// "He pulls the grandfather and the dog close on the sand, one arm around each of them ... Waist-up medium shot" (98. deneme): ayakta duran adamın kolu yerdeki köpeğe
+// yetişmez, köpek göğüs boyunda çizilir. Çocuğa ve hayvana sarılan diz çöker; yetişkine sarılan ayaktadır, hayvan bacağına yaslanır ve çekim dize iner.
+const SARILAN_HAYVAN = "dog|puppy|hound|wolf|goat|sheep|lamb|fox|cat";
+const IKISINE = new RegExp(`^(.*?)\\s+(?:pulls|draws|gathers|holds)\\s+(the\\s+(?:[\\w-]+\\s+){0,3}?[\\w-]+)\\s+and\\s+(the\\s+(?:[\\w-]+\\s+){0,3}?[\\w-]+)\\s+close(\\s+(?:on|in|at|by)\\s+the\\s+[^,.;]{3,40})?,\\s+one\\s+arm\\s+around\\s+each(?:\\s+of\\s+them)?\\s*\\.$`, "i");
+const TEKINE = new RegExp(`^(he|she)\\s+(pulls|draws|gathers|holds)\\s+(the\\s+(?:(?!and\\b)[\\w-]+\\s+){0,3}?(?:${SARILAN_HAYVAN}))\\s+close(\\s+on\\s+the\\s+[^,.;]{3,40})(,[^.;]+)?\\.$`, "i");
+const HAYVAN_SONU = new RegExp(`\\b(?:${SARILAN_HAYVAN})$`, "i"), KUCUK_KISI = /\b(?:boy|girl|child|kid|son|daughter|grandson|granddaughter|grandchild|toddler)$/i;
+const COKTU = /\b(?:kneel\w*|knelt|crouch\w*|squat\w*|sits?|sitting|seated|on (?:his|her|their|one) knees?|on all fours|lower(?:s|ing) (?:him|her)self)\b/i; // "the backpack lies nearby" eşyadır
+export const yerdekineSarilan = (p) => !dolu(p) ? p : her(p, (metin) => {
+  if (COKTU.test(metin)) return metin;
+  const c = cumleler(metin), bas = String(p.karakter || "").split(",")[0], onun = /\b(?:woman|girl|lady)\b/i.test(bas) ? "her leg" : /\b(?:man|boy)\b/i.test(bas) ? "his leg" : "their legs";
+  let genis = false;
+  const yeni = c.map((x) => {
+    const tek = x.match(TEKINE);
+    if (tek) return `${tek[1]} kneels${tek[4]}, ${tek[2].toLowerCase().replace(/s$/, "ing")} ${tek[3]} close${tek[5] || ""}.`;
+    const iki = x.match(IKISINE);
+    if (!iki || HAYVAN_SONU.test(iki[2]) === HAYVAN_SONU.test(iki[3])) return x;
+    const [hayvan, kisi] = HAYVAN_SONU.test(iki[2]) ? [iki[2], iki[3]] : [iki[3], iki[2]], yer = iki[4] || "";
+    if (KUCUK_KISI.test(kisi) && !/\b(?:boy|girl|child)\b/i.test(bas)) return `${iki[1]} kneels${yer}, pulling ${kisi} and ${hayvan} close, one arm around each of them.`;
+    genis = true;
+    return `${iki[1]} pulls ${kisi} into a hug${yer}, and ${hayvan} leans against ${onun}.`;
+  });
+  return yeni.every((x, i) => x === c[i]) ? metin : genis ? yeni.join(" ").replace(BEL_USTU, (x) => `${/^[A-Z]/.test(x) ? "M" : "m"}edium wide`) : yeni.join(" ");
+});
+export const ANLASILIR = [dusuncesiz, sessiz, kayipEsya, olcusuz, sadeEsya, yerindekiAski, kayissiz, dogruKat, suSeviyesi, kucaktaki, ulasilanEl, aletiElinde, tavanYukarida, vurulanKarede, yerdekineSarilan];
 
 // "Zaman daralıyor ve" diye biten söz, altyazıda ve seste yarım kalır. Üç noktayla bilerek kesilen söz durur.
 const ASILI = /[,\s]+(?:ve|veya|ya da|fakat|çünkü|ama)\s*(?:\.(?!\.)|!|$)/iu;
@@ -258,4 +283,4 @@ export const kurtarilmayan = (amac, olaylar) => {
   const son = String((olaylar || []).at(-1) || ""), k = son.toLocaleLowerCase("tr");
   return KURTARIR.test(String(amac || "").toLocaleLowerCase("tr")) && TEHLIKE_ICI.test(k) && KURTULAN.test(k) && !CIKIYOR.test(k) ? son : "";
 };
-export const ANLASILIR_KURALLARI = [KURTARIR, TEHLIKE_ICI, KURTULAN, CIKIYOR, String(kurtarilmayan), ...ANLASILIR.map(String), KAYIP_ESYA, RENK_SOZU, String(renksiz), DUSUNCE, DUSUNURKEN, YORUM, HISSI, BASKIN, DERINLIK.join(), SIG, SIG_ZEMIN, SUYU_YANDA, BASAN_YER, KURUDA, CIKAR, KATLAR.join(), USTUNDE_KISI, RESIMLI_ESYA, RENK, OLCU_SOZU, RAKAM_BOY, SES_PARCASI, TAKILAN, UZANAN_EL, KUCUK, YETISKINI_CEKER, KUCAKTA, COCUK_ADI, KAYIS, ASILAN, ALET, ISLAK_BAS, VURUR, HEDEF, SAVRULAN, ALETSIZ, TAVAN_YANDA, HAVUZ, ASILI, String(sozuBitir), SU_TR, YIKINTI, MAHSUR_TR, String(anlasilirSatiri), ASAGI_CEKER, SUDA_GUVENLI, String(tersineKurtaran)].map(String);
+export const ANLASILIR_KURALLARI = [SARILAN_HAYVAN, IKISINE, TEKINE, HAYVAN_SONU, KUCUK_KISI, COKTU, KURTARIR, TEHLIKE_ICI, KURTULAN, CIKIYOR, String(kurtarilmayan), ...ANLASILIR.map(String), KAYIP_ESYA, RENK_SOZU, String(renksiz), DUSUNCE, DUSUNURKEN, YORUM, HISSI, BASKIN, DERINLIK.join(), SIG, SIG_ZEMIN, SUYU_YANDA, BASAN_YER, KURUDA, CIKAR, KATLAR.join(), USTUNDE_KISI, RESIMLI_ESYA, RENK, OLCU_SOZU, RAKAM_BOY, SES_PARCASI, TAKILAN, UZANAN_EL, KUCUK, YETISKINI_CEKER, KUCAKTA, COCUK_ADI, KAYIS, ASILAN, ALET, ISLAK_BAS, VURUR, HEDEF, SAVRULAN, ALETSIZ, TAVAN_YANDA, HAVUZ, ASILI, String(sozuBitir), SU_TR, YIKINTI, MAHSUR_TR, String(anlasilirSatiri), ASAGI_CEKER, SUDA_GUVENLI, String(tersineKurtaran)].map(String);

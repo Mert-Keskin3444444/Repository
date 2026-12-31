@@ -197,6 +197,16 @@ test("dünyanın hedefine giden sahne içeride sayılmaz, final taşınmaz; elde
   assert.match(yaz("He lifts the long oar over the seats", "the long oar", "man-high").metin, /man-high/);
 });
 
+test("açılmamış kapıyı iten sahne kapının önündedir; açıldıktan sonraki ve başka kapıdaki sahne kendi yerinde kalır", () => {
+  // 98. deneme: arkeolog ikinci sahnede kapıya omuz veriyor, kapı üçüncü sahnede açılıyordu; ikinci sahne kapının ardındaki geçitte yazılmıştı.
+  const KENT = "Ancient ruins of a desert city, sandy ground with scattered limestone pebbles, weathered sandstone walls. The ancient stone gate stands on the right, the vast desert expanse lies on the left. Pale blue midday sky, dry dusty air with fine sand";
+  const yaz = (iki, uc = "He heaves the gate open, his shoulders dropping") => olc({ ...paket({ dunya: KENT }), sahneler: [["", "He drops the empty backpack onto the sandy ground and lunges toward the ancient stone gate"], ["Inside the narrow stone passage", iki], ["", uc]]
+    .map(([yer, x]) => ({ yer, ara: "", seslendirme: "Arkeolog kapıyı omzuyla itti ve durmadan yüklendi!", prompt: `${x}. Fine dust drifts past his face. Waist-up medium tracking shot, 35mm lens.` })) }, "macera", "Arkeolog eski kent kapısını omzuyla iter").sahneler[1].prompt;
+  assert.match(yaz("He pushes against the heavy gate with his entire weight, back bending hard"), /Ancient ruins of a desert city/);
+  for (const x of ["He pushes the gate wide open and steps through, back bending hard", "He walks along the wall, his palm on the cold stone", "He pushes against the wooden door with his shoulder, back bending hard"]) assert.match(yaz(x), /Inside the narrow stone passage/, x);
+  assert.match(yaz("He pushes against the heavy gate with his entire weight", "He sits on the sandy ground, his shoulders dropping"), /Inside the narrow stone passage/);
+});
+
 test("dünyada anılan kıyının yanı ayrı yer değildir, uzaktakinin yanı ayrıdır; köprü kol boyunda yazılmaz", () => {
   const yaz = (yer, dunya) => olc({ ...paket({ dunya, nesne: { ad: "the log bridge", tarif: "a thick charred wooden log with peeling bark, roughly arm-long" } }), sahneler: [["", "He runs through the smoke"], [yer, "He crawls over the log bridge, shoulders shaking"], ["", "He drags the wet branch over the stones, back bending"]]
     .map(([y, x]) => ({ yer: y, ara: "", seslendirme: "Adam yanan ormandan nehre doğru durmadan koştu!", prompt: `${x}. Ash drifts past his face. Waist-up medium tracking shot, 35mm lens.` })) }, "doga", "Adam orman yangınından kaçar");

@@ -517,7 +517,7 @@ test("kahramanın yanına çöktüğü hayvan ara sahneden düşmez, 'iki mahzun
   const finali = son("Adamlar tilkiyi güvenle yukarı çeker.");
   assert.match(finali, /\. He and the second hunter pull the fox upward onto the stable stone ground/);
   assert.ok(finali.includes("the second hunter, a younger man in his 20s") && finali.includes("Third character: the fox, "), finali);
-  assert.match(son("Adamlar tilkiyi kucaklar.", "He pulls the fox close on the stone floor, one arm around the shivering animal"), /He and the second hunter pull the fox close on the stone floor, their arms around the shivering animal/);
+  assert.match(son("Adamlar tilkiyi kucaklar.", "He pulls the fox close on the stone floor, one arm around the shivering animal"), /He and the second hunter kneel on the stone floor, pulling the fox close, their arms around the shivering animal/);
   for (const x of [son("Avcılardan biri tilkiyi yukarı çeker."), son("Avcı tilkiyi yukarı çeker."), son("Adamlar tilkiyi yukarı çeker.", undefined, "yaşlı avcı ve tilki"), son("Adamlar tilkiyi yukarı çeker.", "He pulls the fox upward with his brother, alone on the ledge"), son("Adamlar atkılarıyla tilkiyi örter.", "He pulls the yellow scarf from his neck, covering the fox"), son("Adamlar tilkiyi kucaklar.", "He lifts the fox against his chest, eyes glistening")]) assert.ok(!/He and the second hunter pull/.test(x), x);
   for (const kim of ["yaşlı avcı", "iki av tüfeği"]) assert.match(film(isler, kim).sahneler[0].prompt, /(?:The first hunter|He) runs/, kim);
 });

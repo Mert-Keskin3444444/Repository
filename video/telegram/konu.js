@@ -76,7 +76,7 @@ export const HAMLELER = [
   "orman yangınının önüne kendi ateşini yakar; büyük yangın yakacak bir şey bulamayınca durur",
   "alevler çevresini sarınca nehre koşmaz, yangının yakıp geçtiği siyah toprağa sığınır",
   "çatlayan buzda koşmaz, yüzüstü uzanıp sürünür; ağırlığı yayılınca buz onu taşır",
-  "ince buzdaki köpeğe yürüyerek değil, yere yatırdığı merdivenin üstünde sürünerek ulaşır",
+  "ince buzdaki köpeğe, buzun üstüne boylu boyunca yatırdığı merdivenin üstünde sürünerek ulaşır",
   "buzun ortasında sıkışan tekneyi kurtarmak için önündeki buzu testereyle kesip denize kanal açar",
   "buzlu yokuşta kaymamak için çizmesinin üstüne yün çorap geçirir",
   "kaygan buzda yürüyemeyen atının nallarına çuval parçaları bağlar",
@@ -128,7 +128,7 @@ export const HAMLELER = [
   "kıyıda kalan yunusun üstüne ıslak çarşaf örter, güneşe karşı kendi bedeniyle gölge yapar",
   "ağaçtan inemeyen kediyi tutmaya çalışmaz, dala uzun bir halı asar",
   "ekmekler yetişsin diye sönen fırını kendi sandalyesiyle yakar",
-  "uçuruma sarkan arabadan hemen inmez, önce arka koltuğa taş yığıp dengeler",
+  "uçuruma sarkan arabadaki adamı hemen indirmez, önce arka koltuğa taş yığıp arabayı dengeler",
 ];
 // Denemenin şartıyla (takim.js DENEME_KONUSU) rastgele yöntem yan yana gelince konu saçmalıyordu: "eski kentin taş zemininde buz tutan deliğe merdiven serip
 // köpeğe doğru sürünür" (31 Aralık). Şartın işi o yerde, o kişilerle gerçekten yapılabilen TEK iştir. kisi: yapay zekâ susarsa konu bunlardan kurulur.

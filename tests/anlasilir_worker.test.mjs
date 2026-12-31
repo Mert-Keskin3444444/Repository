@@ -1,7 +1,7 @@
 // Görüntü modeline giden metin tek okumada anlaşılır mı? Örnekler 31 Aralık 09:00 denemesinin (b5t229ac, "Kenan sel sularında") kendi metnidir.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { aletiElinde, anlasilirSatiri, dogruKat, dusuncesiz, kayipEsya, kayissiz, kucaktaki, kurtarilmayan, olcusuz, renksiz, sadeEsya, sessiz, sozuBitir, suSeviyesi, tavanYukarida, tersineKurtaran, ulasilanEl, vurulanKarede, yerindekiAski } from "../video/telegram/anlasilir.js";
+import { aletiElinde, anlasilirSatiri, dogruKat, dusuncesiz, kayipEsya, kayissiz, kucaktaki, kurtarilmayan, olcusuz, renksiz, sadeEsya, sessiz, sozuBitir, suSeviyesi, tavanYukarida, tersineKurtaran, ulasilanEl, vurulanKarede, yerdekineSarilan, yerindekiAski } from "../video/telegram/anlasilir.js";
 import { hamleCekirdegi, HAMLELER, karisikKonu, YALIN_KONU } from "../video/telegram/konu.js";
 
 const ADAM = "A man in his mid-forties, lean and weathered, dark brown eyes, short graying hair, wearing a faded charcoal work shirt, dark denim trousers and scuffed brown leather work boots";
@@ -203,4 +203,16 @@ test("kurtarılacak kişi son sahnede kuyunun dibinde, enkazın altında bırak�
   // Kurtarma olmayan filmde suyun altındaki, mağaranın içindeki kişi yerindedir.
   for (const [amac, son] of [["Dalgıç kadın batık gemide inci arar", "Kadın suyun altında istiridyeyi açar ve inciyi görür."], ["İki arkadaş mağarada mahsur kalan altını arar", "Adam mağaranın içinde sandığın üstünde oturur."], ["Arkeolog mührü kurtarır", "Mühür enkazın altında parlar."]]) assert.equal(kurtarilmayan(amac, [son]), "", son);
   assert.equal(kurtarilmayan(undefined, undefined), "");
+});
+
+test("ayakta duran adamın kolu yerdeki köpeğe yetişmez: çocuğa ve köpeğe diz çöküp sarılır, yetişkinin yanında köpek bacağına yaslanır", () => {
+  // 98. deneme: "Arkeolog, dedesi ve köpeği", son sahne bel üstü çekimdi, köpek göğüs boyunda çizilirdi.
+  const f = (x, karakter = "A man in his late 30s, muscular build") => m(yerdekineSarilan(film(x, { karakter })));
+  assert.equal(f("The gate swings wide. He pulls the grandfather and the dog close on the sand, one arm around each of them. The empty backpack lies nearby. Waist-up medium shot, tracking shot."), "The gate swings wide. He pulls the grandfather into a hug on the sand, and the dog leans against his leg. The empty backpack lies nearby. Medium wide shot, tracking shot.");
+  assert.equal(f("The first warrior pulls the second warrior and the wolf close, one arm around each of them.", "A woman in her 30s"), "The first warrior pulls the second warrior into a hug, and the wolf leans against her leg.");
+  assert.equal(f("The old fisherman pulls the grandson and the lead dog close on the boat, one arm around each of them."), "The old fisherman kneels on the boat, pulling the grandson and the lead dog close, one arm around each of them.");
+  assert.equal(f("He pulls the lead dog close on the stone floor, one arm around the shivering animal. Waist-up medium shot."), "He kneels on the stone floor, pulling the lead dog close, one arm around the shivering animal. Waist-up medium shot.");
+  // Kahramanın kendisi çocuksa ikinci çocuğa ayakta sarılır.
+  assert.equal(f("He pulls the dog and the second boy close, one arm around each of them.", "A boy, ten years old"), "He pulls the second boy into a hug, and the dog leans against his leg.");
+  for (const x of ["He kneels and pulls the boy and the dog close, one arm around each of them.", "The robot pulls the boy and the girl close on the sandy bank, one arm around each of them.", "She pulls the lamb into her chest.", "She holds the cat close, her gaze drifting to a photograph.", "He holds the lantern and the dog leash close, one arm around each of them."]) assert.equal(f(x), x);
 });
