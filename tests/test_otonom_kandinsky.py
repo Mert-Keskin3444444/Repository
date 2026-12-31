@@ -635,6 +635,16 @@ def test_yerinde_durup_aletle_vuranda_kamera_kilitlenir(tmp_path):
     assert [k.KILIT in x.lower() for x in m] == [True, False, False] and "tracking" not in m[0] and "Blow after blow lands on the wooden beam" in m[0]
 
 
+def test_yandaki_kisinin_yuzu_klip_metninde(tmp_path):
+    olay = "Second character: Ali, a boy of nine wearing a cap. He mends the old net. Ali holds the lantern. Medium shot."
+    m, tek = _metinler(tmp_path, [olay, "He mends the old net. Medium shot."])
+    assert "The man's eyes stay on what his hands are doing." in m and "turned down toward the work" in m
+    assert m.count("Ali's face stays turned toward the man's hands from start to end.") == 1 and m.count(k.MEKAN) == 1
+    assert "Ali" not in tek
+    ses = {"kisi": {"kim": "kahraman", "ses": "erkek_genc1", "ad": ""}, "soz": "Gel.", "satir": 0, "sira": 0, "ses": "a.wav"}
+    assert "Ali's face stays" not in _metinler(tmp_path, [olay, "He sits."], konusma=[ses])[0]
+
+
 def test_konusanin_yuzu_baska_yere_donmez(tmp_path):
     """Konuşanın nereye baktığını konuşma metni yazar; olaydaki bakış onunla çelişmesin."""
     ses = {"kisi": {"kim": "kahraman", "ses": "erkek_genc1", "ad": ""}, "soz": "Gel.", "satir": 0, "sira": 0, "ses": "a.wav"}

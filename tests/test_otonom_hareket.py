@@ -425,13 +425,35 @@ DOKUMACI = "An elderly woman in her seventies, slight and stooped, wearing a lon
 def test_yaninda_biri_varken_de_isine_bakar(eylem, bakis):
     """Bakış yalnız tek kişilik sahnede yazılıyordu; üç kişilik karede işi yapan kişinin yüzü kameraya kalıyordu."""
     c = oh._cumleler(eylem)
-    beklenen = " ".join([c[0], f"Her eyes stay on {bakis}.", *c[1:]]) if bakis else eylem
+    beklenen = " ".join([c[0], f"{'The elderly woman' + chr(39) + 's' if c[0][:3] == 'The' else 'Her'} eyes stay on {bakis}.", *c[1:]]) if bakis else eylem
     assert oh._bakisli(eylem, eylem, DOKUMACI, False, ["yusuf", "boy", "emine"]) == beklenen
 
 
 def test_yanindakinin_adlari():
     assert oh._anilanlar("Yusuf, an 8-year-old boy with curly brown hair.", DOKUMACI) == ["yusuf", "boy"]
     assert oh._anilanlar("Emine, a woman in her thirties.", DOKUMACI) == ["emine"]           # "the woman" kahramanın kendisi de olabilir
+
+
+_ALI = "Second character: Ali, a boy of nine wearing a cap."
+
+
+@pytest.mark.parametrize("sahne, beklenen", [
+    ("Second character: the grandson, a boy of six with short brown hair. Third character: the goat, a sturdy white goat. The man lifts the grandson into his arms, the grandson's small hands clutching "
+     "the goat's fur as they step off the plank together.", " The grandson's face stays turned toward the man from start to end."),
+    (f"{_ALI} He repairs the wheel. Ali hands him the hammer.", " Ali's face stays turned toward the man's hands from start to end."),
+    (f"{_ALI} He holds the lamp while Ali sews the torn sail.", " Ali's face stays turned down toward the work from start to end."),
+    (f"{_ALI} Third character: Emine, a woman in her thirties. He kneads the dough beside them.", " Ali and Emine keep their faces turned toward the man's hands from start to end."),
+    ("Second character: Hasan, a man in his seventies with a white beard. He gives Hasan the letter.", " Hasan's face stays turned toward the man from start to end."),
+    (f"{_ALI} He repairs the wheel. Ali looks at the road.", None),
+    (f"{_ALI} He walks beside Ali through the market.", None),
+    (f"{_ALI} He holds the gate. Ali runs across the yard.", None),
+    ("Second character: the dog, a small black dog. He repairs the wheel. The dog sits beside him.", None),
+    ("He repairs the wheel.", None)])
+def test_yandaki_kisinin_yuzu_kameraya_donmez(sahne, beklenen):
+    """Metin yalnız kahramanın yüzünü anlatınca torun 12. saniyede kameraya döndü (31 Aralık, bipddbg3)."""
+    bas = "A man in his late thirties, sturdy build, wearing a long brown wool coat. An ancient courtyard."
+    s = f"{bas} {sahne} Medium shot. Film look."
+    assert oh.yandakilerin_yuzu([s, f"{bas} He sits on the steps. Wide shot. Film look."]).get(s) == beklenen
 
 
 @pytest.mark.parametrize("eylem, beklenen", [
@@ -442,6 +464,7 @@ def test_yanindakinin_adlari():
     ("She watches the kite rise.", ("the kite", "her")),
     ("Yusuf looks at her, and she looks at the bread.", ("the bread", "her")),
     ("Her eyes stay on Yusuf.", ("Yusuf", "her")),
+    ("The elderly woman's eyes stay on Yusuf. He smiles.", ("Yusuf", "The elderly woman's")),
     ("It watches the door.", ("the door", "its")),
     *[(x, None) for x in ("She turns and looks at the door.", "He glances at the clock.", "He looks up, eyes wide.", "She looks over her shoulder at the gate.", "The boy looks at the needle.", "He looks tired.",
                           "She lifts her head and looks at the sky.")]])
