@@ -1,7 +1,7 @@
 // Görüntü modeline giden metin tek okumada anlaşılır mı? Örnekler 31 Aralık 09:00 denemesinin (b5t229ac, "Kenan sel sularında") kendi metnidir.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { kacanaDogru, acilanYol, adsizEsya, adsizHayvan, adsizYavru, aletiElinde, ANLASILIR, anlasilirSatiri, asiliEl, ayagindaki, ayakkabili, ayaklaEzen, benzetmesiz, birlikteTutan, bosAlet, bosCikan, boslukAdi, boynundaki, catlaktakiCanli, cekenHayvan, cocukKadraji, cocukYaninda, cozulenKosum, cuvalBezi, davulDerisi, dizindekiIs, dogruKat, dolanEsya, dostaVuran, dovusKaresi, duranEsya, dururkenVerir, dusuncesiz, duzelenEsya, duzTas, eldekiBoyu, eldekiDurmaz, eldeKullanilan, esyaCikanKisi, fidanDestegi, gizliGoz, golgeKisi, golgeliYan, gomuluTandir, gorunmeyenVarlik, gorunmeyenYakin, gorunmeyenYoldas, gorusAcik, halDegisen, havalanan, havasizdaAcar, hayvaniTarifle, icineSigan, ikiKezYanda, ikiYerde, ipKalinligi, kalabalikYapar, kalanSuru, kalasKoprusu, kaldirilanYuk, kalpSozu, kapananDelik, karayaCeken, kayanGemi, kayanTekne, kayipEsya, kayissiz, kendiKumasi, kendindenKalan, kendiTasmasi, kendiYani, kirilanDunya, kirisikBelirmez, kokusuz, kosanaYetisen, kovalananKarede, kovalayanAraba, tersBinen, kucaktaki, kucaktanUzanan, kumesiz, kurtarilmayan, notsuz, numaraliKisi, olcusuz, olmayanUcurum, olumsuzsuz, ondekiTakip, orulenDal, pisenHamur, renkliEsya, renkNotsuz, renksiz, sadeEsya, sapindanTutan, sessiz, SIG_IS, sigCukur, sigDere, solanIleTaze, soyutHedef, sozuBitir, sudanKurtarilan, surenAtes, suruSuren, suSeviyesi, tasitKadraji, tavanYukarida, tehlikeyeAtan, tekBasina, tekKapi, tekKezOlcek, tekTasma, tekYon, tekYonluIsik, tepkiyiYaz, tersHediye, tersineKurtaran, tokmakla, ucluKadraj, ucOzne, ucurtmaIpi, ulasilanEl, ustUcuElde, ustundenAlinan, varilmayanYer, varlikKarede, vurulanKarede, yanlariUyan, yarimKalanIs, yerdekineSarilan, yeriDegisen, yerindeGeren, yerindekiAski, yerindenKalkan } from "../video/telegram/anlasilir.js";
+import { kapininOnu, kasabayaVaran, kacanaDogru, acilanYol, adsizEsya, adsizHayvan, adsizYavru, aletiElinde, ANLASILIR, anlasilirSatiri, asiliEl, ayagindaki, ayakkabili, ayaklaEzen, benzetmesiz, birlikteTutan, bosAlet, bosCikan, boslukAdi, boynundaki, catlaktakiCanli, cekenHayvan, cocukKadraji, cocukYaninda, cozulenKosum, cuvalBezi, davulDerisi, dizindekiIs, dogruKat, dolanEsya, dostaVuran, dovusKaresi, duranEsya, dururkenVerir, dusuncesiz, duzelenEsya, duzTas, eldekiBoyu, eldekiDurmaz, eldeKullanilan, esyaCikanKisi, fidanDestegi, gizliGoz, golgeKisi, golgeliYan, gomuluTandir, gorunmeyenVarlik, gorunmeyenYakin, gorunmeyenYoldas, gorusAcik, halDegisen, havalanan, havasizdaAcar, hayvaniTarifle, icineSigan, ikiKezYanda, ikiYerde, ipKalinligi, kalabalikYapar, kalanSuru, kalasKoprusu, kaldirilanYuk, kalpSozu, kapananDelik, karayaCeken, kayanGemi, kayanTekne, kayipEsya, kayissiz, kendiKumasi, kendindenKalan, kendiTasmasi, kendiYani, kirilanDunya, kirisikBelirmez, kokusuz, kosanaYetisen, kovalananKarede, kovalayanAraba, tersBinen, kucaktaki, kucaktanUzanan, kumesiz, kurtarilmayan, notsuz, numaraliKisi, olcusuz, olmayanUcurum, olumsuzsuz, ondekiTakip, orulenDal, pisenHamur, renkliEsya, renkNotsuz, renksiz, sadeEsya, sapindanTutan, sessiz, SIG_IS, sigCukur, sigDere, solanIleTaze, soyutHedef, sozuBitir, sudanKurtarilan, surenAtes, suruSuren, suSeviyesi, tasitKadraji, tavanYukarida, tehlikeyeAtan, tekBasina, tekKapi, tekKezOlcek, tekTasma, tekYon, tekYonluIsik, tepkiyiYaz, tersHediye, tersineKurtaran, tokmakla, ucluKadraj, ucOzne, ucurtmaIpi, ulasilanEl, ustUcuElde, ustundenAlinan, varilmayanYer, varlikKarede, vurulanKarede, yanlariUyan, yarimKalanIs, yerdekineSarilan, yeriDegisen, yerindeGeren, yerindekiAski, yerindenKalkan } from "../video/telegram/anlasilir.js";
 import { hamleCekirdegi, HAMLELER, karisikKonu, yakininYasi, YALIN_KONU } from "../video/telegram/konu.js";
 
 const ADAM = "A man in his mid-forties, lean and weathered, dark brown eyes, short graying hair, wearing a faded charcoal work shirt, dark denim trousers and scuffed brown leather work boots";
@@ -1380,4 +1380,26 @@ test("koşan hayvan olmayan kovalayan da karededir: zombi, ejderha, köpek balı
     assert.match(p.ikinci.tarif, tarif);
   }
   for (const konu of ["kaza adamı kovalıyor", "arıza çıkaran adam", "oyuncak robot çocuğu kovalıyor", "robot süpürge kediyi temizliyor"]) assert.equal(kovalananKarede(film, konu), film, konu);
+});
+
+test("olayı binanın önünde geçen sahne binanın içine, varılan kasaba ıssız yola çizilmez (180. deneme)", () => {
+  const film = (yer, olay, prompt) => ({ karakter: "A woman", dunya: "The desolate countryside. The path lies on the left, the distant town stands on the right.", sahneler: [{ olay: "yolda ilerler", yer: "", prompt: "She drives." }, { olay, yer, prompt }, { olay: "Bertha, annesinin şehrindeki kalabalığın önünde gururla durur.", yer: "", prompt: "She stands proudly beside the car as the crowd gathers." }] });
+  const YAKIT = "She pours the liquid into the fuel tank. Dust motes dance in the soft air of the shop. A wooden shelf is visible. Close-up shot.";
+  const p = kasabayaVaran(kapininOnu(film("Inside a small wooden pharmacy, dim and dusty", "Bir eczanenin önünde durup sıvıyı yakıt deposuna boşaltır.", YAKIT)));
+  assert.equal(p.sahneler[1].yer, "Elsewhere, on the street in front of the small wooden pharmacy");
+  assert.equal(p.sahneler[1].prompt, "She pours the liquid into the fuel tank. Close-up shot.");
+  assert.match(p.sahneler[2].yer, /^Elsewhere, on the main street of the town/);
+  const onu = (...x) => kapininOnu(film(...x)).sahneler[1].yer;
+  assert.equal(onu("Inside the cozy living room", "Evinin önünde arabasını yıkar.", "She washes the car."), "Elsewhere, on the street in front of the house");
+  for (const x of [
+    ["Inside the small bakery", "Fırının önündeki tezgâhta hamur açar.", "She rolls dough on the counter."],
+    ["Inside the small bakery", "Fırının önünde hamur açar.", "She rolls dough on the counter."],
+    ["Inside the house", "Evin önünde durur, sonra içeri girer.", "She opens the door."],
+    ["Inside the toy shop", "Dükkânın önünde oyuncak arabayı iter.", "She pushes the toy car."],
+    ["Inside the house", "Devin önünde titrer.", "She trembles."],
+  ]) assert.equal(onu(...x), x[0], x[1]);
+  const son = (olay, prompt = "She stands.") => { const f = film("", "yürür", "She walks."); f.sahneler[2] = { olay, yer: "", prompt }; return kasabayaVaran(f).sahneler[2].yer; };
+  assert.match(son("Kasabaya ulaşır ve kalabalık onu alkışlar."), /main street of the town/);
+  for (const o of ["Uzaktaki kasabaya doğru yürür.", "Köylüler onu alkışlar.", "Kasabaya bakar ve kalabalığı izler.", "Kasabaya varan yolunda ilerler."]) assert.equal(son(o), "", o);
+  assert.equal(son("Kasabaya ulaşır.", "She enters the town square."), "", "yeri sahnenin kendisi söylüyorsa varilanYer yazar");
 });

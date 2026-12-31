@@ -170,12 +170,22 @@ const CAG_DISI = [
   [1910, /\bflashlight\b/gi, "oil lantern"], [1905, /\bheadlights\b/gi, "brass lamps"], [1885, /\b(?:light\s*bulbs?|electric\s+(?:lights?|lamps?|bulbs?))\b/gi, "oil lamps"], [1885, /\bstreet\s?(?:lights?|lamps?)\b/gi, "oil street lamps"], [1890, /\bcardboard\b/gi, "wooden"], [1850, /\bconcrete\b/gi, "stone"],
 ];
 const MODERN = /\bmodern\s+(?=[a-z])/gi, ARABA_KOLU = /\b(?:steering\s+)wheel\b/gi;
+// 1888 filminde otomobil bir sahnede "three-wheeled vehicle", ötekinde "the machine" idi: her sahnede başka araba çizilir, ilk sahnede yalnız kadının yüzü görünürdü.
+const ILK_ARABA = /\b(?:the|her|his|an?)\s+(?:(?:three|four)-wheeled\s+|strange\s+|new\s+|open\s+|heavy\s+|old\s+|metal\s+|noisy\s+)*(?:motor\s?wagen|motor\s?car|automobile|vehicle|machine|car)\b(?!['’]s)/gi, KOSEDE_TEKER = /\bwheels?\b[^.]*\b(?:corner|edge)\b/i, SURER = /\bsteering\b|\b(?:drives|steers|jolts|rolls)\b/i, CEKIM = /\b(?:shot|close-?up|push-in|tracking)\b/i;
+const ilkAraba = (m, i) => {
+  if (!m.match(ILK_ARABA)) return m;
+  let kac = 0;
+  const c = m.split(/(?<=[.!?])\s+/).map((z) => (CEKIM.test(z) ? z : z.replace(ILK_ARABA, (w) => (kac++ ? "the motor carriage" : "the open three-wheeled motor carriage with thin spoked wheels, a high bench seat and no roof").replace(/^t/, w[0] === w[0].toUpperCase() ? "T" : "t"))));
+  if (i || !SURER.test(m)) return c.join(" ");
+  return [...c.filter((z) => !CEKIM.test(z) && !KOSEDE_TEKER.test(z)), "Medium wide tracking shot from the front left, moving back at the same speed, eye-level, the motor carriage and its driver whole in the frame."].join(" ");
+};
 /** Görüntü paketi: çağında olmayan eşya o çağın eşyasına döner. Çağı bilinmeyen konuya dokunulmaz. */
 export const cagaUygun = (p, konu = "") => {
   const yil = cagYili(konu);
   if (yil === null || !Array.isArray(p?.sahneler)) return p;
+  const arabali = yil >= 1885 && yil < 1895 && /otomobil/.test(kucuk(konu)); // ilk otomobil üç tekerleklidir (louwmanmuseum.nl)
   const f = (x) => typeof x !== "string" ? x : CAG_DISI.reduce((t, [y, r, z]) => (yil < y ? t.replace(r, z) : t), yil < 1950 ? x.replace(MODERN, "") : x).replace(ARABA_KOLU, (w) => (yil < 1895 ? "upright steering crank" : w)).replace(/\b(a) (?=(?:oil|upright)\b)/gi, "$1n "), k = (y) => (y && typeof y === "object" ? { ...y, tarif: f(y.tarif), ad: f(y.ad) } : y);
-  const q = { ...p, karakter: f(p.karakter), dunya: f(p.dunya), ikinci: k(p.ikinci), ucuncu: k(p.ucuncu), nesne: k(p.nesne), sahneler: p.sahneler.map((x) => (x && typeof x === "object" ? { ...x, prompt: f(x.prompt), ara: f(x.ara) } : x)) };
+  const q = { ...p, karakter: f(p.karakter), dunya: f(p.dunya), ikinci: k(p.ikinci), ucuncu: k(p.ucuncu), nesne: k(p.nesne), sahneler: p.sahneler.map((x, i) => (x && typeof x === "object" ? { ...x, prompt: arabali ? ilkAraba(f(x.prompt), i) : f(x.prompt), ara: f(x.ara) } : x)) };
   return JSON.stringify(q) === JSON.stringify(p) ? p : q;
 };
 const DIREKSIYON = { "": "dümen kolu", u: "dümen kolunu", unu: "dümen kolunu", un: "dümen kolunun", unun: "dümen kolunun", a: "dümen koluna", una: "dümen koluna", da: "dümen kolunda", unda: "dümen kolunda" };
@@ -194,4 +204,4 @@ const YASANMIS_SOZU = "Bu olay GERÇEKTEN YAŞANDI.";
 /** Rivayet, efsane ve fıkra "gerçekten yaşandı" diye anlatılmaz. */
 export const rivayetce = (metin, olay) => (olay?.rivayet ? metin.replace(YASANMIS_SOZU, `Bu, ${olay.rivayet}.`).replace("bu olay gerçekten yaşandı", `bu, ${olay.rivayet}`).replace("Bu hikâye gerçek bir olaydan esinlendi, görüntüler", `Kaynak: ${olay.rivayet}. Görüntüler`) : metin);
 
-export const TANINAN_IZI = [String(cagYili), ESKI_CAG.join(), CAG_DISI.join(), MODERN, ARABA_KOLU, String(cagaUygun), JSON.stringify(DIREKSIYON), String(cagaUygunHikaye), JSON.stringify(TANINANLAR.map((x) => [x.ad, x.olgular, String(x.kalip), String(x.serbest)])), CAGLAR.map(String).join(), VARLIKLAR.map(String).join(), String(taninanOlay), String(SANILAN), String(BUGUNKU), String(BUGUNDEN), String(cagSatiri), String(cagGorunumu), String(rivayetce)].join();
+export const TANINAN_IZI = [String(cagYili), ESKI_CAG.join(), CAG_DISI.join(), MODERN, ARABA_KOLU, ILK_ARABA, KOSEDE_TEKER, SURER, CEKIM, String(ilkAraba), String(cagaUygun), JSON.stringify(DIREKSIYON), String(cagaUygunHikaye), JSON.stringify(TANINANLAR.map((x) => [x.ad, x.olgular, String(x.kalip), String(x.serbest)])), CAGLAR.map(String).join(), VARLIKLAR.map(String).join(), String(taninanOlay), String(SANILAN), String(BUGUNKU), String(BUGUNDEN), String(cagSatiri), String(cagGorunumu), String(rivayetce)].join();

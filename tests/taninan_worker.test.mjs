@@ -98,6 +98,10 @@ test("çağı bilinen konuda o çağda olmayan eşya kareye ve söze girmez; bug
   assert.equal(cagaUygun(film, "Kadın arabasıyla yola çıkıyor"), film);
   const temiz = { karakter: "A woman in a long dark dress", sahneler: [{ prompt: "She turns the crank.", ara: "" }] };
   assert.equal(cagaUygun(temiz, BENZ), temiz);
+  // Otomobil her sahnede aynı otomobildir, ilk sahnede bütün görünür.
+  const yol = cagaUygun({ karakter: "A woman", sahneler: [{ prompt: "She grips the steering lever as the three-wheeled vehicle jolts along. A single small wheel is visible in the lower corner. Waist-up medium shot." }, { prompt: "She stands beside the machine. The machine hums. Close-up shot of the car." }] }, BENZ).sahneler.map((x) => x.prompt);
+  assert.match(yol[0], /^She grips the steering lever as the open three-wheeled motor carriage with thin spoked wheels.* jolts along\. Medium wide tracking shot .* its driver whole in the frame\.$/);
+  assert.match(yol[1], /^She stands beside the open three-wheeled motor carriage with .*\. The motor carriage hums\. Close-up shot of the car\.$/);
   assert.match(cagaUygun(film, "Titanik batıyor").sahneler[0].prompt, /steering wheel/, "1912'de direksiyon vardır");
   assert.deepEqual(cagaUygunHikaye({ a: "Eczane poşetindeki şişe, direksiyonunu tutar, plastik şişe" }, BENZ), { a: "Eczane sepetindeki şişe, dümen kolunu tutar, cam şişe" });
   assert.deepEqual(cagaUygunHikaye({ a: "Eczane poşetindeki şişe" }, "Kadın eczaneye gidiyor"), { a: "Eczane poşetindeki şişe" });

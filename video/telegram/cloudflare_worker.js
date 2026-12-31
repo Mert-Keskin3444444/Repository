@@ -2053,7 +2053,7 @@ function yerleriKur(sahneler, dunya, karakter, ikinciler, kisiler = karakter) {
   const LAMBA = /\b(?:lamps?|lanterns?|candles?|bulbs?|neon|ceiling|windows?|fire\w*|torch\w*)\b/i;
   const gok = (cumlele(dunya).find((c) => GOK.test(c) && (/\b(?:sky|skies|clouds?|overcast)\b/i.test(dunya) || !(IC_MEKAN.test(dunya) || IC_DUNYA.test(dunya)))) || "").replace(/[.\s]+$/, "")
     // "The sky is a pale, freezing grey with swirling snow": ilk parça yüklemiyle birlikte düşünce geriye "freezing grey with swirling snow" kalıyordu.
-    .replace(/^The\s+sky\s+is\s+(?:an?\s+)?((?:(?:very|pale|dark|clear|deep|bright|light|heavy|dull|flat|cold|freezing|icy|hazy|misty|dusty|soft|warm|cloudless|cloudy|muted|faded|stormy|overcast|gr[ea]y|blue|black|white|orange|golden|pink|purple|violet|red|amber|slate|charcoal|steel|leaden),?\s*)+?)(?=\s+with\b|\s*$|,\s+(?:with|and|the|an?)\b)/i, (_, x) => `under ${/^[aeiou]/i.test(x) ? "an" : "a"} ${x.trim()} sky`)
+    .replace(/^The\s+sky\s+is\s+(?:an?\s+)?((?:(?:very|pale|dark|clear|deep|bright|light|heavy|dull|flat|cold|freezing|icy|hazy|misty|dusty|soft|warm|cloudless|cloudy|muted|faded|stormy|overcast|gr[ea]y|blue|black|white|orange|golden|pink|purple|violet|red|amber|slate|charcoal|steel|leaden),?\s*)+?)(?=\s+with\b|\s*$|,\s+(?:with|and|the|an?|casting|filled|heavy)\b)/i, (_, x) => `under ${/^[aeiou]/i.test(x) ? "an" : "a"} ${x.trim()} sky`)
     // "A heavy grey sky hangs low, filled with driving rain": yüklemli parça düşünce kıyı "filled with driving rain" kalıyordu.
     .replace(/^(An?\s+(?:[\w-]+,?\s+){1,5}sky)\s+(?:hangs|looms|stretches|spreads)(?:\s+(?:low|above|overhead))*(?:\s+over\s+the\s+[\w-]+)?(?=\s*(?:,|$)|\s+(?:heavy\s+)?with\b)/i, (_, x) => `under ${x[0].toLowerCase()}${x.slice(1)}`)
     .replace(/,\s+filled\s+with\s+(?=(?:[\w-]+\s+){0,2}(?:rain|snow|sleet|hail|fog|mist)\b)/i, ", in ")
@@ -2095,7 +2095,7 @@ function yerleriKur(sahneler, dunya, karakter, ikinciler, kisiler = karakter) {
     const kendisi = (y) => !kapali(y) && [...yerAdi(y)].some((k) => adi.has(k) && !/^(?:misty|foggy|snowy|rainy|sandy|rocky|dusty|open|wide|narrow|deep|high|low|quiet|empty|abandoned)$/.test(k));
     // Dışarıda geçen filmde kendi odasının eşyasını anan sahne taşınmaz: üç ayrı yer, sokağın ortasındaki yataktan iyidir.
     const disarida = !kapali(dunya.split(/[.;]/)[0]) || (DIS_YER.exec(yerMetni(dunya)) || []).some((k) => sonAdi(k, yerMetni(dunya))), kalir = (y, i) => {
-      if (/^Elsewhere, at the bottom of the deep \w+ well/.test(y)) return true;
+      if (/^Elsewhere, at the bottom of the deep \w+ well|^Elsewhere, on the (?:street in front|main street) of the /.test(y)) return true; // kapininOnu, kasabayaVaran: olayın kendi yeri
       // "Waist-deep in the water, he holds the golden vase" (91. deneme): güverteden denize atlayan, final diye beline kadar suyla güverteye konmaz.
       if (denizde(i)) return true;
       if (!disarida || !/^inside\b/i.test(y)) return false;
