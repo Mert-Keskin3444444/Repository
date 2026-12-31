@@ -1,7 +1,7 @@
 // Görüntü modeline giden metin tek okumada anlaşılır mı? Örnekler 31 Aralık 09:00 denemesinin (b5t229ac, "Kenan sel sularında") kendi metnidir.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { acilanYol, adsizEsya, adsizHayvan, adsizYavru, aletiElinde, ANLASILIR, anlasilirSatiri, asiliEl, ayagindaki, ayakkabili, ayaklaEzen, benzetmesiz, birlikteTutan, bosAlet, bosCikan, boslukAdi, boynundaki, catlaktakiCanli, cekenHayvan, cocukKadraji, cocukYaninda, cozulenKosum, cuvalBezi, davulDerisi, dizindekiIs, dogruKat, dolanEsya, dostaVuran, dovusKaresi, duranEsya, dururkenVerir, dusuncesiz, duzelenEsya, duzTas, eldekiBoyu, eldekiDurmaz, eldeKullanilan, esyaCikanKisi, fidanDestegi, gizliGoz, golgeKisi, golgeliYan, gomuluTandir, gorunmeyenVarlik, gorunmeyenYakin, gorunmeyenYoldas, gorusAcik, halDegisen, havalanan, havasizdaAcar, hayvaniTarifle, icineSigan, ikiKezYanda, ikiYerde, ipKalinligi, kalabalikYapar, kalanSuru, kalasKoprusu, kaldirilanYuk, kalpSozu, kapananDelik, karayaCeken, kayanGemi, kayanTekne, kayipEsya, kayissiz, kendiKumasi, kendindenKalan, kendiTasmasi, kendiYani, kirilanDunya, kirisikBelirmez, kokusuz, kosanaYetisen, kovalananKarede, kovalayanAraba, kucaktaki, kucaktanUzanan, kumesiz, kurtarilmayan, notsuz, numaraliKisi, olcusuz, olmayanUcurum, olumsuzsuz, ondekiTakip, orulenDal, pisenHamur, renkliEsya, renkNotsuz, renksiz, sadeEsya, sapindanTutan, sessiz, SIG_IS, sigCukur, sigDere, solanIleTaze, soyutHedef, sozuBitir, sudanKurtarilan, surenAtes, suruSuren, suSeviyesi, tasitKadraji, tavanYukarida, tehlikeyeAtan, tekBasina, tekKapi, tekKezOlcek, tekTasma, tekYon, tekYonluIsik, tepkiyiYaz, tersHediye, tersineKurtaran, tokmakla, ucluKadraj, ucOzne, ucurtmaIpi, ulasilanEl, ustUcuElde, ustundenAlinan, varilmayanYer, varlikKarede, vurulanKarede, yanlariUyan, yarimKalanIs, yerdekineSarilan, yeriDegisen, yerindeGeren, yerindekiAski, yerindenKalkan } from "../video/telegram/anlasilir.js";
+import { acilanYol, adsizEsya, adsizHayvan, adsizYavru, aletiElinde, ANLASILIR, anlasilirSatiri, asiliEl, ayagindaki, ayakkabili, ayaklaEzen, benzetmesiz, birlikteTutan, bosAlet, bosCikan, boslukAdi, boynundaki, catlaktakiCanli, cekenHayvan, cocukKadraji, cocukYaninda, cozulenKosum, cuvalBezi, davulDerisi, dizindekiIs, dogruKat, dolanEsya, dostaVuran, dovusKaresi, duranEsya, dururkenVerir, dusuncesiz, duzelenEsya, duzTas, eldekiBoyu, eldekiDurmaz, eldeKullanilan, esyaCikanKisi, fidanDestegi, gizliGoz, golgeKisi, golgeliYan, gomuluTandir, gorunmeyenVarlik, gorunmeyenYakin, gorunmeyenYoldas, gorusAcik, halDegisen, havalanan, havasizdaAcar, hayvaniTarifle, icineSigan, ikiKezYanda, ikiYerde, ipKalinligi, kalabalikYapar, kalanSuru, kalasKoprusu, kaldirilanYuk, kalpSozu, kapananDelik, karayaCeken, kayanGemi, kayanTekne, kayipEsya, kayissiz, kendiKumasi, kendindenKalan, kendiTasmasi, kendiYani, kirilanDunya, kirisikBelirmez, kokusuz, kosanaYetisen, kovalananKarede, kovalayanAraba, tersBinen, kucaktaki, kucaktanUzanan, kumesiz, kurtarilmayan, notsuz, numaraliKisi, olcusuz, olmayanUcurum, olumsuzsuz, ondekiTakip, orulenDal, pisenHamur, renkliEsya, renkNotsuz, renksiz, sadeEsya, sapindanTutan, sessiz, SIG_IS, sigCukur, sigDere, solanIleTaze, soyutHedef, sozuBitir, sudanKurtarilan, surenAtes, suruSuren, suSeviyesi, tasitKadraji, tavanYukarida, tehlikeyeAtan, tekBasina, tekKapi, tekKezOlcek, tekTasma, tekYon, tekYonluIsik, tepkiyiYaz, tersHediye, tersineKurtaran, tokmakla, ucluKadraj, ucOzne, ucurtmaIpi, ulasilanEl, ustUcuElde, ustundenAlinan, varilmayanYer, varlikKarede, vurulanKarede, yanlariUyan, yarimKalanIs, yerdekineSarilan, yeriDegisen, yerindeGeren, yerindekiAski, yerindenKalkan } from "../video/telegram/anlasilir.js";
 import { hamleCekirdegi, HAMLELER, karisikKonu, yakininYasi, YALIN_KONU } from "../video/telegram/konu.js";
 
 const ADAM = "A man in his mid-forties, lean and weathered, dark brown eyes, short graying hair, wearing a faded charcoal work shirt, dark denim trousers and scuffed brown leather work boots";
@@ -1331,4 +1331,27 @@ test("hayvanın rengi filmin kendi sözüdür, sürü tek tarif almaz; kovalayan
   assert.equal(kayanTekne(tek(dalga)).sahneler[0].prompt, dalga);
   assert.match(kayanTekne(tek("The heavy ship hulls roll down the steep hill. The sea is far below.")).sahneler[0].prompt, /^The heavy ship hulls slide on greased wooden logs down the steep hill\./);
   for (const x of ["Gemi kaptanı yere yuvarlanıyor", "Kayıkçı merdivenden yuvarlandı", "Gemici yuvarlanır"]) assert.equal(kayanGemi({ a: x }).a, x);
+});
+
+test("eşeğe ters binen kahraman her sahnede ters biner, hayvan bütün görünür; aynı eşek hem kişi hem eşya olmaz (166. deneme)", () => {
+  const KONU = "Nasreddin Hoca eşeğe ters biniyor", KAMERA = " Medium wide shot, eye-level, gentle push-in, the whole face and both hands in the frame.";
+  const film = { karakter: "A man in his 60s with a long white beard, a large round white turban", ikinci: null, nesne: { ad: "the small gray donkey", tarif: "a small gray donkey with coarse fur, short ears, and a thin dark tail" }, sahneler: [
+    { olay: "Nasreddin Hoca tozlu yolda insanların bakışlarını toplar.", prompt: `He rides the small gray donkey backward from right to left toward the dirt road. His face is turned toward the donkey's tail. Dust rises from the donkey's hooves.${KAMERA}` },
+    { olay: "Hoca istifini bozmadan ilerler.", prompt: `He sits atop the small gray donkey, facing the rear with a calm expression. Sunlight hits his weathered face.${KAMERA}` },
+    { olay: "Hoca arkadan gelenlere gülümser.", prompt: `He smiles warmly at the travelers coming from behind, sitting sideways on the small gray donkey.${KAMERA}` }] };
+  const p = tersBinen(film, KONU), m = p.sahneler.map((x) => x.prompt);
+  for (const x of m) {
+    assert.match(x, /^He rides the walking donkey seated backward, his back toward its head and his face toward its tail, as it walks from right to left\./);
+    assert.equal((x.match(/backward|sideways|facing the rear/g) || []).length, 1, x);
+  }
+  assert.match(m[0], /Two villagers in brown robes stand at the roadside and stare at him\. Medium wide tracking shot from the side.*the donkey and its rider whole in the frame\.$/);
+  assert.doesNotMatch(m[1], /villagers/, "olayda bakan yoksa eklenmez");
+  assert.match(m[2], /He smiles warmly at the travelers coming from behind\. Close-up shot from behind the donkey/);
+  const h = hayvaniTarifle(p, KONU);
+  assert.equal(h.ikinci.ad, "the donkey");
+  assert.match(h.ikinci.tarif, /^a small donkey with a gr[ea]y coat, long ears/);
+  assert.equal(h.nesne, null, "aynı eşek iki kez tarif edilmez");
+  // Düz binen, ters duran başka eşya ve hayvanı hiç görünmeyen film olduğu gibi kalır.
+  for (const k of ["Nasreddin Hoca eşeğe biniyor", "Çocuk ters duran kovaya oturuyor", "Atlet ters binen metroda uyuyor"]) assert.equal(tersBinen(film, k), film, k);
+  assert.equal(hayvaniTarifle({ ...p, nesne: { ad: "the donkey saddle", tarif: "a worn leather saddle" } }, KONU).nesne.ad, "the donkey saddle");
 });
