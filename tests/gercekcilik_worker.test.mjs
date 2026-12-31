@@ -1078,7 +1078,7 @@ test("yere indirilen meşale yüz çekiminde kalmaz; yere dayanan kulak ve elde 
   assert.match(iki.prompt, /medium wide shot, eye-level\./i);
   assert.match(bir.prompt, /both his hands gripping the torch/);
   assert.match(bir.prompt, /The sky beyond the exit is a dim twilight grey/);
-  for (const x of ["He presses his ear to the ground, eyes closed. Close-up of the face, eye-level", "He holds the folded letter in his hands, eyes wet. Close-up of the face, eye-level"]) assert.match(film(x)[1].prompt, /close-up/i, x);
+  for (const x of ["He presses his ear to the ground, eyes closed. Close-up of the face, eye-level", "He holds his breath above the ice, eyes wide. Close-up of the face, eye-level", "He holds the folded letter in his hands, eyes wet. Close-up of the face, eye-level"]) assert.match(film(x)[1].prompt, /close-up/i, x);
 });
 
 test("finaldeki yoldaşı ikinci söz dost diye önceden söylemez; başka bir dost geçen film kalır", () => {
