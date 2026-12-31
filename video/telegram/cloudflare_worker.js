@@ -31,7 +31,7 @@ import { yaziyiAc } from "./soz_defteri.js";
 import { gorunumKomutu, kapakGeldi, kapakZamanlayici, imzaYaniti } from "./gorunum.js";
 import { cizgiTohumu, GERCEKLIK, hamleCekirdegi, HAMLELER, KALIPLAR, karistir, tarzTohumu, tohumKonu } from "./konu.js";
 import { gercekcilestir, GERCEKCILIK_KURALLARI, gercekciMi, gercekGok, gercekRenkli, giysiRengi, gokIstendi, gokMaddesi, sadeUfuk, tarzIsigi, ufuksuz, yeraltiGok, yuzIsigi } from "./gercekcilik.js";
-import { geriGelen, guvertede, hayvanEsyasi, hayvanKadraji, ipliksiz, kamerasiz, kimyasalli, kirilanEsya, kisisiDusen, MANTIK_KURALLARI, parcaPlani, sonukLamba, sorulupGorunmeyen, takiliCark, yananLamba, yanindaOlan } from "./mantik.js";
+import { geriGelen, bacakKadraji, guvertede, hayvanEsyasi, hayvanKadraji, ipliksiz, kamerasiz, kimyasalli, kirilanEsya, kisisiDusen, MANTIK_KURALLARI, parcaPlani, sonukLamba, sorulupGorunmeyen, takiliCark, yananLamba, yanindaOlan } from "./mantik.js";
 import { CIZGI_DUNYASI, CIZGI_KONUSU, cizgiDunyasi, cizilenMi, dokuMaddesi, gorunumAnahtarlari, gorunumKurali, tarzAdaylari, tarzAgirligi, TARZLAR, turler, TURLER, turuOlur, yabanciDoku } from "./tarz.js";
 import { GERCEK_FINALI, GERCEK_KISI_YER, GERCEK_NOTU, GERCEK_SONU, GERCEK_SURE, gercekBasamak, gercekGorunum, gercekMetni, gercekOlay, gercekSorusu, olguyaUydur, siradakiOlaylar, uydurma } from "./gercek.js";
 import { takvimBildirimi, takvimKomutu } from "./takvim.js";
@@ -3050,7 +3050,7 @@ function paketDogrula(ham0, sahneSayisi, secilenStil, konu = "", istek = "") {
   const ayrilir = ikinci && ucuncu && !p.emir && !istek;
   const kalanlar = () => kimKalir(yanlar, ham.slice(0, sahneSayisi).map((x) => x.prompt), ham.map((x) => x.konusan));
   if (ayrilir) kalanlar().forEach((k, i) => { if (k && !ham[i].konusan) ham[i].prompt = otekiniCikar(ham[i].prompt, k, k === ikinci ? ucuncu : ikinci); });
-  if (!istek) ham.slice(0, sahneSayisi).forEach((x) => { x.prompt = hayvanKadraji(x.prompt, tarif); });
+  if (!istek) ham.slice(0, sahneSayisi).forEach((x) => { x.prompt = bacakKadraji(!hayvan && insanMi(tarif) ? hayvanKadraji(x.prompt) : x.prompt); });
   const havada = ham.slice(0, sahneSayisi).map((x) => havadaMi(x.prompt) && !tekSatir(x.yer));
   const havadaGecen = havada[0] && havada.filter(Boolean).length * 2 > sahneSayisi && !HAVA_DUNYASI.test(hamDunya);
   const vakitli = tekVakit(havadaGecen ? havayaTasi(hamDunya) : hamDunya, vakit);

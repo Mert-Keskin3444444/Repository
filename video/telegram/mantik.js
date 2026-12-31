@@ -145,13 +145,18 @@ const YERDEKI = new RegExp(`\\b(?:the|a|an|his|her|their)\\s+(?:[\\w-]+\\s+){0,2
 const YUKARIDA = new RegExp(`\\b(?:hold|hug|embrac|cradl|carr[yi]|lift|clutch|scoop|pick|pull|strok|pet|pat|grip|gather)\\w*\\s+(?:up\\s+)?(?:[\\w'’-]+\\s+){0,5}?(?:${YER_HAYVANI})\\b|\\b(?:arms?|hands?)\\s+(?:wrapped\\s+)?(?:around|on|against)\\s+(?:[\\w'’-]+\\s+){0,3}?(?:${YER_HAYVANI}|each|them)\\b|\\b(?:into|in|against|on|onto|to)\\s+(?:his|her|their)\\s+(?:arms|lap|chest|shoulders?)\\b|\\b(?:${YER_HAYVANI})\\b[^.;]*\\b(?:on|onto|atop|inside|in)\\s+(?:the|a|an|his|her|its)\\s+(?:[\\w-]+\\s+){0,3}?(?:bench|workbench|table|counter|shelf|window\\s?sill|sill|ledge|branch|roof|desk|bed|sofa|couch|chair|stool|crate|barrel|rock|boulder|wall|railing|saddle|cart|seat|basket|boat|deck)\\b`, "i");
 const ALCALDI = /\b(?:kneel\w*|knelt|crouch\w*|squat\w*|sits?|sitting|seated|lies|lying|crawl\w*|bends?|bending|swims?|swimming|drives?|driving|steers?|rides?|riding|rows?|rowing|on (?:his|her|their|one) knees?|on all fours|lower(?:s|ing) (?:him|her)self)\b/i;
 const BEL_USTU = /\b(?:waist-?up(?:\s+medium)?|medium(?:\s+waist-?up)?)(?=\s+(?:(?!(?:wide|close|long|full)\b)[\w-]+\s+){0,2}shot\b)/gi;
-export function hayvanKadraji(prompt, karakter) {
-  const kim = String(karakter || "").split(/[,;]|\s(?:with|in|wearing)\s/)[0], metin = String(prompt || "");
-  if (!/\b(?:man|woman|boy|girl|child|teenager|robot|warrior|soldier|farmer)$/i.test(kim.trim())) return prompt;
+export function hayvanKadraji(prompt) {
+  const metin = String(prompt || "");
   YERDEKI.lastIndex = 0;
   if (!YERDEKI.test(metin) || YUKARIDA.test(metin) || ALCALDI.test(metin.replace(YERDEKI, " "))) return prompt;
   return metin.replace(BEL_USTU, (x) => `${/^[A-Z]/.test(x) ? "M" : "m"}edium wide`);
 }
+// "She runs up the stairs, legs driving, boots striking the steps ... Waist-up medium shot": göğüsten kesilen karede koşu da bisiklet de görünmez.
+// Yalnız cümle bacağın işini ya da binilen şeyi açıkça söylüyorsa. Suda yüzenin bacağı zaten görünmez.
+const BACAK_ISI = /\b(?:legs?|boots?|feet|foot|shoes|sneakers|sandals|hooves|heels)\s+(?:\w+ly\s+)?(?:(?:driv|strik|pound|pump|hammer|splash|skidd|slidd?|slipp|churn|digg|slapp|hitt|thudd|scrambl|crunch|stumbl|pedall?)ing|strikes?|pounds?|pumps?|hammers?|skids?|slides?|drives?|digs?)\b/i;
+const BINEN = /\b(?:rides?|riding|pedals?|pedall?ing|gallops?|galloping)\b[^.;]*\b(?:bicycle|bike|tricycle|scooter|skateboard|sled|horse|pony|donkey|mule|camel)\b|\bsteer(?:s|ing)?\s+(?:the|a|an|his|her)\s+(?:[\w-]+\s+){0,2}?(?:bicycle|bike|scooter|sled|horse|pony|donkey|mule|camel)\b|\b(?:atop|astride)\s+(?:the|a|an|his|her)\s+(?:[\w-]+\s+){0,2}(?:bicycle|bike|tricycle|horse|pony|donkey|mule|camel)\b/i;
+const SUDA = /\b(?:swim|swam|swimming|swims|underwater|(?:waist|knee|chest|neck)-deep|beneath the (?:surface|waves|water))\b/i;
+export const bacakKadraji = (prompt) => (typeof prompt === "string" && (BACAK_ISI.test(prompt) || BINEN.test(prompt)) && !SUDA.test(prompt) ? prompt.replace(BEL_USTU, (x) => `${/^[A-Z]/.test(x) ? "M" : "m"}edium wide`) : prompt);
 // "A single bright violet thread is woven into his jacket hem": elli dokuz kahramanın on beşinde ayırt edici parça dikişteki tek iplikti. Uzaktan
 // görünmez, çizilirse eteğinden parlak bir ip sarkar. Hikâyenin ipliği (kesilen, bağlanan, eşlenen) kalır.
 const DIKIS_IPLIGI = /\s*[;,.]\s*(?:and\s+)?(?:a|one)\s+single\s+(?:[\w-]+\s+){0,3}threads?\s+(?:(?:is|are)\s+)?(?:woven|stitched|sewn|embroidered|hangs|hanging)\s+(?:in|into|from|along|on)\s+(?:his|her|its|the)\s+[\w'’-]+(?:\s+[\w'’-]+){0,2}(?=\s*(?:[.;,]|$))/i;
@@ -211,4 +216,4 @@ const KISI_KOKLERI = ["iki(?=\\s)", "üç(?=\\s)", "köpe[kğ]", "kedi", "kurt(?
 /** Eski cümlede olup yenisinde olmayan ilk kişi ya da sayı; hepsi duruyorsa "". */
 export const kisisiDusen = (eski, yeni) => KISI_KOKLERI.map((r) => kucuk(eski).match(r)?.[0]).find((x, i) => x && !KISI_KOKLERI[i].test(kucuk(yeni))) || "";
 
-export const MANTIK_KURALLARI = [kimyasalli, ZEHIR, KATILAN, YENEN, KATAR, ONLEYEN, kirilanEsya, JSON.stringify(KIRAR.map(String)), ONARIR, BOZUK, PARCA, BASKASI, geriGelen, parcaPlani, RENK, MALZEME, KIRILMAZ, sorulupGorunmeyen, JSON.stringify(ISLER), MECAZ, ATAR, sonukLamba, SONUK, yananLamba, YAKAR, kamerasiz, KAMERALI, ipliksiz, DIKIS_IPLIGI, hayvanEsyasi, HAYVANIN, HAYVAN_ESYASI, hayvanKadraji, YERDEKI, YUKARIDA, ALCALDI, BEL_USTU, guvertede, TEKNELI, TEKNE, GUVERTE, takiliCark, TAKILI, DONEN, yanindaOlan, UZAKTAKI, YAN_CANLILAR, CIFT_OLAY, YAN_INSAN, kisisiDusen].map(String);
+export const MANTIK_KURALLARI = [kimyasalli, ZEHIR, KATILAN, YENEN, KATAR, ONLEYEN, kirilanEsya, JSON.stringify(KIRAR.map(String)), ONARIR, BOZUK, PARCA, BASKASI, geriGelen, parcaPlani, RENK, MALZEME, KIRILMAZ, sorulupGorunmeyen, JSON.stringify(ISLER), MECAZ, ATAR, sonukLamba, SONUK, yananLamba, YAKAR, kamerasiz, KAMERALI, ipliksiz, DIKIS_IPLIGI, hayvanEsyasi, HAYVANIN, HAYVAN_ESYASI, hayvanKadraji, YERDEKI, YUKARIDA, ALCALDI, BEL_USTU, bacakKadraji, BACAK_ISI, BINEN, SUDA, guvertede, TEKNELI, TEKNE, GUVERTE, takiliCark, TAKILI, DONEN, yanindaOlan, UZAKTAKI, YAN_CANLILAR, CIFT_OLAY, YAN_INSAN, kisisiDusen].map(String);

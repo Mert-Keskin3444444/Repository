@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
-import { geriGelen, guvertede, hayvanEsyasi, hayvanKadraji, ipliksiz, kamerasiz, kimyasalli, kirilanEsya, kisisiDusen, parcaPlani, sonukLamba, sorulupGorunmeyen, takiliCark, yananLamba, yanindaOlan } from "../video/telegram/mantik.js";
+import { bacakKadraji, geriGelen, guvertede, hayvanEsyasi, hayvanKadraji, ipliksiz, kamerasiz, kimyasalli, kirilanEsya, kisisiDusen, parcaPlani, sonukLamba, sorulupGorunmeyen, takiliCark, yananLamba, yanindaOlan } from "../video/telegram/mantik.js";
 
 const KAYNAK = new URL("../video/telegram/cloudflare_worker.js", import.meta.url);
 const kopya = join(tmpdir(), `mantik_worker_${process.pid}.mjs`);
@@ -298,7 +298,7 @@ test("aynı yere iki renk gün ışığı yazılmaz: soluk mavi ışığın yan�
 });
 
 test("yerdeki köpek bel üstü çekimde görünmez: çekim dize iner; kucaktaki, tezgâhtaki hayvan, diz çöken kahraman ve öteki çekimler kalır", () => {
-  const KIM = "A man in his late 30s, athletic build", yaz = (x, kim = KIM) => hayvanKadraji(x, kim);
+  const yaz = hayvanKadraji;
   assert.equal(yaz("The dog trots happily toward them. Waist-up medium shot, tracking shot, the dog trotting beside them."), "The dog trots happily toward them. Medium wide shot, tracking shot, the dog trotting beside them.");
   assert.equal(yaz("The dog wags its tail on the dry padding. A waist-up medium tracking shot."), "The dog wags its tail on the dry padding. A medium wide tracking shot.");
   for (const x of [
@@ -306,8 +306,14 @@ test("yerdeki köpek bel üstü çekimde görünmez: çekim dize iner; kucaktaki
     "He pulls the old dog close, one arm around each of them. The dog stands still. Waist-up medium shot.", "He rows hard while the dog sits near. Waist-up medium shot.", "The dog trots beside him. A close-up of the face.", "The dog runs ahead. A medium close-up shot.",
     "The dog runs ahead. A wide full-body shot.", "The horse trots past. Waist-up medium shot.", "The dog bowl sits there. Waist-up medium shot.",
   ]) assert.equal(yaz(x), x);
-  assert.equal(yaz("The dog trots ahead. A waist-up medium shot.", "A stray dog with brown fur"), "The dog trots ahead. A waist-up medium shot.");
-  const son = olc(paket([SAHNELER[0], SAHNELER[1], "He steps back from the forge, boots planted wide, as the dog trots toward him. A waist-up medium shot follows them at eye level."], { ikinci: { ad: "the dog", tarif: "a medium-sized golden retriever with thick fur and a red collar" } })).sahneler[2].prompt;
-  assert.match(son, /medium wide shot/i);
-  assert.doesNotMatch(son, /waist-up/i);
+  const film = (ek) => olc(paket([SAHNELER[0], SAHNELER[1], "He drags the heavy pot from the forge as the dog trots toward him, shoulders heaving. A waist-up medium shot follows them at eye level."], { ikinci: { ad: "the dog", tarif: "a medium-sized golden retriever with thick fur and a red collar" }, ...ek })).sahneler[2].prompt;
+  assert.match(film(), /medium wide shot/i);
+  assert.doesNotMatch(film(), /waist-up/i);
+  assert.doesNotMatch(film({ karakter: "A large grey wolf with amber eyes, thick fur and a pale scar across its muzzle" }), /medium wide/i);
+});
+
+test("koşan bacak ve binilen bisiklet göğüsten kesilmez: bel üstü çekim dize iner; elin topuğu, duran bisiklet, yüzen ve yakın plan kalır", () => {
+  assert.equal(bacakKadraji("She runs up the stairs, legs driving, boots striking the steps. Waist-up medium shot, tracking shot."), "She runs up the stairs, legs driving, boots striking the steps. Medium wide shot, tracking shot.");
+  assert.equal(bacakKadraji("The girl rides the small bicycle through the door. A waist-up medium shot."), "The girl rides the small bicycle through the door. A medium wide shot.");
+  for (const x of ["He swims, legs kicking hard. Medium shot.", "The bicycle stands by the wall. Medium shot.", "He steers the boat past a horse. Waist-up medium shot.", "The heels of his hands sliding along the rope. Waist-up medium shot.", "He rides the bicycle downhill. Close-up of the face.", "He runs, boots pounding the road. A full-body tracking shot."]) assert.equal(bacakKadraji(x), x);
 });
