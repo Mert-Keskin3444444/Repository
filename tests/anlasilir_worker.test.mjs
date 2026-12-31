@@ -1779,10 +1779,12 @@ test("karede olan iş soru yapılmaz, süren iş bitmiş gibi anlatılmaz (187. 
   assert.equal(o("Köpek onu tanımış mıydı?", "Köpek onu tanıyıp koşar."), "Köpek onu tanımıştı!");
   // Cevabı karede olmayan, olumsuz ya da soru sözü taşıyan cümle soru kalır.
   for (const [s, ol] of [["Kaptan gemiyi terk etti mi?", "Kaptan gemiyi terk etmez."], ["Onu kurtarabilecek miydi?", "Adam onu kurtarmaya çalışır."], ["Kedi düşecek mi?", "Kedi düşmek üzere sallanır."], ["Peki çocuk kurtuldu mu?", "Çocuk kurtulur."], ["Yunus neden gemiye sürtünüyordu?", "Yunus gemiye sürtünür."], ["Adam bunu biliyor muydu?", "Adam bakar."]]) assert.equal(o(s, ol), s);
+  // Olay işin olmadığını söylüyorsa soru söze dönmez, tersini söylerdi (960 denetimi).
+  for (const [s, ol] of [["Köpek sahibini bulur mu?", "Köpek sahibini bulamaz ve kapıda bekler."], ["Köpek sahibini bulur mu?", "Köpek sahibini bulamadan uyur."], ["Kapı açılır mı?", "Kapı bir türlü açılmaz."], ["Kadın gemiye yetişir mi?", "Kadın gemiye yetişemez."]]) assert.equal(o(s, ol), s, s);
   const g = (t) => sureliGecmis({ sahneler: [{ seslendirme: t }] }).sahneler[0].seslendirme;
   assert.equal(g("Hükümet onu yirmi yıldan uzun süredir özel kuralla korudu."), "Hükümet onu yirmi yıldan uzun süre özel kuralla korudu.");
   assert.equal(g("Yaşlı adam yıllardır kapıyı bekledi!"), "Yaşlı adam yıllarca kapıyı bekledi!");
-  for (const t of ["Üç yıldır eve dönmedi.", "Yıllardır beklediği gemi geldi!", "Anne kedi üç gündür pencerede bekliyordu.", "Kırk yıldır bekleyen saat çaldı!", "Yıllardır kayıptı."]) assert.equal(g(t), t);
+  for (const t of ["Üç yıldır eve dönmedi.", "Yıllardır beklediği gemi geldi!", "Anne kedi üç gündür pencerede bekliyordu.", "Kırk yıldır bekleyen saat çaldı!", "Yıllardır kayıptı.", "On yıldır kapalı kapı açıldı!", "Kırk yıldır susan çan çaldı!", "Yıllardır küs kardeşler barıştı!"]) assert.equal(g(t), t);
 });
 
 test("hayvan adına benzeyen söz hayvan çizdirmez (187. deneme)", () => {
@@ -1806,16 +1808,24 @@ test("yunusun beli yoktur; filmin hayvanı insanla geçen sahnede de görünür;
   const OKUR = "The government official stands on the rocks, gripping the decree. His shoulders tense.";
   assert.equal(h("Yunus kayalıkların arasından ilerlerken görevliler belgeleri inceler.", OKUR), "The government official stands on the rocks, gripping the decree. The dolphin swims past in the water right behind him, its head and back clear above the surface. His shoulders tense. Medium wide shot, eye-level, gentle push-in, him and the dolphin both clearly in the frame.");
   assert.match(h("Köpek uyurken memur kapıyı açar.", OKUR, "A small brown dog with floppy ears"), /The dog lies asleep right beside him, its whole body in the frame\./);
+  assert.match(h("Memur köpeği kucağına alır.", OKUR, "A small brown dog with floppy ears"), /The dog lies calmly in his arms, its whole body in the frame\./);
+  assert.match(h("Memur ata biner ve uzaklaşır.", OKUR, "A strong horse with a chestnut brown coat"), /The horse carries him on its back, its whole body in the frame\./);
+  assert.match(h("Memur köpeği pencereden izler.", OKUR, "A small brown dog with floppy ears"), /The dog is in plain sight just outside the window/);
+  const e = (olay, prompt = "He smiles warmly. The light is soft.") => olaydakiHayvan({ karakter: ADAM, sahneler: [{ olay, prompt }] }).sahneler[0].prompt;
+  assert.match(e("Adam kediyi kucağına alır."), /cat .*, lies calmly in his arms, its whole body in the frame\./);
+  assert.match(e("Adam kediyi pencereden izler."), /cat .*, is in plain sight just outside the window/);
+  assert.match(e("Adam atın üstüne biner."), /horse/);
   // Aranan hayvan, hayvanı olayda anılmayan ya da zaten yazılmış sahne ve insan kahraman değişmez.
   for (const [olay, prompt, k] of [["Görevliler kayıp yunusu arar.", OKUR, YUNUS], ["Görevliler belgeleri inceler.", OKUR, YUNUS], ["Yunus yüzerken memur bakar.", "The government official watches the dolphin.", YUNUS], ["Memur bakarken yunus yüzer.", OKUR, ADAM], ["Yunus sıçrar.", "It leaps out of the water. Its back shines.", YUNUS]]) assert.ok(h(olay, prompt, k).startsWith(prompt), olay);
   // Babun adamın yanında yürüyorsa adam da karededir (188. deneme); kapının yanındaki köpek kimseyi getirmez, zaten yazılmış kişi ikinci kez yazılmaz.
   const b = (olay, prompt, karakter = ADAM) => yanindakiKisi({ karakter, ikinci: { ad: "the baboon", tarif: "a large grey-brown baboon" }, sahneler: [{ olay, prompt: `${prompt} Medium wide shot, eye-level.` }] }).sahneler[0].prompt;
   assert.equal(b("Babun Jack, James Wide'ın yanında arabayı iter.", "The baboon pushes the trolley. Its eyes are alert."), "The baboon pushes the trolley. The man moves along right beside the baboon, his whole body in the frame. Its eyes are alert. Medium wide shot, eye-level, gentle push-in, him and the baboon both whole in the frame.");
-  for (const [o, m, k] of [["Babun kapının yanında durur.", "The baboon stands by the door.", ADAM], ["Babun adamın yanında durur.", "The baboon stands beside him.", ADAM], ["Babun adamın yanında durur.", "The baboon stands by the door.", "A large baboon"]]) assert.equal(b(o, m, k), `${m} Medium wide shot, eye-level.`);
+  assert.match(b("Babun adamın yanında oturur.", "The baboon sits on the bench."), /The man is right beside the baboon, his whole body in the frame\./);
+  for (const [o, m, k] of [["Babun adamın yanından kaçar.", "The baboon runs down the track.", ADAM], ["Babun kapının yanında durur.", "The baboon stands by the door.", ADAM], ["Babun adamın yanında durur.", "The baboon stands beside him.", ADAM], ["Babun adamın yanında durur.", "The baboon stands by the door.", "A large baboon"]]) assert.equal(b(o, m, k), `${m} Medium wide shot, eye-level.`);
   const g = (olay, prompt) => iceriGiren({ sahneler: [{ olay, prompt }] }).sahneler[0].prompt;
   assert.equal(g("Kedi eşikte durup içeriye doğru adımlarını atar.", "It moves from the dark interior toward the sunlit garden."), "It moves from the sunlit garden toward the dark interior.");
   assert.equal(g("Çocuk dışarı fırlar.", "He runs from the snowy street into the kitchen."), "He runs from the kitchen into the snowy street.");
-  for (const o of ["Kedi pencereden bakar.", "Kedi içeri girer, sonra dışarı çıkar."]) assert.equal(g(o, "It moves from the dark interior toward the sunlit garden."), "It moves from the dark interior toward the sunlit garden.");
+  for (const o of ["Kedi pencereden bakar.", "Kedi içeri girer, sonra dışarı çıkar.", "Kedi içeri girmeden durur.", "Işık içeri süzülür, kedi yürür.", "Kedi içeri girmek için bekler."]) assert.equal(g(o, "It moves from the dark interior toward the sunlit garden."), "It moves from the dark interior toward the sunlit garden.");
 });
 
 test("elle tutulmayan şey ana eşya olmaz (194. deneme)", () => {

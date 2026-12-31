@@ -4356,7 +4356,7 @@ function goruntuIstegi(konu, hikaye, stil, ayar) {
     gorunumKurali(stil) +
     (yazilanOlay(konu) ? gercekGorunum(yazilanOlay(konu)) + basrolGoruntu(yazilanOlay(konu)) : cagGorunumu(konu)) +
     yerGorunumu(konu) +
-    deyimGoruntu(konu) +
+    (yazilanOlay(konu) || soruFilmi(konu, ayar.emir) ? "" : deyimGoruntu(konu)) +
     (ayar.emir ? UNLU_YOK : "") +
     hayvanSatiri(ayar.emir ? konu : `${konu}. ${tekSatir(hikaye.kurgu?.kahraman)}`, uc) +
     isBilgisi +
