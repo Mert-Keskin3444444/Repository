@@ -989,6 +989,8 @@ _SARILIR = r"(?:hug|cradl|embrac|cuddl)\w*"
 _TASIR = r"(?:carr[yi]|clutch|scoop)\w*|(?:hold|lift|rock)\w*(?=[^.;]*\b(?:arms|chest|shoulders?|lap)\b)"
 KOLLAR_YAZILI = re.compile(r"\b(?:both|two|one|each|other|free|left|right)(?:\s+of)?(?:\s+(?:his|her|their|the))?\s+(?:arm|hand)s?\b", re.I)
 IKI_KOL = "The main character has only two arms and both of them hold {}."
+# Bebekte bu söz yetmedi: iki tohumda da kucakta üç el göründü, her elin yeri yazılınca ikisinde de iki el kaldı (31 Aralık, bebek provası)
+BEBEK_KOL = "The main character has only two arms: one forearm carries {} from below, the other hand rests flat on its back."
 _HAYVAN_ADI = {x for *_, t in HAYVANLAR for x in t.split()}
 _KUS_ADI = set(HAYVANLAR[0][2].split())
 COGUL = re.compile(r"(?:Two|Three|Four|Five|Twin|A (?:pair|couple|group|team))\b", re.I)
@@ -2884,7 +2886,7 @@ def bakilan_ikinci(bas: str, ozel: str, ikinci: str) -> str:
 def _iki_kol(bas: str, ozel: str, ikinci: str) -> str:
     """Kucaklayan kahramanın kollarının sayısını ve işini söyleyen cümle; sahne kollarını zaten anlatıyorsa ""."""
     adi = kucaktaki(bas, ozel, ikinci)
-    return IKI_KOL.format(adi) if adi and not KOLLAR_YAZILI.search(ozel) else ""
+    return (BEBEK_KOL if bebek(ikinci) else IKI_KOL).format(adi) if adi and not KOLLAR_YAZILI.search(ozel) else ""
 
 
 # Yerdeki iz, gölge, çatlak eşya değildir: "the camel hoofprints" gri masada tek başına çizilince parmaklı bir kum kalıbı çıktı, referansı da
@@ -3537,12 +3539,17 @@ def tek_olcek(ozel: str, kahraman: str = "") -> str:
 _IKI_OZNE = re.compile(r"((?:He|She|They|(?:The|His|Her)\s+(?:[\w-]+\s+){0,2}?[\w-]+))\s+and\s+((?:the|his|her|an?)\s)", re.I)
 
 
+# "swaddled in a yellow blanket that covers both legs and feet": göğsü de saran battaniye yakın planda bebeğin üstünde kalır
+_BACAGI_ORTEN = re.compile(r"\s+that\s+covers?\s+(?:(?:both|his|her|its|the)\s+)?(?:legs|feet|knees)(?:\s+and\s+(?:feet|toes))?\b", re.I)
+
+
 def _ustu(cumle: str) -> str:
     """Yakın kadraj için cümlenin bel altını ve zemini anlatan parçaları çıkmış hâli. Cümlenin tamamı atılınca aynı cümledeki
     gömlek de, ıslak zeminde duran kart da kayboluyordu (24 Aralık denetimi)."""
     def alt(x: str) -> bool:
         return bool(ALT_KISIM.search(OLCU.sub(" ", x)))         # "six feet tall" ayak değildir
 
+    cumle = _BACAGI_ORTEN.sub("", cumle)
     if not alt(cumle):
         return cumle
     kalan, giyer = [], ""
@@ -3856,6 +3863,9 @@ def iki_kisilik(bas: str, ozel: str, ikinci: str, yakin: bool, ucuncu: str = "")
     if ikinci and not ucuncu and _insan(bas) == 1 and _insan(ikinci) == 2 and not _yalniz_yonu(bas, ozel, ikinci) and not _BIRI.search(ozel):          # hamal ve iki çırak
         return f"Three people act in this shot: the {_kisa_ad(bas)} and the {re.sub(r'^(?:two )?(?!.*(?:twins|couple|pair|duo)$)', 'two ', _kisa_ad(ikinci), flags=re.I)}."
     if not ikinci or _insan(bas) != 1 or _insan(ikinci) != 1 or _yalniz_yonu(bas, ozel, ikinci):
+        return ""
+    # "Two people act in this shot: ... the baby in a white onesie" kucağa ikinci bir bebek çizdirdi, cümle çıkınca aynı tohumla tek bebek kaldı (31 Aralık)
+    if not ucuncu and bebek(ikinci):
         return ""
     if not ucuncu and any(map(ONSUZ.match, _cumleler(ozel))):           # el değiştiren giysi yeni sahibinindir
         bas, ozel, ikinci = cikani_yaz(bas, ozel, ikinci)
