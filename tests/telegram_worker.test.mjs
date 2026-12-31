@@ -1406,6 +1406,7 @@ test("başka yerde geçen sahnede ana mekânın kapısı ve adı yazılmayan şe
     assert.doesNotMatch((await sahnede(yer, cumle)).son, /ana mekânın eşyasını/, `${yer} ${cumle}`);
   assert.match((await sahnede("", "It runs into a hard surface.")).son, /ne olduğu yazılmamış/);
   assert.doesNotMatch((await sahnede("", "It runs into a heavy grey driftwood log on the hard sand surface.")).son, /ne olduğu yazılmamış/);
+  assert.doesNotMatch((await sahnede("", "It runs to the grey rocks, which form a solid barrier against the wind.")).son, /ne olduğu yazılmamış/);
   for (const cumle of ["It pushes a massive barrier of fallen logs aside.", "It pulls a sharp object, a broken glass shard, from the mud."]) assert.doesNotMatch((await sahnede("", cumle)).son, /ne olduğu yazılmamış/, cumle);
   const deniz = await sahnede("Elsewhere, out in the silver waves below the beach", "It dives through a wave.", "A vast moonlit sandy beach under a dark navy night sky. The ocean waves lie on the left, the dark dunes stand on the right.");
   assert.match(deniz.is.sahne_promptlari[1], /below the beach, under a dark navy night sky\./);
