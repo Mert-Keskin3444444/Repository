@@ -378,6 +378,16 @@ test("yanan ahır, ıslak kuş, kurabiye, yanlış mektup, okuma öğrenen nine 
     ["Kağıt gemi buzda kaldı", /donmuş beyaz düzlüğün/], ["Titanik buzdağına çarpıyor", /donmuş beyaz düzlüğün/], ["Yaralı köpek balığı", /ön ayağını yere basmaz/], ["Hendekte kalan araba", /sırtını duvara verip/], ["Siperlikli şapka", /sırtını duvara verip/], ["Teknenin motoru bozuldu", /orta ayağı üstünde/], ["Köprünün üstünde çöken adam", /son düz parçadadır/]]) assert.doesNotMatch(yontemBilgisi(konu) || "", iz, konu);
 });
 
+// Saat 09.00 denemesinin konuları: elleriyle bağlayan, onaran, yoğuran tek yetişkin (31 Aralık). Kırk konunun on yedisi boş ya da başka işin satırındaydı.
+test("elleriyle onaran, bağlayan, paketleyen, yoğuran kişinin işi kendi satırını alır", () => {
+  for (const [konu, iz] of [["Oğlunun kırık oyuncak trenini onaran baba", /Kopan parça/], ["Bir çocuğun kırık kanatlı uçağını onaran tamirci", /Kopan parça/], ["Eşinin eski saatini yeniden çalıştıran dul adam", /pirinç dişliler/], ["Kaybettiği köpeğinin tasmasını onaran adam", /mumlu kalın ipliği/], ["Askere giden oğlunun kazağını sarıp paketleyen anne", /Sicim bir enine/],
+    ["Kırık bir kuş yuvasını elleriyle onaran bekçi", /iki avucunun içinde/], ["Kızının düğün çiçeğini bağlayan baba", /öbür elinde çapraz/], ["Eşinin atkısını bitiren adam", /Yarım örgü/], ["Boş sandalyeye her akşam tabak koyan adam", /karşılıklı iki tabak/], ["Çamurdan kızının yüzünü yapan heykeltıraş", /Islak kil/], ["Eski bir gitarın telini değiştiren sokak çalgıcısı", /Burgu iki parmakla/],
+    ["Balıkçının eşi için ağdan salıncak örmesi", /ip dalın üstünden/], ["Tahta bacağını kendi yapan asker", /aynı yandadır/], ["Yağmurda ıslanan kitapları tek tek kurutan kütüphaneci", /kurutma kâğıdı/], ["Terk edilmiş bahçeyi yeniden diken komşu", /küçük yeşil fideler/], ["Kayıp oğlunun odasını her gün süpüren baba", /yatak gergin/], ["Ölen eşinin gözlüğünü silen adam", /camına hohlar/],
+    ["Köyün son nalbandı", /U biçimli demir nalı/], ["Gece bekçisinin yaptığı kâğıt çiçekler", /krapon|ince telle sıkılır/]]) assert.match(yontemBilgisi(konu) || "", iz, konu);
+  for (const [konu, iz] of [["Kuş yuvasını onaran kuş", /iki avucunun/], ["Kızının düğününde ağlayan baba", /çapraz toplar/], ["Yarım kalan maç", /Yarım örgü/], ["At gözlüğü takan fayton atı", /hohlar/], ["Güneş gözlüğü satan çocuk", /hohlar/], ["Tasmasını koparan köpek", /mumlu/], ["Tahta bacaklı masa", /dizinin altından/], ["Oğlunun arabası kaza yaptı", /Kopan parça/],
+    ["Çamurdan ev yapan kırlangıç", /tuğla duvar/], ["Kilden testi yapan usta", /burun yerine/], ["Islanan defteri kurutan şair", /Erişte/], ["Hayvanat bahçesinde kaybolan çocuk", /fideler/], ["Oyuncak tren", /Kopan parça/]]) assert.doesNotMatch(yontemBilgisi(konu) || "", iz, konu);
+});
+
 // Denetimin 975 okuması (31 Aralık): 444 konuda yirmi altı yanlış eşleşme. Kurtaran hayvan ağzına bez tutmaz, nine çocuk önlüğü giymez, uzay korsanı ahşap gemiye binmez.
 test("satır yalnız anlattığı işi alır: köprü, halat, yangın, korsan, okul, tel örgü ve pasta", () => {
   const yok = (iz, ...konular) => konular.forEach((k) => assert.doesNotMatch(yontemBilgisi(k) || "", iz, k));
