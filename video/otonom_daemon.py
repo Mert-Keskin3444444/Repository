@@ -155,6 +155,14 @@ def _yayin_satirlari(baslik: str, url: str, otomatik: bool) -> list[str]:
     return [f"✅ HAZIR, ONAYINI BEKLİYOR: {baslik}", "YouTube'a gizli yüklendi. İzle, beğenirsen aşağıdan yayınla."]
 
 
+def _kod_surumu() -> str:
+    """Bu videoyu yapan kodun kısa kimliği: birleşen bir düzeltmenin videoya yetişip yetişmediği buradan okunur."""
+    try:
+        return subprocess.check_output(["git", "-C", os.path.dirname(os.path.abspath(__file__)), "log", "-1", "--format=%h %cI"], text=True, stderr=subprocess.DEVNULL, timeout=10).strip()
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
 def _kusur_alani(kusurlar: list[dict]) -> dict:
     """Bitiş bildirimine eklenen kusurlar. kapi: video, Kalite Kapısı açık olduğu için Mert'i bekliyor."""
     return {"kusur": kusurlar, **({"kapi": True} if otonom_kalite.kapi_acik() else {})} if kusurlar else {}
@@ -673,7 +681,7 @@ def _yayinla_ve_bitir(job: dict, metin: dict, yt_mode: str, mp4_path: str | None
     print(f"[daemon] #{jid} notlar: {' | '.join(notes)}")
     ayrinti = " | ".join(notes)[-900:]
     if mp4_path:
-        arsiv_gonder.not_birak(mp4_path, {"is": jid, "baslik": metin["baslik"], "prompt": metin["prompt"],
+        arsiv_gonder.not_birak(mp4_path, {"is": jid, "surum": _kod_surumu(), "baslik": metin["baslik"], "prompt": metin["prompt"],
                                           "seslendirme": metin["seslendirme"], "notlar": notes, "engel": engel,
                                           "youtube": yayin.get("url"),
                                           # Senaryo incelemesi: hangi kural tutmadı, düzeltme turları yetişti mi
@@ -686,6 +694,8 @@ def _yayinla_ve_bitir(job: dict, metin: dict, yt_mode: str, mp4_path: str | None
         satirlar = _yayin_satirlari(metin["baslik"], yayin["url"], yt_mode == "auto")
     # Eksik bölümle yayınlanan filmde "YAYINDA" mesajı bunu söylemiyordu
     satirlar += [f"⚠️ {u}" for u in [*yayin.get("uyarilar", []), *(n for n in notes if yayin.get("ok") and n.startswith("bölüm atlandı"))]]
+    if os.environ.get("MERT_KOD_ESKI"):         # start_otonom.sh: GitHub'a ulaşılamadı
+        satirlar.append("⚠️ Kod güncellenemedi, video podda duran eski sürümle yapıldı")
     satirlar.append(f"{'📱 Short' if is_vertical else '🖥 Video'} • {sure} sn • {res} • {elapsed / 60:.0f} dk sürdü • ~${est_cost:.2f}{bal_txt}")
     payload = {"id": jid, "message": "\n".join(satirlar), **_kusur_alani(kusurlar)}
     if yayin.get("ok") and yt_mode != "auto":
