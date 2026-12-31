@@ -2,9 +2,11 @@
 import hashlib
 import json
 import os
+import signal
 import subprocess
 import sys
 import threading
+import time
 from pathlib import Path
 
 import pytest
@@ -352,6 +354,86 @@ def test_hizli_notu_nedeni_yazar(tmp_path):
     assert "konulamadı: sonucu okunamadı" in kb._hizli_notu(str(tmp_path))
     (tmp_path / "sonuc.json").write_text('{"kare": 0, "atilan": 0, "hata": "error: x"}')
     assert kb._hizli_notu(str(tmp_path)) == "DİKKAT: en hızlı yerlerin çizimi videoya konulamadı: error: x"
+
+
+def _erken_sec(tmp_path, monkeypatch, ciz=_iyi, duser=False, net=0):
+    """H100'de sec(): büyüten program başta açılır. duser: iş gelmeden düşer. Döner: (seçenek, notlar, olanlar sırasıyla)."""
+    monkeypatch.setenv("MERT_GORSEL_ENV", str(tmp_path / "yok"))
+    monkeypatch.setenv("KANDINSKY_DIZIN", str(tmp_path))
+    monkeypatch.setattr(kb, "hazir", lambda hedef="1080p": True)
+    monkeypatch.setattr(kb.kandinsky, "bol_yer", lambda: True)
+    monkeypatch.setattr("otonom_render.on_oku", lambda *a: 0)
+    kaynak, notlar, olan, acildi = tmp_path / "x.mp4", [], [], threading.Event()
+    _kaynak(kaynak, w=208, h=256, n=12, ses=False)
+
+    def calistir(cmd, sure, ortam):
+        a = dict(zip(cmd[3::2], cmd[4::2]))
+        if "--basla" in a:
+            assert ortam == kb.CIZIM_ORTAMI and "--video" not in a and a["--boy"] == "520x640" and a["--kesmeler"] == "6"
+            olan.append("açıldı")
+            if duser:
+                return 1, "bellek yetmedi"
+            acildi.set()
+            while not os.path.exists(a["--basla"]):
+                time.sleep(.01)
+            is_ = json.loads(Path(a["--basla"]).read_text())
+            olan.append(("iş", os.path.basename(is_.get("video", "yok")), is_.get("yama"), is_.get("sure")))
+            return ciz(is_["video"], a["--out"]) if is_ else (0, "")
+        olan.append(cmd[2])
+        if cmd[2] == "ciz":
+            return ciz(a["--video"], a["--out"])
+        assert duser or acildi.wait(5)                          # netleştirme sürerken model açılıyor
+        if net == "bozuk":
+            raise OSError("disk doldu")
+        if not net:
+            _yaz(a["--video"], a["--out"])
+        return net, "ağırlık inmedi"
+    return kb.sec(str(kaynak), str(tmp_path), "1080p", (520, 640), [6], calistir, notlar, "gpu-python"), notlar, olan
+
+
+@pytest.mark.parametrize("net", [0, 1])
+def test_model_onundeki_adimlar_surerken_acilir(tmp_path, monkeypatch, net):
+    secenek, notlar, olan = _erken_sec(tmp_path, monkeypatch, net=net)
+    assert secenek == ["--klip", str(tmp_path / "klip.mkv")] and notlar[-1].startswith("klip büyütme: 2 klip")
+    assert sorted(olan[:2]) == ["açıldı", "net"] and olan[2:] == [("iş", "x.mp4" if net else "klip_net.mkv", "", 315.0)]
+
+
+def test_erken_acilan_duserse_model_eskisi_gibi_acilir(tmp_path, monkeypatch):
+    secenek, notlar, olan = _erken_sec(tmp_path, monkeypatch, duser=True)
+    assert secenek and sorted(olan[:2]) == ["açıldı", "net"] and olan[2:] == ["ciz"] and "DİKKAT" not in notlar[-1]
+
+
+def test_onundeki_adim_patlarsa_acilan_program_kapanir(tmp_path, monkeypatch):
+    """Program serbest kalmazsa kartı tutar, pod boşa açık kalır."""
+    secenek, notlar, olan = _erken_sec(tmp_path, monkeypatch, net="bozuk")
+    assert secenek == [] and olan[-1] == ("iş", "yok", None, None) and "disk doldu" in notlar[0] and "eski yoldan" in notlar[0]
+
+
+@pytest.mark.parametrize("kod, yazi, neden", [(1, "CUDA out of memory", "CUDA out of memory"), (-signal.SIGALRM, "derleniyor", "süre sınırı aşıldı (315 sn)")])
+def test_erken_program_cizerken_duserse_eski_yol_surer(tmp_path, monkeypatch, kod, yazi, neden):
+    secenek, notlar, olan = _erken_sec(tmp_path, monkeypatch, ciz=lambda g, c: (kod, yazi))
+    assert secenek == [] and "ciz" not in olan and len(notlar) == 1 and neden in notlar[0]        # aynı çizim bir daha denenmez
+
+
+def test_erken_program_isini_bekler(tmp_path, monkeypatch):
+    giris, cikis, basla = tmp_path / "x.mp4", tmp_path / "y.mkv", tmp_path / "is.json"
+    _kaynak(giris, w=208, h=256, n=12, ses=False)
+    boru, sureler = _Boru(), []
+    monkeypatch.setattr(signal, "alarm", sureler.append)
+
+    def ac():                                                   # iş, model açıldıktan sonra gelir
+        threading.Timer(.3, lambda: (basla.with_suffix(".x").write_text(json.dumps({"video": str(giris), "yama": "", "sure": 9.5})), os.replace(basla.with_suffix(".x"), basla))).start()
+        return boru
+    assert kb.erken_ciz(str(basla), str(cikis), 520, 640, [6], ac=ac) == 12 and sureler == [10, 0]
+    assert len(boru.boylar) == 2 and kb._bilgi(str(cikis)) == (520, 640, "24/1", 12)
+    cikis.unlink()
+    basla.write_text("{}")
+    assert kb.erken_ciz(str(basla), str(cikis), 520, 640, ac=lambda: boru) == 0 and not cikis.exists()
+    basla.unlink()
+    assert kb.erken_ciz(str(basla), str(cikis), 520, 640, ac=lambda: boru, en_cok=-1) == 0
+    ust = iter([7, 1])                                          # üreten program öldü
+    monkeypatch.setattr(os, "getppid", lambda: next(ust))
+    assert kb.erken_ciz(str(basla), str(cikis), 520, 640, ac=lambda: boru) == 0 and sureler == [10, 0]
 
 
 @pytest.mark.parametrize("ciz, neden", [
