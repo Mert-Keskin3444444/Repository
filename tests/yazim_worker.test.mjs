@@ -30,3 +30,8 @@ test("zaten doğru yazılmış sözcük bozulmaz (949 denetimi)", () => {
   for (const [a, b] of [["ask acisi ceken kadin", "aşk acısı çeken kadın"], ["kamera acisi degisen film", "kamera açısı değişen film"], ["dedesinin sakladigi mektubu bulan kiz", "dedesinin sakladığı mektubu bulan kız"], ["kuyuya dusen kopegi kurtariyor", "kuyuya düşen köpeği kurtarıyor"], ["kitabi yakan adam", "kitabı yakan adam"], ["binanin yapisi", "binanın yapısı"], ["kedi neden mirlar", "kedi neden mırlar"], ["turkce konusan robot", "türkçe konuşan robot"], ["basarisiz sihirbaz", "başarısız sihirbaz"]])
     assert.equal(duzgunYaz(a), b, a);
 });
+
+test("tek sözcüklük çok uzun yazı botun işlemci hakkını yemez", () => {
+  const x = "a".repeat(20000); duzgunYaz("kedi agaca cikti"); // sözlük ilk çağrıda kurulur
+  const t = performance.now(); assert.equal(duzgunYaz(x), x); assert.ok(performance.now() - t < 200);
+});
