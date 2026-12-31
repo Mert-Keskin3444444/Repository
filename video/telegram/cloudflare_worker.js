@@ -34,7 +34,7 @@ import { YONTEM_IZI, yontemBilgisi } from "./yontem.js";
 import { TANINAN_IZI, cagGorunumu, cagSatiri, rivayetce, taninanOlay } from "./taninan.js";
 import { cizgiTohumu, GERCEKLIK, hamleCekirdegi, HAMLELER, KALIPLAR, karisikKonu, karistir, sartliIsler, tarzTohumu, tohumKonu, yakininYasi, YALIN_KONU } from "./konu.js";
 import { penceresiz, ayirtEden, gercekcilestir, GERCEKCILIK_KURALLARI, gercekciMi, gercekGok, gercekRenkli, giysiRengi, gokIstendi, gokMaddesi, havasizdaAcan, sadeUfuk, gunessiz, gunessizSahne, kapaliGok, tarzIsigi, ufuksuz, yeraltiGok, cikistakiGok, yuzIsigi } from "./gercekcilik.js";
-import { esyaCikanKisi, KISI_NO, numaraliKisi, adsizHayvan, KALP_SOZU, kalpSozu, KENDINDEN_KALAN, kendindenKalan, gorunmeyenYakin, gorunmeyenVarlik, sudanKurtarilan, catlaktakiCanli, TERS_HEDIYE, tersHediye, SIG_IS, KONULU, yarimKalanIs, gorunmeyenYoldas, varilmayanYer, bosCikan, tekBasina, tekKezOlcek, adsizYavru, ANLASILIR, ANLASILIR_KURALLARI, anlasilirSatiri, dostaVuran, havasizdaAcar, kurtarilmayan, olmayanUcurum, renksiz, sozuBitir, tersineKurtaran, yeriDegisen } from "./anlasilir.js";
+import { tehlikeyeAtan, ondekiTakip, esyaCikanKisi, KISI_NO, numaraliKisi, adsizHayvan, KALP_SOZU, kalpSozu, KENDINDEN_KALAN, kendindenKalan, gorunmeyenYakin, gorunmeyenVarlik, sudanKurtarilan, catlaktakiCanli, TERS_HEDIYE, tersHediye, SIG_IS, KONULU, yarimKalanIs, gorunmeyenYoldas, varilmayanYer, bosCikan, tekBasina, tekKezOlcek, adsizYavru, ANLASILIR, ANLASILIR_KURALLARI, anlasilirSatiri, dostaVuran, havasizdaAcar, kurtarilmayan, olmayanUcurum, renksiz, sozuBitir, tersineKurtaran, yeriDegisen } from "./anlasilir.js";
 import { kisitliSoz, adiylaAnilan, esyaDurusu, isiKarisan, degisenHal, tekHayvanAdi, yanOzelAdi, finaliKoru, tekElden, bosunaIceri, direksiyonda, surusSatiri, elindekiNesne, buharsizNefes, duzgunTarif, yasliAdam, tekMalzeme, dinenHava, aletiGorunmeyen, ipucuGecKalan, ipucuGorunmeyen, ipucuSatiri, izleneniCevir, esyaninAdi, geriGelen, bacakKadraji, tarzKopyasiz, tekMercek, yatanYer, sayiliCogul, dusmusHali, yonsuzDuran, kisitliKonu, yansiyanIsik, verilenParca, hayvaninAdi, guvertede, hayvanEsyasi, hayvanKadraji, ipliksiz, kamerasiz, kimyasalli, kirilanEsya, kisisiDusen, MANTIK_KURALLARI, parcaPlani, sonukLamba, devKaldiran, sariliUcan, sorulupGorunmeyen, takiliCark, yananLamba, yanindaOlan } from "./mantik.js";
 import { CIZGI_DUNYASI, CIZGI_KONUSU, cizgiDunyasi, cizilenMi, dokuMaddesi, gorunumAnahtarlari, gorunumKurali, tarzAdaylari, tarzAgirligi, TARZLAR, turler, TURLER, turuOlur, yabanciDoku } from "./tarz.js";
 import { GERCEK_FINALI, GERCEK_KISI_YER, GERCEK_NOTU, GERCEK_SONU, GERCEK_SURE, gercekBasamak, gercekGorunum, gercekMetni, gercekOlay as yazilanOlay, gercekSorusu, olguyaUydur, siradakiOlaylar, uydurma } from "./gercek.js";
@@ -1047,11 +1047,18 @@ const HAYVAN_ADLARI = [
   [/(?<!\p{L})(?:koyun(?:lar\p{L}*|u|unu)|(?:bir|kara|kayıp|yaralı|iki|üç|dört|beş|son) koyun(?! (?:kıyı|kenar|su|iç|orta|ağz|dib|dip|üst|karşı|giriş)))(?!\p{L})/u, "sheep", /\blamb|\bewe\b|\bram\b/],
   [/(?<!\p{L})ine(?:k(?:ler\p{L}*|le)?|ğ\p{L}+)(?!\p{L})(?! (?:süt|et))/u, "cow", /\bcalf\b|cattle|\bbull\b/], [/^(?!.*(?:tabanca|tüfe|silah)).*(?<!\p{L})horoz(?:lar\p{L}*|un|u|a|la)?(?!\p{L})(?! şeker)/u, "rooster", /cockerel/],
   [/(?<!\p{L})örde[kğ]/u, "duck", /mallard|duckling/], [/(?<!\p{L})kuğu(?!lu| göl)/u, "swan", /cygnet/], [/(?<!\p{L})zürafa/u, "giraffe"], [/(?<!\p{L})papağan/u, "parrot", /macaw|cockatoo/], [/(?<!\p{L})kirpi(?!k)/u, "hedgehog", /porcupine/],
+  // "Aslan ceylanı kovalıyor" (162. deneme): ceylan listede yoktu, tarifi istenmedi, iki sahnede kovalanan hiç çizilmedi. Yemek, burç, takı ve takma ad hayvan değildir.
+  [/(?<!\p{L})ceylan(?!pınar| gözlü|cı)/u, "gazelle", /antelope|impala|springbok|\bdeer\b|\bfawn/], [/(?<!\p{L})antilop/u, "antelope", /gazelle|impala|wildebeest/], [/(?<!\p{L})karaca(?:lar\p{L}*|nın|yı|ya|yla)?(?!\p{L})/u, "deer", /\bfawn|\bdoe\b/], [/(?<!\p{L})zebra/u, "zebra"],
+  [/(?<!\p{L})çita(?:lar\p{L}*|nın|yı|ya|yla|dan)?(?!\p{L})/u, "cheetah"], [/(?<!\p{L})gergedan/u, "rhino", /rhinoceros/], [/(?<!\p{L})su ?aygır/u, "hippo", /hippopotam/], [/(?<!\p{L})goril(?!la)/u, "gorilla", /\bape\b/], [/(?<!\p{L})sırtlan(?:lar\p{L}*|ın|ı|a|la|dan)?(?!\p{L})/u, "hyena"],
+  [/(?<!\p{L})boğa(?:lar\p{L}*|nın|yı|ya|yla|dan)?(?!\p{L})(?! burc)/u, "bull", /\bcow\b|cattle|\box\b/], [/(?<!\p{L})(?:manda|bufalo)(?:lar\p{L}*|nın|yı|ya|yla|sı\p{L}*)?(?!\p{L})/u, "buffalo", /\box\b|oxen/], [/(?<!\p{L})öküz/u, "ox", /oxen|\bbull\b|\bcow\b|cattle/],
+  [/(?<!\p{L})tavu[kğ](?!çu)(?!\p{L}* (?:döner|şiş|göğs|suy|et|kanat|çorba|pilav|sote))/u, "hen", /chicken|rooster/], [/(?<!\p{L})civciv/u, "chick", /chicken|duckling/], [/(?<!\p{L})(?:yaban ?)?domuz(?! et)/u, "boar", /\bpig|\bhog/], [/(?<!\p{L})porsu[kğ]/u, "badger"], [/(?<!\p{L})rakun/u, "raccoon"], [/(?<!\p{L})kunduz/u, "beaver"],
+  [/(?<!\p{L})vaşa[kğ]/u, "lynx", /bobcat/], [/(?<!\p{L})çakal(?!oz|lı)/u, "jackal", /coyote/], [/(?<!\p{L})kurbağa(?!lama)/u, "frog", /\btoad/], [/(?<!\p{L})yarasa(?! adam)/u, "bat"], [/(?<!\p{L})salyangoz/u, "snail"], [/(?<!\p{L})kertenkele/u, "lizard", /gecko|iguana/], [/(?<!\p{L})hamster/u, "hamster"], [/(?<!\p{L})mamut/u, "mammoth"],
+  [/(?<!\p{L})dinozor/u, "dinosaur", /rex|raptor|triceratops|sauropod|theropod/], [/(?<!\p{L})güvercin/u, "pigeon", /\bdove/], [/(?<!\p{L})serçe(?! parma)/u, "sparrow"], [/(?<!\p{L})leyle[kğ]/u, "stork"], [/(?<!\p{L})tavus ?kuş/u, "peacock"], [/(?<!\p{L})flamingo/u, "flamingo"], [/(?<!\p{L})(?:kaz(?:lar\p{L}*|ın|ı|a)|yaban ?kaz\p{L}*)(?!\p{L})(?! dağ)/u, "goose", /geese/],
   [/(?<!\p{L})su samur/u, "otter"], [/(?<!\p{L})fok(?:lar\p{L}*|un|u|a|la)?(?!\p{L})/u, "seal", /\bpup\b/], [/(?<!\p{L})kanguru/u, "kangaroo", /wallaby/], [/(?<!\p{L})leopar/u, "leopard", /panther/], [/(?<!\p{L}|fiat )panda(?:lar\p{L}*|nın|yı|ya|yla)?(?!\p{L})/u, "panda"], [/(?<!\p{L})koala/u, "koala"],
 ];
 const konuHayvani = (metin) =>
   // Büyük harfli "Aslan" ve "Şahin" kişi, "Kartalkaya" yer adıdır; "kurt gibi aç", "kaplan desenli", "yılan hikâyesi" benzetmedir; "keçi yolu", "eşek arısı", "maymun iştahlı", "oyuncak ayı" gerçek hayvan değildir; saatin akrebi hayvan değildir.
-  metin.replace(/(?<!\p{L})(?:Aslan|Şahin|Kartal)(?!\p{L})|(?<!\p{L})Kartal(?=[a-zçğıöşü]{3})\p{L}+/gu, "").toLocaleLowerCase("tr").replace(/(?<!\p{L})\p{L}+ (?:gibi|gözü|dişi|desen|hik[aâ]ye)|(?<!\p{L})(?:keçi (?:yol|boynuz|inad|inat)|eşek (?:arı|şaka)|maymun iştah|deve (?:kuş|diken|tüy)|geyik muhabbet|oyuncak \p{L})\p{L}*/gu, "");
+  metin.replace(/(?<!\p{L})(?:Aslan|Şahin|Kartal|Ceylan)(?!\p{L})|(?<!\p{L})Kartal(?=[a-zçğıöşü]{3})\p{L}+/gu, "").toLocaleLowerCase("tr").replace(/(?<!\p{L})\p{L}+ (?:gibi|gözü|dişi|desen|hik[aâ]ye)|(?<!\p{L})(?:keçi (?:yol|boynuz|inad|inat)|eşek (?:arı|şaka)|maymun iştah|deve (?:kuş|diken|tüy)|geyik muhabbet|domuz (?:grib|bağ)|kurbağa adam|oyuncak \p{L})\p{L}*/gu, "");
 // Konu "develeri serbest bırakıp takip eder" diyordu, görüntüde yalnız "camel tracks" vardı: bir tek deve çizilmedi (8j963kz3, 29 Aralık).
 // "The camel tracks the scent", "the camel leaves deep tracks" ise devenin kendisidir.
 const HAYVAN_IZI = "(?:(?:foot|hoof|paw)[- ]?(?:prints?|steps?|pads?)|(?:tracks?|prints?|droppings)(?! (?:the|an?|it|him|her|them|its|his|their|down)\\b))\\b";
@@ -1063,10 +1070,12 @@ const anilmayanHayvan = (hikaye, goruntu) => {
 };
 // "Yaşlı balıkçı ve yaralı martı": yazar martıyı "the injured bird" diye anıp tarifini hiç yazmadı (31 Aralık), üç sahnede üç ayrı kuş çizilecekti.
 const KUS_SOZU = /(?<!\p{L})kuş(?:u(?:n(?:u|un|a|dan)?|yla)?|a|la|tan|çuk|cağız\p{L}*|çuğ\p{L}*)?(?!\p{L})(?!\s+(?:bakış|uçuş|tüy|yuva|kafes|ses|cennet|gözlem|yem|ev|resm|figür|oyuncak|heykel))/u;
-const KUS_ADI = /^(?:eagle|hawk|crow|gull|owl|rooster|duck|swan|parrot|bird)$/;
+const KUS_ADI = /^(?:eagle|hawk|crow|gull|owl|rooster|hen|chick|duck|swan|goose|parrot|pigeon|sparrow|stork|peacock|flamingo|bird)$/;
 const hayvanSatiri = (konu, uc = false) => {
   const h = konuHayvani(konu), bulunan = HAYVAN_ADLARI.flatMap(([tr, en]) => (tr.test(h) ? [en] : [])), adlar = KUS_SOZU.test(h) && !bulunan.some((x) => KUS_ADI.test(x)) ? [...bulunan, "bird"] : bulunan;
-  return adlar.length ? `Konudaki hayvan (${adlar.join(", ")}) en az iki sahnede bütün bedeniyle iş yapar, izi yetmez; kahraman değilse ${uc ? '"ikinci" ya da "ucuncu"' : '"ikinci"'} odur: tek hayvan, tüyü ve boyuyla ("the ${/sürü|(?:deve|kurt|koyun|keçi|köpek|kuş|fil|geyik|yunus)l[ae]r(?!i(?!n))/.test(h) ? "lead " : ""}${adlar[0]}").\n` : "";
+  // "aslan ceylanı kovalıyor": konuyu açan hayvan kahramandır, tarifi istenen ötekidir.
+  const [yer, acan] = HAYVAN_ADLARI.map(([tr, en]) => [h.trim().search(tr), en]).filter(([n]) => n >= 0).sort((a, b) => a[0] - b[0])[0] || [0, ""], oteki = (!/\s\S+\s/.test(h.trim().slice(0, yer)) && adlar.find((x) => x !== acan)) || adlar[0];
+  return adlar.length ? `Konudaki hayvan (${adlar.join(", ")}) en az iki sahnede bütün bedeniyle iş yapar, izi yetmez; kahraman değilse ${uc ? '"ikinci" ya da "ucuncu"' : '"ikinci"'} odur: tek hayvan, tüyü ve boyuyla ("the ${/sürü|(?:deve|kurt|koyun|keçi|köpek|kuş|fil|geyik|yunus)l[ae]r(?!i(?!n))/.test(h) ? "lead " : ""}${oteki}").\n` : "";
 };
 // "Küçük tilki annesine su taşımak için yarışır" konusunda anne hiçbir sahnede yoktu: kimin için koşulduğu görünmezse kimse merak etmez.
 // "Annesinin mektubu" ve "ölen babasına verdiği söz" kişinin görünmesini istemez.
@@ -4344,7 +4353,7 @@ function hikayeDogrula(p, n, konu = "", gecmis = [], ayar = {}) {
   const diyalog = konusurMu(ayar, tekSatir(p?.tarz).toLowerCase());
   // Etkileşimli bölümün son sözünü bot yazar, onu anlatıcı okur (etkilesim.js).
   const konusan = (x, i) => (diyalog ? { konusan: i === n - 1 && SECIMLI.test(konu) ? "anlatici" : konusanAdi(x?.konusan) || "anlatici" } : {});
-  const sahneler = (Array.isArray(p?.sahneler) ? p.sahneler : []).map((x, i) => ({ olay: tekSatir(x?.olay || x?.seslendirme), ...konusan(x, i), seslendirme: (diyalog ? sozuTemizle : String)(tekSatir(x?.seslendirme)) })).filter((x) => x.seslendirme);
+  const sahneler = (Array.isArray(p?.sahneler) ? p.sahneler : []).map((x, i) => ({ olay: ondekiTakip(tekSatir(x?.olay || x?.seslendirme)), ...konusan(x, i), seslendirme: (diyalog ? sozuTemizle : String)(tekSatir(x?.seslendirme)) })).filter((x) => x.seslendirme);
   // Ölçü paketDogrula'nınkiyle aynıdır: burada geçip orada düşen metin görüntü turunun bütün denemelerini boşa harcatıyordu.
   if (sahneler.length < n || temizBaslik(p?.baslik).length < BASLIK_ENAZ || temizAciklama(p?.aciklama).length < ACIKLAMA_ENAZ || tekSatir(p?.ilk_yorum).length < YORUM_ENAZ) return null;
   // Elenen final adayları sonraki turlara gitmez: biri "hastanın ölü bedeni" diyordu, görüntüye karışır.
@@ -4500,6 +4509,8 @@ async function hikayeOku(env, konu, hikaye, tarz, iz, butce) {
   if (ucurum && !dolu("olmaz")) x.olmaz = `"${ucurum}" Bu yerde uçurum yok: tehlike o yerin kendisinden gelir (dik yokuş, kaygan taş, devrilen yük, daralan zaman).`;
   const yalniz = gercek ? "" : tekBasina(hikaye.sahneler);
   if (yalniz && !dolu("olmaz")) x.olmaz = `"${yalniz}" O sahnede yardım edenler görünüyor: söz kahramanı yalnız göstermez, yardımın geldiği anı ya da kalan süreyi söyler.`;
+  const arabada = gercek ? "" : tehlikeyeAtan(konu, [hikaye.kurgu?.final, hikaye.sahneler.at(-1)?.olay, hikaye.sahneler.at(-1)?.seslendirme]);
+  if (arabada && !dolu("olmaz")) x.olmaz = `"${arabada}" Hızla kaçan, kayan araba içindeki çocuğu korumaz, tehlikeye atar: arabada yalnız sürücü vardır, acelesinin nedeni yolun sonunda bekleyen, gözle görülen bir şeydir.`;
   const bos = gercek ? "" : bosCikan(konu, [hikaye.kurgu?.final, hikaye.sahneler.at(-1)?.seslendirme]);
   if (bos && !dolu("olmaz")) x.olmaz = `"${bos}" Yol gösterilen ya da kurtarılan taşıt boş çıkarsa kahramanın işi boşa gider: içinde biri vardır, sürpriz onun kim olduğudur.`;
   const catlak = gercek ? "" : catlaktakiCanli(konu, [hikaye.kurgu?.final, hikaye.sahneler.at(-1)?.seslendirme, hikaye.sahneler.at(-1)?.olay]);

@@ -1,7 +1,7 @@
 // Görüntü modeline giden metin tek okumada anlaşılır mı? Örnekler 31 Aralık 09:00 denemesinin (b5t229ac, "Kenan sel sularında") kendi metnidir.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ANLASILIR, renkliEsya, icineSigan, tekTasma, dovusKaresi, tekYon, esyaCikanKisi, numaraliKisi, sudanKurtarilan, tepkiyiYaz, davulDerisi, yerindeGeren, kalpSozu, benzetmesiz, soyutHedef, adsizEsya, adsizHayvan, orulenDal, tekKapi, kapananDelik, gizliGoz, gorusAcik, kirilanDunya, gorunmeyenVarlik, kendindenKalan, yerindenKalkan, tokmakla, ipKalinligi, yanlariUyan, gorunmeyenYakin, catlaktakiCanli, havalanan, ucurtmaIpi, dururkenVerir, dizindekiIs, kendiKumasi, tersHediye, kokusuz, golgeliYan, duzelenEsya, fidanDestegi, kirisikBelirmez, bosAlet, pisenHamur, gomuluTandir, tekYonluIsik, halDegisen, eldekiBoyu, kalasKoprusu, kucaktanUzanan, boynundaki, renkNotsuz, karayaCeken, birlikteTutan, ikiYerde, ayaklaEzen, SIG_IS, cocukYaninda, sigCukur, acilanYol, sigDere, yarimKalanIs, ayakkabili, eldeKullanilan, kalanSuru, suruSuren, kosanaYetisen, cekenHayvan, asiliEl, gorunmeyenYoldas, varilmayanYer, surenAtes, bosCikan, ucluKadraj, duzTas, ikiKezYanda, dolanEsya, tekBasina, kumesiz, sapindanTutan, tekKezOlcek, cocukKadraji, cozulenKosum, cuvalBezi, olmayanUcurum, olumsuzsuz, ucOzne, ustundenAlinan, ayagindaki, eldekiDurmaz, kaldirilanYuk, golgeKisi, kendiTasmasi, notsuz, havasizdaAcar, dostaVuran, kendiYani, adsizYavru, aletiElinde, boslukAdi, ustUcuElde, anlasilirSatiri, dogruKat, dusuncesiz, kayipEsya, kayissiz, kucaktaki, kurtarilmayan, olcusuz, renksiz, sadeEsya, sessiz, sozuBitir, suSeviyesi, tavanYukarida, tersineKurtaran, ulasilanEl, vurulanKarede, yerdekineSarilan, yeriDegisen, yerindekiAski } from "../video/telegram/anlasilir.js";
+import { ANLASILIR, kovalananKarede, ondekiTakip, tehlikeyeAtan, renkliEsya, icineSigan, tekTasma, dovusKaresi, tekYon, esyaCikanKisi, numaraliKisi, sudanKurtarilan, tepkiyiYaz, davulDerisi, yerindeGeren, kalpSozu, benzetmesiz, soyutHedef, adsizEsya, adsizHayvan, orulenDal, tekKapi, kapananDelik, gizliGoz, gorusAcik, kirilanDunya, gorunmeyenVarlik, kendindenKalan, yerindenKalkan, tokmakla, ipKalinligi, yanlariUyan, gorunmeyenYakin, catlaktakiCanli, havalanan, ucurtmaIpi, dururkenVerir, dizindekiIs, kendiKumasi, tersHediye, kokusuz, golgeliYan, duzelenEsya, fidanDestegi, kirisikBelirmez, bosAlet, pisenHamur, gomuluTandir, tekYonluIsik, halDegisen, eldekiBoyu, kalasKoprusu, kucaktanUzanan, boynundaki, renkNotsuz, karayaCeken, birlikteTutan, ikiYerde, ayaklaEzen, SIG_IS, cocukYaninda, sigCukur, acilanYol, sigDere, yarimKalanIs, ayakkabili, eldeKullanilan, kalanSuru, suruSuren, kosanaYetisen, cekenHayvan, asiliEl, gorunmeyenYoldas, varilmayanYer, surenAtes, bosCikan, ucluKadraj, duzTas, ikiKezYanda, dolanEsya, tekBasina, kumesiz, sapindanTutan, tekKezOlcek, cocukKadraji, cozulenKosum, cuvalBezi, olmayanUcurum, olumsuzsuz, ucOzne, ustundenAlinan, ayagindaki, eldekiDurmaz, kaldirilanYuk, golgeKisi, kendiTasmasi, notsuz, havasizdaAcar, dostaVuran, kendiYani, adsizYavru, aletiElinde, boslukAdi, ustUcuElde, anlasilirSatiri, dogruKat, dusuncesiz, kayipEsya, kayissiz, kucaktaki, kurtarilmayan, olcusuz, renksiz, sadeEsya, sessiz, sozuBitir, suSeviyesi, tavanYukarida, tersineKurtaran, ulasilanEl, vurulanKarede, yerdekineSarilan, yeriDegisen, yerindekiAski } from "../video/telegram/anlasilir.js";
 import { hamleCekirdegi, HAMLELER, karisikKonu, yakininYasi, YALIN_KONU } from "../video/telegram/konu.js";
 
 const ADAM = "A man in his mid-forties, lean and weathered, dark brown eyes, short graying hair, wearing a faded charcoal work shirt, dark denim trousers and scuffed brown leather work boots";
@@ -1177,4 +1177,46 @@ test("renkli denen eşya tek renktir, yavru köpek avuç kadar kutudan çıkmaz,
   const kopek = { ad: "the little dog", tarif: "a small golden retriever puppy, soft cream fur, dark wet nose, wearing a tiny blue collar" };
   assert.equal(tekTasma(f("She waits.", null, { ikinci: kopek })).ikinci.tarif, "a small golden retriever puppy, soft cream fur, dark wet nose");
   assert.equal(tekTasma(f("She waits.", null, { ikinci: kopek, dunya: "A living room." })).ikinci.tarif, kopek.tarif);
+});
+
+test("kovalanan da kovalayan da karededir: aslan boş ovada tek başına koşmaz (162. deneme)", () => {
+  const ASLAN = "A large adult male lion with a thick, muscular build", KAMERA = " Three-quarter front tracking shot showing the whole head, moving back in front of him at running speed, eye-level.";
+  const f = (sahneler, ek = {}) => ({ karakter: ASLAN, dunya: "The savanna", ikinci: null, nesne: null, sahneler, ...ek });
+  const q = kovalananKarede(f([
+    { olay: "Aslan otların arasında ceylana doğru ilerler.", prompt: `The lion crawls forward from right to left through the tall grass. His eyes are fixed on the distant movement.${KAMERA}` },
+    { olay: "Ceylan hızla koşmaya başlar.", prompt: `The lion charges from right to left. His eyes are focused on the fleeing prey.${KAMERA}` },
+    { olay: "Aslan sürünün içine dalar.", prompt: `The lion bursts from right to left into the herd. Dozens of gazelles dash past him.${KAMERA}` },
+  ]), "aslan ceylanı kovalıyor");
+  assert.equal(q.ikinci.ad, "the gazelle");
+  assert.match(q.ikinci.tarif, /^a slender tan gazelle/);
+  assert.match(m(q, 0), /tall grass\. The gazelle stands grazing a short distance ahead of him, its whole body in the frame\. His eyes are fixed on the gazelle\. Medium wide tracking shot from the side, moving beside him at crawling speed, eye-level, both of them whole in the frame\.$/);
+  assert.match(m(q, 1), /The gazelle sprints a few steps ahead of him in the same direction, its whole body in the frame\. His eyes are focused on the fleeing gazelle\. Medium wide tracking shot from the side, moving beside them at running speed/);
+  assert.match(m(q, 2), /Dozens of gazelles dash past him\. Three-quarter front/);
+  // Kovalayan arkadadır; hangisi kahramansa öteki yazılır.
+  const cocuk = (konu, ek) => m(kovalananKarede({ ...film({ olay: "Çocuk dinozordan kaçar.", prompt: "The boy runs from left to right through the ferns. The beast roars." }, ek), karakter: "A 10-year-old boy, lean build" }, konu));
+  for (const konu of ["dinozor çocuğu kovalıyor", "çocuk dinozordan kaçıyor", "çocuğu kovalayan dinozor"]) assert.match(cocuk(konu), /ferns\. The dinosaur charges a few steps behind him in the same direction, its whole body in the frame\. The dinosaur roars\./, konu);
+  assert.equal(kovalananKarede({ ...film("The cat runs across the yard."), karakter: "A slim cat" }, "kedi köpekten kaçıyor").ikinci.ad, "the dog");
+  assert.equal(kovalananKarede({ ...film("The cat runs across the yard."), karakter: "A slim cat" }, "kedi fare kovalıyor").ikinci.ad, "the mouse");
+  // Yazar öteki hayvanı zaten işiyle yazdıysa, konuda kovalamaca yoksa ya da ikinci başka biriyse dokunulmaz.
+  const yazili = f([{ olay: "Ceylan kaçar.", prompt: `The lion charges from right to left. The gazelle leaps ahead of him.${KAMERA}` }], { ikinci: { ad: "the gazelle", tarif: "a small gazelle" } });
+  assert.deepEqual(kovalananKarede(yazili, "aslan ceylanı kovalıyor"), yazili);
+  for (const konu of ["aslan yavrusunu kovalayan sırtlanlar", "aslan kelebeği kovalıyor", "polis hırsızı kovalıyor", "aslan uyuyor", "oyuncak dinozor çocuğu kovalıyor", "kapıdan kaçan kedi"]) {
+    const p = f([{ olay: "", prompt: `The lion charges.${KAMERA}` }]);
+    assert.equal(kovalananKarede(p, konu), p, konu);
+  }
+  const ucuncu = f([{ olay: "", prompt: "The lion charges." }], { ikinci: { ad: "the hunter", tarif: "a man in a green coat" } });
+  assert.equal(kovalananKarede(ucuncu, "aslan ceylanı kovalıyor"), ucuncu);
+  // Hayvanın gittiği son sahnede kahraman yalnızdır.
+  assert.equal(m(kovalananKarede(f([{ olay: "Aslan yorulup gölgeye uzanır.", prompt: "The lion lies down in the shade." }]), "aslan ceylanı kovalıyor")), "The lion lies down in the shade.");
+});
+
+test("takip edilen öndedir; hızla kaçan arabada korunan bebek olmaz (163. deneme)", () => {
+  assert.equal(ondekiTakip("Polis arabaları birkaç boy arkadaki kırmızı arabayı takip ederken sürücü direksiyonu tutar."), "Polis arabaları birkaç boy öndeki kırmızı arabayı takip ederken sürücü direksiyonu tutar.");
+  for (const x of ["Çocuk arkadaki kapıyı iter.", "Arkadaki polis kırmızı arabayı takip eder.", "Adam arkadaki köpeğe bakar."]) assert.equal(ondekiTakip(x), x);
+  const K = "kırmızı araba yağmurda kayıyor, polis kovalıyor";
+  assert.match(tehlikeyeAtan(K, ["Çünkü arka koltukta uyuyan bebeği korumaya çalışıyordu"]), /bebeği/);
+  assert.equal(tehlikeyeAtan(K, ["Çünkü bebeği hastaneye yetiştiriyordu"]), "");
+  assert.equal(tehlikeyeAtan(K, ["Sürücü köprü kapanmadan karşıya geçti"]), "");
+  assert.equal(tehlikeyeAtan("Baba arabada bebeğini uyutuyor", ["Bebek uyudu"]), "");
+  assert.equal(tehlikeyeAtan("Çocuklar sokakta araba yarışı yapıyor", ["Çocuk kazandı"]), "");
 });
