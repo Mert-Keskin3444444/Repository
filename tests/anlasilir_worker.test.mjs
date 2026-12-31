@@ -281,3 +281,8 @@ test("su henüz basmadıysa set kuran kahraman kuru kıyıda durur; su basan evd
   for (const x of ["Usta selin bastığı evde çatıyı baltayla delip çıkar", "Adam beline kadar suyun içinde çuvalları üst üste yığar, selden evini korur"]) assert.match(anlasilirSatiri(x, []), /derinliği bütün filmde tek sözle/, x);
   for (const x of ["Köylü çuvalları arabaya yükler", "Çocuk dereye taş atar", "Fırıncı un çuvalını açar"]) assert.equal(anlasilirSatiri(x, []), "", x);
 });
+
+test("açıkta mahsur kalan baştan görünür, enkazda ve kuyuda kalan kurtarılınca görünür", () => {
+  for (const x of ["Balıkçı kayalıkta mahsur kalan torununu kurtarır", "Çoban karda mahsur kalan koyunlara yol açar", "Oduncu ağacın altında sıkışan adamı kurtarır", "İtfaiyeci çatıda mahsur kalan kediye merdiven uzatır"]) assert.match(anlasilirSatiri(x, []), /^Mahsur kalan baştan görünür/, x);
+  for (const x of ["İtfaiyeci enkazda mahsur kalan çocuğu kurtarır", "Dağda çığ altında kalan dağcıyı köpeği bulur, karı kazar", "Kapının arkasında kalan köpeği kurtarır", "Dağcı kar mağarasında mahsur kalır"]) assert.doesNotMatch(anlasilirSatiri(x, []), /baştan görünür/, x);
+});
