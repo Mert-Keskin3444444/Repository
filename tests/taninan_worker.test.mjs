@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { olguyaUydur, uydurma } from "../video/telegram/gercek.js";
-import { CAGLAR, TANINANLAR, cagGorunumu, cagSatiri, cagi, rivayetce, taninanOlay } from "../video/telegram/taninan.js";
+import { CAGLAR, TANINANLAR, VARLIKLAR, cagGorunumu, cagSatiri, cagi, rivayetce, taninanOlay } from "../video/telegram/taninan.js";
 
 test("bilinen olayın iki ayrı siteden kaynağı, beş kısa bilgisi ve çağı var", () => {
   for (const x of TANINANLAR) {
@@ -34,17 +34,19 @@ test("adı geçen çağ ve kahraman tanınır, benzer sözler tanınmaz", () => 
   for (const [konu, iz] of [
     ["Fatih Sultan Mehmet'in atı gece kampta kayboluyor", /1453/], ["Nasreddin Hoca pazarda karpuz satıyor", /large round white turban/], ["Keloğlan devin sarayına giriyor", /completely bald/], ["Titanik batıyor", /four tan funnels/],
     ["Pompei'de fırıncı kaçıyor", /lav akmaz/], ["Dinozor çocuğu kovalıyor", /yere paralel/], ["Uzaylılar piramitleri yapıyor", /ahşap kızak/], ["Kurtuluş Savaşı'nda kağnıyla cephane taşıyan kadın", /öküz/], ["Viking gemisi fırtınada", /boynuzsuz/],
+    ["Deniz kızı balıkçıyı kurtarır", /bacağı ve ayağı yoktur/], ["Denizkızları şarkı söylüyor", /fish tail/], ["Korsan hazine arıyor", /1700/], ["Zombiler okula giriyor", /ağır aksak/], ["Uzaylı çocukla futbol oynuyor", /three long fingers/], ["Cadı süpürgesiyle uçuyor", /iki eliyle/],
+    ["Osmanlı sarayında bir vampir", /çinili[^]*sivri iki dişli/], ["Kurtadam köye iniyor", /kurt başlı/],
     ["Padişah kılık değiştirip çarşıya iner", /kaftan/], ["Fatih gemileri karadan yürütüyor", /1453/],
   ]) assert.match(cagi(konu)?.gorunum || "", iz, konu);
   for (const konu of [
     "Fatih adlı çocuk kedisini arıyor", "Dede sabah fatiha okuyor", "Balıkçı karagöz balığı tutuyor", "Çocuk dinozor kemiği buluyor", "Piramitlerin gölgesinde bir deve yatıyor", "Ayakkabıcı ilk adımını atıyor", "Uzaya çıkan ilk insan", "Astronot ayda bir çiçek buluyor",
-    "Yaşlı kadın sepet örer", "",
+    "Yaşlı kadın sepet örer", "Denizci kızını kıyıda bekler", "Deniz kızıl olunca balıkçı döner", "Korsan taksiye binen kadın", "Balıkçı hayalet ağları toplar", "Çoban cadırını kurar", "Köylülerin hayalet sandığı ışığı takip eden çocuk", "Oteldeki gürültü hayalet değil bir kedidir", "",
   ]) assert.equal(cagi(konu), null, konu);
 });
 
 test("görünüş satırı ünlü adı görüntü modeline göndermez, hikâye notu yalnız gerektiğinde yazılır", () => {
   // Tırnak içindeki İngilizce tarif prompt'a kopyalanır: orada ad geçmez.
-  for (const [, gorunum] of CAGLAR) {
+  for (const [, gorunum] of [...CAGLAR, ...VARLIKLAR]) {
     assert.ok(gorunum.length <= 320, gorunum);
     for (const [, en] of gorunum.matchAll(/"([^"]+)"/g)) assert.ok(!/nasreddin|kelo|karag|hacivat|sinan|ferhat|sultan|galata|titanic|armstrong|wright/i.test(en), en);
   }

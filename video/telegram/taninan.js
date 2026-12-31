@@ -107,17 +107,36 @@ export const CAGLAR = [
   ["(?:kırmızı başlıklı)", 'kız "a little girl in a bright red hooded cloak with a wicker basket", sık çam ormanı, ahşap kulübe; kurt gerçek bir gri kurttur', MASAL],
   ["(?:pinokyo|pamuk prenses|külkedisi|sindirella|rapunzel|hansel|çirkin ördek|kibritçi kız|çizmeli kedi|bremen)", 'eski bir Avrupa köyü ya da ormanı, elde dokunmuş sade giysiler, mum ve fener ışığı; kahraman bilinen çizgi filmdeki kılığıyla değil, masaldaki sade hâliyle çizilir', MASAL],
 ].map(([a, b, c]) => [soz(a), b, c]);
+/** Çocukların en çok yazdığı kahramanlar: bedeni ve kılığı baştan bellidir, sahneden sahneye değişmez. Çağıyla birlikte yazılabilir ("Osmanlı sarayında bir vampir"). */
+export const VARLIKLAR = [
+  ["deniz ?kız(?:ı(?!l)|lar)", 'deniz kızının belden aşağısı balık kuyruğudur, bacağı ve ayağı yoktur: "below the waist one long scaled fish tail ending in a wide fin"; kuyruğunu dalgalandırıp yüzer, karada kayaya oturur, ayakta durmaz ve yürümez; üstünde yosun yeşili dokuma bir bluz vardır'],
+  ["korsan(?! (?:taksi|yazılım|kitap|yayın|cd|site))", 'korsan 1700\'lerdendir: üç köşeli şapka ya da baş bezi, keten gömlek, deri kuşak, kısa kavisli kılıç, üç direkli ahşap yelkenli; motor ve çelik gövde yok'],
+  ["(?:kovboy|vahşi batı)", '1880\'lerin kovboy kasabası: geniş kenarlı şapka, deri yelek, boyun bezi, çizme, ahşap yapılar, toprak yol; motorlu araç, asfalt, elektrik direği yok'],
+  ["(?:şövalye|orta ?çağ)", 'ortaçağ Avrupa\'sı: zincir örgü ve düz çelik zırh, yün pelerin, uzun düz kılıç, taş kale, meşale; ateşli silah, elektrik yok; zırhlı biri ağır adımla yürür, zırhı her sahnede aynıdır'],
+  ["zombi", 'zombi ağır aksak yürür, bir ayağını sürür; derisi gri, giysisi yırtık ve tozludur; kan, açık yara, kopuk uzuv gösterilmez'],
+  ["vampir", 'vampir solgun yüzlü, geriye taranmış koyu saçlı, uzun koyu paltolu, sivri iki dişli biridir; yalnız gece ya da kapalı yerde görünür; ısırma ve kan gösterilmez'],
+  ["kurt ?adam", 'kurt adam iki ayağı üstünde duran, kurt başlı, gri tüylü, yırtık pantolonlu bir yaratıktır; boyu ve tüyü her sahnede aynıdır, insandan kurda dönüşme aynı sahnede gösterilmez'],
+  ["(?:uzaylı|ufo)", 'uzaylı her sahnede aynıdır, boyu, derisinin rengi, gözleri ve parmakları konuda ne yazıyorsa öyle, karakter ya da ikinci alanında yazılır ("a waist-high alien with smooth pale green skin, [göz sayısı] and three long fingers")'],
+  ["(?:hayalet(?! (?:ağ|gemi|şehir|kasaba|köy|yazar)))", 'hayalet yarı saydamdır, ardındaki duvar içinden görünür, gölgesi yoktur, ayakları yere değmeden süzülür'],
+  ["mumya", 'mumya baştan ayağa sararmış keten şeritlerle sarılıdır, kollarını hafif öne uzatıp ağır yürür; şeritlerin altından yalnız gözleri görünür, çürüme gösterilmez'],
+  ["(?:tek ?boynuz|unicorn)", 'tek boynuzlu at dört bacaklı beyaz bir attır, alnının ortasında tek düz sarmal boynuzu vardır, kanadı yoktur'],
+  ["(?:kanatlı at|pegasus)", 'kanatlı at dört bacaklı bir attır, omuzlarından iki büyük tüylü kanat çıkar; uçarken kanatlar birlikte iner kalkar, bacaklar koşar gibi bükülür'],
+  ["ninja", 'ninja koyu pamuklu giysi, parmağı ayrık bez ayakkabı ve yüzünün altını örten bez takar, yalnız gözleri görünür; alçak ve sessiz hareket eder'],
+  ["cadı(?!r)", 'cadı sivri siyah şapkalı, koyu yün pelerinlidir; süpürgeyle uçarken sapa ata biner gibi oturur ve iki eliyle sapı tutar'],
+].map(([a, b]) => [soz(a), b]);
+// "Köylülerin hayalet sandığı ışık": seyircinin yanlış sandığı varlık çizilmez.
+const SANILAN = /(?<!\p{L})(?:san(?:ır|dığı|dı|ıyor|an|ılan|ıp)|zannet)\p{L}*|(?<!\p{L})(?:hayalet|vampir|zombi|uzaylı|cadı|korsan)\p{L}*\s+değil(?!\p{L})/u;
 /** Konuda adı geçen bilinen kişi, masal ya da çağ: { gorunum, hikaye }; yoksa null. */
 export const cagi = (konu) => {
-  const k = taninanOlay(konu)?.cag || kucuk(konu), x = CAGLAR.find(([r]) => r.test(k));
-  return x ? { gorunum: x[1], hikaye: x[2] } : null;
+  const k = taninanOlay(konu)?.cag || kucuk(konu), x = CAGLAR.find(([r]) => r.test(k)), v = SANILAN.test(k) ? null : VARLIKLAR.find(([r]) => r.test(k));
+  return x || v ? { gorunum: [x?.[1], v?.[1]].filter(Boolean).join(". "), hikaye: x?.[2] || "", adli: Boolean(x) } : null;
 };
 /** Hikâye yazarına. */
 export const cagSatiri = (konu) => (cagi(konu)?.hikaye ? `${cagi(konu).hikaye}\n` : "");
 /** Görüntü yönetmenine: ünlü ad görüntü modeline gitmez, yerine görünüşü yazılır. */
-export const cagGorunumu = (konu) => (cagi(konu) ? `Konunun bilinen görünüşü, karakter, dünya ve bütün sahneler buna uyar: ${cagi(konu).gorunum}. Bilinen kişinin adını hiçbir alanda yazma, görünüşünü anlat.\n` : "");
+export const cagGorunumu = (konu) => (cagi(konu) ? `Konunun bilinen görünüşü, karakter, dünya ve bütün sahneler buna uyar: ${cagi(konu).gorunum}.${cagi(konu).adli ? " Bilinen kişinin adını hiçbir alanda yazma, görünüşünü anlat." : ""}\n` : "");
 const YASANMIS_SOZU = "Bu olay GERÇEKTEN YAŞANDI.";
 /** Rivayet, efsane ve fıkra "gerçekten yaşandı" diye anlatılmaz. */
 export const rivayetce = (metin, olay) => (olay?.rivayet ? metin.replace(YASANMIS_SOZU, `Bu, ${olay.rivayet}.`).replace("bu olay gerçekten yaşandı", `bu, ${olay.rivayet}`).replace("Bu hikâye gerçek bir olaydan esinlendi, görüntüler", `Kaynak: ${olay.rivayet}. Görüntüler`) : metin);
 
-export const TANINAN_IZI = [JSON.stringify(TANINANLAR.map((x) => [x.ad, x.olgular, String(x.kalip), String(x.serbest)])), CAGLAR.map(String).join(), String(taninanOlay), String(cagSatiri), String(cagGorunumu), String(rivayetce)].join();
+export const TANINAN_IZI = [JSON.stringify(TANINANLAR.map((x) => [x.ad, x.olgular, String(x.kalip), String(x.serbest)])), CAGLAR.map(String).join(), VARLIKLAR.map(String).join(), String(taninanOlay), String(SANILAN), String(cagSatiri), String(cagGorunumu), String(rivayetce)].join();
