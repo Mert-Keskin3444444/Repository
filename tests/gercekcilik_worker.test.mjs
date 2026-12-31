@@ -1098,3 +1098,14 @@ test("bütün bedenle itilen taş avuç içi kadar yazılmaz; yuvaya itilen kü�
   assert.match(film("He pushes the stone into the slot, his shoulders tense. Medium wide shot, 35mm lens"), /about the size of a palm/);
   assert.match(film("He grips the stone in one hand. Medium wide shot, 35mm lens"), /about the size of a palm/);
 });
+
+test("odanın içine tarz cümlesi sokak, yağmur ve bozkır yazmaz; susuz yerde su ayrıntısı da düşer", () => {
+  const t = (tarz, dunya, gece = false) => tarzIsigi(TARZLAR[tarz].gorsel, dunya, gece), ODA = "Interior of a small room, wooden walls. A window lies on the left", SOKAK = "A narrow street at night, wet stones";
+  assert.doesNotMatch(t("noir", ODA), /streets/);
+  assert.doesNotMatch(t("neon", ODA), /streets|\brain\b/);
+  assert.doesNotMatch(t("western", ODA), /landscape/);
+  assert.doesNotMatch(t("korku", ODA), /mist/);
+  for (const [tarz, soz] of [["noir", /wet reflective streets/], ["neon", /wet streets.*light rain/], ["korku", /drifting mist/]]) assert.match(t(tarz, SOKAK, true), soz);
+  assert.match(t("doga", "The endless dunes, the distant mirage of water glimmering faintly"), /fine natural texture$/);
+  assert.match(t("doga", "A shallow river bends through the reeds"), /water detail$/);
+});
