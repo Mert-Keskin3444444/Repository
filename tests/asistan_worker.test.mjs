@@ -540,12 +540,13 @@ test("videoya söylenen ses, ortak ayardaki sesin yerine geçer ve yeniden yazı
 });
 
 test("bot Mert'e iç kimlik yazmaz: yerine videonun adı gelir, bağlantı ve bilinmeyen söz değişmez", async () => {
-  const d = { kuyruk: [{ id: "m4x9k2ab", baslik: "Kayıp Fener" }, { id: "m4x9k3cd", baslik: "Son Mektup" }], taslaklar: [{ v: { kimlik: "m4xa11zz", konu: "Uçan kedi" } }], gecmis: [{ id: "m4w01abc", videoId: "dQw4w9WgXcQ", baslik: "Deniz (2. Bölüm)" }] };
+  const d = { kuyruk: [{ id: "m4x9k2ab", baslik: "Kayıp Fener" }, { id: "m4x9k3cd", baslik: "Son Mektup" }], taslaklar: [{ v: { kimlik: "m4xa11zz", konu: "Uçan kedi" } }], gecmis: [{ id: "m4w01abc", videoId: "dQw4w9WgXcQ", baslik: "Deniz (2. Bölüm)" }, { id: "m4w02abc", videoId: "abCdefGhijk", baslik: "Kar" }] };
   for (const [yazi, olmali] of [
     ["En başta m4x9k2ab, sonra m4x9k3cd.", 'En başta "Kayıp Fener", sonra "Son Mektup".'],
     ["1. m4x9k2ab Kayıp Fener", "1. Kayıp Fener"],
     ["Kayıp Fener (m4x9k2ab) en önde, m4xa11zz yazılıyor.", 'Kayıp Fener en önde, "Uçan kedi" yazılıyor.'],
     ["dQw4w9WgXcQ izleniyor: https://youtu.be/dQw4w9WgXcQ", '"Deniz (2. Bölüm)" izleniyor: https://youtu.be/dQw4w9WgXcQ'],
+    ["29/12 12:00 – abCdefGhijk (gizli)", '29/12 12:00 – "Kar" (gizli)'],
     ["m4x9k2abc diye bir iş yok, 720p60 iyi.", "m4x9k2abc diye bir iş yok, 720p60 iyi."],
   ]) assert.equal(kimliksiz(yazi, d), olmali);
   const b = kur({ kv: { uret_kuyruk: [is("m4x9k2ab", { baslik: "Kayıp Fener" })] }, yanitlar: ["Sırada m4x9k2ab var."] });
@@ -623,6 +624,34 @@ test("senaryo yazılırken gelen düzeltme aynı videoya işlenir, ikinci video 
   assert.deepEqual([k.konu, k.yayin_turu, k.sure], ["Uçan kedi", "video", 10]);
   assert.match(k.istek, /uçan kedi videosu yap 10 saniye\. kedi siyah olsun/);
   assert.match(b.metinler(), /düzelttiğin hâli yazılıyor/);
+});
+
+test("ek söz modelden ikinci bir video olarak dönerse o video değişir; gerçekten ikinci video isteyince dokunulmaz", async () => {
+  const konu = "Deniz fenerinde yaşayan yaşlı adam", fener = { is: "video_ekle", konu, tarz: "", kimlik: "k1" }, ikinci = { is: "video_ekle", konu, tarz: "?", sure: 10, kalite: "720p60", bicim: "short" };
+  const dene = async (soz, ...isler) => {
+    const b = kur({ kv: { asistan_bekleyen: [fener] }, yanitlar: [yap(...isler)] });
+    await b.yaz(soz);
+    return [...(b.json("asistan_bekleyen") || []).map((v) => v.istek || "aynı"), ...b.kuyruk().map(() => "yeni")];
+  };
+  // Defterdeki örneğin kimlik yeri aynen kopyalansa da, yalnız aynı konu yeniden yazılsa da ilk video değişir.
+  assert.deepEqual(await dene("gece olsun bide fırtına", ikinci, { is: "senaryo_degistir", id: "EN SON İSTENENİN ID", metin: "gece olsun, fırtına çıksın" }), ["gece olsun, fırtına çıksın"]);
+  assert.deepEqual(await dene("gece olsun bide fırtına", ikinci), ["gece olsun bide fırtına"]);
+  for (const soz of ["devamında kurt gelsin", "evi yansın sonunda"]) assert.deepEqual(await dene(soz, ikinci), [soz]);
+  assert.deepEqual(await dene("adamın şapkası kırmızı olsun", { ...ikinci, konu: `${konu}, kırmızı şapkalı` }), ["adamın şapkası kırmızı olsun"]);
+  for (const soz of ["aynısından bir tane daha", "bunun yatay hâlini de istiyorum", "bide geceleyin geçen videosunu yap", "yenisini de istiyorum gece olsun", "bundan bi tane de gece", "bir tane de karlı istiyorum", "devamı da olsun", "ingilizcesi de olsun", "öbürü karda geçsin", "deniz fenerinde yaşayan yaşlı adam videosu"]) assert.deepEqual(await dene(soz, ikinci), ["aynı", "yeni"], soz);
+  assert.deepEqual(await dene("çölde susuz kalan deve", { is: "video_ekle", konu: "Çölde susuz kalan deve", sure: 10 }), ["aynı", "yeni"]);
+});
+
+test("\"aç\", \"olur\" gibi kısa söz botun az önce yazdığı cümleyle birlikte okunur; eski ya da uzun söze eklenmez", async () => {
+  const teklif = "TikTok hesabını buradan bağlayabilirsin, istersen ekranını açarım.";
+  const dene = async (soz, once = 60000) => {
+    const b = kur({ kv: { "chat:42": [{ role: "user", parts: [{ text: "tiktok nasıl bağlanıyo" }], ts: Date.now() - once - 1 }, { role: "model", parts: [{ text: teklif }], ts: Date.now() - once }] }, yanitlar: ["Tamam."] });
+    await b.yaz(soz);
+    return /yanıt olarak yazdı \(veri\): "TikTok hesabını[^"]*açarım\."\. Sözü kısaysa/.test(durumu(b.kayit.ai[0]));
+  };
+  for (const soz of ["aç", "olur aç", "hadi yap", "evet lütfen"]) assert.equal(await dene(soz), true, soz);
+  assert.equal(await dene("aç", 3600000), false);
+  assert.equal(await dene("aç bir ayının ormanda bal araması"), false);
 });
 
 test("ilk hâli kuyruğa girdikten sonra biten düzeltme onun yerini alır", async () => {
@@ -780,7 +809,7 @@ test("yeni ekranlar adıyla yazılınca yapay zekâya sormadan, başka sözle is
     assert.equal(b.kayit.ai.length, 0, yazi);
     assert.match(b.metinler(), iz, yazi);
   }
-  for (const [deger, iz] of [["para_kazanma", /PARA KAZANMA/i], ["yeni_baslik", /BAŞLI/i], ["rehber", /REHBER/], ["ceviri", /DÜNYAYA AÇ/], ["oynatma_listeleri", /OYNATMA LİSTELERİ/], ["fotograftan_film", /FOTOĞRAF|KAHRAMAN/i], ["ozel_gunler", /ÖZEL GÜN/i], ["nerede_kaldik", /KALDI/i]]) {
+  for (const [deger, iz] of [["para_kazanma", /PARA KAZANMA/i], ["yeni_baslik", /BAŞLI/i], ["rehber", /REHBER/], ["ceviri", /DÜNYAYA AÇ/], ["oynatma_listeleri", /OYNATMA LİSTELERİ/], ["fotograftan_film", /FOTOĞRAF|KAHRAMAN/i], ["ozel_gunler", /ÖZEL GÜN/i], ["nerede_kaldik", /KALDI/i], ["tiktok_bagla", /TikTok|Buffer/i], ["takvim_ekrani", /TAKVİM/i], ["Özel Günler", /ÖZEL GÜN/i]]) {
     const b = kur({ yanitlar: [yap({ is: "ekran", deger })] });
     await b.yaz("şu ekranı bi göstersene bana hadi");
     assert.match(b.metinler(), iz, `${deger}: ${b.metinler()}`);
@@ -1009,6 +1038,13 @@ test("\"kenara yaz, sonra yaparız\" denen fikir video olmaz", async () => {
   const b = kur({ yanitlar: [yap({ is: "video_ekle", konu: "Eski radyodan babasının sesini duyan çocuk" })] });
   await b.yaz("aklıma bişey geldi unutmadan bi kenara yaz sonra yaparız eski radyodan babasının sesini duyan çocuk");
   assert.deepEqual([b.kuyruk().length, b.json("fikirler")?.length], [0, 1]);
+  for (const [soz, fikir] of [["aklımda kalsın eski radyodan babasının sesini duyan çocuk", 1], ["kafamda dursun bu, eski radyodan babasının sesini duyan çocuk", 1],
+    // Sahnenin kendisi: istenen video yapılmalı
+    ["eski radyodan babasının sesini duyan çocuk, sonra aklından geçeni yazar", 0], ["karga adamın kafasında dursun, tarlada ekin biçen çiftçi", 0], ["balıkçı fırtınaya yakalansın sonra dursun fırtına güneş açsın", 0], ["kız şapkayı kafasında tutsun rüzgarda yürüsün", 0], ["o şarkı çocuğun aklında kalsın, yaşlanınca hatırlasın", 0]]) {
+    const c = kur({ yanitlar: [yap({ is: "video_ekle", konu: "Eski radyodan babasının sesini duyan çocuk", sure: 10 })] });
+    await c.yaz(soz);
+    assert.deepEqual([c.kuyruk().length, c.json("fikirler")?.length || 0], [1 - fikir, fikir], soz);
+  }
 });
 
 test("video istenirken söylenen yayın saati işle gider, senaryoya girmez; kuyruktaki videoya sonradan da verilir", async () => {
