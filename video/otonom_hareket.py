@@ -279,8 +279,8 @@ def baktigi(eylem: str) -> tuple[str, str] | None:
 
 
 # "eyes bright with relief" gözün hâlidir, yeri değil: sahnenin tek bakış sözü buysa kişi yine kameraya bakıyordu (31 Aralık, bipddbg3, son üç saniye)
-_GOZUN_HALI = re.compile(r"\b(?:eyes?|gaze|face)\s+(?:(?:is|are|still|now|\w+ly)\s+)*(?:bright|wide(?:ns?|ning)?|shin(?:es?|ing)|gleam(?:s|ing)?|glisten(?:s|ing)?|sparkl(?:es?|ing)|glow(?:s|ing)?|lit|alight|"
-                         r"tense|calm|soft(?:ens?|ening)?|brighten(?:s|ing)?|light(?:s|ing)?\s+up|full|filled|flushed|pale|wet|damp|determined)\b(?!\s+(?:as|at|on|upon|toward\w*|by|from)\b)", re.I)
+_GOZUN_HALI = re.compile(r"\b(?:eyes?|gaze|face)\s+(?:(?:is|are|still|now|\w+ly)\s+)*(?:bright|wide(?:ns?|ning|ned)?|narrow(?:s|ing|ed)?(?!\s+to\b)|shin(?:es?|ing)|gleam(?:s|ing)?|glisten(?:s|ing)?|sparkl(?:es?|ing)|glow(?:s|ing)?|lit|alight|"
+                         r"tense|calm|soft(?:ens?|ening|ened)?|brighten(?:s|ing|ed)?|light(?:s|ing)?\s+up|full|filled|flushed|pale|wet|damp|determined)\b(?!\s+(?:as|at|on|upon|toward\w*|by|from)\b)", re.I)
 # Kucağına aldığına, tuttuğuna, beslediğine bakar; kaçtığına ya da peşinden gittiğine değil
 _ONU = r"((?:(?:the|his|her|their|an?)\s+(?:[\w-]+\s+){0,2}?)?(?:ADLAR))\b"
 _KISIYE_IS = (
@@ -353,6 +353,10 @@ _ELIYLE = re.compile(
     rf"(?:lift|pull|tak|draw|slid|slip|eas|pr[iy]|fish|tug|gather|remov)(?:s|es|ing|ping|ging)(?={_ESYA}[\w-]+\s+(?:out|from|off|into|onto|between)\b)|"
     rf"(?:plac|set|lay|lower|put|arrang|stack|insert|press|fit|lean|return|balanc)(?:s|es|ing|ting)(?={_ESYA}[\w-]+\s+(?:on|onto|in|into|inside|under|beside|against|over|between|back|down)\b)|"
     rf"dig(?:s|ging)\s+(?:with|in|into|through|at)\b|reach(?:es|ing)\s+(?:into|inside)\b){_KENDINE}", re.I)
+# İki eliyle çektiği, ittiği ağır şeye bakar: "He pulls the boat onto the sand" yazan sahnede çocuk son iki saniye kameraya baktı (31 Aralık, bvjcs0b9).
+# Arkasından sürüklenen araba, kızak sayılmaz: onu çeken önüne bakar
+_CEKTIGI = re.compile(r"\b(?:pull|drag|haul|heav|shov|push|roll|tug)(?:s|es|ing|ging)\s+(?:the|an?|his|her|their)\s+(?:[\w-]+\s+){0,3}?"
+                      r"(boat|canoe|raft|log|crate|chest|barrel|boulder|stone|rock|beam|timber|trunk|net|wheel|lever|plank|sack|anchor|millstone|statue|column|block|slab|bell|cask|coffin|table|mattress|tree)\b(?!['’-])", re.I)
 _GORMEZ = re.compile(r"\b(?:blind(?!s\b|ly\b|ing\b)|sightless|unseeing|blindfold\w*|bandaged\s+eyes|(?:dark|black|tinted)\s+glasses|sunglasses)\b", re.I)
 # Yürürken, konuşurken, karşısındakine ya da uzağa bakarken gözü elinde değildir
 _ELE_BAKMAZ = re.compile(r"\b(?:bow|wav|sing|danc|perform|speak|talk|say|shout|scream|call|laugh|smil|greet|hug|embrac|run|walk|climb|crawl|rid|driv|swim|jump|leap|aim|throw|point|arriv|enter|follow|camera|viewer|audience|crowd|"
@@ -389,7 +393,10 @@ def _bakisli(eylem: str, sahne: str, kahraman: str, yalniz: bool, yanindakiler=(
     elif (onun or ozne) and goren and (yalniz or yanindakiler) and not _ELE_BAKMAZ.search(" ".join(isleri)) and _insan(kahraman) == 1:
         is_ = next((i for k in (_EL_ISI, _ELIYLE) for i, x in enumerate(c) if not _KAMERA.search(x) and _isi(x, kahraman) and k.search(_yaninda_ne_yapiyor(x, yanindakiler))), None)
         if is_ is None:
-            return eylem
+            agir = next(((i, m[1]) for i, x in enumerate(c) if not _KAMERA.search(x) and _isi(x, kahraman) and (m := _CEKTIGI.search(_yaninda_ne_yapiyor(x, yanindakiler)))), None)
+            if agir:
+                c.insert(agir[0] + 1, f"{kimin} eyes stay on the {agir[1].lower()}.")
+            return " ".join(c)
         c.insert(is_ + 1, f"{kimin} eyes stay on what {onun_eli.lower() if onun_eli in ('Her', 'His', 'Their') else 'the'} hands are doing.")
     return " ".join(c)
 
