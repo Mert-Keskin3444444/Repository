@@ -7,12 +7,13 @@
  */
 import { ANA, ciz, dugme, e, gun, kisa, tarih } from "./panel.js";
 
-export const TAKVIM_SAATLERI = [9, 12, 15, 18, 21];
-const VARSAYILAN = [18];
+// Donuk: bu listeler ekrana aynen gider, yerinde değiştiren bir satır yayın saatini bozmadan hata verir.
+export const TAKVIM_SAATLERI = Object.freeze([9, 12, 15, 18, 21]);
+const VARSAYILAN = Object.freeze([18]);
 const GUN = 86400000;
 const PAY_MS = 30 * 60000; // yeni yüklenen videonun yüksek kalitesi YouTube'da işlensin, Mert de izlemeye vakit bulsun
 const YAKIN_MS = 90 * 60000; // elle başka saate konan video da yakınındaki takvim saatini doldurur
-const GUNLER = ["Pazar", "Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi"];
+const GUNLER = Object.freeze(["Pazar", "Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi"]);
 
 const oku = (o, k, v = null) => o.a.kvGet(o.env, k, v, "json");
 const yaz = (o, k, v) => o.env.CHAT_MEMORY.put(k, JSON.stringify(v));

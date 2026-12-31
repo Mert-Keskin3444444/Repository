@@ -76,7 +76,8 @@ export async function kusurYaz(o, { id = "", kodlar = [], nolar = [], sesli = fa
   if (!k) return ciz(o, ["🙋 <b>KUSUR SÖYLE</b>", "", id ? "Bu videonun üretim kaydı yok." : "Henüz biten video yok. İlk video bitince gördüğün kusuru buradan söylersin."], [[dugme("🎞 Geçmiş", "/gecmis"), ANA]]);
   const is = await o.a.kvGet(o.env, `is_yedek:${k.id}`, null, "json"), adet = is?.sahne_promptlari?.length || 0;
   const sahneler = [...new Set(nolar.map((n) => (n === -1 ? adet : n)))].filter((n) => n > 0 && (!adet || n <= adet)).sort((a, b) => a - b);
-  const bas = `🎬 ${e(kisa(k.baslik, 80))}`, gecerli = [...new Set(kodlar)].filter((x) => Object.hasOwn(KUSURLAR, x));
+  const bas = `🎬 ${e(kisa(k.baslik, 80))}`;
+  const gecerli = [...new Set(kodlar)].filter((x) => Object.hasOwn(KUSURLAR, x));
   if (!gecerli.length && sesli)
     return ciz(o, ["🎛 <b>GÖRÜNTÜ ÇİZİLMEDEN DÜZELİR</b>", bas, "", "Ses, müzik, altyazı ya da kapak yazısı yeniden çizim istemez. Neyi değiştireceğini seç, gerisi aynı kalır."], [[dugme("🎛 Çizmeden Düzelt", `/cizmeden ${k.id}`)], [dugme("🗣 Okunuş Defteri", "/telaffuz"), ANA]]);
   if (!gecerli.length) {
