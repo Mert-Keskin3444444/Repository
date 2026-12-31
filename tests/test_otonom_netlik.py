@@ -11,7 +11,7 @@ sys.path[:0] = [str(KOK / "video"), str(KOK / "video/runpod")]
 
 import otonom_kareler as k  # noqa: E402
 import otonom_uretim as u  # noqa: E402
-from otonom_netlik import DERIN, cizilir, genc_yuz, hayvan_izi, koyu_gri, netlestir, pantolonlu, su_halkasi  # noqa: E402
+from otonom_netlik import DERIN, cizilir, genc_yuz, hayvan_izi, koyu_gri, netlestir, pantolonlu, su_halkasi, tozsuz  # noqa: E402
 
 BULANIK = re.compile(r"shallow|blur|bokeh|out[- ]of[- ]focus|soft[- ]focus|tilt[- ]shift|rack focus", re.I)
 
@@ -230,3 +230,32 @@ def test_gomlegin_dik_yakasi_devrik_yazilir(metin, beklenen):
 def test_tarifteki_noktali_virgul_virgul_olur(metin, beklenen):
     """31 Aralık, iki avcı provası: saçla mont tek parça sayıldı, avcının el kırpığının metninden mont da düştü."""
     assert cizilir(metin) == beklenen
+
+
+@pytest.mark.parametrize("cumle, kalan", [
+    ("The light catches the floating dust motes in the air.", ""), ("Tiny dust motes dance in the shafts of pale blue light.", ""),
+    ("Dust particles swirl in the stale air, catching the faint light.", ""), ("Dust particles dance in the heavy, hot air.", ""),
+    ("The air is thick with dust motes in the warm, low-light atmosphere.", ""), ("The atmosphere is dusty and calm.", "The atmosphere is calm."),
+    ("Pale blue daylight filters through high cracks, dusty air, soft natural light.", "Pale blue daylight filters through high cracks, soft natural light."),
+    ("Lamplight strikes from the right, one half of her face stays in shadow, dust drifts through it.", "Lamplight strikes from the right, one half of her face stays in shadow."),
+    ("The window leaves half of his face in shadow while dust drifts across the beam.", "The window leaves half of his face in shadow."),
+    ("Dust swirls, soft film grain adds melancholy.", "Soft film grain adds melancholy."),
+    *((x, x) for x in ("Dust rises from the dry ground under their weight.", "Dust swirls around her boots.", "He walks through the dust.", "The sunlight catches the dust on his coat.",
+                       "A dusty lamp hangs in the light.", "Snow particles spray from the impact point.", "He blows on the book. Dust floats in the light.",
+                       "Golden dust particles sparkle in the air.", "He hammers the stone. Dust hangs in the air.", "She sweeps the floor. Dust floats in the light.")),
+])
+def test_isikta_ucusan_toz_yazilmaz_olayin_kaldirdigi_kalir(cumle, kalan):
+    """31 Aralık, iki avcı provası: uçuşan toz sözü kareyi soldurdu, montun üstüne beyaz benekler serpti."""
+    dolu = f"A man in a coat. He sits by the golden lamp. {cumle} She waits; the rain falls. Close-up shot."
+    assert tozsuz(dolu) == cizilir(dolu) == " ".join(x for x in ("A man in a coat. He sits by the golden lamp.", kalan, "She waits; the rain falls. Close-up shot.") if x)
+
+
+def test_tozsuz_sahneler_ayri_okunur():
+    """Bir sahnede üflenen toz ötekinin uçuşan tozunu tutmaz; tozu anmayan metin olduğu gibi döner."""
+    assert tozsuz("He sits. Dust floats in the lamp light. ||| He blows on the book. Dust floats in the lamp light.") == "He sits. ||| He blows on the book. Dust floats in the lamp light."
+    # Tozu kaldıran sahnede de yer cümlesi ötekilerle aynı çıkar
+    yer, temiz = "A man. The attic is old. The atmosphere is dusty and calm.", "A man. The attic is old. The atmosphere is calm."
+    olaylar = ("He sits.", "He sweeps the floor. Dust floats in the light.", "He runs.")
+    assert [" ".join(x.split()) for x in tozsuz(" ||| ".join(f"{yer} {x}" for x in olaylar)).split("|||")] == [f"{temiz} {x}" for x in olaylar]
+    assert tozsuz("Dust floats in the lamp light. Adventure film frame, sweeping natural landscape.") == "Adventure film frame, sweeping natural landscape."
+    assert tozsuz("He sits.  Rain falls ||| He runs") == "He sits.  Rain falls ||| He runs"
