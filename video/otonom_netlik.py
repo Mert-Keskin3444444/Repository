@@ -332,6 +332,62 @@ def kundakli(metin: str) -> str:
     return "|||".join(map(sahne, metin.split("|||")))
 
 
+# "He pours hot water from the kettle into a tin cup": altı karenin altısında su çaydanlığın gövdesinden, kapağından ya da sapından aktı, çıktığı yeri söyleyen dört ayrı söz de
+# tutmadı (31 Aralık, bebek provası). Kare dökmeden hemen önceki anı gösterir, suyu klip döker. Kabı yazılmayan ve sıvı olmayan (kum, un, ışık) dökülüşe dokunulmaz.
+_SIVI = r"(?:water|tea|coffee|milk|oil|wine|juice|soup|broth|honey|syrup|ink|beer|ale|cider|vinegar|medicine|potion|liquid|cocoa|chocolate|(?:molten|melted)\s+[a-z]+)"
+_KAP = (r"(?:(?P<{0}agzi>kettle|tea\s?pot|coffee\s?pot|watering\s+can|oil\s?can)|(?P<{0}kenari>jug|pitcher|carafe|ewer|decanter|bucket|pail|pan|saucepan|pot|ladle|crucible|bowl|basin|mug|cup|glass|beaker)|"
+        r"(?P<{0}boynu>bottle|flask|canteen|vial|jar|waterskin|thermos|gourd|jerrycan))\b"
+        r"(?=\s*(?:[,.]|$|(?:and|while|as|with|of|into|onto|over|on|in|at|from|by|before|until|then|held|that|high|slowly|carefully|gently|above|toward|to)\b))")
+_SIFAT = r"(?:(?!(?:and|or|with|of|in|on|into|onto|over|from|out|while|as|then|to)\b)[\w'’-]+\s+){0,4}?"
+_BELIRTEC = r"(?:the|an?|his|her|its|their|each|one|two|three|\w+['’]s)\s+"
+_DOKER = re.compile(rf"\b(?:pours|pouring|pour)\s+(?:out\s+)?(?:some\s+|{_BELIRTEC})?{_SIFAT}(?P<sivi>{_SIVI})\b(?P<kalan>[^.;!?]*)", re.I)
+_HEDEF = re.compile(rf"\b(?P<yon>into|onto|over)\s+(?P<kimin>{_BELIRTEC}){_SIFAT}(?P<hedef>[a-z]+)\b(?=\s*(?:,|$|(?:and|while|as|with|of|from|on|in|at|for|before|beside|beneath|under|near|until|then|held|that|where)\b))", re.I)
+_KAPTAN = re.compile(rf"\b(?:from|out\s+of)\s+{_BELIRTEC}{_SIFAT}{_KAP.format('')}", re.I)
+_ELDEKI_KAP = re.compile(rf"\b(?:lifts?|tilts?|tips?|raises?|picks\s+up|takes?|grabs?|holds?|holding|lifting|tilting|tipping|raising)\s+{_BELIRTEC}{_SIFAT}{_KAP.format('')}", re.I)
+_TUTULUR = re.compile(r"(?:cup|mug|glass|goblet|teacup|beaker|jar|flask|vial|bottle|bowl)$", re.I)
+_TEK_ELLE = re.compile(r"(?:kettle|tea\s?pot|coffee\s?pot|jug|pitcher|carafe|ewer|decanter|ladle|cup|mug|glass|beaker|bottle|flask|canteen|vial|jar|thermos|gourd)$", re.I)
+_DURDUGU_YER = re.compile(r"\b(?:hands?|hold\w*|held|table|counter|desk|bench|tray|shelf|floor|ground|stove|stone|rock|sill|lap|saucer)\b", re.I)
+_ARADA = re.compile(r"[\s,]*(?:(?:and|then|while)\b[\s,]*)*(?:\w+ly\s+)?$", re.I)
+_BEDENE = re.compile(r"(?:heads?|hair|hands?|palms?|face|back|shoulders?|chest|feet|body|skin|fur|wounds?|mouth|eyes?)$", re.I)
+
+
+def dokmeden(olay: str) -> str:
+    """Yalnız kareye giden metinde: "He pours hot water from the kettle into a tin cup" -> "He holds the kettle by its handle in one hand and a tin cup in the other, his eyes on
+    the cup. The kettle has only one spout." Son cümle olmayınca bardağın yanına ikinci bir ağız çizildi, "its spout turned toward the cup" da onu çağırdı."""
+    def cumle(m: re.Match) -> str:
+        x, son = m[0][:-1], m[0][-1]
+        d = _DOKER.search(x)
+        if not d or re.search(r"\bthey\b|\bpour\s", x, re.I):
+            return m[0]
+        eldeki, kaynak, hedef = _ELDEKI_KAP.search(x[:d.start()]), _KAPTAN.search(d["kalan"]), _HEDEF.search(d["kalan"])
+        bitisik = eldeki and _ARADA.match(x[eldeki.end():d.start()])
+        kap = kaynak or bitisik and eldeki
+        if not kap or not hedef or _BEDENE.search(hedef["hedef"]):
+            return m[0]
+        ad, bardak = (y.lower() for y in (kap["agzi"] or kap["kenari"] or kap["boynu"], hedef["hedef"]))
+        if ad == bardak:
+            return m[0]
+        bas = eldeki.start() if bitisik and (not kaynak or ad in eldeki[0].lower().split()) else d.start()
+        kuyruk = d["kalan"][max(hedef.end(), kaynak.end() if kaynak else 0):]
+        yeri = re.match(r"(?:\s+(?:on|in|at|near|beside|under)\s+(?:(?!\b(?:while|as|and|with)\b)[^,])+(?=,|$|\s(?:while|as|and|with)\b))?", kuyruk, re.I)[0].rstrip()
+        kabi = re.sub(r"^(?:from|out\s+of|picks\s+up|\w+)\s+", "", kap[0], flags=re.I)
+        neye, cogul = hedef[0].split(None, 1)[1], bardak.endswith("s") and not bardak.endswith("ss")
+        iye = {"he": "his", "she": "her"}.get(x.split()[0].lower())
+        fiil, bakis = "holding" if re.match(r"\w+ing\b", x[bas:], re.I) else "holds", f", {iye} eyes on the {bardak}" if iye else ""
+        sap = " by its handle" if kap["agzi"] or re.search(r"(?:jug|pitcher|ewer|bucket|pail|pan|pot|ladle)$", ad) else ""
+        # Cam şişenin, potanın, kepçenin içi görünür: "a glass flask of blue liquid"
+        kabi += f" of {re.sub(r'^(?:the|an?|his|her|some) ', '', x[d.start():d.end('sivi')].split(None, 1)[1], flags=re.I)}" if kap["boynu"] or ad in ("crucible", "ladle", "glass", "beaker") else ""
+        # "A tin cup stands on the table. He pours ...": yeri söylenmiş bardak ele verilmez
+        yerde = yeri or hedef["yon"].lower() != "into" or cogul or not _TUTULUR.search(bardak) or not _TEK_ELLE.search(ad) or _DURDUGU_YER.search(x) or re.search(
+            rf"\b{bardak}\b", olay[:m.start()], re.I)
+        tutar = f"{fiil} {kabi}{sap} above {neye}{yeri}" if yerde else f"{fiil} {kabi}{sap} in one hand and {neye} in the other"
+        kuyruk = kuyruk[len(yeri):]
+        virgul = "," if bakis and re.match(r"\s(?:while|as|and)\s", kuyruk, re.I) else ""
+        return re.sub(r"\b\w+ly\s+$", "", x[:bas], flags=re.I) + f"{tutar}{bakis}{virgul}{kuyruk}{son}{f' The {ad} has only one spout.' if kap['agzi'] else ''}"
+
+    return re.sub(r"[^.!?]+[.!?]", cumle, olay)
+
+
 def cizilir(metin: str) -> str:
     """Sahne metni, modelin yanlış çizdiği sözler düzeltilmiş: su halkası, hayvanın izi, genç kişiyi yaşlandıran sözler, montun altı, alt giysinin rengi, kuru havuz,
     gömlek yakası, sönük fener, tarifteki noktalı virgül, ışıkta uçuşan toz, iki kişinin yakın çekimi, kundaktaki bebeğin giysisi."""

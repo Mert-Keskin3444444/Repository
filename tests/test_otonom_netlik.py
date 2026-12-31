@@ -11,7 +11,7 @@ sys.path[:0] = [str(KOK / "video"), str(KOK / "video/runpod")]
 
 import otonom_kareler as k  # noqa: E402
 import otonom_uretim as u  # noqa: E402
-from otonom_netlik import DERIN, cizilir, genc_yuz, hayvan_izi, iki_yuz, koyu_gri, netlestir, pantolonlu, su_halkasi, tozsuz  # noqa: E402
+from otonom_netlik import dokmeden, DERIN, cizilir, genc_yuz, hayvan_izi, iki_yuz, koyu_gri, netlestir, pantolonlu, su_halkasi, tozsuz  # noqa: E402
 
 BULANIK = re.compile(r"shallow|blur|bokeh|out[- ]of[- ]focus|soft[- ]focus|tilt[- ]shift|rack focus", re.I)
 
@@ -325,3 +325,24 @@ def test_kundaktaki_bebek_giyinik_cizilir(cumle, yeni):
     if yeni:                    # tarifte yazılınca olayda bir daha yazılmaz, her sahnede yazılır
         olay = "He rocks the baby wrapped in a yellow blanket."
         assert cizilir(f"{cumle} {olay} ||| {cumle} {olay}") == f"{yeni} {olay} ||| {yeni} {olay}"
+
+
+@pytest.mark.parametrize("cumle, yeni", [
+    ("He pours hot water from the kettle into a tin cup while the wind shakes the window.",
+     "He holds the kettle by its handle in one hand and a tin cup in the other, his eyes on the cup, while the wind shakes the window. The kettle has only one spout."),
+    ("The chemist pours blue liquid from a glass flask into the beaker, his eyes narrow.", "The chemist holds a glass flask of blue liquid in one hand and the beaker in the other, his eyes narrow."),
+    ("He lifts the clay jug and pours cold milk into a mug.", "He holds the clay jug by its handle in one hand and a mug in the other, his eyes on the mug."),
+    ("She lifts the old copper teapot and slowly pours the steaming tea into two small glass cups.", "She holds the old copper teapot by its handle above two small glass cups, her eyes on the cups. The teapot has only one spout."),
+    ("He tilts the clay jug, pouring cold milk into the wooden bowl on the table.", "He holds the clay jug by its handle above the wooden bowl on the table, his eyes on the bowl."),
+    ("The smith pours the molten bronze from the crucible into the stone mould.", "The smith holds the crucible of molten bronze above the stone mould."),
+    ("He pours hot soup into the bowl from the steel pot, steam rising.", "He holds the steel pot by its handle above the bowl, his eyes on the bowl, steam rising."),
+    ("A tin cup stands on the windowsill. He pours water from the kettle into the cup.", "A tin cup stands on the windowsill. He holds the kettle by its handle above the cup, his eyes on the cup. The kettle has only one spout."),
+    ("He slowly pours wine from the bottle into her glass and smiles.", "He holds the bottle of wine in one hand and her glass in the other, his eyes on the glass, and smiles."),
+    *((x, None) for x in ("Rain pours down the window.", "Golden light pours from the lamp into the room.", "He pours sand from the bucket into the hole.", "She pours water into the cup.",
+                          "He pours the water from one cup into another cup.", "He raises the bucket and pours the water over his head.", "They pour milk from the jug into the bowl.",
+                          "She pours the water from the jug onto her hands."))])
+def test_kare_dokmeden_onceki_ani_gosterir(cumle, yeni):
+    """Bebek provası (31 Aralık): kare suyu dökülürken gösterince altı karenin altısında su çaydanlığın gövdesinden ya da sapından aktı."""
+    kamera = "A close-up shot of his hands."
+    assert dokmeden(f"{cumle} {kamera}") == f"{yeni or cumle} {kamera}"
+    assert "pour" in cizilir(f"A small cabin. {cumle} Film look.")          # klibin metni değişmez, suyu o döker

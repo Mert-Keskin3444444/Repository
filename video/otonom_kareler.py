@@ -4742,6 +4742,7 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
     import otonom_kimlik as kimlik
     from otonom_acik import acik_sorulari
     from otonom_kirik import kirik_sorulari
+    from otonom_netlik import dokmeden
     from otonom_denetci import (GIYSILI, TEN, _anilan, _insan, _tarifi, ana_sorulari, boy_plani, cekim_sorusu, cift_sorulari, gerileyen, kayma_sorulari, kesince_bozulan, kusur, lamba_sorusu, notu,
                                 onarim_metni, portre_orani, portre_sorulari, sahne_sorulari, son_kare_metinleri, yakin_plan, yerinde_duruyor, yan_portre_sorulari, yuz_onarim_metni,
                                 yuz_kusur_sorulari, yuz_portre_sorulari)
@@ -4824,7 +4825,7 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
     sahneler = cinsini_yaz([kir_sakalli_sac(yara_yaz(yalniz_biyik(tek_orgu(ic_hava(s))))) for s in sahneler])
     kahraman_metni, bas, ozel, son, yerler = yerlere_ayir(sahneler)
     ucunculer = ucuncu_ayir(sahneler)[1]
-    ozel = [tek_an(o) for o in ozel]
+    ozel = [dokmeden(tek_an(o)) for o in ozel]
     ayrinti = [_kadraj_no(tek_olcek(o, bas), bas) == AYRINTI for o in ozel]
     # İkinci kişinin ve ana nesnenin tek görseli çizilir, geçtikleri sahnelere referans olur
     ikinciler = ikinci_ayir(sahneler)[1]
