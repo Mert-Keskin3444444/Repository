@@ -538,13 +538,13 @@ export const tekBasina = (sahneler) => {
   const x = (sahneler || []).find((y) => { const soz = kucuk(y?.seslendirme); return yalniz.test(soz) && !/\?|ta\s*ki|derken|önce|artık|değil|dek(?!\p{L})|kadar/u.test(soz) && YARDIMCI.test(kucuk(y?.olay)) && YARDIM_EDER.test(kucuk(y?.olay)); });
   return x ? String(x.seslendirme).trim() : "";
 };
-// Konu "dev su küpünü ... kapıya götürür", hikâyede küp "köyün ortasındaki kuyunun içine bırakılıyor" ve kapı hiç geçmiyor (109. deneme): konunun söylediği yere varılmayan film başka bir filmdir.
+// Konu "dev su küpünü ... kapıya götürür", hikâyede küp "köyün ortasındaki kuyunun içine bırakılıyor" ve kapı hiç geçmiyor (109. deneme): konunun söylediği yere varılmayan film başka bir filmdir. "Kıyıya çekmeye çalışır" varacağını söylemez.
 const VARIS = [["kapı", /kapı|eşi[kğ]/u], ["ağıl", /(?<!\p{L})ağıl/u], ["ahır", /ahır/u], ["kara|kıyı|sahil", /(?<!\p{L})kara(?:ya|da|dan)(?!\p{L})|kıyı|sahil|kumsal|kumlar/u], ["yuva", /yuva/u], ["liman|iskele", /liman|iskele|rıhtım/u],
   ["pazar|çarşı", /pazar|çarşı/u], ["tepe|zirve", /tepe|zirve|yukarı/u], ["çatı|dam", /çatı|(?<!\p{L})dam(?!l|g|a[dt])/u], ["kule", /kule/u], ["köy", /köy/u]];
 export const varilmayanYer = (konu, sahneler) => {
   const k = String(konu || "").toLocaleLowerCase("tr"), metin = (sahneler || []).map((x) => `${x?.olay || ""} ${x?.seslendirme || ""}`).join(" ").toLocaleLowerCase("tr");
   for (const [ad, gecer] of VARIS) {
-    const m = k.match(new RegExp(`(?<!\\p{L})(?:${ad})(?:s?[ıiuü]n[ae]|y?[ae])\\s+(?:götür|taşı|ulaştır|sok|indir|getir|çek|çıkar)\\p{L}*`, "u"));
+    const m = k.match(new RegExp(`(?<!\\p{L})(?:${ad})(?:s?[ıiuü]n[ae]|y?[ae])\\s+(?:götür|taşı|ulaştır|sok|indir|getir|çek|çıkar)(?!y?[ae]?m(?:[ae]z|[ıiuü]yor)|\\p{L}*?rken)\\p{L}*(?!\\p{L}|\\s+(?:çalış|uğraş|iste|için|üzere|zorunda))`, "u"));
     if (m && !gecer.test(metin)) return m[0];
   }
   return "";

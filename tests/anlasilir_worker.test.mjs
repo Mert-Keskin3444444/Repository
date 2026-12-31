@@ -550,4 +550,7 @@ test("konunun söylediği yere varılmayan hikâye geri döner; varılan, eş an
   assert.equal(v(SURU, "Sürü ovada otlar."), "ağıla sokar");
   for (const konu of ["Balıkçı ağı onarır", "Kadın kapıyı omzuyla iterek açar", "Hamal devrilen ağacı halatla yana çeker"]) assert.equal(v(konu, "Rüzgâr eser."), "", konu);
   assert.equal(varilmayanYer(KUP, undefined), "kapıya götürür");
+  // Denemek, istemek, yolda olmak varmak değildir: hikâye başka yerde bitebilir.
+  for (const x of ["Balıkçı batan kayığını kıyıya çekmeye çalışır", "Çoban kuzuyu ağıla götürmek için iter", "Balıkçı sandalı karaya çekemez", "Kuş yavrusunu yuvasına taşırken fırtına çıkar", "Kadın küpü kapıya götürmek ister"]) assert.equal(varilmayanYer(x, [{ olay: "Halat kopar.", seslendirme: "Fırtına durmadı." }]), "", x);
+  assert.equal(varilmayanYer("Balıkçı kayığı kıyıya çeker", [{ olay: "Halat kopar.", seslendirme: "Fırtına durmadı." }]), "kıyıya çeker");
 });
