@@ -1122,4 +1122,5 @@ test("döndürülen dev su küpü göğüs boyundadır, insan boyunda heykel öy
     sahneler: [`She tilts ${nesne.ad} and turns it on its bottom edge. Medium wide shot, 35mm lens`, `She steadies ${nesne.ad}. Medium wide shot, 35mm lens`, `She wipes ${nesne.ad}. Medium wide shot, 35mm lens`].map((x, i) => ({ yer: "", ara: "", seslendirme: paket().sahneler[i].seslendirme, prompt: x })) }, "tarih", "Çömlekçi kadın dev su küpünü döndürerek kapıya götürür").sahneler[0].prompt;
   assert.match(film({ ad: "the giant water jar", tarif: "a massive terracotta vessel, man-high, heavy reddish clay with rough unglazed texture" }), /massive terracotta vessel, chest-high,/);
   assert.match(film({ ad: "the marble statue", tarif: "a massive white marble statue, man-high, chipped at the base" }), /man-high/);
+  assert.match(film({ ad: "the thick hemp rope", tarif: "a heavy, coarse brown hemp rope, thick and frayed with visible fibers, man-high in length" }), /visible fibers, several paces long\./);
 });

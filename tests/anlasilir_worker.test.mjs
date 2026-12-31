@@ -1,7 +1,7 @@
 // Görüntü modeline giden metin tek okumada anlaşılır mı? Örnekler 31 Aralık 09:00 denemesinin (b5t229ac, "Kenan sel sularında") kendi metnidir.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { gorunmeyenYoldas, varilmayanYer, surenAtes, bosCikan, ucluKadraj, duzTas, ikiKezYanda, dolanEsya, tekBasina, kumesiz, sapindanTutan, tekKezOlcek, cocukKadraji, cozulenKosum, cuvalBezi, olmayanUcurum, olumsuzsuz, ucOzne, ustundenAlinan, ayagindaki, eldekiDurmaz, kaldirilanYuk, golgeKisi, kendiTasmasi, notsuz, havasizdaAcar, dostaVuran, kendiYani, adsizYavru, aletiElinde, boslukAdi, ustUcuElde, anlasilirSatiri, dogruKat, dusuncesiz, kayipEsya, kayissiz, kucaktaki, kurtarilmayan, olcusuz, renksiz, sadeEsya, sessiz, sozuBitir, suSeviyesi, tavanYukarida, tersineKurtaran, ulasilanEl, vurulanKarede, yerdekineSarilan, yeriDegisen, yerindekiAski } from "../video/telegram/anlasilir.js";
+import { cekenHayvan, asiliEl, gorunmeyenYoldas, varilmayanYer, surenAtes, bosCikan, ucluKadraj, duzTas, ikiKezYanda, dolanEsya, tekBasina, kumesiz, sapindanTutan, tekKezOlcek, cocukKadraji, cozulenKosum, cuvalBezi, olmayanUcurum, olumsuzsuz, ucOzne, ustundenAlinan, ayagindaki, eldekiDurmaz, kaldirilanYuk, golgeKisi, kendiTasmasi, notsuz, havasizdaAcar, dostaVuran, kendiYani, adsizYavru, aletiElinde, boslukAdi, ustUcuElde, anlasilirSatiri, dogruKat, dusuncesiz, kayipEsya, kayissiz, kucaktaki, kurtarilmayan, olcusuz, renksiz, sadeEsya, sessiz, sozuBitir, suSeviyesi, tavanYukarida, tersineKurtaran, ulasilanEl, vurulanKarede, yerdekineSarilan, yeriDegisen, yerindekiAski } from "../video/telegram/anlasilir.js";
 import { hamleCekirdegi, HAMLELER, karisikKonu, YALIN_KONU } from "../video/telegram/konu.js";
 
 const ADAM = "A man in his mid-forties, lean and weathered, dark brown eyes, short graying hair, wearing a faded charcoal work shirt, dark denim trousers and scuffed brown leather work boots";
@@ -470,6 +470,7 @@ test("kamera cümlesi \"grup\" demez, kimin göründüğü sahnede yazılıdır;
   const t = (x) => m(kumesiz(film(x)));
   assert.equal(t("The goat trots. A medium wide shot, tracking shot, focusing on the group."), "The goat trots. A medium wide shot, tracking shot.");
   assert.equal(t("She lowers the jar. Medium wide shot, tracking shot, focusing on the trio and the well."), "She lowers the jar. Medium wide shot, tracking shot.");
+  assert.equal(tekKezOlcek("She smiles. Medium wide shot, tracking shot, focus on the reunion."), "She smiles. Medium wide shot, tracking shot.");
   assert.equal(t("They run. Front tracking shot, sharp focus on the trio, eye-level."), "They run. Front tracking shot, eye-level.");
   assert.equal(t("He points. A waist-up medium shot, tracking shot, keeping the trio in the frame."), "He points. A waist-up medium shot, tracking shot.");
   for (const x of ["He sews. Close-up shot, focusing on the pair of gloves.", "He walks. Medium shot, focusing on his face.", "The group walks along the road. Wide shot."]) assert.equal(t(x), x);
@@ -572,4 +573,24 @@ test("konuda sayılan kardeş, torun, hayvan ya da komşu en az bir olayda gör�
   const b = Date.now();
   g("genç hamal, " + "kardeşi ".repeat(20000) + "ve eşeğiyle", "ş ".repeat(50000));
   assert.ok(Date.now() - b < 500);
+});
+
+test("eşeğin çektiği ağaca halat bağlıdır, yük durduğu yana doğru çekilmez", () => {
+  const KONU = "Genç hamal, küçük kardeşi ve eşeğiyle yolu kapatan devrilmiş ağacı eşeğe bağladığı halatla yana çeker";
+  const t = (prompt, konu = KONU, dunya = "An ancient stone street. The fallen tree lies on the left, the small wooden hut stands on the right") => cekenHayvan({ dunya, sahneler: [{ prompt }] }, konu).sahneler[0].prompt;
+  assert.equal(t("He hauls the thick hemp rope hand over hand toward the left. His eyes are fixed on the fallen tree. The rope pulls taut between his calloused hands and the donkey's chest harness. Medium wide shot."),
+    "He hauls the thick hemp rope hand over hand toward the right. His eyes are fixed on the fallen tree. The rope runs tight from the donkey's chest harness back to the fallen tree behind it. Medium wide shot.");
+  assert.equal(t("He pulls the thick hemp rope with all his might. The donkey walks heavily forward, dragging the heavy log. Medium wide shot."),
+    "He pulls the thick hemp rope with all his might. The rope runs tight from the donkey's chest harness back to the heavy log behind it. The donkey walks heavily forward, dragging the heavy log. Medium wide shot.");
+  // Halat zaten yüke bağlıysa, gevşemişse, sahnede yük ya da hayvan yoksa, konu başka işse dokunulmaz.
+  for (const x of ["He pulls the donkey forward. The rope stretches from its harness to the fallen tree. Medium wide shot.", "He rushes to the hut and pulls the door. The rope lies slack beside the donkey and the fallen tree. Medium wide shot.", "He pulls the rope beside the donkey. Medium wide shot.", "He pulls the rope tied to nothing near the fallen tree. Medium wide shot."]) assert.equal(t(x), x);
+  const x = "He pulls the rope toward the left. The donkey stands beside the fallen tree. Medium wide shot.";
+  for (const k of ["Çoban eşeğiyle ormanda yürür", "Köylü eşeği ağaca bağlar", "Çocuk eşeğe bağladığı halatı çözer", ""]) assert.equal(t(x, k), x, k);
+  assert.match(t("He drags the log toward the right. The donkey pulls the rope. Medium wide shot."), /toward the right/);
+});
+
+test("bütün bedeniyle görünen kişinin ayrı bir eli karanlıkta asılı durmaz", () => {
+  const t = (prompt) => asiliEl({ sahneler: [{ prompt }] }).sahneler[0].prompt;
+  assert.equal(t("The little brother stands by the open door, a small trembling hand visible in the shadow. Medium wide shot."), "The little brother stands by the open door. Medium wide shot.");
+  for (const x of ["He grips the rope, a small scar visible on his hand. Medium shot.", "She waves, one hand on the rail. Medium shot.", "A small hand reaches from behind the tree. Medium shot.", "He kneels, his hand visible on the stone. Medium shot."]) assert.equal(t(x), x);
 });
