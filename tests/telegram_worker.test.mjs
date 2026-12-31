@@ -2726,6 +2726,23 @@ test("yaşanmış olayı süsleyen söz videoya girmez: uydurma başlık geri ç
   assert.equal(is.seslendirmeler[4], `${olgular[4]}.`);
 });
 
+test("elle yazılan bilinen olay kaynaklı bilgilerle, bilinen çağ doğru görünümle yazılır", async () => {
+  const istekler = (b) => ["Şimdi SENİN konun", "Her sahneye aynen eklenen görsel stil"].map((x) => b.kayit.groq.map((g) => g.messages.at(-1).content).find((m) => m.includes(x)));
+  const b = kur({ groq: () => paket(3) });
+  await b.yaz("/uret Nasreddin Hoca göle maya çalıyor");
+  const [hikaye, goruntu] = istekler(b);
+  assert.ok(hikaye.includes("Bu, bir Nasreddin Hoca fıkrası. Bilinenler") && hikaye.includes("ya tutarsa") && !hikaye.includes('"final_adaylari"') && !hikaye.includes("GERÇEKTEN YAŞANDI"));
+  assert.ok(goruntu.includes("large round white turban") && goruntu.includes("Bilinen kişinin adını hiçbir alanda yazma") && !goruntu.includes("gerçekten yaşandı"));
+  const [is] = b.kuyruk();
+  assert.ok(is.aciklama.endsWith("Kaynak: bir Nasreddin Hoca fıkrası. Görüntüler yapay zekâyla çizildi."));
+  assert.equal(is.seslendirmeler.at(-1).includes("ya tutarsa"), true);
+  // Yanına kendi hikâyesini yazdıysa hikâye onundur, yalnız görünüş korunur.
+  const c = kur({ groq: () => paket(3) });
+  await c.yaz("/uret Nasreddin Hoca pazarda karpuz satarken eşeği karpuzları yiyor");
+  const [h, g] = istekler(c);
+  assert.ok(h.includes('"final_adaylari"') && h.includes("hazırcevap") && g.includes("large round white turban"));
+});
+
 test("Gerçekten Yaşanmış düğmesi beş olay listeler; seçilen olay kendi bilgileriyle yazılır", async () => {
   const b = kur({ groq: () => paket(4) });
   await b.dokun("/uret_tarz yasanmis");
