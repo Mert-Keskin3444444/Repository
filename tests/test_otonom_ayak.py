@@ -65,6 +65,8 @@ def test_yalniz_yuruyen_insana_ve_kaydi_olan_zemine_ses():
                 "Suddenly he turns around and sprints toward the warehouse.", "He runs along the wooden pier.", "Rain runs down the stone wall."]
     assert ayak.zeminler([prompt(e) for e in eylemler]) == ["tas", None, "tas", None, None]
     assert ayak.zeminler([prompt(e) for e in ("He steps slowly across the stone bridge.", "He steps back from the door.")]) == ["tas", None]
+    # Hayvanı yularından götüren de yürür; yol, arabadaki sürücü ve köpek yürüyen insan değildir
+    assert ayak.zeminler([prompt(e) for e in ("He leads a small donkey across the stone courtyard.", "The path leads the horse toward the stone gate.", "He sits on the cart and guides the horse along the stone street.", "The dog leads the horse across the stone street.")]) == ["tas", None, None, None]
     kopek = "A brown dog with a white chest. It has a red collar."
     assert ayak.zeminler([prompt(e, kahraman=kopek) for e in ("It runs along the cobblestones.", "It sits by the door.")]) == [None, None]
 
