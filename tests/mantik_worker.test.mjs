@@ -560,6 +560,9 @@ test("finalin dayandığı ipucu eşyası olayda yazıyorsa karede de görünür
   assert.match(KUSUR || "", /ipucu eşyası/);
   assert.deepEqual(eksik.nerede[KUSUR], [{ no: 1, soz: "the medal" }]);
   for (const p of [film("Demirci ocağa koşar."), film(OLAY, `${SAHNELER[0]} A tarnished silver medal swings on his chest.`), film(OLAY, undefined, { karakter: DEMIRCI.replace(/\.?$/, "; a tarnished silver medal around his neck.") })]) assert.ok(!olc(p).kusurlar.includes(KUSUR), JSON.stringify(olc(p).kusurlar));
+  // Olay yazılmayınca yerine anlatıcının sözü geçer: "Boynundaki madalya ona yetiyordu" karede madalya istemez.
+  const sozlu = film(OLAY); sozlu.sahneler[0].olay = sozlu.sahneler[0].seslendirme = "Boynundaki madalya ona yetiyordu, ocağa doğru koştu!";
+  assert.ok(!olc(sozlu).kusurlar.includes(KUSUR));
   const istek = (ipucu) => goruntuIstegi("Yaşlı demirci ocağını canlandırır", { kurgu: { kahraman: "yaşlı demirci", ipucu }, sahneler: [{ olay: OLAY, seslendirme: "a" }, { olay: "Ocak yanar.", seslendirme: "b" }, { olay: "Güler.", seslendirme: "c" }] }, TARZLAR.duygu, { sahne: 3, sure: 5, boyut: "1080x1920" });
   assert.match(istek("Demircinin boynundaki eski madalya"), /İpucu eşyası \(medal\) 1\. sahnenin/);
   assert.doesNotMatch(istek("Sönmeyen kor"), /İpucu eşyası/);
