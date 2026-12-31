@@ -16,15 +16,26 @@ _TARIF = re.compile(r"\s*(?:(?:Second|Third|Fourth|Another|Main)\s+character|Key
 _BAG = re.compile(r"^(?:and|then|but|so)(?:\s+then)?\s+", re.I)
 _YAN = re.compile(r"(?:while|as|when|with|until|because|which|that|or|like)\b", re.I)
 
+# "He pushes the door; steps inside": öznesiz parça öznesini önceki parçadan alır, yoksa kimin işi olduğu okunmaz
+_OZNE = re.compile(r"^(He|She|They|It|The(?:\s+[\w'’-]+){1,3}?)\s+(?:\w+ly\s+)?[a-z]+s\b")
+_OZNESIZ = re.compile(r"^(?:\w+ly\s+)?(?:steps|leans|turns|pulls|pushes|grabs|grips|lifts|reaches|kneels|runs|walks|looks|stares|gazes|picks|sets|places|holds|drops|opens|closes|climbs|jumps|leaps|bends|crouches|presses|"
+                      r"strikes|throws|takes|puts|wipes|ties|raises|lowers|rises|stands|sits|smiles|nods|breathes|stops|starts|begins|rushes|stumbles|slides|hauls|drags|shoves|heaves|tugs|swings|catches|clutches|"
+                      r"squeezes|tightens|loosens|cuts|digs|pours|lights|carries|hurries|ducks|spins|glances|peers|listens|exhales|inhales|gasps|shouts|whispers|laughs|cries)\b"
+                      r"(?=\s*(?:$|,)|\s+(?:and|the|an?|his|her|its|their|it|him|them|one|two|both|in(?:to|side)?|out|up|on(?:to)?|over|off|down|away|back|a?round|against|at|to(?:ward)?s?|through|across|along|past|under|beside|behind|"
+                      r"from|for|with|still|again|\w+ly|open|shut|closer|forward|harder|hard)\b)", re.I)
+
 
 def _parcala(cumle: str) -> str:
     son = re.search(r"[.!?]+$", cumle)
-    sonuc = ""
+    sonuc, ozne = "", ""
     for p in (x.strip(" ,;") for x in cumle[:son.start() if son else None].split(";")):
         if sonuc and _YAN.match(p):                          # "; while the crowd watches" kendi başına cümle olmaz
             sonuc += f", {p}"
         elif p:
             p = _BAG.sub("", p, count=1) if sonuc else p
+            if ozne and ozne != "They" and _OZNESIZ.match(p):
+                p = f"{ozne} {p[:1].lower()}{p[1:]}"
+            ozne = m[1] if (m := _OZNE.match(f"{p[:1].upper()}{p[1:]}")) else ""
             sonuc += f"{'. ' if sonuc else ''}{p[:1].upper()}{p[1:]}"
     return sonuc + (son[0] if son else ".")
 

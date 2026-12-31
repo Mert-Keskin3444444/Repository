@@ -74,6 +74,8 @@ _BUYUK_YANGIN = (rf"wildfires?|(?:forest|bush|brush|house) fires?|burning (?:(?!
                  rf"|{_YAPI} (?:(?!(?:sky|sunset|horizon|leaves|hair|eyes|cheeks)\b)[\w'-]+ ){{0,3}}(?:is|are|was|were) (?:\w+ )?(?:on fire|ablaze|in flames)\b{_RENK}"
                  rf"|(?:fire|flames) (?:\w+ly )?(?:spread|climb|sweep|tear|rip|rag|rac|engulf|consum|devour)\w*{_MECAZ}"
                  r"|engulfed (?:in|by) (?:[\w-]+ )?(?:flames|fire)|(?:raging|blazing) (?:fire|inferno)")
+_OCAKTAN = re.compile(r"[^,.;]*\b(?:hearths?|fire ?places?)\b[^,.;]*", re.I)
+_DISARIDA = re.compile(r"\b(?:exterior|outdoors|outside|streets?|alleys?|(?:court|barn|farm|back)?yards?|gardens?|rivers?|river ?banks?|lakes?|shores?|beach|sea|harbou?rs?|fields?|meadows?|forests?|woods|roads?|squares?|sky)\b", re.I)
 _SONUK_ATES = re.compile(r"\b(?:(?:unlit|cold|empty|dead|dying|extinguished|abandoned|burn(?:ed|t)[- ]out|smou?ldering) (?:[\w-]+ )?(?:(?:camp|bon)?fires?|fire ?places?|hearths?|wood ?stoves?|fire ?pits?|braziers?)"
                          r"|(?:(?:camp|bon)?fire|fire ?place|hearth|stove) (?:(?:is|was|has|had|just|finally|slowly|now|lies|sits|stands|gone|long) )*(?:out|dead|cold|unlit|empty|extinguished|dies|died|dying|goes out|burn(?:s|ed|t) (?:out|down))"
                          r"|(?:put(?:s|ting)?|stamp(?:s|ed|ing)?|snuff(?:s|ed|ing)?) out (?:the|a|his|her|their)|(?:extinguish|dous|smother)(?:e?s|ed|ing)?|(?:ashes|remains) of)\b", re.I)
@@ -167,14 +169,14 @@ _TARLA = re.compile(r"\b(?:"
 _KOY = re.compile(r"\b(?:villages?(?! (?:halls?|shops?|stores?|school|church|pubs?|inns?|library|museum|elders?|chiefs?|people|girls?|boys?|wom[ae]n|m[ae]n|doctor|baker|fair|festival)\b)|(?:castle|palace|monastery|fortress|temple|stone|inner|walled) courtyards?)\b", re.I)
 _SERT = re.compile(r"\b(?:howl\w*|fierce\w*|strong|violent\w*|gales?|gusts?|roar\w*|whip\w*|lash\w*|batter\w*|biting|bitter|blizzard|sandstorm|dust storm|hurl\w*|tear(?:s|ing) (?:at|off))\b", re.I)      # kuşu bastıran rüzgâr
 # Kendi trafiği yazılmamış şehir sokağı ve çatı: trafik uzaktan, boğuk ve kısık duyulur. Eski çağın şehrinde araba yoktur
-_SEHIR = re.compile(r"(?=.*\b(?:city|urban|metropolis|neon(?:-lit)?|skyscrapers?)\b).*\b(?:streets?|alley(?:way)?s?|avenues?|boulevards?|sidewalks?|crosswalks?|intersections?|rooftops?)\b", re.I | re.S)
+_SEHIR = re.compile(r"\A(?=.*\b(?:city|urban|metropolis|neon(?:-lit)?|skyscrapers?)\b).*\b(?:streets?|alley(?:way)?s?|avenues?|boulevards?|sidewalks?|crosswalks?|intersections?|rooftops?)\b", re.I | re.S)
 _ESKI_SEHIR = re.compile(r"\b(?:medieval|ancient|old town|old city|cobble\w*|victorian|roman|ottoman|viking|feudal|renaissance|kingdom|castle|carriages?|horse-drawn|village|1[0-8]\d\ds?"
                          r"|century|sunken|flooded|submerged|ruins|war-torn|apocalyp\w*|zombies?|floating|sky-city|cloud city|miniature|tiny|toy|alien|elven|fantasy)\b", re.I)
 # Eski kentin gündüz sokağı: taş evlerin arasında güvercin ve uzaktan kuş. Yalnız yerin tarifinden okunur; "an old car on the street" eski kent değildir
 _KENT_ADI = (r"(?:streets?|alley(?:way)?s?|lanes?|(?:town|city|market|main|central|stone|paved|old|public|village) squares?|plazas?|piazzas?|city|town|medina|kasbah|citadel|quarters?|neighbou?rhoods?)"
              r"(?! (?:halls?|council|car|bus|hotel|hospital|office|apartment|map|model|guard)\b)")
 _KENT = re.compile(rf"\b(?:old|ancient|medieval|historic(?:al)?|walled|fortified|ottoman|roman|byzantine|renaissance)(?:,? (?!(?:on|in|at|by|of|with|near|and|across|down|along|from|the|an?)\b)[\w-]+){{0,3}} {_KENT_ADI}\b"
-                   rf"|\bcaravanserais?\b|\bstone (?:[\w-]+ )?(?:streets?|alley(?:way)?s?|lanes?|city|town|quarter)\b|(?=.*\b(?:cobble\w*|(?:stone|sandstone|limestone|whitewashed|adobe|mud-?brick|half-timbered) (?:[\w-]+ )?houses)\b).*\b{_KENT_ADI}\b", re.I | re.S)
+                   rf"|\bcaravanserais?\b|\bstone (?:[\w-]+ )?(?:streets?|alley(?:way)?s?|lanes?|city|town|quarter)\b|\A(?=.*\b(?:cobble\w*|(?:stone|sandstone|limestone|whitewashed|adobe|mud-?brick|half-timbered) (?:[\w-]+ )?houses)\b).*\b{_KENT_ADI}\b", re.I | re.S)
 # Yalnız yerin tarifinde anlamlı: "dust floating in the light", "pigeons flying", "face buried in his hands" sokağı susturmaz (yerel_73, son sahne)
 _KENTSIZ_YER = re.compile(r"\b(?:ruin\w*|(?:floating|flying)(?! (?:[\w-]+ )?(?:dust|motes?|particles?|embers?|ash(?:es)?|sparks?|petals?|leaves|lea(?:f|ves)|snowflakes?|feathers?|clouds?|birds?|pollen|debris|sand)\b)|buried|abandoned|desert)\b", re.I)
 _KENTSIZ = re.compile(r"\b(?:neon\w*|skyscrapers?|high-rises?|traffic|cars?|taxis?|tram\w*|modern|futuristic|cyberpunk|sunken|flooded|submerged|war-torn|apocalyp\w*|zombies?|sky-city|cloud city|alien|elven"
@@ -252,7 +254,7 @@ _UZAK_SIMSEK = re.compile(r"\b(?:distant|faraway|far-?off)[ ,](?:\w+ )?(?:lightn
                           r"|\b(?:lightning|thunder)\b(?: (?!(?:from|in) (?:his|her|the) (?:hands?|sword|eyes)|silent)\w+){0,3} (?:in the distance|on the horizon|far away)\b", re.I)
 _DIS_YAPI = re.compile(r"^(?!.*\b(?:interior|inside|indoors?|\w*rooms?|lobby|kitchen|office|attic|basement|cellar|library|laboratory|workshop|studio|hallway|corridor|cell|apartment|hospital|museum|factory|warehouse|bakery)\b).*\b(?:ruins of|(?:on|atop) (?:top of )?(?:a|an|the) (?:[\w-]+ )?(?:hill|hilltop|mountain|mountaintop|cliff)(?! (?:of|bikes?)\b))\b", re.I)
 _KAHRAMAN = re.compile(r"\b(?:he|she|they|his|her|him|their)\b|^its?\b", re.I)
-_HAVA, _MEKAN = ("firtina", "yagmur"), ("saat", "tren", "su", "lokanta", "kalabalik", "gar", "dalga", "dere", "magara", "trafik", "kus", "gece", "ruzgar")
+_HAVA, _MEKAN = ("firtina", "yagmur"), ("saat", "tren", "su", "lokanta", "kalabalik", "gar", "kiyi", "dalga", "dere", "magara", "trafik", "kus", "gece", "ruzgar")
 _ICERIDE_NET = {"magara", "su", "sualti", "saat", "tren", "gar", "lokanta", "kalabalik", "ates"}         # sesin kendisi içeride
 _YOLCULU = {"saat", "tren", "gar", "lokanta", "kalabalik", "ates"}
 _DISARISI = re.compile(r"[^,.;]*\b(?:outside|(?:beyond|through|past|out) the [^,.;]*window\w*|far below|in the distance)\b[^,.;]*", re.I)
@@ -265,7 +267,7 @@ _GURLER = re.compile(r"\b(?:thunder\w*|lightning|rain\w*|downpour|drizzl\w*)\b",
 _TREN_PARCASI = re.compile(r"\b(?:train|subway|metro|tram|railway) (?:cars?|carriages?|compartments?|cabins?|interior|seats?)\b", re.I)
 _ESKI_CAG = re.compile(r"\b(?:1[0-8]th[- ]century|1[0-8]\d\ds?|(?:tenth|eleventh|twelfth|thirteenth|fourteenth|fifteenth|sixteenth|seventeenth|eighteenth|nineteenth)[- ]century|medieval|ancient|ottoman|roman|byzantine|viking|renaissance)\b", re.I)
 _KONUKLAR = re.compile(r"\b(?:busy|bustling|crowd\w*|packed|lively|noisy|patrons?|customers?|guests?|drinkers?|diners|travell?ers|merchants|sailors|soldiers|people|villagers|chatter\w*|laugh(?:ter|ing))\b", re.I)
-_SES_DB = {"lokanta": -4.0, "kalabalik": -4.0, "saat": -3.0, "gar": -3.0, "araba": -2.0}       # konuşma uğultusu ve çark vuruşu, anlatıcıyı aynı düzeydeki yağmurdan çok örter
+_SES_DB = {"kiyi": -2.0, "lokanta": -4.0, "kalabalik": -4.0, "saat": -3.0, "gar": -3.0, "araba": -2.0}       # konuşma uğultusu ve çark vuruşu, anlatıcıyı aynı düzeydeki yağmurdan çok örter
 
 
 # Odadaki ses artık bilinmiyor: kahraman dışarı çıkıyor ya da ertesi sabah. Ateş ayrıca küle dönmüş, oda su altında kalmış olabilir
@@ -309,6 +311,24 @@ _BASKA_HAVA = re.compile(r"\b(?:dry|dusty|desert|dunes|sun(?:ny|lit|light|shine)
 _KIYIDA = re.compile(r"\b(?:shores?|rocks?|waves?|foam|surf|(?:open|sea|choppy|dark|deep|cold|grey|gray) (?:[\w-]+ )?water|cliffs?|piers?|docks?|jetty|quay|breakwater|reef|sand(?:y|bank)?|ships?|boats?|rowboat|dinghy|raft|deck|hull)\b", re.I)
 
 
+# Durgun nehir, göl ve koy: kayığa ve kıyıya hafifçe çarpan su. Çağlayan dere kaydı sisli, düz suda yağmur gibi duyuluyordu (bvjcs0b9)
+_DURGUN_SU = re.compile(r"\b(?:calm|quiet|still|glassy|peaceful|serene|placid|tranquil|slow|slow-moving|smooth|misty|foggy|mirror-like)(?:,? (?!(?:of|on|in|at|by|and|the|an?|over|beside|near)\b)[\w-]+){0,3} "
+                        r"(?:river(?:bank|side)?s?|canals?|lakes?|lake(?:side|shore)|lagoons?|harbou?rs?|bay|cove|marina|seas?|waters?)\b"
+                        r"|\b(?:mist|fog|haze) (?:\w+ )?(?:rises?|rising|drifts?|drifting|hangs?|hanging|hovers?|hovering|curls?|curling|floats?|floating|lies|lying|settles?) (?:\w+ )?(?:from|over|above|off|on|across) (?:the |its )?(?:[\w-]+ ){0,2}(?:surface|water|river|lake|sea)\b"
+                        r"|\b(?:water|river|lake|sea|surface) (?:is |lies |stays |remains )?(?:perfectly |completely )?(?:calm|still|glassy|motionless|like (?:glass|a mirror))\b", re.I)
+_KAYIKLI = re.compile(r"\b(?:row ?boats?|boats?|ferry|raft|barges?|canoes?|piers?|jetty|jetties|docks?|landing stage|oars?)\b", re.I)
+_NEHIR = re.compile(r"\b(?:river(?:bank|side)?s?|river banks?|canals?)\b", re.I)
+_GOL = re.compile(r"\b(?:lakes?|lakeside|lakeshore)\b(?! (?:monster|house))", re.I)
+_AKAN = re.compile(r"\b(?:rushing|raging|roaring|rapids?|waterfalls?|torrents?|swift|fast|wild|churning|turbulent|flood\w*|currents?|cascad\w*|white ?water|swollen|foam\w*|froth\w*|crash\w*|storm\w*|surg\w*|surf|whirlpools?|(?:mountain|forest|small|narrow|shallow) (?:stream|river|brook)|streams?|brooks?|creeks?|waves|dam)\b", re.I)
+
+
+def _durgun(yer: str, metin: str) -> bool:
+    """Su durgun mu. Yerin tarifi söylüyorsa bütün sahnelerde öyledir; söylemiyorsa nehirde ve gölde kayık, iskele de yeter."""
+    if _DURGUN_SU.search(yer) and not _AKAN.search(yer):
+        return not re.search(r"\b(?:raging|roaring|rapids|waterfalls?|torrents?|storm\w*|crash\w* waves?|waves? crash\w*)\b", metin, re.I)
+    return not _AKAN.search(metin) and bool(_DURGUN_SU.search(metin) or _KAYIKLI.search(metin) and (_NEHIR.search(yer) or _GOL.search(yer)))
+
+
 # Duvarla çevrili avlunun taşlarındaki yarık uçurum değildir (bipddbg3: güneşli eski kent avlusunda rüzgâr uğulduyordu)
 def _avluda(yer: str) -> bool:
     return bool(re.search(r"\bcourtyards?\b", yer, re.I)) and not _UCURUM.search(yer)
@@ -339,6 +359,8 @@ def sahne_sesleri(yer: str, eylem: str = "") -> list[tuple[str, bool, float]]:
     yangin = (_AFET if "ates" in var else _YANGIN).search(metin)
     if _AKVARYUM.search(metin):
         var -= {"sualti", "dalga"}
+    if "ates" in var and _DISARIDA.search(yeri) and not _icerde(yer) and not _KELIME["ates"].search(_OCAKTAN.sub(" ", metin)):       # evin ocağı dışarıdan duyulmaz, yalnız ışığı görünür
+        var -= {"ates"}
     if _ISSIZ.search(metin):
         var -= {"trafik"}
     if _SUSKUN.search(metin) or yangin:          # boş lokantada uğultu, yangında sohbet olmaz
@@ -383,6 +405,8 @@ def sahne_sesleri(yer: str, eylem: str = "") -> list[tuple[str, bool, float]]:
         var -= {"dere"}
     if {"dere", "dalga"} <= var and not _DENIZ.search(metin):       # nehrin köpüklü dalgası deniz değildir (yerel_23)
         var -= {"dalga"}
+    if not icerde and (var & {"dere", "dalga"} or _GOL.search(yeri)) and not var & set(_HAVA) and not (_KIS.search(metin) or kuru or _MINIK.search(yeri)) and _durgun(yeri, metin):
+        var = var - {"dere", "dalga"} | {"kiyi"}
     if re.search(r"\bfrozen\b", metin, re.I):
         var -= {"dalga"}
     if icerde and not _ESINTI.search(metin):        # odadan görünen uçurum esmez
@@ -394,6 +418,10 @@ def sahne_sesleri(yer: str, eylem: str = "") -> list[tuple[str, bool, float]]:
         sec = ["kalabalik", "gar"]
     if "ates" in var:                               # ateş önde, yerin sesi arkada; dışarıda yağmur ateşi bastırır
         sec = [sec[0], "ates"] if sec[0] and not icerde else ["ates", sec[0] or sec[1]]
+        if sec == ["ates", "kiyi"] and not re.search(r"\b(?:camp|bon)fires?\b", metin, re.I):      # durgun suyun başındaki küçük ateş arkada kalır
+            sec.reverse()
+    if sec == [None, "kiyi"] and not yangin and (var & {"kus", "gece"} or _GOL.search(yeri) or _TARLA.search(icinde)):      # gölün kıyısında kuş, gece böcek
+        sec = ["kiyi", "gece" if _GECE.search(metin) else "kus"]
     mahalle = not _SEHIR.search(icinde) and _MAHALLE.search(yeri)
     kent = not (icerde or any(sec) or yangin) and (_KENT.search(yeri) or mahalle) and not _KENTSIZ_YER.search(yer) and not any(k.search(_DURAN_ARABA.sub(" ", metin) if mahalle else metin) for k in (_KENTSIZ, _GECE, _KIS, _MINIK))
     if (not icerde and not any(sec) and not kent and _SEHIR.search(icinde)
@@ -492,7 +520,7 @@ def plan(parca_promptlari: list[str]) -> list[list[tuple[str, bool, float]]]:
             ozel[i] = f"{o} The ocean waves roll."
             bul[s] = [x for x in sahne_sesleri(y, ozel[i]) if x[0] in kayitli]
         elif not bul[s]:
-            bul[s] = [x for x in sahne_sesleri(dunya, f"{y} {o}") if x[0] in kayitli and x[0] in ("kus", "gece", "kent", "ruzgar")]
+            bul[s] = [x for x in sahne_sesleri(dunya, f"{y} {o}") if x[0] in kayitli and (x[0] in ("kus", "gece", "kent", "ruzgar") or x[0] == "kiyi" and _KIYIDA.search(y))]
     # Mağaradan açılan kaya tüneli de mağaradır
     for s, y, o in zip(sahneler, yerler, ozel):
         if y and not bul[s] and re.match(r"\s*Inside\b[^,.;]*\b(?:rock|stone|narrow|limestone|ice)\b[^,.;]*\b(?:tunnel|passage(?:way)?|crevice|shaft)\b", y, re.I) and any(x[0] == "magara" for x in sahne_sesleri(dunya)):

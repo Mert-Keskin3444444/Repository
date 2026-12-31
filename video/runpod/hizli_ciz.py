@@ -31,6 +31,7 @@ METIN = ("Four moments of one shot. The top left panel is already sharp. Make th
          "framing, colors, lighting and background of every panel exactly the same.")
 BOLME = 384                 # bir karenin çizildiği boy; 256'da taş kumaşa, parmaklar birbirine karıştı
 HIZ = 8.0                   # kareden kareye piksel (468x832'de): bunun altını hareket_netlik temizliyor
+KESKIN_HIZ = 12.0           # 720x1280 çizen motorun (Cosmos3) sınırı: 8-11 pikselde el, yüz ve kumaş net çıkıyor (31 Aralık, bvjcs0b9), yeniden çizmek boşuna değiştirirdi
 PAY = 0.06                  # pencerenin en az bu kadarı hızlıysa o kare çizilir
 EN_AZ, GECIS = 3, 2         # en kısa bölüm (kare); iki ucunda asıl kareye yumuşak geçiş (kare)
 EN_AZ_GUC = 0.4             # bunun altındaki yer (karanlık kumaş, kararan son) göze batmıyor, çizilmez
@@ -152,7 +153,7 @@ def sahne_plani(kareler) -> list[dict]:
         return []
     olcek = max(h, w) / 832                                       # sınırlar 468x832'de ölçüldü
     akis = _akislar(kareler)
-    hiz = _hizlar(akis) / olcek
+    hiz = _hizlar(akis) / olcek * (HIZ / KESKIN_HIZ if min(h, w) >= 720 else 1)
     hizli, oynayan = hiz > HIZ, hiz > 0.6 * HIZ
     for i in np.flatnonzero(hizli.mean((1, 2)) > KAMERA):
         yakin = _ten_yakini(kareler[i], TEN_PAY[0])

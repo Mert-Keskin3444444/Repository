@@ -308,6 +308,30 @@ def _iyi(giris, cikti):
     return 0, "uyarı\nKLIP_BUYUT=2 klip, 12 kare, açılış 35 sn, çizim 106 sn, kart belleği en çok 33 GB"
 
 
+@pytest.mark.parametrize("cizim, secenek, note", [
+    (None, ["--no-yuz-net"], ""), ([(0, "HIZLI_KARE=0")], ["--no-yuz-net"], ""), ([(0, "HIZLI_KARE=9"), (0, "HIZLI_CIZIM=3,0")], ["--no-yuz-net", "--hizli-yama", "hizli"], ""),
+    ([(0, "HIZLI_KARE=9"), (1, "bellek")], ["--no-yuz-net"], "DİKKAT: en hızlı yerler yeniden çizilemedi: bellek"), ([OSError("disk")], ["--no-yuz-net"], "OSError: disk")])
+def test_cosmos_klibi_vsr_ile_ve_doku_cizimiyle_degistirilmez(tmp_path, monkeypatch, cizim, secenek, note):
+    """VSR 2.0 ile yüz onarımı 720x1280 çizilmiş yüzü değiştirdi, ESRGAN değiştirmedi. Büyütme modeli kurulu olmasa da eski doku yoluna düşmez."""
+    monkeypatch.setenv("MERT_GORSEL_ENV", str(tmp_path / "gorsel"))
+    if cizim:
+        (tmp_path / "gorsel/bin").mkdir(parents=True)
+        (tmp_path / "gorsel/bin/python").touch()
+    kaynak, notlar, sira = tmp_path / "x.mp4", [], []
+    _kaynak(kaynak, w=720, h=1280, n=4, ses=False)
+
+    def calistir(cmd, sure, ortam):
+        assert os.path.basename(cmd[1]) in ("hizli_ciz.py", "doku_tazele.py") and "--klasor" in cmd or "--hizli" in cmd
+        sira.append(cmd[2])
+        son = cizim[cmd[2] == "ciz"]
+        if isinstance(son, OSError):
+            raise son
+        return son
+    s = kb.sec(str(kaynak), str(tmp_path), "1080p", (1080, 1920), [2], calistir, notlar, "gpu-python" if cizim else "")
+    assert [x if x.startswith("--") else os.path.basename(x) for x in s] == secenek
+    assert note in " ".join(notlar) and bool(notlar) == bool(note) and len(sira) <= 2
+
+
 @pytest.mark.parametrize("net", [0, 1])
 def test_sec_klibi_verir_ve_notunu_yazar(tmp_path, monkeypatch, net):
     secenek, notlar, komutlar = _sec(tmp_path, monkeypatch, _iyi, net)

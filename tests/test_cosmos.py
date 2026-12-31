@@ -1,7 +1,6 @@
-"""Cosmos3 denemesi: iki yarımda koşan ağ modelin kendi hattıyla aynı klibi verir; deneme videoyu düşürmez, bir kez koşar."""
+"""Cosmos3: iki yarımda koşan ağ modelin kendi hattıyla aynı klibi verir; ağırlıklar bir kez ve eksiksiz iner; yarım kalan iş sürer."""
 import json
 import os
-import re
 import shutil
 import subprocess
 import sys
@@ -75,23 +74,37 @@ def _asil(model, klipler):
     return [c["latents"] for c in cikti], [(c["videos"].float().permute(0, 2, 3, 1) * 255).round().clamp(0, 255).byte().numpy() for c in cikti]
 
 
+def _yap(hat, klipler):
+    hat.hazirla(klipler)
+    return hat.ciz([(n, k["tohum"], None) for n, k in enumerate(klipler)])
+
+
 def test_iki_yarim_modelin_kendi_hattiyla_ayni_klibi_verir(model):
     import torch
     klipler = _klipler()
     gizli, asil = _asil(model, klipler)
     hat = cosmos.Hat(model, "cpu", torch.bfloat16)
-    adim, bizim = hat.hat.blocks.sub_blocks["decode"], []
-
-    class Dinleyen:
-        def __call__(self, hat, durum):
-            bizim.append(durum.get("latents"))
-            return adim(hat, durum)
-    hat.hat.blocks.sub_blocks["decode"] = Dinleyen()
-    biz = list(hat.ciz(klipler))
-    for a, b, x, y in zip(asil, biz, gizli, bizim):
-        assert a.shape == b.shape and a.std() > 1 and np.array_equal(a, b) and torch.equal(x, y)
+    cizim = _yap(hat, klipler)
+    for a, x, d in zip(asil, gizli, cizim):
+        b = hat.coz(d)
+        assert a.shape == b.shape and a.std() > 1 and np.array_equal(a, b) and torch.equal(x, d.get("latents"))
     baska = _asil(model, [{**klipler[0], "metin": klipler[1]["metin"]}])[0][0]
     assert not torch.equal(baska, gizli[0])                 # metin çizimi gerçekten etkiliyor: karşılaştırma boş değil
+
+
+def test_klip_baska_tohumla_ve_baska_ilk_kareyle_yeniden_cizilir(model):
+    """Kusurlu klip başka tohumla bir daha çizilir; süren klibin ilk karesi ancak önceki klip bitince belli olur. Metin yarımı ikisinde de yeniden koşmaz."""
+    import torch
+    klipler = _klipler()
+    hat = cosmos.Hat(model, "cpu", torch.bfloat16)
+    ilk = _yap(hat, klipler)
+    hat.yarim.metni_isle = lambda: pytest.fail("metin yarımı yeniden koştu")
+    (ayni,), (baska,) = hat.ciz([(0, klipler[0]["tohum"], None)]), hat.ciz([(0, 99, None)])
+    assert torch.equal(ayni.get("latents"), ilk[0].get("latents")) and not torch.equal(baska.get("latents"), ilk[0].get("latents"))
+    assert torch.equal(baska.get("latents"), _asil(model, [{**klipler[0], "tohum": 99}])[0][0])
+    kare = klipler[0]["resim"].transpose(0)
+    (suren,) = hat.ciz([(0, 7, kare)])
+    assert torch.equal(suren.get("latents"), _asil(model, [{**klipler[0], "resim": kare}])[0][0])
 
 
 def test_kartta_yalniz_o_asamanin_yarimi_durur(model):
@@ -107,10 +120,39 @@ def test_kartta_yalniz_o_asamanin_yarimi_durur(model):
     asil, asil2 = y.metni_isle, y.cizeni_yukle
     y.metni_isle = lambda: (gorulen.append(dolu()), asil(), gorulen.append(dolu()))
     y.cizeni_yukle = lambda: (asil2(), gorulen.append(dolu()))
-    list(hat.ciz(_klipler()[:1]))
+    cizim = _yap(hat, _klipler()[:1])
     bastaki, sonra, cizimde = gorulen
-    assert not bastaki & (metin | cizen) and sonra == bastaki and cizimde == bastaki | cizen
-    assert not dolu() and not y.kasa
+    assert not bastaki & (metin | cizen) and sonra == bastaki == dolu() and cizimde == bastaki | cizen       # görüntüye açılırken iki yarım da kartta değil
+    assert hat.coz(cizim[0]).shape == (9, 64, 32, 3)
+    y.ag._run_decoder_stack = lambda *a: 1 / 0
+    with pytest.raises(ZeroDivisionError):                  # çizim düşerse de kart boşalır: Kandinsky aynı karta sığar
+        y.cizeni_yukle = lambda: y._yukle([a for i in range(3) for a in y._katman(i, False)])
+        hat.ciz([(0, 7, None)])
+    assert dolu() == bastaki
+
+
+def test_agirliklar_onden_kullanim_sirasiyla_ve_sinirla_okunur(model, monkeypatch):
+    hat = cosmos.Hat(model, "cpu")
+    okunan, asil = [], cosmos._oku
+    monkeypatch.setattr(cosmos, "OKUYAN", 1)
+    monkeypatch.setattr(cosmos, "LOKMA", 1000)
+    monkeypatch.setattr(cosmos, "_oku", lambda yol, b, hedef: (okunan.append((os.path.basename(yol), b, len(hedef))), asil(yol, b, hedef)))
+    hat.yarim.onden_oku(10 ** 9)
+    hepsi, boy = list(okunan), sum(n for *_, n in okunan)
+    sira = [a for metin in (True, False) for i in range(3) for a in hat.yarim._katman(i, metin)]
+    beklenen = []
+    for a in sira:
+        bas, bilgi = cosmos._baslik(hat.yarim.yerler[a])
+        b, e = bilgi[a]["data_offsets"]
+        beklenen += [(os.path.basename(hat.yarim.yerler[a]), bas + x, min(1000, e - x)) for x in range(b, e, 1000)]
+    assert hepsi == beklenen                                # önce metin yarımı, kat kat; sonra çizen
+    okunan.clear()
+    hat.yarim.onden_oku(boy // 2)
+    assert boy * 0.3 < sum(n for *_, n in okunan) <= boy // 2
+    okunan.clear()
+    hat.yarim._oku_dur.set()                                # ağırlıklar yüklenirken ön okuma diski paylaşmaz
+    hat.yarim.onden_oku(10 ** 9)
+    assert not okunan
 
 
 def test_yarim_dosya_yakalanir(tmp_path):
@@ -132,88 +174,56 @@ def test_metin_modelin_bicimine_doner():
 
 
 @pytest.fixture
-def deney(tmp_path, monkeypatch):
-    """Denemenin klasörü ve saklanmış son video; python hazır, ağırlıklar inmiş."""
+def kurulum(tmp_path, monkeypatch):
+    """Python hazır, ağırlıklar inmemiş, sayaç boş."""
     monkeypatch.setattr(cosmos, "DENEY", str(tmp_path / "deney"))
     monkeypatch.setattr(cosmos, "EV", str(tmp_path / "hf"))
-    monkeypatch.setattr(cosmos, "CIKTI", str(tmp_path / "cikti"))
-    (tmp_path / "cikti").mkdir()
     monkeypatch.setattr(cosmos.kandinsky, "python", lambda: sys.executable)
+    monkeypatch.setattr(cosmos.kandinsky, "bol_yer", lambda: True)
     monkeypatch.delenv("MERT_COSMOS", raising=False)
     (tmp_path / "hf").mkdir()
-    (tmp_path / "hf" / ".cosmos_hazir").write_text(cosmos.SURUM)
-    isler = []
-    for i in range(6):
-        for ek in ("png", "mp4"):
-            (tmp_path / f"{i}.{ek}").write_bytes(b"%d" % i)
-        isler.append({"metin": f"m{i}", "kare": None if i == 1 else str(tmp_path / f"{i}.png"), "tohum": i, "yol": str(tmp_path / f"{i}.mp4"), **({"ses": "s"} if i == 2 else {})})
-    return types.SimpleNamespace(yer=tmp_path / "deney", cikti=tmp_path / "cikti", hf=tmp_path / "hf", isler=isler)
+    return types.SimpleNamespace(yer=tmp_path / "deney", hf=tmp_path / "hf", isaret=tmp_path / "hf" / ".cosmos_hazir")
 
 
-def test_son_videonun_klipleri_ayrilir(deney):
-    cosmos.sakla(deney.isler[:1])
-    cosmos.sakla(deney.isler)                               # yeni video öncekinin yerine geçer
-    x = json.loads((deney.yer / "son" / "isler.json").read_text())
-    assert [i["metin"] for i in x] == ["m0", "m3", "m4", "m5"]      # süren parçanın karesi yok, konuşanı başka model çizdi
-    assert [Path(i["klip"]).read_bytes() for i in x] == [b"0", b"3", b"4", b"5"] and all(Path(i["kare"]).is_file() for i in x)
-    cosmos.sakla([{"kare": "/yok.png", "yol": "/yok.mp4", "metin": "", "tohum": 1}])       # eksik dosya videoyu düşürmez
-
-
-def test_deneme_bir_kez_kosar(deney, monkeypatch):
-    komutlar, sonuc = [], 1
-
-    def kos(komut, sure, ortam):
-        komutlar.append((komut[2], ortam["HF_HUB_OFFLINE"]))
-        return sonuc
-    assert cosmos.yan_yana("7", kos) == 0 and not komutlar              # saklanan klip yok
-    cosmos.sakla(deney.isler)
-    (deney.hf / ".cosmos_hazir").unlink()
-    assert cosmos.yan_yana("7", kos) == 1 and komutlar == [("indir", "0")]
-    (deney.hf / ".cosmos_hazir").write_text(cosmos.SURUM)               # başka adım düşerse sayaç baştan başlar
-    komutlar.clear()
-    assert cosmos.yan_yana("7", kos) == 1 and komutlar == [("ciz", "1")]
-    monkeypatch.setenv("MERT_COSMOS", "0")
-    assert cosmos.yan_yana("7", kos) == 0 and len(komutlar) == 1
-    monkeypatch.delenv("MERT_COSMOS")
-    sonuc = 0
-    assert cosmos.yan_yana("7", kos) == 0 and len(komutlar) == 2
-    assert cosmos.yan_yana("7", kos) == 0 and len(komutlar) == 2        # çizildi, bir daha pod süresi harcamaz
-
-
-def test_inme_uzun_surerse_cizim_sonraki_denemeye_kalir(deney, monkeypatch, capsys):
-    saat, komutlar = [0.0], []
-    monkeypatch.setattr(cosmos.time, "monotonic", lambda: saat[0])
-
-    def kos(komut, sure, ortam):
-        komutlar.append((komut[2], sure))
-        saat[0] += inme
-        if komut[2] == "indir":
-            (deney.hf / ".cosmos_hazir").write_text(cosmos.SURUM)
-        return 0
-    cosmos.sakla(deney.isler)
-    (deney.hf / ".cosmos_hazir").unlink()
-    inme = 1300
-    assert cosmos.yan_yana("7", kos) == 0 and [k for k, _ in komutlar] == ["indir"] and "sonraki denemede" in capsys.readouterr().out
-    assert not (deney.yer / "bitti").exists()
-    komutlar.clear()
-    (deney.hf / ".cosmos_hazir").unlink()
-    inme = 900
-    assert cosmos.yan_yana("7", kos) == 0 and komutlar == [("indir", 2300), ("ciz", 1400)]        # tavandan 1300 sn düştü
-    assert (deney.yer / "bitti").exists() and cosmos.SURE_SN < 2400     # daemon 40 dakikada öldürür
-
-
-@pytest.mark.parametrize("adim", ["indir", "ciz"])
-def test_ayni_adim_iki_kez_duserse_ucuncu_baslamaz(deney, adim):
+def test_kurulum_bir_kez_kosar(kurulum, monkeypatch):
     komutlar = []
-    cosmos.sakla(deney.isler)
-    if adim == "indir":
-        (deney.hf / ".cosmos_hazir").unlink()
+
+    def kos(komut, sure, ortam):
+        komutlar.append((komut[2], ortam["HF_HUB_OFFLINE"], sure))
+        kurulum.isaret.write_text(cosmos.SURUM)
+        return 0
+    (kurulum.yer / "son").mkdir(parents=True)
+    assert not cosmos.hazir()
+    monkeypatch.setenv("MERT_COSMOS", "0")
+    assert cosmos.kur("7", kos) == 0 and not komutlar
+    monkeypatch.delenv("MERT_COSMOS")
+    assert cosmos.kur("7", kos) == 0 and komutlar == [("indir", "0", 2340)] and cosmos.hazir()
+    assert not (kurulum.yer / "son").exists()               # yan yana denemenin klipleri diskte kalmaz
+    assert cosmos.kur("7", kos) == 0 and len(komutlar) == 1
+    monkeypatch.setenv("MERT_COSMOS", "0")
+    assert not cosmos.hazir()
+    monkeypatch.delenv("MERT_COSMOS")
+    monkeypatch.setattr(cosmos.kandinsky, "bol_yer", lambda: False)     # küçük kartta Kandinsky çizer
+    assert not cosmos.hazir()
+
+
+def test_kurulum_iki_kez_duserse_ucuncu_baslamaz(kurulum, capsys):
+    komutlar = []
     for beklenen in (1, 1, 0):
-        assert cosmos.yan_yana("7", lambda komut, sure, ortam: komutlar.append(komut[2]) or 1) == beklenen
-    assert komutlar == [adim] * 2 and "2 kez düştü" in (deney.yer / "bitti").read_text()
+        assert cosmos.kur("7", lambda komut, sure, ortam: komutlar.append(komut[2]) or 1) == beklenen
+    assert komutlar == ["indir"] * 2 and "2 kez düştü" in capsys.readouterr().out
 
 
-def test_toplam_sure_tavani_asilmaz(deney, monkeypatch, capsys):
+def test_diskte_yer_yoksa_kurulum_dusmus_sayilmaz(kurulum, monkeypatch):
+    """Yer açılmasını Mert'in izni bekliyor: o güne kadarki koşular saniyeler sürer, izin gelince kurulum hâlâ denenebilmeli."""
+    monkeypatch.setattr(cosmos, "indir", lambda: "diskte yer yok: 27 GB boş, 140 GB gerekli")
+    monkeypatch.setattr(sys, "argv", ["cosmos.py", "indir"])
+    for _ in range(4):
+        assert cosmos.kur("7", lambda *a: cosmos.main()) == cosmos.YER_YOK
+    assert cosmos.kur("7", lambda *a: 0) == 0 and cosmos._sayac()["dusen"] == 0 and cosmos._sayac()["sn"] < 60
+
+
+def test_kurulumun_toplam_suresi_asilmaz(kurulum, monkeypatch, capsys):
     """Yarıda öldürülen koşu da sayılır: yoksa her denemenin podu 40 dakika fazladan açık kalırdı."""
     saat, sureler = [0.0], []
     monkeypatch.setattr(cosmos.time, "monotonic", lambda: saat[0])
@@ -222,22 +232,24 @@ def test_toplam_sure_tavani_asilmaz(deney, monkeypatch, capsys):
         sureler.append(sure)
         saat[0] += 1500
         raise KeyboardInterrupt
-    cosmos.sakla(deney.isler)
-    (deney.yer / "sure").write_text(json.dumps({"sn": 1000}))
+    for toplam in (1500, 3000, 4500):
+        with pytest.raises(KeyboardInterrupt):
+            cosmos.kur("7", oldurulen)
+        assert cosmos._sayac()["sn"] == toplam
+        cosmos._sayaci_yaz({"sn": toplam, "dusen": 0})
+    assert sureler == [2340, 2340, 2340] and cosmos.SURE_SN < 2400      # daemon 40 dakikada öldürür
     with pytest.raises(KeyboardInterrupt):
-        cosmos.yan_yana("7", oldurulen)
-    assert sureler == [2340] and cosmos._sayac()["sn"] > 1000
-    (deney.yer / "sure").write_text(json.dumps({"sn": 2500}))
-    assert cosmos.yan_yana("7", oldurulen) == 0 and len(sureler) == 1 and "42 dakika harcandı" in (deney.yer / "bitti").read_text()
-    (deney.yer / "bitti").unlink()
-    (deney.yer / "sure").write_text("{yarım")                           # ne harcandığı bilinmiyorsa harcanmaz
-    assert cosmos.yan_yana("7", oldurulen) == 0 and len(sureler) == 1
+        cosmos.kur("7", oldurulen)
+    assert sureler[3:] == [900]
+    cosmos._sayaci_yaz({"sn": 5300, "dusen": 0})
+    assert cosmos.kur("7", oldurulen) == 0 and len(sureler) == 4 and "88 dakika" in capsys.readouterr().out
+    (kurulum.yer / "kurulum").write_text("{yarım")          # ne harcandığı bilinmiyorsa harcanmaz
+    assert cosmos.kur("7", oldurulen) == 0 and len(sureler) == 4
 
 
-def test_sigkill_ile_oldurulen_kosunun_suresi_dosyada_kalir(deney):
-    cosmos.sakla(deney.isler)
-    kod = (f"import sys, time; sys.path[:0] = {[str(KOK / 'video'), str(KOK / 'video' / 'runpod')]!r}; import cosmos; cosmos.DENEY, cosmos.EV, cosmos.NABIZ_SN = {str(deney.yer)!r}, {str(deney.hf)!r}, 0.2\n"
-           "cosmos.kandinsky.python = lambda: sys.executable\ncosmos.yan_yana('7', lambda *a: time.sleep(60))")
+def test_sigkill_ile_oldurulen_kurulumun_suresi_dosyada_kalir(kurulum):
+    kod = (f"import sys, time; sys.path[:0] = {[str(KOK / 'video'), str(KOK / 'video' / 'runpod')]!r}; import cosmos; cosmos.DENEY, cosmos.EV, cosmos.NABIZ_SN = {str(kurulum.yer)!r}, {str(kurulum.hf)!r}, 0.2\n"
+           "cosmos.kandinsky.python = lambda: sys.executable\ncosmos.kur('7', lambda *a: time.sleep(60))")
     p = subprocess.Popen([sys.executable, "-c", kod])
     try:
         son = time.time() + 30
@@ -246,158 +258,229 @@ def test_sigkill_ile_oldurulen_kosunun_suresi_dosyada_kalir(deney):
     finally:
         p.kill()
         p.wait()
-    assert 1.5 <= cosmos._sayac()["sn"] < 30 and not (deney.yer / "bitti").exists()
+    assert 1.5 <= cosmos._sayac()["sn"] < 30
 
 
-def test_secilmezse_agirliklar_silinir_kendiliginden_silinmez(deney, monkeypatch):
-    kok = deney.hf / "hub" / ("models--" + cosmos.MODEL.replace("/", "--"))
+def test_agirliklar_yalniz_istenince_silinir(kurulum):
+    kok, baska = Path(cosmos._depo()), kurulum.hf / "hub" / "models--baska"
     (kok / "snapshots" / cosmos.SURUM).mkdir(parents=True)
-    (kok / "blobs").mkdir()
-    (kok / "blobs" / "a").write_bytes(b"x")
-    baska = deney.hf / "hub" / "models--baska"
     baska.mkdir()
-    cosmos.sakla(deney.isler)
-    assert cosmos.yan_yana("7", lambda *a: 0) == 0 and kok.exists()
-    monkeypatch.setattr(cosmos, "VAZGECILDI", True)
-    assert cosmos.yan_yana("7", lambda *a: pytest.fail("koştu")) == 0
-    assert not kok.exists() and baska.exists() and not (deney.hf / ".cosmos_hazir").exists() and not cosmos.acik()
-    assert cosmos.yan_yana("7") == 0                                    # ikinci kez silecek bir şey yok
+    kurulum.isaret.write_text(cosmos.SURUM)
+    assert cosmos.kur("7", lambda *a: pytest.fail("koştu")) == 0 and kok.exists()
+    assert cosmos.sil() == 0 and not kok.exists() and baska.exists() and not cosmos.hazir() and cosmos.sil() == 0
 
 
-def test_adim_suresi_dolunca_durur(tmp_path, capfd):
+def test_adim_suresi_dolunca_durur(capfd):
     bas = time.time()
-    assert cosmos._kos([sys.executable, "-c", "import time; time.sleep(60)", "ciz"], 2, {}) == 1 and time.time() - bas < 30
-    assert cosmos._kos(["/yok/python", "cosmos.py", "ciz"], 2, {}) == 1
+    assert cosmos._kos([sys.executable, "-c", "import time; time.sleep(60)", "indir"], 2, {}) == 1 and time.time() - bas < 30
+    assert cosmos._kos(["/yok/python", "cosmos.py", "indir"], 2, {}) == 1
     assert cosmos._kos([sys.executable, "-c", "import os; print(os.getpgid(0), os.environ['X'])"], 30, {"X": "x"}) == 0
-    assert f"{os.getpgid(0)} x" in capfd.readouterr().out               # aynı süreç grubu: daemon öldürünce kart tutan süreç kalmaz
-
-
-@pytest.mark.skipif(not shutil.which("ffmpeg"), reason="ffmpeg yok")
-def test_ayrilan_klipler_iki_boyda_cizilir_ve_arsive_uc_dosya_duser(model, deney, monkeypatch):
-    from PIL import Image
-    ad, degerler = lambda y: re.sub(r"\d{6,}", "Z", y.name), {"KARE": 9, "CIHAZ": "cpu", "_yer": lambda: model, "_karti_bekle": lambda gb: None}
-    [monkeypatch.setattr(cosmos, a, d) for a, d in degerler.items()]
-    klasor = deney.yer / "son"
-    klasor.mkdir(parents=True)
-    isler = []
-    for i in range(2):
-        Image.fromarray(np.random.default_rng(i).integers(0, 255, (120, 70, 3), dtype=np.uint8)).save(klasor / f"{i}.png")
-        subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", "testsrc=s=36x64:r=24", "-frames:v", "8", str(klasor / f"k{i}.mp4")], check=True)
-        isler.append({"metin": f"A man lifts axe {i}.", "kare": str(klasor / f"{i}.png"), "tohum": i, "klip": str(klasor / f"k{i}.mp4")})
-    (klasor / "isler.json").write_text(json.dumps(isler))
-    yollar = [Path(y) for y in cosmos.dene(str(klasor), ["32x64", "64x128"])]
-    assert [ad(y) for y in yollar] == [f"otonom_kiyas_Z_{x}_720p60.mp4" for x in ("kandinsky", "cosmos32", "cosmos64")]
-    assert sorted(deney.cikti.iterdir()) == sorted(yollar)              # yarım dosya kalmadı
-    for y, w in zip(yollar, (36, 32, 64)):
-        o = json.loads(subprocess.run(["ffprobe", "-v", "error", "-count_frames", "-show_entries", "stream=width,nb_read_frames", "-of", "json", str(y)],
-                                      capture_output=True, check=True).stdout)["streams"][0]
-        assert int(o["nb_read_frames"]) == 16 and 0 < o["width"] <= w
-
-
-def test_diske_sigmazsa_yalniz_kucuk_dosyalar_iner(deney, monkeypatch, capsys):
-    """Ağ diskinde 30 GB boş kaldı (31 Aralık): iki yarım internetten doğrudan karta okunur, diske yazılmaz."""
-    inen, komutlar = [], []
-    (deney.hf / ".cosmos_hazir").unlink()
-    monkeypatch.setitem(sys.modules, "huggingface_hub", types.SimpleNamespace(snapshot_download=lambda *a, allow_patterns, **k: inen.append(allow_patterns)))
-    monkeypatch.setattr(cosmos.shutil, "disk_usage", lambda _: types.SimpleNamespace(free=30e9))
-    assert cosmos.indir() == "" and not cosmos._indi() and "30 GB boş" in capsys.readouterr().out
-    assert "transformer/*.json" in inen[0] and "transformer/*" not in inen[0] and "vae/*" in inen[0]
-    monkeypatch.setattr(cosmos.shutil, "disk_usage", lambda _: types.SimpleNamespace(free=6e9))
-    assert "6 GB boş" in cosmos.indir() and len(inen) == 1
-    cosmos.sakla(deney.isler)
-    assert cosmos.yan_yana("7", lambda komut, sure, ortam: komutlar.append(komut[2:]) or 0) == 0
-    assert [k[0] for k in komutlar] == ["indir", "ciz"] and 2300 < float(komutlar[1][komutlar[1].index("--sure") + 1]) <= cosmos.SURE_SN
+    assert f"{os.getpgid(0)} x" in capfd.readouterr().out               # aynı süreç grubu: daemon öldürünce geride süreç kalmaz
 
 
 @pytest.fixture
-def internet(model, tmp_path, monkeypatch):
-    """Ağırlık dosyaları yalnız bir sunucuda: adres imzalı adrese yönlenir, her üçüncü parça yarıda kopar."""
+def internet(model, kurulum, monkeypatch):
+    """Ağırlıkların sunucusu: adres imzalı adrese yönlenir, her üçüncü parça yarıda kopar. Küçük dosyaları snapshot_download koyar."""
+    import hashlib
     import http.server
     import threading
-    sunulan, sayac = Path(model) / "transformer", {"n": 0, "kopan": 0}
-    yer = tmp_path / "snapshots"
-    shutil.copytree(model, yer)
-    [y.unlink() for y in (yer / "transformer").glob("*.safetensors")]
+    sunulan, durum = Path(model) / "transformer", types.SimpleNamespace(n=0, kopan=0, inen=[], bozuk="", bos=400e9)
+    dosyalar = sorted(sunulan.glob("*.safetensors"))
+    liste = [{"path": f"transformer/{y.name}", "size": y.stat().st_size, "lfs": {"oid": hashlib.sha256(y.read_bytes()).hexdigest()}} for y in dosyalar]
+    liste.append({"path": "transformer/config.json", "size": 5})
 
     class Sunucu(http.server.BaseHTTPRequestHandler):
+        def _yaz(self, veri, kod=200):
+            self.send_response(kod)
+            self.send_header("Content-Length", str(len(veri)))
+            self.end_headers()
+            return veri
+
         def do_GET(self):
             on = f"/{cosmos.MODEL}/resolve/{cosmos.SURUM}/transformer/"
+            if self.path == f"/api/models/{cosmos.MODEL}/tree/{cosmos.SURUM}/transformer":
+                self.wfile.write(self._yaz(json.dumps(liste).encode()))
+                return
             if self.path.startswith(on):
                 self.send_response(302)
                 self.send_header("Location", "/imzali/" + self.path.removeprefix(on))
                 self.end_headers()
                 return
-            veri = (sunulan / self.path.removeprefix("/imzali/")).read_bytes()
+            ad = self.path.removeprefix("/imzali/")
+            veri = (sunulan / ad).read_bytes()
+            if ad == durum.bozuk:
+                veri = bytes(len(veri))
             b, e = map(int, self.headers["Range"].removeprefix("bytes=").split("-"))
-            parca = veri[b:e + 1]
-            self.send_response(206)
-            self.send_header("Content-Length", str(len(parca)))
-            self.end_headers()
-            sayac["n"] += 1
-            if len(parca) > 1 and sayac["n"] % 3 == 0:
-                parca = parca[:len(parca) // 2]
-                sayac["kopan"] += 1
+            parca = self._yaz(veri[b:e + 1], 206)
+            durum.n += 1
+            if len(parca) > 1:
+                durum.inen.append(ad)
+                if durum.n % 3 == 0:
+                    parca = parca[:len(parca) // 2]
+                    durum.kopan += 1
             self.wfile.write(parca)
 
         def log_message(self, *a):
             pass
+
+    def kucukler(model_, revision, allow_patterns, max_workers):
+        assert not any(p.endswith(".safetensors") or p == "transformer/*" for p in allow_patterns)
+        os.makedirs(os.path.join(cosmos._yer(), "transformer"), exist_ok=True)
+        for y in sunulan.glob("*.json"):
+            shutil.copy(y, os.path.join(cosmos._yer(), "transformer"))
     s = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Sunucu)
     threading.Thread(target=s.serve_forever, daemon=True).start()
+    monkeypatch.setitem(sys.modules, "huggingface_hub", types.SimpleNamespace(snapshot_download=kucukler))
     monkeypatch.setattr(cosmos, "UC", f"http://127.0.0.1:{s.server_port}")
     monkeypatch.setattr(cosmos, "LOKMA", 5000)
-    monkeypatch.setattr(cosmos, "_yer", lambda: str(yer))
-    monkeypatch.setattr(cosmos.time, "sleep", lambda sn: None)
     monkeypatch.setattr(cosmos, "_adresler", {})
-    yield types.SimpleNamespace(yer=str(yer), sayac=sayac)
+    monkeypatch.setattr(cosmos.time, "sleep", lambda sn: None)
+    monkeypatch.setattr(cosmos.shutil, "disk_usage", lambda _: types.SimpleNamespace(free=durum.bos))
+    durum.dosyalar, durum.yer = dosyalar, Path(cosmos._yer(), "transformer")
+    yield durum
     s.shutdown()
+    s.server_close()
 
 
-def test_internetten_okunan_agirlikla_da_ayni_klip_cikar(model, internet):
+def test_agirliklar_iner_kopan_baglanti_ve_yarim_inme_kaldigi_yerden_surer(kurulum, internet):
+    ilk = internet.dosyalar[0]
+    internet.bozuk = internet.dosyalar[-1].name
+    with pytest.raises(RuntimeError, match="bozuk"):
+        cosmos.indir()
+    assert not kurulum.isaret.exists() and (internet.yer / ilk.name).read_bytes() == ilk.read_bytes()
+    assert not (internet.yer / internet.bozuk).exists() and not list(internet.yer.glob("*.yarim"))
+    internet.bozuk = ""
+    internet.inen.clear()
+    assert cosmos.indir() == "" and cosmos._indi() and set(internet.inen) == {internet.dosyalar[-1].name} and internet.kopan > 5
+    assert all((internet.yer / y.name).read_bytes() == y.read_bytes() for y in internet.dosyalar)
+    internet.inen.clear()
+    assert cosmos.indir() == "" and not internet.inen
+
+
+def test_diske_sigmazsa_yalniz_izinli_eski_model_silinir(kurulum, internet, monkeypatch, capsys):
+    """Ağ diskinde 27 GB boş var (31 Aralık). İzinli model listede değilse hiçbir şey silinmez, hiçbir şey inmez."""
+    eski, baska = (kurulum.hf / "hub" / ad for ad in ("models--A--eski", "models--A--baska"))
+    [(y / "blobs").mkdir(parents=True) for y in (eski, baska)]
+    monkeypatch.setattr(cosmos.shutil, "disk_usage", lambda _: types.SimpleNamespace(free=27e9 if eski.exists() else 145e9))
+    monkeypatch.setattr(cosmos, "SILINIR", ())
+    assert "27 GB boş" in cosmos.indir() and eski.exists() and baska.exists() and not internet.inen and not cosmos._indi()
+    monkeypatch.setattr(cosmos, "SILINIR", ("A/eski",))
+    assert cosmos.indir() == "" and cosmos._indi() and not eski.exists() and baska.exists()
+    assert "A/eski silindi, 118 GB yer açıldı" in capsys.readouterr().out
+
+
+def test_yer_varken_eski_model_silinmez(kurulum, internet, monkeypatch):
+    eski = kurulum.hf / "hub" / "models--A--eski"
+    eski.mkdir(parents=True)
+    monkeypatch.setattr(cosmos, "SILINIR", ("A/eski",))
+    assert cosmos.indir() == "" and eski.exists()
+
+
+# --- üretim ---
+@pytest.fixture
+def uretim(model, tmp_path, monkeypatch):
+    """Dört parça: ikincisi birincinin son karesinden sürer. Küçük model işlemcide; denetim yerine istenen tohumu yeniden çizdiren sahte."""
     import torch
-    assert not list(Path(internet.yer, "transformer").glob("*.safetensors"))
-    asil, uzak = (list(cosmos.Hat(y, "cpu", torch.bfloat16).ciz(_klipler())) for y in (model, internet.yer))
-    assert all(np.array_equal(a, b) for a, b in zip(asil, uzak)) and internet.sayac["kopan"] > 5
-    assert not list(Path(internet.yer, "transformer").glob("*.safetensors"))       # diske yazılmadı
+    from PIL import Image
+    import otonom_klip_denetimi
+    for ad, deger in {"KARE": 9, "KISA": 32, "UZUN": 64}.items():
+        monkeypatch.setattr(cosmos, ad, deger)
+    isler = []
+    for i in range(4):
+        Image.fromarray(np.random.default_rng(i).integers(0, 255, (120, 70, 3), dtype=np.uint8)).save(tmp_path / f"{i}.png")
+        isler.append({"metin": f"A man lifts axe {i}. <AUDCAP>wind<ENDAUDCAP>", "kare": None if i == 1 else str(tmp_path / f"{i}.png"), "tohum": i, "yol": str(tmp_path / f"{i}.mp4")})
+    olay, kusurlu = [], set()
+
+    class Denetim:
+        notlar = ["parça 3/4 üretim sırasında yeniden çizildi (el), düzeldi"]
+
+        def __init__(self, bildir, parca):
+            assert parca == 4
+
+        def en_iyi(self, ciz, tohum, ad, sirttan, metin):
+            c = ciz(tohum)
+            olay.append(ad)
+            return ciz(tohum + 50) if tohum in kusurlu else c
+
+        def ozet(self):
+            return "klip denetimi: 4 klibe bakıldı"
+    monkeypatch.setattr(otonom_klip_denetimi, "Denetim", Denetim)
+    monkeypatch.setattr(cosmos, "_gozu_birak", lambda: olay.append("göz"))
+    hat = cosmos.Hat(model, "cpu", torch.bfloat16)
+    asil = hat.ciz
+    hat.ciz = lambda istekler, anlat: (olay.append([(n, t, r is not None) for n, t, r in istekler]), asil(istekler, anlat))[1]
+    ciz = lambda **ek: cosmos.ciz(isler, hat, yer_bekle=lambda gb: olay.append(gb), **ek)
+    return types.SimpleNamespace(isler=isler, olay=olay, kusurlu=kusurlu, ciz=ciz, hat=hat)
 
 
-def test_ag_yavassa_bastan_vazgecilir(deney, internet, monkeypatch):
-    klasor = deney.yer / "son"
-    klasor.mkdir(parents=True)
-    (klasor / "isler.json").write_text("[]")
-    monkeypatch.setattr(cosmos, "ag_hizi", lambda yol: 0.05)
-    with pytest.raises(RuntimeError, match="ağ yavaş"):
-        cosmos.dene(str(klasor), ["32x64"], 2300)
-    monkeypatch.undo()
+@pytest.mark.skipif(not shutil.which("ffmpeg"), reason="ffmpeg yok")
+def test_parcalar_birlikte_suren_parca_sonraki_turda_cizilir(uretim, model, monkeypatch, capsys):
+    from PIL import Image
+    import otonom_render
+    yazilan = {}
+    asil = otonom_render.video_yaz
+    monkeypatch.setattr(otonom_render, "video_yaz", lambda kareler, yol, fps: (yazilan.__setitem__(Path(yol).stem, kareler.copy()), asil(kareler, yol, fps))[1])
+    uretim.kusurlu.add(2)
+    ozet = uretim.ciz(karti_bekle=lambda: uretim.olay.append("ses bitti"))
+    # Metinler ses okunurken hazırlanır; çizim ses bitince. Gören model her çizimden önce karttan iner
+    assert uretim.olay == ["ses bitti", "göz", 70, [(0, 0, False), (2, 2, False), (3, 3, False)], "parça 1/4", "parça 3/4", "göz", 70, [(2, 52, False)], "parça 4/4",
+                           "göz", 70, [(1, 1, True)], "parça 2/4"]
+    assert "5 çizim, 2 tur" in ozet and "[klip_denetimi] NOT: klip denetimi: 4 klibe bakıldı" in capsys.readouterr().out
+    # Süren parça birincinin yazılmayan son karesinden başlar; hepsi modelin kendi hattının çizdiğiyle aynıdır
+    son = np.array(Image.open(uretim.isler[0]["yol"] + ".son.png"))
+    girdi = lambda i, resim, tohum: {"metin": cosmos.metin_yap(uretim.isler[i]["metin"], 32, 64), "resim": resim, "w": 32, "h": 64, "kare": 9, "tohum": tohum}
+    ac = lambda i: Image.open(uretim.isler[i]["kare"]).convert("RGB")
+    asillar = _asil(model, [girdi(0, ac(0), 0), girdi(1, Image.fromarray(son), 1), girdi(2, ac(2), 52)])[1]
+    assert np.array_equal(asillar[0][-1], son)
+    for i, a in enumerate(asillar):
+        assert np.array_equal(yazilan[str(i)], a[:-1])
+    o = json.loads(subprocess.run(["ffprobe", "-v", "error", "-count_frames", "-show_entries", "stream=width,height,nb_read_frames", "-of", "json", uretim.isler[3]["yol"]],
+                                  capture_output=True, check=True).stdout)["streams"][0]
+    assert (o["width"], o["height"], int(o["nb_read_frames"])) == (18, 32, 8)        # tam 9:16'ya kırpılır, fazladan çizilen son kare düşer
 
 
-def test_sure_dolarken_kalan_klip_cizilmez(model):
-    import torch
-    sorulan = []
-    cikan = list(cosmos.Hat(model, "cpu", torch.bfloat16).ciz(_klipler(), yeter=lambda: sorulan.append(1) or True))
-    assert len(cikan) == 1 and len(sorulan) == 1                        # ilk klip her durumda çizilir
+@pytest.mark.skipif(not shutil.which("ffmpeg"), reason="ffmpeg yok")
+def test_yarim_kalan_is_kaldigi_yerden_surer(uretim):
+    asil, uretim.hat.coz = uretim.hat.coz, lambda d: 1 / 0 if len([o for o in uretim.olay if str(o).startswith("parça")]) else asil(d)
+    with pytest.raises(ZeroDivisionError):
+        uretim.ciz()
+    assert [os.path.isfile(i["yol"]) for i in uretim.isler] == [True, False, False, False]
+    uretim.hat.coz = asil
+    uretim.olay.clear()
+    assert "1 tur" in uretim.ciz() and [o for o in uretim.olay if isinstance(o, list)] == [[(0, 1, True), (1, 2, False), (2, 3, False)]]
+    uretim.olay.clear()
+    assert uretim.ciz() == "bütün parçalar hazırdı" and not uretim.olay
 
 
-def test_diskte_ne_oldugu_gunluge_yazilir(tmp_path, monkeypatch, capsys):
-    monkeypatch.setattr(cosmos.subprocess, "run", lambda komut, **k: types.SimpleNamespace(stdout=b"21G\t/workspace/hf/hub\n600G\t/workspace\n"))
-    cosmos._diskte_ne_var()
-    assert capsys.readouterr().out == "[disk] 600G toplam | 21G hf/hub\n"
-
-    def dolan(komut, **k):
-        raise subprocess.TimeoutExpired(komut, 1, output=b"21G\t/workspace/hf/hub\n")
-    monkeypatch.setattr(cosmos.subprocess, "run", dolan)
-    cosmos._diskte_ne_var()
-    assert capsys.readouterr().out == "[disk] 21G hf/hub\n"
+def test_goren_model_kapatilir_sonra_kendiliginden_acilir(monkeypatch):
+    import otonom_klip_goz
+    p = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
+    monkeypatch.setattr(otonom_klip_goz._GOZ, "surec", p)
+    cosmos._gozu_birak()
+    assert p.poll() is not None and otonom_klip_goz._GOZ.surec is None
+    cosmos._gozu_birak()
 
 
-@pytest.mark.parametrize("bozuk", [False, True])
-def test_bozuk_inen_dosya_kullanilmaz(deney, monkeypatch, bozuk):
-    import hashlib
-    (deney.hf / ".cosmos_hazir").unlink()
-    depo, yer = deney.hf / "depo", deney.hf / "yer"
-    depo.mkdir(), yer.mkdir()
-    asil = depo / hashlib.sha256(b"agirlik").hexdigest()
-    asil.write_bytes(b"agirli" if bozuk else b"agirlik")
-    (yer / "a.safetensors").symlink_to(asil)
-    monkeypatch.setitem(sys.modules, "huggingface_hub", types.SimpleNamespace(snapshot_download=lambda *a, **k: str(yer)))
-    monkeypatch.setattr(cosmos.shutil, "disk_usage", lambda _: types.SimpleNamespace(free=400e9))
-    assert bool(cosmos.indir()) == bozuk and cosmos._indi() != bozuk and asil.exists() != bozuk
+def test_kart_dolu_kalirsa_cizim_baslamaz(monkeypatch):
+    torch = pytest.importorskip("torch")
+    bos = [20e9, 40e9, 75e9]
+    monkeypatch.setattr(cosmos.time, "sleep", lambda sn: None)
+    monkeypatch.setattr(torch.cuda, "mem_get_info", lambda: (bos.pop(0) if len(bos) > 1 else bos[0], 80e9))
+    cosmos._karti_bekle(70)
+    assert bos == [75e9]
+    bos[:] = [20e9]
+    with pytest.raises(RuntimeError, match="20 GB boş, 70 GB gerekli"):
+        cosmos._karti_bekle(70, 0.05)
+
+
+def test_program_acilirken_okur_is_gelmezse_cizmez(monkeypatch, tmp_path):
+    olay, liste, basla = [], tmp_path / "l.json", tmp_path / "b"
+    yarim = types.SimpleNamespace(onden_oku=lambda sinir: olay.append(("oku", sinir)))
+    monkeypatch.setattr(cosmos, "Hat", lambda yer, cihaz: types.SimpleNamespace(yarim=yarim))
+    monkeypatch.setattr(cosmos.kandinsky, "pod_bellegi", lambda: 100 << 30)
+    monkeypatch.setattr(cosmos, "ciz", lambda isler, hat, karti_bekle: olay.append(isler) or "çizildi")
+    basla.touch()
+    assert cosmos.program(str(liste), "s", str(basla)) == "iş yok"
+    liste.write_text("[1]")
+    assert cosmos.program(str(liste), "s", str(basla)) == cosmos.program(str(liste), "s") == "çizildi"
+    assert olay == [("oku", 55 << 30), ("oku", 55 << 30), [1], ("oku", 55 << 30), [1]]

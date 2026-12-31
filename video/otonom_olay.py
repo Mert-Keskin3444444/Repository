@@ -33,6 +33,7 @@ YAKIN_SN = 0.15                     # sesteki vuruş ile görüntüdeki an aras�
 TEKRAR_TABAN_DB = 12.0              # üst üste inen vuruşlar sesin ortancasını da yükseltir: orada bu kadarı yeter
 KILIT = 0.79                        # beş vuruştan en çok biri görüntüyle tutmayabilir (gerçek demirci çekiminde 3/5 klip geçti, rastgele eşlenen ses ve görüntüde 2/120)
 TEKRAR_DB = -3.0                    # üst üste inen vuruş, tek olaydan bu kadar geride
+UZAK_DB, UZAK_HZ = -7.0, 1800.0     # uzaktan duyulan çan: ne kadar kısık, tizi nereden sonra kesik
 EN_AZ_HAREKET, EN_AZ_KAT = 4.0, 4.0     # görüntüdeki an: piksel farkı en az bu kadar değişmeli, klibin ortancasının da bu kadar katı olmalı
 
 _ZARF = r"(?:\s+(?:\w+ly|then|now|finally|at last))?"
@@ -82,14 +83,25 @@ _COKER = r"(?:(?:is|are|begins? to|starts? to|suddenly) )?(?:collaps(?:es?|ing)|
 _COKME = re.compile(rf"\b{_YAPI}{_ZARF} {_COKER}\b", re.I)
 _TAS_YAGAR = re.compile(r"\b(?:stones?|rocks|boulders|blocks|bricks|slabs|masonry|rubble|debris)(?:\s+\w+ly)? (?:(?:is|are) )?(?:(?:crash|tumbl|thunder|rain|fall|hurtl|plummet)(?:es|s|e|ing)?) (?:down|onto|on the ground|from (?:the|above)|around|behind|all around)\b(?!.*\binto the (?:[\w-]+ )?(?:water|river|sea|ocean|lake|waves)\b)", re.I)
 _TASTAN = re.compile(r"\b(?:stone|rocks?|rocky|brick\w*|marble|granite|limestone|sandstone|concrete|masonry|cliff|cave|cavern|boulders?|castle|ruins?)\b", re.I)
+# "The ruler of the castle falls down": düşen kale değil insandır
+_DUSEN_KISI = re.compile(rf"\b(?:ruler|king|queen|lord|lady|owner|master|keeper|guard(?:ian)?|soldier|knight|warrior|captain|monk|priest|builder|worker|farmer|merchant|thief|stranger|figure|hero|prince(?:ss)?"
+                         rf"|m[ae]n|wom[ae]n|boy|girl|child|people|dog|horse|bird)s?\s+(?:of|in|on|from|near|at|by|under|beside)\s+(?:the|an?|his|her)\s+(?:[\w-]+\s+){{0,2}}?{_YAPI}{_ZARF} {_COKER}\b", re.I)
 _COKMEZ = re.compile(r"\b(?:wood\w*|timber\w*|logs?|beams?|rope|bamboo|straw|tents?|paper|cardboard|sand ?castle|toy|model|card|ice|icy|snow\w*|avalanche|glass|metal|steel|iron|scaffold\w*|small|tiny|pebbles?)\b", re.I)
 # Çalınan çan: "swings the brass bell", "the bell rings out", "pulls the bell rope". Tasmadaki, kapıdaki ve bisikletteki zil çan değildir
-_CAN_ADI = r"(?:(?!(?:door|bicycle|bike|school|alarm|reception|desk|service|silver|collar|cow|sleigh|jingle|tiny|small|little|blue|wedding|diving|dumb|electric|glass|toy)\b)[\w'-]+ ){0,3}(?:hand)?bells?"
+_CAN_ADI = (r"(?:(?!(?:door|bicycle|bike|school|alarm|reception|desk|service|silver|collar|cow|sleigh|jingle|tiny|small|little|blue|wedding|diving|dumb|electric|glass|toy"
+            r"|match|pose|deal|near|by|beside|under|behind|at|on|in|with|and|of|to|from|the|an?)\b)[\w'-]+ ){0,3}(?:hand)?bells?")        # "strikes a match near the bell" çan çalmak değildir
 _CALAN = re.compile(rf"\b(?:rings?|ringing|tolls?|swings?|swinging|strikes?|clangs?|sounds?|shakes?) (?:(?:the|a|an|his|her|their) )?(?!(?:door|bicycle|bike|school|alarm|silver|cow|sleigh|tiny|small|little)\b){_CAN_ADI}(?! (?:pepper|jar|bottoms?|flowers?|sleeves?|tower|rope|collar))\b"
                     rf"|\b(?:the|a|an|his|her|their) {_CAN_ADI}(?:\s+\w+ly)? (?:rings?|tolls?|clangs?|peals?|chimes?|swings?|swinging|strikes?|booms?|sounds|ringing|tolling)\b(?! (?:silent|still|false|empty))"
                     r"|\b(?:pulls?|pulling|tugs?|hauls?|yanks?)(?: on)? (?:the|a|his|her|their) (?:[\w-]+ ){0,2}bell[- ]?(?:rope|pull)\b", re.I)
 _KULE_CANI = re.compile(r"\b(?:church|tower|cathedral|monastery|temple|giant|huge|massive|enormous|colossal|great) (?:[\w-]+ )?bells?\b|\bbell[- ]?(?:tower|rope)\b|\bbelfry\b", re.I)
-CAN_ARA = {"can": 2.0, "el_cani": 0.7}      # görüntüden okunamazsa iki vuruş arası (sn)
+# "The distant bell of the village church tolls softly": çalan görünmez, görüntüdeki harekete bağlanmaz; boğuk, kısık ve ağır ağır duyulur
+_KILISE = r"(?:church|chapel|cathedral|monastery|convent|abbey|(?:bell|clock|watch) ?tower|belfry|temple)"
+_CALAR = r"(?:\s+\w+ly)? (?:rings?|tolls?|peals?|chimes?|sounds|ringing|tolling|chiming|pealing)\b(?! (?:silent|still|false|empty))"
+_KILISE_CANI = re.compile(rf"\bbells? (?:of|in|from|at) (?:the|an?|his|her|their|its) (?:[\w'-]+ ){{0,3}}{_KILISE}{_CALAR}", re.I)
+_UZAK_CAN = re.compile(rf"\b(?:distant|far-?off|faraway) (?:[\w'-]+ ){{0,2}}bells?(?: (?:of|in|from|at) (?:the|an?|his|her|their|its) (?:[\w'-]+ ){{0,4}}[\w'-]+)?{_CALAR}"
+                       rf"|\bbells?\b[^.;,]*?\b(?:rings?|tolls?|peals?|chimes?|ringing|tolling|chiming) (?:\w+ly )?(?:in the distance|from afar|far away|(?:from )?across the (?:valley|river|water|lake|fields?|bay))\b", re.I)
+_ZIL = re.compile(r"\b(?:door|bicycle|bike|shop|school|alarm|phone|sleigh|(?:cow|goat|sheep|lamb|cat|dog|horse)(?:['’]s)?|collar) (?:[\w-]+ )?bells?\b", re.I)
+CAN_ARA = {"can": 2.0, "el_cani": 0.7, "uzak_can": 2.4}      # görüntüden okunamazsa iki vuruş arası (sn)
 _BOGUK = re.compile(r"\b(?:underwater|under the water|seabed|submerged|deep space|outer space|lunar|zero gravity)\b", re.I)
 _ANI = {"kapi": -1, "tas": -1, "catlak": 1, "cam": 1}       # görüntüde: -1 hareket durur, 1 hareket başlar
 
@@ -118,13 +130,19 @@ def vurulan(eylem: str) -> str | None:
 
 def cokme(eylem: str, film: str) -> bool:
     """Sahnede taştan bir yapı ya da kaya o an çöküyor mu. film: sahnenin tamamı, yapının taş olduğu yer tarifinden de anlaşılır."""
-    return any((_COKME.search(c) or _TAS_YAGAR.search(c)) and not _COKMEZ.search(c) and not _OLMADI.search(c) and _TASTAN.search(film) for c in re.split(r"(?<=[.!?;])\s+", eylem)) and not _BOGUK.search(film)
+    return any((_COKME.search(_DUSEN_KISI.sub(" ", c)) or _TAS_YAGAR.search(c)) and not _COKMEZ.search(c) and not _OLMADI.search(c) and _TASTAN.search(film) for c in re.split(r"(?<=[.!?;])\s+", eylem)) and not _BOGUK.search(film)
 
 
 def can(eylem: str) -> str | None:
-    """Çalınan çan: "can" kulede asılı büyük çan, "el_cani" elde ya da teknede çalınan pirinç çan."""
-    cumle = next((c for c in re.split(r"(?<=[.!?;])\s+", eylem) if _CALAN.search(c) and not _OLMADI.search(c)), None)
-    return None if cumle is None or _BOGUK.search(eylem) else "can" if _KULE_CANI.search(eylem) else "el_cani"
+    """Çalınan çan: "can" kulede asılı büyük çan, "el_cani" elde ya da teknede çalınan pirinç çan, "uzak_can" uzaktan duyulan kilise çanı."""
+    cumleler = [c for c in re.split(r"(?<=[.!?;])\s+", eylem) if not _OLMADI.search(c)]
+    if _BOGUK.search(eylem):
+        return None
+    if any(_UZAK_CAN.search(c) and not _ZIL.search(c) for c in cumleler):
+        return "uzak_can"
+    if any(_KILISE_CANI.search(c) for c in cumleler):
+        return "can"
+    return None if not any(_CALAN.search(c) for c in cumleler) else "can" if _KULE_CANI.search(eylem) else "el_cani"
 
 
 def olaylar(parca_promptlari: list[str]) -> list[str | None]:
@@ -138,7 +156,7 @@ def olaylar(parca_promptlari: list[str]) -> list[str | None]:
     for s, o, y in zip(sahneler, ozel, yerler):
         e = o[len(y):].strip()
         bul[s] = "yikim" if cokme(e, s) else vurulan(e) or can(e) or olay(e)
-    return [bul[p] if bul[p] in kayitli else None for p in parca_promptlari]
+    return [bul[p] if (bul[p] or "").removeprefix("uzak_") in kayitli else None for p in parca_promptlari]
 
 
 def kirilma(parca_promptlari: list[str], gecmeyen: list[str] = ()) -> tuple[int, str] | None:
@@ -268,13 +286,13 @@ def plan(parca_promptlari: list[str], klipler: list[str], uzatma: float, parca_s
             continue
         if tur in CAN_ARA:
             an, once = [], -9.0
-            for t in duruslar(klip):
+            for t in duruslar(klip) if tur != "uzak_can" else []:
                 if 0.1 < t < parca_sn - 0.2 and t - once >= 0.6 * CAN_ARA[tur]:
                     an, once = [*an, t], t
             gorulen = len(an) >= 0.5 * parca_sn / CAN_ARA[tur]
-            an = an if gorulen else [float(t) for t in np.arange(0.25, parca_sn - 0.2, CAN_ARA[tur])]
+            an = an if gorulen else [float(t) for t in np.arange(0.6 if tur == "uzak_can" else 0.25, parca_sn - 0.2, CAN_ARA[tur])]
             out += [((i * parca_sn + t) * uzatma, tur) for t in an]
-            notlar.append(f"{i + 1}. sahne çan {len(an)} vuruş" + ("" if gorulen else " (görüntüden okunamadı, düzenli)"))
+            notlar.append(f"{i + 1}. sahne çan {len(an)} vuruş" + (" (uzaktan)" if tur == "uzak_can" else "" if gorulen else " (görüntüden okunamadı, düzenli)"))
             continue
         if not tur or not Path(klip + ".ses.wav").is_file():
             continue
@@ -309,7 +327,8 @@ def iz(ses: np.ndarray, olay_: list[tuple[float, str]], sr: int, oku, liste_db: 
     aktif, cerceve = sm.konusma_zarfi(ses)
     ref = sm.rms(ses[:len(aktif) * cerceve].reshape(len(aktif), cerceve)[aktif]) if aktif.any() else 0.1
     kuru = np.zeros(n, np.float32)
-    for no, (t, tur) in enumerate(olay_):
+    for no, (t, ad) in enumerate(olay_):
+        tur = ad.removeprefix("uzak_")
         if katalog[tur]["lisans"] not in LISANSLAR:
             raise ValueError(f"{tur}: lisans {katalog[tur]['lisans']}")
         x, v = oku(str(DIZIN / katalog[tur]["dosya"])), katalog[tur]["vurus"]
@@ -318,9 +337,14 @@ def iz(ses: np.ndarray, olay_: list[tuple[float, str]], sr: int, oku, liste_db: 
             on = min(v)                                 # her vuruşun önündeki pay, ilkininki kadar
             x = x[int((v[k] - on) * sr):int((v[k + 1] - on) * sr) if k + 1 < len(v) else None] * np.float32(10 ** (liste_db / 20))
             v = on
+        if ad != tur:                                   # uzaktan gelen sesin tizi yolda kalır
+            f = np.fft.rfftfreq(len(x), 1 / sr)
+            x = (np.fft.irfft(np.fft.rfft(x) / np.sqrt(1 + (f / UZAK_HZ) ** 4), len(x)) * 10 ** (UZAK_DB / 20)).astype(np.float32)
         bas = int((t - v) * sr)
         x = x[max(0, -bas):]
         bas = max(0, bas)
         kuru[bas:bas + len(x)] += x[:max(0, n - bas)]
+    k = min(n, int(0.2 * sr))
+    kuru[n - k:] *= np.linspace(1, 0, k, dtype=np.float32)      # çınlayan çan videonun sonunda bıçakla kesilmez
     kuru *= np.float32(ref * 10 ** (ARA_DB / 20) / KAYIT_RMS)
     return (kuru * sm.ducking_kazanci(ses, n, azalt_db=SOZ_DB - ARA_DB, atak=0.05, tutma=0.2, birakma=0.4))[:, None]

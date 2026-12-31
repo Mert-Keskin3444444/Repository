@@ -1,18 +1,21 @@
 #!/usr/bin/env python3
-"""Cosmos3-Super-Image2Video-4Step (NVIDIA, OpenMDW-1.1): 64 milyar ağırlıklı video modeli, tek H100'de ve küçültülmeden.
+"""Kliplerin birinci motoru: Cosmos3-Super-Image2Video-4Step (NVIDIA, OpenMDW-1.1), 64 milyar ağırlıklı, tek H100'de ve küçültülmeden.
+
+31 Aralık 2026'da aynı kareler ve aynı metinle Kandinsky 6'nın yanına kondu (bvjcs0b9): yüz ilk kareye 0,76-0,88 benziyor (Kandinsky'de 0,52-0,69),
+kişi kameraya değil işine bakıyor, parmaklar tam, metinde yazan her şey oluyor. Beş saniyelik klip 720x1280'de 26 saniyede çiziliyor (Kandinsky
+468x832'yi ~140 saniyede). Ağırlıklar inmemişse, kart küçükse, ekranda konuşan varsa ya da Cosmos düşerse klipleri Kandinsky çizer
+(otonom_kandinsky.uret). Kandinsky'nin klibe yazdığı sesi bu model üretmez: o sesten okunan ayak ve vuruş anları bulunamaz.
 
 Yayıncı 4-8 kart ister (128 GB). Ama ağ iki yarımdır: metni okuyan yarım görüntüye hiç bakmaz (nedensel, yalnız kendine bakar) ve bütün
 adımlarda aynı sonucu verir; çizen yarım ondan yalnız anahtar ve değerleri okur. Bu yüzden önce metin yarımı kat kat karttan geçirilir ve
 çıkardığı saklanır, sonra yalnız çizen yarım (62 GB) kartta durur. Sonuç modelin kendi hattıyla bire bir aynıdır (tests/test_cosmos.py).
+Kartta sırayla: metin yarımı, çizen yarım (tepe 75 GB), görüntüye açma ve klip denetimi. Üçü birden sığmaz.
 
-Şimdilik yalnız yan yana deneme içindir, video bununla çizilmez: ekibin deneme videosunun kareleri ve Kandinsky klipleri saklanır (sakla), video
-yayına ve arşive gidince daemon aynı podda "python3 cosmos.py <iş no>" koşar: aynı klipleri Cosmos3 de çizer, bir kez. Her an öldürülebilir: yarım
-indirme kaldığı yerden sürer, çizim sonraki denemede baştan yapılır. Bütün koşuların toplamı 60 dakikayı geçmez, aynı adım art arda iki kez düşerse
-bir daha denenmez. MERT_COSMOS=0 kapatır.
-  indir                                      ağırlıklar (129 GB, bir kez). Ağ diskine sığmazsa yalnız küçük dosyalar iner, iki yarım çizerken internetten doğrudan karta okunur
-  ciz --klasor k [--boy 480x832,720x1280]    klasördeki isler.json'dan klipleri çizer, arşive bırakır
-  sil                                        ağırlıkları diskten siler; kendiliğinden koşmaz (VAZGECILDI)
-İlk ikisi Kandinsky'nin ortamında koşar (otonom_kandinsky.DIZIN), oraya hiçbir şey kurmaz.
+  <iş no>                                    daemon, ekibin deneme videosundan sonra çağırır: ağırlıklar yoksa bir kez iner (kur)
+  indir                                      ağırlıklar, 129 GB
+  ciz --isler l.json --ses-bitti s [--basla b]   otonom_kandinsky.uret'in programı
+  sil                                        ağırlıkları diskten siler; kendiliğinden koşmaz
+Hepsi Kandinsky'nin ortamında koşar (otonom_kandinsky.DIZIN), oraya hiçbir şey kurmaz. MERT_COSMOS=0 kapatır.
 """
 from __future__ import annotations
 
@@ -39,22 +42,21 @@ import otonom_kandinsky as kandinsky  # noqa: E402
 MODEL, SURUM = "nvidia/Cosmos3-Super-Image2Video-4Step", "a92356b72a2f252056ffa3366f4d3c93d93c06ed"
 EV = "/workspace/hf"
 ORTAM = {"HF_HOME": EV, "PYTORCH_CUDA_ALLOC_CONF": "expandable_segments:True"}
-GEREKLI = ["*.json", "text_tokenizer/*", "transformer/*", "vae/*", "scheduler/*"]
-KUCUK = [*(x for x in GEREKLI if x != "transformer/*"), "transformer/*.json"]
-YER_GB, KUCUK_GB = 190, 10      # ağırlıklar 129,4 GB; ağ diskinde üretime 60 GB kalsın. İki yarım dışındakiler 1,5 GB
-AG_GB, AKAN, LOKMA = 126, 32, 16 << 20      # iki yarımın boyu; internetten birlikte okunan parça ve parça boyu (8'le saniyede 196, 32'yle 338 MB, 31 Aralık)
+KUCUK = ["*.json", "text_tokenizer/*", "transformer/*.json", "vae/*", "scheduler/*"]        # iki yarım dışındakiler, 1,5 GB
+YER_GB = 140                    # ağırlıklar 129,4 GB; ağ diskinde videolara ve önbelleklere en az 10 GB kalsın
+# Yer açmak için silinebilecek eski ağırlıklar. Mert izin vermeden buraya ad yazılmaz: silinen model yeniden inene kadar kullanılamaz
+SILINIR: tuple[str, ...] = ()
+AKAN, LOKMA = 32, 16 << 20      # internetten birlikte okunan parça ve parça boyu (8'le saniyede 196, 32'yle 338 MB, 31 Aralık)
 UC = "https://huggingface.co"
-AKIS_CIZIM_SN = 540             # ağırlık internetten okunurken çizime ve açılmaya kalan pay
-KART_GB = 78                    # çizen yarım 62 GB, 720p çizimin kendisi ~10 GB
 KARE, FPS, CIHAZ = 121, 24, "cuda"         # Kandinsky ile aynı uzunluk
+KISA, UZUN = 720, 1280          # yayıncı 480p'yi de önerir; 720p yalnız 17 sn uzun sürüyor, yüz ve parmaklar daha belirgin
 IZGARA = 16
 OKUYAN = 8                      # ağ diskinden birlikte okunan parça
+CIZEN_GB = 70                   # çizen yarım 62 GB, 720p çizimin kendisi ~10 GB
+BELLEK_KALSIN = 45 << 30        # önden okunan ağırlık, kareleri çizen programların belleğini sıkıştırmasın
 DENEY = "/workspace/deney/cosmos"
-CIKTI = os.environ.get("MERT_OUT_DIR", "/workspace/outputs")
-BOYLAR, EN_COK = "480x832,720x1280", 4      # yayıncı 480p'yi önerir, 720p'yi de kabul eder; denenen klip
-SURE_SN, CIZIM_SN = 2340, 1200  # daemon 40 dakikada öldürür; çizime en az 20 dakika kalmadıysa başlanmaz, sonraki denemede yalnız çizilir
-TAVAN_SN, NABIZ_SN = 3600, 20   # bütün denemelerin toplamı en çok bir saat: Mert'e sorulan 5 doların altında
-VAZGECILDI = False              # Cosmos seçilmezse True yapılır: sonraki denemede daemon'un çağrısı 129 GB'ı siler (poda elle girilmez)
+YER_YOK = 3                     # indir'in çıkış kodu: saniyeler sürer, düşmüş sayılmaz; yer açılınca kurulum kendiliğinden koşar
+SURE_SN, TAVAN_SN, NABIZ_SN = 2340, 5400, 20       # daemon 40 dakikada öldürür; kurulumun bütün koşuları toplam en çok 1,5 saat (~6,5 dolar)
 
 _METIN = re.compile(r"\.(?:self_attn\.(?:to_q|to_k|to_v|to_out|norm_q|norm_k|k_norm_und_for_gen)|mlp|input_layernorm|post_attention_layernorm)\.")
 
@@ -70,71 +72,121 @@ def _indi() -> bool:
         return False
 
 
-def _depo() -> str:
-    return os.path.join(EV, "hub", "models--" + MODEL.replace("/", "--"))
+def _depo(model: str = MODEL) -> str:
+    return os.path.join(EV, "hub", "models--" + model.replace("/", "--"))
 
 
 def _yer() -> str:
     return os.path.join(_depo(), "snapshots", SURUM)
 
 
+def acik() -> bool:
+    return os.environ.get("MERT_COSMOS", "1") != "0"
+
+
+def hazir() -> bool:
+    """Klipleri Cosmos çizebilir mi: ağırlıklar tam, ortam kurulu, kart ve pod H100'deki kadar bol?"""
+    return acik() and _indi() and os.path.exists(kandinsky.python()) and kandinsky.bol_yer()
+
+
+# --- kurulum ---
+_adresler: dict[str, str] = {}
+_akis = ThreadPoolExecutor(AKAN)
+
+
+def _adres(ad: str, yenile: bool) -> str:
+    """Dosyanın imzalı internet adresi; bir saatte eskir."""
+    if yenile or ad not in _adresler:
+        istek = urllib.request.Request(f"{UC}/{MODEL}/resolve/{SURUM}/{ad}", headers={"Range": "bytes=0-0"})
+        with urllib.request.urlopen(istek, timeout=60) as r:
+            _adresler[ad] = r.url
+    return _adresler[ad]
+
+
+def _lokma(ad: str, b: int, hedef) -> None:
+    """Dosyanın b'den başlayan parçasını hedefe yazar; kopan bağlantı kaldığı yerden sürer."""
+    okunan = 0
+    for deneme in range(8):
+        try:
+            istek = urllib.request.Request(_adres(ad, deneme > 0), headers={"Range": f"bytes={b + okunan}-{b + len(hedef) - 1}"})
+            with urllib.request.urlopen(istek, timeout=60) as r:
+                if r.status != 206:
+                    raise OSError(f"sunucu parça vermedi ({r.status})")
+                while n := r.readinto(hedef[okunan:]):
+                    okunan += n
+            if okunan == len(hedef):
+                return
+        except OSError as exc:
+            if deneme == 7:
+                raise RuntimeError(f"{ad} okunamadı: {exc}") from exc
+        time.sleep(min(2 ** deneme, 20) / 4)
+    raise RuntimeError(f"{ad} yarım geldi")
+
+
+def _dosya_indir(ad: str, boy: int) -> str:
+    """Büyük dosyayı birçok bağlantıyla yanına (.yarim) indirir. Döner: o dosya; önceden tam inmişse boş."""
+    yol = os.path.join(_yer(), ad)
+    if os.path.isfile(yol) and os.path.getsize(yol) == boy:
+        return ""
+    os.makedirs(os.path.dirname(yol), exist_ok=True)
+    with open(yol + ".yarim", "wb") as f:
+        f.truncate(boy)
+
+        def parca(b: int) -> None:
+            tampon = bytearray(min(LOKMA, boy - b))
+            _lokma(ad, b, memoryview(tampon))
+            os.pwrite(f.fileno(), tampon, b)
+        list(_akis.map(parca, range(0, boy, LOKMA)))
+    return yol + ".yarim"
+
+
+def _yerine_koy(yarim: str, ozet: str) -> None:
+    """İnen dosya özeti tutuyorsa yerine geçer; yarım ya da bozuk dosya hiçbir zaman ağırlık sayılmaz."""
+    with open(yarim, "rb") as f:
+        tutuyor = hashlib.file_digest(f, "sha256").hexdigest() == ozet
+    if not tutuyor:
+        os.remove(yarim)
+        raise RuntimeError(f"inen {os.path.basename(yarim)[:-6]} bozuk, silindi")
+    os.replace(yarim, yarim[:-6])
+
+
+def _yer_ac() -> None:
+    for model in SILINIR:
+        if os.path.isdir(_depo(model)):
+            once = shutil.disk_usage(EV).free
+            shutil.rmtree(_depo(model), ignore_errors=True)
+            print(f"[cosmos] {model} silindi, {(shutil.disk_usage(EV).free - once) / 1e9:.0f} GB yer açıldı", flush=True)
+
+
 def indir() -> str:
-    """Ağırlıkları bir kez indirir; diske sığmıyorsa yalnız küçük dosyaları. Döner: "" ya da neden inmediği."""
+    """Ağırlıkları bir kez indirir; yarım kalan inme bittiği dosyadan sürer. Döner: "" ya da neden inmediği."""
     if _indi():
         return ""
     os.makedirs(EV, exist_ok=True)
+    with urllib.request.urlopen(f"{UC}/api/models/{MODEL}/tree/{SURUM}/transformer", timeout=60) as r:
+        dosyalar = [(d["path"], d["size"], d["lfs"]["oid"]) for d in json.load(r) if d["path"].endswith(".safetensors")]
+    if not dosyalar:
+        return "dosya listesi boş geldi"
+    inen = sum(boy for ad, boy, _ in dosyalar if os.path.isfile(os.path.join(_yer(), ad)))
+    if shutil.disk_usage(EV).free / 1e9 < YER_GB - inen / 1e9:
+        _yer_ac()
     bos = shutil.disk_usage(EV).free / 1e9
-    yarim = glob.glob(os.path.join(_depo(), "blobs", "*"))
+    if bos < YER_GB - inen / 1e9:
+        return f"diskte yer yok: {bos:.0f} GB boş, {YER_GB - inen / 1e9:.0f} GB gerekli"
     from huggingface_hub import snapshot_download
 
-    if bos < YER_GB - sum(map(os.path.getsize, yarim)) / 1e9:
-        if bos < KUCUK_GB:
-            return f"diskte yer yok: {bos:.0f} GB boş"
-        snapshot_download(MODEL, revision=SURUM, allow_patterns=KUCUK, max_workers=OKUYAN)
-        print(f"[cosmos] diskte {bos:.0f} GB boş, {YER_GB} GB gerekli: iki yarım çizerken internetten okunacak", flush=True)
-        return ""
-    bas, yer = time.time(), Path(snapshot_download(MODEL, revision=SURUM, allow_patterns=GEREKLI, max_workers=OKUYAN))
-
-    def bozuk(dosya: Path) -> bool:             # büyük dosyanın önbellekteki adı kendi sha256 özetidir
-        with open(dosya.resolve(), "rb") as f:
-            return hashlib.file_digest(f, "sha256").hexdigest() != dosya.resolve().name
-    buyuk = [d for d in yer.rglob("*") if d.is_file() and re.fullmatch(r"[0-9a-f]{64}", d.resolve().name)]
-    with ThreadPoolExecutor(OKUYAN) as havuz:
-        for dosya, kotu in zip(buyuk, list(havuz.map(bozuk, buyuk))):
-            if kotu:
-                dosya.resolve().unlink()
-                dosya.unlink(missing_ok=True)
-                return f"inen {dosya.name} bozuk, silindi"
-    print(f"[cosmos] {sum(d.stat().st_size for d in buyuk) / 1e9:.1f} GB {time.time() - bas:.0f} saniyede indi, önce diskte {bos:.0f} GB boştu", flush=True)
+    bas = time.time()
+    snapshot_download(MODEL, revision=SURUM, allow_patterns=KUCUK, max_workers=OKUYAN)
+    with ThreadPoolExecutor(4) as havuz:        # özet, sıradaki dosya inerken çıkar
+        denetim = []
+        for ad, boy, ozet in dosyalar:
+            if yarim := _dosya_indir(ad, boy):
+                denetim.append(havuz.submit(_yerine_koy, yarim, ozet))
+        for d in denetim:
+            d.result()
+    print(f"[cosmos] {sum(b for _, b, _ in dosyalar) / 1e9:.1f} GB {time.time() - bas:.0f} saniyede indi, önce diskte {bos:.0f} GB boştu", flush=True)
     Path(_isaret()).write_text(SURUM, encoding="utf-8")
     return ""
-
-
-def acik() -> bool:
-    return os.environ.get("MERT_COSMOS", "1") != "0" and not os.path.exists(os.path.join(DENEY, "bitti"))
-
-
-def sakla(isler: list[dict]) -> None:
-    """Son videonun iş listesi, ilk kareleri ve Kandinsky klipleri yan yana deneme için ayrılır (klipler video bitince silinir). Hata videoyu düşürmez."""
-    if not acik():
-        return
-    try:
-        yer = Path(DENEY, "son")
-        shutil.rmtree(yer, ignore_errors=True)
-        yer.mkdir(parents=True)
-        yeni = []
-        for n, i in enumerate([i for i in isler if i.get("kare") and not i.get("ses")][:EN_COK]):       # konuşan klibi başka model çizdi
-            kare, klip = yer / f"{n:02d}{Path(i['kare']).suffix}", yer / f"kandinsky_{n:02d}.mp4"
-            shutil.copyfile(i["kare"], kare)
-            shutil.copyfile(i["yol"], klip)
-            yeni.append({"metin": i["metin"], "kare": str(kare), "tohum": i["tohum"], "klip": str(klip)})
-        (yer / "isler.json").write_text(json.dumps(yeni), encoding="utf-8")
-    except (OSError, KeyError, TypeError) as exc:
-        print(f"[cosmos] deneme klipleri ayrılamadı: {type(exc).__name__}: {exc}", flush=True)
-
-
-def _komut(*ek: str) -> list[str]:
-    return [kandinsky.python(), os.path.abspath(__file__), *ek]
 
 
 def _kos(komut: list[str], sure: float, ortam: dict) -> int:
@@ -147,63 +199,35 @@ def _kos(komut: list[str], sure: float, ortam: dict) -> int:
 
 
 def _sayac() -> dict:
-    """Şimdiye kadarki koşular: toplam süre, son düşen adım ve art arda kaç kez düştüğü."""
+    """Kurulumun şimdiye kadarki koşuları: toplam süre ve art arda kaç kez düştüğü."""
     try:
-        return {"sn": 0.0, "adim": "", "dusen": 0, **json.loads(Path(DENEY, "sure").read_text(encoding="utf-8"))}
+        return {"sn": 0.0, "dusen": 0, **json.loads(Path(DENEY, "kurulum").read_text(encoding="utf-8"))}
     except FileNotFoundError:
-        return {"sn": 0.0, "adim": "", "dusen": 0}
+        return {"sn": 0.0, "dusen": 0}
     except (OSError, ValueError):
-        return {"sn": TAVAN_SN, "adim": "", "dusen": 0}         # ne harcandığı bilinmiyorsa harcanmaz
+        return {"sn": TAVAN_SN, "dusen": 0}         # ne harcandığı bilinmiyorsa harcanmaz
 
 
 def _sayaci_yaz(sayac: dict) -> None:
-    yol = Path(DENEY, "sure")
+    yol = Path(DENEY, "kurulum")
     yol.with_suffix(".yeni").write_text(json.dumps(sayac), encoding="utf-8")
     os.replace(yol.with_suffix(".yeni"), yol)
 
 
-def _bitir(neden: str) -> None:
-    Path(DENEY, "bitti").write_text(neden, encoding="utf-8")
-    print(f"[cosmos] yan yana deneme kapandı: {neden}", flush=True)
-
-
-def sil() -> int:
-    """Ağırlıkları ve ayrılan klipleri siler, denemeyi kapatır."""
-    os.makedirs(DENEY, exist_ok=True)
-    gb = sum(y.stat().st_size for y in Path(_depo(), "blobs").glob("*")) / 1e9
-    Path(_isaret()).unlink(missing_ok=True)
-    shutil.rmtree(_depo(), ignore_errors=True)
-    shutil.rmtree(os.path.join(DENEY, "son"), ignore_errors=True)
-    _bitir(f"Cosmos seçilmedi, {gb:.0f} GB silindi")
-    return 0
-
-
-def _diskte_ne_var(kok: str = "/workspace", sure: float = 600) -> None:
-    """Ağ diskini neyin doldurduğu günlüğe yazılır: Cosmos seçilirse yer açmak için hangi ağırlığın artık kullanılmadığına bakılacak."""
-    with contextlib.suppress(OSError):
-        try:
-            yazi = subprocess.run(["du", "-xBG", "-d3", "-t5G", kok], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=sure).stdout
-        except subprocess.TimeoutExpired as exc:
-            yazi = exc.stdout or b""
-        satir = sorted((x.split("\t") for x in yazi.decode(errors="replace").splitlines() if "\t" in x), key=lambda x: -int(x[0].rstrip("G")))
-        print("[disk] " + " | ".join(f"{b} {y.removeprefix(kok).lstrip('/') or 'toplam'}" for b, y in satir[:40]), flush=True)
-
-
-def yan_yana(is_no: str, kos=_kos) -> int:
-    """Son deneme videosunun kareleri ve metinleriyle Cosmos3 de çizer. Yazdığı her satır işin günlüğüyle arşive gider."""
-    if VAZGECILDI:
-        return sil() if os.path.exists(_depo()) else 0
-    yer = os.path.join(DENEY, "son")
-    if not acik() or not os.path.exists(os.path.join(yer, "isler.json")) or not os.path.exists(kandinsky.python()):
+def kur(is_no: str, kos=_kos) -> int:
+    """Deneme videosu yayına ve arşive gidince ağırlıkları indirir. Mert iş başlatırsa daemon bunu keser, sonraki denemede kaldığı dosyadan sürer.
+    Süre her koşuda dosyaya yazılır: art arda iki kez düşerse ya da toplamı tavanı aşarsa bir daha denenmez, pod boşa açık kalmaz."""
+    if not acik() or _indi() or not os.path.exists(kandinsky.python()):
         return 0
+    shutil.rmtree(os.path.join(DENEY, "son"), ignore_errors=True)       # yan yana denemenin klipleri
     sayac, bas = _sayac(), time.monotonic()
     sinir = min(SURE_SN, TAVAN_SN - sayac["sn"])
-    if sinir <= CIZIM_SN + 60:
-        _bitir(f"şimdiye kadar {sayac['sn'] / 60:.0f} dakika harcandı, tavan {TAVAN_SN // 60}")
+    if sinir < 120 or sayac["dusen"] >= 2:
+        print(f"[cosmos] kurulum denenmiyor: şimdiye kadar {sayac['sn'] / 60:.0f} dakika sürdü, art arda {sayac['dusen']} kez düştü", flush=True)
         return 0
-    print(f"[cosmos] yan yana deneme, iş {is_no}, önceki koşular {sayac['sn'] / 60:.0f} dakika", flush=True)
+    print(f"[cosmos] ağırlıklar iniyor, iş {is_no}, önceki koşular {sayac['sn'] / 60:.0f} dakika", flush=True)
+    os.makedirs(DENEY, exist_ok=True)
     dur, gecen = threading.Event(), lambda: time.monotonic() - bas
-    kalan = lambda: sinir - gecen()  # noqa: E731
     _sayaci_yaz({**sayac, "sn": sayac["sn"] + NABIZ_SN})        # yazılamıyorsa hiç koşmaz
 
     def say():                  # daemon SIGKILL ile öldürür: o ana kadarki süre dosyada kalsın
@@ -212,69 +236,26 @@ def yan_yana(is_no: str, kos=_kos) -> int:
                 _sayaci_yaz({**sayac, "sn": sayac["sn"] + gecen() + NABIZ_SN})
     sayan = threading.Thread(target=say, daemon=True)
     sayan.start()
-    disk = threading.Thread(target=_diskte_ne_var, daemon=True)
-    disk.start()
-    rc, adim = 0, ""
+    rc = 1
     try:
-        if not _indi():
-            adim, rc = "indir", kos(_komut("indir"), sinir, {**ORTAM, "HF_HUB_OFFLINE": "0"})
-        if rc == 0 and _indi() and kalan() < CIZIM_SN:
-            print(f"[cosmos] ağırlıklar indi, çizime {kalan() / 60:.0f} dakika kaldı: sonraki denemede çizilecek", flush=True)
-        elif rc == 0:
-            adim, rc = "ciz", kos(_komut("ciz", "--klasor", yer, "--sure", f"{kalan():.0f}"), kalan(), {**ORTAM, "HF_HUB_OFFLINE": "1"})
-            if rc == 0:
-                _bitir("klipler çizildi")
+        rc = kos([kandinsky.python(), os.path.abspath(__file__), "indir"], sinir, {**ORTAM, "HF_HUB_OFFLINE": "0", "HF_HUB_DISABLE_XET": "1"})
     finally:
         dur.set()
         sayan.join()
-    dusen = 0 if rc == 0 else sayac["dusen"] + 1 if adim == sayac["adim"] else 1
-    _sayaci_yaz({"sn": sayac["sn"] + gecen(), "adim": adim if rc else "", "dusen": dusen})
-    if dusen >= 2:
-        _bitir(f"{adim} adımı art arda {dusen} kez düştü")
-    disk.join(60)
+        _sayaci_yaz({"sn": sayac["sn"] + gecen(), "dusen": sayac["dusen"] + (rc != YER_YOK) if rc else 0})
     print(f"[cosmos] bu koşu {gecen() / 60:.1f} dakika, rc={rc}", flush=True)
     return rc
 
 
+def sil() -> int:
+    Path(_isaret()).unlink(missing_ok=True)
+    shutil.rmtree(_depo(), ignore_errors=True)
+    return 0
+
+
 # --- ağın iki yarımı ---
-_adresler: dict[str, str] = {}
-_akis = ThreadPoolExecutor(AKAN)
-
-
-def _adres(yol: str, yenile: bool) -> str:
-    """Diskte olmayan dosyanın imzalı internet adresi; bir saatte eskir."""
-    if yenile or yol not in _adresler:
-        istek = urllib.request.Request(f"{UC}/{MODEL}/resolve/{SURUM}/{os.path.relpath(yol, _yer())}", headers={"Range": "bytes=0-0"})
-        with urllib.request.urlopen(istek, timeout=60) as r:
-            _adresler[yol] = r.url
-    return _adresler[yol]
-
-
-def _lokma(yol: str, b: int, hedef) -> None:
-    """Dosyanın b'den başlayan parçasını internetten hedefe yazar; kopan bağlantı kaldığı yerden sürer."""
-    okunan = 0
-    for deneme in range(8):
-        try:
-            istek = urllib.request.Request(_adres(yol, deneme > 0), headers={"Range": f"bytes={b + okunan}-{b + len(hedef) - 1}"})
-            with urllib.request.urlopen(istek, timeout=60) as r:
-                if r.status != 206:
-                    raise OSError(f"sunucu parça vermedi ({r.status})")
-                while n := r.readinto(hedef[okunan:]):
-                    okunan += n
-            if okunan == len(hedef):
-                return
-        except OSError as exc:
-            if deneme == 7:
-                raise RuntimeError(f"{os.path.basename(yol)} internetten okunamadı: {exc}") from exc
-        time.sleep(min(2 ** deneme, 20) / 4)
-    raise RuntimeError(f"{os.path.basename(yol)} internetten yarım geldi")
-
-
 def _oku(yol: str, b: int, hedef) -> None:
-    """Dosyanın b'den başlayan baytlarını hedefi dolduracak kadar okur: diskte varsa diskten, yoksa internetten birçok bağlantıyla."""
-    if not os.path.exists(yol):
-        list(_akis.map(lambda x: _lokma(yol, b + x, hedef[x:x + LOKMA]), range(0, len(hedef), LOKMA)))
-        return
+    """Dosyanın b'den başlayan baytlarını hedefi dolduracak kadar okur."""
     okunan = 0
     with open(yol, "rb", buffering=0) as f:
         f.seek(b)
@@ -303,13 +284,6 @@ def _agirlik(yol: str, ad: str):
     return veri.view({"BF16": torch.bfloat16, "F16": torch.float16, "F32": torch.float32}[bilgi[ad]["dtype"]]).reshape(bilgi[ad]["shape"])
 
 
-def ag_hizi(yol: str, gb: float = 2) -> float:
-    """Dosyanın başını okuyup atar: saniyede kaç GB geliyor?"""
-    bas, adet = time.monotonic(), max(int(gb * 1e9 / LOKMA), 1)
-    list(_akis.map(lambda i: _lokma(yol, i * LOKMA, memoryview(bytearray(LOKMA))), range(adet)))
-    return adet * LOKMA / 1e9 / (time.monotonic() - bas)
-
-
 class _Dinlendi(Exception):
     """Metin yarımının girdisi alındı, çizime gerek yok."""
 
@@ -332,10 +306,10 @@ class IkiYarim:
         c = self.ag.config
         self.ag.rotary_emb = Cosmos3VLTextRotaryEmbedding(head_dim=c.head_dim, rope_theta=c.rope_theta, rope_axes_dim=c.rope_axes_dim).to(cihaz)
         self.yerler = self._yerler()
-        self.ag._run_decoder_stack = self._dinle
         self.sozler: list = []                              # klip başına (metin yarımının girdisi, konum kodu)
         self.kasa: list = []                                # klip başına, katman başına (anahtar, değer)
         self.klip = 0
+        self._oku_dur = threading.Event()
         self._yukle([a for a in self.yerler if not a.startswith("layers.") and a != "lm_head.weight"])
 
     def _yerler(self) -> dict[str, str]:
@@ -366,6 +340,37 @@ class IkiYarim:
             modul, _, ad = a.rpartition(".")
             modul = self.ag.get_submodule(modul)
             setattr(modul, ad, torch.nn.Parameter(getattr(modul, ad).to("meta"), requires_grad=False))
+
+    def onden_oku(self, sinir: int) -> None:
+        """Kareler çizilirken ağırlıklar işletim sisteminin önbelleğine alınır, önce kullanılan önce; en çok sinir bayt. İki yarım dosyalarda iç içe
+        durur, dosya dosya okunsa bellek henüz gerekmeyenle dolardı. Yalnız okur, atlanan ağırlık yüklenirken diskten okunur."""
+        yerel, okunan = threading.local(), 0
+
+        def oku(ad: str) -> None:
+            if self._oku_dur.is_set():
+                return
+            bas, bilgi = _baslik(self.yerler[ad])
+            b, e = bilgi[ad]["data_offsets"]
+            if not hasattr(yerel, "tampon"):
+                yerel.tampon = bytearray(LOKMA)
+            for x in range(b, e, LOKMA):
+                _oku(self.yerler[ad], bas + x, memoryview(yerel.tampon)[:min(LOKMA, e - x)])
+        with ThreadPoolExecutor(OKUYAN) as havuz:
+            isler = []
+            for metin in (True, False):
+                for i in range(len(self.ag.layers)):
+                    for ad in self._katman(i, metin):
+                        b, e = _baslik(self.yerler[ad])[1][ad]["data_offsets"]
+                        okunan += e - b
+                        if okunan > sinir:
+                            break
+                        isler.append(havuz.submit(oku, ad))
+            for is_ in isler:
+                try:
+                    is_.result()
+                except (OSError, RuntimeError) as exc:
+                    print(f"[cosmos] ön okuma yarım kaldı: {exc}", flush=True)
+                    self._oku_dur.set()
 
     def _katman(self, i: int, metin: bool) -> list[str]:
         return [a for a in self.yerler if a.startswith(f"layers.{i}.") and bool(_METIN.search(a)) == metin]
@@ -404,8 +409,12 @@ class IkiYarim:
         self.sozler = []
 
     def cizeni_yukle(self) -> None:
+        self._oku_dur.set()
         self._yukle([a for i in range(len(self.ag.layers)) for a in self._katman(i, False)])
         self.ag._run_decoder_stack = self._ciz
+
+    def cizeni_birak(self) -> None:
+        self._bosalt([a for i in range(len(self.ag.layers)) for a in self._katman(i, False)])
 
     def _ciz(self, metin, goruntu, konum):
         """Hattın asıl geçişleri: metnin anahtar ve değerleri hazır, yalnız çizen yarım koşar."""
@@ -425,10 +434,6 @@ class IkiYarim:
             goruntu = goruntu + kat.mlp_moe_gen(kat.post_attention_layernorm_moe_gen(goruntu))
         return metin, self.ag.norm_moe_gen(goruntu)         # metnin son hâli hiçbir çıkışta okunmaz
 
-    def kapat(self) -> None:
-        self._bosalt([a for a in self.yerler if a != "lm_head.weight"])
-        self.kasa = []
-
 
 # --- hat ---
 def metin_yap(metin: str, w: int, h: int, kare: int = KARE) -> str:
@@ -440,8 +445,8 @@ def metin_yap(metin: str, w: int, h: int, kare: int = KARE) -> str:
 
 
 class Hat:
-    """Modelin kendi hattı (Cosmos3DistilledModularPipeline), üç aşamada: bütün kliplerin metni ve ilk karesi, çizimleri, görüntüye açılmaları.
-    Her aşamada kartta yalnız o aşamanın ağı durur."""
+    """Modelin kendi hattı (Cosmos3DistilledModularPipeline), üç aşamada: bütün kliplerin metni ve ilk karesi (hazirla), çizimleri (ciz), görüntüye
+    açılmaları (coz). Her aşamada kartta yalnız o aşamanın ağı durur; ciz istendiği kadar yinelenir."""
 
     def __init__(self, yer: str, cihaz: str = "cuda", tur=None):
         import torch
@@ -472,40 +477,66 @@ class Hat:
                 durum.set(p.name, p.default, p.kwargs_type)
         return durum
 
-    def ciz(self, klipler: list[dict], anlat=lambda yazi: None, yeter=lambda: False):
-        """klipler: {metin, resim (PIL), w, h, kare, tohum}. Sırayla her birinin (T, H, W, 3) uint8 RGB karelerini verir. yeter: süre dolmak üzereyse
-        kalan klipler çizilmez, çizilenler verilir."""
+    def _kodla(self, k: dict, adlar=("text_encoder", "vae_encoder")):
+        durum = self._durum({"prompt": k["metin"], "image": k["resim"], "num_frames": k["kare"], "height": k["h"], "width": k["w"], "fps": float(FPS),
+                             "add_resolution_template": False, "add_duration_template": False, "generator": self._uretec(0)})
+        for ad in adlar:
+            _, durum = self.hat.blocks.sub_blocks[ad](self.hat, durum)
+        return durum
+
+    def _uretec(self, tohum: int):
         import torch
-        adimlar, durumlar, gizliler = self.hat.blocks.sub_blocks, [], []
+        return torch.Generator(self.cihaz).manual_seed(tohum)
+
+    @staticmethod
+    def _esi(durum, **degisen):
+        """Aynı girdiyle yeni bir çizim: aslına dokunulmaz, klip başka tohumla bir daha çizilebilir."""
+        import copy
+        yeni = copy.copy(durum)
+        yeni.values = {**durum.values, **degisen}
+        return yeni
+
+    def hazirla(self, klipler: list[dict]) -> None:
+        """klipler: {metin, resim (PIL), w, h, kare}. Metin yarımı bir kez koşar, sonra ciz(no) ile her klip istendiği kadar çizilir."""
+        import torch
         with torch.no_grad():
-            for k in klipler:
-                d = self._durum({"prompt": k["metin"], "image": k["resim"], "num_frames": k["kare"], "height": k["h"], "width": k["w"], "fps": float(FPS),
-                                 "add_resolution_template": False, "add_duration_template": False,
-                                 "generator": torch.Generator(self.cihaz).manual_seed(k["tohum"])})
-                for ad in ("text_encoder", "vae_encoder"):
-                    _, d = adimlar[ad](self.hat, d)
-                durumlar.append(d)
-                self._dinlet(adimlar["denoise"], d)
-            anlat("metin yarımı")
+            self.klipler, self.kodlu = klipler, [self._kodla(k) for k in klipler]
+            self.yarim.ag._run_decoder_stack = self.yarim._dinle
+            for d in self.kodlu:
+                self._dinlet(self.hat.blocks.sub_blocks["denoise"], d)
             self.yarim.metni_isle()
+        self._birak()
+
+    def ciz(self, istekler: list[tuple], anlat=lambda yazi: None) -> list:
+        """istekler: (klip no, tohum, ilk kare ya da None). Kare verilirse hazirla'daki yerine o konur: süren klip, öncekinin son karesinden başlar.
+        Çizen yarım yalnız bu iş sürerken karttadır. Döner: coz'un açacağı çizimler."""
+        import torch
+        with torch.no_grad():
+            durumlar = [self._esi(self.kodlu[n] if resim is None else self._kodla({**self.klipler[n], "resim": resim}), generator=self._uretec(tohum))
+                        for n, tohum, resim in istekler]
             self._birak()
-            anlat("çizen yarım yükleniyor")
-            self.yarim.cizeni_yukle()
-            for n, d in enumerate(durumlar):
-                if n and yeter():
-                    anlat(f"süre doluyor, {len(durumlar) - n} klip çizilmedi")
-                    break
-                self.yarim.klip, bas = n, time.time()
-                _, d = adimlar["denoise"](self.hat, d)
-                gizliler.append(d.get("latents"))
-                anlat(f"klip {n + 1}/{len(klipler)} çizildi ({time.time() - bas:.0f} sn)")
-            self.yarim.kapat()
-            self._birak()
-            for d, g in zip(durumlar, gizliler):
-                d.set("latents", g)
-                d.set("output_type", "pt")
-                _, d = adimlar["decode"](self.hat, d)
-                yield (d.get("videos").float().permute(0, 2, 3, 1) * 255).round().clamp(0, 255).byte().cpu().numpy()
+            bas = time.time()
+            try:
+                self.yarim.cizeni_yukle()
+                anlat(f"çizen yarım kartta ({time.time() - bas:.0f} sn)")
+                for sira, (n, _, _) in enumerate(istekler):
+                    self.yarim.klip, bas = n, time.time()
+                    _, d = self.hat.blocks.sub_blocks["denoise"](self.hat, durumlar[sira])
+                    durumlar[sira] = d.get("latents")
+                    anlat(f"klip {n + 1}/{len(self.klipler)} çizildi ({time.time() - bas:.0f} sn)")
+            finally:
+                self.yarim.cizeni_birak()
+                self._birak()
+        return [self._esi(self.kodlu[n], latents=g, output_type="pt") for (n, _, _), g in zip(istekler, durumlar)]
+
+    def coz(self, durum):
+        """Çizimin (T, H, W, 3) uint8 RGB kareleri."""
+        import torch
+        with torch.no_grad():
+            _, d = self.hat.blocks.sub_blocks["decode"](self.hat, durum)
+            c = (d.get("videos").float().permute(0, 2, 3, 1) * 255).round().clamp(0, 255).byte().cpu().numpy()
+        self._birak()
+        return c
 
     def _birak(self) -> None:
         import gc
@@ -517,16 +548,11 @@ class Hat:
 
     def _dinlet(self, adim, durum) -> None:
         """Çizimi metin yarımının girdisine kadar koşar. Kendi kopyasında: rastgelelik üreteci ilerlerse asıl çizimin gürültüsü değişirdi."""
-        import copy
-
-        import torch
         from diffusers.utils import logging
-        yeni = copy.copy(durum)
-        yeni.values = {**durum.values, "generator": torch.Generator(self.cihaz).manual_seed(0)}
         gunluk = logging.get_logger("diffusers.modular_pipelines.modular_pipeline")
         gunluk.disabled = True                              # kesme beklenen bir hata, dökümü günlüğü doldurmasın
         try:
-            adim(self.hat, yeni)
+            adim(self.hat, self._esi(durum, generator=self._uretec(0)))
         except _Dinlendi:
             return
         finally:
@@ -534,85 +560,129 @@ class Hat:
         raise RuntimeError("metin yarımının girdisi alınamadı")
 
 
-def _birlestir(yollar: list[str], cikti: str) -> None:
-    """Klipler art arda, kendi pikselleriyle ve gözle kayıpsız."""
-    girdi = [x for y in yollar for x in ("-i", y)]
-    subprocess.run(["ffmpeg", "-y", "-v", "error", *girdi, "-filter_complex", "".join(f"[{i}:v]" for i in range(len(yollar))) + f"concat=n={len(yollar)}:v=1:a=0",
-                    "-c:v", "libx264", "-crf", "12", "-pix_fmt", "yuv420p", cikti + ".yarim.mp4"], check=True, timeout=300)
-    os.replace(cikti + ".yarim.mp4", cikti)         # arşiv yarım dosyayı almasın
-
-
-def _karti_bekle(gb: float, en_cok: float = 90) -> None:
+# --- üretim ---
+def _karti_bekle(gb: float, en_cok: float = 120) -> None:
     import torch
     bas = time.time()
     while (bos := torch.cuda.mem_get_info()[0] / 1e9) < gb:
         if time.time() - bas > en_cok:
             raise RuntimeError(f"kartta {bos:.0f} GB boş, {gb} GB gerekli")
-        time.sleep(3)
+        time.sleep(1)
 
 
-def dene(klasor: str, boylar: list[str], sure: float = float("inf")) -> list[str]:
-    """Klasördeki isler.json'u her boyda çizer; Kandinsky'ninkiyle birlikte arşiv için birleştirir. Döner: arşive bırakılan dosyalar.
-    sure: bu programa kalan süre, sn; ağırlıklar internetten bu sürede gelmeyecekse baştan vazgeçilir."""
-    import torch
+def _gozu_birak() -> None:
+    """Klibe bakan gören model (otonom_klip_goz) kartta 9 GB tutar, çizen yarımla birlikte sığmaz. Kapatılır; sıradaki soruda kendiliğinden açılır."""
+    import otonom_klip_goz
+    goz = otonom_klip_goz._GOZ
+    if goz.surec:
+        goz.surec.kill()
+        goz.surec.wait()
+        goz.surec = None
+
+
+def ciz(isler: list[dict], hat, karti_bekle=lambda: None, yer_bekle=_karti_bekle) -> str:
+    """Eksik parçaları çizer (otonom_kandinsky.isler_yap'ın listesi); bitmiş parça atlanır. Karesi hazır olan bütün parçalar birlikte çizilir, sonra tek
+    tek açılıp denetlenir; bir öncekinin son karesinden süren parça sıradaki tura kalır. Kusurlu klip başka tohumla bir kez daha çizilir
+    (otonom_klip_denetimi). karti_bekle: aynı kartta okunan sesin bitmesi. Döner: süre özeti."""
+    import otonom_klip_denetimi
+    import otonom_render as render
     from PIL import Image
 
-    basladi = time.monotonic()
-    if not glob.glob(os.path.join(_yer(), "transformer", "*.safetensors")):
-        hiz = ag_hizi(os.path.join(_yer(), "transformer", "diffusion_pytorch_model-00001-of-00027.safetensors"))
-        gerek = AG_GB / hiz + AKIS_CIZIM_SN
-        print(f"[cosmos] internetten saniyede {hiz * 1000:.0f} MB geliyor, {gerek / 60:.0f} dakika gerekli, {sure / 60:.0f} dakika var", flush=True)
-        if gerek > sure:
-            raise RuntimeError("ağ yavaş, ağırlıklar bu denemeye yetişmez")
-
-    import otonom_render as render
-    with open(os.path.join(klasor, "isler.json"), encoding="utf-8") as f:
-        isler = json.load(f)
-    klipler, yollar = [], []
-    for boy in boylar:
-        w, h = map(int, boy.split("x"))
-        for n, i in enumerate(isler):
-            resim = Image.open(i["kare"]).convert("RGB")
-            en, yukseklik = (h, w) if resim.width > resim.height else (w, h)
-            klipler.append({"metin": metin_yap(i["metin"], en, yukseklik), "resim": resim, "w": en, "h": yukseklik, "kare": KARE, "tohum": i["tohum"]})
-            yollar.append(os.path.join(klasor, f"cosmos{w}_{n:02d}.mp4"))
-    _karti_bekle(KART_GB)
+    eksik = [i for i in isler if not os.path.isfile(i["yol"])]
+    if not eksik:
+        return "bütün parçalar hazırdı"
     bas = time.time()
 
-    def anlat(yazi):
-        print(f"[cosmos] {time.time() - bas:.0f} sn: {yazi}, tepe {torch.cuda.max_memory_allocated() / 1e9:.0f} GB", flush=True)
-    yeter = lambda: time.monotonic() - basladi > sure - 300  # noqa: E731
-    for kareler, yol in zip(Hat(_yer(), CIHAZ).ciz(klipler, anlat, yeter), yollar):
-        render.video_yaz(kareler[:-1], yol, FPS)
-        anlat(os.path.basename(yol))
-    # Arşiv yalnız bu ad düzenini alır (arsiv_gonder.bekleyenler)
-    bitenler, an = [], int(time.time())
-    for ad, grup in (("kandinsky", [i["klip"] for i in isler]), *((f"cosmos{b.split('x')[0]}", [y for y in yollar if f"cosmos{b.split('x')[0]}_" in y and os.path.exists(y)]) for b in boylar)):
-        if not grup:
-            continue
-        bitenler.append(os.path.join(CIKTI, f"otonom_kiyas_{an}_{ad}_720p60.mp4"))
-        _birlestir(grup, bitenler[-1])
-    return bitenler
+    def anlat(yazi: str) -> None:
+        import torch
+        tepe = f", tepe {torch.cuda.max_memory_allocated() / 1e9:.0f} GB" if torch.cuda.is_available() else ""
+        print(f"[cosmos] {time.time() - bas:.0f} sn: {yazi}{tepe}", flush=True)
+
+    def kare(i: dict) -> str:
+        return i["kare"] or isler[isler.index(i) - 1]["yol"] + ".son.png"
+
+    def resim(yol: str):
+        with Image.open(yol) as r:
+            return r.convert("RGB")
+    ilk = resim(kare(eksik[0]))
+    w, h = (UZUN, KISA) if ilk.width > ilk.height else (KISA, UZUN)
+    hat.hazirla([{"metin": metin_yap(i["metin"], w, h), "resim": resim(i["kare"]) if i["kare"] else ilk, "w": w, "h": h, "kare": KARE} for i in eksik])
+    metin_sn, t = time.time() - bas, time.time()
+    anlat("metinler hazır")
+    karti_bekle()
+    bekleme, kalan, tur, cizim = time.time() - t, list(enumerate(eksik)), 0, []
+    denetim = otonom_klip_denetimi.Denetim(lambda yazi: render.ilerleme_bildir(f"1/2 Görüntü: {yazi}"), len(isler))
+
+    def cizdir(istekler: list[tuple]) -> list:
+        _gozu_birak()
+        yer_bekle(CIZEN_GB)
+        cizim.extend(istekler)
+        return hat.ciz(istekler, anlat)
+    with ThreadPoolExecutor(1) as yazici:       # dosya yazımı arkada, sıra ve içerik aynı; çizim düşerse bitmiş parça yine yazılır, kaldığı yerden sürülür
+        yazilan: list = []
+        while kalan:
+            simdi = [(n, i) for n, i in kalan if i["kare"] or os.path.isfile(kare(i))]
+            if not simdi:
+                raise RuntimeError("süren parçanın başlayacağı kare yok")
+            tur += 1
+            render.ilerleme_bildir(f"1/2 Görüntü: {len(simdi)} parça birlikte çiziliyor")
+            kareler = {n: None if i["kare"] else resim(kare(i)) for n, i in simdi}
+            cizilen = dict(zip(kareler, cizdir([(n, i["tohum"], kareler[n]) for n, i in simdi])))
+            for n, i in simdi:
+                no = isler.index(i) + 1
+
+                def klip(tohum, n=n, i=i):
+                    c = hat.coz(cizilen.pop(n) if tohum == i["tohum"] and n in cizilen else cizdir([(n, tohum, kareler[n])])[0])
+                    if len(c) != KARE:
+                        raise RuntimeError(f"{KARE} kare beklenirken {len(c)} kare üretildi")
+                    return c, None
+                c, _ = denetim.en_iyi(klip, i["tohum"], f"parça {no}/{len(isler)}", i.get("sirttan", False), i["metin"])
+                for y in yazilan:               # yazım hatası yutulmaz
+                    y.result()
+                Image.fromarray(c[-1]).save(i["yol"] + ".son.png")
+                yazilan = [yazici.submit(render.video_yaz, c[:-1], i["yol"], FPS)]
+                anlat(f"parça {no}/{len(isler)} tamam")
+                render.ilerleme_bildir(f"1/2 Görüntü: parça {no}/{len(isler)} bitti")
+            kalan = [x for x in kalan if x not in simdi]
+        for y in yazilan:
+            y.result()
+    for yazi in filter(None, [*denetim.notlar, denetim.ozet()]):
+        print("[klip_denetimi] NOT:", yazi, flush=True)
+    return f"metinler={metin_sn:.0f}s sesi bekleme={bekleme:.0f}s üretim={time.time() - bas - metin_sn - bekleme:.0f}s, {len(cizim)} çizim, {tur} tur"
+
+
+def program(liste: str, ses_bitti: str, basla: str = "") -> str:
+    """Modeli açar, basla verildiyse işini bekler (otonom_kandinsky.Erken), çizer. O sırada ağırlıklar belleğe okunur."""
+    bas = time.time()
+    hat = Hat(_yer(), CIHAZ)
+    okuyan = threading.Thread(target=hat.yarim.onden_oku, args=(max(0, kandinsky.pod_bellegi() - BELLEK_KALSIN),), daemon=True)
+    okuyan.start()
+    print(f"[cosmos] model açıldı: {time.time() - bas:.0f} sn", flush=True)
+    if basla and (neden := kandinsky.isi_bekle(liste, basla)):
+        return neden
+    return ciz(json.loads(Path(liste).read_text(encoding="utf-8")), hat, lambda: kandinsky.sesi_bekle(ses_bitti))
 
 
 def main() -> int:
     p = argparse.ArgumentParser()
-    p.add_argument("adim", help="indir, ciz, sil ya da yan yana denemenin iş numarası")
-    p.add_argument("--klasor")
-    p.add_argument("--boy", default=BOYLAR)
-    p.add_argument("--sure", type=float, default=float("inf"))
+    p.add_argument("adim", help="indir, ciz, sil ya da biten deneme videosunun iş numarası")
+    p.add_argument("--isler")
+    p.add_argument("--ses-bitti", default="")
+    p.add_argument("--basla", default="")
     a = p.parse_args()
     if a.adim == "indir":
         neden = indir()
         print(f"[cosmos] {'inmedi: ' + neden if neden else 'ağırlıklar hazır'}", flush=True)
-        return 1 if neden else 0
+        return YER_YOK if neden.startswith("diskte yer yok") else 1 if neden else 0
     if a.adim == "sil":
         return sil()
     if a.adim != "ciz":
-        return yan_yana(a.adim)
-    print("ÖZET:", *map(os.path.basename, dene(a.klasor, a.boy.split(","), a.sure)), flush=True)
+        return kur(a.adim)
+    print("[cosmos] ÖZET:", program(a.isler, a.ses_bitti, a.basla), flush=True)
     return 0
 
 
 if __name__ == "__main__":
+    # Bu klasörlerdeki adlar (tts, renk...) modelin kitaplıklarını gölgelemesin: aramada sona alınır
+    sys.path += [sys.path.pop(0), sys.path.pop(0)]
     sys.exit(main())
