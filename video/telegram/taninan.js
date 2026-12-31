@@ -397,8 +397,43 @@ export const ozgunAd = (metin) => {
   }
   return metin == null ? metin : x;
 };
+// Türkiye'nin bilinen yerleri: model "Kapadokya"yı kızıl Amerika kanyonuna, "Pamukkale"yi kara, "Sultanahmet"i dört minareye çevirir.
+const YERLER = [
+  ["kapadokya|göreme|ürgüp|peri ?baca", "tall pale beige cone-shaped rock pillars with darker flat cap stones, small cave windows carved into the soft rock, dusty valleys between them"],
+  ["pamukkale", "bright white stone terraces on a hillside, each holding a shallow pale turquoise pool; the white is smooth stone, not snow, and people walk on it barefoot"],
+  ["nemrut dağ", "huge weathered stone heads, taller than a person, standing on a bare rocky mountain terrace below a cone-shaped hill of small broken stones"],
+  ["kapalı ?çarşı", "a long covered bazaar street under painted vaulted ceilings with small arched windows, narrow shops on both sides packed with lamps, carpets and copper"],
+  ["galata kulesi", "a tall round stone tower with a ring of arched windows near the top and a conical dark lead roof, rising above narrow streets"],
+  ["galata köprüsü", "a low wide road bridge over a busy inlet, a row of people with long fishing rods along its railing, domes and slender minarets on the hill behind"],
+  ["istanbul boğazı|boğaziçi(?! üniv)|boğaz köprüsü|boğaz'(?:da|ın|a|dan)|boğazda(?= (?:vapur|yunus|gemi|balık|tekne|sandal))", "a wide deep blue strait between green hills, old wooden waterside mansions, a white ferry and a long gray suspension bridge"],
+  ["ayasofya", "a huge old domed building with faded pinkish red walls, heavy stone buttresses and four tall minarets"],
+  ["sultanahmet camii?|mavi cami", "a gray stone mosque with a cascade of domes and exactly six slender pointed minarets"],
+  ["efes(?!\\p{L}*(?: ?(?:pilsen|spor|basket|bira))|\\p{L})", "the tall two-story marble front of an ancient library with columns and statues, a worn marble street and scattered ruins under a dry hill"],
+  ["sümela", "an old stone monastery clinging to a sheer cliff face high above a dense dark green forest, thin fog below it"],
+  ["uzungöl", "a long green mountain lake ringed by steep spruce forests, wooden houses with red roofs and a small mosque with two minarets on the shore"],
+  ["ağrı dağı", "one huge snow-capped volcanic cone standing alone above a wide dry plain, with a smaller bare cone beside it"],
+  ["akdamar", "a small reddish stone church with a cone-shaped dome on a rocky island in a wide deep blue lake"],
+  ["van göl", "a vast deep blue lake with bare brown hills and distant snowy mountains on its shore"],
+  ["mardin", "a hillside town of honey-colored carved stone houses stacked in terraces above a wide flat plain"],
+  ["safranbolu|beypazarı", "white plastered timber houses with rows of tall narrow windows, overhanging upper floors and red tile roofs along a cobbled street"],
+  ["harran(?! üniv)", "beehive-shaped mudbrick houses with tall cone domes on a flat dry plain"],
+  ["balıklı ?göl", "a long stone-edged pool full of gray carp beside arched stone walls and a domed mosque"],
+  ["ölüdeniz", "a calm turquoise lagoon behind a curved pale sandbar, steep pine-covered mountains around it"],
+  ["istiklal caddesi|nostaljik tramvay", "a crowded pedestrian street between tall old stone apartment buildings, one small red and cream old tram on rails in the middle"],
+  ["rumeli ?hisar", "a medieval stone fortress with three large round towers climbing a green hillside above a blue strait"],
+  ["haydarpaşa", "a grand old gray stone railway station with two round corner towers, standing at the edge of the sea"],
+  ["dolmabahçe", "a long white carved stone palace at the very edge of the water, with a tall ornate white gate"],
+  ["anıtkabir", "a monumental pale stone hall with tall square columns on all sides, a wide stairway, and a long stone-paved avenue lined with stone lions"],
+  ["tuz göl", "an endless flat white salt plain covered by a thin mirror-like film of water, pink near the horizon at sunset"],
+  ["van kedi", "a white long-haired cat with one blue eye and one amber eye"],
+].map(([r, g]) => [soz(r), g]);
+/** Konuda adı geçen gerçek yerin görünüşü, görüntü yazarına. En çok iki yer. */
+export const yerGorunumu = (konu) => {
+  const k = kucuk(konu), x = YERLER.filter(([r]) => r.test(k)).slice(0, 2).map(([, g]) => `"${g}"`);
+  return x.length ? `Konuda adı geçen gerçek yer ya da canlı böyle görünür; dunya, yer ve karakter alanlarında bu tarif geçer: ${x.join("; ")}.\n` : "";
+};
 const YASANMIS_SOZU = "Bu olay GERÇEKTEN YAŞANDI.";
 /** Rivayet, efsane ve fıkra "gerçekten yaşandı" diye anlatılmaz. */
 export const rivayetce = (metin, olay) => (olay?.rivayet ? metin.replace(YASANMIS_SOZU, `Bu, ${olay.rivayet}.`).replace("bu olay gerçekten yaşandı", `bu, ${olay.rivayet}`).replace("Bu hikâye gerçek bir olaydan esinlendi, görüntüler", `Kaynak: ${olay.rivayet}. Görüntüler`) : metin);
 
-export const TANINAN_IZI = [ICATLAR.join(), String(icatsiz), String(cagDisiSoz), String(hamYil), String(cagYili), ESKI_CAG.join(), CAG_DISI.join(), MODERN, ARABA_KOLU, String(imle), String(imsiz), String(cagaCevir), ILK_ARABA, KOSEDE_TEKER, SURER, CEKIM, String(ilkAraba), String(cagaUygun), JSON.stringify(DIREKSIYON), String(cagaUygunHikaye), JSON.stringify(TANINANLAR.map((x) => [x.ad, x.olgular, String(x.kalip), String(x.serbest)])), CAGLAR.map(String).join(), String(KALMA), VARLIKLAR.map(String).join(), String(taninanOlay), String(SANILAN), String(BUGUNKU), String(BUGUNDEN), String(BENZEYEN), String(YADIGAR), String(HAYVANIN_ADI), String(HAYVANA_KONAN), String(KUTSAL), String(KUTSAL_ADI), String(ATATURK), String(gizliKisi), String(gizliGorunen), String(tanikli), OZGUN.join(), String(ekle), String(ozgunAd), String(cagSatiri), String(cagGorunumu), String(rivayetce)].join();
+export const TANINAN_IZI = [ICATLAR.join(), String(icatsiz), String(cagDisiSoz), String(hamYil), String(cagYili), ESKI_CAG.join(), CAG_DISI.join(), MODERN, ARABA_KOLU, String(imle), String(imsiz), String(cagaCevir), ILK_ARABA, KOSEDE_TEKER, SURER, CEKIM, String(ilkAraba), String(cagaUygun), JSON.stringify(DIREKSIYON), String(cagaUygunHikaye), JSON.stringify(TANINANLAR.map((x) => [x.ad, x.olgular, String(x.kalip), String(x.serbest)])), CAGLAR.map(String).join(), String(KALMA), VARLIKLAR.map(String).join(), String(taninanOlay), String(SANILAN), String(BUGUNKU), String(BUGUNDEN), String(BENZEYEN), String(YADIGAR), String(HAYVANIN_ADI), String(HAYVANA_KONAN), String(KUTSAL), String(KUTSAL_ADI), String(ATATURK), String(gizliKisi), String(gizliGorunen), String(tanikli), YERLER.join(), String(yerGorunumu), OZGUN.join(), String(ekle), String(ozgunAd), String(cagSatiri), String(cagGorunumu), String(rivayetce)].join();

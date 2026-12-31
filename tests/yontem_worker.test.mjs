@@ -154,3 +154,11 @@ test("kahramanı hayvan olan gerçek olayların adı ve sözü gercek.js ile uyu
   for (const ad of ["Bertha Benz", "Moko", "Makasçı Jack", "Cırt cırtın doğuşu"]) assert.equal(gercekHayvani(GERCEK_OLAYLAR.find((g) => g.ad === ad)), null, ad);
   assert.equal(gercekHayvani(undefined), null);
 });
+
+test("Türkiye'nin düğünü, bayramı, oyunu ve zanaatı tanınır, benzer söz tanınmaz", () => {
+  for (const [konu, iz] of [
+    ["düğünde halay çeken köylüler", /mendil/], ["zeybek oynayan dede", /kartal kanadı/], ["horon tepen gençler", /Kemençeci/], ["cirit atan atlılar", /tahta ciriti/], ["kına gecesinde ağlayan gelin", /kırmızı tül/], ["ebru yapan kadın", /berrak su/], ["mehter takımı yürüyor", /üç adım/], ["sahur davulcusu sokakta", /tokmak/],
+    ["iftar sofrasında bekleyen çocuk", /hurma/], ["simit satan çocuk", /başının üstünde/], ["martılara simit atan kız", /vapurun yan korkuluğunda/], ["nalbant ata nal çakıyor", /tırnağın kenarına/], ["bayrak töreni", /beş köşeli yıldız/], ["kurban bayramında kaçan koç", /kan hiç gösterilmez/], ["köy kahvesinde tavla oynayan dedeler", /küçük zarı/],
+  ]) assert.match(yontemBilgisi(konu), iz, konu);
+  for (const konu of ["Fareler evde cirit atıyor", "Hamamböceği mutfakta", "Mangalda kül bırakmayan adam", "Can simidi atan denizci", "Beyaz bayrak sallayan asker", "Ebru okula geç kalıyor", "Çinli usta makarna yapıyor", "Kızı tavlayan adam", "Halayık odasında kedi", "Askerden dönen oğlunu bekleyen anne", "Dondurmacı arabası bozuluyor", "Ezan vakti sokakta yürüyen adam", "Bayram tatilinde trafik"]) assert.equal(yontemBilgisi(konu), "", konu);
+});

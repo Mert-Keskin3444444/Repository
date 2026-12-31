@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { GERCEK_OLAYLAR, olguyaUydur, uydurma } from "../video/telegram/gercek.js";
-import { CAGLAR, TANINANLAR, VARLIKLAR, cagGorunumu, cagSatiri, cagDisiSoz, cagYili, cagaUygun, cagaUygunHikaye, cagi, gizliGorunen, ozgunAd, rivayetce, taninanOlay, tanikli } from "../video/telegram/taninan.js";
+import { CAGLAR, TANINANLAR, VARLIKLAR, cagGorunumu, cagSatiri, cagDisiSoz, cagYili, cagaUygun, cagaUygunHikaye, cagi, gizliGorunen, ozgunAd, rivayetce, taninanOlay, tanikli, yerGorunumu } from "../video/telegram/taninan.js";
 
 test("bilinen olayın iki ayrı siteden kaynağı, beş kısa bilgisi ve çağı var", () => {
   for (const x of TANINANLAR) {
@@ -169,4 +169,9 @@ test("telifli kahraman ve yaşayan ünlü özgün biriyle değişir, eki Türkç
   for (const konu of ["Batman'da pamuk toplayan kadın", "Elsa'nın kedisi kayboluyor", "Yavru kediler çok şirinler", "Son joker kartını açan adam", "Denizde sünger avcısı", "Erdoğan amca balıkta", "Messi adlı köpek", "Köpeği Messi kayboluyor", "Trumpet çalan kız", "Kedi kayuyor", "Temel ile Dursun balıkta", ""]) assert.equal(ozgunAd(konu), konu);
   assert.match(cagi(ozgunAd("Örümcek Adam duvara tırmanıyor")).gorunum, /amblem, ağ deseni, pelerin yok/);
   assert.equal(ozgunAd(undefined), undefined);
+});
+
+test("Türkiye'nin bilinen yeri kendi görünüşüyle tarif edilir, benzer söz yer sayılmaz", () => {
+  for (const [konu, iz] of [["Kapadokya'da balon turu", /cone-shaped rock pillars/], ["Pamukkale'de yürüyen gelin", /not snow/], ["Mavi camiye giden çocuk", /six slender/], ["Boğaz'da yunus gören kaptan", /strait/], ["Efes antik kentinde kedi", /library/], ["Van kedisi balık çalıyor", /one blue eye/]]) assert.match(yerGorunumu(konu), iz, konu);
+  for (const konu of ["Boğazında lokma kalan adam", "Boğaziçi Üniversitesi öğrencisi", "Efe zeybek oynuyor", "Vana kapatan usta", "Peri çiçeği suluyor", "Ağrı kesici içen adam", ""]) assert.equal(yerGorunumu(konu), "", konu);
 });
