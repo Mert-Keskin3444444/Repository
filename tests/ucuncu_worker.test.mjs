@@ -389,6 +389,12 @@ test("olayın içindeki hayvan dünyanın düzeninden düşer; kuzu, koyun, inek
   assert.match(goruntuIstegi("Yaşlı balıkçı fırtınada bir cana sarılır", { kurgu: { kahraman: "Yaşlı balıkçı ve yaralı martı" }, sahneler: SOZLER.map((x) => ({ olay: x, seslendirme: x })) }, TARZLAR.sinematik, { sahne: 4, sure: 20, yayin: "short" }), /Konudaki hayvan \(gull\)/);
 });
 
+test("üç kişilik finalde kucaklaşma yalnız final olayı onu anlatıyorsa istenir", () => {
+  const istek = (son) => goruntuIstegi("İki savaşçı ve bir kurt mühürlü sandığı açar", { kurgu: { kahraman: "iki savaşçı ve bir kurt" }, sahneler: ["Savaşçılar halatı çeker.", "Kurt gölgeye hırlar.", son].map((olay) => ({ olay, seslendirme: olay })) }, TARZLAR.sinematik, { sahne: 3, sure: 15, yayin: "short" });
+  for (const x of ["Savaşçılar sandığın kapağını açar, içinden bir ayna çıkar.", "Çocuklar büyük un çuvalına sarılarak onu durdurur.", "Kurt, kanadı sarılı kuşa bakar.", "Usta kutuyu kucağına alır."]) { assert.doesNotMatch(istek(x), /one arm around each/, x); assert.match(istek(x), /final olayının işini yapar/, x); }
+  for (const x of ["Dede torununa ve köpeğine sarılır.", "Antikacılar kedileri kucaklarına alarak uzaklaşır.", "Kardeşler sonunda annelerine kavuşur.", "İki dost birbirine sımsıkı sarılıp ağlar."]) assert.match(istek(x), /one arm around each/, x);
+});
+
 test("çiftin ilki kahramandır, zamirle anılır; ikincisi yalnız finalde görünüyorsa ilk sahnede de istenir", () => {
   const KENT = "İki savaşçı ve bir kurt antik kentte mühürlü sandığı kayanın altından çeker";
   const SAVASCI = "A man in his late 30s, muscular build, tan skin, short dark hair, deep brown eyes, wearing a long charcoal linen tunic, navy blue canvas trousers and worn brown leather boots";
