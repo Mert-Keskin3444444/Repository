@@ -169,7 +169,7 @@ def test_deneme_bir_kez_kosar(deney, monkeypatch):
     cosmos.sakla(deney.isler)
     (deney.hf / ".cosmos_hazir").unlink()
     assert cosmos.yan_yana("7", kos) == 1 and komutlar == [("indir", "0")]
-    (deney.hf / ".cosmos_hazir").write_text(cosmos.SURUM)
+    (deney.hf / ".cosmos_hazir").write_text(cosmos.SURUM)               # başka adım düşerse sayaç baştan başlar
     komutlar.clear()
     assert cosmos.yan_yana("7", kos) == 1 and komutlar == [("ciz", "1")]
     monkeypatch.setenv("MERT_COSMOS", "0")
@@ -195,8 +195,70 @@ def test_inme_uzun_surerse_cizim_sonraki_denemeye_kalir(deney, monkeypatch, caps
     assert not (deney.yer / "bitti").exists()
     komutlar.clear()
     inme = 900
-    assert cosmos.yan_yana("7", kos) == 0 and komutlar == [("indir", cosmos.SURE_SN), ("ciz", cosmos.SURE_SN - 900)]
+    assert cosmos.yan_yana("7", kos) == 0 and komutlar == [("indir", 2300), ("ciz", 1400)]        # tavandan 1300 sn düştü
     assert (deney.yer / "bitti").exists() and cosmos.SURE_SN < 2400     # daemon 40 dakikada öldürür
+
+
+@pytest.mark.parametrize("adim", ["indir", "ciz"])
+def test_ayni_adim_iki_kez_duserse_ucuncu_baslamaz(deney, adim):
+    komutlar = []
+    cosmos.sakla(deney.isler)
+    if adim == "indir":
+        (deney.hf / ".cosmos_hazir").unlink()
+    for beklenen in (1, 1, 0):
+        assert cosmos.yan_yana("7", lambda komut, sure, ortam: komutlar.append(komut[2]) or 1) == beklenen
+    assert komutlar == [adim] * 2 and "2 kez düştü" in (deney.yer / "bitti").read_text()
+
+
+def test_toplam_sure_tavani_asilmaz(deney, monkeypatch, capsys):
+    """Yarıda öldürülen koşu da sayılır: yoksa her denemenin podu 40 dakika fazladan açık kalırdı."""
+    saat, sureler = [0.0], []
+    monkeypatch.setattr(cosmos.time, "monotonic", lambda: saat[0])
+
+    def oldurulen(komut, sure, ortam):
+        sureler.append(sure)
+        saat[0] += 1500
+        raise KeyboardInterrupt
+    cosmos.sakla(deney.isler)
+    (deney.yer / "sure").write_text(json.dumps({"sn": 1000}))
+    with pytest.raises(KeyboardInterrupt):
+        cosmos.yan_yana("7", oldurulen)
+    assert sureler == [2340] and cosmos._sayac()["sn"] > 1000
+    (deney.yer / "sure").write_text(json.dumps({"sn": 2500}))
+    assert cosmos.yan_yana("7", oldurulen) == 0 and len(sureler) == 1 and "42 dakika harcandı" in (deney.yer / "bitti").read_text()
+    (deney.yer / "bitti").unlink()
+    (deney.yer / "sure").write_text("{yarım")                           # ne harcandığı bilinmiyorsa harcanmaz
+    assert cosmos.yan_yana("7", oldurulen) == 0 and len(sureler) == 1
+
+
+def test_sigkill_ile_oldurulen_kosunun_suresi_dosyada_kalir(deney):
+    cosmos.sakla(deney.isler)
+    kod = (f"import sys, time; sys.path[:0] = {[str(KOK / 'video'), str(KOK / 'video' / 'runpod')]!r}; import cosmos; cosmos.DENEY, cosmos.EV, cosmos.NABIZ_SN = {str(deney.yer)!r}, {str(deney.hf)!r}, 0.2\n"
+           "cosmos.kandinsky.python = lambda: sys.executable\ncosmos.yan_yana('7', lambda *a: time.sleep(60))")
+    p = subprocess.Popen([sys.executable, "-c", kod])
+    try:
+        son = time.time() + 30
+        while cosmos._sayac()["sn"] < 1.5 and time.time() < son:
+            time.sleep(0.1)
+    finally:
+        p.kill()
+        p.wait()
+    assert 1.5 <= cosmos._sayac()["sn"] < 30 and not (deney.yer / "bitti").exists()
+
+
+def test_secilmezse_agirliklar_silinir_kendiliginden_silinmez(deney, monkeypatch):
+    kok = deney.hf / "hub" / ("models--" + cosmos.MODEL.replace("/", "--"))
+    (kok / "snapshots" / cosmos.SURUM).mkdir(parents=True)
+    (kok / "blobs").mkdir()
+    (kok / "blobs" / "a").write_bytes(b"x")
+    baska = deney.hf / "hub" / "models--baska"
+    baska.mkdir()
+    cosmos.sakla(deney.isler)
+    assert cosmos.yan_yana("7", lambda *a: 0) == 0 and kok.exists()
+    monkeypatch.setattr(cosmos, "VAZGECILDI", True)
+    assert cosmos.yan_yana("7", lambda *a: pytest.fail("koştu")) == 0
+    assert not kok.exists() and baska.exists() and not (deney.hf / ".cosmos_hazir").exists() and not cosmos.acik()
+    assert cosmos.yan_yana("7") == 0                                    # ikinci kez silecek bir şey yok
 
 
 def test_adim_suresi_dolunca_durur(tmp_path, capfd):

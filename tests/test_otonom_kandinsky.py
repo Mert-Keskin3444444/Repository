@@ -572,6 +572,13 @@ def test_yakin_planda_kadrajda_ne_kaldigi_yazilir(tmp_path):
     assert ["boots" in x for x in m[:4]] == [False, False, False, True] and all(x.count(k.MEKAN) == 1 for x in m)
 
 
+@pytest.mark.parametrize("kamera", ["Waist-up medium shot", "Close-up shot"])
+def test_iki_elle_is_yapanin_elleri_klip_boyunca_kadrajda(tmp_path, kamera):
+    """Bot kamerasız sahneye bu cümleyi yazar; klip metni yalnız yüzü ve göğsü sayınca el klibin içinde kadrajdan çıkabilirdi."""
+    m = _metinler(tmp_path, [f"He writes a letter at the table with a black pen. {kamera}, eye-level, the whole face and both hands in the frame.", f"He writes a letter at the table. {kamera}, eye-level."])
+    assert [x.count("both working hands stay") for x in m] == [1, 0]
+
+
 def test_kadraj_cumlesi_yuzun_dondugu_yeri_soyler():
     """"His eyes stay on ..." yazan 9 sahnenin 5'inde kişi yine kameraya baktı (31 Aralık)."""
     kadraj = k.KADRAJDA.format("the face and the shoulders")
