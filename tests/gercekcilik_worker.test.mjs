@@ -823,6 +823,10 @@ test("karakter hikâyenin kahramanını anlatır: çocuk kahraman yetişkin çiz
   assert.ok(cocuk.sahneler.every((x) => x.prompt.startsWith("A 10-year-old boy, slim build, short messy brown hair")), cocuk.sahneler[0].prompt);
   assert.ok(!/stubble|medium build|weathered face|deep lines/.test(cocuk.metin), cocuk.metin);
   assert.match(yaz("9 yaşındaki kız", "A woman in her 20s, slim build").sahneler[0].prompt, /^A 9-year-old girl, slim build, short messy brown hair/);
+  // Görüntü isteği de kahramanın kim olduğunu baştan söyler; belirsizse satır eklenmez.
+  const istek = (kahraman) => goruntuIstegi("Kahraman topu arar", { kurgu: { kahraman }, sahneler: [1, 2, 3].map(() => ({ olay: "Kahraman topu arar.", seslendirme: "Top nerede?" })) }, TARZLAR.duygu, { sahne: 3, sure: 15 });
+  for (const [kahraman, bas] of [["Top oynayan çocuklar", "A 10-year-old boy"], ["11 yaşındaki kız", "An 11-year-old girl"], ["Yaşlı balıkçı", "An elderly woman in her 70s"], ["Dede ve torunu", "An elderly man in his 70s"], ["Kadın pilot", "A woman"]]) assert.ok(istek(kahraman).includes(`"${bas} ..." diye başlar`), kahraman);
+  for (const kahraman of ["Fenerci", "Küçük robot", "Balıkçının kızı", ""]) assert.doesNotMatch(istek(kahraman), /hikâyenin kahramanını \(/);
   for (const [kahraman, karakter] of [["Yaşlı balıkçı", "A man in his 30s, rugged build"], ["Kadın basketbolcu", "A man in his 20s, tall build"], ["Dede ve torunu", "A woman in her 70s, thin frame"], ["Yaşlı fırıncı kadın", "A woman in her 20s, slim build"]]) assert.ok(ters(kahraman, karakter), kahraman);
   // Uyan, belirsiz kalan ve başkasının adını taşıyan sözlerde hiçbir şey söylenmez.
   for (const [kahraman, karakter] of [
