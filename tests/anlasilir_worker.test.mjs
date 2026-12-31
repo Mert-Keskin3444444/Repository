@@ -1,7 +1,7 @@
 // Görüntü modeline giden metin tek okumada anlaşılır mı? Örnekler 31 Aralık 09:00 denemesinin (b5t229ac, "Kenan sel sularında") kendi metnidir.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { acilanYol, sigDere, yarimKalanIs, ayakkabili, eldeKullanilan, kalanSuru, suruSuren, kosanaYetisen, cekenHayvan, asiliEl, gorunmeyenYoldas, varilmayanYer, surenAtes, bosCikan, ucluKadraj, duzTas, ikiKezYanda, dolanEsya, tekBasina, kumesiz, sapindanTutan, tekKezOlcek, cocukKadraji, cozulenKosum, cuvalBezi, olmayanUcurum, olumsuzsuz, ucOzne, ustundenAlinan, ayagindaki, eldekiDurmaz, kaldirilanYuk, golgeKisi, kendiTasmasi, notsuz, havasizdaAcar, dostaVuran, kendiYani, adsizYavru, aletiElinde, boslukAdi, ustUcuElde, anlasilirSatiri, dogruKat, dusuncesiz, kayipEsya, kayissiz, kucaktaki, kurtarilmayan, olcusuz, renksiz, sadeEsya, sessiz, sozuBitir, suSeviyesi, tavanYukarida, tersineKurtaran, ulasilanEl, vurulanKarede, yerdekineSarilan, yeriDegisen, yerindekiAski } from "../video/telegram/anlasilir.js";
+import { sigCukur, acilanYol, sigDere, yarimKalanIs, ayakkabili, eldeKullanilan, kalanSuru, suruSuren, kosanaYetisen, cekenHayvan, asiliEl, gorunmeyenYoldas, varilmayanYer, surenAtes, bosCikan, ucluKadraj, duzTas, ikiKezYanda, dolanEsya, tekBasina, kumesiz, sapindanTutan, tekKezOlcek, cocukKadraji, cozulenKosum, cuvalBezi, olmayanUcurum, olumsuzsuz, ucOzne, ustundenAlinan, ayagindaki, eldekiDurmaz, kaldirilanYuk, golgeKisi, kendiTasmasi, notsuz, havasizdaAcar, dostaVuran, kendiYani, adsizYavru, aletiElinde, boslukAdi, ustUcuElde, anlasilirSatiri, dogruKat, dusuncesiz, kayipEsya, kayissiz, kucaktaki, kurtarilmayan, olcusuz, renksiz, sadeEsya, sessiz, sozuBitir, suSeviyesi, tavanYukarida, tersineKurtaran, ulasilanEl, vurulanKarede, yerdekineSarilan, yeriDegisen, yerindekiAski } from "../video/telegram/anlasilir.js";
 import { hamleCekirdegi, HAMLELER, karisikKonu, YALIN_KONU } from "../video/telegram/konu.js";
 
 const ADAM = "A man in his mid-forties, lean and weathered, dark brown eyes, short graying hair, wearing a faded charcoal work shirt, dark denim trousers and scuffed brown leather work boots";
@@ -697,4 +697,14 @@ test("kürekle yol açanın arkası açılmış yoldur, atılan kar yanındadır
     "He drags the shovel through the thick snow. The narrow cleared path runs behind him between two banks of shoveled snow. Medium shot.");
   for (const x of ["He walks into the wind. Snow piles up behind him.", "He lifts the shovel. Snow piles up behind the door.", "He digs with the shovel. Sand piles up behind him."]) assert.equal(t(x), x);
   assert.deepEqual(acilanYol({}), {});
+});
+
+test("kerpiç çamuru sığ çukurda çiğnenir; öteki çukurlara dokunulmaz", () => {
+  const K = "12 yaşındaki çoban kız kerpiç çamurunu büyük bir çukurda çıplak ayağıyla çiğner";
+  const D = "A large earthen pit, the ground is thick with mud and straw. A pale grey sky is visible through the opening, overcast.";
+  const t = (konu, x) => { const p = sigCukur({ dunya: D, sahneler: [{ yer: "Inside the large earthen pit", prompt: x }] }, konu); return [p.dunya, p.sahneler[0].yer, p.sahneler[0].prompt]; };
+  assert.deepEqual(t(K, "She walks through the thick sludge from right to left toward the mud pit. She stomps into the deep sludge, with the dark walls behind her."),
+    ["A wide shallow earthen pit, the ground is thick with mud and straw. A pale grey sky is above the low rim, overcast.", "Inside the wide shallow earthen pit", "She walks through the thick sludge from right to left. She stomps into the ankle-deep sludge."]);
+  const x = "She walks toward the mud pit, with the dark walls behind her. The deep mud holds the wheel.";
+  for (const konu of ["Tilki çamurlu derin çukurdan çıkmaya çalışır", "Çoban derin çukurun üstüne kalas uzatır", "Kadın çamuru elleriyle yoğurup testi yapar", "Çocuk hamuru çiğner", undefined]) assert.deepEqual(t(konu, x), [D, "Inside the large earthen pit", x], String(konu));
 });
