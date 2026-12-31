@@ -1,4 +1,5 @@
 // Yamanın kapısı: yapay zekânın yazdığı değişikliği uygular ve neye dokunabileceğini sınırlar. Kapıdan geçmek yetmez, ardından denenir.
+import { yalin, yerindeDegisen } from "./govde.mjs";
 import { ornekKayit } from "./ornek.mjs";
 
 export const KAYNAK = "video/telegram";
@@ -9,6 +10,25 @@ const ACIK_DOSYA = /^(?:asistan|ayar|cloudflare_worker|dizi|etkilesim|fikir|film
 const EKRANI_ACIK = /^(?:acilis|baslik|bul|cizmeden|ilham|muzigim|plan|rehber|takim|telaffuz|yenilik)\.js$/;
 /** Yamanın girebileceği dosya mı? */
 export const ACIK = (dosya) => ACIK_DOSYA.test(dosya) || EKRANI_ACIK.test(dosya);
+// Dosyası kapalı, yalnız ekranını çizen işlevi açık olanlar: takvimde videonun ne zaman herkese açılacağını seçen kod değişmez, ekranda yazan değişir.
+// Değer: o işlevde de olduğu gibi kalacak satırlar, içinde geçen sözle ya da "const " ile başlayan başıyla: ayarı kendiliğinden değiştiren, kaydı yazan,
+// "bu komut bana mı" diye bakan ve bunların kullandığı değeri kuran satırlar.
+const EKRAN_ISLEVI = {
+  "takvim.js": { takvimEkrani: ["bosSaatler", "const [okunanMod", "const mod ="] },
+  "karne.js": { karneEkrani: ["ogrenme", "oneri", "uygula", "neTutuyor", "const simdi =", "const [okunan", "const { kanal, videolar }"] },
+  "yarim.js": { yarimKomutu: ["cmd", "return"] },
+  "kusur_soyle.js": { kusurYaz: ["kusurBildir", "duzeltme", "const gecmis =", "const is =", "const sahneler =", "const gecerli ="] },
+};
+// Mert'in sözünü kayda geçiren işlev: hangi koşulda durduğu da aynı kalır, araya erken dönüş giremez.
+const AKISI_SABIT = new Set(["kusurYaz"]);
+// Ekran işlevine sonradan çağrılabilecek, yalnız okuyan ya da yazı kuran yardımcılar. Dosyanın öteki ortak işlevleri kayıt yazabilir.
+const OKUYAN = /^(?:ANA|asamaYazisi|dugme|e|gecmisOku|gun|isaretli|ist|kisa|KUSURLAR|para|say|tarih|uretimOku|uretiyorMu|VIDEO_AYAR|yuzde)$/;
+const ekranIslevleri = (dosya) => (Object.hasOwn(EKRAN_ISLEVI, dosya) ? EKRAN_ISLEVI[dosya] : {});
+/** Yamanın girebileceği işlev mi? */
+export const ACIK_YER = (dosya, ad) => ACIK(dosya) || Object.hasOwn(ekranIslevleri(dosya), ad);
+/** O işlevi yazan modele: neresi değişebilir. Dosya bütünüyle açıksa "". */
+export const ekranNotu = (dosya, ad) => (ACIK(dosya) || !ACIK_YER(dosya, ad) ? "" : `// ${dosya} is closed except the inside of ${ad}: show things differently there, keep every line that contains ${ekranIslevleri(dosya)[ad].map((x) => `"${x}"`).join(", ")} exactly as it is, never change a list or a record in place, never save anything, call only functions already used there.\n`);
+const girilir = (dosya) => ACIK(dosya) || Object.hasOwn(EKRAN_ISLEVI, dosya);
 /** Botun kendi yazdığı özellik dosyası. Botun içini görmez, yalnız ozellik.js'in verdiği b ile konuşur: kuralları ayrıdır (ozellikKusuru). */
 export const KENDI_DOSYA = /^ozellik_(?!liste\.)(\w+)\.js$/;
 // Bu adların geçtiği satır da, bu adı taşıyan işlevin içi de değiştirilemez.
@@ -74,12 +94,69 @@ const YAZICI = /\.\s*(?:put|delete)\s*\(|\byaz\(\s*\w+\s*,|\b(?:yeniPodOlustur|p
 /** En dıştaki bildirimler: { ad: bütün satırları }. "export default" bloğunun adı "default". */
 export function bildirimler(kod) {
   const m = new Map();
-  let ad = "";
-  for (const satir of kod.split("\n")) {
-    ad = satir.match(/^(?:export )?(?:async )?(?:function\*? |const |let |var |class )\s*([\w$]+|[{[].*)/)?.[1] || (/^export default\b/.test(satir) ? "default" : /^(?:import|export)\b/.test(satir) ? "" : ad);
-    m.set(ad, `${m.get(ad) || ""}${satir}\n`);
-  }
+  for (const { ad, satir } of sahipli(kod)) m.set(ad, `${m.get(ad) || ""}${satir}\n`);
   return m;
+}
+/** Her satır, içinde durduğu en dıştaki bildirimin adıyla. */
+function sahipli(kod) {
+  let ad = "";
+  return kod.split("\n").map((satir) => {
+    ad = satir.match(/^(?:export )?(?:async )?(?:function\*? |const |let |var |class )\s*([\w$]+|[{[].*)/)?.[1] || (/^export default\b/.test(satir) ? "default" : /^(?:import|export)\b/.test(satir) ? "" : ad);
+    return { ad, satir };
+  });
+}
+/** Kapalı dosyada yalnız ekranı çizen işlevin içi değişebilir. Sorunsuzsa "". */
+function ekranDisi(dosya, eski, yeni) {
+  const acik = ekranIslevleri(dosya), adlar = Object.keys(acik);
+  // İşlevin en soldaki satırları da (başlığı, kapanışı) dışarısı sayılır: oraya yeni bir bildirim ya da dosya açılırken çalışan satır giremez.
+  const disi = (kod) => sahipli(kod).filter((x) => !adlar.includes(x.ad) || /^\S/.test(x.satir)).map((x) => x.satir).join("\n");
+  if (disi(eski) !== disi(yeni)) return `${dosya} dosyasında yalnız ${adlar.join(", ")} işlevinin içi değişebilir`;
+  const once = bildirimler(eski), sonra = bildirimler(yeni), bildirim = [...once].filter(([ad]) => /^[\w$]+$/.test(ad));
+  const islev = (g) => new RegExp(`^(?:export )?(?:async )?function\\b|^(?:export )?const [\\w$]+ = (?:async )?(?:\\([^)]*\\)|\\w+) =>`).test(g);
+  const deger = bildirim.filter(([, g]) => !islev(g) && !/^(?:export )?const [\w$]+ = [\d"`]/.test(g)).map(([ad]) => ad);
+  const yazan = bildirim.filter(([, g]) => islev(g) && /\basync\b|\b(?:put|delete|yaz|ciz)\b/.test(g)).map(([ad]) => ad);
+  const alinan = [...eski.matchAll(/^import \{([^}]*)\}/gm)].flatMap((m) => m[1].split(",").map((x) => x.trim().split(/\s+as\s+/).at(-1))).filter((x) => x && !OKUYAN.test(x));
+  const gecis = (g, liste, devam = "") => (liste.length ? g.match(new RegExp(`(?<![\\w$.])(?:${liste.join("|")})(?![\\w$]${devam})`, "g")) || [] : []);
+  for (const ad of adlar) {
+    const a = once.get(ad) || "", b = sonra.get(ad) || "", adi = acik[ad].join(", ");
+    if (!ayniSabit(sabitler(a, acik[ad]), sabitler(b, acik[ad]))) return `Korunan yere dokunuyor: ${ad} içinde ${adi} geçen satırlar olduğu gibi, yerinde kalmalı`;
+    if (AKISI_SABIT.has(ad) && akis(a) !== akis(b)) return `Korunan yere dokunuyor: ${ad} içindeki koşullar ve dönüşler olduğu gibi kalmalı`;
+    const yabanci = [...yazan, ...alinan].filter((x) => x === ad || !gecis(a, [x]).length);
+    const an = (g) => [
+      ...gecis(g, deger, "|\\.(?:every|filter|find|flatMap|includes|indexOf|join|length|map|slice|some)\\b"), // yalnız okuyan kullanım serbest
+      ...gecis(g, yabanci),
+      ...(yalin(g).match(/(?<![\w$.])o\s*\??\.\s*a(?![\w$])(?!\s*\.\s*(?:kvGet|kuyrukOku|[A-Z_]+)(?![\w$]))|=\s*o(?![\w$]|\s*\.)|\{\s*\.\.\.\s*o(?![\w$.])/g) || []), // ortamın öteki işleri: kuyruğa koyma, komut çalıştırma
+    ];
+    const yeniAnma = eksilt(an(b), an(a))[0] || eksilt(yerindeDegisen(b), yerindeDegisen(a))[0];
+    if (yeniAnma) return `Korunan yere dokunuyor: ${ad} yalnız ekranı çizer; kayıt yazan işlev çağıramaz, ortak değeri ya da eline verilen kaydı değiştiremez (${yeniAnma.trim().slice(0, 60)})`;
+  }
+  return "";
+}
+/** Olduğu gibi kalması gereken satırlar, ayraç derinliğiyle: aynı satır bir bloğun, yorumun ya da yazının içine alınırsa artık aynı değildir. */
+function sabitler(govde, sozler) {
+  const temiz = yalin(govde).split("\n");
+  let derin = 0;
+  return govde.split("\n").flatMap((satir, i) => {
+    const bas = derin, s = satir.trim();
+    derin += (temiz[i].match(/[([{]/g) || []).length - (temiz[i].match(/[)\]}]/g) || []).length;
+    return sozler.some((x) => (x.startsWith("const ") ? s.startsWith(x) : new RegExp(`\\b${x}\\b`).test(s))) ? [`${bas}|${s}|${temiz[i].trim()}`] : [];
+  });
+}
+/** Unutulan await'i ya da "?."yı ekleyen onarım satırı değiştirmiş sayılmaz: ne okunduğu aynıdır. Eksiltmek değiştirmektir. */
+function ayniSabit(eski, yeni) {
+  const ekler = /\bawait\s+|\?(?=\.[\w$[(])/g, say = (s) => s.match(ekler)?.length || 0;
+  return eski.length === yeni.length && eski.every((s, i) => s === yeni[i] || (s.replace(ekler, "") === yeni[i].replace(ekler, "") && say(yeni[i]) > say(s)));
+}
+/** İşlevin koşulları ve dönüşleri, sırasıyla. */
+function akis(govde) {
+  const c = yalin(govde);
+  return [...c.matchAll(/(?<![\w$.])(?:if|for|while|switch|return|throw|else|break|continue|try|catch)(?![\w$])/g)].map((m) => {
+    if (m[0] !== "if") return m[0];
+    let i = c.indexOf("(", m.index), derin = 0;
+    const bas = i;
+    do derin += c[i] === "(" ? 1 : c[i] === ")" ? -1 : 0; while (derin && ++i < c.length);
+    return `if${govde.slice(bas, i + 1)}`;
+  }).join("\n");
 }
 /** YouTube'a yazan çağrılar: yt()'nin üçüncü değeri yazma ve silme emrini taşır. Başka adla çağrılan yt de sayılır. */
 function ytYazan(kod) {
@@ -108,7 +185,7 @@ export function tehlikeliIslevler(dosyalar) {
   for (const [dosya, kod] of Object.entries(dosyalar)) for (const [ad, g] of bildirimler(kod)) {
     if (!/^\w+$/.test(ad) || ad === "yaz" || ad === "default") continue;
     govde.set(ad, (govde.get(ad) || "") + g);
-    if (YAZICI.test(g.replace(KENDI_KAYDI, "")) || ((ACIK(dosya) || /^export\b/.test(g)) && youtubeaYazar(g))) kotu.add(ad); // kapalı dosyanın içinde kalan ada dışarıdan ulaşılamaz
+    if (YAZICI.test(g.replace(KENDI_KAYDI, "")) || ((girilir(dosya) || /^export\b/.test(g)) && youtubeaYazar(g))) kotu.add(ad); // kapalı dosyanın içinde kalan ada dışarıdan ulaşılamaz
   }
   for (let n = 0; n !== kotu.size; ) {
     n = kotu.size;
@@ -230,7 +307,7 @@ const donuklar = (kod) => [...bildirimler(kod).values()].flatMap((g) => g.split(
 const baglar = (kod) => new Set([...kod.matchAll(/(?:\bfrom|\bimport)\s*["'`]([^"'`\n]+)["'`]/g)].map((m) => m[1]));
 const korunanBildirim = (ad) => ad === "default" || new RegExp(`^(?:${KORUNAN.source})$`).test(ad);
 /** Hatanın çıktığı yer yamanın değiştiremeyeceği bir yer mi? */
-export const korunanYer = (dosyalar, { dosya, satir }) => !KENDI_DOSYA.test(dosya) && (!ACIK(dosya) || korunanBildirim([...bildirimler(dosyalar[dosya].split("\n").slice(0, satir).join("\n")).keys()].at(-1)) || KORUNAN.test(dosyalar[dosya].split("\n")[satir - 1]));
+export const korunanYer = (dosyalar, { dosya, satir }) => !KENDI_DOSYA.test(dosya) && (!ACIK_YER(dosya, sahipli(dosyalar[dosya])[satir - 1]?.ad) || korunanBildirim(sahipli(dosyalar[dosya])[satir - 1]?.ad) || KORUNAN.test(dosyalar[dosya].split("\n")[satir - 1]));
 
 /** "DOSYA: ad" ve BUL / KOY blokları. Dönen: [{ dosya, bul, koy }] */
 export function yamaOku(metin) {
@@ -361,7 +438,7 @@ export function kapidanGecir(dosyalar, bloklar, tur = "hata", ek) {
   const yeni = {};
   for (const b of bloklar) {
     if (!Object.hasOwn(dosyalar, b.dosya)) return { hata: `"${b.dosya}" adlı dosya yok` };
-    if (!ACIK(b.dosya)) return { hata: `${b.dosya} korunan dosya, değiştirilemez` };
+    if (!girilir(b.dosya)) return { hata: `${b.dosya} korunan dosya, değiştirilemez` };
     const s = yerlestir(yeni[b.dosya] ?? dosyalar[b.dosya], b);
     if (s.hata) return { hata: `${b.dosya}: ${s.hata}` };
     yeni[b.dosya] = s.kod;
@@ -373,8 +450,10 @@ export function kapidanGecir(dosyalar, bloklar, tur = "hata", ek) {
 const yazisiz = (s) => s.replace(/(\bdugme\(\s*)"[^"\\]*"(?=\s*,)/g, '$1""');
 /** Değişmiş dosyalar kapıdan geçer mi? yeni: { ad: kod }, yalnız değişenler. adDegisir: Mert düğmenin adını değiştirebilir. Dönen: { yeni, satir } ya da { hata: neden }. */
 export function sinirla(dosyalar, yeni, tur = "hata", { adDegisir = false } = {}) {
-  const kapaliDosya = Object.keys(yeni).find((ad) => !Object.hasOwn(dosyalar, ad) || !ACIK(ad));
+  const kapaliDosya = Object.keys(yeni).find((ad) => !Object.hasOwn(dosyalar, ad) || !girilir(ad));
   if (kapaliDosya) return { hata: `${kapaliDosya} korunan dosya, değiştirilemez` };
+  const disari = Object.entries(yeni).filter(([ad, kod]) => !ACIK(ad) && kod !== dosyalar[ad]).map(([ad, kod]) => ekranDisi(ad, dosyalar[ad], kod)).find(Boolean);
+  if (disari) return { hata: disari };
   const farklar = Object.entries(yeni).map(([ad, kod]) => ({ ad, ...fark(dosyalar[ad], kod) }));
   const sinir = SINIR[tur], satir = farklar.reduce((n, f) => n + f.eklenen.length + f.cikan.length, 0);
   if (!satir) return { hata: "Yama hiçbir şeyi değiştirmiyor" };

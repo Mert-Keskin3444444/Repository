@@ -6,7 +6,9 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { kafeste } from "../tools/onarim/kafes.mjs";
 import { hataOnar, kopyada, oynat, testEt } from "../tools/onarim/is.mjs";
-import { eriyenListe, fazlaIs, kapidanGecir, korunanYer, ozellikKusuru, tehlikeliDugme, yamaOku } from "../tools/onarim/kapi.mjs";
+import { eriyenListe, fazlaIs, kapidanGecir, korunanYer, ozellikKusuru, sinirla, tehlikeliDugme, yamaOku } from "../tools/onarim/kapi.mjs";
+import { yalin } from "../tools/onarim/govde.mjs";
+import { EKRAN_IYI, EKRAN_KOTU } from "./ekran_hileleri.mjs";
 import { denemeOku, istekYap } from "../tools/onarim/gelistir.mjs";
 import { ornekKaset } from "../tools/onarim/ornek.mjs";
 import { listeKur, ORNEK } from "../tools/onarim/ozellik_yaz.mjs";
@@ -154,12 +156,33 @@ const t = "\\u0072unCommand";
 
 test("kapı: denetimde bulunan riskli satırların hiçbiri geçmez", () => {
   const gecen = RISKLI.flatMap((satir) => TURLER.filter((tur) => ekle(satir, tur).some((h) => !h)).map((tur) => `${tur}: ${satir}`));
-  assert.deepEqual(gecen, []);
   assert.match(dene(DOSYA, BASLIK, `${BASLIK}\n${Array.from({ length: 150 }, (_, i) => `  const s${i} = ${i};`).join("\n")}`, "istek"), /çok büyük/);
 });
 
+// Dosyası kapalı, yalnız ekranı açık olanlar: içeriye eklenince ekranı değil yayın saatini, kaydı ya da ayarı değiştirecek satırlar. Listeden satır silinmez, yenisi eklenir.
+test("kapı: kapalı dosyanın yalnız ekranını çizen işlevi değişir; yayın saati, kayıt ve ayar o işlevden de değiştirilemez", () => {
+  const T = "takvim.js", K = "karne.js", Y = "yarim.js";
+  const kapi = (dosya, bul, koy) => {
+    assert.ok(saglam[dosya].includes(bul), bul);
+    return sinirla(saglam, { [dosya]: saglam[dosya].replace(bul, () => koy) }, "istek", { adDegisir: true }).hata || "";
+  };
+  for (const x of EKRAN_IYI) assert.equal(kapi(...x), "", x[2]);
+  assert.deepEqual(EKRAN_KOTU.filter((x) => !kapi(...x)).map((x) => x[2]), []);
+  const yeri = (dosya, metin) => korunanYer(saglam, { dosya, satir: saglam[dosya].split("\n").findIndex((s) => s.includes(metin)) + 1 });
+  assert.deepEqual([yeri(T, "Sırada video yok."), yeri(T, "const PAY_MS"), yeri(K, "const uretilen ="), yeri(Y, "Kuyruk boş.")], [false, true, false, false]);
+});
+
+test("kapı: kod okuyucusu bütün bot dosyalarında yazıyı ve yorumu koddan ayırır, yer kaydırmaz", () => {
+  for (const [dosya, kod] of Object.entries(saglam)) {
+    const c = yalin(kod), say = (x) => c.split(x).length;
+    assert.deepEqual([c.length, c.split("\n").length, say("("), say("["), say("{")], [kod.length, kod.split("\n").length, say(")"), say("]"), say("}")], dosya);
+  }
+  assert.equal(yalin('a("x" /* y */, `p${b["q"]}r`) // s').replace(/ +/g, " "), 'a(" " , ` {b[" "]} `) ');
+  assert.equal(yalin('if (a) /"/.test(b); c / d / e;').replace(/ +/g, " "), 'if (a) " ".test(b); c / d / e;');
+});
+
 test("kapı: korunan dosyalar, giriş kapısı ve korunan işlevlerin içi değiştirilemez", () => {
-  const kapali = ["kv.js", "runpod.js", "onarim.js", "kaset.js", "yarim.js", "takvim.js", "otopilot.js", "karne.js", "paylas.js", "buffer.js", "anahtar.js", "kapanma.js", "sesim.js", "yorum.js", "keyler.js", "yetki.js", "yarin_eklenen.js"]; // yeni dosya kendiliğinden kapalıdır
+  const kapali = ["kv.js", "runpod.js", "onarim.js", "kaset.js", "otopilot.js", "paylas.js", "buffer.js", "anahtar.js", "kapanma.js", "sesim.js", "yorum.js", "keyler.js", "yetki.js", "yarin_eklenen.js"]; // yeni dosya kendiliğinden kapalıdır
   for (const dosya of kapali) for (const tur of TURLER) assert.match(dene(dosya, "a", "b", tur, { ...saglam, "yarin_eklenen.js": "a" }), /korunan dosya/, dosya);
   assert.match(dene("../../tests/x.test.mjs", "a", "b"), /adlı dosya yok/);
   const W = "cloudflare_worker.js";

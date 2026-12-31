@@ -85,7 +85,10 @@ function ifadeler(kod, bas, son) {
   }
   return l;
 }
-const yeri = (kod, satir, sutun) => kod.split("\n").slice(0, satir - 1).reduce((n, s) => n + s.length + 1, 0) + sutun - 1;
+const yeri = (kod, satir, sutun) => {
+  const i = kod.split("\n").slice(0, satir - 1).reduce((n, s) => n + s.length + 1, 0) + sutun - 1;
+  return kod[i] === "." && kod[i + 1] !== "." ? i + 1 : i; // k.baslik'ta sütun alanın adıdır, liste.find(...).baslik'ta önündeki nokta
+};
 /** Hatanın geçtiği yerler, sütunuyla. */
 const konumlar = (yigin) => {
   const bilinen = new Set(izi(yigin).map((x) => `${x.dosya}:${x.satir}`));
@@ -233,10 +236,17 @@ function kayitOkuyan(dosyalar, adlar) {
 }
 
 /** Bozuk satırı yazan işlevlerdeki ${...} ifadeleri: kaçırılmamış yazı e() ile, eksik değer aynı alanın alışılmış karşılığıyla ya da satırı atlayarak. */
+const ORTADAKI = /^(?:ciz|tgCall|tgRender|reddiKurtar|runCommand|guncellemeIsle|dugmeCalistir|panelKomutu)$/;
+const bildirimAdi = (kod, satir) => kod.split("\n")[satir - 1]?.match(/^(?:export )?(?:async )?(?:function\*? |const |let )\s*([\w$]+)/)?.[1] || "";
 function bozukYazi(dosyalar, bozuk, kosan, isaret, yerler) {
   const l = [], yazan = yazanIslevler({ dosyalar, bozuk, kosan });
   // Satırın bütün sözü kayıttan geliyorsa onu yazan işlev adından bulunamaz: izdeki işlevlere bakılır.
   for (const y of yerler) if (!yazan.some((x) => x.dosya === y.dosya && x.satir === islevBasi(dosyalar[y.dosya], y.satir))) yazan.push({ dosya: y.dosya, satir: islevBasi(dosyalar[y.dosya], y.satir) });
+  // İzde ekranı çizen işlev yoksa (yalnız ciz, runCommand ya da komutu karşılayan) yazan, o sırada çalışıp ekran çizenlerden biridir: izdeki dosyalardakiler önce.
+  const ortada = (x) => ORTADAKI.test(bildirimAdi(dosyalar[x.dosya], x.satir)), izde = new Set(yerler.filter((y) => !ortada(y)).map((y) => y.dosya));
+  const cizen = (govde) => /\b(?:ciz|tgRender|tgCall)\(/.test(govde || "");
+  if (!yazan.some((x) => !ortada(x) && cizen(bildirimler(dosyalar[x.dosya]).get(bildirimAdi(dosyalar[x.dosya], x.satir))))) yazan.unshift(...calisanlar(dosyalar, kosan).filter((x) => !ORTADAKI.test(x.ad) && cizen(x.govde)).sort((a, b) => izde.has(b.dosya) - izde.has(a.dosya)));
+  yazan.sort((a, b) => ortada(a) - ortada(b));
   if (!isaret) l.push(...kayitOkuyan(dosyalar, yazan.map((x) => x.dosya)));
   for (const { dosya, satir } of yazan.slice(0, 4)) {
     const kod = dosyalar[dosya], bas = yeri(kod, satir, 1), sonu = kod.indexOf("\n}", bas), son = sonu < 0 ? kod.length : sonu;
@@ -290,7 +300,7 @@ export function hazirAdaylar({ dosyalar, hata, bozuk = [], kosan = {} }) {
   else if (/is not (?:a function|iterable)/.test(m)) l = yerler.slice(0, 1).flatMap((y) => [...(/^b\.\w+ is not a function/.test(m) ? yanlisArac(dosyalar, y, m.match(/^b\.(\w+)/)[1]) : []), ...(/^(?:undefined|null|object null)/.test(m) ? eksikListe(dosyalar, y) : []), ...islevDegil(dosyalar, y, m), ...bekle]);
   else if (ad) l = yerler.slice(0, 1).flatMap((y) => yanlisAd(dosyalar, y, ad));
   else if (/undefined|NaN|\[object/.test(m)) l = [...bekle, ...bozukYazi(dosyalar, bozuk, kosan, false, yerler.slice(0, 2))];
-  else if (/etiket|kaçırılmamış|can't parse/.test(m)) l = bozukYazi(dosyalar, bozuk, kosan, true, yerler.slice(0, 2));
+  else if (/etiket|kaçırılmamış|can't parse/.test(m)) l = bozukYazi(dosyalar, bozuk, kosan, true, yerler.slice(0, 5));
   if (/of (?:undefined|null)|undefined or null|^(?:undefined|null|object null)/.test(m)) l.splice(bekle.length, 0, ...bosOkuma(dosyalar, yerler.slice(0, 2).map((y) => y.dosya)));
   const gorulen = new Set();
   return l.filter((x) => { const k = `${x.dosya}\n${x.kod}`; return x.kod !== dosyalar[x.dosya] && !gorulen.has(k) && gorulen.add(k); });
@@ -335,6 +345,10 @@ function yanlisArac(dosyalar, { dosya, satir, sutun }, ad) {
 /** Çalışan işlevlerde (önce izdekiler) beklemeden çağrılmış async işlevler: sonucu bir söz (Promise) olarak okunuyordur, hata çok sonra ve başka yerde çıkabilir. */
 function beklenmeyen(dosyalar, yerler) {
   const async_ = new Set(Object.values(dosyalar).flatMap((kod) => [...kod.matchAll(/^(?:export )?(?:async function (\w+)|const (\w+) = async\b)/gm)].map((m) => m[1] || m[2]))), l = [];
+  // "async" yazmadan söz döndürenler de var (gecmisOku): ekip onları her yerde bekler.
+  const beklenen = new Map();
+  for (const kod of Object.values(dosyalar)) for (const [, ad] of kod.matchAll(/\bawait (\w+)\(/g)) beklenen.set(ad, (beklenen.get(ad) || 0) + 1);
+  for (const [ad, n] of beklenen) if (n > 1) async_.add(ad);
   const elinden = new Set(B_BEKLENEN);
   for (const { dosya, satir } of yerler) {
     const kod = dosyalar[dosya], bas = yeri(kod, islevBasi(kod, satir), 1), sonu = kod.indexOf("\n}", bas);

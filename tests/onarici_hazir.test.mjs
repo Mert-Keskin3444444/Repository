@@ -5,7 +5,7 @@ import { aliskanlik, bosYer, hazirAdaylar, tersAdaylar, yanlisAdaylar } from "..
 import { hataOnar, kopyada, oynat } from "../tools/onarim/is.mjs";
 import { ozellikKusuru, sinirla } from "../tools/onarim/kapi.mjs";
 import { bozukBot, HATALAR, YANLISLAR } from "../tools/onarim/olcum.mjs";
-import { ornekKaset } from "../tools/onarim/ornek.mjs";
+import { ornekKaset, ornekKayit } from "../tools/onarim/ornek.mjs";
 import { ozellikYaz } from "../tools/onarim/ozellik_yaz.mjs";
 import { yanlisOnar } from "../tools/onarim/yanlis.mjs";
 import { boz, DOSYA, ISLEV, o, saglam, yama } from "./onarici_ornegi.mjs";
@@ -32,6 +32,29 @@ test("bilinen hata türleri yapay zekâya hiç sorulmadan kapanır, ekran eski h
     assert.deepEqual([s.durum, s.sorulan.length, s.model], ["onarildi", 0, "hazır düzeltme"], `${ad}: ${s.not}`);
     if (ad !== "basliksiz_video") assert.deepEqual(await ekran({ ...bot.dosyalar, ...s.yeni }, h[4]), await ekran(saglam, h[4]), ad); // onda ekran açılır ama uyarının sözü başkadır
   }
+});
+
+test("listede aranan bulunamayınca çöken okuma onarılır: Node orada sütunu alanın adına değil önündeki noktaya koyar", async () => {
+  const kuyruk = `(await ${o}.a.kuyrukOku(${o}.env))`;
+  await Promise.all([`${kuyruk}.find((k) => k.id === "yok").baslik`, `${kuyruk}.filter((k) => k.id === "yok")[0].baslik || "yok"`].map(async (ifade) => {
+    const bot = await bozukEkran(`  const ilk = ${ifade};`), s = await onar(bot);
+    assert.deepEqual([s.durum, s.sorulan.length], ["onarildi", 0], `${ifade}: ${s.not}`);
+    assert.deepEqual(await ekran({ ...bot.dosyalar, ...s.yeni }, bot.kaset), await ekran(saglam, bot.kaset), ifade);
+  }));
+});
+
+test("dosyası kapalı, ekranı açık yerde de onarır: async yazmadan söz döndüren işlevde ve sağlam kayıtta [object gösteren ekranda unutulan await, izde görünmeyen işlevde kaçırılmamış başlık", async () => {
+  const gecmis = ornekKayit().uretim_gecmis.map((k) => ({ ...k, baslik: '3 < 5 & <b>x</b> "y"' }));
+  await Promise.all([
+    ["kusur_soyle.js", "const gecmis = await gecmisOku(o), k = id", "const gecmis = gecmisOku(o), k = id", "/kusur"],
+    ["kusur_soyle.js", "${e(kisa(k.baslik, 80))}`;\n  const gecerli", "${kisa(k.baslik, 80)}`;\n  const gecerli", "/kusur", { kv: { uretim_gecmis: gecmis } }],
+    ["karne.js", "const kazanc = await kazancSatiri(o);", "const kazanc = kazancSatiri(o);", "/karne"],
+  ].map(async ([dosya, bul, koy, dokun, ek]) => {
+    assert.ok(saglam[dosya].includes(bul), bul);
+    const dosyalar = { ...saglam, [dosya]: saglam[dosya].replace(bul, () => koy) }, kaset = { ...ornekKaset({ dokun }, ek), tara: true };
+    const s = await onar({ dosyalar, kaset: { ...kaset, hata: await kopyada(dosyalar, async (k) => (await oynat(k, kaset)).hatalar[0]) } });
+    assert.deepEqual([s.durum, s.sorulan.length, s.yeni?.[dosya] === saglam[dosya]], ["onarildi", 0, true], `${koy}: ${s.not}`);
+  }));
 });
 
 test("bir hatanın arkasından çıkan ikinci hata da aynı işte kapanır", async () => {
