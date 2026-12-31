@@ -172,7 +172,7 @@ export function elindekiNesne(p) {
 // "Her breath heavy and visible" gündüz, spor salonunda (31 Aralık, 88. deneme): ağızdan çıkan buhar ayaz çizdirir. Soğuk hiç anılmıyorsa ve yer kapalı ya da sıcaksa düşer.
 const NEFES_BUHARI = /\b(breath(?:ing)?\s+(?:(?:is|was|comes?)\s+)?(?:heavy|labou?red|ragged|quick|fast))(?:\s+and|,)\s+visible\b(?:\s+in\s+the\s+(?:still\s+|warm\s+)?air)?/gi;
 // "Breath visible in the cool air" yanan demirci ocağının başında (30 Aralık canlı paketi): tek soğuk söz buharın kendi sözüdür.
-const NEFESI_GORUNEN = /,?\s*(?:and\s+)?(?:his|her|their)?\s*breath\s+(?:is\s+)?visible\s+in\s+the\s+(?:cool|cold|chilly|still|warm)\s+(?:[\w-]+\s+)?air(?=\s*[,.;])/gi;
+const NEFESI_GORUNEN = /,?\s*(?:and\s+)?(?:(?:his|her|their)\s+)?breath\s+(?:is\s+)?visible\s+in\s+the\s+(?:cool|cold|chilly|still|warm)\s+(?:[\w-]+\s+)?air(?=\s*[,.;])/gi;
 const ATES_BASI = /\binterior\b[^.]*\b(?:forge|smithy|foundry|bakery|kitchen|boiler)\b|\b(?:glowing|burning|blazing|crackling|roaring)\s+(?:forge|hearth|fire(?:place)?|furnace|oven|stove)\b/i;
 const SOGUK_SOZ = /\b(?:cold|cool|chill\w*|freez\w*|frozen|frost\w*|frigid|snow\w*|ic[ey]|winter\w*|blizzard|glaci\w*|arctic|misty?|foggy?|night|dawn)\b/i;
 export function buharsizNefes(paket) {

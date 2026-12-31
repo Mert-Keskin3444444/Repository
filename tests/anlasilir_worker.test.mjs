@@ -1,7 +1,7 @@
 // Görüntü modeline giden metin tek okumada anlaşılır mı? Örnekler 31 Aralık 09:00 denemesinin (b5t229ac, "Kenan sel sularında") kendi metnidir.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { aletiElinde, anlasilirSatiri, dogruKat, dusuncesiz, kayipEsya, kayissiz, kucaktaki, olcusuz, renksiz, sadeEsya, sessiz, sozuBitir, suSeviyesi, tavanYukarida, tersineKurtaran, ulasilanEl, vurulanKarede, yerindekiAski } from "../video/telegram/anlasilir.js";
+import { aletiElinde, anlasilirSatiri, dogruKat, dusuncesiz, kayipEsya, kayissiz, kucaktaki, kurtarilmayan, olcusuz, renksiz, sadeEsya, sessiz, sozuBitir, suSeviyesi, tavanYukarida, tersineKurtaran, ulasilanEl, vurulanKarede, yerindekiAski } from "../video/telegram/anlasilir.js";
 import { hamleCekirdegi, HAMLELER, karisikKonu, YALIN_KONU } from "../video/telegram/konu.js";
 
 const ADAM = "A man in his mid-forties, lean and weathered, dark brown eyes, short graying hair, wearing a faded charcoal work shirt, dark denim trousers and scuffed brown leather work boots";
@@ -191,4 +191,15 @@ test("odada bel boyu su seldir, tavan sağda durmaz, balta vuruş sahnesinde eld
   assert.equal(m(aletiElinde(film(["He lifts the heavy steel axe.", "He hits the drum with his palms."], { nesne: BALTA })), 1), "He hits the drum with his palms.");
   const t = (dunya) => tavanYukarida(film("He runs.", { dunya })).dunya;
   for (const x of ["A stone courtyard, the well lies on the left, the tower stands on the right. The sky is grey.", "Interior of a hall with a painted ceiling, the door stands on the right."]) assert.equal(t(x), x);
+});
+
+test("kurtarılacak kişi son sahnede kuyunun dibinde, enkazın altında bırakılmaz", () => {
+  const AMAC = "Yaşlı köylü sarığını çözüp kuyudaki torununa sarkıtır Kuyudaki torununu yukarı çekmek";
+  const kalan = "Kuyunun dibinde, sarığın yumuşak kumaşına sıkıca sarılmış titreyen küçük bir çocuk huzurla gözlerini kapatıyor.";
+  assert.equal(kurtarilmayan(AMAC, ["Köylü sarığını çözer.", kalan]), kalan);
+  assert.ok(kurtarilmayan("İtfaiyeci enkazdan köpeği çıkarır", ["Köpek enkazın altında battaniyeye sarılmış halde uyur."]));
+  for (const son of ["Çocuk, sarığa tutunup kuyunun dibinden gün ışığına çıkar.", "Dede, kuyunun içinde asılı kalan torununu iki eliyle yukarı çeker.", "Dede ile torunu kuyunun başında birbirine sarılır.", "Köylü, sarığı kuyunun içine sallar."]) assert.equal(kurtarilmayan(AMAC, [kalan, son]), "", son);
+  // Kurtarma olmayan filmde suyun altındaki, mağaranın içindeki kişi yerindedir.
+  for (const [amac, son] of [["Dalgıç kadın batık gemide inci arar", "Kadın suyun altında istiridyeyi açar ve inciyi görür."], ["İki arkadaş mağarada mahsur kalan altını arar", "Adam mağaranın içinde sandığın üstünde oturur."], ["Arkeolog mührü kurtarır", "Mühür enkazın altında parlar."]]) assert.equal(kurtarilmayan(amac, [son]), "", son);
+  assert.equal(kurtarilmayan(undefined, undefined), "");
 });
