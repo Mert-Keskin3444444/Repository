@@ -468,3 +468,20 @@ test("yan kişinin adı tarifindeki cinse uyar, 'ten years' yaş olur, iri ve es
   assert.doesNotMatch(yaz({ yer: "Inside the massive wine cellar" }).sahneler[1].prompt, /gate stands on the right/);
   assert.doesNotMatch(yaz({ dunya: KORIDOR.replace("an ancient stone corridor", "a narrow stone corridor") }).sahneler[1].prompt, /gate stands on the right/);
 });
+
+test("kahramanın yanına çöktüğü hayvan ara sahneden düşmez, 'iki mahzun avcı' çift sayılır, tüfek adam boyunda çizilmez", () => {
+  const AVCI = "A man in his late 40s, sturdy build, deep brown eyes, short grey hair, wearing a long dark brown canvas coat, charcoal grey wool trousers and worn brown leather boots";
+  const IKINCI = { ad: "the second hunter", tarif: "a younger man in his 20s, lean build, blonde hair, wearing a navy blue linen shirt and tan trousers" };
+  const TILKI = { ad: "the fox", tarif: "a small wild fox with thick orange fur, a white-tipped bushy tail and black-tipped ears" };
+  const isler = ["The first hunter runs across the cobblestones, arms pumping. The fox darts between the walls", "The first hunter reaches the passage, dropping the rusty rifles. He kneels beside the trapped animal. The fox struggles against a thin wire. The second hunter approaches from the right", "The first hunter pulls the fox toward the light while the second hunter holds the wire"];
+  const film = (x = isler, kahraman = "iki mahzun avcı ve tilki") => { const y = paket(x, { karakter: AVCI, ikinci: IKINCI, ucuncu: TILKI, nesne: { ad: "the rusty rifles", tarif: "Two long, heavy iron rifles with rusted barrels and scratched wooden stocks, man-high" }, dunya: "A historical city square with uneven cobblestone pavement, a narrow stone passage lies on the left, limestone walls stand on the right, clear midday light" }); return olc({ ...y, kurgu: { ...y.kurgu, kahraman } }, "İki mahzun avcı tele takılan tilkiyi dar geçitten kurtarır"); };
+  const a = film();
+  assert.deepEqual(yanlari(a).slice(0, 2), ["fox", "fox"]);
+  assert.match(a.sahneler[0].prompt, /\. He runs across the cobblestones/);
+  assert.match(a.sahneler[1].prompt, /He kneels beside the trapped animal\. The fox struggles against a thin wire/);
+  assert.match(a.sahneler[1].prompt, /Key object: the rusty rifles, two long, heavy iron rifles with rusted barrels and scratched wooden stocks, arm-long\./);
+  assert.match(a.sahneler[2].prompt, /fox.*second hunter/s);
+  // Hayvanı kahramanın cümlesi anmıyorsa ara sahnede yine az görünen kalır.
+  assert.equal(yanlari(film([isler[0], isler[1].replace("the trapped animal", "the stone wall"), isler[2]]))[1], "second hunter");
+  for (const kim of ["yaşlı avcı", "iki av tüfeği"]) assert.match(film(isler, kim).sahneler[0].prompt, /(?:The first hunter|He) runs/, kim);
+});

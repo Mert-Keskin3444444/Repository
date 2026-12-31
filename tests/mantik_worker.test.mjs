@@ -423,6 +423,16 @@ test("kuzuya bağlanan atkı kahramanın boynunda ikinci kez çizilmez: tariften
   ]) assert.deepEqual(verilenParca(film(`${is}.`, "She walks on.")), film(`${is}.`, "She walks on."), is);
   for (const is of ["She ties the violet scarf to the branch", "She wraps the scarf around the lamb", "She throws the scarf over the edge", "She takes off the scarf", "She tears the scarf into strips", "She uses the scarf as a rope", "The scarf is tied to its collar"])
     assert.doesNotMatch(verilenParca(film(`${is}.`, "She walks on.")).karakter, /scarf/, is);
+  // Ana nesne atkı olmasa da kahraman boynundakini çıkarıp tilkinin başını örtünce tarifte ikinci atkı kalmaz (31 Aralık).
+  const AVCI = "A man in his late 40s, short grey hair; long brown coat, worn leather boots; a single mustard yellow scarf.";
+  const avci = (ilk, is, son = "He walks on.", karakter = AVCI) => ({ karakter, nesne: { ad: "the rusty rifles", tarif: "two long iron rifles" }, sahneler: [ilk, is, son].map((prompt) => ({ prompt })) });
+  const verdi = verilenParca(avci("The second hunter waits. He runs toward the passage. Medium shot.", "He pulls his mustard yellow scarf from his neck to cover the fox's head."));
+  assert.equal(verdi.karakter, "A man in his late 40s, short grey hair; long brown coat, worn leather boots.");
+  assert.equal(verdi.sahneler[0].prompt, "The second hunter waits. He runs toward the passage. The mustard yellow scarf is wrapped around his neck. Medium shot.");
+  const kizdan = verilenParca(avci("She runs.", "She unwinds the violet scarf from around her neck and ties it to the pole.", "She smiles.", KIZ));
+  assert.ok(!/scarf/.test(kizdan.karakter) && kizdan.sahneler[0].prompt === "She runs. The bright violet silk scarf is wrapped loosely around her neck.", JSON.stringify(kizdan));
+  for (const is of ["He pulls his scarf from his neck up over his nose.", "He pulls his scarf from his neck to cover the lower half of his face.", "He pulls his scarf from his neck to wipe his brow.", "The second hunter pulls his scarf from his neck to cover the fox's head.", "She pulls the scarf from her neck to cover the fox's head."]) assert.match(verilenParca(avci("He runs.", is)).karakter, /mustard yellow scarf/, is);
+  assert.match(verilenParca(avci("He runs.", "He takes the scarf off his neck and ties it to the pole.", "He wraps the scarf around his neck again.")).karakter, /mustard yellow scarf/);
   // Paltosunun ucundaki bez atın gözünü örterken palto ikinci bir bezle çizilmez (31 Aralık).
   const CIFTCI = "A man in his 70s, short silver hair, wearing a long charcoal wool coat, dark brown trousers and heavy leather boots; a single piece of bright saffron silk cloth tied to his coat hem.", BEZ = "the saffron silk cloth";
   const at = (is, iki = "He hauls the horse forward.") => verilenParca({ ...film(iki, "He stands on the grass.", CIFTCI, BEZ), sahneler: [is, iki, "He stands on the grass."].map((prompt) => ({ prompt })) });
