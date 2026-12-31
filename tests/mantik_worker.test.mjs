@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
-import { bacakKadraji, geriGelen, guvertede, hayvanEsyasi, hayvanKadraji, hayvaninAdi, ipliksiz, kamerasiz, kimyasalli, kirilanEsya, kisisiDusen, kisitliKonu, esyaninAdi, devKaldiran, sariliUcan, parcaPlani, sonukLamba, sorulupGorunmeyen, takiliCark, tarzKopyasiz, tekMercek, yatanYer, verilenParca, yananLamba, yanindaOlan, yansiyanIsik, yonsuzDuran } from "../video/telegram/mantik.js";
+import { bacakKadraji, geriGelen, guvertede, hayvanEsyasi, hayvanKadraji, hayvaninAdi, ipliksiz, kamerasiz, kimyasalli, kirilanEsya, kisisiDusen, kisitliKonu, esyaninAdi, devKaldiran, sariliUcan, parcaPlani, sonukLamba, sorulupGorunmeyen, takiliCark, tarzKopyasiz, tekMercek, yatanYer, sayiliCogul, dusmusHali, verilenParca, yananLamba, yanindaOlan, yansiyanIsik, yonsuzDuran } from "../video/telegram/mantik.js";
 
 const KAYNAK = new URL("../video/telegram/cloudflare_worker.js", import.meta.url);
 const kopya = join(tmpdir(), `mantik_worker_${process.pid}.mjs`);
@@ -417,6 +417,18 @@ test("içkili, kumarlı, sigaralı konu aday olamaz; benzeyen gündelik sözler 
   for (const x of ["Kumaral kız esrarengiz kutuyu açar.", "2000 rakımda biraz su arayan dağcı", "Sigara böreği saran nine", "Şarap rengi yelkeni diken terzi", "Birader kardeşini kurtarır.", "Çocuk kumsalda fıçıyı iter.", "Rakibini kurtaran boksör", "Şarapnel yarası olan asker", "Konağın esrarını çözen torun"]) assert.ok(!kisitliKonu(x), x);
 });
 
+test("iki çırağın sayısı sahnede de yazılır; düşen kişi yerde yatarken çizilir", () => {
+  const CIRAKLAR = { ad: "the apprentice boys", tarif: "two young boys, 12 years old, messy dark hair" };
+  const say = (prompt, ikinci = CIRAKLAR) => sayiliCogul({ ikinci, sahneler: [{ prompt }] }).sahneler[0].prompt;
+  assert.equal(say("The apprentice boys run toward the barrel. The apprentice boys shout."), "The two apprentice boys run toward the barrel. The apprentice boys shout.");
+  assert.equal(say("He pulls the apprentice boys close."), "He pulls the two apprentice boys close.");
+  for (const [x, k] of [["The two workers struggle.", { ad: "the two workers", tarif: "two older men" }], ["The villagers shout.", { ad: "the villagers", tarif: "a group of angry men" }], ["The princess runs.", { ad: "the princess", tarif: "two braids, a girl" }], ["The boy runs.", { ad: "the boy", tarif: "a boy with two scars" }]]) assert.equal(say(x, k), x);
+  const dus = (prompt, ad = "the rival") => dusmusHali({ ikinci: { ad, tarif: "a runner" }, sahneler: [{ prompt }] }).sahneler[0].prompt;
+  assert.equal(dus("The rival collapses on the slick track, clutching his knee in pain."), "The rival lies on the slick track, clutching his knee in pain.");
+  assert.equal(dus("Rain pours. She falls hard onto the wet cobblestones, one hand reaching for the letter."), "Rain pours. She lies on the wet cobblestones, one hand reaching for the letter.");
+  for (const x of ["The bride collapses into him.", "He collapses on the cold ground.", "He falls to his knees on the floor.", "The column collapses onto the floor.", "Dust falls on the ground.", "He falls to the rhythm of the drum.", "The rival falls behind."]) assert.equal(dus(x), x);
+});
+
 test("deniz ve vadi ayakta durmaz, uçurum ve köprü durur", () => {
   const yaz = (dunya) => yatanYer({ dunya }).dunya;
   assert.equal(yaz("The rocky shoreline lies on the left, the dark churning sea stands on the right. Dim light"), "The rocky shoreline lies on the left, the dark churning sea lies on the right. Dim light");
@@ -438,7 +450,7 @@ test("elle yapılan işe yürüyüş yönü yazılmaz; yer değiştirenin, taş�
   assert.equal(yaz("She pulls a silver needle through the thick weave, leaning forward from left to right toward the stone house."), "She pulls a silver needle through the thick weave, leaning forward.");
   for (const x of [
     "He runs from right to left toward the cracked arch, boots thudding.", "He sits in the kayak, paddling from left to right toward the falls.", "She kneels on the sled, sliding from left to right toward the frozen gate.",
-    "He kneels and pushes the crate from right to left toward the ramp.", "He hauls the thick rope from right to left toward the chest.", "He crouches low, crawling from left to right toward the door.", "She sews the sail. The boat drifts from left to right toward the pier.",
+    "He kneels and pushes the crate from right to left toward the ramp.", "He crouches behind the wall as the enemy patrol from left to right toward the gate.", "He hauls the thick rope from right to left toward the chest.", "He crouches low, crawling from left to right toward the door.", "She sews the sail. The boat drifts from left to right toward the pier.",
     "She sits on the galloping horse from left to right toward the hill.", "He sits on the cart from left to right toward the village.", "He sits tall in the saddle, trotting from left to right toward the gate.",
   ]) assert.equal(yaz(x), x);
 });
