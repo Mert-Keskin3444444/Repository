@@ -1902,7 +1902,7 @@ test("elinde tuttuğu eşya ayrıca masada durmaz: dünyadaki yeri de düşer", 
 
 test("yerinde yapılan işin yürüyüş yönü olmaz", () => {
   const y = (olay, prompt) => yerindeYon({ karakter: "A man in his early 40s", sahneler: [{ olay, prompt }] }).sahneler[0].prompt;
-  for (const olay of ["Adam kayığını iskeleye yanaştırır.", "Adam rampadan aşağı inmeye başlar.", "Adam çamurda dizlerinin üstünde sürünür.", "Adam yokuştan yuvarlanan fıçıyı tutar."]) assert.equal(y(olay, "He kneels from left to right toward the well."), "He kneels from left to right toward the well.", olay);
+  for (const olay of ["Adam kayığını iskeleye yanaştırır.", "Adam rampadan aşağı inmeye başlar.", "Adam çamurda dizlerinin üstünde sürünür.", "Adam yokuştan yuvarlanan fıçıyı tutar."]) assert.equal(y(olay, "He grips the rope, moving from left to right toward the well."), "He grips the rope, moving from left to right toward the well.", olay);
   assert.equal(y("Sanatçı ayakta durarak kutuyu sallıyor.", "He shakes the box in front of the microphone, moving from left to right toward the booth. The lamp glows."), "He shakes the box in front of the microphone. The lamp glows.");
   assert.equal(y("Kız pula sert bir taşla vurarak onu yerinden çıkarmaya çalışır.", "She strikes the scale with a stone, moving from right to left toward the dragon's side."), "She strikes the scale with a stone.");
   assert.equal(y("Kardeşi sepeti izler.", "The little brother watches the basket from right to left toward the rising balloon."), "The little brother watches the basket.");
