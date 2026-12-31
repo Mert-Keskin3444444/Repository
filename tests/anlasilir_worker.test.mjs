@@ -1,7 +1,7 @@
 // Görüntü modeline giden metin tek okumada anlaşılır mı? Örnekler 31 Aralık 09:00 denemesinin (b5t229ac, "Kenan sel sularında") kendi metnidir.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ikiKezYanda, dolanEsya, tekBasina, kumesiz, sapindanTutan, tekKezOlcek, cocukKadraji, cozulenKosum, cuvalBezi, olmayanUcurum, olumsuzsuz, ucOzne, ustundenAlinan, ayagindaki, eldekiDurmaz, kaldirilanYuk, golgeKisi, kendiTasmasi, notsuz, havasizdaAcar, dostaVuran, kendiYani, adsizYavru, aletiElinde, boslukAdi, ustUcuElde, anlasilirSatiri, dogruKat, dusuncesiz, kayipEsya, kayissiz, kucaktaki, kurtarilmayan, olcusuz, renksiz, sadeEsya, sessiz, sozuBitir, suSeviyesi, tavanYukarida, tersineKurtaran, ulasilanEl, vurulanKarede, yerdekineSarilan, yeriDegisen, yerindekiAski } from "../video/telegram/anlasilir.js";
+import { ucluKadraj, duzTas, ikiKezYanda, dolanEsya, tekBasina, kumesiz, sapindanTutan, tekKezOlcek, cocukKadraji, cozulenKosum, cuvalBezi, olmayanUcurum, olumsuzsuz, ucOzne, ustundenAlinan, ayagindaki, eldekiDurmaz, kaldirilanYuk, golgeKisi, kendiTasmasi, notsuz, havasizdaAcar, dostaVuran, kendiYani, adsizYavru, aletiElinde, boslukAdi, ustUcuElde, anlasilirSatiri, dogruKat, dusuncesiz, kayipEsya, kayissiz, kucaktaki, kurtarilmayan, olcusuz, renksiz, sadeEsya, sessiz, sozuBitir, suSeviyesi, tavanYukarida, tersineKurtaran, ulasilanEl, vurulanKarede, yerdekineSarilan, yeriDegisen, yerindekiAski } from "../video/telegram/anlasilir.js";
 import { hamleCekirdegi, HAMLELER, karisikKonu, YALIN_KONU } from "../video/telegram/konu.js";
 
 const ADAM = "A man in his mid-forties, lean and weathered, dark brown eyes, short graying hair, wearing a faded charcoal work shirt, dark denim trousers and scuffed brown leather work boots";
@@ -495,4 +495,23 @@ test("işi yazılan komşu aynı cümlede ikinci kez yanda durmaz; bir kez anıl
   assert.equal(t("He turns the wheel, the second neighbor helping him pull the lever, the neighbor beside him, the second neighbor near them. Dust settles."), "He turns the wheel, the second neighbor helping him pull the lever, the neighbor beside him. Dust settles.");
   for (const x of ["He turns the wheel, the neighbor beside him, the second neighbor near them.", "He waves at the neighbor. He turns, the neighbor beside him.", "He takes the neighbor's hat, the neighbor beside him."]) assert.equal(t(x), x);
   assert.equal(t("He runs, the dog near him.", {}), "He runs, the dog near him.");
+});
+
+test("üç kişi ve dev taş ya da at bel üstü çekime sığmaz; diz çöken, sarılan, iki kişilik ve küçük eşyalı sahne kalır", () => {
+  const EK = { ikinci: { ad: "the first neighbor", tarif: "a man in his thirties" }, ucuncu: { ad: "the second neighbor", tarif: "a man in his forties" }, nesne: { ad: "the stone block", tarif: "a massive grey granite block" } };
+  const t = (x, ek = {}) => m(ucluKadraj(film(x, { ...EK, ...ek })));
+  const X = "He and the first neighbor press the stone block, the second neighbor pushes from the right. Waist-up medium shot, tracking shot.";
+  assert.equal(t(X), X.replace("Waist-up medium", "Medium wide"));
+  assert.equal(t(`${X} A pile of loose dirt sits at the edge of the frame.`), `${X.replace("Waist-up medium", "Medium wide")} A pile of loose dirt sits at the edge of the frame.`);
+  const AT = "He leads the horse, the boy walks beside them. Waist-up medium shot.";
+  assert.equal(t(AT, { ikinci: { ad: "the boy", tarif: "a boy" }, ucuncu: { ad: "the horse", tarif: "a brown horse" }, nesne: null }), AT.replace("Waist-up medium", "Medium wide"));
+  for (const [x, ek] of [[X, { nesne: { ad: "the box", tarif: "a small wooden box" } }], [X, { ucuncu: null }], ["He pushes the stone block with the first neighbor. Waist-up medium shot.", {}], ["He kneels by the stone block, the first neighbor and the second neighbor beside him. Waist-up medium shot.", {}], ["He hugs the first neighbor by the stone block, the second neighbor near them. Waist-up medium shot.", {}], [X.replace("Waist-up medium shot", "Close-up of the face"), {}]]) assert.equal(t(x, ek), x);
+});
+
+test("taş blok takla atmaz, kütüklerin üstünde düz ilerler; eski çağda şantiye yazılmaz", () => {
+  const t = (x, dunya = "A quiet yard") => { const y = duzTas(film(x, { dunya })); return `${y.dunya} | ${m(y)}`; };
+  assert.equal(t("The stone block rolls slowly over the wooden logs, grinding against the wood."), "A quiet yard | The stone block moves slowly forward, its flat base on the turning wooden logs, grinding against the wood.");
+  for (const x of ["The barrel rolls over the logs.", "The cart rolls down the street.", "The boulder rolls down the hill.", "The logs roll under the stone block."]) assert.equal(t(x), `A quiet yard | ${x}`);
+  assert.equal(t("He runs.", "Exterior of a dusty construction site, ancient stone structures"), "Exterior of a dusty stonemason's yard, ancient stone structures | He runs.");
+  for (const d of ["A modern construction site beside a road", "A construction site beside an ancient wall, a yellow crane"]) assert.equal(t("He runs.", d), `${d} | He runs.`);
 });
