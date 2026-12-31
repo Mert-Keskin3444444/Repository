@@ -65,3 +65,17 @@ def test_sahne_metninde_yer_alir(tmp_path, monkeypatch):
         k.kareleri_uret(sahneler, 704, 1280, 7, 1, str(tmp_path), "cpu")
     halat = [m for m in metinler if "all three leaning back" in m]
     assert halat and all("Three people, two men and one boy, act in this shot" in m for m in halat)
+
+
+def test_iki_erkekte_yatan_kendi_adi_ve_giysisiyle_anlatilir():
+    """Diyojen provası (31 Aralık): "the character lies on the ground" ve "the man and the conqueror" yazınca yatanla ayakta duran yer değiştirdi."""
+    bas = "An old man in his late 60s with a long gray beard, wearing a worn brown cloth around his body. A stone square."
+    ikinci = "the conqueror, a young man with wavy golden-brown hair, wearing a bronze breastplate and a short red cloak."
+    ozel = "He still lies on the warm stone. The conqueror walks toward him. Medium wide shot, eye-level."
+    ozel = k.kahramani_adiyla(bas, ozel, ikinci)
+    cumle = k.iki_kisilik(bas, ozel, ikinci, False)
+    assert ozel.startswith("The old man still lies") and "the old man with a long gray beard in a worn brown cloth" in cumle and "the conqueror with wavy golden-brown hair in" in cumle
+
+
+def test_ayri_cumledeki_giysi_listeye_kucuk_harfle_girer():
+    assert k._giydikleri("The grandson, a small boy with short brown hair, wearing a blue shirt, An orange life vest. A lake.", False)[-1] == "an orange life vest"

@@ -3737,7 +3737,8 @@ _GIYSI_DEGISIR = (r"\b(?:takes?|taking|puts?|putting|pull(?:s|ing)?|wrap(?:s|pin
 # Denetçinin sormadığı seyrek giysiler: "a white judogi" iki kişilik cümlede yine geçer
 _NADIR_UST = re.compile(r"\b((?:an?\s+)?(?:(?!(?:and|or|with|of|in|his|her|the|a|an|wearing)\b)[\w-]+,?\s+){0,3}(?:peacoat|sundress|nightshirt|nightdress|cassock|habit(?!\s+of)|tutu|thobe|djellaba|burqa|yukata|hakama|"
                         r"vestments|entari|jubbah|bisht|cepken|costume|outfit|clothes|rags|romper|onesie|bodice|sarong|shawl|"
-                        r"qipao|cheongsam|ao dai|tabard|fleece|bolero|karategi|judogi|gi|polo))\b(?!\s+(?:lining|collar|shirt|hat|pattern|player|ball|blanket|rug|mat|throw|bag)\b)", re.I)
+                        r"qipao|cheongsam|ao dai|tabard|fleece|bolero|karategi|judogi|gi|polo|"
+                        r"(?:cloth|sheet|hide|pelt|fur|skin|blanket)(?=\s+(?:(?:wrapped|draped|tied|slung)\s+)?(?:around|over|about)\s+(?:his|her)\b)))\b(?!\s+(?:lining|collar|shirt|hat|pattern|player|ball|blanket|rug|mat|throw|bag)\b)", re.I)
 
 
 # "A sand-colored, knee-length raincoat" virgülden bölününce rengi düşüyor, cümle "knee-length raincoat" diyordu (Susuz Göçebe, 29 Aralık)
@@ -3807,6 +3808,7 @@ def _giydikleri(tarif: str, yakin: bool, hepsi: bool = False) -> list[str]:
         else:
             parca.append(x)
     p = [re.sub(r"^with\s+|\s+(?:over|with|tied|buttoned|pinned|across|around|on)\s.*", "", x.strip(" ."), flags=re.I) for x in parca if x.strip(" .") and not re.match(r"its\b", x, re.I)]
+    p = [re.sub(r"^An?(?=\s)", lambda m: m[0].lower(), x) for x in p]         # ayrı cümledeki "An orange life vest" listeye büyük harfle giriyordu
     if hepsi:
         return p + [t for t in _TAKTIGI.findall(kendi.replace(m[0], "")) if t.split()[-1].lower() not in " ".join(p).lower()]
     if len(" ".join(p)) > 80:
@@ -3859,7 +3861,9 @@ def _basi(tarif: str) -> str:
     if m := _KEL.search(kendi):
         return " with a buzz cut" if m[4] else f" with a {(m[1] or m[2] or m[3]).lower()} head"
     sac = _gorunum(kendi).get("sac", "") or ((m := _TOPLU_SAC.search(kendi)) and _BOY_POS.sub("", m[1]))
-    return f" with {sac}" if sac else ""
+    # "a thin elderly man with a long tangled gray beard" (Diyojen provası, 31 Aralık): adı yalnız "old man" olan, saçı yazmayan ihtiyarı komutandan ayıran tek söz sakalıdır
+    sakal = "" if sac or not re.fullmatch(r"(?:(?:old|young|elderly|tall|thin)\s+)*man", _kisa_ad(tarif), re.I) else (m := re.search(r"\ban?\s+(?:(?!(?:no|and|with|of)\b)[\w-]+,?\s+){0,4}?(?:beard|mo?ustache)\b", kendi, re.I)) and m[0]
+    return f" with {sac or sakal}" if sac or sakal else ""
 
 
 def _ogeler(tarif: str) -> list[str]:
@@ -4474,6 +4478,8 @@ def sahne_promptu(bas: str, ozel: str, son: str, kimlik: str = KIMLIK, ikinci: s
         if yatan:
             metin = (metin.replace(DOGAL, YATAN_DOGAL.format(yerde)).replace("caught unposed in mid-action, weight shifting, gaze on what is happening", f"lying {yerde}")
                      .replace("caught unposed in mid-action,", f"lying {yerde},").replace(", standing on all fours", ""))
+            if ikinci:          # "the character lies on the ground": iki erkekli sahnede yatanla ayakta duran yer değiştirdi (Diyojen provası, 31 Aralık)
+                metin = re.sub(r"\b(t)he character (lies|is lying) ", lambda m: f"{m[1]}he {_kisa_ad(bas)} {m[2]} ", metin, flags=re.I)
         elif alcak:
             metin = metin.replace(DOGAL, ALCAK_DOGAL).replace("in mid-action, weight shifting,", "in mid-action, its body low and close to the ground,")
         elif durgun:

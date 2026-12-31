@@ -175,13 +175,20 @@ _AYAGI_ACIK = re.compile(r"\b(?:bare(?:foot\w*| feet|[- ]footed| foot| toes)|toe
                          r"judo|karate|sumo|wrestl\w*|ballet|gymnast\w*|mosque|tatami|prehistoric|stone age|cave ?m[ae]n|tribal|wheelchair)\b", re.I)
 _BOTLU = re.compile(r"\b(?:hunters?|soldiers?|explorers?|fisherm[ae]n|motorc\w+|riders?|knights?|climbers?|mountaineers?|cowboys?|farmers?|shepherds?|pirates?|sailors?|firefighters?|miners?|lumberjacks?|"
                     r"fur|rubber|khaki|parka|uniform|waterproof|raincoat|snow\w*|blizzard|mud\w*|flood\w*)\b", re.I)
+# "His heavy sandals clicking" (Diyojen provası, 31 Aralık): İskender'in ayağı tarifte yoktu, Diyojen'in çıplak ayağı da kuralı bütün filmde susturuyordu; bir sahnede sandalet,
+# ötekinde çizme çizildi. Tarifteki çıplak ayak yalnız o kişinindir; olayda adı geçen ayakkabı tarife yazılır, İlk Çağ'da sandalet giyilir.
+_OLAYDAKI_AYAK = re.compile(r"\b(?:his|her)\s+(?:(?!(?:and|or|hands?)\b)[\w'’-]+\s+){0,3}?(boots|shoes|sandals)\b", re.I)
+_ILK_CAG = re.compile(r"\b(?:ancient\s+(?:gree(?:k|ce)|rom(?:e|an)|egypt\w*|athens|mesopotamia\w*|persia\w*)|roman\s+(?:legion\w*|soldiers?|empire|forum|villa)|gladiators?|pharaohs?)\b", re.I)
 
 
 def ayakkabili(metin: str) -> str:
     """"... boy ..., wearing a cream linen tunic and brown trousers" -> "... wearing plain brown leather shoes, a cream linen tunic and brown trousers". Metin filmin bütünüdür."""
-    if _AYAGI_ACIK.search(metin):
+    if _AYAGI_ACIK.search(_TARIF_CUMLESI.sub(lambda m: re.sub(r"\bbare(?:foot\w*| feet|[- ]footed)\b", "", m[0], flags=re.I), metin)):
         return metin
+    olayda = {x.lower() for x in _OLAYDAKI_AYAK.findall(_TARIF_CUMLESI.sub(" ", metin))}
     karli = re.search(r"\b(?:snow\w*|blizzard|mud|muddy|flood\w*|swamp|marsh)\b", metin, re.I) and not re.search(r"\bwindow", metin, re.I)      # pencerenin dışındaki kar
+
+    tur = olayda.pop() if len(olayda) == 1 else "sandals" if _ILK_CAG.search(metin) and not karli else ""
 
     def yaz(m: re.Match) -> str:
         c = m[0]
@@ -190,7 +197,7 @@ def ayakkabili(metin: str) -> str:
             return c
         if not _INSAN_SOZU.search(c[:giyer.start()]) or _INSAN_DEGIL.search(c[:giyer.start()]) or _ALTI_ACIK.search(c):
             return c
-        return f"{c[:giyer.end()]}plain brown leather {'boots' if _BOTLU.search(c) or karli else 'shoes'}, {c[giyer.end():]}"
+        return f"{c[:giyer.end()]}plain brown leather {tur or ('boots' if _BOTLU.search(c) or karli else 'shoes')}, {c[giyer.end():]}"
     return re.sub(r"(?:[^.!?|]|\.(?=\d))+", yaz, metin)
 
 
@@ -615,7 +622,8 @@ def tam_boy(metin: str) -> str:
 # "A man in his 50s with long wavy gray hair, a long gray beard, a dark red wool tunic ..., and weathered leather boots; a soft flat cap sits on his head" (Leonardo provası, 31 Aralık):
 # "wearing" yazmayınca giysiyi arayan bütün kurallar ve denetçinin giysi sorusu susuyordu. 147 filmin on birinde kişi böyle anlatılmış. Sözcük ilk giysinin önüne girer.
 _GIYECEK = (r"(?:tunic|shirt|t-shirt|blouse|sweater|jumper|hoodie|cardigan|pullover|jersey|vest|waistcoat|\w*coat|jacket|blazer|dress|gown|robe|kaftan|caftan|kimono|cloak|cape|toga|uniform|suit|overalls|"
-            r"dungarees|apron|pyjamas|pajamas|trousers|pants|jeans|skirt|shorts|breastplate|armou?r|tracksuit|cap|hat|beret|beanie|turban|headscarf|scarf|shawl|boots|shoes|sandals)")
+            r"dungarees|apron|pyjamas|pajamas|trousers|pants|jeans|skirt|shorts|breastplate|armou?r|tracksuit|cap|hat|beret|beanie|turban|headscarf|scarf|shawl|boots|shoes|sandals|"
+            r"(?:cloth|rags?|sheet|hide|pelt|fur)(?=\s+(?:(?:wrapped|draped|tied|slung)\s+)?(?:around|over|about)\s+(?:his|her)\b))")
 _GIYECEK_DEGIL = r"(?:and|with|of|in|on|under|over|holding|carrying|hair|beard|m(?:o)?ustache|stubble|eyes?|eyebrows|face|skin|nose|cheeks|freckles|bun|braids?|pigtails|ponytail|build|scars?|smile|wrinkles|glasses|an?|the)"
 _ILK_GIYECEK = re.compile(rf"([,;]\s+(?:and\s+)?|\s+(?:and|with)\s+)(?=(?:an?\s+|his\s+|her\s+)?(?:(?!{_GIYECEK_DEGIL}\b)[\w'’-]+,?\s+){{0,6}}?"
                           rf"{_GIYECEK}\b(?!['’-]|\s+(?:racks?|hooks?|hangers?|buttons?|pockets?|collar|in\s+(?:his|her)\s+hands?)\b))", re.I)
@@ -624,19 +632,79 @@ _BASINDA = re.compile(r"[,;]\s+(?:and\s+)?(an?\s+(?:(?!(?:and|with|of|in|on)\b)[
                       r"\s+(?:sits|rests|perches|is)\s+(?:\w+ly\s+)?(?:up)?on\s+(his|her)\s+head(?=\s*[,.;|]|$)", re.I)
 
 
+_SONDAKI_BEDEN = re.compile(r"[,;]\s+(?:and\s+)?((?:(?!(?:with|under|over|in)\b)[\w-]+,?\s+){1,3}(?:skin|eyes|hair|beard|hands|cheeks|freckles|wrinkles|build))(?=\s*(?:[.|;]|$))", re.I)
+
+
 def giyen(metin: str) -> str:
     """"A man ... with long gray hair, a dark red wool tunic and leather boots; a flat cap sits on his head." -> "..., wearing a dark red wool tunic and leather boots, a flat cap on his head."."""
     def yaz(m: re.Match) -> str:
         c = _BASINDA.sub(r", \1 on \2 head", m[0])
         if not _INSAN_SOZU.search(c) or _INSAN_DEGIL.search(c) or _GIYINMIS.search(c):
             return c
-        return _ILK_GIYECEK.sub(lambda x: " wearing " if x[1].strip().lower() == "with" else ", wearing ", c, count=1)
+        c = _ILK_GIYECEK.sub(lambda x: " wearing " if x[1].strip().lower() == "with" else ", wearing ", c, count=1)
+        # "wearing a brown cloth around his body, weathered skin": beden sözü giysi sayılmasın, önüne geçer
+        if (son := _SONDAKI_BEDEN.search(c)) and (yer := re.search(r",?\s+wearing\s", c)):
+            c = f"{c[:yer.start()]}, {son[1]}{c[yer.start():son.start()]}{c[son.end():]}"
+        return c
     return _TARIF_CUMLESI.sub(yaz, metin)
+
+
+# "He lies motionless on the sun-drenched stone" dendikten sonra öteki sahnelerde yalnız "The conqueror walks toward him", "He lifts his head slightly" yazılmıştı (Diyojen provası, 31 Aralık):
+# ihtiyar ikinci sahnede askerlerin arasında onların zırhıyla, üçüncüde ayakta çizildi. Kalkmadıysa hâlâ yatıyordur ve bu yazılır.
+_YATAR = re.compile(r"^(?:[^.,!?|]{0,40},\s+)?(?P<o>he|she)\s+(?:(?:\w+ly|still)\s+)?(?:lies|is\s+lying|sleeps|sprawls|reclines)\b(?!\s+(?:to|about|in\s+(?:wait|ambush))\b)[^.!?|]*?"
+                    r"(?P<yer>\s(?:on|in|across|upon)\s+(?:the|a|an|his|her)\s+(?!(?:back|side|stomach|belly|arms?|hands?|lap)\b)(?:(?!(?:and|or|with|while|as)\b)[\w'’-]+\s+){0,3}?"
+                    r"(?:stones?|floor|ground|sand|grass|snow|bed|couch|sofa|deck|mat|blanket|straw|hay|pavement|cot|bunk|stretcher|raft|ice|rock))\b", re.I)
+# Yatarken de yapılabilen işler; başka bir işi varsa kalkmış sayılır
+_YATARKEN = re.compile(r"^(?:he|she)\s+(?:(?:\w+ly|still)\s+)?(?:lies|sleeps|reclines|breathes|blinks|smiles|frowns|squints|sighs|yawns|snores|dreams|whispers|speaks|says|mutters|answers|replies|listens|looks|gazes|stares|"
+                       r"glances|watches|remains|stays|(?:opens|closes|shuts)\s+(?:his|her)\s+(?:\w+\s+)?(?:eyes|mouth)|(?:lifts|raises|turns|tilts)\s+(?:his|her)\s+(?:head|face|gaze|eyes|hand|finger|chin))\b"
+                       r"(?![^.!?|]*\b(?:and|then|as\s+(?:he|she))\s+(?:\w+ly\s+)?(?:stands?|rises?|gets?|sits?|walks?|runs?|steps?|jumps?|leaps?|climbs?|crawls?|goes|moves|kneels?|leaves?|follows?)\b)", re.I)
+_BASKA_ZAMAN = re.compile(r"\bElsewhere\b|\b(?:later|the\s+next\s+(?:day|morning|night)|years|days|hours)\b", re.I)
+
+
+def yatan_kalir(metin: str) -> str:
+    """Yatan kahraman sonraki sahnede kalkmadıysa orada da yatar: "The conqueror walks toward him." -> "He still lies on the stone. The conqueror walks toward him."."""
+    if not re.search(r"\b(?:lies|lying|sleeps|sprawls|reclines)\b", metin, re.I) or "|||" not in metin:
+        return metin
+    sahneler = [re.split(r"(?<=[.!?])\s+", x.strip()) for x in metin.split("|||")]
+    ortak = set.intersection(*map(set, sahneler))
+    yatar, cikti = None, []
+    for c in sahneler:
+        olay = [i for i, x in enumerate(c) if x not in ortak and not re.match(r"(?:Second|Third) character:|Key object:", x)]
+        onceki, yatar = yatar, None
+        kendi = [c[i] for i in olay if re.match(r"(?:he|she)\b", c[i], re.I)]
+        ilk = next((m for x in kendi if (m := _YATAR.match(x))), None)
+        if ilk and all(_YATARKEN.match(x) for x in kendi[kendi.index(ilk.string):]):
+            yatar = (ilk["o"].capitalize(), re.sub(r"\s+", " ", ilk["yer"]).strip())
+        elif onceki and olay and not ilk and all(_YATARKEN.match(x) for x in kendi) and not _BASKA_ZAMAN.search(" ".join(c[i] for i in olay)) and (
+                kendi or re.search(r"\b(?:him|her)\b|\b(?:lying|reclining|sleeping)\s+(?:man|woman|boy|girl)\b", " ".join(c[i] for i in olay), re.I)):
+            yatar = onceki
+            c = [*c[:olay[0]], f"{onceki[0]} still lies {onceki[1]}.", *c[olay[0]:]]
+        cikti.append(" ".join(c))
+    return " ||| ".join(cikti) if any("still lies" in x for x in cikti) else metin
+
+
+# "The man lies on the stone" (Diyojen provası, 31 Aralık): iki erkekli sahnede kahramanın kısa adı yalnız "the man" olunca ihtiyarla komutan yer değiştirdi. Sahnede aynı cinsten
+# ikinci biri varsa kahraman yaşıyla anılır: "A man in his late 60s" -> "An old man in his late 60s".
+_YASLA_ANILAN = re.compile(r"((?:^|\|\|\|)\s*)A\s+(man|woman)(?=\s+in\s+(?:his|her)\s+(?:(?:early|mid|late)[\s-]+)?(?:(?P<genc>twenties|20s)|(?P<yasli>sixties|seventies|eighties|nineties|[6-9]0s))\b)", re.I)
+_IKINCININ_BASI = re.compile(r"\bSecond\s+character:\s*(?:the\s+)?([^.!?|]{0,160})", re.I)
+
+
+def yasiyla_anilan(metin: str) -> str:
+    """Yanında aynı cinsten biri olan "A man in his late 60s" -> "An old man in his late 60s". Tarif bütün sahnelerde aynı kalsın diye film birlikte değişir."""
+    if not (ikinci := _IKINCININ_BASI.search(metin)) or not (ilk := _YASLA_ANILAN.search(metin)):
+        return metin
+    kadin, soz = ilk[2].lower() == "woman", "young" if ilk["genc"] else "old"
+    cocuk = re.search(r"\b(?:boy|girl|child|kid|baby|toddler|infant|teen\w*|son|daughter|cat|dog)\b", ikinci[1], re.I)
+    ayni = not cocuk and re.search(r"\b(?:(?:wo)?m[ae]n|she|her|he|his|lady|(?:grand)?(?:mother|father)|sister|brother|king|queen|soldier|conqueror|beard)\b", ikinci[1], re.I)
+    if not ayni or kadin != bool(re.fullmatch(r"woman|women|she|her|lady|(?:grand)?mother|sister|queen", ayni[0], re.I)) or re.search(rf"\b{soz}\s+(?:wo)?man\b", ikinci[1], re.I):
+        return metin
+    return _YASLA_ANILAN.sub(lambda m: f"{m[1]}{'A young' if m['genc'] else 'An old'} {m[2]}", metin)
 
 
 def cizilir(metin: str) -> str:
     """Sahne metni, modelin yanlış çizdiği sözler düzeltilmiş: su halkası, hayvanın izi, genç kişiyi yaşlandıran sözler, montun altı, alt giysinin rengi, kuru havuz,
     gömlek yakası, sönük fener, tarifteki noktalı virgül, ışıkta uçuşan toz, iki kişinin yakın çekimi, kundaktaki bebeğin giysisi, ayakkabı ve rengi, hayvanın
-    boynuzu ve boynundaki çan, tarife geçen renk notu, kucağa alınan çocuğun hayvanı tutan eli, çeşmenin önünde diz çöken, ağır bir şeyi iten, noktalı boy ölçüsü, "wearing" yazmayan giysi sıralaması."""
-    metin = kundakli(sonuk_lamba(gomlek_yakasi(kuru_cukur(tozsuz(iki_yuz(virgullu(renk_notu(boynuzlu(takili_esya(havadaki_el(havuz_disinda(agir_is(giyen(tam_boy(metin)))))))))))))))
+    boynuzu ve boynundaki çan, tarife geçen renk notu, kucağa alınan çocuğun hayvanı tutan eli, çeşmenin önünde diz çöken, ağır bir şeyi iten, noktalı boy ölçüsü, "wearing" yazmayan giysi sıralaması,
+    yattığı yerden kalkmayan kahraman, yaşıyla anılan kahraman."""
+    metin = kundakli(sonuk_lamba(gomlek_yakasi(kuru_cukur(tozsuz(iki_yuz(virgullu(renk_notu(boynuzlu(takili_esya(havadaki_el(havuz_disinda(agir_is(yatan_kalir(yasiyla_anilan(giyen(tam_boy(metin)))))))))))))))))
     return koyu_gri(ayak_renkli(ayakkabili(pantolonlu(genc_yuz(hayvan_izi(su_halkasi(metin)))))))
