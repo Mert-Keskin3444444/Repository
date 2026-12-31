@@ -1603,3 +1603,23 @@ test("soruda çoğul yazılan tür sürü sayılmaz, tek hayvan tarifini alır; 
   assert.equal(k("She rests her hand on the cat. The grey cat's throat muscles ripple visibly under the skin. Light falls on the sofa."), "She rests her hand on the cat. Light falls on the sofa.");
   for (const x of ["He pulls the rope, his neck muscles bulging. Dust rises.", "The horse's shoulder muscles tense as it pulls. Dust rises."]) assert.equal(k(x), x);
 });
+
+test("her biçimde yazılan sahne düz cümlelere iner: madde, satır başı, tire, dik çizgi, etiket, uca eklenen çekim", () => {
+  const y = (prompt) => cumleliYaz({ sahneler: [{ prompt }] }).sahneler[0].prompt;
+  const DUZ = "He shoves the boat forward. His face tightens. Medium wide shot, eye-level.";
+  for (const x of [
+    "- He shoves the boat forward.\n- His face tightens.\n- Medium wide shot, eye-level.",
+    "1. He shoves the boat forward.\n2. His face tightens.\n3. Medium wide shot, eye-level.",
+    "He shoves the boat forward\nHis face tightens\nMedium wide shot, eye-level.",
+    "He shoves the boat forward — His face tightens — Medium wide shot, eye-level.",
+    "He shoves the boat forward | His face tightens | Medium wide shot, eye-level.",
+    "**Action:** He shoves the boat forward. **Expression:** his face tightens. **Camera angle:** medium wide shot, eye-level.",
+    "He shoves the boat forward. His face tightens, medium wide shot, eye-level.",
+    "He shoves the boat forward. His face tightens, captured in a medium wide shot, eye-level.",
+  ]) assert.equal(y(x), DUZ, x);
+  assert.equal(y("The dog — a scruffy terrier — runs to the gate. Background: a red barn."), "The dog, a scruffy terrier, runs to the gate. In the background, a red barn.");
+  for (const x of [DUZ, "The 19-year-old lifts the half-open box. Close-up of the face, eye-level.", "Waist-up medium shot, tracking shot, moving alongside her.", "He runs, the camera following. Rain falls.", "The clock reads 9:30. She waits.", "He runs past the barn, the shed, the well."]) assert.equal(y(x), x);
+  const uzun = y("He shoves the massive boat forward over the logs with both of his trembling hands, his face tightens as the hull creaks loudly above him, the boat lurches a hand's width toward the grey water, the logs roll slowly under the keel, she pulls the rope from the front with her whole body leaning back");
+  assert.match(uzun, /logs with both of his trembling hands\. His face tightens as the hull creaks loudly above him\. The boat lurches/);
+  assert.equal(cumleliYaz({ karakter: "- A man in his 40s\n- short black hair\n- wearing a grey coat" }).karakter, "A man in his 40s, short black hair, wearing a grey coat");
+});

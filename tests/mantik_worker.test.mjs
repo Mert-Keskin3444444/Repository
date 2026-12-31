@@ -271,6 +271,8 @@ test("aynı yüklemde iki soru sözü kalmaz (\"nasıl kurtarabilir mi?\"); \"m�
   assert.equal(soz("Demirci o ateşe neden geri döndü mü?"), "Demirci o ateşe neden geri döndü?");
   assert.equal(soz("Leyla'nın geçmişi silinecekti, peki ya gerçek buydu?"), "Leyla'nın geçmişi silinecekti, peki ya gerçek bu muydu?");
   assert.equal(soz("Bekçinin duyduğu ses gerçekten öyleydi?"), "Bekçinin duyduğu ses gerçekten öyle miydi?");
+  assert.equal(soz("Herkes onun karada koştuğunu sanıyordu, peki ya gökyüzündeki o gölgeydi?"), "Herkes onun karada koştuğunu sanıyordu, peki ya gökyüzündeki o gölge?");
+  assert.equal(soz("Peki ya yaşlı adam haklıydı?"), "Peki ya yaşlı adam haklıysa?");
   for (const x of ["Peki ya çocuğun bütün hayatı?", "Peki ya kapının ardındaki gerçek neydi?", "Aradığı kolye işte tam olarak buydu!", "Ya köprü o gelmeden çökerse?", "Peki ya kadının geçmişi, peki ya geçmiş?"]) assert.equal(soz(x), x);
   assert.equal(soz("Muhafız antik mühürü bırakıp şehire koştu, ağızını açmadı!"), "Muhafız antik mührü bırakıp şehre koştu, ağzını açmadı!");
   for (const x of ["Köylüler omuz omuza verip mühürlü kapıyı itti!", "İki kardeş burun buruna geldi, nehirler taşmıştı.", "Göğüs göğüse çarpıştılar, kimse geri adım atmadı!", "Akıllı köpek şehirlerarası yolda resimli kutuyu buldu.", "Peki bunu nasıl yapacağını gerçekten biliyor mu?", "Köy bu soğukta ateşsiz kalabilir mi?", "Neden mi? Çünkü köyün son ateşi buydu!", "Neden sonra kapı yeniden açıldı mı?", "Neden sustu, yoksa korktu mu?"]) assert.equal(soz(x), x);

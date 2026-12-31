@@ -23,3 +23,10 @@ test("düzgün yazılmış ve yabancı dildeki konu olduğu gibi kalır", () => 
 test("konuşma dili yazı diline döner; radyo, stüdyo, Tokyo bozulmaz", () => {
   for (const [a, b] of [["bi adam yolda para buluyo", "bir adam yolda para buluyor"], ["Çocuklar kaçıyolar", "Çocuklar kaçıyorlar"], ["Kedi hiç bişey yemiyo", "Kedi hiç bir şey yemiyor"], ["Tokyo'da radyo stüdyosu", "Tokyo'da radyo stüdyosu"], ["Bi'şey yok", "Bi'şey yok"]]) assert.equal(konusmaDili(a), b);
 });
+
+test("zaten doğru yazılmış sözcük bozulmaz (949 denetimi)", () => {
+  for (const x of ["soran adam", "soruyu sorar", "komut veriyor", "elini masaya koymak istiyor", "sizin eviniz", "birader geldi", "son harfi unutan yazar", "sizce o kim", "sinema sahnesi", "kaliteli dosya", "sistemin konusu", "isteyen kullan", "kilise kulesi", "saatli bomba", "korkan adam aniden kira istedi", "onunki sabit kilit", "senaristin kurgusu"])
+    assert.equal(duzgunYaz(x), x, x);
+  for (const [a, b] of [["ask acisi ceken kadin", "aşk acısı çeken kadın"], ["kamera acisi degisen film", "kamera açısı değişen film"], ["dedesinin sakladigi mektubu bulan kiz", "dedesinin sakladığı mektubu bulan kız"], ["kuyuya dusen kopegi kurtariyor", "kuyuya düşen köpeği kurtarıyor"], ["kitabi yakan adam", "kitabı yakan adam"], ["binanin yapisi", "binanın yapısı"], ["kedi neden mirlar", "kedi neden mırlar"], ["turkce konusan robot", "türkçe konuşan robot"], ["basarisiz sihirbaz", "başarısız sihirbaz"]])
+    assert.equal(duzgunYaz(a), b, a);
+});
