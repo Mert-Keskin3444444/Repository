@@ -27,6 +27,7 @@ KOK = Path(__file__).resolve().parent
 sys.path[:0] = [str(KOK), str(KOK / "runpod")]
 
 import arsiv_gonder  # noqa: E402
+import atlanan_kare  # noqa: E402
 import buyutme_denetimi  # noqa: E402
 import kodlayici  # noqa: E402
 import otonom_altyazi as altyazi_stili  # noqa: E402
@@ -525,10 +526,10 @@ def _serbest_yerler(klasor: str) -> dict[int, list]:
         return {}
 
 
-def _buyutme_sapmasi(kaynak: str, cikan: str, o: dict, ad: str, notlar, serbest=None) -> tuple[int, str]:
+def _buyutme_sapmasi(kaynak: str, cikan: str, o: dict, ad: str, notlar, serbest=None, anlar=None) -> tuple[int, str]:
     """(derece, ölçüm): buyutme_denetimi'nin gördüğü; denetim çalışmazsa video durmaz."""
     try:
-        derece, olcum = buyutme_denetimi.denetle(kaynak, cikan, o["fps"], FPS, o["w"] > o["h"], serbest)
+        derece, olcum = buyutme_denetimi.denetle(kaynak, cikan, o["fps"], FPS, o["w"] > o["h"], serbest, anlar)
     except Exception as exc:
         notlar.append(f"büyütme denetimi çalışmadı: {type(exc).__name__}: {exc}"[:200])
         return 0, ""
@@ -572,6 +573,15 @@ def altmis_fps(kaynak: str, coz: str, klasor: str, calistir, notlar, kesmeler=()
     o, out, yedek = olc(kaynak), os.path.join(klasor, "altmis.mp4"), os.path.join(klasor, "altmis_sapan.mp4")
     sure, buyut = o["sure"], coz != "720p" or min(o["w"], o["h"]) < 0.9 * 720
     pyler = [p for p in dict.fromkeys(GPU_PYTHONLARI) if os.path.exists(p)]
+    anlar = None
+    if pyler and round(o["fps"]) == atlanan_kare.DONGU:
+        try:                            # süs: ölçülemezse kareler eskisi gibi eşit aralıklı gösterilir
+            if atlanan := atlanan_kare.bul(kaynak, kesmeler):
+                kes += ["--atlanan", ",".join(map(str, atlanan))]
+                anlar = atlanan_kare.anlar(o["kare"], atlanan, kesmeler)
+                notlar.append(f"saniyede bir takılma düzeltildi: {len(atlanan)} adım")
+        except (OSError, ValueError) as exc:
+            notlar.append(f"atlanan kareler aranamadı: {type(exc).__name__}: {exc}"[:160])
     netlik = (["--yuz-net"] if yuz_netlik_acik() else []) + (["--hareket-net"] if hareket_netlik_acik() else []) if gercekci else []
     adaylar = []                    # (ad, ek adımları var mı, komut)
     if buyut:
@@ -593,7 +603,7 @@ def altmis_fps(kaynak: str, coz: str, klasor: str, calistir, notlar, kesmeler=()
         rc, cikti = calistir(cmd, 3600, None)
         gecen = time.time() - bas
         if rc == 0 and _altmis_mi(out, sure):
-            derece, olcum = _buyutme_sapmasi(kaynak, out, o, ad, notlar, _serbest_yerler(klasor) if "--doku" in cmd else None)
+            derece, olcum = _buyutme_sapmasi(kaynak, out, o, ad, notlar, _serbest_yerler(klasor) if "--doku" in cmd else None, anlar)
             cikti += f"\nBUYUTME_SN={gecen:.0f},{time.time() - bas - gecen:.0f}"
             if derece > (0 if ekli and yeter() else 1):         # yalnız ayrıntı değiştiyse düz büyütmeye düşmek daha da bulanık yapardı
                 sapan = ad, ekli
@@ -859,7 +869,9 @@ def kurgula(k: Kurgu, satirlar, metinler, yer: oa.Yerlesim, hizalar, out: str, c
         except Exception as exc:        # açılış süstür: video başından başlayarak çıkar
             bas = None
             notlar.append(f"UYARI: sonu başta gösteren açılış yapılamadı ({type(exc).__name__}: {str(exc)[:120]})")
-    altyazi_stili.yaz(kelimeler, w, h, k.imza, yer.sure + (bas.sn if bas else 0), ass, k.stil, k.renk, dil, k.abone, k.yorum, **({"kayma": bas.sn} if bas else {}))
+    degisen = [*kesmeler, *(x * yer.uzatma for a in k.ara_anlari or () for x in a)]     # sahne kesmeleri, ara çekimin başı ve sonu
+    altyazi_stili.yaz(kelimeler, w, h, k.imza, yer.sure + (bas.sn if bas else 0), ass, k.stil, k.renk, dil, k.abone, k.yorum,
+                      kesmeler=[x + (bas.sn if bas else 0) for x in degisen], **({"kayma": bas.sn} if bas else {}))
     notlar.append(f"altyazı: {k.stil}")
     ok, bilgi = son_kodla(k.goruntu, ses_wav, ass, w, h, yer, out, calistir, gorunum_suzgeci(k.prompt, w, h), basa_don, bas)
     if not ok:

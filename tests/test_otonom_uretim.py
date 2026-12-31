@@ -1074,7 +1074,7 @@ def test_uctan_uca_60fps_ve_kesilmeyen_son(tmp_path, monkeypatch):
     for ek in ("", ".kapak.jpg", ".srt"):                      # işin önceki senaryosundan kalan video
         (tmp_path / f"otonom_42_720p60.mp4{ek}").write_bytes(b"eski" + ek.encode())
     imzalar, yaz = [], u.altyazi_stili.yaz
-    monkeypatch.setattr(u.altyazi_stili, "yaz", lambda *a: imzalar.append((a[3], *a[9:])) or yaz(*a))
+    monkeypatch.setattr(u.altyazi_stili, "yaz", lambda *a, **k: imzalar.append((a[3], *a[9:])) or yaz(*a, **k))
     s = _kostur(tmp_path, monkeypatch, [5.2, 5.4])
     assert s["ses_ok"], s["notlar"]
     eski, = tmp_path.glob("otonom_42-eski-*_720p60.mp4")
