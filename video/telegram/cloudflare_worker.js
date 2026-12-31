@@ -33,7 +33,7 @@ import { gorunumKomutu, kapakGeldi, kapakZamanlayici, imzaYaniti } from "./gorun
 import { YONTEM_IZI, yontemBilgisi } from "./yontem.js";
 import { cizgiTohumu, GERCEKLIK, hamleCekirdegi, HAMLELER, KALIPLAR, karisikKonu, karistir, sartliIsler, tarzTohumu, tohumKonu, YALIN_KONU } from "./konu.js";
 import { ayirtEden, gercekcilestir, GERCEKCILIK_KURALLARI, gercekciMi, gercekGok, gercekRenkli, giysiRengi, gokIstendi, gokMaddesi, havasizdaAcan, sadeUfuk, gunessiz, kapaliGok, tarzIsigi, ufuksuz, yeraltiGok, yuzIsigi } from "./gercekcilik.js";
-import { adsizYavru, ANLASILIR, ANLASILIR_KURALLARI, anlasilirSatiri, dostaVuran, havasizdaAcar, kurtarilmayan, renksiz, sozuBitir, tersineKurtaran, yeriDegisen } from "./anlasilir.js";
+import { adsizYavru, ANLASILIR, ANLASILIR_KURALLARI, anlasilirSatiri, dostaVuran, havasizdaAcar, kurtarilmayan, olmayanUcurum, renksiz, sozuBitir, tersineKurtaran, yeriDegisen } from "./anlasilir.js";
 import { adiylaAnilan, esyaDurusu, isiKarisan, degisenHal, tekHayvanAdi, yanOzelAdi, finaliKoru, tekElden, bosunaIceri, direksiyonda, surusSatiri, elindekiNesne, buharsizNefes, duzgunTarif, yasliAdam, tekMalzeme, dinenHava, aletiGorunmeyen, ipucuGecKalan, ipucuGorunmeyen, ipucuSatiri, izleneniCevir, esyaninAdi, geriGelen, bacakKadraji, tarzKopyasiz, tekMercek, yatanYer, sayiliCogul, dusmusHali, yonsuzDuran, kisitliKonu, yansiyanIsik, verilenParca, hayvaninAdi, guvertede, hayvanEsyasi, hayvanKadraji, ipliksiz, kamerasiz, kimyasalli, kirilanEsya, kisisiDusen, MANTIK_KURALLARI, parcaPlani, sonukLamba, devKaldiran, sariliUcan, sorulupGorunmeyen, takiliCark, yananLamba, yanindaOlan } from "./mantik.js";
 import { CIZGI_DUNYASI, CIZGI_KONUSU, cizgiDunyasi, cizilenMi, dokuMaddesi, gorunumAnahtarlari, gorunumKurali, tarzAdaylari, tarzAgirligi, TARZLAR, turler, TURLER, turuOlur, yabanciDoku } from "./tarz.js";
 import { GERCEK_FINALI, GERCEK_KISI_YER, GERCEK_NOTU, GERCEK_SONU, GERCEK_SURE, gercekBasamak, gercekGorunum, gercekMetni, gercekOlay, gercekSorusu, olguyaUydur, siradakiOlaylar, uydurma } from "./gercek.js";
@@ -1669,7 +1669,7 @@ function anaNesne(nesne, karakter, konu = "", sahneler = []) {
   if (!ad || kelimeSay(ad) > 4 || kelimeSay(tarif) < 5 || new RegExp(`\\b${son}\\b`, "i").test(tarifBasi(karakter))) return null;
   // "The torn sail cloth" ikinci sahnede "the cream canvas" diye anılıyor, tarif o sahneye yazılmıyordu: kahramanın giymediği renkli kumaş eşyanın kendisidir.
   const kumas = tarif.match(KUMASI)?.[0], aranan = new RegExp(`\\b${son}(?:e?s)?\\b${kumas && !new RegExp(`\\b${kumas}\\b`, "i").test(karakter) ? `|\\bthe\\s+(?:[\\w-]+\\s+)?${kumas}\\b` : ""}`, "i");
-  return { geciyor: (x) => aranan.test(x), cumle: `Key object: the ${ad}, ${tarifKisalt(tarif, EK_TARIF_MAX).replace(/^(A|An|The|One|Two|Three|Four|Several)\b/, (a) => a.toLowerCase())}` };
+  return { geciyor: (x) => aranan.test(x), cumle: `Key object: the ${ad}, ${tarifKisalt(tarif, EK_TARIF_MAX).replace(/^(?:A|An|The|One|Two|Three|Four|Several|(?![A-Z][a-z]*(?:ish|ese|ian|an|ic|eek|ench|utch|iss)\b)[A-Z][a-z]+)\b/, (a) => a.toLowerCase())}` };
 }
 // Mekân tarifi de her sahneye eklenir: sahne içeri girer ama tarif yalnız dışarıyı anlatırsa olay dışarıda çizilir.
 // "The corridor of trees" ve "climbs toward the attic hatch" dışarıdadır.
@@ -2575,7 +2575,7 @@ const YUZE_SIGAR = /\b(?:steering\s+wheel|seat\s?belt|dashboard|cockpit|needle|t
 const AGIR_IS = /\b(?:push|shov|haul|heav|drag|stack|row(?=s|ing)|climb|dig|shovel|chop|strik|swing|carr(?=y|i))\w*\b/i;
 const OZNEYLE = "^(?:(?!(?:he|she|it|they|the)\\b)[^.]{0,60}?,\\s+)?(?:he|she|it|they|the\\s+(?:[\\w-]+\\s+){1,4}?)\\s*(?:(?:now|still|finally|suddenly|\\w+ly)\\s+){0,2}";
 // "slips and falls, eyes wide", "dismounts the horse": yazarın yüz çekiminde beden kadrajdan çıkar. "falls asleep", "slips the key into the lock", "spins the dial" yerinde yapılır.
-const BUTUN_BEDEN = new RegExp(`${OZNEYLE}(?:slip(?!s\\s+(?:(?:on|off)\\s+(?:the|an?|his|her)\\s+(?:[\\w-]+\\s+)?(?:coat|jacket|gloves?|shoes?|boots?|ring|hat|glasses|helmet|mask)|the|an?|his|her|into)\\b)|fall(?!s\\s+(?:asleep|silent|still|quiet|in\\s+love)\\b)|hang(?=s\\s+(?:from|on|onto|by|over)\\b)|danc|spin(?!s\\s+(?:the|an?|his|her)\\b)|kick|jump|leap|vault|tiptoe|dismount|somersault|collaps|step(?=s\\s+(?:back|over|onto|into|off|forward|aside|out|down|up)\\b)|cross(?=es\\s+the\\b))\\w*\\b`, "i");
+const BUTUN_BEDEN = new RegExp(`${OZNEYLE}(?:slip(?!s\\s+(?:(?:on|off)\\s+(?:the|an?|his|her)\\s+(?:[\\w-]+\\s+)?(?:coat|jacket|gloves?|shoes?|boots?|ring|hat|glasses|helmet|mask)|the|an?|his|her|into)\\b)|fall(?!s\\s+(?:asleep|silent|still|quiet|in\\s+love)\\b)|hang(?=s\\s+(?:from|on|onto|by|over)\\b)|danc|spin(?!s\\s+(?:the|an?|his|her)\\b)|kick|jump|leap|lung(?=e)|vault|tiptoe|dismount|somersault|collaps|step(?=s\\s+(?:back|over|onto|into|off|forward|aside|out|down|up)\\b)|cross(?=es\\s+the\\b))\\w*\\b`, "i");
 const govdeIsi = (metin) => {
   const ilk = (cumlele(metin)[0] || "").replace(/\b(?:the|his|her|its|\w+ed|\w+y)\s+bolts\b/gi, "it");
   if (/\b(?:legs?|boots?|feet|heels)\s+(?:\w+ly\s+)?[a-z]+ing\b/i.test(ilk)) return true; // "strain against the gate, legs digging into the stone"
@@ -4289,6 +4289,8 @@ async function hikayeOku(env, konu, hikaye, tarz, iz, butce) {
   if (vuran && !dolu("olmaz")) x.olmaz = `"${vuran}" Kahraman dost olacağı canlıya vurmaz, bedeninden parça koparmaz: ona yemek, ilaç ya da sıcak bir el uzatır, batan dikeni çıkarır, sıkıştığı yeri açar.`;
   const baskaYer = gercek ? null : yeriDegisen(konu, hikaye.sahneler);
   if (baskaYer && !dolu("olmaz")) x.olmaz = `"${baskaYer.soz}" Filmin hiçbir sahnesinde böyle bir yer yok: söz, gördüğümüz canlıyı başka yere koymaz, durduğu yeri söyler.`;
+  const ucurum = gercek ? "" : olmayanUcurum(konu, hikaye.sahneler);
+  if (ucurum && !dolu("olmaz")) x.olmaz = `"${ucurum}" Bu yerde uçurum yok: tehlike o yerin kendisinden gelir (dik yokuş, kaygan taş, devrilen yük, daralan zaman).`;
   const yavru = gercek ? "" : adsizYavru(konu, hikaye.sahneler);
   if (yavru && !dolu("olmaz")) x.olmaz = `"${yavru}" Hangi hayvanın yavrusu olduğu hiç söylenmiyor: her sahnede türüyle anılır ("yavru keçi", "eşeğin yavrusu").`;
   x.soru = DIZI_BOLUMU.test(konu) || SECIMLI.test(konu) ? "" : sorulupGorunmeyen(hikaye.sahneler[0].seslendirme, hikaye.sahneler.map((s) => tekSatir(s.olay)));

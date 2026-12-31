@@ -1038,3 +1038,10 @@ test("posta çantası insan boyunda değildir, \"pale, dusty blue\" gök başka 
   assert.match(a.metin, /Key object: the leather mail bag, a heavy, dark brown leather mail bag with brass buckles and worn edges\./);
   assert.match(a.sahneler[1].prompt, /Elsewhere, in the dry creek bed, under a pale dusty blue sky/);
 });
+
+test("ana nesnenin tarifi cümlenin ortasında küçük harfle başlar, özel sıfat büyük kalır; ileri atılan kahraman yüz çekiminde kalmaz", () => {
+  const film = (nesne, iki = "He braces both feet against the stone rim, shoulders tense. Medium wide shot, 35mm lens") => olc({ ...paket({ dunya: "A dry village yard with a round stone well on the left and a low mud wall on the right. Soft daylight", nesne }), sahneler: [`He lifts ${nesne.ad} from the ground. Medium wide shot, 35mm lens`, iki, `He sets ${nesne.ad} down beside the well. Medium wide shot, 35mm lens`].map((x, i) => ({ yer: "", ara: "", seslendirme: paket().sahneler[i].seslendirme, prompt: x })) }, "macera", "Yaşlı köylü kuyunun başında bekler");
+  assert.match(film({ ad: "the old net", tarif: "Coarse, tan-colored rope mesh, frayed at the edges" }).metin, /Key object: the old net, coarse, tan-colored/);
+  assert.match(film({ ad: "the old carpet", tarif: "Turkish wool weave, deep red with a frayed edge" }).metin, /Key object: the old carpet, Turkish wool/);
+  assert.match(film({ ad: "the old net", tarif: "a coarse tan rope mesh, frayed at the edges" }, "The elderly man lunges forward, both of his arms wrapped around the leather reins. Close-up of the face, handheld shot").sahneler[1].prompt, /medium wide shot, handheld/i);
+});

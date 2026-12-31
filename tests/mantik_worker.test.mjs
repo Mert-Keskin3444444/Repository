@@ -348,6 +348,9 @@ test("koşan bacak ve binilen bisiklet göğüsten kesilmez: bel üstü çekim d
   assert.equal(bacakKadraji("She runs up the stairs, legs driving, boots striking the steps. Waist-up medium shot, tracking shot."), "She runs up the stairs, legs driving, boots striking the steps. Medium wide shot, tracking shot.");
   assert.equal(bacakKadraji("The girl rides the small bicycle through the door. A waist-up medium shot."), "The girl rides the small bicycle through the door. A medium wide shot.");
   for (const x of ["He swims, legs kicking hard. Medium shot.", "The bicycle stands by the wall. Medium shot.", "He steers the boat past a horse. Waist-up medium shot.", "The heels of his hands sliding along the rope. Waist-up medium shot.", "He rides the bicycle downhill. Close-up of the face.", "He runs, boots pounding the road. A full-body tracking shot."]) assert.equal(bacakKadraji(x), x);
+  // Filmin cevabı atın sarılı ayağıysa ayak karede olmalı (102. deneme); ayağı dizine alıp bağlayan çömelmiş kahraman ve sarılı el kalır.
+  assert.equal(bacakKadraji("He walks beside the horse, the old burlap strips now securely tied to the hooves. The grandson sits safely in the saddle. Waist-up medium shot."), "He walks beside the horse, the old burlap strips now securely tied to the hooves. The grandson sits safely in the saddle. Medium wide shot.");
+  for (const x of ["He kneels, a cloth wrapped around the horse's hoof. Waist-up medium shot.", "The rope is tied to the post. Waist-up medium shot.", "A bandage is wrapped around his hand. Waist-up medium shot."]) assert.equal(bacakKadraji(x), x);
 });
 
 test("yanan ahırdan çıkan çiftçi: çimende dönüp ahıra bakan sahne dışarıdadır, kopyalanan tarz satırı bir kez geçer, atın yelesinden boş göz kalmaz", () => {
