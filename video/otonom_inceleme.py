@@ -21,7 +21,7 @@ KAPI_SAHNE = 4                      # iki resim
 ANLAR = (.15, .5, .85)              # sahnenin başı, ortası, sonu
 HUCRE = {True: (360, 640), False: (512, 288)}
 KALITE = "7"                        # göze 4 ile aynı, üçte bir küçük (~0,4 MB): botun 10 ms işlemci hakkı okumaya yetsin
-NOT = re.compile(r"UYARI|DİKKAT|geçiremediği|yeniden çizildi|^klonladığın ses kullanılamadı")
+NOT = re.compile(r"UYARI|DİKKAT|geçiremediği|yeniden çizildi|^bot kapattı|bot tarifi sadeleştirdi|^klonladığın ses kullanılamadı")
 
 
 def sure_olc(video: str) -> float:

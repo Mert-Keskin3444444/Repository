@@ -42,6 +42,7 @@ import otonom_konusma  # noqa: E402
 import otonom_kurgu as kurgu_  # noqa: E402
 import otonom_render as render  # noqa: E402
 import otonom_renk as renk  # noqa: E402
+import otonom_sadelestir  # noqa: E402
 import otonom_yerel as yerel  # noqa: E402
 from otonom_ayni import giysi_hafizasi  # noqa: E402
 from otonom_acik import acik_hafizasi  # noqa: E402
@@ -169,9 +170,10 @@ def kareleri_cizdir(cmd: list[str], sonuc: str, sure: int, calistir, notlar) -> 
     return False, cikti
 
 
-def sahne_kareleri(prompt, dikey, tohum, klasor, calistir, notlar, referans: str = "", foto: str = "") -> str | None:
+def sahne_kareleri(prompt, dikey, tohum, klasor, calistir, notlar, referans: str = "", foto: str = "", sozler=None, ana: int | None = None, atla=()) -> str | None:
     """Bütün sahnelerin ilk karesini tek ana görselden çizer; sonuç JSON'unun yolu. Olmazsa None: iş düşmez.
-    referans: dizinin saklanan kahraman görseli; varsa ana görsel ona bakılarak çizilir. Yoksa Mert'in gönderdiği fotoğrafa (foto) bakılır."""
+    referans: dizinin saklanan kahraman görseli; varsa ana görsel ona bakılarak çizilir. Yoksa Mert'in gönderdiği fotoğrafa (foto) bakılır.
+    sozler: sahnelerin anlatımı; verilirse geçmeyen kare botun sade tarifiyle bir daha denenir (otonom_sadelestir; ana ve atla da onundur)."""
     if not os.path.isfile(referans):
         referans = foto
     sonuc = os.path.join(klasor, "kareler.json")
@@ -190,14 +192,16 @@ def sahne_kareleri(prompt, dikey, tohum, klasor, calistir, notlar, referans: str
         # Gerçek fotoğraf modeli, yakından çizilen yüzler ve eller sahne başına süreyi uzattı. Kesilen adımın bütün kareleri gider; --sure ile
         # program sınıra yaklaşınca yeni deneme yapmaz.
         gecici, sure = sonuc + ".yarim", 1200 + 150 * len(prompt.split("|||"))
-        cizildi, cikti = kareleri_cizdir([os.path.join(GORSEL_ENV, "bin/python"), str(KOK / "otonom_kareler.py"), "--prompt", prompt,
-                                          "--en", str(w), "--boy", str(h), "--tohum", str(tohum), "--klasor", os.path.join(klasor, "kareler"), *son_kare,
+        komut = [os.path.join(GORSEL_ENV, "bin/python"), str(KOK / "otonom_kareler.py"), "--en", str(w), "--boy", str(h)]
+        cizildi, cikti = kareleri_cizdir([*komut, "--prompt", prompt, "--tohum", str(tohum), "--klasor", os.path.join(klasor, "kareler"), *son_kare,
                                           *(["--foto" if referans == foto else "--referans", referans] if os.path.isfile(referans) else [])],
                                          gecici, sure, calistir, notlar)
         if cizildi:
             cizim = json.loads(Path(gecici).read_text(encoding="utf-8"))
             Path(gecici).write_text(json.dumps({**cizim, "iz": iz}), encoding="utf-8")
             os.replace(gecici, sonuc)
+            if sozler is not None:
+                cizim = otonom_sadelestir.kapat(sonuc, prompt, komut, tohum, calistir, notlar, HF_ORTAM, sozler, ana, atla) or cizim
             puan, yeni = cizim["benzerlik"], cizim.get("yeni_yer") or []
             ayrinti = cizim.get("ayrinti") or []
             ayni = [p for i, p in enumerate(puan) if not any(yeni[i:i + 1] + ayrinti[i:i + 1])]     # yeni yerde ve ayrıntıda tam kadraj puanı ölçü değil
@@ -281,11 +285,11 @@ def _modelleri_onden_oku(kareler: str, bitti: threading.Event, sonraki) -> None:
 
 
 def goruntu_uret(prompt, parca, dikey, is_id, tohum, py, klasor, calistir, notlar, dizi=None, ana=None, sesi_bekle=lambda: None,
-                 konusma=(), foto: str = "") -> list[str]:
+                 konusma=(), foto: str = "", sozler=()) -> list[str]:
     """Sahne kareleri + video parçaları; ilk deneme düşerse ikinci deneme yalnız eksik parçaları üretir. Olmazsa boş liste.
     Parçaları Kandinsky çizer (MERT_VIDEO_MODEL=wan kapatır); kurulu değilse, kart küçükse, sahne karesi yoksa ya da düşerse iş Wan ile sürer.
     sesi_bekle: aynı anda okunan sesin bitmesini bekler; Kandinsky (tepe 44 GB) ses modeliyle aynı karta sığmaz, çizime ses bitince başlar.
-    konusma: ekranda konuşulan parçalar (otonom_kandinsky.isler_yap). foto: kahramanın fotoğrafı (otonom_foto)."""
+    konusma: ekranda konuşulan parçalar (otonom_kandinsky.isler_yap). foto: kahramanın fotoğrafı (otonom_foto). sozler: ana sahnelerin anlatımı."""
     baska = kandinsky.acik() and kandinsky.hazir()
     cok_sahneli = len(set(render.parca_promptlari(prompt, parca))) > 1
     kare_ister = cok_sahneli or baska or bool(foto) # 5 sn'lik videoda ortak görsel gerekmez, ama Kandinsky karesiz başlayamaz, fotoğraftaki kahraman da yalnız kareyle taşınır
@@ -311,7 +315,10 @@ def goruntu_uret(prompt, parca, dikey, is_id, tohum, py, klasor, calistir, notla
     if kare_ister:
         render.ilerleme_bildir("1/2 Görüntü: ortak ana görsel ve sahne kareleri çiziliyor")
         try:
-            kareler = sahne_kareleri(prompt, dikey, tohum, klasor, calistir, notlar, dizi_gorseli(dizi), foto)
+            # Konuşan kişinin sahnesi sadeleşmez: dudağı sürülecek yüz bu tarifle kadraja geliyor
+            konusulan = {s for s, x in zip(render.parca_sahneleri(len(render.sahnelere_ayir(prompt)[:ana]), len(konusma)), konusma) if x}
+            kareler = sahne_kareleri(prompt, dikey, tohum, klasor, calistir, notlar, dizi_gorseli(dizi), foto, sozler, ana, konusulan)
+            prompt = otonom_sadelestir.sade_metin(prompt, _kare_kaydi(klasor) if kareler else {})
         finally:
             kareler_bitti.set()
             with kilit:
@@ -1030,9 +1037,10 @@ def uret_video(is_id: str, prompt: str, seslendirme: str, sure: int, res: str, t
     with ThreadPoolExecutor(1) as havuz:
         ses_isi = havuz.submit(seslendir, max(0, gpu_sayisi() - 1)) if _paralel_ses_olur() else None
         parcalar = goruntu_uret(" ||| ".join([prompt, *(p for _, p in aralar)]), parca + len(aralar), dikey, is_id, tohum, py, klasor,
-                                calistir, notlar, dizi, parca, sesi_bekle, konusma, foto)
+                                calistir, notlar, dizi, parca, sesi_bekle, konusma, foto, metinler)
     if not parcalar:
         return sonuc
+    prompt = otonom_sadelestir.sade_metin(prompt, _kare_kaydi(klasor))
     sonuc["parcalar"] = parcalar + [p + ek for p in parcalar for ek in (".son.png", ".cube", ".ses.wav")]
     parcalar, aralar = parcalar[:parca], [(no, p) for (no, _), p in zip(aralar, parcalar[parca:])]
     if aralar:

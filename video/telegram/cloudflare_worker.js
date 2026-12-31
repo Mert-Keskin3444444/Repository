@@ -19,6 +19,7 @@ import { paylasIstegi } from "./paylas.js";
 import { trendKomutu } from "./trend.js";
 import { filmKomutu, filmZamanlayici } from "./film.js";
 import { secimKomutu, secimZamanlayici } from "./etkilesim.js";
+import { kapatIstegi } from "./kendi_kapat.js";
 import { dilIstegi, surumBedeli, surumDilleri, surumKomutu, surumSuruyor } from "./dil.js";
 import { diziBaslat, diziKomutu, diziYaniti } from "./dizi.js";
 import {
@@ -6715,7 +6716,7 @@ export default {
     if (site) return site;
     const onarim = await onarimIstegi(request, env, { guncellemeIsle, tgCall, zamanla: this?.scheduled?.bind(this) });
     if (onarim) return onarim;
-    if (["/kuyruk_api", "/kuyruk_api/done", "/kuyruk_api/dil", "/kuyruk_api/sesim", "/kuyruk_api/foto", "/kuyruk_api/muzik"].includes(reqUrl.pathname)) {
+    if (["/kuyruk_api", "/kuyruk_api/done", "/kuyruk_api/dil", "/kuyruk_api/sahne", "/kuyruk_api/sesim", "/kuyruk_api/foto", "/kuyruk_api/muzik"].includes(reqUrl.pathname)) {
       // Mert'in sesi, fotoğrafı ve müziği yalnız geçerli anahtarla verilir: eski anahtar sızdığı için yenilenmiş olabilir
       if (!podMu(env, request) || (/\/(?:sesim|foto|muzik)$/.test(reqUrl.pathname) && request.headers.get("x-mert-key") !== env.RUNPOD_API_KEY)) {
         return new Response(JSON.stringify({ ok: false, error: "unauthorized" }), {
@@ -6742,6 +6743,7 @@ export default {
       if (reqUrl.pathname === "/kuyruk_api/sesim" && request.method === "POST") return new Response(null, { status: (await sesimOrnegi(panelOrtami(env, env.TELEGRAM_USER_ID), reqUrl.searchParams.get("ses"), request)) ? 204 : 502 });
       if (reqUrl.pathname === "/kuyruk_api/foto" && request.method === "GET") return fotoDosyasi(env, tgCall, reqUrl.searchParams.get("dosya"));
       if (reqUrl.pathname === "/kuyruk_api/muzik" && request.method === "GET") return muzigimDosyasi(panelOrtami(env, env.TELEGRAM_USER_ID), reqUrl.searchParams.get("id"));
+      if (reqUrl.pathname === "/kuyruk_api/sahne" && request.method === "POST") return Response.json(await kapatIstegi(panelOrtami(env, env.TELEGRAM_USER_ID), await request.json().catch(() => null)).catch(() => ({ ok: false, hata: "yazılamadı" })));
       if (reqUrl.pathname === "/kuyruk_api/dil" && request.method === "POST") return new Response(JSON.stringify(await dilIstegi(panelOrtami(env, env.TELEGRAM_USER_ID), await request.json().catch(() => null)), tamHarfli), { headers: { "Content-Type": "application/json" } });
       if (reqUrl.pathname === "/kuyruk_api/done" && request.method === "POST") {
         const body = await request.json().catch(() => ({}));
