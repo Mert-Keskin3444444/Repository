@@ -17,6 +17,7 @@ import argparse, atexit, importlib.util, math, os, queue, subprocess, sys, threa
 from fractions import Fraction
 import cv2, numpy as np, torch
 from torch.nn import functional as F
+import atlanan_kare
 
 RIFE_REPO = os.environ.get("RIFE_REPO", "/workspace/apps/Practical-RIFE")
 MODEL_ROOT = os.environ.get("RIFE_MODELS", "/workspace/apps/rife_models")
@@ -181,6 +182,7 @@ def main():
     p.add_argument("--sahne", type=float, default=0.2, help="Sahne kesmesi eşiği (0 kapatır)")
     p.add_argument("--kesmeler", default="", help="Bilinen sahne başlangıçları (kaynak kare no, virgülle): benzer sahneler "
                                                   "arasındaki kesmeyi --sahne eşiği kaçırıp iki sahneyi karıştırıyordu")
+    p.add_argument("--atlanan", default="", help="Modelin kare atladığı adımlar (kaynak kare no, virgülle; atlanan_kare.py): iki kat uzun gösterilir")
     p.add_argument("--fp32", action="store_true", help="GPU'da fp16 yerine fp32 (daha yavaş, neredeyse aynı)")
     p.add_argument("--crf", type=int, default=18); p.add_argument("--preset", default="medium")
     p.add_argument("--ses", default=None, help="Sesin alınacağı dosya (varsayılan: --video)")
@@ -265,15 +267,18 @@ def main():
         return F.pad(x.float() / 255., (0, pw - w, 0, ph - h))
 
     t0 = time.time(); oran = src / dst  # çıkış karesi başına kaynak kare ilerlemesi
+    atlanan = [int(k) for k in a.atlanan.split(",") if k]
+    anlar = atlanan_kare.anlar(n, atlanan, kesmeler) if atlanan and n > 0 else []
+    an = lambda k: anlar[k] if k < len(anlar) else k        # kaynak karesinin videodaki anı     # noqa: E731
     j = 0; i = 0; uretilen = 0; kesme = 0
     f0 = rq.get(); f1 = rq.get(); I0 = None
     toplam = math.ceil(n * dst / src) if n > 0 else None
     sl = [16 / scale, 8 / scale, 4 / scale, 2 / scale, 1 / scale]
     while f0 is not None:
-        # i ile i+1 arasına düşen çıkış kareleri: i <= j*oran < i+1  (t artan sırada)
+        # i ile i+1 arasına düşen çıkış kareleri: an(i) <= j*oran < an(i+1)  (t artan sırada)
         ts = []
-        while j * oran < i + 1 and (toplam is None or j < toplam):
-            ts.append(float(j * oran - i)); j += 1
+        while j * oran < an(i + 1) and (toplam is None or j < toplam):
+            ts.append(float((j * oran - an(i)) / (an(i + 1) - an(i)))); j += 1
         if f1 is None:  # son kare: süreyi kaynakla eşitlemek için tekrar
             for _ in ts: wq.put(f0)
             break

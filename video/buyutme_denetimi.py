@@ -10,6 +10,7 @@ indirmiyor. Arşivdeki dokuz videonun hiçbirinde yanlış alarm yok; 30 saniyel
 çevrilen Çakıl'da iki sahnenin karışması karenin ışığını 4,4 basamak oynatıyor: o sınır bunun üstündedir."""
 from __future__ import annotations
 
+import bisect
 import math
 import subprocess
 from fractions import Fraction
@@ -55,15 +56,21 @@ def _cevre(x, sec):
     return sec(sec(p[:, :, :-2], p[:, :, 1:-1]), p[:, :, 2:])
 
 
-def denetle(kaynak: str, cikti: str, kaynak_fps: float, fps: int, yatay: bool = False, serbest: dict | None = None) -> tuple[int, str]:
+def denetle(kaynak: str, cikti: str, kaynak_fps: float, fps: int, yatay: bool = False, serbest: dict | None = None, anlar=None) -> tuple[int, str]:
     """(derece, ölçüm): 0 sağlam, 1 yalnız ayrıntı bozuk (bulanık ya da gürültülü), 2 görüntü, renk ya da ışık başka.
     serbest: {kaynağın karesi: [(sol, üst, sağ, alt) 0..1]}; kimliği portresine döndürülen başlar (doku_tazele). Siyah saç kır saça döner,
-    orada ışık ve renk kaynağınkiyle kıyaslanmaz; ayrıntı yine ölçülür."""
+    orada ışık ve renk kaynağınkiyle kıyaslanmaz; ayrıntı yine ölçülür. anlar: kaynak karelerinin çıktıdaki anı, kaynak karesi cinsinden
+    (atlanan_kare.anlar); yoksa kareler eşit aralıklıdır."""
     en, boy = (UZUN, KISA) if yatay else (KISA, UZUN)
     k, c = _yerler(kaynak, en, boy), _yerler(cikti, en, boy)
     adim = Fraction(kaynak_fps).limit_denominator(1001) / fps         # RIFE ile aynı: çıkan j. kare kaynakta j * adim'da
-    a = np.minimum([math.floor(j * adim) for j in range(len(c))], len(k) - 1)
-    b = np.minimum([math.ceil(j * adim) for j in range(len(c))], len(k) - 1)
+    if anlar:
+        a = np.array([bisect.bisect_right(anlar, j * adim) - 1 for j in range(len(c))])
+        b = np.minimum(a + np.array([anlar[min(i, len(anlar) - 1)] < j * adim for j, i in enumerate(a)]), len(k) - 1)
+        a = np.minimum(a, len(k) - 1)
+    else:
+        a = np.minimum([math.floor(j * adim) for j in range(len(c))], len(k) - 1)
+        b = np.minimum([math.ceil(j * adim) for j in range(len(c))], len(k) - 1)
     for j in range(len(c)) if serbest else ():
         for x0, y0, x1, y1 in serbest.get(int(a[j]), []) + serbest.get(int(b[j]), []):
             yer = (slice(3), slice(max(0, math.floor(y0 * c.shape[2])), math.ceil(y1 * c.shape[2])),

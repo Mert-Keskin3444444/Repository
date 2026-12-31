@@ -95,6 +95,7 @@ test("kar fırtınasında ve gecede tarzın güneşi, kırda pencere ışığı,
   assert.doesNotMatch(tarzIsigi(TARZLAR.tarih.gorsel, "A wide battlefield, grey sky"), /window/);
   // Fırtınalı kıyıda duygu tarzının sıcak ışığı göğün ışığıyla çelişir; içeride, lambanın yanında ve açık havada kalır.
   assert.match(tarzIsigi(TARZLAR.duygu.gorsel, "Stormy rocky coastline with black basalt stones. A heavy grey sky with driving rain. Dim, cool natural light"), /handheld movement, soft natural light, natural skin tones/);
+  assert.match(tarzIsigi(TARZLAR.duygu.gorsel, "Black basalt rocks and wet pebbles. The sky is a heavy, bruised charcoal grey. Dim, moody twilight light"), /soft natural light/);
   for (const d of ["Interior of a workshop, a stormy sky outside the window", "A stormy harbor under a heavy grey sky, warm lamps on the pier", "A quiet village garden in the afternoon", "A dark alley under a leaden sky at sunset", "A dark pine forest, blue sky above", "A dark pine forest under a pale sky", "A field, the sky above heavy stone walls"]) assert.equal(tarzIsigi(TARZLAR.duygu.gorsel, d), TARZLAR.duygu.gorsel, d);
   for (const d of ["Interior of a stone hall", "A camp by the river, a campfire burns"]) assert.equal(tarzIsigi(TARZLAR.tarih.gorsel, d), TARZLAR.tarih.gorsel);
   const TUNEL = "Interior of a dark concrete metro tunnel. The rising water lies on the left, the rusted iron valve stands on the right. Midnight, pitch black sky visible through a distant vent, heavy mist drifting through the air";
@@ -489,6 +490,9 @@ test("koşu kamerası yalnız koşanındır, sahipsiz gölge çizilmez, karın a
   assert.match(yaz("He pulls the grandson and the dog close on the bench, one arm around each of them", { kamera: "Medium wide shot, 35mm, tracking shot moving back in front of him at running speed" }).metin, /35mm, tracking shot, gentle push-in\./);
   assert.match(yaz("He kneels and claws at the ice, digging down into the snow").metin, /gentle push-in/);
   assert.match(yaz("He braces his trembling legs against the rock, straining to hold the rope").metin, /gentle push-in/); // fıçıyı tutan hamal koşu kamerasıyla çekilecekti
+  // Elinin altındaki işi yapan yerindedir; aynı fiiller yolda geçiyorsa (yön, bacak, adım) kamera kalır (denetim, #831).
+  for (const x of ["He strains to lift the heavy iron lid, jaw set", "She pours the hot tea with trembling hands", "He opens the letter slowly, eyes narrowed", "She stirs the soup, steam curling up", "He bends over the map, tracing the coast", "She shields the candle with one palm", "He tears the sealed envelope open", "She whispers to the dog, one hand on its collar", "He struggles to untie the frozen knot"]) assert.match(yaz(x).metin, /gentle push-in/, x);
+  for (const x of ["He strains against the wind from left to right toward the tower", "She raises the torch high, legs driving", "He opens the gate and bursts into the yard", "She shields her face, boots striking the ice", "He struggles to keep up with the horse", "He tears after the thief", "She lifts the hem of her coat. Her boots pound the snow"]) assert.match(yaz(x).metin, /at (?:running|walking) speed/, x);
   assert.match(yaz("He braces himself, sprinting through the falling rocks").metin, /at running speed/);
   assert.match(yaz("He climbs up the icy slope, shoulders heaving").metin, /moving back in front of him at walking speed, crisp detail/);
   // Tanınmayan fiilde kamera cümlesi olduğu gibi kalır: yanlışlıkla duran sahne, hızlı kameradan kötüdür (denetim, #784).

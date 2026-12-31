@@ -62,6 +62,10 @@ GERCEK_GUC = 0.3            # 9 adımın son üçü; bir fazlasında ağız kapa
 INSAN_EN_AZ = 0.003         # bulucu bir karede insanı kaçırırsa önceki çizimden taşınan yeri kullanılır; karenin bu kadarı da kalmadıysa insan çıkıp gitmiştir
 EL_UYUM = 0.75                          # çizilen elin kırpığı öncekine en az bu kadar benzemeli: duruş ve tutulan eşya aynı kalsın
 KAYAN = 18, 34                          # taşınan çizimin altındaki video bu kadar ton değiştiyse (parmak kapandı) o yer bırakılmaya başlar, bırakılır
+ESNEME = 2                              # akışın kendi titremesi esneme sayılmasın diye önce bu kadar yumuşatılır (yarım boyda piksel)
+# Demircinin kazağı ve önlüğü yarım saniyede dokusunun üçte ikisini yitirdi (7,4'ten 2,6'ya; duran duvar 2,2'den 1,8'e, 30 Aralık alz5c0g9): insan her
+# çizimde baştan, videonun yumuşak hâlinden çiziliyordu. Güvenle taşınan ve yenisinden belirgin keskin olan yerde önceki çizim kalır.
+KESKIN_GUVEN, KESKIN_ORAN = (0.35, 0.70), (1.03, 1.25)
 KUTU = 512                  # büyütülen başın çizildiği boy
 GURULTU, BAS_ADIM = (0.85, 0.96), 4     # başın çizimi videodakinin bu kadar gürültülüsünden başlar: yüz zaten oysa, kaymışsa (384'lük çizimde)
 # Kazana eğilen demirci 0,96'da başını kaldırıp portresi gibi kameraya baktı (yüz eninin %22'si), 0,85'te eğik ve önüne bakar kaldı (%3; 30 Aralık)
@@ -154,24 +158,35 @@ def _yuz_yerleri(b) -> list[tuple]:
 
 def _agiz_goz(kareler, yuzler, a: int, zincir):
     """_zincir'in güveni: çizilen a karesinden sonra açılan, kapanan, dönen ağız ve gözün değişen yerinde düşer. Ölçülen, taşınan karenin
-    videodakinden kaç ton ayrıldığı; soluk yüzde aynı değişim daha az ton tutar."""
+    videodakinden kaç ton ayrıldığı; soluk yüzde aynı değişim daha az ton tutar. Bu karedeki göze de, a'daki gözün bu karede düştüğü yere de bakılır:
+    kalkan başta akış geride kalınca a'nın gözleri alına konuyor, dört göz görünüyordu (30 Aralık, alz5c0g9, 11,4. saniye)."""
     import cv2
     for i, w, g in zincir:
-        g = g.astype(np.float32)
+        kat, yerler = np.ones(g.shape, np.float32), []
         for x, y, rx, ry, pay in yuzler[i]:
+            yerler.append((x, y, rx, ry, pay, None))
+        for x, y, rx, ry, pay in yuzler[a]:
+            uzak = np.hypot((w[..., 0] - x) / rx, (w[..., 1] - y) / ry)
+            if (uzak < 1).any():
+                yy, xx = np.nonzero(uzak < 1)
+                yerler.append((float(xx.mean()), float(yy.mean()), rx, ry, pay, uzak))
+        for x, y, rx, ry, pay, uzak in yerler:
             s, bosluk = max(1, rx / 8), 1.5 * rx
             kesit = tuple(slice(max(0, int(m - r - bosluk)), max(0, int(m + r + bosluk) + 1)) for m, r in ((y, ry), (x, rx)))
             p, q = (k.astype(np.float32) for k in (kareler[i][kesit], _tasi(kareler[a], w[kesit]) if g[kesit].size else g[kesit]))
             if min(p.shape[:2]) < 3:
                 continue
             p, q = (cv2.GaussianBlur(k, (0, 0), s) - cv2.GaussianBlur(k, (0, 0), 5 * s) for k in (p, q))
-            yy, xx = np.ogrid[:p.shape[0], :p.shape[1]]
-            uzak = np.hypot((xx + kesit[1].start - x) / rx, (yy + kesit[0].start - y) / ry)
+            if uzak is None:
+                yy, xx = np.ogrid[:p.shape[0], :p.shape[1]]
+                uzak = np.hypot((xx + kesit[1].start - x) / rx, (yy + kesit[0].start - y) / ry)
+            else:
+                uzak = uzak[kesit]
             fark = np.abs(p - q).max(2) * np.clip(25 / (p[uzak < 1].std() + 1e-3), 1, 3) if (uzak < 1).any() else np.zeros(p.shape[:2], np.float32)
             fark = cv2.dilate(fark, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * round(2 * s) + 1,) * 2))
             fark = np.clip((cv2.GaussianBlur(fark, (0, 0), s) * pay - AGIZ_GOZ[0]) / (AGIZ_GOZ[1] - AGIZ_GOZ[0]), 0, 1)
-            g[kesit] *= 1 - fark * np.clip((1.3 - uzak) / 0.3, 0, 1)
-        yield i, w, g
+            kat[kesit] = np.minimum(kat[kesit], 1 - fark * np.clip((1.3 - uzak) / 0.3, 0, 1))
+        yield i, w, g.astype(np.float32) * kat
 
 
 def _yumusak(f, s: float = 1.5):
@@ -500,6 +515,26 @@ def _guc(x, o: float):
     return _boyla(_bul(_boyla(torch.cat([(p - a) ** 2, (a - b) ** 2], 1), kucuk), 3), x.shape[2:])
 
 
+def _keskini_kalsin(yeni, onceki, guven, bas, o: float):
+    """yeni çizim; önceki çizimden taşınan doku yenisinden belirgin keskin ve güvenliyse o yerde önceki kalır. bas: başların yeri, hep yenisi kullanılır:
+    başı portresiyle ayrı bir adım çizer, taşınan yüzde ifade eski kalırdı."""
+    eski, simdi = (_guc(x, o).sum(1, keepdim=True) for x in (onceki, yeni))
+    oran = ((eski + 1e-7) / (simdi + 1e-7)).sqrt()
+    pay = lambda x, sinir: ((x - sinir[0]) / (sinir[1] - sinir[0])).clamp(0, 1)               # noqa: E731
+    return yeni + _bul(pay(guven, KESKIN_GUVEN) * pay(oran, KESKIN_ORAN) * (1 - bas), 2 * o) * (onceki - yeni)
+
+
+def _bas_yerleri(kutular, e):
+    """Karedeki başların elipsleri (1, 1, h, w), 0..1. kutular: planın "kutular"ı, karenin eni ve boyu cinsinden."""
+    import torch
+    h, w = e.shape[2:]
+    yer, m = _izgara(e), e.new_zeros(1, 1, h, w)
+    for x0, y0, x1, y1 in kutular:
+        uzak = torch.hypot((yer[..., 0] / w - (x0 + x1) / 2) / (x1 - x0), (yer[..., 1] / h - (y0 + y1) / 2) / (y1 - y0)) * 2
+        m = m.maximum(((1.1 - uzak) / 0.2).clamp(0, 1)[:, None])
+    return m
+
+
 def _gucu_sinirla(x, guc, guven, o: float):
     """x'in dokusu, güvenilen yerde guc'ü geçmez; yeni açılan yerde de resmin geri kalanı kadar kısılır. (x, taşınacak güç)"""
     olan = _guc(x, o)
@@ -671,7 +706,7 @@ class _Tasima:
         i = int(np.flatnonzero(z["kareler"] == kare)[0])
         f = torch.from_numpy(z["kayma"][i]).to(cihaz).float().permute(2, 0, 1)[None] / 64
         olcek = boy[1] / (2 * f.shape[3])
-        g = torch.from_numpy(z["guven"][i]).to(cihaz).float()[None, None] / 255 * _esnemeyen(f / 2)       # değerler tam, ızgara yarım boyda
+        g = torch.from_numpy(z["guven"][i]).to(cihaz).float()[None, None] / 255 * _esnemeyen(_bul(f / 2, ESNEME))       # değerler tam, ızgara yarım boyda
         f = _boyla(f, boy) * olcek
         return _izgara(f) + f.permute(0, 2, 3, 1), _boyla(g, boy)
 
@@ -1112,7 +1147,10 @@ def ciz(klasor: str, cihaz: str = "cuda", sure: float = SURE, boru=None) -> tupl
                         insan = insan if ikisi is None else ikisi if esleme is None else _kacani_ekle(ikisi, kalan, olcek)
                     if insan is not None:
                         # Teni gerçek renge ilk çizim döndürür. Sonrakiler onun ışığında kalır: yoksa mont her çizimde biraz daha soluyordu
-                        yeni = yeni if esleme is None else _isigi_uydur(yeni, girdi, olcek).clamp(0, 1)
+                        if esleme is not None:
+                            yeni = _isigi_uydur(yeni, girdi, olcek).clamp(0, 1)
+                            kafa_yeri = _al(onceki[2][1][:, :1], yer).clamp(0, 1).maximum(_bas_yerleri(plan["kutular"].get(str(i), ()), e))
+                            yeni = _keskini_kalsin(yeni, tasinan, guven * m, kafa_yeri, olcek)
                         x, doku = (y + insan[1] * (yeni - y) for y in (x, doku))
                 onceki = i, doku, None if insan is None else (e, torch.cat([torch.zeros_like(insan[0]), insan[0]], 1)), guc
                 o = _resim(x)
