@@ -18,7 +18,7 @@ export async function kendiRaporu(env, simdi = Date.now()) {
   const gunler = (alistirma?.gunler || []).filter((g) => yeni(Date.parse(g.gun))), topla = (alan) => gunler.reduce((t, g) => t + (g[alan] || 0), 0);
   return {
     kod: { bitti: say("onarildi", "eklendi"), yapamadi: say("birakildi", "yetmedi"), geri: say("geri_alindi"), sirada: say("yeni", "deneniyor") },
-    video: { bakilan: videolar.length, kusurlu: videolar.filter((v) => Object.keys(v.k || {}).length).length, kusurlar, ders: inceleme?.ogren === false ? 0 : Object.keys(inceleme?.dersler || {}).length },
+    video: { bakilan: videolar.length, kapanan: videolar.reduce((t, v) => t + Object.values(v.p || {}).flat().length, 0), kusurlu: videolar.filter((v) => Object.keys(v.k || {}).length).length, kusurlar, ders: inceleme?.ogren === false ? 0 : Object.keys(inceleme?.dersler || {}).length },
     sohbet: takilmaSayisi({ takilan: ders?.takilan || [], dersler: ders?.dersler || [] }, simdi, RAPOR_GUN),
     alistirma: { soz: topla("n"), dogru: topla("dogru"), ogrendi: topla("ogrendi"), son: alistirma?.son || 0 },
   };
@@ -31,7 +31,7 @@ export function raporSatirlari({ kod, video, sohbet, alistirma }) {
     kod.bitti + kod.yapamadi + kod.geri + kod.sirada
       ? `🔧 Kodum: ${kod.bitti} işi bitirdim, ${kod.yapamadi} işi yapamadım${kod.geri ? `, ${kod.geri} değişikliğim geri alındı` : ""}${kod.sirada ? `, ${kod.sirada} iş sırada` : ""}.`
       : "🔧 Kodum: hata çıkmadı, bekleyen iş yok.",
-    video.bakilan ? `🎬 Videolar: ${video.bakilan} videoya baktım, ${video.kusurlu ? `${video.kusurlu} tanesinde kusur gördüm. En çok: ${sik.join(", ")}` : "kusur görmedim"}.${video.ders ? ` Şu an ${video.ders} ders uyguluyorum.` : ""}` : "🎬 Videolar: incelenecek yeni video çıkmadı.",
+    video.bakilan ? `🎬 Videolar: ${video.bakilan} videoya baktım, ${video.kusurlu ? `${video.kusurlu} tanesinde kusur gördüm. En çok: ${sik.join(", ")}` : "kusur görmedim"}.${video.kapanan ? ` ${video.kapanan} kusuru video bitmeden kendim düzelttim.` : ""}${video.ders ? ` Şu an ${video.ders} ders uyguluyorum.` : ""}` : "🎬 Videolar: incelenecek yeni video çıkmadı.",
     `💬 Sohbet: ${sohbet.takildi ? `${sohbet.takildi} kez takıldım` : "hiç takılmadım"}, ${sohbet.ders} söz öğrendim.${alistirma.soz ? ` Kendi alıştırmamda ${alistirma.soz} sözün ${alistirma.dogru} tanesini ilk seferde doğru anladım.` : ""}`,
   ];
 }
