@@ -156,11 +156,11 @@ test("yazarın yazdığı deneme konusu editörden geçer: dört aday yazılır,
   const [, sartsiz] = await groqla(yanit, () => takimKonusu(ENV({ YAZIM_NOTU: "yazar" }), "duygu", { ...ayar, deneme: undefined }));
   assert.ok(/farklı türde olsun/.test(sartsiz[0]) && /En çok iki kişi/.test(sartsiz[0]) && /İlham/.test(sartsiz[0]) && !/şart/.test(sartsiz[0].split("Şu eski")[0]), sartsiz[0]);
   const [, ucKisi] = await groqla(yanit, () => takimKonusu(ENV({ YAZIM_NOTU: "yazar" }), "macera", { ...ayar, takimTarz: "macera", deneme: "Aynı sahnelerde iki insan ve bir hayvan birlikte görünsün." }));
-  assert.match(ucKisi[0], /istenen kişi sayısı tam olsun \(özne "\[kişi\], \[ondan yaşça çok farklı yakını\] ve \[hayvanları\]"/);
+  assert.match(ucKisi[0], /istenen kişi sayısı tam olsun \(özne "\[kişi\], \[ondan yaşça çok farklı yakını\] ve \[hayvanı\]yla \[yer\] \.\.\."/);
   assert.match(ucKisi[0], /işi baştaki kişi yapar/); // "iki arkeolog ve köpekleri": birbirine benzeyen iki kişi karışıyordu
   // "Eski kentin taş zemininde buz tutan deliğe merdiven serip köpeğe doğru sürünür": rastgele yöntem şartın yerine uymuyordu.
-  assert.equal(ucKisi[0].match(/Yapılan iş aynen şudur, kişileri sen bul: yanlarında (?:eşekleri|köpekleri|atları|keçileri) varken baştaki kişi /g)?.length, 4);
-  assert.ok(!/Olay iskeleti|gerçek yöntem olsun/.test(ucKisi[0]) && /Verilen işe başka iş, eşya ya da tehlike ekleme/.test(ucKisi[0]), ucKisi[0]);
+  assert.equal(ucKisi[0].match(/Yapılan iş aynen şudur, kişileri sen bul: \[kişi\], \[yakını\] ve (?:eşekleriyle|köpekleriyle|atlarıyla|keçileriyle) eski kentin taş sokağında /g)?.length, 4);
+  assert.ok(!/Olay iskeleti|gerçek yöntem olsun/.test(ucKisi[0]) && /nedenini koru, başka iş, eşya ya da tehlike ekleme/.test(ucKisi[0]), ucKisi[0]);
   // Örnek kişi yazılınca model sekiz konunun beşinde onu aynen kopyaladı: kalıp verilir. "Aynı karede görünsün" sözü konuya geçmez.
   const [, yasli] = await groqla(yanit, () => takimKonusu(ENV({ YAZIM_NOTU: "yazar" }), "tarih", { ...ayar, takimTarz: "tarih", deneme: "Kahraman bir çocuk ya da yaşlı bir insan olsun; sonunda üç kişi aynı karede görünsün." }));
   assert.match(yasli[0], /"\[yaşı\] yaşındaki \[işi\]" kalıbıyla .* "kare" ve "görülür" yazılmaz/);
@@ -826,7 +826,7 @@ test("denemenin şartına uyan işler tek ve yalındır, yapay zekâ susunca kon
     for (let i = 0; i < 200; i++) {
       const konu = s.tohum();
       assert.ok(!karisikKonu(konu) && !/undefined|\[|\s{2}/.test(konu), konu);
-      if (tarz === "macera") assert.match(konu, /^\p{Lu}\p{L}+(?: \p{L}+)?, (?:\p{L}+ ){1,2}ve (?:eşekleri|köpekleri|atları|keçileri) eski kentin taş sokağında /u);
+      if (tarz === "macera") assert.match(konu, /^\p{Lu}\p{L}+(?: \p{L}+)?, (?:\p{L}+ ){1,2}ve (?:eşekleriyle|köpekleriyle|atlarıyla|keçileriyle) eski kentin taş sokağında /u);
     }
   }
   // Çekilmiş iş arkaya geçer, liste kısalmaz; şart tanınmıyorsa eski yöntem listesi kullanılır.

@@ -138,18 +138,18 @@ const SARTLI_ISLER = [
     kisi: ["Genç hamal, küçük kardeşi ve", "Yaşlı seyyah, torunu ve", "Kadın tüccar, küçük oğlu ve", "Genç çırak, yaşlı ustası ve", "Yaşlı çoban, genç kızı ve"],
     yer: "eski kentin taş sokağında ",
     is: [
-      ["eşekleri", "yolu kapatan devrilmiş ağacı eşeğe bağladığı halatla yana çeker"],
-      ["eşekleri", "merdivende inat eden eşeği önüne saman tutarak yukarı yürütür"],
-      ["eşekleri", "eşek kaymasın diye ıslak taş basamaklara kendi kilimini serer"],
-      ["eşekleri", "rüzgârda uçan pazar tentesini halatla taş sütuna bağlar"],
-      ["köpekleri", "yokuştan kayan yük arabasını tekerleğine iri bir taş koyarak durdurur"],
-      ["köpekleri", "ayağı incinen köpeği sırtında taşıyarak dik yokuşu çıkar"],
-      ["köpekleri", "yıllardır açılmayan ağır kent kapısını omzuyla iterek açar"],
-      ["köpekleri", "karanlık kemerli geçidi sopaya sardığı yanan bezle aydınlatır"],
-      ["köpekleri", "çeşmenin oluğunu tıkayan taşı söküp suyu yeniden akıtır"],
-      ["atları", "at kaymasın diye nallarına çuval bezi bağlar"],
-      ["atları", "tekerleği kırılan arabayı yuvarlak kütüklerin üstünde iter"],
-      ["keçileri", "derin çukurun üstüne kalas uzatıp keçiyi karşıya geçirir"],
+      ["eşekleriyle", "yolu kapatan devrilmiş ağacı eşeğe bağladığı halatla yana çeker"],
+      ["eşekleriyle", "merdivende inat eden eşeği önüne saman tutarak yukarı yürütür"],
+      ["eşekleriyle", "eşek kaymasın diye ıslak taş basamaklara kendi kilimini serer"],
+      ["eşekleriyle", "rüzgârda uçan pazar tentesini halatla taş sütuna bağlar"],
+      ["köpekleriyle", "yokuştan kayan yük arabasını tekerleğine iri bir taş koyarak durdurur"],
+      ["köpekleriyle", "ayağı incinen köpeği sırtında taşıyarak dik yokuşu çıkar"],
+      ["köpekleriyle", "yıllardır açılmayan ağır kent kapısını omzuyla iterek açar"],
+      ["köpekleriyle", "karanlık kemerli geçidi sopaya sardığı yanan bezle aydınlatır"],
+      ["köpekleriyle", "çeşmenin oluğunu tıkayan taşı söküp suyu yeniden akıtır"],
+      ["atlarıyla", "at kaymasın diye nallarına çuval bezi bağlar"],
+      ["atlarıyla", "tekerleği kırılan arabayı yuvarlak kütüklerin üstünde iter"],
+      ["keçileriyle", "derin çukurun üstüne kalas uzatıp keçiyi karşıya geçirir"],
     ],
   },
   {
@@ -181,7 +181,7 @@ export const sartliIsler = (sart, yeni = () => true) => {
   const s = sart && SARTLI_ISLER.find((x) => x.sart.test(sart));
   if (!s) return null;
   const l = karistir(s.is).map((x) => ({ is: [x].flat().at(-1), hayvan: Array.isArray(x) ? x[0] : "" })), sirali = [...l.filter((x) => yeni(x.is)), ...l.filter((x) => !yeni(x.is))];
-  return { isler: sirali.map((x) => (x.hayvan ? `yanlarında ${x.hayvan} varken baştaki kişi ${x.is}` : x.is)), tohum: () => { const x = rastgele(l); return `${rastgele(s.kisi)}${x.hayvan ? ` ${x.hayvan}` : ""} ${s.yer}${x.is}${s.son || ""}`; } };
+  return { isler: sirali.map((x) => (x.hayvan ? `[kişi], [yakını] ve ${x.hayvan} ${s.yer}${x.is}` : x.is)), tohum: () => { const x = rastgele(l); return `${rastgele(s.kisi)}${x.hayvan ? ` ${x.hayvan}` : ""} ${s.yer}${x.is}${s.son || ""}`; } };
 };
 // Doğa belgeselinin ilhamı: gerçekten görülen davranışlar.
 export const DOGA_ANLARI = [

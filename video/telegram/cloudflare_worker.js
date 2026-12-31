@@ -463,12 +463,12 @@ async function konuHatirla(env, { gecmis, dizin }, yeniler) {
 // "Sonunda üç kişi aynı karede" şartı konuya "aynı karede görülür" diye giriyor, kahramanın çocuk ya da yaşlı olması unutuluyordu.
 const SART_OZNESI = [
   // "İki çırak ve köpekleri" örneği kopyalandı: on konunun yedisi "iki arkeolog ve köpekleri" oldu. Birbirine benzeyen iki kişiyi izleyici de model de karıştırır, işi kimin yaptığı belli olmaz.
-  [/iki insan ve bir hayvan/, ' (özne "[kişi], [ondan yaşça çok farklı yakını] ve [hayvanları]" kalıbıyla kurulur, her konuda başka kişiler; işi baştaki kişi yapar, ötekiler onun yanındadır)'],
+  [/iki insan ve bir hayvan/, ' (özne "[kişi], [ondan yaşça çok farklı yakını] ve [hayvanı]yla [yer] ..." kalıbıyla kurulur, her konuda başka kişiler; işi baştaki kişi yapar, ötekiler onun yanındadır)'],
   [/çocuk ya da yaşlı/, ' (özne her cümlede "[yaşı] yaşındaki [işi]" kalıbıyla yazılan bir çocuk ya da yaşlıdır, her konuda başka yaş ve başka iş; sonunda ona katılan iki kişi de kim olduklarıyla yazılır, "kare" ve "görülür" yazılmaz)'],
 ];
 const sartSozu = (sart, adet, sartli) => ({
   bas: `${adet > 1 ? "Hepsinin ortak şartı" : "Şartı"}: ${sart} Şarttaki kişiler ve yer ${adet > 1 ? "her " : ""}konu cümlesinde açıkça yazsın, istenen kişi sayısı tam olsun${SART_OZNESI.find(([r]) => r.test(sart))?.[1] || ""}; kahraman gerçek bir insandır, yaşı ve işi şarttaki gibidir. Cümle çekimli fiille biter.`,
-  son: (sartli ? "Verilen işe başka iş, eşya ya da tehlike ekleme. " : "Verilen yöntem şarttaki yere ya da kişilere uymuyorsa onu bırak, o kişilerin o yerde gerçekten yapabileceği başka bir iş bul. ") + "Olay baştan sona tek yerde geçer." + (adet > 1 ? " Konuların kişileri şarttaki gibi kalır; meslekleri, eşyaları ve yaptıkları iş birbirinden farklı olsun." : "") + "\n",
+  son: (sartli ? "Verilen işin eşyasını ve nedenini koru, başka iş, eşya ya da tehlike ekleme. " : "Verilen yöntem şarttaki yere ya da kişilere uymuyorsa onu bırak, o kişilerin o yerde gerçekten yapabileceği başka bir iş bul. ") + "Olay baştan sona tek yerde geçer." + (adet > 1 ? " Konuların kişileri şarttaki gibi kalır; meslekleri, eşyaları ve yaptıkları iş birbirinden farklı olsun." : "") + "\n",
 });
 // Daha önce gösterilmiş konulara benzemeyen `adet` fikir döndürür; AI eksik verirse tohumlarla tamamlar.
 async function fikirUret(env, tarzKey, adet, sure, { tur = "", ders = "", sart = "" } = {}) {
@@ -3022,7 +3022,7 @@ const gencYasi = (tarif, kahraman) => {
 // "Mahallede top oynayan çocuklar" konusunda karakter "A man in his late 30s" yazıldı (31 Aralık, 84. deneme): konunun kişisi filmde hiç çizilmez. Kahraman alanındaki tek
 // kişinin cinsi ve yaşı okunur; "balıkçının kızı", "çocuk doktoru", "genç kızını arayan baba" gibi iki canlılı sözde hiçbir şey söylenmez.
 const KIM_KADIN = /^(?:kadın|kız|anne|nine|büyükanne|babaanne|anneanne|teyze|hala|abla|prenses|kraliçe|gelin|balerin|cadı)(?:lar|ler)?$/u, KIM_ERKEK = /^(?:adam|erkek|baba|dede|büyükbaba|amca|dayı|abi|ağabey|prens|kral|delikanlı|damat|oğlan)(?:lar|ler)?$/u;
-const YALIN_MESLEK = /^(?:mühendis|pilot|kurye|motokurye|dedektif|mimar|şef|avukat|muhabir|veteriner|antrenör|jokey|astronot|hemşire|doktor|asker|polis|terzi|çırak|kaptan|usta|şoför|garson|ressam|cerrah|profesör|muhafız|savaşçı|korsan|çoban|marangoz|köylü|arkeolog|göçebe|piyanist|kovboy|şövalye|samuray|viking|gezgin|öğretmen|hamal|seyis|berber|kasap|rahip|derviş|bahçıvan|gladyatör|şerif|k[âa]şif|(?:usta|kapta|şofö|öğretme|pilot|işç|memur|görevli|bekç|makinist)(?:s[ıi]|n[ıi]|r[üu]|[ıiuü](?:s[ıi])?)|\p{L}{2,}(?:[cç][ıi]|[cç][uü]))$/u; // "çatı ustası", "kamyon şoförü"
+const YALIN_MESLEK = /^(?:mühendis|pilot|kurye|motokurye|dedektif|mimar|şef|avukat|muhabir|veteriner|antrenör|jokey|astronot|hemşire|doktor|asker|polis|terzi|çırak|kaptan|usta|şoför|garson|ressam|cerrah|profesör|muhafız|savaşçı|korsan|çoban|marangoz|köylü|seyyah|tüccar|arkeolog|göçebe|piyanist|kovboy|şövalye|samuray|viking|gezgin|öğretmen|hamal|seyis|berber|kasap|rahip|derviş|bahçıvan|gladyatör|şerif|k[âa]şif|(?:usta|kapta|şofö|öğretme|pilot|işç|memur|görevli|bekç|makinist)(?:s[ıi]|n[ıi]|r[üu]|[ıiuü](?:s[ıi])?)|\p{L}{2,}(?:[cç][ıi]|[cç][uü]))$/u; // "çatı ustası", "kamyon şoförü"
 const heroKim = (kahraman) => {
   const sozler = (tekSatir(kahraman).split(/\s+(?:ve|ile)\s+|[,;(:]/)[0].match(/\p{L}+|\d+/gu) || []).filter((x) => x !== "bir");
   while (sozler.length > 1 && /^\p{Lu}\p{Ll}/u.test(sozler.at(-1))) sozler.pop(); // "yaşlı adam Hasan"
