@@ -190,3 +190,11 @@ test("Türkiye'de ev, sokak ve çarşı işleri tanınır; aynı sözün başka 
   ]) assert.match(yontemBilgisi(konu), iz, konu);
   for (const konu of ["döner merdivende sıkışan adam", "kestane rengi at", "kaynak suyu", "hacı bekir lokumu", "hacıyatmaz", "pazar günü piknik", "dolmuşa binen kedi", "elektrikli bisiklet", "araba itfaiyesi", "ressam duvar boyuyor", "istanbulda kara kedi", "pazarlık yapan adam", "terli adam", "demirci çırağı uyuyor"]) assert.equal(yontemBilgisi(konu), "", konu);
 });
+
+test("gösteri, yolculuk ve doğadaki iş tanınır; oyuncak balon, salı günü, sandalye tanınmaz", () => {
+  for (const [konu, iz] of [
+    ["Kapadokya'da balon turu", /hasır sepet/], ["sıcak hava balonu", /hasır sepet/], ["tulum çalan yaylacı", /keçi derisi/], ["semazen dönüyor", /Sağ avuç göğe/], ["kukla ustası", /ince ipler/], ["karagöz oynatan usta", /gerili beyaz bez/], ["jonglör", /Üç top/], ["kuyudan su çeken kız", /çıkrık/], ["değirmende un öğüten adam", /ahşap çark/],
+    ["okyanus ortasında sal", /kütük sayısı/], ["iglo yapan adam", /kar blok/], ["kızak çeken köpekler", /ikişerli/], ["deveye binen turist", /arka bacakları/], ["buzda balık tutan dede", /yuvarlak bir delik/], ["altın arayan adam", /sığ tavayı/], ["gizli geçit", /menteşeli/], ["kayıkla nehir geçen köylü", /sırtı dönük/], ["uçak pilotu", /gaz kolunda/],
+  ]) assert.match(yontemBilgisi(konu), iz, konu);
+  for (const konu of ["balon patlatan çocuk", "elindeki balonu uçuran kız", "balon balığı", "sabun köpüğü", "tulum giyen işçi", "sema isimli kız", "salı günü denizde", "sandalye tamir eden adam nehirde", "dalışa geçen kartal", "altın bilezik arayan nine", "savaş pilotu", "mum ışığında yemek"]) assert.equal(yontemBilgisi(konu), "", konu);
+});
