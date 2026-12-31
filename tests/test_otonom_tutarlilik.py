@@ -3681,6 +3681,25 @@ def test_cinsi_yazilmayan_kisi_de_iki_kisilik_cumlede_gecer():
         "Two people act in this shot, each only in their own clothes: the nurse with a blonde ponytail in a white nurse uniform and a small cap, the coach with a grey crew cut in a red tracksuit.")
 
 
+@pytest.mark.parametrize("tarif, giysiler", [
+    ("wearing a white headscarf, a dark blue wool shawl over a long grey dress and black leather boots",
+     ["a white headscarf", "a dark blue wool shawl over a long grey dress", "black leather boots"]),
+    ("wearing a white apron over a brown linen dress", ["a white apron over a brown linen dress"]),
+    ("wearing a white apron over a blue shirt and black shoes", ["a white apron", "black shoes"]),
+    ("wearing a red cardigan over her shoulders and a green wool dress", ["a red cardigan", "a green wool dress"])])
+def test_salin_altindaki_elbise_ozetten_dusmez(tarif, giysiler):
+    """Üç kişilik karede kimin ne giydiği yalnız ilk cümlede yazılır: elbise düşünce ninenin altını model uyduruyordu (31 Aralık provası)."""
+    tam = f"The grandmother, a woman of seventy, {tarif}."
+    assert k._etegiyle(tam, k._giydikleri(tam, False)) == giysiler
+
+
+def test_verilen_salin_altindaki_elbise_giysinin_el_degistirdigini_gizlemez():
+    bas = "A 10-year-old boy with black hair, wearing a beige shirt and brown trousers. A muddy road."
+    nine = "the grandmother, a woman of seventy, wearing a dark blue wool shawl over a long grey dress."
+    assert "a dark blue wool shawl over a long grey dress" in k.iki_kisilik(bas, "He pushes the cart with the grandmother.", nine, False)
+    assert "shawl" not in k.iki_kisilik(bas, "The grandmother wraps her blue shawl around the crate as he waits.", nine, False)
+
+
 def test_sac_adindaki_baska_kisi_sayilmaz():
     """"A stocky man with a grey crew cut": "crew" mürettebat sanılınca elleri, kişi sayısı ve giysisi bütün filmde sorulmuyordu (29 Aralık)."""
     from otonom_denetci import _insan
