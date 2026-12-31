@@ -118,23 +118,34 @@ const SORU = /[?]|(?<!\p{L})(?:ni[yç]e|neden|nas[ıi]l|ne(?:dir|ler|yi|ye|rede\
 const ara = dizinKur(BILGI, 30);
 const EN_AZ = 0.45, YAKIN = 0.8; // ikinci bilgi, birincinin en az bu payı kadar benziyorsa eklenir
 
-/** Soruya uyan bilgiler: [{ soz, karsilik, puan }]; soru değilse ya da bilinen bir konu değilse []. */
-export function bilgiBul(metin) {
-  if (!SORU.test(metin)) return [];
-  const l = ara(metin, 2).filter((x) => x.puan >= EN_AZ);
-  return l.filter((x) => x.puan >= YAKIN * l[0].puan);
+const adla = new Map(BILGI.map(([s, x]) => [bilgiAdi(s), x]));
+const KENDI_EN_AZ = 0.6, SORUSUZ = 0.75; // öğrenilen soruluş kısa bir listede arandığı için daha sıkı bakılır; tıpatıp benzeyende soru sözü aranmaz
+
+/** Satırın adı: ilk sözü. Alıştırmada öğrenilen soruluş satırına bununla bağlanır. */
+export function bilgiAdi(sozler) {
+  return sozler.split("|")[0].trim();
+}
+
+/** Soruya uyan bilgiler: [{ soz, karsilik, puan }]; soru değilse ya da bilinen bir konu değilse []. ogrenilen: alıştırmada öğrendiği soruluşlar [{ soz, bilgi }]. */
+export function bilgiBul(metin, ogrenilen = []) {
+  const soru = SORU.test(metin), kendi = ogrenilen.filter((x) => adla.has(x?.bilgi) && x.soz).map((x) => [String(x.soz).replaceAll("|", " "), adla.get(x.bilgi)]);
+  const bulunan = [
+    ...(kendi.length ? dizinKur(kendi, 30)(metin, 2).filter((x) => x.puan >= (soru ? KENDI_EN_AZ : SORUSUZ)) : []),
+    ...(soru ? ara(metin, 2).filter((x) => x.puan >= EN_AZ) : []),
+  ].sort((a, b) => b.puan - a.puan);
+  return bulunan.filter((x, i) => bulunan.findIndex((y) => y.karsilik === x.karsilik) === i && x.puan >= YAKIN * bulunan[0].puan).slice(0, 2);
 }
 
 /** Mert gerçekten bilgi mi soruyor? Söz defterindeki iş örneği daha çok benziyorsa iş istiyordur, []. */
-export function bilgileri(metin) {
-  const l = bilgiBul(metin);
+export function bilgileri(metin, ogrenilen = []) {
+  const l = bilgiBul(metin, ogrenilen);
   return !l.length || (benzerSozler(metin, 1)[0]?.puan || 0) * 0.8 > l[0].puan ? [] : l;
 }
 const maddeler = (l) => l.map((x) => `- ${x.karsilik}`).join("\n");
 
 /** İş de isteyen (isli) ya da öneri soran mesajın yönergesine eklenecek yazı; bilinen bir konu değilse "". */
-export function bilgiMetni(metin, isli = false) {
-  const l = bilgileri(metin);
+export function bilgiMetni(metin, isli = false, ogrenilen = []) {
+  const l = bilgileri(metin, ogrenilen);
   return l.length ? `\n\nBU KONUDA BİLDİKLERİN (ekibin doğruladığı bilgi; ${isli ? "istediği işleri yap, sorduğu kısmı da buradan yanıtla" : "soruyorsa buradan, onun sorusuna göre yanıtla, iş ya da video başlatma"}, burada olmayanı uydurma)\n${maddeler(l)}` : "";
 }
 

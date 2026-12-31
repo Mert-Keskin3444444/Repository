@@ -430,6 +430,7 @@ async function dersEkrani(o, d) {
       "Takıldığım ya da \"öyle değil\" dediğin sözü saklarım. Aynı şeyi başka türlü söyleyip işi yaptırınca ikisini eşleştirir, bir dahakine takılmam. Boş vakitte de kendi kendime alıştırma yapar, yanlış anladığımı öğrenirim.",
       "",
       ...(son.length ? son.map((x, i) => `<b>${i + 1}.</b> “${e(kisa(x.soz, 80))}” deyince: ${e(kisa(x.dogru, 80))}${x.kendi ? " <i>(kendi alıştırmam)</i>" : ""}`) : ["Henüz öğrendiğim bir söz yok."]),
+      ...(d.bilgiler?.length ? ["", `📚 Alıştırmada ${d.bilgiler.length} yeni soru biçimi öğrendim, sonuncusu: “${e(kisa(d.bilgiler.at(-1).soz, 80))}”`] : []),
       ...(takilan.length ? ["", "❔ <b>Henüz çözemediklerim</b>", ...takilan.map((x) => `• “${e(kisa(x.soz, 80))}” (${NEDENLER[x.neden] || "takıldım"})`)] : []),
     ],
     [...son.map((x, i) => [dugme(`🗑 ${i + 1}. Dersi Unut`, `/onarim unut ${x.ts}`)]), [dugme("🔧 Kendini Onarma", "/onarim"), ANA]]

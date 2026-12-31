@@ -1390,3 +1390,53 @@ test("istenen kod kopyalanan kutuda gelir, içindeki işaretler bozulmaz", async
   assert.deepEqual(kodlu("kodsuz ` yazı"), { text: "kodsuz ` yazı" });
   assert.deepEqual(kodlu("```js\nx()"), { text: "x()", entities: [{ type: "pre", offset: 0, length: 3 }] }); // yarım kalan blok
 });
+
+test("kuyruktaki videonun ayarı metin düzenleme işiyle istenirse de olur: dikey, 4k, 20 saniye", async () => {
+  const b = kur({ kv: { uret_kuyruk: [is("a1"), is("a2")] }, yanitlar: [yap({ is: "kuyruk_duzenle", id: "a2", alan: "kalite", metin: "4k" }, { is: "kuyruk_kalite", id: "a1", kalite: "1080p" })] });
+  await b.yaz("ikinciyi 4k yap ilkini 1080 yap");
+  assert.deepEqual(b.kuyruk().map((k) => k.cozunurluk), ["1080p60", "4K60"], b.metinler());
+  for (const [alan, metin, bak] of [["bicim", "dikey", /"bicim":"short"|yeniden yazılıyor/], ["sure", "20 saniye", /yeniden yazılıyor/]]) {
+    const c = kur({ kv: { uret_kuyruk: [is("a1"), is("a2")] }, yanitlar: [yap({ is: "kuyruk_duzenle", id: "a2", alan, metin })] });
+    await c.yaz("ikinciyi değiştir");
+    assert.match(c.metinler(), bak, alan);
+    assert.doesNotMatch(c.metinler(), /Hangi metnin/);
+  }
+});
+
+test("kanal sorusunda videoların gerçek sayıları okunup sıralı verilir; YouTube kapalıysa yanıt yine gelir", async () => {
+  const b = kur({ kv: { koc: { ts: Date.now(), ders: "", videolar: { v2: { yuzde: 31, terk: { sahne: 2 } } } } }, yanitlar: ["Denizde kaybolan köpek en iyisiydi, ona benzer bir konu öneriyorum."] }), asil = globalThis.fetch;
+  const video = (id, ad, gun, n) => ({ id, status: { privacyStatus: "public" }, statistics: { viewCount: String(n) }, snippet: { title: ad, publishedAt: new Date(Date.now() - gun * 86400000).toISOString() } });
+  globalThis.fetch = async (url, init) => {
+    const x = String(url), j = (items) => Response.json({ items });
+    if (x.includes("/channels?")) return j([{ id: "K", snippet: { title: "Kanal" }, statistics: { subscriberCount: "50", viewCount: "3000", videoCount: "3" }, contentDetails: { relatedPlaylists: { uploads: "UU" } } }]);
+    if (x.includes("/playlistItems?")) return j(["v1", "v2", "v3"].map((videoId) => ({ contentDetails: { videoId } })));
+    if (x.includes("/videos?")) return j([video("v1", "Denizde Kaybolan Köpek", 4, 2100), video("v2", "Boş Sokak", 5, 40), video("v3", "Karda Kedi", 6, 700)]);
+    return asil(url, init);
+  };
+  await b.yaz("bugün ne yapsam kanal büyür sence");
+  const [istek] = b.kayit.ai;
+  assert.match(istek.messages[1].content, /KANALIN GERÇEK SAYILARI[^]*En iyi giden: "Denizde Kaybolan Köpek" 2\.100[^]*En zayıf: "Boş Sokak" 40 izlenme, 0 beğeni, 5 gün önce \(ortalama %31 izlendi, en çok 2\. sahnede bırakıldı\)/);
+  assert.match(b.metinler(), /Denizde kaybolan köpek en iyisiydi/);
+  const k = kur({ ytKapali: true, yanitlar: ["Şu an sayıları göremiyorum."] });
+  await k.yaz("kanal nasıl gidiyo");
+  assert.doesNotMatch(k.kayit.ai[0].messages[1].content, /KANALIN GERÇEK SAYILARI/);
+  assert.match(k.metinler(), /sayıları göremiyorum/);
+});
+
+test("yalnız hesap sorulunca araç verilmez, hesabı kod yapar; model yazamazsa sonuç yine gider, hikâye normal yoldan geçer", async () => {
+  const gecmis = [1, 2, 3].map((n) => ({ id: `g${n}`, baslik: `V${n}`, durum: "yayinda", dk: 30, usd: 2, ts: Date.now() - n * 86400000 }));
+  const soru = "cuma 20 de çıkması lazım en geç kaçta başlatmam gerek";
+  const b = kur({ kv: { uretim_gecmis: gecmis }, yanitlar: ["En geç 19:10'da başlatman gerek."] });
+  await b.yaz(soru);
+  const [istek] = b.kayit.ai;
+  assert.ok(istek, b.metinler());
+  assert.ok(!istek.tools, JSON.stringify(istek.messages.at(-1)).slice(0, 400));
+  assert.match(istek.messages.at(-1).content, /Hesap yapıldı:\n- 20:00 için bir video en geç \d\d:\d\d/);
+  assert.match(b.metinler(), /En geç 19:10/);
+  const sus = kur({ kv: { uretim_gecmis: gecmis } });
+  await sus.yaz(soru);
+  assert.match(sus.metinler(), /20:00 için bir video en geç/);
+  const h = kur({ kv: { uretim_gecmis: gecmis }, yanitlar: ["HİKÂYE", yap({ is: "video_ekle", konu: "Çölde kaybolan adam" })] });
+  await h.yaz("adam çölde kaç gün yürüdüğünü unutuyor sonunda para dolu bir sandık buluyor");
+  assert.ok(h.kayit.ai.at(-1).tools?.length && h.kayit.senaryo.length > 0);
+});
