@@ -4207,7 +4207,7 @@ function hikayeIstegi(konu, stil, ayar, gecmis = [], ders = "") {
   const gercek = emir ? null : gercekOlay(konu);
   // Konuşmalı videoda yalnız kişi, olay, söz ve açılış kuralları değişir.
   const diyalog = konusurMu(ayar, tarzAnahtari(stil)) ? sozTuru(n, sozSiniri("konusma", n), { dizi: DIZI_BOLUMU.test(konu), secimli: SECIMLI.test(konu) }) : null;
-  const uc = !diyalog && ucKisili(konu, { emir }), yontem = yontemBilgisi(konu);
+  const uc = !diyalog && ucKisili(konu, { emir }), yontem = gercek ? "" : yontemBilgisi(konu); // gerçek olayın görünüşü yalnız görüntü yazarına gider: hikâye beş bilgiden başkasını anlatmaz
   return (
     (n > 1 ? ((x) => (gercek || emir?.son || emir?.olaylar.length ? adaysizOrnek(x) : x))(diyalog ? ornekDiyalog(ton) : ornekHikaye(ton, tarzAnahtari(stil))) : "") +
     `Şimdi SENİN konun: "${konu}"\n` +

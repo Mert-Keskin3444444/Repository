@@ -540,3 +540,9 @@ test("kahramanın yanına çöktüğü hayvan ara sahneden düşmez, 'iki mahzun
   for (const x of [son("Avcılardan biri tilkiyi yukarı çeker."), son("Avcı tilkiyi yukarı çeker."), son("Adamlar tilkiyi yukarı çeker.", undefined, "yaşlı avcı ve tilki"), son("Adamlar tilkiyi yukarı çeker.", "He pulls the fox upward with his brother, alone on the ledge"), son("Adamlar atkılarıyla tilkiyi örter.", "He pulls the yellow scarf from his neck, covering the fox"), son("Adamlar tilkiyi kucaklar.", "He lifts the fox against his chest, eyes glistening")]) assert.ok(!/He and the second hunter pull/.test(x), x);
   for (const kim of ["yaşlı avcı", "iki av tüfeği"]) assert.match(film(isler, kim).sahneler[0].prompt, /(?:The first hunter|He) runs/, kim);
 });
+
+test("gerçek olayın görünüşü yalnız görüntü yazarına gider, hikâye beş bilgiyle kalır", () => {
+  const konu = "Kimsenin güvenmediği ilk otomobili kocasından habersiz alan kadın, tamircisiz ve benzincisiz yollarda uzun bir yolculuğa çıkıyor.", ayar = { sahne: 3, sure: 15, yayin: "short" };
+  assert.doesNotMatch(hikayeIstegi(konu, TARZLAR.tarih, ayar), /tel ispitli/);
+  assert.match(goruntuIstegi(konu, { kurgu: {}, sahneler: Array(3).fill({ olay: "Kadın yola çıkar.", seslendirme: "Yol çok uzundu!" }) }, TARZLAR.tarih, ayar), /tel ispitli/);
+});
