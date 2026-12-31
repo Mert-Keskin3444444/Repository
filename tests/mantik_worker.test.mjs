@@ -305,6 +305,8 @@ test("aynı yere iki renk gün ışığı yazılmaz: soluk mavi ışığın yan�
 test("yerdeki köpek bel üstü çekimde görünmez: çekim dize iner; kucaktaki, tezgâhtaki hayvan, diz çöken kahraman ve öteki çekimler kalır", () => {
   const yaz = hayvanKadraji;
   assert.equal(yaz("The dog trots happily toward them. Waist-up medium shot, tracking shot, the dog trotting beside them."), "The dog trots happily toward them. Medium wide shot, tracking shot, the dog trotting beside them.");
+  assert.equal(yaz("The cat, a small ginger tabby with soft fur, approaches him. The cat drags the empty food bowl across the tiles. Waist-up medium shot."), "The cat, a small ginger tabby with soft fur, approaches him. The cat drags the empty food bowl across the tiles. Medium wide shot."); // denetim, 82. senaryo
+  assert.equal(yaz("The puppy shakes the water from its coat. Waist-up medium shot."), "The puppy shakes the water from its coat. Medium wide shot.");
   assert.equal(yaz("The dog wags its tail on the dry padding. A waist-up medium tracking shot."), "The dog wags its tail on the dry padding. A medium wide tracking shot.");
   for (const x of [
     "He kneels beside the dog. The dog wags its tail. A waist-up medium shot.", "He pulls the tiny kitten into his chest. The kitten watches him. Waist-up medium shot.", "The cat sits on the wooden workbench. A waist-up medium shot.",

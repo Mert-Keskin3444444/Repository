@@ -813,3 +813,33 @@ test("üç sahnesi de aynı koridorda geçen film ana mekânındadır", () => {
   assert.ok(!a.kusurlar.some((k) => /ana mekâna hiç dönmüyor/.test(k)), a.kusurlar.join());
   assert.match(yaz(["", "Inside the tiled operating room", ""]).sahneler[1].prompt, /Inside the tiled operating room/);
 });
+
+test("karakter hikâyenin kahramanını anlatır: çocuk kahraman yetişkin çizilmez, cinsi ve yaşı ters yazılan tarif kusurdur", () => {
+  // 84. yerel senaryo: kahraman "top oynayan çocuklar", karakter "A man in his late 30s".
+  const GIYSI = "short messy brown hair, wearing a faded teal cotton polo shirt with a ribbed collar, dark grey canvas trousers, and worn brown leather sneakers";
+  const yaz = (kahraman, karakter, konu = "Kahraman kaybolan topu arar", ek = {}) => olc(paket({ kurgu: { kahraman, amac: "topu bulmak", engel: "duvar yüksek", donus: "kapı açılır", final: "top bulunur" }, karakter: `${karakter}, ${GIYSI}`, ...ek }), "sinematik", konu);
+  const ters = (...x) => yaz(...x).kusurlar.some((k) => /karakter alanı hikâyenin kahramanını anlatmıyor/.test(k));
+  const cocuk = yaz("Top oynayan çocuklar ve mahalleli amca", "A man in his late 30s, medium build, dark stubble, weathered face with deep lines");
+  assert.ok(cocuk.sahneler.every((x) => x.prompt.startsWith("A 10-year-old boy, slim build, short messy brown hair")), cocuk.sahneler[0].prompt);
+  assert.ok(!/stubble|medium build|weathered face|deep lines/.test(cocuk.metin), cocuk.metin);
+  assert.match(yaz("9 yaşındaki kız", "A woman in her 20s, slim build").sahneler[0].prompt, /^A 9-year-old girl, slim build, short messy brown hair/);
+  for (const [kahraman, karakter] of [["Yaşlı balıkçı", "A man in his 30s, rugged build"], ["Kadın basketbolcu", "A man in his 20s, tall build"], ["Dede ve torunu", "A woman in her 70s, thin frame"], ["Yaşlı fırıncı kadın", "A woman in her 20s, slim build"]]) assert.ok(ters(kahraman, karakter), kahraman);
+  // Uyan, belirsiz kalan ve başkasının adını taşıyan sözlerde hiçbir şey söylenmez.
+  for (const [kahraman, karakter] of [
+    ["Orta yaşlı fırıncı kadın", "A woman in her late 30s, medium build"], ["Yaşlı balıkçı", "An elderly man in his 70s, rugged build"], ["Balıkçının kızı", "A man in his 40s, rugged build"], ["Çocuk doktoru", "A man in his 40s, slim build"],
+    ["Genç kızını arayan baba", "A man in his 40s, rugged build"], ["Fenerci", "A woman in her 50s, medium build"], ["İtfaiyeci kadın Elif", "A woman in her 30s, athletic build"], ["Küçük Zeynep", "A man in his 40s, rugged build"], ["Çoban çocuk", "A 12-year-old shepherd boy, slim build"],
+  ]) {
+    assert.ok(!ters(kahraman, karakter), kahraman);
+    assert.ok(yaz(kahraman, karakter).sahneler[0].prompt.startsWith(karakter), `${kahraman}: ${yaz(kahraman, karakter).sahneler[0].prompt.slice(0, 90)}`);
+  }
+});
+
+test("sopa savuran kahraman koşmaz; tarifteki sopa ana nesneyle aynıysa bir kez yazılır; havada titreşen ses çizilmez", () => {
+  const SOPA = { ad: "the rusted baseball bat", tarif: "an arm-long heavy iron baseball bat, covered in thick orange rust" };
+  const yaz = (is, karakter = ADAM, nesne = SOPA) => olc({ ...paket({ karakter, nesne }), sahneler: [is, "He lowers the rusted baseball bat, shoulders dropping", "He drags the crate across the clay, back bending hard"].map((x, i) => ({ yer: "", ara: "", seslendirme: paket().sahneler[i].seslendirme, prompt: `${x}. A three-quarter front tracking shot showing the whole face, moving back in front of him at running speed` })) });
+  const x = yaz("He swings the rusted baseball bat toward the left, his body twisting with the force. A faint, crackling static sound seems to vibrate through the air", `${ADAM}; he carries a heavy, rusted iron baseball bat`);
+  assert.match(x.sahneler[0].prompt, /showing the whole face, gentle push-in/);
+  assert.ok(!/he carries|static sound/.test(x.metin), x.metin);
+  assert.match(yaz("He runs across the clay, swinging the rusted baseball bat").sahneler[0].prompt, /at running speed/);
+  assert.match(yaz("He lowers the rusted baseball bat, shoulders dropping", `${ADAM}; he carries a canvas bag on his back`).metin, /he carries a canvas bag/);
+});
