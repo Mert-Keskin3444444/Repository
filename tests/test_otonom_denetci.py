@@ -1990,3 +1990,27 @@ def test_uc_kisilik_sahnede_uc_kisi_sayilir_ve_kimse_otekinin_giysisiyle_sorulur
 def test_uc_kisilik_sahnenin_kisi_sayisi(ucuncu, olay, soru):
     kisi = [x[1] for x in d.sahne_sorulari(_VAPURCU, olay, _OGUL, "", "Film look.", ucuncu) if x[0] == "kisi"]
     assert kisi == ([] if soru is None else [{2: d.KAC_KISI[2], 3: d.UC_KISI}[soru]])
+
+
+@pytest.mark.parametrize("tarif,cins", [
+    ("the Mira, 5-year-old girl with short brown hair", "girl"), ("the grandson, boy of eight with curls", "boy"), ("the rival, lean young man with a buzz cut", "man"),
+    ("his daughter, 7, red hair", "girl"), ("his grandson Ali, a 9-year-old with freckles", "boy"), ("his son, a tall man of thirty", "man"), ("his wife Selin, grey hair", "woman"),
+    ("the little princess, long hair", "girl"), ("the old uncle, grey beard", "man"), ("the bride, twenty-five", "woman"),
+    # Söylemeyen, başkasınınkini söyleyen ve insan olmayan
+    ("his wife Selin, holding a baby", ""), ("the captain, loved by a woman", ""), ("the nurse, with a boy's cap", ""), ("the dog, 5-year-old golden retriever", ""),
+    ("the puppy, a girl's pet, brown", ""), ("the robot, 3-year-old machine", ""), ("the baker, 60-year-old, grey hair", ""), ("the season", ""),
+])
+def test_yan_kisinin_cinsi_botun_yazdigi_tariften_bilinir(tarif, cins):
+    """b5t229ac: bot yan kişiyi "the Mira, 5-year-old girl ..." diye yazıyor; cinsi bilinmeyince denetçi "Does the Mira have short brown hair?" diye soruyordu."""
+    assert d.adindan_cinsi(tarif) == cins
+
+
+def test_akrabanin_adi_onu_insan_olmaktan_cikarmaz():
+    assert [d._insan(x) for x in ("his wife Selin, grey hair", "the baker Hasan, grey beard", "the nurse Ayşe", "his dog Karabaş", "the ship Selin", "the robot Zorp")] == [1, 1, 1, 0, 0, 0]
+    assert d.adindan_cinsi("The old woman Fatma, 80, grey hair") == "woman"
+
+
+def test_ozel_adli_cocuk_denetcide_kiz_diye_sorulur():
+    bas = "A man in his mid-forties, short graying hair, wearing a faded charcoal work shirt."
+    s = [q for _, q, _ in d.sahne_sorulari(bas, "She pulls him toward the opening. Medium shot.", "the Mira, 5-year-old girl with short brown hair, wearing a tiny red sweater.")]
+    assert "Does the girl have short brown hair?" in s and not any("the Mira" in str(q) for q in s)

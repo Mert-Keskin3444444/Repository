@@ -3238,6 +3238,15 @@ def yuksek_aci(bas: str, ozel: str, son: str = "") -> bool:
     return bool(YUKSEK.search(ozel) and (no is None or no >= TAM_BOY) and not minik_olcek(bas, son))
 
 
+def _yan_adi(tarif: str) -> str:
+    """Yan karakterin çizene söylenen adı. "The Mira" kim olduğunu söylemez, "the girl Mira" hem resimdeki kişiyi hem olaydaki adı söyler (31 Aralık, b5t229ac)."""
+    from otonom_denetci import adindan_cinsi
+
+    ad = _ad_obegi(tarif)
+    ozel = re.fullmatch(r"(?:the\s+)?([A-ZÇĞİÖŞÜ][\w'’-]+)", ad)
+    return f"the {cins} {ozel[1]}" if ozel and (cins := adindan_cinsi(tarif)) else ad.lower()
+
+
 def _kisa_ad(bas: str) -> str:
     """Kahramanın adı, başında "a" olmadan: "adult emperor penguin"."""
     return re.sub(r"^(?:an?|the)\s+", "", _ad_obegi(bas), flags=re.I)
@@ -3799,6 +3808,8 @@ def iki_kisilik(bas: str, ozel: str, ikinci: str, yakin: bool, ucuncu: str = "")
 
     def adi(tarif: str) -> str:
         ad = _kisa_ad(tarif)
+        if ad[:1].isupper() and (yan := _yan_adi(tarif)).endswith(f" {ad}"):
+            return yan
         return ad if re.match(r"(?:his|her|their|its|my)\s", ad, re.I) else f"the {ad}"        # "the his mother" değil
 
     if ucuncu:
@@ -4740,7 +4751,7 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
     # Sahnede yüzü görünenler, referans sırasıyla: {tarifi: metindeki adı}. Arkadan çekimde ve el ayrıntısında yüz yoktur; insan başlı melezin
     # uzun tarifi yüz cümlesine yer bırakmaz.
     kisiler = [{} if not kimlik.acik() or melez_beden(bas) or a or kal or _kadraj_no(tek_olcek(o, b), b) == 0 or _SIRTI_DONUK.search(o) else
-               {x: ad for x, ad in ((t or _tarifi(bas), "the main character"), *((x, _ad_obegi(x).lower() if x else "") for x in (i, u))) if yuzu_olan(x, son)}
+               {x: ad for x, ad in ((t or _tarifi(bas), "the main character"), *((x, _yan_adi(x) if x else "") for x in (i, u))) if yuzu_olan(x, son)}
                for a, kal, o, b, t, i, u in zip(ayrinti, kalabalik, ozel, baslar, tek_ikinci, ikinciler, ucunculer)]
     # Şapkası ya da montu üstünden çıkan kişi o sahnede onsuz tarifiyle geçer, ayrı bir portre alır. sapkasiz: {onsuz tarifi: (tarifi, şapkanın adı, montsuz tarifi)}
     sapkasiz: dict[str, tuple[str, str, str]] = {}

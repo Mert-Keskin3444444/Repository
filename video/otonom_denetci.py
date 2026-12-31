@@ -315,10 +315,15 @@ _KENDI_ISI = _adlar("rider bellhop editor dj fencer whaler harpooner carrier str
                     r"|(?:ski|base|bungee|long|high|triple|smoke|show|stunt)[- ]jumper|(?:organ|knife|scissors)[- ]grinder|rickshaw[- ]puller|(?:news|tv|television)[- ]anchor")
 
 
+def _adsiz(tarif: str) -> str:
+    """Ad öbeği, sondaki özel adı olmadan: "his wife Selin" -> "his wife". İnsan olduğunu ve cinsini söyleyen söz sonda aranır."""
+    return re.sub(r"(?<=[a-z])\s+[A-ZÇĞİÖŞÜ](?=[\w'’-]*[a-zçğıöşü])[\w'’-]+$", "", k._ad_obegi(tarif))        # "a tall DJ" özel ad değildir
+
+
 def _insan(tarif: str) -> int:
     """Tarifin anlattığı insan sayısı: hayvan, robot ve belirsiz kahraman 0."""
     ilk = (k._cumleler(tarif) or [""])[0]
-    if not (_INSAN.search(ilk) or _YASI_BELLI.search(ilk) or re.search(rf"\b(?:{_MESLEK}|{_KENDI_ISI}|male|female)$", k._ad_obegi(tarif), re.I)) or k.gercek_beden(tarif) or k.melez_beden(tarif) or k._makine(k.ANATOMI, tarif) != k.ANATOMI:
+    if not (_INSAN.search(ilk) or _YASI_BELLI.search(ilk) or re.search(rf"\b(?:{_MESLEK}|{_KENDI_ISI}|male|female)$", _adsiz(tarif), re.I)) or k.gercek_beden(tarif) or k.melez_beden(tarif) or k._makine(k.ANATOMI, tarif) != k.ANATOMI:
         return 0        # deniz kızının iki ayağı aranmaz
     if k._isiyle_anilan(ilk)[0]:        # "the captain, a red koi"
         return 0
@@ -527,15 +532,17 @@ def _anilan(kisi: str, oteki: str = "") -> str:
 
 
 # "A bride of twenty-five", "his mother": cinsini adı söyler, yaşı çocuksa söylemez
-_CINS_ADI = re.compile(r"\b(?:(bride|waitress|actress|hostess|stewardess|seamstress|queen|princess|duchess|empress|countess|nun|widow|lady|(?:god|grand|step)?mother|grandma|wife|\w+woman)|"
-                       r"(?:(?:bride)?groom|waiter|king|prince|duke|emperor|monk|widower|gentleman|(?:god|grand|step)?father|grandpa|husband|(?!(?:hu|ger|ro|sha|talis|otto)man\b)\w+man))$", re.I)
+_CINS_ADI = re.compile(r"\b(?:(bride|waitress|actress|hostess|stewardess|seamstress|queen|princess|duchess|empress|countess|nun|widow|lady|(?:god|grand|step)?mother|grandma|wife|(?:grand|step)?daughter|(?:step)?sister|niece|aunt|\w+woman)|"
+                       r"(?:(?:bride)?groom|waiter|king|prince|duke|emperor|monk|widower|gentleman|(?:god|grand|step)?father|grandpa|husband|(?:grand|step)?son|(?:step)?brother|nephew|uncle|(?!(?:hu|ger|ro|sha|talis|otto)man\b)\w+man))$", re.I)
 _COCUK_YASI = re.compile(r"\b(?:little|child|baby|infant|toddler|teen\w*|(?:of|aged)\s+(?:about\s+)?(?:[1-9]|1\d|(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\w+teen)(?!-))\b|"
                          r"(?:\d|1\d|(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\w+teen))-year-old)", re.I)
 
 
 def _cinsi(tarif: str) -> str:
-    """"woman", "man", "girl", "boy"; tarif söylemiyorsa "". Meslek adıyla sorulunca ("the restorer") denetçi iki kişiyi karıştırdı."""
-    if m := re.search(r"\b(woman|man|girl|boy)$", k._ad_obegi(tarif), re.I) or re.search(r"^[^,]+,\s+an?\s[^,]*?\b(woman|man|girl|boy)\b", (k._cumleler(tarif) or [""])[0], re.I):
+    """"woman", "man", "girl", "boy"; tarif söylemiyorsa "" (bot yan kişiyi "the Mira, 5-year-old girl with ..." diye yazar). Meslek adıyla sorulunca ("the restorer") denetçi iki kişiyi karıştırdı."""
+    if m := re.search(r"\b(woman|man|girl|boy)$", _adsiz(tarif), re.I) or re.search(
+            r"^[^,]+,\s+(?:an?\s[^,]*?|(?:(?!(?:with|wearing|holding|carrying|in|on|at|of|by|and|or|like|near|beside|from|to|for|than|who|whose)\b)[\w'’-]+\s+){0,4}?)\b(woman|man|girl|boy)\b(?!['’]s)",
+            (k._cumleler(tarif) or [""])[0], re.I):
         return m[1].lower()
     ilk = (k._cumleler(tarif) or [""])[0]
     if (m := re.match(r"(?:an?\s+|the\s+)?(fe)?male\b(?:\s+(?:[\w-]+\s+){0,2}?(child|kid|toddler|teen\w*)\b)?", ilk, re.I)) and _insan(tarif):
@@ -549,11 +556,16 @@ TERS = "Is the {} wearing {}?"
 
 
 def adindan_cinsi(tarif: str) -> str:
-    """_cinsi'nin bilemediğini adından söyler ("the bride" -> "woman"); çocuksa ya da adı söylemiyorsa "". Denetçinin sorduğu ad değişmesin diye ayrıdır."""
+    """_cinsi'nin bilemediğini adından söyler ("the bride" -> "woman", "his son, 8" -> "boy"); adı söylemiyorsa "". Denetçinin sorduğu ad değişmesin diye ayrıdır."""
     if c := _cinsi(tarif):
         return c
-    m = _CINS_ADI.search(k._ad_obegi(tarif))
-    return ("woman" if m[1] else "man") if m and _insan(tarif) and not _COCUK_YASI.search((k._cumleler(tarif) or [""])[0]) else ""
+    m = _CINS_ADI.search(_adsiz(tarif))
+    if not m or not _insan(tarif):
+        return ""
+    ilk = (k._cumleler(tarif) or [""])[0]
+    if _COCUK_YASI.search(", ".join(ilk.split(", ")[:2])) or re.match(r"[^,]*,\s*(?:[1-9]|1[0-2])\s*(?:,|$|years? old\b)", ilk):
+        return "girl" if m[1] else "boy"
+    return "" if _COCUK_YASI.search(ilk) else "woman" if m[1] else "man"         # "his wife, holding a baby": yaş kucağındakinindir
 
 
 def _artikelli(giysi: str) -> str:
@@ -1427,14 +1439,49 @@ def bilek_yukle(cihaz: str):
     return olc
 
 
-def _modeller(cihaz: str):
+def _goren_model(cihaz: str):
     import torch
-    from transformers import AutoModelForImageTextToText, AutoModelForZeroShotObjectDetection, AutoProcessor
+    from transformers import AutoModelForImageTextToText, AutoProcessor
 
     return (AutoProcessor.from_pretrained(MODEL, revision=MODEL_SURUM),
-            AutoModelForImageTextToText.from_pretrained(MODEL, revision=MODEL_SURUM, dtype=torch.bfloat16).to(cihaz).eval(),
+            AutoModelForImageTextToText.from_pretrained(MODEL, revision=MODEL_SURUM, dtype=torch.bfloat16).to(cihaz).eval())
+
+
+def _modeller(cihaz: str):
+    from transformers import AutoModelForZeroShotObjectDetection, AutoProcessor
+
+    return (*_goren_model(cihaz),
             AutoProcessor.from_pretrained(EL_MODEL, revision=EL_SURUM),
             AutoModelForZeroShotObjectDetection.from_pretrained(EL_MODEL, revision=EL_SURUM).to(cihaz).eval())
+
+
+def _evet_mi(isle, model, cihaz: str):
+    """(görsel, soru) -> gören modelin "evet" deme olasılığı. torch.inference_mode içinde çağrılır."""
+    evet, hayir = ([isle.tokenizer.encode(x, add_special_tokens=False)[0] for x in (y, y.lower(), " " + y)] for y in ("Yes", "No"))
+
+    def evet_mi(g, soru: str) -> float:
+        mesaj = [{"role": "user", "content": [{"type": "image", "image": g}, {"type": "text", "text": soru + " Answer with one word: Yes or No."}]}]
+        girdi = isle.apply_chat_template(mesaj, tokenize=True, add_generation_prompt=True, return_dict=True, return_tensors="pt",
+                                         enable_thinking=False).to(cihaz)
+        p = model(**girdi).logits[0, -1].float().softmax(-1)
+        e, h = p[evet].sum().item(), p[hayir].sum().item()
+        return e / (e + h + 1e-9)
+
+    return evet_mi
+
+
+def goz_yukle(cihaz: str):
+    """Yalnız gören model, el bulucu olmadan: (görsel, soru) -> "evet" olasılığı (otonom_klip_goz)."""
+    import torch
+
+    evet_mi = _evet_mi(*_goren_model(cihaz), cihaz)
+
+    def bak(g, soru: str) -> float:
+        kucuk = g.convert("RGB")
+        kucuk.thumbnail(KENAR)
+        with torch.inference_mode():
+            return evet_mi(kucuk, soru)
+    return bak
 
 
 def denetci_yukle(cihaz: str):
@@ -1443,7 +1490,7 @@ def denetci_yukle(cihaz: str):
         import torch
 
         isle, model, el_isle, el_model = _modeller(cihaz)
-        evet, hayir = ([isle.tokenizer.encode(x, add_special_tokens=False)[0] for x in (y, y.lower(), " " + y)] for y in ("Yes", "No"))
+        evet_mi = _evet_mi(isle, model, cihaz)
     except Exception as exc:
         print(f"[otonom_denetci] denetim atlandı: {type(exc).__name__}: {str(exc)[:160]}", flush=True)
         return None
@@ -1471,14 +1518,6 @@ def denetci_yukle(cihaz: str):
         except Exception as exc:        # ek ölçüm düşerse bütün denetim onunla düşmesin
             print(f"[otonom_denetci] bilekler ölçülemedi: {type(exc).__name__}: {str(exc)[:160]}", flush=True)
             return True
-
-    def evet_mi(g, soru: str) -> float:
-        mesaj = [{"role": "user", "content": [{"type": "image", "image": g}, {"type": "text", "text": soru + " Answer with one word: Yes or No."}]}]
-        girdi = isle.apply_chat_template(mesaj, tokenize=True, add_generation_prompt=True, return_dict=True, return_tensors="pt",
-                                         enable_thinking=False).to(cihaz)
-        p = model(**girdi).logits[0, -1].float().softmax(-1)
-        e, h = p[evet].sum().item(), p[hayir].sum().item()
-        return e / (e + h + 1e-9)
 
     def sor(gorsel, soru: list[tuple[str, str | int, bool]]) -> list[float]:
         g = gorsel.convert("RGB")
