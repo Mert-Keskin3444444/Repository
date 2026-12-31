@@ -329,6 +329,9 @@ test("yerdeki köpek bel üstü çekimde görünmez: çekim dize iner; kucaktaki
   assert.equal(yaz("He exhales deeply. The handcart sits in the center, the little brother stands beside him, the dog sits near them. A waist-up medium shot."), "He exhales deeply. The handcart sits in the center, the little brother stands beside him, the dog sits near them. A medium wide shot.");
   assert.equal(yaz("He stands beside the small fox, shoulders low. Waist-up medium shot."), "He stands beside the small fox, shoulders low. Medium wide shot.");
   for (const x of ["The second hunter sits on the stone, the dog sits near them. Waist-up medium shot.", "He stands beside the dog's empty bed. Waist-up medium shot."]) assert.equal(yaz(x), x);
+  // Kanadını açan ejderha göğüs kadrajına sığmaz (87. deneme); başını eğen, uzakta duran ejderha kadrajı değiştirmez.
+  assert.equal(yaz("She holds the crystal. The dragon spreads its colossal, leathery wings. Waist-up medium shot, eye-level."), "She holds the crystal. The dragon spreads its colossal, leathery wings. Wide shot, eye-level.");
+  for (const x of ["The dragon lowers its head to her. Waist-up medium shot.", "The dragon spreads its wings. Close-up of the face.", "The elephant toy rises. Waist-up medium shot."]) assert.equal(yaz(x), x);
   // Bütün bedenle yapılan işin yanında yerde hayvan varsa yüz çekimi de dize iner (98. deneme); duran, bakan kahramanın yüzü ve işin yakını kalır.
   assert.equal(yaz("He pushes against the stone with his entire weight. The dog trots toward the crack. Close-up of the face, handheld shot."), "He pushes against the stone with his entire weight. The dog trots toward the crack. Medium wide shot, handheld shot.");
   assert.equal(yaz("Soaked, he pulls a sack over the chest. The dog shivers beside him. A close-up of the face, handheld shot."), "Soaked, he pulls a sack over the chest. The dog shivers beside him. A medium wide shot, handheld shot.");
