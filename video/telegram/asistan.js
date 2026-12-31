@@ -154,7 +154,7 @@ async function cizmedenAc(o, { id, videoId }, v) {
 // "2. sahneyi değiştir", "ikinci sahne kötü olmuş, baştan çiz": neyin değişeceğini söylemez, sahnenin kendi ekranı açılır
 const SAHNE_DOLGUSU = /^(?:\p{L}{1,2}|son(?:uncu)?|ilk|birinci|ikinci|üçüncü|dördüncü|beşinci|altıncı|şunun|bunun|çok|hiç|biraz|bir|daha|ama|olan|ol(?:muş|mamış|madı)|ç[ıi]k(?:mış|tı|mamış)|video\p{L}*|sahne\p{L}*|de[ğg]i[şs]\p{L}*|d[üu]zelt\p{L}*|ba[şs]tan|yeniden|tekrar|[çc]iz(?:il|er|sin|dir|iver|elim)?\p{L}{0,4}|yapar|yap(?:al[ıi]m)?|be[ğg]en\p{L}*|k[öo]t[üu]|berbat|bozuk|yanl[ıi][şs]|çirkin|garip|güzel|l[üu]tfen|hadi|sadece|yaln[ıi]z(?:ca)?|istiyorum|ister|m[ıi]s[ıi]n|öteki\p{L}*|diğer\p{L}*|ayn[ıi]|kals[ıi]n|el(?:i|leri)(?:ni|n)?|yüz(?:ü|leri)(?:ni|n)?|parma[kğ]\p{L}*|kol(?:u|lar[ıi])(?:nı)?|müzi\p{L}*|altyaz[ıi]\p{L}*|yüksek|k[ıi]s\p{L}{0,2}|kapat|kald[ıi]r)$/u;
 const SAHNENIN_SOZU = /(?<!\p{L})(?:söz[üuel]\p{L}*|cümle\p{L}*|des(?:in|e)|söylesin|anlatıc\p{L}*|seslendir\p{L}*|okusun)(?!\p{L})/u;
-const AYNI_KALAN = /\p{L}+\s+(?:de\s+|da\s+|hep\s+)?(?:aynı|değişmesin|kalsın|dursun)(?!\p{L})/gu; // "sözleri aynı kalsın"
+const AYNI_KALAN = /(?<!\p{L})\p{L}+\s+(?:de\s+|da\s+|hep\s+)?(?:aynı|değişmesin|kalsın|dursun)(?!\p{L})/gu; // "sözleri aynı kalsın"
 const TEK_SAHNE = "Bir seferde bir sahne değişir, ötekini bunun videosu çıkınca yaz";
 /**
  * Mert biten videonun tek sahnesini söylediyse yalnız o sahnenin ücretsiz taslağı hazırlanır (Sahneyi Değiştir), video baştan yazılmaz. Görüntüsü
