@@ -11,7 +11,8 @@ adımlarda aynı sonucu verir; çizen yarım ondan yalnız anahtar ve değerleri
 çıkardığı saklanır, sonra yalnız çizen yarım (62 GB) kartta durur. Sonuç modelin kendi hattıyla bire bir aynıdır (tests/test_cosmos.py).
 Kartta sırayla: metin yarımı, çizen yarım (tepe 75 GB), görüntüye açma ve klip denetimi. Üçü birden sığmaz.
 
-  <iş no>                                    daemon, ekibin deneme videosundan sonra çağırır: ağırlıklar yoksa bir kez iner (kur)
+  <iş no>                                    daemon, ekibin deneme videosundan sonra çağırır: ağırlıklar yoksa bir kez iner, ardından üretim yolu
+                                             gerçek kartta bir kez denenir (kur)
   indir                                      ağırlıklar, 129 GB
   ciz --isler l.json --ses-bitti s [--basla b]   otonom_kandinsky.uret'in programı
   sil                                        ağırlıkları diskten siler; kendiliğinden koşmaz
@@ -55,6 +56,8 @@ OKUYAN = 8                      # ağ diskinden birlikte okunan parça
 CIZEN_GB = 70                   # çizen yarım 62 GB, 720p çizimin kendisi ~10 GB
 BELLEK_KALSIN = 45 << 30        # önden okunan ağırlık, kareleri çizen programların belleğini sıkıştırmasın
 DENEY = "/workspace/deney/cosmos"
+CIKTI = os.environ.get("MERT_OUT_DIR", "/workspace/outputs")
+EN_COK, DENEME_SN = 4, 900      # kurulumdan sonraki denemenin sahnesi (iki metinle ikişer klip, ~8 dakika) ve başlaması için kalması gereken süre
 YER_YOK = 3                     # indir'in çıkış kodu: saniyeler sürer, düşmüş sayılmaz; yer açılınca kurulum kendiliğinden koşar
 SURE_SN, TAVAN_SN, NABIZ_SN = 2340, 5400, 20       # daemon 40 dakikada öldürür; kurulumun bütün koşuları toplam en çok 1,5 saat (~6,5 dolar)
 
@@ -198,6 +201,66 @@ def _kos(komut: list[str], sure: float, ortam: dict) -> int:
         return 1
 
 
+# --- kurulumdan sonraki tek deneme: üretim yolu gerçek kartta, iki metin düzeniyle ---
+_BAKIS = (("static camera", "The viewpoint stays completely still from start to end."),
+          (r"push(?:es|ing)?[- ]in|dolly(?:ing)?[- ]in", "The viewpoint glides slowly and smoothly a little closer from start to end."),
+          (r"tracking|follow(?:s|ing)?|keeps pace|moves alongside", "The viewpoint keeps pace at the same distance: the subject stays the same size in the frame from start to end."))
+
+
+def kamera_basta(metin: str) -> str:
+    """Çekim, bakış yeri ve kadraj cümleleri en başta. Modelin kendi örneğinde kamera ikinci cümledir; bizde olayın ardında kalıyor. Çekilen kayığı
+    izleyen kamera beş saniyede geri kaçtı, çocuk dörtte bir küçüldü (31 Aralık, bvjcs0b9). Kamera sözü yoksa metin olduğu gibi döner."""
+    import otonom_hareket as h
+    c = h._cumleler(metin)
+    cekim = [x for x in c if kandinsky._CEKIM.match(x.split(",")[0]) and not re.search(r"\b(?:footage|film)\b", x)]
+    if not cekim:
+        return metin
+    bakis = next((b for kalip, b in _BAKIS if re.search(rf"\b(?:{kalip})\b", " ".join(cekim), re.I)), "")
+    basa = [*cekim, *filter(None, [bakis]), *(x for x in c if x.startswith("The framing never changes:"))]
+    return " ".join([*basa, *(x for x in c if x not in basa)])
+
+
+def sakla(isler: list[dict]) -> None:
+    """Son videonun ilk kareleri ve metinleri (otonom_kandinsky.isler_yap, Cosmos için kurulmuş) kurulumdan sonraki deneme için ayrılır. Hata videoyu düşürmez."""
+    if not acik() or _indi() or not os.path.isdir(EV):
+        return
+    try:
+        yer = Path(DENEY, "son")
+        shutil.rmtree(yer, ignore_errors=True)
+        yer.mkdir(parents=True)
+        yeni = []
+        for i in isler:
+            if i["kare"] and not i.get("ses") and kamera_basta(i["metin"]) != i["metin"] and len(yeni) < 2 * EN_COK:
+                n = len(yeni) // 2
+                kare = str(shutil.copyfile(i["kare"], yer / f"{n:02d}{Path(i['kare']).suffix}"))
+                yeni += [{**i, "metin": m, "kare": kare, "yol": str(yer / f"{ad}_{n:02d}.mp4")} for ad, m in (("duz", i["metin"]), ("basta", kamera_basta(i["metin"])))]
+        if yeni:
+            (yer / "deneme.json").write_text(json.dumps(yeni), encoding="utf-8")
+    except (OSError, KeyError, TypeError) as exc:
+        print(f"[cosmos] deneme kareleri ayrılamadı: {type(exc).__name__}: {exc}", flush=True)
+
+
+def _dene(liste: Path, sure: float, kos) -> int:
+    """Ayrılan sahneleri üretimin programıyla çizdirir. Solda bugünkü metin, sağda kamerası başa alınmış olan; arşiv yalnız bu ad düzenini alır."""
+    rc = kos([kandinsky.python(), os.path.abspath(__file__), "ciz", "--isler", str(liste), "--ses-bitti", str(liste)], sure, {**ORTAM, "HF_HUB_OFFLINE": "1"})
+    if rc:
+        return rc
+    yollar = [i["yol"] for i in json.loads(liste.read_text(encoding="utf-8"))]
+    yollar, n = yollar[::2] + yollar[1::2], len(yollar) // 2
+    dizi = lambda b, ad: "".join(f"[{i}:v]" for i in range(b, b + n)) + f"concat=n={n}:v=1:a=0[{ad}];"  # noqa: E731
+    cikti = os.path.join(CIKTI, f"otonom_kiyas_{int(time.time())}_kamera_720p60.mp4")
+    try:
+        subprocess.run(["ffmpeg", "-y", "-v", "error", *(x for y in yollar for x in ("-i", y)), "-filter_complex", dizi(0, "a") + dizi(n, "b") + "[a][b]hstack", "-c:v", "libx264",
+                        "-crf", "14", "-pix_fmt", "yuv420p", cikti + ".yarim.mp4"], check=True, timeout=300)
+        os.replace(cikti + ".yarim.mp4", cikti)         # arşiv yarım dosyayı almasın
+    except (OSError, subprocess.SubprocessError) as exc:
+        print(f"[cosmos] deneme videosu birleşmedi: {type(exc).__name__}", flush=True)
+        return 1
+    shutil.rmtree(liste.parent, ignore_errors=True)
+    print(f"[cosmos] deneme bitti: {os.path.basename(cikti)}", flush=True)
+    return 0
+
+
 def _sayac() -> dict:
     """Kurulumun şimdiye kadarki koşuları: toplam süre ve art arda kaç kez düştüğü."""
     try:
@@ -216,16 +279,17 @@ def _sayaci_yaz(sayac: dict) -> None:
 
 def kur(is_no: str, kos=_kos) -> int:
     """Deneme videosu yayına ve arşive gidince ağırlıkları indirir. Mert iş başlatırsa daemon bunu keser, sonraki denemede kaldığı dosyadan sürer.
+    Ağırlıklar inince o videonun sahneleri üretimin yoluyla bir kez çizilir (_dene): ilk gerçek videodan önce yol kartta koşmuş olur.
     Süre her koşuda dosyaya yazılır: art arda iki kez düşerse ya da toplamı tavanı aşarsa bir daha denenmez, pod boşa açık kalmaz."""
-    if not acik() or _indi() or not os.path.exists(kandinsky.python()):
+    liste = Path(DENEY, "son", "deneme.json")
+    if not acik() or _indi() and not liste.is_file() or not os.path.exists(kandinsky.python()):
         return 0
-    shutil.rmtree(os.path.join(DENEY, "son"), ignore_errors=True)       # yan yana denemenin klipleri
     sayac, bas = _sayac(), time.monotonic()
     sinir = min(SURE_SN, TAVAN_SN - sayac["sn"])
     if sinir < 120 or sayac["dusen"] >= 2:
         print(f"[cosmos] kurulum denenmiyor: şimdiye kadar {sayac['sn'] / 60:.0f} dakika sürdü, art arda {sayac['dusen']} kez düştü", flush=True)
         return 0
-    print(f"[cosmos] ağırlıklar iniyor, iş {is_no}, önceki koşular {sayac['sn'] / 60:.0f} dakika", flush=True)
+    print(f"[cosmos] {'üretim yolu deneniyor' if _indi() else 'ağırlıklar iniyor'}, iş {is_no}, önceki koşular {sayac['sn'] / 60:.0f} dakika", flush=True)
     os.makedirs(DENEY, exist_ok=True)
     dur, gecen = threading.Event(), lambda: time.monotonic() - bas
     _sayaci_yaz({**sayac, "sn": sayac["sn"] + NABIZ_SN})        # yazılamıyorsa hiç koşmaz
@@ -238,7 +302,9 @@ def kur(is_no: str, kos=_kos) -> int:
     sayan.start()
     rc = 1
     try:
-        rc = kos([kandinsky.python(), os.path.abspath(__file__), "indir"], sinir, {**ORTAM, "HF_HUB_OFFLINE": "0", "HF_HUB_DISABLE_XET": "1"})
+        rc = 0 if _indi() else kos([kandinsky.python(), os.path.abspath(__file__), "indir"], sinir, {**ORTAM, "HF_HUB_OFFLINE": "0", "HF_HUB_DISABLE_XET": "1"})
+        if rc == 0 and _indi() and liste.is_file() and sinir - gecen() >= DENEME_SN:         # süre yetmezse sıradaki denemenin ardından
+            rc = _dene(liste, sinir - gecen(), kos)
     finally:
         dur.set()
         sayan.join()
