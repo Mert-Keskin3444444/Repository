@@ -228,8 +228,59 @@ def virgullu(metin: str) -> str:
     return _TARIF_CUMLESI.sub(lambda m: re.sub(r"\s*;(?=\s+(?!(?:the|he|she|it|they|his|her|its|their)\b))", ",", m[0], flags=re.I), metin)
 
 
+# Işıkta uçuşan toz havayı pusa çevirir: iki avcı provasının finalinde (31 Aralık) "The light catches the floating dust motes in the air" ve "The atmosphere is
+# dusty and calm" çıkınca iki tohumda da siyahlar koyulaştı (30 -> 18, 32 -> 23), kenarlar yüzde 14 keskinleşti, montun üstündeki beyaz benekler gitti. Koşan
+# ayağın kaldırdığı, üflenen kitaptan kalkan toz olaydır, büyülü ışıltı da istenmiştir: kalır.
+_TOZ = (r"(?:(?:the|a|an|some|tiny|fine|small|faint|light|soft|pale|floating|drifting|dancing|swirling|suspended|stray|few|thin|thread|veil|haze|specks?|layer|of)\s+){0,5}"
+        r"(?:dust(?:\s+(?:motes?|particles?|specks?))?|motes?(?:\s+of\s+dust)?)")
+_UCUSUR = r"(?:\w+ly\s+)?(?:danc|float|drift|hang|swirl|spin|hover|shimmer|glint|glitter|turn|mov|catch|suspend)\w*"
+_ISIKTA = r"(?:light|lamplight|sunlight|daylight|moonlight|beams?|shafts?|rays?|air|glow|atmosphere)"
+_UCUSAN_TOZ = re.compile(
+    rf"(?:{_TOZ}\s+{_UCUSUR}(?:\s+(?:through|across|past|around)\s+(?:it|(?:his|her|the)\s+(?:face|beam))|\s+.*\b{_ISIKTA}\b.*)?"
+    rf"|(?:the|a|his|her)\s+(?:[\w-]+\s+){{0,3}}{_ISIKTA}\s+(?:\w+ly\s+)?(?:catches|reveals|picks\s+out|illuminates|shows)\s+{_TOZ}(?:\s+(?:in|through|around)\s+.*)?"
+    rf"|(?:the\s+)?air\s+(?:is|hangs|feels)\s+(?:\w+ly\s+)?(?:dusty|(?:thick|heavy|full|hazy|alive)\s+(?:with|of)\s+{_TOZ}(?:\s+in\s+.*)?)|dusty\s+air)", re.I)
+_TOZLU_HAVA = re.compile(r"\b(atmosphere\s+(?:is|feels)\s+)dusty(?:\s+and\s+|,\s+)", re.I)
+_CIFT_SIFAT = re.compile(r"\b(heavy|warm|stale|cold|cool|hot|still|dim|low|dark|quiet|thick|soft|pale),\s+(?=[\w-]+\s+(?:air|light|atmosphere)\b)", re.I)
+_TOZ_OLAYI = re.compile(r"\b(?:blow|wip|brush|swept|shak|kick|beat|rais|crumbl|collaps|explo|shatter|smash|pound|sawing|carv(?:es|ing)|chisel|hammer)\w*\b|\b(?:sand(?:s|ing)|sweep(?:s|ing)?\s+(?:the|his|her|up|away|off|dust)|"
+                        r"(?:glowing|golden)\s+(?:dust|particles|motes|specks)|magic\w*|enchanted|fairy|stardust|cosmic|sandstorm|dust\s+storm|desert)\b", re.I)
+
+
+def _tozsuz_cumle(cumle: str) -> str:
+    """Cümlenin uçuşan tozu anlatan parçası çıkmış hâli; bütünü oysa ""."""
+    if not re.search(r"\bdust|\bmotes?\b", cumle, re.I):
+        return cumle
+    son = cumle[len(cumle.rstrip(".!?")):]
+    ilk, *kalan = re.split(r"(,\s+(?:(?:and|while|as)\s+)?|\s+while\s+)", _CIFT_SIFAT.sub(r"\1 ", cumle.rstrip(".!?")))
+    yeni, onda = [], False
+    for bag, x in zip(["", *kalan[::2]], [ilk, *kalan[1::2]]):
+        if _UCUSAN_TOZ.fullmatch(x) or onda and re.match(r"catching\b", x, re.I):
+            onda = True
+            continue
+        yeni.append((bag, x))
+        onda = False
+    if len(yeni) == 1 + len(kalan) // 2:
+        return _TOZLU_HAVA.sub(r"\1", cumle)
+    metin = "".join(bag + x for bag, x in [("", yeni[0][1]), *yeni[1:]]) if yeni else ""
+    return metin and f"{metin[:1].upper()}{metin[1:]}{son}"
+
+
+def tozsuz(metin: str) -> str:
+    """Işıkta uçuşan tozu anlatan cümleler çıkmış sahne metni. Tozu olay kaldırıyorsa ondan sonrası kalır; önceki yer cümleleri bütün sahnelerde aynı çıkar."""
+    if not re.search(r"\bdust|\bmotes?\b", metin, re.I):
+        return metin
+    parca, yeni, olay = re.split(r"((?<=[.!?])\s+|\s*\|\|\|\s*)", metin), [], False
+    for x, ara in zip(parca[::2], [*parca[1::2], ""]):
+        olay = olay or bool(_TOZ_OLAYI.search(x))
+        y = x if olay else _tozsuz_cumle(x)
+        if "|||" in ara:
+            olay = False
+        if y or not x or "|||" in ara:
+            yeni += [y, ara]
+    return "".join(yeni)
+
+
 def cizilir(metin: str) -> str:
     """Sahne metni, modelin yanlış çizdiği sözler düzeltilmiş: su halkası, hayvanın izi, genç kişiyi yaşlandıran sözler, montun altı, alt giysinin rengi, kuru havuz,
-    gömlek yakası, sönük fener, tarifteki noktalı virgül."""
-    metin = sonuk_lamba(gomlek_yakasi(kuru_cukur(virgullu(metin))))
+    gömlek yakası, sönük fener, tarifteki noktalı virgül, ışıkta uçuşan toz."""
+    metin = sonuk_lamba(gomlek_yakasi(kuru_cukur(tozsuz(virgullu(metin)))))
     return koyu_gri(pantolonlu(genc_yuz(hayvan_izi(su_halkasi(metin)))))
