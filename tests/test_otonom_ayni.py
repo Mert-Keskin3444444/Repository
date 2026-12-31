@@ -264,7 +264,7 @@ def _kiyi(bas, *isler):
 
 def test_disaridaki_ocak_yerdeki_atestir():
     """bvjcs0b9 (31 Aralık 21:00): dışarıda "nearby hearth" yazınca ateş kayığın içinde ve kalasların üstünde yandı."""
-    metin = _kiyi(KIYI, "He shoves the boat, a soft glow from the hearth on his cheek.", "He rests, the hearth light now amber.", "He smiles by the hearth.")
+    metin = _kiyi(KIYI, "He shoves the boat, a soft glow from the hearth on his cheek.", "He rests. The shoreline stretches behind, the hearth light now amber.", "He smiles by the hearth.")
     yeni = a.giysi_hafizasi(metin)
     assert "hearth" not in yeni and a.giysi_hafizasi(yeni) == yeni
     assert yeni.count("and a small fire burns in a ring of stones on the ground beside the shed. The shore lies on the left") == 3
@@ -283,3 +283,24 @@ def test_yerindeki_atese_dokunulmaz(eski, yeni):
 def test_yaninda_yapi_yoksa_ates_birkac_adim_otededir():
     metin = _kiyi(KIYI.replace("the modest timber shed stands on the right", "the reeds sway on the right"), "He shoves the boat.", "He rests.", "He smiles.")
     assert a.giysi_hafizasi(metin).count("on the ground a few steps away.") == 3
+
+
+@pytest.mark.parametrize("dunya", [
+    "Exterior of a snowy village street at night. The light of the fireplace spills from the cottage window onto the snow.",
+    "Exterior of a snowy village street at night. The glow of the hearth pours through the open door.",
+    "Exterior of a ruined village under a grey sky. An old stone hearth stands in the grass."])
+def test_evin_ocagina_ve_harabedekine_dokunulmaz(dunya):
+    metin = _kiyi(f"A young boy, short black hair, wearing a linen shirt. {dunya}", "He walks on.", "He stops by the hearth.", "He smiles.")
+    assert a.giysi_hafizasi(metin) == metin
+
+
+def test_iceri_girince_ocak_evin_ocagidir():
+    f = a.giysi_hafizasi(_kiyi(KIYI, "He warms his hands at the hearth.", "He enters the hut and sits by the fireplace.", "He sleeps by the fireplace.")).split(" ||| ")
+    assert "at the fire." in f[0] and "sits by the fireplace." in f[1] and "sleeps by the fireplace." in f[2]
+    assert all("a small fire burns in a ring of stones" in s for s in f)
+
+
+def test_ates_cumlesi_basta_ise_buyuk_harfle_baslar():
+    bas = "A young boy, short black hair, wearing a linen shirt. Exterior of a quiet beach. The warm glow from a nearby hearth lights the sand. The sea lies on the left, the hut stands on the right."
+    f = a.giysi_hafizasi(_kiyi(bas, "He walks on.", "He stops.", "He smiles."))
+    assert f.count("Exterior of a quiet beach. A small fire burns in a ring of stones on the ground beside the hut. The sea") == 3

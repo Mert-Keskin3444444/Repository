@@ -262,21 +262,33 @@ _OCAK_ISIGI = re.compile(r"\b(?:hearth|fire ?place)(?:['’]s)?(\s+(?:light|fire
 _ACIKTA = re.compile(r"^(?:the\s+)?exterior\b|\b(?:outdoors?|open[- ]air|river ?banks?|shore(?:line)?|beach|meadow|forest|clearing|field|street|courtyard|harbou?r|dock|pier|"
                      r"under\s+(?:an?|the)\s+(?:[\w-]+,?\s+){0,4}sky)\b", re.I)
 _KAPALI = re.compile(r"\b(?:interior|inside|indoors?|room|kitchen|hall|tavern|forge|smithy|blacksmith|kiln|oven|bakery|walls?\s+of\s+the)\b", re.I)
+# "The light of the fireplace spills from the cottage window onto the snow": ocak evin içindedir, dışarıya yalnız ışığı vurur
+_EVDEN_VURUR = re.compile(r"\b(?:windows?|doors?|doorways?|chimneys?|through|behind\s+(?:the|an?|its|his|her))\b", re.I)
+_ICERI = re.compile(r"\b(?:enters?|entering|inside|indoors|(?:steps?|walks?|runs?|goes|comes|ducks?|slips?|rushes)\s+(?:back\s+)?into\s+(?:the|a|an|his|her)\s+(?:[\w-]+\s+){0,2}?"
+                    r"(?:house|hut|cabin|cottage|shed|barn|inn|room|home|shack|lodge|farmhouse))\b", re.I)
 _YAPI = {"shed", "hut", "cabin", "cottage", "house", "barn", "workshop", "mill", "boathouse", "tent", "inn", "tower", "stable", "wall", "farmhouse", "shack", "lodge"}
 
 
 def disarida_ates(sahneler: list[str]) -> list[str]:
-    """Dışarıda geçen filmde ocağın ışığı yerdeki küçük ateştir, yeri de yazılır: "a small fire burns in a ring of stones on the ground beside the shed"."""
-    if not any(map(_OCAKLI.search, sahneler)):
+    """Dışarıda geçen filmde ocağın ışığı yerdeki küçük ateştir, yeri de yazılır: "a small fire burns in a ring of stones on the ground beside the shed".
+
+    Dünya ocağın ışığını anlatmıyorsa (harabedeki taş ocak), ışık evin penceresinden ya da kapısından vuruyorsa filme dokunulmaz. İçeri girilen
+    sahneden sonraki ocak evin ocağıdır."""
+    if not any(map(_OCAKLI.search, sahneler)) or any(_OCAKLI.search(c) and _EVDEN_VURUR.search(c) for s in sahneler for c in _cumleler(s)):
         return sahneler
     bas = yerlere_ayir(nesne_ayir(ikinci_ayir(ucuncu_ayir(sahneler)[0])[0])[0])[0]
     dunya = " ".join(_cumleler(bas)[1:])
-    if not dunya or not _ACIKTA.search(dunya) or _KAPALI.search(dunya):
+    if not _OCAK_CUMLESI.search(dunya) or not _ACIKTA.search(dunya) or _KAPALI.search(dunya):
         return sahneler
     yapi = next((x for x in map(_yan_ozu, _yan_adlari(bas)) if x in _YAPI), "")
     ates = "a small fire burns in a ring of stones on the ground " + (f"beside the {yapi}" if yapi else "a few steps away")
-    yeni = _OCAK_CUMLESI.sub(ates, dunya, count=1)
-    return [_OCAK_ISIGI.sub(lambda m: "firelight" if m[1] and "light" in m[1].lower() else "fire", s.replace(dunya, yeni)) for s in sahneler]
+    yeni = _OCAK_CUMLESI.sub(lambda m: ates if re.search(r"[^.!?\s]\s*$", dunya[:m.start()]) else ates[0].upper() + ates[1:], dunya, count=1)
+    sonuc, iceride = [], False
+    for s in sahneler:
+        iceride = iceride or bool(_ICERI.search(s.replace(dunya, "")))
+        s = s.replace(dunya, yeni)
+        sonuc.append(s if iceride else _OCAK_ISIGI.sub(lambda m: "firelight" if m[1] and "light" in m[1].lower() else "fire", s))
+    return sonuc
 
 
 def sahne_hafizasi(prompt: str) -> str:
