@@ -60,7 +60,7 @@ export function hesaplar(metin, d, simdi = Date.now()) {
   if (saat && /en ge[cç]|yeti[sş]|ne zaman ba[sş]la|ka[cç]ta ba[sş]la/u.test(x)) {
     const dk = Number(saat[1]) * 60 + Number(saat[2] || 0) - Math.ceil(d.dk + POD_PAYI_DK + 15), y = (dk + 1440) % 1440;
     // Tek satır: yanında başka sayı görünce küçük model payı atlayıp kendisi çıkarıyordu.
-    return [`${saat[1]}:${saat[2] || "00"} için bir video en geç ${String(Math.floor(y / 60)).padStart(2, "0")}:${String(y % 60).padStart(2, "0")}'de başlamalı (15 dakika pay dahil; boş kart beklenirse daha erken). Söylenecek saat budur.`];
+    return [`${saat[1]}:${saat[2] || "00"} için bir video en geç ${String(Math.floor(y / 60)).padStart(2, "0")}:${String(y % 60).padStart(2, "0")}'de başlamalı (15 dakika pay dahil; boş kart beklenirse daha erken).`];
   }
   l.push(`Video başına: ${sureYaz(d.dk)}, ${para(d.usd)}.`);
   if (butce) l.push(`${para(butce)} ile en çok ${Math.floor(butce / d.usd)} video çıkar${d.kira ? ` (disk kirası günde ${para(d.kira)}, ayrıca düşer)` : ""}.`);
@@ -70,7 +70,7 @@ export function hesaplar(metin, d, simdi = Date.now()) {
   return l;
 }
 
-const GUN_MS = 86400000, OTURMA_GUN = 2; // yeni videonun izlenmesi daha oturmamıştır, kötü gitti sayılmaz
+const OTURMA_GUN = 2; // yeni videonun izlenmesi daha oturmamıştır, kötü gitti sayılmaz
 /**
  * Kanalın gerçek sayıları, sıralanmış hâlde: hangisi iyi, hangisi zayıf modele bırakılmaz. kanal: { abone, izlenme }; videolar: YouTube'un verdiği liste;
  * olcu(id): o videonun izlenme süresi ve bırakıldığı yer; ders: video koçunun ölçtüğü ders. Yayında video yoksa "".
@@ -92,8 +92,40 @@ export function kanalOzeti({ kanal, videolar, olcu = () => "", ders = "" }, simd
   ].filter(Boolean).join("\n");
 }
 
+const GUN_MS = 86400000;
+const CIKIS = /(?<!\p{L})(?:[cç][ıi]ks[ıi]n|yay[ıi]nla(?!n?d|n?m)|yay[ıi]na\s+(?:gir|al|ver)|payla[sş](?!t|[ıi]ld|[ıi]yo))/u;
+const SAATLER = /(?:(?<![\p{L}])(?<gun>bug[uü]n|yar[ıi]n|(?:[oö]b[uü]r|ertesi) g[uü]n|pazartesi|sal[ıi]|[cç]ar[sş]amba|per[sş]embe|cumartesi|cuma|pazar)\s+)?(?:(?<vakit>sabah|[oö][gğ]leden sonra|[oö][gğ]len?|ak[sş]am|gece)\p{L}*\s+)?(?:saat\s+)?(?<![\d.,:])(?<sa>[01]?\d|2[0-4])(?:[:.](?<dk>[0-5]\d))?(?:\s*['’]?\s?(?:de|da|te|ta)(?!\p{L})|(?<=[:.]\d\d)(?=\s*(?:ve|ile|,)\s*\d{1,2}[:.]\d\d))/gu;
+/**
+ * "Yarın 20:00 de kedi, 21:00 de köpek videosu çıksın" → iki yayın anı, yazılış sırasıyla; söylenmeyen gün ve vakit öncekinden sürer.
+ * Tek saat ya da yayın sözü yoksa [], o zaman takvim.js yayinOku geçerlidir. oku: yayinOku.
+ */
+export function yayinlariOku(metin, oku, simdi = Date.now()) {
+  const x = kucuk(metin);
+  if (!CIKIS.test(x) || x.split(/\s+/).length > 60) return [];
+  let gun = "", vakit = "", onceki = 0;
+  const l = [...x.matchAll(SAATLER)].map(({ groups: g }) => {
+    if (g.gun) [gun, vakit] = [g.gun, ""];
+    vakit = g.vakit || vakit;
+    const v = /^0/.test(g.sa) && !g.vakit && (!vakit || Number(g.sa) < 6) ? "sabah" : vakit, soz = `${v} ${g.sa}:${g.dk || "00"} de yayınla`; // "01:00" gece birdir, öğleden sonra bir değil
+    let an = oku(`${gun} ${soz}`.trim(), simdi) || (g.gun ? 0 : oku(soz.trim(), simdi));
+    if (an && !g.gun && an <= onceki && (Number(g.sa) % 24) < 6) an += GUN_MS; // 23:00'ten sonra söylenen 01:00 ertesi gündür
+    return (onceki = an);
+  });
+  return l.length > 1 && l.every(Boolean) ? l : [];
+}
+
 /** Yalnız hesap soran mesajın arkasına yazılan not: küçük model "en geç kaçta başlatmam gerek" sözünü yeni video sanıyor ya da payı atlayıp kendi hesabını yapıyordu. */
 export const hesapNotu = (l) => `\n\n[Bot notu: Mert hesap soruyor, iş istemiyor. Hesap yapıldı:\n${l.map((x) => `- ${x}`).join("\n")}\nSorduğuna uyan sonucu en çok 3 kısa cümleyle söyle; burada yoksa DURUM'dan yanıtla. Sayıları değiştirme, yeniden hesaplama, sormadığını yazma. Yazdığı bir hikâyeyse yalnız HİKÂYE yaz.]`;
+const SAYILAR = /\d{1,2}:\d{2}|\d+(?:[.,]\d+)?/g;
+/**
+ * Modelin yazdığı her sayı kaynakta var mı? Küçük model hazır hesabı görüp yine kendi hesabını yazabiliyor: 19:28 yerine 19:48 dedi. Tutmuyorsa kodun
+ * cümlesi gider. Yuvarlama sayılır ("2,9 gün" yerine "3 gün"), saat birebir aranır.
+ */
+export function sayilarTutar(cevap, kaynak) {
+  const oku = (x) => (String(x).match(SAYILAR) || []), sayi = (x) => Number(x.replace(",", "."));
+  const var_ = oku(kaynak), saatler = new Set(var_.filter((x) => x.includes(":"))), n = var_.filter((x) => !x.includes(":")).map(sayi);
+  return oku(cevap).every((x) => (x.includes(":") ? saatler.has(x) : n.some((y) => y === sayi(x) || Math.round(y) === sayi(x))));
+}
 /** Kısa ve botun işi üzerine hesap sorusu mu? Hikâyedeki "kaç gün kaldığını bilmiyor" değildir. */
 export const hesapSorusuMu = (metin) => metin.split(/\s+/).length <= 16 && /video|dolar|\$|(?<!\p{L})para(?!\p{L}{3})|kuyruk|s[ıi]rada|ba[sş]la|(?<!\p{L})bite|yeter|[uü]ret|bakiye|(?<!\p{L})tutar/iu.test(metin);
 
