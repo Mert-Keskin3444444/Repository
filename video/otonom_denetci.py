@@ -819,8 +819,8 @@ def _cins_sorusu(tarif: str) -> list[tuple[str, str | int, bool]]:
 
 # Üç kişilik karede kadın kaptan erkek yüzüyle çizildi, soran yoktu: cins yalnız tek kişilik karede soruluyordu
 KISI_CINSI = "Is the person in the {} a {}?"
-# Çocuğun yetişkin çizildiği yalnız ana görselde soruluyordu; iki ve üç kişilik karede de sorulur. Yedi filmin on yedi kişisinde (31 Aralık): çocuklar 0,00, yetişkinler
-# en az 0,92. "an old person": yaşlılar en az 0,93, ötekiler en çok 0,01. "over sixty years old" kırk yaşındakine 0,13'e çıktı, sorulmadı.
+# Çocuğun yetişkin çizildiği yalnız ana görselde soruluyordu; iki ve üç kişilik karede de sorulur. Sekiz filmin yirmi kişisinde (31 Aralık): çocuklar 0,00, yetişkinler
+# en az 0,92. "an old person": yaşlılar en az 0,71 (altmışındaki fırıncı kadın), ötekiler en çok 0,01. "over sixty years old" kırk yaşındakine 0,13'e çıktı, sorulmadı.
 KISI_YETISKIN = "Is the person in the {} an adult?"
 KISI_YASLI = "Is the person in the {} an old person?"
 
