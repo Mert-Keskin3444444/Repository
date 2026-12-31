@@ -15,11 +15,12 @@ const SAYFALAR = {
 <ul>
 <li>Sahibinin hazırlattığı videoyu başlığı, açıklaması, kapağı ve altyazısıyla sahibinin kanalına yükler.</li>
 <li>Bu videoların yazılarını, kapağını ve yayın saatini düzenler.</li>
+<li>Videonun altına, sahibinin hazırlattığı ilk yorumu yazar.</li>
 <li>Kanalın izlenme, beğeni, abone ve izlenme süresi sayılarını okur, sahibine özetler.</li>
 <li>Videoların yorumlarını okur ve yanıt taslağı hazırlar. Yanıt, sahibi onaylamadan gönderilmez.</li>
 </ul>
 <h2>In English</h2>
-<p>MertEngine is a personal Telegram bot that prepares videos and uploads them to its owner's own YouTube channel. It also reads the channel's statistics and comments for the owner. It is not offered to the public.</p>
+<p>MertEngine is a personal Telegram bot that prepares videos and uploads them to its owner's own YouTube channel. It posts a first comment under those videos and reads the channel's statistics and comments for the owner. It is not offered to the public.</p>
 <p><a href="/gizlilik">Gizlilik politikası (Privacy policy)</a></p>`,
   },
   "/gizlilik": {
