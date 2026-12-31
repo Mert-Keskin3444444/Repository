@@ -9,8 +9,8 @@ from __future__ import annotations
 
 import re
 
-from otonom_kareler import (AYRINTI, GIYDI, GIYDIGI, KAMERA, _BASLIK_ADI, _CIKARIR, _KAMERAYA, ONSUZ, _ad, _cumleler, _kadraj_no, cikardigi, giysi_sozu, ikinci_ayir, tek_olcek,
-                            ucuncu_ayir, yerlere_ayir)
+from otonom_kareler import (AYRINTI, GIYDI, GIYDIGI, IKINCI, KAMERA, NESNE, UCUNCU, _BASLIK_ADI, _CIKARIR, _KAMERAYA, ONSUZ, _ad, _ad_obegi, _cumleler, _kadraj_no, _ozel_ad, cikardigi, giysi_sozu,
+                            ikinci_ayir, nesne_ayir, tek_olcek, ucuncu_ayir, yerlere_ayir)
 
 _VERIR = r"\b(?:wrap|drap|put|plac|lay|throw|slip|set|pull|tuck|tug|fasten|button|settl)\w*\s+(?:{giysi})\s+(?:[\w-]+\s+)?(?:around|over|on|onto|about|across)\s+(?P<kime>[^,.;]+)"
 _UZATIR = r"\b(?:hand|giv|offer|lend|pass)\w*\s+(?:{giysi})\s+(?:over\s+)?to\s+(?P<kime>[^,.;]+)|\b(?:hand|giv|offer|lend|pass)\w*\s+(?P<kime2>(?:the\s+)?[^,.;]+?)\s+(?:{giysi})(?=[\s,.;]|$)"
@@ -68,7 +68,14 @@ def _notsuz(sahne: str) -> str:
 
 
 def giysi_hafizasi(prompt: str) -> str:
-    """Bütün senaryonun metni (sahneler " ||| " ile ayrık), giysi değişimleri sonraki sahnelere taşınmış. İkinci kez çağrılınca bir şey değişmez."""
+    """Bütün senaryonun metni (sahneler " ||| " ile ayrık), kişileri ve giysileri sahneden sahneye tutarlı: önce sahne_hafizasi, sonra giysi değişimleri.
+
+    Üretim, tek sahne yenileme ve onarım bu tek adı çağırır. İkinci kez çağrılınca bir şey değişmez."""
+    return _giysiler(sahne_hafizasi(prompt))
+
+
+def _giysiler(prompt: str) -> str:
+    """Bir sahnede çıkan ya da verilen giysi sonraki sahnelerde de öyle kalır."""
     sahneler = [s.strip() for s in prompt.split("|||") if s.strip()]
     if len(sahneler) < 3 and not (len(sahneler) == 2 and _CIKARIR.search(sahneler[0])):
         return prompt
@@ -104,3 +111,120 @@ def giysi_hafizasi(prompt: str) -> str:
                 sozu[sahibi, x] = giysi_sozu(kisiler[sahibi], x)
     return " ||| ".join(sahneler)
 
+
+# --- Sahnede olmayan kişi, uzanan el, çapraz kayış (31 Aralık 2026, b5t229ac) ---
+# "He thinks of Mira, his daughter, trapped above." kızı 1. sahnede babasının yanına, tavşanıyla birlikte ayakta çizdirdi.
+_ANAR = (r"\b(?:(?:think|dream)(?:s|ing)?\s+(?:only\s+|back\s+)?(?:of|about)|(?:remember|imagin|recall|pictur)(?:s|es|ing)|miss(?:es|ing)|(?:long|yearn|pray|hop)(?:s|es|ing)\s+for|worr(?:ies|ying)\s+(?:about|for))\s+{kim}|"
+         r"\b(?:(?:call|shout|scream|cr|yell)(?:s|ies|ing|ying)?\s+(?:out\s+)?for|(?:search|look|listen)(?:s|es|ing)\s+for|hear(?:s|ing))\s+{kim}(?!['’]s\s+(?!(?:voice|cry|cries|crying|calls?|screams?|laughter|song|sobs?)\b))")
+_BASKA_YERDE = (r"^{kim}(?:,[^,.;]{{1,40}},)?\s+(?:(?:(?:is|lies|waits|sits|remains)\s+)?(?:still\s+|alone\s+)?(?:trapped|stuck|stranded|locked|waiting|somewhere)|is|lies|waits|sits|remains|stays|sleeps)\s+"
+                r"(?:in\s+the\s+(?:room|attic|floor|cellar)\s+)?(?:above|below|upstairs|downstairs|far\s+away|miles\s+away|on\s+the\s+other\s+side)\b(?!\s+(?:him|her|them|the|his)\b(?!\s+(?:wall|door|ceiling|floor)))|"
+                r"^{kim}['’]s\s+(?:voice|cry|cries|calls?|screams?|laughter|song|sobs?)\b")
+_BAGLAR = r"[\s,;]*(?:\b(?:and|while|as|then|but)\b\s*)?(?:\b(?:he|she|they|it)\b\s*)?$"
+
+
+def _anilanlar(kisi: str) -> str:
+    adlar = "|".join(re.escape(x) for x in sorted({_ad(kisi), *_ozel_ad(kisi)} - {""}, key=len, reverse=True))
+    sifatlar = "|".join(re.escape(x) for x in sorted({"the", "his", "her", "their", "little", "young", "old", *re.findall(r"[\w-]+", _ad_obegi(kisi).lower())}))
+    return rf"(?:(?:{sifatlar})\s+){{0,4}}(?:{adlar})\b"
+
+
+def _yalniz_anilir(cumleler: list[str], kisi: str) -> dict[str, str]:
+    """Kişi sahnede yalnız düşünülüyor, aranıyor ya da sesi başka yerden geliyorsa {onu anan cümle: yerine kalan söz ya da ""}, yoksa boş. Kendi işi olan kişi sahnededir."""
+    kim = _anilanlar(kisi)
+    anar, yerde, adi = re.compile(_ANAR.format(kim=kim), re.I), re.compile(_BASKA_YERDE.format(kim=kim), re.I), re.compile(rf"\b{kim}", re.I)
+    dusen: dict[str, str] = {}
+    for c in cumleler:
+        if not adi.search(c):
+            continue
+        if re.search(r"\b(?:beside|next\s+to|near|behind|against|with)\s+(?:him|her|them)\b", c, re.I):
+            return {}               # "He hears the boy laughing beside him"
+        m = anar.search(c)
+        if m and not adi.search(c[:m.start()] + " " + c[m.end():]):
+            bas = re.sub(_BAGLAR, "", c[:m.start()], flags=re.I)
+            dusen[c] = bas.rstrip(",;: ") + "." if len(bas.split()) >= 4 else ""
+        elif yerde.search(c):
+            dusen[c] = ""
+        else:
+            return {}
+    return dusen
+
+
+def sahnede_olmayan(sahneler: list[str]) -> list[str]:
+    """Yalnız anılan ikinci ya da üçüncü kişinin tarifi ve onu anan söz çıkmış sahneler: karede, klipte ve denetçide o sahnede yoktur."""
+    from otonom_denetci import adindan_cinsi
+
+    kahraman, _, ozel, _, _ = yerlere_ayir(nesne_ayir(ikinci_ayir(ucuncu_ayir(sahneler)[0])[0])[0])
+    yeni = list(sahneler)
+    for i, s in enumerate(sahneler):
+        for kalip in (UCUNCU, IKINCI):
+            m = kalip.search(yeni[i])
+            if not m or not kahraman or {_ad(m[1]), *_ozel_ad(m[1])} & {_ad(kahraman), *_ozel_ad(kahraman)}:
+                continue
+            cumleler = _cumleler(NESNE.sub("", IKINCI.sub("", UCUNCU.sub("", yeni[i]))))
+            dusen = _yalniz_anilir(cumleler, m[1])
+            olay = [c for c in _cumleler(ozel[i]) if not KAMERA.search(_KAMERAYA.sub(" ", c))]
+            cinsi, onun = (adindan_cinsi(x) in ("woman", "girl") for x in (m[1], kahraman))
+            if not dusen or not [c for c in olay if dusen.get(c, c)] or (
+                    cinsi != onun and re.search(rf"\b(?:{'she|hers?' if cinsi else 'he|him|his'})\b", " ".join(c for c in cumleler if c in olay and c not in dusen), re.I)):
+                continue
+            metin = kalip.sub("", yeni[i], count=1)
+            for c, kalan in dusen.items():
+                metin = metin.replace(c, kalan, 1)
+            yeni[i] = re.sub(r"\s{2,}", " ", metin if kalip is UCUNCU else metin.replace("Third character:", "Second character:", 1)).strip()
+    return yeni
+
+
+# "He spots a small hand reaching through the broken beam gap." yakın yüz planında çizildi: el hiçbir karede yoktu, adam baltasıyla kameraya bakıyordu (5-10. sn).
+# Görülen el özne olunca ve bakanın önüne konunca hem karede hem denetçinin sorusunda durur.
+_GORULEN_EL = re.compile(r"\b(?P<ozne>he|she|the\s+[\w-]+(?:\s+[\w-]+)?|[A-ZÇĞİÖŞÜ]\w+)\s+(?:(?:suddenly|then|finally)\s+)?(?:spots|sees|notices|glimpses|catches\s+sight\s+of|discovers)\s+(?:an?|one|the)\s+"
+                         r"(?P<sifat>(?:(?!(?:and|of|in|on|with|his|her|own|robot\w*|mechanical|clock)\b)[\w'’-]+,?\s+){0,3}?)(?P<uzuv>hand|arm)\s+(?P<fiil>reach|stick|pok|wav|stretch|com|emerg|grop|push|claw)ing\s+"
+                         r"(?P<yer>[^.;,]+?)(?=\s*[.;,]|\s+(?:and|as|while|when|before|until|then|but)\s|\s*$)", re.I)
+_CEKIM = {"reach": "reaches", "stick": "sticks", "pok": "pokes", "wav": "waves", "stretch": "stretches", "com": "comes", "emerg": "emerges", "grop": "gropes", "push": "pushes", "claw": "claws"}
+# Kolu filmdeki öteki kişinin giysisiyle yazmaya izin veren sıfatlar; "an old hand", "a skeletal hand" başkasınındır
+_YALIN_EL = re.compile(r"^(?:(?:small|tiny|little|child['’]?s|pale|trembling|shaking|wet|muddy|dirty|dusty|cold|weak|thin|slender|lone|single|human|bare|desperate|outstretched)[,\s]+)*$", re.I)
+_YAKIN_PLAN = re.compile(r"\bclose[- ]?up\b|\bhead\s+and\s+shoulders\b", re.I)
+
+
+def uzanan_el(sahneler: list[str]) -> list[str]:
+    """Kahramanın gördüğü, sahibi kadraj dışında kalan el: "A small child's hand in the sleeve of a red sweater reaches through the gap right in front of his face, and he looks straight at it."."""
+    from otonom_denetci import _gorunum, adindan_cinsi
+
+    yeni, kisiler = [], sorted({m[1] for s in sahneler for k in (IKINCI, UCUNCU) if (m := k.search(s))})
+    for s in sahneler:
+        m = _GORULEN_EL.search(s)
+        bakan = m and (m["ozne"] if m["ozne"].lower() in ("he", "she") else next(iter(re.findall(r"\b(?:he|she)\b", s[m.end():] + " " + s, re.I)), "")).lower()
+        if not bakan or IKINCI.search(s):
+            yeni.append(s)
+            continue
+        cocuklar = [x for x in kisiler if adindan_cinsi(x) in ("girl", "boy") or re.search(r"\b(?:child|\d{1,2}[- ]year[- ]old)\b", x, re.I)]
+        kucuk = bool(re.search(r"\b(?:small|tiny|little|child['’]?s)\b", m["sifat"], re.I))
+        sahibi = (cocuklar if kucuk else [x for x in kisiler if x not in cocuklar]) if _YALIN_EL.match(m["sifat"]) else []
+        kol = f" in the sleeve of {ust}" if len(sahibi) == 1 and (ust := _gorunum(sahibi[0]).get("ust")) else ""
+        sifat = m["sifat"] + ("child's " if kucuk and cocuklar and "child" not in m["sifat"].lower() else "")
+        onu = {"he": "his face" if _YAKIN_PLAN.search(s) else "him", "she": "her face" if _YAKIN_PLAN.search(s) else "her"}[bakan]
+        yeni.append(f"{s[:m.start()]}{'An' if (sifat + m['uzuv'])[0].lower() in 'aeiou' else 'A'} {sifat}{m['uzuv']}{kol} {_CEKIM[m['fiil'].lower()]} {m['yer']} right in front of {onu}, "
+                    f"and {bakan} looks straight at it{s[m.end():]}")
+    return yeni
+
+
+# "With a bright green leather strap across his chest": üç sahnede üç biçimde çizildi, sonuncusunda yarım kaldı, klipte 11,75-13. saniyede kayboldu.
+# Yalnız tarif: "He pulls the strap across his chest" bir hareket, çıplak göğüste ve hayvanda giysi yoktur
+_KAYIS = re.compile(r"(?P<bas>\b(?:with|wearing|wears|has|and)\s+|,\s*)(?P<kayis>an?\s+(?:[\w'’-]+,?\s+){0,6}?(?:strap|sash|baldric|bandolier))\s+(?:(?:worn|slung|running|crossing|tied|draped)\s+)?(?:diagonally\s+)?"
+                    r"(?:across|over)\s+(?P<kim>his|her|the)\s+(?:chest|torso|body)\b(?!\s*,?\s*(?:from|over)\b)", re.I)
+_CIPLAK = re.compile(r"\b(?:shirtless|bare[- ]chest(?:ed)?|bare[- ](?:torso|skin(?:ned)?)|bare\s+(?:muscular\s+)?upper\s+body)\b", re.I)
+
+
+def kayisi_belli(metin: str) -> str:
+    """Çapraz kayışın iki ucu da yazılır: omuzdan karşı kalçaya, giysinin üstünden."""
+    if _CIPLAK.search(metin):
+        return metin
+    return _KAYIS.sub(lambda m: f"{m['bas']}{m['kayis']} running diagonally over the outside of {m['kim']} clothes from the left shoulder down to the right hip", metin)
+
+
+def sahne_hafizasi(prompt: str) -> str:
+    """Bütün senaryonun metni: çapraz kayış tek biçimde, yalnız anılan kişi sahneden çıkmış, görülen el karede."""
+    eski = [s.strip() for s in prompt.split("|||") if s.strip()]
+    sahneler = [kayisi_belli(s) for s in eski]
+    if len(sahneler) > 1:
+        sahneler = uzanan_el(sahnede_olmayan(sahneler))
+    return " ||| ".join(sahneler) if sahneler != eski else prompt

@@ -64,7 +64,7 @@ def test_donuk_karanlik_ve_renk():
 def olc(monkeypatch):
     """Klip yerine kusur listesi dolaşır: ciz() -> (kusurlar, ses)."""
     monkeypatch.setattr(d, "denetle", lambda c: list(c))
-    monkeypatch.setattr(d, "_yuz_sor", lambda c: False)
+    monkeypatch.setattr(d, "_yuz_sor", lambda c, soru="sirt": False)
 
     def kur(*sonuclar):
         sira, cagri = list(sonuclar), []
@@ -115,7 +115,7 @@ def test_ikinci_cizim_ya_da_denetim_duserse_ilk_klip_kalir(olc, monkeypatch, cap
 
 def test_yuz_yalniz_sirttan_cekilen_parcada_sorulur(olc, monkeypatch):
     sorulan = []
-    monkeypatch.setattr(d, "_yuz_sor", lambda c: (sorulan.append(1), len(sorulan) == 1)[1])
+    monkeypatch.setattr(d, "_yuz_sor", lambda c, soru="sirt": (sorulan.append(1), len(sorulan) == 1)[1])
     x = d.Denetim()
     ciz, cagri = olc([], [], [])
     x.en_iyi(ciz, 1, "parça 1/2")
@@ -196,3 +196,63 @@ def test_not_uretim_kaydina_girer(monkeypatch, tmp_path):
         return 0, "[klip_denetimi] NOT: parça 1/1 üretim sırasında yeniden çizildi (x), düzeldi\n[otonom_kandinsky] ÖZET: tamam\n"
     assert k.uret("p", 1, "k", 1, "e", str(tmp_path), str(tmp_path), calistir, notlar) == [str(yol)]
     assert notlar == ["görüntü 1x5 sn Kandinsky (tamam)", "parça 1/1 üretim sırasında yeniden çizildi (x), düzeldi"]
+
+
+KAFA, UFAK = [[.45, .36, .37, .9, .8]], [[.5, .3, .08, .9, .9]]
+
+
+def test_bas_kadrajdan_cikip_donmezse_yakalanir():
+    assert d.bas_cikti([KAFA] * 5 + [[]] * 15)                                  # b5t229ac'ın 2. klibi, saniyede 4 ölçüm
+    assert d.bas_cikti([[], *[KAFA] * 6, *[[]] * 13])                           # bir karede bulunamayan yüz ölçüyü bozmaz
+    assert not d.bas_cikti([KAFA] * 7 + [[]] * 7 + [KAFA] * 6)                  # geri dönen baş
+    assert not d.bas_cikti([KAFA] * 14 + [[]] * 6)                              # yalnız son bir buçuk saniye
+    assert not d.bas_cikti([UFAK] * 8 + [[]] * 12)                              # uzaktaki küçük yüzü bulucu kaçırabilir
+    assert not d.bas_cikti([[]] * 20) and not d.bas_cikti([[]] * 5 + [KAFA] * 3 + [[]] * 12)
+
+
+TARIF = (" The place never changes: everything in the background stays exactly where it is. Real live-action drama film footage, 50mm lens. {} "
+         "Second character: Mira, a 5-year-old girl. Key object: the axe. Interior of an attic.")
+ADAM = "A man in his mid-forties, lean and weathered, wearing a charcoal shirt."
+
+
+@pytest.mark.parametrize("sahne", [
+    "He spots a small hand reaching through the gap. Close-up shot, shallow depth of field, static camera locked on a tripod.",
+    "He lifts the lid. A close-up of the face, handheld shot.",
+    "He lifts the bottle, the tension leaves his body. A waist-up medium shot moves alongside the action.",
+])
+def test_insanin_basi_kadrajda_kalmali(sahne):
+    assert d.basi_kalmali(sahne + TARIF.format(ADAM))
+    assert not d.basi_kalmali(sahne + TARIF.format("A copper robot with one round eye."))
+    assert not d.basi_kalmali(sahne + TARIF.format("A ginger cat with a white chest."))
+
+
+@pytest.mark.parametrize("sahne", [
+    "He turns away from the window.", "She walks away down the corridor.", "He dives into the dark water.", "He runs out of frame.",
+    "He grips the rail. The camera does a close-up of his hand gripping the rail.", "He ties the knot. Close-up on his hands.",
+    "He stands still. The camera tilts down to the boots.", "Seen from behind, he opens the gate.",
+])
+def test_metin_istiyorsa_basin_cikmasi_kusur_degildir(sahne):
+    assert not d.basi_kalmali(sahne + TARIF.format(ADAM))
+
+
+def test_kadraj_denetimi_metne_gore_sorulur_ve_yeniden_cizdirir(olc, monkeypatch):
+    sorulan = []
+    monkeypatch.setattr(d, "_yuz_sor", lambda c, soru="sirt": (sorulan.append(soru), len(sorulan) == 1)[1])
+    x, metin = d.Denetim(), "He strikes the beam." + TARIF.format(ADAM)
+    ciz, cagri = olc([], [], [], [])
+    x.en_iyi(ciz, 1, "parça 1/3", metin=metin)
+    assert cagri == [1, 1001] and sorulan == ["bas", "bas"] and x.notlar == ["parça 1/3 üretim sırasında yeniden çizildi (kahramanın başı kadrajdan çıkıyor), düzeldi"]
+    x.en_iyi(ciz, 2, "parça 2/3", metin="He turns away." + TARIF.format(ADAM))
+    x.en_iyi(ciz, 3, "parça 3/3", sirttan=True, metin=metin)
+    assert cagri == [1, 1001, 2, 3] and sorulan == ["bas", "bas", "sirt"]
+    monkeypatch.setattr(d, "basi_kalmali", lambda m: 1 / 0)                      # metin okunamazsa klip yine çizilir, not düşer
+    ciz, cagri = olc([])
+    assert x.en_iyi(ciz, 4, "p", metin=metin) == ([], "ses4") and "ZeroDivisionError" in x.ozet()
+
+
+def test_yeniden_cizim_hakki_parca_sayisi_kadar(olc):
+    x = d.Denetim(parca=4)
+    ciz, cagri = olc(*[["renk"], []] * 4)
+    for t in range(1, 5):
+        x.en_iyi(ciz, t, f"parça {t}/4")
+    assert len(cagri) == 8 and x.kalan == 0 and "4 yeniden çizim" in x.ozet() and d.Denetim(parca=1).kalan == d.EN_COK
