@@ -297,9 +297,20 @@ _RESMI = re.compile(r"\b(?:photo\w*|paintings?|portraits?|posters?|murals?)\s+of
 _RESIMDEKI = re.compile(rf"\b(?:{_KISI_ADI}|him|her|his|them|their|himself|herself|themselves|faces?|people|me|us|you)\b|(?-i:[A-Z])", re.I)
 
 
+# "Revealing deep amber pupils" öğrenci, "the wooden ruler" hükümdar, "his muddy trainers" antrenör sanılınca o sahnede kişi ve el sayısı hiç sorulmuyordu (197. deneme, 31 Aralık)
+_KISI_SANILAN = re.compile(
+    r"\b(?:(?:amber|golden|green|blue|brown|black|dark|deep|wide|narrow|large|tiny|round|slit|slitted|dilated|vertical)\s+pupils?|pupils?\s+(?:dilat|widen|contract|narrow|shrink|reflect)\w*|"
+    r"(?:(?:table|lace|sled|sledge|sleigh|carpet|rug|metal|steel|iron|wooden|stair)\s+|(?:sled|sledge|sleigh|boat|skate)['’]s\s+)runners?|(?:vacuum|pipe|carpet)\s+cleaners?|"
+    r"(?:tin|toy|lead|plastic)\s+soldiers?|(?:queen|worker|nurse)\s+(?:bees?|ants?)|(?:match|matchbox|door)\s+strikers?|(?<=on the )striker|(?:copper|metal|electrical|lightning)\s+conductors?|"
+    r"(?:wooden|metal|steel|plastic|folding|brass)\s+rulers?|(?:white|muddy|worn|running|red|blue|black|grey|gray)\s+trainers(?!['’])|boxer\s+(?:shorts|dogs?)|tailor\s*birds?|angel\s+hair|"
+    r"mother\s+(?:tree|ship|duck|hen|cat|dog|bird|bear|whale|elephant|cow|goat|sheep|owl|fox|wolf|lioness|deer|horse|swan|goose|stork|penguin|seal|dolphin))\b", re.I)
+_SATRANC_TASI = re.compile(r"\b(?:king|queen|knight|bishop|pawn|rook)s?\b", re.I)
+
+
 def _esyasiz(ozel: str) -> str:
-    """Sahne metni, kimseyi göstermeyen sahipli eşyalar ve kişisiz resimler çıkarılmış."""
-    ozel = _RESMI.sub(lambda m: m[0] if _RESIMDEKI.search(m[1]) else "thing ", ozel)
+    """Sahne metni, kimseyi göstermeyen sahipli eşyalar, kişisiz resimler ve kişi adına benzeyen eşya adları çıkarılmış."""
+    ozel = _KISI_SANILAN.sub("thing", _RESMI.sub(lambda m: m[0] if _RESIMDEKI.search(m[1]) else "thing ", ozel))
+    ozel = _SATRANC_TASI.sub("piece", ozel) if re.search(r"\bchess", ozel, re.I) else ozel
     return _SAHIPLI.sub("the thing", ozel)
 
 

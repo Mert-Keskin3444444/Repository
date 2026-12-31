@@ -2364,3 +2364,13 @@ def test_yerin_adi_ve_isik_sozu_baska_kisi_degildir(dunya, olay, sayilir):
     """Kunduracının atölyesinde geçen dört sahnede ve Diyojen'in yansıyan ışıkla aydınlanan yüzünde kişi ile el hiç sayılmıyordu."""
     turler = {t for t, *_ in d.sahne_sorulari(f"A man in his thirties with short dark hair, wearing a grey coat. {dunya}", f"{olay} Medium wide shot.")}
     assert ({"kisi", "el"} <= turler) is sayilir
+
+
+@pytest.mark.parametrize("cumle, sayilir", [
+    ("The cat's eyes half-open, revealing deep amber pupils.", True), ("He draws a line with the wooden ruler.", True), ("His muddy trainers splash through the puddle.", True),
+    ("A tin soldier falls from the shelf.", True), ("The sled's runners cut the snow.", True), ("The black queen falls over on the chess board.", True),
+    ("The pupils listen to the lesson.", False), ("A soldier falls to the ground.", False), ("The old queen looks at him.", False), ("The runner passes him.", False)])
+def test_kisi_adina_benzeyen_esya_baska_kisi_degildir(cumle, sayilir):
+    """197. deneme (31 Aralık): kedinin "deep amber pupils"i öğrenci sanıldı, kadının sahnesinde kişi sayısı hiç sorulmadı."""
+    turler = {t for t, *_ in d.sahne_sorulari(f"A man in his thirties with short dark hair, wearing a grey coat. {DUNYA}.", f"He walks slowly. {cumle} Medium wide shot.")}
+    assert ({"kisi", "el"} <= turler) is sayilir
