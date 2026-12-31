@@ -483,5 +483,9 @@ test("kahramanın yanına çöktüğü hayvan ara sahneden düşmez, 'iki mahzun
   assert.match(a.sahneler[2].prompt, /fox.*second hunter/s);
   // Hayvanı kahramanın cümlesi anmıyorsa ara sahnede yine az görünen kalır.
   assert.equal(yanlari(film([isler[0], isler[1].replace("the trapped animal", "the stone wall"), isler[2]]))[1], "second hunter");
+  // Tilki o sahneden çıkınca bakılan "turuncu şey" de çıkar; tilki duruyorsa söz kalır.
+  const bakis = "He and the second hunter run across the cobblestones, eyes fixed on the fleeing orange shape";
+  assert.match(film([`${bakis}. The fox darts ahead`, isler[1], isler[2]]).sahneler[0].prompt, /run across the cobblestones, eyes fixed straight ahead\./);
+  assert.match(film([`${isler[0]}. His eyes stay fixed on the fleeing orange shape`, isler[1], isler[2]]).sahneler[0].prompt, /fixed on the fleeing orange shape/);
   for (const kim of ["yaşlı avcı", "iki av tüfeği"]) assert.match(film(isler, kim).sahneler[0].prompt, /(?:The first hunter|He) runs/, kim);
 });

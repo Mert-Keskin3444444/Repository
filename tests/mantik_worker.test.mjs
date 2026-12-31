@@ -563,12 +563,17 @@ test("finalin dayandığı ipucu eşyası olayda yazıyorsa karede de görünür
     ["Kaptanın pusulası", "Kaptan pusulasını arıyor."], ["Kaptanın pusulası", "Kaptan pusulasını arıyordu."], ["Kaptanın pusulası", "Kaptan pusulasının arayışında yürür."], ["Kaptanın pusulası", "Kaptan pusulasını bulamaz."], ["Kaptanın pusulası", "Kaptan pusulasını bulamayınca durur."],
     ["Kadının yüzüğü", "Kadın yüzüğünün çalındığını anlar."], ["Kadının yüzüğü", "Kadın çalınan yüzüğün izini sürer."], ["Kızın kolyesi", "Kız kolyenin olmadığını görür."], ["Çocuğun atkısı", "Çocuk atkısını özler."], ["Evin anahtarı", "Adam elektrik anahtarına basar."],
     ["Dedenin kitabı", "Kız kitaplığın önünde durur."], ["Avcının bıçağı", "Avcı bıçak sırtı kayalıkta yürür."], ["Adamın gözlüğü", "Gözlüklü adam kapıya koşar."], ["Madencinin feneri", "Çocuk Fenerbahçe formasıyla koşar."], ["Kadının yüzüğü", "Kadın yüzük parmağını sarar."],
+    ["Heykelin kırık ucu", "Heykeltıraş taşı yontar."], ["Kuşun yuvası", "Top yokuştan yuvarlanır."], ["Kuşun tüyü", "Tüy gibi hafif kız koşar."], ["Kuşun tüyü", "Adamın tüyleri ürperir."], ["Eski kase", "Kız kaseti takar."], ["Eski zarf", "İki gün zarfında köye varır."],
   ]) assert.equal(ipucuGorunmeyen(ipucu, olay, KOSAR), "", olay);
-  for (const [ipucu, olay, ad] of [["Kulenin çanı", "Çırak çanı çalar.", "the bell"], ["Kapının zili", "Postacı zili çalar.", "the bell"], ["Kaptanın pusulası", "Kaptan arada bir pusulasına bakar.", "the compass"], ["Dedenin kitabı", "Kız kitabı göğsüne bastırır.", "the book"], ["Avcının bıçağı", "Avcı arabadan bıçağını alır.", "the knife"]]) assert.equal(ipucuGorunmeyen(ipucu, olay, KOSAR), ad, olay);
+  for (const [ipucu, olay, ad] of [["Kulenin çanı", "Çırak çanı çalar.", "the bell"], ["Kapının zili", "Postacı zili çalar.", "the bell"], ["Kaptanın pusulası", "Kaptan arada bir pusulasına bakar.", "the compass"], ["Dedenin kitabı", "Kız kitabı göğsüne bastırır.", "the book"], ["Avcının bıçağı", "Avcı arabadan bıçağını alır.", "the knife"], ["Kumaşın altındaki kuş yuvası", "Kumaşın altındaki yuva görünür.", "the nest"], ["Sütundan sızan tüy", "Arkeolog tüyü fark eder.", "the feather"]]) assert.equal(ipucuGorunmeyen(ipucu, olay, KOSAR), ad, olay);
   assert.equal(ipucuGorunmeyen("Yoksul kızın kolyesi", "Yoksul kız kolyesini sıkar.", KOSAR), "the necklace");
   // Görüntü yazarı baştan uyarılır; yine unutursa o sahne düzeltmeye gider.
-  assert.match(ipucuSatiri(TUFEK, [KOSU, "Tüfeklerini yere fırlatırlar.", "Tilkiyi çekerler."]), /^İpucu eşyası \(rifle\) 1\. ve 2\. sahnenin olayında geçiyor/);
-  assert.equal(ipucuSatiri("Kovanın içindeki ses", [KOSU]), "");
+  assert.match(ipucuSatiri(TUFEK, [KOSU, "Tüfeklerini yere fırlatırlar.", "Tilkiyi çekerler."]), /^Finalin ipucu \("Avcıların elindeki boş ve paslı av tüfekleri"\) .*: 1\. ve 2\. sahnenin prompt'u onu İngilizce adı/);
+  // Hiçbir olayın yazmadığı ipucu ilk sahneye konur; sözlükte olmayan eşya sözünden tanınır. Ses, koku, aranan eşya ve olaysız hikâye satır istemez.
+  assert.match(ipucuSatiri("Çuvalın altından sarkan eski bir köpek tasması", ["Muhafız sandığı iter.", "Çuvalı köpeğin üstüne çeker."]), /hiçbir olay onu yazmıyor, bu yüzden 1\. sahnenin/);
+  assert.match(ipucuSatiri("Çırağın elindeki renkli iplik yumağı", ["Çırak korkuluğa yaslanır.", "Çırak yumağını kavrar."]), /durur: 2\. sahnenin/);
+  assert.match(ipucuSatiri("Tarladaki eski pulluk", ["Çiftçi pulluğa asılır."]), /durur: 1\. sahnenin/);
+  for (const [ipucu, ...olay] of [["Kovanın içindeki ses", KOSU], ["Saatin içinden gelen tıkırtı", KOSU], ["Kızın kaybettiği mektup", "Kız kayıp mektubu arar."], [TUFEK, "", ""], ["", KOSU], [undefined, KOSU]]) assert.equal(ipucuSatiri(ipucu, olay), "", ipucu);
   const film = (olay, prompt = SAHNELER[0], ek = {}) => { const p = paket([prompt, ...SAHNELER.slice(1)], ek); p.kurgu = { ...p.kurgu, ipucu: "Demircinin boynundaki eski madalya" }; p.sahneler[0].olay = olay; return p; };
   const OLAY = "Demirci boynundaki madalyayı sıkıp ocağa koşar.", eksik = olc(film(OLAY)), [KUSUR] = Object.entries(eksik.nerede).find(([, n]) => n[0].soz === "the medal") || [];
   assert.match(KUSUR || "", /ipucu eşyası/);
@@ -578,6 +583,6 @@ test("finalin dayandığı ipucu eşyası olayda yazıyorsa karede de görünür
   const sozlu = film(OLAY); sozlu.sahneler[0].olay = sozlu.sahneler[0].seslendirme = "Boynundaki madalya ona yetiyordu, ocağa doğru koştu!";
   assert.ok(!olc(sozlu).kusurlar.includes(KUSUR));
   const istek = (ipucu) => goruntuIstegi("Yaşlı demirci ocağını canlandırır", { kurgu: { kahraman: "yaşlı demirci", ipucu }, sahneler: [{ olay: OLAY, seslendirme: "a" }, { olay: "Ocak yanar.", seslendirme: "b" }, { olay: "Güler.", seslendirme: "c" }] }, TARZLAR.duygu, { sahne: 3, sure: 5, boyut: "1080x1920" });
-  assert.match(istek("Demircinin boynundaki eski madalya"), /İpucu eşyası \(medal\) 1\. sahnenin/);
-  assert.doesNotMatch(istek("Sönmeyen kor"), /İpucu eşyası/);
+  assert.match(istek("Demircinin boynundaki eski madalya"), /Finalin ipucu \("Demircinin boynundaki eski madalya"\) .* 1\. sahnenin/);
+  assert.doesNotMatch(istek("Ocağın kokusu"), /Finalin ipucu/);
 });
