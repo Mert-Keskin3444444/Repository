@@ -507,9 +507,19 @@ def havadaki_el(metin: str) -> str:
     return re.sub(r"[^.!?|]+", yaz, metin)
 
 
+# "He kneels at the fountain" (yana dönük sokak sahnesi, 31 Aralık): iki tohumun ikisinde de adam havuzun içine, suya diz çöktü
+_CESMEDE_COKER = re.compile(r"\b(?P<cok>(?:kneel|crouch|squat)(?:s|es|ing)?(?:\s+down)?)\s+(?:at|by|beside|near|next\s+to|before|in\s+front\s+of)\s+(?P<ad>(?:the|an?)\s+(?:(?!(?:and|of|edge|rim)\b)[\w-]+\s+){0,3}?fountain)\b"
+                            r"(?!['’]|\s+(?:pen|edge|rim|steps?|statue|wall)\b)(?P<son>\s*[,.;!?|]|)", re.I)
+
+
+def havuz_disinda(metin: str) -> str:
+    """"He kneels at the fountain and ..." -> "He kneels on the ground in front of the fountain, outside its basin, and ..."."""
+    return _CESMEDE_COKER.sub(lambda m: f"{m['cok']} on the ground in front of {m['ad']}, outside its basin{m['son'] or ('' if m.end() == len(metin) else ',')}", metin)
+
+
 def cizilir(metin: str) -> str:
     """Sahne metni, modelin yanlış çizdiği sözler düzeltilmiş: su halkası, hayvanın izi, genç kişiyi yaşlandıran sözler, montun altı, alt giysinin rengi, kuru havuz,
     gömlek yakası, sönük fener, tarifteki noktalı virgül, ışıkta uçuşan toz, iki kişinin yakın çekimi, kundaktaki bebeğin giysisi, ayakkabı, hayvanın
-    boynuzu ve boynundaki çan, tarife geçen renk notu, kucağa alınan çocuğun hayvanı tutan eli."""
-    metin = kundakli(sonuk_lamba(gomlek_yakasi(kuru_cukur(tozsuz(iki_yuz(virgullu(renk_notu(boynuzlu(takili_esya(havadaki_el(metin)))))))))))
+    boynuzu ve boynundaki çan, tarife geçen renk notu, kucağa alınan çocuğun hayvanı tutan eli, çeşmenin önünde diz çöken."""
+    metin = kundakli(sonuk_lamba(gomlek_yakasi(kuru_cukur(tozsuz(iki_yuz(virgullu(renk_notu(boynuzlu(takili_esya(havadaki_el(havuz_disinda(metin))))))))))))
     return koyu_gri(ayakkabili(pantolonlu(genc_yuz(hayvan_izi(su_halkasi(metin))))))

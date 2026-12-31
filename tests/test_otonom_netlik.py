@@ -11,7 +11,7 @@ sys.path[:0] = [str(KOK / "video"), str(KOK / "video/runpod")]
 
 import otonom_kareler as k  # noqa: E402
 import otonom_uretim as u  # noqa: E402
-from otonom_netlik import (ayakkabili, boynuzlu, dokmeden, DERIN, cizilir, genc_yuz, havadaki_el, hayvan_izi, iki_yuz, koyu_gri, netlestir, pantolonlu, renk_notu,  # noqa: E402
+from otonom_netlik import (ayakkabili, boynuzlu, dokmeden, DERIN, cizilir, genc_yuz, havadaki_el, havuz_disinda, hayvan_izi, iki_yuz, koyu_gri, netlestir, pantolonlu, renk_notu,  # noqa: E402
                            su_halkasi, takili_esya, tozsuz)
 
 BULANIK = re.compile(r"shallow|blur|bokeh|out[- ]of[- ]focus|soft[- ]focus|tilt[- ]shift|rack focus", re.I)
@@ -432,3 +432,16 @@ def test_kucaga_alinan_cocuk_yerdeki_hayvani_tutmaz(once, sonra):
     """Havadaki çocuk keçinin kürkünü tutsun diye keçi de adamın kucağına çıktı, yerde ikinci bir çocuk belirdi (15:00 videosu, 31 Aralık)."""
     assert havadaki_el(once) == (sonra or once)
     assert (sonra or once) in cizilir(once)
+
+
+@pytest.mark.parametrize("once, sonra", [
+    ("He kneels at the fountain and presses the compass into the rim.", "He kneels on the ground in front of the fountain, outside its basin, and presses the compass into the rim."),
+    ("She crouches down beside the old stone fountain. Wide shot.", "She crouches down on the ground in front of the old stone fountain, outside its basin. Wide shot."),
+    ("He kneels by the fountain, his hand in the water.", "He kneels on the ground in front of the fountain, outside its basin, his hand in the water."),
+    ("They kneel before a fountain", "They kneel on the ground in front of a fountain, outside its basin"),
+    ("He kneels at the edge of the fountain.", ""), ("He kneels beside the fountain steps.", ""), ("He sits by the fountain.", ""), ("He kneels near the fountain pen.", ""), ("She stands by the fountain.", ""),
+])
+def test_cesmenin_basinda_diz_coken_suya_girmez(once, sonra):
+    """Yana dönük sokak sahnesinde adam iki tohumun ikisinde de çeşmenin havuzuna, suya diz çöktü (31 Aralık)."""
+    assert havuz_disinda(once) == (sonra or once)
+    assert havuz_disinda(havuz_disinda(once)) == (sonra or once)

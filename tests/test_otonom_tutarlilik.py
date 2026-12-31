@@ -1964,6 +1964,27 @@ def test_ana_mekanin_sonraki_sahneleri_yana_donuk_cizilir(tmp_path, monkeypatch)
     assert dort[0].startswith("High-angle shot") and [id(x) for x in dort[1]] == [id(ana[2])]
 
 
+def test_yana_donuk_sahnede_yeri_yazi_degil_resim_anlatir(tmp_path):
+    """"The ancient stone-paved courtyard of the old town ..." yazılınca model kum rengi yıkık avlu yerine gri evli bir kasaba çizdi (31 Aralık)."""
+    adam = "A man in his late thirties in a long brown wool coat."
+    avlu = f"{adam} The ancient stone-paved courtyard of the old town stretches beneath a pale blue sky, warm midday sun casting soft shadows. The gate stands on the left, the stone walls stand on the right."
+    assert k.yeri_resimde(k.yana_donuk_yer(avlu)) == f"{adam} {k.AYNI_DUVAR} Warm midday sunlight."
+    assert k.yeri_resimde(f"{adam} A narrow cobbled street; late afternoon, low warm sunlight from the left.") == f"{adam} {k.AYNI_DUVAR} Late afternoon, low warm sunlight."
+    # İçerisi (kapısı açık atölye dış duvarlı sokağa döndü), kır (bina çizilir) ve kesimin göstermeyebileceği su, yağış, yangın yazıyla da kalır
+    for yer in ("The whole house is flooded waist-deep with murky brown water.", "A narrow mountain road in a snowstorm.", "A wet street at night in heavy rain.", "A burning wooden house at night.",
+                "The front seat of a yellow taxi, the black steering wheel in front.", "An old carpentry workshop on a narrow street, warm morning light.", "Interior of a small courtyard house.",
+                "A dark stone cellar with cracked walls.", "A wide green meadow below the hills, late afternoon.", "A tidy kitchen; street noise outside."):
+        assert k.yeri_resimde(f"{adam} {yer}") == f"{adam} {yer}"
+    sahneler = [f"{adam} A dusty old courtyard with cracked walls, early morning. {x} {STIL}" for x in ("He opens the gate. Wide shot.", "He lifts the plank. Medium shot.", "He sits down. Medium shot.")]
+    metinler = []
+    with pytest.raises(StopIteration), pytest.MonkeyPatch.context() as mp:
+        mp.setattr(k, "promptlari_kodla", lambda p, c: metinler.extend(p) or next(iter(())))
+        k.kareleri_uret(sahneler, 352, 640, 1, 1, str(tmp_path), "cpu")
+    yan = [x for x in metinler if "The last reference image shows the place" in x]
+    assert yan and all(k.AYNI_DUVAR.split(",")[0] in x and "Early morning." in x and "dusty old courtyard" not in x for x in yan)
+    assert any("dusty old courtyard" in x for x in metinler)            # ana görsel yeri yazıdan çizer
+
+
 def test_yana_donuk_kare_tutmazsa_sahne_eskisi_gibi_cizilir(tmp_path, monkeypatch):
     cizimler = _yan_cizim(monkeypatch, lambda no: 0.1 if no in (4, 5) else 0.6)            # ana, portre, yer, ilk sahne, sonra iki dönük deneme
     s = k.kareleri_uret(YAN_SAHNELER[:2], 16, 32, 42, 4, str(tmp_path), "cpu")
