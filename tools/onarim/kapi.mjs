@@ -315,7 +315,11 @@ export function yamaOku(metin) {
   let dosya = "";
   // Küçük model ayracı unutup iki ayrı kutu yazabiliyor (ilki eski, ikincisi yeni) ve satır sonlarına boşluk koyuyor.
   let yazi = String(metin).replace(/\r/g, "").replace(/[ \t]+$/gm, "");
-  if (!/^\s*={5,}/m.test(yazi)) yazi = yazi.replace(/(<{5,}[^\n]*\n(?:(?!<{5,}|>{5,}).*\n)+)>{5,}[^\n]*\n\s*<{5,}[^\n]*\n/g, "$1=======\n");
+  if (!/^\s*={5,}/m.test(yazi)) yazi = yazi.replace(/(<{5,}[^\n]*\n)((?:(?!<{5,}|>{5,}).*\n)+)>{5,}[^\n]*\n\s*<{5,}[^\n]*\n((?:(?!<{5,}|>{5,}).*\n)+)/g, (hepsi, bas, eski, yeni) => {
+    // Hiç ortak satırı olmayan uzun kutular eskinin yenisi değil, kodun ardışık iki parçasıdır: model yeni satırları hiç yazmamıştır.
+    const l = (x) => x.split("\n").map((s) => s.trim()).filter((s) => s.length > 3), y = new Set(l(yeni));
+    return l(eski).length > 3 && !l(eski).some((s) => y.has(s)) ? hepsi : `${bas}${eski}=======\n${yeni}`;
+  });
   const parca = /(?:^|\n)[ \t*#`]*DOSYA:[ \t`*]*([\w./-]+)|<{5,}[^\n]*\n([\s\S]*?)\n?={5,}[^\n]*\n([\s\S]*?)\n?>{5,}/g;
   for (const [, ad, bul, koy] of yazi.matchAll(parca)) {
     if (ad) dosya = ad.replace(/^.*\//, "");
@@ -434,7 +438,7 @@ export function fark(eski, yeni) {
  * Dönen: { yeni: { ad: kod } } ya da { hata: neden }.
  */
 export function kapidanGecir(dosyalar, bloklar, tur = "hata", ek) {
-  if (!bloklar.length) return { hata: "Yanıtta DOSYA satırı ve BUL/KOY bloğu yok" };
+  if (!bloklar.length) return { hata: "Yanıtta değişiklik okunamadı: DOSYA satırı, sonra <<<<<<< BUL, eski satırlar, =======, yeni satırlar, >>>>>>> KOY yazılmalı. ======= ve yeni satırlar olmadan ne değişeceği belli olmaz" };
   const yeni = {};
   for (const b of bloklar) {
     if (!Object.hasOwn(dosyalar, b.dosya)) return { hata: `"${b.dosya}" adlı dosya yok` };
@@ -446,6 +450,17 @@ export function kapidanGecir(dosyalar, bloklar, tur = "hata", ek) {
   return sinirla(dosyalar, yeni, tur, ek);
 }
 
+/** Başına eklenen söz, değerin yazılarından birinde zaten geçiyorsa o söz ("Bakiye: ${x === null ? "Bakiye okunamadı" : ...}"); yoksa "". Örnek kayıtta o hâl görünmeyebilir. */
+export function sozTekrari(satirlar) {
+  const kucuk = (x) => x.toLocaleLowerCase("tr");
+  for (const s of satirlar) for (const m of s.matchAll(/(\p{L}{4,}):?\s*(?:<\/?\w+>\s*)*\$\{/gu)) {
+    let i = m.index + m[0].length, derin = 1;
+    const bas = i;
+    for (; i < s.length && derin; i++) derin += s[i] === "{" ? 1 : s[i] === "}" ? -1 : 0;
+    if ([...s.slice(bas, i).matchAll(/(?<![\w$(,]\s*)["'`]\s*(?:<\w+>)*(\p{L}{4,})/gu)].some((x) => kucuk(x[1]) === kucuk(m[1]))) return m[1];
+  }
+  return "";
+}
 /** Düğmenin yalnız yazısı değişmiş satır: komutu, rengi ve koşulu aynıdır. */
 const yazisiz = (s) => s.replace(/(\bdugme\(\s*)"[^"\\]*"(?=\s*,)/g, '$1""');
 /** Değişmiş dosyalar kapıdan geçer mi? yeni: { ad: kod }, yalnız değişenler. adDegisir: Mert düğmenin adını değiştirebilir. Dönen: { yeni, satir } ya da { hata: neden }. */

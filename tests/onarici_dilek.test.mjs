@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { istekYap, ozellikDene } from "../tools/onarim/gelistir.mjs";
 import { dosyalariOku, ekranlariCek, kopyada } from "../tools/onarim/is.mjs";
-import { sinirla } from "../tools/onarim/kapi.mjs";
+import { sinirla, sozTekrari } from "../tools/onarim/kapi.mjs";
 
 const dosyalar = dosyalariOku(new URL("../video/telegram", import.meta.url).pathname), panel = dosyalar["panel.js"];
 const degis = (bul, koy) => {
@@ -24,6 +24,47 @@ test("yeni yazı örnek kayıtta çıkmasa da ekranın öteki hâllerinde aranı
     const s = await istekYap({ dosyalar, istek, testler: async () => "", sor: async (m, x = {}) => ({ metin: x.yargic ? "EVET" : m[0].content.startsWith("You plan") ? `OKU: ${yer}` : yama }) });
     assert.equal(s.durum, "onarildi", `${istek}: ${s.denemeler[0]?.neden}`);
   }
+});
+
+test("canlı ölçümde doğru kodu yakan yazılış kusurları: sıra isteğinde uydurma BEKLENEN, unutulan DENEME satırı, ayraçsız iki parça", async () => {
+  const bul = "  const g = await gecmisOku(o);\n  const N = 8;", koy = bul.replace("await gecmisOku(o)", '(await gecmisOku(o)).sort((a, b) => (b.durum === "hata") - (a.durum === "hata"))');
+  const blok = `NEDEN: Oldu.\nDOSYA: panel.js\n<<<<<<< BUL\n${bul}\n=======\n${koy}\n>>>>>>> KOY\n`;
+  assert.equal(panel.split(bul).length, 2);
+  const iste = (yama, istek = "geçmişte hatalı videolar en üstte dursun") => istekYap({ dosyalar, istek, testler: async () => "", sor: async (m, x = {}) => ({ metin: x.yargic ? "EVET" : m[0].content.startsWith("You plan") ? "OKU: panel.js:gecmisEkrani" : yama }) });
+  const [uydurma, unutulan, degismez, ayracsiz] = await Promise.all([
+    iste(`${blok}DENEME: {"dokun":"/gecmis"}\nBEKLENEN: ❌ hatalı video (en üstte)`),
+    iste(`${blok}BEKLENEN: ❌ Video g3`),
+    iste(`${blok.replace('=== "hata"', '=== "yok"').replace('=== "hata"', '=== "yok"')}DENEME: {"dokun":"/gecmis"}\nBEKLENEN: ❌ hatalı video (en üstte)`),
+    iste("NEDEN: Oldu.\nDOSYA: panel.js\n<<<<<<< BUL\nasync function gecmisEkrani(o, sayfa = 0) {\n  const g = await gecmisOku(o);\n  const N = 8;\n  const son = 1;\n>>>>>>> KOY\n<<<<<<< BUL\n  await ciz(o, s, [\n  ]);\n}\n>>>>>>> KOY\nDENEME: {\"dokun\":\"/gecmis\"}\nBEKLENEN: x1"),
+  ]);
+  assert.deepEqual([uydurma.durum, unutulan.durum, degismez.durum, ayracsiz.durum], ["onarildi", "onarildi", "birakildi", "birakildi"], JSON.stringify([uydurma, unutulan].map((x) => x.denemeler[0]?.neden)));
+  assert.match(degismez.denemeler[0].neden, /BEKLENEN yazı|aynı sonucu/); // sıra değişmediyse yine geri döner
+  assert.match(ayracsiz.denemeler[0].neden, /=======/); // modele asıl eksiği söylenir
+});
+
+test("başına eklenen söz değerin kendi yazısında da varsa geri döner: botun ilk kendi fikri böyle yayınlandı", () => {
+  assert.equal(sozTekrari(['h ? `Bakiye: ${h.bakiye === null ? "Bakiye okunamadı" : para(h.bakiye)} • ${n} video` : null,']), "Bakiye");
+  assert.equal(sozTekrari(['`<b>Kuyruk:</b> ${n ? `${n} iş` : "kuyruk boş"}`']), "Kuyruk");
+  assert.equal(sozTekrari(['`💰 ${h.bakiye === null ? "Bakiye okunamadı" : `Bakiye: ${para(h.bakiye)}`}`', '`Bakiye: ${para(h.bakiye)}${h.ek ? " bakiye düşük" : ""}`', '`Video ${n}: ${ad || "adsız"}`']), "");
+});
+
+test("botun kendi fikri ekranı bakiyesiz hâliyle de çizer, satırın simgesini silemez", async () => {
+  const satir = '      h ? `💰 ${h.bakiye === null ? "Bakiye okunamadı" : para(h.bakiye)}` : "💰 Bakiye okunamadı",', simdiki = panel.match(/^ +h \? `.*Bakiye.*$/m)[0];
+  const eski = { ...dosyalar, "panel.js": degis(simdiki, satir) }, fikirYap = (yeni, istek = "/rapor ekranında bakiye daha açık yazsın") => istekYap({
+    dosyalar: eski, istek, fikir: true, testler: async () => "",
+    sor: async (m, x = {}) => ({ metin: x.yargic ? "EVET" : m[0].content.startsWith("You plan") ? "OKU: panel.js:raporGonder" : `NEDEN: Oldu.\nDOSYA: panel.js\n<<<<<<< BUL\n${satir}\n=======\n${yeni}\n>>>>>>> KOY\nDENEME: {"dokun":"/rapor"}\nBEKLENEN: Kalan para` }),
+  });
+  const kur = (yazi) => `      h ? ${yazi} : "💰 Bakiye okunamadı",`;
+  const [iyi, simgesiz, cift, gizliCift] = await Promise.all([
+    fikirYap(kur('`💰 Kalan para: ${h.bakiye === null ? "okunamadı" : para(h.bakiye)}`')),
+    fikirYap('      h ? `Kalan para: ${h.bakiye === null ? "okunamadı" : para(h.bakiye)}` : "Bakiye okunamadı",'),
+    fikirYap(kur('`💰 Kalan para: ${h.bakiye === null ? "para okunamadı" : para(h.bakiye)}`')),
+    fikirYap(kur('`💰 Kalan para: ${[para(h.bakiye), "para bilinmiyor"][h.bakiye === null ? 1 : 0]}`')),
+  ]);
+  assert.equal(iyi.durum, "onarildi", iyi.denemeler[0]?.neden);
+  assert.match(simgesiz.denemeler[0].neden, /simgesi \(💰\) kayboldu/);
+  assert.match(cift.denemeler[0].neden, /"para" sözü bir hâlde iki kez/);
+  assert.match(gizliCift.denemeler[0].neden, /bakiye okunamazken aynı söz art arda iki kez yazıyor: "para: para"/);
 });
 
 test("kodu yazan ekranın o anki hâlini, kayıttaki değerleri ve çağrılan yardımcıları görür; istek yer sorusunun sonundadır", async () => {
