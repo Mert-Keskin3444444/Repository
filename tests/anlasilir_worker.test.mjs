@@ -1,7 +1,7 @@
 // Görüntü modeline giden metin tek okumada anlaşılır mı? Örnekler 31 Aralık 09:00 denemesinin (b5t229ac, "Kenan sel sularında") kendi metnidir.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ucluKadraj, duzTas, ikiKezYanda, dolanEsya, tekBasina, kumesiz, sapindanTutan, tekKezOlcek, cocukKadraji, cozulenKosum, cuvalBezi, olmayanUcurum, olumsuzsuz, ucOzne, ustundenAlinan, ayagindaki, eldekiDurmaz, kaldirilanYuk, golgeKisi, kendiTasmasi, notsuz, havasizdaAcar, dostaVuran, kendiYani, adsizYavru, aletiElinde, boslukAdi, ustUcuElde, anlasilirSatiri, dogruKat, dusuncesiz, kayipEsya, kayissiz, kucaktaki, kurtarilmayan, olcusuz, renksiz, sadeEsya, sessiz, sozuBitir, suSeviyesi, tavanYukarida, tersineKurtaran, ulasilanEl, vurulanKarede, yerdekineSarilan, yeriDegisen, yerindekiAski } from "../video/telegram/anlasilir.js";
+import { bosCikan, ucluKadraj, duzTas, ikiKezYanda, dolanEsya, tekBasina, kumesiz, sapindanTutan, tekKezOlcek, cocukKadraji, cozulenKosum, cuvalBezi, olmayanUcurum, olumsuzsuz, ucOzne, ustundenAlinan, ayagindaki, eldekiDurmaz, kaldirilanYuk, golgeKisi, kendiTasmasi, notsuz, havasizdaAcar, dostaVuran, kendiYani, adsizYavru, aletiElinde, boslukAdi, ustUcuElde, anlasilirSatiri, dogruKat, dusuncesiz, kayipEsya, kayissiz, kucaktaki, kurtarilmayan, olcusuz, renksiz, sadeEsya, sessiz, sozuBitir, suSeviyesi, tavanYukarida, tersineKurtaran, ulasilanEl, vurulanKarede, yerdekineSarilan, yeriDegisen, yerindekiAski } from "../video/telegram/anlasilir.js";
 import { hamleCekirdegi, HAMLELER, karisikKonu, YALIN_KONU } from "../video/telegram/konu.js";
 
 const ADAM = "A man in his mid-forties, lean and weathered, dark brown eyes, short graying hair, wearing a faded charcoal work shirt, dark denim trousers and scuffed brown leather work boots";
@@ -514,4 +514,14 @@ test("taş blok takla atmaz, kütüklerin üstünde düz ilerler; eski çağda �
   for (const x of ["The barrel rolls over the logs.", "The cart rolls down the street.", "The boulder rolls down the hill.", "The logs roll under the stone block."]) assert.equal(t(x), `A quiet yard | ${x}`);
   assert.equal(t("He runs.", "Exterior of a dusty construction site, ancient stone structures"), "Exterior of a dusty stonemason's yard, ancient stone structures | He runs.");
   for (const d of ["A modern construction site beside a road", "A construction site beside an ancient wall, a yellow crane"]) assert.equal(t("He runs.", d), `${d} | He runs.`);
+});
+
+test("yol gösterilen kayık boş çıkmaz; konusu boş araba olan, boş sandık bulan ve kayığı boşaltan film kalır", () => {
+  const K = "75 yaşındaki taş ustası sisli kıyıda büyük bir ateş yakıp dönen kayığa yol gösterir";
+  assert.equal(bosCikan(K, ["Aslında kayık boştu, sadece bir işaret taşıyordu", "Kayık yaklaştı!"]), "Aslında kayık boştu, sadece bir işaret taşıyordu");
+  assert.equal(bosCikan(K, ["", "Meğer o boş kayık, fenerin ışığında kıyıya ulaştı."]), "Meğer o boş kayık, fenerin ışığında kıyıya ulaştı.");
+  for (const [konu, soz] of [["Hamal yokuşta kayan boş arabayı durdurur", "Araba boştu!"], ["Dalgıç batık sandığı kurtarır", "Aslında sandık boştu!"], ["Balıkçı batan tekneden balıkları döker", "Tekne boşaldı!"], [K, "Kayıkta kürek çeken oğluydu!"], [K, "Kayığı boşalttı, ateşin yanına çekti!"]]) assert.equal(bosCikan(konu, [soz]), "", soz);
+  const t = performance.now();
+  bosCikan(`${K} ${"kayık ".repeat(5000)}`, ["kayık aslında ".repeat(5000), "boş ".repeat(9000)]);
+  assert.ok(performance.now() - t < 500);
 });
