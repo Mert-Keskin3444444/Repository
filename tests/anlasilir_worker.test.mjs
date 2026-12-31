@@ -115,6 +115,10 @@ test("sel suyla ölçülür: ışığın bastığı tarla, bel boyu buğday ve s
   assert.match(s.dunya, /the whole street flooded knee-deep with murky brown water, brick houses/);
   assert.doesNotMatch(s.dunya, /room|wall to wall/);
   assert.match(m(s, 1), /The water stays around his knees\./);
+  // Kıyıda ve damda duran kurudur, sonraki sahne de kendi suyunu söylemedikçe kuru kalır.
+  const v = film(["He wades waist-deep into the river, arms raised.", "He stands on the bank and looks at the water.", "He hugs his dog.", "The floodwater rises around his waist."], { dunya: "A flooded river valley under a grey sky" });
+  assert.deepEqual(suSeviyesi(v), v);
+  assert.equal(m(suSeviyesi(film(["He stands waist-deep in floodwater.", "He strikes the roof beam with the axe."])), 1), "He strikes the roof beam with the axe. The water stays around his waist and hides his legs.");
   const b = film(["The boy walks through the waist-high wheat beside him."], { ikinci: { ad: "the boy", tarif: "a 6-year-old boy in a blue shirt" } });
   assert.deepEqual(kucaktaki(b), b);
 });
@@ -145,4 +149,7 @@ test("aranan kolye dünyada yerde yatmaz, kayıp şehir kalır; siyah beyaz film
   assert.equal(y.karakter, "A man in his 40s, pale eyes, dark hair, dark coat; one single pale silk tie at his neck");
   assert.equal(m(y), "He lifts the pale scarf under the pale lamp.");
   assert.deepEqual(renksiz(f, { gorsel: "Real live-action drama film frame" }), f);
+  const z = renksiz(film("He peels an orange beside an amber glass bottle, an orange scarf on his arm, and holds the golden key.", { nesne: { ad: "the golden key", tarif: "a golden key with a round head" } }), NOIR);
+  assert.equal(m(z), "He peels an orange beside a pale glass bottle, a pale scarf on his arm, and holds the pale key.");
+  assert.deepEqual(z.nesne, { ad: "the pale key", tarif: "a pale key with a round head" });
 });
