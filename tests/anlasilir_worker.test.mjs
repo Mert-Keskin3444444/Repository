@@ -1888,5 +1888,20 @@ test("yerinde yapılan işin yürüyüş yönü olmaz", () => {
   assert.equal(y("Kardeşi sepeti izler.", "The little brother watches the basket from right to left toward the rising balloon."), "The little brother watches the basket.");
   assert.equal(y("Adam eğilir.", "He leans forward toward the glass from right to left, holding a flashlight."), "He leans forward toward the glass, holding a flashlight.");
   assert.equal(y("Çocuk çömelir.", "He kneels from right to left toward the kite, his fingers trembling."), "He kneels beside the kite, his fingers trembling.");
-  for (const [o, m] of [["Adam kapıya doğru yürürken kutuyu sallar.", "He shakes the box, moving from left to right toward the door."], ["Selim kenara çekilir.", "Selim steers the taxi, moving from right to left toward the curb."], ["Adam koşar.", "He runs from right to left toward the gate."], ["", "He shakes the box, moving from left to right toward the door."], ["Adam bıçağı iter.", "He kneels on the earth, pushing the knife into the gap from right to left."]]) assert.equal(y(o, m), m, m);
+  for (const [o, m] of [["Adam kapıya doğru yürürken kutuyu sallar.", "He shakes the box, moving from left to right toward the door."], ["Selim kenara çekilir.", "Selim steers the taxi, moving from right to left toward the curb."], ["Adam koşar.", "He runs from right to left toward the gate."], ["", "He shakes the box, moving from left to right toward the door."], ["Adam bıçağı iter.", "He kneels on the earth, pushing the knife into the gap from right to left."], ["Robot sandığa yaslanır.", "It leans against the frozen crate from right to left toward the ledge."]]) assert.equal(y(o, m), m, m);
+});
+
+test("göğe bakan ve uzanan el kurallarının istisnaları", () => {
+  const K = "Medium wide shot, eye-level, gentle push-in, the whole face and both hands in the frame.";
+  const g = (olay, prompt, konu = "") => gogeBakan({ karakter: "A woman in her 30s", sahneler: [{ olay, prompt }] }, konu).sahneler[0].prompt;
+  // Havanın ışığı bakılan şey değildir; olay ışığı söylüyorsa ya da göze çarpıyorsa odur.
+  for (const m of [`She looks up. A soft light fills the sky. ${K}`, `She looks up. The light stays the same under the grey sky. ${K}`, `She looks up. The pale light glows in the sky. ${K}`]) assert.equal(g("Kadın gökyüzüne bakar.", m), m);
+  assert.match(g("Kadın gökyüzündeki ışığa bakar.", `She looks up. The pale light glows in the sky. ${K}`), /the pale light whole in the sky above her/);
+  assert.match(g("Kadın gökyüzüne bakar.", `She looks up. A strange light hovers in the sky. ${K}`), /the strange light whole in the sky above her/);
+  // Uçağı süren, içeriden bakan ve sepette duran değişmez.
+  for (const [o, m] of [["Pilot gökyüzünde uçağı sürer, göstergeye bakar.", `She checks the dial. The plane crosses the sky. ${K}`], ["Kadın gökyüzüne bakar.", `Inside the cockpit, she looks at the sky. The plane tilts in the sky. ${K}`], ["Kadın gökyüzüne bakar.", `She steers the balloon. The balloon drifts in the sky. ${K}`]]) assert.equal(g(o, m), m, m);
+  assert.match(g("Kadın gökyüzündeki kuyruklu yıldızı gösterir.", `She points up. The bright star shines in the sky. ${K}`, "kuyruklu yıldız"), /She points up\. The comet, a soft round glow/);
+  const e = (prompt) => sahipsizEl({ karakter: "A woman in her 30s", ikinci: { ad: "the man", tarif: "A man in his 40s, tall" }, sahneler: [{ olay: "", prompt }] }).sahneler[0].prompt;
+  for (const m of ["She holds a small hand mirror.", "She reaches for the small hand lamp.", "She walks toward the strong hand-carved door."]) assert.equal(e(m), m, m);
+  assert.match(e("She grabs the outstretched hand and pulls."), /^She grabs the man's outstretched hand and pulls\. The man's face/);
 });
