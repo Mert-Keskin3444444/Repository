@@ -57,3 +57,23 @@ def test_adam_ve_iki_cirak_metinde_sayilir_ve_portreleri_birlikte_cizilir():
     assert "Standing alone" in k.ikinci_prompt("the apprentice, a boy of twelve.", GERCEK)
     m = k.sahne_promptu(HAMAL, ozel, GERCEK, k.KIMLIK, CIRAKLAR)
     assert "shows the other characters: the apprentice boys" in m and "Same faces, hair, ages, bodies and clothes" in m
+
+
+@pytest.mark.parametrize("ozel, yanlar, beklenen", [
+    ("The apprentice boys run toward the barrel. The apprentice boys stop.", [CIRAKLAR], "The two apprentice boys run toward the barrel. The apprentice boys stop."),
+    ("The dog barks and the apprentice boys run.", ["the dog, a brown dog.", CIRAKLAR], "The dog barks and the two apprentice boys run."),
+    ("His sons run to him.", ["his sons, two boys of ten."], "His two sons run to him."),
+    # Sayısı yazılı, belirsiz ya da yalnız biri anılan kişiler olduğu gibi kalır
+    ("The two apprentice boys run.", [CIRAKLAR], None), ("One of the apprentice boys runs.", [CIRAKLAR], None), ("Both the apprentice boys run.", [CIRAKLAR], None),
+    ("He hugs the twins.", ["the twins, two girls of eight."], None), ("The sisters laugh.", ["the sisters, three girls."], None), ("The sister laughs.", ["the sister, a woman of twenty.", ""], None),
+])
+def test_iki_kisilik_yan_karakterin_sayisi_olayda_da_yazilir(ozel, yanlar, beklenen):
+    """Sayısı yalnız tarifte yazan iki çırak iki kadrajda da üç çocuk çizildi."""
+    assert k.sayisini_yaz(ozel, *yanlar) == (beklenen or ozel)
+
+
+def test_sayi_yazilinca_ayni_sorular_sorulur():
+    ozel = "The old man gasps for air as the barrel tilts. The apprentice boys run toward the barrel from the right side of the frame. Medium wide shot."
+    yeni = k.sayisini_yaz(ozel, CIRAKLAR)
+    assert yeni != ozel and [x[2] for x in d.sahne_sorulari(HAMAL, yeni, CIRAKLAR, "", GERCEK)] == [x[2] for x in d.sahne_sorulari(HAMAL, ozel, CIRAKLAR, "", GERCEK)]
+    assert k.iki_kisilik(HAMAL, yeni, CIRAKLAR, False) == k.iki_kisilik(HAMAL, ozel, CIRAKLAR, False)

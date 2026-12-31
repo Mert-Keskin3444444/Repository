@@ -60,7 +60,9 @@ export function okumaCoz(yanit, yerler) {
 /** İki okuma tek okuma olur: hangi ekran olduğunu dikkatli olan, bütün satırları çok okuyan söyler. */
 function birlestir(dikkatli, uzun) {
   if (!dikkatli || !uzun) return dikkatli || uzun;
-  const cok = uzun.yazilar.length > dikkatli.yazilar.length * 1.15 ? uzun : dikkatli;
+  // Uzun yazan model Türkçe harfleri düşürebiliyor ("Muzigi degistir"): fark azsa harfleri doğru olan kalır.
+  const turkce = (x) => /[ğışİĞŞ]/.test(x.yazilar), pay = turkce(dikkatli) && !turkce(uzun) ? 1.6 : 1.15;
+  const cok = uzun.yazilar.length > dikkatli.yazilar.length * pay ? uzun : dikkatli;
   return { ...dikkatli, yazilar: cok.yazilar, ham: `${dikkatli.ham}\n${uzun.ham}`, gorunen: dikkatli.gorunen || uzun.gorunen, bozuk: dikkatli.bozuk || uzun.bozuk, dugmeler: dikkatli.dugmeler.length ? dikkatli.dugmeler : uzun.dugmeler };
 }
 

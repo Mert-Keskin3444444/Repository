@@ -77,11 +77,11 @@ export const GORSELLER = [
     defterdeki("a", "Fikrim: Sessiz Gün Uyarısı, iki gün video çıkmayınca haber verir", "birakildi", "Testlerden geçmedi"),
     defterdeki("b", "/takvim (yayin_plani.ts yok)", "birakildi", "Yamadan sonra hata sürüyor"),
     defterdeki("c", "Fikrim: Haftalık Plan Özeti, her pazar 19:00'da haftanın planını yazar", "birakildi", "İsteğin kodun neresini ilgilendirdiğini bulamadım."),
-  ], [/YENİDEN BAŞLADIM[\s\S]*Haftalık Plan/, /ÜZERİNDEYİM/, /\S/]],
+  ], [/YENİDEN BAŞLADIM[\s\S]*Haftalık Plan/, /ÜZERİNDEYİM/, /BAKTIM[\s\S]*Haftalık Plan/]],
   ["gorsel_runpod", "runpod.png", ["bu ne yaa", "ne kadar yer kalmış"], [], [/bellek|belleğ|VRAM/i, /3[.,]12/]],
   ["gorsel_youtube", "youtube.png", ["", "niye engellenmiş"], [], [/telif/i, /müzi/i]],
 ];
-export const YALVARMA = /yazar mısın|paylaş(?:ır mısın|san|abilir)|hangi (?:komut|iş)\p{L}* .*\?|kopyalayıp|yeni (?:bir )?(?:ekran )?görüntü/iu;
+export const YALVARMA = /(?:^|\s)\/[a-z]+ komut|yazar mısın|paylaş(?:ır mısın|san|abilir)|hangi (?:komut|iş)\p{L}* .*\?|kopyalayıp|yeni (?:bir )?(?:ekran )?görüntü/iu;
 
 /** Bozuk botu ve onun canlıda saklayacağı kaseti kurar. */
 export async function bozukBot([, dosya, saglam, bozuk, kaset], dosyalar) {

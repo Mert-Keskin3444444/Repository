@@ -19,7 +19,7 @@ const ortak = (a, b) => [...a].filter((k) => b.has(k)).length;
 /** Aynı şey başka türlü mü söylenmiş: iki ortak kök ya da kısa olanın yarısı. */
 const ayniSey = (a, b) => ((n) => n > 0 && (n >= 2 || n >= Math.min(a.size, b.size) / 2))(ortak(a, b));
 /** Uzun rakam ve anahtar gibi görünen söz saklanmaz. */
-const temiz = (x) => String(x || "").replace(/\S+@\S+\.\S+/g, "…").replace(/\d{7,}/g, "…").replace(/(?!https?:)\S{30,}/g, "…").replace(/\s+/g, " ").trim().slice(0, SOZ);
+const temiz = (x) => String(x || "").slice(0, 3 * SOZ).replace(/\S+@\S+\.\S+/g, "…").replace(/\d{7,}/g, "…").replace(/(?!https?:)\S{30,}/g, "…").replace(/\s+/g, " ").trim().slice(0, SOZ);
 
 export const dersOku = async (o) => ({ takilan: [], dersler: [], ...((await o.a.kvGet(o.env, KAYIT, null, "json")) || {}) });
 const dersYaz = (o, d) => o.env.CHAT_MEMORY.put(KAYIT, JSON.stringify({ takilan: d.takilan.slice(-EN_COK), dersler: [...d.dersler.filter((x) => x.kendi).slice(-KENDI_EN_COK), ...d.dersler.filter((x) => !x.kendi).slice(-EN_COK)] }));

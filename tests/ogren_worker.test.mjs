@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { createHash, createHmac } from "node:crypto";
 import { test } from "node:test";
 import { GIZLI_KAYIT } from "../video/telegram/kaset.js";
-import { ALISTIRMA_ISI, dersMetni, duzeltiyor, takilmaSayisi } from "../video/telegram/ogren.js";
+import { ALISTIRMA_ISI, dersMetni, duzeltiyor, ogren, takilmaSayisi } from "../video/telegram/ogren.js";
 import { nesneTaklit } from "./nesne_taklit.mjs";
 import { dogruMu, GOREVLER } from "../tools/onarim/alistirma.mjs";
 
@@ -175,4 +175,12 @@ test("kendi raporu: yapamadığını da yazar, video başlığı ve söz girmez;
   ]);
   await b.dokun("/onarim");
   assert.match(b.giden.findLast((m) => m.text?.includes("KENDİNİ ONARMA VE")).text, /Son 7 günde kendi başıma<\/b>\n🔧 Kodum: 1 işi bitirdim/);
+});
+
+test("uzun ve tekrarlı söz saklanırken botu kilitlemez, e-posta yine kapanır", async () => {
+  const kayit = [], o = { env: { CHAT_MEMORY: { put: async (k, v) => void kayit.push(v) } }, a: { kvGet: async () => null } };
+  const basla = performance.now();
+  for (const metin of ["@a".repeat(2000), "ali@ornek.com yaz"]) await ogren(o, { metin, neden: "hata" });
+  assert.ok(performance.now() - basla < 1000);
+  assert.equal(JSON.parse(kayit[1]).takilan[0].soz, "… yaz");
 });
