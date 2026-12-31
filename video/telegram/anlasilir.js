@@ -16,7 +16,7 @@ export const cumleliYaz = (p) => {
   const yaz = (x, ...a) => { const y = { ...x }; for (const k of a) if (typeof y[k] === "string") y[k] = cumleYap(y[k]); return y; };
   const q = yaz(p, "dunya");
   if (typeof q.karakter === "string") q.karakter = q.karakter.replace(GOZE_CARPAN, (_, ne, ad, yer, butun) => (butun.slice(0, yer).toLowerCase().includes(ad.toLowerCase()) ? "" : `, a ${ne.replace(/^(?:single|sole)\s+/i, "")}`));
-  if (Array.isArray(p.sahneler)) q.sahneler = p.sahneler.map((x) => (x && typeof x === "object" ? yaz(x, "prompt", "ara") : x));
+  if (Array.isArray(p.sahneler)) q.sahneler = p.sahneler.map((x) => (x && typeof x === "object" ? { ...yaz(x, "prompt", "ara"), ...(/;/.test(x.yer || "") ? { yer: x.yer.replace(/\s*;\s*/g, ", ") } : {}) } : x));
   return q;
 };
 const buyuk = (x) => x.charAt(0).toUpperCase() + x.slice(1);

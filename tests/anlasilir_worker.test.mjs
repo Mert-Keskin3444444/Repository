@@ -1517,6 +1517,7 @@ test("noktalı virgülle zincirlenen sahne cümlelere ayrılır, kişinin tarifi
   assert.equal(p.karakter, "A boy, wearing a linen shirt with an orange collar");
   assert.equal(cumleliYaz({ karakter: "A man in a coat; a soft flat cap sits on his head", sahneler: [] }).karakter, "A man in a coat; a soft flat cap sits on his head");
   assert.equal(cumleliYaz({ karakter: "A man in a coat; a single red scarf stands out against the grey", sahneler: [] }).karakter, "A man in a coat, a red scarf");
+  assert.equal(cumleliYaz({ sahneler: [{ yer: "Elsewhere, in a barn; hay on the floor", prompt: "He runs." }] }).sahneler[0].yer, "Elsewhere, in a barn, hay on the floor");
   assert.equal(cumleliYaz(null), null);
 });
 
