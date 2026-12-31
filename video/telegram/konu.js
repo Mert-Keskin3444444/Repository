@@ -66,7 +66,7 @@ const tohumKur = (kisiler, yerler, olaylar, kim, guc) => {
   const [olay, nerede, ister = 0] = rastgele(olaylar.filter((x) => (x[2] || 0) <= guc)), yer = rastgele(nerede.split(" "));
   return `${kim || rastgele(kisiler.filter(([, g, degil = ""]) => g >= ister && !degil.split(" ").includes(yer)))[0]}, ${yerler[yer]} ${olay}.`;
 };
-/** Üç binden çok anlamlı birleşim: yapay zekâya ulaşılamasa da konu bitmez. kim verilirse kahraman odur (dizboyu robot Pıt: ağır iş ve insan giysisi yok). */
+/** Dört binden çok anlamlı birleşim: yapay zekâya ulaşılamasa da konu bitmez. kim verilirse kahraman odur (dizboyu robot Pıt: ağır iş ve insan giysisi yok). */
 export const tohumKonu = (kim = "") => tohumKur(KAHRAMANLAR, MEKANLAR, OLAYLAR, kim, kim ? 0 : 2);
 
 // Çizilen dünyaların (piksel, hamur, çizgi film, sulu boya) tohumları: orada kardan adam yürür, ejderha uyur, ada bulutların üstündedir. Kahramanların
@@ -74,12 +74,15 @@ export const tohumKonu = (kim = "") => tohumKur(KAHRAMANLAR, MEKANLAR, OLAYLAR, 
 // korsan, dişlilerle dolu dev bir saatin içinde yavru ayının pati izlerini kar kapatmadan takip ediyor" çizgi filmde de mantıksızdır.
 const SICAKTA = "lav ada";
 const CIZGI_KAHRAMANLAR = [
-  ["Havuç burunlu bir kardan adam", 2, `${SICAKTA} ay sera`], ["Tek tekerlekli, paslı bir robot", 2, "batik"], ["Tahtadan oyulmuş küçük bir kukla", 2, SICAKTA], ["Kurmalı, teneke bir asker", 2],
+  ["Havuç burunlu bir kardan adam", 2, `${SICAKTA} ay`], ["Tek tekerlekli, paslı bir robot", 2, "batik"], ["Tahtadan oyulmuş küçük bir kukla", 2, SICAKTA], ["Kurmalı, teneke bir asker", 2],
   ["Samanı dökülen bir korkuluk", 2, SICAKTA], ["Zencefilli kurabiyeden bir adam", 2, "batik golsut"], ["Minik bir astronot", 2], ["Şapkası kendinden büyük bir bahçe cücesi", 2],
   ["Kocaman bıyıklı bir aşçı", 2], ["Kırmızı yağmurluklu küçük bir kız", 2], ["Zırhı bol gelen sakar bir şövalye", 2], ["Yamalı bir oyuncak ayı", 2],
   ["Karanlıktan korkan küçük bir dev", 2, "raf cay kitap"], ["Boyu süpürgesinden kısa bir cadı çırağı", 2], ["Tek gözü bantlı, yufka yürekli bir korsan", 2], ["Dev gözlüklü bir mucit kız", 2],
   ["Pelerini kendinden uzun bir çocuk kahraman", 2], ["Yünden örülmüş bir dede", 2, SICAKTA], ["Üç gözlü, utangaç bir uzaylı", 2], ["Yosun sakallı bir orman bekçisi", 2],
   ["Bakır başlıklı eski bir dalgıç", 2], ["Kolları yaylı bir posta robotu", 2, "batik"], ["Fırtınadan korkan bir fener bekçisi", 2], ["Balkabağı başlı bir çiftçi", 2],
+  ["Kâğıttan katlanmış bir samuray", 2, `${SICAKTA} batik golsut magara`], ["Kolu kadar uzun kaşıklı bir çorbacı nine", 2], ["Sırtında evini taşıyan bir gezgin dede", 2], ["Bıyığı burulmuş, tombul bir kral", 2],
+  ["Düğme gözlü bez bir bebek", 2, SICAKTA], ["Büyüteçli, uzun boylu bir dedektif", 2], ["Çizgili pijamalı uykucu bir çocuk", 2], ["Miğferi kendinden büyük bir itfaiyeci çocuk", 2],
+  ["Cebi yıldız dolu bir bahçıvan kız", 2], ["Taştan yontulmuş iyi kalpli bir dev", 2, "raf cay kitap balonev bulut"], ["Tek kanatlı küçük bir peri", 2, "batik"], ["Yeşil şapkalı ihtiyar bir orman cücesi", 2],
 ];
 const CIZGI_MEKANLAR = {
   seker: "şekerden evlerle dolu bir kasabada", bulut: "bulutların üstünde yüzen bir adada", mantar: "dev mantarların ormanında", saat: "dişlilerle dolu dev bir saatin içinde",
@@ -103,10 +106,16 @@ const CIZGI_OLAYLAR = [
   ["üstüne kapanan iki dev kayayı kollarıyla aralamaya çalışıyor", "kristal lav magara ada"], ["fırtınada savrulan küçük bir evi halatla kalın bir gövdeye bağlıyor", "mantar aycicek fasulye"],
   ["karnı acıkan dev bitkiye elindeki son kurabiyeyi uzatıyor", "ay mantar sato aycicek"], ["yanardağın ağzını tıkayan kayayı yerinden oynatmaya çalışıyor", "ada lav"],
   ["kaybolan yavru ayının pati izlerini kar kapatmadan takip ediyor", "kure selale tepe"], ["zinciri kopan asma köprüyü iki eliyle bir arada tutuyor", "lav selale kristal bulut"],
-  ["duran dev çarkı içinde koşarak yeniden döndürüyor", "saat"], ["raydan çıkan minik treni omzuyla itip yeniden raya oturtuyor", "tren raf kristal kure"],
+  ["duran dev çarkı içinde koşarak yeniden döndürüyor", "saat"], ["raydan çıkan minik treni omzuyla itip yeniden raya oturtuyor", "tren raf kristal kure seker"],
+  ["yuvasından düşen dev yumurtayı yuvarlayarak yuvasına geri götürüyor", "mantar aycicek fasulye bulut tepe ada balina"], ["uçup gitmek üzere olan evi ipinden tutup yere indirmeye çalışıyor", "seker mantar kure tepe balina cati"],
+  ["sızdıran dev bir musluğu bütün gücüyle çevirip kapatıyor", "kule sato cay cati balina saat"], ["şişip büyüyen kurabiye hamurunu kapıdan içeri geri itiyor", "seker sato kule"],
+  ["kaçan zıplayan topu kovalayıp son basamakta yakalıyor", "kule sato saat"], ["uyuyan devin burnuna konan kelebeği uyandırmadan kovalıyor", "aycicek mantar sato tepe bulut ada"],
+  ["kopan dev kolyenin yuvarlanan incilerini tek tek topluyor", "buz sato raf cay batik kristal"], ["rüzgârda savrulan dev şemsiyeye tutunup karşıya uçuyor", "kum lav selale cati kule balonev yildiz tepe"],
+  ["üst üste devrilen dev kitapları sırtıyla durdurmaya çalışıyor", "kitap raf sato kule"], ["küçük bir sandalı ağır ağır batarken kovayla boşaltıyor", "golsut magara yildiz ada balina"],
+  ["sıkışan kocaman kapıyı kaydırmak için altına tereyağı sürüyor", "sato kule buz seker kum saat"], ["titreyen yavru kuşu cebine koyup yüksekteki yuvasına çıkarıyor", "fasulye kule cati aycicek mantar kum kitap"],
 ];
 TOHUMLAR.push([CIZGI_KAHRAMANLAR, CIZGI_MEKANLAR, CIZGI_OLAYLAR]);
-/** Çizilen dünyanın tohumu: iki binden çok birleşim daha. */
+/** Çizilen dünyanın tohumu: altı bin birleşim daha. */
 export const cizgiTohumu = () => tohumKur(CIZGI_KAHRAMANLAR, CIZGI_MEKANLAR, CIZGI_OLAYLAR, "", 2);
 
 // Kaydırmayı durduran şey uydurma dünya değil, ilk bakışta yanlış görünen ama gerçekten işe yarayan iştir. Hepsi bilinen, gerçek yöntemlerdir.
