@@ -1384,6 +1384,12 @@ test("kapak yazısı boş kalırsa yalnız o istenir; söz zaten düzeltiliyorsa
     assert.equal(b.is.kapak, "", kotu);
     assert.equal(b.kapak.length, 3);
   }
+  // "Tandır ve Hamur": iki eşyanın adı yeniden istenir; daha iyisi gelmezse eldeki kalır. Karşılaşan iki canlı ("BEKÇİ VE KAPI") düz sayılmaz.
+  const duz = await calistir({ ...paket(3), kapak: "KAPI VE IŞIK" }, { kapak: "KAPIYI AÇMA!" });
+  assert.equal(duz.is.kapak, "KAPIYI AÇMA!");
+  assert.equal(duz.kapak.length, 1);
+  assert.equal((await calistir({ ...paket(3), kapak: "KAPI VE IŞIK" }, { kapak: "IŞIK VE KAPI" })).is.kapak, "KAPI VE IŞIK");
+  assert.equal((await calistir({ ...paket(3), kapak: "BEKÇİ VE KAPI" }, {})).kapak.length, 0);
   // Kapağı olan paket bu isteği hiç atmaz.
   assert.equal((await calistir(paket(3), {})).kapak.length, 0);
   // Söz yeniden yazılıyorsa kapak da aynı istekte istenir, ayrıca istek atılmaz.

@@ -532,6 +532,9 @@ test("deniz ve vadi ayakta durmaz, uçurum ve köprü durur", () => {
   assert.equal(yaz("A workshop. The heavy wooden door lies on the left, the workbench stands on the right."), "A workshop. The heavy wooden door stands on the left, the workbench stands on the right.");
   assert.equal(yaz("A dark archway, the exit lies on the left. The small window lies on the right."), "A dark archway, the exit is on the left. The small window is on the right.");
   for (const x of ["A street. The fallen wooden door lies on the left.", "The stormy sea lies on the right, the wooden door lies on the left.", "A field. The fallen tree lies on the left, the axe lies on the right.", "A room. The broken wooden table lies on the left."]) assert.equal(yaz(x), x);
+  // Pencere, koridor, geçit ayakta durmaz; karyola yatmaz (82, 106, 131. denemeler).
+  assert.equal(yaz("A ward. The rusted metal bed frame lies on the left, the long dark corridor stands on the right."), "A ward. The rusted metal bed frame stands on the left, the long dark corridor lies on the right.");
+  assert.equal(yaz("A room. The broken bowl lies in the center, the window stands on the left."), "A room. The broken bowl lies in the center, the window is on the left.");
   assert.equal(yaz("The rocky shoreline lies on the left, the dark churning sea stands on the right. Dim light"), "The rocky shoreline lies on the left, the dark churning sea lies on the right. Dim light");
   assert.equal(yaz("The cave lies on the left, the village valley below stands on the right."), "The cave lies on the left, the village valley below lies on the right.");
   for (const x of ["The river lies on the left, the jagged cliffs stand on the right.", "The stone bridge over the river stands on the right.", "The old house by the sea stands on the left.", "The sea wall stands on the right.", "A fisherman stands on the left of the river."]) assert.equal(yaz(x), x);
