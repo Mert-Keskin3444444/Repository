@@ -1,0 +1,229 @@
+"""klip_buyut.py: klibi bütün hâlinde büyüten model. Kart ve ağırlık olmadan: pencereler, boylar, renk ve hd60'taki yeri."""
+import hashlib
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+np = pytest.importorskip("numpy")
+pytest.importorskip("cv2")
+torch = pytest.importorskip("torch")
+sys.path[:0] = [str(Path(__file__).resolve().parents[1] / "video" / "runpod"), str(Path(__file__).resolve().parent)]
+import klip_buyut as kb  # noqa: E402
+from test_hd60_hiz import _calistir, _kaynak, _probe, pytestmark  # noqa: E402, F401
+
+
+@pytest.mark.parametrize("n", [1, 5, 25, 60, 121, 122, 130, 200, 240, 360, 725])
+def test_pencereler_butun_kareleri_kapsar(n):
+    p = kb.pencereler(n)
+    assert p[0][0] == 0 and p[-1][1] == n and all(b - a <= 121 for a, b in p)
+    assert all(kb.ORTAK <= onceki[1] - sonraki[0] for onceki, sonraki in zip(p, p[1:]))
+    for a, b in p:
+        s = kb.tamamla(b - a)
+        assert len(s) in kb.BOYLAR and len(s) % 4 == 1 and list(s[:b - a]) == list(range(b - a)) and s.max() < b - a
+        assert b - a < 2 or all(abs(int(x) - int(y)) == 1 for x, y in zip(s, s[1:]))           # eklenen kareler donuk değil
+
+
+@pytest.mark.parametrize("tw, th", [(1080, 1920), (1920, 1080), (720, 1280), (1280, 720)])
+def test_boy_modelin_izgarasina_oturur(tw, th):
+    ic_w, ic_h, w, h, sol, ust = kb.olcu(tw, th)
+    assert w % 16 == h % 16 == 0 and min(w, h) >= kb.KARO and (ic_w * 2, ic_h * 2) == (tw, th)
+    assert 0 <= sol <= 8 and 0 <= ust <= 8 and (sol + ic_w) <= w and (ust + ic_h) <= h
+
+
+class _Boru:
+    """Model yerine: iki kat düz büyütme, renk bozularak. Aldığı her klibin boyunu yazar."""
+    device = torch.device("cpu")
+
+    def __init__(self, kayma=0.0):
+        self.boylar, self.kayma = [], kayma
+
+    def __call__(self, video, resolution_scale, num_inference_steps, lq_noise_scale, generator, output_type):
+        assert (resolution_scale, num_inference_steps, output_type) == (2, 2, "pt") and generator.initial_seed() == kb.TOHUM
+        self.boylar.append(tuple(video.shape))
+        y = torch.nn.functional.interpolate(video[0], scale_factor=2, mode="bilinear", align_corners=False)
+        return type("Cikti", (), {"frames": [(y + self.kayma).clamp(0, 1)]})
+
+
+def _klip(n, h=208, w=168):
+    """Karesine göre ağır ağır parlayan, sağa doğru kızaran görüntü (BGR)."""
+    y = np.zeros((n, h, w, 3), np.float32)
+    y[..., 0] = np.linspace(40, 90, h)[:, None]
+    y[..., 1] = 60 + np.arange(n)[:, None, None] * 100 / max(n, 1)
+    y[..., 2] = np.linspace(50, 200, w)
+    return y.round().astype(np.uint8)
+
+
+def test_kare_yeri_rengi_ve_sirasi_ayni_kalir():
+    klip, boru = _klip(130), _Boru(kayma=.08)
+    cikan = np.concatenate(list(kb.buyut(boru, klip, 520, 640)))
+    assert cikan.shape == (130, 640, 520, 3)
+    assert boru.boylar == [(1, 121, 3, 320, 272), (1, 121, 3, 320, 272)]
+    import cv2
+    for i in (0, 60, 129):          # model bütün kareyi açmış olsa da renk kaynaktaki gibidir; iki pencerenin birleştiği yer de
+        beklenen = cv2.resize(klip[i], (520, 640), interpolation=cv2.INTER_LINEAR)
+        assert np.abs(cikan[i].astype(int) - beklenen).mean() < 1.5, i
+
+
+def test_video_sahne_sahne_cizilir(tmp_path):
+    giris, cikis = tmp_path / "x.mp4", tmp_path / "y.mkv"
+    _kaynak(giris, w=208, h=256, n=40, ses=False)
+    boru = _Boru()
+    assert kb.ciz(str(giris), str(cikis), 520, 640, [12, 12, 0, 99], pipe=boru) == 40
+    assert [b[1] for b in boru.boylar] == [25, 49]          # 12 ve 28 kare, kesmenin iki yanı birbirine karışmaz
+    v = _probe(cikis)["streams"][0]
+    assert (v["width"], v["height"], v["r_frame_rate"], int(v["nb_read_frames"])) == (520, 640, "24/1", 40)
+
+
+def test_cizim_cv2_istemez(tmp_path, monkeypatch):
+    """Kandinsky'nin ortamında cv2 yok; okunan pikseller cv2'ninkiyle aynı."""
+    import cv2
+    giris = tmp_path / "x.mp4"
+    _kaynak(giris, w=208, h=256, n=5, ses=False)
+    ilk = cv2.VideoCapture(str(giris)).read()[1]
+    monkeypatch.setitem(sys.modules, "cv2", None)
+    kareler, fps = kb.oku(str(giris))
+    assert np.array_equal(kareler[0], ilk) and len(kareler) == 5 and fps == "24/1"
+    assert kb.ciz(str(giris), str(tmp_path / "y.mkv"), 520, 640, pipe=_Boru()) == 5
+    kod = f"import sys; sys.modules['cv2'] = None; sys.path.insert(0, {str(Path(kb.__file__).parent)!r}); import klip_buyut"
+    assert subprocess.run([sys.executable, "-c", kod]).returncode == 0
+
+
+def test_model_bozuk_deger_verirse_durur():
+    boru = _Boru(kayma=float("nan"))
+    with pytest.raises(RuntimeError, match="sayı olmayan"):
+        list(kb.buyut(boru, _klip(5), 520, 640))
+
+
+def test_kart_doluyken_acilmaz(monkeypatch):
+    monkeypatch.setattr(torch.cuda, "is_available", lambda: True)
+    monkeypatch.setattr(torch.cuda, "mem_get_info", lambda: (30 * 2**30, 80 * 2**30))
+    with pytest.raises(RuntimeError, match="30 GB boş, 40 GB gerekli"):
+        kb._bellegi_bekle(0)
+    monkeypatch.setattr(torch.cuda, "mem_get_info", lambda: (41 * 2**30, 80 * 2**30))
+    kb._bellegi_bekle(0)
+
+
+def test_hd60_klibin_buyutulmus_halini_kullanir(tmp_path):
+    """Doku, yüz ve netleştirme ekleri tek kareye bakar: klip bütün hâlinde büyütülünce üstüne çizilmez."""
+    giris, klip, cikis = tmp_path / "x.mp4", tmp_path / "klip.mkv", tmp_path / "x60.mp4"
+    _kaynak(giris)
+    subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", giris, "-an", "-vf", "scale=1920:1080,negate", "-c:v", "libx264rgb", "-qp", "0", "-pix_fmt", "bgr24", klip], check=True)
+    log = _calistir(tmp_path, "--video", str(giris), "--out", str(cikis), "--hedef", "1080p", "--fps", "24", "--kesmeler", "6", "--klip", str(klip), "--yuz-net",
+                    "--hareket-net", "--doku", str(tmp_path / "yok"))
+    p = _probe(cikis)
+    v = next(s for s in p["streams"] if s["codec_type"] == "video")
+    assert (v["width"], v["height"], int(v["nb_read_frames"])) == (1920, 1080, 12) and any(s["codec_type"] == "audio" for s in p["streams"])
+    assert not any(x in log for x in ("DOKU=", "YUZ_NET", "HAREKET_NET", "[i] ESRGAN", "ATLANAN"))
+    import cv2
+    a, b = (cv2.resize(cv2.VideoCapture(str(x)).read()[1], (64, 36), interpolation=cv2.INTER_AREA).astype(int) for x in (giris, cikis))
+    assert np.abs(255 - a - b).mean() < 12          # verilen klibin renkleri ters: ESRGAN değil onun kareleri yazıldı
+
+
+def _yaz(giris, cikti, vf="null", n=99):
+    subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", giris, "-an", "-vf", f"scale=520:640,{vf}", "-frames:v", str(n), "-c:v", "libx264rgb", "-qp", "0", "-pix_fmt", "bgr24", cikti], check=True)
+
+
+def _sec(tmp_path, monkeypatch, ciz, net=0):
+    """sec()'i sahte programlarla koşar: (seçenek, notlar, komutlar)."""
+    monkeypatch.setattr(kb, "hazir", lambda hedef="1080p": hedef != "4k")
+    monkeypatch.setenv("KANDINSKY_DIZIN", str(tmp_path))
+    kaynak, notlar, komutlar = tmp_path / "x.mp4", [], []
+    _kaynak(kaynak, w=208, h=256, n=12, ses=False)
+
+    def calistir(cmd, sure, ortam):
+        a = dict(zip(cmd[3::2], cmd[4::2]))
+        komutlar.append((cmd[0], cmd[2], a["--video"], sure))
+        if cmd[2] == "net":
+            if not net:
+                _yaz(a["--video"], a["--out"])
+            return net, "ağırlık inmedi"
+        assert ortam["HF_HUB_OFFLINE"] == "1" and a["--boy"] == "520x640" and a["--kesmeler"] == "6"
+        return ciz(a["--video"], a["--out"])
+    return kb.sec(str(kaynak), str(tmp_path), "1080p", (520, 640), [6], calistir, notlar, "gpu-python"), notlar, komutlar
+
+
+def _iyi(giris, cikti):
+    _yaz(giris, cikti)
+    return 0, "uyarı\nKLIP_BUYUT=2 klip, 12 kare, açılış 35 sn, çizim 106 sn, kart belleği en çok 33 GB"
+
+
+@pytest.mark.parametrize("net", [0, 1])
+def test_sec_klibi_verir_ve_notunu_yazar(tmp_path, monkeypatch, net):
+    secenek, notlar, komutlar = _sec(tmp_path, monkeypatch, _iyi, net)
+    assert secenek == ["--klip", str(tmp_path / "klip.mkv")] and os.path.exists(secenek[1]) and not (tmp_path / "klip_net.mkv").exists()
+    assert notlar[-1].startswith("klip büyütme: 2 klip, 12 kare, açılış 35 sn, çizim 106 sn, kart belleği en çok 33 GB, toplam ") and "DİKKAT" not in notlar[-1]
+    assert [k[:2] for k in komutlar] == [("gpu-python", "net"), (kb.kandinsky.python(), "ciz")] and komutlar[1][3] == 300 + 30 * 12 / 24
+    assert os.path.basename(komutlar[1][2]) == ("x.mp4" if net else "klip_net.mkv")         # netleştirme düşerse klibin kendisi büyütülür
+
+
+@pytest.mark.parametrize("ciz, neden", [
+    (lambda g, c: (1, "torch.OutOfMemoryError: CUDA out of memory"), "CUDA out of memory"),
+    (lambda g, c: (0, "bitti ama özet yok"), "özet yok"),
+    (lambda g, c: (_yaz(g, c, n=11), (0, "KLIP_BUYUT=2 klip"))[1], "11), beklenen"),
+    (lambda g, c: (_yaz(g, c, "scale=400:640"), (0, "KLIP_BUYUT=2 klip"))[1], "(400, 640"),
+    (lambda g, c: (_yaz(g, c, "drawbox=c=black:t=fill:enable='eq(n,7)'"), (0, "KLIP_BUYUT=2 klip"))[1], "saptı, görüntü başka"),
+    (lambda g, c: (_yaz(g, c, "hue=h=90"), (0, "KLIP_BUYUT=2 klip"))[1], "renk başka"),
+    (lambda g, c: (0, "KLIP_BUYUT=2 klip"), "ffprobe"),
+], ids=["bellek", "özetsiz", "eksik kare", "yanlış boy", "siyah kare", "renk", "dosya yok"])
+def test_sec_tutmayani_birakir_eski_yol_surer(tmp_path, monkeypatch, ciz, neden):
+    secenek, notlar, _ = _sec(tmp_path, monkeypatch, ciz)
+    assert secenek == [] and not (tmp_path / "klip.mkv").exists() and not (tmp_path / "klip_net.mkv").exists()
+    assert len(notlar) == 1 and notlar[0].startswith("DİKKAT: klip büyütme bırakıldı, kareler eski yoldan çizildi (") and neden in notlar[0], notlar
+
+
+@pytest.mark.parametrize("secilen, gercekci", [(["--klip", "k.mkv"], True), ([], True), ([], False)])
+def test_uretim_klibi_yoksa_eski_yolu_secer(tmp_path, monkeypatch, secilen, gercekci):
+    import otonom_uretim as uretim
+    kaynak, cagrilan, komutlar = tmp_path / "x.mp4", [], []
+    _kaynak(kaynak, w=208, h=256, n=12, ses=False)
+    monkeypatch.setattr(uretim, "_buyutme_hazirla", lambda *a: None)
+    monkeypatch.setattr(uretim.klip_buyut, "sec", lambda *a: cagrilan.append(("sec", a[2], a[3])) or secilen)
+    monkeypatch.setattr(uretim, "yeniden_ciz", lambda *a: cagrilan.append(("yeniden_ciz",)) or ["--doku", "d"])
+    uretim.altmis_fps(str(kaynak), "1080p", str(tmp_path), lambda cmd, *a: komutlar.append(cmd) or (1, "denenmedi"), [], [], gercekci)
+    assert cagrilan == ([("sec", "1080p", (1080, 1920))] + ([] if secilen else [("yeniden_ciz",)]) if gercekci else [])
+    assert ("--klip" in komutlar[0], "--doku" in komutlar[0]) == (bool(secilen), gercekci and not secilen)
+
+
+def test_agirlik_inmeden_hazir_sayilmaz(tmp_path, monkeypatch):
+    monkeypatch.setitem(kb.ORTAM, "HF_HOME", str(tmp_path))
+    monkeypatch.setattr(kb.kandinsky, "python", lambda: sys.executable)
+    monkeypatch.setattr(kb.kandinsky, "kart_yeter", lambda: True)
+    assert not kb.hazir()
+    inen = []
+    import types
+    kok, veri = tmp_path / "hub" / "blobs", b"agirlik"
+    kok.mkdir(parents=True)
+    (tmp_path / "surum").mkdir()
+
+    def indiren(m, **k):
+        inen.append((m, k["revision"]))
+        (kok / hashlib.sha256(b"agirlik").hexdigest()).write_bytes(veri)
+        (tmp_path / "surum" / "a.safetensors").unlink(missing_ok=True)
+        (tmp_path / "surum" / "a.safetensors").symlink_to(kok / hashlib.sha256(b"agirlik").hexdigest())
+        return str(tmp_path / "surum")
+    monkeypatch.setitem(sys.modules, "huggingface_hub", types.SimpleNamespace(snapshot_download=indiren))
+    monkeypatch.setattr(kb.shutil, "disk_usage", lambda yol: types.SimpleNamespace(free=5e9))
+    assert "yer yok" in kb.indir() and not inen and not kb.hazir()
+    monkeypatch.setattr(kb.shutil, "disk_usage", lambda yol: types.SimpleNamespace(free=50e9))
+    veri = b"yarim"
+    assert "a.safetensors bozuk" in kb.indir() and not kb.hazir() and not list(kok.iterdir())
+    veri = b"agirlik"
+    inen.clear()
+    assert kb.indir() == "" and inen == [(kb.MODEL, kb.SURUM)] and kb.hazir() and not kb.hazir("4k")
+    assert kb.indir() == "" and len(inen) == 1 and kb.indirmeyi_baslat() is None
+    monkeypatch.setenv("MERT_KLIP_BUYUT", "0")
+    assert not kb.hazir() and kb.indir() == "kapalı"
+
+
+def test_indirme_arkada_kendi_ortaminda_baslar(tmp_path, monkeypatch):
+    monkeypatch.setitem(kb.ORTAM, "HF_HOME", str(tmp_path / "hf"))
+    python = tmp_path / "python"
+    python.write_text(f'#!/bin/sh\necho "$2 $HF_HUB_OFFLINE $HF_HOME" > "{tmp_path / "iz"}"\n', encoding="utf-8")
+    python.chmod(0o755)
+    monkeypatch.setattr(kb.kandinsky, "python", lambda: str(python))
+    assert kb.indirmeyi_baslat().wait(20) == 0
+    assert (tmp_path / "iz").read_text(encoding="utf-8").split() == ["indir", "0", str(tmp_path / "hf")]
+    assert os.path.exists(kb.__file__) and subprocess.run([sys.executable, kb.__file__, "--help"], capture_output=True).returncode == 0

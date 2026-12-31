@@ -29,6 +29,7 @@ sys.path[:0] = [str(KOK), str(KOK / "runpod")]
 import arsiv_gonder  # noqa: E402
 import atlanan_kare  # noqa: E402
 import buyutme_denetimi  # noqa: E402
+import klip_buyut  # noqa: E402
 import kodlayici  # noqa: E402
 import otonom_altyazi as altyazi_stili  # noqa: E402
 import otonom_audio as oa  # noqa: E402
@@ -624,7 +625,9 @@ def altmis_fps(kaynak: str, coz: str, klasor: str, calistir, notlar, kesmeler=()
     ara = (ARA_CRF[coz], "medium") if coz == "4k" else kodlayici.ara_kodlayici(ARA_CRF[coz])
     if buyut:
         _buyutme_hazirla(coz, calistir, notlar)
-        netlik += yeniden_ciz(kaynak, klasor, calistir, notlar, kesmeler) if gercekci else []
+        # Klibin bütününe bakan model kareleri birbirine benzetir (klip_buyut); hazır değilse ya da çıkanı tutmazsa kareler tek tek yeniden çizilir
+        netlik += (klip_buyut.sec(kaynak, klasor, coz, hedef_boyut(coz, o["h"] > o["w"]), kesmeler, calistir, notlar, pyler[0] if hareket_netlik_acik() else "")
+                   or yeniden_ciz(kaynak, klasor, calistir, notlar, kesmeler)) if gercekci and pyler else []
         adaylar += [(f"ESRGAN+RIFE {coz}", bool(ek), [py, str(KOK / "runpod/hd60.py"), "--video", kaynak, "--hedef", coz,
                                                       "--fps", str(FPS), "--crf", ara[0], "--preset", ara[1], *kes, *ek, "--out", out])
                     for ek in ([netlik, []] if netlik else [[]]) for py in pyler]
