@@ -11,7 +11,7 @@ sys.path[:0] = [str(KOK / "video"), str(KOK / "video/runpod")]
 
 import otonom_kareler as k  # noqa: E402
 import otonom_uretim as u  # noqa: E402
-from otonom_netlik import (agir_is, ayakkabili, boynuzlu, dokmeden, DERIN, cizilir, genc_yuz, havadaki_el, havuz_disinda, hayvan_izi, iki_yuz, koyu_gri, netlestir, pantolonlu, renk_notu,  # noqa: E402
+from otonom_netlik import (agir_is, ayak_renkli, ayakkabili, boynuzlu, dokmeden, DERIN, cizilir, genc_yuz, havadaki_el, havuz_disinda, hayvan_izi, iki_yuz, koyu_gri, netlestir, pantolonlu, renk_notu,  # noqa: E402
                            su_halkasi, takili_esya, tozsuz)
 
 BULANIK = re.compile(r"shallow|blur|bokeh|out[- ]of[- ]focus|soft[- ]focus|tilt[- ]shift|rack focus", re.I)
@@ -489,3 +489,33 @@ def test_agir_isi_birlikte_yapanlarin_hepsi_karede():
     y = cizilir(f"{KISI} The two friends haul the fishing boat onto the beach. Medium two-shot, handheld. ||| {KISI} He looks at the sea. Close-up shot.")
     assert "the whole boat and every character in the frame, seen in profile, the characters on the ground outside the boat." in y
     assert y.endswith("He looks at the sea. Close-up shot.")                       # öteki sahne değişmez
+
+
+@pytest.mark.parametrize("eski,yeni", [
+    ("a linen shirt, dark brown wool trousers, and worn leather boots", "a linen shirt, dark brown wool trousers, and worn brown leather boots"),   # 21:00 videosu, 31 Aralık
+    ("a khaki uniform and polished combat boots", "a khaki uniform and polished black combat boots"),
+    ("a red raincoat and rubber boots", "a red raincoat and dark green rubber boots"),
+    ("a green hoodie, blue jeans and running shoes", "a green hoodie, blue jeans and grey running shoes"),
+    ("a pair of leather sandals and a white tunic", "a pair of brown leather sandals and a white tunic"),
+    ("dark trousers tucked into tall leather boots", "dark trousers tucked into tall brown leather boots"),
+])
+def test_rengi_yazmayan_ayakkabiya_renk_yazilir(eski, yeni):
+    assert ayak_renkli(f"A boy of ten, wearing {eski}. A shed.") == f"A boy of ten, wearing {yeni}. A shed."
+
+
+@pytest.mark.parametrize("metin", [
+    "A woman, wearing a blue dress and black leather boots. A street.",
+    "A man, wearing boots of black leather and a hat. A street.",
+    "A woman in her twenties, wearing a tutu and ballet slippers. A stage.",
+    "A tabby cat wearing tall leather boots. A castle.",                           # insan değil
+    "A man, wearing a red scarf and leather boots. A hall. He pulls on his black boots.",      # olay rengini söylüyor
+    "A boy of ten, wearing a linen shirt. The water laps at his boots.",
+])
+def test_ayakkabinin_rengi_yazili_ya_da_belirsizse_dokunulmaz(metin):
+    assert ayak_renkli(metin) == metin
+
+
+def test_ayakkabinin_rengi_her_sahnede_ayni_yazilir():
+    kisi = "A boy of ten, wearing a linen shirt, grey trousers and worn leather boots."
+    y = cizilir(f"{kisi} A shed. He opens the door. Medium shot. ||| {kisi} A shed. He runs. Close-up shot.")
+    assert y.count("worn brown leather boots") == 2 and cizilir(y) == y

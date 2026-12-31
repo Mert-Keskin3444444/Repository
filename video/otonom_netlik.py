@@ -194,6 +194,33 @@ def ayakkabili(metin: str) -> str:
     return re.sub(r"(?:[^.!?|]|\.(?=\d))+", yaz, metin)
 
 
+# "Worn leather boots" (21:00 videosu, 31 Aralık): rengi yazmayan çizmenin konçu yeşil, altı kahverengi çizildi, klipte de öyle sürdü. Giysi sıralamasında rengi yazmayan
+# ayakkabıya türünün sade rengi yazılır. Rengi filmin başka yerinde geçen, süslü ya da başka maddeden ayakkabıya dokunulmaz.
+_RENK_SOZU = (r"(?:black|brown|white|gr[ea]y|red|crimson|scarlet|blue|navy|indigo|green|olive|yellow|gold(?:en)?|silver|tan|beige|cream|ivory|khaki|orange|pink|purple|violet|teal|turquoise|maroon|burgundy|"
+              r"oxblood|dark|pale|sand\w*|rust(?:y|-\w+)?|copper|bronze|ochre|mustard|charcoal|chestnut|caramel|camel|cognac|amber|russet|tawny|\w+-colou?red|colou?rful|multi-?colou?red)")
+_AYAK_ADI = r"(?:shoes|boots|sandals|slippers|sneakers|trainers|loafers|moccasins|clogs)"
+_AYAK_MADDESI = r"(?:leather|suede|canvas|rubber|felt|wool(?:len)?|fur|cloth|rope|straw|combat|army|military|police|tactical|riding|motorcycle|work|hiking|walking|running|tennis|rain|ankle|knee-high|lace-up|cowboy|dress)"
+_RENKSIZ_AYAK = re.compile(rf"(?:(?<=,)|\b(?:and|wearing|in|into|with))\s+(?:a\s+pair\s+of\s+)?((?:(?!(?:an?|his|her|its|their|the|and|with|in|over|under|on|of|at|into|to|{_RENK_SOZU}|{_AYAK_MADDESI})\b)[\w'’-]+,?\s+){{0,3}})"
+                           rf"((?:{_AYAK_MADDESI}\s+){{0,3}}{_AYAK_ADI})\b(?!\s+(?:of|in|dyed|with|that|made)\b)", re.I)
+_AYAGI_SUSLU = re.compile(r"\b(?:ballet|pointe|glass|crystal|wooden|metal|iron|steel|armou?red|space|magnetic|ski|ice|clown|mismatched|patterned|striped|embroidered|floral|glitter\w*|sequin\w*|matching|bright\w*|"
+                          r"different|two-tone|painted|glowing|magic\w*|enchanted|winged)\b", re.I)
+_AYAK_RENGI = ((re.compile(r"\b(?:combat|army|military|police|tactical|motorcycle|dress|polished|patent|shiny)\b", re.I), "black"), (re.compile(r"\b(?:rubber|rain)\b", re.I), "dark green"),
+               (re.compile(r"\b(?:canvas|running|tennis|sneakers|trainers)\b", re.I), "grey"))
+
+
+def ayak_renkli(metin: str) -> str:
+    """"... boy ..., wearing a linen shirt and worn leather boots" -> "... and worn brown leather boots". Metin filmin bütünüdür."""
+    if re.search(rf"\b{_RENK_SOZU}\s+(?:[\w-]+\s+){{0,2}}?{_AYAK_ADI}\b", re.sub(r"[^.!?|]*\bwearing\b[^.!?|]*", "", metin), re.I):
+        return metin                # olay "his black boots" diyor: tarif onu bozmasın
+
+    def boya(m: re.Match) -> str:
+        if _AYAGI_SUSLU.search(m[0]):
+            return m[0]
+        renk = next((r for k, r in _AYAK_RENGI if k.search(m[0])), "brown")
+        return f"{m[0][:m.start(2) - m.start()]}{renk} {m[2]}"
+    return re.sub(r"[^.!?|]*\bwearing\b[^.!?|]*", lambda m: _RENKSIZ_AYAK.sub(boya, m[0]) if _INSAN_SOZU.search(m[0]) else m[0], metin)
+
+
 # Yazara verilen renk kuralı tarife geçiyor: "a single teal scarf wraps around his neck, the only color not found in nature". Kare metni bunu giysi sayıp "in a long earth-brown
 # wool coat and the only color not found in nature" yazdı, atkı düştü ve son sahnede inceldi (15:00 videosu, 31 Aralık). Not silinir, boyundaki parça giysilerin arasına girer.
 _RENK_NOTU = re.compile(r"[,;]\s+(?:(?:which|that)\s+is\s+)?(?:his|her|its|their|the)\s+(?:only|sole|single|one)\s+(?:(?:distinct|bright|vivid|bold|unusual|striking|true|strong|real)\s+)*(?:colou?r|hue|shade)\b"
@@ -556,7 +583,7 @@ def agir_is(metin: str) -> str:
 
 def cizilir(metin: str) -> str:
     """Sahne metni, modelin yanlış çizdiği sözler düzeltilmiş: su halkası, hayvanın izi, genç kişiyi yaşlandıran sözler, montun altı, alt giysinin rengi, kuru havuz,
-    gömlek yakası, sönük fener, tarifteki noktalı virgül, ışıkta uçuşan toz, iki kişinin yakın çekimi, kundaktaki bebeğin giysisi, ayakkabı, hayvanın
+    gömlek yakası, sönük fener, tarifteki noktalı virgül, ışıkta uçuşan toz, iki kişinin yakın çekimi, kundaktaki bebeğin giysisi, ayakkabı ve rengi, hayvanın
     boynuzu ve boynundaki çan, tarife geçen renk notu, kucağa alınan çocuğun hayvanı tutan eli, çeşmenin önünde diz çöken, ağır bir şeyi iten."""
     metin = kundakli(sonuk_lamba(gomlek_yakasi(kuru_cukur(tozsuz(iki_yuz(virgullu(renk_notu(boynuzlu(takili_esya(havadaki_el(havuz_disinda(agir_is(metin)))))))))))))
-    return koyu_gri(ayakkabili(pantolonlu(genc_yuz(hayvan_izi(su_halkasi(metin))))))
+    return koyu_gri(ayak_renkli(ayakkabili(pantolonlu(genc_yuz(hayvan_izi(su_halkasi(metin)))))))
