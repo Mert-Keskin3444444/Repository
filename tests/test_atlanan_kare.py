@@ -91,6 +91,9 @@ def test_videodan_okunur_ve_buyutme_denetimi_yeni_anlari_bilir(tmp_path):
 def test_60_fps_adimina_aktarilir():
     rife, hd60 = ((KOK / "video/runpod" / ad).read_text(encoding="utf-8") for ad in ("rife_interp.py", "hd60.py"))
     assert '"--atlanan", "" if fps_degisti else a.atlanan' in hd60 and "atlanan_kare.anlar(n, atlanan, kesmeler)" in rife
+    # 4K'da fps büyütmeden önce değişir: o çevrim de aynı adımları bilmezse takılma kalır, büyütme denetimi de görüntüyü başka sanır
+    once = hd60[hd60.index("fps_degisti = os.path.join(tmp, \"fps.mp4\"), True"):]
+    assert '"--atlanan", a.atlanan' in once[:once.index("check=True")]
 
 
 def test_bozuk_dosya_uretimi_durdurmaz(tmp_path):
