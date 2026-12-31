@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { GERCEK_OLAYLAR, olguyaUydur, uydurma } from "../video/telegram/gercek.js";
-import { CAGLAR, TANINANLAR, VARLIKLAR, cagGorunumu, cagSatiri, cagDisiSoz, cagYili, cagaUygun, cagaUygunHikaye, cagi, gizliGorunen, ozgunAd, rivayetce, taninanOlay, tanikli, yerGorunumu } from "../video/telegram/taninan.js";
+import { CAGLAR, TANINANLAR, VARLIKLAR, cagGorunumu, cagSatiri, cagDisiSoz, cagYili, cagaUygun, cagaUygunHikaye, cagi, gizliGorunen, ozgunAd, rivayetce, taninanOlay, tanikli, yakistirilanSoz, yerGorunumu } from "../video/telegram/taninan.js";
 
 test("bilinen olayın iki ayrı siteden kaynağı, beş kısa bilgisi ve çağı var", () => {
   for (const x of TANINANLAR) {
@@ -181,4 +181,13 @@ test("masal kahramanı kendi görünüşüyle gelir; çıplak kral giyiniktir, t
   for (const konu of ["Kaval çalan çoban", "alis okula gidiyor", "kralın yeni arabası", "robinson caddesi", "külkedisi filmini izleyen kız"]) assert.equal(cagGorunumu(konu), "", konu);
   assert.equal(ozgunAd("Tarzan sokakta"), "Ormanda büyüyen genç adam sokakta");
   assert.equal(ozgunAd("Küçük prenses ağlıyor"), "Küçük prenses ağlıyor");
+});
+
+test("Atatürk'e ve kutsal kişiye söylemediği söz yakıştırılmaz; konuda yazılan söz kalır", () => {
+  const k = "Atatürk'ü bekleyen çocuk trene koşuyor";
+  assert.equal(yakistirilanSoz(k, ["Çocuk koşuyordu.", "Çünkü o çiçek, Atatürk'ün çocuklara verdiği sözün simgesiydi!"]), "Çünkü o çiçek, Atatürk'ün çocuklara verdiği sözün simgesiydi!");
+  assert.notEqual(yakistirilanSoz(k, ["Atatürk ona fısıldadı."]), "");
+  for (const x of ["Atatürk'ün treni gara giriyordu.", "Çocuk Atatürk'e el salladı, sözsüz kaldı.", "Papatyayı Atatürk'e uzattı."]) assert.equal(yakistirilanSoz(k, [x]), "", x);
+  assert.equal(yakistirilanSoz("Atatürk çocuklara bayram sözü verdi", ["Atatürk'ün sözü tutuldu."]), "");
+  assert.equal(yakistirilanSoz("Çoban sözünü tutuyor", ["Dedesinin sözü aklındaydı."]), "");
 });
