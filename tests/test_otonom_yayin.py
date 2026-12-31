@@ -797,6 +797,22 @@ def test_arsiv_surerken_gelen_is_kapanan_podda_kalmaz(daemon):
     assert olay == ["arsiv", "yeni", "kapat"]
 
 
+def test_her_isin_gunlugu_kapanmadan_ayrilir(daemon):
+    """İş hatayla düşse de günlüğü arşive ayrılır; arşiv ondan sonra gönderir, pod en son kapanır."""
+    _saat(daemon)
+    olay, kuyruk = [], [{"id": "a1"}]
+    daemon.setattr(d, "son_aktivite", lambda: 0.0)
+    daemon.setattr(d, "bildir", lambda p, deneme=3: True)
+    daemon.setattr(d, "fetch_queue", lambda: {"queue": list(kuyruk)})
+    daemon.setattr(d, "process_job", lambda job, mod, dil: kuyruk.clear() or 1 / 0)
+    daemon.setattr(d.arsiv_gonder, "yarim_gunlugu_birak", lambda: olay.append("önceki açılış"))
+    daemon.setattr(d.arsiv_gonder, "gunluk_birak", olay.append)
+    daemon.setattr(d.arsiv_gonder, "bekleyenleri_gonder", lambda: "gönder" in olay or olay.append("gönder"))
+    daemon.setattr(d, "terminate_self_pod", lambda: olay.append("kapat") or True)
+    d.main()
+    assert olay == ["önceki açılış", "a1", "gönder", "kapat"]
+
+
 @pytest.mark.parametrize("kod,deneme", [(503, 3), (400, 1)])
 def test_yalniz_gecici_hata_yeniden_denenir(kod, deneme):
     n = []

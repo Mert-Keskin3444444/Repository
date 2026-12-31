@@ -40,6 +40,13 @@ def prompt(eylem, yer=LIMAN, kahraman=KAHRAMAN):
     ("He runs across the wooden attic floor through the floodwater.", "", None),
     ("He walks barefoot on the marble floor.", "", None),
     ("He walks on.", "Endless white light.", None),
+    ("He walks along the platform and swings the lantern. Snow crunches under his shoes.", "A small railway station.", "kar"),
+    ("He walks along the platform. Puddles splash under his boots.", "A small railway station.", None),
+    ("The boy runs along the platform.", "A snowy mountain railway station at blue dusk, a wooden waiting room.", "kar"),
+    ("He runs down the corridor.", "Inside a stone castle on a snowy mountain.", "tas"),
+    ("She runs down the hallway.", "A long abandoned mansion hallway at night, peeling wallpaper, a dusty wooden floor.", "ahsap"),
+    ("She runs down the hallway.", "A hotel hallway with brass lamps and a thick carpeted floor.", None),
+    ("She runs down the hallway.", "A school hallway, a polished marble floor.", "tas"),
 ])
 def test_zemin(eylem, yer, beklenen):
     assert ayak.zemin(eylem, yer) == beklenen
@@ -52,6 +59,20 @@ def test_yalniz_yuruyen_insana_ve_kaydi_olan_zemine_ses():
     assert ayak.zeminler([prompt(e) for e in ("He steps slowly across the stone bridge.", "He steps back from the door.")]) == ["tas", None]
     kopek = "A brown dog with a white chest. It has a red collar."
     assert ayak.zeminler([prompt(e, kahraman=kopek) for e in ("It runs along the cobblestones.", "It sits by the door.")]) == [None, None]
+
+
+def test_film_hic_yer_degistirmezse_zemin_ortak_yerden_okunur():
+    """Yer tarifi ortak başta kahramana katılıyordu, "runs down the hallway" ahşap döşemeli köşkte taş sesi çıkarıyordu."""
+    yer = "A long abandoned mansion hallway at night, a dusty wooden floor."
+    assert ayak.zeminler([prompt(e, yer) for e in ("She pushes the heavy door open.", "She runs down the hallway.", "She sits down.")]) == [None] * 3      # ahşabın kaydı yok
+    kar = "A snowy mountain railway station at blue dusk."
+    assert ayak.zeminler([prompt(e, kar) for e in ("He runs along the platform.", "He sits down.")]) == ["kar", None]
+
+
+def test_ayagi_olmayan_kahramana_adim_sesi_konmaz():
+    for kim, beklenen in (("A woman-headed serpent queen with a calm face, from the shoulders down one thick snake body.", None), ("A pale ghost woman in a white dress.", None),
+                          ("A woman of thirty with a snake tattoo on her neck.", "tas")):
+        assert ayak.zeminler([prompt(e, kahraman=kim) for e in ("She climbs the stone stairway.", "She sits by the door.")])[0] == beklenen, kim
 
 
 def adim_sesi(anlar, sure=5.0, gurultu=0.002, tohum=0):

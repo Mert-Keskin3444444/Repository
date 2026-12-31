@@ -40,6 +40,19 @@ NET = " Every movement stays crisp and finely detailed from frame to frame."
 # Sırttan çizilen ilk karede yüz yoktur, model tarifteki gözü sakalı göstermek için kahramanı kameraya döndürüyordu: omuz üstü üç sahnenin
 # üçünde oldu, birinde dönen yüz uyduruldu ve başka bir adam çıktı (25 Aralık, 3fx2t8g5 ve 2tzx9lmn).
 SIRTTAN = " The viewpoint stays behind the main character from start to end: the character keeps facing away from the viewer, toward what lies ahead."
+# Yakın planda kadrajın içinde ne kaldığı söylenir. "Static camera locked on a tripod" yazdığı hâlde, metin kadrajda olmayan pantolonu ve botları anlattığı
+# için görüntü 1,2 saniyede yüzden bacaklara indi (31 Aralık, b5t229ac): alt giysi metinden çıktı, yerine kalan yazıldı.
+KADRAJDA = " The framing never changes: {} stay in view from start to end."
+# Kadraj sonradan açılıyorsa alt giysi yazılır; kişi dönüyor, uzaklaşıyor ya da eğiliyorsa yüzünün kalacağı söylenmez
+_ACILAN = re.compile(r"\b(?:pull(?:s|ing)?[- ](?:back|out|away)|zoom(?:s|ing)?[- ]out|widen\w*|reveal\w*|tilt\w* (?:down|up)|crane\w* (?:up|down)|pan(?:s|ning)?\b|orbit\w*|circl\w*)\b", re.I)
+_AYRILIR = re.compile(r"\b(?:turn(?:s|ing)? (?:away|a?round|back)|(?:walk|run|sprint|swim|rid|driv|march|stride|rush|rac|sail|fly|crawl|climb)\w* (?:away|off|out|past)|out of (?:the )?(?:frame|shot|view|sight)|"
+                      r"(?:he|she|they) (?:leaves?|exits?)|disappears?|vanish\w*|div(?:es?|ing)|plung\w*|submerg\w*|ducks?|collaps\w*|falls?|kneels?|bends?|crouch\w*|stoops?|lies? down|"
+                      r"covers? (?:his|her|their) face|buries (?:his|her|their) face|from behind)\b", re.I)
+# Bu model görüntüyle birlikte ses de üretir: metin sesi anlatmayınca kişi konuşuyor sanıp dudağını oynattı, videoda ise yalnız anlatıcı var (31 Aralık,
+# b5t229ac, 2-5. saniye). Sesi kendi yazımıyla (<AUDCAP>) anlatılır. Sahnede ses çıkaran biri varsa eklenmez.
+SESSIZ = " <AUDCAP>Only the natural sounds of the place and of the movement, no voices, no music.<ENDAUDCAP>"
+_SES_CIKARIR = re.compile(r"\b(?:(?:speak|say|talk|tell|shout|scream|yell|cry|call|sing|hum|whisper|laugh|giggl|chuckl|sob|moan|groan|grunt|gasp|pray|chant|cheer|argu|answer|mutter|murmur|whistl|beg|plead|"
+                          r"announc|greet|roar|bark|howl|growl|meow|neigh|chirp)(?:s|es|ed|ing|ging|ming)?|said|told|sang|sung|cries|cried|repl(?:y|ies|ied|ying)|reads? aloud|voices?|words?)\b(?!-)", re.I)
 # Sahnenin kendisi dönmesini istiyorsa söylenmez; "turns the key" dönmek değildir
 _DONER = re.compile(r"\b(?:turn(?:s|ing|ed)?\b(?! (?:the|an?|its|this|that) )|(?:spin(?:s|ning)?|(?:whirl|pivot|swivel)(?:s|ing)?)\b|wheel(?:s|ing) (?:a?round|about)|"
                     r"(?:look|glanc|star|peer|gaz|smil)\w* (?:back\b|over (?:his|her|its|their|one) shoulder|(?:in)?to the (?:camera|lens)|at the (?:camera|viewer|lens))|"
@@ -148,15 +161,57 @@ def kamerayi_kilitle(metin: str) -> str:
 
 
 def duran_yakin(sahneler: list[str]) -> set[str]:
-    """Kişinin yakından göründüğü ve yerinde durduğu sahneler: kamera kilitlenir. Koşan, yürüyen kişiyi kamera izler; geniş planda kalır."""
+    """Kişinin yakından göründüğü ve yerinde durduğu sahneler: kamera kilitlenir. Koşan, yürüyen kişiyi kamera izler; geniş planda kalır.
+    Yerinde durup aletle vuran kişide geniş planda da kilitlenir: izleyen kamera onu baltanın ardından bacaklarına kadar yaklaştırmıştı (31 Aralık)."""
     import otonom_denetci as denetci
     import otonom_hareket as h
     import otonom_kareler as k
 
     farkli = list(dict.fromkeys(sahneler))
     kahraman, bas, ozel, son, yerler = h.sahneleri_ayir(farkli)
-    return {s for s, o, y, ikinci in zip(farkli, ozel, yerler, h.ikinci_ayir(farkli)[1])
-            if "outside the frame" in k.kadraj(k.tek_olcek(f"{o} {son}", bas), bas) and denetci.yerinde_duruyor(kahraman if y else bas, o, ikinci)}
+    sonuc = set()
+    for s, o, y, ikinci in zip(farkli, ozel, yerler, h.ikinci_ayir(farkli)[1]):
+        vurur = bool(h.vurulan((h._cumleler(o[len(y):]) or [""])[0]))
+        if vurur or "outside the frame" in k.kadraj(k.tek_olcek(f"{o} {son}", bas), bas):
+            o = h.VURMA_FIILI.sub("holds", o) if vurur else o               # baltayı savurmak yer değiştirmek değildir
+            if denetci.yerinde_duruyor(kahraman if y else bas, o, ikinci):
+                sonuc.add(s)
+    return sonuc
+
+
+def yakin_kalan(sahneler: list[str], kilitli=()) -> dict[str, str]:
+    """{göğüsten aşağısı klip boyunca kadraj dışında kalan sahne: kadrajda neyin kaldığını söyleyen cümle ya da ""}. Kamerası açılan sahne, kilitli değilse, sayılmaz."""
+    import otonom_hareket as h
+    import otonom_kareler as k
+    from otonom_denetci import _insan
+
+    farkli = list(dict.fromkeys(sahneler))
+    kahraman, bas, ozel, son, yerler = h.sahneleri_ayir(farkli)
+    sonuc = {}
+    for s, o, y, ikinci in zip(farkli, ozel, yerler, h.ikinci_ayir(farkli)[1]):
+        ortak = kahraman if y else bas
+        metin = k.tek_olcek(f"{o} {son}", ortak)
+        if "outside the frame" not in k.kadraj(metin, ortak) or s not in kilitli and any(_ACILAN.search(c) for c in h._cumleler(metin) if h._KAMERA.search(c)):
+            continue
+        eylem = " ".join(c for c in h._cumleler(o) if not h._KAMERA.search(c))
+        yalniz = k.yalniz_ikinci(ortak, o, ikinci)
+        insan = _insan(ikinci if yalniz else h._cumleler(ortak)[0]) if ortak else 0
+        kalan = ("" if not insan or _AYRILIR.search(eylem) or _DONER.search(o) else "both faces" if ikinci and not yalniz and _insan(ikinci) else
+                 "the face and both working hands" if k._kadraj_no(metin, ortak) == k.YAKIN_YUZ and k._IKI_ELIN_ISI.search(k.iki_elle(ortak, o)) else
+                 "the face and the shoulders" if k._kadraj_no(metin, ortak) == k.YAKIN_YUZ else "the face and the chest")
+        sonuc[s] = KADRAJDA.format(kalan) if kalan else ""
+    return sonuc
+
+
+def bakisli(kadraj: str, eylem: str) -> str:
+    """Kadraj cümlesine yüzün döndüğü yer: "His eyes stay on ..." yazan 9 sahnenin 5'inde kişi yine de 3 saniyeden uzun kameraya baktı (31 Aralık, denetimin ölçümü)."""
+    import otonom_hareket as h
+
+    m = re.search(r"\beyes stay on (what (?:his|her|their) hands are doing|[^.,;]+)", eylem) or next((m for c in h._cumleler(eylem) if (m := h._BAKILAN.search(c))), None)
+    if not m or len(m[1].split()) > 8 or re.search(r"\b(?:camera|lens|viewer|reflection|mirror)\b", m[1], re.I):
+        return kadraj
+    yer = "down toward the work" if m[1].startswith("what ") else f"toward {m[1]}"
+    return re.sub(r": the face and\b", f": the face, turned {yer}, and", kadraj, count=1)
 
 
 def sirttan(sahneler: list[str]) -> set[str]:
@@ -215,16 +270,19 @@ def isler_yap(prompt: str, parca: int, kareler: str, tohum: int, etiket: str, ou
     sahne = render.parca_sahneleri(len(render.sahnelere_ayir(prompt)), parca)
     donuk = cizim.get("donuk") or [False] * len(cizim["kareler"])
     donuk = {p for p, s in zip(promptlar, sahne) if donuk[s]}
-    kisa, tam = (otonom_hareket.hareket_metni(promptlar, tam_yer=t, sirttan=arkadan, donuk=donuk, konusan={p for p, k in zip(promptlar, konusan) if k}) for t in (False, True))
+    duran = duran_yakin(promptlar)
+    yakin = yakin_kalan(promptlar, duran)
+    kisa, tam = (otonom_hareket.hareket_metni(promptlar, tam_yer=t, sirttan=arkadan, donuk=donuk, konusan={p for p, k in zip(promptlar, konusan) if k}, yakin=yakin, kilitli=duran)
+                 for t in (False, True))
     ilk = [cizim["kareler"][s] for s in sahne]
     sonlar = cizim.get("sonlar") or [None] * len(cizim["kareler"])
     son = [sonlar[s] if sahne[i + 1:i + 2] != [s] else None for i, s in enumerate(sahne)]
-    duran = duran_yakin(promptlar)
     metin = [mekani_sabitle((kisa if s else tam)[p]).replace(MEKAN, NET + MEKAN, 1) for p, s in zip(promptlar, son)]
     metin = [kamerayi_kilitle(m) if s or k or p in duran else m for m, p, s, k in zip(metin, promptlar, son, konusan)]
-    metin = [m.replace(MEKAN, SIRTTAN + MEKAN, 1) if p in arkadan else m for m, p in zip(metin, promptlar)]
+    metin = [m.replace(MEKAN, (SIRTTAN if p in arkadan else bakisli(yakin.get(p, ""), m.split(MEKAN)[0])) + MEKAN, 1) for m, p in zip(metin, promptlar)]
+    olay = [" ".join(otonom_hareket._cumleler(m.split(MEKAN)[0])) for m in metin]
     anlatim = [otonom_konusma.anlatim(m, k["kisi"]) if k else "" for m, k in zip(metin, konusan)]
-    metin = [otonom_konusma.metne_ekle(m, k["kisi"], k["soz"]) if k else m for m, k in zip(metin, konusan)]
+    metin = [otonom_konusma.metne_ekle(m, k["kisi"], k["soz"]) if k else m if _SES_CIKARIR.search(o) else m + SESSIZ for m, k, o in zip(metin, konusan, olay)]
     kaynak = [hashlib.sha1(Path(k).read_bytes()).hexdigest() for k in ilk + [k for k in son if k]]
     sesler = [[[k["kisi"]["ses"], a] if k else None for k, a in zip(konusan, anlatim)]] if any(konusan) else []
     ozet = hashlib.sha1(json.dumps(["kandinsky", AYAR, RESIM_YOLU, metin, kaynak, tohum, *sesler, *filter(None, [cizim_alani()])]).encode()).hexdigest()[:8]
