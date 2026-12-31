@@ -12,7 +12,7 @@ sys.path[:0] = [str(KOK / "video"), str(KOK / "video/runpod")]
 import otonom_kareler as k  # noqa: E402
 import otonom_uretim as u  # noqa: E402
 from otonom_netlik import (agir_is, ayak_renkli, ayakkabili, boynuzlu, dokmeden, DERIN, cizilir, genc_yuz, giyen, havadaki_el, havuz_disinda, hayvan_izi, iki_yuz, koyu_gri, netlestir, pantolonlu, renk_notu,  # noqa: E402
-                           su_halkasi, takili_esya, tam_boy, tozsuz, virgullu, yatan_kalir)
+                           su_halkasi, takili_esya, tam_boy, tozsuz, virgullu, yasiyla_anilan, yatan_kalir)
 
 BULANIK = re.compile(r"shallow|blur|bokeh|out[- ]of[- ]focus|soft[- ]focus|tilt[- ]shift|rack focus", re.I)
 
@@ -612,3 +612,22 @@ def test_ayakkabi_olaydan_ve_cagdan_gelir(kahraman, dunya, olay, ayak):
     """Diyojen provası (31 Aralık): İskender bir sahnede sandaletli, ötekinde çizmeliydi; ihtiyarın çıplak ayağı kuralı bütün filmde susturuyordu."""
     yeni = ayakkabili(f"A thin man, {kahraman}. {dunya}. Second character: the conqueror, a young man, wearing a bronze breastplate and a short red cloak. {olay}")
     assert (f"young man, wearing plain brown leather {ayak}, a bronze" in yeni) if ayak else "plain brown" not in yeni
+
+
+_KOMUTAN = "Second character: the conqueror, a young man with wavy golden-brown hair, no beard, wearing a bronze breastplate and a short red cloak. "
+
+
+@pytest.mark.parametrize("ilk, ikinci, yeni", [
+    ("A man in his late 60s, a thin elderly man", _KOMUTAN, "An old man in his late 60s, a thin elderly man"), ("A man in his mid 20s", _KOMUTAN, "A man in his mid 20s"),
+    ("A man in his mid 20s", _KOMUTAN.replace("a young man", "a tall man"), "A young man in his mid 20s"), ("A woman in her seventies", "Second character: the nurse, a slim woman with short hair. ", "An old woman in her seventies"),
+    ("A woman in her seventies", _KOMUTAN, "A woman in her seventies"), ("A man in his 60s", "Second character: the boy, a ten-year-old boy, his hair short. ", "A man in his 60s"),
+    ("A man in his 60s", "Second character: the neighbor, an old man in a grey coat. ", "A man in his 60s"), ("A man in his 40s", _KOMUTAN, "A man in his 40s"), ("A man in his 60s", "", "A man in his 60s")])
+def test_ayni_cinsten_iki_kiside_kahraman_yasiyla_anilir(ilk, ikinci, yeni):
+    """Diyojen provası (31 Aralık): iki adama da "the man" denince yerde yatan İskender, ayaktaki zırhlı ihtiyar çizildi."""
+    film = f"{ilk}, wearing a brown cloak. A square. He sits. ||| {ilk}, wearing a brown cloak. A square. {ikinci}He stands."
+    assert yasiyla_anilan(film) == film.replace(ilk, yeni)
+
+
+def test_bedene_sarili_bez_giysidir_beden_sozu_onune_gecer():
+    assert giyen("A man in his 60s with a long gray beard, bare feet and a single worn brown cloth around his body; weathered skin. A square.") == \
+        "A man in his 60s with a long gray beard, bare feet, weathered skin, wearing a single worn brown cloth around his body. A square."
