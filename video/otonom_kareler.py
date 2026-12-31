@@ -2918,6 +2918,9 @@ _ESYA_DEGIL = re.compile(r"\b(?:(?:foot|hoof|paw|boot|shoe|claw|hand|palm|finger
 
 def _bakilan_nesne(tarif: str, ozel: str) -> str:
     """Ana nesnenin tarifi, sahnenin eylemi onu gerçekten anıyorsa; anmıyorsa "": referansı verilen nesne kareye girer."""
+    # "The loaf is already broken in two", "hands one half of the bread": bütün ekmeğin fotoğrafı yarımların yanına bir de bütününü çizdirir
+    if tarif and re.search(rf"\balready\s+broken\s+in\s+two\b|\b(?:one|other|each)\s+half\s+of\s+(?:the|his|her)\s+(?:[\w-]+\s+){{0,3}}?{re.escape(_adi(tarif) or '-')}\b", ozel, re.I):
+        return ""
     return tarif if _gecer(tarif, ozel) and not _ESYA_DEGIL.search(_ad_obegi(tarif)) else ""
 
 

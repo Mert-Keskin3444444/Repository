@@ -905,14 +905,73 @@ def sargili_hayvan(metin: str) -> str:
     return _SARGILI.sub(yaz, metin)
 
 
+# "He carefully applies thin, clear glue to the broken violin using a small brush" (221. deneme, 1 Ocak): fırça kemandan bir karış uzakta, havada tutuldu, usta ona uzaktan baktı.
+# Aletle yapılan işte aletin ucu eşyaya değer, öbür el eşyanın üstündedir. Eşyanın yanda durduğunu söyleyen cümle ustayı ondan ayırıyordu.
+_ALET = (r"(?:(?:(?!(?:and|or|the|his|her|both|one)\b)[\w-]+)\s+){0,3}?(?:(?:paint|glue|wire|tooth)?brush|needle|awl|chisel|gouge|file|rasp|scraper|screwdriver|wrench|spanner|pliers|tweezers|sandpaper|"
+         r"palette\s+knife|carving\s+knife|whittling\s+knife|spatula|trowel|cloth|rag|sponge|cotton\s+swab|soldering\s+iron)")
+_ISLENEN = (r"(?P<ne>(?:the|a|an|his|her)\s+(?:(?!(?:and|or|of|with|using|to|on)\b)[\w'’-]+\s+){0,4}?(?!(?:man|woman|boy|girl|child|baby|face|forehead|brow|cheeks?|eyes?|tears?|nose|lips|hands?|fingers?|palms?|arms?|"
+            r"legs?|feet|foot|knees?|neck|head|hair|skin|wounds?|shoulders?|back|chest|sweat|sleeves?|collar|cuffs?|floor|ground|wall|window|street|road|air|deck|house|car|truck|van|taxi|door|gate|fence|ship|roof|stairs?|ceiling|grave|tombstone|other|same|first|last|and|or|of|with|using|to|on)\b)[\w-]+)")
+_ALETLE_ISLER = re.compile(r"^(?P<o>He|She)\s+(?:(?:[\w-]+ly|then)\s+)?(?:(?:applies|brushes|spreads|dabs|smears|rubs|works|sews|stitches|glues)\s+(?:(?!(?:to|onto|on|into|along|over|using|with|and)\b)[\w-]+,?\s+){1,5}?"
+                           r"(?:to|onto|on|into|along|over)\s+|(?:sands|polishes|scrubs|cleans|files|carves|engraves|scrapes|paints|varnishes|oils|waxes|repairs|mends|fixes|glues|stitches|sews|solders|restores)\s+"
+                           r"(?:(?:the|a|an)\s+(?:[\w-]+\s+){0,2}?(?:cracks?|edges?|seams?|tears?|holes?|surface|legs?|rim|handle|lid|hull|sole)\s+(?:of|in|on)\s+)?)"
+                           rf"{_ISLENEN}(?:,|\s)\s*(?:using|with)\s+(?:an?|the|his|her)\s+(?P<alet>{_ALET})\b(?!['’\w-])", re.I)
+_DEGIYOR = re.compile(r"\b(?:touch(?:es|ing)|bends?|bending|leans?|leaning|hunch\w*|steadies|steadying|holds?\s+(?:it|the\s+[\w-]+)\s+(?:still|steady|down))\b", re.I)
+
+
+def aletle_isler(metin: str) -> str:
+    """Fırça, iğne, zımpara eşyaya değer; işlenen eşya yanda değil, ellerin altındadır."""
+    def sahne(x: str) -> str:
+        c = re.split(r"(?<=[.!?])\s+", x.strip())
+        i = next((j for j, y in enumerate(c) if _ALETLE_ISLER.match(y)), None)
+        if i is None or any(_DEGIYOR.search(y) for y in c if re.match(r"(?:He|She|His|Her)\b", y)):
+            return x
+        m = _ALETLE_ISLER.match(c[i])
+        if re.search(rf"\b(?:{_YUZLU_HAYVAN}|bird|hawk|gull|seagull|crow|pigeon|dove|duck|goose|calf|ox|bull|donkey)$", m["ne"], re.I):
+            return x
+        onun, ad = ("his", "her")[m["o"].lower() == "she"], m["ne"].split()[-1]
+        uc = "the tip of the" if re.search(r"(?:brush|needle|awl|chisel|gouge|driver|tweezers|knife|iron|spatula)$", m["alet"], re.I) else "the"
+        c.insert(i + 1, f"{m['o']} bends close over the {m['ne'].split(None, 1)[1]}, {uc} {m['alet']} touching it, {onun} other hand resting on it.")
+        masada = r"(?:the|a|an|his|her)\s+(?:[\w-]+\s+){0,3}?(?:workbench|bench|table|worktable|desk|counter|worktop)"
+        yan = re.compile(rf"^((?:The|His|Her)\s+(?:[\w'’-]+\s+){{0,4}}?{re.escape(ad)}\s+(?:lies|rests|sits|stands)\s+on\s+{masada})\s+(?:on|at|to)\s+(?:the|his|her)\s+(?:left|right)\.$", re.I)
+        return " ".join(yan.sub(rf"\1 right under {onun} hands.", y) for y in c)
+
+    return " ||| ".join(map(sahne, metin.split(" ||| ")))
+
+
+# "She breaks the warm golden bread in half with both hands" (201. deneme, 1 Ocak): ekmek bir elinde bütün, öbür elinde yarım çizildi. Bölünmüş hâli ve iki eldeki iki yarım yazılınca doğru çıktı.
+_IKIYE_BOLER = re.compile(r"^(?P<bas>(?P<o>He|She)\b(?:[^.!?|:]*?\s+(?:and|then))?)\s+(?:(?:[\w-]+ly|then)\s+)?(?:breaks|tears|splits|pulls|rips)\s+(?:the|an?|his|her|their)\s+"
+                          r"(?P<ne>(?:(?!(?:piece|bit|chunk|slice|and|of|from)\b)[\w-]+,?\s+){0,5}?(?:bread(?:\s+(?:roll|loaf))?|loaf(?:\s+of\s+bread)?|rolls?|bun|flatbread|simit|bagel|baguette|pita))\s+"
+                          r"(?:apart|open|in\s+half|in\s+two|into\s+(?:two|halves)|down\s+the\s+middle)(?:\s+(?:equal\s+)?(?:halves|pieces|parts))?(?:\s+with\s+(?:both|his|her)\s+(?:bare\s+)?hands)?"
+                          r"(?:(?P<icin>\s+for\s+(?:the|his|her)\s+[^.!?|,;]+)|,?\s+(?:and|then)\s+(?:hands|gives|offers|passes|holds\s+out|shares)\s+(?:a\s+piece|(?:the\s+)?(?:one|other)\s+(?:half|piece)|half|one|it)\s+"
+                          r"(?:to|with)\s+(?P<kime>(?:the|his|her)\s+[^.!?|,;]+))?(?P<son>,[^.!?|]*)?[.!]$", re.I)
+_BOLER_MI = re.compile(r"\b(?:breaks|tears|splits|pulls|rips)\s", re.I)
+
+
+def ikiye_bolen(metin: str) -> str:
+    """Ekmek bölünürken değil bölünmüş yazılır: her elde bir yarım."""
+    def bir(y: str) -> str:
+        m = _IKIYE_BOLER.match(y)
+        if not m:
+            return y
+        o, ne = m["o"].lower(), re.sub(r"(?<!\w)(?:loaf\s+of\s+bread|bread\s+loaf|bread)$", "loaf", m["ne"], flags=re.I)
+        once = "" if m["bas"].lower() == o else re.sub(r",?\s+(?:and|then)$", ".", m["bas"], flags=re.I) + " "
+        buhar = ", steam rising between the two halves" if re.search(r"\bsteam", m["son"] or "", re.I) else ""
+        el = f"in one hand and holds the other half out to {m['kime']}" if m["kime"] else "in each hand"
+        return (f"{once}The {ne} is already broken in two: {o} holds one half of the {ne.split()[-1]} {el}, golden crust outside, soft white crumb inside{buhar}."
+                + (f" One half is{m['icin']}." if m["icin"] else ""))
+
+    return " ||| ".join(" ".join(map(bir, re.split(r"(?<=[.!?])\s+", x.strip()))) if _BOLER_MI.search(x) else x for x in metin.split(" ||| "))
+
+
 def cizilir(metin: str) -> str:
     """Sahne metni, modelin yanlış çizdiği sözler düzeltilmiş: su halkası, hayvanın izi, genç kişiyi yaşlandıran sözler, montun altı, alt giysinin rengi, kuru havuz, gömlek
     yakası, sönük fener, tarifteki noktalı virgül, ışıkta uçuşan toz, iki kişinin ve hayvanla yüz yüze gelenin yakın çekimi, kundaktaki bebeğin giysisi, ayakkabı ve
     rengi, hayvanın boynuzu ve boynundaki çan, tarife geçen renk notu, kucağa alınan çocuğun hayvanı tutan eli, çeşmenin önünde diz çöken, ağır bir şeyi iten, dik bir
     şeye tırmanan, noktalı boy ölçüsü, "wearing" yazmayan giysi sıralaması, yattığı yerden kalkmayan, elindeki eşyayı bırakmayan, kucağında bir şey olan kahraman,
-    yaşıyla anılan kahraman, hayvanın ardından anılan omuz ve atkı, masanın üstündeki eşyanın dünyadaki yeri, suya damlayan süt, "paired with" diye eklenen ayakkabı, hayvanın sargısı."""
+    yaşıyla anılan kahraman, hayvanın ardından anılan omuz ve atkı, masanın üstündeki eşyanın dünyadaki yeri, suya damlayan süt, "paired with" diye eklenen ayakkabı, hayvanın sargısı,
+    aletle işlenen eşya, ikiye bölünen ekmek."""
     for kural in (tam_boy, giyen, esli_giysi, yasiyla_anilan, elinde_kalir, kucakta_oturan, yatan_kalir, agir_is, tirmanan, havuz_disinda, havadaki_el, takili_esya, boynuzlu,
                   renk_notu, virgullu, hayvanla_yuz_yuze, iki_yuz, tozsuz, kuru_cukur, gomlek_yakasi, sonuk_lamba, kundakli, su_halkasi, hayvan_izi, genc_yuz,
-                  pantolonlu, ayakkabili, ayak_renkli, koyu_gri, ustunde_duran, damlali_su, hayvandan_sonra, sargili_hayvan):
+                  pantolonlu, ayakkabili, ayak_renkli, koyu_gri, ustunde_duran, damlali_su, hayvandan_sonra, sargili_hayvan, aletle_isler, ikiye_bolen):
         metin = kural(metin)
     return metin
