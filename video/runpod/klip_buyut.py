@@ -36,6 +36,8 @@ import otonom_kandinsky as kandinsky  # noqa: E402
 
 MODEL, SURUM = "kandinskylab/Kandinsky-6.0-VSR-2.0-distilled2steps-Diffusers", "8e0e442f31ddb946d5249da15f4d4ab1eff3bbb4"
 ORTAM = {"HF_HOME": "/workspace/hf", "TORCHINDUCTOR_CACHE_DIR": "/workspace/cache/inductor_kandinsky", "PYTORCH_CUDA_ALLOC_CONF": "expandable_segments:True"}
+KARE_MODEL = "black-forest-labs/FLUX.2-klein-4B"         # en hızlı yerleri çizen (otonom_kareler.MODEL)
+CIZEN_ORTAM = {**{k: ORTAM[k] for k in ("HF_HOME", "PYTORCH_CUDA_ALLOC_CONF")}, "HF_HUB_OFFLINE": "1", "TRANSFORMERS_OFFLINE": "1"}
 YER_GB = 24                     # ağırlıklar 17,5 GB; ağ diskinde pay kalsın
 ADIM, GURULTU, TOHUM = 2, .7, 1137          # model tam iki adım için damıtıldı; gürültü payı eğitimdeki
 KAT, KARO, IZGARA = 2, 256, 16
@@ -396,6 +398,41 @@ def ciz(video: str, cikti: str, tw: int, th: int, kesmeler=(), pipe=None, yerler
     return n
 
 
+def _hizli_ciz(kaynak: str, klasor: str, kes: str, calistir, notlar: list, bulan: str) -> str:
+    """En hızlı yerleri (dönen baş, sallanan el) kare çizen modele yeniden çizdirir (runpod/hizli_ciz.py): klibin bütününe bakan model bulanık yüzü
+    bulanık bırakıyor. Döner: çizimlerin klasörü, netleştirme onları yerine koyar; çizilen yoksa boş."""
+    import otonom_render as render
+
+    cizen, yer = os.path.join(os.environ.get("MERT_GORSEL_ENV", "/workspace/envs/gorsel"), "bin/python"), os.path.join(klasor, "hizli")
+    shutil.rmtree(yer, ignore_errors=True)
+    if os.environ.get("MERT_HIZLI_CIZ", "1") == "0" or not os.path.exists(cizen):
+        return ""
+    betik = os.path.dirname(os.path.abspath(__file__))
+    rc, yazi = calistir([bulan, os.path.join(betik, "hizli_ciz.py"), "planla", "--video", kaynak, "--klasor", yer, "--kesmeler", kes], 900, None)
+    if not rc:
+        if not re.search(r"_KARE=[1-9]", yazi):
+            return ""                                           # sahnelerde hızlı yer yok
+        render.ilerleme_bildir("1/2 60 fps: hızlı hareketler yeniden çiziliyor")
+        rc, yazi = calistir([cizen, os.path.join(betik, "doku_tazele.py"), "ciz", "--hizli", yer], 900, CIZEN_ORTAM)
+    ozet = re.search(r"HIZLI_CIZIM=([1-9]\d*),(\d+)", yazi)
+    if rc or not ozet:
+        notlar.append(f"DİKKAT: en hızlı yerler yeniden çizilemedi: {yazi[-120:]}")
+        return ""
+    if int(ozet[2]):
+        notlar.append(f"en hızlı yerler: süreye sığmayan {ozet[2]} bölüm çizilmedi")
+    return yer
+
+
+def _hizli_notu(yer: str) -> str:
+    """Çizimlerden kaçı videoya kondu; netleştirme yazar."""
+    try:
+        c = json.loads(Path(yer, "sonuc.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        c = {"hata": f"sonucu okunamadı ({exc})"}
+    return (f"DİKKAT: en hızlı yerlerin çizimi videoya konulamadı: {c['hata']}" if c.get("hata") else
+            f"en hızlı yerler yeniden çizildi: {c['kare']} kare" + (f" (tutmayan {c['atilan']} çizim atıldı)" if c["atilan"] else ""))
+
+
 def sec(kaynak: str, klasor: str, hedef: str, boy: tuple[int, int], kesmeler, calistir, notlar: list, netlestiren: str = "") -> list[str]:
     """hd60'a verilecek seçenek: ["--klip", yol]; hazır değilse ya da çıkan tutmuyorsa [] ve üretim eski yoldan çizer.
     netlestiren: hareket bulanıklığını gideren adımın python'u, yoksa o adım atlanır."""
@@ -404,8 +441,9 @@ def sec(kaynak: str, klasor: str, hedef: str, boy: tuple[int, int], kesmeler, ca
 
     if not hazir(hedef):
         return []
-    threading.Thread(target=render.on_oku, args=(MODEL, ORTAM["HF_HOME"]), daemon=True).start()        # netleştirme sürerken ağırlıklar belleğe alınır
-    bas, kes = time.time(), ",".join(map(str, kesmeler))
+    # Planlar ve netleştirme sürerken ağırlıklar belleğe alınır; önce kullanılan önce okunur
+    threading.Thread(target=lambda: [render.on_oku(m, ORTAM["HF_HOME"]) for m in ([KARE_MODEL] if netlestiren else []) + [MODEL]], daemon=True).start()
+    bas, kes, ek = time.time(), ",".join(map(str, kesmeler)), []
     net, cikti, yerler = (os.path.join(klasor, ad) for ad in ("klip_net.mkv", "klip.mkv", "klip_yer.json"))
     for eski in (net, cikti, yerler):
         Path(eski).unlink(missing_ok=True)
@@ -413,10 +451,16 @@ def sec(kaynak: str, klasor: str, hedef: str, boy: tuple[int, int], kesmeler, ca
         w, h, fps, n = _bilgi(kaynak)
         en_cok = float(os.environ.get("MERT_KLIP_BUYUT_SN") or 300 + 30 * n / _sayi(fps))
         if netlestiren:
-            rc, yazi = calistir([netlestiren, os.path.abspath(__file__), "net", "--video", kaynak, "--out", net, "--yerler", yerler, "--kesmeler", kes], 600, None)
+            hizli = _hizli_ciz(kaynak, klasor, kes, calistir, ek, netlestiren)
+            hizli_sn = time.time() - bas
+            rc, yazi = calistir([netlestiren, os.path.abspath(__file__), "net", "--video", kaynak, "--out", net, "--yerler", yerler, "--kesmeler", kes,
+                                 *(["--yama", hizli] if hizli else [])], 600, None)
             if rc:
                 notlar.append(f"hareket netleştirme atlandı: {yazi[-120:]}")
                 Path(net).unlink(missing_ok=True)
+            elif hizli and os.path.exists(net):
+                ek.append(f"{_hizli_notu(hizli)}, {hizli_sn:.0f} sn")
+        render.ilerleme_bildir("1/2 60 fps: klipler bütün hâlinde büyütülüyor")
         rc, yazi = calistir([kandinsky.python(), os.path.abspath(__file__), "ciz", "--video", net if os.path.exists(net) else kaynak, "--out", cikti,
                              "--boy", f"{boy[0]}x{boy[1]}", "--yerler", yerler, "--kesmeler", kes], en_cok, {**ORTAM, "HF_HUB_OFFLINE": "1"})
         ozet = re.search(r"^KLIP_BUYUT=(.+)", yazi, re.M)
@@ -433,6 +477,7 @@ def sec(kaynak: str, klasor: str, hedef: str, boy: tuple[int, int], kesmeler, ca
         return []
     finally:
         Path(net).unlink(missing_ok=True)
+    notlar += ek                                                # klip bırakılırsa eski yol o yerleri kendisi çizer ve kendisi yazar
     notlar.append(f"klip büyütme: {ozet[1]}, toplam {time.time() - bas:.0f} sn ({olcum})")
     return ["--klip", cikti]
 
@@ -449,6 +494,7 @@ def main() -> int:
     p.add_argument("--out")
     p.add_argument("--boy", default="1080x1920")
     p.add_argument("--yerler", default="")
+    p.add_argument("--yama", default="", help="net: en hızlı yerlerin yeniden çizildiği klasör (hizli_ciz.py)")
     p.add_argument("--kesmeler", default="")
     a = p.parse_args()
     if a.is_ == "indir":
@@ -463,7 +509,7 @@ def main() -> int:
             except Exception as exc:                            # yeri bilinmezse el ayrı çizilmez
                 print(f"[klip_buyut] ellerin yeri bulunamadı: {exc}", flush=True)
         import hareket_netlik
-        hareket_netlik.netlestir(a.video, a.out, kesmeler)      # hızlı hareket yoksa dosya yazmaz
+        hareket_netlik.netlestir(a.video, a.out, kesmeler, yama=a.yama)     # hızlı hareket yoksa dosya yazmaz
     else:
         ciz(a.video, a.out, *map(int, a.boy.split("x")), kesmeler, yerler=a.yerler)
     return 0

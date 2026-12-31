@@ -4,6 +4,7 @@ import json
 import os
 import subprocess
 import sys
+import threading
 from pathlib import Path
 
 import pytest
@@ -180,10 +181,10 @@ def test_el_bulunamazsa_netlestirme_yine_calisir(tmp_path, monkeypatch, capsys):
     import doku_tazele
     import hareket_netlik
     kosan = []
-    monkeypatch.setattr(hareket_netlik, "netlestir", lambda *a: kosan.append(a))
+    monkeypatch.setattr(hareket_netlik, "netlestir", lambda *a, **k: kosan.append((*a, k)))
     monkeypatch.setattr(doku_tazele, "_yuz_bulucu", lambda: (_ for _ in ()).throw(RuntimeError("bulucu inmedi")))
-    monkeypatch.setattr(sys, "argv", ["klip_buyut.py", "net", "--video", "x.mp4", "--out", "y.mkv", "--yerler", str(tmp_path / "y.json"), "--kesmeler", "3"])
-    assert kb.main() == 0 and kosan == [("x.mp4", "y.mkv", [3])] and "bulucu inmedi" in capsys.readouterr().out
+    monkeypatch.setattr(sys, "argv", ["klip_buyut.py", "net", "--video", "x.mp4", "--out", "y.mkv", "--yerler", str(tmp_path / "y.json"), "--kesmeler", "3", "--yama", "hizli"])
+    assert kb.main() == 0 and kosan == [("x.mp4", "y.mkv", [3], {"yama": "hizli"})] and "bulucu inmedi" in capsys.readouterr().out
     assert not (tmp_path / "y.json").exists()
 
 
@@ -246,8 +247,12 @@ def _yaz(giris, cikti, vf="null", n=99):
     subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", giris, "-an", "-vf", f"scale=520:640,{vf}", "-frames:v", str(n), "-c:v", "libx264rgb", "-qp", "0", "-pix_fmt", "bgr24", cikti], check=True)
 
 
-def _sec(tmp_path, monkeypatch, ciz, net=0):
-    """sec()'i sahte programlarla koşar: (seçenek, notlar, komutlar)."""
+def _sec(tmp_path, monkeypatch, ciz, net=0, hizli=None):
+    """sec()'i sahte programlarla koşar: (seçenek, notlar, komutlar). hizli: en hızlı yerleri çizen iki adımın (plan, çizim) verdiği; yoksa o ortam kurulu değil."""
+    monkeypatch.setenv("MERT_GORSEL_ENV", str(tmp_path / "gorsel"))
+    if hizli:
+        (tmp_path / "gorsel/bin").mkdir(parents=True)
+        (tmp_path / "gorsel/bin/python").touch()
     monkeypatch.setattr(kb, "hazir", lambda hedef="1080p": hedef != "4k")
     monkeypatch.setenv("KANDINSKY_DIZIN", str(tmp_path))
     kaynak, notlar, komutlar = tmp_path / "x.mp4", [], []
@@ -255,7 +260,14 @@ def _sec(tmp_path, monkeypatch, ciz, net=0):
 
     def calistir(cmd, sure, ortam):
         a = dict(zip(cmd[3::2], cmd[4::2]))
-        komutlar.append((cmd[0], cmd[2], a["--video"], sure))
+        if os.path.basename(cmd[1]) != "klip_buyut.py":
+            komutlar.append((cmd[0], os.path.basename(cmd[1]), a))
+            assert cmd[2] == "planla" or ortam == kb.CIZEN_ORTAM and ortam["HF_HUB_OFFLINE"] == "1"
+            os.makedirs(a.get("--klasor") or a["--hizli"], exist_ok=True)
+            return hizli[cmd[2] == "ciz"]
+        komutlar.append((cmd[0], cmd[2], a["--video"], sure, a.get("--yama")))
+        if a.get("--yama") and not net:
+            (tmp_path / "hizli/sonuc.json").write_text('{"kare": 12, "atilan": 1}')
         if cmd[2] == "net":
             if not net:
                 _yaz(a["--video"], a["--out"])
@@ -277,6 +289,45 @@ def test_sec_klibi_verir_ve_notunu_yazar(tmp_path, monkeypatch, net):
     assert notlar[-1].startswith("klip büyütme: 2 klip, 12 kare, açılış 35 sn, çizim 106 sn, kart belleği en çok 33 GB, toplam ") and "DİKKAT" not in notlar[-1]
     assert [k[:2] for k in komutlar] == [("gpu-python", "net"), (kb.kandinsky.python(), "ciz")] and komutlar[1][3] == 300 + 30 * 12 / 24
     assert os.path.basename(komutlar[1][2]) == ("x.mp4" if net else "klip_net.mkv")         # netleştirme düşerse klibin kendisi büyütülür
+
+
+def test_en_hizli_yerler_klipten_once_yeniden_cizilir(tmp_path, monkeypatch):
+    """Dönen baş, sallanan el klibin bütününe bakan modelden önce netleşir: o model bulanık yüzü bulanık bırakıyor."""
+    import otonom_kareler
+    assert kb.KARE_MODEL == otonom_kareler.MODEL
+    okunan, bitti = [], threading.Event()
+    monkeypatch.setattr("otonom_render.on_oku", lambda m, ev: okunan.append(m) or (len(okunan) == 2 and bitti.set()))
+    yer, haber = str(tmp_path / "hizli"), []
+    monkeypatch.setattr("otonom_render.ilerleme_bildir", haber.append)
+    secenek, notlar, k = _sec(tmp_path, monkeypatch, _iyi, hizli=[(0, "HIZLI_KARE=9"), (0, "HIZLI_CIZIM=3,2")])
+    assert secenek and bitti.wait(5) and okunan == [kb.KARE_MODEL, kb.MODEL]
+    assert [x[:2] for x in k] == [("gpu-python", "hizli_ciz.py"), (str(tmp_path / "gorsel/bin/python"), "doku_tazele.py"), ("gpu-python", "net"), (kb.kandinsky.python(), "ciz")]
+    assert (k[0][2]["--klasor"], k[0][2]["--kesmeler"], k[1][2], k[2][4], k[3][4]) == (yer, "6", {"--hizli": yer}, yer, None)
+    assert notlar[0] == "en hızlı yerler: süreye sığmayan 2 bölüm çizilmedi" and notlar[1].startswith("en hızlı yerler yeniden çizildi: 12 kare (tutmayan 1 çizim atıldı), ")
+    assert notlar[2].startswith("klip büyütme: ") and len(notlar) == 3
+    assert haber == ["1/2 60 fps: hızlı hareketler yeniden çiziliyor", "1/2 60 fps: klipler bütün hâlinde büyütülüyor"]
+
+
+@pytest.mark.parametrize("hizli, kapali, adim, uyari", [
+    ([(0, "HIZLI_KARE=0")], "1", 1, None), ([(0, "HIZLI_KARE=9")], "0", 0, None), ([(1, "cv2 yok")], "1", 1, "cv2 yok"),
+    ([(0, "HIZLI_KARE=9"), (1, "bellek yetmedi")], "1", 2, "bellek yetmedi"), ([(0, "HIZLI_KARE=9"), (0, "[!] HIZLI_CIZIM çizilemedi (OSError: x)")], "1", 2, "OSError: x"),
+], ids=["hızlı yer yok", "kapalı", "plan düştü", "çizim düştü", "çizim satırı yok"])
+def test_hizli_yer_cizilemezse_klip_yine_buyutulur(tmp_path, monkeypatch, hizli, kapali, adim, uyari):
+    monkeypatch.setenv("MERT_HIZLI_CIZ", kapali)
+    secenek, notlar, k = _sec(tmp_path, monkeypatch, _iyi, hizli=hizli)
+    assert secenek and [x[1] for x in k] == ["hizli_ciz.py", "doku_tazele.py"][:adim] + ["net", "ciz"] and k[-2][4] is None
+    assert len(notlar) == 1 + bool(uyari) and (not uyari or notlar[0].startswith("DİKKAT: en hızlı yerler yeniden çizilemedi: ") and uyari in notlar[0])
+
+
+def test_klip_birakilirsa_hizli_yerin_notu_iki_kez_yazilmaz(tmp_path, monkeypatch):
+    secenek, notlar, _ = _sec(tmp_path, monkeypatch, lambda g, c: (1, "bellek"), hizli=[(0, "HIZLI_KARE=9"), (0, "HIZLI_CIZIM=3,0")])
+    assert secenek == [] and len(notlar) == 1 and "eski yoldan" in notlar[0]        # eski yol o yerleri kendisi çizer ve kendisi yazar
+
+
+def test_hizli_notu_nedeni_yazar(tmp_path):
+    assert "konulamadı: sonucu okunamadı" in kb._hizli_notu(str(tmp_path))
+    (tmp_path / "sonuc.json").write_text('{"kare": 0, "atilan": 0, "hata": "error: x"}')
+    assert kb._hizli_notu(str(tmp_path)) == "DİKKAT: en hızlı yerlerin çizimi videoya konulamadı: error: x"
 
 
 @pytest.mark.parametrize("ciz, neden", [
