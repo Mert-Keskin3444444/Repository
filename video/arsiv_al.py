@@ -3,6 +3,8 @@
 
   python3 video/arsiv_al.py [--klasor /mnt/project-files/videolar]
 
+Her işin pod günlüğü de gelir: <gün>_otonom_<iş>_<saat>_gunluk-<özet>.txt.gz (zcat ile okunur). Video hiç çıkmadıysa nedeni yalnız oradadır.
+
 Yetki: bu depoya yazabilmek. Tek kullanımlık rastgele bir değer üretilir, özeti şu anki claude/ dalına konur;
 hiçbir yerde saklanan şifre yoktur (bkz. video/telegram/arsiv.js). İndirilen kopya sha256 ile doğrulanmadan geçici
 depodan silinmez. Kalıcı klasördeki hiçbir dosya silinmez, üzerine de yazılmaz.
@@ -61,12 +63,15 @@ def iste(yol: str, izin: str, metod: str = "GET"):
 
 
 def indir(kimlik: str, izin: str, klasor: str) -> str:
-    """Videoyu ve notlarını indirir, doğrular, sonra geçici depodaki kopyayı kaldırır."""
+    """Videoyu ve notlarını (ya da işin pod günlüğünü) indirir, doğrular, sonra geçici depodaki kopyayı kaldırır."""
     bilgi = json.load(iste(f"/{kimlik}", izin))
-    hedef = os.path.join(klasor, time.strftime("%Y-%m-%d", time.gmtime(bilgi.get("uretim_zamani", time.time()))) + "_" + kimlik + ".mp4")
+    uzanti = ".txt.gz" if str(bilgi.get("ad", "")).endswith(".txt.gz") else ".mp4"
+    kok = os.path.join(klasor, time.strftime("%Y-%m-%d", time.gmtime(bilgi.get("uretim_zamani", time.time()))) + "_" + kimlik)
+    hedef = kok + uzanti
     if not (os.path.isfile(hedef) and _sha(hedef) == bilgi["sha256"]):
         if os.path.exists(hedef):
-            hedef = hedef[:-4] + f"_{int(time.time())}.mp4"
+            kok += f"_{int(time.time())}"
+            hedef = kok + uzanti
         with open(hedef + ".yarim", "wb") as f:
             for no in range(bilgi["parca"]):
                 f.write(iste(f"/{kimlik}/{no}", izin).read())
@@ -75,11 +80,12 @@ def indir(kimlik: str, izin: str, klasor: str) -> str:
         os.replace(hedef + ".yarim", hedef)
     sesler = bilgi.pop("klip_sesleri", None) or {}        # görüntü modelinin parça sesleri: <video>_sesler/00.opus
     for no, veri in sesler.items():
-        os.makedirs(hedef[:-4] + "_sesler", exist_ok=True)
-        with open(os.path.join(hedef[:-4] + "_sesler", f"{int(no):02d}.opus"), "wb") as f:
+        os.makedirs(kok + "_sesler", exist_ok=True)
+        with open(os.path.join(kok + "_sesler", f"{int(no):02d}.opus"), "wb") as f:
             f.write(base64.b64decode(veri))
-    with open(hedef[:-4] + ".json", "w", encoding="utf-8") as f:
-        json.dump(bilgi, f, ensure_ascii=False, indent=1)
+    if uzanti == ".mp4":
+        with open(kok + ".json", "w", encoding="utf-8") as f:
+            json.dump(bilgi, f, ensure_ascii=False, indent=1)
     if _sha(hedef) != bilgi["sha256"]:
         raise RuntimeError(f"{kimlik}: kalıcı klasördeki kopya doğrulanamadı")
     iste(f"/{kimlik}", izin, "DELETE").close()

@@ -1,4 +1,5 @@
 """Video arşivi: pod gönderir, oturum indirir; hata üretimi etkilemez, hiçbir kopya kaybolmaz."""
+import gzip
 import hashlib
 import io
 import json
@@ -111,6 +112,55 @@ def test_ayni_adla_yeniden_uretilen_video_da_arsive_gider(depo):
     b = _video("otonom_b_720p60.mp4")
     otonom_uretim.eski_videoyu_ayir(b)
     assert g.bekleyenleri_gonder() == 1 and g.bekleyenler() == []
+
+
+GUNLUK = """[daemon] basladi: pod p1
+[daemon] is basladi: #eski1 Önceki iş
+[adim] bitti
+[daemon] is basladi: #is42 Fırtınadaki Fener
+[denetci] 2. sahne: eylem tutmadı
+RuntimeError: gizli-anahtar-123 Authorization: Bearer abc.def
+"""
+
+
+@pytest.fixture
+def gunluk(tmp_path, monkeypatch):
+    monkeypatch.setattr(g, "GUNLUK", str(tmp_path / "otonom_daemon.log"))
+    monkeypatch.setenv("RUNPOD_API_KEY", "gizli-anahtar-123")
+    (tmp_path / "otonom_daemon.log").write_text(GUNLUK, encoding="utf-8")
+    return tmp_path
+
+
+def test_videosu_cikmayan_isin_gunlugu_de_oturuma_gelir(depo, gunluk):
+    """Pod kapanınca günlük kayboluyordu: başarısız üretimin nedenini bulmak için yeni pod gerekiyordu."""
+    yol = g.gunluk_birak("is42")
+    assert g.bekleyenler() == [yol] and g.bekleyenleri_gonder() == 1 and g.bekleyenler() == []
+    klasor = gunluk / "kalici"
+    klasor.mkdir()
+    kimlik = next(k for k in depo.v if "/" not in k)
+    hedef = arsiv_al.indir(kimlik, "Bearer x", str(klasor))
+    metin = gzip.open(hedef, "rt", encoding="utf-8").read()
+    assert hedef.endswith(".txt.gz") and [p.name for p in klasor.iterdir()] == [os.path.basename(hedef)] and depo.v == {}
+    assert metin.startswith("[daemon] is basladi: #is42 ") and "eylem tutmadı" in metin and "Önceki iş" not in metin
+    assert "gizli-anahtar" not in metin and "abc.def" not in metin
+    assert g.gunluk_birak("yok1") is None
+
+
+def test_yarida_kapanan_podun_gunlugu_sonraki_acilista_bir_kez_gider(depo, gunluk):
+    (gunluk / "otonom_daemon.log").rename(gunluk / "otonom_daemon.onceki.log")
+    g.yarim_gunlugu_birak()
+    assert len(g.bekleyenler()) == 1 and "#is42" in gzip.open(g.bekleyenler()[0], "rt", encoding="utf-8").read()
+    g.bekleyenleri_gonder()
+    g.yarim_gunlugu_birak()                                         # program yeniden başladı
+    assert g.bekleyenler() == []
+
+
+def test_uzun_gunlugun_basi_ve_sonu_kalir(depo, gunluk, monkeypatch):
+    monkeypatch.setattr(g, "GUNLUK_SINIRI", 1000)
+    with open(g.GUNLUK, "a", encoding="utf-8") as f:
+        f.write("x" * 5000 + "SON")
+    metin = gzip.open(g.gunluk_birak("is42"), "rt", encoding="utf-8").read()
+    assert metin.startswith("[daemon] is basladi: #is42") and metin.endswith("SON") and "[...]" in metin and len(metin) < 1100
 
 
 def test_bozuk_inen_dosya_gecici_depodan_silinmez(depo, tmp_path):
