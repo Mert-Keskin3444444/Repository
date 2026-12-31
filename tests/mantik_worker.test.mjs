@@ -467,6 +467,15 @@ test("kuzuya bağlanan atkı kahramanın boynunda ikinci kez çizilmez: tariften
   ]) assert.deepEqual(verilenParca(film(`${is}.`, "She walks on.")), film(`${is}.`, "She walks on."), is);
   for (const is of ["She ties the violet scarf to the branch", "She wraps the scarf around the lamb", "She throws the scarf over the edge", "She takes off the scarf", "She tears the scarf into strips", "She uses the scarf as a rope", "The scarf is tied to its collar"])
     assert.doesNotMatch(verilenParca(film(`${is}.`, "She walks on.")).karakter, /scarf/, is);
+  // Belinden çözdüğü kayışla kapıyı bağlayan marangozun belinde ikinci kayış kalmaz (138. deneme).
+  const KAYIS = "A man in his late 40s, wearing a charcoal canvas apron and worn leather work boots; a thick, dark brown aged leather strap is looped around his waist.";
+  const kapi = (iki) => ({ karakter: KAYIS, nesne: { ad: "the thick leather strap", tarif: "a wide leather strap" }, sahneler: [{ prompt: "He heaves the wooden door upward. Medium shot." }, { prompt: iki }, { prompt: "He sits down." }] });
+  for (const is of ["He pulls the thick leather strap through the narrow gap between the door and the frame.", "He secures the wooden door with the thick leather strap."]) {
+    const x = verilenParca(kapi(is));
+    assert.equal(x.karakter, "A man in his late 40s, wearing a charcoal canvas apron and worn leather work boots.", is);
+    assert.equal(x.sahneler[0].prompt, "He heaves the wooden door upward. The thick leather strap is looped around his waist. Medium shot.");
+  }
+  for (const is of ["He pulls the leather strap tighter around his waist.", "He pulls the strap across the shoulder.", "He holds the lamp, the strap swinging.", "He secures the wooden door with a nail."]) assert.deepEqual(verilenParca(kapi(is)), kapi(is), is);
   // Ana nesne atkı olmasa da kahraman boynundakini çıkarıp tilkinin başını örtünce tarifte ikinci atkı kalmaz (31 Aralık).
   const AVCI = "A man in his late 40s, short grey hair; long brown coat, worn leather boots; a single mustard yellow scarf.";
   const avci = (ilk, is, son = "He walks on.", karakter = AVCI) => ({ karakter, nesne: { ad: "the rusty rifles", tarif: "two long iron rifles" }, sahneler: [ilk, is, son].map((prompt) => ({ prompt })) });
@@ -519,6 +528,10 @@ test("iki çırağın sayısı sahnede de yazılır; düşen kişi yerde yatarke
 
 test("deniz ve vadi ayakta durmaz, uçurum ve köprü durur", () => {
   const yaz = (dunya) => yatanYer({ dunya }).dunya;
+  // Kapı, tezgâh, ocak ayakta durur, pencere ve çıkış bir açıklıktır; kopmuş, devrilmiş olan ve denizde yüzen yatar (138. deneme).
+  assert.equal(yaz("A workshop. The heavy wooden door lies on the left, the workbench stands on the right."), "A workshop. The heavy wooden door stands on the left, the workbench stands on the right.");
+  assert.equal(yaz("A dark archway, the exit lies on the left. The small window lies on the right."), "A dark archway, the exit is on the left. The small window is on the right.");
+  for (const x of ["A street. The fallen wooden door lies on the left.", "The stormy sea lies on the right, the wooden door lies on the left.", "A field. The fallen tree lies on the left, the axe lies on the right.", "A room. The broken wooden table lies on the left."]) assert.equal(yaz(x), x);
   assert.equal(yaz("The rocky shoreline lies on the left, the dark churning sea stands on the right. Dim light"), "The rocky shoreline lies on the left, the dark churning sea lies on the right. Dim light");
   assert.equal(yaz("The cave lies on the left, the village valley below stands on the right."), "The cave lies on the left, the village valley below lies on the right.");
   for (const x of ["The river lies on the left, the jagged cliffs stand on the right.", "The stone bridge over the river stands on the right.", "The old house by the sea stands on the left.", "The sea wall stands on the right.", "A fisherman stands on the left of the river."]) assert.equal(yaz(x), x);

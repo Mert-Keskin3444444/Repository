@@ -1156,6 +1156,10 @@ test("elle yapılan iş: yüz çekimi iki eli de alır, çocuk ayakkabısı ikin
   for (const i of [0, 1]) assert.match(x.sahneler[i].prompt, /Close-up shot, the whole face and both hands in the frame, 50mm lens/);
   assert.ok(x.sahneler.every((y) => y.prompt.includes("Interior of a dim cobbler workshop")), x.metin);
   assert.ok(!x.kusurlar.includes("ikinci kişi var ama ikinci alanında tarifi yok"), x.kusurlar.join());
+  // Yalnız iki sahnenin yeri yazılmış, boyu başka ama zemini dünyanın sözü (138. deneme): orası yine atölyedir. Başka zeminli oda ayrı yerdir.
+  const yerli = (yer) => olc({ ...paket({ dunya: "Interior of a rustic wooden workshop, sawdust-covered floor, heavy timber beams. The workbench stands on the right." }), sahneler: ["", yer, yer].map((y, i) => ({ yer: y, ara: "", seslendirme: paket().sahneler[i].seslendirme, prompt: `He ties the strap${KUYRUK}` })) }, "duygu", "Marangoz kapıyı kayışla bağlar").sahneler[1].prompt;
+  assert.match(yerli("Inside the small wooden workshop, sawdust-covered floor"), /Interior of a rustic wooden workshop/);
+  assert.doesNotMatch(yerli("Inside the small wooden cellar, wet stone floor"), /Interior of a rustic wooden workshop/);
   // Gerçekten orada olan çocuk kusurdur; bakan yüzün yakın çekimi, büyük kapıyı iten adam ve başka oda olduğu gibi kalır.
   assert.ok(film([`He sews the shoe while the boy's shoes splash in the puddle${KUYRUK}`, `He pulls the thread${KUYRUK}`, `He rests the shoe on the table${KUYRUK}`]).kusurlar.includes("ikinci kişi var ama ikinci alanında tarifi yok"));
   assert.match(film([`He sews the shoe${KUYRUK}`, `He stares at the shoe${KUYRUK}`, `He sews the shoe${KUYRUK}`]).sahneler[1].prompt, /Close-up of the face, 50mm lens/);
@@ -1194,4 +1198,34 @@ test("aynı sahnede kendi işini yapan ikinci kişi ve asıl olay yüz çekimind
   for (const x of ["He tightens the bolts on the makeshift bicycle", "He pulls the knife back, revealing the lamb behind the rock", "He watches as the dry bushes catch fire"]) assert.doesNotMatch(orta(x, null, KAMERASIZ), /close-?up/i, x);
   for (const [x, k] of [["He stares at the ground. The fox watches from the distant ridge", TILKI], ["The elderly man stares at the wall, eyes wet", DEDE], ["He watches as his breath fogs in the cold air", null], ["He looks at the fox, eyes wide", TILKI]]) assert.match(orta(x, k), /Close-up of the face, 50mm lens/, x);
   assert.match(orta("He tightens the small bolts on the brass lamp", null, KAMERASIZ), /Close-up shot, eye-level, gentle push-in, the whole face and both hands in the frame/);
+});
+
+test("götürülen sürü ve taş yandan görünür, ayağın dibindeki iş bel üstünde kesilmez, dev eşya ve üçüncü kişi geniş çekim ister", () => {
+  const KOMSU = { ad: "the neighbor", tarif: "a middle-aged man, short grey hair, wearing a blue linen tunic and brown trousers" }, KIZ = { ad: "the second neighbor", tarif: "a young woman, braided auburn hair, wearing a green wool shawl and a tan skirt" };
+  const film = (ilk, { ikinci = null, ucuncu = null, sira = 0, kamera = "" } = {}) => olc({ ...paket({ dunya: "A dry open yard under a pale overcast sky. The stone pen stands on the left, the low wall stands on the right.", ikinci, ucuncu }), sahneler: ["He sits on the low wall, breathing slowly", "He stares at the horizon", "He sits down, shoulders sinking"].map((x, i) => ({ yer: "", ara: "", seslendirme: paket().sahneler[i].seslendirme, prompt: i === sira ? `${ilk}. The dust drifts in the light${kamera}` : `${x}. Medium wide shot, 50mm lens` })) }, "tarih", "Çoban sürüyü ağıla sokar").sahneler[sira].prompt;
+  for (const x of ["He herds the sheep from right to left toward the stone pen", "He pushes the stone block from right to left toward the path", "He leads the donkey along the low wall", "He hauls heavy logs from left to right toward the shore", "He walks heavily through the thick sludge from right to left", "He walks steadily beside the horse, the strips tied to its hooves"]) assert.match(film(x), /Medium wide tracking shot from the side, moving beside him at walking speed/, x);
+  // Tek başına koşan ya da arabasını süren kahramanda önden çekim kalır.
+  for (const x of ["He runs from right to left toward the stone pen", "He pushes through the dusty bushes toward the stone pen", "He drags his feet toward the stone pen"]) assert.match(film(x), /Three-quarter front tracking shot showing the whole face/, x);
+  for (const x of ["He thrusts the shovel into the knee-deep snow", "Ankle-deep in the mud, he holds the wooden stake upright", "Shin-deep in the water, he places the flat stones one by one"]) for (const kamera of ["", ". Waist-up medium shot, 50mm lens"]) assert.match(film(x, { kamera }), /Medium wide shot/, x);
+  // Bele kadar suda bacak görünmez; ayak bileği çamurdayken yalnız bakan kahramanda çekim değişmez.
+  assert.match(film("He stands waist-deep in the dark water, gripping the rope", { kamera: ". Waist-up medium shot, 50mm lens" }), /Waist-up medium shot/);
+  assert.match(film("Ankle-deep in the mud, he stares at the sky", { kamera: ". Waist-up medium shot, 50mm lens" }), /Waist-up medium shot/);
+  // Devrilen büyük sandık yakın çekime sığmaz, göğse bastırılan fotoğraf sığar ("chest" iki ayrı şeydir).
+  assert.match(film("He strains against the lurching wooden chest, pulling the final knot tight", { sira: 1 }), /Medium wide shot/);
+  assert.match(film("He presses the old photograph against his chest, shoulders shaking", { sira: 1 }), /Close-up shot, eye-level, gentle push-in, the whole face and both hands in the frame/);
+  assert.match(film("He turns the massive wooden wheel, the neighbor standing beside him", { ikinci: KOMSU, sira: 1, kamera: ". Close-up of the face, 50mm lens" }), /Medium wide shot, 50mm lens/);
+  assert.match(film("He grips the wooden box, the neighbor resting beside him, the second neighbor near them", { ikinci: KOMSU, ucuncu: KIZ, sira: 1, kamera: ". Close-up of the face, 50mm lens" }), /Medium wide shot, 50mm lens/);
+  assert.match(film("He grips the wooden box, the neighbor resting beside him", { ikinci: KOMSU, sira: 1, kamera: ". Close-up of the face, 50mm lens" }), /Waist-up medium shot, both faces in the frame, 50mm lens/);
+});
+
+test("üç sahnesi de aynı geniş çekim olan filmde eldeki iş yakına gelir; yere, suya, ikinci kişiye bakan iş geniş kalır", () => {
+  const KOMSU = { ad: "the neighbor", tarif: "a middle-aged man, short grey hair, wearing a blue linen tunic and brown trousers" };
+  const film = (isler, ikinci = null) => olc({ ...paket({ dunya: "Interior of a dim stone workshop, packed earth floor. The heavy door stands on the left, the workbench stands on the right.", ikinci }), sahneler: isler.map((x, i) => ({ yer: "", ara: "", seslendirme: paket().sahneler[i].seslendirme, prompt: `${x}. The dust drifts in the light` })) }, "duygu", "Yaşlı usta kapıyı kayışla bağlar").sahneler.map((s) => (/Waist-up medium shot, eye-level, gentle push-in, the whole face and both hands in the frame/.test(s.prompt) ? "B" : /Medium wide shot, eye-level, gentle push-in/.test(s.prompt) ? "G" : "?")).join("");
+  const AGIR = "He heaves the heavy wooden door into place, shoulders shaking", KAPI = "He shoves the heavy wooden door shut with his whole weight, jaw set";
+  assert.equal(film([AGIR, "He pulls the thick leather strap through the narrow gap between the door and the frame, his muscles tensing. His brow furrows", KAPI]), "GBG");
+  assert.equal(film([AGIR, KAPI, "He pulls the thick leather strap through the narrow gap between the door and the frame, his muscles tensing. His brow furrows"]), "GGB");
+  // Yakına gelecek sahne yalnız açılışsa açılış yaklaşır.
+  assert.equal(film(["He pulls the thick leather strap through the narrow gap between the door and the frame, his muscles tensing. His brow furrows", AGIR, KAPI]), "BGG");
+  // Yaklaşınca işi ya da gelen kişiyi kesecek sahnede film olduğu gibi kalır.
+  for (const [x, k] of [["He drops the leather strap beside the heavy door. His brow furrows", null], ["He pulls the strap through the gap between the door and the cold ground. His brow furrows", null], ["He pulls the thick leather strap through the narrow gap between the door and the frame. His brow furrows as the neighbor waits", KOMSU], ["He kneels by the heavy door, pulling the thick leather strap through the narrow gap between the door and the frame. His brow furrows", null]]) assert.equal(film([AGIR, x, KAPI], k), "GGG", x);
 });

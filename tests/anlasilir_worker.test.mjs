@@ -1,7 +1,7 @@
 // Görüntü modeline giden metin tek okumada anlaşılır mı? Örnekler 31 Aralık 09:00 denemesinin (b5t229ac, "Kenan sel sularında") kendi metnidir.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { duzelenEsya, fidanDestegi, kirisikBelirmez, bosAlet, pisenHamur, gomuluTandir, tekYonluIsik, halDegisen, eldekiBoyu, kalasKoprusu, kucaktanUzanan, boynundaki, renkNotsuz, karayaCeken, birlikteTutan, ikiYerde, ayaklaEzen, SIG_IS, cocukYaninda, sigCukur, acilanYol, sigDere, yarimKalanIs, ayakkabili, eldeKullanilan, kalanSuru, suruSuren, kosanaYetisen, cekenHayvan, asiliEl, gorunmeyenYoldas, varilmayanYer, surenAtes, bosCikan, ucluKadraj, duzTas, ikiKezYanda, dolanEsya, tekBasina, kumesiz, sapindanTutan, tekKezOlcek, cocukKadraji, cozulenKosum, cuvalBezi, olmayanUcurum, olumsuzsuz, ucOzne, ustundenAlinan, ayagindaki, eldekiDurmaz, kaldirilanYuk, golgeKisi, kendiTasmasi, notsuz, havasizdaAcar, dostaVuran, kendiYani, adsizYavru, aletiElinde, boslukAdi, ustUcuElde, anlasilirSatiri, dogruKat, dusuncesiz, kayipEsya, kayissiz, kucaktaki, kurtarilmayan, olcusuz, renksiz, sadeEsya, sessiz, sozuBitir, suSeviyesi, tavanYukarida, tersineKurtaran, ulasilanEl, vurulanKarede, yerdekineSarilan, yeriDegisen, yerindekiAski } from "../video/telegram/anlasilir.js";
+import { havalanan, ucurtmaIpi, dururkenVerir, dizindekiIs, kendiKumasi, tersHediye, kokusuz, golgeliYan, duzelenEsya, fidanDestegi, kirisikBelirmez, bosAlet, pisenHamur, gomuluTandir, tekYonluIsik, halDegisen, eldekiBoyu, kalasKoprusu, kucaktanUzanan, boynundaki, renkNotsuz, karayaCeken, birlikteTutan, ikiYerde, ayaklaEzen, SIG_IS, cocukYaninda, sigCukur, acilanYol, sigDere, yarimKalanIs, ayakkabili, eldeKullanilan, kalanSuru, suruSuren, kosanaYetisen, cekenHayvan, asiliEl, gorunmeyenYoldas, varilmayanYer, surenAtes, bosCikan, ucluKadraj, duzTas, ikiKezYanda, dolanEsya, tekBasina, kumesiz, sapindanTutan, tekKezOlcek, cocukKadraji, cozulenKosum, cuvalBezi, olmayanUcurum, olumsuzsuz, ucOzne, ustundenAlinan, ayagindaki, eldekiDurmaz, kaldirilanYuk, golgeKisi, kendiTasmasi, notsuz, havasizdaAcar, dostaVuran, kendiYani, adsizYavru, aletiElinde, boslukAdi, ustUcuElde, anlasilirSatiri, dogruKat, dusuncesiz, kayipEsya, kayissiz, kucaktaki, kurtarilmayan, olcusuz, renksiz, sadeEsya, sessiz, sozuBitir, suSeviyesi, tavanYukarida, tersineKurtaran, ulasilanEl, vurulanKarede, yerdekineSarilan, yeriDegisen, yerindekiAski } from "../video/telegram/anlasilir.js";
 import { hamleCekirdegi, HAMLELER, karisikKonu, yakininYasi, YALIN_KONU } from "../video/telegram/konu.js";
 
 const ADAM = "A man in his mid-forties, lean and weathered, dark brown eyes, short graying hair, wearing a faded charcoal work shirt, dark denim trousers and scuffed brown leather work boots";
@@ -885,4 +885,54 @@ test("düzelen eşyanın eğikliği dünyada değil sahnededir; fidanı tutan so
   assert.equal(fidanDestegi(uc("a", "b", "c"), K).dunya, "A windswept garden with damp dark soil. The waist-high sapling stands in the center, leaning precariously. A thick wooden stake stands upright in the soil right beside the sapling, a stone wall stands on the right.");
   assert.match(fidanDestegi(uc("a", "b", "c", "A garden. An old wooden shed stands on the right, a thin chest-high sapling stands on the left."), K).dunya, /a thin chest-high sapling stands/);
   for (const [d, konu] of [[D, "Bahçıvan fidanı söküp yeni yerine diker"], [D, undefined], ["A garden with a tall oak. The wooden stake lies on the left.", K]]) assert.equal(fidanDestegi(uc("a", "b", "c", d), konu).dunya, d);
+});
+
+test("yüzün gölgeli yanını güneş aydınlatmaz; gök, pencere ve elindeki fener aydınlatır", () => {
+  const cevir = (prompt) => golgeliYan({ dunya: "A yard.", sahneler: [{ prompt, yer: "" }] }).sahneler[0].prompt;
+  assert.equal(cevir("He kneels. The shaded side of his face is still softly lit by the setting sun."), "He kneels. The shaded side of his face is still softly lit.");
+  assert.equal(cevir("Sunlight hits the shaded side of his face softly."), "Sunlight hits the side of his face softly.");
+  for (const x of ["The shaded side of his face is softly lit by the grey sky.", "The shaded side of his face is softly lit by his flashlight.", "The shaded side of her face remains softly lit by the window.", "Soft light hits the side of her face.", "The shaded side of the street is cold, the fire burns."]) assert.equal(cevir(x), x);
+});
+
+test("dünyaya yazılan koku düşer", () => {
+  assert.equal(kokusuz({ dunya: "A wooden workshop, heavy timber beams, smelling of cedar. The door stands on the left.", sahneler: [{ prompt: "He kneels.", yer: "" }] }).dunya, "A wooden workshop, heavy timber beams. The door stands on the left.");
+  const p = { dunya: "A garden full of roses.", sahneler: [{ prompt: "She smells the rose, eyes closed.", yer: "" }] };
+  assert.deepEqual(kokusuz(p), p);
+});
+
+test("göğe çıkan uçurtma dünyada yerde yatmaz, ipi elden kopmaz, koşarken ip verilmez (130. deneme)", () => {
+  const nesne = { ad: "the kite", tarif: "a large diamond-shaped paper kite" }, D = "Exterior of a grassy meadow under a pale grey sky. The torn kite lies on the left, the distant rolling hills stand on the right. A soft breeze blows.";
+  const uc = (son, ek = {}) => film(["He kneels facing the kite, scissors in hand.", "He presses the patch over the rip of the kite.", son], { dunya: D, nesne, ...ek });
+  const UCAR = "His smile widens. The kite, now patched with bright silk, catches the wind and surges upward.";
+  const x = havalanan(uc(UCAR));
+  assert.equal(x.dunya, "Exterior of a grassy meadow under a pale grey sky. The distant rolling hills stand on the right. A soft breeze blows.");
+  assert.equal(m(x), "He kneels facing the torn kite, scissors in hand.");
+  assert.equal(m(x, 2), UCAR);
+  assert.equal(havalanan(uc(UCAR, { dunya: "A meadow. The low wall stands on the right, the torn kite lies on the left." })).dunya, "A meadow. The low wall stands on the right.");
+  // Hiç havalanmayan, ilk sahnede zaten uçan ya da adı başka olan eşyada dünya olduğu gibi kalır.
+  for (const p of [uc("He folds the kite."), uc("The kite lies in the grass, the clouds rise above it."), film([UCAR, "He runs."], { dunya: D, nesne }), uc("A bird soars above the meadow."), uc(UCAR, { nesne: null })]) assert.equal(havalanan(p), p);
+  const K = "Genç bir baba yırtılan uçurtmayı kendi gömleğinden kestiği kumaşla yamar", ip = (t, konu = K) => m(ucurtmaIpi(film(t, { nesne }), konu));
+  assert.equal(ip("He looks up. The kite soars above the meadow. He smiles."), "He looks up. The kite soars above the meadow. The taut string runs from his hands up to the kite. He smiles.");
+  assert.match(ip("He reaches out and hands the string to the little son. The kite climbs into the sky."), /The taut string runs from the little son's hands up to the kite\.$/);
+  for (const t of ["The kite lies in the grass.", "The kite soars above, its string taut in his hands.", "The kite soars away, its snapped string trailing."]) assert.equal(ip(t), t);
+  assert.equal(ip("The kite soars.", "Bir martı fırtınada uçar"), "The kite soars.");
+  assert.equal(m(dururkenVerir(film("He runs from right to left toward the kite, handing the string to the little son. The wind blows. Three-quarter front tracking shot showing the whole face, eye-level."))), "He reaches out and hands the string to the little son, the two of them standing close together. The wind blows. Medium wide shot, eye-level, gentle push-in, both of them in the frame.");
+  for (const t of ["He runs toward the kite, gripping the string.", "He reaches the entrance, handing the bundle to the nurse.", "He runs down the hill, giving everything he has."]) assert.equal(m(dururkenVerir(film(t))), t);
+});
+
+test("dikilen eşya dizin üstündedir; kendi giysisinden kesilen kumaşın yeri görünür, nakış iki yerde durmaz", () => {
+  const nesne = { ad: "the kite", tarif: "a paper kite" }, diz = (t, n = nesne) => m(dizindekiIs(film(t, { nesne: n })));
+  assert.equal(diz("He pulls a needle through the thick paper. The kite remains motionless on the ground."), "He pulls a needle through the thick paper. The kite lies across his knees.");
+  assert.equal(diz("He runs to the hill. The kite remains motionless on the ground."), "He runs to the hill. The kite remains motionless on the ground.");
+  assert.match(diz("He pulls a needle through the cloth. The tent lies flat on the ground.", { ad: "the tent" }), /on the ground/);
+  const K = "Genç bir baba yırtılan uçurtmayı kendi gömleğinden kestiği kumaşla yamar", SADE = "A man in his late 20s, wearing a long-sleeved linen shirt, teal trousers";
+  const kes = (konu = K, karakter = `${SADE}; the shirt features a single amber silk embroidery on the right cuff.`) => kendiKumasi(film(["He kneels, gripping the scissors. The scissors snip through the precious fabric, releasing a small scrap.", "He presses the amber silk patch over the rip."], { karakter, nesne }), konu);
+  assert.equal(kes().karakter, `${SADE}.`);
+  assert.equal(m(kes()), "He kneels, gripping the scissors. The right cuff of his shirt carries a single amber silk embroidery. The scissors snip through the right cuff of his own shirt, releasing a small scrap.");
+  assert.doesNotMatch(m(kes(), 1), /cuff/);
+  assert.match(m(kes(K, SADE)), /snip through the sleeve of his own shirt/);
+  // Başka yerden kesilen kumaşta ve giysisi yazılmayan kahramanda hiçbir şey değişmez.
+  for (const p of [kes("Terzi eski perdeden kestiği kumaşla uçurtmayı yamar"), kes(K, "A man in his late 20s, bare arms")]) assert.match(m(p), /snip through the precious fabric/);
+  assert.ok(tersHediye("O nakışlı kumaş, aslında oğluna aldığı doğum günü hediyesiydi.", K));
+  for (const [t, konu] of [["O gömlek, oğlunun ona aldığı ilk hediyeydi.", K], ["O kutu, oğluna aldığı doğum günü hediyesiydi.", "Baba karda kaybolan kutuyu arar"], ["Uçurtma, oğluna verdiği sözün hediyesiydi.", K]]) assert.ok(!tersHediye(t, konu), t);
 });
