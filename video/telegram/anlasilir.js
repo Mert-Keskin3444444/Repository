@@ -539,6 +539,7 @@ export const tekBasina = (sahneler) => {
 // "Dönen kayığa yol gösterir" konusunun finali "Aslında kayık boştu" (107. deneme): boş kayık ateşi göremez, kahramanın bütün işi de boşa çıkar. Kurtarılan, yol gösterilen taşıtta biri vardır.
 const TASIT = "(?:kayı[ğk]|sandal(?!ye)|tekne|gemi|araba|kamyon|otobüs|vagon|uça[ğk]|kıza[ğk])", YOL_GOSTERIR = /(?<!\p{L})(?:kurtar|yol\s+göster|durdur|yetiş|ulaş|uyar|işaret)\p{L}*/u;
 const BOS_TASIT = new RegExp(`(?<!\\p{L})(?:bom)?boş\\s+${TASIT}|(?<!\\p{L})${TASIT}\\p{L}*\\s+(?:aslında\\s+|zaten\\s+|meğer\\s+)?(?:bom)?boş(?:tu|muş|\\s+çık)`, "u");
+// Yalnız finale ve son söze sorulur: "yaşlı balıkçı boş sandalıyla dalgalara meydan okudu" açılışında balıkçı sandalın içindedir.
 export const bosCikan = (konu, sozler) => {
   const k = String(konu || "").toLocaleLowerCase("tr");
   if (/(?<!\p{L})(?:bom)?boş(?!alt)/u.test(k) || !YOL_GOSTERIR.test(k) || !new RegExp(`(?<!\\p{L})${TASIT}`, "u").test(k)) return "";

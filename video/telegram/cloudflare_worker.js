@@ -4310,7 +4310,7 @@ async function hikayeOku(env, konu, hikaye, tarz, iz, butce) {
   if (ucurum && !dolu("olmaz")) x.olmaz = `"${ucurum}" Bu yerde uçurum yok: tehlike o yerin kendisinden gelir (dik yokuş, kaygan taş, devrilen yük, daralan zaman).`;
   const yalniz = gercek ? "" : tekBasina(hikaye.sahneler);
   if (yalniz && !dolu("olmaz")) x.olmaz = `"${yalniz}" O sahnede yardım edenler görünüyor: söz kahramanı yalnız göstermez, yardımın geldiği anı ya da kalan süreyi söyler.`;
-  const bos = gercek ? "" : bosCikan(konu, [hikaye.kurgu?.final, ...hikaye.sahneler.map((s) => s.seslendirme)]);
+  const bos = gercek ? "" : bosCikan(konu, [hikaye.kurgu?.final, hikaye.sahneler.at(-1)?.seslendirme]);
   if (bos && !dolu("olmaz")) x.olmaz = `"${bos}" Yol gösterilen ya da kurtarılan taşıt boş çıkarsa kahramanın işi boşa gider: içinde biri vardır, sürpriz onun kim olduğudur.`;
   const yavru = gercek ? "" : adsizYavru(konu, hikaye.sahneler);
   if (yavru && !dolu("olmaz")) x.olmaz = `"${yavru}" Hangi hayvanın yavrusu olduğu hiç söylenmiyor: her sahnede türüyle anılır ("yavru keçi", "eşeğin yavrusu").`;
