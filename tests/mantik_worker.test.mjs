@@ -656,7 +656,10 @@ test("aynı kutu bir sahnede metal, finalde ahşap olmaz", () => {
   const olay = (...o) => tekMalzeme(o.map((x) => ({ olay: x, seslendirme: x }))).map((x) => x.olay).join(" | ");
   // 78. yerel senaryo: balıkçı ağın dibinde metal kutu görüyor, kıyıda ahşap kutu çıkarıyordu.
   assert.equal(olay("Gözü ağın dibindeki metal kutuya takılır.", "Dalga yaklaşır.", "Ağların arasından eski bir ahşap kutuyu çıkarır."), "Gözü ağın dibindeki ahşap kutuya takılır. | Dalga yaklaşır. | Ağların arasından eski bir ahşap kutuyu çıkarır.");
-  assert.match(olay("Metal bir sandığı taşır.", "Koşar.", "Ahşap sandığı açar."), /^Ahşap bir sandığı/);
+  assert.match(olay("Uzakta metal bir sandığı fark eder, koşar.", "Koşar.", "Ahşap sandığı açar."), /^Uzakta ahşap bir sandığı/);
+  assert.match(olay("Çamurda cam kolye parlar.", "Eğilir.", "Altın kolyeyi takar."), /^Çamurda altın kolye parlar/);
+  // Denetimin ters örnekleri (#862): kırılan, itilen, açılan, atılan ya da alet olan eşya başkasıdır.
+  for (const x of [["Müzedeki cam kutuyu kırar.", "Kaçar.", "Altın kutuyu masaya koyar."], ["Demir çubukla taşı kaldırır.", "Kazar.", "Kristal çubuğu bulur."], ["Taş levhayı iter.", "Eğilir.", "Altın levhayı okur."], ["Plastik kutuyu çöpe atar.", "Yürür.", "Ahşap kutuyu açar."], ["Tahta sandığı açar, boştur.", "Yanındaki demir sandığı fark eder.", "Demir sandığı kaldırır."], ["Metal bir sandığı taşır.", "Koşar.", "Ahşap sandığı açar."], ["Metal kutuyu görür ve kırar.", "Koşar.", "Ahşap kutuyu açar."]]) assert.equal(olay(...x), x.join(" | "));
   // İç içe iki kutu, öteki kutu, iki ayrı kılıç ve iki ayrı duvar olduğu gibi kalır.
   for (const x of [["Ahşap kutuyu açar.", "Kutunun içinden küçük metal kutu çıkar."], ["Ahşap kutuyu taşır.", "Diğer metal kutuyu açar."], ["Tahta kılıcını sallar.", "Kral ona çelik kılıcı verir."], ["Taş duvarı iter.", "Tahta duvarı kırar."], ["Demir levhayı kaldırır.", "Metal levhayı atar."]]) assert.equal(olay(...x), x.join(" | "));
 });

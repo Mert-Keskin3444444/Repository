@@ -1612,7 +1612,7 @@ const DEV_ESYA = /\b(?:colossal|gigantic|enormous|huge|towering|massive)\b(?!\s+
 const YATAY_ESYA = /\b(?:sled|sledge|toboggan|stretcher|surfboard|plank|coffin|canoe|kayak|hammock|mattress)$/i;
 const KOL_BOYU = /\b(?:rifle|shotgun|crossbow|sword|saber|axe|guitar)s?$/i; // "Two long, heavy iron rifles, man-high" (31 Aralık) avcının boyunda iki tüfek çizdirir
 // "A rectangular cardboard shoebox, ..., palm-sized" (31 Aralık, 79. deneme): boyu adından belli olan eşya avuca sığmaz; avuç sözü düşer, ad yeter. Oyuncağı kalır.
-const AVUCA_SIGMAZ = /^(?!.*\b(?:toy|model|miniature|paper|origami|tiny|doll)\b).*\b(?:shoe ?box|beehive|hive|suitcase|briefcase|backpack|rucksack|satchel|bucket|basket|pizza|cake|laptop|typewriter|toolbox|pillow|blanket|quilt|drum|accordion|cello|guitar|violin|shield|wheel|tyre|tire|trophy|football|basketball|volleyball|soccer ball|kite|saddle|stool|chair|painting|umbrella|helmet|broom|shovel|oar|boots|jacket|coat)$/i;
+const AVUCA_SIGMAZ = /^(?!.*\b(?:toy|model|miniature|paper|origami|tiny|dolls?|baby|newborn|infant)\b).*\b(?:shoe ?box|beehive|hive|suitcase|briefcase|backpack|rucksack|satchel|bucket|basket|pizza|laptop|typewriter|toolbox|pillow|blanket|quilt|drum|accordion|cello|guitar|violin|shield|wheel|tyre|tire|trophy|football|basketball|volleyball|soccer ball|kite|saddle|stool|chair|painting|umbrella|helmet|broom|shovel|oar|boots|jacket|coat)$/i;
 const AVUC_BOYU = /,?\s*\b(?:about\s+|roughly\s+|nearly\s+)?(?:palm|hand|fist|finger|pocket)[- ]sized?\b(?:\s+(?:in\s+scale\s+)?(?:relative|compared)\s+to\s+(?:the|an?|his|her)\s+\w+)?(\s+and\b)?/gi;
 // "A small, palm-sized wooden box" yazılan mühürlü sandık sahnede "the heavy wooden chest" diye duvara itiliyor: avuçtaki kutu iki elle itilmez.
 const AGIR_ESYA = /\b(?:chest|trunk|crate|barrel|cask|anvil|boulder|millstone|coffin|bench|table|sack|log|cauldron)$/i;
@@ -3840,7 +3840,7 @@ function goruntuIstegi(konu, hikaye, stil, ayar) {
     "  3) TEPKİ: temasın çevrede yarattığı fiziksel sonuç, yönü ve hızıyla. Nesneler gerçek ağırlığında davranır: dev, sabit veya menteşeli şey yerinden kopmaz, elde taşınmaz. İp, zincir veya kablo varsa iki ucu da yazılır (neye bağlı, kimin elinde), yoksa boşlukta çizilir. Sahne hareketin içinde biter.\n" +
     `  4) DOKU (ikinci kişinin geçtiği sahnede yazılmaz): ${dokuMaddesi(stil)}.\n` +
     "  5) MEKÂN: önde, kadrajın kenarında tek bir şey, ortada kahraman, arkada sade ve daha koyu zemin.\n" +
-    "  6) IŞIK (göğün ve ışığın RENGİNİ yazma, o yalnız dunya'da geçer): sahnede görünen tek kaynaktan, " + yuzIsigi(stil) + "; ana nesne ışık veriyorsa kaynak odur, onu bu cümlede başka bir yerde anma; aynı yerde yönü değişmez; havadaki toz, sis veya kıvılcımın akışı.\n" +
+    "  6) IŞIK (göğün ve ışığın RENGİNİ yazma, o yalnız dunya'da geçer): sahnede görünen tek kaynaktan, " + yuzIsigi(stil) + "; ana nesne ışık veriyorsa kaynak odur, onu bu cümlede başka bir yerde anma; aynı yerde yönü değişmez; olayda varsa sis, yağmur veya kıvılcımın akışı.\n" +
     "  7) KAMERA: sahnedeki TEK çekim ölçeği, lens, göz hizası yükseklik (high-angle çekimde \"from above, looking down\"; bacaklar suyun, çamurun ya da karın altındaysa kadraj bel üstünde kalır) ve olayla akan TEK kamera hareketi (tracking shot, push-in, handheld shot; durağan kamera yok; pan, orbit ve \"to reveal\" yok), netliğin nerede olduğu.\n" +
     (sade
       ? ""
