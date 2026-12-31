@@ -4204,3 +4204,22 @@ def test_ana_gorselde_ucurumun_ustundeki_kalas_cizilmez():
     # Uçurumsuz eşya yerinde durur: "The chest stands by the wall" ana görselde sonraki sahnelere örnektir
     sandik = _KALAS_YERI.replace("The wooden plank lies across the gap", "The wooden chest stands by the wall")
     assert "The wooden chest stands by the wall" in k.ana_prompt(sandik, ["He opens the chest and lifts the chest."], "Film look.")
+
+
+@pytest.mark.parametrize("dunya, kalan", [
+    ("A muddy mountain road outside a stone village in 1921, a wooden ox cart loaded with crates stands on the left, a low stone wall runs along the right, snowy peaks behind, cold pale morning light.",
+     "A muddy mountain road outside a stone village in 1921, snowy peaks behind, cold pale morning light."),
+    ("A small village bakery with a stone oven on the left, wooden shelves of bread on the right, flour on the table, warm morning light.",
+     "A small village bakery, flour on the table, warm morning light."),
+    ("A flooded jungle river, broken bridge on the left, tall green trees on the right, heavy rain.", "A flooded jungle river, heavy rain."),
+    ("A grand auction hall with crystal chandeliers, rows of red chairs, a wooden podium on the left.", "A grand auction hall with crystal chandeliers, rows of red chairs."),
+    # Baştan sona düzeni anlatan ya da öznesi önceki parçada kalan cümle eskisi gibi bütünüyle düşer
+    ("The hoop stands on the right, the court floor lies on the left.", ""), ("The wooden counter stands on the right.", ""),
+    ("The goal, a safe crossing, lies on the left, and a gentle breeze stirs the dust.", ""),
+    ("A dried-up hollow with a floor of flat, cracked bare clay sits on the left, the distant mirage of water glimmering faintly.", ""),
+    ("The only structure is a lone, weathered wooden crate on the right, half-buried in sand.", ""),
+    # Noktalı virgülden sonrası eskisi gibi kalır
+    ("The bridge lies on the left, the mountain pass stands on the right; the night sky is a bruised indigo, rain lashes the stone.", "The night sky is a bruised indigo, rain lashes the stone.")])
+def test_yan_sahnede_yerin_adi_ve_isigi_duzenle_birlikte_dusmez(dunya, kalan):
+    """Prova (31 Aralık): dağ yolundaki çocukla nine beton duvarın önünde çizildi; yerin bütün cümlesi "on the left" yüzünden atılmıştı."""
+    assert k.yana_donuk_yer(f"A 10-year-old boy with black hair. {dunya}") == f"A 10-year-old boy with black hair. {kalan}".strip()

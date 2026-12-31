@@ -3475,13 +3475,36 @@ def _gece_isigi(m: re.Match) -> str:
     return ("P" if m[0][:1].isupper() else "p") + "ale blue night light"
 
 
+_YAN_SOZU = re.compile(r"\b(?:on|along|to|at) the (?:far )?(?:left|right)\b(?: side)?", re.I)
+_YERDE_DURAN = re.compile(r"\b(?:lies?|stands?|spreads?|rises?|sits?|looms?|hangs?|stretch(?:es)?|waits?|runs?|extends?|towers?|glows?|rests?|leads?|opens?|is|are)\b", re.I)
+
+
+def _yansiz_yer(cumle: str) -> str:
+    """Yerin adı, düzeni ve ışığı tek cümledeyse yalnız "on the left / right" parçaları çıkar: "A muddy mountain road, an ox cart stands on the left, cold morning light." ->
+    "A muddy mountain road, cold morning light." Cümle baştan sona düzeni anlatıyorsa ("The hoop stands on the right, ...") ""."""
+    ilk, *kalan = re.split(r"\s*[,;]\s+", cumle.rstrip(" .!?"))
+    if _YAN_SOZU.search(ilk):          # "A small village bakery with a stone oven on the left"
+        ilk = re.sub(r"\s+with\s.*", "", ilk)
+    if not kalan or _YAN_SOZU.search(ilk) or _YERDE_DURAN.search(ilk):
+        return ""
+    for x in filter(_YAN_SOZU.search, kalan):
+        if (m := _YERDE_DURAN.search(x)) and not re.match(r"(?:(?:and|while|with)\s+)?(?:the|an?|one|two|three|rows? of|several|some)\s", x[:m.start()], re.I):
+            return ""               # "The goal, a safe crossing, lies on the left", "a floor of flat, cracked clay sits on the left": öznesi önceki parçadadır
+    return ", ".join([ilk, *(x for x in kalan if not _YAN_SOZU.search(x))]) + "."
+
+
 def yana_donuk_yer(bas: str) -> str:
     """Kahramanın ve dünyanın tarifi, yana dönük sahne için: neyin solda, neyin sağda durduğu ve gökteki ay ile güneş çıkar."""
     ilk, *dunya = _cumleler(bas)
     kalan = []
     for c in dunya:
-        if not _YANLAR.search(c) and any(re.search(_TEK_YAN.format(yan), c, re.I) for yan in ("left", "right")):
-            continue                # düzeni baştan sona bu cümle anlatıyor
+        ikisi = _YANLAR.search(c)
+        if not ikisi and any(re.search(_TEK_YAN.format(yan), c, re.I) for yan in ("left", "right")) or ikisi and not ikisi.start():
+            # Düzeni baştan sona bu cümle anlatıyorsa düşer. Dağ yolunun adı, dorukları ve ışığı da onunla düşünce arka plan beton duvar çizildi (31 Aralık provası)
+            yalin = _yansiz_yer(c)
+            if not yalin and not ikisi:
+                continue
+            c = yalin or c
         y = re.sub(r"^[\s,;]+", "", re.sub(r"(?:\s*[,;])+\s*(?=[.!?]?$)", "", _GOKTEKI.sub("", _YANLAR.sub("", c)))).strip()
         y = re.sub(r"([,;])(?:\s*[,;])+", r"\1", y)          # "wooden shutters; ; late afternoon"
         if y == c:
