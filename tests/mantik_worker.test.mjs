@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
-import { bacakKadraji, geriGelen, guvertede, hayvanEsyasi, hayvanKadraji, hayvaninAdi, ipliksiz, kamerasiz, kimyasalli, kirilanEsya, kisisiDusen, kisitliKonu, devKaldiran, sariliUcan, parcaPlani, sonukLamba, sorulupGorunmeyen, takiliCark, tarzKopyasiz, verilenParca, yananLamba, yanindaOlan, yansiyanIsik, yonsuzDuran } from "../video/telegram/mantik.js";
+import { bacakKadraji, geriGelen, guvertede, hayvanEsyasi, hayvanKadraji, hayvaninAdi, ipliksiz, kamerasiz, kimyasalli, kirilanEsya, kisisiDusen, kisitliKonu, esyaninAdi, devKaldiran, sariliUcan, parcaPlani, sonukLamba, sorulupGorunmeyen, takiliCark, tarzKopyasiz, verilenParca, yananLamba, yanindaOlan, yansiyanIsik, yonsuzDuran } from "../video/telegram/mantik.js";
 
 const KAYNAK = new URL("../video/telegram/cloudflare_worker.js", import.meta.url);
 const kopya = join(tmpdir(), `mantik_worker_${process.pid}.mjs`);
@@ -452,4 +452,11 @@ test("dev sütunu, kayayı kimse çıplak elle kaldıramaz; omuzla tutmak, itmek
     ["", "Usta dev sütunu makarayla yavaşça kaldırır."], ["", "Arkeolog sarsılan dev sütunu omuzlayarak tutar."], ["", "Kemerin altındaki küçük kızın üstündeki taşı kaldırır."], ["", "Çocuklar devasa kapıyı omuzlarıyla iter."],
     ["Robot işçi tapınağı onarır", KALDIRIR], ["", "Usta dev sütunun yanında elini kaldırır."], ["", "Usta dev sütunu görünce kollarını kaldırır."], ["", "Adam dev kayayı kaldıramaz, geri çekilir."], ["", "Turist dev heykelin önündeki kaldırımda oturur."],
   ]) assert.equal(devKaldiran(konu, film(x)), "", x);
+});
+
+test("dünyadaki eşya ana nesneyle aynıysa onun adını alır; rengi, malzemesi ya da sayısı başka olan kalır", () => {
+  const yaz = (dunya, ad) => esyaninAdi({ dunya, nesne: { ad, tarif: "" } }).dunya;
+  assert.equal(yaz("Interior of a temple. The giant column lies on the left, the altar stands on the right.", "the marble column"), "Interior of a temple. The marble column lies on the left, the altar stands on the right.");
+  assert.equal(yaz("A square. The well lies on the left, a massive old statue stands on the right.", "the old bronze statue"), "A square. The well lies on the left, the old bronze statue stands on the right.");
+  for (const [d, ad] of [["The red door stands on the left.", "the stone door"], ["The giant column lies on the left, a broken column stands on the right.", "the marble column"], ["The tall columns stand on the left.", "the marble column"], ["The giant column of smoke rises.", "the marble column"], ["The giant altar stands on the left.", "the marble column"], ["The massive wooden chest lies on the left.", "the wooden chest"]]) assert.equal(yaz(d, ad), d);
 });

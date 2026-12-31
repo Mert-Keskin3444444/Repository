@@ -223,6 +223,16 @@ export function hayvaninAdi(p) {
   const son = new RegExp(`\\b${adlar[0].split(/\s+/).at(-1)}\\b`, "i");
   return { ...p, sahneler: p.sahneler.map((x) => (typeof x?.prompt === "string" && !son.test(x.prompt) ? { ...x, prompt: x.prompt.replace(ADSIZ_HAYVAN, `$1 ${adlar[0]}`) } : x)) };
 }
+// Dünyada "the giant column lies on the left", ana nesne "the marble column": iki ad iki ayrı sütun çizdirir (31 Aralık). Dünyadaki ad ana nesneninkinden
+// yalnız boy ve yaş sıfatıyla ayrılıyorsa aynı şeydir, ana nesnenin adını alır. Rengi, malzemesi başka olan ("the red door", "the stone door") başka eşyadır.
+const BOY_SIFATI = "giant|massive|huge|heavy|large|big|great|tall|towering|enormous|colossal|immense|old|ancient|thick";
+export function esyaninAdi(p) {
+  const ad = String(p?.nesne?.ad || "").trim().replace(/^(?:the|an?)\s+/i, ""), sozler2 = ad.toLowerCase().split(/\s+/), son = sozler2.at(-1);
+  if (typeof p?.dunya !== "string" || sozler2.length < 2 || !/^[a-z]+$/.test(son) || /s$/.test(son)) return p;
+  const desen = new RegExp(`\\b(the|an?)\\s+((?:[\\w-]+\\s+){1,4}?)${son}(?=\\s+(?:lies|stands|sits|rests|leans|towers|rises)\\b)`, "gi");
+  const ayni = [...p.dunya.matchAll(new RegExp(`\\b${son}s?\\b`, "gi"))].length === 1;
+  return ayni ? { ...p, dunya: p.dunya.replace(desen, (m, bir, sifat) => (!sozler2.slice(0, -1).every((x) => sifat.toLowerCase().trim().split(/\s+/).includes(x)) && sifat.toLowerCase().trim().split(/\s+/).every((x) => sozler2.includes(x) || new RegExp(`^(?:${BOY_SIFATI})$`).test(x)) ? `${/^[A-Z]/.test(bir) ? "The" : "the"} ${ad}` : m)) } : p;
+}
 // "The small white box glows softly in the warm light": yazar ışığın vurmasını anlatıyor, kutu ise içinden ışık saçarken çizilir. Kendi ışığı olan şey kalır.
 const ISIK_VEREN = /\b(?:lamps?|lanterns?|candles?|fires?|flames?|embers?|coals?|torch(?:es)?|bulbs?|moon|sun|stars?|eyes?|windows?|screens?|crystals?|orbs?|neon|signs?|metal|iron|glass|lava|fireflies|firefly|jellyfish|sky|horizon|portals?|runes?|spheres?)\b/i;
 const VURAN_ISIK = /(^|[.!?]\s+)((?:the|his|her|its|their|a|an)\s+(?:[\w'’-]+\s+){0,4}?[\w'’-]+)\s+glow(s?)\s+(?:(?:softly|gently|warmly|faintly|quietly)\s+)?(?:in|under)\s+(?=the\s+(?:[\w-]+\s+){0,3}(?:light|candlelight|sunlight|lamplight|moonlight|firelight|daylight)\b)/gi;
@@ -303,4 +313,4 @@ const KISI_KOKLERI = ["iki(?=\\s)", "üç(?=\\s)", "köpe[kğ]", "kedi", "kurt(?
 /** Eski cümlede olup yenisinde olmayan ilk kişi ya da sayı; hepsi duruyorsa "". */
 export const kisisiDusen = (eski, yeni) => KISI_KOKLERI.map((r) => kucuk(eski).match(r)?.[0]).find((x, i) => x && !KISI_KOKLERI[i].test(kucuk(yeni))) || "";
 
-export const MANTIK_KURALLARI = [devKaldiran, DEV_YUK, YUK_ALETI, sariliUcan, KUS_TR, KANAT_SARAN, KUS_UCAR, IYILESIR, String(eldeYonsuz), EL_ISI_YONU, YER_DEGISTIREN, KISITLI, kimyasalli, ZEHIR, KATILAN, YENEN, KATAR, ONLEYEN, kirilanEsya, JSON.stringify(KIRAR.map(String)), ONARIR, BOZUK, PARCA, BASKASI, geriGelen, parcaPlani, RENK, MALZEME, KIRILMAZ, sorulupGorunmeyen, JSON.stringify(ISLER), MECAZ, ATAR, sonukLamba, SONUK, yananLamba, YAKAR, kamerasiz, KAMERALI, ipliksiz, DIKIS_IPLIGI, hayvanEsyasi, HAYVANIN, HAYVAN_ESYASI, hayvanKadraji, YERDEKI, YUKARIDA, ALCALDI, BEL_USTU, bacakKadraji, tarzKopyasiz, verilenParca, hayvaninAdi, yansiyanIsik, ISIK_VEREN, VURAN_ISIK, YAN_HAYVAN, ADSIZ_HAYVAN, PARCA_ADI, USTU, BAGLI, BEDENI, BASKASINA, yonsuzDuran, DURAN_YON, BACAK_ISI, BINEN, SUDA, guvertede, TEKNELI, TEKNE, GUVERTE, takiliCark, TAKILI, DONEN, yanindaOlan, UZAKTAKI, YAN_CANLILAR, CIFT_OLAY, YAN_INSAN, kisisiDusen].map(String);
+export const MANTIK_KURALLARI = [esyaninAdi, BOY_SIFATI, devKaldiran, DEV_YUK, YUK_ALETI, sariliUcan, KUS_TR, KANAT_SARAN, KUS_UCAR, IYILESIR, String(eldeYonsuz), EL_ISI_YONU, YER_DEGISTIREN, KISITLI, kimyasalli, ZEHIR, KATILAN, YENEN, KATAR, ONLEYEN, kirilanEsya, JSON.stringify(KIRAR.map(String)), ONARIR, BOZUK, PARCA, BASKASI, geriGelen, parcaPlani, RENK, MALZEME, KIRILMAZ, sorulupGorunmeyen, JSON.stringify(ISLER), MECAZ, ATAR, sonukLamba, SONUK, yananLamba, YAKAR, kamerasiz, KAMERALI, ipliksiz, DIKIS_IPLIGI, hayvanEsyasi, HAYVANIN, HAYVAN_ESYASI, hayvanKadraji, YERDEKI, YUKARIDA, ALCALDI, BEL_USTU, bacakKadraji, tarzKopyasiz, verilenParca, hayvaninAdi, yansiyanIsik, ISIK_VEREN, VURAN_ISIK, YAN_HAYVAN, ADSIZ_HAYVAN, PARCA_ADI, USTU, BAGLI, BEDENI, BASKASINA, yonsuzDuran, DURAN_YON, BACAK_ISI, BINEN, SUDA, guvertede, TEKNELI, TEKNE, GUVERTE, takiliCark, TAKILI, DONEN, yanindaOlan, UZAKTAKI, YAN_CANLILAR, CIFT_OLAY, YAN_INSAN, kisisiDusen].map(String);
