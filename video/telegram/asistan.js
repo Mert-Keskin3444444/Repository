@@ -27,6 +27,8 @@ import { ALANLAR, asamaYazisi, basariliMi, duzenlemeYaniti, hesap, kanalOku, kis
 import { ayarMetni, metindenAyar, komutKodu } from "./otopilot.js";
 import { kayitliSesler } from "./sesim.js";
 import { araOku, sessizAdi } from "./sessiz.js";
+import { gorselSozu } from "./ekran_yardim.js";
+import { defterMetni, onarimSozu } from "./onarim.js";
 import { bilemedi, dersMetni, dersOku, ogren } from "./ogren.js";
 import { onundekiMetni } from "./onundeki.js";
 import { celisir, harfDuzelt, KUYRUKTAKI, ORNEK_SOZLER, sadele, SON, SON_ISTENEN, SON_YT, sozMetni, yaziyiAc } from "./soz_defteri.js";
@@ -1183,6 +1185,8 @@ function kisaYanit(metin, gecmis) {
 /** Açılacak ekranın ya da kapatılacak ayarın komutu; söz kısa ve açık değilse "". */
 async function kisaYol(o, metin, gecmis) {
   const x = metin.toLocaleLowerCase("tr").replace(/[^\p{L}\d]+/gu, " ").trim();
+  const onar = o.env.YETKI || o.env.ILETILDI ? "" : onarimSozu(metin); // "burdaki yapamadıklarından bahsediyorum": hangileri olduğu defterinde yazıyor
+  if (onar) return onar;
   if (x.length < 80 && /(?:yaklaşan|s[ıi]radaki|hangi)\s(?:bayram|özel gün|kandil).*(?:var|göster|ne zaman)|(?:bayram|özel gün)(?:lar|ler)?\s(?:seyran\s)?(?:neler|ne)\svar/.test(x)) return "/gunler";
   const kapanan = x.length < 100 && kapatDiyor(x) && !/sahne|hik[aâ]ye|(?:bu|şu|son|o) video/.test(x) && AYARLAR[yakinAyar(x)];
   if (kapanan && kapanan.degerler.includes("kapat")) return `${kapanan.komut} kapat`;
@@ -1274,6 +1278,11 @@ export async function asistanYanitla(o, yazi) {
     await sohbeteYaz(`(ekran açıldı: ${kestirme})`);
     return true;
   }
+  const gorsel = await gorselSozu(o, metin, gecmis).catch(() => "");
+  if (gorsel) {
+    await sohbeteYaz(gorsel);
+    return true;
+  }
   const dusunmeSonu = Date.now() + DUSUNME_MS;
   const d = await durumOku(o);
   const tools = araclar(Object.keys(a.TARZLAR));
@@ -1293,7 +1302,7 @@ export async function asistanYanitla(o, yazi) {
   // Aynı söze ikinci kez takılmasın: benzer sözün dersi, eski mesajlardan önce gelir. Son iki mesaj ve yazının kendisi dersten önemlidir.
   const acikMetin = yaziyiAc(metin) || metin; // model çözemezse ekran "kyrk" değil "kuyruk" diye aranır
   // Üçü de yalnız bu mesaj için eklenir, önemlisi önce: önündeki video, kendi sözünden öğrenilen ders, söz defterindeki benzerler.
-  const ekler = env.YETKI ? [] : [await onundekiMetni(env, d, env.YANITLANAN || kisaYanit(metin, gecmis)).catch(() => ""), dersMetni({ dersler: (await dersOku(o).catch(() => ({ dersler: [] }))).dersler.filter((x) => !x.kendi || !celisir(x)) }, metin), sozMetni(metin)].filter(Boolean);
+  const ekler = env.YETKI ? [] : [await onundekiMetni(env, d, env.YANITLANAN || kisaYanit(metin, gecmis)).catch(() => ""), dersMetni({ dersler: (await dersOku(o).catch(() => ({ dersler: [] }))).dersler.filter((x) => !x.kendi || !celisir(x)) }, metin), await defterMetni(env, metin).catch(() => ""), sozMetni(metin)].filter(Boolean);
   let harf = sabit + istek.content.length + ekler.join("").length + onceki.reduce((t, m) => t + m.content.length, 0);
   while (onceki.length > 2 && harf > ISTEK_HARF) harf -= onceki.shift().content.length; // en eskisi düşer
   while (ekler.length && harf > ISTEK_HARF) harf -= ekler.pop().length;

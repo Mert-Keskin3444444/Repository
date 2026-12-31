@@ -7,6 +7,7 @@ import { rmSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { alistirma } from "./alistirma.mjs";
 import { kendiOnarimlari } from "./ders.mjs";
+import { elleBitenler } from "./elle_biten.mjs";
 import { fikirBul, istekYap } from "./gelistir.mjs";
 import { ayniHata, dosyalariOku, hataOnar, kopyada, oynat, testEt } from "./is.mjs";
 import { KENDI_DOSYA } from "./kapi.mjs";
@@ -157,13 +158,13 @@ async function isle(k, tur, calis) {
   await sonuc(k.imza, "deneniyor", { ...(k.yeni && { yeni: k.yeni }), sessiz });
   const testler = (yeni) => testEt(DEPO, yeni);
   let dolu = false; // günün yapay zekâ hakkı bittiyse iş yarına kalır
-  const kendi = Boolean(k.yeni || k.kendi);
+  const ozelDegil = Boolean(k.yeni || k.kendi), kendi = ozelDegil && !k.istendi; // istendi: Mert "yapamadıklarını yap" dedi, artık onun işidir
   // Daha güçlü ama hakkı az olan model: gece yeniden denenen işe ve Mert'in gördüğü işin son denemesine.
   const sor = async (mesajlar, { son, ...secenek } = {}) => { const y = await yapayZeka(mesajlar, { ...secenek, kendi, ...(!secenek.yargic && !secenek.uzun && (k.gece || (son && !kendi)) && { guclu: true }) }); dolu ||= Boolean(y.dolu); return y; };
   const s = await calis({ dosyalar: dosyalariOku(`${DEPO}video/telegram`), sor, testler, eski: k.nedenler || [], onarimlar: kendiOnarimlari(DEPO) });
   console.log(`${tur}: ${s.durum}, ${s.denemeler.length + (s.durum === "onarildi")} deneme`);
   const nedenler = s.denemeler.map((d) => String(d.neden).slice(0, 250));
-  if (kendi) for (const x of [s.not, ...nedenler]) console.log(`  ${x}`); // kendi bulduğu iş yalnız örnek kayıttan yazılır, özel bir şey taşımaz
+  if (ozelDegil) for (const x of [s.not, ...nedenler]) console.log(`  ${x}`); // kendi bulduğu iş yalnız örnek kayıttan yazılır, özel bir şey taşımaz
   if (s.durum === "ertele") return sonuc(k.imza, kendi || k.gece ? "birakildi" : "yeni", { not: "Yapay zekâ yanıt vermedi, yeniden deneyeceğim.", dolu, ...((kendi || k.gece) && { yine: "bekler" }) });
   if (s.duzelmis && (k.gece || sessiz)) return sonuc(k.imza, "duzelmis", { not: "Bu hata artık çıkmıyor." });
   if (s.durum !== "onarildi") return sonuc(k.imza, "birakildi", { not: s.not, nedenler, beceri: BECERI, sessiz, ...(s.yine && { yine: "denendi" }) });
@@ -185,7 +186,12 @@ if (!durum) {
 console.log(durum.tetik ? "Bot onarıcıyı kendisi de başlatabiliyor." : "Botta GitHub anahtarı yok: onarıcı yalnız zamanlayıcıyla başlar.");
 for (const x of durum.raporYazisi || []) console.log(x); // yalnız sayılar ve kusur türleri: Mert'in sözü buraya gelmez
 await depoyuUyanikTut();
-const { defter, kapali, geri, uretiyor, zevk } = durum;
+const { kapali, geri, uretiyor, zevk } = durum;
+let { defter } = durum;
+for (const x of elleBitenler(defter)) {
+  if (await sonuc(x.imza, x.durum, { not: x.not })) console.log("Elle bitirilen bir iş defterde kapatıldı.");
+  defter = defter.filter((k) => k.imza !== x.imza);
+}
 const simdi = Date.now();
 const bugunku = defter.filter((k) => k.degisti > simdi - GUN && ["onarildi", "birakildi", "geri_alindi"].includes(k.durum)).length;
 const sirada = (k) => k.durum === "yeni" || (k.durum === "deneniyor" && simdi - k.degisti > YARIM_MS);
@@ -224,7 +230,7 @@ else if (hata?.tara) {
   const r = await uc(`/onarim/kaset?imza=${yanlis.imza}`).catch(() => null);
   const kaset = r?.ok ? await r.json() : ornekKaset({ dokun: yanlis.ekran }); // kaydı alınamayan ekranın yanlışı örnek kayıtla aranır
   await isle(yanlis, "yanlis", (x) => yanlisOnar({ ...x, kaset, istek: yanlis.istek }));
-} else if (istek) await isle(istek, istek.kendi ? "fikir" : "istek", (x) => istekYap({ ...x, istek: istek.istek, parca: Boolean(istek.parca || istek.kendi), fikir: Boolean(istek.kendi) }));
+} else if (istek) await isle(istek, istek.kendi ? "fikir" : "istek", (x) => istekYap({ ...x, istek: istek.kendi ? istek.istek.replace(/<\/?[a-z]+>/gi, "") : istek.istek, parca: Boolean(istek.parca || istek.kendi), fikir: Boolean(istek.kendi) }));
 else if (eskiden) {
   console.log("Yeni öğrendiğimle, eskiden bıraktığım bir hataya yeniden bakıyorum.");
   const kaset = eskiden.tara ? await yenidenBul(dosyalariOku(`${DEPO}video/telegram`), eskiden.tara) : await uc(`/onarim/kaset?imza=${eskiden.imza}`).then((r) => (r.ok ? r.json() : null)).catch(() => null);

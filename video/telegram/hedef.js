@@ -82,7 +82,7 @@ function kalanGun(h, hedef, gunluk, simdi) {
   return n > 730 ? "bu hızla iki yıldan uzun" : n > 60 ? `bu hızla yaklaşık ${Math.round(n / 30)} ay` : `bu hızla yaklaşık ${n} gün`;
 }
 
-const satir = (ikon, n, hedef, ne, ek = "") => (n >= hedef ? `✅ ${say(n)} ${ne}` : `${ikon} <b>${say(n)}</b> / ${say(hedef)} ${ne}\n${cubuk(n / hedef)} %${yuzde(n, hedef)}${ek ? ` • ${ek}` : ""}`);
+const satir = (ikon, n, hedef, ne, ek = "", birim = "") => (n >= hedef ? `✅ ${say(n)} ${ne}` : `${ikon} <b>${say(n)}</b> / ${say(hedef)} ${ne}\n${cubuk(n / hedef)} %${yuzde(n, hedef)}${birim ? ` • Kalan: ${say(hedef - n)} ${birim}` : ""}${ek ? ` • ${ek}` : ""}`);
 
 async function ekran(o, h) {
   const tuslar = [[dugme("🏅 Karne", "/karne"), dugme("📊 İstatistik", "/istatistik")], [dugme("🔄 Yenile", "/kazanc yenile"), ANA]];
@@ -96,7 +96,7 @@ async function ekran(o, h) {
     if (b.video) s.push(h.video >= b.video ? "✅ Son 90 günde 3 video" : `🎬 Son 90 günde <b>${h.video}</b> / ${b.video} video`);
     if (izlenmeTamam(h, b)) s.push(h.shorts >= b.shorts ? `✅ ${say(h.shorts)} Shorts izlenmesi` : `✅ ${say(h.saat)} saat izlenme`);
     else {
-      s.push("", "Ve şu ikisinden biri:", satir("📱", h.shorts, b.shorts, `${h.yaklasik ? "izlenme" : "Shorts izlenmesi"}, 90 günde`), satir("⏱", h.saat, b.saat, "saat uzun video izlenmesi, bir yılda"));
+      s.push("", "Ve şu ikisinden biri:", satir("📱", h.shorts, b.shorts, `${h.yaklasik ? "izlenme" : "Shorts izlenmesi"}, 90 günde`, "", "izlenme"), satir("⏱", h.saat, b.saat, "saat uzun video izlenmesi, bir yılda", "", "saat"));
       const hafta = gunluk.find((x) => x.gun === gun(simdi - 7 * GUN)), bugun = gunluk.find((x) => x.gun === gun(simdi));
       const gunde = hafta && bugun ? Math.max(0, Math.round((bugun.izlenme - hafta.izlenme) / 7)) : Math.round(h.shorts / 90);
       if (yuzde(h.shorts, b.shorts) >= yuzde(h.saat, b.saat)) s.push("", `💡 Kısa yolun Shorts: günde <b>${say(Math.ceil(b.shorts / 90))}</b> izlenme gerekiyor, ${hafta && bugun ? "son 7 günde" : "son 90 günde"} günde ${say(gunde)} aldın.`);

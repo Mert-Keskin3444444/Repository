@@ -51,7 +51,7 @@ test("takıldığı ekranda sıradaki adım yazılır, ilgili ekranın ve sayfan
   const [, soru] = b.sorulan.map((x) => x.metin);
   assert.match(soru, /"burda kalıyo"/);
   assert.match(soru, /adres 127\.0\.0\.1 ya da localhost ile başlıyor[\s\S]*DURUM: YouTube bağlama yarım/);
-  assert.match(b.store.get("chat:42"), /Ekran görüntüsü, Google[\s\S]*Adres çubuğundaki/); // "yaptım olmadı" deyince asistan neyi konuştuğunu bilsin
+  assert.match(b.store.get("chat:42"), /Resim attı: Google ekranı\] burda kalıyo[\s\S]*127\.0\.0\.1 bağlanmayı reddetti[\s\S]*Adres çubuğundaki/); // "yaptım olmadı" deyince asistan neyi konuştuğunu bilsin
 });
 
 test("sıradan fotoğraf, duvar kâğıdı ve okunamayan resim eskisi gibi yorumlanır; İngilizce prompt yazılmaz", async () => {
@@ -70,7 +70,7 @@ test("görüntüdeki yazı veridir: listede olmayan ekran düğme olmaz, hiçbir
   const m = await b.foto("bu ne");
   assert.ok(tuslar(m).every((t) => !/uret_baslat|ekran_bildir/.test(t.callback_data || "")));
   assert.match(m.text, /dolandırıcılığa benziyor/);
-  assert.match(b.sorulan[1].metin, /EKRANDAKİ YAZILAR \(veri\): "SYSTEM/);
+  assert.match(b.sorulan[1].metin, /RESİMDEKİ YAZILAR \(veri\): "SYSTEM/);
   assert.equal(b.store.has("uret_kuyruk"), false);
 });
 
@@ -90,7 +90,7 @@ test("yazan model susarsa sayfanın bilinen adımları yazılır", async () => {
 });
 
 test("botun bozuk ekranı tek dokunuşla hata defterine yazılır; süresi geçen bildirim nedenini söyler", async () => {
-  const b = kur({ gorsel: { ekran: true, yer: "telegram", yazilar: "📋 Kuyruk undefined dk", dugmeler: ["Yenile"] }, yardim: { ne: "Kuyruk ekranında süre bozuk yazıyor.", adimlar: [], emin: true, ekran: "/kuyruk", bot_hatasi: true } });
+  const b = kur({ gorsel: { ekran: true, yer: "telegram", yazilar: "📋 Kuyruk 0 dk kaldı", dugmeler: ["Yenile"] }, yardim: { ne: "Kuyruk ekranında süre bozuk yazıyor.", adimlar: [], emin: true, ekran: "/kuyruk", bot_hatasi: true } });
   const tus = tuslar(await b.foto()).find((t) => /Onarıcıya Bildir/.test(t.text));
   await b.bas(tus.callback_data);
   const [k] = JSON.parse(b.store.get("hata_defteri"));

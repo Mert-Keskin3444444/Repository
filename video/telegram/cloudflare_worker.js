@@ -6383,7 +6383,9 @@ async function guncellemeIsle(hamEnv, update) {
   const yetki = await yetkisi(hamEnv, chatId);
   if (yetki === false) return; // kapıdan geçmeyen ya da yazar beklerken key'i kapanan biri
   const yanitlanan = !cb && msg?.reply_to_message?.text; // asistan neye yanıt verildiğini bilsin
-  const env = kaydet(yetki || yanitlanan ? { ...hamEnv, ...(yetki && { YETKI: yetki }), ...(yanitlanan && { YANITLANAN: yanitlanan }) } : hamEnv, "mesaj", update);
+  const asil = !cb && String(msg?.reply_to_message?.from?.id) === String(chatId) && msg.reply_to_message, resmi = asil && asil.photo?.at(-1); // Mert kendi attığı resme yanıt verdi
+  const ek = { ...(yetki && { YETKI: yetki }), ...(yanitlanan && { YANITLANAN: yanitlanan }), ...(resmi && { YANITLANAN_RESIM: { dosya: resmi.file_id, mesaj: asil.message_id } }), ...(!cb && msg?.forward_origin && { ILETILDI: true }) };
+  const env = kaydet(Object.keys(ek).length ? { ...hamEnv, ...ek } : hamEnv, "mesaj", update);
   // Senaryo yazan komut 30 saniyeye sığmaz: yazara gider, yazar yoksa burada çalışır.
   const yazdir = async (komut) => (await yazaraVer(env, komut, { message: { text: komut, from: msg.from, chat: msg.chat } })) || runCommand(komut, env, chatId, null);
   // Bir isteme verilen yanıt, yazılı ya da sesli, komut veya sohbet değil o istemin cevabıdır.
@@ -6442,7 +6444,7 @@ async function guncellemeIsle(hamEnv, update) {
         await yazdir(foto.id ? `/${tanitim ? "tanitim" : "foto"} yap ${foto.id}` : "/foto dosya");
         return;
       }
-      if (await ekranYardimi(panelOrtami(env, chatId), { dosya: bestId, yazi: String(caption || "").trim(), foto: foto.id })) return;
+      if (await ekranYardimi(panelOrtami(env, chatId), { dosya: bestId, yazi: String(caption || "").trim(), foto: foto.id, mesaj: msg.message_id })) return;
       const reply = await analyzeTelegramPhoto(env, bestId, caption, chatId);
       await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, null, reply, foto.id && { inline_keyboard: [[kahramanTusu(foto.id)], [tanitimTusu(foto.id)]] });
     } else if (!cb && (await muzigimYaniti(panelOrtami(env, chatId), msg))) {
