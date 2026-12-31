@@ -4,7 +4,8 @@
   python video/runpod/kalite_kiyas.py --prompt prompt.txt --klasor /workspace/deney/kiyas --dikey
 
 Kollar: kandinsky (Kandinsky 6.0 Pro Distill, bugünkü üretim), kandinsky576 ve kandinsky720 (aynı model, 1,4 ve 2,2 kat piksel; süresi ve yüzlerin
-netliği için, yalnız istenince: --kollar kandinsky,kandinsky576,kandinsky720), wan30 (yedek model), yuz (wan30 + yüz onarımı), wan50 (Wan'ın kendi adım sayısı).
+netliği için), kandinsky16 (aynı model 16 bitlik ağ ve FlashAttention 3 ile, yalnız H100: yapımcısı parçayı 88 sn'de çiziyor; ayrı ortam ve
+~58 GB ağırlık indirir). Son üçü yalnız istenince: --kollar kandinsky,kandinsky16,kandinsky576,kandinsky720. wan30 (yedek model), yuz (wan30 + yüz onarımı), wan50 (Wan'ın kendi adım sayısı).
 wan30 ile yuz tek çizimden çıkar. Biten kol atlanır, düşen kol ötekileri durdurmaz. Süreler ve bellek <klasor>/sonuc.json'da, yan yana videolar
 <klasor>/yanyana_N.mp4'tedir. Kuyruğa, yayına ve üretim ayarlarına dokunmaz.
 """
@@ -24,7 +25,8 @@ sys.path.insert(0, str(BURASI.parent))
 import otonom_kandinsky  # noqa: E402
 import otonom_uretim as uretim  # noqa: E402
 
-ALAN = {"kandinsky": 0, "kandinsky576": 576 * 1024, "kandinsky720": 720 * 1280}
+ALAN = {"kandinsky": 0, "kandinsky16": 0, "kandinsky576": 576 * 1024, "kandinsky720": 720 * 1280}
+INT8, DIZIN = otonom_kandinsky.AYAR, otonom_kandinsky.DIZIN          # üretimin ayarı ve ortamı
 KOLLAR = ("wan30", "yuz", "wan50", *ALAN)
 
 
@@ -59,7 +61,11 @@ def wan(kol: str, prompt: str, kareler: str, a) -> dict:
 def kandinsky(prompt: str, kareler: str, a, kol: str = "kandinsky") -> dict:
     hedef = a.klasor / kol
     hedef.mkdir(exist_ok=True)
-    os.environ["MERT_KANDINSKY_ALAN"] = str(ALAN[kol])          # parçaların adına da girer; çizen program ortamı devralır
+    onalti = kol == "kandinsky16"
+    # Alan ve ayar parçaların adına da girer; çizen program ortamı devralır
+    os.environ |= {"MERT_KANDINSKY_ALAN": str(ALAN[kol]), "MERT_KANDINSKY_AYAR": "h100,pro-distill" if onalti else ",".join(INT8),
+                   "KANDINSKY_EKLER": "hopper" if onalti else "consumer int8", "KANDINSKY_DIZIN": DIZIN + "-h100" * onalti}
+    otonom_kandinsky.AYAR, otonom_kandinsky.DIZIN = tuple(os.environ["MERT_KANDINSKY_AYAR"].split(",")), os.environ["KANDINSKY_DIZIN"]
     rc, cikti = calistir(["bash", str(BURASI / "kandinsky_kurulum.sh")], 5400, otonom_kandinsky.ORTAM, hedef / "kurulum.txt")
     if rc:
         return {"rc": rc, "ozet": f"kurulum: {cikti[-400:]}", "parcalar": []}

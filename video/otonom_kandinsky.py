@@ -27,7 +27,7 @@ from pathlib import Path
 DIZIN = os.environ.get("KANDINSKY_DIZIN", "/workspace/apps/kandinsky-6")
 EV = os.environ.get("KANDINSKY_HOME", "/workspace/hf/kandinsky")
 ORTAM = {"KANDINSKY_HOME": EV, "HF_HOME": "/workspace/hf", "TORCHINDUCTOR_CACHE_DIR": "/workspace/cache/inductor_kandinsky"}
-AYAR = ("rtx-4090", "pro-distill", "int8")
+AYAR = tuple((os.environ.get("MERT_KANDINSKY_AYAR") or "rtx-4090,pro-distill,int8").split(","))     # başkasını yalnız kalite_kiyas verir
 # Resimden video için eğitilen yol. Varsayılanında damıtılmış model resmi yok sayıp metinden çizer.
 RESIM_YOLU = "tail_cond_first_frame"
 # Kandinsky zaten gerçek hızda oynar. Wan için yazılan "kamera eylemle gider" sözü onda kamerayı gezdirip mekânı yeniden çizdiriyordu.
@@ -317,8 +317,8 @@ def boru_hatti():
                                  "beautifier": cfg.beautifier.model_copy(update={"name": "none"})})
     pipe = factory._build_pipeline(cfg, "cuda", None, offload_strategy="module")
     pipe.max_area = cizim_alani() or pipe.max_area
-    # İkinci deneme (derlemesiz) belleği en az kullanan yoldur: orada bol kartta da her ağ işi bitince iner
-    otonom_kandinsky_hiz.geri_yazma(pipe, kartta_kal=os.environ.get("KANDINSKY_DERLE", "1") != "0" and bol_yer())
+    # İkinci deneme (derlemesiz) belleği en az kullanan yoldur: orada bol kartta da her ağ işi bitince iner. 16 bitlik ağ (58 GB) hep iner.
+    otonom_kandinsky_hiz.geri_yazma(pipe, kartta_kal="int8" in AYAR and os.environ.get("KANDINSKY_DERLE", "1") != "0" and bol_yer())
     return pipe
 
 
