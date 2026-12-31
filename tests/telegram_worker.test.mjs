@@ -1,7 +1,7 @@
 // Telegram Worker uçtan uca testleri: gerçek fetch() girişi, sahte Telegram/RunPod/Groq/YouTube.
 import "./ozelliksiz.mjs";
 import { dayanikliKv } from "../video/telegram/kv.js";
-import { DOGA_ANLARI, HAMLELER, tarzTohumu, tohumKonu } from "../video/telegram/konu.js";
+import { DOGA_ANLARI, HAMLELER, tarzTohumu, tohumKonu, TOHUMLAR } from "../video/telegram/konu.js";
 import assert from "node:assert/strict";
 import { createHash, createHmac } from "node:crypto";
 import { existsSync } from "node:fs";
@@ -2827,6 +2827,26 @@ test("konu tohumlarının her birleşimi çekilebilir bir olaydır; doğa belges
   const doga = tarzTohumu("doga");
   assert.ok(DOGA_ANLARI.some((x) => doga.toLocaleLowerCase("tr") === `${x}.`), doga);
   assert.match(tarzTohumu("fener"), /^Küçük robot Pıt, /);
+  // "Genç bir postacı, eski bir saat kulesinin tepesinde ürküp kaçan beyaz bir atı sakinleştirmeye çalışıyor" (31 Aralık): olay yalnız geçebileceği yerde geçer.
+  for (const [kisiler, yerler, olaylar] of TOHUMLAR) {
+    let toplam = 0;
+    for (const [olay, nerede, ister = 0] of olaylar)
+      for (const y of nerede.split(" ")) {
+        const uyan = kisiler.filter(([, g, degil = ""]) => g >= ister && !degil.split(" ").includes(y));
+        assert.ok(yerler[y] && uyan.length > 4, `${olay} / ${y}`);
+        toplam += uyan.length;
+      }
+    for (const [ad, , degil = ""] of kisiler) for (const y of degil.split(" ").filter(Boolean)) assert.ok(yerler[y], `${ad} / ${y}`);
+    for (const y of Object.keys(yerler)) assert.ok(olaylar.some((x) => x[1].split(" ").includes(y)), y);
+    assert.ok(toplam > 1800, String(toplam));
+  }
+  // Çocuk ağır yük kaldırmaz, dizboyu robotun paltosu ve şapkası yoktur.
+  for (let i = 0; i < 400; i++) {
+    const x = tohumKonu(), pit = tarzTohumu("fener");
+    if (/çoban kızı|çırağı/.test(x)) assert.doesNotMatch(x, /piyano|fıçı|at arabası|devrilmiş ağaç|bronz çan/, x);
+    assert.doesNotMatch(pit, /palto|şapka|piyano|kalas/, pit);
+    assert.doesNotMatch(x, /kulesinin tepesinde[^.]*(?:\bat[ıi]|araba|eşe[kğ])/, x);
+  }
   assert.equal(new Set(HAMLELER).size, HAMLELER.length);
 });
 

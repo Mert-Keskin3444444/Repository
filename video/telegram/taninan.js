@@ -225,7 +225,7 @@ export const CAGLAR = [
   ["(?:einstein|aynştayn)", '1945 Amerika\'sı: kara tahta, tebeşir, kitap yığınlı ahşap masa, masa lambası. Bilgin "an elderly man with wild white hair, a thick gray mustache, a soft gray sweater and loose brown trousers"; bilgisayar, beyaz tahta yok; tahtadaki yazı okunmaz', TARIH],
   ["(?:van gogh)", '1888 güney Fransa: sarı buğday tarlası, ayçiçekleri, ahşap taşınır şövale, boya tüpleri. Ressam "a thin man in his 30s with short red hair, a short red beard, a yellow straw hat and a worn blue work jacket"; kulağı ve yarası gösterilmez', TARIH],
   ["(?:diyojen(?! adlı)|diogenes)", 'antik Yunan kenti: mermer sütunlu meydan, taş döşeme, sert güneş. Filozof "a thin elderly man with a long tangled gray beard, bare feet and a single worn brown cloth around his body"; evi yana yatırılmış, insan boyunda pişmiş toprak küptür; tahta fıçı, cam, kâğıt yok', TARIH],
-  ["(?:büyük iskender|iskender(?=.*(?:bukefalos|pers|ordu|diyojen|makedon)))", 'antik çağ, Makedonya: tunç göğüs zırhı, kırmızı kısa pelerin, uzun mızrak. İskender "a young man with wavy golden-brown hair, no beard, and a red cloak", çocuksa on iki yaşında, beyaz tunikli; atı iri ve simsiyahtır, üzengi yok', TARIH],
+  ["(?:büyük iskender|iskender(?=.*(?:bukefalos|pers|ordu|diyojen|makedon)))", 'antik çağ, Makedonya: tunç göğüs zırhı, kırmızı kısa pelerin, uzun mızrak. İskender "a young man with wavy golden-brown hair, no beard, a bronze breastplate and a short red cloak", çocuksa on iki yaşında, beyaz tunikli; atı iri ve simsiyahtır, üzengi yok', TARIH],
   ["(?:sokrates|platon(?!ik)|aristo(?!krat)|pisagor|hipokrat(?! yemin)|homeros)", 'antik Yunan kenti: beyaz tunik ve omuza atılan yün kumaş, deri sandalet, mermer sütunlu avlu, balmumu tablet, zeytin ağacı. Bilge "an elderly man with a full white beard, a bald forehead and a plain cream wool cloth over one shoulder"; kâğıt, gözlük yok', TARIH],
   ["(?:hannibal(?=.*(?:\\bfil|alp|roma|kartaca|dağ|ordu)))", 'antik çağ, Alp dağları: karlı dar geçit, savaş filleri, yün pelerin, tunç miğfer, yuvarlak kalkan, mızrak. Komutan "a man in his 30s with a short dark curly beard, a bronze breastplate and a dark red wool cloak"; barut, üzengi yok', TARIH],
   ["(?:midas(?! ?(?:oto|stand|anıt)))", 'antik Frigya sarayı: taş temel, ahşap sütun, desenli yün halı, toprak kap. Kral "a stout man in his 50s with a curly gray beard, a thin gold crown and a long purple robe"; altına dönen eşya parlak sarı metaldir, biçimi aynı kalır, insan altına dönmez', "Konu bilinen bir efsanedir: efsanenin bilinen yanı ve sonu değişmez."],
@@ -346,6 +346,17 @@ const HAYVANIN_ADI = /(?<!\p{L})(?:köpe[kğ]|kedi|papağan|tavşan|kuş|eşe[k�
 const HAYVANA_KONAN = /^(?:einstein|beethoven|mozart|newton|edison|galile\p{L}*|tesla|darwin|(?:jül )?sezar|kleopatra|napolyon|sokrates|platon|aristo|diyojen|leonardo da vinci|da vinci|midas|titanik|barbaros|robin hood)(?!['\p{L}])/u;
 const YADIGAR = /^(?:(?![dt][ae]).{2}(?:\s+(?:altın|eski|taş|tunç|kayıp|gizli))?\s+(?:tablet|mezar|hazine|heykel|sikke|çömlek|vazo|yüzü[kğ]|kılı[cç]|sandı[kğ]|kita[bp]|harita|mektu[bp]|köprü|çeşme|han|hamam|konak|konağ|kalkan|para)\p{L}*|.{2}\s+(?:yap|yaz|dik|bırak|göm|sakla|doku|oy)\p{L}*(?:[ıiuü]|an|en)\s+\p{L}+)\s+(?:bul|onar|sat|ara(?!b)|tamir|restore|çal|kazı)\p{L}*/u;
 const KALMA = /(?<!\p{L})(?:adlı|adında|isimli|lakaplı|kalma|kalan|kalmış|mezunu|bulun(?:an|du|uyor)|tarzı|stili|mutfağı|yemekleri|müzesi|müzede|müzeye|kazı(?:da|sı|cı)|arkeolog|turist|harabe|kalıntı|antika\p{L}*|torunu|hakkında|anlat\p{L}*|dizisi|film(?:inde|inin|i\s+çek)\p{L}*|kostüm\p{L}*|parti(?:si|sinde)|temalı|marşı|motifi|kaset\p{L}*|plak\p{L}*|nostalji\p{L}*|muhtar\p{L}*|müziği|müzikleri|şarkıları|şarkısı)(?!\p{L})/u;
+// "Diyojen Büyük İskender'e gölge etme diyor" (194. deneme): yalnız ilk bilinen kişinin görünüşü istenmişti, İskender kısa siyah saçlı sıradan bir asker çizildi.
+const KISI_TARIFI = /"(an?\s(?:[^"](?!\bdonkey\b|\bhorse\b))*?\b(?:man|woman|boy|girl)\b[^"]*)"/;
+/** Konuda ikinci bir bilinen kişi: { ad, tarif }; yoksa null. ilk: cagi'nin seçtiği satır. */
+const oburUnlu = (konu, ilk) => {
+  const k = kucuk(konu);
+  for (const x of CAGLAR) {
+    const m = x !== ilk && k.match(x[0]), t = m && String(x[1]).match(KISI_TARIFI)?.[1];
+    if (t && !BENZEYEN.test(k.slice(m.index + m[0].length)) && !YADIGAR.test(k.slice(m.index + m[0].length - 2))) return { ad: m[0], tarif: t };
+  }
+  return null;
+};
 /** Konuda adı geçen bilinen kişi, masal ya da çağ: { gorunum, hikaye }; yoksa null. */
 export const cagi = (konu) => {
   const k = taninanOlay(konu)?.cag || kucuk(konu), bilinen = Boolean(taninanOlay(konu)), kilik = !bilinen && BUGUNKU.test(k);
@@ -353,7 +364,17 @@ export const cagi = (konu) => {
   const satir = CAGLAR.find(([r]) => { const m = k.match(r); return m && (bilinen || !BENZEYEN.test(k.slice(m.index + m[0].length)) && !YADIGAR.test(k.slice(m.index + m[0].length - 2)) && !(HAYVANIN_ADI.test(k.slice(0, m.index)) && HAYVANA_KONAN.test(k.slice(m.index)))); }), yazili = satir?.[2] === DONEM && !KALMA.test(k), ad = (kilik && !yazili) || (satir?.[2] === DONEM && KALMA.test(k)) ? null : satir, bugun = !bilinen && !yazili && BUGUNDEN.test(k);
   // Bugünün içindeki masal kahramanı ("Nasreddin Hoca otobüse biniyor") görünüşünü korur, köyünü bırakır.
   const x = !ad || !bugun ? ad : [MASAL, HOCA].includes(ad[2]) && ad[1].includes('"') ? [ad[0], ad[1].replace(/[^"]*$/, ""), ""] : null, v = kilik || SANILAN.test(k) ? null : VARLIKLAR.find(([r]) => r.test(k));
-  return x || v ? { gorunum: [x?.[1], v?.[1]].filter(Boolean).join(". "), hikaye: x?.[2] || "", adli: Boolean(x) } : null;
+  const obur = x && ad === x ? oburUnlu(konu, satir) : null;
+  return x || v ? { gorunum: [x?.[1], obur && `Öteki kişi (${obur.ad}) "${obur.tarif}"`, v?.[1]].filter(Boolean).join(". "), hikaye: x?.[2] || "", adli: Boolean(x), ...(obur ? { iki: [String(x[1]).match(KISI_TARIFI)?.[1] || "", obur.tarif] } : {}) } : null;
+};
+const benzer = (tarif, ornek) => { const s = ornek.toLowerCase().match(/[a-z-]{4,}/g) || [], t = String(tarif || "").toLowerCase(); return s.filter((w) => t.includes(w)).length / Math.max(1, s.length); };
+/** İki bilinen kişinin filminde ikinci kişinin tarifi bilinen görünüşüdür: kahraman hangisine benziyorsa ikinci ötekidir. */
+export const ikinciUnlu = (p, konu = "") => {
+  const iki = p?.ikinci?.tarif ? cagi(konu)?.iki : null;
+  if (!iki) return p;
+  const [a, b] = iki, o = !a || benzer(p.karakter, a) >= benzer(p.karakter, b) ? b : a, disi = (x) => /\b(?:woman|girl)\b/i.test(x);
+  if (!o || benzer(p.karakter, o === b ? a || b : b) < 0.5 && a || !/\b(?:man|woman|boy|girl)\b/i.test(p.ikinci.tarif) || disi(o) !== disi(p.ikinci.tarif) || benzer(p.ikinci.tarif, o) >= 0.6) return p;
+  return { ...p, ikinci: { ...p.ikinci, tarif: o } };
 };
 /** Konunun geçtiği yıl: gerçek olayın dönemi ya da bilinen çağ ("1453 baharı", "16. yüzyıl", "eski Roma"); belli değilse null. */
 const ESKI_CAG = [[/tunç çağı|taş devri|eski (?:mısır|roma)|mö \d|antik/, 0], [/viking|ortaçağ/, 1000], [/bozkırı/, 1200], [/round white turban/, 1300], [/kaftan|eski japonya|sarıklı/, 1600], [/eski (?:anadolu|istanbul|bir avrupa)|wicker basket/, 1800], [/dönemin kalın yün üniforması/, 1940]];
@@ -524,6 +545,6 @@ const YASANMIS_SOZU = "Bu olay GERÇEKTEN YAŞANDI.";
 /** Rivayet, efsane ve fıkra "gerçekten yaşandı" diye anlatılmaz. */
 export const rivayetce = (metin, olay) => (olay?.rivayet ? metin.replace(YASANMIS_SOZU, `Bu, ${olay.rivayet}.`).replace("bu olay gerçekten yaşandı", `bu, ${olay.rivayet}`).replace("Bu hikâye gerçek bir olaydan esinlendi, görüntüler", `Kaynak: ${olay.rivayet}. Görüntüler`) : metin);
 
-export const TANINAN_IZI = [ADIYLA.map((x) => [x[0]?.ad, x[1], x[2]].join()).join(), SORULAN.join(), String(SORAN_SOZ), String(olayKonusu), ICATLAR.join(), String(icatsiz), String(cagDisiSoz), String(hamYil), String(cagYili), ESKI_CAG.join(), CAG_DISI.join(), MODERN, ARABA_KOLU, String(imle), String(imsiz), String(cagaCevir), ILK_ARABA, KOSEDE_TEKER, SURER, CEKIM, String(ilkAraba), String(cagaUygun), JSON.stringify(DIREKSIYON), String(cagaUygunHikaye), JSON.stringify(TANINANLAR.map((x) => [x.ad, x.olgular, String(x.kalip), String(x.serbest)])), CAGLAR.map(String).join(), String(KALMA), VARLIKLAR.map(String).join(), String(taninanOlay), String(SANILAN), String(BUGUNKU), String(BUGUNDEN), String(BENZEYEN), String(YADIGAR), String(HAYVANIN_ADI), String(HAYVANA_KONAN), String(KUTSAL), String(KUTSAL_ADI), String(ATATURK), String(gizliKisi), String(ONUN_ISI), String(SOZ_YAKISTIRAN), String(gizliGorunen), String(tanikli), YERLER.join(), String(yerGorunumu), OZGUN.join(), String(ekle), String(ozgunAd), String(cagSatiri), String(cagGorunumu), String(rivayetce)].join();
+export const TANINAN_IZI = [KISI_TARIFI, String(oburUnlu), String(ikinciUnlu), ADIYLA.map((x) => [x[0]?.ad, x[1], x[2]].join()).join(), SORULAN.join(), String(SORAN_SOZ), String(olayKonusu), ICATLAR.join(), String(icatsiz), String(cagDisiSoz), String(hamYil), String(cagYili), ESKI_CAG.join(), CAG_DISI.join(), MODERN, ARABA_KOLU, String(imle), String(imsiz), String(cagaCevir), ILK_ARABA, KOSEDE_TEKER, SURER, CEKIM, String(ilkAraba), String(cagaUygun), JSON.stringify(DIREKSIYON), String(cagaUygunHikaye), JSON.stringify(TANINANLAR.map((x) => [x.ad, x.olgular, String(x.kalip), String(x.serbest)])), CAGLAR.map(String).join(), String(KALMA), VARLIKLAR.map(String).join(), String(taninanOlay), String(SANILAN), String(BUGUNKU), String(BUGUNDEN), String(BENZEYEN), String(YADIGAR), String(HAYVANIN_ADI), String(HAYVANA_KONAN), String(KUTSAL), String(KUTSAL_ADI), String(ATATURK), String(gizliKisi), String(ONUN_ISI), String(SOZ_YAKISTIRAN), String(gizliGorunen), String(tanikli), YERLER.join(), String(yerGorunumu), OZGUN.join(), String(ekle), String(ozgunAd), String(cagSatiri), String(cagGorunumu), String(rivayetce)].join();
 /** Yazımı düzelten sözlük için (yazim.js). */
 export const OZGUN_ADLAR = () => OZGUN.map(([ad, r]) => `${ad} ${r.source.replace(/\\p\{L\}[*+]?|\\[a-z][*+]?|\(\?[:=!<]+/g, " ").replace(/\[[^\]]*\]\??/g, " ")}`).join(" ");
