@@ -32,7 +32,7 @@ import { yaziyiAc } from "./soz_defteri.js";
 import { gorunumKomutu, kapakGeldi, kapakZamanlayici, imzaYaniti } from "./gorunum.js";
 import { cizgiTohumu, GERCEKLIK, hamleCekirdegi, HAMLELER, KALIPLAR, karistir, tarzTohumu, tohumKonu } from "./konu.js";
 import { ayirtEden, gercekcilestir, GERCEKCILIK_KURALLARI, gercekciMi, gercekGok, gercekRenkli, giysiRengi, gokIstendi, gokMaddesi, sadeUfuk, tarzIsigi, ufuksuz, yeraltiGok, yuzIsigi } from "./gercekcilik.js";
-import { adiylaAnilan, yanOzelAdi, finaliKoru, elindekiNesne, buharsizNefes, duzgunTarif, yasliAdam, tekMalzeme, dinenHava, ipucuGecKalan, ipucuGorunmeyen, ipucuSatiri, izleneniCevir, esyaninAdi, geriGelen, bacakKadraji, tarzKopyasiz, tekMercek, yatanYer, sayiliCogul, dusmusHali, yonsuzDuran, kisitliKonu, yansiyanIsik, verilenParca, hayvaninAdi, guvertede, hayvanEsyasi, hayvanKadraji, ipliksiz, kamerasiz, kimyasalli, kirilanEsya, kisisiDusen, MANTIK_KURALLARI, parcaPlani, sonukLamba, devKaldiran, sariliUcan, sorulupGorunmeyen, takiliCark, yananLamba, yanindaOlan } from "./mantik.js";
+import { adiylaAnilan, yanOzelAdi, finaliKoru, tekElden, bosunaIceri, direksiyonda, surusSatiri, elindekiNesne, buharsizNefes, duzgunTarif, yasliAdam, tekMalzeme, dinenHava, ipucuGecKalan, ipucuGorunmeyen, ipucuSatiri, izleneniCevir, esyaninAdi, geriGelen, bacakKadraji, tarzKopyasiz, tekMercek, yatanYer, sayiliCogul, dusmusHali, yonsuzDuran, kisitliKonu, yansiyanIsik, verilenParca, hayvaninAdi, guvertede, hayvanEsyasi, hayvanKadraji, ipliksiz, kamerasiz, kimyasalli, kirilanEsya, kisisiDusen, MANTIK_KURALLARI, parcaPlani, sonukLamba, devKaldiran, sariliUcan, sorulupGorunmeyen, takiliCark, yananLamba, yanindaOlan } from "./mantik.js";
 import { CIZGI_DUNYASI, CIZGI_KONUSU, cizgiDunyasi, cizilenMi, dokuMaddesi, gorunumAnahtarlari, gorunumKurali, tarzAdaylari, tarzAgirligi, TARZLAR, turler, TURLER, turuOlur, yabanciDoku } from "./tarz.js";
 import { GERCEK_FINALI, GERCEK_KISI_YER, GERCEK_NOTU, GERCEK_SONU, GERCEK_SURE, gercekBasamak, gercekGorunum, gercekMetni, gercekOlay, gercekSorusu, olguyaUydur, siradakiOlaylar, uydurma } from "./gercek.js";
 import { takvimBildirimi, takvimKomutu } from "./takvim.js";
@@ -3002,7 +3002,7 @@ const heroKim = (kahraman) => {
     soz: l.slice(yil ? i - 2 : /^(?:yaşlı|ihtiyar|küçük|minik|ufak|genç)$/.test(once) ? i - 1 : i).join(" "),
   };
 };
-const YETISKIN_BAS = /^(an?\s+)((?:[\w-]+\s+){0,2}?)(man|woman)\b(?:\s+in\s+(?:his|her)\s+(?:early\s+|mid[ -]?|late\s+)?(?:[2-9]0s|twenties|thirties|forties|fifties|sixties|seventies))?/i;
+const YETISKIN_BAS = /^(an?\s+)((?:[\w-]+\s+){0,2}?)(man|woman)\b(?:\s+in\s+(?:his|her)\s+(?:early\s+|mid[ -]?|late\s+)?(?:[1-9]0s|teens|twenties|thirties|forties|fifties|sixties|seventies))?/i;
 const YETISKIN_PARCASI = /^(?:[\w-]+\s+){0,4}?(?:build|frame|physique|beard|stubble|mou?stache|goatee|wrinkles|jaw(?:line)?|muscular|stocky|tall|clean-shaven|weathered(?:\s+(?:face|skin))?(?:\s+with\s.*)?)$/i;
 // Çocuk olması gereken yetişkin tarifi kodla çocuğa çevrilir: yaşı, bedeni, sakalı değişir, giysisi ve saçının rengi kalır.
 const cocukTarifi = (tarif, kahraman) => {
@@ -3043,8 +3043,10 @@ const YILINDA = /\b(an?)\s+((?:[\w-]+\s+){0,3}?)(?:(boy|girl|child|kid|toddler)\
 // "A boy in his ten years", "A man in his 12 years": yaş sayıyla ve başta yazılır, on yedisine kadar adı çocuktur.
 const YAS_SOZU = ["", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen"];
 const YILDA = new RegExp(`\\b(an?)\\s+((?:[\\w-]+\\s+){0,3}?)(boy|girl|child|kid|toddler|man|woman)\\s+(?:in\\s+(?:his|her|their)|of)\\s+(${YAS_SOZU.slice(1).join("|")}|[1-9]|1[0-7])\\s+years(?:\\s+(?:old|of\\s+age))?(?=\\s*(?:[,.;]|$|with\\b|wearing\\b))`, "gi");
+// "A 10-year-old boy in his 10s" (31 Aralık): yaşı sayıyla yazılmış çocuğun onluğu düşer.
+const CIFT_YAS = /\b(\d{1,2}-year-old\s+(?:[\w-]+\s+){0,2}?(?:boy|girl|child|man|woman))\s+in\s+(?:his|her|their)\s+(?:early\s+|mid[\s-]?|late\s+)?(?:\d{1,2}s|teens)\b/gi;
 const cocukYasi = (metin) =>
-  metin.replace(YAS_EVRESI, "").replace(YILDA, (_, bas, sifat, ad, yas) => yasli(bas, sifat, ad, /\d/.test(yas) ? yas : String(YAS_SOZU.indexOf(yas.toLowerCase())))).replace(YILINDA, (_, bas, sifat, cocuk, az, buyuk, cok) => yasli(bas, sifat, cocuk || buyuk, az || cok)).replace(COCUK_ONLUGU, (m, sifat, ad, yas) => yasli(m, sifat, ad, yas)).replace(ONLUKSUZ_YAS, (_, bas, sifat, ad, kimin, yas) => yasli(bas, sifat, ad, yas, kimin)).replace(ERGEN, (_, ad, ek) => COCUGU[ad.toLowerCase()] + ek);
+  metin.replace(CIFT_YAS, "$1").replace(YAS_EVRESI, "").replace(YILDA, (_, bas, sifat, ad, yas) => yasli(bas, sifat, ad, /\d/.test(yas) ? yas : String(YAS_SOZU.indexOf(yas.toLowerCase())))).replace(YILINDA, (_, bas, sifat, cocuk, az, buyuk, cok) => yasli(bas, sifat, cocuk || buyuk, az || cok)).replace(COCUK_ONLUGU, (m, sifat, ad, yas) => yasli(m, sifat, ad, yas)).replace(ONLUKSUZ_YAS, (_, bas, sifat, ad, kimin, yas) => yasli(bas, sifat, ad, yas, kimin)).replace(ERGEN, (_, ad, ek) => COCUGU[ad.toLowerCase()] + ek);
 // "A large, torn silk kite" tarifi, uçurtma onarılıp uçtuğu sahnede de yırtık çizdirir. Yırtığı kendi sahnesi söylüyorsa tarif sağlam hâlini anlatır.
 const HASARLI = /\b(?:torn|ripped|broken|cracked|damaged|tattered|shattered|snapped)\b/i, ONARILMIS = /\b(?:repaired|mended|patched|newly (?:sewn|stitched|tied))\b/i;
 const onarilan = (nesne, sahneler) => {
@@ -3198,7 +3200,7 @@ function paketDogrula(ham0, sahneSayisi, secilenStil, konu = "", istek = "") {
   const istenen = `${konu} ${istek}`.toLocaleLowerCase("tr");
   const sade = secilenStil?.karakter ? ingilizceSade(ham0) : iklimeUydur(ingilizceSade(ham0), istenen);
   // Yazarın metni bu sırayla temizlenir; ad en başta zamire döner, çünkü sonraki kurallar "He", "She" ile başlayan cümleyi arar.
-  const temiz = [yanOzelAdi, adiylaAnilan, duzgunTarif, sayiliCogul, dusmusHali, yatanYer, esyaninAdi, dinenHava, yansiyanIsik, verilenParca, hayvaninAdi, hayvanEsyasi, ipliksiz, kamerasiz, yonsuzDuran, yasliAdam, yananLamba, elindekiNesne, buharsizNefes];
+  const temiz = [yanOzelAdi, adiylaAnilan, tekElden, bosunaIceri, direksiyonda, duzgunTarif, sayiliCogul, dusmusHali, yatanYer, esyaninAdi, dinenHava, yansiyanIsik, verilenParca, hayvaninAdi, hayvanEsyasi, ipliksiz, kamerasiz, yonsuzDuran, yasliAdam, yananLamba, elindekiNesne, buharsizNefes];
   const yazarin = yeriniDoldur(istek ? sade : guvertede(takiliCark(temiz.reduce((p, kural) => kural(p), sade), konu), konu));
   const simsekSerbest = simsekKonusu(konu);
   const suz = simsekSerbest ? (x) => x : simseksiz;
@@ -3418,6 +3420,9 @@ function paketDogrula(ham0, sahneSayisi, secilenStil, konu = "", istek = "") {
   if (tasit) kusurlar.push(`sözlerin anlattığı "${tasit[0]}" görüntüde hiç yok; dunya alanında yeri, rengi ve malzemesiyle ("${tasit[1]}") yazılsın, en az bir sahnede olayın içinde görünsün`);
   const cift = !yakini && !istek && !p?.emir && !konusanlar && !SECIMLI.test(konu) && !DIZI_BOLUMU.test(konu) && eksikCift(konu, p?.kurgu?.kahraman, karakter, cikan.map((k) => tekSatir(p[k].tarif)), cekim);
   if (cift) kusurlar.push(`konuda iki ${cift} var, filmde biri eksik; o da "${ikinci ? "ucuncu" : "ikinci"}" alanında kahramandan farklı yüzü, saçı ve giysi rengiyle, kendi kısa adıyla ("the second ..." gibi, özel ad değil) tarif edilsin, en az iki sahnede kahramanla aynı işi görünür biçimde yapsın`);
+  // "İki taksici trafikte kapışıyor" (31 Aralık, 83. deneme): kahraman "Taksici Selim ve rakibi Murat", Murat tarif edilmiş ama hiçbir sahnede yok; kapışan tek adam çizilir.
+  const ikizi = !cift && !yakini && !istek && !p?.emir && !konusanlar && !SECIMLI.test(konu) && !DIZI_BOLUMU.test(konu) ? ciftAdi(konu, true) : "";
+  if (ikizi && insanMi(karakter) && !hayvanMi(karakter) && /\s(?:ve|ile)\s/.test(tekSatir(p?.kurgu?.kahraman)) && tekSatir(p?.kurgu?.kahraman).toLocaleLowerCase("tr").includes(ikizi) && !cikan.some((k) => insanMi(tekSatir(p[k].tarif))) && !cekim.some((x) => yanKisiVar(x, karakter))) kusurlar.push(`konuda iki ${ikizi} var ama ikincisi hiçbir sahnede görünmüyor; "ikinci" alanında kahramandan farklı yüzü ve giysisiyle tarif edilsin, en az bir sahnede adıyla ve kendi işiyle kahramanla aynı karede geçsin`);
   // İki savaşçının filminde ikincisi yalnız finalde göründü: sözler baştan beri ikisini anlatırken ekranda tek kişi vardı.
   const esi = cift === "" && ciftAdi(p?.kurgu?.kahraman) && cikan.filter((k) => insanMi(tekSatir(p[k].tarif)) && !hayvanMi(tekSatir(p[k].tarif)));
   if (esi?.length === 1 && cekim.length > 2 && cekim.filter((x) => yanlar[esi[0]].geciyor(x)).length < 2) {
@@ -3897,7 +3902,7 @@ function goruntuIstegi(konu, hikaye, stil, ayar) {
     gorunumKurali(stil) +
     (gercekOlay(konu) ? gercekGorunum(gercekOlay(konu)) : "") +
     hayvanSatiri(ayar.emir ? konu : `${konu}. ${tekSatir(hikaye.kurgu?.kahraman)}`, uc) +
-    (hikaye.sahneler.some((x) => konusanMi(x.konusan)) || ayar.emir ? "" : kimlikSatiri(hikaye.kurgu?.kahraman) + ciftSatiri(hikaye.kurgu?.kahraman) + ipucuSatiri(hikaye.kurgu?.ipucu, hikaye.sahneler.map(gorulenOlay))) +
+    (hikaye.sahneler.some((x) => konusanMi(x.konusan)) || ayar.emir ? "" : kimlikSatiri(hikaye.kurgu?.kahraman) + ciftSatiri(hikaye.kurgu?.kahraman) + surusSatiri(konu, hikaye.sahneler.map((x) => x.olay || "")) + ipucuSatiri(hikaye.kurgu?.ipucu, hikaye.sahneler.map(gorulenOlay))) +
     (KIRAN_OLAY.test(hikaye.sahneler.map((x) => tekSatir(x.olay)).join(" ").toLocaleLowerCase("tr"))
       ? 'Eşyanın kırıldığı sahnenin ilk cümlesi kırıldığı yeri de söyler ("against the iron rim", "on the stone floor"), ara alanı eşyayı değil yalnız kırık parçalarını anlatır. Kırılan eşya sonraki prompt\'larda geçmez, kahraman onu bir daha eline almaz.\n'
       : "") +

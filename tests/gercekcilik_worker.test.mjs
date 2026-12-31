@@ -513,7 +513,7 @@ test("koşu kamerası yalnız koşanındır, sahipsiz gölge çizilmez, karın a
   // Tanınmayan fiilde kamera cümlesi olduğu gibi kalır: yanlışlıkla duran sahne, hızlı kameradan kötüdür (denetim, #784).
   for (const x of ["He darts between the grey trees", "He crosses the river", "He cuts through the deep drifts", "He crashes through the door", "He dives under the falling beam", "He storms down the corridor", "He follows the trail of blood", "He clutches the satchel, weaving between the cars", "He sits in the kayak, paddling through the rapids", "He looks back over his shoulder, legs pumping through the snow", "He holds the torch high and heads down the tunnel", "He grips the reins as the horse tears across the plain"]) assert.match(yaz(x).metin, /moving back in front of him at running speed/, x);
   for (const x of ["The camera keeps moving back in front of him at running speed", "The shot is moving back in front of him at running speed"]) assert.match(yaz(KAZAR, { kamera: `${x}, 35mm lens` }).metin, / The camera pushes in gently, 35mm lens\./, x);
-  for (const x of ["He runs down the long slope, boots sliding in the snow", "Soaked, he sprints through the deep snow, legs driving", "He drives the old truck across the ice, leaning low", "He clutches the rope, jaw set. He runs toward the drifts"]) assert.match(yaz(x).metin, /moving back in front of him at running speed/, x);
+  for (const x of ["He runs down the long slope, boots sliding in the snow", "Soaked, he sprints through the deep snow, legs driving", "He drives the dog sled across the ice, leaning low", "He clutches the rope, jaw set. He runs toward the drifts"]) assert.match(yaz(x).metin, /moving back in front of him at running speed/, x);
   // Kutuyu açanın, diz çökenin önünden yürüyüş hızıyla kaçılmaz; atta, salda, trende oturan ya da yürürken bir şey açan yol alır.
   const YURUYUS = { kamera: "Three-quarter front tracking shot showing the whole face, moving back in front of him at walking speed" };
   for (const x of ["He opens the small wooden box on the stone pedestal, his expression softening into realization", "He kneels in the deep snow, digging with both hands"]) assert.match(yaz(x, YURUYUS).metin, /whole face, gentle push-in\./, x);
@@ -822,6 +822,8 @@ test("karakter hikâyenin kahramanını anlatır: çocuk kahraman yetişkin çiz
   const cocuk = yaz("Top oynayan çocuklar ve mahalleli amca", "A man in his late 30s, medium build, dark stubble, weathered face with deep lines");
   assert.ok(cocuk.sahneler.every((x) => x.prompt.startsWith("A 10-year-old boy, slim build, short messy brown hair")), cocuk.sahneler[0].prompt);
   assert.ok(!/stubble|medium build|weathered face|deep lines/.test(cocuk.metin), cocuk.metin);
+  assert.match(yaz("Top oynayan çocuklar", "A man in his 10s, slim build").sahneler[0].prompt, /^A 10-year-old boy, slim build, short messy brown hair/);
+  assert.match(yaz("Fenerci", "A 34-year-old man in his 30s, slim build").sahneler[0].prompt, /^A 34-year-old man, slim build/);
   assert.match(yaz("9 yaşındaki kız", "A woman in her 20s, slim build").sahneler[0].prompt, /^A 9-year-old girl, slim build, short messy brown hair/);
   // Görüntü isteği de kahramanın kim olduğunu baştan söyler; belirsizse satır eklenmez.
   const istek = (kahraman) => goruntuIstegi("Kahraman topu arar", { kurgu: { kahraman }, sahneler: [1, 2, 3].map(() => ({ olay: "Kahraman topu arar.", seslendirme: "Top nerede?" })) }, TARZLAR.duygu, { sahne: 3, sure: 15 });

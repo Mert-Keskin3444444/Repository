@@ -309,6 +309,10 @@ test("kahramanı iki kişi olan filmde ikincisi kaybolmaz: istek onu ister, eksi
   assert.match(eksigi(p({ ucuncu: null, sahneler: undefined, ...{ sahneler: paket(eylem.map((x) => x.replace(/ as the wolf.*|, the wolf.*/, " from the shadow"))).sahneler } })), /o da "ikinci" alanında/);
   assert.match(eksigi(p({}, "Savaşçılar ve kurt")), /iki savaşçı/);
   assert.equal(eksigi(p({}, "Savaşçıların kurdu"), "Kurt sandığı çeker"), "");
+  // "Taksici Selim ve rakibi Murat": konudaki iki taksiciden biri hiçbir sahnede yoksa kusurdur; konu tek kişiyi söylüyorsa değildir.
+  const ikinci = (konu, kahraman, ek = {}) => olc({ ...p({ ikinci: null, ucuncu: null, ...ek }, kahraman), sahneler: paket(["He swings the door open", "He steps back from the shadow", "He lifts the lid of the chest"]).sahneler }, konu).kusurlar.some((k) => /ikincisi hiçbir sahnede görünmüyor/.test(k));
+  assert.ok(ikinci("İki savaşçı kapıda kapışır", "Savaşçı Selim ve rakibi Murat"));
+  assert.ok(!ikinci("Savaşçı kapıda bekler", "Savaşçı Selim ve rakibi Murat"));
   // İkinci savaşçı görünüyorsa, kahraman tek kişiyse ya da "iki" başka bir şeyi sayıyorsa kusur yoktur.
   assert.equal(eksigi(p({ ikinci: KURT, ucuncu: IKINCI, sahneler: paket([eylem[0].replace("He hauls", "He and the second warrior haul"), ...eylem.slice(1)]).sahneler })), "");
   for (const [konu, kahraman] of [[KENT, "genç bir savaşçı"], ["Limanda bir çırak zinciri çeker", "Genç çırak ve yanındaki iki işçi"], ["İki çocuk babası bir işçi", "İki çocuk babası bir işçi"], ["İki asker botu bulan adam", "yaşlı adam"], ["Adam ve kurdu, iki dost", "iki dost"], ["İki yolcu taşıyan pilot dağa iner", "iki yolcu taşıyan pilot"], ["İki asker arkadaşını taşıyan doktor", "iki asker arkadaşını taşıyan doktor"]]) assert.equal(eksigi(p({}, kahraman), konu), "", kahraman);
