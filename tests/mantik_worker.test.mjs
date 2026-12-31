@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
-import { bacakKadraji, geriGelen, guvertede, hayvanEsyasi, hayvanKadraji, ipliksiz, kamerasiz, kimyasalli, kirilanEsya, kisisiDusen, parcaPlani, sonukLamba, sorulupGorunmeyen, takiliCark, tarzKopyasiz, yananLamba, yanindaOlan, yonsuzDuran } from "../video/telegram/mantik.js";
+import { bacakKadraji, geriGelen, guvertede, hayvanEsyasi, hayvanKadraji, ipliksiz, kamerasiz, kimyasalli, kirilanEsya, kisisiDusen, parcaPlani, sonukLamba, sorulupGorunmeyen, takiliCark, tarzKopyasiz, verilenParca, yananLamba, yanindaOlan, yonsuzDuran } from "../video/telegram/mantik.js";
 
 const KAYNAK = new URL("../video/telegram/cloudflare_worker.js", import.meta.url);
 const kopya = join(tmpdir(), `mantik_worker_${process.pid}.mjs`);
@@ -374,4 +374,19 @@ test("sürünün tarifi kuzunun tarifi sayılmaz: iki sahnede görünen kuzu tar
   assert.ok(film().some((k) => TARIFSIZ.test(k)), film().join());
   const tam = film({ ucuncu: KUZU });
   assert.ok(!tam.some((k) => TARIFSIZ.test(k)), tam.join());
+});
+
+test("kuzuya bağlanan atkı kahramanın boynunda ikinci kez çizilmez: tariften çıkar, bağlanana dek boynunda olduğunu sahne söyler", () => {
+  const KIZ = "A shepherd girl of sixteen with long dark brown hair, wearing a teal wool tunic and brown boots; a single bright violet silk scarf wrapped loosely around her neck.";
+  const film = (iki, son = "She pulls the lamb into her chest.", karakter = KIZ, ad = "the violet scarf") => ({ karakter, nesne: { ad, tarif: "a long violet silk scarf" }, sahneler: [{ prompt: "She runs through the snow. Medium shot." }, { prompt: iki }, { prompt: son }] });
+  const x = verilenParca(film("She hauls the violet scarf upward, feet digging in. The scarf is tied firmly around the lamb's middle."));
+  assert.equal(x.karakter, "A shepherd girl of sixteen with long dark brown hair, wearing a teal wool tunic and brown boots.");
+  assert.equal(x.sahneler[0].prompt, "She runs through the snow. The violet scarf is wrapped loosely around her neck. Medium shot.");
+  assert.doesNotMatch(x.sahneler[2].prompt, /scarf/);
+  for (const p of [
+    film("She pulls the violet scarf tighter around her neck."), film("The wind lifts the violet scarf behind her."),
+    film("She ties the violet scarf to the branch.", "She walks home, the scarf around her neck again."),
+    film("She ties the violet scarf to the branch.", undefined, KIZ.replace(" wrapped loosely around her neck", "")),
+    film("She hauls the rope upward.", undefined, KIZ, "the rope"),
+  ]) assert.deepEqual(verilenParca(p), p);
 });

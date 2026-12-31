@@ -154,6 +154,27 @@ export function hayvanKadraji(prompt) {
 // "They crouch from left to right toward the sealed door": yön kalıbı çömelmiş, diz çökmüş, duran kişiye de yazılmış. Yürümeyen kişi hedefe bakar.
 const DURAN_YON = /\b(crouch(?:es)?|kneels?|squats?|stands?|sits?)\s+from\s+(?:left\s+to\s+right|right\s+to\s+left)\s+(?:in)?to(?:wards?)?\s+(?=(?:the|a|an|his|her|their)\s)/gi;
 export const yonsuzDuran = (p) => (Array.isArray(p?.sahneler) ? { ...p, sahneler: p.sahneler.map((x) => (typeof x?.prompt === "string" ? { ...x, prompt: x.prompt.replace(DURAN_YON, "$1 facing ") } : x)) } : p);
+// "A violet silk scarf wrapped loosely around her neck" sabit tariftedir, sonra aynı atkı kuzunun beline bağlanır: kahraman boynunda ikinci bir atkıyla çizilir.
+// Parça tariften çıkar; kullanıldığı sahneye dek üstünde olduğunu sahnenin kendisi söyler. Sonradan yine takılıyorsa ya da takıldığı yer yazılmamışsa dokunulmaz.
+const PARCA_ADI = "scarf|shawl|sash|belt|bandanna|bandana|kerchief|handkerchief|ribbon|apron|scrap|cloth";
+const USTU = "(?:his|her)\\s+(?:\\w+\\s+)?(?:neck|waist|shoulders?|wrist|head|hips|hair|arm|chest)";
+const BAGLI = "(?:tied|wrapped|knotted|draped|looped|slung|wound)";
+const KULLANIR = "(?:hauls?|pulls?|ties|tying|wraps?|wrapping|loops?|looping|uses?|using|knots?|throws?|lowers?|tears?|winds?|binds?|presses|folds?|unties|removes|takes\\s+off)";
+export function verilenParca(p) {
+  const ad = String(p?.nesne?.ad || "").trim().replace(/^(?:the|an?|his|her)\s+/i, ""), son = ad.match(new RegExp(`\\b(${PARCA_ADI})$`, "i"))?.[1];
+  if (!son || typeof p.karakter !== "string" || !Array.isArray(p.sahneler)) return p;
+  const parca = p.karakter.match(new RegExp(`\\s*[;,]\\s*(?:and\\s+)?(?:with\\s+)?(?:one|an?)\\s+[^;,.]*\\b${son}\\s+(${BAGLI}\\s+[^;,.]*\\b${USTU})(?=\\s*[;,.]|\\s*$)`, "i"));
+  if (!parca) return p;
+  const ustunde = new RegExp(`\\b${son}\\b[^.;]*\\b(?:around|on|over|at|to)\\s+${USTU}\\b`, "i");
+  const baskasinda = new RegExp(`\\b${KULLANIR}\\s+(?:the|his|her)\\s+(?:[\\w-]+\\s+){0,4}?${son}\\b|\\b${son}\\s+(?:is\\s+|now\\s+)*(?:\\w+ly\\s+)?${BAGLI}\\s+(?:\\w+ly\\s+)?(?:around|to|over)\\s+(?:the|its)\\b`, "i");
+  const metin = p.sahneler.map((x) => String(x?.prompt || "")), ilk = metin.findIndex((x) => baskasinda.test(x) && !ustunde.test(x));
+  if (ilk < 0 || metin.slice(ilk).some((x) => ustunde.test(x))) return p;
+  const cumle = `The ${ad} is ${parca[1]}.`;
+  return {
+    ...p, karakter: p.karakter.replace(parca[0], ""),
+    sahneler: p.sahneler.map((x, i) => (i >= ilk || !metin[i] || new RegExp(`\\b${son}\\b`, "i").test(metin[i]) ? x : { ...x, prompt: metin[i].replace(/(?<=[.!?])\s+|$/, (b) => ` ${cumle}${b}`) })),
+  };
+}
 // Yazar tarz satırını her prompt'un sonuna kopyalayınca aynı cümle iki kez gidiyor, sahnenin payından 160 harf yiyordu.
 export function tarzKopyasiz(p, gorsel) {
   const bas = String(gorsel || "").split(",")[0].trim().toLowerCase();
@@ -230,4 +251,4 @@ const KISI_KOKLERI = ["iki(?=\\s)", "üç(?=\\s)", "köpe[kğ]", "kedi", "kurt(?
 /** Eski cümlede olup yenisinde olmayan ilk kişi ya da sayı; hepsi duruyorsa "". */
 export const kisisiDusen = (eski, yeni) => KISI_KOKLERI.map((r) => kucuk(eski).match(r)?.[0]).find((x, i) => x && !KISI_KOKLERI[i].test(kucuk(yeni))) || "";
 
-export const MANTIK_KURALLARI = [kimyasalli, ZEHIR, KATILAN, YENEN, KATAR, ONLEYEN, kirilanEsya, JSON.stringify(KIRAR.map(String)), ONARIR, BOZUK, PARCA, BASKASI, geriGelen, parcaPlani, RENK, MALZEME, KIRILMAZ, sorulupGorunmeyen, JSON.stringify(ISLER), MECAZ, ATAR, sonukLamba, SONUK, yananLamba, YAKAR, kamerasiz, KAMERALI, ipliksiz, DIKIS_IPLIGI, hayvanEsyasi, HAYVANIN, HAYVAN_ESYASI, hayvanKadraji, YERDEKI, YUKARIDA, ALCALDI, BEL_USTU, bacakKadraji, tarzKopyasiz, yonsuzDuran, DURAN_YON, BACAK_ISI, BINEN, SUDA, guvertede, TEKNELI, TEKNE, GUVERTE, takiliCark, TAKILI, DONEN, yanindaOlan, UZAKTAKI, YAN_CANLILAR, CIFT_OLAY, YAN_INSAN, kisisiDusen].map(String);
+export const MANTIK_KURALLARI = [kimyasalli, ZEHIR, KATILAN, YENEN, KATAR, ONLEYEN, kirilanEsya, JSON.stringify(KIRAR.map(String)), ONARIR, BOZUK, PARCA, BASKASI, geriGelen, parcaPlani, RENK, MALZEME, KIRILMAZ, sorulupGorunmeyen, JSON.stringify(ISLER), MECAZ, ATAR, sonukLamba, SONUK, yananLamba, YAKAR, kamerasiz, KAMERALI, ipliksiz, DIKIS_IPLIGI, hayvanEsyasi, HAYVANIN, HAYVAN_ESYASI, hayvanKadraji, YERDEKI, YUKARIDA, ALCALDI, BEL_USTU, bacakKadraji, tarzKopyasiz, verilenParca, PARCA_ADI, USTU, BAGLI, KULLANIR, yonsuzDuran, DURAN_YON, BACAK_ISI, BINEN, SUDA, guvertede, TEKNELI, TEKNE, GUVERTE, takiliCark, TAKILI, DONEN, yanindaOlan, UZAKTAKI, YAN_CANLILAR, CIFT_OLAY, YAN_INSAN, kisisiDusen].map(String);
