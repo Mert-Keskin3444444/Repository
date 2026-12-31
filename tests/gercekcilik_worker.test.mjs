@@ -1263,7 +1263,7 @@ test("kameraya gelen kuşsa kamera koşan kahramanınki olmaz (198. deneme, dün
   const ADAM = "A man in his mid 20s, lean build, hazel eyes, short dark hair, wearing a long olive canvas jacket, dark brown cotton trousers and tan leather boots";
   const yaz = (prompt) => olc(paket({ karakter: ADAM }, { prompt }), "doga", "Tepede bir gözlemci gökyüzünü izler").metin;
   const kus = yaz("He watches the descent, shoulders dropping. The peregrine falcon dives straight toward the camera, wings tucked tightly. Dust drifts past his shoulder. The vast sky fills the background");
-  assert.match(kus, /the peregrine falcon large in the foreground and him behind it, both whole in the frame/);
+  assert.match(kus, /the whole peregrine falcon in the upper left of the foreground, him standing farther back on the right, clear sky between them, nothing covering him/);
   assert.doesNotMatch(kus, /running speed/);
   assert.match(yaz("He runs straight toward the camera, breathing hard. Dust rises behind him. The vast sky fills the background"), /moving back in front of him at running speed/);
 });
