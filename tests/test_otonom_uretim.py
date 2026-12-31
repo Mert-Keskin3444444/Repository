@@ -1043,6 +1043,25 @@ def test_hizalama_60_fps_adimini_bekletmez(tmp_path, monkeypatch):
     assert _kostur(tmp_path, monkeypatch, [3, 3])["yol"] and birlikte == [True]
 
 
+@FFMPEG
+def test_adimlar_60_fps_adimini_bekletmeden_olculur(tmp_path, monkeypatch):
+    """Miks adımları ararken görsel modeli beklemesin: ölçüm 60 fps başlamadan, filmin kendi parçalarıyla istenir."""
+    istenen, geldi, gercek = [], threading.Event(), u.altmis_fps
+
+    def olc(promptlar, klipler, parca_sn):
+        istenen.append((len(promptlar), len(klipler), parca_sn))
+        geldi.set()
+
+    def altmis(*a):
+        assert geldi.wait(20)
+        return gercek(*a)
+    monkeypatch.setattr(u.otonom_ayak, "onden_olc", olc)
+    monkeypatch.setattr(u, "altmis_fps", altmis)
+    assert _kostur(tmp_path, monkeypatch, [3, 3])["yol"]
+    (n, k, sn), = istenen
+    assert n == k and sn == u.PARCA_SN
+
+
 # --- uçtan uca (sahte Wan ve TTS, gerçek ffmpeg) -------------------------------
 def _calistir(sureler, tts_rc=0):
     def f(cmd, zaman, ortam):

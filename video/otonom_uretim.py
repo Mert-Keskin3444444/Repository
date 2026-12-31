@@ -33,6 +33,7 @@ import klip_buyut  # noqa: E402
 import kodlayici  # noqa: E402
 import otonom_altyazi as altyazi_stili  # noqa: E402
 import otonom_audio as oa  # noqa: E402
+import otonom_ayak  # noqa: E402
 import otonom_basta  # noqa: E402
 import otonom_denetci  # noqa: E402
 import otonom_gercek  # noqa: E402
@@ -1071,6 +1072,8 @@ def uret_video(is_id: str, prompt: str, seslendirme: str, sure: int, res: str, t
     # İşlemcide çalışır: kart 60 fps karelerini üretirken aynı anda ölçülür, kartı bekletmez
     hiza_isi = (ThreadPoolExecutor(1).submit(kelime_hizalari, satirlar, okunan, klasor, calistir, notlar)
                 if os.environ.get("MERT_BURNED_SUBS", "1") == "1" else None)
+    # Yürüyen insanın adımları da şimdi ölçülür (saniyeler sürer), miks beklemez; hatası filmi düşürmez, yürüyen yoksa hiçbir şey açılmaz
+    ThreadPoolExecutor(1).submit(otonom_ayak.onden_olc, render.parca_promptlari(prompt, parca), parcalar, PARCA_SN)
 
     anlar.append(("ses", time.time()))
     asama("1/2 60 fps yapılıyor")
