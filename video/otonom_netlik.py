@@ -218,8 +218,18 @@ def gomlek_yakasi(metin: str) -> str:
     return _GOMLEK_YAKASI.sub(r"\1small folded ", metin)
 
 
+_TARIF_CUMLESI = re.compile(r"(?:^|\|\|\||\b(?:Second|Third)\s+character:|\bKey\s+object:)[^.!?|]*")
+
+
+def virgullu(metin: str) -> str:
+    """"..., short salt-and-pepper hair; long dark brown canvas coat, ...": tarifi virgülden bölen işlevler saçla montu tek parça sanıyordu, avcının el
+    kırpığının metninden mont saçla birlikte düştü (31 Aralık, iki avcı provası). Kişinin ve eşyanın tarifinde noktalı virgül virgül olur; ardından "the pot
+    lies on the left" gibi yeni bir cümle geliyorsa kalır."""
+    return _TARIF_CUMLESI.sub(lambda m: re.sub(r"\s*;(?=\s+(?!(?:the|he|she|it|they|his|her|its|their)\b))", ",", m[0], flags=re.I), metin)
+
+
 def cizilir(metin: str) -> str:
     """Sahne metni, modelin yanlış çizdiği sözler düzeltilmiş: su halkası, hayvanın izi, genç kişiyi yaşlandıran sözler, montun altı, alt giysinin rengi, kuru havuz,
-    gömlek yakası, sönük fener."""
-    metin = sonuk_lamba(gomlek_yakasi(kuru_cukur(metin)))
+    gömlek yakası, sönük fener, tarifteki noktalı virgül."""
+    metin = sonuk_lamba(gomlek_yakasi(kuru_cukur(virgullu(metin))))
     return koyu_gri(pantolonlu(genc_yuz(hayvan_izi(su_halkasi(metin)))))

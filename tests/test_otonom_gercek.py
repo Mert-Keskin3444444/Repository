@@ -412,6 +412,31 @@ def test_cizilince_el_kaybolursa_ya_da_cogalirsa_eski_kare_kalir(tmp_path, monke
     assert len(sayi) == 2 and s["gercek"]["el"] == 0 and all(Image.open(x).getpixel((30, 100))[0] == 200 for x in s["kareler"])
 
 
+@pytest.mark.parametrize("tilki, ad", [([2, 80, 12, 110], "el_yalniz"), ([26, 92, 40, 110], "el"), (None, "el")])
+def test_hayvan_elin_yaninda_degilse_el_onsuz_metinle_cizilir(tmp_path, monkeypatch, tilki, ad):
+    """31 Aralık, iki avcı provası: tüfeği tutan elin üç yakın çiziminin üçünde de tüfeklerin arkasına ikinci bir tilki geldi."""
+    def yukle(cihaz):
+        denet = _elli([40, 40, 46, 48] if tilki and tilki[0] < 20 else [24, 90, 32, 100])(cihaz)
+        denet.kutular = lambda kare, metin: [(0.6, tilki)] if tilki and metin == "a fox." else []
+        return denet
+    olay = "Second character: the fox, a small wild fox with thick orange fur. He clutches the two rifles with both hands. The fox darts between the shadows. "
+    s, cizen, _ = _uret(tmp_path, monkeypatch, [SAHNELER[0], f"{KURYE}. {YER}. {olay}{STIL}"], denetci=yukle, yargic=_yargic(0.02, 0.95))
+    assert ad in {x[1][0] for x in cizen.cagri if x[1][1:] == (1,) and x[1][0].startswith("el")}
+    assert "fox" in cizen.kod[("el", 1)] and "fox" not in cizen.kod[("el_yalniz", 1)] and "clutches the two rifles with both hands" in cizen.kod[("el_yalniz", 1)]
+    assert ("el_yalniz", 0) not in cizen.kod
+
+
+@pytest.mark.parametrize("olay, kalan", [
+    ("He kneels beside the dog and ties the knot. He looks up.", "He ties the knot. He looks up."),
+    ("He pulls the rope with both hands while the dog watches. It wags its tail. Rain falls.", "He pulls the rope with both hands. Rain falls."),
+    ("As the dog sleeps, he carves the wood.", "He carves the wood."), ("He runs with the dog, holding the rope tight.", "He is holding the rope tight."),
+    ("He whispers to the dog, his hand on the gate. The dog barks. She lifts the lid. It opens slowly.", "She lifts the lid. It opens slowly."),
+    ("He and the dog run toward the gate.", ""),
+])
+def test_olaydan_hayvan_cikar_elin_isi_kalir(olay, kalan):
+    assert k.hayvansiz(olay, ["the dog, a small terrier"]) == kalan
+
+
 def test_insansiz_sahnede_ele_bakilmaz_dusen_el_olcumu_isi_durdurmaz(tmp_path, monkeypatch, capsys):
     kopek = [f"A brown puppy with floppy ears. {YER}. {x} {STIL}" for x in ("It looks at the door.", "It runs along the wall.")]
     s, cizen, _ = _uret(tmp_path, monkeypatch, kopek, denetci=_elli([24, 90, 32, 100]), yargic=_yargic(0.02, 0.95))

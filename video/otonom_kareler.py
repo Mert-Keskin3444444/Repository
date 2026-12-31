@@ -4041,6 +4041,32 @@ def gercek_sozu(bas: str, ozel: str, son: str, ikinci: str = "", ucuncu: str = "
     return tabela_resmi(otonom_gercek.sahne_metni(" ".join(kendi + dunya), ozel, son, ikinci, ucuncu))
 
 
+def hayvansiz(ozel: str, hayvanlar: list[str]) -> str:
+    """Olaydan hayvanı anlatan parçalar çıkar. İki avcı provasında (31 Aralık) tüfeği tutan elin kırpığı "The fox darts between the shadows" da diyen
+    metinle çizildi, üç denemenin üçünde de tüfeklerin arkasına ikinci bir tilki geldi."""
+    def onlu(x: str) -> bool:
+        return any(_gecer(y, x) for y in hayvanlar)
+
+    kalan, onda = [], False
+    for c in _cumleler(ozel):
+        if onda and re.match(r"(?:It|Its)\b", c):
+            continue
+        onda = onlu(c)
+        if not onda:
+            kalan.append(c)
+            continue
+        ilk, *parca = re.split(r"(,\s+|\s+(?=(?:while|as)\s)|\s+and\s+(?=[a-z]+s\s))", c.rstrip(".!? "))
+        parca = [(bag, x) for bag, x in zip(parca[::2], parca[1::2]) if not onlu(x)]
+        if onlu(ilk):               # "He kneels beside the dog and ties the knot": elin işi kalır
+            ozne = re.match(r"(?:He|She)\b(?!\s+and\b)", ilk)
+            if not parca or not (re.match(r"(?:As|While|When)\b", ilk) or ozne and re.match(r"(?!(?:his|its|this)\b)[a-z]+(?:s|ing)\s", parca[0][1])):
+                continue
+            ilk = parca.pop(0)[1]
+            ilk = f"{ozne[0]} {'is ' if re.match(r'[a-z]+ing ', ilk) else ''}{ilk}" if ozne else ilk[:1].upper() + ilk[1:]
+        kalan.append(f"{ilk}{''.join(bag + x for bag, x in parca)}.")
+    return " ".join(kalan)
+
+
 def sahne_promptu(bas: str, ozel: str, son: str, kimlik: str = KIMLIK, ikinci: str = "", nesne: str = "", yuzler: tuple[str, ...] = (), ucuncu: str = "") -> str:
     """yuzler: yüz portresi referans verilen kişilerin adları, kişi ve eşya portrelerinden sonraki sırayla ("the main character", "the old woman").
     Model sınırı aşan metnin sonunu, yani stili keser; onun yerine burada sırayla kısalır: kimlik cümleleri kısa hâline geçer,
@@ -4743,12 +4769,17 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
     yan_kod = dict(zip(yan_metin, kodlar[1 + len(ozel) + len(ek) + len(bitis):]))
     gc.collect()
     duz = [gercek_sozu(*x) for x in zip(baslar, ozel, [son] * len(ozel), ikinciler, ucunculer, nesneler)]
+    hayvanlar = [[y for y in (ikinciler[i], ucunculer[i]) if y and not _insan(y)] if _insan(x) else [] for i, x in enumerate(baslar)]
+    # Hayvanın görünmediği el kırpığı onu anmayan metinle çizilir
+    elde_yok = {i: gercek_sozu(baslar[i], hayvansiz(ozel[i], x), son, *("" if y in x else y for y in (ikinciler[i], ucunculer[i])), nesneler[i])
+                for i, x in enumerate(hayvanlar) if x}
     # Gerçekçi tarzda referanssız kareleri baştan, ötekileri klein'den sonra bir kez daha çizen model (otonom_gercek)
     gercek = Sureli(otonom_gercek.hazirla, "modeller")(son, {"ana": tabela_resmi(ana_metin), "yuz": otonom_gercek.YUZ_METNI.format(tarif="", son=son)}
                                    | {("ek", t): tabela_resmi(p) for t, (_, p) in ek.items()}
                                    | {("portre", x): YUZ_FOTO.format(tarif=yuz_tarifi(x[:1].upper() + x[1:])) for y in kisiler for x in y}
                                    | {("kisi", x): otonom_gercek.YUZ_METNI.format(tarif=yuz_tarifi(x[:1].upper() + x[1:]), son=son) for y in kisiler for x in y}
                                    | {("el", i): otonom_gercek.el_metni(x, son) for i, x in enumerate(duz) if any(y and _insan(y) for y in (tek_ikinci[i] or baslar[i], ikinciler[i], ucunculer[i]))}
+                                   | {("el_yalniz", i): otonom_gercek.el_metni(x, son) for i, x in elde_yok.items()}
                                    | {("sahne", i): x for i, x in enumerate(duz)}, cihaz)
     pipe = Sureli(cizici_yukle, "modeller")(cihaz)
     olcer = Sureli(olcer_yukle, "modeller")(cihaz)
@@ -4855,8 +4886,18 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
             return kare
         onceki = gercek.el
         try:
-            eller = bul(kare)
-            yeni = gercek.elleri_ciz(kare, eller, ("el", i), tohumu, olc, otonom_el.puan)
+            eller, yerler = bul(kare), None
+
+            def metni(yer):
+                """Hayvan elin yanında değilse kırpığın metni onu anmaz; nerede olduğu bilinmiyorsa anar."""
+                nonlocal yerler
+                if ("el_yalniz", i) not in gercek.kod or not getattr(denet, "kutular", None):
+                    return "el", i
+                if yerler is None:
+                    yerler = [k for x in hayvanlar[i] for p, k in denet.kutular(kare, f"a {_adi(x)}.") if p >= 0.25]
+                return "el" if not yerler or any(k[0] < yer[2] and yer[0] < k[2] and k[1] < yer[3] and yer[1] < k[3] for k in yerler) else "el_yalniz", i
+
+            yeni = gercek.elleri_ciz(kare, eller, metni, tohumu, olc, otonom_el.puan)
             if yeni is kare or len(bul(yeni)) == len(eller):
                 return yeni
         except Exception as exc:        # el düzeltmesi düşerse kare eskisi gibi sürer
