@@ -1525,7 +1525,7 @@ const ikisiBirden = (p) => {
   const finalde = (x) => {
     const olay = tekSatir(x?.olay).toLocaleLowerCase("tr"), metin = x?.prompt;
     if (typeof metin !== "string" || !cogul.test(olay) || TEKI_AYIRAN.test(olay) || konusanMi(x.konusan) || !CIFT_ISI.test(metin) || /\b(?:his|her)\b/i.test(cumlele(metin)[0].split(/[,;]/)[0]) || new RegExp(`\\b(?:${kisi.split(/\s+/).at(-1)}s?|other|both|they|them|their|first|alone)\\b`, "i").test(metin)) return x;
-    return { ...x, prompt: metin.replace(CIFT_ISI, (_, kim, is) => `${kim} and the ${kisi} ${yalinFiil(is)}`) };
+    return { ...x, prompt: metin.replace(CIFT_ISI, (_, kim, is) => `${kim} and the ${kisi} ${yalinFiil(is)}`).replace(/^([^.]*,\s+)(?:one arm|both arms|arms)(?=\s+(?:wrapped\s+)?around\b)/i, "$1their arms") };
   };
   const cevir = (x, i) => {
     if (i && i === p.sahneler.length - 1 && !bas.test(tekSatir(x?.prompt))) return finalde(x);
@@ -1751,7 +1751,7 @@ const anaYeriAnan = (sahne, yer, dunya) => {
 const DEMIRBAS = /\b[a-z-]+\s+(doors?|windows?|fireplace|hearth|stove|table|desk|workbench|bench|counter|shelf|shelves|bookshelf|bed|staircase|stairs|ladder|gate|altar|throne|fountain|piano)\b/gi;
 const BITISIK = /\b(?:outside|beside|behind|in front of|next to|doorstep|porch|threshold|balcony|same)\b/i;
 // "Inside the stone chamber ... The heavy stone door now stands ajar behind them": içeri girilen kapı iki yerin arasındadır, içeriden de görünür.
-const ESIKTEKI = (t) => new RegExp(`${t}\\b[^.;]*\\b(?:behind\\s+(?:him|her|them)|ajar)\\b|\\bbehind\\s+(?:him|her|them)[^.;]*${t}\\b`, "i");
+const ESIKTEKI = (t) => new RegExp(`${t}\\b[^.;]*\\b(?:behind\\s+(?:him|her|them)|ajar|(?:stands?|hangs?|remains?|swings?)\\s+(?:now\\s+)?(?:wide\\s+|half\\s+)?open)\\b|\\bbehind\\s+(?:him|her|them)[^.;]*${t}\\b`, "i");
 const baskaYerinEsyasi = (sahne, yer, dunya) =>
   yer && !BITISIK.test(yer) && [...sahne.matchAll(DEMIRBAS)].find(([t, ad]) => dunya.toLowerCase().includes(t.toLowerCase()) && !yer.toLowerCase().includes(ad.toLowerCase()) && !(/^(?:doors?|gate)$/i.test(ad) && ESIKTEKI(t).test(sahne)));
 // "Bumping into a hard surface": neye çarptığını söylemeyen cümlede model de bir şey çizmez.
@@ -1761,7 +1761,7 @@ const ADSIZ_SEY = /\b(?:an?|some)\s+(?:hard|solid|unknown|unseen|unidentified|in
 const YANI = /\b(?:on|to|at|along|in|fills?|covers?)\s+(?:the\s+|its\s+)?(?:far\s+|whole\s+|entire\s+)?(left|right)\b(?:\s+side)?/i;
 // "Heels digging into the wet sand from right to left toward the small wooden boat": hedef kum değil teknedir, yön sonrakinindir.
 const HEDEF_SONU = /\s+(?:at|in|of|on|under|with|as|and|while|that|through|behind|near|beside|against|where|his|her|its|from)\b/i;
-const HEDEFE = /\bfrom (left to right|right to left) (?:in)?to(?:wards?)? (?:the|an?|his|her|its) ([^.,;]+)|\b(?:in)?to(?:wards?)? (?:the|an?|his|her|its) ([^.,;]+?)(?:,? \w+ing)? from (left to right|right to left)\b(?!\s+(?:in)?to(?:wards?)?\s+(?:the|an?|his|her|its)\b)/gi;
+const HEDEFE = /\bfrom (left to right|right to left) (?:in)?to(?:wards?)? (?:the|an?|his|her|its) ([^.,;]+)|\b(?:(?:in)?to(?:wards?)?|against) (?:the|an?|his|her|its) ([^.,;]+?)(?:,? \w+ing)? from (left to right|right to left)\b(?!\s+(?:in)?to(?:wards?)?\s+(?:the|an?|his|her|its)\b)/gi;
 function hedefinYani(dunya, ad) {
   const sozcuk = new RegExp(`\\b${ad.replace(/s$/i, "")}s?\\b`, "i");
   const yanlar = new Set();
@@ -1780,7 +1780,9 @@ const yonDuzelt = (metin, dunya) =>
   metin.replace(HEDEFE, (tam, once, h1, h2, sonra) => {
     const hedef = (h1 || h2).split(HEDEF_SONU)[0].replace(/[^\w\s-]/g, "").trim().split(/\s+/);
     // "Toward the red boat": iki yanda iki tekne varsa sıfatıyla aranır.
-    const yan = hedef.at(-1) && (hedefinYani(dunya, hedef.at(-1)) || (hedef.length > 1 && hedefinYani(dunya, hedef.slice(-2).join(" "))));
+    // "Pushes the rod into the door's crevice": yarık dünyada yazmaz, kapı yazar.
+    const sahibi = (h1 || h2).split(HEDEF_SONU)[0].match(/([\w-]+)['’]s\s/)?.[1];
+    const yan = hedef.at(-1) && (hedefinYani(dunya, hedef.at(-1)) || (hedef.length > 1 && hedefinYani(dunya, hedef.slice(-2).join(" "))) || (sahibi && hedefinYani(dunya, sahibi)));
     return yan ? tam.replace(once || sonra, yan === "left" ? "right to left" : "left to right") : tam;
   });
 // Gerçek deneme (30 Aralık): "walks deliberately toward the glowing forge", ocak dünyada sağda ama yön yazılmamış; adam kameraya yürüdü, ocak arkasında kaldı.

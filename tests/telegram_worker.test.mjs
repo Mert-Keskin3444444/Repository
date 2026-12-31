@@ -1468,6 +1468,10 @@ test("kahraman hedefin dünyada yazıldığı yana gider", async () => {
   })).is.sahne_promptlari[1];
   assert.match(await sahne("It drags the rope from right to left toward the dark cavern entrance."), /from left to right toward the dark cavern entrance/);
   assert.match(await sahne("It runs toward the massive snow overhang, moving from left to right."), /toward the massive snow overhang, moving from right to left/);
+  // "Against the column", "into the entrance's crack": itilen, içine sokulan yer de hedeftir.
+  assert.match(await sahne("It heaves its weight against the massive snow overhang from left to right."), /against the massive snow overhang from right to left/);
+  assert.match(await sahne("It pushes the pole into the entrance's crack from right to left."), /into the entrance's crack from left to right/);
+  assert.match(await sahne("It leans against the frozen crate from right to left."), /against the frozen crate from right to left/);
   // Doğru yön, yanı yazılmamış hedef ve iki yanda birden geçen hedef olduğu gibi kalır.
   assert.match(await sahne("It drags the rope from left to right toward the dark cavern entrance."), /from left to right toward the dark cavern entrance/);
   assert.match(await sahne("It walks from right to left toward the frozen lake."), /from right to left toward the frozen lake/);

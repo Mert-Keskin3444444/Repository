@@ -368,6 +368,7 @@ test("paslı anahtar: elde çevrilen anahtar yerde bir daha çizilmez, çömelen
   assert.match(x.sahneler[1].prompt, /The dog trots beside him/);
   const YABANCI = /ana mekânın eşyasını/;
   assert.ok(!x.kusurlar.some((k) => YABANCI.test(k)), x.kusurlar.join());
+  assert.ok(!film(SON.replace("now stands ajar behind them", "stands open"), "Inside the cool stone chamber").kusurlar.some((k) => YABANCI.test(k)));
   assert.ok(film(SON.replace("now stands ajar behind them", "glows in the sun"), "Inside the cool stone chamber").kusurlar.some((k) => YABANCI.test(k)));
   // Fener yerinde ışık verir, sandık zaten yerdedir: ikisi de dünyada kalır.
   assert.match(film(SON, "", { dunya: MEYDAN.replace("heavy rusted key", "heavy oak chest") }).sahneler[0].prompt, /heavy oak chest lies on the left/);
