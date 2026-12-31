@@ -1,7 +1,7 @@
 // Görüntü modeline giden metin tek okumada anlaşılır mı? Örnekler 31 Aralık 09:00 denemesinin (b5t229ac, "Kenan sel sularında") kendi metnidir.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ayakkabili, eldeKullanilan, kalanSuru, suruSuren, kosanaYetisen, cekenHayvan, asiliEl, gorunmeyenYoldas, varilmayanYer, surenAtes, bosCikan, ucluKadraj, duzTas, ikiKezYanda, dolanEsya, tekBasina, kumesiz, sapindanTutan, tekKezOlcek, cocukKadraji, cozulenKosum, cuvalBezi, olmayanUcurum, olumsuzsuz, ucOzne, ustundenAlinan, ayagindaki, eldekiDurmaz, kaldirilanYuk, golgeKisi, kendiTasmasi, notsuz, havasizdaAcar, dostaVuran, kendiYani, adsizYavru, aletiElinde, boslukAdi, ustUcuElde, anlasilirSatiri, dogruKat, dusuncesiz, kayipEsya, kayissiz, kucaktaki, kurtarilmayan, olcusuz, renksiz, sadeEsya, sessiz, sozuBitir, suSeviyesi, tavanYukarida, tersineKurtaran, ulasilanEl, vurulanKarede, yerdekineSarilan, yeriDegisen, yerindekiAski } from "../video/telegram/anlasilir.js";
+import { yarimKalanIs, ayakkabili, eldeKullanilan, kalanSuru, suruSuren, kosanaYetisen, cekenHayvan, asiliEl, gorunmeyenYoldas, varilmayanYer, surenAtes, bosCikan, ucluKadraj, duzTas, ikiKezYanda, dolanEsya, tekBasina, kumesiz, sapindanTutan, tekKezOlcek, cocukKadraji, cozulenKosum, cuvalBezi, olmayanUcurum, olumsuzsuz, ucOzne, ustundenAlinan, ayagindaki, eldekiDurmaz, kaldirilanYuk, golgeKisi, kendiTasmasi, notsuz, havasizdaAcar, dostaVuran, kendiYani, adsizYavru, aletiElinde, boslukAdi, ustUcuElde, anlasilirSatiri, dogruKat, dusuncesiz, kayipEsya, kayissiz, kucaktaki, kurtarilmayan, olcusuz, renksiz, sadeEsya, sessiz, sozuBitir, suSeviyesi, tavanYukarida, tersineKurtaran, ulasilanEl, vurulanKarede, yerdekineSarilan, yeriDegisen, yerindekiAski } from "../video/telegram/anlasilir.js";
 import { hamleCekirdegi, HAMLELER, karisikKonu, YALIN_KONU } from "../video/telegram/konu.js";
 
 const ADAM = "A man in his mid-forties, lean and weathered, dark brown eyes, short graying hair, wearing a faded charcoal work shirt, dark denim trousers and scuffed brown leather work boots";
@@ -570,6 +570,7 @@ test("konuda sayılan kardeş, torun, hayvan ya da komşu en az bir olayda gör�
   assert.equal(g("Çoban kız sürüyü ağıla sokar; son anda iki komşusu yardımına koşar", "Kız değneğini uzatır, koyunlar ağıla girer."), "iki komşusu");
   // Başka sözle anılan da görünüyordur.
   for (const x of [["Hamal halatı çeker.", "Kardeşi eşeğin yularını tutar."], ["Çocuk eşeği yürütür."], ["Üçü birlikte ağacı iter."]]) assert.equal(g(K, ...x), "", x.join(" "));
+  assert.equal(g("Usta yolu açar; sonunda iki komşusu gelir, işi birlikte bitirirler", "Usta küreği kara sokar, yol açılır."), "iki komşusu");
   assert.equal(g("Çoban kız sürüyü ağıla sokar; son anda iki komşusu yardımına koşar", "İki köylü ağılın kapısını tutar, koyunlar girer."), "");
   // Yanındaki canlı değilse, konu kimseyi saymıyorsa ya da olay İngilizceyse sorulmaz.
   for (const k of ["Genç kadın, sabrı ve kararlılığıyla kapıyı açar", "Usta, çekici ve örsüyle demiri döver", "Ayşe, atkısı ve eldiveniyle karda yürür", "Köpek buzlu göle düşer", undefined]) assert.equal(g(k, "Buz çatırdar, su taşar."), "", k);
@@ -659,4 +660,17 @@ test("ateşin başındaki komşu yalın ayak değildir; suda, kumda, çamurda ve
   assert.equal(t(X, undefined, undefined, "Komşu yalın ayak çamura girer."), X);
   for (const y of ["a brown dog, bare feet", "a man, wearing a linen shirt and leather boots"]) assert.equal(t(y), y);
   assert.equal(ayakkabili({ sahneler: [{ prompt: "x" }] }, undefined).ikinci, undefined);
+});
+
+test("yardıma gelen komşular işi bırakıp kahramanı kurtarmaz", () => {
+  const K = "10 yaşındaki çırak kervan geçsin diye dereye yassı taşları tek tek dizer; son anda iki komşusu yardımına koşar", SON = "Komşuları kervanı değil, küçük çırağı kurtarmak için yardıma koştu.";
+  assert.equal(yarimKalanIs(K, ["Aslında taşlar kızının yoluydu", SON]), SON);
+  assert.equal(yarimKalanIs("Usta yolu açar; sonunda iki komşusu gelir, işi birlikte bitirirler", [SON]), SON);
+  // Konu kurtarmayı anlatıyorsa, gelen yoksa, koruyan kahramanın kendisiyse ya da iş bitiyorsa sorulmaz.
+  assert.equal(yarimKalanIs("Çocuk boğulmak üzereyken iki komşusu yardımına koşar", [SON]), "");
+  assert.equal(yarimKalanIs("Çırak dereye taş dizer", [SON]), "");
+  for (const x of ["Köpek kemiği değil, çocuğu korumak için havlıyordu.", "Komşuları kervan için son taşı koydu.", "Çırak taşları kendi için değil, kervan için dizmişti.", undefined]) assert.equal(yarimKalanIs(K, [x]), "", x);
+  const b = Date.now();
+  for (const x of ["komşu ", "iki ", "komşu değil, ", "değil a "]) yarimKalanIs(x.repeat(4000), [x.repeat(4000)]), yarimKalanIs(K, [x.repeat(4000)]);
+  assert.ok(Date.now() - b < 1000, `${Date.now() - b} ms`);
 });
