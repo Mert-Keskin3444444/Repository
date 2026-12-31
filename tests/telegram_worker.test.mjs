@@ -1392,6 +1392,15 @@ test("kapak yazısı boş kalırsa yalnız o istenir; söz zaten düzeltiliyorsa
   assert.equal((await calistir({ ...paket(3), kapak: "BEKÇİ VE KAPI" }, {})).kapak.length, 0);
   // Kapağı olan paket bu isteği hiç atmaz.
   assert.equal((await calistir(paket(3), {})).kapak.length, 0);
+  // "Bahçıvan söğüt dallarından küçük bir sepet örüyor" kareyi düz anlatır: yenisi istenir, kapağa dokunulmaz. Yanıt da düzse ya da finali söylüyorsa eski başlık kalır.
+  const baslikIstegi = (g) => g.messages[1].content.includes("bu videonun 30-60 karakterlik yeni başlığı"), DUZ = "Yaşlı adam ormandaki paslı kapıyı açmaya çalışıyor";
+  const baslikli = async (baslik, cevap) => { const b = kur({ groq: (g) => (baslikIstegi(g) ? cevap : { ...paket(3), baslik }) }); await b.dokun("/uret kapı"); return { is: b.kuyruk()[0], istek: b.kayit.groq.filter(baslikIstegi) }; };
+  const yeni = await baslikli(DUZ, { baslik: "Paslı kapı neden yalnız geceleri ışık saçıyor?" });
+  assert.deepEqual([yeni.is.baslik, yeni.is.kapak, yeni.istek.length], ["Paslı kapı neden yalnız geceleri ışık saçıyor?", paket(3).kapak, 1]);
+  assert.doesNotMatch(yeni.istek[0].messages[1].content, /"kapak": bu videonun/);
+  const kalan = await baslikli(DUZ, { baslik: "Yaşlı adam ormandaki kapıyı omzuyla itiyor" });
+  assert.match(kalan.is.baslik, /kapıyı açmaya çalışıyor$/i);
+  assert.equal((await baslikli("Herkes kaçarken yaşlı adam paslı kapıya koşuyor", {})).istek.length, 0);
   // Söz yeniden yazılıyorsa kapak da aynı istekte istenir, ayrıca istek atılmaz.
   const kisa = { ...paket(3), kapak: undefined };
   kisa.sahneler = kisa.sahneler.map((x, i) => ({ ...x, seslendirme: ["Merdiven dönüyor, ama durmak lüks değil.", "Su kapıya kadar geldi ve fener söndü.", "Rüzgâr camı kırdı, geriye mum kaldı."][i] }));
@@ -3185,7 +3194,7 @@ test("son videoların açılışı, son sözü ve başlığı hatırlanır; yaza
   // "Bu adam neden ...?" iki video üst üste açılış olmaz: önceki de soruysa aynı kipteki düz aday öne geçer. Önceki düzse ya da adayın kipi başkaysa yazarın seçtiği kalır.
   const SORU = "Ormandaki adam bu parlayan kapıya neden sırtını dönüyordu?", DUZ = "Kapı kapanırken adam ormana değil ışığa doğru koşuyordu!", ESKI_SORU = { ...ESKI, ilk: "Yaşlı değirmenci bu ağır kayığı neden kalaslarla çekiyordu?" };
   assert.equal((await uret({ ilk: SORU, acilis_adaylari: [SORU, DUZ] }, null, [ESKI_SORU])).is.seslendirmeler[0], DUZ);
-  assert.equal((await uret({ ilk: SORU, acilis_adaylari: [SORU, "Kapı kapanırken adam ormana değil ışığa doğru koştu gitti!"] }, null, [ESKI_SORU])).is.seslendirmeler[0], SORU);
+  assert.equal((await uret({ ilk: SORU, acilis_adaylari: [SORU, "Kapı kapanırken adam ormana değil ışığa doğru koşuyor!"] }, null, [ESKI_SORU])).is.seslendirmeler[0], SORU);
 });
 
 test("benzerlik düzeltmesi sağlam hikâyeyi bozmaz; ağır kusurun düzeltmesi benzediği için geri çevrilmez", async () => {
