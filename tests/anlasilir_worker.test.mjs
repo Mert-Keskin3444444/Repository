@@ -1576,6 +1576,8 @@ test("konunun kendisi son karede görünür, avuç kadar eşyanın olayı yakın
   assert.ok(!/Medium wide/.test(x));
   const dev = yer("The old gate creaks open. Dust falls. Medium wide shot, eye-level.", { ad: "the old gate", tarif: "a tall iron gate" });
   assert.match(dev, /stands right there[^]*Medium wide shot/);
+  for (const m of ["The volcano erupts and lava flows down the slope. Medium wide shot, eye-level.", "The valley glows at dawn. Wide shot, eye-level.", "The avalanche rolls down the mountain. Snow fills the air. Medium wide shot.", "Smoke pours from the chimney. Aerial shot."]) assert.equal(yer(m), m, m);
+  assert.equal(bak(`He looks at the sea. ${YUZ}`, "denizde kaybolan balıkçı"), `He looks at the sea. ${YUZ}`);
   const var_ = "He lifts the glass of water. The light catches his face. Medium wide shot, eye-level.";
   assert.equal(yer(var_, bardak), var_);
 });
@@ -1622,4 +1624,10 @@ test("her biçimde yazılan sahne düz cümlelere iner: madde, satır başı, ti
   const uzun = y("He shoves the massive boat forward over the logs with both of his trembling hands, his face tightens as the hull creaks loudly above him, the boat lurches a hand's width toward the grey water, the logs roll slowly under the keel, she pulls the rope from the front with her whole body leaning back");
   assert.match(uzun, /logs with both of his trembling hands\. His face tightens as the hull creaks loudly above him\. The boat lurches/);
   assert.equal(cumleliYaz({ karakter: "- A man in his 40s\n- short black hair\n- wearing a grey coat" }).karakter, "A man in his 40s, short black hair, wearing a grey coat");
+});
+
+test("trenin gelişi olaydır, sonraki cümlenin baktığı zil kalır (949 denetimi)", () => {
+  const ses = (m) => duyulanSes(kare(m)).sahneler[0].prompt;
+  for (const x of ["He grips his bag. The train rolls into the station and stops. Steam covers the platform. He steps forward.", "He opens the door. The bell above the door rings. He looks up at it. Dust falls.", "He opens the door. The bell above the door rings. It swings on its hook. Dust falls."]) assert.equal(ses(x), x);
+  assert.equal(ses("He grips his bag. A distant train whistles in the night. Steam covers the platform. He steps forward."), "He grips his bag. Steam covers the platform. He steps forward.");
 });
