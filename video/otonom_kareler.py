@@ -1897,6 +1897,9 @@ ELLER_KADRAJ = "Close-up, the face and both working hands, raised in front of th
 ELLER_KADRAJDA = {2: "Medium shot, the head, the chest and both working hands fill the frame together and everything below the waist is outside the frame.",
                   YAKIN_YUZ: "Close shot, the face, the shoulders and both working hands fill the frame together and everything below the waist is outside the frame."}
 _IKI_ELIN_ISI = re.compile(r"\bin one hand and\b[^.;]*\bin (?:his|her) other hand\b|\bboth hands in the frame\b", re.I)
+# Bot iki kişinin sahnesini "Waist-up medium shot, both faces in the frame" diye yazar (#921): "göğsün altı kadraj dışında" sözü uzatılan eşyayı, elleri ve boyu kısa çocuğu keser.
+IKILI_KADRAJ = "Medium two-shot from the waist up: exactly two characters in the frame, each of them only once, both whole heads and all their hands visible, everything below the waist is outside the frame."
+_IKI_YUZ = re.compile(r"\bboth faces in the frame\b", re.I)
 
 
 def iki_elle(bas: str, ozel: str) -> str:
@@ -3219,6 +3222,7 @@ def ana_prompt(bas: str, ozel: list[str], son: str, nesne: str = "", sira: str =
     """nesne: ana nesnenin tarifi; sira: görselinin referanslar arasındaki yeri ("" tek referans)."""
     if elde_tasinir(bas, ozel, nesne):
         bas, nesne = _dunyadan_cikar(bas, nesne), ""
+    bas = elindeki_esya(bas, " ".join(ozel), True) if bas else bas
     nesne_tarifi = nesne
     nesne = NESNE_KIMLIK.format(sira=sira, tarif=nesne).replace("  ", " ") if nesne else ""
     if not bas:
@@ -3605,18 +3609,19 @@ _ELINDE_IS = (r"\b(?:steadi|steady|hold|grip|grasp|clutch|carr[iy]|lift|rais|pus
 _BOSLUK = r"\b(?:gap|ravine|chasm|gorge|canyon|crevasse|crevice|abyss|ditch|trench|pit|stream|river|creek|brook)\b"
 
 
-def elindeki_esya(bas: str, ozel: str) -> str:
+def elindeki_esya(bas: str, ozel: str, ana: bool = False) -> str:
     """"The wooden plank lies across the gap, its rough surface gleaming." -> "" ("He steadies the rough brown plank across the dark ravine."). Olay uçurumu anmıyorsa o kalır:
-    "A deep gap splits the ground under the plank."."""
+    "A deep gap splits the ground under the plank.". ana: ana görselde yalnız uçurumun üstündeki kalas düşer, uçurum kalır; avluyu boydan boya kaplayan bir tahta yol
+    çizilmiş, boş yerin karesine ve sonraki sahnelere geçmişti (31 Aralık, 15:00 filminin yerel çizimi)."""
     def yaz(m: re.Match) -> str:
         ad = m[1].lower()
         if not re.search(_ELINDE_IS % ad, ozel, re.I) or re.search(rf"\b(?:another|second|other)\s+(?:[\w-]+\s+){{0,2}}?{ad}\b", ozel, re.I):
             return m[0]
         bosluk = re.search(rf"\b(?:across|over|above)\s+(?:the|an?)\s+(?:[\w-]+\s+){{0,2}}?({_BOSLUK})", m[2], re.I)
-        if not bosluk or re.search(_BOSLUK, ozel, re.I):
-            return ""
+        if not bosluk or not ana and re.search(_BOSLUK, ozel, re.I):
+            return m[0] if ana else ""
         ne = bosluk[1].lower()
-        return f" A deep {ne} {'flows' if re.match('stream|river|creek|brook', ne) else 'splits the ground'} under the {ad}."
+        return f" A deep {ne} {'flows' if re.match('stream|river|creek|brook', ne) else 'splits the ground'}{' across the place' if ana else f' under the {ad}'}."
     ilk, *kalan = re.split(r"(?<=[.!?])(?=\s)", bas, maxsplit=1)
     return ilk + _MEKANDA_DURAN.sub(yaz, kalan[0]) if kalan else bas
 
@@ -4275,6 +4280,8 @@ def sahne_promptu(bas: str, ozel: str, son: str, kimlik: str = KIMLIK, ikinci: s
         ozel = on_plansiz(ozel, nesne)
     if no in ELLER_KADRAJDA and insan and (iki_el := _IKI_ELIN_ISI.search(ozel)):
         olcek = ELLER_KADRAJDA[no] if "the frame" in iki_el[0].lower() else ELLER_KADRAJ if no == YAKIN_YUZ else olcek
+    elif no in ELLER_KADRAJDA and insan and ikinci and _insan(ikinci) and _IKI_YUZ.search(ozel):
+        olcek = IKILI_KADRAJ
     ozel, arac = aractaki(bas, ozel, no, yakin)
     gizli = arac or (GIZLI_ALT.search(ozel) if no is not None and no >= TAM_BOY else None)
     if arac:

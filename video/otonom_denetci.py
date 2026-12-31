@@ -166,6 +166,12 @@ _GORUNUM = re.compile(rf"((?:an?|his|her|one)\s+)?(?:(?:single|lone)\s+)?((?:(?!
 _SAC_UCU = re.compile(r"\b(hair|curls|beard)\s+(?:falling|flowing|reaching|hanging|cascading|spilling|tumbling|slicked|combed|swept|brushed|parted|(?:cropped|cut|trimmed)(?!\s+(?:very\s+)?(?:short|close)\b))\b[^,;.]*", re.I)
 # "Slicked black hair" sorusu geriye taranmış siyah saçlı üç kareye 0,18-0,44 verdi, yalnız "black hair" 0,57-0,71: tarayış sorulmaz
 _TARANMIS = re.compile(r"\b(?:neatly\s+|carefully\s+)?(?:slicked|combed|swept|brushed|side-parted|parted)(?:-(?:back|over|down|aside))?,?\s+(?=(?:[\w-]+,?\s+){0,3}(?:hair|curls)\b)", re.I)
+# "Short black hair with a few gray strands": yalnız siyah saç sorulunca bir filmin dört yüz portresi de elendi, akı kaybolan son sahne seçildi (bipddbg3, 31 Aralık).
+# Altı yüzde ölçüldü: siyah saç sorusu akı doğru çizilene 0,58-0,88, akı kaybolana 0,91 ve 0,95; "streaked with gray" sorusu doğruya 0,91-0,97, kaybolana 0,50 ve
+# 0,78 verdi. "Streaked with silver", "graying at the temples" yazınca saç hiç sorulmuyordu.
+_SAC_AKI = re.compile(r"\bhair,?\s+(?:with\s+(?:(?:a|some|the|few|several|many|first|thin|faint|light|single|visible)\s+){0,3}(gr[ae]y|silver|white)\s+(?:strands?|streaks?|threads?|flecks?|hairs)|"
+                      r"(?:lightly\s+)?(?:streaked|flecked|threaded|touched|peppered|sprinkled)\s+with\s+(gr[ae]y|silver|white)|(?:turning\s+gr[ae]y|gr[ae]ying))"
+                      r"(?:\s+(?:at|on|around)\s+(?:the|his|her)\s+(?:temples|sides))?(?![\w-])", re.I)
 _SAC_RENGI = r"(?:(?:dark|light|pale|bright)\s+)?(?:blonde?|red|ginger|auburn|chestnut|copper|brown|black|gr[ae]y|silver|white|golden|pink|blue|green|purple)"
 # Giysi sorusunda yalnız rengi ve adı kalır
 _RENK = (r"red|crimson|scarlet|burgundy|maroon|ruby|pink|coral|salmon|orange|amber|rust|yellow|mustard|ochre|gold|golden|green|olive|emerald|teal|turquoise|cyan|aqua|blue|"
@@ -746,6 +752,7 @@ def _gorunum_sorulari(tarif: str, kim: str, ozel: str = "", arkadan: bool = Fals
     orten = {m[0].lower() for m in _GORUNMEZ.finditer(ozel)}
     if k.COGUL.match(tarif) or orten - {"helmet", "visor", "mask"}:
         return []
+    ak, tarif = _SAC_AKI.search(tarif), _SAC_AKI.sub("hair", tarif)
     g, insan, hayvan = _gorunum(tarif), _insan(tarif), _tur(tarif)
     if orten:       # maske ve miğfer yalnız başı örter: dalgıcın giysisi "bubbles rise from his mask" yazan sahnede hiç sorulmuyordu
         g = {tur: x for tur, x in g.items() if tur == "ust"}
@@ -764,7 +771,8 @@ def _gorunum_sorulari(tarif: str, kim: str, ozel: str = "", arkadan: bool = Fals
     elif insan and not genis and "sac" not in g and (m := k._KEL.search(tarif)) and "shave" in m[0].lower() and not re.search(
             r"\b(?:hat|cap|beanie|beret|turban|helmet|hood(?:ed)?|headscarf|towel|wig)\b", ozel, re.I):
         g["sac"] = "a shaved head"
-    return [("gorunum", KIL.format(kim, x) if tur in ("sac", "sakal") else GIYSILI.format(kim, _sade(x)), True) for tur, x in g.items()
+    akli = f" streaked with {'white' if 'white' in ak[0].lower() else 'gray'}" if ak and g.get("sac", "").endswith("hair") else ""
+    return [("gorunum", KIL.format(kim, x + akli * (tur == "sac")) if tur in ("sac", "sakal") else GIYSILI.format(kim, _sade(x)), True) for tur, x in g.items()
             if (insan or hayvan and tur in ("ust", "bas")) and tur not in altta and not _degisir(x, tur, ozel)]
 
 
@@ -1275,7 +1283,11 @@ _YERINDE_IS = [(re.compile(p, re.I), y) for p, y in (
     (r"\b(?:runs?|running|walks?|walking) (?:his|her|its|their|one|a) (?:\w+ )?(?:hands?|fingers?|fingertips?|thumbs?|palms?)\b", "traces"),
     (r"\b(?:pull|push|drop|slid|work)\w* (?:the|an?|his|her|its|their) (?:\w+ ){0,2}?(?:scarf|hood|coat|cloak|collar|hat|cap|blanket|sleeves?|gloves?|lever|trigger|"
      r"curtains?|cork|threads?|letter|note|coins?|keys?|ring|photo\w*|book|drawer|switch|button|bolt|pump|bellows|stone|pebble|seeds?|petals?|mask|glasses|"
-     r"helmet)\b", "holds"))]
+     r"helmet)\b", "holds"),
+    # "She passes the shuttle through the warp threads", "He pushes the saw across the plank": aleti yürütür, kendisi yürümez
+    (r"\b(?:pass|thread|pull|push|draw|slid|guid|run|work|mov|press|sweep)\w* (?:the|an?|his|her|its|their) (?:[\w-]+,? ){0,2}?(?:shuttle|needle|yarn|string|cord|wire|saw|chisel|plane|file|rasp|knife|"
+     r"blade|brush|comb|razor|iron|pen|quill|clay|dough|cloth|leather|linen|rag|sandpaper|spatula|rolling pin) (?:through|across|along|between|into|over|down|up|back and forth)\b"
+     r"(?! (?:(?:the|an?) )?(?:[\w-]+ )?(?:hangar|runway|tarmac|airfield|fields?|forest|woods|streets?|roads?|yard|snow|mud|desert|hall|corridor|tunnel|room|doorway|crowd|village|stairs|hill)\b)", "holds"))]
 _AYAK_ISI = re.compile(r"\s*(?:(?:his|her|its|their|the|both) )?(?:\w+ )?(?:legs?|foot|feet|boots|shoes|knees|hooves|paws|body|wings)\b"
                        r"(?! (?:is|are|\w+ed|dangl|trembl|shak|shiver|tuck|stiff|tens|curl)\w*)", re.I)
 _TASIT = re.compile(r"\b(?:boat|ship|raft|canoe|kayak|train|tram|bus|car|truck|van|taxi|cart|wagon|carriage|sled|sleigh|bike|bicycle|motorcycle|scooter|horse|camel|"
