@@ -3800,11 +3800,26 @@ def test_ucuncu_kisiyle_yakin_cekim_acilir(cekim, yeni):
     assert k._ucluye_genis(cekim) == (yeni or cekim)
 
 
+_KALAS_YERI = "A man of forty. The old stone courtyard lies in the sun. The wooden plank lies across the gap, its rough brown surface gleaming in the light. A breeze stirs the dust."
+
+
+@pytest.mark.parametrize("olay, kalan", [
+    ("He steadies the rough brown plank across the dark ravine.", ""), ("He pushes the plank as the goat steps onto it.", " A deep gap splits the ground under the plank."),
+    ("They step off the plank together.", None), ("He lifts the boy.", None), ("He lays a second plank beside it.", None), ("He carries the plank's owner.", None)])
+def test_elindeki_esya_mekanda_bir_daha_cizilmez(olay, kalan):
+    """15:00 videosu (31 Aralık): "The wooden plank lies across the gap" mekân sözü ile elindeki kalas iki kalas oldu, ikincisi havada belirdi."""
+    cumle = " The wooden plank lies across the gap, its rough brown surface gleaming in the light."
+    assert k.elindeki_esya(_KALAS_YERI, olay) == (_KALAS_YERI if kalan is None else _KALAS_YERI.replace(cumle, kalan))
+    assert ("lies across the gap" in k.sahne_promptu(_KALAS_YERI, f"{olay} Medium wide shot, eye level.", "Real film frame.")) is (kalan is None)
+
+
 @pytest.mark.parametrize("ikinci, ucuncu, olay, gorunur", [
     (_UC_NINE, _UC_KOPEK, "She tightens the strap while the grandmother strokes the dog's neck.", True), (_UC_KOPEK, _UC_NINE, "The dog stops and the grandmother kneels beside the tired dog.", True),
     (_UC_NINE, _UC_KOPEK, "The dog digs in the sand and the grandmother watches.", False), (_UC_NINE, _UC_KOPEK, "The dog hides behind the grandmother.", False),
     (_UC_NINE, _UC_KOPEK, "She wraps the dog's head in a scarf that covers its eyes.", False), (_UC_NINE, _UC_KOPEK, "She pushes the bone through the gap, the dog barking.", False),
     (_UC_NINE, _UC_KOPEK, "She ties the dog to the rail while the grandmother waits.", True),
+    (_UC_NINE, _UC_KOPEK, "She lifts the bag, the grandmother’s hands clutching the dog’s fur.", True), (_UC_NINE, _UC_KOPEK, "The grandmother clings to the dog.", True),
+    (_UC_NINE, _UC_KOPEK, "The grandmother strokes the dog's neck. Dust trails behind their feet.", True),
     (_UC_NINE, _UC_KOPEK, "She walks along the deck with the grandmother and the dog trots beside them.", False),
     (_UC_NINE, _UC_OGUL, "She hugs the grandmother and the son.", False)])
 def test_iki_kisinin_arasindaki_hayvanin_basi_gorunur(ikinci, ucuncu, olay, gorunur):
