@@ -5743,6 +5743,24 @@ async function askGemini(env, userText, chatId = null, useMemory = true, memoryU
 // Konu sayılmayan sözler: "video yap", "fikir ver" konusuz istektir, konusu "yap" olan iş açmamalı; asistan yanıtlar.
 const KONUSUZ = /^(?:yap|yaz|ver|uret|olustur|hazirla|cek|ekle|bul|at|soyle|et|bir|bi|tane|bana|bize|bunu|sunu|onu|hadi|hemen|simdi|lutfen|artik|sen|video|videosu|konu|yeni|lazim|istiyorum|misin|musun|anlat|oner|onerir|uretir|yazar|yapar|verir|bulur|dusun|goster|gonder|guzel|iyi|ilginc|farkli|baska|guncel|abi|abim|kanka|hocam|ya)$/;
 
+// Yeni bir konu değil, var olan bir şey üzerine konuşma: "video yap dedim", "üret kalanları", "senaryo saçma olmuş", "ara sıra yaz". Kısayol bunları konu sanıp
+// "dedim" adlı video açıyordu; hangi video ya da senaryo olduğunu sohbeti gören asistan bilir. Konuyu da asistana bırakmak zararsızdır, tersi para harcar.
+const SOHBET_IZI = new RegExp(
+  "^(?:de(?:dim|dik|din|rken|yince)|diyor\\w*|degil\\w*|m[iu](?:y[iu][mz]|s[iu]n(?:[iu]z)?|yd[iu]|ym[iu]s)?|var|yok|yoksa|ama|ancak|cunku|iste|tamam|peki|yeter|neyse|olarak|olur|ol(?:du|mus|maz|mazsa)\\w*|bitti|bitmis|kal(?:di|mis|an\\w*)|hazir|yazildi|ne|neden|niye|kim|kimin|kime|ait|senin\\w*|nerede|nerde|nasil|gibi|" +
+    "devam\\w*|tekrar|yeniden|bastan|ayni\\w*|oyle|boyle|bun(?:u|un|unla|dan|lar\\w*)|onlar\\w*|suna|sunlar\\w*|buna|ona|hepsi\\w*|heps\\w*|kuyruk\\w*|sirada\\w*|fikir\\w*|fikr[iu]\\w*|defter\\w*|takvim\\w*|birinci\\w*|ikinci\\w*|ucuncu\\w*|ilk\\w*|son|sonra\\w*|sonu\\w*|sonuncu\\w*|onceki\\w*|gecenki\\w*|dunku\\w*|" +
+    "aksam\\w*|bakalim|gorelim|gitsin|begen\\w*|sacma\\w*|kotu\\w*|guzel\\w+|cok|hic|az|biraz|daha|fena|eksik\\w*|yanlis\\w*|bozu[kl]\\w*|berbat|degis\\w*|duzelt\\w*|sil(?:in\\w*|di\\w*|sene)?|kisalt\\w*|uzat\\w*|sakla|kaldir|bekle\\w*|ekran\\w*|" +
+    "\\w{2,}(?:m[ea]|(?:[iu]yor(?:um|uz|sun)|[ae]yim|m[ea]di|m[ea]mis|m[ea]den|m[iu]yo\\w*|[ea]lim|m[iu]st[iu])\\w{0,2}))$"
+);
+// Konunun yanında yazılan ama tek başına konu olmayan sözler: sayı, süre, zaman, biçim, yer, hitap, seçimi bota bırakma, bağlaç ("video yap 15 saniye", "üret kafana göre").
+const KONU_EKI = new RegExp(
+  "^(?:\\d+\\w{0,3}|iki|uc|dort|bes|alti|yedi|sekiz|dokuz|on|on\\w{2,5}|yirmi|otuz|adet|tane\\w*|video\\w*|film|kisa|uzun|dikey|yatay|kare|fps|kalite\\w*|saniye\\w*|sn|dakika\\w*|dk|saat\\w*|yarin\\w*|bugun\\w*|haftaya|hafta\\w*|gunluk|icin|youtube\\w*|tiktok\\w*|instagram\\w*|insta\\w*|shorts?\\w*|reels|kanal\\w*|internet\\w*|" +
+    "rastgele|rasgele|random|kafana|kafandan|gore|sec|herhangi|fark|etmez|birsey\\w*|bisey\\w*|sey\\w*|deneme\\w*|test|trend\\w*|gundem\\w*|viral|komik|korkunc|korku|duygusal|eglenceli|egitici|hizl\\w*|cabuk|acele|acil|sira\\w*|sessiz|sesli|altyazili|muzikli|turkce|ingilizce|bedava|ucretsiz|ucuz|ozel|yine|gene|bak\\w*|" +
+    "ve|veya|ya|yani|ile|ise|en|her|hep|bu|su|o|ben\\w{0,2}|sen\\w{0,2}|biz\\w{0,2}|siz\\w{0,2}|kadar|diye|bile|sadece|yalniz|tek|tum|butun|zaten|evet|hayir|hala|artik|belki|bence|dogru|allah\\w*|askina|nolur|insallah|masallah|sana\\w*|yeni\\w*|baska\\w*|farkli\\w*|de|da|ki|be|lan|la|olm|oglum|dostum|kardesim|canim|usta|reis|bro|aga|moruk)$"
+);
+const LINK_SOZU = /^(?:link(?:i|ini|leri|lerini)?|url|mp4|indir|indirme|son|en|video(?:yu|nun|m|mu|mun|lar|lari|larin)?|bana|benim|ver|at|yolla|gonder|goster|getir|lazim|istiyorum|nerede|nerde|hadi|lutfen|simdi|hemen|abi|kanka|ya)$/;
+const PANEL_SOZU = /^(?:panel(?:i|e)?|menu(?:yu|su|sunu|ye|ler)?|komut(?:lar|lari|larin)?|buton(?:lar|lari)?|yardim|ana|listesi(?:ni)?|ekrani(?:ni)?|ac|goster|gor|getir|gelsin|ver|at|don|bana|bi|bir|nerede|nerde|ne|neler|hadi|lutfen|abi|kanka|ya)$/;
+const POD_EKRANI = /^(?:aktif|calis\w*|gost\w*|list\w*|dur\w*|acik|kapali|neden|niye|nasil|hangi\w*|ek|baska|kur|olustur|al|lazim|sil|temizle|yok|et|kaldir|eski\w*|bos\w*|kapanan|kapanmis|alemde)$/;
+
 // Pod açan ve kapatan söz yalnız bunlardan oluşur. Başka kelime varsa söz pod hakkında değildir: "bütün işleri bitir" üretimi
 // bitirmek, "bütün sesleri kapat" videonun sesi, "gpu on dakika çalışsın" süredir; onları asistan okur.
 // Ekranın adı tek başına yazılınca doğrudan açılır.
@@ -5765,6 +5783,7 @@ const EKRAN_ADLARI = Object.entries({
   "/rehber": "rehber",
   "/yenilikler": "yenilik(?:ler)?|yeni ozellikler(?: ne(?:ler)?)?|(?:ne|neler|yeni ne) (?:eklendi|eklediniz|ekledin|degisti)|ne yenilik(?:ler)? var",
   "/basliklar": "(?:yeni )?basliklar",
+  "/fikir": "fikir(?:ler(?:im)?| defter(?:i|im))",
 }).map(([komut, ad]) => [komut, new RegExp(`^(?:${ad})(?: ekrani(?:ni)?|yi|n?i)?(?: (?:ac|goster|bak|gor)\\w*)?$`)]);
 // "Para bulan kedi" bakiye, "rapor getiren robot" özet ekranı değildir: tek sözcüğe bakan eşleşme, sözün geri kalanı da soru sözüyse geçerlidir.
 const BILGI_SOZU = /^(?:ne|nedir|neler|kadar|kac|kaldi|kalan|kalmis|var|yok|m[iu](?:y[iu]m)?|bitti|bitiyor|doldu|dolu|bos|yeter\w*|yetiyor|goster\w*|gor|bak\w*|ac|soyle|ver|at|cek|getir|listele|su|an|simdi|hemen|son|en|yeni|hangi|bu|o|bir|bi|bana|benim|bizim|toplam|guncel|durum\w*|hesap\w*|bakiye\w*|bky|para\w*|dolar\w*|cuzdan\w*|kredi\w*|ucuz|pahali|depol\w*|disk\w*|dsk|hafiza\w*|volum\w*|alan\w*|yer\w*|gb|gpu\w*|ekran|kart\w*|fiyat\w*|fyt|ucret\w*|saatlik|saat\w*|pod\w*|runpod\w*|sunucu\w*|makine\w*|a40|arge|radar|modeller|model|hugging|face|wan2|vllm|tara|github\w*|repo\w*|commit\w*|kod\w*|ozet\w*|ozt|rapor\w*|gunluk|gunun|bugun\w*|haftalik|gec|link\w*|indir\w*|video\w*|url|mp4|lutfen|acaba|abi|kanka|ya|hadi|zaman|youtube\w*|kanal\w*|kazan\w*|basla\w*)$/;
@@ -5804,8 +5823,12 @@ function kisaltilmisEkran(text) {
   return BAKILAN.test(komut || "") ? komut : null;
 }
 
+// Bu iki ayar cümlenin uzunluğuna bakmadan değişir; o yüzden cümlede yalnız ayarın kendi sözleri olmalı: "boşta duran köpek 20 saniye beklesin" podun kapanma süresini 20 saniye yapıyordu.
+const SAYI_SOZU = "\\d+|bir|iki|uc|dort|bes|alti|yedi|sekiz|dokuz|on|yirmi|otuz|kirk|elli|altmis|yarim|bucuk\\w*|ceyrek|saat\\w*|sa|dakika\\w*|dk|saniye\\w*|sn|lutfen|artik|hep|her|abi|kanka|ya|de|da|[aeiu]|[iu]n";
+const KAPANMA_SOZU = new RegExp(`^(?:${SAYI_SOZU}|pod\\w*|gpu\\w*|vds\\w*|bosta|bos|is(?:i|ler|leri|in)?|bit(?:ince|tikten)|sonra|en|cok|fazla|hemen|kendi\\w*|kal(?:inca|sin|ip)?|bekle(?:sin|yip|me)?|kapan(?:sin|ir|ma\\w*)?|kapat(?:sin|ir|ma\\w*)?|kapa|dur(?:sun)?|oto\\w*|sure\\w*|zaman\\w*|olsun|yap|kadar)$`);
+const SESSIZ_SOZU = new RegExp(`^(?:${SAYI_SOZU}|gece\\w*|sabah\\w*|aksam\\w*|ogle\\w*|yarisi\\w*|gun\\w*|ile|ila|ve|[td][ae]n|ye|kadar|arasi(?:nda)?|sessiz\\w*|mod\\w*|ol\\w*|kal\\w*|al|otme\\w*|ses|cikarma\\w*|rahatsiz|etme\\w*|beni|bana|bizi|bot|sen|hic|bildirim\\w*|haber\\w*|mesaj\\w*|yap|ayarla|ac)$`);
 function detectNaturalIntent(text) {
-  const t = duzYazi(text);
+  const t = duzYazi(text), hepsi = (sozler) => t.split(" ").every((k) => sozler.test(k));
 
   // Alt bar temiz Türkçe buton eşleşmeleri (0 ms)
   if (t === "panel") return "/panel";
@@ -5821,11 +5844,11 @@ function detectNaturalIntent(text) {
   // Süre özgün yazıdan okunur: yukarıdaki sadeleştirme "1,5 dk"daki virgülü siler.
   const sure = sureOku(text);
   const kapanma = /^((pod|gpu|vds|bosta|otomatik|oto)\w* |[iu]n? )*kapa(nma|nis|tma) (sure|zaman)/.test(t)
-    || (sure !== null && /^((pod|gpu|vds)\w* )?([iu]n? )?((bosta|bos|is\w* bit(ince|tikten sonra)) .*\b(bekle|kapan|kapat|kals|dur)\w*$|oto(matik)? kapa(n|t)ma)/.test(t));
+    || (sure !== null && hepsi(KAPANMA_SOZU) && /^((pod|gpu|vds)\w* )?([iu]n? )?((bosta|bos|is\w* bit(ince|tikten sonra)) .*\b(bekle|kapan|kapat|kals|dur)\w*$|oto(matik)? kapa(n|t)ma)/.test(t));
   if (kapanma && !/\b(video|uret|konu|senaryo|kuyru|yayin)/.test(t)) return `/kapanma ${sure === null ? "" : `${sure} sn`}`.trim();
   if (/^sessiz (saat|mod)\w*( (ac|ayarla|goster))?$/.test(t)) return "/sessiz";
   if (/^sessiz (saat|mod)\w* (kapat|kaldir)$/.test(t)) return "/sessiz kapat";
-  if (/\bsessiz (saat|mod)|\b(otme|sessiz(e al| ol| kal)|ses cikarma|rahatsiz etme)\w*$/.test(t) && araOku(text)) return `/sessiz ${text}`;
+  if (/\bsessiz (saat|mod)|\b(otme|sessiz(e al| ol| kal)|ses cikarma|rahatsiz etme)\w*$/.test(t) && hepsi(SESSIZ_SOZU) && araOku(text)) return `/sessiz ${text}`;
   const [acilan] = EKRAN_ADLARI.find(([, ad]) => ad.test(t)) || [];
   if (acilan) return acilan;
   if (/^youtube(u|yu| u| yu)? (yeniden |tekrar )?bagla$/.test(t)) return "/youtube_bagla";
@@ -5864,15 +5887,16 @@ function detectNaturalIntent(text) {
   if (emir && kapatFiil && /\b(heps\w*|tum|tumunu|butun|all|her\s*sey\w*)\b/.test(t) && (makine || !/\b(kes|bitir)\b/.test(t))) return "/hepsinikapat";
   if (emir && kapatFiil && makine) return "/kapat";
   if (emir && acFiil && makine) return "/ac";
-  if (/\b(yeni|ek|baska)\b.*\b(pod|pdl|vds|makine)\b/.test(t)) return "/yeni_pod";
-  if (/\b(pod|pdl|vds|makine)\b.*\b(sil|temizle|yok et|kaldir)\b/.test(t)) return "/sil_liste";
+  const podSozu = t.split(" ").every((k) => POD_SOZU.test(k) || BILGI_SOZU.test(k) || POD_EKRANI.test(k)); // "başka bir makine yapan mucit" pod değildir
+  if (podSozu && /\b(yeni|ek|baska)\b.*\b(pod|pdl|vds|makine)\b/.test(t)) return "/yeni_pod";
+  if (podSozu && /\b(pod|pdl|vds|makine)\b.*\b(sil|temizle|yok et|kaldir)\b/.test(t)) return "/sil_liste";
   if (!soru && makine && (kapatFiil || acFiil)) return "/podlar"; // "podu kapat fatura yazmasın": ne istendiği belirsiz, düğmeler ekrana gelir
-  if (/\b(pod|pdl|pd|sunucu|makine|vds|aktif|calisan)\b/.test(t) && /\b(gost|list|durm|durum|ne|var|acik|kapali|bak|kac)/.test(t)) return "/podlar";
+  if (podSozu && /\b(pod|pdl|pd|sunucu|makine|vds|aktif|calisan)\b/.test(t) && /\b(gost|list|durm|durum|ne|var|acik|kapali|bak|kac)/.test(t)) return "/podlar";
   // "Para bulsun sonda" videoya dair bir dilektir, bakiye ekranı değil: asistan yanıtlar. "Yapabilirsin", "misin" dilek değildir.
   if (t.split(" ").some((k) => /..s[iu]n(?:lar|ler)?$/.test(k) && !/^(?:m[iu]s[iu]n|nasilsin|degilsin|\w*[aeiou]\w+[aeiou]rs[iu]n|\w+yorsun)$/.test(k))) return null;
   if (t.split(" ").every((k) => BILGI_SOZU.test(k))) {
     if (/\bpara\w* kazan(?!an)|\bkazanc/.test(t)) return "/kazanc";
-    if (/\b(bakiy\w*|bky|para(?:m|miz)?|dolar|cuzdan|kredi|hesap)\b/.test(t)) return "/bakiye";
+    if (/\b(bakiy\w*|bky|para(?:m|miz)?|dolar|cuzdan|kredi|hesap)\b/.test(t) && !/\bsaatlik\b/.test(t)) return "/bakiye";
     if (/\b(depol|disk|dsk|hafiz|volum|alan|gb)\b/.test(t)) return "/depolama";
     if (/\b(gpu|ekran\s*kart|fiyat|fyt|ucret|kac\s*dolar|saatlik)\b/.test(t)) return "/gpulist";
     if (/\b(arge|radar|yeni\s*model|hugging|wan2|vllm|tara)\b/.test(t)) return "/arge";
@@ -5880,24 +5904,29 @@ function detectNaturalIntent(text) {
     if (/\b(ozet|ozeti|ozt|rapor|durum\s*ne)\b/.test(t)) return "/ozet";
   }
   if (/^(kanal|yt|youtube|abone|izlenme|istatistik)$/.test(t)) return "/kanal";
-  if (/^(son videolar|videolarim|videolar|son video|en son video|en son videom|son videom|benim son video|benim son videom|shorts|begeniler)$/.test(t) || /\b(benim|kanalimin|son yukledigim)\b.*\b(video|videom|shorts)\b/.test(t)) return "/sonvideolar";
+  if (/^(son videolar|videolarim|videolar|son video|en son video|en son videom|son videom|benim son video|benim son videom|shorts|begeniler)$/.test(t) || (/\b(benim|kanalimin|son yukledigim)\b.*\b(video|videom|shorts)\b/.test(t) && !t.split(" ").some((k) => (SOHBET_IZI.test(k) && !/^(?:nerede|nerde|son)$/.test(k)) || /^(?:guzel|iyi|neden|niye)$/.test(k)))) return "/sonvideolar";
   if (/^(yorum|yorumlar|son yorumlar)$/.test(t)) return "/yorumlar";
   if (/^(kuyruk|uret liste|liste uretim|kuyu)$/.test(t)) return "/uret_liste";
   if (/^(unut|sifirla|hafiza sil|temizle hafiza)$/.test(t)) return "/unut";
-  const konulu = (atla) => !t.split(" ").slice(atla).every((x) => KONUSUZ.test(x));
+  const SORU = /^(?:ne|neden|niye|kim|gibi|\w+m[ea]|nerede|nerde|nasil|var|m[iu]|olur|oldu|son|en|cok|az|daha)$/; // aranan sorunun kendi sözü: "ara hava nasıl"
+  const konulu = (atla, ara, enAz = 1) => {
+    const k = t.split(" ").slice(atla);
+    return k.filter((x) => !KONUSUZ.test(x) && !KONU_EKI.test(x)).length >= enAz && !k.some((x) => SOHBET_IZI.test(x) && !(ara && SORU.test(x)));
+  };
   const kalan = (atla) => text.replace(/^[^\p{L}\p{N}]+/u, "").split(/\s+/).slice(atla).join(" ");
   const uret = t.match(/^(uret|video yap|bolum yap)\b/)?.[1];
   if (uret) {
     const atla = uret.split(" ").length;
-    return konulu(atla) ? `/uret ${kalan(atla)}` : null;
+    return konulu(atla, false, 2) ? `/uret ${kalan(atla)}` : null; // tek söz ("kedi" de olabilir "allahaşkına" da) para harcatmaz, asistan okur
   }
-  if (/^(ara|arastir|google|bul|internetten)\b/.test(t) && konulu(1)) {
+  const bizim = /^(?:(?:ara|bul) (?:ver|sira|ara|dur|gel|git)|google (?:bagla|giris|hesa|drive))|\b(?:beni|bizi|kendi\w*|hata\w*|video\w*|indir\w*|cozum\w*|yolunu)\b/; // "ara verelim", "bul hatayı", "google bağla"
+  if (/^(ara|arastir|google|bul|internetten)\b/.test(t) && konulu(1, true) && !bizim.test(t)) {
     return `/ara ${text.split(/\s+/).slice(1).join(" ")}`;
   }
-  if (/^(senaryo|snr|hikaye|fikir)\b/.test(t) && konulu(1)) return `/senaryo ${kalan(1)}`;
-  if (/\b(link|indir|video\s*url)\b/.test(t)) return "/link";
+  if (/^(senaryo|snr|hikaye)\b/.test(t) && konulu(1)) return `/senaryo ${kalan(1)}`;
+  if (/\b(link\w*|indir|video\s*url)\b/.test(t) && hepsi(LINK_SOZU)) return "/link"; // "müziğin sesini indir" link istemez
   if (/\b(ozellikler|ozelliklerin|neler yapabil|ne yapabil|ne ise yari|yetenekler|nasıl kullan|nasil kullan)\b/.test(t)) return "/yardim";
-  if (/\b(panel|menu|komut|buton|yardim)\b/.test(t) && t.split(/\s+/).length <= 5) return "/panel";
+  if (/\b(panel\w*|menu\w*|komut\w*|buton\w*|yardim)\b/.test(t) && hepsi(PANEL_SOZU)) return "/panel"; // "panel bozuk" yakınmadır
   return null;
 }
 

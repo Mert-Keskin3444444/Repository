@@ -1033,6 +1033,11 @@ test("bağlama kısa sözle başlar, \"oldu mu\" kalan adımı söyler; yapay ze
   assert.equal(basi.kayit.ai.length, 3);
   assert.match(durumu(basi.kayit.ai[0]), /YouTube kanalı: BAĞLI DEĞİL/);
   assert.match(durumu(basi.kayit.ai[2]), /Yarım kalan adım: YouTube bağlama/);
+  for (const yazi of ["yedek aldın mı", "youtube anahtar kelime ne olsun", "youtube a bağlantı koy"]) {
+    const c = kur({ yanitlar: ["a"] });
+    await c.yaz(yazi);
+    assert.equal(c.kayit.ai.length, 1, yazi);
+  }
 });
 
 test("listede olmayan iş düğmesiyle yapılır: ayar doğrudan, para ve silme Mert'in dokunuşuyla; düğme yoksa ekran açılır", async () => {

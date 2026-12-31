@@ -1195,12 +1195,12 @@ async function kisaYol(o, metin, gecmis) {
   if (x.length < 100 && /(?:yanlış|kötü|bozuk|garip)\s+(?:oku|söylü|telaffuz)|okunuş|telaffuz|söyleniş/.test(x) && /(?:ner[e]?den?|nasıl)\s+(?:düzel|değiş|ayarla|öğret)/.test(x)) return "/telaffuz";
   if (x.length > 120 || /video|sahne|hik[aâ]ye/.test(x)) return "";
   if (IZIN_TAKILDI.test(x) && (await bekleyenIzin(o.env))) return "/youtube_bagla durum";
-  if (/(?<!\p{L})yede[kğ]/u.test(x) && !/(?<!\p{L})geri/u.test(x) && /(?<!\p{L})(?:al|ver|indir|gönder|çıkar)(?!an|[ıi]p)/u.test(x)) return "/yedek al";
+  if (/(?<!\p{L})yede[kğ]/u.test(x) && !/(?<!\p{L})geri/u.test(x) && /(?<!\p{L})(?:al|ver|indir|gönder|çıkar)(?!an|[ıi]p|d[ıi]|m[ıi]ş)/u.test(x)) return "/yedek al";
   if (/para kazan(?!an)/.test(x) && /ne zaman|ne kadar|kaç|kald[ıi]|başla/.test(x)) return "/kazanc";
   if (x.length > 60) return "";
   const [platform] = x.match(PLATFORM) || [];
   if (platform === "youtube" && /bağl(?:[ıi]|and[ıi]|anm[ıi]ş)\s?m[ıi]/.test(x)) return "/youtube_bagla durum";
-  if (platform && /bağla(?!nan|nd|nm|ma[mdz])|anahtar|oturum(?:u)? aç/.test(x)) return BAGLANTI[platform];
+  if (platform && /bağla(?!nan|nd|nm|ma[mdz]|nt[ıi] (?:koy|ekle|at|yaz))|anahtar(?! kelime)|oturum(?:u)? aç/.test(x)) return BAGLANTI[platform];
   const oldu = OLDU_MU.test(x);
   if (!oldu && !BAGLA_SOZU.test(x)) return "";
   const izin = await bekleyenIzin(o.env);
