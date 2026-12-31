@@ -53,7 +53,7 @@ def cevir(kurgu, metin: dict, dil: str) -> dict:
     merak = {"merak": True} if len(kurgu.metinler) > len(kurgu.baslar) else {}      # son satır sahnenin değil, başa konan parçanın kısa sözü (otonom_basta)
     yanit = _bota({"dil": dil, **{a: metin[a] for a in (*ALANLAR, "etiketler")}, "satirlar": kurgu.metinler, "sahne_sn": sahne_sn, **merak}, 150)
     yeni = yanit.get("metin") or {}
-    satirlar = oa.satirlari_ayir(" ||| ".join(map(str, yeni.get("satirlar") or [])))
+    satirlar = oa.satirlari_ayir(" ||| ".join(map(str, yeni.get("satirlar") or [])), turkce=False)
     if not all(yeni.get(a) for a in ALANLAR) or [bool(s) for s in satirlar] != [bool(s) for s in kurgu.metinler]:
         raise RuntimeError(str(yanit.get("hata") or "çeviri eksik geldi"))
     return {**{a: str(yeni[a]) for a in ALANLAR}, "etiketler": [str(x) for x in yeni.get("etiketler") or []], "satirlar": satirlar}

@@ -248,8 +248,12 @@ def kendi_kaydi(kayit, klasor: str) -> tuple[str, str]:
 # ---------------------------------------------------------------------------
 # Metin
 # ---------------------------------------------------------------------------
-def satirlari_ayir(metin: str) -> list[str]:
-    """" ||| " ile ayrılmış sahne sözleri; sahne notları, emoji ve etiketler okunmaz, her satır noktayla biter."""
+# Sözü yarıda bırakan bağlaç: "Kenan baltayı savuruyor, zaman daralıyor ve" (b5t229ac). Yalnız Türkçede: "ve" ve "ama" İspanyolcada fiildir
+_YARIM_BAGLAC = re.compile(r"[\s,;:–—-]+(?:ve|veya|ya da|yahut|ama|fakat|ancak|çünkü|hatta|üstelik)[\s,;:–—-]*$", re.I)
+
+
+def satirlari_ayir(metin: str, turkce: bool = True) -> list[str]:
+    """" ||| " ile ayrılmış sahne sözleri; sahne notları, emoji ve etiketler okunmaz, her satır noktayla biter, bağlaçta kalmaz."""
     satirlar = []
     for ham in (metin or "").split("|||"):
         s = re.sub(r"\([^)]*\)|\[[^\]]*\]|#\w+|[*_`~\"“”«»]", " ", ham)
@@ -257,6 +261,8 @@ def satirlari_ayir(metin: str) -> list[str]:
         s = re.sub(r"[^\w\s.,!?…:;'’%&/+\-–—₺$€£°²³¿¡]", " ", s.replace("−", "-"))       # simgeler okunur ve altyazıda yazar
         s = re.sub(r"\s+([.,!?…:;])", r"\1", " ".join(s.split())).rstrip(" -–—,;:")
         s = re.sub(r"^(?:[\s–—,;:]|-(?!\d))+", "", s)          # konuşma çizgisi gider, "-40 derece" eksi kalır
+        if turkce:                                  # noktayla biten "Korkuyordu çünkü." devrik cümledir, "ve." hiçbir zaman
+            s = _YARIM_BAGLAC.sub("", re.sub(r"(?<=\s)(ve|veya)\.$", r"\1", s, flags=re.I))
         if s and s[-1] not in ".!?…":
             s += "."
         satirlar.append(s if re.search(r"\w", s) else "")
