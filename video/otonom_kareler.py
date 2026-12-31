@@ -3491,6 +3491,37 @@ def yana_donuk_yer(bas: str) -> str:
     return " ".join([ilk, *kalan])
 
 
+# Yer hem resimle hem yazıyla anlatılınca model yazıdan yeni bir yer çizdi: "The ancient stone-paved courtyard of the old town stretches beneath a pale blue sky" kum rengi yıkık avluyu dört
+# çizimin dördünde gri taş evli bir kasabaya çevirdi. Dünya cümlesi çıkınca duvarın taşı, kemeri ve rengi resimdekiyle aynı kaldı (31 Aralık).
+_HAVA_VAKIT = re.compile(
+    r"(?:^|(?<=[,;.])\s*|\b(?:and|under|beneath|in|with|at)\s+)(?:(?:and|with|in|under|at|the|an?)\s+)*((?:(?:early|late|deep|warm|cold|cool|low|soft|pale|bright|harsh|golden|gr[ae]y|dim|thick|thin|light|heavy|dense|"
+    r"gentle|strong|steady|driving|pouring|fine|falling|swirling|blowing|winter|summer|autumn|spring|morning|midday|noon|afternoon|evening|night|sunset|dawn|dusk|orange|blue|silver|white|natural|clear|overcast|stormy|"
+    r"starlit|moonless|rainy|snowy|foggy|misty),?\s+){0,4}(?:rain|drizzle|snow|snowfall|sleet|hail|fog|mist|haze|blizzard|sandstorm|dust\s+storm|night|dusk|dawn|twilight|sunset|sunrise|morning|evening|afternoon|noon|midday|"
+    r"sunlight|daylight|lamplight|candlelight|firelight|light))(?=\s*(?:[,;.]|$)|\s+(?:falls|falling|casting|drifting|drifts|and|after|before|from|through|over|on|in|with|as|fills?|pours?|spills?|slants?|streams?)\b)", re.I)
+
+
+# Suyu, yağışı, yangını ve dumanı kesim göstermeyebilir ("the whole house flooded waist-deep"): öyle yer yazıyla da anlatılır
+_YERDE_OLAN = re.compile(r"\b(?:flood\w*|water\w*|waves?|rain\w*|downpour|drizzl\w*|puddles?|snow\w*|blizzard|ice|icy|frozen|storm\w*|fires?|flam\w*|burning|smok\w*|fog\w*|mist\w*|reef|mars|crowd\w*|seat|wheel)\b", re.I)
+
+
+# Yalnız duvarlı açık yer: kapısı açık atölyede dünya cümlesi çıkınca içerisi dış duvarlı bir sokağa döndü; kırda "walls, buildings" sözü bina çizdirir. İlk yer adı bakılır: "a workshop on a narrow street" içeridir
+_DUVARLI_ACIK = re.compile(r"^[^,.;]*?\b(?P<yer>(?:court)?yard|streets?|alley(?:way)?s?|lanes?|square|plaza|market\s?place)\b(?!\s+(?:lamps?|lights?|signs?|food|corner\s+\w+)\b)", re.I)
+
+
+AYNI_DUVAR = "The walls, buildings, ground, materials and colors are exactly those of the last reference image."
+
+
+def yeri_resimde(bas: str) -> str:
+    """Yana dönük sahnede yeri son referans gösterir: tarifte yalnız kahraman, vakit ve ışık kalır."""
+    ilk, *dunya = _cumleler(bas)
+    acik = _DUVARLI_ACIK.match(dunya[0]) if dunya else None
+    if not acik or _YERDE_OLAN.search(" ".join(dunya)) or re.search(rf"\b(?:interior|inside|indoors?|{_IC_YAPI})\b", acik[0], re.I):
+        return bas
+    sozler = dict.fromkeys(re.sub(r"\s+", " ", m[1]).strip().lower() for c in dunya for m in _HAVA_VAKIT.finditer(re.sub(r"\bsun\b", "sunlight", c)))
+    sozler = [x for x in sozler if x != "light"][:3]
+    return " ".join([ilk, AYNI_DUVAR, *([f"{', '.join(sozler).capitalize()}."] if sozler else [])])
+
+
 def yan_kesim(yer, yan: str):
     """Boş ana görselin sol ya da sağ parçası, kare boyunda."""
     from PIL import Image
@@ -4951,7 +4982,7 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
             kisiler[n][acik] = ad
 
     def yan_metni(i: int, yuzler=()) -> str:
-        return postlu(sahne_promptu(esyasiz_yer(yana_donuk_yer(baslar[i]), onde[i]), _AY_ISIGI.sub(_gece_isigi, esyali_olay(bas, ozel[i], onde[i])), son, YAN_KIMLIK,
+        return postlu(sahne_promptu(yeri_resimde(esyasiz_yer(yana_donuk_yer(baslar[i]), onde[i])), _AY_ISIGI.sub(_gece_isigi, esyali_olay(bas, ozel[i], onde[i])), son, YAN_KIMLIK,
                                     ikinciler[i], nesneler[i], tuple(yuzler), ucunculer[i]), bool(_insan(baslar[i])))
 
     def sahne_metni(i: int, yuzler=()) -> str:

@@ -2247,3 +2247,37 @@ def test_elden_ele_gecen_esya_cocugun_yuzunu_ortuyor_mu_sorulur():
 def test_adiyla_yazilan_yan_karakter_de_cocuktur():
     assert all(map(k.cocuk_mu, ("the Yusuf, an 8-year-old boy with black hair", "the Yusuf, 8-year-old boy with black hair", "the boy, a boy of seven", "the little grandson, a boy of seven")))
     assert not any(map(k.cocuk_mu, ("the Emre, a 19-year-old soldier", "the Elif, a tall woman with a girl of six")))
+
+
+def test_kucaga_kalkan_cocuk_hayvanin_sirtinda_mi_sorulur():
+    """Dedenin kucağına aldığı çocuk keçinin sırtında çizildi (15:00 videosu, 31 Aralık); hayvana bindirilene sorulmaz."""
+    adam, oglan, keci = "A man in his late thirties with short black hair, wearing a brown wool coat.", "the grandson, a boy of eight with light brown hair.", "the goat, a sturdy white goat."
+
+    def sor(olay, *yan):
+        return [x for x in d.sahne_sorulari(adam, olay, *yan[:1], "", "", *yan[1:]) if "sitting on" in str(x[1])]
+    beklenen = [("bas", d.KUCAKTAKI.format("boy", "goat"), False)]
+    for olay in ("He lifts the grandson into his arms, the goat standing beside them. Medium wide shot.", "He scoops the boy up in his arms while the goat bleats. Medium wide shot."):
+        assert sor(olay, oglan, keci) == beklenen, olay
+        assert sor(olay, oglan) == beklenen, olay
+    for olay in ("He lifts the boy up onto the goat. Medium wide shot.", "He lifts the boy high and sets him on the back of the horse. Medium wide shot.", "He lifts the boy into his arms. Medium wide shot.",
+                 "He lifts the plank while the goat waits. Medium wide shot.", "He picks the boy up from the ground and the boy rides the donkey. Medium wide shot."):
+        assert not sor(olay, oglan), olay
+    assert not sor("He lifts the goat into his arms. Medium shot.", keci)
+
+
+def test_agizda_cikan_cop_sorulur():
+    """Yüz yakından çizilirken paltonun yaka ucu adamın dudaklarında bir çöpe döndü (31 Aralık)."""
+    adam, oglan, keci = "A man in his late thirties with short black hair, wearing a brown wool coat.", "the grandson, a boy of eight with light brown hair.", "the goat, a sturdy white goat."
+
+    def sor(olay, *yan, bas=adam):
+        return [x for x in d.sahne_sorulari(bas, olay, *yan[:1], "", "", *yan[1:]) if "lips" in str(x[1])]
+    erkek, cocuk = ("bas", d.AGIZDAKI.format("man", "his"), False), ("bas", d.AGIZDAKI.format("boy", "his"), False)
+    kaldirir = "He lifts the boy up in both arms while the goat stands beside them. Medium wide shot, slow push-in."
+    assert sor(kaldirir, oglan) == sor(kaldirir, oglan, keci) == [erkek, cocuk]
+    assert sor("She opens the letter. Waist-up medium shot.", bas="A woman in her forties with red hair, full lips and a green dress.") == [("bas", d.AGIZDAKI.format("woman", "her"), False)]
+    # Ağzıyla iş yapan, sırtı dönük, çok uzaktaki ve yüzü örtülü kişiye, insan olmayana sorulmaz
+    for olay in ("He plays the flute by the fire. Medium shot.", "He bites into an apple. Medium shot.", "He blows on the embers. Medium shot.", "He walks away from the camera. Medium wide shot.",
+                 "He opens the gate, seen from behind.", "He crosses the field. Extreme wide shot."):
+        assert not sor(olay), olay
+    assert not sor("He opens the gate. Medium shot.", bas="An old man with a white beard and a wooden pipe, wearing a blue coat.")
+    assert not sor("It crosses the yard. Medium shot.", bas="A white goat with two short horns.")
