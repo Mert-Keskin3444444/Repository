@@ -42,7 +42,7 @@ KAT, KARO, IZGARA = 2, 256, 16
 BOYLAR = (25, 49, 73, 97, 121)
 ORTAK = 24                      # uzun sahnede iki pencerenin birlikte çizdiği kare; görüntü orada birinden ötekine geçer
 BOS_BELLEK_GB = 40              # tepe ~33 GB; önceki adımın modeli karttan çıkmadan açılmaz
-RENK_KARE = 32                  # ışık ve renk bu boydaki karelerin ortalamasında kaynağa döner, ince ayrıntıya dokunulmaz
+ISIK_KARE, RENK_KARE = 32, 8    # çıktıda bu boydaki karelerin ortalama ışığı ve rengi kaynağınkidir
 
 
 def _isaret() -> str:
@@ -150,12 +150,19 @@ def hazirla(kareler, tw: int, th: int):
 
 
 def rengi_koru(y, kaynak):
-    """y (T, 3, H, W) çizim, kaynak (T, 3, h, w): geniş alanların ışığı ve rengi kaynaktaki gibi kalır."""
+    """y (T, 3, H, W) çizim, kaynak (T, 3, h, w): geniş alanların ışığı, küçük yerlerin de rengi kaynaktaki gibi kalır. Yalnız geniş alan
+    tutulunca model kahverengi gözü gri yeşile çeviriyordu (b5t229ac'nin babası); çizdiği ayrıntı ışıkta olduğu için ona dokunulmaz."""
+    import torch
     import torch.nn.functional as F
 
-    boy = [max(1, round(s / RENK_KARE)) for s in y.shape[-2:]]
-    fark = F.interpolate(kaynak, size=boy, mode="area") - F.interpolate(y, size=boy, mode="area")
-    return (y + F.interpolate(fark, size=y.shape[-2:], mode="bicubic", align_corners=False)).clamp(0, 1)
+    def fark(kare: int):
+        boy = [max(1, round(s / kare)) for s in y.shape[-2:]]
+        return F.interpolate(F.interpolate(kaynak, size=boy, mode="area") - F.interpolate(y, size=boy, mode="area"), size=y.shape[-2:], mode="bicubic", align_corners=False)
+
+    def isik(x):
+        return (x * torch.tensor([.2126, .7152, .0722], device=x.device).view(1, 3, 1, 1)).sum(1, keepdim=True)
+    ince = fark(RENK_KARE)
+    return (y + isik(fark(ISIK_KARE)) + ince - isik(ince)).clamp(0, 1)
 
 
 def yukle(yer: str = MODEL, cihaz: str = "cuda"):

@@ -67,6 +67,20 @@ def test_kare_yeri_rengi_ve_sirasi_ayni_kalir():
         assert np.abs(cikan[i].astype(int) - beklenen).mean() < 1.5, i
 
 
+def test_goz_rengi_degismez_ayrinti_kalir():
+    """Model gözü başka renkte çizerse renk kaynağa döner, çizdiği ince ayrıntı durur."""
+    y, x = torch.meshgrid(torch.arange(256), torch.arange(256), indexing="ij")
+    goz = ((y - 128) ** 2 + (x - 128) ** 2 < 14 ** 2).float()
+    ten, kahve, yesil = (torch.tensor(r).view(3, 1, 1) for r in ((.7, .5, .4), (.25, .13, .07), (.13, .17, .15)))
+    cizgi = .04 * ((x % 4 < 2).float() - .5)
+    cizim = (ten * (1 - goz) + yesil * goz + cizgi)[None]
+    kaynak = torch.nn.functional.interpolate((ten * (1 - goz) + kahve * goz)[None], scale_factor=.5, mode="area")
+    c = kb.rengi_koru(cizim, kaynak)[0]
+    ic = c[:, 122:134, 122:134]
+    assert (ic.mean((1, 2)) - kahve.view(3)).abs().max() < .05 and ic[0].mean() > ic[1].mean() > ic[2].mean()
+    assert abs(float((c[:, 40, 2::4] - c[:, 40, ::4]).mean()) + .04) < .005
+
+
 def test_video_sahne_sahne_cizilir(tmp_path):
     giris, cikis = tmp_path / "x.mp4", tmp_path / "y.mkv"
     _kaynak(giris, w=208, h=256, n=40, ses=False)
