@@ -1,7 +1,7 @@
 // Görüntü modeline giden metin tek okumada anlaşılır mı? Örnekler 31 Aralık 09:00 denemesinin (b5t229ac, "Kenan sel sularında") kendi metnidir.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { aletiElinde, anlasilirSatiri, dogruKat, dusuncesiz, kayipEsya, kayissiz, kucaktaki, kurtarilmayan, olcusuz, renksiz, sadeEsya, sessiz, sozuBitir, suSeviyesi, tavanYukarida, tersineKurtaran, ulasilanEl, vurulanKarede, yerdekineSarilan, yeriDegisen, yerindekiAski } from "../video/telegram/anlasilir.js";
+import { adsizYavru, aletiElinde, anlasilirSatiri, dogruKat, dusuncesiz, kayipEsya, kayissiz, kucaktaki, kurtarilmayan, olcusuz, renksiz, sadeEsya, sessiz, sozuBitir, suSeviyesi, tavanYukarida, tersineKurtaran, ulasilanEl, vurulanKarede, yerdekineSarilan, yeriDegisen, yerindekiAski } from "../video/telegram/anlasilir.js";
 import { hamleCekirdegi, HAMLELER, karisikKonu, YALIN_KONU } from "../video/telegram/konu.js";
 
 const ADAM = "A man in his mid-forties, lean and weathered, dark brown eyes, short graying hair, wearing a faded charcoal work shirt, dark denim trousers and scuffed brown leather work boots";
@@ -231,4 +231,13 @@ test("söz, filmde gördüğümüz canlıyı hiç görünmeyen başka yere koyma
   assert.equal(yeriDegisen("Kadın kaybolan köpeğini arar", [{ olay: "Kadın koşar.", seslendirme: "Kuyudaki köpek onundu!" }]), null);
   assert.equal(yeriDegisen("Usta, çatıdaki kediye uzanır", [{ olay: "Usta merdivene tırmanır.", seslendirme: "Çatıdaki kedi onun değildi!" }]), null);
   assert.equal(yeriDegisen(undefined, undefined), null);
+});
+
+test("türü söylenmeyen yavru kusurdur, türü ya da annesi anılan yavru değildir", () => {
+  const f = (...o) => o.map((olay) => ({ olay, seslendirme: "Zaman daralıyordu!" })), OLAY = "Eşek samanı yukarıdaki küçük bir yavruya götürür.";
+  assert.equal(adsizYavru("Çoban, torunu ve eşeği samanla merdivenden yukarı çıkarır", f("Çoban samanı uzatır.", OLAY)), OLAY);
+  for (const o of [["Anne tilki koşar.", "Bir yavruyu ensesinden ağzına alır."], ["Tilki iki yavrusunun önünde koşar.", "Bir yavruyu ağzına alır."], ["Yavru kedi bacada kalır.", "Kız üşüyen yavruya uzanır."],
+    ["Çoban kuzuyu arar.", "Titreyen yavruyu kucağına alır."], ["Kovanda bir kuş yavrusu görünür.", "Arıcı minik yavruyu avucuna alır."], ["Bir yavru köpek havlar."], ["Köpek bir yavru gibi titrer."], ["Çocuk bir yavruağzı atkı takar."]]) assert.equal(adsizYavru("Bir film", f(...o)), "", o.join(" "));
+  assert.equal(adsizYavru("Aslan yavrusu sürüsünü kaybediyor", f("Aslan bir yavruya yaklaşır.")), "");
+  assert.equal(adsizYavru(undefined, undefined), "");
 });
