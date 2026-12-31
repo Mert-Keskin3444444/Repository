@@ -1,7 +1,7 @@
 // Görüntü modeline giden metin tek okumada anlaşılır mı? Örnekler 31 Aralık 09:00 denemesinin (b5t229ac, "Kenan sel sularında") kendi metnidir.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { adsizYavru, aletiElinde, anlasilirSatiri, dogruKat, dusuncesiz, kayipEsya, kayissiz, kucaktaki, kurtarilmayan, olcusuz, renksiz, sadeEsya, sessiz, sozuBitir, suSeviyesi, tavanYukarida, tersineKurtaran, ulasilanEl, vurulanKarede, yerdekineSarilan, yeriDegisen, yerindekiAski } from "../video/telegram/anlasilir.js";
+import { adsizYavru, aletiElinde, boslukAdi, ustUcuElde, anlasilirSatiri, dogruKat, dusuncesiz, kayipEsya, kayissiz, kucaktaki, kurtarilmayan, olcusuz, renksiz, sadeEsya, sessiz, sozuBitir, suSeviyesi, tavanYukarida, tersineKurtaran, ulasilanEl, vurulanKarede, yerdekineSarilan, yeriDegisen, yerindekiAski } from "../video/telegram/anlasilir.js";
 import { hamleCekirdegi, HAMLELER, karisikKonu, YALIN_KONU } from "../video/telegram/konu.js";
 
 const ADAM = "A man in his mid-forties, lean and weathered, dark brown eyes, short graying hair, wearing a faded charcoal work shirt, dark denim trousers and scuffed brown leather work boots";
@@ -240,4 +240,30 @@ test("türü söylenmeyen yavru kusurdur, türü ya da annesi anılan yavru değ
     ["Çoban kuzuyu arar.", "Titreyen yavruyu kucağına alır."], ["Kovanda bir kuş yavrusu görünür.", "Arıcı minik yavruyu avucuna alır."], ["Bir yavru köpek havlar."], ["Köpek bir yavru gibi titrer."], ["Çocuk bir yavruağzı atkı takar."]]) assert.equal(adsizYavru("Bir film", f(...o)), "", o.join(" "));
   assert.equal(adsizYavru("Aslan yavrusu sürüsünü kaybediyor", f("Aslan bir yavruya yaklaşır.")), "");
   assert.equal(adsizYavru(undefined, undefined), "");
+});
+
+test("kuyu, köprü ve uçurum filminde 'abyss, void' yerin kendi adıyla yazılır; uzayda, su altında ve düz yerde söz kalır", () => {
+  const f = (dunya, prompt, ek = {}) => { const y = boslukAdi({ karakter: "A man in his 70s", dunya, sahneler: [{ prompt, ...ek }] }); return [y.dunya, y.sahneler[0].prompt, y.sahneler[0].yer].filter(Boolean).join(" | "); };
+  assert.equal(f("The stone well stands on the right", "The rope slides into the abyss, his eyes searching the dark void."), "The stone well stands on the right | The rope slides into the well shaft, his eyes searching the dark well shaft.");
+  assert.equal(f("The deep abyss lies on the left, the stone bridge stands on the right", "She leaps across a massive void.", { yer: "Elsewhere, at the edge of the deep stone abyss" }), "The deep gorge lies on the left, the stone bridge stands on the right | She leaps across a massive gorge. | Elsewhere, at the edge of the deep stone gorge");
+  assert.match(f("A cliff above the stormy sea", "He looks into the abyss."), /into the drop\./);
+  for (const [d, m] of [["A space station above a blue planet", "She floats into the void."], ["Coral reef, underwater cliffs", "The diver sinks into the abyss."], ["A quiet kitchen", "He stares into the void."], ["A cliff with a sleeping dragon", "The abyss glows."], ["The stone bridge", "He walks as well."]]) assert.equal(f(d, m), `${d} | ${m}`);
+});
+
+test("aşağı sarkıtılan kumaşın üst ucu kahramanın elindedir: elinden düşmez, tutunan çocuğu boşta bırakmaz", () => {
+  const OLAY = "Adam sarığın ucunu tutup aşağı sarkıtır.";
+  const p = (...m) => ({ karakter: "An elderly man in his 70s", ikinci: { ad: "the grandson", tarif: "a 6-year-old boy" }, nesne: { ad: "the white turban", tarif: "a long cotton cloth" }, dunya: "The stone well stands on the right", sahneler: m.map((prompt) => ({ olay: OLAY, prompt })) });
+  const TUTUNAN = "The man stands at the edge, reaching down. The grandson grabs the descending white turban, pulling himself upward.";
+  const son = ustUcuElde(p("The long white turban cloth slips from his fingers, descending into the well.", "The white turban falls rapidly into the well. His grip tightens on the remaining end of the white turban.", TUTUNAN)).sahneler.map((x) => x.prompt);
+  assert.deepEqual(son, ["The long white turban cloth slides through his fingers, descending into the well.", "The white turban slides down into the well. His grip tightens on the remaining end of the white turban.",
+    "The man stands at the edge, gripping the top end of the white turban with both hands. The grandson grabs the descending white turban, pulling himself upward."]);
+  assert.equal(ustUcuElde(p("The grandson clings to the white turban. Dust falls around him. Medium shot.")).sahneler[0].prompt, "The grandson clings to the white turban. At the edge above, he pulls with both hands on the top end of the white turban. Dust falls around him. Medium shot.");
+  const ayni = (x) => assert.deepEqual(ustUcuElde(x), x, x.sahneler[0].prompt);
+  ayni(p("He pulls the white turban with both hands. The grandson grabs the white turban below."));
+  ayni(p("The white turban is tied to the tree. The grandson grabs the white turban."));
+  ayni(p("The white turban falls into the well. He stares after it."));
+  ayni({ ...p("The grandson grabs the white turban and laughs."), dunya: "A sunny courtyard" });
+  ayni({ ...p("The grandson holds the lantern."), nesne: { ad: "the lantern" } });
+  const kacan = p("The white turban falls into the well.", "He holds the white turban again."); kacan.sahneler[0].olay = "Sarık elinden kayıp kuyuya düşer."; ayni(kacan);
+  assert.deepEqual(ustUcuElde({}), {});
 });

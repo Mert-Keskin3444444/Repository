@@ -2223,9 +2223,9 @@ const cumleAt = (metin, bozuk) => cumlele(metin).filter((c, i) => !i || KAMERA.t
 // kulübeler iki kez anılıyor, başka yerde geçen sahneye de köyün yolu giriyordu. Yalnız dünyanın söylediğini yineleyen cümle düşer.
 const YERLESIM = /^(?:the\s+)?([\w' -]{3,50}?)\s+(?:(?:lies?|stands?|sits?|rises?|remains?|stretch(?:es)?|is|are)\s+)?on\s+the\s+(left|right)[.!]?$/i;
 // Açılışta "The column stands in the center, partially obscured by shadows", oysa dünyada sütun solda: sütun iki yerde çizilir. Sonraki sahnede eşya
-// yer değiştirmiş olabilir, orada cümle kalır.
+// yer değiştirmiş olabilir, orada cümle kalır. "The well opening sits in the middle" de sağda duran kuyunun kendisidir (99. deneme).
 const ORTADA = /^the\s+([\w' -]{3,50}?)\s+(?:lies|stands|sits|rests|is)\s+(?:[^,;.]*\s)?in\s+the\s+(?:cent(?:er|re)|middle)(?=\s*[,.!?]|$)/i;
-const ortadaDegil = (c, dunya) => { const ad = c.match(ORTADA)?.[1]; return Boolean(ad) && new RegExp(`\\bthe\\s+(?:[\\w-]+\\s+){0,3}?${ad.split(/\s+/).at(-1)}\\s+(?:lies|stands|sits|rests|rises|is)\\s+on\\s+the\\s+(?:left|right)\\b`, "i").test(dunya); };
+const ortadaDegil = (c, dunya) => { const ad = c.match(ORTADA)?.[1]; return Boolean(ad) && new RegExp(`\\bthe\\s+(?:[\\w-]+\\s+){0,3}?${ad.replace(/(?<=\w)\s+(?:opening|mouth|entrance|rim|structure|itself)$/i, "").split(/\s+/).at(-1)}\\s+(?:lies|stands|sits|rests|rises|is)\\s+on\\s+the\\s+(?:left|right)\\b`, "i").test(dunya); };
 const yerlesimsiz = (metin, dunya, acilis = false) =>
   cumleAt(metin, (c) => acilis && ortadaDegil(c, dunya) || c.split(/,\s+(?:and\s+|while\s+)?|\s+and\s+(?=the\s)/i).every((x) => {
     const [, ad, yan] = x.match(YERLESIM) || [];
