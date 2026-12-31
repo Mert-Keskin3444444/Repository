@@ -461,7 +461,7 @@ export const tekKezOlcek = (metin) => (typeof metin !== "string" ? metin : metin
   .replace(IKI_AYRI, (_, b, ara, genis) => `${/[A-Z]/.test(b) ? genis[0].toUpperCase() : genis[0].toLowerCase()}${genis.slice(1)} shot${ara}`)
   .replace(new RegExp(`,\\s*${SOYUT_ODAK.source}`, "gi"), (_, nasil) => (nasil ? `, ${nasil}focus` : "")));
 // "A medium wide shot, tracking shot, focusing on the group" (108, 111 ve 267. deneme): iki kişiyle bir keçi varken "group" kareye yabancı insan ekletir. Kimin göründüğünü sahne zaten söylüyor.
-const KUME_ODAGI = /,\s*(?:(?:sharp|medium|soft|crisp|clear|tight)\s+)?(?:focus(?:ed|ing)?\s+on|centered\s+on|framing|capturing|following)\s+the\s+(?:entire\s+|whole\s+|small\s+)?(?:group|trio|duo|pair)\b(?!\s+(?:of|as|while)\b)(?!['’])/gi;
+const KUME_ODAGI = /,\s*(?:(?:sharp|medium|soft|crisp|clear|tight)\s+)?(?:focus(?:ed|ing)?\s+on|centered\s+on|framing|capturing|following)\s+the\s+(?:entire\s+|whole\s+|small\s+)?(?:group|trio|duo|pair)(?:\s+and\s+(?:the|his|her|their)\s+(?:[\w-]+\s+){0,2}?[\w-]+)?(?=\s*(?:[,.]|$))/gi;
 const KUME_KADRI = /,\s*(?:keeping|holding)\s+(?:the\s+(?:entire\s+|whole\s+)?(?:group|trio|duo|pair)|all\s+(?:of\s+them|three))\s+(?:in|within)\s+(?:the\s+)?(?:frame|shot|view|focus)\b/gi;
 export const kumesiz = (p) => her(p, (m) => m.replace(KUME_ODAGI, "").replace(KUME_KADRI, ""));
 // "He and the first neighbor press their weight against the stone block, the second neighbor pushes from the right ... Waist-up medium shot" (105. deneme): dikey karede üç kişi ve dev taş (ya da at)

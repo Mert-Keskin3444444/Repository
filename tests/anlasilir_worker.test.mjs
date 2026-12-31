@@ -469,6 +469,7 @@ test("sokaktaki çukur uçurum diye yazılmaz; figür olarak boşluğa bakan, k�
 test("kamera cümlesi \"grup\" demez, kimin göründüğü sahnede yazılıdır; bir çift eldiven ve yüz odağı kalır", () => {
   const t = (x) => m(kumesiz(film(x)));
   assert.equal(t("The goat trots. A medium wide shot, tracking shot, focusing on the group."), "The goat trots. A medium wide shot, tracking shot.");
+  assert.equal(t("She lowers the jar. Medium wide shot, tracking shot, focusing on the trio and the well."), "She lowers the jar. Medium wide shot, tracking shot.");
   assert.equal(t("They run. Front tracking shot, sharp focus on the trio, eye-level."), "They run. Front tracking shot, eye-level.");
   assert.equal(t("He points. A waist-up medium shot, tracking shot, keeping the trio in the frame."), "He points. A waist-up medium shot, tracking shot.");
   for (const x of ["He sews. Close-up shot, focusing on the pair of gloves.", "He walks. Medium shot, focusing on his face.", "The group walks along the road. Wide shot."]) assert.equal(t(x), x);

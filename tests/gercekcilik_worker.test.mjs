@@ -1116,3 +1116,10 @@ test("kayık yaklaşırken çekim yüzde kalmaz; bekleyen adamın ve duran kayı
   assert.match(film("He watches the waves, eyes fixed on the mist. A small wooden boat slowly drifts closer, its silhouette sharpening. A close-up of the face, handheld shot, focusing on his intense expression"), /medium wide shot, handheld shot\./i);
   for (const x of ["He watches the waves, eyes fixed on the mist. The wind lifts his hair. A close-up of the face, handheld shot", "He watches the waves, eyes wet. The old boat lies on the sand behind him. A close-up of the face, handheld shot"]) assert.match(film(x), /close-up of the face/i, x);
 });
+
+test("döndürülen dev su küpü göğüs boyundadır, insan boyunda heykel öyle kalır", () => {
+  const film = (nesne) => olc({ ...paket({ karakter: "A 68-year-old woman, silver hair tied in a tight bun, wearing a long indigo linen tunic and a dark brown wool skirt", dunya: "A rustic stone courtyard. The heavy wooden door lies on the left, the stone well stands on the right", nesne }),
+    sahneler: [`She tilts ${nesne.ad} and turns it on its bottom edge. Medium wide shot, 35mm lens`, `She steadies ${nesne.ad}. Medium wide shot, 35mm lens`, `She wipes ${nesne.ad}. Medium wide shot, 35mm lens`].map((x, i) => ({ yer: "", ara: "", seslendirme: paket().sahneler[i].seslendirme, prompt: x })) }, "tarih", "Çömlekçi kadın dev su küpünü döndürerek kapıya götürür").sahneler[0].prompt;
+  assert.match(film({ ad: "the giant water jar", tarif: "a massive terracotta vessel, man-high, heavy reddish clay with rough unglazed texture" }), /massive terracotta vessel, chest-high,/);
+  assert.match(film({ ad: "the marble statue", tarif: "a massive white marble statue, man-high, chipped at the base" }), /man-high/);
+});
