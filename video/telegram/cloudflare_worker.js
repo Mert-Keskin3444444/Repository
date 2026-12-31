@@ -31,7 +31,7 @@ import { bakildi } from "./onundeki.js";
 import { yaziyiAc } from "./soz_defteri.js";
 import { gorunumKomutu, kapakGeldi, kapakZamanlayici, imzaYaniti } from "./gorunum.js";
 import { YONTEM_IZI, yontemBilgisi } from "./yontem.js";
-import { TANINAN_IZI, cagGorunumu, cagSatiri, rivayetce, taninanOlay } from "./taninan.js";
+import { TANINAN_IZI, cagaUygun, cagaUygunHikaye, cagGorunumu, cagSatiri, rivayetce, taninanOlay } from "./taninan.js";
 import { cizgiTohumu, GERCEKLIK, hamleCekirdegi, HAMLELER, KALIPLAR, karisikKonu, karistir, sartliIsler, tarzTohumu, tohumKonu, yakininYasi, YALIN_KONU } from "./konu.js";
 import { penceresiz, ayirtEden, gercekcilestir, GERCEKCILIK_KURALLARI, gercekciMi, gercekGok, gercekRenkli, giysiRengi, gokIstendi, gokMaddesi, havasizdaAcan, sadeUfuk, gunessiz, gunessizSahne, kapaliGok, tarzIsigi, ufuksuz, yeraltiGok, cikistakiGok, yuzIsigi } from "./gercekcilik.js";
 import { kacanaDogru, kayanGemi, tehlikeyeAtan, ondekiTakip, esyaCikanKisi, KISI_NO, numaraliKisi, adsizHayvan, KALP_SOZU, kalpSozu, KENDINDEN_KALAN, kendindenKalan, gorunmeyenYakin, gorunmeyenVarlik, sudanKurtarilan, catlaktakiCanli, TERS_HEDIYE, tersHediye, SIG_IS, KONULU, yarimKalanIs, gorunmeyenYoldas, varilmayanYer, bosCikan, tekBasina, tekKezOlcek, adsizYavru, ANLASILIR, ANLASILIR_KURALLARI, anlasilirSatiri, dostaVuran, havasizdaAcar, kurtarilmayan, olmayanUcurum, renksiz, sozuBitir, tersineKurtaran, yeriDegisen } from "./anlasilir.js";
@@ -3556,7 +3556,7 @@ function paketDogrula(ham0, sahneSayisi, secilenStil, konu = "", istek = "") {
   // Yazarın metni bu sırayla temizlenir; ad en başta zamire döner, çünkü sonraki kurallar "He", "She" ile başlayan cümleyi arar.
   const temiz = [tekHayvanAdi, esyaDurusu, yanOzelAdi, isiKarisan, degisenHal, adiylaAnilan, tekElden, bosunaIceri, direksiyonda, duzgunTarif, sayiliCogul, dusmusHali, yatanYer, esyaninAdi, dinenHava, yansiyanIsik, verilenParca, hayvaninAdi, hayvanEsyasi, ipliksiz, kamerasiz, yonsuzDuran, yasliAdam, yananLamba, elindekiNesne, buharsizNefes, kameraYaz, ...ANLASILIR];
   // Konuya bakan kurallar (p, konu) alır, sırayla çalışır.
-  const yazarin = yeriniDoldur(istek ? sade : [...KONULU, takiliCark, guvertede].reduce((p, kural) => kural(p, konu), temiz.reduce((p, kural) => kural(p), sade)));
+  const yazarin = yeriniDoldur(istek ? sade : [...KONULU, takiliCark, guvertede, cagaUygun].reduce((p, kural) => kural(p, konu), temiz.reduce((p, kural) => kural(p), sade)));
   const simsekSerbest = simsekKonusu(konu);
   const suz = simsekSerbest ? (x) => x : simseksiz;
   // Tarzı kullanıcı seçmediyse AI'ın konuya göre seçtiği geçerlidir.
@@ -4353,7 +4353,7 @@ function acilisSec(soz, adaylar, ton, n, kurgu, konu, eskiler = [], otekiler = [
 
 // Birinci turun yanıtı ikinciye verilecek kadar tam mı? Sahne sayısı fazlaysa kırpılır.
 function hikayeDogrula(p, n, konu = "", gecmis = [], ayar = {}) {
-  p = kayanGemi(p);
+  p = cagaUygunHikaye(kayanGemi(p), konu);
   const diyalog = konusurMu(ayar, tekSatir(p?.tarz).toLowerCase());
   // Etkileşimli bölümün son sözünü bot yazar, onu anlatıcı okur (etkilesim.js).
   const konusan = (x, i) => (diyalog ? { konusan: i === n - 1 && SECIMLI.test(konu) ? "anlatici" : konusanAdi(x?.konusan) || "anlatici" } : {});

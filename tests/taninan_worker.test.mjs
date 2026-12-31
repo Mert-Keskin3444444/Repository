@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { olguyaUydur, uydurma } from "../video/telegram/gercek.js";
-import { CAGLAR, TANINANLAR, VARLIKLAR, cagGorunumu, cagSatiri, cagi, rivayetce, taninanOlay } from "../video/telegram/taninan.js";
+import { CAGLAR, TANINANLAR, VARLIKLAR, cagGorunumu, cagSatiri, cagYili, cagaUygun, cagaUygunHikaye, cagi, rivayetce, taninanOlay } from "../video/telegram/taninan.js";
 
 test("bilinen olayın iki ayrı siteden kaynağı, beş kısa bilgisi ve çağı var", () => {
   for (const x of TANINANLAR) {
@@ -86,4 +86,19 @@ test("masal ve söylence varlıklarının bedeni bellidir; benzer sözler onlar�
     ["yeti kampı basıyor", /uzun tüylü/], ["Medusa aynaya bakıyor", /ince canlı yılanlar/], ["minotor labirentte", /boğa başlı/], ["Poseidon denizcilere kızıyor", /üç dişli/], ["noel baba bacada sıkışıyor", /kırmızı palto/],
   ]) assert.match(cagi(konu)?.gorunum || "", iz, konu);
   for (const konu of ["Ankara'da kaybolan kedi", "Peri bacaları üstünde balon", "Perişan bir baba", "Perihan teyze", "Lambanın altında ders çalışan çocuk", "Cinsi bilinmeyen köpek", "Yetim çocuk", "Yeti gibi büyüyen köpek", "Noel baba kostümlü adam", "Yetinen adam"]) assert.equal(cagi(konu), null, konu);
+});
+
+test("çağı bilinen konuda o çağda olmayan eşya kareye ve söze girmez; bugünün konusuna dokunulmaz (180. deneme)", () => {
+  const BENZ = "Kimsenin güvenmediği ilk otomobili kocasından habersiz alan kadın, tamircisiz ve benzincisiz yollarda uzun bir yolculuğa çıkıyor.";
+  for (const [konu, yil] of [[BENZ, 1888], ["Fatih Sultan Mehmet İstanbul'u fethediyor", 1453], ["Mimar Sinan köprüsünü yapıyor", 1550], ["Titanik batıyor", 1912], ["gladyatör arenada dövüşüyor", 0], ["Nasreddin Hoca eşeğe ters biniyor", 1300], ["Osmanlı müzesinde gezen çocuk", null], ["dinozor çocuğu kovalıyor", null], ["Kedi uyuyor", null]]) assert.equal(cagYili(konu), yil, konu);
+  const film = { karakter: "A woman in jeans and a white t-shirt", sahneler: [{ prompt: "She grips the steering wheel on the asphalt road, a plastic bag beside her. A flashlight lies there.", ara: "" }] };
+  const p = cagaUygun(film, BENZ);
+  assert.equal(p.karakter, "A woman in wool trousers and a white linen shirt");
+  assert.equal(p.sahneler[0].prompt, "She grips the upright steering crank on the packed dirt road, a woven basket beside her. An oil lantern lies there.");
+  assert.equal(cagaUygun(film, "Kadın arabasıyla yola çıkıyor"), film);
+  const temiz = { karakter: "A woman in a long dark dress", sahneler: [{ prompt: "She turns the crank.", ara: "" }] };
+  assert.equal(cagaUygun(temiz, BENZ), temiz);
+  assert.match(cagaUygun(film, "Titanik batıyor").sahneler[0].prompt, /steering wheel/, "1912'de direksiyon vardır");
+  assert.deepEqual(cagaUygunHikaye({ a: "Eczane poşetindeki şişe, direksiyonunu tutar, plastik şişe" }, BENZ), { a: "Eczane sepetindeki şişe, dümen kolunu tutar, cam şişe" });
+  assert.deepEqual(cagaUygunHikaye({ a: "Eczane poşetindeki şişe" }, "Kadın eczaneye gidiyor"), { a: "Eczane poşetindeki şişe" });
 });

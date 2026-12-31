@@ -6,6 +6,7 @@
  * CAGLAR: konuda adı geçen kişi, masal kahramanı ya da çağ. Olay serbesttir, yalnız görünüş ve bilinen sonuç korunur.
  * Kalıplar izin listesidir: tanınmayan konuda hiçbir şey yazılmaz. Yaşayan kimse ve felaket kurbanının ölümü olgulara girmez.
  */
+import { gercekOlay } from "./gercek.js";
 const soz = (x) => new RegExp(`(?<!\\p{L})(?:${x})`, "u");
 const kucuk = (x) => String(x || "").toLocaleLowerCase("tr").replace(/[’`]/g, "'").replace(/â/g, "a").replace(/î/g, "i").replace(/\s+/g, " ").trim();
 
@@ -153,6 +154,38 @@ export const cagi = (konu) => {
   const x = !ad || !bugun ? ad : [MASAL, HOCA].includes(ad[2]) && ad[1].includes('"') ? [ad[0], ad[1].replace(/[^"]*$/, ""), ""] : null, v = kilik || SANILAN.test(k) ? null : VARLIKLAR.find(([r]) => r.test(k));
   return x || v ? { gorunum: [x?.[1], v?.[1]].filter(Boolean).join(". "), hikaye: x?.[2] || "", adli: Boolean(x) } : null;
 };
+/** Konunun geçtiği yıl: gerçek olayın dönemi ya da bilinen çağ ("1453 baharı", "16. yüzyıl", "eski Roma"); belli değilse null. */
+const ESKI_CAG = [[/tunç çağı|taş devri|eski (?:mısır|roma)|mö \d|antik/, 0], [/viking|ortaçağ/, 1000], [/bozkırı/, 1200], [/round white turban/, 1300], [/kaftan|eski japonya|sarıklı/, 1600], [/eski (?:anadolu|istanbul|bir avrupa)|wicker basket/, 1800], [/dönemin kalın yün üniforması/, 1940]];
+export const cagYili = (konu) => {
+  const g = gercekOlay(konu), c = g ? null : cagi(konu), x = kucuk(g ? g.donem : c?.adli ? c.gorunum : "");
+  if (!x) return null;
+  const yil = x.match(/(?<!\d)(1\d{3}|20\d{2})(?!\d)/)?.[1], yy = x.match(/(?<!\d)(1\d)\. yüzyıl/)?.[1];
+  return yil ? Number(yil) : /79 yılı/.test(x) ? 79 : yy ? yy * 100 - 50 : ESKI_CAG.find(([r]) => r.test(x))?.[1] ?? null;
+};
+// "Eczane poşetindeki şişe" (180. deneme, 1888): çağında olmayan eşya kareye girerse film inandırıcılığını yitirir. Her satır: eşyanın yaygınlaştığı yıl, adı, o çağdaki karşılığı.
+const CAG_DISI = [
+  [1950, /\b(?:plastic|nylon|polyester)\s+(?:shopping\s+)?bags?\b/gi, "woven basket"], [1950, /\b(?:plastic|nylon|polyester|vinyl)\s+(?=bottles?\b)/gi, "glass "], [1950, /\b(?:plastic|vinyl)\b/gi, "wooden"], [1950, /\b(?:nylon|polyester)\b/gi, "linen"],
+  [1950, /\b(?:jeans|denim\s+(?:trousers|pants))\b/gi, "wool trousers"], [1950, /\b(?:t-?shirt|hoodie|sweatshirt)\b/gi, "linen shirt"], [1950, /\b(?:sneakers|trainers|running\s+shoes)\b/gi, "leather shoes"], [1950, /\bbaseball\s+cap\b/gi, "cloth cap"], [1950, /\bbackpack\b/gi, "cloth sack"],
+  [1925, /\bzippers?\b/gi, "buttons"], [1925, /\bzipped\b/gi, "buttoned"], [1925, /\bneon\s+(?:lights?|signs?)\b/gi, "oil lamps"], [1920, /\b(?:asphalt|tarmac)(?:\s+road)?\b/gi, "packed dirt road"], [1915, /\bwrist\s?watch\b/gi, "pocket watch"],
+  [1910, /\bflashlight\b/gi, "oil lantern"], [1905, /\bheadlights\b/gi, "brass lamps"], [1885, /\b(?:light\s*bulbs?|electric\s+(?:lights?|lamps?|bulbs?))\b/gi, "oil lamps"], [1885, /\bstreet\s?(?:lights?|lamps?)\b/gi, "oil street lamps"], [1890, /\bcardboard\b/gi, "wooden"], [1850, /\bconcrete\b/gi, "stone"],
+];
+const MODERN = /\bmodern\s+(?=[a-z])/gi, ARABA_KOLU = /\b(?:steering\s+)wheel\b/gi;
+/** Görüntü paketi: çağında olmayan eşya o çağın eşyasına döner. Çağı bilinmeyen konuya dokunulmaz. */
+export const cagaUygun = (p, konu = "") => {
+  const yil = cagYili(konu);
+  if (yil === null || !Array.isArray(p?.sahneler)) return p;
+  const f = (x) => typeof x !== "string" ? x : CAG_DISI.reduce((t, [y, r, z]) => (yil < y ? t.replace(r, z) : t), yil < 1950 ? x.replace(MODERN, "") : x).replace(ARABA_KOLU, (w) => (yil < 1895 ? "upright steering crank" : w)).replace(/\b(a) (?=(?:oil|upright)\b)/gi, "$1n "), k = (y) => (y && typeof y === "object" ? { ...y, tarif: f(y.tarif), ad: f(y.ad) } : y);
+  const q = { ...p, karakter: f(p.karakter), dunya: f(p.dunya), ikinci: k(p.ikinci), ucuncu: k(p.ucuncu), nesne: k(p.nesne), sahneler: p.sahneler.map((x) => (x && typeof x === "object" ? { ...x, prompt: f(x.prompt), ara: f(x.ara) } : x)) };
+  return JSON.stringify(q) === JSON.stringify(p) ? p : q;
+};
+const DIREKSIYON = { "": "dümen kolu", u: "dümen kolunu", unu: "dümen kolunu", un: "dümen kolunun", unun: "dümen kolunun", a: "dümen koluna", una: "dümen koluna", da: "dümen kolunda", unda: "dümen kolunda" };
+/** Hikâye: "eczane poşeti", 1888 arabasının "direksiyonu", "asfalt yol". */
+export const cagaUygunHikaye = (h, konu = "") => {
+  const yil = cagYili(konu), x = yil !== null && yil < 1950 && h && typeof h === "object" ? JSON.stringify(h) : "";
+  if (!x) return h;
+  const y = x.replace(/(?<!\p{L})(P|p)oşet(?=\p{L}*)/gu, (_, b) => (b === "P" ? "Sepet" : "sepet")).replace(/(?<!\p{L})(P|p)lastik\s+şişe/gu, (_, b) => (b === "P" ? "Cam şişe" : "cam şişe")).replace(/(?<!\p{L})(P|p)lastik(?!\p{L})/gu, (_, b) => (b === "P" ? "Tahta" : "tahta")).replace(/(?<!\p{L})asfalt(?=\s+yol)/gu, () => (yil < 1920 ? "toprak" : "asfalt")).replace(/(?<!\p{L})direksiyon(unun|unu|una|unda|un|u|da|a|)(?!\p{L})/gu, (w, ek) => (yil < 1895 ? DIREKSIYON[ek] : w));
+  return y === x ? h : JSON.parse(y);
+};
 /** Hikâye yazarına. */
 export const cagSatiri = (konu) => (cagi(konu)?.hikaye ? `${cagi(konu).hikaye}\n` : "");
 /** Görüntü yönetmenine: ünlü ad görüntü modeline gitmez, yerine görünüşü yazılır. */
@@ -161,4 +194,4 @@ const YASANMIS_SOZU = "Bu olay GERÇEKTEN YAŞANDI.";
 /** Rivayet, efsane ve fıkra "gerçekten yaşandı" diye anlatılmaz. */
 export const rivayetce = (metin, olay) => (olay?.rivayet ? metin.replace(YASANMIS_SOZU, `Bu, ${olay.rivayet}.`).replace("bu olay gerçekten yaşandı", `bu, ${olay.rivayet}`).replace("Bu hikâye gerçek bir olaydan esinlendi, görüntüler", `Kaynak: ${olay.rivayet}. Görüntüler`) : metin);
 
-export const TANINAN_IZI = [JSON.stringify(TANINANLAR.map((x) => [x.ad, x.olgular, String(x.kalip), String(x.serbest)])), CAGLAR.map(String).join(), VARLIKLAR.map(String).join(), String(taninanOlay), String(SANILAN), String(BUGUNKU), String(BUGUNDEN), String(cagSatiri), String(cagGorunumu), String(rivayetce)].join();
+export const TANINAN_IZI = [String(cagYili), ESKI_CAG.join(), CAG_DISI.join(), MODERN, ARABA_KOLU, String(cagaUygun), JSON.stringify(DIREKSIYON), String(cagaUygunHikaye), JSON.stringify(TANINANLAR.map((x) => [x.ad, x.olgular, String(x.kalip), String(x.serbest)])), CAGLAR.map(String).join(), VARLIKLAR.map(String).join(), String(taninanOlay), String(SANILAN), String(BUGUNKU), String(BUGUNDEN), String(cagSatiri), String(cagGorunumu), String(rivayetce)].join();
