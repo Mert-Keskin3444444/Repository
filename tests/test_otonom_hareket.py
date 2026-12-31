@@ -387,6 +387,13 @@ def test_kahramanin_uzun_isi_dusmez_kisalir():
                                     "He wraps the scarf tighter.", "He hammers on the gate.")],
     *[(x, "", True, x + " His eyes stay on what his hands are doing.") for x in ("He opens the old wooden box.", "He rolls the dough thin.", "He fills the kettle.", "He brushes mud from a spiral stone.",
                                                                                 "He ties the red ribbon.", "He carves a small wooden bird.", "He turns the brass key.")],
+    *[(x, "", True, x + " His eyes stay on what his hands are doing.") for x in (
+        "He grips the medicine box in one hand and wipes the rain from it with his thumb.", "He slides a round loaf into the brick oven with a long wooden peel.", "He tightens a bolt with a wrench.",
+        "He lifts the golden fish out of the crushed ice with both hands.", "He brushes mud from a spiral stone with his fingers.", "He digs with both hands.", "He picks up the letter.",
+        "He sets the kettle on the stove.", "He reaches into the narrow gap.", "He lights the lantern.")],
+    *[(x, "", True, None) for x in ("He wipes the rain off his face with his sleeve.", "He puts the cap on his head.", "He picks up the pace.", "He takes the stairs down to the sea.", "He pulls the cart out of the mud.",
+                                    "He reaches into his coat pocket.", "He presses the violin against his chest.", "He slides across the ice.", "He takes the lantern from the shelf and walks out.")],
+    ("He pours the oil into the lamp. Drops run down the glass.", "", True, "He pours the oil into the lamp. His eyes stay on what his hands are doing. Drops run down the glass."),
     ("He carves a wooden bird with a small knife.", "He carves a wooden bird with a small knife. Dust drifts in the air. Shavings fall. His eyes are closed.", True, None),
     ("He pours tea into a cup.", "He pours tea into a cup. Steam rises. His gaze drifts to the photograph on the wall.", True, None),
     ("Rain hammers the roof.", "", True, None)])
@@ -444,6 +451,8 @@ _ALI = "Second character: Ali, a boy of nine wearing a cap."
     (f"{_ALI} He holds the lamp while Ali sews the torn sail.", " Ali's face stays turned down toward the work from start to end."),
     (f"{_ALI} Third character: Emine, a woman in her thirties. He kneads the dough beside them.", " Ali and Emine keep their faces turned toward the man's hands from start to end."),
     ("Second character: Hasan, a man in his seventies with a white beard. He gives Hasan the letter.", " Hasan's face stays turned toward the man from start to end."),
+    (f"{_ALI} He repairs the wheel. Ali picks up the fallen nails.", " Ali's face stays turned toward the work from start to end."),
+    (f"{_ALI} He slides the loaf into the oven beside Ali.", " Ali's face stays turned toward the man's hands from start to end."),
     (f"{_ALI} He repairs the wheel. Ali looks at the road.", None),
     (f"{_ALI} He walks beside Ali through the market.", None),
     (f"{_ALI} He holds the gate. Ali runs across the yard.", None),
@@ -466,7 +475,13 @@ def test_yandaki_kisinin_yuzu_kameraya_donmez(sahne, beklenen):
     ("Her eyes stay on Yusuf.", ("Yusuf", "her")),
     ("The elderly woman's eyes stay on Yusuf. He smiles.", ("Yusuf", "The elderly woman's")),
     ("It watches the door.", ("the door", "its")),
-    *[(x, None) for x in ("She turns and looks at the door.", "He glances at the clock.", "He looks up, eyes wide.", "She looks over her shoulder at the gate.", "The boy looks at the needle.", "He looks tired.",
+    ("The boy looks at the needle.", ("the needle", "The boy's")),
+    ("He mends the net and the boy watches the sea.", ("the sea", "the boy's")),
+    ("The patient sits still on the bed and looks at him.", ("him", "The patient's")),
+    ("The dog guards the bags, looking toward the open door.", ("the open door", "The dog's")),
+    ("She floats on her back between two waves and looks up at the rain.", ("the rain", "her")),
+    *[(x, None) for x in ("She turns and looks at the door.", "He glances at the clock.", "He looks up, eyes wide.", "She looks over her shoulder at the gate.", "The window looks over the valley.", "He looks tired.",
+                              "He stops and looks at the tower.",
                           "She lifts her head and looks at the sky.")]])
 def test_bakilan_yer(eylem, beklenen):
     """"Eyes on the lever", "looks down at the letter" bakışın yeridir; bir anlık bakış klip boyunca sürmez."""
