@@ -88,6 +88,21 @@ def test_net_ornek_yoksa_cizilmez():
     assert h.sahne_plani(_sahne([10] * 14)) == []
 
 
+def test_uzak_bolum_ornegini_sahnenin_basindan_alir():
+    """Koşan adamın son saniyesi: çevresindeki iki buçuk saniyede net kare yok, sahnenin başında (çizilen kare) var."""
+    kareler = _sahne([0] * 4 + [10] * 12)
+    kareler[4:4] = [cv2.blur(kareler[3], (10, 1))] * 80
+    p, = h.sahne_plani(kareler)
+    assert p["ilk"] > 80 and {kare for kare, _, _ in p["ornekler"]} == {0}
+
+
+def test_butun_maske_ust_uste_gelen_cizimleri_birlestirir():
+    yama, m = np.zeros((40, 40, 3), np.uint8), np.full((40, 40), .5, np.float32)
+    b = h.butun_maske({2: [(0, 0, yama, m), (20, 0, yama, m)]}, 4, 100, 80)
+    assert b.shape == (4, 50, 40) and b.dtype == np.uint8 and not b[[0, 1, 3]].any()
+    assert [int(b[2, 10, x]) for x in (4, 15, 25, 35)] == [128, 191, 128, 0] and not b[2, 21:].any()
+
+
 @pytest.fixture
 def plan(tmp_path):
     """Plan ve bölmeli resimler, video okumadan: (klasör, kareler, bölüm)."""

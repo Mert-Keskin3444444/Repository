@@ -175,6 +175,17 @@ def rengi_koru(y, kaynak):
     return (y + isik(fark(ISIK_KARE)) + ince - isik(ince)).clamp(0, 1)
 
 
+def hizliyi_koru(y, kaynak, maske):
+    """Model en hızlı yeri net girse de yumuşatıyor: kareden kareye sekiz pikselden çok giden yüzün gözü siliniyor, kulağı bozuluyor. Kare çizen
+    modelin yeniden çizdiği yer (maske: (T, 1, _, _) [0, 1]) bu yüzden çizimden değil kaynaktan alınır. Yarım pay iki görüntüyü üst üste
+    bindirir: maskenin yarısından çoğu bütün sayılır."""
+    import torch
+    import torch.nn.functional as F
+
+    ust, pay = (F.interpolate(x, size=y.shape[-2:], mode=tur, align_corners=False) for x, tur in ((kaynak, "bicubic"), ((2 * maske).clamp(0, 1), "bilinear")))
+    return torch.lerp(y, ust, pay).clamp(0, 1)
+
+
 def yerleri_yaz(video: str, cikti: str) -> int:
     """Her ARALIK karede ellerin ve yüzlerin yerini yazar: {"el": {"kare": [[elin ortası x, y, kolun yönündeki uç x, y, yarıçap]]}, "yuz": {"kare":
     [[x0, y0, x1, y1]]}}, piksel. Bulucular cv2 ister, o yalnız büyütme python'unda var. Döner: bulunan el sayısı."""
@@ -296,9 +307,9 @@ def _el_kutusu(m) -> tuple[int, int, int, int] | None:
     return tuple(kutu)
 
 
-def buyut(pipe, kareler, tw: int, th: int, yerler=None, paylar: list | None = None):
+def buyut(pipe, kareler, tw: int, th: int, yerler=None, paylar: list | None = None, hizli=None):
     """Tek sahnenin karelerini (T, H, W, 3 BGR uint8) sırayla (T', th, tw, 3) parçalar hâlinde verir. yerler: yerleri_oku'nun sahneye düşeni;
-    yoksa el ayrı çizilmez. paylar: ayrı çizilen her yerin karedeki payı buraya eklenir."""
+    yoksa el ayrı çizilmez. paylar: ayrı çizilen her yerin karedeki payı buraya eklenir. hizli: (T, _, _) uint8, hızlı yer çizimlerinin maskesi."""
     import torch
     import torch.nn.functional as F
 
@@ -331,6 +342,9 @@ def buyut(pipe, kareler, tw: int, th: int, yerler=None, paylar: list | None = No
             y = y[:, :, ust * KAT:ust * KAT + th, sol * KAT:sol * KAT + tw]
             ic = x[0, :b - a, :, ust:ust + th // KAT, sol:sol + tw // KAT].to(y.device)
             y = torch.cat([rengi_koru(p, q) for p, q in zip(y.split(8), ic.split(8))])
+            if hizli is not None and hizli[a:b].any():
+                m = torch.from_numpy(np.ascontiguousarray(hizli[a:b])).to(y.device)[:, None].float() / 255
+                y = torch.cat([hizliyi_koru(p, q, r) for p, q, r in zip(y.split(8), ic.split(8), m.split(8))])
             if kuyruk is not None:
                 n = len(kuyruk)
                 gecis = min(n, ORTAK)           # ortak yer uzunsa geçiş ortasındadır: iki çizimin karışımı yumuşaktır, kısa sürsün
@@ -367,12 +381,15 @@ def _bellegi_bekle(sure: float = 60) -> None:
         time.sleep(2)
 
 
-def ciz(video: str, cikti: str, tw: int, th: int, kesmeler=(), pipe=None, yerler: str = "") -> int:
-    """Videonun bütün sahnelerini büyütür; döner: kare sayısı. yerler: yerleri_yaz'ın dosyası."""
+def ciz(video: str, cikti: str, tw: int, th: int, kesmeler=(), pipe=None, yerler: str = "", hizli: str = "") -> int:
+    """Videonun bütün sahnelerini büyütür; döner: kare sayısı. yerler: yerleri_yaz'ın dosyası. hizli: videoya konan hızlı yer çizimlerinin klasörü."""
     bas = time.time()
     kareler, fps = oku(video)
     n = len(kareler)
     yer = yerleri_oku(yerler, n, tw, th, kesmeler)
+    maske = np.load(yol) if hizli and os.path.isfile(yol := os.path.join(hizli, "maske.npy")) else None
+    if maske is not None and len(maske) != n:
+        raise RuntimeError(f"hızlı yerlerin maskesi {len(maske)} kare, video {n} kare")
     sinir = [0, *sorted({k for k in kesmeler if 0 < k < n}), n]
     if pipe is None:
         _bellegi_bekle()
@@ -382,7 +399,7 @@ def ciz(video: str, cikti: str, tw: int, th: int, kesmeler=(), pipe=None, yerler
                            "-c:v", "libx264rgb", "-preset", "ultrafast", "-qp", "0", "-pix_fmt", "bgr24", cikti], stdin=subprocess.PIPE)
     try:
         for a, b in zip(sinir, sinir[1:]):
-            for parca in buyut(pipe, kareler[a:b], tw, th, yer and yer[a:b], paylar):
+            for parca in buyut(pipe, kareler[a:b], tw, th, yer and yer[a:b], paylar, None if maske is None else maske[a:b]):
                 ff.stdin.write(parca.data)
                 yazilan += len(parca)
             print(f"ILERLEME=1/2 60 fps: görüntü keskinleştiriliyor, %{100 * b // n}", flush=True)
@@ -400,7 +417,7 @@ def ciz(video: str, cikti: str, tw: int, th: int, kesmeler=(), pipe=None, yerler
 
 def _hizli_ciz(kaynak: str, klasor: str, kes: str, calistir, notlar: list, bulan: str) -> str:
     """En hızlı yerleri (dönen baş, sallanan el) kare çizen modele yeniden çizdirir (runpod/hizli_ciz.py): klibin bütününe bakan model bulanık yüzü
-    bulanık bırakıyor. Döner: çizimlerin klasörü, netleştirme onları yerine koyar; çizilen yoksa boş."""
+    bulanık bırakıyor. Döner: çizimlerin klasörü, netleştirme onları yerine koyar, büyütme de korur (hizliyi_koru); çizilen yoksa boş."""
     import otonom_render as render
 
     cizen, yer = os.path.join(os.environ.get("MERT_GORSEL_ENV", "/workspace/envs/gorsel"), "bin/python"), os.path.join(klasor, "hizli")
@@ -450,6 +467,7 @@ def sec(kaynak: str, klasor: str, hedef: str, boy: tuple[int, int], kesmeler, ca
     try:
         w, h, fps, n = _bilgi(kaynak)
         en_cok = float(os.environ.get("MERT_KLIP_BUYUT_SN") or 300 + 30 * n / _sayi(fps))
+        hizli = ""
         if netlestiren:
             hizli = _hizli_ciz(kaynak, klasor, kes, calistir, ek, netlestiren)
             hizli_sn = time.time() - bas
@@ -462,7 +480,8 @@ def sec(kaynak: str, klasor: str, hedef: str, boy: tuple[int, int], kesmeler, ca
                 ek.append(f"{_hizli_notu(hizli)}, {hizli_sn:.0f} sn")
         render.ilerleme_bildir("1/2 60 fps: klipler bütün hâlinde büyütülüyor")
         rc, yazi = calistir([kandinsky.python(), os.path.abspath(__file__), "ciz", "--video", net if os.path.exists(net) else kaynak, "--out", cikti,
-                             "--boy", f"{boy[0]}x{boy[1]}", "--yerler", yerler, "--kesmeler", kes], en_cok, {**ORTAM, "HF_HUB_OFFLINE": "1"})
+                             "--boy", f"{boy[0]}x{boy[1]}", "--yerler", yerler, "--kesmeler", kes, *(["--yama", hizli] if hizli and os.path.exists(net) else [])],
+                            en_cok, {**ORTAM, "HF_HUB_OFFLINE": "1"})
         ozet = re.search(r"^KLIP_BUYUT=(.+)", yazi, re.M)
         if rc or not ozet:
             raise RuntimeError(yazi[-160:])
@@ -494,7 +513,7 @@ def main() -> int:
     p.add_argument("--out")
     p.add_argument("--boy", default="1080x1920")
     p.add_argument("--yerler", default="")
-    p.add_argument("--yama", default="", help="net: en hızlı yerlerin yeniden çizildiği klasör (hizli_ciz.py)")
+    p.add_argument("--yama", default="", help="en hızlı yerlerin yeniden çizildiği klasör (hizli_ciz.py): net çizimleri videoya koyar, ciz onları büyütülmüş karede de korur")
     p.add_argument("--kesmeler", default="")
     a = p.parse_args()
     if a.is_ == "indir":
@@ -511,7 +530,7 @@ def main() -> int:
         import hareket_netlik
         hareket_netlik.netlestir(a.video, a.out, kesmeler, yama=a.yama)     # hızlı hareket yoksa dosya yazmaz
     else:
-        ciz(a.video, a.out, *map(int, a.boy.split("x")), kesmeler, yerler=a.yerler)
+        ciz(a.video, a.out, *map(int, a.boy.split("x")), kesmeler, yerler=a.yerler, hizli=a.yama)
     return 0
 
 

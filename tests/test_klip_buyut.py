@@ -198,6 +198,30 @@ def test_video_sahne_sahne_cizilir(tmp_path):
     assert (v["width"], v["height"], v["r_frame_rate"], int(v["nb_read_frames"])) == (520, 640, "24/1", 40)
 
 
+def test_hizli_yerin_cizimi_buyutulmus_karede_korunur(tmp_path):
+    """Model hızlı yeri net girse de yumuşatıyordu: o yer kare çizen modelin çizdiği gibi kalır, gerisi klibi büyüten modelden gelir."""
+    class Duz(_Boru):
+        def __call__(self, video, **k):
+            c = super().__call__(video, **k)
+            c.frames[0][:] = c.frames[0].mean((2, 3), keepdim=True)          # bütün ayrıntıyı siler
+            return c
+    giris, cikis, yer = tmp_path / "x.mp4", tmp_path / "y.mkv", tmp_path / "hizli"
+    _kaynak(giris, w=208, h=256, n=12, ses=False)
+    yer.mkdir()
+    ayrinti = lambda yol, k, x: np.diff(kb.oku(str(yol))[0][k, 100:540, x:x + 200].astype(float), axis=0).std()       # noqa: E731
+    kb.ciz(str(giris), str(cikis), 520, 640, [6], pipe=Duz(), hizli=str(yer))            # maske yok: çizim olduğu gibi
+    duz = [ayrinti(cikis, k, x) for k in (2, 8) for x in (20, 300)]
+    maske = np.zeros((12, 128, 104), np.uint8)
+    maske[7:10, :, :50] = 200
+    np.save(yer / "maske.npy", maske)
+    kb.ciz(str(giris), str(cikis), 520, 640, [6], pipe=Duz(), hizli=str(yer))
+    yeni = [ayrinti(cikis, k, x) for k in (2, 8) for x in (20, 300)]
+    assert yeni[:2] == duz[:2] and yeni[3] == duz[3] and yeni[2] > 2 * duz[2]            # ikinci sahnenin sol yarısı kaynaktan
+    np.save(yer / "maske.npy", maske[:-1])
+    with pytest.raises(RuntimeError, match="maskesi 11 kare"):
+        kb.ciz(str(giris), str(cikis), 520, 640, [6], pipe=Duz(), hizli=str(yer))
+
+
 def test_cizim_cv2_istemez(tmp_path, monkeypatch):
     """Kandinsky'nin ortamında cv2 yok; okunan pikseller cv2'ninkiyle aynı."""
     import cv2
@@ -302,7 +326,7 @@ def test_en_hizli_yerler_klipten_once_yeniden_cizilir(tmp_path, monkeypatch):
     secenek, notlar, k = _sec(tmp_path, monkeypatch, _iyi, hizli=[(0, "HIZLI_KARE=9"), (0, "HIZLI_CIZIM=3,2")])
     assert secenek and bitti.wait(5) and okunan == [kb.KARE_MODEL, kb.MODEL]
     assert [x[:2] for x in k] == [("gpu-python", "hizli_ciz.py"), (str(tmp_path / "gorsel/bin/python"), "doku_tazele.py"), ("gpu-python", "net"), (kb.kandinsky.python(), "ciz")]
-    assert (k[0][2]["--klasor"], k[0][2]["--kesmeler"], k[1][2], k[2][4], k[3][4]) == (yer, "6", {"--hizli": yer}, yer, None)
+    assert (k[0][2]["--klasor"], k[0][2]["--kesmeler"], k[1][2], k[2][4], k[3][4]) == (yer, "6", {"--hizli": yer}, yer, yer)
     assert notlar[0] == "en hızlı yerler: süreye sığmayan 2 bölüm çizilmedi" and notlar[1].startswith("en hızlı yerler yeniden çizildi: 12 kare (tutmayan 1 çizim atıldı), ")
     assert notlar[2].startswith("klip büyütme: ") and len(notlar) == 3
     assert haber == ["1/2 60 fps: hızlı hareketler yeniden çiziliyor", "1/2 60 fps: klipler bütün hâlinde büyütülüyor"]
