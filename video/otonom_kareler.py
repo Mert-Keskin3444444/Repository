@@ -4447,7 +4447,8 @@ def sahne_promptu(bas: str, ozel: str, son: str, kimlik: str = KIMLIK, ikinci: s
     melez = "" if (yakin and not ikinci) or gizli or no == AYRINTI else melez_beden(bas, ikinci)
     # Yüzün yakın planında ölçeği referans görsel gösterir; başka bir yerin içinde (kibrit kutusundaki fırın) eşyalar onun boyundadır
     minik = "" if no in (AYRINTI, YAKIN_YUZ) or kimlik in (YER_KIMLIK, KISA_YER_KIMLIK) else minik_olcek(bas, son)
-    ikili = (not ucuncu and insan_ve_hayvan(bas, hayvan, ikinci) or iki_kisilik(*giyinik, yakin, ucuncu)) if no not in (0, AYRINTI, YAKIN_YUZ) and not (kalabalik or gizli or minik or melez) else ""
+    # Yüz çekiminde de: sayılmayınca kedi iki gövdeli, kadının mavi koluyla çizildi (197. deneme, 31 Aralık)
+    ikili = (not ucuncu and insan_ve_hayvan(bas, hayvan, ikinci) or iki_kisilik(*giyinik, yakin, ucuncu)) if (no not in (0, AYRINTI, YAKIN_YUZ) or no == YAKIN_YUZ and hayvan) and not (kalabalik or gizli or minik or melez) else ""
     sahne, one, durgun = _cumleler(merdiven_kamerasi(bas, ozel, son) if cikan else ozel), " ".join(x for x in (ikili, minik, melez) if x), duruyor(bas, ozel)
     if kalabalik:
         gemi = _gemideki(bas, ozel, kalabalik)

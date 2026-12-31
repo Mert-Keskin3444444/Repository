@@ -466,6 +466,29 @@ def iki_yuz(metin: str) -> str:
     return "|||".join(map(sahne, metin.split("|||")))
 
 
+# "She leans her head closer to the cat's ear ... Close-up shot, ... the whole face and both hands in the frame" (197. deneme, 31 Aralık): tek yüz istenince kedi iki gövdeli ve kadının
+# mavi bluzunun koluyla çizildi. "Medium two-shot, her whole face and the whole head of the cat side by side" ile tek ve kendi tüyünde bir kedi çıktı.
+_YUZLU_HAYVAN = ("cat|kitten|dog|puppy|horse|foal|pony|donkey|goat|lamb|sheep|fox|wolf|bear|cub|rabbit|cow|calf|deer|fawn|lion|lioness|tiger|leopard|cheetah|elephant|monkey|otter|seal|dolphin|camel|"
+                 "llama|owl|falcon|eagle|parrot")
+_HAYVAN_IKINCI = re.compile(rf"Second character:\s*(?:the|his|her|their)\s+(?:[\w'’-]+\s+){{0,3}}?({_YUZLU_HAYVAN}),", re.I)
+_YANASIR = (r"(?:leans?|presses|rests?|nuzzles|kisses|hugs|whispers|strokes|pets|touches|holds|cradles|lays|lowers|buries|scratches|embraces|cuddles|brushes|cups|brings|puts|places)\b")
+
+
+def hayvanla_yuz_yuze(metin: str) -> str:
+    """Hayvana sokulan kahramanın yüz çekimi ikisinin yüzünü birden gösterir."""
+    def sahne(x: str) -> str:
+        hayvan = _HAYVAN_IKINCI.search(x)
+        if not hayvan or "Third character:" in x or not (is_ := re.search(rf"(?:^|[.!?]\s+)(He|She)\s+(?:\w+ly\s+)?{_YANASIR}[^.!?]*?\b{hayvan[1]}\b", x)) or not (yuz := _TEK_YUZE.search(x)):
+            return x
+        son = next((m.start() for m in re.finditer(r"[.!?](?=\s|$)", x[yuz.end():])), len(x) - yuz.end()) + yuz.end()
+        kamera = re.sub(r",\s*(?:the|his|her)\s+whole\s+(?:face|head)\b[^,.;]*", "", x[yuz.end():son])
+        ikisi = f"{'his' if is_[1] == 'He' else 'her'} whole face and the whole head of the {hayvan[1].lower()} side by side in the frame"
+        bas = "medium" if yuz[0][0].islower() and not re.match(r"an?\s", yuz[0], re.I) else "Medium" if not re.match(r"an?\s", yuz[0], re.I) else f"{yuz[0][0]} medium"
+        return f"{x[:yuz.start()]}{bas} two-shot{kamera}, {ikisi}{x[son:]}"
+
+    return "|||".join(map(sahne, metin.split("|||"))) if _HAYVAN_IKINCI.search(metin) else metin
+
+
 # "A 6-month-old baby wrapped in a yellow blanket": giysisi yazılmayan bebek çıplak omuzlu, battaniyesi pantolon ve terlik olarak çizildi (31 Aralık, bebek provası).
 _KUNDAK = re.compile(r"\b(?P<kim>(?:baby|infant|newborn)(?:\s+(?:boy|girl))?)(?P<bag>,?(?:\s+(?:is|lies|sleeps))?)\s+(?:\w+ly\s+)?(?:wrapped|swaddled|bundled)(?:\s+up)?\s+in\s+"
                      r"(?P<ne>an?\s+(?:(?!(?:and|or|with|in|of)\b)[\w-]+\s+){0,4}?blanket)\b(?=\s*(?:[,.;]|$)|\s+(?:and(?!\s+(?:an?|the|his|her)\b)|in|on|as|while)\b)", re.I)
@@ -762,8 +785,8 @@ def yasiyla_anilan(metin: str) -> str:
 
 def cizilir(metin: str) -> str:
     """Sahne metni, modelin yanlış çizdiği sözler düzeltilmiş: su halkası, hayvanın izi, genç kişiyi yaşlandıran sözler, montun altı, alt giysinin rengi, kuru havuz,
-    gömlek yakası, sönük fener, tarifteki noktalı virgül, ışıkta uçuşan toz, iki kişinin yakın çekimi, kundaktaki bebeğin giysisi, ayakkabı ve rengi, hayvanın
+    gömlek yakası, sönük fener, tarifteki noktalı virgül, ışıkta uçuşan toz, iki kişinin ve hayvanla yüz yüze gelenin yakın çekimi, kundaktaki bebeğin giysisi, ayakkabı ve rengi, hayvanın
     boynuzu ve boynundaki çan, tarife geçen renk notu, kucağa alınan çocuğun hayvanı tutan eli, çeşmenin önünde diz çöken, ağır bir şeyi iten, noktalı boy ölçüsü, "wearing" yazmayan giysi sıralaması,
     yattığı yerden kalkmayan, elindeki eşyayı bırakmayan, kucağında bir şey olan kahraman, yaşıyla anılan kahraman."""
-    metin = kundakli(sonuk_lamba(gomlek_yakasi(kuru_cukur(tozsuz(iki_yuz(virgullu(renk_notu(boynuzlu(takili_esya(havadaki_el(havuz_disinda(agir_is(yatan_kalir(kucakta_oturan(elinde_kalir(yasiyla_anilan(giyen(tam_boy(metin)))))))))))))))))))
+    metin = kundakli(sonuk_lamba(gomlek_yakasi(kuru_cukur(tozsuz(iki_yuz(hayvanla_yuz_yuze(virgullu(renk_notu(boynuzlu(takili_esya(havadaki_el(havuz_disinda(agir_is(yatan_kalir(kucakta_oturan(elinde_kalir(yasiyla_anilan(giyen(tam_boy(metin))))))))))))))))))))
     return koyu_gri(ayak_renkli(ayakkabili(pantolonlu(genc_yuz(hayvan_izi(su_halkasi(metin)))))))

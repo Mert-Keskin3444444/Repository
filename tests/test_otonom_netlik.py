@@ -11,7 +11,7 @@ sys.path[:0] = [str(KOK / "video"), str(KOK / "video/runpod")]
 
 import otonom_kareler as k  # noqa: E402
 import otonom_uretim as u  # noqa: E402
-from otonom_netlik import (agir_is, ayak_renkli, ayakkabili, boynuzlu, dokmeden, DERIN, cizilir, elinde_kalir, genc_yuz, giyen, havadaki_el, havuz_disinda, hayvan_izi, iki_yuz, koyu_gri, kucakta_oturan, netlestir, pantolonlu, renk_notu,  # noqa: E402
+from otonom_netlik import (agir_is, ayak_renkli, ayakkabili, boynuzlu, dokmeden, DERIN, cizilir, elinde_kalir, genc_yuz, giyen, havadaki_el, havuz_disinda, hayvan_izi, hayvanla_yuz_yuze, iki_yuz, koyu_gri, kucakta_oturan, netlestir, pantolonlu, renk_notu,  # noqa: E402
                            su_halkasi, takili_esya, tam_boy, tozsuz, virgullu, yasiyla_anilan, yatan_kalir)
 
 BULANIK = re.compile(r"shallow|blur|bokeh|out[- ]of[- ]focus|soft[- ]focus|tilt[- ]shift|rack focus", re.I)
@@ -656,3 +656,15 @@ def test_kucaginda_bir_sey_olan_oturur(olay, ek):
     """197. deneme (31 Aralık): kedi kucağındaydı ama oturduğu yazılmadı, kadın kanepenin ucuna yarım ilişmiş çizildi."""
     bas = "A woman in her 20s, wearing a blue blouse. A warm room. "
     assert kucakta_oturan(bas + olay) == bas + ek + olay
+
+
+@pytest.mark.parametrize("olay, yeni", [
+    ("She leans her head closer to the cat's ear. Close-up shot, eye-level, the whole face and both hands in the frame.",
+     "She leans her head closer to the cat's ear. Medium two-shot, eye-level, her whole face and the whole head of the cat side by side in the frame."),
+    ("She kisses the grey cat. A close-up of her face, 35mm lens.", "She kisses the grey cat. A medium two-shot, 35mm lens, her whole face and the whole head of the cat side by side in the frame."),
+    ("She watches the cat from the window. Close-up shot, eye-level.", None), ("She strokes the cat. Medium shot, eye-level.", None), ("She presses the button. Close-up shot, eye-level.", None)])
+def test_hayvana_sokulanin_yuz_cekimi_ikisini_gosterir(olay, yeni):
+    """197. deneme (31 Aralık): yüz çekiminde kedi iki gövdeli ve kadının mavi koluyla çizildi."""
+    bas = "A woman in her 20s, wearing a blue blouse. A warm room. Second character: the grey cat, a slim tabby cat with white paws. "
+    assert hayvanla_yuz_yuze(bas + olay) == bas + (yeni or olay)
+    assert hayvanla_yuz_yuze(bas.replace("the grey cat, a slim tabby cat", "the boy, a small boy") + olay).endswith(olay)
