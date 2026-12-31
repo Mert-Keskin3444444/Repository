@@ -1090,3 +1090,36 @@ test("finaldeki yoldaşı ikinci söz dost diye önceden söylemez; başka bir d
   assert.ok(!sizar("Kalas çatırdadı, keçi yarı yolda durdu!"));
   assert.ok(!sizar("Kızın tek dostu kalasın üstünde titriyordu!", "Aslında kalas, çobanın evinin son kirişiydi"));
 });
+
+test("bütün bedenle itilen taş avuç içi kadar yazılmaz; yuvaya itilen küçük taş ve cepteki eşya kalır", () => {
+  const film = (ilk, nesne = { ad: "the stone", tarif: "a single, ancient sandstone fragment, weathered and cracked, about the size of a palm" }) => olc({ ...paket({ karakter: "A man in his late thirties, salt-and-pepper hair, wearing a dark brown leather jacket and dark trousers", dunya: "A mountain pass at night. The bridge lies on the left", nesne }),
+    sahneler: [ilk, `He looks at ${nesne.ad}, jaw set. Medium wide shot, 35mm lens`, `He walks away from ${nesne.ad}. Medium wide shot, 35mm lens`].map((x, i) => ({ yer: "", ara: "", seslendirme: paket().sahneler[i].seslendirme, prompt: x })) }, "macera", "Çakıl dağ geçidindeki taşı iter").sahneler[0].prompt;
+  assert.match(film("He pushes the trembling stone, his shoulders tense. Medium wide shot, 35mm lens"), /Key object: the stone, a single, ancient sandstone fragment, weathered and cracked\./);
+  assert.match(film("He pushes the stone into the slot, his shoulders tense. Medium wide shot, 35mm lens"), /about the size of a palm/);
+  assert.match(film("He grips the stone in one hand. Medium wide shot, 35mm lens"), /about the size of a palm/);
+});
+
+test("odanın içine tarz cümlesi sokak, yağmur ve bozkır yazmaz; susuz yerde su ayrıntısı da düşer", () => {
+  const t = (tarz, dunya, gece = false) => tarzIsigi(TARZLAR[tarz].gorsel, dunya, gece), ODA = "Interior of a small room, wooden walls. A window lies on the left", SOKAK = "A narrow street at night, wet stones";
+  assert.doesNotMatch(t("noir", ODA), /streets/);
+  assert.doesNotMatch(t("neon", ODA), /streets|\brain\b/);
+  assert.doesNotMatch(t("western", ODA), /landscape/);
+  assert.doesNotMatch(t("korku", ODA), /mist/);
+  for (const [tarz, soz] of [["noir", /wet reflective streets/], ["neon", /wet streets.*light rain/], ["korku", /drifting mist/]]) assert.match(t(tarz, SOKAK, true), soz);
+  assert.match(t("doga", "The endless dunes, the distant mirage of water glimmering faintly"), /fine natural texture$/);
+  assert.match(t("doga", "A shallow river bends through the reeds"), /water detail$/);
+});
+
+test("kayık yaklaşırken çekim yüzde kalmaz; bekleyen adamın ve duran kayığın yüz çekimi kalır", () => {
+  const film = (iki) => olc({ ...paket({ karakter: "A 75-year-old man, tall and lean, short silver hair, wearing a long indigo wool tunic and dark charcoal linen trousers", dunya: "A misty shore. The dark sea lies on the left, the black rocks stand on the right" }),
+    sahneler: ["He hauls heavy logs across the sand. Medium wide shot, 35mm lens", iki, "He pulls the rope. Medium wide shot, 35mm lens"].map((x, i) => ({ yer: "", ara: "", seslendirme: paket().sahneler[i].seslendirme, prompt: x })) }, "tarih", "Taş ustası sisli kıyıda dönen kayığı bekler").sahneler[1].prompt;
+  assert.match(film("He watches the waves, eyes fixed on the mist. A small wooden boat slowly drifts closer, its silhouette sharpening. A close-up of the face, handheld shot, focusing on his intense expression"), /medium wide shot, handheld shot\./i);
+  for (const x of ["He watches the waves, eyes fixed on the mist. The wind lifts his hair. A close-up of the face, handheld shot", "He watches the waves, eyes wet. The old boat lies on the sand behind him. A close-up of the face, handheld shot"]) assert.match(film(x), /close-up of the face/i, x);
+});
+
+test("döndürülen dev su küpü göğüs boyundadır, insan boyunda heykel öyle kalır", () => {
+  const film = (nesne) => olc({ ...paket({ karakter: "A 68-year-old woman, silver hair tied in a tight bun, wearing a long indigo linen tunic and a dark brown wool skirt", dunya: "A rustic stone courtyard. The heavy wooden door lies on the left, the stone well stands on the right", nesne }),
+    sahneler: [`She tilts ${nesne.ad} and turns it on its bottom edge. Medium wide shot, 35mm lens`, `She steadies ${nesne.ad}. Medium wide shot, 35mm lens`, `She wipes ${nesne.ad}. Medium wide shot, 35mm lens`].map((x, i) => ({ yer: "", ara: "", seslendirme: paket().sahneler[i].seslendirme, prompt: x })) }, "tarih", "Çömlekçi kadın dev su küpünü döndürerek kapıya götürür").sahneler[0].prompt;
+  assert.match(film({ ad: "the giant water jar", tarif: "a massive terracotta vessel, man-high, heavy reddish clay with rough unglazed texture" }), /massive terracotta vessel, chest-high,/);
+  assert.match(film({ ad: "the marble statue", tarif: "a massive white marble statue, man-high, chipped at the base" }), /man-high/);
+});
