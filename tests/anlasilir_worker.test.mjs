@@ -287,8 +287,9 @@ test("su henüz basmadıysa set kuran kahraman kuru kıyıda durur; su basan evd
 });
 
 test("açıkta mahsur kalan baştan görünür, enkazda ve kuyuda kalan kurtarılınca görünür", () => {
-  for (const x of ["Balıkçı kayalıkta mahsur kalan torununu kurtarır", "Çoban karda mahsur kalan koyunlara yol açar", "Oduncu ağacın altında sıkışan adamı kurtarır", "İtfaiyeci çatıda mahsur kalan kediye merdiven uzatır"]) assert.match(anlasilirSatiri(x, []), /^Mahsur kalan baştan görünür/, x);
-  for (const x of ["İtfaiyeci enkazda mahsur kalan çocuğu kurtarır", "Dağda çığ altında kalan dağcıyı köpeği bulur, karı kazar", "Kapının arkasında kalan köpeği kurtarır", "Dağcı kar mağarasında mahsur kalan arkadaşına ulaşır"]) assert.doesNotMatch(anlasilirSatiri(x, []), /baştan görünür/, x);
+  for (const x of ["Balıkçı kayalıkta mahsur kalan torununu kurtarır", "Çoban karda mahsur kalan koyunlara yol açar", "Oduncu ağacın altında sıkışan adamı kurtarır", "İtfaiyeci çatıda mahsur kalan kediye merdiven uzatır",
+    "Avcı kapana sıkışan kurdu kurtarır", "Yaşlı avcı kapana kısılmış yaralı kurdu kurtarır", "Kurt kapana sıkışır, avcı onu kurtarır"]) assert.match(anlasilirSatiri(x, []), /^Mahsur kalan baştan görünür/, x);
+  for (const x of ["İtfaiyeci enkazda mahsur kalan çocuğu kurtarır", "Dağda çığ altında kalan dağcıyı köpeği bulur, karı kazar", "Kapının arkasında kalan köpeği kurtarır", "Avcı mağarada kapana kısılmış kurdu kurtarır", "Dağcı kar mağarasında mahsur kalan arkadaşına ulaşır"]) assert.doesNotMatch(anlasilirSatiri(x, []), /baştan görünür/, x);
   assert.doesNotMatch(anlasilirSatiri("Göçebe, taşkın nehri geçerken atının kuyruğuna tutunur", []), /kapı, pencere/);
   assert.match(anlasilirSatiri("Göçebe, taşkın nehri geçerken atının kuyruğuna tutunur", []), /tek sözle yazılır/);
   assert.match(anlasilirSatiri("Sel basan köyde nehirden kaçan aile evin çatısına çıkar", []), /kapı, pencere/);
