@@ -1,8 +1,8 @@
 // Mert'in elle yazdığı bilinen konular (video/telegram/taninan.js): İstanbul'un fethi, Nasreddin Hoca, Titanik.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { olguyaUydur, uydurma } from "../video/telegram/gercek.js";
-import { CAGLAR, TANINANLAR, VARLIKLAR, cagGorunumu, cagSatiri, cagYili, cagaUygun, cagaUygunHikaye, cagi, rivayetce, taninanOlay } from "../video/telegram/taninan.js";
+import { GERCEK_OLAYLAR, olguyaUydur, uydurma } from "../video/telegram/gercek.js";
+import { CAGLAR, TANINANLAR, VARLIKLAR, cagGorunumu, cagSatiri, cagDisiSoz, cagYili, cagaUygun, cagaUygunHikaye, cagi, rivayetce, taninanOlay } from "../video/telegram/taninan.js";
 
 test("bilinen olayın iki ayrı siteden kaynağı, beş kısa bilgisi ve çağı var", () => {
   for (const x of TANINANLAR) {
@@ -105,4 +105,14 @@ test("çağı bilinen konuda o çağda olmayan eşya kareye ve söze girmez; bug
   assert.match(cagaUygun(film, "Titanik batıyor").sahneler[0].prompt, /steering wheel/, "1912'de direksiyon vardır");
   assert.deepEqual(cagaUygunHikaye({ a: "Eczane poşetindeki şişe, direksiyonunu tutar, plastik şişe" }, BENZ), { a: "Eczane sepetindeki şişe, dümen kolunu tutar, cam şişe" });
   assert.deepEqual(cagaUygunHikaye({ a: "Eczane poşetindeki şişe" }, "Kadın eczaneye gidiyor"), { a: "Eczane poşetindeki şişe" });
+});
+
+test("hikâyenin sözünde çağında olmayan şey yakalanır; Mert kendisi istediyse sorulmaz", () => {
+  const FATIH = "Fatih Sultan Mehmet İstanbul'u fethediyor";
+  assert.equal(cagDisiSoz(FATIH, ["Sultan dürbünle surlara bakar."]), "dürbünle");
+  assert.equal(cagDisiSoz("gladyatör arenada dövüşüyor", ["Aşçı domates doğrar."]), "domates");
+  for (const [k, m] of [[FATIH, "Dev top ateşlenir, top gülleleri surlara çarpar."], ["Fatih Sultan Mehmet telefonla konuşuyor", "Telefonu kulağına götürür."], ["firavun piramit yaptırıyor", "Mısır güneşi altında işçiler taş çeker."], ["Titanik batıyor", "Elektrik kesilir, telefon susar."], ["Kedi uyuyor", "Televizyonun önünde uyur."]]) assert.equal(cagDisiSoz(k, [m]), "", `${k}: ${m}`);
+  // Gerçek olayların ve bilinen olayların kendi bilgisi çağına uyar.
+  for (const g of GERCEK_OLAYLAR) assert.equal(cagDisiSoz(g.konu, [g.konu, g.donem, ...g.olgular]), "", g.ad);
+  for (const x of TANINANLAR) assert.equal(cagDisiSoz(x.konu || x.ad, x.olgular), "", x.ad);
 });

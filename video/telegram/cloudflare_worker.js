@@ -31,7 +31,7 @@ import { bakildi } from "./onundeki.js";
 import { yaziyiAc } from "./soz_defteri.js";
 import { gorunumKomutu, kapakGeldi, kapakZamanlayici, imzaYaniti } from "./gorunum.js";
 import { YONTEM_IZI, yontemBilgisi } from "./yontem.js";
-import { TANINAN_IZI, cagaUygun, cagaUygunHikaye, cagGorunumu, cagSatiri, rivayetce, taninanOlay } from "./taninan.js";
+import { TANINAN_IZI, cagDisiSoz, cagaUygun, cagaUygunHikaye, cagGorunumu, cagSatiri, rivayetce, taninanOlay } from "./taninan.js";
 import { cizgiTohumu, GERCEKLIK, hamleCekirdegi, HAMLELER, KALIPLAR, karisikKonu, karistir, sartliIsler, tarzTohumu, tohumKonu, yakininYasi, YALIN_KONU } from "./konu.js";
 import { penceresiz, ayirtEden, gercekcilestir, GERCEKCILIK_KURALLARI, gercekciMi, gercekGok, gercekRenkli, giysiRengi, gokIstendi, gokMaddesi, havasizdaAcan, sadeUfuk, gunessiz, gunessizSahne, kapaliGok, tarzIsigi, ufuksuz, yeraltiGok, cikistakiGok, yuzIsigi } from "./gercekcilik.js";
 import { gorunmeyenUcus, inmisUcak, kacanaDogru, kayanGemi, tehlikeyeAtan, ondekiTakip, esyaCikanKisi, KISI_NO, numaraliKisi, adsizHayvan, KALP_SOZU, kalpSozu, KENDINDEN_KALAN, kendindenKalan, gorunmeyenYakin, gorunmeyenVarlik, sudanKurtarilan, catlaktakiCanli, TERS_HEDIYE, tersHediye, SIG_IS, KONULU, yarimKalanIs, gorunmeyenYoldas, varilmayanYer, bosCikan, tekBasina, tekKezOlcek, adsizYavru, ANLASILIR, ANLASILIR_KURALLARI, anlasilirSatiri, dostaVuran, havasizdaAcar, kurtarilmayan, olmayanUcurum, renksiz, sozuBitir, tersineKurtaran, yeriDegisen } from "./anlasilir.js";
@@ -4495,6 +4495,8 @@ async function hikayeOku(env, konu, hikaye, tarz, iz, butce) {
   if (varlik && !dolu("eksik")) x.eksik = `konudaki "${varlik}" hiçbir olayda kendi bedeniyle görünmüyor; yalnız etkisi (dalga, ses, ışık) değil, kendisi görünür ve iş yapar.`;
   const ucus = DIZI_BOLUMU.test(konu) || SECIMLI.test(konu) ? "" : gorunmeyenUcus(`${konu} ${gercek ? gercek.olgular.join(". ") : ""}`, hikaye.sahneler);
   if (ucus && !dolu("eksik")) x.eksik = `konu bir uçuşu anlatıyor ama ${ucus} hiçbir olayda havada değil: bir olayda ${ucus} yerden kesilmiş, gökyüzünde uçarken bütünüyle görünür.`;
+  const cagDisi = cagDisiSoz(konu, hikaye.sahneler.flatMap((s) => [tekSatir(s.olay), tekSatir(s.seslendirme)]));
+  if (cagDisi && !dolu("olmaz")) x.olmaz = `"${cagDisi}" bu çağda henüz yoktur: onun yerine o günün insanının gerçekten kullandığı şey yazılır.`;
   // "Kükürt, tenceredeki şifalı karışımı kaynatmak için tek çareydi": dört hikâyeyi okuyan hakem de kusur bulmadı. Konuyu Mert öyle yazdıysa kalır.
   const zehir = gercek || kimyasalli(konu) ? "" : hikaye.sahneler.map((s) => kimyasalli(`${tekSatir(s.olay)} ${tekSatir(s.seslendirme)}`)).find(Boolean);
   if (zehir && !dolu("olmaz")) x.olmaz = `"${zehir}" Bu kimyasal zehirdir, yenecek, içilecek ya da ilaç olacak şeye karışmaz.`;

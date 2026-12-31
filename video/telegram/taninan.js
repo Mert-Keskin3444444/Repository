@@ -156,7 +156,21 @@ export const cagi = (konu) => {
 };
 /** Konunun geçtiği yıl: gerçek olayın dönemi ya da bilinen çağ ("1453 baharı", "16. yüzyıl", "eski Roma"); belli değilse null. */
 const ESKI_CAG = [[/tunç çağı|taş devri|eski (?:mısır|roma)|mö \d|antik/, 0], [/viking|ortaçağ/, 1000], [/bozkırı/, 1200], [/round white turban/, 1300], [/kaftan|eski japonya|sarıklı/, 1600], [/eski (?:anadolu|istanbul|bir avrupa)|wicker basket/, 1800], [/dönemin kalın yün üniforması/, 1940]];
+// Çağında henüz olmayan şey, Türkçe metinde: icat edildiği ya da o topraklara geldiği yıl. Domates, patates, mısır Amerika'dan sonra gelir; "Mısır" ülkesi ve "mısır" bitkisi yalnız "mısır tarlası, koçanı" ile ayrılır.
+const ICATLAR = [
+  [1985, "cep telefon\\p{L}*|akıllı telefon\\p{L}*|internet\\p{L}*"], [1950, "bilgisayar\\p{L}*|naylon\\p{L}*"], [1935, "televizyon\\p{L}*"], [1920, "radyo\\p{L}*"], [1903, "uça[kğ](?!urtma)\\p{L}*|helikopter\\p{L}*"], [1900, "otobüs\\p{L}*"],
+  [1886, "otomobil\\p{L}*|kamyon\\p{L}*|motosiklet\\p{L}*"], [1882, "ampul\\p{L}*|elektri[kğ]\\p{L}*"], [1878, "telefon\\p{L}*"], [1840, "fotoğraf\\p{L}*|kamera\\p{L}*"], [1827, "kibrit\\p{L}*"], [1817, "bisiklet\\p{L}*"], [1825, "tren(?:in|i|e|de|den|le|ler\\p{L}*)?|lokomotif\\p{L}*"], [1783, "(?:sıcak\\s+hava|uçan)\\s+balon\\p{L}*"],
+  [1608, "dürbün\\p{L}*|teleskop\\p{L}*"], [1550, "domates\\p{L}*|patates\\p{L}*|mısır\\s+(?:tarla|koçan|ekme|taneler)\\p{L}*|çikolata\\p{L}*|tütün\\p{L}*"], [1530, "tabanca\\p{L}*|tüfe[kğ]\\p{L}*"], [1290, "gözlü[kğ]\\p{L}*"], [1250, "barut\\p{L}*|top\\s+(?:atış|mermi|gülle)\\p{L}*"],
+].map(([y, r]) => [y, new RegExp(`(?<!\\p{L})(?:${r})(?!\\p{L})`, "u")]);
+/** O yılda olmayan ilk şeyin adı; yoksa "". */
+const icatsiz = (yil, metin) => { const m = kucuk(metin); for (const [y, r] of ICATLAR) { const x = yil < y && m.match(r)?.[0]; if (x) return x; } return ""; };
+/** Hikâyenin sözlerinde, konunun çağında olmayan şey. Konuyu yazan kendisi istediyse ("Fatih telefonla konuşuyor") sorulmaz. */
+export const cagDisiSoz = (konu, metinler) => { const yil = cagYili(konu); return yil === null ? "" : (metinler || []).map((x) => icatsiz(yil, x)).find(Boolean) || ""; }; // gerçek olayların kendi bilgisi bu listeyle çelişmez (testte)
 export const cagYili = (konu) => {
+  const yil = hamYil(konu);
+  return yil !== null && !gercekOlay(konu) && icatsiz(yil, konu) ? null : yil;
+};
+const hamYil = (konu) => {
   const g = gercekOlay(konu), c = g ? null : cagi(konu), x = kucuk(g ? g.donem : c?.adli ? c.gorunum : "");
   if (!x) return null;
   const yil = x.match(/(?<!\d)(1\d{3}|20\d{2})(?!\d)/)?.[1], yy = x.match(/(?<!\d)(1\d)\. yüzyıl/)?.[1];
@@ -165,6 +179,7 @@ export const cagYili = (konu) => {
 // "Eczane poşetindeki şişe" (180. deneme, 1888): çağında olmayan eşya kareye girerse film inandırıcılığını yitirir. Her satır: eşyanın yaygınlaştığı yıl, adı, o çağdaki karşılığı.
 const CAG_DISI = [
   [1950, /\b(?:plastic|nylon|polyester)\s+(?:shopping\s+)?bags?\b/gi, "woven basket"], [1950, /\b(?:plastic|nylon|polyester|vinyl)\s+(?=bottles?\b)/gi, "glass "], [1950, /\b(?:plastic|vinyl)\b/gi, "wooden"], [1950, /\b(?:nylon|polyester)\b/gi, "linen"],
+  [1550, /\btomatoes\b/gi, "onions"], [1550, /\btomato\b/gi, "onion"], [1550, /\bpotatoes\b/gi, "turnips"], [1550, /\bpotato\b/gi, "turnip"], [1550, /\bcorn\s?(?=(?:field|stalk|cob)s?\b)/gi, "wheat "],
   [1950, /\b(?:jeans|denim\s+(?:trousers|pants))\b/gi, "wool trousers"], [1950, /\b(?:t-?shirt|hoodie|sweatshirt)\b/gi, "linen shirt"], [1950, /\b(?:sneakers|trainers|running\s+shoes)\b/gi, "leather shoes"], [1950, /\bbaseball\s+cap\b/gi, "cloth cap"], [1950, /\bbackpack\b/gi, "cloth sack"],
   [1925, /\bzippers?\b/gi, "buttons"], [1925, /\bzipped\b/gi, "buttoned"], [1925, /\bneon\s+(?:lights?|signs?)\b/gi, "oil lamps"], [1920, /\b(?:asphalt|tarmac)(?:\s+road)?\b/gi, "packed dirt road"], [1915, /\bwrist\s?watch\b/gi, "pocket watch"],
   [1910, /\bflashlight\b/gi, "oil lantern"], [1905, /\bheadlights\b/gi, "brass lamps"], [1885, /\b(?:light\s*bulbs?|electric\s+(?:lights?|lamps?|bulbs?))\b/gi, "oil lamps"], [1885, /\bstreet\s?(?:lights?|lamps?)\b/gi, "oil street lamps"], [1890, /\bcardboard\b/gi, "wooden"], [1850, /\bconcrete\b/gi, "stone"],
@@ -204,4 +219,4 @@ const YASANMIS_SOZU = "Bu olay GERÇEKTEN YAŞANDI.";
 /** Rivayet, efsane ve fıkra "gerçekten yaşandı" diye anlatılmaz. */
 export const rivayetce = (metin, olay) => (olay?.rivayet ? metin.replace(YASANMIS_SOZU, `Bu, ${olay.rivayet}.`).replace("bu olay gerçekten yaşandı", `bu, ${olay.rivayet}`).replace("Bu hikâye gerçek bir olaydan esinlendi, görüntüler", `Kaynak: ${olay.rivayet}. Görüntüler`) : metin);
 
-export const TANINAN_IZI = [String(cagYili), ESKI_CAG.join(), CAG_DISI.join(), MODERN, ARABA_KOLU, ILK_ARABA, KOSEDE_TEKER, SURER, CEKIM, String(ilkAraba), String(cagaUygun), JSON.stringify(DIREKSIYON), String(cagaUygunHikaye), JSON.stringify(TANINANLAR.map((x) => [x.ad, x.olgular, String(x.kalip), String(x.serbest)])), CAGLAR.map(String).join(), VARLIKLAR.map(String).join(), String(taninanOlay), String(SANILAN), String(BUGUNKU), String(BUGUNDEN), String(cagSatiri), String(cagGorunumu), String(rivayetce)].join();
+export const TANINAN_IZI = [ICATLAR.join(), String(icatsiz), String(cagDisiSoz), String(hamYil), String(cagYili), ESKI_CAG.join(), CAG_DISI.join(), MODERN, ARABA_KOLU, ILK_ARABA, KOSEDE_TEKER, SURER, CEKIM, String(ilkAraba), String(cagaUygun), JSON.stringify(DIREKSIYON), String(cagaUygunHikaye), JSON.stringify(TANINANLAR.map((x) => [x.ad, x.olgular, String(x.kalip), String(x.serbest)])), CAGLAR.map(String).join(), VARLIKLAR.map(String).join(), String(taninanOlay), String(SANILAN), String(BUGUNKU), String(BUGUNDEN), String(cagSatiri), String(cagGorunumu), String(rivayetce)].join();
