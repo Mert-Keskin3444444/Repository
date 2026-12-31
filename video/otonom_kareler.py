@@ -4899,8 +4899,8 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
     elde_yok = {i: gercek_sozu(baslar[i], hayvansiz(ozel[i], x), son, *("" if y in x else y for y in (ikinciler[i], ucunculer[i])), nesneler[i])
                 for i, x in enumerate(hayvanlar) if x}
     # Gerçekçi tarzda referanssız kareleri baştan, ötekileri klein'den sonra bir kez daha çizen model (otonom_gercek)
-    aletsiz_son = otonom_gercek.aletsiz(son)
-    gercek = Sureli(otonom_gercek.hazirla, "modeller")(son, {"ana": tabela_resmi(otonom_gercek.aletsiz(ana_metin)), "yuz": otonom_gercek.YUZ_METNI.format(tarif="", son=aletsiz_son)}
+    aletsiz_son = otonom_gercek.aletsiz(son, True)
+    gercek = Sureli(otonom_gercek.hazirla, "modeller")(son, {"ana": tabela_resmi(otonom_gercek.aletsiz(ana_metin.replace(son, aletsiz_son))), "yuz": otonom_gercek.YUZ_METNI.format(tarif="", son=aletsiz_son)}
                                    | {("ek", t): tabela_resmi(p) for t, (_, p) in ek.items()}
                                    | {("portre", x): YUZ_FOTO.format(tarif=yuz_tarifi(x[:1].upper() + x[1:])) for y in kisiler for x in y}
                                    | {("kisi", x): otonom_gercek.YUZ_METNI.format(tarif=yuz_tarifi(x[:1].upper() + x[1:]), son=aletsiz_son) for y in kisiler for x in y}

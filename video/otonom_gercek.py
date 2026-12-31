@@ -93,13 +93,14 @@ _CEKIM = re.compile(r"(?:\w+[ -]){0,6}?(?:close-?up\b|shot\b(?!\s+(?:out|up|towa
 _KAMERA_ISI = re.compile(r"(?:the\s+)?camera\s+(?:\w+ly\s+)?(?:push|pull|track|follow|mov|pan|tilt|orbit|glid|hold|stay|remain|circl|ris|drift|doll|zoom|is\s+static|static)", re.I)
 
 
-def aletsiz(metin: str) -> str:
-    """Çekimi ve görünümü anlatan cümlelerden kamera ve mercek çıkar: "Wide shot, tracking shot." -> "Wide shot."."""
+def aletsiz(metin: str, gorunum: bool = False) -> str:
+    """Çekimi anlatan cümlelerden kamera ve mercek çıkar: "Wide shot, tracking shot." -> "Wide shot.". gorunum: metin filmin görünüm sözüdür, her cümlesine
+    bakılır ("Real live-action drama film frame, 50mm lens, gentle handheld movement, soft warm light")."""
     cumleler = []
     for c in re.split(r"(?<=[.!?])\s+", metin.strip()):
         if _KAMERA_ISI.match(c):
             continue
-        if _CEKIM.match(c) and _ALET.search(c):         # ilk parça çekimin ölçeğidir: "Extreme close-up of the lens of the lighthouse" kalır
+        if (gorunum or _CEKIM.match(c)) and _ALET.search(c):         # ilk parça çekimin ölçeğidir: "Extreme close-up of the lens of the lighthouse" kalır
             ilk, *parca = re.split(r",\s+", c.rstrip(".!? "))
             ilk = _ALETLI_CEKIM.sub("", ilk)
             c = f"{', '.join([ilk[:1].upper() + ilk[1:], *(x for x in parca if not _ALET.search(x))])}."
@@ -109,7 +110,7 @@ def aletsiz(metin: str) -> str:
 
 def sahne_metni(bas: str, ozel: str, son: str, *yanlar: str) -> str:
     """Karenin düz tarifi. klein'e giden metin referans görselleri anlatır; Z-Image referans görmez."""
-    return _temiz(f"{FOTOGRAF} {bas} {' '.join(x[:1].upper() + x[1:] for x in yanlar if x)} {aletsiz(ozel)} {aletsiz(son)}")
+    return _temiz(f"{FOTOGRAF} {bas} {' '.join(x[:1].upper() + x[1:] for x in yanlar if x)} {aletsiz(ozel)} {aletsiz(son, True)}")
 
 
 def _yuzsuz(cumle: str) -> str:
@@ -128,7 +129,7 @@ def _yuzsuz(cumle: str) -> str:
 def el_metni(sahne: str, son: str) -> str:
     """sahne: sahne_metni'nin çıktısı (kareler.json'daki "metinler" de odur). Kadraj cümleleri ve yüz tarifi çıkar: kırpıkta bütün beden, elin üstünde
     yüz çizilmesin."""
-    cumleler = re.split(r"(?<=[.!?])\s+", _temiz(sahne).removeprefix(FOTOGRAF).removesuffix(_temiz(son := aletsiz(son))).strip())
+    cumleler = re.split(r"(?<=[.!?])\s+", _temiz(sahne).removeprefix(FOTOGRAF).removesuffix(_temiz(son := aletsiz(son, True))).strip())
     sahne = " ".join(filter(None, (_yuzsuz(x) for x in cumleler if not _KADRAJ_CUMLESI.search(x))))
     # Birkaç kişiden yalnız biri eldivenliyse ötekinin çıplak eline eldiven yazılmaz
     eli = ("bare, with knuckles and nails" if not _ELDIVEN.search(sahne) else "in the same gloves" if len(_GIYEN.findall(sahne)) < 2 else

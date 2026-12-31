@@ -2162,3 +2162,15 @@ def test_iki_oglana_cogul_soz_baska_cocuk_sayilmaz():
     ("Two of the boys laugh at the second boy. A wide shot, static camera.", OTEKI_OGLAN)])
 def test_baska_cocuklar_varsa_kisi_sayilmaz(olay, yan):
     assert "kisi" not in {x[0] for x in _sorular(OGLAN, olay, yan)}
+
+
+@pytest.mark.parametrize("olay,ikinci,hayvan", [
+    ("He lowers the flashlight. The cat, a small ginger tabby cat with soft fur, approaches him. Medium wide shot.", "", "a cat"),
+    ("The old horse slowly pulls the cart. Wide shot.", "", "a horse"), ("A crow lands on the railing. Full-body shot.", "", "a crow"),
+    ("He kneels. The dog runs to him. Medium wide shot from the knees up.", "the dog, a brown dog", "a dog"),
+    ("The dog tags clink on his chest. Wide shot.", "", ""), ("The horse cart rolls by. Wide shot.", "", ""), ("The fish market opens. Wide shot.", "", ""),
+    ("The cat's fur glows. Wide shot.", "", ""), ("The bird sings on the sill. Close-up of the face.", "", "")])
+def test_karakter_diye_yazilmayan_hayvan_da_karede_aranir(olay, ikinci, hayvan):
+    """Terk edilmiş hastane senaryosu: korkulan sesin kaynağı kediydi, yan karakter diye yazılmadığı için karede olmadığı sorulmuyordu."""
+    s = d.sahne_sorulari("A man in his late 40s, short salt-and-pepper hair, wearing a dark navy jacket. An old hospital corridor.", olay, ikinci)
+    assert [x[1] for x in s if x[0] == "tur"] == ([d.NESNE.format(hayvan)] if hayvan else [])

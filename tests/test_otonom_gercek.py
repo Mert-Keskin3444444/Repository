@@ -618,6 +618,14 @@ def test_cekim_aletinin_adi_z_metnine_girmez(metin, beklenen):
     assert g.aletsiz(metin) == beklenen == g.aletsiz(beklenen)
 
 
+def test_gorunum_sozunden_mercek_ve_elde_tasima_cikar():
+    son = "Real live-action drama film frame, 50mm lens, gentle handheld movement, soft warm light, natural film grain."
+    temiz = "Real live-action drama film frame, soft warm light, natural film grain."
+    assert g.aletsiz(son, True) == temiz and g.aletsiz("Handheld documentary footage, 35mm lens, dusty light.", True) == "Handheld documentary footage, dusty light."
+    sahne = g.sahne_metni("A man in a red coat.", "He pulls the rope. Wide shot, tracking shot.", son)
+    assert sahne.endswith(f"He pulls the rope. Wide shot. {temiz}") and g.el_metni(sahne, son).endswith(temiz) and g.el_metni(sahne, son).count("film grain") == 1
+
+
 @pytest.mark.parametrize("metin", [
     "She lifts her old camera.", "The camera slips from her hands.", "He looks at the crane, the lens in his hand.", "Extreme close-up of the lens of the lighthouse.",
     "Wide shot, a crane lifts the beam behind him.", "Close-up, the frying pan in his hand, the lens of the lighthouse glowing.", "The guard shot at him from a crane.",
