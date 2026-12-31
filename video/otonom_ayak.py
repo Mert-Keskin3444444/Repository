@@ -184,21 +184,53 @@ def uyum(v: np.ndarray, an: list[float], fps: int = 24) -> float:
 
 
 def adimlar(parca_promptlari: list[str], klipler: list[str], uzatma: float, parca_sn: float, oku) -> tuple[list[tuple[float, str]], str]:
-    """([(videodaki an, zemin)], not). klipler: parça başına görüntü; modelin kendi sesi yanında <klip>.ses.wav'dır, olmayan parça (Wan) atlanır.
-    oku(yol) -> (örnekler, hız). Not, konan ve elenen sahneleri ölçüsüyle yazar."""
-    out, notlar = [], []
+    """([(videodaki an, zemin)], not). klipler: parça başına görüntü. Kandinsky klibinde an önce modelin sesinden (<klip>.ses.wav) okunur;
+    ses yoksa (Cosmos3) ya da emin olunmazsa yalnız görüntüden (otonom_adim_goz) bulunur. oku(yol) -> (örnekler, hız). Not, konan ve elenen
+    sahneleri ölçüsüyle yazar."""
+    bulunan, notlar, bakilacak = {}, {}, []
     for i, ((z, kosu), klip) in enumerate(zip(_yuruyenler(parca_promptlari), klipler)):
-        if not z or not Path(klip + ".ses.wav").is_file():
+        if not z:
             continue
-        an = [t for t in vuruslar(*oku(klip + ".ses.wav")) if t < parca_sn - 0.05]
+        an, neden = [], "klibin sesi yok"
+        if Path(klip + ".ses.wav").is_file():
+            an = [t for t in vuruslar(*oku(klip + ".ses.wav")) if t < parca_sn - 0.05]
+            neden = "vuruş yok"
         if an and not kosu and (ara := float(np.median(np.diff(an)))) < YURUYUS_SN:
-            notlar.append(f"{i + 1}. sahne yok (vuruş {ara:.2f} sn'de bir, yürüyüş değil)")
-            continue
-        u = uyum(sallanti(klip), an) if an else 0.0
-        if u >= UYUM:
-            out += [((i * parca_sn + t) * uzatma, z) for t in an]
-        notlar.append(f"{i + 1}. sahne " + (f"{z} {len(an)} adım uyum {u:.2f}" if u >= UYUM else f"yok ({f'uyum {u:.2f}' if an else 'vuruş yok'})"))
-    return out, "; ".join(notlar)
+            an, neden = [], f"vuruş {ara:.2f} sn'de bir, yürüyüş değil"
+        elif an and (u := uyum(sallanti(klip), an)) < UYUM:
+            an, neden = [], f"uyum {u:.2f}"
+        elif an:
+            notlar[i] = f"{z} {len(an)} adım uyum {u:.2f}"
+        if an:
+            bulunan[i] = an, z
+        else:
+            bakilacak.append((i, z, kosu, klip))
+            notlar[i] = f"yok ({neden})"
+    if bakilacak:
+        import otonom_adim_goz as goz
+        try:
+            eklem, hata = goz.eklemler([k for *_, k in bakilacak]), ""
+        except Exception as exc:                    # kart doluysa ya da klip açılmazsa öteki sahnelerin adımı kalsın
+            eklem, hata = {}, f"{type(exc).__name__}: {str(exc)[:80]}"
+        for i, z, kosu, klip in bakilacak:
+            an, gordu = goz.anlar(*eklem[klip], kosu) if klip in eklem else ([], hata)
+            if an := [t for t in an if t < parca_sn - 0.05]:
+                bulunan[i], notlar[i] = (an, z), f"{z} {len(an)} adım görüntüden ({gordu})"
+            elif gordu:
+                notlar[i] = f"{notlar[i][:-1]}, görüntü: {gordu})"
+            elif not Path(klip + ".ses.wav").is_file():
+                del notlar[i]                       # ne ses var ne görsel ortam: ölçülmedi
+    return ([((i * parca_sn + t) * uzatma, z) for i, (an, z) in sorted(bulunan.items()) for t in an],
+            "; ".join(f"{i + 1}. sahne {n}" for i, n in sorted(notlar.items())))
+
+
+def onden_olc(parca_promptlari: list[str], klipler: list[str], parca_sn: float) -> None:
+    """Miks beklemesin diye yürüyen insanı arkada, kart 60 fps karelerini üretirken ölçer; sonuç bellekte kalır (otonom_adim_goz.eklemler)."""
+    import muzik_kutuphanesi as mk
+    try:
+        adimlar(parca_promptlari, klipler, 1.0, parca_sn, lambda yol: (mk.oku(yol), mk.SR))
+    except Exception as exc:                        # miks aynı ölçümü yeniden dener ve nedenini nota yazar
+        print(f"[ayak] önden ölçülemedi: {type(exc).__name__}: {str(exc)[:160]}", flush=True)
 
 
 def iz(ses: np.ndarray, adim: list[tuple[float, str]], sr: int, oku, tohum: int = 0) -> np.ndarray:
