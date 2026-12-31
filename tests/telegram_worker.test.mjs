@@ -1123,6 +1123,7 @@ test("gerçek videodaki senaryo kusurları (kopuk söz, tekdüze anlatım, insan
   const kusurlu = [
     [cumle("Küçük baykuş ormanın derinliklerinde yürürken yerde bir ayna bulur, eski."), /kopuk söz/],
     [cumle("Karanlık odanın ortasında duran kırık ayna yeniden canlanır, göz kamaştırıcı."), /kopuk söz/],
+    [cumle("Karanlık odanın ortasındaki kırık aynaya koşan küçük baykuş durmadı mı?"), /cevabı ekranda görünen soru/],
     [oku((p) => { p.sahneler[0].seslendirme = p.sahneler[0].seslendirme.replace("!", "."); }), /tekdüze anlatım/],
     [owl("A small brown owl with amber eyes, holding a silver mirror in its hands, wearing a green wool scarf"), /insan uzvu/],
   ];
@@ -1139,6 +1140,7 @@ test("gerçek videodaki senaryo kusurları (kopuk söz, tekdüze anlatım, insan
   const dogal = [
     cumle("Baykuş aynaya uzanır ve bir anda kapı ardına kadar açılır, içeri girdi."),
     cumle("Böyle bir gecede kimse tek başına yola çıkmak istemezdi zaten, değil mi?"),
+    cumle("Böyle karanlık bir gecede küçük baykuş neden bir an bile durmadı?"),
     owl("A small brown owl with amber eyes, two feathered wings folded against its body, no arms or hands, on taloned feet"),
     oku((p) => {
       p.karakter = "A 70-year-old fisherman with a grey beard, rough hands, a yellow raincoat and a small dog badge";
@@ -1652,7 +1654,7 @@ test("banka kartı videosu: etiket listesi, kahramansız başlangıç, koku, ses
     p.sahneler[1].prompt = `Rain intensifies outside. His coat soaked, he leans on the table, a subtle scent of wet cement around him. The sound of distant traffic fades. ${p.sahneler[1].prompt}`;
   });
   assert.doesNotMatch(son, /⚠️/);
-  assert.match(is.karakter, /^A man in his mid-30s, 180 cm/);
+  assert.match(is.karakter, /^A man in his mid-30s, lean build/);
   const iki = is.sahne_promptlari[1];
   assert.match(iki, /green shadows\. His outfit soaked, he leans on the table\. Rain intensifies outside\./);
   assert.doesNotMatch(iki, /coat|scent|traffic/);
@@ -1664,7 +1666,7 @@ test("banka kartı videosu: etiket listesi, kahramansız başlangıç, koku, ses
     ["Female teenager, slim build", "A teenage girl, slim build"],
     ["Male protagonist, late 40s", "A man in his late 40s"],
     ["Female elder, slim build", "An elderly woman, slim build"],
-    ["Male slender, 180 cm", "A man, slender, 180 cm"],
+    ["Male slender, 180 cm", "A man, slender"], // boy ölçüsü çizilmez
     ["Female soldier, early 30s", "A woman working as a soldier in her early 30s"],
     ["Male lion, golden mane", "A male lion, golden mane"],
     ["Female android, white ceramic skin", "A female android, white ceramic skin"],
@@ -1676,7 +1678,7 @@ test("banka kartı videosu: etiket listesi, kahramansız başlangıç, koku, ses
     p.sahneler[1].prompt = `The bulb flickers twice over the man's shocked face. He shields his eyes. ${p.sahneler[1].prompt}`;
     p.sahneler[2].prompt = `Her voice cracks as he shouts at the crew. ${p.sahneler[2].prompt}`;
   });
-  assert.match(gecis.is.karakter, /^A man working as an engineer in his mid-30s, 180 cm/);
+  assert.match(gecis.is.karakter, /^A man working as an engineer in his mid-30s, lean build/);
   assert.match(gecis.is.sahne_promptlari[1], /green shadows\. He shields his eyes\. The bulb/);
   assert.match(gecis.is.sahne_promptlari[2], /green shadows\. Her voice cracks/);
   assert.doesNotMatch(gecis.son, /⚠️/);

@@ -57,7 +57,7 @@ test("satır videonun gerçek sonucunu yazar, nedeni bilinmeyen hatanın metnini
 
 test("satırın tanıdığı sözler podun yazdığı sözlerdir", () => {
   const pod = ["otonom_daemon.py", "otonom_yayin.py", "otonom_film.py"].map((d) => readFileSync(new URL(`../video/${d}`, import.meta.url), "utf8")).join("\n");
-  for (const soz of ["kapak üretilemedi", "kapak yüklenemedi", "ilk yorum atılamadı", "altyazı düğmesi", "bölüm atlandı", "Pod yüklemenin hemen ardından kapanmış", "dk sürdü", "YouTube oturumu", "süre sınırı", "biçim yanlış", "ses eklenemedi", "dosya bulunamadı", "pod yarıda kapandı"]) assert.ok(pod.includes(soz), soz);
+  for (const soz of ["kapak üretilemedi", "kapak yüklenemedi", "ilk yorum atılamadı", "altyazı düğmesi", "bölüm atlandı", "Pod yüklemenin hemen ardından kapanmış", "dk sürdü", "Kod güncellenemedi", "YouTube oturumu", "süre sınırı", "biçim yanlış", "ses eklenemedi", "dosya bulunamadı", "pod yarıda kapandı"]) assert.ok(pod.includes(soz), soz);
 });
 
 test("Telegram o an almazsa sonuç kaybolmaz, 15 dakikalık tur bir kez daha yollar", async () => {

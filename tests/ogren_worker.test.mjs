@@ -3,6 +3,7 @@ import "./ozelliksiz.mjs";
 import assert from "node:assert/strict";
 import { createHash, createHmac } from "node:crypto";
 import { test } from "node:test";
+import { BILGI, bilgiAdi } from "../video/telegram/bilgi_defteri.js";
 import { GIZLI_KAYIT } from "../video/telegram/kaset.js";
 import { ALISTIRMA_ISI, dersMetni, duzeltiyor, ogren, takilmaSayisi } from "../video/telegram/ogren.js";
 import { nesneTaklit } from "./nesne_taklit.mjs";
@@ -161,6 +162,20 @@ test("alıştırmada öğrenilen ders bota yazılır; tehlikeli iş ders olmaz, 
   assert.ok(Date.now() - durum.rapor.alistirma.son < 60000);
   const soz = "kasayı göstersene ne kalmış";
   assert.ok(dersMetni({ dersler: [{ soz, dogru: "kendi", isler: [], kendi: true }, { soz, dogru: "Mert", isler: [] }] }, soz).indexOf('"Mert"') < dersMetni({ dersler: [{ soz, dogru: "kendi", isler: [], kendi: true }, { soz, dogru: "Mert", isler: [] }] }, soz).indexOf('"kendi"'));
+});
+
+test("alıştırmada öğrenilen soruluş bota yazılır: aynı soru gelince bilgisi yönergeye girer, ekranda görünür", async () => {
+  const b = kur(["Sebebi disk kirası.", "Sebebi disk kirası."]), soz = "makine uyurken cüzdandan ne eksiliyo", bilgi = bilgiAdi(BILGI.find(([, x]) => x.includes("disk"))[0]);
+  const yolla = (govde) => worker.fetch(new Request("https://w/onarim/ders", { method: "POST", headers: { "x-onarim": "gizli" }, body: JSON.stringify(govde) }), b.env, {});
+  await b.yaz(soz);
+  assert.ok(!JSON.stringify(b.sorulan.at(-1)).includes("Bot notu"));
+  await yolla({ n: 2, dogru: 1, bilgiler: [{ soz, bilgi }, { soz: "", bilgi }, { soz: "x", bilgi: "" }] });
+  await yolla({ n: 1, bilgiler: [{ soz, bilgi }] });
+  assert.deepEqual(b.ders().bilgiler.map(({ ts, ...x }) => x), [{ soz, bilgi }], "ikinci kez yazılmaz");
+  await b.yaz(soz);
+  assert.ok(JSON.stringify(b.sorulan.at(-1)).includes("Bot notu"));
+  await b.yaz("/onarim ders");
+  assert.match(b.giden.at(-1).text, /1 yeni soru biçimi/);
 });
 
 test("kendi raporu: yapamadığını da yazar, video başlığı ve söz girmez; /onarim ekranında görünür", async () => {

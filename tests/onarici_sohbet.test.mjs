@@ -2,7 +2,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { dosyalariOku } from "../tools/onarim/is.mjs";
-import { alistirma, GOREVLER } from "../tools/onarim/alistirma.mjs";
+import { alistirma, bilgiAlistirmasi, GOREVLER } from "../tools/onarim/alistirma.mjs";
+import { BILGI, bilgiAdi, bilgiBul } from "../video/telegram/bilgi_defteri.js";
 import { konusmaKusuru, konusmaOku, sohbetEt } from "../tools/onarim/sohbet.mjs";
 
 test("sohbet ölçümü: soru kafesin dışında yanıtlanır, bot işi yapar; uzun ve teknik söz kusur sayılır", async () => {
@@ -48,6 +49,16 @@ test("kendi alıştırması: yanlış anladığı söz ancak dersle doğru anla�
   assert.deepEqual([s.n, s.dogru, s.dersler], [2, 1, [{ soz: sozler[0], dogru: g1[2], isler: [{ is: "ekran", deger: "bakiye" }] }]], gunluk.join("\n"));
   assert.match(gunluk.join("\n"), /belirsiz bulundu/);
   assert.deepEqual(await alistirma({ dosyalar, sira: 0, sor: async () => ({ hata: "günlük hak doldu", dolu: true }) }), { n: 0, dogru: 0, dersler: [] });
+});
+
+test("bilgi alıştırması: bulamadığı soruluşu hakem onaylarsa öğrenir, başka konunun sorusunu öğrenmez", async () => {
+  const [adlar, bilgi] = BILGI[0], [bildigi] = adlar.split(" | "), yeni = "sıfırdan bitene dek mutfakta neler dönüyo", alakasiz = "hafta sonu maç kaçta başlıyo acaba", gunluk = [];
+  const sor = async (m, x) => x.kendi ? { metin: `1. ${bildigi}\n1. ${yeni}\n1. ${alakasiz}` } : (assert.ok(x.yargic), { metin: m[0].content.includes(yeni) ? "1" : "0" });
+  const s = await bilgiAlistirmasi({ sira: 0, sor, yaz: (x) => gunluk.push(x) });
+  assert.deepEqual(s, { n: 2, dogru: 1, bilgiler: [{ soz: yeni, bilgi: bilgiAdi(adlar) }] }, gunluk.join("\n"));
+  assert.equal(bilgiBul(yeni, s.bilgiler)[0].karsilik, bilgi);
+  assert.deepEqual(bilgiBul("son videoyu sil", s.bilgiler), []);
+  assert.deepEqual(await bilgiAlistirmasi({ sira: 0, sor: async () => ({ hata: "günlük hak doldu" }) }), { n: 0, dogru: 0, bilgiler: [] });
 });
 
 test("sohbet sınavında senaryo yazılmış sayılır: iş kuyruğa girer, sonraki söz onu düzeltir, senaryo yazanın sorusu haktan yemez", async () => {

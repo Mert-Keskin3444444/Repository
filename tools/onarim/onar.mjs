@@ -5,7 +5,7 @@
 import { spawnSync } from "node:child_process";
 import { rmSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { alistirma } from "./alistirma.mjs";
+import { alistirma, bilgiAlistirmasi } from "./alistirma.mjs";
 import { kendiOnarimlari } from "./ders.mjs";
 import { elleBitenler } from "./elle_biten.mjs";
 import { fikirBul, istekYap } from "./gelistir.mjs";
@@ -252,6 +252,7 @@ else if (eskiden) {
   } else if (durum.rapor && simdi - durum.rapor.alistirma.son > ALISTIRMA_ARASI) {
     // Kendi kendine konuşma alıştırması: sözler uydurmadır, günlüğe yazılabilir.
     const s = await alistirma({ dosyalar: dosyalariOku(`${DEPO}video/telegram`), sira: Math.floor(simdi / ALISTIRMA_ARASI), sor: yapayZeka, yaz: console.log });
-    await uc("/onarim/ders", s).catch(() => console.log("Alıştırmanın sonucu bota yazılamadı."));
+    const b = await bilgiAlistirmasi({ sira: Math.floor(simdi / ALISTIRMA_ARASI), sor: yapayZeka, yaz: console.log });
+    await uc("/onarim/ders", { ...s, n: s.n + b.n, dogru: s.dogru + b.dogru, bilgiler: b.bilgiler }).catch(() => console.log("Alıştırmanın sonucu bota yazılamadı."));
   }
 }
