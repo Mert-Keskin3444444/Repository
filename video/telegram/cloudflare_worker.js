@@ -48,6 +48,7 @@ import { kapiAcik, kapiBildirimi, kapidaDurur, kapiOnerisi, kusurKareleri } from
 import { haftalikYedek, yedekDosyasi, yedekKomutu } from "./yedek.js";
 import { muzigimDosyasi, muzigimKomutu, muzigimYaniti } from "./muzigim.js";
 import { otopilotDurumu, podSonucu, yazimSonucu } from "./otopilot_durum.js";
+import { kalanHaberler, sonucuSoyle, videoHaberi } from "./haber.js";
 import { BEKLEME_SOZU, beklemeyeAl, beklemeyiBirak, BIRAK, podBekle } from "./pod_bekle.js";
 import { bekleyenOrnekler, sesDosyasi, sesimDuyuldu, sesimKaydi, sesimKomutu, sesimOrnegi, sesimYaniti } from "./sesim.js";
 import { isteyenYorum, yorumHaberi, yorumKomutu, yorumYaniti } from "./yorum.js";
@@ -6347,7 +6348,8 @@ async function uretimBildirimi(env, body) {
       if (!(suruyor && is.fabrika.ac)) mesaj.reply_markup = { inline_keyboard: [[{ text: `▶️ Podu Aç, ${kalan} videoyu üret`, callback_data: `/otofabrika ac ${kalan}` }]] };
     }
   }
-  await tgCall(token, "sendMessage", mesaj);
+  await sonucuSoyle(panelOrtami(env, chat_id), mesaj);
+  if (id) await videoHaberi(panelOrtami(env, chat_id), is, body).catch(() => {}); // ekip haberi podun yanıtını bozmasın
 }
 
 // Webhook koruması: Telegram her isteğe bu anahtarı ekler, başkasının gönderdiği sahte güncelleme reddedilir.
@@ -6850,6 +6852,7 @@ export default {
     // Para güvenliği yukarıda bitti; rapor ve hatırlatmalar ondan sonra.
     const uretenler = liste && (await uretimPodlari(env, liste.pods));
     if (liste) await bekleyeniDene(env, uretenler.length > 0).catch(yakala);
+    await kalanHaberler(panelOrtami(env, env.TELEGRAM_USER_ID)).catch(yakala);
     await panelZamanlayici(panelOrtami(env, env.TELEGRAM_USER_ID), liste ? liste.bakiye : null, uretenler && uretenler.length, (uretenler || []).reduce((t, p) => t + (Number(p.costPerHr) || 0), 0)).catch(yakala);
     await diskZamanlayici(panelOrtami(env, env.TELEGRAM_USER_ID), liste?.bakiye).catch(yakala);
     await yarimZamanlayici(panelOrtami(env, env.TELEGRAM_USER_ID)).catch(yakala);

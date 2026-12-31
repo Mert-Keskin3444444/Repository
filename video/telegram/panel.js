@@ -21,6 +21,7 @@ import { planZamanlayici } from "./plan.js";
 import { ilhamZamanlayici } from "./ilham.js";
 import { kaliteSatiri } from "./inceleme.js";
 import { kusurSozleri } from "./kalite_kapisi.js";
+import { ekibeSoyle } from "./haber.js";
 import { karneZamanlayici } from "./karne.js";
 import { otopilotZamanlayici, podSaati, podunIsleri } from "./otopilot.js";
 import { yedekZamanlayici } from "./yedek.js";
@@ -1297,6 +1298,7 @@ export async function panelZamanlayici(o, bakiye, acikPod = null, ucret = 0) {
         await env.CHAT_MEMORY.delete("uretim_durum");
         if (!(await a.kuyrukOku(env)).some((k) => String(k.id) === String(uretim.id))) return;
         await ciz(o, ["⚠️ <b>ÜRETİM YARIDA KALDI</b>", e(kisa(uretim.baslik, 100)), `<i>${e(uretim.asama)}</i>`, "", "Pod kapanmış. İş kuyrukta duruyor, yeniden başlatabilirsin."], [[dugme("▶️ Podu Aç ve Üret", "/uret_baslat", "success")], [dugme("📋 Kuyruk", "+/kuyruk"), dugme("⚡ Panel", "+/panel")]]);
+        await ekibeSoyle(o, `❌ Üretim yarıda kaldı, pod kapanmış • son aşama %${yuzde(uretim.asama)}`);
       });
     } else d.yarida = uretim.id;
   } else if (acikPod !== null) delete d.yarida;
