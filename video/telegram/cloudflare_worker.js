@@ -32,7 +32,7 @@ import { yaziyiAc } from "./soz_defteri.js";
 import { gorunumKomutu, kapakGeldi, kapakZamanlayici, imzaYaniti } from "./gorunum.js";
 import { cizgiTohumu, GERCEKLIK, hamleCekirdegi, HAMLELER, KALIPLAR, karistir, tarzTohumu, tohumKonu } from "./konu.js";
 import { ayirtEden, gercekcilestir, GERCEKCILIK_KURALLARI, gercekciMi, gercekGok, gercekRenkli, giysiRengi, gokIstendi, gokMaddesi, sadeUfuk, tarzIsigi, ufuksuz, yeraltiGok, yuzIsigi } from "./gercekcilik.js";
-import { adiylaAnilan, elindekiNesne, duzgunTarif, yasliAdam, tekMalzeme, dinenHava, ipucuGecKalan, ipucuGorunmeyen, ipucuSatiri, izleneniCevir, esyaninAdi, geriGelen, bacakKadraji, tarzKopyasiz, tekMercek, yatanYer, sayiliCogul, dusmusHali, yonsuzDuran, kisitliKonu, yansiyanIsik, verilenParca, hayvaninAdi, guvertede, hayvanEsyasi, hayvanKadraji, ipliksiz, kamerasiz, kimyasalli, kirilanEsya, kisisiDusen, MANTIK_KURALLARI, parcaPlani, sonukLamba, devKaldiran, sariliUcan, sorulupGorunmeyen, takiliCark, yananLamba, yanindaOlan } from "./mantik.js";
+import { adiylaAnilan, elindekiNesne, buharsizNefes, duzgunTarif, yasliAdam, tekMalzeme, dinenHava, ipucuGecKalan, ipucuGorunmeyen, ipucuSatiri, izleneniCevir, esyaninAdi, geriGelen, bacakKadraji, tarzKopyasiz, tekMercek, yatanYer, sayiliCogul, dusmusHali, yonsuzDuran, kisitliKonu, yansiyanIsik, verilenParca, hayvaninAdi, guvertede, hayvanEsyasi, hayvanKadraji, ipliksiz, kamerasiz, kimyasalli, kirilanEsya, kisisiDusen, MANTIK_KURALLARI, parcaPlani, sonukLamba, devKaldiran, sariliUcan, sorulupGorunmeyen, takiliCark, yananLamba, yanindaOlan } from "./mantik.js";
 import { CIZGI_DUNYASI, CIZGI_KONUSU, cizgiDunyasi, cizilenMi, dokuMaddesi, gorunumAnahtarlari, gorunumKurali, tarzAdaylari, tarzAgirligi, TARZLAR, turler, TURLER, turuOlur, yabanciDoku } from "./tarz.js";
 import { GERCEK_FINALI, GERCEK_KISI_YER, GERCEK_NOTU, GERCEK_SONU, GERCEK_SURE, gercekBasamak, gercekGorunum, gercekMetni, gercekOlay, gercekSorusu, olguyaUydur, siradakiOlaylar, uydurma } from "./gercek.js";
 import { takvimBildirimi, takvimKomutu } from "./takvim.js";
@@ -2211,7 +2211,7 @@ const tekKucak = (metin) => (IKI_KOLU.test(cumlele(metin)[0]) ? cumlele(metin).f
 // Kalan cümlede yalnız bozuk yan parça düşer: "on her face, capturing the sweat on her skin." -> "on her face."
 const parcaAt = (metin, bozuk) => cumlele(metin).map((c) => c.split(/,\s+/).filter((x, i) => !i || !bozuk(x)).join(", ").replace(/([^.!?])$/, "$1.")).join(" ");
 // Koku ve ses görüntüde yoktur; "cool bluish tint" ise mekânın paletini yalnız o sahnede değiştirir (0x5t4fmc).
-const GORUNMEZ = /\b(?:scents?|smells?|aromas?|odou?rs?|fragrance|sounds? of|echo(?:es|ing)?|(?<!\b(?:his|her|its|their) )voices?|announc(?:es|ing|ement)|(?:cool|warm|bluish|blue|greenish|yellowish)\s+(?:\w+\s+)?tint|fills\s+the\s+(?:[\w-]+\s+)?silence|air\s+pockets?|trap(?:s|ping)?\s+(?:the\s+|his\s+|her\s+|in\s+)?(?:\w+\s+)?(?:heat|warmth))\b|^(?:the|an?)\s+(?:[\w-]+,?\s+){0,3}?(?:sounds?|music|melody|noise)\s+(?:fills?|vibrates?|rings?|drifts?|seems?|spreads?|swells?|travels?|carries)\b/i;
+const GORUNMEZ = /\b(?:scents?|smells?|aromas?|odou?rs?|fragrance|sounds? of|echo(?:es|ing)?|(?<!\b(?:his|her|its|their) )voices?|announc(?:es|ing|ement)|(?:cool|warm|bluish|blue|greenish|yellowish)\s+(?:\w+\s+)?tint|fills\s+the\s+(?:[\w-]+\s+)?silence|air\s+pockets?|trap(?:s|ping)?\s+(?:the\s+|his\s+|her\s+|in\s+)?(?:\w+\s+)?(?:heat|warmth))\b|^(?:the|an?)\s+(?:[\w-]+,?\s+){0,3}?(?:sounds?|music|melody|noise)\s+(?:fills?|vibrates?|rings?|drifts?|seems?|spreads?|swells?|travels?|carries)\b|^the\s+(?:[\w'’-]+\s+){1,6}?(?:creat|mak|produc)es\s+an?\s+(?:[\w-]+,?\s+){0,2}(?:rustl(?:e|ing)|creak(?:ing)?|hum(?:ming)?|buzz(?:ing)?|squeak(?:ing)?|clatter(?:ing)?|hiss(?:ing)?|crackl(?:e|ing)|screech(?:ing)?|sound|noise)[.!]?$/i;
 // "Harsh, flat daylight with a cold blue tint and visible snow": ton sözü parçayı bütünüyle düşürüyor, dünyadan geriye "Harsh" kalıyor ve gündüz
 // ışığı siliniyordu. Yalnız ton çıkar, ışık kalır.
 const TINT = /,?\s+(?:with|casting|carrying|giving(?:\s+(?:it|the\s+\w+))?)\s+an?\s+(?:[\w-]+,?\s+){0,3}tint\b(?!\s+of\b)(?:\s+(?:over|on|onto|across|to)\s+[^,.;]*)?(\s+and\s+(?=(?:an?|the|visible|soft|faint|thin|drifting|[\w-]+ed)\s))?/gi;
@@ -3188,7 +3188,7 @@ function paketDogrula(ham0, sahneSayisi, secilenStil, konu = "", istek = "") {
   const istenen = `${konu} ${istek}`.toLocaleLowerCase("tr");
   const sade = secilenStil?.karakter ? ingilizceSade(ham0) : iklimeUydur(ingilizceSade(ham0), istenen);
   // Yazarın metni bu sırayla temizlenir; ad en başta zamire döner, çünkü sonraki kurallar "He", "She" ile başlayan cümleyi arar.
-  const temiz = [adiylaAnilan, duzgunTarif, sayiliCogul, dusmusHali, yatanYer, esyaninAdi, dinenHava, yansiyanIsik, verilenParca, hayvaninAdi, hayvanEsyasi, ipliksiz, kamerasiz, yonsuzDuran, yasliAdam, yananLamba, elindekiNesne];
+  const temiz = [adiylaAnilan, duzgunTarif, sayiliCogul, dusmusHali, yatanYer, esyaninAdi, dinenHava, yansiyanIsik, verilenParca, hayvaninAdi, hayvanEsyasi, ipliksiz, kamerasiz, yonsuzDuran, yasliAdam, yananLamba, elindekiNesne, buharsizNefes];
   const yazarin = yeriniDoldur(istek ? sade : guvertede(takiliCark(temiz.reduce((p, kural) => kural(p), sade), konu), konu));
   const simsekSerbest = simsekKonusu(konu);
   const suz = simsekSerbest ? (x) => x : simseksiz;
@@ -3958,7 +3958,7 @@ async function goruntuyuDuzelt(env, yazilan, konu, ayar, paket, butce, iz, model
   const genel = !yalniz || kusur.some((k) => /alanı/.test(k) || paket.nerede[k].length === ham.sahneler.length);
   const olan = ham.sahneler.map((x, i) => ({ no: i + 1, ...(x.konusan ? { konusan: x.konusan } : {}), yer: x.yer || "", prompt: x.prompt }));
   const oteki = olan.filter((x) => yalniz && !yalniz.has(x.no));
-  const alanlar = { karakter: ham.karakter, ikinci: ham.ikinci, ...(ham.ucuncu ? { ucuncu: ham.ucuncu } : {}), nesne: ham.nesne, dunya: ham.dunya, sahneler: olan.filter((x) => !yalniz || yalniz.has(x.no)) };
+  const alanlar = { karakter: cocukTarifi(ham.karakter, ham.kurgu?.kahraman), ikinci: ham.ikinci, ...(ham.ucuncu ? { ucuncu: ham.ucuncu } : {}), nesne: ham.nesne, dunya: ham.dunya, sahneler: olan.filter((x) => !yalniz || yalniz.has(x.no)) };
   return groqJson(
     env,
     "Sen film setindeki devamlılık (continuity) editörüsün. Görüntü tariflerindeki kusurları tek tek giderir, gerisine dokunmazsın. SADECE geçerli JSON döndür.",

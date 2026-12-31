@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
-import { adiylaAnilan, duzgunTarif, yasliAdam, tekMalzeme, bacakKadraji, dinenHava, ipucuGecKalan, ipucuGorunmeyen, ipucuSatiri, geriGelen, guvertede, hayvanEsyasi, hayvanKadraji, hayvaninAdi, ipliksiz, kamerasiz, kimyasalli, kirilanEsya, kisisiDusen, kisitliKonu, esyaninAdi, devKaldiran, sariliUcan, parcaPlani, sonukLamba, sorulupGorunmeyen, takiliCark, tarzKopyasiz, tekMercek, yatanYer, sayiliCogul, dusmusHali, verilenParca, yananLamba, yanindaOlan, yansiyanIsik, yonsuzDuran } from "../video/telegram/mantik.js";
+import { buharsizNefes, elindekiNesne, adiylaAnilan, duzgunTarif, yasliAdam, tekMalzeme, bacakKadraji, dinenHava, ipucuGecKalan, ipucuGorunmeyen, ipucuSatiri, geriGelen, guvertede, hayvanEsyasi, hayvanKadraji, hayvaninAdi, ipliksiz, kamerasiz, kimyasalli, kirilanEsya, kisisiDusen, kisitliKonu, esyaninAdi, devKaldiran, sariliUcan, parcaPlani, sonukLamba, sorulupGorunmeyen, takiliCark, tarzKopyasiz, tekMercek, yatanYer, sayiliCogul, dusmusHali, verilenParca, yananLamba, yanindaOlan, yansiyanIsik, yonsuzDuran } from "../video/telegram/mantik.js";
 
 const KAYNAK = new URL("../video/telegram/cloudflare_worker.js", import.meta.url);
 const kopya = join(tmpdir(), `mantik_worker_${process.pid}.mjs`);
@@ -704,4 +704,23 @@ test("havadaki bulutun yeri dünyada yazmaz, önlüklü kedi dört ayak üstünd
   for (const x of ["The smoke-filled alley lies on the left, the gate stands on the right.", "The red dust lies on the left, the glass dome stands on the right.", "The lighthouse stands on the left, the sea lies on the right."]) assert.equal(d(x), x);
   assert.equal(k("A white cat, standing on four paws, wearing a teal apron, no visible clothing on limbs, a ribbon around his neck."), "A white cat, standing upright on his hind legs, wearing a teal apron, a ribbon around his neck.");
   for (const x of ["A grey wolf, standing on four paws, wearing a red collar.", "A man with no beard, wearing a coat."]) assert.equal(k(x), x);
+});
+
+test("spor salonunda ağızdan buhar çıkmaz, sıçrayanın ayakları görünür, kumaş hışırtısı çizilmez", () => {
+  // 88. yerel senaryo: kadın basketbolcu son saniyede sayı atıyor.
+  const SALON = "Interior of a large basketball arena, polished oak floor, midday light from high skylights";
+  const yaz = (dunya, prompt) => buharsizNefes({ dunya, sahneler: [{ prompt }] }).sahneler[0].prompt;
+  assert.equal(yaz(SALON, "She dribbles the ball toward the hoop, her breath heavy and visible. Her damp forehead shines."), "She dribbles the ball toward the hoop, her breath heavy. Her damp forehead shines.");
+  assert.equal(yaz(SALON, "His breathing is heavy and visible."), "His breathing is heavy.");
+  for (const [dunya, prompt] of [["Interior of a frozen warehouse, midday", "Her breath heavy and visible."], [SALON, "His breathing is heavy and visible in the cold air."], ["A rocky ridge under a pale sky", "Her breath heavy and visible."], [SALON, "The ball is heavy and visible."]]) assert.equal(yaz(dunya, prompt), prompt);
+  assert.equal(bacakKadraji("She leaps high into the air toward the hoop. Waist-up medium shot, 35mm lens."), "She leaps high into the air toward the hoop. Medium wide shot, 35mm lens.");
+  for (const x of ["Her heart leaps. Waist-up medium shot.", "The cat jumps off the shelf. Waist-up medium shot.", "She leaps into the air. A close-up of the face."]) assert.equal(bacakKadraji(x), x);
+});
+
+test("ana nesneyle aynı eşya sabit tariften çıkar; başka eşya, iki eşya ve hiçbir sahnede anılmayan eşya kalır", () => {
+  const yaz = (karakter, ad = "the rusted baseball bat", prompt = "He swings the rusted baseball bat") => elindekiNesne({ karakter, nesne: { ad, tarif: "a heavy bat" }, sahneler: [{ prompt }] }).karakter;
+  assert.equal(yaz("A lean man, dark trousers; he carries a heavy, rusted iron baseball bat."), "A lean man, dark trousers.");
+  assert.equal(yaz("A lean man in a grey coat, holding an old baseball bat, wearing brown boots"), "A lean man in a grey coat, wearing brown boots");
+  for (const x of ["A lean man; he carries a canvas bag.", "A lean man; he carries a bat and a lantern.", "A lean man with a bat tattoo on his arm."]) assert.equal(yaz(x), x);
+  assert.equal(yaz("A lean man; he carries a baseball bat.", "the rusted baseball bat", "He runs"), "A lean man; he carries a baseball bat.");
 });
