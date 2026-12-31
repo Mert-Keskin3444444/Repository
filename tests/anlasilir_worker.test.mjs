@@ -1,7 +1,7 @@
 // Görüntü modeline giden metin tek okumada anlaşılır mı? Örnekler 31 Aralık 09:00 denemesinin (b5t229ac, "Kenan sel sularında") kendi metnidir.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ANLASILIR, kovalananKarede, ondekiTakip, tehlikeyeAtan, renkliEsya, icineSigan, tekTasma, dovusKaresi, tekYon, esyaCikanKisi, numaraliKisi, sudanKurtarilan, tepkiyiYaz, davulDerisi, yerindeGeren, kalpSozu, benzetmesiz, soyutHedef, adsizEsya, adsizHayvan, orulenDal, tekKapi, kapananDelik, gizliGoz, gorusAcik, kirilanDunya, gorunmeyenVarlik, kendindenKalan, yerindenKalkan, tokmakla, ipKalinligi, yanlariUyan, gorunmeyenYakin, catlaktakiCanli, havalanan, ucurtmaIpi, dururkenVerir, dizindekiIs, kendiKumasi, tersHediye, kokusuz, golgeliYan, duzelenEsya, fidanDestegi, kirisikBelirmez, bosAlet, pisenHamur, gomuluTandir, tekYonluIsik, halDegisen, eldekiBoyu, kalasKoprusu, kucaktanUzanan, boynundaki, renkNotsuz, karayaCeken, birlikteTutan, ikiYerde, ayaklaEzen, SIG_IS, cocukYaninda, sigCukur, acilanYol, sigDere, yarimKalanIs, ayakkabili, eldeKullanilan, kalanSuru, suruSuren, kosanaYetisen, cekenHayvan, asiliEl, gorunmeyenYoldas, varilmayanYer, surenAtes, bosCikan, ucluKadraj, duzTas, ikiKezYanda, dolanEsya, tekBasina, kumesiz, sapindanTutan, tekKezOlcek, cocukKadraji, cozulenKosum, cuvalBezi, olmayanUcurum, olumsuzsuz, ucOzne, ustundenAlinan, ayagindaki, eldekiDurmaz, kaldirilanYuk, golgeKisi, kendiTasmasi, notsuz, havasizdaAcar, dostaVuran, kendiYani, adsizYavru, aletiElinde, boslukAdi, ustUcuElde, anlasilirSatiri, dogruKat, dusuncesiz, kayipEsya, kayissiz, kucaktaki, kurtarilmayan, olcusuz, renksiz, sadeEsya, sessiz, sozuBitir, suSeviyesi, tavanYukarida, tersineKurtaran, ulasilanEl, vurulanKarede, yerdekineSarilan, yeriDegisen, yerindekiAski } from "../video/telegram/anlasilir.js";
+import { kacanaDogru, acilanYol, adsizEsya, adsizHayvan, adsizYavru, aletiElinde, ANLASILIR, anlasilirSatiri, asiliEl, ayagindaki, ayakkabili, ayaklaEzen, benzetmesiz, birlikteTutan, bosAlet, bosCikan, boslukAdi, boynundaki, catlaktakiCanli, cekenHayvan, cocukKadraji, cocukYaninda, cozulenKosum, cuvalBezi, davulDerisi, dizindekiIs, dogruKat, dolanEsya, dostaVuran, dovusKaresi, duranEsya, dururkenVerir, dusuncesiz, duzelenEsya, duzTas, eldekiBoyu, eldekiDurmaz, eldeKullanilan, esyaCikanKisi, fidanDestegi, gizliGoz, golgeKisi, golgeliYan, gomuluTandir, gorunmeyenVarlik, gorunmeyenYakin, gorunmeyenYoldas, gorusAcik, halDegisen, havalanan, havasizdaAcar, hayvaniTarifle, icineSigan, ikiKezYanda, ikiYerde, ipKalinligi, kalabalikYapar, kalanSuru, kalasKoprusu, kaldirilanYuk, kalpSozu, kapananDelik, karayaCeken, kayanGemi, kayanTekne, kayipEsya, kayissiz, kendiKumasi, kendindenKalan, kendiTasmasi, kendiYani, kirilanDunya, kirisikBelirmez, kokusuz, kosanaYetisen, kovalananKarede, kovalayanAraba, tersBinen, kucaktaki, kucaktanUzanan, kumesiz, kurtarilmayan, notsuz, numaraliKisi, olcusuz, olmayanUcurum, olumsuzsuz, ondekiTakip, orulenDal, pisenHamur, renkliEsya, renkNotsuz, renksiz, sadeEsya, sapindanTutan, sessiz, SIG_IS, sigCukur, sigDere, solanIleTaze, soyutHedef, sozuBitir, sudanKurtarilan, surenAtes, suruSuren, suSeviyesi, tasitKadraji, tavanYukarida, tehlikeyeAtan, tekBasina, tekKapi, tekKezOlcek, tekTasma, tekYon, tekYonluIsik, tepkiyiYaz, tersHediye, tersineKurtaran, tokmakla, ucluKadraj, ucOzne, ucurtmaIpi, ulasilanEl, ustUcuElde, ustundenAlinan, varilmayanYer, varlikKarede, vurulanKarede, yanlariUyan, yarimKalanIs, yerdekineSarilan, yeriDegisen, yerindeGeren, yerindekiAski, yerindenKalkan } from "../video/telegram/anlasilir.js";
 import { hamleCekirdegi, HAMLELER, karisikKonu, yakininYasi, YALIN_KONU } from "../video/telegram/konu.js";
 
 const ADAM = "A man in his mid-forties, lean and weathered, dark brown eyes, short graying hair, wearing a faded charcoal work shirt, dark denim trousers and scuffed brown leather work boots";
@@ -1219,4 +1219,150 @@ test("takip edilen öndedir; hızla kaçan arabada korunan bebek olmaz (163. den
   assert.equal(tehlikeyeAtan(K, ["Sürücü köprü kapanmadan karşıya geçti"]), "");
   assert.equal(tehlikeyeAtan("Baba arabada bebeğini uyutuyor", ["Bebek uyudu"]), "");
   assert.equal(tehlikeyeAtan("Çocuklar sokakta araba yarışı yapıyor", ["Çocuk kazandı"]), "");
+});
+
+test("dışarıdan görülen araba bütün çekilir, sürücü camın ardındadır; polisin kovaladığı arabanın arkasında polis arabası vardır (163. deneme)", () => {
+  const K = "kırmızı araba yağmurda kayıyor, polis kovalıyor", YUZ = " Three-quarter front medium shot, eye-level, the whole face and both hands in the frame.";
+  const araba = `The red car slides sideways across the wet asphalt from right to left. White water sprays from the tires. The driver's face is tight with focus. Visible pores are on his forehead.${YUZ}`;
+  const film = (prompt, ek = {}) => ({ karakter: "A man in his late 30s, short dark hair", sahneler: [{ olay: "", prompt }], ...ek }), m = (p) => p.sahneler[0].prompt;
+  assert.equal(m(tasitKadraji(film(araba))), "The red car slides sideways across the wet asphalt from right to left, its driver seated inside behind the windshield. White water sprays from the tires. Medium wide tracking shot from the side, moving beside it at the same speed, eye-level, the whole red car in the frame.");
+  assert.match(m(tasitKadraji(film(araba.replace(/red car/gi, "three-wheeled car")))), /its driver sitting upright on the open seat\./, "1888 arabasının ön camı yoktur");
+  // Sahnede kişi de iş yapıyorsa, kadraj yüzü istemiyorsa ya da taşıt duruyorsa dokunulmaz.
+  for (const x of [`The red car slides across the asphalt. He jumps away from it.${YUZ}`, "The red car slides across the asphalt. Wide shot, eye-level.", `The red car stands still on the wet road.${YUZ}`, `He steers the red car.${YUZ}`, `The boy turns the car key.${YUZ}`]) assert.equal(m(tasitKadraji(film(x))), x, x);
+  const kov = m(kovalayanAraba(tasitKadraji(film(araba)), K));
+  assert.match(kov, /behind the windshield\. A white and blue police car with flashing red and blue roof lights follows several car lengths behind it in the same direction, in full view\./);
+  assert.match(kov, /both cars whole in the frame\.$/);
+  const ic = "He grips the steering wheel with both hands. The police sirens flash blue and red through the rain. He breathes heavily.";
+  assert.equal(m(kovalayanAraba(film(ic), K)), "He grips the steering wheel with both hands. A police car with flashing red and blue roof lights is visible through the rear window behind him. He breathes heavily.");
+  // Polis arabası zaten yazılıysa, polis kahramansa, arabada kovalamaca yoksa ya da oyuncaksa dokunulmaz.
+  for (const [x, konu, ek] of [
+    ["The red car speeds away. A police car follows it.", K], ["The red car speeds away.", "kırmızı araba yağmurda kayıyor"], ["The red car speeds away.", "polis hırsızı kovalıyor"], ["The red car speeds away.", "çocuk oyuncak polis arabasını kovalıyor"],
+    ["The red car speeds away.", K, { karakter: "A police officer in a navy uniform" }], ["The red car stands still on the road.", K], ["The boy runs across the street.", K], ["The red car speeds away.", "hırsız polis arabasını kaçırıyor"],
+  ]) assert.equal(m(kovalayanAraba(film(x, ek), konu)), x, `${konu}: ${x}`);
+});
+
+test("konunun yarısı olan robot, ejderha, uzaylı tarifsiz kalmaz, yalnız parmağıyla değil bütün bedeniyle görünür (87 ve 164. denemeler)", () => {
+  const K = " Medium wide shot, eye-level, gentle push-in, the whole face and both hands in the frame.", YAN = " Medium wide shot from the side, eye-level, gentle push-in, both of them whole in the frame.";
+  const film = (olay, prompt, ek = {}) => ({ karakter: "A 10-year-old girl, slim build", ikinci: null, sahneler: [{ olay, prompt: prompt + K }], ...ek }), m = (p) => p.sahneler[0].prompt;
+  const r = varlikKarede(film("Kız robotun paslı eline dokunur.", "She reaches out. Black oil drips from the robot's eyes. Rust flakes cling to its fingers."), "kız çocuğu ağlayan robota çiçek veriyor");
+  assert.deepEqual(r.ikinci, { ad: "the robot", tarif: "a human-sized rusty grey steel robot with a rounded body, a round head, two glowing amber eyes and jointed metal limbs" });
+  assert.equal(m(r), `She reaches out. The robot sits on the ground in front of her, its whole body in the frame. Black oil drips from the robot's eyes. Rust flakes cling to its fingers.${YAN}`);
+  // Kendi işiyle yazılan varlığa cümle eklenmez; rengi filmin kendi sözünden gelir; arkasındaysa arkasında yazılır.
+  const e = varlikKarede(film("Ejderha kızın elindeki kristale eğilir.", "She holds up the crystal. The dragon bows its head. Its obsidian-colored scales shine."), "Küçük kız ile ejderha arkadaş oluyor");
+  assert.match(e.ikinci.tarif, /^a bus-sized dragon with obsidian black scales/);
+  assert.equal(m(e), `She holds up the crystal. The dragon bows its head. Its obsidian-colored scales shine.${YAN}`);
+  assert.match(m(varlikKarede(film("Kız köylülerin önünde ejderhayı korur.", "She spreads her arms wide. The dragon's large head rests behind her."), "kız yaralı ejderhayı koruyor")), /The dragon lies on the ground behind her,/);
+  assert.match(varlikKarede(film("Dev robot köprüyü tutar.", "The girl watches. The robot holds the bridge."), "dev robot şehri koruyor").ikinci.tarif, /^a building-sized dented/);
+  assert.match(varlikKarede(film("Dede robotu kurar.", "He tightens the bolt. The small robot blinks."), "dede torununa robot yapıyor").ikinci.tarif, /^a knee-high dented/);
+  assert.match(varlikKarede(film("Yavru ejderha elini koklar.", "She holds out her hand. The dragon sniffs it."), "yavru ejderha kızla oynuyor").ikinci.tarif, /^a dog-sized young dragon/);
+  // Kahramanın kendisi, süpürge, heykel, benzetme; gökte uçan, gölgesi görünen varlık ve üçüncü bir canlı girmez.
+  for (const [konu, olay, x, ek] of [
+    ["robot süpürge evi temizliyor", "Robot süpürge kapıya çarpar.", "She steps aside. The robot vacuum bumps the door."], ["robot köpek sahibini bekliyor", "Robot köpek bekler.", "She kneels. The robot dog sits by the door."], ["mutfak robotu bozulan kadın", "Kadın robotu tamir eder.", "She opens the robot's lid."],
+    ["ejderha gibi güçlü kız", "Kız kütüğü kaldırır.", "She lifts the log like a dragon."], ["kız ejderha heykeli yapıyor", "Kız ejderhanın kuyruğunu oyar.", "She carves the dragon's tail."], ["çocuk oyuncak robotunu arıyor", "Çocuk robotu bulur.", "He lifts the robot."],
+    ["küçük robot kızı kurtarıyor", "Küçük robot kızı iter.", "It pushes the girl. The robot's arm bends.", { karakter: "A small robot with a round body" }], ["robot kızla dost oluyor", "Dede kapıyı açar.", "She waves at the robot.", { ikinci: { ad: "the old man", tarif: "a thin man in a brown coat" } }],
+  ]) { const p = film(olay, x, ek); assert.equal(varlikKarede(p, konu), p, konu); }
+  for (const olay of ["Ejderha gökyüzünde uçarak kızı arar.", "Kız ejderhanın gölgesini görür."]) assert.equal(m(varlikKarede(film(olay, "She looks up. The dragon's wings beat above her."), "ejderha kızı arıyor")), `She looks up. The dragon's wings beat above her.${K}`, olay);
+});
+
+test("solmuş çiçek ile taze çiçek tek eşya sayılmaz: solmuş tarif taze çiçekli sahneye eklenmez (164. deneme)", () => {
+  const p = { dunya: "A derelict hangar, rusted beams, the dried flower lies on the floor near a scrap pile. The door stands on the right.", nesne: { ad: "the flower", tarif: "a small withered brown flower, palm-sized" }, sahneler: [{ prompt: "The withered brown flower lies inside the metal fingers." }, { prompt: "A fresh, glowing red flower touches the rusted hand." }] };
+  const q = solanIleTaze(p);
+  assert.equal(q.nesne, null);
+  assert.equal(q.dunya, "A derelict hangar, rusted beams. The door stands on the right.");
+  assert.deepEqual(q.sahneler, p.sahneler);
+  for (const x of [{ ...p, sahneler: [{ prompt: "The withered flower lies in her palm." }] }, { ...p, nesne: { ad: "the red flower", tarif: "a fresh red flower" } }, { ...p, nesne: { ad: "the letter", tarif: "a dried, yellowed letter" } }, { ...p, nesne: null }]) assert.equal(solanIleTaze(x), x);
+});
+
+test("gemi yuvarlanmaz, kızağın üstünde kayar (165. deneme)", () => {
+  const p = { ipucu: "Tepeden aşağı yuvarlanan ağır ahşap gemi gövdeleri", acilis: ["Denizden geçemeyen gemiler tepelerin üzerinden yuvarlanıyor!"], ilk_yorum: "O dev gemilerin tepeden aşağı yuvarlanırken çıkardığı sesi duydunuz mu?", sahneler: [{ olay: "Gemiler yuvarlanır." }] };
+  assert.deepEqual(kayanGemi(p), { ipucu: "Tepeden aşağı kayan ağır ahşap gemi gövdeleri", acilis: ["Denizden geçemeyen gemiler tepelerin üzerinden kayıyor!"], ilk_yorum: "O dev gemilerin tepeden aşağı kayarken çıkardığı sesi duydunuz mu?", sahneler: [{ olay: "Gemiler kayar." }] });
+  for (const olay of ["Tepeden yuvarlanan kaya köyü ezecekti.", "Yuvarlanan fıçılar gemiye çarpar.", "Gemiden fıçılar yuvarlanır.", "Sandalyeden yuvarlanan çocuk güldü.", "Geminin güvertesinde top yuvarlanır."]) { const x = { sahneler: [{ olay }] }; assert.equal(kayanGemi(x), x, olay); }
+  assert.equal(kayanGemi(null), null);
+});
+
+test("ikinci kişisi hayvan olan filmde hayvanın tarifi hazır gelir, boyu ve rengi filmin kendi sözündendir (46, 66, 94, 137. denemeler)", () => {
+  const film = (olaylar, promptlar, ek = {}) => ({ karakter: "A man in his late 60s, grey beard", ikinci: null, sahneler: olaylar.map((olay, i) => ({ olay, prompt: promptlar[i] })), ...ek });
+  const tarif = (konu, olaylar, promptlar, ek) => hayvaniTarifle(film(olaylar, promptlar, ek), konu).ikinci;
+  assert.deepEqual(tarif("Balıkçı yaralı martıyı kurtarıyor", ["Balıkçı martıyı sarar.", "Martı uçar."], ["He wraps the net around the injured bird.", "He watches the bird soar upward."]), { ad: "the bird", tarif: "a full-grown gull with white feathers, pale grey wings with black tips and a yellow beak" });
+  assert.deepEqual(tarif("Köylü dev yılanın pullarını aralar", ["Köylü yılana eğilir.", "Yılan gevşer."], ["He leans over the scales of the snake.", "The snake loosens its coils."]).tarif, "a huge snake with olive green scales, darker bands along its back and a flat head");
+  assert.equal(tarif("adam buzdaki köpeğe ulaşır", ["Köpek titrer.", "Adam köpeği çeker."], ["He crawls toward the dog.", "He hauls the small dog. The dog's thick white fur brushes his jacket."]).tarif, "a small white dog with floppy ears");
+  assert.match(tarif("Kız atıyla yarışa girer", ["Kız atına biner.", "At engeli atlar."], ["She climbs onto the horse.", "The horse leaps, its glossy black coat shining."], { karakter: "A girl in her teens" }).tarif, /^a strong horse with a black coat/);
+  // Kahraman hayvansa, sürüyse, oyuncaksa, ikinci kişi varsa, hayvan tek sahnede geçiyorsa ya da kendi tarifi cümledeyse dokunulmaz.
+  for (const [konu, o, x, ek] of [
+    ["köpek eve dönüyor", ["Köpek koşar.", "Köpek bekler."], ["The dog runs.", "The dog waits."], { karakter: "A brown dog with floppy ears" }], ["çoban koyunları güdüyor", ["Koyunlar yürür.", "Koyunlar durur."], ["The flock follows the sheep.", "The sheep stops."], {}],
+    ["robot köpek sahibini bekliyor", ["Köpek bekler.", "Köpek koşar."], ["The robot dog waits.", "The dog runs."], {}], ["çocuk oyuncak atını arıyor", ["Çocuk arar.", "Çocuk bulur."], ["He lifts the horse.", "He hugs the horse."], {}], ["adam atına biner", ["At durur.", "Adam iner."], ["The horse stops.", "He steps down."], {}],
+    ["kız köpeğini arıyor", ["Köpek havlar.", "Köpek koşar."], ["The dog, a scruffy terrier with wet brown fur, barks.", "The dog runs."], {}], ["adam köpeğini arıyor", ["Köpek havlar.", "Köpek koşar."], ["The dog barks.", "The dog runs."], { ikinci: { ad: "the boy", tarif: "a boy" } }],
+  ]) { const p = film(o, x, ek); assert.equal(hayvaniTarifle(p, konu), p, konu); }
+});
+
+test("kalabalığın işini kahraman tek başına yapmaz; gemi karada kütük üstünde kayar, suda belirivermez (165. deneme)", () => {
+  const f = (olay, prompt, nesne = { ad: "the heavy wooden ship hulls", tarif: "massive dark oak structures" }, karakter = "A man in a crimson wool kaftan") => ({ karakter, nesne, sahneler: [{ olay, prompt }] }), m = (p) => p.sahneler[0].prompt;
+  assert.equal(
+    m(kalabalikYapar(f("Askerler, ağır gemileri yağlı kızaklar üzerinde tepeden aşağıya iter.", "He heaves against the weight, shoulders tensing. The heavy wooden ship hulls slide down the hill. His shoulders shake. Medium wide shot, eye-level, the whole face and both hands in the frame."))),
+    "Dozens of soldiers, dressed for the same era as him, push the heavy wooden ship hulls together, leaning in with straining shoulders. He stands beside them, one arm stretched out, pointing the way. The heavy wooden ship hulls slide down the hill. Medium wide shot, eye-level, gentle push-in, him and the soldiers whole in the frame.",
+  );
+  assert.match(m(kalabalikYapar(f("Yüzlerce köylü taşı yukarı çeker.", "She pulls the stone up the slope.", null, "A woman in her 40s"))), /^Dozens of villagers, dressed for the same era as her, haul the stone together, leaning back on thick ropes\. She works in the front row among them\./);
+  for (const [olay, x] of [["Askerler gemiyi iter.", "He pushes the ship with the soldiers."], ["Asker gemiyi iter.", "He pushes the ship hulls."], ["Padişah askerlerle birlikte gemiyi iter.", "He pushes the ship hulls."], ["Köylüler korkuyla bakar.", "He pushes the ship hulls."], ["Askerler kapıyı iter.", "He walks past the ship hulls."]]) assert.equal(m(kalabalikYapar(f(olay, x))), x, olay);
+  assert.equal(m(kayanTekne(f("", "The heavy wooden ship hulls roll down the steep hill, crushing dry grass."))), "The heavy wooden ship hulls slide on greased wooden logs down the steep hill, crushing dry grass.");
+  assert.equal(m(kayanTekne(f("", "The ship rolls over the logs down the slope."))), "The ship slides over the logs down the slope.");
+  assert.equal(m(kayanTekne(f("", "The ship hulls now appear suddenly in the calm waters behind him."))), "The ship hulls float in the calm waters behind him.");
+  for (const x of ["The boat rolls on the waves.", "The barrel rolls down the hill.", "The ship appears on the horizon."]) assert.equal(m(kayanTekne(f("", x))), x, x);
+  assert.equal(duranEsya(f("", "x", { ad: "the boat", tarif: "a large wooden boat, sliding over oily logs, dark oak" })).nesne.tarif, "a large wooden boat, dark oak");
+  for (const tarif of ["a small kite, red paper", "a sliding wooden door, dark oak"]) { const p = f("", "x", { ad: "x", tarif }); assert.equal(duranEsya(p), p); }
+});
+
+test("hayvanın rengi filmin kendi sözüdür, sürü tek tarif almaz; kovalayan polisin arkasına polis arabası gelmez, dalgadaki gemi kütükte kaymaz (940. PR denetimi)", () => {
+  const film = (olay, ...pr) => ({ karakter: "A woman in her 30s, wearing a red wool coat", sahneler: pr.map((prompt) => ({ olay, prompt })) }), t = (konu, olay, ...pr) => hayvaniTarifle(film(olay, ...pr), konu).ikinci?.tarif;
+  assert.equal(t("kadın atı okşuyor", "Kadın atı okşar.", "She strokes the white horse with a grey mane.", "The horse lowers its head."), "a strong horse with a white coat and a grey mane");
+  assert.equal(t("kadın köpeği besliyor", "Kadın köpeği besler.", "She feeds the black dog.", "She wraps her red wool coat around the dog."), "a medium-sized black dog with floppy ears");
+  assert.equal(t("siyah köpek kapıda bekliyor", "Köpek bekler.", "The dog waits at the door.", "The dog wags its tail."), "a medium-sized black dog with floppy ears", "renk Türkçe konudan da gelir");
+  assert.equal(t("kadın atı okşuyor", "Kadın atı okşar.", "She strokes the horse.", "The horse lowers its head."), "a strong horse with a chestnut brown coat, a black mane and a white stripe down its face");
+  assert.match(t("kara saplanan köpek", "Kadın köpeği çeker.", "She pulls the dog out.", "The dog shakes."), /brown dog/, "kara saplanan: kar, renk değil");
+  assert.match(t("kara köpek kapıda bekliyor", "Köpek bekler.", "She sees the dog.", "The dog waits."), /black dog/);
+  assert.equal(t("kadın köpeği yıkıyor", "Kadın köpeği yıkar.", "She washes the black dog.", "The white dog shakes."), undefined, "hangi renk olduğu belli değil");
+  assert.equal(t("koyunlarını sayan çoban", "Çoban koyunları sayar.", "He counts the sheep.", "He opens the gate for the sheep."), undefined);
+  assert.equal(t("adam atları besliyor", "Adam atları besler.", "He feeds the horse.", "The horse eats."), undefined);
+  assert.equal(t("kadın şehre kuşbakışı bakıyor", "Kadın bakar.", "She looks at the bird.", "The bird flies."), undefined);
+  assert.ok(t("çoban koyunu kurtarıyor", "Çoban koyunu çeker.", "He lifts the sheep.", "The sheep bleats."));
+  const tek = (prompt) => ({ karakter: "A man in his 40s", sahneler: [{ olay: "", prompt }] }), araba = tek("The red car slides across the asphalt from right to left. Water sprays.");
+  for (const k of ["polis dedektifi arabayla hırsızı takip ediyor", "polis arabayla hırsızı kovalıyor"]) assert.doesNotMatch(kovalayanAraba(araba, k).sahneler[0].prompt, /police/, k);
+  assert.match(kovalayanAraba(araba, "hırsız arabayla polisten kaçıyor").sahneler[0].prompt, /police car/);
+  const dalga = "The ship rolls in the waves near the green land.";
+  assert.equal(kayanTekne(tek(dalga)).sahneler[0].prompt, dalga);
+  assert.match(kayanTekne(tek("The heavy ship hulls roll down the steep hill. The sea is far below.")).sahneler[0].prompt, /^The heavy ship hulls slide on greased wooden logs down the steep hill\./);
+  for (const x of ["Gemi kaptanı yere yuvarlanıyor", "Kayıkçı merdivenden yuvarlandı", "Gemici yuvarlanır"]) assert.equal(kayanGemi({ a: x }).a, x);
+});
+
+test("eşeğe ters binen kahraman her sahnede ters biner, hayvan bütün görünür; aynı eşek hem kişi hem eşya olmaz (166. deneme)", () => {
+  const KONU = "Nasreddin Hoca eşeğe ters biniyor", KAMERA = " Medium wide shot, eye-level, gentle push-in, the whole face and both hands in the frame.";
+  const film = { karakter: "A man in his 60s with a long white beard, a large round white turban", ikinci: null, nesne: { ad: "the small gray donkey", tarif: "a small gray donkey with coarse fur, short ears, and a thin dark tail" }, sahneler: [
+    { olay: "Nasreddin Hoca tozlu yolda insanların bakışlarını toplar.", prompt: `He rides the small gray donkey backward from right to left toward the dirt road. His face is turned toward the donkey's tail. Dust rises from the donkey's hooves.${KAMERA}` },
+    { olay: "Hoca istifini bozmadan ilerler.", prompt: `He sits atop the small gray donkey, facing the rear with a calm expression. Sunlight hits his weathered face.${KAMERA}` },
+    { olay: "Hoca arkadan gelenlere gülümser.", prompt: `He smiles warmly at the travelers coming from behind, sitting sideways on the small gray donkey.${KAMERA}` }] };
+  const p = tersBinen(film, KONU), m = p.sahneler.map((x) => x.prompt);
+  for (const x of m) {
+    assert.match(x, /^He rides the walking donkey seated backward, his back toward its head and his face toward its tail, as it walks from right to left\./);
+    assert.equal((x.match(/backward|sideways|facing the rear/g) || []).length, 1, x);
+  }
+  assert.match(m[0], /Two villagers in brown robes stand at the roadside and stare at him\. Medium wide tracking shot from the side.*the donkey and its rider whole in the frame\.$/);
+  assert.doesNotMatch(m[1], /villagers/, "olayda bakan yoksa eklenmez");
+  assert.match(m[2], /He smiles warmly at the travelers coming from behind\. Close-up shot from behind the donkey/);
+  const h = hayvaniTarifle(p, KONU);
+  assert.equal(h.ikinci.ad, "the donkey");
+  assert.match(h.ikinci.tarif, /^a small donkey with a gr[ea]y coat, long ears/);
+  assert.equal(h.nesne, null, "aynı eşek iki kez tarif edilmez");
+  // Düz binen, ters duran başka eşya ve hayvanı hiç görünmeyen film olduğu gibi kalır.
+  for (const k of ["Nasreddin Hoca eşeğe biniyor", "Çocuk ters duran kovaya oturuyor", "Atlet ters binen metroda uyuyor"]) assert.equal(tersBinen(film, k), film, k);
+  assert.equal(hayvaniTarifle({ ...p, nesne: { ad: "the donkey saddle", tarif: "a worn leather saddle" } }, KONU).nesne.ad, "the donkey saddle");
+});
+
+test("kovalanan, kovalayana doğru koşmaz ve peşinden gitmez; durup yüz yüze gelince dinozor arkada değil önündedir (167. deneme)", () => {
+  const K = "dinozor çocuğu kovalıyor";
+  for (const [konu, soz] of [[K, "Peki, bu küçük çocuk neden dev canavara doğru koşuyor?"], [K, "Dev bir canavarın peşinden koşan bu çocuğun amacı neydi?"], ["çita ceylanı kovalıyor", "Ceylan çitaya doğru koşuyor"], ["polis hırsızı kovalıyor", "Hırsız polise doğru koşuyor"], ["ayı adamı kovalıyor", "Adam ayıya doğru kaçıyor"]]) assert.equal(kacanaDogru(konu, ["Hava kararıyor", soz]), soz);
+  for (const [konu, soz] of [[K, "Çocuk canavardan kaçıyor"], [K, "Çocuk mağaraya doğru koşuyor"], [K, "Dinozor çocuğun peşinden koşuyor"], ["çocuk köpeği kovalıyor", "Çocuk köpeğe doğru koşuyor"], ["köpek kediyi kovalıyor", "Köpek kedinin peşinden koşuyor"], ["avcı devi kovalıyor", "Avcı deve doğru koşuyor"], ["çocuk oyuncak dinozoru arıyor", "Çocuk dinozora doğru koşuyor"]]) assert.equal(kacanaDogru(konu, [soz]), "", soz);
+  const KAMERA = " Medium shot, eye-level, the whole face and both hands in the frame.", film = { karakter: "A 10-year-old boy with messy brown hair", ikinci: null, sahneler: [{ olay: "Çocuk dinozordan kaçar.", prompt: `He runs from right to left.${KAMERA}` }, { olay: "Çocuk oyuncağı dinozorun önüne bırakır.", prompt: `He stops on the path, placing the toy right before the massive, scaly snout of the dinosaur.${KAMERA}` }, { olay: "Çocuk dinozordan kaçarken durur.", prompt: `He stops at the river, breathing hard.${KAMERA}` }] };
+  const m = kovalananKarede(film, K).sahneler.map((x) => x.prompt);
+  assert.match(m[0], /The dinosaur charges a few steps behind him/);
+  assert.match(m[1], /The dinosaur stands right in front of him, face to face, its whole body in the frame\./);
+  assert.match(m[2], /The dinosaur stands a few steps behind him/);
 });

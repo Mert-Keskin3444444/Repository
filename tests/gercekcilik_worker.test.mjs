@@ -119,7 +119,7 @@ test("kar fırtınasında ve gecede tarzın güneşi, kırda pencere ışığı,
   for (const d of ["A cave mouth above the sea, grey sky, waves", "A stone tunnel under a hill, blue sky, grass", "A tall lighthouse, grey sky"]) assert.equal(yeraltiGok(d), d);
 });
 
-test("tarifi tek sahnede geçen köpek ikinci kişi olur ve her sahnede aynı çizilir; tarifi hiç yazılmadıysa kusurdur", () => {
+test("tarifi tek sahnede geçen köpek ikinci kişi olur ve her sahnede aynı çizilir; tarifi hiç yazılmadıysa hazır tarif gelir, hazırı yoksa kusurdur", () => {
   const KONU = "Fırıncı kadın sabah yağmurunda sokak köpeğinin peşinden koşar";
   const kopekli = (tarif) => {
     const p = paket();
@@ -133,9 +133,13 @@ test("tarifi tek sahnede geçen köpek ikinci kişi olur ve her sahnede aynı ç
   assert.ok(!bir.includes("Second character") && iki.includes(CUMLE) && uc.includes(CUMLE), iki);
   assert.ok(iki.includes("The dog scurries away") && !x.kusurlar.includes(KUSUR), String(x.kusurlar));
   assert.ok(uc.includes("features a small metal tag.") && !/engraved/.test(uc), uc);
-  assert.ok(olc(kopekli(""), "duygu", KONU).kusurlar.includes(KUSUR));
+  const hazir = olc(kopekli(""), "duygu", KONU);
+  assert.ok(!hazir.kusurlar.includes(KUSUR) && hazir.sahneler.slice(1).every((s) => s.prompt.includes("Second character: the dog, a medium-sized brown dog with floppy ears and a white chest.")));
+  const vasak = kopekli("");
+  vasak.sahneler.forEach((s) => (s.prompt = s.prompt.replace(/\bdog\b/g, "lynx")));
+  assert.ok(olc(vasak, "duygu", "Fırıncı kadın sabah yağmurunda vaşağın peşinden koşar").kusurlar.includes(KUSUR));
   // Küçük robot da öyledir: "the robot's casing" onu gösterir, "the robot's toolbox" göstermez.
-  const robotlu = (son) => { const p = paket(); p.sahneler[1].prompt = "She braces the pipe while the small robot thrusts its arm into the tear. Waist-up medium tracking shot, 35mm lens."; p.sahneler[2].prompt = `${son} Waist-up medium tracking shot, 35mm lens.`; return olc(p, "bilimkurgu", "Mühendis küçük robotuyla sızan boruyu kapatır").kusurlar.includes(KUSUR); };
+  const robotlu = (son) => { const p = paket(); p.sahneler[1].prompt = "She braces the pipe while the small robot thrusts its arm into the tear. Waist-up medium tracking shot, 35mm lens."; p.sahneler[2].prompt = `${son} Waist-up medium tracking shot, 35mm lens.`; const x = olc(p, "bilimkurgu", "Mühendis küçük robotuyla sızan boruyu kapatır"); assert.ok(!x.kusurlar.includes(KUSUR)); return /Second character: the robot, a knee-high dented grey steel robot/.test(x.sahneler[2].prompt); };
   assert.ok(robotlu("She leans hard against the small robot's casing, shoulders shaking.") && !robotlu("She drags the robot's toolbox across the floor, back bending hard."));
   // Tek sahnesi değişen işte yeni kişi uydurulmaz. Konuda geçmese de yazarın kendisinin tarif ettiği köpek ikinci kişidir, tarifsizi değildir.
   assert.doesNotMatch(olc(kopekli(" a scruffy terrier with wet matted brown fur,"), "duygu", KONU, "koşsun").metin, /Second character/);
