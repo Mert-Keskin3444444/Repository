@@ -780,3 +780,47 @@ def test_kalabalik_yakin_planda_susmaz():
     assert _film((gar, basi), (gar, "He blows the whistle toy."), (gar, sonu)) == [["kalabalik", "gar"]] * 3
     assert _film((carsi, basi), (carsi, "The square is empty and silent now."), (carsi, sonu))[1] != ["kalabalik"]
     assert "kalabalik" not in _film((gar, basi), (gar, "He blows the whistle toy."), (gar, "He sits down."))[1]
+
+
+KOY, GUVERTE, KULUBE = ("A village street in heavy rain, muddy ground, wooden houses.", "A fishing boat deck in a heavy storm, waves crashing over the rail.",
+                        "A snowy mountain cabin, frost on the windows, a crackling fireplace, a worn wooden chair.")
+
+
+@pytest.mark.parametrize("son", ["The rain has finally stopped.", "She opens her hand as the sun breaks through the clouds.", "The sun comes out and warms her face.",
+                                 "The storm is over.", "The storm passes and a pale light fills the street.", "Dark clouds begin to clear.", "A beam of sunlight pours through a gap in the clouds."])
+def test_dinen_yagmur_bir_daha_yagmaz(son):
+    assert _film((KOY, "She patches the roof."), (KOY, son), (KOY, "She lifts the bucket.")) == [["yagmur"], ["kus"], ["kus"]]
+
+
+@pytest.mark.parametrize("son", ["The storm passes over the village.", "She works until the storm ends.", "Rain pours over the roof.", "Dark clouds roll in.", "The sky darkens.", "The crowd parts.",
+                                 "The sun breaks through the clouds while the rain still falls.", "The clouds part and lightning strikes the tower."])
+def test_suren_yagmur_dinmis_sayilmaz(son):
+    assert _film((KOY, "She patches the roof."), (KOY, son))[1][0] in ("yagmur", "firtina")
+
+
+def test_firtina_dinince_deniz_kalir_yeniden_yaginca_doner():
+    assert _film((GUVERTE, "He ties the rope."), (GUVERTE, "The storm calms."), (GUVERTE, "He mends the net."), (GUVERTE, "Rain falls again on the deck.")) == [["firtina", "dalga"], ["dalga"], ["dalga"], ["firtina", "dalga"]]
+
+
+@pytest.mark.parametrize("eylem,ses", [
+    ("She walks out into the deep snow and ties the scarf to a wooden cross.", []), ("She steps outside, holding the lantern.", []), ("She opens the door and walks into the snowy yard.", []),
+    ("She walks to the window.", ["ates"]), ("She looks out into the night.", ["ates"]), ("She steps out of the shadows into the light.", ["ates"]), ("Snow falls outside.", ["ates"]),
+])
+def test_disari_cikinca_odanin_atesi_duyulmaz(eylem, ses):
+    assert _film((KULUBE, "She knits a scarf."), (KULUBE, eylem)) == [["ates"], ses]
+
+
+def test_firtinaya_cikinca_firtina_duvarin_ardinda_kalmaz():
+    kamara = "A small boat cabin during a storm, water dripping through the ceiling, a swinging lantern."
+    k = "A 40-year-old woman in a blue coat."
+    ic, dis = o.plan([f"{k} {kamara} She ties the rope. Real film frame.", f"{k} {kamara} She steps out onto the deck. Real film frame."])
+    assert ic[0][:2] == ("firtina", True) and dis[0][:2] == ("firtina", False)
+
+
+@pytest.mark.parametrize("yer,ses", [
+    ("A windy hilltop meadow at golden hour, tall grass, an old oak tree.", ["kus", "ruzgar"]), ("A hilltop meadow in a howling wind.", ["ruzgar"]), ("A hilltop meadow at golden hour, tall grass.", ["kus"]),
+    ("The stone terrace of Galata Tower, the vast Bosphorus sea on the left, wind whipping through the air.", ["dalga", "ruzgar"]), ("A quiet beach at dawn, wet sand.", ["dalga"]),
+    ("A meadow with a gentle wind.", ["kus"]), ("A windy forest path in heavy rain.", ["yagmur"]),
+])
+def test_ruzgarli_yer_eser(yer, ses):
+    assert _film((yer, "She holds the string."), (yer, "She smiles.")) == [ses] * 2
