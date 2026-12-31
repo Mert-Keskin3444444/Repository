@@ -1,0 +1,34 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { pathToFileURL } from "node:url";
+import { readFileSync, rmSync, writeFileSync } from "node:fs";
+import { deyimGoruntu, deyimler, deyimSatiri, deyimsiz, kansizTer } from "../video/telegram/deyim.js";
+import { yontemBilgisi } from "../video/telegram/yontem.js";
+
+const KAYNAK = new URL("../video/telegram/cloudflare_worker.js", import.meta.url);
+const kopya = new URL(`./.deyim_kopya_${process.pid}.mjs`, import.meta.url);
+writeFileSync(kopya, readFileSync(KAYNAK, "utf8").replace(/from "\.\//g, `from "${new URL("./", KAYNAK).href}`) + "\nexport { goruntuIstegi, hikayeIstegi, hayvanSatiri, TARZLAR };\n");
+const { goruntuIstegi, hikayeIstegi, hayvanSatiri, TARZLAR } = await import(pathToFileURL(kopya.pathname).href).finally(() => rmSync(kopya, { force: true }));
+
+test("deyim anlamıyla anlatılır, hayvanı ve eşyası konu sayılmaz", () => {
+  const anlam = (x) => deyimler(x).map((y) => y.anlam).join(" / ");
+  for (const [konu, a] of [["Timsah gözyaşları döken politikacı", /yalandan ağlamak/], ["Babasını dört gözle bekleyen kız", /sabırsızlıkla/], ["Yılan hikâyesine dönen dava", /bitmeyen/], ["Köyü burnunda tüten gurbetçi", /özlenmek/], ["Saçını süpürge eden anne", /çalışmak/],
+    ["Günah keçisi ilan edilen çırak", /suçlanan/], ["Damlaya damlaya göl olur", /birikim/], ["Terzi kendi söküğünü dikemez", /kendine/], ["Kabak yine onun başına patladı", /suç/], ["Atı alan Üsküdar'ı geçti", /fırsat/], ["Ailenin kara koyunu eve dönüyor", /ayrı düşen/], ["Akrep burcu falcı", /burcu/], ["İki gözü iki çeşme gelin", /ağlayan/]]) assert.match(anlam(konu), a, konu);
+  // Gerçek anlamıyla söylenen söz deyim değildir.
+  for (const x of ["Gözünden yaş düşen kız", "Ateş püsküren ejderha", "Damdan düşen çocuk", "Kutup buzları eriyor", "Kulağı küpeli korsan", "Sahile vuran balık", "Kanadı kırılan kuş", "Çekirdekten yetişen avokado ağacı", "Göz boyası süren kız", "Kimsede diş bile kalmadı", "Beyaz yakalı gömlek giyen garson", "Yer yarıldı, araba çukura düştü", "Timsahlar gölde yüzüyor", "Yılan yumurtadan çıkıyor", "Eli uzunca bir adam", "Kurt sürüsü köye iniyor"]) assert.deepEqual(deyimler(x), [], x);
+  assert.equal(deyimsiz("Timsah gözyaşları döken politikacı").trim(), "döken politikacı");
+  assert.equal(deyimsiz("Yaşlı balıkçı ağını çeker"), "Yaşlı balıkçı ağını çeker");
+  for (const x of ["Timsah gözyaşları döken politikacı", "Akrep burcu falcı", "Ailenin kara koyunu eve dönüyor", "Bir taşla iki kuş vuran esnaf", "Kurt gibi acıkan çocuk"]) assert.equal(hayvanSatiri(x), "", x);
+  assert.match(hayvanSatiri("Timsahtan kaçan balıkçı"), /crocodile/);
+  assert.equal(yontemBilgisi("Yılan hikâyesine dönen dava"), "");
+  assert.ok(yontemBilgisi("Yılan çölde ilerliyor"));
+});
+
+test("iki yazar da deyimin anlamını alır; deyimsiz konuda istek uzamaz", () => {
+  const konu = "Timsah gözyaşları döken politikacı", hikaye = { kurgu: { kahraman: "Politikacı" }, sahneler: Array(3).fill({ olay: "Politikacı mendille gözünü siler.", seslendirme: "Gözünde tek damla yaş yoktu!" }) };
+  assert.match(hikayeIstegi(konu, TARZLAR.duygu, { sahne: 3 }, [], ""), /"Timsah gözyaşları" kalıp sözdür, anlamı: üzülmediği hâlde yalandan ağlamak/);
+  assert.match(goruntuIstegi(konu, hikaye, TARZLAR.duygu, { sahne: 3 }), /"Timsah gözyaşları" kalıp sözdür \(üzülmediği hâlde yalandan ağlamak\): sözün kendi hayvanı/);
+  assert.equal(deyimSatiri("Yaşlı balıkçı ağını çeker") + deyimGoruntu("Yaşlı balıkçı ağını çeker"), "");
+  assert.ok(deyimSatiri("Dut yemiş bülbül gibi susan, iki gözü iki çeşme, burnu havada gelin").length < 620);
+  assert.equal(kansizTer({ sahneler: [{ olay: "Adam düğümleri kan ter içinde çözer.", seslendirme: "Kan ter içinde kaldı!" }, { olay: "Kan ter içinde koşar." }] }).sahneler.map((x) => x.olay + (x.seslendirme || "")).join("|"), "Adam düğümleri ter içinde çözer.Kan ter içinde kaldı!|Ter içinde koşar.");
+});

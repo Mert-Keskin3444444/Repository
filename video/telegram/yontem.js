@@ -4,6 +4,7 @@
  * Video modeli de metindeki yanlışı aynen çizer. Her satır: konuda hepsi birlikte geçmesi gereken sözler, geçmemesi gereken söz (ya da null), işin doğrusu.
  * Tanınmayan konuda hiçbir şey yazılmaz.
  */
+import { deyimsiz } from "./deyim.js";
 // \p{L} sınıfının ilk derlenmesi 250 kalıpta 300 ms sürüyordu, botun yayını hız sınavında kaldı; yazı zaten küçük harfe çevrilip gelir, Türkçe harfler yeter.
 const HARF = "[a-zâçéğıîöşüû]";
 export const tamSoz = (x) => new RegExp(`(?<!${HARF})(?:${x.replaceAll("\\p{L}", HARF)})(?!${HARF})`, "u");
@@ -571,7 +572,7 @@ const HAVUZ_ISLERI = [
 const KISA = KISA_ISLER.map(derle), GERCEK = GERCEK_ISLER.map(derle), HAVUZ = HAVUZ_ISLERI.map(derle), bul = (liste, x) => liste.find(([sozler, yok]) => sozler.every((r) => r.test(x)) && !yok?.test(x))?.[2] || "";
 /** Konudaki yöntemin gerçekte nasıl durduğu (Türkçe, tek satır); tanınmıyorsa "". */
 export const yontemBilgisi = (konu) => {
-  const x = String(konu || "").slice(0, 400).toLocaleLowerCase("tr").trim();
+  const x = deyimsiz(konu).slice(0, 400).toLocaleLowerCase("tr").trim(); // "yılan hikâyesine dönen dava" yılan işi değildir
   const n = x.split(/\s+/).length; // gerçek olayların konusu on üç sözcük ve uzunu: "İlk otomobilini alan genç" 1888'e taşınmaz
   return (n >= 11 && bul(GERCEK, x)) || bul(YONTEMLER, x) || (n <= 12 ? bul(KISA, x) : "") || bul(HAVUZ, x);
 };
