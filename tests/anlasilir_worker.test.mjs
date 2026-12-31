@@ -1,7 +1,7 @@
 // Görüntü modeline giden metin tek okumada anlaşılır mı? Örnekler 31 Aralık 09:00 denemesinin (b5t229ac, "Kenan sel sularında") kendi metnidir.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { dolanEsya, tekBasina, kumesiz, sapindanTutan, tekKezOlcek, cocukKadraji, cozulenKosum, cuvalBezi, olmayanUcurum, olumsuzsuz, ucOzne, ustundenAlinan, ayagindaki, eldekiDurmaz, kaldirilanYuk, golgeKisi, kendiTasmasi, notsuz, havasizdaAcar, dostaVuran, kendiYani, adsizYavru, aletiElinde, boslukAdi, ustUcuElde, anlasilirSatiri, dogruKat, dusuncesiz, kayipEsya, kayissiz, kucaktaki, kurtarilmayan, olcusuz, renksiz, sadeEsya, sessiz, sozuBitir, suSeviyesi, tavanYukarida, tersineKurtaran, ulasilanEl, vurulanKarede, yerdekineSarilan, yeriDegisen, yerindekiAski } from "../video/telegram/anlasilir.js";
+import { ikiKezYanda, dolanEsya, tekBasina, kumesiz, sapindanTutan, tekKezOlcek, cocukKadraji, cozulenKosum, cuvalBezi, olmayanUcurum, olumsuzsuz, ucOzne, ustundenAlinan, ayagindaki, eldekiDurmaz, kaldirilanYuk, golgeKisi, kendiTasmasi, notsuz, havasizdaAcar, dostaVuran, kendiYani, adsizYavru, aletiElinde, boslukAdi, ustUcuElde, anlasilirSatiri, dogruKat, dusuncesiz, kayipEsya, kayissiz, kucaktaki, kurtarilmayan, olcusuz, renksiz, sadeEsya, sessiz, sozuBitir, suSeviyesi, tavanYukarida, tersineKurtaran, ulasilanEl, vurulanKarede, yerdekineSarilan, yeriDegisen, yerindekiAski } from "../video/telegram/anlasilir.js";
 import { hamleCekirdegi, HAMLELER, karisikKonu, YALIN_KONU } from "../video/telegram/konu.js";
 
 const ADAM = "A man in his mid-forties, lean and weathered, dark brown eyes, short graying hair, wearing a faded charcoal work shirt, dark denim trousers and scuffed brown leather work boots";
@@ -488,4 +488,11 @@ test("dolan çuvalın adı ve tarifi boş demez, dolana kadarki sahneler der; hi
   assert.deepEqual(y.nesne, { ad: "the flour sacks", tarif: "large coarse beige linen sacks, tied with string" });
   assert.deepEqual(y.sahneler.map((x) => x.prompt), [SAHNE[0], "He pushes the timber. The empty flour sacks lie in the shadows.", "He turns the wheel. The flour sacks now bulge with heavy grain."]);
   for (const p of [film(SAHNE.slice(0, 2), { nesne: { ad: "the empty flour sacks", tarif: "limp sacks" } }), film(["He runs.", "The bowl is full of milk."], { nesne: { ad: "the bowl", tarif: "a small bowl" } }), film(["He runs.", "The backpack lies open, his eyes brimming with tears."], { nesne: { ad: "the empty backpack", tarif: "a tan backpack, empty and slumped" } }), film("He runs.", { nesne: "the empty cup" })]) assert.equal(dolanEsya(p), p);
+});
+
+test("işi yazılan komşu aynı cümlede ikinci kez yanda durmaz; bir kez anılan ve başka cümledeki kalır", () => {
+  const EK = { ikinci: { ad: "the neighbor", tarif: "A sturdy man" }, ucuncu: { ad: "the second neighbor", tarif: "A slender man" } }, t = (x, ek = EK) => m(ikiKezYanda(film(x, ek)));
+  assert.equal(t("He turns the wheel, the second neighbor helping him pull the lever, the neighbor beside him, the second neighbor near them. Dust settles."), "He turns the wheel, the second neighbor helping him pull the lever, the neighbor beside him. Dust settles.");
+  for (const x of ["He turns the wheel, the neighbor beside him, the second neighbor near them.", "He waves at the neighbor. He turns, the neighbor beside him.", "He takes the neighbor's hat, the neighbor beside him."]) assert.equal(t(x), x);
+  assert.equal(t("He runs, the dog near him.", {}), "He runs, the dog near him.");
 });
