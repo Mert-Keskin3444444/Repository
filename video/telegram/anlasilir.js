@@ -846,9 +846,9 @@ export const yerindenKalkan = (ham) => KALKANLAR.reduce((p, [adi, kalkar]) => {
   return { ...p, dunya: maddesiz(p.dunya, yatan), sahneler: p.sahneler.map((x, i) => (typeof x?.prompt === "string" ? { ...x, prompt: yaz(x.prompt, i) } : x)) };
 }, ham);
 // "She hammers the thick hemp rope into the crack" (134. deneme): olay "tokmakla" diyor, elinde alet yok; model yumruğuyla vuran kadın çizer.
-const ALETSIZ_CAKAN = /^((?:[^.]{0,60}?,\s+)?(?:he|she)\s+(?:\w+ly\s+)?(?:hammers|pounds)\s+(?:the|a|an|his|her)\s+[^.;,]*?)(\s+(?:down\s+)?(?:into|between)\s+(?:the|a|an|his|her)\s)/i;
+const ALETSIZ_CAKAN = /^((?:[^.]{0,60}?,\s+)?(?:he|she)\s+(?:\w+ly\s+)?(?:hammers|pounds)\s+(?:the|a|an|his|her)\s+(?:(?!with\b)[\w'’-]+\s+){0,5}?(?:rope|hemp|cotton|oakum|fib(?:er|re)s?|cloth|wedges?|pegs?|plugs?|stakes?|posts?|poles?|nails?|planks?|boards?|dowels?|joints?|corks?|strips?|leather))(\s+(?:down\s+)?(?:into|between)\s+(?:the|a|an|his|her)\s)/i;
 export const tokmakla = (p) =>
-  !dolu(p) ? p : her(p, (m) => (/\b(?:mallet|hammer(?!s|ing|ed)|sledgehammer|stone|rock|fists?|mace|axe|palms?|knuckles)\b/i.test(m) ? m : cumleler(m).map((x) => x.replace(ALETSIZ_CAKAN, "$1 with a wooden mallet$2")).join(" ")));
+  !dolu(p) ? p : her(p, (m) => (/\b(?:mallet|hammer(?!s|ing|ed)|sledgehammer|stone|rock|fists?|mace|axe|palms?|knuckles)\b/i.test(m) ? m : cumleler(m).map((x) => x.replace(ALETSIZ_CAKAN, (_, bas, son) => `${bas} with a ${/nails?$/i.test(bas) ? "hammer" : "wooden mallet"}${son}`)).join(" ")));
 // "Palm-sized thickness" yazılan halat (134. deneme) kol kalınlığında çizilir, çatlağa sığmaz.
 export const ipKalinligi = (p) => (typeof p?.nesne?.tarif === "string" && /\b(?:rope|cord|twine|string|yarn|line)\s*$/i.test(String(p.nesne.ad || "")) ? { ...p, nesne: { ...p.nesne, tarif: p.nesne.tarif.replace(/\b(?:palm|hand|fist)-sized\s+(?:in\s+)?(?:thickness|diameter|width)\b/gi, "about as thick as a thumb").replace(/\b(?:in\s+)?arm-(?:long|length)\s+(?:segments|pieces|sections|lengths)\b/gi, "several paces long") } } : p); // dalın üstünden aşan halat "arm-long segments" değildir (135. deneme)
 // Dünya "The ocean lies on the left" derken sahne "The boat floats on the left, the ocean on the right" diyordu (134. deneme): deniz sahneden sahneye yer değiştirir. Yanı dünyayla çelişen cümle dünyaya uyar.

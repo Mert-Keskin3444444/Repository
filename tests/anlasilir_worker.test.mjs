@@ -965,7 +965,8 @@ test("suya inen kayık dünyada kumda ters yatmaz; ip tokmakla çakılır; deniz
   for (const p of [uc("She hammers.", "She sits by the boat.", "She sleeps."), uc(IT, IT, YUZ), uc("She hammers.", "She hauls the boat onto the dry sand.", "She rests."), uc("She hammers.", IT, YUZ, "A quiet harbor. The stone pier stands on the right.")]) assert.equal(yerindenKalkan(p), p);
   const cak = (t) => m(tokmakla(film(t)));
   assert.equal(cak("She hammers the thick rope into the deep crack of the boat, shoulders tensing."), "She hammers the thick rope with a wooden mallet into the deep crack of the boat, shoulders tensing.");
-  for (const t of ["She hammers the peg into the wall, the mallet heavy in her hand.", "He pounds the dough on the table.", "He pounds the stake into the soil with a stone.", "Her heart hammers in her chest."]) assert.equal(cak(t), t);
+  for (const t of ["She hammers the peg into the wall, the mallet heavy in her hand.", "He pounds the dough on the table.", "He pounds the dough into the wooden trough.", "He pounds the grain into the mortar.", "He pounds the stake into the soil with a stone.", "Her heart hammers in her chest."]) assert.equal(cak(t), t);
+  assert.equal(cak("He hammers the long iron nail into the beam."), "He hammers the long iron nail with a hammer into the beam.");
   const ip = (ad, tarif) => ipKalinligi(film("a", { nesne: { ad, tarif } })).nesne.tarif;
   assert.equal(ip("the thick hemp rope", "a tan hemp rope, palm-sized thickness"), "a tan hemp rope, about as thick as a thumb");
   assert.equal(ip("the stone", "a stone, palm-sized thickness"), "a stone, palm-sized thickness");
