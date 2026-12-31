@@ -141,3 +141,8 @@ test("yalnız yılları yazılan konu da kendi çağında geçer", () => {
   for (const konu of ["Osmanlı mutfağı açan genç şef", "Osmanlı tarzı kahve yapan barista", "Osmanlı torunu gururlu", "Osmanlı Mahallesi muhtarı", "1970'lerden kalma radyo konuşmaya başlıyor", "Eski İstanbul fotoğrafı çeken kız", "Selçuklu Üniversitesi'nde kaybolan kedi", "Selçuklu'da kaybolan köpek", "Frig vadisinde balon", "Sümerbank mağazası",
     "Göktürk mahallesinde yangın", "1974 model araba", "30'lu yaşlarda adam", "yetmişli yaşlarında bir dede", "50'lerinde bir balıkçı", "80'lerindeki nine", "olimpos plajında kaplumbağa", "Lidya adlı kız", "90'ların müziği çalan dede", "2000'lerde internet kafe"]) assert.equal(cagi(konu), null, konu);
 });
+
+test("bugünde geçen konu eski çağa taşınmaz: benzetme, gezi, makyaj, öğrenci", () => {
+  for (const konu of ["Pompei'yi gezen öğrenci", "Pompei'yi ziyaret eden aile", "piramitleri gezen aile", "Kleopatra makyajı yapan kız", "Wright kardeşler gibi uçak yapan çocuk", "Hezarfen gibi uçmak isteyen çocuk", "Titanik gibi batan gemi"]) assert.equal(cagYili(konu), null, konu);
+  for (const [konu, yil] of [["Kleopatra makyajını yapıyor", 0], ["firavun piramidi geziyor", 0], ["Pompei yanıyor", 79], ["Evliya Çelebi İstanbul'u geziyor", 1630], ["padişah İstanbul'u geziyor", 1600], ["Mimar Sinan öğrencisine ders veriyor", 1550], ["Osmanlı döneminde medrese öğrencisi", 1700], ["1970'lerde öğrenci yurdu", 1970], ["Wright kardeşler uçuyor", 1903]]) assert.equal(cagYili(konu), yil, konu);
+});
