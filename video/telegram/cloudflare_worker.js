@@ -2548,7 +2548,7 @@ const DEGER = [
 // Sahnede geçen eşya tariften düşerse yalnız o sahnede belirir, ötekilerde kaybolur.
 const ESYA = /\b(?:scarf|hat|cap|helmet|hood|bag|backpack|satchel|lantern|goggles|glasses|gloves|cape|cloak|belt|badge|necklace|pendant|staff|umbrella|bracelet|ring|collar)\b/gi;
 // "athletic build", "intense gaze": bu parçalar düşemediği için genç boksörün bütün giysisi düşüyordu (170. deneme, sınır bir sözcük aşılınca).
-const YAPISI = /^(?:and\s+|with\s+)?(?:an?\s+)?(?:[\w-]+\s+){0,3}(?:gaze|stare|expression|build|physique|frame|posture|stance|demeanou?r|look)[,;.]?$/i;
+const YAPISI = /^(?:and\s+|with\s+)?(?:an?\s+)?(?:[\w-]+\s+){0,3}(?:gaze|stare|expression|build|physique|(?:slender|slim|lean|lanky|athletic|muscular|stocky|wiry|frail)\s+frame|posture|stance|demeanou?r)[,;.]?$/i;
 function tarifKisalt(metin, sinir, nesne = "", sahneler = "") {
   if (kelimeSay(metin) <= sinir) return metin.replace(/[,;.\s]+$/, "");
   const cumleler = cumlele(metin);

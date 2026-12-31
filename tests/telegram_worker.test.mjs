@@ -4887,6 +4887,16 @@ test("Oto-Fabrika: kapanmakta olan pod senaryoyu almazsa yenisi açılır; RunPo
   assert.match(d.son().text, /1 video bekliyor[\s\S]*Pod: ⏳ Şu an boş H100 yok/);
 });
 
+test("tarif sığmayınca giysi değil beden sözü düşer, iki kişilik dövüşte vuran görünür (170. deneme)", async () => {
+  const { is } = await uret((p) => {
+    p.karakter = "A man in his late 50s, tall and lean with weathered skin, salt-and-pepper stubble, grey eyes, wearing a charcoal grey linen shirt, dark navy cotton trousers and worn brown leather boots; his single distinctive color is a deep ochre scarf wrapped loosely around his neck";
+    p.ikinci = { ad: "the young boxer", tarif: "A man in his early 20s, athletic build, short buzzed dark hair, intense gaze, wearing a white sleeveless cotton tank top and black athletic shorts." };
+    p.sahneler[1] = { ...p.sahneler[1], olay: "Genç boksör sert bir yumruk savururken antrenör yana kaçar.", prompt: "The trainer ducks sharply to the left from right to left toward the training ring. His eyes stay on the young boxer. Dust hangs in the pale light." };
+  }, "iki adam dövüşüyor");
+  assert.match(is.karakter, /leather boots, a deep ochre scarf wrapped loosely around his neck/);
+  assert.match(is.sahne_promptlari[1], /Second character: the young boxer, [^.]*short buzzed dark hair, wearing a white sleeveless cotton tank top and black athletic shorts/);
+  assert.match(is.sahne_promptlari[1], /ducks sharply to the left toward the training ring\. The young boxer throws one straight punch/);
+});
 test("Oto-Fabrika yazarı iki kez kesilirse yalnız pod bekleyen Mert'e söylenir", async () => {
   for (const [ac, soyler] of [[true, true], [undefined, false]]) {
     const b = nesneli({ kv: { otofabrika_mode: "on", otofabrika_kalan: "2" }, groq: () => paket(3) });
