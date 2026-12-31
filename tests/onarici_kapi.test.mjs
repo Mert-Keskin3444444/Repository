@@ -369,6 +369,12 @@ test("yamanın yazılışındaki küçük kusur işi yakmaz: atlanan satır, unu
   const bul = "<<<<<<< BUL  \n  const isler = [];  \n  const vakti = plan.filter((p) => p.ts);  \n", koy = "  const isler = [];  \n  const vakti = (plan || []).filter((p) => p.ts);  \n>>>>>>> KOY  ";
   assert.equal(sonu(uygula(`${bul}=======  \n${koy}`)), beklenen);
   assert.equal(sonu(uygula(`${bul}>>>>>>> KOY  \n<<<<<<< KOY  \n${koy}`)), beklenen);
+  // 31 Aralık 2026: "kuyrukta dakikası da yazsın" isteğinin kodu doğruydu, bitiş çizgisi eski satırların altına çekildiği için üç kez okunamadı.
+  const cizgi = `${bul}>>>>>>> KOY  \n`, yeni = koy.replace(/>>>>>>> KOY.*$/, "");
+  for (const son of ["", ">>>>>>> KOY", "\nDENEME: {\"dokun\":\"/rapor\"}\nBEKLENEN: x", "```\nDENEME: x"]) assert.equal(sonu(uygula(`${cizgi}${yeni}${son}`)), beklenen, son);
+  for (const ara of ["=======\n", "\n=======\n<<<<<<< KOY\n"]) assert.equal(sonu(uygula(`${cizgi}${ara}${koy}`)), beklenen, ara);
+  assert.match(uygula(`${cizgi}Bu satırlar artık boş listede de çalışır.\n`).hata, /okunamadı/); // açıklama kod sanılmaz
+  assert.equal(yamaOku(`DOSYA: panel.js\n${bul}=======\n${koy}\n${yeni}`).length, 1); // tamam olan bloğun ardındaki yineleme ikinci yama olmaz
   // Atlanan yorum yerinde kalır; iki yerde olan satır, yanındaki tek satırdan bulunur.
   const iki = "<<<<<<< BUL\nconst vakti = plan.filter((p) => p.ts);\nconst n = u.ad;\nisler.push(n);\n=======\nconst vakti = plan.filter((p) => p.ts);\n";
   assert.equal(sonu(uygula(`${iki}const n = u?.ad || "";\nisler.push(n);\n>>>>>>> KOY`)), kod.replace("const n = u.ad;", 'const n = u?.ad || "";'));
