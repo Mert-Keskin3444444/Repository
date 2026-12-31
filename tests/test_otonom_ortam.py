@@ -590,3 +590,23 @@ def test_kovan_tasinirken_film_boyunca_vizildar():
     assert o.plan(p) == [[("kus", False, 0.0), ("ari", False, 0.0)]] * 3             # kuşların düzeyi değişmez, vızıltı eklenir
     assert o.plan([x.replace("The dusty farm path", "At night, the farm path") for x in p]) == [[("gece", False, 0.0)]] * 3
     assert not any("ari" in [a for a, _, _ in v] for v in o.plan([x.replace("He opens the lid", "Rain falls. He opens the lid") for x in p])[2:])
+
+
+@pytest.mark.parametrize("yer,icerde", [
+    ("Inside the narrow alley, wet walls.", False), ("Inside the dark city street", False), ("Inside the walled courtyard of the palace.", False),
+    ("Inside the courtyard house.", True), ("Inside the street cafe.", True), ("Inside the secret passage.", True), ("Inside the covered alley.", True), ("Inside a school hall.", True)])
+def test_sokagin_ici_acik_havadir(yer, icerde):
+    assert o._icerde(yer) == icerde
+
+
+def test_eski_kentte_gecide_giren_kahramanin_ardinda_meydanin_sesi_surer():
+    """yerel_73: avcı eski kentin meydanında koşuyor, tilkiyi dar geçitte buluyor. Kuş sesi yalnız ilk sahnede vardı."""
+    k = "A man in his late 40s, sturdy build, wearing a brown wool coat and heavy leather boots."
+    yer = "The historical city square with uneven cobblestone pavement. The narrow stone passage lies on the left, the ancient limestone walls stand on the right."
+    stil = "Real live-action drama film frame, 50mm lens."
+    p = [f"{k} {yer} He runs across the cobblestones toward the narrow passage. {stil}",
+         f"{k} Inside the narrow stone passage. He kneels beside the trapped fox. {stil}",
+         f"{k} {yer} He pulls the fox toward the light. The light catches the floating dust motes in the air, his scarf flying behind him. {stil}"]
+    assert o.plan(p) == [[("kent", False, o.HAFIF_DB)]] * 3
+    assert o.plan([p[0], p[1].replace("narrow stone passage", "secret passage"), p[2]])[1] == []
+    assert o.plan([x.replace("historical city square", "ruined ancient city square") for x in p]) == [[]] * 3            # yıkıntının sesi yok
