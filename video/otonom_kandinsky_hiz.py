@@ -4,9 +4,11 @@ Kandinsky'nin metin modeli (16 GB) her parçada ağ diskinden yeniden yükleniyo
 bütün metinler model bir kez yüklenmişken kodlanır; hesap değişmez. Kandinsky'nin sabitlenmiş sürümüne göre yazıldı
 (runpod/kandinsky_kurulum.sh).
 
-Denendi, konmadı: çizim ağını (33 GB) parçalar arasında kartta tutmak. Taşıması zaten birkaç saniye; kartta kalınca kareleri çözen
-ağa yer kalmıyor, çözme 105 sn'ye çıkıyor ve görüntü değişiyor."""
+Çizim ağı (33 GB) parçalar arasında yalnız bol kartta (H100, 80 GB) kalır. A40'ta denendi, konmadı: kareleri çözen ağa yer kalmıyor, kareyi
+parça parça çözünce iş 105 sn'ye çıkıyor ve görüntü değişiyordu. 80 GB'ta ~44 GB boş kalır, kare yine tek parça çözülür (sınır ~14 GB)."""
 from __future__ import annotations
+
+KARTTA_KALAN = ("dit", "vae", "audio_vae", "vocoder")
 
 
 def metinleri_kodla(pipe, metinler: list[str]) -> bool:
@@ -38,10 +40,11 @@ def metinleri_kodla(pipe, metinler: list[str]) -> bool:
     return True
 
 
-def geri_yazma(pipe) -> bool:
+def geri_yazma(pipe, kartta_kal: bool = False) -> bool:
     """Çizim ağının ağırlıkları (33 GB) diskteki dosyadan eşlenir; bellek dolunca sistem o sayfaları atar. Kandinsky parça bitince ağı
     karttan belleğe geri yazıyor, eşlenmiş dosya atılamayan 33 GB'a dönüyordu: 44 GB'lık podda ilk parçanın sonunda program öldürüldü
-    (25 Aralık 2026). Çizim ağırlıkları değiştirmez, bu yüzden geri yazmak yerine baştaki asılları takılır. Dönerse True: takılacak."""
+    (25 Aralık 2026). Çizim ağırlıkları değiştirmez, bu yüzden geri yazmak yerine baştaki asılları takılır. Dönerse True: takılacak.
+    kartta_kal: karta bir kez geçen ağlar iş bitene kadar orada kalır, ağırlıklar her parçada yeniden taşınmaz; hesap değişmez."""
     import torch
 
     try:
@@ -55,6 +58,8 @@ def geri_yazma(pipe) -> bool:
         return False
 
     def release(*adlar):
+        if kartta_kal:                      # metin modeli yine bırakılır: sonraki işi yok, 16 GB tutar
+            adlar = tuple(ad for ad in adlar if ad not in KARTTA_KALAN)
         if "dit" in adlar and "dit" in kartta:
             torch.cuda.synchronize()        # kart son adımı bitirmeden ağırlıkların yeri boşalmasın
             yerler = {**dict(ag.named_parameters(remove_duplicate=False)), **dict(ag.named_buffers(remove_duplicate=False))}
