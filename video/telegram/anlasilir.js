@@ -184,7 +184,7 @@ export const aletiElinde = (p) => {
   return her(p, (m, i) => (anan[i] || !anan.slice(0, i).some(Boolean) || !ALETSIZ.test(m) ? m : m.replace(/^([^.]*)\./, `$1, ${ad} in both hands.`)));
 };
 // "The wooden ceiling stands on the right": tavanın sağı solu olmaz, model sağa duvar gibi dikiyor. "The horizon lies on the left" (86. deneme), "the court floor" da öyle; kırık zemin yerini söyler.
-const TAVAN_YANDA = /(^|[;,.]\s*)(?:and\s+)?the\s+(?:(?!(?:broken|cracked|collapsed|flooded|sunken)\b)[\w-]+\s+){0,2}?(?:ceiling|sky|horizon|ground|floor)\s+(?:stands?|lies|sits|rests?|is)\s+on\s+the\s+(?:left|right)(?:\s+side)?\s*(?=[,;.]|$)/gi;
+const TAVAN_YANDA = /(^|[;,.]\s*)(?:and\s+)?the\s+(?:(?!(?:broken|cracked|collapsed|flooded|sunken)\b)[\w-]+\s+){0,2}?(?:ceiling|rafters|sky|horizon|ground|floor)\s+(?:stands?|lies|sits|rests?|is)\s+on\s+the\s+(?:left|right)(?:\s+side)?\s*(?=[,;.]|$)/gi;
 export const tavanYukarida = (p) => {
   const sil = (x) => { const y = String(x).replace(TAVAN_YANDA, (_, b) => (b.trim() === "." ? "." : "")).replace(/([.;,])\s*(?=[.;,])/g, "").replace(/^[\s,;.]+/, "").replace(/(^|[.!?]\s+)([a-z])/g, (_, b, h) => b + h.toUpperCase()); return y === x ? x : y; };
   if (!dolu(p)) return p;
