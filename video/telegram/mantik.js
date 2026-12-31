@@ -730,7 +730,7 @@ export function ipucuGorunmeyen(ipucu, olay, gorunen, nesneAdi = "", filmde = ""
 const EL_ALETI = [
   ["kür(?:ek|eğiy)", "shovel", "spade|oars?|paddles?"], ["çekiç|çekiciy", "hammer", "mallet|sledge\\w*"], ["testerey?|testeresiy", "saw", "saws|sawing|\\w*saw"], ["balta|baltası", "axe", "ax|hatchet"], ["iğne|iğnesi", "needle", "needles|hook"],
   ["bıça[kğ]|bıçağıy", "knife", "blade|dagger"], ["makas|makasıy", "scissors", "shears"], ["fırça|fırçası", "brush", "\\w*brush\\w*"], ["süpürge|süpürgesi", "broom", "brush"], ["tırmı[kğ]|tırmığıy", "rake", "rakes"], ["keski|keskisi", "chisel", "chisels"],
-  ["levye", "crowbar", "bar|lever|rod"], ["baston|bastonuy", "cane", "stick|staff"], ["değne[kğ]|değneğiy", "staff", "stick|cane|crook|pole|rod"], ["sopa|sopası", "stick", "sticks|bat|staff|pole|rod|bar|branch|cane"], ["merdiven", "ladder", "ladders|stairs?|steps|stairway|staircase"],
+  ["fener(?!bahçe)|feneriy?", "lantern", "flashlights?|torch(?:es)?|lamps?|beam"], ["levye", "crowbar", "bar|lever|rod"], ["baston|bastonuy", "cane", "stick|staff"], ["değne[kğ]|değneğiy", "staff", "stick|cane|crook|pole|rod"], ["sopa|sopası", "stick", "sticks|bat|staff|pole|rod|bar|branch|cane"], ["merdiven", "ladder", "ladders|stairs?|steps|stairway|staircase"],
 ].map(([tr, ad, benzeri]) => [new RegExp(`(?<!\\p{L})(?:${tr})(?:y?l[ae]|\\s+ile)(?!\\p{L})`, "u"), new RegExp(`\\b(?:${ad}s?|${benzeri})\\b`, "i"), ad]);
 export function aletiGorunmeyen(olay, gorunen, dunya = "") {
   const o = kucuk(olay), bul = !ORADA_YOK.test(o) && !/\bclose-?up\b/i.test(gorunen) && EL_ALETI.find(([tr, en]) => tr.test(o) && !en.test(gorunen));

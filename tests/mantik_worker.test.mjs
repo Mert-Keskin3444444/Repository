@@ -958,9 +958,10 @@ test("olayda aletle yapılan iş prompt'ta aletsiz kalmaz: iğnesiz dikiş, bast
     ["Yorgun balıkçı yırtık ağın düğümlerini titizlikle iğneyle birleştirir.", "He hunches over the rocks, pulling a tangled net toward his chest.", "the needle"],
     ["Yaşlı piyanist bastonuyla karlı meydanda yürür.", "He walks across the snowy square.", "the cane"],
     ["Küreğiyle karı kenara atar.", "He clears the snow.", "the shovel"], ["Çocuk paslı bir sopa ile topa vurur.", "He strikes the ball.", "the stick"], ["Bileziği çekiçle çakar.", "He strikes the bracelet.", "the hammer"],
+    ["Dedektif elindeki fenerle yerdeki izleri takip eder.", "He walks through the heavy rain toward the corner.", "the lantern"],
   ]) assert.equal(aletiGorunmeyen(olay, prompt), alet, olay);
   for (const [olay, prompt, dunya] of [
-    ["Bileziği çekiçle çakar.", "He strikes the bracelet with a mallet."], ["Ağı iğneyle diker.", "He leans in. Close-up of the face."], ["İğneleyici sözlerle güler.", "He laughs."], ["Kürek çeker.", "He leans back."], ["Kalası testereyle keser.", "He is sawing the plank."],
+    ["Bileziği çekiçle çakar.", "He strikes the bracelet with a mallet."], ["Ağı iğneyle diker.", "He leans in. Close-up of the face."], ["İğneleyici sözlerle güler.", "He laughs."], ["Kürek çeker.", "He leans back."], ["Madenci feneriyle duvarı aydınlatır.", "The beam of his flashlight sweeps the wall."], ["Kalası testereyle keser.", "He is sawing the plank."],
     ["Çekici yere bırakır.", "He bends down."], ["Baltayla kapıyı kıramaz, baltayı arar.", "He pushes the door."], ["Merdivenle çatıya çıkar.", "He climbs up.", "A yard with a wooden ladder on the left"],
   ]) assert.equal(aletiGorunmeyen(olay, prompt, dunya), "", olay);
 });
