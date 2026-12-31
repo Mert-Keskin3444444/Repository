@@ -1641,7 +1641,9 @@ test("olayda geçen hayvan kareye yeriyle girer; sesi, izi, kabı, heykeli ya da
   assert.match(y("Gözlemci savanadaki çitaya bakarken gökyüzünde bir karaltı belirir.", "He lowers the binoculars."), /cheetah [^.]* is in plain sight out on the open plain/);
   assert.match(y("İki arkeolog sütunu iterken köpekleri yanlarında bekler.", "He and the second archaeologist push the column."), /stays close beside them/);
   const DUZ = (olay, m = "He walks on.", ek = {}) => assert.equal(y(olay, m, ek), `${m} Rain falls. ${CEKIM}`, olay);
-  for (const o of ["Adam köpeğin mama kabını görür.", "Çocuk köpek heykelinin yanında durur.", "Balıkçı kedi gibi sessizce yürür.", "Yunus sahile koşar.", "Kaptan Aslan dümeni çevirir.", "Adam atkısını çözüp atar.", "Terzi ipliği keser, iğneyi atılan kumaşa saplar.", "Elif fileden geçen topa bakar.", "Kralın önündeki sepetin içinde koyun, ördek ve horoz hareket eder.", "Çoban oyuncak köpeği cebine koyar.", "Kadın kuş sesine uyanır.", "Çocuk at arabasına biner.", "Adam kendini ayırmaya çalışır."]) DUZ(o);
+  for (const o of ["Adam köpeğin mama kabını görür.", "Adam deve kuşu yumurtasını taşır.", "Kasap kuzu etini keser.", "Çocuk tavuk çorbasını içer.", "Usta ata yadigârı saati kurar.", "Pilot kuş bakışı köye bakar.", "Çiftçi fare tuzağını kurar.", "Adam karga tulumba taşınır.", "Demirci at nalını döver.", "Çocuk köpek heykelinin yanında durur.", "Balıkçı kedi gibi sessizce yürür.", "Yunus sahile koşar.", "Kaptan Aslan dümeni çevirir.", "Adam atkısını çözüp atar.", "Terzi ipliği keser, iğneyi atılan kumaşa saplar.", "Elif fileden geçen topa bakar.", "Kralın önündeki sepetin içinde koyun, ördek ve horoz hareket eder.", "Çoban oyuncak köpeği cebine koyar.", "Kadın kuş sesine uyanır.", "Çocuk at arabasına biner.", "Adam kendini ayırmaya çalışır."]) DUZ(o);
+  assert.match(y("Genç adam ata doğru koşar.", "He runs."), /horse/);
+  assert.match(y("Çoban deve kervanını bekler.", "He waits."), /camel/);
   DUZ("Adam köpeği okşar.", "He strokes the dog.");
   DUZ("Adam köpeği okşar.", "He strokes the wet animal.");
 });
@@ -1687,4 +1689,6 @@ test("yerinden kıpırdamayan adama 'neden durmadı' diye sorulmaz (194. deneme)
   const h = (olay) => durmayanSoru({ sahneler: [{ olay: "x", seslendirme: "Diyojen neden durmadı?" }, { olay, seslendirme: "y" }] }).sahneler[0].seslendirme;
   assert.equal(h("Diyojen, yerinden hiç kıpırdamadan başını kaldırır."), "Diyojen neden yerinden bile kalkmadı?");
   assert.equal(h("Diyojen koşar."), "Diyojen neden durmadı?");
+  const tren = { sahneler: [{ olay: "Tren geçer.", seslendirme: "Tren neden durmadı?" }, { olay: "Adam yerinden kıpırdamadan yatar.", seslendirme: "y" }] };
+  assert.equal(durmayanSoru(tren), tren);
 });
