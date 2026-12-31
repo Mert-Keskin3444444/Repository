@@ -410,6 +410,7 @@ test("çiftin ilki kahramandır, zamirle anılır; ikincisi yalnız finalde gör
   const acilis = (is, soz = "Savaşçılar sandığa ulaşmak için her şeyi göze aldı!") => { const y = p([is, ...isler.slice(1)], { sahneler: [is, ...isler.slice(1)].map((prompt, i) => ({ seslendirme: i ? "Savaşçılar gölgeden hızla geri çekildi!" : soz, prompt: `${prompt}. The torch flame bends in the hot wind. Medium wide shot, 35mm lens.`, yer: "", ara: "" })) }); return y.sahneler[0].prompt; };
   assert.match(acilis("He crawls through the narrow gap, legs pushing through the dust"), /He and the second warrior crawl through the narrow gap/);
   assert.match(acilis("Soaked, he carries the rope toward the chest, shoulders heaving"), /he and the second warrior carry the rope toward/i);
+  for (const [is, yalin] of [["pushes", "push"], ["crouches", "crouch"], ["rushes", "rush"], ["marches", "march"], ["dashes", "dash"], ["races", "race"], ["struggles", "struggle"], ["hurries", "hurry"], ["rides", "ride"], ["digs", "dig"]]) assert.match(acilis(`He ${is} across the dusty plaza, shoulders heaving`), new RegExp(`He and the second warrior ${yalin} across`), is);
   assert.match(acilis("He crawls through the narrow gap, legs pushing through the dust", "Savaşçılardan biri sandığa tek başına sürünüyordu!"), /\. He crawls through/);
   const TEK = 'iki savaşçı yalnız bir sahnede birlikte; bu sahnede de "the second warrior" kahramanla aynı işi yan yana yapsın';
   assert.deepEqual(a.nerede[TEK], [{ no: 1, soz: "" }]);

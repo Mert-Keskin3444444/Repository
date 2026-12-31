@@ -1499,7 +1499,7 @@ const ciftAcilisi = (p) => {
   if (!ikinci || !ciftAdi(p.kurgu?.kahraman) || p.sahneler.length < 3 || typeof ilk?.prompt !== "string" || konusanMi(ilk.konusan)) return p;
   // Yanında zaten öteki yan kişi (kurt) varsa kare üç kişilik olur, açılış öyle kalır.
   if (adlar.some((x) => new RegExp(`\\b${x.split(/\s+/).at(-1)}\\b`, "i").test(ilk.prompt)) || /\b(?:second|other|they|them|their|both|alone)\b/i.test(cumlele(ilk.prompt)[0]) || /(?<!\p{L})(?:biri|birisi|yalnız|tek başına|kendi başına)(?!\p{L})/u.test(tekSatir(ilk.seslendirme).toLocaleLowerCase("tr"))) return p;
-  const prompt = ilk.prompt.replace(CIFT_ISI, (_, kim, is) => `${kim} and the ${ikinci.replace(/^(?:the|an?)\s+/i, "")} ${is.replace(/i$/, "y")}`);
+  const prompt = ilk.prompt.replace(CIFT_ISI, (_, kim, is) => `${kim} and the ${ikinci.replace(/^(?:the|an?)\s+/i, "")} ${is.replace(/i$/, "y").replace(/(ch|sh|ss)e$/i, "$1")}`);
   return prompt === ilk.prompt ? p : { ...p, sahneler: [{ ...ilk, prompt }, ...p.sahneler.slice(1)] };
 };
 // "the second boy" adının tarifi "a seven-year-old girl": sahnede oğlan, künyede kız yazınca çocuk her karede başka çizilir. Görünüşü tarif söyler, ad ona uyar.
