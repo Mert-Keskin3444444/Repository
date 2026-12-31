@@ -124,6 +124,8 @@ test("çağ dışı eşyanın tekili tekil kalır, tanımlığı düzelir, yer v
     ["An asphalt road leads to the gate.", "A packed dirt road leads to the gate."], ["A light bulb glows.", "An oil lamp glows."], ["The light bulbs glow.", "The oil lamps glow."], ["He eats a tomato and an old apple.", "He eats an onion and an old apple."],
     ["A modern oven stands there.", "An oven stands there."], ["He grips the ship's steering wheel.", "He grips the ship's wooden tiller."], ["His zipper is open.", "His row of buttons is open."],
   ]) assert.equal(cevir(a).sahneler[0].prompt, b);
+  assert.equal(cevir("A smartphone lies beside the flat-screen TV under an LED light.", "1970'lerde bir öğrenci evi").sahneler[0].prompt, "A corded telephone lies beside the boxy tube television under a light bulb.");
+  assert.equal(cagDisiSoz("90'larda mahalle maçı", ["Akıllı telefonuyla gol çeker."]), "akıllı telefonuyla");
   assert.equal(cevir("He grips the steering wheel.", "Titanik batıyor").sahneler[0].prompt, "He grips the steering wheel.");
   const p = cagaUygun({ karakter: "A woman", dunya: "A dirt road. The car stands on the left.", sahneler: [{ yer: "Elsewhere, on a modern asphalt street", prompt: "She waits." }] }, BENZ);
   assert.equal(p.sahneler[0].yer, "Elsewhere, on a packed dirt street");

@@ -173,7 +173,7 @@ export const cagi = (konu) => {
 const ESKI_CAG = [[/tunç çağı|taş devri|eski (?:mısır|roma)|mö \d|antik/, 0], [/viking|ortaçağ/, 1000], [/bozkırı/, 1200], [/round white turban/, 1300], [/kaftan|eski japonya|sarıklı/, 1600], [/eski (?:anadolu|istanbul|bir avrupa)|wicker basket/, 1800], [/dönemin kalın yün üniforması/, 1940]];
 // Çağında henüz olmayan şey, Türkçe metinde: icat edildiği ya da o topraklara geldiği yıl. Domates, patates, mısır Amerika'dan sonra gelir; "Mısır" ülkesi ve "mısır" bitkisi yalnız "mısır tarlası, koçanı" ile ayrılır.
 const ICATLAR = [
-  [1985, "cep telefon\\p{L}*|akıllı telefon\\p{L}*|internet\\p{L}*"], [1950, "bilgisayar\\p{L}*|naylon\\p{L}*"], [1935, "televizyon\\p{L}*"], [1920, "radyo\\p{L}*"], [1903, "uça[kğ](?!urtma)\\p{L}*|helikopter\\p{L}*"], [1900, "otobüs\\p{L}*"],
+  [2007, "akıllı telefon\\p{L}*|drone\\p{L}*|sosyal medya\\p{L}*"], [1994, "cep telefon\\p{L}*|internet\\p{L}*"], [1950, "bilgisayar\\p{L}*|naylon\\p{L}*"], [1935, "televizyon\\p{L}*"], [1920, "radyo\\p{L}*"], [1903, "uça[kğ](?!urtma)\\p{L}*|helikopter\\p{L}*"], [1900, "otobüs\\p{L}*"],
   [1886, "otomobil\\p{L}*|kamyon\\p{L}*|motosiklet\\p{L}*"], [1882, "ampul\\p{L}*|elektri[kğ]\\p{L}*"], [1878, "telefon\\p{L}*"], [1840, "fotoğraf\\p{L}*|kamera\\p{L}*"], [1827, "kibrit\\p{L}*"], [1817, "bisiklet\\p{L}*"], [1825, "tren(?:in|i|e|de|den|le|ler\\p{L}*)?|lokomotif\\p{L}*"], [1783, "(?:sıcak\\s+hava|uçan)\\s+balon\\p{L}*"],
   [1608, "dürbün\\p{L}*|teleskop\\p{L}*"], [1550, "domates\\p{L}*|patates\\p{L}*|mısır\\s+(?:tarla|koçan|ekme|taneler)\\p{L}*|çikolata\\p{L}*|tütün\\p{L}*"], [1530, "tabanca\\p{L}*|tüfe[kğ]\\p{L}*"], [1290, "gözlü[kğ]\\p{L}*"], [1250, "barut\\p{L}*|top\\s+(?:atış|mermi|gülle)\\p{L}*"],
 ].map(([y, r]) => [y, new RegExp(`(?<!\\p{L})(?:${r})(?!\\p{L})`, "u")]);
@@ -194,6 +194,7 @@ const hamYil = (konu) => {
 // "Eczane poşetindeki şişe" (180. deneme, 1888): çağında olmayan eşya kareye girerse film inandırıcılığını yitirir. Her satır: eşyanın yaygınlaştığı yıl, adı, o çağdaki karşılığı.
 // Çoğul eki korunur: "a light bulb" tek lambadır, "light bulbs" lambalardır.
 const CAG_DISI = [
+  [2007, /\b(?:smartphone|(?:cell|mobile)\s?phone)(s?)\b/gi, "corded telephone$1"], [2000, /\b(?:flat-?\s?screen\s+(?:tv|television|monitor)|flat-?\s?screen)(s?)\b/gi, "boxy tube television$1"], [2000, /\bLED\s+(?:light|lamp|strip)(s?)\b/g, "light bulb$1"], [1990, /\blaptop(s?)\b/gi, "typewriter$1"], [1950, /\b(?:television|tv)\s+set(s?)\b|\btelevisions?\b/gi, "wooden radio"],
   [1950, /\b(?:plastic|nylon|polyester)\s+(?:shopping\s+)?bag(s?)\b/gi, "woven basket$1"], [1950, /\b(?:plastic|nylon|polyester|vinyl)\s+(?=bottles?\b)/gi, "glass "], [1950, /\b(?:plastic|vinyl)\b/gi, "wooden"], [1950, /\b(?:nylon|polyester)\b/gi, "linen"],
   [1550, /\btomato(?:es)\b/gi, "onions"], [1550, /\btomato\b/gi, "onion"], [1550, /\bpotato(?:es)\b/gi, "turnips"], [1550, /\bpotato\b/gi, "turnip"], [1550, /\bcorn\s?(?=(?:field|stalk)s?\b)/gi, "wheat "],
   [1950, /\b(?:jeans|denim\s+(?:trousers|pants))\b/gi, "wool trousers"], [1950, /\b(?:t-?shirt|hoodie|sweatshirt)(s?)\b/gi, "linen shirt$1"], [1950, /\b(?:sneakers|trainers|running\s+shoes)\b/gi, "leather shoes"], [1950, /\bbaseball\s+cap(s?)\b/gi, "cloth cap$1"], [1950, /\bbackpack(s?)\b/gi, "cloth sack$1"],
@@ -202,7 +203,7 @@ const CAG_DISI = [
 ];
 const MODERN = /\bmodern\s+(?=[a-z])/gi, ARABA_KOLU = /\bsteering\s+wheel\b/gi;
 // Yeni sözün başına im konur: "An asphalt road" "A packed dirt road", "a tomato" "an onion" olur; başka hiçbir "a", "an" değişmez.
-const IM = "\u0001", imle = (t, r, z) => t.replace(r, (w, ...n) => { const y = z.replace("$1", typeof n[0] === "string" ? n[0] : ""); return IM + (/^[A-Z]/.test(w) && y ? y[0].toUpperCase() + y.slice(1) : y); });
+const IM = "\u0001", imle = (t, r, z) => t.replace(r, (w, ...n) => { const y = z.replace("$1", typeof n[0] === "string" ? n[0] : ""); return IM + (/^[A-Z][a-z]/.test(w) && y ? y[0].toUpperCase() + y.slice(1) : y); });
 const imsiz = (t) => t.replace(new RegExp(`\\b([Aa])n?(\\s+)${IM}+([a-z])`, "g"), (_, a, b, h) => `${a}${/[aeiou]/.test(h) ? "n" : ""}${b}${h}`).replaceAll(IM, "");
 const cagaCevir = (x, yil, arabali) => (typeof x !== "string" ? x : imsiz([...(yil < 1950 ? [[0, MODERN, ""]] : []), ...(arabali ? [[0, ARABA_KOLU, "upright steering crank"]] : []), ...CAG_DISI.filter(([y]) => yil < y)].reduce((t, [, r, z]) => imle(t, r, z), x)));
 // 1888 filminde otomobil bir sahnede "three-wheeled vehicle", ötekinde "the machine" idi: her sahnede başka araba çizilir, ilk sahnede yalnız kadının yüzü görünürdü.
