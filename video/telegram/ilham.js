@@ -7,7 +7,7 @@
  * Kayıt: ilham { kanallar: [{ id, ad, liste }], eklendi, kapali, denendi, ts: son ölçüm, sonuc: { kanal, video, patlayan: [{ id, ad, kat, kanal }], ders: [söz], sure: [patlayan, öteki], k: fikirlerin wiz kaydı } }.
  */
 import { fikirEkle } from "./fikir.js";
-import { karistir } from "./konu.js";
+import { karistir, YALIN_KONU } from "./konu.js";
 import { konusmali, konusurMu } from "./konusma.js";
 import { ANA, ciz, dugme, e, ist, kisa, parcala, tarih, yt } from "./panel.js";
 import { tarzAdaylari, TURLER } from "./tarz.js";
@@ -163,7 +163,7 @@ async function fikirYaz(o, yapilar, basliklar) {
     const d = [];
     for (const f of Array.isArray(x?.fikirler) ? x.fikirler : []) {
       const fikir = a.tekSatir(f?.fikir).slice(0, 300), tarz = a.tekSatir(f?.tarz).toLowerCase();
-      if (fikir.split(" ").length >= 8 && !hassasMi(fikir) && a.konuYeni(hafiza.dizin, fikir) && !benzeyen(fikir, basliklar) && !d.some((y) => y.fikir === fikir)) d.push({ fikir, tarz: Object.hasOwn(a.TARZLAR, tarz) && uyar(tarz) ? tarz : "" });
+      if (fikir.split(" ").length >= 5 && !hassasMi(fikir) && a.konuYeni(hafiza.dizin, fikir) && !benzeyen(fikir, basliklar) && !d.some((y) => y.fikir === fikir)) d.push({ fikir, tarz: Object.hasOwn(a.TARZLAR, tarz) && uyar(tarz) ? tarz : "" });
     }
     return d.length ? d.slice(0, FIKIR) : null;
   };
@@ -172,7 +172,7 @@ async function fikirYaz(o, yapilar, basliklar) {
     "Milyonlarca izlenen kısa videoların yaratıcı yönetmenisin. Kimseyi taklit etmezsin, klişe fikir vermezsin; Türkçen kusursuz ve doğaldır. SADECE geçerli JSON döndür.",
     `Bugün ${bugun()}. Aşağıdaki her yapı için bir tane, toplam ${yapilar.length} özgün, kurmaca kısa video fikri bul. Yapı yalnız iskelettir; kahramanı, yeri ve olayı sen kur:\n` +
       yapilar.map((y, i) => `${i + 1}. ${Object.entries(y).map(([alan, v]) => `${ALAN[alan]}: ${alan === "tur" ? TURLER[v].yon : YAPI[alan][v]}`).join("; ")}`).join("\n") +
-      "\n\nHer fikir 15-30 kelimelik tek Türkçe cümle: belirli bir kahraman, belirli bir mekân ve günün vakti, somut amaç, görünür engel, sonunu merak ettiren dönüm. " +
+      "\n\nHer fikir " + YALIN_KONU + ". " +
       "Gerçek kişi, marka, telifli karakter, uydurma bilgi ve ekranda okunması gereken yazı olmasın. Hareketler gerçek bedenle ve gerçek fizikle yapılabilsin (yalnız masal ve animasyonda olağanüstülük olur). Fikirler birbirine benzemesin.\n" +
       `${a.konuTarifi(ayar).olcu}\nTarzlar:\n${tarzlar.map(([k, t]) => `- ${k}: ${t.yon}`).join("\n")}\n` +
       `Şu eski konulara benzemesin:\n${hafiza.gecmis.slice(-15).join("\n") || "-"}\n\nJSON: {"fikirler":[{"fikir":"...","tarz":"tarz anahtarı"}]}`,

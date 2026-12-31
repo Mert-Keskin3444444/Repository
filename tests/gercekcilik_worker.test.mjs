@@ -395,6 +395,10 @@ test("tek yanlı ayrıntının yanı yazılır, yüz ifadesi tarifte donmaz, ge�
   // "The shivering boy" battaniyenin altında ısındığı finalde de titrer çizilir; yaralı kişinin sargısı kalır.
   assert.match(kosu(KOSUCU, { ...RAKIP, ad: "the shivering rival" }).metin, /Second character: the rival, /);
   assert.match(kosu(KOSUCU, { ...RAKIP, ad: "the wounded rival" }).metin, /Second character: the wounded rival, /);
+  // Yalnız eşyası görünen kişi sahnede değildir, tarifi onu kahramanın yanına çizdirir; elini uzatan ise görünür.
+  const izi = (x) => yaz(KOSUCU, "Genç koşucu rakibini geçiyor", { ikinci: { ...RAKIP, ad: "the rival" }, sahneler: [x, "The rival runs beside him, shoulders tense. He pushes ahead", "He raises both arms at the finish line"].map((y) => ({ yer: "", ara: "", seslendirme: "Genç koşucu yağmurda durmadan ileri doğru koştu!", prompt: `${y}. Waist-up medium tracking shot, 35mm lens.` })) }).sahneler.map((y) => /Second character/.test(y.prompt));
+  assert.deepEqual(izi("He runs hard past the rival's parked yellow car, arms pumping"), [false, true, false]);
+  assert.deepEqual(izi("He runs hard, the rival's hand on his shoulder, arms pumping"), [true, true, false]);
   // Kahraman da oğlansa onları yalnız bu söz ayırır.
   assert.match(kosu("A 12-year-old boy, tanned skin, short dark hair, amber eyes, wearing a cobalt blue jersey, charcoal shorts and white running shoes", { ad: "the fallen boy", tarif: "a 7-year-old boy, messy blonde hair, wearing a soaked crimson singlet and grey shorts" }).metin.replaceAll("rival", "boy"), /the fallen boy/);
 });
@@ -513,12 +517,13 @@ test("koşu kamerası yalnız koşanındır, sahipsiz gölge çizilmez, karın a
   // Tanınmayan fiilde kamera cümlesi olduğu gibi kalır: yanlışlıkla duran sahne, hızlı kameradan kötüdür (denetim, #784).
   for (const x of ["He darts between the grey trees", "He crosses the river", "He cuts through the deep drifts", "He crashes through the door", "He dives under the falling beam", "He storms down the corridor", "He follows the trail of blood", "He clutches the satchel, weaving between the cars", "He sits in the kayak, paddling through the rapids", "He looks back over his shoulder, legs pumping through the snow", "He holds the torch high and heads down the tunnel", "He grips the reins as the horse tears across the plain"]) assert.match(yaz(x).metin, /moving back in front of him at running speed/, x);
   for (const x of ["The camera keeps moving back in front of him at running speed", "The shot is moving back in front of him at running speed"]) assert.match(yaz(KAZAR, { kamera: `${x}, 35mm lens` }).metin, / The camera pushes in gently, 35mm lens\./, x);
-  for (const x of ["He runs down the long slope, boots sliding in the snow", "Soaked, he sprints through the deep snow, legs driving", "He drives the old truck across the ice, leaning low", "He clutches the rope, jaw set. He runs toward the drifts"]) assert.match(yaz(x).metin, /moving back in front of him at running speed/, x);
+  for (const x of ["He runs down the long slope, boots sliding in the snow", "Soaked, he sprints through the deep snow, legs driving", "He drives the dog sled across the ice, leaning low", "He clutches the rope, jaw set. He runs toward the drifts"]) assert.match(yaz(x).metin, /moving back in front of him at running speed/, x);
   // Kutuyu açanın, diz çökenin önünden yürüyüş hızıyla kaçılmaz; atta, salda, trende oturan ya da yürürken bir şey açan yol alır.
   const YURUYUS = { kamera: "Three-quarter front tracking shot showing the whole face, moving back in front of him at walking speed" };
   for (const x of ["He opens the small wooden box on the stone pedestal, his expression softening into realization", "He kneels in the deep snow, digging with both hands"]) assert.match(yaz(x, YURUYUS).metin, /whole face, gentle push-in\./, x);
   for (const x of ["He opens the wooden door and steps into the hall", "He opens the umbrella as the crowd surges", "He opens his arms and heads for the finish line", "He sits on the horse, crossing the shallow river", "He sits on the wooden raft, both hands on the pole", "He looks at the folded map, brows tight", "He kneels, then crawls under the beam"]) assert.match(yaz(x, YURUYUS).metin, /moving back in front of him at walking speed/, x);
   assert.match(yaz("He pulls the loaded sled along the ridge, legs driving", { kamera: YURUYUS.kamera.replace("walking", "pulling") }).metin, /in front of him at walking speed/);
+  assert.match(yaz("He rolls out dough on the wooden counter, flour puffing", { kamera: YURUYUS.kamera.replace("walking", "working") }).metin, /showing the whole face, gentle push-in/);
   const GOLGE = `${KAZAR}. A single patch of dark shadow sits in the center`;
   assert.ok(!/shadow/.test(yaz(GOLGE).metin) && !/shadow/.test(yaz(`${KAZAR}. A dark shadow falls across the snowy slope`).metin));
   assert.match(yaz(GOLGE, { ses: "Üzerine düşen dev gölge kimindi, dağcı bilmiyordu!" }).metin, /dark shadow sits in the center/);
@@ -688,6 +693,10 @@ test("kapalı gökten güneş inmez, parçanın boyu eşyaya yazılmaz, görünm
   assert.match(yaz(KENT.replace("Warm natural sunlight filters through the dust.", "Soft even light.")).metin, /pale, overcast grey/);
   assert.match(yaz(KENT.replace("overcast grey.", "overcast grey. Steady rain falls.")).metin, /pale, overcast grey/);
   assert.match(yaz(KENT.replace("heavy with ancient silence", "thick with a blue-gray palette")).metin, /The atmosphere is thick with a blue-gray palette/);
+  // 81. yerel senaryo: durduğu tezgâh eşyanın görünüşü değildir; tezgâh başında çalışanın önünden geri çekilinmez.
+  const sapka = yaz(KENT, { ad: "the party hat", tarif: "a tiny cone-shaped paper hat, bright polka-dotted pattern, sitting upright on the wooden counter" }, "He lifts the party hat, shoulders heaving");
+  assert.match(sapka.metin, /bright polka-dotted pattern\./);
+  assert.doesNotMatch(sapka.metin, /sitting upright/);
   // 79. yerel senaryo: ayakkabı kutusu avuç içi kadar yazılmıştı; oyuncağı öyle kalır.
   assert.match(yaz(KENT, { ad: "the shoebox", tarif: "a rectangular cardboard shoebox, slightly damp at the corners, light tan color, palm-sized" }, "He opens the shoebox, shoulders heaving").metin, /damp at the corners, light tan color\./);
   assert.match(yaz(KENT, { ad: "the baby boots", tarif: "a pair of knitted wool boots, light tan color, slightly damp at the toes, palm-sized" }, "He lifts the baby boots, shoulders heaving").metin, /palm-sized/);
@@ -795,4 +804,72 @@ test("gündüz açık havada kapanış karesinin fonu siyah olmaz; geceye, loş 
   const kilise = olc(paket({ dunya: CIFTLIK }, { prompt: "He runs down the long dune, boots sliding in the sand. A single strand of coarse hair caught on a stone edge is visible. The barn stands dark in the background. A single strand of white hair drifts near his temple. Waist-up medium tracking shot, 35mm lens." }), "tarih").sahneler[0].prompt;
   assert.ok(/The barn stands in the background\. A single strand of white hair drifts near his temple/.test(kilise) && !/coarse hair/.test(kilise), kilise);
   for (const dunya of [`${CIFTLIK} at night, moonlit clouds`, "Interior of an old barn, wooden beams and dusty straw, a wooden table lies on the left, pale light through the cracks"]) assert.match(yaz(dunya), /remains dark and out of focus/, dunya);
+});
+
+test("üç sahnesi de aynı koridorda geçen film ana mekânındadır", () => {
+  // 82. yerel senaryo: gece bekçisi baştan sona koridorda, ortadaki sahne hastanenin duvarını kaybediyordu.
+  const HASTANE = "Interior of a derelict hospital, cracked white tiles on the floor, peeling pale green paint on the walls. The rusted metal bed frame lies on the left, the long dark corridor stands on the right. Night, cold grey atmosphere";
+  const YER = "Inside the long dark corridor, cracked white tiles";
+  const yaz = (yerler) => olc({ ...paket({ dunya: HASTANE }), sahneler: ["He walks quickly toward the dark end of the corridor, shoulders tight", "He crawls forward on the cold tiles, shoulders heaving", "He lowers the flashlight to the floor, shoulders dropping"]
+    .map((x, i) => ({ yer: yerler[i], ara: "", seslendirme: paket().sahneler[i].seslendirme, prompt: `${x}. Close-up of the face, 35mm lens` })) }, "korku", "Terk edilmiş hastanede gece bekçisi ses duyuyor");
+  const a = yaz([YER, YER, YER]);
+  assert.ok(a.sahneler.every((x) => /peeling pale green paint/.test(x.prompt)), a.metin);
+  assert.ok(!a.kusurlar.some((k) => /ana mekâna hiç dönmüyor/.test(k)), a.kusurlar.join());
+  assert.match(yaz(["", "Inside the tiled operating room", ""]).sahneler[1].prompt, /Inside the tiled operating room/);
+});
+
+test("karakter hikâyenin kahramanını anlatır: çocuk kahraman yetişkin çizilmez, cinsi ve yaşı ters yazılan tarif kusurdur", () => {
+  // 84. yerel senaryo: kahraman "top oynayan çocuklar", karakter "A man in his late 30s".
+  const GIYSI = "short messy brown hair, wearing a faded teal cotton polo shirt with a ribbed collar, dark grey canvas trousers, and worn brown leather sneakers";
+  const yaz = (kahraman, karakter, konu = "Kahraman kaybolan topu arar", ek = {}) => olc(paket({ kurgu: { kahraman, amac: "topu bulmak", engel: "duvar yüksek", donus: "kapı açılır", final: "top bulunur" }, karakter: `${karakter}, ${GIYSI}`, ...ek }), "sinematik", konu);
+  const ters = (...x) => yaz(...x).kusurlar.some((k) => /karakter alanı hikâyenin kahramanını anlatmıyor/.test(k));
+  const cocuk = yaz("Top oynayan çocuklar ve mahalleli amca", "A man in his late 30s, medium build, dark stubble, weathered face with deep lines");
+  assert.ok(cocuk.sahneler.every((x) => x.prompt.startsWith("A 10-year-old boy, slim build, short messy brown hair")), cocuk.sahneler[0].prompt);
+  assert.ok(!/stubble|medium build|weathered face|deep lines/.test(cocuk.metin), cocuk.metin);
+  assert.match(yaz("Top oynayan çocuklar", "A man in his 10s, slim build").sahneler[0].prompt, /^A 10-year-old boy, slim build, short messy brown hair/);
+  assert.match(yaz("Fenerci", "A 34-year-old man in his 30s, slim build").sahneler[0].prompt, /^A 34-year-old man, slim build/);
+  assert.match(yaz("9 yaşındaki kız", "A woman in her 20s, slim build").sahneler[0].prompt, /^A 9-year-old girl, slim build, short messy brown hair/);
+  // Görüntü isteği de kahramanın kim olduğunu baştan söyler; belirsizse satır eklenmez.
+  const istek = (kahraman) => goruntuIstegi("Kahraman topu arar", { kurgu: { kahraman }, sahneler: [1, 2, 3].map(() => ({ olay: "Kahraman topu arar.", seslendirme: "Top nerede?" })) }, TARZLAR.duygu, { sahne: 3, sure: 15 });
+  for (const [kahraman, bas] of [["Top oynayan çocuklar", "A 10-year-old boy"], ["11 yaşındaki kız", "An 11-year-old girl"], ["Yaşlı balıkçı", "An elderly woman in her 70s"], ["Dede ve torunu", "An elderly man in his 70s"], ["Kadın pilot", "A woman"]]) assert.ok(istek(kahraman).includes(`"${bas} ..." diye başlar`), kahraman);
+  for (const kahraman of ["Fenerci", "Küçük robot", "Balıkçının kızı", ""]) assert.doesNotMatch(istek(kahraman), /hikâyenin kahramanını \(/);
+  for (const [kahraman, karakter] of [["Yaşlı balıkçı", "A man in his 30s, rugged build"], ["Kadın basketbolcu", "A man in his 20s, tall build"], ["Dede ve torunu", "A woman in her 70s, thin frame"], ["Yaşlı fırıncı kadın", "A woman in her 20s, slim build"]]) assert.ok(ters(kahraman, karakter), kahraman);
+  // Uyan, belirsiz kalan ve başkasının adını taşıyan sözlerde hiçbir şey söylenmez.
+  for (const [kahraman, karakter] of [
+    ["Orta yaşlı fırıncı kadın", "A woman in her late 30s, medium build"], ["Yaşlı balıkçı", "An elderly man in his 70s, rugged build"], ["Balıkçının kızı", "A man in his 40s, rugged build"], ["Çocuk doktoru", "A man in his 40s, slim build"],
+    ["Genç kızını arayan baba", "A man in his 40s, rugged build"], ["Fenerci", "A woman in her 50s, medium build"], ["İtfaiyeci kadın Elif", "A woman in her 30s, athletic build"], ["Küçük Zeynep", "A man in his 40s, rugged build"], ["Çoban çocuk", "A 12-year-old shepherd boy, slim build"],
+  ]) {
+    assert.ok(!ters(kahraman, karakter), kahraman);
+    assert.ok(yaz(kahraman, karakter).sahneler[0].prompt.startsWith(karakter), `${kahraman}: ${yaz(kahraman, karakter).sahneler[0].prompt.slice(0, 90)}`);
+  }
+});
+
+test("sopa savuran kahraman koşmaz; tarifteki sopa ana nesneyle aynıysa bir kez yazılır; havada titreşen ses çizilmez", () => {
+  const SOPA = { ad: "the rusted baseball bat", tarif: "an arm-long heavy iron baseball bat, covered in thick orange rust" };
+  const yaz = (is, karakter = ADAM, nesne = SOPA) => olc({ ...paket({ karakter, nesne }), sahneler: [is, "He lowers the rusted baseball bat, shoulders dropping", "He drags the crate across the clay, back bending hard"].map((x, i) => ({ yer: "", ara: "", seslendirme: paket().sahneler[i].seslendirme, prompt: `${x}. A three-quarter front tracking shot showing the whole face, moving back in front of him at running speed` })) });
+  const x = yaz("He swings the rusted baseball bat toward the left, his body twisting with the force. A faint, crackling static sound seems to vibrate through the air", `${ADAM}; he carries a heavy, rusted iron baseball bat`);
+  assert.match(x.sahneler[0].prompt, /showing the whole face, gentle push-in/);
+  assert.ok(!/he carries|static sound/.test(x.metin), x.metin);
+  assert.match(yaz("He runs across the clay, swinging the rusted baseball bat").sahneler[0].prompt, /at running speed/);
+  assert.match(yaz("He lowers the rusted baseball bat, shoulders dropping", `${ADAM}; he carries a canvas bag on his back`).metin, /he carries a canvas bag/);
+});
+
+test("konuda geçmeyen ikinci kişi finalin sürpriziyse açılış onu söylemez; konuda ya da amaçta geçiyorsa söyler", () => {
+  const SOZ = ["Herkes şampiyonluk beklerken, Elif sadece babasına verdiği sözü tutmaya çalışıyordu!", "Bu son saniye basketi, sadece bir kupa için miydi?", "O top, babasının son vasiyetini potaya ulaştırdı."];
+  const sizar = (konu, ek = {}) => {
+    const p = paket({ kurgu: { kahraman: "Genç basketbolcu Elif ve babası", amac: "Bir saniye kala basket atmak", engel: "Rakiplerin sert savunması", donus: "Derin bir nefes alır", final: "Elif babasının son isteğini yerine getiriyordu", ipucu: "Elif'in bileğindeki eski deri bileklik", yanilgi: "Elif şampiyonluk için oynuyor", soru: "Elif neden titriyor?", ...ek } });
+    return olc({ ...p, sahneler: p.sahneler.map((x, i) => ({ ...x, seslendirme: SOZ[i] })) }, "sinematik", konu).kusurlar.includes("finali önceden söyleyen söz");
+  };
+  assert.ok(sizar("Kadın basketbolcu son saniyede sayı atıyor"));
+  assert.ok(!sizar("Kadın basketbolcu babası için son saniyede sayı atıyor"));
+  assert.ok(!sizar("Kadın basketbolcu son saniyede sayı atıyor", { amac: "Babasına verdiği sözü tutmak" }));
+});
+
+test("finalin \"... değil\" diye geri çevirdiği söz açılışta geri çevrilmez; konu öyle diyorsa ya da başka bir şey geri çevriliyorsa söylenir", () => {
+  const sizar = (ilk, konu = "Dedektif kayıp kolyenin peşinde", final = "Aslında dedektif kolyeyi değil, Leyla'nın kaybettiği çocukluk fotoğrafını arıyordu") => {
+    const p = paket({ kurgu: { kahraman: "Dedektif Demir ve kolyenin sahibi Leyla", amac: "Kayıp kolyeyi karanlık sokaklarda bulmak", engel: "Yağmurlu gecede her köşede beliren gölgeler", donus: "Cebindeki fotoğrafı uzatır", final, ipucu: "Dedektifin cebindeki yırtık ve eski bir fotoğraf", yanilgi: "İzleyici dedektifin değerli bir takıyı geri getirdiğini sanır", soru: "Dedektif neden kolyeyi bulduğunda duraksadı?" } });
+    return olc({ ...p, sahneler: p.sahneler.map((x, i) => ({ ...x, seslendirme: [ilk, "Yağmur bastırdı, sokağın sonunda bir gölge belirdi!", "Aradığı mücevher değil, bir kadının çocukluk fotoğrafıymış!"][i] })) }, "noir", konu).kusurlar.includes("finali önceden söyleyen söz");
+  };
+  assert.ok(sizar("Dedektif Demir, yağmurun altında kolyeyi değil, bambaşka bir şeyi arıyordu!"));
+  for (const x of [["Dedektif Demir kolyeyi yağmurun altında, karanlık sokakta arıyordu!"], ["Bu yağmurda o sokağa girmek hiç kolay değildi!"], ["Köşede bekleyen gölge dost değil, iz süren biriydi!"], ["Demir kolyeyi değil, başka bir şeyi arıyordu!", "Dedektif kolyeyi değil fotoğrafı arıyor"]]) assert.ok(!sizar(...x), x[0]);
 });
