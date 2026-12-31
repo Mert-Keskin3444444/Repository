@@ -3275,6 +3275,7 @@ const GERI_GELEN = "önceki sahnede kırılan ya da yanan eşya yeniden kullanı
 const OLAYDA_VAR = "sahnenin olayında kahramanla birlikte iş gören kişi ya da hayvan prompt'ta yok";
 const COZUM = {
   [OLAYDA_VAR]: "o kişi ya da hayvan kısa adıyla ve yaptığı işle ilk cümleye girsin, kadraj ikisini de alsın (medium wide shot)",
+  "olayın ana nesnesi hiçbir sahnede yok": '"nesne" alanındaki eşya, olayda kullanıldığı sahnenin ilk iki cümlesinden birine adıyla ve gördüğü işle girsin ("[He] ties the [ad] [nereye]"), sonraki sahnede nerede durduğu da yazılsın',
   [GERI_GELEN]: "kahraman o eşyayı bir daha eline almaz; işini elleriyle ya da sahnede duran başka bir eşyayla bitirir, kırık parçalar en çok yerde durur",
   [ESYA_YERI]: 'olay o yerin kendi eşyasıyla yazılsın; ana mekânın eşyası şartsa sahnenin yer alanı "" olsun',
   [YAPIDA]: 'yer alanına o yapı yazılsın ("Inside a narrow stairwell, steep wooden stairs along a round stone wall"; 1. sahnede de okunur); hikâyenin çoğu oradaysa dunya\'ya eklensin',
