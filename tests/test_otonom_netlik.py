@@ -11,7 +11,7 @@ sys.path[:0] = [str(KOK / "video"), str(KOK / "video/runpod")]
 
 import otonom_kareler as k  # noqa: E402
 import otonom_uretim as u  # noqa: E402
-from otonom_netlik import aletle_isler, ikiye_bolen  # noqa: E402
+from otonom_netlik import aletle_isler, dusen_esya, ikiye_bolen  # noqa: E402
 from otonom_netlik import (agir_is, sargili_hayvan, ayak_renkli, ayakkabili, boynuzlu, damlali_su, esli_giysi, dokmeden, DERIN, cizilir, elinde_kalir,  # noqa: E402
                            genc_yuz, giyen, havadaki_el, havuz_disinda, hayvan_izi, hayvandan_sonra, hayvanla_yuz_yuze, iki_yuz, koyu_gri, kucakta_oturan, netlestir, pantolonlu, renk_notu, tirmanan,  # noqa: E402
                            su_halkasi, takili_esya, tam_boy, tozsuz, ustunde_duran, virgullu, yasiyla_anilan, yatan_kalir)
@@ -791,3 +791,16 @@ def test_ikiye_bolunen_ekmek_iki_elde_iki_yarim():
 @pytest.mark.parametrize("ayni", ["She breaks a piece of bread for the bird.", "She tears the letter in half.", "He pulls the rolls of cloth apart.", "He breaks the silence in the bread shop.", "The loaf breaks in half."])
 def test_bolunmeyen_ekmek_oldugu_gibi_kalir(ayni):
     assert ikiye_bolen(ayni) == ayni
+
+
+def test_dusen_kucuk_esya_havadadir():
+    """222. deneme: "falls from the mesh onto the sandy floor" bir düğmeyi havada, bir düğmeyi yerde çizdirdi."""
+    assert dusen_esya("He stops as the father's button, a small round polished brass button, falls from the mesh onto the sandy floor.") == (
+        "He stops as the father's button, a small round polished brass button, is in mid-air, falling from the mesh toward the sandy floor.")
+    assert dusen_esya("The coin slips out of his fingers onto the wet cobblestones.") == "The coin is in mid-air, falling out of his fingers toward the wet cobblestones."
+
+
+@pytest.mark.parametrize("ayni", ["Dust falls from the wood onto her sleeve.", "Snow falls from the roof to the ground.", "The boy falls from the tree onto the ground.", "The cup drops from her hand to the floor and breaks.",
+                                  "The stone falls."])
+def test_toz_kar_kisi_ve_kirilan_oldugu_gibi_duser(ayni):
+    assert dusen_esya(ayni) == ayni

@@ -963,15 +963,31 @@ def ikiye_bolen(metin: str) -> str:
     return " ||| ".join(" ".join(map(bir, re.split(r"(?<=[.!?])\s+", x.strip()))) if _BOLER_MI.search(x) else x for x in metin.split(" ||| "))
 
 
+# "the father's button, a small round polished brass button, falls from the mesh onto the sandy floor" (222. deneme, 1 Ocak): bir düğme havada, bir düğme yerde çizildi.
+# Karede düşen eşya havadadır, düştüğü yer yönünü söyler.
+_KUCUK_ESYA = (r"(?:buttons?|coins?|rings?|keys?|beads?|pearls?|necklace|locket|pendant|brooch|medal|watch|letters?|envelopes?|photographs?|photos?|cards?|pens?|pencils?|spoons?|forks?|knife|cups?|mugs?|glass|bottles?|"
+               r"plates?|bowls?|apples?|oranges?|lemons?|tomato(?:es)?|eggs?|balls?|marbles?|dice|stones?|pebbles?|hammer|screws?|nails?|bolts?|gears?|needle|thimble|whistle|compass|candle|matches|phone|books?|toys?|dolls?|"
+               r"figurine|feathers?|flowers?|rose|petals?|leaf|leaves|acorns?|chess\s+piece|dagger|sword|helmet|hat|cap|shoe|boot|glove|scarf|bread|loaf|cookie|medicine|pills?|vial)")
+_DUSEN = re.compile(rf"\b(?P<ne>(?:the|an?|his|her|one)\s+(?:[\w'’-]+\s+){{0,5}}?{_KUCUK_ESYA}(?:,\s+(?:an?|the)\s+[^.,;!?|]{{3,80}},)?)\s+(?:(?:suddenly|slowly|quietly|softly)\s+)?(?:falls|drops|tumbles|slips)\s+"
+                    r"(?P<nerden>(?:from|out\s+of|off)\s+(?:(?:the|his|her|its|a|an)\s+)?(?:[\w'’-]+\s+){0,3}?[\w'’-]+)\s+(?:onto|to|on)\s+"
+                    r"(?P<nere>(?:the|his|her)\s+(?:[\w-]+,?\s+){0,3}?(?:floor|ground|sand|floorboards|planks|tiles|stones|pavement|cobblestones|grass|snow|ice|deck|table|carpet|rug|soil|mud|steps?|feet))\b"
+                    r"(?!\s*,?\s+(?:and|then|where|breaking|shattering|spilling)\b)", re.I)
+
+
+def dusen_esya(metin: str) -> str:
+    """Düşen küçük eşya karede bir tanedir ve havadadır."""
+    return _DUSEN.sub(lambda m: f"{m['ne']} is in mid-air, falling {m['nerden']} toward {m['nere']}", metin)
+
+
 def cizilir(metin: str) -> str:
     """Sahne metni, modelin yanlış çizdiği sözler düzeltilmiş: su halkası, hayvanın izi, genç kişiyi yaşlandıran sözler, montun altı, alt giysinin rengi, kuru havuz, gömlek
     yakası, sönük fener, tarifteki noktalı virgül, ışıkta uçuşan toz, iki kişinin ve hayvanla yüz yüze gelenin yakın çekimi, kundaktaki bebeğin giysisi, ayakkabı ve
     rengi, hayvanın boynuzu ve boynundaki çan, tarife geçen renk notu, kucağa alınan çocuğun hayvanı tutan eli, çeşmenin önünde diz çöken, ağır bir şeyi iten, dik bir
     şeye tırmanan, noktalı boy ölçüsü, "wearing" yazmayan giysi sıralaması, yattığı yerden kalkmayan, elindeki eşyayı bırakmayan, kucağında bir şey olan kahraman,
     yaşıyla anılan kahraman, hayvanın ardından anılan omuz ve atkı, masanın üstündeki eşyanın dünyadaki yeri, suya damlayan süt, "paired with" diye eklenen ayakkabı, hayvanın sargısı,
-    aletle işlenen eşya, ikiye bölünen ekmek."""
+    aletle işlenen eşya, ikiye bölünen ekmek, düşen küçük eşya."""
     for kural in (tam_boy, giyen, esli_giysi, yasiyla_anilan, elinde_kalir, kucakta_oturan, yatan_kalir, agir_is, tirmanan, havuz_disinda, havadaki_el, takili_esya, boynuzlu,
                   renk_notu, virgullu, hayvanla_yuz_yuze, iki_yuz, tozsuz, kuru_cukur, gomlek_yakasi, sonuk_lamba, kundakli, su_halkasi, hayvan_izi, genc_yuz,
-                  pantolonlu, ayakkabili, ayak_renkli, koyu_gri, ustunde_duran, damlali_su, hayvandan_sonra, sargili_hayvan, aletle_isler, ikiye_bolen):
+                  pantolonlu, ayakkabili, ayak_renkli, koyu_gri, ustunde_duran, damlali_su, hayvandan_sonra, sargili_hayvan, aletle_isler, ikiye_bolen, dusen_esya):
         metin = kural(metin)
     return metin

@@ -4272,3 +4272,16 @@ def test_yan_sahnede_yerin_adi_ve_isigi_duzenle_birlikte_dusmez(dunya, kalan):
 def test_bolunmus_ekmegin_butun_fotografina_bakilmaz(olay, bakilir):
     tarif = "the loaf, a big round golden loaf of bread with a cross cut on top."
     assert k._bakilan_nesne(tarif, olay) == (tarif if bakilir else "")
+
+
+def test_esyanin_ve_ikinci_kisinin_gorselinde_filmin_manzarasi_yok():
+    """223. deneme: "sweeping natural landscape" ilaç kesesinin ürün fotoğrafına dağ manzarası koydu."""
+    macera = "Real live-action adventure film frame, sweeping natural landscape, warm natural sunlight, true-to-life colors, crisp detail, natural film grain."
+    for m in (k.nesne_prompt("the medicine, a small brown leather pouch.", macera), k.ikinci_prompt("the sick child, a pale 6-year-old boy with messy blonde hair.", macera)):
+        assert "landscape" not in m and "warm natural sunlight, true-to-life colors, crisp detail, natural film grain." in m
+    kara = "Real live-action 1940s film noir frame in black and white, hard side light, deep shadows, wet reflective streets, drifting smoke, film grain"
+    assert k.mekansiz_stil(kara) == "Real live-action 1940s film noir frame in black and white, hard side light, deep shadows, film grain"
+    gece = "Real live-action neon-lit night city film frame, wet streets, glowing magenta and cyan reflections, light rain, film grain"
+    assert k.mekansiz_stil(gece) == "Real live-action film frame, glowing magenta and cyan reflections, film grain"
+    for ayni in ("Animated shadow puppet theatre look, black paper silhouettes with cut-out details, city skyline, amber light", "Real live-action film frame, soft snow white and mist grey colors, film grain"):
+        assert k.mekansiz_stil(ayni) == ayni

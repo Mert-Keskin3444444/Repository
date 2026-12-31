@@ -2924,7 +2924,17 @@ def _bakilan_nesne(tarif: str, ozel: str) -> str:
     return tarif if _gecer(tarif, ozel) and not _ESYA_DEGIL.search(_ad_obegi(tarif)) else ""
 
 
+# "Real live-action adventure film frame, sweeping natural landscape": ilaç kesesinin düz gri zemindeki fotoğrafı dağ manzarasının önünde çizildi (223. deneme, 1 Ocak).
+# Eşyanın ve ikinci kişinin tek başına görselinde filmin görünümünden manzara, sokak ve hava düşer; ışık, renk ve doku kalır.
+_MANZARA_SOZU = re.compile(r",\s*(?!\s*(?:[\w-]+\s+){0,7}?(?:colou?rs?|palette)\b)[^,.;|]*\b(?:landscapes?|scenery|vistas?|horizon|scale|streets?|ruins|desert|rain|snow|mist|smoke|fog|city|skyline)\b[^,.;|]*(?=[,.;|]|$)", re.I)
+
+
+def mekansiz_stil(son: str) -> str:
+    return son if CIZIM.search(son) else re.sub(r"\b(?:neon-lit\s+night\s+city|post-apocalyptic|monumental)\s+(?=film\b)", "", _MANZARA_SOZU.sub("", son), flags=re.I)
+
+
 def nesne_prompt(tarif: str, son: str) -> str:
+    son = mekansiz_stil(son)
     return f"{'Picture' if CIZIM.search(son) else 'Product photograph'} of {tarif} The object alone, seen whole from a slight angle, on a plain gray surface. {son}".strip()
 
 
@@ -2982,6 +2992,7 @@ def ikinci_prompt(tarif: str, son: str, yer: str = "") -> str:
     """yer: filmin_yeri. Yalnız insanın portresine yazılır; hayvanın cinsi zaten adındadır."""
     from otonom_denetci import _insan
 
+    son = mekansiz_stil(son)
     if yer and _insan(tarif) and not CIZIM.search(son):
         tarif = f"{tarif.rstrip(' .')}, {'characters' if cogul(tarif) else 'a character'} of {yer}."
     if (n := cogul(tarif)) and not CIZIM.search(son):
