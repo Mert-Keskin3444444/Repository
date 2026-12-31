@@ -1,74 +1,113 @@
 // Konu tohumları. Eski listeler "rüyaların satıldığı dükkân", "gölgesini kaybetmiş adam", "zamanı durduran anahtar" gibi kameranın çekemeyeceği
 // sözlerle doluydu: ilham diye verilince model de onlar gibi yazıyordu, yapay zekâya ulaşılamayınca rastgele birleşimleri doğrudan konu
 // oluyordu ("Kör bir haritacı, sular altında kalmış bir sarayda rüyaların satıldığı bir dükkâna giriyor."). Buradaki her kişi, yer ve olay
-// gerçektir; hangi üçü yan yana gelse çekilebilen, anlamlı bir cümle çıkar.
+// gerçektir. Üçü eskiden körlemesine yan yana geliyordu: "Genç bir postacı, eski bir saat kulesinin tepesinde ürküp kaçan beyaz bir atı
+// sakinleştirmeye çalışıyor" (31 Aralık). Olay artık yalnız geçebileceği yerde geçer, ağır iş çocuğa düşmez, işin sebebi cümlede yazar.
+// Kişi: [ad, gücü (2 yetişkin, 1 çocuk), bulunmayacağı yerler].
+const KARADA = "col gecit vadi volkan degirmen maden yayla bag kuru", DAGDA = "iskele sahil tersane liman";
 const KAHRAMANLAR = [
-  "Yaşlı bir saat ustası", "Genç bir dağ rehberi", "Emekli bir deniz feneri bekçisi", "Gece vardiyasındaki bir makinist", "Köyün genç veterineri",
-  "Küçük bir çoban kızı", "Yaşlı bir fırıncı", "Genç bir postacı", "Tek başına yaşayan bir balıkçı kadın", "Sirkten emekli bir cambaz",
-  "Yaşlı bir marangoz", "Genç bir itfaiyeci kadın", "On iki yaşında bir arıcı çırağı", "Yaşlı bir değirmenci", "Köy okulunun genç öğretmeni",
-  "Yorgun bir teleferik bakıcısı", "Eski bir kuklacı", "Genç bir sünger dalgıcı", "Gezici bir dondurmacı", "Yaşlı bir bahçıvan kadın",
-  "Gecikmiş genç bir kurye", "Emekli bir tren makasçısı", "Cam üfleyen bir usta", "Kasabanın tek terzisi",
+  ["Yaşlı bir saat ustası", 2], ["Genç bir dağ rehberi", 2, DAGDA], ["Emekli bir deniz feneri bekçisi", 2, KARADA], ["Genç bir tren makinisti", 2, "kutup yayla"], ["Köyün genç veterineri", 2, "maden"],
+  ["Küçük bir çoban kızı", 1, `${DAGDA} gar maden`], ["Yaşlı bir fırıncı", 2, "kutup maden"], ["Genç bir postacı", 2], ["Tek başına yaşayan bir balıkçı kadın", 2, KARADA], ["Sirkten emekli bir cambaz", 2],
+  ["Yaşlı bir marangoz", 2], ["Genç bir itfaiyeci kadın", 2], ["On iki yaşında bir arıcı çırağı", 1, "maden tersane"], ["Yaşlı bir değirmenci", 2, DAGDA], ["Köy okulunun genç öğretmeni", 2, DAGDA],
+  ["Yorgun bir teleferik bakıcısı", 2, DAGDA], ["Eski bir kuklacı", 2, "maden kutup"], ["Genç bir sünger dalgıcı", 2, KARADA], ["Gezici bir dondurmacı", 2, "maden kutup yayla gecit"], ["Yaşlı bir bahçıvan kadın", 2, "maden kutup tersane"],
+  ["Gecikmiş genç bir kurye", 2, "maden kutup"], ["Emekli bir tren makasçısı", 2], ["Cam üfleyen bir usta", 2, "kutup"], ["Kasabanın tek terzisi", 2, "maden kutup"],
 ];
-const MEKANLAR = [
-  "buz tutmuş bir iskelede", "sel sularının dövdüğü taş bir köprüde", "kum fırtınasına tutulan bir çöl yolunda", "karla kaplı bir dağ geçidinde",
-  "dalgaların vurduğu kayalık bir sahilde", "sisli, küçük bir tren garında", "Kapadokya'nın dar bir vadisinde", "yanardağın eteğindeki bir köyde",
-  "rüzgâr değirmenleriyle dolu bir ovada", "yağmur altındaki bir gece pazarında", "terk edilmiş bir lunaparkta", "kurumuş bir gölün çatlak tabanında",
-  "eski bir saat kulesinin tepesinde", "çamura batmış bir orman yolunda", "gün doğarken bomboş bir meydanda", "camları kırık, eski bir serada",
-  "yoğun sisin bastığı bir göl kıyısında", "kar altında kalmış bir yaylada", "paslı gemilerle dolu bir tersanede", "dar bir maden tünelinde",
-  "sallanan bir asma köprünün ortasında", "kutup ışıklarının altındaki donmuş bir gölde", "çatıları birbirine değen eski bir mahallede", "taşkın bir derenin kıyısında",
-];
+const MEKANLAR = {
+  iskele: "buz tutmuş bir iskelede", kopru: "sel sularının dövdüğü taş bir köprüde", col: "kum fırtınasına tutulan bir çöl yolunda", gecit: "karla kaplı bir dağ geçidinde",
+  sahil: "dalgaların vurduğu kayalık bir sahilde", gar: "sisli, küçük bir tren garında", vadi: "Kapadokya'nın dar bir vadisinde", volkan: "yanardağın eteğindeki bir köyde",
+  degirmen: "rüzgâr değirmenleriyle dolu bir ovada", pazar: "yağmur altındaki bir gece pazarında", lunapark: "terk edilmiş bir lunaparkta", kuru: "kurumuş bir gölün çatlak tabanında",
+  kule: "eski bir saat kulesinin tepesinde", orman: "çamura batmış bir orman yolunda", meydan: "gün doğarken bomboş bir meydanda", sera: "camları kırık, eski bir serada",
+  gol: "yoğun sisin bastığı bir göl kıyısında", yayla: "kar altında kalmış bir yaylada", tersane: "paslı gemilerle dolu bir tersanede", maden: "dar bir maden tünelinde",
+  asma: "sallanan bir asma köprünün ortasında", kutup: "kutup ışıklarının altındaki donmuş bir gölde", mahalle: "çatıları birbirine değen eski bir mahallede", dere: "taşkın bir derenin kıyısında",
+  liman: "fırtınalı küçük bir limanda", kale: "surları yıkık eski bir kalede", han: "taş avlulu eski bir handa", bag: "yokuştaki bir üzüm bağında", ahir: "damı akan eski bir ahırda",
+};
+// Olay: [ne olduğu, geçebileceği yerler, en az güç (0 dizboyu robotun da işi, 1 giysi ya da insan eli ister, 2 yetişkin işi)].
 const OLAYLAR = [
-  "mahsur kalan yavru köpeği atkısıyla sırtına bağlayıp çıkarmaya çalışıyor", "kopmak üzere olan halatı kendi ağırlığıyla tutmaya çalışıyor",
-  "yolu kapatan devrilmiş direği tek başına kaldırmaya çalışıyor", "kalasların altında sıkışan yaşlı adamı çekip çıkarmaya çalışıyor",
-  "arkasına kadar cam dolu el arabasını devirmeden geçirmeye çalışıyor", "sönmek üzere olan son feneri kendi gövdesiyle rüzgârdan koruyor",
-  "devrilen arabayı bir kalası kaldıraç yapıp doğrultmaya çalışıyor", "kaçan kırmızı balonun ipine yetişmek için koşuyor",
-  "paslanıp sıkışan demir kapıyı uzun bir çubukla zorluyor", "kaybolan küçük çocuğu elindeki fenerle arıyor",
-  "kanadı kırık bir kartalı paltosuna sarıp taşımaya çalışıyor", "çöken zemine sıkışan ayağını kurtarmaya çalışıyor",
-  "kocaman bir bronz çanı iple yukarı çekmeye çalışıyor", "üstüne yuvarlanan dev fıçıyı omzuyla durdurmaya çalışıyor",
-  "ürküp kaçan beyaz bir atı sakinleştirmeye çalışıyor", "boş sandıkları üst üste dizip yükseğe tırmanıyor",
-  "kırılan araba tekerleğini tahta parçalarıyla onarmaya çalışıyor", "ağa dolanmış bir kuşu çırpınırken kurtarmaya çalışıyor",
-  "eski bir piyanoyu yuvarlak kütüklerin üstünde yürütüyor", "iki yavru kediyi şapkasında taşıyıp annelerine ulaştırmaya çalışıyor",
-  "uçup giden uçurtmasının ipini yakalamak için tırmanıyor", "rüzgârın açtığı devasa kapıyı iterek kapatmaya çalışıyor",
-  "yanan lambayı söndürmeden karşı tarafa geçirmeye çalışıyor", "yere saçılan yumurtaları ezilmeden toplamaya çalışıyor",
+  ["mahsur kalan yavru köpeği atkısıyla sırtına bağlayıp güvenli yere taşıyor", "kopru gecit sahil yayla maden dere asma kale"],
+  ["kıyıya bağlı kayığın halatı kopmak üzereyken ipe bütün ağırlığıyla asılıyor", "iskele sahil gol dere liman", 2],
+  ["yolu kapatan devrilmiş ağacı uzun bir kalası kaldıraç yapıp kenara itiyor", "orman gecit dere degirmen volkan bag", 2],
+  ["kalasların altında sıkışan bir işçiyi kalasları tek tek kaldırıp kurtarmaya çalışıyor", "tersane maden volkan mahalle iskele liman", 2],
+  ["cam kavanoz dolu el arabasını devirmeden karşıya geçirmeye çalışıyor", "kopru asma", 2],
+  ["cam kavanoz dolu el arabasını devirmeden yokuştan indirmeye çalışıyor", "mahalle volkan vadi bag", 2],
+  ["sönmek üzere olan son feneri kendi gövdesiyle rüzgârdan koruyor", "gecit iskele sahil gol yayla asma kutup col kule liman"],
+  ["devrilen at arabasını bir kalası kaldıraç yapıp doğrultmaya çalışıyor", "col gecit orman kopru degirmen volkan yayla vadi han", 2],
+  ["kaçan kırmızı balonun ipine yetişmek için koşuyor", "lunapark meydan degirmen mahalle pazar gar liman"],
+  ["paslanıp sıkışan demir kapıyı uzun bir demir çubukla açmaya çalışıyor", "lunapark sera maden tersane kale han", 1],
+  ["kaybolan küçük çocuğu elindeki fenerle arıyor", "gecit orman gol yayla maden pazar gar lunapark tersane", 2],
+  ["kanadı kırık bir kartalı paltosuna sarıp taşıyor", "gecit yayla sahil vadi volkan degirmen kale", 1],
+  ["çürük tahtaların arasına sıkışan ayağını kurtarmaya çalışıyor", "iskele asma tersane lunapark kule ahir", 1],
+  ["kocaman bir bronz çanı ip ve makarayla yukarı çekiyor", "kule kale tersane volkan", 2],
+  ["yokuştan yuvarlanan dolu fıçıyı kalın bir kalasla durdurmaya çalışıyor", "mahalle bag volkan kale", 2],
+  ["ürküp kaçan beyaz bir atı sakinleştirmeye çalışıyor", "meydan pazar sahil degirmen col yayla vadi orman dere han ahir"],
+  ["yüksekte mahsur kalan yavru kediye ulaşmak için boş sandıkları üst üste diziyor", "pazar mahalle tersane gar volkan lunapark han ahir liman"],
+  ["at arabasının kırılan tekerleğini tahta parçaları ve iple onarıyor", "col gecit orman degirmen vadi kopru han", 2],
+  ["balık ağına dolanmış bir martıyı incitmeden kurtarmaya çalışıyor", "iskele sahil gol tersane liman"],
+  ["eski bir piyanoyu yuvarlak kütüklerin üstünde iterek taşıyor", "meydan mahalle gar volkan degirmen han kutup", 2],
+  ["iki yavru kediyi şapkasında taşıyıp annelerine ulaştırmaya çalışıyor", "pazar mahalle gar tersane kopru sahil lunapark orman liman ahir", 1],
+  ["ağaca takılan bir uçurtmayı indirmek için dala tırmanıyor", "degirmen dere volkan orman gol bag", 1],
+  ["fırtınada savrulan ağır ahşap kapıyı omuzlayıp kapatmaya çalışıyor", "kale han ahir", 2],
+  ["yanan feneri söndürmeden karşıya geçirmeye çalışıyor", "kopru asma kutup kuru"],
+  ["yere saçılan yumurtaları ezilmeden toplamaya çalışıyor", "pazar meydan mahalle gar volkan asma ahir"],
+  ["kuyuya düşen keçi yavrusunu ipe bağladığı sepetle yukarı çekiyor", "yayla volkan degirmen col vadi kale han bag", 1],
+  ["kırılan buzun ortasında kalan köpeğe yere yatırdığı merdivenin üstünde sürünerek ulaşıyor", "kutup iskele", 2],
+  ["suya düşen tahta oyuncak gemiyi uzun bir dalla kıyıya çekmeye çalışıyor", "gol dere iskele sahil liman"],
+  ["çamura saplanan eşeğin önüne tahta parçaları döşeyip onu çıkarmaya çalışıyor", "orman dere bag", 1],
+  ["su alan sandalın deliğini bez ve tahta takozla tıkıyor", "gol iskele sahil tersane liman", 2],
+  ["yuvasından düşen baykuş yavrusunu merdivenle yuvasına geri koyuyor", "orman sera ahir kale kule", 1],
+  ["taşlarla tıkanan su kanalını elleriyle açıp suyu yeniden akıtıyor", "kuru volkan vadi bag", 1],
+  ["matarasındaki son suyu kuruyan küçük bir fidana döküyor", "kuru col volkan vadi"],
+  ["rüzgârda uçup giden şapkasının peşinden koşuyor", "gar meydan iskele degirmen kopru sahil liman kale", 1],
+  ["kara saplanan kızağı arkasından iterek yeniden yola çıkarıyor", "gecit yayla kutup", 1],
+  ["damdan akan suyu kovalara toplarken yavru kuzuları kuru samana taşıyor", "ahir", 1],
 ];
 const rastgele = (dizi) => dizi[Math.floor(Math.random() * dizi.length)];
-/** 24 x 24 x 24 = 13.824 birleşim: yapay zekâya ulaşılamasa da konu bitmez. kim verilirse kahraman odur. */
-export const tohumKonu = (kim = "") => `${kim || rastgele(KAHRAMANLAR)}, ${rastgele(MEKANLAR)} ${rastgele(OLAYLAR)}.`;
+export const TOHUMLAR = [[KAHRAMANLAR, MEKANLAR, OLAYLAR]];
+const tohumKur = (kisiler, yerler, olaylar, kim, guc) => {
+  const [olay, nerede, ister = 0] = rastgele(olaylar.filter((x) => (x[2] || 0) <= guc)), yer = rastgele(nerede.split(" "));
+  return `${kim || rastgele(kisiler.filter(([, g, degil = ""]) => g >= ister && !degil.split(" ").includes(yer)))[0]}, ${yerler[yer]} ${olay}.`;
+};
+/** Üç binden çok anlamlı birleşim: yapay zekâya ulaşılamasa da konu bitmez. kim verilirse kahraman odur (dizboyu robot Pıt: ağır iş ve insan giysisi yok). */
+export const tohumKonu = (kim = "") => tohumKur(KAHRAMANLAR, MEKANLAR, OLAYLAR, kim, kim ? 0 : 2);
 
 // Çizilen dünyaların (piksel, hamur, çizgi film, sulu boya) tohumları: orada kardan adam yürür, ejderha uyur, ada bulutların üstündedir. Kahramanların
-// hepsinin eli vardır, her birleşimdeki işi yapabilir; olaylar yine tek bakışta görülen, sebebi belli işlerdir.
+// hepsinin eli vardır, her işi yapabilir; olaylar yine tek bakışta görülen, sebebi belli işlerdir ve yalnız geçebileceği yerde geçer: "Tek gözü bantlı
+// korsan, dişlilerle dolu dev bir saatin içinde yavru ayının pati izlerini kar kapatmadan takip ediyor" çizgi filmde de mantıksızdır.
+const SICAKTA = "lav ada";
 const CIZGI_KAHRAMANLAR = [
-  "Havuç burunlu bir kardan adam", "Tek tekerlekli, paslı bir robot", "Tahtadan oyulmuş küçük bir kukla", "Kurmalı, teneke bir asker",
-  "Samanı dökülen bir korkuluk", "Zencefilli kurabiyeden bir adam", "Minik bir astronot", "Şapkası kendinden büyük bir bahçe cücesi",
-  "Kocaman bıyıklı bir aşçı", "Kırmızı yağmurluklu küçük bir kız", "Zırhı bol gelen sakar bir şövalye", "Yamalı bir oyuncak ayı",
-  "Karanlıktan korkan küçük bir dev", "Boyu süpürgesinden kısa bir cadı çırağı", "Tek gözü bantlı, yufka yürekli bir korsan", "Dev gözlüklü bir mucit kız",
-  "Pelerini kendinden uzun bir çocuk kahraman", "Yünden örülmüş bir dede", "Üç gözlü, utangaç bir uzaylı", "Yosun sakallı bir orman bekçisi",
-  "Bakır başlıklı eski bir dalgıç", "Kolları yaylı bir posta robotu", "Fırtınadan korkan bir fener bekçisi", "Balkabağı başlı bir çiftçi",
+  ["Havuç burunlu bir kardan adam", 2, `${SICAKTA} ay sera`], ["Tek tekerlekli, paslı bir robot", 2, "batik"], ["Tahtadan oyulmuş küçük bir kukla", 2, SICAKTA], ["Kurmalı, teneke bir asker", 2],
+  ["Samanı dökülen bir korkuluk", 2, SICAKTA], ["Zencefilli kurabiyeden bir adam", 2, "batik golsut"], ["Minik bir astronot", 2], ["Şapkası kendinden büyük bir bahçe cücesi", 2],
+  ["Kocaman bıyıklı bir aşçı", 2], ["Kırmızı yağmurluklu küçük bir kız", 2], ["Zırhı bol gelen sakar bir şövalye", 2], ["Yamalı bir oyuncak ayı", 2],
+  ["Karanlıktan korkan küçük bir dev", 2, "raf cay kitap"], ["Boyu süpürgesinden kısa bir cadı çırağı", 2], ["Tek gözü bantlı, yufka yürekli bir korsan", 2], ["Dev gözlüklü bir mucit kız", 2],
+  ["Pelerini kendinden uzun bir çocuk kahraman", 2], ["Yünden örülmüş bir dede", 2, SICAKTA], ["Üç gözlü, utangaç bir uzaylı", 2], ["Yosun sakallı bir orman bekçisi", 2],
+  ["Bakır başlıklı eski bir dalgıç", 2], ["Kolları yaylı bir posta robotu", 2, "batik"], ["Fırtınadan korkan bir fener bekçisi", 2], ["Balkabağı başlı bir çiftçi", 2],
 ];
-const CIZGI_MEKANLAR = [
-  "şekerden evlerle dolu bir kasabada", "bulutların üstünde yüzen bir adada", "dev mantarların ormanında", "dişlilerle dolu dev bir saatin içinde",
-  "kar küresinin içindeki bir köyde", "donmuş bir şelalenin başında", "Ay'daki küçük bir serada", "dev bir kitaplığın raflarında",
-  "ışıklı denizanalarıyla dolu bir mağarada", "oyuncakçı dükkânının en üst rafında", "yüz basamaklı, eğri bir kulede", "dev bir balinanın sırtındaki köyde",
-  "lavdan nehirlerin aktığı bir vadide", "çay fincanlarının sıralandığı dev bir masada", "gece ışıl ışıl yanan bir çatıda", "batık bir korsan gemisinde",
-  "balonlarla uçan bir evin balkonunda", "gökdelen boyunda ayçiçeklerinin arasında", "mor kristallerle kaplı bir madende", "kumdan bir kalenin surlarında",
-  "göğe uzanan bir fasulye sırığında", "paslı bir lunapark treninde", "buzdan bir sarayın salonunda", "yıldızların asılı durduğu bir limanda",
-];
+const CIZGI_MEKANLAR = {
+  seker: "şekerden evlerle dolu bir kasabada", bulut: "bulutların üstünde yüzen bir adada", mantar: "dev mantarların ormanında", saat: "dişlilerle dolu dev bir saatin içinde",
+  kure: "kar küresinin içindeki bir köyde", selale: "donmuş bir şelalenin başında", ay: "Ay'daki küçük bir serada", kitap: "dev bir kitaplığın raflarında",
+  magara: "ışıklı denizanalarıyla dolu bir mağarada", raf: "oyuncakçı dükkânının en üst rafında", kule: "yüz basamaklı, eğri bir kulede", balina: "dev bir balinanın sırtındaki köyde",
+  lav: "lavdan nehirlerin aktığı bir vadide", cay: "çay fincanlarının sıralandığı dev bir masada", cati: "gece ışıl ışıl yanan bir çatıda", batik: "batık bir korsan gemisinde",
+  balonev: "balonlarla uçan bir evin balkonunda", aycicek: "gökdelen boyunda ayçiçeklerinin arasında", kristal: "mor kristallerle kaplı bir madende", kum: "kumdan bir kalenin surlarında",
+  fasulye: "göğe uzanan bir fasulye sırığında", tren: "paslı bir lunapark treninde", buz: "buzdan bir sarayın salonunda", yildiz: "yıldızların asılı durduğu bir limanda",
+  tepe: "karla kaplı yuvarlak bir tepede", sato: "eğri bacalı bir şatonun avlusunda", golsut: "süt beyazı bir gölün ortasında", ada: "dumanı tüten küçük bir yanardağ adasında",
+};
 const CIZGI_OLAYLAR = [
-  "uyuyan ejderhanın kuyruğunun altından altın anahtarı çekmeye çalışıyor", "yuvarlanan dev kar topundan kaçarken yavru penguenleri topluyor",
-  "kaçan üç katlı doğum günü pastasının peşinden koşuyor", "devrilen fincan kulesini sırtıyla ayakta tutmaya çalışıyor",
-  "bir çorba kaşığını kürek yapıp karşı kıyıya geçmeye çalışıyor", "minik bir fareyi dev bir kediden saklayıp yuvasına taşıyor",
-  "yavru ejderhayı sepetle yukarıdaki yuvasına çekiyor", "sönen ay fenerini yeniden yakmak için kocaman bir kolu çeviriyor",
-  "patlamak üzere olan dev balonun deliğini bedeniyle kapatıyor", "kendi etrafında dönen yel değirmenini durdurmak için ipe asılıyor",
-  "yutulan şapkasını dev bir balığın ağzından geri çekiyor", "hiç durmadan büyüyen bir sarmaşığı kapıdan dışarı itiyor",
-  "zıplayan bir hazine sandığını yakalayıp üstüne oturmaya çalışıyor", "eriyen bir köprüden buz bloklarını sırtlayıp geçiyor",
-  "yere düşen küçük bir yıldızı ağır bir el arabasıyla tepeye çıkarıyor", "dev bir satranç taşını iterek kapanan kapının arasına sıkıştırıyor",
-  "arıların kaçırdığı bal kavanozunu uçurtmayla kovalıyor", "ip merdiveni kopmadan son basamağa tırmanmaya çalışıyor",
-  "üstüne kapanan iki dev kayayı kollarıyla aralamaya çalışıyor", "fırtınada savrulan küçük bir evi halatla ağaca bağlıyor",
-  "karnı acıkan dev bitkiye elindeki son kurabiyeyi uzatıyor", "tıkanan yanardağın ağzındaki kayayı yerinden oynatmaya çalışıyor",
-  "kaybolan yavru ayının pati izlerini kar kapatmadan takip ediyor", "zincirinden kurtulan salıncaklı köprüyü iki eliyle bir arada tutuyor",
+  ["uyuyan ejderhanın kuyruğunun altından altın anahtarı çekmeye çalışıyor", "kristal lav sato buz kule"], ["yuvarlanan dev kar topundan kaçarken yavru penguenleri topluyor", "kure selale tepe"],
+  ["kaçan üç katlı doğum günü pastasının peşinden koşuyor", "seker cay sato aycicek"], ["devrilen fincan kulesini sırtıyla ayakta tutmaya çalışıyor", "cay raf seker sato"],
+  ["bir çorba kaşığını kürek yapıp karşı kıyıya geçmeye çalışıyor", "golsut magara yildiz"], ["minik bir fareyi dev bir kediden saklayıp yuvasına taşıyor", "raf kitap cay cati saat sato"],
+  ["yavru ejderhayı sepetle yukarıdaki yuvasına çekiyor", "kule sato kristal fasulye lav cati"], ["sönen ay fenerini yeniden yakmak için kocaman bir kolu çeviriyor", "yildiz bulut cati kule"],
+  ["patlamak üzere olan dev balonun deliğini bedeniyle kapatıyor", "balonev bulut seker yildiz"], ["durmadan hızlanan yel değirmenini durdurmak için ipe asılıyor", "aycicek bulut seker balina tepe"],
+  ["yutulan şapkasını dev bir balığın ağzından geri çekiyor", "magara batik golsut yildiz ada"], ["hiç durmadan büyüyen bir sarmaşığı kapıdan dışarı itiyor", "ay sato kule kitap"],
+  ["zıplayan bir hazine sandığını yakalayıp üstüne oturmaya çalışıyor", "batik kum kristal bulut ada"], ["eriyen bir köprüden buz bloklarını sırtlayıp geçiyor", "selale kure tepe"],
+  ["yere düşen küçük bir yıldızı el arabasıyla tepeye çıkarıyor", "mantar aycicek bulut tepe ada"], ["dev bir satranç taşını iterek kapanan kapının arasına sıkıştırıyor", "sato kule buz kum saat"],
+  ["arıların kaçırdığı bal kavanozunu uçurtmayla kovalıyor", "aycicek mantar seker bulut"], ["ip merdiveni kopmadan son basamağa tırmanmaya çalışıyor", "fasulye balonev kule bulut yildiz"],
+  ["üstüne kapanan iki dev kayayı kollarıyla aralamaya çalışıyor", "kristal lav magara ada"], ["fırtınada savrulan küçük bir evi halatla kalın bir gövdeye bağlıyor", "mantar aycicek fasulye"],
+  ["karnı acıkan dev bitkiye elindeki son kurabiyeyi uzatıyor", "ay mantar sato aycicek"], ["yanardağın ağzını tıkayan kayayı yerinden oynatmaya çalışıyor", "ada lav"],
+  ["kaybolan yavru ayının pati izlerini kar kapatmadan takip ediyor", "kure selale tepe"], ["zinciri kopan asma köprüyü iki eliyle bir arada tutuyor", "lav selale kristal bulut"],
+  ["duran dev çarkı içinde koşarak yeniden döndürüyor", "saat"], ["raydan çıkan minik treni omzuyla itip yeniden raya oturtuyor", "tren raf kristal kure"],
 ];
-/** Çizilen dünyanın tohumu: 24 x 24 x 24 birleşim daha. */
-export const cizgiTohumu = () => `${rastgele(CIZGI_KAHRAMANLAR)}, ${rastgele(CIZGI_MEKANLAR)} ${rastgele(CIZGI_OLAYLAR)}.`;
+TOHUMLAR.push([CIZGI_KAHRAMANLAR, CIZGI_MEKANLAR, CIZGI_OLAYLAR]);
+/** Çizilen dünyanın tohumu: iki binden çok birleşim daha. */
+export const cizgiTohumu = () => tohumKur(CIZGI_KAHRAMANLAR, CIZGI_MEKANLAR, CIZGI_OLAYLAR, "", 2);
 
 // Kaydırmayı durduran şey uydurma dünya değil, ilk bakışta yanlış görünen ama gerçekten işe yarayan iştir. Hepsi bilinen, gerçek yöntemlerdir.
 // Model bunları kendisi bulmaya bırakılınca olmayacak iş uyduruyordu ("kapıyı açmak için altın heykeli kilide fırlatır").

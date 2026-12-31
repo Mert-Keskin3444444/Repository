@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { GERCEK_OLAYLAR, gercekOlay, olguyaUydur, uydurma } from "../video/telegram/gercek.js";
-import { CAGLAR, TANINANLAR, VARLIKLAR, cagGorunumu, cagSatiri, cagDisiSoz, cagYili, cagaUygun, cagaUygunHikaye, cagi, gizliGorunen, olayKonusu, ozgunAd, rivayetce, taninanOlay, tanikli, yakistirilanSoz, yerGorunumu } from "../video/telegram/taninan.js";
+import { CAGLAR, TANINANLAR, VARLIKLAR, cagGorunumu, cagSatiri, cagDisiSoz, cagYili, cagaUygun, cagaUygunHikaye, cagi, gizliGorunen, ikinciUnlu, olayKonusu, ozgunAd, rivayetce, taninanOlay, tanikli, yakistirilanSoz, yerGorunumu } from "../video/telegram/taninan.js";
 
 test("bilinen olayın iki ayrı siteden kaynağı, beş kısa bilgisi ve çağı var", () => {
   for (const x of TANINANLAR) {
@@ -203,4 +203,17 @@ test("olayın adını ya da sorusunu yazan o olayı alır, kendi hikâyesini yaz
   assert.equal(taninanOlay("Titanik nasıl battı")?.ad, "Titanik");
   for (const konu of ["Haçiko adlı robot köpek", "Titanik'te kaybolan kedi", "Dünyanın çevresini dolaşan çocuk", "Vecihi dede torununu arıyor", "çocuk ilk balonunu alıyor", "Togo'da bir köy", "bombardıman uçağı", "telefonu kim çaldı", "kar tanesi", "konuşan fok", "Yaşlı balıkçı denize açılıyor", ""])
     assert.equal(olayKonusu(konu), "", konu);
+});
+
+test("iki bilinen kişinin filminde ikisi de bilinen görünüşüyledir (194. deneme: İskender kısa siyah saçlı sıradan bir askerdi)", () => {
+  const K = "Diyojen Büyük İskender'e gölge etme diyor", YASLI = "A man in his late 60s, a thin elderly man with a long tangled gray beard, bare feet and a single worn brown cloth around his body", GENC = "a powerful man in his 20s, short dark hair, wearing a bronze breastplate and a crimson linen tunic";
+  assert.match(cagi(K).gorunum, /Öteki kişi \(büyük iskender\) "a young man with wavy golden-brown hair, no beard/);
+  assert.match(ikinciUnlu({ karakter: YASLI, ikinci: { ad: "the conqueror", tarif: GENC } }, K).ikinci.tarif, /^a young man with wavy golden-brown hair, no beard, a bronze breastplate and a short red cloak$/);
+  // Kahraman İskender yazıldıysa ikinci kişi Diyojen'dir.
+  assert.match(ikinciUnlu({ karakter: "A young man in his mid 20s with wavy golden-brown hair, no beard, a bronze breastplate and a short red cloak", ikinci: { ad: "the old man", tarif: "an old man, bald" } }, K).ikinci.tarif, /^a thin elderly man with a long tangled gray beard/);
+  const at = { karakter: YASLI, ikinci: { ad: "the dog", tarif: "a scruffy brown dog" } };
+  assert.equal(ikinciUnlu(at, K), at);
+  const tek = { karakter: YASLI, ikinci: { ad: "the boy", tarif: "a boy, ten years old" } };
+  assert.equal(ikinciUnlu(tek, "Diyojen küpünde uyuyor"), tek);
+  for (const k of ["Fatih Sultan Mehmet gemileri karadan yürütüyor", "Newton'ın başına elma düşüyor", "Genç balıkçı kayığını onarıyor"]) assert.ok(!cagi(k)?.iki, k);
 });
