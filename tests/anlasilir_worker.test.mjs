@@ -1,7 +1,7 @@
 // Görüntü modeline giden metin tek okumada anlaşılır mı? Örnekler 31 Aralık 09:00 denemesinin (b5t229ac, "Kenan sel sularında") kendi metnidir.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { anlasilirSatiri, dogruKat, dusuncesiz, kayipEsya, kayissiz, kucaktaki, olcusuz, renksiz, sadeEsya, sessiz, sozuBitir, suSeviyesi, tersineKurtaran, ulasilanEl, vurulanKarede, yerindekiAski } from "../video/telegram/anlasilir.js";
+import { aletiElinde, anlasilirSatiri, dogruKat, dusuncesiz, kayipEsya, kayissiz, kucaktaki, olcusuz, renksiz, sadeEsya, sessiz, sozuBitir, suSeviyesi, tavanYukarida, tersineKurtaran, ulasilanEl, vurulanKarede, yerindekiAski } from "../video/telegram/anlasilir.js";
 import { hamleCekirdegi, HAMLELER, karisikKonu, YALIN_KONU } from "../video/telegram/konu.js";
 
 const ADAM = "A man in his mid-forties, lean and weathered, dark brown eyes, short graying hair, wearing a faded charcoal work shirt, dark denim trousers and scuffed brown leather work boots";
@@ -173,4 +173,22 @@ test("ses çizilmez: duvarda yankılanan 'crack' düşer, gerçek çatlak kalır
   assert.equal(boy("A man in his late thirties, 6’1” tall, muscular build, weather-worn face, deep green eyes, short hair"), "A man in his late thirties, muscular build, weather-worn face, deep green eyes, short hair");
   assert.equal(boy("A man in his mid-30s, 180 cm, lean build, short dark hair, brown eyes, light stubble, grey shirt"), "A man in his mid-30s, lean build, short dark hair, brown eyes, light stubble, grey shirt");
   for (const x of ["A compact robot about 30 cm tall, slender metallic frame with rounded joints and bright teal eyes that glow softly", "A 6 foot long green snake with yellow eyes, smooth scales, a narrow head, and a rattle on its thick tail"]) assert.equal(boy(x), x);
+});
+
+test("odada bel boyu su seldir, tavan sağda durmaz, balta vuruş sahnesinde elden kaybolmaz", () => {
+  // 93. deneme: "Çatı ustası Kenan, selin bastığı evde çatıyı içeriden baltayla delip çıkar".
+  const EV = "Interior of a rustic wooden house, ceiling made of dark cedar planks. The rising muddy water lies on the left, the wooden ceiling stands on the right. Dim natural light";
+  const BALTA = { ad: "the heavy steel axe", tarif: "a large, arm-long tool with a dark steel blade" };
+  const vur = "Waist-deep in the water, he swings the heavy steel axe upward toward the dark cedar ceiling. Splinters fly. The ceiling stands on the right, the rising water on the left. A three-quarter front tracking shot.";
+  const p = [suSeviyesi, aletiElinde, tavanYukarida, vurulanKarede].reduce((x, k) => k(x), film([{ prompt: vur, yer: "Inside the rustic wooden house" }, "Waist-deep in the water, he strikes the broken ceiling to widen the gap. Shards fall."], { dunya: EV, nesne: BALTA }));
+  assert.equal(p.dunya, "Interior of a rustic wooden house, the whole house flooded waist-deep with murky brown water from wall to wall, ceiling made of dark cedar planks. Dim natural light");
+  assert.equal(m(p), "Waist-deep in the water, he swings the heavy steel axe upward toward the dark cedar ceiling. Splinters fly. Medium wide shot from the side, 35mm lens, eye-level, gentle push-in, the dark cedar ceiling just above him and in the frame.");
+  assert.equal(m(p, 1), "Waist-deep in the water, he strikes the broken ceiling to widen the gap, the heavy steel axe in both hands. Shards fall.");
+  // Havuzda yüzen, hamamda oturan, ayrı yerde suya giren kahramanın filmini su basmaz.
+  for (const q of [film("Waist-deep in the water, he pushes the float.", { dunya: "Interior of an indoor swimming pool, blue tiles" }), film([{ prompt: "Waist-deep in the river, he lifts the net.", yer: "Elsewhere, out in the cold river below the pier" }, "He mends the net."], { dunya: "Interior of a wooden boathouse, nets on the walls" })]) assert.deepEqual(suSeviyesi(q), q);
+  // Yumruğuyla, omzuyla vuran ya da baltayı hiç almamış kahramana balta verilmez.
+  for (const q of ["He strikes the door with his shoulder. Dust falls.", "He strikes the wooden door. Dust falls."]) assert.equal(m(aletiElinde(film(q, { nesne: BALTA }))), q);
+  assert.equal(m(aletiElinde(film(["He lifts the heavy steel axe.", "He hits the drum with his palms."], { nesne: BALTA })), 1), "He hits the drum with his palms.");
+  const t = (dunya) => tavanYukarida(film("He runs.", { dunya })).dunya;
+  for (const x of ["A stone courtyard, the well lies on the left, the tower stands on the right. The sky is grey.", "Interior of a hall with a painted ceiling, the door stands on the right."]) assert.equal(t(x), x);
 });
