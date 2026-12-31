@@ -2014,3 +2014,82 @@ def test_ozel_adli_cocuk_denetcide_kiz_diye_sorulur():
     bas = "A man in his mid-forties, short graying hair, wearing a faded charcoal work shirt."
     s = [q for _, q, _ in d.sahne_sorulari(bas, "She pulls him toward the opening. Medium shot.", "the Mira, 5-year-old girl with short brown hair, wearing a tiny red sweater.")]
     assert "Does the girl have short brown hair?" in s and not any("the Mira" in str(q) for q in s)
+
+
+_KASABA = ("A man in his late thirties, with short black curly hair, wearing a mustard yellow canvas jacket and dark blue jeans. A narrow cobbled street in an old hill town; "
+           "a stone fountain on the left, a blue wooden door on the right.")
+_ORGULU_KADIN = "the Elif, 24-year-old woman with a long copper braid, wearing a white linen shirt and black trousers"
+_KOPEK = "the dog, a lean black and white border collie with a red collar"
+
+
+def test_iki_kisi_ve_hayvan_sahnesinde_insanlar_eksiksiz_sorulur():
+    olay = "He runs down the street while Elif runs behind him, and the dog bounds ahead of them. Wide shot."
+    for ikinci, ucuncu in ((_ORGULU_KADIN, _KOPEK), (_KOPEK, _ORGULU_KADIN)):
+        s = d.sahne_sorulari(_KASABA, olay, ikinci, "", "", ucuncu)
+        assert ("kisi", "Are there exactly two people in this image?", True) in s
+        assert ("gorunum", "Is the woman wearing a white shirt?", True) in s and ("gorunum", "Is the man wearing a mustard yellow jacket?", True) in s
+        assert ("ikiz", "Can you see more than one dog in this image?", False) in s and ("tur", "Can you see a dog in this image?", True) in s
+        assert not {"el", "ayak"} & {x[0] for x in s}         # pati el sayılabilir
+        assert len(s) == len(set(s))
+
+
+@pytest.mark.parametrize("olay, sorulur", [
+    ("The dog digs under the step. Medium wide shot from the knees up.", True), ("He laughs while the small dog barks. Wide shot.", True),
+    ("He kneels at the fountain. Wide shot.", False), ("He looks at the dog. Wide shot.", False), ("The dog licks his cheek. Close-up.", False), ("The dog sits beside him. Medium close-up.", False)])
+def test_kendi_isi_olan_hayvan_karede_aranir(olay, sorulur):
+    assert (("tur", "Can you see a dog in this image?", True) in d.sahne_sorulari(_KASABA, olay, _KOPEK)) is sorulur
+
+
+@pytest.mark.parametrize("bas, ikinci, olay, soru", [
+    (_KASABA, _ORGULU_KADIN, "He runs beside her. Wide shot.", "Does the man have braided hair?"),
+    ("The girl, an eight-year-old girl with two blonde braids, wearing a yellow dress. A stone hall.", "the boy, a ten-year-old boy with messy brown hair, wearing a teal tunic", "They run. Wide shot.", "Does the boy have braided hair?"),
+    (_KASABA, "the girl, a seven-year-old girl with short brown hair, wearing a red sweater", "He runs beside her. Wide shot.", None),
+    ("A man with long braided hair, wearing a brown coat. A stone hall.", _ORGULU_KADIN, "He runs beside her. Wide shot.", None),
+    (_KASABA, _ORGULU_KADIN, "Her braid falls over his shoulder. Wide shot.", None),
+    ("A woman with short black hair, wearing a green coat. A stone hall.", _ORGULU_KADIN, "She runs beside her. Wide shot.", None)])        # "the woman" ikisi de olur
+def test_orgu_oteki_kisiye_gecmis_mi(bas, ikinci, olay, soru):
+    assert [x[1] for x in d.sahne_sorulari(bas, olay, ikinci) if "braided" in str(x[1])] == ([soru] if soru else [])
+
+
+def test_uc_kisilik_karede_bas_ve_ayak_da_sorulur():
+    """Üçüncünün adı ilk çiftin sorularında "başkası" sayıldığı için başsız gövde ve ayak hiç sorulmuyordu."""
+    s = d.sahne_sorulari("A man in his early seventies with thinning white hair, wearing a dark brown wool robe. A ship workshop, sawdust on the floor.",
+                         "The captain takes the ship model from the old man and smiles. Yusuf jumps with joy beside them. Full-body shot, eye level.",
+                         "the Yusuf, 8-year-old boy with messy black hair, wearing a cream linen tunic", "", "", "the captain, a tall woman in her forties with dark hair, wearing a navy blue wool coat")
+    assert {("kisi", "Are there exactly three people in this image?", True), ("el", 6, True), ("ayak", 6, True), ("bassiz", d.BASSIZ, True)} <= set(s)
+    assert len(s) == len(set(s))
+
+
+# Özel adı model bilemez: "Can you see the yellow helmet on the Deniz?" yerine cinsiyle ve giysisiyle sorulur
+ITFAIYECI = "A firefighter in her early thirties, tall and athletic, short blonde hair under a yellow helmet, wearing a heavy tan turnout coat, matching trousers and black rubber boots."
+DENIZ = "the Deniz, 6-year-old boy with curly black hair, wearing blue striped pajamas and bare feet."
+AYLA = "the Ayla, 28-year-old woman with a short brown bob, wearing a long beige trench coat and black ankle boots."
+
+
+@pytest.mark.parametrize("olay, yan, yeni", [
+    ("She carries Deniz out of the house", DENIZ, "She carries the boy out of the house"),
+    ("Deniz's hand slips as little Deniz cries", DENIZ, "The boy's hand slips as the little boy cries"),
+    ("She calls her son Deniz from the wet street near Deniz", DENIZ, "She calls her son from the wet street near the boy"),
+    ("The woman runs across the wet street toward Ayla, waving", AYLA, "The woman runs across the wet street toward the other woman, waving"),
+    ("She hugs the dog", "the dog, a small white terrier.", "She hugs the dog"),
+    ("She hugs Karabas", "the Karabas, a big black dog with a red collar.", "She hugs the dog"),
+    ("She waves to Deniz", "the Deniz, a tall figure in a grey cloak.", "She waves to Deniz")])          # cinsi belli değil
+def test_ozel_ad_denetciye_cinsiyle_sorulur(olay, yan, yeni):
+    assert d._adi_kim(olay, ITFAIYECI, yan) == yeni
+
+
+def test_uc_kiside_ayni_cinsten_ikinci_ad_kalir():
+    assert d._adi_kim("Deniz pulls Mert away", ITFAIYECI, DENIZ, "the Mert, 7-year-old boy in a green coat.") == "The boy pulls Mert away"
+
+
+def test_ozel_adli_yan_kisinin_sorulari():
+    s = [x[1] for x in d.sahne_sorulari(ITFAIYECI, "She carries Deniz out of the house in her arms. A wide shot, static camera.", DENIZ, son="Real live-action drama film frame.")]
+    assert 'Does this image show what this sentence describes? "She carries the boy out of the house in her arms."' in s
+    assert "Can you see the yellow helmet on the boy in the blue striped pajamas?" in s and not any("the Deniz" in str(x) for x in s)
+    s = [x[1] for x in d.sahne_sorulari(ITFAIYECI, "She runs toward Ayla. A wide shot, static camera.", AYLA, son="Real live-action drama film frame.")]
+    assert "Is the other woman wearing a beige trench coat?" in s and not any("Ayla" in str(x) for x in s)
+
+
+def test_uc_kisilik_sahnede_adlar_cinsiyle_sorulur():
+    s = d.sahne_sorulari(ITFAIYECI, "She lifts Deniz while Karabas barks. A wide shot, static camera.", DENIZ, son="Real live-action drama film frame.", ucuncu="the Karabas, a big black dog with a red collar.")
+    assert s[0][1] == 'Does this image show what this sentence describes? "She lifts the boy while the dog barks."'

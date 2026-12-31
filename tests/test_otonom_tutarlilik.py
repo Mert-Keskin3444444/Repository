@@ -3158,7 +3158,7 @@ def test_ikinci_karakter_hayvansa_insan_diye_anlatilmaz(ikinci, ad, ortu):
 def test_insan_ve_hayvan_sayimi_gereksiz_yerde_yazilmaz():
     olay, son = "The boy runs to it. Full-body shot, 35mm lens.", "Photorealistic film."
     for bas, o, ikinci, stil in [
-        (_OGLAN, olay, "the robot, a small copper robot.", son), (_OGLAN, olay, _YANDAKI, "Pixar style animation."),
+        (_OGLAN, olay, _YANDAKI, "Pixar style animation."),
         (_OGLAN, olay, "Two grey wolves, thin and wet.", son), ("Two brothers of ten in red coats. A narrow old street.", olay, _YANDAKI, son),
         ("A young red fox with thick fur. A snowy forest.", olay, _YANDAKI, son), (_OGLAN, f"A crowd of people claps around the boy. {olay}", _YANDAKI, son), (_OGLAN, olay, "", son),
     ]:
@@ -3983,3 +3983,41 @@ def test_yan_kisinin_yarasi_ve_biyigi_ucuncu_yazilinca_da_ayni_metni_alir():
     for islev in (k.yara_yaz, k.yalniz_biyik, k.kir_sakalli_sac):
         iki, uc = (islev(f"A girl. A yard. {ad} character: {tarif} She waves.") for ad in ("Second", "Third"))
         assert uc == iki.replace("Second", "Third")
+
+
+def test_yana_donuk_yerde_cift_noktalama_kalmaz():
+    """Soldaki çeşme ile sağdaki kapı çıkınca "wooden shutters; ; late afternoon" kalıyordu."""
+    bas = ("A man in a yellow jacket. A narrow cobbled street, stone houses with wooden shutters; a stone fountain on the left, a blue wooden door on the right; "
+           "late afternoon, low warm sunlight from the left.")
+    yeni = k.yana_donuk_yer(bas)
+    assert "wooden shutters; late afternoon" in yeni and "fountain" not in yeni and "door" not in yeni
+
+
+@pytest.mark.parametrize("tarif, tur, adi", [
+    ("the Luna, small white cat with blue eyes.", "cat", "luna"), ("the Rex, German shepherd with a scar on its ear.", "dog", "rex"), ("the Zeus, tall white stallion.", "stallion", "zeus"),
+    ("the Boncuk, 3-year-old golden retriever with a green scarf.", "dog", "boncuk")])
+def test_adiyla_yazilan_hayvan_hayvan_sayilir(tarif, tur, adi):
+    """Bot adlı hayvanı "a" koymadan yazar: "the Luna, small white cat ..." ne hayvan ne insan sayılıyor, gerçek bedeni istenmiyor, ikincisi sorulmuyordu."""
+    tarif = k.turunu_yaz(tarif)
+    assert k.adlari(tarif) == [tur, adi] and k.gercek_beden(tarif).startswith(f"A real living {tur}")
+
+
+@pytest.mark.parametrize("tarif", ["the Mira, 5-year-old girl with a dog in her arms.", "the Ali, old shepherd with a dog.", "the Kaan, 30-year-old man in a wolf mask.", "the Can, dog walker in a red cap.",
+                                   "the Ada, girl who feeds the cat."])
+def test_adiyla_yazilan_insan_hayvan_sayilmaz(tarif):
+    assert not k.gercek_beden(tarif) and k.adlari(tarif) == [tarif.split(",")[0][4:].lower()]
+
+
+def test_kucaklanan_adli_kisi_cinsiyle_anilir():
+    assert k.kucaktaki("A woman in a red coat.", "She carries Deniz out of the house.", "the Deniz, 6-year-old boy in blue pajamas.") == "the boy Deniz"
+    assert k.kucaktaki("A woman in a red coat.", "She hugs the dog.", "the dog, a small white terrier.") == "the dog"
+
+
+def test_robot_yan_karakterden_insan_yuzu_istenmez():
+    """Altı tekerlekli keşif robotuna "same face, hair, age, body and clothes" yazılıyordu."""
+    rover, adam = "the rover, a small six-wheeled robot with one round camera eye.", "An astronaut, a man of 50, wearing a white spacesuit."
+    assert k.makine_mi(rover) and k.insan_ve_hayvan(adam, {}, rover) == "One man and one small six-wheeled robot act in this shot."
+    metin = k.sahne_promptu(_OGLAN, "The boy runs to it. Full-body shot, 35mm lens.", "Photorealistic film.", ikinci=rover)
+    assert metin.startswith("One boy and one small six-wheeled robot act in this shot. ") and f"{rover} It is built exactly as in that image" in metin and "Same face, hair" not in metin
+    for insan in ("the Mira, 5-year-old girl with a toy robot.", "the engineer, a robot engineer in a blue coat.", "the dog, a small white terrier.", ""):
+        assert not k.makine_mi(insan) and not k.insan_ve_hayvan(adam, {}, insan)
