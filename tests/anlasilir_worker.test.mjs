@@ -1,7 +1,7 @@
 // Görüntü modeline giden metin tek okumada anlaşılır mı? Örnekler 31 Aralık 09:00 denemesinin (b5t229ac, "Kenan sel sularında") kendi metnidir.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { durmayanSoru, isiyleAnilan, kalabalikGelir, kapaliGoz, oburuGorunur, tekRenkGiysi, saatinIcinde, olaydakiHayvan, kasGorunmez, nazikDokunan, nazikDokunanHikaye, konuyaBakan, agirIten, cumleliYaz, disaridaOcak, duyulanSes, esyaRengi, tekIsliKol, duserekBiten, trenRayda, rayinYaninda, rayYaniKare, basrolYerinde, konanBalon, acikKokpit, ipucuKalir, pervaneCeviren, gorunmeyenUcus, inmisUcak, kapininOnu, kasabayaVaran, kacanaDogru, acilanYol, adsizEsya, adsizHayvan, adsizYavru, aletiElinde, ANLASILIR, anlasilirSatiri, asiliEl, ayagindaki, ayakkabili, ayaklaEzen, benzetmesiz, birlikteTutan, bosAlet, bosCikan, boslukAdi, boynundaki, catlaktakiCanli, cekenHayvan, cocukKadraji, cocukYaninda, cozulenKosum, cuvalBezi, davulDerisi, dizindekiIs, dogruKat, dolanEsya, dostaVuran, dovusKaresi, duranEsya, dururkenVerir, dusuncesiz, duzelenEsya, duzTas, eldekiBoyu, eldekiDurmaz, eldeKullanilan, esyaCikanKisi, fidanDestegi, gizliGoz, golgeKisi, golgeliYan, gomuluTandir, gorunmeyenVarlik, gorunmeyenYakin, gorunmeyenYoldas, gorusAcik, halDegisen, havalanan, havasizdaAcar, hayvaniTarifle, icineSigan, ikiKezYanda, ikiYerde, ipKalinligi, kalabalikYapar, kalanSuru, kalasKoprusu, kaldirilanYuk, kalpSozu, kapananDelik, karayaCeken, kayanGemi, kayanTekne, kayipEsya, kayissiz, kendiKumasi, kendindenKalan, kendiTasmasi, kendiYani, kirilanDunya, kirisikBelirmez, kokusuz, kosanaYetisen, kovalananKarede, kovalayanAraba, tersBinen, kucaktaki, kucaktanUzanan, kumesiz, kurtarilmayan, notsuz, numaraliKisi, olcusuz, olmayanUcurum, olumsuzsuz, ondekiTakip, orulenDal, pisenHamur, renkliEsya, renkNotsuz, renksiz, sadeEsya, sapindanTutan, sessiz, SIG_IS, sigCukur, sigDere, solanIleTaze, soyutHedef, sozuBitir, sudanKurtarilan, surenAtes, suruSuren, suSeviyesi, tasitKadraji, tavanYukarida, tehlikeyeAtan, tekBasina, tekKapi, tekKezOlcek, tekTasma, tekYon, tekYonluIsik, tepkiyiYaz, tersHediye, tersineKurtaran, tokmakla, ucluKadraj, ucOzne, ucurtmaIpi, ulasilanEl, ustUcuElde, ustundenAlinan, varilmayanYer, varlikKarede, vurulanKarede, yanlariUyan, yarimKalanIs, yerdekineSarilan, yeriDegisen, yerindeGeren, yerindekiAski, yerindenKalkan } from "../video/telegram/anlasilir.js";
+import { OLAY_YERI_YAZILI, engelineAykiri, kimlerKadrajda, durmayanSoru, giysiYokSoz, olayinYeri, ondaliksiz, turu, isiyleAnilan, kalabalikGelir, kapaliGoz, oburuGorunur, tekRenkGiysi, saatinIcinde, olaydakiHayvan, kasGorunmez, nazikDokunan, nazikDokunanHikaye, konuyaBakan, agirIten, cumleliYaz, disaridaOcak, duyulanSes, esyaRengi, tekIsliKol, duserekBiten, trenRayda, rayinYaninda, rayYaniKare, basrolYerinde, konanBalon, acikKokpit, ipucuKalir, pervaneCeviren, gorunmeyenUcus, inmisUcak, kapininOnu, kasabayaVaran, kacanaDogru, acilanYol, adsizEsya, adsizHayvan, adsizYavru, aletiElinde, ANLASILIR, anlasilirSatiri, asiliEl, ayagindaki, ayakkabili, ayaklaEzen, benzetmesiz, birlikteTutan, bosAlet, bosCikan, boslukAdi, boynundaki, catlaktakiCanli, cekenHayvan, cocukKadraji, cocukYaninda, cozulenKosum, cuvalBezi, davulDerisi, dizindekiIs, dogruKat, dolanEsya, dostaVuran, dovusKaresi, duranEsya, dururkenVerir, dusuncesiz, duzelenEsya, duzTas, eldekiBoyu, eldekiDurmaz, eldeKullanilan, esyaCikanKisi, fidanDestegi, gizliGoz, golgeKisi, golgeliYan, gomuluTandir, gorunmeyenVarlik, gorunmeyenYakin, gorunmeyenYoldas, gorusAcik, halDegisen, havalanan, havasizdaAcar, hayvaniTarifle, icineSigan, ikiKezYanda, ikiYerde, ipKalinligi, kalabalikYapar, kalanSuru, kalasKoprusu, kaldirilanYuk, kalpSozu, kapananDelik, karayaCeken, kayanGemi, kayanTekne, kayipEsya, kayissiz, kendiKumasi, kendindenKalan, kendiTasmasi, kendiYani, kirilanDunya, kirisikBelirmez, kokusuz, kosanaYetisen, kovalananKarede, kovalayanAraba, tersBinen, kucaktaki, kucaktanUzanan, kumesiz, kurtarilmayan, notsuz, numaraliKisi, olcusuz, olmayanUcurum, olumsuzsuz, ondekiTakip, orulenDal, pisenHamur, renkliEsya, renkNotsuz, renksiz, sadeEsya, sapindanTutan, sessiz, SIG_IS, sigCukur, sigDere, solanIleTaze, soyutHedef, sozuBitir, sudanKurtarilan, surenAtes, suruSuren, suSeviyesi, tasitKadraji, tavanYukarida, tehlikeyeAtan, tekBasina, tekKapi, tekKezOlcek, tekTasma, tekYon, tekYonluIsik, tepkiyiYaz, tersHediye, tersineKurtaran, tokmakla, ucluKadraj, ucOzne, ucurtmaIpi, ulasilanEl, ustUcuElde, ustundenAlinan, varilmayanYer, varlikKarede, vurulanKarede, yanlariUyan, yarimKalanIs, yerdekineSarilan, yeriDegisen, yerindeGeren, yerindekiAski, yerindenKalkan } from "../video/telegram/anlasilir.js";
 import { hamleCekirdegi, HAMLELER, karisikKonu, yakininYasi, YALIN_KONU } from "../video/telegram/konu.js";
 
 const ADAM = "A man in his mid-forties, lean and weathered, dark brown eyes, short graying hair, wearing a faded charcoal work shirt, dark denim trousers and scuffed brown leather work boots";
@@ -1691,4 +1691,74 @@ test("yerinden kıpırdamayan adama 'neden durmadı' diye sorulmaz (194. deneme)
   assert.equal(h("Diyojen koşar."), "Diyojen neden durmadı?");
   const tren = { sahneler: [{ olay: "Tren geçer.", seslendirme: "Tren neden durmadı?" }, { olay: "Adam yerinden kıpırdamadan yatar.", seslendirme: "y" }] };
   assert.equal(durmayanSoru(tren), tren);
+});
+
+test("ondalık sayı cümleyi bölmez: 1.78 m tam sayı olur, diyafram ve kadraj oranı düşer, tarih ve binlik bozulmaz", () => {
+  for (const [a, b] of [
+    ["a heavy iron gate, about 1.78 m tall, stands shut.", "a heavy iron gate, about 178 cm tall, stands shut."], ["a 1.5-meter plank", "a 150-cm plank"], ["a 1.9-metre-tall man", "a 190-cm-tall man"], ["Close-up shot, 85mm lens at f/1.8, soft light.", "Close-up shot, 85mm lens, soft light."],
+    ["wide frame, 2.39:1 aspect ratio, dusk", "wide frame, dusk"], ["about 1.200 people", "about 1200 people"], ["a 2.5 ton stone", "a 3 ton stone"], ["a 0.3 inch needle", "a 1 inch needle"],
+    ["He turns 35 in 1953. The clock shows 12.", "He turns 35 in 1953. The clock shows 12."], ["35mm film grain, 24 frames.", "35mm film grain, 24 frames."], ["He arrives at 09.30.", "He arrives at 09:30."], ["The clock shows 9.05.", "The clock shows 9:05."], ["The T4 bus stops at 2.50 meters.", "The T4 bus stops at 250 cm."],
+  ]) assert.equal(ondaliksiz(a), b);
+  const p = cumleliYaz(film("He pushes the gate, 1.78 m tall. The hinge breaks.", { dunya: "A yard with a wall 2.4 m high", ikinci: { ad: "the guard", tarif: "a man 1.9 m tall" } }));
+  assert.equal(m(p), "He pushes the gate, 178 cm tall. The hinge breaks.");
+  assert.equal(p.dunya, "A yard with a wall 240 cm high");
+  assert.equal(p.ikinci.tarif, "a man 190 cm tall");
+});
+
+test("tarifin türü ilk virgülden sonra da okunur; giysisi olmayan hayvana 'no clothing' yazılmaz (185. deneme)", () => {
+  assert.match(turu("A small, curly, dirty brown dog with short legs"), /dog/);
+  assert.equal(turu("A tall, thin woman in her 60s, wearing a man's coat"), "A tall, thin woman");
+  assert.doesNotMatch(turu("A tall man with a small dog"), /dog/);
+  assert.doesNotMatch(turu("A farmer wearing a wool hat, a donkey beside him"), /donkey/);
+  // Kıvırcık köpeğin filmine ikinci bir köpek eklenmez.
+  const kopek = { karakter: "A small, curly, dirty brown dog with short legs", dunya: "A post office", ikinci: null, nesne: null, sahneler: [{ olay: "Köpek posta çuvallarının üstünde uyur.", prompt: "It sleeps on the mail sacks. Medium shot.", yer: "" }] };
+  assert.deepEqual(olaydakiHayvan(kopek, "Postanede yaşayan köpek"), kopek);
+  const k = (t) => giysiYokSoz({ karakter: t }).karakter;
+  assert.equal(k("A brown dog; it wears no clothing, only a thin collar with metal tags."), "A brown dog; it wears a thin collar with metal tags.");
+  assert.equal(k("A grey seal, smooth skin, wearing no clothes."), "A grey seal, smooth skin.");
+  assert.equal(k("A man with no hat, wearing a brown coat."), "A man with no hat, wearing a brown coat.");
+});
+
+test("olay büyük bir akvaryumun içindeyse yer balıkçının evi değildir; yazarın kendi yeri ve benzetme kalır (186. deneme)", () => {
+  const EV = "Inside the small round cottage, wooden walls", F = (olaylar, yer = EV, dunya = "Interior of a rustic coastal cottage") => ({ karakter: "A plump grey seal", dunya, sahneler: olaylar.map((olay) => ({ olay, prompt: "It swims slowly.", yer })) });
+  const y = (...a) => olayinYeri(F(...a)).sahneler.map((x) => x.yer);
+  const fok = y(["Balıkçı küvetteki yavruya balık uzatır.", "Hoover, büyük bir akvaryumun içinde süzülür.", "Hoover, akvaryumun camına burnunu dayar."]);
+  assert.equal(fok[0], EV);
+  for (const x of fok.slice(1)) { assert.match(x, /^Elsewhere, inside a large public aquarium, /); assert.match(x, OLAY_YERI_YAZILI); }
+  assert.match(y(["Dede hastanede yatar."], "")[0], /^Elsewhere, inside a quiet hospital room/);
+  assert.match(y(["Çocuk mağaranın içinde ateş yakar."], "", "A snowy mountain village")[0], /rocky cave/);
+  for (const [o, yer, d] of [["Kız küçük akvaryumdaki balığı besler."], ["Dede hastaneden döner."], ["Dede hastanenin önünde durur."], ["Kız müzedeki tabloyu düşünür."], ["Çocuk oyuncak ahırda oynar."], ["Öğretmen sınıfta durur.", "", "Interior of a village school"], ["Köpek postanede uyur.", "", "Interior of an 1890s post office"], ["Kadın kütüphanesini toplar."]]) {
+    const f = F([o], yer, d);
+    assert.equal(olayinYeri(f), f, o);
+  }
+  const kendi = F(["Dede hastanede yatar.", "Dede eve döner."]);
+  kendi.sahneler[0].yer = "Inside a white tent"; // yazar bu sahneye ayrı bir yer düşünmüş
+  assert.equal(olayinYeri(kendi), kendi);
+});
+
+test("bacakları olmayan yürümez, görmeyen bakmaz, duymayan duymaz; başkasının işi ve iyileşme konusu kalır (188. deneme)", () => {
+  const JACK = "İki bacağını kaybeden demiryolu işaretçisi babuna makas kollarını öğretiyor", e = (konu, olay, ad = "") => engelineAykiri(konu, [olay], ad);
+  assert.match(e(JACK, "James Wide, iki bacağı olmayan tekerlekli bir arabayı zorlukla ileriye doğru iter.", "İşaretçi James Wide ve babun Jack").dogrusu, /oturur/);
+  assert.equal(e(JACK, "Babun Jack, James Wide'ın yanında raylı arabayı iterek ilerler.", "İşaretçi James Wide ve babun Jack"), null);
+  for (const [k, o, ad] of [["Kör müzisyen piyano çalıyor", "Kör müzisyen, salondaki kalabalığa bakar."], ["Sağır çocuk davul çalıyor", "Çocuk davulun sesini duyunca güler.", "Çocuk"], ["Tekerlekli sandalyedeki kız basketbol oynuyor", "Kız potaya doğru koşar.", "Genç kız Elif"], ["Tek kollu balıkçı ağ çekiyor", "Balıkçı iki eliyle ağa asılır.", "Balıkçı"]]) assert.ok(e(k, o, ad), o);
+  for (const [k, o, ad] of [["Kör müzisyen piyano çalıyor", "Müzisyenin kızı ona bakar."], ["Kör bir adam denizi ilk kez görüyor", "Adam denize bakar.", "Kör adam"], ["Kör bıçak bileyen usta", "Usta bıçağa bakar.", "Usta"], ["Sağır çocuk davul çalıyor", "Sağır çocuk elini davula koyup titreşimi hisseder.", "Çocuk"], ["Tekerlekli sandalye yapan usta", "Usta atölyede yürür.", "Usta"], ["Protez bacaklı koşucu", "Koşucu pistte koşar.", "Koşucu"], ["Felçli adam ve köpeği", "Köpek koşar.", "Felçli adam ve köpek"], ["Kör kuyuya düşen çocuk", "Çocuk yukarı bakar.", "Çocuk"]]) assert.equal(e(k, o, ad), null, o);
+  // Görmeyen adamdır, köpeği görür; "kör eder" ve "sağır olmadan" kişi anlatmaz (958 denetimi).
+  for (const [k, o, ad] of [["Kör adamın köpeği yolu bulur", "Köpek yolu görür.", "Rehber köpek Karabaş"], ["Kör adamın köpeği yolu bulur", "Köpek yolu görür."], ["Kör kadının kızı resim yapıyor", "Kız annesine bakar.", "Küçük kız"], ["Sağır çocuğun annesi", "Anne sesi duyar.", "Anne"], ["Güneş gözlerini kör eder", "Adam göğe bakar.", "Adam"], ["Besteci sağır olmadan önce", "Besteci sesi duyar.", "Besteci"], ["Sağır edici patlama", "İşçi patlamayı duyar.", "İşçi"]]) assert.equal(e(k, o, ad), null, `${k}: ${o}`);
+  for (const [k, o, ad] of [["Kör adamın köpeği yolu bulur", "Adam yola bakar.", "Kör adam"], ["Kör kadın resim yapıyor", "Kadın resme bakar."]]) assert.ok(e(k, o, ad), o);
+});
+
+test("geniş çekim karede kim varsa onu adıyla ister: babunun sahnesinde yüz ve iki el istenmez (188. deneme)", () => {
+  const K = " Medium wide shot, eye-level, gentle push-in, the whole face and both hands in the frame.", son = (t, yan, onu = "him") => kimlerKadrajda(t + K, onu, yan).match(/push-in, (.*)\.$/)[1], AYNI = "the whole face and both hands in the frame";
+  const BABUN = { ad: "baboon", insan: false }, TORUN = { ad: "grandson", insan: true }, KOPEK = { ad: "dog", insan: false };
+  assert.equal(son("The baboon pushes the low wooden trolley, its fur rippling.", [BABUN]), "the baboon whole in the frame");
+  assert.equal(son("He pulls a sack over the chest. The dog shivers beside him.", [KOPEK]), "him and the dog both whole in the frame");
+  assert.equal(son("She hands the bread to the grandson.", [TORUN], "her"), "her and the grandson both whole in the frame");
+  assert.equal(son("The grandson stands beside him, looking down.", [TORUN]), "him and the grandson both whole in the frame");
+  assert.equal(son("He pulls the grandson and the dog into the boat.", [TORUN, KOPEK]), "all of them whole in the frame");
+  assert.equal(son("The dog climbs the steps. The grandson watches from a step above.", [TORUN, KOPEK]), "the dog and the grandson both whole in the frame");
+  assert.equal(son("The seal presses its nose against the glass. The grandson stands nearby.", [TORUN], ""), "it and the grandson both whole in the frame");
+  // Kahraman mı torun mu belli değilse, beden suyun içinde ya da öteki kareye sığmayacak kadar büyükse söz değişmez.
+  for (const [t, y] of [["The grandson huddles on the granite. He looks toward the boat.", [TORUN]], ["He stands waist-deep in the water beside the dog.", [KOPEK]], ["He faces the dragon.", [{ ad: "dragon", insan: false }]], ["He faces the snake.", [{ ad: "snake", insan: false, dev: true }]], ["He looks at the distant dog.", [KOPEK]], ["He walks.", []]]) assert.equal(son(t, y), AYNI, t);
+  const yakin = "He hugs the dog. Close-up shot, eye-level, the whole face and both hands in the frame.";
+  assert.equal(kimlerKadrajda(yakin, "him", [KOPEK]), yakin);
 });
