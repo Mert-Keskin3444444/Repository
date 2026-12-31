@@ -72,7 +72,7 @@ export const gercekciMi = (stil) => stil?.grup === "gercek";
 export const gercekRenkli = (stil) => gercekciMi(stil) && !stil.tekTon && !/\bneon\b/i.test(stil.gorsel || "");
 // Kahramanı uzaktan ayıran parça. Model tek örneği kopyalıyor: istekte yalnız atkı yazınca iki filmin ikisinde kahraman mavi atkılı çıktı, çölde de çıkardı.
 // Örnek konuya göre döner, hep iki seçenek verilir ki yerin iklimine ve işe uyan seçilsin. Aynı konuda hep aynıdır.
-const AYIRT_EDEN = ["yelek/omuz çantası", "geniş kemer/önlük", "şapka/yelek", "omuz çantası/atkı", "önlük/şapka"];
+const AYIRT_EDEN = ["yelek/atkı", "bere/önlük", "şapka/yelek", "mont/atkı", "önlük/şapka"]; // kemer, askı ve omuz çantası her sahnede başka biçim alıyor, elindeki eşyaya geçiyordu (31 Aralık)
 export const ayirtEden = (konu) => AYIRT_EDEN[[...String(konu || "")].reduce((t, h) => (t * 31 + h.codePointAt(0)) % 9973, 7) % AYIRT_EDEN.length];
 export const giysiRengi = (stil) =>
   gercekRenkli(stil)

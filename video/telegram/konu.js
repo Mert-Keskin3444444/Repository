@@ -168,9 +168,21 @@ export const karistir = (dizi, agirlik = () => 1) => [...dizi].map((x) => [-Math
 export const GERCEKLIK =
   "Her canlı kendi gerçek bedeniyle iş görür (köpeğin kanadı, kuşun eli yoktur), her eşya ve hayvan gerçek boyunda ve ağırlığındadır (dev kumaş, dev yılan olmaz), sebep ile sonuç gerçek hayattaki gibi tutar. " +
   "Soyut şey (zaman, sessizlik, gölge, rüya, umut) alınmaz, tutulmaz, toplanmaz. Masal, robot ve efsane konusunda tek bir olağanüstü şey olur, gerisi gerçektir. ";
+// "45 yaşındaki çatı tamircisi Kenan, sel suyunu aşan evde boğulmak üzereyken içeriden baltayla ahşap kirişi kırıp havalandırma yapan delik açar"
+// (31 Aralık 09:00): verilen yöntem "selin bastığı evde çatıyı içeriden baltayla delip çıkar" idi. İstek tek cümleye amaç, engel, süre ve dönüm noktasını
+// birden sığdırmayı istiyordu; canlıdaki son dört konunun üçü böyle anlaşılmaz oldu. Konu tek iştir, gerisini senaryo kurar.
+export const YALIN_KONU =
+  '6-16 kelimelik TEK yalın Türkçe cümle: kim, nerede, gözle görülen hangi TEK işi yapıyor ("[kim], [nerede] [neyi] [neyle] [yapar]"). On yaşındaki çocuk bir duyuşta gözünde canlandırır; iş günlük fiille söylenir, sonucu gerçek hayattaki gibidir. ' +
+  '"-arak", "-ıp", "-ken" ile ikinci iş, açıklama ya da dönüm noktası eklenmez: engeli ve sürprizi senaryo kurar';
+const BAGLI_IS = /(?<!\p{L})(?!(?:kitap|sahip|garip|rakip|erken|yelken|diken|neden|aniden|yeniden|merak|gerek|köken|cevap|hesap|dolap|kasap|çorap|şarap|kebap|galip|ekip|tulip|kulüp|grup)(?!\p{L}))\p{L}{2,}(?:[ıiuü]p|[ae]r[ae]k|ken|m[ae]d[ae]n|[ıiuü]nc[ae])(?!\p{L})|(?<!\p{L})(?:için|üzere|rağmen|yerine)(?!\p{L})/gu;
+/** Yapay zekânın yazdığı konu tek bakışta anlaşılmıyorsa true. Mert'in yazdığı konuya bakılmaz. */
+export const karisikKonu = (metin) => {
+  const x = String(metin || "").toLocaleLowerCase("tr"), kelime = x.split(/\s+/).filter(Boolean).length, is = (x.match(BAGLI_IS) || []).length;
+  return kelime > 22 || is > 2 || (is > 1 && kelime > 16);
+};
 /** Her adayın çekirdeği olan gerçek yöntem; sonuncu aday serbesttir. doga: istenen tarzlar arasında doğa belgeseli var. */
 export const hamleCekirdegi = (adet, doga) =>
-  `Kaydırmayı durduran şey, ilk bakışta yanlış görünen ama gerçekten işe yarayan iştir. İlk ${adet - 1} adayın çekirdeği sırayla şu gerçek yöntemdir; yöntemi değiştirme, onu yapmaya mecbur kalan kahramanı, yeri, dönemi ve kaybedeceği şeyi sen bul (el ya da alet isteyen işi insan veya robot yapar):\n` +
+  `Kaydırmayı durduran şey, ilk bakışta yanlış görünen ama gerçekten işe yarayan iştir. İlk ${adet - 1} adayın çekirdeği sırayla şu gerçek yöntemdir; yöntemin cümlesini olduğu gibi koru, başına onu yapmaya mecbur kalan kahramanı ekle, gerekiyorsa yeri sen bul (el ya da alet isteyen işi insan veya robot yapar):\n` +
   karistir(HAMLELER).slice(0, adet - 1).map((x, i) => `${i + 1}. ${x}`).join("\n") +
   `\n${adet}. adayda bunlar kadar şaşırtıcı ve gerçek bir yöntemi kendin bul.\n` +
   (doga ? `Doğa belgeseli seçersen çekirdeği hayvanın gerçek davranışıdır (örnek: ${karistir(DOGA_ANLARI).slice(0, 2).join("; ")}).\n` : "");

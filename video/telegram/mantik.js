@@ -345,7 +345,7 @@ export function adiylaAnilan(p) {
 // Düzeltme turu ikinci çocuğa "Leo" adını verdi (31 Aralık, 84. deneme): "Second character: the Leo". Görüntü modeli özel adı tanımaz; yan kişi tarifindeki adla anılır,
 // kahraman da aynıysa "the second boy" olur. Yalnız tek sözcüklük, her yerde büyük harfle ve artıksız yazılan ad çevrilir.
 const YAN_ADI = /^(?:the\s+)?(\p{Lu}\p{Ll}{1,11})$/u;
-const YAN_SOZU = /^(?:an?|the)\s+(?:(?!(?:with|in|wearing|who|and|of)\b)[\w-]+,?\s+){0,5}?(boy|girl|man|woman|child|toddler|baby|dog|puppy|cat|kitten|horse|pony|wolf|fox|bear|lion|tiger|bird|parrot|owl|eagle|rabbit|robot|dragon)\b/i;
+const YAN_SOZU = /^(?:(?:an?|the)\s+)?(?:(?!(?:with|in|wearing|who|and|of)\b)[\w-]+,?\s+){0,5}?(boy|girl|man|woman|child|toddler|baby|dog|puppy|cat|kitten|horse|pony|wolf|fox|bear|lion|tiger|bird|parrot|owl|eagle|rabbit|robot|dragon)\b/i;
 const ROL_ADI = /^(?:grand\w+|mother|father|mom|mum|dad|uncle|aunt|captain|doctor|nurse|chef|coach|king|queen|prince|princess|santa|god|goddess|boy|girl|man|woman|child|baby|dog|puppy|cat|kitten|horse|wolf|fox|bear|lion|tiger|bird|robot|dragon|defenders?|crowd|players?)$/i;
 export function yanOzelAdi(p) {
   if (!Array.isArray(p?.sahneler)) return p;
@@ -383,7 +383,7 @@ const TEKIL_FIIL = { toss: "tosses" };
 export const tekElden = (p) => (Array.isArray(p?.sahneler) ? { ...p, sahneler: p.sahneler.map((x) => (typeof x?.prompt === "string" ? { ...x, prompt: x.prompt.replace(TEK_ELLIK, (_, bas, o, yan, fiil, gerisi, son) => `${bas}${o} ${TEKIL_FIIL[fiil] || `${fiil}s`} ${gerisi.replace(/^their\b/, o === "She" ? "her" : "his").replace(/,?\s+their\s+(?:bodies|arms|shoulders)\s+/, `, ${o === "She" ? "her" : "his"} body `)}, ${yan} right beside ${o === "She" ? "her" : "him"}${son}`) } : x)) } : p);
 // Çocuklar sokakta donup kalmışken ortadaki sahneye "Inside the small dark room, dusty wooden shelves" yazıldı (84. deneme): olay bir yere girildiğini söylemiyor, önceki ve sonraki
 // sahne sokakta. Yalnız dışarıda geçen filmin iki dış sahnesi arasında, olayı hiçbir kapalı yeri anmayan oda ana mekâna döner.
-const ODA_YERI = /^inside\s+(?:the|an?|his|her)\s+(?:[\w-]+,?\s+){0,4}?(?:\w*room|kitchen|hallway|corridor|attic|basement|cellar|house|home|apartment|office)\b/i;
+const ODA_YERI = /^inside\s+(?:the|an?|his|her)\s+(?:(?:small|tiny|narrow|cramped|dark|dim|dimly|lit|dusty|empty|bare|old|quiet|cold|wooden|low|plain|shadowy|gloomy|abandoned),?\s+){0,4}(?:room|kitchen|hallway|corridor|attic|basement|cellar|house|home|apartment|office)\b/i; // "lantern room" gibi adı olan oda bilerek seçilmiş yerdir
 const ICERI_TR = /(?<!\p{L})(?:iç(?:in|er|eri)|oda|salon|mutfa|koridor|banyo|bodrum|tavan ara|çatı|ev(?!r|l|et|cil)|bina|apartman|ofis|okul|hastane|dükk|atölye|depo|kulübe|gir|kapı(?:yı|dan|nın)|eşi[kğ]|merdiven|pencereden|kaç|sığın|saklan|raf|yata[kğ]|masa|duvar)/u;
 export function bosunaIceri(p) {
   const s = p?.sahneler;
