@@ -246,6 +246,16 @@ _BAKTIGI = [re.compile(x + _HEDEFE, re.I) for x in (
     r"\b(?:he|she|it)\s+(?:\w+ly\s+)?(?:(?:looks?|stares?|gazes?|peers?|squints?)\s+(?:(?:\w+ly|down|up|out|closely|hard)\s+)*(?:at|into|toward|towards|over|across)|watches|studies|examines|inspects|reads)")]
 
 
+# "The boy looks at the needle": aynı cinsten iki kişide zamir olmaz, ad yazılır. "The window looks over the valley" bakış değildir
+_ADIYLA = re.compile(r"(?:^|,\s+|\b(?:and|while|as)\s+)((?-i:[Tt]he)\s+(?:[\w-]+\s+){0,2}?[\w-]+|(?-i:(?!(?:The|He|She|It|They|His|Her|Its|Their|This|One)\b)[A-ZÇĞİÖŞÜ][\w-]+))\s+(?:\w+ly\s+)?"
+                     r"(?:(?:looks?|stares?|gazes?|peers?|squints?)\s+(?:(?:\w+ly|down|up|out|closely|hard)\s+)*(?:at|into|towards?|along)|watches|studies|examines|inspects|reads)", re.I)
+_ADIYLA_BAKTIGI = re.compile(_ADIYLA.pattern.replace("((?-i:[Tt]he)", "(?:(?-i:[Tt]he)", 1) + _HEDEFE, re.I)
+# "The patient sits still and looks at him", "The dog guards the bags, looking toward the open door": durup baktığı yer. Durup, dönüp, kalkıp bakan sayılmaz
+_ISI_ARASINDA = re.compile(r"^(?!.*\b(?:stop|paus|freez|rais|halt|rush|run|jump|stand\w*\s+up|sits?\s+down)\w*\b.*\blook)(?-i:The\s+(?:[\w-]+\s+){0,2}?[\w-]+|He|She|It|(?!(?:The|They|His|Her|Its|Their|This|One)\b)[A-ZÇĞİÖŞÜ][\w-]+)\s+\w+s\b"
+                           r"(?:(?!\b(?:and|as|while)\s+(?:the|he|she|it|they|his|her|its|an?|(?-i:[A-ZÇĞİÖŞÜ])\w+)\b)[^.;])*?(?:\band\s+(?:watches|(?:looks|stares|gazes|peers)\s+(?:(?:\w+ly|down|up|out|closely|hard)\s+)*(?:at|into|towards?|along))|"
+                           r",\s+(?:watching|(?:looking|staring|gazing|peering)\s+(?:(?:\w+ly|down|up|out|closely|hard)\s+)*(?:at|into|towards?|along)))" + _HEDEFE, re.I)
+
+
 # "the faint, moist camel tracks": virgül bakılan yerin sonu değildir
 _IKI_SIFAT = re.compile(r"\b((?:the|his|her|its|their|an?)\s+(?:faint|old|ancient|small|tiny|little|big|large|huge|long|short|narrow|wide|tall|deep|dark|pale|bright|dim|cold|warm|hot|wet|damp|dry|rough|smooth|worn|"
                         r"weathered|rusty|rusted|dusty|muddy|cracked|broken|torn|faded|heavy|thin|thick|steep|soft|sharp|white|black|red|blue|green|yellow|brown|gr[ae]y|golden|silver)),\s+"
@@ -255,9 +265,13 @@ _IKI_SIFAT = re.compile(r"\b((?:the|his|her|its|their|an?)\s+(?:faint|old|ancien
 def baktigi(eylem: str) -> tuple[str, str] | None:
     """Kişinin klip boyunca baktığı yer ve kimin baktığı: ("the flour", "his")."""
     c = [_IKI_SIFAT.sub(r"\1 ", x) for x in _cumleler(eylem) if not _KAMERA.search(x)]
-    m, cumle = next(((m, x) for k in (_BAKILAN, *_BAKTIGI) for x in c if (m := k.search(x))), (None, ""))
-    if not m or m.re in _BAKTIGI and re.search(r"\b(?:turn|glanc|lift(?:s|ing)? (?:his|her|its) (?:head|eyes)|then|sudden|finally|for a moment|briefly)\w*\b", cumle[:m.start(1)], re.I):
+    m, cumle = next(((m, x) for k in (_BAKILAN, *_BAKTIGI, _ADIYLA_BAKTIGI, _ISI_ARASINDA) for x in c if (m := k.search(x))), (None, ""))
+    if not m or m.re is not _BAKILAN and re.search(r"\b(?:turn|glanc|lift(?:s|ing)? (?:his|her|its) (?:head|eyes)|then|sudden|finally|for a moment|briefly)\w*\b", cumle[:m.start(1)], re.I):
         return None
+    if m.re is _ADIYLA_BAKTIGI:
+        return m[1], f"{_ADIYLA.match(m[0])[1]}'s"
+    if m.re is _ISI_ARASINDA and not re.match(r"(?:He|She|It)\b", cumle):
+        return m[1], re.match(r"((?:The\s+(?:[\w-]+\s+){0,2}?)?[\w-]+)\s+\w+s\b", cumle)[1] + "'s"
     if ad := re.search(r"\b((?:the\s+(?:[\w-]+\s+){0,2}?[\w-]+|(?-i:[A-ZÇĞİÖŞÜ]\w+))['’]s)\s+(?:eyes|gaze|face)\b", cumle[:m.start(1)], re.I):
         return m[1], ad[1]
     kim = re.search(r"\b(?:he|his|she|her|its?)\b", m[0][:m.start(1) - m.start()], re.I) or re.search(r"\b(?:he|his|she|her|its?)\b", cumle, re.I) or re.search(r"\b(?:he|his|she|her)\b", eylem, re.I)
@@ -322,12 +336,23 @@ _BEDENI = (r"(?:arms?|hands?|legs?|knees?|elbows?|shoulders?|hair|beard|face|eye
            r"sleeves?|trousers|skirt|dress|mane|way|path)")
 _EL_ISI = re.compile(
     rf"\b(?:(?:pour|cut|carv|slic|chop|stir|hammer|unlock|unwrap|unfold|fold|wrap|paint|sew|stitch|knead|mix|screw|polish|sharpen|assembl|repair|mend|weigh|measur|scrap|solder|weav|knit|engrav|sketch|brush)(?:s|es|ing|ting)"
-    rf"(?=\s+(?!(?:through|across|between|around|on|at|in|off|out|away|back|up|down|past|along|towards?|to|into|open|shut|under|over|by|her\s+way|his\s+way)\b))(?![^.,;]*\b{_BEDENI}\b)|writ(?:es|ing)\b|"
+    rf"(?=\s+(?!(?:through|across|between|around|on|at|in|off|out|away|back|up|down|past|along|towards?|to|into|open|shut|under|over|by|her\s+way|his\s+way)\b))(?!(?:(?!\bwith\b)[^.,;])*\b{_BEDENI}\b)|writ(?:es|ing)\b|"
     rf"(?:braid|plait|comb)(?:s|ing)(?=\s)|open(?:s|ing){_NESNESI}(?:letter|box|book|notebook|envelope|jar|drawer|case|locket|watch|parcel|package|chest|tin|pouch|purse|wallet|scroll|map)\b|"
     rf"roll(?:s|ing){_NESNESI}(?:dough|pastry|paper|parchment|sheet|scroll|map|bandage|clay|cigarette|yarn|wire)\b|"
     rf"fill(?:s|ing){_NESNESI}(?:cup|mug|glass|bowl|jar|bottle|flask|canteen|kettle|pot|lamp|lantern|pen|bag|sack|basket)\b|"
     rf"(?:un)?t(?:ies|ying){_NESNESI}(?:ends?|knot|ribbon|(?:shoe)?laces?|string|thread|bandage|bow|cord)\b|"
     rf"(?:turn|twist|pull)(?:s|ing){_NESNESI}(?:key|knob|dial|screw|page|valve|crank|lens|glove|bolt|thread|wire|cap|lid)\b|draw(?:s|ing){_NESNESI}(?:picture|line|circle|sketch|portrait|plan|symbol|letter)\b)", re.I)
+# Eldeki eşyayı kaldıran, koyan, silen de ona bakar; başı eğik olmayabilir. Kendi bedenine, kapıya, silaha, taşıta uzanan el sayılmaz.
+# Ölçüm (31 Aralık): 58 örnek filmin 305 sahnesinden 233'ünde yüzün yönü hiç yazmıyordu, elinde iş olanların yarısı bu listede yoktu
+_KENDINE = rf"(?!(?:(?!\bwith\b)[^.,;])*\b(?:his|her|its|their)\s+(?:own\s+)?(?:[\w-]+\s+)?(?:{_BEDENI}|lips|ears?|chest|waist|hips?|pocket|palms?|lap)\b)"
+_ESYA = (r"\s+(?:the|an?|his|her|their|one|two|three|another|more|some)\s+(?!(?:[\w-]+\s+){0,2}?(?:doors?|gates?|curtains?|shutters?|sails?|anchor|flag|rifle|gun|pistol|sword|spear|bow|weapon|shield|boat|raft|cart|wagon|sled|"
+         r"sleigh|car|truck|bicycle|bike|ladder|reins|pace|speed|stairs|steps?|mirror|reflection|man|woman|boy|girl|child|baby|crowd|horse|dog|goat|sheep)\b)(?:[\w-]+\s+){0,4}?")
+_ELIYLE = re.compile(
+    rf"\b(?:(?:tighten|loosen|fasten|untangl|unroll|peel|pluck|scoop|sift|sprinkl|dip|trac|spread|crack|tap|rub|wip|clean|scrub|rins|grind)(?:s|es|ing|ping|ning)(?=\s+(?:the|an?|his|her|their|mud|dust|dirt|snow|rust|soot|ash|sand|flour|more|some)\s)|"
+    rf"light(?:s|ing){_ESYA}(?:lantern|candle|lamp|match|stove|fire|torch|wick|oven)\b|pick(?:s|ing)\s+up(?={_ESYA}[\w-])|"
+    rf"(?:lift|pull|tak|draw|slid|slip|eas|pr[iy]|fish|tug|gather|remov)(?:s|es|ing|ping|ging)(?={_ESYA}[\w-]+\s+(?:out|from|off|into|onto|between)\b)|"
+    rf"(?:plac|set|lay|lower|put|arrang|stack|insert|press|fit|lean|return|balanc)(?:s|es|ing|ting)(?={_ESYA}[\w-]+\s+(?:on|onto|in|into|inside|under|beside|against|over|between|back|down)\b)|"
+    rf"dig(?:s|ging)\s+(?:with|in|into|through|at)\b|reach(?:es|ing)\s+(?:into|inside)\b){_KENDINE}", re.I)
 _GORMEZ = re.compile(r"\b(?:blind(?!s\b|ly\b|ing\b)|sightless|unseeing|blindfold\w*|bandaged\s+eyes|(?:dark|black|tinted)\s+glasses|sunglasses)\b", re.I)
 # Yürürken, konuşurken, karşısındakine ya da uzağa bakarken gözü elinde değildir
 _ELE_BAKMAZ = re.compile(r"\b(?:bow|wav|sing|danc|perform|speak|talk|say|shout|scream|call|laugh|smil|greet|hug|embrac|run|walk|climb|crawl|rid|driv|swim|jump|leap|aim|throw|point|arriv|enter|follow|camera|viewer|audience|crowd|"
@@ -357,10 +382,12 @@ def _bakisli(eylem: str, sahne: str, kahraman: str, yalniz: bool, yanindakiler=(
     # iki kadın birlikteyken cümle "The elderly woman ties ..." diye başlar: "Her eyes" ötekinin gözü sanılmasın
     ozne = not onun and re.match(rf"The\s+(?:[\w-]+\s+){{0,2}}?{re.escape((adlari(kahraman) or ['-'])[0])}\b", c[is_], re.I)
     kimin = f"{ozne[0]}'s" if ozne else onun_eli
+    isleri = [_yaninda_ne_yapiyor(x, yanindakiler) for x in c if not _KAMERA.search(x) and _isi(x, kahraman)]
     if kime:
         c.insert(is_ + 1, f"{kimin} eyes stay on {kime}.")
-    elif (onun or ozne) and goren and (yalniz or yanindakiler) and not _ELE_BAKMAZ.search(govde) and _insan(kahraman) == 1:
-        is_ = next((i for i, x in enumerate(c) if not _KAMERA.search(x) and _isi(x, kahraman) and _EL_ISI.search(_yaninda_ne_yapiyor(x, yanindakiler))), None)
+    # yalnız kendi işine bakılır: "Drops run down his moustache" koşmak değildir
+    elif (onun or ozne) and goren and (yalniz or yanindakiler) and not _ELE_BAKMAZ.search(" ".join(isleri)) and _insan(kahraman) == 1:
+        is_ = next((i for k in (_EL_ISI, _ELIYLE) for i, x in enumerate(c) if not _KAMERA.search(x) and _isi(x, kahraman) and k.search(_yaninda_ne_yapiyor(x, yanindakiler))), None)
         if is_ is None:
             return eylem
         c.insert(is_ + 1, f"{kimin} eyes stay on what {onun_eli.lower() if onun_eli in ('Her', 'His', 'Their') else 'the'} hands are doing.")
@@ -397,18 +424,21 @@ def yandakilerin_yuzu(sahneler: list[str]) -> dict[str, str]:
         hepsi = [a for x in adlar.values() for a in x]
         if _hizli(olay[0]) or (m := _YUZU_GEZER.search(_yaninda_ne_yapiyor(olay[0], hepsi))) and len(olay[0][:m.start()].split()) <= 4:     # birlikte yürüyorlar
             continue
-        isleyen, bakan = [], []
+        isleyen, bakan = [], []                      # işini yapan: (adı, başı eğik mi)
         for t, a in adlar.items():
             isi = _GOZUN_HALI.sub(" ", _yandakinin_isi(olay, a))
             if _BAKIS.search(isi) or _YUZU_GEZER.search(isi) or _GORMEZ.search(t):
                 continue
             ad = next((x for x in re.findall(r"\b[A-ZÇĞİÖŞÜ]\w+", t) if x.lower() in a), "") or f"the {a[0]}"
-            (isleyen if _EL_ISI.search(isi) else bakan).append(ad)
+            if _EL_ISI.search(isi) or _ELIYLE.search(isi):
+                isleyen.append((ad, "down " if _EL_ISI.search(isi) else ""))
+            else:
+                bakan.append(ad)
         ad = (adlari(k) or [""])[0]                  # iki kadından hangisi: "the elderly woman"
         kim = f"the {_kisa_ad(k) if not ad or any(ad in adlari(t) for t in (ikinci, ucuncu) if t) else ad}"
         is_ = next((_yaninda_ne_yapiyor(c, hepsi) for c in olay if _isi(c, k)), "")
-        hedef = f"{kim}'s hands" if _EL_ISI.search(is_) else kim
-        c = [f"{x[0].upper()}{x[1:]}'s face stays turned down toward the work from start to end." for x in isleyen]
+        hedef = f"{kim}'s hands" if _EL_ISI.search(is_) or _ELIYLE.search(is_) else kim
+        c = [f"{x[0].upper()}{x[1:]}'s face stays turned {egik}toward the work from start to end." for x, egik in isleyen]
         if bakan:
             ad = " and ".join(bakan)
             c.append(f"{ad[0].upper()}{ad[1:]}{' keep their faces' if bakan[1:] else chr(39) + 's face stays'} turned toward {hedef} from start to end.")

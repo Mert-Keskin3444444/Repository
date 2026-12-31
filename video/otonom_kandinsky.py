@@ -219,10 +219,10 @@ def bakisli(kadraj: str, eylem: str) -> str:
 
     m = re.search(r"\b(?:(the [\w -]+?['’]s) )?eyes stay on (what (his|her|their|the) hands are doing|[^.,;]+)", eylem, re.I)
     bakilan, kimin = (m[2], m[1] or m[3] or (h.baktigi(eylem) or ("", ""))[1]) if m else h.baktigi(eylem) or ("", "")
-    if not bakilan or len(bakilan.split()) > 8 or re.search(r"\b(?:camera|lens|viewer|reflection|mirror)\b", bakilan, re.I):
+    if not bakilan or len(bakilan.split()) > 8 or re.search(r"\b(?:camera|lens|viewer|reflection|mirror|own\s+(?:\w+\s+)?(?:eyes|face))\b", bakilan, re.I):
         return kadraj
     # Kamera önden çekerken "the narrow gap ahead" kameranın olduğu yerdir; "the goat's progress" değil keçinin kendisi görünür
-    yer = "down toward the work" if bakilan.startswith("what ") else "toward " + re.sub(r"\s+(?:up |just |straight |right )?ahead$|['’]s?\s+(?:every\s+)?(?:progress|movements?|moves?|motion|path|course|steps?|descent|approach)$", "", bakilan)
+    yer = f"{'' if h._ELIYLE.search(eylem) and not h._EL_ISI.search(eylem) else 'down '}toward the work" if bakilan.startswith("what ") else "toward " + re.sub(r"\s+(?:up |just |straight |right )?ahead$|['’]s?\s+(?:every\s+)?(?:progress|movements?|moves?|motion|path|course|steps?|descent|approach)$", "", bakilan)
     if ": the face and" not in kadraj:
         return f"{kadraj} {kimin[:1].upper()}{kimin[1:] or 'The'} face stays turned {yer} from start to end."
     return re.sub(r": the face and\b", f": the face, turned {yer}, and", kadraj, count=1)

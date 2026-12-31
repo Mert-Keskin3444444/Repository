@@ -599,6 +599,8 @@ def test_kadraj_cumlesi_yuzun_dondugu_yeri_soyler():
     assert "the face, turned toward the beam, and the shoulders stay" in k.bakisli(kadraj, "He strikes the beam. His eyes stay on the beam.")
     assert "the face, turned toward the flame, and the shoulders stay" in k.bakisli(kadraj, "He leans in, his gaze fixed on the flame.")
     assert "the face, turned down toward the work, and both working hands stay" in k.bakisli(k.KADRAJDA.format("the face and both working hands"), "He sews. His eyes stay on what his hands are doing.")
+    assert "the face, turned toward the work, and the shoulders stay" in k.bakisli(kadraj, "He tightens a bolt with a wrench. His eyes stay on what his hands are doing.")
+    assert k.bakisli(kadraj, "She wipes the glass and looks at her own tired eyes in it.") == kadraj
     assert k.bakisli(kadraj, "He strikes the beam.") == kadraj and k.bakisli(kadraj, "His eyes stay on the camera.") == kadraj
 
 
@@ -607,6 +609,7 @@ def test_kadraj_cumlesi_yuzun_dondugu_yeri_soyler():
     ("She steadies the plank. Her eyes track the animal’s progress, muscles tensing.", " Her face stays turned toward the animal from start to end."),
     ("She heaves the sack onto the table, eyes on the flour.", " Her face stays turned toward the flour from start to end."),
     ("The man lifts the boy into his arms. His eyes stay on the boy. His smile widens.", " His face stays turned toward the boy from start to end."),
+    ("The boy looks at the needle.", " The boy's face stays turned toward the needle from start to end."),
     ("He runs down the street.", ""), ("His eyes stay on the camera.", "")])
 def test_kadraj_cumlesi_olmayan_sahnede_yuzun_yonu_ayri_cumledir(eylem, yuz):
     """Kamerası yürüyen sahnede yüzün yönü hiç yazılmıyordu: kalası uzatan adam üç saniye kameraya baktı (31 Aralık, bipddbg3)."""
