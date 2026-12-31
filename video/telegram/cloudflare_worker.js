@@ -889,7 +889,7 @@ const BUYDU = /(?<!\p{L})(?:(bu|şu|o|doğru)(ydu|dur)|(b?öyle)(ydi|dir))(?=["�
 // koşul ("su yükseldi mi köprü çöker") ve ad olan "neden" ("asıl neden", "arkasındaki neden", "yangına neden oldu") soru değildir. Soru sözünden
 // sonra virgülle yeni cümle başlıyorsa ("nereden geldi, köyde bilen yoktu") ya da ünlemse ("nasıl bir ışıktı o") işarete dokunulmaz.
 const SORU_SOZU = /(?<!\p{L})(?:(?<!(?<!\p{L})(?:asıl|gerçek|tek|bir|bu|o|ana|başka|hiçbir|\p{L}+[dt][ae]ki)\s)neden(?!\s+ol)|niçin|niye|nasıl|nere(?:de|ye|den))(?!\p{L})(?!\s+(?:da|de|sonra|olsa|ki|bir)(?!\p{L}))(.*)$/u;
-const SONDA_MI = /(\p{L}+)\s+m[ıiuü](?:y[dmsıiuü]\p{L}*|s[ıiuü]n\p{L}*)?(\s+\p{L}+)?[.!…"”’]*$/u;
+const SONDA_MI = /(?<!\p{L})(\p{L}+)\s+m[ıiuü](?:y[dmsıiuü]\p{L}*|s[ıiuü]n\p{L}*)?(\s+\p{L}+)?[.!…"”’]*$/u;
 const IC_SORU = /(?:[dt][ıiuü]ğ|[ae]c[ae]ğ)[ıiuü]|\p{L}s[ae](?:lar|ler|k|m|n)?(?!\p{L})|(?<!\p{L})(?:bil|sor|merak|anla|söyle|düşün|hatırla|gör|öğren|açıkla)\p{L}*[.!…"”’]*$/u;
 const PEKI = /(?<!\p{L})peki(?!\p{L})(?!.*(?<!\p{L})(?:dedi|diye|diyerek|ya)(?!\p{L}))(.*)$/u; // "peki bu telaşın sebebi ne!"
 const isaretsizSoru = (cumle) => {

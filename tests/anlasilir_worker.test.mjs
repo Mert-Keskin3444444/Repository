@@ -601,3 +601,9 @@ test("koşanın yanındaki hayvan yürüyerek yetişmez", () => {
   assert.equal(t("She runs along the shore. The old dog walks behind her. Medium wide shot."), "She runs along the shore. The old dog runs behind her. Medium wide shot.");
   for (const x of ["He walks up the street. The donkey walks calmly beside him. Medium wide shot.", "He runs his hand along the wall. The donkey walks calmly beside him. Medium wide shot.", "He rushes to the door. The donkey walks away from the well. Medium wide shot.", "Water runs down the street. The donkey walks beside him. Medium wide shot."]) assert.equal(t(x), x);
 });
+
+test("uzun ve tekrarlı metin set kalıbını kilitlemez", () => {
+  const b = Date.now();
+  for (const x of ["değil ", "nehir ", "taş "]) anlasilirSatiri(x.repeat(3000), []);
+  assert.ok(Date.now() - b < 1000, `${Date.now() - b} ms`);
+});

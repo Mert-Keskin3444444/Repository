@@ -618,7 +618,7 @@ const BASKASI_MAHSUR = /(?<!\p{L})(?:(?:kal|sıkış|düş|kısıl)(?:an|en)|hap
 const TASAN_SU = "(?:sel(?:i|in|e|den|ler\\p{L}*)?(?!\\p{L})|(?:taşan|taşkın|kabaran|yükselen|coşan)\\s+(?:\\p{L}+\\s+)?(?:dere|nehir|nehr|ırma[kğ]|çay|su)\\p{L}*|(?:dere|nehir|nehr|ırma[kğ])\\p{L}*\\s+(?:\\p{L}+\\s+){0,3}?durdur\\p{L}*)";
 const SET_ISI = "(?:çuval\\p{L}*|torba\\p{L}*|set|bent|bendi?|baraj|duvar|kütük\\p{L}*|kütüğ\\p{L}*|taş(?:ı|lar\\p{L}*)?(?!\\p{L}))\\s+(?:\\p{L}+\\s+){0,4}?(?:diz|yığ|kur(?!t|a[kğ]|u)|ör(?!t|n)|çek)\\p{L}*";
 // "Fırıncı un çuvallarını rafa dizer", "muhafız selamı durdurur", "suyu durdurmak için vanayı kapatır" set kurmak değildir (denetim, #888): taşan su ile set işi birlikte aranır.
-const SET_CEKER = new RegExp(`(?=.*(?<!\\p{L})${TASAN_SU})(?=.*(?<!\\p{L})${SET_ISI})`, "su");
+const SET_CEKER = new RegExp(`^(?=.*(?<!\\p{L})${TASAN_SU})(?=.*(?<!\\p{L})${SET_ISI})`, "su");
 const SUYA_BATAN = /(?<!\p{L})(?:(?:bel|diz|göğüs|göğs|boyn|boyun)\p{L}*\s+(?:kadar\s+)?(?:su|batmış|gelen)|su\s+basan|sel(?:in)?\s+bas\p{L}*|suyun\s+içinde|suların\s+içinde)/u;
 export const anlasilirSatiri = (konu, olaylar) => {
   const x = `${konu} ${olaylar.join(" ")}`.toLocaleLowerCase("tr"), k = String(konu).toLocaleLowerCase("tr");
