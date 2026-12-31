@@ -12,7 +12,7 @@ sys.path[:0] = [str(KOK / "video"), str(KOK / "video/runpod")]
 import otonom_kareler as k  # noqa: E402
 import otonom_uretim as u  # noqa: E402
 from otonom_netlik import (agir_is, ayak_renkli, ayakkabili, boynuzlu, dokmeden, DERIN, cizilir, genc_yuz, giyen, havadaki_el, havuz_disinda, hayvan_izi, iki_yuz, koyu_gri, netlestir, pantolonlu, renk_notu,  # noqa: E402
-                           su_halkasi, takili_esya, tam_boy, tozsuz, virgullu)
+                           su_halkasi, takili_esya, tam_boy, tozsuz, virgullu, yasiyla_anilan, yatan_kalir)
 
 BULANIK = re.compile(r"shallow|blur|bokeh|out[- ]of[- ]focus|soft[- ]focus|tilt[- ]shift|rack focus", re.I)
 
@@ -577,3 +577,57 @@ def test_giyinmis_ya_da_insan_olmayana_dokunulmaz(metin):
 ])
 def test_vurgu_rengi_notu_giysiye_doner(eski, yeni):
     assert renk_notu(f"A boy of ten, {eski}. A field.") == f"A boy of ten, {yeni}. A field."
+
+
+_DIYOJEN = "A thin elderly man with a long gray beard, wearing a brown cloth. A stone city square. "
+
+
+@pytest.mark.parametrize("ilk, sonra, beklenen", [
+    ("He lies motionless on the sun-drenched stone, his eyes shut.", "The conqueror walks toward him. Wide shot.", "He still lies on the sun-drenched stone. The conqueror walks toward him. Wide shot."),
+    ("He lies on the old bed.", "He lifts his head slightly. His shoulders relax.", "He still lies on the old bed. He lifts his head slightly. His shoulders relax."),
+    ("He sleeps deeply on the warm sand.", "He opens his eyes and smiles.", "He still lies on the warm sand. He opens his eyes and smiles."),
+    ("He lies on the stone. He stands up slowly.", "The conqueror walks toward him.", ""), ("He lies on the stone.", "He walks to the gate.", ""),
+    ("He lies on the stone.", "He opens his eyes and stands up.", ""), ("He lies on the stone.", "The conqueror walks through the gate.", ""),
+    ("He lies on the stone.", "Hours later, the conqueror walks toward him.", ""), ("He lies on the stone.", "Elsewhere, in a palace, a guard speaks to him.", ""),
+    ("He lies on his back.", "The conqueror walks toward him.", ""), ("The jar lies on the stone.", "The conqueror walks toward him.", ""), ("He lies to the guard on the bridge.", "The guard looks at him.", "")])
+def test_yatan_kahraman_kalkmadiysa_sonraki_sahnede_de_yatar(ilk, sonra, beklenen):
+    """Diyojen provası (31 Aralık): yattığı ikinci sahnede yazmayınca ihtiyar askerlerin arasında, onların zırhıyla ayakta çizildi."""
+    film = f"{_DIYOJEN}{ilk} ||| {_DIYOJEN}{sonra}"
+    assert yatan_kalir(film) == (f"{_DIYOJEN}{ilk} ||| {_DIYOJEN}{beklenen}" if beklenen else film)
+
+
+def test_uc_sahne_boyunca_yatan_her_sahnede_yatar():
+    film = cizilir(f"{_DIYOJEN}He lies on the warm stone. ||| {_DIYOJEN}The conqueror looks at him. ||| {_DIYOJEN}His eyes open. He smiles.").split("|||")
+    assert "still lies" not in film[0] and all("He still lies on the warm stone." in x for x in film[1:])
+
+
+@pytest.mark.parametrize("kahraman, dunya, olay, ayak", [
+    ("bare feet, wearing a brown cloth", "Ancient Greek square with marble columns", "The conqueror walks closer, his heavy sandals clicking on the stone.", "sandals"),
+    ("wearing a white toga and rope sandals", "Ancient Rome, a wide forum", "The conqueror walks closer.", "sandals"),
+    ("wearing a grey suit and black shoes", "A quiet street", "The conqueror stamps his muddy boots on the step.", "boots"),
+    ("wearing a grey suit and black shoes", "A quiet street", "The conqueror walks closer.", "shoes"),
+    ("wearing a grey suit and black shoes", "A quiet street", "The conqueror walks barefoot.", ""),
+    ("wearing a grey suit and black shoes", "A sunny beach", "The conqueror walks closer.", "")])
+def test_ayakkabi_olaydan_ve_cagdan_gelir(kahraman, dunya, olay, ayak):
+    """Diyojen provası (31 Aralık): İskender bir sahnede sandaletli, ötekinde çizmeliydi; ihtiyarın çıplak ayağı kuralı bütün filmde susturuyordu."""
+    yeni = ayakkabili(f"A thin man, {kahraman}. {dunya}. Second character: the conqueror, a young man, wearing a bronze breastplate and a short red cloak. {olay}")
+    assert (f"young man, wearing plain brown leather {ayak}, a bronze" in yeni) if ayak else "plain brown" not in yeni
+
+
+_KOMUTAN = "Second character: the conqueror, a young man with wavy golden-brown hair, no beard, wearing a bronze breastplate and a short red cloak. "
+
+
+@pytest.mark.parametrize("ilk, ikinci, yeni", [
+    ("A man in his late 60s, a thin elderly man", _KOMUTAN, "An old man in his late 60s, a thin elderly man"), ("A man in his mid 20s", _KOMUTAN, "A man in his mid 20s"),
+    ("A man in his mid 20s", _KOMUTAN.replace("a young man", "a tall man"), "A young man in his mid 20s"), ("A woman in her seventies", "Second character: the nurse, a slim woman with short hair. ", "An old woman in her seventies"),
+    ("A woman in her seventies", _KOMUTAN, "A woman in her seventies"), ("A man in his 60s", "Second character: the boy, a ten-year-old boy, his hair short. ", "A man in his 60s"),
+    ("A man in his 60s", "Second character: the neighbor, an old man in a grey coat. ", "A man in his 60s"), ("A man in his 40s", _KOMUTAN, "A man in his 40s"), ("A man in his 60s", "", "A man in his 60s")])
+def test_ayni_cinsten_iki_kiside_kahraman_yasiyla_anilir(ilk, ikinci, yeni):
+    """Diyojen provası (31 Aralık): iki adama da "the man" denince yerde yatan İskender, ayaktaki zırhlı ihtiyar çizildi."""
+    film = f"{ilk}, wearing a brown cloak. A square. He sits. ||| {ilk}, wearing a brown cloak. A square. {ikinci}He stands."
+    assert yasiyla_anilan(film) == film.replace(ilk, yeni)
+
+
+def test_bedene_sarili_bez_giysidir_beden_sozu_onune_gecer():
+    assert giyen("A man in his 60s with a long gray beard, bare feet and a single worn brown cloth around his body; weathered skin. A square.") == \
+        "A man in his 60s with a long gray beard, bare feet, weathered skin, wearing a single worn brown cloth around his body. A square."
