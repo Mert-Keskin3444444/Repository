@@ -1,0 +1,81 @@
+// Mert'in elle yazdığı bilinen konular (video/telegram/taninan.js): İstanbul'un fethi, Nasreddin Hoca, Titanik.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { olguyaUydur, uydurma } from "../video/telegram/gercek.js";
+import { CAGLAR, TANINANLAR, VARLIKLAR, cagGorunumu, cagSatiri, cagi, rivayetce, taninanOlay } from "../video/telegram/taninan.js";
+
+test("bilinen olayın iki ayrı siteden kaynağı, beş kısa bilgisi ve çağı var", () => {
+  for (const x of TANINANLAR) {
+    assert.ok(new Set(x.kaynak.map((u) => new URL(u).hostname)).size >= 2, x.ad);
+    assert.equal(x.olgular.length, 5, x.ad);
+    for (const o of x.olgular) assert.ok(o.split(/\s+/).length <= 12 && !/\d|["“”]/.test(o), `${x.ad}: ${o}`); // seslendirilir: sahneye sığar, sayı yazıyla durur
+    assert.deepEqual(x.olgular.filter((o) => uydurma(o, { ...x, konu: "" })), []);
+    // Üç sahnede birinci, üçüncü ve beşinci bilgi kalır: her biri kimi anlattığını kendi söyler.
+    const ad = x.ad.split(" ").at(-1) === "kardeşler" ? "Wright" : x.ad.split(" ")[0];
+    for (const i of [0, 2, 4]) assert.ok(x.olgular[i].includes(ad) || /Hoca|[Kk]ral|Taç|Armstrong/.test(x.olgular[i]), `${x.ad}: ${x.olgular[i]}`);
+    assert.ok(cagi(x.cag)?.gorunum, x.ad);
+    assert.deepEqual(olguyaUydur(["a", "b", "c"], { ...x, konu: "x" }), [0, 2, 4].map((i) => `${x.olgular[i]}.`));
+  }
+});
+
+test("konu olayın kendisiyse olay anlatılır; yanına kendi hikâyesini yazan kendi hikâyesini alır", () => {
+  for (const [konu, ad] of [
+    ["Fatih Sultan Mehmet İstanbul'u fethediyor", "Sultan Mehmet"], ["İstanbul’un fethi", "Sultan Mehmet"], ["fatih gemileri karadan yürütüyor", "Sultan Mehmet"], ["İSTANBUL'UN FETHİ 1453", "Sultan Mehmet"],
+    ["Seyit Onbaşı mermiyi kaldırıyor", "Seyit Onbaşı"], ["Hezarfen Ahmet Çelebi Galata Kulesi'nden uçuyor", "Hezarfen"], ["Ay'a ilk ayak basan insan", "Neil Armstrong"], ["Wright kardeşlerin ilk uçuşu", "Wright kardeşler"],
+    ["Everest'e ilk tırmanış", "Hillary ile Tenzing"], ["Arşimet hamamda evreka diye bağırıyor", "Arşimet"], ["Kız Kulesi efsanesi", "Kız Kulesi"], ["Nasreddin Hoca göle maya çalıyor", "Nasreddin Hoca"], ["nasrettin hoca eşeğe ters biniyor", "Nasreddin Hoca"],
+  ]) assert.equal(taninanOlay(konu)?.ad, ad, konu);
+  for (const konu of [
+    "Fatih Sultan Mehmet'in atı gece kampta kayboluyor", "Fatih adlı çocuk İstanbul'da kedisini arıyor", "Çanakkale'de bir asker annesine türkü söylüyor", "Everest'te kaybolan dağcıyı köpeği buluyor", "Ay'a ayak basan ilk köpek",
+    "Nasreddin Hoca pazarda karpuz satıyor", "Kız Kulesi'nin bekçisi fırtınada feneri yakıyor", "Çocuk uçurtmasını Galata Kulesi'nden uçuruyor", "Bebek ilk adımını atıyor", "Yaşlı balıkçı fırtınada torununu kurtarır", "",
+  ]) assert.equal(taninanOlay(konu), undefined, konu);
+});
+
+test("adı geçen çağ ve kahraman tanınır, benzer sözler tanınmaz", () => {
+  for (const [konu, iz] of [
+    ["Fatih Sultan Mehmet'in atı gece kampta kayboluyor", /1453/], ["Nasreddin Hoca pazarda karpuz satıyor", /large round white turban/], ["Keloğlan devin sarayına giriyor", /completely bald/], ["Titanik batıyor", /four tan funnels/],
+    ["Pompei'de fırıncı kaçıyor", /lav akmaz/], ["Dinozor çocuğu kovalıyor", /yere paralel/], ["Uzaylılar piramitleri yapıyor", /ahşap kızak/], ["Kurtuluş Savaşı'nda kağnıyla cephane taşıyan kadın", /öküz/], ["Viking gemisi fırtınada", /boynuzsuz/],
+    ["Deniz kızı balıkçıyı kurtarır", /bacağı ve ayağı yoktur/], ["Denizkızları şarkı söylüyor", /fish tail/], ["Korsan hazine arıyor", /1700/], ["Zombiler okula giriyor", /ağır aksak/], ["Uzaylı çocukla futbol oynuyor", /three long fingers/], ["Cadı süpürgesiyle uçuyor", /iki eliyle/],
+    ["Osmanlı sarayında bir vampir", /çinili[^]*sivri iki dişli/], ["Kurtadam köye iniyor", /kurt başlı/],
+    ["Padişah kılık değiştirip çarşıya iner", /kaftan/], ["Fatih gemileri karadan yürütüyor", /1453/],
+  ]) assert.match(cagi(konu)?.gorunum || "", iz, konu);
+  for (const konu of [
+    "Fatih adlı çocuk kedisini arıyor", "Dede sabah fatiha okuyor", "Balıkçı karagöz balığı tutuyor", "Çocuk dinozor kemiği buluyor", "Piramitlerin gölgesinde bir deve yatıyor", "Ayakkabıcı ilk adımını atıyor", "Uzaya çıkan ilk insan", "Astronot ayda bir çiçek buluyor",
+    "Yaşlı kadın sepet örer", "Denizci kızını kıyıda bekler", "Deniz kızıl olunca balıkçı döner", "Korsan taksiye binen kadın", "Balıkçı hayalet ağları toplar", "Çoban cadırını kurar", "Köylülerin hayalet sandığı ışığı takip eden çocuk", "Oteldeki gürültü hayalet değil bir kedidir", "",
+  ]) assert.equal(cagi(konu), null, konu);
+});
+
+test("görünüş satırı ünlü adı görüntü modeline göndermez, hikâye notu yalnız gerektiğinde yazılır", () => {
+  // Tırnak içindeki İngilizce tarif prompt'a kopyalanır: orada ad geçmez.
+  for (const [, gorunum] of [...CAGLAR, ...VARLIKLAR]) {
+    assert.ok(gorunum.length <= 320, gorunum);
+    for (const [, en] of gorunum.matchAll(/"([^"]+)"/g)) assert.ok(!/nasreddin|kelo|karag|hacivat|sinan|ferhat|sultan|galata|titanic|armstrong|wright/i.test(en), en);
+  }
+  assert.match(cagGorunumu("Keloğlan devin sarayına giriyor"), /adını hiçbir alanda yazma/);
+  assert.equal(cagGorunumu("Yaşlı kadın sepet örer") + cagSatiri("Yaşlı kadın sepet örer") + cagSatiri("Samuray köprüde bekler"), "");
+  assert.match(cagSatiri("Titanik batıyor"), /bilinen sonuç değişmez/);
+});
+
+test("fıkra ve efsane gerçekten yaşandı diye anlatılmaz", () => {
+  const hoca = taninanOlay("Nasreddin Hoca göle maya çalıyor"), fetih = taninanOlay("İstanbul'un fethi");
+  const m = "Bu olay GERÇEKTEN YAŞANDI. Bilinenler";
+  assert.equal(rivayetce(m, hoca), "Bu, bir Nasreddin Hoca fıkrası. Bilinenler");
+  assert.equal(rivayetce(m, fetih), m);
+  assert.equal(rivayetce("Bu hikâye gerçek bir olaydan esinlendi, görüntüler yapay zekâyla çizildi.", hoca), "Kaynak: bir Nasreddin Hoca fıkrası. Görüntüler yapay zekâyla çizildi.");
+});
+
+test("bugün geçen konu tarih olmaz: ad, semt, maket, kostüm, yemek ve müze çağını getirmez", () => {
+  for (const konu of [
+    "Fatih'in yeni bisikleti çalınıyor", "Küçük Fatih'in kaybolan kedisi", "İstanbul Fatih'te simit satan çocuk", "Fatih Sultan Mehmet Köprüsü'nde trafik", "Ferhat ile kardeşi dağda mahsur", "Sezar salatası", "Apollo adlı köpek", "Köpeği Apollo kayboluyor",
+    "Cadılar Bayramı", "Titanik maketi yapan dede", "Truva atı müzede", "Truva'da kazı yapan arkeolog", "Padişah lokumu", "Korsan kostümlü çocuk", "Vampir yarasa mağarada", "Şövalye satranç taşı oyan usta", "Barbaros ile kardeşi balık tutuyor",
+    "Osman Bey dükkânını kapatıyor", "Kuvars taşı bulan çocuk", "Selçuklu'da kaybolan köpek", "Gelibolu'da balık tutan dede", "Karagöz ailesi piknikte", "Kağıttan piramit yapan çocuk", "Zombi gibi yürüyen adam", "Lunaparktaki korsan gemisi",
+  ]) assert.equal(cagi(konu), null, konu);
+  for (const [konu, iz] of [
+    ["Fatih İstanbul'u fethediyor", /1453/], ["Ferhat dağları deliyor", /külünk/], ["Jül Sezar Roma'ya giriyor", /tunik/], ["Apollo 11 Ay'a iniyor", /1969/], ["Pompei sokaklarında kaçan fırıncı", /lav akmaz/], ["Padişah çarşıyı geziyor", /kaftan/],
+    ["Mimar Sinan köprüsünü yapıyor", /iskele/], ["Gelibolu cephesinde asker mektup yazıyor", /1915/], ["Heykeltıraş firavunun heykelini yontuyor", /keten/], ["Mumya müzede canlanıyor", /keten şerit/], ["Kız Kulesi'nde evlenme teklifi", /rocky|rock islet/],
+  ]) assert.match(cagi(konu)?.gorunum || "", iz, konu);
+  // Bugünün içindeki masal kahramanı görünüşünü korur, köyünü bırakır.
+  const hoca = cagi("Nasreddin Hoca otobüse biniyor");
+  assert.match(hoca.gorunum, /large round white turban/);
+  assert.doesNotMatch(hoca.gorunum, /elektrik yok|kerpiç/);
+  assert.equal(hoca.hikaye, "");
+});
