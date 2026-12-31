@@ -1168,9 +1168,30 @@ test("yüz çekimi işi ve yanındakini kesmez: eğilip çalışanın elleri, b�
   assert.match(orta("He leans over the tilted chair, wrapping the leather strip around the fractured leg", null, "Three-quarter front tracking shot showing the whole face, 50mm lens"), /Three-quarter front medium shot showing the whole face and both hands in the frame/);
   assert.match(orta("He kneels on the earthen floor, pressing the dough against the wall of the oven", null, "Three-quarter front tracking shot showing the whole face, 50mm lens"), /Three-quarter front medium wide shot showing the whole face and both hands in the frame/);
   assert.match(orta("He pulls the leather strip tighter, jaw set"), /Close-up shot, the whole face and both hands in the frame/);
+  assert.match(orta("He carefully applies clear, viscous resin into the deep cracks of the broken bowl, his movements heavy with intent"), /Close-up shot, the whole face and both hands in the frame/);
   assert.match(orta("He leans toward the sleeping little boy, watching his slow breathing", COCUK), /Waist-up medium shot, both faces in the frame, 50mm lens/);
   assert.match(orta("He halts abruptly, the little boy sitting close beside him", COCUK), /Waist-up medium shot, both faces in the frame/);
   assert.match(orta("He wraps his old coat around the dog, breath shaking", KOPEK), /Waist-up medium shot, 50mm lens/);
+  // Canlı yazar kamera cümlesi yazmıyor, çekimi kod koyuyor: çocuk o çekimde de görünür.
+  assert.match(orta("He leans toward the sleeping little boy, watching his slow breathing", COCUK, "The lamp flickers"), /Waist-up medium shot, eye-level, gentle push-in, both faces in the frame/);
   // Uzaktan bakılan ve yalnız düşünülen kişide, konuşmayan yüzde yakın çekim kalır.
   for (const [x, k] of [["He stares toward the little boy on the far side of the river", COCUK], ["He listens to the wind, eyes wide", null], ["He watches the dog through the window", KOPEK]]) assert.match(orta(x, k), /Close-up of the face, 50mm lens/, x);
+});
+
+test("aynı sahnede kendi işini yapan ikinci kişi ve asıl olay yüz çekiminde kaybolmaz; uzaktaki ve yalnız bakılan kişide yüz kalır", () => {
+  const TILKI = { ad: "the fox", tarif: "a small wild creature with dense orange fur and a bushy tail with a black tip" }, DEDE = { ad: "the elderly man", tarif: "an elderly man in his 70s, thin white hair, pale face, wearing a grey wool cardigan and brown trousers" }, EJDER = { ad: "the dragon", tarif: "a massive creature with teal scales, amber eyes and long leathery wings" };
+  const YUZ = "Close-up of the face, 50mm lens", KAMERASIZ = "The dust drifts in the light";
+  const orta = (is, ikinci = null, kamera = YUZ) => olc({ ...paket({ dunya: "A narrow stone passage under a pale overcast sky. The tall rock wall stands on the right, the dry bushes lie on the left.", ikinci }), sahneler: ["He walks along the stone passage, dust on his coat", is, "He sits down on a rock, shoulders sinking"].map((x, i) => ({ yer: "", ara: "", seslendirme: paket().sahneler[i].seslendirme, prompt: `${x}. ${i === 1 ? kamera : "Medium wide shot, 50mm lens"}` })) }, "macera", "Yaşlı avcı dar geçitte tilkiyi kurtarır").sahneler[1].prompt;
+  const genis = /Medium wide shot(?:, eye-level, gentle push-in)?(?:, 50mm lens)?\./, ikisi = /Waist-up medium shot(?:, eye-level, gentle push-in)?, both faces in the frame/;
+  for (const k of [YUZ, KAMERASIZ]) {
+    assert.match(orta("He approaches the narrow gap, eyes filled with sudden concern. The fox struggles against a thin wire", TILKI, k), genis);
+    assert.match(orta("The elderly man pulls him by his arms, eyes wide with effort", DEDE, k), genis);
+    assert.match(orta("He holds the medicine bag near the elderly man's face, eyes wide", DEDE, k), ikisi);
+    assert.match(orta("He holds the elderly man close, eyes wet", DEDE, k), ikisi);
+    assert.match(orta("He leans over the dragon's wounded wing, his jaw clenched", EJDER, k), genis);
+  }
+  assert.doesNotMatch(orta("He reaches the gap, eyes wide. The fox struggles against a thin wire", TILKI, "Close-up of the face, handheld shot, focusing on the intense, worried eyes"), /worried eyes/);
+  for (const x of ["He tightens the bolts on the makeshift bicycle", "He pulls the knife back, revealing the lamb behind the rock", "He watches as the dry bushes catch fire"]) assert.doesNotMatch(orta(x, null, KAMERASIZ), /close-?up/i, x);
+  for (const [x, k] of [["He stares at the ground. The fox watches from the distant ridge", TILKI], ["The elderly man stares at the wall, eyes wet", DEDE], ["He watches as his breath fogs in the cold air", null], ["He looks at the fox, eyes wide", TILKI]]) assert.match(orta(x, k), /Close-up of the face, 50mm lens/, x);
+  assert.match(orta("He tightens the small bolts on the brass lamp", null, KAMERASIZ), /Close-up shot, eye-level, gentle push-in, the whole face and both hands in the frame/);
 });
