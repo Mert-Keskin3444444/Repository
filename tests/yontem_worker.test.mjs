@@ -442,5 +442,5 @@ test("uzun yazılan konu cümlecik cümlecik sorulur: her cümlesi kısa bir kon
     ["Fırıncı her gece sabaha kadar ekmek yapar. Bir çocuk her sabah kapısında bekler. Fırıncı ona ekmek verir.", /^Hamur/], ["Depremde enkaz altında kalan küçük çocuğu kurtarma köpeği bulur, ekipler onu saatler sonra çıkarır ve herkes ağlar", /^Enkaz/]]) assert.match(yontemBilgisi(konu) || "", iz, konu);
   // Uzak iki söz yan yana gelip yanlış satır uyandırmaz; kişi yaptığı işle birlikte sorulur.
   assert.doesNotMatch(yontemBilgisi("Kadın pilot, kayalara sürtünen demir sepetin kenarına çıkıp sepeti balona bağlayan kalın halata baltayla vurur."), /Kokpitte/);
-  assert.equal(yontemBilgisi("Bir robot ile küçük bir çocuk arkadaş olur. Pil bitmek üzeredir. Çocuk onu şarj edecek yer arar."), "");
+  assert.match(yontemBilgisi("Bir robot ile küçük bir çocuk arkadaş olur. Pil bitmek üzeredir. Çocuk onu şarj edecek yer arar."), /^Küçük robot diz boyunda/);
 });
