@@ -18,6 +18,7 @@ import json
 import os
 import pickle
 import sys
+import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from itertools import pairwise
@@ -338,20 +339,28 @@ def ciz(klasor: str, cihaz: str = "cuda", sure: float = SURE, boru=None) -> tupl
         return 0, 0
     kod = metin_kodu(k, cihaz)
     boru, bas, cizilen, atlanan, resim = boru or k.cizici_yukle(cihaz), time.time(), 0, 0, 0
-    for p in bolumler:
-        gecen = time.time() - bas
-        if resim and gecen * (1 + len(p["resimler"]) / resim) > sure:
-            atlanan += 1
-            continue
-        for ad in p["resimler"]:
-            with Image.open(os.path.join(klasor, "g_" + ad)) as g:
-                g = g.convert("RGB")
-            o = k.ciz(boru, kod, 2 * BOLME, 2 * BOLME, 7, cihaz, [g])
-            for kutu in [(x, y, x + BOLME, y + BOLME) for y in (0, BOLME) for x in (0, BOLME)]:
-                o.paste(k.rengi_koru(o.crop(kutu), g.crop(kutu)), kutu)         # model her bölmeyi ayrı ayrı açıp sarartabiliyor
-            o.save(os.path.join(klasor, "o_" + ad))
-            resim += 1
-        cizilen += 1
+
+    def bitir(o, g, ad: str) -> None:
+        for kutu in [(x, y, x + BOLME, y + BOLME) for y in (0, BOLME) for x in (0, BOLME)]:
+            o.paste(k.rengi_koru(o.crop(kutu), g.crop(kutu)), kutu)             # model her bölmeyi ayrı ayrı açıp sarartabiliyor
+        o.save(os.path.join(klasor, "o_" + ad), compress_level=1)
+
+    # Renk ve yazma (resim başına ~0,2 sn) arkada sürer, kart sıradaki resme hemen başlar: 31 Aralık'ta 250 resim 226 sn sürdü (bvjcs0b9)
+    with ThreadPoolExecutor(4) as havuz:
+        biten = []
+        for p in bolumler:
+            gecen = time.time() - bas
+            if resim and gecen * (1 + len(p["resimler"]) / resim) > sure:
+                atlanan += 1
+                continue
+            for ad in p["resimler"]:
+                with Image.open(os.path.join(klasor, "g_" + ad)) as g:
+                    g = g.convert("RGB")
+                biten.append(havuz.submit(bitir, k.ciz(boru, kod, 2 * BOLME, 2 * BOLME, 7, cihaz, [g]), g, ad))
+                resim += 1
+            cizilen += 1
+        for b in biten:                         # yazma hatası yutulmaz
+            b.result()
     print(f"[zaman] hızlı yer çizimi: {resim} resim {time.time() - bas:.1f} sn", flush=True)
     return cizilen, atlanan
 
@@ -400,10 +409,12 @@ def yuz_sayar():
     """Bölmedeki yüzleri sayan işlev."""
     import cv2
     from yuz_netlik import BULUCU, ESIK, _dosya
-    bulucu = cv2.FaceDetectorYN.create(_dosya(*BULUCU), "", (BOLME, BOLME), ESIK, 0.3, 20)
+    dosya, yerel = _dosya(*BULUCU), threading.local()           # bulucu iş parçacıkları arasında paylaşılamaz: her birinin kendininki
 
     def say(resim) -> int:
-        bulunan = bulucu.detect(resim)[1]
+        if not hasattr(yerel, "bulucu"):
+            yerel.bulucu = cv2.FaceDetectorYN.create(dosya, "", (BOLME, BOLME), ESIK, 0.3, 20)
+        bulunan = yerel.bulucu.detect(resim)[1]
         return 0 if bulunan is None else len(bulunan)
     return say
 
@@ -413,11 +424,15 @@ def yamalar(klasor: str, kareler, yuz_say=None) -> tuple[dict[int, list], int]:
     yuz_say(resim) -> yüz sayısı; çizim girdide ve örnekte olmayan bir yüz getirdiyse atılır. Atılan yalnız o çizimin üç karesidir: 31 Aralık'ta
     tutmayan 5 çizim bölümleriyle birlikte 141 karenin 67'sini leke bırakmıştı."""
     import cv2
+    import kodlayici
     yol = Path(klasor, "plan.json")
     bolumler, cikti, atilan = json.loads(yol.read_text(encoding="utf-8")) if yol.is_file() else [], {}, 0
-    for p in bolumler:
+
+    def bolum(p) -> tuple[list, list[str]]:
+        """([(kare no, yama)], atılan çizimlerin satırları)"""
+        yamalari, satirlar = [], []
         if not all(Path(klasor, "o_" + ad).is_file() for ad in p["resimler"]):
-            continue
+            return yamalari, satirlar
         n, boy, ayir = len(p["yol"]), p["boy"], lambda r: [r[a:a + BOLME, b:b + BOLME] for a in (0, BOLME) for b in (0, BOLME)]
         yeni, eski, sert, tutan = [], [], [], []
         kucult = lambda r: cv2.resize(r, (boy, boy), interpolation=cv2.INTER_AREA)
@@ -432,8 +447,7 @@ def yamalar(klasor: str, kareler, yuz_say=None) -> tuple[dict[int, list], int]:
             fazla_yuz = bool(yuz_say) and max(map(yuz_say, yeniler)) > max(map(yuz_say, [ornek, *eskiler]))
             tutan.append(benzer >= UYUM and not fazla_yuz)
             if not tutan[-1]:
-                atilan += 1
-                print(f"[hizli_ciz] {ad} atıldı: uyum {benzer:.2f}{', fazla yüz' if fazla_yuz else ''}", flush=True)
+                satirlar.append(f"[hizli_ciz] {ad} atıldı: uyum {benzer:.2f}{', fazla yüz' if fazla_yuz else ''}")
         yeni, eski = yeni[:n], eski[:n]
         tutan = [tutan[i // 3] for i in range(n)]
         uzak = [min((abs(i - j) for j in range(n) if not tutan[j]), default=n) for i in range(n)]        # atılan karelere de yumuşak geçilir
@@ -442,7 +456,16 @@ def yamalar(klasor: str, kareler, yuz_say=None) -> tuple[dict[int, list], int]:
         for i, m in enumerate(_maskeler(kareler[p["ilk"]:p["ilk"] + n], p["yol"], boy)):
             pay = min(1.0, (i + 1) / (GECIS + 1), (n - i) / (GECIS + 1), uzak[i] / (GECIS + 1))
             if pay:
-                cikti.setdefault(p["ilk"] + i, []).append((*p["yol"][i], yeni[i], m * pay))
+                yamalari.append((p["ilk"] + i, (*p["yol"][i], yeni[i], m * pay)))
+        return yamalari, satirlar
+    # Bölümler birbirinden bağımsızdır, yan yana işlenir; sıraları (en önemlisi önde) korunur
+    with ThreadPoolExecutor(kodlayici.is_parcasi(24)) as havuz:
+        for yamalari, satirlar in havuz.map(bolum, bolumler):
+            atilan += len(satirlar)
+            if satirlar:
+                print(*satirlar, sep="\n", flush=True)
+            for i, yama in yamalari:
+                cikti.setdefault(i, []).append(yama)
     return cikti, atilan
 
 

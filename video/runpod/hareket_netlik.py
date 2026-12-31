@@ -13,6 +13,7 @@ import json
 import os
 import subprocess
 import time
+from concurrent.futures import ThreadPoolExecutor
 from itertools import pairwise
 from pathlib import Path
 
@@ -217,7 +218,10 @@ def netlestir(video: str, cikti: str, kesmeler=(), cihaz: str = "cuda", ag=None,
     print(f"[i] Hızlı hareket {len(isler)} sahnede ({time.time() - bas:.1f} sn)", flush=True)
     if not isler:
         return 0, 0
-    yeniden = _yamalar(yama, kareler) if yama else {}
+    # Çizimlerin yeri işlemcide, netleştirme kartta: yan yana sürer. Kareler kopyalanır, netleşen kare listede yerini alırken o hâlâ aslına bakar
+    arka = ThreadPoolExecutor(1)
+    yeniden = arka.submit(_yamalar, yama, list(kareler)) if yama else None
+    arka.shutdown(wait=False)
     if ag is None:
         from yuz_netlik import _dosya
         ag = ag_yukle(_dosya(*AGIRLIK))
@@ -234,6 +238,7 @@ def netlestir(video: str, cikti: str, kesmeler=(), cihaz: str = "cuda", ag=None,
             islenen += len(y)
         okunan += boy
     h, w = kareler[0].shape[:2]
+    yeniden = yeniden.result() if yeniden else {}
     if yeniden:                 # klip_buyut çizimleri büyütülmüş karede de korur
         np.save(Path(yama, "maske.npy"), hizli_ciz.butun_maske(yeniden, len(kareler), h, w))
     for i, y in yeniden.items():
