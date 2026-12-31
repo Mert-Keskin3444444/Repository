@@ -1225,7 +1225,7 @@ function ikinciKisi(ikinci, karakter) {
   const tarif = altGiysili(kisa);
   if (!ad || kelimeSay(ad) > 5 || kelimeSay(tarif) < 8) return null;
   const son = ad.split(/\s+/).at(-1);
-  const aranan = new RegExp(`\\b${new RegExp(`\\b${son}\\b`, "i").test(karakter) ? ad : son}\\b`, "i");
+  const aranan = new RegExp(`\\b${new RegExp(`\\b${son}\\b`, "i").test(karakter) ? ad : son}\\b${ONUN_ESYASI}`, "i"); // "the second man's taxi" yalnız taksiyi gösterir
   const akraba = baskaAkraba(ikinci, karakter), kim = kisiKimligi(ad, tekSatir(ikinci.tarif));
   // İki yaşlı işçinin tarifi "a small child" geçen sahneye yazıldı, çocuk tarifsiz kaldı: çocuk sözü yaşı belli yetişkine uymaz.
   const baskaCocuk = (sahne) => kim.yas[0] > 21 || (kim.yas[0] >= 16 && kim.sozler.some((x) => BUYUKTUR.test(x))) ? !BUYUK_SOZU.test(sahne) && COCUK.test(sahne) && !COCUK.test(`${ad} ${ikinci.tarif}`) : false;

@@ -395,6 +395,10 @@ test("tek yanlı ayrıntının yanı yazılır, yüz ifadesi tarifte donmaz, ge�
   // "The shivering boy" battaniyenin altında ısındığı finalde de titrer çizilir; yaralı kişinin sargısı kalır.
   assert.match(kosu(KOSUCU, { ...RAKIP, ad: "the shivering rival" }).metin, /Second character: the rival, /);
   assert.match(kosu(KOSUCU, { ...RAKIP, ad: "the wounded rival" }).metin, /Second character: the wounded rival, /);
+  // Yalnız eşyası görünen kişi sahnede değildir, tarifi onu kahramanın yanına çizdirir; elini uzatan ise görünür.
+  const izi = (x) => yaz(KOSUCU, "Genç koşucu rakibini geçiyor", { ikinci: { ...RAKIP, ad: "the rival" }, sahneler: [x, "The rival runs beside him, shoulders tense. He pushes ahead", "He raises both arms at the finish line"].map((y) => ({ yer: "", ara: "", seslendirme: "Genç koşucu yağmurda durmadan ileri doğru koştu!", prompt: `${y}. Waist-up medium tracking shot, 35mm lens.` })) }).sahneler.map((y) => /Second character/.test(y.prompt));
+  assert.deepEqual(izi("He runs hard past the rival's parked yellow car, arms pumping"), [false, true, false]);
+  assert.deepEqual(izi("He runs hard, the rival's hand on his shoulder, arms pumping"), [true, true, false]);
   // Kahraman da oğlansa onları yalnız bu söz ayırır.
   assert.match(kosu("A 12-year-old boy, tanned skin, short dark hair, amber eyes, wearing a cobalt blue jersey, charcoal shorts and white running shoes", { ad: "the fallen boy", tarif: "a 7-year-old boy, messy blonde hair, wearing a soaked crimson singlet and grey shorts" }).metin.replaceAll("rival", "boy"), /the fallen boy/);
 });
