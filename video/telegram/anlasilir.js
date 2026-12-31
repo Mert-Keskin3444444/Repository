@@ -404,7 +404,7 @@ const OLMAYAN = "(?:dust|clouds?|wind|breeze|shadows?|rain|snow|fog|mist|haze|sm
 const OLMAYAN_EK = new RegExp(`(?:,\\s*(?:and\\s+)?(?:with\\s+)?|\\s+(?:and|with|and\\s+with)\\s+)no\\s+${OLMAYAN_LISTE}(?=\\s*(?:[,.;]|$))`, "gi"), OLMAYAN_CUMLE = new RegExp(`^(?:There\\s+(?:is|are)\\s+)?no\\s+${OLMAYAN_LISTE}\\.?$`, "i");
 export const olumsuzsuz = (p) => {
   const yaz = (x) => (typeof x === "string" && /\bno\s/i.test(x) ? cumleler(x).filter((c) => !OLMAYAN_CUMLE.test(c)).join(" ").replace(OLMAYAN_EK, "") || x : x);
-  return !dolu(p) ? p : { ...her(p, yaz), dunya: yaz(p.dunya), ...(p.nesne ? { nesne: { ...p.nesne, tarif: yaz(p.nesne.tarif) } } : {}) };
+  return !dolu(p) ? p : { ...her(p, yaz), dunya: yaz(p.dunya), ...(typeof p.nesne?.tarif === "string" ? { nesne: { ...p.nesne, tarif: yaz(p.nesne.tarif) } } : {}) };
 };
 // "He and the first boy and the second boy pull the sack" (50. deneme).
 const UC_OZNE = /\b(He|She|It) and (the (?:first|second|third|little|young|younger|older|old|other|small|elderly) [a-z]+) and (the (?:first|second|third|little|young|younger|older|old|other|small|elderly) [a-z]+)\b/g;
