@@ -1,7 +1,7 @@
 // Görüntü modeline giden metin tek okumada anlaşılır mı? Örnekler 31 Aralık 09:00 denemesinin (b5t229ac, "Kenan sel sularında") kendi metnidir.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { kosanaYetisen, cekenHayvan, asiliEl, gorunmeyenYoldas, varilmayanYer, surenAtes, bosCikan, ucluKadraj, duzTas, ikiKezYanda, dolanEsya, tekBasina, kumesiz, sapindanTutan, tekKezOlcek, cocukKadraji, cozulenKosum, cuvalBezi, olmayanUcurum, olumsuzsuz, ucOzne, ustundenAlinan, ayagindaki, eldekiDurmaz, kaldirilanYuk, golgeKisi, kendiTasmasi, notsuz, havasizdaAcar, dostaVuran, kendiYani, adsizYavru, aletiElinde, boslukAdi, ustUcuElde, anlasilirSatiri, dogruKat, dusuncesiz, kayipEsya, kayissiz, kucaktaki, kurtarilmayan, olcusuz, renksiz, sadeEsya, sessiz, sozuBitir, suSeviyesi, tavanYukarida, tersineKurtaran, ulasilanEl, vurulanKarede, yerdekineSarilan, yeriDegisen, yerindekiAski } from "../video/telegram/anlasilir.js";
+import { eldeKullanilan, kalanSuru, suruSuren, kosanaYetisen, cekenHayvan, asiliEl, gorunmeyenYoldas, varilmayanYer, surenAtes, bosCikan, ucluKadraj, duzTas, ikiKezYanda, dolanEsya, tekBasina, kumesiz, sapindanTutan, tekKezOlcek, cocukKadraji, cozulenKosum, cuvalBezi, olmayanUcurum, olumsuzsuz, ucOzne, ustundenAlinan, ayagindaki, eldekiDurmaz, kaldirilanYuk, golgeKisi, kendiTasmasi, notsuz, havasizdaAcar, dostaVuran, kendiYani, adsizYavru, aletiElinde, boslukAdi, ustUcuElde, anlasilirSatiri, dogruKat, dusuncesiz, kayipEsya, kayissiz, kucaktaki, kurtarilmayan, olcusuz, renksiz, sadeEsya, sessiz, sozuBitir, suSeviyesi, tavanYukarida, tersineKurtaran, ulasilanEl, vurulanKarede, yerdekineSarilan, yeriDegisen, yerindekiAski } from "../video/telegram/anlasilir.js";
 import { hamleCekirdegi, HAMLELER, karisikKonu, YALIN_KONU } from "../video/telegram/konu.js";
 
 const ADAM = "A man in his mid-forties, lean and weathered, dark brown eyes, short graying hair, wearing a faded charcoal work shirt, dark denim trousers and scuffed brown leather work boots";
@@ -471,6 +471,9 @@ test("kamera cümlesi \"grup\" demez, kimin göründüğü sahnede yazılıdır;
   assert.equal(t("The goat trots. A medium wide shot, tracking shot, focusing on the group."), "The goat trots. A medium wide shot, tracking shot.");
   assert.equal(t("She lowers the jar. Medium wide shot, tracking shot, focusing on the trio and the well."), "She lowers the jar. Medium wide shot, tracking shot.");
   assert.equal(tekKezOlcek("She smiles. Medium wide shot, tracking shot, focus on the reunion."), "She smiles. Medium wide shot, tracking shot.");
+  assert.equal(t("They run. Low-angle handheld shot, following the sudden movement, focus on the rushing figures."), "They run. Low-angle handheld shot, following the sudden movement.");
+  assert.equal(t("They hug. Medium shot, handheld shot, focus on the group's emotional reunion."), "They hug. Medium shot, handheld shot.");
+  assert.equal(t("She carves. Medium shot, focus on the wooden figures."), "She carves. Medium shot, focus on the wooden figures.");
   assert.equal(t("They run. Front tracking shot, sharp focus on the trio, eye-level."), "They run. Front tracking shot, eye-level.");
   assert.equal(t("He points. A waist-up medium shot, tracking shot, keeping the trio in the frame."), "He points. A waist-up medium shot, tracking shot.");
   for (const x of ["He sews. Close-up shot, focusing on the pair of gloves.", "He walks. Medium shot, focusing on his face.", "The group walks along the road. Wide shot."]) assert.equal(t(x), x);
@@ -500,7 +503,7 @@ test("işi yazılan komşu aynı cümlede ikinci kez yanda durmaz; bir kez anıl
   assert.equal(t("He runs, the dog near him.", {}), "He runs, the dog near him.");
 });
 
-test("üç kişi ve dev taş ya da at bel üstü çekime sığmaz; diz çöken, sarılan, iki kişilik ve küçük eşyalı sahne kalır", () => {
+test("üç kişi, dev taş ya da at bel üstü çekime sığmaz; diz çöken, sarılan ve iki kişilik sahne kalır", () => {
   const EK = { ikinci: { ad: "the first neighbor", tarif: "a man in his thirties" }, ucuncu: { ad: "the second neighbor", tarif: "a man in his forties" }, nesne: { ad: "the stone block", tarif: "a massive grey granite block" } };
   const t = (x, ek = {}) => m(ucluKadraj(film(x, { ...EK, ...ek })));
   const X = "He and the first neighbor press the stone block, the second neighbor pushes from the right. Waist-up medium shot, tracking shot.";
@@ -510,7 +513,9 @@ test("üç kişi ve dev taş ya da at bel üstü çekime sığmaz; diz çöken, 
   assert.equal(t(AT, { ikinci: { ad: "the boy", tarif: "a boy" }, ucuncu: { ad: "the horse", tarif: "a brown horse" }, nesne: null }), AT.replace("Waist-up medium", "Medium wide"));
   const KAYIK = "He points at the water, the first neighbor pulls the old wooden boat, the second neighbor holds a rope. Waist-up medium shot.";
   assert.equal(t(KAYIK, { nesne: null }), KAYIK.replace("Waist-up medium", "Medium wide"));
-  for (const [x, ek] of [[X, { nesne: { ad: "the box", tarif: "a small wooden box" } }], [X, { ucuncu: null }], ["He pushes the stone block with the first neighbor. Waist-up medium shot.", {}], ["He kneels by the stone block, the first neighbor and the second neighbor beside him. Waist-up medium shot.", {}], ["He hugs the first neighbor by the stone block, the second neighbor near them. Waist-up medium shot.", {}], [X.replace("Waist-up medium shot", "Close-up of the face"), {}]]) assert.equal(t(x, ek), x);
+  // Eşya küçükken de yan yana duran üç insan dikey karede kesilir (116. deneme).
+  assert.equal(t(X, { nesne: { ad: "the box", tarif: "a small wooden box" } }), X.replace("Waist-up medium", "Medium wide"));
+  for (const [x, ek] of [[X, { ucuncu: { ad: "the second neighbor", tarif: "a small brown dog" }, nesne: { ad: "the box", tarif: "a small wooden box" } }], [X, { ucuncu: null }], ["He pushes the stone block with the first neighbor. Waist-up medium shot.", {}], ["He kneels by the stone block, the first neighbor and the second neighbor beside him. Waist-up medium shot.", {}], ["He hugs the first neighbor by the stone block, the second neighbor near them. Waist-up medium shot.", {}], [X.replace("Waist-up medium shot", "Close-up of the face"), {}]]) assert.equal(t(x, ek), x);
 });
 
 test("taş blok takla atmaz, kütüklerin üstünde düz ilerler; eski çağda şantiye yazılmaz", () => {
@@ -606,4 +611,40 @@ test("uzun ve tekrarlı metin set kalıbını kilitlemez", () => {
   const b = Date.now();
   for (const x of ["değil ", "nehir ", "taş "]) anlasilirSatiri(x.repeat(3000), []);
   assert.ok(Date.now() - b < 1000, `${Date.now() - b} ms`);
+});
+
+test("olayda kullanılan değnek yanında yatmaz, elindedir", () => {
+  const t = (prompt, olay = "Çoban kız değneğini yana uzatarak koyunları yönlendirir.", ad = "the shepherd's staff") => eldeKullanilan({ nesne: { ad, tarif: "a wooden staff" }, sahneler: [{ olay, prompt }] }).sahneler[0].prompt;
+  assert.equal(t("She walks. The shepherd's staff with a worn brown leather wrap lies near her hand. Medium shot."), "She walks. The shepherd's staff with a worn brown leather wrap is held firmly in her hand. Medium shot.");
+  // Olay kullanıldığını söylemiyorsa, yatan şey o eşya değilse ya da eşya yerdeyse kalır.
+  const x = "She sleeps. The shepherd's staff lies near her hand. Medium shot.";
+  assert.equal(t(x, "Kız taşın dibinde uyur."), x);
+  assert.equal(t(x, undefined, "the clay cup"), x);
+  for (const y of ["She walks. The shepherd's staff lies on the dusty ground. Medium shot.", "She walks. The dog lies beside her hand. Medium shot."]) assert.equal(t(y), y);
+  assert.equal(eldeKullanilan({ nesne: "the staff", sahneler: [{ prompt: x }] }).sahneler[0].prompt, x);
+});
+
+test("sürü sahneden sahneye kaybolmaz, sonunda ağılın içindedir; itilmez, sürülür", () => {
+  const K = "12 yaşındaki çoban kız fırtınadan önce sürüyü değneğiyle taş ağıla sokar";
+  const t = (konu, ...l) => kalanSuru({ sahneler: l.map((x) => (typeof x === "string" ? { prompt: x } : x)) }, konu).sahneler.map((x) => x.prompt);
+  const bir = "She herds the sheep toward the gate. Medium shot.";
+  assert.deepEqual(t(K, bir, "The neighbor woman runs toward the girl. Medium wide shot.", "The neighbor man shields the girl. Medium wide shot."),
+    [bir, "The neighbor woman runs toward the girl. The sheep move together in the background. Medium wide shot.", "The neighbor man shields the girl. The sheep now stand close together inside the pen behind them. Medium wide shot."]);
+  // Sürü zaten oradaysa, yer değiştiyse, yüz çekimiyse, ilk sahnede sürü yoksa dokunulmaz.
+  const l = ["The flock enters. Medium shot.", { prompt: "She enters the house. Medium shot.", yer: "Inside the house" }, "Her eyes widen. Close-up shot."];
+  assert.deepEqual(t(K, bir, ...l), [bir, l[0], l[1].prompt, l[2]]);
+  assert.deepEqual(t(K, "She walks. Medium shot.", "She runs. Medium shot."), ["She walks. Medium shot.", "She runs. Medium shot."]);
+  for (const k of ["Çoban kaybolan koyunlarını arar", "Çoban sürüyü kurttan kaçırır", "Köpek göle düşer", undefined]) assert.deepEqual(t(k, bir, "She runs. Medium shot."), [bir, "She runs. Medium shot."], k);
+  const s = (prompt) => suruSuren({ sahneler: [{ prompt }] }).sahneler[0].prompt;
+  assert.equal(s("Soaked with sweat, she pushes the sheep from right to left. Medium shot."), "Soaked with sweat, she herds the sheep from right to left. Medium shot.");
+  assert.equal(s("He pushes the sheep pen gate open. Medium shot."), "He pushes the sheep pen gate open. Medium shot.");
+});
+
+test("yan yana duran üç insan bel üstü çekime sığmaz", () => {
+  const p = (prompt, ikinci = "a middle-aged woman, grey hair in a bun", ucuncu = "a tall man, short grey hair", karakter = "A 12-year-old girl, slight build") => ucluKadraj({ karakter, ikinci: { ad: "the neighbor woman", tarif: ikinci }, ucuncu: { ad: "the neighbor man", tarif: ucuncu }, sahneler: [{ prompt }] }).sahneler[0].prompt;
+  const x = "The neighbor woman holds the girl by the hand. The neighbor man stands beside her. Waist-up medium shot, handheld shot.";
+  assert.equal(p(x), x.replace("Waist-up medium", "Medium wide"));
+  // Sarılan, oturan üçlü birbirine yakındır; iki kişilik sahne ve robot kahraman kalır.
+  for (const y of ["The neighbor woman hugs the girl. The neighbor man stands beside her. Waist-up medium shot.", "The neighbor woman sits beside the girl. The neighbor man sits near them. Waist-up medium shot.", "The neighbor woman holds the girl by the hand. Waist-up medium shot."]) assert.equal(p(y), y);
+  assert.equal(p(x, undefined, undefined, "A brass robot with round eyes"), x);
 });
