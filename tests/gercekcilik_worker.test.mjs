@@ -902,3 +902,11 @@ test("finalin \"... değil\" diye geri çevirdiği söz açılışta geri çevri
   assert.ok(sizar("Dedektif Demir, yağmurun altında kolyeyi değil, bambaşka bir şeyi arıyordu!"));
   for (const x of [["Dedektif Demir kolyeyi yağmurun altında, karanlık sokakta arıyordu!"], ["Bu yağmurda o sokağa girmek hiç kolay değildi!"], ["Köşede bekleyen gölge dost değil, iz süren biriydi!"], ["Demir kolyeyi değil, başka bir şeyi arıyordu!", "Dedektif kolyeyi değil fotoğrafı arıyor"]]) assert.ok(!sizar(...x), x[0]);
 });
+
+test("seyircinin yanlış sandığı şey görüntü isteğine girmez, gerçek olanı ve ipucu girer", () => {
+  const kurgu = { kahraman: "iki çocuk", amac: "Sandığı açmak", yanilgi: "İzleyici sandığın içinde korkunç bir canavar olduğunu sanır", soru: "Canavar onları yutacak mı?", bedel: "Sandık denize kayacak", final: "Aslında içindeki bir köpekti", ipucu: "Sandığın üstündeki pati izi" };
+  const istek = goruntuIstegi("İki çocuk sahildeki sandığı açar", { kurgu, sahneler: Array(3).fill({ olay: "Çocuklar sandığa koşar.", seslendirme: "Sandık açılıyordu!" }) }, TARZLAR.macera, { sahne: 3, sure: 15, yayin: "short" });
+  assert.doesNotMatch(istek, /canavar/i);
+  for (const x of ["Aslında içindeki bir köpekti", "pati izi", "Sandık denize kayacak", '"amac":"Sandığı açmak"']) assert.ok(istek.includes(x), x);
+  assert.equal(kurgu.yanilgi.length > 0, true); // hikâyenin kendisi değişmez, sözleri yazan turlar okumaya devam eder
+});

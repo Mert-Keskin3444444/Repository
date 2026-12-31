@@ -3965,8 +3965,10 @@ function goruntuIstegi(konu, hikaye, stil, ayar) {
   // Yüzleşen iki kişinin konuştuğu videoya üçüncü kişi girmez.
   const uc = !hikaye.sahneler.some((x) => konusanMi(x.konusan)) && ucKisili(konu, { emir: ayar.emir, kurgu: hikaye.kurgu });
   const sulu = SU_VAR.test(`${konu} ${hikaye.sahneler.map((x) => `${x.olay || ""} ${x.seslendirme || ""}`).join(" ")}`.toLocaleLowerCase("tr"));
+  // "İzleyici sandığın içinde korkunç bir canavar olduğunu sanır", "hastanede bir hayalet var mı?": seyircinin yanlış sandığı şey filmde yoktur, görüntü yazarı onu çizmesin.
+  const { yanilgi, soru, ...kurgu } = hikaye.kurgu || {};
   return (
-    `Konu: "${konu}"\n${ayar.emir ? emirGoruntu(ayar.emir) : ""}Hikâye:\n${JSON.stringify({ kurgu: hikaye.kurgu, sahneler: hikaye.sahneler })}\n\n` +
+    `Konu: "${konu}"\n${ayar.emir ? emirGoruntu(ayar.emir) : ""}Hikâye:\n${JSON.stringify({ kurgu, sahneler: hikaye.sahneler })}\n\n` +
     bicimSatiri(ayar) +
     `Tarz: ${stil.ad}. Her sahneye aynen eklenen görsel stil (hiçbir alan bununla çelişmesin): ${stil.gorsel}\n${stil.karakter ? `Kahraman sabit: ${stil.karakter}\n` : ""}` +
     // Boyu yazılmayan minik kahraman, fincanın yanında normal boyda bir insan gibi çiziliyor (otonom_kareler.minik_olcek boyu tarifin başından okur)
