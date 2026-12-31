@@ -4062,14 +4062,14 @@ def test_bebek_ayakta_durmaz():
     assert "Standing alone" in k.ikinci_prompt("the toddler, a two-year-old toddler in a red coat.", "Real film frame.")
 
 
-RAKIP = "the rival, a tall man of thirty with long white hair, wearing a black kimono and a red scarf."
+DUELLO_RAKIBI = "the rival, a tall man of thirty with long white hair, wearing a black kimono and a red scarf."
 
 
 @pytest.mark.parametrize("bas, yan, olay, yalniz", [
-    ("A samurai of forty with a black topknot, wearing a blue kimono.", RAKIP, "The rival kneels in the snow and he lowers the sword.", False),
-    ("A man of forty, wearing a blue kimono.", RAKIP, "The rival falls, but he catches the sword.", False),
-    ("A woman of forty, wearing a blue kimono.", RAKIP, "The rival kneels in the snow and he lowers his head.", True),            # rakip erkek, kahraman kadın
-    ("A man of forty, wearing a blue kimono.", RAKIP, "The rival kneels in the snow and lowers his head.", True)])
+    ("A samurai of forty with a black topknot, wearing a blue kimono.", DUELLO_RAKIBI, "The rival kneels in the snow and he lowers the sword.", False),
+    ("A man of forty, wearing a blue kimono.", DUELLO_RAKIBI, "The rival falls, but he catches the sword.", False),
+    ("A woman of forty, wearing a blue kimono.", DUELLO_RAKIBI, "The rival kneels in the snow and he lowers his head.", True),            # rakip erkek, kahraman kadın
+    ("A man of forty, wearing a blue kimono.", DUELLO_RAKIBI, "The rival kneels in the snow and lowers his head.", True)])
 def test_baglactan_sonraki_yeni_ozne_kahramandir(bas, yan, olay, yalniz):
     assert k.ikincinin_isi(bas, olay + " A medium shot.", yan) == yalniz
 
@@ -4088,7 +4088,7 @@ def test_ikisi_birlikte_olan_sahne_yan_kisiyi_unutmaz(olay, birlikte):
 
 
 def test_ikisi_kim_belli_degilse_yan_kisi_eklenmez():
-    s = [f"{GOL_BALIKCISI}Second character: {TORUNU} He hands the rod to his grandson. A medium shot.", f"{GOL_BALIKCISI}Second character: {RAKIP} The rival waves. A medium shot.", f"{GOL_BALIKCISI}They laugh. A wide shot."]
+    s = [f"{GOL_BALIKCISI}Second character: {TORUNU} He hands the rod to his grandson. A medium shot.", f"{GOL_BALIKCISI}Second character: {DUELLO_RAKIBI} The rival waves. A medium shot.", f"{GOL_BALIKCISI}They laugh. A wide shot."]
     assert k.ikinci_ayir(s)[1][2] == ""
     ikiz = "Two twin sisters of eight, wearing green overalls. A farmyard. "
     s = [f"{ikiz}Second character: {PIGLET} They chase the piglet. A wide shot.", f"{ikiz}They laugh. A wide shot."]
@@ -4103,5 +4103,11 @@ def test_fil_ve_robotla_insan_dizden_yukari_cizilir(kahraman, genis):
 
 
 def test_beden_sifati_sacin_onune_yazilmaz():
-    m = k.sahne_promptu("A samurai of forty, stocky, black topknot, wearing a dark blue kimono. A snowy grove.", "The samurai faces the rival. A wide shot.", "Film look.", k.KIMLIK, RAKIP)
+    m = k.sahne_promptu("A samurai of forty, stocky, black topknot, wearing a dark blue kimono. A snowy grove.", "The samurai faces the rival. A wide shot.", "Film look.", k.KIMLIK, DUELLO_RAKIBI)
     assert "with black topknot in a dark blue kimono" in m and "stocky, black topknot in" not in m
+
+
+def test_hayvanli_sahnede_yuzun_insan_oldugu_soruyla_sorulur():
+    """Aşağıdaki bulucu sözü ("a human face.") sorunun adını ezmişti."""
+    assert k.INSAN_MI.endswith("?") and not k.INSAN_YUZU.endswith("?")
+    assert '("insan", INSAN_MI, True)' in Path(k.__file__).read_text(encoding="utf-8")

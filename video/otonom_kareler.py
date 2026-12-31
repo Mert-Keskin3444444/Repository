@@ -41,7 +41,7 @@ def sure_dokumu(toplam: float) -> dict[str, int]:
     """{"klein": 120, ..., "öteki": 15}: ölçülen işler ve toplamdan geriye kalan, saniye."""
     return {ad: round(x) for ad, x in [*SURELER.items(), ("öteki", max(0.0, toplam - sum(SURELER.values())))] if round(x)}
 SURE_PAYI = 90                  # saniye: son denemenin uzaması ve kayıt
-INSAN_YUZU = "Is this the face of a human?"     # hayvanlı sahnede yüzü yakından çizilmeden önce kırpığa sorulur
+INSAN_MI = "Is this the face of a human?"     # hayvanlı sahnede yüzü yakından çizilmeden önce kırpığa sorulur
 INSAN_ESIK = 0.25               # köpek, kedi, tilki, kuş, maymun, robot en çok 0,04; bulanık ve kaymış insan yüzleri 0,68-0,95, plastik olanlar 0,53-0,59
 
 MODEL = "black-forest-labs/FLUX.2-klein-4B"
@@ -3712,7 +3712,7 @@ _KEL = re.compile(r"\b(?:(shaved|shaven|bald)\s+(?:head|scalp)|head\s+(?:is\s+)?
 
 
 # "A samurai of forty, stocky, black topknot": "the samurai with stocky, black topknot" yazılıyordu
-_BEDENI = re.compile(r"^(?:(?:stocky|lean|thin|slim|slender|tall|muscular|athletic|heavyset|broad-shouldered|plump|petite|chubby|wiry|burly|sturdy|small),\s+)+", re.I)
+_BOY_POS = re.compile(r"^(?:(?:stocky|lean|thin|slim|slender|tall|muscular|athletic|heavyset|broad-shouldered|plump|petite|chubby|wiry|burly|sturdy|small),\s+)+", re.I)
 _TOPLU_SAC = re.compile(r"(?:\bwith|\band|,)\s+((?:(?:an?|two|twin)\s+)?(?:(?!(?:and|or|with|of|in|his|her|the|a|an)\b)[\w-]+,?\s+){0,4}?(?:braids?|plaits?|pigtails|ponytail|bun|topknot|bob|mohawk|afro|dreadlocks|cornrows|curls|mullet|(?:crew|pixie|bowl|pageboy|boy)[- ]cut))\b"
                         r"(?!\s+of\b|\s+(?:in|on)\s+(?!(?:his|her)\s+(?:head|hair)\b))", re.I)
 
@@ -3741,7 +3741,7 @@ def _basi(tarif: str) -> str:
     kendi = " ".join(c for c in ortak if c not in _dunya(ortak))
     if m := _KEL.search(kendi):
         return " with a buzz cut" if m[4] else f" with a {(m[1] or m[2] or m[3]).lower()} head"
-    sac = _gorunum(kendi).get("sac", "") or ((m := _TOPLU_SAC.search(kendi)) and _BEDENI.sub("", m[1]))
+    sac = _gorunum(kendi).get("sac", "") or ((m := _TOPLU_SAC.search(kendi)) and _BOY_POS.sub("", m[1]))
     return f" with {sac}" if sac else ""
 
 
@@ -4521,7 +4521,7 @@ def yuzu_olan(tarif: str, son: str) -> bool:
     return bool(tarif) and _insan(tarif) == 1 and not (cogul(tarif) or CIZIM.search(son) or melez_beden(tarif) or _YUZ_ORTULU.search(tarif))
 
 
-_YUZDE = re.compile(
+_YUZDE_OLAN = re.compile(
     r"\b(?:hair\w*|curls?|dreadlocks|afro|braid(?:s|ed)?|ponytails?|pigtails?|bun|beards?|bearded|mo?usta(?:che|ches|ched|chioed)|stubble\w*|goatee|sideburns|clean-shaven|bald\w*|shaved|eyes?|eyed|"
     r"eyebrows?|brows?|lashes|face|faced|cheeks?|cheekbones|jaw\w*|chin|nose|lips?|forehead|skin\w*|complexion|scars?|freckle\w*|wrinkle\w*|moles?|dimples?|ears?|glasses|"
     r"spectacles|years?|months?|weeks?|in (?:his|her|their) \w+|aged?|elderly|teenage\w*)\b", re.I)
@@ -4533,9 +4533,9 @@ def yuz_tarifi(tarif: str) -> str:
     yazılınca kapalı dudağında altın bir leke çizildi."""
     ilk, *kalan = re.split(r",\s+(?:and\s+)?|\s+and\s+(?!(?:pepper|white|gr[ae]y|silver)\b)", _cumleler(tarif)[0].rstrip("."))
     kisi = next((i for i, x in enumerate([ilk, *kalan]) if re.search(rf"\b(?:{'|'.join(KISI)})\b", x, re.I)), 0)
-    parcalar = [ilk, *(_SAC_BOYU.sub("", x).strip() for i, x in enumerate(kalan, 1) if i <= kisi or _YUZDE.search(x))]
+    parcalar = [ilk, *(_SAC_BOYU.sub("", x).strip() for i, x in enumerate(kalan, 1) if i <= kisi or _YUZDE_OLAN.search(x))]
     # "with a lean, weathered build" ortasından bölünür
-    return ", ".join(re.sub(r"\s+with an? [\w-]+$", lambda m: m[0] if _YUZDE.search(m[0]) else "", x) for x in parcalar) + "."
+    return ", ".join(re.sub(r"\s+with an? [\w-]+$", lambda m: m[0] if _YUZDE_OLAN.search(m[0]) else "", x) for x in parcalar) + "."
 
 
 def basi_acik(tarif: str) -> str:
@@ -4986,7 +4986,7 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
             x.removesuffix("s") for x in re.findall(r"[a-z]+", " ".join((baslar[i], ozel[i], ikinciler[i], ucunculer[i])).lower())})
         if hayvan and denet:
             try:
-                gorunen = [y for y in gorunen if yer_acarak(lambda y=y: denet(kimlik.yuz_kirp(kare, y), [("insan", INSAN_YUZU, True)]), birak=False)[0] >= INSAN_ESIK]
+                gorunen = [y for y in gorunen if yer_acarak(lambda y=y: denet(kimlik.yuz_kirp(kare, y), [("insan", INSAN_MI, True)]), birak=False)[0] >= INSAN_ESIK]
                 hayvan = False
             except Exception as exc:
                 print(f"[otonom_kareler] yüzün insan olduğu sorulamadı: {type(exc).__name__}: {str(exc)[:160]}", flush=True)
