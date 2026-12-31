@@ -86,7 +86,7 @@ export function yaziyiAc(metin) {
 
 // ───────── Defter ─────────
 const is = (ad, ek = {}) => ({ is: ad, ...ek }), ekran = (deger) => is("ekran", { deger }), ayar = (id, deger) => is("ayar", { id, deger });
-const KUYRUKTAKI = "KUYRUKTAKİ ID", SON = "SON ÜRETİLENİN ID", SON_YT = "SON ÜRETİLENİN videoId", SON_ISTENEN = "EN SON İSTENENİN ID";
+export const KUYRUKTAKI = "KUYRUKTAKİ ID", SON = "SON ÜRETİLENİN ID", SON_YT = "SON ÜRETİLENİN videoId", SON_ISTENEN = "EN SON İSTENENİN ID";
 /** [Mert'in söyleyebileceği sözler, karşılığı]. Karşılık iş dizisi ya da işsiz yanıtın nasıl olacağıdır. */
 export const DEFTER = [
   // Sohbet: iş çağrılmaz
@@ -155,7 +155,7 @@ export const DEFTER = [
   ["fotoğraftan film yap | resmimi oynat | bu fotoğraf canlansın", [ekran("fotograftan_film")]],
   ["ürün tanıtımı yap | reklam videosu lazım | dükkanımı tanıt", [ekran("urun_tanitimi")]],
   ["aynısından bir tane daha | buna benzer yap | bunun gibi olsun yine | tekrar üret bunu | baştan çek | bunun bir benzeri | aynı tarz bir video daha", [is("yeniden_uret", { id: SON })]],
-  ["not al bunu | aklında dursun | unutma şunu | sonra yaparız bunu | kenara yaz | bir ara yaparız | şu konu aklında bulunsun | ileride çekeriz bunu | listeye al bu fikri", [is("fikir_yaz", { metin: "fikrin tamamı" })]],
+  ["not al bunu | aklında dursun | aklımda kalsın | unutma şunu | sonra yaparız bunu | kenara yaz | bir ara yaparız | şu konu aklında bulunsun | ileride çekeriz bunu | listeye al bu fikri", [is("fikir_yaz", { metin: "fikrin tamamı" })]],
   // Düzeltme: en son istediği video
   ["gece olsun | arkada deniz olsun | sonu mutlu bitsin | adam yaşlı olsun | yok kedi değil köpek | bir de yağmur yağsın | daha korkunç olsun | kadın değil çocuk olsun | karlı bir yerde geçsin | sonunda kurtulsun | kahraman kız olsun", [is("senaryo_degistir", { id: SON_ISTENEN, metin: "ne değişecek" })]],
   ["yatay olsun | youtube boyu olsun bu | dikey olmasın yatay yap bunu", [is("senaryo_degistir", { id: SON_ISTENEN, bicim: "video" })]],

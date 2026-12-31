@@ -55,12 +55,14 @@ test("botun kendi fikri ekranı bakiyesiz hâliyle de çizer, satırın simgesin
     sor: async (m, x = {}) => ({ metin: x.yargic ? "EVET" : m[0].content.startsWith("You plan") ? "OKU: panel.js:raporGonder" : `NEDEN: Oldu.\nDOSYA: panel.js\n<<<<<<< BUL\n${satir}\n=======\n${yeni}\n>>>>>>> KOY\nDENEME: {"dokun":"/rapor"}\nBEKLENEN: Kalan para` }),
   });
   const kur = (yazi) => `      h ? ${yazi} : "💰 Bakiye okunamadı",`;
-  const [iyi, simgesiz, cift, gizliCift] = await Promise.all([
+  const [iyi, simgesiz, cift, gizliCift, ikileme] = await Promise.all([
     fikirYap(kur('`💰 Kalan para: ${h.bakiye === null ? "okunamadı" : para(h.bakiye)}`')),
     fikirYap('      h ? `Kalan para: ${h.bakiye === null ? "okunamadı" : para(h.bakiye)}` : "Bakiye okunamadı",'),
     fikirYap(kur('`💰 Kalan para: ${h.bakiye === null ? "para okunamadı" : para(h.bakiye)}`')),
     fikirYap(kur('`💰 Kalan para: ${[para(h.bakiye), "para bilinmiyor"][h.bakiye === null ? 1 : 0]}`')),
+    fikirYap(kur('`💰 Kalan para ${h.bakiye === null ? "okunamadı" : `${para(h.bakiye)}, yavaş yavaş azalıyor`}`')),
   ]);
+  assert.equal(ikileme.durum, "onarildi", ikileme.denemeler[0]?.neden); // bilerek yazılan ikileme kusur değildir
   assert.equal(iyi.durum, "onarildi", iyi.denemeler[0]?.neden);
   assert.match(simgesiz.denemeler[0].neden, /simgesi \(💰\) kayboldu/);
   assert.match(cift.denemeler[0].neden, /"para" sözü bir hâlde iki kez/);

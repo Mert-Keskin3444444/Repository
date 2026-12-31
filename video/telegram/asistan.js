@@ -29,7 +29,7 @@ import { kayitliSesler } from "./sesim.js";
 import { araOku, sessizAdi } from "./sessiz.js";
 import { bilemedi, dersMetni, dersOku, ogren } from "./ogren.js";
 import { onundekiMetni } from "./onundeki.js";
-import { celisir, harfDuzelt, sadele, sozMetni, yaziyiAc } from "./soz_defteri.js";
+import { celisir, harfDuzelt, KUYRUKTAKI, sadele, SON, SON_ISTENEN, SON_YT, sozMetni, yaziyiAc } from "./soz_defteri.js";
 import { gunluSaat, TAKVIM_SAATLERI, kalanPlanNotu, yayinOku, yayinsiz } from "./takvim.js";
 
 // [model, düşünme, yanıt sınırı]. Sınıra düşünme de girer: uzun yazıda 1500 yetmiyor, yanıt yarıda kesiliyordu. qwen'in dakikalık yanıt hakkı
@@ -217,11 +217,15 @@ function durumMetni(d, dar = 0) {
 }
 
 /** Başlık konuyu söylemez: "yok kurt olmasın ayı olsun" sözünün hangi videoya ait olduğu buradan anlaşılır. */
-function sonIstenen(d) {
+function sonIstek(d) {
   const t = d.taslaklar.at(-1)?.v;
   // Sıra değişebilir, sonda seri üretimin ya da otopilotun işi durabilir: Mert'in kendi sözü yalnız onun istediği işte saklanır.
   const k = d.kuyruk.filter((x) => x.istek).sort((x, y) => String(x.tarih || "").localeCompare(String(y.tarih || ""))).at(-1);
   const [id, konu] = t?.konu ? [t.kimlik, t.konu] : k ? [k.id, k.konu] : [];
+  return konu ? { id, konu } : null;
+}
+function sonIstenen(d) {
+  const { id, konu } = sonIstek(d) || {};
   return konu ? `Mert'in en son istediği video, düzeltmeleri bunun içindir: ${id} ${tirnak(kisa(konu, 200))}` : "";
 }
 
@@ -303,7 +307,7 @@ const araclar = (tarzlar) => [
 // hazirla(o, v, d) → { hata } | { metin, komut | calis | uzun, onay }. metin: Mert'in okuyacağı cümle; onay: düğme yazısı.
 /** Mert'in ekranında kimlik yazmaz: yapay zekâ "m4x9k2ab yayında" derse yerine videonun adı gelir. */
 export function kimliksiz(metin, d) {
-  const adlar = new Map([...d.gecmis.flatMap((k) => [[k.id, k.baslik], [k.videoId, k.baslik]]), ...d.taslaklar.map(({ v }) => [v.kimlik, v.konu]), ...d.kuyruk.map((k) => [k.id, k.baslik || k.konu])].filter(([id, ad]) => /^(?=.*\d)[\w-]{2,}$/.test(id || "") && ad));
+  const adlar = new Map([...d.gecmis.flatMap((k) => [[k.id, k.baslik], [k.videoId, k.baslik]]), ...d.taslaklar.map(({ v }) => [v.kimlik, v.konu]), ...d.kuyruk.map((k) => [k.id, k.baslik || k.konu])].filter(([id, ad]) => /^(?:(?=.*\d)[\w-]{2,}|[\w-]{11})$/.test(id || "") && ad));
   for (const [id, ad] of adlar) {
     if (!metin.includes(id)) continue;
     const yazi = kisa(ad, 45), yer = `[(#"'\`]*(?<![\\p{L}\\w/=-])${id}(?![\\p{L}\\w-])[)"'\`]*`, kacir = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -451,6 +455,24 @@ let sonKimlikAni = 0;
 export const yeniKimlik = () => (sonKimlikAni = Math.max(Date.now(), sonKimlikAni + 1)).toString(36).slice(-6) + Math.random().toString(36).slice(2, 4).padEnd(2, "0");
 const taslakta = (d, id) => d.taslaklar.find((t) => t.v.kimlik === String(id || ""));
 
+/** Söz defterindeki örneğin kimlik yerini ("EN SON İSTENENİN ID") model aynen kopyalayabiliyor: yerine gerçek kimlik konur. */
+const ORNEK_KIMLIK = { [SON_ISTENEN]: (d) => sonIstek(d)?.id, [SON]: (d) => d.gecmis[0]?.id, [SON_YT]: (d) => d.gecmis.find((k) => k.videoId)?.videoId, [KUYRUKTAKI]: (d) => (d.kuyruk.length === 1 ? d.kuyruk[0].id : "") };
+const ornekKimlik = (d, id) => (Object.hasOwn(ORNEK_KIMLIK, id) && ORNEK_KIMLIK[id](d)) || id;
+/**
+ * Az önce istenen videoya eklenen söz ("gece olsun, bir de fırtına") küçük modelden aynı konuyla ikinci bir video olarak dönebiliyor. Mert konuyu yeniden
+ * yazmadıysa ve yeni video istediğini söylemediyse o video değişir.
+ */
+const YENI_VIDEO = /(?<!\p{L})(?:daha|yeni(?:den)?|tekrar|baştan|başka|aynı\p{L}*|ayrı\p{L}*|ikinci\p{L}*|(?:\d+|iki|üç|dört|beş)\s*(?:tane|adet)|bundan|bi(?:r)?\s+tane\s+de|öbür\p{L}*|diğer\p{L}*|yenisi\p{L}*|devamı(?:nı)?(?:\s+da)?|(?:ingilizce|türkçe|almanca|arapça|ispanyolca|fransızca|rusça)s[ıi]\p{L}*|olanı\p{L}*|h[aâ]li\p{L}*|sürümü\p{L}*|versiyon\p{L}*|videosu\p{L}*|(?:yap|üret|ekle|çek|hazırla|oluştur)(?:sana|sen|ar|er|ır|[ae]l[ıi]m|ın|in)?)(?!\p{L})/u;
+function ekiDuzelt(liste, d, metin) {
+  const son = sonIstek(d), yazi = metin.toLocaleLowerCase("tr"), kokler = (x) => (sadele(x).match(/\p{L}{4,}/gu) || []).map((s) => s.slice(0, 5));
+  const konu = new Set(kokler(son?.konu || "")), eklenen = liste.filter((v) => v?.is === "video_ekle");
+  if (!konu.size || eklenen.length !== 1 || YENI_VIDEO.test(yazi) || new Set(kokler(yazi).filter((s) => konu.has(s))).size >= konu.size * 0.6) return liste;
+  const v = eklenen[0], onun = new Set(kokler(String(v.konu || "")));
+  if ([...konu].filter((s) => onun.has(s)).length < konu.size * 0.8) return liste;
+  // Değişiklik işi zaten varsa fazladan video düşer; yoksa video isteğinin yerine o geçer. Modelin kendi doldurduğu ayarlar alınmaz, senarist cümleyi kendisi okur.
+  const degisen = liste.some((x) => x?.is === "senaryo_degistir") ? [] : [{ is: "senaryo_degistir", id: son.id, metin }];
+  return liste.flatMap((x) => (x === v ? degisen : [x]));
+}
 /** Küçük model kuyruktaki işi kimliğiyle değil sırasıyla ("3", "sonuncu") ya da başlığıyla söyleyebiliyor: tek karşılığı varsa o işin kimliği. */
 const IS_DEGISTIREN = /^(?:kuyruk_|senaryo_degistir|sahneleri_goster)/;
 function isKimligi(d, id) {
@@ -541,6 +563,14 @@ const BAGLANTI = {
   youtube: "/youtube_bagla", tiktok: "/sosyal bagla tiktok", instagram: "/sosyal bagla instagram", ikinci_youtube: "/sosyal bagla youtube", telegram: "/sosyal bagla telegram",
   groq: "/anahtarlar groq", runpod: "/anahtarlar runpod", github: "/anahtarlar github", buffer: "/sosyal anahtar",
 };
+/** Küçük model ekranın adını kendi türetebiliyor: "tiktok_bagla", "istatistikler". Tek karşılığı varsa o ekran, yoksa "". */
+function ekranBul(deger) {
+  const x = sadele(String(deger || "")).replace(/[^a-z\d]+/g, "_").replace(/^_|_$/g, ""), hesap = x.replace(/_?bagla\w*$/, "");
+  if (Object.hasOwn(EKRANLAR, x)) return EKRANLAR[x];
+  if (Object.hasOwn(BAGLANTI, hesap)) return BAGLANTI[hesap];
+  const yakin = x.length > 4 ? Object.keys(EKRANLAR).filter((k) => k.startsWith(x) || x.startsWith(k)) : [];
+  return yakin.length === 1 ? EKRANLAR[yakin[0]] : "";
+}
 // Yazıyla basılabilen düğmeler: ekran açan, metin soran, senaryo yazan ya da kolayca geri alınan. Burada olmayan her düğme (para, silme,
 // yayın ve ileride eklenecekler) Mert'in önüne konur, dokunuşu o yapar.
 export const YAZIYLA_BASILAN = new RegExp(
@@ -877,7 +907,7 @@ const ISLER = {
   ekran: {
     ne: `düğmeli ekranı açar; "göster", "aç bakayım" denince (deger: ${Object.keys(EKRANLAR).join("/")})`,
     hazirla: (o, v) => {
-      const ekran = sozdeki(v) || (Object.hasOwn(EKRANLAR, v.deger) && EKRANLAR[v.deger]);
+      const ekran = sozdeki(v) || ekranBul(v.deger);
       return ekran ? { ekran } : { hata: `Böyle bir ekran yok. Ekranlar: ${Object.keys(EKRANLAR).join(", ")}` };
     },
   },
@@ -1111,7 +1141,7 @@ const HIKAYE_DEGIL = /[?]|(?<!\p{L})(?:selam|merhaba|naber|ne haber|nas[ıi]ls|g
 const videoMuDiyor = (cevap, metin) => /^[^.!?\n]+\?$/.test(cevap.trim()) && VIDEO_MU.test(cevap) && !BASKA_SORU.test(cevap) && !HIKAYE_DEGIL.test(metin) && metin.trim().split(/\s+/).length >= 5;
 
 // "Aklıma geldi, kenara yaz, sonra yaparız": küçük model bunu bazen yeni video sanıyor.
-const FIKIR_SOZU = /(?:kenara|deftere|bir yere|bi yere)\s+(?:yaz(?!ı)|not)|not\s+(?:al(?!ı|mı)|et(?!ti|mi))|(?:sonra|ilerde|ileride)\s+(?:yapar[ıi]z|çekeriz|bakar[ıi]z)|ak[ıl]+[ıi]nda\s+tut(?!u)/iu;
+const FIKIR_SOZU = /(?:kenara|deftere|bir yere|bi yere)\s+(?:yaz(?!ı)|not)|not\s+(?:al(?!ı|mı)|et(?!ti|mi))|(?:sonra|ilerde|ileride)\s+(?:yapar[ıi][zm]|çeker(?:iz|im)|bakar[ıi][zm])(?!\p{L})|(?:sonraya|ileriye)\s+(?:kals[ıi]n|dursun)|ak[ıl]+[ıi]nda\s+tut(?!u|ar|sun)|(?:akl[ıi]m(?:[ıi]zda|da)|(?<!(?:^|\s)(?!senin)\p{L}+[ıiuü]n\s+)akl[ıi]n(?:[ıi]zda|da)|kafamda)\s+(?:kals[ıi]n|dursun)|unutmayay[ıi]m|fikir\s+(?:olarak|defterine)\s+(?:yaz|ekle|not|kals[ıi]n)/iu;
 
 // ───────── Kısa söz: yapay zekâya sorulmadan anlaşılır ─────────
 const PLATFORM = /youtube|tiktok|instagram|telegram(?= (?:kanal|grub|grup))|groq|runpod|github|buffer/;
@@ -1129,6 +1159,13 @@ const KAPATMA_DEGIL = /(?<!\p{L})(?:aç(?:[ıi]k|[ıi]ls[ıi]n|sana|ar)?|m[ıiu�
 const kapatDiyor = (x) => (KAPAT_SOZU.test(x) || (EMIR_ADI.test(x) && EMIR_YANI.test(x))) && !KAPATMA_DEGIL.test(x);
 // "Sonu başta yap": ayarın adı bir konu ya da sahne isteği sanılmasın.
 const SONU_BASTA = /^(?:(?:hadi|lütfen|artık|hep|bundan sonra|bütün|tüm|her|yeni|videolar\p{L}*|videonun|videoda|açılış\p{L}*) )*son(?:u|unu) baş(?:ta|tan) (?:yap|aç|ol|göster|başla|ver|koy|dene|kullan)(?:s[ıiuü]n|al[ıi]m|elim|t|ar)?$/u;
+/** "Aç", "olur", "hadi yap": ne istediği botun az önce yazdığı cümledir. Son on dakikada yazılmadıysa "". */
+const KISA_YANIT = /^(?:(?:evet|he+|olur|olsun|tamam|ok(?:ey)?|hadi|haydi|aynen|onu|bunu|sen|lütfen|bir?|isterim|istiyorum|(?:aç|göster|başla|başlat|çalıştır|yap|bağla|gönder|kaldır)(?:sana|sene|ıver|iver|ar|er|ır|ir|r)?|m[ıi]s[ıi]n)(?:\s|$)){1,4}$/u;
+function kisaYanit(metin, gecmis) {
+  const son = gecmis.at(-1), x = metin.toLocaleLowerCase("tr").replace(/[^\p{L}\d]+/gu, " ").trim();
+  if (son?.role !== "model" || Date.now() - (son.yanit || son.ts || 0) > 600000 || !KISA_YANIT.test(x)) return "";
+  return String(son.parts?.[0]?.text || "").replace(/\s+/g, " ").trim().slice(-240);
+}
 /** Açılacak ekranın ya da kapatılacak ayarın komutu; söz kısa ve açık değilse "". */
 async function kisaYol(o, metin, gecmis) {
   const x = metin.toLocaleLowerCase("tr").replace(/[^\p{L}\d]+/gu, " ").trim();
@@ -1240,7 +1277,7 @@ export async function asistanYanitla(o, yazi) {
   // Aynı söze ikinci kez takılmasın: benzer sözün dersi, eski mesajlardan önce gelir. Son iki mesaj ve yazının kendisi dersten önemlidir.
   const acikMetin = yaziyiAc(metin) || metin; // model çözemezse ekran "kyrk" değil "kuyruk" diye aranır
   // Üçü de yalnız bu mesaj için eklenir, önemlisi önce: önündeki video, kendi sözünden öğrenilen ders, söz defterindeki benzerler.
-  const ekler = env.YETKI ? [] : [await onundekiMetni(env, d, env.YANITLANAN).catch(() => ""), dersMetni({ dersler: (await dersOku(o).catch(() => ({ dersler: [] }))).dersler.filter((x) => !x.kendi || !celisir(x)) }, metin), sozMetni(metin)].filter(Boolean);
+  const ekler = env.YETKI ? [] : [await onundekiMetni(env, d, env.YANITLANAN || kisaYanit(metin, gecmis)).catch(() => ""), dersMetni({ dersler: (await dersOku(o).catch(() => ({ dersler: [] }))).dersler.filter((x) => !x.kendi || !celisir(x)) }, metin), sozMetni(metin)].filter(Boolean);
   let harf = sabit + istek.content.length + ekler.join("").length + onceki.reduce((t, m) => t + m.content.length, 0);
   while (onceki.length > 2 && harf > ISTEK_HARF) harf -= onceki.shift().content.length; // en eskisi düşer
   while (ekler.length && harf > ISTEK_HARF) harf -= ekler.pop().length;
@@ -1270,6 +1307,7 @@ export async function asistanYanitla(o, yazi) {
     let liste = (Array.isArray(islemler) ? islemler : []).map(isBicimi);
     // Söylenen saat videonun kendi işine yazılır: yanına eklenen zamanlama ya da yayın modu işi fazladır.
     if (yayin && liste.some((v) => SAATLI.includes(v?.is))) liste = liste.filter((v) => v?.is !== "zamanla" && !(v?.is === "ayar" && v.id === "yayin_modu"));
+    liste = ekiDuzelt(liste, d, metin);
     if (!liste.length) return ["islemler boş"];
     const hatalar = [];
     let olan = 0;
@@ -1281,6 +1319,7 @@ export async function asistanYanitla(o, yazi) {
     const sahneGecti = [metin, ...gecmis.slice(-3).map((m) => m.parts?.[0]?.text)].some((x) => /sahne/iu.test(x));
     for (const ham of liste.slice(0, IS_SINIRI)) {
       const { istek, kimlik, surum, karakter, foto, soz, onceki, yazilan, sahneler: _, yayin_ani: _y, yayinNotu: _n, ...v } = ham || {}; // iç alanlar, yapay zekâdan alınmaz
+      if (v.id) v.id = ornekKimlik(d, v.id);
       if (IS_DEGISTIREN.test(v.is)) v.id = isKimligi(d, v.id);
       if (yayin && [...SAATLI, "zamanla"].includes(v.is)) {
         // Birkaç videoya tek saat verildiyse aynı anda değil, birer saat arayla çıkarlar.

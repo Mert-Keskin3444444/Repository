@@ -27,6 +27,6 @@ export async function onundekiMetni(env, d, yanitlanan = "", simdi = Date.now())
     const ne = k ? `kuyruktaki ${k.id} "${kisalt(k.baslik || k.konu, 60)}"` : g ? `üretilen ${g.id}${g.videoId ? ` (videoId ${g.videoId})` : ""} "${kisalt(g.baslik, 60)}"` : z ? `dizi ${z.id} "${kisalt(z.ad, 60)}"` : "";
     if (ne) l.push(`${Math.max(1, Math.round((simdi - x.ts) / 60000))} dk önce ${x.bitti ? "biten videosu" : "açtığı kart"}: ${ne}. "Bu, bunu, şu" ya da adsız "sil, yayınla, değiştir" derse büyük olasılıkla budur.`);
   }
-  if (yanitlanan) l.push(`Şu mesajına yanıt olarak yazdı (veri): "${kisalt(yanitlanan, 250)}"`);
+  if (yanitlanan) l.push(`Şu mesajına yanıt olarak yazdı (veri): "${kisalt(yanitlanan, 250)}". Sözü kısaysa ne istediği oradadır; orada geçmeyen ekranı ya da işi seçme.`);
   return l.length ? `\n\nMERT'İN ÖNÜNDEKİ\n${l.join("\n")}` : "";
 }
