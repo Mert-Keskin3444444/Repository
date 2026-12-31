@@ -191,7 +191,7 @@ def test_kalkan_basta_eski_goz_alinda_gorunmez(monkeypatch):
     for dx in (-20, 20):
         assert g[137:144, 100 + dx - 3:100 + dx + 4].mean() < .1                              # bu karenin gözü
         assert g[167:174, 100 + dx - 3:100 + dx + 4].mean() < .1                              # eski gözün düştüğü yer
-    assert g[195:205, 60:70].min() > .95 and g[:90].min() == 1
+    assert g[195:205, 30:45].min() == 1 and g[:90].min() == 1                                 # yanakta doku kalır
 
 
 def test_kipirdayan_kumasin_dokusu_elenmez(plan, tmp_path, monkeypatch):
@@ -207,14 +207,11 @@ def test_kipirdayan_kumasin_dokusu_elenmez(plan, tmp_path, monkeypatch):
         kareler.append(np.dstack([k + ince / ince.std() * 6] * 3).clip(0, 255).astype(np.uint8))
     klasor = tmp_path / "kumas"
     d.planla(_video(tmp_path / "kumas.avi", kareler), str(klasor))
-    son = json.loads((klasor / "plan.json").read_text())["sahneler"][0]
-    t = d._Tasima(str(klasor))
-    f = [t.al(a, c, c, (H, W), "cpu")[1][0, 0, 60:-60, 40:-40].mean().item() for a, c in itertools.pairwise(son)]
-    with np.load(klasor / f"t_{son[0]}_{son[1]}.npz") as z:
-        ham = torch.from_numpy(z["kayma"][-1]).float().permute(2, 0, 1)[None] / 128
-        import warnings
-        warnings.warn(f"KUMAS {son} yeni {f} eski esneme {d._esnemeyen(ham)[..., 30:-30, 20:-20].mean().item():.2f} guven {z['guven'][-1][30:-30, 20:-20].mean() / 255:.2f}")
-    assert min(f) > 0.8, (son, f)
+    a, c = json.loads((klasor / "plan.json").read_text())["sahneler"][0][:2]
+    with np.load(klasor / f"t_{a}_{c}.npz") as z:
+        olculen, kayma = z["guven"][-1][30:-30, 20:-20].mean() / 255, torch.from_numpy(z["kayma"][-1]).float().permute(2, 0, 1)[None] / 128
+    kalan = d._Tasima(str(klasor)).al(a, c, c, (H, W), "cpu")[1][0, 0, 60:-60, 40:-40].mean().item() / olculen
+    assert kalan > 0.9 and d._esnemeyen(kayma)[..., 30:-30, 20:-20].mean() < 0.8, kalan        # yumuşatılmadan üçte biri eleniyordu
 
 
 def test_kenardaki_yuz_ve_yuzsuz_kare_bozulmaz():
