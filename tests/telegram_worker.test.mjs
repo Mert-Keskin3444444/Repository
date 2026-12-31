@@ -1537,6 +1537,16 @@ test("iki sözde birden geçen dolgu sözcük kusurdur, tek yerde geçen değild
   assert.doesNotMatch(await soz("Köprü arkasında tamamen çöktü, geri dönüş artık yok!"), /dolgu sözcük/);
 });
 
+test("süs zarfı, hep aynı adla başlama ve kahramana sorulan soru kusurdur (bipddbg3'ün gerçek sözleri)", async () => {
+  const soz = async (...x) => (await uret((p) => { p.kurgu = { ...p.kurgu, kahraman: "taş ustası Kemal" }; x.forEach((y, i) => (p.sahneler[i].seslendirme = y)); })).son;
+  const uc = await soz("Kemal, keçiyi geçirecek kalasını güçlü bir şekilde kararlılıkla uzattı!", "Kemal, kalası sallanırken keçinin adımları güvenli olacak mı?", "Kemal, torununu kucağına alarak keçinin yanına güvenle ulaştı!");
+  assert.match(uc, /süs zarfıyla uzatan söz/);
+  assert.match(uc, /bütün sözler aynı sözcükle başlıyor/);
+  assert.match(uc, /soruyu kahramana soruyor/);
+  const iyi = await soz("Kemal, kalası karanlık basmadan yetiştirebilecek mi?", "Keçi ilk adımı dikkatle attı, ip gerildi!", "Kemal kalası geri çekti, çünkü kurt izleri çukurun kenarındaydı.");
+  for (const r of [/süs zarfı/, /aynı sözcükle/, /kahramana soruyor/]) assert.doesNotMatch(iyi, r);
+});
+
 test("ikinci kişi geçtiği her sahnede aynı tek cümleyle, yer ile eylemin arasında yazılır; tarifi yoksa kusurdur", async () => {
   const cocuklu = (p) => {
     p.karakter = KARTAL;

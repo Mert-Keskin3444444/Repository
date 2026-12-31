@@ -239,3 +239,14 @@ export const hamleCekirdegi = (adet, doga) =>
   karistir(HAMLELER).slice(0, adet - 1).map((x, i) => `${i + 1}. ${x}`).join("\n") +
   `\n${adet}. adayda bunlar kadar şaşırtıcı ve gerçek bir yöntemi kendin bul.\n` +
   (doga ? `Doğa belgeseli seçersen çekirdeği hayvanın gerçek davranışıdır (örnek: ${karistir(DOGA_ANLARI).slice(0, 2).join("; ")}).\n` : "");
+
+// "35 yaşındaki taş ustası Kemal, torunu ve keçisiyle" (31 Aralık 15:00 videosu): otuz beş yaşında dede olmaz, sekiz yaşındaki torunun yanında genç bir adam çizildi.
+// Yaş kahramanın kendi yaşıysa (sayının ardındaki kişi torun, çocuk değilse) yakınlığın tuttuğu yaşa çekilir. Yalnız botun yazdığı konuya uygulanır, Mert'in cümlesi değişmez.
+const YASLI_KAHRAMAN = /^((?:(?!torun|oğlu|kızı|dede|nine)[^\d,])*?)(\d{1,2})( yaşındaki (?:(?!torun|oğlu|kızı|çocu)[^,])*?)(,| ve | ile )(.*)$/iu, GENC_KAHRAMAN = /^genç( (?:(?!torun|oğlu|kızı)[^,])*?)(,| ve | ile )(.*)$/iu;
+// "20 yaşındaki çırak, ustasının torununu kurtarır", "balıkçı, kızı kurtarır": başkasının torunu ve belirli bir kız kahramanın yakını değildir.
+const TORUNLU = /(?<!\p{L})(?<!\p{L}[ıiuü]n\s)torun(?:u(?=\s+(?:ve|ile)\s)|(?<=^torun)u(?=\s)|uyla|ları(?=\s+(?:ve|ile)\s)|larıyla)/iu, EVLATLI = /(?<!\p{L})(?<!\p{L}[ıiuü]n\s)(?:oğlu(?=\s+(?:ve|ile)\s)|oğluyla|kızı(?=\s+(?:ve|ile)\s)|kızıyla)/iu;
+export const yakininYasi = (fikir) => {
+  const x = String(fikir || ""), y = x.match(YASLI_KAHRAMAN), g = x.match(GENC_KAHRAMAN);
+  if (y) { const yas = Number(y[2]), enAz = TORUNLU.test(y[5]) ? 50 : EVLATLI.test(y[5]) ? 22 : 0; return yas < enAz ? `${y[1]}${enAz === 50 ? 65 : 35}${y[3]}${y[4]}${y[5]}` : x; }
+  return g && TORUNLU.test(g[3]) ? `${/^G/.test(x) ? "Yaşlı" : "yaşlı"}${g[1]}${g[2]}${g[3]}` : x;
+};

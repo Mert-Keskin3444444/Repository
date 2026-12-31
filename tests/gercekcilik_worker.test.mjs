@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
-import { cikistakiGok, boyasiz, gercekGok, gokIstendi, gunessiz, gunessizSahne, hayaletsiz, kapaliGok, sadeUfuk, tarzIsigi, yeraltiGok, yumusakGolge } from "../video/telegram/gercekcilik.js";
+import { penceresiz, cikistakiGok, boyasiz, gercekGok, gokIstendi, gunessiz, gunessizSahne, hayaletsiz, kapaliGok, sadeUfuk, tarzIsigi, yeraltiGok, yumusakGolge } from "../video/telegram/gercekcilik.js";
 import { TARZLAR } from "../video/telegram/tarz.js";
 
 const KAYNAK = new URL("../video/telegram/cloudflare_worker.js", import.meta.url);
@@ -165,6 +165,9 @@ test("istekteki kalıbın boş yeri ve onluk çocuk yaşı görüntü metnine ge
   assert.ok(!/target/i.test(metin) && metin.includes("houses. The houses stand on the right. It is a cloudy"), metin);
   assert.doesNotMatch(dunyali("A cozy street with houses. The houses stand on the right, the goal lies on the left. It is a cloudy afternoon"), /goal/);
   assert.match(dunyali(SOKAK, "Küçük okçu hedefi tek okla vurur"), /The target lies on the left/);
+  // "The goal, a safe crossing, lies on the left" (bipddbg3): elle tutulmayan hedef düşer, somut olan kendi adıyla kalır.
+  assert.doesNotMatch(dunyali("A cozy street. The goal, a safe crossing, lies on the left, the houses stand on the right. It is a cloudy afternoon"), /goal|crossing/);
+  assert.match(dunyali("A cozy street. The goal, a wooden gate, stands on the left, the houses stand on the right. It is a cloudy afternoon"), /A wooden gate stands on the left, the houses stand on the right/);
   assert.match(olc(paket({ karakter: "A small teapot in his mid-adult stage, cylindrical body made of turquoise ceramic, a stout handle on the side, a small spout and two round black eyes painted on the front" }), "kil", "Küçük çaydanlık karlı bahçede zıplar").metin, /^A small teapot, cylindrical body/);
   for (const k of ["A young singer in her stage costume, long black hair, slim build, warm brown eyes and silver boots", "A ballerina in her white stage dress, hair in a tight bun, slim build and pale satin shoes"])
     assert.ok(olc(paket({ karakter: k }), "sinematik").metin.startsWith(k.slice(0, 40)), k);
@@ -1135,4 +1138,9 @@ test("ayakla çiğnenen çamur yüz yakın planında çekilmez, iş görünür",
     sahneler: [`${ilk}. Her face shows intense focus. Close-up of the face, handheld shot`, "She lifts the wooden frame. Medium wide shot, 35mm lens", "She wipes her hands on her skirt. Medium wide shot, 35mm lens"].map((x, i) => ({ yer: "", ara: "", seslendirme: paket().sahneler[i].seslendirme, prompt: x })) }, "tarih", "Çoban kız kerpiç çamurunu çiğner").sahneler[0].prompt;
   for (const x of ["She stomps rhythmically into the thick mud", "She treads the wet clay with both feet", "She tramples the mud and straw"]) assert.doesNotMatch(film(x), /close-up/i, x);
   assert.match(film("She stares at the cracked wooden frame"), /close-up/i);
+});
+
+test("açık havadaki dünyaya kopyalanan pencere ışığı düşer; odada ve gerçek pencerenin yanında kalır", () => {
+  assert.equal(penceresiz("A mill courtyard. Overcast pale gray sky, muted earthy colors with natural window light."), "A mill courtyard. Overcast pale gray sky, muted earthy colors.");
+  for (const x of ["Interior of a mill. Grey sky outside, natural window light.", "A stone room with soft window light.", "A street under a blue sky. Tall windows glow, soft window light falls on the snow.", undefined]) assert.equal(penceresiz(x), x);
 });
