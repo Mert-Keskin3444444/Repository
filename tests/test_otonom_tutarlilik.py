@@ -3819,6 +3819,7 @@ def test_elindeki_esya_mekanda_bir_daha_cizilmez(olay, kalan):
     (_UC_NINE, _UC_KOPEK, "She wraps the dog's head in a scarf that covers its eyes.", False), (_UC_NINE, _UC_KOPEK, "She pushes the bone through the gap, the dog barking.", False),
     (_UC_NINE, _UC_KOPEK, "She ties the dog to the rail while the grandmother waits.", True),
     (_UC_NINE, _UC_KOPEK, "She lifts the bag, the grandmother’s hands clutching the dog’s fur.", True), (_UC_NINE, _UC_KOPEK, "The grandmother clings to the dog.", True),
+    (_UC_NINE, _UC_KOPEK, "The grandmother strokes the dog's neck. Dust trails behind their feet.", True),
     (_UC_NINE, _UC_KOPEK, "She walks along the deck with the grandmother and the dog trots beside them.", False),
     (_UC_NINE, _UC_OGUL, "She hugs the grandmother and the son.", False)])
 def test_iki_kisinin_arasindaki_hayvanin_basi_gorunur(ikinci, ucuncu, olay, gorunur):

@@ -4345,8 +4345,14 @@ def sahne_promptu(bas: str, ozel: str, son: str, kimlik: str = KIMLIK, ikinci: s
         uzun, kisa = (x.replace(", wearing nothing of the main character", "") for x in (uzun, kisa))
     ucler = tuple(_ortusuz(x.format(tarif="{tarif}", **y)) for x in (UCUNCU_HAYVAN, KISA_UCUNCU_HAYVAN)) if (y := _ikinci_hayvan(ucuncu, son)) else (
         UCUNCU_MAKINE, KISA_UCUNCU_MAKINE) if makine_mi(ucuncu) else (UCUNCU_KIMLIK, KISA_UCUNCU)
-    if ucuncu and no not in (0, AYRINTI, YAKIN_YUZ) and not yakin and not _BASI_GORUNMEZ.search(olay := " ".join(olaylar(ozel))):
-        dort = [(i, y["ad"]) for i, y in enumerate((hayvan, _ikinci_hayvan(ucuncu, son))) if y and y["ortu"] == "fur" and re.search(_HAYVANLA_IS % re.escape(y["ad"].split()[-1]), olay, re.I)]
+    if ucuncu and no not in (0, AYRINTI, YAKIN_YUZ) and not yakin:
+        dort = []
+        for i, y in enumerate((hayvan, _ikinci_hayvan(ucuncu, son))):
+            # Yalnız hayvanı anan cümlelere bakılır: "Dust trails behind their feet" onu saklamaz
+            turu = re.escape(y["ad"].split()[-1]) if y and y["ortu"] == "fur" else ""
+            olay = " ".join(c for c in olaylar(ozel) if re.search(rf"\b{turu}\b", c, re.I)) if turu else ""
+            if olay and re.search(_HAYVANLA_IS % turu, olay, re.I) and not _BASI_GORUNMEZ.search(olay):
+                dort.append((i, y["ad"]))
         if len(dort) == 1:          # iki hayvandan hangisinin öne geçeceği belli değildir
             ucler, (uzun, kisa) = (tuple(x + HAYVANIN_BASI.format(ad=dort[0][1]) for x in ucler), (uzun, kisa)) if dort[0][0] else (
                 ucler, (x + HAYVANIN_BASI.format(ad=dort[0][1]) for x in (uzun, kisa)))
