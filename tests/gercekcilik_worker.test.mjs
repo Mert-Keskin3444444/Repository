@@ -275,6 +275,11 @@ test("göğe ve renge benzeyen sözlere dokunulmaz", () => {
 
 test("yazara gerçekçi tarzda gerçek gök, gerçek kumaş rengi ve yumuşak yüz ışığı söylenir; çizilen görünümde eski sözler kalır", () => {
   const istek = (tarz) => goruntuIstegi("Göçebe çölde su arar", { kurgu: {}, sahneler: Array(4).fill({ olay: "Göçebe kazar.", seslendirme: "Göçebe durmadan kazdı!" }) }, TARZLAR[tarz], { sahne: 4, sure: 20, yayin: "short" });
+  // Tek örneği model kopyalıyor: parça konuya göre döner, hep iki seçenektir, aynı konuda aynı kalır.
+  const parca = (konu) => goruntuIstegi(konu, { kurgu: {}, sahneler: Array(3).fill({ olay: "Göçebe kazar.", seslendirme: "Göçebe durmadan kazdı!" }) }, TARZLAR.sinematik, { sahne: 3, sure: 15, yayin: "short" }).match(/uzaktan seçilen parça \(([^)]+)\)/)[1];
+  const parcalar = ["Göçebe çölde su arar", "Terzi yelkeni diker", "Çiftçi atını kurtarır", "Kaptan feneri yakar", "Arkeolog kapıyı açar", "Çırak köprüyü kurar", "Fırıncı ekmeği böler", "Dağcı ipi keser"].map(parca);
+  assert.ok(new Set(parcalar).size >= 3 && parcalar.every((x) => x.split("/").length === 2), parcalar.join());
+  assert.equal(parca("Terzi yelkeni diker"), parcalar[1]);
   assert.match(istek("sinematik"), /TEK ayırt edici renk olsun[\s\S]*göğün gerçek rengi[\s\S]*the shaded side of \[his\] face still softly lit/);
   assert.match(istek("anime"), /TEK doygun renk olsun[\s\S]*gökyüzünün rengi[\s\S]*yüzün bir yanı gölgede kalır/);
   assert.doesNotMatch(istek("neon"), /göğün gerçek rengi/);
