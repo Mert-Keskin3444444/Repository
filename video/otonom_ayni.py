@@ -179,6 +179,8 @@ def sahnede_olmayan(sahneler: list[str]) -> list[str]:
 _GORULEN_EL = re.compile(r"\b(?P<ozne>he|she|the\s+[\w-]+(?:\s+[\w-]+)?|[A-ZÇĞİÖŞÜ]\w+)\s+(?:(?:suddenly|then|finally)\s+)?(?:spots|sees|notices|glimpses|catches\s+sight\s+of|discovers)\s+(?:an?|one|the)\s+"
                          r"(?P<sifat>(?:(?!(?:and|of|in|on|with|his|her|own|robot\w*|mechanical|clock)\b)[\w'’-]+,?\s+){0,3}?)(?P<uzuv>hand|arm)\s+(?P<fiil>reach|stick|pok|wav|stretch|com|emerg|grop|push|claw)ing\s+"
                          r"(?P<yer>[^.;,]+?)(?=\s*[.;,]|\s+(?:and|as|while|when|before|until|then|but)\s|\s*$)", re.I)
+_ELI_VAR = re.compile(r"\b(?:(?:hand|arm|finger|palm|fist)s?|(?:grab|grip|hold|tak|pull|lift|reach|clasp|squeez|clutch|touch|catch|push|carr|rais|dig|hammer|swing)(?:e?s|ies|ing|e)?)\b", re.I)
+_NEREDEN = re.compile(r"(?:(?:out|up|down)\s+)?(?:through|from|between|under|beneath|below|above|behind|over|around|inside|within)\b|out\s+of\b", re.I)
 _CEKIM = {"reach": "reaches", "stick": "sticks", "pok": "pokes", "wav": "waves", "stretch": "stretches", "com": "comes", "emerg": "emerges", "grop": "gropes", "push": "pushes", "claw": "claws"}
 # Kolu filmdeki öteki kişinin giysisiyle yazmaya izin veren sıfatlar; "an old hand", "a skeletal hand" başkasınındır
 _YALIN_EL = re.compile(r"^(?:(?:small|tiny|little|child['’]?s|pale|trembling|shaking|wet|muddy|dirty|dusty|cold|weak|thin|slender|lone|single|human|bare|desperate|outstretched)[,\s]+)*$", re.I)
@@ -198,7 +200,7 @@ def _esyasiz(sahne: str, bas: str) -> str:
 
 
 def uzanan_el(sahneler: list[str]) -> list[str]:
-    """Kahramanın gördüğü, sahibi kadraj dışında kalan el: "A small child's hand in the sleeve of a red sweater reaches out toward him through the gap, ... and he has turned his head and looks at the hand."."""
+    """Kahramanın gördüğü, sahibi kadraj dışında kalan el: "Through the gap a small child's hand in the sleeve of a red sweater reaches out toward his face, palm open, and he has turned his head and stares at the small hand."."""
     from otonom_denetci import _gorunum, adindan_cinsi
 
     yeni, kisiler = [], sorted({m[1] for s in sahneler for k in (IKINCI, UCUNCU) if (m := k.search(s))})
@@ -214,12 +216,25 @@ def uzanan_el(sahneler: list[str]) -> list[str]:
         sahibi = (cocuklar if kucuk else [x for x in kisiler if x not in cocuklar]) if _YALIN_EL.match(m["sifat"]) else []
         kol = f" in the sleeve of {ust}" if len(sahibi) == 1 and (ust := _gorunum(sahibi[0]).get("ust")) else ""
         sifat = m["sifat"] + ("child's " if kucuk and cocuklar and "child" not in m["sifat"].lower() else "")
+        onceki, sonraki = re.split(r"(?<=[.!?])\s+", s[:m.start()])[-1].strip(), re.match(r"[^.!?]*", s[m.end():])[0].strip()
+        if onceki and not re.search(r"\b(?:and|then|while|as|when)$", onceki, re.I):
+            yeni.append(s)          # "Kneeling in the mud, he spots ...": özne değişirse çamurda diz çöken el olur
+            continue
+        # Yakın planda "right in front of his face" eli yanağa değdirdi, "open empty hand" ona baltayı tutturdu; adamın kendi kolu da çizilince kırmızı kol ona geçti.
+        # Bu yazım üç tohumda da ayrı bir çocuk eli verdi, adam ona dönüktü
         yakin, (onu, onun) = bool(_YAKIN_PLAN.search(s)), ("him", "his") if bakan == "he" else ("her", "her")
-        # "right in front of his face" eli yanağa değdirdi, "open empty hand" ona baltayı tutturdu; bakan başını çevirmeyince yanından geçip kameraya baktı
-        uzanir = f"reaches out toward {onu} {m['yer']}" if m["fiil"].lower() == "reach" else f"{_CEKIM[m['fiil'].lower()]} {m['yer']}" + ("" if yakin else f" right in front of {onu}")
-        parmak = f", its open fingers a hand's width from {onun} face" if yakin else ""
-        yazilan = (f"{s[:m.start()]}{'An' if (sifat + m['uzuv'])[0].lower() in 'aeiou' else 'A'} {sifat}{m['uzuv']}{kol} {uzanir}{parmak}, "
-                   f"and {bakan} has turned {onun} head and looks at the {m['uzuv'].lower()}{s[m.end():]}")
+        el = f"{sifat}{m['uzuv']}{kol}".strip()
+        el = f"{'an' if el[0].lower() in 'aeiou' else 'a'} {el}"
+        neye = f"{onun} face" if yakin else onu
+        if _NEREDEN.match(m["yer"]):
+            cumle = f"{m['yer']} {el} " + (f"waves close to {neye}" if m["fiil"].lower() == "wav" else f"reaches out toward {neye}")
+        else:
+            cumle = f"{el} {_CEKIM[m['fiil'].lower()]} {m['yer']} right in front of {neye}"
+        cumle += f", palm open, and {bakan} has turned {onun} head and stares at the {'small ' if kucuk else ''}{m['uzuv'].lower()}"
+        kalan = s[m.end():]
+        if yakin and not sonraki and not any(_ELI_VAR.search(c) for c in _cumleler(s[:m.start()] + kalan) if c not in bas and not KAMERA.search(c) and not NESNE.match(c)):
+            kalan = f". {onun.capitalize()} own arms are down, outside the frame" + (kalan or ".")
+        yazilan = s[:m.start()] + (cumle if onceki else cumle[0].upper() + cumle[1:]) + kalan
         yeni.append(_esyasiz(yazilan, bas) if yakin else yazilan)
     return yeni
 

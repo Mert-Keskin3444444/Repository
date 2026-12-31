@@ -196,11 +196,19 @@ def test_ikinci_kisi_cikinca_ucuncu_ikinci_olur():
     assert isi(f) == f"{kopek.replace('Third', 'Second')} The old neighbour hands him the axe."
 
 
+KIZIN_ELI = "a small child's hand in the sleeve of a tiny red sweater"
+BAKAR = "palm open, and he has turned his head and stares at the small hand"
+
+
 @pytest.mark.parametrize("is_, kalan", [
     ("He spots a small hand reaching through the broken beam gap. A close-up shot pushes in.",
-     "A small child's hand in the sleeve of a tiny red sweater reaches out toward him through the broken beam gap, its open fingers a hand's width from his face, and he has turned his head and looks at the hand. A close-up shot pushes in."),
-    ("He sees a hand waving above the crowd, then he runs.", "A hand waves above the crowd right in front of him, and he has turned his head and looks at the hand, then he runs."),      # kimin eli belli değil
-    ("He notices an old hand coming out of the dark as he turns.", "An old hand comes out of the dark right in front of him, and he has turned his head and looks at the hand as he turns.")])
+     f"Through the broken beam gap {KIZIN_ELI} reaches out toward his face, {BAKAR}. His own arms are down, outside the frame. A close-up shot pushes in."),
+    ("He spots a small hand reaching through the gap. He takes it. A close-up shot pushes in.",               # kendi eli de işin içinde
+     f"Through the gap {KIZIN_ELI} reaches out toward his face, {BAKAR}. He takes it. A close-up shot pushes in."),
+    ("The water rises and he sees a small hand reaching for the ledge.", f"The water rises and {KIZIN_ELI} reaches for the ledge right in front of him, {BAKAR}."),
+    ("He sees a hand waving above the crowd, then he runs.",                                                   # kimin eli belli değil
+     "Above the crowd a hand waves close to him, palm open, and he has turned his head and stares at the hand, then he runs."),
+    ("He notices an old hand coming out of the dark as he turns.", "Out of the dark an old hand reaches out toward him, palm open, and he has turned his head and stares at the hand as he turns.")])
 def test_gorulen_el_karede_yazilir(is_, kalan):
     f = a.sahne_hafizasi(baba((False, is_)))
     assert isi(f) == kalan and a.sahne_hafizasi(f) == f
@@ -217,7 +225,8 @@ def test_yakin_planda_kullanilmayan_esya_uzanan_ele_gecmez(devami, esyali):
     assert (BALTA in f[0]) == ("axe" in f[0]) == esyali and BALTA in f[1] and f[0].startswith(BABA.split(", wearing")[0]) and KAYISLI in f[0]
 
 
-@pytest.mark.parametrize("is_", ["He sees the hand of the clock moving to twelve.", "He sees his hand reaching for the rope.", "He notices a robot arm waving above the belt.", "He spots a small boat drifting."])
+@pytest.mark.parametrize("is_", ["He sees the hand of the clock moving to twelve.", "He sees his hand reaching for the rope.", "He notices a robot arm waving above the belt.", "He spots a small boat drifting.",
+                                 "Kneeling in the mud, he sees a small hand reaching through the bars."])
 def test_baska_eller_oldugu_gibi_kalir(is_):
     assert isi(a.sahne_hafizasi(baba((False, is_)))) == is_
 
