@@ -155,9 +155,26 @@ export function hayvanKadraji(prompt) {
   if (!YERDEKI.test(metin) || YUKARIDA.test(metin) || ALCALDI.test(metin.replace(YERDEKI, " "))) return prompt;
   return metin.replace(BEL_USTU, (x) => `${/^[A-Z]/.test(x) ? "M" : "m"}edium wide`);
 }
+// Balıkçı martının kanadını fileyle sarıyor, on saniye sonra martı göğe yükseliyor (31 Aralık). İyileşmesi ya da geçen zaman anlatılıyorsa olur.
+const KUS_TR = "(?:kuş(?!a[kt]|k)|martı|kartal|şahin|güvercin|serçe|leylek|karga|baykuş|kırlangıç|turna|kuğu|papağan|ördek|albatros|atmaca)";
+const KANAT_SARAN = /kana[dt]\p{L}*[^.!?]{0,40}?(?<!\p{L})(?:sar(?:ar|ıp|ıyor|arak|mala\p{L}*|maya|dı|ılı)|bağla\p{L}*|sabitle\p{L}*|düğüml\p{L}*|dola(?:r|yıp|yarak|maya|dı)|alçı\p{L}*)|(?:kırık|yaralı|kopuk)\s+kana[dt]|kanadı\s+(?:kırık|kırıl\p{L}*|yaralı)/u;
+const KUS_UCAR = new RegExp(`(?<!\\p{L})${KUS_TR}[^.!?]*(?<!\\p{L})(?:havalan(?:ır|ıp|dı|ıyor|arak)|kanat çırp(?:arak|ıp|ar|tı|ıyor)|gökyüzüne (?:yüksel|süzül|karış|uç)\\p{L}*|uç(?:up|ar|arak|uyor|tu)(?!\\p{L}))`, "u");
+const IYILESIR = /iyileş|günler|haftalar|aylar|ertesi|bahar|(?:gün|hafta|ay|yıl)\s+sonra|zamanla/u;
+/** Kanadı kırık ya da yeni sarılmış kuşu aynı filmde uçuran olay; yoksa "". Konu uçmasını istiyorsa kalır. */
+export function sariliUcan(konu, hikaye) {
+  const olay = (hikaye?.sahneler || []).map((x) => kucuk(`${x?.olay || ""} ${x?.seslendirme || ""}`)), k = kucuk(String(konu || ""));
+  if (KUS_UCAR.test(k) || IYILESIR.test(`${k} ${olay.join(" ")}`)) return "";
+  const ilk = olay.findIndex((x) => KANAT_SARAN.test(x)), sonra = ilk < 0 && !KANAT_SARAN.test(k) ? -1 : olay.findIndex((x, i) => i > ilk && KUS_UCAR.test(x));
+  return sonra < 0 ? "" : String(hikaye.sahneler[sonra].olay || "").trim();
+}
 // "They crouch from left to right toward the sealed door": yön kalıbı çömelmiş, diz çökmüş, duran kişiye de yazılmış. Yürümeyen kişi hedefe bakar.
 const DURAN_YON = /\b(crouch(?:es)?|kneels?|squats?|stands?|sits?)\s+from\s+(?:left\s+to\s+right|right\s+to\s+left)\s+(?:in)?to(?:wards?)?\s+(?=(?:the|a|an|his|her|their)\s)/gi;
-export const yonsuzDuran = (p) => (Array.isArray(p?.sahneler) ? { ...p, sahneler: p.sahneler.map((x) => (typeof x?.prompt === "string" ? { ...x, prompt: x.prompt.replace(DURAN_YON, "$1 facing ") } : x)) } : p);
+// "He kneels on the rocks, struggling to wrap the old net around the bird from right to left toward the sea", "He saws a sliver of wood from left to right
+// toward the workbench": yürüyüş kalıbı elle yapılan işe yazılmış (yerel 34 kısa filmin 7'si). Yer değiştiren, taşıyan, iten kahramanın yönü kalır.
+const EL_ISI_YONU = /^((?:[^.]{0,40}?,\s+)?(?:he|she|they|the\s+(?:[\w-]+\s+){1,3}?)\s*(?:kneels?|crouch(?:es)?|squats?|sits?|sands?|saws?|sews?|stitch(?:es)?|carves?|kneads?|polish(?:es)?|hammers?|knits?|ties?|knots?|wraps?|mends?|repairs?|paints?|pulls?\s+(?:a|the)\s+(?:[\w-]+\s+)?needle)\b[^.]*?)\s+from\s+(?:left\s+to\s+right|right\s+to\s+left)(?:\s+(?:in)?to(?:wards?)?\s+(?:the|a|an|his|her|their)\s+(?:(?!(?:and|as|while)\b)[^\s.,;]+\s*){1,5})?(?=\s*[.,;]|\s+(?:and|as|while)\b|$)/i;
+const YER_DEGISTIREN = /\b(?:roll|slid|rid|driv|row|paddl|steer|sail|fl(?:y|ies)|glid|rac|mov|drift|float|run|walk|march|climb|crawl|swim|push|pull|drag|haul|carr|lift|throw|swing|toss|pass|slip|skid|turn|look|gaz|star|glanc|crossing|spin)\w*\b/i;
+const eldeYonsuz = (c) => { const m = c.match(EL_ISI_YONU); return m && !YER_DEGISTIREN.test(m[1].replace(/\bpulls?\s+(?:a|the)\s+(?:[\w-]+\s+)?needle\b/i, "")) ? c.replace(EL_ISI_YONU, (x, bas) => bas) : c; };
+export const yonsuzDuran = (p) => (Array.isArray(p?.sahneler) ? { ...p, sahneler: p.sahneler.map((x) => (typeof x?.prompt === "string" ? { ...x, prompt: x.prompt.replace(DURAN_YON, "$1 facing ").split(/(?<=[.!?])\s+/).map(eldeYonsuz).join(" ") } : x)) } : p);
 // "A violet silk scarf wrapped loosely around her neck" sabit tariftedir, sonra aynı atkı kuzunun beline bağlanır: kahraman boynunda ikinci bir atkıyla çizilir.
 // Parça tariften çıkar; kullanıldığı sahneye dek üstünde olduğunu sahnenin kendisi söyler. Sonradan yine takılıyorsa ya da takıldığı yer yazılmamışsa dokunulmaz.
 const PARCA_ADI = "scarf|shawl|sash|belt|bandanna|bandana|kerchief|handkerchief|ribbon|apron|scrap|cloth";
@@ -277,4 +294,4 @@ const KISI_KOKLERI = ["iki(?=\\s)", "üç(?=\\s)", "köpe[kğ]", "kedi", "kurt(?
 /** Eski cümlede olup yenisinde olmayan ilk kişi ya da sayı; hepsi duruyorsa "". */
 export const kisisiDusen = (eski, yeni) => KISI_KOKLERI.map((r) => kucuk(eski).match(r)?.[0]).find((x, i) => x && !KISI_KOKLERI[i].test(kucuk(yeni))) || "";
 
-export const MANTIK_KURALLARI = [KISITLI, kimyasalli, ZEHIR, KATILAN, YENEN, KATAR, ONLEYEN, kirilanEsya, JSON.stringify(KIRAR.map(String)), ONARIR, BOZUK, PARCA, BASKASI, geriGelen, parcaPlani, RENK, MALZEME, KIRILMAZ, sorulupGorunmeyen, JSON.stringify(ISLER), MECAZ, ATAR, sonukLamba, SONUK, yananLamba, YAKAR, kamerasiz, KAMERALI, ipliksiz, DIKIS_IPLIGI, hayvanEsyasi, HAYVANIN, HAYVAN_ESYASI, hayvanKadraji, YERDEKI, YUKARIDA, ALCALDI, BEL_USTU, bacakKadraji, tarzKopyasiz, verilenParca, hayvaninAdi, yansiyanIsik, ISIK_VEREN, VURAN_ISIK, YAN_HAYVAN, ADSIZ_HAYVAN, PARCA_ADI, USTU, BAGLI, BEDENI, BASKASINA, yonsuzDuran, DURAN_YON, BACAK_ISI, BINEN, SUDA, guvertede, TEKNELI, TEKNE, GUVERTE, takiliCark, TAKILI, DONEN, yanindaOlan, UZAKTAKI, YAN_CANLILAR, CIFT_OLAY, YAN_INSAN, kisisiDusen].map(String);
+export const MANTIK_KURALLARI = [sariliUcan, KUS_TR, KANAT_SARAN, KUS_UCAR, IYILESIR, String(eldeYonsuz), EL_ISI_YONU, YER_DEGISTIREN, KISITLI, kimyasalli, ZEHIR, KATILAN, YENEN, KATAR, ONLEYEN, kirilanEsya, JSON.stringify(KIRAR.map(String)), ONARIR, BOZUK, PARCA, BASKASI, geriGelen, parcaPlani, RENK, MALZEME, KIRILMAZ, sorulupGorunmeyen, JSON.stringify(ISLER), MECAZ, ATAR, sonukLamba, SONUK, yananLamba, YAKAR, kamerasiz, KAMERALI, ipliksiz, DIKIS_IPLIGI, hayvanEsyasi, HAYVANIN, HAYVAN_ESYASI, hayvanKadraji, YERDEKI, YUKARIDA, ALCALDI, BEL_USTU, bacakKadraji, tarzKopyasiz, verilenParca, hayvaninAdi, yansiyanIsik, ISIK_VEREN, VURAN_ISIK, YAN_HAYVAN, ADSIZ_HAYVAN, PARCA_ADI, USTU, BAGLI, BEDENI, BASKASINA, yonsuzDuran, DURAN_YON, BACAK_ISI, BINEN, SUDA, guvertede, TEKNELI, TEKNE, GUVERTE, takiliCark, TAKILI, DONEN, yanindaOlan, UZAKTAKI, YAN_CANLILAR, CIFT_OLAY, YAN_INSAN, kisisiDusen].map(String);

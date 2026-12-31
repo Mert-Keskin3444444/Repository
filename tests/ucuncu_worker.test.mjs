@@ -115,6 +115,10 @@ test("tarifi yazılmamış başka bir kişi kusurdur; cinsi yazmayan kahraman, k
   const kopekli = (n) => olc(paket([ILK[0], ILK[1], ILK[2], n > 1 ? "He carries the wet dog up the slipway in both arms, knees bending low" : ILK[3]], { ucuncu: null }));
   assert.deepEqual(kopekli(2).nerede[TARIFSIZ_UCUNCU], [{ no: 3, soz: "the dog" }, { no: 4, soz: "the wet dog" }]);
   assert.ok(!kopekli(1).kusurlar.includes(TARIFSIZ_UCUNCU));
+  // Tür adı hikâyenin kahramanındadır, sahneler onu yalnız "the bird" diye anar (31 Aralık).
+  const martili = (kahraman, bir = "the injured bird", iki = "the bird's feathers") => olc({ ...paket([ILK[0], ILK[1], `He kneels on the slipway and wraps the net around ${bir}, shoulders hunched`, `He leans over ${iki}, jaw set`], { ucuncu: null }), kurgu: { kahraman } });
+  assert.deepEqual(martili("Yaşlı balıkçı ve yaralı martı").nerede[TARIFSIZ_UCUNCU]?.map((x) => x.no), [3, 4]);
+  for (const [k, ...x] of [["Yaşlı balıkçı"], ["Yaşlı balıkçı ve yaralı martı", "the bird house", "the bird cage"]]) assert.ok(!martili(k, ...x).kusurlar.includes(TARIFSIZ_UCUNCU), k);
   // Tarifi yazılınca kusur biter ve sahneye girer.
   const p = sahnede("He lifts the old woman onto the slipway, arms locked under hers", { ucuncu: { ad: "the neighbor", tarif: "an old woman with a grey bun, a long purple wool coat, a black skirt and brown leather boots" } });
   assert.ok(!p.kusurlar.includes(TARIFSIZ_UCUNCU));
@@ -372,7 +376,10 @@ test("olayın içindeki hayvan dünyanın düzeninden düşer; kuzu, koyun, inek
   for (const [konu, hayvan] of [
     ["Yaşlı köylü dev bir yılanın sarmaladığı yaralı bir kuzuyu kurtarır", "snake, lamb"], ["Çoban kayıp kuzusunu kar fırtınasında arar", "lamb"], ["Çoban koyunlarını kurda karşı korur", "wolf, sheep"], ["Çiftçi ineğini satmak zorunda kalır", "cow"], ["Horoz ötünce bütün köy uyanır", "rooster"], ["Avcı kurdun izini sürer", "wolf"], ["Çocuk yaralı kurdu kurtarır", "wolf"],
     ["Aşçı kuzu çevirme yapar", ""], ["Kuzum dedi yaşlı kadın", ""], ["Dağcı çadırı kurdu ve bekledi", ""], ["Bu tuzağı sen mi kurdun", ""], ["Balıkçı küçük koyun kıyısında oturur", ""], ["Kuzeni ile yarışan çocuk", ""], ["Asansör inerken durur", ""], ["Dedektif tabancanın horozunu çeker", ""], ["Kuğulu Park'ta buluşan çift", ""], ["Mektubu masaya koyun", ""], ["İnek sütü satan adam", ""],
+    ["Terzi köprüde sıkışan küçük kuşu kurtarır", "bird"], ["Çocuk yaralı bir kartalı ve kuş yuvasını bulur", "eagle"], ["Fırıncı kuş sesiyle uyanır", ""], ["Dağcı uçuruma kuş bakışı bakar", ""], ["Dokumacı kuşak örer", ""], ["Kuşkulu bekçi kapıyı dinler", ""],
   ]) assert.equal(hayvani(konu), hayvan, konu);
+  // Konu hayvanı anmasa da hikâyenin kahramanı "Yaşlı balıkçı ve yaralı martı" ise tarifi istenir.
+  assert.match(goruntuIstegi("Yaşlı balıkçı fırtınada bir cana sarılır", { kurgu: { kahraman: "Yaşlı balıkçı ve yaralı martı" }, sahneler: SOZLER.map((x) => ({ olay: x, seslendirme: x })) }, TARZLAR.sinematik, { sahne: 4, sure: 20, yayin: "short" }), /Konudaki hayvan \(gull\)/);
 });
 
 test("çiftin ilki kahramandır, zamirle anılır; ikincisi yalnız finalde görünüyorsa ilk sahnede de istenir", () => {

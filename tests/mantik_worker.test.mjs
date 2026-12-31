@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
-import { bacakKadraji, geriGelen, guvertede, hayvanEsyasi, hayvanKadraji, hayvaninAdi, ipliksiz, kamerasiz, kimyasalli, kirilanEsya, kisisiDusen, kisitliKonu, parcaPlani, sonukLamba, sorulupGorunmeyen, takiliCark, tarzKopyasiz, verilenParca, yananLamba, yanindaOlan, yansiyanIsik, yonsuzDuran } from "../video/telegram/mantik.js";
+import { bacakKadraji, geriGelen, guvertede, hayvanEsyasi, hayvanKadraji, hayvaninAdi, ipliksiz, kamerasiz, kimyasalli, kirilanEsya, kisisiDusen, kisitliKonu, sariliUcan, parcaPlani, sonukLamba, sorulupGorunmeyen, takiliCark, tarzKopyasiz, verilenParca, yananLamba, yanindaOlan, yansiyanIsik, yonsuzDuran } from "../video/telegram/mantik.js";
 
 const KAYNAK = new URL("../video/telegram/cloudflare_worker.js", import.meta.url);
 const kopya = join(tmpdir(), `mantik_worker_${process.pid}.mjs`);
@@ -415,4 +415,30 @@ test("ışığın vurduğu kutu kendisi ışık saçmaz; fener, köz, göz, kris
 test("içkili, kumarlı, sigaralı konu aday olamaz; benzeyen gündelik sözler kalır", () => {
   for (const x of ["Osmanlı meyhanesinde hamal fıçıyı iki çırakla tutar.", "Kumarhanede son parasını koyan adam", "Sarhoş kaptan gemiyi kayalara sürer.", "Birasını döken garson", "ŞARAP mahzeninde kaybolan çocuk", "Sigarasını ormana atan sürücü"]) assert.ok(kisitliKonu(x), x);
   for (const x of ["Kumaral kız esrarengiz kutuyu açar.", "2000 rakımda biraz su arayan dağcı", "Sigara böreği saran nine", "Şarap rengi yelkeni diken terzi", "Birader kardeşini kurtarır.", "Çocuk kumsalda fıçıyı iter.", "Rakibini kurtaran boksör", "Şarapnel yarası olan asker", "Konağın esrarını çözen torun"]) assert.ok(!kisitliKonu(x), x);
+});
+
+test("elle yapılan işe yürüyüş yönü yazılmaz; yer değiştirenin, taşıyanın yönü kalır", () => {
+  const yaz = (prompt) => yonsuzDuran({ sahneler: [{ prompt }] }).sahneler[0].prompt;
+  assert.equal(yaz("He kneels on the wet basalt rocks, struggling to wrap the old net around the injured bird from right to left toward the sea. His jaw is set."), "He kneels on the wet basalt rocks, struggling to wrap the old net around the injured bird. His jaw is set.");
+  assert.equal(yaz("He sands a rusted metal piece from right to left toward the workbench, his shoulders tensing."), "He sands a rusted metal piece, his shoulders tensing.");
+  assert.equal(yaz("She pulls a silver needle through the thick weave, leaning forward from left to right toward the stone house."), "She pulls a silver needle through the thick weave, leaning forward.");
+  for (const x of [
+    "He runs from right to left toward the cracked arch, boots thudding.", "He sits in the kayak, paddling from left to right toward the falls.", "She kneels on the sled, sliding from left to right toward the frozen gate.",
+    "He kneels and pushes the crate from right to left toward the ramp.", "He hauls the thick rope from right to left toward the chest.", "He crouches low, crawling from left to right toward the door.", "She sews the sail. The boat drifts from left to right toward the pier.",
+  ]) assert.equal(yaz(x), x);
+});
+
+test("kanadı yeni sarılan ya da kırık kuş aynı filmde uçmaz; iyileşirse, konu istiyorsa ya da başka bir şey havalanıyorsa olur", async () => {
+  const film = (...olaylar) => ({ sahneler: olaylar.map((olay) => ({ olay, seslendirme: "Balıkçı kıyıda durdu." })) });
+  const KONUSU = "Yaşlı balıkçı fırtınalı kıyıda yaralı bir martıyı kurtarmaya çalışır", SARAR = "Balıkçı, martının kanadını eski fileyle sıkıca bağlar.", UCAR = "Balıkçı gülümser, martı kanat çırparak gökyüzüne yükselir.";
+  assert.equal(sariliUcan(KONUSU, film("Balıkçı kayalara diz çöker.", SARAR, UCAR)), UCAR);
+  assert.equal(sariliUcan("Çocuk kanadı kırık bir güvercini saklar", film("Çocuk kutuyu açar.", "Güvercin havalanıp çatıya uçar.")), "Güvercin havalanıp çatıya uçar.");
+  for (const [konu, f] of [
+    [KONUSU, film(SARAR, "Balıkçı martıyı kucağında eve götürür.")], [KONUSU, film(SARAR, "Günler sonra martı kanat çırparak gökyüzüne yükselir.")], [KONUSU, film(SARAR, "Fırtına uçurtmayı gökyüzüne yükseltir.")],
+    [KONUSU, film("Martılar havalanır.", SARAR)], ["Kanadı kırık kartal iyileşip göğe yükselir", film(SARAR, UCAR)], ["Balıkçı ağa takılan martıyı çözer", film("Balıkçı ağı keser.", UCAR)], [KONUSU, film(SARAR, "Kurtarma helikopteri havalanır, kuş kutuda uyur.")],
+  ]) assert.equal(sariliUcan(konu, f), "", JSON.stringify(f));
+  const hakem = () => ({ istek: "kuşu kurtarmak", sonuc: "oldu", olmaz: "", sans: "", ayni: "", geri: "", eksik: "", yeni: "kolye", puan: { kanca: 6, merak: 6, surpriz: 6, duygu: 6, akis: 6 } });
+  const [okunan] = await groqla(hakem, () => hikayeOku(ENV(), KONUSU, film("Balıkçı kayalara diz çöker.", SARAR, UCAR), "duygu", [], 9000));
+  assert.deepEqual(okunan.kusurlar, ["olmaz"]);
+  assert.match(okunan.notlar[0], /yeni sarılmış kuş birkaç saniye sonra uçamaz/);
 });
