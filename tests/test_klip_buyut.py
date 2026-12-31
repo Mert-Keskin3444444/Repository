@@ -1,5 +1,6 @@
 """klip_buyut.py: klibi bütün hâlinde büyüten model. Kart ve ağırlık olmadan: pencereler, boylar, renk ve hd60'taki yeri."""
 import hashlib
+import json
 import os
 import subprocess
 import sys
@@ -81,16 +82,6 @@ def test_goz_rengi_degismez_ayrinti_kalir():
     assert abs(float((c[:, 40, 2::4] - c[:, 40, ::4]).mean()) + .04) < .005
 
 
-TEN_BGR = (105, 135, 185)
-
-
-def _elli_klip(n=9, h=480, w=272):
-    """Gri yer, solda üstte yüz, altta el: ikisi de aynı ten renginde."""
-    y = np.full((n, h, w, 3), 90, np.uint8)
-    y[:, 40:140, 20:100] = y[:, 320:420, 120:220] = TEN_BGR
-    return y
-
-
 class _Tuylu(_Boru):
     """Eğitim payıyla çizince her yere tüy çeker, az payla temiz çizer."""
 
@@ -106,48 +97,92 @@ def _tuy(kare, y, x):
     return abs(k[:, ::2].mean() - k[:, 1::2].mean())
 
 
-def test_el_ayri_cizilir_yuz_ayni_kalir():
-    klip, yuz, eller = _elli_klip(), [[[20 / 272, 40 / 480, 100 / 272, 140 / 480]]] * 9, []
-    boru = _Tuylu()
-    cikan = np.concatenate(list(kb.buyut(boru, klip, 544, 960, yuz, eller)))
-    assert cikan.shape == (9, 960, 544, 3) and len(boru.boylar) == 2 and len(eller) == 1 and eller[0] < .6
-    assert boru.boylar[1][-1] % 16 == boru.boylar[1][-2] % 16 == 0 and min(boru.boylar[1][-2:]) >= kb.KARO
+GRI = np.full((25, 480, 272, 3), 90, np.uint8)
+EL, YUZ = [170., 370., 170., 330., 50.], [20., 40., 100., 140.]
+
+
+def test_el_ayri_cizilir_gerisi_ayni_kalir():
+    boru, paylar = _Tuylu(), []
+    cikan = np.concatenate(list(kb.buyut(boru, GRI, 544, 960, [([EL], [YUZ])] * 25, paylar)))
+    assert cikan.shape == (25, 960, 544, 3) and len(boru.boylar) == 2 and len(paylar) == 1 and paylar[0] < .6
+    en, boy = boru.boylar[1][-1], boru.boylar[1][-2]
+    assert en % 16 == boy % 16 == 0 and min(en, boy) >= kb.KARO
     for kare in cikan:
-        assert _tuy(kare, 740, 340) < 1 and _tuy(kare, 180, 120) > 10 and _tuy(kare, 500, 60) > 10          # el temiz, yüz ve duvar eskisi gibi
-    boru = _Tuylu()             # yüzün yeri bilinmiyorsa ayrı çizim yok
-    assert _tuy(np.concatenate(list(kb.buyut(boru, klip, 544, 960)))[0], 740, 340) > 10 and len(boru.boylar) == 1
-    boru = _Tuylu()             # el yoksa ikinci çizim yok
-    list(kb.buyut(boru, np.full_like(klip, 90), 544, 960, [[]] * 9))
-    assert len(boru.boylar) == 1
+        assert _tuy(kare, 740, 340) < 1 and _tuy(kare, 660, 340) < 1                    # el ve bilek temiz
+        assert _tuy(kare, 180, 120) > 10 and _tuy(kare, 740, 60) > 10                   # yüz ve duvar eskisi gibi
+    for yerler in (None, [([], [YUZ])] * 25):                                           # yeri bilinmiyorsa ya da el yoksa ikinci çizim yok
+        list(kb.buyut(boru := _Tuylu(), GRI, 544, 960, yerler))
+        assert len(boru.boylar) == 1
 
 
-def test_yuz_bir_an_bulunamayinca_ele_karismaz():
-    """Bulucu yandan yüzü birkaç kare kaçırır: yüz iki çizim arasında gidip gelmez."""
-    klip = _elli_klip(25)
-    kutu = [[20 / 272, 40 / 480, 100 / 272, 140 / 480]]
-    cikan = np.concatenate(list(kb.buyut(_Tuylu(), klip, 544, 960, [kutu if k < 6 or k > 16 else [] for k in range(25)])))
-    assert all(_tuy(k, 180, 120) > 10 and _tuy(k, 740, 340) < 1 for k in cikan)
+def test_yuze_degen_el_yuzu_degistirmez():
+    yuz = [120., 320., 220., 420.]
+    cikan = np.concatenate(list(kb.buyut(_Tuylu(), GRI, 544, 960, [([[170., 460., 170., 420., 60.]], [yuz])] * 25)))
+    assert _tuy(cikan[12], 740, 340) > 10 and _tuy(cikan[12], 900, 340) < 1
 
 
-def test_yuzlerin_yeri_dosyadan_gelir(tmp_path, monkeypatch):
+def _yer(tmp_path, eller, yuzler=None):
+    yol = tmp_path / "yer.json"
+    yol.write_text(json.dumps({"boy": [272, 480], "el": eller, "yuz": yuzler or {k: [] for k in eller}}))
+    return str(yol)
+
+
+def _dolu(yerler):
+    return [k for k, (eller, _) in enumerate(yerler) if eller]
+
+
+def test_bulucu_eli_kacirinca_arasi_dolar(tmp_path):
+    def el(x):
+        return [[x, 300., x, 260., 40.]]
+    eller = {k: el(100. + k) if k in (0, 4, 8, 24, 28) else [] for k in range(0, 60, 4)}
+    y = kb.yerleri_oku(_yer(tmp_path, eller), 60, 544, 960)
+    assert _dolu(y) == list(range(32)) and [round(e[0]) for e in y[16][0]] == [116] and y[60 - 1] == ([], [])
+    y = kb.yerleri_oku(_yer(tmp_path, eller), 60, 544, 960, [12])                   # araya kesme girerse iki el ayrı sayılır, kısa kalan elenir
+    assert _dolu(y) == []
+
+
+def test_savrulan_ve_bir_an_gorunen_el_ayri_cizilmez(tmp_path):
+    kosan = {k: [[60. + 80 * (k // 4 % 2), 300., 60., 260., 40.]] for k in range(0, 60, 4)}
+    assert not _dolu(kb.yerleri_oku(_yer(tmp_path, kosan), 60, 544, 960))
+    bir_an = {k: [[60., 300., 60., 260., 40.]] if k == 20 else [] for k in range(0, 60, 4)}
+    assert not _dolu(kb.yerleri_oku(_yer(tmp_path, bir_an), 60, 544, 960))
+    duran = {k: [[60., 300., 60., 260., 40.], [70., 305., 60., 260., 42.]] for k in range(0, 60, 4)}      # aynı el iki parçada bulundu
+    assert all(len(y[0]) == 1 for y in kb.yerleri_oku(_yer(tmp_path, duran), 60, 544, 960)[::4])
+
+
+def test_elin_yeri_yazilir_ve_cizimde_kullanilir(tmp_path, monkeypatch):
+    """Küçük, güvensiz ve gerçek bir yüzün içinde bulunan el sayılmaz."""
     import doku_tazele
-    monkeypatch.setattr(kb, "oku", lambda _v: (_elli_klip(9), "24/1"))
+    import otonom_el
+    monkeypatch.setattr(kb, "oku", lambda _v: (GRI, "24/1"))
     monkeypatch.setattr(doku_tazele, "_yuz_bulucu", lambda: lambda resim, esik: [np.array([20, 40, 80, 100] + [0] * 10 + [.9])])
-    assert kb.yuzleri_yaz("x.mp4", str(tmp_path / "y.json")) == 3           # 0, 4 ve 8. kare
-    boru = _Tuylu()
-    kb.ciz("x.mp4", str(tmp_path / "z.mkv"), 544, 960, pipe=boru, yuzler=str(tmp_path / "y.json"))
+    nokta = np.array([[0., -30.]] + [[0., 0.]] * 6)
+
+    def avuclar(parca):
+        h = parca.shape[0]
+        return [(.8, np.array([x - g, y - g, x + g, y + g]), nokta) for x, y, g in ((60, 90, 25), (170, h - 60, 25), (170, h - 60, 5))] if h == 272 else []
+    monkeypatch.setattr(otonom_el, "avuclar", avuclar)
+    monkeypatch.setattr(otonom_el, "eklem_guveni", lambda *_: .9)
+    yol = str(tmp_path / "y.json")
+    n = kb.yerleri_yaz("x.mp4", yol)
+    yer = json.loads(Path(yol).read_text())
+    assert n and yer["boy"] == [272, 480] and list(yer["el"]) == [str(k) for k in range(0, 25, 4)]
+    assert all(e[4] == 50 and not (20 < e[0] < 100 and 40 < e[1] < 140) for eller in yer["el"].values() for e in eller)
+    kb.ciz("x.mp4", str(tmp_path / "z.mkv"), 544, 960, pipe=(boru := _Tuylu()), yerler=yol)
     assert len(boru.boylar) == 2
-    kb.ciz("x.mp4", str(tmp_path / "z.mkv"), 544, 960, pipe=(boru := _Tuylu()), yuzler=str(tmp_path / "yok.json"))
+    kb.ciz("x.mp4", str(tmp_path / "z.mkv"), 544, 960, pipe=(boru := _Tuylu()), yerler=str(tmp_path / "yok.json"))
     assert len(boru.boylar) == 1
+    monkeypatch.setattr(otonom_el, "eklem_guveni", lambda *_: .2)
+    assert kb.yerleri_yaz("x.mp4", yol) == 0
 
 
-def test_yuz_bulunamazsa_netlestirme_yine_calisir(tmp_path, monkeypatch, capsys):
+def test_el_bulunamazsa_netlestirme_yine_calisir(tmp_path, monkeypatch, capsys):
     import doku_tazele
     import hareket_netlik
     kosan = []
     monkeypatch.setattr(hareket_netlik, "netlestir", lambda *a: kosan.append(a))
     monkeypatch.setattr(doku_tazele, "_yuz_bulucu", lambda: (_ for _ in ()).throw(RuntimeError("bulucu inmedi")))
-    monkeypatch.setattr(sys, "argv", ["klip_buyut.py", "net", "--video", "x.mp4", "--out", "y.mkv", "--yuzler", str(tmp_path / "y.json"), "--kesmeler", "3"])
+    monkeypatch.setattr(sys, "argv", ["klip_buyut.py", "net", "--video", "x.mp4", "--out", "y.mkv", "--yerler", str(tmp_path / "y.json"), "--kesmeler", "3"])
     assert kb.main() == 0 and kosan == [("x.mp4", "y.mkv", [3])] and "bulucu inmedi" in capsys.readouterr().out
     assert not (tmp_path / "y.json").exists()
 
