@@ -1792,6 +1792,9 @@ const anaMekan = (yer, dunya) => {
   // "Inside the massive stone corridor", dünyası "an ancient stone corridor" olan filmde orasıdır: iri, eski, tozlu gibi söz tek başına başka yer göstermez.
   const oz = [...y].filter((k) => d.has(k) || !YANSIZ_SIFAT.test(k));
   if (oz.length > 1 && oz.every((k) => d.has(k)) && sonAdi(son, yerMetni(dunya)) && !(oz.length < y.size && ZIT_SIFAT.test(yerMetni(dunya)))) return true;
+  // "Inside the small wooden workshop, sawdust-covered floor", dünya "Interior of a rustic wooden workshop, sawdust-covered floor" (138. deneme): zemini de aynı sözle yazılan yer orasıdır, boyu başka söylense de.
+  const zemini = tekSatir(yer).toLowerCase().split(",").slice(1).join(" ").match(/[a-z]{4,}/g) || [], boysuz = [...y].filter((k) => !YANSIZ_SIFAT.test(k) && !ZIT_SIFAT.test(k)), basi = tekSatir(dunya).toLowerCase().split(/[.;]/)[0];
+  if (zemini.length > 1 && zemini.every((k) => basi.includes(k)) && boysuz.length > 1 && boysuz.every((k) => d.has(k)) && sonAdi(son, basi)) return true;
   // "Interior of a narrow, dimly lit apartment stairwell with beige steps": adı ilk virgülde bitmez, "Inside the narrow beige stairwell" orasıdır.
   // Yerin adı dünyanın adında, sıfatları ilk cümlesinde aranır; dünyanın içindeki bir köşe ("with a spiral staircase") ayrı yer kalır.
   const [ilk] = cumlele(dunya), ad = ilk.toLowerCase().split(/[;:.]|\s(?:with|in|on|at|by|to|from|where|that|filled|covered|surrounded|overlooking|leading|opening|connected|next|under|beneath|below|above|near|beside|behind|beyond|outside)\s/)[0];
