@@ -2438,7 +2438,7 @@ const cinsiyetiAc = (tarif) =>
       return MESLEK.test(ad) || IS_ADI.test(ad) ? `A ${kisi} working as ${/^[aeiou]/i.test(ad) ? "an" : "a"} ${ad}` : `A ${kisi}, ${ad}`;
     })
     // "A man in his 10": on yaşındaki çocuk yetişkin çizilmez (209. deneme).
-    .replace(/^((?:An?|The)\s+(?:[\w-]+\s+){0,3}?)(man|woman|boy|girl) in (?:his|her) (\d{1,2})(?![\d']|s\b|-)(?:[- ]years?(?:[- ]old| of age)?)?/i, (_, bas, k, yas) => `${bas}${+yas < 18 ? (/^(?:wo|girl)/i.test(k) ? "girl" : "boy") : k}, ${yas} years old`)
+    .replace(/^((?:An?|The)\s+(?:[\w-]+\s+){0,3}?)(man|woman|boy|girl) in (?:his|her) (\d{1,2})(?![\w'-])(?:[- ]years?(?:[- ]old| of age)?)?/i, (_, bas, k, yas) => `${bas}${+yas < 18 ? (/^(?:wo|girl)/i.test(k) ? "girl" : "boy") : k}, ${yas} years old`)
     .replace(/^(A (wo)?man(?: working as an? [\w -]+)?), (?:in (?:his|her) )?((?:early|mid|late)[- ]?(?:twenties|thirties|forties|fifties|sixties|\d0s))\b/i, (_, k, f, yas) => `${k} in ${f ? "her" : "his"} ${yas}`);
 // Sahnenin ilk cümlesi eylemdir ve öznesi kahraman olmalı; değilse kahramanla başlayan sonraki cümle öne alınır.
 const kahramanOzne = (c, tarif, yan = "") => {
