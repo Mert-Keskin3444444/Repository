@@ -11,7 +11,7 @@ sys.path[:0] = [str(KOK / "video"), str(KOK / "video/runpod")]
 
 import otonom_kareler as k  # noqa: E402
 import otonom_uretim as u  # noqa: E402
-from otonom_netlik import (agir_is, ayak_renkli, ayakkabili, boynuzlu, dokmeden, DERIN, cizilir, genc_yuz, havadaki_el, havuz_disinda, hayvan_izi, iki_yuz, koyu_gri, netlestir, pantolonlu, renk_notu,  # noqa: E402
+from otonom_netlik import (agir_is, ayak_renkli, ayakkabili, boynuzlu, dokmeden, DERIN, cizilir, genc_yuz, giyen, havadaki_el, havuz_disinda, hayvan_izi, iki_yuz, koyu_gri, netlestir, pantolonlu, renk_notu,  # noqa: E402
                            su_halkasi, takili_esya, tam_boy, tozsuz, virgullu)
 
 BULANIK = re.compile(r"shallow|blur|bokeh|out[- ]of[- ]focus|soft[- ]focus|tilt[- ]shift|rack focus", re.I)
@@ -253,7 +253,7 @@ def test_gomlegin_dik_yakasi_devrik_yazilir(metin, beklenen):
 ])
 def test_tarifteki_noktali_virgul_virgul_olur(metin, beklenen):
     """31 Aralık, iki avcı provası: saçla mont tek parça sayıldı, avcının el kırpığının metninden mont da düştü."""
-    assert cizilir(metin) == beklenen
+    assert virgullu(metin) == beklenen
 
 
 @pytest.mark.parametrize("cumle, kalan", [
@@ -546,3 +546,34 @@ def test_boy_olcusu_santim_yazilir(eski, yeni):
 ])
 def test_noktali_virgulden_sonraki_giysi_siralamaya_girer(eski, yeni):
     assert virgullu(eski) == yeni
+
+
+@pytest.mark.parametrize("eski,yeni", [
+    ("A man in his 50s with long gray hair, a long gray beard, a dark red wool tunic with a high collar and leather boots; a soft flat cap sits on his head. A cliff.",
+     "A man in his 50s with long gray hair, a long gray beard, wearing a dark red wool tunic with a high collar and leather boots, a soft flat cap on his head. A cliff."),
+    ("A cliff. Second character: the conqueror, a young man with wavy hair, no beard, a bronze breastplate and a short red cloak. He walks.",
+     "A cliff. Second character: the conqueror, a young man with wavy hair, no beard, wearing a bronze breastplate and a short red cloak. He walks."),
+    ("A girl of six with two blond pigtails, freckles, a mustard yellow coat and white mittens. A yard.", "A girl of six with two blond pigtails, freckles, wearing a mustard yellow coat and white mittens. A yard."),
+    ("A tiny woman with a white bun, round glasses and a long purple coat. A yard.", "A tiny woman with a white bun, round glasses, wearing a long purple coat. A yard."),
+    ("A boy of seven with a red coat. A yard.", "A boy of seven wearing a red coat. A yard."),
+    ("A man in his late 40s, short hair; long dark brown canvas coat, grey trousers. A yard.", "A man in his late 40s, short hair, wearing long dark brown canvas coat, grey trousers. A yard."),
+])
+def test_wearing_yazmayan_giysi_siralamasi(eski, yeni):
+    assert giyen(eski) == yeni and giyen(yeni) == yeni
+
+
+@pytest.mark.parametrize("metin", [
+    "A man in a long grey coat and leather boots, a red scarf around his neck. A yard.", "A harbor seal with a smooth dark grey coat, pale spots. A shore.", "A tiny robot with a leather vest. A hall.",
+    "A woman, dressed in a blue robe. A hall.", "A boy of ten, short hair, a coat rack behind him. A hall.", "A golden retriever, a dog with a thick coat. A yard.", "A barefoot man, shirtless, torn trousers. A yard."])
+def test_giyinmis_ya_da_insan_olmayana_dokunulmaz(metin):
+    assert giyen(metin) == metin
+
+
+@pytest.mark.parametrize("eski,yeni", [
+    ("wearing a wool coat, patched trousers, and worn boots; a single mustard yellow scarf provides a single vivid accent among the earthy tones",
+     "wearing a wool coat, patched trousers, and worn boots, a mustard yellow scarf around his neck"),
+    ("wearing a linen shirt with an orange wool collar and worn boots; a single bright orange wool collar stands out against the muted earth tones", "wearing a linen shirt with an orange wool collar and worn boots"),
+    ("wearing a grey suit, a red tie that adds a splash of color", "wearing a grey suit, a red tie"),
+])
+def test_vurgu_rengi_notu_giysiye_doner(eski, yeni):
+    assert renk_notu(f"A boy of ten, {eski}. A field.") == f"A boy of ten, {yeni}. A field."
