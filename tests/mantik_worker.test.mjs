@@ -573,12 +573,12 @@ test("finalin dayandığı ipucu eşyası olayda yazıyorsa karede de görünür
   assert.match(ipucuSatiri("Çuvalın altından sarkan eski bir köpek tasması", ["Muhafız sandığı iter.", "Çuvalı köpeğin üstüne çeker."]), /hiçbir olay onu yazmıyor, bu yüzden 1\. sahnenin/);
   assert.match(ipucuSatiri("Çırağın elindeki renkli iplik yumağı", ["Çırak korkuluğa yaslanır.", "Çırak yumağını kavrar."]), /durur: 2\. sahnenin/);
   assert.match(ipucuSatiri("Tarladaki eski pulluk", ["Çiftçi pulluğa asılır."]), /durur: 1\. sahnenin/);
-  for (const [ipucu, ...olay] of [["Kovanın içindeki ses", KOSU], ["Saatin içinden gelen tıkırtı", KOSU], ["Kızın kaybettiği mektup", "Kız kayıp mektubu arar."], [TUFEK, "", ""], ["", KOSU], [undefined, KOSU]]) assert.equal(ipucuSatiri(ipucu, olay), "", ipucu);
+  for (const [ipucu, ...olay] of [["Kovanın içindeki ses", KOSU], ["Saatin içinden gelen tıkırtı", KOSU], ["Kızın kaybettiği mektup", "Kız kayıp mektubu arar."], ["Kadının asmaların dibine sakladığı kedi yavrusu", KOSU], [TUFEK, "", ""], ["", KOSU], [undefined, KOSU]]) assert.equal(ipucuSatiri(ipucu, olay), "", ipucu);
   // Hiçbir olayın yazmadığı ipucu ilk kez finalde görünüyorsa cevapla birlikte gelir (49. deneme).
   const TASMA = "Çuvalın altından sarkan eski bir köpek tasması", OLAYLAR = ["Muhafız sandığı iter.", "Çuvalı köpeğin üstüne çeker.", "Çuvalı kaldırır."];
   assert.equal(ipucuGecKalan(TASMA, OLAYLAR, "A tunic with a high collar. He pushes the chest."), "the leather collar");
   for (const [ipucu, olaylar, onceki] of [
-    [TASMA, OLAYLAR, "An old leather collar hangs from the sack."], [TASMA, ["Muhafız tasmayı bulur.", ...OLAYLAR], "He runs."], ["Çuvaldan gelen zil sesi", OLAYLAR, "He runs."], ["Kızın kaybettiği mektup", OLAYLAR, "He runs."], ["Tarladaki pulluk", OLAYLAR, "He runs."], [TASMA, ["", "", ""], "He runs."], [undefined, OLAYLAR, ""],
+    [TASMA, OLAYLAR, "An old leather collar hangs from the sack."], [TASMA, ["Muhafız tasmayı bulur.", ...OLAYLAR], "He runs."], ["Çuvaldan gelen zil sesi", OLAYLAR, "He runs."], ["Kızın kaybettiği mektup", OLAYLAR, "He runs."], ["Sandığın içindeki eski mektup", OLAYLAR, "He runs."], ["Paltonun altına sakladığı mektup", OLAYLAR, "He runs."], ["Tarladaki pulluk", OLAYLAR, "He runs."], [TASMA, ["", "", ""], "He runs."], [undefined, OLAYLAR, ""],
   ]) assert.equal(ipucuGecKalan(ipucu, olaylar, onceki), "", String(ipucu));
   const film = (olay, prompt = SAHNELER[0], ek = {}) => { const p = paket([prompt, ...SAHNELER.slice(1)], ek); p.kurgu = { ...p.kurgu, ipucu: "Demircinin boynundaki eski madalya" }; p.sahneler[0].olay = olay; return p; };
   const OLAY = "Demirci boynundaki madalyayı sıkıp ocağa koşar.", eksik = olc(film(OLAY)), [KUSUR] = Object.entries(eksik.nerede).find(([, n]) => n[0].soz === "the medal") || [];

@@ -445,13 +445,15 @@ const ORADA_YOK = /(?<!\p{L})(?:kayb|kayıp|yitir|yitik|ara(?:r|y(?:an|ıp|ış|
 const olayinEsyasi = (ipucu, olay) => (ORADA_YOK.test(kucuk(olay)) ? null : IPUCU_ESYASI.find(([tr]) => tr.test(kucuk(ipucu)) && tr.test(kucuk(olay))) || null);
 // Sesi, kokusu, titreyişi olan ipucu karede bir eşya değildir.
 const GORUNMEZ = /(?<!\p{L})(?:ses(?!siz)|tıkırtı|mırıltı|vızıltı|uğultu|fısıltı|çırpış|çırpınış|koku|nefes|sıcaklı[kğ]|titreşim|sarsıntı|his)/u;
+// "Sandığın içindeki mektup" baştan gösterilirse cevap açılışta söylenir: saklı duran ipucu ancak olay onu gösteriyorsa istenir.
+const SAKLI = /(?<!\p{L})(?:içinde(?:ki\p{L}*)?|altında(?:ki\p{L}*)?|ardında(?:ki\p{L}*)?|sakl[ıa]\p{L}*|gizl[ie]\p{L}*)(?!\p{L})/u;
 const govde = (k) => k.slice(0, 4).replace(/[ğbcd]$/, (h) => ({ ğ: "k", b: "p", c: "ç", d: "t" })[h]);
 /** Görüntü yazarına: ipucu hangi sahnelerin olayında geçiyorsa o prompt'larda, hiçbirinde geçmiyorsa ilk sahnede görünür. */
 export function ipucuSatiri(ipucu, olaylar) {
   const metin = kucuk(ipucu).trim().replace(/["”.]+/g, ""), sozler = metin.match(/\p{L}+/gu) || [];
   if (sozler.length < 2 || GORUNMEZ.test(metin) || !olaylar.some((o) => String(o || "").trim())) return "";
   const son = govde(sozler.at(-1)), gecen = olaylar.map((o) => Boolean(olayinEsyasi(ipucu, o)) || (kucuk(o).match(/\p{L}+/gu) || []).some((k) => govde(k) === son)), nolar = olaylar.flatMap((o, i) => (gecen[i] && !ORADA_YOK.test(kucuk(o)) ? [i + 1] : []));
-  if (!nolar.length && gecen.some(Boolean)) return "";
+  if (!nolar.length && (gecen.some(Boolean) || SAKLI.test(metin))) return "";
   return `Finalin ipucu ("${String(ipucu).trim().replace(/["”.]+/g, "")}") izleyicinin gözü önünde durur: ${nolar.length ? `${nolar.join(". ve ")}. sahnenin` : "hiçbir olay onu yazmıyor, bu yüzden 1. sahnenin"} prompt'u onu İngilizce adı, rengi ve durduğu yerle ${nolar.length ? "" : "küçük ama seçilir bir ayrıntı olarak "}ilk iki cümlede söyler, anlamını açıklamaz.\n`;
 }
 /** İpucu eşyasını olayı söyleyip prompt'u göstermeyen sahnede o eşyanın adı; yoksa "". Yüzün yakın planı eşyayı almaz: başka sahnede görünüyorsa (filmde) yeter. */
@@ -464,7 +466,7 @@ export function ipucuGorunmeyen(ipucu, olay, gorunen, nesneAdi = "", filmde = ""
 
 /** İpucu eşyasını hiçbir olay yazmıyor ve finalden önce hiçbir kare göstermiyorsa eşyanın adı: izleyici onu ilk kez cevapla birlikte görür (49: "eski bir köpek tasması"). */
 export function ipucuGecKalan(ipucu, olaylar, oncekiler, nesneAdi = "") {
-  const metin = kucuk(ipucu), bul = !GORUNMEZ.test(metin) && !ORADA_YOK.test(metin) && olaylar.some((o) => String(o || "").trim()) && IPUCU_ESYASI.find(([tr]) => tr.test(metin));
+  const metin = kucuk(ipucu), bul = !GORUNMEZ.test(metin) && !SAKLI.test(metin) && !ORADA_YOK.test(metin) && olaylar.some((o) => String(o || "").trim()) && IPUCU_ESYASI.find(([tr]) => tr.test(metin));
   if (!bul || bul[1].test(oncekiler) || olaylar.some((o) => bul[0].test(kucuk(o)))) return "";
   const ad = String(nesneAdi || "").trim().replace(/^(?:the|an?)\s+/i, "");
   return `the ${bul[1].test(ad) ? ad : bul[2]}`;
@@ -476,4 +478,4 @@ const KISI_KOKLERI = ["iki(?=\\s)", "üç(?=\\s)", "köpe[kğ]", "kedi", "kurt(?
 /** Eski cümlede olup yenisinde olmayan ilk kişi ya da sayı; hepsi duruyorsa "". */
 export const kisisiDusen = (eski, yeni) => KISI_KOKLERI.map((r) => kucuk(eski).match(r)?.[0]).find((x, i) => x && !KISI_KOKLERI[i].test(kucuk(yeni))) || "";
 
-export const MANTIK_KURALLARI = [String(ipucuGecKalan), IZLENEN_SEKIL, HALI, String(ipucuGorunmeyen), String(ipucuSatiri), IPUCU_ESYASI.join(), ORADA_YOK, String(olayinEsyasi), GORUNMEZ, String(govde), String(boynundanAlan), String(ustundeki), BOYUN_PARCASI, String(dinenHava), String(araya), DINDI, DINDI_EN, HAVA_EKI.join(), YAGIS_CUMLESI, YAGAN_VAR, JSON.stringify(FIRTINA_SAHNESI), sayiliCogul, COGUL_AD, dusmusHali, DUSTUGU_YER, String(yatanYer), DUZ_YER, tekMercek, esyaninAdi, BOY_SIFATI, devKaldiran, DEV_YUK, YUK_ALETI, EL_KADAR, sariliUcan, KUS_TR, KUSUN, ARADA, ...KANAT_SARAN, KUS_UCAR, KENDI_UCAR, IYILESIR, String(eldeYonsuz), EL_ISI_YONU, BASKA_OZNE, YER_DEGISTIREN, KISITLI, kimyasalli, ZEHIR, KATILAN, YENEN, KATAR, ONLEYEN, kirilanEsya, JSON.stringify(KIRAR.map(String)), ONARIR, BOZUK, PARCA, BASKASI, geriGelen, parcaPlani, RENK, MALZEME, KIRILMAZ, sorulupGorunmeyen, JSON.stringify(ISLER), MECAZ, ATAR, sonukLamba, SONUK, yananLamba, YAKAR, kamerasiz, KAMERALI, ipliksiz, DIKIS_IPLIGI, hayvanEsyasi, HAYVANIN, HAYVAN_ESYASI, hayvanKadraji, YERDEKI, YUKARIDA, ALCALDI, BEL_USTU, bacakKadraji, tarzKopyasiz, verilenParca, hayvaninAdi, yansiyanIsik, ISIK_VEREN, VURAN_ISIK, YAN_HAYVAN, ADSIZ_HAYVAN, PARCA_ADI, USTU, BAGLI, BEDENI, BASKASINA, yonsuzDuran, DURAN_YON, BACAK_ISI, BINEN, SUDA, guvertede, TEKNELI, TEKNE, GUVERTE, takiliCark, TAKILI, DONEN, yanindaOlan, UZAKTAKI, YAN_CANLILAR, CIFT_OLAY, YAN_INSAN, kisisiDusen].map(String);
+export const MANTIK_KURALLARI = [String(ipucuGecKalan), IZLENEN_SEKIL, HALI, String(ipucuGorunmeyen), String(ipucuSatiri), IPUCU_ESYASI.join(), ORADA_YOK, String(olayinEsyasi), GORUNMEZ, SAKLI, String(govde), String(boynundanAlan), String(ustundeki), BOYUN_PARCASI, String(dinenHava), String(araya), DINDI, DINDI_EN, HAVA_EKI.join(), YAGIS_CUMLESI, YAGAN_VAR, JSON.stringify(FIRTINA_SAHNESI), sayiliCogul, COGUL_AD, dusmusHali, DUSTUGU_YER, String(yatanYer), DUZ_YER, tekMercek, esyaninAdi, BOY_SIFATI, devKaldiran, DEV_YUK, YUK_ALETI, EL_KADAR, sariliUcan, KUS_TR, KUSUN, ARADA, ...KANAT_SARAN, KUS_UCAR, KENDI_UCAR, IYILESIR, String(eldeYonsuz), EL_ISI_YONU, BASKA_OZNE, YER_DEGISTIREN, KISITLI, kimyasalli, ZEHIR, KATILAN, YENEN, KATAR, ONLEYEN, kirilanEsya, JSON.stringify(KIRAR.map(String)), ONARIR, BOZUK, PARCA, BASKASI, geriGelen, parcaPlani, RENK, MALZEME, KIRILMAZ, sorulupGorunmeyen, JSON.stringify(ISLER), MECAZ, ATAR, sonukLamba, SONUK, yananLamba, YAKAR, kamerasiz, KAMERALI, ipliksiz, DIKIS_IPLIGI, hayvanEsyasi, HAYVANIN, HAYVAN_ESYASI, hayvanKadraji, YERDEKI, YUKARIDA, ALCALDI, BEL_USTU, bacakKadraji, tarzKopyasiz, verilenParca, hayvaninAdi, yansiyanIsik, ISIK_VEREN, VURAN_ISIK, YAN_HAYVAN, ADSIZ_HAYVAN, PARCA_ADI, USTU, BAGLI, BEDENI, BASKASINA, yonsuzDuran, DURAN_YON, BACAK_ISI, BINEN, SUDA, guvertede, TEKNELI, TEKNE, GUVERTE, takiliCark, TAKILI, DONEN, yanindaOlan, UZAKTAKI, YAN_CANLILAR, CIFT_OLAY, YAN_INSAN, kisisiDusen].map(String);
