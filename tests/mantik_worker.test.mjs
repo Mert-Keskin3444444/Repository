@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
-import { bacakKadraji, geriGelen, guvertede, hayvanEsyasi, hayvanKadraji, ipliksiz, kamerasiz, kimyasalli, kirilanEsya, kisisiDusen, parcaPlani, sonukLamba, sorulupGorunmeyen, takiliCark, yananLamba, yanindaOlan } from "../video/telegram/mantik.js";
+import { bacakKadraji, geriGelen, guvertede, hayvanEsyasi, hayvanKadraji, ipliksiz, kamerasiz, kimyasalli, kirilanEsya, kisisiDusen, parcaPlani, sonukLamba, sorulupGorunmeyen, takiliCark, tarzKopyasiz, yananLamba, yanindaOlan } from "../video/telegram/mantik.js";
 
 const KAYNAK = new URL("../video/telegram/cloudflare_worker.js", import.meta.url);
 const kopya = join(tmpdir(), `mantik_worker_${process.pid}.mjs`);
@@ -316,4 +316,18 @@ test("koşan bacak ve binilen bisiklet göğüsten kesilmez: bel üstü çekim d
   assert.equal(bacakKadraji("She runs up the stairs, legs driving, boots striking the steps. Waist-up medium shot, tracking shot."), "She runs up the stairs, legs driving, boots striking the steps. Medium wide shot, tracking shot.");
   assert.equal(bacakKadraji("The girl rides the small bicycle through the door. A waist-up medium shot."), "The girl rides the small bicycle through the door. A medium wide shot.");
   for (const x of ["He swims, legs kicking hard. Medium shot.", "The bicycle stands by the wall. Medium shot.", "He steers the boat past a horse. Waist-up medium shot.", "The heels of his hands sliding along the rope. Waist-up medium shot.", "He rides the bicycle downhill. Close-up of the face.", "He runs, boots pounding the road. A full-body tracking shot."]) assert.equal(bacakKadraji(x), x);
+});
+
+test("yanan ahırdan çıkan çiftçi: çimende dönüp ahıra bakan sahne dışarıdadır, kopyalanan tarz satırı bir kez geçer, atın yelesinden boş göz kalmaz", () => {
+  const AHIR = "Interior of a large wooden barn filled with thick black smoke, wooden beams and hay scattered on the floor. The open field lies on the left, the stalls stand on the right. Orange glow of the fire and dim daylight.";
+  const TARZ = TARZLAR.duygu.gorsel;
+  const AT = { ad: "the horse", tarif: "a large chestnut horse with a thick mane and wide, panicked eyes, muscular build, wearing a dark leather bridle" };
+  const film = (son, dunya = AHIR) => olc(paket(["He hauls the horse through the thick smoke, shoulders heaving, jaw clenched. A three-quarter front tracking shot shows his face.", "He pulls the bridle hard, teeth gritted. A close-up of the face.", `${son} A waist-up medium shot, handheld. ${TARZ}.`], { dunya, ikinci: AT, nesne: null })).sahneler[2].prompt;
+  const x = film("He stands on the grass, breathing heavily, looking back at the burning barn. The horse lowers its head beside him.");
+  assert.match(x, /outside the large wooden barn/i);
+  assert.equal(x.split(TARZ.split(",")[0]).length, 2);
+  assert.match(x, /a thick mane, muscular build/);
+  assert.doesNotMatch(film("He sits on the hay-covered floor, looking back at the barn door. The horse lowers its head beside him."), /outside the/i);
+  assert.doesNotMatch(film("He steps into the open doorway, shoulders heaving, looking back at the forge.", DUNYA), /outside the/i);
+  assert.equal(tarzKopyasiz({ sahneler: [{ prompt: `${TARZ}.` }] }, TARZ).sahneler[0].prompt, `${TARZ}.`);
 });
