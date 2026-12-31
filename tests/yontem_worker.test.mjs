@@ -329,3 +329,11 @@ test("macera, komedi, masal, tarih ve korku konusu gerçekte göründüğü hâl
     ["Uğursuz sayılan karga", /Tablo/], ["Gölgede uyuyan adam", /ayağının dibi/], ["Kedi ağaçtaki kuşa bakar, altında halı serilidir", /dört ayağı/], ["Titanik filmini izleyen aile", /dört bacalı/], ["Mayına benzeyen mantar", /Tarla sessiz/], ["laboratuvardan kaçan maymun", /taşıma kafesine/], ["Surat asan garson", /Surlar/], ["Sistem mühendisi", /Sis yerden/]])
     assert.doesNotMatch(yontemBilgisi(konu) || "", iz, konu);
 });
+
+test("dram, spor ve gelecek konusu gerçekte göründüğü hâliyle anlatılır, benzer söz almaz", () => {
+  for (const [konu, iz] of [["Ailesine sürpriz yapan asker", /çanta yere düşer/], ["Terk edilen gelin", /yanındaki yer boştur/], ["Ayakkabısız koşan kız", /Ayak çıplaktır/], ["Annesinin tarifi", /yağ lekeli/], ["Babasının son mektubu", /göğüs cebine/], ["Dedenin bahçesi", /domates sırıkları/], ["Bir bardak su", /ince damlalar/],
+    ["Yarım kalan resim", /kurşun kalem çizgisidir/], ["Kar altında doğum", /Doğum gösterilmez/], ["Çöpten çıkan servet", /eldivenlidir/], ["Milyoner garson", /Zenginliği saklıdır/], ["Test edilen damat", /kayınpeder/], ["Son dakika golü", /file arkaya şişer/], ["Havuza düşen telefon", /pirinç kavanozuna/], ["Kazı kazan", /bozuk paranın/],
+    ["Siber şehir", /neon ışıklar/], ["Hafızası silinen kadın", /tanımadan bakar/], ["Beyin nakli", /Ameliyat gösterilmez/], ["Gökyüzünde şehir", /bulut denizi/], ["Engelli koşucu", /koşu bıçağıdır/]]) assert.match(yontemBilgisi(konu), iz, konu);
+  for (const [konu, iz] of [["Uçan ev hanımı", /bulut denizi/], ["Uçan kedi evde", /bulut denizi/], ["Uçan balonda ev", /bulut denizi/], ["Engelli yarışı", /koşu bıçağı/], ["Engelli koşu yarışı", /koşu bıçağı/], ["Tarifsiz mutluluk", /yağ lekeli/], ["Çay bahçesinde ilk buluşma", /domates/], ["Köyde doğum günü", /Doğum gösterilmez/], ["Son dakika haberi", /file/],
+    ["Havuzda telefonla konuşan adam", /pirinç/], ["Anıtkabir ziyareti", /tanımadan/], ["Nakliyeci", /Ameliyat/], ["Nöbet tutan asker", /çanta yere/], ["Zengin mahallede kedi", /Zenginliği/], ["Damat kaçtı", /kayınpeder/]]) assert.doesNotMatch(yontemBilgisi(konu) || "", iz, konu);
+});
