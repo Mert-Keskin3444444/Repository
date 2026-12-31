@@ -520,6 +520,7 @@ def process_job(job: dict, yt_mode: str, diller: list[str] | tuple = ()) -> None
             arsiv_gonder.sesleri_sakla(sonuc["yol"], sonuc["parcalar"])
             otonom_inceleme.kahramani_gonder(job, sonuc.get("kahraman"))
             if kurgu:
+                arsiv_gonder.kareleri_sakla(sonuc["yol"], kurgu.klasor)
                 _oteki_diller(otonom_dil.istenen(diller, job), job, metin, kurgu, is_vertical, video_id, kendi_ses)
             if sakli := otonom_yeniden.sakla(jid, kurgu, sonuc.get("okuma")):
                 bildir({"sakli": sakli, "sessiz": True}, deneme=2)          # bot yalnız bunlarda "Çizmeden Düzelt" düğmesini gösterir

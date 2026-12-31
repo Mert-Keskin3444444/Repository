@@ -83,6 +83,12 @@ def indir(kimlik: str, izin: str, klasor: str) -> str:
         os.makedirs(kok + "_sesler", exist_ok=True)
         with open(os.path.join(kok + "_sesler", f"{int(no):02d}.opus"), "wb") as f:
             f.write(base64.b64decode(veri))
+    kareler = bilgi.pop("kareler", None) or {}            # ana görsel, boş yer, portreler, sahnelerin ilk kareleri: <video>_kareler/ana.jpg
+    for ad, veri in kareler.items():
+        if re.fullmatch(r"\w{1,60}", ad):
+            os.makedirs(kok + "_kareler", exist_ok=True)
+            with open(os.path.join(kok + "_kareler", ad + ".jpg"), "wb") as f:
+                f.write(base64.b64decode(veri))
     if uzanti == ".mp4":
         with open(kok + ".json", "w", encoding="utf-8") as f:
             json.dump(bilgi, f, ensure_ascii=False, indent=1)
