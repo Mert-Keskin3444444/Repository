@@ -237,6 +237,7 @@ def test_miks(klip, tmp_path):
     ("He strikes the glowing blade with the hammer.", "ors"),
     ("He hammers the red-hot steel on the anvil.", "ors"),
     ("The smith brings the hammer down on the anvil.", "ors"),
+    ("The old man hammers a copper bowl on the anvil.", "ors"),
     ("He swings the sledgehammer into the stone wall.", None),          # taş, çivi, zil: kaydı yok
     ("He hammers the nail into the plank.", None),
     ("He strikes the bell with the hammer.", None),

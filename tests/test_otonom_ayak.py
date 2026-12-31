@@ -148,6 +148,16 @@ def test_goruntuyle_ayni_anda_gelen_adim_konur(klip):
     assert ayak.adimlar(p, [klip, klip], 1.0, 5.0, OKU) == ([], "")
 
 
+def test_yanindaki_hayvanin_ayaklari_insana_yazilmaz(klip):
+    """İki kişi ve bir hayvan taş sokakta yürüyor: saniyede üç vuruş eşeğin ayaklarıdır, insan adımı çalarsa yürüyen adam koşuyor gibi duyulur."""
+    ses_yaz(klip + ".ses.wav", adim_sesi(KOSU))
+    p = [prompt("He walks along the wet cobblestones beside a grey donkey.")]
+    assert ayak.zeminler(p) == ["tas"]
+    assert ayak.adimlar(p, [klip], 1.0, 5.0, OKU) == ([], "1. sahne yok (vuruş 0.32 sn'de bir, yürüyüş değil)")
+    for eylem in ("He hurries along the wet cobblestones.", "He runs along the wet cobblestones beside a grey donkey."):
+        assert len(ayak.adimlar([prompt(eylem)], [klip], 1.0, 5.0, OKU)[0]) == 14, eylem
+
+
 def test_kayitlar():
     kat = ayak._katalog()
     assert {k["dosya"] for k in kat} == {f.name for f in ayak.DIZIN.glob("*.opus")}
