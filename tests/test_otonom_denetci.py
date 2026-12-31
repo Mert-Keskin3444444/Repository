@@ -2174,3 +2174,32 @@ def test_karakter_diye_yazilmayan_hayvan_da_karede_aranir(olay, ikinci, hayvan):
     """Terk edilmiş hastane senaryosu: korkulan sesin kaynağı kediydi, yan karakter diye yazılmadığı için karede olmadığı sorulmuyordu."""
     s = d.sahne_sorulari("A man in his late 40s, short salt-and-pepper hair, wearing a dark navy jacket. An old hospital corridor.", olay, ikinci)
     assert [x[1] for x in s if x[0] == "tur"] == ([d.NESNE.format(hayvan)] if hayvan else [])
+
+
+CIRAK_KIZ = "the granddaughter, an 8-year-old girl with a red ribbon in her hair, wearing a yellow dress."
+ESEK = "the donkey, a small grey donkey with a woven saddle blanket."
+COMLEKCI = "A 68-year-old potter, a man with a short white beard, wearing a brown linen shirt and a leather apron."
+GENIS = " A medium wide shot, static camera."
+
+
+@pytest.mark.parametrize("bas, olay, yanlar, isler", [
+    (COMLEKCI, "The donkey stops at the foot of the stairs and lowers its head. The granddaughter strokes the donkey's neck.", (CIRAK_KIZ, ESEK), ["The granddaughter strokes the donkey's neck."]),
+    (COMLEKCI, "The donkey stops at the foot of the stairs. He tightens the leather strap.", (CIRAK_KIZ, ESEK), ["He tightens the leather strap."]),
+    # "He" iki erkekten hangisi, belli değil
+    (COMLEKCI, "The donkey stops at the foot of the stairs. He tightens the leather strap.", (DEDE, ESEK), []),
+    (COMLEKCI, "He carries the jars. The apprentice boys run toward the barrel from the right side of the frame.", ("the apprentice boys, two 12-year-old boys in grey aprons",), ["The apprentice boys run toward the barrel."]),
+    (OGLAN, "The old man lifts the lid. Yusuf jumps with joy beside them.", ("the Yusuf, a 9-year-old boy with curly hair, wearing a red vest.", DEDE), ["The other boy jumps with joy beside them."]),
+    # Aynı kişinin art arda iki işi, yüzündeki iş ve ilk cümlede zaten sorulan iş yeniden sorulmaz
+    (COMLEKCI, "He ties the rope to the ring. He pulls the rope with both hands.", (CIRAK_KIZ,), []),
+    (COMLEKCI, "He ties the rope to the ring. The granddaughter smiles at the old donkey.", (CIRAK_KIZ, ESEK), []),
+    (COMLEKCI, "He ties the rope while the granddaughter strokes the donkey. The granddaughter lifts the red ribbon.", (CIRAK_KIZ, ESEK), []),
+    (COMLEKCI, "He ties the rope to the ring. The donkey's saddle blanket slides to the ground.", (CIRAK_KIZ, ESEK), [])])
+def test_yandakinin_kendi_cumlesindeki_isi_de_sorulur(bas, olay, yanlar, isler):
+    """15.00 provası: ikinci cümlede torun eşeğin boynunu okşar; yalnız ilk cümle sorulduğu için okşamayan torun geçiyordu."""
+    s = [x[1] for x in d.sahne_sorulari(bas, olay + GENIS, yanlar[0], son="Real live-action drama film frame.", ucuncu=yanlar[1] if len(yanlar) > 1 else "") if x[0] == "eylem"]
+    assert s[1:] == [d.EYLEM.format(x) for x in isler]
+
+
+def test_yandakinin_isi_yakin_planda_sorulmaz():
+    olay = "He ties the rope to the ring. The granddaughter strokes the donkey's neck. Close-up of his face, static camera."
+    assert sum(x[0] == "eylem" for x in d.sahne_sorulari(COMLEKCI, olay, CIRAK_KIZ)) <= 1
