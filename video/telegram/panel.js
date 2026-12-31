@@ -21,6 +21,7 @@ import { planZamanlayici } from "./plan.js";
 import { ilhamZamanlayici } from "./ilham.js";
 import { kaliteSatiri } from "./inceleme.js";
 import { kusurSozleri } from "./kalite_kapisi.js";
+import { ekibeSoyle, kalanHaberler, videoHaberi } from "./haber.js";
 import { karneZamanlayici } from "./karne.js";
 import { otopilotZamanlayici, podSaati, podunIsleri } from "./otopilot.js";
 import { yedekZamanlayici } from "./yedek.js";
@@ -218,6 +219,7 @@ export async function gecmiseYaz(o, is, body) {
   }
   await yaz(o, "uretim_gecmis", [kayit, ...gecmis.filter((k) => k.id !== kayit.id && k !== asil)].slice(0, GECMIS_SINIRI));
   if (kayit.durum === "yayinda") await yayinaGirdi(o, videoId);
+  await videoHaberi(o, is, body); // en sonda: ekibe haber gidemese de kayıt tamamdır
 }
 
 export async function gecmisDurumu(o, videoId, durum) {
@@ -1288,6 +1290,7 @@ export async function panelZamanlayici(o, bakiye, acikPod = null, ucret = 0) {
     for (const p of vakti) isler.push(() => a.runCommand(`/yayinla ${p.videoId}`, env, o.chatId, null));
     if (vakti.length === plan.length) isler.push(() => takvimBosaldi(o));
   }
+  isler.push(() => kalanHaberler(o));
   // Pod "bitti" demeden kapanmışsa (çökme, RunPod kesintisi) iş 40 dakika "üretiliyor" görünür ve kilitli kalırdı.
   // İki tur üst üste aranır: yeni biten işin kaydı KV'de bir dakika daha görünebilir.
   if (acikPod === 0 && uretim?.id) {
@@ -1297,6 +1300,7 @@ export async function panelZamanlayici(o, bakiye, acikPod = null, ucret = 0) {
         await env.CHAT_MEMORY.delete("uretim_durum");
         if (!(await a.kuyrukOku(env)).some((k) => String(k.id) === String(uretim.id))) return;
         await ciz(o, ["⚠️ <b>ÜRETİM YARIDA KALDI</b>", e(kisa(uretim.baslik, 100)), `<i>${e(uretim.asama)}</i>`, "", "Pod kapanmış. İş kuyrukta duruyor, yeniden başlatabilirsin."], [[dugme("▶️ Podu Aç ve Üret", "/uret_baslat", "success")], [dugme("📋 Kuyruk", "+/kuyruk"), dugme("⚡ Panel", "+/panel")]]);
+        await ekibeSoyle(o, `❌ Üretim yarıda kaldı, pod kapanmış • son aşama %${yuzde(uretim.asama)}`);
       });
     } else d.yarida = uretim.id;
   } else if (acikPod !== null) delete d.yarida;
