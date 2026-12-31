@@ -175,13 +175,20 @@ _AYAGI_ACIK = re.compile(r"\b(?:bare(?:foot\w*| feet|[- ]footed| foot| toes)|toe
                          r"judo|karate|sumo|wrestl\w*|ballet|gymnast\w*|mosque|tatami|prehistoric|stone age|cave ?m[ae]n|tribal|wheelchair)\b", re.I)
 _BOTLU = re.compile(r"\b(?:hunters?|soldiers?|explorers?|fisherm[ae]n|motorc\w+|riders?|knights?|climbers?|mountaineers?|cowboys?|farmers?|shepherds?|pirates?|sailors?|firefighters?|miners?|lumberjacks?|"
                     r"fur|rubber|khaki|parka|uniform|waterproof|raincoat|snow\w*|blizzard|mud\w*|flood\w*)\b", re.I)
+# "His heavy sandals clicking" (Diyojen provası, 31 Aralık): İskender'in ayağı tarifte yoktu, Diyojen'in çıplak ayağı da kuralı bütün filmde susturuyordu; bir sahnede sandalet,
+# ötekinde çizme çizildi. Tarifteki çıplak ayak yalnız o kişinindir; olayda adı geçen ayakkabı tarife yazılır, İlk Çağ'da sandalet giyilir.
+_OLAYDAKI_AYAK = re.compile(r"\b(?:his|her)\s+(?:(?!(?:and|or|hands?)\b)[\w'’-]+\s+){0,3}?(boots|shoes|sandals)\b", re.I)
+_ILK_CAG = re.compile(r"\b(?:ancient\s+(?:gree(?:k|ce)|rom(?:e|an)|egypt\w*|athens|mesopotamia\w*|persia\w*)|roman\s+(?:legion\w*|soldiers?|empire|forum|villa)|gladiators?|pharaohs?)\b", re.I)
 
 
 def ayakkabili(metin: str) -> str:
     """"... boy ..., wearing a cream linen tunic and brown trousers" -> "... wearing plain brown leather shoes, a cream linen tunic and brown trousers". Metin filmin bütünüdür."""
-    if _AYAGI_ACIK.search(metin):
+    if _AYAGI_ACIK.search(_TARIF_CUMLESI.sub(lambda m: re.sub(r"\bbare(?:foot\w*| feet|[- ]footed)\b", "", m[0], flags=re.I), metin)):
         return metin
+    olayda = {x.lower() for x in _OLAYDAKI_AYAK.findall(_TARIF_CUMLESI.sub(" ", metin))}
     karli = re.search(r"\b(?:snow\w*|blizzard|mud|muddy|flood\w*|swamp|marsh)\b", metin, re.I) and not re.search(r"\bwindow", metin, re.I)      # pencerenin dışındaki kar
+
+    tur = olayda.pop() if len(olayda) == 1 else "sandals" if _ILK_CAG.search(metin) and not karli else ""
 
     def yaz(m: re.Match) -> str:
         c = m[0]
@@ -190,7 +197,7 @@ def ayakkabili(metin: str) -> str:
             return c
         if not _INSAN_SOZU.search(c[:giyer.start()]) or _INSAN_DEGIL.search(c[:giyer.start()]) or _ALTI_ACIK.search(c):
             return c
-        return f"{c[:giyer.end()]}plain brown leather {'boots' if _BOTLU.search(c) or karli else 'shoes'}, {c[giyer.end():]}"
+        return f"{c[:giyer.end()]}plain brown leather {tur or ('boots' if _BOTLU.search(c) or karli else 'shoes')}, {c[giyer.end():]}"
     return re.sub(r"(?:[^.!?|]|\.(?=\d))+", yaz, metin)
 
 

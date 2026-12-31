@@ -599,3 +599,16 @@ def test_yatan_kahraman_kalkmadiysa_sonraki_sahnede_de_yatar(ilk, sonra, beklene
 def test_uc_sahne_boyunca_yatan_her_sahnede_yatar():
     film = cizilir(f"{_DIYOJEN}He lies on the warm stone. ||| {_DIYOJEN}The conqueror looks at him. ||| {_DIYOJEN}His eyes open. He smiles.").split("|||")
     assert "still lies" not in film[0] and all("He still lies on the warm stone." in x for x in film[1:])
+
+
+@pytest.mark.parametrize("kahraman, dunya, olay, ayak", [
+    ("bare feet, wearing a brown cloth", "Ancient Greek square with marble columns", "The conqueror walks closer, his heavy sandals clicking on the stone.", "sandals"),
+    ("wearing a white toga and rope sandals", "Ancient Rome, a wide forum", "The conqueror walks closer.", "sandals"),
+    ("wearing a grey suit and black shoes", "A quiet street", "The conqueror stamps his muddy boots on the step.", "boots"),
+    ("wearing a grey suit and black shoes", "A quiet street", "The conqueror walks closer.", "shoes"),
+    ("wearing a grey suit and black shoes", "A quiet street", "The conqueror walks barefoot.", ""),
+    ("wearing a grey suit and black shoes", "A sunny beach", "The conqueror walks closer.", "")])
+def test_ayakkabi_olaydan_ve_cagdan_gelir(kahraman, dunya, olay, ayak):
+    """Diyojen provası (31 Aralık): İskender bir sahnede sandaletli, ötekinde çizmeliydi; ihtiyarın çıplak ayağı kuralı bütün filmde susturuyordu."""
+    yeni = ayakkabili(f"A thin man, {kahraman}. {dunya}. Second character: the conqueror, a young man, wearing a bronze breastplate and a short red cloak. {olay}")
+    assert (f"young man, wearing plain brown leather {ayak}, a bronze" in yeni) if ayak else "plain brown" not in yeni
