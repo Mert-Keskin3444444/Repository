@@ -1,7 +1,7 @@
 // Görüntü modeline giden metin tek okumada anlaşılır mı? Örnekler 31 Aralık 09:00 denemesinin (b5t229ac, "Kenan sel sularında") kendi metnidir.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { kirisikBelirmez, bosAlet, pisenHamur, gomuluTandir, tekYonluIsik, halDegisen, eldekiBoyu, kalasKoprusu, kucaktanUzanan, boynundaki, renkNotsuz, karayaCeken, birlikteTutan, ikiYerde, ayaklaEzen, SIG_IS, cocukYaninda, sigCukur, acilanYol, sigDere, yarimKalanIs, ayakkabili, eldeKullanilan, kalanSuru, suruSuren, kosanaYetisen, cekenHayvan, asiliEl, gorunmeyenYoldas, varilmayanYer, surenAtes, bosCikan, ucluKadraj, duzTas, ikiKezYanda, dolanEsya, tekBasina, kumesiz, sapindanTutan, tekKezOlcek, cocukKadraji, cozulenKosum, cuvalBezi, olmayanUcurum, olumsuzsuz, ucOzne, ustundenAlinan, ayagindaki, eldekiDurmaz, kaldirilanYuk, golgeKisi, kendiTasmasi, notsuz, havasizdaAcar, dostaVuran, kendiYani, adsizYavru, aletiElinde, boslukAdi, ustUcuElde, anlasilirSatiri, dogruKat, dusuncesiz, kayipEsya, kayissiz, kucaktaki, kurtarilmayan, olcusuz, renksiz, sadeEsya, sessiz, sozuBitir, suSeviyesi, tavanYukarida, tersineKurtaran, ulasilanEl, vurulanKarede, yerdekineSarilan, yeriDegisen, yerindekiAski } from "../video/telegram/anlasilir.js";
+import { duzelenEsya, fidanDestegi, kirisikBelirmez, bosAlet, pisenHamur, gomuluTandir, tekYonluIsik, halDegisen, eldekiBoyu, kalasKoprusu, kucaktanUzanan, boynundaki, renkNotsuz, karayaCeken, birlikteTutan, ikiYerde, ayaklaEzen, SIG_IS, cocukYaninda, sigCukur, acilanYol, sigDere, yarimKalanIs, ayakkabili, eldeKullanilan, kalanSuru, suruSuren, kosanaYetisen, cekenHayvan, asiliEl, gorunmeyenYoldas, varilmayanYer, surenAtes, bosCikan, ucluKadraj, duzTas, ikiKezYanda, dolanEsya, tekBasina, kumesiz, sapindanTutan, tekKezOlcek, cocukKadraji, cozulenKosum, cuvalBezi, olmayanUcurum, olumsuzsuz, ucOzne, ustundenAlinan, ayagindaki, eldekiDurmaz, kaldirilanYuk, golgeKisi, kendiTasmasi, notsuz, havasizdaAcar, dostaVuran, kendiYani, adsizYavru, aletiElinde, boslukAdi, ustUcuElde, anlasilirSatiri, dogruKat, dusuncesiz, kayipEsya, kayissiz, kucaktaki, kurtarilmayan, olcusuz, renksiz, sadeEsya, sessiz, sozuBitir, suSeviyesi, tavanYukarida, tersineKurtaran, ulasilanEl, vurulanKarede, yerdekineSarilan, yeriDegisen, yerindekiAski } from "../video/telegram/anlasilir.js";
 import { hamleCekirdegi, HAMLELER, karisikKonu, yakininYasi, YALIN_KONU } from "../video/telegram/konu.js";
 
 const ADAM = "A man in his mid-forties, lean and weathered, dark brown eyes, short graying hair, wearing a faded charcoal work shirt, dark denim trousers and scuffed brown leather work boots";
@@ -869,4 +869,20 @@ test("tandır filmi: içi olmayan alet boş olmaz, pişen hamur ekmektir, yere g
 test("kırışık klipte belirmez, zaten yüzdedir; duvarda beliren çizgi ve gözde beliren yaş kalır", () => {
   assert.equal(m(kirisikBelirmez(film("Fine lines of age appear around her eyes. Deep wrinkles slowly form on his weathered forehead."))), "Fine lines of age show around her eyes. Deep wrinkles show on his weathered forehead.");
   for (const x of ["Glowing lines appear on the wall.", "Tears appear in her eyes.", "Fine lines appear across the clay bowl.", "Lines form around the bakery."]) assert.equal(m(kirisikBelirmez(film(x))), x);
+});
+
+test("düzelen eşyanın eğikliği dünyada değil sahnededir; fidanı tutan sopa dibinde dik durur (132. deneme)", () => {
+  const D = "A windswept garden with damp dark soil. The sapling stands in the center, leaning precariously. The wooden stake lies on the left, a stone wall stands on the right.";
+  const uc = (a, b, c, dunya = D) => ({ dunya, sahneler: [a, b, c].map((prompt) => ({ prompt, yer: "" })) });
+  const x = duzelenEsya(uc("She kneels on the soil. The sapling bends sharply under a gust.", "She leans in closer. Her hands tremble.", "She ties the yarn. The sapling stands upright and steady."));
+  assert.match(x.dunya, /The sapling stands in the center\. The wooden stake/);
+  assert.equal(x.sahneler[0].prompt, "She kneels on the soil. The sapling bends sharply under a gust.");
+  assert.equal(x.sahneler[1].prompt, "She leans in closer. The sapling is leaning precariously. Her hands tremble.");
+  assert.doesNotMatch(x.sahneler[2].prompt, /leaning/);
+  // Düzelmeyen, düzelmeyeceği söylenen ya da başka şeyi düzelen sahnede dünya olduğu gibi kalır.
+  for (const c of ["She sits down beside the sapling.", "She stands upright beside the sapling.", "The sapling is not steady yet.", "The sapling is still leaning, held steady by her hand."]) { const p = uc("She kneels.", "She leans in.", c); assert.equal(duzelenEsya(p), p, c); }
+  const K = "Kadın bahçıvan rüzgârda eğilen fidanı kalın bir sopaya yün iplikle bağlar";
+  assert.equal(fidanDestegi(uc("a", "b", "c"), K).dunya, "A windswept garden with damp dark soil. The waist-high sapling stands in the center, leaning precariously. A thick wooden stake stands upright in the soil right beside the sapling, a stone wall stands on the right.");
+  assert.match(fidanDestegi(uc("a", "b", "c", "A garden. An old wooden shed stands on the right, a thin chest-high sapling stands on the left."), K).dunya, /a thin chest-high sapling stands/);
+  for (const [d, konu] of [[D, "Bahçıvan fidanı söküp yeni yerine diker"], [D, undefined], ["A garden with a tall oak. The wooden stake lies on the left.", K]]) assert.equal(fidanDestegi(uc("a", "b", "c", d), konu).dunya, d);
 });
