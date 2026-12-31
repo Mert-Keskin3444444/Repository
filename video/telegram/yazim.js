@@ -97,7 +97,7 @@ export const duzgunYaz = (metin, konusma = true) => {
   if (typeof metin !== "string" || !metin || /[çğışöüâîûÇĞİŞÖÜ]/.test(metin) || YABANCI.test(metin)) return typeof metin === "string" ? duz : metin;
   let bilinen = 0, hepsi = 0;
   const y = duz.replace(/[A-Za-zçğıöşüÇĞİÖŞÜ]+/g, (w) => {
-    const k = w.replace(/I/g, "i").toLowerCase(), d = /^[a-z]+$/.test(k) && k.length > 1 ? sozcuk(k) : k;
+    const k = w.replace(/I/g, "i").toLowerCase(), d = /^[a-z]+$/.test(k) && k.length > 1 && k.length < 40 ? sozcuk(k) : k;
     hepsi++;
     if (d) bilinen++;
     const s = d || k;
