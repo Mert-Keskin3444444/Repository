@@ -445,7 +445,8 @@ test("tek gözlü insanın gözü yüzünün ortasına yazılmaz; kucaklanan ça
   const yaz = (karakter, ilk = "He hugs the brass bell against his chest, back bending", konu = "Tek gözlü yaşlı kaptan torununu çanla arar") => olc({ ...paket({ karakter, nesne: CAN }), sahneler: [ilk, "He squeezes the brass bell between both forearms, eyes narrowed", "He ties the wet rope around the brass bell, jaw tight"]
     .map((x) => ({ yer: "", ara: "", seslendirme: "Yaşlı kaptan sisin içinde durmadan çanı çaldı!", prompt: `${x}. Close-up of the face, focusing on his single amber eye.` })) }, "sinematik", konu);
   const a = yaz(KAPTAN("one single amber eye in the middle of his face, a dark leather eye patch over the left eye"));
-  assert.ok(a.sahneler.every((x) => /, an amber right eye, /.test(x.prompt) && /focusing on his amber eye/.test(x.prompt)) && !/middle of his face/.test(a.metin), a.metin);
+  // Son sahnede ipi bağlayan eller kadraja girer (31 Aralık): çekim gözü değil işi gösterir.
+  assert.ok(a.sahneler.every((x, i) => /, an amber right eye, /.test(x.prompt) && (i === 2 ? /both hands in the frame/ : /focusing on his amber eye/).test(x.prompt)) && !/middle of his face|single amber eye/.test(a.metin), a.metin);
   assert.match(yaz(KAPTAN("one good amber eye"), undefined, "Yaşlı kaptan torununu çanla arar").metin, /an amber right eye, a dark leather eye patch over the left eye/);
   assert.match(yaz(KAPTAN("one amber eye"), undefined, "Yaşlı kaptan torununu çanla arar").metin, /tall and weathered, one amber eye, /);
   assert.match(yaz(KAPTAN("one amber eye")).metin, /an amber right eye, a dark leather eye patch over the left eye/);
@@ -1159,4 +1160,17 @@ test("elle yapılan iş: yüz çekimi iki eli de alır, çocuk ayakkabısı ikin
   assert.ok(film([`He sews the shoe while the boy's shoes splash in the puddle${KUYRUK}`, `He pulls the thread${KUYRUK}`, `He rests the shoe on the table${KUYRUK}`]).kusurlar.includes("ikinci kişi var ama ikinci alanında tarifi yok"));
   assert.match(film([`He sews the shoe${KUYRUK}`, `He stares at the shoe${KUYRUK}`, `He sews the shoe${KUYRUK}`]).sahneler[1].prompt, /Close-up of the face, 50mm lens/);
   assert.doesNotMatch(film([`He sews the shoe${KUYRUK}`, `He sews the coat${KUYRUK}`, `He sews the shoe${KUYRUK}`], "Inside the narrow attic").sahneler[1].prompt, /Interior of a dim cobbler workshop/);
+});
+
+test("yüz çekimi işi ve yanındakini kesmez: eğilip çalışanın elleri, büyük işte bütün iş, dokunulan ya da yanında duran kişi kadrajdadır", () => {
+  const COCUK = { ad: "the little boy", tarif: "a 6-year-old boy, messy dark hair, pale face, wearing a faded blue cotton shirt and grey linen shorts" }, KOPEK = { ad: "the dog", tarif: "a small brown dog with short fur and a white chest" };
+  const orta = (is, ikinci = null, kamera = "Close-up of the face, 50mm lens, handheld movement") => olc({ ...paket({ dunya: "Interior of a rustic stone cottage, earthen floor. The wooden table stands on the right, the hearth lies on the left. Warm lamp light.", ikinci }), sahneler: ["He walks into the cottage, snow on his shoulders", is, "He sits down by the hearth, shoulders sinking"].map((x, i) => ({ yer: "", ara: "", seslendirme: paket().sahneler[i].seslendirme, prompt: `${x}. His brow furrows. ${i === 1 ? kamera : "Medium wide shot, 50mm lens"}` })) }, "duygu", "Yorgun bir öğretmen küçük çocuğa bakar").sahneler[1].prompt;
+  assert.match(orta("He leans over the tilted chair, wrapping the leather strip around the fractured leg", null, "Three-quarter front tracking shot showing the whole face, 50mm lens"), /Three-quarter front medium shot showing the whole face and both hands in the frame/);
+  assert.match(orta("He kneels on the earthen floor, pressing the dough against the wall of the oven", null, "Three-quarter front tracking shot showing the whole face, 50mm lens"), /Three-quarter front medium wide shot showing the whole face and both hands in the frame/);
+  assert.match(orta("He pulls the leather strip tighter, jaw set"), /Close-up shot, the whole face and both hands in the frame/);
+  assert.match(orta("He leans toward the sleeping little boy, watching his slow breathing", COCUK), /Waist-up medium shot, both faces in the frame, 50mm lens/);
+  assert.match(orta("He halts abruptly, the little boy sitting close beside him", COCUK), /Waist-up medium shot, both faces in the frame/);
+  assert.match(orta("He wraps his old coat around the dog, breath shaking", KOPEK), /Waist-up medium shot, 50mm lens/);
+  // Uzaktan bakılan ve yalnız düşünülen kişide, konuşmayan yüzde yakın çekim kalır.
+  for (const [x, k] of [["He stares toward the little boy on the far side of the river", COCUK], ["He listens to the wind, eyes wide", null], ["He watches the dog through the window", KOPEK]]) assert.match(orta(x, k), /Close-up of the face, 50mm lens/, x);
 });

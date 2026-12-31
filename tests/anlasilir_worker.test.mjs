@@ -1,7 +1,7 @@
 // Görüntü modeline giden metin tek okumada anlaşılır mı? Örnekler 31 Aralık 09:00 denemesinin (b5t229ac, "Kenan sel sularında") kendi metnidir.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { tekYonluIsik, halDegisen, eldekiBoyu, kalasKoprusu, kucaktanUzanan, boynundaki, renkNotsuz, karayaCeken, birlikteTutan, ikiYerde, ayaklaEzen, SIG_IS, cocukYaninda, sigCukur, acilanYol, sigDere, yarimKalanIs, ayakkabili, eldeKullanilan, kalanSuru, suruSuren, kosanaYetisen, cekenHayvan, asiliEl, gorunmeyenYoldas, varilmayanYer, surenAtes, bosCikan, ucluKadraj, duzTas, ikiKezYanda, dolanEsya, tekBasina, kumesiz, sapindanTutan, tekKezOlcek, cocukKadraji, cozulenKosum, cuvalBezi, olmayanUcurum, olumsuzsuz, ucOzne, ustundenAlinan, ayagindaki, eldekiDurmaz, kaldirilanYuk, golgeKisi, kendiTasmasi, notsuz, havasizdaAcar, dostaVuran, kendiYani, adsizYavru, aletiElinde, boslukAdi, ustUcuElde, anlasilirSatiri, dogruKat, dusuncesiz, kayipEsya, kayissiz, kucaktaki, kurtarilmayan, olcusuz, renksiz, sadeEsya, sessiz, sozuBitir, suSeviyesi, tavanYukarida, tersineKurtaran, ulasilanEl, vurulanKarede, yerdekineSarilan, yeriDegisen, yerindekiAski } from "../video/telegram/anlasilir.js";
+import { bosAlet, pisenHamur, gomuluTandir, tekYonluIsik, halDegisen, eldekiBoyu, kalasKoprusu, kucaktanUzanan, boynundaki, renkNotsuz, karayaCeken, birlikteTutan, ikiYerde, ayaklaEzen, SIG_IS, cocukYaninda, sigCukur, acilanYol, sigDere, yarimKalanIs, ayakkabili, eldeKullanilan, kalanSuru, suruSuren, kosanaYetisen, cekenHayvan, asiliEl, gorunmeyenYoldas, varilmayanYer, surenAtes, bosCikan, ucluKadraj, duzTas, ikiKezYanda, dolanEsya, tekBasina, kumesiz, sapindanTutan, tekKezOlcek, cocukKadraji, cozulenKosum, cuvalBezi, olmayanUcurum, olumsuzsuz, ucOzne, ustundenAlinan, ayagindaki, eldekiDurmaz, kaldirilanYuk, golgeKisi, kendiTasmasi, notsuz, havasizdaAcar, dostaVuran, kendiYani, adsizYavru, aletiElinde, boslukAdi, ustUcuElde, anlasilirSatiri, dogruKat, dusuncesiz, kayipEsya, kayissiz, kucaktaki, kurtarilmayan, olcusuz, renksiz, sadeEsya, sessiz, sozuBitir, suSeviyesi, tavanYukarida, tersineKurtaran, ulasilanEl, vurulanKarede, yerdekineSarilan, yeriDegisen, yerindekiAski } from "../video/telegram/anlasilir.js";
 import { hamleCekirdegi, HAMLELER, karisikKonu, yakininYasi, YALIN_KONU } from "../video/telegram/konu.js";
 
 const ADAM = "A man in his mid-forties, lean and weathered, dark brown eyes, short graying hair, wearing a faded charcoal work shirt, dark denim trousers and scuffed brown leather work boots";
@@ -847,4 +847,19 @@ test("ana eşyanın değişen hâli tarifinde kalmaz: kuruyan deri, yamanan uçu
   const b = Date.now();
   for (const x of ["dry strip ", "the strip is now ", "with a long jagged "]) f("the wet strip", `a wet strip ${x.repeat(3000)}`, x.repeat(3000), x.repeat(3000), "The dry strip holds.");
   assert.ok(Date.now() - b < 1500, `${Date.now() - b} ms`);
+});
+
+test("tandır filmi: içi olmayan alet boş olmaz, pişen hamur ekmektir, yere gömülü tandır ayakta durmaz", () => {
+  const B = bosAlet(film("The empty bread knife glints on the table. An empty iron key hangs on the wall.", { dunya: "A cottage. The empty bread knife lies on the wooden table", nesne: { ad: "the empty bread knife", tarif: "an empty knife with a dark handle" } }));
+  assert.deepEqual([m(B), B.dunya, B.nesne.ad, B.nesne.tarif], ["The bread knife glints on the table. An iron key hangs on the wall.", "A cottage. The bread knife lies on the wooden table", "the bread knife", "a knife with a dark handle"]);
+  for (const x of ["The empty bowl sits on the table.", "He opens the empty needle case.", "An empty stone courtyard.", "The empty knife sheath hangs on his belt.", "The street is empty."]) assert.equal(m(bosAlet(film(x))), x);
+  assert.equal(m(pisenHamur(film("He hands the piece of cooked dough to the boy. Steam rises from the golden dough beside the raw dough."))), "He hands the piece of flatbread to the boy. Steam rises from the golden bread beside the raw dough.");
+  assert.equal(m(pisenHamur(film("He kneads the dough on the table."))), "He kneads the dough on the table.");
+  const K = "Yorgun bir öğretmen son unuyla yoğurduğu hamuru kızgın tandırın duvarına yapıştırır", D = "A stone cottage. The tandoor stands on the right, the hearth lies on the left.";
+  assert.equal(gomuluTandir(film("He kneels.", { dunya: D }), K).dunya, "A stone cottage. The round clay tandoor, sunk into the floor with its glowing mouth facing up, lies on the right, the hearth lies on the left.");
+  for (const [d, konu] of [[D, "Usta tandırı sokağa taşır"], ["A cottage. The tandoor, sunk into the floor, stands on the right.", K], ["A cottage with a stone oven on the right.", K], [D, undefined]]) assert.equal(gomuluTandir(film("He kneels.", { dunya: d }), konu).dunya, d);
+  for (const f of [bosAlet, pisenHamur, gomuluTandir]) assert.deepEqual(f({ sahneler: [] }), { sahneler: [] });
+  const b = Date.now();
+  for (const x of ["empty iron ", "an empty ", "cooked dough ", "the old hot tandoor "]) { bosAlet(film(x.repeat(4000))); pisenHamur(film(x.repeat(4000))); gomuluTandir(film("He.", { dunya: x.repeat(4000) }), `tandır ${"hamuru ".repeat(4000)}`); }
+  assert.ok(Date.now() - b < 1000, `${Date.now() - b} ms`);
 });
