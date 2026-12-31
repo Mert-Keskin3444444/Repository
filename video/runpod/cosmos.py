@@ -7,14 +7,17 @@ adımlarda aynı sonucu verir; çizen yarım ondan yalnız anahtar ve değerleri
 
 Şimdilik yalnız yan yana deneme içindir, video bununla çizilmez: ekibin deneme videosunun kareleri ve Kandinsky klipleri saklanır (sakla), video
 yayına ve arşive gidince daemon aynı podda "python3 cosmos.py <iş no>" koşar: aynı klipleri Cosmos3 de çizer, bir kez. Her an öldürülebilir: yarım
-indirme kaldığı yerden sürer, çizim sonraki denemede baştan yapılır. MERT_COSMOS=0 kapatır.
+indirme kaldığı yerden sürer, çizim sonraki denemede baştan yapılır. Bütün koşuların toplamı 60 dakikayı geçmez, aynı adım art arda iki kez düşerse
+bir daha denenmez. MERT_COSMOS=0 kapatır.
   indir                                      ağırlıklar (129 GB, bir kez; yer yoksa inmez)
   ciz --klasor k [--boy 480x832,720x1280]    klasördeki isler.json'dan klipleri çizer, arşive bırakır
-İkisi de Kandinsky'nin ortamında koşar (otonom_kandinsky.DIZIN), oraya hiçbir şey kurmaz.
+  sil                                        ağırlıkları diskten siler; kendiliğinden koşmaz (VAZGECILDI)
+İlk ikisi Kandinsky'nin ortamında koşar (otonom_kandinsky.DIZIN), oraya hiçbir şey kurmaz.
 """
 from __future__ import annotations
 
 import argparse
+import contextlib
 import functools
 import glob
 import hashlib
@@ -24,6 +27,7 @@ import re
 import shutil
 import subprocess
 import sys
+import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -44,6 +48,8 @@ DENEY = "/workspace/deney/cosmos"
 CIKTI = os.environ.get("MERT_OUT_DIR", "/workspace/outputs")
 BOYLAR, EN_COK = "480x832,720x1280", 4      # yayıncı 480p'yi önerir, 720p'yi de kabul eder; denenen klip
 SURE_SN, CIZIM_SN = 2340, 1200  # daemon 40 dakikada öldürür; çizime en az 20 dakika kalmadıysa başlanmaz, sonraki denemede yalnız çizilir
+TAVAN_SN, NABIZ_SN = 3600, 20   # bütün denemelerin toplamı en çok bir saat: Mert'e sorulan 5 doların altında
+VAZGECILDI = False              # Cosmos seçilmezse True yapılır: sonraki denemede daemon'un çağrısı 129 GB'ı siler (poda elle girilmez)
 
 _METIN = re.compile(r"\.(?:self_attn\.(?:to_q|to_k|to_v|to_out|norm_q|norm_k|k_norm_und_for_gen)|mlp|input_layernorm|post_attention_layernorm)\.")
 
@@ -59,8 +65,12 @@ def _indi() -> bool:
         return False
 
 
+def _depo() -> str:
+    return os.path.join(EV, "hub", "models--" + MODEL.replace("/", "--"))
+
+
 def _yer() -> str:
-    return os.path.join(EV, "hub", "models--" + MODEL.replace("/", "--"), "snapshots", SURUM)
+    return os.path.join(_depo(), "snapshots", SURUM)
 
 
 def indir() -> str:
@@ -69,7 +79,7 @@ def indir() -> str:
         return ""
     os.makedirs(EV, exist_ok=True)
     bos = shutil.disk_usage(EV).free / 1e9
-    yarim = glob.glob(os.path.join(EV, "hub", "models--" + MODEL.replace("/", "--"), "blobs", "*"))
+    yarim = glob.glob(os.path.join(_depo(), "blobs", "*"))
     if bos < YER_GB - sum(map(os.path.getsize, yarim)) / 1e9:
         return f"diskte yer yok: {bos:.0f} GB boş, {YER_GB} GB gerekli"
     from huggingface_hub import snapshot_download
@@ -127,22 +137,79 @@ def _kos(komut: list[str], sure: float, ortam: dict) -> int:
         return 1
 
 
+def _sayac() -> dict:
+    """Şimdiye kadarki koşular: toplam süre, son düşen adım ve art arda kaç kez düştüğü."""
+    try:
+        return {"sn": 0.0, "adim": "", "dusen": 0, **json.loads(Path(DENEY, "sure").read_text(encoding="utf-8"))}
+    except FileNotFoundError:
+        return {"sn": 0.0, "adim": "", "dusen": 0}
+    except (OSError, ValueError):
+        return {"sn": TAVAN_SN, "adim": "", "dusen": 0}         # ne harcandığı bilinmiyorsa harcanmaz
+
+
+def _sayaci_yaz(sayac: dict) -> None:
+    yol = Path(DENEY, "sure")
+    yol.with_suffix(".yeni").write_text(json.dumps(sayac), encoding="utf-8")
+    os.replace(yol.with_suffix(".yeni"), yol)
+
+
+def _bitir(neden: str) -> None:
+    Path(DENEY, "bitti").write_text(neden, encoding="utf-8")
+    print(f"[cosmos] yan yana deneme kapandı: {neden}", flush=True)
+
+
+def sil() -> int:
+    """Ağırlıkları ve ayrılan klipleri siler, denemeyi kapatır."""
+    os.makedirs(DENEY, exist_ok=True)
+    gb = sum(y.stat().st_size for y in Path(_depo(), "blobs").glob("*")) / 1e9
+    Path(_isaret()).unlink(missing_ok=True)
+    shutil.rmtree(_depo(), ignore_errors=True)
+    shutil.rmtree(os.path.join(DENEY, "son"), ignore_errors=True)
+    _bitir(f"Cosmos seçilmedi, {gb:.0f} GB silindi")
+    return 0
+
+
 def yan_yana(is_no: str, kos=_kos) -> int:
     """Son deneme videosunun kareleri ve metinleriyle Cosmos3 de çizer. Yazdığı her satır işin günlüğüyle arşive gider."""
+    if VAZGECILDI:
+        return sil() if os.path.exists(_depo()) else 0
     yer = os.path.join(DENEY, "son")
     if not acik() or not os.path.exists(os.path.join(yer, "isler.json")) or not os.path.exists(kandinsky.python()):
         return 0
-    print(f"[cosmos] yan yana deneme, iş {is_no}", flush=True)
-    son = time.monotonic() + SURE_SN
-    rc = 0 if _indi() else kos(_komut("indir"), SURE_SN, {**ORTAM, "HF_HUB_OFFLINE": "0"})
-    if rc == 0 and (kalan := son - time.monotonic()) < CIZIM_SN:
-        print(f"[cosmos] ağırlıklar indi, çizime {kalan / 60:.0f} dakika kaldı: sonraki denemede çizilecek", flush=True)
+    sayac, bas = _sayac(), time.monotonic()
+    sinir = min(SURE_SN, TAVAN_SN - sayac["sn"])
+    if sinir <= CIZIM_SN + 60:
+        _bitir(f"şimdiye kadar {sayac['sn'] / 60:.0f} dakika harcandı, tavan {TAVAN_SN // 60}")
         return 0
-    if rc == 0:
-        rc = kos(_komut("ciz", "--klasor", yer), son - time.monotonic(), {**ORTAM, "HF_HUB_OFFLINE": "1"})
-        if rc == 0:
-            Path(DENEY, "bitti").write_text(SURUM, encoding="utf-8")
-    print(f"[cosmos] yan yana deneme bitti: rc={rc}", flush=True)
+    print(f"[cosmos] yan yana deneme, iş {is_no}, önceki koşular {sayac['sn'] / 60:.0f} dakika", flush=True)
+    dur, gecen = threading.Event(), lambda: time.monotonic() - bas
+    kalan = lambda: sinir - gecen()  # noqa: E731
+    _sayaci_yaz({**sayac, "sn": sayac["sn"] + NABIZ_SN})        # yazılamıyorsa hiç koşmaz
+
+    def say():                  # daemon SIGKILL ile öldürür: o ana kadarki süre dosyada kalsın
+        while not dur.wait(NABIZ_SN):
+            with contextlib.suppress(OSError):
+                _sayaci_yaz({**sayac, "sn": sayac["sn"] + gecen() + NABIZ_SN})
+    sayan = threading.Thread(target=say, daemon=True)
+    sayan.start()
+    rc, adim = 0, ""
+    try:
+        if not _indi():
+            adim, rc = "indir", kos(_komut("indir"), sinir, {**ORTAM, "HF_HUB_OFFLINE": "0"})
+        if rc == 0 and kalan() < CIZIM_SN:
+            print(f"[cosmos] ağırlıklar indi, çizime {kalan() / 60:.0f} dakika kaldı: sonraki denemede çizilecek", flush=True)
+        elif rc == 0:
+            adim, rc = "ciz", kos(_komut("ciz", "--klasor", yer), kalan(), {**ORTAM, "HF_HUB_OFFLINE": "1"})
+            if rc == 0:
+                _bitir("klipler çizildi")
+    finally:
+        dur.set()
+        sayan.join()
+    dusen = 0 if rc == 0 else sayac["dusen"] + 1 if adim == sayac["adim"] else 1
+    _sayaci_yaz({"sn": sayac["sn"] + gecen(), "adim": adim if rc else "", "dusen": dusen})
+    if dusen >= 2:
+        _bitir(f"{adim} adımı art arda {dusen} kez düştü")
+    print(f"[cosmos] bu koşu {gecen() / 60:.1f} dakika, rc={rc}", flush=True)
     return rc
 
 
@@ -443,7 +510,7 @@ def dene(klasor: str, boylar: list[str]) -> list[str]:
 
 def main() -> int:
     p = argparse.ArgumentParser()
-    p.add_argument("adim", help="indir, ciz ya da yan yana denemenin iş numarası")
+    p.add_argument("adim", help="indir, ciz, sil ya da yan yana denemenin iş numarası")
     p.add_argument("--klasor")
     p.add_argument("--boy", default=BOYLAR)
     a = p.parse_args()
@@ -451,6 +518,8 @@ def main() -> int:
         neden = indir()
         print(f"[cosmos] {'inmedi: ' + neden if neden else 'ağırlıklar hazır'}", flush=True)
         return 1 if neden else 0
+    if a.adim == "sil":
+        return sil()
     if a.adim != "ciz":
         return yan_yana(a.adim)
     print("ÖZET:", *map(os.path.basename, dene(a.klasor, a.boy.split(","))), flush=True)
