@@ -342,7 +342,7 @@ test("bütün sahneler başka yerdeyse yerini adıyla anan final kalır, kırda 
 test("yerin iki sıfatı arasındaki virgül adını bölmez: aynı atölye ayrı yer sayılmaz", () => {
   const ATOLYE = "Interior of a dim, rustic sewing atelier with heavy oak beams and stone floors. The wooden workbench stands on the left, the tall arched window stands on the right. A stormy night rages outside, warm orange candlelight on the walls";
   const yaz = (yer, dunya = ATOLYE) => olc({ ...paket({ dunya }), sahneler: ["He pulls the heavy cloth around his chest, shoulders straining", "He crawls across the cold floor, dragging the cloth behind him", "He lifts the cloth over the small flame, arms shaking"]
-    .map((x) => ({ yer, ara: "", seslendirme: "Terzi mumu korumak için kumaşa sarındı ve yürüdü!", prompt: `${x}. Dust drifts past his face. Waist-up medium tracking shot, 35mm lens.` })) }, "sinematik", "Terzi fırtınada mumu korur").sahneler.map((x) => /tall arched window stands on the right|round well mouth/.test(x.prompt));
+    .map((x) => ({ yer, ara: "", seslendirme: "Terzi mumu korumak için kumaşa sarındı ve yürüdü!", prompt: `${x}. Dust drifts past his face. Waist-up medium tracking shot, 35mm lens.` })) }, "sinematik", "Terzi fırtınada mumu korur").sahneler.map((x) => /tall arched window is on the right|round well mouth/.test(x.prompt));
   assert.deepEqual(yaz("Inside the dim, rustic sewing atelier"), [true, true, true]);
   assert.deepEqual(yaz("Inside the dimly lit, rustic sewing atelier"), [true, true, true]);
   assert.deepEqual(yaz("Inside the dry, stone well", "Interior of a dry, narrow stone well with a round well mouth high above, pale daylight on the damp walls, moss and grey stones"), [true, true, true]);
@@ -1231,4 +1231,19 @@ test("üç sahnesi de aynı geniş çekim olan filmde eldeki iş yakına gelir; 
   assert.equal(film(["He pulls the thick leather strap through the narrow gap between the door and the frame, his muscles tensing. His brow furrows", AGIR, KAPI]), "BGG");
   // Yaklaşınca işi ya da gelen kişiyi kesecek sahnede film olduğu gibi kalır.
   for (const [x, k] of [["He drops the leather strap beside the heavy door. His brow furrows", null], ["He pulls the strap through the gap between the door and the cold ground. His brow furrows", null], ["He pulls the thick leather strap through the narrow gap between the door and the frame. His brow furrows as the neighbor waits", KOMSU], ["He kneels by the heavy door, pulling the thick leather strap through the narrow gap between the door and the frame. His brow furrows", null]]) assert.equal(film([AGIR, x, KAPI], k), "GGG", x);
+});
+
+test("ana eşya sahnede anlatılıyorsa yüz çekiminde kesilmez; sürünenin kamerası emekleme hızında gider", () => {
+  const KOLYE = { ad: "the silver necklace", tarif: "a thin tarnished silver necklace with a small oval pendant" }, FICI = { ad: "the massive wooden barrel", tarif: "a massive oak barrel with rusted iron hoops" };
+  const orta = (is, nesne, kamera = "The rain falls hard", karakter = ADAM) => olc({ ...paket({ nesne, karakter }), sahneler: ["He walks along the shore, shoulders hunched", is, "He sits down on the stones, shoulders sinking"].map((x, i) => ({ yer: "", ara: "", seslendirme: paket().sahneler[i].seslendirme, prompt: `${x}. ${i === 1 ? kamera : "The rain falls hard"}` })) }, "sinematik", "Balıkçı kolyeyi bulur").sahneler[1].prompt;
+  // 66. deneme: kolyeyi bulan adamın yalnız yüzü çekiliyordu.
+  assert.match(orta("He pauses, eyes widening as he notices the silver necklace caught in his fingers", KOLYE), /Waist-up medium shot, eye-level, gentle push-in, the whole face and both hands in the frame/);
+  assert.match(orta("He pauses, eyes widening as he notices the silver necklace in his hands", KOLYE, "Close-up of the face, 50mm lens"), /Waist-up medium shot, 50mm lens, the whole face and both hands in the frame/);
+  // Yerde duran küçük eşya ve devrilen fıçı bel üstüne sığmaz.
+  assert.match(orta("He pauses, eyes widening as he notices the silver necklace on the wet stones", KOLYE), /Medium wide shot, eye-level, gentle push-in, the whole face and both hands in the frame/);
+  assert.match(orta("He gasps for air as the massive wooden barrel tilts toward the right", FICI), /Medium wide shot/);
+  // Eşya sahnede geçmiyorsa ya da yalnız bakışın gittiği yerse yüz kalır.
+  for (const x of ["He stares into the rain, eyes wide", "He freezes, eyes fixed on the silver necklace"]) assert.match(orta(x, KOLYE), /Close-up of the face/, x);
+  assert.match(orta("He crawls forward on the cold stones, eyes wide", null), /at crawling speed/);
+  assert.match(orta("He walks forward along the cold stones, eyes wide", null), /at walking speed/);
 });

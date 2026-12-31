@@ -1,7 +1,7 @@
 // Görüntü modeline giden metin tek okumada anlaşılır mı? Örnekler 31 Aralık 09:00 denemesinin (b5t229ac, "Kenan sel sularında") kendi metnidir.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { sudanKurtarilan, tepkiyiYaz, davulDerisi, yerindeGeren, kalpSozu, benzetmesiz, soyutHedef, adsizEsya, adsizHayvan, orulenDal, kapananDelik, kendindenKalan, yerindenKalkan, tokmakla, ipKalinligi, yanlariUyan, gorunmeyenYakin, catlaktakiCanli, havalanan, ucurtmaIpi, dururkenVerir, dizindekiIs, kendiKumasi, tersHediye, kokusuz, golgeliYan, duzelenEsya, fidanDestegi, kirisikBelirmez, bosAlet, pisenHamur, gomuluTandir, tekYonluIsik, halDegisen, eldekiBoyu, kalasKoprusu, kucaktanUzanan, boynundaki, renkNotsuz, karayaCeken, birlikteTutan, ikiYerde, ayaklaEzen, SIG_IS, cocukYaninda, sigCukur, acilanYol, sigDere, yarimKalanIs, ayakkabili, eldeKullanilan, kalanSuru, suruSuren, kosanaYetisen, cekenHayvan, asiliEl, gorunmeyenYoldas, varilmayanYer, surenAtes, bosCikan, ucluKadraj, duzTas, ikiKezYanda, dolanEsya, tekBasina, kumesiz, sapindanTutan, tekKezOlcek, cocukKadraji, cozulenKosum, cuvalBezi, olmayanUcurum, olumsuzsuz, ucOzne, ustundenAlinan, ayagindaki, eldekiDurmaz, kaldirilanYuk, golgeKisi, kendiTasmasi, notsuz, havasizdaAcar, dostaVuran, kendiYani, adsizYavru, aletiElinde, boslukAdi, ustUcuElde, anlasilirSatiri, dogruKat, dusuncesiz, kayipEsya, kayissiz, kucaktaki, kurtarilmayan, olcusuz, renksiz, sadeEsya, sessiz, sozuBitir, suSeviyesi, tavanYukarida, tersineKurtaran, ulasilanEl, vurulanKarede, yerdekineSarilan, yeriDegisen, yerindekiAski } from "../video/telegram/anlasilir.js";
+import { sudanKurtarilan, tepkiyiYaz, davulDerisi, yerindeGeren, kalpSozu, benzetmesiz, soyutHedef, adsizEsya, adsizHayvan, orulenDal, kapananDelik, gizliGoz, gorusAcik, kirilanDunya, gorunmeyenVarlik, kendindenKalan, yerindenKalkan, tokmakla, ipKalinligi, yanlariUyan, gorunmeyenYakin, catlaktakiCanli, havalanan, ucurtmaIpi, dururkenVerir, dizindekiIs, kendiKumasi, tersHediye, kokusuz, golgeliYan, duzelenEsya, fidanDestegi, kirisikBelirmez, bosAlet, pisenHamur, gomuluTandir, tekYonluIsik, halDegisen, eldekiBoyu, kalasKoprusu, kucaktanUzanan, boynundaki, renkNotsuz, karayaCeken, birlikteTutan, ikiYerde, ayaklaEzen, SIG_IS, cocukYaninda, sigCukur, acilanYol, sigDere, yarimKalanIs, ayakkabili, eldeKullanilan, kalanSuru, suruSuren, kosanaYetisen, cekenHayvan, asiliEl, gorunmeyenYoldas, varilmayanYer, surenAtes, bosCikan, ucluKadraj, duzTas, ikiKezYanda, dolanEsya, tekBasina, kumesiz, sapindanTutan, tekKezOlcek, cocukKadraji, cozulenKosum, cuvalBezi, olmayanUcurum, olumsuzsuz, ucOzne, ustundenAlinan, ayagindaki, eldekiDurmaz, kaldirilanYuk, golgeKisi, kendiTasmasi, notsuz, havasizdaAcar, dostaVuran, kendiYani, adsizYavru, aletiElinde, boslukAdi, ustUcuElde, anlasilirSatiri, dogruKat, dusuncesiz, kayipEsya, kayissiz, kucaktaki, kurtarilmayan, olcusuz, renksiz, sadeEsya, sessiz, sozuBitir, suSeviyesi, tavanYukarida, tersineKurtaran, ulasilanEl, vurulanKarede, yerdekineSarilan, yeriDegisen, yerindekiAski } from "../video/telegram/anlasilir.js";
 import { hamleCekirdegi, HAMLELER, karisikKonu, yakininYasi, YALIN_KONU } from "../video/telegram/konu.js";
 
 const ADAM = "A man in his mid-forties, lean and weathered, dark brown eyes, short graying hair, wearing a faded charcoal work shirt, dark denim trousers and scuffed brown leather work boots";
@@ -1081,4 +1081,24 @@ test("denizde yaşayan hayvan dalgadan kurtarılıp karaya alınmaz (141. deneme
   const K = "Kadın balıkçı yırtılan balık ağını tahta mekikle düğüm düğüm örer", O = "Ağın düğümleri tamamlanınca, kadın ağın içindeki küçük deniz kaplumbağasını nazikçe tutarak dalgaların arasından güvenle kıyıya çeker.";
   assert.equal(sudanKurtarilan(K, [O]), O);
   for (const [k, x] of [["Balıkçı, deniz kaplumbağasını ağdan kurtarır", O], [K, "Kadın kaplumbağayı ağdan çözüp denize geri bırakır."], [K, "Kadın yavru köpeği dalgaların arasından kıyıya çeker."], [K, "Kadın balık ağını kıyıya çeker."], [K, "Kadın dalgaların arasından ağını kıyıya çeker."], [K, "Kaplumbağa ağır ağır kıyıya çıkar."], [K, undefined]]) assert.equal(sudanKurtarilan(k, [x]), "", x);
+});
+
+test("elle yazılan konular: gizli göz sahibini söylemez, kırılacak cam baştan kırık değildir, konunun varlığı görünür", () => {
+  const film = (...x) => ({ dunya: "A dusty street. The broken window lies on the left, the old house stands on the right.", sahneler: x.map((prompt) => ({ prompt })) });
+  // 82. deneme: son sahnede çıkan kedi ilk sahnede tarifiyle çiziliyordu.
+  const goz = gizliGoz(film("He walks into the dark. A small pair of glowing amber cat eyes peeks from a corner.", "The cat drags the bowl, its glowing cat eyes on him."));
+  assert.equal(goz.sahneler[0].prompt, "He walks into the dark. A small pair of glowing amber eyes peeks from a corner.");
+  assert.match(goz.sahneler[1].prompt, /cat eyes/);
+  assert.match(gizliGoz(film("The cat sits up. Its glowing cat eyes follow him.", "He runs.")).sahneler[0].prompt, /cat eyes/);
+  assert.equal(gorusAcik(film("Thick smoke billows behind him, obscuring the view.")).sahneler[0].prompt, "Thick smoke billows behind him.");
+  assert.equal(gorusAcik(film("The fog hides the bridge, blocking the road.")).sahneler[0].prompt, "The fog hides the bridge, blocking the road.");
+  // 84. deneme: topun kıracağı cam dünyada zaten kırıktı.
+  assert.match(kirilanDunya(film("The bat hits the ball. Shards of glass explode outward.", "He stares at the broken glass.")).dunya, /The window is on the left/);
+  assert.match(kirilanDunya(film("The bat hits the ball. Shards of glass explode outward.", "He runs away.")).dunya, /The broken window lies/); // sonra söylenmiyorsa cam yeniden sağlam çizilirdi
+  assert.match(kirilanDunya(film("He sweeps the floor.", "He picks up a shard.")).dunya, /The broken window lies/);
+  // 91. deneme: Poseidon üç olayda da görünmedi, yalnız dalgaları vardı.
+  const o = (...x) => x.map((olay) => ({ olay }));
+  assert.equal(gorunmeyenVarlik("Deniz tanrısı Poseidon denizcilere kızıyor", o("Denizci vazoyu kucaklar.", "Poseidon'un dev dalgaları vazonun etrafında sakinleşir.")), "poseidon");
+  for (const olay of ["Poseidon sudan yükselir, asasını kaldırır.", "Sakallı tanrı denizden çıkar, denizci çığlık atar.", "Poseidon'un eli gemiyi tutar, denizci bakakalır."]) assert.equal(gorunmeyenVarlik("Deniz tanrısı Poseidon denizcilere kızıyor", o(olay)), "", olay);
+  for (const konu of ["Arkeolog dinozor kemiği buluyor", "Peri bacalarının üstünde balon uçuyor", "Çocuk robotun parçasını buluyor", "Polis perişan hâlde koşuyor", "Hastanede hayalet dolaşıyor"]) assert.equal(gorunmeyenVarlik(konu, o("Kadın kapıyı açar, ışığa bakar.")), "", konu);
 });
