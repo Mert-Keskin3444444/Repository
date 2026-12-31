@@ -12,7 +12,7 @@ sys.path[:0] = [str(KOK / "video"), str(KOK / "video/runpod")]
 import otonom_kareler as k  # noqa: E402
 import otonom_uretim as u  # noqa: E402
 from otonom_netlik import (agir_is, ayak_renkli, ayakkabili, boynuzlu, dokmeden, DERIN, cizilir, genc_yuz, giyen, havadaki_el, havuz_disinda, hayvan_izi, iki_yuz, koyu_gri, netlestir, pantolonlu, renk_notu,  # noqa: E402
-                           su_halkasi, takili_esya, tam_boy, tozsuz, virgullu)
+                           su_halkasi, takili_esya, tam_boy, tozsuz, virgullu, yatan_kalir)
 
 BULANIK = re.compile(r"shallow|blur|bokeh|out[- ]of[- ]focus|soft[- ]focus|tilt[- ]shift|rack focus", re.I)
 
@@ -577,3 +577,25 @@ def test_giyinmis_ya_da_insan_olmayana_dokunulmaz(metin):
 ])
 def test_vurgu_rengi_notu_giysiye_doner(eski, yeni):
     assert renk_notu(f"A boy of ten, {eski}. A field.") == f"A boy of ten, {yeni}. A field."
+
+
+_DIYOJEN = "A thin elderly man with a long gray beard, wearing a brown cloth. A stone city square. "
+
+
+@pytest.mark.parametrize("ilk, sonra, beklenen", [
+    ("He lies motionless on the sun-drenched stone, his eyes shut.", "The conqueror walks toward him. Wide shot.", "He still lies on the sun-drenched stone. The conqueror walks toward him. Wide shot."),
+    ("He lies on the old bed.", "He lifts his head slightly. His shoulders relax.", "He still lies on the old bed. He lifts his head slightly. His shoulders relax."),
+    ("He sleeps deeply on the warm sand.", "He opens his eyes and smiles.", "He still lies on the warm sand. He opens his eyes and smiles."),
+    ("He lies on the stone. He stands up slowly.", "The conqueror walks toward him.", ""), ("He lies on the stone.", "He walks to the gate.", ""),
+    ("He lies on the stone.", "He opens his eyes and stands up.", ""), ("He lies on the stone.", "The conqueror walks through the gate.", ""),
+    ("He lies on the stone.", "Hours later, the conqueror walks toward him.", ""), ("He lies on the stone.", "Elsewhere, in a palace, a guard speaks to him.", ""),
+    ("He lies on his back.", "The conqueror walks toward him.", ""), ("The jar lies on the stone.", "The conqueror walks toward him.", ""), ("He lies to the guard on the bridge.", "The guard looks at him.", "")])
+def test_yatan_kahraman_kalkmadiysa_sonraki_sahnede_de_yatar(ilk, sonra, beklenen):
+    """Diyojen provası (31 Aralık): yattığı ikinci sahnede yazmayınca ihtiyar askerlerin arasında, onların zırhıyla ayakta çizildi."""
+    film = f"{_DIYOJEN}{ilk} ||| {_DIYOJEN}{sonra}"
+    assert yatan_kalir(film) == (f"{_DIYOJEN}{ilk} ||| {_DIYOJEN}{beklenen}" if beklenen else film)
+
+
+def test_uc_sahne_boyunca_yatan_her_sahnede_yatar():
+    film = cizilir(f"{_DIYOJEN}He lies on the warm stone. ||| {_DIYOJEN}The conqueror looks at him. ||| {_DIYOJEN}His eyes open. He smiles.").split("|||")
+    assert "still lies" not in film[0] and all("He still lies on the warm stone." in x for x in film[1:])

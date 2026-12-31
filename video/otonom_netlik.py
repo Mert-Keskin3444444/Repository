@@ -634,9 +634,43 @@ def giyen(metin: str) -> str:
     return _TARIF_CUMLESI.sub(yaz, metin)
 
 
+# "He lies motionless on the sun-drenched stone" dendikten sonra öteki sahnelerde yalnız "The conqueror walks toward him", "He lifts his head slightly" yazılmıştı (Diyojen provası, 31 Aralık):
+# ihtiyar ikinci sahnede askerlerin arasında onların zırhıyla, üçüncüde ayakta çizildi. Kalkmadıysa hâlâ yatıyordur ve bu yazılır.
+_YATAR = re.compile(r"^(?:[^.,!?|]{0,40},\s+)?(?P<o>he|she)\s+(?:(?:\w+ly|still)\s+)?(?:lies|is\s+lying|sleeps|sprawls|reclines)\b(?!\s+(?:to|about|in\s+(?:wait|ambush))\b)[^.!?|]*?"
+                    r"(?P<yer>\s(?:on|in|across|upon)\s+(?:the|a|an|his|her)\s+(?!(?:back|side|stomach|belly|arms?|hands?|lap)\b)(?:(?!(?:and|or|with|while|as)\b)[\w'’-]+\s+){0,3}?"
+                    r"(?:stones?|floor|ground|sand|grass|snow|bed|couch|sofa|deck|mat|blanket|straw|hay|pavement|cot|bunk|stretcher|raft|ice|rock))\b", re.I)
+# Yatarken de yapılabilen işler; başka bir işi varsa kalkmış sayılır
+_YATARKEN = re.compile(r"^(?:he|she)\s+(?:(?:\w+ly|still)\s+)?(?:lies|sleeps|reclines|breathes|blinks|smiles|frowns|squints|sighs|yawns|snores|dreams|whispers|speaks|says|mutters|answers|replies|listens|looks|gazes|stares|"
+                       r"glances|watches|remains|stays|(?:opens|closes|shuts)\s+(?:his|her)\s+(?:\w+\s+)?(?:eyes|mouth)|(?:lifts|raises|turns|tilts)\s+(?:his|her)\s+(?:head|face|gaze|eyes|hand|finger|chin))\b"
+                       r"(?![^.!?|]*\b(?:and|then|as\s+(?:he|she))\s+(?:\w+ly\s+)?(?:stands?|rises?|gets?|sits?|walks?|runs?|steps?|jumps?|leaps?|climbs?|crawls?|goes|moves|kneels?|leaves?|follows?)\b)", re.I)
+_BASKA_ZAMAN = re.compile(r"\bElsewhere\b|\b(?:later|the\s+next\s+(?:day|morning|night)|years|days|hours)\b", re.I)
+
+
+def yatan_kalir(metin: str) -> str:
+    """Yatan kahraman sonraki sahnede kalkmadıysa orada da yatar: "The conqueror walks toward him." -> "He still lies on the stone. The conqueror walks toward him."."""
+    if not re.search(r"\b(?:lies|lying|sleeps|sprawls|reclines)\b", metin, re.I) or "|||" not in metin:
+        return metin
+    sahneler = [re.split(r"(?<=[.!?])\s+", x.strip()) for x in metin.split("|||")]
+    ortak = set.intersection(*map(set, sahneler))
+    yatar, cikti = None, []
+    for c in sahneler:
+        olay = [i for i, x in enumerate(c) if x not in ortak and not re.match(r"(?:Second|Third) character:|Key object:", x)]
+        onceki, yatar = yatar, None
+        kendi = [c[i] for i in olay if re.match(r"(?:he|she)\b", c[i], re.I)]
+        ilk = next((m for x in kendi if (m := _YATAR.match(x))), None)
+        if ilk and all(_YATARKEN.match(x) for x in kendi[kendi.index(ilk.string):]):
+            yatar = (ilk["o"].capitalize(), re.sub(r"\s+", " ", ilk["yer"]).strip())
+        elif onceki and olay and not ilk and all(_YATARKEN.match(x) for x in kendi) and not _BASKA_ZAMAN.search(" ".join(c[i] for i in olay)) and (
+                kendi or re.search(r"\b(?:him|her)\b|\b(?:lying|reclining|sleeping)\s+(?:man|woman|boy|girl)\b", " ".join(c[i] for i in olay), re.I)):
+            yatar = onceki
+            c = [*c[:olay[0]], f"{onceki[0]} still lies {onceki[1]}.", *c[olay[0]:]]
+        cikti.append(" ".join(c))
+    return " ||| ".join(cikti) if any("still lies" in x for x in cikti) else metin
+
+
 def cizilir(metin: str) -> str:
     """Sahne metni, modelin yanlış çizdiği sözler düzeltilmiş: su halkası, hayvanın izi, genç kişiyi yaşlandıran sözler, montun altı, alt giysinin rengi, kuru havuz,
     gömlek yakası, sönük fener, tarifteki noktalı virgül, ışıkta uçuşan toz, iki kişinin yakın çekimi, kundaktaki bebeğin giysisi, ayakkabı ve rengi, hayvanın
-    boynuzu ve boynundaki çan, tarife geçen renk notu, kucağa alınan çocuğun hayvanı tutan eli, çeşmenin önünde diz çöken, ağır bir şeyi iten, noktalı boy ölçüsü, "wearing" yazmayan giysi sıralaması."""
-    metin = kundakli(sonuk_lamba(gomlek_yakasi(kuru_cukur(tozsuz(iki_yuz(virgullu(renk_notu(boynuzlu(takili_esya(havadaki_el(havuz_disinda(agir_is(giyen(tam_boy(metin)))))))))))))))
+    boynuzu ve boynundaki çan, tarife geçen renk notu, kucağa alınan çocuğun hayvanı tutan eli, çeşmenin önünde diz çöken, ağır bir şeyi iten, noktalı boy ölçüsü, "wearing" yazmayan giysi sıralaması, yattığı yerden kalkmayan kahraman."""
+    metin = kundakli(sonuk_lamba(gomlek_yakasi(kuru_cukur(tozsuz(iki_yuz(virgullu(renk_notu(boynuzlu(takili_esya(havadaki_el(havuz_disinda(agir_is(yatan_kalir(giyen(tam_boy(metin))))))))))))))))
     return koyu_gri(ayak_renkli(ayakkabili(pantolonlu(genc_yuz(hayvan_izi(su_halkasi(metin)))))))
