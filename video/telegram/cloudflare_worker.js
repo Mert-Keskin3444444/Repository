@@ -31,7 +31,7 @@ import { yaziyiAc } from "./soz_defteri.js";
 import { gorunumKomutu, kapakGeldi, kapakZamanlayici, imzaYaniti } from "./gorunum.js";
 import { cizgiTohumu, GERCEKLIK, hamleCekirdegi, HAMLELER, KALIPLAR, karistir, tarzTohumu, tohumKonu } from "./konu.js";
 import { ayirtEden, gercekcilestir, GERCEKCILIK_KURALLARI, gercekciMi, gercekGok, gercekRenkli, giysiRengi, gokIstendi, gokMaddesi, sadeUfuk, tarzIsigi, ufuksuz, yeraltiGok, yuzIsigi } from "./gercekcilik.js";
-import { dinenHava, ipucuGecKalan, ipucuGorunmeyen, ipucuSatiri, IZLENEN_SEKIL, esyaninAdi, geriGelen, bacakKadraji, tarzKopyasiz, tekMercek, yatanYer, sayiliCogul, dusmusHali, yonsuzDuran, kisitliKonu, yansiyanIsik, verilenParca, hayvaninAdi, guvertede, hayvanEsyasi, hayvanKadraji, ipliksiz, kamerasiz, kimyasalli, kirilanEsya, kisisiDusen, MANTIK_KURALLARI, parcaPlani, sonukLamba, devKaldiran, sariliUcan, sorulupGorunmeyen, takiliCark, yananLamba, yanindaOlan } from "./mantik.js";
+import { dinenHava, ipucuGecKalan, ipucuGorunmeyen, ipucuSatiri, izleneniCevir, esyaninAdi, geriGelen, bacakKadraji, tarzKopyasiz, tekMercek, yatanYer, sayiliCogul, dusmusHali, yonsuzDuran, kisitliKonu, yansiyanIsik, verilenParca, hayvaninAdi, guvertede, hayvanEsyasi, hayvanKadraji, ipliksiz, kamerasiz, kimyasalli, kirilanEsya, kisisiDusen, MANTIK_KURALLARI, parcaPlani, sonukLamba, devKaldiran, sariliUcan, sorulupGorunmeyen, takiliCark, yananLamba, yanindaOlan } from "./mantik.js";
 import { CIZGI_DUNYASI, CIZGI_KONUSU, cizgiDunyasi, cizilenMi, dokuMaddesi, gorunumAnahtarlari, gorunumKurali, tarzAdaylari, tarzAgirligi, TARZLAR, turler, TURLER, turuOlur, yabanciDoku } from "./tarz.js";
 import { GERCEK_FINALI, GERCEK_KISI_YER, GERCEK_NOTU, GERCEK_SONU, GERCEK_SURE, gercekBasamak, gercekGorunum, gercekMetni, gercekOlay, gercekSorusu, olguyaUydur, siradakiOlaylar, uydurma } from "./gercek.js";
 import { takvimBildirimi, takvimKomutu } from "./takvim.js";
@@ -1381,7 +1381,7 @@ const OTEKINE_BAKIS = /,?\s+(?:as|while)\s+(?:he|she|they|it)\s+(?:look|gaz|glan
 const sekilsiz = (metin, kalan, giden) => {
   if (giden.insan !== false || kalan.insan === false) return metin;
   const onunki = new RegExp(`\\b(fixed|locked|focused|trained|set)\\s+(?:firmly\\s+|intently\\s+)?(?:up)?on\\s+the\\s+(?:[\\w-]+\\s+){0,2}${giden.ad.split(/\s+/).at(-1)}['’]s\\s+[^,.;]+`, "gi");
-  return metin.replace(IZLENEN_SEKIL, "$1 straight ahead").replace(onunki, "$1 straight ahead");
+  return izleneniCevir(metin, giden.ad, true).replace(onunki, "$1 straight ahead");
 };
 // "His eyes dart toward the bright ball held firmly in the dog's mouth": köpek çıkarken finalin dayandığı top da filmden düşmesin, yalnız nerede durduğu düşer.
 const ondakiEsya = (x, giden, nesne) => (nesne && giden.insan === false && new RegExp(`\\b${nesne}\\b`, "i").test(x) ? x.replace(new RegExp(`(\\b${nesne})\\s+(?:(?:held|clutched|gripped|clamped|clenched|carried|dangling|hanging|swinging|tied|caught)\\s+(?:\\w+ly\\s+)?)?(?:in|from|between|around|on)\\s+the\\s+(?:[\\w-]+\\s+){0,2}${giden.ad.split(/\s+/).at(-1)}['’]s\\s+[\\w-]+(?:\\s+[\\w-]+)?(?=[,.;])`, "i"), "$1") : x);

@@ -580,6 +580,11 @@ test("finalin dayandığı ipucu eşyası olayda yazıyorsa karede de görünür
   for (const [ipucu, olaylar, onceki] of [
     [TASMA, OLAYLAR, "An old leather collar hangs from the sack."], [TASMA, ["Muhafız tasmayı bulur.", ...OLAYLAR], "He runs."], ["Çuvaldan gelen zil sesi", OLAYLAR, "He runs."], ["Kızın kaybettiği mektup", OLAYLAR, "He runs."], ["Sandığın içindeki eski mektup", OLAYLAR, "He runs."], ["Paltonun altına sakladığı mektup", OLAYLAR, "He runs."], ["Tarladaki pulluk", OLAYLAR, "He runs."], [TASMA, ["", "", ""], "He runs."], [undefined, OLAYLAR, ""],
   ]) assert.equal(ipucuGecKalan(ipucu, olaylar, onceki), "", String(ipucu));
+  // Ölüm, suskunluk, durma karede eşya değildir; aynı seslerle biten tasma, düğme, parmaklık ve listede olmayan kafes yazılır. Halatın izi halat değildir.
+  for (const x of ["Annesinin ölümü", "Yaşlı kadının suskunluğu", "Saatin durması", "Dedesine olan özlemi", "Çocuğun hastalığı", "Babasının anısı", "Kadının boş bakışları", "Kedinin hep aynı yöne baktığı", "Ustanın sabrı"]) assert.equal(ipucuSatiri(x, OLAYLAR), "", x);
+  for (const x of ["Yerdeki ekmek kırıntıları", "Masadaki boş kafes", "Kapıdaki halat izi", "Köpeğin boynundaki tasması", "Çocuğun kopan düğmesi", "Kapının paslı parmaklığı", "Teknenin balığı", "Ceketin yaması", "Odadaki sandığı", "Kedinin yastığı"]) assert.match(ipucuSatiri(x, ["Adam koşar.", "Adam durur.", "Adam bakar."]), /1\. sahnenin prompt'u/, x);
+  assert.equal(ipucuGecKalan("Kapıdaki halat izi", ["Adam koşar.", "Adam durur."], ""), "");
+  assert.equal(ipucuGecKalan("Kapıdaki kopuk halat", ["Adam koşar.", "Adam durur."], ""), "the rope");
   const film = (olay, prompt = SAHNELER[0], ek = {}) => { const p = paket([prompt, ...SAHNELER.slice(1)], ek); p.kurgu = { ...p.kurgu, ipucu: "Demircinin boynundaki eski madalya" }; p.sahneler[0].olay = olay; return p; };
   const OLAY = "Demirci boynundaki madalyayı sıkıp ocağa koşar.", eksik = olc(film(OLAY)), [KUSUR] = Object.entries(eksik.nerede).find(([, n]) => n[0].soz === "the medal") || [];
   assert.match(KUSUR || "", /ipucu eşyası/);
@@ -603,6 +608,10 @@ test("kovalanan hayvan 'turuncu şekil' diye anılmaz: yalnızsa adıyla yazıl�
   assert.equal(yaz("He and the second hunter run, eyes fixed on the fleeing orange shape ahead."), "He and the second hunter run, eyes fixed straight ahead.");
   assert.equal(yaz("His gaze is locked on the trapped animal, jaw set.", { ikinci: TILKI }), "His gaze is locked on the trapped fox, jaw set.");
   for (const x of ["He runs, eyes fixed on the fleeing orange shape. The fox darts ahead.", "His eyes stay fixed on the distant shape of the ship.", "He runs, eyes fixed on the horizon."]) assert.equal(yaz(x), x);
+  // Köpekli filmde "the creature" karşıdaki yaratık olabilir: kaçtığı yazmıyorsa söz kalır.
+  const KOPEK = { ikinci: { ad: "the dog", tarif: "a large shaggy brown sheepdog" } };
+  assert.equal(yaz("He raises the torch, eyes fixed on the creature.", KOPEK), "He raises the torch, eyes fixed on the creature.");
+  assert.equal(yaz("He runs, eyes fixed on the fleeing animal.", KOPEK), "He runs, eyes fixed on the fleeing dog.");
   const kayikci = { ikinci: AVCI };
   assert.equal(yaz("He rows, eyes fixed on the dark shape.", kayikci), "He rows, eyes fixed on the dark shape.");
 });
