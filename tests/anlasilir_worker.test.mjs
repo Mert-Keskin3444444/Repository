@@ -1,7 +1,7 @@
 // Görüntü modeline giden metin tek okumada anlaşılır mı? Örnekler 31 Aralık 09:00 denemesinin (b5t229ac, "Kenan sel sularında") kendi metnidir.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { eldekiDurmaz, golgeKisi, kendiTasmasi, notsuz, havasizdaAcar, dostaVuran, kendiYani, adsizYavru, aletiElinde, boslukAdi, ustUcuElde, anlasilirSatiri, dogruKat, dusuncesiz, kayipEsya, kayissiz, kucaktaki, kurtarilmayan, olcusuz, renksiz, sadeEsya, sessiz, sozuBitir, suSeviyesi, tavanYukarida, tersineKurtaran, ulasilanEl, vurulanKarede, yerdekineSarilan, yeriDegisen, yerindekiAski } from "../video/telegram/anlasilir.js";
+import { ayagindaki, eldekiDurmaz, kaldirilanYuk, golgeKisi, kendiTasmasi, notsuz, havasizdaAcar, dostaVuran, kendiYani, adsizYavru, aletiElinde, boslukAdi, ustUcuElde, anlasilirSatiri, dogruKat, dusuncesiz, kayipEsya, kayissiz, kucaktaki, kurtarilmayan, olcusuz, renksiz, sadeEsya, sessiz, sozuBitir, suSeviyesi, tavanYukarida, tersineKurtaran, ulasilanEl, vurulanKarede, yerdekineSarilan, yeriDegisen, yerindekiAski } from "../video/telegram/anlasilir.js";
 import { hamleCekirdegi, HAMLELER, karisikKonu, YALIN_KONU } from "../video/telegram/konu.js";
 
 const ADAM = "A man in his mid-forties, lean and weathered, dark brown eyes, short graying hair, wearing a faded charcoal work shirt, dark denim trousers and scuffed brown leather work boots";
@@ -359,4 +359,17 @@ test("elindeki eşya bir de karenin ortasında durmaz, köpek kendi boynundaki t
   assert.equal(kopek("The dog trots beside him, sniffing the old brown leather collar with curiosity."), "The dog trots beside him, sniffing the ground with curiosity.");
   for (const x of ["He picks up the lost collar, sniffing the collar.", "The dog sniffs the wooden box."]) assert.equal(kopek(x), x);
   assert.equal(kopek("The dog sniffs the old leather collar on the table.", "a golden retriever dog, thick fur"), "The dog sniffs the old leather collar on the table.");
+});
+
+test("ayağındaki ayakkabı tarifteki ayakkabıdır, tek insanın kaldırdığı taş dev değildir", () => {
+  const a = (x, karakter = "A man in his late 60s, wearing a long brown tunic and worn tan leather sandals") => m(ayagindaki({ ...film(x), karakter }));
+  assert.equal(a("He runs toward the arch, heavy boots thudding against the marble."), "He runs toward the arch, sandals thudding against the marble.");
+  assert.equal(a("She sprints up the steps, her shoes striking the stone.", "A girl, 9, barefoot, wearing a blue dress"), "She sprints up the steps, her bare feet striking the stone.");
+  for (const x of ["He runs, sandals thudding against the marble.", "The soldier runs past, heavy boots thudding on the marble.", "He looks at the row of boots standing by the door.", "He and the soldier run, boots striking the stone.", "He takes off the boots, boots slipping on the mud."]) assert.equal(a(x), x);
+  assert.equal(a("He runs, boots thudding on the road.", "A man in a grey coat"), "He runs, boots thudding on the road.");
+  const k = (x, karakter = "A man in his late 60s, coarse grey beard") => m(kaldirilanYuk({ ...film(x), karakter }));
+  assert.equal(k("He heaves a massive, heavy stone slab upward, jaw clenched."), "He heaves a heavy stone slab upward, jaw clenched.");
+  assert.equal(k("She lifts the huge wooden beam."), "She lifts the heavy wooden beam.");
+  for (const x of ["He lifts the massive stone with a lever.", "He pushes the massive stone.", "He raises the giant flag.", "He lifts the stone."]) assert.equal(k(x), x);
+  assert.equal(k("He lifts the massive boulder.", "A giant stone golem, a man made of rock"), "He lifts the massive boulder.");
 });
