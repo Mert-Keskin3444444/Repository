@@ -1883,7 +1883,10 @@ _ALETLE = [re.compile(rf"^(?P<kim>He|She|The\s[^,.;]{{2,40}}?)\s+(?P<is>(?:\w+ly
                              (r"repair|fix|mend|clean|polish|open|paint|carve|engrave|scrape|wipe|brush|adjust|scratch|sand|decorate", ""))]
 _YERI_BELLI = re.compile(r"\b(?:hands?|fingers?|hold\w*|grip\w*|clutch\w*|table|desk|bench|workbench|counter|lap|knees?|stand|vise|wall|floor|ground)\b", re.I)
 ELLER_KADRAJ = "Close-up, the face and both working hands, raised in front of the chest, fill the frame together and everything below them is outside the frame."
-_IKI_ELIN_ISI = re.compile(r"\bin one hand and\b[^.;]*\bin (?:his|her) other hand\b", re.I)
+# Bot kamerasız sahneye "Close-up shot, ..., the whole face and both hands in the frame" yazar (#891): "göğsün altı kadraj dışında" sözü masadaki eli dışarıda bırakır.
+ELLER_KADRAJDA = {2: "Medium shot, the head, the chest and both working hands fill the frame together and everything below the waist is outside the frame.",
+                  YAKIN_YUZ: "Close shot, the face, the shoulders and both working hands fill the frame together and everything below the waist is outside the frame."}
+_IKI_ELIN_ISI = re.compile(r"\bin one hand and\b[^.;]*\bin (?:his|her) other hand\b|\bboth hands in the frame\b", re.I)
 
 
 def iki_elle(bas: str, ozel: str) -> str:
@@ -4120,6 +4123,24 @@ def _esya_cumlesi(nesne: str) -> str:
     return f"{ad} is {tarif}" if re.match(r"(?:an?|one)\s(?!pair\b)", tarif, re.I) and not re.search(r"[^s]s$", ad) else nesne[:1].upper() + nesne[1:]
 
 
+EL_AYRINTISI = "Detail close-up from very near: only the hands and forearms are in the frame, the head and the body stay outside it. They belong to"
+
+
+_ELDE_BAS = r"(?:an?\s+|his\s+|her\s+)?(?:(?!(?:and|with|in|wearing)\b)[\w-]+\s+){0,3}(?:hat|cap|beanie|beret|helmet|hood|headscarf|turban|headlamp|crown|tiara|goggles|mask|veil|bandana|headband|earrings?)\b"
+_BASTA_TAKILI = re.compile(rf"\bwearing\s+{_ELDE_BAS}\s*(?:,\s+and|,|and)\s+(?=\w)|(?:\s+(?:with|in|under)|,?\s+and|,)\s+{_ELDE_BAS}(?=\s*(?:[,.]|(?:and|with|wearing)\b))", re.I)
+
+
+def _yalniz_eli(bas: str, ozel: str) -> bool:
+    """Ayrıntı çekimindeki el kahramanın mı? Ötekinin eli ("the baby's hand", kadın kahramanda "his hands") ve iki kişinin elleri sayılmaz."""
+    from otonom_denetci import _insan, adindan_cinsi
+
+    if _insan(bas) != 1 or not re.search(r"\bhands?\b", ozel, re.I):
+        return False
+    oteki = {"man": "her", "boy": "her", "woman": "his", "girl": "his"}.get(adindan_cinsi(bas), "")
+    return not any(x[1].lower() in ("their", oteki) or x[1][-2:].lower() in ("'s", "’s") and x[1][:-2].lower() not in _ad(bas).lower().split()
+                   for x in re.finditer(r"\b(their|his|her|[\w-]+['’]s)\s+(?:[\w-]+\s+){0,2}hands?\b", ozel, re.I))
+
+
 def gercek_sozu(bas: str, ozel: str, son: str, ikinci: str = "", ucuncu: str = "", nesne: str = "") -> str:
     """Gerçek fotoğraf modeline (otonom_gercek) giden düz tarif. Kadrajda görünmeyen giysi, zemin ve çıkarılan şapka klein'in metninde de yazılmaz: beline
     kadar suda duran balıkçının tarifindeki "brown leather boots" suyun üstüne bir bot, "brick warehouse on the right" ufka bir depo çizdirdi (29 Aralık)."""
@@ -4132,7 +4153,11 @@ def gercek_sozu(bas: str, ozel: str, son: str, ikinci: str = "", ucuncu: str = "
     ortak = _cumleler(bas)
     dunya, kendi = _dunya(ortak), [c for c in ortak if c not in _dunya(ortak)]
     if no == AYRINTI:               # kişi yalnız eli, kolu görünüyorsa anılır
-        kendi = [y for y in map(_ustu, kendi) if y] if KISININ.search(ozel) else []
+        # "An old man ..., bald with a white mustache" çaydanlığı döken elin karesinin köşesine şapkalı bir baş çizdirdi (31 Aralık, bebek provası)
+        kendi = [y for y in map(otonom_gercek.yuzsuz, filter(None, map(_ustu, kendi))) if y] if KISININ.search(ozel) else []
+        if kendi and _yalniz_eli(bas, ozel):
+            kendi = [_BASTA_TAKILI.sub(lambda m: "wearing " if m[0].lower().startswith("wearing") else "", x) for x in kendi]
+            kendi[0] = f"{EL_AYRINTISI} {kendi[0][:1].lower()}{kendi[0][1:]}"
     elif yakin:
         eylem = _cumleler(ozel)
         ozel = " ".join(y for y in [_ustu(eylem[0]) or eylem[0], *map(_ustu, eylem[1:])] if y)
@@ -4141,6 +4166,9 @@ def gercek_sozu(bas: str, ozel: str, son: str, ikinci: str = "", ucuncu: str = "
         dunya, ikinci, ucuncu = [y for y in map(_ustu, dunya) if y], _ustu(ikinci) or ikinci, _ustu(ucuncu) or ucuncu
     elif GIZLI_ALT.search(ozel) or aractaki(bas, ozel, no, yakin)[1]:
         kendi = [y for y in map(_ustu, kendi) if y] or kendi
+    # "a snowstorm outside the window on the left": pencere kadrajda yokken kar odanın içine, adamın yüzünün önüne yağdı (31 Aralık, bebek provası)
+    if yakin or no == AYRINTI:
+        dunya = [y for y in map(otonom_gercek.camin_ici, dunya) if y]
     # Tarifi yazılmayınca kadının elindeki cep saati kaşığa ve telefona benzer bir levhaya döndü (31 Aralık, saatçi provası)
     if nesne and _gecer(nesne, ozel):
         ilk = next((c for c in _cumleler(ozel) if _gecer(nesne, c)), "")
@@ -4200,7 +4228,8 @@ def sahne_promptu(bas: str, ozel: str, son: str, kimlik: str = KIMLIK, ikinci: s
     yakin, insan = "outside the frame" in olcek, bool(_insan(bas))
     if no == YAKIN_YUZ:
         ozel = on_plansiz(ozel, nesne)
-        olcek = ELLER_KADRAJ if _IKI_ELIN_ISI.search(ozel) else olcek
+    if no in ELLER_KADRAJDA and insan and (iki_el := _IKI_ELIN_ISI.search(ozel)):
+        olcek = ELLER_KADRAJDA[no] if "the frame" in iki_el[0].lower() else ELLER_KADRAJ if no == YAKIN_YUZ else olcek
     ozel, arac = aractaki(bas, ozel, no, yakin)
     gizli = arac or (GIZLI_ALT.search(ozel) if no is not None and no >= TAM_BOY else None)
     if arac:
@@ -4446,7 +4475,7 @@ def eliyle_calisir(ozel: str) -> bool:
     """Olay ellerde mi geçiyor: "She kneads a ball of dough", "He holds the old key in his palm"."""
     from otonom_hareket import _EL_ISI
 
-    return any(_EL_ISI.search(c) or _EL_ISINDE.search(c) for c in olaylar(ozel))
+    return bool(_IKI_ELIN_ISI.search(ozel)) or any(_EL_ISI.search(c) or _EL_ISINDE.search(c) for c in olaylar(ozel))
 
 
 def yaklastir(kare, no: int | None, kutular, yuz_sozu: str, kalacak: list[str], eller=None):

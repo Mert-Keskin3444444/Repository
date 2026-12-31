@@ -52,6 +52,24 @@ def test_kadrajda_gorunmeyen_giysi_gercek_modele_de_yazilmaz(olay, gorunen, gizl
     assert all(x in metin for x in gorunen) and not any(x in metin for x in gizli), metin
 
 
+def test_elin_ayrinti_cekiminde_yuz_tarifi_yazilmaz():
+    """Bebek provası (31 Aralık): "bald with a white mustache" çaydanlığı döken elin karesinin köşesine şapkalı bir baş çizdirdi."""
+    dede = "An old man of seventy-two, thin, bald with a white mustache, wearing a grey wool cardigan and brown trousers. A small wooden cabin."
+    metin = k.gercek_sozu(dede, "He pours hot water from the kettle into a tin cup. A close-up shot of his hands.", STIL)
+    assert f"{k.EL_AYRINTISI} an old man of seventy-two, thin, wearing a grey wool cardigan" in metin and "mustache" not in metin and "wooden cabin" in metin
+    bebek = "the baby, a 6-month-old baby wrapped in a yellow blanket."
+    for olay, ikinci in (("The baby grabs the spoon. A close-up shot of the baby's hand.", bebek), ("They pull the rope. A close-up shot of their hands.", bebek),
+                         ("She ties the rope. A close-up shot of her hands.", "the nurse, a woman in a white coat."), ("The hot water fills the cup. A close-up shot of the tin cup.", "")):
+        assert k.EL_AYRINTISI not in k.gercek_sozu(dede, olay, STIL, ikinci), olay
+    assert k.EL_AYRINTISI not in k.gercek_sozu("A small brown dog with a red collar. A stone street.", "He digs the soil. A close-up shot of his paws.", STIL)
+    assert "mustache" in k.gercek_sozu(dede, "He pours hot water into a tin cup. Medium shot.", STIL)           # yüzün göründüğü çekimde tarif durur
+    # Şapka, kask, gözlük de başı çağırır; eldiven ve mont kalır
+    for tarif, kalan in (("A miner with a yellow helmet and a headlamp, wearing dirty orange overalls.", "a miner, wearing dirty orange overalls."),
+                         ("A climber wearing a red helmet, a blue jacket and black gloves.", "a climber wearing a blue jacket and black gloves."),
+                         ("A fisherman of forty, with a short grey beard, wearing a yellow raincoat and a navy wool cap.", "a fisherman of forty, wearing a yellow raincoat.")):
+        assert f"{k.EL_AYRINTISI} {kalan} A stone pier." in k.gercek_sozu(f"{tarif} A stone pier.", "He ties a rope. A close-up shot of his hands.", STIL)
+
+
 class Sahte(g.Gercek):
     """Ağı olmayan çizen: çizdiği karenin rengi (200, sıra, 0)."""
 
@@ -368,7 +386,7 @@ def test_yargic_yoksa_ele_dokunulmaz(tmp_path, monkeypatch):
     ("He has a weathered olive skin tone, and short, messy black hair.", "He has a weathered olive skin tone."),
     ("A watchmaker with round glasses, dark brown skin and white curly hair.", "A watchmaker with dark brown skin."),
     ("His brows pull together.", ""), ("He sits on the bed and lays his palm on her forehead.", "He sits on the bed and lays his palm on her forehead."),
-    ("Her cheeks are flushed, he wipes his eyes with a cloth.", "He wipes his eyes with a cloth."), ("Rain runs down the window.", "Rain runs down the window.")])
+    ("Her cheeks are flushed, he wipes his eyes with a cloth.", "He wipes his eyes with a cloth."), ("Rain runs down the wall.", "Rain runs down the wall.")])
 def test_el_metninde_yuz_anlatilmaz(cumle, kalan):
     metin = g.el_metni(g.sahne_metni(cumle, "She holds the cup.", STIL), STIL)
     assert f"in this moment. {kalan} She holds the cup.".replace("  ", " ") in metin, metin
@@ -449,6 +467,22 @@ def test_insansiz_sahnede_ele_bakilmaz_dusen_el_olcumu_isi_durdurmaz(tmp_path, m
         return denet
     s, cizen, _ = _uret(tmp_path, monkeypatch, SAHNELER, denetci=yukle, yargic=_yargic(0.02))
     assert len(s["kareler"]) == 2 and "eller yakından çizilemedi" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("cumle, kalan", [
+    ("A small wooden cabin at night, a snowstorm outside the window on the left, a burning iron stove on the right.", "A small wooden cabin at night, a burning iron stove on the right."),
+    ("A kitchen; heavy rain streams down the window on the left; a wooden table on the right.", "A kitchen; a wooden table on the right."),
+    ("He pours hot water into a tin cup while the rain beats against the window.", "He pours hot water into a tin cup."), ("Snow falls outside the window while he ties the rope.", "He ties the rope."),
+    ("A lighthouse room with a storm raging beyond the wide glass, a brass lamp in the middle.", "A lighthouse room, a brass lamp in the middle."), ("Snow falls outside the window.", ""),
+    *((x, x) for x in ("He reaches through the window into the rain.", "Rain runs down the glass of the lantern in his hand.", "She wipes the snow off the window with her sleeve.",
+                       "A snowy street, snow falling on the roofs, a shop window on the right.", "Snow covers his gloves as he presses his palm on the window.",
+                       "A dark room, snow drifting in through the broken window onto the floor, a bed on the right."))])
+def test_camin_disindaki_hava_elin_yakin_cizimine_yagmaz(cumle, kalan):
+    """Bebek provası (31 Aralık): pencerenin dışındaki kar fırtınası elin yakın çiziminde hırkanın koluna yağdı. Sahnenin kendisinde pencere görünür, orada kalır."""
+    sahne = g.sahne_metni(f"A man in a grey cardigan. {cumle}", "He holds the cup.", STIL)
+    assert cumle in sahne
+    metin = g.el_metni(sahne, STIL)
+    assert f"A man in a grey cardigan. {kalan} He holds the cup.".replace("  ", " ") in metin
 
 
 def test_el_metni_kadraj_soylemez_eldiveni_bilir():

@@ -40,6 +40,23 @@ def test_yuzun_yakin_planinda_calisan_eller_de_kadrajdadir():
     assert k.ELLER_KADRAJ not in m and "the head and shoulders fill the frame" in m
 
 
+@pytest.mark.parametrize("kamera, no", [("Close-up shot", k.YAKIN_YUZ), ("Waist-up medium shot", 2)])
+def test_iki_eli_isteyen_kamera_masadaki_eli_disarida_birakmaz(kamera, no):
+    """Bot kamerasız sahneye bu cümleyi yazar (#891): "everything below the chest is outside" sözüyle birlikte el ya kesiliyor ya da yüze kalkıyordu."""
+    import otonom_kandinsky as kandinsky
+
+    son = "Film look."
+    oda, olay = f"{USTA} A small clock shop.", f"She writes a letter at the table with a black pen. {kamera}, eye-level, gentle push-in, the whole face and both hands in the frame."
+    m = k.sahne_promptu(oda, olay, son)
+    assert k.ELLER_KADRAJDA[no] in m and "below the chest" not in m
+    # Eli istemeyen yakın çekim, robot ve geniş çekim eskisi gibi
+    assert "below the chest is outside" in k.sahne_promptu(oda, f"She writes a letter at the table. {kamera}, eye-level.", son)
+    assert not any(x in k.sahne_promptu("A small copper robot with round eyes. A small clock shop.", olay.replace("She", "It"), son) for x in k.ELLER_KADRAJDA.values())
+    assert "outside the frame" not in k.sahne_promptu(oda, olay.replace(kamera, "Medium wide shot"), son)
+    if no == k.YAKIN_YUZ:       # klipte de el kadrajda kalır
+        assert "the face and both working hands stay" in kandinsky.yakin_kalan([f"{oda} {olay} {son}"])[f"{oda} {olay} {son}"]
+
+
 def test_film_uretilirken_iki_el_yazilir(monkeypatch, tmp_path):
     class Dur(Exception):
         pass
