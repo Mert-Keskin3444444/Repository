@@ -370,7 +370,36 @@ export const ayagindaki = (p) => {
 // "He heaves a massive, heavy stone slab upward": tek insanın kaldırdığı taş "massive" yazılınca ev kadar çizilir. Kaldırabildiği taş ağırdır, dev değildir.
 const KALDIRILAN = /\b((?:he|she)\s+(?:\w+ly\s+)?(?:heaves|lifts|hoists|raises|carries)\s+(?:up\s+)?(?:a|the)\s+)(?:(?:massive|huge|giant|enormous|colossal|gigantic|towering)(?:,\s*|\s+))+((?:heavy\s+)?(?:[\w-]+\s+){0,2}?(?:stone|rock|boulder|slab|beam|log|column|pillar|block|trunk))\b(?![^.]*\b(?:lever|pulley|crowbar|winch|crane|pole|rope|ropes|chain|jack|together)\b)/giu;
 export const kaldirilanYuk = (p) => (!dolu(p) || !/\b(?:man|woman|boy|girl)\b/i.test(String(p.karakter || "")) || /\b(?:giant|ogre|troll|god|goddess|robot|superhero|armou?red)\b/i.test(p.karakter) ? p : her(p, (m) => m.replace(KALDIRILAN, (_, bas, ne) => `${bas}${/^heavy\b/i.test(ne) ? "" : "heavy "}${ne}`)));
-export const ANLASILIR = [notsuz, dusuncesiz, golgeKisi, eldekiDurmaz, kendiTasmasi, ayagindaki, kaldirilanYuk, sessiz, kayipEsya, olcusuz, sadeEsya, yerindekiAski, kayissiz, dogruKat, suSeviyesi, kucaktaki, ulasilanEl, aletiElinde, tavanYukarida, kendiYani, vurulanKarede, yerdekineSarilan, boslukAdi, ustUcuElde];
+// "He covers the fox with his charcoal wool coat" (173, 273. deneme): paltoyu tilkinin üstüne örten adam aynı karede paltosuyla da çiziliyordu. Kare kodu üstünden çıkanı "drapes his coat over the fox",
+// "wraps his coat around the puppy", "takes off his scarf" diye tanır, söz o hâle getirilir. Kucağındakini giydiği paltonun içine alan, kendi yüzünü örten çıkarmamıştır.
+const USTLUK = "overcoat|raincoat|coat|jacket|parka|cloak|cape|scarf|shawl|cardigan|blazer";
+const ORTER = { cover: "drape", shield: "drape", shroud: "drape", wrap: "wrap", swaddle: "wrap", bundle: "wrap", envelop: "wrap" };
+const GERER = "(tie|knot|wind|tuck|spread|pull|fold|loop|bind|lay|throw|place|drape|wrap|put)(s|es|ing)?";
+const buyukse = (ilk, x) => (/^[A-Z]/.test(ilk) ? x[0].toUpperCase() + x.slice(1) : x);
+const cekim = (fiil, m) => (/ing$/i.test(m) ? { drape: "draping", wrap: "wrapping", lay: "laying" }[fiil] : `${fiil}s`);
+export const ustundenAlinan = (p) => {
+  const k = String(p?.karakter || ""), g = [...new Set((k.match(new RegExp(`\\b(?:${USTLUK})\\b(?!\\s+(?:hook|rack|pocket|button)s?\\b)`, "gi")) || []).map((x) => x.toLowerCase()))];
+  const o = /^(?:an?|the)\s+(?:[^,.]{0,60}\s)?(?:man|boy|grandfather|father)\b/i.test(k) ? "his" : /^(?:an?|the)\s+(?:[^,.]{0,60}\s)?(?:woman|girl|grandmother|mother)\b/i.test(k) ? "her" : "";
+  if (!dolu(p) || !o) return p;
+  const oteki = `${p.ikinci?.tarif || ""} ${p.ucuncu?.tarif || ""}`, tum = p.sahneler.map((x) => x?.prompt || "").join(" ").replace(/\b(?:photo\w*|letter|note|map|key|coin|ring|envelope|book|watch|medal|compass)\b[^.;,]{0,40}/gi, ""); // cebindeki fotoğraf, hırkanın içine alınan kedi değildir
+  for (const x of g) {
+    const G = `((?:(?!(?:and|with|in|of|over)\\b)[\\w-]+\\s+){0,4}?${x})\\b(?!\\s+(?:sleeve|pocket|collar|hem|lapel|button|belt)s?\\b)`, KIM = `(?:the|${o})\\s+(?:own\\s+)?`;
+    const NE = `((?:the|an?|his|her|its|him|them)\\b(?!\\s+(?:own|sleeve|collar))(?:\\s+(?!(?:with|in|and|as|while|around|over|across|on|onto|to|against|from|until|at)\\b)[\\w'’-]+){0,5}?)`, KENDI = new RegExp(`^${o}\\b(?!\\s+(?:[\\w-]+\\s+){0,2}?(?:${"dog|puppy|cat|kitten|son|daughter|brother|sister|grandson|granddaughter|horse|donkey|goat|lamb|child|baby|friend|wife|husband|mother|father"})\\b)`, "i");
+    if (new RegExp(`\\b${x}\\b`, "i").test(oteki) || new RegExp(`\\b(?:inside|beneath|under|out\\s+of|open(?:s|ing)?|unbutton(?:s|ing)?|unzip(?:s|ping)?)\\s+${KIM}(?:[\\w-]+\\s+){0,4}?${x}\\b|\\b${x}\\s+(?:wide\\s+)?open\\b`, "i").test(tum)) continue;
+    const ile = new RegExp(`\\b(${Object.keys(ORTER).join("|").replace("wrap", "wrap(?:p(?=ing))?")})((?:s|es|ing))?\\s+${NE}\\s+(?:\\w+ly\\s+)?(?:with|in|inside|into)\\s+${KIM}${G}`, "gi");
+    const ustune = new RegExp(`\\b${GERER.replace("wrap", "wrap(?:p(?=ing))?").replace("knot", "knot(?:t(?=ing))?")}\\s+${KIM}${G}(?:\\s+\\w+ly)?\\s+(around|over|across|onto|on)\\s+${NE}(?=[,.;]|\\s+(?:to|as|and|while|with|in|until|against|on|at)\\b)`, "gi");
+    const boynundan = new RegExp(`\\b(pull|take|unwrap|unwind|remove|untie|slip|loosen|tug|draw)(s|es|ing)?\\s+${KIM}${G}\\s+(?:off\\s+)?from\\s+(?:around\\s+)?${o}\\s+(?:own\\s+)?(?:neck|shoulders?|back)\\b`, "gi");
+    p = her(p, (m) => m.replace(ile, (y, f, ek, ne, giysi) => { const kok = f.toLowerCase().replace(/pp$/, "p"), v = ORTER[kok]; return KENDI.test(ne) || !ek ? y : buyukse(f, `${cekim(v, ek)} ${o} ${giysi} ${v === "wrap" ? "around" : "over"} ${ne}`); })
+      .replace(ustune, (y, f, ek, giysi, yer, ne) => {
+        if (KENDI.test(ne) || !ek) return y;
+        const v = /^(?:drap|wrap|put|plac|lay|throw)/i.test(f) ? `${f}${ek}` : buyukse(f, cekim(/^(?:tie|knot|wind|tuck|loop|bind|pull)/i.test(f) && /around|over/i.test(yer) ? "wrap" : "drape", ek));
+        return `${v} ${o} ${giysi} ${yer.toLowerCase()} ${ne}`;
+      })
+      .replace(boynundan, (y, f, ek, giysi) => (ek ? buyukse(f, `${/ing$/i.test(ek) ? "taking" : "takes"} off ${o} ${giysi}`) : y)));
+  }
+  return p;
+};
+export const ANLASILIR = [notsuz, dusuncesiz, golgeKisi, eldekiDurmaz, kendiTasmasi, ayagindaki, kaldirilanYuk, ustundenAlinan, sessiz, kayipEsya, olcusuz, sadeEsya, yerindekiAski, kayissiz, dogruKat, suSeviyesi, kucaktaki, ulasilanEl, aletiElinde, tavanYukarida, kendiYani, vurulanKarede, yerdekineSarilan, boslukAdi, ustUcuElde];
 
 // "Zaman daralıyor ve" diye biten söz, altyazıda ve seste yarım kalır. Üç noktayla bilerek kesilen söz durur.
 const ASILI = /[,\s]+(?:ve|veya|ya da|fakat|çünkü|ama)\s*(?:\.(?!\.)|!|$)/iu;
@@ -477,4 +506,4 @@ export const adsizYavru = (konu, sahneler) => {
   const kucuk = (x) => String(x || "").toLocaleLowerCase("tr"), hepsi = (sahneler || []).flatMap((x) => [x?.olay, x?.seslendirme]).map((x) => String(x || ""));
   return YAVRUSU_BELLI.test([konu, ...hepsi].map(kucuk).join(" ")) ? "" : hepsi.find((x) => BIR_YAVRU.test(kucuk(x))) || "";
 };
-export const ANLASILIR_KURALLARI = [AYAKLIK, BASAR, KALDIRILAN, KENDI_TASMASI, FILM_NOTU, FILM_SONU, ANLAYINCA, BOYNUNA_BAKAN, IGNELI, YURUYEN_GOLGE, INSAN_TURU.join(), DOST_OLUR, DOSTA_VURMA, ICI, GUVERTE, String(kendiYaniKalibi), HAVASIZ_TR, HAVALI_YER, BASLIK_ACAR, String(havasizdaAcar), BOSLUK, BOSLUK_YERI, KUYULU, YAR, IPLIK, SARKILAN, ASAGIDA, YUKARI_CIKMIS, KAPALI_YER, String(boslukAdi), String(ustUcuElde), TUTAR, YAVRU_TR, BIR_YAVRU, YAVRUSU_BELLI, String(adsizYavru), YERDEKI_CANLI, String(YERI_BELLI), String(yeriDegisen), SARILAN_HAYVAN, IKISINE, TEKINE, HAYVAN_SONU, KUCUK_KISI, COKTU, KURTARIR, TEHLIKE_ICI, KURTULAN, CIKIYOR, String(kurtarilmayan), ...ANLASILIR.map(String), KAYIP_ESYA, RENK_SOZU, String(renksiz), DUSUNCE, DUSUNURKEN, YORUM, HISSI, BASKIN, DERINLIK.join(), SIG, SIG_ZEMIN, SUYU_YANDA, BASAN_YER, KURUDA, CIKAR, KATLAR.join(), USTUNDE_KISI, RESIMLI_ESYA, RENK, OLCU_SOZU, RAKAM_BOY, SES_PARCASI, SES_CIKARAN, TAKILAN, UZANAN_EL, KUCUK, YETISKINI_CEKER, KUCAKTA, COCUK_ADI, KAYIS, ASILAN, ALET, ISLAK_BAS, VURUR, HEDEF, SAVRULAN, ALETSIZ, TAVAN_YANDA, HAVUZ, ASILI, String(sozuBitir), SU_TR, SET_CEKER, NEHIRDE, EVDE, KENDI_MAHSUR, BASKASI_MAHSUR, SUYA_BATAN, ACIKTA_MAHSUR, ORTULU, YIKINTI, MAHSUR_TR, String(anlasilirSatiri), ASAGI_CEKER, SUDA_GUVENLI, String(tersineKurtaran)].map(String);
+export const ANLASILIR_KURALLARI = [USTLUK, JSON.stringify(ORTER), GERER, AYAKLIK, BASAR, KALDIRILAN, KENDI_TASMASI, FILM_NOTU, FILM_SONU, ANLAYINCA, BOYNUNA_BAKAN, IGNELI, YURUYEN_GOLGE, INSAN_TURU.join(), DOST_OLUR, DOSTA_VURMA, ICI, GUVERTE, String(kendiYaniKalibi), HAVASIZ_TR, HAVALI_YER, BASLIK_ACAR, String(havasizdaAcar), BOSLUK, BOSLUK_YERI, KUYULU, YAR, IPLIK, SARKILAN, ASAGIDA, YUKARI_CIKMIS, KAPALI_YER, String(boslukAdi), String(ustUcuElde), TUTAR, YAVRU_TR, BIR_YAVRU, YAVRUSU_BELLI, String(adsizYavru), YERDEKI_CANLI, String(YERI_BELLI), String(yeriDegisen), SARILAN_HAYVAN, IKISINE, TEKINE, HAYVAN_SONU, KUCUK_KISI, COKTU, KURTARIR, TEHLIKE_ICI, KURTULAN, CIKIYOR, String(kurtarilmayan), ...ANLASILIR.map(String), KAYIP_ESYA, RENK_SOZU, String(renksiz), DUSUNCE, DUSUNURKEN, YORUM, HISSI, BASKIN, DERINLIK.join(), SIG, SIG_ZEMIN, SUYU_YANDA, BASAN_YER, KURUDA, CIKAR, KATLAR.join(), USTUNDE_KISI, RESIMLI_ESYA, RENK, OLCU_SOZU, RAKAM_BOY, SES_PARCASI, SES_CIKARAN, TAKILAN, UZANAN_EL, KUCUK, YETISKINI_CEKER, KUCAKTA, COCUK_ADI, KAYIS, ASILAN, ALET, ISLAK_BAS, VURUR, HEDEF, SAVRULAN, ALETSIZ, TAVAN_YANDA, HAVUZ, ASILI, String(sozuBitir), SU_TR, SET_CEKER, NEHIRDE, EVDE, KENDI_MAHSUR, BASKASI_MAHSUR, SUYA_BATAN, ACIKTA_MAHSUR, ORTULU, YIKINTI, MAHSUR_TR, String(anlasilirSatiri), ASAGI_CEKER, SUDA_GUVENLI, String(tersineKurtaran)].map(String);
