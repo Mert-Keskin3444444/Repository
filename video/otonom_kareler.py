@@ -936,14 +936,20 @@ IKINCI_HAYVAN = ("The second reference image shows another character: {tarif} It
                  "proportions and posture of a living {ad}, covered in {ortu}; its plain wall is not in this shot.")
 KISA_IKINCI_HAYVAN = ("The second reference image shows another character: {tarif} It is a real living {ad} exactly as there, covered in {ortu}, "
                       "without its plain wall.")
+# Altı tekerlekli keşif robotundan "same face, hair, age, body and clothes" isteniyordu: yan karakter robotsa, oyuncaksa yapısı istenir (31 Aralık, metin provası)
+IKINCI_MAKINE = ("The second reference image shows another character: {tarif} It is built exactly as in that image: the same shape, size, parts, colors and "
+                 "materials; its plain wall is not in this shot.")
+KISA_IKINCI_MAKINE = "The second reference image shows another character: {tarif} It is built exactly as there, without its plain wall."
 INSAN_VE_HAYVAN = "One {} and one real living {} act in this shot."
+INSAN_VE_MAKINE = "One {} and one {} act in this shot."
 # Üç kişi aynı karede (kanal sahibi "üçü sarılsın" derse): worker ikinci kişinin cümlesinin ardına aynı biçimde "Third character: the grandmother, a ..." yazar.
 KISI_ETIKETI = ("Second character:", "Third character:")
 UCUNCU = re.compile(r"\bThird character:\s*(.+?[.!?])(?=\s|$)\s*")
 UCUNCU_KIMLIK = ("The third reference image shows one more character: {tarif} Same face, hair, age, body and clothes as in that image, "
                  "wearing nothing of the other characters; its plain wall is not in this shot.")
 # Üçüncü karakter hayvansa ona da insan sözcükleri ("face, hair, clothes") yazılmaz (bkz. IKINCI_HAYVAN)
-UCUNCU_HAYVAN, KISA_UCUNCU_HAYVAN = (x.replace("second reference image shows another", "third reference image shows one more") for x in (IKINCI_HAYVAN, KISA_IKINCI_HAYVAN))
+UCUNCU_HAYVAN, KISA_UCUNCU_HAYVAN, UCUNCU_MAKINE, KISA_UCUNCU_MAKINE = (
+    x.replace("second reference image shows another", "third reference image shows one more") for x in (IKINCI_HAYVAN, KISA_IKINCI_HAYVAN, IKINCI_MAKINE, KISA_IKINCI_MAKINE))
 KISA_UCUNCU = "The third reference image shows one more character: {tarif} Same face, hair, age, body and clothes as there, without its plain wall."
 # İki kişinin kimlik sözü ayrı ayrı yazılınca yerin cümlesi metin sınırının dışında kalıyor, sağanakta geçen filmin finali kuru güvertede çiziliyordu (29 Aralık)
 IKISININ_KIMLIGI = " Both keep the same face, hair, age, body and clothes as there, wearing nothing of the main character, without the plain walls."
@@ -1682,6 +1688,8 @@ def _virgulsuz(tarif: str) -> str:
 # "The captain, an old grey cat with one eye": işiyle anılan hayvan insan sayılıyordu; denetçi iki eldeki parmağı, "tek kişi"yi soruyor, metin hayvanın
 # gerçek bedenini istemiyordu. "The young man, a wolf at heart" insandır.
 _ISIYLE = re.compile(r"^(?:an?|the)\s+(?:(?!(?:and|with|in|of)\b)[\w'’-]+\s+){0,3}?([\w'’-]+),\s+(?=an?\s)", re.I)
+# Bot adlı hayvanı "the Luna, small white cat with blue eyes" diye yazar: "a" yok. Kedi ne hayvan ne insan sayılıyor, "the Rex, German shepherd dog" insan sayılıyordu (31 Aralık)
+_ADLI_HAYVAN = re.compile(r"^(?:the\s+)?([A-ZÇĞİÖŞÜ][\w'’-]+),\s+(?=(?!(?:an?|the|his|her)\s)[^,.;]*?\b([a-z]+)(?:\s+(?:with|wearing|in|on\s+a|whose|who|that|of)\s|\s*[,.;]|\s*$))")
 _YARATIKLAR = set("dragon unicorn griffin gryphon phoenix pegasus golem yeti robot android droid automaton snowman scarecrow frog toad octopus whale dolphin shark fish seahorse seal walrus "
                   "crab lobster snail bee bumblebee beetle ladybug butterfly moth dragonfly ant spider snake dinosaur elephant rhino rhinoceros hippo hippopotamus monkey gorilla chimpanzee "
                   "orangutan lemur sloth giraffe zebra kangaroo koala panda pig piglet boar mole bat porcupine armadillo carp koi goldfish trout salmon tuna clownfish angelfish pufferfish "
@@ -1694,6 +1702,8 @@ def _isiyle_anilan(ilk: str) -> tuple[str, str]:
     if (m := _ISIYLE.match(ilk)) and (isi := m[1].lower()) not in _HAYVAN_ADI | YAVRU | _YARATIKLAR | {"man", "woman", "boy", "girl", "child", "kid"}:
         if _ad(ilk[m.end():]) in _HAYVAN_ADI | _YARATIKLAR:
             return isi, ilk[m.end():]
+    if (m := _ADLI_HAYVAN.match(ilk)) and (m[2] in _HAYVAN_ADI | _YARATIKLAR or m[2] in YAVRU and _ad(f"a {ilk[m.end():]}") == m[2]):
+        return m[1].lower(), f"a {ilk[m.end():]}"
     return "", ""
 
 
@@ -2710,7 +2720,8 @@ def kucaktaki(bas: str, ozel: str, ikinci: str) -> str:
     # Sırt çantasında ya da sepette taşınanı kollar tutmaz
     kapta = kucak and re.match(r"[^.;]{0,20}\b(?:in|inside)\s+(?:his|her|a|an|the)\s+(?:[\w-]+\s+){0,2}(?:\w*pack|bag|basket|sack|sling|crate|"
                                r"box|cage|cart|bucket|pocket|hood|wheelbarrow)\b", ozel[kucak.end():], re.I)
-    return adi[:1].lower() + adi[1:] if kucak and not kapta else ""
+    # "Hold the Deniz" kimi tuttuğunu söylemez, "the boy Deniz" söyler
+    return (yan if (yan := _yan_adi(ikinci)).endswith(f" {adi.split()[-1]}") else adi[:1].lower() + adi[1:]) if kucak and not kapta else ""
 
 
 # "He lifts the lost boy up to the platform clock" çocuğu iki kez çizdirdi: biri yerde ayakta, öteki başsız havada (28 Aralık). "Lifts ... off the ground with
@@ -3405,6 +3416,7 @@ def yana_donuk_yer(bas: str) -> str:
         if not _YANLAR.search(c) and any(re.search(_TEK_YAN.format(yan), c, re.I) for yan in ("left", "right")):
             continue                # düzeni baştan sona bu cümle anlatıyor
         y = re.sub(r"^[\s,;]+", "", re.sub(r"(?:\s*[,;])+\s*(?=[.!?]?$)", "", _GOKTEKI.sub("", _YANLAR.sub("", c)))).strip()
+        y = re.sub(r"([,;])(?:\s*[,;])+", r"\1", y)          # "wooden shutters; ; late afternoon"
         if y == c:
             kalan.append(c)
         elif len(re.findall(r"\w+", y)) > 1:
@@ -3894,11 +3906,18 @@ def _ikinci_hayvan(ikinci: str, son: str) -> dict[str, str]:
     return {"ad": f"{turu} {ad}" if ad in YAVRU and turu in _HAYVAN_ADI and turu not in YAVRU and turu != ad else ad, "ortu": ortu}
 
 
-def insan_ve_hayvan(bas: str, hayvan: dict[str, str]) -> str:
-    """Bir insanla bir hayvanın sahnesinin ilk cümlesi; insan tek kişi değilse ya da cinsi yazılmamışsa ""."""
+def makine_mi(tarif: str) -> bool:
+    """Yan karakter tek bir robot, oyuncak ya da yapma bir hayvan mı."""
+    return bool(tarif) and not cogul(tarif) and _makine(ANATOMI, tarif) != ANATOMI
+
+
+def insan_ve_hayvan(bas: str, hayvan: dict[str, str], ikinci: str = "") -> str:
+    """Bir insanla bir hayvanın ya da robotun sahnesinin ilk cümlesi; insan tek kişi değilse ya da cinsi yazılmamışsa ""."""
     from otonom_denetci import _cinsi, _insan
 
-    return INSAN_VE_HAYVAN.format(_cinsi(bas), hayvan["ad"]) if hayvan and _insan(bas) == 1 and _cinsi(bas) else ""
+    if _insan(bas) != 1 or not _cinsi(bas) or not (hayvan or makine_mi(ikinci)):
+        return ""
+    return INSAN_VE_HAYVAN.format(_cinsi(bas), hayvan["ad"]) if hayvan else INSAN_VE_MAKINE.format(_cinsi(bas), re.sub(r"^(?:an?|the)\s+", "", _ad_obegi(ikinci), flags=re.I))
 
 
 def _sirala(x: list[str]) -> str:
@@ -4178,12 +4197,14 @@ def sahne_promptu(bas: str, ozel: str, son: str, kimlik: str = KIMLIK, ikinci: s
     yon = ("right", "left") if re.search(r"\bfrom right to left\b", ozel, re.I) else ("left", "right")
     boyu = _avuc_boyu(bas, ozel, nesne) if nesne and no != AYRINTI else ""
     hayvan = _ikinci_hayvan(ikinci, son)
-    uzun, kisa = (x.format(tarif="{tarif}", **hayvan) for x in (IKINCI_HAYVAN, KISA_IKINCI_HAYVAN)) if hayvan else (IKINCI_KIMLIK, KISA_IKINCI)
+    uzun, kisa = (x.format(tarif="{tarif}", **hayvan) for x in (IKINCI_HAYVAN, KISA_IKINCI_HAYVAN)) if hayvan else (
+        IKINCI_MAKINE, KISA_IKINCI_MAKINE) if makine_mi(ikinci) else (IKINCI_KIMLIK, KISA_IKINCI)
     if cogul(ikinci):
         uzun, kisa = (x.replace("another character", "the other characters").replace("Same face, hair, age, body and clothes", "Same faces, hair, ages, bodies and clothes") for x in (uzun, kisa))
     if any(map(GIYDIGI.match, _cumleler(ozel))):        # paltoyu çocuk giyiyor: "wearing nothing of the main character" ile çelişmesin
         uzun, kisa = (x.replace(", wearing nothing of the main character", "") for x in (uzun, kisa))
-    ucler = tuple(x.format(tarif="{tarif}", **y) for x in (UCUNCU_HAYVAN, KISA_UCUNCU_HAYVAN)) if (y := _ikinci_hayvan(ucuncu, son)) else (UCUNCU_KIMLIK, KISA_UCUNCU)
+    ucler = tuple(x.format(tarif="{tarif}", **y) for x in (UCUNCU_HAYVAN, KISA_UCUNCU_HAYVAN)) if (y := _ikinci_hayvan(ucuncu, son)) else (
+        UCUNCU_MAKINE, KISA_UCUNCU_MAKINE) if makine_mi(ucuncu) else (UCUNCU_KIMLIK, KISA_UCUNCU)
     ek, kisa_ek, uclu_ek = (" ".join(x for x in (y, kollar, UCAN.format(ucan).strip() if ucan else "", YUZEN.format(yuzen) if yuzen else "",
                                       MERDIVEN.format(*yon, cikan) if cikan else "") if x)
                      for y in (ek_metni(uzun, NESNE_KIMLIK + boyu, YUZ_KIMLIK), ek_metni(kisa, KISA_NESNE + boyu, KISA_YUZ), ek_metni(kisa, KISA_NESNE + boyu, KISA_YUZ, giysileri_dusen)))
@@ -4194,7 +4215,7 @@ def sahne_promptu(bas: str, ozel: str, son: str, kimlik: str = KIMLIK, ikinci: s
     melez = "" if (yakin and not ikinci) or gizli or no == AYRINTI else melez_beden(bas, ikinci)
     # Yüzün yakın planında ölçeği referans görsel gösterir; başka bir yerin içinde (kibrit kutusundaki fırın) eşyalar onun boyundadır
     minik = "" if no in (AYRINTI, YAKIN_YUZ) or kimlik in (YER_KIMLIK, KISA_YER_KIMLIK) else minik_olcek(bas, son)
-    ikili = (not ucuncu and insan_ve_hayvan(bas, hayvan) or iki_kisilik(*giyinik, yakin, ucuncu)) if no not in (0, AYRINTI, YAKIN_YUZ) and not (kalabalik or gizli or minik or melez) else ""
+    ikili = (not ucuncu and insan_ve_hayvan(bas, hayvan, ikinci) or iki_kisilik(*giyinik, yakin, ucuncu)) if no not in (0, AYRINTI, YAKIN_YUZ) and not (kalabalik or gizli or minik or melez) else ""
     sahne, one, durgun = _cumleler(merdiven_kamerasi(bas, ozel, son) if cikan else ozel), " ".join(x for x in (ikili, minik, melez) if x), duruyor(bas, ozel)
     if kalabalik:
         gemi = _gemideki(bas, ozel, kalabalik)

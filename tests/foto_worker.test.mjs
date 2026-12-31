@@ -4,6 +4,7 @@ import { baytlar } from "../video/telegram/kv.js";
 import { createHmac } from "node:crypto";
 import { test } from "node:test";
 import { kahramaniCoz } from "../video/telegram/foto.js";
+import { YALIN_KONU } from "../video/telegram/konu.js";
 import { nesneTaklit } from "./nesne_taklit.mjs";
 
 const { default: worker, SenaryoYazari, OrtakDeger } = await import("../video/telegram/cloudflare_worker.js");
@@ -288,4 +289,13 @@ test("yalnız son sekiz videonun kahramanı bekler, eskisinin resmi silinir", as
 test("resmin baytları base64'ten eksiksiz çözülür", () => {
   const b = Buffer.from(Array.from({ length: 1000 }, (_, i) => (i * 37) % 256));
   assert.deepEqual(Buffer.from(baytlar(b.toString("base64"))), b);
+});
+
+test("fotoğrafın fikri tek işli, yalın bir cümledir: altı kelimelik fikir elenmez", async () => {
+  const b = kur({ fikirler: [{ fikir: "Pamuk karlı bahçede kuyruğunu patisiyle yakalar.", tarz: "duygu", puan: 9 }] });
+  await b.foto("bunun filmini yap");
+  const [is] = await b.kuyruk();
+  assert.match(is.konu, /kuyruğunu patisiyle yakalar/);
+  const istem = b.sorulan.find((x) => /5 özgün, kurmaca kısa film/.test(x));
+  assert.ok(istem.includes(YALIN_KONU) && !/dönüm\)/.test(istem));
 });

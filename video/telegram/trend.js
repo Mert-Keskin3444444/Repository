@@ -5,6 +5,7 @@
  * İnternet metni burada yalnız ilham verisidir: hiçbir iş başlatmaz, Mert numaraya dokunmadan kuyruğa bir şey girmez.
  * Gündemdeki kişi, takım, marka ve yer adı fikre geçemez; acı olay ve siyaset daha yapay zekâya gitmeden elenir.
  */
+import { YALIN_KONU } from "./konu.js";
 import { konusmali, konusurMu } from "./konusma.js";
 import { tarzAdaylari } from "./tarz.js";
 
@@ -95,7 +96,7 @@ export async function trendFikirleri(o, liste, butce = 14000, ozel = null) {
     const gorulen = new Set();
     const d = (Array.isArray(x?.fikirler) ? x.fikirler : [])
       .map((f) => ({ fikir: a.tekSatir(f?.fikir).slice(0, 300), tarz: a.tekSatir(f?.tarz).toLowerCase(), bag: a.tekSatir(f?.bag).slice(0, 140), gundem: ozel ? ozel.ad : liste[Number(f?.gundem) - 1]?.ad, puan: Number(f?.puan) || 0 }))
-      .filter((f) => f.gundem && f.fikir.split(" ").length >= 8 && !hassasMi(f.fikir) && !adTasiyor(f.fikir, adlar) && a.konuYeni(hafiza.dizin, f.fikir))
+      .filter((f) => f.gundem && f.fikir.split(" ").length >= 5 && !hassasMi(f.fikir) && !adTasiyor(f.fikir, adlar) && a.konuYeni(hafiza.dizin, f.fikir))
       .filter((f) => !gorulen.has(f.fikir) && gorulen.add(f.fikir));
     return d.length ? d : null;
   };
@@ -110,7 +111,7 @@ export async function trendFikirleri(o, liste, butce = 14000, ozel = null) {
         `Bunların altındaki ORTAK MERAKI veya duyguyu bul (fırtına haberinden doğanın gücü, maçtan son saniye heyecanı, zamdan küçük bir birikimin değeri gibi) ve ondan ${ADET + 2} özgün, kurmaca kısa video fikri çıkar. Haberi anlatma, olayı canlandırma.\n`) +
       "Kesin kurallar: gerçek kişi, takım, kurum, marka, dizi, film, oyun, telifli karakter ve gündemdeki yer adları geçmesin; siyaset, din, ölüm, kaza ve afet mağduriyeti olmasın; gerçekmiş gibi bilgi, rakam veya haber uydurma; ekranda okunması gereken yazı olmasın. Olay günün tek vaktinde ve kesintisiz kısa bir an içinde geçsin; mevsim ve hava bugüne uysun; hareketler gerçek bedenle ve gerçek fizikle yapılabilsin (yalnız masal ve animasyonda olağanüstülük olur). Uygun fikir çıkmayan gündemi atla.\n" +
       `Her öğe: {${ozel ? "" : '"gundem": gündem satırının numarası, "bag": gündemle bağını anlatan en çok 12 kelimelik Türkçe cümle, '}` +
-      '"fikir": 15-30 kelimelik tek Türkçe cümle (belirli kurmaca kahraman, belirli mekân ve günün vakti, somut amaç, görünür engel, sonunu merak ettiren dönüm), "tarz": aşağıdaki anahtarlardan biri, "puan": 1-10 izlenme gücü}.\n' +
+      '"fikir": ' + YALIN_KONU + ' (kahraman kurmaca), "tarz": aşağıdaki anahtarlardan biri, "puan": 1-10 izlenme gücü}.\n' +
       `${a.konuTarifi(ayar).olcu}\nTarzlar:\n${tarzlar.map(([k, t]) => `- ${k}: ${t.yon}`).join("\n")}\nFikirler ${ozel ? "" : "farklı gündemlerden ve "}farklı türde kahramanlarla olsun.\n` +
       `Şu eski konulara benzemesin:\n${hafiza.gecmis.slice(-15).join("\n") || "-"}\n\nJSON: {"fikirler":[...]}`,
     { maxTokens: 2000, temperature: 0.9, butce, modeller: a.KONU_MODELLER, gecerli: uygun }
