@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
-import { bacakKadraji, dinenHava, geriGelen, guvertede, hayvanEsyasi, hayvanKadraji, hayvaninAdi, ipliksiz, kamerasiz, kimyasalli, kirilanEsya, kisisiDusen, kisitliKonu, esyaninAdi, devKaldiran, sariliUcan, parcaPlani, sonukLamba, sorulupGorunmeyen, takiliCark, tarzKopyasiz, tekMercek, yatanYer, sayiliCogul, dusmusHali, verilenParca, yananLamba, yanindaOlan, yansiyanIsik, yonsuzDuran } from "../video/telegram/mantik.js";
+import { bacakKadraji, dinenHava, ipucuGorunmeyen, ipucuSatiri, geriGelen, guvertede, hayvanEsyasi, hayvanKadraji, hayvaninAdi, ipliksiz, kamerasiz, kimyasalli, kirilanEsya, kisisiDusen, kisitliKonu, esyaninAdi, devKaldiran, sariliUcan, parcaPlani, sonukLamba, sorulupGorunmeyen, takiliCark, tarzKopyasiz, tekMercek, yatanYer, sayiliCogul, dusmusHali, verilenParca, yananLamba, yanindaOlan, yansiyanIsik, yonsuzDuran } from "../video/telegram/mantik.js";
 
 const KAYNAK = new URL("../video/telegram/cloudflare_worker.js", import.meta.url);
 const kopya = join(tmpdir(), `mantik_worker_${process.pid}.mjs`);
@@ -538,4 +538,29 @@ test("dünyadaki eşya ana nesneyle aynıysa onun adını alır; rengi, malzemes
   assert.equal(yaz("Interior of a temple. The giant column lies on the left, the altar stands on the right.", "the marble column"), "Interior of a temple. The marble column lies on the left, the altar stands on the right.");
   assert.equal(yaz("A square. The well lies on the left, a massive old statue stands on the right.", "the old bronze statue"), "A square. The well lies on the left, the old bronze statue stands on the right.");
   for (const [d, ad] of [["The red door stands on the left.", "the stone door"], ["The giant column lies on the left, a broken column stands on the right.", "the marble column"], ["The tall columns stand on the left.", "the marble column"], ["The giant column of smoke rises.", "the marble column"], ["The giant altar stands on the left.", "the marble column"], ["The massive wooden chest lies on the left.", "the wooden chest"]]) assert.equal(yaz(d, ad), d);
+});
+
+test("finalin dayandığı ipucu eşyası olayda yazıyorsa karede de görünür; adı bilinmeyen, aranan ya da zaten görünen eşyaya dokunulmaz", () => {
+  const TUFEK = "Avcıların elindeki boş ve paslı av tüfekleri", KOSU = "İki avcı, ellerindeki boş tüfeklerle tilkiyi takip eder.", KOSAR = "He runs across the cobblestones, boots striking the stone.";
+  assert.equal(ipucuGorunmeyen(TUFEK, KOSU, KOSAR, "the rusty hunting rifles"), "the rusty hunting rifles");
+  assert.equal(ipucuGorunmeyen(TUFEK, KOSU, KOSAR, "the red scarf"), "the rifle"); // ana nesne başka eşyaysa sözlükteki ad
+  assert.equal(ipucuGorunmeyen("Oduncunun yere bıraktığı tüylü şapka", "Oduncu şapkasını yere bırakır.", "He kneels on the dry needles.", ""), "the hat");
+  for (const [ipucu, olay, gorunen, filmde] of [
+    [TUFEK, KOSU, `${KOSAR} The rusty rifle hangs on his back.`], [TUFEK, "Avcılar tilkiyi kucaklar.", KOSAR], ["Kovanın içindeki kanat çırpışları", KOSU, KOSAR], [undefined, undefined, KOSAR],
+    ["Oyuncakçının eski önlüğü", "Yaşlı oyuncakçı kapıya koşar.", KOSAR], ["Çanaktaki kırık taş", "Kadın çanağı taşır.", KOSAR], ["Kutup yıldızı", "Kaptan kutup yıldızına bakar.", KOSAR], ["Uzaktan gelen çan sesi", "Çoban çan sesini duyar.", KOSAR],
+    ["Kızın kaybettiği mektup", "Kız kayıp mektubu arar.", KOSAR], ["Yere düşen yüzü koyun adam", "Adam yüzükoyun yatar.", KOSAR], ["Kayadaki deniz feneri", "Kaptan fenere doğru kürek çeker.", "He rows toward the lighthouse."],
+    ["Ağa sıkışmış fotoğraf", "Balıkçı fotoğrafı fark eder.", "He pulls the needle. Close-up of the face, 50mm lens.", "He lifts the old photograph."],
+  ]) assert.equal(ipucuGorunmeyen(ipucu, olay, gorunen, "", filmde), "", olay);
+  assert.equal(ipucuGorunmeyen("Yoksul kızın kolyesi", "Yoksul kız kolyesini sıkar.", KOSAR), "the necklace");
+  // Görüntü yazarı baştan uyarılır; yine unutursa o sahne düzeltmeye gider.
+  assert.match(ipucuSatiri(TUFEK, [KOSU, "Tüfeklerini yere fırlatırlar.", "Tilkiyi çekerler."]), /^İpucu eşyası \(rifle\) 1\. ve 2\. sahnenin olayında geçiyor/);
+  assert.equal(ipucuSatiri("Kovanın içindeki ses", [KOSU]), "");
+  const film = (olay, prompt = SAHNELER[0], ek = {}) => { const p = paket([prompt, ...SAHNELER.slice(1)], ek); p.kurgu = { ...p.kurgu, ipucu: "Demircinin boynundaki eski madalya" }; p.sahneler[0].olay = olay; return p; };
+  const OLAY = "Demirci boynundaki madalyayı sıkıp ocağa koşar.", eksik = olc(film(OLAY)), [KUSUR] = Object.entries(eksik.nerede).find(([, n]) => n[0].soz === "the medal") || [];
+  assert.match(KUSUR || "", /ipucu eşyası/);
+  assert.deepEqual(eksik.nerede[KUSUR], [{ no: 1, soz: "the medal" }]);
+  for (const p of [film("Demirci ocağa koşar."), film(OLAY, `${SAHNELER[0]} A tarnished silver medal swings on his chest.`), film(OLAY, undefined, { karakter: DEMIRCI.replace(/\.?$/, "; a tarnished silver medal around his neck.") })]) assert.ok(!olc(p).kusurlar.includes(KUSUR), JSON.stringify(olc(p).kusurlar));
+  const istek = (ipucu) => goruntuIstegi("Yaşlı demirci ocağını canlandırır", { kurgu: { kahraman: "yaşlı demirci", ipucu }, sahneler: [{ olay: OLAY, seslendirme: "a" }, { olay: "Ocak yanar.", seslendirme: "b" }, { olay: "Güler.", seslendirme: "c" }] }, TARZLAR.duygu, { sahne: 3, sure: 5, boyut: "1080x1920" });
+  assert.match(istek("Demircinin boynundaki eski madalya"), /İpucu eşyası \(medal\) 1\. sahnenin/);
+  assert.doesNotMatch(istek("Sönmeyen kor"), /İpucu eşyası/);
 });
