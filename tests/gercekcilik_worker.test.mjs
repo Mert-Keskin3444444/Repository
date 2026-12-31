@@ -1281,3 +1281,13 @@ test("hiçbir şey söylemeyen 'dünya değişiyordu' sözü geri gönderilir, n
   assert.match(k("Fok küvette oynuyordu.", "Fok büyüyünce her şey değişti mi?", "Sonra konuştu!"), /beylik/);
   assert.doesNotMatch(k("Fok küvette oynuyordu.", "Fokun sesi bir gecede değişti!", "Sonra konuştu!"), /beylik/);
 });
+
+test("ikinci kişi hayvansa ve iş onunsa kadraj onu ister, tarif yarım kalmaz (188. deneme)", () => {
+  const p = paket({ karakter: "A man in his late 40s, bearded, wearing a mustard yellow wool waistcoat and dark brown canvas trousers; he has a weathered, determined face.", ikinci: { ad: "the baboon", tarif: "a large, grey-brown furred baboon with a long snout" } });
+  p.sahneler[1].prompt = "The baboon pushes the low wooden trolley toward the railway tracks, its thick fur rippling. The trolley creaks under the weight.";
+  p.sahneler[2].prompt = "He hands a dried apricot to the baboon. The railway tracks run behind them.";
+  const x = olc(p, "sinematik", "Demiryolu işaretçisi babuna makas kollarını öğretiyor").sahneler.map((s) => s.prompt);
+  assert.match(x[1], /the baboon whole in the frame/);
+  assert.match(x[2], /him and the baboon both whole in the frame/);
+  assert.match(x[0], /he has a weathered face\b/);
+});
