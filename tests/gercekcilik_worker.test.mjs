@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
-import { boyasiz, gercekGok, gokIstendi, gunessiz, hayaletsiz, kapaliGok, sadeUfuk, tarzIsigi, yeraltiGok, yumusakGolge } from "../video/telegram/gercekcilik.js";
+import { boyasiz, gercekGok, gokIstendi, gunessiz, gunessizSahne, hayaletsiz, kapaliGok, sadeUfuk, tarzIsigi, yeraltiGok, yumusakGolge } from "../video/telegram/gercekcilik.js";
 import { TARZLAR } from "../video/telegram/tarz.js";
 
 const KAYNAK = new URL("../video/telegram/cloudflare_worker.js", import.meta.url);
@@ -1044,4 +1044,24 @@ test("ana nesnenin tarifi cümlenin ortasında küçük harfle başlar, özel s�
   assert.match(film({ ad: "the old net", tarif: "Coarse, tan-colored rope mesh, frayed at the edges" }).metin, /Key object: the old net, coarse, tan-colored/);
   assert.match(film({ ad: "the old carpet", tarif: "Turkish wool weave, deep red with a frayed edge" }).metin, /Key object: the old carpet, Turkish wool/);
   assert.match(film({ ad: "the old net", tarif: "a coarse tan rope mesh, frayed at the edges" }, "The elderly man lunges forward, both of his arms wrapped around the leather reins. Close-up of the face, handheld shot").sahneler[1].prompt, /medium wide shot, handheld/i);
+});
+
+test("kapalı gökte sahnenin güneşi de gündüz ışığı olur, güneşin açtığını söyleyen sahne kalır", () => {
+  assert.equal(gunessizSahne("The shaded side of her face is softly lit by the sun. Soft sunlight illuminates the scene. The sunlight catches the brass."), "The shaded side of her face is softly lit by the grey daylight. Soft daylight illuminates the scene. The daylight catches the brass.");
+  for (const x of ["The clouds part and warm sunlight floods the yard.", "The sun shines warmly on the scene.", "A sun-bleached stone wall.", "She smiles at the sunlit coin."]) assert.equal(gunessizSahne(x), x);
+  const film = (dunya) => olc({ ...paket({ dunya }), sahneler: [0, 1, 2].map((i) => ({ yer: "", ara: "", seslendirme: paket().sahneler[i].seslendirme, prompt: "He pulls the rope toward the pillar, shoulders heaving. Soft sunlight hits the side of his face. Medium wide shot, 35mm lens" })) }, "macera", "Adam ipi sütuna bağlar").sahneler[0].prompt;
+  assert.match(film("An ancient stone street. A pale grey sky hangs above. A market stall lies on the left, a stone pillar stands on the right"), /Soft daylight hits/);
+  assert.match(film("An ancient stone street. A clear blue sky hangs above. A market stall lies on the left, a stone pillar stands on the right"), /Soft sunlight hits/);
+});
+
+test("eşeğin boynundaki yuları çözen kahraman yüz çekiminde kalmaz; çekilen ip kol boyunda, tentenin tarifi çırpınır yazılmaz; tentenin adı bez de olsa tarifi gelir", () => {
+  const TENTE = { ad: "the market tent", tarif: "a large heavy canvas sheet, cream-colored, flapping violently in the wind, arm-long thick hemp rope attached to one corner" };
+  const film = (iki, nesne = TENTE) => olc({ ...paket({ karakter: "A woman in her late 30s, tan skin, dark braided hair, wearing a long teal linen tunic and dark brown wool trousers", dunya: "An ancient stone street. A clear blue sky hangs above. A market stall lies on the left, a stone pillar stands on the right", nesne, ikinci: { ad: "the donkey", tarif: "a sturdy grey donkey, coarse thick fur, long ears" } }),
+    sahneler: ["She hauls the rope of the market tent toward the pillar, shoulders heaving. Medium wide shot, 35mm lens", iki, "She ties the market tent to the pillar. The donkey stands near her. Medium wide shot, 35mm lens"].map((x, i) => ({ yer: "", ara: "", seslendirme: paket().sahneler[i].seslendirme, prompt: x })) }, "macera", "Kadın tüccar eşeğiyle tenteyi sütuna bağlar").sahneler[1].prompt;
+  const x = film("She leans down quickly to untie the leather halter from the donkey's neck. Her eyes dart to the wind-blown canvas. Close-up of the face, handheld shot");
+  assert.match(x, /medium wide shot, handheld/i);
+  assert.match(x, /Key object: the market tent, a large heavy canvas sheet, cream-colored, long thick hemp rope attached to one corner\./);
+  assert.match(film("She sews the torn button on her tunic with a needle. Close-up of the face, handheld shot"), /close-up/i);
+  const IPEK = { ad: "the massive fabric", tarif: "a colossal, billowing sheet of iridescent lavender silk, incredibly lightweight" };
+  assert.match(film("She pulls the massive fabric toward the donkey. Medium wide shot", IPEK), /billowing sheet of iridescent lavender silk/);
 });

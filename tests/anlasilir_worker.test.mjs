@@ -1,7 +1,7 @@
 // Görüntü modeline giden metin tek okumada anlaşılır mı? Örnekler 31 Aralık 09:00 denemesinin (b5t229ac, "Kenan sel sularında") kendi metnidir.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { cuvalBezi, olmayanUcurum, olumsuzsuz, ucOzne, ustundenAlinan, ayagindaki, eldekiDurmaz, kaldirilanYuk, golgeKisi, kendiTasmasi, notsuz, havasizdaAcar, dostaVuran, kendiYani, adsizYavru, aletiElinde, boslukAdi, ustUcuElde, anlasilirSatiri, dogruKat, dusuncesiz, kayipEsya, kayissiz, kucaktaki, kurtarilmayan, olcusuz, renksiz, sadeEsya, sessiz, sozuBitir, suSeviyesi, tavanYukarida, tersineKurtaran, ulasilanEl, vurulanKarede, yerdekineSarilan, yeriDegisen, yerindekiAski } from "../video/telegram/anlasilir.js";
+import { cocukKadraji, cozulenKosum, cuvalBezi, olmayanUcurum, olumsuzsuz, ucOzne, ustundenAlinan, ayagindaki, eldekiDurmaz, kaldirilanYuk, golgeKisi, kendiTasmasi, notsuz, havasizdaAcar, dostaVuran, kendiYani, adsizYavru, aletiElinde, boslukAdi, ustUcuElde, anlasilirSatiri, dogruKat, dusuncesiz, kayipEsya, kayissiz, kucaktaki, kurtarilmayan, olcusuz, renksiz, sadeEsya, sessiz, sozuBitir, suSeviyesi, tavanYukarida, tersineKurtaran, ulasilanEl, vurulanKarede, yerdekineSarilan, yeriDegisen, yerindekiAski } from "../video/telegram/anlasilir.js";
 import { hamleCekirdegi, HAMLELER, karisikKonu, YALIN_KONU } from "../video/telegram/konu.js";
 
 const ADAM = "A man in his mid-forties, lean and weathered, dark brown eyes, short graying hair, wearing a faded charcoal work shirt, dark denim trousers and scuffed brown leather work boots";
@@ -421,4 +421,23 @@ test("atın ayağına bağlanan çuval bezi çuval diye çizilmez, dolu çuval �
   assert.equal(p.nesne.ad, "the old burlap strips");
   assert.equal(m(p), "He pulls the old burlap strips tight around the horse's leg.");
   for (const nesne of [{ ad: "the burlap sack", tarif: "a heavy sack filled with grain, tied with a cloth strip" }, { ad: "the grain sack", tarif: "a heavy cloth sack" }, null]) assert.equal(m(cuvalBezi(film("He lifts the burlap sack.", { nesne }))), "He lifts the burlap sack.");
+});
+
+test("çözülüp sütuna bağlanan yular eşeğin tarifinde kalmaz, çözülmeyen kalır", () => {
+  const ESEK = { ad: "the donkey", tarif: "a sturdy grey donkey, coarse thick fur, long ears, with a dark brown leather halter" };
+  const t = (x, ikinci = ESEK) => cozulenKosum(film(x, { ikinci })).ikinci.tarif;
+  assert.equal(t(["She leans down to untie the dark brown leather halter from the donkey's neck.", "She ties the halter around the pillar."]), "a sturdy grey donkey, coarse thick fur, long ears");
+  for (const x of ["She holds the halter and leads the donkey.", "She takes the halter in her hand.", "She unties the rope from the post."]) assert.equal(t(x), ESEK.tarif, x);
+  const COCUK = { ad: "the boy", tarif: "a 7-year-old boy with a red ribbon" };
+  assert.equal(t("He takes the ribbon off the box.", COCUK), COCUK.tarif);
+});
+
+test("küçük çocuk yetişkinin yanında ayaktaysa çekim dize iner; kucaktaki, çömelinen ve on yaşından büyük çocukta kalır", () => {
+  const OGLAN = { ad: "the little boy", tarif: "a 6-year-old boy, messy sandy hair, wearing a cream shirt" };
+  const c = (x, ikinci = OGLAN, ek = {}) => m(cocukKadraji(film(x, { ikinci, ...ek })));
+  assert.equal(c("She ties the rope. The little boy stands beside her. Waist-up medium shot, tracking shot."), "She ties the rope. The little boy stands beside her. Medium wide shot, tracking shot.");
+  for (const x of ["She kneels. The little boy stands beside her. Waist-up medium shot.", "She lifts the little boy. The little boy stands beside her. Waist-up medium shot.", "She looks at the little boy. Waist-up medium shot.", "The little boy stands on the bench. Waist-up medium shot.", "The little boy stands beside her. Close-up of the face."]) assert.equal(c(x), x);
+  const y = "The little boy stands beside her. Waist-up medium shot.";
+  assert.equal(c(y, { ad: "the little boy", tarif: "a 14-year-old boy in a grey coat" }), y);
+  assert.equal(c(y, OGLAN, { karakter: "A 7-year-old girl, a small woman's hat on her head" }), y);
 });
