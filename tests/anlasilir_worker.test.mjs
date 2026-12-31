@@ -1,7 +1,7 @@
 // Görüntü modeline giden metin tek okumada anlaşılır mı? Örnekler 31 Aralık 09:00 denemesinin (b5t229ac, "Kenan sel sularında") kendi metnidir.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { cocukYaninda, sigCukur, acilanYol, sigDere, yarimKalanIs, ayakkabili, eldeKullanilan, kalanSuru, suruSuren, kosanaYetisen, cekenHayvan, asiliEl, gorunmeyenYoldas, varilmayanYer, surenAtes, bosCikan, ucluKadraj, duzTas, ikiKezYanda, dolanEsya, tekBasina, kumesiz, sapindanTutan, tekKezOlcek, cocukKadraji, cozulenKosum, cuvalBezi, olmayanUcurum, olumsuzsuz, ucOzne, ustundenAlinan, ayagindaki, eldekiDurmaz, kaldirilanYuk, golgeKisi, kendiTasmasi, notsuz, havasizdaAcar, dostaVuran, kendiYani, adsizYavru, aletiElinde, boslukAdi, ustUcuElde, anlasilirSatiri, dogruKat, dusuncesiz, kayipEsya, kayissiz, kucaktaki, kurtarilmayan, olcusuz, renksiz, sadeEsya, sessiz, sozuBitir, suSeviyesi, tavanYukarida, tersineKurtaran, ulasilanEl, vurulanKarede, yerdekineSarilan, yeriDegisen, yerindekiAski } from "../video/telegram/anlasilir.js";
+import { ayaklaEzen, SIG_IS, cocukYaninda, sigCukur, acilanYol, sigDere, yarimKalanIs, ayakkabili, eldeKullanilan, kalanSuru, suruSuren, kosanaYetisen, cekenHayvan, asiliEl, gorunmeyenYoldas, varilmayanYer, surenAtes, bosCikan, ucluKadraj, duzTas, ikiKezYanda, dolanEsya, tekBasina, kumesiz, sapindanTutan, tekKezOlcek, cocukKadraji, cozulenKosum, cuvalBezi, olmayanUcurum, olumsuzsuz, ucOzne, ustundenAlinan, ayagindaki, eldekiDurmaz, kaldirilanYuk, golgeKisi, kendiTasmasi, notsuz, havasizdaAcar, dostaVuran, kendiYani, adsizYavru, aletiElinde, boslukAdi, ustUcuElde, anlasilirSatiri, dogruKat, dusuncesiz, kayipEsya, kayissiz, kucaktaki, kurtarilmayan, olcusuz, renksiz, sadeEsya, sessiz, sozuBitir, suSeviyesi, tavanYukarida, tersineKurtaran, ulasilanEl, vurulanKarede, yerdekineSarilan, yeriDegisen, yerindekiAski } from "../video/telegram/anlasilir.js";
 import { hamleCekirdegi, HAMLELER, karisikKonu, YALIN_KONU } from "../video/telegram/konu.js";
 
 const ADAM = "A man in his mid-forties, lean and weathered, dark brown eyes, short graying hair, wearing a faded charcoal work shirt, dark denim trousers and scuffed brown leather work boots";
@@ -718,4 +718,22 @@ test("çocuğun olduğu filmde şarap çizilmez; yetişkinin filmi, şarap rengi
   assert.match(t(X, { karakter: "A 70-year-old man, tall", ikinci: { ad: "the girl", tarif: "an eight-year-old girl, red dress" } }).sahneler[0].prompt, /clay jars/);
   assert.equal(t(X, { karakter: "A 70-year-old man, tall" }).sahneler[0].prompt, X);
   assert.equal(t(X, { konu: "Çocuk dedesinin şarap mahzeninde kaybolur" }).sahneler[0].prompt, X);
+});
+
+test("üzüm teknede yalın ayak, bilek boyu ezilir; üzüm suyu sel sayılmaz", () => {
+  const K = "10 yaşındaki çırak pekmez için üzümü büyük taş teknede ayağıyla ezer; sonunda iki komşusu gelir, işi birlikte bitirirler";
+  const paketi = (x) => ({ karakter: "A 10-year-old boy, small build; a coarse linen tunic, deep ochre trousers, worn leather sandals; a mustard scarf", dunya: "Interior of a rustic stone cellar. The stone basin lies on the left.", sahneler: x.map((y) => ({ yer: "", prompt: y })) });
+  const X = ["Waist-deep in the juice, he steps rhythmically from right to left toward the stone basin. The purple liquid stays around his waist and hides his legs. Medium shot.", "He stomps the grapes on the stone basin. The neighbor walks toward the stone basin. Medium shot."];
+  const p = ayaklaEzen(suSeviyesi(paketi(X)), K);
+  assert.equal(p.karakter, "A 10-year-old boy, small build; a coarse linen tunic, deep ochre trousers rolled up to the knees, bare feet; a mustard scarf");
+  assert.equal(p.dunya, "Interior of a rustic stone cellar. The stone basin lies on the left.");
+  assert.deepEqual(p.sahneler.map((x) => x.prompt), ["Ankle-deep in the juice, he steps rhythmically in place inside the stone basin. The purple liquid reaches his ankles. Medium shot.", "He stomps the grapes in the stone basin. The neighbor walks toward the stone basin. Medium shot."]);
+  // Suya giren kahramanın derinliği eskisi gibi tanınır; elle yapılan iş ve başka konu değişmez.
+  assert.match(suSeviyesi(paketi(["Waist-deep in the cold murky water, he pulls the door. Medium shot."])).dunya, /flooded waist-deep/);
+  for (const x of ["Waist-deep in the golden grain, he pulls the sack. Medium shot.", "Knee-deep in the wool, he sorts the fleece. Medium shot."]) assert.doesNotMatch(suSeviyesi(paketi([x])).dunya, /flooded/, x);
+  for (const konu of ["Kadın üzümü sepete toplar", "Çocuk hamuru elleriyle yoğurur", "Adam ayağıyla kapıyı iter", undefined]) assert.deepEqual(ayaklaEzen(paketi(X), konu), paketi(X), String(konu));
+  assert.ok(SIG_IS.test(K.toLocaleLowerCase("tr")) && SIG_IS.test("çırak dereye yassı taşları dizer") && !SIG_IS.test("kenan sel basan evde çatıyı deler"));
+  const b = Date.now();
+  for (const x of ["üzüm ayağıyla ", "a ", "the liquid "]) ayaklaEzen(paketi([x.repeat(4000)]), `${K} ${x.repeat(3000)}`);
+  assert.ok(Date.now() - b < 1000, `${Date.now() - b} ms`);
 });
