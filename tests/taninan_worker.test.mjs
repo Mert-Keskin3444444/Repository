@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { GERCEK_OLAYLAR, olguyaUydur, uydurma } from "../video/telegram/gercek.js";
-import { CAGLAR, TANINANLAR, VARLIKLAR, cagGorunumu, cagSatiri, cagDisiSoz, cagYili, cagaUygun, cagaUygunHikaye, cagi, gizliGorunen, rivayetce, taninanOlay, tanikli } from "../video/telegram/taninan.js";
+import { CAGLAR, TANINANLAR, VARLIKLAR, cagGorunumu, cagSatiri, cagDisiSoz, cagYili, cagaUygun, cagaUygunHikaye, cagi, gizliGorunen, ozgunAd, rivayetce, taninanOlay, tanikli } from "../video/telegram/taninan.js";
 
 test("bilinen olayın iki ayrı siteden kaynağı, beş kısa bilgisi ve çağı var", () => {
   for (const x of TANINANLAR) {
@@ -159,4 +159,14 @@ test("kutsal kişi hiçbir olayda, Atatürk en çok bir olayda ve uzakta görün
   for (const [konu, hikaye] of [["Hz. Musa denizi yarıyor", film("çoban çocuk", "Çocuk açılan denize bakar.", "Çocuk Musa'nın halkıyla yürür.")], ["Nuh'un gemisi", film("güvercin", "Güvercin Nuh'un gemisinden havalanır.")], ["Atatürk Samsun'a çıkıyor", film("balıkçı çocuk", "Çocuk iskeleye koşar.", "Çocuk uzaktaki Atatürk'e el sallar.")], ["Musa amca balık tutuyor", film("Musa amca", "Musa amca oltayı atar.")]]) assert.equal(gizliGorunen(konu, hikaye), "", konu);
   assert.deepEqual(tanikli({ ozet: "x", kisiler: [{ ad: "Hz. Musa" }, { ad: "halk" }], olaylar: ["Hz. Musa denizi yarıyor."] }, "Hz. Musa denizi yarıyor"), { ozet: "x", kisiler: [{ ad: "halk" }], olaylar: [] });
   assert.equal(tanikli(null, "Hz. Musa denizi yarıyor"), null);
+});
+
+test("telifli kahraman ve yaşayan ünlü özgün biriyle değişir, eki Türkçeye uyar", () => {
+  for (const [konu, yeni] of [
+    ["Örümcek Adam Galata Kulesi'ne tırmanıyor", "Maskeli tırmanıcı kahraman Galata Kulesi'ne tırmanıyor"], ["Gece Harry Potter'ın süpürgesi kırılıyor", "Gece genç sihirbazın süpürgesi kırılıyor"], ["Messi'den imza isteyen çocuk", "Usta futbolcudan imza isteyen çocuk"],
+    ["Elsa buzdan köprü yapıyor", "Buzdan yapılar kuran kız buzdan köprü yapıyor"], ["Godzilla'dan kaçan kadın", "Denizden çıkan dev canavardan kaçan kadın"], ["Kral Şakir'in kayığı", "Aslan çocuğun kayığı"], ["Süpermen'e yardım eden çocuk", "Uçan kahramana yardım eden çocuk"],
+  ]) assert.equal(ozgunAd(konu), yeni);
+  for (const konu of ["Batman'da pamuk toplayan kadın", "Elsa'nın kedisi kayboluyor", "Yavru kediler çok şirinler", "Son joker kartını açan adam", "Denizde sünger avcısı", "Erdoğan amca balıkta", "Messi adlı köpek", "Köpeği Messi kayboluyor", "Trumpet çalan kız", "Kedi kayuyor", "Temel ile Dursun balıkta", ""]) assert.equal(ozgunAd(konu), konu);
+  assert.match(cagi(ozgunAd("Örümcek Adam duvara tırmanıyor")).gorunum, /amblem, ağ deseni, pelerin yok/);
+  assert.equal(ozgunAd(undefined), undefined);
 });

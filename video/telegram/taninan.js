@@ -119,6 +119,19 @@ const MASAL = "Konu herkesin bildiği bir masaldır: kahramanın huyu ve masalı
 const DONEM = "Film konuda yazılan yıllarda geçer: eşya, taşıt, giysi ve konuşma o yıllarındır, bugünün eşyası geçmez.";
 const HOCA = "Nasreddin Hoca hazırcevap ve sevecendir; final onun beklenmedik ama kendi içinde mantıklı, güldüren cevabıdır, kimse aşağılanmaz.";
 export const CAGLAR = [
+  // ozgunAd'ın koyduğu özgün kahramanlar: bilinen kahramanın amblemi, rengi ve kılığı taşınmaz.
+  ["(?:maskeli tırmanıcı kahraman)", 'özgün kahraman: "a lean athletic man in a plain dark green padded suit, a smooth matte gray full-face mask with two round lenses and brown climbing gloves"; göğsünde amblem, ağ deseni, pelerin yok; duvara elleri ve ayaklarıyla tutunarak çıkar', ""],
+  ["(?:siyah pelerinli kahraman)", 'özgün kahraman: "a tall man in a plain charcoal gray suit, a simple black cloth eye mask and a long black cape"; kulaklı başlık, amblem, sarı kemer yok', ""],
+  ["(?:uçan kahraman)", 'özgün kahraman: "a tall man with short brown hair, a plain deep green suit and a long gray cape"; göğsünde harf ya da amblem yok; bir kolu ileride, bedeni yatay uçar', ""],
+  ["(?:taş tenli dev adam)", 'özgün dev: "a three-meter-tall muscular man with cracked gray stone-like skin and torn brown trousers"; yeşil ten yok', ""],
+  ["(?:zırhlı kahraman)", 'özgün kahraman: "a man in smooth dark blue metal armor with a plain rounded helmet"; kırmızı ve altın renk, göğsünde ışık yok', ""],
+  ["(?:buzdan yapılar kuran kız)", 'özgün kahraman: "a young woman with short dark brown hair, a long plain teal wool dress and a white fur collar"; sarı örgü ve parlak mavi elbise yok; buz elinin değdiği yerden büyür', ""],
+  ["(?:genç sihirbaz)", 'özgün kahraman: "a teenage boy with curly red hair, a long plain dark blue robe and a crooked wooden staff"; yuvarlak gözlük, alında yara izi, çizgili atkı yok', ""],
+  ["(?:kıvılcım saçan küçük hayvan)", 'özgün hayvan: "a knee-high furry teal creature with short round ears and a bushy white tail"; sarı renk ve şimşek biçimli kuyruk yok; kıvılcım tüylerinin arasından çıkar', ""],
+  ["(?:minik ormancılar)", 'özgün küçükler: "tiny palm-sized forest people with rosy skin, leaf-green tunics and acorn caps"; mavi ten ve beyaz başlık yok; boyları yanındaki mantarla ölçülür', ""],
+  ["(?:küçük tulumlu yaratık)", 'özgün yaratıklar: "knee-high round furry orange creatures with two eyes and small brown overalls"; sarı ten, tek göz ve gözlük yok', ""],
+  ["(?:bataklıkta yaşayan dev adam)", 'özgün dev: "a huge broad man with a mossy brown beard, a patched leather vest and bare muddy feet"; yeşil ten ve boru kulak yok', ""],
+  ["(?:denizden çıkan dev canavar)", 'özgün canavar: "a building-high sea creature with smooth dark blue skin, a long neck and wide webbed hands"; sırtında dikenli levha yok; boyu yanındaki binayla ölçülür', ""],
   // Tarihe geçmiş kişiler: görünüşü, çağı ve yaptığı aletin gerçek biçimi. Yaşayan ya da yakın zamanda ölen kimse yazılmaz; kutsal kişinin kendisi ve Atatürk'ün yüzü çizilmez.
   ["(?:hazreti(?!\\p{L}| mevlana)|hz(?![\\p{L}]|\\.? ?mevlana)|peygamber(?! ?(?:deve|çiçe))|nuh'?(?:un)? (?:gemi|tufan)|nuh tufan)", 'kutsal kişinin kendisi hiçbir karede çizilmez, tarif edilmez, eli ve gölgesi de görünmez; ana karakter olayı yaşayan sıradan biri ya da bir hayvandır. Kerpiç evli, taş kuyulu eski çöl kasabası, yün ve keten uzun giysi, yağ kandili; mö 1000, elektrik, cam pencere yok', "Konu kutsal bir kişiyi anıyor: o kişi hiçbir olayda görünmez ve konuşmaz. kahraman, olaya tanık olan sıradan bir kişi ya da hayvandır; bilinen olay değişmez, yeni söz ve mucize uydurulmaz."],
   ["(?:mustafa kemal|atatürk(?!\\p{L}* (?:cadde|bulvar|stad|park|orman|baraj|havaliman|lise|ortaokul|mahalle|anıt|heykel|büst|köşk|ev\\p{L}* müze)))", '1919-1938 Türkiye\'si: kalpak ya da kasket, koyu yün palto, yamalı ceket, başörtüsü, at arabası, buharlı tren, gaz lambası. Ana karakter onu gören sıradan biridir (asker, köylü, çocuk); kendisi en çok bir sahnede uzakta, sırtı dönük, koyu paltolu ve kalpaklı bir siluettir, yüzü çizilmez', "Konu Atatürk'ü anıyor: kahraman onu gören ya da bekleyen sıradan biridir (asker, köylü, çocuk). Ona söz uydurulmaz; bilinen tarih değişmez."],
@@ -349,8 +362,43 @@ export const tanikli = (emir, konu) => {
   const g = emir && gizliKisi(konu);
   return g ? { ...emir, kisiler: (emir.kisiler || []).filter((x) => !g.iz.test(kucuk(x.ad))), olaylar: (emir.olaylar || []).filter((x) => !g.iz.test(kucuk(x))) } : emir;
 };
+// "Örümcek Adam Galata Kulesi'ne tırmanıyor": telifli kahraman ya da yaşayan ünlü çizilirse YouTube videoyu kaldırabilir, kişiye de yapmadığı iş yakıştırılır. Konu, aynı işi yapan özgün biriyle yazılır; işi, yeri ve olayı Mert'in yazdığı gibi kalır.
+const OZGUN = [
+  ["maskeli tırmanıcı kahraman", "örümcek[ -]?adam|spider[ -]?man"], ["siyah pelerinli kahraman", "batman(?!\\p{L}*\\s+(?:şehri|ili|merkez|petrol|çay|üniv|valili|beledi|barajı|köprü))(?=.*(?:joker|gotham|robin|maske|pelerin|çatı|süper|kahraman|kurtar|uç|gece|suç|kötü))|yarasa adam"], ["uçan kahraman", "süpermen|superman|supergirl"], ["taş tenli dev adam", "(?:yeşil dev )?hulk(?! hogan)"],
+  ["zırhlı kahraman", "iron ?man|demir adam"], ["kalkanlı kahraman", "kaptan amerika|captain america"], ["pençeli kahraman", "wolverine"], ["maskeli savaşçı", "deadpool"], ["zırhlı dev", "thanos"], ["siyah zırhlı savaşçı", "darth vader"], ["ışıklı kılıç taşıyan savaşçı", "luke skywalker|jedi"], ["yaşlı büyücü", "gandalf|dumbledore"],
+  ["buzdan yapılar kuran kız", "elsa(?=.*(?:buz|kar(?!deş)|anna|olaf|şato))"], ["genç sihirbaz", "harry potter|hermione"], ["kıvılcım saçan küçük hayvan", "pikachu|pika[çc]u"], ["küçük evcil canavar", "pokemon"], ["minik ormancılar", "^şirinler|şirin baba|şirine"], ["küçük tulumlu yaratıklar", "min[iy]onlar"], ["küçük tulumlu yaratık", "min[iy]on(?!l)"],
+  ["bataklıkta yaşayan dev adam", "shrek"], ["denizden çıkan dev canavar", "godzilla"], ["dev goril", "king kong"], ["dönüşen dev robotlar", "transformers?"], ["dev robot", "optimus prime|bumblebee"], ["yüzü boyalı palyaço", "joker(?=.*(?:batman|gotham|gül|dans|metro|makyaj|merdiven))|pennywise"], ["sarı saçlı genç kız", "barbie(?! bebe)"],
+  ["küçük fare", "mickey mouse|mi[ck]+ey|miki fare|minnie mouse"], ["denizci ördek", "donald duck|vakvak amca"], ["kedi ile fare", "tom (?:ile|ve|and) jerry"], ["konuşan sarı sünger", "s[üu]nger ?bob"], ["korsan kaptan", "(?:kaptan )?jack sparrow"], ["turuncu giysili genç ninja", "naruto"], ["genç dövüşçü", "(?:son )?goku"], ["zıplayan tamirci", "s[üu]per mario|mario(?=.*(?:mantar|boru|luigi|prenses))"], ["çok hızlı koşan kirpi", "sonic"],
+  ["yavru köpek ekibi", "paw patrol"], ["küçük domuz", "peppa(?: pig)?"], ["küçük kız ile koca ayı", "maşa (?:ile|ve) koca ayı"], ["kasketli küçük çocuk", "pepee"], ["küçük köylü kız", "niloya"], ["aslan çocuk", "kral şakir"], ["küçük çocuk", "caillou|kayu(?!\\p{L})"], ["mahalleli çocuklar", "rafadan tayfa"], ["gür sakallı iri adam", "recep ivedik"], ["siyah takım elbiseli adam", "polat alemdar|john wick"], ["smokinli ajan", "james bond"], ["metal iskeletli robot", "terminat[oö]r"], ["siyah örgülü kız", "wednesday addams"],
+  // Yaşayan ya da yakınları yaşayan ünlüler: kendisi değil, aynı işi yapan özgün biri.
+  ["usta futbolcu", "(?:lionel )?messi|(?:cristiano )?ronaldo|neymar|mbapp?[eé]|haaland|arda güler|icardi|osimhen"], ["zengin mucit", "elon musk"], ["devlet adamı", "(?:recep )?tayyip erdoğan|(?:donald )?trump|(?:vladimir )?putin|joe biden"], ["neşeli genç yayıncı", "mr ?beast"], ["neşeli saf adam", "kemal sunal|inek şaban"], ["uzun saçlı şarkıcı", "barış manço|cem karaca"], ["usta saz ozanı", "neşet ertaş"],
+].map(([ad, r]) => [ad, new RegExp(`(?<!\\p{L})(?:${r})(?:['’]?(n?[ıiuü]n|[dt][ae]n|[dt][ae]|y?l[ae]|[yn]?[ae]|[yn]?[ıiuü]))?(?!\\p{L})(?!\\s+(?:adlı|adında|isimli|ismini|lakaplı))`, "u")]);
+/** Türkçe ek, yeni ada göre: "Elsa'nın" "kızın", "Batman'e" "kahramana" olur. */
+const ekle = (ad, ek) => {
+  if (!ek) return ad;
+  const u = ad.match(/[aıoueiöü](?=[^aıoueiöü]*$)/)?.[0] || "a", a = /[aıou]/.test(u) ? "a" : "e", i = { a: "ı", ı: "ı", o: "u", u: "u", e: "i", i: "i", ö: "ü", ü: "ü" }[u], acik = /[aıoueiöü]$/.test(ad), d = /[fstkçşhp]$/.test(ad) ? "t" : "d", iyelik = /(?:adamı|ozanı|ekibi)$/.test(ad);
+  const yumusak = /[aıoueiöü].*[aıoueiöü]k$/.test(ad) ? `${ad.slice(0, -1)}ğ` : ad, kay = iyelik ? "n" : acik ? "y" : "";
+  if (/^n?[ıiuü]n$/.test(ek)) return `${yumusak}${acik ? "n" : ""}${i}n`;
+  if (/^[dt][ae]n$/.test(ek)) return `${ad}${iyelik ? "nd" : d}${a}n`;
+  if (/^[dt][ae]$/.test(ek)) return `${ad}${iyelik ? "nd" : d}${a}`;
+  if (/^y?l[ae]$/.test(ek)) return `${ad}${acik ? "y" : ""}l${a}`;
+  return /[ae]$/.test(ek) ? `${yumusak}${kay}${a}` : `${yumusak}${kay}${i}`;
+};
+/** Konudaki telifli kahramanın ya da yaşayan ünlünün yerine aynı işi yapan özgün biri. */
+export const ozgunAd = (metin) => {
+  let x = String(metin ?? "");
+  for (const [ad, r] of OZGUN) {
+    for (let tur = 0; tur < 4; tur++) {
+      const m = x.toLocaleLowerCase("tr").match(r);
+      if (!m || HAYVANIN_ADI.test(x.slice(0, m.index).toLocaleLowerCase("tr"))) break;
+      const y = ekle(ad, m[1]), bas = !x.slice(0, m.index).trim() || /[.!?]\s*$/.test(x.slice(0, m.index));
+      x = x.slice(0, m.index) + (bas ? y.replace(/^\p{L}/u, (h) => h.toLocaleUpperCase("tr")) : y) + x.slice(m.index + m[0].length);
+    }
+  }
+  return metin == null ? metin : x;
+};
 const YASANMIS_SOZU = "Bu olay GERÇEKTEN YAŞANDI.";
 /** Rivayet, efsane ve fıkra "gerçekten yaşandı" diye anlatılmaz. */
 export const rivayetce = (metin, olay) => (olay?.rivayet ? metin.replace(YASANMIS_SOZU, `Bu, ${olay.rivayet}.`).replace("bu olay gerçekten yaşandı", `bu, ${olay.rivayet}`).replace("Bu hikâye gerçek bir olaydan esinlendi, görüntüler", `Kaynak: ${olay.rivayet}. Görüntüler`) : metin);
 
-export const TANINAN_IZI = [ICATLAR.join(), String(icatsiz), String(cagDisiSoz), String(hamYil), String(cagYili), ESKI_CAG.join(), CAG_DISI.join(), MODERN, ARABA_KOLU, String(imle), String(imsiz), String(cagaCevir), ILK_ARABA, KOSEDE_TEKER, SURER, CEKIM, String(ilkAraba), String(cagaUygun), JSON.stringify(DIREKSIYON), String(cagaUygunHikaye), JSON.stringify(TANINANLAR.map((x) => [x.ad, x.olgular, String(x.kalip), String(x.serbest)])), CAGLAR.map(String).join(), String(KALMA), VARLIKLAR.map(String).join(), String(taninanOlay), String(SANILAN), String(BUGUNKU), String(BUGUNDEN), String(BENZEYEN), String(YADIGAR), String(HAYVANIN_ADI), String(HAYVANA_KONAN), String(KUTSAL), String(KUTSAL_ADI), String(ATATURK), String(gizliKisi), String(gizliGorunen), String(tanikli), String(cagSatiri), String(cagGorunumu), String(rivayetce)].join();
+export const TANINAN_IZI = [ICATLAR.join(), String(icatsiz), String(cagDisiSoz), String(hamYil), String(cagYili), ESKI_CAG.join(), CAG_DISI.join(), MODERN, ARABA_KOLU, String(imle), String(imsiz), String(cagaCevir), ILK_ARABA, KOSEDE_TEKER, SURER, CEKIM, String(ilkAraba), String(cagaUygun), JSON.stringify(DIREKSIYON), String(cagaUygunHikaye), JSON.stringify(TANINANLAR.map((x) => [x.ad, x.olgular, String(x.kalip), String(x.serbest)])), CAGLAR.map(String).join(), String(KALMA), VARLIKLAR.map(String).join(), String(taninanOlay), String(SANILAN), String(BUGUNKU), String(BUGUNDEN), String(BENZEYEN), String(YADIGAR), String(HAYVANIN_ADI), String(HAYVANA_KONAN), String(KUTSAL), String(KUTSAL_ADI), String(ATATURK), String(gizliKisi), String(gizliGorunen), String(tanikli), OZGUN.join(), String(ekle), String(ozgunAd), String(cagSatiri), String(cagGorunumu), String(rivayetce)].join();

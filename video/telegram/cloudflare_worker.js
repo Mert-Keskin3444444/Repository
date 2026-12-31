@@ -31,7 +31,7 @@ import { bakildi } from "./onundeki.js";
 import { yaziyiAc } from "./soz_defteri.js";
 import { gorunumKomutu, kapakGeldi, kapakZamanlayici, imzaYaniti } from "./gorunum.js";
 import { YONTEM_IZI, gercekHayvani, yontemBilgisi } from "./yontem.js";
-import { TANINAN_IZI, cagDisiSoz, cagaUygun, cagaUygunHikaye, cagGorunumu, cagSatiri, gizliGorunen, gizliKisi, rivayetce, taninanOlay, tanikli } from "./taninan.js";
+import { TANINAN_IZI, cagDisiSoz, cagaUygun, cagaUygunHikaye, cagGorunumu, cagSatiri, gizliGorunen, gizliKisi, ozgunAd, rivayetce, taninanOlay, tanikli } from "./taninan.js";
 import { cizgiTohumu, GERCEKLIK, hamleCekirdegi, HAMLELER, KALIPLAR, karisikKonu, karistir, sartliIsler, tarzTohumu, tohumKonu, yakininYasi, YALIN_KONU } from "./konu.js";
 import { penceresiz, ayirtEden, gercekcilestir, GERCEKCILIK_KURALLARI, gercekciMi, gercekGok, gercekRenkli, giysiRengi, gokIstendi, gokMaddesi, havasizdaAcan, sadeUfuk, gunessiz, gunessizSahne, kapaliGok, tarzIsigi, ufuksuz, yeraltiGok, cikistakiGok, yuzIsigi } from "./gercekcilik.js";
 import { yapilanMadde, bindigiyleGiden, konanBalon, ipucuKalir, gorunmeyenUcus, inmisUcak, kacanaDogru, kayanGemi, tehlikeyeAtan, ondekiTakip, esyaCikanKisi, KISI_NO, numaraliKisi, adsizHayvan, KALP_SOZU, kalpSozu, KENDINDEN_KALAN, kendindenKalan, gorunmeyenYakin, gorunmeyenVarlik, sudanKurtarilan, catlaktakiCanli, TERS_HEDIYE, tersHediye, SIG_IS, KONULU, yarimKalanIs, gorunmeyenYoldas, varilmayanYer, bosCikan, tekBasina, tekKezOlcek, adsizYavru, ANLASILIR, ANLASILIR_KURALLARI, anlasilirSatiri, dostaVuran, havasizdaAcar, kurtarilmayan, olmayanUcurum, renksiz, sozuBitir, tersineKurtaran, yeriDegisen } from "./anlasilir.js";
@@ -4206,7 +4206,7 @@ const basamakIstegi = (n, konu) => {
 // "Deprem oluyor", "iki adam dövüşüyor": kim, nerede, ne uğruna yazmıyor. Yazar boşluğu soyut sözle dolduruyordu ("kaderleri değişecek"); eksik olanı somut şeylerle tamamlasın.
 const kisaKonu = (konu, emir) =>
   (emir ? emir.yer || emir.olaylar.length > 1 : kelimeSay(konu) > 6) ? "" :
-    "Konu kısa yazılmış: yazılan iş, kişi ve sayı aynen kalır, eksiğini sen somut şeylerle tamamla: kahramanın yaşı ve mesleği, belirli tek bir yer ve vakit, uğruna çabaladığı gözle görülen bir eşya ya da canlı. Kişi numarayla değil işiyle anılır (\"birinci adam\" değil \"yaşlı demirci\"). Bunlar kurguda ve olaylarda geçer.\n";
+    `Konu kısa yazılmış: ${gizliKisi(konu) ? "yazılan olay" : "yazılan iş, kişi ve sayı"} aynen kalır, ` + "eksiğini sen somut şeylerle tamamla: kahramanın yaşı ve mesleği, belirli tek bir yer ve vakit, uğruna çabaladığı gözle görülen bir eşya ya da canlı. Kişi numarayla değil işiyle anılır (\"birinci adam\" değil \"yaşlı demirci\"). Bunlar kurguda ve olaylarda geçer.\n";
 // Uzun iş emrinde istek Groq'un dakikasına sığmaz: işin yapılışı o zaman yazılmaz, emir zaten ayrıntılıdır.
 const KISA_EMIR = 900, ISTEK_PAYI = 1700;
 // Yaşayan birinin yüzüyle yapılan video onu yapmadığı bir şeyi yapmış gösterir; elle yazılan konuda adı geçebilir.
@@ -4232,12 +4232,12 @@ function hikayeIstegi(konu, stil, ayar, gecmis = [], ders = "") {
       ? `Tarz: ${stil.ad} (${stil.yon})\n${stil.karakter ? `Kahraman sabit: ${stil.karakter}\n` : ""}`
       : "Tarz: konuya, duyguya ve kullanıcının istediği görünüme en uygun olanı sen seç:\n" + Object.entries(OTO_TARZLAR).filter(([k, t]) => t && !t.malzeme && (!diyalog || konusurMu(ayar, k))).map(([k, t]) => `- "${k}": ${t.yon}`).join("\n") + "\n" + (diyalog ? "" : gorunumAnahtarlari)) +
     bicimSatiri(ayar) +
-    (diyalog?.kisiler || "Konudaki kahraman, yanındaki kişi ya da hayvan, yer, olay ve olayın nedeni (koku, ses, ısı) aynen kalır, hepsi olaylarda görünür; başkasıyla değiştirme, konuda olmayan ikinci bir kahraman uydurma. ") + "Başlık, sözler ve anlatıcı aynı duyguyu taşısın.\n\n" +
+    (diyalog?.kisiler || (gizliKisi(konu) ? "Konudaki yer, olay ve olayın nedeni aynen kalır ve olaylarda görünür; kahraman konuda adı geçen kişi değil, ona tanık olandır, işi ve yaşı bellidir. " : "Konudaki kahraman, yanındaki kişi ya da hayvan, yer, olay ve olayın nedeni (koku, ses, ısı) aynen kalır, hepsi olaylarda görünür; başkasıyla değiştirme, konuda olmayan ikinci bir kahraman uydurma. ")) + "Başlık, sözler ve anlatıcı aynı duyguyu taşısın.\n\n" +
     tekrarUyarisi(gecmis) +
     ders +
     "Önce \"kurgu\"da hikâyeyi çöz, bütün metinleri ondan yaz. JSON alanları, bu sırayla:\n" +
     (stil ? "" : '"tarz": yukarıdaki tarz anahtarlarından biri.\n') +
-    '"kurgu": hikâye SONDAN başa kurulur; her alan en çok 12 kelimelik tek Türkçe cümle, sıra değişmez: {"kahraman": konudaki kahraman ve ' + (uc ? "öteki iki kişi ya da hayvan" : "varsa yanındaki kişi") + ', konudaki adlarıyla, "amac": kahramanın hemen şimdi istediği somut şey, "engel": yolunu kesen, gözle görülen ve her sahnede büyüyen şey, ' + (emir?.son ? EMIR_FINALI : gercek ? GERCEK_FINALI : doga ? DOGA_BILGISI : emir?.olaylar.length ? EMIR_ACIK_FINAL : FINAL_ADAYLARI) + '"ipucu": o gerçeğin ilk sahnede göz önünde duran ama sıradan sanılan görünür izi; üç adım öteden seçilen sade bir eşya, giysi ya da canlı (oyma, desen, yazı, küçük işaret değil), "yanilgi": ipucunu gören izleyicinin yanlış sanacağı şey, "soru": bu yüzden aklına takılan, cevabı final olan TEK soru, "bedel": kahraman başaramazsa kaybedeceği somut şey veya canlı, "donus": ' + (emir || gercek || doga ? "her şeyi tersine çeviren, birinin yaptığı ya da bir nesnenin başına gelen görünür olay" : "kahramanın bile bile yaptığı ve her şeyi tersine çeviren görünür iş") + '}. ' +
+    '"kurgu": hikâye SONDAN başa kurulur; her alan en çok 12 kelimelik tek Türkçe cümle, sıra değişmez: {"kahraman": ' + (gizliKisi(konu) ? "olaya tanık olan kişi ya da hayvan" : "konudaki kahraman") + ' ve ' + (uc ? "öteki iki kişi ya da hayvan" : "varsa yanındaki kişi") + ', konudaki adlarıyla, "amac": kahramanın hemen şimdi istediği somut şey, "engel": yolunu kesen, gözle görülen ve her sahnede büyüyen şey, ' + (emir?.son ? EMIR_FINALI : gercek ? GERCEK_FINALI : doga ? DOGA_BILGISI : emir?.olaylar.length ? EMIR_ACIK_FINAL : FINAL_ADAYLARI) + '"ipucu": o gerçeğin ilk sahnede göz önünde duran ama sıradan sanılan görünür izi; üç adım öteden seçilen sade bir eşya, giysi ya da canlı (oyma, desen, yazı, küçük işaret değil), "yanilgi": ipucunu gören izleyicinin yanlış sanacağı şey, "soru": bu yüzden aklına takılan, cevabı final olan TEK soru, "bedel": kahraman başaramazsa kaybedeceği somut şey veya canlı, "donus": ' + (emir || gercek || doga ? "her şeyi tersine çeviren, birinin yaptığı ya da bir nesnenin başına gelen görünür olay" : "kahramanın bile bile yaptığı ve her şeyi tersine çeviren görünür iş") + '}. ' +
     (emir?.son ? EMIR_SONU : gercek ? GERCEK_SONU : doga ? DOGA_DONUSU : emir?.olaylar.length ? EMIR_ACIK_SON : FINAL_DONUSLERI) +
     (/^(?:mitoloji|fantastik|anime|bilimkurgu|fener)$/.test(tarzAnahtari(stil)) || (!doga && !gercek && cizgiDunyasi(tarzAnahtari(stil))) ? GERCEK_YARATIK : "") +
     (cizgiDunyasi(tarzAnahtari(stil)) && !emir && !gercek ? CIZGI_DUNYASI : "") +
@@ -4692,6 +4692,9 @@ async function uretimPaketi(env, konu, tarz, ayar, butce = AI_BUTCE_MS, iz = [])
   hazirPaketler.delete(konu); // "Yeniden Yaz" aynı konuyu gerçekten yeniden yazdırır
   if (hazir?.imza === hazirImza(ayar)) return merakEkle(env, konu, ayar, hazir.paket, butce);
   if (env.YAZIM_NOTU) butce = Math.max(butce, SENARYO_SABIR_MS);
+  // Telifli kahraman ve yaşayan ünlü: aynı işi yapan özgün biri çizilir ve anlatılır (taninan.js).
+  konu = ozgunAd(konu);
+  if (ayar.istek) ayar = { ...ayar, istek: ozgunAd(ayar.istek), ...(ayar.baglam ? { baglam: ozgunAd(ayar.baglam) } : {}) };
   // Yaşanmış olayda kişilere söz yazmak uydurmak olur: anlatıcı anlatır.
   // "İstanbul'un fethi" yazdıysa iş emri çıkarılmaz: olay bellidir, yalnız bilinenler anlatılır. Yanına kendi ayrıntısını yazdıysa hikâye onundur.
   if (ayar.istek && taninanOlay(ayar.istek)) {

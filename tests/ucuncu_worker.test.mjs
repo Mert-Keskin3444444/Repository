@@ -558,3 +558,12 @@ test("kahramanı hayvan olan gerçek olayda başrol hayvanındır, film onu yapa
   assert.match(film("A man in his late 20s, sturdy build, tan skin, short dark hair, wearing a long cream linen shirt, green wool breeches and worn brown leather boots"), /kahramanı olan hayvanı anlatmıyor/);
   assert.doesNotMatch(film("A white sheep with thick curly cream wool, a narrow black face, amber eyes, thin black legs and a red ribbon tied loosely around its neck"), /kahramanı olan hayvanı anlatmıyor/);
 });
+
+test("kutsal kişinin ya da Atatürk'ün konusunda yazardan onu kahraman yapması istenmez", () => {
+  const ayar = { sahne: 3, sure: 15, yayin: "short" };
+  for (const konu of ["Hz. Musa denizi yarıyor", "Atatürk'ü bekleyen çocuk"]) {
+    const x = hikayeIstegi(konu, TARZLAR.duygu, ayar);
+    assert.match(x, /"kahraman": olaya tanık olan kişi ya da hayvan/); assert.match(x, /yazılan olay aynen kalır/); assert.doesNotMatch(x, /başkasıyla değiştirme/);
+  }
+  assert.match(hikayeIstegi("Yaşlı balıkçı ağını onarıyor", TARZLAR.duygu, ayar), /"kahraman": konudaki kahraman ve/);
+});
