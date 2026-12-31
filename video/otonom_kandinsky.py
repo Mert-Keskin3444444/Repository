@@ -325,6 +325,18 @@ class Erken:
         return None if dustu else self._son[0] if self._son else (1, "program açılamadı")
 
 
+def _cosmos_icin_ayir(isler) -> None:
+    """Yan yana deneme (runpod/cosmos.py) bu klipleri çizer. Yalnız ekibin deneme videosunda; düşerse video etkilenmez."""
+    if os.environ.get("MERT_DENEME") != "1":
+        return
+    try:
+        sys.path.append(str(Path(__file__).resolve().parent / "runpod"))
+        import cosmos
+        cosmos.sakla(isler)
+    except Exception as exc:
+        print(f"[otonom_kandinsky] Cosmos denemesi hazırlanamadı: {type(exc).__name__}: {exc}", flush=True)
+
+
 def uret(prompt: str, parca: int, kareler: str, tohum: int, etiket: str, out_dir: str, klasor: str, calistir, notlar,
          indir: bool = False, sesi_bekle=lambda: None, konusma=(), yalniz=None, erken: Erken | None = None) -> list[str]:
     """Bütün parçaları çizer, yollarını döndürür. Konuşan parçaları önce S2V çizer; kalanları Kandinsky 6 tamamlar. İkinci deneme yalnız eksikleri, son kare vermeden ve çizim ağını
@@ -364,6 +376,8 @@ def uret(prompt: str, parca: int, kareler: str, tohum: int, etiket: str, out_dir
             ozet = re.search(r"ÖZET: (.+)", cikti)
             notlar.append(f"görüntü {parca}x5 sn Kandinsky" + (f" ({ozet.group(1)})" if ozet else ""))
             notlar += re.findall(r"^\[klip_denetimi\] NOT: (.+)", cikti, re.M)
+            if yalniz is None:
+                _cosmos_icin_ayir(isler)
             return yollar
         notlar.append(f"Kandinsky denemesi {deneme} başarısız (rc={rc}): {cikti[-300:]}")
         if deneme == 1:

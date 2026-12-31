@@ -74,6 +74,20 @@ def test_varsayilan_kandinsky(tmp_path, monkeypatch, kurulu, model):
     assert "görüntü adımı: kareler 0 sn, klipler 0 sn, renk 0 sn" in notlar          # programların kendi ölçtüğünün dışında kalan süre buradan bulunur
 
 
+@pytest.mark.parametrize("deneme, duser", [("1", False), ("1", True), ("", False)])
+def test_yalniz_ekibin_denemesinde_klipler_cosmos_icin_ayrilir(tmp_path, monkeypatch, kurulu, deneme, duser):
+    ayrilan = []
+
+    def sakla(isler):
+        ayrilan.append([Path(i["yol"]).read_bytes() for i in isler])
+        if duser:
+            raise OSError("disk dolu")
+    monkeypatch.setitem(sys.modules, "cosmos", types.SimpleNamespace(sakla=sakla))
+    monkeypatch.setenv("MERT_DENEME", deneme)
+    out, cagri, _ = _hat(tmp_path, monkeypatch)
+    assert len(set(out)) == 2 and cagri == ["kandinsky"] and ayrilan == ([[b"v", b"v"]] if deneme else [])
+
+
 @pytest.mark.parametrize("mib, cizen", [("46068\n", "kandinsky"), ("24564\n", "wan"), ("", "kandinsky")])
 def test_kucuk_kartta_wan(tmp_path, monkeypatch, kurulu, mib, cizen):
     monkeypatch.setattr(k.subprocess, "run", lambda *a, **b: types.SimpleNamespace(stdout=mib))
