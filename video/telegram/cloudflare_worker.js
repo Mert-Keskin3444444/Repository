@@ -33,7 +33,7 @@ import { gorunumKomutu, kapakGeldi, kapakZamanlayici, imzaYaniti } from "./gorun
 import { YONTEM_IZI, gercekHayvani, yontemBilgisi } from "./yontem.js";
 import { ikinciUnlu, TANINAN_IZI, cagDisiSoz, cagaUygun, cagaUygunHikaye, cagGorunumu, cagSatiri, gizliGorunen, gizliKisi, olayKonusu, ozgunAd, rivayetce, taninanOlay, tanikli, yakistirilanSoz, yerGorunumu } from "./taninan.js";
 import { duzgunYaz, ekUyumu, YAZIM_IZI } from "./yazim.js";
-import { deyimGoruntu, deyimSatiri, deyimsiz, DEYIM_IZI, kansizTer } from "./deyim.js";
+import { deyimGoruntu, deyimSatiri, soyutSatiri, deyimsiz, DEYIM_IZI, kansizTer } from "./deyim.js";
 import { basligiUydur, soruBasligi, SORU_FINALI, SORU_IZI, SORU_SONU, soruBasamak, soruBilgisi, soruFilmi, soruGorunumu, soruHakemi, soruSatiri, yalnizSoru } from "./soru.js";
 import { cizgiTohumu, GERCEKLIK, hamleCekirdegi, HAMLELER, KALIPLAR, karisikKonu, karistir, sartliIsler, tarzTohumu, KONU_SADE_IZI, konuSade, tohumKonu, yakininYasi, YALIN_KONU } from "./konu.js";
 import { penceresiz, ayirtEden, gercekcilestir, GERCEKCILIK_KURALLARI, gercekciMi, gercekGok, gercekRenkli, giysiRengi, gokIstendi, gokMaddesi, havasizdaAcan, sadeUfuk, gunessiz, gunessizSahne, kapaliGok, tarzIsigi, ufuksuz, yeraltiGok, cikistakiGok, yuzIsigi } from "./gercekcilik.js";
@@ -4267,7 +4267,7 @@ function hikayeIstegi(konu, stil, ayar, gecmis = [], ders = "") {
     (emir ? emirMetni(emir) : "") +
     (yontem && !(emir && emirMetni(emir).length > KISA_EMIR) ? `Konudaki iş buysa gerçekte böyle yapılır, olaylar ve sözler buna uyar; konu başka bir işi anlatıyorsa bu satırı yok say: ${yontem}\n` : "") +
     (emir ? "" : bilinenler(konu)) +
-    (gercek || soru ? "" : deyimSatiri(konu)) +
+    (gercek || soru ? "" : deyimSatiri(konu) + (emir?.yer || emir?.olaylar.length > 1 ? "" : soyutSatiri(konu))) +
     (gercek ? basrolHikaye(gercek) : soru ? soruSatiri(soru, doga) : cagSatiri(konu) + kisaKonu(konu, emir)) +
     (stil
       ? `Tarz: ${stil.ad} (${stil.yon})\n${stil.karakter ? `Kahraman sabit: ${stil.karakter}\n` : ""}`
