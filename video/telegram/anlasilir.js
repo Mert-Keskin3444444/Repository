@@ -283,4 +283,21 @@ export const kurtarilmayan = (amac, olaylar) => {
   const son = String((olaylar || []).at(-1) || ""), k = son.toLocaleLowerCase("tr");
   return KURTARIR.test(String(amac || "").toLocaleLowerCase("tr")) && TEHLIKE_ICI.test(k) && KURTULAN.test(k) && !CIKIYOR.test(k) ? son : "";
 };
-export const ANLASILIR_KURALLARI = [SARILAN_HAYVAN, IKISINE, TEKINE, HAYVAN_SONU, KUCUK_KISI, COKTU, KURTARIR, TEHLIKE_ICI, KURTULAN, CIKIYOR, String(kurtarilmayan), ...ANLASILIR.map(String), KAYIP_ESYA, RENK_SOZU, String(renksiz), DUSUNCE, DUSUNURKEN, YORUM, HISSI, BASKIN, DERINLIK.join(), SIG, SIG_ZEMIN, SUYU_YANDA, BASAN_YER, KURUDA, CIKAR, KATLAR.join(), USTUNDE_KISI, RESIMLI_ESYA, RENK, OLCU_SOZU, RAKAM_BOY, SES_PARCASI, TAKILAN, UZANAN_EL, KUCUK, YETISKINI_CEKER, KUCAKTA, COCUK_ADI, KAYIS, ASILAN, ALET, ISLAK_BAS, VURUR, HEDEF, SAVRULAN, ALETSIZ, TAVAN_YANDA, HAVUZ, ASILI, String(sozuBitir), SU_TR, YIKINTI, MAHSUR_TR, String(anlasilirSatiri), ASAGI_CEKER, SUDA_GUVENLI, String(tersineKurtaran)].map(String);
+// "Kendi evinin çatısındaki köpeğini kurtarmak için merdiveni kullanmıştı!" (94. deneme): bütün film boyunca köpek buzun üstündeydi. Söz, gördüğümüz canlıyı
+// hiçbir sahnede ve konuda olmayan başka bir yere koyuyorsa izleyici filmi anlamaz.
+const YER_KOKU = "çatı|kuyu|bodrum|mahzen|ağa[cç]|uçurum|nehir|nehr|dere|mağara|tünel|köprü|kule|gemi|tekne|ahır|bahçe|ev(?!r|l)|soka[kğ]|orman|dağ|tepe|çukur|kafes|göl|deniz|kıyı|iskele|çöl|barına[kğ]|hastane|okul|değirmen|buz|enkaz|vagon|asansör";
+const CANLI_KOKU = "köpe[kğ]|kedi|yavru|kuş|kurt|tilki|keçi|kuzu|eşe[kğ]|çocu[kğ]|kız(?!ıl|gın|ak)|bebe[kğ]|torun|kardeş|adam|kadın|dede|nine";
+const YERDEKI_CANLI = new RegExp(`(?<!\\p{L})(${YER_KOKU})\\p{L}{0,8}[dt][ae]ki\\s+(?:\\p{L}+\\s+){0,2}?(${CANLI_KOKU})\\p{L}*`, "gu");
+const YERI_BELLI = (canli) => new RegExp(`(?:[dt][ae]|üst(?:ün)?de|üzerinde|içinde|dibinde)ki\\s+(?:\\p{L}+\\s+){0,2}?(?:${canli})`, "u");
+/** Sözde yeri değişen canlıyı koyduğu yer ve canlı; yoksa null. */
+export const yeriDegisen = (konu, sahneler) => {
+  const kucuk = (x) => String(x || "").toLocaleLowerCase("tr"), gorunen = [konu, ...(sahneler || []).map((x) => x?.olay)].map(kucuk).join(" ");
+  for (const soz of (sahneler || []).map((x) => String(x?.seslendirme || ""))) {
+    for (const [, yer, canli] of kucuk(soz).matchAll(YERDEKI_CANLI)) {
+      const kok = canli.replace(/[kğ]$/, "[kğ]");
+      if (!new RegExp(`(?<!\\p{L})${yer.replace(/[kğ]$/, "[kğ]").replace(/[cç]$/, "[cç]")}`, "u").test(gorunen) && YERI_BELLI(kok).test(gorunen)) return { soz, yer };
+    }
+  }
+  return null;
+};
+export const ANLASILIR_KURALLARI = [YERDEKI_CANLI, String(YERI_BELLI), String(yeriDegisen), SARILAN_HAYVAN, IKISINE, TEKINE, HAYVAN_SONU, KUCUK_KISI, COKTU, KURTARIR, TEHLIKE_ICI, KURTULAN, CIKIYOR, String(kurtarilmayan), ...ANLASILIR.map(String), KAYIP_ESYA, RENK_SOZU, String(renksiz), DUSUNCE, DUSUNURKEN, YORUM, HISSI, BASKIN, DERINLIK.join(), SIG, SIG_ZEMIN, SUYU_YANDA, BASAN_YER, KURUDA, CIKAR, KATLAR.join(), USTUNDE_KISI, RESIMLI_ESYA, RENK, OLCU_SOZU, RAKAM_BOY, SES_PARCASI, TAKILAN, UZANAN_EL, KUCUK, YETISKINI_CEKER, KUCAKTA, COCUK_ADI, KAYIS, ASILAN, ALET, ISLAK_BAS, VURUR, HEDEF, SAVRULAN, ALETSIZ, TAVAN_YANDA, HAVUZ, ASILI, String(sozuBitir), SU_TR, YIKINTI, MAHSUR_TR, String(anlasilirSatiri), ASAGI_CEKER, SUDA_GUVENLI, String(tersineKurtaran)].map(String);

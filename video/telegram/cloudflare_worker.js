@@ -33,7 +33,7 @@ import { gorunumKomutu, kapakGeldi, kapakZamanlayici, imzaYaniti } from "./gorun
 import { YONTEM_IZI, yontemBilgisi } from "./yontem.js";
 import { cizgiTohumu, GERCEKLIK, hamleCekirdegi, HAMLELER, KALIPLAR, karisikKonu, karistir, sartliIsler, tarzTohumu, tohumKonu, YALIN_KONU } from "./konu.js";
 import { ayirtEden, gercekcilestir, GERCEKCILIK_KURALLARI, gercekciMi, gercekGok, gercekRenkli, giysiRengi, gokIstendi, gokMaddesi, sadeUfuk, tarzIsigi, ufuksuz, yeraltiGok, yuzIsigi } from "./gercekcilik.js";
-import { ANLASILIR, ANLASILIR_KURALLARI, anlasilirSatiri, kurtarilmayan, renksiz, sozuBitir, tersineKurtaran } from "./anlasilir.js";
+import { ANLASILIR, ANLASILIR_KURALLARI, anlasilirSatiri, kurtarilmayan, renksiz, sozuBitir, tersineKurtaran, yeriDegisen } from "./anlasilir.js";
 import { adiylaAnilan, yanOzelAdi, finaliKoru, tekElden, bosunaIceri, direksiyonda, surusSatiri, elindekiNesne, buharsizNefes, duzgunTarif, yasliAdam, tekMalzeme, dinenHava, ipucuGecKalan, ipucuGorunmeyen, ipucuSatiri, izleneniCevir, esyaninAdi, geriGelen, bacakKadraji, tarzKopyasiz, tekMercek, yatanYer, sayiliCogul, dusmusHali, yonsuzDuran, kisitliKonu, yansiyanIsik, verilenParca, hayvaninAdi, guvertede, hayvanEsyasi, hayvanKadraji, ipliksiz, kamerasiz, kimyasalli, kirilanEsya, kisisiDusen, MANTIK_KURALLARI, parcaPlani, sonukLamba, devKaldiran, sariliUcan, sorulupGorunmeyen, takiliCark, yananLamba, yanindaOlan } from "./mantik.js";
 import { CIZGI_DUNYASI, CIZGI_KONUSU, cizgiDunyasi, cizilenMi, dokuMaddesi, gorunumAnahtarlari, gorunumKurali, tarzAdaylari, tarzAgirligi, TARZLAR, turler, TURLER, turuOlur, yabanciDoku } from "./tarz.js";
 import { GERCEK_FINALI, GERCEK_KISI_YER, GERCEK_NOTU, GERCEK_SONU, GERCEK_SURE, gercekBasamak, gercekGorunum, gercekMetni, gercekOlay, gercekSorusu, olguyaUydur, siradakiOlaylar, uydurma } from "./gercek.js";
@@ -4158,6 +4158,8 @@ async function hikayeOku(env, konu, hikaye, tarz, iz, butce) {
   if (tersine && !dolu("olmaz")) x.olmaz = `"${tersine}" Sel aşağıdadır: kurtarılan suya indirilmez, sudan yukarı, çatıya ya da tekneye çıkarılır.`;
   const kalan = gercek ? "" : kurtarilmayan(`${konu} ${tekSatir(hikaye.kurgu?.amac)}`, hikaye.sahneler.map((s) => tekSatir(s.olay)));
   if (kalan && !dolu("olmaz")) x.olmaz = `"${kalan}" Kurtarılacak kişi hâlâ tehlikenin içinde: ısınması ya da sarılması yetmez, son olayda oradan çıkarılmış görünür.`;
+  const baskaYer = gercek ? null : yeriDegisen(konu, hikaye.sahneler);
+  if (baskaYer && !dolu("olmaz")) x.olmaz = `"${baskaYer.soz}" Filmin hiçbir sahnesinde böyle bir yer yok: söz, gördüğümüz canlıyı başka yere koymaz, durduğu yeri söyler.`;
   x.soru = DIZI_BOLUMU.test(konu) || SECIMLI.test(konu) ? "" : sorulupGorunmeyen(hikaye.sahneler[0].seslendirme, hikaye.sahneler.map((s) => tekSatir(s.olay)));
   const kusurlar = Object.keys(HIKAYE_KUSURU).filter((k) => !(gercek && k === "sans")).filter((k) => (k === "sonuc" ? /^boş/i.test(tekSatir(x.sonuc)) : k === "yeni" ? !dolu(k) : dolu(k)));
   const puan = ["kanca", "merak", "surpriz", "duygu", "akis"].reduce((t, k) => t + Math.min(10, Math.max(0, Number(x.puan?.[k]) || 0)), 0);

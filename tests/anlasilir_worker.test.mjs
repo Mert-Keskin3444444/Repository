@@ -1,7 +1,7 @@
 // Görüntü modeline giden metin tek okumada anlaşılır mı? Örnekler 31 Aralık 09:00 denemesinin (b5t229ac, "Kenan sel sularında") kendi metnidir.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { aletiElinde, anlasilirSatiri, dogruKat, dusuncesiz, kayipEsya, kayissiz, kucaktaki, kurtarilmayan, olcusuz, renksiz, sadeEsya, sessiz, sozuBitir, suSeviyesi, tavanYukarida, tersineKurtaran, ulasilanEl, vurulanKarede, yerdekineSarilan, yerindekiAski } from "../video/telegram/anlasilir.js";
+import { aletiElinde, anlasilirSatiri, dogruKat, dusuncesiz, kayipEsya, kayissiz, kucaktaki, kurtarilmayan, olcusuz, renksiz, sadeEsya, sessiz, sozuBitir, suSeviyesi, tavanYukarida, tersineKurtaran, ulasilanEl, vurulanKarede, yerdekineSarilan, yeriDegisen, yerindekiAski } from "../video/telegram/anlasilir.js";
 import { hamleCekirdegi, HAMLELER, karisikKonu, YALIN_KONU } from "../video/telegram/konu.js";
 
 const ADAM = "A man in his mid-forties, lean and weathered, dark brown eyes, short graying hair, wearing a faded charcoal work shirt, dark denim trousers and scuffed brown leather work boots";
@@ -215,4 +215,15 @@ test("ayakta duran adamın kolu yerdeki köpeğe yetişmez: çocuğa ve köpeğe
   // Kahramanın kendisi çocuksa ikinci çocuğa ayakta sarılır.
   assert.equal(f("He pulls the dog and the second boy close, one arm around each of them.", "A boy, ten years old"), "He pulls the second boy into a hug, and the dog leans against his leg.");
   for (const x of ["He kneels and pulls the boy and the dog close, one arm around each of them.", "The robot pulls the boy and the girl close on the sandy bank, one arm around each of them.", "She pulls the lamb into her chest.", "She holds the cat close, her gaze drifting to a photograph.", "He holds the lantern and the dog leash close, one arm around each of them."]) assert.equal(f(x), x);
+});
+
+test("söz, filmde gördüğümüz canlıyı hiç görünmeyen başka yere koymaz", () => {
+  const BUZ = "Adam, ince buzdaki köpeğe merdivenin üstünde sürünerek ulaşır", film3 = (soz) => [{ olay: "Genç adam, buzun üzerine yatırılmış merdivende sürünür.", seslendirme: "Merdiven buzun üstündeydi!" }, { olay: "Gözleri buzun üzerindeki titreyen köpeğe kilitlenir.", seslendirme: "Buz çatlıyordu." }, { olay: "Adam köpeğe sarılır.", seslendirme: soz }];
+  const SOZ = "Kendi evinin çatısındaki köpeğini kurtarmak için merdiveni kullanmıştı!"; // 94. deneme
+  assert.deepEqual(yeriDegisen(BUZ, film3(SOZ)), { soz: SOZ, yer: "çatı" });
+  for (const x of ["Buzdaki köpek, yıllar önce kaybolan köpeğiydi!", "Aslında evdeki kızına söz vermişti!", "Rüyasındaki köpek buydu!", "Fotoğraftaki köpek tam karşısındaydı!", "Köpek ona yıllar önce çatıdan bakmıştı!"]) assert.equal(yeriDegisen(BUZ, film3(x)), null, x);
+  // Yeri hiç söylenmemiş canlı ve konuda geçen yer kusur değildir.
+  assert.equal(yeriDegisen("Kadın kaybolan köpeğini arar", [{ olay: "Kadın koşar.", seslendirme: "Kuyudaki köpek onundu!" }]), null);
+  assert.equal(yeriDegisen("Usta, çatıdaki kediye uzanır", [{ olay: "Usta merdivene tırmanır.", seslendirme: "Çatıdaki kedi onun değildi!" }]), null);
+  assert.equal(yeriDegisen(undefined, undefined), null);
 });
