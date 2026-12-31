@@ -261,7 +261,7 @@ const YERINDE_YON = /\b((?:pull|draw|tug|haul|reel)(?:s|ing)\s+(?:the|a|his|her)
 export const yonsuzDuran = (p) => (Array.isArray(p?.sahneler) ? { ...p, sahneler: p.sahneler.map((x) => (typeof x?.prompt === "string" ? { ...x, prompt: x.prompt.replace(DURAN_YON, "$1 facing ").replace(YERINDE_YON, "$1").split(/(?<=[.!?])\s+/).map(eldeYonsuz).map(nesneyeYonsuz(p)).join(" ") } : x)) } : p);
 // "A violet silk scarf wrapped loosely around her neck" sabit tariftedir, sonra aynı atkı kuzunun beline bağlanır: kahraman boynunda ikinci bir atkıyla çizilir.
 // Parça tariften çıkar; kullanıldığı sahneye dek üstünde olduğunu sahnenin kendisi söyler. Sonradan yine takılıyorsa ya da takıldığı yer yazılmamışsa dokunulmaz.
-const PARCA_ADI = "scarf|shawl|sash|belt|bandanna|bandana|kerchief|handkerchief|ribbon|apron|scrap|cloth";
+const PARCA_ADI = "scarf|shawl|sash|belt|bandanna|bandana|kerchief|handkerchief|ribbon|apron|scrap|cloth|turban|headscarf";
 const USTU = "(?:his|her)\\s+(?:\\w+\\s+)?(?:neck|waist|shoulders?|wrist|head|hips|hair|arm|chest|(?:hem|sleeve|cuff|collar|lapel|pocket|belt)\\b)";
 const BAGLI = "(?:tied|wrapped|knotted|draped|looped|slung|wound)";
 // "She pulls the scarf tighter", "over her nose against the dust", "around the lower half of her face": atkı sahibinin üstünde kalır (denetim, #826).
@@ -293,12 +293,12 @@ export function verilenParca(ham) {
   const p = boynundanAlan(ham);
   const ad = String(p?.nesne?.ad || "").trim().replace(/^(?:the|an?|his|her)\s+/i, ""), son = ad.match(new RegExp(`\\b(${PARCA_ADI})$`, "i"))?.[1];
   if (!son || typeof p.karakter !== "string" || !Array.isArray(p.sahneler)) return p;
-  const parca = p.karakter.match(new RegExp(`\\s*[;,]\\s*(?:and\\s+)?(?:with\\s+)?(?:one|an?)\\s+[^;,.]*\\b${son}\\s+(${BAGLI}\\s+[^;,.]*\\b${USTU})(?=\\s*[;,.]|\\s*$)`, "i"));
+  const parca = p.karakter.match(new RegExp(`\\s*[;,]\\s*(?:and\\s+)?(?:with\\s+)?(?:one|an?)\\s+(?:[\\w-]+,\\s+)?[^;,.]*\\b${son}\\s+(${BAGLI}\\s+[^;,.]*\\b${USTU})(?=\\s*[;,.]|\\s*$)`, "i"));
   if (!parca) return p;
   const ustunde = new RegExp(`\\b${son}\\b[^.;]*\\b(?:around|on|over|at|to)\\s+${USTU}\\b`, "i");
   const adiyla = `(?:the|his|her)\\s+(?:[\\w-]+\\s+){0,4}?${son}\\b`;
   const baskasinda = new RegExp([
-    `\\b(?:unties|removes|takes\\s+off)\\s+${adiyla}`, `\\btears?\\s+${adiyla}\\s+(?:into|apart|in\\s+(?:half|two))\\b`, `\\b(?:uses?|using)\\s+${adiyla}\\s+(?:as|to)\\b`,
+    `\\b(?:unties|removes|takes\\s+off)\\s+${adiyla}`, `\\b(?:unwinds|unwraps|pulls|takes|slips)\\s+${adiyla}\\s+(?:off|from)\\s+(?:around\\s+)?(?:his|her)\\s+head\\b`, `\\btears?\\s+${adiyla}\\s+(?:into|apart|in\\s+(?:half|two))\\b`, `\\b(?:uses?|using)\\s+${adiyla}\\s+(?:as|to)\\b`,
     `\\b(?:ties|tying|wraps?|wrapping|loops?|looping|knots?|throws?|lowers?|winds?|binds?|drapes?)\\s+${adiyla}\\s+${BASKASINA}`, `\\b${son}\\s+(?:is\\s+|now\\s+)*(?:\\w+ly\\s+)?${BAGLI}\\s+${BASKASINA}`,
     // "The horse's head is lowered, eyes covered by the saffron silk cloth" (31 Aralık): paltosunun ucundaki bez atın gözündedir.
     `(?:^|[.!?]\\s+)the\\s+(?!(?:[\\w-]+\\s+){0,2}(?:man|woman|boy|girl)\\b)(?![^.]*\\b(?:his|her|their)\\s+(?:[\\w-]+\\s+)?${BEDENI}\\b)[^.]*\\b(?:covered|blindfolded|bandaged)\\s+(?:by|with)\\s+${adiyla}`,

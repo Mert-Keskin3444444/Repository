@@ -1,7 +1,7 @@
 // Görüntü modeline giden metin tek okumada anlaşılır mı? Örnekler 31 Aralık 09:00 denemesinin (b5t229ac, "Kenan sel sularında") kendi metnidir.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ayaklaEzen, SIG_IS, cocukYaninda, sigCukur, acilanYol, sigDere, yarimKalanIs, ayakkabili, eldeKullanilan, kalanSuru, suruSuren, kosanaYetisen, cekenHayvan, asiliEl, gorunmeyenYoldas, varilmayanYer, surenAtes, bosCikan, ucluKadraj, duzTas, ikiKezYanda, dolanEsya, tekBasina, kumesiz, sapindanTutan, tekKezOlcek, cocukKadraji, cozulenKosum, cuvalBezi, olmayanUcurum, olumsuzsuz, ucOzne, ustundenAlinan, ayagindaki, eldekiDurmaz, kaldirilanYuk, golgeKisi, kendiTasmasi, notsuz, havasizdaAcar, dostaVuran, kendiYani, adsizYavru, aletiElinde, boslukAdi, ustUcuElde, anlasilirSatiri, dogruKat, dusuncesiz, kayipEsya, kayissiz, kucaktaki, kurtarilmayan, olcusuz, renksiz, sadeEsya, sessiz, sozuBitir, suSeviyesi, tavanYukarida, tersineKurtaran, ulasilanEl, vurulanKarede, yerdekineSarilan, yeriDegisen, yerindekiAski } from "../video/telegram/anlasilir.js";
+import { ikiYerde, ayaklaEzen, SIG_IS, cocukYaninda, sigCukur, acilanYol, sigDere, yarimKalanIs, ayakkabili, eldeKullanilan, kalanSuru, suruSuren, kosanaYetisen, cekenHayvan, asiliEl, gorunmeyenYoldas, varilmayanYer, surenAtes, bosCikan, ucluKadraj, duzTas, ikiKezYanda, dolanEsya, tekBasina, kumesiz, sapindanTutan, tekKezOlcek, cocukKadraji, cozulenKosum, cuvalBezi, olmayanUcurum, olumsuzsuz, ucOzne, ustundenAlinan, ayagindaki, eldekiDurmaz, kaldirilanYuk, golgeKisi, kendiTasmasi, notsuz, havasizdaAcar, dostaVuran, kendiYani, adsizYavru, aletiElinde, boslukAdi, ustUcuElde, anlasilirSatiri, dogruKat, dusuncesiz, kayipEsya, kayissiz, kucaktaki, kurtarilmayan, olcusuz, renksiz, sadeEsya, sessiz, sozuBitir, suSeviyesi, tavanYukarida, tersineKurtaran, ulasilanEl, vurulanKarede, yerdekineSarilan, yeriDegisen, yerindekiAski } from "../video/telegram/anlasilir.js";
 import { hamleCekirdegi, HAMLELER, karisikKonu, YALIN_KONU } from "../video/telegram/konu.js";
 
 const ADAM = "A man in his mid-forties, lean and weathered, dark brown eyes, short graying hair, wearing a faded charcoal work shirt, dark denim trousers and scuffed brown leather work boots";
@@ -735,5 +735,17 @@ test("üzüm teknede yalın ayak, bilek boyu ezilir; üzüm suyu sel sayılmaz",
   assert.ok(SIG_IS.test(K.toLocaleLowerCase("tr")) && SIG_IS.test("çırak dereye yassı taşları dizer") && !SIG_IS.test("kenan sel basan evde çatıyı deler"));
   const b = Date.now();
   for (const x of ["üzüm ayağıyla ", "a ", "the liquid "]) ayaklaEzen(paketi([x.repeat(4000)]), `${K} ${x.repeat(3000)}`);
+  assert.ok(Date.now() - b < 1000, `${Date.now() - b} ms`);
+});
+
+test("dünyada solda duran kuyu sahnede karenin ortasına taşınmaz; uzaktaki ve başka yerde anılmayan eşya kalır", () => {
+  const D = "Interior of a stone mill. The well lies on the left, the stone wall stands on the right.";
+  const t = (x, yer = "", dunya = D) => ikiYerde({ dunya, sahneler: [{ yer, prompt: x }] }).sahneler[0].prompt;
+  assert.equal(t("He pulls the rope, eyes on the dark well shaft. The dark well opening remains in the center of the frame. Medium shot."), "He pulls the rope, eyes on the dark well shaft. Medium shot.");
+  for (const [x, yer, d] of [["He pulls the rope. The dark well opening sits in the corner. Medium shot."], ["He leans over the well. The stone wall stands in the background. Medium shot."], ["He leans over the well. The well sits in the center of the yard. Medium shot.", "Elsewhere, in the village square"],
+    ["He leans over the well. The bucket sits in the corner. The bucket is full."], ["He leans over the well. The well sits in the center. Medium shot.", "", "A stone yard with a well."]]) assert.equal(t(x, yer, d), x);
+  assert.deepEqual(ikiYerde({}), {});
+  const b = Date.now();
+  for (const x of ["the well ", "the a ", "The well sits "]) ikiYerde({ dunya: `${D} ${x.repeat(3000)}`, sahneler: [{ prompt: x.repeat(3000) }] });
   assert.ok(Date.now() - b < 1000, `${Date.now() - b} ms`);
 });

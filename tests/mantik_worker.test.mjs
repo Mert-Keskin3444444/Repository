@@ -972,3 +972,10 @@ test("konu içkiden söz etmiyorsa hikâye şarapla bitmez; şarap rengi ve kuma
   assert.equal(kisitliSoz(K, ["Mor su küpe akar.", "Komşular pekmezi kaynatır.", undefined, "Şarap rengi sular akar.", "Kumaral kız biraz su içer."]), "");
   assert.equal(kisitliSoz("Usta şarap mahzeninin kapısını onarır", ["Şarap fıçısı devrilir."]), "");
 });
+
+test("başından çözüp ipe bağladığı sarık sonraki sahnelerde başında da durmaz; başında kalan sarığa dokunulmaz", () => {
+  const film = (...l) => ({ karakter: "A man in his 70s, tall and thin; wearing a charcoal wool tunic and worn leather sandals; a long, bright cream silk turban wrapped around his head", nesne: { ad: "the white turban", tarif: "a long strip of cream silk" }, sahneler: l.map((x) => ({ prompt: x })) });
+  const x = verilenParca(film("He frantically unwinds the white turban from his head, his hands trembling.", "He pulls the rope with all his strength."));
+  assert.equal(x.karakter, "A man in his 70s, tall and thin; wearing a charcoal wool tunic and worn leather sandals");
+  for (const p of [film("He pulls the rope.", "He walks on."), film("He unwinds the white turban from his head.", "He wraps the white turban around his head."), film("The wind pulls the white turban.", "He walks on.")]) assert.deepEqual(verilenParca(p), p);
+});
