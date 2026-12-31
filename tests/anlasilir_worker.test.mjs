@@ -1,7 +1,7 @@
 // Görüntü modeline giden metin tek okumada anlaşılır mı? Örnekler 31 Aralık 09:00 denemesinin (b5t229ac, "Kenan sel sularında") kendi metnidir.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { notsuz, havasizdaAcar, dostaVuran, kendiYani, adsizYavru, aletiElinde, boslukAdi, ustUcuElde, anlasilirSatiri, dogruKat, dusuncesiz, kayipEsya, kayissiz, kucaktaki, kurtarilmayan, olcusuz, renksiz, sadeEsya, sessiz, sozuBitir, suSeviyesi, tavanYukarida, tersineKurtaran, ulasilanEl, vurulanKarede, yerdekineSarilan, yeriDegisen, yerindekiAski } from "../video/telegram/anlasilir.js";
+import { golgeKisi, notsuz, havasizdaAcar, dostaVuran, kendiYani, adsizYavru, aletiElinde, boslukAdi, ustUcuElde, anlasilirSatiri, dogruKat, dusuncesiz, kayipEsya, kayissiz, kucaktaki, kurtarilmayan, olcusuz, renksiz, sadeEsya, sessiz, sozuBitir, suSeviyesi, tavanYukarida, tersineKurtaran, ulasilanEl, vurulanKarede, yerdekineSarilan, yeriDegisen, yerindekiAski } from "../video/telegram/anlasilir.js";
 import { hamleCekirdegi, HAMLELER, karisikKonu, YALIN_KONU } from "../video/telegram/konu.js";
 
 const ADAM = "A man in his mid-forties, lean and weathered, dark brown eyes, short graying hair, wearing a faded charcoal work shirt, dark denim trousers and scuffed brown leather work boots";
@@ -333,4 +333,20 @@ test("yönetmen notu (Micro detail:, marking the end of the scene, highlighting 
   assert.equal(n("Light catches the edge of his scar, highlighting his resolve."), "Light catches the edge of his scar.");
   assert.equal(n("The camera pushes in tightly on the card, emphasizing the transformation."), "The camera pushes in tightly on the card.");
   for (const x of ["The sky glows faintly with a silver rim, highlighting the eagle's feathers.", "He signals the end of the race with a red flag.", "She walks to the board, marking the end of the line with chalk.", "He pulls the lever, closing the scene door behind him.", "The sign reads: closed."]) assert.equal(n(x), x);
+});
+
+test("anladığı şey ve dikiş dikerken boynuna bakması yazılmaz, gördüğü şey kalır", () => {
+  const n = (x) => m(dusuncesiz(film(x)));
+  assert.equal(n("The old man's shoulders drop as he realizes the identity of the stranger. Rain falls."), "The old man's shoulders drop. Rain falls.");
+  assert.equal(n("He kneels, pulling a needle through his boot, eyes fixed on the silver locket around his neck."), "He kneels, pulling a needle through his boot.");
+  for (const x of ["He stops as he notices the silver necklace in the feathers.", "The cub relaxes as it recognizes her.", "She stands still, eyes fixed on the silver locket around his neck.", "As he recalls the horse, it turns."]) assert.equal(n(x), x);
+});
+
+test("yürüyen gölge sonradan görünen kişinin karaltısıdır, duvara düşen gölge gölge kalır", () => {
+  const s = (x, ikinci = { ad: "the son", tarif: "a man in his late 30s, short dark hair, wearing a navy jacket" }) => golgeKisi({ ...film([x, "The son reaches out and hands him the shoebox."]), ikinci }).sahneler[0].prompt;
+  assert.equal(s("He flinches as a large shadow rushes toward him from the right."), "He flinches as the dark silhouette of a man rushes toward him from the right.");
+  assert.equal(s("A tall dark shadow steps out of the alley."), "The dark silhouette of a tall man steps out of the alley.");
+  for (const x of ["The shadow of the wall reaches the well.", "A long shadow falls across the floor.", "A dark shadow moves across the wall.", "The shadow disappears into the light."]) assert.equal(s(x), x);
+  assert.equal(s("A large shadow rushes toward him.", { ad: "the dog", tarif: "a big black dog with a red collar" }), "A large shadow rushes toward him.");
+  assert.equal(s("A large shadow rushes toward him.", null), "A large shadow rushes toward him.");
 });
