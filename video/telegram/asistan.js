@@ -27,6 +27,8 @@ import { ALANLAR, asamaYazisi, basariliMi, duzenlemeYaniti, hesap, kanalOku, kis
 import { ayarMetni, metindenAyar, komutKodu } from "./otopilot.js";
 import { kayitliSesler } from "./sesim.js";
 import { araOku, sessizAdi } from "./sessiz.js";
+import { gorselSozu } from "./ekran_yardim.js";
+import { defterMetni, onarimSozu } from "./onarim.js";
 import { bilemedi, dersMetni, dersOku, ogren } from "./ogren.js";
 import { onundekiMetni } from "./onundeki.js";
 import { celisir, harfDuzelt, KUYRUKTAKI, ORNEK_SOZLER, sadele, SON, SON_ISTENEN, SON_YT, sozMetni, yaziyiAc } from "./soz_defteri.js";
@@ -83,12 +85,8 @@ function sesSozu(v) {
   const x = String((v.tekIs && v.yazi) || "").toLocaleLowerCase("tr");
   return x.length < 100 && SES_ISI.test(x) && !GORUNTU_ISI.test(x) ? x : "";
 }
-const KACINCI = ["ilk", "birinci", "ikinci", "üçüncü", "dördüncü", "beşinci"];
 /** "birincinin sesi", "2. videonun altyazısı", "3 nün müziği": kuyruktaki tek işten söz ediyorsa o iş. */
-function sozdekiIs(d, v) {
-  const m = sesSozu(v).match(new RegExp(`(?<![\\p{L}\\d.])(?:(\\d{1,2})\\s*\\.?\\s*['’]?|(${KACINCI.join("|")}))\\s*(?:(?:iş|video)\\p{L}*|(?:s[iıuü])?n[iıuü]n?|[iıuü]n|y?[iıuü])(?!\\p{L})`, "u"));
-  return m && d.kuyruk[(m[1] ? Number(m[1]) : Math.max(1, KACINCI.indexOf(m[2]))) - 1];
-}
+const sozdekiIs = (d, v) => d.kuyruk[soylenenSira(d.kuyruk.length, sesSozu(v)) - 1];
 /**
  * Kuyruktaki işin yalnız sesi, altyazısı ya da müziği söylendiyse o işin kendi ayarı değişir: senaryo baştan yazılmaz, bütün yeni
  * videoların ayarına dokunulmaz. Başka bir şey de istendiyse null.
@@ -1187,10 +1185,14 @@ function kisaYanit(metin, gecmis) {
 /** Açılacak ekranın ya da kapatılacak ayarın komutu; söz kısa ve açık değilse "". */
 async function kisaYol(o, metin, gecmis) {
   const x = metin.toLocaleLowerCase("tr").replace(/[^\p{L}\d]+/gu, " ").trim();
+  const onar = o.env.YETKI || o.env.ILETILDI ? "" : onarimSozu(metin); // "burdaki yapamadıklarından bahsediyorum": hangileri olduğu defterinde yazıyor
+  if (onar) return onar;
   if (x.length < 80 && /(?:yaklaşan|s[ıi]radaki|hangi)\s(?:bayram|özel gün|kandil).*(?:var|göster|ne zaman)|(?:bayram|özel gün)(?:lar|ler)?\s(?:seyran\s)?(?:neler|ne)\svar/.test(x)) return "/gunler";
   const kapanan = x.length < 100 && kapatDiyor(x) && !/sahne|hik[aâ]ye|(?:bu|şu|son|o) video/.test(x) && AYARLAR[yakinAyar(x)];
   if (kapanan && kapanan.degerler.includes("kapat")) return `${kapanan.komut} kapat`;
   if (SONU_BASTA.test(x)) return "/video_ayar acilis ac";
+  // "videoda kelimeyi yanlış okuyo, nereden düzeltiyoduk": tek videoyu değil düzeltilecek yeri soruyor.
+  if (x.length < 100 && /(?:yanlış|kötü|bozuk|garip)\s+(?:oku|söylü|telaffuz)|okunuş|telaffuz|söyleniş/.test(x) && /(?:ner[e]?den?|nasıl)\s+(?:düzel|değiş|ayarla|öğret)/.test(x)) return "/telaffuz";
   if (x.length > 120 || /video|sahne|hik[aâ]ye/.test(x)) return "";
   if (IZIN_TAKILDI.test(x) && (await bekleyenIzin(o.env))) return "/youtube_bagla durum";
   if (/(?<!\p{L})yede[kğ]/u.test(x) && !/(?<!\p{L})geri/u.test(x) && /(?<!\p{L})(?:al|ver|indir|gönder|çıkar)(?!an|[ıi]p)/u.test(x)) return "/yedek al";
@@ -1276,6 +1278,11 @@ export async function asistanYanitla(o, yazi) {
     await sohbeteYaz(`(ekran açıldı: ${kestirme})`);
     return true;
   }
+  const gorsel = await gorselSozu(o, metin, gecmis).catch(() => "");
+  if (gorsel) {
+    await sohbeteYaz(gorsel);
+    return true;
+  }
   const dusunmeSonu = Date.now() + DUSUNME_MS;
   const d = await durumOku(o);
   const tools = araclar(Object.keys(a.TARZLAR));
@@ -1295,7 +1302,7 @@ export async function asistanYanitla(o, yazi) {
   // Aynı söze ikinci kez takılmasın: benzer sözün dersi, eski mesajlardan önce gelir. Son iki mesaj ve yazının kendisi dersten önemlidir.
   const acikMetin = yaziyiAc(metin) || metin; // model çözemezse ekran "kyrk" değil "kuyruk" diye aranır
   // Üçü de yalnız bu mesaj için eklenir, önemlisi önce: önündeki video, kendi sözünden öğrenilen ders, söz defterindeki benzerler.
-  const ekler = env.YETKI ? [] : [await onundekiMetni(env, d, env.YANITLANAN || kisaYanit(metin, gecmis)).catch(() => ""), dersMetni({ dersler: (await dersOku(o).catch(() => ({ dersler: [] }))).dersler.filter((x) => !x.kendi || !celisir(x)) }, metin), sozMetni(metin)].filter(Boolean);
+  const ekler = env.YETKI ? [] : [await onundekiMetni(env, d, env.YANITLANAN || kisaYanit(metin, gecmis)).catch(() => ""), dersMetni({ dersler: (await dersOku(o).catch(() => ({ dersler: [] }))).dersler.filter((x) => !x.kendi || !celisir(x)) }, metin), await defterMetni(env, metin).catch(() => ""), sozMetni(metin)].filter(Boolean);
   let harf = sabit + istek.content.length + ekler.join("").length + onceki.reduce((t, m) => t + m.content.length, 0);
   while (onceki.length > 2 && harf > ISTEK_HARF) harf -= onceki.shift().content.length; // en eskisi düşer
   while (ekler.length && harf > ISTEK_HARF) harf -= ekler.pop().length;

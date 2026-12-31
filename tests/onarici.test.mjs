@@ -384,6 +384,23 @@ test("botun kendi fikri: yeni özellik ekler, Mert'in beğendiğine benzetir, ge
   assert.equal(deftere().at(-1).durum, "geri_alindi");
 });
 
+test("Mert yapamadıklarını yeniden başlatınca kendi fikri de denenir, sonucu ona yazılır; elle biten iş defterde kapanır", async () => {
+  kaynakKoy(saglam[DOSYA]);
+  const FIKIR = "Deneme ajandası: yazdığın saatte haber verir";
+  defterYaz([
+    { imza: "t1", ad: "istek", yer: "TrendÖzet: üç konu", istek: "TrendÖzet", kendi: true, durum: "birakildi", not: "x", ilk: 1, son: 1, degisti: 1 },
+    { imza: "f7", ad: "istek", yer: FIKIR, istek: FIKIR, kendi: true, durum: "birakildi", not: "Üç kez yazdım, denemelerden geçen bir hâli çıkmadı.", ilk: 1, son: 1, degisti: 1 },
+  ]);
+  assert.match(await soyle("burdaki yapamadıklarından bahsediyorum"), /YENİDEN BAŞLADIM[\s\S]*Deneme ajandası[\s\S]*kendi denemelerimden geçmedi/);
+  yz = [];
+  await onarici(); // günlük hak bitmiş: iş düşmez, sırada kalır
+  assert.deepEqual(deftere().map((k) => k.durum), ["eklendi", "yeni"]);
+  yz = ["YENI", `NEDEN: x\nKOD:\n\`\`\`js\n${ORNEK.replaceAll("/hatirlatici", "/deneme_ajandasi").replace("⏰ Hatırlatıcı", "🗒 Deneme Ajandası")}\`\`\`\n${ORNEK_DENEMESI.replaceAll("/hatirlatici", "/deneme_ajandasi")}`, "EVET"];
+  const s = await onarici();
+  assert.equal(deftere()[1].durum, "onarildi", s.cikti + sorulan.at(-1));
+  assert.match(s.soylenen, /geliştirdim|İstediğin/);
+});
+
 test("kendi değişikliği hata çıkardıysa üstüne yama yazılmaz, değişiklik geri alınır", async () => {
   const commit = kaynakKoy(boz(saglam[DOSYA]));
   defterYaz([{ imza: "eski", ad: "istek", yer: "eski iş", durum: "onarildi", degisti: Date.now() - 60000, commit }]);

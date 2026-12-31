@@ -95,6 +95,7 @@ test("kar fırtınasında ve gecede tarzın güneşi, kırda pencere ışığı,
   assert.doesNotMatch(tarzIsigi(TARZLAR.tarih.gorsel, "A wide battlefield, grey sky"), /window/);
   // Fırtınalı kıyıda duygu tarzının sıcak ışığı göğün ışığıyla çelişir; içeride, lambanın yanında ve açık havada kalır.
   assert.match(tarzIsigi(TARZLAR.duygu.gorsel, "Stormy rocky coastline with black basalt stones. A heavy grey sky with driving rain. Dim, cool natural light"), /handheld movement, soft natural light, natural skin tones/);
+  assert.match(tarzIsigi(TARZLAR.duygu.gorsel, "Black basalt rocks and wet pebbles. The sky is a heavy, bruised charcoal grey. Dim, moody twilight light"), /soft natural light/);
   for (const d of ["Interior of a workshop, a stormy sky outside the window", "A stormy harbor under a heavy grey sky, warm lamps on the pier", "A quiet village garden in the afternoon", "A dark alley under a leaden sky at sunset", "A dark pine forest, blue sky above", "A dark pine forest under a pale sky", "A field, the sky above heavy stone walls"]) assert.equal(tarzIsigi(TARZLAR.duygu.gorsel, d), TARZLAR.duygu.gorsel, d);
   for (const d of ["Interior of a stone hall", "A camp by the river, a campfire burns"]) assert.equal(tarzIsigi(TARZLAR.tarih.gorsel, d), TARZLAR.tarih.gorsel);
   const TUNEL = "Interior of a dark concrete metro tunnel. The rising water lies on the left, the rusted iron valve stands on the right. Midnight, pitch black sky visible through a distant vent, heavy mist drifting through the air";
@@ -489,6 +490,9 @@ test("koşu kamerası yalnız koşanındır, sahipsiz gölge çizilmez, karın a
   assert.match(yaz("He pulls the grandson and the dog close on the bench, one arm around each of them", { kamera: "Medium wide shot, 35mm, tracking shot moving back in front of him at running speed" }).metin, /35mm, tracking shot, gentle push-in\./);
   assert.match(yaz("He kneels and claws at the ice, digging down into the snow").metin, /gentle push-in/);
   assert.match(yaz("He braces his trembling legs against the rock, straining to hold the rope").metin, /gentle push-in/); // fıçıyı tutan hamal koşu kamerasıyla çekilecekti
+  // Elinin altındaki işi yapan yerindedir; aynı fiiller yolda geçiyorsa (yön, bacak, adım) kamera kalır (denetim, #831).
+  for (const x of ["He strains to lift the heavy iron lid, jaw set", "She pours the hot tea with trembling hands", "He opens the letter slowly, eyes narrowed", "She stirs the soup, steam curling up", "He bends over the map, tracing the coast", "She shields the candle with one palm", "He tears the sealed envelope open", "She whispers to the dog, one hand on its collar", "He struggles to untie the frozen knot"]) assert.match(yaz(x).metin, /gentle push-in/, x);
+  for (const x of ["He strains against the wind from left to right toward the tower", "She raises the torch high, legs driving", "He opens the gate and bursts into the yard", "She shields her face, boots striking the ice", "He struggles to keep up with the horse", "He tears after the thief", "She lifts the hem of her coat. Her boots pound the snow"]) assert.match(yaz(x).metin, /at (?:running|walking) speed/, x);
   assert.match(yaz("He braces himself, sprinting through the falling rocks").metin, /at running speed/);
   assert.match(yaz("He climbs up the icy slope, shoulders heaving").metin, /moving back in front of him at walking speed, crisp detail/);
   // Tanınmayan fiilde kamera cümlesi olduğu gibi kalır: yanlışlıkla duran sahne, hızlı kameradan kötüdür (denetim, #784).
@@ -688,4 +692,20 @@ test("dar sokaklı kentte koridor sokaktır, ayrı ve kapalı yer sayılmaz; yap
   assert.match(yaz({ yer: "Inside the dim stone corridor", orta: "He pushes past the wooden door, shoulders heaving" }).sahneler[1].prompt, /Inside the dim stone corridor/);
   assert.match(yaz({ yer: "Inside the narrow hospital corridor" }).sahneler[1].prompt, /Inside the narrow hospital corridor/);
   assert.match(yaz({ dunya: KENT.replace("narrow winding alleys", "broad paved squares") }).sahneler[0].prompt, /the dim corridor/);
+});
+
+test("yer değiştiren kahramanın hedefi dünyanın bir yanındaysa yönü yazılır; uzanan, bakan, duran kişiye ve yönü belli cümleye dokunulmaz", () => {
+  // Gerçek deneme (30 Aralık): ocak sağdaydı, yön yazılmamıştı; adam kameraya yürüdü, ocak arkasında kaldı.
+  const OCAK = "Interior of a modest stone forge, the floor a dark packed earth dusted with ash. The pot lies on the left, the forge stands on the right. Soft daylight filters through a small high window";
+  const yaz = (is, dunya = OCAK) => olc({ ...paket({ dunya }), sahneler: [is, "He stirs the coals, shoulders heaving", "He pours the water, back bending"].map((x, i) => ({ yer: "", ara: "", seslendirme: paket().sahneler[i].seslendirme, prompt: `${x}. Three-quarter front tracking shot showing the whole face, 35mm lens` })) }, "sinematik", "Yaşlı demirci ocağı canlandırır").sahneler[0].prompt;
+  assert.match(yaz("He lifts the bottle from the bench, trembling hands gripping the glass, and walks deliberately toward the glowing forge"), /and walks deliberately from left to right toward the glowing forge/);
+  assert.match(yaz("Soaked, he drags the sack toward the iron pot, shoulders heaving"), /he drags the sack from right to left toward the iron pot, shoulders heaving/i);
+  assert.match(yaz("He hurries toward the forge as the fire dies"), /He hurries from left to right toward the forge as the fire dies/);
+  for (const is of ["He steps closer, reaching toward the forge", "He leans his weight toward the forge", "He runs to a halt, eyes fixed toward the forge", "He walks away from the pot toward the forge", "He runs from left to right toward the forge", "He runs straight at the camera toward the forge",
+    "He rushes in, throwing the coal toward the forge", "He runs as the smoke drifts toward the forge", "He walks toward the narrow door", "He carries the bucket, his gaze turned toward the forge"]) assert.ok(yaz(is).includes(is), `${is} => ${yaz(is)}`);
+  // Atölyenin içindeki "forge" ocaktır, ikinci atölye değildir; köyün demirhanesi yapıdır.
+  assert.match(yaz("He walks toward the forge"), /The pot lies on the left, the forge hearth stands on the right/);
+  assert.match(yaz("He walks toward the forge", "A muddy village square with stone houses. The well lies on the left, the forge stands on the right. Soft daylight"), /the forge stands on the right[\s\S]*He walks from left to right toward the forge/);
+  // Hedef iki yanda da varsa yön bilinmez.
+  assert.match(yaz("He walks toward the forge", OCAK.replace("The pot lies", "The old forge lies")), /He walks toward the forge/);
 });

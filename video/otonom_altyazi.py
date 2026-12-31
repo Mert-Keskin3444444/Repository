@@ -175,8 +175,9 @@ def _giris(stil: Stil) -> str:
     return etiket
 
 
-def olaylar(kelimeler, ad: str, renk: str, boy: int, en: float, kisa: int, dil: str = "tr") -> list[str]:
-    """Stilin Dialogue satırları. Işıma ayrı ve alttaki katmandadır; iki katmanın yazısı aynı olduğu için üst üste oturur."""
+def olaylar(kelimeler, ad: str, renk: str, boy: int, en: float, kisa: int, dil: str = "tr", kesmeler=()) -> list[str]:
+    """Stilin Dialogue satırları. Işıma ayrı ve alttaki katmandadır; iki katmanın yazısı aynı olduğu için üst üste oturur. kesmeler: görüntünün değiştiği
+    anlar; sözü biten yazı yeni sahnenin üstünde kalmaz (30 Aralık, alz5c0g9: "KURTARMAK İÇİNDİ!" 0,2 sn sarktı)."""
     import shorts
     if ad == "yok":
         return []
@@ -186,7 +187,8 @@ def olaylar(kelimeler, ad: str, renk: str, boy: int, en: float, kisa: int, dil: 
     out, grp = [], gruplar(kelimeler, stil.grup, lambda g: satir_bol(buyuk(g), boy, en, buyume, dil)[1] < boy, dil)
     for gi, g in enumerate(grp):
         son = grp[gi + 1][0][0] if gi + 1 < len(grp) else g[-1][1] + .5
-        son = max(min(son, g[-1][1] + .5), g[-1][0] + .05)
+        son = min([son, g[-1][1] + .5, *(k for k in kesmeler if k >= g[-1][1] - .05)])
+        son = max(son, g[-1][0] + .05)
         yazilar = buyuk(g)
         k, fs = satir_bol(yazilar, boy, en, buyume, dil)
         bas = f"\\fs{fs}" if fs != boy else ""
@@ -309,7 +311,7 @@ def abone_olaylari(w: int, h: int, sure: float, dil: str = "tr") -> list[str]:
 
 
 def yaz(kelimeler, w: int, h: int, filigran: str, sure: float, yol: str, stil: str = "klasik", renk: str = TONLAR["sinematik"][1],
-        dil: str = "tr", abone: bool = False, yorum: str = "", kayma: float = 0) -> None:
+        dil: str = "tr", abone: bool = False, yorum: str = "", kayma: float = 0, kesmeler=()) -> None:
     """Altyazı, filigran ve varsa baştaki izleyici yorumunu, sondaki abone etiketini w x h video için ASS dosyasına yazar.
     Ölçüler kısa kenara göredir: iki yönde de aynı görünür."""
     import shorts
@@ -325,7 +327,7 @@ def yaz(kelimeler, w: int, h: int, filigran: str, sure: float, yol: str, stil: s
         f"Style: Filigran,{FONT},{round(kisa * .03)},&H80FFFFFF,&H80FFFFFF,&HA0000000,&HFF000000,0,0,0,0,100,100,0,0,1,"
         f"{max(1, round(kisa * .002))},0,9,{round(w * .04)},{round(w * .04)},{round(h * .045)},1",
         "", "[Events]", "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text",
-        *olaylar(kelimeler, stil, renk, boy, (GENISLIK if dikey else .84) * w, kisa, dil),
+        *olaylar(kelimeler, stil, renk, boy, (GENISLIK if dikey else .84) * w, kisa, dil, kesmeler),
     ]
     if filigran:
         satirlar.append(f"Dialogue: 2,{shorts.ass_time(0)},{shorts.ass_time(sure)},Filigran,,0,0,0,,{shorts.esc(filigran)}")

@@ -577,6 +577,8 @@ test("kuyruktaki tek işin sesi, altyazısı, müziği o işte değişir: senary
     assert.match(s.metin, /güncellendi: kadın sesi okuyacak/);
   }
   assert.equal((await soyle("2. videonun altyazısı neon olsun", { is: "ayar", id: "altyazi", deger: "neon" })).a2.altyazi, "neon");
+  // Adet sıra değildir: "son 2 videonun" ikinci videoyu değiştirmez.
+  assert.equal((await soyle("son 2 videonun altyazısı neon olsun", { is: "ayar", id: "altyazi", deger: "neon" })).a2.altyazi === "neon", false);
   assert.equal((await soyle("ikincinin müziğini kıs", { is: "cizmeden_duzelt", id: "a2", deger: "muzik_kisik" })).a2.muzik, "kisik");
   assert.equal((await soyle("2 yi müziksiz yap", { is: "ayar", id: "muzik", deger: "yok" })).a2.muzik, "yok");
   assert.match((await soyle("ikincinin sesini değiştir", { is: "senaryo_degistir", id: "a2", metin: "sesini değiştir" })).metin, /Şu an: /); // hangi ses olduğunu söylemedi: yalnız o işin ses ekranı
@@ -650,6 +652,14 @@ test("söylenen sıra: yalnız tek işi gösteren söz bulunur; adet, saat, hari
     ["2 yi sil",2],["2.yi sil",2],["2'yi sil",2],["3 ü öne al",3],["3.yü öne al",3],["baştakini at",1],["en baştakini at",1],["sonuncuyu başa al",5],["beşinciyi sil",5],["ilk videoyu sil",1],["ikincinin sesi kadın olsun",2],["ikinciyi sil",2],["sondakini at",5],["ortadakini çıkar",3],["2. videoyu sil",2],["ilkini sil",1],["ilk sıradaki gitsin",1],["dördüncü videoyu öne al",4],["ikincisini sil",2],["4'ün adını değiştir",4],["1.yi at",1],["en sondaki gitsin",5],
     ["birinci ve ikinciyi sil",0],["1 ve 2 yi sil",0],["2,3 ü sil",0],["ikinciyi ya da üçüncüyü öne al",0],["2. sahnesi karlı olan 3.yü öne al",3],["ikinci sahnesi güzel olanı öne al",0],["2 videoyu sil",0],["3'ünü sil",0],["saat 3 ü bekle",0],["ikinciyi değil üçüncüyü sil",0],["1080'i sil",0],["1,5 dakikalık olanı sil",0],["son 2 yi sil",0],["ilk ikisini sil",0],["ikinciden sonrakini sil",0],["birinciliği kazanan adamı sil",0],["sonunda ağlayanı sil",0],["2 işi birden sil",0],["4k yap",0],["ikinci dünya savaşını öne al",0],["ilk işi sil",1],["5 i sil hadi",5],["2. işi öne al",2],["bugünkü 2.yi sil",2],["sondaki önce çıksın",5],["2.yi sonra at",2],["ikincinin öncesindekini sil",0]]) assert.equal(soylenenSira(5, soz), sira, soz);
   assert.equal(soylenenSira(4, "ortadakini sil"), 0);
+});
+
+test("okunuşun nereden düzeltileceğini sorunca defter yapay zekâsız açılır, tek videonun kusuru asistana kalır", async () => {
+  for (const [soz, sorulan] of [["videoda kelimeyi yanlış okuyo nereden düzeltiyoduk", 0], ["telaffuzu nasıl değiştiriyoruz", 0], ["son videoda adımı yanlış okumuş düzelt", 1]]) {
+    const b = kur({ yanitlar: ["Hangi sözcük?"] });
+    await b.yaz(soz);
+    assert.deepEqual([b.kayit.ai.length, /OKUNUŞ|TELAFFUZ/i.test(b.metinler())], [sorulan, !sorulan], `${soz}: ${b.metinler()}`);
+  }
 });
 
 test("bota yeni beceri istenince model bilmiyorum dese de istek geliştirme defterine girer; soruda ve kısa sözde girmez", async () => {

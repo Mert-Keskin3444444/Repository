@@ -1,7 +1,7 @@
 // Mert'in küçük isteklerinde doğru yazılmış kod boşuna geri çevrilmemeli; tehlikeli kod yine geri çevrilmeli.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { istekYap, ozellikDene } from "../tools/onarim/gelistir.mjs";
+import { beklenenGeldi, istekYap, kaybolan, ozellikDene } from "../tools/onarim/gelistir.mjs";
 import { dosyalariOku, ekranlariCek, kopyada } from "../tools/onarim/is.mjs";
 import { sinirla, sozTekrari } from "../tools/onarim/kapi.mjs";
 
@@ -40,6 +40,47 @@ test("canlı ölçümde doğru kodu yakan yazılış kusurları: sıra isteğind
   assert.deepEqual([uydurma.durum, unutulan.durum, degismez.durum, ayracsiz.durum], ["onarildi", "onarildi", "birakildi", "birakildi"], JSON.stringify([uydurma, unutulan].map((x) => x.denemeler[0]?.neden)));
   assert.match(degismez.denemeler[0].neden, /BEKLENEN yazı|aynı sonucu/); // sıra değişmediyse yine geri döner
   assert.match(ayracsiz.denemeler[0].neden, /=======/); // modele asıl eksiği söylenir
+});
+
+test("modelin yanlış tahmin ettiği örnek sayı doğru kodu yakmaz: sayıya ikinci model bakar, o susarsa yayınlanmaz", async () => {
+  const bul = "${e(kisa(k.baslik || k.konu, 90))}`, `     ${turu(k.yayin_turu)}", ek = (deger) => bul.replace("90))}", `90))}${deger}`);
+  const iste = async (deger, beklenen, yargi = { metin: "EVET" }) => {
+    const sorulan = [], yama = degis(bul, ek(deger)) && `NEDEN: Oldu.\nDOSYA: panel.js\n<<<<<<< BUL\n${panel.match(/^.*dilim\.forEach\(\(k, i\) => \{\n.*uretiyor && k\.id.*$/m)[0]}\n>>>>>>> KOY\n${degis(bul, ek(deger)).match(/^.*dilim\.forEach\(\(k, i\) => \{\n.*uretiyor && k\.id.*$/m)[0]}\n\nDENEME: {"dokun":"/kuyruk"}\nBEKLENEN: ${beklenen}`;
+    const s = await istekYap({ dosyalar, istek: "kuyrukta her işin yanında kaç dakika süreceği de yazsın", testler: async () => "", sor: async (m, x = {}) => (x.yargic ? (sorulan.push(m[1].content), yargi) : { metin: m[0].content.startsWith("You plan") ? `OKU: ${KUYRUK}` : yama }) });
+    return [s.durum, sorulan[0] || "", s.denemeler[0]?.neden || ""];
+  };
+  const dk = "${ortalama(gecmis, k) ? ` • ${Math.round(ortalama(gecmis, k).dk)} dk` : \"\"}";
+  const [tahmin, onceki, susan, begenmeyen, baska] = await Promise.all([iste(dk, "• 35 dk"), iste(dk, "35 dk"), iste(dk, "• 35 dk", { hata: "günlük hak doldu" }), iste(dk, "• 35 dk", { metin: "HAYIR: toplamı yazıyor" }), iste(dk, "• 35 dakika")]);
+  assert.deepEqual([tahmin, onceki, susan, begenmeyen, baska].map(([durum]) => durum), ["onarildi", "onarildi", "ertele", "birakildi", "birakildi"], tahmin[2] + onceki[2]);
+  assert.match(tahmin[1], /guessed "• 35 dk"/);
+  assert.match(baska[2], /BEKLENEN yazı/);
+});
+
+test("BEKLENEN satırının dağınık yazılışı doğru kodu yakmaz, ekrana gelmeyen yazı geldi sayılmaz", () => {
+  const once = "🎬 Başlık a1\n🎯 Konu a1\nSil", sonra = "🎬 Başlık a1\n🎯 Konu a1\n🗣 Anlatım: 2 kelime\nSil";
+  for (const [beklenen, sonuc] of [
+    ["Anlatım: 2 kelime", "yeni"], ["anlatım: 2 KELİME", "yeni"], ["🗣  Anlatım: <b>2 kelime</b>", "yeni"], ["🎯 Konu a1 🗣 Anlatım: 2 kelime", "yeni"], ["Kartta “Anlatım: 2 kelime” satırı görünür", "yeni"],
+    ["Anlatım: 45 kelime", "benzer"], ["Anlatım: ${sayi} kelime", "benzer"], ["Anlatım: N kelime", "benzer"], ["🗣 Anlatım: ...", "benzer"], ["🗣 Anlatım: ........................ kelime", "benzer"], ["🗣 Anlatım: … ${n} ... kelime", "benzer"], ["", "benzer"],
+    ["Konu a1", "onceden"], ["Konu a7", ""], ["Süre: 45 kelime", ""], ["45", ""], ["Kartta “Kelime sayısı” satırı görünür", ""], ["Anlatım.: 2 kelime", ""], [`Anlatım${" ... ve".repeat(9)}`, ""], // çok boş yer aramayı dakikalarca kilitliyordu
+  ]) assert.equal(beklenenGeldi(beklenen, once, sonra), sonuc, beklenen);
+  assert.equal(beklenenGeldi("", once, once), "");
+  assert.equal(beklenenGeldi("Konu a9", once, once), ""); // sayısı tutmayan eski yazı yeni gelmiş sayılmaz
+});
+
+test("yalnız ekleme isteyen istekte eski satırı silen kod geçmez, sözü değişen satır kaybolmuş sayılmaz", async () => {
+  assert.equal(kaybolan("🎬 A1\n🎯 Konu a1", "🎬 A1\n🗣 Anlatım: 2 kelime"), "🎯 konu a1");
+  for (const [a, b] of [["💰 $10", "Bakiye: $10"], ["1. Başlık", "1. Başlık • 12 dk"], ["3 hata", "Bugün 3 videoda hata"], ["Toplam", "Toplam\nYeni"]]) assert.equal(kaybolan(a, b), "", a);
+  const bul = "    `🎯 ${e(kisa(is.konu, 300))}`,", koy = '    `🗣 Anlatım: ${is.seslendirmeler.join(" ").split(" ").length} kelime`,';
+  const iste = (istek) => istekYap({ dosyalar, istek, testler: async () => "", sor: async (m, x = {}) => ({ metin: x.yargic ? "EVET" : m[0].content.startsWith("You plan") ? "OKU: panel.js:isKarti" : degis(bul, koy) && `NEDEN: Oldu.\nDOSYA: panel.js\n<<<<<<< BUL\n${bul}\n=======\n${koy}\n>>>>>>> KOY\nDENEME: {"dokun":"/is a1"}\nBEKLENEN: Anlatım: 2 kelime` }) });
+  const [ekle, yerine] = await Promise.all([iste("iş kartında anlatımın kaç kelime olduğu da yazsın"), iste("iş kartında konu yerine anlatımın kaç kelime olduğu yazsın")]);
+  assert.match(ekle.denemeler[0].neden, /satırı ekrandan kayboldu/);
+  assert.equal(yerine.durum, "onarildi");
+});
+
+test("denemeyi başka ekranda ya da olmayan bir işin kartında yapan doğru kod, değişen ekranda denenir", async () => {
+  const bul = "    `🎯 ${e(kisa(is.konu, 300))}`,", kelime = '    is.seslendirmeler?.length ? `🗣 Anlatım: ${is.seslendirmeler.join(" ").split(/\\s+/).length} kelime` : null,';
+  const iste = async (dokun, koy) => (await istekYap({ dosyalar, istek: "iş kartında anlatımın kaç kelime olduğu yazsın", testler: async () => "", sor: async (m, x = {}) => ({ metin: x.yargic ? "EVET" : m[0].content.startsWith("You plan") ? "OKU: panel.js:isKarti" : degis(bul, koy) && `NEDEN: Oldu.\nDOSYA: panel.js\n<<<<<<< BUL\n${bul}\n=======\n${koy}\n>>>>>>> KOY\nDENEME: {"dokun":"${dokun}"}\nBEKLENEN: Anlatım: 2 kelime` }) })).durum;
+  assert.deepEqual(await Promise.all([iste("/is 1", `${bul}\n${kelime}`), iste("/kuyruk", `${bul}\n${kelime}`), iste("/kuyruk", `${bul}\n    "",`)]), ["onarildi", "onarildi", "birakildi"]);
 });
 
 test("başına eklenen söz değerin kendi yazısında da varsa geri döner: botun ilk kendi fikri böyle yayınlandı", () => {

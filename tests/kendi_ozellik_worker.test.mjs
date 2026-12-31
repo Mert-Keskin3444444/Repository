@@ -135,7 +135,7 @@ test("özelliğin eli kısadır: iş yaptıran düğme, uzun düğme, büyük ka
   await dokun("/kotu cok");
   assert.equal(tg.filter((m) => /mesaj \d/.test(m.text)).length, 8);
   // Yeni bir yetenek eklenirken burası bilerek değiştirilir: anahtar, env ve başka kayıt özelliğe verilmez.
-  assert.match(await dokun("/kotu el"), /ara bildir dugme e ekranDugmesi goster gunu izle izlenme kanal kisa kuyruk oku para plan sakla say simdi sor tarih uretim vakit videolar yazdir/);
+  assert.match(await dokun("/kotu el"), /ara bildir dugme e ekranDugmesi goster gundem gunu izle izlenme kanal kisa kuyruk oku para plan sakla say simdi sor tarih uretim vakit videolar yazdir/);
   assert.deepEqual([...store.keys()].filter((k) => !/^(ozellik_|hata_|onarim_)/.test(k)).filter((k) => /kuyruk|gecmis|plan|ayar/.test(k)), []);
 });
 

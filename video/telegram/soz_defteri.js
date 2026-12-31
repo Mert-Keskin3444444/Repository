@@ -124,7 +124,7 @@ export const DEFTER = [
   ["nerede kalmıştık | en son ne yapıyoduk | yarım kalan ne vardı", [ekran("nerede_kaldik")]],
   ["yeni ne eklendi | bota ne geldi | yenilikler | son güncelleme ne", [ekran("yenilikler")]],
   ["bot nasıl | sistem sağlam mı | bir sorun var mı sistemde | anahtarlar çalışıyo mu | bozuk bir şey var mı sende | her yer çalışıyo mu", [ekran("sistem")]],
-  ["yanlış okuyo kelimeyi | adı yanlış söylüyo | telaffuzu bozuk | şu kelimeyi böyle okusun | ismi düzgün okumuyo | söyleyişi yanlış", [ekran("okunus_defteri")]],
+  ["yanlış okuyo kelimeyi | kelimeyi yanlış okuyo nereden düzeltiyoduk | adı yanlış söylüyo | telaffuzu bozuk | şu kelimeyi böyle okusun | ismi düzgün okumuyo | söyleyişi yanlış", [ekran("okunus_defteri")]],
   ["başlıklar tutmuyo | başlığı kötü olanlar | yeni başlık öner | tıklanmıyo videolar", [ekran("yeni_baslik")]],
   ["kendi sesimle konuşsun | sesimi ekleyeyim | benim sesim olsun", [is("kendi_sesim", { deger: "ac" })]],
   ["kendi müziğimi koyayım | arkaya şarkımı ekle | müzik yüklicem", [ekran("kendi_muzigim")]],
