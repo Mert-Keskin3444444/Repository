@@ -27,8 +27,8 @@ KAYIT_RMS = 0.1                     # kayıtların en güçlü 50 ms'si
 SOZ_DB, ARA_DB = -12.0, -5.0        # olayın, sözün etkin seviyesine göre düzeyi: söz sürerken / boşlukta
 TABAN_DB, FARK_DB = 20.0, 6.0       # vuruş sesin ortancasının bu kadar, öteki bütün vuruşların bu kadar üstünde olmalı
 YAKIN_SN = 0.15                     # sesteki vuruş ile görüntüdeki an arasındaki en büyük fark
-TEKRAR_TABAN_DB = 14.0              # üst üste inen vuruşlar sesin ortancasını da yükseltir: orada bu kadarı yeter
-KILIT = 0.75                        # ve en az bu kadarı görüntüyle tutmalı (gerçek demirci çekiminde 3/5 klip geçti, rastgele eşlenen ses ve görüntüde 2/120)
+TEKRAR_TABAN_DB = 12.0              # üst üste inen vuruşlar sesin ortancasını da yükseltir: orada bu kadarı yeter
+KILIT = 0.79                        # beş vuruştan en çok biri görüntüyle tutmayabilir (gerçek demirci çekiminde 3/5 klip geçti, rastgele eşlenen ses ve görüntüde 2/120)
 TEKRAR_DB = -3.0                    # üst üste inen vuruş, tek olaydan bu kadar geride
 EN_AZ_HAREKET, EN_AZ_KAT = 4.0, 4.0     # görüntüdeki an: piksel farkı en az bu kadar değişmeli, klibin ortancasının da bu kadar katı olmalı
 
