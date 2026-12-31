@@ -2447,7 +2447,7 @@ test("başka yerde geçen sahnede dünya tarifi yerine o yer yazılır; aynı ye
   };
   const a = await uret([ODA, "", ODA, "the small round lantern room on top of the old lighthouse, tall panes in iron frames, one massive glass lens", "On the mossy roof! high above the pine forest.", ""]);
   const oda = ODA.replace(/\.$/, "");
-  assert.deepEqual(a.yer, [a.dunya, a.dunya, oda, oda, "Elsewhere, On the mossy roof high above the pine forest, warm amber light and deep green shadows", a.dunya]);
+  assert.deepEqual(a.yer, [a.dunya, a.dunya, oda, oda, "Elsewhere, on the mossy roof high above the pine forest, warm amber light and deep green shadows", a.dunya]);
   assert.doesNotMatch(a.metin, /⚠️/);
   const hep = await uret(["", ODA, ODA]);
   assert.deepEqual(hep.yer, [hep.dunya, oda, hep.dunya]);

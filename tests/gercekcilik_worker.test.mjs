@@ -817,6 +817,14 @@ test("içine eğildiği tekne avuç içi kadar değildir, teknenin içi oda say�
   assert.ok(film("He walks down the dim corridor, shoulders heaving").kusurlar.some((k) => /iç mekânda/.test(k)));
 });
 
+test("kuyuya sarkıtılan sarığın, düğümlenen ipin kısa boyu yazılmaz; boyundaki atkının, eldeki ipin boyu kalır", () => {
+  const film = (ilk, ad, tarif) => olc({ ...paket({ dunya: "A dry village yard with a round stone well on the left and a low mud wall on the right. Soft daylight", nesne: { ad, tarif } }), sahneler: [ilk, "He braces both feet against the stone rim, shoulders tense", "He sits on the dry ground beside the well, breathing out"].map((x, i) => ({ yer: "", ara: "", seslendirme: paket().sahneler[i].seslendirme, prompt: `${x}. Medium wide shot, 35mm lens` })) }, "macera", "Yaşlı köylü kuyunun başında bekler").metin;
+  const SARIK = ["the white turban", "a long, soft white cotton fabric with heavy woven edges, arm-long when folded"];
+  for (const x of ["He lowers the white turban into the dark well, arms straining", "The white turban dangles over the edge of the well as he grips it", "He unwinds the white turban from his head, jaw set"]) { const m = film(x, ...SARIK); assert.ok(m.includes("heavy woven edges") && !/arm-long|when folded/.test(m), m); }
+  assert.match(film("He holds the white turban against his chest, jaw set", ...SARIK), /arm-long when folded/);
+  assert.match(film("He wraps the grey rope around the post, jaw set", "the grey rope", "a thin grey hemp rope with a frayed end, arm-long"), /arm-long/);
+});
+
 test("hayvanın bel üstü çekimi 'medium' olur, 'medium' iki kez yazılmaz", () => {
   const kartal = (cekim) => olc({ ...paket({ karakter: "An ancient golden eagle, sharp amber eyes, dark brown feathers, a small pale scar above the left eye", dunya: "A mountain pass, a wooden bridge lies on the left, grey cliffs stand on the right, soft daylight" }), sahneler: [0, 1, 2].map((i) => ({ yer: "", ara: "", seslendirme: paket().sahneler[i].seslendirme, prompt: `The eagle dives past the cliffs, wings beating hard. ${cekim} captures the motion` })) }, "doga", "Kartal vadiyi geçer").sahneler[0].prompt;
   for (const x of ["Medium waist-up shot", "A waist-up medium shot", "A medium waist-up tracking shot", "Waist-up shot"]) {
@@ -1019,5 +1027,14 @@ test("meydanın, tarlanın içi oda değildir: göğüyle \"Elsewhere\" yazılı
   const yer = (y) => olc({ ...paket({ dunya: "A misty highland ridge, damp mossy earth, grey stones on the left, a wooden fence on the right. A pale grey dawn sky hangs heavy with thick fog", nesne: null }), sahneler: [["", "She runs across the damp ridge toward the wooden fence"], ["", "She kneels beside the grey stones, both hands on the moss"], [y, "She leans over the burning woodpile, her hands open to the flames"]].map(([k, x]) => ({ yer: k, ara: "", seslendirme: "Kız köyün sönen ateşini yeniden yaktı!", prompt: `${x}. Medium wide shot, eye-level.` })) }).sahneler[2].prompt;
   assert.match(yer("Inside the village square"), /Elsewhere, in the village square, under a pale grey dawn sky/);
   assert.match(yer("Inside the frozen wheat field at the foot of the hill"), /Elsewhere, in the frozen wheat field at the foot of the hill/);
+  // "Elsewhere, In the dry creek bed": yer adı küçük harfle sürer.
+  assert.match(yer("In the dry creek bed below the ridge"), /Elsewhere, in the dry creek bed below the ridge/);
   for (const y of ["Inside the small village bakery, brick oven and wooden shelves", "Inside the covered market square, wooden stalls", "Inside the garden shed, tools on the wall"]) assert.match(yer(y), new RegExp(y.split(",")[0]));
+});
+
+test("posta çantası insan boyunda değildir, \"pale, dusty blue\" gök başka yerde de görünür", () => {
+  const p = paket({ dunya: "The dusty desert plain with a dry creek bed below, cracked earth and a burning wooden bridge on the right. The sky is a pale, dusty blue. Hard sunlight casts sharp shadows", nesne: { ad: "the leather mail bag", tarif: "a heavy, dark brown leather mail bag with brass buckles and worn edges, man-sized" } });
+  const a = olc({ ...p, sahneler: [["", "He runs across the cracked earth, the leather mail bag on his shoulder"], ["In the dry creek bed", "He climbs down the loose stones, the leather mail bag in his hand"], ["", "He kneels on the cracked earth and opens the leather mail bag"]].map(([yer, x]) => ({ yer, ara: "", seslendirme: "Postacı çantasını yangından kurtardı!", prompt: `${x}. Medium wide shot, eye-level.` })) });
+  assert.match(a.metin, /Key object: the leather mail bag, a heavy, dark brown leather mail bag with brass buckles and worn edges\./);
+  assert.match(a.sahneler[1].prompt, /Elsewhere, in the dry creek bed, under a pale dusty blue sky/);
 });

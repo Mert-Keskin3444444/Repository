@@ -1,7 +1,7 @@
 // Görüntü modeline giden metin tek okumada anlaşılır mı? Örnekler 31 Aralık 09:00 denemesinin (b5t229ac, "Kenan sel sularında") kendi metnidir.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ayagindaki, eldekiDurmaz, kaldirilanYuk, golgeKisi, kendiTasmasi, notsuz, havasizdaAcar, dostaVuran, kendiYani, adsizYavru, aletiElinde, boslukAdi, ustUcuElde, anlasilirSatiri, dogruKat, dusuncesiz, kayipEsya, kayissiz, kucaktaki, kurtarilmayan, olcusuz, renksiz, sadeEsya, sessiz, sozuBitir, suSeviyesi, tavanYukarida, tersineKurtaran, ulasilanEl, vurulanKarede, yerdekineSarilan, yeriDegisen, yerindekiAski } from "../video/telegram/anlasilir.js";
+import { olumsuzsuz, ucOzne, ustundenAlinan, ayagindaki, eldekiDurmaz, kaldirilanYuk, golgeKisi, kendiTasmasi, notsuz, havasizdaAcar, dostaVuran, kendiYani, adsizYavru, aletiElinde, boslukAdi, ustUcuElde, anlasilirSatiri, dogruKat, dusuncesiz, kayipEsya, kayissiz, kucaktaki, kurtarilmayan, olcusuz, renksiz, sadeEsya, sessiz, sozuBitir, suSeviyesi, tavanYukarida, tersineKurtaran, ulasilanEl, vurulanKarede, yerdekineSarilan, yeriDegisen, yerindekiAski } from "../video/telegram/anlasilir.js";
 import { hamleCekirdegi, HAMLELER, karisikKonu, YALIN_KONU } from "../video/telegram/konu.js";
 
 const ADAM = "A man in his mid-forties, lean and weathered, dark brown eyes, short graying hair, wearing a faded charcoal work shirt, dark denim trousers and scuffed brown leather work boots";
@@ -372,4 +372,38 @@ test("ayağındaki ayakkabı tarifteki ayakkabıdır, tek insanın kaldırdığ�
   assert.equal(k("She lifts the huge wooden beam."), "She lifts the heavy wooden beam.");
   for (const x of ["He lifts the massive stone with a lever.", "He pushes the massive stone.", "He raises the giant flag.", "He lifts the stone."]) assert.equal(k(x), x);
   assert.equal(k("He lifts the massive boulder.", "A giant stone golem, a man made of rock"), "He lifts the massive boulder.");
+});
+
+test("tilkinin üstüne örtülen palto kahramanın üstünden çıkmıştır, kendi üstündeki ve içine aldığı durur", () => {
+  const K = "A man in his late 60s, silver hair, wearing a heavy charcoal wool coat over a grey shirt, a mustard yellow scarf, dark trousers and boots";
+  const a = (x, karakter = K, ek = {}) => m(ustundenAlinan({ ...film([].concat(x), ek), karakter }));
+  for (const [x, y] of [
+    ["He covers the fox with his charcoal wool coat, his face soft.", "He drapes his charcoal wool coat over the fox, his face soft."],
+    ["He kneels, wrapping the wet puppy in the coat, eyes low.", "He kneels, wrapping his coat around the wet puppy, eyes low."],
+    ["He covers the horse's eyes with his coat.", "He drapes his coat over the horse's eyes."],
+    ["He ties the scarf around the dog's leg.", "He wraps his scarf around the dog's leg."],
+    ["He drapes the coat over the fox.", "He drapes his coat over the fox."],
+    ["He pulls his mustard yellow scarf from his neck to cover the fox's head.", "He takes off his mustard yellow scarf to cover the fox's head."],
+    ["He covers his daughter with his coat.", "He drapes his coat over his daughter."],
+  ]) assert.equal(a(x), y);
+  assert.equal(a("She wraps the kitten in her cardigan.", "A woman in her late 70s, wearing a grey wool cardigan and slippers"), "She wraps her cardigan around the kitten.");
+  for (const x of ["He covers his face with his scarf.", "He wraps the scarf around his neck.", "He pulls his coat around his shoulders.", "He tucks the puppy inside his coat.", "He hangs the coat on the hook.", "He covers the table with a white cloth from his coat pocket.",
+    "He wraps his arms around the boy, his coat flapping.", "He wraps the rope around the post with his scarf.", "He throws his coat over the flames to smother them.", "He wraps his fingers in his scarf.", "He covers the wagon with a canvas sheet.", "He puts his coat on the boy."]) assert.equal(a(x), x);
+  // Paltosunun içinden bakan yavru: palto hâlâ üstünde. Oğlanın da paltosu varsa hangisi olduğu bilinmez.
+  assert.equal(a(["He wraps the puppy in his coat.", "The puppy peeks out from under his coat."]), "He wraps the puppy in his coat.");
+  assert.equal(a(["The woman pulls the old cardigan tightly around the cat, tucking the small shape against her chest.", "She holds the cat, her gaze on a faded photograph tucked inside the old cardigan."], "A woman in her late 70s. She wears a green dress and a thick grey wool cardigan"), "The woman wraps her old cardigan around the cat, tucking the small shape against her chest.");
+  assert.equal(a("He covers the boy with his coat.", K, { ikinci: { ad: "the boy", tarif: "a boy in a blue coat" } }), "He covers the boy with his coat.");
+  assert.equal(a("He covers the fox with his coat.", "A man in a grey shirt and boots"), "He covers the fox with his coat.");
+  assert.equal(a("It covers the nest with its cape.", "A red fox wearing a small green cape"), "It covers the nest with its cape.");
+});
+
+test("görüntü modelinin okumadığı olumsuz hava sözü düşer, yer sözü ve hikâyenin olumsuzu kalır; üç özne virgülle sayılır", () => {
+  const d = (dunya) => olumsuzsuz(film("He walks.", { dunya })).dunya;
+  for (const [x, y] of [
+    ["The air is clear with no dust or wind visible.", "The air is clear."], ["Midday with a pale blue sky, clear air with no dust, warm sunlight.", "Midday with a pale blue sky, clear air, warm sunlight."],
+    ["Clear pale blue sky, no clouds, dry dusty air.", "Clear pale blue sky, dry dusty air."], ["A desert. There is no wind. Sand lies flat.", "A desert. Sand lies flat."],
+  ]) assert.equal(d(x), y);
+  for (const x of ["A field with no trees, only grass.", "No smoke rises from the chimney.", "He finds no rain in the barrel.", "An empty street with no cars.", "There is no way out."]) assert.equal(d(x), x);
+  assert.equal(m(ucOzne(film("He and the first boy and the second boy pull the sack."))), "He, the first boy and the second boy pull the sack.");
+  for (const x of ["He and the first boy pull the sack.", "He and the dog and the cat run."]) assert.equal(m(ucOzne(film(x))), x);
 });
