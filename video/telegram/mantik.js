@@ -296,13 +296,15 @@ export function verilenParca(ham) {
   const parca = p.karakter.match(new RegExp(`\\s*[;,]\\s*(?:and\\s+)?(?:with\\s+)?(?:one|an?)\\s+(?:[\\w-]+,\\s+)?[^;,.]*\\b${son}\\s+(?:is\\s+)?(${BAGLI}\\s+[^;,.]*\\b${USTU})(?=\\s*[;,.]|\\s*$)`, "i"));
   if (!parca) return p;
   const ustunde = new RegExp(`\\b${son}\\b[^.;]*\\b(?:around|on|over|at|to)\\s+${USTU}\\b`, "i");
-  const adiyla = `(?:the|his|her)\\s+(?:[\\w-]+\\s+){0,4}?${son}\\b`;
+  const adiyla = `(?:the|his|her)\\s+(?:[\\w'’-]+\\s+){0,4}?${son}\\b`;
   const baskasinda = new RegExp([
     `\\b(?:unties|removes|takes\\s+off)\\s+${adiyla}`, `\\b(?:unwinds|unwraps|pulls|takes|slips)\\s+${adiyla}\\s+(?:off|from)\\s+(?:around\\s+)?(?:his|her)\\s+head\\b`, `\\btears?\\s+${adiyla}\\s+(?:into|apart|in\\s+(?:half|two))\\b`, `\\b(?:uses?|using)\\s+${adiyla}\\s+(?:as|to)\\b`,
     `\\b(?:ties|tying|wraps?|wrapping|loops?|looping|knots?|throws?|lowers?|winds?|binds?|drapes?)\\s+${adiyla}\\s+${BASKASINA}`, `\\b${son}\\s+(?:is\\s+|now\\s+)*(?:\\w+ly\\s+)?${BAGLI}\\s+${BASKASINA}`,
     // "A thick leather strap is looped around his waist", sonra "pulls the strap through the gap between the door and the frame", "secures the door with the strap" (138. deneme): kapıyı tutan kayış belinde ikinci kez çizilir.
     `\\b(?:pulls?|threads?|pass(?:es)?|slides?|feeds?|runs?|push(?:es)?|slips?|stretch(?:es)?)\\s+${adiyla}\\s+(?:\\w+ly\\s+|tight\\s+)?(?:through|between|under|across|around)\\s+${BASKA_YER}`,
     `\\b(?:secures?|fastens?|binds?|ties?|lash(?:es)?|holds?|fix(?:es)?|straps?|anchors?|bandages?)\\s+(?:the|an?)\\s+(?:[\\w-]+\\s+){1,5}?(?:with|using)\\s+${adiyla}`,
+    // "A thick sailor's rope is coiled around his right wrist", sonra "extending the sailor's rope toward the oak branch", "the rope now holds the swing firmly" (135. deneme): halat hem bileğinde hem dalda.
+    `\\b(?:extend|throw|toss|hurl)(?:s|es|ing)\\s+${adiyla}\\s+(?:up\\s+|out\\s+)?(?:toward|towards|over|across|onto|to)\\s+${BASKA_YER}`, `(?:^|[.!?]\\s+)${adiyla}\\s+(?:now\\s+)?(?:holds|secures|supports|anchors|connects)\\s+(?:the|its)\\s(?![^.;,]*\\b${BEDENI}\\b)`,
     // "The horse's head is lowered, eyes covered by the saffron silk cloth" (31 Aralık): paltosunun ucundaki bez atın gözündedir.
     `(?:^|[.!?]\\s+)the\\s+(?!(?:[\\w-]+\\s+){0,2}(?:man|woman|boy|girl)\\b)(?![^.]*\\b(?:his|her|their)\\s+(?:[\\w-]+\\s+)?${BEDENI}\\b)[^.]*\\b(?:covered|blindfolded|bandaged)\\s+(?:by|with)\\s+${adiyla}`,
   ].join("|"), "i");

@@ -1,7 +1,7 @@
 // Görüntü modeline giden metin tek okumada anlaşılır mı? Örnekler 31 Aralık 09:00 denemesinin (b5t229ac, "Kenan sel sularında") kendi metnidir.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { kendindenKalan, suyaInenKayik, tokmakla, ipKalinligi, yanlariUyan, gorunmeyenYakin, catlaktakiCanli, havalanan, ucurtmaIpi, dururkenVerir, dizindekiIs, kendiKumasi, tersHediye, kokusuz, golgeliYan, duzelenEsya, fidanDestegi, kirisikBelirmez, bosAlet, pisenHamur, gomuluTandir, tekYonluIsik, halDegisen, eldekiBoyu, kalasKoprusu, kucaktanUzanan, boynundaki, renkNotsuz, karayaCeken, birlikteTutan, ikiYerde, ayaklaEzen, SIG_IS, cocukYaninda, sigCukur, acilanYol, sigDere, yarimKalanIs, ayakkabili, eldeKullanilan, kalanSuru, suruSuren, kosanaYetisen, cekenHayvan, asiliEl, gorunmeyenYoldas, varilmayanYer, surenAtes, bosCikan, ucluKadraj, duzTas, ikiKezYanda, dolanEsya, tekBasina, kumesiz, sapindanTutan, tekKezOlcek, cocukKadraji, cozulenKosum, cuvalBezi, olmayanUcurum, olumsuzsuz, ucOzne, ustundenAlinan, ayagindaki, eldekiDurmaz, kaldirilanYuk, golgeKisi, kendiTasmasi, notsuz, havasizdaAcar, dostaVuran, kendiYani, adsizYavru, aletiElinde, boslukAdi, ustUcuElde, anlasilirSatiri, dogruKat, dusuncesiz, kayipEsya, kayissiz, kucaktaki, kurtarilmayan, olcusuz, renksiz, sadeEsya, sessiz, sozuBitir, suSeviyesi, tavanYukarida, tersineKurtaran, ulasilanEl, vurulanKarede, yerdekineSarilan, yeriDegisen, yerindekiAski } from "../video/telegram/anlasilir.js";
+import { kendindenKalan, yerindenKalkan, tokmakla, ipKalinligi, yanlariUyan, gorunmeyenYakin, catlaktakiCanli, havalanan, ucurtmaIpi, dururkenVerir, dizindekiIs, kendiKumasi, tersHediye, kokusuz, golgeliYan, duzelenEsya, fidanDestegi, kirisikBelirmez, bosAlet, pisenHamur, gomuluTandir, tekYonluIsik, halDegisen, eldekiBoyu, kalasKoprusu, kucaktanUzanan, boynundaki, renkNotsuz, karayaCeken, birlikteTutan, ikiYerde, ayaklaEzen, SIG_IS, cocukYaninda, sigCukur, acilanYol, sigDere, yarimKalanIs, ayakkabili, eldeKullanilan, kalanSuru, suruSuren, kosanaYetisen, cekenHayvan, asiliEl, gorunmeyenYoldas, varilmayanYer, surenAtes, bosCikan, ucluKadraj, duzTas, ikiKezYanda, dolanEsya, tekBasina, kumesiz, sapindanTutan, tekKezOlcek, cocukKadraji, cozulenKosum, cuvalBezi, olmayanUcurum, olumsuzsuz, ucOzne, ustundenAlinan, ayagindaki, eldekiDurmaz, kaldirilanYuk, golgeKisi, kendiTasmasi, notsuz, havasizdaAcar, dostaVuran, kendiYani, adsizYavru, aletiElinde, boslukAdi, ustUcuElde, anlasilirSatiri, dogruKat, dusuncesiz, kayipEsya, kayissiz, kucaktaki, kurtarilmayan, olcusuz, renksiz, sadeEsya, sessiz, sozuBitir, suSeviyesi, tavanYukarida, tersineKurtaran, ulasilanEl, vurulanKarede, yerdekineSarilan, yeriDegisen, yerindekiAski } from "../video/telegram/anlasilir.js";
 import { hamleCekirdegi, HAMLELER, karisikKonu, yakininYasi, YALIN_KONU } from "../video/telegram/konu.js";
 
 const ADAM = "A man in his mid-forties, lean and weathered, dark brown eyes, short graying hair, wearing a faded charcoal work shirt, dark denim trousers and scuffed brown leather work boots";
@@ -957,12 +957,12 @@ test("son sözde anılan yaşayan yakın hiçbir olayda görünmüyorsa kusurdur
 test("suya inen kayık dünyada kumda ters yatmaz; ip tokmakla çakılır; deniz sahneden sahneye yer değiştirmez (134. deneme)", () => {
   const D = "A desolate sandy coastline under a pale grey sky. The ocean lies on the left, the overturned old wooden boat stands on the right. The sand is damp.";
   const uc = (a, b, c, dunya = D) => film([a, b, c], { dunya }), IT = "She pushes the boat into the gentle waves.", YUZ = "She leans in. The boat floats on the left, the ocean on the right.";
-  const x = suyaInenKayik(uc("She hammers the rope into the crack of the overturned boat.", IT, YUZ));
+  const x = yerindenKalkan(uc("She hammers the rope into the crack of the overturned boat.", IT, YUZ));
   assert.equal(x.dunya, "A desolate sandy coastline under a pale grey sky. The ocean lies on the left. The sand is damp.");
   assert.deepEqual([0, 1, 2].map((i) => m(x, i)), ["She hammers the rope into the crack of the overturned old wooden boat.", "She pushes the old wooden boat into the gentle waves.", "She leans in. The old wooden boat floats on the left, the ocean on the right."]);
-  assert.equal(m(suyaInenKayik(uc("She wipes her brow. Her hands shake.", IT, YUZ))), "She wipes her brow. The overturned old wooden boat stands on the right. Her hands shake.");
+  assert.equal(m(yerindenKalkan(uc("She wipes her brow. Her hands shake.", IT, YUZ))), "She wipes her brow. The overturned old wooden boat stands on the right. Her hands shake.");
   // Suya hiç inmeyen, baştan yüzen ya da karaya çekilen kayıkta dünya kalır.
-  for (const p of [uc("She hammers.", "She sits by the boat.", "She sleeps."), uc(IT, IT, YUZ), uc("She hammers.", "She hauls the boat onto the dry sand.", "She rests."), uc("She hammers.", IT, YUZ, "A quiet harbor. The stone pier stands on the right.")]) assert.equal(suyaInenKayik(p), p);
+  for (const p of [uc("She hammers.", "She sits by the boat.", "She sleeps."), uc(IT, IT, YUZ), uc("She hammers.", "She hauls the boat onto the dry sand.", "She rests."), uc("She hammers.", IT, YUZ, "A quiet harbor. The stone pier stands on the right.")]) assert.equal(yerindenKalkan(p), p);
   const cak = (t) => m(tokmakla(film(t)));
   assert.equal(cak("She hammers the thick rope into the deep crack of the boat, shoulders tensing."), "She hammers the thick rope with a wooden mallet into the deep crack of the boat, shoulders tensing.");
   for (const t of ["She hammers the peg into the wall, the mallet heavy in her hand.", "He pounds the dough on the table.", "He pounds the stake into the soil with a stone.", "Her heart hammers in her chest."]) assert.equal(cak(t), t);
@@ -980,4 +980,15 @@ test("baba kahramanın düğümü 'babadan kalan' diye anlatılmaz (135. deneme)
   const K = "Genç bir baba kopan salıncağı sağlam bir denizci düğümüyle dala bağlar";
   assert.ok(kendindenKalan("Bu sağlam düğüm, babadan kalan en değerli denizci mirasıdır.", K));
   for (const [s, k] of [["Bu düğümü kendi babasından öğrenmişti.", K], ["Bu halat, babasından kalan tek eşyaydı.", K], ["Bu çekiç babadan kalan tek mirastı.", "Köyün marangozu kapıyı onarır"], ["Düğüm, dededen kalan bir sırdı.", K]]) assert.ok(!kendindenKalan(s, k), s);
+});
+
+test("onarılıp oturulan salıncak dünyada kırık yatmaz, dala bağlanan halat bileğinde ikinci kez durmaz (135. deneme)", () => {
+  const D = "A lush garden. The broken wooden swing seat lies on the grass to the left, the massive oak tree stands on the right. Calm air.";
+  const uc = (son, dunya = D) => film(["He reaches out, extending the rope toward the oak branch.", "He tightens the knot around the bark.", son], { dunya });
+  const x = yerindenKalkan(uc("He smiles, watching the little boy sit securely on the swing."));
+  assert.equal(x.dunya, "A lush garden. The massive oak tree stands on the right. Calm air.");
+  assert.match(m(x), /branch\. The broken wooden swing seat lies on the grass to the left\.$/);
+  assert.doesNotMatch(m(x, 2), /broken/);
+  for (const son of ["He sits beside the broken swing.", "The boy swings a stick.", "He sits on the bench near the swing."]) { const p = uc(son); assert.equal(yerindenKalkan(p), p, son); }
+  assert.equal(ipKalinligi(film("a", { nesne: { ad: "the sailor's rope", tarif: "a thick hemp rope, coarse texture, arm-long segments" } })).nesne.tarif, "a thick hemp rope, coarse texture, several paces long");
 });
