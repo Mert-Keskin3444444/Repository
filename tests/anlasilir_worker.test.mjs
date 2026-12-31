@@ -1,7 +1,7 @@
 // Görüntü modeline giden metin tek okumada anlaşılır mı? Örnekler 31 Aralık 09:00 denemesinin (b5t229ac, "Kenan sel sularında") kendi metnidir.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { olumsuzsuz, ucOzne, ustundenAlinan, ayagindaki, eldekiDurmaz, kaldirilanYuk, golgeKisi, kendiTasmasi, notsuz, havasizdaAcar, dostaVuran, kendiYani, adsizYavru, aletiElinde, boslukAdi, ustUcuElde, anlasilirSatiri, dogruKat, dusuncesiz, kayipEsya, kayissiz, kucaktaki, kurtarilmayan, olcusuz, renksiz, sadeEsya, sessiz, sozuBitir, suSeviyesi, tavanYukarida, tersineKurtaran, ulasilanEl, vurulanKarede, yerdekineSarilan, yeriDegisen, yerindekiAski } from "../video/telegram/anlasilir.js";
+import { sapindanTutan, tekKezOlcek, cocukKadraji, cozulenKosum, cuvalBezi, olmayanUcurum, olumsuzsuz, ucOzne, ustundenAlinan, ayagindaki, eldekiDurmaz, kaldirilanYuk, golgeKisi, kendiTasmasi, notsuz, havasizdaAcar, dostaVuran, kendiYani, adsizYavru, aletiElinde, boslukAdi, ustUcuElde, anlasilirSatiri, dogruKat, dusuncesiz, kayipEsya, kayissiz, kucaktaki, kurtarilmayan, olcusuz, renksiz, sadeEsya, sessiz, sozuBitir, suSeviyesi, tavanYukarida, tersineKurtaran, ulasilanEl, vurulanKarede, yerdekineSarilan, yeriDegisen, yerindekiAski } from "../video/telegram/anlasilir.js";
 import { hamleCekirdegi, HAMLELER, karisikKonu, YALIN_KONU } from "../video/telegram/konu.js";
 
 const ADAM = "A man in his mid-forties, lean and weathered, dark brown eyes, short graying hair, wearing a faded charcoal work shirt, dark denim trousers and scuffed brown leather work boots";
@@ -406,4 +406,52 @@ test("görüntü modelinin okumadığı olumsuz hava sözü düşer, yer sözü 
   for (const x of ["A field with no trees, only grass.", "No smoke rises from the chimney.", "He finds no rain in the barrel.", "An empty street with no cars.", "There is no way out."]) assert.equal(d(x), x);
   assert.equal(m(ucOzne(film("He and the first boy and the second boy pull the sack."))), "He, the first boy and the second boy pull the sack.");
   for (const x of ["He and the first boy pull the sack.", "He and the dog and the cat run."]) assert.equal(m(ucOzne(film(x))), x);
+});
+
+test("sokakta geçen hikâyeye uçurum girmez; dağ, çatı, köprü konusunda ve benzetmede söz kalır", () => {
+  const SOKAK = "Yaşlı seyyah, torunu ve atıyla eski kentin taş sokağında at kaymasın diye nallarına çuval bezi bağlar";
+  const u = (konu, soz, olay = "At kayar.") => olmayanUcurum(konu, [{ olay: "Seyyah çömelir.", seslendirme: "Bez neye yarar?" }, { olay, seslendirme: soz }]);
+  assert.equal(u(SOKAK, "Bir hata, küçük çocuğu uçuruma sürükleyebilirdi!"), "Bir hata, küçük çocuğu uçuruma sürükleyebilirdi!");
+  assert.equal(u(SOKAK, "At kaydı!", "At uçurumun kenarına kayar."), "At uçurumun kenarına kayar.");
+  for (const [konu, soz] of [["Dağ köyünün sokağında çoban koyunu arar", "Uçurum tam önündeydi!"], ["Dağcı uçurumda ipe tutunur", "Uçurum dipsizdi!"], ["Cambaz çatıdan sokağa ip gerer", "Altı uçurumdu!"], [SOKAK, "At kaydı ve yük devrildi!"], ["Aşçı mutfakta kazanı devirir", "Kazan uçurum gibi derindi!"]]) assert.equal(u(konu, soz), "", soz);
+});
+
+test("atın ayağına bağlanan çuval bezi çuval diye çizilmez, dolu çuval çuval kalır", () => {
+  const p = cuvalBezi(film("He pulls the old burlap sacks tight around the horse's leg.", { nesne: { ad: "the old burlap sacks", tarif: "coarse, tan-colored fabric strips, frayed at the edges" } }));
+  assert.equal(p.nesne.ad, "the old burlap strips");
+  assert.equal(m(p), "He pulls the old burlap strips tight around the horse's leg.");
+  for (const nesne of [{ ad: "the burlap sack", tarif: "a heavy sack filled with grain, tied with a cloth strip" }, { ad: "the grain sack", tarif: "a heavy cloth sack" }, null]) assert.equal(m(cuvalBezi(film("He lifts the burlap sack.", { nesne }))), "He lifts the burlap sack.");
+});
+
+test("çözülüp sütuna bağlanan yular eşeğin tarifinde kalmaz, çözülmeyen kalır", () => {
+  const ESEK = { ad: "the donkey", tarif: "a sturdy grey donkey, coarse thick fur, long ears, with a dark brown leather halter" };
+  const t = (x, ikinci = ESEK) => cozulenKosum(film(x, { ikinci })).ikinci.tarif;
+  assert.equal(t(["She leans down to untie the dark brown leather halter from the donkey's neck.", "She ties the halter around the pillar."]), "a sturdy grey donkey, coarse thick fur, long ears");
+  for (const x of ["She holds the halter and leads the donkey.", "She takes the halter in her hand.", "She unties the rope from the post."]) assert.equal(t(x), ESEK.tarif, x);
+  const COCUK = { ad: "the boy", tarif: "a 7-year-old boy with a red ribbon" };
+  assert.equal(t("He takes the ribbon off the box.", COCUK), COCUK.tarif);
+});
+
+test("küçük çocuk yetişkinin yanında ayaktaysa çekim dize iner; kucaktaki, çömelinen ve on yaşından büyük çocukta kalır", () => {
+  const OGLAN = { ad: "the little boy", tarif: "a 6-year-old boy, messy sandy hair, wearing a cream shirt" };
+  const c = (x, ikinci = OGLAN, ek = {}) => m(cocukKadraji(film(x, { ikinci, ...ek })));
+  assert.equal(c("She ties the rope. The little boy stands beside her. Waist-up medium shot, tracking shot."), "She ties the rope. The little boy stands beside her. Medium wide shot, tracking shot.");
+  for (const x of ["She kneels. The little boy stands beside her. Waist-up medium shot.", "She lifts the little boy. The little boy stands beside her. Waist-up medium shot.", "She looks at the little boy. Waist-up medium shot.", "The little boy stands on the bench. Waist-up medium shot.", "The little boy stands beside her. Close-up of the face."]) assert.equal(c(x), x);
+  const y = "The little boy stands beside her. Waist-up medium shot.";
+  assert.equal(c(y, { ad: "the little boy", tarif: "a 14-year-old boy in a grey coat" }), y);
+  assert.equal(c(y, OGLAN, { karakter: "A 7-year-old girl, a small woman's hat on her head" }), y);
+});
+
+test("yanan meşaleye iki kolla sarılınmaz, sapından tutulur; büyük yüke ve bebeğe sarılan kol kalır", () => {
+  const t = (x) => m(sapindanTutan(film(x)));
+  assert.equal(t("He walks toward the exit, both of his arms wrapped around the torch. The cloth burns."), "He walks toward the exit, both his hands gripping the torch. The cloth burns.");
+  assert.equal(t("She leads the horse, both of her arms wrapped around the leather reins."), "She leads the horse, both her hands gripping the leather reins.");
+  assert.equal(t("He holds the torch on the ground, the dog walks beside him."), "He holds the torch just above the ground, the dog walks beside him.");
+  for (const x of ["He runs, both of his arms wrapped around the bundled baby.", "Both of his arms wrapped around the beehive, he runs.", "He clings on, both arms wrapped around the wooden pole.", "She wraps both of her arms around the lamp.", "He leans in, both of his arms wrapped around the lamp post.", "Both of his arms wrapped around the sack of candle wax, he walks.", "The lantern stands on the ground.", "He holds the lantern low."]) assert.equal(t(x), x);
+});
+
+test("kamera cümlesinde aynı ölçek iki kez yazılmaz, farklı ölçek ve başka cümle kalır", () => {
+  const t = tekKezOlcek;
+  assert.equal(t("He walks. Medium wide shot, the apprentice holds the torch, tracking shot, medium wide shot."), "He walks. Medium wide shot, the apprentice holds the torch, tracking shot.");
+  for (const x of ["He walks. Medium wide shot, tracking shot, shallow depth of field.", "He walks. Wide shot, then a medium wide shot.", "He walks. Medium shot of the man, medium shot of the dog."]) assert.equal(t(x), x);
 });

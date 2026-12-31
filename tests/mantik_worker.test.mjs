@@ -329,6 +329,9 @@ test("yerdeki köpek bel üstü çekimde görünmez: çekim dize iner; kucaktaki
   assert.equal(yaz("He exhales deeply. The handcart sits in the center, the little brother stands beside him, the dog sits near them. A waist-up medium shot."), "He exhales deeply. The handcart sits in the center, the little brother stands beside him, the dog sits near them. A medium wide shot.");
   assert.equal(yaz("He stands beside the small fox, shoulders low. Waist-up medium shot."), "He stands beside the small fox, shoulders low. Medium wide shot.");
   for (const x of ["The second hunter sits on the stone, the dog sits near them. Waist-up medium shot.", "He stands beside the dog's empty bed. Waist-up medium shot."]) assert.equal(yaz(x), x);
+  // Kanadını açan ejderha göğüs kadrajına sığmaz (87. deneme); başını eğen, uzakta duran ejderha kadrajı değiştirmez.
+  assert.equal(yaz("She holds the crystal. The dragon spreads its colossal, leathery wings. Waist-up medium shot, eye-level."), "She holds the crystal. The dragon spreads its colossal, leathery wings. Wide shot, eye-level.");
+  for (const x of ["The dragon lowers its head to her. Waist-up medium shot.", "The dragon spreads its wings. Close-up of the face.", "The elephant toy rises. Waist-up medium shot."]) assert.equal(yaz(x), x);
   // Bütün bedenle yapılan işin yanında yerde hayvan varsa yüz çekimi de dize iner (98. deneme); duran, bakan kahramanın yüzü ve işin yakını kalır.
   assert.equal(yaz("He pushes against the stone with his entire weight. The dog trots toward the crack. Close-up of the face, handheld shot."), "He pushes against the stone with his entire weight. The dog trots toward the crack. Medium wide shot, handheld shot.");
   assert.equal(yaz("Soaked, he pulls a sack over the chest. The dog shivers beside him. A close-up of the face, handheld shot."), "Soaked, he pulls a sack over the chest. The dog shivers beside him. A medium wide shot, handheld shot.");
@@ -348,6 +351,9 @@ test("koşan bacak ve binilen bisiklet göğüsten kesilmez: bel üstü çekim d
   assert.equal(bacakKadraji("She runs up the stairs, legs driving, boots striking the steps. Waist-up medium shot, tracking shot."), "She runs up the stairs, legs driving, boots striking the steps. Medium wide shot, tracking shot.");
   assert.equal(bacakKadraji("The girl rides the small bicycle through the door. A waist-up medium shot."), "The girl rides the small bicycle through the door. A medium wide shot.");
   for (const x of ["He swims, legs kicking hard. Medium shot.", "The bicycle stands by the wall. Medium shot.", "He steers the boat past a horse. Waist-up medium shot.", "The heels of his hands sliding along the rope. Waist-up medium shot.", "He rides the bicycle downhill. Close-up of the face.", "He runs, boots pounding the road. A full-body tracking shot."]) assert.equal(bacakKadraji(x), x);
+  // Filmin cevabı atın sarılı ayağıysa ayak karede olmalı (102. deneme); ayağı dizine alıp bağlayan çömelmiş kahraman ve sarılı el kalır.
+  assert.equal(bacakKadraji("He walks beside the horse, the old burlap strips now securely tied to the hooves. The grandson sits safely in the saddle. Waist-up medium shot."), "He walks beside the horse, the old burlap strips now securely tied to the hooves. The grandson sits safely in the saddle. Medium wide shot.");
+  for (const x of ["He kneels, a cloth wrapped around the horse's hoof. Waist-up medium shot.", "The rope is tied to the post. Waist-up medium shot.", "A bandage is wrapped around his hand. Waist-up medium shot."]) assert.equal(bacakKadraji(x), x);
 });
 
 test("yanan ahırdan çıkan çiftçi: çimende dönüp ahıra bakan sahne dışarıdadır, kopyalanan tarz satırı bir kez geçer, atın yelesinden boş göz kalmaz", () => {
@@ -952,9 +958,10 @@ test("olayda aletle yapılan iş prompt'ta aletsiz kalmaz: iğnesiz dikiş, bast
     ["Yorgun balıkçı yırtık ağın düğümlerini titizlikle iğneyle birleştirir.", "He hunches over the rocks, pulling a tangled net toward his chest.", "the needle"],
     ["Yaşlı piyanist bastonuyla karlı meydanda yürür.", "He walks across the snowy square.", "the cane"],
     ["Küreğiyle karı kenara atar.", "He clears the snow.", "the shovel"], ["Çocuk paslı bir sopa ile topa vurur.", "He strikes the ball.", "the stick"], ["Bileziği çekiçle çakar.", "He strikes the bracelet.", "the hammer"],
+    ["Dedektif elindeki fenerle yerdeki izleri takip eder.", "He walks through the heavy rain toward the corner.", "the lantern"],
   ]) assert.equal(aletiGorunmeyen(olay, prompt), alet, olay);
   for (const [olay, prompt, dunya] of [
-    ["Bileziği çekiçle çakar.", "He strikes the bracelet with a mallet."], ["Ağı iğneyle diker.", "He leans in. Close-up of the face."], ["İğneleyici sözlerle güler.", "He laughs."], ["Kürek çeker.", "He leans back."], ["Kalası testereyle keser.", "He is sawing the plank."],
+    ["Bileziği çekiçle çakar.", "He strikes the bracelet with a mallet."], ["Ağı iğneyle diker.", "He leans in. Close-up of the face."], ["İğneleyici sözlerle güler.", "He laughs."], ["Kürek çeker.", "He leans back."], ["Madenci feneriyle duvarı aydınlatır.", "The beam of his flashlight sweeps the wall."], ["Kalası testereyle keser.", "He is sawing the plank."],
     ["Çekici yere bırakır.", "He bends down."], ["Baltayla kapıyı kıramaz, baltayı arar.", "He pushes the door."], ["Merdivenle çatıya çıkar.", "He climbs up.", "A yard with a wooden ladder on the left"],
   ]) assert.equal(aletiGorunmeyen(olay, prompt, dunya), "", olay);
 });

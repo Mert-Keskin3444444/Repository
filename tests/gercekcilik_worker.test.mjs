@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
-import { boyasiz, gercekGok, gokIstendi, gunessiz, hayaletsiz, kapaliGok, sadeUfuk, tarzIsigi, yeraltiGok, yumusakGolge } from "../video/telegram/gercekcilik.js";
+import { cikistakiGok, boyasiz, gercekGok, gokIstendi, gunessiz, gunessizSahne, hayaletsiz, kapaliGok, sadeUfuk, tarzIsigi, yeraltiGok, yumusakGolge } from "../video/telegram/gercekcilik.js";
 import { TARZLAR } from "../video/telegram/tarz.js";
 
 const KAYNAK = new URL("../video/telegram/cloudflare_worker.js", import.meta.url);
@@ -1037,4 +1037,46 @@ test("posta çantası insan boyunda değildir, \"pale, dusty blue\" gök başka 
   const a = olc({ ...p, sahneler: [["", "He runs across the cracked earth, the leather mail bag on his shoulder"], ["In the dry creek bed", "He climbs down the loose stones, the leather mail bag in his hand"], ["", "He kneels on the cracked earth and opens the leather mail bag"]].map(([yer, x]) => ({ yer, ara: "", seslendirme: "Postacı çantasını yangından kurtardı!", prompt: `${x}. Medium wide shot, eye-level.` })) });
   assert.match(a.metin, /Key object: the leather mail bag, a heavy, dark brown leather mail bag with brass buckles and worn edges\./);
   assert.match(a.sahneler[1].prompt, /Elsewhere, in the dry creek bed, under a pale dusty blue sky/);
+});
+
+test("ana nesnenin tarifi cümlenin ortasında küçük harfle başlar, özel sıfat büyük kalır; ileri atılan kahraman yüz çekiminde kalmaz", () => {
+  const film = (nesne, iki = "He braces both feet against the stone rim, shoulders tense. Medium wide shot, 35mm lens") => olc({ ...paket({ dunya: "A dry village yard with a round stone well on the left and a low mud wall on the right. Soft daylight", nesne }), sahneler: [`He lifts ${nesne.ad} from the ground. Medium wide shot, 35mm lens`, iki, `He sets ${nesne.ad} down beside the well. Medium wide shot, 35mm lens`].map((x, i) => ({ yer: "", ara: "", seslendirme: paket().sahneler[i].seslendirme, prompt: x })) }, "macera", "Yaşlı köylü kuyunun başında bekler");
+  assert.match(film({ ad: "the old net", tarif: "Coarse, tan-colored rope mesh, frayed at the edges" }).metin, /Key object: the old net, coarse, tan-colored/);
+  assert.match(film({ ad: "the old carpet", tarif: "Turkish wool weave, deep red with a frayed edge" }).metin, /Key object: the old carpet, Turkish wool/);
+  assert.match(film({ ad: "the old net", tarif: "a coarse tan rope mesh, frayed at the edges" }, "The elderly man lunges forward, both of his arms wrapped around the leather reins. Close-up of the face, handheld shot").sahneler[1].prompt, /medium wide shot, handheld/i);
+});
+
+test("kapalı gökte sahnenin güneşi de gündüz ışığı olur, güneşin açtığını söyleyen sahne kalır", () => {
+  assert.equal(gunessizSahne("The shaded side of her face is softly lit by the sun. Soft sunlight illuminates the scene. The sunlight catches the brass."), "The shaded side of her face is softly lit by the grey daylight. Soft daylight illuminates the scene. The daylight catches the brass.");
+  for (const x of ["The clouds part and warm sunlight floods the yard.", "The sun shines warmly on the scene.", "A sun-bleached stone wall.", "She smiles at the sunlit coin."]) assert.equal(gunessizSahne(x), x);
+  const film = (dunya) => olc({ ...paket({ dunya }), sahneler: [0, 1, 2].map((i) => ({ yer: "", ara: "", seslendirme: paket().sahneler[i].seslendirme, prompt: "He pulls the rope toward the pillar, shoulders heaving. Soft sunlight hits the side of his face. Medium wide shot, 35mm lens" })) }, "macera", "Adam ipi sütuna bağlar").sahneler[0].prompt;
+  assert.match(film("An ancient stone street. A pale grey sky hangs above. A market stall lies on the left, a stone pillar stands on the right"), /Soft daylight hits/);
+  assert.match(film("An ancient stone street. A clear blue sky hangs above. A market stall lies on the left, a stone pillar stands on the right"), /Soft sunlight hits/);
+});
+
+test("eşeğin boynundaki yuları çözen kahraman yüz çekiminde kalmaz; çekilen ip kol boyunda, tentenin tarifi çırpınır yazılmaz; tentenin adı bez de olsa tarifi gelir", () => {
+  const TENTE = { ad: "the market tent", tarif: "a large heavy canvas sheet, cream-colored, flapping violently in the wind, arm-long thick hemp rope attached to one corner" };
+  const film = (iki, nesne = TENTE) => olc({ ...paket({ karakter: "A woman in her late 30s, tan skin, dark braided hair, wearing a long teal linen tunic and dark brown wool trousers", dunya: "An ancient stone street. A clear blue sky hangs above. A market stall lies on the left, a stone pillar stands on the right", nesne, ikinci: { ad: "the donkey", tarif: "a sturdy grey donkey, coarse thick fur, long ears" } }),
+    sahneler: ["She hauls the rope of the market tent toward the pillar, shoulders heaving. Medium wide shot, 35mm lens", iki, "She ties the market tent to the pillar. The donkey stands near her. Medium wide shot, 35mm lens"].map((x, i) => ({ yer: "", ara: "", seslendirme: paket().sahneler[i].seslendirme, prompt: x })) }, "macera", "Kadın tüccar eşeğiyle tenteyi sütuna bağlar").sahneler[1].prompt;
+  const x = film("She leans down quickly to untie the leather halter from the donkey's neck. Her eyes dart to the wind-blown canvas. Close-up of the face, handheld shot");
+  assert.match(x, /medium wide shot, handheld/i);
+  assert.match(x, /Key object: the market tent, a large heavy canvas sheet, cream-colored, long thick hemp rope attached to one corner\./);
+  assert.match(film("She sews the torn button on her tunic with a needle. Close-up of the face, handheld shot"), /close-up/i);
+  const IPEK = { ad: "the massive fabric", tarif: "a colossal, billowing sheet of iridescent lavender silk, incredibly lightweight" };
+  assert.match(film("She pulls the massive fabric toward the donkey. Medium wide shot", IPEK), /billowing sheet of iridescent lavender silk/);
+});
+
+test("kapalı geçidin göğü çıkışın ötesindedir; penceresi, yarığı ya da açık tavanı olan yer ve sokak kalır", () => {
+  assert.equal(cikistakiGok("Interior of a dark stone archway, heavy granite walls, the exit lies on the left. The sky is a dim twilight grey, air is thick with dust"), "Interior of a dark stone archway, heavy granite walls, the exit lies on the left. The sky beyond the exit is a dim twilight grey, air is thick with dust");
+  for (const d of ["An ancient street, the exit lies on the left. The sky is grey", "Interior of a barn, the entrance lies on the left. The sky is a pale grey seen through high openings", "Interior of a workshop, a tall window on the right, the exit is on the left. The sky is grey", "Interior of a dark stone archway. The sky is grey", "Interior of a cave, the mouth lies on the left, warm lamp light"]) assert.equal(cikistakiGok(d), d);
+});
+
+test("yere indirilen meşale yüz çekiminde kalmaz; yere dayanan kulak ve elde tutulan mektup kalır", () => {
+  const film = (iki) => olc({ ...paket({ karakter: "A man in his early 20s, tan skin, short messy dark hair, wearing a long ochre linen tunic and dark brown canvas trousers", dunya: "Interior of a dark stone archway, the exit lies on the left. The sky is a dim twilight grey", nesne: { ad: "the torch", tarif: "a long wooden stick with a burning cloth bundle tied to the end" } }),
+    sahneler: ["He walks from right to left toward the exit, both of his arms wrapped around the torch. Medium wide shot, 35mm lens", iki, "He lifts the torch above his head. Medium wide shot, 35mm lens"].map((x, i) => ({ yer: "", ara: "", seslendirme: paket().sahneler[i].seslendirme, prompt: x })) }, "tarih", "Genç çırak karanlık kemerli geçidi yanan bezle aydınlatır").sahneler;
+  const [bir, iki] = film("He lowers the torch toward the ground, eyes wide with concern. The wet cobblestones gleam. Close-up of the face, focusing on his wide, concerned eyes, eye-level, medium wide shot");
+  assert.match(iki.prompt, /medium wide shot, eye-level\./i);
+  assert.match(bir.prompt, /both his hands gripping the torch/);
+  assert.match(bir.prompt, /The sky beyond the exit is a dim twilight grey/);
+  for (const x of ["He presses his ear to the ground, eyes closed. Close-up of the face, eye-level", "He holds the folded letter in his hands, eyes wet. Close-up of the face, eye-level"]) assert.match(film(x)[1].prompt, /close-up/i, x);
 });
