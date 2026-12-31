@@ -3800,6 +3800,21 @@ def test_ucuncu_kisiyle_yakin_cekim_acilir(cekim, yeni):
     assert k._ucluye_genis(cekim) == (yeni or cekim)
 
 
+@pytest.mark.parametrize("ikinci, ucuncu, olay, gorunur", [
+    (_UC_NINE, _UC_KOPEK, "She tightens the strap while the grandmother strokes the dog's neck.", True), (_UC_KOPEK, _UC_NINE, "The dog stops and the grandmother kneels beside the tired dog.", True),
+    (_UC_NINE, _UC_KOPEK, "The dog digs in the sand and the grandmother watches.", False), (_UC_NINE, _UC_KOPEK, "The dog hides behind the grandmother.", False),
+    (_UC_NINE, _UC_KOPEK, "She wraps the dog's head in a scarf that covers its eyes.", False), (_UC_NINE, _UC_KOPEK, "She pushes the bone through the gap, the dog barking.", False),
+    (_UC_NINE, _UC_KOPEK, "She ties the dog to the rail while the grandmother waits.", True),
+    (_UC_NINE, _UC_KOPEK, "She walks along the deck with the grandmother and the dog trots beside them.", False),
+    (_UC_NINE, _UC_OGUL, "She hugs the grandmother and the son.", False)])
+def test_iki_kisinin_arasindaki_hayvanin_basi_gorunur(ikinci, ucuncu, olay, gorunur):
+    """15:00 provası (31 Aralık): dede kayışı sıkarken eşeğin başı önlüğün arkasında kaldı."""
+    metin = k.sahne_promptu(_UC_BAS, f"{olay} Medium wide shot, eye level.", _UC_SON, ikinci=ikinci, ucuncu=ucuncu)
+    assert ("The whole head of the dog, with both eyes and both ears, is in plain sight, in front of everyone's clothes." in metin) is gorunur and len(metin) <= k.PROMPT_HARF
+    yakin = k.sahne_promptu(_UC_BAS, f"{olay} A close-up shot.", _UC_SON, ikinci=ikinci, ucuncu=ucuncu)
+    assert "in plain sight" not in yakin
+
+
 @pytest.mark.parametrize("ikinci, ucuncu, ilk", [
     (_UC_OGUL, _UC_NINE, "Three people, two women and one boy, act in this shot, each only in their own clothes: the ferry captain with short curly red hair in a navy wool captain's coat and black boots, the son with straight "
      "black hair in an orange life vest and blue jeans and the grandmother with white hair in a long purple cardigan, a brown skirt and flat brown shoes."),

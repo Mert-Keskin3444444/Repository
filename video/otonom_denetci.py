@@ -1132,10 +1132,40 @@ _BIRI = re.compile(r"\b(?:one|either|neither|each) of (?:the|them)\b|\bone (?:bo
                    r"(?:one|boy|girl|man|woman|child|twin|brother|sister|[a-z]+(?:er|or|ist|man|ice))\b", re.I)
 
 
+# Yüzdeki ve duruştaki işler sorulmaz: bakan, gülen, bekleyen kişi doğru karede de düşük alır; yer ve kadraj cümlesi iş değildir
+_YUZ_ISI = re.compile(r"\b(?:smil\w*|eyes?|gaze\w*|faces?|lips?|breath\w*|brows?|jaw|expression|tears?|cheeks?|laugh\w*|look(?:s|ing)?|watch\w*|star(?:es|ing)|think\w*|hears?|feels?|remains?|stays?|"
+                      r"stands?|waits?|listens?|glanc\w+|nods?|mouth|heart|frame|camera|screen|(?:relax|slump|heav|shak|trembl|shiver|shout|scream|whisper|sa(?:y|id)|speak|gasp|sigh)\w*)\b", re.I)
+_YONUYLE = re.compile(r"\s+(?:from|on|to) (?:the |his |her )?(?:left|right)(?:(?: side)? of the (?:frame|image|picture))?(?: to (?:the )?(?:left|right))?(?=[.,\s]|$)", re.I)
+
+
+def _oteki_isler(bas: str, ozel: str, *yanlar: str) -> list[tuple[str, str | int, bool]]:
+    """İlk cümlede işi olmayan kişinin kendi cümlesindeki ilk işi: "The donkey stops at the stairs. The granddaughter strokes the donkey's neck."
+    Yalnız ilk cümle soruluyordu, boynu okşamayan torun geçiyordu. Doğru kareler 0,59-0,76, yanlışlar 0,01-0,41 aldı (31 Aralık)."""
+    if k._kadraj_no(ozel, bas) in (k.AYRINTI, 2, k.YAKIN_YUZ) or "outside the frame" in k.kadraj(ozel, bas):
+        return []
+    olay, sorular = [_YONUYLE.sub("", _GORUNMEZ_IS.sub("", x)) for x in k.olaylar(ozel)], []
+    zamirler = [{"man": "he", "boy": "he", "woman": "she", "girl": "she"}.get(adindan_cinsi(x), "") for x in (_tarifi(bas), *filter(None, yanlar))]
+    for kim in (bas, *filter(None, yanlar)):
+        ozel_adi = re.match(rf"(?:the\s+)?({_OZEL_AD.pattern})\s*,", kim)
+        adi = "|".join(map(re.escape, [*k.adlari(kim), *([ozel_adi[1]] if ozel_adi else [])]))
+        # "He" yalnız sahnede aynı cinsten başka kimse yoksa kahramandır
+        adi += f"|{zamirler[0]}" if kim == bas and zamirler[0] and zamirler[0] not in zamirler[1:] else ""
+        if not adi or re.search(rf"^(?:the\s+)?(?:[\w-]+\s+){{0,2}}?(?:{adi})\b(?!['’])|\b(?:and|while|as|with)\s+(?:the\s+)?(?:[\w-]+\s+){{0,2}}?(?:{adi})\b(?!['’])", (olay or [""])[0], re.I):
+            continue
+        ozne = re.compile(rf"(?:the\s+)?(?:[\w-]+\s+){{0,2}}?(?:{adi})\s+(?!(?:is|are|was|were|has|have|and|or|of)\b)[a-z]", re.I)
+        for x in olay[1:]:
+            isi = re.split(r",\s|;|\s+(?:as|while|until|before|after|because|so|when)\s", x.rstrip(".!?"))[0] if ozne.match(x) else ""
+            if len(isi.split()) > 3 and not _YUZ_ISI.search(isi):
+                sorular.append(("eylem", EYLEM.format(_adi_kim(isi + ".", bas, *filter(None, yanlar)).replace('"', "'")), True))
+                break
+    return sorular
+
+
 def sahne_sorulari(bas: str, ozel: str, ikinci: str = "", nesne: str = "", son: str = "", ucuncu: str = "") -> list[tuple[str, str | int, bool]]:
     """Sahnenin soruları. Ayrıntı planında kahraman görünmeyebilir: yalnız ayrıntının kendi hareketi sorulur, kahramanın koşusu değil."""
     if ucuncu and ikinci and bas:
         s = _uclu_sorulari(bas, ozel, ikinci, ucuncu, sahne_sorulari(bas, ozel, ikinci, nesne, son), sahne_sorulari(bas, ozel, ucuncu, nesne, son))
+        s = [x for i, x in enumerate(s) if x[0] != "eylem" or not i] + _oteki_isler(bas, k.tek_olcek(ozel, bas), ikinci, ucuncu)
         return [("eylem", re.sub(r'"(.+)"', lambda m: f'"{_adi_kim(m[1], bas, ikinci, ucuncu)}"', x[1]), *x[2:]) if x[0] == "eylem" else x for x in s]
     if not bas:         # tek sahnelik işte tarif olaydan ayrılamaz: ilk cümle kahramanın boyunu anlatır
         return []
@@ -1192,7 +1222,7 @@ def sahne_sorulari(bas: str, ozel: str, ikinci: str = "", nesne: str = "", son: 
             + _gorunum_sorulari(_tarifi(bas), _anilan(bas, ikinci) or _tur(bas) or k._ad(bas) or "character", ozel, k._kadraj_no(ozel, bas) == 0,
                                 k._kadraj_no(ozel, bas) == len(k.KADRAJLAR) - 1, _giydirilen(ikinci, ozel))
             + (_gorunum_sorulari(ikinci, _anilan(ikinci, bas) or _kim(ikinci), ozel, genis=k._kadraj_no(ozel, bas) == len(k.KADRAJLAR) - 1, altta=_giydirilen(_tarifi(bas), ozel))
-               if ikinci and not uzakta else []))
+               if ikinci and not uzakta else []) + ([] if uzakta or not ikinci else _oteki_isler(bas, ozel, ikinci)))
 
 
 def _duran(cumle: str, ad: str) -> bool:
