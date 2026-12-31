@@ -4,12 +4,12 @@ import { cpus, tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { dersYazisi, eskiNedenler } from "./ders.mjs";
-import { bosYer, HAZIR_SINIRI, hazirAciklama, hazirAdaylar } from "./hazir_yama.mjs";
+import { bosYer, HAZIR_SINIRI, hataVeren, hazirAciklama, hazirAdaylar } from "./hazir_yama.mjs";
 import { hataIstemi, izi } from "./istem.mjs";
 import { kafeste } from "./kafes.mjs";
 import { eksikIs, eriyenListe, fark, fazlaIs, kapidanGecir, KENDI_DOSYA, korunanYer, ozellikAlani, sinirla, yamaOku } from "./kapi.mjs";
 import { bozukMaske, hataKaynagi } from "./kaynak.mjs";
-import { ornekKaset } from "./ornek.mjs";
+import { ornekKaset, ornekKayit } from "./ornek.mjs";
 
 export const DENEME_HAKKI = 3;
 const TEKRAR = readFileSync(fileURLToPath(new URL("./tekrar.mjs", import.meta.url)), "utf8");
@@ -57,10 +57,10 @@ const EKRANLAR = ["/panel", "/kuyruk", "/is a1", "/is a3", "/gecmis", "/kayit g0
   "/hesaplar", "/inceleme", "/kusur", "/kusur g0 el 1", "/fikir", "/gunler", "/kazanc", "/imza", "/sesim", "/yorum", "/ozellikler", "/key"];
 /** Botun kendi yazdığı özelliklerin komutları. */
 const kendiEkranlar = (klasor) => Object.entries(dosyalariOku(klasor)).flatMap(([ad, kod]) => (KENDI_DOSYA.test(ad) ? ozellikAlani(kod, "komut") || [] : []));
-/** izle: ekranı çizerken çalışan işlevler de döner ("kosan"). */
-export const ekranlariCek = async (klasor, izle = false) =>
-  Object.fromEntries(await yanYana([...EKRANLAR, ...kendiEkranlar(klasor)], async (dokun) => {
-    const s = await oynat(klasor, { ...ornekKaset({ dokun }), ...(izle && { izle }) });
+/** izle: ekranı çizerken çalışan işlevler de döner ("kosan"). ekranlar, ek: yalnız bu ekranlar, örnek kaydın bu hâliyle. */
+export const ekranlariCek = async (klasor, izle = false, ekranlar = [...EKRANLAR, ...kendiEkranlar(klasor)], ek = {}) =>
+  Object.fromEntries(await yanYana(ekranlar, async (dokun) => {
+    const s = await oynat(klasor, { ...ornekKaset({ dokun }, ek), ...(izle && { izle }) });
     const kv = JSON.stringify(s.kv).replace(/\d{9,}|\d\d:\d\d:\d\d[.\d]*/g, "#"); // saat her oynatışta birkaç salise kayar
     return [dokun, { mesajlar: s.mesajlar, etkiler: s.etkiler, kv, hata: s.cokme || s.hatalar[0]?.mesaj || "", ...(izle && { kosan: s.kosan || {}, okunan: s.okunan || [] }) }];
   }));
@@ -148,11 +148,30 @@ export async function hataOnar({ dosyalar, kaset, sor, testler, eski = [], onari
     if (iz.every((x) => korunanYer(dosyalar, x))) return { durum: "birakildi", not: "Hata kendim değiştiremediğim kodda: pod, para, anahtar, giriş, yayın ya da izleyiciye yazı.", denemeler };
     const saglam = await ekranlariCek(klasor), tohumlar = [...new Set([tohum, 1, 2, 3])];
     const dene = (yeni) => kopyada({ ...dosyalar, ...yeni }, (yamali) => hataKaldiMi(yamali, kaset, tohumlar, once, dosyalar));
+    const yutanlar = new Map(), ayni = (a, b) => JSON.stringify(a) === JSON.stringify(b), arizali = (x) => x.hata || x.mesajlar.some((m) => m.kusur);
+    /**
+     * Hata ortak bir işlevdeyse öteki ekranlar onu sessizce yutup "okunamadı" gösterir; onların düzelmesi bozulma değildir. Yamalanan işlev her çağrıda bu hatayı
+     * verseydi ekran yine böyle açılacaksa hatayı zaten yaşıyordur. Dönen: "" ya da neden.
+     */
+    const yutanlarDuzeldi = async (yamali, yeni, simdi, degisen) => {
+      const red = (e) => `Yama sağlam veriyle açılan ${e} ekranını değiştirdi`, x = hataVeren(dosyalar, yeni, hata);
+      if (!x) return red(degisen[0]);
+      if (!yutanlar.has(x.ad)) yutanlar.set(x.ad, kopyada(x.dosyalar, (k) => ekranlariCek(k)));
+      const yutan = await yutanlar.get(x.ad), bozulan = degisen.find((e) => !ayni(yutan[e], saglam[e]) || arizali(simdi[e]));
+      if (bozulan) return red(bozulan);
+      // Kaydı boş saymak da hatayı kapatır: işlevin okuduğu listenin son satırı çıkarılınca ekranlardan biri değişmiyorsa yama listeyi okumuyordur.
+      const listeler = Object.entries(ornekKayit()).filter(([ad, v]) => x.kayitlar.includes(ad) && v?.length > 1 && Array.isArray(v));
+      for (const [ad, v] of listeler) {
+        const eksik = await ekranlariCek(yamali, false, degisen, { kv: { [ad]: v.slice(0, -1) } });
+        if (degisen.some((e) => !ayni(eksik[e].mesajlar, simdi[e].mesajlar))) return "";
+      }
+      return listeler.length ? `Yamadan sonra ${listeler.map(([ad]) => ad).join(", ")} kaydındaki satırlar ekrana gelmiyor: kaydı boş ya da eksik saymak onarım değildir` : red(degisen[0]);
+    };
     /** Sağlam ekranlar aynı mı, bütün testler geçiyor mu? Geçiyorsa "". */
     const saglamMi = (yeni) => kopyada({ ...dosyalar, ...yeni }, async (yamali) => {
       const simdi = await ekranlariCek(yamali);
-      const bozulan = Object.keys(saglam).find((e) => !saglam[e].hata && !saglam[e].mesajlar.some((m) => m.kusur) && JSON.stringify(simdi[e]) !== JSON.stringify(saglam[e])); // zaten bozuk açılan ya da "undefined" gösteren ekran değişmeli
-      return bozulan ? `Yama sağlam veriyle açılan ${bozulan} ekranını değiştirdi` : testler(yeni);
+      const degisen = Object.keys(saglam).filter((e) => !arizali(saglam[e]) && !ayni(simdi[e], saglam[e])); // zaten bozuk açılan ya da "undefined" gösteren ekran değişmeli
+      return (degisen.length && (await yutanlarDuzeldi(yamali, yeni, simdi, degisen))) || testler(yeni);
     });
     // Önce bilinen düzeltmeler: yapay zekânın hakkını yemez. Ekranda boş yer bırakanı yedekte bekler, yapay zekâ daha iyisini yazamazsa o girer.
     const hazir = await hazirYamalar({ dosyalar, kaset, tohum, dene, ...gorulen({ ...once, kosan }, dosyalar, kaset.hata) });

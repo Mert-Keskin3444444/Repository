@@ -1,7 +1,7 @@
 // Yapay zekâsız onarım: bilinen hata türleri yama yazdırılmadan kapanır; boş yer bırakan düzeltme yalnız yapay zekâ susunca girer; kapı bu yolda da aynıdır.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { aliskanlik, bosYer, hazirAdaylar, tersAdaylar, yanlisAdaylar } from "../tools/onarim/hazir_yama.mjs";
+import { aliskanlik, bosYer, hataVeren, hazirAdaylar, tersAdaylar, yanlisAdaylar } from "../tools/onarim/hazir_yama.mjs";
 import { hataOnar, kopyada, oynat } from "../tools/onarim/is.mjs";
 import { ozellikKusuru, sinirla } from "../tools/onarim/kapi.mjs";
 import { bozukBot, HATALAR, YANLISLAR } from "../tools/onarim/olcum.mjs";
@@ -55,6 +55,61 @@ test("dosyası kapalı, ekranı açık yerde de onarır: async yazmadan söz dö
     const s = await onar({ dosyalar, kaset: { ...kaset, hata: await kopyada(dosyalar, async (k) => (await oynat(k, kaset)).hatalar[0]) } });
     assert.deepEqual([s.durum, s.sorulan.length, s.yeni?.[dosya] === saglam[dosya]], ["onarildi", 0, true], `${koy}: ${s.not}`);
   }));
+});
+
+/** Sağlam botun bir satırı bozulur; kaydı ve hatasıyla döner. */
+async function kir(dosya, bul, koy, dokun, ek) {
+  assert.equal(saglam[dosya].split(bul).length, 2, bul);
+  const dosyalar = { ...saglam, [dosya]: saglam[dosya].replace(bul, () => koy) }, kaset = { ...ornekKaset({ dokun }, ek), tara: true };
+  return { dosyalar, kaset: { ...kaset, hata: await kopyada(dosyalar, async (k) => (await oynat(k, kaset)).hatalar[0]) } };
+}
+
+const KUYRUK = ["cloudflare_worker.js", "!(biten || []).includes(String(x.id))", "!biten.includes(String(x.id))", "/kuyruk"]; // bütün ekranların kuyruğu okuduğu ortak işlev
+
+test("zincirin içindeki yanlış ad ve String(undefined) da yapay zekâsız kapanır: Node zincirde sütunu sondaki çağrıya koyar", async () => {
+  await Promise.all([
+    ["rehber.js", "(liste) => liste.map(([var_", "(liste) => listeler.map(([var_", "/rehber"],
+    ["panel.js", 'simdiki = String(simdiki || "");', "simdiki = String(simdiki);", "/duzenle kapak a1"],
+  ].map(async (x) => {
+    const bot = await kir(...x), s = await onar(bot);
+    assert.deepEqual([s.durum, s.sorulan.length], ["onarildi", 0], `${x[2]}: ${s.not}`);
+    assert.deepEqual(await ekran({ ...bot.dosyalar, ...s.yeni }, bot.kaset), await ekran(saglam, bot.kaset), x[2]);
+  }));
+});
+
+test("ortak işlevin hatası onarılır: hatayı yutup 'okunamadı' gösteren ekranların düzelmesi bozulma sayılmaz", async () => {
+  // /panel, /rapor ve /takvim kuyruk okunamayınca çökmez, eksik yazar: onarılınca onlar da değişir.
+  const bot = await kir(...KUYRUK), s = await onar(bot);
+  assert.deepEqual([s.durum, s.sorulan.length], ["onarildi", 0], s.not);
+  for (const dokun of ["/kuyruk", "/panel", "/rapor"]) assert.deepEqual(await ekran({ ...bot.dosyalar, ...s.yeni }, ornekKaset({ dokun })), await ekran(saglam, ornekKaset({ dokun })), dokun);
+});
+
+test("ortak işlevin yanlış onarımı geçmez: sağlam ekranın sözünü değiştiren ve kuyruğu boş sayan yama geri döner", async () => {
+  process.env.HAZIR_YAMA = "0";
+  try {
+    // Hata yalnız eksik kayıtta çıkıyor, ekran sağlam kayıtla düzgün açılıyor: hatayı kapatırken ekranın sayısını da değiştirmiş.
+    const eksik = await bozukBot(HATALAR.find((x) => x[0] === "olcumsuz_kanal"), saglam), yeniden = `NEDEN: x\nDOSYA: panel.js\n<<<<<<< BUL\n  const s = k.statistics;\n=======\n  const s = { ...k.statistics, viewCount: 5, subscriberCount: 5 };\n>>>>>>> KOY\n`;
+    assert.match((await onar(eksik, [yeniden])).denemeler[0].neden, /sağlam veriyle açılan \/\S+ ekranını değiştirdi/);
+    // Kuyruğu boş saymak hatayı kapatır ama bekleyen işleri ekrandan düşürür.
+    const bot = await kir(...KUYRUK), satir = bot.dosyalar[KUYRUK[0]].split("\n").find((x) => x.includes(KUYRUK[2]));
+    const bos = await onar(bot, [`NEDEN: x\nDOSYA: ${KUYRUK[0]}\n<<<<<<< BUL\n${satir}\n=======\n  if (!biten) return [];\n${satir}\n>>>>>>> KOY\n`]);
+    assert.match(bos.denemeler[0].neden, /uret_kuyruk kaydındaki satırlar ekrana gelmiyor/);
+  } finally {
+    delete process.env.HAZIR_YAMA;
+  }
+});
+
+test("hatayı yutan ekranı bulmak için işlev yalnız yama tek işlevin içindeyse ve hata ondan geçtiyse susturulur", () => {
+  const eski = { "a.js": "async function oku(o, x = {}) {\n  return x.y.z;\n}\nconst say = (l) => l.length;\nconst topla = async (l, { b } = {}) =>\n  l.map((x) => x.n);\n" }, yamali = (bul, koy) => ({ "a.js": eski["a.js"].replace(bul, koy) });
+  const hata = (satir, ad = "TypeError") => ({ ad, mesaj: 'x "y"', yigin: `TypeError: x\n    at oku (file:///tmp/k/a.js:${satir}:12)` });
+  const at = 'throw new TypeError("x \\"y\\"");';
+  assert.ok(hataVeren(eski, yamali("x.y.z", "x.y?.z"), hata(2)).dosyalar["a.js"].startsWith(`async function oku(o, x = {}) { ${at}\n`));
+  assert.ok(hataVeren(eski, yamali("l.length", "l?.length"), hata(4)).dosyalar["a.js"].includes(`const say = (l) => (() => { ${at} })() || l.length;`));
+  assert.ok(hataVeren(eski, yamali("x.n", "x?.n"), hata(6)).dosyalar["a.js"].includes(`=>\n  (() => { ${at} })() || l.map(`));
+  assert.deepEqual(hataVeren({ "a.js": 'const oku = (o) => o.kv("uret_kuyruk", []).x.y;\n' }, { "a.js": 'const oku = (o) => o.kv("uret_kuyruk", []).x?.y;\n' }, hata(1)).kayitlar, ["uret_kuyruk"]);
+  assert.equal(hataVeren(eski, yamali("l.length", "l?.length"), hata(2)), null); // hata o işlevden geçmiyor
+  assert.equal(hataVeren(eski, { "a.js": eski["a.js"].replace("x.y.z", "x.y?.z").replace("l.length", "0") }, hata(2)), null); // iki işlev değişmiş
+  assert.equal(hataVeren(eski, yamali("x.y.z", "x.y?.z"), hata(2, "EkranKusuru")), null);
 });
 
 test("bir hatanın arkasından çıkan ikinci hata da aynı işte kapanır", async () => {

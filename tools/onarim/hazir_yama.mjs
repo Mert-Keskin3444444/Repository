@@ -216,11 +216,30 @@ function islevDegil(dosyalar, { dosya, satir, sutun }, mesaj) {
 
 /** Yanlış ya da eski ad: aynı işlevde ve dosyada geçen en benzer adlar. */
 function yanlisAd(dosyalar, { dosya, satir, sutun }, ad) {
-  const kod = dosyalar[dosya], ilk = yeri(kod, satir, sutun), uzak = kod.slice(ilk).search(new RegExp(`(?<![\\w$.])${ad.replace(/\$/g, "\\$")}(?![\\w$])`)), an = ilk + uzak; // sütun ifadenin değil, "if"in yeri olabilir
-  if (uzak < 0 || uzak > 300) return [];
+  // Sütun adın değil "if"in ya da zincirin sonundaki çağrının yeri olabilir: x.map(...).filter(...) içinde .filter gösterilir. Önce sonrasına, yoksa öncesine bakılır.
+  const kod = dosyalar[dosya], ilk = yeri(kod, satir, sutun), gecen = [...kod.slice(Math.max(0, ilk - 300), ilk + 300).matchAll(new RegExp(`(?<![\\w$.])${ad.replace(/\$/g, "\\$")}(?![\\w$])`, "g"))].map((m) => Math.max(0, ilk - 300) + m.index), an = gecen.find((n) => n >= ilk) ?? gecen.at(-1);
+  if (an === undefined) return [];
   const bas = Math.max(0, kod.lastIndexOf("\n}\n", an)), sonu = kod.indexOf("\n}\n", an), islev = kod.slice(bas, sonu < 0 ? undefined : sonu);
   const adlar = new Set([...islev.matchAll(/(?<![\w$.])([A-Za-z_$][\w$]{1,})(?!\s*:)/g), ...kod.matchAll(/^(?:export )?(?:async )?(?:function|const|let) (\w+)/gm)].map((m) => m[1]).filter((x) => x !== ad && !/^(?:const|let|return|await|async|function|for|of|if|else|new|true|false|null|undefined)$/.test(x)));
   return [...adlar].map((x) => [benzer(ad, x), x]).filter(([n]) => n >= 0.45).sort((a, b) => b[0] - a[0]).slice(0, 8).map(([, x]) => ({ dosya, kod: degis(kod, an, an + ad.length, x), not: "ad", duzey: 0 }));
+}
+
+/**
+ * Yamanın içinde kaldığı tek işlev, her çağrıda bu hatayı verir hâlde: { ad: "panel.js:kuyrukEkrani", kayitlar: adı içinde geçen kayıtlar, dosyalar }. Bütün ekranlar böyle açılınca hangisinin hatayı sessizce yuttuğu görülür.
+ * Yama birden çok işleve dokunduysa ya da hata o işlevden geçmediyse null.
+ */
+export function hataVeren(dosyalar, yeni, hata) {
+  if (!/^(?:Type|Reference|Range)Error$/.test(hata.ad)) return null;
+  const degisen = Object.keys(yeni).flatMap((dosya) => {
+    const [a, b] = [bildirimler(dosyalar[dosya] || ""), bildirimler(yeni[dosya])];
+    return [...new Set([...a.keys(), ...b.keys()])].filter((ad) => a.get(ad) !== b.get(ad)).map((ad) => ({ dosya, ad }));
+  });
+  const [{ dosya, ad } = {}] = degisen, kod = dosyalar[dosya];
+  if (degisen.length !== 1 || !kod || !konumlar(hata.yigin).some((x) => x.dosya === dosya && bildirimAdi(kod, islevBasi(kod, x.satir)) === ad)) return null;
+  const m = kod.match(new RegExp(`^(?:export )?(?:async )?(?:function ${ad}(?=\\()|const ${ad} = (?:async )?(?:(?=\\()|\\w+(?= =>)))`, "m"));
+  if (!m) return null;
+  const at = `throw new ${hata.ad}(${JSON.stringify(String(hata.mesaj))});`, an = m.index + m[0].length, sonra = kod[an] === "(" ? kapanis(kod, an) + 1 : an, govde = kod.slice(sonra).match(/^\s*(?:=>\s*)?/)[0].length + sonra;
+  return { ad: `${dosya}:${ad}`, kayitlar: [...new Set([...bildirimler(kod).get(ad).matchAll(/"(\w+)"/g)].map((x) => x[1]))], dosyalar: { ...dosyalar, [dosya]: kod[govde] === "{" ? `${kod.slice(0, govde + 1)} ${at}${kod.slice(govde + 1)}` : `${kod.slice(0, govde)}(() => { ${at} })() || ${kod.slice(govde)}` } };
 }
 
 /** Satırı içine alan en dıştaki bildirimin ilk satırı. */
@@ -253,6 +272,8 @@ function bozukYazi(dosyalar, bozuk, kosan, isaret, yerler) {
     const soz = new Set(bozuk.join(" ").match(/\p{L}{3,}/gu) || []);
     // Bozuk satırın sözlerini taşıyan kod satırları önce denenir.
     const puan = (i) => { const s = kod.slice(kod.lastIndexOf("\n", i) + 1, (kod.indexOf("\n", i) + 1 || kod.length + 1) - 1); return (s.match(/\p{L}{3,}/gu) || []).filter((w) => soz.has(w)).length; };
+    // String(undefined) ekrana "undefined" yazar; eksik değer orada boş yazı olur.
+    if (!isaret) for (const m of kod.slice(bas, son).matchAll(/(?<![\w$.])String\(([\w$]+(?:\??\.[\w$]+)*)\)/g)) l.push({ dosya, kod: degis(kod, bas + m.index, bas + m.index + m[0].length, `String(${m[1]} ?? "")`), not: "yazi", duzey: 1 });
     for (const x of ifadeler(kod, bas, son).sort((a, b) => puan(b.bas) - puan(a.bas))) {
       const ic = kod.slice(x.bas, x.son);
       if (ic.includes("\n") || ic.length > 160) continue;
