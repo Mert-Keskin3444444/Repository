@@ -109,7 +109,8 @@ jobs:
     name: Lint & Kural Denetimleri (GPU'suz)
     runs-on: ubuntu-latest
     needs: [parca, bot]
-    if: always()
+    # always() iptal edilen koşuda da makine beklerdi ve aynı dalın yeni koşusu o bitmeden başlamazdı (31 Aralık, #882 altı dakika bekledi)
+    if: ${{ !cancelled() }}
     steps:
       - name: Bütün parçalar geçti mi?
         run: test "${{ needs.parca.result }} ${{ needs.bot.result }}" = "success success"

@@ -2093,3 +2093,42 @@ def test_ozel_adli_yan_kisinin_sorulari():
 def test_uc_kisilik_sahnede_adlar_cinsiyle_sorulur():
     s = d.sahne_sorulari(ITFAIYECI, "She lifts Deniz while Karabas barks. A wide shot, static camera.", DENIZ, son="Real live-action drama film frame.", ucuncu="the Karabas, a big black dog with a red collar.")
     assert s[0][1] == 'Does this image show what this sentence describes? "She lifts the boy while the dog barks."'
+
+
+# On bir konunun metin provası (31 Aralık): bebek, domuz yavrusu, robot ya da kurt olan karede kişiler hiç sayılmıyordu
+@pytest.mark.parametrize("tarif, bebek", [
+    ("the baby, a 6-month-old baby wrapped in a yellow blanket.", True), ("the Ali, 8-month-old baby boy with dark curls, wearing a white romper.", True),
+    ("A newborn baby, wrapped in white cloth.", True), ("the baby, a sleeping baby in a wicker basket.", True),
+    ("the baby, a newborn elephant calf.", False), ("A baby seal with white fur.", False), ("the baby seal, a white seal pup.", False),
+    ("A young mother holding her baby.", False), ("the baby doll, an old doll.", False), ("A baby dragon with green scales.", False), ("Two babies in a crib.", False)])
+def test_bebek_insan_sayilir_yavru_hayvan_sayilmaz(tarif, bebek):
+    assert k.bebek(tarif) == bebek and d._insan(tarif) == int(bebek)
+
+
+def _sorular(bas, ozel, yan):
+    return d.sahne_sorulari(bas, ozel, yan, son="Real live-action drama film frame.")
+
+
+@pytest.mark.parametrize("bas, ozel, yan, soru", [
+    ("An old man of seventy-two, bald, wearing a grey cardigan.", "He lifts the baby out of the cradle. A wide shot, static camera.", "the baby, a 6-month-old baby wrapped in a yellow blanket.", 2),
+    ("Two twin sisters of eight, thin, wearing green overalls.", "They chase the piglet across the mud. A wide shot, static camera.", "the piglet, a small pink piglet with a black spot.", 2),
+    ("An astronaut, a man of forty with a short beard, wearing a white spacesuit.", "He digs in the red soil while the rover watches. A wide shot, static camera.", "the rover, a small six-wheeled robot.", 1),
+    ("A grey wolf with a torn left ear and yellow eyes.", "The hunter kneels and opens the trap with both hands. A medium wide shot from the side.", "the hunter, a bearded man of fifty, wearing a brown fur coat.", 1)])
+def test_bebekli_hayvanli_robotlu_sahnede_insan_sayilir(bas, ozel, yan, soru):
+    s = _sorular(bas, ozel, yan)
+    assert ("kisi", d.KAC_KISI[soru], True) in s and ("bassiz", d.BASSIZ, True) in s
+
+
+@pytest.mark.parametrize("bas, ozel, yan", [
+    ("A grey wolf with a torn left ear.", "The wolf looks back at the hunter from the trees. A wide shot, static camera.", "the hunter, a bearded man of fifty, wearing a brown fur coat."),      # avcı kadrajda olmayabilir
+    ("A grey wolf with a torn left ear.", "The hunter strokes its head. A close-up shot.", "the hunter, a bearded man of fifty, wearing a brown fur coat."),
+    ("A man of forty, wearing a white coat.", "He repairs the android. A wide shot, static camera.", "the android, a humanoid robot with a smooth white face.")])        # insana benzer, kişi sayılabilir
+def test_kisi_sayisi_belirsizse_sorulmaz(bas, ozel, yan):
+    assert "kisi" not in {x[0] for x in _sorular(bas, ozel, yan)}
+
+
+def test_cinsi_belli_olmayan_ozel_ad_isiyle_sorulur():
+    emre = "the Emre, 19-year-old soldier with a shaved head, wearing a torn khaki uniform."
+    assert d.isinden(emre) == "soldier" and d.isinden("the Deniz, a tall figure in a grey cloak.") == ""
+    s = [x[1] for x in _sorular("A surgeon, a woman of forty with a black bun, wearing a white coat.", "She bandages Emre on the table. A wide shot, static camera.", emre)]
+    assert 'Does this image show what this sentence describes? "She bandages the soldier on the table."' in s and not any("Emre" in str(x) for x in s)

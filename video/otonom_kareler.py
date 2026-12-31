@@ -1244,10 +1244,38 @@ def opmeyi_yaz(metin: str, ikinci: str) -> str:
     return metin
 
 
+def _hayvana_genis(metin: str, ikinci: str) -> str:
+    """"The hunter kneels and opens the trap with both hands ... A medium shot": kahraman kurtken bel planı kurdun başını ve göğsünü istiyor, avcının elleri ve kapan
+    kadrajın dışında kalıyordu (31 Aralık, metin provası). Yerdeki hayvanla ya da uzun robotla insanın birlikte olduğu bel planı dizden yukarıyı gösterir; kucaktaki hayvan bel planına sığar."""
+    from otonom_denetci import _insan
+
+    kahraman = (_cumleler(metin) or [""])[0]
+    yerde = re.search(r"on all fours|hard shell|covered in scales", gercek_beden(kahraman)) or _ad(kahraman) in _GERCEK_YARATIK or _makine(ANATOMI, kahraman) != ANATOMI
+    if _insan(ikinci) != 1 or not yerde or re.search(rf"\b(?:{_SARILIR}|{_TASIR})|\b(?:arms|lap|shoulders?)\b", metin[len(kahraman):], re.I):
+        return metin
+    return " ".join(_BEL_PLANI.sub(UCLU_PLAN, c) if KAMERA.search(c) else c for c in _cumleler(metin))
+
+
+_IKISI = re.compile(r"(?:They|Their|Both of them|The two of them|Together,?\s+they)\b(?!\s+(?:who|say)\b)")
+
+
+def _ikisi_birlikte(sahneler: list[str], tarifler: list[str]) -> list[str]:
+    """"They lift a big silver fish out of the water together": bot yan kişiyi yalnız adının geçtiği sahneye yazar. Bu sahnede balıkçı tek başına çiziliyor, denetçi de
+    "tam bir kişi" soruyordu (31 Aralık, metin provası). Kahraman tek, yan kişi filmde hep aynıysa ve sahnenin olayı "They" ile açılıyorsa onun da tarifi verilir."""
+    kim = {t for t in tarifler if t}
+    if len(kim) != 1 or all(tarifler) or cogul(next(iter(kim))) or cogul((_cumleler(sahneler[0]) or [""])[0]):
+        return tarifler
+    cumleler = [[c for c in _cumleler(s) if not re.match(r"(?:Second character|Third character|Key object):|Elsewhere\b", c)] for s in sahneler]
+    ortak = set.intersection(*map(set, cumleler))
+    ilk = [next((c for c in x if c not in ortak), "") for x in cumleler]
+    return [t or (next(iter(kim)) if _IKISI.match(c) else "") for t, c in zip(tarifler, ilk)]
+
+
 def ikinci_ayir(sahneler: list[str]) -> tuple[list[str], list[str]]:
     """(ikinci kişinin cümlesi çıkarılmış sahneler, her sahnedeki ikinci kişinin tarifi ya da "")."""
     metinler, tarifler = _isaret_ayir(IKINCI, sahneler)
-    return [ormeyi_yaz(opmeyi_yaz(ikinciyi_adiyla(m, t), t), t) if t else m for m, t in zip(metinler, tarifler)], tarifler
+    tarifler = _ikisi_birlikte(sahneler, tarifler)
+    return [_hayvana_genis(ormeyi_yaz(opmeyi_yaz(ikinciyi_adiyla(m, t), t), t), t) if t else m for m, t in zip(metinler, tarifler)], tarifler
 
 
 # Üç kişi göğüs planına sığmaz, çocuk kadrajın altında kalır: yakın ölçek dizden yukarısını gösteren plana döner
@@ -1255,6 +1283,7 @@ _UCLUYE_YAKIN = re.compile(
     r"\b(?:extreme\s+|tight\s+)?(?:medium\s+)?close-?ups?\b(?:\s+shot\b)?(?:\s+(?:of|on)\s+(?:(?:the|her|his|their)\s+)?(?:[\w'’-]+\s+){0,2}?(?:faces?|eyes|expressions?)\b)?|"
     r"\b(?:tight|close) shot\b|\b(?:waist[- ]up|over[- ]the[- ]shoulder|medium(?!\s+(?:wide|long|full)))\s+(?:[\w-]+\s+)?shot\b", re.I)
 UCLU_PLAN = "medium wide shot from the knees up"
+_BEL_PLANI = re.compile(r"\b(?:waist[- ]up|medium)(?!\s+(?:wide|long|full|close))(?:\s+[\w-]+){0,2}?\s+shot\b", re.I)
 
 
 def _ucluye_genis(metin: str) -> str:
@@ -2803,6 +2832,11 @@ def ikincinin_isi(bas: str, ozel: str, ikinci: str) -> bool:
     kahraman = [rf"\b{re.escape(a)}\b" for a in {_ad(bas), *_ozel_ad(bas)} if a and a not in adi.lower().split()] + _genel_ad(bas, ikinci)
     kadin, erkek = (re.search(p, ikinci, re.I) for p in (r"\b(?:woman|girl|sister|mother|grandmother|wife|daughter|queen|princess|she|her)\b",
                                                         r"\b(?:man|boy|brother|father|grandfather|husband|son|king|prince|he|his)\b"))
+    # "The rival kneels in the snow and he lowers the sword": bağlaçtan sonraki yeni özne kahramandır. Düello finalinde samuray kareden düşüyor, sahne başka bir yer sayılıyordu
+    from otonom_denetci import _cinsi
+    cins = _cinsi(bas)
+    if re.search(rf"[\w,]\s+(?:and|but)\s+(?:{'he' if cins in ('man', 'boy') else 'she' if cins in ('woman', 'girl') else 'he|she|it'})\s+(?!(?:is|was)\b)\w+", olay[0], re.I):
+        return False
     baskasinin = r"\b(?:he|him|his)\b" if kadin else r"\b(?:she|her|hers)\b" if erkek else r"\b(?:he|him|his|she|her|hers)\b"
     birlikte = (r"\b(?:them|they|their|both|together|each other|one another|two|embrac\w*|hug\w*)\b|\b(?:in|into) (?:his|her) arms\b|"
                 r"\b(?:on|onto) (?:his|her) (?:lap|back|shoulders?)\b|\b(?:his|her|its) (?:rescuer|savio(?:u)?r|friend|companion|partner|owner|master)\b|"
@@ -2902,6 +2936,17 @@ def filmin_yeri(bas: str, ikinciler: str = "") -> str:
     return (f"{'an' if ad[0].lower() in 'aeio' else 'a'} {ad}" + " set" * bool(kent or yil) + (f" in {kent[0]}" if kent else "") + (f" in the {yil[1]}" if yil else ""))
 
 
+_BEBEK = re.compile(r"\b(?:bab(?:y|e)|infant|newborn)(?:\s+(?:baby|boy|girl|son|daughter|brother|sister|grandson|granddaughter))?$", re.I)
+
+
+def bebek(tarif: str) -> bool:
+    """Tek bir insan bebeği mi: "the baby, a 6-month-old baby wrapped in a yellow blanket". Yavru hayvan ("the baby, a newborn elephant calf", "a baby seal"),
+    emekleme çağını geçen çocuk ve bebekli anne değildir."""
+    obekler = [re.split(r",|\s(?:with|wearing|in|on|of|wrapped|swaddled|bundled|dressed|asleep|sleeping(?=\s+(?:in|on|under)\b)|who|whose|that)\b", x)[0].strip()
+               for x in re.split(r",\s*(?=an?\s|\w+-)", (_cumleler(tarif) or [""])[0].rstrip(" ."), maxsplit=1)]
+    return bool(_BEBEK.search(obekler[-1])) and not re.search(r"\b(?:her|his|their|and|\w+ing\s+(?:an?|the))\b", obekler[-1], re.I) and not gercek_beden(tarif) and not cogul(tarif) and not (_HAYVAN_ADI | _YARATIKLAR | {"doll", "robot"}) & set(" ".join(obekler).lower().split())
+
+
 def ikinci_prompt(tarif: str, son: str, yer: str = "") -> str:
     """yer: filmin_yeri. Yalnız insanın portresine yazılır; hayvanın cinsi zaten adındadır."""
     from otonom_denetci import _insan
@@ -2910,6 +2955,8 @@ def ikinci_prompt(tarif: str, son: str, yer: str = "") -> str:
         tarif = f"{tarif.rstrip(' .')}, {'characters' if cogul(tarif) else 'a character'} of {yer}."
     if (n := cogul(tarif)) and not CIZIM.search(son):
         return f"Full-body group portrait of {tarif} {'The two of them' if n == 2 else 'They'} stand side by side in front of a plain gray wall, everyone visible from head to toe. {son}".strip()
+    if bebek(tarif):         # "Standing alone": altı aylık bebek ayakta çiziliyordu
+        return f"Full-body portrait of {tarif} Lying alone on its back on a plain light gray blanket, the whole body visible. {son}".strip()
     durus = f"Alone in front of a plain gray wall, {YUZER_DURUS}" if _uzuvsuz(tarif, _YUZER) else "Standing alone in front of a plain gray wall"
     dort_ayak = _ikinci_hayvan(tarif, son).get("ortu") == "fur" and not _DIK_DURAN.search(tarif)
     return f"Full-body portrait of {tarif} {durus}, {YANDAN_PORTRE if dort_ayak else 'the whole body visible'}. {son}".strip()
@@ -3251,11 +3298,11 @@ def yuksek_aci(bas: str, ozel: str, son: str = "") -> bool:
 
 def _yan_adi(tarif: str) -> str:
     """Yan karakterin çizene söylenen adı. "The Mira" kim olduğunu söylemez, "the girl Mira" hem resimdeki kişiyi hem olaydaki adı söyler (31 Aralık, b5t229ac)."""
-    from otonom_denetci import adindan_cinsi
+    from otonom_denetci import isinden
 
     ad = _ad_obegi(tarif)
     ozel = re.fullmatch(r"(?:the\s+)?([A-ZÇĞİÖŞÜ][\w'’-]+)", ad)
-    return f"the {cins} {ozel[1]}" if ozel and (cins := adindan_cinsi(tarif)) else ad.lower()
+    return f"the {kim} {ozel[1]}" if ozel and (kim := isinden(tarif)) else ad.lower()
 
 
 def _kisa_ad(bas: str) -> str:
@@ -3664,6 +3711,8 @@ def _giydikleri(tarif: str, yakin: bool, hepsi: bool = False) -> list[str]:
 _KEL = re.compile(r"\b(?:(shaved|shaven|bald)\s+(?:head|scalp)|head\s+(?:is\s+)?(?:\w+ly\s+)?(shaved|bald)|(bald)(?!\s+(?:eagle|spot|patch|vulture|ibis))|(buzz) ?cut)\b", re.I)
 
 
+# "A samurai of forty, stocky, black topknot": "the samurai with stocky, black topknot" yazılıyordu
+_BEDENI = re.compile(r"^(?:(?:stocky|lean|thin|slim|slender|tall|muscular|athletic|heavyset|broad-shouldered|plump|petite|chubby|wiry|burly|sturdy|small),\s+)+", re.I)
 _TOPLU_SAC = re.compile(r"(?:\bwith|\band|,)\s+((?:(?:an?|two|twin)\s+)?(?:(?!(?:and|or|with|of|in|his|her|the|a|an)\b)[\w-]+,?\s+){0,4}?(?:braids?|plaits?|pigtails|ponytail|bun|topknot|bob|mohawk|afro|dreadlocks|cornrows|curls|mullet|(?:crew|pixie|bowl|pageboy|boy)[- ]cut))\b"
                         r"(?!\s+of\b|\s+(?:in|on)\s+(?!(?:his|her)\s+(?:head|hair)\b))", re.I)
 
@@ -3692,7 +3741,7 @@ def _basi(tarif: str) -> str:
     kendi = " ".join(c for c in ortak if c not in _dunya(ortak))
     if m := _KEL.search(kendi):
         return " with a buzz cut" if m[4] else f" with a {(m[1] or m[2] or m[3]).lower()} head"
-    sac = _gorunum(kendi).get("sac", "") or ((m := _TOPLU_SAC.search(kendi)) and m[1])
+    sac = _gorunum(kendi).get("sac", "") or ((m := _TOPLU_SAC.search(kendi)) and _BEDENI.sub("", m[1]))
     return f" with {sac}" if sac else ""
 
 
@@ -3897,18 +3946,34 @@ def kahramani_adiyla(bas: str, ozel: str, ikinci: str) -> str:
     return " ".join(yeni)
 
 
+# _YARATIKLAR'ın doğada yaşayanları
+_GERCEK_YARATIK = _YARATIKLAR - set("dragon unicorn griffin gryphon phoenix pegasus golem yeti robot android droid automaton snowman scarecrow dinosaur".split())
+
+
+def _ortusuz(metin: str) -> str:
+    return metin.replace(", covered in ;", ";").replace(", covered in ,", ",")
+
+
 def _ikinci_hayvan(ikinci: str, son: str) -> dict[str, str]:
     """İkinci karakter gerçek bir hayvansa türü ve örtüsü ({"ad": "owl", "ortu": "feathers"}), değilse {}."""
-    if not ikinci or cogul(ikinci) or not (m := re.match(r"A real living ([^,]+?)(?: photographed in nature)?, a true .+? covered in ([^.]+)", gercek_beden(ikinci, son))):
+    if not ikinci or cogul(ikinci):
         return {}
+    if not (m := re.match(r"A real living ([^,]+?)(?: photographed in nature)?, a true .+? covered in ([^.]+)", gercek_beden(ikinci, son))):
+        # Domuz yavrusu, maymun, fil, yılan: örtüsü ölçülmedi, yazılmaz; ama onlardan da insan yüzü, saçı ve giysisi istenmez (31 Aralık, metin provası)
+        obek = re.split(r"\s(?:with|wearing|in|whose|that|who)\s", ikinci)[0].lower()
+        gercek = not (CIZIM.search(son) or MAKINELER.search(obek) or _yapma(ikinci) or re.search(r"\b(?:human|humanoid|half)\b", obek))
+        return {"ad": ad, "ortu": ""} if gercek and (ad := _ad(ikinci)) in _GERCEK_YARATIK else {}
     ad, ortu = m.groups()
     turu = _ad(ikinci.split(",", 1)[-1].strip())        # "the chick, a tiny newly hatched penguin": tür yazılmazsa civciv çizilir
     return {"ad": f"{turu} {ad}" if ad in YAVRU and turu in _HAYVAN_ADI and turu not in YAVRU and turu != ad else ad, "ortu": ortu}
 
 
 def makine_mi(tarif: str) -> bool:
-    """Yan karakter tek bir robot, oyuncak ya da yapma bir hayvan mı."""
-    return bool(tarif) and not cogul(tarif) and _makine(ANATOMI, tarif) != ANATOMI
+    """Yan karakter tek bir robot, oyuncak ya da yapma bir hayvan mı. "the monkey, a toy monkey" adıyla değil, ne olduğuyla tanınır."""
+    from otonom_denetci import _insan
+
+    ne = re.match(r"the\s[^,]+,\s+(an?\s[^,.]*?)(?=\s(?:with|wearing|in|on|made)\b|[,.]|$)", tarif or "")
+    return bool(tarif) and not cogul(tarif) and any(_makine(ANATOMI, x) != ANATOMI for x in (tarif, *([f"{ne[1]}."] if ne and not _insan(tarif) else [])))
 
 
 def insan_ve_hayvan(bas: str, hayvan: dict[str, str], ikinci: str = "") -> str:
@@ -4197,13 +4262,13 @@ def sahne_promptu(bas: str, ozel: str, son: str, kimlik: str = KIMLIK, ikinci: s
     yon = ("right", "left") if re.search(r"\bfrom right to left\b", ozel, re.I) else ("left", "right")
     boyu = _avuc_boyu(bas, ozel, nesne) if nesne and no != AYRINTI else ""
     hayvan = _ikinci_hayvan(ikinci, son)
-    uzun, kisa = (x.format(tarif="{tarif}", **hayvan) for x in (IKINCI_HAYVAN, KISA_IKINCI_HAYVAN)) if hayvan else (
+    uzun, kisa = (_ortusuz(x.format(tarif="{tarif}", **hayvan)) for x in (IKINCI_HAYVAN, KISA_IKINCI_HAYVAN)) if hayvan else (
         IKINCI_MAKINE, KISA_IKINCI_MAKINE) if makine_mi(ikinci) else (IKINCI_KIMLIK, KISA_IKINCI)
     if cogul(ikinci):
         uzun, kisa = (x.replace("another character", "the other characters").replace("Same face, hair, age, body and clothes", "Same faces, hair, ages, bodies and clothes") for x in (uzun, kisa))
     if any(map(GIYDIGI.match, _cumleler(ozel))):        # paltoyu çocuk giyiyor: "wearing nothing of the main character" ile çelişmesin
         uzun, kisa = (x.replace(", wearing nothing of the main character", "") for x in (uzun, kisa))
-    ucler = tuple(x.format(tarif="{tarif}", **y) for x in (UCUNCU_HAYVAN, KISA_UCUNCU_HAYVAN)) if (y := _ikinci_hayvan(ucuncu, son)) else (
+    ucler = tuple(_ortusuz(x.format(tarif="{tarif}", **y)) for x in (UCUNCU_HAYVAN, KISA_UCUNCU_HAYVAN)) if (y := _ikinci_hayvan(ucuncu, son)) else (
         UCUNCU_MAKINE, KISA_UCUNCU_MAKINE) if makine_mi(ucuncu) else (UCUNCU_KIMLIK, KISA_UCUNCU)
     ek, kisa_ek, uclu_ek = (" ".join(x for x in (y, kollar, UCAN.format(ucan).strip() if ucan else "", YUZEN.format(yuzen) if yuzen else "",
                                       MERDIVEN.format(*yon, cikan) if cikan else "") if x)
@@ -4459,7 +4524,7 @@ def yuzu_olan(tarif: str, son: str) -> bool:
 _YUZDE = re.compile(
     r"\b(?:hair\w*|curls?|dreadlocks|afro|braid(?:s|ed)?|ponytails?|pigtails?|bun|beards?|bearded|mo?usta(?:che|ches|ched|chioed)|stubble\w*|goatee|sideburns|clean-shaven|bald\w*|shaved|eyes?|eyed|"
     r"eyebrows?|brows?|lashes|face|faced|cheeks?|cheekbones|jaw\w*|chin|nose|lips?|forehead|skin\w*|complexion|scars?|freckle\w*|wrinkle\w*|moles?|dimples?|ears?|glasses|"
-    r"spectacles|years?|in (?:his|her|their) \w+|aged?|elderly|teenage\w*)\b", re.I)
+    r"spectacles|years?|months?|weeks?|in (?:his|her|their) \w+|aged?|elderly|teenage\w*)\b", re.I)
 _SAC_BOYU = re.compile(r"\b(?:to|down|past|over|at) (?:his|her|the) (?:waist|hips?|knees?|back)\b.*", re.I)
 
 

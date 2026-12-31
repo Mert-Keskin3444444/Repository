@@ -50,4 +50,4 @@ def test_ci_parcalari_hicbir_testi_atlamaz(monkeypatch):
         kosan += [x.nodeid for x in testler]
     assert sorted(kosan) == sorted(adlar)
     assert f"/{len(parcalar)}" in next(x for x in ci["parca"]["steps"] if x.get("env", {}).get("PARCA"))["env"]["PARCA"]
-    assert ci["denetim"]["needs"] == ["parca", "bot"] and ci["denetim"]["if"] == "always()"
+    assert ci["denetim"]["needs"] == ["parca", "bot"] and ci["denetim"]["if"] == "${{ !cancelled() }}"
