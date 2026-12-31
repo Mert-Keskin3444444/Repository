@@ -868,6 +868,9 @@ test("karnede bağlı hesapların sayıları da var; hesap yokken ne gerektiği 
   saatli(t, bos);
   await bos.dokun("/karne");
   assert.match(bos.son().text, /TikTok ve Instagram bağlı değil\. Bağlarsan/);
+  bos.depo.set("sosyal_hesap", { v: JSON.stringify({ baglantilar: [] }) }); // hesap listesi olmayan kayıt karneyi kapatmaz
+  await bos.dokun("/karne");
+  assert.match(bos.son().text, /TikTok ve Instagram bağlı değil\. Bağlarsan/);
   await bos.dokun("/sosyal sonuc");
   assert.match(bos.son().text, /Henüz bağlı hesap yok\. Sosyal Medya'dan bağlayınca/);
   t.mock.restoreAll();
