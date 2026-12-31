@@ -374,6 +374,17 @@ test("yamanın yazılışındaki küçük kusur işi yakmaz: atlanan satır, unu
   for (const son of ["", ">>>>>>> KOY", "\nDENEME: {\"dokun\":\"/rapor\"}\nBEKLENEN: x", "```\nDENEME: x"]) assert.equal(sonu(uygula(`${cizgi}${yeni}${son}`)), beklenen, son);
   for (const ara of ["=======\n", "\n=======\n<<<<<<< KOY\n"]) assert.equal(sonu(uygula(`${cizgi}${ara}${koy}`)), beklenen, ara);
   assert.match(uygula(`${cizgi}Bu satırlar artık boş listede de çalışır.\n`).hata, /okunamadı/); // açıklama kod sanılmaz
+  // Yalnız yeni satırları yazıp bırakan modele "ayraç eksik" demek yetmiyordu: hangi satırın yeni olduğu ve ne yapacağı söylenir.
+  assert.match(uygula("<<<<<<< BUL\nconst say = isler.length;\n>>>>>>> KOY\nDENEME: x").hata, /dosyada olmayan YENİ satır: const say = isler\.length;\nBUL'a SOURCE içinden/);
+  assert.match(uygula("<<<<<<< BUL\nconst vakti = plan.filter((p) => p.ts);\nconst say = 1;\n>>>>>>> KOY").hata, /YENİ satır: const say = 1;\nBUL'a yalnız var olan/);
+  assert.match(uygula(cizgi).hata, /yalnız eski satırlar var/);
+  // Takılıp aynı işareti yineleyen model onarımı kilitlemesin: 6.000 "<" eskiden dakikalar sürüyordu.
+  for (const takilan of ["<".repeat(6000), `${"<<<<< ".repeat(110)}${"x".repeat(12000)}`, "<<<<<<< BUL\n".repeat(600), "<<<<<<< BUL\nx\n=======\n".repeat(300), `<<<<<<< BUL\nx\n${">".repeat(6000)}`, `<<<<<<< BUL\n${"a\n".repeat(6000)}`]) {
+    const basla = performance.now();
+    yamaOku(`DOSYA: panel.js\n${takilan}`);
+    assert.ok(performance.now() - basla < 1000, `${takilan.slice(0, 20)}… ${takilan.length} harf`);
+  }
+  assert.equal(yamaOku(`DOSYA: panel.js\n${"<".repeat(30)} BUL\nconst a = 1;\n${"=".repeat(30)}\nconst a = 2;\n${">".repeat(30)} KOY\n`)[0].koy, "const a = 2;"); // uzun çizen modelin yaması yine okunur
   assert.equal(yamaOku(`DOSYA: panel.js\n${bul}=======\n${koy}\n${yeni}`).length, 1); // tamam olan bloğun ardındaki yineleme ikinci yama olmaz
   // Atlanan yorum yerinde kalır; iki yerde olan satır, yanındaki tek satırdan bulunur.
   const iki = "<<<<<<< BUL\nconst vakti = plan.filter((p) => p.ts);\nconst n = u.ad;\nisler.push(n);\n=======\nconst vakti = plan.filter((p) => p.ts);\n";

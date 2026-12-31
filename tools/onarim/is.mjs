@@ -120,7 +120,7 @@ export async function hazirYamalar({ dosyalar, kaset, hata, bozuk, kosan, tohum 
 }
 
 /** Yapay zekânın okumak istediği işlevler ("OKU: panel.js:tarih"); yama yazdıysa ya da adı listede yoksa []. */
-export const okunacaklar = (metin, kalan) => (yamaOku(metin).length ? [] : [...String(metin).matchAll(/OKU:\s*[`*]*([\w-]+\.js:\w+)/g)].map((m) => m[1]).filter((x) => kalan.includes(x)).slice(0, 3));
+export const okunacaklar = (metin, kalan) => (yamaOku(metin).some((b) => b.koy !== null) ? [] : [...String(metin).matchAll(/OKU:\s*[`*]*([\w-]+\.js:\w+)/g)].map((m) => m[1]).filter((x) => kalan.includes(x)).slice(0, 3));
 
 /**
  * sor(mesajlar, ek) → { metin } ya da { hata }: yapay zekâ. testler(yeniDosyalar) → "" ya da neden: bütün testler.
