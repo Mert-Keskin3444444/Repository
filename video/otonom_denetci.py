@@ -323,7 +323,8 @@ def _adsiz(tarif: str) -> str:
 def _insan(tarif: str) -> int:
     """Tarifin anlattığı insan sayısı: hayvan, robot ve belirsiz kahraman 0."""
     ilk = (k._cumleler(tarif) or [""])[0]
-    if not (_INSAN.search(ilk) or k.bebek(ilk) or _YASI_BELLI.search(ilk) or re.search(rf"\b(?:{_MESLEK}|{_KENDI_ISI}|male|female)$", _adsiz(tarif), re.I)) or k.gercek_beden(tarif) or k.melez_beden(tarif) or k._makine(k.ANATOMI, tarif) != k.ANATOMI:
+    isli = re.search(rf"\b(?:{_MESLEK}|{_KENDI_ISI}|male|female)$", _adsiz(tarif), re.I)
+    if not (_INSAN.search(ilk) or k.bebek(ilk) or _YASI_BELLI.search(ilk) or isli) or k.gercek_beden(tarif) or k.melez_beden(tarif) or k._makine(k.ANATOMI, tarif) != k.ANATOMI:
         return 0        # deniz kızının iki ayağı aranmaz
     if k._isiyle_anilan(ilk)[0]:        # "the captain, a red koi"
         return 0

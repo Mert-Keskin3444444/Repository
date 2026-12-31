@@ -2944,7 +2944,8 @@ def bebek(tarif: str) -> bool:
     emekleme çağını geçen çocuk ve bebekli anne değildir."""
     obekler = [re.split(r",|\s(?:with|wearing|in|on|of|wrapped|swaddled|bundled|dressed|asleep|sleeping(?=\s+(?:in|on|under)\b)|who|whose|that)\b", x)[0].strip()
                for x in re.split(r",\s*(?=an?\s|\w+-)", (_cumleler(tarif) or [""])[0].rstrip(" ."), maxsplit=1)]
-    return bool(_BEBEK.search(obekler[-1])) and not re.search(r"\b(?:her|his|their|and|\w+ing\s+(?:an?|the))\b", obekler[-1], re.I) and not gercek_beden(tarif) and not cogul(tarif) and not (_HAYVAN_ADI | _YARATIKLAR | {"doll", "robot"}) & set(" ".join(obekler).lower().split())
+    baskasinin = re.search(r"\b(?:her|his|their|and|\w+ing\s+(?:an?|the))\b", obekler[-1], re.I)
+    return bool(_BEBEK.search(obekler[-1])) and not baskasinin and not gercek_beden(tarif) and not cogul(tarif) and not (_HAYVAN_ADI | _YARATIKLAR | {"doll", "robot"}) & set(" ".join(obekler).lower().split())
 
 
 def ikinci_prompt(tarif: str, son: str, yer: str = "") -> str:
