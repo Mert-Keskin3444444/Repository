@@ -186,7 +186,27 @@ def test_cizim_uclarda_yumusak_girer(plan):
 def test_girdisine_benzemeyen_cizim_atilir(plan, bozuk):
     klasor, kareler, bolumler = plan
     _ciz(klasor, bolumler, bozuk)
-    assert h.yamalar(str(klasor), kareler) == ({}, 2)
+    assert h.yamalar(str(klasor), kareler) == ({}, sum(len(b["resimler"]) for b in bolumler))
+
+
+def test_tutmayan_cizim_yalniz_kendi_karelerini_birakir(plan):
+    """31 Aralık'ta tutmayan 5 çizim, bölümleriyle birlikte 141 karenin 67'sini leke bıraktı."""
+    klasor, kareler, bolumler = plan
+    _ciz(klasor, bolumler)
+    b = bolumler[0]
+    ad = b["resimler"][2]
+    cv2.imwrite(str(klasor / ("o_" + ad)), 255 - cv2.imread(str(klasor / ("g_" + ad))))
+    yamalar, atilan = h.yamalar(str(klasor), kareler)
+    assert atilan == 1 and set(yamalar) == {x["ilk"] + i for x in bolumler for i in range(len(x["yol"]))} - {b["ilk"] + i for i in (6, 7, 8)}
+    pay = {i: float(yamalar[b["ilk"] + i][0][3].max()) for i in (3, 5, 9, 11)}
+    assert pay[5] < 0.4 and pay[9] < 0.4 and pay[3] > 0.9 and pay[11] > 0.9         # atılan karelere yumuşak geçilir
+
+
+def test_bir_an_hizlanan_el_oncesi_ve_sonrasiyla_cizilir():
+    """Kalası bırakan elin hızı sınırı iki karede aştı, bölüm üç kareden kısa diye parmakları leke kaldı (31 Aralık, bipddbg3, 4,75. saniye)."""
+    p, = h.sahne_plani(_sahne([0] * 20 + [12, 3] + [0] * 20))
+    assert p["ilk"] <= 18 and p["ilk"] + len(p["yol"]) >= 23
+    assert h.sahne_plani(_sahne([0] * 20 + [4, 4] + [0] * 20)) == []                # yavaş hareketi ağ temizler
 
 
 def test_olmayan_yuz_getiren_cizim_atilir_ornekteki_yuz_sayilir(plan):
@@ -196,7 +216,7 @@ def test_olmayan_yuz_getiren_cizim_atilir_ornekteki_yuz_sayilir(plan):
     girdiler = [cv2.imread(str(klasor / ("g_" + ad))) for b in bolumler for ad in b["resimler"]]
     yeni = lambda r: not any(np.array_equal(r, bolme(g, a, c)) for g in girdiler for a in (0, 1) for c in (0, 1))
     ornek = lambda r: any(np.array_equal(r, bolme(g, 0, 0)) for g in girdiler)
-    assert h.yamalar(str(klasor), kareler, lambda r: int(yeni(r)))[1] == 2                      # yüz yalnız çizimde
+    assert h.yamalar(str(klasor), kareler, lambda r: int(yeni(r)))[1] == len(girdiler)                # yüz yalnız çizimde
     assert h.yamalar(str(klasor), kareler, lambda r: int(yeni(r) or ornek(r)))[1] == 0          # net örnekte de var
 
 

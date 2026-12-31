@@ -187,6 +187,8 @@ def test_inme_uzun_surerse_cizim_sonraki_denemeye_kalir(deney, monkeypatch, caps
     def kos(komut, sure, ortam):
         komutlar.append((komut[2], sure))
         saat[0] += inme
+        if komut[2] == "indir":
+            (deney.hf / ".cosmos_hazir").write_text(cosmos.SURUM)
         return 0
     cosmos.sakla(deney.isler)
     (deney.hf / ".cosmos_hazir").unlink()
@@ -194,6 +196,7 @@ def test_inme_uzun_surerse_cizim_sonraki_denemeye_kalir(deney, monkeypatch, caps
     assert cosmos.yan_yana("7", kos) == 0 and [k for k, _ in komutlar] == ["indir"] and "sonraki denemede" in capsys.readouterr().out
     assert not (deney.yer / "bitti").exists()
     komutlar.clear()
+    (deney.hf / ".cosmos_hazir").unlink()
     inme = 900
     assert cosmos.yan_yana("7", kos) == 0 and komutlar == [("indir", 2300), ("ciz", 1400)]        # tavandan 1300 sn düştü
     assert (deney.yer / "bitti").exists() and cosmos.SURE_SN < 2400     # daemon 40 dakikada öldürür
@@ -291,11 +294,99 @@ def test_ayrilan_klipler_iki_boyda_cizilir_ve_arsive_uc_dosya_duser(model, deney
         assert int(o["nb_read_frames"]) == 16 and 0 < o["width"] <= w
 
 
-def test_yer_yoksa_inmez(deney, monkeypatch):
+def test_diske_sigmazsa_yalniz_kucuk_dosyalar_iner(deney, monkeypatch, capsys):
+    """Ağ diskinde 30 GB boş kaldı (31 Aralık): iki yarım internetten doğrudan karta okunur, diske yazılmaz."""
+    inen, komutlar = [], []
     (deney.hf / ".cosmos_hazir").unlink()
-    monkeypatch.setitem(sys.modules, "huggingface_hub", types.SimpleNamespace(snapshot_download=lambda *a, **k: pytest.fail("inmemeliydi")))
-    monkeypatch.setattr(cosmos.shutil, "disk_usage", lambda _: types.SimpleNamespace(free=180e9))
-    assert "180 GB boş" in cosmos.indir() and not cosmos._indi()
+    monkeypatch.setitem(sys.modules, "huggingface_hub", types.SimpleNamespace(snapshot_download=lambda *a, allow_patterns, **k: inen.append(allow_patterns)))
+    monkeypatch.setattr(cosmos.shutil, "disk_usage", lambda _: types.SimpleNamespace(free=30e9))
+    assert cosmos.indir() == "" and not cosmos._indi() and "30 GB boş" in capsys.readouterr().out
+    assert "transformer/*.json" in inen[0] and "transformer/*" not in inen[0] and "vae/*" in inen[0]
+    monkeypatch.setattr(cosmos.shutil, "disk_usage", lambda _: types.SimpleNamespace(free=6e9))
+    assert "6 GB boş" in cosmos.indir() and len(inen) == 1
+    cosmos.sakla(deney.isler)
+    assert cosmos.yan_yana("7", lambda komut, sure, ortam: komutlar.append(komut[2:]) or 0) == 0
+    assert [k[0] for k in komutlar] == ["indir", "ciz"] and 2300 < float(komutlar[1][komutlar[1].index("--sure") + 1]) <= cosmos.SURE_SN
+
+
+@pytest.fixture
+def internet(model, tmp_path, monkeypatch):
+    """Ağırlık dosyaları yalnız bir sunucuda: adres imzalı adrese yönlenir, her üçüncü parça yarıda kopar."""
+    import http.server
+    import threading
+    sunulan, sayac = Path(model) / "transformer", {"n": 0, "kopan": 0}
+    yer = tmp_path / "snapshots"
+    shutil.copytree(model, yer)
+    [y.unlink() for y in (yer / "transformer").glob("*.safetensors")]
+
+    class Sunucu(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            on = f"/{cosmos.MODEL}/resolve/{cosmos.SURUM}/transformer/"
+            if self.path.startswith(on):
+                self.send_response(302)
+                self.send_header("Location", "/imzali/" + self.path.removeprefix(on))
+                self.end_headers()
+                return
+            veri = (sunulan / self.path.removeprefix("/imzali/")).read_bytes()
+            b, e = map(int, self.headers["Range"].removeprefix("bytes=").split("-"))
+            parca = veri[b:e + 1]
+            self.send_response(206)
+            self.send_header("Content-Length", str(len(parca)))
+            self.end_headers()
+            sayac["n"] += 1
+            if len(parca) > 1 and sayac["n"] % 3 == 0:
+                parca = parca[:len(parca) // 2]
+                sayac["kopan"] += 1
+            self.wfile.write(parca)
+
+        def log_message(self, *a):
+            pass
+    s = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Sunucu)
+    threading.Thread(target=s.serve_forever, daemon=True).start()
+    monkeypatch.setattr(cosmos, "UC", f"http://127.0.0.1:{s.server_port}")
+    monkeypatch.setattr(cosmos, "LOKMA", 5000)
+    monkeypatch.setattr(cosmos, "_yer", lambda: str(yer))
+    monkeypatch.setattr(cosmos.time, "sleep", lambda sn: None)
+    monkeypatch.setattr(cosmos, "_adresler", {})
+    yield types.SimpleNamespace(yer=str(yer), sayac=sayac)
+    s.shutdown()
+
+
+def test_internetten_okunan_agirlikla_da_ayni_klip_cikar(model, internet):
+    import torch
+    assert not list(Path(internet.yer, "transformer").glob("*.safetensors"))
+    asil, uzak = (list(cosmos.Hat(y, "cpu", torch.bfloat16).ciz(_klipler())) for y in (model, internet.yer))
+    assert all(np.array_equal(a, b) for a, b in zip(asil, uzak)) and internet.sayac["kopan"] > 5
+    assert not list(Path(internet.yer, "transformer").glob("*.safetensors"))       # diske yazılmadı
+
+
+def test_ag_yavassa_bastan_vazgecilir(deney, internet, monkeypatch):
+    klasor = deney.yer / "son"
+    klasor.mkdir(parents=True)
+    (klasor / "isler.json").write_text("[]")
+    monkeypatch.setattr(cosmos, "ag_hizi", lambda yol: 0.05)
+    with pytest.raises(RuntimeError, match="ağ yavaş"):
+        cosmos.dene(str(klasor), ["32x64"], 2300)
+    monkeypatch.undo()
+
+
+def test_sure_dolarken_kalan_klip_cizilmez(model):
+    import torch
+    sorulan = []
+    cikan = list(cosmos.Hat(model, "cpu", torch.bfloat16).ciz(_klipler(), yeter=lambda: sorulan.append(1) or True))
+    assert len(cikan) == 1 and len(sorulan) == 1                        # ilk klip her durumda çizilir
+
+
+def test_diskte_ne_oldugu_gunluge_yazilir(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(cosmos.subprocess, "run", lambda komut, **k: types.SimpleNamespace(stdout=b"21G\t/workspace/hf/hub\n600G\t/workspace\n"))
+    cosmos._diskte_ne_var()
+    assert capsys.readouterr().out == "[disk] 600G toplam | 21G hf/hub\n"
+
+    def dolan(komut, **k):
+        raise subprocess.TimeoutExpired(komut, 1, output=b"21G\t/workspace/hf/hub\n")
+    monkeypatch.setattr(cosmos.subprocess, "run", dolan)
+    cosmos._diskte_ne_var()
+    assert capsys.readouterr().out == "[disk] 21G hf/hub\n"
 
 
 @pytest.mark.parametrize("bozuk", [False, True])

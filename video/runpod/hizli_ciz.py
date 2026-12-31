@@ -101,9 +101,10 @@ def _yumusat(x, s: float = 1.5):
     return np.convolve(np.pad(np.asarray(x, float), 4, mode="edge"), k / k.sum(), "valid")
 
 
-def _izle(hizli, oynayan, agirlik, akis, i: int, merkez, yari: int, yon: int):
+def _izle(hizli, oynayan, agirlik, akis, i: int, merkez, yari: int, yon: int, uzat: bool = False):
     """i. karedeki hızlı lekeyi zamanda yon yönünde izler: [(kare, x, y)] (yarım boy). Biraz yavaşlayan leke (oynayan) izlenmeye
-    devam eder ki hareketin ortasında net ve bulanık kareler sırayla gelmesin; hiç hızlanmadan altı kare geçerse iz son hızlı karede biter."""
+    devam eder ki hareketin ortasında net ve bulanık kareler sırayla gelmesin; hiç hızlanmadan altı kare geçerse iz son hızlı karede biter.
+    uzat: iz son hızlı karede değil, son oynayan karede biter (bir an hızlanan el)."""
     n, h, w = hizli.shape
     (x, y), cikti, kayip = merkez, [], 0
     while 0 <= i + yon < n and kayip < 6:
@@ -120,7 +121,8 @@ def _izle(hizli, oynayan, agirlik, akis, i: int, merkez, yari: int, yon: int):
             if pay <= PAY:
                 kayip += 2
         cikti.append((i, x, y))
-    while cikti and not _ortala(hizli[cikti[-1][0]], agirlik[cikti[-1][0]], *cikti[-1][1:], yari)[2] > PAY:
+    biten = oynayan if uzat else hizli
+    while cikti and not _ortala(biten[cikti[-1][0]], agirlik[cikti[-1][0]], *cikti[-1][1:], yari)[2] > PAY:
         cikti.pop()
     return cikti
 
@@ -172,7 +174,13 @@ def sahne_plani(kareler) -> list[dict]:
         kenar = 2 * max(kutu[np.bincount(yakin[yakin > 0]).argmax()][2:4]) if yakin.any() else 0
         boy = int(np.clip(1.3 * kenar, en_kucuk, en_buyuk)) // 2 * 2
         x, y, _ = _ortala(hizli[i], agirlik[i], x, y, boy // 4)
-        iz = [*_izle(hizli, oynayan, agirlik, akis, i, (x, y), boy // 4, -1)[::-1], (i, x, y), *_izle(hizli, oynayan, agirlik, akis, i, (x, y), boy // 4, 1)]
+        # Sınırı yalnız bir iki karede aşan el de öncesinde ve sonrasında lekelidir: kalası bırakan elin parmakları öyle kaldı (31 Aralık, bipddbg3, 4,75. sn)
+        for uzat in (False, True):
+            iz = [*_izle(hizli, oynayan, agirlik, akis, i, (x, y), boy // 4, -1, uzat)[::-1], (i, x, y), *_izle(hizli, oynayan, agirlik, akis, i, (x, y), boy // 4, 1, uzat)]
+            if len(iz) >= EN_AZ:
+                break
+        if len(iz) < EN_AZ:                                       # izi kaybolan (yön değiştiren) el: yeri birkaç karede pencereden çıkmaz
+            iz = [*((j, *iz[0][1:]) for j in range(max(0, iz[0][0] - GECIS), iz[0][0])), *iz, *((j, *iz[-1][1:]) for j in range(iz[-1][0] + 1, min(n, iz[-1][0] + 1 + GECIS)))]
         a, b = iz[0][0], iz[-1][0] + 1
         bas, son = max(0, a - GECIS), min(n, b + GECIS)           # uçlardaki geçiş kareleri de çizilir
         m = np.array([iz[min(max(j - a, 0), b - a - 1)][1:] for j in range(bas, son)]) * 2
@@ -217,7 +225,9 @@ def _ornekler(kareler, hiz, bas: int, son: int, yol, boy: int):
     kucult = lambda g: cv2.resize(g, (max(1, g.shape[1] // k), max(1, g.shape[0] // k)), interpolation=cv2.INTER_AREA)
     kes = lambda i, x, y: kareler[i][y:y + boy, x:x + boy]
     benzerlik = lambda genis, kalip: cv2.minMaxLoc(cv2.matchTemplate(genis, kalip, cv2.TM_CCOEFF_NORMED))[1::2]
-    sinir = 1.15 * float(np.median([_keskin(kes(i, *p)) for i, p in zip(range(bas, son), yol)]))
+    paylar = [float((hiz[i, y // 2:(y + boy) // 2, x // 2:(x + boy) // 2] > HIZ).mean()) for i, (x, y) in zip(range(bas, son), yol)]
+    # Lekeli karelere göre: bir an hızlanan elin bölümünde karelerin çoğu nettir, onların ortancasından net kare bulunmazdı
+    sinir = 1.15 * float(np.median([_keskin(kes(bas + j, *p)) for j, p in enumerate(yol) if paylar[j] >= max(paylar) / 2]))
     ortalar = [min(g + 1, len(yol) - 1) for g in range(0, len(yol), 3)]
     kaliplar = [kucult(kes(bas + j, *yol[j])) for j in ortalar]
     kucukler = [(i, kucult(kareler[i])) for i in sorted({*range(0, min(BASTAN, bas), 4), *range(max(0, bas - ORNEK_UZAK), bas + 1, 2), *range(son - 1, min(n, son + ORNEK_UZAK), 2)})]
@@ -399,8 +409,9 @@ def yuz_sayar():
 
 
 def yamalar(klasor: str, kareler, yuz_say=None) -> tuple[dict[int, list], int]:
-    """({kare no: [(x, y, yama, maske)]}, atılan bölüm). kareler: videonun netleştirilmemiş kareleri.
-    yuz_say(resim) -> yüz sayısı; çizim girdide ve örnekte olmayan bir yüz getirdiyse bölüm atılır."""
+    """({kare no: [(x, y, yama, maske)]}, atılan çizim). kareler: videonun netleştirilmemiş kareleri.
+    yuz_say(resim) -> yüz sayısı; çizim girdide ve örnekte olmayan bir yüz getirdiyse atılır. Atılan yalnız o çizimin üç karesidir: 31 Aralık'ta
+    tutmayan 5 çizim bölümleriyle birlikte 141 karenin 67'sini leke bırakmıştı."""
     import cv2
     yol = Path(klasor, "plan.json")
     bolumler, cikti, atilan = json.loads(yol.read_text(encoding="utf-8")) if yol.is_file() else [], {}, 0
@@ -408,7 +419,7 @@ def yamalar(klasor: str, kareler, yuz_say=None) -> tuple[dict[int, list], int]:
         if not all(Path(klasor, "o_" + ad).is_file() for ad in p["resimler"]):
             continue
         n, boy, ayir = len(p["yol"]), p["boy"], lambda r: [r[a:a + BOLME, b:b + BOLME] for a in (0, BOLME) for b in (0, BOLME)]
-        yeni, eski, sert, fazla_yuz = [], [], [], False
+        yeni, eski, sert, tutan = [], [], [], []
         kucult = lambda r: cv2.resize(r, (boy, boy), interpolation=cv2.INTER_AREA)
         for ad in p["resimler"]:
             g, o = (cv2.imread(os.path.join(klasor, onek + ad)) for onek in ("g_", "o_"))
@@ -417,16 +428,21 @@ def yamalar(klasor: str, kareler, yuz_say=None) -> tuple[dict[int, list], int]:
             eski += eskiler
             yeni += yeniler
             sert += [_sertlik(kucult(ornek), kucult(ornek_cizimi))] * 3
-            fazla_yuz |= bool(yuz_say) and max(map(yuz_say, yeni[-3:])) > max(map(yuz_say, [ornek, *eskiler]))
+            benzer = min(map(uyum, yeniler, eskiler))
+            fazla_yuz = bool(yuz_say) and max(map(yuz_say, yeniler)) > max(map(yuz_say, [ornek, *eskiler]))
+            tutan.append(benzer >= UYUM and not fazla_yuz)
+            if not tutan[-1]:
+                atilan += 1
+                print(f"[hizli_ciz] {ad} atıldı: uyum {benzer:.2f}{', fazla yüz' if fazla_yuz else ''}", flush=True)
         yeni, eski = yeni[:n], eski[:n]
-        if min(uyum(y, e) for y, e in zip(yeni, eski)) < UYUM or fazla_yuz:
-            atilan += 1
-            continue
+        tutan = [tutan[i // 3] for i in range(n)]
+        uzak = [min((abs(i - j) for j in range(n) if not tutan[j]), default=n) for i in range(n)]        # atılan karelere de yumuşak geçilir
         yeni = [_bantlar(kucult(_rengi_uydur(y, e))) for y, e in zip(yeni, eski)]
         yeni = [(sum(b * k for b, k in zip(y, s)) + y[-1]).clip(0, 255).round().astype(np.uint8) for y, s in zip(yeni, sert)]
         for i, m in enumerate(_maskeler(kareler[p["ilk"]:p["ilk"] + n], p["yol"], boy)):
-            pay = min(1.0, (i + 1) / (GECIS + 1), (n - i) / (GECIS + 1))
-            cikti.setdefault(p["ilk"] + i, []).append((*p["yol"][i], yeni[i], m * pay))
+            pay = min(1.0, (i + 1) / (GECIS + 1), (n - i) / (GECIS + 1), uzak[i] / (GECIS + 1))
+            if pay:
+                cikti.setdefault(p["ilk"] + i, []).append((*p["yol"][i], yeni[i], m * pay))
     return cikti, atilan
 
 
