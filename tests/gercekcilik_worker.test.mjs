@@ -435,7 +435,7 @@ test("tek yanlı ayrıntının yanı yazılır, yüz ifadesi tarifte donmaz, ge�
 test("tek gözlü insanın gözü yüzünün ortasına yazılmaz; kucaklanan çan avuç içi kadar değildir", () => {
   const KAPTAN = (goz) => `A man in his late sixties, tall and weathered, ${goz}, salt-and-pepper beard, wearing a navy wool tunic, charcoal trousers and brown leather boots`;
   const CAN = { ad: "the brass bell", tarif: "a heavy, palm-sized bell made of tarnished yellow brass with deep scratches and a thick hemp rope" };
-  const yaz = (karakter, ilk = "He hauls the brass bell toward his chest, back bending", konu = "Tek gözlü yaşlı kaptan torununu çanla arar") => olc({ ...paket({ karakter, nesne: CAN }), sahneler: [ilk, "He swings the brass bell from right to left, shoulders heaving", "He pulls the wet rope in hand over hand"]
+  const yaz = (karakter, ilk = "He hugs the brass bell against his chest, back bending", konu = "Tek gözlü yaşlı kaptan torununu çanla arar") => olc({ ...paket({ karakter, nesne: CAN }), sahneler: [ilk, "He squeezes the brass bell between both forearms, eyes narrowed", "He ties the wet rope around the brass bell, jaw tight"]
     .map((x) => ({ yer: "", ara: "", seslendirme: "Yaşlı kaptan sisin içinde durmadan çanı çaldı!", prompt: `${x}. Close-up of the face, focusing on his single amber eye.` })) }, "sinematik", konu);
   const a = yaz(KAPTAN("one single amber eye in the middle of his face, a dark leather eye patch over the left eye"));
   assert.ok(a.sahneler.every((x) => /, an amber right eye, /.test(x.prompt) && /focusing on his amber eye/.test(x.prompt)) && !/middle of his face/.test(a.metin), a.metin);
@@ -443,7 +443,7 @@ test("tek gözlü insanın gözü yüzünün ortasına yazılmaz; kucaklanan ça
   assert.match(yaz(KAPTAN("one amber eye"), undefined, "Yaşlı kaptan torununu çanla arar").metin, /tall and weathered, one amber eye, /);
   assert.match(yaz(KAPTAN("one amber eye")).metin, /an amber right eye, a dark leather eye patch over the left eye/);
   assert.match(yaz(KAPTAN("one blue eye and one brown eye")).metin, /one blue eye and one brown eye/);
-  assert.match(a.metin, /the brass bell, a heavy bell made of tarnished yellow brass/);
+  assert.match(yaz(KAPTAN("one amber eye"), "He hauls the brass bell toward his chest, back bending").metin, /the brass bell, a heavy bell made of tarnished yellow brass/);
   // Bir eliyle salladığı çan gerçekten avuç içi kadar olabilir.
   assert.match(yaz(KAPTAN("brown eyes"), "He lifts the brass bell off the wet table, back bending").metin, /a heavy, palm-sized bell/);
   assert.doesNotMatch(yaz(KAPTAN("brown eyes"), "He walks along the pier, both of his arms wrapped around the brass bell").metin, /palm-sized/); // arıcının kucağındaki kovan (31 Aralık)
@@ -947,4 +947,24 @@ test("havası olmayan yerde başlık açılmaz, dışarıdaki köpek de giysili 
   for (const [ek, ad] of [[{ ikinci: { ad: "the dog", tarif: "a small robot dog with dented silver metal legs, two round blue glass eyes and one orange stripe" } }, "robot"], [{ konu: "Astronot Mars'ta uzaylı köpek buluyor" }, "uzaylı"],
     [{ dunya: "Interior of a geodesic glass dome on Mars. The seedling beds lie on the left, the steel airlock stands on the right. Soft daylight" }, "kubbe"], [{ konu: "Kadın çölde köpeğini buluyor", dunya: "A wide desert plain of red sand. The old well lies on the left, the stone gate stands on the right. Soft daylight" }, "çöl"]])
     assert.doesNotMatch(yaz("She runs toward the dog, legs driving", ek).metin, /padded white spacesuit/, ad);
+});
+
+// 31 Aralık 09:00 filmi: yazar üç sahnede de kamera yazmadı, kod ikinciye "A close-up shot pushes in on the action" ekledi; kamera baltaya indi, adamın başı beş saniye kadrajın dışında kaldı.
+test("yazılmayan kamerayı sahnenin sırası değil yapılan iş seçer; bütün bedenle yapılan iş yüz çekiminde kalmaz", () => {
+  const ADAM = "A man in his mid-forties, lean and weathered, dark brown eyes, short graying hair, wearing a faded charcoal work shirt, dark denim trousers and brown leather boots";
+  const cek = (cumleler, ek = {}, kamera = "") => olc({ ...paket({ karakter: ADAM }), ...ek, sahneler: cumleler.map((x) => ({ yer: "", ara: "", seslendirme: "Yaşlı adam fırtınada durmadan işine devam etti!", prompt: `${x}. Dust drifts past his face.${kamera ? ` ${kamera}.` : ""}` })) }, "sinematik", "Yaşlı adam fırtınada evini korur")
+    .sahneler.map((x) => x.prompt.match(/[^.]*\b(?:shot|[Cc]lose-up)\b[^.]*/)[0].trim());
+  const KOSU = "He runs across the wet yard from right to left, legs driving", BAKIS = "He spots a small hand in the dark gap", YIGMA = "He stacks the heavy flour sacks one by one", DIKIS = "He sews the torn cloth with small quick stitches";
+  assert.deepEqual(cek([KOSU, BAKIS, YIGMA]), ["Three-quarter front tracking shot showing the whole face, moving back in front of him at running speed, eye-level", "Close-up of the face, eye-level, gentle push-in, shallow depth of field", "Medium wide shot, eye-level, gentle push-in, the whole face and both hands in the frame"]);
+  assert.deepEqual(cek([YIGMA, KOSU, DIKIS]), ["Medium wide shot, eye-level, gentle push-in, the whole face and both hands in the frame", "Medium wide tracking shot from the side, moving beside him at running speed, eye-level", "Close-up shot, eye-level, gentle push-in, the whole face and both hands in the frame"]);
+  assert.match(cek([KOSU, "Waist-deep in the water, he drags the sacks toward the wall", BAKIS])[1], /^Waist-up medium shot/);
+  assert.match(cek([KOSU, "He steers the old truck through the mud, elbows tight", BAKIS])[1], /^Waist-up medium shot/);
+  // Yerinde yapılan iş yola çıkmak değildir; yan yana iki kişi bel üstüne sığmaz.
+  for (const x of ["He moves the needle through the blanket", "He pulls the net toward his chest, back bending", "He unwinds the scarf from his neck"]) assert.doesNotMatch(cek([x, BAKIS, KOSU])[0], /moving back|moving beside/, x);
+  assert.match(cek([KOSU, "He ties the rope around the post beside the boy", BAKIS], { ikinci: { ad: "the boy", tarif: "a 9-year-old boy, curly red hair, freckled cheeks, wearing a mustard wool sweater and grey shorts" } })[1], /^Medium wide shot/);
+  assert.ok(!cek([KOSU, BAKIS, YIGMA, DIKIS, KOSU]).join().includes("the action"));
+  // Yazarın yüz çekimi: çuval yığan, kum kazan geniş çekilir, bakan ve iplik geçiren yakında kalır; direksiyondaki de öyle.
+  const YUZ = "Close-up of the face, 50mm lens, focusing on his intense gaze, handheld shot";
+  assert.equal(cek([KOSU, YIGMA, BAKIS], {}, YUZ)[1], "Medium wide shot, 50mm lens, handheld shot");
+  for (const x of [BAKIS, "He pulls the needle through the thick cloth", "He tightens the bolts on the lamp, breath held", "He grips the steering wheel, eyes widening", "He leans forward, eyes wide, staring at the door"]) assert.equal(cek([KOSU, x, BAKIS], {}, YUZ)[1], YUZ, x);
 });

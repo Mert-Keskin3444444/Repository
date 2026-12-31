@@ -232,7 +232,7 @@ test("olayda kahramanla birlikte iş gören kişi ya da hayvan prompt'ta yoksa k
   };
   const [KUSUR] = Object.entries(film("Demirci ve torunu tencereyi ocağa iter.").nerede).find(([, n]) => n[0].soz === "the grandson") || [];
   assert.match(KUSUR || "", /olayında kahramanla birlikte iş gören/);
-  for (const p of [film("Demirci tencereyi ocağa iter."), film(undefined), film("Demirci ve torunu tencereyi ocağa iter.", yalniz.replace("He pushes", "He and the grandson push")), film("Demirci ve torunu tencereyi ocağa iter.", yalniz.replace(/A waist-up.*/, "A close-up of the face, 50mm lens, eye-level."))])
+  for (const p of [film("Demirci tencereyi ocağa iter."), film(undefined), film("Demirci ve torunu tencereyi ocağa iter.", yalniz.replace("He pushes", "He and the grandson push")), film("Demirci ve torunu tencereyi ocağa iter.", "He stares at the glowing forge, jaw tight, shoulders rising with each breath. A close-up of the face, 50mm lens, eye-level.")])
     assert.ok(!p.kusurlar.includes(KUSUR), p.kusurlar.join());
 });
 

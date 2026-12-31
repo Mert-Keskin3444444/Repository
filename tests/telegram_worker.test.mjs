@@ -2155,7 +2155,7 @@ test("prompt model sınırını aşmaz: ayrıntılardan tam cümle düşer; eyle
   // Kamera hiç yazılmamışsa hazır bir hareket eklenir ve o da sınıra sığar.
   const ikinci = b.kuyruk()[0].sahne_promptlari[1];
   assert.ok(ikinci.length <= 1600 && ikinci.length > 1400, String(ikinci.length));
-  assert.match(ikinci, /rolls down the hill\. .*A close-up shot pushes in.* Real live-action thriller/);
+  assert.match(ikinci, /rolls down the hill\. .*Medium wide tracking shot from the side, moving beside it at walking speed, eye-level\. Real live-action thriller/);
 });
 
 test("07vl8b6t: ilk karede donan şimşek promptlardan çıkarılır, eylem ve şimşekle ilgisiz sözler kalır", async () => {
@@ -2191,11 +2191,11 @@ test("kamera cümlesi doğru tanınır: elde taşınan fener ve fışkıran su k
     cumleler.forEach((x, i) => { p.sahneler[i].prompt = p.sahneler[i].prompt + x; });
     const b = kur({ groq: () => p });
     await b.dokun("/uret kapı");
-    return b.kuyruk()[0].sahne_promptlari.map((x) => /from a three-quarter front angle|close-up shot/i.test(x) ? "sıradaki" : /tracking shot moves back in front/.test(x) ? "önden" : "");
+    return b.kuyruk()[0].sahne_promptlari.map((x) => /Full-body tracking shot moving back in front/.test(x) ? "önden" : /gentle push-in, the whole (?:head|face)|moving (?:back in front of|beside) it at \w+ speed/.test(x) ? "işe göre" : "");
   };
-  assert.deepEqual(await eklenen(["It swings a handheld lantern.", "Water shot out of the wall as it ran.", "A fast tracking move follows it."]), ["sıradaki", "sıradaki", ""]);
+  assert.deepEqual(await eklenen(["It swings a handheld lantern.", "Water shot out of the wall as it ran.", "A fast tracking move follows it."]), ["işe göre", "işe göre", ""]);
   // Kameraya doğru koşmak ve elindeki kamera eylemdir: sahne çekim ölçeksiz kalmasın.
-  assert.deepEqual(await eklenen(["It sprints straight toward the camera.", "It lifts its old brass camera.", "Behind it the camera glides over the water."]), ["önden", "sıradaki", ""]);
+  assert.deepEqual(await eklenen(["It sprints straight toward the camera.", "It lifts its old brass camera.", "Behind it the camera glides over the water."]), ["önden", "işe göre", ""]);
 });
 
 test("gerçekçi oyunculuk: kameraya bakış ve hiç yakın çekim olmaması yeniden yazdırılır, sahne sahne ölçek istenir", async () => {
