@@ -1310,10 +1310,10 @@ def test_otuzlu_kirkli_kahraman_elliyi_gecmis_gorunmez(tarif, var):
 
 _ORTULU = """He pulls up his hood.|She pulls the hood over her eyes.|His eyes glow under the hood.|He buries his face in the scarf.|The snow covers him completely.|He covers her with a blanket.
 She covers her mouth with her hand.|He is covered in mud.|His face is half hidden by the scarf.|She hides behind the barrel.|The man quietly hides under the table.|He stays hidden behind the curtain.
-He stands in silhouette against the fire.|Her dark silhouette fills the doorway.|He takes cover behind the wall.|Covered in ash, he crawls out.|He lies buried in snow.|She pulls the covers up.
+He stands in silhouette against the fire.|Her dark silhouette fills the doorway.|The silhouette of the man stands on the hill.|He takes cover behind the wall.|Covered in ash, he crawls out.|He lies buried in snow.|She pulls the covers up.
 The dust covers her hair.|A shot of the man from high above.|Seen from far above, he runs.|Years later, the man sits by the fire."""
 _ACIKTA = """Sparkling grains cover the sugar near his hands.|He leans on the hood of the taxi.|He slams the hood shut.|He climbs onto the truck's hood.|A hidden panel slides open.|A thin veil of mist swirls.
-The rushing water hides his legs.|The water hides its lower body.|A dark silhouette is in the foreground.|The city silhouette glows.|Dim blue light filters from far above.|Rain drips from far above.
+The rushing water hides his legs.|The water hides its lower body.|A dark silhouette is in the foreground.|The city silhouette glows.|The dark silhouette of the train emerges from the mist.|The silhouette of a tall pine tree stands behind him.|Dim blue light filters from far above.|Rain drips from far above.
 The iron bars are covered in frost.|He opens the canvas cover.|He covers the pot with a lid.|He buries the box in the sand.|Old tool marks cover the timber.|He closes the book cover.
 The map is hidden under the stone.|He buries his hands in his pockets.|Snow covers the street."""
 
@@ -2345,3 +2345,12 @@ def test_kayigi_iten_kisi_kayigin_icinde_mi():
     assert d.sahne_sorulari(oglan, olay, dede, "", "", "the farmer, a man of forty with a black mustache, wearing a green vest.").count(soru) == 1
     assert d.onarim_metni(oglan, soru) == ""                                       # yerinde düzeltilmez, baştan çizilir
     assert soru not in d.sahne_sorulari(oglan, "He stands in the boat and waves. Medium shot.")
+
+
+@pytest.mark.parametrize("cumle, sayilir", [
+    ("The dark silhouette of the train emerges from the mist in the background.", True), ("The silhouette of a tall pine tree stands behind him.", True),
+    ("The silhouette of a man stands on the platform.", False), ("A silhouette waits on the platform.", False)])
+def test_esyanin_karaltisi_ikinci_kisi_degildir(cumle, sayilir):
+    """Çanakkale provası (31 Aralık): trenin karaltısı yüzünden trene koşan çocuğun kaç kişi, kaç el, çocuk mu yetişkin mi olduğu hiç sorulmuyordu."""
+    turler = {t for t, *_ in d.sahne_sorulari(f"A boy of ten with dark hair, wearing a grey coat. {DUNYA}.", f"He runs toward the platform. {cumle} Medium wide shot.")}
+    assert ({"kisi", "cocuk"} <= turler) is sayilir

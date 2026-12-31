@@ -133,13 +133,16 @@ _BASKA_CANLI = (r"another|others|each other|twins?|doubles?|rivals?|mates?|compa
 _ORTULEN = (r"(?:(?:him|her|it|them)(?:sel(?:f|ves))?(?=[.,;]|$|\s+(?:up|with|in|under|beneath|from|whole|completely|entirely|behind)\b)|"
             r"(?:his|her|its|their|the (?:man|woman|boy|girl|child)['’]s)\s+(?:(?!lower\b)[\w-]+\s+){0,2}?(?:faces?|heads?|hair|bod(?:y|ies)|eyes?|mouths?|noses?|ears?|chests?|shoulders?|"
             r"coats?|jackets?|clothes|shirts?|dress)\b)")
+# "The dark silhouette of the train emerges from the mist" (Çanakkale provası, 31 Aralık): trenin, dağın karaltısı ne kahramanı gizler ne de ikinci bir kişidir
+_SEYIN = (r"(?: [\w-]+){0,2} (?:city|town|skyline|village|trains?|locomotive|carriages?|ships?|boats?|cars?|trucks?|planes?|towers?|castles?|buildings?|houses?|bridge|lighthouse|church|mosque|"
+          r"minarets?|temple|ruins|factory|cranes?|mountains?|peaks?|hills?|ridge|cliffs?|trees?|forest|pines?|branch(?:es)?|machine|gate|fence)\b")
 _KISISI = r"(?:he|she|it|they|man|woman|boy|girl|child|faces?|heads?|hair|bod(?:y|ies)|chests?|shoulders?|coats?|jackets?|clothes|shirt|dress)"
 _GORUNMEZ = re.compile(r"\b(?:(?<!car )(?<!van )(?<!taxi )(?<!truck )(?<!['’]s )(?<!on the )(?<!onto the )(?<!against the )(?<!across the )(?<!off the )(?<!opens the )(?<!closes the )(?<!slams the )"
                        r"hood(?!\s+of\b)|helmet|visor|mask|veil(?!s?\s+of\b)|blanket|towel|"
                        rf"(?:cover|hid|bur)(?:s|es|ies|ed|ied|e|den|ing|ying)?\s+{_ORTULEN}|(?:takes?|taking|ducks? for|dives? for|runs? for) cover|(?:the|his|her) covers|"
                        rf"{_KISISI}\s+(?:(?:is|are|was|now|still|half|partly|partially|completely|fully|almost|remains?|stays?|stands?|sits?|lies)\s+){{0,3}}(?:covered|buried|hidden)|"
                        r"(?:covered|buried) (?:from head|head to|to (?:his|her|the) (?:neck|chin|chest))|(?:(?:he|she|it|they|man|woman|boy|girl|child)\s+(?:\w+ly\s+)?)hides?\s+(?:behind|under|beneath|in|inside|among|from)|"
-                       r"silhouetted|in silhouette|as an? (?:[\w-]+ ){0,2}silhouettes?|(?:his|her|its|their|['’]s) (?:[\w-]+ ){0,2}silhouettes?|silhouettes? of (?:him|her|them|the|a)\b(?! (?:city|town|skyline))|"
+                       rf"silhouetted|in silhouette|as an? (?:[\w-]+ ){{0,2}}silhouettes?|(?:his|her|its|their|['’]s) (?:[\w-]+ ){{0,2}}silhouettes?|silhouettes? of (?:him|her|them|the|an?)\b(?!{_SEYIN})|"
                        r"years? (?:later|ago|earlier)|(?:older|younger) (?:now|than|self)|"
                        r"disguis\w*|undress\w*|chang\w+ (?:into|his|her)|(?:seen|viewed|shot|filmed|follow\w*|him|her|them) from behind|(?:turns?|with|keeps?) (?:his|her|their) backs?|(?:turns?|walks?|runs?) away|"
                        r"(?:his|her|their) backs? (?:turned )?(?:to|toward|towards) (?:the )?(?:camera|viewer|us)|face[- ]down|pitch[- ]black|(?:total|complete) darkness|"
@@ -258,7 +261,7 @@ _KISI_DEGIL = (r"(?!(?:guide|judge|guard|coach|host|witness|recruit|suspect|mars
                r"guard[- ]?rails?|couple of|general (?:store|direction|shape|area)|kid gloves|tramps (?:through|across|over|along)|"
                r"police (?:cars?|vans?|sirens?|stations?|lights?|boats?|helicopters?|tape)|teams? of (?:horses|dogs|oxen|huskies)|fairy (?:lights?|tales?))")
 # Sahnede tarifi verilmemiş biri, insana benzeyen bir varlık, aynadaki ya da resimdeki bir yüz varsa kaç kişi görüneceği bilinmez
-_KISI_ADI = (rf"{_KISI_DEGIL}(?:(?:{_INSANLAR})s?|{_MESLEK}|strangers?|figures?|silhouettes?|neighbou?rs?|riders?|passengers?|crews?|friends?|wife|husbands?|"
+_KISI_ADI = (rf"{_KISI_DEGIL}(?:(?:{_INSANLAR})s?|{_MESLEK}|strangers?|figures?|silhouettes?(?! of (?:the|an?)\b{_SEYIN})|neighbou?rs?|riders?|passengers?|crews?|friends?|wife|husbands?|"
              r"bab(?:y|ies)|toddlers?|ghosts?|(?:his|her|its) double|clones?|saints?|angels?|superhero\w*|someone|somebody|others|two of them|"
              r"famil(?:y|ies)|couples?|teams?|gangs?|squads?|choirs?|orchestras?|infantry|police|audience|elderly|homeless|"
              r"zombies?|vampires?|mumm(?:y|ies)|wer(?:ewolf|ewolves)|genies?|mermaids?|el(?:f|ves)|dwar(?:f|ves)|fair(?:y|ies)|ogres?|trolls?|"
