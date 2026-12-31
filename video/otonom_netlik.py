@@ -788,5 +788,7 @@ def cizilir(metin: str) -> str:
     gömlek yakası, sönük fener, tarifteki noktalı virgül, ışıkta uçuşan toz, iki kişinin ve hayvanla yüz yüze gelenin yakın çekimi, kundaktaki bebeğin giysisi, ayakkabı ve rengi, hayvanın
     boynuzu ve boynundaki çan, tarife geçen renk notu, kucağa alınan çocuğun hayvanı tutan eli, çeşmenin önünde diz çöken, ağır bir şeyi iten, noktalı boy ölçüsü, "wearing" yazmayan giysi sıralaması,
     yattığı yerden kalkmayan, elindeki eşyayı bırakmayan, kucağında bir şey olan kahraman, yaşıyla anılan kahraman."""
-    metin = kundakli(sonuk_lamba(gomlek_yakasi(kuru_cukur(tozsuz(iki_yuz(hayvanla_yuz_yuze(virgullu(renk_notu(boynuzlu(takili_esya(havadaki_el(havuz_disinda(agir_is(yatan_kalir(kucakta_oturan(elinde_kalir(yasiyla_anilan(giyen(tam_boy(metin))))))))))))))))))))
-    return koyu_gri(ayak_renkli(ayakkabili(pantolonlu(genc_yuz(hayvan_izi(su_halkasi(metin)))))))
+    for kural in (tam_boy, giyen, yasiyla_anilan, elinde_kalir, kucakta_oturan, yatan_kalir, agir_is, havuz_disinda, havadaki_el, takili_esya, boynuzlu, renk_notu, virgullu,
+                  hayvanla_yuz_yuze, iki_yuz, tozsuz, kuru_cukur, gomlek_yakasi, sonuk_lamba, kundakli, su_halkasi, hayvan_izi, genc_yuz, pantolonlu, ayakkabili, ayak_renkli, koyu_gri):
+        metin = kural(metin)
+    return metin
