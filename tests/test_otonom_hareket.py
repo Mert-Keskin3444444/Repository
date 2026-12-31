@@ -395,6 +395,40 @@ def test_bakisin_yeri_klip_metninde_kalir(eylem, sahne, yalniz, beklenen):
     assert oh._bakisli(eylem, sahne or eylem, DEMIRCI, yalniz) == (beklenen or eylem)
 
 
+@pytest.mark.parametrize("eylem, beklenen", [
+    ("He lifts the grandson into his arms. His smile widens, eyes bright with relief.", "He lifts the grandson into his arms. His eyes stay on the grandson. His smile widens, eyes bright with relief."),
+    ("He feeds the small white goat.", "He feeds the small white goat. His eyes stay on the goat."),
+    ("He runs from the goat, eyes wide with fear.", None),
+    ("He holds the goat’s rope.", None),
+    ("He lifts the grandson and looks up at the sky.", None),
+    ("He holds the grandson. His eyes brighten at the sight of the sea.", None)])
+def test_kucagina_aldigina_bakar(eylem, beklenen):
+    """"Eyes bright with relief" bakışın yeri değildir: torununu kucağına alan adam son üç saniye kameraya gülümsedi (31 Aralık, bipddbg3)."""
+    assert oh._bakisli(eylem, eylem, DEMIRCI, False, ["boy", "grandson", "goat"]) == (beklenen or eylem)
+
+
+@pytest.mark.parametrize("yer, olay, kalan", [
+    ("The wooden plank lies across the gap, its rough brown surface gleaming in the light. The walls crumble.", "He steadies the rough plank, both hands gripping its ends as he pushes it into place.", "The walls crumble."),
+    ("The wooden plank lies across the gap.", "He steadies the plank as the goat steps onto it.", None),
+    ("The wooden plank lies across the gap.", "He lifts the heavy lantern above the plank.", None),
+    ("The iron door stands at the end of the hall.", "He pushes the iron door.", None),
+    ("The stone bridge spans the gorge; a river runs below.", "He carries the boy across the stone bridge.", None),
+    ("A ladder leans against the wall; the roof is torn open.", "She sets the ladder upright and climbs.", "The roof is torn open.")])
+def test_yerine_koyulan_esya_yerde_bir_daha_yazilmaz(yer, olay, kalan):
+    """Yer tarifinde kalas çukurun üstünde, olayda adamın elindeydi: klipte iki kalas çıktı (31 Aralık, bipddbg3)."""
+    assert oh.yerine_koyulan(yer, olay) == (yer if kalan is None else kalan)
+
+
+@pytest.mark.parametrize("yer, yonsuz, beklenen", [
+    ("The goal, a safe crossing, lies on the left, the crumbling stone walls stand on the right.", True, "The crumbling stone walls."),
+    ("The goal, a safe crossing, lies on the left, the crumbling stone walls stand on the right.", False, "The crumbling stone walls stand on the right."),
+    ("The goal, the old lighthouse, lies on the left, the sea on the right.", True, "The old lighthouse, the sea."),
+    ("The goal, the old lighthouse, lies on the left, the sea on the right.", False, "The old lighthouse lies on the left, the sea on the right.")])
+def test_hedef_sozu_yerde_esyasiyla_yazilir(yer, yonsuz, beklenen):
+    """"The goal, a safe crossing,, the crumbling stone walls" klip metnine öyle giriyordu (31 Aralık, bipddbg3)."""
+    assert oh._gorunum("", "", yer, tam_yer=True, yonsuz=yonsuz) == beklenen
+
+
 def test_konusan_kisinin_bakisi_yazilmaz():
     x = DEMIRCI + " A stone forge with a dirt floor. He pours the oil into the lamp. Medium shot at eye level." + SON
     y = DEMIRCI + " A stone forge with a dirt floor. He walks to the door. Medium shot at eye level." + SON
