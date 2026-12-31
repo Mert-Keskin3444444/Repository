@@ -813,14 +813,71 @@ def tirmanan(metin: str) -> str:
     return "|||".join(map(sahne, metin.split("|||"))) if _GERI_YURUYEN.search(metin) else metin
 
 
+# "The peregrine falcon dives ... The wind from the falcon's passage stirs the mustard yellow scarf around his neck" (198. deneme, 1 Ocak): "his" kuşun sanıldı, atkı bir de şahinin
+# boynuna takıldı. Hayvanı anlatan cümlenin ardından, kişi yeniden anılana kadar giysi ve omuz onun adıyla yazılır.
+_KAHRAMANI_INSAN = re.compile(r"^\s*(?:(?:A|An|The)\s+)?(?:[\w'’-]+\s+){0,5}?(man|woman|boy|girl)\b(?!['’]s)", re.I)
+_HAYVANI_ANLATAN = re.compile(rf"^(?:The|An?|His|Her)\s+(?:(?!(?:man|woman|boy|girl|child|of|in|on|with|from)\b)[\w-]+\s+){{0,3}}?(?:{_YUZLU_HAYVAN}|hawk|gull|seagull|crow|raven|pigeon|dove|swan|stork|bird|bull|ox|calf|"
+                          r"donkey|duck|goose|rooster|hen)(?!['’]s?\s)\b", re.I)
+_KISIYI_ANAN = re.compile(r"^(?:(?:[A-Z][\w'’-]*\s+){0,2}?(?:He|She|They|I|You)|(?:The|A|An|His|Her)\s+(?:[\w-]+\s+){0,3}?(?:man|woman|boy|girl|child|character))\b")
+_INSANIN = re.compile(r"\b(?P<z>his|her)(?=\s+(?:(?!(?:and|or|as|the|of|in|on|with|its|own)\b)[\w-]+\s+){0,3}?(?P<ne>neck|shoulders?|jaw|cheeks?|forehead|sleeves?|scarf|coat|jacket|shirt|sweater|dress|"
+                      r"cloak|parka|vest|apron|trousers|hat|cap|gloves?|boots?|lap|palms?|fingers?|fingertips|wrists?)\b)", re.I)
+_IKINCI_KISI_VAR = re.compile(r"\b(?:Second|Third) character:\s*(?:the|his|her)\s+(?:[\w'’-]+\s+){0,3}?(?:man|woman|boy|girl|child|baby|grand\w+|mother|father|son|daughter|friend|brother|sister)\b", re.I)
+
+
+def hayvandan_sonra(metin: str) -> str:
+    """"The falcon dives. The wind stirs the scarf around his neck." -> "... around the man's neck." """
+    kim = _KAHRAMANI_INSAN.search(metin)
+    if not kim or _IKINCI_KISI_VAR.search(metin):
+        return metin
+    onunki = " ".join(re.findall(r"\b(?:Second|Third) character:[^.!?|]*", metin, re.I)).lower()       # atkısı olan köpeğin atkısı kişiye geçmez
+    ad, onun = kim[1].lower(), {"man": "his", "boy": "his"}.get(kim[1].lower(), "her")
+
+    def sahne(x: str) -> str:
+        c, hayvan = re.split(r"((?<=[.!?])\s+)", x), False
+        for i in range(0, len(c), 2):
+            if hayvan and not _KISIYI_ANAN.match(c[i]) and not _HAYVANI_ANLATAN.match(c[i]):
+                c[i] = _INSANIN.sub(lambda m: f"{'T' if m[0][0].isupper() else 't'}he {ad}'s" if m["z"].lower() == onun and m["ne"].lower() not in onunki else m[0], c[i])
+            hayvan = bool(_HAYVANI_ANLATAN.match(c[i])) or hayvan and not _KISIYI_ANAN.match(c[i])
+        return "".join(c)
+
+    return "|||".join(map(sahne, metin.split("|||")))
+
+
+# "The glass of water lies on the left, a wooden desk stands on the right. ... The glass of water sits on the dark oak desk" (196. deneme, 1 Ocak): bardak hem yerde hem masada
+# yazılınca çocuğun dizine gelen bir bardak döşemede duruyordu. Üstünde durduğu eşya yan yana yazılmışsa ikisi tek yerde anılır.
+_YAN_YANA = re.compile(r"(?P<a>\b(?:The|An?)\s+(?P<ad>[^.,;|]{2,60}?))\s+(?:lies|stands|sits|rests|is)\s+on\s+the\s+(?P<bir>left|right),\s+(?:and\s+)?(?P<b>(?:the|an?)\s+(?:[\w'’-]+\s+){0,4}?(?P<zemin>[\w-]+))\s+"
+                       r"(?:lies|stands|sits|rests|is)\s+on\s+the\s+(?P<iki>left|right)(?=[.;])", re.I)
+
+
+def ustunde_duran(metin: str) -> str:
+    """Masanın üstünde duran bardak dünyada da masanın üstündedir, yanında yerde değil."""
+    def bir(m: re.Match) -> str:
+        ust, alt = (m["ad"].strip(), m["zemin"])
+        if not re.search(rf"\b{re.escape(ust)}\s+(?:\w+ly\s+)?(?:sits|stands|rests|lies|is)\s+(?:\w+ly\s+)?(?:on|atop|on\s+top\s+of)\s+(?:the|an?|his|her)\s+(?:[\w-]+\s+){{0,3}}?{re.escape(alt)}\b", metin.replace(m[0], " "), re.I):
+            return m[0]
+        return f"{m['a']} stands on {m['b'][0].lower()}{m['b'][1:]} on the {m['iki'].lower()}"
+
+    return _YAN_YANA.sub(bir, metin)
+
+
+# "A clear cylindrical glass filled with water and a few drops of thick white milk" (196. deneme, 1 Ocak): bardak ağzına kadar süt çizildi. Damlası atılan şey suda ince bir bulut olarak yazılır.
+_DAMLALI = re.compile(r"\b(?:filled\s+with|full\s+of|containing|of|holding)\s+(?:(?:clear|clean|plain|pure|cold)\s+)?water\s+(?:and|with)\s+(?:a\s+few|a\s+couple\s+of|some|several|two|three|a\s+single|one)\s+"
+                      r"(?:(?:small|tiny)\s+)?drops?\s+of\s+(?P<ne>(?:[\w-]+\s+){0,2}?(?:milk|ink|paint|dye|coloring|colouring|syrup|honey|blood))\b", re.I)
+
+
+def damlali_su(metin: str) -> str:
+    """Birkaç damla süt suyu süt yapmaz."""
+    return _DAMLALI.sub(lambda m: f"{m[0].split()[0]} {'with ' if m[0].lower().startswith('filled') else ''}clear see-through water, one thin wispy cloud of {m['ne'].replace('thick ', '')} drifting in the middle of it", metin)
+
+
 def cizilir(metin: str) -> str:
     """Sahne metni, modelin yanlış çizdiği sözler düzeltilmiş: su halkası, hayvanın izi, genç kişiyi yaşlandıran sözler, montun altı, alt giysinin rengi, kuru havuz, gömlek
     yakası, sönük fener, tarifteki noktalı virgül, ışıkta uçuşan toz, iki kişinin ve hayvanla yüz yüze gelenin yakın çekimi, kundaktaki bebeğin giysisi, ayakkabı ve
     rengi, hayvanın boynuzu ve boynundaki çan, tarife geçen renk notu, kucağa alınan çocuğun hayvanı tutan eli, çeşmenin önünde diz çöken, ağır bir şeyi iten, dik bir
     şeye tırmanan, noktalı boy ölçüsü, "wearing" yazmayan giysi sıralaması, yattığı yerden kalkmayan, elindeki eşyayı bırakmayan, kucağında bir şey olan kahraman,
-    yaşıyla anılan kahraman."""
+    yaşıyla anılan kahraman, hayvanın ardından anılan omuz ve atkı, masanın üstündeki eşyanın dünyadaki yeri, suya damlayan süt."""
     for kural in (tam_boy, giyen, yasiyla_anilan, elinde_kalir, kucakta_oturan, yatan_kalir, agir_is, tirmanan, havuz_disinda, havadaki_el, takili_esya, boynuzlu,
                   renk_notu, virgullu, hayvanla_yuz_yuze, iki_yuz, tozsuz, kuru_cukur, gomlek_yakasi, sonuk_lamba, kundakli, su_halkasi, hayvan_izi, genc_yuz,
-                  pantolonlu, ayakkabili, ayak_renkli, koyu_gri):
+                  pantolonlu, ayakkabili, ayak_renkli, koyu_gri, ustunde_duran, damlali_su, hayvandan_sonra):
         metin = kural(metin)
     return metin

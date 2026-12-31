@@ -2998,6 +2998,9 @@ _ITER = (r"(?:(?:push|press|touch|pull|turn|tuck|pocket)(?:es|s|ing)?|(?:strok|w
          r"(?:rubs?|rubbing|cleans|cleaning|sets|setting|drops?|dropping|lowers?|lowering|tugs?|tugging|drags?|dragging))")
 _ELINDE = r"(?:in|between|from|inside)\s+(?:(?:his|her|its|both|one|the)\s+)+(?:[\w-]+\s+){0,2}(?:hands?|arms?|fists?|palms?|fingers|jaws|mouth|beak|teeth|paws?|claws|talons|grip|grasp)\b"
 _ACAR = r"(?:open|unfold|unroll)(?:s|ing)?"  # sandık, kutu açılınca yerinde kalır
+# "She kneads the bread dough on the wooden table" (201. deneme, 1 Ocak): yoğrulan hamur ana karede arkadaki masada da durdu, ilk sahnede iki hamur çizildi. İki elle işlenen eşya elde tutulan gibidir.
+_ELDE_ISLER = (r"(?:(?:knead|mend|knit|braid|mold|mould|sew|stitch|embroider|fold|peel|whittle|weave|knot|untie|tie|polish|darn|crochet|carve|shape|shake|wrap|haul|hug|spread|play)(?:e?s)?|"
+               r"(?:knead|mend|knitt|braid|mold|mould|sew|stitch|embroider|fold|peel|whittl|weav|knott|unty|ty|polish|darn|crochet|carv|shap|shak|wrapp|haul|hugg|spread|play)ing)")
 _ACILAN = {"umbrella", "parasol", "fan", "letter", "envelope", "note", "map", "scroll", "locket", "book", "diary", "notebook", "newspaper"}
 _GIYILI = re.compile(r"\b(?:around|on|over|across|in)\s+(?:his|her|its|their)\s+(?:neck|fingers?|wrists?|head|back|shoulders?|chest|waist|ears?|hair|feet)\b", re.I)
 # Elle tutulur ama yerinden oynamaz; büyük eşya da taşınmaz
@@ -3023,7 +3026,7 @@ def _sabit_esya(nesne: str) -> bool:
 def _ele_alinir(nesne: str, ozel: list[str], alir: str) -> bool:
     """Sahnelerin birinde kahraman eşyayı eline alıyor mu ya da ona alir fiillerinden biriyle dokunuyor mu?"""
     ad = re.escape(_adi(nesne))
-    return any(re.search(rf"\b{alir}\s+(?:(?!(?:and|while|as|with|near|beside|towards?|to|at|on|over|past|under|behind|from|into|in|inside|through|across|against|before|after|until|when|then)\b)[\w'-]+\s+){{0,6}}{ad}\b(?!-)|\b{ad}\b[^.;]{{0,40}}?\s{_ELINDE}", c, re.I)
+    return any(re.search(rf"\b{alir}\s+(?:(?!(?:and|while|as|with|near|beside|towards?|to|at|on|over|past|under|behind|from|into|in|inside|through|across|against|around|before|after|until|when|then)\b)[\w'-]+\s+){{0,6}}{ad}\b(?!-)|\b{ad}\b[^.;]{{0,40}}?\s{_ELINDE}", c, re.I)
                for o in ozel for c in olaylar(o))
 
 
@@ -3043,7 +3046,7 @@ def elde_tasinir(bas: str, ozel: list[str], nesne: str) -> bool:
     kendi = re.sub(rf"\b{re.escape(_adi(nesne) or '-')}[\s-]+(?={re.escape(_ad(bas) or '-')}\b)", "", " ".join(c for c in ortak if c not in dunya), flags=re.I)
     if not nesne or not bas or _gecer(nesne, kendi) or _sabit_esya(nesne) or _GIYILI.search(nesne) or re.search(r"\b(?:embedded|mounted|fixed|bolted|growing|carved)\s+(?:in|into|on|to|from)\b", nesne, re.I):
         return False
-    return _ele_alinir(nesne, ozel, f"(?:{_ELINE_ALIR}|{_ACAR})" if _adi(nesne) in _ACILAN else _ELINE_ALIR)
+    return _ele_alinir(nesne, ozel, f"(?:{_ELINE_ALIR}|{_ELDE_ISLER}{f'|{_ACAR}' if _adi(nesne) in _ACILAN else ''})")
 
 
 # "The hanging stone, ... dangling from the bridge's central arch": taşın portresi ipte asılı çizildi, onu eline alan adamın karelerinde ip ve
