@@ -772,6 +772,9 @@ test("sözlerin genç dediği kahraman kırkına yakın çizilmez, dev kumaşa k
   // Genç olan başkasıysa, sözler genç demiyorsa, saçı kırsa ya da otuzlarının başındaysa yaşı değişmez.
   for (const k of ["Genç kızın dedesi", "genç çırağın yaşlı ustası", "yorgun terzi", "yaşlı usta ve genç çırağı", "orta yaşlı, genç ruhlu adam", "", "genç kızını arayan baba", "genç eşini kaybeden adam", "genç oğlunu bekleyen anne", "genç köpeğini arayan adam", "genç sporcuyu çalıştıran antrenör", "en genç torununu taşıyan dede", "genç kalmak isteyen kadın", "genç sanılan kaptan", "bir zamanlar genç olan boksör"]) assert.match(yaz(k), /in his late 30s, lean build, weathered face/, k);
   assert.match(yaz("genç terzi", { karakter: TERZI.replace("short dark hair", "short grey hair") }), /in his late 30s/);
+  // 199. deneme: "Genç saat ustası" kırlaşan şakaklı bir adamdı.
+  for (const k of ["Genç saat ustası", "genç köy öğretmeni", "genç balık satıcısı"]) assert.match(yaz(k, { karakter: TERZI.replace("short dark hair", "short dark hair with slight graying at temples") }), /in his mid 20s[^.]*short dark hair(?=,)/, k);
+  assert.match(yaz("genç kızın ustası"), /in his late 30s/);
   assert.match(yaz("genç terzi", { karakter: TERZI.replace("late 30s", "early 30s") }), /in his early 30s, lean build, weathered face/);
   assert.match(yaz("genç terzi"), /a colossal, billowing sheet of lavender silk, incredibly lightweight, catching the wind/);
   assert.match(yaz("genç terzi", { nesne: { ad: "the massive silk fabric", tarif: "a thin sheet of lavender silk, arm-long and light, with frayed edges" } }), /lavender silk, light, with frayed edges/);
@@ -1250,4 +1253,13 @@ test("ana eşya sahnede anlatılıyorsa yüz çekiminde kesilmez; sürünenin ka
   for (const x of ["He stares into the rain, eyes wide", "He freezes, eyes fixed on the silver necklace"]) assert.match(orta(x, KOLYE), /Close-up of the face/, x);
   assert.match(orta("He crawls forward on the cold stones, eyes wide", null), /at crawling speed/);
   assert.match(orta("He walks forward along the cold stones, eyes wide", null), /at walking speed/);
+});
+
+test("kameraya gelen kuşsa kamera koşan kahramanınki olmaz (198. deneme, dünyanın en hızlı hayvanı)", () => {
+  const ADAM = "A man in his mid 20s, lean build, hazel eyes, short dark hair, wearing a long olive canvas jacket, dark brown cotton trousers and tan leather boots";
+  const yaz = (prompt) => olc(paket({ karakter: ADAM }, { prompt }), "doga", "Tepede bir gözlemci gökyüzünü izler").metin;
+  const kus = yaz("He watches the descent, shoulders dropping. The peregrine falcon dives straight toward the camera, wings tucked tightly. Dust drifts past his shoulder. The vast sky fills the background");
+  assert.match(kus, /the peregrine falcon large in the foreground and him behind it, both whole in the frame/);
+  assert.doesNotMatch(kus, /running speed/);
+  assert.match(yaz("He runs straight toward the camera, breathing hard. Dust rises behind him. The vast sky fills the background"), /moving back in front of him at running speed/);
 });
