@@ -3649,7 +3649,7 @@ def iki_kisilik(bas: str, ozel: str, ikinci: str, yakin: bool, ucuncu: str = "")
     # Keşişin "wool habit"i tanınmayınca cümle bütünüyle düştü, halatı çeken üç kişiden torun hiç çizilmedi (31 Aralık): giysi yazılamıyorsa kişiler yine sayılır.
     ucu_de, giysisiz = bool(ucuncu) and _insan(ucuncu) == 1, degisen or not biz or not onun
     sayilir = giysisiz or ucu_de and not digeri
-    if giysisiz and not (ucu_de or ucuncu and gercek_beden(ucuncu)):
+    if giysisiz and ucuncu and not (ucu_de or gercek_beden(ucuncu)):
         return ""
     a, b = adindan_cinsi(bas), adindan_cinsi(ikinci)
 
@@ -3670,10 +3670,12 @@ def iki_kisilik(bas: str, ozel: str, ikinci: str, yakin: bool, ucuncu: str = "")
         kac = "Three people" if ucu_de else "Two people"
         kimler = f"{kac}, {_sirala(adet)}," if all(cins) and len(adet) > 1 else adet[0].capitalize() if all(cins) else kac
         if sayilir:
-            return UC_KISI_SAY.format(kimler, *uclu) if ucu_de else f"{kimler} and one real living {_ad(ucuncu)} act in this shot."
+            return "" if not all(cins) else UC_KISI_SAY.format(kimler, *uclu) if ucu_de else f"{kimler} and one real living {_ad(ucuncu)} act in this shot."
         return UC_KISILIK.format(kimler, *uclu) if ucu_de else IKI_KISI_VE_HAYVAN.format(kimler, _ad(ucuncu), *uclu) if gercek_beden(ucuncu) else ""
     # "A nurse of thirty": cinsi yazılmayan kişi de ötekinin giysisini giymesin
     kim = "Two people" if not a or not b else f"Two {'women' if a == 'woman' else 'men' if a == 'man' else a + 's'}" if a == b else f"A {a} and a {b}"
+    if sayilir:
+        return f"{kim} act in this shot: {adi(bas)} and {adi(ikinci)}." if a and b else ""
     onlarin = {(True, True): "his", (False, False): "her"}.get((a in ("man", "boy"), b in ("man", "boy")), "their") if a and b else "their"
     return IKI_KISILIK.format(kim, onlarin, adi(bas), _basi(bas), _sirala(biz), adi(ikinci), _basi(ikinci), _sirala(onun))
 

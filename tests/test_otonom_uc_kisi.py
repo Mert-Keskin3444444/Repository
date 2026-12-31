@@ -34,12 +34,13 @@ def test_giysi_yazilamasa_da_kisiler_sayilir(ikinci, ucuncu, olay):
     assert k.iki_kisilik(USTA, olay, ikinci, False, ucuncu) == SAY
 
 
-def test_iki_kisi_ve_hayvan_da_sayilir():
+def test_iki_kisi_de_hayvanla_birlikte_de_sayilir():
     kopek = "the dog, a large shaggy white sheepdog with a red cloth collar."
     assert k.iki_kisilik(USTA, HALAT, "the grandson, a boy of ten.", False, kopek) == "Two people, one man and one boy, and one real living dog act in this shot."
-    # Canlı olmayan üçüncü ve yalnız iki kişi: eskisi gibi, giysi yoksa cümle yazılmaz
+    assert k.iki_kisilik(USTA, HALAT, "the grandson, a boy of ten.", False) == "A man and a boy act in this shot: the bell maker and the grandson."
+    # Canlı olmayan üçüncü, tarifi anlaşılmayan kahraman: cümle yazılmaz
     assert k.iki_kisilik(USTA, HALAT, "the grandson, a boy of ten.", False, "the drone, a small round white machine.") == ""
-    assert k.iki_kisilik(USTA, HALAT, "the grandson, a boy of ten.", False) == ""
+    assert k.iki_kisilik("The bell maker kneels beside the bell.", HALAT, "the grandson, a boy of ten.", False) == ""
 
 
 def test_aliskanlik_giysi_sayilmaz():
