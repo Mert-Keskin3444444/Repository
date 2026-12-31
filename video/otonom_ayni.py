@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import re
 
-from otonom_kareler import (AYRINTI, GIYDI, GIYDIGI, IKINCI, KAMERA, NESNE, UCUNCU, _BASLIK_ADI, _CIKARIR, _KAMERAYA, ONSUZ, _ad, _cumleler, _kadraj_no, _ozel_ad, cikardigi, giysi_sozu,
+from otonom_kareler import (AYRINTI, GIYDI, GIYDIGI, IKINCI, KAMERA, NESNE, UCUNCU, _BASLIK_ADI, _CIKARIR, _KAMERAYA, ONSUZ, _ad, _ad_obegi, _cumleler, _kadraj_no, _ozel_ad, cikardigi, giysi_sozu,
                             ikinci_ayir, nesne_ayir, tek_olcek, ucuncu_ayir, yerlere_ayir)
 
 _VERIR = r"\b(?:wrap|drap|put|plac|lay|throw|slip|set|pull|tuck|tug|fasten|button|settl)\w*\s+(?:{giysi})\s+(?:[\w-]+\s+)?(?:around|over|on|onto|about|across)\s+(?P<kime>[^,.;]+)"
@@ -68,7 +68,14 @@ def _notsuz(sahne: str) -> str:
 
 
 def giysi_hafizasi(prompt: str) -> str:
-    """Bütün senaryonun metni (sahneler " ||| " ile ayrık), giysi değişimleri sonraki sahnelere taşınmış. İkinci kez çağrılınca bir şey değişmez."""
+    """Bütün senaryonun metni (sahneler " ||| " ile ayrık), kişileri ve giysileri sahneden sahneye tutarlı: önce sahne_hafizasi, sonra giysi değişimleri.
+
+    Üretim, tek sahne yenileme ve onarım bu tek adı çağırır. İkinci kez çağrılınca bir şey değişmez."""
+    return _giysiler(sahne_hafizasi(prompt))
+
+
+def _giysiler(prompt: str) -> str:
+    """Bir sahnede çıkan ya da verilen giysi sonraki sahnelerde de öyle kalır."""
     sahneler = [s.strip() for s in prompt.split("|||") if s.strip()]
     if len(sahneler) < 3 and not (len(sahneler) == 2 and _CIKARIR.search(sahneler[0])):
         return prompt
@@ -117,7 +124,8 @@ _BAGLAR = r"[\s,;]*(?:\b(?:and|while|as|then|but)\b\s*)?(?:\b(?:he|she|they|it)\
 
 def _anilanlar(kisi: str) -> str:
     adlar = "|".join(re.escape(x) for x in sorted({_ad(kisi), *_ozel_ad(kisi)} - {""}, key=len, reverse=True))
-    return rf"(?:(?:the|his|her|their|little|young|old)\s+){{0,2}}(?:{adlar})\b"
+    sifatlar = "|".join(re.escape(x) for x in sorted({"the", "his", "her", "their", "little", "young", "old", *re.findall(r"[\w-]+", _ad_obegi(kisi).lower())}))
+    return rf"(?:(?:{sifatlar})\s+){{0,4}}(?:{adlar})\b"
 
 
 def _yalniz_anilir(cumleler: list[str], kisi: str) -> dict[str, str]:
@@ -128,6 +136,8 @@ def _yalniz_anilir(cumleler: list[str], kisi: str) -> dict[str, str]:
     for c in cumleler:
         if not adi.search(c):
             continue
+        if re.search(r"\b(?:beside|next\s+to|near|behind|against|with)\s+(?:him|her|them)\b", c, re.I):
+            return {}               # "He hears the boy laughing beside him"
         m = anar.search(c)
         if m and not adi.search(c[:m.start()] + " " + c[m.end():]):
             bas = re.sub(_BAGLAR, "", c[:m.start()], flags=re.I)
@@ -211,10 +221,10 @@ def kayisi_belli(metin: str) -> str:
     return _KAYIS.sub(lambda m: f"{m['bas']}{m['kayis']} running diagonally over the outside of {m['kim']} clothes from the left shoulder down to the right hip", metin)
 
 
-def sahne_hafizasi(prompt: str, kayis: bool = True) -> str:
-    """Bütün senaryonun metni: çapraz kayış tek biçimde, yalnız anılan kişi sahneden çıkmış, görülen el karede. İkinci kez çağrılınca bir şey değişmez.
-
-    kayis: False eski kurallarla çizilmiş videonun tek sahnesi yenilenirken; öteki sahnelerin kayışı eski tarifiyle duruyor."""
+def sahne_hafizasi(prompt: str) -> str:
+    """Bütün senaryonun metni: çapraz kayış tek biçimde, yalnız anılan kişi sahneden çıkmış, görülen el karede."""
     eski = [s.strip() for s in prompt.split("|||") if s.strip()]
-    sahneler = uzanan_el(sahnede_olmayan([kayisi_belli(s) for s in eski] if kayis else eski)) if len(eski) > 1 else [kayisi_belli(s) if kayis else s for s in eski]
+    sahneler = [kayisi_belli(s) for s in eski]
+    if len(sahneler) > 1:
+        sahneler = uzanan_el(sahnede_olmayan(sahneler))
     return " ||| ".join(sahneler) if sahneler != eski else prompt

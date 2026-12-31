@@ -185,7 +185,7 @@ def test_yalniz_anilan_kisi_sahneye_girmez(is_, kalan):
 
 @pytest.mark.parametrize("is_", [
     "He calls for Mira. Mira runs to him.", "He looks for the girl. She hides behind the door.", "Mira is trapped under the beam. He lifts the beam.", "He looks for Mira under the table and she giggles.",
-    "He hears a faint cry. Mira's small hand clutches his wrist.", "He holds a photo of Mira. He wipes the dust from it.", "He thinks of Mira.", "He and Mira climb the ladder."])
+    "He hears a faint cry. Mira's small hand clutches his wrist.", "He holds a photo of Mira. He wipes the dust from it.", "He thinks of Mira.", "He and Mira climb the ladder.", "He lifts the axe. He hears Mira giggling beside him."])
 def test_sahnedeki_kisi_kalir(is_):
     assert isi(a.sahne_hafizasi(baba((True, is_)))) == f"{KIZ} {is_}"
 
@@ -218,7 +218,6 @@ def test_ikinci_kisi_yaziliysa_eli_ayri_yazilmaz():
 def test_capraz_kayisin_iki_ucu_butun_sahnelerde_ayni_yazilir():
     f = a.sahne_hafizasi(baba((False, "He lifts the axe.")))
     assert [s.count(KAYISLI) for s in f.split(" ||| ")] == [1, 1] and "across his chest" not in f
-    assert a.sahne_hafizasi(baba((False, "He lifts the axe.")), kayis=False) == baba((False, "He lifts the axe."))
 
 
 @pytest.mark.parametrize("tarif", [
@@ -228,5 +227,7 @@ def test_hareket_hayvan_ve_ciplak_gogus_kayisina_dokunulmaz(tarif):
     assert a.kayisi_belli(tarif) == tarif
 
 
-def test_uretim_ve_yeniden_cizim_bu_kurallari_kullanir():
-    assert all("giysi_hafizasi(" in (y := (VIDEO_ROOT / x).read_text(encoding="utf-8")) and "sahne_hafizasi(" in y for x in ("otonom_uretim.py", "otonom_yeniden.py"))
+def test_uretimin_cagirdigi_giysi_hafizasi_bu_kurallari_da_uygular():
+    f = a.giysi_hafizasi(film("He kneels in the snow. He thinks of the lost boy.", VERIR, "The lost boy smiles."))
+    assert COCUK not in f.split(" ||| ")[0] and "thinks of" not in f and ekler(f) == [[], [], [MONTSUZ, SARILI]]
+    assert a.giysi_hafizasi(f) == f
