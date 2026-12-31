@@ -36,12 +36,20 @@ def prompt(eylem, yer=LIMAN, kahraman=KAHRAMAN):
     ("He runs down the pier.", "A narrow wooden pier, stone houses behind.", "ahsap"),
     ("He walks along the beach.", "", "kum"),
     ("He runs down the stairs.", "Inside a tower with rusted iron stairs.", None),
-    ("He runs through ankle-deep water on the stone street.", "", None),
+    ("He runs through ankle-deep water on the stone street.", "", "su"),
+    ("He runs down the alley. Puddles splash under his sneakers.", "A narrow brick alley at night.", "su"),
+    ("She walks across the yard. Water splashes from her shoes at each step.", "The courtyard of an old brick school, wet paving stones.", "su"),
+    ("He wades through the knee-high water, clutching the bank card.", "A flooded marble bank hall.", "su"),
+    ("He wades through the waist-deep water.", "A flooded wooden house.", None),
+    ("Soaked to the chest, he wades through the heaving water.", "A dark pier.", None),
+    ("He runs through a muddy puddle.", "A dirt road.", None),
+    ("He walks down the street. Rain splashes on his shoes.", "A stone street.", "tas"),
+    ("He walks past a puddle.", "A stone street.", None),
     ("He runs across the wooden attic floor through the floodwater.", "", None),
     ("He walks barefoot on the marble floor.", "", None),
     ("He walks on.", "Endless white light.", None),
     ("He walks along the platform and swings the lantern. Snow crunches under his shoes.", "A small railway station.", "kar"),
-    ("He walks along the platform. Puddles splash under his boots.", "A small railway station.", None),
+    ("He walks along the platform. Puddles splash under his boots.", "A small railway station.", "su"),
     ("The boy runs along the platform.", "A snowy mountain railway station at blue dusk, a wooden waiting room.", "kar"),
     ("He runs down the corridor.", "Inside a stone castle on a snowy mountain.", "tas"),
     ("She runs down the hallway.", "A long abandoned mansion hallway at night, peeling wallpaper, a dusty wooden floor.", "ahsap"),
@@ -161,7 +169,7 @@ def test_yanindaki_hayvanin_ayaklari_insana_yazilmaz(klip):
 def test_kayitlar():
     kat = ayak._katalog()
     assert {k["dosya"] for k in kat} == {f.name for f in ayak.DIZIN.glob("*.opus")}
-    assert {k["tur"] for k in kat} <= set(ayak._MALZEME)
+    assert {k["tur"] for k in kat} <= {*ayak._MALZEME, "su"}
     assert sum(f.stat().st_size for f in ayak.DIZIN.iterdir()) < 4e5
     h = int(ayak.HUCRE_SN * SR)
     for k in kat:

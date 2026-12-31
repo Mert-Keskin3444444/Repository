@@ -42,7 +42,7 @@ alınamaz bir talep riski taşır. GM (13:14) bunu ölçümle (PDM kapalıyken A
 2. PDM klipleri ayrıca `pdm_manifest.json`'a yazılır. Repodaki ortam sesleri ayrı klasördedir; oradaki PDM
    kayıtları `video/ortam/araba.opus`, `video/ortam/ari.opus`, `video/ortam/ates.opus`, `video/ortam/gar.opus`, `video/ortam/kent.opus`, `video/ortam/saat.opus`, `video/ortam/su.opus` ve `video/ortam/sualti.opus`. Kaldırmak için dosyayı ve
    `video/ortam/katalog.json` satırını silmek yeter, sahne o ses olmadan sürer.
-   Ayak sesleri de PDM'dir: `video/ortam/ayak/` içindeki dört kayıt ve kendi `katalog.json`'ı; satırı silinen zemin sessiz kalır.
+   Ayak sesleri de PDM'dir: `video/ortam/ayak/` içindeki beş kayıt ve kendi `katalog.json`'ı; satırı silinen zemin sessiz kalır.
    Olay seslerinden (`video/ortam/olay/`) kapının çarpması, balta ve örs vuruşu, kedi, köpek, yavru kuş ve çan da PDM'dir; taş, çatlak, cam, seramik ve metal CC0'dır. Satırı silinen olay sessiz kalır.
    Kedi, köpek, yavru kuş, çan ve metal yalnız anlatıcı o sesten söz edince, sözün ardında çalar (`video/otonom_anlatilan.py`).
 3. `python tools/ses_kutuphanesi/topla.py --cikti <dizin> --pdm-temizle` tek komutla
