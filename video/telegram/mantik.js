@@ -186,27 +186,6 @@ export function buharsizNefes(paket) {
   if (!Array.isArray(p?.sahneler) || !/\binterior\b|\b(?:midday|noon|sunny|summer|desert|tropical|warm)\b/i.test(String(p.dunya || "")) || SOGUK_SOZ.test([p.dunya, ...p.sahneler.flatMap((x) => [x?.yer, x?.prompt])].join(" "))) return p;
   return { ...p, sahneler: p.sahneler.map((x) => (typeof x?.prompt === "string" ? { ...x, prompt: x.prompt.replace(NEFES_BUHARI, "$1") } : x)) };
 }
-// "...; he carries a heavy, rusted iron baseball bat" karakterin sabit tarifinde, aynı sopa bir de ana nesne satırında (31 Aralık, 84. deneme): sopa iki kez çizilir ve elden bırakıldığı
-// sahnede de elde kalır. Ana nesneyle aynı eşyaysa ve bir sahne onu zaten anıyorsa tariften çıkar; bavul, baston gibi başka eşya kalır.
-const TASIDIGI = /\s*(?:[;,]\s*(?:(?:and|while)\s+)?|\.\s+)(?:(?:he|she)\s+(?:always\s+|usually\s+)?(?:carries|holds|grips|clutches|is\s+(?:carrying|holding|gripping|clutching))|carrying|holding|gripping|clutching)\s+((?:an?|the|his|her)\s+[^;.]*?)(?=\s*(?:[;.]|,\s+(?:and\s+)?(?:wearing|with|he|she)\b|$))/i;
-export function elindekiNesne(p) {
-  const karakter = String(p?.karakter || ""), m = karakter.match(TASIDIGI), ad = String(p?.nesne?.ad || "").toLowerCase().match(/[a-z]+(?=\s*$)/)?.[0] || "";
-  if (!m || ad.length < 3 || !Array.isArray(p.sahneler) || !p.sahneler.some((x) => new RegExp(`\\b${ad}\\b`, "i").test(String(x?.prompt || "")))) return p;
-  // Aynı cümlede başka bir eşya da taşınıyorsa ("a bat and a lantern") cümle olduğu gibi kalır.
-  if (/\band\s+(?:an?|the|his|her)\s/i.test(m[1])) return p;
-  // Taşınan şey eşyanın kendisi olmalı: "a brown leather bag with a red letter sticking out" çantadır, mektup konusunda da kalır.
-  const [bas] = m[1].match(new RegExp(`^.*?\\b${ad}\\b`, "i")) || [];
-  if (!bas || /\b(?:with|of|in|inside|containing|holding|full|from)\b|,\s+(?:an?|the|his|her)\s/i.test(bas)) return p;
-  const kalan = m[1].slice(bas.length).replace(/^[^,]*/, ""); // parça ilk virgülde biter: ardındaki "grey hair" kahramanındır
-  return { ...p, karakter: karakter.replace(m[0], () => kalan) };
-}
-// "Her breath heavy and visible" gündüz, spor salonunda (31 Aralık, 88. deneme): ağızdan çıkan buhar ayaz çizdirir. Soğuk hiç anılmıyorsa ve yer kapalı ya da sıcaksa düşer.
-const NEFES_BUHARI = /\b(breath(?:ing)?\s+(?:(?:is|was|comes?)\s+)?(?:heavy|labou?red|ragged|quick|fast))(?:\s+and|,)\s+visible\b(?:\s+in\s+the\s+(?:still\s+|warm\s+)?air)?/gi;
-const SOGUK_SOZ = /\b(?:cold|cool|chill\w*|freez\w*|frozen|frost\w*|frigid|snow\w*|ic[ey]|winter\w*|blizzard|glaci\w*|arctic|misty?|foggy?|night|dawn)\b/i;
-export function buharsizNefes(p) {
-  if (!Array.isArray(p?.sahneler) || !/\binterior\b|\b(?:midday|noon|sunny|summer|desert|tropical|warm)\b/i.test(String(p.dunya || "")) || SOGUK_SOZ.test([p.dunya, ...p.sahneler.flatMap((x) => [x?.yer, x?.prompt])].join(" "))) return p;
-  return { ...p, sahneler: p.sahneler.map((x) => (typeof x?.prompt === "string" ? { ...x, prompt: x.prompt.replace(NEFES_BUHARI, "$1") } : x)) };
-}
 // Balıkçı martının kanadını fileyle sarıyor, on saniye sonra martı göğe yükseliyor (31 Aralık). İyileşmesi ya da geçen zaman anlatılıyorsa olur.
 const KUS_TR = "(?:kuş(?!a[kt]|k)|martı|kartal|şahin|güvercin|serçe|leyle[kğ]|karga|baykuş|kırlangı[çc]|turna|kuğu|papağan|örde[kğ]|albatros|atmaca)";
 // Kanat kuşun olmalı: "pencerenin kırık kanadını", "değirmenin kanadını", "kanadı kırık uçağı", "yavrusunu kanadıyla sararak" sayılmaz (denetim, #831).
