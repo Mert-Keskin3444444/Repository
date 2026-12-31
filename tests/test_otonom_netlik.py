@@ -11,7 +11,7 @@ sys.path[:0] = [str(KOK / "video"), str(KOK / "video/runpod")]
 
 import otonom_kareler as k  # noqa: E402
 import otonom_uretim as u  # noqa: E402
-from otonom_netlik import (agir_is, ayak_renkli, ayakkabili, boynuzlu, damlali_su, dokmeden, DERIN, cizilir, elinde_kalir,  # noqa: E402
+from otonom_netlik import (agir_is, ayak_renkli, ayakkabili, boynuzlu, damlali_su, esli_giysi, dokmeden, DERIN, cizilir, elinde_kalir,  # noqa: E402
                            genc_yuz, giyen, havadaki_el, havuz_disinda, hayvan_izi, hayvandan_sonra, hayvanla_yuz_yuze, iki_yuz, koyu_gri, kucakta_oturan, netlestir, pantolonlu, renk_notu, tirmanan,  # noqa: E402
                            su_halkasi, takili_esya, tam_boy, tozsuz, ustunde_duran, virgullu, yasiyla_anilan, yatan_kalir)
 
@@ -735,3 +735,15 @@ def test_masadaki_bardak_yerde_yazilmaz():
 def test_birkac_damla_sut_suyu_sut_yapmaz(eski, yeni):
     """Bardak ağzına kadar süt çizildi (196. deneme)."""
     assert damlali_su(eski) == yeni
+
+
+@pytest.mark.parametrize("eski,yeni", [
+    ("A girl wearing a yellow tunic and dark navy trousers, paired with worn brown leather sandals; she smiles.", "A girl wearing a yellow tunic and dark navy trousers, and worn brown leather sandals; she smiles."),
+    ("A woman wearing a navy dress paired with a straw hat, white gloves, and a red belt.", "A woman wearing a navy dress, a straw hat, white gloves, and a red belt."),
+    ("A man wearing a grey coat layered over a white shirt and dark trousers.", "A man wearing a grey coat over a white shirt and dark trousers."),
+    ("A man wearing a denim shirt, suspenders holding up brown work trousers, and leather shoes.", "A man wearing a denim shirt, suspenders, brown work trousers, and leather shoes."),
+    ("A man wearing a shirt along with his dog.", None), ("She wears a shawl draped over her shoulders.", None), ("A cup paired with a hat stands there. He is wearing a coat.", None),
+])
+def test_giysi_listesi_bag_sozunde_kesilmez(eski, yeni):
+    """"Paired with worn brown leather sandals" portrede "paired" kalıyor, sandalet hiç yazılmıyordu (205. deneme)."""
+    assert esli_giysi(eski) == (yeni or eski) and esli_giysi(esli_giysi(eski)) == esli_giysi(eski)
