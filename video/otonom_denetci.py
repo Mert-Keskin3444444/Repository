@@ -893,6 +893,21 @@ def lamba_sorusu(metin: str) -> list[tuple[str, str | int, bool]]:
     return [("sonuk", LAMBA.format(m[1].lower()), False)] if (m := _SONUK_LAMBA.search(metin)) else []
 
 
+# Eski kasabanın çeşmesindeki taş başlık üç ayaklı bir film kamerasına döndü (31 Aralık, macera provası): "evet" o karede 0,73-0,80, aletsiz karelerde en çok
+# 0,41 (fırtınada duran gemi direği), ötekilerde 0,03.
+CEKIM_ALETI = "Is there filming equipment, such as a camera on a tripod, a light stand or a boom microphone, in this image?"
+# Filmin kendisi kamerayı, sahneyi, stüdyoyu anlatıyorsa o aletler yerindedir. "Static camera" ile "toward the camera" çekimin sözüdür
+_CEKIM_KONUSU = re.compile(r"\b(?:camera(?:man|men|woman|s)|(?:an?|his|her|their|old|vintage|film|movie|video|news|security|the)\s+(?:(?!static|handheld|moving|locked|fixed|steady|slow)[\w-]+\s+){0,2}?camera"
+                           r"(?=\s+(?:in|on|around|from|hangs|lies|sits|flash\w*|bag|strap|shop|falls|slips|clicks)\b|[,.;]\s+(?:a|an|his|her|the)\b)|(?:his|her|their|old|vintage)\s+camera|"
+                           r"photograph(?:er|ers|ing)|photo\s+(?:shoot|studio)|film(?:ing|\s+(?:crew|set|director|studio))|movie\s+set|studio|tripods?|telescopes?|theodolite|surveyors?|"
+                           r"micro(?:phone|phones|scope)|reporters?|journalists?|television|tv|broadcast\w*|stage|theat(?:er|re)|concert|easels?|spotlights?|floodlights?|podium|orchestra|singer|music\s+stand)\b", re.I)
+
+
+def cekim_sorusu(metin: str) -> list[tuple[str, str | int, bool]]:
+    """Karede film ekipmanı var mı? metin: sahnenin görünüm sözü dışındaki bütün metni."""
+    return [] if _CEKIM_KONUSU.search(metin) else [("iki", CEKIM_ALETI, False)]
+
+
 def _bassiz_sorusu(ozel: str) -> list[tuple[str, str | int, bool]]:
     return [] if _BASI_GIZLI.search(ozel) or _GORUNMEZ.search(ozel) else [("bassiz", BASSIZ, True)]
 

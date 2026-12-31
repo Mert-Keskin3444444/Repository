@@ -286,6 +286,18 @@ def test_sonuk_yazilan_fener_yanarsa_geri_cevrilir():
     assert d.lamba_sorusu("A stone forge with a single dark, unlit brass lantern with empty black glass and no flame hanging on its hook.") == [("sonuk", d.LAMBA.format("lantern"), False)]
     assert d.lamba_sorusu("A dark, unlit oil lamp with empty black glass and no flame.") == [("sonuk", d.LAMBA.format("lamp"), False)]
     assert not d.lamba_sorusu("A brass lantern hangs on its hook.") and not d.lamba_sorusu("A dark, unlit room. A lantern glows.")
+
+
+def test_karede_film_ekipmani_aranir():
+    """Macera provasında çeşmenin taş başlığı üç ayaklı bir film kamerasına döndü. Konusu kamera ya da sahne olan filmde o alet yerindedir."""
+    sorulan = [("iki", d.CEKIM_ALETI, False)]
+    for x in ("A stone fountain on the left. He runs straight toward the camera. Wide shot, static camera.", "The camera pushes in slowly on her face.", "The stagecoach rolls away.",
+              "Wide shot with a static camera.", "He looks into the camera."):
+        assert d.cekim_sorusu(x) == sorulan, x
+    for x in ("She lifts her old camera.", "A photographer in a black coat.", "The old man climbs the stage.", "A camera on the table, a red book.", "He sings into the microphone.",
+              "the camera, a black film camera with a leather strap."):
+        assert not d.cekim_sorusu(x), x
+    assert d.kusur([0.27], sorulan) == 0 and d.kusur([0.59], sorulan) is None and not d.onarim_metni("A man in a coat.", sorulan[0])      # baştan çizilir
     assert 0.05 < d.ESIK["sonuk"] < 0.62 and d.onarim_metni("An old man. A forge.", ("sonuk", d.LAMBA.format("lantern"), False)) == ""
 
 

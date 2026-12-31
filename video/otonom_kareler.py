@@ -4703,7 +4703,7 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
     import otonom_kimlik as kimlik
     from otonom_acik import acik_sorulari
     from otonom_kirik import kirik_sorulari
-    from otonom_denetci import (GIYSILI, TEN, _anilan, _insan, _tarifi, ana_sorulari, boy_plani, cift_sorulari, gerileyen, kayma_sorulari, kesince_bozulan, kusur, lamba_sorusu, notu,
+    from otonom_denetci import (GIYSILI, TEN, _anilan, _insan, _tarifi, ana_sorulari, boy_plani, cekim_sorusu, cift_sorulari, gerileyen, kayma_sorulari, kesince_bozulan, kusur, lamba_sorusu, notu,
                                 onarim_metni, portre_orani, portre_sorulari, sahne_sorulari, son_kare_metinleri, yakin_plan, yerinde_duruyor, yan_portre_sorulari, yuz_onarim_metni,
                                 yuz_kusur_sorulari, yuz_portre_sorulari)
 
@@ -4815,8 +4815,8 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
     ana_nesne = next(filter(None, nesneler), "")
     ana_metin = ana_prompt(bas, ozel, son, ana_nesne, "second" if referans else "")
     ana_esya = ana_nesne if ana_nesne and not elde_tasinir(bas, ozel, ana_nesne) else ""
-    sorular = [ana_sorulari(bas) + cift_sorulari(bas, "", ana_esya) + lamba_sorusu(bas)] + [
-        sahne_sorulari(b, o, t, n, son, u) + x + y + (lamba_sorusu(f"{b} {o}") if _kadraj_no(o, b) != AYRINTI else [])
+    sorular = [ana_sorulari(bas) + cift_sorulari(bas, "", ana_esya) + lamba_sorusu(bas) + cekim_sorusu(bas)] + [
+        sahne_sorulari(b, o, t, n, son, u) + x + y + (lamba_sorusu(f"{b} {o}") + cekim_sorusu(" ".join(filter(None, (b, o, t, u, n)))) if _kadraj_no(o, b) != AYRINTI else [])
         for o, b, t, n, u, x, y in zip(ozel, baslar, ikinciler, nesneler, ucunculer, kirik_sorulari(ozel, tarifler, f"{bas} {son}"), acik_sorulari(nesneler, ozel))]
     # Son kare yalnız kişinin yakından göründüğü sahnede: yerin azı görünür, kamera dönünce gerisini model uydurur. Geniş planda yer zaten
     # kareyi doldurur ve son kare ilk karenin kopyası çıktı. Kalabalığın yüzleri iki karede tutmaz.
@@ -4899,10 +4899,11 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
     elde_yok = {i: gercek_sozu(baslar[i], hayvansiz(ozel[i], x), son, *("" if y in x else y for y in (ikinciler[i], ucunculer[i])), nesneler[i])
                 for i, x in enumerate(hayvanlar) if x}
     # Gerçekçi tarzda referanssız kareleri baştan, ötekileri klein'den sonra bir kez daha çizen model (otonom_gercek)
-    gercek = Sureli(otonom_gercek.hazirla, "modeller")(son, {"ana": tabela_resmi(ana_metin), "yuz": otonom_gercek.YUZ_METNI.format(tarif="", son=son)}
+    aletsiz_son = otonom_gercek.aletsiz(son)
+    gercek = Sureli(otonom_gercek.hazirla, "modeller")(son, {"ana": tabela_resmi(otonom_gercek.aletsiz(ana_metin)), "yuz": otonom_gercek.YUZ_METNI.format(tarif="", son=aletsiz_son)}
                                    | {("ek", t): tabela_resmi(p) for t, (_, p) in ek.items()}
                                    | {("portre", x): YUZ_FOTO.format(tarif=yuz_tarifi(x[:1].upper() + x[1:])) for y in kisiler for x in y}
-                                   | {("kisi", x): otonom_gercek.YUZ_METNI.format(tarif=yuz_tarifi(x[:1].upper() + x[1:]), son=son) for y in kisiler for x in y}
+                                   | {("kisi", x): otonom_gercek.YUZ_METNI.format(tarif=yuz_tarifi(x[:1].upper() + x[1:]), son=aletsiz_son) for y in kisiler for x in y}
                                    | {("el", i): otonom_gercek.el_metni(x, son) for i, x in enumerate(duz) if any(y and _insan(y) for y in (tek_ikinci[i] or baslar[i], ikinciler[i], ucunculer[i]))}
                                    | {("el_yalniz", i): otonom_gercek.el_metni(x, son) for i, x in elde_yok.items()}
                                    | {("sahne", i): x for i, x in enumerate(duz)}, cihaz)
