@@ -315,6 +315,9 @@ export function yamaOku(metin) {
   let dosya = "";
   // Küçük model ayracı unutup iki ayrı kutu yazabiliyor (ilki eski, ikincisi yeni) ve satır sonlarına boşluk koyuyor.
   let yazi = `${String(metin).replace(/\r/g, "").replace(/[ \t]+$/gm, "")}\n`;
+  // Takılıp aynı işareti yineleyen model aşağıdaki aramaları dakikalarca kilitliyordu: uzun çizgi kısalır, yüzü aşkın çizgide yama aranmaz.
+  yazi = yazi.replace(/([<>=])\1{7,}/g, (t, c) => c.repeat(7));
+  if ((yazi.match(/<{5}|>{5}|={5}/g) || []).length > 120) return bloklar;
   // Bitiş çizgisini eski satırların altına da çekebiliyor: hemen altında ======= varsa çizgi fazladır.
   yazi = yazi.replace(/(<{5,}[^\n]*\n(?:(?![<>=]{5,}).*\n)+)>{5,}[^\n]*\n\s*={5,}[^\n]*\n(?:\s*<{5,}[^\n]*\n)?/g, "$1=======\n");
   const dolu = (x) => x.split("\n").map((s) => s.trim()).filter((s) => s.length > 3), ortak = (a, b) => { const y = new Set(dolu(b)); return dolu(a).some((s) => y.has(s)); };
@@ -329,7 +332,9 @@ export function yamaOku(metin) {
     if (ad) dosya = ad.replace(/^.*\//, "");
     else bloklar.push({ dosya, bul, koy });
   }
-  return bloklar;
+  // Tek parça kutu: eski ya da yeni satırların biri hiç yazılmamış. Hangisi olduğunu kapidanGecir dosyaya bakıp söyler.
+  const tek = !bloklar.length && dosya && yazi.match(/<{5,}[^\n]*\n((?:(?![<>=]{5,}).*\n)+)>{5,}/);
+  return tek ? [{ dosya, bul: tek[1], koy: null }] : bloklar;
 }
 
 /** Dosyada olmayan BUL satırlarına en çok benzeyen gerçek satırlar: yapay zekâ kopyalarken bozduğu yeri görsün. */
@@ -437,6 +442,14 @@ export function fark(eski, yeni) {
   return { eklenen: eksilt(b, a), cikan: eksilt(a, b) };
 }
 
+/** Yalnız bir tarafı yazılmış kutunun neyi eksik? Küçük model eklenecek satırı BUL'a yazıp bırakıyor; "ayraç eksik" deyince aynısını yeniden yazıyor. */
+function eksikKutu(kod, bul) {
+  const olan = new Set(kod.split("\n").map((s) => s.trim())), satirlar = bul.split("\n").map((s) => s.trim()).filter(Boolean), yeniler = satirlar.filter((s) => !olan.has(s));
+  if (!yeniler.length) return "Değişiklik okunamadı, kutuda yalnız eski satırlar var: altına ======= çizgisini ve satırların yeni hâlini yaz";
+  const eski = satirlar.find((s) => olan.has(s));
+  return `Değişiklik okunamadı, kutuda ======= çizgisi yok. Şu satır dosyada olmayan YENİ satır: ${yeniler[0].slice(0, 120)}\nBUL'a ${eski ? "yalnız var olan satırları" : "SOURCE içinden, yeni satırın hemen üstünde duracak var olan satırı aynen"} kopyala, sonra ======= yaz, altına o satırı ve yeni satırı birlikte yaz. İki ayrı yere ekliyorsan iki ayrı kutu yaz`;
+}
+
 /**
  * Yamayı dosyalara uygular. dosyalar: { "panel.js": kod }. tur: "hata", "yanlis" ya da "istek".
  * Dönen: { yeni: { ad: kod } } ya da { hata: neden }.
@@ -447,6 +460,7 @@ export function kapidanGecir(dosyalar, bloklar, tur = "hata", ek) {
   for (const b of bloklar) {
     if (!Object.hasOwn(dosyalar, b.dosya)) return { hata: `"${b.dosya}" adlı dosya yok` };
     if (!girilir(b.dosya)) return { hata: `${b.dosya} korunan dosya, değiştirilemez` };
+    if (b.koy === null) return { hata: eksikKutu(dosyalar[b.dosya], b.bul) };
     const s = yerlestir(yeni[b.dosya] ?? dosyalar[b.dosya], b);
     if (s.hata) return { hata: `${b.dosya}: ${s.hata}` };
     yeni[b.dosya] = s.kod;

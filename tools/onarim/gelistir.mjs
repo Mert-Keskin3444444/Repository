@@ -46,9 +46,9 @@ Reply in exactly this format and nothing else:
 NEDEN: one short Turkish sentence telling the owner what changed, no technical words
 DOSYA: panel.js
 <<<<<<< BUL
-only the 1-8 lines that change, copied character by character from the given source, unique in that file; never the whole function
+1-8 lines that are in the given source now, copied character by character, unique in that file; to add a line, copy the existing line it goes next to; never the whole function
 =======
-the new lines
+the same lines with your change in them
 >>>>>>> KOY
 (repeat DOSYA and the block for each edit)
 DENEME: {"dokun":"/kuyruk"}
