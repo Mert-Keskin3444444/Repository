@@ -190,7 +190,7 @@ def _sahneyi_degistir(k, depo: str, no: int, metin: dict, is_id: str, calistir, 
     import otonom_uretim as u
     import otonom_yerel as yerel
     from otonom_acik import acik_hafizasi
-    from otonom_ayni import giysi_hafizasi
+    from otonom_ayni import giysi_hafizasi, kayisi_belli, sahne_hafizasi
     from otonom_islak import islak_hafizasi
     from otonom_kirik import kirik_hafizasi
     from otonom_netlik import cizilir, su_halkasi
@@ -209,7 +209,8 @@ def _sahneyi_degistir(k, depo: str, no: int, metin: dict, is_id: str, calistir, 
     if cizilir(k.prompt) == k.prompt:           # film bütün hâlinde: feneri başka sahnede yanan filmde "unlit" sözüne dokunulmaz
         sahneler = render.sahnelere_ayir(cizilir(" ||| ".join(sahneler)))
     sahneler[no] = u.netlestir(su_halkasi(sahneler[no]))
-    prompt, klasor, tohum = acik_hafizasi(kirik_hafizasi(islak_hafizasi(giysi_hafizasi(" ||| ".join(sahneler))))[0])[0], k.klasor, zlib.crc32(is_id.encode()) % 100000
+    metni = sahne_hafizasi(" ||| ".join(sahneler), kayisi_belli(k.prompt) == k.prompt)
+    prompt, klasor, tohum = acik_hafizasi(kirik_hafizasi(islak_hafizasi(giysi_hafizasi(metni)))[0])[0], k.klasor, zlib.crc32(is_id.encode()) % 100000
     dikey, kareler, resimler = k.boyut[1] > k.boyut[0], os.path.join(klasor, KARELER), os.path.join(klasor, "kareler")
     with open(os.path.join(klasor, "parcalar.json"), "w", encoding="utf-8") as f:       # pod kapanır da iş yarım kalırsa klasörü daemon'un temizliği siler
         json.dump([], f)

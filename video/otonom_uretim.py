@@ -43,7 +43,7 @@ import otonom_kurgu as kurgu_  # noqa: E402
 import otonom_render as render  # noqa: E402
 import otonom_renk as renk  # noqa: E402
 import otonom_yerel as yerel  # noqa: E402
-from otonom_ayni import giysi_hafizasi  # noqa: E402
+from otonom_ayni import giysi_hafizasi, sahne_hafizasi  # noqa: E402
 from otonom_acik import acik_hafizasi  # noqa: E402
 from otonom_islak import islak_hafizasi  # noqa: E402
 from otonom_kirik import kirik_hafizasi  # noqa: E402
@@ -955,6 +955,9 @@ def uret_video(is_id: str, prompt: str, seslendirme: str, sure: int, res: str, t
     if (net := netlestir(prompt)) != prompt:
         prompt = net
         notlar.append("sahne metnindeki bulanıklık isteği net görüntüye çevrildi")
+    if (duzgun := sahne_hafizasi(prompt)) != prompt:
+        prompt = duzgun
+        notlar.append("yalnız anılan kişi sahneden çıktı, görülen el ve çapraz kayış karede açık yazıldı")
     if (giysili := giysi_hafizasi(prompt)) != prompt:
         prompt = giysili
         notlar.append("bir sahnede çıkan ya da verilen giysi sonraki sahnelerde de öyle kaldı")
