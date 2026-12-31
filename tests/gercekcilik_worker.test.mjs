@@ -399,6 +399,7 @@ test("tek gözlü insanın gözü yüzünün ortasına yazılmaz; kucaklanan ça
   assert.match(a.metin, /the brass bell, a heavy bell made of tarnished yellow brass/);
   // Bir eliyle salladığı çan gerçekten avuç içi kadar olabilir.
   assert.match(yaz(KAPTAN("brown eyes"), "He lifts the brass bell off the wet table, back bending").metin, /a heavy, palm-sized bell/);
+  assert.doesNotMatch(yaz(KAPTAN("brown eyes"), "He walks along the pier, both of his arms wrapped around the brass bell").metin, /palm-sized/); // arıcının kucağındaki kovan (31 Aralık)
 });
 
 test("tarifi yazılmayan taşıt her sahnede aynı renktedir, yanan evdeki final kırık köprüye taşınmaz", () => {
@@ -759,4 +760,12 @@ test("hayvanın bel üstü çekimi 'medium' olur, 'medium' iki kez yazılmaz", (
     assert.match(son, /medium (?:tracking )?shot captures/i, son);
     assert.doesNotMatch(son, /waist|medium medium/i);
   }
+});
+
+test("gündüz açık havada kapanış karesinin fonu siyah olmaz; geceye, loş yere ve ayrı mekâna dokunulmaz", () => {
+  const FON = "The background remains dark and out of focus";
+  const yaz = (dunya, yer = "") => olc(paket({ dunya }, { yer, prompt: `He runs down the long dune, boots sliding in the sand. ${FON}. Waist-up medium tracking shot, 35mm lens.` }), "tarih").sahneler[0].prompt;
+  const CIFTLIK = "A dusty farm path lies on the left, the old wooden barn stands on the right. The ground is dry, cracked earth under a pale grey sky";
+  assert.match(yaz(CIFTLIK), /The background remains out of focus/);
+  for (const dunya of [`${CIFTLIK} at night, moonlit clouds`, "Interior of an old barn, wooden beams and dusty straw, a wooden table lies on the left, pale light through the cracks"]) assert.match(yaz(dunya), /remains dark and out of focus/, dunya);
 });

@@ -204,6 +204,9 @@ export const baslikli = (p, istenen) => {
   };
 };
 
+// "The background remains dark and out of focus" (31 Aralık), oysa dünya gri gündüz göğü altında bir çiftlik: kapanış karesi stüdyodaki gibi siyah fonda çizilir.
+const KARANLIK_FON = /\b(background\s+(?:remains|is|stays|sits))\s+(?:completely\s+|very\s+)?(?:dark|black)\s+and\s+(?=out\s+of\s+focus|blurr|soft)/gi;
+const LOS_DUNYA = /^interior\b|\b(?:dark(?:ness|ened)?|dim(?:ly)?|dusk|twilight|night|midnight|moonl\w+|candle\w*|torch\w*|cave|tunnel|underground|cellar|basement)\b/i;
 // Parlak rengi Mert kendisi istediyse kalır; "üç canlı", "alevler" renk değildir.
 const PARLAK_ISTEK = /fosforlu|(?:canlı|parlak|neon|doygun|alev)\s+(?:renk|kırmızı|turuncu|sarı|yeşil|mavi|pembe|mor)|cırtlak/;
 /** ham: yazarın paketi. sabit: yalnız bir sahnesi değişen işte kahraman ve dünya öteki sahnelerle aynı kalmalı. */
@@ -213,7 +216,8 @@ export const gercekcilestir = (ham, stil, istenen, sabit) => {
   const renk = !gercekRenkli(stil) || PARLAK_ISTEK.test(istenen) ? (x) => x : boyasiz;
   const sonuk = PARLAK_KONU.test(istenen) ? renk : (x) => (typeof x === "string" ? renk(x).replace(PARLAYAN_GIYSI, "") : x);
   const kisi = (k) => (k?.tarif ? { ...k, tarif: sonuk(k.tarif) } : k);
-  const sahne = (x) => (x && typeof x === "object" ? { ...x, prompt: renk(yumusakGolge(x.prompt)), yer: renk(x.yer), ara: renk(x.ara) } : x);
+  const fon = (metin, yer) => (typeof metin === "string" && p.dunya && !LOS_DUNYA.test(p.dunya) && !String(yer || "").trim() ? metin.replace(KARANLIK_FON, "$1 ") : metin);
+  const sahne = (x) => (x && typeof x === "object" ? { ...x, prompt: fon(renk(yumusakGolge(x.prompt)), x.yer), yer: renk(x.yer), ara: renk(x.ara) } : x);
   return {
     ...p,
     ...(sabit ? {} : { karakter: sonuk(p.karakter), dunya: renk(p.dunya), ...(p.ikinci ? { ikinci: kisi(p.ikinci) } : {}), ...(p.ucuncu ? { ucuncu: kisi(p.ucuncu) } : {}), ...(p.nesne ? { nesne: kisi(p.nesne) } : {}) }),
@@ -221,4 +225,4 @@ export const gercekcilestir = (ham, stil, istenen, sabit) => {
   };
 };
 
-export const GERCEKCILIK_KURALLARI = [boyasiz, BOYA_SOZU, yumusakGolge, YUZ_GOLGESI, gercekGok, ONDEKI, ARDINDAN, DOLDURAN, gokIstendi, GOK_ISTEGI, ALCAK_GUNES, KAPALI, GECE, BOYALI_DUNYA, GOK_BOYASI, ufuksuz, UFUK, sadeUfuk, BOYALI_UFUK, PARLAYAN_GIYSI, PARLAK_KONU, gercekRenkli, JSON.stringify(AYIRT_EDEN), giysiRengi, gokMaddesi, yuzIsigi, PARLAK_ISTEK, yeraltiGok, YERALTI, YERUSTU, tarzIsigi, SERT_GOK, ACIK_GOK, SICAK_KAYNAK, TARZ_SICAK, ACIK_HAVA, TARZ_GUNESI, OCAK_ISIGI, hayaletsiz, HAYALET, HAYALET_CUMLE, HAYALET_ISTEK, HAYALLI_TARZ, baslikli, HAVASIZ, HAVASIZ_ZEMIN, UZAY_KONUSU, ICERI, BASLIKLI, INSAN_ADI, INSAN_DISI, BASLIK_ISTEK, maskesiz, MASKE_ISTEK, MASKE_ALTI, MASKE_PARCASI, MASKE_ARDI, kalinGiysili, SIRT, YAKA, AYRI_GIYIM, INCE_GIYSI, KALIN, GIYSI_RENGI, INCE_SOZ, gercekcilestir];
+export const GERCEKCILIK_KURALLARI = [KARANLIK_FON, LOS_DUNYA, boyasiz, BOYA_SOZU, yumusakGolge, YUZ_GOLGESI, gercekGok, ONDEKI, ARDINDAN, DOLDURAN, gokIstendi, GOK_ISTEGI, ALCAK_GUNES, KAPALI, GECE, BOYALI_DUNYA, GOK_BOYASI, ufuksuz, UFUK, sadeUfuk, BOYALI_UFUK, PARLAYAN_GIYSI, PARLAK_KONU, gercekRenkli, JSON.stringify(AYIRT_EDEN), giysiRengi, gokMaddesi, yuzIsigi, PARLAK_ISTEK, yeraltiGok, YERALTI, YERUSTU, tarzIsigi, SERT_GOK, ACIK_GOK, SICAK_KAYNAK, TARZ_SICAK, ACIK_HAVA, TARZ_GUNESI, OCAK_ISIGI, hayaletsiz, HAYALET, HAYALET_CUMLE, HAYALET_ISTEK, HAYALLI_TARZ, baslikli, HAVASIZ, HAVASIZ_ZEMIN, UZAY_KONUSU, ICERI, BASLIKLI, INSAN_ADI, INSAN_DISI, BASLIK_ISTEK, maskesiz, MASKE_ISTEK, MASKE_ALTI, MASKE_PARCASI, MASKE_ARDI, kalinGiysili, SIRT, YAKA, AYRI_GIYIM, INCE_GIYSI, KALIN, GIYSI_RENGI, INCE_SOZ, gercekcilestir];

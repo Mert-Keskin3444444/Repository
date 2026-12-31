@@ -215,7 +215,29 @@ const BAGLI = "(?:tied|wrapped|knotted|draped|looped|slung|wound)";
 // Verilmiş sayılması için çıkarıldığı, yırtıldığı ya da başka bir şeye bağlandığı açıkça yazmalıdır.
 const BEDENI = "(?:neck|waist|shoulders?|wrists?|head|hips?|hair|arms?|chest|face|nose|mouth|chin|ears?|eyes?|lips|cheeks?|forehead|throat|body|hands?|fingers?|palms?|legs?|knees?|ankles?)";
 const BASKASINA = `(?:\\w+ly\\s+)?(?:around|to|onto|over|across)\\s+(?:its|(?:the|an?)(?!\\s+(?:[\\w-]+\\s+){0,2}(?:${BEDENI}|side|left|right|front|back)\\b))\\s(?![^.;,]*\\b(?:his|her|their)\\s+(?:[\\w-]+\\s+){0,2}${BEDENI}\\b)`;
-export function verilenParca(p) {
+// "He pulls his mustard yellow scarf from his neck to cover the fox's head" (31 Aralık): atkı ana nesne değil, sabit tarifte yalnız "a single mustard yellow
+// scarf" yazıyor. Boynundan çıkarıp verdiği atkı o sahnede hem boynunda hem elinde çizilir; çıkardığı sahneden sonra tarifte durmaz.
+const BOYUN_PARCASI = /\s*[;,]\s*(?:and\s+)?(?:with\s+)?(?:one|an?)\s+(?:single\s+)?((?:[\w-]+\s+){0,4}(scarf|shawl|bandanna|bandana|kerchief))(\s+(?:is\s+)?(?:tied|wrapped|knotted|draped|looped|slung|wound)\s+[^;,.]*\b(?:his|her)\s+(?:neck|shoulders?))?(?=\s*[;,.]|\s*$)/i;
+// "his neck" kahramanın boynudur: söz "The second hunter ..." cümlesinin ardına düşerse atkı onun boynuna geçer.
+const ustundeki = (metin, cumle) => { const bas = metin.search(/(?:^|(?<=[.!?]\s+))(?:He|She)\b/); return bas > 0 ? metin.slice(0, bas) + araya(metin.slice(bas), cumle) : araya(metin, cumle); };
+const boynundanAlan = (p) => {
+  const [parca, ad, son, bag] = typeof p?.karakter === "string" && Array.isArray(p.sahneler) ? p.karakter.match(BOYUN_PARCASI) || [] : [];
+  if (!parca) return p;
+  const onun = /\b(?:woman|girl|lady|\w*mother|queen)\b/i.test(p.karakter) ? "her" : /\b(?:man|boy|\w*father|king)\b/i.test(p.karakter) ? "his" : "";
+  if (!onun) return p;
+  // Yalnız kahramanın kendisi çıkarırsa ve aynı cümlede başka birine ya da bir eşyaya veriyorsa; "from his neck up over his nose" atkı üstünde kalır.
+  const alir = new RegExp(`(?:^|[.!?]\\s+)(?:He|She|The\\s+first\\s+[\\w-]+)\\s+(?:[^.;]*?\\s)??(?:pulls|takes|unwinds|unwraps|slips|removes|unties|lifts)\\s+(?:his|her|the)\\s+(?:[\\w-]+\\s+){0,4}?${son}\\s+(?:from|off)\\s+(?:around\\s+)?${onun}\\s+(?:neck|shoulders?)\\b[^.;]*?\\b(?:(?:cover|shield|warm|swaddle|blindfold|bandage|bind|wrap)s?\\s+(?:the|its)\\s(?![^.;]*\\b(?:his|her|their)\\s+(?:[\\w-]+\\s+){0,2}${BEDENI}\\b)|(?:wrap|tie|drape|bind|loop|knot|lay|place|fasten|wind)s?\\s+it\\s+${BASKASINA})`, "i");
+  const metin = p.sahneler.map((x) => String(x?.prompt || "")), ilk = metin.findIndex((x) => alir.test(x));
+  const boynunda = new RegExp(`\\b${son}\\b[^.;]*\\b(?<!from\\s)(?:around|on|over|at|to)\\s+${onun}\\s+(?:own\\s+)?(?:neck|shoulders?)\\b`, "i");
+  if (ilk < 0 || metin.slice(ilk).some((x) => boynunda.test(x))) return p;
+  const cumle = `The ${ad} is ${bag ? bag.trim().replace(/^is\s+/i, "") : `wrapped around ${onun} neck`}.`;
+  return {
+    ...p, karakter: p.karakter.replace(parca, ""),
+    sahneler: p.sahneler.map((x, i) => (i >= ilk || !metin[i] || new RegExp(`\\b${son}\\b`, "i").test(metin[i]) ? x : { ...x, prompt: ustundeki(metin[i], cumle) })),
+  };
+};
+export function verilenParca(ham) {
+  const p = boynundanAlan(ham);
   const ad = String(p?.nesne?.ad || "").trim().replace(/^(?:the|an?|his|her)\s+/i, ""), son = ad.match(new RegExp(`\\b(${PARCA_ADI})$`, "i"))?.[1];
   if (!son || typeof p.karakter !== "string" || !Array.isArray(p.sahneler)) return p;
   const parca = p.karakter.match(new RegExp(`\\s*[;,]\\s*(?:and\\s+)?(?:with\\s+)?(?:one|an?)\\s+[^;,.]*\\b${son}\\s+(${BAGLI}\\s+[^;,.]*\\b${USTU})(?=\\s*[;,.]|\\s*$)`, "i"));
@@ -233,7 +255,7 @@ export function verilenParca(p) {
   const cumle = `The ${ad} is ${parca[1]}.`;
   return {
     ...p, karakter: p.karakter.replace(parca[0], ""),
-    sahneler: p.sahneler.map((x, i) => (i >= ilk || !metin[i] || new RegExp(`\\b${son}\\b`, "i").test(metin[i]) ? x : { ...x, prompt: araya(metin[i], cumle) })),
+    sahneler: p.sahneler.map((x, i) => (i >= ilk || !metin[i] || new RegExp(`\\b${son}\\b`, "i").test(metin[i]) ? x : { ...x, prompt: ustundeki(metin[i], cumle) })),
   };
 }
 // "Eyes fixed on the tiny creature": filmin yavru kedisidir ama adıyla anılmadığı için tarifi o sahneye yazılmaz, her karede başka hayvan çizilir.
@@ -399,10 +421,37 @@ export function yanindaOlan(olay, yanlar) {
   return "";
 }
 
+// ───────── Olayda anılan ipucu karede görünür ─────────
+// "İki avcı, ellerindeki boş tüfeklerle tilkiyi takip eder", ipucu "Avcıların elindeki boş ve paslı av tüfekleri", oysa ilk sahnenin prompt'unda tüfek yok
+// (31 Aralık): final, izleyicinin hiç görmediği bir eşyaya dayanır. Yalnız İngilizcesi belli eşyalara bakılır; ipucu da o sahnenin olayı da adını söylemelidir.
+const IPUCU_ESYASI = [
+  ["tüfe[kğ]", "rifle", "guns?|shotguns?|muskets?"], ["atkı|fular", "scarf", "scarves|shawl|cloth"], ["şapka|kasket", "hat", "caps?|beret|beanie"], ["oyunca[kğ]|bez bebe[kğ]", "toy", "dolls?|teddy|puppet|figurine|model"],
+  ["fotoğraf", "photograph", "photos?|pictures?|portraits?|camera"], ["tasma", "collar", "leash|harness"], ["mektu[pb]", "letter", "envelopes?|papers?|notes?"], ["kolye|madalyon", "necklace", "pendants?|lockets?|medallions?|amulets?|chain"],
+  ["yüzü[kğ](?!oyun|\\p{L}*\\s+parma[kğ])", "ring", "band"], ["pusula", "compass", "compasses"], ["harita", "map", "parchment|scroll"], ["defter", "notebook", "books?|diary|journal"], ["kita[pb](?!e|lı[kğ])", "book", "notebook|volume|tome"], ["madalya(?!on)", "medal", "medals"],
+  ["fener(?!bahçe)", "lantern", "lamps?|flashlight|torch|lighthouse"], ["künye", "tag", "tags"], ["eldiven", "glove", "mittens?"], ["bıça[kğ](?!\\p{L}*\\s+sırt)|hançer", "knife", "knives|daggers?|blades?"], ["baston", "cane", "sticks?|staff"],
+  ["düdü[kğ]", "whistle", "whistles"], ["gözlü[kğ]", "glasses", "goggles|spectacles"], ["rozet", "badge", "pins?|brooch"], ["mendil", "handkerchief", "kerchief|cloth"], ["matara", "canteen", "flask|bottle"], ["bilet", "ticket", "slip|paper"],
+  ["(?:cep|kol|köstekli) saat", "watch", "watches|clocks?"], ["(?<!elektrik )anahtar", "key", "keychain|keyring|keyhole|wrench|spanner"], ["zil(?!iyon)|çan(?!a[kğ]|ta|kır)", "bell", "\\w*bells?"], ["kutu(?!p|r)", "box", "\\w*box(?:es)?|case|crate|(?<!(?:his|her|its|their)\\s)chest|package|container"], ["ayakkabı", "shoe", "boots?|sneakers|slippers|sandals"],
+].map(([tr, ad, benzeri]) => [new RegExp(`(?<!\\p{L})(?:${tr})(?![cç][ıiuü])(?!l[ıiuü](?!\\p{L}))(?!\\p{L}*\\s+ses)`, "u"), new RegExp(`\\b(?:${ad}s?|${benzeri})\\b`, "i"), ad]);
+// Aranan, bulunamayan, çalınan, özlenen, hatırlanan eşya o sahnede yoktur ("Zili çalar" oradadır); çan sesi de görünmez. "Gözlüklü adam" eşyayı değil kişiyi söyler.
+const ORADA_YOK = /(?<!\p{L})(?:kayb|kayıp|yitir|yitik|ara(?:r|y(?:an|ıp|ış|acak)|ma(?:ya|k)|dı|n(?:an|ıyor|ır|dı))|arıyor|bulam[aı]|bulun(?:amaz|am[ıa]y|mu?yor)|çalın|olma(?:dı[kğ]|ya[nc]|z)|özl[eü]|unut|yok(?!uş|sul)|hatırla|anımsa|hayal|düşün|rüya|yerinde değil)/u;
+const olayinEsyasi = (ipucu, olay) => (ORADA_YOK.test(kucuk(olay)) ? null : IPUCU_ESYASI.find(([tr]) => tr.test(kucuk(ipucu)) && tr.test(kucuk(olay))) || null);
+/** Görüntü yazarına: ipucu eşyasının adı hangi sahnelerin olayında geçiyorsa o prompt'larda görünür. Eşya tanınmıyorsa ya da olaylarda yoksa "". */
+export function ipucuSatiri(ipucu, olaylar) {
+  const nolar = olaylar.flatMap((o, i) => (olayinEsyasi(ipucu, o) ? [i + 1] : []));
+  return nolar.length ? `İpucu eşyası (${olayinEsyasi(ipucu, olaylar[nolar[0] - 1])[2]}) ${nolar.join(". ve ")}. sahnenin olayında geçiyor: orada ilk iki cümleden birinde adı, rengi ve durduğu yerle yazılır; izleyici onu görmezse finali anlamaz.\n` : "";
+}
+/** İpucu eşyasını olayı söyleyip prompt'u göstermeyen sahnede o eşyanın adı; yoksa "". Yüzün yakın planı eşyayı almaz: başka sahnede görünüyorsa (filmde) yeter. */
+export function ipucuGorunmeyen(ipucu, olay, gorunen, nesneAdi = "", filmde = "") {
+  const [, en, adi] = olayinEsyasi(ipucu, olay) || [];
+  if (!en || en.test(gorunen) || (/\bclose-?up\b/i.test(gorunen) && en.test(filmde))) return "";
+  const ad = String(nesneAdi || "").trim().replace(/^(?:the|an?)\s+/i, "");
+  return `the ${en.test(ad) ? ad : adi}`;
+}
+
 // ───────── Editör cümleyi düzeltirken filmden kimseyi çıkarmaz ─────────
 // "İki arkeolog ve sadık köpekleri ... sütunu omuzlarlar" cümlesi editörden "Arkeolog ... sütunu tüm gücüyle omuzlar" diye döndü; film tek kişiyle yazıldı.
 const KISI_KOKLERI = ["iki(?=\\s)", "üç(?=\\s)", "köpe[kğ]", "kedi", "kurt(?!ar|ul)|kurdu", "at(?:ı|ıyla|la|lar|ları|larıyla)?(?!\\p{L})", "kuş(?!a[kğt])", "kuzu", "çocu[kğ]", "torun", "oğl(?!a[kğ])|oğul", "kız(?:ı|ıyla|lar|ları|larıyla)?(?!\\p{L})", "anne", "baba", "dede", "nine", "karde[şs]", "çıra[kğ]", "arkadaş", "eş(?:i|iyle|leri)(?!\\p{L})", "yavru", "çift(?:i|in|le)?(?!\\p{L})"].map((k) => new RegExp(`(?<!\\p{L})(?:${k})`, "u"));
 /** Eski cümlede olup yenisinde olmayan ilk kişi ya da sayı; hepsi duruyorsa "". */
 export const kisisiDusen = (eski, yeni) => KISI_KOKLERI.map((r) => kucuk(eski).match(r)?.[0]).find((x, i) => x && !KISI_KOKLERI[i].test(kucuk(yeni))) || "";
 
-export const MANTIK_KURALLARI = [String(dinenHava), String(araya), DINDI, DINDI_EN, HAVA_EKI.join(), YAGIS_CUMLESI, YAGAN_VAR, JSON.stringify(FIRTINA_SAHNESI), sayiliCogul, COGUL_AD, dusmusHali, DUSTUGU_YER, String(yatanYer), DUZ_YER, tekMercek, esyaninAdi, BOY_SIFATI, devKaldiran, DEV_YUK, YUK_ALETI, EL_KADAR, sariliUcan, KUS_TR, KUSUN, ARADA, ...KANAT_SARAN, KUS_UCAR, KENDI_UCAR, IYILESIR, String(eldeYonsuz), EL_ISI_YONU, BASKA_OZNE, YER_DEGISTIREN, KISITLI, kimyasalli, ZEHIR, KATILAN, YENEN, KATAR, ONLEYEN, kirilanEsya, JSON.stringify(KIRAR.map(String)), ONARIR, BOZUK, PARCA, BASKASI, geriGelen, parcaPlani, RENK, MALZEME, KIRILMAZ, sorulupGorunmeyen, JSON.stringify(ISLER), MECAZ, ATAR, sonukLamba, SONUK, yananLamba, YAKAR, kamerasiz, KAMERALI, ipliksiz, DIKIS_IPLIGI, hayvanEsyasi, HAYVANIN, HAYVAN_ESYASI, hayvanKadraji, YERDEKI, YUKARIDA, ALCALDI, BEL_USTU, bacakKadraji, tarzKopyasiz, verilenParca, hayvaninAdi, yansiyanIsik, ISIK_VEREN, VURAN_ISIK, YAN_HAYVAN, ADSIZ_HAYVAN, PARCA_ADI, USTU, BAGLI, BEDENI, BASKASINA, yonsuzDuran, DURAN_YON, BACAK_ISI, BINEN, SUDA, guvertede, TEKNELI, TEKNE, GUVERTE, takiliCark, TAKILI, DONEN, yanindaOlan, UZAKTAKI, YAN_CANLILAR, CIFT_OLAY, YAN_INSAN, kisisiDusen].map(String);
+export const MANTIK_KURALLARI = [String(ipucuGorunmeyen), String(ipucuSatiri), IPUCU_ESYASI.join(), ORADA_YOK, String(olayinEsyasi), String(boynundanAlan), String(ustundeki), BOYUN_PARCASI, String(dinenHava), String(araya), DINDI, DINDI_EN, HAVA_EKI.join(), YAGIS_CUMLESI, YAGAN_VAR, JSON.stringify(FIRTINA_SAHNESI), sayiliCogul, COGUL_AD, dusmusHali, DUSTUGU_YER, String(yatanYer), DUZ_YER, tekMercek, esyaninAdi, BOY_SIFATI, devKaldiran, DEV_YUK, YUK_ALETI, EL_KADAR, sariliUcan, KUS_TR, KUSUN, ARADA, ...KANAT_SARAN, KUS_UCAR, KENDI_UCAR, IYILESIR, String(eldeYonsuz), EL_ISI_YONU, BASKA_OZNE, YER_DEGISTIREN, KISITLI, kimyasalli, ZEHIR, KATILAN, YENEN, KATAR, ONLEYEN, kirilanEsya, JSON.stringify(KIRAR.map(String)), ONARIR, BOZUK, PARCA, BASKASI, geriGelen, parcaPlani, RENK, MALZEME, KIRILMAZ, sorulupGorunmeyen, JSON.stringify(ISLER), MECAZ, ATAR, sonukLamba, SONUK, yananLamba, YAKAR, kamerasiz, KAMERALI, ipliksiz, DIKIS_IPLIGI, hayvanEsyasi, HAYVANIN, HAYVAN_ESYASI, hayvanKadraji, YERDEKI, YUKARIDA, ALCALDI, BEL_USTU, bacakKadraji, tarzKopyasiz, verilenParca, hayvaninAdi, yansiyanIsik, ISIK_VEREN, VURAN_ISIK, YAN_HAYVAN, ADSIZ_HAYVAN, PARCA_ADI, USTU, BAGLI, BEDENI, BASKASINA, yonsuzDuran, DURAN_YON, BACAK_ISI, BINEN, SUDA, guvertede, TEKNELI, TEKNE, GUVERTE, takiliCark, TAKILI, DONEN, yanindaOlan, UZAKTAKI, YAN_CANLILAR, CIFT_OLAY, YAN_INSAN, kisisiDusen].map(String);
