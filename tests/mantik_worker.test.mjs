@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
-import { bacakKadraji, geriGelen, guvertede, hayvanEsyasi, hayvanKadraji, ipliksiz, kamerasiz, kimyasalli, kirilanEsya, kisisiDusen, parcaPlani, sonukLamba, sorulupGorunmeyen, takiliCark, tarzKopyasiz, yananLamba, yanindaOlan, yonsuzDuran } from "../video/telegram/mantik.js";
+import { bacakKadraji, geriGelen, guvertede, hayvanEsyasi, hayvanKadraji, hayvaninAdi, ipliksiz, kamerasiz, kimyasalli, kirilanEsya, kisisiDusen, kisitliKonu, parcaPlani, sonukLamba, sorulupGorunmeyen, takiliCark, tarzKopyasiz, verilenParca, yananLamba, yanindaOlan, yansiyanIsik, yonsuzDuran } from "../video/telegram/mantik.js";
 
 const KAYNAK = new URL("../video/telegram/cloudflare_worker.js", import.meta.url);
 const kopya = join(tmpdir(), `mantik_worker_${process.pid}.mjs`);
@@ -360,4 +360,59 @@ test("paslı anahtar: elde çevrilen anahtar yerde bir daha çizilmez, çömelen
   // Fener yerinde ışık verir, sandık zaten yerdedir: ikisi de dünyada kalır.
   assert.match(film(SON, "", { dunya: MEYDAN.replace("heavy rusted key", "heavy oak chest") }).sahneler[0].prompt, /heavy oak chest lies on the left/);
   assert.equal(yonsuzDuran({ sahneler: [{ prompt: "He runs from left to right toward the door." }] }).sahneler[0].prompt, "He runs from left to right toward the door.");
+});
+
+test("sürünün tarifi kuzunun tarifi sayılmaz: iki sahnede görünen kuzu tarifsizse kusurdur, tarifi yazılınca kusur kalkar", () => {
+  const SURU = { ad: "the flock", tarif: "a group of fluffy white sheep with thick woolly coats and dark hooves, moving through the deep snow" };
+  const KUZU = { ad: "the lamb", tarif: "a small newborn lamb with short curly cream wool, a black nose and thin dark legs, wearing a tiny brass bell" };
+  const film = (ek) => paketDogrula(paket([
+    "She runs through the deep snow, legs driving through the white drifts. A three-quarter front tracking shot shows her whole face.",
+    "She ties the wool scarf around the lamb's middle and hauls it upward, shoulders heaving. A close-up of the face.",
+    "She pulls the lamb into her chest, both arms wrapped around it, as the flock comes out of the mist. A waist-up medium shot.",
+  ], { karakter: "A shepherd girl of sixteen with long dark brown hair and a teal wool tunic, brown trousers and leather boots", dunya: "A snowy mountain ridge with grey rocks. The cliff edge lies on the left, the valley stands on the right. Dim grey daylight.", nesne: null, ikinci: SURU, ...ek }), 3, TARZLAR.duygu, "Çoban kız fırtınada uçuruma düşen kuzuyu atkısıyla yukarı çeker").kusurlar;
+  const TARIFSIZ = /ucuncu alanında yazılmamış/;
+  assert.ok(film().some((k) => TARIFSIZ.test(k)), film().join());
+  const tam = film({ ucuncu: KUZU });
+  assert.ok(!tam.some((k) => TARIFSIZ.test(k)), tam.join());
+});
+
+test("kuzuya bağlanan atkı kahramanın boynunda ikinci kez çizilmez: tariften çıkar, bağlanana dek boynunda olduğunu sahne söyler", () => {
+  const KIZ = "A shepherd girl of sixteen with long dark brown hair, wearing a teal wool tunic and brown boots; a single bright violet silk scarf wrapped loosely around her neck.";
+  const film = (iki, son = "She pulls the lamb into her chest.", karakter = KIZ, ad = "the violet scarf") => ({ karakter, nesne: { ad, tarif: "a long violet silk scarf" }, sahneler: [{ prompt: "She runs through the snow. Medium shot." }, { prompt: iki }, { prompt: son }] });
+  const x = verilenParca(film("She hauls the violet scarf upward, feet digging in. The scarf is tied firmly around the lamb's middle."));
+  assert.equal(x.karakter, "A shepherd girl of sixteen with long dark brown hair, wearing a teal wool tunic and brown boots.");
+  assert.equal(x.sahneler[0].prompt, "She runs through the snow. The violet scarf is wrapped loosely around her neck. Medium shot.");
+  assert.doesNotMatch(x.sahneler[2].prompt, /scarf/);
+  for (const p of [
+    film("She pulls the violet scarf tighter around her neck."), film("The wind lifts the violet scarf behind her."),
+    film("She ties the violet scarf to the branch.", "She walks home, the scarf around her neck again."),
+    film("She ties the violet scarf to the branch.", undefined, KIZ.replace(" wrapped loosely around her neck", "")),
+    film("She hauls the rope upward.", undefined, KIZ, "the rope"),
+  ]) assert.deepEqual(verilenParca(p), p);
+  // Atkı sahibinin üstünde kalan işte verilmiş sayılmaz (denetim, #826).
+  for (const is of [
+    "She pulls the scarf tighter", "She pulls the scarf over her nose against the dust", "She pulls the scarf", "She pulls the scarf to the side", "She wraps the scarf around the lower half of her face", "She wraps the scarf over the nose and mouth",
+    "The scarf is wrapped tightly around her face", "She throws the scarf back over her shoulder", "She loops the scarf around the back of her head", "She holds the scarf to the light", "She uses the scarf",
+  ]) assert.deepEqual(verilenParca(film(`${is}.`, "She walks on.")), film(`${is}.`, "She walks on."), is);
+  for (const is of ["She ties the violet scarf to the branch", "She wraps the scarf around the lamb", "She throws the scarf over the edge", "She takes off the scarf", "She tears the scarf into strips", "She uses the scarf as a rope", "The scarf is tied to its collar"])
+    assert.doesNotMatch(verilenParca(film(`${is}.`, "She walks on.")).karakter, /scarf/, is);
+});
+
+test("adıyla anılmayan yavru kedi adını alır; adı geçen sahne, iki hayvanlı film ve dev yaratık kalır", () => {
+  const KEDI = { ad: "the cat", tarif: "a tiny soaked ginger kitten" };
+  const film = (prompt, ek = {}) => hayvaninAdi({ karakter: "A woman in her late 70s, petite and frail", ikinci: null, ucuncu: KEDI, sahneler: [{ prompt }], ...ek }).sahneler[0].prompt;
+  assert.equal(film("She sews the button, eyes fixed on the tiny creature."), "She sews the button, eyes fixed on the cat.");
+  for (const [x, ek] of [["The cat blinks. She holds the tiny creature.", {}], ["The giant creature rises.", {}], ["She lifts the tiny creature.", { ikinci: { ad: "the dog", tarif: "a brown dog" } }], ["He lifts the small creature.", { karakter: "A stray dog, brown fur" }]]) assert.equal(film(x, ek), x);
+});
+
+test("ışığın vurduğu kutu kendisi ışık saçmaz; fener, köz, göz, kristal ve kendiliğinden parlayan şey kalır", () => {
+  const yaz = (prompt) => yansiyanIsik({ sahneler: [{ prompt }] }).sahneler[0].prompt;
+  assert.equal(yaz("He smiles. The small white box glows softly in the warm light."), "He smiles. The small white box is lit by the warm light.");
+  assert.equal(yaz("The stone tiles glow under the intense light."), "The stone tiles are lit by the intense light.");
+  for (const x of ["The antique lantern glows softly in the dim light.", "The robot's amber eye glows in the low light.", "The crystal glows under the pale light.", "The amulet glows brightly.", "The heated iron glows in the dark."]) assert.equal(yaz(x), x);
+});
+
+test("içkili, kumarlı, sigaralı konu aday olamaz; benzeyen gündelik sözler kalır", () => {
+  for (const x of ["Osmanlı meyhanesinde hamal fıçıyı iki çırakla tutar.", "Kumarhanede son parasını koyan adam", "Sarhoş kaptan gemiyi kayalara sürer.", "Birasını döken garson", "ŞARAP mahzeninde kaybolan çocuk", "Sigarasını ormana atan sürücü"]) assert.ok(kisitliKonu(x), x);
+  for (const x of ["Kumaral kız esrarengiz kutuyu açar.", "2000 rakımda biraz su arayan dağcı", "Sigara böreği saran nine", "Şarap rengi yelkeni diken terzi", "Birader kardeşini kurtarır.", "Çocuk kumsalda fıçıyı iter.", "Rakibini kurtaran boksör", "Şarapnel yarası olan asker", "Konağın esrarını çözen torun"]) assert.ok(!kisitliKonu(x), x);
 });
