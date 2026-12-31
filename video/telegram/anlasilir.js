@@ -99,8 +99,15 @@ const SAYI = "(?:four|five|six|seven|[4-7])";
 const RAKAM_BOY = new RegExp(`,?\\s*(?:standing\\s+)?(?:at\\s+)?(?:(?:about|around|roughly|approximately|nearly|over)\\s+)?(?:\\b[12][.,]\\d{1,2}\\s*(?:m|met(?:er|re)s?)\\s+tall\\b|\\b1[4-9]\\d\\s*cm(?:\\s+tall)?\\b|\\b${SAYI}[-\\s]+(?:foot|feet)(?:[-\\s]+(?:\\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|eleven)(?:\\s+inch(?:es)?)?)?(?:\\s+tall)?(?=\\s*(?:,|\\.|with\\b|$))|\\b[4-7]\\s*['’′]\\s*(?:\\d{1,2}\\s*(?:["”″]|''|’’)?)?\\s+tall\\b)`, "gi");
 // "A sharp crack reverberates through the stone walls", "a soft hum filling the air" (canlı paketler): ses çizilmez, "crack" duvara çatlak çizdirir.
 const SES_PARCASI = /(^|[.!?]\s+|,\s*|\s+)(?:(?:and|while|as|with)\s+)?(?:(?:an?|the)\s+|(?=(?:distant|faint|soft|low|deep)\s))(?:[\w-]+\s+){0,2}?(?:(?:hum(?:ming)?|rumble|roar|creak|groan|howl|cry|scream|thud|clang|clank|hiss|thunder)\s+(?:reverberat|echo|resonat|resound|fill|ring|boom|roll)|crack\s+(?:reverberat|echo|resonat|resound|ring))(?:e?s|ing)\b(?![^,.;]*\s(?:as|while|when|until|and)\s)[^,.;]*/gi;
+// "He lets out a cry ringing with joy": sesi çıkaran kişinin cümlesi yarım kalmasın.
+const SES_CIKARAN = /\b(?:lets?|letting)\s+(?:[\w-]+\s+)?out$|\b(?:gives?|giving|utters?|uttering|hears?|hearing|releas(?:es?|ing)|makes?|making|emits?|emitting|with|to|at|of|by|from|like|into)$/i;
 export const sessiz = (p) => (!dolu(p) ? p : her(p, (m) => {
-  const c = cumleler(m).map((x) => (KAMERALI.test(x) ? x : x.replace(SES_PARCASI, (_, bas) => (/[.!?]/.test(bas) ? bas : "")).replace(/^[\s,;]+|\s+(?=[,.;])/g, "").replace(/(?:,|\s+and)+\s*([.!?])?$/, "$1")));
+  const c = cumleler(m).map((x) => {
+    if (KAMERALI.test(x)) return x;
+    const y = x.replace(SES_PARCASI, (tam, bas, yer) => (SES_CIKARAN.test(x.slice(0, yer)) ? tam : /[.!?]/.test(bas) ? bas : ""));
+    // "A sharp crack reverberates through the walls, and he jumps back." cümlesinden "And he jumps back." kalmaz.
+    return y === x ? x : y.replace(/^[\s,;]+|\s+(?=[,.;])/g, "").replace(/^(?:and|while|as|when|then)\s+(?=(?:he|she|it|they|his|her|its|their|the|an?)\s)/i, "").replace(/(?:,|\s+and)+\s*([.!?])?$/, "$1");
+  });
   const kalan = c.filter((x) => /[a-z]{3}/i.test(x)).map((x) => buyuk(/[.!?]$/.test(x) ? x : `${x}.`));
   return kalan.some((x) => !KAMERALI.test(x)) ? kalan.join(" ") : m;
 }));
@@ -300,4 +307,4 @@ export const yeriDegisen = (konu, sahneler) => {
   }
   return null;
 };
-export const ANLASILIR_KURALLARI = [YERDEKI_CANLI, String(YERI_BELLI), String(yeriDegisen), SARILAN_HAYVAN, IKISINE, TEKINE, HAYVAN_SONU, KUCUK_KISI, COKTU, KURTARIR, TEHLIKE_ICI, KURTULAN, CIKIYOR, String(kurtarilmayan), ...ANLASILIR.map(String), KAYIP_ESYA, RENK_SOZU, String(renksiz), DUSUNCE, DUSUNURKEN, YORUM, HISSI, BASKIN, DERINLIK.join(), SIG, SIG_ZEMIN, SUYU_YANDA, BASAN_YER, KURUDA, CIKAR, KATLAR.join(), USTUNDE_KISI, RESIMLI_ESYA, RENK, OLCU_SOZU, RAKAM_BOY, SES_PARCASI, TAKILAN, UZANAN_EL, KUCUK, YETISKINI_CEKER, KUCAKTA, COCUK_ADI, KAYIS, ASILAN, ALET, ISLAK_BAS, VURUR, HEDEF, SAVRULAN, ALETSIZ, TAVAN_YANDA, HAVUZ, ASILI, String(sozuBitir), SU_TR, YIKINTI, MAHSUR_TR, String(anlasilirSatiri), ASAGI_CEKER, SUDA_GUVENLI, String(tersineKurtaran)].map(String);
+export const ANLASILIR_KURALLARI = [YERDEKI_CANLI, String(YERI_BELLI), String(yeriDegisen), SARILAN_HAYVAN, IKISINE, TEKINE, HAYVAN_SONU, KUCUK_KISI, COKTU, KURTARIR, TEHLIKE_ICI, KURTULAN, CIKIYOR, String(kurtarilmayan), ...ANLASILIR.map(String), KAYIP_ESYA, RENK_SOZU, String(renksiz), DUSUNCE, DUSUNURKEN, YORUM, HISSI, BASKIN, DERINLIK.join(), SIG, SIG_ZEMIN, SUYU_YANDA, BASAN_YER, KURUDA, CIKAR, KATLAR.join(), USTUNDE_KISI, RESIMLI_ESYA, RENK, OLCU_SOZU, RAKAM_BOY, SES_PARCASI, SES_CIKARAN, TAKILAN, UZANAN_EL, KUCUK, YETISKINI_CEKER, KUCAKTA, COCUK_ADI, KAYIS, ASILAN, ALET, ISLAK_BAS, VURUR, HEDEF, SAVRULAN, ALETSIZ, TAVAN_YANDA, HAVUZ, ASILI, String(sozuBitir), SU_TR, YIKINTI, MAHSUR_TR, String(anlasilirSatiri), ASAGI_CEKER, SUDA_GUVENLI, String(tersineKurtaran)].map(String);

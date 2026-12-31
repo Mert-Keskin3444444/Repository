@@ -162,6 +162,11 @@ test("sel sularında kurtarılan suya indirilmez; tekneye, sala indirmek ve sels
 });
 
 test("ses çizilmez: duvarda yankılanan 'crack' düşer, gerçek çatlak kalır; boy ölçüsü rakamla yazılmaz", () => {
+  // Denetimin iki cümlesi: sesi çıkaran cümle yarım kalmaz, baştaki "and" düşer.
+  assert.equal(m(sessiz(film("He lets out a cry ringing with joy. He runs."))), "He lets out a cry ringing with joy. He runs.");
+  assert.equal(m(sessiz(film("A sharp crack reverberates through the stone walls, and he jumps back."))), "He jumps back.");
+  assert.equal(m(sessiz(film("She gives a scream echoing through the hall. She hears a low hum filling the room."))), "She gives a scream echoing through the hall. She hears a low hum filling the room.");
+  assert.equal(m(sessiz(film("As he pulls the rope, a loud creak echoes through the tower. Dust falls."))), "He pulls the rope. Dust falls.");
   // 25-30 Aralık canlı paketlerinin kendi cümleleri.
   const yaz = (x) => m(sessiz(film(x)));
   assert.equal(yaz("His jaw tightens, eyes narrow, and a sharp crack reverberates through the stone walls. He runs."), "His jaw tightens, eyes narrow. He runs.");

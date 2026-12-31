@@ -3886,7 +3886,7 @@ function hikayeIstegi(konu, stil, ayar, gecmis = [], ders = "") {
   return (
     (n > 1 ? ((x) => (gercek || emir?.son || emir?.olaylar.length ? adaysizOrnek(x) : x))(diyalog ? ornekDiyalog(ton) : ornekHikaye(ton, tarzAnahtari(stil))) : "") +
     `Şimdi SENİN konun: "${konu}"\n` +
-    (emir ? emirMetni(emir) : yontem ? `Konudaki iş gerçekte böyle yapılır, olaylar ve sözler buna uyar: ${yontem}\n` : "") +
+    (emir ? emirMetni(emir) : yontem ? `Konudaki iş buysa gerçekte böyle yapılır, olaylar ve sözler buna uyar; konu başka bir işi anlatıyorsa bu satırı yok say: ${yontem}\n` : "") +
     (emir ? "" : bilinenler(konu)) +
     (stil
       ? `Tarz: ${stil.ad} (${stil.yon})\n${stil.karakter ? `Kahraman sabit: ${stil.karakter}\n` : ""}`
@@ -3970,7 +3970,7 @@ function goruntuIstegi(konu, hikaye, stil, ayar) {
     gorunumKurali(stil) +
     (gercekOlay(konu) ? gercekGorunum(gercekOlay(konu)) : "") +
     hayvanSatiri(ayar.emir ? konu : `${konu}. ${tekSatir(hikaye.kurgu?.kahraman)}`, uc) +
-    (hikaye.sahneler.some((x) => konusanMi(x.konusan)) || ayar.emir ? "" : kimlikSatiri(hikaye.kurgu?.kahraman) + ciftSatiri(hikaye.kurgu?.kahraman) + surusSatiri(konu, hikaye.sahneler.map((x) => x.olay || "")) + (yontemBilgisi(konu) ? `Konudaki iş karede böyle durur, prompt'lar buna uyar: ${yontemBilgisi(konu)}\n` : "") + anlasilirSatiri(konu, hikaye.sahneler.map((x) => x.olay || "")) + ipucuSatiri(hikaye.kurgu?.ipucu, hikaye.sahneler.map(gorulenOlay))) +
+    (hikaye.sahneler.some((x) => konusanMi(x.konusan)) || ayar.emir ? "" : kimlikSatiri(hikaye.kurgu?.kahraman) + ciftSatiri(hikaye.kurgu?.kahraman) + surusSatiri(konu, hikaye.sahneler.map((x) => x.olay || "")) + (yontemBilgisi(konu) ? `Konudaki iş buysa karede böyle durur, prompt'lar buna uyar; konu başka bir işi anlatıyorsa bu satırı yok say: ${yontemBilgisi(konu)}\n` : "") + anlasilirSatiri(konu, hikaye.sahneler.map((x) => x.olay || "")) + ipucuSatiri(hikaye.kurgu?.ipucu, hikaye.sahneler.map(gorulenOlay))) +
     (KIRAN_OLAY.test(hikaye.sahneler.map((x) => tekSatir(x.olay)).join(" ").toLocaleLowerCase("tr"))
       ? 'Eşyanın kırıldığı sahnenin ilk cümlesi kırıldığı yeri de söyler ("against the iron rim", "on the stone floor"), ara alanı eşyayı değil yalnız kırık parçalarını anlatır. Kırılan eşya sonraki prompt\'larda geçmez, kahraman onu bir daha eline almaz.\n'
       : "") +
@@ -4127,7 +4127,7 @@ async function hikayeOku(env, konu, hikaye, tarz, iz, butce) {
   const x = await groqJson(
     env,
     "Sen acımasız bir senaryo editörüsün. SADECE geçerli JSON döndür.",
-    `Konu: "${konu}"\n${dogrusu ? `Bu iş gerçekte böyle yapılır, tersini gösteren sahne "olmaz" sayılır: ${dogrusu}\n` : ""}${n * PARCA_SN} saniyelik kısa film:\n${hikaye.sahneler.map((x, i) => `${i + 1}. Görüntü: ${x.olay}\n   Söz: ${x.seslendirme}`).join("\n")}\n\n` +
+    `Konu: "${konu}"\n${dogrusu ? `Konudaki iş buysa gerçekte böyle yapılır ve tersini gösteren sahne "olmaz" sayılır; konu başka bir işi anlatıyorsa bu satırı yok say: ${dogrusu}\n` : ""}${n * PARCA_SN} saniyelik kısa film:\n${hikaye.sahneler.map((x, i) => `${i + 1}. Görüntü: ${x.olay}\n   Söz: ${x.seslendirme}`).join("\n")}\n\n` +
       "Bunu telefonda ilk kez gören biri gibi sırayla izle, sonra soruları cevapla. Konunun kendisi (kahramanı, eşyası, yeri, işi) ve anlatıcı sesi kusur değildir.\n" +
       '"istek": kahramanın konuda istediği şey, en çok 8 kelime.\n' +
       '"sonuc": son sahnede o istek ne durumda: elde ettiyse "oldu"; başka bir şey için bile bile vazgeçtiyse ve nedeni anlaşılıyorsa "vazgeçti"; film onu unuttuysa "boşta".\n' +

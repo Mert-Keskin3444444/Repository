@@ -28,6 +28,14 @@ test("aynı eşyanın geçtiği başka işe yöntem yazılmaz", () => {
     "Demir kapılı tekne iskeleye yanaşır", "Tekne açık denizde fırtınaya yakalanır, kaptan kıyıya döner", "Kaptan dümen odasının kapısını açar", "Araba uçurumun kenarında kovalanır", "Uçurtma uçurumdan düşer, çocuk onu yakalar", "Baba salıncağın ipini ağaca bağlar",
     "Siyah atın yanında yangından kaçar", "Kadın kapıyı omzuyla iterek kapalı tutar", "Adam çantasını kum fırtınasından korur", "Fırıncı sandalyede uyuyakalır", "Tilki avcının ceketini kaçırır", "Kedi halının üstünde uyur", "Eşek saman çuvallarını taşır", "Adam mumyayı alevlerden kurtarır",
     "Yılkı atının kuyruğunu tarar", "Çocuk çukura fidan dikip toprak atar", "Kadın tekneye demir almak için tersaneye gider", "Karanlıkta koyunlar merdivenden iner", "Bir adam atını ağaca bağlar ve ateş yakar", "Küpeştenin kenarında dönen martı", "", undefined, null,
+    // Denetimin sekiz konusu
+    "Adam kapısını omzundaki çocukla geçip eve girer", "Denizci yelkeni indirip battaniyeye sarınarak uyur", "Çocuk mumun alevine eğilip dileğini tutar", "Bedevi devesinin arkasında su kabını taşır", "Balıkçı kayığındaki balıkları martılara atar",
+    "Usta ağaçtan kaşık oyarken çırağı eşeğe ipi bağlar ve yükü çeker", "Fırıncının dükkânında sandalye kırılır", "Çocuk uçurtmasının ipini uçurumun kenarında bırakır",
+    // Aynı gözle bakılan ötekiler
+    "Adam çorabını çizmesine sokar", "Köylü atına un çuvallarını bağlar", "Tilki karın içindeki oyuktan çıkar", "Kadın közü toprağa gömüp üstünde çay demler", "Köylü yangından kalan siyah toprağa fidan diker", "Süvari atın üstünde gözlerini kapatır",
+    "Tayfa teknedeki delikten çıkan fareyi bezle yakalar", "Kaptan demiri toplayıp rüzgârsız denizde uyur", "İşçi kıyıdaki fıçının ipini çözer", "Hamal çuvalıyla derenin kenarında durur", "Kadın kuyunun suyuna bakıp sarığını düzeltir", "Kuyudaki kovanın ipi kopar",
+    "Vagondan kum boşaltan işçi yorulur", "Kaçakçı arabaya taş doldurup uçurumdan yuvarlar", "Fırtına ağacı devirir, köprü yıkılır", "Dağcı ipi ağaca bağlayıp uçurumdan iner", "Bedevi devesiyle mağaraya sığınır, dışarıda kum fırtınası vardır", "Çoban tuz gölünde sürüsünü gezdirir",
+    "Kedi ağaçtaki kuşa bakar, altında halı serilidir", "Tüccar eşeğe yüklediği kilimleri merdivenden indirir", "Balıkçı kayığın çatlağına bakıp ipi toplar",
   ]) assert.equal(yontemBilgisi(x), "", x);
   // Uzun ve boşluklu konuda kilitlenmez.
   const bas = Date.now();
