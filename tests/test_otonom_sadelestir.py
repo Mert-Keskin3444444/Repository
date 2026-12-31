@@ -98,6 +98,15 @@ def test_gecmeyen_sahne_sade_tarifle_kapanir(tmp_path, monkeypatch):
     assert SADE in film[1] and "over the pot" in film[2] and (film[0], film[3]) == (FILM[0], "Ara plan.")
 
 
+@pytest.mark.parametrize("olay, cizilen", [("He stands beside the boy, one hand on the boy's shoulder.", 1), ("He stands beside the boy, his teal scarf around his neck.", 0)])
+def test_otekinin_ustunde_sanilan_giysi_kapanir_ama_anilinca_alinmaz(tmp_path, monkeypatch, olay, cizilen):
+    """Giysi olayda geçerse denetçi sorusunu düşürür: kusur kapanmadan kapanmış sayılırdı."""
+    sorular = [[["eylem", "soru", True], ["sizma", "Can you see the teal scarf on the boy?", False]]] * 3
+    *_, giden, komutlar, notlar = _is(tmp_path, monkeypatch, gecmeyen=("", "sizma", ""), kiyas={"1": "yeni"}, yanit=lambda v: olay, kayit={"sorular": sorular})
+    assert [(v["kusur"], v["soru"]) for v in giden] == [("sizma", "Can you see the teal scarf on the boy?")]
+    assert len(komutlar) == cizilen and (not cizilen or notlar[0] == "bot kapattı: 2. sahne sizma")
+
+
 def test_kotu_cikan_kare_alinmaz(tmp_path, monkeypatch):
     sonuc, kayit, eski, *_, notlar = _is(tmp_path, monkeypatch, kiyas={"1": "yuz", "2": "nesne"}, yanit=lambda v: "He holds the bottle.")
     assert sonuc is None and kayit == json.loads(eski) and s.sade_metin("a ||| b", kayit) == "a ||| b"
