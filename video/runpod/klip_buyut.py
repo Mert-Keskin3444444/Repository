@@ -3,11 +3,12 @@
 
 Doku için ayrı ayrı çizilen kareler (doku_tazele.py) birbirini tutmuyordu: aynı adamın saçı ve yüzü saniyede birkaç kez değişti (31 Aralık 2026,
 b5t229ac, Mert: "yüzler her an değişiyor, hayal gibi"). Bu model 5 saniyenin bütün karelerini birlikte görür. Aynı koşu klibinde (25 kare, işlemcide):
-yüzün ilk kareye benzerliği ayrı çizimlerle 0,54-0,74, bununla 0,69-0,88; kenar keskinliği 24'e karşı 38; saç her karede aynı.
+yüzün ilk kareye benzerliği ayrı çizimlerle 0,54-0,74, bununla 0,69-0,88; kenar keskinliği 24'e karşı 38; saç her karede aynı. El ve kol bir daha, daha az serbest çizilir (TEN_GURULTU): model eli tüylü yapıyordu.
 
   indir                                                 ağırlıklar (17,5 GB, bir kez; yer yoksa inmez)
-  net --video x.mp4 --out y.mkv [--kesmeler 120,240]    hızlı yerin bulanıklığı (hareket_netlik) önce gider; büyütme python'unda çalışır
-  ciz --video y.mkv --out z.mkv --boy 1080x1920 [--kesmeler 120,240]     kare sayısı ve hızı değişmez, çıktı kayıpsız RGB
+  net --video x.mp4 --out y.mkv [--yuzler y.json] [--kesmeler 120,240]    yüzlerin yeri yazılır, hızlı yerin bulanıklığı (hareket_netlik) önce
+                                                        gider; büyütme python'unda çalışır
+  ciz --video y.mkv --out z.mkv --boy 1080x1920 [--yuzler y.json] [--kesmeler 120,240]     kare sayısı ve hızı değişmez, çıktı kayıpsız RGB
 Üretim sec()'i çağırır: ikisini koşar, çıkanı kaynağıyla kıyaslar, olmadıysa nedenini yazıp eski yola bırakır. Çizim Kandinsky'nin kendi
 ortamında çalışır (otonom_kandinsky.DIZIN; orada cv2 yok). H100'de 5 saniyelik klip ~53 sn, açılış ~35 sn, tepe ~33 GB (modelin kendi ölçümü).
 MERT_KLIP_BUYUT=0 kapatır.
@@ -43,6 +44,11 @@ BOYLAR = (25, 49, 73, 97, 121)
 ORTAK = 24                      # uzun sahnede iki pencerenin birlikte çizdiği kare; görüntü orada birinden ötekine geçer
 BOS_BELLEK_GB = 40              # tepe ~33 GB; önceki adımın modeli karttan çıkmadan açılmaz
 ISIK_KARE, RENK_KARE = 32, 8    # çıktıda bu boydaki karelerin ortalama ışığı ve rengi kaynağınkidir
+# Kolun kılı görünen karede modelin eğitim payı (0,7) elin üstünü tüyle kapladı; 0,4'te el gözenekli ve temiz, ama yüz boyanmış gibi oluyor ve klip
+# boyunca değişiyor. Bu yüzden el ve kol 0,4 ile bir daha çizilip yerine oturtulur. Tek çizimde yere göre pay denendi: elde nokta deseni yaptı.
+# HUCRE: maskenin gözü (girdi pikseli). Yüz her YUZ_ARA karede bir aranır, bulunduğu yer YUZ_TUT kare önce ve sonra da yüz sayılır: bulucu yandan
+# yüzü kaçırınca yüz iki çizim arasında gidip gelmesin. Eşik düşük, çünkü yüz sanılan el yalnız eskisi gibi çizilir
+TEN_GURULTU, HUCRE, YUZ_ARA, YUZ_TUT, YUZ_ESIK = .4, 8, 4, 12, .3
 
 
 def _isaret() -> str:
@@ -165,6 +171,46 @@ def rengi_koru(y, kaynak):
     return (y + isik(fark(ISIK_KARE)) + ince - isik(ince)).clamp(0, 1)
 
 
+def yuzleri_yaz(video: str, cikti: str) -> int:
+    """Her YUZ_ARA karede yüzlerin yerini yazar: {"kare": [[x0, y0, x1, y1], ...]}, 0-1 arası. Bulucu (YuNet, cv2) yalnız büyütme python'unda var."""
+    from doku_tazele import _yuz_bulucu
+    bul, (kareler, _), yer = _yuz_bulucu(), oku(video), {}
+    for k in range(0, len(kareler), YUZ_ARA):
+        h, w = kareler[k].shape[:2]
+        yer[k] = [[float(v) for v in (x / w, y / h, (x + en) / w, (y + boy) / h)] for x, y, en, boy in (b[:4] for b in bul(np.ascontiguousarray(kareler[k]), YUZ_ESIK))]
+    Path(cikti).write_text(json.dumps(yer), encoding="utf-8")
+    return sum(map(len, yer.values()))
+
+
+def ten_yeri(x, yuzler: list[list]):
+    """x (T, 3, h, w) [0, 1] RGB girdi, yuzler: kare başına kutular (girdinin pikseli) -> (T, 1, h, w) yüz dışındaki tenin (el, kol) yumuşak maskesi.
+    Küçük leke sayılmaz: uzaktaki elde tüy görünmez. Tene benzeyen eşya (tahta sap, kiremit) da girebilir, orada yalnız doku biraz sadeleşir."""
+    import torch
+    import torch.nn.functional as F
+
+    r, g, b = (x * 255).unbind(1)
+    y = .299 * r + .587 * g + .114 * b
+    cr, cb = (r - y) * .713 + 128, (b - y) * .564 + 128
+    ten = F.avg_pool2d(((cr > 136) & (cr < 178) & (cb > 95) & (cb < 126) & (y > 25) & (r > g) & (g > b * .9)).float()[:, None], HUCRE)
+    yuz = torch.zeros_like(ten)
+    for k, kutular in enumerate(yuzler):
+        for x0, y0, x1, y1 in kutular:
+            pay = .2 * (x1 - x0)
+            sol, ust, sag, alt = (max(0, round(v / HUCRE)) for v in (x0 - pay, y0 - pay, x1 + pay, y1 + pay))
+            yuz[k, :, ust:alt, sol:sag] = 1
+
+    def zamanda(m, kac: int):                    # bulgu bir iki kare kaçınca maske yanıp sönmesin
+        return F.max_pool3d(m[None, :, 0], (2 * kac + 1, 1, 1), 1, (kac, 0, 0))[0][:, None]
+
+    def orta(m, z: int = 0):
+        m = F.pad(m[None, :, 0], (1, 1, 1, 1, z, z), mode="replicate")
+        return F.avg_pool3d(m, (2 * z + 1, 3, 3), 1)[0][:, None]
+    disi = 1 - zamanda(yuz, YUZ_TUT)
+    ten = F.max_pool2d((orta(ten * disi) > .6).float(), 5, 1, 2)         # yüzün çevresinde kalan ince ten şeridi elenir
+    ten = orta(zamanda(ten, 2) * disi, 2)
+    return F.interpolate(ten, size=x.shape[-2:], mode="bilinear", align_corners=False)
+
+
 def yukle(yer: str = MODEL, cihaz: str = "cuda"):
     import torch
     from diffusers import Kandinsky6SRPipeline
@@ -180,18 +226,49 @@ def yukle(yer: str = MODEL, cihaz: str = "cuda"):
     return pipe
 
 
-def buyut(pipe, kareler, tw: int, th: int):
-    """Tek sahnenin karelerini (T, H, W, 3 BGR uint8) sırayla (T', th, tw, 3) parçalar hâlinde verir."""
-    import torch
+def _ten_kutusu(m) -> tuple[int, int, int, int] | None:
+    """Maskenin dolu yerini saran, modelin ızgarasına oturan kutu (üst, alt, sol, sağ); el, kol yoksa None."""
+    if not bool((m > 0).any()):
+        return None
+    kutu = []
+    for boyut, dolu in zip(m.shape[-2:], ((m > 0).any(3).any(0).any(0), (m > 0).any(2).any(0).any(0))):
+        yer = dolu.nonzero()
+        ilk, son = int(yer[0]) // IZGARA * IZGARA, math.ceil((int(yer[-1]) + 1) / IZGARA) * IZGARA
+        ilk = max(0, min(ilk, boyut - KARO))
+        kutu += [ilk, min(boyut, max(son, ilk + KARO))]
+    return tuple(kutu)
 
-    _, _, _, _, sol, ust = olcu(tw, th)
+
+def buyut(pipe, kareler, tw: int, th: int, yuzler=None, eller: list | None = None):
+    """Tek sahnenin karelerini (T, H, W, 3 BGR uint8) sırayla (T', th, tw, 3) parçalar hâlinde verir. yuzler: kare başına yüz kutuları (0-1);
+    bilinmiyorsa (None) el ayrı çizilmez, çünkü ten renginden yüz ele karışır. eller: ayrı çizilen her yerin karedeki payı buraya eklenir."""
+    import torch
+    import torch.nn.functional as F
+
+    ic_w, ic_h, _, _, sol, ust = olcu(tw, th)
     kuyruk = None                               # önceki pencerenin sonrakiyle paylaştığı son kareleri
+
+    def ciz_(x, pay: float):
+        return pipe(video=x, resolution_scale=KAT, num_inference_steps=ADIM, lq_noise_scale=pay, output_type="pt",
+                    generator=torch.Generator(device=pipe.device).manual_seed(TOHUM)).frames[0].float()
     plan = pencereler(len(kareler))
     for no, (a, b) in enumerate(plan):
-        x = hazirla(kareler[a:b][tamamla(b - a)], tw, th)
-        tohum = torch.Generator(device=pipe.device).manual_seed(TOHUM)
+        sira = tamamla(b - a)
+        x = hazirla(kareler[a:b][sira], tw, th)
         with torch.inference_mode():
-            y = pipe(video=x, resolution_scale=KAT, num_inference_steps=ADIM, lq_noise_scale=GURULTU, generator=tohum, output_type="pt").frames[0][:b - a].float()
+            y = ciz_(x, GURULTU)
+            if yuzler is not None:
+                ten = ten_yeri(x[0], [[(sol + p * ic_w, ust + q * ic_h, sol + r * ic_w, ust + s * ic_h) for p, q, r, s in yuzler[a + int(k)]] for k in sira])
+                if kutu := _ten_kutusu(ten):
+                    u, al, so, sa = kutu
+                    el, m = ciz_(x[..., u:al, so:sa], TEN_GURULTU), ten[..., u:al, so:sa].to(y.device)
+                    yer = y[..., u * KAT:al * KAT, so * KAT:sa * KAT]
+                    for k in range(0, len(m), 8):
+                        yer[k:k + 8].lerp_(el[k:k + 8], F.interpolate(m[k:k + 8], scale_factor=KAT, mode="bilinear", align_corners=False))
+                    del el
+                    if eller is not None:
+                        eller.append((al - u) * (sa - so) / (x.shape[-1] * x.shape[-2]))
+            y = y[:b - a]
             if not torch.isfinite(y).all():
                 raise RuntimeError(f"model {a}-{b}. karelerde sayı olmayan değer verdi")
             y = y[:, :, ust * KAT:ust * KAT + th, sol * KAT:sol * KAT + tw]
@@ -233,21 +310,25 @@ def _bellegi_bekle(sure: float = 60) -> None:
         time.sleep(2)
 
 
-def ciz(video: str, cikti: str, tw: int, th: int, kesmeler=(), pipe=None) -> int:
-    """Videonun bütün sahnelerini büyütür; döner: kare sayısı."""
+def ciz(video: str, cikti: str, tw: int, th: int, kesmeler=(), pipe=None, yuzler: str = "") -> int:
+    """Videonun bütün sahnelerini büyütür; döner: kare sayısı. yuzler: yuzleri_yaz'ın dosyası."""
     bas = time.time()
     kareler, fps = oku(video)
     n = len(kareler)
+    yer = None
+    if yuzler and os.path.isfile(yuzler):       # arada bakılmayan kare kendinden önceki ve sonraki bulgunun ikisini de alır
+        bulgu = {int(k): v for k, v in json.loads(Path(yuzler).read_text(encoding="utf-8")).items()}
+        yer = [bulgu.get(k - k % YUZ_ARA, []) + (bulgu.get(k - k % YUZ_ARA + YUZ_ARA, []) if k % YUZ_ARA else []) for k in range(n)]
     sinir = [0, *sorted({k for k in kesmeler if 0 < k < n}), n]
     if pipe is None:
         _bellegi_bekle()
         pipe = yukle()
-    acilis, yazilan = time.time() - bas, 0
+    acilis, yazilan, eller = time.time() - bas, 0, []
     ff = subprocess.Popen(["ffmpeg", "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{tw}x{th}", "-r", fps, "-i", "-",
                            "-c:v", "libx264rgb", "-preset", "ultrafast", "-qp", "0", "-pix_fmt", "bgr24", cikti], stdin=subprocess.PIPE)
     try:
         for a, b in zip(sinir, sinir[1:]):
-            for parca in buyut(pipe, kareler[a:b], tw, th):
+            for parca in buyut(pipe, kareler[a:b], tw, th, yer and yer[a:b], eller):
                 ff.stdin.write(parca.data)
                 yazilan += len(parca)
             print(f"ILERLEME=1/2 60 fps: görüntü keskinleştiriliyor, %{100 * b // n}", flush=True)
@@ -258,7 +339,8 @@ def ciz(video: str, cikti: str, tw: int, th: int, kesmeler=(), pipe=None) -> int
         raise RuntimeError(f"kareler yazılamadı (ffmpeg {rc}, {yazilan}/{n} kare)")
     import torch
     bellek = f", kart belleği en çok {torch.cuda.max_memory_allocated() / 2**30:.0f} GB" if torch.cuda.is_available() else ""
-    print(f"KLIP_BUYUT={len(sinir) - 1} klip, {n} kare, açılış {acilis:.0f} sn, çizim {time.time() - bas - acilis:.0f} sn{bellek}", flush=True)
+    el = f", el ve kol {len(eller)} yerde ayrı (karenin %{100 * sum(eller) / len(eller):.0f}'i)" if eller else ""
+    print(f"KLIP_BUYUT={len(sinir) - 1} klip, {n} kare, açılış {acilis:.0f} sn, çizim {time.time() - bas - acilis:.0f} sn{el}{bellek}", flush=True)
     return n
 
 
@@ -271,19 +353,20 @@ def sec(kaynak: str, klasor: str, hedef: str, boy: tuple[int, int], kesmeler, ca
     if not hazir(hedef):
         return []
     threading.Thread(target=render.on_oku, args=(MODEL, ORTAM["HF_HOME"]), daemon=True).start()        # netleştirme sürerken ağırlıklar belleğe alınır
-    bas, net, cikti, kes = time.time(), os.path.join(klasor, "klip_net.mkv"), os.path.join(klasor, "klip.mkv"), ",".join(map(str, kesmeler))
-    for eski in (net, cikti):
+    bas, kes = time.time(), ",".join(map(str, kesmeler))
+    net, cikti, yuzler = (os.path.join(klasor, ad) for ad in ("klip_net.mkv", "klip.mkv", "klip_yuz.json"))
+    for eski in (net, cikti, yuzler):
         Path(eski).unlink(missing_ok=True)
     try:
         w, h, fps, n = _bilgi(kaynak)
         en_cok = float(os.environ.get("MERT_KLIP_BUYUT_SN") or 300 + 30 * n / _sayi(fps))
         if netlestiren:
-            rc, yazi = calistir([netlestiren, os.path.abspath(__file__), "net", "--video", kaynak, "--out", net, "--kesmeler", kes], 600, None)
+            rc, yazi = calistir([netlestiren, os.path.abspath(__file__), "net", "--video", kaynak, "--out", net, "--yuzler", yuzler, "--kesmeler", kes], 600, None)
             if rc:
                 notlar.append(f"hareket netleştirme atlandı: {yazi[-120:]}")
                 Path(net).unlink(missing_ok=True)
         rc, yazi = calistir([kandinsky.python(), os.path.abspath(__file__), "ciz", "--video", net if os.path.exists(net) else kaynak, "--out", cikti,
-                             "--boy", f"{boy[0]}x{boy[1]}", "--kesmeler", kes], en_cok, {**ORTAM, "HF_HUB_OFFLINE": "1"})
+                             "--boy", f"{boy[0]}x{boy[1]}", "--yuzler", yuzler, "--kesmeler", kes], en_cok, {**ORTAM, "HF_HUB_OFFLINE": "1"})
         ozet = re.search(r"^KLIP_BUYUT=(.+)", yazi, re.M)
         if rc or not ozet:
             raise RuntimeError(yazi[-160:])
@@ -313,6 +396,7 @@ def main() -> int:
     p.add_argument("--video")
     p.add_argument("--out")
     p.add_argument("--boy", default="1080x1920")
+    p.add_argument("--yuzler", default="")
     p.add_argument("--kesmeler", default="")
     a = p.parse_args()
     if a.is_ == "indir":
@@ -321,10 +405,15 @@ def main() -> int:
         return bool(neden)
     kesmeler = [int(k) for k in a.kesmeler.split(",") if k.strip()]
     if a.is_ == "net":
+        if a.yuzler:
+            try:
+                print(f"[klip_buyut] {yuzleri_yaz(a.video, a.yuzler)} yüz kutusu yazıldı", flush=True)
+            except Exception as exc:                            # yer bilinmezse el ayrı çizilmez
+                print(f"[klip_buyut] yüzlerin yeri bulunamadı: {exc}", flush=True)
         import hareket_netlik
         hareket_netlik.netlestir(a.video, a.out, kesmeler)      # hızlı hareket yoksa dosya yazmaz
     else:
-        ciz(a.video, a.out, *map(int, a.boy.split("x")), kesmeler)
+        ciz(a.video, a.out, *map(int, a.boy.split("x")), kesmeler, yuzler=a.yuzler)
     return 0
 
 
