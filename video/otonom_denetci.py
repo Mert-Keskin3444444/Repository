@@ -1146,7 +1146,7 @@ def yerinde_duruyor(bas: str, ozel: str, ikinci: str = "") -> bool:
             c = kalip.sub(yerine, c)
         if _YERINDEN.search(c):
             return False
-        parca, ozne = _BAGLAC.split(c.lower()), "esya"
+        parca, ozne, asil = _BAGLAC.split(c.lower()), "esya", ""
         for sira, (yan, bagli) in enumerate(zip(parca[::2], [None, *parca[1::2]])):
             soz = re.findall(r"[a-z']+", yan.replace("’", "'"))
             if surukler.search(yan):
@@ -1161,7 +1161,8 @@ def yerinde_duruyor(bas: str, ozel: str, ikinci: str = "") -> bool:
             if bas_soz in zamir or bas_soz == "it":
                 ozne = "kisi" if bas_soz in zamir else "tasit" if _TASIT.search(c) else "esya"
             elif surer or bas_soz.endswith("ing") and not re.fullmatch(r"(?:even|morn|lightn|build|ceil|rail|str|spr|w|k|r|dur|paint|cloth|\w+th)ing", bas_soz):          # "and hugs her", "jaw set, pulling": özne bir önceki yan cümleninki
-                ozne, kalan = ozne if sira else "kisi", soz[ilk:]
+                # "He lifts the bottle, wrapped in a cloth, and walks toward the forge": araya giren sözün fiili yoktur, yürüyen yine kişidir
+                ozne, kalan = (asil if surer and asil else ozne) if sira else "kisi", soz[ilk:]
             elif m := canli.search(yan):
                 ozne = "esya" if re.match(r"\s*(?:an?|two|three|\w+ of)\b", yan) else "kisi"      # "a man passes behind her" kahraman değildir
                 kalan = re.findall(r"[a-z']+", yan[m.end():])
@@ -1171,6 +1172,8 @@ def yerinde_duruyor(bas: str, ozel: str, ikinci: str = "") -> bool:
                 return False
             else:
                 ozne, kalan = "tasit" if _TASIT.search(yan) else "esya", [x for x in soz if fiil_mi(x) or x.endswith("ing")]
+            if ozne != "esya" or any(map(fiil_mi, soz)):
+                asil = ozne
             if ozne == "esya":
                 bulunan |= bool(re.match(rf"\s*(?:(?:his|her|its|their|both|one)(?: \w+)? {_BEDEN.pattern}|tears)\b", yan))
                 continue

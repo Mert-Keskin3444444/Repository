@@ -234,6 +234,18 @@ def test_son_kareli_parcada_kamera_kilitlenir():
     assert k.kamerayi_kilitle("He hugs the puppy.") == "He hugs the puppy. Static camera locked on a tripod."
 
 
+def test_kilitli_sahnede_tarzin_kamera_hareketi_dusmus_olur():
+    """Duygusal tarzın "gentle handheld movement" sözü kilitli sahnede "static camera locked on a tripod" ile yan yana gidiyordu (31 Aralık, alz5c0g9'un metniyle)."""
+    tarz = "Real live-action drama film footage, 50mm lens, {}soft warm light, natural film grain."
+    olay = "He stands still, looking down at the shards. A waist-up medium tracking shot at eye level moves alongside him."
+    kilitli = k.kamerayi_kilitle(f"{olay} {tarz.format('gentle handheld movement, ')}")
+    assert kilitli.endswith(tarz.format("")) and "static camera locked on a tripod" in kilitli
+    for kalir in ("smooth continuous motion, ", "glossy tactile materials, "):
+        assert k.kamerayi_kilitle(f"{olay} {tarz.format(kalir)}").endswith(tarz.format(kalir))
+    oyun = "Animated olive green monochrome handheld game pixel art film, large square pixels."
+    assert k.kamerayi_kilitle(f"{olay} {oyun}").endswith(oyun)
+
+
 def test_duran_yakin_sahnede_kamera_kilitlenir(tmp_path):
     """Kamera gezince arkadaki bina 45 piksel kaydı, kilitliyken hiç oynamadı. Yürüyen ya da geniş planda duran kişide kamera serbesttir."""
     bas = ("A man in his forties with a gray beard and brown eyes. He wears a yellow raincoat. A stone pier over a gray sea. "

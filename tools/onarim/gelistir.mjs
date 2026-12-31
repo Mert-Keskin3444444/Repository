@@ -88,13 +88,15 @@ export function denemeOku(metin) {
 const CIFT_SOZ = /(?<!\p{L})(\p{L}{4,}):?[ \t]+\1(?!\p{L})/iu;
 const simgeler = (satirlar) => satirlar.join(" ").match(/\p{Extended_Pictographic}/gu) || [];
 /** Yeni özelliğin gerçekten çalıştığını ve hiçbir şeyi götürmediğini dener. Sorunsuzsa { once, sonra }, değilse { hata }. */
-export async function ozellikDene(eskiKlasor, yeniKlasor, { adimlar, beklenen }, eskiEkranlar, cikarma, siralama) {
+export async function ozellikDene(eskiKlasor, yeniKlasor, { adimlar, beklenen }, eskiEkranlar, cikarma, siralama, { istek = "", eklenen = [] } = {}) {
   if (!adimlar.length || beklenen.length < 2) return { hata: "DENEME ya da BEKLENEN satırı yok" };
   const gorunen = (s) => s.mesajlar.map((m) => `${m.metin.replace(/<[^>]+>/g, "")}\n${m.tuslar.map((t) => t.yazi).join("\n")}`).join("\n");
   const aranan = beklenen.replace(/<[^>]+>/g, "");
   // Yalnız sıra istendiyse yeni bir yazı yoktur, model BEKLENEN'e çoğu zaman kendi açıklamasını yazar: aynı satırlar başka sıradaysa istek olmuştur.
   const satirlari = (s) => gorunen(s).split("\n").map((x) => x.replace(/^\d+\.\s*/, "").trim()).filter(Boolean);
   const yerDegisti = (a, b) => siralama && satirlari(a).join("\n") !== satirlari(b).join("\n") && satirlari(a).sort().join("\n") === satirlari(b).sort().join("\n");
+  // "Yavaş yavaş" gibi ikileme istekte ya da yazılan satırda aynen geçiyorsa bilerek yazılmıştır; kusur, sözün yanına gelen değerle ikilenmesidir.
+  const kucuk = (x) => x.toLocaleLowerCase("tr"), bilerek = (cift) => kucuk(istek).includes(kucuk(cift)) || (!cift.includes(":") && eklenen.some((x) => x.includes(cift)));
   let kaset, once, sonra, goruldu = false;
   // Yeni yazı yalnız boş listede, hata olan günde ya da üretim sürerken çıkıyor olabilir: örnek kayıttan sonra o hâller de denenir, hiçbirinde yeni hata çıkmamalı.
   for (const [ad, hal] of [["", {}], ...ornekHaller()]) {
@@ -102,7 +104,7 @@ export async function ozellikDene(eskiKlasor, yeniKlasor, { adimlar, beklenen },
     const [a, b] = await Promise.all([oynat(eskiKlasor, k), oynat(yeniKlasor, k)]);
     if (b.cokme) return { hata: `Değişiklikten sonra bot açılmıyor: ${b.cokme}` };
     const cift = gorunen(b).match(CIFT_SOZ)?.[0];
-    if (cift && !gorunen(a).includes(cift)) return { hata: `Ekranda ${ad && `${ad} `}aynı söz art arda iki kez yazıyor: "${cift}"` };
+    if (cift && !gorunen(a).includes(cift) && !bilerek(cift)) return { hata: `Ekranda ${ad && `${ad} `}aynı söz art arda iki kez yazıyor: "${cift}"` };
     if (b.hatalar.length && !(ad && a.hatalar.length)) return { hata: `Deneme ${ad && `${ad} `}hata verdi: ${b.hatalar[0].ad}: ${b.hatalar[0].mesaj}` };
     const oldu = !goruldu && (cikarma ? JSON.stringify(a.mesajlar) !== JSON.stringify(b.mesajlar) : gorunen(b).includes(aranan) || yerDegisti(a, b));
     if (!ad || oldu) [kaset, once, sonra, goruldu] = [k, a, b, oldu];
@@ -280,7 +282,7 @@ export async function istekYap({ dosyalar, istek, sor, testler, parca = false, f
         return kopyada({ ...dosyalar, ...g.yeni }, async (yeniKlasor) => {
           const adimlar = deneme.adimlar.filter((x) => !x.zaman);
           if (!adimlar.length && ekrani[0]) adimlar.push({ dokun: ekrani[0] }); // hangi ekranın değiştiği belli: deneme satırı unutulduysa o ekran açılır
-          const d = await ozellikDene(klasor, yeniKlasor, { ...deneme, adimlar }, eskiEkranlar, cikarma, siralama);
+          const d = await ozellikDene(klasor, yeniKlasor, { ...deneme, adimlar }, eskiEkranlar, cikarma, siralama, { istek, eklenen });
           if (d.hata) return d;
           const kod = Object.entries(g.yeni).map(([ad, k]) => fark(dosyalar[ad], k)).flatMap((f) => [...f.cikan.map((s) => `- ${s}`), ...f.eklenen.map((s) => `+ ${s}`)]).join("\n").slice(0, 3000);
           const yargi = await sor([

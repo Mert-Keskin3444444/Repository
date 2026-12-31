@@ -86,7 +86,7 @@ export function yaziyiAc(metin) {
 
 // ───────── Defter ─────────
 const is = (ad, ek = {}) => ({ is: ad, ...ek }), ekran = (deger) => is("ekran", { deger }), ayar = (id, deger) => is("ayar", { id, deger });
-const KUYRUKTAKI = "KUYRUKTAKİ ID", SON = "SON ÜRETİLENİN ID", SON_YT = "SON ÜRETİLENİN videoId", SON_ISTENEN = "EN SON İSTENENİN ID";
+export const KUYRUKTAKI = "KUYRUKTAKİ ID", SON = "SON ÜRETİLENİN ID", SON_YT = "SON ÜRETİLENİN videoId", SON_ISTENEN = "EN SON İSTENENİN ID";
 /** [Mert'in söyleyebileceği sözler, karşılığı]. Karşılık iş dizisi ya da işsiz yanıtın nasıl olacağıdır. */
 export const DEFTER = [
   // Sohbet: iş çağrılmaz
@@ -155,7 +155,7 @@ export const DEFTER = [
   ["fotoğraftan film yap | resmimi oynat | bu fotoğraf canlansın", [ekran("fotograftan_film")]],
   ["ürün tanıtımı yap | reklam videosu lazım | dükkanımı tanıt", [ekran("urun_tanitimi")]],
   ["aynısından bir tane daha | buna benzer yap | bunun gibi olsun yine | tekrar üret bunu | baştan çek | bunun bir benzeri | aynı tarz bir video daha", [is("yeniden_uret", { id: SON })]],
-  ["not al bunu | aklında dursun | unutma şunu | sonra yaparız bunu | kenara yaz | bir ara yaparız | şu konu aklında bulunsun | ileride çekeriz bunu | listeye al bu fikri", [is("fikir_yaz", { metin: "fikrin tamamı" })]],
+  ["not al bunu | aklında dursun | aklımda kalsın | unutma şunu | sonra yaparız bunu | kenara yaz | bir ara yaparız | şu konu aklında bulunsun | ileride çekeriz bunu | listeye al bu fikri", [is("fikir_yaz", { metin: "fikrin tamamı" })]],
   // Düzeltme: en son istediği video
   ["gece olsun | arkada deniz olsun | sonu mutlu bitsin | adam yaşlı olsun | yok kedi değil köpek | bir de yağmur yağsın | daha korkunç olsun | kadın değil çocuk olsun | karlı bir yerde geçsin | sonunda kurtulsun | kahraman kız olsun", [is("senaryo_degistir", { id: SON_ISTENEN, metin: "ne değişecek" })]],
   ["yatay olsun | youtube boyu olsun bu | dikey olmasın yatay yap bunu", [is("senaryo_degistir", { id: SON_ISTENEN, bicim: "video" })]],
@@ -223,6 +223,8 @@ export const DEFTER = [
   ["şunu da yapabilsen | bota şu özelliği ekle | sana yeni özellik lazım | keşke şöyle bir şey olsa sende | bunu öğrenmen lazım | sana bir şey öğretcem | bot şunu da yapsın | şöyle bir düğme olsa", [is("bota_ozellik", { metin: "istediği özellik" })]],
   ["ekranda sayı yanlış | saat yanlış yazıyo | bu ekran hatalı | düğme çalışmıyo | tarih yanlış görünüyo | basıyom olmuyo | sayılar tutmuyo ekranda | yazı bozuk çıkıyo", [is("sorun_bildir", { metin: "yanlış olan" })]],
 ];
+/** Örneklerdeki yer tutucu sözler ("ne değişecek", "fikrin tamamı"): küçük model bunları da aynen kopyalayabiliyor. */
+export const ORNEK_SOZLER = new Set(DEFTER.flatMap(([, k]) => (typeof k === "string" ? [] : k.flatMap((x) => [x.metin, x.konu]))).filter(Boolean));
 
 const uclu = (x) => { const s = ` ${x} `; return new Set(Array.from({ length: Math.max(1, s.length - 2) }, (_, i) => s.slice(i, i + 3))); };
 // Dizin bir kez, bot açılırken kurulur; mesaj gelince yalnız ortak kökü ya da üçlüsü olan sözlere bakılır: işlemci hakkı 10 ms.

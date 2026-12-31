@@ -509,7 +509,9 @@ He grips the ship's wheel with both hands, knuckles white. Waves crash over the 
 He plays the old violin with closed eyes, bow gliding over the strings.
 He runs his fingers along the crack in the wall, lips parted.
 He pulls the scarf tighter around his neck, shivering. Snow gathers on his shoulders.
-Hands trembling, he unfolds the yellowed map.""".splitlines()
+Hands trembling, he unfolds the yellowed map.
+He holds the letter, creased and yellowed, and reads it by the candle.
+His face falls, lit by the fire, and tears run into his beard.""".splitlines()
 GIDEN = """He squeezes between two crowded stalls toward the camera, both arms wrapped around the music box.
 He climbs the final wet steps, shivering, both of his arms wrapped around the cracked lantern.
 He holds his hat and runs.
@@ -522,6 +524,8 @@ He looks over his shoulder, then lunges for the key.
 He leans into the storm and trudges on, scarf over his mouth.
 He turns on his heel and storms out of the room.
 He places one foot after another on the ice.
+He lifts the sulfur bottle, wrapped in a cloth, from the bench and walks deliberately toward the glowing forge, shoulders straining.
+He takes the lantern, cracked and dark, and climbs the stairs.
 The old man shuffles toward the window. He looks at the sky.
 Rain falls on the pier.""".splitlines()
 
