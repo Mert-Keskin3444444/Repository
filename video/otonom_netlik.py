@@ -144,6 +144,8 @@ _ERKEK_SOZU = re.compile(r"\b(?:his|he|(?!(?:\w*wo|hu|ger|ro|sha|talis|otto)m[ae
 _KISA_UST = re.compile(r"\b(?:sweater|jumper|pullover|sweatshirt|hoodie|cardigan|(?:t-|under|sweat|night)?shirt|tee|blouse|polo|jersey|turtleneck|vest|waistcoat|jacket|parka|anorak|windbreaker|fleece|tailcoat)\b", re.I)
 _INSAN_SOZU = re.compile(r"\b(?:(?!(?:hu|ger|ro|sha|talis|otto)m[ae]n\b)\w*m[ae]n|boys?|girls?|child(?:ren)?|teen\w*|kid|(?:grand)?(?:mother|father|son|daughter)|"
                          r"sister|brother|lady|(?:fe)?male|elderly|\w+[- ]years?[- ]old|in (?:his|her|their) (?:(?:early|mid|late)[- ])?(?:teens|\w+ties|[1-9]0s))\b", re.I)
+# Boyu yazmayan yün palto kadında çıplak bacakla çizildi (liman provası, 31 Aralık); erkekte model pantolonu kendi çiziyor
+_KADIN_MONTU = re.compile(r"\b(?:\w*wom[ae]n|girl|lady|(?:grand)?mother|daughter|sister)\b[^.!?|]*\bwearing\b[^.!?|]*\b(?:(?:over|top|rain|great|pea|frock|trench|duffle|winter|wool)[- ]?)?coat\b", re.I)
 _INSAN_DEGIL = re.compile(r"\b(?:bab(?:y|ies)|infant|newborn|toddler|mermaid|centaur|dog|puppy|cat|kitten|fox|bear|rabbit|wolf|robot\w*|android|mouse|penguin|owl|bird|monkey|lion|tiger|panda|creature)\b", re.I)
 _ALTI_ACIK = re.compile(r"\b(?:barefoot|bare feet|towel|swim\w*|diving|bikini|diapers?|napp(?:y|ies)|onesie|(?:skins?|hide|fur) (?:wraps?|loincloth)|"
                         r"(?:long|floor-length|ankle-length|flowing|oversized)\s+(?:[\w-]+\s+){0,3}?\w*(?:coat|cloak|cardigan|shirt|jacket|sweater|jumper|hoodie))\b", re.I)
@@ -158,10 +160,104 @@ def pantolonlu(metin: str) -> str:
             return c
         boylu = _BOYLU_MONT.search(c, giyer.end())
         if not (_ERKEK_SOZU.search(c[:giyer.start()]) and not re.search(r"\b(?:her|she)\b", c, re.I) if boylu else
-                _KISA_UST.search(c, giyer.end()) and _INSAN_SOZU.search(c[:giyer.start()]) and not _INSAN_DEGIL.search(c[:giyer.start()]) and not _ALTI_ACIK.search(c)):
+                (_KISA_UST.search(c, giyer.end()) or _KADIN_MONTU.search(c)) and _INSAN_SOZU.search(c[:giyer.start()]) and not _INSAN_DEGIL.search(c[:giyer.start()]) and not _ALTI_ACIK.search(c)):
             return c
         return f"{c[:giyer.end()]}plain dark trousers, {c[giyer.end():]}"
     return re.sub(r"(?:[^.!?|]|\.(?=\d))+", yaz, metin)
+
+
+# Liman ustasının provası (31 Aralık): ayağında ne olduğu yazmayan çocuk yalınayak, yün paltolu kaptan ince çoraplı ve bugünün topuklu ayakkabısıyla çizildi; portre bütün
+# boy sahnelere referanstır. Giysisi yazılıp ayağı yazılmayan insana aynı sade ayakkabı yazılır. Filmde çıplak ayak, su ya da yatak varsa dokunulmaz.
+_AYAKTA_VAR = re.compile(r"\b(?:\w*shoes?|boots?|booties|sandals?|slippers?|sneakers|trainers|loafers|clogs|heels|pumps|stilettos|oxfords|brogues|moccasins|espadrilles|plimsolls|flip-?flops|footwear|cleats|"
+                         r"skates?|flippers|fins|feet|foot|barefoot\w*|socks|stockings|tights|waders|galoshes|wellingtons|wellies|legs?|(?:space|wet|dry|diving|hazmat|pressure|rabbit|bunny|bear)[- ]?suit|"
+                         r"spacesuit|costume|mascot|kilt|kimono|toga|loincloth)\b", re.I)
+_AYAGI_ACIK = re.compile(r"\b(?:bare(?:foot\w*| feet|[- ]footed| foot| toes)|toes|swim\w*|dives?|diving|beach|surf\w*|sauna|hammam|bath(?:tub|room|house|es|ing)?|shower|bed|mattress|asleep|sleeps?|sleeping|yoga|"
+                         r"judo|karate|sumo|wrestl\w*|ballet|gymnast\w*|mosque|tatami|prehistoric|stone age|cave ?m[ae]n|tribal|wheelchair)\b", re.I)
+_BOTLU = re.compile(r"\b(?:hunters?|soldiers?|explorers?|fisherm[ae]n|motorc\w+|riders?|knights?|climbers?|mountaineers?|cowboys?|farmers?|shepherds?|pirates?|sailors?|firefighters?|miners?|lumberjacks?|"
+                    r"fur|rubber|khaki|parka|uniform|waterproof|raincoat|snow\w*|blizzard|mud\w*|flood\w*)\b", re.I)
+
+
+def ayakkabili(metin: str) -> str:
+    """"... boy ..., wearing a cream linen tunic and brown trousers" -> "... wearing plain brown leather shoes, a cream linen tunic and brown trousers". Metin filmin bütünüdür."""
+    if _AYAGI_ACIK.search(metin):
+        return metin
+    karli = re.search(r"\b(?:snow\w*|blizzard|mud|muddy|flood\w*|swamp|marsh)\b", metin, re.I) and not re.search(r"\bwindow", metin, re.I)      # pencerenin dışındaki kar
+
+    def yaz(m: re.Match) -> str:
+        c = m[0]
+        giyer = re.search(r"\bwearing\s+(?=(?:an?|plain dark(?: grey)? trousers)\b)", c)
+        if not giyer or _AYAKTA_VAR.search(c) or not (_KISA_UST.search(c, giyer.end()) or _ALTI_VAR.search(c, giyer.end()) or re.search(r"\b\w*(?:coat|cloak)\b", c[giyer.end():], re.I)):
+            return c
+        if not _INSAN_SOZU.search(c[:giyer.start()]) or _INSAN_DEGIL.search(c[:giyer.start()]) or _ALTI_ACIK.search(c):
+            return c
+        return f"{c[:giyer.end()]}plain brown leather {'boots' if _BOTLU.search(c) or karli else 'shoes'}, {c[giyer.end():]}"
+    return re.sub(r"(?:[^.!?|]|\.(?=\d))+", yaz, metin)
+
+
+# Yazara verilen renk kuralı tarife geçiyor: "a single teal scarf wraps around his neck, the only color not found in nature". Kare metni bunu giysi sayıp "in a long earth-brown
+# wool coat and the only color not found in nature" yazdı, atkı düştü ve son sahnede inceldi (15:00 videosu, 31 Aralık). Not silinir, boyundaki parça giysilerin arasına girer.
+_RENK_NOTU = re.compile(r"[,;]\s+(?:(?:which|that)\s+is\s+)?(?:his|her|its|their|the)\s+(?:only|sole|single|one)\s+(?:(?:distinct|bright|vivid|bold|unusual|striking|true|strong|real)\s+)*(?:colou?r|hue|shade)\b"
+                        r"(?:\s+(?:that\s+is\s+|that['’]s\s+)?(?:not\s+(?:found|seen|present)|(?:un)?seen|found|foreign|missing|absent|in|on|of|against)\b[^,.;|]*|\s+is\s+(?:the|an?|his|her|that|from)\b[^,.;|]*)?(?=[,.;|]|$)", re.I)
+_BOYUNDA = re.compile(r"[,;]\s+(?:and\s+)?(an?)\s+(?:(?:single|lone|solitary)\s+)?((?:(?!(?:and|with|of|in|on|from|to|the)\b)[\w-]+,?\s+){0,4}(?:scarf|shawl|bandana|neckerchief|kerchief|necklace|pendant|amulet))\s+"
+                      r"(?:(?:is|hangs|sits|rests)\s+)?(?:(?:\w+ly)\s+)?(?:wraps|wrapped|wound|tied|knotted|draped|loops|looped|slung)?\s*(?:\w+ly\s+)?(?:around|at|from|over)\s+(his|her)\s+(neck|shoulders|throat)(?=\s*[,.;|]|$)", re.I)
+
+
+def renk_notu(metin: str) -> str:
+    """"...; a single teal scarf wraps around his neck, the only color not found in nature." -> "..., and a teal scarf around his neck."."""
+    def yaz(m: re.Match) -> str:
+        c = _RENK_NOTU.sub("", m[0])
+        return _BOYUNDA.sub(lambda x: f", {'an' if x[2][0].lower() in 'aeiou' else 'a'} {x[2]} around {x[3]} {x[4]}", c) if re.search(r"\bwearing\b", c) else c
+    return _TARIF_CUMLESI.sub(yaz, metin)
+
+
+# Tarif boynuzunu söylemeyince aynı keçi bir sahnede uzun kıvrık, ötekinde kısa boynuzlu, sonuncuda boynuzsuz çizildi (15:00 videosu, 31 Aralık). Boynuzu olan
+# hayvanın boynuzu tarifte her zaman yazar; yavruda ve boynuzu zaten yazanda metin değişmez.
+_BOYNUZ = {"goat": "two short horns curving back", "ram": "two thick curled horns", "bull": "two short curved horns", "ox": "two short curved horns", "buffalo": "two wide curved horns",
+           "stag": "two branched antlers", "reindeer": "two branched antlers", "moose": "two wide flat antlers", "bison": "two short curved horns", "yak": "two long curved horns",
+           "antelope": "two long straight horns", "gazelle": "two slender curved horns", "ibex": "two long horns curving back"}
+_BOYNUZLU = re.compile(r"((?:^|\|\|\||(?:Second|Third)\s+character:)\s*)((?:(?:the|an?|his|her)\s+)?(?:[\w'’-]+,\s+)?(?:(?:the|an?)\s+)?(?:(?!(?:and|with|of|in|on|baby|young|kid|newborn|little|toy|stone|wooden|statue)\b)[\w-]+,?\s+){0,4}?"
+                       rf"({'|'.join(_BOYNUZ)}))\b(?!['’-])(?!\s+(?:kid|herder|skin|statue|mask|horn))([^.!?|]*)", re.I)
+
+
+def boynuzlu(metin: str) -> str:
+    """"the goat, a sturdy white goat with a brown patch" -> "the goat, a sturdy white goat with two short horns curving back and a brown patch"."""
+    def yaz(m: re.Match) -> str:
+        if re.search(r"\b(?:horn(?:s|ed|less)?|antler(?:s|ed)?|polled|kid|calf|lamb|fawn|baby|newborn|cartoon|plush|toy)\b", m[0], re.I):
+            return m[0]
+        boynuz, ad = _BOYNUZ[m[3].lower()], m[3]
+        # Tarif adı virgülden sonra yineler: "the goat, a sturdy white goat with ...". Boynuz son adın yanına yazılır.
+        son = list(re.finditer(rf"\b{ad}\b(?!['’-])", m[2] + m[4], re.I))[-1]
+        once, sonra = (m[2] + m[4])[:son.end()], (m[2] + m[4])[son.end():]
+        if ile := re.match(r"\s+with\s+", sonra):
+            return f"{m[1]}{once} with {boynuz} and {sonra[ile.end():]}"
+        return f"{m[1]}{once} with {boynuz}{sonra}"
+    return _BOYNUZLU.sub(yaz, metin)
+
+
+# Keçinin boynundaki çan "Key object" diye ayrı eşya yazılınca adamın elinde ve keçinin ağzında, ceviz yerine yumruk kadar çizildi (15:00 videosu, 31 Aralık). Hayvanın
+# üstünde duran eşya hayvanın tarifine girer: portresinde de vardır, her sahnede aynı yerde ve boyda durur. Eşyayı biri eline alıyorsa ayrı eşya olarak kalır.
+_TAKILAN = r"(?:bells?|cowbells?|collar|name\s+tag|tag|medallion)"
+_TAKILAN_ESYA = re.compile(rf"\s*\bKey object:\s*(?:the|an?|its|his|her)\s+((?:[\w-]+\s+){{0,3}}?{_TAKILAN})\b,?\s*([^.!?|]*)[.!?]", re.I)
+_HAYVAN_KISI = r"\b((?:Second|Third)\s+character:\s*[^.!?|]*?\b(goat|dog|puppy|cat|kitten|cow|calf|sheep|lamb|ram|donkey|horse|pony|foal|camel|ox|mule|reindeer|llama)\b[^.!?|]*)(?=[.!?])"
+_ELE_ALINIR = (r"\b(?:tak|hold|lift|t[iy]|unt[iy]|fasten|unfasten|unhook|remov|ring|hang|put|find|drop|pick|giv|throw|grab|catch|reach|rais|shak|attach|polish|clean|hand|search|pull|cut|unclip|clip|grip|"
+               r"clutch|touch|open|carr|los)\w*\s+(?:\w+\s+){0,3}?(?:the|his|her|its|an?)\s+(?:[\w-]+\s+){0,3}?%s\b|\b%s\s+(?:falls|drops|rolls|flies|slips|breaks|lies|snaps|hits|lands)\b|\bfallen\s+%s\b")
+
+
+def takili_esya(metin: str) -> str:
+    """"Second character: the goat, a white goat. Key object: the silver bell, a small silver bell, bright against the goat's white fur." -> "... a white goat, a small silver bell
+    hanging from a thin leather collar around its neck." Metin filmin bütünüdür: bütün sahnelerde aynı olur."""
+    esya = _TAKILAN_ESYA.search(metin)
+    hayvan = re.search(_HAYVAN_KISI, metin, re.I)
+    if not esya or not hayvan:
+        return metin
+    ad, tur = esya[1].split()[-1].lower(), hayvan[2]
+    eylem = _TAKILAN_ESYA.sub(" ", metin)
+    if not re.search(rf"\b{tur}['’]s\s+(?:[\w-]+\s+){{0,3}}?(?:{ad}|neck|collar)\b|\b(?:its|the\s+{tur}['’]s)\s+(?:[\w-]+\s+)?neck\b", metin, re.I) or re.search(_ELE_ALINIR.replace("%s", ad), eylem, re.I):
+        return metin
+    tarif = re.split(r",\s+(?!(?:[\w-]+\s+){0,3}(?:%s)\b)" % ad, esya[2])[0].strip(" ,") or f"a small {esya[1]}"
+    tarif = tarif if re.search(rf"\b{ad}\b", tarif, re.I) and re.match(r"an?\s", tarif, re.I) else f"a small {esya[1]}"
+    takili = f"{tarif[:1].lower()}{tarif[1:]} around its neck" if ad == "collar" else f"{tarif[:1].lower()}{tarif[1:]} hanging from a thin leather collar around its neck"
+    return re.sub(_HAYVAN_KISI, lambda m: m[1] if m[2].lower() != tur.lower() or re.search(rf"\b(?:{ad}|collar)\b", m[1], re.I) else f"{m[1]}, {takili}", eylem, flags=re.I)
 
 
 # "Plain dark trousers" ana karede koyu gri, yan portrede lacivert çizildi (Susuz Göçebe, 30 Aralık). Eski filmlerde rengi böyle açık kalan tek giysi alt giysiydi
@@ -390,6 +486,7 @@ def dokmeden(olay: str) -> str:
 
 def cizilir(metin: str) -> str:
     """Sahne metni, modelin yanlış çizdiği sözler düzeltilmiş: su halkası, hayvanın izi, genç kişiyi yaşlandıran sözler, montun altı, alt giysinin rengi, kuru havuz,
-    gömlek yakası, sönük fener, tarifteki noktalı virgül, ışıkta uçuşan toz, iki kişinin yakın çekimi, kundaktaki bebeğin giysisi."""
-    metin = kundakli(sonuk_lamba(gomlek_yakasi(kuru_cukur(tozsuz(iki_yuz(virgullu(metin)))))))
-    return koyu_gri(pantolonlu(genc_yuz(hayvan_izi(su_halkasi(metin)))))
+    gömlek yakası, sönük fener, tarifteki noktalı virgül, ışıkta uçuşan toz, iki kişinin yakın çekimi, kundaktaki bebeğin giysisi, ayakkabı, hayvanın
+    boynuzu ve boynundaki çan, tarife geçen renk notu."""
+    metin = kundakli(sonuk_lamba(gomlek_yakasi(kuru_cukur(tozsuz(iki_yuz(virgullu(renk_notu(boynuzlu(takili_esya(metin))))))))))
+    return koyu_gri(ayakkabili(pantolonlu(genc_yuz(hayvan_izi(su_halkasi(metin))))))

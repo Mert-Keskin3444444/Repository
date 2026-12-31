@@ -961,7 +961,8 @@ IKI_KISI_VE_HAYVAN = "{} and one real living {} act in this shot, each person on
 HAYVANIN_BASI = " The whole head of the {ad}, with both eyes and both ears, is in plain sight, in front of everyone's clothes."
 _BASI_GORUNMEZ = re.compile(r"\b(?:behind|away\s+from|hid(?:es?|ing|den)|cover\w*|bur(?:y|ies|ied|ying)|dig(?:s|ging)?|curl(?:s|ed)|sleep\w*|asleep|distan\w+|under(?:neath)?|inside|flies|flying|swims?|swimming)\b", re.I)
 _HAYVANLA_IS = (r"\b(?:strok|pet(?=s|t)|pat(?=s|t)|check|saddl|brush|comb|feed|bandag|wrap|treat|clean|wash|examin|inspect|touch|load|unload|harness|t[iy]|unt[iy]|fre|calm|sooth|help|lift|"
-                r"pull|push|shear|milk|kneel|crouch|lean|lead|hold|steady|steadi|hug|embrac)(?:t|p|m)?(?:es|s|ing)\s+(?:(?:up|against|beside|over|toward|around|by|next\s+to)\s+)?"
+                r"pull|push|shear|milk|kneel|crouch|lean|lead|hold|steady|steadi|hug|embrac|clutch|grab|grip|grasp|cling|rub|scratch|tug|cuddl|nuzzl)[tpmbg]?"
+                r"(?:es|s|ing)\s+(?:(?:up|against|beside|over|toward|around|by|onto|on\s+to|to|next\s+to)\s+)?"
                 r"(?:the|his|her|their)\s+(?:[\w-]+\s+){0,2}?%s\b")
 # Olayın ana nesnesi: worker kullanıldığı her sahnede ikinci kişinin yerinde birebir aynı "Key object: the bank card, a ..." cümlesini
 # yazar. Tek görseli çizilip referans verilir; yalnız metinle aynı kart bir sahnede kimlik kartı, birinde banknot, birinde ışıklı
@@ -3593,6 +3594,33 @@ def _dunya(ortak: list[str]) -> list[str]:
     return [c for c in ortak[1:] if not o.match(c)]
 
 
+# "The wooden plank lies across the gap" mekân sözü, "He steadies the rough brown plank" olay: karede iki kalas çizildi, biri elinde, biri yerde. Klipte ikincisi
+# havada belirdi (15:00 videosu, 31 Aralık). Kahramanın elindeki eşyanın yerini söyleyen mekân cümlesi o sahnede yazılmaz.
+_ELDEKI_ESYA = (r"(?:plank|board|beam|log|ladder|basket|bucket|pail|lantern|crate|box|chest|rope|sack|suitcase|barrel|broom|shovel|spade|axe|hammer|net|umbrella|chair|stool|book|map|candle|"
+            r"torch|kettle|pot|jug|jar|tray|cart|wheelbarrow|bicycle|sled|kite|drum|guitar|violin|oar|anchor|flag|sword|shield|spear|bow|letter|key|toolbox|trunk|bench|table|door|gate)")
+_MEKANDA_DURAN = re.compile(rf"\s*The\s+(?:[\w-]+,?\s+){{0,3}}?({_ELDEKI_ESYA})\s+(?:lies|rests|stands|sits|leans|waits|spans|stretches|is\s+(?:lying|resting|standing|leaning|set|placed|propped))\b([^.!?]*)[.!?]", re.I)
+_ELINDE_IS = (r"\b(?:steadi|steady|hold|grip|grasp|clutch|carr[iy]|lift|rais|push|pull|drag|shov|set|plac|lay|lower|heav|turn|swing|slid|adjust|position|balanc|roll|hoist|haul|shift|mov|grab|"
+          r"pick|catch|clasp|cradl|hug|tak|bring|wield|lean|prop)[a-z]{0,4}\s+(?:(?:up|down|on|onto|at|against|out)\s+)?(?:the|his|her|its|their|a|an)\s+(?:(?!(?:and|with|of|to|from|on|in|at|over|by|near|beside|under|across)\b)"
+          r"[\w-]+,?\s+){0,3}?%s\b(?!['’-])")
+_BOSLUK = r"\b(?:gap|ravine|chasm|gorge|canyon|crevasse|crevice|abyss|ditch|trench|pit|stream|river|creek|brook)\b"
+
+
+def elindeki_esya(bas: str, ozel: str) -> str:
+    """"The wooden plank lies across the gap, its rough surface gleaming." -> "" ("He steadies the rough brown plank across the dark ravine."). Olay uçurumu anmıyorsa o kalır:
+    "A deep gap splits the ground under the plank."."""
+    def yaz(m: re.Match) -> str:
+        ad = m[1].lower()
+        if not re.search(_ELINDE_IS % ad, ozel, re.I) or re.search(rf"\b(?:another|second|other)\s+(?:[\w-]+\s+){{0,2}}?{ad}\b", ozel, re.I):
+            return m[0]
+        bosluk = re.search(rf"\b(?:across|over|above)\s+(?:the|an?)\s+(?:[\w-]+\s+){{0,2}}?({_BOSLUK})", m[2], re.I)
+        if not bosluk or re.search(_BOSLUK, ozel, re.I):
+            return ""
+        ne = bosluk[1].lower()
+        return f" A deep {ne} {'flows' if re.match('stream|river|creek|brook', ne) else 'splits the ground'} under the {ad}."
+    ilk, *kalan = re.split(r"(?<=[.!?])(?=\s)", bas, maxsplit=1)
+    return ilk + _MEKANDA_DURAN.sub(yaz, kalan[0]) if kalan else bas
+
+
 def _dusecek(ortak: list[str], ozel: str) -> tuple[int, bool]:
     """Sınırı aşan metinden ilk düşecek ortak cümle (ilk ve son cümle hiç) ve önemli olup olmadığı. Sıra: kahramanın genel
     tarifi, mekânın bu sahnede anılmayan ayrıntısı, anılan ayrıntısı, en son göz, saç ve giysi: o düşünce mavi gözler sahnedeki
@@ -4227,7 +4255,7 @@ def sahne_promptu(bas: str, ozel: str, son: str, kimlik: str = KIMLIK, ikinci: s
     Model sınırı aşan metnin sonunu, yani stili keser; onun yerine burada sırayla kısalır: kimlik cümleleri kısa hâline geçer,
     kahramanın genel tarifi ve anılmayan mekân ayrıntısı düşer (referans görsel gösteriyor), sahnenin doku ve ön plan cümleleri
     düşer, en son kahramanın göz, saç ve giysisi."""
-    ozel = tek_olcek(ozel, bas)
+    ozel, bas = tek_olcek(ozel, bas), elindeki_esya(bas, ozel)
     no, olcek = _kadraj_no(ozel, bas), kadraj(ozel, bas)
     if no == 0:
         olcek = OMUZ_IKILI if ikinci else olcek

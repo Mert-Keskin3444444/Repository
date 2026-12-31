@@ -11,7 +11,8 @@ sys.path[:0] = [str(KOK / "video"), str(KOK / "video/runpod")]
 
 import otonom_kareler as k  # noqa: E402
 import otonom_uretim as u  # noqa: E402
-from otonom_netlik import dokmeden, DERIN, cizilir, genc_yuz, hayvan_izi, iki_yuz, koyu_gri, netlestir, pantolonlu, su_halkasi, tozsuz  # noqa: E402
+from otonom_netlik import (ayakkabili, boynuzlu, dokmeden, DERIN, cizilir, genc_yuz, hayvan_izi, iki_yuz, koyu_gri, netlestir, pantolonlu, renk_notu,  # noqa: E402
+                           su_halkasi, takili_esya, tozsuz)
 
 BULANIK = re.compile(r"shallow|blur|bokeh|out[- ]of[- ]focus|soft[- ]focus|tilt[- ]shift|rack focus", re.I)
 
@@ -348,3 +349,70 @@ def test_kare_dokmeden_onceki_ani_gosterir(cumle, yeni):
     kamera = "A close-up shot of his hands."
     assert dokmeden(f"{cumle} {kamera}") == f"{yeni or cumle} {kamera}"
     assert "pour" in cizilir(f"A small cabin. {cumle} Film look.")          # klibin metni değişmez, suyu o döker
+
+
+@pytest.mark.parametrize("once,sonra", [
+    ("Second character: the Yusuf, 8-year-old boy with messy black hair, wearing a cream linen tunic and brown trousers.",
+     "Second character: the Yusuf, 8-year-old boy with messy black hair, wearing plain brown leather shoes, a cream linen tunic and brown trousers."),
+    ("The captain, a tall woman in her forties, wearing a navy blue wool coat with brass buttons.",
+     "The captain, a tall woman in her forties, wearing plain brown leather shoes, a navy blue wool coat with brass buttons."),
+    ("A shepherd, a man of fifty, wearing a thick sweater and grey trousers. Deep snow covers the hill.",
+     "A shepherd, a man of fifty, wearing plain brown leather boots, a thick sweater and grey trousers. Deep snow covers the hill."),
+    # Kar pencerenin dışında: evdeki dede bot giymez
+    ("An old man of seventy, wearing a grey cardigan and brown trousers. Snow falls outside the window.",
+     "An old man of seventy, wearing plain brown leather shoes, a grey cardigan and brown trousers. Snow falls outside the window."),
+])
+def test_ayagi_yazmayan_insana_ayni_ayakkabi_yazilir(once, sonra):
+    """Liman ustasının provası (31 Aralık): ayağında ne olduğu yazmayan çocuk yalınayak, eski çağın kaptanı bugünün topuklu ayakkabısıyla çizildi."""
+    assert ayakkabili(once) == sonra and ayakkabili(sonra) == sonra
+
+
+@pytest.mark.parametrize("ayni", [
+    "A boy of nine, wearing a red shirt, brown shorts and muddy shoes.", "A girl of seven, barefoot, wearing a yellow dress.", "A boy of nine, wearing a red shirt and shorts. He walks along the beach.",
+    "A woman of thirty, wearing a white nightgown. She sits up in bed.", "The mouse, a tiny brown field mouse, wearing a yellow knitted sweater.", "A baby boy wearing a yellow knitted sweater.",
+    "A robot with a man's voice, wearing a red vest.", "An astronaut, a woman in her thirties, wearing a white space suit.", "A man of fifty with a grey beard and deep brown eyes.",
+    "A boy of nine, wearing a red cap.", "An old man of seventy, wearing a grey robe. The barefoot runner passes him."])
+def test_ayagi_yazan_ya_da_ciplak_olan_oldugu_gibi_kalir(ayni):
+    assert ayakkabili(ayni) == ayni
+
+
+@pytest.mark.parametrize("once, sonra", [
+    ("A man, wearing a long wool coat; a single teal scarf wraps around his neck, the only color not found in nature. He runs.", "A man, wearing a long wool coat, a teal scarf around his neck. He runs."),
+    ("A man of forty, wearing a grey coat, a red scarf is wrapped loosely around his neck, his only distinct color.", "A man of forty, wearing a grey coat, a red scarf around his neck."),
+    ("A man, sturdy, wearing an apron, and boots; his only distinct hue is the green strap. He runs.", "A man, sturdy, wearing an apron, and boots. He runs."),
+    ("A girl, the only child in the village, wearing a dress, the only one in blue.", "A girl, the only child in the village, wearing a dress, the only one in blue."),
+    ("A woman, wearing a black coat with a gold pendant.", "A woman, wearing a black coat with a gold pendant.")])
+def test_renk_kurali_tarife_gecmez(once, sonra):
+    """15:00 videosu (31 Aralık): kare metni "in a long wool coat and the only color not found in nature" dedi, atkı kayboldu."""
+    assert renk_notu(once) == sonra and renk_notu(sonra) == sonra
+
+
+@pytest.mark.parametrize("once, sonra", [
+    ("Second character: the goat, a sturdy white goat with a brown patch.", "Second character: the goat, a sturdy white goat with two short horns curving back and a brown patch."),
+    ("Third character: his goat, a white nanny goat.", "Third character: his goat, a white nanny goat with two short horns curving back."),
+    ("The bull, a massive black bull with a scar.", "The bull, a massive black bull with two short curved horns and a scar."),
+    *((x, x) for x in ("Second character: the goat, an old goat with long curled horns.", "Second character: the baby goat, a small white kid with floppy ears.", "A goat herder, a man of fifty.",
+                       "A shepherd with a goat on his shoulders.", "A stone goat statue stands.", "The dog, a brown dog. The goat runs."))])
+def test_hayvanin_boynuzu_hep_ayni(once, sonra):
+    """15:00 videosu (31 Aralık): aynı keçi üç sahnede üç ayrı boynuzla çizildi."""
+    assert boynuzlu(once) == sonra and boynuzlu(sonra) == sonra
+
+
+def test_hayvanin_cani_boynunda_durur():
+    """15:00 videosu (31 Aralık): "Key object: the silver bell" adamın elinde ve keçinin ağzında yumruk kadar çizildi. Çan keçinin tarifine girer, bütün sahnelerde aynıdır."""
+    keci = "Second character: the goat, a white goat."
+    film = f"A man. {keci} He runs. ||| A man. {keci} Key object: the silver bell, a small silver bell, about the size of a walnut, bright against the goat's white fur. The goat's bell jingles."
+    canli = "Second character: the goat, a white goat, a small silver bell hanging from a thin leather collar around its neck."
+    assert re.sub(r" +", " ", takili_esya(film)) == f"A man. {canli} He runs. ||| A man. {canli} The goat's bell jingles."
+    for ayni in ("Second character: the goat, a white goat. Key object: the silver bell, a tiny bell. The bell falls from the goat's neck.",
+                 "Second character: the dog, a brown dog. Key object: the brass bell, a heavy brass bell. The dog's bell rings. He rings the brass bell.",
+                 "Second character: the dog, a brown dog. Key object: the ship bell, a heavy brass bell. The dog sleeps under it.",
+                 "Second character: the dog, a brown dog. Key object: the lost collar, a red collar. He holds the red collar. The dog's collar is gone."):
+        assert takili_esya(ayni) == ayni
+
+
+def test_paltolu_kadinin_bacagi_ciplak_kalmaz():
+    kaptan = "The captain, a tall woman in her forties, wearing a navy blue wool coat with brass buttons."
+    assert "wearing plain dark trousers, a navy blue wool coat" in pantolonlu(kaptan)
+    for ayni in ("A woman in her forties, wearing a grey wool coat over a long dress.", "A man of forty, wearing a wool coat."):
+        assert pantolonlu(ayni) == ayni
