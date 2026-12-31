@@ -515,7 +515,7 @@ def _tek_sorulari(bas: str) -> list[tuple[str, str | int, bool]]:
         return []
     adlar = dict.fromkeys((m[1] or m[2]).lower() for m in _TEK.finditer(_tarifi(bas)))
     return [("tek", FAZLA.format(_cogul(x), k._ad(bas) if _insan(bas) else "head of the character" if x in ("feather", "horn", "antenna") else "character"), False)
-            for x in adlar]
+            for x in adlar if not (x == "collar" and _insan(bas))]     # gömleğin yakası iki parçadır: "Are there two collars on the boy?" sekiz sağlam kareyi eledi
 
 
 def _sizma_sorulari(bas: str, ozel: str, ikinci: str, ayrinti: bool) -> list[tuple[str, str | int, bool]]:

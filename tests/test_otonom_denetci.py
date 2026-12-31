@@ -400,6 +400,9 @@ def test_tek_olan_esya_iki_mi():
     assert tek(LIRA) == ["Are there two feathers on the head of the character?"]
     assert tek(POSTACI) == ["Are there two braids on the postwoman?"]
     assert tek(f"{ADAM}, a single vibrant crimson scarf around his neck. {DUNYA}.") == ["Are there two scarves on the man?"]
+    # gömleğin yakası iki parçadır (31 Aralık 21.00: sekiz sağlam kare "iki yakalı" diye elendi); köpeğin tasması yine sorulur
+    assert tek(f"{ADAM}, wearing a linen shirt; a single bright orange wool collar stands out against the muted earth tones. {DUNYA}.") == []
+    assert tek(f"A small brown dog, a single red collar around its neck. {DUNYA}.") == ["Are there two collars on the character?"]
     for bas in ("A girl with two long braids and a wool hat", "A man with one green eye and one blue eye, a bag of apples", "A robot with one arm and a cloak",
                 "Two brothers, each with a single feather"):
         assert tek(f"{bas}. {DUNYA}.") == []
