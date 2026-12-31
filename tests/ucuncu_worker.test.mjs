@@ -394,11 +394,11 @@ test("çiftin ilki kahramandır, zamirle anılır; ikincisi yalnız finalde gör
   const SAVASCI = "A man in his late 30s, muscular build, tan skin, short dark hair, deep brown eyes, wearing a long charcoal linen tunic, navy blue canvas trousers and worn brown leather boots";
   const KURT = { ad: "the wolf", tarif: "a large grey wolf with thick fur, amber eyes and a bushy tail, standing on four powerful paws" };
   const IKINCI = { ad: "the second warrior", tarif: "a man in his 40s with a braided red beard, a shaved head, a green wool cloak, grey trousers and black boots" };
-  const isler = ["The first warrior hauls the rope toward the chest, shoulders heaving", "The first warrior steps back as the shadow stretches toward the wolf", "The first warrior lifts the lid while the second warrior holds the wolf beside the first warrior's knee"];
+  const isler = ["The first warrior tightens the rope around the chest, shoulders heaving", "The first warrior steps back as the shadow stretches toward the wolf", "The first warrior lifts the lid while the second warrior holds the wolf beside the first warrior's knee"];
   const p = (x = isler, ek = {}, konu = KENT, kahraman = "iki savaşçı ve bir kurt") => { const y = paket(x, { karakter: SAVASCI, ikinci: IKINCI, ucuncu: KURT, dunya: "The stone plaza of a ruined city paved with cracked grey marble slabs, a sealed chest lies on the left, crumbling stone arches stand on the right, clear midday light", ...ek }); return olc({ ...y, kurgu: { ...y.kurgu, kahraman } }, konu); };
   const a = p();
   assert.deepEqual(yanlari(a), ["", "wolf", "second warrior"]);
-  assert.match(a.sahneler[0].prompt, /\. He hauls the rope toward the chest/);
+  assert.match(a.sahneler[0].prompt, /\. He tightens the rope around the chest/);
   assert.match(a.sahneler[2].prompt, /He lifts the lid while the second warrior holds the wolf beside his knee/);
   assert.ok(!a.kusurlar.includes("kahramanın eylemi olmayan sahne"), a.kusurlar.join());
   // "The two adventurers scramble": ikinci adıyla anılmayınca tarifi o sahneye yazılmıyordu (31 Aralık).
@@ -406,14 +406,19 @@ test("çiftin ilki kahramandır, zamirle anılır; ikincisi yalnız finalde gör
   assert.match(ikili.sahneler[1].prompt, /He and the second warrior run across the plaza/);
   assert.equal(yanlari(ikili)[1], "second warrior");
   assert.match(p([isler[0], isler[1], "He looks at the two warriors carved on the arch, holding the wolf beside him"]).sahneler[2].prompt, /the two warriors carved/);
+  // Tanınan bedensel işle açılan çift filminde kod ikisini yan yana koyar; tanınmayan işte ve söz birini ayırdığında yazardan istenir (31 Aralık).
+  const acilis = (is, soz = "Savaşçılar sandığa ulaşmak için her şeyi göze aldı!") => { const y = p([is, ...isler.slice(1)], { sahneler: [is, ...isler.slice(1)].map((prompt, i) => ({ seslendirme: i ? "Savaşçılar gölgeden hızla geri çekildi!" : soz, prompt: `${prompt}. The torch flame bends in the hot wind. Medium wide shot, 35mm lens.`, yer: "", ara: "" })) }); return y.sahneler[0].prompt; };
+  assert.match(acilis("He crawls through the narrow gap, legs pushing through the dust"), /He and the second warrior crawl through the narrow gap/);
+  assert.match(acilis("Soaked, he carries the rope toward the chest, shoulders heaving"), /he and the second warrior carry the rope toward/i);
+  assert.match(acilis("He crawls through the narrow gap, legs pushing through the dust", "Savaşçılardan biri sandığa tek başına sürünüyordu!"), /\. He crawls through/);
   const TEK = 'iki savaşçı yalnız bir sahnede birlikte; bu sahnede de "the second warrior" kahramanla aynı işi yan yana yapsın';
   assert.deepEqual(a.nerede[TEK], [{ no: 1, soz: "" }]);
-  assert.ok(!p([isler[0].replace("The first warrior hauls", "He and the second warrior haul"), ...isler.slice(1)]).kusurlar.includes(TEK));
+  assert.ok(!p([isler[0].replace("The first warrior tightens", "He and the second warrior tighten"), ...isler.slice(1)]).kusurlar.includes(TEK));
   // Anne tilkinin yanındaki "the first cub" kendi tarifi olan yavrudur; tek kahramanlı filmde "the first warrior" başka biri olabilir.
   const TILKI = "A slender red fox with thick orange fur, a white chest, amber eyes and a long bushy tail, standing on four sturdy paws with dark pads";
   const yavru = p(["The fox runs along the riverbank through the smoke", "The fox carries the first cub by its scruff across the stones", "The fox stands on the bank as the second cub trots toward her"], { karakter: TILKI, ikinci: { ad: "the first cub", tarif: "a small fox kit with pale orange fur, tiny ears and a white tail tip" }, ucuncu: { ad: "the second cub", tarif: "a tiny fox kit with dark russet fur, black eyes and one torn ear" } }, "Anne tilki iki yavrusunu yangından kurtarır", "anne tilki");
   assert.match(yavru.sahneler[1].prompt, /carries the first cub by its scruff/);
-  assert.match(p(isler, {}, "Yaşlı kral savaşçılarını sınar", "yaşlı kral").sahneler[0].prompt, /The first warrior hauls/);
+  assert.match(p(isler, {}, "Yaşlı kral savaşçılarını sınar", "yaşlı kral").sahneler[0].prompt, /The first warrior tightens/);
 });
 
 test("sahnelerin adıyla andığı iş kahramanın tarifine yazılır, sahne zamirle başlar; kovalayan bekçi kahraman sayılmaz", () => {
