@@ -53,8 +53,8 @@ export async function ogren(o, { metin, neden, isler = [], onceki = "" }) {
 
 /** Botun alıştırmasından ders olabilecek işler: hiçbiri para harcamaz, silmez, yayınlamaz. */
 export const ALISTIRMA_ISI = new Set(["ekran", "bagla", "sorun_bildir", "fikir_yaz", "bota_ozellik"]);
-/** Onarıcının boş vakitte yaptırdığı alıştırma (tools/onarim/alistirma.mjs): { n: sorulan söz, dogru: ilk seferde anlaşılan, dersler: [{ soz, dogru, isler }], bilgiler: [{ soz, bilgi }] }. */
-export async function alistirmaYaz(env, { n = 0, dogru = 0, dersler = [], bilgiler = [] }) {
+/** Onarıcının boş vakitte yaptırdığı alıştırma (tools/onarim/alistirma.mjs): { n: sorulan söz, dogru: ilk seferde anlaşılan, dersler: [{ soz, dogru, isler }], bilgiler: [{ soz, bilgi }], yarim: günlük hak yetmedi, hak yenilenince (gece yarısı UTC) yeniden yapılır }. */
+export async function alistirmaYaz(env, { n = 0, dogru = 0, dersler = [], bilgiler = [], yarim }) {
   const o = { env, a: { kvGet: (e, ad, v, tur) => e.CHAT_MEMORY.get(ad, tur) } }, simdi = Date.now(), gun = new Date(simdi).toISOString().slice(0, 10);
   const gecerli = dersler.slice(0, 5).filter((x) => temiz(x.soz) && temiz(x.dogru) && Array.isArray(x.isler) && x.isler.length === 1 && ALISTIRMA_ISI.has(x.isler[0]?.is))
     .map((x, i) => ({ ts: simdi + i, soz: temiz(x.soz), dogru: temiz(x.dogru), isler: [{ is: x.isler[0].is, ...(x.isler[0].deger && { deger: String(x.isler[0].deger).slice(0, 60) }) }], kendi: true }));
@@ -67,7 +67,7 @@ export async function alistirmaYaz(env, { n = 0, dogru = 0, dersler = [], bilgil
   }
   const eski = (await env.CHAT_MEMORY.get("asistan_alistirma", "json").catch(() => null)) || { gunler: [] }, g = eski.gunler.find((x) => x.gun === gun) || { gun, n: 0, dogru: 0, ogrendi: 0 };
   Object.assign(g, { n: g.n + Number(n), dogru: g.dogru + Number(dogru), ogrendi: g.ogrendi + gecerli.length + sorular.length });
-  await env.CHAT_MEMORY.put("asistan_alistirma", JSON.stringify({ son: simdi, gunler: [...eski.gunler.filter((x) => x.gun !== gun), g].slice(-14) }));
+  await env.CHAT_MEMORY.put("asistan_alistirma", JSON.stringify({ son: yarim ? Math.min(simdi, Date.parse(gun) + GUN_MS / 2) : simdi, gunler: [...eski.gunler.filter((x) => x.gun !== gun), g].slice(-14) }));
   return { ok: true, ogrendi: gecerli.length + sorular.length };
 }
 
