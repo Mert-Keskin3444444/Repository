@@ -91,7 +91,9 @@ export const KUYRUKTAKI = "KUYRUKTAKİ ID", SON = "SON ÜRETİLENİN ID", SON_YT
 export const DEFTER = [
   // Sohbet: iş çağrılmaz
   ["selam kanka | sa hocam | ne haber | naber kanka nasıl gidiyo | günaydın | iyi akşamlar | orda mısın | napıyosun kanka | iyi misin | burda mısın bot | hoş geldin", "yalnız sohbet: kısa, sıcak selam ver, istersen durumdan tek cümle ekle"],
-  ["sağol kanka | eline sağlık | süpersin | aferin sana | iyi iş çıkardın | harikasın be | adamsın | sen bi tanesin | çok iyi oldu bu ellerine sağlık | hızlısın ha", "yalnız sohbet: kısaca teşekkür et"],
+  ["sağol kanka | eline sağlık | süpersin | aferin sana | iyi iş çıkardın | harikasın be | adamsın | sen bi tanesin | çok iyi oldu bu ellerine sağlık | hızlısın ha | senaryo güzel olmuş | hikaye güzelmiş", "yalnız sohbet: kısaca teşekkür et"],
+  ["ara verelim mi | ara ver biraz | mola verelim | dinlenelim biraz", "yalnız sohbet: olur de, arkada süren iş varsa söyle, iş çağırma"],
+  ["video yap dedim | üret dedim sana | yapsana dedim", "az önce istediği videoyu yap; istediği video yoksa ne hakkında olsun diye sor, dedim sözünü konu sanma"],
   ["canım sıkkın | moralim bozuk | yoruldum bugün | izlenmiyo ya bıktım | hiç hevesim kalmadı | kafam çok dolu bugün | kimse izlemiyo bizi | bıktım bu işten", "yalnız sohbet: önce onu anladığını söyle, sonra tek küçük öneri"],
   ["iyi geceler | ben kaçtım | hadi görüşürüz | yatıyorum ben | çıkıyorum ben sonra bakarız | görüşürüz dostum", "yalnız sohbet: kısaca vedalaş, arkada süren iş varsa söyle"],
   ["sen nesin | neler yapabiliyosun | adın ne senin | bana ne faydan var | sana ne yazabilirim | ne işe yarıyosun | neler biliyosun sen | seni kim yaptı", "yalnız sohbet: ne yapabildiğini üç cümleyle anlat, iş çağırma"],
@@ -110,7 +112,7 @@ export const DEFTER = [
   ["istatistik | istatistikleri aç | sayılara bakayım | izlenmeler nasıl | kaç izlenmişiz | abone kaç oldu | kaç kişi izlemiş | kanal büyüyo mu | rakamlar ne alemde", [ekran("istatistik")]],
   ["yorum | yorum var mı | kim ne demiş | izleyenler ne yazmış | yorumlara bakayım | millet beğenmiş mi | yorumlara cevap yazalım | ne diyolar videoya", [ekran("yorumlar")]],
   ["onay bekleyen var mı | onaylanacakları aç | bekleyen videolar | onaylık ne var | benim onayımı bekleyen | neyi onaylıcam", [ekran("onaylar")]],
-  ["eski videolar | geçmişi aç | daha önce ne ürettik | biten videolar | önceki yaptıklarımız | geçen haftaki videolar", [ekran("gecmis")]],
+  ["eski videolar | geçmişi aç | daha önce ne ürettik | biten videolar | önceki yaptıklarımız | geçen haftaki videolar | videom silinmiş | videom kaybolmuş | dünkü videoyu bul", [ekran("gecmis")]],
   ["yayındaki videolar | kanaldaki videoları göster | videolarımı aç", [ekran("videolar")]],
   ["takvim | hangi gün ne çıkıyo | yayın planını göster | bu hafta ne var | ne zaman ne çıkacak | hangi saatte ne yayınlanıyo", [ekran("takvim")]],
   ["ayarlar | ayarları aç | ayarlara gir", [ekran("ayarlar")]],
@@ -145,9 +147,10 @@ export const DEFTER = [
   ["kısa bir araba videosu | 10 saniyelik deniz videosu", [is("video_ekle", { konu: "konu", sure: 10 })]],
   ["yatay bir dağ videosu yap | dikey değil yatay çek şehir videosu", [is("video_ekle", { konu: "konu", bicim: "video" })]],
   ["üç tane yap kafana göre | sen bul 3 video çek | üç video hazırla farklı farklı", [is("seri_uretim", { deger: "3" })]],
-  ["beş video çıkar konuyu sen seç", [is("seri_uretim", { deger: "5" })]],
+  ["iki tane video yap | 2 video üret", [is("seri_uretim", { deger: "2" })]],
+  ["beş video çıkar konuyu sen seç | 5 video üret", [is("seri_uretim", { deger: "5" })]],
   ["seriyi durdur | tamam yeter daha üretme | şu bitince dur | üretmeyi kes artık | sıradakine geçme", [is("seri_durdur")]],
-  ["başlat | hadi başla | üretime başla | çalıştır | yürü | kuyruğu üret | hadi çeksin | hepsini sırayla çek | bas gitsin üretsin | al başla | motoru çalıştır", [is("uretimi_baslat")]],
+  ["başlat | hadi başla | üretime başla | çalıştır | yürü | kuyruğu üret | hadi çeksin | hepsini sırayla çek | kuyruktakileri üret | kalanları üret | sıradakini üret | bas gitsin üretsin | al başla | motoru çalıştır", [is("uretimi_baslat")]],
   ["yeni dizi başlat | aynı adamla devam eden bir hikaye olsun | bölüm bölüm gitsin | dizi yapalım | seri hikaye başlasın", [is("dizi_baslat", { konu: "dizinin konusu" })]],
   ["dizinin devamını yaz | sıradaki bölümü çek | ikinci bölüm gelsin | devamı gelsin dizinin", [is("dizi_bolum")]],
   ["sonunu izleyen seçsin | a mı b mi diye sorsun | yorumlara göre devam etsin", [is("etkilesimli_video", { konu: "konu" })]],
@@ -157,7 +160,7 @@ export const DEFTER = [
   ["aynısından bir tane daha | buna benzer yap | bunun gibi olsun yine | tekrar üret bunu | baştan çek | bunun bir benzeri | aynı tarz bir video daha", [is("yeniden_uret", { id: SON })]],
   ["not al bunu | aklında dursun | aklımda kalsın | unutma şunu | sonra yaparız bunu | kenara yaz | bir ara yaparız | şu konu aklında bulunsun | ileride çekeriz bunu | listeye al bu fikri", [is("fikir_yaz", { metin: "fikrin tamamı" })]],
   // Düzeltme: en son istediği video
-  ["gece olsun | arkada deniz olsun | sonu mutlu bitsin | adam yaşlı olsun | yok kedi değil köpek | bir de yağmur yağsın | daha korkunç olsun | kadın değil çocuk olsun | karlı bir yerde geçsin | sonunda kurtulsun | kahraman kız olsun", [is("senaryo_degistir", { id: SON_ISTENEN, metin: "ne değişecek" })]],
+  ["gece olsun | arkada deniz olsun | sonu mutlu bitsin | adam yaşlı olsun | yok kedi değil köpek | senaryo kötü olmuş değiştir | hikaye saçma olmuş | hikaye kısa kalmış | bir de yağmur yağsın | daha korkunç olsun | kadın değil çocuk olsun | karlı bir yerde geçsin | sonunda kurtulsun | kahraman kız olsun", [is("senaryo_degistir", { id: SON_ISTENEN, metin: "ne değişecek" })]],
   ["yatay olsun | youtube boyu olsun bu | dikey olmasın yatay yap bunu", [is("senaryo_degistir", { id: SON_ISTENEN, bicim: "video" })]],
   ["dikey olsun | shorts olsun bu | yatay olmasın dikey yap bunu | telefon boyu olsun", [is("senaryo_degistir", { id: SON_ISTENEN, bicim: "short" })]],
   ["20 saniye olsun | biraz uzat 20 olsun", [is("senaryo_degistir", { id: SON_ISTENEN, sure: 20 })]],
@@ -174,7 +177,7 @@ export const DEFTER = [
   ["4k olsun şu | kalitesini yükselt | en iyi kalitede çek", [is("kuyruk_kalite", { id: KUYRUKTAKI, kalite: "4K60" })]],
   ["kuyruktakinin adını değiştir | sıradakinin başlığı şöyle olsun", [is("kuyruk_duzenle", { id: KUYRUKTAKI, alan: "baslik", metin: "yeni başlık" })]],
   ["kuyruğu temizle | kuyrukta ne varsa sil | hepsini sil sıradakilerin | kuyruk sıfırlansın | sırayı boşalt | kuyrukta bir şey kalmasın", [is("kuyruk_temizle")]],
-  ["sahneleri göster | nasıl görünecek bakayım | önce resmini göster | çizmeden bakayım", [is("sahneleri_goster", { id: KUYRUKTAKI })]],
+  ["senaryo hazır mı | senaryo bitti mi | senaryoyu göster | sahneleri göster | nasıl görünecek bakayım | önce resmini göster | çizmeden bakayım", [is("sahneleri_goster", { id: KUYRUKTAKI })]],
   // Biten video
   ["yayınla | at gitsin | yayına al | bas yayına | herkese aç | çıksın yayına | paylaş gitsin | koy youtube a | tamam güzel yükle | yolla gitsin", [is("yayinla", { id: SON_YT })]],
   ["akşama çıksın | yarın sabah atarsın | saat 7 de yayınlansın | cumaya koy bunu | akşam paylaş | gece 11 de at | haftaya pazartesi çıksın | iki saat sonra yayınla", [is("zamanla", { id: SON_YT, deger: "YYYY-AA-GG 20:00" })]],
@@ -185,7 +188,7 @@ export const DEFTER = [
   ["gizle bunu | yayından kaldır | kimse görmesin | geri çek videoyu | sakla şu videoyu | özel yap videoyu", [is("gizle", { id: SON_YT })]],
   ["yüklenmemiş | youtube a gitmemiş | tekrar yükle | yükleme takıldı | bir daha at youtube a | yüklenememiş tekrar dene | youtube almamış videoyu", [is("yukle_tekrar", { id: SON })]],
   ["kolu üç tane | elleri bozuk | yüzü kaymış | parmakları tuhaf | adamın kafası yamuk | kıyafeti değişmiş | gözleri kayık | bacağı yok gibi | yüz bozulmuş sahnede | altı parmağı var | köpek iki başlı çıkmış | adam eriyo gibi | ışık patlamış", [is("sorun_bildir", { id: SON, metin: "gördüğü bozukluk" })]],
-  ["müzik çok bağırıyo | müziğini kıs | müzik sesi bastırıyo | fon müziği çok yüksek", [is("cizmeden_duzelt", { id: SON, deger: "muzik_kisik" })]],
+  ["müzik çok bağırıyo | müziğini kıs | müzik sesi bastırıyo | fon müziği çok yüksek | müziğin sesini indir", [is("cizmeden_duzelt", { id: SON, deger: "muzik_kisik" })]],
   ["müziği kaldır bundan | müziksiz olsun bu", [is("cizmeden_duzelt", { id: SON, deger: "muzik_yok" })]],
   ["kadın okusun bunu | sesini değiştir bunun | kadın sesi olsun", [is("cizmeden_duzelt", { id: SON, deger: "kadin" })]],
   ["erkek okusun bunu | kalın bir adam sesi olsun", [is("cizmeden_duzelt", { id: SON, deger: "erkek" })]],
@@ -221,7 +224,7 @@ export const DEFTER = [
   ["bana sormadan yayınlama | önce bana göster | ben onaylamadan çıkmasın | yayınlamadan önce sor bana", [ayar("yayin_modu", "manuel")]],
   // Bot
   ["şunu da yapabilsen | bota şu özelliği ekle | sana yeni özellik lazım | keşke şöyle bir şey olsa sende | bunu öğrenmen lazım | sana bir şey öğretcem | bot şunu da yapsın | şöyle bir düğme olsa", [is("bota_ozellik", { metin: "istediği özellik" })]],
-  ["ekranda sayı yanlış | saat yanlış yazıyo | bu ekran hatalı | düğme çalışmıyo | tarih yanlış görünüyo | basıyom olmuyo | sayılar tutmuyo ekranda | yazı bozuk çıkıyo", [is("sorun_bildir", { metin: "yanlış olan" })]],
+  ["ekranda sayı yanlış | saat yanlış yazıyo | bu ekran hatalı | düğme çalışmıyo | buton basmıyo | panel bozuk | menü açılmıyo | link çalışmıyo | tarih yanlış görünüyo | basıyom olmuyo | sayılar tutmuyo ekranda | yazı bozuk çıkıyo", [is("sorun_bildir", { metin: "yanlış olan" })]],
 ];
 /** Örneklerdeki yer tutucu sözler ("ne değişecek", "fikrin tamamı"): küçük model bunları da aynen kopyalayabiliyor. */
 export const ORNEK_SOZLER = new Set(DEFTER.flatMap(([, k]) => (typeof k === "string" ? [] : k.flatMap((x) => [x.metin, x.konu]))).filter(Boolean));
