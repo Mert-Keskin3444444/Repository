@@ -25,6 +25,10 @@ EL_SURUM = "12bdfa3120f3e7ec7b434d90674b3396eccf88eb"
 # karenin 14'ü yakalandı, 80 sağlam karede yanlış alarm yok; 0,18'de başlıyor (24 Aralık ölçümü).
 SAYIM = {"el": ("a human hand. a person.", re.compile("hand"), 0.33, 0.2, 0.08),
          "ayak": ("a foot. a shoe. a boot. a person.", re.compile("foot|shoe|boot"), 0.22, 0.15, 0.03)}
+# Hayvanlı sahnede el hiç sayılmıyordu, pati el sanılıyordu. Patinin adı da sorulunca ikisi ayrıldı: kediyi seven kadının üçüncü eli bulundu (0,27), hayvanlı düzgün karelerde
+# yanlış alarm yok (197. deneme, 31 Aralık).
+PATILI = "patili"
+PATILI_METIN = "a human hand. an animal paw. a person."
 # Üçüncü kol: iki kişilik sahnede birinin üç eli, ötekinin görünmeyen eliyle toplam dördü geçmez; Qwen'in "ikiden çok kolu mu var" cevabı da
 # bozukla sağlamı ayırmadı. Poz modelinin bilekleri ayırıyor (28 Aralık): bileğine en uzak el, el boyunun katı olarak, iki kişilik 45 sağlam
 # karede en çok 0,55, üç kollu 9 karenin 6'sında 1,35 ve üstü; tek kişilik karelerde üç elli bisikletliyi de buldu. Eller SAYIM'dan düşük
@@ -297,9 +301,20 @@ _RESMI = re.compile(r"\b(?:photo\w*|paintings?|portraits?|posters?|murals?)\s+of
 _RESIMDEKI = re.compile(rf"\b(?:{_KISI_ADI}|him|her|his|them|their|himself|herself|themselves|faces?|people|me|us|you)\b|(?-i:[A-Z])", re.I)
 
 
+# "Revealing deep amber pupils" öğrenci, "the wooden ruler" hükümdar, "his muddy trainers" antrenör sanılınca o sahnede kişi ve el sayısı hiç sorulmuyordu (197. deneme, 31 Aralık)
+_KISI_SANILAN = re.compile(
+    r"\b(?:(?:amber|golden|green|blue|brown|black|dark|deep|wide|narrow|large|tiny|round|slit|slitted|dilated|vertical)\s+pupils?|pupils?\s+(?:dilat|widen|contract|narrow|shrink|reflect)\w*|"
+    r"(?:(?:table|lace|sled|sledge|sleigh|carpet|rug|metal|steel|iron|wooden|stair)\s+|(?:sled|sledge|sleigh|boat|skate)['’]s\s+)runners?|(?:vacuum|pipe|carpet)\s+cleaners?|"
+    r"(?:tin|toy|lead|plastic)\s+soldiers?|(?:queen|worker|nurse)\s+(?:bees?|ants?)|(?:match|matchbox|door)\s+strikers?|(?<=on the )striker|(?:copper|metal|electrical|lightning)\s+conductors?|"
+    r"(?:wooden|metal|steel|plastic|folding|brass)\s+rulers?|(?:white|muddy|worn|running|red|blue|black|grey|gray)\s+trainers(?!['’])|boxer\s+(?:shorts|dogs?)|tailor\s*birds?|angel\s+hair|"
+    r"mother\s+(?:tree|ship|duck|hen|cat|dog|bird|bear|whale|elephant|cow|goat|sheep|owl|fox|wolf|lioness|deer|horse|swan|goose|stork|penguin|seal|dolphin))\b", re.I)
+_SATRANC_TASI = re.compile(r"\b(?:king|queen|knight|bishop|pawn|rook)s?\b", re.I)
+
+
 def _esyasiz(ozel: str) -> str:
-    """Sahne metni, kimseyi göstermeyen sahipli eşyalar ve kişisiz resimler çıkarılmış."""
-    ozel = _RESMI.sub(lambda m: m[0] if _RESIMDEKI.search(m[1]) else "thing ", ozel)
+    """Sahne metni, kimseyi göstermeyen sahipli eşyalar, kişisiz resimler ve kişi adına benzeyen eşya adları çıkarılmış."""
+    ozel = _KISI_SANILAN.sub("thing", _RESMI.sub(lambda m: m[0] if _RESIMDEKI.search(m[1]) else "thing ", ozel))
+    ozel = _SATRANC_TASI.sub("piece", ozel) if re.search(r"\bchess", ozel, re.I) else ozel
     return _SAHIPLI.sub("the thing", ozel)
 
 
@@ -458,6 +473,10 @@ def _baskasi(bas: str, ozel: str, ikinci: str = "", yer: bool = True) -> bool:
                        for m in _BASKA_KISI.finditer(ozel)))        # "carries an old man" kahraman olan "man" değildir
 
 
+# Eli insanınkine benzeyen hayvan: bulucu ikisini ayıramaz
+_ELLI_HAYVAN = re.compile(r"\b(?:monkeys?|baboons?|apes?|gorillas?|chimp\w*|orangutans?|macaques?|gibbons?|lemurs?|raccoons?|koalas?|sloths?)\b", re.I)
+
+
 def _pati_var(bas: str, ozel: str) -> bool:
     metin = _HAYVAN_FIIL.sub(" ", f"{bas} {ozel}")          # "he ducks under the beam, bears the weight"
     return bool(_PATILI.search(metin) or k.SURU.search(metin))
@@ -469,11 +488,11 @@ def _ayak_sayilir(bas: str, ozel: str) -> bool:
     return not (_BOS_AYAKKABI.search(f"{yer} {ozel}") or _pati_var(bas, ozel))
 
 
-def _kisi_sorulari(n: int, hayvan: bool = False, ayak: bool = True, pati: bool = False) -> list[tuple[str, str | int, bool]]:
+def _kisi_sorulari(n: int, hayvan: bool = False, ayak: bool = True, pati: bool = False, patili: bool = False) -> list[tuple[str, str | int, bool | str]]:
     """"el" sorusunun üçüncü alanı: eller sayılmakla kalmaz, her biri bir bileğe de düşmeli mi. pati: hayvan kadrajda geçiyor; kucaktaki yavrunun
-    sarkan patisi 0,28 ile sahipsiz el sanıldı, sayımın 0,33 eşiğine ulaşmadı."""
+    sarkan patisi 0,28 ile sahipsiz el sanıldı, sayımın 0,33 eşiğine ulaşmadı. patili: yanında patili ya da toynaklı bir hayvan var, patisi ayrı aranır."""
     # Hayvanın patisi de el ve ayak sayılabiliyor
-    return [("kisi", KAC_KISI.get(n, UC_KISI), True)] + ([] if hayvan else [("el", 2 * n, not pati)] + [("ayak", 2 * n, True)] * ayak)
+    return [("kisi", KAC_KISI.get(n, UC_KISI), True)] + ([("el", 2 * n, PATILI)] * patili if hayvan else [("el", 2 * n, PATILI if pati and patili else not pati)] + [("ayak", 2 * n, True)] * ayak)
 
 
 def _tur(bas: str) -> str:
@@ -1294,13 +1313,14 @@ def sahne_sorulari(bas: str, ozel: str, ikinci: str = "", nesne: str = "", son: 
     if uzakta := _yalniz_yonu(bas, ozel, ikinci):
         sayi = 0
     belli = sayi and (not ikinci or ek or k.gercek_beden(ikinci) or k._ad(ikinci) in k._GERCEK_YARATIK or k.makine_mi(ikinci) and not _INSANSI.search(ikinci))       # ikinci karakterin insan mı hayvan mı olduğu bilinmiyorsa sorulmaz
+    patili = bool((ikinci and not ek and k.gercek_beden(ikinci) or _PATILI.search(ozel)) and not _ELLI_HAYVAN.search(f"{ikinci} {ozel}"))
     if belli and sayi + ek <= 3 and not _baskasi(bas, ozel, ikinci):
-        s += _saticisiz(bas, ozel, _kisi_sorulari(sayi + ek, bool(ikinci and not ek), not yakin and _ayak_sayilir(bas, ozel), _pati_var(bas, ozel)))
+        s += _saticisiz(bas, ozel, _kisi_sorulari(sayi + ek, bool(ikinci and not ek), not yakin and _ayak_sayilir(bas, ozel), _pati_var(bas, ozel), patili))
         s += _bassiz_sorusu(ozel)
         s += islak_sorusu(ozel, bas) if k._kadraj_no(ozel, bas) != len(k.KADRAJLAR) - 1 else []         # çok uzaktan görülmez
         s += _herkesin_cinsi(ozel, _tarifi(bas), ikinci) if ikinci else _cins_sorusu((k._cumleler(bas) or [""])[0]) + _cocuk_sorusu((k._cumleler(bas) or [""])[0])
     elif belli and sayi + ek <= 3 and _yalniz_yer(bas, ozel, ikinci):
-        s += [x for x in _kisi_sorulari(sayi + ek, bool(ikinci and not ek), not yakin and _ayak_sayilir(bas, ozel), _pati_var(bas, ozel)) if x[0] != "kisi"]
+        s += [x for x in _kisi_sorulari(sayi + ek, bool(ikinci and not ek), not yakin and _ayak_sayilir(bas, ozel), _pati_var(bas, ozel), patili) if x[0] != "kisi"]
     # Kahraman hayvanken avcı hiç sayılmıyordu: ikinci bir avcı ya da avcısız kare geçiyordu. Yakın planda kişi kadrajın dışında kalabilir
     if ek == 1 and not sayi and (k.gercek_beden(bas) or k._ad(bas) in k._GERCEK_YARATIK) and k._kadraj_no(ozel, bas) not in (2, k.YAKIN_YUZ) and _isi_var(ozel, ikinci) and not _baskasi(bas, ozel, ikinci):
         s += _saticisiz(bas, ozel, _kisi_sorulari(1, True, False)) + _bassiz_sorusu(ozel) + _herkesin_cinsi(ozel, ikinci)
@@ -1746,8 +1766,8 @@ def denetci_yukle(cihaz: str):
 
     bilekci = functools.cache(lambda: bilek_yukle(cihaz))       # elleri sayılan ilk karede açılır
 
-    def uzuv_dogru(g, tur: str, en_cok: int, bilekten: bool) -> bool:
-        kutular = bul(g, SAYIM[tur][0], SAYIM[tur][3])
+    def uzuv_dogru(g, tur: str, en_cok: int, bilekten: bool | str) -> bool:
+        kutular = bul(g, PATILI_METIN if bilekten == PATILI else SAYIM[tur][0], SAYIM[tur][3])
         if uzuv_say(kutular, *g.size, tur) > en_cok:
             return False
         kisiler = kisi_kutulari(kutular, g.height) if tur == "el" and bilekten else []

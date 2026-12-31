@@ -20,7 +20,7 @@ export const paylasilanlar = (isler, sure) => isler.filter((i) => i.durum === "y
 
 /** Haftalık ve aylık karnenin (karne.js) TikTok, Instagram ve öteki hesaplar bölümü. */
 export async function sosyalKarnesi(o, gunler) {
-  const [{ hesaplar }, isler, olcum] = await Promise.all([["sosyal_hesap", { hesaplar: [] }], ["sosyal_is", []], ["sosyal_olcum", { isler: {} }]].map(([k, v]) => o.a.kvGet(o.env, k, v, "json")));
+  const [{ hesaplar = [] }, isler, olcum] = await Promise.all([["sosyal_hesap", { hesaplar: [] }], ["sosyal_is", []], ["sosyal_olcum", { isler: {} }]].map(([k, v]) => o.a.kvGet(o.env, k, v, "json")));
   const oteki = hesaplar.filter((h) => !h.ana);
   if (!oteki.length) return ["", "📲 TikTok ve Instagram bağlı değil. Bağlarsan sayıları da burada görünür: 📺 Yayın → 📲 Sosyal Medya"];
   const son = paylasilanlar(isler, gunler * GUN);

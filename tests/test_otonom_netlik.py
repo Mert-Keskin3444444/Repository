@@ -11,7 +11,7 @@ sys.path[:0] = [str(KOK / "video"), str(KOK / "video/runpod")]
 
 import otonom_kareler as k  # noqa: E402
 import otonom_uretim as u  # noqa: E402
-from otonom_netlik import (agir_is, ayak_renkli, ayakkabili, boynuzlu, dokmeden, DERIN, cizilir, genc_yuz, giyen, havadaki_el, havuz_disinda, hayvan_izi, iki_yuz, koyu_gri, netlestir, pantolonlu, renk_notu,  # noqa: E402
+from otonom_netlik import (agir_is, ayak_renkli, ayakkabili, boynuzlu, dokmeden, DERIN, cizilir, elinde_kalir, genc_yuz, giyen, havadaki_el, havuz_disinda, hayvan_izi, hayvanla_yuz_yuze, iki_yuz, koyu_gri, kucakta_oturan, netlestir, pantolonlu, renk_notu,  # noqa: E402
                            su_halkasi, takili_esya, tam_boy, tozsuz, virgullu, yasiyla_anilan, yatan_kalir)
 
 BULANIK = re.compile(r"shallow|blur|bokeh|out[- ]of[- ]focus|soft[- ]focus|tilt[- ]shift|rack focus", re.I)
@@ -631,3 +631,40 @@ def test_ayni_cinsten_iki_kiside_kahraman_yasiyla_anilir(ilk, ikinci, yeni):
 def test_bedene_sarili_bez_giysidir_beden_sozu_onune_gecer():
     assert giyen("A man in his 60s with a long gray beard, bare feet and a single worn brown cloth around his body; weathered skin. A square.") == \
         "A man in his 60s with a long gray beard, bare feet, weathered skin, wearing a single worn brown cloth around his body. A square."
+
+
+def test_eldeki_ana_esya_aradaki_sahnede_de_eldedir():
+    """192. deneme (31 Aralık): sağ elindeki papatya buharın içinden koştuğu sahnede anılmadı, üçüncüde yine elindeydi."""
+    papatya = "Key object: the white daisy, a small white daisy with a bright yellow center. "
+    bas = "A 10-year-old boy with dark hair, wearing a grey wool coat. "
+    kosar, uzatir = f"{bas}{papatya}He runs through the mud, clutching the white daisy carefully in his right hand.", f"{bas}{papatya}He extends the white daisy toward the passenger."
+
+    def orta(x, ilk=kosar, son=uzatir):
+        return elinde_kalir(" ||| ".join([ilk, bas + x, son])).split(" ||| ")[1]
+    assert orta("He bursts through the steam. Dust rises.") == f"{bas}{papatya}He bursts through the steam. He still holds the white daisy in his right hand. Dust rises."
+    for x in ("He climbs the ladder.", "He covers his face with both hands.", "The train stops. He looks up.", "He smells the daisy.", "Elsewhere, in a dark hall. He walks."):
+        assert "still holds" not in orta(x)
+    assert "still holds" not in orta("He walks on.", ilk=kosar + " He drops it into the mud.")
+    assert "still holds" not in orta("He walks on.", son=f"{bas}{papatya}He finds the white daisy on the rails.")
+    assert "still holds" not in orta("He walks on.", son=f"{bas}He sits down.")
+
+
+@pytest.mark.parametrize("olay, ek", [
+    ("She strokes the cat's fur on the velvet sofa. The cat purrs against her lap.", "She sits on the velvet sofa, both feet on the floor. "), ("He holds the drum on his lap on the wooden pier.", "He sits on the wooden pier. "),
+    ("She sits on the velvet sofa. The cat purrs on her lap.", ""), ("She strokes the cat on the velvet sofa.", ""), ("The cat jumps on her lap. She smiles.", "")])
+def test_kucaginda_bir_sey_olan_oturur(olay, ek):
+    """197. deneme (31 Aralık): kedi kucağındaydı ama oturduğu yazılmadı, kadın kanepenin ucuna yarım ilişmiş çizildi."""
+    bas = "A woman in her 20s, wearing a blue blouse. A warm room. "
+    assert kucakta_oturan(bas + olay) == bas + ek + olay
+
+
+@pytest.mark.parametrize("olay, yeni", [
+    ("She leans her head closer to the cat's ear. Close-up shot, eye-level, the whole face and both hands in the frame.",
+     "She leans her head closer to the cat's ear. Medium two-shot, eye-level, her whole face and the whole head of the cat side by side in the frame."),
+    ("She kisses the grey cat. A close-up of her face, 35mm lens.", "She kisses the grey cat. A medium two-shot, 35mm lens, her whole face and the whole head of the cat side by side in the frame."),
+    ("She watches the cat from the window. Close-up shot, eye-level.", None), ("She strokes the cat. Medium shot, eye-level.", None), ("She presses the button. Close-up shot, eye-level.", None)])
+def test_hayvana_sokulanin_yuz_cekimi_ikisini_gosterir(olay, yeni):
+    """197. deneme (31 Aralık): yüz çekiminde kedi iki gövdeli ve kadının mavi koluyla çizildi."""
+    bas = "A woman in her 20s, wearing a blue blouse. A warm room. Second character: the grey cat, a slim tabby cat with white paws. "
+    assert hayvanla_yuz_yuze(bas + olay) == bas + (yeni or olay)
+    assert hayvanla_yuz_yuze(bas.replace("the grey cat, a slim tabby cat", "the boy, a small boy") + olay).endswith(olay)
