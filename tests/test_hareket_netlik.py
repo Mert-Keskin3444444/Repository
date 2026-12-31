@@ -102,6 +102,8 @@ def test_yeniden_cizilen_yer_netlestirmenin_ustune_konur(tmp_path, monkeypatch):
     sonra[2, :20, :20] = once[2, :20, :20]
     assert np.array_equal(sonra, once)
     assert json.loads((yer / "sonuc.json").read_text()) == {"kare": 1, "atilan": 1}
+    maske = np.load(yer / "maske.npy")                          # klibi büyüten adım çizimi buradan tanır
+    assert maske.shape == (40, *(v // 2 for v in once.shape[1:3])) and (maske[2, :10, :10] == 255).all() and maske.sum() == 255 * 100
     monkeypatch.setattr(h.hizli_ciz, "yamalar", lambda *a: 1 / 0)                       # çizim okunamazsa netleştirme yine çıkar
     (yer / "sonuc.json").unlink()
     assert h.netlestir(giris, cikis, [20], "cpu", torch.nn.Identity(), str(yer)) == (20, 0)

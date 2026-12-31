@@ -22,6 +22,7 @@ import sys
 import threading
 import time
 import wave
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 DIZIN = os.environ.get("KANDINSKY_DIZIN", "/workspace/apps/kandinsky-6")
@@ -336,6 +337,12 @@ def uret(prompt: str, parca: int, kareler: str, tohum: int, etiket: str, out_dir
     import otonom_konusma
 
     isler = isler_yap(prompt, parca, kareler, tohum, etiket, out_dir, konusma)
+    try:                                        # büyütme adımının modeli: klipler çizilirken arkada iner, videoyu bekletmez
+        sys.path.append(str(Path(__file__).resolve().parent / "runpod"))
+        import klip_buyut
+        klip_buyut.indirmeyi_baslat()
+    except Exception as exc:
+        print(f"[otonom_kandinsky] büyütme modelinin indirilmesi başlamadı: {type(exc).__name__}: {exc}", flush=True)
     if yalniz is not None:
         isler = [isler[i] for i in yalniz]
         parca = len(isler)
@@ -425,6 +432,8 @@ def ciz(isler: list[dict], yukle=boru_hatti, karti_bekle=lambda: None) -> str:
     yukleme, t0 = time.time() - t0, time.time()
     karti_bekle()
     bekleme, t0 = time.time() - t0, time.time()
+    # Dosya yazımı Wan'daki gibi arkada: kart sıradaki klibe hemen başlar. Tek işçi, sıra ve içerik aynı
+    yazici, yazilan = ThreadPoolExecutor(1), []
     cizim, denetim = [], otonom_klip_denetimi.Denetim(lambda yazi: render.ilerleme_bildir(f"1/2 Görüntü: {yazi}"), len(isler))
     for n, i in enumerate(eksik, 1):
         no = isler.index(i)
@@ -448,10 +457,15 @@ def ciz(isler: list[dict], yukle=boru_hatti, karti_bekle=lambda: None) -> str:
                 ses_yaz(ses[0], pipe.audio_fps, i["yol"] + ".ses.wav")
         except Exception as exc:        # ses videoya girmiyor: hatası çizilmiş parçayı düşürmesin
             print(f"[otonom_kandinsky] parça sesi yazılamadı: {type(exc).__name__}: {exc}", flush=True)
-        render.video_yaz(c[:-1], i["yol"], FPS)
+        for y in yazilan:               # yazım hatası yutulmaz
+            y.result()
+        yazilan = [yazici.submit(render.video_yaz, c[:-1], i["yol"], FPS)]
         kalan = (time.time() - t0) / len(cizim) * (len(eksik) - n) / 60
         print(f"[otonom_kandinsky] Parça {no + 1}/{len(isler)} tamam", flush=True)
         render.ilerleme_bildir(f"1/2 Görüntü: parça {no + 1}/{len(isler)} bitti" + (f", ~{kalan:.0f} dk kaldı" if kalan >= 1 else ""))
+    for y in yazilan:
+        y.result()
+    yazici.shutdown()
     for yazi in filter(None, [*denetim.notlar, denetim.ozet()]):
         print("[klip_denetimi] NOT:", yazi, flush=True)
     return f"yükleme={yukleme:.0f}s (kuruluş {acilis:.0f}s) sesi bekleme={bekleme:.0f}s üretim={time.time() - t0:.0f}s metinler={'bir kez' if onceden else 'her parçada'} kodlandı"\

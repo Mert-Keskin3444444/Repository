@@ -233,9 +233,11 @@ def netlestir(video: str, cikti: str, kesmeler=(), cihaz: str = "cuda", ag=None,
             kareler[i:i + len(y)] = y
             islenen += len(y)
         okunan += boy
+    h, w = kareler[0].shape[:2]
+    if yeniden:                 # klip_buyut çizimleri büyütülmüş karede de korur
+        np.save(Path(yama, "maske.npy"), hizli_ciz.butun_maske(yeniden, len(kareler), h, w))
     for i, y in yeniden.items():
         kareler[i] = hizli_ciz.uygula(kareler[i].copy(), y)
-    h, w = kareler[0].shape[:2]
     # FFV1 RGB: kayıpsız ve matris dönüşümü yok, okuyan aynı pikselleri görür
     ff = subprocess.Popen(["ffmpeg", "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{w}x{h}", "-r", str(fps),
                            "-i", "-", "-c:v", "ffv1", "-pix_fmt", "bgr0", cikti], stdin=subprocess.PIPE)
