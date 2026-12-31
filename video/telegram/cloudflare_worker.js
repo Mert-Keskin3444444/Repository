@@ -33,7 +33,7 @@ import { gorunumKomutu, kapakGeldi, kapakZamanlayici, imzaYaniti } from "./gorun
 import { YONTEM_IZI, yontemBilgisi } from "./yontem.js";
 import { cizgiTohumu, GERCEKLIK, hamleCekirdegi, HAMLELER, KALIPLAR, karisikKonu, karistir, sartliIsler, tarzTohumu, tohumKonu, YALIN_KONU } from "./konu.js";
 import { ayirtEden, gercekcilestir, GERCEKCILIK_KURALLARI, gercekciMi, gercekGok, gercekRenkli, giysiRengi, gokIstendi, gokMaddesi, havasizdaAcan, sadeUfuk, gunessiz, gunessizSahne, kapaliGok, tarzIsigi, ufuksuz, yeraltiGok, cikistakiGok, yuzIsigi } from "./gercekcilik.js";
-import { tekKezOlcek, adsizYavru, ANLASILIR, ANLASILIR_KURALLARI, anlasilirSatiri, dostaVuran, havasizdaAcar, kurtarilmayan, olmayanUcurum, renksiz, sozuBitir, tersineKurtaran, yeriDegisen } from "./anlasilir.js";
+import { tekBasina, tekKezOlcek, adsizYavru, ANLASILIR, ANLASILIR_KURALLARI, anlasilirSatiri, dostaVuran, havasizdaAcar, kurtarilmayan, olmayanUcurum, renksiz, sozuBitir, tersineKurtaran, yeriDegisen } from "./anlasilir.js";
 import { adiylaAnilan, esyaDurusu, isiKarisan, degisenHal, tekHayvanAdi, yanOzelAdi, finaliKoru, tekElden, bosunaIceri, direksiyonda, surusSatiri, elindekiNesne, buharsizNefes, duzgunTarif, yasliAdam, tekMalzeme, dinenHava, aletiGorunmeyen, ipucuGecKalan, ipucuGorunmeyen, ipucuSatiri, izleneniCevir, esyaninAdi, geriGelen, bacakKadraji, tarzKopyasiz, tekMercek, yatanYer, sayiliCogul, dusmusHali, yonsuzDuran, kisitliKonu, yansiyanIsik, verilenParca, hayvaninAdi, guvertede, hayvanEsyasi, hayvanKadraji, ipliksiz, kamerasiz, kimyasalli, kirilanEsya, kisisiDusen, MANTIK_KURALLARI, parcaPlani, sonukLamba, devKaldiran, sariliUcan, sorulupGorunmeyen, takiliCark, yananLamba, yanindaOlan } from "./mantik.js";
 import { CIZGI_DUNYASI, CIZGI_KONUSU, cizgiDunyasi, cizilenMi, dokuMaddesi, gorunumAnahtarlari, gorunumKurali, tarzAdaylari, tarzAgirligi, TARZLAR, turler, TURLER, turuOlur, yabanciDoku } from "./tarz.js";
 import { GERCEK_FINALI, GERCEK_KISI_YER, GERCEK_NOTU, GERCEK_SONU, GERCEK_SURE, gercekBasamak, gercekGorunum, gercekMetni, gercekOlay, gercekSorusu, olguyaUydur, siradakiOlaylar, uydurma } from "./gercek.js";
@@ -4301,6 +4301,8 @@ async function hikayeOku(env, konu, hikaye, tarz, iz, butce) {
   if (baskaYer && !dolu("olmaz")) x.olmaz = `"${baskaYer.soz}" Filmin hiçbir sahnesinde böyle bir yer yok: söz, gördüğümüz canlıyı başka yere koymaz, durduğu yeri söyler.`;
   const ucurum = gercek ? "" : olmayanUcurum(konu, hikaye.sahneler);
   if (ucurum && !dolu("olmaz")) x.olmaz = `"${ucurum}" Bu yerde uçurum yok: tehlike o yerin kendisinden gelir (dik yokuş, kaygan taş, devrilen yük, daralan zaman).`;
+  const yalniz = gercek ? "" : tekBasina(hikaye.sahneler);
+  if (yalniz && !dolu("olmaz")) x.olmaz = `"${yalniz}" O sahnede yardım edenler görünüyor: söz kahramanı yalnız göstermez, yardımın geldiği anı ya da kalan süreyi söyler.`;
   const yavru = gercek ? "" : adsizYavru(konu, hikaye.sahneler);
   if (yavru && !dolu("olmaz")) x.olmaz = `"${yavru}" Hangi hayvanın yavrusu olduğu hiç söylenmiyor: her sahnede türüyle anılır ("yavru keçi", "eşeğin yavrusu").`;
   x.soru = DIZI_BOLUMU.test(konu) || SECIMLI.test(konu) ? "" : sorulupGorunmeyen(hikaye.sahneler[0].seslendirme, hikaye.sahneler.map((s) => tekSatir(s.olay)));

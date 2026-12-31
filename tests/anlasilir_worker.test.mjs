@@ -1,7 +1,7 @@
 // Görüntü modeline giden metin tek okumada anlaşılır mı? Örnekler 31 Aralık 09:00 denemesinin (b5t229ac, "Kenan sel sularında") kendi metnidir.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { kumesiz, sapindanTutan, tekKezOlcek, cocukKadraji, cozulenKosum, cuvalBezi, olmayanUcurum, olumsuzsuz, ucOzne, ustundenAlinan, ayagindaki, eldekiDurmaz, kaldirilanYuk, golgeKisi, kendiTasmasi, notsuz, havasizdaAcar, dostaVuran, kendiYani, adsizYavru, aletiElinde, boslukAdi, ustUcuElde, anlasilirSatiri, dogruKat, dusuncesiz, kayipEsya, kayissiz, kucaktaki, kurtarilmayan, olcusuz, renksiz, sadeEsya, sessiz, sozuBitir, suSeviyesi, tavanYukarida, tersineKurtaran, ulasilanEl, vurulanKarede, yerdekineSarilan, yeriDegisen, yerindekiAski } from "../video/telegram/anlasilir.js";
+import { tekBasina, kumesiz, sapindanTutan, tekKezOlcek, cocukKadraji, cozulenKosum, cuvalBezi, olmayanUcurum, olumsuzsuz, ucOzne, ustundenAlinan, ayagindaki, eldekiDurmaz, kaldirilanYuk, golgeKisi, kendiTasmasi, notsuz, havasizdaAcar, dostaVuran, kendiYani, adsizYavru, aletiElinde, boslukAdi, ustUcuElde, anlasilirSatiri, dogruKat, dusuncesiz, kayipEsya, kayissiz, kucaktaki, kurtarilmayan, olcusuz, renksiz, sadeEsya, sessiz, sozuBitir, suSeviyesi, tavanYukarida, tersineKurtaran, ulasilanEl, vurulanKarede, yerdekineSarilan, yeriDegisen, yerindekiAski } from "../video/telegram/anlasilir.js";
 import { hamleCekirdegi, HAMLELER, karisikKonu, YALIN_KONU } from "../video/telegram/konu.js";
 
 const ADAM = "A man in his mid-forties, lean and weathered, dark brown eyes, short graying hair, wearing a faded charcoal work shirt, dark denim trousers and scuffed brown leather work boots";
@@ -468,4 +468,13 @@ test("kamera cümlesi \"grup\" demez, kimin göründüğü sahnede yazılıdır;
   assert.equal(t("The goat trots. A medium wide shot, tracking shot, focusing on the group."), "The goat trots. A medium wide shot, tracking shot.");
   assert.equal(t("They run. Front tracking shot, sharp focus on the trio, eye-level."), "They run. Front tracking shot, eye-level.");
   for (const x of ["He sews. Close-up shot, focusing on the pair of gloves.", "He walks. Medium shot, focusing on his face.", "The group walks along the road. Wide shot."]) assert.equal(t(x), x);
+});
+
+test("yardım edenler görünürken söz \"tek başına\" demez; soru, olumsuz söz ve yalnız sahne kalır", () => {
+  const t = (olay, seslendirme) => tekBasina([{ olay: "Çark durur.", seslendirme: "Su kesildi!" }, { olay, seslendirme }]);
+  const YARDIM = "Değirmenci yürürken, iki komşusu hızla değirmene koşarak çarkın kenarlarından destek verirler.", SOZ = "Köyün ekmeği tehlikedeydi, o bu yükü tek başına sırtlanmıştı!";
+  assert.equal(t(YARDIM, SOZ), SOZ);
+  assert.equal(t("Komşuları yardımına koşar.", SOZ), SOZ);
+  for (const [olay, soz] of [["Değirmenci çarkın içinde yürür.", SOZ], [YARDIM, "Bu çarkı tek başına nasıl döndürecekti?"], [YARDIM, "Artık tek başına değildi!"], [YARDIM, "Tek başına başaramazdı, komşuları koştu!"], [YARDIM, "Saatlerce tek başına yürüdü, ta ki komşuları gelene dek!"], ["Komşuları uzaktan onu izler.", SOZ], ["Meşaleli köylülerin önünde kollarını açar.", "Bütün köyün önüne tek başına geçti."]]) assert.equal(t(olay, soz), "", soz);
+  assert.equal(tekBasina(undefined), "");
 });
