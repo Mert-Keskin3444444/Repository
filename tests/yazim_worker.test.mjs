@@ -46,3 +46,8 @@ test("tek sözcüklük çok uzun yazı botun işlemci hakkını yemez", () => {
   const x = "a".repeat(20000); duzgunYaz("kedi agaca cikti"); // sözlük ilk çağrıda kurulur
   const t = performance.now(); assert.equal(duzgunYaz(x), x); assert.ok(performance.now() - t < 200);
 });
+
+test("düğme ceketin kendisi değildir, ceketten kopmuştur (222. deneme)", () => {
+  for (const [a, b] of [["O düğme babasının denizde kaybolan ceketiydi.", "O düğme babasının denizde kaybolan ceketinden kopmuştu."], ["Bu düğme annesinin eski hırkasıydı!", "Bu düğme annesinin eski hırkasından kopmuştu!"], ["O sayfa dedesinin defteriydi.", "O sayfa dedesinin defterinden kopmuştu."], ["Bu taş annesinin yüzüğüydü.", "Bu taş annesinin yüzüğünden düşmüştü."]]) assert.equal(ekUyumu(a), b);
+  for (const m of ["O düğme babasının ceketinindi.", "O düğme babasının ceketinin düğmesiydi.", "O ceket babasının ceketiydi.", "O düğmeyi bulduğu yer babasının ceketiydi.", "O düğmenin sahibi, babasının ceketiydi.", "Bu taş evin temeliydi."]) assert.equal(ekUyumu(m), m);
+});
