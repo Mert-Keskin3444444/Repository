@@ -176,6 +176,7 @@ KAYMA = ("Are the feet of the {} visible in this image?", "Is this image split i
 ESIK = {"eylem": 0.45, "kisi": 0.60, "kol": 0.25, "goz": 0.50, "el": 0.5, "ayak": 0.5, "kayma": 0.50, "tur": 0.50, "tek": 0.60, "ikiz": 0.35, "sizma": 0.50, "nesne": 0.55, "cift": 0.20, "bos": 0.50, "ters": 0.50, "iki": 0.35,
         "gorunum": 0.40, "yas": 0.60, "orta": 0.25, "bas": 0.80, "cins": 0.60, "cocuk": 0.50, "uzuv": 0.80, "pati": 0.50, "kimse": 0.70, "cikan": 0.50, "bacak": 0.70, "ten": 0.52, "bozuk": 0.45, "bassiz": 0.57,
         "sonuk": 0.30, "yirtik": 0.28, "acik": 0.50, "islak": 0.35}
+GERILEME = 0.2
 # Boşta duran ayakkabı ayak sayılır: "steps over a pair of old shoes", "muddy boots by the door". Giyilen ayakkabıda sayım yapılır.
 _AYAKKABI = r"(?:shoe|boot|sandal|slipper|sneaker|skate)s?"
 _BOS_AYAKKABI = re.compile(
@@ -1220,6 +1221,12 @@ def notu(dogru: list[float], soru: list[tuple[str, str | int, bool]]) -> tuple[f
 def kusur(dogru: list[float], soru: list[tuple[str, str | int, bool]]) -> int | None:
     """Eşiğinin en çok altında kalan sorunun sırası; hepsi geçtiyse None."""
     return min((i for i, p in enumerate(dogru) if p < ESIK[soru[i][0]]), key=lambda i: dogru[i] - ESIK[soru[i][0]], default=None)
+
+
+def gerileyen(once: list[float], sonra: list[float], soru: list[tuple[str, str | int, bool]]) -> str:
+    """Aynı sorularla ölçülen iki kareden yenisinin geri kaldığı ilk sorunun türü; yoksa "". Puan her karede biraz oynar: düşen puan ancak eşiğin
+    altındaysa ya da GERILEME'den çok düştüyse sayılır. Sahnenin işi bilerek değiştiği için eylem sorulmaz."""
+    return next((tur for a, b, (tur, _, _) in zip(once, sonra, soru) if tur != "eylem" and b < a and (b < ESIK[tur] or a - b > GERILEME)), "")
 
 
 def kesince_bozulan(denet, kare, kesik, soru: list[tuple[str, str | int, bool]]) -> str:

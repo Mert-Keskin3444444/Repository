@@ -7,7 +7,9 @@
  * videolarda kusur sürerse öteki çare denenir, o da tutmazsa ders bırakılır, kusur kesilirse cümle kalkar.
  * Her videoya görülen kusurlardan bir kalite notu çıkar (kaliteNotu): izlenme tahmini değildir, videoları birbiriyle kıyaslamak içindir.
  * Mert'in kendi söylediği kusur (kusur_soyle.js) kesindir: tekrarı beklenmez, ders hemen başlar ve öteki derslerden önce uygulanır.
- * Kayıt "inceleme": { videolar: [{ is, v, b, ts, n, k: {kusur: [sahne]}, o: {olabilir}, d: [ders kodu], t: [teknik], m: Mert'in söylediği }], dersler, tutan, cf, ogren, haber }.
+ * Botun üretim sürerken kendi kapattığı kusur (kendi_kapat.js) videoda yoktur, nottan götürmez; ama tarif onu yine doğurduğu için derse sayılır.
+ * Kayıt "inceleme": { videolar: [{ is, v, b, ts, n, k: {kusur: [sahne]}, o: {olabilir}, d: [ders kodu], t: [teknik], m: Mert'in söylediği,
+ * p: botun kapattığı, z: tarifi karışık olduğu için denetçinin takıldığı doğru kare }], dersler, tutan, cf, ogren, haber }.
  */
 import { ANA, ciz, dugme, e, kisa } from "./panel.js";
 import { cfSor, groqSor } from "./model.js";
@@ -100,15 +102,16 @@ const oku = async (o) => ({ videolar: [], dersler: {}, tutan: {}, ...(await o.a.
 const yaz = (o, k) => o.env.CHAT_MEMORY.put("inceleme", JSON.stringify(k));
 const ekle = (x, kod, no) => { x[kod] = [...new Set([...(x[kod] || []), no])].filter(Boolean).sort((a, b) => a - b); };
 
-/** Üretim notlarından kesin kusurlar ve onların dışında kalan teknik uyarılar. */
+/** Üretim notlarından kesin kusurlar, onların dışında kalan teknik uyarılar, botun kapattıkları ve tarifi karışık çıkan sahneler. */
 export function nottanKusur(notlar) {
-  const k = {}, teknik = [];
+  const k = {}, teknik = [], kapanan = {}, karisik = {};
+  const DENETIM = [[/denetçinin geçiremediği: (.+)/, k], [/^bot kapattı: (.+)/, kapanan], [/^kare doğruymuş, bot tarifi sadeleştirdi: (.+)/, karisik]]; // otonom_uretim.py, otonom_sadelestir.py
   for (const n of (Array.isArray(notlar) ? notlar : []).map(String)) {
-    const denetci = n.match(/denetçinin geçiremediği: (.+)/);
-    if (denetci) {
-      for (const p of denetci[1].split(",")) {
+    const [liste, yer] = DENETIM.map(([d, x]) => [n.match(d)?.[1], x]).find(([x]) => x) || [];
+    if (liste) {
+      for (const p of liste.split(",")) {
         const [, no, ad] = p.match(/(?:(\d+)\. sahne|ana görsel) (\p{L}+)/u) || [];
-        if (DENETCI[ad]) ekle(k, DENETCI[ad], Number(no) || 0);
+        if (DENETCI[ad]) ekle(yer, DENETCI[ad], Number(no) || 0);
       }
       continue;
     }
@@ -120,7 +123,7 @@ export function nottanKusur(notlar) {
     // Ayraçtan sonrası ölçüm ve hata dökümüdür, Mert'e yazılmaz; bütünü üretim notlarında durur.
     if (!bulunan.length && /UYARI|DİKKAT|^klonladığın ses kullanılamadı/.test(n)) teknik.push(n.replace(/^(?:UYARI|DİKKAT): /, "").replace(/ \([^)]*\), /, ", ").split(/ \(|: /)[0].slice(0, 160));
   }
-  return { k, teknik };
+  return { k, teknik, kapanan, karisik };
 }
 
 // ───────── Görsel model ─────────
@@ -171,6 +174,8 @@ async function karelereBak({ env }, v, kayit) {
 
 // ───────── Dersler ─────────
 const kodu = (kusur, care) => `${kusur}.${care}`;
+/** Tarifin doğurduğu kusur: videoda kalan, botun kapattığı ve denetçinin karışık bulduğu. */
+const dogan = (v, kusur) => [v.k, v.p, v.z].flatMap((x) => (x?.[kusur] ? (x[kusur].length ? x[kusur] : [0]) : []));
 /** Son videolara göre dersleri yeniler; değişiklikleri { yeni, degisen, kalkan, birakilan } kusur adlarıyla döner. */
 export function dersleriYenile(kayit, simdi = Date.now()) {
   const son = kayit.videolar.slice(0, BAKILAN), fark = { yeni: [], degisen: [], kalkan: [], birakilan: [] };
@@ -178,18 +183,18 @@ export function dersleriYenile(kayit, simdi = Date.now()) {
     if (!care) continue;
     const ders = kayit.dersler[kusur];
     if (!ders) {
-      const gorulen = son.filter((v) => v.ts > (kayit.birakilan?.[kusur] || 0) && v.k[kusur]);
-      if (gorulen.length < 2 && !(son[0] === gorulen[0] && gorulen[0]?.k[kusur].length >= 2)) continue;
+      const gorulen = son.filter((v) => v.ts > (kayit.birakilan?.[kusur] || 0) && dogan(v, kusur).length);
+      if (gorulen.length < 2 && !(son[0] === gorulen[0] && gorulen[0] && dogan(gorulen[0], kusur).filter(Boolean).length >= 2)) continue;
       kayit.dersler[kusur] = { care: kayit.tutan[kusur] ?? 0, ts: simdi };
       fark.yeni.push(kusur);
       continue;
     }
     const denenen = kayit.videolar.filter((v) => v.d.includes(kodu(kusur, ders.care)) && v.ts > ders.ts);
-    if (denenen.length >= TEMIZ && denenen.slice(0, TEMIZ).every((v) => !v.k[kusur])) {
+    if (denenen.length >= TEMIZ && denenen.slice(0, TEMIZ).every((v) => !dogan(v, kusur).length)) {
       kayit.tutan[kusur] = ders.care;
       delete kayit.dersler[kusur];
       fark.kalkan.push(kusur);
-    } else if (denenen.length >= DENEME && denenen.slice(0, DENEME).filter((v) => v.k[kusur]).length >= 2) {
+    } else if (denenen.length >= DENEME && denenen.slice(0, DENEME).filter((v) => dogan(v, kusur).length).length >= 2) {
       if (!ders.ikinci) {
         kayit.dersler[kusur] = { care: (ders.care + 1) % care.length, ts: simdi, ikinci: true };
         fark.degisen.push(kusur);
@@ -204,7 +209,7 @@ export function dersleriYenile(kayit, simdi = Date.now()) {
   return fark;
 }
 
-const siklik = (kayit, kusur) => kayit.videolar.slice(0, BAKILAN).filter((v) => v.k[kusur]).length;
+const siklik = (kayit, kusur) => kayit.videolar.slice(0, BAKILAN).filter((v) => dogan(v, kusur).length).length;
 const uygulanan = (kayit) => (kayit.ogren === false ? [] : Object.keys(kayit.dersler).filter((k) => KUSURLAR[k]?.care).sort((a, b) => Boolean(kayit.dersler[b].mert) - Boolean(kayit.dersler[a].mert) || siklik(kayit, b) - siklik(kayit, a)).slice(0, EN_COK_DERS));
 
 /** Mert'in gördüğü kusurlar kayda ve hemen derse yazılır. nolar boşsa sahnesi belli değildir. Dönen: { dersler: [{ care, degisti: önceki çare tutmamış }], kapali: dersler uygulanmıyor }. */
@@ -263,6 +268,7 @@ const kusurSatirlari = (v, neden = {}) => [
   ...Object.entries(v.k).map(([kod, nolar]) => `• ${nerede(nolar)}${e(KUSURLAR[kod].ad)}${neden[kod] ? ` <i>(${e(neden[kod])})</i>` : ""}`),
   ...Object.entries(v.o).map(([kod, nolar]) => `• ${nerede(nolar)}${e(KUSURLAR[kod].ad)} olabilir`),
 ];
+const kapananSatirlari = (v) => Object.entries(v.p || {}).map(([kod, nolar]) => `🛠 ${nerede(nolar)}${e(KUSURLAR[kod].ad)} <i>(video bitmeden kendim düzelttim)</i>`);
 const DEGISIM = {
   yeni: (k, c) => `🧠 Tekrarladığı için sonraki videolarda: <i>${e(c)}</i>`,
   degisen: (k, c) => `🔁 "${KUSURLAR[k].ad}" sürüyor, başka çare deniyorum: <i>${e(c)}</i>`,
@@ -276,7 +282,7 @@ export async function incelemeGeldi(o, v) {
   v = { ...v, sahneler: (v.sahneler || []).slice(0, 6), resimler: (v.resimler || []).splice(0).slice(0, 3) };
   const kayit = await oku(o);
   const gorulen = v.resimler.length && v.sahneler.length ? await karelereBak(o, v, kayit) : null;
-  const { k, teknik } = nottanKusur(v.notlar);
+  const { k, teknik, kapanan, karisik } = nottanKusur(v.notlar);
   const olabilir = {}, neden = {};
   for (const x of gorulen || []) {
     if (IKINCI_GOZ.has(x.kod) && !k[x.kod]?.includes(x.no)) ekle(olabilir, x.kod, x.no);
@@ -290,7 +296,7 @@ export async function incelemeGeldi(o, v) {
     for (const no of nolar.length ? nolar : [0]) ekle(k, kod, no); // kareler yeniden gelse de Mert'in söylediği silinmez
     delete olabilir[kod];
   }
-  const video = { is: v.is, v: v.videoId || "", b: kisa(v.baslik, 80), ts: Date.now(), n: v.sahneler.length, k, o: olabilir, d: (Array.isArray(v.dersler) ? v.dersler : []).map(String).slice(0, 5), ...(teknik.length ? { t: teknik.slice(0, 4) } : {}), ...(gorulen ? {} : { kor: true }), ...(eski?.m && { m: eski.m }) };
+  const video = { is: v.is, v: v.videoId || "", b: kisa(v.baslik, 80), ts: Date.now(), n: v.sahneler.length, k, o: olabilir, d: (Array.isArray(v.dersler) ? v.dersler : []).map(String).slice(0, 5), ...(teknik.length ? { t: teknik.slice(0, 4) } : {}), ...(gorulen ? {} : { kor: true }), ...(eski?.m && { m: eski.m }), ...(Object.keys(kapanan).length && { p: kapanan }), ...(Object.keys(karisik).length && { z: karisik }) };
   kayit.videolar = [video, ...kayit.videolar.filter((x) => x.is !== v.is)].slice(0, SAKLANAN);
   const fark = eskisi ? {} : dersleriYenile(kayit);
   await yaz(o, kayit);
@@ -304,6 +310,7 @@ export async function incelemeGeldi(o, v) {
     text: [
       `🔎 <b>VİDEO İNCELEMESİ</b>${puan === null ? "" : `  •  ${notYazisi(puan)}`}\n${e(video.b)}\n`,
       ...(satirlar.length ? satirlar : [gorulen ? `✅ ${video.n} sahneye baktım, göze batan kusur yok.` : video.t ? "✅ Görüntüde kusur yazmıyor, üretimde aksayan bir şey var:" : "✅ Üretim notlarında kusur yok."]),
+      ...kapananSatirlari(video),
       ...(video.t || []).map((x) => `🔧 ${e(x)}`),
       gorulen ? null : "<i>Kareler bu kez okunamadı, yalnız üretim notlarına baktım.</i>",
       degisim.length ? "" : null,
@@ -324,7 +331,7 @@ async function incelemeEkrani(o, kayit, not = "") {
       not ? `${not}\n` : null,
       "🔎 <b>VİDEO İNCELEMELERİ</b>",
       "Her video bitince karelerine ve üretim notlarına bakarım. Tekrarlayan kusura göre sonraki videonun tarifini değiştiririm.",
-      ...son.flatMap((v) => ["", `🎬 <b>${e(kisa(v.b, 60))}</b>${kaliteNotu(v) === null ? "" : `  ${notYazisi(kaliteNotu(v))}`}`, ...(kusurSatirlari(v).length ? kusurSatirlari(v) : ["• kusur görünmedi"])]),
+      ...son.flatMap((v) => ["", `🎬 <b>${e(kisa(v.b, 60))}</b>${kaliteNotu(v) === null ? "" : `  ${notYazisi(kaliteNotu(v))}`}`, ...(kusurSatirlari(v).length ? kusurSatirlari(v) : ["• kusur görünmedi"]), ...kapananSatirlari(v)]),
       son.length ? null : "\nHenüz incelenen video yok. İlk video bitince burada görünür.",
       yeni.length === 5 ? `\n📈 Son 5 videonun ortalaması <b>${orta(yeni)}</b>${onceki.length === 5 ? `, önceki 5 videonun ${orta(onceki)}` : ""}. Not görülen kusurlardan çıkar, izlenmeyi tahmin etmez.` : null,
       sayim.length ? `\n📊 Son ${kayit.videolar.length} videoda en çok: ${sayim.map(([k, n]) => `${e(KUSURLAR[k].ad)} (${n})`).join(", ")}` : null,
