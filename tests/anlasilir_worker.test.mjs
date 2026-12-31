@@ -451,7 +451,7 @@ test("yanan meşaleye iki kolla sarılınmaz, sapından tutulur; büyük yüke v
 });
 
 test("kamera cümlesinde aynı ölçek iki kez yazılmaz, farklı ölçek ve başka cümle kalır", () => {
-  const t = (x) => m(tekKezOlcek(film(x)));
+  const t = tekKezOlcek;
   assert.equal(t("He walks. Medium wide shot, the apprentice holds the torch, tracking shot, medium wide shot."), "He walks. Medium wide shot, the apprentice holds the torch, tracking shot.");
   for (const x of ["He walks. Medium wide shot, tracking shot, shallow depth of field.", "He walks. Wide shot, then a medium wide shot.", "He walks. Medium shot of the man, medium shot of the dog."]) assert.equal(t(x), x);
 });

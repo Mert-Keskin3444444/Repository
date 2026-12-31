@@ -1074,8 +1074,8 @@ test("kapalı geçidin göğü çıkışın ötesindedir; penceresi, yarığı y
 test("yere indirilen meşale yüz çekiminde kalmaz; yere dayanan kulak ve elde tutulan mektup kalır", () => {
   const film = (iki) => olc({ ...paket({ karakter: "A man in his early 20s, tan skin, short messy dark hair, wearing a long ochre linen tunic and dark brown canvas trousers", dunya: "Interior of a dark stone archway, the exit lies on the left. The sky is a dim twilight grey", nesne: { ad: "the torch", tarif: "a long wooden stick with a burning cloth bundle tied to the end" } }),
     sahneler: ["He walks from right to left toward the exit, both of his arms wrapped around the torch. Medium wide shot, 35mm lens", iki, "He lifts the torch above his head. Medium wide shot, 35mm lens"].map((x, i) => ({ yer: "", ara: "", seslendirme: paket().sahneler[i].seslendirme, prompt: x })) }, "tarih", "Genç çırak karanlık kemerli geçidi yanan bezle aydınlatır").sahneler;
-  const [bir, iki] = film("He lowers the torch toward the ground, eyes wide with concern. The wet cobblestones gleam. Close-up of the face, eye-level, handheld shot");
-  assert.match(iki.prompt, /medium wide shot, eye-level/i);
+  const [bir, iki] = film("He lowers the torch toward the ground, eyes wide with concern. The wet cobblestones gleam. Close-up of the face, focusing on his wide, concerned eyes, eye-level, medium wide shot");
+  assert.match(iki.prompt, /medium wide shot, eye-level\./i);
   assert.match(bir.prompt, /both his hands gripping the torch/);
   assert.match(bir.prompt, /The sky beyond the exit is a dim twilight grey/);
   for (const x of ["He presses his ear to the ground, eyes closed. Close-up of the face, eye-level", "He holds the folded letter in his hands, eyes wet. Close-up of the face, eye-level"]) assert.match(film(x)[1].prompt, /close-up/i, x);

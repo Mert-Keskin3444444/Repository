@@ -449,8 +449,8 @@ export const sapindanTutan = (p) => her(p, (m) => m
   .replace(YERDE_ALEV, "$1 $2 just above the $3"));
 // "Medium wide shot, the apprentice holds ..., tracking shot, medium wide shot": yakın çekim dize inince aynı ölçek iki kez kalır.
 const IKI_OLCEK = /\b((?:medium\s+wide|waist-?up\s+medium|full-?body|wide|medium|close-?up)\s+shot)\b([^.]*?),\s*\1\b(?!\s+of\b)/gi;
-export const tekKezOlcek = (p) => her(p, (m) => m.replace(IKI_OLCEK, "$1$2"));
-export const ANLASILIR = [notsuz, dusuncesiz, golgeKisi, eldekiDurmaz, kendiTasmasi, ayagindaki, kaldirilanYuk, ustundenAlinan, olumsuzsuz, ucOzne, cuvalBezi, cozulenKosum, cocukKadraji, sessiz, kayipEsya, olcusuz, sadeEsya, yerindekiAski, kayissiz, dogruKat, suSeviyesi, kucaktaki, ulasilanEl, aletiElinde, tavanYukarida, kendiYani, vurulanKarede, yerdekineSarilan, boslukAdi, ustUcuElde, sapindanTutan, tekKezOlcek];
+export const tekKezOlcek = (metin) => (typeof metin === "string" ? metin.replace(IKI_OLCEK, "$1$2") : metin);
+export const ANLASILIR = [notsuz, dusuncesiz, golgeKisi, eldekiDurmaz, kendiTasmasi, ayagindaki, kaldirilanYuk, ustundenAlinan, olumsuzsuz, ucOzne, cuvalBezi, cozulenKosum, cocukKadraji, sessiz, kayipEsya, olcusuz, sadeEsya, yerindekiAski, kayissiz, dogruKat, suSeviyesi, kucaktaki, ulasilanEl, aletiElinde, tavanYukarida, kendiYani, vurulanKarede, yerdekineSarilan, boslukAdi, ustUcuElde, sapindanTutan];
 
 // "Zaman daralıyor ve" diye biten söz, altyazıda ve seste yarım kalır. Üç noktayla bilerek kesilen söz durur.
 const ASILI = /[,\s]+(?:ve|veya|ya da|fakat|çünkü|ama)\s*(?:\.(?!\.)|!|$)/iu;
