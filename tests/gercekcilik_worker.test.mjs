@@ -1014,3 +1014,10 @@ test("güverteden denize atlayan kahraman finalde beline kadar suyla güverteye 
   // Sudan çıkmış kahraman güverteye döner.
   assert.match(vazolu(["", DENIZ, "Elsewhere, on the wet planks near the mast"], ["He grips the golden vase", "He plunges into the dark water, clutching the golden vase", "He kneels on the deck, the golden vase in his lap"]).sahneler[2].prompt, /The deck of a massive wooden galley/);
 });
+
+test("meydanın, tarlanın içi oda değildir: göğüyle \"Elsewhere\" yazılır, oda içeride kalır", () => {
+  const yer = (y) => olc({ ...paket({ dunya: "A misty highland ridge, damp mossy earth, grey stones on the left, a wooden fence on the right. A pale grey dawn sky hangs heavy with thick fog", nesne: null }), sahneler: [["", "She runs across the damp ridge toward the wooden fence"], ["", "She kneels beside the grey stones, both hands on the moss"], [y, "She leans over the burning woodpile, her hands open to the flames"]].map(([k, x]) => ({ yer: k, ara: "", seslendirme: "Kız köyün sönen ateşini yeniden yaktı!", prompt: `${x}. Medium wide shot, eye-level.` })) }).sahneler[2].prompt;
+  assert.match(yer("Inside the village square"), /Elsewhere, in the village square, under a pale grey dawn sky/);
+  assert.match(yer("Inside the frozen wheat field at the foot of the hill"), /Elsewhere, in the frozen wheat field at the foot of the hill/);
+  for (const y of ["Inside the small village bakery, brick oven and wooden shelves", "Inside the covered market square, wooden stalls", "Inside the garden shed, tools on the wall"]) assert.match(yer(y), new RegExp(y.split(",")[0]));
+});
