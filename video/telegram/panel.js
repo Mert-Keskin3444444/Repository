@@ -886,7 +886,7 @@ async function raporGonder(o) {
       ...d.slice(0, 6).map((x) => `     ${DURUMLAR[x.durum]} ${e(kisa(x.baslik, 60))}`),
       `📋 Kuyrukta: ${kuyruk.length} iş${onay ? ` • 🔔 ${onay} onay bekliyor` : ""}`,
       k ? `📺 ${say(k.abone)} abone${artis("abone")} • ${say(k.izlenme)} izlenme${artis("izlenme")}` : "📺 YouTube verisi alınamadı",
-      h ? `💰 ${h.bakiye === null ? "Bakiye okunamadı" : para(h.bakiye)}${ort?.usd && h.bakiye !== null ? ` • yaklaşık ${Math.floor(h.bakiye / ort.usd)} video` : ""}${h.acik.length ? ` • 🟢 ${h.acik.length} pod açık` : ""}` : "💰 Bakiye okunamadı",
+      h ? `Bakiye: ${h.bakiye === null ? "Bakiye okunamadı" : para(h.bakiye)}${ort?.usd && h.bakiye !== null ? ` • yaklaşık ${Math.floor(h.bakiye / ort.usd)} video` : ""}${h.acik.length ? ` • 🟢 ${h.acik.length} pod açık` : ""}` : "Bakiye okunamadı",
       ...(kendi ? ["", `🤖 <b>Son ${RAPOR_GUN} günde kendi başıma</b>`, ...raporSatirlari(kendi)] : []),
     ],
     [[dugme("📋 Kuyruk", "+/kuyruk"), dugme("📊 İstatistik", "+/istatistik")], [dugme("⚡ Panel", "+/panel")]]
