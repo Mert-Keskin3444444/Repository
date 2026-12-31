@@ -4,7 +4,7 @@ import { test } from "node:test";
 import "../video/telegram/cloudflare_worker.js";
 import { HAMLELER, sartliIsler } from "../video/telegram/konu.js";
 import { GERCEK_OLAYLAR } from "../video/telegram/gercek.js";
-import { yontemBilgisi } from "../video/telegram/yontem.js";
+import { gercekHayvani, yontemBilgisi } from "../video/telegram/yontem.js";
 
 test("listedeki her şaşırtıcı yöntemin gerçekte nasıl durduğu bilinir; kısalan konuda da tanınır", () => {
   const eksik = HAMLELER.filter((x) => !yontemBilgisi(x));
@@ -145,4 +145,12 @@ test("Rastgele'nin gerçek olaylarında aletin ve kişinin görünüşü bilinir
   for (const [konu, soz] of [["Siyah kedi okulun sınıfına giriyor", /tekirdir/], ["Kadın doktor kâğıdı rulo yapıp dinliyor", /Doktor otuzlarında/], ["Beyaz köpek istasyonda sahibini bekliyor", /akitadır/], ["Robot kaptan tarladaki tekneyi onarıyor", /Kaptan ellilerinde/], ["Çiftçi kar altında tarlasına gidiyor", /kadife/], ["Balon patlayınca çocuk ağlıyor", /Balon üç/],
     ["İlk otomobilini alan genç", /tel ispitli/], ["Köpeğiyle kızakta kayan çocuk", /ikişerli köpekler/], ["Fosil bulan küçük kız", /bone/], ["Gemi yapan marangoz saatini kaybediyor", /cep saatidir/], ["Ressam ormanda kızıyla kayboluyor", /Tırtıl/], ["Balıkçı yaralı foku kurtarıyor", /akvaryum/], ["Kedi sınıfa giriyor", /tekirdir/]])
     assert.doesNotMatch(yontemBilgisi(konu), soz, konu);
+});
+
+test("kahramanı hayvan olan gerçek olayların adı ve sözü gercek.js ile uyuşur", () => {
+  const hayvanli = GERCEK_OLAYLAR.filter((g) => gercekHayvani(g));
+  assert.equal(hayvanli.length, 9);
+  for (const g of hayvanli) assert.match(g.konu.toLocaleLowerCase("tr"), gercekHayvani(g).iz, g.ad);
+  for (const ad of ["Bertha Benz", "Moko", "Makasçı Jack", "Cırt cırtın doğuşu"]) assert.equal(gercekHayvani(GERCEK_OLAYLAR.find((g) => g.ad === ad)), null, ad);
+  assert.equal(gercekHayvani(undefined), null);
 });
