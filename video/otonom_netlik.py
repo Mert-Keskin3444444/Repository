@@ -362,7 +362,13 @@ _TARIF_CUMLESI = re.compile(r"(?:^|\|\|\||\b(?:Second|Third)\s+character:|\bKey\
 def virgullu(metin: str) -> str:
     """"..., short salt-and-pepper hair; long dark brown canvas coat, ...": tarifi virgülden bölen işlevler saçla montu tek parça sanıyordu, avcının el
     kırpığının metninden mont saçla birlikte düştü (31 Aralık, iki avcı provası). Kişinin ve eşyanın tarifinde noktalı virgül virgül olur; ardından "the pot
-    lies on the left" gibi yeni bir cümle geliyorsa kalır."""
+    lies on the left" gibi yeni bir cümle geliyorsa kalır. "...; she wears a leather bracelet" giysi sıralamasının devamıdır."""
+    def giysi(m: re.Match) -> str:
+        sira = re.search(r"\bwearing\b([^;]*);", m[0])
+        if not sira:
+            return m[0]
+        return re.sub(r"\s*;\s+(?:he|she|it)\s+(?:also\s+)?wears\s+(?=an?\s)", ", " if " and " in sira[1] else " and ", m[0], flags=re.I)
+    metin = _TARIF_CUMLESI.sub(giysi, metin)
     return _TARIF_CUMLESI.sub(lambda m: re.sub(r"\s*;(?=\s+(?!(?:the|he|she|it|they|his|her|its|their)\b))", ",", m[0], flags=re.I), metin)
 
 
@@ -581,9 +587,18 @@ def agir_is(metin: str) -> str:
     return "|||".join(map(sahne, metin.split("|||")))
 
 
+# "About 1.78 m tall" (09:00 videosu, 31 Aralık): cümleyi noktada bölen kurallar tarifi "1." yerinde kesiyordu; giysi, ayakkabı ve renk notu kuralları o filmde hiç çalışmadı.
+_ONDALIK_BOY = re.compile(r"\b(\d)\.(\d{1,2})(\s*-?\s*)(?:m|met(?:er|re)s?)\b(?=[\s,;.-])", re.I)
+
+
+def tam_boy(metin: str) -> str:
+    """"about 1.78 m tall" -> "about 178 cm tall"."""
+    return _ONDALIK_BOY.sub(lambda m: f"{round(float(f'{m[1]}.{m[2]}') * 100)}{'-' if '-' in m[3] else ' '}cm", metin)
+
+
 def cizilir(metin: str) -> str:
     """Sahne metni, modelin yanlış çizdiği sözler düzeltilmiş: su halkası, hayvanın izi, genç kişiyi yaşlandıran sözler, montun altı, alt giysinin rengi, kuru havuz,
     gömlek yakası, sönük fener, tarifteki noktalı virgül, ışıkta uçuşan toz, iki kişinin yakın çekimi, kundaktaki bebeğin giysisi, ayakkabı ve rengi, hayvanın
-    boynuzu ve boynundaki çan, tarife geçen renk notu, kucağa alınan çocuğun hayvanı tutan eli, çeşmenin önünde diz çöken, ağır bir şeyi iten."""
-    metin = kundakli(sonuk_lamba(gomlek_yakasi(kuru_cukur(tozsuz(iki_yuz(virgullu(renk_notu(boynuzlu(takili_esya(havadaki_el(havuz_disinda(agir_is(metin)))))))))))))
+    boynuzu ve boynundaki çan, tarife geçen renk notu, kucağa alınan çocuğun hayvanı tutan eli, çeşmenin önünde diz çöken, ağır bir şeyi iten, virgüllü boy ölçüsü."""
+    metin = kundakli(sonuk_lamba(gomlek_yakasi(kuru_cukur(tozsuz(iki_yuz(virgullu(renk_notu(boynuzlu(takili_esya(havadaki_el(havuz_disinda(agir_is(tam_boy(metin))))))))))))))
     return koyu_gri(ayak_renkli(ayakkabili(pantolonlu(genc_yuz(hayvan_izi(su_halkasi(metin)))))))
