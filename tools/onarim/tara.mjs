@@ -8,6 +8,7 @@ import { ornekDis, ornekKaset, ornekKayit } from "./ornek.mjs";
 
 const DILIM = Number(process.env.TARAMA_BOYU || 320);
 const ZORUNLU = new Set(["id", "ts", "videoId", "durum"]); // bunlarsız kayıt hiç yazılmaz
+const BIRLIKTE = /^sosyal_hesap\.hesaplar\.\d\.(?:platform|ad|plan\.\w+)$/; // hesap bağlanırken hepsi birlikte yazılır; eksik hâli gerçekte olmaz, dosyası da onarıcıya kapalıdır
 const HARF = "3 < 5 & <b>x</b> \"y\"";
 // Para harcatan, silen ve yapay zekâya yazdıran komutlar taranmaz: hepsi sahte dünyada çalışır ama sonuçları bir şey öğretmez.
 const ATLA = /uret_baslat|hepsinikapat|kapat |\/ac |sil|olustur|onay_pod|uret_|onizle|secim_|dizi_yaz|dizi_yeni|dizi_bolum|asistan|trend|film_kur|yukle|yayinla|yeni_pod|konusma|devam|senaryo|yorumlar/;
@@ -27,7 +28,7 @@ function eksikler() {
     if (deger && typeof deger === "object" && !Array.isArray(deger)) {
       // Tek kayıt (otopilot, hesaplar, ölçüm): alanı eksik ya da içindeki listenin ilk satırı yarım kalmış.
       liste.push([`${ad} yok`, { kv: { [ad]: null } }]);
-      for (const yol of yollar(deger)) liste.push([`${ad}.${yol.join(".")} yok`, { kv: { [ad]: yolsuz(deger, yol) } }]);
+      for (const yol of yollar(deger)) if (!BIRLIKTE.test(`${ad}.${yol.join(".")}`)) liste.push([`${ad}.${yol.join(".")} yok`, { kv: { [ad]: yolsuz(deger, yol) } }]);
     }
     if (!Array.isArray(deger)) continue;
     liste.push([`${ad} boş`, { kv: { [ad]: [] } }], [`${ad} yok`, { kv: { [ad]: null } }]);

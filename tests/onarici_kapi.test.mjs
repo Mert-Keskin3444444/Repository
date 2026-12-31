@@ -354,6 +354,21 @@ test("onarıcı hatanın asıl yerini görür: bozuk satır, onu yazan işlev ve
   assert.equal(dersYazisi("Kanal adı yanlış yazılmış"), "");
 });
 
+test("boş vakitte kendi bulduğu hata kapalı dosyadaysa yapay zekâ hakkı bir kez harcanır, yeri yazılır; Mert'in gördüğü hatada üç hak da kullanılır", async () => {
+  // 31 Aralık 2026: bot hesap ekranında bulduğu hata için kapalı dosyaya üç yama yazdırdı, gece bir daha deneyecekti.
+  const dosyalar = { ...saglam, "sosyal_platform.js": saglam["sosyal_platform.js"].replace("• ${h.ad}`", "• ${h.adi}`") }, kaset = { ...ornekKaset({ dokun: "/karne" }), tara: true };
+  const hata = await kopyada(dosyalar, async (k) => (await oynat(k, kaset)).hatalar[0]), yaniti = yama("• ${h.adi}`", "• ${h.ad}`").replace(DOSYA, "sosyal_platform.js");
+  assert.equal(hata?.ad, "EkranKusuru");
+  const onar = async (kendi) => {
+    let soru = 0;
+    const s = await hataOnar({ dosyalar, kaset: { ...kaset, hata }, kendi, testler: async () => "", sor: async () => (soru++, { metin: yaniti }) });
+    return [s.durum, soru, s.yine, /sosyal_platform\.js/.test(s.not)];
+  };
+  assert.deepEqual(await Promise.all([onar(true), onar(false)]), [["birakildi", 1, undefined, true], ["birakildi", 3, true, false]]);
+  // Hesap bağlanırken birlikte yazılan alanlar ayrı ayrı eksik denenmez: gerçekte olmayan hâl için hak harcanmaz.
+  for (const ad of ["platform", "ad", "plan.gunler"]) assert.equal(await yenidenBul(saglam, { dokun: "/karne", ad: `sosyal_hesap.hesaplar.0.${ad} yok` }), null);
+});
+
 test("boş vakitte bulunan hata gece yeniden kurulur; düzelmişse iş kapanır", async () => {
   const [, dosya, iyi, kotu] = HATALAR.find((h) => h[0] === "gunsuz_olcum"), tara = { dokun: "/kazanc", ad: "kanal_gunluk.gun işaretli yazı" };
   const kaset = await yenidenBul({ ...saglam, [dosya]: saglam[dosya].replace(iyi, kotu) }, tara);

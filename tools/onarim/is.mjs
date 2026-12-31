@@ -125,9 +125,10 @@ export const okunacaklar = (metin, kalan) => (yamaOku(metin).some((b) => b.koy !
 /**
  * sor(mesajlar, ek) → { metin } ya da { hata }: yapay zekâ. testler(yeniDosyalar) → "" ya da neden: bütün testler.
  * eski: önceki gecelerde neden olmadığı; onarimlar: botun kendi eski onarımları (ders.mjs). yalnizHazir: yapay zekâya sorulmaz, yalnız bilinen düzeltmeler denenir.
+ * kendi: botun boş vakitte kendi aradığı hata; kimseye görünmedi, kapalı dosyadaysa hak harcanmaz, ekibe kalır.
  * Dönen: { durum: "onarildi" | "birakildi" | "ertele", not, yeni, denemeler, yine: başka bir gün yeniden denenebilir, duzelmis: hata artık çıkmıyor }.
  */
-export async function hataOnar({ dosyalar, kaset, sor, testler, eski = [], onarimlar = [], yalnizHazir = false }) {
+export async function hataOnar({ dosyalar, kaset, sor, testler, eski = [], onarimlar = [], yalnizHazir = false, kendi = false }) {
   const denemeler = [];
   return kopyada(dosyalar, async (klasor) => {
     let once, tohum;
@@ -184,8 +185,8 @@ export async function hataOnar({ dosyalar, kaset, sor, testler, eski = [], onari
     const yedek = hazir.filter((x) => x.duzey > 1);
     if (yalnizHazir) return (await hazirDene(yedek)) || { durum: "birakildi", not: "Bildiğim düzeltmeler tutmadı.", denemeler };
     const ipucu = yedek.length ? `A MECHANICAL FIX THAT STOPS THE ERROR but leaves an empty or odd word on the screen; write a better one at the same place:\n${Object.entries(yedek[0].yeni).map(([ad, kod]) => { const f = fark(dosyalar[ad], kod); return `${ad}\n${f.cikan.map((x) => `- ${x}`).join("\n")}\n${f.eklenen.map((x) => `+ ${x}`).join("\n")}`; }).join("\n").slice(0, 900)}` : "";
-    let istenen = [];
-    for (let i = 0; i < DENEME_HAKKI; i++) {
+    let istenen = [], kapali = "";
+    for (let i = 0; i < DENEME_HAKKI && !kapali; i++) {
       const { kaynak, kalan } = hataKaynagi({ dosyalar, hata, bozuk, kosan, istenen });
       const { metin, hata: susan, model } = await sor(hataIstemi({ hata, kaynak, kalan, bozuk, kusur: kusurlu?.kusur, kaset, dosyalar, once: denemeler, ders: [ipucu, ders].filter(Boolean).join("\n") }), { son: i === DENEME_HAKKI - 1 });
       if (!metin) return (await hazirDene(yedek)) || { durum: "ertele", not: susan, denemeler };
@@ -199,9 +200,11 @@ export async function hataOnar({ dosyalar, kaset, sor, testler, eski = [], onari
       const neden = g.hata || (await dene(g.yeni)) || (await saglamMi(g.yeni));
       if (!neden) return { durum: "onarildi", not: aciklama(metin), yeni: g.yeni, model, denemeler };
       denemeler.push({ yama: metin, neden, model });
+      kapali = (kendi && g.hata?.match(/^(\S+) korunan dosya/)?.[1]) || "";
     }
     const sonCare = await hazirDene(yedek);
     if (sonCare) return sonCare;
+    if (kapali) return { durum: "birakildi", not: `Hatanın yeri bana kapalı bir dosyada (${kapali}), ekibe bıraktım.`, denemeler };
     return { durum: "birakildi", not: "Üç denemede de bütün denemelerden geçen bir çözüm bulamadım.", denemeler, yine: true };
   });
 }

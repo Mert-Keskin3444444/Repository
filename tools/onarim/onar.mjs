@@ -215,7 +215,7 @@ else if (bugunku >= GUNLUK_IS) console.log("Günlük iş sınırı doldu.");
 else if (hata?.tara) {
   // Kendi aradığı hatanın kaseti saklanmaz, örnek kayıttan yeniden kurulur.
   const kaset = await yenidenBul(dosyalariOku(`${DEPO}video/telegram`), hata.tara);
-  if (kaset) await isle(hata, "hata", (x) => hataOnar({ ...x, kaset }));
+  if (kaset) await isle(hata, "hata", (x) => hataOnar({ ...x, kaset, kendi: true }));
   else await sonuc(hata.imza, "duzelmis", { not: "Bu hata artık çıkmıyor." });
 } else if (hata) {
   const r = await uc(`/onarim/kaset?imza=${hata.imza}`).catch(() => null);
@@ -239,9 +239,9 @@ else if (eskiden) {
 } else {
   // Boş vakit: hata arama yapay zekâ harcamaz, her turda başka yerlere bakar. Fikir günde iki kez: senaryo yazımının hakkı yenmesin.
   const bulunan = await hataAra(dosyalariOku(`${DEPO}video/telegram`), Math.floor(simdi / 600000), defter.filter((k) => k.durum !== "duzelmis").map((k) => k.imza));
-  console.log(bulunan ? "Kendi kodumda bir hata buldum." : "Kendi kodumda yeni hata bulunmadı.");
+  console.log(bulunan ? `Kendi kodumda bir hata buldum: ${bulunan.yer}, ${bulunan.kaset.hata.ad}, ${bulunan.kaset.hata.islev || "ekran"}` : "Kendi kodumda yeni hata bulunmadı."); // örnek kayıttan: özel bir şey taşımaz
   const fikirAdi = `f${Math.floor(simdi / (GUN / 2))}`;
-  if (bulunan) await isle({ imza: bulunan.imza, ad: bulunan.kaset.hata.ad, islev: bulunan.kaset.hata.islev, yeni: { ad: bulunan.kaset.hata.ad, yer: bulunan.yer, tara: bulunan.tara } }, "hata", (x) => hataOnar({ ...x, kaset: bulunan.kaset }));
+  if (bulunan) await isle({ imza: bulunan.imza, ad: bulunan.kaset.hata.ad, islev: bulunan.kaset.hata.islev, yeni: { ad: bulunan.kaset.hata.ad, yer: bulunan.yer, tara: bulunan.tara } }, "hata", (x) => hataOnar({ ...x, kaset: bulunan.kaset, kendi: true }));
   else if (!defter.some((k) => k.imza === fikirAdi)) {
     const gecmis = defter.filter((k) => k.ad === "istek" && k.kendi).map((k) => k.yer); // Mert'in istekleri karışmaz: fikir günlüğe yazılır
     // Günün ilk yarısında bir ekranını iyileştirir, ikinci yarısında kendine yeni bir özellik düşünür.
