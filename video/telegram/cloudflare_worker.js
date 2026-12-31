@@ -2770,7 +2770,7 @@ function araPlanlari(ham, { hayvan, vakitsiz, suz, yapay, kur }) {
 }
 
 // Üretilen altı videonun beşi "efsane doğdu", "kaderini yeniden yazar", "sizin sırrınız ne?" gibi soyut bir sözle bitti: merak cevapsız kaldı.
-const SOYUT_SON = /(?<![a-zçğıöşüâîû])(?:(?:efsane|umu[td]|cesaret|sevgi|dostluk|mucize|masal)[a-zçğıöşüâîû]*\s+(?:[a-zçğıöşüâîû]+\s+)?(?:doğ|alevlen|kazan|filizlen|yeşer|başla(?!dığ))|kaderi[a-zçğıöşüâîû]*\s+(?:[a-zçğıöşüâîû]+\s+)?(?:yaz|değiş)|hiçbir şey[a-zçğıöşüâîû]*\s+(?:[a-zçğıöşüâîû]+\s+){0,2}eskisi gibi|masal gibi|her şey[a-zçğıöşüâîû]* mümkün|(?:asıl|gerçek)\s+(?:hazine|güç|zenginlik|cesaret|sevgi|dostluk|kahraman))/;
+const SOYUT_SON = /(?<![a-zçğıöşüâîû])(?:(?:efsane|umu[td]|cesaret|sevgi|dostluk|mucize|masal)[a-zçğıöşüâîû]*\s+(?:[a-zçğıöşüâîû]+\s+)?(?:doğ|alevlen|kazan|filizlen|yeşer|başla(?!dığ))|kaderi[a-zçğıöşüâîû]*\s+(?:[a-zçğıöşüâîû]+\s+)?(?:yaz|değiş)|hiçbir şey[a-zçğıöşüâîû]*\s+(?:[a-zçğıöşüâîû]+\s+){0,2}eskisi gibi|masal gibi|her şey[a-zçğıöşüâîû]* mümkün|(?:asıl|gerçek)\s+(?:hazine|güç|zenginlik|cesaret|sevgi|dostluk|kahraman)|tek\s+(?:dayana[kğ]|umud|umut|şans)[a-zçğıöşüâîû]*(?=[\s.!?…"”’]*$))/; // duygu filmlerinin yarısı "... tek dayanağıydı" diye bitiyordu (133, 139. denemeler): ayakkabı kimseyi ayakta tutmaz, son söz kimin için ve ne olduğunu göstermeli
 const SORULU_KAPANIS = /(?<!\p{L})(?:siz|sizin|sizce)(?!\p{L}).*\?["”’]?$/u;
 // İzleyici ilk iki saniyede kaydırır: masal girişi ve yer tanıtımı o iki saniyeyi harcar.
 const YAVAS_ACILIS = /^(?:bir gün|bir zamanlar|bir varmış|evvel zaman|günlerden bir gün|merhaba|selam|bugün siz)|(?:yaşardı|yaşarmış|yaşıyordu|yaşıyor|varmış)[.!…]*$/u;
