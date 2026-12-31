@@ -1162,7 +1162,8 @@ def ortak_ayir(sahneler: list[str]) -> tuple[str, list[str], str]:
     while son < en_az - bas and len({x[-1 - son] for x in c}) == 1:
         son += 1
     sonlar = c[0][len(c[0]) - son:]
-    cekim = [x for x in sonlar if _CEKIM_CUMLESI.match(x)]
+    # "Soft light hits the side of her face" üç sahnede de yazılınca eşyanın ürün fotoğrafına kadın yüzü çağırır: kişiyi anan cümle de sahnenindir
+    cekim = [x for x in sonlar if _CEKIM_CUMLESI.match(x) or bas and re.search(r"\b(?:he|she|his|her|him|they|their|them)\b", x, re.I)]
     return " ".join(c[0][:bas]), [" ".join(x[bas:len(x) - son] + cekim) for x in c], " ".join(x for x in sonlar if x not in cekim)
 
 
@@ -5012,7 +5013,8 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
              for j, m in enumerate(son_kare_metinleri(b, o, son, t))}
     # Montlu ana görsele bakılınca mont adamın üstünde kalıyordu (28 Aralık): montu çıkan kişinin görseli bir kez de montsuz çizilir, o sahneler ona bakar.
     # montu_yok[i]: {tarifi: montsuz tarifi}
-    montu_yok = [{} if a or kal or y else {x: acik for x, oteki in ((_tarifi(b), i), (i, _tarifi(b))) if x and (acik := montunu_al(x, oteki, o)) != x}
+    # Yakın planda tek başına görünen ikinci kişi için de: "The shepherd boy takes off his parka ... Medium shot" parkalı portresine bakıyordu.
+    montu_yok = [{} if a or kal else {x: acik for x, oteki in ([(y, "")] if y else [(_tarifi(b), i), (i, _tarifi(b))]) if x and (acik := montunu_al(x, oteki, o)) != x}
                  for a, kal, y, b, o, i in zip(ayrinti, kalabalik, tek_ikinci, baslar, ozel, ikinciler)]
     # Ana mekânın ilk sahnesi yeri karşıdan tanıtır, sonrakilerde kamera bir yana döner; aracın içinde başlayan film dönük başlar. Birkaç kişilik, melez ve minik kahraman denenmedi.
     dunyada = [not y for y in yerler]
@@ -5410,7 +5412,7 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
             continue
         adaylar, yandan, p, n, kusurlar, bozuk, islem = [], [], [], [], [], None, []
         montlar = {x: g for x, acik in montu_yok[i].items() if (g := montsuz_gorsel(x, acik)) is not None}
-        bakilan = ek_gorsel[tek_ikinci[i]] if tek_ikinci[i] else adresler.get(yerler[i]) or montlar.get(_tarifi(baslar[i]), ana)
+        bakilan = montlar.get(tek_ikinci[i], ek_gorsel[tek_ikinci[i]]) if tek_ikinci[i] else adresler.get(yerler[i]) or montlar.get(_tarifi(baslar[i]), ana)
         kisi_gorsel = ek_gorsel | {x: g for x, g in montlar.items() if x in ek_gorsel}
         oranlar = [(t, o(baslar[i], t)) for t, o in ((ikinciler[i], portre_orani), (ucunculer[i], portre_orani), (nesneler[i], esya_orani)) if t]
         referanslar = [bakilan] + [kucult(kisi_gorsel[t], o) if o < 1 and OLCEK_ACIK and not ayrinti[i] else kisi_gorsel[t] for t, o in oranlar]

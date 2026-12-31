@@ -54,6 +54,12 @@ def test_uc_sahnede_ayni_yazilan_cekim_filmin_gorunumu_sayilmaz(cekim):
     assert o == [f"She kneels. {cekim}", f"She sits. {cekim}", f"She watches. {cekim}"]
 
 
+def test_uc_sahnede_ayni_yazilan_kisi_cumlesi_portreye_girmez():
+    stil = "Real live-action film frame shot on 35mm, natural film grain."
+    b, o, s = k.ortak_ayir([f"A girl. A rocky coast. {olay} Soft light hits the side of her face. {stil}" for olay in ("She kneels.", "She sits.")])
+    assert s == stil and o == ["She kneels. Soft light hits the side of her face.", "She sits. Soft light hits the side of her face."]
+
+
 @pytest.mark.parametrize("stil", ["Shot on 35mm film, natural light.", "Premium wildlife documentary look, long telephoto lens.", "Photorealistic cinematic film still, anamorphic lens.",
                                   "Real live-action 1980s film frame shot on vintage film stock.", "A close-up photograph look, soft light."])
 def test_filmin_gorunumu_cekim_sayilmaz(stil):
