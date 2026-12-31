@@ -1625,7 +1625,7 @@ const ASILI_AD = /^(?:hanging|dangling|suspended|floating|hovering|levitating)\s
 const HAVADA_KONU = /(?<!\p{L})(?:asılı|havada|uçan|süzül|yüzen|sallan|sark)/u;
 // "The wooden violin, ..., man-sized": elde taşınan eşya insan boyunda yazılınca kontrbas gibi çizilir. Kürek, merdiven, sancak uzun kalır.
 const INSAN_BOYU = /,?\s*\b(?:about\s+|roughly\s+|nearly\s+)?(?:man|person|human|adult|waist|chest|shoulder)[- ](?:sized?|high|tall|height|length)\b(\s+and\b)?/gi;
-const EL_ESYASI = /\b(?:violin|fiddle|viola|flute|trumpet|harmonica|ukulele|lute|lantern|candle|key|watch|compass|book|notebook|diary|letter|envelope|map|photo\w*|bottle|flask|cup|mug|jar|bowl|teapot|kettle|plate|umbrella|camera|radio|phone|medal\w*|ring|necklace|bracelet|amulet|pendant|locket|coin|doll|puppet|knife|dagger|hammer|wrench|screwdriver|chisel|scissors|brush|mask|hat|cap|crown|glove|scarf|helmet|seed|flower|rose|feather|whistle|torch|flashlight|lid)$/i;
+const EL_ESYASI = /\b(?:violin|fiddle|viola|flute|trumpet|harmonica|ukulele|lute|lantern|candle|key|watch|compass|book|notebook|diary|letter|envelope|map|photo\w*|bottle|flask|cup|mug|jar|bowl|teapot|kettle|plate|umbrella|camera|radio|phone|medal\w*|ring|necklace|bracelet|amulet|pendant|locket|coin|doll|puppet|knife|dagger|hammer|wrench|screwdriver|chisel|scissors|brush|mask|hat|cap|crown|glove|scarf|helmet|seed|flower|rose|feather|whistle|torch|flashlight|lid|bag|satchel|backpack|rucksack|suitcase|pouch|purse|basket|bucket)$/i;
 // "The burning log bridge, ..., roughly arm-long": tilkinin üstünden geçeceği köprü kol boyunda çizilir. Oyuncağı ve maketi küçük kalır.
 const KUCUK_BOY = /,?\s*\b(?:about\s+|roughly\s+|nearly\s+)?(?:(?:palm|hand|fist|finger|backpack|pocket)[- ]sized?|(?:arm|hand|finger|forearm)[- ](?:long|length))\b(?:\s+(?:in\s+scale\s+)?(?:relative|compared)\s+to\s+(?:the|an?|his|her)\s+\w+)?(\s+and\b)?/gi;
 // "The small wooden boat, ..., palm-sized in scale relative to the man" (31 Aralık): balıkçının içine eğildiği tekne avuçta durmaz.
@@ -2010,7 +2010,7 @@ function yerleriKur(sahneler, dunya, karakter, ikinciler, kisiler = karakter) {
   const LAMBA = /\b(?:lamps?|lanterns?|candles?|bulbs?|neon|ceiling|windows?|fire\w*|torch\w*)\b/i;
   const gok = (cumlele(dunya).find((c) => GOK.test(c) && (/\b(?:sky|skies|clouds?|overcast)\b/i.test(dunya) || !(IC_MEKAN.test(dunya) || IC_DUNYA.test(dunya)))) || "").replace(/[.\s]+$/, "")
     // "The sky is a pale, freezing grey with swirling snow": ilk parça yüklemiyle birlikte düşünce geriye "freezing grey with swirling snow" kalıyordu.
-    .replace(/^The\s+sky\s+is\s+(?:an?\s+)?((?:(?:very|pale|dark|clear|deep|bright|light|heavy|dull|flat|cold|freezing|icy|hazy|misty|stormy|overcast|gr[ea]y|blue|black|white|slate|charcoal|steel|leaden),?\s*)+?)(?=\s+with\b|\s*$|,\s+(?:with|and|the|an?)\b)/i, (_, x) => `under ${/^[aeiou]/i.test(x) ? "an" : "a"} ${x.trim()} sky`)
+    .replace(/^The\s+sky\s+is\s+(?:an?\s+)?((?:(?:very|pale|dark|clear|deep|bright|light|heavy|dull|flat|cold|freezing|icy|hazy|misty|dusty|soft|warm|cloudless|cloudy|muted|faded|stormy|overcast|gr[ea]y|blue|black|white|orange|golden|pink|purple|violet|red|amber|slate|charcoal|steel|leaden),?\s*)+?)(?=\s+with\b|\s*$|,\s+(?:with|and|the|an?)\b)/i, (_, x) => `under ${/^[aeiou]/i.test(x) ? "an" : "a"} ${x.trim()} sky`)
     // "A heavy grey sky hangs low, filled with driving rain": yüklemli parça düşünce kıyı "filled with driving rain" kalıyordu.
     .replace(/^(An?\s+(?:[\w-]+,?\s+){1,5}sky)\s+(?:hangs|looms|stretches|spreads)(?:\s+(?:low|above|overhead))*(?:\s+over\s+the\s+[\w-]+)?(?=\s*(?:,|$)|\s+(?:heavy\s+)?with\b)/i, (_, x) => `under ${x[0].toLowerCase()}${x.slice(1)}`)
     .replace(/,\s+filled\s+with\s+(?=(?:[\w-]+\s+){0,2}(?:rain|snow|sleet|hail|fog|mist)\b)/i, ", in ")
@@ -2029,7 +2029,7 @@ function yerleriKur(sahneler, dunya, karakter, ikinciler, kisiler = karakter) {
     const govde = ham.replace(YER_BASI, "");
     if (sahneler.length < 3 || kelimeSay(govde) < 3 || (!i && !gecenYapi(x.prompt, dunya)?.test(govde) && !oradaGecen(x.prompt, ham, dunya, kisiler) && ham !== disaridanGelen(x.prompt, dunya))) return "";
     const disari = /^elsewhere/i.test(ham) || (!YER_BASI.test(ham) && !IC_MEKAN.test(ham) && !IC_DUNYA.test(ham));
-    const yer = merdivenYeri(`${disari ? "Elsewhere, " : "Inside "}${govde.replace(/^(The|An?)\b/, (a) => a.toLowerCase())}`);
+    const yer = merdivenYeri(`${disari ? "Elsewhere, " : "Inside "}${govde.replace(/^(The|An?|In|On|At|Under|Near|Beside|Along|Across|Behind|Below|Above|Between|Among|Outside|Out|Deep|High)\b/, (a) => a.toLowerCase())}`);
     if (anaMekan(yer, dunya) || anaYeriAnan(x.prompt, yer, dunya) || hedefineGiden(x.prompt, yer, dunya)) return "";
     const k = kelimeler(yer);
     const ayni = bilinen.find((b) => {
