@@ -236,6 +236,10 @@ test("botun kendi fikirleri günlük hakkın tamamını yiyemez; ölçüm botun 
   metin = "";
   assert.equal((await yama({ olcum: true })).bos, true); // düşünürken hakkı bitti: onarıcı bir kez daha, az düşünerek sorar
   assert.equal((await yama({ olcum: true, az: true })).bos, undefined);
+  b.store.set(`onarim_olcum:${gun}`, "28"); // elle başlatılan sınav botun kendi alıştırmasının payına dokunamaz
+  assert.deepEqual([(await yama({ olcum: true })).dolu, (await yama({ olcum: true, alistirma: true })).dolu], [true, undefined]);
+  b.store.set(`onarim_olcum:${gun}`, "40");
+  assert.equal((await yama({ olcum: true, alistirma: true })).dolu, true);
 });
 
 test("kısa istekte düşünmeye ve yazmaya daha çok yer kalır, istekle yanıt birlikte Groq'un dakikalık sınırını aşmaz", async () => {

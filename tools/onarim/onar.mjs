@@ -253,6 +253,6 @@ else if (eskiden) {
     // Kendi kendine konuşma alıştırması: sözler uydurmadır, günlüğe yazılabilir.
     const s = await alistirma({ dosyalar: dosyalariOku(`${DEPO}video/telegram`), sira: Math.floor(simdi / ALISTIRMA_ARASI), sor: yapayZeka, yaz: console.log });
     const b = await bilgiAlistirmasi({ sira: Math.floor(simdi / ALISTIRMA_ARASI), sor: yapayZeka, yaz: console.log });
-    await uc("/onarim/ders", { ...s, n: s.n + b.n, dogru: s.dogru + b.dogru, bilgiler: b.bilgiler }).catch(() => console.log("Alıştırmanın sonucu bota yazılamadı."));
+    await uc("/onarim/ders", { ...s, n: s.n + b.n, dogru: s.dogru + b.dogru, bilgiler: b.bilgiler, yarim: s.yarim || b.yarim }).catch(() => console.log("Alıştırmanın sonucu bota yazılamadı."));
   }
 }

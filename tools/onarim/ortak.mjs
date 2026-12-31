@@ -17,7 +17,7 @@ export async function uc(yol, govde, ms = 25000) {
 const ara = () => Number(process.env.ARA_MS || 62000);
 let son = 0; // Groq'un hakkı dakikalıktır: arka arkaya iki uzun istek ikincisini reddettirir
 
-/** secenek: onarim.js yamaYazdir'daki yargic, uzun, kendi, olcum. Yanıt { metin, model } ya da { hata }. YZ_ADRESI verilirse yerel model (OpenAI biçimi) yanıtlar. */
+/** secenek: onarim.js yamaYazdir'daki yargic, uzun, kendi, olcum, alistirma. Yanıt { metin, model } ya da { hata }. YZ_ADRESI verilirse yerel model (OpenAI biçimi) yanıtlar. */
 export async function yapayZeka(mesajlar, secenek = {}) {
   try {
     if (process.env.YZ_ADRESI) {

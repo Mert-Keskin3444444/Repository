@@ -142,6 +142,7 @@ const gucluHakki = (ts = Date.now()) => (new Date(ts).getUTCHours() < 20 ? 1 : 3
 const KENDI_PAYI = 12; // kendi fikirleri bundan çok yazdırmaz: kalan Mert'in isteklerine ve hatalara durur
 const GUNLUK_GORSEL = 24; // resimden anlama ölçümünde söz sayısı: üç resmin bir turu 7 söz
 const GUNLUK_OLCUM = 40; // yaklaşık 2.500 token'lık birim; ölçüm onarımın hakkından yemez
+const ALISTIRMA_PAYI = 12; // elle başlatılan sınav bu kadarını bırakır: 31 Aralık 2026'da sınav hakkın tamamını yedi, bot o gün kendi alıştırmasını yapamadı
 const deftere = async (kv) => (await kv.get(DEFTER, "json").catch(() => null)) || [];
 const bugun = () => new Date().toISOString().slice(0, 10);
 
@@ -203,11 +204,11 @@ async function jetonHaberi(o) {
   );
 }
 
-/** Önce Groq'un 120b'si, hakkı dolduysa Cloudflare'deki aynı model; yargic: sonucu okuyan başka bir model; uzun: dosyanın tamamı yazılacak; guclu: zor iş, önce daha güçlü model; kendi: botun kendi fikri; olcum: başarı ölçümü; az: az düşünsün. Yanıt { model, metin } ya da { hata, dolu, bos: yanıt hakkı düşünürken bitti }. */
-async function yamaYazdir(env, { mesajlar, yargic, uzun, kendi, olcum, az, guclu, araclar }) {
+/** Önce Groq'un 120b'si, hakkı dolduysa Cloudflare'deki aynı model; yargic: sonucu okuyan başka bir model; uzun: dosyanın tamamı yazılacak; guclu: zor iş, önce daha güçlü model; kendi: botun kendi fikri; olcum: başarı ölçümü; alistirma: ölçümü botun kendi alıştırması istiyor; az: az düşünsün. Yanıt { model, metin } ya da { hata, dolu, bos: yanıt hakkı düşünürken bitti }. */
+async function yamaYazdir(env, { mesajlar, yargic, uzun, kendi, olcum, alistirma, az, guclu, araclar }) {
   const kv = env.CHAT_MEMORY, sayac = `onarim_${olcum ? "olcum" : yargic ? "yargi" : "yz"}:${bugun()}`;
   const n = Number((await kv.get(sayac, "text")) || 0);
-  if (n >= (olcum ? GUNLUK_OLCUM : yargic ? GUNLUK_YARGI : kendi ? KENDI_PAYI : GUNLUK_YZ)) return { hata: "günlük hak doldu", dolu: true };
+  if (n >= (olcum ? GUNLUK_OLCUM - (alistirma ? 0 : ALISTIRMA_PAYI) : yargic ? GUNLUK_YARGI : kendi ? KENDI_PAYI : GUNLUK_YZ)) return { hata: "günlük hak doldu", dolu: true };
   const govde = { messages: mesajlar, temperature: 0.2, reasoning_effort: az ? "low" : "medium", ...(olcum && araclar && { tools: araclar, tool_choice: "auto", disable_tool_validation: true }) }; // araclar: asistanın sohbeti ölçülürken
   const oku = (d) => d?.choices?.[0]?.message?.content || d?.response || d?.output?.flatMap((x) => x.content || []).find((c) => c.type === "output_text")?.text || "";
   const denenen = [];
