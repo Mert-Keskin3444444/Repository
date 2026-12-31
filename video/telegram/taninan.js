@@ -75,6 +75,8 @@ export const taninanOlay = (konu) => {
 /** [kalıp, görünüş, hikâye notu]. Görünüş görüntü yönetmenine gider, not yazara. İlk uyan geçerlidir: kişi önce, çağ sonra gelir. */
 const TARIH = "Konu bilinen bir tarihe dayanıyor: kişi, çağ ve bilinen sonuç değişmez, final bunu yalanlamaz; yeni tarih, sayı ya da ünlü ad uydurma.";
 const MASAL = "Konu herkesin bildiği bir masaldır: kahramanın huyu ve masalın bilinen yanı değişmez.";
+// "1970'lerde dondurmacı", "Osmanlı döneminde bir fırıncı": kişi bilinen biri değildir, yalnız yılları bellidir. "Okul", "otobüs", "sinema" o yıllarda da vardır, bu satırları susturmaz.
+const DONEM = "Film konuda yazılan yıllarda geçer: eşya, taşıt, giysi ve konuşma o yıllarındır, bugünün eşyası geçmez.";
 const HOCA = "Nasreddin Hoca hazırcevap ve sevecendir; final onun beklenmedik ama kendi içinde mantıklı, güldüren cevabıdır, kimse aşağılanmaz.";
 export const CAGLAR = [
   ["(?:fatih sultan|fatih(?!a)(?=.*(?:feth|fetih|gemi\\p{L}* (?:\\p{L}+ )?karadan|surlar|kuşat))|sultan mehmet|istanbul'?un fethi|ulubatlı hasan)", '1453 baharı: taş surlar, kürekli ahşap kadırgalar, tunç toplar, sarık, kaftan, zincir zırh, sivri çelik miğfer; tüfek yok. Karadan giden gemiyi yüzlerce asker halatla çeker, gemi yağlı kütükte kayar. Padişah "a 21-year-old man with a short dark beard, an aquiline nose, a large white turban and a crimson kaftan"', TARIH],
@@ -108,6 +110,17 @@ export const CAGLAR = [
   ["(?:dinozor(?!\\p{L}* (?:kemi|fosil|iskelet|kostüm|oyunca|yumurta kolye))|tyrannosaurus|t-?rex|tireks|velociraptor|triceratops)", 'dinozorun gövdesi yere paralel durur, kalın kuyruğu denge için havada, derisi pullu; T. rex\'in kolları çok kısa ve iki parmaklıdır, üç boynuzlu dinozor dört ayağının üstündedir; boyu yanındaki ağaçla ölçülür, rengi ve derisi her sahnede aynı', ""],
   ["(?:kırmızı başlıklı)", 'kız "a little girl in a bright red hooded cloak with a wicker basket", sık çam ormanı, ahşap kulübe; kurt gerçek bir gri kurttur', MASAL],
   ["(?:pinokyo|pamuk prenses|külkedisi|sindirella|rapunzel|hansel|çirkin ördek|kibritçi kız|çizmeli kedi|bremen mızıka)", 'eski bir Avrupa köyü ya da ormanı, elde dokunmuş sade giysiler, mum ve fener ışığı; kahraman bilinen çizgi filmdeki kılığıyla değil, masaldaki sade hâliyle çizilir', MASAL],
+  // Kaynaklar: dergipark.org.tr (Osmanlı erkek modası; Anadolu'nun televizyonla tanışması, 1970-1985), en.wikipedia.org/wiki/Trams_in_Istanbul_(1871-1966), en.wikipedia.org/wiki/Ottoman_clothing.
+  ["(?:(?:19)?[56]0|ellili|altmışlı)(?:'?l[ae]r(?![ıi]nd)\\p{L}*|(?:'?l[ıi])? yıllar\\p{L}*)", '1950\'lerin Türkiye\'si: yuvarlak hatlı otomobil, ahşap kasalı radyo, kömür sobası, kasket ya da fötr şapka, yelek, uzun pardösü, diz altı kloş elbise, cam şişe, kese kâğıdı; televizyon, plastik poşet, cep telefonu yok', DONEM],
+  ["(?:(?:19)?[78]0|yetmişli|seksenli)(?:'?l[ae]r(?![ıi]nd)\\p{L}*|(?:'?l[ıi])? yıllar\\p{L}*)", '1970\'lerin Türkiye\'si: köşeli hatlı küçük otomobil, ahşap kasalı tüplü televizyon, çevirmeli ev telefonu, geniş yakalı gömlek, paçası genişleyen pantolon, örgü yelek, desenli duvar kâğıdı, soba; cep telefonu, düz ekran, LED ışık yok', DONEM],
+  ["(?:(?:19)?90|doksanlı)(?:'?l[ae]r(?![ıi]nd)\\p{L}*|(?:'?l[ıi])? yıllar\\p{L}*)", '1990\'ların Türkiye\'si: tüplü televizyon, kablolu ev telefonu, sokakta telefon kulübesi, kasetçalar, bol kot pantolon, renkli rüzgârlık, köşeli hatlı otomobil; akıllı telefon, düz ekran, LED ışık yok', DONEM],
+  ["(?:19[234]0(?:'?l[ae]r(?![ıi]nd)\\p{L}*|(?:'?l[ıi])? yıllar\\p{L}*)|(?:yirmili|otuzlu|kırklı) yıllar\\p{L}*|cumhuriyet'?in ilk yıl|köy enstitü)", '1930\'ların Türkiye\'si: kasket, yelek, yamalı ceket, diz altı sade elbise, başörtüsü, gaz lambası, kara tahta, odun sobası, buharlı tren, at arabası, taş ya da kerpiç ev; televizyon, plastik, asfalt köy yolu yok', DONEM],
+  ["eski istanbul(?! (?:kart|fotoğraf|resm|resim|plak))", '1890\'ların İstanbul\'u: ahşap cumbalı evler, taş döşeli yokuş, atlı tramvay, kürekli kayık, gaz lambalı sokak feneri; erkekte kırmızı fes ve koyu uzun ceket, kadında uzun ferace ve ince başörtüsü; otomobil, asfalt, elektrik teli yok', DONEM],
+  ["osmanlı(?:'?(?:da|lar|nın)|\\p{L}*)? (?:dönem|zaman|devri|çağı|köy|mahalle|çarşı|imparatorluğu|devleti|esnaf|usta)\\p{L}*|(?<!\\p{L})osmanlı'?da(?!\\p{L})", '1700\'lerin Osmanlı mahallesi: ahşap cumbalı evler, taş döşeli dar sokak, bakır kap, yağ kandili; erkekte sarık, mintan, yelek, kuşak, şalvar; kadında şalvar, uzun entari, sokakta ferace ve ince beyaz yaşmak; fes, elektrik, cam ampul, motorlu araç yok', DONEM],
+  ["selçuklu(?!'?(?:da|dan|ya|yı|nın)(?!\\p{L})| (?:üniversite|belediye|ilçe|mahalle|spor|stad))", '13. yüzyıl Anadolu\'su: taş kervansaray, yüksek oymalı taş kapı, turkuaz çini, yün kaftan, kürk kenarlı başlık, deve ve at kervanı, yağ kandili; barut, cam ampul, sarıklı saray yok', TARIH],
+  ["(?:antik|eski) yunan|(?:antik )?(?:atina|sparta)lı(?! turist)|sparta(?!küs)|olimpos", 'antik Yunan: beyaz tunik ve omuza atılan yün kumaş, deri sandalet, mermer sütunlu yapı, kırmızı boyalı çömlek, tunç miğfer ve yuvarlak kalkan, zeytinlik; üzengi, cam pencere, kâğıt yok', ""],
+  ["(?:hitit|sümer(?!bank)|babil(?!l)|asurlu|urartu|lidyalı)\\p{L}*|frig(?:ya|li|ler)?(?!\\p{L})(?! vadi)", 'Tunç Çağı\'ndan Demir Çağı\'na Anadolu ve Mezopotamya: kerpiç ev, taş temel, dokuma yün giysi, çıplak ayak ya da deri çarık, tunç alet, kil tablet, öküz arabası; kâğıt, cam pencere, çelik zırh, üzengi yok', ""],
+  ["(?:göktürk(?!\\p{L}* (?:mahalle|evleri|semt))|hun (?:asker|atlı|imparator|hükümdar|ordu|savaşçı)|atilla'?nın ordu|mete han|kürşad|bilge kağan|kültigin|cengiz han|moğol (?:asker|ordu|atlı|istila))", 'eski Türk bozkırı ve dağları: keçe çadır, kısa bacaklı at, kürk kenarlı börk, deri ve pul zırh, kavisli yay, ok, kavisli kılıç, yazılı dikili taş; barut, tüfek, elektrik yok', TARIH],
 ].map(([a, b, c]) => [soz(a), b, c]);
 /** Çocukların en çok yazdığı kahramanlar: bedeni ve kılığı baştan bellidir, sahneden sahneye değişmez. Çağıyla birlikte yazılabilir ("Osmanlı sarayında bir vampir"). */
 export const VARLIKLAR = [
@@ -146,10 +159,12 @@ const BUGUNKU = new RegExp(`(?<!\\p{L})(?:${["kostüm", "kılığı(?:nda|na|nda
 // Çağın kendisini bugüne taşıyan sözler: müzedeki mumya yine mumyadır, müzedeki Truva atı Tunç Çağı değildir.
 const BUGUNDEN = new RegExp(`(?<!\\p{L})(?:${["müze", "sergi", "arkeolog", "kazı(?:da|sı|cı|lar)", "turist", "tur rehber", "gezisi", "harabe", "kalıntı", "ören ?yeri", "üniversite", "lisesi", "okul", "öğretmen", "caddesi", "sokağı(?!n)", "mahallesi(?!n)", "bulvarı", "mehmet köprü", "hastane", "metro(?!\\p{L}*pol)", "otobüs", "taksi", "minibüs", "feribot", "belediye", "stadyum", "stadı", "otel", "plaj",
   "telefon", "televizyon", "bilgisayar", "internet"].join("|")})`, "u");
+const KALMA = /(?<!\p{L})(?:adlı|adında|isimli|lakaplı|kalma|kalan|kalmış|bulun(?:an|du|uyor)|tarzı|stili|mutfağı|yemekleri|müzesi|müzede|müzeye|kazı(?:da|sı|cı)|arkeolog|turist|harabe|kalıntı|antika\p{L}*|torunu|hakkında|anlat\p{L}*|dizisi|film(?:inde|inin|i\s+çek)\p{L}*|kostüm\p{L}*|parti(?:si|sinde)|temalı|marşı|motifi|kaset\p{L}*|plak\p{L}*|nostalji\p{L}*|muhtar\p{L}*|müziği|müzikleri|şarkıları|şarkısı)(?!\p{L})/u;
 /** Konuda adı geçen bilinen kişi, masal ya da çağ: { gorunum, hikaye }; yoksa null. */
 export const cagi = (konu) => {
   const k = taninanOlay(konu)?.cag || kucuk(konu), bilinen = Boolean(taninanOlay(konu)), kilik = !bilinen && BUGUNKU.test(k);
-  const ad = kilik ? null : CAGLAR.find(([r]) => r.test(k)), bugun = !bilinen && BUGUNDEN.test(k);
+  // Yazılan yıl kesindir: "1970'lerde sinema makinisti" kılık ya da gösteri değildir. "1970'lerden kalma radyo" bugündedir.
+  const satir = CAGLAR.find(([r]) => r.test(k)), yazili = satir?.[2] === DONEM && !KALMA.test(k), ad = (kilik && !yazili) || (satir?.[2] === DONEM && KALMA.test(k)) ? null : satir, bugun = !bilinen && !yazili && BUGUNDEN.test(k);
   // Bugünün içindeki masal kahramanı ("Nasreddin Hoca otobüse biniyor") görünüşünü korur, köyünü bırakır.
   const x = !ad || !bugun ? ad : [MASAL, HOCA].includes(ad[2]) && ad[1].includes('"') ? [ad[0], ad[1].replace(/[^"]*$/, ""), ""] : null, v = kilik || SANILAN.test(k) ? null : VARLIKLAR.find(([r]) => r.test(k));
   return x || v ? { gorunum: [x?.[1], v?.[1]].filter(Boolean).join(". "), hikaye: x?.[2] || "", adli: Boolean(x) } : null;
@@ -171,20 +186,25 @@ export const cagYili = (konu) => {
   return yil !== null && !gercekOlay(konu) && icatsiz(yil, konu) ? null : yil;
 };
 const hamYil = (konu) => {
-  const g = gercekOlay(konu), c = g ? null : cagi(konu), x = kucuk(g ? g.donem : c?.adli ? c.gorunum : "");
+  const g = gercekOlay(konu), c = g ? null : cagi(konu), x = kucuk(g ? g.donem : c && (c.adli || !BUGUNDEN.test(kucuk(konu))) ? c.gorunum : ""); // kovboy, şövalye, korsan da yılını söyler
   if (!x) return null;
   const yil = x.match(/(?<!\d)(1\d{3}|20\d{2})(?!\d)/)?.[1], yy = x.match(/(?<!\d)(1\d)\. yüzyıl/)?.[1];
   return yil ? Number(yil) : /79 yılı/.test(x) ? 79 : yy ? yy * 100 - 50 : ESKI_CAG.find(([r]) => r.test(x))?.[1] ?? null;
 };
 // "Eczane poşetindeki şişe" (180. deneme, 1888): çağında olmayan eşya kareye girerse film inandırıcılığını yitirir. Her satır: eşyanın yaygınlaştığı yıl, adı, o çağdaki karşılığı.
+// Çoğul eki korunur: "a light bulb" tek lambadır, "light bulbs" lambalardır.
 const CAG_DISI = [
-  [1950, /\b(?:plastic|nylon|polyester)\s+(?:shopping\s+)?bags?\b/gi, "woven basket"], [1950, /\b(?:plastic|nylon|polyester|vinyl)\s+(?=bottles?\b)/gi, "glass "], [1950, /\b(?:plastic|vinyl)\b/gi, "wooden"], [1950, /\b(?:nylon|polyester)\b/gi, "linen"],
-  [1550, /\btomatoes\b/gi, "onions"], [1550, /\btomato\b/gi, "onion"], [1550, /\bpotatoes\b/gi, "turnips"], [1550, /\bpotato\b/gi, "turnip"], [1550, /\bcorn\s?(?=(?:field|stalk|cob)s?\b)/gi, "wheat "],
-  [1950, /\b(?:jeans|denim\s+(?:trousers|pants))\b/gi, "wool trousers"], [1950, /\b(?:t-?shirt|hoodie|sweatshirt)\b/gi, "linen shirt"], [1950, /\b(?:sneakers|trainers|running\s+shoes)\b/gi, "leather shoes"], [1950, /\bbaseball\s+cap\b/gi, "cloth cap"], [1950, /\bbackpack\b/gi, "cloth sack"],
-  [1925, /\bzippers?\b/gi, "buttons"], [1925, /\bzipped\b/gi, "buttoned"], [1925, /\bneon\s+(?:lights?|signs?)\b/gi, "oil lamps"], [1920, /\b(?:asphalt|tarmac)(?:\s+road)?\b/gi, "packed dirt road"], [1915, /\bwrist\s?watch\b/gi, "pocket watch"],
-  [1910, /\bflashlight\b/gi, "oil lantern"], [1905, /\bheadlights\b/gi, "brass lamps"], [1885, /\b(?:light\s*bulbs?|electric\s+(?:lights?|lamps?|bulbs?))\b/gi, "oil lamps"], [1885, /\bstreet\s?(?:lights?|lamps?)\b/gi, "oil street lamps"], [1890, /\bcardboard\b/gi, "wooden"], [1850, /\bconcrete\b/gi, "stone"],
+  [1950, /\b(?:plastic|nylon|polyester)\s+(?:shopping\s+)?bag(s?)\b/gi, "woven basket$1"], [1950, /\b(?:plastic|nylon|polyester|vinyl)\s+(?=bottles?\b)/gi, "glass "], [1950, /\b(?:plastic|vinyl)\b/gi, "wooden"], [1950, /\b(?:nylon|polyester)\b/gi, "linen"],
+  [1550, /\btomato(?:es)\b/gi, "onions"], [1550, /\btomato\b/gi, "onion"], [1550, /\bpotato(?:es)\b/gi, "turnips"], [1550, /\bpotato\b/gi, "turnip"], [1550, /\bcorn\s?(?=(?:field|stalk)s?\b)/gi, "wheat "],
+  [1950, /\b(?:jeans|denim\s+(?:trousers|pants))\b/gi, "wool trousers"], [1950, /\b(?:t-?shirt|hoodie|sweatshirt)(s?)\b/gi, "linen shirt$1"], [1950, /\b(?:sneakers|trainers|running\s+shoes)\b/gi, "leather shoes"], [1950, /\bbaseball\s+cap(s?)\b/gi, "cloth cap$1"], [1950, /\bbackpack(s?)\b/gi, "cloth sack$1"],
+  [1925, /\bzippers\b/gi, "rows of buttons"], [1925, /\bzipper\b/gi, "row of buttons"], [1925, /\bzipped\b/gi, "buttoned"], [1925, /\bneon\s+(?:light|sign)(s?)\b/gi, "oil lamp$1"], [1920, /\b(?:asphalt|tarmac)(?:ed)?\b/gi, "packed dirt"], [1915, /\bwrist\s?watch\b/gi, "pocket watch"],
+  [1910, /\bflashlight(s?)\b/gi, "oil lantern$1"], [1905, /\bheadlight(s?)\b/gi, "brass lamp$1"], [1885, /\bstreet\s?(?:light|lamp)(s?)\b/gi, "oil street lamp$1"], [1885, /\b(?:light\s*bulb|electric\s+(?:light|lamp|bulb))(s?)\b/gi, "oil lamp$1"], [1890, /\bcardboard\b/gi, "wooden"], [1850, /\bconcrete\b/gi, "stone"], [1700, /\b(?:steering|ship['’]s)\s+wheel(s?)\b/gi, "wooden tiller$1"],
 ];
-const MODERN = /\bmodern\s+(?=[a-z])/gi, ARABA_KOLU = /\b(?:steering\s+)wheel\b/gi;
+const MODERN = /\bmodern\s+(?=[a-z])/gi, ARABA_KOLU = /\bsteering\s+wheel\b/gi;
+// Yeni sözün başına im konur: "An asphalt road" "A packed dirt road", "a tomato" "an onion" olur; başka hiçbir "a", "an" değişmez.
+const IM = "\u0001", imle = (t, r, z) => t.replace(r, (w, ...n) => { const y = z.replace("$1", typeof n[0] === "string" ? n[0] : ""); return IM + (/^[A-Z]/.test(w) && y ? y[0].toUpperCase() + y.slice(1) : y); });
+const imsiz = (t) => t.replace(new RegExp(`\\b([Aa])n?(\\s+)${IM}+([a-z])`, "g"), (_, a, b, h) => `${a}${/[aeiou]/.test(h) ? "n" : ""}${b}${h}`).replaceAll(IM, "");
+const cagaCevir = (x, yil, arabali) => (typeof x !== "string" ? x : imsiz([...(yil < 1950 ? [[0, MODERN, ""]] : []), ...(arabali ? [[0, ARABA_KOLU, "upright steering crank"]] : []), ...CAG_DISI.filter(([y]) => yil < y)].reduce((t, [, r, z]) => imle(t, r, z), x)));
 // 1888 filminde otomobil bir sahnede "three-wheeled vehicle", ötekinde "the machine" idi: her sahnede başka araba çizilir, ilk sahnede yalnız kadının yüzü görünürdü.
 const ILK_ARABA = /\b(?:the|her|his|an?)\s+(?:(?:three|four)-wheeled\s+|strange\s+|new\s+|open\s+|heavy\s+|old\s+|metal\s+|noisy\s+)*(?:motor\s?wagen|motor\s?car|automobile|vehicle|machine|car)\b(?!['’]s)/gi, KOSEDE_TEKER = /\bwheels?\b[^.]*\b(?:corner|edge)\b/i, SURER = /\bsteering\b|\b(?:drives|steers|jolts|rolls)\b/i, CEKIM = /\b(?:shot|close-?up|push-in|tracking)\b/i;
 const ilkAraba = (m, i) => {
@@ -199,8 +219,8 @@ export const cagaUygun = (p, konu = "") => {
   const yil = cagYili(konu);
   if (yil === null || !Array.isArray(p?.sahneler)) return p;
   const arabali = yil >= 1885 && yil < 1895 && /otomobil/.test(kucuk(konu)); // ilk otomobil üç tekerleklidir (louwmanmuseum.nl)
-  const f = (x) => typeof x !== "string" ? x : CAG_DISI.reduce((t, [y, r, z]) => (yil < y ? t.replace(r, z) : t), yil < 1950 ? x.replace(MODERN, "") : x).replace(ARABA_KOLU, (w) => (yil < 1895 ? "upright steering crank" : w)).replace(/\b(a) (?=(?:oil|upright)\b)/gi, "$1n "), k = (y) => (y && typeof y === "object" ? { ...y, tarif: f(y.tarif), ad: f(y.ad) } : y);
-  const q = { ...p, karakter: f(p.karakter), dunya: f(p.dunya), ikinci: k(p.ikinci), ucuncu: k(p.ucuncu), nesne: k(p.nesne), sahneler: p.sahneler.map((x, i) => (x && typeof x === "object" ? { ...x, prompt: arabali ? ilkAraba(f(x.prompt), i) : f(x.prompt), ara: f(x.ara) } : x)) };
+  const f = (x) => cagaCevir(x, yil, arabali), a = (x, i) => (arabali && typeof x === "string" ? ilkAraba(f(x), i) : f(x)), k = (y) => (y && typeof y === "object" ? { ...y, tarif: f(y.tarif), ad: f(y.ad) } : y);
+  const q = { ...p, karakter: f(p.karakter), dunya: a(p.dunya, 1), ikinci: k(p.ikinci), ucuncu: k(p.ucuncu), nesne: k(p.nesne), sahneler: p.sahneler.map((x, i) => (x && typeof x === "object" ? { ...x, ...(x.yer ? { yer: a(x.yer, 1) } : {}), prompt: a(x.prompt, i), ara: f(x.ara) } : x)) };
   return JSON.stringify(q) === JSON.stringify(p) ? p : q;
 };
 const DIREKSIYON = { "": "dümen kolu", u: "dümen kolunu", unu: "dümen kolunu", un: "dümen kolunun", unun: "dümen kolunun", a: "dümen koluna", una: "dümen koluna", da: "dümen kolunda", unda: "dümen kolunda" };
@@ -219,4 +239,4 @@ const YASANMIS_SOZU = "Bu olay GERÇEKTEN YAŞANDI.";
 /** Rivayet, efsane ve fıkra "gerçekten yaşandı" diye anlatılmaz. */
 export const rivayetce = (metin, olay) => (olay?.rivayet ? metin.replace(YASANMIS_SOZU, `Bu, ${olay.rivayet}.`).replace("bu olay gerçekten yaşandı", `bu, ${olay.rivayet}`).replace("Bu hikâye gerçek bir olaydan esinlendi, görüntüler", `Kaynak: ${olay.rivayet}. Görüntüler`) : metin);
 
-export const TANINAN_IZI = [ICATLAR.join(), String(icatsiz), String(cagDisiSoz), String(hamYil), String(cagYili), ESKI_CAG.join(), CAG_DISI.join(), MODERN, ARABA_KOLU, ILK_ARABA, KOSEDE_TEKER, SURER, CEKIM, String(ilkAraba), String(cagaUygun), JSON.stringify(DIREKSIYON), String(cagaUygunHikaye), JSON.stringify(TANINANLAR.map((x) => [x.ad, x.olgular, String(x.kalip), String(x.serbest)])), CAGLAR.map(String).join(), VARLIKLAR.map(String).join(), String(taninanOlay), String(SANILAN), String(BUGUNKU), String(BUGUNDEN), String(cagSatiri), String(cagGorunumu), String(rivayetce)].join();
+export const TANINAN_IZI = [ICATLAR.join(), String(icatsiz), String(cagDisiSoz), String(hamYil), String(cagYili), ESKI_CAG.join(), CAG_DISI.join(), MODERN, ARABA_KOLU, String(imle), String(imsiz), String(cagaCevir), ILK_ARABA, KOSEDE_TEKER, SURER, CEKIM, String(ilkAraba), String(cagaUygun), JSON.stringify(DIREKSIYON), String(cagaUygunHikaye), JSON.stringify(TANINANLAR.map((x) => [x.ad, x.olgular, String(x.kalip), String(x.serbest)])), CAGLAR.map(String).join(), String(KALMA), VARLIKLAR.map(String).join(), String(taninanOlay), String(SANILAN), String(BUGUNKU), String(BUGUNDEN), String(cagSatiri), String(cagGorunumu), String(rivayetce)].join();

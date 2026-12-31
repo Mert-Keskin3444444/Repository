@@ -1,7 +1,7 @@
 // Görüntü modeline giden metin tek okumada anlaşılır mı? Örnekler 31 Aralık 09:00 denemesinin (b5t229ac, "Kenan sel sularında") kendi metnidir.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { acikKokpit, ipucuKalir, pervaneCeviren, gorunmeyenUcus, inmisUcak, kapininOnu, kasabayaVaran, kacanaDogru, acilanYol, adsizEsya, adsizHayvan, adsizYavru, aletiElinde, ANLASILIR, anlasilirSatiri, asiliEl, ayagindaki, ayakkabili, ayaklaEzen, benzetmesiz, birlikteTutan, bosAlet, bosCikan, boslukAdi, boynundaki, catlaktakiCanli, cekenHayvan, cocukKadraji, cocukYaninda, cozulenKosum, cuvalBezi, davulDerisi, dizindekiIs, dogruKat, dolanEsya, dostaVuran, dovusKaresi, duranEsya, dururkenVerir, dusuncesiz, duzelenEsya, duzTas, eldekiBoyu, eldekiDurmaz, eldeKullanilan, esyaCikanKisi, fidanDestegi, gizliGoz, golgeKisi, golgeliYan, gomuluTandir, gorunmeyenVarlik, gorunmeyenYakin, gorunmeyenYoldas, gorusAcik, halDegisen, havalanan, havasizdaAcar, hayvaniTarifle, icineSigan, ikiKezYanda, ikiYerde, ipKalinligi, kalabalikYapar, kalanSuru, kalasKoprusu, kaldirilanYuk, kalpSozu, kapananDelik, karayaCeken, kayanGemi, kayanTekne, kayipEsya, kayissiz, kendiKumasi, kendindenKalan, kendiTasmasi, kendiYani, kirilanDunya, kirisikBelirmez, kokusuz, kosanaYetisen, kovalananKarede, kovalayanAraba, tersBinen, kucaktaki, kucaktanUzanan, kumesiz, kurtarilmayan, notsuz, numaraliKisi, olcusuz, olmayanUcurum, olumsuzsuz, ondekiTakip, orulenDal, pisenHamur, renkliEsya, renkNotsuz, renksiz, sadeEsya, sapindanTutan, sessiz, SIG_IS, sigCukur, sigDere, solanIleTaze, soyutHedef, sozuBitir, sudanKurtarilan, surenAtes, suruSuren, suSeviyesi, tasitKadraji, tavanYukarida, tehlikeyeAtan, tekBasina, tekKapi, tekKezOlcek, tekTasma, tekYon, tekYonluIsik, tepkiyiYaz, tersHediye, tersineKurtaran, tokmakla, ucluKadraj, ucOzne, ucurtmaIpi, ulasilanEl, ustUcuElde, ustundenAlinan, varilmayanYer, varlikKarede, vurulanKarede, yanlariUyan, yarimKalanIs, yerdekineSarilan, yeriDegisen, yerindeGeren, yerindekiAski, yerindenKalkan } from "../video/telegram/anlasilir.js";
+import { konanBalon, acikKokpit, ipucuKalir, pervaneCeviren, gorunmeyenUcus, inmisUcak, kapininOnu, kasabayaVaran, kacanaDogru, acilanYol, adsizEsya, adsizHayvan, adsizYavru, aletiElinde, ANLASILIR, anlasilirSatiri, asiliEl, ayagindaki, ayakkabili, ayaklaEzen, benzetmesiz, birlikteTutan, bosAlet, bosCikan, boslukAdi, boynundaki, catlaktakiCanli, cekenHayvan, cocukKadraji, cocukYaninda, cozulenKosum, cuvalBezi, davulDerisi, dizindekiIs, dogruKat, dolanEsya, dostaVuran, dovusKaresi, duranEsya, dururkenVerir, dusuncesiz, duzelenEsya, duzTas, eldekiBoyu, eldekiDurmaz, eldeKullanilan, esyaCikanKisi, fidanDestegi, gizliGoz, golgeKisi, golgeliYan, gomuluTandir, gorunmeyenVarlik, gorunmeyenYakin, gorunmeyenYoldas, gorusAcik, halDegisen, havalanan, havasizdaAcar, hayvaniTarifle, icineSigan, ikiKezYanda, ikiYerde, ipKalinligi, kalabalikYapar, kalanSuru, kalasKoprusu, kaldirilanYuk, kalpSozu, kapananDelik, karayaCeken, kayanGemi, kayanTekne, kayipEsya, kayissiz, kendiKumasi, kendindenKalan, kendiTasmasi, kendiYani, kirilanDunya, kirisikBelirmez, kokusuz, kosanaYetisen, kovalananKarede, kovalayanAraba, tersBinen, kucaktaki, kucaktanUzanan, kumesiz, kurtarilmayan, notsuz, numaraliKisi, olcusuz, olmayanUcurum, olumsuzsuz, ondekiTakip, orulenDal, pisenHamur, renkliEsya, renkNotsuz, renksiz, sadeEsya, sapindanTutan, sessiz, SIG_IS, sigCukur, sigDere, solanIleTaze, soyutHedef, sozuBitir, sudanKurtarilan, surenAtes, suruSuren, suSeviyesi, tasitKadraji, tavanYukarida, tehlikeyeAtan, tekBasina, tekKapi, tekKezOlcek, tekTasma, tekYon, tekYonluIsik, tepkiyiYaz, tersHediye, tersineKurtaran, tokmakla, ucluKadraj, ucOzne, ucurtmaIpi, ulasilanEl, ustUcuElde, ustundenAlinan, varilmayanYer, varlikKarede, vurulanKarede, yanlariUyan, yarimKalanIs, yerdekineSarilan, yeriDegisen, yerindeGeren, yerindekiAski, yerindenKalkan } from "../video/telegram/anlasilir.js";
 import { hamleCekirdegi, HAMLELER, karisikKonu, yakininYasi, YALIN_KONU } from "../video/telegram/konu.js";
 
 const ADAM = "A man in his mid-forties, lean and weathered, dark brown eyes, short graying hair, wearing a faded charcoal work shirt, dark denim trousers and scuffed brown leather work boots";
@@ -1397,6 +1397,8 @@ test("olayı binanın önünde geçen sahne binanın içine, varılan kasaba ıs
     ["Inside the house", "Evin önünde durur, sonra içeri girer.", "She opens the door."],
     ["Inside the toy shop", "Dükkânın önünde oyuncak arabayı iter.", "She pushes the toy car."],
     ["Inside the house", "Devin önünde titrer.", "She trembles."],
+    ["In the garden of the house", "Evin önünde çiçek sular.", "She waters the flowers."],
+    ["In the front yard of the house", "Evin önünde durur.", "She stands."],
   ]) assert.equal(onu(...x), x[0], x[1]);
   const son = (olay, prompt = "She stands.") => { const f = film("", "yürür", "She walks."); f.sahneler[2] = { olay, yer: "", prompt }; return kasabayaVaran(f).sahneler[2].yer; };
   assert.match(son("Kasabaya ulaşır ve kalabalık onu alkışlar."), /main street of the town/);
@@ -1407,6 +1409,7 @@ test("olayı binanın önünde geçen sahne binanın içine, varılan kasaba ıs
 test("uçuşu anlatan film uçuşu gösterir, pilot aynı anda hem havada hem yerde olmaz (181. deneme)", () => {
   const olay = (...x) => x.map((o) => ({ olay: o })), YERDE = olay("Vecihi pervaneyi eliyle çevirir.", "Pilot açık kokpitte otururken saçları savrulur.", "Uçak yere inmiştir, Vecihi görevlilerin karşısında durur.");
   assert.equal(gorunmeyenUcus("Genç pilot uçağına binip havalandı", YERDE), "uçak");
+  assert.equal(gorunmeyenUcus("Uçağını uçuran pilot fırtınaya giriyor", YERDE), "uçak");
   assert.equal(gorunmeyenUcus("Koyun dev bir balonun sepetinde yerden kesiliyor", olay("Koyun sepette başını çevirir.")), "balon");
   for (const o of ["Uçak bulutların arasında süzülür.", "Uçak yerden kesilir.", "Pilot, uçağıyla gökyüzünde döner."]) assert.equal(gorunmeyenUcus("Genç pilot uçağına binip havalandı", [...YERDE, ...olay(o)]), "", o);
   for (const k of ["Kâğıt uçak yapan çocuk onu uçurur", "Uçağı kaçıran adam havaalanında ağlıyor", "Oyuncak uçak uçuruyor", "Müzede uçak inceleyen pilot motoru çalıştırıyor", "Kuş uçuyor", "Çocuk uçakta uyuyor"]) assert.equal(gorunmeyenUcus(k, YERDE), "", k);
@@ -1430,4 +1433,16 @@ test("pervane elle bir kez çekilir, eski uçağın kokpiti açıktır, ipucu ol
   const e = (m) => ipucuKalir(film(m)).sahneler[0].prompt;
   assert.equal(e("The biplane sits in the center, the grass and the empty documents lie on the left."), "The empty documents lie on the left.");
   for (const m of ["The biplane sits in the center, the grass lies on the left.", "The empty documents lie on the left."]) assert.equal(e(m), m);
+});
+
+test("canlı havadaki balonun sepetinden süzülmez, balon yere konar (182. deneme)", () => {
+  const o = (olay) => konanBalon({ sahneler: [{ olay }] }).sahneler[0].olay;
+  assert.equal(o("Balonun içinden ayrılan koyun, sepetten süzülerek yumuşak toprağa doğru güvenle iner."), "Balon yere konmuştur, koyun sepetten çıkıp yumuşak toprağa basar.");
+  for (const x of ["Ördek sepetten süzülerek göle iner.", "Paraşütçü balondan atlayarak çayıra iner.", "Balon süzülerek toprağa iner.", "Koyun sepette başını uzatır."]) assert.equal(o(x), x);
+});
+
+test("ana eşyanın adı hâl sözüyle başlasa da kuruyunca değişir", () => {
+  const p = halDegisen({ nesne: { ad: "wet leather strip", tarif: "a thin wet leather strip" }, sahneler: [{ prompt: "He holds the leather strip." }, { prompt: "The leather strip is dry now." }] });
+  assert.equal(p.nesne.ad, "leather strip");
+  assert.equal(p.nesne.tarif, "a thin leather strip");
 });
