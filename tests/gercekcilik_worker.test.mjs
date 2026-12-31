@@ -146,7 +146,9 @@ test("tarifi tek sahnede geçen köpek ikinci kişi olur ve her sahnede aynı ç
 test("avlu ve meydan iç mekân sayılmaz; eşyanın yazısı düşer, eşya kalır; ufkun ışığı iki renk olmaz", () => {
   const dunyali = (dunya) => olc(paket({ dunya })).metin;
   assert.match(dunyali("Interior of a stone castle courtyard, cobblestone floor. The well lies on the left, the gate stands on the right. Grey sky, midday"), /\. A stone castle courtyard, cobblestone floor/);
-  for (const ic of ["Interior of a garden shed, wooden shelves, midday", "Interior of a quiet courthouse, oak benches, midday", "Interior of a small bakery overlooking the town square, wooden shelves, midday", "Interior of a cozy room facing the garden, oak table, midday"]) assert.ok(dunyali(ic).includes(ic.split(",")[0]), ic);
+  assert.match(dunyali("Interior of a large earthen pit, the ground is thick with straw. The mud lies on the left, the wooden frames stand on the right. Grey sky, midday"), /\. A large earthen pit, the ground/);
+  assert.match(dunyali("Interior of a narrow desert canyon, red sandstone walls, midday"), /\. A narrow desert canyon, red sandstone/);
+  for (const ic of ["Interior of a dark mine pit, wooden beams, midday", "Interior of a cave overlooking a canyon, wet stone, midday", "Interior of a quarry office, metal desks, midday", "Interior of a garden shed, wooden shelves, midday", "Interior of a quiet courthouse, oak benches, midday", "Interior of a small bakery overlooking the town square, wooden shelves, midday", "Interior of a cozy room facing the garden, oak table, midday"]) assert.ok(dunyali(ic).includes(ic.split(",")[0]), ic);
   const yazili = paket();
   yazili.sahneler[0].prompt = "He digs up a silver ring engraved with his father's initials, shoulders heaving. A sign with red words painted on the wall shakes. Waist-up medium tracking shot, 35mm lens.";
   assert.match(olc(yazili).metin, /digs up a silver ring, shoulders heaving\. A sign shakes\./);
@@ -1122,4 +1124,15 @@ test("döndürülen dev su küpü göğüs boyundadır, insan boyunda heykel öy
     sahneler: [`She tilts ${nesne.ad} and turns it on its bottom edge. Medium wide shot, 35mm lens`, `She steadies ${nesne.ad}. Medium wide shot, 35mm lens`, `She wipes ${nesne.ad}. Medium wide shot, 35mm lens`].map((x, i) => ({ yer: "", ara: "", seslendirme: paket().sahneler[i].seslendirme, prompt: x })) }, "tarih", "Çömlekçi kadın dev su küpünü döndürerek kapıya götürür").sahneler[0].prompt;
   assert.match(film({ ad: "the giant water jar", tarif: "a massive terracotta vessel, man-high, heavy reddish clay with rough unglazed texture" }), /massive terracotta vessel, chest-high,/);
   assert.match(film({ ad: "the marble statue", tarif: "a massive white marble statue, man-high, chipped at the base" }), /man-high/);
+  assert.match(film({ ad: "the shepherd's staff", tarif: "an arm-long wooden staff with a worn brown leather wrap around its tip" }), /staff, a chest-high wooden staff with/);
+  assert.match(film({ ad: "the thick hemp rope", tarif: "a heavy, coarse brown hemp rope, thick and frayed with visible fibers, man-high in length" }), /visible fibers, several paces long\./);
+  assert.match(film({ ad: "the flat stones", tarif: "smooth grey river stones, palm-sized and oval-shaped, with slightly wet surfaces" }), /river stones, each wide enough to stand on and oval-shaped/);
+  assert.match(film({ ad: "the carved stone", tarif: "a smooth grey river stone, palm-sized, with a spiral cut into it" }), /palm-sized/);
+});
+
+test("ayakla çiğnenen çamur yüz yakın planında çekilmez, iş görünür", () => {
+  const film = (ilk) => olc({ ...paket({ karakter: "A 12-year-old girl, sun-kissed skin, messy dark hair, wearing a coarse ochre linen tunic and a dark brown wool skirt", dunya: "A wide shallow earthen pit in an open yard. The straw lies on the left, the wooden frames stand on the right" }),
+    sahneler: [`${ilk}. Her face shows intense focus. Close-up of the face, handheld shot`, "She lifts the wooden frame. Medium wide shot, 35mm lens", "She wipes her hands on her skirt. Medium wide shot, 35mm lens"].map((x, i) => ({ yer: "", ara: "", seslendirme: paket().sahneler[i].seslendirme, prompt: x })) }, "tarih", "Çoban kız kerpiç çamurunu çiğner").sahneler[0].prompt;
+  for (const x of ["She stomps rhythmically into the thick mud", "She treads the wet clay with both feet", "She tramples the mud and straw"]) assert.doesNotMatch(film(x), /close-up/i, x);
+  assert.match(film("She stares at the cracked wooden frame"), /close-up/i);
 });

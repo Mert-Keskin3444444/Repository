@@ -167,11 +167,11 @@ const SARTLI_ISLER = [
     sart: /çocuk ya da yaşlı/,
     kisi: ["10 yaşındaki çırak", "12 yaşındaki çoban kız", "70 yaşındaki değirmenci", "68 yaşındaki çömlekçi kadın", "75 yaşındaki taş ustası"],
     yer: "",
-    son: "; son anda iki komşusu yardımına koşar",
+    son: "; sonunda iki komşusu gelir, işi birlikte bitirirler", // "son anda yardımına koşar" yazılınca komşular işi bırakıp kahramanı kurtarıyor, iş yarım kalıyordu (116 ve 118. denemeler)
     is: [
       "ağır taş bloğu altına koyduğu yuvarlak kütüklerin üstünde iter", "kuyunun suyuna yetişmeyen ipi başından çözdüğü uzun sarıkla uzatır", "sönen ocağı deri körüğe bütün ağırlığıyla basarak canlandırır",
       "suyu kesilen değirmenin dev çarkının içine girer ve yürüyerek onu döndürür", "kar altında kalan köy yolunu tahta kürekle açar", "ağır kayığı yağlı kalasların üstünde halatla karaya çeker",
-      "kerpiç çamurunu büyük bir çukurda çıplak ayağıyla çiğner", "dev su küpünü kenarı üstünde döndürerek kapıya götürür", "büyük taş teknede üzümü ayağıyla ezer",
+      "kerpiç çamurunu büyük bir çukurda çıplak ayağıyla çiğner", "dev su küpünü kenarı üstünde döndürerek kapıya götürür", "pekmez için üzümü büyük taş teknede ayağıyla ezer",
       "fırtınadan önce sürüyü değneğiyle taş ağıla sokar", "sisli kıyıda büyük bir ateş yakıp dönen kayığa yol gösterir", "kervan geçsin diye dereye yassı taşları tek tek dizer",
     ],
   },

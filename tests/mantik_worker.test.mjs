@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
-import { aletiGorunmeyen, degisenHal, esyaDurusu, isiKarisan, tekHayvanAdi, bosunaIceri, tekElden, direksiyonda, surusSatiri, yanOzelAdi, finaliKoru, buharsizNefes, elindekiNesne, adiylaAnilan, duzgunTarif, yasliAdam, tekMalzeme, bacakKadraji, dinenHava, ipucuGecKalan, ipucuGorunmeyen, ipucuSatiri, geriGelen, guvertede, hayvanEsyasi, hayvanKadraji, hayvaninAdi, ipliksiz, kamerasiz, kimyasalli, kirilanEsya, kisisiDusen, kisitliKonu, esyaninAdi, devKaldiran, sariliUcan, parcaPlani, sonukLamba, sorulupGorunmeyen, takiliCark, tarzKopyasiz, tekMercek, yatanYer, sayiliCogul, dusmusHali, verilenParca, yananLamba, yanindaOlan, yansiyanIsik, yonsuzDuran } from "../video/telegram/mantik.js";
+import { kisitliSoz, aletiGorunmeyen, degisenHal, esyaDurusu, isiKarisan, tekHayvanAdi, bosunaIceri, tekElden, direksiyonda, surusSatiri, yanOzelAdi, finaliKoru, buharsizNefes, elindekiNesne, adiylaAnilan, duzgunTarif, yasliAdam, tekMalzeme, bacakKadraji, dinenHava, ipucuGecKalan, ipucuGorunmeyen, ipucuSatiri, geriGelen, guvertede, hayvanEsyasi, hayvanKadraji, hayvaninAdi, ipliksiz, kamerasiz, kimyasalli, kirilanEsya, kisisiDusen, kisitliKonu, esyaninAdi, devKaldiran, sariliUcan, parcaPlani, sonukLamba, sorulupGorunmeyen, takiliCark, tarzKopyasiz, tekMercek, yatanYer, sayiliCogul, dusmusHali, verilenParca, yananLamba, yanindaOlan, yansiyanIsik, yonsuzDuran } from "../video/telegram/mantik.js";
 import { karisikKonu, sartliIsler } from "../video/telegram/konu.js";
 
 const KAYNAK = new URL("../video/telegram/cloudflare_worker.js", import.meta.url);
@@ -964,4 +964,18 @@ test("olayda aletle yapılan iş prompt'ta aletsiz kalmaz: iğnesiz dikiş, bast
     ["Bileziği çekiçle çakar.", "He strikes the bracelet with a mallet."], ["Ağı iğneyle diker.", "He leans in. Close-up of the face."], ["İğneleyici sözlerle güler.", "He laughs."], ["Kürek çeker.", "He leans back."], ["Madenci feneriyle duvarı aydınlatır.", "The beam of his flashlight sweeps the wall."], ["Kalası testereyle keser.", "He is sawing the plank."],
     ["Çekici yere bırakır.", "He bends down."], ["Baltayla kapıyı kıramaz, baltayı arar.", "He pushes the door."], ["Merdivenle çatıya çıkar.", "He climbs up.", "A yard with a wooden ladder on the left"],
   ]) assert.equal(aletiGorunmeyen(olay, prompt, dunya), "", olay);
+});
+
+test("konu içkiden söz etmiyorsa hikâye şarapla bitmez; şarap rengi ve kumaral kız içki değildir", () => {
+  const K = "10 yaşındaki çırak büyük taş teknede üzümü ayağıyla ezer";
+  assert.equal(kisitliSoz(K, ["Mor su küpe akar.", "Komşular yardıma gelince kışlık şarap fıçıları doluyor."]), "Komşular yardıma gelince kışlık şarap fıçıları doluyor.");
+  assert.equal(kisitliSoz(K, ["Mor su küpe akar.", "Komşular pekmezi kaynatır.", undefined, "Şarap rengi sular akar.", "Kumaral kız biraz su içer."]), "");
+  assert.equal(kisitliSoz("Usta şarap mahzeninin kapısını onarır", ["Şarap fıçısı devrilir."]), "");
+});
+
+test("başından çözüp ipe bağladığı sarık sonraki sahnelerde başında da durmaz; başında kalan sarığa dokunulmaz", () => {
+  const film = (...l) => ({ karakter: "A man in his 70s, tall and thin; wearing a charcoal wool tunic and worn leather sandals; a long, bright cream silk turban wrapped around his head", nesne: { ad: "the white turban", tarif: "a long strip of cream silk" }, sahneler: l.map((x) => ({ prompt: x })) });
+  const x = verilenParca(film("He frantically unwinds the white turban from his head, his hands trembling.", "He pulls the rope with all his strength."));
+  assert.equal(x.karakter, "A man in his 70s, tall and thin; wearing a charcoal wool tunic and worn leather sandals");
+  for (const p of [film("He pulls the rope.", "He walks on."), film("He unwinds the white turban from his head.", "He wraps the white turban around his head."), film("The wind pulls the white turban.", "He walks on.")]) assert.deepEqual(verilenParca(p), p);
 });
