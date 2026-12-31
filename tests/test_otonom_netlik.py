@@ -219,3 +219,14 @@ def test_yanan_ya_da_camsiz_fenere_dokunulmaz(metin):
 def test_gomlegin_dik_yakasi_devrik_yazilir(metin, beklenen):
     """Bütün kareler devrik yaka verdi, klip metnindeki "high" yakayı klip içinde büyüttü (30 Aralık, alz5c0g9)."""
     assert cizilir(metin) == (beklenen or metin)
+
+
+@pytest.mark.parametrize("metin, beklenen", [
+    ("A man, short salt-and-pepper hair; long dark brown canvas coat, worn boots. He stops; the dog barks.",
+     "A man, short salt-and-pepper hair, long dark brown canvas coat, worn boots. He stops; the dog barks."),
+    ("A boy. He runs. Second character: the girl, blonde hair; a red coat. Key object: the box, small; brass. ||| A boy; a cap. The sky; the sea.",
+     "A boy. He runs. Second character: the girl, blonde hair, a red coat. Key object: the box, small, brass. ||| A boy, a cap. The sky; the sea."),
+])
+def test_tarifteki_noktali_virgul_virgul_olur(metin, beklenen):
+    """31 Aralık, iki avcı provası: saçla mont tek parça sayıldı, avcının el kırpığının metninden mont da düştü."""
+    assert cizilir(metin) == beklenen

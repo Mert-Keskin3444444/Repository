@@ -90,7 +90,7 @@ def sahne_metni(bas: str, ozel: str, son: str, *yanlar: str) -> str:
 
 def _yuzsuz(cumle: str) -> str:
     """Cümlenin yüzü ve saçı anlatan parçaları çıkmış hâli; hepsi öyleyse ""."""
-    parca, kalan, ile = re.split(r"(,\s+(?:and\s+)?|\s+and\s+|\s+with\s+)", _YUZ_SIFATI.sub(r"\1 ", cumle).rstrip(".!? ")), "", False
+    parca, kalan, ile = re.split(r"([,;]\s+(?:and\s+)?|\s+and\s+|\s+with\s+)", _YUZ_SIFATI.sub(r"\1 ", cumle).rstrip(".!? ")), "", False
     for bag, x in zip(["", *parca[1::2]], parca[::2]):
         if _YUZ_SOZU.search(x) and not _EL_ISI.search(x):
             ile = ile or "with" in bag
@@ -212,7 +212,8 @@ class Gercek:
 
     def elleri_ciz(self, kare, eller: list[list[float]], ad, tohum: int, olc, yargic):
         """Düzgün olmayan eller de yüz gibi yakından çizilir. eller: [(sol, üst, sağ, alt)], olc: (kare, [kareler]) -> [benzerlik], yargic: (kare, el) ->
-        puan (otonom_el.puan). Sağlam el olduğu gibi kalır; düzelmeyen el sonraki turda bir daha çizilir, puanı artmayan çizim atılır."""
+        puan (otonom_el.puan). Sağlam el olduğu gibi kalır; düzelmeyen el sonraki turda bir daha çizilir, puanı artmayan çizim atılır.
+        ad: metnin adı ya da kırpığın (sol, üst, sağ, alt) yerine bakıp onu seçen işlev."""
         eller = [x for x in eller[:EL_EN_COK] if EL_OKUNUR <= max(x[2] - x[0], x[3] - x[1]) / kare.height < EL_BUYUK]
         puan, duzelen, hak = [yargic(kare, x) for x in eller], set(), EL_HAK
         for tur, guc in enumerate(EL_GUCLER):
@@ -220,7 +221,8 @@ class Gercek:
                 if puan[n] >= otonom_el.SAGLAM or self.dustu or not hak:
                     continue
                 hak -= 1
-                yeni = self._yakindan(kare, (el[0], el[1], el[2] - el[0], el[3] - el[1]), ad, tohum + 20 + n + 50 * tur, guc, EL_PAY,
+                kutu = el[0], el[1], el[2] - el[0], el[3] - el[1]
+                yeni = self._yakindan(kare, kutu, ad(yuz_yeri(kutu, *kare.size, EL_PAY)) if callable(ad) else ad, tohum + 20 + n + 50 * tur, guc, EL_PAY,
                                       lambda eski, parca: olc(eski, [parca])[0] >= EL_BENZER)
                 if yeni and (yeni_puan := yargic(yeni, el)) >= puan[n] + EL_FARK:
                     kare, puan[n] = yeni, yeni_puan
