@@ -329,5 +329,12 @@ export const yontemBilgisi = (konu) => {
   const n = x.split(/\s+/).length; // gerçek olayların konusu on üç sözcük ve uzunu: "İlk otomobilini alan genç" 1888'e taşınmaz
   return (n >= 11 && bul(GERCEK, x)) || bul(YONTEMLER, x) || (n <= 12 ? bul(KISA, x) : "");
 };
+// "Sepete bindirilen koyun" filminde koyun hiç görünmedi (182. deneme): hikâye balonu yapan kardeşleri, görüntü de sepetten inen bir adamı anlattı. Kahramanı hayvan olan gerçek olay, gercek.js'teki adıyla: [Türkçesi, olayda aranan söz, İngilizcesi].
+const GERCEK_HAYVAN = {
+  Bobbie: ["köpek", "köpe[kğ]|bobbie", "dog"], "Pelorus Jack": ["yunus", "yunus|jack", "dolphin"], Owney: ["köpek", "köpe[kğ]|owney", "dog"], Tama: ["kedi", "kedi|tama", "cat"], Hoover: ["fok", "fok|hoover", "seal"], Togo: ["köpek", "köpe[kğ]|togo", "dog"],
+  "Haçiko": ["köpek", "köpe[kğ]|haçiko", "dog"], "Sekiz Numaralı Sınıfın Kedisi": ["kedi", "kedi", "cat"], "Balondaki koyun": ["koyun", "koyun", "sheep"],
+};
+/** Olayın kahramanı hayvansa { tr, iz, en }; değilse null. */
+export const gercekHayvani = (olay) => { const x = GERCEK_HAYVAN[olay?.ad]; return x ? { tr: x[0], iz: new RegExp(`(?<!${HARF})(?:${x[1]})`, "u"), en: x[2] } : null; };
 /** Kod izi için: kural değişince ön hazırlanmış paket yeniden yazılır. */
-export const YONTEM_IZI = [...GERCEK, ...YONTEMLER, ...KISA].map(([a, b, c]) => `${a.join()}${b || ""}${c}`).join();
+export const YONTEM_IZI = [...GERCEK, ...YONTEMLER, ...KISA].map(([a, b, c]) => `${a.join()}${b || ""}${c}`).join() + JSON.stringify(GERCEK_HAYVAN);

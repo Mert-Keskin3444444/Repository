@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
 import { bolumNotu, kisileriSabitle } from "../video/telegram/dizi.js";
+import { GERCEK_OLAYLAR } from "../video/telegram/gercek.js";
 import { sahneleriAyir } from "../video/telegram/istek.js";
 
 const KAYNAK = new URL("../video/telegram/cloudflare_worker.js", import.meta.url);
@@ -545,4 +546,15 @@ test("gerçek olayın görünüşü yalnız görüntü yazarına gider, hikâye 
   const konu = "Kimsenin güvenmediği ilk otomobili kocasından habersiz alan kadın, tamircisiz ve benzincisiz yollarda uzun bir yolculuğa çıkıyor.", ayar = { sahne: 3, sure: 15, yayin: "short" };
   assert.doesNotMatch(hikayeIstegi(konu, TARZLAR.tarih, ayar), /tel ispitli/);
   assert.match(goruntuIstegi(konu, { kurgu: {}, sahneler: Array(3).fill({ olay: "Kadın yola çıkar.", seslendirme: "Yol çok uzundu!" }) }, TARZLAR.tarih, ayar), /tel ispitli/);
+});
+
+test("kahramanı hayvan olan gerçek olayda başrol hayvanındır, film onu yapan insanlara kaymaz (182. deneme)", () => {
+  const ayar = { sahne: 3, sure: 15, yayin: "short" }, KOYUN = GERCEK_OLAYLAR.find((g) => g.ad === "Balondaki koyun").konu, BENZ = GERCEK_OLAYLAR.find((g) => g.ad === "Bertha Benz").konu;
+  const hikaye = { kurgu: { kahraman: "koyun" }, sahneler: ["Koyun sepette başını uzatır.", "Koyun havada aşağı bakar.", "Koyun çimene basar."].map((olay) => ({ olay, seslendirme: "Koyun yukarıdan bakıyordu." })) };
+  assert.match(hikayeIstegi(KOYUN, TARZLAR.tarih, ayar), /Bu filmin kahramanı: koyun\./);
+  assert.match(goruntuIstegi(KOYUN, hikaye, TARZLAR.tarih, ayar), /"karakter" filmin kahramanı olan hayvanın tarifidir, "A \.\.\. sheep/);
+  assert.doesNotMatch(hikayeIstegi(BENZ, TARZLAR.tarih, ayar), /Bu filmin kahramanı/);
+  const film = (karakter) => paketDogrula(paket(undefined, { karakter, ikinci: null, ucuncu: null, kurgu: hikaye.kurgu, sahneler: hikaye.sahneler.map((x) => ({ ...x, yer: "", ara: "", prompt: `The sheep lifts its head over the rim of the wicker basket and looks down. ${GERISI.replace(/\b[Hh]is\b/g, "its").replace("him", "it")}` })) }), 3, TARZLAR.tarih, KOYUN).kusurlar.join(" ");
+  assert.match(film("A man in his late 20s, sturdy build, tan skin, short dark hair, wearing a long cream linen shirt, green wool breeches and worn brown leather boots"), /kahramanı olan hayvanı anlatmıyor/);
+  assert.doesNotMatch(film("A white sheep with thick curly cream wool, a narrow black face, amber eyes, thin black legs and a red ribbon tied loosely around its neck"), /kahramanı olan hayvanı anlatmıyor/);
 });

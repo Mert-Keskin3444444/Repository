@@ -1,8 +1,8 @@
 // Mert'in elle yazdığı bilinen konular (video/telegram/taninan.js): İstanbul'un fethi, Nasreddin Hoca, Titanik.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { olguyaUydur, uydurma } from "../video/telegram/gercek.js";
-import { CAGLAR, TANINANLAR, VARLIKLAR, cagGorunumu, cagSatiri, cagi, rivayetce, taninanOlay } from "../video/telegram/taninan.js";
+import { GERCEK_OLAYLAR, olguyaUydur, uydurma } from "../video/telegram/gercek.js";
+import { CAGLAR, TANINANLAR, VARLIKLAR, cagGorunumu, cagSatiri, cagDisiSoz, cagYili, cagaUygun, cagaUygunHikaye, cagi, rivayetce, taninanOlay } from "../video/telegram/taninan.js";
 
 test("bilinen olayın iki ayrı siteden kaynağı, beş kısa bilgisi ve çağı var", () => {
   for (const x of TANINANLAR) {
@@ -86,4 +86,63 @@ test("masal ve söylence varlıklarının bedeni bellidir; benzer sözler onlar�
     ["yeti kampı basıyor", /uzun tüylü/], ["Medusa aynaya bakıyor", /ince canlı yılanlar/], ["minotor labirentte", /boğa başlı/], ["Poseidon denizcilere kızıyor", /üç dişli/], ["noel baba bacada sıkışıyor", /kırmızı palto/],
   ]) assert.match(cagi(konu)?.gorunum || "", iz, konu);
   for (const konu of ["Ankara'da kaybolan kedi", "Peri bacaları üstünde balon", "Perişan bir baba", "Perihan teyze", "Lambanın altında ders çalışan çocuk", "Cinsi bilinmeyen köpek", "Yetim çocuk", "Yeti gibi büyüyen köpek", "Noel baba kostümlü adam", "Yetinen adam"]) assert.equal(cagi(konu), null, konu);
+});
+
+test("çağı bilinen konuda o çağda olmayan eşya kareye ve söze girmez; bugünün konusuna dokunulmaz (180. deneme)", () => {
+  const BENZ = "Kimsenin güvenmediği ilk otomobili kocasından habersiz alan kadın, tamircisiz ve benzincisiz yollarda uzun bir yolculuğa çıkıyor.";
+  for (const [konu, yil] of [[BENZ, 1888], ["Fatih Sultan Mehmet İstanbul'u fethediyor", 1453], ["Mimar Sinan köprüsünü yapıyor", 1550], ["Titanik batıyor", 1912], ["gladyatör arenada dövüşüyor", 0], ["Nasreddin Hoca eşeğe ters biniyor", 1300], ["Osmanlı müzesinde gezen çocuk", null], ["dinozor çocuğu kovalıyor", null], ["Kedi uyuyor", null]]) assert.equal(cagYili(konu), yil, konu);
+  const film = { karakter: "A woman in jeans and a white t-shirt", sahneler: [{ prompt: "She grips the steering wheel on the asphalt road, a plastic bag beside her. A flashlight lies there.", ara: "" }] };
+  const p = cagaUygun(film, BENZ);
+  assert.equal(p.karakter, "A woman in wool trousers and a white linen shirt");
+  assert.equal(p.sahneler[0].prompt, "She grips the upright steering crank on the packed dirt road, a woven basket beside her. An oil lantern lies there.");
+  assert.equal(cagaUygun(film, "Kadın arabasıyla yola çıkıyor"), film);
+  const temiz = { karakter: "A woman in a long dark dress", sahneler: [{ prompt: "She turns the crank.", ara: "" }] };
+  assert.equal(cagaUygun(temiz, BENZ), temiz);
+  // Otomobil her sahnede aynı otomobildir, ilk sahnede bütün görünür.
+  const yol = cagaUygun({ karakter: "A woman", sahneler: [{ prompt: "She grips the steering lever as the three-wheeled vehicle jolts along. A single small wheel is visible in the lower corner. Waist-up medium shot." }, { prompt: "She stands beside the machine. The machine hums. Close-up shot of the car." }] }, BENZ).sahneler.map((x) => x.prompt);
+  assert.match(yol[0], /^She grips the steering lever as the open dark green three-wheeled motor carriage with thin spoked wheels.* jolts along\. Medium wide tracking shot .* its driver whole in the frame\.$/);
+  assert.match(yol[1], /^She stands beside the open dark green three-wheeled motor carriage with .*\. The motor carriage hums\. Close-up shot of the car\.$/);
+  assert.match(cagaUygun(film, "Titanik batıyor").sahneler[0].prompt, /steering wheel/, "1912'de direksiyon vardır");
+  assert.deepEqual(cagaUygunHikaye({ a: "Eczane poşetindeki şişe, direksiyonunu tutar, plastik şişe" }, BENZ), { a: "Eczane sepetindeki şişe, dümen kolunu tutar, cam şişe" });
+  assert.deepEqual(cagaUygunHikaye({ a: "Eczane poşetindeki şişe" }, "Kadın eczaneye gidiyor"), { a: "Eczane poşetindeki şişe" });
+});
+
+test("hikâyenin sözünde çağında olmayan şey yakalanır; Mert kendisi istediyse sorulmaz", () => {
+  const FATIH = "Fatih Sultan Mehmet İstanbul'u fethediyor";
+  assert.equal(cagDisiSoz(FATIH, ["Sultan dürbünle surlara bakar."]), "dürbünle");
+  assert.equal(cagDisiSoz("gladyatör arenada dövüşüyor", ["Aşçı domates doğrar."]), "domates");
+  for (const [k, m] of [[FATIH, "Dev top ateşlenir, top gülleleri surlara çarpar."], ["Fatih Sultan Mehmet telefonla konuşuyor", "Telefonu kulağına götürür."], ["firavun piramit yaptırıyor", "Mısır güneşi altında işçiler taş çeker."], ["Titanik batıyor", "Elektrik kesilir, telefon susar."], ["Kedi uyuyor", "Televizyonun önünde uyur."]]) assert.equal(cagDisiSoz(k, [m]), "", `${k}: ${m}`);
+  // Gerçek olayların ve bilinen olayların kendi bilgisi çağına uyar.
+  for (const g of GERCEK_OLAYLAR) assert.equal(cagDisiSoz(g.konu, [g.konu, g.donem, ...g.olgular]), "", g.ad);
+  for (const x of TANINANLAR) assert.equal(cagDisiSoz(x.konu || x.ad, x.olgular), "", x.ad);
+});
+
+test("çağ dışı eşyanın tekili tekil kalır, tanımlığı düzelir, yer ve dünya alanı da çevrilir", () => {
+  const FATIH = "Fatih Sultan Mehmet İstanbul'u fethediyor", BENZ = "Kimsenin güvenmediği ilk otomobili kocasından habersiz alan kadın, tamircisiz ve benzincisiz yollarda uzun bir yolculuğa çıkıyor.";
+  const cevir = (prompt, konu = FATIH, ek = {}) => cagaUygun({ karakter: "A man", sahneler: [{ prompt }], ...ek }, konu);
+  for (const [a, b] of [
+    ["An asphalt road leads to the gate.", "A packed dirt road leads to the gate."], ["A light bulb glows.", "An oil lamp glows."], ["The light bulbs glow.", "The oil lamps glow."], ["He eats a tomato and an old apple.", "He eats an onion and an old apple."],
+    ["A modern oven stands there.", "An oven stands there."], ["He grips the ship's steering wheel.", "He grips the ship's wooden tiller."], ["His zipper is open.", "His row of buttons is open."],
+  ]) assert.equal(cevir(a).sahneler[0].prompt, b);
+  assert.equal(cevir("A smartphone lies beside the flat-screen TV under an LED light.", "1970'lerde bir öğrenci evi").sahneler[0].prompt, "A corded telephone lies beside the boxy tube television under a light bulb.");
+  assert.equal(cagDisiSoz("90'larda mahalle maçı", ["Akıllı telefonuyla gol çeker."]), "akıllı telefonuyla");
+  assert.equal(cevir("He grips the steering wheel.", "Titanik batıyor").sahneler[0].prompt, "He grips the steering wheel.");
+  const p = cagaUygun({ karakter: "A woman", dunya: "A dirt road. The car stands on the left.", sahneler: [{ yer: "Elsewhere, on a modern asphalt street", prompt: "She waits." }] }, BENZ);
+  assert.equal(p.sahneler[0].yer, "Elsewhere, on a packed dirt street");
+  assert.match(p.dunya, /^A dirt road\. The open dark green three-wheeled motor carriage .* stands on the left\.$/);
+});
+
+test("yalnız yılları yazılan konu da kendi çağında geçer", () => {
+  for (const [konu, yil, iz] of [
+    ["Osmanlı döneminde bir fırıncı ekmek dağıtıyor", 1700, /cumbalı/], ["Osmanlı'da bir gece bekçisi", 1700, /yağ kandili/], ["1950'lerde İstanbul'da dondurmacı", 1950, /ahşap kasalı radyo/], ["1970'lerde sinema makinisti filmi yakıyor", 1970, /tüplü televizyon/], ["1980'lerde köy okulunda ilk televizyon", 1970, /soba/],
+    ["seksenli yıllarda bir minibüs şoförü", 1970, /çevirmeli/], ["90'larda mahalle maçı", 1990, /kasetçalar/], ["Cumhuriyet'in ilk yıllarında köy öğretmeni", 1930, /gaz lambası/], ["eski İstanbul'da vapur kaçıran adam", 1890, /atlı tramvay/], ["Selçuklu kervanı karda", 1250, /kervansaray/],
+    ["antik Yunan'da heykeltıraş", 0, /zeytinlik/], ["Hititli çömlekçi çocuk", 0, /kil tablet/], ["Cengiz Han'ın atı", 1200, /keçe çadır/], ["kovboy kasabaya geliyor", 1880, /geniş kenarlı/], ["şövalye ejderhayla dövüşüyor", 1000, /zincir örgü/],
+  ]) { assert.equal(cagYili(konu), yil, konu); assert.match(cagi(konu).gorunum, iz, konu); }
+  for (const konu of ["Osmanlı mutfağı açan genç şef", "Osmanlı tarzı kahve yapan barista", "Osmanlı torunu gururlu", "Osmanlı Mahallesi muhtarı", "1970'lerden kalma radyo konuşmaya başlıyor", "Eski İstanbul fotoğrafı çeken kız", "Selçuklu Üniversitesi'nde kaybolan kedi", "Selçuklu'da kaybolan köpek", "Frig vadisinde balon", "Sümerbank mağazası",
+    "Göktürk mahallesinde yangın", "1974 model araba", "30'lu yaşlarda adam", "yetmişli yaşlarında bir dede", "50'lerinde bir balıkçı", "80'lerindeki nine", "olimpos plajında kaplumbağa", "Lidya adlı kız", "90'ların müziği çalan dede", "2000'lerde internet kafe"]) assert.equal(cagi(konu), null, konu);
+});
+
+test("bugünde geçen konu eski çağa taşınmaz: benzetme, gezi, makyaj, öğrenci", () => {
+  for (const konu of ["Pompei'yi gezen öğrenci", "Pompei'yi ziyaret eden aile", "piramitleri gezen aile", "Kleopatra makyajı yapan kız", "Wright kardeşler gibi uçak yapan çocuk", "Hezarfen gibi uçmak isteyen çocuk", "Titanik gibi batan gemi", "Olimpos'ta tatil", "Olimpos dağına tırmanan dağcı", "Atinalı garson", "Hitit tabletini bulan çocuk", "Osmanlı ustasının yaptığı köprüyü onaran adam", "Köy enstitüsü mezunu dede", "Osmanlı döneminde yazılan mektubu bulan kız", "Selçuklu hazinesini arayan çoban"]) assert.equal(cagYili(konu), null, konu);
+  for (const [konu, yil] of [["Kleopatra makyajını yapıyor", 0], ["firavun piramidi geziyor", 0], ["Pompei yanıyor", 79], ["Evliya Çelebi İstanbul'u geziyor", 1630], ["padişah İstanbul'u geziyor", 1600], ["Mimar Sinan öğrencisine ders veriyor", 1550], ["Osmanlı döneminde medrese öğrencisi", 1700], ["1970'lerde öğrenci yurdu", 1970], ["Wright kardeşler uçuyor", 1903], ["Olimpos'ta Zeus şimşek atıyor", 0], ["Atinalı heykeltıraş mermeri yontuyor", 0], ["Hitit yazıcısı tablet yazıyor", 0], ["Osmanlı ustası köprüyü yapıyor", 1700], ["Osmanlı döneminde eski köprüyü onaran usta", 1700], ["Osmanlı mahallesinde kitap satan adam", 1700], ["Selçuklu kervansarayında hazine arayan hırsız", 1250], ["antik Yunan'da kılıcını arayan asker", 0], ["1950'lerde ev arayan aile", 1950]]) assert.equal(cagYili(konu), yil, konu);
 });
