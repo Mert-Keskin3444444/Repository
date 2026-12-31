@@ -1124,6 +1124,7 @@ test("gerçek videodaki senaryo kusurları (kopuk söz, tekdüze anlatım, insan
     [cumle("Küçük baykuş ormanın derinliklerinde yürürken yerde bir ayna bulur, eski."), /kopuk söz/],
     [cumle("Karanlık odanın ortasında duran kırık ayna yeniden canlanır, göz kamaştırıcı."), /kopuk söz/],
     [cumle("Karanlık odanın ortasındaki kırık aynaya koşan küçük baykuş durmadı mı?"), /cevabı ekranda görünen soru/],
+    [cumle("Karanlık odada titreyen baykuş için neden kendi canını bu kadar tehlikeye atıyor?"), /cevabı ekranda görünen soru/],
     [oku((p) => { p.sahneler[0].seslendirme = p.sahneler[0].seslendirme.replace("!", "."); }), /tekdüze anlatım/],
     [owl("A small brown owl with amber eyes, holding a silver mirror in its hands, wearing a green wool scarf"), /insan uzvu/],
   ];
