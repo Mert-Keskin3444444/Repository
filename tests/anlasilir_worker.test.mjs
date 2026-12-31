@@ -533,8 +533,8 @@ test("konunun yaktığı büyük ateş son sahnede yok olmaz; sönen ateş, baş
   const K = "Taş ustası kıyıda büyük bir ateş yakıp dönen kayığa yol gösterir", ADAM = { karakter: "A 75-year-old man, tall and lean" };
   const t = (x, konu = K, ek = ADAM) => surenAtes(film(x, ek), konu).sahneler.at(-1).prompt;
   const ILK = "He piles logs and the fire catches. Medium wide shot.";
-  assert.equal(t([ILK, "He points at the boat. The neighbor holds a rope. Medium wide shot, tracking shot."]), "He points at the boat. The neighbor holds a rope. The same large fire still burns on the ground near him. Medium wide shot, tracking shot.");
-  for (const [x, konu] of [[[ILK, "He points at the boat, firelight on his face, flames behind him. Wide shot."], K], [[ILK, "The fire dies down. He sits. Wide shot.", "He sleeps. Wide shot."], K], [[ILK, "He smiles. Close-up of the face."], K], [[ILK, "He points at the boat. Wide shot."], "Taş ustası dönen kayığa el sallar"], [["He runs. Wide shot.", "He points at the boat. Wide shot."], K]]) assert.equal(t(x, konu), x.at(-1), x.at(-1));
+  assert.equal(t([ILK, "He points at the boat. The neighbor holds a rope. Medium wide shot, tracking shot."]), "He points at the boat. The neighbor holds a rope. The same fire still burns on the ground near him. Medium wide shot, tracking shot.");
+  for (const [x, konu] of [[[ILK, "He points at the boat, firelight on his face, flames behind him. Wide shot."], K], [[ILK, "The fire dies down. He sits. Wide shot.", "He sleeps. Wide shot."], K], [[ILK, "He smiles. Close-up of the face."], K], [[ILK, "He runs through the dark forest. Wide shot."], K], [[ILK, "He wades into the water. Wide shot."], K], [[ILK, "He points at the boat. Wide shot."], "Taş ustası dönen kayığa el sallar"], [["He runs. Wide shot.", "He points at the boat. Wide shot."], K]]) assert.equal(t(x, konu), x.at(-1), x.at(-1));
   const baska = surenAtes({ ...film([ILK, "He eats. Wide shot."], ADAM), sahneler: [{ prompt: ILK }, { prompt: "He eats. Wide shot.", yer: "Inside a small hut" }] }, K);
   assert.equal(baska.sahneler[1].prompt, "He eats. Wide shot.");
 });
