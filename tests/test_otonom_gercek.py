@@ -412,11 +412,12 @@ def test_cizilince_el_kaybolursa_ya_da_cogalirsa_eski_kare_kalir(tmp_path, monke
     assert len(sayi) == 2 and s["gercek"]["el"] == 0 and all(Image.open(x).getpixel((30, 100))[0] == 200 for x in s["kareler"])
 
 
-@pytest.mark.parametrize("tilki, ad", [([2, 80, 12, 110], "el_yalniz"), ([26, 92, 40, 110], "el"), (None, "el")])
+@pytest.mark.parametrize("tilki, ad", [([2, 80, 12, 110], "el_yalniz"), ([26, 92, 40, 110], "el"), ([14, 108, 40, 116], "el_yalniz"), (None, "el")])
 def test_hayvan_elin_yaninda_degilse_el_onsuz_metinle_cizilir(tmp_path, monkeypatch, tilki, ad):
-    """31 Aralık, iki avcı provası: tüfeği tutan elin üç yakın çiziminin üçünde de tüfeklerin arkasına ikinci bir tilki geldi."""
+    """31 Aralık, iki avcı provası: tüfeği tutan elin üç yakın çiziminin üçünde de tüfeklerin arkasına ikinci bir tilki geldi. Köpekli çocuklarda
+    kırpığa yalnız kuyruğunun ucu giren köpeğin yüzü kızın eteğine çizildi."""
     def yukle(cihaz):
-        denet = _elli([40, 40, 46, 48] if tilki and tilki[0] < 20 else [24, 90, 32, 100])(cihaz)
+        denet = _elli([40, 40, 46, 48] if tilki and tilki[0] == 2 else [24, 90, 32, 100])(cihaz)
         denet.kutular = lambda kare, metin: [(0.6, tilki)] if tilki and metin == "a fox." else []
         return denet
     olay = "Second character: the fox, a small wild fox with thick orange fur. He clutches the two rifles with both hands. The fox darts between the shadows. "

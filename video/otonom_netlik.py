@@ -34,7 +34,7 @@ _KURAL = [(re.compile(aranan, re.I), yeni) for aranan, yeni in (
     (rf"(?<!vision )(?<!sight )(?<!eyes )(?<!view )\b({_DURUR}) {_ZARF}{_BULANIK}(?= (?:in|at|near|across|along|behind|beyond|beside|against|close|over|on)\b|\s*[,.;])", r"\1"),
     # Cümle başındaki "Blurred ripples cross the near foreground". "Blurred by tears, her eyes ..." olaydır.
     (rf"(?:(?<=^)|(?<=[.!?] )){_BULANIK} (?!(?:by|with|and|in|from|behind|beyond|but|at)\b)(\w)", r"\1"),
-    (rf"\b(is|are) {_ZARF}{_BULANIK} (?=(?:behind|beyond|in the (?:back|fore)ground)\b)", r"\1 in sharp focus "),
+    (rf"\b(is|are) {_ZARF}{_BULANIK} (?=(?:behind|beyond|in the (?:(?:back|fore)ground|(?:far |deep )?distance))\b)", r"\1 in sharp focus "),
 )]
 
 
@@ -133,9 +133,20 @@ def genc_yuz(metin: str) -> str:
 # "Wearing a sand-colored, knee-length raincoat ... and ankle boots": tarifte pantolon yoktu, göçebe yağmurluğun altında çıplak bacakla çizildi, bütün film öyle
 # çıktı (Susuz Göçebe, 29 Aralık). Boyu yazan montu giyip altına bir şey yazılmamış erkeğe düz koyu pantolon eklenir. Boyu yazmayan montta model pantolonu kendi çiziyor.
 _BOYLU_MONT = re.compile(r"\b(?:knee|thigh|hip|calf|waist|mid-?(?:thigh|calf)|three-quarter)-length\s+(?:[\w-]+\s+){0,4}?(?:\w*coat|jacket|parka|cloak|cape|poncho|mackintosh|cardigan|shirt|vest|sweater)\b", re.I)
-_ALTI_VAR = re.compile(r"\b(?:trousers|pants|jeans|leggings|tights|breeches|skirt|shorts|kilt|overalls|dungarees|jumpsuit|coveralls?|\w*suit|uniform|dress|gown|\w*robes?|kimono|tunic|cassock|habit|trunks|armou?r|pa?yjamas|pajamas|"
+_ALTI_VAR = re.compile(r"\b(?:trousers|pants|jeans|chinos|slacks|khakis|capris|knickerbockers|joggers|sweatpants|bottoms|leggings|tights|breeches|"
+                       r"skirt|shorts|kilt|overalls|dungarees|jumpsuit|coveralls?|\w*suit|uniform|dress|gown|\w*robes?|kimono|tunic|cassock|habit|trunks|armou?r|pa?yjamas|pajamas|"
                        r"nightgown|nightshirt|caftan|kaftan|thobe|djellaba|toga|chaps|stockings|outfit|costume|loincloth|sarong|scrubs|waders|bare[- ]?(?:legs|legged|knees))\b", re.I)
 _ERKEK_SOZU = re.compile(r"\b(?:his|he|(?!(?:\w*wo|hu|ger|ro|sha|talis|otto)m[ae]n)\w*m[ae]n|boy)\b", re.I)
+
+
+# "5-year-old girl ..., wearing a tiny red sweater and muddy shoes": altında ne olduğu yazmıyordu, çocuk bir sahnede kırmızı etekle, ötekinde bej şortla çizildi (b5t229ac,
+# 31 Aralık). Kısa üst giysisi yazıp altını yazmayan insana, kadın ya da çocuk da olsa, aynı pantolon yazılır. Uzun etekli olabilen monta, hayvana ve bebeğe dokunulmaz.
+_KISA_UST = re.compile(r"\b(?:sweater|jumper|pullover|sweatshirt|hoodie|cardigan|(?:t-|under|sweat|night)?shirt|tee|blouse|polo|jersey|turtleneck|vest|waistcoat|jacket|parka|anorak|windbreaker|fleece|tailcoat)\b", re.I)
+_INSAN_SOZU = re.compile(r"\b(?:(?!(?:hu|ger|ro|sha|talis|otto)m[ae]n\b)\w*m[ae]n|boys?|girls?|child(?:ren)?|teen\w*|kid|(?:grand)?(?:mother|father|son|daughter)|"
+                         r"sister|brother|lady|(?:fe)?male|elderly|\w+[- ]years?[- ]old|in (?:his|her|their) (?:(?:early|mid|late)[- ])?(?:teens|\w+ties|[1-9]0s))\b", re.I)
+_INSAN_DEGIL = re.compile(r"\b(?:bab(?:y|ies)|infant|newborn|toddler|mermaid|centaur|dog|puppy|cat|kitten|fox|bear|rabbit|wolf|robot\w*|android|mouse|penguin|owl|bird|monkey|lion|tiger|panda|creature)\b", re.I)
+_ALTI_ACIK = re.compile(r"\b(?:barefoot|bare feet|towel|swim\w*|diving|bikini|diapers?|napp(?:y|ies)|onesie|(?:skins?|hide|fur) (?:wraps?|loincloth)|"
+                        r"(?:long|floor-length|ankle-length|flowing|oversized)\s+(?:[\w-]+\s+){0,3}?\w*(?:coat|cloak|cardigan|shirt|jacket|sweater|jumper|hoodie))\b", re.I)
 
 
 def pantolonlu(metin: str) -> str:
@@ -143,10 +154,14 @@ def pantolonlu(metin: str) -> str:
     def yaz(m: re.Match) -> str:
         c = m[0]
         giyer = re.search(r"\bwearing\s+(?=an?\b)", c)
-        if not giyer or not _BOYLU_MONT.search(c, giyer.end()) or _ALTI_VAR.search(c) or not _ERKEK_SOZU.search(c[:giyer.start()]) or re.search(r"\b(?:her|she)\b", c, re.I):
+        if not giyer or _ALTI_VAR.search(c):
+            return c
+        boylu = _BOYLU_MONT.search(c, giyer.end())
+        if not (_ERKEK_SOZU.search(c[:giyer.start()]) and not re.search(r"\b(?:her|she)\b", c, re.I) if boylu else
+                _KISA_UST.search(c, giyer.end()) and _INSAN_SOZU.search(c[:giyer.start()]) and not _INSAN_DEGIL.search(c[:giyer.start()]) and not _ALTI_ACIK.search(c)):
             return c
         return f"{c[:giyer.end()]}plain dark trousers, {c[giyer.end():]}"
-    return re.sub(r"[^.!?|]+", yaz, metin)
+    return re.sub(r"(?:[^.!?|]|\.(?=\d))+", yaz, metin)
 
 
 # "Plain dark trousers" ana karede koyu gri, yan portrede lacivert çizildi (Susuz Göçebe, 30 Aralık). Eski filmlerde rengi böyle açık kalan tek giysi alt giysiydi
@@ -237,7 +252,8 @@ _UCUSUR = r"(?:\w+ly\s+)?(?:danc|float|drift|hang|swirl|spin|hover|shimmer|glint
 _ISIKTA = r"(?:light|lamplight|sunlight|daylight|moonlight|beams?|shafts?|rays?|air|glow|atmosphere)"
 _UCUSAN_TOZ = re.compile(
     rf"(?:{_TOZ}\s+{_UCUSUR}(?:\s+(?:through|across|past|around)\s+(?:it|(?:his|her|the)\s+(?:face|beam))|\s+.*\b{_ISIKTA}\b.*)?"
-    rf"|(?:the|a|his|her)\s+(?:[\w-]+\s+){{0,3}}{_ISIKTA}\s+(?:\w+ly\s+)?(?:catches|reveals|picks\s+out|illuminates|shows)\s+{_TOZ}(?:\s+(?:in|through|around)\s+.*)?"
+    rf"|(?:the|a|his|her)\s+(?:[\w-]+\s+){{0,3}}{_ISIKTA}(?:\s+(?:from|through)\s+(?:the|an?|his|her)\s+(?:[\w-]+\s+){{0,2}}?[\w-]+)?"
+    rf"\s+(?:\w+ly\s+)?(?:catches|reveals|picks\s+out|illuminates|shows)\s+{_TOZ}(?:\s+(?:in|through|around)\s+.*)?"
     rf"|(?:the\s+)?air\s+(?:is|hangs|feels)\s+(?:\w+ly\s+)?(?:dusty|(?:thick|heavy|full|hazy|alive)\s+(?:with|of)\s+{_TOZ}(?:\s+in\s+.*)?)|dusty\s+air)", re.I)
 _TOZLU_HAVA = re.compile(r"\b(atmosphere\s+(?:is|feels)\s+)dusty(?:\s+and\s+|,\s+)", re.I)
 _CIFT_SIFAT = re.compile(r"\b(heavy|warm|stale|cold|cool|hot|still|dim|low|dark|quiet|thick|soft|pale),\s+(?=[\w-]+\s+(?:air|light|atmosphere)\b)", re.I)
@@ -279,8 +295,27 @@ def tozsuz(metin: str) -> str:
     return "".join(yeni)
 
 
+# "He and the girl strain against the gate ... Their faces are flushed ... A close-up of the face": tek yüz istenince kız hiç çizilmedi, örgülü saçı oğlana geçti
+# (31 Aralık, köpekli çocuklar provası). İki yüz birlikte istenir.
+_INSAN_IKINCI = re.compile(r"Second character: ((?:the|his|her|their)\s+(?:[\w'’-]+\s+){0,3}?([\w'’-]+)),\s+[^.]*?\b(?:(?:wo)?m[ae]n|boy|girl|child|kid|toddler|teenager|lady|old man|year-old)\b", re.I)
+_TEK_YUZE = re.compile(r"\b(?:an?\s+)?(?:(?:extreme|tight|slow|intimate)\s+)?close-?up(?:\s+shot)?(?:\s+(?:of|on)\s+(?:the|his|her|their)\s+(?:faces?|expressions?))?(?=\s*[,.;])", re.I)
+
+
+def iki_yuz(metin: str) -> str:
+    """İki kişinin aynı işi birlikte yaptığı yüz çekimi ikisini birden gösterir."""
+    def sahne(x: str) -> str:
+        kim = _INSAN_IKINCI.search(x)
+        if not kim or "Third character:" in x or not re.search(
+                rf"(?:^|[.!?]\s+)(?:(?:He|She|The\s+(?:[\w-]+\s+)?[\w-]+)\s+and\s+(?:{re.escape(kim[1])}|(?:the|his|her)\s+(?:[\w-]+\s+)?{re.escape(kim[2])})"
+                rf"|They|Both\s+(?:of\s+them|men|women|boys|girls|children))\s+(?!is\b|are\s+both\s+in\s+the\s+frame)[a-z]+\b", x):
+            return x
+        return _TEK_YUZE.sub(lambda m: ("" if (b := re.match(r"(a)n?\s", m[0], re.I)) is None else f"{b[1]} ") + ("medium" if b or m[0][0].islower() else "Medium") + " two-shot of both faces", x, count=1)
+
+    return "|||".join(map(sahne, metin.split("|||")))
+
+
 def cizilir(metin: str) -> str:
     """Sahne metni, modelin yanlış çizdiği sözler düzeltilmiş: su halkası, hayvanın izi, genç kişiyi yaşlandıran sözler, montun altı, alt giysinin rengi, kuru havuz,
-    gömlek yakası, sönük fener, tarifteki noktalı virgül, ışıkta uçuşan toz."""
-    metin = sonuk_lamba(gomlek_yakasi(kuru_cukur(tozsuz(virgullu(metin)))))
+    gömlek yakası, sönük fener, tarifteki noktalı virgül, ışıkta uçuşan toz, iki kişinin yakın çekimi."""
+    metin = sonuk_lamba(gomlek_yakasi(kuru_cukur(tozsuz(iki_yuz(virgullu(metin))))))
     return koyu_gri(pantolonlu(genc_yuz(hayvan_izi(su_halkasi(metin)))))
