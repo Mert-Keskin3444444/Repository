@@ -75,6 +75,11 @@ test("tarif hikâyeyi değiştiremez", () => {
   const kizli = { olay: "He runs and waves to the granddaughter." };
   assert.equal(bak("He walks beside the granddaughter.", kizli), "");
   assert.equal(bak("He walks along the snowy street.", kizli), "kişi");
+  // 31 Aralık 2026: torununu kucağına alan ustanın atkısı çocuğun üstünde sanıldı. Atkıyı anan olayda denetçi onu bir daha sormazdı.
+  const kucak = { kusur: "sizma", soru: "Can you see the teal scarf on the grandson?", olay: "He lifts the grandson into his arms, the grandson’s small hands clutching the goat’s fur as they step off the plank together.", kisiler: ["the grandson, a small boy"], nesne: "" };
+  assert.equal(bak("He holds the grandson in his arms beside the white goat.", kucak), "");
+  assert.equal(bak("He holds the grandson in his arms, his teal scarf around his neck.", kucak), "giysi");
+  assert.equal(bak("He stands beside the white goat.", kucak), "kişi");
   assert.equal(bak("The camels walk in a line across the sand.", { olay: "The camels run and jump and roll in the sand.", kisiler: [] }), "");
 });
 

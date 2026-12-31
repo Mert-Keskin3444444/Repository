@@ -23,8 +23,9 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import otonom_kareler as k  # noqa: E402
 import otonom_render as render  # noqa: E402
 
-# Tarifi sadeleşince kapanabilen kusurlar. Yüz, ten, renk ve benzerlik tarifin işinden değil çizimden gelir.
-KAPANIR = ("eylem", "nesne", "cift", "kisi", "el", "kol", "ayak", "bacak", "uzuv")
+# Tarifi sadeleşince kapanabilen kusurlar. Yüz, ten, renk ve benzerlik tarifin işinden değil çizimden gelir. "sizma" sarılan iki kişide çıkar:
+# torununu kucağına alan ustanın atkısı çocuğun üstünde sanıldı, dört denemeden biri de ayrıca eylemden kaldı (bipddbg3, 3. sahne)
+KAPANIR = ("eylem", "nesne", "cift", "kisi", "el", "kol", "ayak", "bacak", "uzuv", "sizma")
 EN_COK = 2                  # bir videoda en çok bu kadar sahne
 BEKLE_SN = 20               # bot bir kez, en çok bu kadar beklenir
 CIZIM_SN = 600              # iki sahnenin çizimine ayrılan süre; program yaklaşınca kendisi durur
@@ -98,14 +99,17 @@ def _sor(sahneler: list[str], secilen: list[int], kayit: dict, sozler) -> dict[i
 
     def iste(i: int) -> str:
         kusur = kayit["gecmeyen"][i]
+        soru = next((str(x[1]) for x in kayit["sorular"][i] if x[0] == kusur), "")
         try:
-            olay = _bota({"kusur": kusur, "soru": next((str(x[1]) for x in kayit["sorular"][i] if x[0] == kusur), ""), "olay": " ".join(olaylar[i]),
+            olay = _bota({"kusur": kusur, "soru": soru, "olay": " ".join(olaylar[i]),
                           "soz": sozler[i] if len(sozler) == len(sahneler) else "", "kahraman": kahraman, "kisiler": [x for x in (kisiler[i], ucuncu[i]) if x], "nesne": nesneler[i],
                           "yer": yerler[i] or bas.removeprefix(kahraman).strip()})
         except Exception as exc:        # ağ, anahtar, bozuk yanıt: sahne eski hâliyle kalır
             print(f"[sadelestir] {i + 1}. sahne: bot yazamadı: {type(exc).__name__}: {str(exc)[:120]}", flush=True)
             return ""
-        yeni = olay and yerine_koy(sahneler, i, olay)
+        # Ötekine geçen giysi olayda anılırsa denetçi onu bir daha sormaz, kusur kapanmış sanılırdı
+        gecen = re.match(r"Can you see the (.+?) (?:on the|in this) ", soru) if kusur == "sizma" else None
+        yeni = olay and not (gecen and re.search(rf"\b{re.escape(gecen[1].split()[-1])}", olay, re.I)) and yerine_koy(sahneler, i, olay)
         print(f"[sadelestir] {i + 1}. sahne ({kusur}): {'sade tarif geldi' if yeni else 'gelen tarif hikâyeyi değiştiriyor' if olay else 'bot yazamadı'}", flush=True)
         return yeni or ""
 

@@ -15,6 +15,7 @@ export const NEDEN = {
   nesne: "The object of the scene could not be seen in the picture. Name it with its plain everyday name, say that it is large and in front, and where exactly it is.",
   cift: "The object appeared twice. Name it only once.",
   kisi: "Extra people appeared. Name only the people that are already in the event, and use the word \"alone\" when there is one person.",
+  sizma: "Something worn by the main character looked as if the other one were wearing it, because the two are pressed together. Show each of them clearly, with as little touching as the narration allows, and never mention that worn thing.",
   el: EL, kol: EL, ayak: EL, bacak: EL, uzuv: EL,
 };
 
@@ -30,7 +31,7 @@ const ZAMIR = { he: "he", his: "he", him: "he", she: "she", her: "she", hers: "s
 const ozneler = (x) => new Set(kelimeler(x).map((k) => ZAMIR[k]).filter(Boolean));
 
 /** Yeni olayın alınmama nedeni; alınabiliyorsa "". Kişi, giysi, yer ve eşya tarifinin aynı kaldığına ayrıca pod bakar. */
-export function olayKusuru(yeni, { olay, kisiler = [], nesne = "", kusur = "" }) {
+export function olayKusuru(yeni, { olay, kisiler = [], nesne = "", kusur = "", soru = "" }) {
   const n = kelimeler(yeni).length, cumle = yeni.split(/[.!?]+(?:\s|$)/).filter((x) => x.trim());
   if (n < EN_AZ || n > EN_COK || cumle.length > 2 || !/[.!]$/.test(yeni)) return "boy";
   if (/[^\x20-\x7e’–é]/.test(yeni) || /[|:"\d]/.test(yeni)) return "harf";
@@ -45,6 +46,8 @@ export function olayKusuru(yeni, { olay, kisiler = [], nesne = "", kusur = "" })
   // Eşyanın adı kaybolursa denetçi onu bir daha sormaz, kusur kapanmış sanılırdı: "the glass bottle, a short..." -> bottle
   const esya = kelimeler(nesne.split(/[,.]/)[0]).at(-1);
   if (esya && (kusur === "nesne" || kusur === "cift" || kelimeler(olay).includes(esya)) && !kelimeler(yeni).includes(esya)) return "eşya";
+  // Ötekine geçen giysi yeni olayda anılırsa denetçi onu bir daha sormaz: "Can you see the teal scarf on the grandson?" -> scarf
+  if (kusur === "sizma" && kelimeler(yeni).includes(kelimeler(soru.match(/\bsee the (.+?) (?:on the|in this) /)?.[1] || "").at(-1))) return "giysi";
   if (HAL.some((x) => x.test(olay) && !x.test(yeni))) return "hâl";
   return kelimeler(yeni).join(" ") === kelimeler(olay).join(" ") ? "aynı" : "";
 }
