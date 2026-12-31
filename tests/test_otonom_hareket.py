@@ -432,6 +432,14 @@ def test_vurus_klibin_sonuna_kadar_surer():
     assert "a heavy steel-head single-bladed axe with a worn wooden handle. The axe keeps exactly the same shape" in m
 
 
+def test_uzun_yazilan_kayis_pantolonu_dusurmez():
+    """Çapraz kayışın yolu yazılınca tarif 70 sözcüğü geçti, geniş planda görünen pantolon klip metninden düştü (31 Aralık)."""
+    kisi = ("A man in his mid-forties, lean and weathered, short graying hair with a thin beard, deep-set brown eyes, a small scar over his left eyebrow, wearing a faded charcoal work shirt with rolled sleeves "
+            "under a bright green leather strap running diagonally over the outside of his clothes from the left shoulder down to the right hip, sturdy dark denim trousers, "
+            "worn brown leather boots, one bright crimson scarf around his neck.")
+    assert 70 < len(kisi.split()) <= oh.KISI_SOZCUK and oh._kisi_kisalt(kisi) == kisi
+
+
 def test_eriyen_ya_da_bukulen_esyanin_bicimi_ayni_kalir_denmez():
     for sahne, sert in (("He bends the key in the fire until it glows.", False), ("The key slowly melts in the crucible.", False), ("He holds the key against his chest.", True)):
         assert ("keeps exactly the same shape" in oh._nesne_cumlesi("the key, a small brass key with a round head.", sahne, sahne)) is sert, sahne

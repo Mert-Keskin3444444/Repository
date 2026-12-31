@@ -105,7 +105,7 @@ _YER = re.compile(r"\b(?:takes place|interior|inside|elsewhere|village|city|town
 # Kişinin tarifi 45 sözcükte kesilince önlük ve üstündeki turuncu yama klip metnine hiç girmedi, yama klip içinde kayboldu (30 Aralık, alz5c0g9). Worker tek renkli
 # işareti ("one bright crimson scarf") hep en sona yazar: sınırı aşan tarifte sondaki söz değil, ondan öncekiler düşer.
 # Yerin cümlesi 25 sözcükte kesilince "floor slick with rising flood water" metne girmedi, evi su basan sahnenin yeri klipte kuruydu (31 Aralık, b5t229ac).
-EYLEM_SOZCUK, KISI_SOZCUK, GORUNUM_SOZCUK, YER_SOZCUK = 70, 70, 45, 60
+EYLEM_SOZCUK, KISI_SOZCUK, GORUNUM_SOZCUK, YER_SOZCUK = 70, 90, 45, 60
 # Ana nesnenin tarifi klibe giden metinde yoktu: balıkçının sandalındaki branda metinde geçmeyince 2,3. saniyede kayboldu (25 Aralık,
 # gerçek kart); ilk karesinde kısa ve kalın çizilen kehribar şişe klip içinde uzun bir bira şişesine döndü (30 Aralık, alz5c0g9, 0,05 ve 1,5. saniye). MERT_NESNE_METNI=0 kapatır.
 _BOYU = re.compile(r",?\s*\b(?:(?:about|roughly|nearly|almost) )?(?:as [\w-]+ as|the size of|no (?:bigger|larger) than)\b[^,.]*", re.I)
