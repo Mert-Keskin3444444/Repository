@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
-import { bacakKadraji, geriGelen, guvertede, hayvanEsyasi, hayvanKadraji, hayvaninAdi, ipliksiz, kamerasiz, kimyasalli, kirilanEsya, kisisiDusen, parcaPlani, sonukLamba, sorulupGorunmeyen, takiliCark, tarzKopyasiz, verilenParca, yananLamba, yanindaOlan, yansiyanIsik, yonsuzDuran } from "../video/telegram/mantik.js";
+import { bacakKadraji, geriGelen, guvertede, hayvanEsyasi, hayvanKadraji, hayvaninAdi, ipliksiz, kamerasiz, kimyasalli, kirilanEsya, kisisiDusen, kisitliKonu, parcaPlani, sonukLamba, sorulupGorunmeyen, takiliCark, tarzKopyasiz, verilenParca, yananLamba, yanindaOlan, yansiyanIsik, yonsuzDuran } from "../video/telegram/mantik.js";
 
 const KAYNAK = new URL("../video/telegram/cloudflare_worker.js", import.meta.url);
 const kopya = join(tmpdir(), `mantik_worker_${process.pid}.mjs`);
@@ -403,4 +403,9 @@ test("ışığın vurduğu kutu kendisi ışık saçmaz; fener, köz, göz, kris
   assert.equal(yaz("He smiles. The small white box glows softly in the warm light."), "He smiles. The small white box is lit by the warm light.");
   assert.equal(yaz("The stone tiles glow under the intense light."), "The stone tiles are lit by the intense light.");
   for (const x of ["The antique lantern glows softly in the dim light.", "The robot's amber eye glows in the low light.", "The crystal glows under the pale light.", "The amulet glows brightly.", "The heated iron glows in the dark."]) assert.equal(yaz(x), x);
+});
+
+test("içkili, kumarlı, sigaralı konu aday olamaz; benzeyen gündelik sözler kalır", () => {
+  for (const x of ["Osmanlı meyhanesinde hamal fıçıyı iki çırakla tutar.", "Kumarhanede son parasını koyan adam", "Sarhoş kaptan gemiyi kayalara sürer.", "Birasını döken garson", "ŞARAP mahzeninde kaybolan çocuk", "Sigarasını ormana atan sürücü"]) assert.ok(kisitliKonu(x), x);
+  for (const x of ["Kumaral kız esrarengiz kutuyu açar.", "2000 rakımda biraz su arayan dağcı", "Sigara böreği saran nine", "Şarap rengi yelkeni diken terzi", "Birader kardeşini kurtarır.", "Çocuk kumsalda fıçıyı iter.", "Rakibini kurtaran boksör"]) assert.ok(!kisitliKonu(x), x);
 });

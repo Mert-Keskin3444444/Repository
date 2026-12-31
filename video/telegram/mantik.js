@@ -16,6 +16,10 @@ const YENEN = /(?<!\p{L})(?:tencere|çorba|yeme[kğ](?!\p{L}*\s+(?:masa|oda|içi
 const KATAR = /(?<!\p{L})(?:kat(?:ar|ıp|tı|ıyor|arak|an|ılan|ılır|mak)|karıştır|ekle(?!m)|dök(?!ül)|damlat|serp|boşalt|içir|kaynat)/u;
 const ONLEYEN = /(?<!\p{L})(?:engelle|durdur|önle|uyar[ıaıd]|iç(?:il)?me(?:den|sin)|ye(?:n)?me(?:den|sin))/u;
 /** Kimyasalı yenen, içilen ya da ilaç olan şeye katan cümle; yoksa "". Katılmasını önleyen kahramanın konusu kalır. */
+// Editör, iki genç çırağın olduğu bir Osmanlı meyhanesini seçti: içki, kumar ve sigara çocukların da izlediği kanalda yayını kısıtlatır. Yalnız yapay zekânın
+// yazdığı adaylara bakılır, Mert'in yazdığı konu bu süzgeçten geçmez. "Esrarengiz", "kumaral", "rakım", "biraz", "sigara böreği", "şarap rengi" başka sözlerdir.
+const KISITLI = /(?<!\p{L})(?:meyhane|birahane|pavyon|kumar(?!al)|içki(?!n)|rakı(?!m)|viski|sarhoş|uyuşturucu|nargile|esrar(?!engiz|lı)|şarap(?!\s+reng)|sigara(?!\s+böre)|bira(?!z|der|ra))/u;
+export const kisitliKonu = (metin) => KISITLI.test(String(metin || "").toLocaleLowerCase("tr"));
 export function kimyasalli(metin) {
   return cumleler(kucuk(metin)).find((c) => {
     const kimyasal = c.match(ZEHIR) || (KATAR.test(c) && c.match(KATILAN));
@@ -266,4 +270,4 @@ const KISI_KOKLERI = ["iki(?=\\s)", "üç(?=\\s)", "köpe[kğ]", "kedi", "kurt(?
 /** Eski cümlede olup yenisinde olmayan ilk kişi ya da sayı; hepsi duruyorsa "". */
 export const kisisiDusen = (eski, yeni) => KISI_KOKLERI.map((r) => kucuk(eski).match(r)?.[0]).find((x, i) => x && !KISI_KOKLERI[i].test(kucuk(yeni))) || "";
 
-export const MANTIK_KURALLARI = [kimyasalli, ZEHIR, KATILAN, YENEN, KATAR, ONLEYEN, kirilanEsya, JSON.stringify(KIRAR.map(String)), ONARIR, BOZUK, PARCA, BASKASI, geriGelen, parcaPlani, RENK, MALZEME, KIRILMAZ, sorulupGorunmeyen, JSON.stringify(ISLER), MECAZ, ATAR, sonukLamba, SONUK, yananLamba, YAKAR, kamerasiz, KAMERALI, ipliksiz, DIKIS_IPLIGI, hayvanEsyasi, HAYVANIN, HAYVAN_ESYASI, hayvanKadraji, YERDEKI, YUKARIDA, ALCALDI, BEL_USTU, bacakKadraji, tarzKopyasiz, verilenParca, hayvaninAdi, yansiyanIsik, ISIK_VEREN, VURAN_ISIK, YAN_HAYVAN, ADSIZ_HAYVAN, PARCA_ADI, USTU, BAGLI, KULLANIR, yonsuzDuran, DURAN_YON, BACAK_ISI, BINEN, SUDA, guvertede, TEKNELI, TEKNE, GUVERTE, takiliCark, TAKILI, DONEN, yanindaOlan, UZAKTAKI, YAN_CANLILAR, CIFT_OLAY, YAN_INSAN, kisisiDusen].map(String);
+export const MANTIK_KURALLARI = [KISITLI, kimyasalli, ZEHIR, KATILAN, YENEN, KATAR, ONLEYEN, kirilanEsya, JSON.stringify(KIRAR.map(String)), ONARIR, BOZUK, PARCA, BASKASI, geriGelen, parcaPlani, RENK, MALZEME, KIRILMAZ, sorulupGorunmeyen, JSON.stringify(ISLER), MECAZ, ATAR, sonukLamba, SONUK, yananLamba, YAKAR, kamerasiz, KAMERALI, ipliksiz, DIKIS_IPLIGI, hayvanEsyasi, HAYVANIN, HAYVAN_ESYASI, hayvanKadraji, YERDEKI, YUKARIDA, ALCALDI, BEL_USTU, bacakKadraji, tarzKopyasiz, verilenParca, hayvaninAdi, yansiyanIsik, ISIK_VEREN, VURAN_ISIK, YAN_HAYVAN, ADSIZ_HAYVAN, PARCA_ADI, USTU, BAGLI, KULLANIR, yonsuzDuran, DURAN_YON, BACAK_ISI, BINEN, SUDA, guvertede, TEKNELI, TEKNE, GUVERTE, takiliCark, TAKILI, DONEN, yanindaOlan, UZAKTAKI, YAN_CANLILAR, CIFT_OLAY, YAN_INSAN, kisisiDusen].map(String);
