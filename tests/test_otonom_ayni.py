@@ -156,7 +156,7 @@ def test_cikan_montun_rengi_olay_cumlesinde_yazilir():
 # --- 31 Aralık 2026, b5t229ac: düşünülen kız sahnede, görülen el hiçbir karede, kayış üç sahnede üç biçimde ---
 BABA = "A man in his mid-forties, lean and weathered, short graying hair with a thin beard, wearing a faded charcoal work shirt with a bright green leather strap across his chest, and dark trousers."
 KIZ = "Second character: the Mira, 5-year-old girl with short brown hair, wearing a tiny red sweater and muddy shoes."
-KAYISLI = "a bright green leather strap running diagonally over the outside of his clothes from the left shoulder down to the right hip"
+KAYISLI = "a bright green leather strap running in one single diagonal line over the outside of his clothes from one shoulder down to the opposite hip"
 TAVAN = "A cramped attic room, wooden beams darkened by age."
 
 
@@ -198,12 +198,23 @@ def test_ikinci_kisi_cikinca_ucuncu_ikinci_olur():
 
 @pytest.mark.parametrize("is_, kalan", [
     ("He spots a small hand reaching through the broken beam gap. A close-up shot pushes in.",
-     "A small child's hand in the sleeve of a tiny red sweater reaches through the broken beam gap right in front of his face, and he looks straight at it. A close-up shot pushes in."),
-    ("He sees a hand waving above the crowd, then he runs.", "A hand waves above the crowd right in front of him, and he looks straight at it, then he runs."),      # kimin eli belli değil
-    ("He notices an old hand coming out of the dark as he turns.", "An old hand comes out of the dark right in front of him, and he looks straight at it as he turns.")])
+     "A small child's hand in the sleeve of a tiny red sweater reaches out toward him through the broken beam gap, its open fingers a hand's width from his face, and he has turned his head and looks at the hand. A close-up shot pushes in."),
+    ("He sees a hand waving above the crowd, then he runs.", "A hand waves above the crowd right in front of him, and he has turned his head and looks at the hand, then he runs."),      # kimin eli belli değil
+    ("He notices an old hand coming out of the dark as he turns.", "An old hand comes out of the dark right in front of him, and he has turned his head and looks at the hand as he turns.")])
 def test_gorulen_el_karede_yazilir(is_, kalan):
     f = a.sahne_hafizasi(baba((False, is_)))
     assert isi(f) == kalan and a.sahne_hafizasi(f) == f
+
+
+BALTA = "Key object: the axe, a heavy steel-head axe with a green wooden handle."
+
+
+@pytest.mark.parametrize("devami, esyali", [
+    ("The green strap on his axe glints. A close-up shot pushes in.", False),       # portresi verilen baltayı uzanan el tutuyordu
+    ("He grips the axe. A close-up shot pushes in.", True), ("The green strap on his axe glints. A wide shot of the attic.", True)])
+def test_yakin_planda_kullanilmayan_esya_uzanan_ele_gecmez(devami, esyali):
+    f = a.sahne_hafizasi(baba((False, f"{BALTA} He spots a small hand reaching through the gap. {devami}"), (False, f"{BALTA} He lifts the axe."))).split(" ||| ")
+    assert (BALTA in f[0]) == ("axe" in f[0]) == esyali and BALTA in f[1] and f[0].startswith(BABA.split(", wearing")[0]) and KAYISLI in f[0]
 
 
 @pytest.mark.parametrize("is_", ["He sees the hand of the clock moving to twelve.", "He sees his hand reaching for the rope.", "He notices a robot arm waving above the belt.", "He spots a small boat drifting."])
