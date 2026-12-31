@@ -2630,7 +2630,8 @@ const sozCiftleri = (x) => sirayla(x).map(kok).flatMap((k, i, d) => (i ? [[d[i -
 // Kapak (siki) izleyicinin ilk gördüğü iki üç sözcüktür: ipucunun sözcüğü bile orada sürprizi söyler ("KALBİMİ TAŞIYORUM").
 const finaliSoyler = (metin, kurgu, konu, siki = false) => {
   // Engel, amaç ve yanılgı izleyiciye zaten açıktır: "Uçuruma üç adım kaldı!" sırrı söylemez.
-  const bilinen = sozKokleri([konu, ...["kahraman", "amac", "engel", "yanilgi", "soru"].map((k) => kurgu?.[k] || "")].join(" "));
+  // "Genç basketbolcu Elif ve babası" (31 Aralık, 88. deneme): konuda ve amaçta geçmeyen ikinci kişi sürprizin kendisidir, adını açılış söylemez.
+  const bilinen = sozKokleri([konu, String(kurgu?.kahraman || "").split(/\s+(?:ve|ile)\s+|,/)[0], ...["amac", "engel", "yanilgi", "soru"].map((k) => kurgu?.[k] || "")].join(" "));
   const gizli = sozKokleri(kurgu?.final);
   const ipucu = sozKokleri(kurgu?.ipucu);
   const ortak = [...sozKokleri(metin)].filter((k) => gizli.has(k) && !bilinen.has(k));

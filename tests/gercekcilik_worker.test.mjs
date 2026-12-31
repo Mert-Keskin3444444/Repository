@@ -843,3 +843,14 @@ test("sopa savuran kahraman koşmaz; tarifteki sopa ana nesneyle aynıysa bir ke
   assert.match(yaz("He runs across the clay, swinging the rusted baseball bat").sahneler[0].prompt, /at running speed/);
   assert.match(yaz("He lowers the rusted baseball bat, shoulders dropping", `${ADAM}; he carries a canvas bag on his back`).metin, /he carries a canvas bag/);
 });
+
+test("konuda geçmeyen ikinci kişi finalin sürpriziyse açılış onu söylemez; konuda ya da amaçta geçiyorsa söyler", () => {
+  const SOZ = ["Herkes şampiyonluk beklerken, Elif sadece babasına verdiği sözü tutmaya çalışıyordu!", "Bu son saniye basketi, sadece bir kupa için miydi?", "O top, babasının son vasiyetini potaya ulaştırdı."];
+  const sizar = (konu, ek = {}) => {
+    const p = paket({ kurgu: { kahraman: "Genç basketbolcu Elif ve babası", amac: "Bir saniye kala basket atmak", engel: "Rakiplerin sert savunması", donus: "Derin bir nefes alır", final: "Elif babasının son isteğini yerine getiriyordu", ipucu: "Elif'in bileğindeki eski deri bileklik", yanilgi: "Elif şampiyonluk için oynuyor", soru: "Elif neden titriyor?", ...ek } });
+    return olc({ ...p, sahneler: p.sahneler.map((x, i) => ({ ...x, seslendirme: SOZ[i] })) }, "sinematik", konu).kusurlar.includes("finali önceden söyleyen söz");
+  };
+  assert.ok(sizar("Kadın basketbolcu son saniyede sayı atıyor"));
+  assert.ok(!sizar("Kadın basketbolcu babası için son saniyede sayı atıyor"));
+  assert.ok(!sizar("Kadın basketbolcu son saniyede sayı atıyor", { amac: "Babasına verdiği sözü tutmak" }));
+});
