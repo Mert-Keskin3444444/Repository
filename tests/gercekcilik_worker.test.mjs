@@ -1195,3 +1195,18 @@ test("aynı sahnede kendi işini yapan ikinci kişi ve asıl olay yüz çekimind
   for (const [x, k] of [["He stares at the ground. The fox watches from the distant ridge", TILKI], ["The elderly man stares at the wall, eyes wet", DEDE], ["He watches as his breath fogs in the cold air", null], ["He looks at the fox, eyes wide", TILKI]]) assert.match(orta(x, k), /Close-up of the face, 50mm lens/, x);
   assert.match(orta("He tightens the small bolts on the brass lamp", null, KAMERASIZ), /Close-up shot, eye-level, gentle push-in, the whole face and both hands in the frame/);
 });
+
+test("götürülen sürü ve taş yandan görünür, ayağın dibindeki iş bel üstünde kesilmez, dev eşya ve üçüncü kişi geniş çekim ister", () => {
+  const KOMSU = { ad: "the neighbor", tarif: "a middle-aged man, short grey hair, wearing a blue linen tunic and brown trousers" }, KIZ = { ad: "the second neighbor", tarif: "a young woman, braided auburn hair, wearing a green wool shawl and a tan skirt" };
+  const film = (ilk, { ikinci = null, ucuncu = null, sira = 0, kamera = "" } = {}) => olc({ ...paket({ dunya: "A dry open yard under a pale overcast sky. The stone pen stands on the left, the low wall stands on the right.", ikinci, ucuncu }), sahneler: ["He sits on the low wall, breathing slowly", "He stares at the horizon", "He sits down, shoulders sinking"].map((x, i) => ({ yer: "", ara: "", seslendirme: paket().sahneler[i].seslendirme, prompt: i === sira ? `${ilk}. The dust drifts in the light${kamera}` : `${x}. Medium wide shot, 50mm lens` })) }, "tarih", "Çoban sürüyü ağıla sokar").sahneler[sira].prompt;
+  for (const x of ["He herds the sheep from right to left toward the stone pen", "He pushes the stone block from right to left toward the path", "He leads the donkey along the low wall"]) assert.match(film(x), /Medium wide tracking shot from the side, moving beside him at walking speed/, x);
+  // Tek başına koşan ya da arabasını süren kahramanda önden çekim kalır.
+  assert.match(film("He runs from right to left toward the stone pen"), /Three-quarter front tracking shot showing the whole face/);
+  for (const x of ["He thrusts the shovel into the knee-deep snow", "Ankle-deep in the mud, he holds the wooden stake upright", "Shin-deep in the water, he places the flat stones one by one"]) for (const kamera of ["", ". Waist-up medium shot, 50mm lens"]) assert.match(film(x, { kamera }), /Medium wide shot/, x);
+  // Bele kadar suda bacak görünmez; ayak bileği çamurdayken yalnız bakan kahramanda çekim değişmez.
+  assert.match(film("He stands waist-deep in the dark water, gripping the rope", { kamera: ". Waist-up medium shot, 50mm lens" }), /Waist-up medium shot/);
+  assert.match(film("Ankle-deep in the mud, he stares at the sky", { kamera: ". Waist-up medium shot, 50mm lens" }), /Waist-up medium shot/);
+  assert.match(film("He turns the massive wooden wheel, the neighbor standing beside him", { ikinci: KOMSU, sira: 1, kamera: ". Close-up of the face, 50mm lens" }), /Medium wide shot, 50mm lens/);
+  assert.match(film("He grips the wooden box, the neighbor resting beside him, the second neighbor near them", { ikinci: KOMSU, ucuncu: KIZ, sira: 1, kamera: ". Close-up of the face, 50mm lens" }), /Medium wide shot, 50mm lens/);
+  assert.match(film("He grips the wooden box, the neighbor resting beside him", { ikinci: KOMSU, sira: 1, kamera: ". Close-up of the face, 50mm lens" }), /Waist-up medium shot, both faces in the frame, 50mm lens/);
+});
