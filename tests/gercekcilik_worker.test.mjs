@@ -10,8 +10,8 @@ import { TARZLAR } from "../video/telegram/tarz.js";
 
 const KAYNAK = new URL("../video/telegram/cloudflare_worker.js", import.meta.url);
 const kopya = join(tmpdir(), `gercekcilik_worker_${process.pid}.mjs`);
-writeFileSync(kopya, readFileSync(KAYNAK, "utf8").replace(/from "\.\//g, `from "${new URL("./", KAYNAK).href}`) + "\nexport { goruntuIstegi, konununAraci, paketDogrula };\n");
-const { goruntuIstegi, konununAraci, paketDogrula } = await import(pathToFileURL(kopya).href).finally(() => rmSync(kopya, { force: true }));
+writeFileSync(kopya, readFileSync(KAYNAK, "utf8").replace(/from "\.\//g, `from "${new URL("./", KAYNAK).href}`) + "\nexport { goruntuIstegi, konununAraci, paketDogrula, sesKusurlari };\n");
+const { goruntuIstegi, konununAraci, paketDogrula, sesKusurlari } = await import(pathToFileURL(kopya).href).finally(() => rmSync(kopya, { force: true }));
 
 const ADAM = "A lean man in his early forties with short dark hair, brown eyes, a vivid crimson wool scarf, a sand-colored linen coat, dark trousers and worn leather boots";
 const DUNYA = "Endless dunes of cracked ochre sand stretch under a blazing orange sky, a dry clay basin lies on the left, a weathered wooden crate stands on the right, midday heat haze";
@@ -1262,4 +1262,22 @@ test("kameraya gelen kuşsa kamera koşan kahramanınki olmaz (198. deneme, dün
   assert.match(kus, /the peregrine falcon large in the foreground and him behind it, both whole in the frame/);
   assert.doesNotMatch(kus, /running speed/);
   assert.match(yaz("He runs straight toward the camera, breathing hard. Dust rises behind him. The vast sky fills the background"), /moving back in front of him at running speed/);
+});
+
+test("akvaryumdaki fok evin içine çizilmez, tarifinde yüzmez, yakın çekim bütün bedeni istemez (186. deneme)", () => {
+  const EV = "Inside the small round cottage, wooden walls and a stone floor", FOK = "A plump, grey and dark spotted seal, with large black eyes, smooth wet skin, swimming through water or sliding on its belly with a thick neck.";
+  const p = paket({ karakter: FOK, dunya: "Interior of a rustic coastal cottage, wooden beams. The white bathtub lies on the left", ikinci: { ad: "the fisherman", tarif: "a man with grey stubble, wearing a yellow raincoat" } });
+  p.sahneler = [["Balıkçı, küvetin içindeki fok yavrusuna balık uzatır.", "The seal slides its belly across the wet tub. Medium wide shot, 35mm lens."], ["Hoover, büyük bir akvaryumun içinde ağır ağır süzülür.", "The seal swims slowly through the deep blue water of a large glass tank, eyes fixed on the surface. The seal's spots appear blurred through the thick glass. A close-up of the face, handheld shot."],
+    ["Hoover, akvaryumun camına burnunu dayar.", "The seal presses its nose against the cold glass, its mouth opening. The fisherman stands nearby. A waist-up medium shot."]].map(([olay, prompt]) => ({ olay, prompt, yer: EV, ara: "", seslendirme: "Fok balıkçının sesini taklit etti!" }));
+  const x = olc(p, "sinematik", "Balıkçının evinde büyüttüğü fok akvaryumda konuşuyor").sahneler.map((s) => s.prompt);
+  assert.match(x[0], /cottage/);
+  for (const y of x.slice(1)) { assert.match(y, /inside a large public aquarium/); assert.doesNotMatch(y, /cottage|bathtub/); }
+  for (const y of x) { assert.doesNotMatch(y, /sliding on its belly/); assert.doesNotMatch(y, /close-up[^.]*whole head and body/i); }
+});
+
+test("hiçbir şey söylemeyen 'dünya değişiyordu' sözü geri gönderilir, neyin değiştiğini söyleyen kalır (186. deneme)", () => {
+  const k = (...soz) => JSON.stringify(sesKusurlari(soz));
+  assert.match(k("Fok küvette oynuyordu.", "Balıkçı onu beslerken dünya değişiyordu!", "Sonra konuştu!"), /beylik/);
+  assert.match(k("Fok küvette oynuyordu.", "Fok büyüyünce her şey değişti mi?", "Sonra konuştu!"), /beylik/);
+  assert.doesNotMatch(k("Fok küvette oynuyordu.", "Fokun sesi bir gecede değişti!", "Sonra konuştu!"), /beylik/);
 });

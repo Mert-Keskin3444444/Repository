@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import "../video/telegram/cloudflare_worker.js";
-import { HAMLELER, sartliIsler } from "../video/telegram/konu.js";
+import { HAMLELER, sartliIsler, TOHUMLAR } from "../video/telegram/konu.js";
 import { GERCEK_OLAYLAR } from "../video/telegram/gercek.js";
 import { gercekHayvani, yontemBilgisi } from "../video/telegram/yontem.js";
 
@@ -197,4 +197,17 @@ test("gösteri, yolculuk ve doğadaki iş tanınır; oyuncak balon, salı günü
     ["okyanus ortasında sal", /kütük sayısı/], ["iglo yapan adam", /kar blok/], ["kızak çeken köpekler", /ikişerli/], ["deveye binen turist", /arka bacakları/], ["buzda balık tutan dede", /yuvarlak bir delik/], ["altın arayan adam", /sığ tavayı/], ["gizli geçit", /menteşeli/], ["kayıkla nehir geçen köylü", /sırtı dönük/], ["uçak pilotu", /gaz kolunda/],
   ]) assert.match(yontemBilgisi(konu), iz, konu);
   for (const konu of ["balon patlatan çocuk", "elindeki balonu uçuran kız", "balon balığı", "sabun köpüğü", "tulum giyen işçi", "sema isimli kız", "salı günü denizde", "sandalye tamir eden adam nehirde", "dalışa geçen kartal", "altın bilezik arayan nine", "savaş pilotu", "mum ışığında yemek"]) assert.equal(yontemBilgisi(konu), "", konu);
+});
+
+test("botun kendi yazdığı her konunun işi tarif edilir: her olay tek satır bulur, kişi ve yer satırı değiştirmez", () => {
+  const satir = (k) => yontemBilgisi(k);
+  for (const [kisiler, yerler, olaylar] of TOHUMLAR.slice(0, 1))
+    for (const [olay, nerede, ister = 0] of olaylar) {
+      const bulunan = new Set();
+      for (const y of nerede.split(" ")) for (const [ad, guc, degil = ""] of kisiler) if (guc >= ister && !degil.split(" ").includes(y)) bulunan.add(satir(`${ad} ${yerler[y]} ${olay}.`));
+      assert.equal(bulunan.size, 1, `${olay}: ${[...bulunan].map((x) => x.slice(0, 60)).join(" | ")}`);
+      assert.ok([...bulunan][0].length > 20, olay);
+    }
+  // Benzer sözler başka işe gitmez.
+  for (const [k, degil] of [["Postacı taş köprüden geçiyor", /çakıl/], ["Balıkçı iskelede buz gibi suya ip atıyor", /yuvarlak bir delik/], ["Kovalara su dolduran çocuk", /kovala/], ["Balonun peşinden koşan makinist", /ray/]]) assert.doesNotMatch(satir(k), degil, k);
 });
