@@ -497,7 +497,10 @@ test("elle yapılan işe yürüyüş yönü yazılmaz; yer değiştirenin, taş�
   assert.equal(yaz("He sands a rusted metal piece from right to left toward the workbench, his shoulders tensing."), "He sands a rusted metal piece, his shoulders tensing.");
   assert.equal(yaz("He hammers the glowing horseshoe from left to right toward the anvil."), "He hammers the glowing horseshoe.");
   assert.equal(yaz("She pulls a silver needle through the thick weave, leaning forward from left to right toward the stone house."), "She pulls a silver needle through the thick weave, leaning forward.");
+  assert.equal(yaz("He moves the silver needle through the inner layers of the torn blanket from right to left toward the wooden table."), "He moves the silver needle through the inner layers of the torn blanket.");
+  assert.equal(yaz("She draws the fine brush across the canvas from left to right toward the lamp, jaw set."), "She draws the fine brush across the canvas, jaw set.");
   for (const x of [
+    "He pushes the file cabinet from right to left toward the door.", "He pushes the needle aside and rushes from right to left toward the door.",
     "He runs from right to left toward the cracked arch, boots thudding.", "He sits in the kayak, paddling from left to right toward the falls.", "She kneels on the sled, sliding from left to right toward the frozen gate.",
     "He kneels and pushes the crate from right to left toward the ramp.", "He crouches behind the wall as the enemy patrol from left to right toward the gate.", "He hauls the thick rope from right to left toward the chest.", "He crouches low, crawling from left to right toward the door.", "She sews the sail. The boat drifts from left to right toward the pier.",
     "She sits on the galloping horse from left to right toward the hill.", "He sits on the cart from left to right toward the village.", "He sits tall in the saddle, trotting from left to right toward the gate.",
