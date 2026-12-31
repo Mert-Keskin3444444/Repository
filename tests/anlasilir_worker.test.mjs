@@ -1657,7 +1657,11 @@ test("olayda geçen hayvan kareye yeriyle girer; sesi, izi, kabı, heykeli ya da
   assert.match(y("Genç padişah atının üzerinde şehrin kapısından içeri girer.", "He enters the gate."), /He rides a strong horse [^.]*, the whole horse and the rider in the frame\./);
   assert.match(y("Gözlemci savanadaki çitaya bakarken gökyüzünde bir karaltı belirir.", "He lowers the binoculars."), /^He lowers the binoculars\. Far away on the open plain, a lean yellow cheetah [^.]* walks in profile, small in the distance, wide empty ground between him and the cheetah\. Rain falls\. Wide shot from the side, eye-level, gentle push-in, him large on the left, the small distant cheetah on the right\.$/);
   assert.match(y("Çoban uzaktaki kurda bakar.", "He grips his staff."), /Far away, a [^.]*wolf[^.]* walks in profile, small in the distance/);
-  assert.match(y("Çoban uzaktaki köyde köpeğine sarılır.", "He kneels."), /(?!.*Far away)/);
+  // 969 denetimi: suda yaşayan yüzer, uyuyan yatar, leylek durur; daldaki maymun, baykuş ve damdaki kedi uzak kuralına girmez.
+  assert.match(y("Kız uzaktaki balinayı izler.", "She stands on the shore.", {}, "A girl, ten years old"), /Far away, a [^.]*whale[^.]* swims at the surface, its curved back above the water, small in the distance, wide open water between her and the whale\./);
+  assert.match(y("Avcı uzaktaki uyuyan aslana bakar.", "He crouches."), /lion[^.]* lies asleep in profile, small in the distance/);
+  assert.match(y("Avcı savanadaki uyuyan aslana bakar.", "He crouches."), /Far away on the open plain, [^.]*lion[^.]* lies asleep in profile/);
+  for (const o of ["Çoban uzaktaki köyde köpeğine sarılır.", "Adam uzaktaki ağacın dalındaki maymunu izler.", "Adam uzaktaki baykuşa bakar.", "Kız uzaktaki çatıda duran kediye bakar.", "Adam uzaktaki uçan leyleği izler."]) assert.doesNotMatch(y(o, "He looks."), /Far away|walks in profile/, o);
   const dalar = (m, karakter = ADAM) => dalanKus({ karakter, sahneler: [{ olay: "", prompt: m }] }).sahneler[0].prompt;
   assert.equal(dalar("He looks up. The peregrine falcon dives straight toward the camera, wings tucked tightly."), "He looks up. The peregrine falcon dives straight toward the camera, wings tucked tightly, high on the left in front of him.");
   for (const m of ["The peregrine falcon dives straight toward the camera.", "He runs straight toward the camera.", "He looks up. The horse gallops toward the camera.", "He looks up. The owl flies toward the camera, on the right."]) assert.equal(dalar(m), m);
