@@ -2785,7 +2785,9 @@ def yalniz_ikinci(bas: str, ozel: str, ikinci: str) -> bool:
 def ikincinin_isi(bas: str, ozel: str, ikinci: str) -> bool:
     """Sahnenin olayını ikinci kişi mi yapıyor, kahraman hiç anılmıyor mu ("The rival lies on the slick track, clutching his knee.")."""
     adi, olay = re.sub(r"^(?:an?|the)\s+", "", re.split(r",|\b(?:is|with|has)\b", ikinci)[0].strip().rstrip("."), flags=re.I), olaylar(ozel)
-    if not adi or not olay or not re.match(rf"(?:[A-Z][a-z]+(?:ing|ed)?\b[^,]{{0,50}},\s+)?(?:the\s+)?{re.escape(adi)}\b(?!['’])", olay[0], re.I):
+    # "He halts abruptly, the assistant and son walking closely beside him": baştaki "He" kahramandır. Yardımcının işi sayılınca kahraman kendi yakın planından
+    # bütünüyle düştü, sahne "başka bir yer" diye yazıldı (31 Aralık, yaşlı arıcı).
+    if not adi or not olay or not re.match(rf"(?!(?:he|she|it|they|both)\b|(?:his|her|its)\b.*\b(?:him|her|it)\b)(?:[A-Z][a-z]+(?:ing|ed)?\b[^,]{{0,50}},\s+)?(?:the\s+)?{re.escape(adi)}\b(?!['’])", olay[0], re.I):
         return False
     kahraman = [rf"\b{re.escape(a)}\b" for a in {_ad(bas), *_ozel_ad(bas)} if a and a not in adi.lower().split()] + _genel_ad(bas, ikinci)
     kadin, erkek = (re.search(p, ikinci, re.I) for p in (r"\b(?:woman|girl|sister|mother|grandmother|wife|daughter|queen|princess|she|her)\b",
