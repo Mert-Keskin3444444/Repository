@@ -44,6 +44,7 @@ import otonom_renk as renk  # noqa: E402
 import otonom_yerel as yerel  # noqa: E402
 from otonom_ayni import giysi_hafizasi  # noqa: E402
 from otonom_acik import acik_hafizasi  # noqa: E402
+from otonom_islak import islak_hafizasi  # noqa: E402
 from otonom_kirik import kirik_hafizasi  # noqa: E402
 from otonom_netlik import cizilir, netlestir  # noqa: E402
 
@@ -914,6 +915,9 @@ def uret_video(is_id: str, prompt: str, seslendirme: str, sure: int, res: str, t
     if (giysili := giysi_hafizasi(prompt)) != prompt:
         prompt = giysili
         notlar.append("bir sahnede çıkan ya da verilen giysi sonraki sahnelerde de öyle kaldı")
+    if (islak := islak_hafizasi(prompt)) != prompt:
+        prompt = islak
+        notlar.append("ıslanan kişi kuruyana kadar ıslak çizildi")
     is_id = re.sub(r"\W", "", is_id) or str(int(time.time()))
     tohum = zlib.crc32(is_id.encode()) % 100000
     parca = max(1, min(6, -(-sure // int(PARCA_SN))))
