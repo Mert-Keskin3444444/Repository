@@ -89,7 +89,7 @@ def test_vurus_tek_ve_baskin_olmali():
 
 def test_soz_ve_ortam_sesi_vurus_sayilmaz():
     yollar = [*sorted((KOK / "video/anlaticilar").glob("*.wav"))[:4], *sorted((KOK / "video/ortam").glob("*.opus"))[:6], *(KOK / "video/ortam/ayak").glob("*.opus")]
-    assert len(yollar) == 14
+    assert len(yollar) == 15
     for yol in yollar:
         assert olay.vurus(mk.oku(str(yol))[:5 * SR], SR) is None, yol.name
 

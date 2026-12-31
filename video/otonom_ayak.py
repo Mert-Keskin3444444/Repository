@@ -21,7 +21,7 @@ YURUYUS_SN = 0.38                                   # yürüyen insanın adımla
 # Vuruşların görüntüdeki sallantıya kilidi (1: hepsi aynı evrede). Koşan adamın kendi sesi 0,92; aynı ses başka üç klipte 0,04, 0,10 ve
 # 0,62; 8 anlatıcının 240 parçasından 2640 denemede birkaç rastlantı
 UYUM = 0.8
-_YURU = (r"(?:walks?|strides?|marche?s?|paces?|strolls?|trudges?|hurries|hurry|wanders?|sprints?|jogs?|runs?)\b(?!\s+(?:the|an?|his|her|their)\s+(?:hand|finger|eye)s?\b)"
+_YURU = (r"(?:walks?|wades?|strides?|marche?s?|paces?|strolls?|trudges?|hurries|hurry|wanders?|sprints?|jogs?|runs?)\b(?!\s+(?:the|an?|his|her|their)\s+(?:hand|finger|eye)s?\b)"
          r"|steps?\s+(?:\w+ly\s+)?(?:across|along|through|down|up|towards?)\b"
          r"|(?:climbs?|ascends?|descends?)\b[^.,]*\b(?:stairs|steps|staircase|stairway)\b|(?:is|are|keeps?|starts?)\s+(?:\w+ly\s+)?(?:walking|striding|marching|trudging|pacing)\b")
 # Ayak sesi duyulmayan ya da başka duyulan yerler
@@ -44,6 +44,13 @@ _ALTINDA = re.compile(r"[^.;]*\b(?:under|beneath|around|against|on) (?:his|her|t
 _KARLI = re.compile(r"\b(?:snowy|snow-?covered|snowbound|snow-?capped|(?:deep|fresh|thick) snow|(?:covered|buried|blanketed) (?:in|with|by) (?:[\w-]+ )?snow)\b", re.I)
 _ICERI = re.compile(r"\b(?:inside|interior|indoors?|\w*room|hall|hallway|corridor|cabin|house|station hall|tunnel|stairwell|stairs|staircase|castle|church|museum|hospital|factory|warehouse)\b", re.I)
 _DOSEME = re.compile(r"\b([\w-]+)(?: [\w-]+)? (?:floors?|flooring|floorboards?)\b", re.I)
+# Ayak suya giriyor: bileğe ya da dize kadar su, su birikintisi, her adımda sıçrayan su. Daha derinde adım duyulmaz; çamurun ve buzun kaydı yok
+_ADIM = r"(?:steps?|footsteps?|footfalls?|strides?|feet|foot|shoes|boots|sneakers|soles|heels)"
+_SULU = re.compile(rf"\b(?:ankle|shin|calf|knee)[- ](?:deep|high) (?:in |into |through )?(?:the |a )?(?:[\w-]+ ){{0,3}}water\b|\bwater (?:\w+ )?(?:ankle|shin|calf|knee)[- ](?:deep|high)\b"
+                   rf"|\bwad(?:es?|ing) (?:\w+ly )?(?:through|across|into) (?:the |a )?(?:[\w-]+ ){{0,3}}(?:water|stream|river|brook|creek|shallows)\b"
+                   rf"|\b(?:through|across|into|in) (?:the |a |every )?(?:[\w-]+ ){{0,2}}puddles?\b|\bpuddles? splash\w*"
+                   rf"|\bsplash\w*\b[^.;]*\b(?:each|every|his|her|their|the) (?:[\w-]+ )?{_ADIM}\b|\b{_ADIM} (?:\w+ly )?splash\w*", re.I)
+_SUSUZ = re.compile(r"\b(?:thigh|hip|waist|chest|shoulder|neck)[- ](?:deep|high)\b|\bto (?:the|his|her|their) (?:thighs?|hips?|waist|chest|shoulders?|neck)\b|\b(?:mud\w*|ice|icy|frozen|snow\w*)\b|\b(?:rain\w*|drops?|droplets?|waves?|paint|blood|oil|ink|milk|butter) (?:[\w-]+ )?splash\w*", re.I)
 # Yürüse de ayağı yere basmayan kahraman
 _AYAKSIZ = re.compile(r"\b(?:serpent|snake|mermaid|merman|centaur|ghost|spectre|specter|hologram|fish tail|tail fin|hoo(?:f|ves|fed))\b(?! (?:tattoo|skin|print|pendant|ring|brooch|bracelet|necklace))", re.I)
 
@@ -57,6 +64,10 @@ def _bul(sozluk: dict[str, str], metin: str) -> tuple[str, str] | None:
 def zemin(eylem: str, yer: str) -> str | None:
     """Ayağın bastığı zemin: önce eylemin ilk cümlesi, sonra tamamı, sonra yerin tarifi. Malzeme sözü mekân adından önce gelir;
     eylemde yalnız adı geçen mekânın malzemesi yer tarifinden okunur ("runs down the pier" + "a narrow stone pier")."""
+    if _SULU.search(eylem) and not _SUSUZ.search(f"{eylem} {yer}"):
+        return "su"
+    if re.search(r"\bwad(?:es?|ing)\b", eylem, re.I):       # derin suda ayak yere vurmaz
+        return None
     if m := _ALTINDA.search(eylem):
         if _YOK.search(m[0]):
             return None
