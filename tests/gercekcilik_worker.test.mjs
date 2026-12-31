@@ -499,6 +499,11 @@ test("koşu kamerası yalnız koşanındır, sahipsiz gölge çizilmez, karın a
   for (const x of ["He darts between the grey trees", "He crosses the river", "He cuts through the deep drifts", "He crashes through the door", "He dives under the falling beam", "He storms down the corridor", "He follows the trail of blood", "He clutches the satchel, weaving between the cars", "He sits in the kayak, paddling through the rapids", "He looks back over his shoulder, legs pumping through the snow", "He holds the torch high and heads down the tunnel", "He grips the reins as the horse tears across the plain"]) assert.match(yaz(x).metin, /moving back in front of him at running speed/, x);
   for (const x of ["The camera keeps moving back in front of him at running speed", "The shot is moving back in front of him at running speed"]) assert.match(yaz(KAZAR, { kamera: `${x}, 35mm lens` }).metin, / The camera pushes in gently, 35mm lens\./, x);
   for (const x of ["He runs down the long slope, boots sliding in the snow", "Soaked, he sprints through the deep snow, legs driving", "He drives the old truck across the ice, leaning low", "He clutches the rope, jaw set. He runs toward the drifts"]) assert.match(yaz(x).metin, /moving back in front of him at running speed/, x);
+  // Kutuyu açanın, diz çökenin önünden yürüyüş hızıyla kaçılmaz; atta, salda, trende oturan ya da yürürken bir şey açan yol alır.
+  const YURUYUS = { kamera: "Three-quarter front tracking shot showing the whole face, moving back in front of him at walking speed" };
+  for (const x of ["He opens the small wooden box on the stone pedestal, his expression softening into realization", "He kneels in the deep snow, digging with both hands"]) assert.match(yaz(x, YURUYUS).metin, /whole face, gentle push-in\./, x);
+  for (const x of ["He opens the wooden door and steps into the hall", "He opens the umbrella as the crowd surges", "He opens his arms and heads for the finish line", "He sits on the horse, crossing the shallow river", "He sits on the wooden raft, both hands on the pole", "He looks at the folded map, brows tight", "He kneels, then crawls under the beam"]) assert.match(yaz(x, YURUYUS).metin, /moving back in front of him at walking speed/, x);
+  assert.match(yaz("He pulls the loaded sled along the ridge, legs driving", { kamera: YURUYUS.kamera.replace("walking", "pulling") }).metin, /in front of him at walking speed/);
   const GOLGE = `${KAZAR}. A single patch of dark shadow sits in the center`;
   assert.ok(!/shadow/.test(yaz(GOLGE).metin) && !/shadow/.test(yaz(`${KAZAR}. A dark shadow falls across the snowy slope`).metin));
   assert.match(yaz(GOLGE, { ses: "Üzerine düşen dev gölge kimindi, dağcı bilmiyordu!" }).metin, /dark shadow sits in the center/);
@@ -506,6 +511,20 @@ test("koşu kamerası yalnız koşanındır, sahipsiz gölge çizilmez, karın a
   const SU_ALTI = (x) => yaz(x).kusurlar.some((k) => /su altında geçiyor/.test(k));
   assert.ok(!SU_ALTI(`${KAZAR}. His eyes are fixed on a point beneath the surface`));
   assert.ok(SU_ALTI("He pushes the heavy stone aside beneath the surface, bubbles rising past his face") && SU_ALTI("He drags the rope under the water, arms straining"));
+});
+
+test("sahne sığmayınca filmin cevabını söyleyen gölge ve son hâl, doku cümlesinden önce kesilmez", () => {
+  const UZUN = "Interior of a vast ancient stone temple with towering cracked marble pillars, carved limestone walls and a wide floor of broken flagstones. The sealed chest lies on the left, the toppled stone slab stands on the right. Pale grey morning daylight falls through a collapsed section of the roof, fine limestone dust hanging in the air";
+  const EK = { dunya: UZUN, karakter: "A lean man in his early forties with short dark hair greying at the temples, a trimmed beard, brown eyes, tanned skin and a thin scar across the left eyebrow, wearing a crimson wool cloak over a padded brown leather tunic, a wide belt with a round iron buckle, dark grey trousers and worn knee-high leather boots", ikinci: { ad: "the second warrior", tarif: "A broad-shouldered woman in her thirties with long braided black hair, a dark green wool cloak over a brown leather breastplate, grey trousers and tall laced boots" }, nesne: { ad: "the sealed chest", tarif: "A knee-high oak chest bound with tarnished silver bands, a heavy iron clasp on the front and a polished bronze mirror fixed inside the lid" } };
+  const TOZ = "Tiny grains of pale limestone dust drift slowly down between the cracked marble pillars and settle on the broken flagstones around their boots", ISILTI = "Small glints of light bounce off the tarnished silver bands of the lid", BEZ = "A torn banner of faded ochre cloth sways gently above the broken flagstones beside the collapsed wall";
+  const yaz = (cumleler, ses) => olc({ ...paket(EK), sahneler: paket().sahneler.map((x, i) => (i === 2 ? { ...x, seslendirme: ses, prompt: `${cumleler.join(". ")}. Waist-up medium tracking shot, 35mm lens.` } : x)) }, "macera", "İki savaşçı tapınaktaki sandığı açar").sahneler[2].prompt;
+  const AYNA = ["He flings the lid of the sealed chest wide open, eyes brightening with sudden realization, shoulders dropping in relief", "The second warrior stands beside him, one hand on the cracked slab, watching the light", "The bright daylight hits the bronze mirror, casting the giant shadow onto the pillars", TOZ, BEZ, ISILTI];
+  const golgeli = yaz(AYNA, "Meğer o korkunç gölge, sandığın içindeki aynadan geliyordu!");
+  assert.ok(golgeli.length <= 1600 && golgeli.includes("casting the giant shadow onto the pillars") && !golgeli.includes(BEZ), golgeli);
+  assert.ok(!yaz(AYNA, "Meğer aradıkları şey, sandığın içindeki eski bir aynaydı!").includes("casting the giant shadow"));
+  const SON_HAL = "The old slab now rests across the gap, stopping the pale sand from leaking";
+  const sonHal = yaz([AYNA[0], AYNA[1], TOZ, BEZ, ISILTI, SON_HAL], "Taş artık zemindeki o büyük yarayı kapatıyor.");
+  assert.ok(sonHal.length <= 1600 && sonHal.includes(SON_HAL) && !sonHal.includes(BEZ), sonHal);
 });
 
 test("on dört yaşındaki çırak yetişkin çizilmez, onarılan uçurtma yırtık kalmaz, terasın balkonu ayrı yer sayılmaz", () => {
