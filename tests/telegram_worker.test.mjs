@@ -3182,6 +3182,10 @@ test("son videoların açılışı, son sözü ve başlığı hatırlanır; yaza
   assert.deepEqual([adayli.is.seslendirmeler[0], adayli.is.kusurlar, adayli.istek("Kusurlar: ")], [YENI, [], ""]);
   // Konunun kendi sözcükleri tekrar sayılmaz: dizinin kahramanı her bölümde aynıdır.
   assert.deepEqual((await uret({ ilk: BENZER }, null, [ESKI], "köyün çobanı")).is.kusurlar, []);
+  // "Bu adam neden ...?" iki video üst üste açılış olmaz: önceki de soruysa aynı kipteki düz aday öne geçer. Önceki düzse ya da adayın kipi başkaysa yazarın seçtiği kalır.
+  const SORU = "Ormandaki adam bu parlayan kapıya neden sırtını dönüyordu?", DUZ = "Kapı kapanırken adam ormana değil ışığa doğru koşuyordu!", ESKI_SORU = { ...ESKI, ilk: "Yaşlı değirmenci bu ağır kayığı neden kalaslarla çekiyordu?" };
+  assert.equal((await uret({ ilk: SORU, acilis_adaylari: [SORU, DUZ] }, null, [ESKI_SORU])).is.seslendirmeler[0], DUZ);
+  assert.equal((await uret({ ilk: SORU, acilis_adaylari: [SORU, "Kapı kapanırken adam ormana değil ışığa doğru koştu gitti!"] }, null, [ESKI_SORU])).is.seslendirmeler[0], SORU);
 });
 
 test("benzerlik düzeltmesi sağlam hikâyeyi bozmaz; ağır kusurun düzeltmesi benzediği için geri çevrilmez", async () => {
