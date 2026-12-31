@@ -3824,10 +3824,10 @@ def _giydikleri(tarif: str, yakin: bool, hepsi: bool = False) -> list[str]:
 _ETEKLI = r"\s+over\s+(?:an?|her|his)\s+(?:[\w-]+,?\s+){0,4}?(?:dress|gown|robe|skirt|kaftan|caftan)\b"
 
 
-def _etegiyle(tarif: str, giydikleri: list[str]) -> list[str]:
-    """Kişinin giysileri, altındaki uzun elbisesiyle; elbise ayrıca sayılıyorsa eklenmez."""
-    hepsi = ", ".join(giydikleri)
-    return [x + m[0] if (m := re.search(rf"(?<={re.escape(x)}){_ETEKLI}", tarif)) and m[0].split()[-1] not in hepsi else x for x in giydikleri]
+def _etegiyle(tarif: str, giydikleri: list[str], altiyla: bool = False) -> list[str]:
+    """Kişinin giysileri, altındaki uzun elbisesiyle; elbise ayrıca sayılıyorsa eklenmez. altiyla: yeleğin, önlüğün altındaki gömlek de yazılır (tek başına boydan portre)."""
+    hepsi, alti = ", ".join(giydikleri), _ETEKLI.replace("(?:dress|", "(?:t-shirt|shirt|blouse|sweater|turtleneck|tunic|dress|") if altiyla else _ETEKLI
+    return [x + m[0] if (m := re.search(rf"(?<={re.escape(x)}){alti}", tarif)) and m[0].split()[-1] not in hepsi else x for x in giydikleri]
 
 
 _KEL = re.compile(r"\b(?:(shaved|shaven|bald)\s+(?:head|scalp)|head\s+(?:is\s+)?(?:\w+ly\s+)?(shaved|bald)|(bald)(?!\s+(?:eagle|spot|patch|vulture|ibis))|(buzz) ?cut)\b", re.I)
@@ -4875,6 +4875,7 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
     import otonom_el
     import otonom_gercek
     import otonom_kimlik as kimlik
+    import otonom_yazi
     from otonom_acik import acik_sorulari
     from otonom_kirik import kirik_sorulari
     from otonom_netlik import dokmeden
@@ -5043,7 +5044,7 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
         durus = YUZER_DURUS if _uzuvsuz(bas, _YUZER) else DORT_AYAK_YAN if gercek_beden(bas) and _ad(bas) in _DOGRULAN and not _DIK_DURAN.search(_cumleler(bas)[0]) else "standing at a three-quarter angle" if gercek_beden(bas) else "facing the camera"        # karşıdan çizilen penguenin yüzü bozuktu
         portre = esya_yaz(YAN_PORTRE.format(_kisa_ad(bas), "seen at a three-quarter angle" if _esya_mi(bas) else durus), bas)
         # Giysinin adı yazılmayınca yağmurda ıslanan düz lacivert mayoya çizgi geldi, sonraki üç sahne de çizgili çıktı (29 Aralık)
-        if _insan(bas) and (giydigi := _etegiyle(bas, _giydikleri(bas, False, True))):
+        if _insan(bas) and (giydigi := _etegiyle(bas, _giydikleri(bas, False, True), True)):
             portre = portre.replace("the same colors and materials.", f"the same colors and materials: {_sirala(giydigi)}.")
         if _esya_mi(bas):           # tarif yazılmayınca kâğıt geminin kırmızı bayrağı portrede kayboldu
             portre = f"{portre} {_cumleler(bas)[0]}"
@@ -5055,6 +5056,7 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
     yuz_metin |= {("sahne", i): sahne_metni(i, y.values()) for i, y in enumerate(kisiler) if y} | {("yan", i): yan_metni(i, kisiler[i].values()) for i, y in enumerate(bakis) if y and kisiler[i]}
     yuz_metin |= {("onar", i, x): yuz_onarim_metni(x) for i, y in enumerate(kisiler) for x in y}
     yuz_metin |= {("montsuz", acik): montsuz_prompt(x, acik) for y in montu_yok for x, acik in y.items()}
+    yuz_metin |= {("yazisiz",): otonom_yazi.SILME} if denetci and os.environ.get("MERT_YAZI_SIL", "1") != "0" else {}
     # Sonrakiler çizilmiş karenin düzeltmesidir, görünümü o kareden alır
     metinler = ([cizim_dili(m, son) for m in [postlu(f"{DIZI_KIMLIK} {ana_metin}", bool(_insan(bas))) if referans else ana_metin,
                                               *map(sahne_metni, range(len(ozel))), *[p for _, p in ek.values()]]]
@@ -5092,6 +5094,27 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
 
     denet = Sureli(denetci, "modeller")(cihaz) if denetci else None
     denet = denet and Sureli(denet, "denetçi")
+    yazi_bul, silinen_yazi = None, [0, 0]
+    if denet and ("yazisiz",) in yuz_kod:
+        try:
+            yazi_bul = otonom_yazi.bulucu_yukle()
+        except Exception as exc:        # inmediyse kareler eskisi gibi kalır
+            print(f"[otonom_kareler] uydurma yazı aranmayacak: {type(exc).__name__}: {str(exc)[:160]}", flush=True)
+
+    def yazisiz(kare, metin: str, ad: str, tohumu: int):
+        """Kare, modelin kendiliğinden yazdığı harfler olmadan (otonom_yazi); yazı isteyen sahnede olduğu gibi."""
+        if not yazi_bul or otonom_yazi.istenir(metin):
+            return kare
+        try:
+            yeni, silindi, kalan = otonom_yazi.sil(kare, yazi_bul, lambda g: sor(g, otonom_yazi.SORULAR),
+                                                        lambda parca, j: rengi_koru(klein(yuz_kod["yazisiz",], *parca.size, tohumu + j, cihaz, [parca]), parca))
+        except Exception as exc:
+            print(f"[otonom_kareler] {ad}: uydurma yazı silinemedi: {type(exc).__name__}: {str(exc)[:160]}", flush=True)
+            return kare
+        if silindi or kalan:
+            silinen_yazi[:] = silinen_yazi[0] + silindi, silinen_yazi[1] + kalan
+            print(f"[otonom_kareler] {ad}: {silindi} uydurma yazı silindi{f', {kalan} kaldı' if kalan else ''}", flush=True)
+        return yeni
 
     def portre_ciz(kod, tarif: str, soru: list, ad: str, bakilan=None):
         """Tohum tariften: aynı kişi ve aynı nesne dizinin sonraki bölümünde de aynı çizilir. Kusuru geçtiği bütün sahnelere kopyalanır,
@@ -5228,6 +5251,10 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
     ek_gorsel = {tarif: sakli(eski_ek[tarif], f"{tur}_{n:02d}") if tarif in eski_ek else
                  portre_ciz(kod, tarif, ana_sorulari(tarif) if tur == "ikinci" else portre_sorulari(tarif), f"{tur}_{n:02d}")
                  for n, ((tarif, (tur, _)), kod) in enumerate(zip(ek.items(), kodlar[1 + len(ozel):]))}
+    for n, (tarif, (tur, _)) in enumerate(ek.items()):         # şişenin etiketindeki uydurma harfler referansla bütün sahnelere geçer
+        if tur != "ikinci" and tarif not in eski_ek and (temiz := yazisiz(ek_gorsel[tarif], tarif, f"{tur} görseli", tohum + 70 + n)) is not ek_gorsel[tarif]:
+            ek_gorsel[tarif] = temiz
+            temiz.save(os.path.join(klasor, f"{tur}_{n:02d}.png"))
     nesne_ref = [ek_gorsel[ana_esya]] if ana_esya else []
     kahraman = None
     if referans and not eski:
@@ -5268,6 +5295,7 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
             ana, en, bozuk = aday, puan, kusurlu
         if kusurlu is None:
             break
+    ana = ana if eski else yazisiz(ana, bas, "Ana kare", tohum + 80)
     ana_yol, bozuk_ana = os.path.join(klasor, "ana.png"), bozuk
     ana.save(ana_yol)
     montsuz: dict[tuple[str, str], object] = {}
@@ -5461,6 +5489,7 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
                 once = gercek.yuz
                 adaylar[sec] = gercek.yuzleri_ciz(adaylar[sec], yakin_yuzler(adaylar[sec], i)[otonom_gercek.YUZ_EN_COK:], tohum + 100 * i + 40, otonom_gercek.KALABALIK - otonom_gercek.YUZ_EN_COK)
                 videoda[1] += gercek.yuz - once
+        adaylar[sec] = yazisiz(adaylar[sec], f"{baslar[i]} {ozel[i]}", f"Sahne {i + 1}", tohum + 100 * i + 90)
         secilen = yuze_getir(adaylar[sec], i)        # sonraki sahneler kesilmemiş kareye bakar
         if kiyas:
             geri = "" if gecti and denet else kusurlar[sec] or "denetim"
@@ -5499,7 +5528,7 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
             "portreler": [{"tarif": t, "yol": os.path.join(klasor, f"{tur}_{n:02d}.png")} for n, (t, (tur, _)) in enumerate(ek.items())],
             "yanlar": {ad: os.path.join(klasor, f"yan_{ad}.png") for ad in yanlar} if len(yanlar) == 2 else {},
             "gercek": {**dict(zip(("kare", "yuz", "el", "supheli_el"), videoda)), "dustu": gercek.dustu} if gercek else {},
-            "gercek_hata": otonom_gercek.hata, "yargicsiz": yargicsiz, "sigmayan": len(sigmayan),
+            "gercek_hata": otonom_gercek.hata, "yargicsiz": yargicsiz, "sigmayan": len(sigmayan), "yazi": silinen_yazi,
             "son": son, "metinler": duz,        # klip yolu bitmiş videonun yüzünü ve bütün karesini bu sözlerle gerçek fotoğraf modelinden geçirir
             "kisiler": [[adlar[x] for x in y if x in yuzler] for y in kisiler],
             "gecmeyen": gecmeyen, "ana_gecmeyen": eski["ana_gecmeyen"] if eski else "" if bozuk_ana is None else sorular[0][bozuk_ana][0],
