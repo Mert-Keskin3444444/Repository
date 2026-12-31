@@ -1823,6 +1823,39 @@ def yatan_ikinci(ozel: str, ikinci: str) -> str:
     return ozel
 
 
+# "She sets a tiny brass gear into the open watch with a pair of tweezers": saati tutan el yazılmayınca model onu ya masaya koyup bir saat daha çizdi ya da
+# üçüncü bir ele tutturdu (31 Aralık, saatçi provası). İki elin işi ayrı yazılınca tek saat, iki el.
+_ALET = (r"(?:(?:an?|his|her|the)\s+)?(?:pair\s+of\s+)?(?:(?!(?:and|in|on|of)\b)[\w-]+\s+){0,3}?(?:tweezers|pliers|screwdriver|needle|(?:paint)?brush|knife|scalpel|file|chisel|tool|cloth|"
+         r"rag|awl|key|pen|quill|stylus)")
+_ELDE_ISLENEN = re.compile(r"\b(?:watch|locket|medallion|compass|ring|bracelet|necklace|brooch|pendant|amulet|music box|figurine|toy|puppet|doll|shoe|mask|cup|bowl|mug|egg|ornament|flute|"
+                           r"harmonica|camera|radio|phone|coin|seashell|shell)$", re.I)
+_ALETLE = [re.compile(rf"^(?P<kim>He|She|The\s[^,.;]{{2,40}}?)\s+(?P<is>(?:\w+ly\s+)?(?:{isler})(?:e?s)?{ne})\s+(?P<esya>(?:the|his|her)\s+[^,.;]{{2,35}}?)\s+(?P<alet>with\s+{_ALET})(?P<son>[.!]?|[,;].*)$", re.I)
+           for isler, ne in ((r"set|place|put|drop|fit|slide|slip|lower|insert|guide|return|fix|press", r"\s+(?:an?|the|one|another|his|her)\s+[^,.;]{2,45}?\s+(?:into|in|inside|onto|on)"),
+                             (r"repair|fix|mend|clean|polish|open|paint|carve|engrave|scrape|wipe|brush|adjust|scratch|sand|decorate", ""))]
+_YERI_BELLI = re.compile(r"\b(?:hands?|fingers?|hold\w*|grip\w*|clutch\w*|table|desk|bench|workbench|counter|lap|knees?|stand|vise|wall|floor|ground)\b", re.I)
+ELLER_KADRAJ = "Close-up, the face and both working hands, raised in front of the chest, fill the frame together and everything below them is outside the frame."
+_IKI_ELIN_ISI = re.compile(r"\bin one hand and\b[^.;]*\bin (?:his|her) other hand\b", re.I)
+
+
+def iki_elle(bas: str, ozel: str) -> str:
+    """Avuçta duran eşyaya aletle iş yapan kişinin iki eli: "She holds the open watch in one hand and sets a tiny brass gear into it with a pair of tweezers
+    in her other hand". Eşyanın durduğu yer ya da bir el zaten yazılıysa, kahraman insan değilse ya da tek kolluysa dokunulmaz."""
+    from otonom_denetci import _insan, adindan_cinsi
+
+    if _insan(bas) != 1 or any(x.search(bas) for x in _TEK_KOL):
+        return ozel
+
+    def yaz(c: str) -> str:
+        m = next((m for x in _ALETLE if (m := x.match(c))), None)
+        if not m or _YERI_BELLI.search(c) or not _ELDE_ISLENEN.search(m["esya"]):
+            return c
+        kim = m["kim"].lower()
+        cins = kim.split()[-1] if kim.split()[-1] in ("man", "boy", "woman", "girl") else adindan_cinsi(bas) if kim.split()[-1] in adlari(bas) else kim
+        onun = "his" if cins in ("he", "man", "boy") else "her" if cins in ("she", "woman", "girl") else ""
+        return f"{m['kim']} holds {m['esya']} in one hand and {m['is']} it {m['alet']} in {onun} other hand{m['son']}" if onun else c
+    return " ".join(map(yaz, _cumleler(ozel)))
+
+
 def alcak_olay(kahraman: str, ozel: str) -> str:
     """Hayvan kahramanın yere yakın ilerlediği ya da çömeldiği ilk olay, değilse ""."""
     olay = next(iter(olaylar(ozel)), "")
@@ -4003,6 +4036,7 @@ def sahne_promptu(bas: str, ozel: str, son: str, kimlik: str = KIMLIK, ikinci: s
     yakin, insan = "outside the frame" in olcek, bool(_insan(bas))
     if no == YAKIN_YUZ:
         ozel = on_plansiz(ozel, nesne)
+        olcek = ELLER_KADRAJ if _IKI_ELIN_ISI.search(ozel) else olcek
     ozel, arac = aractaki(bas, ozel, no, yakin)
     gizli = arac or (GIZLI_ALT.search(ozel) if no is not None and no >= TAM_BOY else None)
     if arac:
@@ -4565,6 +4599,7 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
     disarida = [bakilan_ikinci(b, o, "" if t or u else i) for b, o, t, i, u in zip(baslar, ozel, tek_ikinci, ikinciler, ucunculer)]
     ozel, ikinciler = [x or o for x, o in zip(disarida, ozel)], ["" if x else i for x, i in zip(disarida, ikinciler)]
     baslar = [" ".join([t[:1].upper() + t[1:], *(_dunya(_cumleler(b)))]) if t else b for b, t in zip(baslar, tek_ikinci)]
+    ozel = [iki_elle(b, o) for b, o in zip(baslar, ozel)]
     portreler, ikinciler = ikinciler, ["" if t else x for t, x in zip(tek_ikinci, ikinciler)]
     ucunculer = [u if i and not a else "" for u, i, a in zip(ucunculer, ikinciler, ayrinti)]
     for kisi in (ikinciler, ucunculer):
