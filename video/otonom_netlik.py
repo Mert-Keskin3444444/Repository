@@ -229,10 +229,26 @@ _BOYUNDA = re.compile(r"[,;]\s+(?:and\s+)?(an?)\s+(?:(?:single|lone|solitary)\s+
                       r"(?:(?:is|hangs|sits|rests)\s+)?(?:(?:\w+ly)\s+)?(?:wraps|wrapped|wound|tied|knotted|draped|loops|looped|slung)?\s*(?:\w+ly\s+)?(?:around|at|from|over)\s+(his|her)\s+(neck|shoulders|throat)(?=\s*[,.;|]|$)", re.I)
 
 
+# "; a single mustard yellow scarf provides a single vivid accent among the earthy tones" (Çanakkale provası), "; a single bright orange wool collar stands out against
+# the muted earth tones" (21:00 videosu, 31 Aralık): vurgu cümlesi yerine parçanın kendisi yazılır, aynı parça sıralamada varsa hiç yazılmaz.
+_VURGU = re.compile(r"[,;]\s+(?:and\s+)?(an?)\s+(?:(?:single|lone|solitary)\s+)?((?:(?!(?:and|with|of|in|on|that|which)\b)[\w-]+,?\s+){1,5}?)(?:that\s+|which\s+)?"
+                    r"(?:(?:provides?|adds?|offers?|gives?|creates?|forms?|makes?|brings?)\s+(?:an?|the|his|her)\s+"
+                    r"(?:(?!(?:and|with)\b)[\w-]+\s+){0,4}?(?:accent|contrast|pop|splash|touch|note|highlight|spot)\b|(?:stands?|pops)\s+out\b|(?:serves?|acts?)\s+as\b|contrasts?\b)[^,.;|]*", re.I)
+_BOYUN_ESYASI = re.compile(r"\b(?:scarf|shawl|bandana|neckerchief|kerchief)$", re.I)
+
+
 def renk_notu(metin: str) -> str:
     """"...; a single teal scarf wraps around his neck, the only color not found in nature." -> "..., and a teal scarf around his neck."."""
+    def vurgu(x: re.Match) -> str:
+        ad = x[2].strip()
+        if re.search(rf"\b{ad.split()[-1]}\b", x.string[:x.start()], re.I):
+            return ""               # "a linen shirt with an orange wool collar, ...; a single bright orange wool collar stands out ...": ikinci yaka çizdirir
+        kim = "her" if re.search(r"\b(?:\w*woman|girl|lady|she|her)\b", x.string[:x.start()], re.I) else "his"
+        return f", {'an' if ad[0].lower() in 'aeiou' else 'a'} {ad}{f' around {kim} neck' if _BOYUN_ESYASI.search(ad) else ''}"
+
     def yaz(m: re.Match) -> str:
-        c = _RENK_NOTU.sub("", m[0])
+        c = _VURGU.sub(vurgu, m[0]) if re.search(r"\bwearing\b", m[0]) else m[0]
+        c = _RENK_NOTU.sub("", c)
         return _BOYUNDA.sub(lambda x: f", {'an' if x[2][0].lower() in 'aeiou' else 'a'} {x[2]} around {x[3]} {x[4]}", c) if re.search(r"\bwearing\b", c) else c
     return _TARIF_CUMLESI.sub(yaz, metin)
 
@@ -596,9 +612,31 @@ def tam_boy(metin: str) -> str:
     return _ONDALIK_BOY.sub(lambda m: f"{round(float(f'{m[1]}.{m[2]}') * 100)}{'-' if '-' in m[3] else ' '}cm", metin)
 
 
+# "A man in his 50s with long wavy gray hair, a long gray beard, a dark red wool tunic ..., and weathered leather boots; a soft flat cap sits on his head" (Leonardo provası, 31 Aralık):
+# "wearing" yazmayınca giysiyi arayan bütün kurallar ve denetçinin giysi sorusu susuyordu. 147 filmin on birinde kişi böyle anlatılmış. Sözcük ilk giysinin önüne girer.
+_GIYECEK = (r"(?:tunic|shirt|t-shirt|blouse|sweater|jumper|hoodie|cardigan|pullover|jersey|vest|waistcoat|\w*coat|jacket|blazer|dress|gown|robe|kaftan|caftan|kimono|cloak|cape|toga|uniform|suit|overalls|"
+            r"dungarees|apron|pyjamas|pajamas|trousers|pants|jeans|skirt|shorts|breastplate|armou?r|tracksuit|cap|hat|beret|beanie|turban|headscarf|scarf|shawl|boots|shoes|sandals)")
+_GIYECEK_DEGIL = r"(?:and|with|of|in|on|under|over|holding|carrying|hair|beard|m(?:o)?ustache|stubble|eyes?|eyebrows|face|skin|nose|cheeks|freckles|bun|braids?|pigtails|ponytail|build|scars?|smile|wrinkles|glasses|an?|the)"
+_ILK_GIYECEK = re.compile(rf"([,;]\s+(?:and\s+)?|\s+(?:and|with)\s+)(?=(?:an?\s+|his\s+|her\s+)?(?:(?!{_GIYECEK_DEGIL}\b)[\w'’-]+,?\s+){{0,6}}?"
+                          rf"{_GIYECEK}\b(?!['’-]|\s+(?:racks?|hooks?|hangers?|buttons?|pockets?|collar|in\s+(?:his|her)\s+hands?)\b))", re.I)
+_GIYINMIS = re.compile(rf"\b(?:wear(?:s|ing)?|dressed|clad|naked|shirtless|bare-chested|carrying|holding)\b|\bin\s+(?:an?\s+|his\s+|her\s+|plain\s+)?(?:(?!(?:his|her|their|early|mid|late)\b)[\w-]+,?\s+){{0,6}}?{_GIYECEK}\b", re.I)
+_BASINDA = re.compile(r"[,;]\s+(?:and\s+)?(an?\s+(?:(?!(?:and|with|of|in|on)\b)[\w-]+,?\s+){0,4}?(?:cap|hat|beret|beanie|turban|hood|helmet|headscarf|crown|fez|bonnet))"
+                      r"\s+(?:sits|rests|perches|is)\s+(?:\w+ly\s+)?(?:up)?on\s+(his|her)\s+head(?=\s*[,.;|]|$)", re.I)
+
+
+def giyen(metin: str) -> str:
+    """"A man ... with long gray hair, a dark red wool tunic and leather boots; a flat cap sits on his head." -> "..., wearing a dark red wool tunic and leather boots, a flat cap on his head."."""
+    def yaz(m: re.Match) -> str:
+        c = _BASINDA.sub(r", \1 on \2 head", m[0])
+        if not _INSAN_SOZU.search(c) or _INSAN_DEGIL.search(c) or _GIYINMIS.search(c):
+            return c
+        return _ILK_GIYECEK.sub(lambda x: " wearing " if x[1].strip().lower() == "with" else ", wearing ", c, count=1)
+    return _TARIF_CUMLESI.sub(yaz, metin)
+
+
 def cizilir(metin: str) -> str:
     """Sahne metni, modelin yanlış çizdiği sözler düzeltilmiş: su halkası, hayvanın izi, genç kişiyi yaşlandıran sözler, montun altı, alt giysinin rengi, kuru havuz,
     gömlek yakası, sönük fener, tarifteki noktalı virgül, ışıkta uçuşan toz, iki kişinin yakın çekimi, kundaktaki bebeğin giysisi, ayakkabı ve rengi, hayvanın
-    boynuzu ve boynundaki çan, tarife geçen renk notu, kucağa alınan çocuğun hayvanı tutan eli, çeşmenin önünde diz çöken, ağır bir şeyi iten, virgüllü boy ölçüsü."""
-    metin = kundakli(sonuk_lamba(gomlek_yakasi(kuru_cukur(tozsuz(iki_yuz(virgullu(renk_notu(boynuzlu(takili_esya(havadaki_el(havuz_disinda(agir_is(tam_boy(metin))))))))))))))
+    boynuzu ve boynundaki çan, tarife geçen renk notu, kucağa alınan çocuğun hayvanı tutan eli, çeşmenin önünde diz çöken, ağır bir şeyi iten, noktalı boy ölçüsü, "wearing" yazmayan giysi sıralaması."""
+    metin = kundakli(sonuk_lamba(gomlek_yakasi(kuru_cukur(tozsuz(iki_yuz(virgullu(renk_notu(boynuzlu(takili_esya(havadaki_el(havuz_disinda(agir_is(giyen(tam_boy(metin)))))))))))))))
     return koyu_gri(ayak_renkli(ayakkabili(pantolonlu(genc_yuz(hayvan_izi(su_halkasi(metin)))))))
