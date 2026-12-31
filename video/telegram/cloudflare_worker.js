@@ -4104,7 +4104,7 @@ const KIRAN_OLAY = /^(?!.*(?:onar|yapıştır|birleştir)).*(?<!\p{L})(?:şişe|
 // Üç kişilik finalin kalıbı hep kucaklaşmaydı ve aynen kopyalanıyordu: sandıktan çıkan aynayı gören iki savaşçı kurda sarılıyor, bulunan tasma kadrajın
 // kenarında kalıyordu (31 Aralık, dokuz filmin dördü). Kucaklaşma yalnız final olayı onu anlatıyorsa istenir; yoksa kahraman finalin kendi işini yapar.
 // "Un çuvalına sarılarak onu durdurur" kucaklaşma değildir: sarılınan bir canlı olmalı ("torununa"; yalın "usta" öznedir).
-const KUCAKLASMA = /kavuş|bağrına bas|kollarını aç|el ele|elinden tut|ellerini tut/u, SARILAN = /((?:\p{L}+\s+){1,3})(?:sarıl(?!ı(?!r|yor|p))|kuca[kğ])/gu;
+const KUCAKLASMA = /kavuş|bağrına bas|kollarını aç|el ele|elinden tut|ellerini tut/u, SARILAN = /(?<!\p{L})((?:\p{L}+\s+){1,3})(?:sarıl(?!ı(?!r|yor|p))|kuca[kğ])/gu;
 const kucaklasir = (olay) => {
   const o = tekSatir(olay).toLocaleLowerCase("tr"), canli = (x) => (x.match(CANLI_SOZU)?.[0] || x) !== x || /^(?:birbir\p{L}*|ona|onlara|onları|onu|boyn\p{L}*)$/u.test(x) || HAYVAN_ADLARI.some(([tr]) => tr.test(x));
   return KUCAKLASMA.test(o) || [...o.matchAll(SARILAN)].some((m) => m[1].trim().split(/\s+/).slice(-2).some(canli));
