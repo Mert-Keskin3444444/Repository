@@ -251,7 +251,7 @@ def test_iceride_ates_net_firtina_boguk():
 
 def test_kayitlar_serbest_kaynakli_ve_kucuk():
     kat = json.loads((o.DIZIN / "katalog.json").read_text(encoding="utf-8"))
-    assert {k["tur"] for k in kat} == {*o._KELIME, "araba", "kent"}
+    assert {k["tur"] for k in kat} == {*o._KELIME, "araba", "kent", "ari"}
     for k in kat:
         assert k["lisans"] in o.LISANSLAR and (k["lisans"] == "CC0-1.0" or k["yukleyen"] and "publicdomain" in k["beyan"])      # docs/ses_kutuphanesi.md
         assert re.match(r"https://(opengameart\.org/content|archive\.org/details)/", k["kaynak_url"]) and k["ad"]
@@ -567,3 +567,58 @@ def test_eski_kentte_yuruyen_filmde_sokagin_sesi_kesilmez():
         "He kneels by the wall as a light wind moves Leyla's coat.",
         "He pushes the wooden door open and steps into the dark house.")]
     assert o.plan(p) == [[("kent", False, o.HAFIF_DB)], [("kent", False, o.HAFIF_DB)], []]
+
+
+@pytest.mark.parametrize("sahne,var", [
+    ("He lifts the lid and bees crawl over the honeycomb.", True), ("A low hum from inside the beehive.", True), ("The beehive buzzes on the grass.", True),
+    ("The workers move like busy bees.", False), ("She wears her hair in a beehive bun and hums a tune.", False), ("He opens the empty beehive.", False),
+    ("Dead bees lie on the floor.", False), ("The bees are gone.", False), ("The beehive stands by the fence.", False), ("A phone is buzzing on the table.", False),
+    ("A painting of three bees hangs there.", False), ("Bees hover outside the window.", False), ("A swarm of drones is buzzing over the city.", False)])
+def test_ari_yalniz_canli_kovanda_vizildar(sahne, var):
+    assert o._arili([o._DISARISI.sub(" ", sahne)]) == [var]
+
+
+def test_kovan_tasinirken_film_boyunca_vizildar():
+    """31 Aralık'ta yazılan "Arıcı" filmi: adam kovana sarılıp yürüyor, içinden vızıltı geliyor diye yazıyordu, hiç duyulmuyordu."""
+    k = "A 75-year-old man with short white hair, wearing a long charcoal linen tunic and brown leather boots."
+    yer = "The dusty farm path lies on the left, the old wooden barn stands on the right."
+    kovan = "Key object: the beehive, a wooden beehive with a small smoking hole."
+    p = [f"{k} {yer} {kovan} {e} Real live-action period film frame, natural film grain." for e in (
+        "He walks along the path, both of his arms wrapped around the beehive.",
+        "He pulls the beehive tighter against his chest. The rhythmic buzzing vibrates through the wooden edges.",
+        "He opens the lid, revealing a tiny grey bird chick nestled among the bees.")]
+    assert o.plan(p) == [[("kus", False, 0.0), ("ari", False, 0.0)]] * 3             # kuşların düzeyi değişmez, vızıltı eklenir
+    assert o.plan([x.replace("The dusty farm path", "At night, the farm path") for x in p]) == [[("gece", False, 0.0)]] * 3
+    assert not any("ari" in [a for a, _, _ in v] for v in o.plan([x.replace("He opens the lid", "Rain falls. He opens the lid") for x in p])[2:])
+
+
+@pytest.mark.parametrize("yer,icerde", [
+    ("Inside the narrow alley, wet walls.", False), ("Inside the dark city street", False), ("Inside the walled courtyard of the palace.", False),
+    ("Inside the courtyard house.", True), ("Inside the street cafe.", True), ("Inside the secret passage.", True), ("Inside the covered alley.", True), ("Inside a school hall.", True)])
+def test_sokagin_ici_acik_havadir(yer, icerde):
+    assert o._icerde(yer) == icerde
+
+
+def test_eski_kentte_gecide_giren_kahramanin_ardinda_meydanin_sesi_surer():
+    """yerel_73: avcı eski kentin meydanında koşuyor, tilkiyi dar geçitte buluyor. Kuş sesi yalnız ilk sahnede vardı."""
+    k = "A man in his late 40s, sturdy build, wearing a brown wool coat and heavy leather boots."
+    yer = "The historical city square with uneven cobblestone pavement. The narrow stone passage lies on the left, the ancient limestone walls stand on the right."
+    stil = "Real live-action drama film frame, 50mm lens."
+    p = [f"{k} {yer} He runs across the cobblestones toward the narrow passage. {stil}",
+         f"{k} Inside the narrow stone passage. He kneels beside the trapped fox. {stil}",
+         f"{k} {yer} He pulls the fox toward the light. The light catches the floating dust motes in the air, his scarf flying behind him. {stil}"]
+    assert o.plan(p) == [[("kent", False, o.HAFIF_DB)]] * 3
+    assert o.plan([p[0], p[1].replace("narrow stone passage", "secret passage"), p[2]])[1] == []
+    assert o.plan([x.replace("historical city square", "ruined ancient city square") for x in p]) == [[]] * 3            # yıkıntının sesi yok
+
+
+@pytest.mark.parametrize("yer,eylem,ses", [
+    ("A dusty neighborhood street with cracked asphalt and low brick walls.", "The pane shatters. Tiny glass fragments glisten on the ground.", "kent"),
+    ("The front yard of a small wooden house.", "A boy throws a ball to his sister.", "kent"),
+    ("A quiet residential street, two parked cars by the kerb.", "He walks home.", "kent"),
+    ("A quiet residential street, cars rushing past.", "He walks home.", None),
+    ("A quiet residential street at night.", "He walks home.", None),
+    ("A residential street in the city.", "He walks home.", "trafik"),
+    ("Interior of a suburban house.", "She sits by the window.", None)])
+def test_sakin_mahalle_sokagi_sessiz_kalmaz(yer, eylem, ses):
+    assert [a for a, _, _ in o.sahne_sesleri(yer, eylem)] == [ses] * bool(ses)
