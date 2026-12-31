@@ -801,3 +801,15 @@ test("gündüz açık havada kapanış karesinin fonu siyah olmaz; geceye, loş 
   assert.ok(/The barn stands in the background\. A single strand of white hair drifts near his temple/.test(kilise) && !/coarse hair/.test(kilise), kilise);
   for (const dunya of [`${CIFTLIK} at night, moonlit clouds`, "Interior of an old barn, wooden beams and dusty straw, a wooden table lies on the left, pale light through the cracks"]) assert.match(yaz(dunya), /remains dark and out of focus/, dunya);
 });
+
+test("üç sahnesi de aynı koridorda geçen film ana mekânındadır", () => {
+  // 82. yerel senaryo: gece bekçisi baştan sona koridorda, ortadaki sahne hastanenin duvarını kaybediyordu.
+  const HASTANE = "Interior of a derelict hospital, cracked white tiles on the floor, peeling pale green paint on the walls. The rusted metal bed frame lies on the left, the long dark corridor stands on the right. Night, cold grey atmosphere";
+  const YER = "Inside the long dark corridor, cracked white tiles";
+  const yaz = (yerler) => olc({ ...paket({ dunya: HASTANE }), sahneler: ["He walks quickly toward the dark end of the corridor, shoulders tight", "He crawls forward on the cold tiles, shoulders heaving", "He lowers the flashlight to the floor, shoulders dropping"]
+    .map((x, i) => ({ yer: yerler[i], ara: "", seslendirme: paket().sahneler[i].seslendirme, prompt: `${x}. Close-up of the face, 35mm lens` })) }, "korku", "Terk edilmiş hastanede gece bekçisi ses duyuyor");
+  const a = yaz([YER, YER, YER]);
+  assert.ok(a.sahneler.every((x) => /peeling pale green paint/.test(x.prompt)), a.metin);
+  assert.ok(!a.kusurlar.some((k) => /ana mekâna hiç dönmüyor/.test(k)), a.kusurlar.join());
+  assert.match(yaz(["", "Inside the tiled operating room", ""]).sahneler[1].prompt, /Inside the tiled operating room/);
+});
