@@ -44,6 +44,28 @@ def test_ortak_tarif_yoksa_ya_da_sahneler_ayniysa_ozel_kisim_bos_kalmaz():
     assert k.ortak_ayir(["tek"]) == ("", ["tek"], "")
 
 
+@pytest.mark.parametrize("cekim", ["Medium wide shot, eye-level, gentle push-in, her and the gull both whole in the frame.", "A low\u2011angle tracking shot from the side.",
+                                   "The camera slowly pushes in.", "Close-up of her hands.", "Waist-up medium shot, 85mm lens."])
+def test_uc_sahnede_ayni_yazilan_cekim_filmin_gorunumu_sayilmaz(cekim):
+    # 205. prova (31 Aralık): çekim cümlesi ana kareye ve portrelere girdi, kızın ana karesinde iki martı çıktı
+    stil = "Real live-action film frame shot on 35mm, motivated natural light, natural film grain."
+    b, o, s = k.ortak_ayir([f"A girl. A rocky coast. {olay} {cekim} {stil}" for olay in ("She kneels.", "She sits.", "She watches.")])
+    assert (b, s) == ("A girl. A rocky coast.", stil)
+    assert o == [f"She kneels. {cekim}", f"She sits. {cekim}", f"She watches. {cekim}"]
+
+
+def test_uc_sahnede_ayni_yazilan_kisi_cumlesi_portreye_girmez():
+    stil = "Real live-action film frame shot on 35mm, natural film grain."
+    b, o, s = k.ortak_ayir([f"A girl. A rocky coast. {olay} Soft light hits the side of her face. {stil}" for olay in ("She kneels.", "She sits.")])
+    assert s == stil and o == ["She kneels. Soft light hits the side of her face.", "She sits. Soft light hits the side of her face."]
+
+
+@pytest.mark.parametrize("stil", ["Shot on 35mm film, natural light.", "Premium wildlife documentary look, long telephoto lens.", "Photorealistic cinematic film still, anamorphic lens.",
+                                  "Real live-action 1980s film frame shot on vintage film stock.", "A close-up photograph look, soft light."])
+def test_filmin_gorunumu_cekim_sayilmaz(stil):
+    assert k.ortak_ayir([f"A girl. {olay} {stil}" for olay in ("She kneels.", "She sits.")])[2] == stil
+
+
 ODA, MERDIVEN = "Inside the small lantern room, tall windows", "Inside the stone stairwell"
 YERLI = [". ".join(x) + "." for x in ((KAHRAMAN, DUNYA, OZEL[0], STIL), (KAHRAMAN, MERDIVEN, OZEL[1], STIL), (KAHRAMAN, ODA, OZEL[2], STIL),
                                       (KAHRAMAN, DUNYA, "He runs", STIL), (KAHRAMAN, ODA, "He turns the lens", STIL))]
@@ -2787,6 +2809,8 @@ def test_oyuncak_boyu_esya_ana_kareye_konmaz(nesne, olay, tasinir):
     ("the bread dough, a round pale ball of dough", "She kneads the bread dough on the wooden table.", True), ("the thin white bandage, a cotton strip", "She is wrapping the thin white bandage around the wing.", True),
     ("the rusty metal box, a small box", "He hauls the rusty metal box upward from the mud.", True), ("the fishing net, a green net", "He mends the fishing net.", True),
     ("the rowing boat, a long blue boat", "He hauls the rowing boat onto the sand.", False), ("the oak table, a long table", "She polishes the oak table.", False),
+    ("the violin, a dark mahogany violin", "He plays a gentle lullaby, the violin tucked under his chin.", True), ("the oil lamp, a brass lamp", "The oil lamp is pressed against her chest.", True),
+    ("the oil lamp, a brass lamp", "The oil lamp is balanced on a wall.", False),
     ("the glass of water, a clear glass", "He leans toward the glass of water.", False), ("the iron stove, a small stove", "She wraps a shawl around the iron stove.", False)])
 def test_elde_islenen_esya_ana_kareye_konmaz(nesne, olay, tasinir):
     """Yoğrulan hamur ana karede arkadaki masada da durdu, ilk sahnede iki hamur çizildi (201. deneme)."""

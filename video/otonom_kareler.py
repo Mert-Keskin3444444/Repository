@@ -1142,9 +1142,15 @@ def olaylar(ozel: str) -> list[str]:
     return [c for c in _cumleler(ozel) if not BASKA_YER.match(c) and not KAMERA.search(_KAMERAYA.sub(" ", c))]
 
 
+# "Medium wide shot, eye-level, gentle push-in, her and the gull both whole in the frame": üç sahnede de aynı yazılan çekim filmin görünümü sanıldı, ana kareye,
+# martının portresine ve sargının ürün fotoğrafına girdi. Kızın ana karesinde iki martı çıktı, sahnede de ikisi kaldı (205. prova).
+_CEKIM_CUMLESI = re.compile(r"(?![^,.]*(?:\b(?:film|movie|documentary|photograph\w*|footage|animation|render\w*|cartoon|anime)\b|\blook(?=[,.]|$)|\bshot\s+(?:on|with|in)\s))"
+                            r"(?:(?:an?|the)\s+)?(?:\w+[ \-\u2011]){0,6}?(?:close-?ups?|shot|view)\b|(?:the\s+)?camera\s+(?:\w+ly\s+)?(?:is\s|[a-z]+s\b)", re.I)
+
+
 def ortak_ayir(sahneler: list[str]) -> tuple[str, list[str], str]:
     """(ortak baş, sahneye özel kısımlar, ortak son). Worker her sahnenin başına kahramanı ve dünyayı, sonuna görsel
-    stili birebir aynı cümlelerle koyar; ayrım bu yüzden metinden güvenle çıkar."""
+    stili birebir aynı cümlelerle koyar; ayrım bu yüzden metinden güvenle çıkar. Çekimi anlatan cümle hep sahnenindir."""
     c = [_cumleler(s) for s in sahneler]
     if len(c) < 2:
         return "", list(sahneler), ""
@@ -1155,7 +1161,10 @@ def ortak_ayir(sahneler: list[str]) -> tuple[str, list[str], str]:
     son = 0
     while son < en_az - bas and len({x[-1 - son] for x in c}) == 1:
         son += 1
-    return " ".join(c[0][:bas]), [" ".join(x[bas:len(x) - son]) for x in c], " ".join(c[0][len(c[0]) - son:])
+    sonlar = c[0][len(c[0]) - son:]
+    # "Soft light hits the side of her face" üç sahnede de yazılınca eşyanın ürün fotoğrafına kadın yüzü çağırır: kişiyi anan cümle de sahnenindir
+    cekim = [x for x in sonlar if _CEKIM_CUMLESI.match(x) or bas and re.search(r"\b(?:he|she|his|her|him|they|their|them)\b", x, re.I)]
+    return " ".join(c[0][:bas]), [" ".join(x[bas:len(x) - son] + cekim) for x in c], " ".join(x for x in sonlar if x not in cekim)
 
 
 def cogul(tarif: str) -> int:
@@ -3001,6 +3010,9 @@ _ACAR = r"(?:open|unfold|unroll)(?:s|ing)?"  # sandık, kutu açılınca yerinde
 # "She kneads the bread dough on the wooden table" (201. deneme, 1 Ocak): yoğrulan hamur ana karede arkadaki masada da durdu, ilk sahnede iki hamur çizildi. İki elle işlenen eşya elde tutulan gibidir.
 _ELDE_ISLER = (r"(?:(?:knead|mend|knit|braid|mold|mould|sew|stitch|embroider|fold|peel|whittle|weave|knot|untie|tie|polish|darn|crochet|carve|shape|shake|wrap|haul|hug|spread|play)(?:e?s)?|"
                r"(?:knead|mend|knitt|braid|mold|mould|sew|stitch|embroider|fold|peel|whittl|weav|knott|unty|ty|polish|darn|crochet|carv|shap|shak|wrapp|haul|hugg|spread|play)ing)")
+# "He plays a gentle lullaby, the violin tucked under his chin" (221. deneme): fiil eşyanın önünde değil, keman yine eldedir
+_ELINDE_DURUR = (r"(?:is\s+)?(?:tucked|held|cradled|clutched|gripped|clasped|pressed|balanced|nestled|squeezed)\s+(?:\w+ly\s+)?(?:under|in|against|between|on|at|to)\s+(?:his|her|their|both|one)\s+"
+                 r"(?:\w+\s+)?(?:chin|arms?|hands?|palms?|fingers?|fingertips|lap|chest|fists?|knees|teeth|lips|cheek|ear)\b")
 _ACILAN = {"umbrella", "parasol", "fan", "letter", "envelope", "note", "map", "scroll", "locket", "book", "diary", "notebook", "newspaper"}
 _GIYILI = re.compile(r"\b(?:around|on|over|across|in)\s+(?:his|her|its|their)\s+(?:neck|fingers?|wrists?|head|back|shoulders?|chest|waist|ears?|hair|feet)\b", re.I)
 # Elle tutulur ama yerinden oynamaz; büyük eşya da taşınmaz
@@ -3046,7 +3058,7 @@ def elde_tasinir(bas: str, ozel: list[str], nesne: str) -> bool:
     kendi = re.sub(rf"\b{re.escape(_adi(nesne) or '-')}[\s-]+(?={re.escape(_ad(bas) or '-')}\b)", "", " ".join(c for c in ortak if c not in dunya), flags=re.I)
     if not nesne or not bas or _gecer(nesne, kendi) or _sabit_esya(nesne) or _GIYILI.search(nesne) or re.search(r"\b(?:embedded|mounted|fixed|bolted|growing|carved)\s+(?:in|into|on|to|from)\b", nesne, re.I):
         return False
-    return _ele_alinir(nesne, ozel, f"(?:{_ELINE_ALIR}|{_ELDE_ISLER}{f'|{_ACAR}' if _adi(nesne) in _ACILAN else ''})")
+    return any(re.search(rf"\b{re.escape(_adi(nesne))}\s+{_ELINDE_DURUR}", o, re.I) for o in ozel) or _ele_alinir(nesne, ozel, f"(?:{_ELINE_ALIR}|{_ELDE_ISLER}{f'|{_ACAR}' if _adi(nesne) in _ACILAN else ''})")
 
 
 # "The hanging stone, ... dangling from the bridge's central arch": taşın portresi ipte asılı çizildi, onu eline alan adamın karelerinde ip ve
@@ -5001,7 +5013,8 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
              for j, m in enumerate(son_kare_metinleri(b, o, son, t))}
     # Montlu ana görsele bakılınca mont adamın üstünde kalıyordu (28 Aralık): montu çıkan kişinin görseli bir kez de montsuz çizilir, o sahneler ona bakar.
     # montu_yok[i]: {tarifi: montsuz tarifi}
-    montu_yok = [{} if a or kal or y else {x: acik for x, oteki in ((_tarifi(b), i), (i, _tarifi(b))) if x and (acik := montunu_al(x, oteki, o)) != x}
+    # Yakın planda tek başına görünen ikinci kişi için de: "The shepherd boy takes off his parka ... Medium shot" parkalı portresine bakıyordu.
+    montu_yok = [{} if a or kal else {x: acik for x, oteki in ([(y, "")] if y else [(_tarifi(b), i), (i, _tarifi(b))]) if x and (acik := montunu_al(x, oteki, o)) != x}
                  for a, kal, y, b, o, i in zip(ayrinti, kalabalik, tek_ikinci, baslar, ozel, ikinciler)]
     # Ana mekânın ilk sahnesi yeri karşıdan tanıtır, sonrakilerde kamera bir yana döner; aracın içinde başlayan film dönük başlar. Birkaç kişilik, melez ve minik kahraman denenmedi.
     dunyada = [not y for y in yerler]
@@ -5399,7 +5412,7 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
             continue
         adaylar, yandan, p, n, kusurlar, bozuk, islem = [], [], [], [], [], None, []
         montlar = {x: g for x, acik in montu_yok[i].items() if (g := montsuz_gorsel(x, acik)) is not None}
-        bakilan = ek_gorsel[tek_ikinci[i]] if tek_ikinci[i] else adresler.get(yerler[i]) or montlar.get(_tarifi(baslar[i]), ana)
+        bakilan = montlar.get(tek_ikinci[i], ek_gorsel[tek_ikinci[i]]) if tek_ikinci[i] else adresler.get(yerler[i]) or montlar.get(_tarifi(baslar[i]), ana)
         kisi_gorsel = ek_gorsel | {x: g for x, g in montlar.items() if x in ek_gorsel}
         oranlar = [(t, o(baslar[i], t)) for t, o in ((ikinciler[i], portre_orani), (ucunculer[i], portre_orani), (nesneler[i], esya_orani)) if t]
         referanslar = [bakilan] + [kucult(kisi_gorsel[t], o) if o < 1 and OLCEK_ACIK and not ayrinti[i] else kisi_gorsel[t] for t, o in oranlar]

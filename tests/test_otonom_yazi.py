@@ -51,6 +51,46 @@ def test_silinemeyen_yazida_kare_eskisi_gibi_kalir():
     assert y.sil(kare, _bul, lambda g: [0.9, 0.9], ciz) == (kare, 0, 1) and deneme == [0, 1]
 
 
+SATIRLAR = [(300, 600, 400, 630), (305, 640, 395, 652), (302, 658, 398, 670), (300, 680, 400, 696)]
+
+
+def test_alt_alta_satirlar_birlikte_silinir():
+    # İlaç etiketi (31 Aralık): satırlar tek tek silinince komşusu kutuya değiyor, dördün ikisi kalıyordu
+    kare, istenen = Image.new("RGB", (704, 1280), (220, 210, 190)), []
+    for x in SATIRLAR:
+        kare.paste((20, 20, 20), x)
+
+    def ciz(parca, j):
+        istenen.append(j)
+        return Image.new("RGB", parca.size, (220, 210, 190))
+
+    bul = lambda g: [x for x in SATIRLAR if g.getpixel(((x[0] + x[2]) // 2, (x[1] + x[3]) // 2))[0] < 100]  # noqa: E731
+    yeni, silinen, kalan = y.sil(kare, bul, lambda g: [0.9, 0.9], ciz)
+    assert (silinen, kalan, istenen, bul(yeni)) == (1, 0, [0], [])
+
+
+def test_yarisi_silinen_yazinin_artani_bir_kez_daha_cizdirilir():
+    kare, istenen = Image.new("RGB", (704, 1280), (220, 210, 190)), []
+    for x in SATIRLAR:
+        kare.paste((20, 20, 20), x)
+    bul = lambda g: [x for x in SATIRLAR if g.getpixel(((x[0] + x[2]) // 2, (x[1] + x[3]) // 2))[0] < 100]  # noqa: E731
+
+    def ciz(parca, j):
+        istenen.append(j)
+        g = Image.new("RGB", parca.size, (220, 210, 190))
+        if len(istenen) < 3:
+            g.paste((20, 20, 20), (0, int(parca.size[1] * 0.62), *parca.size))       # ilk iki denemede en alttaki satır durur
+        return g
+
+    yeni, silinen, kalan = y.sil(kare, bul, lambda g: [0.9, 0.9], ciz)
+    assert (silinen, kalan, bul(yeni)) == (1, 0, []) and istenen == [0, 1, 0]
+
+
+@pytest.mark.parametrize("kutular, sayi", [([(0, 0, 50, 10), (200, 0, 260, 10)], 2), ([(0, 0, 50, 10), (0, 60, 50, 70)], 2), ([(0, 0, 50, 10), (10, 15, 60, 25), (12, 30, 55, 40)], 1), ([], 0)])
+def test_obekle(kutular, sayi):
+    assert len(y.obekle(kutular)) == sayi
+
+
 def test_silinen_parca_yalniz_yazinin_ustune_konur_ve_rengi_cevresine_uyar():
     kare = _kare()
     kare.paste((200, 60, 60), (0, 0, 704, 500))
@@ -70,7 +110,7 @@ def test_cevresi_karenin_icinde_kalir(kutu):
 @pytest.mark.parametrize("metin, sonuc", [
     ("A sprinter wearing a red tank top with the number 7.", True), ("He writes on the blackboard.", True), ("A stone with an inscription.", True),
     ('A wooden sign that reads "BREAD".', True), ("An old fisherman beside a blue wooden boat.", False), ("She reads a letter by the window.", False),
-    ("A numb hand grips the rope.", False)])
+    ("A numb hand grips the rope.", False), ("A menu board hangs behind the counter.", True)])
 def test_yazinin_istendigi_sahne(metin, sonuc):
     assert y.istenir(metin) is sonuc
 

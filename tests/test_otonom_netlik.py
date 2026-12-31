@@ -11,7 +11,7 @@ sys.path[:0] = [str(KOK / "video"), str(KOK / "video/runpod")]
 
 import otonom_kareler as k  # noqa: E402
 import otonom_uretim as u  # noqa: E402
-from otonom_netlik import (agir_is, ayak_renkli, ayakkabili, boynuzlu, damlali_su, esli_giysi, dokmeden, DERIN, cizilir, elinde_kalir,  # noqa: E402
+from otonom_netlik import (agir_is, sargili_hayvan, ayak_renkli, ayakkabili, boynuzlu, damlali_su, esli_giysi, dokmeden, DERIN, cizilir, elinde_kalir,  # noqa: E402
                            genc_yuz, giyen, havadaki_el, havuz_disinda, hayvan_izi, hayvandan_sonra, hayvanla_yuz_yuze, iki_yuz, koyu_gri, kucakta_oturan, netlestir, pantolonlu, renk_notu, tirmanan,  # noqa: E402
                            su_halkasi, takili_esya, tam_boy, tozsuz, ustunde_duran, virgullu, yasiyla_anilan, yatan_kalir)
 
@@ -747,3 +747,14 @@ def test_birkac_damla_sut_suyu_sut_yapmaz(eski, yeni):
 def test_giysi_listesi_bag_sozunde_kesilmez(eski, yeni):
     """"Paired with worn brown leather sandals" portrede "paired" kalıyor, sandalet hiç yazılmıyordu (205. deneme)."""
     assert esli_giysi(eski) == (yeni or eski) and esli_giysi(esli_giysi(eski)) == esli_giysi(eski)
+
+
+@pytest.mark.parametrize("metin, sonuc", [
+    # 205. prova (31 Aralık): sarılı kanat ikinci sahnede sargısız çizildi
+    ("The gull tries to hobble forward with its bandaged wing.", "The gull tries to hobble forward with a wide band of white cotton bandage wrapped around its body and folded wing."),
+    ("She strokes the dog's bandaged paw.", "She strokes the dog's paw wrapped in a wide band of white cotton bandage."),
+    ("Its bandaged leg trembles.", "Its leg wrapped in a wide band of white cotton bandage trembles."),
+    ("He raises his bandaged hand.", None), ("The boy's bandaged knee is dusty.", None), ("The bandage lies on the table.", None)])
+def test_hayvanin_sargisi_yazilir(metin, sonuc):
+    assert sargili_hayvan(metin) == (sonuc or metin)
+    assert cizilir(f"A girl of ten in a yellow tunic. {metin} Medium shot.").count("bandage") == metin.count("bandage")
