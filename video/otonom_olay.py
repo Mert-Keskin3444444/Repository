@@ -1,4 +1,4 @@
-"""Olay sesi: çarpan kapı, düşen taş, çatlayan duvar, kırılan cam. Ayak sesi (otonom_ayak) düzenli tekrardan tanınır; bir kez olan
+"""Olay sesi: çarpan kapı, düşen taş, çatlayan duvar, kırılan cam, ahşaba inen balta ve örse inen çekiç. Ayak sesi (otonom_ayak) düzenli tekrardan tanınır; bir kez olan
 olayda o düzen yoktur, bu yüzden üç ayrı kanıt aynı ana denk gelmelidir:
 
 1. metin olayı ve malzemeyi açıkça söyler ("the door slams shut", "drops the stone"),
@@ -7,6 +7,9 @@ olayda o düzen yoktur, bu yüzden üç ayrı kanıt aynı ana denk gelmelidir:
 
 Dördüncü yol: ana eşya kırılınca sahne kırılma anını değil hemen sonrasını, yerdeki parçaları gösterir (otonom_kirik). Görüntüde aranacak an
 yoktur; ses kesmenin üstüne konur, izleyen kırılmayı duyar ve sonucunu görür (kirilma).
+
+Balta ve çekiç üst üste iner (otonom_hareket.vurulan). Orada aranan tek vuruş değil düzendir: sesteki keskin vuruşların neredeyse hepsi,
+görüntüdeki hareketin aniden durduğu anlara aynı farkla denk gelmelidir (kilit). Bir kez savrulup boşlukta kalan balta sessizdir.
 
 Biri eksikse ses konmaz: yanlış ses, sessizlikten kötüdür. Modelin kendi sesi videoya girmez, yerine gerçek kayıt konur
 (video/ortam/olay, kaynakları katalog.json'da). Yavaşça açılan kapının gıcırtısı bilerek yok: anı görüntüden okunamıyor."""
@@ -24,6 +27,9 @@ KAYIT_RMS = 0.1                     # kayıtların en güçlü 50 ms'si
 SOZ_DB, ARA_DB = -12.0, -5.0        # olayın, sözün etkin seviyesine göre düzeyi: söz sürerken / boşlukta
 TABAN_DB, FARK_DB = 20.0, 6.0       # vuruş sesin ortancasının bu kadar, öteki bütün vuruşların bu kadar üstünde olmalı
 YAKIN_SN = 0.15                     # sesteki vuruş ile görüntüdeki an arasındaki en büyük fark
+TEKRAR_TABAN_DB = 12.0              # üst üste inen vuruşlar sesin ortancasını da yükseltir: orada bu kadarı yeter
+KILIT = 0.79                        # beş vuruştan en çok biri görüntüyle tutmayabilir (gerçek demirci çekiminde 3/5 klip geçti, rastgele eşlenen ses ve görüntüde 2/120)
+TEKRAR_DB = -3.0                    # üst üste inen vuruş, tek olaydan bu kadar geride
 EN_AZ_HAREKET, EN_AZ_KAT = 4.0, 4.0     # görüntüdeki an: piksel farkı en az bu kadar değişmeli, klibin ortancasının da bu kadar katı olmalı
 
 _ZARF = r"(?:\s+(?:\w+ly|then|now|finally|at last))?"
@@ -60,6 +66,14 @@ _YOK = {"kapi": r"\b(?:metal|steel|iron|bronze|glass|stone|car|van|taxi|cab|truc
 _OLMADI = re.compile(r"\b(?:not|never|without|almost|nearly|about to|before|if|would|could|might|may|threatens?|barely|instead|refuses?|imagines?|remembers?)\b|n't\b", re.I)
 # otonom_kirik'in kırılma sahnesine yazdığı cümle; mermer, alçı ve yeşim için kayıt yok
 _KIRIK = re.compile(r"\bJagged shards of broken (?:[\w-]+ ){0,6}?(?:(glass|crystal|obsidian)|(ceramic|porcelain|china|clay|terracotta|earthenware|stoneware)) lie scattered\b")
+# Aletle üst üste vurulan ve kaydı olan malzeme: (cümledeki alet, vurulan şey). Ne vurulduğunu görüntünün metni hangi kuralla yazıyorsa ses de ondan okur
+_VURULAN = {
+    "odun": (r"\b(?:axe|hatchet|maul|adze|chops|chopping)\b", r"\b(?:wood\w*|firewood|timbers?|beams?|rafters?|joists?|logs?|trunks?|trees?|stumps?|planks?|boards?|posts?|branch(?:es)?|"
+             r"kindling|crates?|barricades?|doors?|doorframes?|shutters?|roots?|masts?|oaks?|pines?|floorboards?)$"),
+    "ors": (r"\b(?:(?:sledge)?hammers?|hammering)\b", r"\b(?:anvil|iron|steel|metal|blade|sword|horseshoe|ingot|billet|(?:iron|steel|metal|bronze|copper)\s+(?:bar|rod|plate|strip|sheet))$"),
+}
+_BASKA = {"odun": r"\b(?:metal|steel|iron|bronze|glass|stone|marble|concrete|ice|icy|frozen)\b", "ors": r"\b(?:wooden|wood|plastic|toy|rubber)\b"}
+_BOGUK = re.compile(r"\b(?:underwater|under the water|seabed|submerged|deep space|outer space|lunar|zero gravity)\b", re.I)
 _ANI = {"kapi": -1, "tas": -1, "catlak": 1, "cam": 1}       # görüntüde: -1 hareket durur, 1 hareket başlar
 
 
@@ -73,6 +87,18 @@ def olay(eylem: str) -> str | None:
     return None
 
 
+def vurulan(eylem: str) -> str | None:
+    """Sahnenin ilk cümlesinde aletle üst üste vurulan malzeme: "He swings the axe as he strikes the wooden beam" -> "odun"."""
+    import otonom_hareket
+
+    cumle = (otonom_hareket._cumleler(eylem) or [""])[0]
+    yer = otonom_hareket.vurulan(cumle)
+    if not yer or _OLMADI.search(cumle) or _BOGUK.search(eylem):
+        return None
+    return next((tur for tur, (alet, malzeme) in _VURULAN.items()
+                 if re.search(alet, cumle, re.I) and re.search(malzeme, yer, re.I) and not re.search(_BASKA[tur], yer, re.I)), None)
+
+
 def olaylar(parca_promptlari: list[str]) -> list[str | None]:
     """Parça başına olay. Yer tarifi dışarıda kalır: "a cracked wall stands behind" olay değildir."""
     import otonom_hareket
@@ -80,7 +106,7 @@ def olaylar(parca_promptlari: list[str]) -> list[str | None]:
     sahneler = list(dict.fromkeys(parca_promptlari))
     _, _, ozel, _, yerler = otonom_hareket.sahneleri_ayir(sahneler)
     kayitli = {k["tur"] for k in _katalog()}
-    bul = {s: olay(o[len(y):].strip()) for s, o, y in zip(sahneler, ozel, yerler)}
+    bul = {s: vurulan(o[len(y):].strip()) or olay(o[len(y):].strip()) for s, o, y in zip(sahneler, ozel, yerler)}
     return [bul[p] if bul[p] in kayitli else None for p in parca_promptlari]
 
 
@@ -123,15 +149,54 @@ def vurus(x: np.ndarray, sr: int) -> float | None:
     return (bas + int(np.argmax(e[bas:k + 1] >= 0.5 * e[k]))) / 100
 
 
+def vuruslar(x: np.ndarray, sr: int) -> list[float]:
+    """Sesteki keskin vuruşların anları: aniden başlar, hemen söner, düzeyleri birbirine yakındır. İkiden azsa ya da arada keskin
+    olmayan başka sesler varsa (söz, müzik) boş."""
+    h = sr // 100
+    e = np.abs(x[:len(x) // h * h]).reshape(-1, h).max(1) if len(x) >= h else np.zeros(0)
+    if not e.any():
+        return []
+    tepe = [k for k in range(1, len(e) - 1) if e[k] >= max(10 ** (TEKRAR_TABAN_DB / 20) * np.median(e), 0.25 * e.max()) and e[k] == e[max(0, k - 18):k + 19].max()]
+    keskin = [k for k in tepe if e[max(0, k - 8):max(1, k - 3)].max() <= 0.4 * e[k] and np.median(e[k + 8:k + 18] if k + 8 < len(e) else 0) <= 0.4 * e[k]]
+    if len(keskin) < max(2, 0.7 * len(tepe)):
+        return []
+    return [(max(0, k - 4) + int(np.argmax(e[max(0, k - 4):k + 1] >= 0.5 * e[k]))) / 100 for k in keskin]
+
+
+def duruslar(klip: str, fps: int = 24) -> list[float]:
+    """Görüntüde hareketin aniden durduğu bütün anlar: inen balta, örse değen çekiç."""
+    guc = _guc(klip, -1, fps, 2)
+    return [t / fps for t in range(len(guc)) if guc[t] >= max(EN_AZ_HAREKET, 2 * np.median(guc)) and guc[t] == guc[max(0, t - 4):t + 5].max()]
+
+
+def kilit(ses: list[float], goruntu: list[float]) -> float:
+    """Sesteki vuruşların görüntüdeki duruşlara aynı farkla (en çok 0,18 sn sonra: çekiç durur, sonra kalkar) denk gelen payı."""
+    if not ses or not goruntu:
+        return 0.0
+    fark = np.array(goruntu) - np.array(ses)[:, None]
+    return max(float((np.abs(fark - d).min(1) <= 0.08).mean()) for d in np.arange(-0.05, 0.19, 0.02))
+
+
 def anlar(klip: str, yon: int, fps: int = 24) -> list[float]:
-    """Görüntüde hareketin aniden durduğu (yon -1) ya da başladığı (yon 1) en belirgin iki an. Karenin 16 piksellik bölgelerinde,
-    anın öncesindeki ve sonrasındaki dörder kare farkı karşılaştırılır; yavaşça yatışan ya da baştan sona süren hareket sayılmaz."""
-    n, b = 4, 16
+    """Görüntüde hareketin aniden durduğu (yon -1) ya da başladığı (yon 1) en belirgin iki an."""
+    guc, out = _guc(klip, yon, fps, 4), []
+    for t in np.argsort(-guc):
+        if len(out) == 2 or guc[t] < max(EN_AZ_HAREKET, EN_AZ_KAT * np.median(guc)):
+            break
+        if all(abs(t - u) > 5 for u in out):
+            out.append(int(t))
+    return [t / fps for t in out]
+
+
+def _guc(klip: str, yon: int, fps: int, n: int) -> np.ndarray:
+    """Kare başına, hareketin aniden durma ya da başlama gücü. Karenin 16 piksellik bölgelerinde, anın öncesindeki ve sonrasındaki n'er
+    kare farkı karşılaştırılır; yavaşça yatışan ya da baştan sona süren hareket sayılmaz."""
+    b = 16
     ham = subprocess.run(["ffmpeg", "-v", "error", "-i", klip, "-vf", f"fps={fps},scale=144:144:flags=area,gblur=sigma=1", "-pix_fmt", "gray",
                           "-f", "rawvideo", "-"], capture_output=True, check=True).stdout
     kare = np.frombuffer(ham, np.uint8).reshape(-1, 144, 144).astype(np.float32)
     if len(kare) < 4 * n:
-        return []
+        return np.zeros(1)
     fark = np.abs(np.diff(kare, axis=0)).reshape(len(kare) - 1, 144 // b, b, 144 // b, b).mean((2, 4))
     top = np.cumsum(np.concatenate([np.zeros((1, *fark.shape[1:]), np.float32), fark]), 0)
     guc = np.zeros(len(kare))
@@ -140,13 +205,7 @@ def anlar(klip: str, yon: int, fps: int = 24) -> list[float]:
         if yon > 0:
             cok, az = az, cok
         guc[t] = np.sort((np.maximum(0, cok - az - 1) * (az < 0.6 * cok)).ravel())[-4:].mean()
-    out: list[int] = []
-    for t in np.argsort(-guc):
-        if len(out) == 2 or guc[t] < max(EN_AZ_HAREKET, EN_AZ_KAT * np.median(guc)):
-            break
-        if all(abs(t - u) > 5 for u in out):
-            out.append(int(t))
-    return [t / fps for t in out]
+    return guc
 
 
 def plan(parca_promptlari: list[str], klipler: list[str], uzatma: float, parca_sn: float, oku, klasor: str = "") -> tuple[list[tuple[float, str]], str]:
@@ -158,6 +217,13 @@ def plan(parca_promptlari: list[str], klipler: list[str], uzatma: float, parca_s
         notlar.append(f"{k[0] + 1}. sahne {k[1]} kesmede")
     for i, (tur, klip) in enumerate(zip(olaylar(parca_promptlari), klipler)):
         if not tur or not Path(klip + ".ses.wav").is_file():
+            continue
+        if tur in _VURULAN:
+            an = [t for t in vuruslar(*oku(klip + ".ses.wav")) if t < parca_sn - 0.1]
+            pay = kilit(an, duruslar(klip)) if len(an) > 1 else 0.0
+            if pay >= KILIT:
+                out += [((i * parca_sn + t) * uzatma, tur) for t in an]
+            notlar.append(f"{i + 1}. sahne {tur} " + (f"{len(an)} vuruş kilit {pay:.2f}" if pay >= KILIT else f"yok ({f'kilit {pay:.2f}' if len(an) > 1 else 'üst üste vuruş yok'})"))
             continue
         t = vurus(*oku(klip + ".ses.wav"))
         if t is None or t > parca_sn - 0.3:
@@ -173,7 +239,8 @@ def plan(parca_promptlari: list[str], klipler: list[str], uzatma: float, parca_s
 
 
 def iz(ses: np.ndarray, olay_: list[tuple[float, str]], sr: int, oku) -> np.ndarray:
-    """Mono olay katmanı [n, 1]. Kaydın vuruşu olayın anına gelir, öncesi (kapının savrulması, taşın ilk çıtırtısı) olduğu gibi kalır."""
+    """Mono olay katmanı [n, 1]. Kaydın vuruşu olayın anına gelir, öncesi (kapının savrulması, taşın ilk çıtırtısı) olduğu gibi kalır.
+    Üst üste inen vuruşun kaydında birkaç ayrı vuruş vardır ("vurus" listedir): sırayla çalınır, art arda iki vuruş aynı ses olmaz."""
     import sfx_miks as sm
     from otonom_ortam import LISANSLAR
 
@@ -181,11 +248,16 @@ def iz(ses: np.ndarray, olay_: list[tuple[float, str]], sr: int, oku) -> np.ndar
     aktif, cerceve = sm.konusma_zarfi(ses)
     ref = sm.rms(ses[:len(aktif) * cerceve].reshape(len(aktif), cerceve)[aktif]) if aktif.any() else 0.1
     kuru = np.zeros(n, np.float32)
-    for t, tur in olay_:
+    for no, (t, tur) in enumerate(olay_):
         if katalog[tur]["lisans"] not in LISANSLAR:
             raise ValueError(f"{tur}: lisans {katalog[tur]['lisans']}")
-        x = oku(str(DIZIN / katalog[tur]["dosya"]))
-        bas = int((t - katalog[tur]["vurus"]) * sr)
+        x, v = oku(str(DIZIN / katalog[tur]["dosya"])), katalog[tur]["vurus"]
+        if isinstance(v, list):
+            k = no % len(v)
+            on = min(v)                                 # her vuruşun önündeki pay, ilkininki kadar
+            x = x[int((v[k] - on) * sr):int((v[k + 1] - on) * sr) if k + 1 < len(v) else None] * np.float32(10 ** (TEKRAR_DB / 20))
+            v = on
+        bas = int((t - v) * sr)
         x = x[max(0, -bas):]
         bas = max(0, bas)
         kuru[bas:bas + len(x)] += x[:max(0, n - bas)]
