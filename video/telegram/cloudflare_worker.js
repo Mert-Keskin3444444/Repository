@@ -2624,7 +2624,7 @@ const ELDE_ISI = new RegExp(`${OZNEYLE}(?:(?:sews?|stitch(?:es)?|writes?|ties|un
 const GUC = /\b(?:weight|muscles|shoulders\s+(?:\w+ing)|(?:whole|entire)\s+body|all\s+(?:his|her|its|their)\s+(?:strength|might|force)|heavy|massive|huge|large|giant|enormous|towering|hand\s+over\s+hand|overhead|upward)\b/i;
 const USTTEN_IS = new RegExp(`${OZNEYLE}(?:strain|lean|brac|press|hold|grip|clutch|cling|twist|turn(?=s\\s+(?:the|a|his|her)\\b)|wrestl|reach(?=(?:es|ing)\\s+(?:out|up|into|for|towards?|through|across|over|forward)\\b)|embrac|cradl|struggl)\\w*\\b`, "i");
 // Kapı, uçurum, tekne, at gibi büyük şey kahramanla birlikte görünmelidir: bel üstü kadraj onu keser.
-const BUYUK_SEY = /\b(?:edge|ledge|cliff\w*|gorge|roof\w*|railing|ground|floor|bridge|gate|door\w*|pillars?|columns?|beams?|wall|boulder|slab|trees?|machine|car|taxi|truck|tractor|bicycle|motorcycle|boat|ship|deck|mast|horse|dog|wolf|bear|ladder|stairs?|steps?|nets?|ropes?|crowd|bench|bed|chest|barrel|crate|piano)\b(?!\s+(?:pocket|handle))/i;
+const BUYUK_SEY = /\b(?:edge|ledge|cliff\w*|gorge|roof\w*|railing|ground|floor|bridge|gate|door\w*|pillars?|columns?|beams?|wall|boulder|slab|trees?|machine|car|taxi|truck|tractor|bicycle|motorcycle|boat|ship|deck|mast|horse|dog|wolf|bear|ladder|stairs?|steps?|nets?|ropes?|crowd|bench|bed|(?<!\b(?:his|her|its|their|own|['’]s)\s)chest|barrel|crate|piano)\b(?!\s+(?:pocket|handle))/i;
 // "He tightens the bolts on the makeshift bicycle" (34. deneme) yüze sığmaz: elinin altındaki şey bisikletin kendisidir.
 const elIsi = (ilk) => ELDE_ISI.test(ilk) && !GUC.test(ilk) && !BUYUK_SEY.test(ilk);
 // "Pulls the knife back as the coils loosen, revealing the lamb", "He watches as the fire is pushed toward the main blaze" (46, 59. denemeler): olay açılan ya da bakılan şeydir, yüz çekiminde görünmez.
@@ -2632,7 +2632,7 @@ const OLAYA_BAKAN = /\breveal(?:s|ing)\b|\b(?:watch|look|star|gaz)\w*\s+(?:on\s+
 // Yazarın ya da kodun çekimini yüze indiren her yer aynı soruyu sorar: bu iş yüze sığar mı?
 const yuzeSigan = (metin) => {
   const ilk = cumlele(metin)[0] || "";
-  return !govdeIsi(metin) && !YARI_SUDA.test(metin) && !GIDEN.test(ilk) && !OLAYA_BAKAN.test(ilk) && (elIsi(ilk) || BAKIS_ISI.test(ilk) || YUZE_SIGAR.test(ilk) || (/\b(?:eyes|face|gaze|jaw|expression|smile|tears?|cheeks?)\b/i.test(ilk) && !(GUC.test(ilk) && BUYUK_SEY.test(ilk))) || ((USTTEN_IS.test(ilk) || YERINDE_KALAN.test(ilk)) && !BUYUK_SEY.test(ilk)));
+  return !govdeIsi(metin) && !YARI_SUDA.test(metin) && !GIDEN.test(ilk) && !OLAYA_BAKAN.test(ilk) && (elIsi(ilk) || BAKIS_ISI.test(ilk) || (YUZE_SIGAR.test(ilk) && !BUYUK_SEY.test(ilk)) || (/\b(?:eyes|face|gaze|jaw|expression|smile|tears?|cheeks?)\b/i.test(ilk) && !(GUC.test(ilk) && BUYUK_SEY.test(ilk))) || ((USTTEN_IS.test(ilk) || YERINDE_KALAN.test(ilk)) && !BUYUK_SEY.test(ilk)));
 };
 // "the whole face and both hands" çaydanlığa el çizdirir.
 const ELSIZ = /\b(?:teapot|kettle|lantern|lamp|clock|book|car|truck|train|boat|tree|balloon|cup|umbrella|pencil|broom)\b/i;

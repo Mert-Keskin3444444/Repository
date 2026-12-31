@@ -1206,6 +1206,9 @@ test("götürülen sürü ve taş yandan görünür, ayağın dibindeki iş bel 
   // Bele kadar suda bacak görünmez; ayak bileği çamurdayken yalnız bakan kahramanda çekim değişmez.
   assert.match(film("He stands waist-deep in the dark water, gripping the rope", { kamera: ". Waist-up medium shot, 50mm lens" }), /Waist-up medium shot/);
   assert.match(film("Ankle-deep in the mud, he stares at the sky", { kamera: ". Waist-up medium shot, 50mm lens" }), /Waist-up medium shot/);
+  // Devrilen büyük sandık yakın çekime sığmaz, göğse bastırılan fotoğraf sığar ("chest" iki ayrı şeydir).
+  assert.match(film("He strains against the lurching wooden chest, pulling the final knot tight", { sira: 1 }), /Medium wide shot/);
+  assert.match(film("He presses the old photograph against his chest, shoulders shaking", { sira: 1 }), /Close-up shot, eye-level, gentle push-in, the whole face and both hands in the frame/);
   assert.match(film("He turns the massive wooden wheel, the neighbor standing beside him", { ikinci: KOMSU, sira: 1, kamera: ". Close-up of the face, 50mm lens" }), /Medium wide shot, 50mm lens/);
   assert.match(film("He grips the wooden box, the neighbor resting beside him, the second neighbor near them", { ikinci: KOMSU, ucuncu: KIZ, sira: 1, kamera: ". Close-up of the face, 50mm lens" }), /Medium wide shot, 50mm lens/);
   assert.match(film("He grips the wooden box, the neighbor resting beside him", { ikinci: KOMSU, sira: 1, kamera: ". Close-up of the face, 50mm lens" }), /Waist-up medium shot, both faces in the frame, 50mm lens/);
