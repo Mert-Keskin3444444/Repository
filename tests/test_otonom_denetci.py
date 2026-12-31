@@ -1318,7 +1318,7 @@ She covers her mouth with her hand.|He is covered in mud.|His face is half hidde
 He stands in silhouette against the fire.|Her dark silhouette fills the doorway.|The silhouette of the man stands on the hill.|He takes cover behind the wall.|Covered in ash, he crawls out.|He lies buried in snow.|She pulls the covers up.
 The dust covers her hair.|A shot of the man from high above.|Seen from far above, he runs.|Years later, the man sits by the fire."""
 _ACIKTA = """Sparkling grains cover the sugar near his hands.|He leans on the hood of the taxi.|He slams the hood shut.|He climbs onto the truck's hood.|A hidden panel slides open.|A thin veil of mist swirls.
-The rushing water hides his legs.|The water hides its lower body.|A dark silhouette is in the foreground.|The city silhouette glows.|The dark silhouette of the train emerges from the mist.|The silhouette of a tall pine tree stands behind him.|Dim blue light filters from far above.|Rain drips from far above.
+The rushing water hides his legs.|The water hides its lower body.|A dark silhouette is in the foreground.|The city silhouette glows.|The dark silhouette of the train emerges from the mist.|The silhouette of a tall pine tree stands behind him.|She takes off her helmet and shakes her hair.|He checks the strap of the saddle blanket.|Dim blue light filters from far above.|Rain drips from far above.
 The iron bars are covered in frost.|He opens the canvas cover.|He covers the pot with a lid.|He buries the box in the sand.|Old tool marks cover the timber.|He closes the book cover.
 The map is hidden under the stone.|He buries his hands in his pockets.|Snow covers the street."""
 
@@ -1978,7 +1978,9 @@ KAHVE_PALTOLU = "A man of forty with short grey hair, wearing a brown coat. A qu
         "a hand-sized box", "an arm-long oar", "a man-long boat", "a man-high clock", "a hand-held lamp", "a hand-carved box", "a hand drill", "a voice recorder",
         "a newspaper with a photo of a ship", "a poster of a red racing car", "a statue-like vase")),
     "He knocks on the neighbor's door.", "He reads his father's letter.", "He turns the captain's wheel.", "He sits in the driver's seat.", "He closes the photo album.",
-    "He feeds the baby elephant.", "The guard dog barks at him.", "He takes the baby turtle to the sea."])
+    "He feeds the baby elephant.", "The guard dog barks at him.", "He takes the baby turtle to the sea.",
+    "He stops as the father's button, a small round polished brass button, falls from the mesh onto the sand.", "He puts on his late father's heavy wool coat.",
+    "The grandfather's old fishing net hangs on the wall.", "He opens his grandmother's sewing machine."])
 def test_olcu_sahipli_esya_ve_kisisiz_resim_baskasi_degildir(ozel):
     """Senaryo büyük eşyaya hep "arm-long", "man-high" yazar: o filmlerde kişi ve el sayısı hiç sorulmuyordu."""
     assert not d._baskasi(KAHVE_PALTOLU, ozel)
@@ -1990,7 +1992,7 @@ def test_olcu_sahipli_esya_ve_kisisiz_resim_baskasi_degildir(ozel):
     "He looks at a photo of Emily.", "He studies a portrait of an old sailor.", "He looks at the photo.", "He enters the baker's shop.", "He takes his son's hand.",
     "He hugs his father-in-law.", "He meets a mother-daughter pair.", "The neighbor opens the neighbor's door.", "He looks into the hand mirror.",
     "He hands his father's letter to the clerk.", "He lifts a crying baby.", "A guard sits by the door.", "He opens his son's door and sees him asleep.",
-    "He finds a soldier's helmet."])
+    "He finds a soldier's helmet.", "He wraps his daughter's scarf around her.", "He grips the father's hand.", "He hears his mother's voice."])
 def test_gercekten_baska_biri_olabilen_sahne_yine_sayilir(ozel):
     assert d._baskasi(KAHVE_PALTOLU, ozel)
 

@@ -24,7 +24,7 @@ VAR = "Are there painted or printed letters or words in this image?"
 KAGITTA = "Is there a clock face, a book, a newspaper, a map or a sheet of paper in this image?"
 SORULAR = [("yazi", VAR, True), ("yazi", KAGITTA, False)]
 # Yazının ya da rakamın istendiği sahne: formadaki numara, tahtaya yazılan söz
-_ISTENIR = re.compile(r"\b(?:numbers?|numbered|numerals?|digits?|initials|monogram|inscription|inscribed|engraved|graffiti|chalkboard|blackboard|whiteboard|calendar|keyboard|scoreboard|"
+_ISTENIR = re.compile(r"\b(?:menus?|menu ?boards?|numbers?|numbered|numerals?|digits?|initials|monogram|inscription|inscribed|engraved|graffiti|chalkboard|blackboard|whiteboard|calendar|keyboard|scoreboard|"
                       r"(?:that|which)\s+(?:reads?|says?)|reading\s+[\"“']|spell(?:s|ing)|the\s+words?|the\s+letters?\s+[A-Z]\b|lettering)\b", re.I)
 
 
@@ -93,16 +93,18 @@ def cevresi(kutu, w: int, h: int, kat: float = 3.0, en_az: int = 256) -> tuple[i
     return x, y, x + kenar, y + kenar
 
 
-def yerine_koy(kare, yeni, alan, kutu):
-    """Yeni parça yalnız yazının üstüne, kenarı yumuşatılarak konur. Rengi yazının hemen çevresindeki farka göre düzeltilir: bordada koyu bir dikdörtgen kalıyordu."""
+def yerine_koy(kare, yeni, alan, kutu, boy: int = 0):
+    """Yeni parça yalnız yazının üstüne, kenarı yumuşatılarak konur. Rengi yazının hemen çevresindeki farka göre düzeltilir: bordada koyu bir dikdörtgen kalıyordu.
+    boy: satırın yüksekliği; öbekte kenar ve çevre öbeğin değil satırın boyuyla ölçülür."""
     import numpy as np
     from PIL import Image, ImageDraw, ImageFilter
 
-    yumusak = max(2, (kutu[3] - kutu[1]) // 6)
+    boy = boy or kutu[3] - kutu[1]
+    yumusak = max(2, boy // 6)
     ic = tuple(v + e * yumusak for v, e in zip(kutu, (-1, -1, 1, 1)))
     ust = kare.copy()
     ust.paste(yeni.convert("RGB").resize((alan[2] - alan[0], alan[3] - alan[1]), Image.LANCZOS), alan[:2])
-    pay = max(4, (kutu[3] - kutu[1]) // 2)
+    pay = max(4, boy // 2)
     x0, y0, x1, y1 = max(alan[0], ic[0] - pay), max(alan[1], ic[1] - pay), min(alan[2], ic[2] + pay), min(alan[3], ic[3] + pay)
     eski, cizilen = (np.asarray(g.convert("RGB"), dtype="float32")[y0:y1, x0:x1] for g in (kare, ust))
     halka = np.ones(eski.shape[:2], bool)
@@ -120,22 +122,55 @@ def ortusur(a, b) -> bool:
     return min(a[2], b[2]) > max(a[0], b[0]) and min(a[3], b[3]) > max(a[1], b[1])
 
 
+def _yuz(kutular) -> int:
+    return sum((x[2] - x[0]) * (x[3] - x[1]) for x in kutular)
+
+
+def obekle(kutular) -> list[tuple[tuple[int, int, int, int], int, int]]:
+    """[(öbek kutusu, en uzun satırın boyu, satırların alanı)], büyükten küçüğe. Alt alta satırlar birlikte silinir: ilaç etiketinde satırlar tek tek silinince
+    komşusu kutuya değdiği için dört satırın ikisi kaldı (31 Aralık)."""
+    obekler = [[k] for k in kutular]
+    degisti = True
+    while degisti:
+        degisti = False
+        for i, a in enumerate(obekler):
+            for j in range(i + 1, len(obekler)):
+                if any(min(x[2], y[2]) - max(x[0], y[0]) >= 0.3 * min(x[2] - x[0], y[2] - y[0]) and max(x[1], y[1]) - min(x[3], y[3]) <= max(x[3] - x[1], y[3] - y[1])
+                       for x in a for y in obekler[j]):
+                    a += obekler.pop(j)
+                    degisti = True
+                    break
+            if degisti:
+                break
+    cikan = [((min(k[0] for k in o), min(k[1] for k in o), max(k[2] for k in o), max(k[3] for k in o)), max(k[3] - k[1] for k in o), _yuz(o)) for o in obekler]
+    return sorted(cikan, key=lambda o: -_yuz([o[0]]))
+
+
 def sil(kare, bul, sor, ciz) -> tuple[object, int, int]:
-    """(yazısı silinmiş kare, silinen, silinemeyen). sor(kırpık) SORULAR'ın puanlarını, ciz(parça, kaçıncı) parçanın yazısız hâlini verir."""
+    """(yazısı silinmiş kare, silinen, silinemeyen). sor(kırpık) SORULAR'ın puanlarını, ciz(parça, kaçıncı) parçanın yazısız hâlini verir.
+    Yarısından çoğu silinen öbeğin artanı bir kez daha çizdirilir."""
     from PIL import Image
 
     silinen = kalan = 0
-    for kutu in bul(kare)[:EN_COK]:
-        puan = sor(kare.crop(cevresi(kutu, *kare.size, 1.6, 64)).resize((YAKIN, YAKIN), Image.BICUBIC))
+    isler = [(o, False) for o in obekle(bul(kare))[:EN_COK]]
+    while isler:
+        (kutu, boy, yazi), ikinci = isler.pop(0)
+        puan = [1.0] if ikinci else sor(kare.crop(cevresi(kutu, *kare.size, 1.6, 64)).resize((YAKIN, YAKIN), Image.BICUBIC))
         if not puan or min(puan) < ESIK:
             continue
         alan = cevresi(kutu, *kare.size)
-        parca = kare.crop(alan).resize((PARCA, PARCA), Image.LANCZOS)
+        parca, iyi = kare.crop(alan).resize((PARCA, PARCA), Image.LANCZOS), None
         for j in range(2):
-            aday = yerine_koy(kare, ciz(parca, j), alan, kutu)
-            if not any(ortusur(kutu, x) for x in bul(aday)):
+            aday = yerine_koy(kare, ciz(parca, j), alan, kutu, boy)
+            artan = [x for x in bul(aday) if ortusur(kutu, x)]
+            if not artan:
                 kare, silinen = aday, silinen + 1
                 break
+            iyi = min(iyi or (yazi, None, []), (_yuz(artan), aday, artan), key=lambda x: x[0])
         else:
-            kalan += 1
+            if not ikinci and iyi[0] < yazi / 2:
+                kare = iyi[1]
+                isler[:0] = [(o, True) for o in obekle(iyi[2])]
+            else:
+                kalan += 1
     return kare, silinen, kalan

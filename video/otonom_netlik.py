@@ -890,14 +890,29 @@ def esli_giysi(metin: str) -> str:
     return _GIYIMLI.sub(liste, metin)
 
 
+# "The gull tries to hobble forward with its bandaged wing" (205. prova, 31 Aralık): ikinci sahnede kanat sargısız çizildi. "A wide band of white cotton bandage wrapped around its
+# body and folded wing" ile sargı göründü.
+_SARGILI = re.compile(r"\b(?P<ile>with\s+)?(?P<kim>its|the\s+(?!man|woman|boy|girl|child)[a-z]+['’]s)\s+(?:(?:small|little|tiny|injured|broken|hurt)\s+)?bandaged\s+(?P<uzuv>wing|paw|leg|foot|tail|ear|head|neck|body)\b", re.I)
+
+
+def sargili_hayvan(metin: str) -> str:
+    """Hayvanın "bandaged" denen yeri, sargının kendisi yazılarak anlatılır; insanın sarılı eli olduğu gibi kalır."""
+    def yaz(m: re.Match) -> str:
+        if m["ile"] and m["uzuv"].lower() == "wing":
+            return f"{m['ile']}a wide band of white cotton bandage wrapped around {m['kim']} body and folded wing"
+        return f"{m['ile'] or ''}{m['kim']} {m['uzuv']} wrapped in a wide band of white cotton bandage"
+
+    return _SARGILI.sub(yaz, metin)
+
+
 def cizilir(metin: str) -> str:
     """Sahne metni, modelin yanlış çizdiği sözler düzeltilmiş: su halkası, hayvanın izi, genç kişiyi yaşlandıran sözler, montun altı, alt giysinin rengi, kuru havuz, gömlek
     yakası, sönük fener, tarifteki noktalı virgül, ışıkta uçuşan toz, iki kişinin ve hayvanla yüz yüze gelenin yakın çekimi, kundaktaki bebeğin giysisi, ayakkabı ve
     rengi, hayvanın boynuzu ve boynundaki çan, tarife geçen renk notu, kucağa alınan çocuğun hayvanı tutan eli, çeşmenin önünde diz çöken, ağır bir şeyi iten, dik bir
     şeye tırmanan, noktalı boy ölçüsü, "wearing" yazmayan giysi sıralaması, yattığı yerden kalkmayan, elindeki eşyayı bırakmayan, kucağında bir şey olan kahraman,
-    yaşıyla anılan kahraman, hayvanın ardından anılan omuz ve atkı, masanın üstündeki eşyanın dünyadaki yeri, suya damlayan süt, "paired with" diye eklenen ayakkabı."""
+    yaşıyla anılan kahraman, hayvanın ardından anılan omuz ve atkı, masanın üstündeki eşyanın dünyadaki yeri, suya damlayan süt, "paired with" diye eklenen ayakkabı, hayvanın sargısı."""
     for kural in (tam_boy, giyen, esli_giysi, yasiyla_anilan, elinde_kalir, kucakta_oturan, yatan_kalir, agir_is, tirmanan, havuz_disinda, havadaki_el, takili_esya, boynuzlu,
                   renk_notu, virgullu, hayvanla_yuz_yuze, iki_yuz, tozsuz, kuru_cukur, gomlek_yakasi, sonuk_lamba, kundakli, su_halkasi, hayvan_izi, genc_yuz,
-                  pantolonlu, ayakkabili, ayak_renkli, koyu_gri, ustunde_duran, damlali_su, hayvandan_sonra):
+                  pantolonlu, ayakkabili, ayak_renkli, koyu_gri, ustunde_duran, damlali_su, hayvandan_sonra, sargili_hayvan):
         metin = kural(metin)
     return metin

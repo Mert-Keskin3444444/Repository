@@ -142,7 +142,7 @@ _SEYIN = (r"(?: [\w-]+){0,2} (?:city|town|skyline|village|trains?|locomotive|car
           r"minarets?|temple|ruins|factory|cranes?|mountains?|peaks?|hills?|ridge|cliffs?|trees?|forest|pines?|branch(?:es)?|machine|gate|fence)\b")
 _KISISI = r"(?:he|she|it|they|man|woman|boy|girl|child|faces?|heads?|hair|bod(?:y|ies)|chests?|shoulders?|coats?|jackets?|clothes|shirt|dress)"
 _GORUNMEZ = re.compile(r"\b(?:(?<!car )(?<!van )(?<!taxi )(?<!truck )(?<!['’]s )(?<!on the )(?<!onto the )(?<!against the )(?<!across the )(?<!off the )(?<!opens the )(?<!closes the )(?<!slams the )"
-                       r"hood(?!\s+of\b)|helmet|visor|mask|veil(?!s?\s+of\b)|blanket|towel|"
+                       r"hood(?!\s+of\b)|(?<!off his )(?<!off her )(?<!removes his )(?<!removes her )helmet|visor|mask|veil(?!s?\s+of\b)|(?<!saddle )(?<!horse )blanket|towel|"
                        rf"(?:cover|hid|bur)(?:s|es|ies|ed|ied|e|den|ing|ying)?\s+{_ORTULEN}|(?:takes?|taking|ducks? for|dives? for|runs? for) cover|(?:the|his|her) covers|"
                        rf"{_KISISI}\s+(?:(?:is|are|was|now|still|half|partly|partially|completely|fully|almost|remains?|stays?|stands?|sits?|lies)\s+){{0,3}}(?:covered|buried|hidden)|"
                        r"(?:covered|buried) (?:from head|head to|to (?:his|her|the) (?:neck|chin|chest))|(?:(?:he|she|it|they|man|woman|boy|girl|child)\s+(?:\w+ly\s+)?)hides?\s+(?:behind|under|beneath|in|inside|among|from)|"
@@ -295,6 +295,14 @@ _SAHIPLI = re.compile(
     r"(?:doors?|gates?|mailbox|seats?|wheel|cabins?|quarters|letters?|diary|journal|notebook|book|recipes?|rings?|watch|locket|necklace|shoes?|toys?|bikes?|bicycle|guitar|violin|"
     r"piano|toolbox|tools|chair|grave(?:stone)?|tomb(?:stone)?|name)|(?<!s)\s+(?:seats?|doors?|lockers?|signs?|poles?|albums?|frames?|quarters|lights?|badges?|radios?|flags?|crests?))\b"
     r"(?![^.]*\b(?:and|with|sees?|finds?|watch(?:es)?|wakes?|hugs?|kiss(?:es)?|greets?|meets?)\s+(?:him|her|them)\b)", re.I)
+# "The father's button falls from the mesh" (222. prova, 31 Aralık): babadan kalan düğme babayı göstermez. Elle sayılan eşyada yalnız yakınlar geçer; "the man's coat" yine sayılır.
+_YADIGAR = re.compile(
+    r"\b(?:his |her |the |an? )?(?:late |dead |lost |old |missing )?(?:(?:great-?)?grand(?:father|mother|pa|ma|dad)|father|mother|dad|mom|mum|husband|wife|son|daughter|brother|sister|uncle|aunt)['’]s\s+"
+    r"(?:(?!(?:and|in|on|of|by|to|as|is|was|has|with)\b)[\w-]+\s+){0,3}?(?:buttons?|coats?|overcoat|jackets?|sweater|cardigan|shirt|dress|gown|apron|scarf|shawl|gloves|hats?|caps?|boots|slippers|glasses|spectacles|"
+    r"handkerchief|medals?|cane|walking stick|pipe|lighter|compass|pocket ?knife|knife|razor|hammer|axe|saw|scissors|needle|thimble|sewing machine|typewriter|pens?|pencil|keys?|wallet|coins?|bag|suitcase|"
+    r"trunk|chest of drawers|box|tin|radio|cassette|records?|record player|camera|photo(?:graph)?s?|albums?|lamp|lantern|clock|flute|harmonica|accordion|drum|saz|oud|whistle|kite|nets?|fishing rod|oars?|"
+    r"rowboat|boat|cup|teacup|mug|bowl|comb|hairbrush|mirror|earrings?|bracelet|beads|rosary|helmet|uniform|flag|quilt|blanket|doll|ball)\b"
+    r"(?![^.]*\b(?:and|with|around|on|over|for|to|sees?|finds?|watch(?:es)?|wakes?|hugs?|kiss(?:es)?|greets?|meets?)\s+(?:him|her|them)\b)", re.I)
 _YAVRU = re.compile(r"\b(?:baby|guard|police|shepherd)\s+(\w+)", re.I)
 # "The front page has a photo of a ship": resimde kimse yok. İçinde kişi, özel ad ya da zamir geçen resim yine sayılır.
 _RESMI = re.compile(r"\b(?:photo\w*|paintings?|portraits?|posters?|murals?)\s+of\s+((?:(?!(?:and|as|while|with|on|in|at|from|that|which)\b)[\w'’-]+\s*){1,6})", re.I)
@@ -315,7 +323,7 @@ def _esyasiz(ozel: str) -> str:
     """Sahne metni, kimseyi göstermeyen sahipli eşyalar, kişisiz resimler ve kişi adına benzeyen eşya adları çıkarılmış."""
     ozel = _KISI_SANILAN.sub("thing", _RESMI.sub(lambda m: m[0] if _RESIMDEKI.search(m[1]) else "thing ", ozel))
     ozel = _SATRANC_TASI.sub("piece", ozel) if re.search(r"\bchess", ozel, re.I) else ozel
-    return _SAHIPLI.sub("the thing", ozel)
+    return _YADIGAR.sub("the thing", _SAHIPLI.sub("the thing", ozel))
 
 
 # "A stocky man with a grey crew cut", "a scout uniform", "a baby carrier", "a mirror-polished breastplate": ardından başka ad gelen söz eşyayı niteler. Yanında
