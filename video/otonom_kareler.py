@@ -956,6 +956,13 @@ IKISININ_KIMLIGI = " Both keep the same face, hair, age, body and clothes as the
 UC_KISILIK = "{} act in this shot, each only in their own clothes: {}, {} and {}."
 UC_KISI_SAY = "{} act in this shot: {}, {} and {}."
 IKI_KISI_VE_HAYVAN = "{} and one real living {} act in this shot, each person only in their own clothes: {} and {}."
+# Dede kayışı sıkar, torun eşeğin boynunu okşarken eşeğin başı dedenin önlüğünün arkasında kayboldu, bir denemede tek kulağı kaldı (31 Aralık, 15:00 provası).
+# Yanlarında yalnız yürüyen hayvana yazılmaz: metin sınırında yerin ve giysinin cümlesini düşürürdü.
+HAYVANIN_BASI = " The whole head of the {ad}, with both eyes and both ears, is in plain sight, in front of everyone's clothes."
+_BASI_GORUNMEZ = re.compile(r"\b(?:behind|away\s+from|hid(?:es?|ing|den)|cover\w*|bur(?:y|ies|ied|ying)|dig(?:s|ging)?|curl(?:s|ed)|sleep\w*|asleep|distan\w+|under(?:neath)?|inside|flies|flying|swims?|swimming)\b", re.I)
+_HAYVANLA_IS = (r"\b(?:strok|pet(?=s|t)|pat(?=s|t)|check|saddl|brush|comb|feed|bandag|wrap|treat|clean|wash|examin|inspect|touch|load|unload|harness|t[iy]|unt[iy]|fre|calm|sooth|help|lift|"
+                r"pull|push|shear|milk|kneel|crouch|lean|lead|hold|steady|steadi|hug|embrac)(?:t|p|m)?(?:es|s|ing)\s+(?:(?:up|against|beside|over|toward|around|by|next\s+to)\s+)?"
+                r"(?:the|his|her|their)\s+(?:[\w-]+\s+){0,2}?%s\b")
 # Olayın ana nesnesi: worker kullanıldığı her sahnede ikinci kişinin yerinde birebir aynı "Key object: the bank card, a ..." cümlesini
 # yazar. Tek görseli çizilip referans verilir; yalnız metinle aynı kart bir sahnede kimlik kartı, birinde banknot, birinde ışıklı
 # levha çizildi, referansla üç sahnede de aynı mavi kart çıktı (24 Aralık denemesi).
@@ -4310,6 +4317,11 @@ def sahne_promptu(bas: str, ozel: str, son: str, kimlik: str = KIMLIK, ikinci: s
         uzun, kisa = (x.replace(", wearing nothing of the main character", "") for x in (uzun, kisa))
     ucler = tuple(_ortusuz(x.format(tarif="{tarif}", **y)) for x in (UCUNCU_HAYVAN, KISA_UCUNCU_HAYVAN)) if (y := _ikinci_hayvan(ucuncu, son)) else (
         UCUNCU_MAKINE, KISA_UCUNCU_MAKINE) if makine_mi(ucuncu) else (UCUNCU_KIMLIK, KISA_UCUNCU)
+    if ucuncu and no not in (0, AYRINTI, YAKIN_YUZ) and not yakin and not _BASI_GORUNMEZ.search(olay := " ".join(olaylar(ozel))):
+        dort = [(i, y["ad"]) for i, y in enumerate((hayvan, _ikinci_hayvan(ucuncu, son))) if y and y["ortu"] == "fur" and re.search(_HAYVANLA_IS % re.escape(y["ad"].split()[-1]), olay, re.I)]
+        if len(dort) == 1:          # iki hayvandan hangisinin öne geçeceği belli değildir
+            ucler, (uzun, kisa) = (tuple(x + HAYVANIN_BASI.format(ad=dort[0][1]) for x in ucler), (uzun, kisa)) if dort[0][0] else (
+                ucler, (x + HAYVANIN_BASI.format(ad=dort[0][1]) for x in (uzun, kisa)))
     ek, kisa_ek, uclu_ek = (" ".join(x for x in (y, kollar, UCAN.format(ucan).strip() if ucan else "", YUZEN.format(yuzen) if yuzen else "",
                                       MERDIVEN.format(*yon, cikan) if cikan else "") if x)
                      for y in (ek_metni(uzun, NESNE_KIMLIK + boyu, YUZ_KIMLIK), ek_metni(kisa, KISA_NESNE + boyu, KISA_YUZ), ek_metni(kisa, KISA_NESNE + boyu, KISA_YUZ, giysileri_dusen)))

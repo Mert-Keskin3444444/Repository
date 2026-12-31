@@ -334,6 +334,8 @@ def test_kundaktaki_bebek_giyinik_cizilir(cumle, yeni):
     ("He lifts the clay jug and pours cold milk into a mug.", "He holds the clay jug by its handle in one hand and a mug in the other, his eyes on the mug."),
     ("She lifts the old copper teapot and slowly pours the steaming tea into two small glass cups.", "She holds the old copper teapot by its handle above two small glass cups, her eyes on the cups. The teapot has only one spout."),
     ("He tilts the clay jug, pouring cold milk into the wooden bowl on the table.", "He holds the clay jug by its handle above the wooden bowl on the table, his eyes on the bowl."),
+    ("He pours water from the jug into a wooden bowl held by the granddaughter, and the donkey drinks from the bowl.",
+     "He holds the jug by its handle above a wooden bowl held by the granddaughter, his eyes on the bowl, and the donkey drinks from the bowl."),
     ("The smith pours the molten bronze from the crucible into the stone mould.", "The smith holds the crucible of molten bronze above the stone mould."),
     ("He pours hot soup into the bowl from the steel pot, steam rising.", "He holds the steel pot by its handle above the bowl, his eyes on the bowl, steam rising."),
     ("A tin cup stands on the windowsill. He pours water from the kettle into the cup.", "A tin cup stands on the windowsill. He holds the kettle by its handle above the cup, his eyes on the cup. The kettle has only one spout."),

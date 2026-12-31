@@ -369,7 +369,7 @@ def dokmeden(olay: str) -> str:
             return m[0]
         bas = eldeki.start() if bitisik and (not kaynak or ad in eldeki[0].lower().split()) else d.start()
         kuyruk = d["kalan"][max(hedef.end(), kaynak.end() if kaynak else 0):]
-        yeri = re.match(r"(?:\s+(?:on|in|at|near|beside|under)\s+(?:(?!\b(?:while|as|and|with)\b)[^,])+(?=,|$|\s(?:while|as|and|with)\b))?", kuyruk, re.I)[0].rstrip()
+        yeri = re.match(r"(?:\s+(?:on|in|at|near|beside|under|held\s+(?:by|in))\s+(?:(?!\b(?:while|as|and|with)\b)[^,])+(?=,|$|\s(?:while|as|and|with)\b))?", kuyruk, re.I)[0].rstrip()
         kabi = re.sub(r"^(?:from|out\s+of|picks\s+up|\w+)\s+", "", kap[0], flags=re.I)
         neye, cogul = hedef[0].split(None, 1)[1], bardak.endswith("s") and not bardak.endswith("ss")
         iye = {"he": "his", "she": "her"}.get(x.split()[0].lower())
