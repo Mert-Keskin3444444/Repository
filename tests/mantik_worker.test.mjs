@@ -497,7 +497,10 @@ test("elle yapılan işe yürüyüş yönü yazılmaz; yer değiştirenin, taş�
   assert.equal(yaz("He sands a rusted metal piece from right to left toward the workbench, his shoulders tensing."), "He sands a rusted metal piece, his shoulders tensing.");
   assert.equal(yaz("He hammers the glowing horseshoe from left to right toward the anvil."), "He hammers the glowing horseshoe.");
   assert.equal(yaz("She pulls a silver needle through the thick weave, leaning forward from left to right toward the stone house."), "She pulls a silver needle through the thick weave, leaning forward.");
+  assert.equal(yaz("He moves the silver needle through the inner layers of the torn blanket from right to left toward the wooden table."), "He moves the silver needle through the inner layers of the torn blanket.");
+  assert.equal(yaz("She draws the fine brush across the canvas from left to right toward the lamp, jaw set."), "She draws the fine brush across the canvas, jaw set.");
   for (const x of [
+    "He pushes the file cabinet from right to left toward the door.", "He pushes the needle aside and rushes from right to left toward the door.",
     "He runs from right to left toward the cracked arch, boots thudding.", "He sits in the kayak, paddling from left to right toward the falls.", "She kneels on the sled, sliding from left to right toward the frozen gate.",
     "He kneels and pushes the crate from right to left toward the ramp.", "He crouches behind the wall as the enemy patrol from left to right toward the gate.", "He hauls the thick rope from right to left toward the chest.", "He crouches low, crawling from left to right toward the door.", "She sews the sail. The boat drifts from left to right toward the pier.",
     "She sits on the galloping horse from left to right toward the hill.", "He sits on the cart from left to right toward the village.", "He sits tall in the saddle, trotting from left to right toward the gate.",
@@ -582,7 +585,10 @@ test("finalin dayandığı ipucu eşyası olayda yazıyorsa karede de görünür
   ]) assert.equal(ipucuGecKalan(ipucu, olaylar, onceki), "", String(ipucu));
   // Ölüm, suskunluk, durma karede eşya değildir; aynı seslerle biten tasma, düğme, parmaklık ve listede olmayan kafes yazılır. Halatın izi halat değildir.
   for (const x of ["Annesinin ölümü", "Yaşlı kadının suskunluğu", "Saatin durması", "Dedesine olan özlemi", "Çocuğun hastalığı", "Babasının anısı", "Kadının boş bakışları", "Kedinin hep aynı yöne baktığı", "Ustanın sabrı"]) assert.equal(ipucuSatiri(x, OLAYLAR), "", x);
-  for (const x of ["Yerdeki ekmek kırıntıları", "Masadaki boş kafes", "Kapıdaki halat izi", "Köpeğin boynundaki tasması", "Çocuğun kopan düğmesi", "Kapının paslı parmaklığı", "Teknenin balığı", "Ceketin yaması", "Odadaki sandığı", "Kedinin yastığı"]) assert.match(ipucuSatiri(x, ["Adam koşar.", "Adam durur.", "Adam bakar."]), /1\. sahnenin prompt'u/, x);
+  for (const x of ["Yerdeki ekmek kırıntıları", "Masadaki boş kafes", "Kapıdaki halat izi", "Köpeğin boynundaki tasması", "Çocuğun kopan düğmesi", "Kapının paslı parmaklığı", "Teknenin balığı", "Ceketin yaması", "Odadaki sandığı", "Kedinin yastığı", "Bebeğin örgü patiği", "Kamyonun lastiği", "Tahtadaki çentiği", "Yelkenin yırtığı", "Dedenin boş koltuğu", "Ormandaki kütüğü", "Karlı patika"]) assert.match(ipucuSatiri(x, ["Adam koşar.", "Adam durur.", "Adam bakar."]), /1\. sahnenin prompt'u/, x);
+  assert.match(ipucuSatiri("Ağın arasından görünen küçük, titreyen bir tüy", OLAYLAR), /Rengi finaldeki hayvanınkiyle aynıdır\.\n$/);
+  for (const x of ["Kapıdaki çamurlu pati", "Kedinin patisi", "Kartalın kırık pençesi", "Atın yelesi", "Yerdeki tüyler"]) assert.match(ipucuSatiri(x, OLAYLAR), /hayvanınkiyle/, x);
+  for (const x of ["Kapının kırık kanadı", "Zarfın üstündeki eski pulu", "Köpeğin boynundaki tasması", "Ormandaki karlı patika", "Çocuğun kırmızı yelek", "Bebeğin örgü patiği"]) assert.doesNotMatch(ipucuSatiri(x, OLAYLAR), /hayvanınkiyle/, x);
   assert.equal(ipucuGecKalan("Kapıdaki halat izi", ["Adam koşar.", "Adam durur."], ""), "");
   assert.equal(ipucuGecKalan("Kapıdaki kopuk halat", ["Adam koşar.", "Adam durur."], ""), "the rope");
   const film = (olay, prompt = SAHNELER[0], ek = {}) => { const p = paket([prompt, ...SAHNELER.slice(1)], ek); p.kurgu = { ...p.kurgu, ipucu: "Demircinin boynundaki eski madalya" }; p.sahneler[0].olay = olay; return p; };

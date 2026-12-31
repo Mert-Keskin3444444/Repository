@@ -107,12 +107,14 @@ const TARZ_GUNESI = /(,\s*)(?:[\w-]+\s+){0,3}sunlight\b/i, OCAK_ISIGI = /\bnatur
 // "A dark pine forest, blue sky above" kapalı gök değildir (denetim, #831): koyuluk göğün kendi sıfatı olmalı.
 const SERT_GOK = /\b(?:storm\w*|torrential|driving rain|heavy rain|blizzard|overcast|(?:heavy|leaden|slate|charcoal|bruised|dark)(?:[\s,-]+(?:and|heavy|leaden|slate|charcoal|bruised|dark|low|grey|gray|black|blue|purple|cloudy|clouded|rainy|winter|evening|morning|cold|steel|iron))*[\s,-]+sky|sky\s+(?:(?:is|hangs?|looms?|turns?|grows?|an?|low|low and|thick and|thick|deep|very)[\s,]+){0,4}(?:heavy|leaden|slate|bruised|dark))\b/i;
 const ACIK_GOK = /\bclear (?:[\w-]+ )?sk(?:y|ies)\b|(?<!\b(?:dark|slate|steel|charcoal|grey|gray|leaden)[\s-])\bblue sk(?:y|ies)\b|\bsunny\b/i;
-const SICAK_KAYNAK = /\b(?:warm\w*|amber|golden|orange|sunset|sunrise|sun|sunlight|sunlit|fires?|flames?|embers?|candles?|lanterns?|lamps?|torch(?:es)?|hearth|furnace|forge|lights)\b/i, TARZ_SICAK = /(,\s*soft )warm(?= light\b)/i;
+const SICAK_KAYNAK = /\b(?:warm\w*|amber|golden|orange|sunset|sunrise|sun|sunlight|sunlit|fire(?:s|light|lit|place|places)?|flames?|embers?|candle(?:s|light|lit)?|lanterns?|lamp(?:s|light|lit)?|torch(?:es|light|lit)?|sunshine|hearth|furnace|forge|lights)\b/i, TARZ_SICAK = /(,\s*soft )warm(?= light\b)/i;
+// "Pale grey morning sky ... a muted blue-grey color palette" altında da (31 Aralık, 76. deneme): soğuk renkli dünyada yüze sıcak ışık vurmaz.
+const SOGUK_ISIK = /\b(?:cool|cold|bluish|blue(?:-gr[ae]y)?|gr[ae]y-blue)(?:[- ]toned)?\s+(?:(?:natural|moody|dim|diffused|misty)\s+)?(?:colou?r\s+)?(?:light(?!\s+(?:breeze|wind|rain|mist|snow))|palette|tones|atmosphere)\b/i;
 export const tarzIsigi = (gorsel, dunya, gece) => {
   const kapaliYer = /^interior\b/i.test(dunya) || YERALTI.test(String(dunya).split(/\.\s/)[0]);
   if (gece || kapaliYer || ((KAPALI.test(dunya) || SERT_GOK.test(dunya)) && !ACIK_HAVA.test(dunya))) gorsel = gorsel.replace(TARZ_GUNESI, "$1motivated natural light");
   if (kapaliYer) gorsel = gorsel.replace(GENIS_MANZARA, "");
-  else if (SERT_GOK.test(dunya) && !ACIK_GOK.test(dunya) && !SICAK_KAYNAK.test(dunya)) gorsel = gorsel.replace(TARZ_SICAK, "$1natural");
+  else if ((SERT_GOK.test(dunya) || SOGUK_ISIK.test(dunya)) && !ACIK_GOK.test(dunya) && !SICAK_KAYNAK.test(dunya)) gorsel = gorsel.replace(TARZ_SICAK, "$1natural");
   return kapaliYer || /\b(?:windows?|(?:camp|bon)?fires?|torch(?:es)?|candles?|lanterns?|lamps?|hearth|furnace|forge)\b/i.test(dunya) ? gorsel : gorsel.replace(OCAK_ISIGI, "motivated natural light");
 };
 
@@ -211,11 +213,14 @@ const LOS_DUNYA = /^interior\b|\b(?:dark(?:ness|ened)?|dim(?:ly)?|dusk|twilight|
 // Parlak rengi Mert kendisi istediyse kalır; "üç canlı", "alevler" renk değildir.
 const PARLAK_ISTEK = /fosforlu|(?:canlı|parlak|neon|doygun|alev)\s+(?:renk|kırmızı|turuncu|sarı|yeşil|mavi|pembe|mor)|cırtlak/;
 /** ham: yazarın paketi. sabit: yalnız bir sahnesi değişen işte kahraman ve dünya öteki sahnelerle aynı kalmalı. */
+// "Sun-kissed skin" ten rengini değil yüze vuran güneşi çizdirir: sisli kıyıda, fırtınada, içeride ten esmer yazılır.
+// "Sun-kissed blonde hair" saçtır, yalnız söz düşer.
+const GUNES_OPMUS = /\bsun-?\s?kissed\b(?:\s+(?=((?:[\w-]+\s+){0,2}(?:hair|curls|locks|waves|strands|braids?|ponytail|beard|fur|highlights|streaks))\b))?/gi;
 export const gercekcilestir = (ham, stil, istenen, sabit) => {
   if (!gercekciMi(stil) || !ham) return ham;
   const p = sabit ? ham : maskesiz(baslikli(hayaletsiz(ham, stil, istenen), istenen), istenen);
   const renk = !gercekRenkli(stil) || PARLAK_ISTEK.test(istenen) ? (x) => x : boyasiz;
-  const sonuk = PARLAK_KONU.test(istenen) ? renk : (x) => (typeof x === "string" ? renk(x).replace(PARLAYAN_GIYSI, "") : x);
+  const sonuk = PARLAK_KONU.test(istenen) ? renk : (x) => (typeof x === "string" ? renk(x).replace(PARLAYAN_GIYSI, "").replace(GUNES_OPMUS, (m, sac) => (sac ? "" : m.replace(/sun-?\s?kissed/i, "tanned"))) : x);
   const kisi = (k) => (k?.tarif ? { ...k, tarif: sonuk(k.tarif) } : k);
   const fon = (metin, yer) => (typeof metin === "string" && p.dunya && !LOS_DUNYA.test(p.dunya) && !String(yer || "").trim() ? metin.replace(KARANLIK_FON, "$1 ").replace(KARARAN_YAPI, "$1 ") : metin);
   const sahne = (x) => (x && typeof x === "object" ? { ...x, prompt: fon(renk(yumusakGolge(x.prompt)), x.yer), yer: renk(x.yer), ara: renk(x.ara) } : x);
@@ -226,4 +231,4 @@ export const gercekcilestir = (ham, stil, istenen, sabit) => {
   };
 };
 
-export const GERCEKCILIK_KURALLARI = [KARANLIK_FON, KARARAN_YAPI, LOS_DUNYA, boyasiz, BOYA_SOZU, yumusakGolge, YUZ_GOLGESI, gercekGok, ONDEKI, ARDINDAN, DOLDURAN, gokIstendi, GOK_ISTEGI, ALCAK_GUNES, KAPALI, GECE, BOYALI_DUNYA, GOK_BOYASI, ufuksuz, UFUK, sadeUfuk, BOYALI_UFUK, PARLAYAN_GIYSI, PARLAK_KONU, gercekRenkli, JSON.stringify(AYIRT_EDEN), giysiRengi, gokMaddesi, yuzIsigi, PARLAK_ISTEK, yeraltiGok, YERALTI, YERUSTU, tarzIsigi, SERT_GOK, ACIK_GOK, SICAK_KAYNAK, TARZ_SICAK, ACIK_HAVA, TARZ_GUNESI, OCAK_ISIGI, hayaletsiz, HAYALET, HAYALET_CUMLE, HAYALET_ISTEK, HAYALLI_TARZ, baslikli, HAVASIZ, HAVASIZ_ZEMIN, UZAY_KONUSU, ICERI, BASLIKLI, INSAN_ADI, INSAN_DISI, BASLIK_ISTEK, maskesiz, MASKE_ISTEK, MASKE_ALTI, MASKE_PARCASI, MASKE_ARDI, kalinGiysili, SIRT, YAKA, AYRI_GIYIM, INCE_GIYSI, KALIN, GIYSI_RENGI, INCE_SOZ, gercekcilestir];
+export const GERCEKCILIK_KURALLARI = [KARANLIK_FON, KARARAN_YAPI, LOS_DUNYA, boyasiz, BOYA_SOZU, yumusakGolge, YUZ_GOLGESI, gercekGok, ONDEKI, ARDINDAN, DOLDURAN, gokIstendi, GOK_ISTEGI, ALCAK_GUNES, KAPALI, GECE, BOYALI_DUNYA, GOK_BOYASI, ufuksuz, UFUK, sadeUfuk, BOYALI_UFUK, PARLAYAN_GIYSI, PARLAK_KONU, gercekRenkli, JSON.stringify(AYIRT_EDEN), giysiRengi, gokMaddesi, yuzIsigi, PARLAK_ISTEK, yeraltiGok, YERALTI, YERUSTU, tarzIsigi, SERT_GOK, SOGUK_ISIK, GUNES_OPMUS, ACIK_GOK, SICAK_KAYNAK, TARZ_SICAK, ACIK_HAVA, TARZ_GUNESI, OCAK_ISIGI, hayaletsiz, HAYALET, HAYALET_CUMLE, HAYALET_ISTEK, HAYALLI_TARZ, baslikli, HAVASIZ, HAVASIZ_ZEMIN, UZAY_KONUSU, ICERI, BASLIKLI, INSAN_ADI, INSAN_DISI, BASLIK_ISTEK, maskesiz, MASKE_ISTEK, MASKE_ALTI, MASKE_PARCASI, MASKE_ARDI, kalinGiysili, SIRT, YAKA, AYRI_GIYIM, INCE_GIYSI, KALIN, GIYSI_RENGI, INCE_SOZ, gercekcilestir];
