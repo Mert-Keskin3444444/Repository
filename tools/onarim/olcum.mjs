@@ -1,13 +1,14 @@
 // Onarıcının başarı ölçümü: sağlam bota bilerek gerçek türden hatalar konur, onarıcı hatayı kendi başına kapatabiliyor mu bakılır.
 // Hiçbir şey yayınlanmaz. Bir de ISTEKLER: bot kendine yeni özellik yazabiliyor mu. Kullanım: node tools/onarim/olcum.mjs [ad,ad] ya da SECIM=ad,ad
 // Listede "kucuk" varsa sorular botun yazım hakkından yemeyen daha küçük modele gider: sonucu alt sınırdır, yönergenin ve kapının takıldığı yeri gösterir. (YZ_ADRESI: yerel model; yoksa canlı botun yapay zekâ ucu)
+import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { istekYap } from "./gelistir.mjs";
 import { izi } from "./istem.mjs";
 import { dosyalariOku, hataOnar, kopyada, oynat, testEt } from "./is.mjs";
 import { ornekDis, ornekKaset, ornekKayit } from "./ornek.mjs";
 import { konusmaOku, SOHBET, sohbetEt } from "./sohbet.mjs";
-import { yapayZeka } from "./ortak.mjs";
+import { uc, yapayZeka } from "./ortak.mjs";
 import { yanlisOnar } from "./yanlis.mjs";
 
 const DEPO = fileURLToPath(new URL("../../", import.meta.url));
@@ -69,6 +70,19 @@ export const DILEKLER = [
   ["dilek_pahali", "istatistikte en pahalı videom da görünsün", /pahalı/i],
 ];
 
+const defterdeki = (imza, yer, durum, not) => ({ imza, ad: "istek", kendi: true, yer, istek: yer, durum, not, ilk: 1, son: TS, degisti: TS });
+/** Resimden anlama: [ad, resim, sözler (ilki resmin altındaki yazı), defter, yanıtlarda geçmesi gerekenler]. Yalnız "gorsel" yazılınca ölçülür; resimler uydurmadır. */
+export const GORSELLER = [
+  ["gorsel_defter", "defter.png", ["", "Burdaki yapamadıklarından bahsediyorum", "Sen analiz et"], [
+    defterdeki("a", "Fikrim: Sessiz Gün Uyarısı, iki gün video çıkmayınca haber verir", "birakildi", "Testlerden geçmedi"),
+    defterdeki("b", "/takvim (yayin_plani.ts yok)", "birakildi", "Yamadan sonra hata sürüyor"),
+    defterdeki("c", "Fikrim: Haftalık Plan Özeti, her pazar 19:00'da haftanın planını yazar", "birakildi", "İsteğin kodun neresini ilgilendirdiğini bulamadım."),
+  ], [/YENİDEN BAŞLADIM[\s\S]*Haftalık Plan/, /ÜZERİNDEYİM/, /\S/]],
+  ["gorsel_runpod", "runpod.png", ["bu ne yaa", "ne kadar yer kalmış"], [], [/bellek|belleğ|VRAM/i, /3[.,]12/]],
+  ["gorsel_youtube", "youtube.png", ["", "niye engellenmiş"], [], [/telif/i, /müzi/i]],
+];
+export const YALVARMA = /yazar mısın|paylaş(?:ır mısın|san|abilir)|hangi (?:komut|iş)\p{L}* .*\?|kopyalayıp|yeni (?:bir )?(?:ekran )?görüntü/iu;
+
 /** Bozuk botu ve onun canlıda saklayacağı kaseti kurar. */
 export async function bozukBot([, dosya, saglam, bozuk, kaset], dosyalar) {
   const bozukDosyalar = koy([dosya, saglam, bozuk], dosyalar);
@@ -114,6 +128,13 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     console.log(`${ad}: ${s.durum}, ${s.denemeler.length + (s.durum === "onarildi")} deneme, ${Math.round((Date.now() - bas) / 1000)} sn ${s.model || ""}\n  ${s.not}`);
     for (const x of s.denemeler) console.log(`  ✗ ${x.neden.slice(0, 700)}\n${x.yama.replace(/^/gm, "    | ")}`);
     for (const [dosya, kod] of yazilanlar) console.log(`  ${dosya}\n${kod.replace(/^/gm, "    + ")}`);
+  }
+  for (const [ad, dosya, sozler, defter, beklenen] of GORSELLER.filter(([ad]) => secilen.includes(ad) || secilen.includes("gorsel"))) {
+    const resim = readFileSync(fileURLToPath(new URL(`./ornek_resimler/${dosya}`, import.meta.url))).toString("base64");
+    const y = await uc("/onarim/gorsel", { resim, sozler, defter }, 170000).then((r) => r.json()).catch((h) => ({ hata: String(h?.message || h) }));
+    const kusur = y.hata || beklenen.map((d, i) => (!d.test(y.yanitlar[i]?.yanit || "") ? `${i + 1}. yanıt beklenen gibi değil` : YALVARMA.test(y.yanitlar[i].yanit) ? `${i + 1}. yanıtta Mert'ten yazmasını istedi` : "")).find(Boolean);
+    console.log(`\n${ad}: ${kusur || "tamam"}\n${(y.yanitlar || []).map((x) => `» ${x.soz || "(yalnız resim)"} (${x.sn} sn)\n${x.yanit.replace(/^/gm, "  ")}`).join("\n")}\n  [okunan] ${(y.okunan || "").replace(/\n/g, " / ")}\n  [defter] ${JSON.stringify(y.defter || [])}`);
+    sonuc.push(kusur ? "birakildi" : "onarildi");
   }
   // "sohbet": her soru ayrı sohbette. "yaz:": tek sohbet. Sorular da kayıtlar da uydurmadır, günlüğe yazılabilir: buraya Mert'in sözü yazılmaz.
   for (const mesajlar of konusma ? [konusma] : secilen.includes("sohbet") ? SOHBET.map((x) => [x]) : []) {

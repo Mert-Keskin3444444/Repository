@@ -105,6 +105,32 @@ async function zamanlayiciDene(env, zamanla) {
   return hata;
 }
 
+/**
+ * Resimden anlama ölçümü: canlı botun gerçek görsel modelleri uydurma bir resmi okur. { resim: base64, sozler: [resmin altındaki yazı, sonraki mesajlar], defter }.
+ * Ortam sıfırdan kurulur: canlı kayıt, pod, YouTube ve GitHub anahtarı verilmez, mesajlar Telegram'a gitmez. Dönen: her söze botun yazdıkları.
+ */
+async function gorselDene(env, isle, { resim, sozler = [""], defter = [] }) {
+  const sayac = `onarim_olcum:${bugun()}`, n = Number((await env.CHAT_MEMORY.get(sayac, "text")) || 0);
+  if (n >= GUNLUK_OLCUM) return { hata: "günlük hak doldu" };
+  await env.CHAT_MEMORY.put(sayac, String(n + 2 * sozler.length), { expirationTtl: 2 * 86400 });
+  const kayit = new Map([[DEFTER, JSON.stringify(defter)], ["onarim_nabiz", String(Date.now())]]), id = Number(env.TELEGRAM_USER_ID), kisi = { from: { id }, chat: { id } };
+  let mesajlar = [];
+  const kuru = {
+    KASET_DENE: true, SURUM: env.SURUM, TELEGRAM_USER_ID: env.TELEGRAM_USER_ID, GROQ_API_KEY: env.GROQ_API_KEY, AI: env.AI,
+    DENEME_RESMI: Uint8Array.from(atob(String(resim)), (x) => x.charCodeAt(0)).buffer,
+    CHAT_MEMORY: { get: async (ad, tur) => { const v = kayit.get(ad) ?? null; return v && (tur?.type || tur) === "json" ? JSON.parse(v) : v; }, put: async (ad, v) => void kayit.set(ad, String(v)), delete: async (ad) => void kayit.delete(ad), list: async () => ({ keys: [], list_complete: true }) },
+    TELEGRAM_BOT_TOKEN: async (metod, veri) => (veri?.text && mesajlar.push(String(veri.text).replace(/<[^>]+>/g, "")), { ok: true, result: { message_id: 1 } }),
+  };
+  const yanitlar = [];
+  for (const [i, soz] of sozler.slice(0, 4).entries()) {
+    mesajlar = [];
+    const bas = Date.now();
+    await isle(kuru, { update_id: bas, message: i ? { message_id: 10 + i, text: soz, ...kisi } : { message_id: 9, caption: soz, photo: [{ file_id: "deneme", width: 900, height: 1200 }], ...kisi } });
+    yanitlar.push({ soz, yanit: mesajlar.join("\n---\n"), sn: Math.round((Date.now() - bas) / 1000) });
+  }
+  return { yanitlar, okunan: JSON.parse(kayit.get("son_gorsel") || "null")?.yazilar || "", defter: JSON.parse(kayit.get(DEFTER)).map((k) => [k.imza, k.durum]) };
+}
+
 // ───────── Onarıcının uçları ─────────
 /** Onarımın sınırları: bot ekranında ve onarıcıda aynı sayılar geçer. */
 export const GUNLUK_IS = 6;
@@ -320,6 +346,7 @@ export async function onarimIstegi(request, env, { guncellemeIsle, tgCall, zaman
   if (uc === "POST anahtar") return Response.json(await anahtarHaberi(env, await request.json(), tgCall));
   if (uc === "GET sir") return new Response(await sirYedegi(env)); // mühürlü: yalnız yayın işi açabilir
   if (uc === "POST yama") return Response.json(await yamaYazdir(env, await request.json()));
+  if (uc === "POST gorsel") return Response.json(await gorselDene(env, guncellemeIsle, await request.json()));
   if (uc === "POST ders") return Response.json(await alistirmaYaz(env, await request.json()));
   if (uc === "POST sonuc") return Response.json(await sonucUcu(env, await request.json(), tgCall));
   if (uc !== "GET deneme") return new Response("", { status: 404 });

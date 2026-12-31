@@ -1,6 +1,7 @@
 // Resimden anlama: Mert hata defterinin görüntüsünü atıp "burdakilerden bahsediyorum" dediğinde bot satırları ondan istemez, kendi defterinden bulup işe başlar.
 import assert from "node:assert/strict";
-import { createHmac } from "node:crypto";
+import { createHash, createHmac } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { okumaCoz } from "../video/telegram/gorsel_oku.js";
 import { bozukYazi, nedenYazisi, onarimSozu } from "../video/telegram/onarim.js";
@@ -181,4 +182,19 @@ test("okuma: takılıp aynı satırı yineleyen model kırpılır, yarıda kesil
   assert.ok(!/gsk_a1B2/.test(k.yazilar));
   assert.equal(okumaCoz("bilmiyorum", ["diger"]), null);
   assert.match(nedenYazisi({ durum: "birakildi", not: "ikinci model beğenmedi: HAYIR: yalnız bir trend var" }), /yalnız bir trend var/);
+});
+
+test("canlı ölçüm ucu: anahtarsız açılmaz, canlı kayda ve Telegram'a dokunmaz, aynı konuşmayı uydurma resimle yapar", async () => {
+  const b = kur({ dusunen: () => ({ ne: "Üç işimi yapamamışım.", adimlar: [], emin: true, is: "yok" }) }), once = b.store.get("hata_defteri");
+  Object.assign(b.env, { ONARIM_OZET: createHash("sha256").update("gizli").digest("hex"), GITHUB_TOKEN: "gizli-gh" });
+  const sahte = globalThis.fetch, adresler = [];
+  globalThis.fetch = async (url, ek) => (adresler.push(String(url)), sahte(url, ek));
+  const iste = (anahtar) => worker.fetch(new Request("https://w/onarim/gorsel", { method: "POST", headers: { "x-onarim": anahtar }, body: JSON.stringify({ resim: readFileSync(new URL("../tools/onarim/ornek_resimler/defter.png", import.meta.url)).toString("base64"), sozler: ["", "burdaki yapamadıklarından bahsediyorum"], defter: DEFTER }) }), b.env, {});
+  assert.equal((await iste("yanlis")).status, 401);
+  const y = await (await iste("gizli")).json();
+  assert.match(y.yanitlar[0].yanit, /YENİDEN BAŞLADIM/);
+  assert.match(y.yanitlar[1].yanit, /ÜZERİNDEYİM/);
+  assert.equal(b.store.get("hata_defteri"), once);
+  assert.deepEqual([...b.store.keys()].filter((k) => /son_gorsel|chat:/.test(k)), []);
+  assert.ok(adresler.length && adresler.every((u) => /groq/.test(u)), adresler.join());
 });

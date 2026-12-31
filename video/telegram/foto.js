@@ -65,6 +65,7 @@ export const kahramanTusu = (id) => dugme("🎬 Bunu Filmin Kahramanı Yap", `+/
 // ───────── Fotoğrafı okuma ─────────
 /** Telegram'daki resmi indirir; olmazsa null. Hata yutulur: adresinde botun anahtarı var, hata defterine düşmesin. */
 export async function resimIndir(env, tgCall, dosya) {
+  if (env.DENEME_RESMI) return env.DENEME_RESMI; // ölçüm: resim Telegram'dan değil istekten gelir (onarim.js gorselDene)
   const yol = (await tgCall(env.TELEGRAM_BOT_TOKEN, "getFile", { file_id: dosya }).catch(() => null))?.result?.file_path;
   const r = yol && (await fetch(`https://api.telegram.org/file/bot${env.TELEGRAM_BOT_TOKEN}/${yol}`, { signal: AbortSignal.timeout(20000) }).catch(() => null));
   return r?.ok ? r.arrayBuffer().catch(() => null) : null;
