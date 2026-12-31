@@ -35,6 +35,8 @@ test("ünlüden sonra gelen ek son ünlüye uyar; doğru yazılan ve haydi deği
   for (const [y, d] of [["Çünkü o yabancı, adamın oğluydi!", "Çünkü o yabancı, adamın oğluydu!"], ["Komşusu köylüymis.", "Komşusu köylüymüş."], ["Kapıdaki kediydı.", "Kapıdaki kediydi."], ["Hepsi oradaydilar.", "Hepsi oradaydılar."]]) assert.equal(ekUyumu(y), d);
   for (const x of ["Haydi kalk!", "Günaydın komşu", "Haydut kaçtı", "Aydın bir gece", "Kaydı ve düştü", "Leydi güldü", "Paydos zili", "O gün duyduğu ses", "Boynundaki kolyeydi", "Kaydırak"]) assert.equal(ekUyumu(x), x, x);
   assert.equal(ekUyumu(undefined), undefined);
+});
+
 test("tek sözcüklük çok uzun yazı botun işlemci hakkını yemez", () => {
   const x = "a".repeat(20000); duzgunYaz("kedi agaca cikti"); // sözlük ilk çağrıda kurulur
   const t = performance.now(); assert.equal(duzgunYaz(x), x); assert.ok(performance.now() - t < 200);
