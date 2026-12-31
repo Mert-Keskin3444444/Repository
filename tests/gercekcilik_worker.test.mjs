@@ -688,6 +688,9 @@ test("kapalı gökten güneş inmez, parçanın boyu eşyaya yazılmaz, görünm
   assert.match(yaz(KENT.replace("Warm natural sunlight filters through the dust.", "Soft even light.")).metin, /pale, overcast grey/);
   assert.match(yaz(KENT.replace("overcast grey.", "overcast grey. Steady rain falls.")).metin, /pale, overcast grey/);
   assert.match(yaz(KENT.replace("heavy with ancient silence", "thick with a blue-gray palette")).metin, /The atmosphere is thick with a blue-gray palette/);
+  // 79. yerel senaryo: ayakkabı kutusu avuç içi kadar yazılmıştı; oyuncağı öyle kalır.
+  assert.match(yaz(KENT, { ad: "the shoebox", tarif: "a rectangular cardboard shoebox, slightly damp at the corners, light tan color, palm-sized" }, "He opens the shoebox, shoulders heaving").metin, /damp at the corners, light tan color\./);
+  assert.match(yaz(KENT, { ad: "the toy basket", tarif: "a woven straw toy basket, slightly damp at the corners, light tan color, palm-sized" }, "He opens the toy basket, shoulders heaving").metin, /palm-sized/);
   assert.match(yaz(KENT, { ad: "the brass box", tarif: "a small brass box, palm-sized, with a scratched lid and a tiny lock" }, "He opens the brass box, shoulders heaving").metin, /a small brass box, palm-sized, with a scratched lid/);
   assert.ok(yaz(KENT, SANDIK, "He carries the sealed chest into the dark interior of the cabin").kusurlar.some((k) => ICERIDE.test(k)));
 });

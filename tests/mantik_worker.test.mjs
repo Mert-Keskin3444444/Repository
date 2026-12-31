@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
-import { tekMalzeme, bacakKadraji, dinenHava, ipucuGecKalan, ipucuGorunmeyen, ipucuSatiri, geriGelen, guvertede, hayvanEsyasi, hayvanKadraji, hayvaninAdi, ipliksiz, kamerasiz, kimyasalli, kirilanEsya, kisisiDusen, kisitliKonu, esyaninAdi, devKaldiran, sariliUcan, parcaPlani, sonukLamba, sorulupGorunmeyen, takiliCark, tarzKopyasiz, tekMercek, yatanYer, sayiliCogul, dusmusHali, verilenParca, yananLamba, yanindaOlan, yansiyanIsik, yonsuzDuran } from "../video/telegram/mantik.js";
+import { yasliAdam, tekMalzeme, bacakKadraji, dinenHava, ipucuGecKalan, ipucuGorunmeyen, ipucuSatiri, geriGelen, guvertede, hayvanEsyasi, hayvanKadraji, hayvaninAdi, ipliksiz, kamerasiz, kimyasalli, kirilanEsya, kisisiDusen, kisitliKonu, esyaninAdi, devKaldiran, sariliUcan, parcaPlani, sonukLamba, sorulupGorunmeyen, takiliCark, tarzKopyasiz, tekMercek, yatanYer, sayiliCogul, dusmusHali, verilenParca, yananLamba, yanindaOlan, yansiyanIsik, yonsuzDuran } from "../video/telegram/mantik.js";
 
 const KAYNAK = new URL("../video/telegram/cloudflare_worker.js", import.meta.url);
 const kopya = join(tmpdir(), `mantik_worker_${process.pid}.mjs`);
@@ -659,4 +659,21 @@ test("aynı kutu bir sahnede metal, finalde ahşap olmaz", () => {
   assert.match(olay("Metal bir sandığı taşır.", "Koşar.", "Ahşap sandığı açar."), /^Ahşap bir sandığı/);
   // İç içe iki kutu, öteki kutu, iki ayrı kılıç ve iki ayrı duvar olduğu gibi kalır.
   for (const x of [["Ahşap kutuyu açar.", "Kutunun içinden küçük metal kutu çıkar."], ["Ahşap kutuyu taşır.", "Diğer metal kutuyu açar."], ["Tahta kılıcını sallar.", "Kral ona çelik kılıcı verir."], ["Taş duvarı iter.", "Tahta duvarı kırar."], ["Demir levhayı kaldırır.", "Metal levhayı atar."]]) assert.equal(olay(...x), x.join(" | "));
+});
+
+test("iki adamdan yaşlısı, oğlunun cümlesinde \"the old man\" diye anılır", () => {
+  const YASLI = "A man in his late 70s, frail build, weathered face", OGUL = { ad: "the son", tarif: "a man in his late 30s, short dark hair, wearing a navy blue jacket" };
+  const yaz = (prompt, karakter = YASLI, ikinci = OGUL) => yasliAdam({ karakter, ikinci, sahneler: [{ prompt }] }).sahneler[0].prompt;
+  // 79. yerel senaryo: iki kişi de "a man", omzuna dokunulan belli değildi.
+  assert.equal(yaz("The son reaches out, gently touching the man's shoulder. The man's expression shifts."), "The son reaches out, gently touching the old man's shoulder. The old man's expression shifts.");
+  assert.equal(yaz("The son hugs the man.", "An elderly man, thin white hair"), "The son hugs the old man.");
+  assert.equal(yaz("The son hugs the man.", "A man in his late sixties, tall"), "The son hugs the old man.");
+  for (const [x, k, i] of [
+    ["The son hugs the man.", "A man in his 40s, short dark hair"],
+    ["The boy hugs the man.", YASLI, { ad: "the boy", tarif: "a 5-year-old boy, messy hair" }],
+    ["The friend hugs the man.", YASLI, { ad: "the friend", tarif: "a man in his 70s, white beard" }],
+    ["The young man hugs the man.", YASLI, { ad: "the young man", tarif: "a man in his 20s, dark hair" }],
+    ["He looks up at the man beside him.", YASLI],
+    ["The daughter hugs the man.", YASLI, { ad: "the daughter", tarif: "a woman in her 30s, dark hair" }],
+  ]) assert.equal(yaz(x, k, i), x);
 });
