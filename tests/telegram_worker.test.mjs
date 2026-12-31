@@ -4567,7 +4567,7 @@ test("her hikâyeye uyan açılış ve başlık kusur sayılır, düzeltmeye ken
   };
   const BASLIK = "Robot ormandaki kapıyı neden sırtında taşıyor?";
   const son = "Kapıyı açan, robotun kendi elindeki sönük fenerdi.";
-  for (const ilk of ["Köyün kaderi bu karanlık mağarada, tek bir kılıçtaydı!", "Hayatının en zorlu sınavı bu gece ormanda başlıyor!", "Her şey bu çürük kapının ardında saklıydı, kimse bilmiyordu!", "Robot, kardeşini kurtarmak için her şeyi göze aldı!"]) {
+  for (const ilk of ["Köyün kaderi bu karanlık mağarada, tek bir kılıçtaydı!", "Hayatının en zorlu sınavı bu gece ormanda başlıyor!", "Balıkçı kadın bu kırık kâse için her şeyi riske attı!", "Her şey bu çürük kapının ardında saklıydı, kimse bilmiyordu!", "Robot, kardeşini kurtarmak için her şeyi göze aldı!"]) {
     const { istek } = await paketle(ilk, son, BASLIK, null);
     assert.match(istek, /1\. Görüntü[\s\S]*?BEYLİK: her hikâyeye uyar[\s\S]*?2\. Görüntü/, ilk);
   }

@@ -1168,6 +1168,7 @@ test("yüz çekimi işi ve yanındakini kesmez: eğilip çalışanın elleri, b�
   assert.match(orta("He leans over the tilted chair, wrapping the leather strip around the fractured leg", null, "Three-quarter front tracking shot showing the whole face, 50mm lens"), /Three-quarter front medium shot showing the whole face and both hands in the frame/);
   assert.match(orta("He kneels on the earthen floor, pressing the dough against the wall of the oven", null, "Three-quarter front tracking shot showing the whole face, 50mm lens"), /Three-quarter front medium wide shot showing the whole face and both hands in the frame/);
   assert.match(orta("He pulls the leather strip tighter, jaw set"), /Close-up shot, the whole face and both hands in the frame/);
+  assert.match(orta("He carefully applies clear, viscous resin into the deep cracks of the broken bowl, his movements heavy with intent"), /Close-up shot, the whole face and both hands in the frame/);
   assert.match(orta("He leans toward the sleeping little boy, watching his slow breathing", COCUK), /Waist-up medium shot, both faces in the frame, 50mm lens/);
   assert.match(orta("He halts abruptly, the little boy sitting close beside him", COCUK), /Waist-up medium shot, both faces in the frame/);
   assert.match(orta("He wraps his old coat around the dog, breath shaking", KOPEK), /Waist-up medium shot, 50mm lens/);

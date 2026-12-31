@@ -1,7 +1,7 @@
 // Görüntü modeline giden metin tek okumada anlaşılır mı? Örnekler 31 Aralık 09:00 denemesinin (b5t229ac, "Kenan sel sularında") kendi metnidir.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { bosAlet, pisenHamur, gomuluTandir, tekYonluIsik, halDegisen, eldekiBoyu, kalasKoprusu, kucaktanUzanan, boynundaki, renkNotsuz, karayaCeken, birlikteTutan, ikiYerde, ayaklaEzen, SIG_IS, cocukYaninda, sigCukur, acilanYol, sigDere, yarimKalanIs, ayakkabili, eldeKullanilan, kalanSuru, suruSuren, kosanaYetisen, cekenHayvan, asiliEl, gorunmeyenYoldas, varilmayanYer, surenAtes, bosCikan, ucluKadraj, duzTas, ikiKezYanda, dolanEsya, tekBasina, kumesiz, sapindanTutan, tekKezOlcek, cocukKadraji, cozulenKosum, cuvalBezi, olmayanUcurum, olumsuzsuz, ucOzne, ustundenAlinan, ayagindaki, eldekiDurmaz, kaldirilanYuk, golgeKisi, kendiTasmasi, notsuz, havasizdaAcar, dostaVuran, kendiYani, adsizYavru, aletiElinde, boslukAdi, ustUcuElde, anlasilirSatiri, dogruKat, dusuncesiz, kayipEsya, kayissiz, kucaktaki, kurtarilmayan, olcusuz, renksiz, sadeEsya, sessiz, sozuBitir, suSeviyesi, tavanYukarida, tersineKurtaran, ulasilanEl, vurulanKarede, yerdekineSarilan, yeriDegisen, yerindekiAski } from "../video/telegram/anlasilir.js";
+import { kirisikBelirmez, bosAlet, pisenHamur, gomuluTandir, tekYonluIsik, halDegisen, eldekiBoyu, kalasKoprusu, kucaktanUzanan, boynundaki, renkNotsuz, karayaCeken, birlikteTutan, ikiYerde, ayaklaEzen, SIG_IS, cocukYaninda, sigCukur, acilanYol, sigDere, yarimKalanIs, ayakkabili, eldeKullanilan, kalanSuru, suruSuren, kosanaYetisen, cekenHayvan, asiliEl, gorunmeyenYoldas, varilmayanYer, surenAtes, bosCikan, ucluKadraj, duzTas, ikiKezYanda, dolanEsya, tekBasina, kumesiz, sapindanTutan, tekKezOlcek, cocukKadraji, cozulenKosum, cuvalBezi, olmayanUcurum, olumsuzsuz, ucOzne, ustundenAlinan, ayagindaki, eldekiDurmaz, kaldirilanYuk, golgeKisi, kendiTasmasi, notsuz, havasizdaAcar, dostaVuran, kendiYani, adsizYavru, aletiElinde, boslukAdi, ustUcuElde, anlasilirSatiri, dogruKat, dusuncesiz, kayipEsya, kayissiz, kucaktaki, kurtarilmayan, olcusuz, renksiz, sadeEsya, sessiz, sozuBitir, suSeviyesi, tavanYukarida, tersineKurtaran, ulasilanEl, vurulanKarede, yerdekineSarilan, yeriDegisen, yerindekiAski } from "../video/telegram/anlasilir.js";
 import { hamleCekirdegi, HAMLELER, karisikKonu, yakininYasi, YALIN_KONU } from "../video/telegram/konu.js";
 
 const ADAM = "A man in his mid-forties, lean and weathered, dark brown eyes, short graying hair, wearing a faded charcoal work shirt, dark denim trousers and scuffed brown leather work boots";
@@ -841,6 +841,8 @@ test("ana eşyanın değişen hâli tarifinde kalmaz: kuruyan deri, yamanan uçu
   assert.deepEqual(f("the torn kite", "a red paper kite with a long jagged tear across the middle, wooden frame", "He lifts the torn kite.", "He sews the cloth onto the kite.", "The mended kite climbs into the sky."),
     ["the kite", "a red paper kite, wooden frame", "He lifts the torn kite.", "He sews the cloth onto the torn kite.", "The mended kite climbs into the sky."]);
   assert.deepEqual(f("the cracked bowl", "an old cracked clay bowl", "She holds the bowl.", "The bowl is now whole, a golden line across it."), ["the bowl", "an old clay bowl", "She holds the cracked bowl.", "The bowl is now whole, a golden line across it."]);
+  assert.deepEqual(f("the broken bowl", "a large ceramic bowl with jagged edges, cream-colored clay with faded blue patterns, palm-sized fragments", "She touches the broken bowl.", "The repaired bowl sits whole on the table."),
+    ["the bowl", "a large ceramic bowl, cream-colored clay with faded blue patterns", "She touches the broken bowl.", "The repaired bowl sits whole on the table."]);
   for (const x of [["the wet rope", "a thick wet rope", "He pulls the rope.", "The rope rests on the dry ground."], ["the cracked bowl", "a cracked clay bowl", "She lifts it.", "She turns the whole cracked bowl in her hands."], ["the torn sail", "a torn white sail", "He grips the sail.", "The sail is not repaired yet."],
     ["the torn sail", "a torn white sail", "The mended sail hangs still.", "He grips the sail."], ["the lantern", "a brass lantern", "He lifts the lantern.", "The dry lantern burns."]]) assert.deepEqual(f(...x), x, x.at(-1));
   assert.deepEqual(halDegisen({}), {});
@@ -862,4 +864,9 @@ test("tandır filmi: içi olmayan alet boş olmaz, pişen hamur ekmektir, yere g
   const b = Date.now();
   for (const x of ["empty iron ", "an empty ", "cooked dough ", "the old hot tandoor "]) { bosAlet(film(x.repeat(4000))); pisenHamur(film(x.repeat(4000))); gomuluTandir(film("He.", { dunya: x.repeat(4000) }), `tandır ${"hamuru ".repeat(4000)}`); }
   assert.ok(Date.now() - b < 1000, `${Date.now() - b} ms`);
+});
+
+test("kırışık klipte belirmez, zaten yüzdedir; duvarda beliren çizgi ve gözde beliren yaş kalır", () => {
+  assert.equal(m(kirisikBelirmez(film("Fine lines of age appear around her eyes. Deep wrinkles slowly form on his weathered forehead."))), "Fine lines of age show around her eyes. Deep wrinkles show on his weathered forehead.");
+  for (const x of ["Glowing lines appear on the wall.", "Tears appear in her eyes.", "Fine lines appear across the clay bowl.", "Lines form around the bakery."]) assert.equal(m(kirisikBelirmez(film(x))), x);
 });
