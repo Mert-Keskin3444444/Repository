@@ -367,6 +367,26 @@ test("gündelik konu: yalnızlık, dönüş, benzerlik, nöbet, saat ve el eşya
     ["Dede saatinde uyudu", /kurma düğmesi/], ["Boğazı düğümlenen adam", /Halatın/], ["Fotoğraf çeken maymun", /düğmededir/], ["Yalnız yaşayan kurt", /tek tabak/]]) assert.doesNotMatch(yontemBilgisi(konu) || "", iz, konu);
 });
 
+// Denetimin 975 okuması (31 Aralık): 444 konuda yirmi altı yanlış eşleşme. Kurtaran hayvan ağzına bez tutmaz, nine çocuk önlüğü giymez, uzay korsanı ahşap gemiye binmez.
+test("satır yalnız anlattığı işi alır: köprü, halat, yangın, korsan, okul, tel örgü ve pasta", () => {
+  const yok = (iz, ...konular) => konular.forEach((k) => assert.doesNotMatch(yontemBilgisi(k) || "", iz, k));
+  const var_ = (iz, ...konular) => konular.forEach((k) => assert.match(yontemBilgisi(k) || "", iz, k));
+  yok(/son düz parçadadır/, "Köprüde çöken adam", "Köprünün altına çöken sis", "Yıkılmayan köprü", "Köprü yıkılmadı");
+  var_(/son düz parçadadır/, "Yıkılan köprü", "Köprü çöküyor", "Köprünün yıkıldığı gün", "Köprüsü yıkılan köy", "Fırtına ağacı devirir köprü yıkılır");
+  yok(/altına asılır/, "Kopan köprüde kalan sürü", "Kopan köprüde kalan keçi"); var_(/altına asılır/, "Kopan köprüyü halatla geçen postacı", "Köprünün halatına tutunan çocuk");
+  yok(/ıslak bez/, "Yanan evden çocuğu kurtaran köpek", "Yanan ahırdan atları çıkaran çocuk"); var_(/ıslak bez/, "Yanan evden köpeğini kurtaran çocuk");
+  yok(/ensesinden/, "Yavrusunu sudan çıkaran ayı", "Yavrusunu sudan çıkaran fil", "Martıyı denizden kurtaran çocuk", "Kuşu denizden kurtaran kız"); var_(/ensesinden/, "Köpeğini nehirden kurtaran adam", "Yavruyu dereden çıkaran çocuk");
+  yok(/üç direkli/, "Uzay korsanı", "Emekli korsan", "korsan olmak isteyen çocuk"); var_(/üç direkli/, "Korsan gemisi", "Yaşlı korsan");
+  yok(/sırtını dönüp koşmaz/, "Ayıdan kaçan arı", "Ayıdan kaçan tavşan"); yok(/Vagonun çatısı/, "Trenin üstünde uyuyan kedi", "Trenin üstünde oturan çocuk");
+  yok(/iki ayrı odadadır/, "Yanlış kapı", "Yanlış adrese giden mektup"); var_(/iki ayrı odadadır/, "Yanlış numarayı arayan yaşlı kadın");
+  yok(/iş önlüğüyle/, "Okumak isteyen nine", "Okulu bırakan baba", "Okula dönen yaşlı adam"); var_(/iş önlüğüyle/, "Okulu bırakan çocuk", "Okumak isteyen çoban çocuk", "Okula dönen işçi kız");
+  yok(/pense telin/, "Tel örgüyü aşan geyik", "Tel örgünün iki yanında kalan kardeşler"); var_(/pense telin/, "Tel örgüyü kesen çoban");
+  yok(/ince uçlu torbadan/, "Kurabiye pişiren anne", "Kek pişiren anne"); var_(/ince uçlu torbadan/, "Kurabiye süsleyen çocuk");
+  yok(/iki ışıkla ayrılır/, "Uzaktaki kızıl ağaç"); var_(/iki ışıkla ayrılır/, "Uzaktaki kızım", "Gurbetteki kızı");
+  yok(/parmağı kavrar/, "Unutulan bebek oyuncak"); yok(/Trapezci/, "Trapez masa"); yok(/dört kanatlı/, "Fırıldak çeviren adam"); yok(/söğüt/, "Sepetçi kasrı");
+  var_(/parmağı kavrar/, "Unutulan bebek"); var_(/Trapezci/, "Trapezci kız"); var_(/dört kanatlı/, "Fırıldakla oynayan çocuk"); var_(/söğüt/, "Sepetçi");
+});
+
 test("macera konusu: buz, halat, zirve, korsan, çöl, kaçan at gerçekte göründüğü hâliyle; benzer söz almaz", () => {
   for (const [konu, iz] of [["Çatlayan göl buzunun ortasında kalan köpeğini merdivenle kurtaran balıkçı", /Merdiven buza yatay/], ["Kopan köprünün halatından geçip ilacı karşı köye yetiştiren postacı", /halatın altına asılır/], ["İki kule arasında ipte yürüyen cambaz", /çelik telin/], ["Fırtınada direğe tırmanan miço", /örülü halat ağdan/],
     ["Eski tapınakta tuzağa düşen kâşif", /yer taşıdır/], ["Kutupta fırtınaya yakalanan araştırmacı", /kar gözlüğü/], ["Ayıdan kaçan kampçı", /sırtını dönüp koşmaz/], ["Dağın zirvesine ilk kez ulaşan kadın", /bulut denizi/], ["Halatı kopan dağcı", /bilekten kavrar/], ["Çöle düşen pilot", /kanadın gölgesinde/], ["Uçağını çölde onaran pilot", /kanadın gölgesinde/],
