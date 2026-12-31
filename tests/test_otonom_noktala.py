@@ -43,6 +43,15 @@ def test_tarifler_oldugu_gibi_kalir():
     assert "Second character: Ali, a boy of nine; a single red cap." in noktala(ikinci)
 
 
+@pytest.mark.parametrize("olay, beklenen", [
+    ("He pushes the door; steps inside; the wind howls; steps echo.", "He pushes the door. He steps inside. The wind howls. Steps echo."),
+    ("The old miller lifts the sack; slowly sets it down; sparks fly.", "The old miller lifts the sack. The old miller slowly sets it down. Sparks fly."),
+    ("She waves; and then runs to the gate, breathing hard; turns.", "She waves. She runs to the gate, breathing hard. She turns."),
+    ("Snow falls; leans against the wall.", "Snow falls. Leans against the wall.")])
+def test_oznesiz_parca_onceki_ozneyi_alir(olay, beklenen):
+    assert noktala(f"{COCUK} {olay}") == f"{COCUK} {beklenen}"
+
+
 @pytest.mark.parametrize("metin", [f"{COCUK} He walks along the river. {SON}", "A quiet lake at dawn; mist rises.", ""])
 def test_ayrilacak_cumle_yoksa_metin_degismez(metin):
     assert noktala(metin) == metin

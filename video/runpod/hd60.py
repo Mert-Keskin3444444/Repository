@@ -78,6 +78,7 @@ p.add_argument("--altyazi-renk", choices=["sari", "yesil", "kirmizi", "beyaz"], 
                help="Söylenen kelimenin rengi")
 p.add_argument("--yuz-net", dest="yuz_net", action="store_true",
                help="Uzaktaki küçük insan yüzlerini büyütürken netleştir (yuz_netlik.py; yalnız gerçekçi görüntüde, ESRGAN ile)")
+p.add_argument("--no-yuz-net", dest="yuz_net", action="store_false", help="--yuz-net'i geri alır: 720x1280 çizilen yüz zaten nettir, onarım gözün rengini değiştirdi (klip_buyut)")
 p.add_argument("--hizli-yama", dest="hizli_yama", default="", help="hizli_ciz.py'nin en hızlı yerleri yeniden çizdiği klasör; --hareket-net ile konur")
 p.add_argument("--doku", default="", help="doku_tazele.py'nin çizdiği karelerin klasörü: gerçek ten, kumaş, taş dokusu büyütülmüş kareye işlenir (kare hızı değişmeyen hedeflerde)")
 p.add_argument("--klip", default="", help="klip_buyut.py'nin hedef boyda çizdiği kayıpsız kopya: ESRGAN, netleştirme, yüz ve doku adımları atlanır, yalnız kare hızı yükselir")

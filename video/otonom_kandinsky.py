@@ -280,11 +280,26 @@ def onden_oku(cizim_agi: bool | None) -> None:
                      daemon=True).start()
 
 
-def isler_yap(prompt: str, parca: int, kareler: str, tohum: int, etiket: str, out_dir: str, konusma=()) -> list[dict]:
+def cosmos():
+    """Kliplerin birinci motoru (runpod/cosmos.py), ağırlıkları inmiş ve kart yetiyorsa; yoksa None ve Kandinsky çizer. Kandinsky'nin kendi
+    ayarları elle verildiyse (kalite_kiyas) istenen odur."""
+    if os.environ.get("MERT_KANDINSKY_AYAR") or cizim_alani():
+        return None
+    try:
+        sys.path.append(str(Path(__file__).resolve().parent / "runpod"))
+        import cosmos as motor
+        return motor if motor.hazir() else None
+    except Exception as exc:
+        print(f"[otonom_kandinsky] Cosmos açılamadı: {type(exc).__name__}: {exc}", flush=True)
+        return None
+
+
+def isler_yap(prompt: str, parca: int, kareler: str, tohum: int, etiket: str, out_dir: str, konusma=(), motor=None) -> list[dict]:
     """Parça başına {metin, kare, son, tohum, yol}. Yol model adını ve bütün girdileri taşır: yarım kalan iş Wan parçasıyla karışmaz.
     kare None ise parça bir önceki parçanın son karesinden sürer. son: sahnenin son parçası bu karede biter; yoksa None.
     konusma: parça başına, ekranda konuşan kişinin kaydı ya da None (otonom_uretim.konusan_parcalar). O parçalar "ses", "sira" ve "anlatim"
-    taşır: önce S2V dener (otonom_konusma), çizemediğini buradaki metinle Kandinsky 6 çizer."""
+    taşır: önce S2V dener (otonom_konusma), çizemediğini buradaki metinle Kandinsky 6 çizer.
+    motor: cosmos(); yalnız ilk kareden çizer, son kare verilmez. Boyu başka olduğu için iki motorun parçaları karışmaz, yolları ayrıdır."""
     import otonom_hareket
     import otonom_konusma
     import otonom_render as render
@@ -303,7 +318,7 @@ def isler_yap(prompt: str, parca: int, kareler: str, tohum: int, etiket: str, ou
     kisa, tam = (otonom_hareket.hareket_metni(promptlar, tam_yer=t, sirttan=arkadan, donuk=donuk, konusan={p for p, k in zip(promptlar, konusan) if k}, yakin=yakin, kilitli=duran)
                  for t in (False, True))
     ilk = [cizim["kareler"][s] for s in sahne]
-    sonlar = cizim.get("sonlar") or [None] * len(cizim["kareler"])
+    sonlar = not motor and cizim.get("sonlar") or [None] * len(cizim["kareler"])
     son = [sonlar[s] if sahne[i + 1:i + 2] != [s] else None for i, s in enumerate(sahne)]
     metin = [mekani_sabitle((kisa if s else tam)[p]).replace(MEKAN, NET + MEKAN, 1) for p, s in zip(promptlar, son)]
     metin = [kamerayi_kilitle(m) if s or k or p in duran else m for m, p, s, k in zip(metin, promptlar, son, konusan)]
@@ -316,7 +331,7 @@ def isler_yap(prompt: str, parca: int, kareler: str, tohum: int, etiket: str, ou
     metin = [otonom_konusma.metne_ekle(m, k["kisi"], k["soz"]) if k else m if _SES_CIKARIR.search(o) else m + SESSIZ for m, k, o in zip(metin, konusan, olay)]
     kaynak = [hashlib.sha1(Path(k).read_bytes()).hexdigest() for k in ilk + [k for k in son if k]]
     sesler = [[[k["kisi"]["ses"], a] if k else None for k, a in zip(konusan, anlatim)]] if any(konusan) else []
-    ozet = hashlib.sha1(json.dumps(["kandinsky", AYAR, RESIM_YOLU, metin, kaynak, tohum, *sesler, *filter(None, [cizim_alani()])]).encode()).hexdigest()[:8]
+    ozet = hashlib.sha1(json.dumps(["kandinsky", AYAR, RESIM_YOLU, metin, kaynak, tohum, *sesler, *filter(None, [cizim_alani()]), *([motor.SURUM] if motor else [])]).encode()).hexdigest()[:8]
     return [{"metin": metin[i], "kare": None if i and promptlar[i - 1] == p else k, "son": son[i], "tohum": tohum + i,
              **({"sirttan": True} if p in arkadan else {}),
              **({"ses": konusan[i]["ses"], "sira": konusan[i]["sira"], "anlatim": anlatim[i]} if konusan[i] else {}),
@@ -332,7 +347,9 @@ def goren_python() -> str:
     return otonom_yerel.python(py) if os.path.exists(py) else sys.executable
 
 
-def _program(liste: str, ses_bitti, indir: bool, derle: bool, *ek: str) -> tuple[list[str], dict]:
+def _program(liste: str, ses_bitti, *ek: str, indir: bool = False, derle: bool = True, motor=None) -> tuple[list[str], dict]:
+    if motor:
+        return ([python(), motor.__file__, "ciz", "--isler", liste, "--ses-bitti", str(ses_bitti), *ek], {**motor.ORTAM, "MERT_ANA_PYTHON": goren_python(), "HF_HUB_OFFLINE": "1"})
     return ([python(), str(Path(__file__).resolve()), "--isler", liste, "--ses-bitti", str(ses_bitti), *ek],
             {**ORTAM, "MERT_ANA_PYTHON": goren_python(), "HF_HUB_OFFLINE": "0" if indir else "1", "KANDINSKY_DERLE": "1" if derle else "0"})
 
@@ -346,7 +363,8 @@ class Erken:
         self.liste, self._basla = os.path.join(klasor, "kandinsky.json"), Path(klasor, "kandinsky.basla")
         for eski in (Path(self.liste), self._basla):              # yarım kalan işin dosyaları programı erken başlatmasın
             eski.unlink(missing_ok=True)
-        cmd, ortam = _program(self.liste, Path(klasor, "ses_bitti"), False, True, "--basla", str(self._basla))
+        self.motor = cosmos()
+        cmd, ortam = _program(self.liste, Path(klasor, "ses_bitti"), "--basla", str(self._basla), motor=self.motor)
         self._son: list = []
         self._is = threading.Thread(target=lambda: self._son.append(calistir(cmd, ERKEN_BEKLE + 1200 + 1500 * parca, ortam)), daemon=True)
         self._is.start()
@@ -363,16 +381,26 @@ class Erken:
         return None if dustu else self._son[0] if self._son else (1, "program açılamadı")
 
 
-def _cosmos_icin_ayir(isler) -> None:
-    """Yan yana deneme (runpod/cosmos.py) bu klipleri çizer. Yalnız ekibin deneme videosunda; düşerse video etkilenmez."""
-    if os.environ.get("MERT_DENEME") != "1":
-        return
-    try:
-        sys.path.append(str(Path(__file__).resolve().parent / "runpod"))
-        import cosmos
-        cosmos.sakla(isler)
-    except Exception as exc:
-        print(f"[otonom_kandinsky] Cosmos denemesi hazırlanamadı: {type(exc).__name__}: {exc}", flush=True)
+def _cosmos_ciz(motor, isler: list[dict], liste: str, ses_bitti, calistir, notlar: list, erken: Erken | None) -> bool:
+    """Parçaları Cosmos'a çizdirir. İkinci deneme yalnız ilki en az bir parça bitirdiyse yapılır (kalanı çizer); hiç çizememişse Kandinsky beklenmez."""
+    yollar = [i["yol"] for i in isler]
+    Path(liste).write_text(json.dumps(isler), encoding="utf-8")
+    for deneme in (1, 2):
+        sonuc = erken.ciz() if erken and deneme == 1 else None
+        if sonuc is None:
+            cmd, ortam = _program(liste, ses_bitti, motor=motor)
+            sonuc = calistir(cmd, 1200 + 600 * len(isler), ortam)
+        rc, cikti = sonuc
+        if rc == 0 and all(map(os.path.isfile, yollar)):
+            ozet = re.search(r"ÖZET: (.+)", cikti)
+            notlar.append(f"görüntü {len(isler)}x5 sn Cosmos3" + (f" ({ozet.group(1)})" if ozet else ""))
+            notlar += re.findall(r"^\[klip_denetimi\] NOT: (.+)", cikti, re.M)
+            return True
+        notlar.append(f"Cosmos3 denemesi {deneme} başarısız (rc={rc}): {cikti[-300:]}")
+        if not any(map(os.path.isfile, yollar)):
+            break
+    notlar.append("UYARI: Cosmos3 çizemedi, görüntü Kandinsky ile çizildi")
+    return False
 
 
 def uret(prompt: str, parca: int, kareler: str, tohum: int, etiket: str, out_dir: str, klasor: str, calistir, notlar,
@@ -383,39 +411,44 @@ def uret(prompt: str, parca: int, kareler: str, tohum: int, etiket: str, out_dir
     sesi_bekle: aynı kartta okunan sesin bitmesini bekler. Metin modeli (16 GB) sesle (9 GB) karta sığar, onun işi ses sürerken biter;
     çizim ağıyla tepe 44 GB'tır, çizim ses bitince başlar. konusma: bkz. isler_yap; ses dosyalarını sesi_bekle yazar.
     yalniz: tek sahnenin parça numaraları (0'dan, art arda). Metin bütün sahnelere bakılarak kurulur, yalnız bu parçalar çizilir (otonom_yeniden).
-    erken: kareler çizilirken açılmış program; ilk denemeyi o yapar."""
+    erken: kareler çizilirken açılmış program; ilk denemeyi o yapar.
+    Önce Cosmos çizer (cosmos()); kurulu değilse, düşerse ya da ekranda konuşan varsa Kandinsky."""
     import otonom_konusma
 
-    isler = isler_yap(prompt, parca, kareler, tohum, etiket, out_dir, konusma)
+    motor = erken.motor if erken else None if any(konusma) else cosmos()
+
+    def listele(motor) -> list[dict]:
+        isler = isler_yap(prompt, parca, kareler, tohum, etiket, out_dir, konusma, motor)
+        return isler if yalniz is None else [isler[i] for i in yalniz]
+    isler, liste = listele(motor), os.path.join(klasor, "kandinsky.json")
     try:                                        # büyütme adımının modeli: klipler çizilirken arkada iner, videoyu bekletmez
         sys.path.append(str(Path(__file__).resolve().parent / "runpod"))
         import klip_buyut
         klip_buyut.indirmeyi_baslat()
     except Exception as exc:
         print(f"[otonom_kandinsky] büyütme modelinin indirilmesi başlamadı: {type(exc).__name__}: {exc}", flush=True)
-    if yalniz is not None:
-        isler = [isler[i] for i in yalniz]
-        parca = len(isler)
-    yollar, liste = [i["yol"] for i in isler], os.path.join(klasor, "kandinsky.json")
-    Path(liste).write_text(json.dumps(isler), encoding="utf-8")
     ses_bitti = Path(klasor, "ses_bitti")
     ses_bitti.unlink(missing_ok=True)
     bekleyen = threading.Thread(target=lambda: (sesi_bekle(), ses_bitti.touch()), daemon=True)
     bekleyen.start()
+    if motor:
+        if _cosmos_ciz(motor, isler, liste, ses_bitti, calistir, notlar, erken):
+            return [i["yol"] for i in isler]
+        erken, isler = None, listele(None)
+    yollar = [i["yol"] for i in isler]
+    Path(liste).write_text(json.dumps(isler), encoding="utf-8")
     if any(konusma):
         otonom_konusma.uret(isler, liste, str(ses_bitti), calistir, notlar)
     for deneme in (1, 2):
         sonuc = erken.ciz() if erken and deneme == 1 else None
         if sonuc is None:
-            cmd, ortam = _program(liste, ses_bitti, indir, deneme == 1)
-            sonuc = calistir(cmd, 1200 + 1500 * parca, ortam)
+            cmd, ortam = _program(liste, ses_bitti, indir=indir, derle=deneme == 1)
+            sonuc = calistir(cmd, 1200 + 1500 * len(isler), ortam)
         rc, cikti = sonuc
         if rc == 0 and all(map(os.path.isfile, yollar)):
             ozet = re.search(r"ÖZET: (.+)", cikti)
-            notlar.append(f"görüntü {parca}x5 sn Kandinsky" + (f" ({ozet.group(1)})" if ozet else ""))
+            notlar.append(f"görüntü {len(isler)}x5 sn Kandinsky" + (f" ({ozet.group(1)})" if ozet else ""))
             notlar += re.findall(r"^\[klip_denetimi\] NOT: (.+)", cikti, re.M)
-            if yalniz is None:
-                _cosmos_icin_ayir(isler)
             return yollar
         notlar.append(f"Kandinsky denemesi {deneme} başarısız (rc={rc}): {cikti[-300:]}")
         if deneme == 1:
@@ -524,17 +557,23 @@ def ciz(isler: list[dict], yukle=boru_hatti, karti_bekle=lambda: None) -> str:
            f" çizim ağı {ag['durum']}"
 
 
+def isi_bekle(liste: str, basla: str, en_cok: float = ERKEN_BEKLE) -> str:
+    """Erken açılan program işini bekler. Döner: "" (iş listesi hazır) ya da neden çizilmeyeceği."""
+    t0 = time.time()
+    while not os.path.exists(basla):
+        if time.time() - t0 > en_cok:
+            return "iş gelmedi"
+        time.sleep(.2)
+    return "" if os.path.isfile(liste) else "iş yok"
+
+
 def erken_ciz(liste: str, basla: str, karti_bekle=lambda: None, yukle=boru_hatti, en_cok: float = ERKEN_BEKLE) -> str:
     """Modeli yükler, sonra basla dosyasını bekler (Erken). O gelince iş listesi yoksa çizmeden biter."""
     t0 = time.time()
     onden_oku(cizim_agi=None)
     pipe = yukle()
     print(f"[otonom_kandinsky] model kareler çizilirken açıldı: {time.time() - t0:.0f} sn", flush=True)
-    while not os.path.exists(basla):
-        if time.time() - t0 > en_cok:
-            return "iş gelmedi"
-        time.sleep(.2)
-    return ciz(json.loads(Path(liste).read_text(encoding="utf-8")), yukle=lambda: pipe, karti_bekle=karti_bekle) if os.path.isfile(liste) else "iş yok"
+    return isi_bekle(liste, basla, en_cok) or ciz(json.loads(Path(liste).read_text(encoding="utf-8")), yukle=lambda: pipe, karti_bekle=karti_bekle)
 
 
 if __name__ == "__main__":

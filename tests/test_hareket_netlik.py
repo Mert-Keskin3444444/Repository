@@ -135,6 +135,16 @@ def test_cizimlerin_yeri_netlestirme_surerken_asil_karelerden_olculur(tmp_path, 
     assert gorulen == [True] and not np.array_equal(_oku(tmp_path / "net.mkv")[0], once)
 
 
+def test_hiz_kare_boyuna_gore_olculur():
+    """Aynı hareket 720x1280'de 1,5 kat çok piksel eder; sınırlar 468x832'dedir, duran yerin dokusu silinmesin."""
+    r = np.random.default_rng(0)
+    desen = cv2.GaussianBlur(r.integers(0, 255, (832, 520, 3), dtype=np.uint8), (0, 0), 3)
+    kucuk = [desen[:, 2 * i:2 * i + 468] for i in range(6)]
+    buyuk = [cv2.resize(k, (720, 1280), interpolation=cv2.INTER_CUBIC) for k in kucuk]
+    (a, hiz_a), (b, hiz_b) = h.maskeler(kucuk), h.maskeler(buyuk)
+    assert 1.7 < hiz_a < 2.3 and abs(hiz_a - hiz_b) < 0.15 and abs(float(a.mean()) - float(b.mean())) < 20
+
+
 def test_keskinlesen_kenar_cevresindeki_renkleri_asmaz():
     class Parlat(torch.nn.Module):
         def forward(self, x):

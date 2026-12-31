@@ -2,6 +2,7 @@
 import json
 import shutil
 import sys
+import threading
 import time
 import types
 import wave
@@ -78,7 +79,7 @@ def test_klibe_kare_ortaminin_pythonu_bakar(monkeypatch, tmp_path):
     """Podun çıplak python3'ünde ne cv2 ne transformers vardı: 31 Aralık'a kadar hiçbir klibe bakılamadı, denetim her klibi sağlam saydı."""
     import otonom_yerel
     py = tmp_path / "bin" / "python"
-    bakan = lambda: k._program("l", "s", False, True)[1]["MERT_ANA_PYTHON"]
+    bakan = lambda: k._program("l", "s")[1]["MERT_ANA_PYTHON"]
     monkeypatch.setenv("MERT_GORSEL_ENV", str(tmp_path))
     assert bakan() == sys.executable                        # ortam kurulmamış
     py.parent.mkdir()
@@ -88,18 +89,66 @@ def test_klibe_kare_ortaminin_pythonu_bakar(monkeypatch, tmp_path):
     assert bakan() == f"/root/yerel{py}"
 
 
-@pytest.mark.parametrize("deneme, duser", [("1", False), ("1", True), ("", False)])
-def test_yalniz_ekibin_denemesinde_klipler_cosmos_icin_ayrilir(tmp_path, monkeypatch, kurulu, deneme, duser):
-    ayrilan = []
+def _cosmoslu(tmp_path, monkeypatch, dusen=0, biten=0, parca=2, prompt=PROMPT, erken=False, **ek):
+    """uret(), Cosmos hazırken. dusen: ilk kaç Cosmos koşusu düşer; biten: düşen koşunun bitirdiği parça."""
+    monkeypatch.setitem(sys.modules, "cosmos", types.SimpleNamespace(hazir=lambda: True, SURUM="s1", ORTAM={"HF_HOME": "/x"}, __file__="/w/cosmos.py"))
+    [monkeypatch.delenv(ad, raising=False) for ad in ("MERT_KANDINSKY_AYAR", "MERT_KANDINSKY_ALAN")]       # kalite_kiyas ortama yazıp bırakıyor
+    monkeypatch.setattr(k.time, "sleep", lambda _: None)
+    cagri, notlar = [], []
 
-    def sakla(isler):
-        ayrilan.append([Path(i["yol"]).read_bytes() for i in isler])
-        if duser:
-            raise OSError("disk dolu")
-    monkeypatch.setitem(sys.modules, "cosmos", types.SimpleNamespace(sakla=sakla))
-    monkeypatch.setenv("MERT_DENEME", deneme)
-    out, cagri, _ = _hat(tmp_path, monkeypatch)
-    assert len(set(out)) == 2 and cagri == ["kandinsky"] and ayrilan == ([[b"v", b"v"]] if deneme else [])
+    def calistir(cmd, zaman, ortam):
+        motor = "cosmos" if cmd[1] == "/w/cosmos.py" else "kandinsky"
+        if "--basla" in cmd:
+            while not Path(cmd[cmd.index("--basla") + 1]).exists():
+                threading.Event().wait(.01)
+        isler = json.loads(Path(cmd[cmd.index("--isler") + 1]).read_text())
+        cagri.append((motor, "--basla" in cmd, [bool(i["son"]) for i in isler]))
+        assert ortam["HF_HUB_OFFLINE"] == "1" and "MERT_ANA_PYTHON" in ortam
+        duser = motor == "cosmos" and len(cagri) <= dusen
+        for i in isler[:biten if duser else None]:
+            Path(i["yol"]).write_text(motor)
+        return (1, "CUDA out of memory") if duser else (0, f"[{motor}] ÖZET: üretim=5s\n[klip_denetimi] NOT: klip denetimi: 2 klibe bakıldı")
+    yollar = _kareler(tmp_path)
+    (tmp_path / "kareler.json").write_text(json.dumps({"kareler": yollar, "sonlar": [None, yollar[0]]}))
+    out = k.uret(prompt, parca, str(tmp_path / "kareler.json"), 7, "is1", str(tmp_path), str(tmp_path), calistir, notlar,
+                 erken=k.Erken(str(tmp_path), parca, calistir) if erken else None, **ek)
+    return [Path(y).read_text() for y in out], cagri, " | ".join(notlar)
+
+
+@pytest.mark.parametrize("erken", [False, True])
+def test_klipleri_once_cosmos_cizer(tmp_path, monkeypatch, kurulu, erken):
+    """Cosmos son kareyi okumaz: verilmez, yoksa kamera boşuna kilitlenirdi."""
+    out, cagri, notlar = _cosmoslu(tmp_path, monkeypatch, erken=erken)
+    assert out == ["cosmos"] * 2 and cagri == [("cosmos", erken, [False, False])]
+    assert notlar == "görüntü 2x5 sn Cosmos3 (üretim=5s) | klip denetimi: 2 klibe bakıldı"
+
+
+@pytest.mark.parametrize("erken", [False, True])
+def test_cosmos_duserse_kandinsky_cizer(tmp_path, monkeypatch, kurulu, erken):
+    out, cagri, notlar = _cosmoslu(tmp_path, monkeypatch, dusen=2, erken=erken)
+    assert out == ["kandinsky"] * 2 and cagri == [("cosmos", erken, [False, False]), ("kandinsky", False, [False, True])]       # hiç parça çizemeyen motor bir daha denenmez
+    assert "UYARI: Cosmos3 çizemedi, görüntü Kandinsky ile çizildi" in notlar and "2x5 sn Kandinsky" in notlar
+
+
+def test_yarida_dusen_cosmos_kalani_cizer_iki_motor_karismaz(tmp_path, monkeypatch, kurulu):
+    out, cagri, notlar = _cosmoslu(tmp_path, monkeypatch, dusen=1, biten=1)
+    assert out == ["cosmos"] * 2 and [m for m, *_ in cagri] == ["cosmos"] * 2 and "UYARI" not in notlar
+    [y.unlink() for y in tmp_path.glob("*.mp4")]
+    out, cagri, _ = _cosmoslu(tmp_path, monkeypatch, dusen=2, biten=1)
+    assert out == ["kandinsky"] * 2 and [m for m, *_ in cagri] == ["cosmos", "cosmos", "kandinsky"]
+
+
+def test_konusan_varsa_ya_da_kandinsky_ayari_verildiyse_cosmos_cizmez(tmp_path, monkeypatch, kurulu):
+    import otonom_konusma
+    monkeypatch.setattr(otonom_konusma, "uret", lambda *_: None)
+    ses = {"kisi": {"kim": "kahraman", "ses": "erkek_genc1", "ad": ""}, "soz": "Gel.", "satir": 0, "sira": 0, "ses": "a.wav"}
+    assert _cosmoslu(tmp_path, monkeypatch, konusma=[ses, None])[0] == ["kandinsky"] * 2
+    assert _cosmoslu(tmp_path, monkeypatch, konusma=[None, None], yalniz=[1])[0] == ["cosmos"]
+    monkeypatch.setenv("MERT_KANDINSKY_AYAR", "x")
+    assert k.cosmos() is None
+    monkeypatch.delenv("MERT_KANDINSKY_AYAR")
+    sys.modules["cosmos"].hazir = lambda: 1 / 0
+    assert k.cosmos() is None                               # açılamayan motor videoyu düşürmez
 
 
 @pytest.mark.parametrize("mib, cizen", [("46068\n", "kandinsky"), ("24564\n", "wan"), ("", "kandinsky")])

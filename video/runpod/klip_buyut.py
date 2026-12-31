@@ -58,6 +58,7 @@ ISIK_KARE, RENK_KARE = 32, 8    # çıktıda bu boydaki karelerin ortalama ış�
 EL_GURULTU, HUCRE = .4, 8       # HUCRE: maskenin gözü (girdi pikseli)
 ARALIK, EL_TUT, EL_BOSLUK = 4, 6, 24        # el ve yüz kaç karede bir aranır; bulgu kaç kare taşar; bulucu eli en çok kaç kare kaçırınca arası doldurulur
 EL_SURE = 16                    # bu kadar kare aynı yerde ağır ağır duran el ayrı çizilir: savrulan el zaten bulanıktır, maske de onunla ceketin üstünde gezerdi
+KESKIN = 720                    # kısa kenarı bu kadar olan klip (Cosmos3) bu modelle büyütülmez (_keskin)
 EL_ESIK, EL_EN, YUZ_ESIK = .5, .09, .86     # eklemlerin oturduğuna güven; avucun karenin kısa kenarına oranı: daha küçük elde tüy
 #                                             görünmez, bulucu da ayakkabıyı el sanır; yüz bulucu köpeği tutan ele 0,84 verdi, gerçek yüze 0,87 ve üstü
 
@@ -368,6 +369,13 @@ def _bilgi(video: str) -> tuple[int, int, str, int]:
     return v["width"], v["height"], v["r_frame_rate"], int(v["nb_read_packets"])
 
 
+def _kisa_kenar(video: str) -> int:
+    try:
+        return min(_bilgi(video)[:2])
+    except (OSError, ValueError, LookupError, subprocess.CalledProcessError):
+        return 0                # okunamayan video olağan yoldan geçer, nedenini o yazar
+
+
 def oku(video: str) -> tuple[np.ndarray, str]:
     """Bütün kareler (BGR) ve kare hızı. ffmpeg ile: Kandinsky'nin ortamında cv2 yok; verdiği pikseller cv2'ninkiyle bire bir aynı."""
     w, h, fps, _ = _bilgi(video)
@@ -535,12 +543,29 @@ class Erken:
         return rc, f"{yazi}\nsüre sınırı aşıldı ({sure:.0f} sn)" if rc == -signal.SIGALRM else yazi
 
 
+def _keskin(kaynak: str, klasor: str, kesmeler, calistir, notlar: list, netlestiren: str) -> list[str]:
+    """Cosmos3'ün 720x1280 klibi hd60'ın ESRGAN'ıyla büyür. Aynı klipte denendi (31 Aralık, bvjcs0b9): VSR 2.0 540x960'a küçültüp büyüttüğü için teni boyadı,
+    keteni örgüye çevirdi, kolu kısalttı; yüz onarımı koyu gözü griye çevirdi. ESRGAN yüzü, kumaşı ve eli olduğu gibi bırakıp keskinleştiriyor, kareden
+    kareye titremesi düz büyütmeninki kadar (4,14 ve 4,05 basamak). Doku çizimi (doku_tazele) de gerekmez. Yalnız en hızlı yerler yeniden çizilir."""
+    import otonom_render as render
+    hizli = ""
+    try:
+        if netlestiren:
+            threading.Thread(target=render.on_oku, args=(KARE_MODEL, ORTAM["HF_HOME"]), daemon=True).start()
+            hizli = _hizli_ciz(kaynak, klasor, ",".join(map(str, kesmeler)), calistir, notlar, netlestiren, kandinsky.bol_yer())
+    except Exception as exc:
+        notlar.append(f"DİKKAT: en hızlı yerler yeniden çizilemedi: {type(exc).__name__}: {exc}"[:200])
+    return ["--no-yuz-net", *(["--hizli-yama", hizli] if hizli else [])]
+
+
 def sec(kaynak: str, klasor: str, hedef: str, boy: tuple[int, int], kesmeler, calistir, notlar: list, netlestiren: str = "") -> list[str]:
-    """hd60'a verilecek seçenek: ["--klip", yol]; hazır değilse ya da çıkan tutmuyorsa [] ve üretim eski yoldan çizer.
+    """hd60'a verilecek seçenek: ["--klip", yol], 720x1280 çizilmiş klipte _keskin'inki; hazır değilse ya da çıkan tutmuyorsa [] ve üretim eski yoldan çizer.
     netlestiren: hareket bulanıklığını gideren adımın python'u, yoksa o adım atlanır."""
     import buyutme_denetimi
     import otonom_render as render
 
+    if _kisa_kenar(kaynak) >= KESKIN:
+        return _keskin(kaynak, klasor, kesmeler, calistir, notlar, netlestiren)
     if not hazir(hedef):
         return []
     # Planlar ve netleştirme sürerken ağırlıklar belleğe alınır; önce kullanılan önce okunur

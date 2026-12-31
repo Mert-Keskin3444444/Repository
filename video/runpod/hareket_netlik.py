@@ -27,7 +27,7 @@ import hizli_ciz
 AGIRLIK = ("DSTNetPlus_L_gopro.pth", "https://github.com/sunny2109/DSTNet-plus/releases/download/v0.1.0/DSTNetPlus_L_gopro.pth",
            "28beafbae0c2f6353d97c560d15d102b844785bab8cb16b3fb0a6f833f430f42")
 PENCERE, ORTAK = 60, 8      # birlikte yazılan kare ve iki yanda yalnız okunan komşu; 8 komşuyla dikişteki fark en çok 0,05 basamak
-YAVAS, HIZLI = 1.0, 3.0     # kareden kareye piksel (büyütmeden önce): altında dokunulmaz, üstünde tam uygulanır
+YAVAS, HIZLI = 1.0, 3.0     # kareden kareye piksel (büyütmeden önce, 468x832'de): altında dokunulmaz, üstünde tam uygulanır
 # En hareketli sahneden başlanır; bu süreye sığmayan sahne olduğu gibi kalır. A40'ta 240 kare 64 sn sürdü: 30 sn'lik videonun 720 karesi ~195 sn.
 # 45 sn'lik eski sınırda sekiz sahnenin altısı işlenmedi, netlik sahneden sahneye değişti (25 Aralık, 3fx2t8g5).
 SURE = float(os.environ.get("MERT_HAREKET_SN", "300"))
@@ -153,7 +153,7 @@ def maskeler(kareler) -> tuple[np.ndarray, float]:
     akis = cv2.DISOpticalFlow_create(cv2.DISOPTICAL_FLOW_PRESET_ULTRAFAST)
     for i in range(len(kucuk) - 1):
         f = akis.calc(kucuk[i], kucuk[i + 1], None)
-        v = 2 * cv2.magnitude(f[..., 0], f[..., 1])
+        v = 2 * cv2.magnitude(f[..., 0], f[..., 1]) / max(1, max(h, w) / 832)
         hiz[i], hiz[i + 1] = np.maximum(hiz[i], v), v
     pay = np.stack([cv2.GaussianBlur(cv2.dilate(np.clip((v - YAVAS) / (HIZLI - YAVAS), 0, 1), np.ones((9, 9), np.uint8)), (0, 0), 6) for v in hiz])
     n = len(pay)
