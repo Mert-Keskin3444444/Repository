@@ -217,14 +217,14 @@ def bakisli(kadraj: str, eylem: str) -> str:
     Kadraj cümlesi olmayan (kamerası yürüyen, geniş) sahnede yüzün yönü ayrı cümledir: kalası uzatan adam orada da üç saniye kameraya baktı (bipddbg3)."""
     import otonom_hareket as h
 
-    m = re.search(r"\beyes stay on (what (?:his|her|their) hands are doing|[^.,;]+)", eylem) or next((m for c in h._cumleler(eylem) if (m := h._BAKILAN.search(c))), None)
-    if not m or len(m[1].split()) > 8 or re.search(r"\b(?:camera|lens|viewer|reflection|mirror)\b", m[1], re.I):
+    m = re.search(r"\beyes stay on (what (his|her|their) hands are doing|[^.,;]+)", eylem)
+    bakilan, kimin = (m[1], m[2] or (h.baktigi(eylem) or ("", ""))[1]) if m else h.baktigi(eylem) or ("", "")
+    if not bakilan or len(bakilan.split()) > 8 or re.search(r"\b(?:camera|lens|viewer|reflection|mirror)\b", bakilan, re.I):
         return kadraj
     # Kamera önden çekerken "the narrow gap ahead" kameranın olduğu yerdir; "the goat's progress" değil keçinin kendisi görünür
-    yer = "down toward the work" if m[1].startswith("what ") else "toward " + re.sub(r"\s+(?:up |just |straight |right )?ahead$|['’]s?\s+(?:every\s+)?(?:progress|movements?|moves?|motion|path|course|steps?|descent|approach)$", "", m[1])
+    yer = "down toward the work" if bakilan.startswith("what ") else "toward " + re.sub(r"\s+(?:up |just |straight |right )?ahead$|['’]s?\s+(?:every\s+)?(?:progress|movements?|moves?|motion|path|course|steps?|descent|approach)$", "", bakilan)
     if ": the face and" not in kadraj:
-        onun = re.search(r"\b(?:he|his|she|her)\b", eylem, re.I)
-        return f"{kadraj} {('His' if onun[0][0].lower() == 'h' and onun[0].lower() != 'her' else 'Her') if onun else 'The'} face stays turned {yer} from start to end."
+        return f"{kadraj} {kimin.capitalize() or 'The'} face stays turned {yer} from start to end."
     return re.sub(r": the face and\b", f": the face, turned {yer}, and", kadraj, count=1)
 
 
@@ -293,7 +293,8 @@ def isler_yap(prompt: str, parca: int, kareler: str, tohum: int, etiket: str, ou
     son = [sonlar[s] if sahne[i + 1:i + 2] != [s] else None for i, s in enumerate(sahne)]
     metin = [mekani_sabitle((kisa if s else tam)[p]).replace(MEKAN, NET + MEKAN, 1) for p, s in zip(promptlar, son)]
     metin = [kamerayi_kilitle(m) if s or k or p in duran else m for m, p, s, k in zip(metin, promptlar, son, konusan)]
-    metin = [m.replace(MEKAN, (SIRTTAN if p in arkadan else bakisli(yakin.get(p, ""), m.split(MEKAN)[0])) + MEKAN, 1) for m, p in zip(metin, promptlar)]
+    metin = [m.replace(MEKAN, (SIRTTAN if p in arkadan else bakisli(yakin.get(p, ""), "" if k else m.split(MEKAN)[0])) + MEKAN, 1)
+             for m, p, k in zip(metin, promptlar, konusan)]       # konuşanın bakışını konuşma metni yazar
     olay = [" ".join(otonom_hareket._cumleler(m.split(MEKAN)[0])) for m in metin]
     anlatim = [otonom_konusma.anlatim(m, k["kisi"]) if k else "" for m, k in zip(metin, konusan)]
     metin = [otonom_konusma.metne_ekle(m, k["kisi"], k["soz"]) if k else m if _SES_CIKARIR.search(o) else m + SESSIZ for m, k, o in zip(metin, konusan, olay)]
