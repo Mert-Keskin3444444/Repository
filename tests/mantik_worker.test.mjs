@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
-import { esyaDurusu, tekHayvanAdi, bosunaIceri, tekElden, direksiyonda, surusSatiri, yanOzelAdi, finaliKoru, buharsizNefes, elindekiNesne, adiylaAnilan, duzgunTarif, yasliAdam, tekMalzeme, bacakKadraji, dinenHava, ipucuGecKalan, ipucuGorunmeyen, ipucuSatiri, geriGelen, guvertede, hayvanEsyasi, hayvanKadraji, hayvaninAdi, ipliksiz, kamerasiz, kimyasalli, kirilanEsya, kisisiDusen, kisitliKonu, esyaninAdi, devKaldiran, sariliUcan, parcaPlani, sonukLamba, sorulupGorunmeyen, takiliCark, tarzKopyasiz, tekMercek, yatanYer, sayiliCogul, dusmusHali, verilenParca, yananLamba, yanindaOlan, yansiyanIsik, yonsuzDuran } from "../video/telegram/mantik.js";
+import { esyaDurusu, isiKarisan, tekHayvanAdi, bosunaIceri, tekElden, direksiyonda, surusSatiri, yanOzelAdi, finaliKoru, buharsizNefes, elindekiNesne, adiylaAnilan, duzgunTarif, yasliAdam, tekMalzeme, bacakKadraji, dinenHava, ipucuGecKalan, ipucuGorunmeyen, ipucuSatiri, geriGelen, guvertede, hayvanEsyasi, hayvanKadraji, hayvaninAdi, ipliksiz, kamerasiz, kimyasalli, kirilanEsya, kisisiDusen, kisitliKonu, esyaninAdi, devKaldiran, sariliUcan, parcaPlani, sonukLamba, sorulupGorunmeyen, takiliCark, tarzKopyasiz, tekMercek, yatanYer, sayiliCogul, dusmusHali, verilenParca, yananLamba, yanindaOlan, yansiyanIsik, yonsuzDuran } from "../video/telegram/mantik.js";
 import { karisikKonu, sartliIsler } from "../video/telegram/konu.js";
 
 const KAYNAK = new URL("../video/telegram/cloudflare_worker.js", import.meta.url);
@@ -328,7 +328,7 @@ test("yerdeki köpek bel üstü çekimde görünmez: çekim dize iner; kucaktaki
   // Bütün bedenle yapılan işin yanında yerde hayvan varsa yüz çekimi de dize iner (98. deneme); duran, bakan kahramanın yüzü ve işin yakını kalır.
   assert.equal(yaz("He pushes against the stone with his entire weight. The dog trots toward the crack. Close-up of the face, handheld shot."), "He pushes against the stone with his entire weight. The dog trots toward the crack. Medium wide shot, handheld shot.");
   assert.equal(yaz("Soaked, he pulls a sack over the chest. The dog shivers beside him. A close-up of the face, handheld shot."), "Soaked, he pulls a sack over the chest. The dog shivers beside him. A medium wide shot, handheld shot.");
-  for (const x of ["He stares at the gate. The dog trots toward the crack. Close-up of the face.", "The dog runs to the gate. Close-up of the face.", "He pushes the gate. The dog trots past. Close-up of the work being done, 35mm.", "He pushes the gate. The dog trots past. Close-up on the dog's paws.", "He pushes the gate. The gate creaks. Close-up of the face."]) assert.equal(yaz(x), x);
+  for (const x of ["He stares at the gate. The dog trots toward the crack. Close-up of the face.", "The dog runs beside him to the gate. Close-up of the face.", "He pushes the gate. The dog trots past. Close-up of the work being done, 35mm.", "He pushes the gate. The dog trots past. Close-up on the dog's paws.", "He pushes the gate. The gate creaks. Close-up of the face."]) assert.equal(yaz(x), x);
   for (const x of [
     "He kneels beside the dog. The dog wags its tail. A waist-up medium shot.", "He pulls the tiny kitten into his chest. The kitten watches him. Waist-up medium shot.", "The cat sits on the wooden workbench. A waist-up medium shot.",
     "He pulls the old dog close, one arm around each of them. The dog stands still. Waist-up medium shot.", "He rows hard while the dog sits near. Waist-up medium shot.", "The dog trots beside him. A close-up of the face.", "The dog runs ahead. A medium close-up shot.",
@@ -879,7 +879,47 @@ test("yer alanına yazılan eşyanın duruşu dünyanın cümlesi olur, sahne ba
   const x = f([`${DURUR}.`, `Elsewhere, ${DURUR.toLowerCase()}`, `${DURUR}.`]);
   assert.equal(x.dunya, `${GOL}. ${DURUR}.`);
   assert.deepEqual(x.sahneler.map((y) => y.yer), ["", "", ""]);
+  // Düzeltme turu duruşu yalnız ilk sahnede bıraktı, merdiven ikinci sahnede de anılıyor.
+  const tek = esyaDurusu({ dunya: GOL, sahneler: [{ yer: `${DURUR}.`, prompt: "He crawls." }, { yer: "", prompt: "The ice beneath the ladder groans." }, { yer: "", prompt: "He smiles." }] });
+  assert.ok(tek.dunya.endsWith(`${DURUR}.`) && tek.sahneler[0].yer === "", tek.dunya);
   // Tek sahnedeki duruş, dünyada olmayan zemin ve gerçek yer kalır.
   for (const y of [["", `${DURUR}.`, ""], ["", "A steep wooden ladder leans against the terracotta tiles.", "A steep wooden ladder leans against the terracotta tiles."], ["", "Inside the narrow stone passage", "Inside the narrow stone passage"], ["Elsewhere, on the far shore of the frozen lake", "Elsewhere, on the far shore of the frozen lake", ""]]) assert.deepEqual(f(y).sahneler.map((z) => z.yer), y);
   assert.equal(esyaDurusu(undefined), undefined);
+});
+
+test("çobanın yanındaki 'the shepherd boy' sahnelerde 'the boy' olur; çırağın, çocuk kahramanın ve tek çobanın adına dokunulmaz", () => {
+  const p = { karakter: "A man in his late 60s, short grey beard, ochre wool tunic", ikinci: { ad: "the shepherd boy", tarif: "a 7-year-old boy, teal cotton shirt" }, ucuncu: { ad: "the donkey", tarif: "a grey donkey" },
+    sahneler: [{ yer: "", prompt: "The shepherd holds the fresh straw in his right hand." }, { yer: "", prompt: "The donkey climbs the steps. The shepherd boy watches from a step above.", ara: "Macro insert shot of the shepherd boy's hand." }] };
+  const y = isiKarisan(p);
+  assert.equal(y.ikinci.ad, "the boy");
+  assert.deepEqual(y.sahneler.map((x) => x.prompt), ["The shepherd holds the fresh straw in his right hand.", "The donkey climbs the steps. The boy watches from a step above."]);
+  assert.equal(y.sahneler[1].ara, "Macro insert shot of the boy's hand.");
+  const ayni = (ek) => { const q = { ...p, ...ek }; assert.deepEqual(isiKarisan(q), q, JSON.stringify(ek).slice(0, 120)); };
+  ayni({ karakter: "A 9-year-old boy, messy brown hair" });
+  ayni({ ikinci: { ad: "the apprentice boy", tarif: "a 12-year-old boy" }, sahneler: [{ prompt: "The apprentice boy runs. The apprentice lifts the hammer." }] });
+  ayni({ ikinci: { ad: "the older boy", tarif: "a 12-year-old boy" }, sahneler: [{ prompt: "The older boy runs. The older man waits." }] });
+  ayni({ sahneler: [{ prompt: "He holds the straw while the shepherd boy waits." }] });
+  ayni({ ucuncu: { ad: "the boy", tarif: "a 5-year-old boy" } });
+  assert.deepEqual(isiKarisan({}), {});
+});
+
+test("işi yapan hayvansa yüz çekimi bütün bedenini gösterecek kadar açılır; bakan hayvanın ve adamın yüzü kalır", () => {
+  const E = "Its hooves scrape against the grey stone. Close-up of the face, 50mm lens, eye-level.";
+  assert.equal(hayvanKadraji(`The donkey climbs the stone steps with trembling legs. ${E}`), `The donkey climbs the stone steps with trembling legs. ${E.replace("Close-up of the face", "Medium wide shot")}`);
+  assert.match(hayvanKadraji("His grey dog slowly climbs the ladder. A close-up of the face, 35mm lens."), /A medium wide shot, 35mm lens/);
+  for (const x of [`The donkey turns its head toward the straw. ${E}`, `The man strokes the donkey. ${E}`, `The horse stands still, breathing hard. ${E}`, "The donkey climbs the steps. Close-up of the hooves, 50mm lens."]) assert.equal(hayvanKadraji(x), x);
+});
+
+test("üç sahnesi de dünyanın adını andığı aynı açık yerde geçen filmde ortadaki sahne mekânını kaybetmez", () => {
+  const dunya = "The stone steps lie on the left, the high mountain ridge stands on the right. Ancient grey stone stairs wind upward through a rugged cliffside under a pale, clear blue sky";
+  const kur = (yerler, d = dunya) => { const p = paket(undefined, { dunya: d }); p.sahneler = p.sahneler.map((x, i) => ({ ...x, yer: yerler[i] })); return olc(p).sahneler[1].prompt; };
+  assert.doesNotMatch(kur(["The stone steps", "The stone steps", "The stone steps"]), /Elsewhere/);
+  assert.match(kur(["The stone steps", "The old stone chapel at the foot of the hill", "The stone steps"]), /Elsewhere|Inside/);
+});
+
+test("tarifli oğlandan başka 'a small child' tarifsiz kişidir, 'like a child' değildir", () => {
+  const p = (ilk) => paket([ilk, SAHNELER[1], SAHNELER[2]].map((x) => x), { ikinci: { ad: "the boy", tarif: "a 7-year-old boy, messy brown hair, teal cotton shirt and tan shorts" } });
+  const var_ = (x) => olc(p(x)).kusurlar.some((k) => /bir kişi daha var/.test(k));
+  assert.equal(var_("The smith holds the lantern toward a small child. The boy stands near them, looking at the flame. The orange light trembles on the wall. Waist-up medium shot, 35mm lens, eye-level."), true);
+  assert.equal(var_("The smith holds the lantern toward the boy. The boy laughs like a small child. The orange light trembles on the wall. Waist-up medium shot, 35mm lens, eye-level."), false);
 });

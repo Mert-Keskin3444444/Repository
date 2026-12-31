@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
-import { boyasiz, gercekGok, gokIstendi, hayaletsiz, sadeUfuk, tarzIsigi, yeraltiGok, yumusakGolge } from "../video/telegram/gercekcilik.js";
+import { boyasiz, gercekGok, gokIstendi, gunessiz, hayaletsiz, kapaliGok, sadeUfuk, tarzIsigi, yeraltiGok, yumusakGolge } from "../video/telegram/gercekcilik.js";
 import { TARZLAR } from "../video/telegram/tarz.js";
 
 const KAYNAK = new URL("../video/telegram/cloudflare_worker.js", import.meta.url);
@@ -98,7 +98,7 @@ test("kar fırtınasında ve gecede tarzın güneşi, kırda pencere ışığı,
   for (const d of ["A town square below snowy mountains", "A dirt road through a wheat field, the city far on the horizon"]) assert.match(tarzIsigi(TARZLAR.macera.gorsel, d), /sweeping natural landscape/, d);
   assert.doesNotMatch(tarzIsigi(TARZLAR.tarih.gorsel, "A wide battlefield, grey sky"), /window/);
   // Soğuk renkli dünyada yüze sıcak ışık vurmaz; serin esinti ışık değildir, sıcak lamba ve açık gök kalır.
-  for (const d of ["A rocky shore under a pale grey morning sky. Misty with soft, diffused natural light and a muted blue-grey color palette", "Twilight sky with a soft pink glow, dim blue light casting long shadows"]) assert.match(tarzIsigi(TARZLAR.duygu.gorsel, d), /soft natural light/, d);
+  for (const d of ["A rocky shore under a pale grey morning sky. Misty with soft, diffused natural light and a muted blue-grey color palette", "Twilight sky with a soft pink glow, dim blue light casting long shadows", "Thin ice under a pale grey winter sky. Soft, diffused daylight with a cool, desaturated palette"]) assert.match(tarzIsigi(TARZLAR.duygu.gorsel, d), /soft natural light/, d);
   for (const d of ["A garden with a cool light breeze", "A misty pier in cool blue light, amber lamps on the posts", "A street at dusk, cold blue light, windows glowing with candlelight", "A camp in cold blue light, firelight on the tents", "A square in cool blue light and lamplight", "A meadow under a clear blue sky, cool light"]) assert.equal(tarzIsigi(TARZLAR.duygu.gorsel, d), TARZLAR.duygu.gorsel, d);
   const ten = (stil, konu = "Yaşlı kadın bahçede kedisini arar", yuz = "with deeply wrinkled sun-kissed skin and silver hair tied in a loose bun") => { const y = paket({ karakter: `A woman in her late 70s, petite and frail, ${yuz}, wearing a long wool cardigan and grey trousers` }); return olc(y, stil, konu).karakter; };
   assert.match(ten("duygu"), /deeply wrinkled tanned skin/);
@@ -901,4 +901,30 @@ test("finalin \"... değil\" diye geri çevirdiği söz açılışta geri çevri
   };
   assert.ok(sizar("Dedektif Demir, yağmurun altında kolyeyi değil, bambaşka bir şeyi arıyordu!"));
   for (const x of [["Dedektif Demir kolyeyi yağmurun altında, karanlık sokakta arıyordu!"], ["Bu yağmurda o sokağa girmek hiç kolay değildi!"], ["Köşede bekleyen gölge dost değil, iz süren biriydi!"], ["Demir kolyeyi değil, başka bir şeyi arıyordu!", "Dedektif kolyeyi değil fotoğrafı arıyor"]]) assert.ok(!sizar(...x), x[0]);
+});
+
+test("seyircinin yanlış sandığı şey görüntü isteğine girmez, gerçek olanı ve ipucu girer", () => {
+  const kurgu = { kahraman: "iki çocuk", amac: "Sandığı açmak", yanilgi: "İzleyici sandığın içinde korkunç bir canavar olduğunu sanır", soru: "Canavar onları yutacak mı?", bedel: "Sandık denize kayacak", final: "Aslında içindeki bir köpekti", ipucu: "Sandığın üstündeki pati izi" };
+  const istek = goruntuIstegi("İki çocuk sahildeki sandığı açar", { kurgu, sahneler: Array(3).fill({ olay: "Çocuklar sandığa koşar.", seslendirme: "Sandık açılıyordu!" }) }, TARZLAR.macera, { sahne: 3, sure: 15, yayin: "short" });
+  assert.doesNotMatch(istek, /canavar/i);
+  for (const x of ["Aslında içindeki bir köpekti", "pati izi", "Sandık denize kayacak", '"amac":"Sandığı açmak"']) assert.ok(istek.includes(x), x);
+  assert.equal(kurgu.yanilgi.length > 0, true); // hikâyenin kendisi değişmez, sözleri yazan turlar okumaya devam eder
+});
+
+test("kapalı gri göğün altında tarzın sıcak güneşi yazılmaz; bulut aralığı, gün batımı, açık gök ve içerisi kalır", () => {
+  const KIYI = "The muddy riverbank with a small wooden cottage standing on the right, the raging river lies on the left. Pale grey sky, overcast weather. Warm natural sunlight filters through the clouds";
+  assert.equal(kapaliGok(KIYI), true);
+  assert.match(gunessiz(KIYI), /Soft grey daylight filters through the clouds$/);
+  assert.match(tarzIsigi(TARZLAR.macera.gorsel, "Jagged cliffs above the waves. A pale grey sky hangs above"), /, soft natural daylight, true-to-life/);
+  for (const d of ["A gorge under a pale grey sky with bright gaps in the clouds", "A harbor under a grey sky at sunset", "A valley under a clear blue sky, grey rocks", "Interior of a barn, grey sky through the window", "A grey stone wall under the sun"]) assert.equal(kapaliGok(d), false, d);
+  const film = (dunya) => olc(paket({ dunya }), "macera", "Çiftçi taşan dereyi durdurmak için un çuvallarını üst üste yığar").metin;
+  assert.doesNotMatch(film(KIYI), /warm natural sunlight/i);
+  assert.match(film(KIYI.replace("Pale grey sky, overcast weather", "Clear blue sky")), /warm natural sunlight/i);
+});
+
+test("suyun içindeki kahraman dünyanın evini yerinde gösteriyorsa kıyıdadır, açık suya taşınmaz", () => {
+  const dunya = "The muddy riverbank with a small wooden cottage standing on the right. The raging river lies on the left, flowing with turbulent waves. Daytime with a pale grey sky";
+  const film = (son) => { const p = paket({ dunya }); p.sahneler[1] = { ...p.sahneler[1], yer: "", prompt: `Waist-deep in the water, he stacks the flour sacks one by one to form a makeshift dam. The sacks thud against each other. ${son} Wet canvas fibers cling to the mud-streaked surfaces. Close-up of the face, handheld shot, shallow depth of field.` }; return olc(p, "macera", "Çiftçi un çuvallarını yığar").sahneler[1].prompt; };
+  assert.doesNotMatch(film("The cottage stands on the right, protected by the new wall."), /Elsewhere/);
+  assert.match(film("The waves roll past his shoulders."), /Elsewhere, out in the open river just off the riverbank/);
 });

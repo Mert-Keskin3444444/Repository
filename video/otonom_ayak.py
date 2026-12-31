@@ -17,6 +17,7 @@ DIZIN = Path(__file__).resolve().parent / "ortam" / "ayak"
 HUCRE_SN, VURUS_SN, HUCRE_RMS = 0.5, 0.04, 0.04     # kayıt dosyası: her adım yarım saniyelik hücrede, vuruşu 0,04. sn'de, ortanca adımın en güçlü 50 ms'si bu düzeyde
 SOZ_DB, ARA_DB = -18.0, -9.0                        # adımın, sözün etkin seviyesine göre düzeyi: söz sürerken / boşlukta
 EN_AZ_VURUS, ARALIK_SN = 5, (0.2, 0.75)             # koşu 0,25-0,4 sn, yürüyüş 0,45-0,7 sn
+YURUYUS_SN = 0.38                                   # yürüyen insanın adımları bundan sık gelmez: daha sıkı vuruş, yanındaki atın, eşeğin ya da köpeğindir
 # Vuruşların görüntüdeki sallantıya kilidi (1: hepsi aynı evrede). Koşan adamın kendi sesi 0,92; aynı ses başka üç klipte 0,04, 0,10 ve
 # 0,62; 8 anlatıcının 240 parçasından 2640 denemede birkaç rastlantı
 UYUM = 0.8
@@ -82,6 +83,11 @@ def zemin(eylem: str, yer: str) -> str | None:
 
 def zeminler(parca_promptlari: list[str]) -> list[str | None]:
     """Parça başına zemin; parçada yürüyen ya da koşan insan yoksa ya da zeminin kaydı yoksa None."""
+    return [z for z, _ in _yuruyenler(parca_promptlari)]
+
+
+def _yuruyenler(parca_promptlari: list[str]) -> list[tuple[str | None, bool]]:
+    """Parça başına (zemin, koşuyor mu)."""
     import otonom_hareket
     import otonom_render as render
     from otonom_ortam import dunya_tarifi
@@ -89,12 +95,12 @@ def zeminler(parca_promptlari: list[str]) -> list[str | None]:
     sahneler = list(dict.fromkeys(parca_promptlari))
     kahraman, bas, ozel, _, yerler = otonom_hareket.sahneleri_ayir(sahneler)
     if not kahraman or _AYAKSIZ.search(re.split(r"(?<=[.!?])\s+", kahraman)[0]):
-        return [None] * len(parca_promptlari)
+        return [(None, False)] * len(parca_promptlari)
     kayitli = {k["tur"] for k in _katalog()}
     metin, dunya = otonom_hareket.hareket_metni(sahneler), dunya_tarifi(kahraman, bas)
-    bul = {s: zemin(o[len(y):].strip(), y or dunya) if render.insan_yapiyor(metin[s], _YURU) or render.insan_yapiyor(metin[s], render._KOSU) else None
-           for s, o, y in zip(sahneler, ozel, yerler)}
-    return [bul[p] if bul[p] in kayitli else None for p in parca_promptlari]
+    kosu = {s: render.insan_yapiyor(metin[s], rf"{render._KOSU}|hurr(?:y|ies)\b") for s in sahneler}
+    bul = {s: zemin(o[len(y):].strip(), y or dunya) if kosu[s] or render.insan_yapiyor(metin[s], _YURU) else None for s, o, y in zip(sahneler, ozel, yerler)}
+    return [(bul[p] if bul[p] in kayitli else None, kosu[p]) for p in parca_promptlari]
 
 
 def _katalog() -> list[dict]:
@@ -169,10 +175,13 @@ def adimlar(parca_promptlari: list[str], klipler: list[str], uzatma: float, parc
     """([(videodaki an, zemin)], not). klipler: parça başına görüntü; modelin kendi sesi yanında <klip>.ses.wav'dır, olmayan parça (Wan) atlanır.
     oku(yol) -> (örnekler, hız). Not, konan ve elenen sahneleri ölçüsüyle yazar."""
     out, notlar = [], []
-    for i, (z, klip) in enumerate(zip(zeminler(parca_promptlari), klipler)):
+    for i, ((z, kosu), klip) in enumerate(zip(_yuruyenler(parca_promptlari), klipler)):
         if not z or not Path(klip + ".ses.wav").is_file():
             continue
         an = [t for t in vuruslar(*oku(klip + ".ses.wav")) if t < parca_sn - 0.05]
+        if an and not kosu and (ara := float(np.median(np.diff(an)))) < YURUYUS_SN:
+            notlar.append(f"{i + 1}. sahne yok (vuruş {ara:.2f} sn'de bir, yürüyüş değil)")
+            continue
         u = uyum(sallanti(klip), an) if an else 0.0
         if u >= UYUM:
             out += [((i * parca_sn + t) * uzatma, z) for t in an]

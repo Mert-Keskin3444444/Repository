@@ -893,6 +893,21 @@ def lamba_sorusu(metin: str) -> list[tuple[str, str | int, bool]]:
     return [("sonuk", LAMBA.format(m[1].lower()), False)] if (m := _SONUK_LAMBA.search(metin)) else []
 
 
+# Eski kasabanın çeşmesindeki taş başlık üç ayaklı bir film kamerasına döndü (31 Aralık, macera provası): "evet" o karede 0,73-0,80, aletsiz karelerde en çok
+# 0,41 (fırtınada duran gemi direği), ötekilerde 0,03.
+CEKIM_ALETI = "Is there filming equipment, such as a camera on a tripod, a light stand or a boom microphone, in this image?"
+# Filmin kendisi kamerayı, sahneyi, stüdyoyu anlatıyorsa o aletler yerindedir. "Static camera" ile "toward the camera" çekimin sözüdür
+_CEKIM_KONUSU = re.compile(r"\b(?:camera(?:man|men|woman|s)|(?:an?|his|her|their|old|vintage|film|movie|video|news|security|the)\s+(?:(?!static|handheld|moving|locked|fixed|steady|slow)[\w-]+\s+){0,2}?camera"
+                           r"(?=\s+(?:in|on|around|from|hangs|lies|sits|flash\w*|bag|strap|shop|falls|slips|clicks)\b|[,.;]\s+(?:a|an|his|her|the)\b)|(?:his|her|their|old|vintage)\s+camera|"
+                           r"photograph(?:er|ers|ing)|photo\s+(?:shoot|studio)|film(?:ing|\s+(?:crew|set|director|studio))|movie\s+set|studio|tripods?|telescopes?|theodolite|surveyors?|"
+                           r"micro(?:phone|phones|scope)|reporters?|journalists?|television|tv|broadcast\w*|stage|theat(?:er|re)|concert|easels?|spotlights?|floodlights?|podium|orchestra|singer|music\s+stand)\b", re.I)
+
+
+def cekim_sorusu(metin: str) -> list[tuple[str, str | int, bool]]:
+    """Karede film ekipmanı var mı? metin: sahnenin görünüm sözü dışındaki bütün metni."""
+    return [] if _CEKIM_KONUSU.search(metin) else [("iki", CEKIM_ALETI, False)]
+
+
 def _bassiz_sorusu(ozel: str) -> list[tuple[str, str | int, bool]]:
     return [] if _BASI_GIZLI.search(ozel) or _GORUNMEZ.search(ozel) else [("bassiz", BASSIZ, True)]
 
@@ -1075,6 +1090,17 @@ def _hayvan_var(bas: str, ozel: str, hayvan: str) -> list[tuple[str, str | int, 
     return [("tur", NESNE.format(("an " if tur[0] in "aeio" else "a ") + tur), True)]
 
 
+# "The cat, a small ginger tabby with soft fur, approaches him": kedi yan karakter olarak yazılmadı, portresi yok, karede olmadığı hiç sorulmuyordu
+_HAYVAN_OZNE = re.compile(rf"(?:The|An?)\s+(?:[\w-]+\s+){{0,2}}?({'|'.join(sorted(k._HAYVAN_ADI | k._GERCEK_YARATIK, key=len, reverse=True))})(?:,[^.]*?,)?\s+(?:\w+ly\s+)?"
+                          r"(?!(?:tags|paws|ears|eyes|bells|tracks|prints|toys|cages|statues|figures|shadows|reflections|silhouettes|stalls|boxes|masks)\b)[a-z]+s\b", re.I)
+
+
+def _yazilmayan_hayvan(bas: str, ozel: str, ikinci: str) -> list[tuple[str, str | int, bool]]:
+    """Olayın öznesi olan ama karakter diye yazılmayan ilk hayvan karede mi."""
+    ad = next((m[1].lower() for o in k.olaylar(ozel) if (m := _HAYVAN_OZNE.match(o))), "")
+    return _hayvan_var(bas, ozel, f"the {ad}") if ad and not any(ad in k._ad(x).split() or ad in _tur(x).split() for x in (bas, ikinci) if x) else []
+
+
 def _uclu_sorulari(bas: str, ozel: str, ikinci: str, ucuncu: str, ikili: list, oteki: list) -> list[tuple[str, str | int, bool]]:
     """Üçü bir arada olan sahnenin soruları. ikili ve oteki: kahramanın ikinciyle ve üçüncüyle iki kişilik soruları; kişi, el ve ayak üçü sayılarak sorulur.
     "Does the woman have white hair?" iki kadından hangisini soruyor belli değildir: üçünün cinsi ayrı değilse herkesin saçı ve giysisi yalnız kendi
@@ -1085,7 +1111,7 @@ def _uclu_sorulari(bas: str, ozel: str, ikinci: str, ucuncu: str, ikili: list, o
     if _insan(bas) == 1 and sorted(map(_insan, uc[1:])) == [0, 1] and k.gercek_beden(hayvan := min(uc[1:], key=_insan)):
         kisi, sorular = (ikinci, ikili) if hayvan == ucuncu else (ucuncu, oteki)
         # Patisi el ve ayak sayılabilir; eşyayı taşıyan kahraman değil hayvan olabilir
-        return [x for x in sorular if x[0] not in ("el", "ayak")] + _ikiz_sorulari(hayvan, ozel, f"{bas} {kisi}") + _hayvan_var(bas, ozel, hayvan)
+        return list(dict.fromkeys([x for x in sorular if x[0] not in ("el", "ayak")] + _ikiz_sorulari(hayvan, ozel, f"{bas} {kisi}") + _hayvan_var(bas, ozel, hayvan)))
     cins = [adindan_cinsi(x) for x in uc]
     ayri = all(cins) and len({*cins}) == 3
     atilan = {"kisi", "el", "ayak", "ters", "kimse", "sizma", "kol", "bacak", "ikiz", "cins"} | (set() if ayri else {"gorunum"})
@@ -1162,7 +1188,7 @@ def sahne_sorulari(bas: str, ozel: str, ikinci: str = "", nesne: str = "", son: 
         gorunur = not yakin or k._kadraj_no(ozel, bas) != k.YAKIN_YUZ and k._gecer(nesne, next(iter(k.olaylar(ozel)), ""))
         s += (esya if gorunur else []) + cift_sorulari(bas, ozel, nesne)
     return (s + kus + _uzuv_sorusu(bas, ikinci) + ([] if uzakta else _bacak_sorusu(bas, ozel, ikinci)) + _kimse_sorusu(bas, ozel, ikinci) + ([] if uzakta else _cikan_sorusu(bas, ozel, ikinci)) + _iki_sorulari(bas, ozel) + ([] if uzakta or not ikinci else _ters_sorulari(bas, ozel, ikinci)) + _karisik_sorulari(bas, ikinci) + _ikiz_sorulari(bas, ozel, ikinci)
-            + ([] if uzakta or not ikinci else _ikiz_sorulari(ikinci, ozel, bas) + _hayvan_var(bas, ozel, ikinci)) + _tek_sorulari(bas) + _sizma_sorulari(bas, ozel, "" if uzakta else ikinci, False)
+            + ([] if uzakta or not ikinci else _ikiz_sorulari(ikinci, ozel, bas) + _hayvan_var(bas, ozel, ikinci)) + _yazilmayan_hayvan(bas, ozel, ikinci) + _tek_sorulari(bas) + _sizma_sorulari(bas, ozel, "" if uzakta else ikinci, False)
             + _gorunum_sorulari(_tarifi(bas), _anilan(bas, ikinci) or _tur(bas) or k._ad(bas) or "character", ozel, k._kadraj_no(ozel, bas) == 0,
                                 k._kadraj_no(ozel, bas) == len(k.KADRAJLAR) - 1, _giydirilen(ikinci, ozel))
             + (_gorunum_sorulari(ikinci, _anilan(ikinci, bas) or _kim(ikinci), ozel, genis=k._kadraj_no(ozel, bas) == len(k.KADRAJLAR) - 1, altta=_giydirilen(_tarifi(bas), ozel))

@@ -86,6 +86,12 @@ def adlar(yer, eylem=""):
     ("A dusty western town at noon, wooden porches", ["ruzgar"]), ("An old western main street, tumbleweeds", ["ruzgar"]), ("The top of a castle tower at dawn", ["ruzgar"]), ("Castle battlements at dusk", ["ruzgar"]),
     ("A long suspension bridge in fog", ["ruzgar"]), ("A tiled rooftop under a full moon", ["ruzgar"]), ("The top of a crane high above the site", ["ruzgar"]), ("A hot air balloon basket above green hills", ["ruzgar"]),
     ("A city rooftop at night", ["trafik"]), ("A rope bridge in a jungle", ["kus"]), ("A suspension bridge in heavy rain", ["yagmur"]), ("A rooftop garden with roses", ["kus"]),
+    ("The narrow sandstone alleys of old Mardin at noon, carved stone houses on both sides", ["kent"]), ("A cobblestone street in an old town", ["kent"]), ("A medieval city street at noon", ["kent"]),
+    ("An ancient Roman city street", ["kent"]), ("A wide paved square in an ancient walled city. She leads the horse", ["kent"]), ("Weathered limestone steps in the old quarter of a Mediterranean town", ["kent"]),
+    ("A narrow stone street in a historic city", ["kent"]), ("A crowded old city bazaar", ["kalabalik"]), ("A cobblestone street in the rain", ["yagmur"]), ("A cobblestone street in a harbor town by the sea", ["dalga"]),
+    ("An ancient walled city on a hill, stone stairs between whitewashed houses", ["ruzgar"]),
+    ("The city walls of Constantinople in 1453 at dawn, wooden scaffolds, a clear sky", ["ruzgar"]), ("A dusty construction site in ancient Egypt, a half-built pyramid, noon sun", ["ruzgar"]),
+    ("The busy port of Venice in 1500, wooden ships, barrels and ropes", ["dalga"]), ("A copper workshop, a small forge glowing in the corner", ["ates"]), ("A caravanserai courtyard, camels resting, sunset", ["kent"]),
     ("A village square at noon with a stone well", ["kus"]), ("A small village at night", ["gece"]), ("A castle courtyard at noon", ["kus"]), ("A village on fire", ["ates"]),
     # Adanın üstündeki mavi gök, uçan martı ve arkadaki dağ denizi susturmaz; uçan gemi denizde değildir
     ("A tropical island under a clear blue sky", ["dalga"]), ("A rocky island, dark clouds above", ["dalga"]), ("A tropical island with green mountains", ["dalga"]), ("A lonely lighthouse on a cliff, seagulls flying around it", ["dalga"]),
@@ -120,7 +126,7 @@ def test_yere_uyan_ses(yer, beklenen):
     "A garden hose on a wall", "A garden gnome on a shelf", "A parking lot at noon", "A car park with concrete pillars", "He parks his car by the curb", "He tries to park near the shop",
     "A park bench in a museum", "An amusement park ride", "A kindergarten classroom", "A server farm with blinking lights", "A lawn mower in a garage", "A swamp-green jacket",
     "The storm clearing over a wide plain", "He tells a campfire story in a studio", "Marshmallows on a stick", "A city map on a table", "A neon sign on a wall", "A city council hall",
-    "A cobblestone street in an old town", "A medieval city street at noon", "An ancient Roman city street", "An abandoned city street", "A flooded city street", "A child's drawing of a park", "A pencil sketch of a garden", "A clearing in the clouds", "A quiet square under a clearing sky", "An empty city street at dawn",
+    "A cobblestone street at night", "A laptop with a USB port on an old desk", "A kitchen, a pyramid of oranges on the table", "Inside a pyramid, a narrow stone corridor", "A small forge, cold and unlit", "Inside a castle, the castle walls are damp", "A cobblestone street, snow falls", "An old car on the street", "An old city bus on the street", "A ruined ancient city", "An ancient underground city, stone tunnels", "A flooded old city street", "An old town hall office", "An old bookshop on a cobblestone street, wooden shelves", "A cobblestone street at noon. He steps into the old house", "A model of an old town on a table", "An abandoned city street", "A flooded city street", "A child's drawing of a park", "A pencil sketch of a garden", "A clearing in the clouds", "A quiet square under a clearing sky", "An empty city street at dawn",
     "A model of a city street on a table", "A tiny miniature city street made of cardboard", "Inside an apartment, a city street far below", "Inside a study, a garden beyond the tall windows",
     "A cold fireplace in an old house", "An unlit fireplace", "An empty stone fireplace in the hall", "The fireplace is dark and cold", "A living room with a fireplace", "A chair by the fireplace",
     "A fireplace mantel with candles", "Candles flicker beside the fireplace", "A room with a fireplace and flickering candles", "A fireplace, a lamp glowing on the desk", "A fireplace in a dimly lit room",
@@ -245,7 +251,7 @@ def test_iceride_ates_net_firtina_boguk():
 
 def test_kayitlar_serbest_kaynakli_ve_kucuk():
     kat = json.loads((o.DIZIN / "katalog.json").read_text(encoding="utf-8"))
-    assert {k["tur"] for k in kat} == {*o._KELIME, "araba"}
+    assert {k["tur"] for k in kat} == {*o._KELIME, "araba", "kent"}
     for k in kat:
         assert k["lisans"] in o.LISANSLAR and (k["lisans"] == "CC0-1.0" or k["yukleyen"] and "publicdomain" in k["beyan"])      # docs/ses_kutuphanesi.md
         assert re.match(r"https://(opengameart\.org/content|archive\.org/details)/", k["kaynak_url"]) and k["ad"]
@@ -254,7 +260,7 @@ def test_kayitlar_serbest_kaynakli_ve_kucuk():
         s = _stereo(str(o.DIZIN / k["dosya"]))
         orta, yan = _db(s.sum(1) / 2), _db((s[:, 0] - s[:, 1]) / 2)
         assert -30 < yan - orta < 3, k["tur"]             # gerçekten stereo, telefonun tek hoparlöründe de sönmez
-    assert sum(f.stat().st_size for f in o.DIZIN.iterdir()) < 7e6
+    assert sum(f.stat().st_size for f in o.DIZIN.iterdir()) < 7.5e6
 
 
 def _ses(sn):
@@ -549,3 +555,15 @@ def test_giden_araba_sonraki_sahnede_susmaz():
     assert _film(surer, bakar, (taksi, "He pulls over and climbs out.")) == [["araba"], ["araba"], _film((taksi, "He pulls over and climbs out."), bakar)[0]]
     assert "araba" not in _film(bakar, surer)[0]                    # araba daha yola çıkmadı
     assert "araba" not in _film(surer, ("Elsewhere, in a quiet kitchen.", "He sits down."))[1]
+
+
+def test_eski_kentte_yuruyen_filmde_sokagin_sesi_kesilmez():
+    """31 Aralık 15:00 denemesinin konusu: iki kişi ve bir hayvan eski bir kentin taş sokaklarında. Hiç ortam sesi yoktu."""
+    k = "A man in his mid-thirties, about 1.80 m tall, with short dark hair, wearing a brown leather jacket and worn leather boots."
+    yer = "Narrow cobblestone street of an old stone city at dawn, tall sandstone houses with wooden shutters, a stone arch at the far end."
+    iki = "Second character: Leyla, a woman in her late twenties with a long black braid, wearing an olive coat."
+    p = [f"{k} {yer} {iki} {e} Real live-action drama film frame, 50mm lens." for e in (
+        "He walks down the street beside Leyla while a grey donkey follows them on a rope.",
+        "He kneels by the wall as a light wind moves Leyla's coat.",
+        "He pushes the wooden door open and steps into the dark house.")]
+    assert o.plan(p) == [[("kent", False, o.HAFIF_DB)], [("kent", False, o.HAFIF_DB)], []]

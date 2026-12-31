@@ -32,7 +32,7 @@ import { defterMetni, onarimSozu } from "./onarim.js";
 import { bilemedi, dersMetni, dersOku, ogren } from "./ogren.js";
 import { onundekiMetni } from "./onundeki.js";
 import { bilgileri, bilgiMetni, soruNotu } from "./bilgi_defteri.js";
-import { hesaplar, hesapNotu, hesapSorusuMu, kanalOzeti, turleri, yolMetni, zorMu } from "./dusunme_yolu.js";
+import { hesaplar, hesapNotu, hesapSorusuMu, kanalOzeti, sayilarTutar, turleri, yayinlariOku, yolMetni, zorMu } from "./dusunme_yolu.js";
 import { benzerSozler, celisir, harfDuzelt, KUYRUKTAKI, ORNEK_SOZLER, sadele, SON, SON_ISTENEN, SON_YT, sozMetni, yaziyiAc } from "./soz_defteri.js";
 import { gunluSaat, TAKVIM_SAATLERI, kalanPlanNotu, yayinOku, yayinsiz } from "./takvim.js";
 
@@ -1382,8 +1382,9 @@ export async function asistanYanitla(o, yazi) {
     return ayarIsi(ad ? { is: ad, ...v[ad] } : v);
   };
   async function yap(islemler) {
-    const yayin = yayinOku(metin);
     let liste = (Array.isArray(islemler) ? islemler : []).map(isBicimi);
+    // Birden çok saat ancak birden çok videoya bağlanır: tek videoda "sabah 6 da uyanan, gece 11 de dönen balıkçı" hikâyenin saatidir.
+    const saatler = liste.filter((v) => [...SAATLI, "zamanla"].includes(v?.is)).length > 1 ? yayinlariOku(metin, yayinOku) : [], yayin = yayinOku(metin) || saatler[0] || 0;
     // Söylenen saat videonun kendi işine yazılır: yanına eklenen zamanlama ya da yayın modu işi fazladır.
     if (yayin && liste.some((v) => SAATLI.includes(v?.is))) liste = liste.filter((v) => v?.is !== "zamanla" && !(v?.is === "ayar" && v.id === "yayin_modu"));
     liste = ekiDuzelt(liste, d, metin);
@@ -1397,6 +1398,7 @@ export async function asistanYanitla(o, yazi) {
     const yazilacak = liste.filter((v) => HIKAYELI.includes(v?.is)).length;
     // Birden çok videoda hangi sözün hangisine ait olduğu belli değildir: yalnız tek videoya Mert'in cümlesi eklenir.
     let yayinSira = 0;
+    const saatli = saatler.length > 0 && saatler.length === liste.filter((v) => [...SAATLI, "zamanla"].includes(v?.is)).length; // her videoya kendi saati
     const ek = { ekleniyor: liste.some((v) => v?.is === "video_ekle"), ...(yazilacak === 1 ? { soz: yayinsiz(metin).trim(), onceki: oncekiSozler(gecmis, basla) } : {}) };
     const sahneler = yazilacak === 1 ? yazilanSahne(metin) : 0;
     const sahneGecti = [metin, ...gecmis.slice(-3).map((m) => m.parts?.[0]?.text)].some((x) => /sahne/iu.test(x));
@@ -1407,7 +1409,7 @@ export async function asistanYanitla(o, yazi) {
       if (IS_DEGISTIREN.test(v.is)) v.id = isKimligi(d, v.id);
       if (yayin && [...SAATLI, "zamanla"].includes(v.is)) {
         // Birkaç videoya tek saat verildiyse aynı anda değil, birer saat arayla çıkarlar.
-        const an = yayin + 3600000 * yayinSira++;
+        const an = saatli ? saatler[yayinSira++] : yayin + 3600000 * yayinSira++;
         Object.assign(v, { yayin_ani: an, yayinNotu: `\n🗓 ${gunluSaat(an)} ${d.mod === "manuel" ? "için hazırlanacak: bitince o saatin düğmesini gönderirim" : "yayınlanacak, o zamana kadar gizli kalır"}.` });
         for (const x of ["konu", "metin"]) if (v[x]) v[x] = yayinsiz(v[x]);
         if (v.is === "zamanla" && v.deger !== "iptal") v.deger = new Date(an + 3 * 3600000).toISOString().slice(0, 16); // günü yapay zekâ değil takvim hesaplar
@@ -1455,7 +1457,7 @@ export async function asistanYanitla(o, yazi) {
   // Ekibin bildiği sorunun ve kodun yaptığı hesabın yanıtı hazırdır. Araç verilmez: istek üçte birine iner, model soruyu iş sanamaz. Yazamazsa bilginin ya da hesabın kendisi gider, bot susmaz.
   if (yalnizBilgi || yalnizHesap) {
     const m = await sor(env, [sistem, durum, ...onceki, { ...istek, content: istek.content + (yalnizBilgi ? soruNotu(bildigi) : hesapNotu(cikan)) }], null, dusunmeSonu, BILGI_MODELLERI);
-    const cevap = m ? kimliksiz(sade(m.content), d).trim() : "", olur = cevap.length > (yalnizBilgi ? 30 : 5) && !/^[{[]/.test(cevap) && !bilemedi(cevap) && !YAPAMAM.test(cevap);
+    const cevap = m ? kimliksiz(sade(m.content), d).trim() : "", olur = cevap.length > (yalnizBilgi ? 30 : 5) && !/^[{[]/.test(cevap) && !bilemedi(cevap) && !YAPAMAM.test(cevap) && (yalnizBilgi || sayilarTutar(cevap, `${cikan.join("\n")}\n${durum.content}\n${metin}`));
     if (yalnizBilgi || !/^\W*H[İI]K[AÂ]YE/iu.test(cevap)) {
       satirlar.push(olur ? cevap : yalnizBilgi ? bildigi[0].karsilik : cikan.join("\n"));
       bitti = true;

@@ -601,3 +601,34 @@ def test_kurulum_insani_ayiran_model_yuzunden_dusmez(tmp_path, inmeyen, rc, isar
         (bin_ / "df").write_text((bin_ / "df").read_text().replace(str(30 * 1048576), str(5 * 1048576)))
         assert "eski yoldan" in kos().stdout and dosya.read_text() == "eksik\n"
     assert (f"indi {d.INSAN_MODEL} {d.INSAN_SURUM}" in r.stdout) == isaret and len(d.INSAN_SURUM) == 40 and ("eski yoldan" in r.stdout) == (inmeyen == "sam2")
+
+
+@pytest.mark.parametrize("metin,beklenen", [
+    ("Baran runs. Wide shot, tracking shot.", "Baran runs. Wide shot."),
+    ("Medium wide shot from the knees up, static camera.", "Medium wide shot from the knees up."),
+    ("Close-up, the camera pushes in slowly on her face.", "Close-up."),
+    ("He kneels. The camera pushes in slowly.", "He kneels."),
+    ("Over-the-shoulder tracking shot of the fox.", "Over-the-shoulder shot of the fox."),
+    ("Low-angle tracking shot, 35mm lens at eye level, focus on the eyes.", "Low-angle shot, focus on the eyes."),
+    ("Documentary look, long telephoto lens, natural colors.", "Documentary look, natural colors."),
+    ("Real live-action film frame shot on 35mm film, 50mm lens, natural light.", "Real live-action film frame shot on 35mm film, natural light."),
+])
+def test_cekim_aletinin_adi_z_metnine_girmez(metin, beklenen):
+    """Macera provasında "tracking shot" ile "long telephoto lens" çeşmenin taş başlığını üç ayaklı kameraya çevirdi."""
+    assert g.aletsiz(metin) == beklenen == g.aletsiz(beklenen)
+
+
+def test_gorunum_sozunden_mercek_ve_elde_tasima_cikar():
+    son = "Real live-action drama film frame, 50mm lens, gentle handheld movement, soft warm light, natural film grain."
+    temiz = "Real live-action drama film frame, soft warm light, natural film grain."
+    assert g.aletsiz(son, True) == temiz and g.aletsiz("Handheld documentary footage, 35mm lens, dusty light.", True) == "Handheld documentary footage, dusty light."
+    sahne = g.sahne_metni("A man in a red coat.", "He pulls the rope. Wide shot, tracking shot.", son)
+    assert sahne.endswith(f"He pulls the rope. Wide shot. {temiz}") and g.el_metni(sahne, son).endswith(temiz) and g.el_metni(sahne, son).count("film grain") == 1
+
+
+@pytest.mark.parametrize("metin", [
+    "She lifts her old camera.", "The camera slips from her hands.", "He looks at the crane, the lens in his hand.", "Extreme close-up of the lens of the lighthouse.",
+    "Wide shot, a crane lifts the beam behind him.", "Close-up, the frying pan in his hand, the lens of the lighthouse glowing.", "The guard shot at him from a crane.",
+    "The old look-out tower stands, a crane beside it.", "Medium shot, a photographer with two cameras behind her.", "Anime style, hand-drawn look, soft colors."])
+def test_filmin_kendi_makinesi_metinde_kalir(metin):
+    assert g.aletsiz(metin) == metin

@@ -1,7 +1,8 @@
 // Düşünme yolu: hangi mesaj ne ister, hesaplar doğru mu, hikâye yanlışlıkla emir sanılıyor mu.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { hesaplar, kanalOzeti, turleri, yayinSaati, yolMetni, zorMu } from "../video/telegram/dusunme_yolu.js";
+import { yayinOku } from "../video/telegram/takvim.js";
+import { hesaplar, kanalOzeti, sayilarTutar, turleri, yayinlariOku, yayinSaati, yolMetni, zorMu } from "../video/telegram/dusunme_yolu.js";
 
 const turu = (x) => Object.entries(turleri(x)).filter(([, v]) => v).map(([k]) => k).join(",");
 const D = { bakiye: 10, dk: 30, usd: 2, kuyruk: { adet: 3, dk: 90, usd: 6 }, kira: 3 };
@@ -38,6 +39,26 @@ test("hesabı kod yapar: gün, adet, bitiş saati, en geç başlama", () => {
   assert.match(h("20:00 de çıkması için en geç ne zaman başlasın"), /20:00 için bir video en geç 19:10'de/);
   assert.match(h("saat 0:30 da yetişmesi için kaçta başlatayım"), /en geç 23:40'de/);
   assert.deepEqual(hesaplar("kaç video çıkar", { bakiye: 10 }), []); // ölçülmüş video yoksa uydurulmaz
+});
+
+test("her videonun kendi yayın saati ayrı okunur, gün ve vakit öncekinden sürer", () => {
+  const oku = (x) => yayinlariOku(x, yayinOku, SIMDI).map((t) => new Date(t + 3 * 3600000).toISOString().slice(8, 16).replace("T", " "));
+  assert.deepEqual(oku("yarın 20:00 de kedi yağmurda 21:00 de köpek karda videosu çıksın ikisi de 20 saniye altyazısız"), ["29 20:00", "29 21:00"]);
+  assert.deepEqual(oku("yarın akşam 8de kedi 9da köpek cuma 18:30da kuş videosu yayınla"), ["29 20:00", "29 21:00", "01 18:30"]);
+  assert.deepEqual(oku("yarın 20:00 ve 21:00 de iki video çıksın"), ["29 20:00", "29 21:00"]);
+  assert.deepEqual(oku("bugün 23:00 te kedi 01:00 de köpek videosu çıksın"), ["28 23:00", "29 01:00"]);
+  assert.deepEqual(oku("yarın akşam 9da kedi 8de köpek videosu çıksın"), ["29 21:00", "29 20:00"]);
+  // Başında sıfır olan saat söylenen vakti ezmez: "akşam 08:00" yirmidir
+  assert.deepEqual(oku("akşam 08:00 de kedi, 09:00 da köpek videosu yayınla"), ["28 20:00", "28 21:00"]);
+  assert.deepEqual(oku("akşam 08.30 da kedi 10.30 da köpek çıksın"), ["28 20:30", "28 22:30"]);
+  assert.deepEqual(oku("bugün gece 11 de kedi 01:00 de köpek videosu çıksın"), ["28 23:00", "29 01:00"]);
+  for (const x of ["yarın 20:00 de kedi videosu çıksın", "kedi 8 de uyanıyor 9 da evden kaçıyor", "2. sahnede kedi çıksın 3. sahnede köpek"]) assert.deepEqual(oku(x), [], x);
+});
+
+test("modelin yazdığı sayı hesapta yoksa anlaşılır", () => {
+  const k = "20:00 için bir video en geç 19:28'de başlamalı\n$10.00 yaklaşık 2,9 gün yeter";
+  for (const x of ["En geç 19:28'de başlat, 20:00'de çıkar.", "10 dolar yaklaşık 3 gün yeter.", "2.9 gün", "Rahatça yeter."]) assert.equal(sayilarTutar(x, k), true, x);
+  for (const x of ["19:48'de başlatırsan 20:00'de yayınlanır.", "4 gün yeter", "$12 tutar"]) assert.equal(sayilarTutar(x, k), false, x);
 });
 
 test("gerek yoksa yönergeye hiçbir şey eklenmez", () => {

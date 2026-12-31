@@ -96,7 +96,7 @@ def vurulan(eylem: str) -> str | None:
     if not yer or _OLMADI.search(cumle) or _BOGUK.search(eylem):
         return None
     return next((tur for tur, (alet, malzeme) in _VURULAN.items()
-                 if re.search(alet, cumle, re.I) and re.search(malzeme, yer, re.I) and not re.search(_BASKA[tur], yer, re.I)), None)
+                 if re.search(alet, cumle, re.I) and (re.search(malzeme, yer, re.I) or tur == "ors" and re.search(r"\bon (?:the|an|his|her) (?:[\w-]+ )?anvil\b", cumle, re.I)) and not re.search(_BASKA[tur], yer, re.I)), None)
 
 
 def olaylar(parca_promptlari: list[str]) -> list[str | None]:
