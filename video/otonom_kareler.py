@@ -2766,8 +2766,9 @@ def nesne_prompt(tarif: str, son: str) -> str:
 
 
 # Önden çizilen köpeğin gövdesi görünmüyordu: tarifi yalnız gözünün üstünde kara leke olan beyaz köpeğe bir sahnede böğründe ikinci bir leke geldi, ötekilerde yoktu
-# (31 Aralık provası). Yandan duran portre postunu bütün sahnelere gösterir. "its body seen from the side ... from the nose to the tail visible" kedinin arkasını kareden taşırdı.
-YANDAN_PORTRE = "turned three-quarters to the side so that its whole flank shows, small in the frame with empty space on both sides, the whole body visible"
+# (31 Aralık provası). Yandan duran portre postunu bütün sahnelere gösterir. "its body seen from the side ... from the nose to the tail visible" kedinin arkasını kareden taşırdı;
+# başı söylenmeyen köpek yana baktı, lekesi öbür gözüne geçti.
+YANDAN_PORTRE = "turned three-quarters to the side so that its whole flank shows, its head turned toward the camera, small in the frame with empty space on both sides, the whole body visible"
 
 
 def ikinci_prompt(tarif: str, son: str) -> str:
