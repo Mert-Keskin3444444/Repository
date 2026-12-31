@@ -161,9 +161,15 @@ def kamerayi_kilitle(metin: str) -> str:
     return " ".join([*c[:yer], kilitli[0].upper() + kilitli[1:], *(x for i, x in enumerate(c) if i >= yer and i not in cekim)])
 
 
+_IZLER = re.compile(r"\b(?:tracking|follow(?:s|ing)?|keeps pace|moves alongside|tracks)\b", re.I)
+_YERINE_KOYAR = re.compile(r"\b(?:push|slid|lower|eas|press|fit|set|guid)(?:es|s|ts) (it|them|(?:the|his|her|its|their|an?) (?:[\w-]+ ){1,4}?)(?: ?(?:in|down) ?)?(?:to|into|in) (?:place|position)\b", re.I)
+
+
 def duran_yakin(sahneler: list[str]) -> set[str]:
     """Kişinin yakından göründüğü ve yerinde durduğu sahneler: kamera kilitlenir. Koşan, yürüyen kişiyi kamera izler; geniş planda kalır.
-    Yerinde durup aletle vuran kişide geniş planda da kilitlenir: izleyen kamera onu baltanın ardından bacaklarına kadar yaklaştırmıştı (31 Aralık)."""
+    Yerinde durup aletle vuran kişide geniş planda da kilitlenir: izleyen kamera onu baltanın ardından bacaklarına kadar yaklaştırmıştı (31 Aralık).
+    Yerinde duranı izleyen kamera da kilitlenir: izlenecek yürüyüş olmayınca model yürüyüş uyduruyor. Kalası yerine iten adam "tracking shot" ile
+    ayağını çukurun üstüne attı (31 Aralık, bipddbg3)."""
     import otonom_denetci as denetci
     import otonom_hareket as h
     import otonom_kareler as k
@@ -173,7 +179,8 @@ def duran_yakin(sahneler: list[str]) -> set[str]:
     sonuc = set()
     for s, o, y, ikinci in zip(farkli, ozel, yerler, h.ikinci_ayir(farkli)[1]):
         vurur = bool(h.vurulan((h._cumleler(o[len(y):]) or [""])[0]))
-        if vurur or "outside the frame" in k.kadraj(k.tek_olcek(f"{o} {son}", bas), bas):
+        o = _YERINE_KOYAR.sub(r"holds \1", o)
+        if vurur or any(_IZLER.search(c) for c in h._cumleler(f"{o} {son}") if h._KAMERA.search(c)) or "outside the frame" in k.kadraj(k.tek_olcek(f"{o} {son}", bas), bas):
             o = h.VURMA_FIILI.sub("holds", o) if vurur else o               # baltayı savurmak yer değiştirmek değildir
             if denetci.yerinde_duruyor(kahraman if y else bas, o, ikinci):
                 sonuc.add(s)
@@ -206,13 +213,18 @@ def yakin_kalan(sahneler: list[str], kilitli=()) -> dict[str, str]:
 
 
 def bakisli(kadraj: str, eylem: str) -> str:
-    """Kadraj cümlesine yüzün döndüğü yer: "His eyes stay on ..." yazan 9 sahnenin 5'inde kişi yine de 3 saniyeden uzun kameraya baktı (31 Aralık, denetimin ölçümü)."""
+    """Kadraj cümlesine yüzün döndüğü yer: "His eyes stay on ..." yazan 9 sahnenin 5'inde kişi yine de 3 saniyeden uzun kameraya baktı (31 Aralık, denetimin ölçümü).
+    Kadraj cümlesi olmayan (kamerası yürüyen, geniş) sahnede yüzün yönü ayrı cümledir: kalası uzatan adam orada da üç saniye kameraya baktı (bipddbg3)."""
     import otonom_hareket as h
 
     m = re.search(r"\beyes stay on (what (?:his|her|their) hands are doing|[^.,;]+)", eylem) or next((m for c in h._cumleler(eylem) if (m := h._BAKILAN.search(c))), None)
     if not m or len(m[1].split()) > 8 or re.search(r"\b(?:camera|lens|viewer|reflection|mirror)\b", m[1], re.I):
         return kadraj
-    yer = "down toward the work" if m[1].startswith("what ") else f"toward {m[1]}"
+    # Kamera önden çekerken "the narrow gap ahead" kameranın olduğu yerdir; "the goat's progress" değil keçinin kendisi görünür
+    yer = "down toward the work" if m[1].startswith("what ") else "toward " + re.sub(r"\s+(?:up |just |straight |right )?ahead$|['’]s?\s+(?:every\s+)?(?:progress|movements?|moves?|motion|path|course|steps?|descent|approach)$", "", m[1])
+    if ": the face and" not in kadraj:
+        onun = re.search(r"\b(?:he|his|she|her)\b", eylem, re.I)
+        return f"{kadraj} {('His' if onun[0][0].lower() == 'h' and onun[0].lower() != 'her' else 'Her') if onun else 'The'} face stays turned {yer} from start to end."
     return re.sub(r": the face and\b", f": the face, turned {yer}, and", kadraj, count=1)
 
 
@@ -295,9 +307,17 @@ def isler_yap(prompt: str, parca: int, kareler: str, tohum: int, etiket: str, ou
             for i, (p, k) in enumerate(zip(promptlar, ilk))]
 
 
+def goren_python() -> str:
+    """Çizilen klibe bakan programların python'u (otonom_klip_denetimi, otonom_klip_goz): yüz bulucunun cv2'si de gören modelin transformers'ı da kare
+    ortamındadır. sys.executable podda imajın çıplak python3'üdür: 31 Aralık'a kadar hiçbir klibe bakılamamıştı ("No module named 'cv2'")."""
+    import otonom_yerel
+    py = os.path.join(os.environ.get("MERT_GORSEL_ENV", "/workspace/envs/gorsel"), "bin/python")
+    return otonom_yerel.python(py) if os.path.exists(py) else sys.executable
+
+
 def _program(liste: str, ses_bitti, indir: bool, derle: bool, *ek: str) -> tuple[list[str], dict]:
     return ([python(), str(Path(__file__).resolve()), "--isler", liste, "--ses-bitti", str(ses_bitti), *ek],
-            {**ORTAM, "MERT_ANA_PYTHON": sys.executable, "HF_HUB_OFFLINE": "0" if indir else "1", "KANDINSKY_DERLE": "1" if derle else "0"})
+            {**ORTAM, "MERT_ANA_PYTHON": goren_python(), "HF_HUB_OFFLINE": "0" if indir else "1", "KANDINSKY_DERLE": "1" if derle else "0"})
 
 
 class Erken:

@@ -74,6 +74,20 @@ def test_varsayilan_kandinsky(tmp_path, monkeypatch, kurulu, model):
     assert "görüntü adımı: kareler 0 sn, klipler 0 sn, renk 0 sn" in notlar          # programların kendi ölçtüğünün dışında kalan süre buradan bulunur
 
 
+def test_klibe_kare_ortaminin_pythonu_bakar(monkeypatch, tmp_path):
+    """Podun çıplak python3'ünde ne cv2 ne transformers vardı: 31 Aralık'a kadar hiçbir klibe bakılamadı, denetim her klibi sağlam saydı."""
+    import otonom_yerel
+    py = tmp_path / "bin" / "python"
+    bakan = lambda: k._program("l", "s", False, True)[1]["MERT_ANA_PYTHON"]
+    monkeypatch.setenv("MERT_GORSEL_ENV", str(tmp_path))
+    assert bakan() == sys.executable                        # ortam kurulmamış
+    py.parent.mkdir()
+    py.touch()
+    assert bakan() == str(py)
+    monkeypatch.setattr(otonom_yerel, "python", lambda yol: "/root/yerel" + yol)        # ağ diskinden değil, podun diskindeki kopyadan açılır
+    assert bakan() == f"/root/yerel{py}"
+
+
 @pytest.mark.parametrize("deneme, duser", [("1", False), ("1", True), ("", False)])
 def test_yalniz_ekibin_denemesinde_klipler_cosmos_icin_ayrilir(tmp_path, monkeypatch, kurulu, deneme, duser):
     ayrilan = []
@@ -585,7 +599,25 @@ def test_kadraj_cumlesi_yuzun_dondugu_yeri_soyler():
     assert "the face, turned toward the beam, and the shoulders stay" in k.bakisli(kadraj, "He strikes the beam. His eyes stay on the beam.")
     assert "the face, turned toward the flame, and the shoulders stay" in k.bakisli(kadraj, "He leans in, his gaze fixed on the flame.")
     assert "the face, turned down toward the work, and both working hands stay" in k.bakisli(k.KADRAJDA.format("the face and both working hands"), "He sews. His eyes stay on what his hands are doing.")
-    assert k.bakisli(kadraj, "He strikes the beam.") == kadraj and k.bakisli(kadraj, "His eyes stay on the camera.") == kadraj and k.bakisli("", "His eyes stay on the beam.") == ""
+    assert k.bakisli(kadraj, "He strikes the beam.") == kadraj and k.bakisli(kadraj, "His eyes stay on the camera.") == kadraj
+
+
+@pytest.mark.parametrize("eylem, yuz", [
+    ("He pushes the plank across the pit. His brow furrows, eyes fixed on the narrow gap ahead. A tracking shot follows him.", " His face stays turned toward the narrow gap from start to end."),
+    ("She steadies the plank. Her eyes track the animal’s progress, muscles tensing.", " Her face stays turned toward the animal from start to end."),
+    ("The man lifts the boy into his arms. His eyes stay on the boy. His smile widens.", " His face stays turned toward the boy from start to end."),
+    ("He runs down the street.", ""), ("His eyes stay on the camera.", "")])
+def test_kadraj_cumlesi_olmayan_sahnede_yuzun_yonu_ayri_cumledir(eylem, yuz):
+    """Kamerası yürüyen sahnede yüzün yönü hiç yazılmıyordu: kalası uzatan adam üç saniye kameraya baktı (31 Aralık, bipddbg3)."""
+    assert k.bakisli("", eylem) == yuz
+
+
+def test_yerinde_durani_izleyen_kamera_kilitlenir(tmp_path):
+    """"Tracking shot" yürüyen birini ister: kalası yerine iten adam ayağını çukurun üstüne attı (31 Aralık, bipddbg3). Gerçekten yürüyende kamera izlemeyi sürdürür."""
+    iten, yuruyen = (f"{x} A three-quarter front tracking shot follows him." for x in ("He steadies the rough plank as he pushes it into place.", "He walks along the wall and pushes the plank into place."))
+    m = _metinler(tmp_path, [iten, yuruyen])
+    assert "locked on a tripod" in m[0] and "tracking" not in m[0]
+    assert "locked on a tripod" not in m[1] and "tracking shot follows" in m[1]
 
 
 def test_iki_kisi_ve_insan_olmayan_kahramanin_kadraji():
