@@ -297,6 +297,9 @@ test("açıkta mahsur kalan baştan görünür, enkazda ve kuyuda kalan kurtarı
   assert.match(anlasilirSatiri("Göçebe, taşkın nehri geçerken atının kuyruğuna tutunur", []), /tek sözle yazılır/);
   assert.match(anlasilirSatiri("Sel basan köyde nehirden kaçan aile evin çatısına çıkar", []), /kapı, pencere/);
   // Mahsur kalan kahramanın kendisiyse karede hep vardır.
+  for (const x of ["Asansörde mahsur kalan iki yabancı", "Mağarada mahsur kalan çocuklar şarkı söylüyor", "Göçük altında kalan madenci ışığı bekliyor", "Tünelde sıkışan iki arkadaş çıkış arar", "Depoda kilitli kalan yaşlı kadın ekmek yapıyor"]) assert.match(anlasilirSatiri(x, []), /^Mahsur kalan filmin kahramanıdır/, x);
+  for (const x of ["Enkaz altında kalan çocuk için gelen köpek", "Asansörde mahsur kalan kız kardeşini kurtaran genç", "Mahsur kalan kediyi indiren itfaiyeci", "Karda mahsur kalan köpeği kurtaran çoban"]) assert.doesNotMatch(anlasilirSatiri(x, []), /filmin kahramanıdır/, x);
+  assert.equal(anlasilirSatiri("Zeytin ağacı altında kalan mektup", []), "");
   for (const x of ["Kaptan ıssız adada mahsur kalır, sal yapar", "Çocuk asansörde kilitli kalır", "Astronot uzay gemisinde mahsur kalınca radyoyu onarır", "Dağcı kar mağarasında mahsur kalır"]) assert.doesNotMatch(anlasilirSatiri(x, []), /Mahsur kalan/, x);
 });
 
