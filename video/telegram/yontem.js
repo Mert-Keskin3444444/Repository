@@ -86,6 +86,8 @@ const YONTEMLER = [
   [["dere(?:ye|nin|yi)?", "taş(?:ı|lar\\p{L}*)", "diz\\p{L}*"], "çuval\\p{L}*", "Yassı taşlar birer adım arayla suyun içine dizilir, üstleri suyun üstünde kuru kalır; geçenler taştan taşa basar."],
   // kapı
   [["kapı(?:yı|sını)", "omzuyla|omuzla\\p{L}*|omu?z\\s+(?:at|ver|vur)\\p{L}*"], "kapalı\\s+tut\\p{L}*|kapat\\p{L}*|kapıyı\\s+tut\\p{L}*", "Kapı kapalıdır ve önce hiç kıpırdamaz; kahraman dışarıda, kapının önündedir. Kapı karış karış açılır; açılana kadar içerisi ve içerideki görünmez, kimse içeride durmaz."],
+  // havasız yer (85. deneme: astronot Mars'ta kaskını açıp hortumunu köpeğe uzattı). En sonda: konudaki işin kendi satırı varsa o yazılır.
+  [["mars(?:['’]?ta(?:ki)?|(?:['’]ın)?\\s+(?:yüzey|çöl|kum|topra|ova)\\p{L}*)|ay(?:['’]da(?:ki)?|(?:['’]ın)?\\s+yüzey\\p{L}*)|uzay(?:\\s+boşlu|\\s+yürüyüş|da)\\p{L}*"], "(?:başlığını|kaskını)\\s+(?:çıkar|at)\\p{L}*|başlıksız|kasksız|uzaylı\\p{L}*|tanrı\\p{L}*", "Dışarıda hava yoktur: orada nefes alan herkes, köpek de, kalın giysili ve cam başlıklıdır; başlık dışarıda hiç açılmaz, kimsenin ağzına maske ya da hortum uzatılmaz. Başı açık duran canlı kubbenin ya da geminin içindedir."],
 ].map(([sozler, yok, soz]) => [sozler.map(tamSoz), yok && tamSoz(yok), soz]);
 /** Konudaki yöntemin gerçekte nasıl durduğu (Türkçe, tek satır); tanınmıyorsa "". */
 export const yontemBilgisi = (konu) => {

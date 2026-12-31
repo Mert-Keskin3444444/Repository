@@ -1,7 +1,7 @@
 // Görüntü modeline giden metin tek okumada anlaşılır mı? Örnekler 31 Aralık 09:00 denemesinin (b5t229ac, "Kenan sel sularında") kendi metnidir.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { adsizYavru, aletiElinde, boslukAdi, ustUcuElde, anlasilirSatiri, dogruKat, dusuncesiz, kayipEsya, kayissiz, kucaktaki, kurtarilmayan, olcusuz, renksiz, sadeEsya, sessiz, sozuBitir, suSeviyesi, tavanYukarida, tersineKurtaran, ulasilanEl, vurulanKarede, yerdekineSarilan, yeriDegisen, yerindekiAski } from "../video/telegram/anlasilir.js";
+import { havasizdaAcar, adsizYavru, aletiElinde, boslukAdi, ustUcuElde, anlasilirSatiri, dogruKat, dusuncesiz, kayipEsya, kayissiz, kucaktaki, kurtarilmayan, olcusuz, renksiz, sadeEsya, sessiz, sozuBitir, suSeviyesi, tavanYukarida, tersineKurtaran, ulasilanEl, vurulanKarede, yerdekineSarilan, yeriDegisen, yerindekiAski } from "../video/telegram/anlasilir.js";
 import { hamleCekirdegi, HAMLELER, karisikKonu, YALIN_KONU } from "../video/telegram/konu.js";
 
 const ADAM = "A man in his mid-forties, lean and weathered, dark brown eyes, short graying hair, wearing a faded charcoal work shirt, dark denim trousers and scuffed brown leather work boots";
@@ -295,4 +295,11 @@ test("açıkta mahsur kalan baştan görünür, enkazda ve kuyuda kalan kurtarı
   assert.match(anlasilirSatiri("Sel basan köyde nehirden kaçan aile evin çatısına çıkar", []), /kapı, pencere/);
   // Mahsur kalan kahramanın kendisiyse karede hep vardır.
   for (const x of ["Kaptan ıssız adada mahsur kalır, sal yapar", "Çocuk asansörde kilitli kalır", "Astronot uzay gemisinde mahsur kalınca radyoyu onarır", "Dağcı kar mağarasında mahsur kalır"]) assert.doesNotMatch(anlasilirSatiri(x, []), /Mahsur kalan/, x);
+});
+
+test("Mars'ta, uzay boşluğunda başlığını açan olay hikâyenin kusurudur", () => {
+  const M = "Astronot Mars'ta köpek buluyor";
+  for (const x of ["Elif, kendi kaskını zorlukla açıp oksijen hortumunu köpeğin ağzına yerleştirirken titremektedir.", "Astronot başlığını yavaşça çıkarıp gülümser.", "Elif oksijen maskesini köpeğe uzatır."]) assert.equal(havasizdaAcar(M, ["Elif koşar.", x]), x, x);
+  for (const x of ["Elif kaskını çıkarmadan köpeğe sarılır.", "Elif geminin içinde kaskını çıkarır.", "Elif kaskının ışığını açar.", "Elif kaskını takar ve dışarı koşar.", "Astronot oksijen tüpünü sırtına takar.", "Elif yedek oksijen tüpünü arkadaşına uzatır."]) assert.equal(havasizdaAcar(M, [x]), "", x);
+  for (const [k, x] of [["İtfaiyeci kediyi kurtarır", "İtfaiyeci kaskını çıkarır."], ["Astronot Mars'ta kaskını çıkarıp nefes alır", "Astronot kaskını çıkarır."], ["Çocuk Ay'a bakar", "Çocuk maskesini çıkarır."]]) assert.equal(havasizdaAcar(k, [x]), "", k);
 });

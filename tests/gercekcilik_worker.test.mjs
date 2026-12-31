@@ -928,3 +928,21 @@ test("suyun içindeki kahraman dünyanın evini yerinde gösteriyorsa kıyıdad�
   assert.doesNotMatch(film("The cottage stands on the right, protected by the new wall."), /Elsewhere/);
   assert.match(film("The waves roll past his shoulders."), /Elsewhere, out in the open river just off the riverbank/);
 });
+
+test("havası olmayan yerde başlık açılmaz, dışarıdaki köpek de giysili ve başlıklıdır", () => {
+  const KADIN = "A woman in her late twenties, athletic build, brown eyes, short dark hair, wearing a bulky white spacesuit with teal straps, a clear glass space helmet", KONU = "Astronot Mars'ta köpek buluyor";
+  const KOPEK = { ad: "the dog", tarif: "a medium-sized golden retriever with thick honey-colored fur, four sturdy legs, and a calm, soulful expression" };
+  const yaz = (ilk, { konu = KONU, ikinci = KOPEK, dunya = "The Martian surface, a vast plain of crimson dust and ochre rocks. The dented rover lies on the left, a small metal shelter stands on the right. Soft daylight" } = {}) => olc({ ...paket({ dunya, karakter: KADIN }), ikinci, sahneler: [ilk, "She wraps both arms around the dog, its honey-colored fur matted with grit, shoulders shaking", "She carries the dog toward the metal shelter, legs driving"]
+    .map((x) => ({ yer: "", ara: "", seslendirme: "Astronot kadın fırtınada durmadan köpeğine koştu!", prompt: `${x}. Dust drifts past her face. Waist-up medium tracking shot, 35mm lens.` })) }, "bilimkurgu", konu);
+  const ACIK = /havası olmayan yerde başlık/;
+  for (const x of ["She struggles to open her heavy helmet, hands trembling as she guides the hose toward the dog", "She pulls her own oxygen mask off and fits it onto the dog's snout", "She holds the oxygen hose close to the dog's mouth, arms shaking"]) assert.ok(yaz(x).kusurlar.some((k) => ACIK.test(k)), x);
+  for (const x of ["She lifts the crate beside the spare helmet, back bending", "She lifts one hand to her helmet light, elbow bent", "She presses her glass helmet against the dog's helmet, shoulders dropping"]) assert.ok(!yaz(x).kusurlar.some((k) => ACIK.test(k)), x);
+  assert.ok(!yaz("She pulls her helmet off and breathes in", { konu: "Astronot Mars'ta kaskını çıkarıp nefes alır" }).kusurlar.some((k) => ACIK.test(k)));
+  assert.ok(!yaz("She pulls her helmet off beside the dog", { dunya: "Interior of a geodesic glass dome on Mars. The seedling beds lie on the left, the steel airlock stands on the right. Soft daylight" }).kusurlar.some((k) => ACIK.test(k)));
+  const x = yaz("She runs toward the dog, legs driving");
+  assert.ok(x.sahneler.every((y) => /golden retriever with thick honey-colored fur, in a small padded white spacesuit with a clear glass bubble helmet/.test(y.prompt)) && !/fur matted/.test(x.metin), x.metin);
+  // Robot köpek nefes almaz, uzaylının giysisi gerekmez, kubbenin içindeki köpek çıplak kalır, Dünya'daki köpeğe giysi giydirilmez.
+  for (const [ek, ad] of [[{ ikinci: { ad: "the dog", tarif: "a small robot dog with dented silver metal legs, two round blue glass eyes and one orange stripe" } }, "robot"], [{ konu: "Astronot Mars'ta uzaylı köpek buluyor" }, "uzaylı"],
+    [{ dunya: "Interior of a geodesic glass dome on Mars. The seedling beds lie on the left, the steel airlock stands on the right. Soft daylight" }, "kubbe"], [{ konu: "Kadın çölde köpeğini buluyor", dunya: "A wide desert plain of red sand. The old well lies on the left, the stone gate stands on the right. Soft daylight" }, "çöl"]])
+    assert.doesNotMatch(yaz("She runs toward the dog, legs driving", ek).metin, /padded white spacesuit/, ad);
+});

@@ -199,13 +199,35 @@ const kalinGiysili = (t) => typeof t !== "string" ? t : t.replace(INCE_GIYSI, (m
   const parca = isaret.split(/\s+and\s+/).filter((x) => x && !YAKA.test(x)), [giyim, iz] = [true, false].map((v) => parca.filter((x) => AYRI_GIYIM.test(x) === v).map((x) => `${x}, `).join(""));
   return `a thick ${once.match(GIYSI_RENGI)?.[0].toLowerCase() || "white"} spacesuit with ${iz}quilted padding${t.split(/\s+/).length > 48 ? " and" : ","} ribbed joints at the elbows and knees${t.split(/\s+/).length > 48 ? "" : SIRT}${giyim ? `, ${giyim.replace(/, $/, "")}` : ""}${ve ? "," : ""}`;
 });
-export const baslikli = (p, istenen) => {
-  if (!Array.isArray(p?.sahneler) || BASLIK_ISTEK.test(istenen)) return p;
-  if (!UZAY_KONUSU.test([istenen, ...p.sahneler.map((x) => x?.seslendirme)].join(" "))) return p;
-  const disarida = p.sahneler.some((x) => {
-    const yer = String(x?.yer || p.dunya || "");
-    return (!ICERI.test(yer) && HAVASIZ.test(yer)) || HAVASIZ_ZEMIN.test(x?.prompt || "");
-  });
+// "She pulls her own oxygen mask off and fits it onto the dog's snout" (85. deneme): Mars'ta, dışarıda. Başlık orada hiç açılmaz, hortum ve maske uzatılmaz.
+const BASLIK_ACAN = /\b(?:open(?:s|ing)?|remov(?:es|ing)|unlatch(?:es|ing)?|unseal(?:s|ing)?|unlock(?:s|ing)?|lift(?:s|ing)?|tak(?:es|ing)\s+off|pull(?:s|ing)?\s+off|tear(?:s|ing)?\s+off|rip(?:s|ping)?\s+off)\s+(?:up\s+)?(?:his|her|their|the)\s+(?:own\s+)?(?:(?!(?:hand|arm|glove|visor's|helmet's)\b)[\w-]+\s+){0,3}(?:helmet|visor|oxygen\s+mask|face\s?mask)\b(?!['’-]|\s+(?:light|lamp|bag|crate|strap))|\b(?:pull|tak|lift|tear|rip)(?:e?s|ing)\s+(?:his|her|their|the)\s+(?:own\s+)?(?:[\w-]+\s+){0,2}(?:helmet|visor|oxygen\s+mask)\s+off\b|\boxygen\s+(?:hose|tube|mask|line)\s+(?:[\w'’-]+\s+){0,6}?(?:mouth|muzzle|snout|nose|lips|face)\b/i;
+const disardaMi = (p, x) => {
+  const yer = String(x?.yer || p.dunya || "");
+  return (!ICERI.test(yer) && HAVASIZ.test(yer)) || HAVASIZ_ZEMIN.test(x?.prompt || "");
+};
+/** Havasız yerde, dışarıda başlığını açan ya da maskesini başkasına uzatan sahnenin eşleşmesi; yoksa null. */
+export const havasizdaAcan = (p, x, istenen) => (!BASLIK_ISTEK.test(istenen) && UZAY_KONUSU.test(istenen) && disardaMi(p, x) && String(x?.prompt || "").match(BASLIK_ACAN)) || null;
+// Aynı denemede köpek Mars'ta çıplak tüyüyle duruyordu: dışarıda görünen hayvan da giysili ve başlıklıdır. Robot, uzaylı, oyuncak hayvan nefes almaz.
+const HAVALI_HAYVAN = /\b(?:dog|puppy|retriever|terrier|shepherd dog|sheepdog|labrador|husky|collie|poodle|spaniel|beagle|cat|kitten|tabby|monkey|chimpanzee|rabbit|goat|lamb|fox)\b/i;
+const NEFESSIZ = /\b(?:robot\w*|mechanical|android|droid|alien|metal(?:lic)?|toy|plush|stuffed|statue|holog\w+|ghost\w*|glowing|translucent|six-legged|eight-legged)\b/i;
+const HAYVAN_GIYSISI = "in a small padded white spacesuit with a clear glass bubble helmet";
+const YALIN_TUY = /,\s+(?:its|the\s+[a-z]+['’]s)\s+(?:[\w-]+\s+){0,3}(?:fur|coat)\s+(?:is\s+)?(?:matted|dusted|streaked|caked|ruffl\w+|blow\w+|stained|covered|coated|tangled|rippl\w+|flutter\w*)\b[^,.;]*(?=[,.;]|$)|(?<=[.!?]\s)(?:A|The)\s+(?:single\s+|few\s+)?(?:strands?|tufts?)\s+of\s+(?:[\w-]+\s+)?fur\b[^.;]*[.;]\s*/gi;
+const giyimliHayvan = (p, istenen) => {
+  if (/uzaylı|yaratı[kğ]|yaşayan|yerli|oyunca[kğ]|robot|masal|hayalet/iu.test(istenen)) return p;
+  const giydir = (k) => {
+    if (!k?.tarif || !k.ad || !HAVALI_HAYVAN.test(`${k.ad} ${k.tarif.slice(0, 70)}`) || INSAN_ADI.test(k.tarif.slice(0, 40)) || NEFESSIZ.test(k.tarif) || /\b(?:helmet|spacesuit|space\s+suit|pressure\s+suit)\b/i.test(k.tarif)) return k;
+    const ad = k.ad.replace(/^(?:the|an?|his|her)\s+/i, "").split(/\s+/).at(-1).replace(/[^\w-]/g, "");
+    const [bas, ...kalan] = k.tarif.replace(/[.\s]*$/, "").split(/[,.;]\s+/); // giysinin altında kalan bacak ve bakış düşer, rengi kalır
+    return ad && p.sahneler.some((x) => disardaMi(p, x) && new RegExp(`\\b${ad}\\b`, "i").test(x?.prompt || "")) ? { ...k, tarif: [bas, HAYVAN_GIYSISI, ...kalan.filter((x) => GIYSI_RENGI.test(x))].join(", ") } : k;
+  };
+  const ikinci = giydir(p.ikinci), ucuncu = giydir(p.ucuncu);
+  if (ikinci === p.ikinci && ucuncu === p.ucuncu) return p;
+  return { ...p, ...(p.ikinci ? { ikinci } : {}), ...(p.ucuncu ? { ucuncu } : {}), sahneler: p.sahneler.map((x) => (typeof x?.prompt === "string" ? { ...x, prompt: x.prompt.replace(YALIN_TUY, "") } : x)) };
+};
+export const baslikli = (ham, istenen) => {
+  if (!Array.isArray(ham?.sahneler) || BASLIK_ISTEK.test(istenen)) return ham;
+  if (!UZAY_KONUSU.test([istenen, ...ham.sahneler.map((x) => x?.seslendirme)].join(" "))) return ham;
+  const p = giyimliHayvan(ham, istenen), disarida = p.sahneler.some((x) => disardaMi(p, x));
   const eksik = (t) => typeof t === "string" && INSAN_ADI.test(t.slice(0, 60)) && !INSAN_DISI.test(t.slice(0, 40)) && !BASLIKLI.test(t);
   if (!disarida) return p;
   const kalin = (t) => (typeof t === "string" && !/tulum/iu.test(istenen) && INSAN_ADI.test(t.slice(0, 60)) && !INSAN_DISI.test(t.slice(0, 40)) ? kalinGiysili(t) : t);
@@ -244,4 +266,4 @@ export const gercekcilestir = (ham, stil, istenen, sabit) => {
   };
 };
 
-export const GERCEKCILIK_KURALLARI = [GRI_GOK, GOKTE_ARALIK, KOPYA_GUNES, KENT, KIR_SOZU, String(tarzIsigi), KARANLIK_FON, KARARAN_YAPI, LOS_DUNYA, boyasiz, BOYA_SOZU, yumusakGolge, YUZ_GOLGESI, gercekGok, ONDEKI, ARDINDAN, DOLDURAN, gokIstendi, GOK_ISTEGI, ALCAK_GUNES, KAPALI, GECE, BOYALI_DUNYA, GOK_BOYASI, ufuksuz, UFUK, sadeUfuk, BOYALI_UFUK, PARLAYAN_GIYSI, PARLAK_KONU, gercekRenkli, JSON.stringify(AYIRT_EDEN), giysiRengi, gokMaddesi, yuzIsigi, PARLAK_ISTEK, yeraltiGok, YERALTI, YERUSTU, tarzIsigi, SERT_GOK, SOGUK_ISIK, GUNES_OPMUS, ACIK_GOK, SICAK_KAYNAK, TARZ_SICAK, ACIK_HAVA, TARZ_GUNESI, OCAK_ISIGI, hayaletsiz, HAYALET, HAYALET_CUMLE, HAYALET_ISTEK, HAYALLI_TARZ, baslikli, HAVASIZ, HAVASIZ_ZEMIN, UZAY_KONUSU, ICERI, BASLIKLI, INSAN_ADI, INSAN_DISI, BASLIK_ISTEK, maskesiz, MASKE_ISTEK, MASKE_ALTI, MASKE_PARCASI, MASKE_ARDI, kalinGiysili, SIRT, YAKA, AYRI_GIYIM, INCE_GIYSI, KALIN, GIYSI_RENGI, INCE_SOZ, gercekcilestir];
+export const GERCEKCILIK_KURALLARI = [BASLIK_ACAN, String(havasizdaAcan), HAVALI_HAYVAN, NEFESSIZ, HAYVAN_GIYSISI, YALIN_TUY, String(giyimliHayvan), String(disardaMi), GRI_GOK, GOKTE_ARALIK, KOPYA_GUNES, KENT, KIR_SOZU, String(tarzIsigi), KARANLIK_FON, KARARAN_YAPI, LOS_DUNYA, boyasiz, BOYA_SOZU, yumusakGolge, YUZ_GOLGESI, gercekGok, ONDEKI, ARDINDAN, DOLDURAN, gokIstendi, GOK_ISTEGI, ALCAK_GUNES, KAPALI, GECE, BOYALI_DUNYA, GOK_BOYASI, ufuksuz, UFUK, sadeUfuk, BOYALI_UFUK, PARLAYAN_GIYSI, PARLAK_KONU, gercekRenkli, JSON.stringify(AYIRT_EDEN), giysiRengi, gokMaddesi, yuzIsigi, PARLAK_ISTEK, yeraltiGok, YERALTI, YERUSTU, tarzIsigi, SERT_GOK, SOGUK_ISIK, GUNES_OPMUS, ACIK_GOK, SICAK_KAYNAK, TARZ_SICAK, ACIK_HAVA, TARZ_GUNESI, OCAK_ISIGI, hayaletsiz, HAYALET, HAYALET_CUMLE, HAYALET_ISTEK, HAYALLI_TARZ, baslikli, HAVASIZ, HAVASIZ_ZEMIN, UZAY_KONUSU, ICERI, BASLIKLI, INSAN_ADI, INSAN_DISI, BASLIK_ISTEK, maskesiz, MASKE_ISTEK, MASKE_ALTI, MASKE_PARCASI, MASKE_ARDI, kalinGiysili, SIRT, YAKA, AYRI_GIYIM, INCE_GIYSI, KALIN, GIYSI_RENGI, INCE_SOZ, gercekcilestir];

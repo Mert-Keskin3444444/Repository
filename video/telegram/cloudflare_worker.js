@@ -32,8 +32,8 @@ import { yaziyiAc } from "./soz_defteri.js";
 import { gorunumKomutu, kapakGeldi, kapakZamanlayici, imzaYaniti } from "./gorunum.js";
 import { YONTEM_IZI, yontemBilgisi } from "./yontem.js";
 import { cizgiTohumu, GERCEKLIK, hamleCekirdegi, HAMLELER, KALIPLAR, karisikKonu, karistir, sartliIsler, tarzTohumu, tohumKonu, YALIN_KONU } from "./konu.js";
-import { ayirtEden, gercekcilestir, GERCEKCILIK_KURALLARI, gercekciMi, gercekGok, gercekRenkli, giysiRengi, gokIstendi, gokMaddesi, sadeUfuk, gunessiz, kapaliGok, tarzIsigi, ufuksuz, yeraltiGok, yuzIsigi } from "./gercekcilik.js";
-import { adsizYavru, ANLASILIR, ANLASILIR_KURALLARI, anlasilirSatiri, kurtarilmayan, renksiz, sozuBitir, tersineKurtaran, yeriDegisen } from "./anlasilir.js";
+import { ayirtEden, gercekcilestir, GERCEKCILIK_KURALLARI, gercekciMi, gercekGok, gercekRenkli, giysiRengi, gokIstendi, gokMaddesi, havasizdaAcan, sadeUfuk, gunessiz, kapaliGok, tarzIsigi, ufuksuz, yeraltiGok, yuzIsigi } from "./gercekcilik.js";
+import { adsizYavru, ANLASILIR, ANLASILIR_KURALLARI, anlasilirSatiri, havasizdaAcar, kurtarilmayan, renksiz, sozuBitir, tersineKurtaran, yeriDegisen } from "./anlasilir.js";
 import { adiylaAnilan, esyaDurusu, isiKarisan, degisenHal, tekHayvanAdi, yanOzelAdi, finaliKoru, tekElden, bosunaIceri, direksiyonda, surusSatiri, elindekiNesne, buharsizNefes, duzgunTarif, yasliAdam, tekMalzeme, dinenHava, ipucuGecKalan, ipucuGorunmeyen, ipucuSatiri, izleneniCevir, esyaninAdi, geriGelen, bacakKadraji, tarzKopyasiz, tekMercek, yatanYer, sayiliCogul, dusmusHali, yonsuzDuran, kisitliKonu, yansiyanIsik, verilenParca, hayvaninAdi, guvertede, hayvanEsyasi, hayvanKadraji, ipliksiz, kamerasiz, kimyasalli, kirilanEsya, kisisiDusen, MANTIK_KURALLARI, parcaPlani, sonukLamba, devKaldiran, sariliUcan, sorulupGorunmeyen, takiliCark, yananLamba, yanindaOlan } from "./mantik.js";
 import { CIZGI_DUNYASI, CIZGI_KONUSU, cizgiDunyasi, cizilenMi, dokuMaddesi, gorunumAnahtarlari, gorunumKurali, tarzAdaylari, tarzAgirligi, TARZLAR, turler, TURLER, turuOlur, yabanciDoku } from "./tarz.js";
 import { GERCEK_FINALI, GERCEK_KISI_YER, GERCEK_NOTU, GERCEK_SONU, GERCEK_SURE, gercekBasamak, gercekGorunum, gercekMetni, gercekOlay, gercekSorusu, olguyaUydur, siradakiOlaylar, uydurma } from "./gercek.js";
@@ -3473,6 +3473,7 @@ function paketDogrula(ham0, sahneSayisi, secilenStil, konu = "", istek = "") {
   if (!IC_MEKAN.test(dunya) && !IC_DUNYA.test(dunya)) bak((x, i) => !yerler[i] && kapIcisiz(x).match(IC_MEKAN), "sahne iç mekânda geçiyor ama ne yer ne dunya orayı anlatıyor");
   bak((x, i) => baskaYerinEsyasi(x, yerler[i], dunya), ESYA_YERI);
   bak((x) => x.match(ADSIZ_SEY), ADSIZ);
+  bak((x, i) => havasizdaAcan({ dunya }, { yer: yerler[i], prompt: x }, konu), HAVASIZDA);
   bak((x, i) => !yerler[i] && x.match(gecenYapi(x, `${dunya} ${esya?.geciyor(x) ? esya.cumle : ""}`) || /$^/), YAPIDA);
   bak((x, i) => !yerler[i] && yeriTutmayan(x, dunya), "sahne havada veya su altında geçiyor ama yer alanı boş (ilk sahne de öyleyse dunya zemini değil orayı anlatsın)");
   if (kirilan && !istek) bak((x, i) => i > kirilan.sahne && ((yer) => yer && [yer])(geriGelen(x, kirilan)), GERI_GELEN);
@@ -3586,6 +3587,7 @@ const eksigiTamamla = (p, ham) => ({
 const ANA_YOK = "hikâye ana mekâna hiç dönmüyor";
 const ESYA_YERI = "başka yerde geçen sahne ana mekânın eşyasını kullanıyor";
 const ADSIZ = "sahnede ne olduğu yazılmamış bir şey var";
+const HAVASIZDA = "havası olmayan yerde başlık ya da oksijen maskesi açılıyor";
 const YAPIDA = "sahne ana mekânın tarifinde olmayan merdiven, köprü, çatı gibi bir yapıda geçiyor";
 const GERI_GELEN = "önceki sahnede kırılan ya da yanan eşya yeniden kullanılıyor";
 const OLAYDA_VAR = "sahnenin olayında kahramanla birlikte iş gören kişi ya da hayvan prompt'ta yok";
@@ -3602,6 +3604,7 @@ const COZUM = {
   "olayın ana nesnesi hiçbir sahnede yok": '"nesne" alanındaki eşya, olayda kullanıldığı sahnenin ilk iki cümlesinden birine adıyla ve gördüğü işle girsin ("[He] ties the [ad] [nereye]"), sonraki sahnede nerede durduğu da yazılsın',
   [GERI_GELEN]: "kahraman o eşyayı bir daha eline almaz; işini elleriyle ya da sahnede duran başka bir eşyayla bitirir, kırık parçalar en çok yerde durur",
   [ESYA_YERI]: 'olay o yerin kendi eşyasıyla yazılsın; ana mekânın eşyası şartsa sahnenin yer alanı "" olsun',
+  [HAVASIZDA]: "başlık kapalı kalsın, ağza hortum ya da maske uzatılmasın: o cümle aynı duyguyu başlığı açmadan gösteren işle yazılsın (eldivenli elini dostunun cam başlığına koyar, onu kucaklayıp barınağa taşır)",
   [YAPIDA]: 'yer alanına o yapı yazılsın ("Inside a narrow stairwell, steep wooden stairs along a round stone wall"; 1. sahnede de okunur); hikâyenin çoğu oradaysa dunya\'ya eklensin',
   [ADSIZ]: 'adı, rengi ve malzemesiyle yazılsın ("a hard surface" değil "a grey driftwood log")',
   [ANA_YOK]: 'son sahne ile ortadaki bir sahne dunya\'nın anlattığı yerde geçsin, yer alanları "" olsun ve prompt\'ları oranın eşyasını ansın',
@@ -4176,6 +4179,8 @@ async function hikayeOku(env, konu, hikaye, tarz, iz, butce) {
   if (tersine && !dolu("olmaz")) x.olmaz = `"${tersine}" Sel aşağıdadır: kurtarılan suya indirilmez, sudan yukarı, çatıya ya da tekneye çıkarılır.`;
   const kalan = gercek ? "" : kurtarilmayan(`${konu} ${tekSatir(hikaye.kurgu?.amac)}`, hikaye.sahneler.map((s) => tekSatir(s.olay)));
   if (kalan && !dolu("olmaz")) x.olmaz = `"${kalan}" Kurtarılacak kişi hâlâ tehlikenin içinde: ısınması ya da sarılması yetmez, son olayda oradan çıkarılmış görünür.`;
+  const acan = gercek ? "" : havasizdaAcar(konu, hikaye.sahneler.map((s) => tekSatir(s.olay)));
+  if (acan && !dolu("olmaz")) x.olmaz = `"${acan}" Dışarıda hava yok: başlık orada hiç açılmaz, ağza maske ya da hortum uzatılmaz. Hayvan da kendi cam başlığının içindedir ya da ikisi kubbeye girer.`;
   const baskaYer = gercek ? null : yeriDegisen(konu, hikaye.sahneler);
   if (baskaYer && !dolu("olmaz")) x.olmaz = `"${baskaYer.soz}" Filmin hiçbir sahnesinde böyle bir yer yok: söz, gördüğümüz canlıyı başka yere koymaz, durduğu yeri söyler.`;
   const yavru = gercek ? "" : adsizYavru(konu, hikaye.sahneler);
@@ -4183,7 +4188,7 @@ async function hikayeOku(env, konu, hikaye, tarz, iz, butce) {
   x.soru = DIZI_BOLUMU.test(konu) || SECIMLI.test(konu) ? "" : sorulupGorunmeyen(hikaye.sahneler[0].seslendirme, hikaye.sahneler.map((s) => tekSatir(s.olay)));
   const kusurlar = Object.keys(HIKAYE_KUSURU).filter((k) => !(gercek && k === "sans")).filter((k) => (k === "sonuc" ? /^boş/i.test(tekSatir(x.sonuc)) : k === "yeni" ? !dolu(k) : dolu(k)));
   const puan = ["kanca", "merak", "surpriz", "duygu", "akis"].reduce((t, k) => t + Math.min(10, Math.max(0, Number(x.puan?.[k]) || 0)), 0);
-  return { kusurlar, puan, notlar: kusurlar.map((k) => HIKAYE_KUSURU[k][1](tekSatir(k === "sonuc" ? x.istek : x[k]).slice(0, 200))) };
+  return { kusurlar, puan, notlar: kusurlar.map((k) => HIKAYE_KUSURU[k][1](tekSatir(k === "sonuc" ? x.istek : x[k]).slice(0, 320))) };
 }
 
 // /saglik herkese açık: kusurun yalnız adı yazılır, hikâyeden söz edilmez.
