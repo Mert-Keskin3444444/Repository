@@ -48,6 +48,7 @@ import { denemeHakki, hepsiniVer, otopilotKomutu, otopilotYaniti, podunIsleri } 
 import { incelemeDersi, incelemeGeldi, incelemeKomutu } from "./inceleme.js";
 import { kusurKomutu } from "./kusur_soyle.js";
 import { kapiAcik, kapiBildirimi, kapidaDurur, kapiOnerisi, kusurKareleri } from "./kalite_kapisi.js";
+import { sonucuSoyle } from "./haber.js";
 import { haftalikYedek, yedekDosyasi, yedekKomutu } from "./yedek.js";
 import { muzigimDosyasi, muzigimKomutu, muzigimYaniti } from "./muzigim.js";
 import { otopilotDurumu, podSonucu, yazimSonucu } from "./otopilot_durum.js";
@@ -6502,7 +6503,7 @@ async function uretimBildirimi(env, body) {
       if (!(suruyor && is.fabrika.ac)) mesaj.reply_markup = { inline_keyboard: [[{ text: `▶️ Podu Aç, ${kalan} videoyu üret`, callback_data: `/otofabrika ac ${kalan}` }]] };
     }
   }
-  await tgCall(token, "sendMessage", mesaj);
+  await sonucuSoyle(panelOrtami(env, chat_id), mesaj);
 }
 
 // Webhook koruması: Telegram her isteğe bu anahtarı ekler, başkasının gönderdiği sahte güncelleme reddedilir.
