@@ -1,7 +1,7 @@
 // Görüntü modeline giden metin tek okumada anlaşılır mı? Örnekler 31 Aralık 09:00 denemesinin (b5t229ac, "Kenan sel sularında") kendi metnidir.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { havalanan, ucurtmaIpi, dururkenVerir, dizindekiIs, kendiKumasi, tersHediye, kokusuz, golgeliYan, duzelenEsya, fidanDestegi, kirisikBelirmez, bosAlet, pisenHamur, gomuluTandir, tekYonluIsik, halDegisen, eldekiBoyu, kalasKoprusu, kucaktanUzanan, boynundaki, renkNotsuz, karayaCeken, birlikteTutan, ikiYerde, ayaklaEzen, SIG_IS, cocukYaninda, sigCukur, acilanYol, sigDere, yarimKalanIs, ayakkabili, eldeKullanilan, kalanSuru, suruSuren, kosanaYetisen, cekenHayvan, asiliEl, gorunmeyenYoldas, varilmayanYer, surenAtes, bosCikan, ucluKadraj, duzTas, ikiKezYanda, dolanEsya, tekBasina, kumesiz, sapindanTutan, tekKezOlcek, cocukKadraji, cozulenKosum, cuvalBezi, olmayanUcurum, olumsuzsuz, ucOzne, ustundenAlinan, ayagindaki, eldekiDurmaz, kaldirilanYuk, golgeKisi, kendiTasmasi, notsuz, havasizdaAcar, dostaVuran, kendiYani, adsizYavru, aletiElinde, boslukAdi, ustUcuElde, anlasilirSatiri, dogruKat, dusuncesiz, kayipEsya, kayissiz, kucaktaki, kurtarilmayan, olcusuz, renksiz, sadeEsya, sessiz, sozuBitir, suSeviyesi, tavanYukarida, tersineKurtaran, ulasilanEl, vurulanKarede, yerdekineSarilan, yeriDegisen, yerindekiAski } from "../video/telegram/anlasilir.js";
+import { davulDerisi, yerindeGeren, kalpSozu, benzetmesiz, soyutHedef, adsizEsya, adsizHayvan, orulenDal, kendindenKalan, yerindenKalkan, tokmakla, ipKalinligi, yanlariUyan, gorunmeyenYakin, catlaktakiCanli, havalanan, ucurtmaIpi, dururkenVerir, dizindekiIs, kendiKumasi, tersHediye, kokusuz, golgeliYan, duzelenEsya, fidanDestegi, kirisikBelirmez, bosAlet, pisenHamur, gomuluTandir, tekYonluIsik, halDegisen, eldekiBoyu, kalasKoprusu, kucaktanUzanan, boynundaki, renkNotsuz, karayaCeken, birlikteTutan, ikiYerde, ayaklaEzen, SIG_IS, cocukYaninda, sigCukur, acilanYol, sigDere, yarimKalanIs, ayakkabili, eldeKullanilan, kalanSuru, suruSuren, kosanaYetisen, cekenHayvan, asiliEl, gorunmeyenYoldas, varilmayanYer, surenAtes, bosCikan, ucluKadraj, duzTas, ikiKezYanda, dolanEsya, tekBasina, kumesiz, sapindanTutan, tekKezOlcek, cocukKadraji, cozulenKosum, cuvalBezi, olmayanUcurum, olumsuzsuz, ucOzne, ustundenAlinan, ayagindaki, eldekiDurmaz, kaldirilanYuk, golgeKisi, kendiTasmasi, notsuz, havasizdaAcar, dostaVuran, kendiYani, adsizYavru, aletiElinde, boslukAdi, ustUcuElde, anlasilirSatiri, dogruKat, dusuncesiz, kayipEsya, kayissiz, kucaktaki, kurtarilmayan, olcusuz, renksiz, sadeEsya, sessiz, sozuBitir, suSeviyesi, tavanYukarida, tersineKurtaran, ulasilanEl, vurulanKarede, yerdekineSarilan, yeriDegisen, yerindekiAski } from "../video/telegram/anlasilir.js";
 import { hamleCekirdegi, HAMLELER, karisikKonu, yakininYasi, YALIN_KONU } from "../video/telegram/konu.js";
 
 const ADAM = "A man in his mid-forties, lean and weathered, dark brown eyes, short graying hair, wearing a faded charcoal work shirt, dark denim trousers and scuffed brown leather work boots";
@@ -935,4 +935,130 @@ test("dikilen eşya dizin üstündedir; kendi giysisinden kesilen kumaşın yeri
   for (const p of [kes("Terzi eski perdeden kestiği kumaşla uçurtmayı yamar"), kes(K, "A man in his late 20s, bare arms")]) assert.match(m(p), /snip through the precious fabric/);
   assert.ok(tersHediye("O nakışlı kumaş, aslında oğluna aldığı doğum günü hediyesiydi.", K));
   for (const [t, konu] of [["O gömlek, oğlunun ona aldığı ilk hediyeydi.", K], ["O kutu, oğluna aldığı doğum günü hediyesiydi.", "Baba karda kaybolan kutuyu arar"], ["Uçurtma, oğluna verdiği sözün hediyesiydi.", K]]) assert.ok(!tersHediye(t, konu), t);
+});
+
+test("kapatılan çatlakta canlı durmaz, suda yaşayan hayvan sızan sudan korunmaz (134. deneme)", () => {
+  const K = "Kadın balıkçı eski kayığın çatlağına kalın ip sıkıştırıp suyu keser";
+  for (const x of ["Aslında ip, kayığın dibinde can çekişen minik bir yengeç içindi", "O kalın ip, çatlakta mahsur kalan minik bir kedi içindi.", "Çatlağın içindeki yavru kuş güvenle kıpırdar."]) assert.equal(catlaktakiCanli(K, ["Aslında kayık torununundu", x]), x);
+  for (const x of ["Aslında kayık, adadaki torununa ilaç götürecekti", "Kadın balıkçı torununa balık götürecekti.", "Balık ağını toplayan oğlu kıyıda onu bekliyordu.", "Kayık, kıyıda bekleyen yavru köpeği eve taşıyacaktı."]) assert.equal(catlaktakiCanli(K, [x]), "", x);
+  assert.equal(catlaktakiCanli("Balıkçı çatlağa sıkışan yengeci kurtarmak için deliği kapatır", ["Yengeç için uğraşıyordu"]), "");
+  assert.equal(catlaktakiCanli("Çocuk kıyıya vuran balığı denize taşır", ["Balık kurtuldu"]), "");
+});
+
+test("son sözde anılan yaşayan yakın hiçbir olayda görünmüyorsa kusurdur (138, 139. denemeler)", () => {
+  const film = (olaylar, soz) => olaylar.map((olay, i) => ({ olay, seslendirme: i === olaylar.length - 1 ? soz : "Bir söz." })), K = "Genç kunduracı tabanı kopan çocuk ayakkabısını iri iğneyle diker";
+  const OLAY = ["Kunduracı ayakkabının tabanını diker.", "Kunduracı ipliği dişiyle koparır.", "Kunduracı ayakkabıyı masaya bırakır."];
+  assert.equal(gorunmeyenYakin(K, film(OLAY, "O ayakkabı bir yetimin tek dayanağıydı.")), "O ayakkabı bir yetimin tek dayanağıydı.");
+  assert.equal(gorunmeyenYakin(K, film(OLAY, "O deri, torununun oyun evini koruyacaktı!")), "O deri, torununun oyun evini koruyacaktı!");
+  // Görünen kişi, ölen ya da uzaktaki yakın, kahramanın kendisi ve kimseyi anmayan söz kusur değildir.
+  for (const [o, s] of [[[...OLAY.slice(0, 2), "Yetim çocuk ayakkabıyı giyip kapıdan koşar."], "O ayakkabı yetimin ilk ayakkabısıydı."], [[...OLAY.slice(0, 2), "Küçük bir kız ayakkabıyı giyer."], "O ayakkabı bir yetimin tek dayanağıydı."], [OLAY, "O ayakkabı, yitirdiği oğlundan kalan tek eşyaydı."], [OLAY, "Kızıl ip, yıllarca kopmadan dayandı!"], [["Çocuk ipi çeker.", "Çocuk düğüm atar."], "Çocuk o düğümü denizcilerden öğrenmişti."]]) assert.equal(gorunmeyenYakin(K, film(o, s)), "", s);
+});
+
+test("suya inen kayık dünyada kumda ters yatmaz; ip tokmakla çakılır; deniz sahneden sahneye yer değiştirmez (134. deneme)", () => {
+  const D = "A desolate sandy coastline under a pale grey sky. The ocean lies on the left, the overturned old wooden boat stands on the right. The sand is damp.";
+  const uc = (a, b, c, dunya = D) => film([a, b, c], { dunya }), IT = "She pushes the boat into the gentle waves.", YUZ = "She leans in. The boat floats on the left, the ocean on the right.";
+  const x = yerindenKalkan(uc("She hammers the rope into the crack of the overturned boat.", IT, YUZ));
+  assert.equal(x.dunya, "A desolate sandy coastline under a pale grey sky. The ocean lies on the left. The sand is damp.");
+  assert.deepEqual([0, 1, 2].map((i) => m(x, i)), ["She hammers the rope into the crack of the overturned old wooden boat.", "She pushes the old wooden boat into the gentle waves.", "She leans in. The old wooden boat floats on the left, the ocean on the right."]);
+  assert.equal(m(yerindenKalkan(uc("She wipes her brow. Her hands shake.", IT, YUZ))), "She wipes her brow. The overturned old wooden boat stands on the right. Her hands shake.");
+  // Suya hiç inmeyen, baştan yüzen ya da karaya çekilen kayıkta dünya kalır.
+  for (const p of [uc("She hammers.", "She sits by the boat.", "She sleeps."), uc(IT, IT, YUZ), uc("She hammers.", "She hauls the boat onto the dry sand.", "She rests."), uc("She hammers.", IT, YUZ, "A quiet harbor. The stone pier stands on the right.")]) assert.equal(yerindenKalkan(p), p);
+  const cak = (t) => m(tokmakla(film(t)));
+  assert.equal(cak("She hammers the thick rope into the deep crack of the boat, shoulders tensing."), "She hammers the thick rope with a wooden mallet into the deep crack of the boat, shoulders tensing.");
+  for (const t of ["She hammers the peg into the wall, the mallet heavy in her hand.", "He pounds the dough on the table.", "He pounds the dough into the wooden trough.", "He pounds the grain into the mortar.", "He pounds the stake into the soil with a stone.", "Her heart hammers in her chest."]) assert.equal(cak(t), t);
+  assert.equal(cak("He hammers the long iron nail into the beam."), "He hammers the long iron nail with a hammer into the beam.");
+  const ip = (ad, tarif) => ipKalinligi(film("a", { nesne: { ad, tarif } })).nesne.tarif;
+  assert.equal(ip("the thick hemp rope", "a tan hemp rope, palm-sized thickness"), "a tan hemp rope, about as thick as a thumb");
+  assert.equal(ip("the stone", "a stone, palm-sized thickness"), "a stone, palm-sized thickness");
+  const yan = (t, ek = {}) => m(yanlariUyan(film(t, { dunya: D, ...ek })));
+  assert.equal(yan(YUZ), "She leans in. The boat floats on the right, the ocean on the left.");
+  for (const t of ["The boat floats on the right, the ocean on the left.", "The gulls stand on the left, the nets lie on the right.", "She runs from left to right, the ocean on the right."]) assert.equal(yan(t), t);
+  assert.equal(m(yanlariUyan(film([{ prompt: YUZ, yer: "Inside the harbor" }], { dunya: D }))), YUZ);
+  assert.equal(kokusuz(film("a", { nesne: { ad: "the rope", tarif: "a tan rope, smelling of salt and old wood" } })).nesne.tarif, "a tan rope");
+});
+
+test("baba kahramanın düğümü 'babadan kalan' diye anlatılmaz (135. deneme)", () => {
+  const K = "Genç bir baba kopan salıncağı sağlam bir denizci düğümüyle dala bağlar";
+  assert.ok(kendindenKalan("Bu sağlam düğüm, babadan kalan en değerli denizci mirasıdır.", K));
+  for (const [s, k] of [["Bu düğümü kendi babasından öğrenmişti.", K], ["Bu halat, babasından kalan tek eşyaydı.", K], ["Bu çekiç babadan kalan tek mirastı.", "Köyün marangozu kapıyı onarır"], ["Düğüm, dededen kalan bir sırdı.", K]]) assert.ok(!kendindenKalan(s, k), s);
+});
+
+test("onarılıp oturulan salıncak dünyada kırık yatmaz, dala bağlanan halat bileğinde ikinci kez durmaz (135. deneme)", () => {
+  const D = "A lush garden. The broken wooden swing seat lies on the grass to the left, the massive oak tree stands on the right. Calm air.";
+  const uc = (son, dunya = D) => film(["He reaches out, extending the rope toward the oak branch.", "He tightens the knot around the bark.", son], { dunya });
+  const x = yerindenKalkan(uc("He smiles, watching the little boy sit securely on the swing."));
+  assert.equal(x.dunya, "A lush garden. The massive oak tree stands on the right. Calm air.");
+  assert.match(m(x), /branch\. The broken wooden swing seat lies on the grass to the left\.$/);
+  assert.doesNotMatch(m(x, 2), /broken/);
+  for (const son of ["He sits beside the broken swing.", "The boy swings a stick.", "He sits on the bench near the swing."]) { const p = uc(son); assert.equal(yerindenKalkan(p), p, son); }
+  assert.equal(ipKalinligi(film("a", { nesne: { ad: "the sailor's rope", tarif: "a thick hemp rope, coarse texture, arm-long segments" } })).nesne.tarif, "a thick hemp rope, coarse texture, several paces long");
+});
+
+test("adsız eşya ana eşyanın adıyla söylenir: \"the small object\", \"creating a small structure\" (25, 50 ve 137. denemeler)", () => {
+  const SEPET = { ad: "the willow basket", tarif: "a hand-woven basket made of thin, flexible light-brown willow twigs" }, ad = (t, nesne = SEPET) => m(adsizEsya(film(t, { nesne })));
+  assert.equal(ad("She lifts the willow basket. Her eyes stay on the small round object."), "She lifts the willow basket. Her eyes stay on the willow basket.");
+  assert.equal(ad("He grips his old watch. The ticking object shakes.", { ad: "his old watch", tarif: "a brass watch" }), "He grips his old watch. His old watch shakes.");
+  assert.equal(ad("She weaves the thin willow twigs together with steady hands. The twigs bend under her pressure, creating a small structure."), "She weaves the thin willow twigs together with steady hands. The twigs bend under her pressure, shaping the willow basket.");
+  // Eşya sahnede yoksa başka bir şeydir; aynı cümlede adı geçiyorsa yanındaki ikinci eşyadır; yapı bina da olabilir.
+  for (const t of ["He stares at the small object in the snow.", "She sets the basket beside the heavy object.", "She lifts the willow basket. The greenhouse structure looms behind her.", "She carves the soft stone, creating a small shape.", "She walks past the willow twigs, forming a small shape in the mud."]) assert.equal(ad(t), t);
+  assert.equal(m(orulenDal(film("She weaves the willow twigs together. The twigs snap and bend under her pressure."))), "She weaves the willow twigs together. The twigs bend under her pressure.");
+  assert.equal(m(orulenDal(film("He runs through the forest. The twigs snap and bend under his boots."))), "He runs through the forest. The twigs snap and bend under his boots.");
+  const p = film("He stares at the small object.", { nesne: null });
+  assert.equal(adsizEsya(p), p);
+});
+
+test("sahnedeki yan hayvan adıyla anılır: \"the trapped creature\" tilkidir; adı geçmeyen, iki hayvanlı ya da karşıdaki yaratık olabilecek söz kalır (73, 273. denemeler)", () => {
+  assert.equal(adsizHayvan("He kneels beside the trapped animal. The fox struggles.", ["the fox"]), "He kneels beside the trapped fox. The fox struggles.");
+  assert.equal(adsizHayvan("The dragon roars. She nears the creature.", ["the dragon"]), "The dragon roars. She nears the dragon.");
+  for (const [t, adlar] of [["He nears the animal.", ["the fox"]], ["The dog barks. It growls at the creature.", ["the dog"]], ["He pulls the fox close, his arms around the shivering animal.", ["the fox"]], ["The fox and the lamb stare at the animal.", ["the fox", "the lamb"]], ["The dog sniffs the animal-skin rug.", ["the dog"]], ["The boy pets the animal.", ["the boy"]]]) assert.equal(adsizHayvan(t, adlar), t);
+});
+
+test("soyut hedefe bakılmaz: \"eyes fixed on the distant goal\" ileriye bakar, ok atanın hedefi kalır (3 ve 29. denemeler)", () => {
+  const s = (t) => m(soyutHedef(film(t)));
+  assert.equal(s("He climbs, eyes fixed on the distant goal."), "He climbs, eyes fixed straight ahead.");
+  assert.equal(s("He runs, eyes locked firmly on the target ahead."), "He runs, eyes locked firmly straight ahead.");
+  for (const t of ["He draws the bow, eyes locked on the target.", "He runs, eyes fixed on the distant gate.", "Her eyes stay on the goal keeper's gloves.", "He kicks the ball, eyes fixed on the goal."]) assert.equal(s(t), t);
+});
+
+test("benzetilen şey çizilmesin diye düşer: \"a mask of determination\", \"snapping like a whip\"; biçim anlatan benzetme kalır (3, 16 ve 44. denemeler)", () => {
+  const s = (t) => m(benzetmesiz(film(t)));
+  assert.equal(s("His face is a mask of pure determination, eyes wide."), "His face is tight with pure determination, eyes wide.");
+  assert.equal(s("The silk ripples violently, snapping like a whip in the air."), "The silk ripples violently, snapping in the air.");
+  assert.equal(s("The small teapot holds the lid over the snail like an umbrella."), "The small teapot holds the lid over the snail.");
+  for (const t of ["She lifts a pendant shaped like a star.", "The cloud looks like a bird.", "He wears a mask of carved wood.", "She holds a lamp formed like a shell.", "The dogs like the blanket.", "It feels like the storm is near."]) assert.equal(s(t), t);
+});
+
+test("kalbe, ruha yüklenen soyut söz kusurdur; gerçek kalp sesi ve elle tutulan umut sözü geçer (108 ve 140. denemeler)", () => {
+  const K = "Yorgun bir öğretmen delinen davula yeni deriyi iki eliyle gererek bağlar";
+  for (const s of ["Bu ritim, sessiz kalan bir kalbin tek çaresiydi!", "Kızın tek dostu tehlikeye girince kalbinin sesi duyuluyor mu?", "Sandalın batması, hayallerinin de sulara gömülmesi demekti!", "Kayık kaybolmak üzereyken ışık bir umut oldu!"]) assert.ok(kalpSozu(s, K), s);
+  for (const [s, k] of [["Kalbinin sesi stetoskopta kesilmişti.", "Genç doktor köyde ilk hastasına bakar"], ["Kalbi hızla çarpıyordu.", K], ["Bu davul, konuşamayan çocuğun sesini duyurmak içindi.", K], ["Umudunu yitirmedi, deriyi bir kez daha gerdi.", K]]) assert.ok(!kalpSozu(s, k), s);
+});
+
+test("davulun derisi insan derisi sanılmaz, yeni derisi gerilen davul dünyada ve tarifte yırtık kalmaz (140. deneme)", () => {
+  const DAVUL = { ad: "the drum", tarif: "a large hand-crafted wooden drum, arm-long, with a torn and tattered skin surface." }, D = "Interior of a workshop; the broken drum lies on the wooden workbench; the workbench stands on the right";
+  const uc = (...x) => davulDerisi(film(x, { dunya: D, nesne: DAVUL }));
+  const x = uc("He pulls the new skin downward with both hands, visible skin pores on his face.", "He binds the edges of the skin with twine.", "He strikes the drum's skin with his palm.");
+  assert.equal(x.dunya, D.replace("broken ", ""));
+  assert.equal(x.nesne.tarif, "a large hand-crafted wooden drum, arm-long, topped with a pale leather drumhead");
+  assert.deepEqual([0, 1, 2].map((i) => m(x, i)), ["He pulls the new leather drumhead downward with both hands, visible skin pores on his face.", "He binds the edges of the leather drumhead with twine.", "He strikes the drum's leather drumhead with his palm."]);
+  // Yeni deri ikinci sahnede geliyorsa ilk sahnede davul hâlâ yırtıktır; deri hiç yenilenmiyorsa yırtık kalır.
+  const y = uc("He leans over the drum.", "He pulls the fresh goat skin over the rim.", "He smiles.");
+  assert.match(m(y), /over the drum\. The drum's old leather drumhead is torn open\./);
+  assert.doesNotMatch(y.nesne.tarif, /torn|drumhead/);
+  assert.equal(uc("He leans over the drum.", "He sighs.").nesne.tarif, DAVUL.tarif);
+  const p = film("Rain hits the skin of the tent.");
+  assert.equal(davulDerisi(p), p);
+});
+
+test("olduğu yerde deri geren kişi bir yana yürümez; köşede sahipsiz el, ortada ikinci tezgâh durmaz (34 ve 140. denemeler)", () => {
+  const g = (t) => m(yerindeGeren(film(t)));
+  assert.equal(g("He pulls the new leather drumhead downward with both hands, from left to right toward the workbench. He sweats."), "He pulls the new leather drumhead downward with both hands. He sweats.");
+  for (const t of ["He pulls the cart from left to right toward the gate.", "She pulls the cloth from left to right toward the door."]) assert.equal(g(t), t);
+  const el = (t) => m(asiliEl(film(t)));
+  assert.equal(el("He binds the rope. The boy stands beside him. The little boy's small, trembling fingers are visible in the corner."), "He binds the rope. The boy stands beside him.");
+  for (const t of ["He binds the rope. The girl's small hand is visible in the shadows.", "The boy smiles. The boy's hand is visible on the rope."]) assert.equal(el(t), t);
+  const D = "A workshop. The workbench stands on the right, the oak door stands on the left.", orta = (t) => m(ikiYerde(film(t, { dunya: D })));
+  assert.equal(orta("He binds the rope. The workbench is central, the boy is beside him."), "He binds the rope. The boy stands beside him.");
+  assert.equal(orta("He leans in. The workbench sits in the foreground, he is in the center, and the dark wall is behind him."), "He leans in. He is in the center, and the dark wall is behind him.");
+  for (const t of ["He leans in. The bridge edge sits in the foreground, he is in the center.", "He leans in. The workbench is in the center, the dark workshop behind him."]) assert.equal(orta(t), t);
 });

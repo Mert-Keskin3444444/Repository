@@ -4575,8 +4575,9 @@ test("her hikâyeye uyan açılış ve başlık kusur sayılır, düzeltmeye ken
     const { istek } = await paketle(ilk, son, BASLIK, null);
     assert.doesNotMatch(istek, /BEYLİK/, ilk);
   }
-  for (const baslik of ["Ormandaki gizemli kapının ardındaki robot", "Küçük robotun ormandaki büyük mücadelesi", "Paslı kapının ardındaki inanılmaz olay"]) assert.match((await paketle("Robot kapıyı sırtladı ve ateşe doğru koşmaya başladı!", son, baslik, null)).istek, /beylik başlık/, baslik);
+  for (const baslik of ["Ormandaki gizemli kapının ardındaki robot", "Küçük robotun ormandaki büyük mücadelesi", "Paslı kapının ardındaki inanılmaz olay", "Paslı kapıya eski çekiçle hayat vermek"]) assert.match((await paketle("Robot kapıyı sırtladı ve ateşe doğru koşmaya başladı!", son, baslik, null)).istek, /beylik başlık/, baslik);
   assert.doesNotMatch((await paketle("Robot kapıyı sırtladı ve ateşe doğru koşmaya başladı!", son, "Büyük savaş gemisini tek başına durduran robot", null)).istek, /beylik başlık/);
+  assert.doesNotMatch((await paketle("Robot kapıyı sırtladı ve ateşe doğru koşmaya başladı!", son, "Robotun ormanda paylaştığı son sıcak ekmek", null)).istek, /beylik başlık/);
   const sozler = async (x) => (await paketle("Robot kapıyı sırtladı ve ateşe doğru koşmaya başladı!", x, BASLIK, null)).is.seslendirmeler.at(-1);
   assert.equal(await sozler("Aslında ışığı saçan, robotun kendi elindeki sönük fenerdi."), "Işığı saçan, robotun kendi elindeki sönük fenerdi.");
   // Atılınca çok kısalacak söz olduğu gibi kalır.

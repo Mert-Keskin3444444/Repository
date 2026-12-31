@@ -511,7 +511,7 @@ test("kahramanın yanına çöktüğü hayvan ara sahneden düşmez, 'iki mahzun
   const a = film();
   assert.deepEqual(yanlari(a).slice(0, 2), ["fox", "fox"]);
   assert.match(a.sahneler[0].prompt, /\. He runs across the cobblestones/);
-  assert.match(a.sahneler[1].prompt, /He kneels beside the trapped animal\. The fox struggles against a thin wire/);
+  assert.match(a.sahneler[1].prompt, /He kneels beside the trapped fox\. The fox struggles against a thin wire/);
   assert.match(a.sahneler[1].prompt, /Key object: the rusty rifles, two long, heavy iron rifles with rusted barrels and scratched wooden stocks, arm-long\./);
   assert.match(a.sahneler[2].prompt, /fox.*second hunter/s);
   // Hayvanı kahramanın cümlesi anmıyorsa ara sahnede yine az görünen kalır.

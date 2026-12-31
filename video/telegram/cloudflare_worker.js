@@ -33,7 +33,7 @@ import { gorunumKomutu, kapakGeldi, kapakZamanlayici, imzaYaniti } from "./gorun
 import { YONTEM_IZI, yontemBilgisi } from "./yontem.js";
 import { cizgiTohumu, GERCEKLIK, hamleCekirdegi, HAMLELER, KALIPLAR, karisikKonu, karistir, sartliIsler, tarzTohumu, tohumKonu, yakininYasi, YALIN_KONU } from "./konu.js";
 import { penceresiz, ayirtEden, gercekcilestir, GERCEKCILIK_KURALLARI, gercekciMi, gercekGok, gercekRenkli, giysiRengi, gokIstendi, gokMaddesi, havasizdaAcan, sadeUfuk, gunessiz, gunessizSahne, kapaliGok, tarzIsigi, ufuksuz, yeraltiGok, cikistakiGok, yuzIsigi } from "./gercekcilik.js";
-import { TERS_HEDIYE, tersHediye, SIG_IS, KONULU, yarimKalanIs, gorunmeyenYoldas, varilmayanYer, bosCikan, tekBasina, tekKezOlcek, adsizYavru, ANLASILIR, ANLASILIR_KURALLARI, anlasilirSatiri, dostaVuran, havasizdaAcar, kurtarilmayan, olmayanUcurum, renksiz, sozuBitir, tersineKurtaran, yeriDegisen } from "./anlasilir.js";
+import { adsizHayvan, KALP_SOZU, kalpSozu, KENDINDEN_KALAN, kendindenKalan, gorunmeyenYakin, catlaktakiCanli, TERS_HEDIYE, tersHediye, SIG_IS, KONULU, yarimKalanIs, gorunmeyenYoldas, varilmayanYer, bosCikan, tekBasina, tekKezOlcek, adsizYavru, ANLASILIR, ANLASILIR_KURALLARI, anlasilirSatiri, dostaVuran, havasizdaAcar, kurtarilmayan, olmayanUcurum, renksiz, sozuBitir, tersineKurtaran, yeriDegisen } from "./anlasilir.js";
 import { kisitliSoz, adiylaAnilan, esyaDurusu, isiKarisan, degisenHal, tekHayvanAdi, yanOzelAdi, finaliKoru, tekElden, bosunaIceri, direksiyonda, surusSatiri, elindekiNesne, buharsizNefes, duzgunTarif, yasliAdam, tekMalzeme, dinenHava, aletiGorunmeyen, ipucuGecKalan, ipucuGorunmeyen, ipucuSatiri, izleneniCevir, esyaninAdi, geriGelen, bacakKadraji, tarzKopyasiz, tekMercek, yatanYer, sayiliCogul, dusmusHali, yonsuzDuran, kisitliKonu, yansiyanIsik, verilenParca, hayvaninAdi, guvertede, hayvanEsyasi, hayvanKadraji, ipliksiz, kamerasiz, kimyasalli, kirilanEsya, kisisiDusen, MANTIK_KURALLARI, parcaPlani, sonukLamba, devKaldiran, sariliUcan, sorulupGorunmeyen, takiliCark, yananLamba, yanindaOlan } from "./mantik.js";
 import { CIZGI_DUNYASI, CIZGI_KONUSU, cizgiDunyasi, cizilenMi, dokuMaddesi, gorunumAnahtarlari, gorunumKurali, tarzAdaylari, tarzAgirligi, TARZLAR, turler, TURLER, turuOlur, yabanciDoku } from "./tarz.js";
 import { GERCEK_FINALI, GERCEK_KISI_YER, GERCEK_NOTU, GERCEK_SONU, GERCEK_SURE, gercekBasamak, gercekGorunum, gercekMetni, gercekOlay, gercekSorusu, olguyaUydur, siradakiOlaylar, uydurma } from "./gercek.js";
@@ -2838,7 +2838,7 @@ const SORULU_KAPANIS = /(?<!\p{L})(?:siz|sizin|sizce)(?!\p{L}).*\?["”’]?$/u;
 const YAVAS_ACILIS = /^(?:bir gün|bir zamanlar|bir varmış|evvel zaman|günlerden bir gün|merhaba|selam|bugün siz)|(?:yaşardı|yaşarmış|yaşıyordu|yaşıyor|varmış)[.!…]*$/u;
 // Yerelde yazılan 35 hikâyenin çoğu her konuya uyan sözle açıldı ("Köyün kaderi bu mağarada", "Hayatın ilk sınavı başladı"): izleyen kaydırır.
 const BEYLIK_ACILIS = /(?<![a-zçğıöşüâîû])(?:kader(?:i|leri)(?![a-zçğıöşüâîû])|son umud[a-zçğıöşüâîû]*|(?:hayatı|yaşamı|en|büyük)[a-zçğıöşüâîû]*\s+(?:[a-zçğıöşüâîû]+\s+){0,2}sınavı[a-zçğıöşüâîû]*|(?:hayat|yaşam|ölüm kalım)[a-zçğıöşüâîû]*\s+(?:[a-zçğıöşüâîû]+\s+)?(?:mücadele|savaş)[a-zçğıöşüâîû]*|her şeyi\s+(?:göze al|feda|riske at)[a-zçğıöşüâîû]*|her şey\s+(?:[a-zçğıöşüâîû]+\s+){0,5}(?:sakl|değiş|başla|bit(?:er|ti|iyor))[a-zçğıöşüâîû]*|sır[a-zçğıöşüâîû]*\s+(?:[a-zçğıöşüâîû]+\s+)?(?:sakl|gizl|barındır)[a-zçğıöşüâîû]*|tek bir hata|ölümle burun buruna|korku her yan)/;
-const BEYLIK_BASLIK = /(?<![a-zçğıöşüâîû])(?:(?:bir )?umu(?:t|du|dun) (?:mücadele|yolculu|savaş|arayış|ışı)[a-zçğıöşüâîû]*|gizem(?:li|i)|inanılmaz|amansız|sırr[ıi]|büyük (?!savaş gemi)(?:karar|sır|görev|savaş|mücadele|macera|cesaret|sınav)[a-zçğıöşüâîû]*|cesur (?:karar|yolculu)[a-zçğıöşüâîû]*|(?:gerçek|korkunç|şaşırtıcı|beklenmedik) (?:gerçek|sebeb|hik[aâ]ye|hamle|hediye)[a-zçğıöşüâîû]*|hayatta kalma (?:mücadele|savaş)[a-zçğıöşüâîû]*|(?:arkasındaki|ardındaki) gerçek)(?![a-zçğıöşüâîû])/;
+const BEYLIK_BASLIK = /(?<![a-zçğıöşüâîû])(?:(?:bir )?umu(?:t|du|dun) (?:mücadele|yolculu|savaş|arayış|ışı)[a-zçğıöşüâîû]*|gizem(?:li|i)|inanılmaz|amansız|sırr[ıi]|büyük (?!savaş gemi)(?:karar|sır|görev|savaş|mücadele|macera|cesaret|sınav)[a-zçğıöşüâîû]*|cesur (?:karar|yolculu)[a-zçğıöşüâîû]*|(?:gerçek|korkunç|şaşırtıcı|beklenmedik) (?:gerçek|sebeb|hik[aâ]ye|hamle|hediye)[a-zçğıöşüâîû]*|hayatta kalma (?:mücadele|savaş)[a-zçğıöşüâîû]*|(?:arkasındaki|ardındaki) gerçek|(?:yeniden )?(?:hayat|can|umut) ver[a-zçğıöşü]*|(?!(?:ekmek|yemek|çakmak|parmak|ırmak|kaymak|tokmak|basamak|yamak|damak|emek)$)[a-zçğıöşü]{4,}m[ea]k$)(?![a-zçğıöşüâîû])/; // "Kopan salıncağa denizci düğümüyle hayat vermek" (135. deneme)
 // Kurgudaki "Aslında ..." finali son söze aynen kopyalanıyor: 35 hikâyenin 24'ü bu sözcükle bitti. Baştaki atılır, söz kısa kalacaksa durur.
 const aslindasiz = (soz, sinir) => {
   const kalan = soz.replace(/^(?:Aslında|Meğer(?!.*m[ıiuü]ş)),?\s+(?=\p{L})/u, "");
@@ -2968,6 +2968,8 @@ function anlatimKusurlari(sozler, ton, kurgu, konu = "") {
     [BEYLIK_SOZ, sozler.length > 1 && BEYLIK_ACILIS.test(kucuk[0]) ? 1 : 0],
     ["soyut veya klişe son cümle (sorunun cevabını veren somut bir sürprizle bitsin)", SOYUT_SON.test(son) || SORULU_KAPANIS.test(son) ? 1 : 0],
     [TERS_HEDIYE, tersHediye(son, konu) ? 1 : 0],
+    [KENDINDEN_KALAN, say((x) => kendindenKalan(x, konu))],
+    [KALP_SOZU, say((x) => kalpSozu(x, konu))],
     [FINAL_YOK, sozler.length > 1 && !SECIMLI.test(konu) && sozler.slice(-finalPayi(konu)).every((x) => finalsizSon(x, kurgu)) ? 1 : 0],
     [FINAL_SIZDI, say((x, i) => i < sozler.length - finalPayi(konu) && finaliSoyler(x, kurgu, konu))],
     [DOLGULU, say(dolgulu) > 1 ? say(dolgulu) : 0],
@@ -3605,6 +3607,7 @@ function paketDogrula(ham0, sahneSayisi, secilenStil, konu = "", istek = "") {
   let yuzuAcilan = ham.slice(1, sahneSayisi).every((x) => !yuzeSigan(x.prompt)); // bütün bedenle yapılan iş ya da köpek sığsın diye dize inen yüz çekimi "hiç yakın çekim yok" kusuru sayılmaz: düzeltme turu onu yeniden yüze çevirirdi
   if (!istek) ham.slice(0, sahneSayisi).forEach((x) => { const y = !hayvan && insanMi(tarif) ? elleriGoster(yanindakiKadraj(govdeKadraji(hayvanKadraji(x.prompt)), x.konusan ? [] : [p?.ikinci, p?.ucuncu], { she: "her", he: "him" }[zamiri(tarif)])) : x.prompt; yuzuAcilan ||= YAKIN.test(x.prompt) && !YAKIN.test(y); x.prompt = tekKezOlcek(ayaksizYakin(bacakKadraji(y))); });
   if (!istek && !hayvan && insanMi(tarif)) tekduzeKir(ham.slice(0, sahneSayisi).map((x) => x.prompt), [p?.ikinci, p?.ucuncu], { she: "her", he: "him" }[zamiri(tarif)]).forEach((x, i) => { ham[i].prompt = x; });
+  if (!istek && !hayvan) ham.slice(0, sahneSayisi).forEach((x) => { x.prompt = adsizHayvan(x.prompt, [ikinci, ucuncu].filter((k) => k?.insan === false && k.geciyor(x.prompt)).map((k) => k.ad)); });
   const havada = ham.slice(0, sahneSayisi).map((x) => havadaMi(x.prompt) && !tekSatir(x.yer));
   const havadaGecen = havada[0] && havada.filter(Boolean).length * 2 > sahneSayisi && !HAVA_DUNYASI.test(hamDunya);
   const vakitli = tekVakit(havadaGecen ? havayaTasi(hamDunya) : hamDunya, vakit);
@@ -4176,7 +4179,7 @@ function hikayeIstegi(konu, stil, ayar, gecmis = [], ders = "") {
     (diyalog ? diyalog.olay + diyalog.soz :
     "- olay: o 5 saniyede ekranda görülen şey, 12-22 kelimelik tek Türkçe cümle: kahramanın bütün bedeniyle yaptığı TEK sürekli iş (koşmak, tırmanmak, kürek çekmek, sürünmek gibi) ve bunun aynı karede görünen sonucu. Bir olaya ikinci iş sığmaz (KÖTÜ: \"baltayı savurur, kirişi kırar, kızını çeker\"). İş elle anlaşılsın: iter, çeker, tutar, taşır, açar, bağlar; alet savrulacaksa tek ve ağır bir vuruştur, vurulan şey de yazılır. Mahsur ya da aranan kişi bulunana kadar hiçbir olayda görünmez; kurtaran ondan güçlüdür, onu güvenli yere çıkarır (sudan yukarı, ateşten dışarı). " +
     (n > 1
-      ? "1. sahne eylemin tam ortasında, en çarpıcı görüntüyle açılsın ve ipucu orada görünsün. Her olay öncekinin SONUCUYLA başlasın ve durumu değiştirsin; aynı hareket iki kez olmasın; kırılan, yanan, dökülen eşya sonra yeniden kullanılmasın. Dönüş sondan bir önceki sahnede, final son sahnede; son görüntü ilk görüntüyü başka gözle hatırlatsın. "
+      ? "1. sahne eylemin ortasında, en çarpıcı görüntüyle açılsın, ipucu orada görünsün. Her olay öncekinin SONUCUYLA başlasın ve durumu değiştirsin; aynı hareket iki kez olmasın; kırılan, yanan, dökülen eşya sonra kullanılmasın. Dönüş sondan bir önceki, final son sahnede; finalin andığı kişi görünür; son görüntü ilkini başka gözle hatırlatsın. "
       : "") +
     (emir ? EMIR_KISI_YER : gercek ? GERCEK_KISI_YER : `${uc ? 'Kahraman ve konudaki öteki iki kişi ya da hayvan, başkası yok; kahraman her olaydadır, öteki ikisinin HER BİRİ en az bir olayda iş yapar ama son olaydan önce aynı olayda birlikte geçmezler (KÖTÜ: "torununu ve köpeğini sandala çeker"; İYİ: bir olayda "köpeğini sudan çıkarır", sonrakinde "torununu sandala çeker"); üçü yalnız SON olayda buluşabilir (yan yana oturur, el ele yürür)' : "Kahraman ve en çok bir kişi daha"}; en çok iki mekân; vakit, hava ve kıyafet değişmez`) + "; okunacak yazı, rakam veya ekran yok.\n" +
     `- seslendirme: çekimli fiille biten, tamamlanmış tek Türkçe cümle. Kısası sahneyi sessiz bırakır, uzunu sığmaz: ${
@@ -4434,6 +4437,8 @@ async function hikayeOku(env, konu, hikaye, tarz, iz, butce) {
   if (yalniz && !dolu("olmaz")) x.olmaz = `"${yalniz}" O sahnede yardım edenler görünüyor: söz kahramanı yalnız göstermez, yardımın geldiği anı ya da kalan süreyi söyler.`;
   const bos = gercek ? "" : bosCikan(konu, [hikaye.kurgu?.final, hikaye.sahneler.at(-1)?.seslendirme]);
   if (bos && !dolu("olmaz")) x.olmaz = `"${bos}" Yol gösterilen ya da kurtarılan taşıt boş çıkarsa kahramanın işi boşa gider: içinde biri vardır, sürpriz onun kim olduğudur.`;
+  const catlak = gercek ? "" : catlaktakiCanli(konu, [hikaye.kurgu?.final, hikaye.sahneler.at(-1)?.seslendirme, hikaye.sahneler.at(-1)?.olay]);
+  if (catlak && !dolu("olmaz")) x.olmaz = `"${catlak}" Kapatılan çatlakta canlı durmaz, ezilirdi; suda yaşayan hayvan da sızan sudan korunmaz. Sürpriz, onarılan şeyin kime yetişeceği ya da kimi taşıyacağıdır.`;
   const varis = DIZI_BOLUMU.test(konu) || SECIMLI.test(konu) ? "" : varilmayanYer(konu, hikaye.sahneler);
   if (varis && !dolu("olmaz")) x.olmaz = `Konu "${varis}" diyor, hiçbir olay oraya varmıyor: son olayda kahraman tam o yere ulaşır, iş orada biter.`;
   const icki = kisitliSoz(konu, [hikaye.baslik, hikaye.kapak, hikaye.aciklama, hikaye.ilk_yorum, ...hikaye.sahneler.flatMap((s) => [s.olay, s.seslendirme])]);
@@ -4442,6 +4447,8 @@ async function hikayeOku(env, konu, hikaye, tarz, iz, butce) {
   if (yarim && !dolu("olmaz")) x.olmaz = `"${yarim}" Kahramanın işi yarım kalıyor: gelenler onu kurtarmaz, işi onunla birlikte bitirir; son olayda iş tamamlanmış görünür.`;
   const yavru = gercek ? "" : adsizYavru(konu, hikaye.sahneler);
   if (yavru && !dolu("olmaz")) x.olmaz = `"${yavru}" Hangi hayvanın yavrusu olduğu hiç söylenmiyor: her sahnede türüyle anılır ("yavru keçi", "eşeğin yavrusu").`;
+  const yakini = gercek || DIZI_BOLUMU.test(konu) || SECIMLI.test(konu) ? "" : gorunmeyenYakin(konu, hikaye.sahneler);
+  if (yakini && !dolu("olmaz")) x.olmaz = `"${yakini}" Sözü edilen kişi hiçbir olayda görünmüyor, seyirci işin kime yaradığını görmez: son olayda gelir ve yapılan şeyi eline alır, giyer ya da kullanır.`;
   x.soru = DIZI_BOLUMU.test(konu) || SECIMLI.test(konu) ? "" : sorulupGorunmeyen(hikaye.sahneler[0].seslendirme, hikaye.sahneler.map((s) => tekSatir(s.olay)));
   const kusurlar = Object.keys(HIKAYE_KUSURU).filter((k) => !(gercek && k === "sans")).filter((k) => (k === "sonuc" ? /^boş/i.test(tekSatir(x.sonuc)) : k === "yeni" ? !dolu(k) : dolu(k)));
   const puan = ["kanca", "merak", "surpriz", "duygu", "akis"].reduce((t, k) => t + Math.min(10, Math.max(0, Number(x.puan?.[k]) || 0)), 0);

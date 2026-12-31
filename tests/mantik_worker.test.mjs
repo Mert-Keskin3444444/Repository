@@ -997,3 +997,13 @@ test("başından çözüp ipe bağladığı sarık sonraki sahnelerde başında 
   assert.equal(x.karakter, "A man in his 70s, tall and thin; wearing a charcoal wool tunic and worn leather sandals");
   for (const p of [film("He pulls the rope.", "He walks on."), film("He unwinds the white turban from his head.", "He wraps the white turban around his head."), film("The wind pulls the white turban.", "He walks on.")]) assert.deepEqual(verilenParca(p), p);
 });
+
+test("bileğindeki halat dala uzanınca tariften düşer; bileğinde kalan halat ve boynuna çekilen atkı kalır (135. deneme)", () => {
+  const K = "A man in his mid 20s, wearing a navy blue shirt, and brown leather boots; a thick, weathered amber-colored sailor's rope is coiled tightly around his right wrist.";
+  const uc = (...x) => ({ karakter: K, nesne: { ad: "the amber sailor's rope", tarif: "a thick hemp rope" }, sahneler: x.map((prompt) => ({ prompt, yer: "" })) });
+  assert.doesNotMatch(verilenParca(uc("He reaches out, extending the amber sailor's rope toward the oak branch.", "He tightens the knot.")).karakter, /wrist/);
+  const x = verilenParca(uc("He looks up at the branch.", "He smiles. The amber sailor's rope now holds the swing firmly to the branch."));
+  assert.doesNotMatch(x.karakter, /wrist/);
+  assert.match(x.sahneler[0].prompt, /The amber sailor's rope is coiled tightly around his right wrist\./);
+  for (const p of [uc("He looks up at the branch.", "He grips the amber sailor's rope."), uc("He looks up.", "The amber sailor's rope holds his wrist tight.")]) assert.equal(verilenParca(p).karakter, K);
+});
