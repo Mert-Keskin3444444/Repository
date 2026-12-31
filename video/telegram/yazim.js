@@ -109,6 +109,10 @@ export const duzgunYaz = (metin, konusma = true) => {
 const UYUM = { a: "ı", "ı": "ı", e: "i", i: "i", o: "u", u: "u", "ö": "ü", "ü": "ü" };
 // "Dönmesini bekleyerek bekler" (208. deneme), "koşarak koşar": aynı fiilin iki kez söylendiği yerde ilki düşer.
 const AYNI_FIIL = /(?<!\p{L})(\p{L}{3,}?)([ae]?)y?[ae]r[ae]k\s+(?=\1(?:\2|)(?:[aeıiuü]?r|[ıiuü]yor|[dt][ıiuü]|y?[ae]c[ae][kğ])(?:l[ae]r|d[ıiuü]|m[ıiuü]ş|[mnk])*(?!\p{L}))(?!bakır(?!\p{L}))/gu;
-export const ekUyumu = (metin) => (typeof metin === "string" ? metin.replace(/(?<=\p{L})(?<!(?<!\p{L})[Hh])([aıeiouöü])y(?:(d)([ıiuü])|(m)([ıiuü])[sş])(?=(?:[mnk]|n[ıiuü]z|l[ae]r)?(?!\p{L}))/gu, (_, u, d, _1, m) => `${u}y${d || m}${UYUM[u]}${m ? "ş" : ""}`).replace(AYNI_FIIL, "") : metin);
+// "Bu ekmek her sabah vefat eden eşine bir selamdır" (220. deneme): eş her sabah ölmez, her sabah olan selamdır. "Her gün ölen insanlar" kalır.
+const ZAMANI_KAYAN = /(?<!\p{L})([Hh])(er\s+(?:sabah|gün|akşam|gece|öğle|hafta|ay|yıl|bayram))\s+((?:vefat\s+eden|ölen|kaybettiği|yitirdiği|rahmetli|toprağa\s+verdiği|hayatını\s+kaybeden)\s+(?:eş|oğl|kız|karıs|kocas|annes|babas|dedes|nines|kardeş|ablas|ağabey|abis|dost|arkadaş|evlad|torun|sevgilis|nişanlıs|köpeğ|kedis)[iıuü]\p{L}*)(?=\s+\p{L})/gu;
+// "Neden her sabah bir ekmek boş kalıyordu?" (aynı deneme): boş olan sandalyedir, ekmek sahipsiz kalır.
+const BOS_YIYECEK = /(?<!\p{L})((?:ekmek|simit|pasta|poğaça|börek|sandviç|kurabiye|elma|çiçek|mektup|hediye|oyuncak)\s+)boş(?=\s+(?:kal|dur|bekl))/gu;
+export const ekUyumu = (metin) => (typeof metin === "string" ? metin.replace(/(?<=\p{L})(?<!(?<!\p{L})[Hh])([aıeiouöü])y(?:(d)([ıiuü])|(m)([ıiuü])[sş])(?=(?:[mnk]|n[ıiuü]z|l[ae]r)?(?!\p{L}))/gu, (_, u, d, _1, m) => `${u}y${d || m}${UYUM[u]}${m ? "ş" : ""}`).replace(AYNI_FIIL, "").replace(ZAMANI_KAYAN, (_, h, z, kim) => (h === "H" ? `${kim[0].toLocaleUpperCase("tr")}${kim.slice(1)} h${z}` : `${kim} h${z}`)).replace(BOS_YIYECEK, "$1sahipsiz") : metin);
 /** Kod izi için. */
-export const YAZIM_IZI = [String(katla), String(baslangic), String(YABANCI), String(ekle), EK, INCE_EK, AD_IS, IYELIK, JSON.stringify(YUMUSAK), String(tamSozcuk), SIK, SADE, String(sozcuk), String(konusmaDili), String(duzgunYaz), String(ekUyumu), AYNI_FIIL].join();
+export const YAZIM_IZI = [String(katla), String(baslangic), String(YABANCI), String(ekle), EK, INCE_EK, AD_IS, IYELIK, JSON.stringify(YUMUSAK), String(tamSozcuk), SIK, SADE, String(sozcuk), String(konusmaDili), String(duzgunYaz), String(ekUyumu), AYNI_FIIL, ZAMANI_KAYAN, BOS_YIYECEK].join();
