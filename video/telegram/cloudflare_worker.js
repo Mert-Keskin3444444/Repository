@@ -30,7 +30,7 @@ import { onizlemeKomutu, sahneYaniti } from "./onizleme.js";
 import { bakildi } from "./onundeki.js";
 import { yaziyiAc } from "./soz_defteri.js";
 import { gorunumKomutu, kapakGeldi, kapakZamanlayici, imzaYaniti } from "./gorunum.js";
-import { cizgiTohumu, GERCEKLIK, hamleCekirdegi, HAMLELER, KALIPLAR, karisikKonu, karistir, tarzTohumu, tohumKonu, YALIN_KONU } from "./konu.js";
+import { cizgiTohumu, GERCEKLIK, hamleCekirdegi, HAMLELER, KALIPLAR, karisikKonu, karistir, sartliIsler, tarzTohumu, tohumKonu, YALIN_KONU } from "./konu.js";
 import { ayirtEden, gercekcilestir, GERCEKCILIK_KURALLARI, gercekciMi, gercekGok, gercekRenkli, giysiRengi, gokIstendi, gokMaddesi, sadeUfuk, tarzIsigi, ufuksuz, yeraltiGok, yuzIsigi } from "./gercekcilik.js";
 import { ANLASILIR, ANLASILIR_KURALLARI, anlasilirSatiri, kurtarilmayan, renksiz, sozuBitir, tersineKurtaran } from "./anlasilir.js";
 import { adiylaAnilan, yanOzelAdi, finaliKoru, tekElden, bosunaIceri, direksiyonda, surusSatiri, elindekiNesne, buharsizNefes, duzgunTarif, yasliAdam, tekMalzeme, dinenHava, ipucuGecKalan, ipucuGorunmeyen, ipucuSatiri, izleneniCevir, esyaninAdi, geriGelen, bacakKadraji, tarzKopyasiz, tekMercek, yatanYer, sayiliCogul, dusmusHali, yonsuzDuran, kisitliKonu, yansiyanIsik, verilenParca, hayvaninAdi, guvertede, hayvanEsyasi, hayvanKadraji, ipliksiz, kamerasiz, kimyasalli, kirilanEsya, kisisiDusen, MANTIK_KURALLARI, parcaPlani, sonukLamba, devKaldiran, sariliUcan, sorulupGorunmeyen, takiliCark, yananLamba, yanindaOlan } from "./mantik.js";
@@ -466,9 +466,9 @@ const SART_OZNESI = [
   [/iki insan ve bir hayvan/, ' (özne "[kişi], [ondan yaşça çok farklı yakını] ve [hayvanları]" kalıbıyla kurulur, her konuda başka kişiler; işi baştaki kişi yapar, ötekiler onun yanındadır)'],
   [/çocuk ya da yaşlı/, ' (özne her cümlede "[yaşı] yaşındaki [işi]" kalıbıyla yazılan bir çocuk ya da yaşlıdır, her konuda başka yaş ve başka iş; sonunda ona katılan iki kişi de kim olduklarıyla yazılır, "kare" ve "görülür" yazılmaz)'],
 ];
-const sartSozu = (sart, adet) => ({
+const sartSozu = (sart, adet, sartli) => ({
   bas: `${adet > 1 ? "Hepsinin ortak şartı" : "Şartı"}: ${sart} Şarttaki kişiler ve yer ${adet > 1 ? "her " : ""}konu cümlesinde açıkça yazsın, istenen kişi sayısı tam olsun${SART_OZNESI.find(([r]) => r.test(sart))?.[1] || ""}; kahraman gerçek bir insandır, yaşı ve işi şarttaki gibidir. Cümle çekimli fiille biter.`,
-  son: "Verilen yöntem şarttaki yere ya da kişilere uymuyorsa onu bırak, o kişilerin o yerde gerçekten yapabileceği başka bir iş bul. Olay baştan sona tek yerde geçer." + (adet > 1 ? " Konuların kişileri şarttaki gibi kalır; meslekleri, eşyaları ve yaptıkları iş birbirinden farklı olsun." : "") + "\n",
+  son: (sartli ? "Verilen işe başka iş, eşya ya da tehlike ekleme. " : "Verilen yöntem şarttaki yere ya da kişilere uymuyorsa onu bırak, o kişilerin o yerde gerçekten yapabileceği başka bir iş bul. ") + "Olay baştan sona tek yerde geçer." + (adet > 1 ? " Konuların kişileri şarttaki gibi kalır; meslekleri, eşyaları ve yaptıkları iş birbirinden farklı olsun." : "") + "\n",
 });
 // Daha önce gösterilmiş konulara benzemeyen `adet` fikir döndürür; AI eksik verirse tohumlarla tamamlar.
 async function fikirUret(env, tarzKey, adet, sure, { tur = "", ders = "", sart = "" } = {}) {
@@ -479,17 +479,17 @@ async function fikirUret(env, tarzKey, adet, sure, { tur = "", ders = "", sart =
   const tarif = konuTarifi(TARZLAR[tarzKey] && !konusurMu(ayar, tarzKey) ? {} : ayar);
   const anahtarlar = Object.keys(TARZLAR).filter((k) => k !== "fener" && (!konusmali(ayar) || konusurMu(ayar, k)));
   const tarzlar = Array.from({ length: adet }, () => (TARZLAR[tarzKey] ? tarzKey : rastgele(anahtarlar)));
-  const [kaliplar, hamleler] = [tarif.kaliplar, HAMLELER].map((x) => karistir(x));
+  const [kaliplar, hamleler] = [tarif.kaliplar, HAMLELER].map((x) => karistir(x)), sartli = tarif.cekirdek ? sartliIsler(sart, (x) => konuYeni(dizin, x)) : null;
   const konuTurleri = turler(tarzlar, tur);
   // Çizilen dünyanın ilhamı da oradandır; konuşmalı videoda aranan iki insanın yüzleşmesidir.
-  const tohum = (t) => (tarif.cekirdek && cizgiDunyasi(t) ? cizgiTohumu() : tarzTohumu(t));
+  const tohum = (t) => (sartli ? sartli.tohum() : tarif.cekirdek && cizgiDunyasi(t) ? cizgiTohumu() : tarzTohumu(t));
   const p = await groqJson(
     env,
     "Milyonlarca izlenen kısa videoların yaratıcı yönetmenisin. Klişe fikir vermezsin; Türkçen kusursuz ve doğaldır. SADECE geçerli JSON döndür.",
     `${adet} ayrı video konusu bul. ${sart ? `${sartSozu(sart, adet).bas}\n` : ""}Sırasıyla tarzları:\n` +
-      tarzlar.map((t, i) => `${i + 1}. ${TARZLAR[t].ad}: ${TARZLAR[t].yon}.${konuTurleri[i] ? ` Türü ${TURLER[konuTurleri[i]].yon}.` : ""} ${tarif.cekirdek && t !== "doga" && i % 2 ? `Çekirdeği şu gerçek yöntem olsun, kahramanı ve yeri sen bul: ${hamleler[i % hamleler.length]}` : `Olay iskeleti: ${kaliplar[i % kaliplar.length]}.${sart ? "" : ` İlham (aynen kullanma): ${tohum(t)}`}`}`).join("\n") +
+      tarzlar.map((t, i) => `${i + 1}. ${TARZLAR[t].ad}: ${TARZLAR[t].yon}.${konuTurleri[i] ? ` Türü ${TURLER[konuTurleri[i]].yon}.` : ""} ${sartli ? `Yapılan iş aynen şudur, kişileri sen bul: ${sartli.isler[i % sartli.isler.length]}` : tarif.cekirdek && t !== "doga" && i % 2 ? `Çekirdeği şu gerçek yöntem olsun, kahramanı ve yeri sen bul: ${hamleler[i % hamleler.length]}` : `Olay iskeleti: ${kaliplar[i % kaliplar.length]}.${sart ? "" : ` İlham (aynen kullanma): ${tohum(t)}`}`}`).join("\n") +
       `\n\nHer konu: ${tarif.cekirdek ? YALIN_KONU : "12-28 kelimelik tek cümle; belirli bir kahraman, belirli bir mekân, kahramanın ulaşmak istediği somut bir AMAÇ, önüne çıkan gözle görülür bir ENGEL veya zamana karşı yarış ve sonunu merak ettiren bir dönüm noktası içersin"}. ${sure} saniyede tamamen görüntüyle anlatılabilsin. ` +
-      "Gerçek kişi, marka, telifli karakter ve ekranda okunması gereken yazı olmasın. Konular birbirine benzemesin. " + (sart ? tarif.olcu.replace("En çok iki kişi, en çok iki mekân", "Şarttakilerden başka kişi olmasın, tek mekân") : tarif.olcu) + (tarzlar.some((t) => cizilenMi(TARZLAR[t])) ? CIZGI_KONUSU : "") + (sart ? sartSozu(sart, adet).son : tarif.fark + "\n") +
+      "Gerçek kişi, marka, telifli karakter ve ekranda okunması gereken yazı olmasın. Konular birbirine benzemesin. " + (sart ? tarif.olcu.replace("En çok iki kişi, en çok iki mekân", "Şarttakilerden başka kişi olmasın, tek mekân") : tarif.olcu) + (tarzlar.some((t) => cizilenMi(TARZLAR[t])) ? CIZGI_KONUSU : "") + (sart ? sartSozu(sart, adet, sartli).son : tarif.fark + "\n") +
       ders +
       `Şu eski konulara da benzemesin:\n${gecmis.slice(-25).join("\n") || "-"}\n\nJSON: {"fikirler":["...", ...]}`,
     { maxTokens: 1500, temperature: 1, butce: 11000, modeller: KONU_MODELLER, gecerli: (x) => (Array.isArray(x?.fikirler) && x.fikirler.length ? x.fikirler : null) }
@@ -506,10 +506,11 @@ async function fikirUret(env, tarzKey, adet, sure, { tur = "", ders = "", sart =
     if (kelimeSay(fikir) >= 5 && !(tarif.cekirdek && karisikKonu(fikir)) && !kimyasalli(fikir) && !kisitliKonu(fikir) && yeniMi(fikir)) ekle({ fikir, tarz: tarzlar[i] });
   });
   for (let i = 0; secilen.length < adet && i < 200; i++) {
-    const fikir = i < 40 ? tohum(tarzlar[secilen.length]) : tarzTohumu(tarzKey === "fener" ? tarzKey : ""); // yirmi hayvan konusu biterse insanlı tohum
+    const fikir = i < 40 || sartli ? tohum(tarzlar[secilen.length]) : tarzTohumu(tarzKey === "fener" ? tarzKey : ""); // yirmi hayvan konusu biterse insanlı tohum
     if (yeniMi(fikir) || (i > 150 && ![...gecmis, ...secilen.map((x) => x.fikir)].includes(fikir))) ekle({ fikir, tarz: tarzlar[secilen.length] });
   }
-  await konuHatirla(env, hafiza, secilen.map((x) => x.fikir));
+  // Şartlı işler sayılıdır (sartliIsler): yalnız çekileni unutulmaz (otoFabrikaIs), yoksa dört aday üç günde hepsini tüketir.
+  if (!sartli) await konuHatirla(env, hafiza, secilen.map((x) => x.fikir));
   return secilen;
 }
 
@@ -4896,10 +4897,8 @@ async function otoFabrikaIs(env) {
   if ((await kvGet(env, "otofabrika_mode")) !== "on") return null; // senaryo yazılırken "Durdur"a basıldı: istenmeyen video üretilmesin
   if (hazir) await env.CHAT_MEMORY.delete("otofabrika_hazir"); // önce silinir: aynı senaryo iki kez üretilmesin
   const { is } = await isEkle(env, fikir, tarz, ayar, paket);
-  if (defter) {
-    await fikirKullanildi(env, kvGet, fikir);
-    await konuHatirla(env, await konuHafizasi(env), [is.konu]);
-  }
+  if (defter) await fikirKullanildi(env, kvGet, fikir);
+  if (defter || ayar.deneme) await konuHatirla(env, await konuHafizasi(env), [is.konu]);
   await env.CHAT_MEMORY.put("otofabrika_kalan", String(kalan - 1));
   if (kalan === 1) await fabrikaDurdur(env, `istediğin adet tamamlandı, son video üretiliyor: ${is.baslik}`);
   return is;

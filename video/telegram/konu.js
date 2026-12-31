@@ -130,6 +130,59 @@ export const HAMLELER = [
   "ekmekler yetişsin diye sönen fırını kendi sandalyesiyle yakar",
   "uçuruma sarkan arabadan hemen inmez, önce arka koltuğa taş yığıp dengeler",
 ];
+// Denemenin şartıyla (takim.js DENEME_KONUSU) rastgele yöntem yan yana gelince konu saçmalıyordu: "eski kentin taş zemininde buz tutan deliğe merdiven serip
+// köpeğe doğru sürünür" (31 Aralık). Şartın işi o yerde, o kişilerle gerçekten yapılabilen TEK iştir. kisi: yapay zekâ susarsa konu bunlardan kurulur.
+const SARTLI_ISLER = [
+  {
+    sart: /iki insan ve bir hayvan/,
+    kisi: ["Genç hamal, küçük kardeşi ve", "Yaşlı seyyah, torunu ve", "Kadın tüccar, küçük oğlu ve", "Genç çırak, yaşlı ustası ve", "Yaşlı çoban, genç kızı ve"],
+    yer: "eski kentin taş sokağında ",
+    is: [
+      ["eşekleri", "yolu kapatan devrilmiş ağacı eşeğe bağladığı halatla yana çeker"],
+      ["eşekleri", "merdivende inat eden eşeği önüne saman tutarak yukarı yürütür"],
+      ["eşekleri", "eşek kaymasın diye ıslak taş basamaklara kendi kilimini serer"],
+      ["eşekleri", "rüzgârda uçan pazar tentesini halatla taş sütuna bağlar"],
+      ["köpekleri", "yokuştan kayan yük arabasını tekerleğine iri bir taş koyarak durdurur"],
+      ["köpekleri", "ayağı incinen köpeği sırtında taşıyarak dik yokuşu çıkar"],
+      ["köpekleri", "yıllardır açılmayan ağır kent kapısını omzuyla iterek açar"],
+      ["köpekleri", "karanlık kemerli geçidi sopaya sardığı yanan bezle aydınlatır"],
+      ["köpekleri", "çeşmenin oluğunu tıkayan taşı söküp suyu yeniden akıtır"],
+      ["atları", "at kaymasın diye nallarına çuval bezi bağlar"],
+      ["atları", "tekerleği kırılan arabayı yuvarlak kütüklerin üstünde iter"],
+      ["keçileri", "derin çukurun üstüne kalas uzatıp keçiyi karşıya geçirir"],
+    ],
+  },
+  {
+    sart: /tek bir yetişkin/,
+    kisi: ["Kadın balıkçı", "Köyün marangozu", "Genç bir baba", "Yorgun bir öğretmen", "Kadın bahçıvan", "Genç kunduracı"],
+    yer: "",
+    is: [
+      "yırtılan uçurtmayı kendi gömleğinden kestiği kumaşla yamar", "kırılan kâseyi reçineyle yapıştırıp yeniden bütün hâle getirir", "rüzgârda eğilen fidanı kalın bir sopaya yün iplikle bağlar",
+      "kırılan sandalye bacağını ıslak deri şeritle sarar; deri kurudukça sıkılaşır", "eski kayığın çatlağına kalın ip sıkıştırıp suyu keser", "kopan salıncağı sağlam bir denizci düğümüyle dala bağlar",
+      "son unuyla yoğurduğu hamuru kızgın tandırın duvarına yapıştırır", "yuvası düşen kuş için söğüt dallarından sepet örer", "menteşesi kopan kapıyı kalın deri kayışla yerine bağlar",
+      "tabanı kopan çocuk ayakkabısını iri iğneyle diker", "delinen davula yeni deriyi iki eliyle gererek bağlar", "yırtılan balık ağını tahta mekikle düğüm düğüm örer",
+    ],
+  },
+  {
+    sart: /çocuk ya da yaşlı/,
+    kisi: ["10 yaşındaki çırak", "12 yaşındaki çoban kız", "70 yaşındaki değirmenci", "68 yaşındaki çömlekçi kadın", "75 yaşındaki taş ustası"],
+    yer: "",
+    son: "; son anda iki komşusu yardımına koşar",
+    is: [
+      "ağır taş bloğu altına koyduğu yuvarlak kütüklerin üstünde iter", "kuyunun suyuna yetişmeyen ipi başından çözdüğü uzun sarıkla uzatır", "sönen ocağı deri körüğe bütün ağırlığıyla basarak canlandırır",
+      "duran çarkın içine girer ve yürüyerek onu döndürür", "kar altında kalan köy yolunu tahta kürekle açar", "ağır kayığı yağlı kalasların üstünde halatla karaya çeker",
+      "kerpiç çamurunu büyük bir çukurda çıplak ayağıyla çiğner", "dev su küpünü kenarı üstünde döndürerek kapıya götürür", "büyük taş teknede üzümü ayağıyla ezer",
+      "fırtınadan önce sürüyü değneğiyle taş ağıla sokar", "sisli kıyıda büyük bir ateş yakıp dönen kayığa yol gösterir", "kervan geçsin diye dereye yassı taşları tek tek dizer",
+    ],
+  },
+];
+/** Şartın kendi işleri (karışık sırada, eskimemişler önce) ve yapay zekâ susarsa kurulacak konu; şart tanınmıyorsa null. */
+export const sartliIsler = (sart, yeni = () => true) => {
+  const s = sart && SARTLI_ISLER.find((x) => x.sart.test(sart));
+  if (!s) return null;
+  const l = karistir(s.is).map((x) => ({ is: [x].flat().at(-1), hayvan: Array.isArray(x) ? x[0] : "" })), sirali = [...l.filter((x) => yeni(x.is)), ...l.filter((x) => !yeni(x.is))];
+  return { isler: sirali.map((x) => (x.hayvan ? `yanlarında ${x.hayvan} varken baştaki kişi ${x.is}` : x.is)), tohum: () => { const x = rastgele(l); return `${rastgele(s.kisi)}${x.hayvan ? ` ${x.hayvan}` : ""} ${s.yer}${x.is}${s.son || ""}`; } };
+};
 // Doğa belgeselinin ilhamı: gerçekten görülen davranışlar.
 export const DOGA_ANLARI = [
   "ateş karıncaları selde birbirine tutunup canlı bir sal olur", "okçu balığı daldaki böceği ağzından püskürttüğü suyla düşürür",

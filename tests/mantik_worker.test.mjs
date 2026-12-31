@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
 import { bosunaIceri, tekElden, direksiyonda, surusSatiri, yanOzelAdi, finaliKoru, buharsizNefes, elindekiNesne, adiylaAnilan, duzgunTarif, yasliAdam, tekMalzeme, bacakKadraji, dinenHava, ipucuGecKalan, ipucuGorunmeyen, ipucuSatiri, geriGelen, guvertede, hayvanEsyasi, hayvanKadraji, hayvaninAdi, ipliksiz, kamerasiz, kimyasalli, kirilanEsya, kisisiDusen, kisitliKonu, esyaninAdi, devKaldiran, sariliUcan, parcaPlani, sonukLamba, sorulupGorunmeyen, takiliCark, tarzKopyasiz, tekMercek, yatanYer, sayiliCogul, dusmusHali, verilenParca, yananLamba, yanindaOlan, yansiyanIsik, yonsuzDuran } from "../video/telegram/mantik.js";
+import { karisikKonu, sartliIsler } from "../video/telegram/konu.js";
 
 const KAYNAK = new URL("../video/telegram/cloudflare_worker.js", import.meta.url);
 const kopya = join(tmpdir(), `mantik_worker_${process.pid}.mjs`);
@@ -157,6 +158,9 @@ test("yazarın yazdığı deneme konusu editörden geçer: dört aday yazılır,
   const [, ucKisi] = await groqla(yanit, () => takimKonusu(ENV({ YAZIM_NOTU: "yazar" }), "macera", { ...ayar, takimTarz: "macera", deneme: "Aynı sahnelerde iki insan ve bir hayvan birlikte görünsün." }));
   assert.match(ucKisi[0], /istenen kişi sayısı tam olsun \(özne "\[kişi\], \[ondan yaşça çok farklı yakını\] ve \[hayvanları\]"/);
   assert.match(ucKisi[0], /işi baştaki kişi yapar/); // "iki arkeolog ve köpekleri": birbirine benzeyen iki kişi karışıyordu
+  // "Eski kentin taş zemininde buz tutan deliğe merdiven serip köpeğe doğru sürünür": rastgele yöntem şartın yerine uymuyordu.
+  assert.equal(ucKisi[0].match(/Yapılan iş aynen şudur, kişileri sen bul: yanlarında (?:eşekleri|köpekleri|atları|keçileri) varken baştaki kişi /g)?.length, 4);
+  assert.ok(!/Olay iskeleti|gerçek yöntem olsun/.test(ucKisi[0]) && /Verilen işe başka iş, eşya ya da tehlike ekleme/.test(ucKisi[0]), ucKisi[0]);
   // Örnek kişi yazılınca model sekiz konunun beşinde onu aynen kopyaladı: kalıp verilir. "Aynı karede görünsün" sözü konuya geçmez.
   const [, yasli] = await groqla(yanit, () => takimKonusu(ENV({ YAZIM_NOTU: "yazar" }), "tarih", { ...ayar, takimTarz: "tarih", deneme: "Kahraman bir çocuk ya da yaşlı bir insan olsun; sonunda üç kişi aynı karede görünsün." }));
   assert.match(yasli[0], /"\[yaşı\] yaşındaki \[işi\]" kalıbıyla .* "kare" ve "görülür" yazılmaz/);
@@ -810,4 +814,24 @@ test("tek sopayı iki çocuk birden savurmaz; birlikte itilen taş kalır; sokak
   assert.equal(x.prompt, "He stares at the glass. His hands tremble.");
   for (const olay of ["Çocuk karanlık odaya girer ve yere bakar.", "Çocuk evin içinde yere çöküp bekler.", "Çocuk mutfağa kaçıp yere çöker."]) assert.equal(yer(olay).yer, ODA, olay);
   assert.equal(yer("Çocuklar korkuyla yere bakarken tozlar sızar.", { dunya: "Interior of a farmhouse, a yard behind the window" }).yer, ODA);
+});
+
+test("denemenin şartına uyan işler tek ve yalındır, yapay zekâ susunca konu onlardan kurulur", async () => {
+  await import("../video/telegram/cloudflare_worker.js"); // önce işçi: takim.js ile otopilot.js birbirini yükler
+  const { DENEME_KONUSU } = await import("../video/telegram/takim.js");
+  for (const [tarz, sart] of Object.entries(DENEME_KONUSU)) {
+    const s = sartliIsler(sart);
+    assert.ok(s.isler.length >= 12 && new Set(s.isler).size === s.isler.length, tarz);
+    for (const is of s.isler) assert.ok(!karisikKonu(is), is);
+    for (let i = 0; i < 200; i++) {
+      const konu = s.tohum();
+      assert.ok(!karisikKonu(konu) && !/undefined|\[|\s{2}/.test(konu), konu);
+      if (tarz === "macera") assert.match(konu, /^\p{Lu}\p{L}+(?: \p{L}+)?, (?:\p{L}+ ){1,2}ve (?:eşekleri|köpekleri|atları|keçileri) eski kentin taş sokağında /u);
+    }
+  }
+  // Çekilmiş iş arkaya geçer, liste kısalmaz; şart tanınmıyorsa eski yöntem listesi kullanılır.
+  const hepsi = sartliIsler(DENEME_KONUSU.duygu).isler, eski = hepsi[0], l = sartliIsler(DENEME_KONUSU.duygu, (x) => x !== eski).isler;
+  assert.deepEqual([l.length, l.at(-1)], [hepsi.length, eski]);
+  assert.equal(sartliIsler("Kahraman bir robot olsun."), null);
+  assert.equal(sartliIsler(""), null);
 });
