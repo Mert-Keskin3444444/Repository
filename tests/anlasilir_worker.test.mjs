@@ -1200,7 +1200,7 @@ test("kovalanan da kovalayan da karededir: aslan boş ovada tek başına koşmaz
   // Yazar öteki hayvanı zaten işiyle yazdıysa, konuda kovalamaca yoksa ya da ikinci başka biriyse dokunulmaz.
   const yazili = f([{ olay: "Ceylan kaçar.", prompt: `The lion charges from right to left. The gazelle leaps ahead of him.${KAMERA}` }], { ikinci: { ad: "the gazelle", tarif: "a small gazelle" } });
   assert.deepEqual(kovalananKarede(yazili, "aslan ceylanı kovalıyor"), yazili);
-  for (const konu of ["aslan yavrusunu kovalayan sırtlanlar", "aslan kelebeği kovalıyor", "polis hırsızı kovalıyor", "aslan uyuyor", "oyuncak dinozor çocuğu kovalıyor", "kapıdan kaçan kedi"]) {
+  for (const konu of ["aslan yavrusunu kovalayan sırtlanlar", "aslan yaprağı kovalıyor", "polis hırsızı kovalıyor", "aslan uyuyor", "oyuncak dinozor çocuğu kovalıyor", "kapıdan kaçan kedi"]) {
     const p = f([{ olay: "", prompt: `The lion charges.${KAMERA}` }]);
     assert.equal(kovalananKarede(p, konu), p, konu);
   }
@@ -1365,4 +1365,19 @@ test("kovalanan, kovalayana doğru koşmaz ve peşinden gitmez; durup yüz yüze
   assert.match(m[0], /The dinosaur charges a few steps behind him/);
   assert.match(m[1], /The dinosaur stands right in front of him, face to face, its whole body in the frame\./);
   assert.match(m[2], /The dinosaur stands a few steps behind him/);
+});
+
+test("koşan hayvan olmayan kovalayan da karededir: zombi, ejderha, köpek balığı, kaz, arı kendi gittiği gibi gider", () => {
+  const film = { karakter: "A man in his 30s, short dark hair", sahneler: [{ olay: "Kaçar.", prompt: "He runs from right to left, looking back. Medium shot, eye-level." }, { olay: "Kaçar.", prompt: "He runs past the trees. Medium shot, eye-level." }] };
+  for (const [konu, cumle, tarif] of [
+    ["zombi adamı kovalıyor", "The zombie staggers forward with both arms stretched out a few steps behind him", /pale grey-skinned zombie/], ["ejderha şövalyeyi kovalıyor", "The dragon flies low a few steps behind him", /dark green scales/],
+    ["köpek balığı yüzücüyü kovalıyor", "The shark swims just under the surface, its dorsal fin cutting the water, a few steps behind him", /grey shark/], ["kaz çocuğu kovalıyor", "The goose runs with its neck stretched low and its wings spread a few steps behind him", /white goose/],
+    ["arılar çocuğu kovalıyor", "The swarm of bees flies in one tight cloud a few steps behind him", /yellow and black bees/], ["dev örümcek kadını kovalıyor", "The giant spider scuttles on its eight legs a few steps behind him", /eight long legs/],
+    ["yılan adamı kovalıyor", "The snake slithers fast a few steps behind him", /olive green scales/], ["çocuk kelebeği kovalıyor", "The butterfly flutters at head height a few steps ahead of him", /blue butterfly/], ["ayı kadını kovalıyor", "The bear charges a few steps behind him", /brown bear/],
+  ]) {
+    const p = kovalananKarede(film, konu);
+    assert.ok(p.sahneler[0].prompt.includes(`${cumle} in the same direction, its whole body in the frame.`), `${konu}: ${p.sahneler[0].prompt}`);
+    assert.match(p.ikinci.tarif, tarif);
+  }
+  for (const konu of ["kaza adamı kovalıyor", "arıza çıkaran adam", "oyuncak robot çocuğu kovalıyor", "robot süpürge kediyi temizliyor"]) assert.equal(kovalananKarede(film, konu), film, konu);
 });
