@@ -74,6 +74,20 @@ def test_varsayilan_kandinsky(tmp_path, monkeypatch, kurulu, model):
     assert "görüntü adımı: kareler 0 sn, klipler 0 sn, renk 0 sn" in notlar          # programların kendi ölçtüğünün dışında kalan süre buradan bulunur
 
 
+def test_klibe_kare_ortaminin_pythonu_bakar(monkeypatch, tmp_path):
+    """Podun çıplak python3'ünde ne cv2 ne transformers vardı: 31 Aralık'a kadar hiçbir klibe bakılamadı, denetim her klibi sağlam saydı."""
+    import otonom_yerel
+    py = tmp_path / "bin" / "python"
+    bakan = lambda: k._program("l", "s", False, True)[1]["MERT_ANA_PYTHON"]
+    monkeypatch.setenv("MERT_GORSEL_ENV", str(tmp_path))
+    assert bakan() == sys.executable                        # ortam kurulmamış
+    py.parent.mkdir()
+    py.touch()
+    assert bakan() == str(py)
+    monkeypatch.setattr(otonom_yerel, "python", lambda yol: "/root/yerel" + yol)        # ağ diskinden değil, podun diskindeki kopyadan açılır
+    assert bakan() == f"/root/yerel{py}"
+
+
 @pytest.mark.parametrize("deneme, duser", [("1", False), ("1", True), ("", False)])
 def test_yalniz_ekibin_denemesinde_klipler_cosmos_icin_ayrilir(tmp_path, monkeypatch, kurulu, deneme, duser):
     ayrilan = []

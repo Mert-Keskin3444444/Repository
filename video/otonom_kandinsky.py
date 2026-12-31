@@ -295,9 +295,17 @@ def isler_yap(prompt: str, parca: int, kareler: str, tohum: int, etiket: str, ou
             for i, (p, k) in enumerate(zip(promptlar, ilk))]
 
 
+def goren_python() -> str:
+    """Çizilen klibe bakan programların python'u (otonom_klip_denetimi, otonom_klip_goz): yüz bulucunun cv2'si de gören modelin transformers'ı da kare
+    ortamındadır. sys.executable podda imajın çıplak python3'üdür: 31 Aralık'a kadar hiçbir klibe bakılamamıştı ("No module named 'cv2'")."""
+    import otonom_yerel
+    py = os.path.join(os.environ.get("MERT_GORSEL_ENV", "/workspace/envs/gorsel"), "bin/python")
+    return otonom_yerel.python(py) if os.path.exists(py) else sys.executable
+
+
 def _program(liste: str, ses_bitti, indir: bool, derle: bool, *ek: str) -> tuple[list[str], dict]:
     return ([python(), str(Path(__file__).resolve()), "--isler", liste, "--ses-bitti", str(ses_bitti), *ek],
-            {**ORTAM, "MERT_ANA_PYTHON": sys.executable, "HF_HUB_OFFLINE": "0" if indir else "1", "KANDINSKY_DERLE": "1" if derle else "0"})
+            {**ORTAM, "MERT_ANA_PYTHON": goren_python(), "HF_HUB_OFFLINE": "0" if indir else "1", "KANDINSKY_DERLE": "1" if derle else "0"})
 
 
 class Erken:
