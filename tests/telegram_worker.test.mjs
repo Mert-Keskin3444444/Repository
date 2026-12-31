@@ -2752,7 +2752,8 @@ test("çok kısa yazılan konu eksiğini tamamlar, iş emri olan konu da işin d
     return ["Şimdi SENİN konun", "Her sahneye aynen eklenen görsel stil", "Bunu iş emrine çevir"].map((x) => b.kayit.groq.map((g) => g.messages.at(-1).content).find((m) => m.includes(x)) || "");
   };
   const bos = { kisiler: [], yer: "", olaylar: [], bilgi: [], son: "", ayrinti: [], sozler: [], istemez: [], duygu: "", gorunum: "", baslik: "" };
-  const [h, g, e] = await yazdir("iki adam dövüşüyor", { ...bos, kisiler: [{ ad: "iki adam" }], olaylar: ["İki adam dövüşüyor."], ozet: "İki adam birbiriyle dövüşüyor." });
+  const [h, g, e] = await yazdir("iki adam dövüşüyor", { ...bos, kisiler: [{ ad: "iki adam" }], olaylar: ["İki adam dövüşüyor."], ozet: "İki adamın dövüşmesinin anlatıldığı bir video." });
+  assert.ok(h.includes('SENİN konun: "İki adam dövüşüyor."')); // konu videonun tarifi değil, olayın kendisidir
   assert.ok(e && h.includes("İŞ EMRİ") && h.includes("Konu kısa yazılmış") && h.includes("aralarında bir kol boyu mesafeyle"));
   assert.ok(g.includes("aralarında bir kol boyu mesafeyle"));
   // Kişisi yazılmayan konuda "başkası eklenmez" denmez: olayı yaşayan biri gerekir.
