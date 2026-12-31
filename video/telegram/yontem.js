@@ -83,7 +83,7 @@ const YONTEMLER = [
   [["tente\\p{L}*", "sütun\\p{L}*|dire[ğk]\\p{L}*", "bağla\\p{L}*"], null, "Tente rüzgârda çırpınan iri bir bezdir; kahraman köşesindeki halatı yakalar, geriye yaslanıp çeker ve taş sütunun çevresine dolar, bez gerilip durur."],
   [["çeşme\\p{L}*", "taş(?:ı|ın|lar\\p{L}*)?", "tıka\\p{L}*|sök\\p{L}*"], null, "Taş çeşmenin su akan ağzına sıkışmıştır ve oradan su gelmez; kahraman iki eliyle taşı çekip çıkarır, su o ağızdan yeniden akar."],
   [["kayı[ğk]\\p{L}*", "çatla[ğk]\\p{L}*", "ip(?:i|le)?|halat\\p{L}*", "sıkıştır\\p{L}*|tıka\\p{L}*|doldur\\p{L}*"], null, "Kayık karada, kumda ters çevrilmiş yatar; kahraman kalın ipi tahtaların arasındaki çatlağa tokmakla sıkıştırır. Sonra kayık suda kuru yüzer."],
-  [["dere(?:ye|nin|yi)?", "taş(?:ı|lar\\p{L}*)", "diz\\p{L}*"], "çuval\\p{L}*", "Yassı taşlar birer adım arayla suyun içine dizilir, üstleri suyun üstünde kuru kalır; geçenler taştan taşa basar."],
+  [["dere(?:ye|nin|yi)?", "taş(?:ı|lar\\p{L}*)", "diz\\p{L}*"], "(?:çuval|kıyı|kenar|kule|duvar)\\p{L}*", "Dere sığdır, su baldırda kalır. Her taş üstüne basılacak genişliktedir; taşlar birer adım arayla dizilir, üstleri sudan yukarıda ve kurudur, geçenler taştan taşa basar."],
   // kapı
   [["kapı(?:yı|sını)", "omzuyla|omuzla\\p{L}*|omu?z\\s+(?:at|ver|vur)\\p{L}*"], "kapalı\\s+tut\\p{L}*|kapat\\p{L}*|kapıyı\\s+tut\\p{L}*", "Kapı kapalıdır ve önce hiç kıpırdamaz; kahraman dışarıda, kapının önündedir. Kapı karış karış açılır; açılana kadar içerisi ve içerideki görünmez, kimse içeride durmaz."],
   // yakından görünen el işi ve yaşlı ya da çocuk kahramanın işi (denemenin duygu ve tarih şartları)

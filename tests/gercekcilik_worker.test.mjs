@@ -1124,4 +1124,6 @@ test("döndürülen dev su küpü göğüs boyundadır, insan boyunda heykel öy
   assert.match(film({ ad: "the marble statue", tarif: "a massive white marble statue, man-high, chipped at the base" }), /man-high/);
   assert.match(film({ ad: "the shepherd's staff", tarif: "an arm-long wooden staff with a worn brown leather wrap around its tip" }), /staff, a chest-high wooden staff with/);
   assert.match(film({ ad: "the thick hemp rope", tarif: "a heavy, coarse brown hemp rope, thick and frayed with visible fibers, man-high in length" }), /visible fibers, several paces long\./);
+  assert.match(film({ ad: "the flat stones", tarif: "smooth grey river stones, palm-sized and oval-shaped, with slightly wet surfaces" }), /river stones, each wide enough to stand on and oval-shaped/);
+  assert.match(film({ ad: "the carved stone", tarif: "a smooth grey river stone, palm-sized, with a spiral cut into it" }), /palm-sized/);
 });

@@ -1,7 +1,7 @@
 // Görüntü modeline giden metin tek okumada anlaşılır mı? Örnekler 31 Aralık 09:00 denemesinin (b5t229ac, "Kenan sel sularında") kendi metnidir.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { yarimKalanIs, ayakkabili, eldeKullanilan, kalanSuru, suruSuren, kosanaYetisen, cekenHayvan, asiliEl, gorunmeyenYoldas, varilmayanYer, surenAtes, bosCikan, ucluKadraj, duzTas, ikiKezYanda, dolanEsya, tekBasina, kumesiz, sapindanTutan, tekKezOlcek, cocukKadraji, cozulenKosum, cuvalBezi, olmayanUcurum, olumsuzsuz, ucOzne, ustundenAlinan, ayagindaki, eldekiDurmaz, kaldirilanYuk, golgeKisi, kendiTasmasi, notsuz, havasizdaAcar, dostaVuran, kendiYani, adsizYavru, aletiElinde, boslukAdi, ustUcuElde, anlasilirSatiri, dogruKat, dusuncesiz, kayipEsya, kayissiz, kucaktaki, kurtarilmayan, olcusuz, renksiz, sadeEsya, sessiz, sozuBitir, suSeviyesi, tavanYukarida, tersineKurtaran, ulasilanEl, vurulanKarede, yerdekineSarilan, yeriDegisen, yerindekiAski } from "../video/telegram/anlasilir.js";
+import { sigDere, yarimKalanIs, ayakkabili, eldeKullanilan, kalanSuru, suruSuren, kosanaYetisen, cekenHayvan, asiliEl, gorunmeyenYoldas, varilmayanYer, surenAtes, bosCikan, ucluKadraj, duzTas, ikiKezYanda, dolanEsya, tekBasina, kumesiz, sapindanTutan, tekKezOlcek, cocukKadraji, cozulenKosum, cuvalBezi, olmayanUcurum, olumsuzsuz, ucOzne, ustundenAlinan, ayagindaki, eldekiDurmaz, kaldirilanYuk, golgeKisi, kendiTasmasi, notsuz, havasizdaAcar, dostaVuran, kendiYani, adsizYavru, aletiElinde, boslukAdi, ustUcuElde, anlasilirSatiri, dogruKat, dusuncesiz, kayipEsya, kayissiz, kucaktaki, kurtarilmayan, olcusuz, renksiz, sadeEsya, sessiz, sozuBitir, suSeviyesi, tavanYukarida, tersineKurtaran, ulasilanEl, vurulanKarede, yerdekineSarilan, yeriDegisen, yerindekiAski } from "../video/telegram/anlasilir.js";
 import { hamleCekirdegi, HAMLELER, karisikKonu, YALIN_KONU } from "../video/telegram/konu.js";
 
 const ADAM = "A man in his mid-forties, lean and weathered, dark brown eyes, short graying hair, wearing a faded charcoal work shirt, dark denim trousers and scuffed brown leather work boots";
@@ -672,5 +672,21 @@ test("yardıma gelen komşular işi bırakıp kahramanı kurtarmaz", () => {
   for (const x of ["Köpek kemiği değil, çocuğu korumak için havlıyordu.", "Komşuları kervan için son taşı koydu.", "Çırak taşları kendi için değil, kervan için dizmişti.", undefined]) assert.equal(yarimKalanIs(K, [x]), "", x);
   const b = Date.now();
   for (const x of ["komşu ", "iki ", "komşu değil, ", "değil a "]) yarimKalanIs(x.repeat(4000), [x.repeat(4000)]), yarimKalanIs(K, [x.repeat(4000)]);
+  assert.ok(Date.now() - b < 1000, `${Date.now() - b} ms`);
+});
+
+test("üstüne basamak taşı dizilen dere sığdır; başka suya, kıyıda dizilen taşa dokunulmaz", () => {
+  const K = "10 yaşındaki çırak kervan geçsin diye dereye yassı taşları tek tek dizer";
+  const t = (konu, x, dunya = "The river lies on the left, the muddy bank stands on the right.") => { const p = sigDere({ dunya, sahneler: [{ prompt: x }] }, konu); return `${p.dunya} | ${p.sahneler[0].prompt}`; };
+  assert.equal(t(K, "Waist-deep in the water, the apprentice places the flat stones. The water stays around his waist and hides his legs. Medium shot."),
+    "The shallow stream lies on the left, the muddy bank stands on the right. | Shin-deep in the water, the apprentice places the flat stones. The shallow water runs around his shins. Medium shot.");
+  assert.match(t(K, "Tiny bubbles rise in the water around his submerged waist. The indigo sash is tied around his waist."), /around his shins\. The indigo sash is tied around his waist\./);
+  assert.match(t(K, "The cold water stays around the boy's waist as they drag him."), /The shallow water runs around the boy's shins as they drag him\./);
+  const derin = "Waist-deep in the water, he pulls the rope. The water stays around his waist and hides his legs.";
+  for (const konu of ["Balıkçı derin nehirde takılan ağı çeker", "Çocuk nehre taş atar", "Çocuk nehir kıyısında yassı taşları üst üste dizer", "Çırak derenin kenarına taşları dizip kule yapar", "Çaycı çay tepsisini taş tezgâha dizer", "", undefined]) assert.ok(t(konu, derin).endsWith(derin), String(konu));
+  assert.match(anlasilirSatiri(K, []), /^Dere sığdır/);
+  assert.doesNotMatch(anlasilirSatiri("Çocuk nehir kıyısında yassı taşları üst üste dizer", []), /Dere sığdır/);
+  const b = Date.now();
+  for (const x of ["dere ", "dereye taş ", "the water stays ", "a "]) sigDere({ dunya: x.repeat(3000), sahneler: [{ prompt: x.repeat(3000) }] }, `${K} ${x.repeat(3000)}`);
   assert.ok(Date.now() - b < 1000, `${Date.now() - b} ms`);
 });
