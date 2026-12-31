@@ -1310,3 +1310,25 @@ test("kalabalığın işini kahraman tek başına yapmaz; gemi karada kütük ü
   assert.equal(duranEsya(f("", "x", { ad: "the boat", tarif: "a large wooden boat, sliding over oily logs, dark oak" })).nesne.tarif, "a large wooden boat, dark oak");
   for (const tarif of ["a small kite, red paper", "a sliding wooden door, dark oak"]) { const p = f("", "x", { ad: "x", tarif }); assert.equal(duranEsya(p), p); }
 });
+
+test("hayvanın rengi filmin kendi sözüdür, sürü tek tarif almaz; kovalayan polisin arkasına polis arabası gelmez, dalgadaki gemi kütükte kaymaz (940. PR denetimi)", () => {
+  const film = (olay, ...pr) => ({ karakter: "A woman in her 30s, wearing a red wool coat", sahneler: pr.map((prompt) => ({ olay, prompt })) }), t = (konu, olay, ...pr) => hayvaniTarifle(film(olay, ...pr), konu).ikinci?.tarif;
+  assert.equal(t("kadın atı okşuyor", "Kadın atı okşar.", "She strokes the white horse with a grey mane.", "The horse lowers its head."), "a strong horse with a white coat and a grey mane");
+  assert.equal(t("kadın köpeği besliyor", "Kadın köpeği besler.", "She feeds the black dog.", "She wraps her red wool coat around the dog."), "a medium-sized black dog with floppy ears");
+  assert.equal(t("siyah köpek kapıda bekliyor", "Köpek bekler.", "The dog waits at the door.", "The dog wags its tail."), "a medium-sized black dog with floppy ears", "renk Türkçe konudan da gelir");
+  assert.equal(t("kadın atı okşuyor", "Kadın atı okşar.", "She strokes the horse.", "The horse lowers its head."), "a strong horse with a chestnut brown coat, a black mane and a white stripe down its face");
+  assert.match(t("kara saplanan köpek", "Kadın köpeği çeker.", "She pulls the dog out.", "The dog shakes."), /brown dog/, "kara saplanan: kar, renk değil");
+  assert.match(t("kara köpek kapıda bekliyor", "Köpek bekler.", "She sees the dog.", "The dog waits."), /black dog/);
+  assert.equal(t("kadın köpeği yıkıyor", "Kadın köpeği yıkar.", "She washes the black dog.", "The white dog shakes."), undefined, "hangi renk olduğu belli değil");
+  assert.equal(t("koyunlarını sayan çoban", "Çoban koyunları sayar.", "He counts the sheep.", "He opens the gate for the sheep."), undefined);
+  assert.equal(t("adam atları besliyor", "Adam atları besler.", "He feeds the horse.", "The horse eats."), undefined);
+  assert.equal(t("kadın şehre kuşbakışı bakıyor", "Kadın bakar.", "She looks at the bird.", "The bird flies."), undefined);
+  assert.ok(t("çoban koyunu kurtarıyor", "Çoban koyunu çeker.", "He lifts the sheep.", "The sheep bleats."));
+  const tek = (prompt) => ({ karakter: "A man in his 40s", sahneler: [{ olay: "", prompt }] }), araba = tek("The red car slides across the asphalt from right to left. Water sprays.");
+  for (const k of ["polis dedektifi arabayla hırsızı takip ediyor", "polis arabayla hırsızı kovalıyor"]) assert.doesNotMatch(kovalayanAraba(araba, k).sahneler[0].prompt, /police/, k);
+  assert.match(kovalayanAraba(araba, "hırsız arabayla polisten kaçıyor").sahneler[0].prompt, /police car/);
+  const dalga = "The ship rolls in the waves near the green land.";
+  assert.equal(kayanTekne(tek(dalga)).sahneler[0].prompt, dalga);
+  assert.match(kayanTekne(tek("The heavy ship hulls roll down the steep hill. The sea is far below.")).sahneler[0].prompt, /^The heavy ship hulls slide on greased wooden logs down the steep hill\./);
+  for (const x of ["Gemi kaptanı yere yuvarlanıyor", "Kayıkçı merdivenden yuvarlandı", "Gemici yuvarlanır"]) assert.equal(kayanGemi({ a: x }).a, x);
+});
