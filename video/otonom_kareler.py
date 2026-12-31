@@ -4284,6 +4284,9 @@ def sahne_promptu(bas: str, ozel: str, son: str, kimlik: str = KIMLIK, ikinci: s
         olcek = ELLER_KADRAJDA[no] if "the frame" in iki_el[0].lower() else ELLER_KADRAJ if no == YAKIN_YUZ else olcek
     elif no in ELLER_KADRAJDA and insan and ikinci and _insan(ikinci) and _IKI_YUZ.search(ozel):
         olcek = IKILI_KADRAJ
+        if ucuncu:
+            olcek = olcek.replace("two-shot", "group shot").replace("exactly two", "exactly three").replace("both whole heads", "all three whole heads")
+            ozel = _IKI_YUZ.sub("all three faces in the frame", ozel)
     ozel, arac = aractaki(bas, ozel, no, yakin)
     gizli = arac or (GIZLI_ALT.search(ozel) if no is not None and no >= TAM_BOY else None)
     if arac:
