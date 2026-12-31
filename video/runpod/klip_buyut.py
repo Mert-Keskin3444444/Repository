@@ -185,15 +185,15 @@ def yerleri_yaz(video: str, cikti: str) -> int:
         yer["boy"], en = [w, h], EL_EN * min(h, w)
         yer["yuz"][k] = yuzler = [[float(v) for v in (x, y, x + g, y + b)] for x, y, g, b in (q[:4] for q in yuz_bul(kare, YUZ_ESIK))]
         yer["el"][k] = eller = []
-        for boy in (min(h, w), min(h, w) * 2 // 3):                                # avuç bulucu kareyi 192 piksele indirir: küçük eli yakından görsün
-            for ust, sol in ((u, s) for u in _adimlar(h, boy) for s in _adimlar(w, boy)):
-                parca = kare[ust:ust + boy, sol:sol + boy, ::-1]
-                for puan, (x0, y0, x1, y1), nokta in otonom_el.avuclar(parca):
-                    x, y, kenar = (x0 + x1) / 2 + sol, (y0 + y1) / 2 + ust, max(x1 - x0, y1 - y0)
-                    if puan < .3 or kenar < en or any(a < x < c and b < y < d for a, b, c, d in yuzler) or otonom_el.eklem_guveni(parca, nokta) < EL_ESIK:
-                        continue
-                    kol = nokta[0] - nokta[2]                                       # orta parmağın kökünden bileğe
-                    eller.append([float(v) for v in (x, y, x + 1.6 * kol[0], y + 1.6 * kol[1], kenar)])
+        boy = min(h, w)
+        for ust, sol in ((u, s) for u in _adimlar(h, boy) for s in _adimlar(w, boy)):      # avuç bulucu kare biçimli görüntüye bakar
+            parca = kare[ust:ust + boy, sol:sol + boy, ::-1]
+            for puan, (x0, y0, x1, y1), nokta in otonom_el.avuclar(parca):
+                x, y, kenar = (x0 + x1) / 2 + sol, (y0 + y1) / 2 + ust, max(x1 - x0, y1 - y0)
+                if puan < .3 or kenar < en or any(a < x < c and b < y < d for a, b, c, d in yuzler) or otonom_el.eklem_guveni(parca, nokta) < EL_ESIK:
+                    continue
+                kol = nokta[0] - nokta[2]                               # orta parmağın kökünden bileğe
+                eller.append([float(v) for v in (x, y, x + 1.6 * kol[0], y + 1.6 * kol[1], kenar)])
     Path(cikti).write_text(json.dumps(yer), encoding="utf-8")
     return sum(map(len, yer["el"].values()))
 
