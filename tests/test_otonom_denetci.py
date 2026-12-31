@@ -2281,3 +2281,4 @@ def test_agizda_cikan_cop_sorulur():
         assert not sor(olay), olay
     assert not sor("He opens the gate. Medium shot.", bas="An old man with a white beard and a wooden pipe, wearing a blue coat.")
     assert not sor("It crosses the yard. Medium shot.", bas="A white goat with two short horns.")
+    assert sor("He rocks the baby. Medium shot.", "the Ali, a baby boy in a yellow romper.") == [erkek]                      # bebeğin eli hep ağzındadır

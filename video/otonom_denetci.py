@@ -952,7 +952,7 @@ def _kucaktaki(ozel: str, *kisiler: str) -> list[tuple[str, str | int, bool]]:
     return [("bas", KUCAKTAKI.format(cocuklar[0], hayvan[0].lower()), False)] if hayvan and len(cocuklar) == 1 and _KUCAGA_KALKAN.search(olay) and not _BINIYOR.search(olay) else []
 
 
-# Küçük yüz yakından çizilirken paltonun yaka ucu adamın dudakları arasında bir çöpe döndü (keçi filminin son sahnesi, 31 Aralık): 0,68.
+# Küçük yüz yakından çizilirken paltonun yaka ucu adamın dudakları arasında bir çöpe döndü (keçi filminin son sahnesi, 31 Aralık): 0,68. Sağlam 40 karede en çok 0,32 (pusulasını yüzüne yakın tutup koşan adam), ötekiler en çok 0,15.
 # "Is something sticking out of the mouth of a person?" doğru karelere 0,50'ye kadar verdi, sorulmaz.
 AGIZDAKI = "Is the {} holding something between {} lips?"
 _AGZINDA = re.compile(r"\b(?:mouth\w*|lips?|teeth|tooth|tongue|pipes?|cigar\w*|smok\w*|whistl\w*|flutes?|trumpet\w*|bugle|horns?|harmonica|saxophone|clarinet|oboe|recorder|kazoo|bagpipes?|blow\w*|bit(?:es?|ing|ten)|chew\w*|"
@@ -966,7 +966,7 @@ def _agiz_sorusu(bas: str, ozel: str, *kisiler: str) -> list[tuple[str, str | in
     """Yüzü görünen kişinin ağzında senaryoda olmayan bir çöp mü çıkmış? Ağzıyla iş yapana, yüzü örtülü olana ve çok uzaktakine sorulmaz."""
     if k._kadraj_no(ozel, bas) in (0, k.AYRINTI) or _COK_UZAKTAN.search(ozel) or k._SIRTI_DONUK.search(ozel) or _AGZINDA.search(ozel) or _AGZINDA_TASIR.search(" ".join(kisiler)):
         return []
-    cinsler = [_cinsi(x) for x in kisiler if x and _insan(x) == 1 and not k._YUZ_ORTULU.search(x)]
+    cinsler = [_cinsi(x) for x in kisiler if x and _insan(x) == 1 and not k._YUZ_ORTULU.search(x) and not re.search(r"\b(?:baby|infant|newborn|toddler)\b", x, re.I)]
     return [("bas", AGIZDAKI.format(c, "his" if c in ("man", "boy") else "her"), False) for c in dict.fromkeys(filter(None, cinsler))]
 
 
