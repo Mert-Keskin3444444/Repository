@@ -135,8 +135,8 @@ test("virgülle biten söz virgülsüz biter; kilitli kapıyı açmak ve pencere
   assert.equal(sozuBitir("Ama o gün,"), "Ama o gün.");
   assert.equal(sozuBitir("Su yükseliyor ve,"), "Su yükseliyor!");
   assert.equal(sozuBitir("Peki kapı açılacak mı?"), "Peki kapı açılacak mı?");
-  for (const x of ["Çilingir kilitli kapıyı açıyor", "Pencerenin arkasında kalan kedi miyavlar", "Dalgıç gemi enkazına iner", "Kadın kapağı sıkışan kavanozu açar", "Şemsiyesiz kız yağmurun altında kalır"]) assert.equal(anlasilirSatiri(x, []), "", x);
-  for (const x of ["İtfaiyeci enkazın altında kalan kızı çıkarır", "Çocuk asansörde kilitli kalır", "Madenci göçükten arkadaşını çıkarır", "Çoban yarıkta sıkışan kuzuyu çeker", "Kapının arkasında kalan köpeği kurtarır"]) assert.match(anlasilirSatiri(x, []), /Mahsur kalan/, x);
+  for (const x of ["Çilingir kilitli kapıyı açıyor", "Pencerenin arkasında kalan kedi miyavlar", "Dalgıç gemi enkazına iner", "Köylü kuyudaki suyu çeker", "Kadın kapağı sıkışan kavanozu açar", "Şemsiyesiz kız yağmurun altında kalır"]) assert.equal(anlasilirSatiri(x, []), "", x);
+  for (const x of ["İtfaiyeci enkazın altında kalan kızı çıkarır", "Çocuk asansörde kilitli kalır", "Dede sarığını kuyudaki torununa sarkıtır", "Kuyuya düşen küçük köpeği kurtarır", "Madenci göçükten arkadaşını çıkarır", "Çoban yarıkta sıkışan kuzuyu çeker", "Kapının arkasında kalan köpeği kurtarır"]) assert.match(anlasilirSatiri(x, []), /Mahsur kalan/, x);
 });
 
 test("aranan kolye dünyada yerde yatmaz, kayıp şehir kalır; siyah beyaz filmde renk yerine ton yazılır", () => {

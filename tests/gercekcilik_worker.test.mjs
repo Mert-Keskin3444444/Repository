@@ -329,6 +329,21 @@ test("yerin iki sıfatı arasındaki virgül adını bölmez: aynı atölye ayr�
   assert.deepEqual(yaz("Inside the dim, rustic wine cellar")[1], false);
 });
 
+test("kuyunun başındaki oda bütün sahnelerde aynıdır, kuyunun dibi kendi duvarları ve ışığıyla yazılır", () => {
+  // 96. deneme: "Yaşlı köylü sarığını çözüp kuyudaki torununa sarkıtır".
+  const KUYU = "Interior of a stone well-room, damp limestone walls, mossy floor, a deep dark circular stone well stands on the right, the heavy iron bucket lies on the left, dim grey daylight filtering through a small high slit";
+  const yaz = (yerler, dunya = KUYU) => olc({ ...paket({ dunya }), sahneler: ["He unwinds the long cloth from his head, shoulders working", "He lowers the long cloth hand over hand, heels digging in", "He pulls the long cloth tight around the boy, arms shaking"]
+    .map((x, i) => ({ yer: yerler[i], ara: "", seslendirme: "Köylü sarığını çözdü ve karanlığa doğru sarkıttı!", prompt: `${x}. Dust drifts past his face. Waist-up medium tracking shot, 35mm lens.` })) }, "sinematik", "Köylü sarığını kuyuya sarkıtır").sahneler.map((x) => x.prompt);
+  const ODA = "Inside the small round stone room, damp limestone walls", oda = yaz([ODA, ODA, "Elsewhere, in the dark depths of the well"]);
+  for (const x of oda.slice(0, 2)) assert.match(x, /circular stone well stands on the right/);
+  assert.match(oda[2], /Elsewhere, at the bottom of the deep stone well, round stone walls close on every side, pale daylight falling from the opening far above\./);
+  assert.doesNotMatch(oda[2], /stands on the right/);
+  // Kuyunun başı ve bütünü kuyuda geçen film olduğu gibi kalır; başka bir oda ilk sahnenin yeri diye ana mekân olmaz.
+  assert.doesNotMatch(yaz(["", "", "Elsewhere, beside the old stone well in the yard"])[2], /at the bottom of the deep/);
+  assert.doesNotMatch(yaz(["", "", "Inside the dark bottom of the well"], "Interior of a dry, narrow stone well, moss and grey stones, pale daylight")[2], /Elsewhere/);
+  assert.match(yaz(["Inside the cramped attic room", "Inside the cramped attic room", ""], "Interior of a rustic house, oak table on the left, the door stands on the right, daylight")[1], /Inside the cramped attic room/);
+});
+
 test("itilen sandık avuç kadar yazılmaz; yerine başkası çıkan eşya adıyla anılıp çizilmez", () => {
   const yaz = (ad, tarif, isler) => olc({ ...paket({ nesne: { ad, tarif } }), sahneler: isler.map((x) => ({ yer: "", ara: "", seslendirme: "Muhafız sandığı yağmurdan korumak için itti ve bekledi!", prompt: `${x}. Dust drifts past his face. Waist-up medium tracking shot, 35mm lens.` })) }, "sinematik", "Muhafız sandığı yağmurdan korur");
   const esyasi = (p) => p.sahneler.map((x) => (x.prompt.match(/Key object: ([^.]*)\./) || ["", ""])[1]);
