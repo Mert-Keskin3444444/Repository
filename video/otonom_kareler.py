@@ -3861,8 +3861,8 @@ def _basi(tarif: str) -> str:
     if m := _KEL.search(kendi):
         return " with a buzz cut" if m[4] else f" with a {(m[1] or m[2] or m[3]).lower()} head"
     sac = _gorunum(kendi).get("sac", "") or ((m := _TOPLU_SAC.search(kendi)) and _BOY_POS.sub("", m[1]))
-    # "a thin elderly man with a long tangled gray beard" (Diyojen provası, 31 Aralık): saçı yazmayan ihtiyarı komutandan ayıran tek söz sakalıdır
-    sakal = "" if sac else (m := re.search(r"\ban?\s+(?:(?!(?:no|and|with|of)\b)[\w-]+,?\s+){0,4}?(?:beard|mo?ustache)\b", kendi, re.I)) and m[0]
+    # "a thin elderly man with a long tangled gray beard" (Diyojen provası, 31 Aralık): adı yalnız "old man" olan, saçı yazmayan ihtiyarı komutandan ayıran tek söz sakalıdır
+    sakal = "" if sac or not re.fullmatch(r"(?:(?:old|young|elderly|tall|thin)\s+)*man", _kisa_ad(tarif), re.I) else (m := re.search(r"\ban?\s+(?:(?!(?:no|and|with|of)\b)[\w-]+,?\s+){0,4}?(?:beard|mo?ustache)\b", kendi, re.I)) and m[0]
     return f" with {sac or sakal}" if sac or sakal else ""
 
 
