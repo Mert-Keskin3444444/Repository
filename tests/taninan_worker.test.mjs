@@ -175,3 +175,10 @@ test("Türkiye'nin bilinen yeri kendi görünüşüyle tarif edilir, benzer söz
   for (const [konu, iz] of [["Kapadokya'da balon turu", /cone-shaped rock pillars/], ["Pamukkale'de yürüyen gelin", /not snow/], ["Mavi camiye giden çocuk", /six slender/], ["Boğaz'da yunus gören kaptan", /strait/], ["Efes antik kentinde kedi", /library/], ["Van kedisi balık çalıyor", /one blue eye/]]) assert.match(yerGorunumu(konu), iz, konu);
   for (const konu of ["Boğazında lokma kalan adam", "Boğaziçi Üniversitesi öğrencisi", "Efe zeybek oynuyor", "Vana kapatan usta", "Peri çiçeği suluyor", "Ağrı kesici içen adam", ""]) assert.equal(yerGorunumu(konu), "", konu);
 });
+
+test("masal kahramanı kendi görünüşüyle gelir; çıplak kral giyiniktir, telifli kahramanın adı değişir", () => {
+  for (const [konu, iz] of [["Pinokyo yalan söylüyor", /wooden puppet/], ["Rapunzel saçını sarkıtıyor", /golden braid/], ["Bremen mızıkacıları", /gray donkey/], ["kral çıplak", /long white undershirt/], ["üç küçük domuz", /piglets/], ["fareli köyün kavalcısı", /half red/], ["don kişot değirmene saldırıyor", /lance/], ["alice harikalar diyarında", /white rabbit/]]) assert.match(cagGorunumu(konu), iz, konu);
+  for (const konu of ["Kaval çalan çoban", "alis okula gidiyor", "kralın yeni arabası", "robinson caddesi", "külkedisi filmini izleyen kız"]) assert.equal(cagGorunumu(konu), "", konu);
+  assert.equal(ozgunAd("Tarzan sokakta"), "Ormanda büyüyen genç adam sokakta");
+  assert.equal(ozgunAd("Küçük prenses ağlıyor"), "Küçük prenses ağlıyor");
+});
