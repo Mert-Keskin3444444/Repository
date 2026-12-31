@@ -1,0 +1,75 @@
+// Bilgi sorusu konular: "gökyüzü neden mavi" filmi cevabı uydurmaz, ders kitabındaki sebebi anlatır (video/telegram/soru.js).
+import assert from "node:assert/strict";
+import { readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+import { pathToFileURL } from "node:url";
+import { SORU_FINALI, soruBasamak, soruBilgisi, soruFilmi, soruGorunumu, soruHakemi, soruSatiri, yalnizSoru } from "../video/telegram/soru.js";
+
+const KAYNAK = new URL("../video/telegram/cloudflare_worker.js", import.meta.url);
+const kopya = join(tmpdir(), `soru_worker_${process.pid}.mjs`);
+writeFileSync(kopya, readFileSync(KAYNAK, "utf8").replace(/from "\.\//g, `from "${new URL("./", KAYNAK).href}`) + "\nexport { hikayeIstegi, TARZLAR };\n");
+const { hikayeIstegi, TARZLAR } = await import(pathToFileURL(kopya).href).finally(() => rmSync(kopya, { force: true }));
+
+test("bilinen soru doğru cevabını bulur", () => {
+  for (const [konu, soz] of [
+    ["gökyüzü neden mavi", /mavi ışık/], ["Gökyüzü neden mavidir?", /mavi ışık/], ["gökyüzünün neden mavi olduğunu anlat", /mavi ışık/],
+    ["deprem nasıl olur", /Yer kabuğunun/], ["deprem neden oluyor", /Yer kabuğunun/], ["dinozorlar nasıl yok oldu", /göktaşı/], ["piramitler nasıl yapıldı", /ücretli işçiler/],
+    ["kediler neden mırlar", /gırtlak/], ["kara delik nedir", /ışık bile çıkamaz/], ["gemiler nasıl yüzüyor", /yana iter/], ["neden rüya görüyoruz", /araştırılıyor/],
+    ["tırtıl nasıl kelebek olur", /kozasında/], ["elma neden kararır", /oksijene/], ["köpekler neden havlar", /haber verir/], ["dondurma yiyince neden başımız ağrır", /damarlar/],
+  ]) assert.match(soruBilgisi(konu)?.cevap || "", soz, konu);
+});
+
+test("sıralama konusunda birinci doğrudur", () => {
+  for (const [konu, soz] of [
+    ["dünyanın en hızlı hayvanı", /gökdoğan/], ["en hızlı 5 hayvan", /gökdoğan/], ["dünyanın en büyük hayvanı hangisi", /mavi balina/], ["en uzun yaşayan hayvan", /Grönland/],
+    ["en uzun boylu hayvan", /zürafa/], ["en sıcak gezegen", /Venüs/], ["en yüksek dağ", /Everest/], ["en yaşlı ağaç", /çamdır/], ["dünyanın en derin yeri", /Mariana/],
+  ]) assert.match(soruBilgisi(konu)?.cevap || "", soz, konu);
+});
+
+test("bilinmeyen genel soru uydurulmaz, bilinmeyen diye söylenir", () => {
+  for (const konu of ["saat nasıl çalışır", "karga nasıl ceviz kırar", "su neden buharlaşır"]) assert.equal(soruBilgisi(konu)?.cevap, "", konu);
+  assert.match(soruSatiri(soruBilgisi("saat nasıl çalışır")), /ders kitaplarında yazan sebeptir; kesin bilinmiyorsa öyle söylenir/);
+});
+
+test("hikâye olan soru soru sayılmaz", () => {
+  for (const konu of [
+    "kedi neden ağlıyor", "gemi neden battı", "gemi neden batıyor", "uçak neden düştü", "köpek neden sahibini terk etti", "kız nasıl kurtuldu", "yaşlı adam neden her gece kapıyı açık bırakır",
+    "adam neden durakta bekler", "dedem neden her sabah denize bakar", "aşk nedir", "çocuk neden ağlıyor", "kurt neden köyü koruyor", "en iyi arkadaşım", "en hızlı atı alan çocuk", "en büyük pişmanlığım",
+    "en yaşlı balıkçının son avı", "en hızlı koşucu bacağını kaybediyor", "köyün en yaşlı ağacı kesiliyor", "dünyanın en yalnız balinası", "dünyanın en küçük itfaiyecisi", "en yaşlı adam", "nasıl oldu bilmiyorum ama köpek konuştu",
+    "Ay'a giden çocuk", "bir köpek nasıl kahraman oldu", "kayıp gemi nasıl bulundu", "Yağmurda dans eden kız", "", null,
+  ]) assert.equal(soruBilgisi(konu), null, String(konu));
+});
+
+test("cevaplar kısa, tırnaksız ve görünür", () => {
+  const konular = ["gökyüzü neden mavi", "kar neden beyaz", "ay neden şekil değiştirir", "piramitler nasıl yapıldı", "en hızlı hayvan", "arılar nasıl bal yapar"];
+  for (const k of konular) {
+    const s = soruBilgisi(k);
+    assert.ok(s.cevap.length <= 240 && s.goster.length <= 260 && !/"/.test(s.cevap + s.goster), k);
+    assert.ok(soruGorunumu(s).includes(s.goster) && soruHakemi(s).includes(s.cevap), k);
+  }
+  assert.equal(soruGorunumu(null) + soruHakemi(null) + soruSatiri(null) + soruGorunumu({ cevap: "", goster: "" }), "");
+  for (const n of [3, 4, 5, 6]) assert.match(soruBasamak(n), new RegExp(`${n}\\) cevap: sebep ile sonuç`));
+});
+
+test("Mert sonu ya da olayları yazdıysa onun hikâyesi geçer", () => {
+  assert.equal(soruFilmi("gökyüzü neden mavi", { son: "Ressam boyamış", olaylar: [] }), null);
+  assert.equal(soruFilmi("gökyüzü neden mavi", { son: "", olaylar: ["Çocuk sorar", "Dedesi anlatır"] }), null);
+  assert.ok(soruFilmi("gökyüzü neden mavi", { son: "", olaylar: ["Gökyüzü neden mavidir"] }));
+});
+
+test("yalnız soruyu yazdıysa iş emri çıkarılmaz, isteği varsa kalır", () => {
+  assert.ok(yalnizSoru("gökyüzü neden mavi") && yalnizSoru("Dünyanın en hızlı hayvanı"));
+  for (const x of ["gökyüzü neden mavi, çizgi film olsun", "gökyüzü neden mavi ama çocuk sorsun", "kedi neden ağlıyor", ""]) assert.ok(!yalnizSoru(x), x);
+  assert.match(soruBilgisi("Gökyüzünün neden mavi olduğunu anlatan bir video hazırlanması isteniyor.")?.cevap || "", /mavi ışık/);
+});
+
+test("hikâye isteğinde üç uydurma aday yerine doğru cevap durur", () => {
+  const ayar = { sahne: 6, sure: 30, yayin: "short" };
+  const x = hikayeIstegi("gökyüzü neden mavi", TARZLAR.sinematik, ayar), y = hikayeIstegi("Yağmurda dans eden kız", TARZLAR.sinematik, ayar), z = hikayeIstegi("kar neden beyaz", TARZLAR.doga, ayar);
+  assert.ok(x.includes(SORU_FINALI) && !x.includes("final_adaylari") && /mavi ışık/.test(x));
+  assert.ok(y.includes("final_adaylari") && !y.includes("bilgi sorusudur"));
+  assert.ok(/insan yoktur/.test(z) && !/avuçtaki/.test(z));
+  assert.ok(Math.max(x.length, z.length) < 14205, `${x.length} ${z.length}`);
+});

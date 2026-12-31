@@ -5,7 +5,8 @@
  * Tanınmayan konuda hiçbir şey yazılmaz.
  */
 // \p{L} sınıfının ilk derlenmesi 250 kalıpta 300 ms sürüyordu, botun yayını hız sınavında kaldı; yazı zaten küçük harfe çevrilip gelir, Türkçe harfler yeter.
-const HARF = "[a-zâçéğıîöşüû]", tamSoz = (x) => new RegExp(`(?<!${HARF})(?:${x.replaceAll("\\p{L}", HARF)})(?!${HARF})`, "u");
+const HARF = "[a-zâçéğıîöşüû]";
+export const tamSoz = (x) => new RegExp(`(?<!${HARF})(?:${x.replaceAll("\\p{L}", HARF)})(?!${HARF})`, "u");
 // Rastgele'nin gerçek olayları (gercek.js): görüntü yazarı yalnız dönemi biliyordu, "üç tekerlekli ilk otomobil"i ön camlı, balonu ateşi sepetinde çizdirebilirdi. Yalnız nesnenin ve kişinin görünüşü yazılır, yeni olay yazılmaz.
 // Kaynaklar: louwmanmuseum.nl (Benz), chateauversailles.fr (balon), whipplemuseum.cam.ac.uk (Leeuwenhoek), en.wikipedia.org/wiki/Jack_(baboon), Vecihi_K-VI, Tama_(cat); vault.si.com (Blondin), gi.alaska.edu (Bentley), history.com (Ederle).
 const GERCEK_ISLER = [
