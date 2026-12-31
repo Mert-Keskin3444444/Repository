@@ -79,3 +79,11 @@ test("bugün geçen konu tarih olmaz: ad, semt, maket, kostüm, yemek ve müze �
   assert.doesNotMatch(hoca.gorunum, /elektrik yok|kerpiç/);
   assert.equal(hoca.hikaye, "");
 });
+
+test("masal ve söylence varlıklarının bedeni bellidir; benzer sözler onları getirmez", () => {
+  for (const [konu, iz] of [
+    ["Şahmeran'ın son iyiliği", /yılan gövdesidir/], ["Zümrüdüanka köye iniyor", /kızıl ve altın tüylü/], ["küçük perinin kanadı kırılıyor", /bir karış boyundadır/], ["lambadan çıkan cin", /aşağısı lambanın ağzına inen dumandır/], ["tepegöz mağarada", /tek ve iri bir gözü/],
+    ["yeti kampı basıyor", /uzun tüylü/], ["Medusa aynaya bakıyor", /ince canlı yılanlar/], ["minotor labirentte", /boğa başlı/], ["Poseidon denizcilere kızıyor", /üç dişli/], ["noel baba bacada sıkışıyor", /kırmızı palto/],
+  ]) assert.match(cagi(konu)?.gorunum || "", iz, konu);
+  for (const konu of ["Ankara'da kaybolan kedi", "Peri bacaları üstünde balon", "Perişan bir baba", "Perihan teyze", "Lambanın altında ders çalışan çocuk", "Cinsi bilinmeyen köpek", "Yetim çocuk", "Yeti gibi büyüyen köpek", "Noel baba kostümlü adam", "Yetinen adam"]) assert.equal(cagi(konu), null, konu);
+});
