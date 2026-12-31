@@ -239,6 +239,8 @@ test("yayın saati yazıdan okunur; hikâyedeki saat ve saatsiz söz yayın say�
     ["2 gün sonra 18'de yayınla", "2026-12-30T18:00:00"], ["üç gün sonra akşam 8de çıksın", "2026-12-31T20:00:00"], ["ertesi gün 10'da yayınla", "2026-12-29T10:00:00"],
     ["5 ocakta 18de yayınla", "2027-01-05T18:00:00"], ["31 Aralık’ta 20’de çıksın", "2026-12-31T20:00:00"], ["haftaya cuma 19da yayınla", "2027-01-08T19:00:00"],
     ["haftaya pazar 19da çıksın", "2027-01-10T19:00:00"], ["haftaya 19da yayınla", "2027-01-04T19:00:00"],
+    // Başında sıfır olan saat söylendiği gibidir: 01:00 öğleden sonra bire kuruluyordu
+    ["yarın 01:00 de yayınla", "2026-12-29T01:00:00"], ["07.00 da çıksın", "2026-12-29T07:00:00"], ["yarın 7de çıksın", "2026-12-29T19:00:00"], ["yarın akşam 08:00 de paylaş", "2026-12-29T20:00:00"],
     ["saat 21:30'da youtube'a yükle", "2026-12-28T21:30:00"], ["yarın akşam altıda herkese açılsın", "2026-12-29T18:00:00"], ["yarın 14'te instagram'a paylaş", "2026-12-29T14:00:00"],
   ]) assert.equal(yayinOku(yazi, simdi), an(beklenen), yazi);
   for (const yazi of ["adam saat 8de evden çıkar yolda kedi bulur", "kapı akşam 8de açılsın", "30 şubat 18de yayınla", "27 aralık 20de çıksın", "3 gün sonra yayınla", "kedi 3 gün 3 gece yürüsün sonra eve çıksın", "asker akşam 8de nöbete gider", "5 çocuk ormana gitsin", "15 saniye olsun yayınla", "2 video yap yayınla", "4k olsun yayınla", "yarın yayınla", "dün 18de yayınlandı bu", "bugün 15de çıksın", "bunu birde yayınla", "on kere yayınla", "onda çıksın", "saat 12de kapıdan hayalet çıksın", "ses on saniye sonra çıksın", "kedi yarın sabah 7de çıkar evden", "yarın 25te çıksın"])
