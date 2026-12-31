@@ -1,7 +1,7 @@
 // "cocuk ucurtma ucuruyo" yazılsa da konu tanınır. Harf tamamlanır, sözcük değişmez.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { duzgunYaz, ekUyumu, konusmaDili } from "../video/telegram/yazim.js";
+import { duzgunYaz, ekUyumu, harfFazlasi, konusmaDili } from "../video/telegram/yazim.js";
 import { yontemBilgisi } from "../video/telegram/yontem.js";
 import { ozgunAd } from "../video/telegram/taninan.js";
 
@@ -50,4 +50,11 @@ test("tek sözcüklük çok uzun yazı botun işlemci hakkını yemez", () => {
 test("düğme ceketin kendisi değildir, ceketten kopmuştur (222. deneme)", () => {
   for (const [a, b] of [["O düğme babasının denizde kaybolan ceketiydi.", "O düğme babasının denizde kaybolan ceketinden kopmuştu."], ["Bu düğme annesinin eski hırkasıydı!", "Bu düğme annesinin eski hırkasından kopmuştu!"], ["O sayfa dedesinin defteriydi.", "O sayfa dedesinin defterinden kopmuştu."], ["Bu taş annesinin yüzüğüydü.", "Bu taş annesinin yüzüğünden düşmüştü."]]) assert.equal(ekUyumu(a), b);
   for (const m of ["O düğme babasının ceketinindi.", "O düğme babasının ceketinin düğmesiydi.", "O ceket babasının ceketiydi.", "O düğmeyi bulduğu yer babasının ceketiydi.", "O düğmenin sahibi, babasının ceketiydi.", "Bu taş evin temeliydi."]) assert.equal(ekUyumu(m), m);
+});
+
+test("konunun sözcüğüne karışan fazla harf atılır, bilinen sözcüğe dokunulmaz (210. deneme)", () => {
+  const p = { baslik: "Nasırlı ellerin dümene son dokunuşu", sahneler: [{ olay: "Kaptan dümeni iki eliyle çevirir.", seslendirme: "Kaptan dümeni çeviriyordu!" }, { olay: "Kaptan ellerini dürmenden çeker.", seslendirme: "Dürmen artık torununundu." }] };
+  const q = harfFazlasi(p, "Kaptan geminin dümenini torununa bırakıyor");
+  assert.equal(q.sahneler[1].olay, "Kaptan ellerini dümenden çeker."); assert.equal(q.sahneler[1].seslendirme, "Dümen artık torununundu."); assert.equal(q.sahneler[0], q.sahneler[0]); assert.equal(q.baslik, p.baslik);
+  for (const [konu, olay] of [["Avcı kapanı kuruyor", "Avcı kaplanı görür."], ["Kız kalemini arıyor", "Kız kalemliği açar."], ["Çoban sürüsünü arıyor", "Çoban sürgüyü çeker."], ["Balıkçı ağını topluyor", "Rüzgârın sesi sislerin içinden gelir."]]) { const x = { sahneler: [{ olay, seslendirme: olay }] }; assert.equal(harfFazlasi(x, konu).sahneler[0].olay, olay, konu); }
 });

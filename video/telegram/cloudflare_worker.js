@@ -32,12 +32,12 @@ import { yaziyiAc } from "./soz_defteri.js";
 import { gorunumKomutu, kapakGeldi, kapakZamanlayici, imzaYaniti } from "./gorunum.js";
 import { YONTEM_IZI, gercekHayvani, yontemBilgisi } from "./yontem.js";
 import { ikinciUnlu, TANINAN_IZI, cagDisiSoz, cagaUygun, cagaUygunHikaye, cagGorunumu, cagSatiri, gizliGorunen, gizliKisi, olayKonusu, ozgunAd, rivayetce, taninanOlay, tanikli, yakistirilanSoz, yerGorunumu } from "./taninan.js";
-import { duzgunYaz, ekUyumu, YAZIM_IZI } from "./yazim.js";
+import { duzgunYaz, ekUyumu, harfFazlasi, YAZIM_IZI } from "./yazim.js";
 import { deyimGoruntu, deyimSatiri, soyutSatiri, deyimsiz, DEYIM_IZI, kansizTer } from "./deyim.js";
 import { basligiUydur, soruBasligi, SORU_FINALI, SORU_IZI, SORU_SONU, soruBasamak, soruBilgisi, soruFilmi, soruGorunumu, soruHakemi, soruSatiri, yalnizSoru } from "./soru.js";
 import { cizgiTohumu, GERCEKLIK, hamleCekirdegi, HAMLELER, KALIPLAR, karisikKonu, karistir, sartliIsler, tarzTohumu, KONU_SADE_IZI, konuSade, tohumKonu, yakininYasi, YALIN_KONU } from "./konu.js";
 import { penceresiz, ayirtEden, gercekcilestir, GERCEKCILIK_KURALLARI, gercekciMi, gercekGok, gercekRenkli, giysiRengi, gokIstendi, gokMaddesi, havasizdaAcan, sadeUfuk, gunessiz, gunessizSahne, kapaliGok, tarzIsigi, ufuksuz, yeraltiGok, cikistakiGok, yuzIsigi } from "./gercekcilik.js";
-import { iciSonraAcilir, elleTutulan, OLAY_YERI_YAZILI, engelineAykiri, durmayanSoru, olaniSoran, sureliGecmis, oburuGorunur, kimlerKadrajda, nazikDokunanHikaye, cumleliYaz, duserekBiten, rayinYaninda, yapilanMadde, bindigiyleGiden, konanBalon, ipucuKalir, gorunmeyenUcus, inmisUcak, kacanaDogru, kayanGemi, tehlikeyeAtan, ondekiTakip, esyaCikanKisi, KISI_NO, numaraliKisi, adsizHayvan, KALP_SOZU, kalpSozu, KENDINDEN_KALAN, kendindenKalan, gorunmeyenYakin, gorunmeyenVarlik, sudanKurtarilan, catlaktakiCanli, TERS_HEDIYE, tersHediye, SIG_IS, KONULU, yarimKalanIs, gorunmeyenYoldas, varilmayanYer, bosCikan, tekBasina, tekKezOlcek, adsizYavru, ANLASILIR, ANLASILIR_KURALLARI, anlasilirSatiri, dostaVuran, havasizdaAcar, kurtarilmayan, olmayanUcurum, renksiz, sozuBitir, tersineKurtaran, yeriDegisen } from "./anlasilir.js";
+import { kolayDegil, iciSonraAcilir, elleTutulan, OLAY_YERI_YAZILI, engelineAykiri, durmayanSoru, olaniSoran, sureliGecmis, oburuGorunur, kimlerKadrajda, nazikDokunanHikaye, cumleliYaz, duserekBiten, rayinYaninda, yapilanMadde, bindigiyleGiden, konanBalon, ipucuKalir, gorunmeyenUcus, inmisUcak, kacanaDogru, kayanGemi, tehlikeyeAtan, ondekiTakip, esyaCikanKisi, KISI_NO, numaraliKisi, adsizHayvan, KALP_SOZU, kalpSozu, KENDINDEN_KALAN, kendindenKalan, gorunmeyenYakin, gorunmeyenVarlik, sudanKurtarilan, catlaktakiCanli, TERS_HEDIYE, tersHediye, SIG_IS, KONULU, yarimKalanIs, gorunmeyenYoldas, varilmayanYer, bosCikan, tekBasina, tekKezOlcek, adsizYavru, ANLASILIR, ANLASILIR_KURALLARI, anlasilirSatiri, dostaVuran, havasizdaAcar, kurtarilmayan, olmayanUcurum, renksiz, sozuBitir, tersineKurtaran, yeriDegisen } from "./anlasilir.js";
 import { kisitliSoz, adiylaAnilan, esyaDurusu, isiKarisan, degisenHal, tekHayvanAdi, yanOzelAdi, finaliKoru, tekElden, bosunaIceri, direksiyonda, surusSatiri, elindekiNesne, buharsizNefes, duzgunTarif, yasliAdam, tekMalzeme, dinenHava, aletiGorunmeyen, ipucuGecKalan, ipucuGorunmeyen, ipucuSatiri, izleneniCevir, esyaninAdi, geriGelen, bacakKadraji, tarzKopyasiz, tekMercek, yatanYer, sayiliCogul, dusmusHali, yonsuzDuran, kisitliKonu, yansiyanIsik, verilenParca, hayvaninAdi, guvertede, hayvanEsyasi, hayvanKadraji, ipliksiz, kamerasiz, kimyasalli, kirilanEsya, kisisiDusen, MANTIK_KURALLARI, parcaPlani, sonukLamba, devKaldiran, sariliUcan, sorulupGorunmeyen, takiliCark, yananLamba, yanindaOlan } from "./mantik.js";
 import { CIZGI_DUNYASI, CIZGI_KONUSU, cizgiDunyasi, cizilenMi, dokuMaddesi, gorunumAnahtarlari, gorunumKurali, tarzAdaylari, tarzAgirligi, TARZLAR, turler, TURLER, turuOlur, yabanciDoku } from "./tarz.js";
 import { GERCEK_FINALI, GERCEK_KISI_YER, GERCEK_NOTU, GERCEK_SONU, GERCEK_SURE, gercekBasamak, gercekGorunum, gercekMetni, gercekOlay as yazilanOlay, gercekSorusu, olguyaUydur, siradakiOlaylar, uydurma } from "./gercek.js";
@@ -2002,7 +2002,7 @@ const kiyida = (yer, sahne, karakter, ikinci) =>
     ? yer.replace(SUYUN_ICI, (_, bas, su) => `${bas || "Elsewhere, "}on the shore beside ${su}`) : yer;
 // "Interior of a dim seaside workshop. The stormy sea lies on the left, the workshop stands on the right": atölyenin içinde ikinci bir atölye ve odanın
 // ortasında deniz çizdirir. İçinde durulan yer kendi yanında durmaz, açık hava pencereden görünür.
-const ACIK_HAVASI = "(?:sea|ocean|harbou?r|street|forest|city|village|river|lake|valley|mountains?|waves)";
+const ACIK_HAVASI = "(?:sea|ocean|harbou?r|street|forest|city|village|river|lake|valley|mountains?|waves)(?:\\s+(?:waves|view|scenery))?";
 const icininYani = (yazilan) => {
   // "Forge" hem demirci atölyesi hem ocaktır: atölyenin içinde sağda duran forge ocaktır, ikinci atölye sanılıp silinmesin (30 Aralık denemesi).
   const dunya = !/^(?:the\s+|an?\s+)?interior\s+of\b[^.,;]*\b(?:forge|smithy|blacksmith\S*|workshop)\b/i.test(yazilan) ? yazilan : yazilan.replace(/\b(the)\s+((?:[\w-]+\s+){0,2}?)forge(?=\s+(?:lies|stands|sits|rises|is)\s+on\s+the\s+(?:left|right)\b)/gi, "$1 $2forge hearth");
@@ -2010,8 +2010,15 @@ const icininYani = (yazilan) => {
   if (!ad) return dunya;
   const kendi = new RegExp(`(?:,\\s+(?:and\\s+|while\\s+)?|\\s+and\\s+)?\\bthe\\s+(?:[\\w-]+\\s+){0,3}?${ad}(?:\\s+(?:structure|building|interior|itself))?\\s+(?:lies|stands|sits|rises|is)\\s+on\\s+the\\s+(?:left|right)(?=[,.;]|$)`, "i");
   const c = cumlele(dunya).map((x) => (/\bon\s+the\s+(?:left|right)\b/i.test(x.replace(kendi, "")) ? x.replace(kendi, "") : x)).join(" ").replace(/([.])\s*,\s*(\w)/g, (_, n, h) => `${n} ${h.toUpperCase()}`);
-  if (!/\bwindow/i.test(c)) return c;
-  return c.replace(new RegExp(`\\b(the\\s+(?:(?!(?:model|miniature|painted)\\b)[\\w-]+\\s+){0,2}?${ACIK_HAVASI})\\s+(?:lies|stands|stretches|rises|is)\\s+on\\s+the\\s+(left|right)\\b`, "i"), "$1 shows through the windows on the $2");
+  if (!/\b(?:window|porthole|cabin|shack|lighthouse|kitchen|attic|bedroom|office)/i.test(c)) return c;
+  const disari = new RegExp(`\\b(the\\s+(?:(?!(?:model|miniature|painted)\\b)[\\w-]+\\s+){0,2}?${ACIK_HAVASI})\\s+(?:lies?|stands?|stretch(?:es)?|rises?|is|are)\\s+on\\s+the\\s+(left|right)\\b`, "i"), yalin = (x) => x.replace(/\s+(?:waves|view|scenery)$/i, "");
+  // "The ocean waves lie on the left ... a pale grey sky visible through the porthole" (210. deneme): deniz kamaranın içinde durmaz, göğün göründüğü yerden görünür; ikinci pencere de açılmaz.
+  const gokte = /\b(?=(?:an?\s+)?(?:[\w-]+\s+){0,3}?sky\s+(?:is\s+)?visible\s+through\s+(?:the|an?)\s+(?:[\w-]+\s+){0,2}?(?:porthole|window)s?\b)(an?\s+)?((?:[\w-]+\s+){0,3}?sky)\s+(?:is\s+)?visible/i, dis = c.match(disari);
+  if (dis && gokte.test(c)) {
+    const kalan = cumlele(c).map((x) => { const y = x.replace(/[.]$/, "").split(/,\s+(?:and\s+|while\s+)?/).filter((z) => !disari.test(z)).join(", "); return !disari.test(x) ? x : y && `${y[0].toUpperCase()}${y.slice(1)}.`; }).filter(Boolean).join(" ");
+    return kalan.replace(gokte, (x, bir, gok) => (/^[A-Z]/.test(x) ? `${yalin(dis[1]).replace(/^t/, "T")} and ${bir ? `${bir.toLowerCase()}${gok}` : `the ${gok[0].toLowerCase()}${gok.slice(1)}`} visible` : `${yalin(dis[1]).replace(/^The/, "the")} and ${bir || "the "}${gok} visible`));
+  }
+  return c.replace(disari, (_, ne, yan) => `${yalin(ne)} ${/(?:waves|mountains)$/i.test(yalin(ne)) ? "show" : "shows"} through the ${/\bporthole\b/i.test(c) && !/\bwindow/i.test(c) ? "porthole" : "windows"} on the ${yan}`);
 };
 // Dünyada "the distant village" sağda dururken finalde "She pulls the sled into the village": yer yazılmayınca köye varan kadın yine uçağın enkazı
 // yanında çizilir. Uzakta denen yerleşime giren son sahne oradadır.
@@ -4415,7 +4422,7 @@ function acilisSec(soz, adaylar, ton, n, kurgu, konu, eskiler = [], otekiler = [
 
 // Birinci turun yanıtı ikinciye verilecek kadar tam mı? Sahne sayısı fazlaysa kırpılır.
 function hikayeDogrula(p, n, konu = "", gecmis = [], ayar = {}) {
-  p = cagaUygunHikaye(rayinYaninda(bindigiyleGiden(konanBalon(inmisUcak(kayanGemi(nazikDokunanHikaye(kansizTer(sureliGecmis(olaniSoran(durmayanSoru(iciSonraAcilir(uyumluYaz(p), konu)))))))))), konu), konu);
+  p = cagaUygunHikaye(rayinYaninda(bindigiyleGiden(konanBalon(inmisUcak(kayanGemi(nazikDokunanHikaye(kolayDegil(kansizTer(sureliGecmis(olaniSoran(durmayanSoru(iciSonraAcilir(uyumluYaz(harfFazlasi(p, konu)), konu))))))))))), konu), konu);
   const diyalog = konusurMu(ayar, tekSatir(p?.tarz).toLowerCase());
   // Etkileşimli bölümün son sözünü bot yazar, onu anlatıcı okur (etkilesim.js).
   const konusan = (x, i) => (diyalog ? { konusan: i === n - 1 && SECIMLI.test(konu) ? "anlatici" : konusanAdi(x?.konusan) || "anlatici" } : {});
