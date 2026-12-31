@@ -156,5 +156,28 @@
   "lisans": "CC0-1.0",
   "kaynak_url": "https://opengameart.org/content/31-pings-and-metal-filing-sounds",
   "ad": "bart / pings and scrapes 10, 13, 8"
+ },
+ {
+  "dosya": "yikim.opus",
+  "tur": "yikim",
+  "vurus": 0.0,
+  "lisans": "PDM-1.0",
+  "kaynak_url": "https://archive.org/details/aporee_16078_18656",
+  "ad": "Ben Milam Hotel Demolition, Houston (dipteki uğultu, 320 Hz altı) + rubberduck / bfh1 rock_falling, falling, rock_breaking (CC0, https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx)",
+  "yukleyen": "ryan urban",
+  "beyan": "licenseurl: http://creativecommons.org/publicdomain/mark/1.0/ ; kaydeden, radio aporee yükleme formunda kendi kaydı için \"PUBLIC DOMAIN\" seçti (https://aporee.org/maps/info/)"
+ },
+ {
+  "dosya": "el_cani.opus",
+  "tur": "el_cani",
+  "vurus": [
+   0.0,
+   1.5
+  ],
+  "lisans": "PDM-1.0",
+  "kaynak_url": "https://archive.org/details/aporee_15099_17619",
+  "ad": "Via Bossi, Pavia, Italy - barking again (iki ayrı çan vuruşu, 2,2 kat hızlı: aynı biçimde 2,2 kat küçük çan)",
+  "yukleyen": "Giovanni Raciti",
+  "beyan": "licenseurl: http://creativecommons.org/publicdomain/mark/1.0/ ; kaydeden, radio aporee yükleme formunda kendi kaydı için \"PUBLIC DOMAIN\" seçti (https://aporee.org/maps/info/)"
  }
 ]

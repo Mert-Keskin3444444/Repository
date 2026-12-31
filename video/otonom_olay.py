@@ -11,6 +11,9 @@ yoktur; ses kesmenin üstüne konur, izleyen kırılmayı duyar ve sonucunu gör
 Balta ve çekiç üst üste iner (otonom_hareket.vurulan). Orada aranan tek vuruş değil düzendir: sesteki keskin vuruşların neredeyse hepsi,
 görüntüdeki hareketin aniden durduğu anlara aynı farkla denk gelmelidir (kilit). Bir kez savrulup boşlukta kalan balta sessizdir.
 
+Çöken taş yapı ve çalınan çan tek bir ana bağlı değildir: çöküntü birkaç saniye sürer, çan çalındıkça öter. İkisinde de metin yeter; çan,
+görüntüdeki hareketin durduğu anlara, çöküntü modelin sesindeki patlamaya konur, bulunamazsa sahnenin başından duyulur (cokme, can).
+
 Biri eksikse ses konmaz: yanlış ses, sessizlikten kötüdür. Modelin kendi sesi videoya girmez, yerine gerçek kayıt konur
 (video/ortam/olay, kaynakları katalog.json'da). Yavaşça açılan kapının gıcırtısı bilerek yok: anı görüntüden okunamıyor."""
 from __future__ import annotations
@@ -61,7 +64,7 @@ _OLAY = {
 _YOK = {"kapi": r"\b(?:metal|steel|iron|bronze|glass|stone|car|van|taxi|cab|truck|bus|train|fridge|refrigerator|freezer|oven|elevator|lift|sliding|vault|safe|cell|cabinet|"
                 r"cupboard|locker|hatch|trap|revolving|garage|barn|toy|airlock)\b(?:\s+[\w-]+){0,2}?\s*doors?\b",
         "tas": r"\b(?:water|river|stream|sea|ocean|lake|pond|well|waves?|snow\w*|sand\w*|mud\w*|grass\w*|moss\w*|leaves|carpet|palm|pocket|space|moon|lunar|mars|gem\w*|precious)\b",
-        "catlak": r"\b(?:ice|icy|frozen|paper|egg\w*|smile|voice|rivers?|streams?|paths?|roads?|light|shadows?|sunbeams?)\b",
+        "catlak": r"\b(?:ice|icy|frozen|snow\w*|paper|egg\w*|smile|voice|rivers?|streams?|paths?|roads?|light|shadows?|sunbeams?)\b",
         "cam": r"\b(?:plastic|car|windshield|spyglass|hourglass|underwater|into (?:\w+ )?(?:light|flames?|colou?rs?|view|life|song))\b"}
 _OLMADI = re.compile(r"\b(?:not|never|without|almost|nearly|about to|before|if|would|could|might|may|threatens?|barely|instead|refuses?|imagines?|remembers?)\b|n't\b", re.I)
 # otonom_kirik'in kırılma sahnesine yazdığı cümle; mermer, alçı ve yeşim için kayıt yok
@@ -73,6 +76,20 @@ _VURULAN = {
     "ors": (r"\b(?:(?:sledge)?hammers?|hammering)\b", r"\b(?:anvil|iron|steel|metal|blade|sword|horseshoe|ingot|billet|(?:iron|steel|metal|bronze|copper)\s+(?:bar|rod|plate|strip|sheet))$"),
 }
 _BASKA = {"odun": r"\b(?:metal|steel|iron|bronze|glass|stone|marble|concrete|ice|icy|frozen)\b", "ors": r"\b(?:wooden|wood|plastic|toy|rubber)\b"}
+# "The massive stone bridge collapses", "large stone blocks crash onto the ground". Ahşap, buz, kar ve suya düşen yapı için kayıt yok; yığılıp kalan insan yapı değildir
+_YAPI = r"(?:bridges?|arch(?:way|es)?|walls?|towers?|pillars?|columns?|ceiling|roof|vault|dome|ruins?|buildings?|temple|castle|fortress|gate(?:way|house)?|lighthouse|tunnel|passage|structure|battlements?|ledge|cliff|cave|cavern|mine|monument|statue|colossus)"
+_COKER = r"(?:(?:is|are|begins? to|starts? to|suddenly) )?(?:collaps(?:es?|ing)|crumbl(?:es?|ing)|caves? in|caving in|gives? way|giving way|topples?|(?:comes?|coming) (?:crashing |tumbling )?down|(?:crash|fall|tumbl|thunder)(?:e?s)? down)"
+_COKME = re.compile(rf"\b{_YAPI}{_ZARF} {_COKER}\b", re.I)
+_TAS_YAGAR = re.compile(r"\b(?:stones?|rocks|boulders|blocks|bricks|slabs|masonry|rubble|debris)(?:\s+\w+ly)? (?:(?:is|are) )?(?:(?:crash|tumbl|thunder|rain|fall|hurtl|plummet)(?:es|s|e|ing)?) (?:down|onto|on the ground|from (?:the|above)|around|behind|all around)\b(?!.*\binto the (?:[\w-]+ )?(?:water|river|sea|ocean|lake|waves)\b)", re.I)
+_TASTAN = re.compile(r"\b(?:stone|rocks?|rocky|brick\w*|marble|granite|limestone|sandstone|concrete|masonry|cliff|cave|cavern|boulders?|castle|ruins?)\b", re.I)
+_COKMEZ = re.compile(r"\b(?:wood\w*|timber\w*|logs?|beams?|rope|bamboo|straw|tents?|paper|cardboard|sand ?castle|toy|model|card|ice|icy|snow\w*|avalanche|glass|metal|steel|iron|scaffold\w*|small|tiny|pebbles?)\b", re.I)
+# Çalınan çan: "swings the brass bell", "the bell rings out", "pulls the bell rope". Tasmadaki, kapıdaki ve bisikletteki zil çan değildir
+_CAN_ADI = r"(?:(?!(?:door|bicycle|bike|school|alarm|reception|desk|service|silver|collar|cow|sleigh|jingle|tiny|small|little|blue|wedding|diving|dumb|electric|glass|toy)\b)[\w'-]+ ){0,3}(?:hand)?bells?"
+_CALAN = re.compile(rf"\b(?:rings?|ringing|tolls?|swings?|swinging|strikes?|clangs?|sounds?|shakes?) (?:(?:the|a|an|his|her|their) )?(?!(?:door|bicycle|bike|school|alarm|silver|cow|sleigh|tiny|small|little)\b){_CAN_ADI}(?! (?:pepper|jar|bottoms?|flowers?|sleeves?|tower|rope|collar))\b"
+                    rf"|\b(?:the|a|an|his|her|their) {_CAN_ADI}(?:\s+\w+ly)? (?:rings?|tolls?|clangs?|peals?|chimes?|swings?|swinging|strikes?|booms?|sounds|ringing|tolling)\b(?! (?:silent|still|false|empty))"
+                    r"|\b(?:pulls?|pulling|tugs?|hauls?|yanks?)(?: on)? (?:the|a|his|her|their) (?:[\w-]+ ){0,2}bell[- ]?(?:rope|pull)\b", re.I)
+_KULE_CANI = re.compile(r"\b(?:church|tower|cathedral|monastery|temple|giant|huge|massive|enormous|colossal|great) (?:[\w-]+ )?bells?\b|\bbell[- ]?(?:tower|rope)\b|\bbelfry\b", re.I)
+CAN_ARA = {"can": 2.0, "el_cani": 0.7}      # görüntüden okunamazsa iki vuruş arası (sn)
 _BOGUK = re.compile(r"\b(?:underwater|under the water|seabed|submerged|deep space|outer space|lunar|zero gravity)\b", re.I)
 _ANI = {"kapi": -1, "tas": -1, "catlak": 1, "cam": 1}       # görüntüde: -1 hareket durur, 1 hareket başlar
 
@@ -99,6 +116,17 @@ def vurulan(eylem: str) -> str | None:
                  if re.search(alet, cumle, re.I) and (re.search(malzeme, yer, re.I) or tur == "ors" and re.search(r"\bon (?:the|an|his|her) (?:[\w-]+ )?anvil\b", cumle, re.I)) and not re.search(_BASKA[tur], yer, re.I)), None)
 
 
+def cokme(eylem: str, film: str) -> bool:
+    """Sahnede taştan bir yapı ya da kaya o an çöküyor mu. film: sahnenin tamamı, yapının taş olduğu yer tarifinden de anlaşılır."""
+    return any((_COKME.search(c) or _TAS_YAGAR.search(c)) and not _COKMEZ.search(c) and not _OLMADI.search(c) and _TASTAN.search(film) for c in re.split(r"(?<=[.!?;])\s+", eylem)) and not _BOGUK.search(film)
+
+
+def can(eylem: str) -> str | None:
+    """Çalınan çan: "can" kulede asılı büyük çan, "el_cani" elde ya da teknede çalınan pirinç çan."""
+    cumle = next((c for c in re.split(r"(?<=[.!?;])\s+", eylem) if _CALAN.search(c) and not _OLMADI.search(c)), None)
+    return None if cumle is None or _BOGUK.search(eylem) else "can" if _KULE_CANI.search(eylem) else "el_cani"
+
+
 def olaylar(parca_promptlari: list[str]) -> list[str | None]:
     """Parça başına olay. Yer tarifi dışarıda kalır: "a cracked wall stands behind" olay değildir."""
     import otonom_hareket
@@ -106,7 +134,10 @@ def olaylar(parca_promptlari: list[str]) -> list[str | None]:
     sahneler = list(dict.fromkeys(parca_promptlari))
     _, _, ozel, _, yerler = otonom_hareket.sahneleri_ayir(sahneler)
     kayitli = {k["tur"] for k in _katalog()}
-    bul = {s: vurulan(o[len(y):].strip()) or olay(o[len(y):].strip()) for s, o, y in zip(sahneler, ozel, yerler)}
+    bul = {}
+    for s, o, y in zip(sahneler, ozel, yerler):
+        e = o[len(y):].strip()
+        bul[s] = "yikim" if cokme(e, s) else vurulan(e) or can(e) or olay(e)
     return [bul[p] if bul[p] in kayitli else None for p in parca_promptlari]
 
 
@@ -163,6 +194,18 @@ def vuruslar(x: np.ndarray, sr: int) -> list[float]:
     return [(max(0, k - 4) + int(np.argmax(e[max(0, k - 4):k + 1] >= 0.5 * e[k]))) / 100 for k in keskin]
 
 
+def patlama(x: np.ndarray, sr: int) -> float | None:
+    """Sesin birden yükselip en az yarım saniye yüksek kaldığı an (çöken duvar); öyle bir an yoksa None."""
+    h = sr // 20
+    e = np.square(x[:len(x) // h * h]).reshape(-1, h).mean(1) + 1e-9 if len(x) >= h else np.zeros(0)
+    n, on = 10, 6
+    if len(e) < n + on:
+        return None
+    kat = [e[t:t + n].mean() / e[t - on:t].mean() if np.median(e[t:t + n]) > 0.25 * e[t:t + n].mean() else 0 for t in range(on, len(e) - n)]
+    t = int(np.argmax(kat)) if kat else 0
+    return (t + on) / 20 if kat and kat[t] >= 10 else None
+
+
 def duruslar(klip: str, fps: int = 24) -> list[float]:
     """Görüntüde hareketin aniden durduğu bütün anlar: inen balta, örse değen çekiç."""
     guc = _guc(klip, -1, fps, 2)
@@ -216,6 +259,23 @@ def plan(parca_promptlari: list[str], klipler: list[str], uzatma: float, parca_s
         out.append((k[0] * parca_sn * uzatma, k[1]))
         notlar.append(f"{k[0] + 1}. sahne {k[1]} kesmede")
     for i, (tur, klip) in enumerate(zip(olaylar(parca_promptlari), klipler)):
+        if tur == "yikim":
+            if i and parca_promptlari[i] == parca_promptlari[i - 1]:       # sahnenin ikinci parçasında yeniden çökmez
+                continue
+            t = patlama(*oku(klip + ".ses.wav")) if Path(klip + ".ses.wav").is_file() else None
+            out.append(((i * parca_sn + (t or 0.0)) * uzatma, tur))
+            notlar.append(f"{i + 1}. sahne çökme " + (f"{t:.2f} sn" if t else "sahnenin başında"))
+            continue
+        if tur in CAN_ARA:
+            an, once = [], -9.0
+            for t in duruslar(klip):
+                if 0.1 < t < parca_sn - 0.2 and t - once >= 0.6 * CAN_ARA[tur]:
+                    an, once = [*an, t], t
+            gorulen = len(an) >= 0.5 * parca_sn / CAN_ARA[tur]
+            an = an if gorulen else [float(t) for t in np.arange(0.25, parca_sn - 0.2, CAN_ARA[tur])]
+            out += [((i * parca_sn + t) * uzatma, tur) for t in an]
+            notlar.append(f"{i + 1}. sahne çan {len(an)} vuruş" + ("" if gorulen else " (görüntüden okunamadı, düzenli)"))
+            continue
         if not tur or not Path(klip + ".ses.wav").is_file():
             continue
         if tur in _VURULAN:
