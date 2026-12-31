@@ -3673,11 +3673,19 @@ def test_sac_adindaki_baska_kisi_sayilmaz():
         assert _insan(tarif) == 0, tarif
 
 
+def test_ozel_adli_yan_kisi_cizene_kim_oldugunu_soyler():
+    """b5t229ac: "the Mira with short brown hair" ve "the face of the mira" çizene bir kız çocuğu olduğunu söylemiyordu; "the girl Mira" olaydaki adı da bağlar."""
+    bas, mira = "A man of 49, short graying hair, wearing a faded charcoal work shirt.", "the Mira, 5-year-old girl with short brown hair, wearing a tiny red sweater."
+    metin = k.sahne_promptu(bas, "Mira pulls him upward by the wrist. Waist-up medium shot.", "Film look.", k.KIMLIK, mira)
+    assert metin.startswith("A man and a girl act in this shot") and "the girl Mira with short brown hair in a tiny red sweater" in metin
+    assert [k._yan_adi(x) for x in (mira, "The old Woman, 80, grey hair", "his son Can, 8", "the Zorp, a green blob")] == ["the girl Mira", "the old woman", "his son can", "the zorp"]
+
+
 def test_cinsini_adi_soyleyen_kisi():
     """"A bride of twenty-five": cinsi bilinmeyince iki kişilik cümle hiç yazılmıyordu (29 Aralık)."""
     from otonom_denetci import adindan_cinsi
     for tarif, cins in (("A bride of twenty-five with red curls.", "woman"), ("his mother, a tired nurse.", "woman"), ("An old fisherman with a beard.", "man"), ("A prince of twenty-one.", "man"),
-                        ("A princess of ten with a crown.", ""), ("A ten-year-old prince.", ""), ("A shaman with a drum.", ""), ("A snowman with a carrot nose.", ""), ("A king penguin.", ""), ("A queen bee.", "")):
+                        ("A princess of ten with a crown.", "girl"), ("A ten-year-old prince.", "boy"), ("A shaman with a drum.", ""), ("A snowman with a carrot nose.", ""), ("A king penguin.", ""), ("A queen bee.", "")):
         assert adindan_cinsi(tarif) == cins, tarif
 
 
