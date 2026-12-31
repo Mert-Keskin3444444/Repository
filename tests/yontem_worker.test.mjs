@@ -142,6 +142,7 @@ test("Rastgele'nin gerçek olaylarında aletin ve kişinin görünüşü bilinir
     assert.ok(y.length <= 345 && !y.includes('"'), `${ad}: ${y.length}`);
     assert.doesNotMatch(y, /Bobbie|Pelorus|Owney|Benz|Cliff|Blondin|Cheval|Braille|Laennec|Bentley|Moko|Tama(?!m)|Hoover|Hürkuş|Bikila|Togo|Haçiko|Mestral|Manjhi|Anning|Bombard|Eratosthenes|Ederle|Slocum|Leeuwenhoek|Merian|Nansen|Harrison|Fleming|Chand/, `${ad}: gerçek ad kareye gitmez`);
   }
-  for (const [konu, soz] of [["Siyah kedi okulun sınıfına giriyor", /tekirdir/], ["Kadın doktor kâğıdı rulo yapıp dinliyor", /Doktor otuzlarında/], ["Beyaz köpek istasyonda sahibini bekliyor", /akitadır/], ["Robot kaptan tarladaki tekneyi onarıyor", /Kaptan ellilerinde/], ["Çiftçi kar altında tarlasına gidiyor", /kadife/], ["Balon patlayınca çocuk ağlıyor", /Balon üç/]])
+  for (const [konu, soz] of [["Siyah kedi okulun sınıfına giriyor", /tekirdir/], ["Kadın doktor kâğıdı rulo yapıp dinliyor", /Doktor otuzlarında/], ["Beyaz köpek istasyonda sahibini bekliyor", /akitadır/], ["Robot kaptan tarladaki tekneyi onarıyor", /Kaptan ellilerinde/], ["Çiftçi kar altında tarlasına gidiyor", /kadife/], ["Balon patlayınca çocuk ağlıyor", /Balon üç/],
+    ["İlk otomobilini alan genç", /tel ispitli/], ["Köpeğiyle kızakta kayan çocuk", /ikişerli köpekler/], ["Fosil bulan küçük kız", /bone/], ["Gemi yapan marangoz saatini kaybediyor", /cep saatidir/], ["Ressam ormanda kızıyla kayboluyor", /Tırtıl/], ["Balıkçı yaralı foku kurtarıyor", /akvaryum/], ["Kedi sınıfa giriyor", /tekirdir/]])
     assert.doesNotMatch(yontemBilgisi(konu), soz, konu);
 });

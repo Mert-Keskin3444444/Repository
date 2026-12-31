@@ -6,7 +6,7 @@
  */
 // \p{L} sınıfının ilk derlenmesi 250 kalıpta 300 ms sürüyordu, botun yayını hız sınavında kaldı; yazı zaten küçük harfe çevrilip gelir, Türkçe harfler yeter.
 const HARF = "[a-zâçéğıîöşüû]", tamSoz = (x) => new RegExp(`(?<!${HARF})(?:${x.replaceAll("\\p{L}", HARF)})(?!${HARF})`, "u");
-// Rastgele'nin gerçek olayları (gercek.js): görüntü yazarı yalnız dönemi biliyordu, "üç tekerlekli ilk otomobil"i ön camlı, balonu ateşi sepetinde çizdirebilirdi. Yalnız nesnenin ve kişinin görünüşü yazılır, yeni olay yazılmaz. Elle yazılan aynı konu da alır.
+// Rastgele'nin gerçek olayları (gercek.js): görüntü yazarı yalnız dönemi biliyordu, "üç tekerlekli ilk otomobil"i ön camlı, balonu ateşi sepetinde çizdirebilirdi. Yalnız nesnenin ve kişinin görünüşü yazılır, yeni olay yazılmaz.
 // Kaynaklar: louwmanmuseum.nl (Benz), chateauversailles.fr (balon), whipplemuseum.cam.ac.uk (Leeuwenhoek), en.wikipedia.org/wiki/Jack_(baboon), Vecihi_K-VI, Tama_(cat); vault.si.com (Blondin), gi.alaska.edu (Bentley), history.com (Ederle).
 const GERCEK_ISLER = [
   [["çoban\\s+köpeğ\\p{L}*", "kıta\\p{L}*|yaya"], "siyah|beyaz|kara|gri|sarı|turuncu|kahverengi|robot\\p{L}*|oyuncak\\p{L}*|maket\\p{L}*", "Kahraman iri, uzun tüylü bir çoban köpeğidir: sırtı kızıl kahverengi, göğsü ve boynu beyazdır, rengi her sahnede aynıdır. Yolda yalnızdır; dört ayağı yerde, başı önde yürür, arkasında karda tek sıra pati izi kalır. Sonlara doğru tüyü çamurlu ve keçeleşmiştir, adımı kısalır; evin kapısında kuyruğu kalkar."],
@@ -326,7 +326,8 @@ const KISA = KISA_ISLER.map(derle), GERCEK = GERCEK_ISLER.map(derle), bul = (lis
 /** Konudaki yöntemin gerçekte nasıl durduğu (Türkçe, tek satır); tanınmıyorsa "". */
 export const yontemBilgisi = (konu) => {
   const x = String(konu || "").slice(0, 400).toLocaleLowerCase("tr").trim();
-  return bul(GERCEK, x) || bul(YONTEMLER, x) || (x.split(/\s+/).length <= 12 ? bul(KISA, x) : "");
+  const n = x.split(/\s+/).length; // gerçek olayların konusu on üç sözcük ve uzunu: "İlk otomobilini alan genç" 1888'e taşınmaz
+  return (n >= 11 && bul(GERCEK, x)) || bul(YONTEMLER, x) || (n <= 12 ? bul(KISA, x) : "");
 };
 /** Kod izi için: kural değişince ön hazırlanmış paket yeniden yazılır. */
 export const YONTEM_IZI = [...GERCEK, ...YONTEMLER, ...KISA].map(([a, b, c]) => `${a.join()}${b || ""}${c}`).join();
