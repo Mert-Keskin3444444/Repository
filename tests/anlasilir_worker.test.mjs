@@ -1,7 +1,7 @@
 // Görüntü modeline giden metin tek okumada anlaşılır mı? Örnekler 31 Aralık 09:00 denemesinin (b5t229ac, "Kenan sel sularında") kendi metnidir.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { sapindanTutan, tekKezOlcek, cocukKadraji, cozulenKosum, cuvalBezi, olmayanUcurum, olumsuzsuz, ucOzne, ustundenAlinan, ayagindaki, eldekiDurmaz, kaldirilanYuk, golgeKisi, kendiTasmasi, notsuz, havasizdaAcar, dostaVuran, kendiYani, adsizYavru, aletiElinde, boslukAdi, ustUcuElde, anlasilirSatiri, dogruKat, dusuncesiz, kayipEsya, kayissiz, kucaktaki, kurtarilmayan, olcusuz, renksiz, sadeEsya, sessiz, sozuBitir, suSeviyesi, tavanYukarida, tersineKurtaran, ulasilanEl, vurulanKarede, yerdekineSarilan, yeriDegisen, yerindekiAski } from "../video/telegram/anlasilir.js";
+import { kumesiz, sapindanTutan, tekKezOlcek, cocukKadraji, cozulenKosum, cuvalBezi, olmayanUcurum, olumsuzsuz, ucOzne, ustundenAlinan, ayagindaki, eldekiDurmaz, kaldirilanYuk, golgeKisi, kendiTasmasi, notsuz, havasizdaAcar, dostaVuran, kendiYani, adsizYavru, aletiElinde, boslukAdi, ustUcuElde, anlasilirSatiri, dogruKat, dusuncesiz, kayipEsya, kayissiz, kucaktaki, kurtarilmayan, olcusuz, renksiz, sadeEsya, sessiz, sozuBitir, suSeviyesi, tavanYukarida, tersineKurtaran, ulasilanEl, vurulanKarede, yerdekineSarilan, yeriDegisen, yerindekiAski } from "../video/telegram/anlasilir.js";
 import { hamleCekirdegi, HAMLELER, karisikKonu, YALIN_KONU } from "../video/telegram/konu.js";
 
 const ADAM = "A man in his mid-forties, lean and weathered, dark brown eyes, short graying hair, wearing a faded charcoal work shirt, dark denim trousers and scuffed brown leather work boots";
@@ -461,4 +461,11 @@ test("sokaktaki çukur uçurum diye yazılmaz; figür olarak boşluğa bakan, k�
   assert.equal(f("The ancient stone street of a ruined city. The deep dark abyss lies on the left", "He heaves a beam toward the abyss."), "The ancient stone street of a ruined city. The deep dark pit lies on the left | He heaves a beam toward the pit.");
   for (const [d, x] of [["A narrow street, a shop on the left", "He stares into the void."], ["A quiet office", "He stares into the abyss."]]) assert.equal(f(d, x), `${d} | ${x}`);
   assert.match(f("A mountain road. The dark abyss lies on the left", "He runs beside the abyss."), /gorge/);
+});
+
+test("kamera cümlesi \"grup\" demez, kimin göründüğü sahnede yazılıdır; bir çift eldiven ve yüz odağı kalır", () => {
+  const t = (x) => m(kumesiz(film(x)));
+  assert.equal(t("The goat trots. A medium wide shot, tracking shot, focusing on the group."), "The goat trots. A medium wide shot, tracking shot.");
+  assert.equal(t("They run. Front tracking shot, sharp focus on the trio, eye-level."), "They run. Front tracking shot, eye-level.");
+  for (const x of ["He sews. Close-up shot, focusing on the pair of gloves.", "He walks. Medium shot, focusing on his face.", "The group walks along the road. Wide shot."]) assert.equal(t(x), x);
 });
