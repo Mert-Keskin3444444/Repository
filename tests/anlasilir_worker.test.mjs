@@ -164,6 +164,9 @@ test("sel sularında kurtarılan suya indirilmez; tekneye, sala indirmek ve sels
 test("ses çizilmez: duvarda yankılanan 'crack' düşer, gerçek çatlak kalır; boy ölçüsü rakamla yazılmaz", () => {
   // Denetimin iki cümlesi: sesi çıkaran cümle yarım kalmaz, baştaki "and" düşer.
   assert.equal(m(sessiz(film("He lets out a cry ringing with joy. He runs."))), "He lets out a cry ringing with joy. He runs.");
+  // Yalnız sesi anlatan cümle düşer (140. deneme); ilk cümle, kısa sahne ve ışık veren lamba durur.
+  assert.equal(m(sessiz(film("He strikes the drum with his palm. He smiles. The drum emits a deep, powerful vibration that fills the room. The boy stands beside him."))), "He strikes the drum with his palm. He smiles. The boy stands beside him.");
+  for (const x of ["The bell emits a deep tone. He smiles. He nods. He waits.", "He strikes the drum. The drum emits a deep boom.", "He smiles. He nods. He waits. The lamp emits a soft warm glow."]) assert.equal(m(sessiz(film(x))), x);
   assert.equal(m(sessiz(film("A sharp crack reverberates through the stone walls, and he jumps back."))), "He jumps back.");
   assert.equal(m(sessiz(film("She gives a scream echoing through the hall. She hears a low hum filling the room."))), "She gives a scream echoing through the hall. She hears a low hum filling the room.");
   assert.equal(m(sessiz(film("As he pulls the rope, a loud creak echoes through the tower. Dust falls."))), "He pulls the rope. Dust falls.");
