@@ -2743,6 +2743,29 @@ test("elle yazılan bilinen olay kaynaklı bilgilerle, bilinen çağ doğru gör
   assert.ok(h.includes('"final_adaylari"') && h.includes("hazırcevap") && g.includes("large round white turban"));
 });
 
+test("çok kısa yazılan konu eksiğini tamamlar, iş emri olan konu da işin duruşunu ve kahramanın kimliğini alır", async () => {
+  const yazdir = async (konu, emir) => {
+    const b = kur({ groq: (g) => (g.messages.at(-1).content.includes("Bunu iş emrine çevir") ? emir : paket(3)) });
+    b.env.YAZAR = nesneTaklit(SenaryoYazari, b.env);
+    await b.yaz(`/uret ${konu}`);
+    await b.env.YAZAR.calistir();
+    return ["Şimdi SENİN konun", "Her sahneye aynen eklenen görsel stil", "Bunu iş emrine çevir"].map((x) => b.kayit.groq.map((g) => g.messages.at(-1).content).find((m) => m.includes(x)) || "");
+  };
+  const bos = { kisiler: [], yer: "", olaylar: [], bilgi: [], son: "", ayrinti: [], sozler: [], istemez: [], duygu: "", gorunum: "", baslik: "" };
+  const [h, g, e] = await yazdir("iki adam dövüşüyor", { ...bos, kisiler: [{ ad: "iki adam" }], olaylar: ["İki adam dövüşüyor."], ozet: "İki adam birbiriyle dövüşüyor." });
+  assert.ok(e && h.includes("İŞ EMRİ") && h.includes("Konu kısa yazılmış") && h.includes("aralarında bir kol boyu mesafeyle"));
+  assert.ok(g.includes("aralarında bir kol boyu mesafeyle"));
+  // Kişisi yazılmayan konuda "başkası eklenmez" denmez: olayı yaşayan biri gerekir.
+  const [d] = await yazdir("deprem oluyor evde", { ...bos, olaylar: ["Evde deprem oluyor."], ozet: "Bir evde deprem oluyor." });
+  assert.ok(d.includes("tek bir kahraman ve belirli tek bir yer seç") && !d.includes("Kişiler ve yerler iş emrindekilerdir"));
+  // Yeri ve olayları anlatılan konu tamamlanmaz: hikâye onundur.
+  const [u] = await yazdir("iki adam iskelede dövüşüyor sonra biri suya düşüyor öteki onu kurtarıyor", { ...bos, kisiler: [{ ad: "iki adam" }], yer: "iskele", olaylar: ["İki adam dövüşür.", "Biri suya düşer.", "Öteki onu kurtarır."], ozet: "İki adam iskelede dövüşür, biri suya düşer, öteki onu kurtarır." });
+  assert.ok(!u.includes("Konu kısa yazılmış") && u.includes("Kişiler ve yerler iş emrindekilerdir"));
+  // Bilinen olay iş emrine çevrilmez.
+  const [f, , fe] = await yazdir("İstanbul'un fethi", { ...bos, olaylar: ["x"], ozet: "İstanbul'un fethi anlatılıyor işte." });
+  assert.ok(!fe && f.includes("GERÇEKTEN YAŞANDI") && f.includes("karadan, tepenin üstünden"));
+});
+
 test("Gerçekten Yaşanmış düğmesi beş olay listeler; seçilen olay kendi bilgileriyle yazılır", async () => {
   const b = kur({ groq: () => paket(4) });
   await b.dokun("/uret_tarz yasanmis");
