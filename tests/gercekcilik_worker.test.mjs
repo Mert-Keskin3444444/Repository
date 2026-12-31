@@ -1196,7 +1196,7 @@ test("aynı sahnede kendi işini yapan ikinci kişi ve asıl olay yüz çekimind
   const TILKI = { ad: "the fox", tarif: "a small wild creature with dense orange fur and a bushy tail with a black tip" }, DEDE = { ad: "the elderly man", tarif: "an elderly man in his 70s, thin white hair, pale face, wearing a grey wool cardigan and brown trousers" }, EJDER = { ad: "the dragon", tarif: "a massive creature with teal scales, amber eyes and long leathery wings" };
   const YUZ = "Close-up of the face, 50mm lens", KAMERASIZ = "The dust drifts in the light";
   const orta = (is, ikinci = null, kamera = YUZ) => olc({ ...paket({ dunya: "A narrow stone passage under a pale overcast sky. The tall rock wall stands on the right, the dry bushes lie on the left.", ikinci }), sahneler: ["He walks along the stone passage, dust on his coat", is, "He sits down on a rock, shoulders sinking"].map((x, i) => ({ yer: "", ara: "", seslendirme: paket().sahneler[i].seslendirme, prompt: `${x}. ${i === 1 ? kamera : "Medium wide shot, 50mm lens"}` })) }, "macera", "Yaşlı avcı dar geçitte tilkiyi kurtarır").sahneler[1].prompt;
-  const genis = /Medium wide shot(?:, eye-level, gentle push-in)?(?:, 50mm lens)?\./, ikisi = /Waist-up medium shot(?:, eye-level, gentle push-in)?, both faces in the frame/;
+  const genis = /Medium wide shot(?:, eye-level, gentle push-in)?(?:, 50mm lens)?(?:, him and the [a-z ]+ both whole in the frame|, all of them whole in the frame)?\./, ikisi = /Waist-up medium shot(?:, eye-level, gentle push-in)?, both faces in the frame/;
   for (const k of [YUZ, KAMERASIZ]) {
     assert.match(orta("He approaches the narrow gap, eyes filled with sudden concern. The fox struggles against a thin wire", TILKI, k), genis);
     assert.match(orta("The elderly man pulls him by his arms, eyes wide with effort", DEDE, k), genis);
@@ -1290,4 +1290,6 @@ test("ikinci kişi hayvansa ve iş onunsa kadraj onu ister, tarif yarım kalmaz 
   assert.match(x[1], /the baboon whole in the frame/);
   assert.match(x[2], /him and the baboon both whole in the frame/);
   assert.match(x[0], /he has a weathered face\b/);
+  // İfade tarife yazılınca üç sahnede de aynı yüz donar.
+  assert.doesNotMatch(olc(paket({ karakter: "A man in his late 30s, short dark hair, wearing a navy blue jacket and black rubber boots; his expression is intense and desperate." })).metin, /his expression is intense/);
 });
