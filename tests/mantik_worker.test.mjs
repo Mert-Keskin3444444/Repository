@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
-import { yasliAdam, tekMalzeme, bacakKadraji, dinenHava, ipucuGecKalan, ipucuGorunmeyen, ipucuSatiri, geriGelen, guvertede, hayvanEsyasi, hayvanKadraji, hayvaninAdi, ipliksiz, kamerasiz, kimyasalli, kirilanEsya, kisisiDusen, kisitliKonu, esyaninAdi, devKaldiran, sariliUcan, parcaPlani, sonukLamba, sorulupGorunmeyen, takiliCark, tarzKopyasiz, tekMercek, yatanYer, sayiliCogul, dusmusHali, verilenParca, yananLamba, yanindaOlan, yansiyanIsik, yonsuzDuran } from "../video/telegram/mantik.js";
+import { adiylaAnilan, duzgunTarif, yasliAdam, tekMalzeme, bacakKadraji, dinenHava, ipucuGecKalan, ipucuGorunmeyen, ipucuSatiri, geriGelen, guvertede, hayvanEsyasi, hayvanKadraji, hayvaninAdi, ipliksiz, kamerasiz, kimyasalli, kirilanEsya, kisisiDusen, kisitliKonu, esyaninAdi, devKaldiran, sariliUcan, parcaPlani, sonukLamba, sorulupGorunmeyen, takiliCark, tarzKopyasiz, tekMercek, yatanYer, sayiliCogul, dusmusHali, verilenParca, yananLamba, yanindaOlan, yansiyanIsik, yonsuzDuran } from "../video/telegram/mantik.js";
 
 const KAYNAK = new URL("../video/telegram/cloudflare_worker.js", import.meta.url);
 const kopya = join(tmpdir(), `mantik_worker_${process.pid}.mjs`);
@@ -679,4 +679,27 @@ test("iki adamdan yaşlısı, oğlunun cümlesinde \"the old man\" diye anılır
     ["He looks up at the man beside him.", YASLI],
     ["The daughter hugs the man.", YASLI, { ad: "the daughter", tarif: "a woman in her 30s, dark hair" }],
   ]) assert.equal(yaz(x, k, i), x);
+});
+
+test("özel adıyla anılan kahraman zamire döner; yan kişinin adı, cins ad ve tarifte yazan ad kalır", () => {
+  // 81. yerel senaryo: "Şef kedi Pamuk", tarif adsız bir kedi; görüntü modeli Pamuk'un kim olduğunu bilmez.
+  const KEDI = "A fluffy white Persian cat with bright amber eyes, a silk ribbon tied around his neck", FARE = { ad: "the mouse", tarif: "a tiny brown field mouse" };
+  const yaz = (prompt, { karakter = KEDI, kahraman = "Şef kedi Pamuk ve küçük fare dostu", ikinci = FARE } = {}) => adiylaAnilan({ karakter, ikinci, kurgu: { kahraman }, sahneler: [{ prompt }] }).sahneler[0].prompt;
+  assert.equal(yaz("Pamuk rolls out dough. Pamuk's ears twitch. The mouse smiles at Pamuk as Pamuk slides the pizza. Pamuk and the mouse sit close."), "He rolls out dough. His ears twitch. The mouse smiles at him as he slides the pizza. He and the mouse sit close.");
+  assert.equal(yaz("Elif runs. The dog follows Elif's bag.", { karakter: "A 7-year-old girl, brown hair", kahraman: "Elif ile köpeği" }), "She runs. The dog follows her bag.");
+  for (const [x, ek] of [
+    ["Pamuk rolls out dough.", { karakter: `Pamuk, ${KEDI}` }],
+    ["Ayşe runs. He follows.", { kahraman: "Ali ve Ayşe", ikinci: { ad: "Ayşe", tarif: "a girl" } }],
+    ["The Robot runs. Robot arms swing.", { kahraman: "Robot" }],
+    ["Balıkçı runs. He follows.", { kahraman: "yaşlı balıkçı" }],
+  ]) assert.equal(yaz(x, ek), x);
+});
+
+test("havadaki bulutun yeri dünyada yazmaz, önlüklü kedi dört ayak üstünde durmaz", () => {
+  const d = (dunya) => duzgunTarif({ dunya }).dunya, k = (karakter) => duzgunTarif({ karakter }).karakter;
+  assert.equal(d("A cozy kitchen. The flour cloud lies on the left, the wooden counter stands on the right. Warm light."), "A cozy kitchen. The wooden counter stands on the right. Warm light.");
+  assert.equal(d("The old barn stands on the left, while the thick smoke rests on the right."), "The old barn stands on the left.");
+  for (const x of ["The smoke-filled alley lies on the left, the gate stands on the right.", "The red dust lies on the left, the glass dome stands on the right.", "The lighthouse stands on the left, the sea lies on the right."]) assert.equal(d(x), x);
+  assert.equal(k("A white cat, standing on four paws, wearing a teal apron, no visible clothing on limbs, a ribbon around his neck."), "A white cat, standing upright on his hind legs, wearing a teal apron, a ribbon around his neck.");
+  for (const x of ["A grey wolf, standing on four paws, wearing a red collar.", "A man with no beard, wearing a coat."]) assert.equal(k(x), x);
 });

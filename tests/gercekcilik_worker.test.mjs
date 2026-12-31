@@ -519,6 +519,7 @@ test("koşu kamerası yalnız koşanındır, sahipsiz gölge çizilmez, karın a
   for (const x of ["He opens the small wooden box on the stone pedestal, his expression softening into realization", "He kneels in the deep snow, digging with both hands"]) assert.match(yaz(x, YURUYUS).metin, /whole face, gentle push-in\./, x);
   for (const x of ["He opens the wooden door and steps into the hall", "He opens the umbrella as the crowd surges", "He opens his arms and heads for the finish line", "He sits on the horse, crossing the shallow river", "He sits on the wooden raft, both hands on the pole", "He looks at the folded map, brows tight", "He kneels, then crawls under the beam"]) assert.match(yaz(x, YURUYUS).metin, /moving back in front of him at walking speed/, x);
   assert.match(yaz("He pulls the loaded sled along the ridge, legs driving", { kamera: YURUYUS.kamera.replace("walking", "pulling") }).metin, /in front of him at walking speed/);
+  assert.match(yaz("He rolls out dough on the wooden counter, flour puffing", { kamera: YURUYUS.kamera.replace("walking", "working") }).metin, /showing the whole face, gentle push-in/);
   const GOLGE = `${KAZAR}. A single patch of dark shadow sits in the center`;
   assert.ok(!/shadow/.test(yaz(GOLGE).metin) && !/shadow/.test(yaz(`${KAZAR}. A dark shadow falls across the snowy slope`).metin));
   assert.match(yaz(GOLGE, { ses: "Üzerine düşen dev gölge kimindi, dağcı bilmiyordu!" }).metin, /dark shadow sits in the center/);
@@ -688,6 +689,10 @@ test("kapalı gökten güneş inmez, parçanın boyu eşyaya yazılmaz, görünm
   assert.match(yaz(KENT.replace("Warm natural sunlight filters through the dust.", "Soft even light.")).metin, /pale, overcast grey/);
   assert.match(yaz(KENT.replace("overcast grey.", "overcast grey. Steady rain falls.")).metin, /pale, overcast grey/);
   assert.match(yaz(KENT.replace("heavy with ancient silence", "thick with a blue-gray palette")).metin, /The atmosphere is thick with a blue-gray palette/);
+  // 81. yerel senaryo: durduğu tezgâh eşyanın görünüşü değildir; tezgâh başında çalışanın önünden geri çekilinmez.
+  const sapka = yaz(KENT, { ad: "the party hat", tarif: "a tiny cone-shaped paper hat, bright polka-dotted pattern, sitting upright on the wooden counter" }, "He lifts the party hat, shoulders heaving");
+  assert.match(sapka.metin, /bright polka-dotted pattern\./);
+  assert.doesNotMatch(sapka.metin, /sitting upright/);
   // 79. yerel senaryo: ayakkabı kutusu avuç içi kadar yazılmıştı; oyuncağı öyle kalır.
   assert.match(yaz(KENT, { ad: "the shoebox", tarif: "a rectangular cardboard shoebox, slightly damp at the corners, light tan color, palm-sized" }, "He opens the shoebox, shoulders heaving").metin, /damp at the corners, light tan color\./);
   assert.match(yaz(KENT, { ad: "the baby boots", tarif: "a pair of knitted wool boots, light tan color, slightly damp at the toes, palm-sized" }, "He lifts the baby boots, shoulders heaving").metin, /palm-sized/);
