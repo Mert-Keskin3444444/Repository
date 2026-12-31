@@ -67,3 +67,9 @@ test("buzdaki delik karanlıktır, uzaydaki kara deliktir", () => {
   assert.equal(karaDelik(p, "Uzayda kara deliğe yaklaşan gemi"), p);
   assert.equal(karaDelik({ ...p, sahneler: [{ olay: "Astronot kara deliği izler." }] }, "Son görev").baslik, p.baslik);
 });
+
+test("yarım yazılmış harf tamamlanır, doğru yazılmış söze dokunulmaz; her, at, is yabancı dil değildir", () => {
+  for (const [a, b] of [["yagmurda aglayan kadın", "yağmurda ağlayan kadın"], ["kopeğimi cok özledim", "köpeğimi çok özledim"], ["karisini kaybeden adam her sabah cay demliyor", "karısını kaybeden adam her sabah çay demliyor"], ["yarali at kacti", "yaralı at kaçtı"], ["is yerinde uyuyan adam", "iş yerinde uyuyan adam"], ["gol buzunda kalan kopek", "göl buzunda kalan köpek"], ["gol atan cocuk", "gol atan çocuk"], ["kor adamin ruyasi", "kör adamın rüyası"],
+    ["kor atesin basinda oturan coban", "kor ateşin başında oturan çoban"], ["terk edilmis koy", "terk edilmiş köy"], ["sakin bir koy", "sakin bir koy"], ["hic yaslanmayan kral", "hiç yaşlanmayan kral"], ["duvara yaslanan adam", "duvara yaslanan adam"], ["Omer dedenin saati", "Ömer dedenin saati"], ["hergun ayni bankta oturan adam", "her gün aynı bankta oturan adam"]]) assert.equal(duzgunYaz(a), b, a);
+  for (const x of ["Yaşlı balıkçı sakat martıyı iyileştirir", "Dişini çeken dişçi", "Ciğerini kediye veren kasap", "Kristal kadehi taşıyan garson", "Olumsuz yanıtı bekleyen genç kız", "Ayşe ile Cem'in düğünü", "Küçük Can denizde kaybolur", "Askıya alınan şapka", "Kırık metalin sesini duyan usta", "the last tree on earth", "a man and a dog", "an old man at the lighthouse", "Sıcak çorba", "Çabucak büyüyen fidan", "Kucağında bebeğiyle koşan anne"]) assert.equal(duzgunYaz(x), x, x);
+});
