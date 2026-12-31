@@ -1978,7 +1978,9 @@ KAHVE_PALTOLU = "A man of forty with short grey hair, wearing a brown coat. A qu
         "a hand-sized box", "an arm-long oar", "a man-long boat", "a man-high clock", "a hand-held lamp", "a hand-carved box", "a hand drill", "a voice recorder",
         "a newspaper with a photo of a ship", "a poster of a red racing car", "a statue-like vase")),
     "He knocks on the neighbor's door.", "He reads his father's letter.", "He turns the captain's wheel.", "He sits in the driver's seat.", "He closes the photo album.",
-    "He feeds the baby elephant.", "The guard dog barks at him.", "He takes the baby turtle to the sea."])
+    "He feeds the baby elephant.", "The guard dog barks at him.", "He takes the baby turtle to the sea.",
+    "He stops as the father's button, a small round polished brass button, falls from the mesh onto the sand.", "He puts on his late father's heavy wool coat.",
+    "The grandfather's old fishing net hangs on the wall.", "He opens his grandmother's sewing machine."])
 def test_olcu_sahipli_esya_ve_kisisiz_resim_baskasi_degildir(ozel):
     """Senaryo büyük eşyaya hep "arm-long", "man-high" yazar: o filmlerde kişi ve el sayısı hiç sorulmuyordu."""
     assert not d._baskasi(KAHVE_PALTOLU, ozel)
@@ -1990,7 +1992,7 @@ def test_olcu_sahipli_esya_ve_kisisiz_resim_baskasi_degildir(ozel):
     "He looks at a photo of Emily.", "He studies a portrait of an old sailor.", "He looks at the photo.", "He enters the baker's shop.", "He takes his son's hand.",
     "He hugs his father-in-law.", "He meets a mother-daughter pair.", "The neighbor opens the neighbor's door.", "He looks into the hand mirror.",
     "He hands his father's letter to the clerk.", "He lifts a crying baby.", "A guard sits by the door.", "He opens his son's door and sees him asleep.",
-    "He finds a soldier's helmet."])
+    "He finds a soldier's helmet.", "He wraps his daughter's scarf around her.", "He grips the father's hand.", "He hears his mother's voice."])
 def test_gercekten_baska_biri_olabilen_sahne_yine_sayilir(ozel):
     assert d._baskasi(KAHVE_PALTOLU, ozel)
 
