@@ -819,6 +819,10 @@ def _cins_sorusu(tarif: str) -> list[tuple[str, str | int, bool]]:
 
 # Üç kişilik karede kadın kaptan erkek yüzüyle çizildi, soran yoktu: cins yalnız tek kişilik karede soruluyordu
 KISI_CINSI = "Is the person in the {} a {}?"
+# Çocuğun yetişkin çizildiği yalnız ana görselde soruluyordu; iki ve üç kişilik karede de sorulur. Sekiz filmin yirmi kişisinde (31 Aralık): çocuklar 0,00, yetişkinler
+# en az 0,92. "an old person": yaşlılar en az 0,71 (altmışındaki fırıncı kadın), ötekiler en çok 0,01. "over sixty years old" kırk yaşındakine 0,13'e çıktı, sorulmadı.
+KISI_YETISKIN = "Is the person in the {} an adult?"
+KISI_YASLI = "Is the person in the {} an old person?"
 
 
 def _herkesin_cinsi(ozel: str, *kisiler: str) -> list[tuple[str, str | int, bool]]:
@@ -830,7 +834,10 @@ def _herkesin_cinsi(ozel: str, *kisiler: str) -> list[tuple[str, str | int, bool
         return []
     renk = [{*x.split()[:-1]} - {"dark", "light", "bright", "pale", "deep"} or {x} for x in ust]
     ayri = [x and not any(i != j and r & y for j, y in enumerate(renk)) and not _degisir(x, "ust", ozel) for i, (x, r) in enumerate(zip(ust, renk))]
-    return [("cins", KISI_CINSI.format(x, "woman" if c in ("man", "boy") else "man"), False) for x, a, c in zip(ust, ayri, map(adindan_cinsi, insanlar)) if a and c]
+    return ([("cins", KISI_CINSI.format(x, "woman" if c in ("man", "boy") else "man"), False) for x, a, c in zip(ust, ayri, map(adindan_cinsi, insanlar)) if a and c]
+            + [("cocuk", KISI_YETISKIN.format(x), False) for x, a, t in zip(ust, ayri, insanlar) if a and k.cocuk_mu(t)]
+            + [("yas", KISI_YASLI.format(x), True) if y[0][0] == "yas" else ("orta", KISI_YASLI.format(x), False) for x, a, t in zip(ust, ayri, insanlar)
+               if a and (y := _yas_sorulari(t)) and "older than 50" in y[0][1]])
 
 
 # On bir yaşındaki gazeteci çocuk ana görselde yetişkin çizildi, soran yoktu. "Is this person an adult?" yetişkin çizilen beş çocuğa 0,77-0,95, yaşında
@@ -952,7 +959,7 @@ def _kucaktaki(ozel: str, *kisiler: str) -> list[tuple[str, str | int, bool]]:
     return [("bas", KUCAKTAKI.format(cocuklar[0], hayvan[0].lower()), False)] if hayvan and len(cocuklar) == 1 and _KUCAGA_KALKAN.search(olay) and not _BINIYOR.search(olay) else []
 
 
-# Küçük yüz yakından çizilirken paltonun yaka ucu adamın dudakları arasında bir çöpe döndü (keçi filminin son sahnesi, 31 Aralık): 0,68.
+# Küçük yüz yakından çizilirken paltonun yaka ucu adamın dudakları arasında bir çöpe döndü (keçi filminin son sahnesi, 31 Aralık): 0,68. Sağlam 40 karede en çok 0,32 (pusulasını yüzüne yakın tutup koşan adam), ötekiler en çok 0,15.
 # "Is something sticking out of the mouth of a person?" doğru karelere 0,50'ye kadar verdi, sorulmaz.
 AGIZDAKI = "Is the {} holding something between {} lips?"
 _AGZINDA = re.compile(r"\b(?:mouth\w*|lips?|teeth|tooth|tongue|pipes?|cigar\w*|smok\w*|whistl\w*|flutes?|trumpet\w*|bugle|horns?|harmonica|saxophone|clarinet|oboe|recorder|kazoo|bagpipes?|blow\w*|bit(?:es?|ing|ten)|chew\w*|"
@@ -966,7 +973,7 @@ def _agiz_sorusu(bas: str, ozel: str, *kisiler: str) -> list[tuple[str, str | in
     """Yüzü görünen kişinin ağzında senaryoda olmayan bir çöp mü çıkmış? Ağzıyla iş yapana, yüzü örtülü olana ve çok uzaktakine sorulmaz."""
     if k._kadraj_no(ozel, bas) in (0, k.AYRINTI) or _COK_UZAKTAN.search(ozel) or k._SIRTI_DONUK.search(ozel) or _AGZINDA.search(ozel) or _AGZINDA_TASIR.search(" ".join(kisiler)):
         return []
-    cinsler = [_cinsi(x) for x in kisiler if x and _insan(x) == 1 and not k._YUZ_ORTULU.search(x)]
+    cinsler = [_cinsi(x) for x in kisiler if x and _insan(x) == 1 and not k._YUZ_ORTULU.search(x) and not re.search(r"\b(?:baby|infant|newborn|toddler)\b", x, re.I)]
     return [("bas", AGIZDAKI.format(c, "his" if c in ("man", "boy") else "her"), False) for c in dict.fromkeys(filter(None, cinsler))]
 
 
@@ -1172,7 +1179,7 @@ def _uclu_sorulari(bas: str, ozel: str, ikinci: str, ucuncu: str, ikili: list, o
         return list(dict.fromkeys([x for x in sorular if x[0] not in ("el", "ayak")] + _ikiz_sorulari(hayvan, ozel, f"{bas} {kisi}") + _hayvan_var(bas, ozel, hayvan)))
     cins = [adindan_cinsi(x) for x in uc]
     ayri = all(cins) and len({*cins}) == 3
-    atilan = {"kisi", "el", "ayak", "ters", "kimse", "sizma", "kol", "bacak", "ikiz", "cins"} | (set() if ayri else {"gorunum"})
+    atilan = {"kisi", "el", "ayak", "ters", "kimse", "sizma", "kol", "bacak", "ikiz", "cins", "cocuk", "yas", "orta"} | (set() if ayri else {"gorunum"})
     kalan = [x for x in ikili if x[0] not in atilan] + [x for x in oteki if ayri and x[0] == "gorunum"]
     n = sum(_insan(x) == 1 for x in uc)
     # Üçüncünün adı ve "all three" kahramanla yanındakilerdir, sahneye giren başkası değil
