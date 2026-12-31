@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import base64
 import glob
+import gzip
 import hashlib
 import json
 import os
@@ -21,6 +22,8 @@ DURUM = os.environ.get("MERT_ARSIV_DURUM", "/workspace/queue/arsiv.json")
 PARCA = 20 * 1024 * 1024
 EN_BUYUK = 200 * 1024 * 1024        # daha büyüğü (4K) 1080p60 kopya olarak gider; aslı diskte kalır
 BUTCE_SN = 300
+GUNLUK = os.path.join(os.environ.get("MERT_LOG_DIR", "/workspace/logs"), "otonom_daemon.log")
+GUNLUK_SINIRI = 4_000_000           # harf; aşan günlüğün başı ve sonu kalır
 _vazgecilen: set[str] = set()       # bu açılışta başarısız olanlar: her turda yeniden denenip podu açık tutmasın
 
 
@@ -61,10 +64,58 @@ def adi_degisti(eski: str, yeni: str) -> None:
 def bekleyenler() -> list[str]:
     """Henüz gönderilmemiş bitmiş videolar, en yenisi önce (önceki açılışlardan kalanlar dahil)."""
     giden = _gonderilenler()
-    adaylar = [y for y in glob.glob(os.path.join(CIKTI, "otonom_*60.mp4"))
-               if re.search(r"_(720p|1080p|4k)60\.mp4$", y) and "otonom_chunk_" not in y
+    adaylar = [y for y in [*glob.glob(os.path.join(CIKTI, "otonom_*60.mp4")), *glob.glob(os.path.join(CIKTI, "otonom_*_gunluk.txt.gz"))]
+               if re.search(r"_(720p|1080p|4k)60\.mp4$|_gunluk\.txt\.gz$", y) and "otonom_chunk_" not in y
                and os.path.basename(y) not in giden and y not in _vazgecilen]
     return sorted(adaylar, key=os.path.getmtime, reverse=True)
+
+
+def _gizle(metin: str) -> str:
+    """Ortamdaki anahtarlar günlüğe yazılmaz; bir kütüphanenin hata metnine düşmüşse burada silinir."""
+    for ad, deger in os.environ.items():
+        if re.search(r"KEY|TOKEN|SECRET|PASS|CRED", ad) and len(deger.strip()) >= 8:
+            metin = metin.replace(deger.strip(), "***")
+    return re.sub(r"Bearer\s+\S+|\bya29\.[\w-]+|\b(?:ghp|gho|ghs|hf|rpa)_\w{10,}|github_pat_\w+", "***", metin)
+
+
+def gunluk_birak(jid: str, dosya: str | None = None) -> str | None:
+    """İşin podda yazdığı bütün satırları (denetçinin soruları, süreler, hata metni) arşive bırakır. Poda girilmez, pod kapanınca günlük kaybolur:
+    video hiç çıkmadıysa nedenini yalnız burası söyler."""
+    try:
+        with open(dosya or GUNLUK, encoding="utf-8", errors="replace") as f:
+            metin = f.read()
+        bas = metin.find(f"[daemon] is basladi: #{jid} ")
+        if bas < 0:
+            return None
+        metin = _gizle(metin[bas:])
+        if len(metin) > GUNLUK_SINIRI:
+            metin = f"{metin[:GUNLUK_SINIRI // 4]}\n[...]\n{metin[-3 * GUNLUK_SINIRI // 4:]}"
+        yol = os.path.join(CIKTI, f"otonom_{re.sub(r'[^0-9A-Za-z-]', '', jid)[:20]}_{int(time.time())}_gunluk.txt.gz")
+        with gzip.open(yol + ".tmp", "wt", encoding="utf-8") as f:
+            f.write(metin)
+        os.replace(yol + ".tmp", yol)
+    except OSError as exc:
+        print(f"[arsiv] günlük ayrılamadı: {type(exc).__name__}", flush=True)
+        return None
+    print(f"[arsiv] #{jid} günlüğü ayrıldı", flush=True)
+    return yol
+
+
+def yarim_gunlugu_birak() -> None:
+    """Pod üretimin ortasında kapandıysa o işin günlüğü önceki açılışın dosyasında kalır (start_otonom.sh): o da arşive gider."""
+    onceki = re.sub(r"\.log$", ".onceki.log", GUNLUK)
+    try:
+        with open(onceki, encoding="utf-8", errors="replace") as f:
+            metin = f.read()
+    except OSError:
+        return
+    isler = re.findall(r"^\[daemon\] is basladi: #(\S+) ", metin, re.M)
+    if isler and f"[arsiv] #{isler[-1]} günlüğü ayrıldı" not in metin and gunluk_birak(isler[-1], onceki):
+        try:
+            with open(onceki, "a", encoding="utf-8") as f:      # program yeniden başlarsa ikinci kez gönderilmesin
+                f.write(f"[arsiv] #{isler[-1]} günlüğü ayrıldı\n")
+        except OSError:
+            pass
 
 
 def _kopya(yol: str, bitis: float) -> str:
@@ -82,7 +133,7 @@ def gonder(yol: str, bitis: float) -> None:
     with open(kaynak, "rb") as f:
         sha = hashlib.file_digest(f, "sha256").hexdigest() if hasattr(hashlib, "file_digest") else hashlib.sha256(f.read()).hexdigest()
     boyut = os.path.getsize(kaynak)
-    kimlik = re.sub(r"[^\w-]", "", os.path.basename(yol)[:-4])[:60] + "-" + sha[:8]
+    kimlik = re.sub(r"[^\w-]", "", re.sub(r"\.mp4$|\.txt\.gz$", "", os.path.basename(yol)))[:60] + "-" + sha[:8]
     bilgi = {"ad": os.path.basename(yol), "boyut": boyut, "parca": -(-boyut // PARCA), "sha256": sha,
              "asil_boyut": os.path.getsize(yol), "uretim_zamani": int(os.path.getmtime(yol))}
     try:

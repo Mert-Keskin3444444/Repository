@@ -348,7 +348,7 @@ def eski_ara_dosyalari_sil(klasor: str = "/workspace/outputs", gun: float = 7) -
         try:
             if time.time() - g.stat(follow_symlinks=False).st_mtime < gun * 86400:
                 continue
-            if g.name.startswith("otonom_chunk_") and g.is_file(follow_symlinks=False):
+            if (g.name.startswith("otonom_chunk_") or g.name.endswith("_gunluk.txt.gz")) and g.is_file(follow_symlinks=False):
                 os.remove(g.path)
             # Parca listesi yoksa is ilk parcadan once durmustur; adi bizim is kimligimizse (8 harf) o da artiktir
             elif g.is_dir(follow_symlinks=False) and g.name.startswith("ara_") and (
@@ -750,6 +750,7 @@ def main() -> None:
     if silinen:
         print(f"[daemon] 7 gunden eski {silinen} ara dosya silindi", flush=True)
     otonom_yeniden.temizle()
+    arsiv_gonder.yarim_gunlugu_birak()
     threading.Thread(target=_nabiz_dongusu, daemon=True).start()
     bosta = IDLE_STOP_SEC
     paylasim_gonder.arkada_gonder()         # önceki açılışta yarım kalan kopyalar
@@ -773,6 +774,7 @@ def main() -> None:
                     if not kayit.get("bitti"):
                         kayit["hata"] = f"{type(exc).__name__}: {exc}"[:300]
                         _durum_yaz(durum)
+                arsiv_gonder.gunluk_birak(str(job.get("id", "")))
                 son_is = time.time()
                 continue
             arsiv_gonder.bekleyenleri_gonder()      # kuyruk boş: üretim ve yayın bitti, boşta sayacı bundan etkilenmez
