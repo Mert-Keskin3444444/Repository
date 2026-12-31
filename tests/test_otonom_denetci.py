@@ -1361,6 +1361,26 @@ def test_birden_cok_kisilik_karede_herkesin_cinsi_giysisiyle_sorulur(olay, ikinc
     assert all(d.onarim_metni(_KAPTAN, x, ikinci) == "" for x in s)
 
 
+_COCUK_MU, _YASLI_MI = ("cocuk", d.KISI_YETISKIN, False), ("yas", d.KISI_YASLI, True)
+_ORTA_MI = ("orta", d.KISI_YASLI, False)
+
+
+@pytest.mark.parametrize("bas, ikinci, ucuncu, sorulan", [
+    (_KAPTAN, _OGUL, "", [(_COCUK_MU, "orange vest"), (_ORTA_MI, "navy coat")]), (_KAPTAN, _NINE, "", [(_ORTA_MI, "navy coat"), (_YASLI_MI, "purple cardigan")]),
+    (_KAPTAN, _OGUL, _NINE, [(_COCUK_MU, "orange vest"), (_ORTA_MI, "navy coat"), (_YASLI_MI, "purple cardigan")]),
+    ("A boy of nine with short brown hair, wearing a green wool sweater and grey trousers.", _NINE, "", [(_COCUK_MU, "green sweater"), (_YASLI_MI, "purple cardigan")]),
+    ("A boy of nine with short brown hair, wearing an orange raincoat and grey trousers.", _OGUL, "", []),
+    (_KAPTAN, "the son, a thin boy of sixteen with straight black hair, wearing an orange life vest over a grey hoodie.", "", [(_ORTA_MI, "navy coat")]),
+    (_KAPTAN, "the officer, a tall man of fifty with grey hair, wearing a green jacket and black shoes.", "", [(_ORTA_MI, "navy coat")])])
+def test_birden_cok_kisilik_karede_herkesin_yasi_giysisiyle_sorulur(bas, ikinci, ucuncu, sorulan):
+    """Çocuğun yetişkin, dedenin genç çizildiği yalnız ana görselde soruluyordu. Ötekiyle aynı renkte giyinene ve ellilerindekine sorulmaz."""
+    kim = [re.match(r"the (\w+),", x)[0][:-1] for x in (ikinci, ucuncu) if x]
+    olay = f"{'He' if bas.startswith('A boy') else 'She'} hugs {' and '.join(kim)}. Full-body shot, eye level."
+    s = [x for x in d.sahne_sorulari(f"{bas} {DUNYA}.", olay, ikinci, "", "", ucuncu) if x[0] in ("cocuk", "yas", "orta")]
+    assert s == [(tur, soru.format(x), beklenen) for (tur, soru, beklenen), x in sorulan]
+    assert all(d.onarim_metni(bas, x, ikinci) == "" for x in s)
+
+
 @pytest.mark.parametrize("olay, kalan", [
     ("He stands on the deck, chest heaving as he lifts the anchor.", "He stands on the deck as he lifts the anchor."),
     ("The turtle swims upward, eyes widening as it senses the shark.", "The turtle swims upward."),
