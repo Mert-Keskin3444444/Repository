@@ -1265,6 +1265,7 @@ def test_kahramanin_tuyu_ayrinti_planina_yazilmaz():
     ("A small fox kit with ginger fur.", "The kit lies motionless, but the sand begins to vibrate.", True),
     ("A man in a grey coat.", "He slumps to the floor.", True), ("A man in a grey coat.", "Exhausted, the man collapses face-down.", True),
     ("A man in a grey coat.", "He sleeps, one hand under his cheek.", True),
+    ("A man in a grey coat.", "He collapses on the slick track, clutching his knee in pain.", True), ("A man in a grey coat.", "He falls onto the wet road.", True),
     ("A man in a grey coat.", "He collapses into the chair.", False), ("A man in a grey coat.", "He falls to his knees.", False),
     ("A man in a grey coat.", "He lies to the guard.", False), ("A man in a grey coat.", "The lantern lies on the floor.", False),
     ("A man in a grey coat.", "He falls to the ground, then jumps up and runs.", False), ("A man in a grey coat.", "He slumps against the wall.", False),

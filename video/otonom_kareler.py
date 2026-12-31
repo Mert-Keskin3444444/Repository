@@ -97,7 +97,8 @@ _DURAN = (r"(?:hugs?|embraces?|cradles?|cuddles?|sits?(?!\s+(?:back\s+)?up)|stan
           r"sleeps?|rests?|waits?|listens?|stares?|gazes?|watch(?:es)?|smiles?)\b")
 # Yere yığılan, yatan kahraman: "the whole figure fills most of the height of the frame, in mid-motion" cümlesiyle yedi çizimin yedisinde biri
 # ayakta biri yerde iki tilki çıktı; "exactly one fox kit" yetmedi. Olay en başa alınıp yatan kadraj istenince tek tilki yattı (25 Aralık).
-_YATILAN = r"(?:ground|floor|earth|sand|snow|mud|grass|ice|dirt|deck|pavement|stones?|rocks?|cobblestones|bed|couch|sofa)\b(?!\s+(?:bench|steps?|stairs?|ledge|wall|throne|seat|chair)\b)"
+# "The rival collapses on the slick track": pist listede yoktu, biri ayakta biri yerde iki koşucu çizildi (31 Aralık)
+_YATILAN = r"(?:ground|floor|earth|sand|snow|mud|grass|ice|dirt|deck|pavement|stones?|rocks?|cobblestones|bed|couch|sofa|(?:race)?track|asphalt|concrete|tarmac|road|street|sidewalk|gravel|beach|lawn|field|path|trail)\b(?!\s+(?:bench|steps?|stairs?|ledge|wall|throne|seat|chair)\b)"
 _YATAN = (rf"(?:lies?\b(?!\s+(?:to|about|in\s+(?:wait|ambush))\b)|sleeps?\b|sprawls?\b|faints?\b|passes\s+out\b|curls?\s+up\s+(?:on|beside|next)\b|collapses?\b(?=\s*(?:[.,]|$)|\s+face)|"
           rf"(?:(?:collapses?|crumples?|slumps?|falls?|topples?)\s+(?:on|onto|to|into)\s+(?:(?:the|his|her|its)\s+)?(?:[\w-]+\s+){{0,2}}{_YATILAN}|(?:collapses?|slumps?|falls?|topples?)\s+(?:on|onto)\s+(?:his|her|its)\s+(?:side|back|belly|stomach)\b|(?:falls?|drops?)\s+(?:flat|face[- ]down)\b))")
 _KALKAR = re.compile(r"\b(?:then|before|and|but)\s+(?:\w+ly\s+)?(?:rises?|gets?|stands?|leaps?|jumps?|springs?|scrambles?|crawls?|rolls?|runs?|pushes|slides?|tumbles?|skids?|sinks?)\b|"
@@ -2782,7 +2783,34 @@ def nesne_prompt(tarif: str, son: str) -> str:
 YANDAN_PORTRE = "turned three-quarters to the side so that its whole flank shows, its head turned toward the camera, small in the frame with empty space on both sides, the whole body visible"
 
 
-def ikinci_prompt(tarif: str, son: str) -> str:
+# Yerin adındaki ülke ya da çağ. Yan karakterin portresi düz duvar önünde, filmi bilmeden çiziliyordu: ortaçağ dökümhanesinin keşişi ("a man of forty with a
+# shaved face and short black hair, wearing a black wool habit") kimonolu bir Zen keşişi oldu, ana karedeki ustanın yanında durmadı (31 Aralık provası).
+_YER_KIMLIGI = re.compile(
+    r"\b(?:medieval|ancient|victorian|edwardian|renaissance|colonial|feudal|prehistoric|byzantine|ottoman|roman|viking|"
+    r"(?:\d+(?:th|st|nd|rd)|[a-z]+teenth|twentieth|twelfth|eleventh|tenth)[- ]century|"
+    r"(?:in|of) the (?:eighteen|nineteen|twenty|seventeen|sixteen|fifteen)[- ]\w+s|(?:in|of) (?:the )?1[0-9]\d0s)\b|(?<!^)\b(?!Second|Third|Key)[A-Z][a-z]{3,}")
+_YERIN_ZAMANI = re.compile(r"\s+(?:(?:in|at|on|during)\s+(?:the\s+|an?\s+)?(?:[\w-]+\s+)?(?:morning|afternoon|evening|night|dusk|dawn|noon|sunset|sunrise|midnight|"
+                          r"twilight|daylight|moonlight|day|rain|snow|fog|mist|winter|summer|spring|autumn))\b.*", re.I)
+
+
+def filmin_yeri(bas: str) -> str:
+    """Dünya cümlesindeki yerin adı, ülkesi ya da çağı yazıyorsa: "Interior of a dim 17th-century Ottoman tavern, stone floors ..." ->
+    "a 17th-century Ottoman tavern". Yazmıyorsa boş: "a city street" kişiyi değiştirmez, portrenin düz duvarını sokağa çevirebilir."""
+    m = re.match(r"(?:(?:Inside|Interior of)\s+)?((?:an?|the)\s+[^,;:.]+)", next(iter(_dunya(_cumleler(bas))), ""), re.I)
+    yer = _YERIN_ZAMANI.sub("", re.split(r"\s+(?:with|filled|covered|lined|under|below|beside|behind|where|whose|made|built|surrounded|lit|full)\b", m[1])[0]) if m else ""
+    yer = re.sub(r"\b(?:abandoned|rainy|snowy|busy|crowded|bustling|dim|dark|tiny|small|narrow|large|quiet|frozen|stormy|foggy)\s+", "", yer)
+    if not _YER_KIMLIGI.search(yer) or re.search(r"\s(?:is|are|stands?|lies?|sits?|runs?|holds?|wears?|[a-z]+ing\s+(?:in|on|at|over|through|into|from|toward|the|an?))\b", yer):
+        return ""
+    ilk, kalan = yer.split(maxsplit=1)
+    return f"{'the' if ilk.lower() == 'the' else 'an' if kalan[0] in 'aeiouAEIO' else 'a'} {kalan}"
+
+
+def ikinci_prompt(tarif: str, son: str, yer: str = "") -> str:
+    """yer: filmin_yeri. Yalnız insanın portresine yazılır; hayvanın cinsi zaten adındadır."""
+    from otonom_denetci import _insan
+
+    if yer and _insan(tarif) and not CIZIM.search(son):
+        tarif = f"{tarif.rstrip(' .')}, {'characters' if cogul(tarif) else 'a character'} of a film set in {yer}."
     if (n := cogul(tarif)) and not CIZIM.search(son):
         return f"Full-body group portrait of {tarif} {'The two of them' if n == 2 else 'They'} stand side by side in front of a plain gray wall, everyone visible from head to toe. {son}".strip()
     durus = f"Alone in front of a plain gray wall, {YUZER_DURUS}" if _uzuvsuz(tarif, _YUZER) else "Standing alone in front of a plain gray wall"
@@ -4458,7 +4486,7 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
     kalabalik = [bool(_kalabalik(o, b, t)[0]) for o, b, t in zip(ozel, baslar, ikinciler)]
     tarifler = nesne_ayir(sahneler)[1]
     nesneler = [_bakilan_nesne(t, o) for t, o in zip(asilisiz(tarifler, ozel), ozel)]
-    ek = {t: ("ikinci", ikinci_prompt(t, son)) for t in [*portreler, *ucunculer] if t} | {t: ("nesne", nesne_prompt(t, son)) for t in nesneler if t}
+    ek = {t: ("ikinci", ikinci_prompt(t, son, filmin_yeri(bas))) for t in [*portreler, *ucunculer] if t} | {t: ("nesne", nesne_prompt(t, son)) for t in nesneler if t}
     ana_nesne = next(filter(None, nesneler), "")
     ana_metin = ana_prompt(bas, ozel, son, ana_nesne, "second" if referans else "")
     ana_esya = ana_nesne if ana_nesne and not elde_tasinir(bas, ozel, ana_nesne) else ""
