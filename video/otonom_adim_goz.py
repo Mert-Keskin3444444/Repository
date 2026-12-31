@@ -3,8 +3,9 @@ okunuyordu (otonom_ayak.vuruslar); Cosmos3 ses üretmez, Kandinsky'nin sesi de h
 
 Kişinin eklemleri karelerde izlenir (ViTPose, denetçinin podda zaten duran modeli; otonom_denetci.POZ_MODEL). İki kanıt birlikte aranır:
 beden düzenli aralıkla inip kalkmalı ve ayaklar bu düzenle sıra değiştirmeli. Yürürken ayak, beden en alçaktayken basar; koşarken havadaki
-en yüksek andan hemen sonra. Ölçüm (31 Aralık 2026): koşan adamda modelin sesindeki 12 vuruşun 12'si 0,08 sn içinde, sabit kameralı
-gerçek yürüyüşte ayağın durduğu an 0,06 sn içinde bulundu; duran, boks yapan, halat çeken ve suda duran kişide adım çıkmadı.
+en yüksek andan hemen sonra. Ölçüm (31 Aralık 2026): koşan adamda modelin sesindeki 12 vuruşun 12'si, sabit kameralı beş gerçek yürüyüşte
+ayağın durduğu 26 an bulundu; fark ortalama 0,03, en çok 0,12 sn (ayakların en açık olduğu kareyi de katmak farkı büyüttü). Duran, boks
+yapan, halat çeken ve suda duran kişide adım çıkmadı.
 
   python otonom_adim_goz.py --is is.json --sonuc sonuc.npz      # is: {"klipler": [...]}; sonuc: klip başına [kare, 17 eklem, (x, y, güven)]
 """
