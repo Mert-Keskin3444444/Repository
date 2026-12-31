@@ -683,6 +683,44 @@ def yatan_kalir(metin: str) -> str:
     return " ||| ".join(cikti) if any("still lies" in x for x in cikti) else metin
 
 
+# "clutching the white daisy carefully in his right hand" diyen sahnenin ardından buharın içinden koştuğu sahnede papatya hiç anılmadı, üçüncüde yine elindeydi (192. deneme,
+# 31 Aralık): aradaki karede eli boş çizilir. Eşya sonra yine geliyorsa ve arada elini isteyen başka işi yoksa hâlâ elindedir.
+_ANA_ESYA = re.compile(r"^Key object:\s*(?P<ad>(?:the|a|an|his|her|its)\s+[^,.!?|]{2,40}),", re.I)
+_ELINDE = re.compile(r"\b(?:clutch(?:es|ing)|hold(?:s|ing)|grip(?:s|ping)|grasp(?:s|ing)|carr(?:ies|ying)|clasp(?:s|ing))\s+(?P<ad>(?:the|a|an|his|her|its)\s+[^.!?;|]{2,40}?)\s+(?:(?:\w+ly|tight|close)\s+)?"
+                     r"in\s+(?P<o>his|her)\s+(?P<el>(?:(?:right|left)\s+)?(?:hand|fist)|hands)\b(?!\s+(?:and|over)\b)", re.I)
+_ELI_DOLU = re.compile(r"\b(?:both\s+(?:hands|arms)|hands?|palms?|fingers?|fists?|arms|climb|crawl|swim|swam|haul|pull|push|lift|dig|row|paddl|play|reach|grab|grip|grasp|open|touch|wip|tie|untie|cup|hold|carr|catch|throw|"
+                       r"tear|cut|hammer|sew|writ|paint|draw|pour|knock|hug|embrac|drop|plac|put|lay|lower|hang|give|gave|hand|hid|steer|driv|rid|kneel)(?:s|es|ing|e)?\b", re.I)
+
+
+_BIRAKIR = re.compile(r"\b(?:drop|plac|put|set|lay|throw|toss|giv|hand|offer|leav|los|slip|slid|releas|let|fall|pick|find|found|spot|discover|stoop|pocket|tuck)(?:s|es|ing|ping|ting)?\b", re.I)
+
+
+def elinde_kalir(metin: str) -> str:
+    """Elinde taşıdığı ana eşya aradaki sahnede anılmamışsa orada da elindedir: "He bursts through the steam." -> "He bursts through the steam. He still holds the white daisy in his right hand."."""
+    if "Key object:" not in metin or metin.count("|||") < 2:
+        return metin
+    sahneler = [re.split(r"(?<=[.!?])\s+", x.strip()) for x in metin.split("|||")]
+    ortak = set.intersection(*map(set, sahneler))
+    elinde, cikti, degisti = None, [], False
+    for i, c in enumerate(sahneler):
+        olay = [j for j, x in enumerate(c) if x not in ortak and not re.match(r"(?:Second|Third) character:|Key object:", x)]
+        esya = next((m for x in c if (m := _ANA_ESYA.match(x))), None)
+        tutar = next((m for j in olay if (m := _ELINDE.search(c[j])) and esya and m["ad"].lower().split()[-1] == esya["ad"].lower().split()[-1]), None)
+        kendi = [j for j in olay if re.match(r"(?:he|she)\b", c[j], re.I)]
+        soz = " ".join(c[j] for j in olay)
+        if tutar and not any(_BIRAKIR.search(c[j].replace(tutar[0], "")) for j in kendi):
+            elinde = (esya.string, esya["ad"], tutar["o"].lower(), tutar["el"].lower())
+        elif elinde and not esya and kendi and kendi[0] == olay[0] and not re.search(rf"\b{re.escape(elinde[1].split()[-1])}s?\b", soz, re.I) and not _BASKA_ZAMAN.search(soz) and not any(
+                _ELI_DOLU.search(c[j]) for j in kendi) and (sonra := next((x for x in sahneler[i + 1:] if elinde[0] in x), None)) and not any(
+                    re.match(r"(?:he|she)\b", x, re.I) and re.search(r"\b(?:picks?|finds?|spots?|discovers?|stoops?)\b", x, re.I) for x in sonra):
+            c = [*c[:olay[0]], elinde[0], c[olay[0]], f"{'She' if elinde[2] == 'her' else 'He'} still holds {elinde[1]} in {elinde[2]} {elinde[3]}.", *c[olay[0] + 1:]]
+            degisti = True
+        else:
+            elinde = None
+        cikti.append(" ".join(c))
+    return " ||| ".join(cikti) if degisti else metin
+
+
 # "The man lies on the stone" (Diyojen provası, 31 Aralık): iki erkekli sahnede kahramanın kısa adı yalnız "the man" olunca ihtiyarla komutan yer değiştirdi. Sahnede aynı cinsten
 # ikinci biri varsa kahraman yaşıyla anılır: "A man in his late 60s" -> "An old man in his late 60s".
 _YASLA_ANILAN = re.compile(r"((?:^|\|\|\|)\s*)A\s+(man|woman)(?=\s+in\s+(?:his|her)\s+(?:(?:early|mid|late)[\s-]+)?(?:(?P<genc>twenties|20s)|(?P<yasli>sixties|seventies|eighties|nineties|[6-9]0s))\b)", re.I)
@@ -705,6 +743,6 @@ def cizilir(metin: str) -> str:
     """Sahne metni, modelin yanlış çizdiği sözler düzeltilmiş: su halkası, hayvanın izi, genç kişiyi yaşlandıran sözler, montun altı, alt giysinin rengi, kuru havuz,
     gömlek yakası, sönük fener, tarifteki noktalı virgül, ışıkta uçuşan toz, iki kişinin yakın çekimi, kundaktaki bebeğin giysisi, ayakkabı ve rengi, hayvanın
     boynuzu ve boynundaki çan, tarife geçen renk notu, kucağa alınan çocuğun hayvanı tutan eli, çeşmenin önünde diz çöken, ağır bir şeyi iten, noktalı boy ölçüsü, "wearing" yazmayan giysi sıralaması,
-    yattığı yerden kalkmayan kahraman, yaşıyla anılan kahraman."""
-    metin = kundakli(sonuk_lamba(gomlek_yakasi(kuru_cukur(tozsuz(iki_yuz(virgullu(renk_notu(boynuzlu(takili_esya(havadaki_el(havuz_disinda(agir_is(yatan_kalir(yasiyla_anilan(giyen(tam_boy(metin)))))))))))))))))
+    yattığı yerden kalkmayan, elindeki eşyayı bırakmayan kahraman, yaşıyla anılan kahraman."""
+    metin = kundakli(sonuk_lamba(gomlek_yakasi(kuru_cukur(tozsuz(iki_yuz(virgullu(renk_notu(boynuzlu(takili_esya(havadaki_el(havuz_disinda(agir_is(yatan_kalir(elinde_kalir(yasiyla_anilan(giyen(tam_boy(metin))))))))))))))))))
     return koyu_gri(ayak_renkli(ayakkabili(pantolonlu(genc_yuz(hayvan_izi(su_halkasi(metin)))))))

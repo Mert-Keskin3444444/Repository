@@ -11,7 +11,7 @@ sys.path[:0] = [str(KOK / "video"), str(KOK / "video/runpod")]
 
 import otonom_kareler as k  # noqa: E402
 import otonom_uretim as u  # noqa: E402
-from otonom_netlik import (agir_is, ayak_renkli, ayakkabili, boynuzlu, dokmeden, DERIN, cizilir, genc_yuz, giyen, havadaki_el, havuz_disinda, hayvan_izi, iki_yuz, koyu_gri, netlestir, pantolonlu, renk_notu,  # noqa: E402
+from otonom_netlik import (agir_is, ayak_renkli, ayakkabili, boynuzlu, dokmeden, DERIN, cizilir, elinde_kalir, genc_yuz, giyen, havadaki_el, havuz_disinda, hayvan_izi, iki_yuz, koyu_gri, netlestir, pantolonlu, renk_notu,  # noqa: E402
                            su_halkasi, takili_esya, tam_boy, tozsuz, virgullu, yasiyla_anilan, yatan_kalir)
 
 BULANIK = re.compile(r"shallow|blur|bokeh|out[- ]of[- ]focus|soft[- ]focus|tilt[- ]shift|rack focus", re.I)
@@ -631,3 +631,19 @@ def test_ayni_cinsten_iki_kiside_kahraman_yasiyla_anilir(ilk, ikinci, yeni):
 def test_bedene_sarili_bez_giysidir_beden_sozu_onune_gecer():
     assert giyen("A man in his 60s with a long gray beard, bare feet and a single worn brown cloth around his body; weathered skin. A square.") == \
         "A man in his 60s with a long gray beard, bare feet, weathered skin, wearing a single worn brown cloth around his body. A square."
+
+
+def test_eldeki_ana_esya_aradaki_sahnede_de_eldedir():
+    """192. deneme (31 Aralık): sağ elindeki papatya buharın içinden koştuğu sahnede anılmadı, üçüncüde yine elindeydi."""
+    papatya = "Key object: the white daisy, a small white daisy with a bright yellow center. "
+    bas = "A 10-year-old boy with dark hair, wearing a grey wool coat. "
+    kosar, uzatir = f"{bas}{papatya}He runs through the mud, clutching the white daisy carefully in his right hand.", f"{bas}{papatya}He extends the white daisy toward the passenger."
+
+    def orta(x, ilk=kosar, son=uzatir):
+        return elinde_kalir(" ||| ".join([ilk, bas + x, son])).split(" ||| ")[1]
+    assert orta("He bursts through the steam. Dust rises.") == f"{bas}{papatya}He bursts through the steam. He still holds the white daisy in his right hand. Dust rises."
+    for x in ("He climbs the ladder.", "He covers his face with both hands.", "The train stops. He looks up.", "He smells the daisy.", "Elsewhere, in a dark hall. He walks."):
+        assert "still holds" not in orta(x)
+    assert "still holds" not in orta("He walks on.", ilk=kosar + " He drops it into the mud.")
+    assert "still holds" not in orta("He walks on.", son=f"{bas}{papatya}He finds the white daisy on the rails.")
+    assert "still holds" not in orta("He walks on.", son=f"{bas}He sits down.")
