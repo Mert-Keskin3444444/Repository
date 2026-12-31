@@ -40,5 +40,25 @@
   "lisans": "CC0-1.0",
   "kaynak_url": "https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx",
   "ad": "rubberduck / bfh1_rock_breaking_01, bfh1_rock_falling_05, bfh1_rock_falling_08 + dishes_03 (https://opengameart.org/content/100-cc0-sfx)"
+ },
+ {
+  "dosya": "odun.opus",
+  "tur": "odun",
+  "vurus": [0.03, 0.48, 0.93, 1.38, 1.83, 2.28, 2.73],
+  "lisans": "PDM-1.0",
+  "kaynak_url": "https://archive.org/details/aporee_47547_54025",
+  "ad": "Sněžné, Vysočina - chopping wood in the shed (yedi ayrı balta vuruşu)",
+  "yukleyen": "martinpufin",
+  "beyan": "licenseurl: http://creativecommons.org/publicdomain/mark/1.0/ ; kaydeden, radio aporee yükleme formunda kendi kaydı için \"PUBLIC DOMAIN\" seçti (https://aporee.org/maps/info/)"
+ },
+ {
+  "dosya": "ors.opus",
+  "tur": "ors",
+  "vurus": [0.03, 0.5, 0.97, 1.44, 1.91, 2.38],
+  "lisans": "PDM-1.0",
+  "kaynak_url": "https://archive.org/details/aporee_33686_38756",
+  "ad": "Mid-Town Belvedere, Baltimore - Metal Forging (altı ayrı örs vuruşu, 400 Hz altı kesik)",
+  "yukleyen": "adoyle",
+  "beyan": "licenseurl: http://creativecommons.org/publicdomain/mark/1.0/ ; kaydeden, radio aporee yükleme formunda kendi kaydı için \"PUBLIC DOMAIN\" seçti (https://aporee.org/maps/info/)"
  }
 ]

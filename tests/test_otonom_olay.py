@@ -184,7 +184,7 @@ def test_kirilma_mikste_kesmenin_ustunde(tmp_path):
 
 def test_kayitlar():
     kat = olay._katalog()
-    assert {k["dosya"] for k in kat} == {f.name for f in olay.DIZIN.glob("*.opus")} and {k["tur"] for k in kat} == {*olay._OLAY, "seramik"}
+    assert {k["dosya"] for k in kat} == {f.name for f in olay.DIZIN.glob("*.opus")} and {k["tur"] for k in kat} == {*olay._OLAY, *olay._VURULAN, "seramik"}
     assert sum(f.stat().st_size for f in olay.DIZIN.iterdir()) < 1.5e5
     for k in kat:
         assert k["lisans"] == "CC0-1.0" or k["yukleyen"] and "publicdomain" in k["beyan"]      # docs/ses_kutuphanesi.md
@@ -192,8 +192,9 @@ def test_kayitlar():
         en = np.sqrt(np.convolve(x ** 2, np.ones(2400) / 2400, "valid").max())
         assert abs(20 * np.log10(en / olay.KAYIT_RMS)) < 1 and np.abs(x).max() < 0.95
         assert np.abs(x[:10]).max() < 0.03 and np.abs(x[-10:]).max() < 0.03                    # sessiz başlar ve biter
-        v = int(k["vurus"] * SR)
-        assert np.abs(x[v:v + 4800]).max() > 0.6 * np.abs(x).max()                             # vuruş yazılan yerde
+        for t in k["vurus"] if isinstance(k["vurus"], list) else [k["vurus"]]:
+            v = int(t * SR)
+            assert np.abs(x[v:v + 4800]).max() > (0.4 if isinstance(k["vurus"], list) else 0.6) * np.abs(x).max()      # vuruş yazılan yerde
 
 
 def test_iz_vurusu_ana_koyar_ve_sozun_altinda_kisar():
@@ -227,3 +228,84 @@ def test_miks(klip, tmp_path):
     assert np.abs(x[6 * SR:] - k * y[6 * SR:]).max() < 0.02 < np.abs(x[SR:3 * SR] - k * y[SR:3 * SR]).max()
     Path(klip + ".ses.wav").write_bytes(b"bozuk")                   # bozuk ses videoyu düşürmez
     assert "olay sesi atlandı" in oa.miks_yaz([], yer, "korku", [5.0], b, 1, p, [klip, klip])
+
+
+@pytest.mark.parametrize("eylem,beklenen", [
+    ("He swings the axe upward, muscles straining, as he strikes the wooden beam.", "odun"),
+    ("He chops the firewood.", "odun"),
+    ("She swings the hatchet at the log.", "odun"),
+    ("He strikes the glowing blade with the hammer.", "ors"),
+    ("He hammers the red-hot steel on the anvil.", "ors"),
+    ("The smith brings the hammer down on the anvil.", "ors"),
+    ("He swings the sledgehammer into the stone wall.", None),          # taş, çivi, zil: kaydı yok
+    ("He hammers the nail into the plank.", None),
+    ("He strikes the bell with the hammer.", None),
+    ("He chops vegetables.", None),
+    ("He pounds on a heavy wooden door.", None),                        # yumruk, balta değil
+    ("He swings the axe into the frozen log.", None),
+    ("He almost strikes the wooden beam with the axe.", None),
+    ("He swings the axe and the beam breaks.", None),                   # sonucu yazılan vuruş bir kez olur
+    ("He strikes the wooden beam with the axe. He is deep underwater, the seabed below.", None),
+    ("He lifts the axe. He strikes the wooden beam with the axe.", None),       # klip ilk cümlenin işini gösterir
+])
+def test_vurulan_malzeme(eylem, beklenen):
+    assert olay.olaylar([prompt("He stands still."), prompt(eylem), prompt("He looks up.")])[1] == beklenen
+
+
+INEN = (0.9, 1.9, 2.8, 3.9)
+
+
+@pytest.fixture(scope="module")
+def vuran(tmp_path_factory):
+    """5 sn'lik görüntü: desenli bir levha dört kez hızla iner ve aniden durur, arada yavaşça kalkar."""
+    desen = np.random.default_rng(3).integers(0, 255, (16, 8), np.uint8).repeat(10, 0).repeat(10, 1)
+    kare = np.full((120, 320, 224), 90, np.uint8)
+    for i in range(120):
+        kalan = min((v - i / 24 for v in INEN if v > i / 24), default=9)
+        gecen = min((i / 24 - v for v in INEN if v <= i / 24), default=9)
+        y = int(150 - (450 * kalan if kalan < 0.2 else min(90, max(0, 100 * (gecen - 0.25)))))
+        kare[i, y:y + 160, 70:150] = desen
+    yol = str(tmp_path_factory.mktemp("vuran") / "p.mp4")
+    subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "gray", "-s", "224x320", "-r", "24", "-i", "-", "-pix_fmt", "yuv420p", yol],
+                   input=kare.tobytes(), check=True)
+    return yol
+
+
+def test_ust_uste_vuruslar():
+    assert np.abs(np.array(olay.vuruslar(vurus_sesi([(t, 0.2) for t in INEN]), SR)) - INEN).max() < 0.03
+    assert len(olay.vuruslar(vurus_sesi([(0.9, 0.2), (1.9, 0.15), (2.8, 0.1), (3.9, 0.02)]), SR)) == 3     # sonuncusu ötekilere göre çok hafif: çıtırtı
+    assert olay.vuruslar(vurus_sesi([(1.7, 0.2)]), SR) == [] == olay.vuruslar(vurus_sesi([]), SR)            # bir kez: savrulup kalan balta
+    assert olay.vuruslar(np.zeros(SR, np.float32), SR) == [] == olay.vuruslar(np.zeros(10, np.float32), SR)
+
+
+def test_soz_ust_uste_vurus_sayilmaz():
+    for yol in sorted((KOK / "video/anlaticilar").glob("*.wav")):
+        assert olay.vuruslar(mk.oku(str(yol))[:5 * SR], SR) == [], yol.name
+
+
+def test_balta_goruntuyle_kilitlenirse_duyulur(vuran, klip, tmp_path):
+    p = [prompt("He stands still."), prompt("He swings the axe as he strikes the wooden beam.")]
+    ses_yaz(vuran + ".ses.wav", vurus_sesi([(t - 0.05, 0.2) for t in INEN]))
+    bulunan, ozet = olay.plan(p, [vuran, vuran], 1.1, 5.0, OKU)
+    assert ozet == "2. sahne odun 4 vuruş kilit 1.00" and {t for _, t in bulunan} == {"odun"}
+    assert np.abs(np.array([a for a, _ in bulunan]) - (np.array(INEN) - 0.05 + 5) * 1.1).max() < 0.04
+    a, b, yer = str(tmp_path / "a.wav"), str(tmp_path / "b.wav"), oa.Yerlesim([], 1.0, 1.0, 0.0, 10.0)
+    assert "olay sesi: 2. sahne odun 4 vuruş" in oa.miks_yaz([], yer, "korku", [5.0], a, 1, p, [vuran, vuran], muzik_duzeyi="yok")
+    x = mk.oku(a)
+    en = lambda s, e: float(np.abs(x[int(s * SR):int(e * SR)]).max())       # noqa: E731
+    assert all(en(5 + t - 0.1, 5 + t + 0.1) > 4 * en(5 + t + 0.45, 5 + t + 0.7) for t in INEN)
+    ses_yaz(vuran + ".ses.wav", vurus_sesi([(t, 0.2) for t in (0.4, 1.4, 2.35, 3.4, 4.5)]))        # ses, balta kalkarken vuruyor
+    assert olay.plan(p, [vuran, vuran], 1.0, 5.0, OKU)[0] == []
+    ses_yaz(klip + ".ses.wav", vurus_sesi([(1.7, 0.2)]))                                            # bir kez savrulan balta: 31 Aralık, b5t229ac
+    assert olay.plan(p, [klip, klip], 1.0, 5.0, OKU) == ([], "2. sahne odun yok (üst üste vuruş yok)")
+    Path(klip + ".ses.wav").unlink()
+    assert "olay" not in oa.miks_yaz([], yer, "korku", [5.0], b, 1, [prompt("He strikes the bell with the hammer.")] * 2, [vuran, vuran], muzik_duzeyi="yok")
+
+
+def test_iz_art_arda_ayni_vurusu_calmaz():
+    x = olay.iz(np.zeros(6 * SR, np.float32), [(1.0, "odun"), (2.0, "odun"), (3.0, "odun"), (5.9, "odun")], SR, mk.oku)[:, 0]
+    a, b, c = (x[int((t - 0.03) * SR):int((t + 0.4) * SR)] for t in (1.0, 2.0, 3.0))
+    assert min(np.abs(v).max() for v in (a, b, c)) > 0.02
+    for u, v in ((a, b), (b, c)):
+        assert np.abs(np.correlate(u, v[2400:-2400], "valid")).max() < 0.6 * np.linalg.norm(u) * np.linalg.norm(v)
+    assert np.abs(x[int(1.5 * SR):int(1.9 * SR)]).max() < 1e-3          # her vuruş kendi sonunda biter, sonraki vuruş ardına takılmaz

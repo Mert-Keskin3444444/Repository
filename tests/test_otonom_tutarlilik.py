@@ -4021,3 +4021,93 @@ def test_robot_yan_karakterden_insan_yuzu_istenmez():
     assert metin.startswith("One boy and one small six-wheeled robot act in this shot. ") and f"{rover} It is built exactly as in that image" in metin and "Same face, hair" not in metin
     for insan in ("the Mira, 5-year-old girl with a toy robot.", "the engineer, a robot engineer in a blue coat.", "the dog, a small white terrier.", ""):
         assert not k.makine_mi(insan) and not k.insan_ve_hayvan(adam, {}, insan)
+
+
+# On bir konunun metin provası (31 Aralık)
+PIGLET = "the piglet, a small pink piglet with a black spot on its back."
+AVCI = "the hunter, a bearded man of fifty, wearing a brown fur coat."
+KURT = "A grey wolf with a torn left ear and yellow eyes. A frozen lake. Second character: " + AVCI + " "
+
+
+def test_olculmemis_hayvandan_insan_yuzu_ve_giysisi_istenmez():
+    assert k._ikinci_hayvan(PIGLET, "") == {"ad": "piglet", "ortu": ""}
+    assert not any(k._ikinci_hayvan(x, "") for x in ("the monkey, a toy monkey.", "the robot, a small robot.", "the boy, a boy of six."))
+    assert k.makine_mi("the monkey, a toy monkey.") and not any(map(k.makine_mi, ("the girl, a doll-like girl of six.", "the monkey, a small brown monkey.", "the man, a toy maker of sixty.")))
+    assert k._ikinci_hayvan("the monkey, a small brown monkey.", "Pixar style 3D animation.") == {}
+
+
+@pytest.mark.parametrize("olay, kadraj", [
+    ("The hunter kneels and opens the trap with both hands. A medium shot from the side.", "A medium wide shot from the knees up from the side."),
+    ("The hunter kneels and opens the trap with both hands. A close-up shot.", "A close-up shot."),
+    ("The hunter hugs the wolf. A medium shot from the side.", "A medium shot from the side."),                   # sarılan ikili bel planına sığar
+    ("The hunter kneels and opens the trap. A medium close-up shot.", "A medium close-up shot.")])
+def test_hayvana_yardim_eden_kisinin_elleri_kadrajda_kalir(olay, kadraj):
+    assert k.ikinci_ayir([KURT + olay])[0][0].endswith(kadraj)
+
+
+def test_ortusu_yazilmayan_hayvanin_cumlesi_yarim_kalmaz():
+    for x in (k.IKINCI_HAYVAN, k.KISA_IKINCI_HAYVAN, k.UCUNCU_HAYVAN, k.KISA_UCUNCU_HAYVAN):
+        m = k._ortusuz(x.format(tarif="{tarif}", ad="piglet", ortu=""))
+        assert "covered in" not in m and "{tarif}" in m and " ," not in m and " ;" not in m
+
+
+def test_insan_kahramanin_bel_plani_degismez():
+    m = "A man of forty, wearing a red coat. A field. Second character: the dog, a white terrier. He feeds the dog. A medium shot."
+    assert k.ikinci_ayir([m])[0][0].endswith("A medium shot.")
+
+
+def test_bebek_ayakta_durmaz():
+    p = k.ikinci_prompt("the baby, a 6-month-old baby wrapped in a yellow blanket.", "Real film frame.")
+    assert "Standing" not in p and "Lying alone on its back" in p
+    assert "Standing alone" in k.ikinci_prompt("the toddler, a two-year-old toddler in a red coat.", "Real film frame.")
+
+
+DUELLO_RAKIBI = "the rival, a tall man of thirty with long white hair, wearing a black kimono and a red scarf."
+
+
+@pytest.mark.parametrize("bas, yan, olay, yalniz", [
+    ("A samurai of forty with a black topknot, wearing a blue kimono.", DUELLO_RAKIBI, "The rival kneels in the snow and he lowers the sword.", False),
+    ("A man of forty, wearing a blue kimono.", DUELLO_RAKIBI, "The rival falls, but he catches the sword.", False),
+    ("A woman of forty, wearing a blue kimono.", DUELLO_RAKIBI, "The rival kneels in the snow and he lowers his head.", True),            # rakip erkek, kahraman kadın
+    ("A man of forty, wearing a blue kimono.", DUELLO_RAKIBI, "The rival kneels in the snow and lowers his head.", True)])
+def test_baglactan_sonraki_yeni_ozne_kahramandir(bas, yan, olay, yalniz):
+    assert k.ikincinin_isi(bas, olay + " A medium shot.", yan) == yalniz
+
+
+GOL_BALIKCISI = "An old fisherman of seventy with a white beard, wearing a navy sweater. A small rowing boat on a calm lake. "
+TORUNU = "the grandson, a 9-year-old boy with short brown hair, wearing an orange life vest."
+
+
+@pytest.mark.parametrize("olay, birlikte", [
+    ("They lift a big silver fish out of the water together and laugh. A close-up shot.", True), ("Their hands pull the rod up. A close-up shot.", True),
+    ("Key object: the rod, a bamboo fishing rod. They pull the rod up. A wide shot.", True),
+    ("He lifts a big silver fish out of the water. A close-up shot.", False), ("The wolves circle the boat. They howl. A wide shot.", False)])
+def test_ikisi_birlikte_olan_sahne_yan_kisiyi_unutmaz(olay, birlikte):
+    s = [f"{GOL_BALIKCISI}Second character: {TORUNU} He hands the rod to his grandson. A medium shot.", GOL_BALIKCISI + olay]
+    assert k.ikinci_ayir(s)[1] == [TORUNU, TORUNU if birlikte else ""]
+
+
+def test_ikisi_kim_belli_degilse_yan_kisi_eklenmez():
+    s = [f"{GOL_BALIKCISI}Second character: {TORUNU} He hands the rod to his grandson. A medium shot.", f"{GOL_BALIKCISI}Second character: {DUELLO_RAKIBI} The rival waves. A medium shot.", f"{GOL_BALIKCISI}They laugh. A wide shot."]
+    assert k.ikinci_ayir(s)[1][2] == ""
+    ikiz = "Two twin sisters of eight, wearing green overalls. A farmyard. "
+    s = [f"{ikiz}Second character: {PIGLET} They chase the piglet. A wide shot.", f"{ikiz}They laugh. A wide shot."]
+    assert k.ikinci_ayir(s)[1][1] == ""
+
+
+@pytest.mark.parametrize("kahraman, genis", [
+    ("A huge grey elephant with a broken left tusk.", True), ("A tall silver robot with one round blue eye and long thin arms.", True), ("A tiny fairy with transparent wings.", False)])
+def test_fil_ve_robotla_insan_dizden_yukari_cizilir(kahraman, genis):
+    s = f"{kahraman} An attic. Second character: {TORUNU} The grandson winds the music box. A medium shot, static camera."
+    assert k.ikinci_ayir([s])[0][0].endswith("A medium wide shot from the knees up, static camera." if genis else "A medium shot, static camera.")
+
+
+def test_beden_sifati_sacin_onune_yazilmaz():
+    m = k.sahne_promptu("A samurai of forty, stocky, black topknot, wearing a dark blue kimono. A snowy grove.", "The samurai faces the rival. A wide shot.", "Film look.", k.KIMLIK, DUELLO_RAKIBI)
+    assert "with black topknot in a dark blue kimono" in m and "stocky, black topknot in" not in m
+
+
+def test_hayvanli_sahnede_yuzun_insan_oldugu_soruyla_sorulur():
+    """Aşağıdaki bulucu sözü ("a human face.") sorunun adını ezmişti."""
+    assert k.INSAN_MI.endswith("?") and not k.INSAN_YUZU.endswith("?")
+    assert '("insan", INSAN_MI, True)' in Path(k.__file__).read_text(encoding="utf-8")
