@@ -69,6 +69,17 @@ def _olcer():
 ONE_BAGLI = set("ve veya ya ama fakat ancak çünkü oysa eğer sanki bir bu şu o her hiç en çok daha pek tam son ilk iki üç tek ne hangi bütün tüm".split())
 ARDA_BAGLI = set("de da ki mi mı mu mü ile için gibi kadar göre diye bile ise doğru karşı rağmen beri sonra önce üzere değil var yok".split())
 
+# Adını bekleyen sıfat: "ISLAK | PİSTTE", "BOŞ | SANDALIYLA". Yüklem de olabildikleri için cezası bağlı sözcüklerden azdır ("yolu dar değil").
+SIFAT = set("küçük küçücük büyük kocaman yaşlı genç dar geniş ağır hafif eski yeni kırık kopuk yırtık yıkık çatlak dev devasa vahşi kuru sıcak soğuk ıslak donmuş "
+            "boş ölümcül karanlık aydınlık minik minicik incecik garip tuhaf gizli derin yüksek alçak paslı güçlü beyaz siyah kırmızı mavi yeşil sarı altın gümüş "
+            "demir ahşap taş antik kutsal korkunç parlak keskin uzun kısa ince kalın sert yavru yabancı asıl öbür diğer başka aynı imkansız imkânsız pahalı sıradan basit "
+            "yalnız sadık yaralı kayıp unlu tozlu çamurlu yanan yarı yokuş sadece birkaç üçüncü birinci ikinci on beş altı yedi sekiz dokuz yüz bin".split())
+# Önündeki adla tek anlam kuran yardımcı fiil: "inşa EDİYORDU", "sönmek üzere OLAN", "terk ETTİ", "mahsur KALAN"
+YARDIMCI = re.compile(r"(?:ol(?:an|up|arak|du(?!kça)\w*|mak\w*|mu[şs]\w*|acak\w*|uyor\w*)|ed(?:en|er|ip|erek|ecek\w*|iyor\w*)|et(?:ti|mek|mi[şs])\w*|kalan|kaldı|kalmış\w*)$")
+# Yan cümleyi bitiren fiil: "uyurken", "bırakıp", "koşarak", "donmadan", "çözülünce", "durmazsa", "koyduklarında". Yazı burada bölünür, ortasında kalmaz.
+YAN_CUMLE = re.compile(r"(?!(?:yelken|garip|sahip|takip|rakip|galip|katip|hatip|nasip|tertip|kayıp|kulüp|mektup|düşünce|yeterince|boyunca|olarak|bursa|gerek|gereken|tarak|grup)$)"
+                       r"\w+(?:\w\wken|[^\Waeıioöuü][ıiuü]p|[ae]r[ae]k|m[ae]d[ae]n|[ıiuü]nc[ae]|(?:[aeıiuü]r|m[ae]z?)s[ae]|[dt][ıiuü][ğk]\w*nd[ae])$")
+
 # Öteki dillerde satır sonunda kalmayanlar: tanımlık, edat, bağlaç, yardımcı fiil
 YABANCI_ONE_BAGLI = {"en": set("a an the and or but nor so if as at by for from in into of on onto to with without over under than that this these those my your his her its "
               "our their no every each some any is are was were be been has have had do does did will would could should can may might must not i he she it we they who".split()),
@@ -97,10 +108,14 @@ def _kopar(once: str, sonra: str, dil: str = "tr") -> float:
         return 0
     if dil != "tr":
         return 4 if re.sub(r"\W", "", once).lower() in YABANCI_ONE_BAGLI[dil] else .8
-    x = _yalin(once)
-    if x in ONE_BAGLI or _yalin(sonra) in ARDA_BAGLI:
+    x, y = _yalin(once), _yalin(sonra)
+    if x in ONE_BAGLI or y in ARDA_BAGLI:
         return 4
-    return .3 if x in ARDA_BAGLI else 1.7 if len(x) > 3 and TAMLAYAN.search(x) else .8
+    if YARDIMCI.match(y):
+        return 2.6
+    if YAN_CUMLE.match(x) or x in ARDA_BAGLI:
+        return .3
+    return 2.6 if x in SIFAT else 1.7 if len(x) > 3 and TAMLAYAN.search(x) else .8
 
 
 def satir_bol(kelimeler: list[str], boy: int, en: float, buyume: float, dil: str = "tr") -> tuple[int, int]:
@@ -123,8 +138,9 @@ def _cumle_bol(c: list, en_cok: int, dar, dil: str = "tr") -> list[list]:
     küçültmek gerektirmez (yazının boyu gruptan gruba değişmesin)."""
     def kusur(i: int, j: int) -> float:
         g, n = c[i:j], j - i
-        x = .6 * (en_cok - n) + (2.5 if n == 1 and en_cok > 1 and len(c) > 1 else 0)
-        x += 2.5 * sum(w[2][-1:] in ",;:" for w in g[:-1])                  # yan cümle grubun ortasında bitiyor
+        x = .6 * (en_cok - n) + (2.5 if j < len(c) or len(_yalin(g[0][2])) < 5 else 2.0) * (n == 1 < min(en_cok, len(c)))         # sondaki uzun fiil tek başına durabilir
+        # yan cümle grubun ortasında bitiyor: virgülle ("çökerken, defineciler") ya da virgülsüz ("çıkarırken herkes")
+        x += sum(2.5 if a[2][-1:] in ",;:" else 1.5 if dil == "tr" and YAN_CUMLE.match(_yalin(a[2])) and _yalin(b[2]) not in ARDA_BAGLI else 0 for a, b in zip(g, g[1:]))
         x += 2.5 if n > 1 and dar(g) else 0
         if j < len(c):
             x += _kopar(g[-1][2], c[j][2], dil) + (1.5 if c[j][0] - g[0][0] < .45 else 0)     # okunmadan geçer

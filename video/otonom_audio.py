@@ -43,20 +43,24 @@ CHATTERBOX_PY = "/workspace/envs/tts/bin/python"
 # ("için" içindeki "cin", "dair" içindeki "ai" sayılmaz).
 _RUH_IPUCU = {
     "korku": r"kork(?!ulu[kğ])|cinayet|karanl[ıi][kğ]|hayalet|mezar|k[aâ]bus|lanet|cin(?:ler|i|in)?\b|gizem|deh[sş]et|gerilim|[uü]rk[uü]t|horror|haunted|ghost|eerie|creepy",
-    "huzun": r"h[uü]z[uü]n|ayr[ıi]l[ıi]k|veda(?!t)|yaln[ıi]z|[oö]zle[md]|g[oö]zya[sş]|a[gğ]la[dmry]|yas\b|kaybett|sad\b|lonely|grief|farewell|tears",
+    "huzun": r"h[uü]z[uü]n|ayr[ıi]l[ıi]k|veda(?!t)|yaln[ıi]z|[oö]zle[md]|g[oö]zya[sş]|a[gğ]la(?:[dmy]|rken|rsa)|a[gğ]l[ıi]yor|yas\b|kaybett|sad\b|lonely|grief|farewell|tears",
     "eglence": r"komik|e[gğ]lence|ne[sş]eli|mizah|[sş]aka\b|[sş]akac|funny|playful|comedy|cheerful",
     "belgesel": r"uzay|galaksi|y[ıi]ld[ıi]z|evren|gezegen|astronot|siber|robot|gelece[kğ]|bilim|tarih[iît]|imparator|antik|belgesel|space|galaxy|planet|astronaut|cyberpunk|futuristic|nebula|documentary|ancient",
-    "huzur": r"huzur|dingin|sakin(?!e\b)|meditasyon|rahatla|nefes al|serene|peaceful|calm\b|tranquil|meditat",
-    "macera": r"macera|sava[sş]|kovala|ka[cç][ıi][sş]|patlama|yar[ıi][sş]|kahraman|ejderha|adventure|battle|chase|explosion|epic\b|warrior",
+    "huzur": r"huzur|dingin|sakin(?!e\b)|meditasyon|rahatla|nefes al(?!d|m)|serene|peaceful|calm\b|tranquil|meditat",
+    "macera": r"macera|sava[sş]|kovala|ka[cç][ıi][sş]|patlama|yar[ıi]ş|yaris(?:ma|c|t)|kahraman|ejderha|adventure|battle|chase|explosion|epic\b|warrior",
     "masal": r"masal|peri\b|periler|minik|tav[sş]an|[cç]ocuk|prenses|pixar|[cç]izgi film|fairy|storybook|cartoon|bunny",
 }
 # Kişi adı duygu değildir: "Yıldız Hanım", "Savaş Bey", "Evren'in" (cins ad kesme işareti almaz).
 _AD_DEGIL = r"(?!\w*(?:['’]|\s+(?:bey|han[ıi]m)\b))"
+# Filmde kimin olduğunu, nerede ve hangi ışıkta geçtiğini söyleyen sözler duygusunu söylemez: macera filmindeki çocuk filmi masal, antik kent belgesel,
+# karanlık kuyu korku yapmaz. Yalnız kısa metinde sayılırlar.
+_ZAYIF = re.compile(r"minik|tav[sş]an|[cç]ocuk|bunny|antik|ancient|tarih[iît]|robot|kahraman|sava[sş]|warrior|karanl|korkun[cç]|calm", re.I)
+KISA_METIN = 12         # bu kadar sözcükte tek ipucu tonu belirler; uzun anlatımda en az iki tane gerekir
 # Telegram'daki görsel tarz anahtarlarının duygusu (listede olmayanlar konuşmaz).
 _TARZ_RUHU = {
     "korku": "korku", "duygu": "huzun", "pixar": "masal", "fener": "masal", "mini": "masal", "viral": "eglence", "doga": "belgesel",
     "bilimkurgu": "belgesel", "tarih": "belgesel", "mitoloji": "macera", "fantastik": "macera", "asmr": "huzur", "noir": "korku", "seksen": "huzun",
-    **dict.fromkeys(("western", "kiyamet", "neon", "cizgiroman"), "macera"), **dict.fromkeys(("baski", "lowpoly", "kum"), "huzur"),
+    **dict.fromkeys(("macera", "western", "kiyamet", "neon", "neoncizgi", "cizgiroman"), "macera"), **dict.fromkeys(("baski", "lowpoly", "kum"), "huzur"),
     **dict.fromkeys(("kil", "kece", "ahsap", "izometrik", "suluboya", "kagit", "golge", "minyatur", "origami", "nakis", "tebesir"), "masal"),
     **dict.fromkeys(("cizgi", "retro", "popart", "tugla", "balon", "piksel", "pikselfilm", "gameboy", "kup"), "eglence"),
 }
@@ -101,11 +105,17 @@ RUHLAR = {
 }
 
 
-def _ipucu(metin: str) -> str | None:
-    t = (metin or "").replace("İ", "i").replace("I", "ı").lower() + " " + (metin or "").lower()
-    puan = {r: len(re.findall(r"\b(?:" + d + ")" + _AD_DEGIL, t)) for r, d in _RUH_IPUCU.items()}
+def _ipucu(metin: str, siki: bool = False) -> str | None:
+    """Metnin sözlerinden okunan ton. siki: ton başka yerden de biliniyor (seçilen tarz); uzun metinde tek söz onu değiştirmez."""
+    metin = " ".join(dict.fromkeys(re.split(r"(?<=[.!?])\s+", (metin or "").replace("İ", "i"))))          # her sahnede yinelenen tarif bir kez sayılır
+    siki, puan = siki and len(metin.split()) > KISA_METIN, dict.fromkeys(_RUH_IPUCU, 0)
+    for r, d in _RUH_IPUCU.items():
+        desen = re.compile(r"\b(?:" + d + ")" + _AD_DEGIL)
+        # Türkçe ve İngilizce küçük harf ayrıdır (KARANLIK, INSIDE); aynı söz iki okumada iki kez sayılmaz
+        bulunan = {m.start(): m[0] for t in (metin.lower(), metin.replace("I", "ı").lower()) for m in desen.finditer(t)}
+        puan[r] = sum(not (siki and _ZAYIF.match(b)) for b in bulunan.values())
     en = max(puan, key=puan.get)
-    return en if puan[en] else None
+    return en if puan[en] >= (2 if siki else 1) else None
 
 
 def ruh_bul(soz: str, prompt: str = "", anlatici: str = "", tarz: str = "") -> str:
@@ -113,7 +123,7 @@ def ruh_bul(soz: str, prompt: str = "", anlatici: str = "", tarz: str = "") -> s
     secim = os.environ.get("MERT_ANLATICI", "").strip() or anlatici
     if secim in RUHLAR:
         return secim
-    return _ipucu(soz) or _TARZ_RUHU.get(tarz) or _ipucu(prompt) or "sinematik"
+    return _ipucu(soz, bool(tarz)) or _TARZ_RUHU.get(tarz) or _ipucu(prompt, True) or "sinematik"
 
 
 # Birinci ağızdan sözün kanıtı: "ben" ya da birinci tekil çekim ("bekliyorum", "kaçtım", "yakmak zorundayım"). Sert ünsüzden sonra -tım, ötekilerden
