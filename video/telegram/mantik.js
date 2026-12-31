@@ -425,12 +425,12 @@ export function yanindaOlan(olay, yanlar) {
 // "İki avcı, ellerindeki boş tüfeklerle tilkiyi takip eder", ipucu "Avcıların elindeki boş ve paslı av tüfekleri", oysa ilk sahnenin prompt'unda tüfek yok
 // (31 Aralık): final, izleyicinin hiç görmediği bir eşyaya dayanır. Yalnız İngilizcesi belli eşyalara bakılır; ipucu da o sahnenin olayı da adını söylemelidir.
 const IPUCU_ESYASI = [
-  ["tüfe[kğ]", "rifle", "guns?|shotguns?|muskets?"], ["atkı|fular", "scarf", "scarves|shawl|cloth"], ["şapka|kasket", "hat", "caps?|beret|beanie"], ["oyunca[kğ]|bez bebe[kğ]", "toy", "dolls?|teddy|puppet|figurine"],
-  ["fotoğraf", "photograph", "photos?|pictures?|portraits?|camera"], ["tasma", "collar", "leash|harness"], ["mektu[pb]", "letter", "envelopes?|papers?|notes?"], ["kolye|madalyon", "necklace", "pendants?|lockets?|medallions?|amulets?"],
-  ["yüzü[kğ](?!oyun)", "ring", "band"], ["pusula", "compass", "compasses"], ["harita", "map", "parchment|scroll"], ["defter", "notebook", "books?|diary|journal"], ["kita[pb]", "book", "notebook|volume|tome"], ["madalya(?!on)", "medal", "medals"],
-  ["fener", "lantern", "lamps?|flashlight|torch|lights?|lighthouse"], ["künye", "tag", "tags"], ["eldiven", "glove", "mittens?"], ["bıça[kğ]|hançer", "knife", "knives|daggers?|blades?"], ["baston", "cane", "sticks?|staff"],
+  ["tüfe[kğ]", "rifle", "guns?|shotguns?|muskets?"], ["atkı|fular", "scarf", "scarves|shawl|cloth"], ["şapka|kasket", "hat", "caps?|beret|beanie"], ["oyunca[kğ]|bez bebe[kğ]", "toy", "dolls?|teddy|puppet|figurine|model"],
+  ["fotoğraf", "photograph", "photos?|pictures?|portraits?|camera"], ["tasma", "collar", "leash|harness"], ["mektu[pb]", "letter", "envelopes?|papers?|notes?"], ["kolye|madalyon", "necklace", "pendants?|lockets?|medallions?|amulets?|chain"],
+  ["yüzü[kğ](?!oyun)", "ring", "band"], ["pusula", "compass", "compasses"], ["harita", "map", "parchment|scroll"], ["defter", "notebook", "books?|diary|journal"], ["kita[pb](?!e)", "book", "notebook|volume|tome"], ["madalya(?!on)", "medal", "medals"],
+  ["fener", "lantern", "lamps?|flashlight|torch|lighthouse"], ["künye", "tag", "tags"], ["eldiven", "glove", "mittens?"], ["bıça[kğ]|hançer", "knife", "knives|daggers?|blades?"], ["baston", "cane", "sticks?|staff"],
   ["düdü[kğ]", "whistle", "whistles"], ["gözlü[kğ]", "glasses", "goggles|spectacles"], ["rozet", "badge", "pins?|brooch"], ["mendil", "handkerchief", "kerchief|cloth"], ["matara", "canteen", "flask|bottle"], ["bilet", "ticket", "slip|paper"],
-  ["(?:cep|kol|köstekli) saat", "watch", "watches|clocks?"], ["anahtar", "key", "keychain|keyring|wrench|spanner"], ["zil(?!iyon)|çan(?!a[kğ]|ta|kır)", "bell", "bells"], ["kutu(?!p|r)", "box", "boxes|case|crate|chest|package|container"], ["ayakkabı", "shoe", "boots?|sneakers|slippers|sandals"],
+  ["(?:cep|kol|köstekli) saat", "watch", "watches|clocks?"], ["anahtar", "key", "keychain|keyring|keyhole|wrench|spanner"], ["zil(?!iyon)|çan(?!a[kğ]|ta|kır)", "bell", "\\w*bells?"], ["kutu(?!p|r)", "box", "\\w*box(?:es)?|case|crate|(?<!(?:his|her|its|their)\\s)chest|package|container"], ["ayakkabı", "shoe", "boots?|sneakers|slippers|sandals"],
 ].map(([tr, ad, benzeri]) => [new RegExp(`(?<!\\p{L})(?:${tr})(?![cç][ıiuü])(?!\\p{L}*\\s+ses)`, "u"), new RegExp(`\\b(?:${ad}s?|${benzeri})\\b`, "i"), ad]);
 // Aranan, kaybolan, hatırlanan eşya o sahnede yoktur; çan sesi de görünmez.
 const ORADA_YOK = /(?<!\p{L})(?:kayb|kayıp|ara(?:r|yan|yıp|maya|dığı)|unut|yok(?!uş|sul)|hatırla|hayal|düşün|rüya)/u;

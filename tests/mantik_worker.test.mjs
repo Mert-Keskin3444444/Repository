@@ -553,9 +553,11 @@ test("finalin dayandığı ipucu eşyası olayda yazıyorsa karede de görünür
   for (const [ipucu, olay, gorunen, filmde] of [
     [TUFEK, KOSU, `${KOSAR} The rusty rifle hangs on his back.`], [TUFEK, "Avcılar tilkiyi kucaklar.", KOSAR], ["Kovanın içindeki kanat çırpışları", KOSU, KOSAR], [undefined, undefined, KOSAR],
     ["Oyuncakçının eski önlüğü", "Yaşlı oyuncakçı kapıya koşar.", KOSAR], ["Çanaktaki kırık taş", "Kadın çanağı taşır.", KOSAR], ["Kutup yıldızı", "Kaptan kutup yıldızına bakar.", KOSAR], ["Uzaktan gelen çan sesi", "Çoban çan sesini duyar.", KOSAR],
-    ["Kızın kaybettiği mektup", "Kız kayıp mektubu arar.", KOSAR], ["Yere düşen yüzü koyun adam", "Adam yüzükoyun yatar.", KOSAR], ["Kayadaki deniz feneri", "Kaptan fenere doğru kürek çeker.", "He rows toward the lighthouse."],
+    ["Kızın kaybettiği mektup", "Kız kayıp mektubu arar.", KOSAR], ["Yere düşen yüzü koyun adam", "Adam yüzükoyun yatar.", KOSAR], ["Mezardaki kırık kitabe", "Arkeolog kitabeyi siler.", KOSAR], ["Kapının anahtar deliği", "Kız anahtar deliğinden bakar.", "She peers through the keyhole."], ["Kapıdaki posta kutusu", "Kadın posta kutusuna uzanır.", "She reaches for the mailbox."], ["Kayadaki deniz feneri", "Kaptan fenere doğru kürek çeker.", "He rows toward the lighthouse."],
     ["Ağa sıkışmış fotoğraf", "Balıkçı fotoğrafı fark eder.", "He pulls the needle. Close-up of the face, 50mm lens.", "He lifts the old photograph."],
   ]) assert.equal(ipucuGorunmeyen(ipucu, olay, gorunen, "", filmde), "", olay);
+  assert.equal(ipucuGorunmeyen("Duvardaki eski fener", "Madenci feneri yere bırakır.", `${KOSAR} Soft light hits his chest.`), "the lantern");
+  assert.equal(ipucuGorunmeyen("Dedesinin tahta kutusu", "Çocuk kutuyu göğsüne bastırır.", "He runs, arms against his chest."), "the box");
   assert.equal(ipucuGorunmeyen("Yoksul kızın kolyesi", "Yoksul kız kolyesini sıkar.", KOSAR), "the necklace");
   // Görüntü yazarı baştan uyarılır; yine unutursa o sahne düzeltmeye gider.
   assert.match(ipucuSatiri(TUFEK, [KOSU, "Tüfeklerini yere fırlatırlar.", "Tilkiyi çekerler."]), /^İpucu eşyası \(rifle\) 1\. ve 2\. sahnenin olayında geçiyor/);
