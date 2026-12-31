@@ -1,7 +1,7 @@
 // Görüntü modeline giden metin tek okumada anlaşılır mı? Örnekler 31 Aralık 09:00 denemesinin (b5t229ac, "Kenan sel sularında") kendi metnidir.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ustundenAlinan, ayagindaki, eldekiDurmaz, kaldirilanYuk, golgeKisi, kendiTasmasi, notsuz, havasizdaAcar, dostaVuran, kendiYani, adsizYavru, aletiElinde, boslukAdi, ustUcuElde, anlasilirSatiri, dogruKat, dusuncesiz, kayipEsya, kayissiz, kucaktaki, kurtarilmayan, olcusuz, renksiz, sadeEsya, sessiz, sozuBitir, suSeviyesi, tavanYukarida, tersineKurtaran, ulasilanEl, vurulanKarede, yerdekineSarilan, yeriDegisen, yerindekiAski } from "../video/telegram/anlasilir.js";
+import { olumsuzsuz, ucOzne, ustundenAlinan, ayagindaki, eldekiDurmaz, kaldirilanYuk, golgeKisi, kendiTasmasi, notsuz, havasizdaAcar, dostaVuran, kendiYani, adsizYavru, aletiElinde, boslukAdi, ustUcuElde, anlasilirSatiri, dogruKat, dusuncesiz, kayipEsya, kayissiz, kucaktaki, kurtarilmayan, olcusuz, renksiz, sadeEsya, sessiz, sozuBitir, suSeviyesi, tavanYukarida, tersineKurtaran, ulasilanEl, vurulanKarede, yerdekineSarilan, yeriDegisen, yerindekiAski } from "../video/telegram/anlasilir.js";
 import { hamleCekirdegi, HAMLELER, karisikKonu, YALIN_KONU } from "../video/telegram/konu.js";
 
 const ADAM = "A man in his mid-forties, lean and weathered, dark brown eyes, short graying hair, wearing a faded charcoal work shirt, dark denim trousers and scuffed brown leather work boots";
@@ -395,4 +395,15 @@ test("tilkinin üstüne örtülen palto kahramanın üstünden çıkmıştır, k
   assert.equal(a("He covers the boy with his coat.", K, { ikinci: { ad: "the boy", tarif: "a boy in a blue coat" } }), "He covers the boy with his coat.");
   assert.equal(a("He covers the fox with his coat.", "A man in a grey shirt and boots"), "He covers the fox with his coat.");
   assert.equal(a("It covers the nest with its cape.", "A red fox wearing a small green cape"), "It covers the nest with its cape.");
+});
+
+test("görüntü modelinin okumadığı olumsuz hava sözü düşer, yer sözü ve hikâyenin olumsuzu kalır; üç özne virgülle sayılır", () => {
+  const d = (dunya) => olumsuzsuz(film("He walks.", { dunya })).dunya;
+  for (const [x, y] of [
+    ["The air is clear with no dust or wind visible.", "The air is clear."], ["Midday with a pale blue sky, clear air with no dust, warm sunlight.", "Midday with a pale blue sky, clear air, warm sunlight."],
+    ["Clear pale blue sky, no clouds, dry dusty air.", "Clear pale blue sky, dry dusty air."], ["A desert. There is no wind. Sand lies flat.", "A desert. Sand lies flat."],
+  ]) assert.equal(d(x), y);
+  for (const x of ["A field with no trees, only grass.", "No smoke rises from the chimney.", "He finds no rain in the barrel.", "An empty street with no cars.", "There is no way out."]) assert.equal(d(x), x);
+  assert.equal(m(ucOzne(film("He and the first boy and the second boy pull the sack."))), "He, the first boy and the second boy pull the sack.");
+  for (const x of ["He and the first boy pull the sack.", "He and the dog and the cat run."]) assert.equal(m(ucOzne(film(x))), x);
 });

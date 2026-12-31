@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
-import { degisenHal, esyaDurusu, isiKarisan, tekHayvanAdi, bosunaIceri, tekElden, direksiyonda, surusSatiri, yanOzelAdi, finaliKoru, buharsizNefes, elindekiNesne, adiylaAnilan, duzgunTarif, yasliAdam, tekMalzeme, bacakKadraji, dinenHava, ipucuGecKalan, ipucuGorunmeyen, ipucuSatiri, geriGelen, guvertede, hayvanEsyasi, hayvanKadraji, hayvaninAdi, ipliksiz, kamerasiz, kimyasalli, kirilanEsya, kisisiDusen, kisitliKonu, esyaninAdi, devKaldiran, sariliUcan, parcaPlani, sonukLamba, sorulupGorunmeyen, takiliCark, tarzKopyasiz, tekMercek, yatanYer, sayiliCogul, dusmusHali, verilenParca, yananLamba, yanindaOlan, yansiyanIsik, yonsuzDuran } from "../video/telegram/mantik.js";
+import { aletiGorunmeyen, degisenHal, esyaDurusu, isiKarisan, tekHayvanAdi, bosunaIceri, tekElden, direksiyonda, surusSatiri, yanOzelAdi, finaliKoru, buharsizNefes, elindekiNesne, adiylaAnilan, duzgunTarif, yasliAdam, tekMalzeme, bacakKadraji, dinenHava, ipucuGecKalan, ipucuGorunmeyen, ipucuSatiri, geriGelen, guvertede, hayvanEsyasi, hayvanKadraji, hayvaninAdi, ipliksiz, kamerasiz, kimyasalli, kirilanEsya, kisisiDusen, kisitliKonu, esyaninAdi, devKaldiran, sariliUcan, parcaPlani, sonukLamba, sorulupGorunmeyen, takiliCark, tarzKopyasiz, tekMercek, yatanYer, sayiliCogul, dusmusHali, verilenParca, yananLamba, yanindaOlan, yansiyanIsik, yonsuzDuran } from "../video/telegram/mantik.js";
 import { karisikKonu, sartliIsler } from "../video/telegram/konu.js";
 
 const KAYNAK = new URL("../video/telegram/cloudflare_worker.js", import.meta.url);
@@ -325,6 +325,10 @@ test("yerdeki köpek bel üstü çekimde görünmez: çekim dize iner; kucaktaki
   assert.equal(yaz("The cat, a small ginger tabby with soft fur, approaches him. The cat drags the empty food bowl across the tiles. Waist-up medium shot."), "The cat, a small ginger tabby with soft fur, approaches him. The cat drags the empty food bowl across the tiles. Medium wide shot."); // denetim, 82. senaryo
   assert.equal(yaz("The puppy shakes the water from its coat. Waist-up medium shot."), "The puppy shakes the water from its coat. Medium wide shot.");
   assert.equal(yaz("The dog wags its tail on the dry padding. A waist-up medium tracking shot."), "The dog wags its tail on the dry padding. A medium wide tracking shot.");
+  // 111. deneme: karede oturan araba kahramanı oturtmaz; ayakta duranın yanındaki tilki de yerdedir (73).
+  assert.equal(yaz("He exhales deeply. The handcart sits in the center, the little brother stands beside him, the dog sits near them. A waist-up medium shot."), "He exhales deeply. The handcart sits in the center, the little brother stands beside him, the dog sits near them. A medium wide shot.");
+  assert.equal(yaz("He stands beside the small fox, shoulders low. Waist-up medium shot."), "He stands beside the small fox, shoulders low. Medium wide shot.");
+  for (const x of ["The second hunter sits on the stone, the dog sits near them. Waist-up medium shot.", "He stands beside the dog's empty bed. Waist-up medium shot."]) assert.equal(yaz(x), x);
   // Bütün bedenle yapılan işin yanında yerde hayvan varsa yüz çekimi de dize iner (98. deneme); duran, bakan kahramanın yüzü ve işin yakını kalır.
   assert.equal(yaz("He pushes against the stone with his entire weight. The dog trots toward the crack. Close-up of the face, handheld shot."), "He pushes against the stone with his entire weight. The dog trots toward the crack. Medium wide shot, handheld shot.");
   assert.equal(yaz("Soaked, he pulls a sack over the chest. The dog shivers beside him. A close-up of the face, handheld shot."), "Soaked, he pulls a sack over the chest. The dog shivers beside him. A medium wide shot, handheld shot.");
@@ -941,4 +945,16 @@ test("olayın değiştirdiği hâl dünyada kalmaz: onarılan tank, açılan san
   for (const x of [["The closed iron gate stands on the right", "He pushes the gate.", "He tries to open the gate."], ["The closed iron gate stands on the right", "He runs.", { yer: "Inside the old tower", prompt: "The gate of the tower opens." }], ["The burning house stands on the right", "She runs to the house.", "She carries the boy away from the house."],
     ["The broken bridge lies on the left", "He runs.", "The bridge sways."], ["The gate stands on the right", "He runs.", "The gate opens."]]) assert.deepEqual(f(...x), [x[0], ...x.slice(1).map((y) => y.prompt || y)], x[0]);
   assert.deepEqual(degisenHal({}), {});
+});
+
+test("olayda aletle yapılan iş prompt'ta aletsiz kalmaz: iğnesiz dikiş, bastonsuz yürüyüş söylenir; başka söz, yakın plan ve evin merdiveni kusur değildir", () => {
+  for (const [olay, prompt, alet] of [
+    ["Yorgun balıkçı yırtık ağın düğümlerini titizlikle iğneyle birleştirir.", "He hunches over the rocks, pulling a tangled net toward his chest.", "the needle"],
+    ["Yaşlı piyanist bastonuyla karlı meydanda yürür.", "He walks across the snowy square.", "the cane"],
+    ["Küreğiyle karı kenara atar.", "He clears the snow.", "the shovel"], ["Çocuk paslı bir sopa ile topa vurur.", "He strikes the ball.", "the stick"], ["Bileziği çekiçle çakar.", "He strikes the bracelet.", "the hammer"],
+  ]) assert.equal(aletiGorunmeyen(olay, prompt), alet, olay);
+  for (const [olay, prompt, dunya] of [
+    ["Bileziği çekiçle çakar.", "He strikes the bracelet with a mallet."], ["Ağı iğneyle diker.", "He leans in. Close-up of the face."], ["İğneleyici sözlerle güler.", "He laughs."], ["Kürek çeker.", "He leans back."], ["Kalası testereyle keser.", "He is sawing the plank."],
+    ["Çekici yere bırakır.", "He bends down."], ["Baltayla kapıyı kıramaz, baltayı arar.", "He pushes the door."], ["Merdivenle çatıya çıkar.", "He climbs up.", "A yard with a wooden ladder on the left"],
+  ]) assert.equal(aletiGorunmeyen(olay, prompt, dunya), "", olay);
 });

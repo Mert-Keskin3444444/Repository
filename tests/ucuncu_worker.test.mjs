@@ -361,6 +361,10 @@ test("iki yaşlı işçinin tarifi çocuğun sahnesine yazılmaz, sözlerin anla
   assert.equal(uzay("Interior of a narrow spacecraft corridor, ribbed metal walls, dim amber emergency lights, dark steel floor", "Mühendis uzay gemisini onarır", "gemi"), "");
   assert.equal(uzay("A dusty desert road at midday, hot haze, a cracked dashboard and steering wheel in front, red hills on the right", "Adam çölde arabasını onarır", "araba"), "");
   assert.match(uzay("A dusty desert road at midday, hot haze over the cracked asphalt, red rocky hills on the right", "Adam çölde kamyonunu onarır", "kamyon"), /"kamyon" görüntüde hiç yok.*\("truck"\)/);
+  // "Yük arabası" el arabasıdır: antik sokağa otomobil istenmez, "handcart" arabanın kendisidir (31 Aralık, 111. deneme).
+  assert.equal(uzay("A stone-paved uphill street, market stalls on the right, a wooden handcart filled with baskets on the left, midday sun", "Genç hamal yokuştan kayan yük arabasını durdurur", "araba"), "");
+  assert.match(uzay("A stone-paved uphill street, market stalls on the right, a steep slope on the left, midday sun", "Genç hamal yokuştan kayan yük arabasını durdurur", "araba"), /\("wooden cart"\)/);
+  assert.match(uzay("A quiet paved street, brick houses on the right, a small park on the left, midday sun", "Genç adam atölyenin önünde arabasını onarır", "araba"), /\("car"\)/);
   // Çocuk olan ya da yaşı bilinmeyen yan kişi "the child" sözüyle anılabilir; yetişkinin yanında "they" kalır.
   const COCUK = { ad: "the boy", tarif: "a 7-year-old boy, messy blonde hair, pale skin, wearing a teal knitted sweater and dark denim jeans" };
   assert.equal(yanlari(yaz({ ikinci: COCUK }))[2], "boy");
