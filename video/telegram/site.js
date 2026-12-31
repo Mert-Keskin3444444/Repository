@@ -18,6 +18,7 @@ import { takimYaniti } from "./takim.js";
 import { vitrinYaniti } from "./vitrin.js";
 import { imzaYaniti } from "./gorunum.js";
 import { kapiAcik } from "./kalite_kapisi.js";
+import { gizlilikSayfasi } from "./gizlilik.js";
 import { deneyen, istekGonder, kisiBolumu } from "./keyler.js";
 import { otopilotYaniti } from "./otopilot.js";
 import { CIKIS, girisYap, oturumCerezi, oturumlariKapat, oturumOku, siteDosyasi } from "./site_kapisi.js";
@@ -436,11 +437,11 @@ async function kisiUcu(uc, o, k, ham) {
   return yanit({ ok: false, mesaj: "Burası kurucunun." }, 403);
 }
 
-/** Sitenin bütün adresleri: dosyalar ve /site/api; başka yol için null döner. ortam: o'yu kuran işlev (panelOrtami). */
+/** Sitenin bütün adresleri: dosyalar, /site/api ve key'siz açılan iki sayfa (gizlilik.js); başka yol için null döner. ortam: o'yu kuran işlev (panelOrtami). */
 export async function siteIstegi(request, env, ortam) {
   const yol = new URL(request.url).pathname;
   if (request.method === "GET" && yol === "/") return Response.redirect(new URL("/site/", request.url).href, 302);
-  if (yol !== "/site" && !yol.startsWith("/site/")) return null;
+  if (yol !== "/site" && !yol.startsWith("/site/")) return gizlilikSayfasi(request);
   if (!env.TELEGRAM_BOT_TOKEN || !env.TELEGRAM_USER_ID) return yanit({ ok: false, mesaj: "Site ayarlı değil." }, 503);
   if (!yol.startsWith("/site/api/")) return siteDosyasi(request, env);
   const uc = `${request.method} ${yol.slice(10)}`;
