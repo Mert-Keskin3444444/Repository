@@ -1170,6 +1170,10 @@ test("elle yapılan iş: yüz çekimi iki eli de alır, çocuk ayakkabısı ikin
   const yerli = (yer) => olc({ ...paket({ dunya: "Interior of a rustic wooden workshop, sawdust-covered floor, heavy timber beams. The workbench stands on the right." }), sahneler: ["", yer, yer].map((y, i) => ({ yer: y, ara: "", seslendirme: paket().sahneler[i].seslendirme, prompt: `He ties the strap${KUYRUK}` })) }, "duygu", "Marangoz kapıyı kayışla bağlar").sahneler[1].prompt;
   assert.match(yerli("Inside the small wooden workshop, sawdust-covered floor"), /Interior of a rustic wooden workshop/);
   assert.doesNotMatch(yerli("Inside the small wooden cellar, wet stone floor"), /Interior of a rustic wooden workshop/);
+  // Adı tek söz olan sınıf ikinci bir sınıf değildir (189. deneme); "another classroom", koridor ve adı genel oda ayrı kalır.
+  const sinif = (yer, dunya = "Interior of a 1950s American elementary school classroom with polished oak floorboards. The green chalkboard stands on the right.") => olc({ ...paket({ dunya }), sahneler: ["", yer, yer].map((y, i) => ({ yer: y, ara: "", seslendirme: paket().sahneler[i].seslendirme, prompt: `He ties the strap${KUYRUK}` })) }, "duygu", "Öğretmen kapıyı kayışla bağlar").sahneler[1].prompt;
+  assert.match(sinif("Inside the silent classroom with dusty wooden floors"), /green chalkboard/);
+  for (const x of ["Inside another classroom with dusty floors", "Inside the school hallway by the heavy entrance"]) assert.doesNotMatch(sinif(x), /green chalkboard/, x);
   // Gerçekten orada olan çocuk kusurdur; bakan yüzün yakın çekimi, büyük kapıyı iten adam ve başka oda olduğu gibi kalır.
   assert.ok(film([`He sews the shoe while the boy's shoes splash in the puddle${KUYRUK}`, `He pulls the thread${KUYRUK}`, `He rests the shoe on the table${KUYRUK}`]).kusurlar.includes("ikinci kişi var ama ikinci alanında tarifi yok"));
   assert.match(film([`He sews the shoe${KUYRUK}`, `He stares at the shoe${KUYRUK}`, `He sews the shoe${KUYRUK}`]).sahneler[1].prompt, /Close-up of the face, 50mm lens/);
