@@ -92,6 +92,7 @@ def test_klibe_kare_ortaminin_pythonu_bakar(monkeypatch, tmp_path):
 def _cosmoslu(tmp_path, monkeypatch, dusen=0, biten=0, parca=2, prompt=PROMPT, erken=False, **ek):
     """uret(), Cosmos hazırken. dusen: ilk kaç Cosmos koşusu düşer; biten: düşen koşunun bitirdiği parça."""
     monkeypatch.setitem(sys.modules, "cosmos", types.SimpleNamespace(hazir=lambda: True, SURUM="s1", ORTAM={"HF_HOME": "/x"}, __file__="/w/cosmos.py"))
+    [monkeypatch.delenv(ad, raising=False) for ad in ("MERT_KANDINSKY_AYAR", "MERT_KANDINSKY_ALAN")]       # kalite_kiyas ortama yazıp bırakıyor
     monkeypatch.setattr(k.time, "sleep", lambda _: None)
     cagri, notlar = [], []
 
