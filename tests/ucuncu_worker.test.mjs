@@ -179,7 +179,7 @@ test("ikizler: ikisine birden uyan söz ve çoğul yazılan iki kişi kusurdur",
 test("yazara konudaki yöntemin gerçekte nasıl yapıldığı söylenir, tanınmayan konuda söylenmez", () => {
   const ayar = { sahne: 3, sure: 15, yayin: "short" }, istek = (konu) => hikayeIstegi(konu, TARZLAR.duygu, ayar);
   assert.match(istek("Adam, ince buzdaki köpeğe merdivenin üstünde sürünerek ulaşır"), /Konudaki iş buysa gerçekte böyle yapılır, olaylar ve sözler buna uyar; konu başka bir işi anlatıyorsa bu satırı yok say: Merdiven dik durmaz/);
-  assert.doesNotMatch(istek("Bir dede torununa eski saatini bırakır"), /gerçekte böyle yapılır/);
+  assert.match(istek("Bir dede torununa eski saatini bırakır"), /kurma düğmesi/); assert.doesNotMatch(istek("Bir dede torununa sabretmeyi öğretir"), /gerçekte böyle yapılır/);
 });
 
 test("ucuncu alanı yalnız konu ya da hikâye üç canlı sayıyorsa istenir; konuşmalı videoda istenmez", () => {
