@@ -1,7 +1,7 @@
 // Görüntü modeline giden metin tek okumada anlaşılır mı? Örnekler 31 Aralık 09:00 denemesinin (b5t229ac, "Kenan sel sularında") kendi metnidir.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { sigCukur, acilanYol, sigDere, yarimKalanIs, ayakkabili, eldeKullanilan, kalanSuru, suruSuren, kosanaYetisen, cekenHayvan, asiliEl, gorunmeyenYoldas, varilmayanYer, surenAtes, bosCikan, ucluKadraj, duzTas, ikiKezYanda, dolanEsya, tekBasina, kumesiz, sapindanTutan, tekKezOlcek, cocukKadraji, cozulenKosum, cuvalBezi, olmayanUcurum, olumsuzsuz, ucOzne, ustundenAlinan, ayagindaki, eldekiDurmaz, kaldirilanYuk, golgeKisi, kendiTasmasi, notsuz, havasizdaAcar, dostaVuran, kendiYani, adsizYavru, aletiElinde, boslukAdi, ustUcuElde, anlasilirSatiri, dogruKat, dusuncesiz, kayipEsya, kayissiz, kucaktaki, kurtarilmayan, olcusuz, renksiz, sadeEsya, sessiz, sozuBitir, suSeviyesi, tavanYukarida, tersineKurtaran, ulasilanEl, vurulanKarede, yerdekineSarilan, yeriDegisen, yerindekiAski } from "../video/telegram/anlasilir.js";
+import { cocukYaninda, sigCukur, acilanYol, sigDere, yarimKalanIs, ayakkabili, eldeKullanilan, kalanSuru, suruSuren, kosanaYetisen, cekenHayvan, asiliEl, gorunmeyenYoldas, varilmayanYer, surenAtes, bosCikan, ucluKadraj, duzTas, ikiKezYanda, dolanEsya, tekBasina, kumesiz, sapindanTutan, tekKezOlcek, cocukKadraji, cozulenKosum, cuvalBezi, olmayanUcurum, olumsuzsuz, ucOzne, ustundenAlinan, ayagindaki, eldekiDurmaz, kaldirilanYuk, golgeKisi, kendiTasmasi, notsuz, havasizdaAcar, dostaVuran, kendiYani, adsizYavru, aletiElinde, boslukAdi, ustUcuElde, anlasilirSatiri, dogruKat, dusuncesiz, kayipEsya, kayissiz, kucaktaki, kurtarilmayan, olcusuz, renksiz, sadeEsya, sessiz, sozuBitir, suSeviyesi, tavanYukarida, tersineKurtaran, ulasilanEl, vurulanKarede, yerdekineSarilan, yeriDegisen, yerindekiAski } from "../video/telegram/anlasilir.js";
 import { hamleCekirdegi, HAMLELER, karisikKonu, YALIN_KONU } from "../video/telegram/konu.js";
 
 const ADAM = "A man in his mid-forties, lean and weathered, dark brown eyes, short graying hair, wearing a faded charcoal work shirt, dark denim trousers and scuffed brown leather work boots";
@@ -707,4 +707,15 @@ test("kerpiç çamuru sığ çukurda çiğnenir; öteki çukurlara dokunulmaz", 
     ["A wide shallow earthen pit, the ground is thick with mud and straw. A pale grey sky is above the low rim, overcast.", "Inside the wide shallow earthen pit", "She walks through the thick sludge from right to left. She stomps into the ankle-deep sludge."]);
   const x = "She walks toward the mud pit, with the dark walls behind her. The deep mud holds the wheel.";
   for (const konu of ["Tilki çamurlu derin çukurdan çıkmaya çalışır", "Çoban derin çukurun üstüne kalas uzatır", "Kadın çamuru elleriyle yoğurup testi yapar", "Çocuk hamuru çiğner", undefined]) assert.deepEqual(t(konu, x), [D, "Inside the large earthen pit", x], String(konu));
+});
+
+test("çocuğun olduğu filmde şarap çizilmez; yetişkinin filmi, şarap rengi ve konusu şarap olan film olduğu gibi kalır", () => {
+  const t = (x, { karakter = "A 10-year-old boy, small and lean", ikinci, konu = "10 yaşındaki çırak üzümü ayağıyla ezer" } = {}) => cocukYaninda({ dunya: "A stone yard.", karakter, ikinci, nesne: { ad: "the wine barrels", tarif: "large oak barrels" }, sahneler: [{ prompt: x }] }, konu);
+  const X = "The purple juice flows into the empty wooden wine barrels beside the terracotta wine jars. The red wine shines under a wine-red sky.";
+  const p = t(X);
+  assert.equal(p.sahneler[0].prompt, "The purple juice flows into the empty wooden barrels beside the clay jars. The grape juice shines under a wine-red sky.");
+  assert.equal(p.nesne.ad, "the wooden barrels");
+  assert.match(t(X, { karakter: "A 70-year-old man, tall", ikinci: { ad: "the girl", tarif: "an eight-year-old girl, red dress" } }).sahneler[0].prompt, /clay jars/);
+  assert.equal(t(X, { karakter: "A 70-year-old man, tall" }).sahneler[0].prompt, X);
+  assert.equal(t(X, { konu: "Çocuk dedesinin şarap mahzeninde kaybolur" }).sahneler[0].prompt, X);
 });
