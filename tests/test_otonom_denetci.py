@@ -70,8 +70,8 @@ def test_eylem_sorusu_ilk_cumleyi_sorar():
 def test_kisi_sayisi_yalniz_kesin_bilinince_sorulur(bas, ozel, ikinci, soru):
     s = _turler(bas, ozel, ikinci)
     assert s.get("kisi") == (soru and (soru, True))
-    # Köpeğin patisi el sayılabildiği için onunla çizilen sahnede el sayılmaz
-    assert s.get("el") == (None if not soru or ikinci == KOPEK else (2 if soru == d.KAC_KISI[1] else 4, True))
+    # Köpeğin patisi el sayılabildiği için onunla çizilen sahnede patiler ayrı aranır
+    assert s.get("el") == (soru and (2 if soru == d.KAC_KISI[1] else 4, d.PATILI if ikinci == KOPEK else True))
 
 
 @pytest.mark.parametrize("bas,ozel", [
@@ -711,11 +711,13 @@ def test_bilekler_karedeki_yerine_doner(monkeypatch):
         assert sol[:2] == pytest.approx((105, 615), abs=16) and sag[:2] == pytest.approx((615, 415), abs=16) and sol[2] > 0.3 and gizli[2] == 0
 
 
-def test_hayvan_varken_eller_yalniz_sayilir(monkeypatch):
-    """Adamın kucağındaki yavrunun sarkan patisi sahipsiz el sanıldı."""
-    for ozel, bilekten in (("He walks along the pier.", True), ("He walks along the pier, a dog trotting beside him.", False), ("He ducks under the beam.", True)):
+def test_hayvan_varken_patiler_ayri_aranir(monkeypatch):
+    """Adamın kucağındaki yavrunun sarkan patisi sahipsiz el sanıldı; kediyi seven kadının üçüncü eli hiç sayılmadı (197. deneme). Maymunun eli insanınkine benzer."""
+    for ozel, bilekten in (("He walks along the pier.", True), ("He walks along the pier, a dog trotting beside him.", d.PATILI), ("He ducks under the beam.", True),
+                           ("He walks along the pier, a monkey running beside him.", False)):
         assert _turler(f"{ADAM}. {DUNYA}.", ozel)["el"] == (2, bilekten), ozel
-    assert _turler(f"{ADAM}. {DUNYA}.", "He lifts the puppy out of the boat.", KOPEK).get("el") is None
+    assert _turler(f"{ADAM}. {DUNYA}.", "He lifts the puppy out of the boat.", KOPEK)["el"] == (2, d.PATILI)
+    assert _turler(f"{ADAM}. {DUNYA}.", "He walks beside the baboon.", "the baboon, a large brown baboon with a grey mane.").get("el") is None
 
 
 def test_poz_modeli_yoksa_bilek_olculmez(monkeypatch):
@@ -738,7 +740,8 @@ def test_denetci_dogru_cevabin_olasiligini_verir(monkeypatch):
     class Isle:
         tokenizer = SimpleNamespace(encode=lambda x, add_special_tokens: [1 if "es" in x else 0])
 
-        def __call__(self, **_):
+        def __call__(self, text="", **_):
+            sorulan.append(text)
             return Girdi()
 
         def apply_chat_template(self, mesaj, **_):
@@ -750,11 +753,13 @@ def test_denetci_dogru_cevabin_olasiligini_verir(monkeypatch):
             return [{"scores": torch.tensor([0.5, 0.5, 0.5]), "boxes": torch.tensor([[x, 0.0, x + 40, 40] for x in (0, 100, 200)]),
                      "text_labels": ["a human hand"] * 3}]
 
+    sorulan = []
     evet_diyen = lambda **_: SimpleNamespace(logits=torch.tensor([[[0.0, 1.0]]]))  # noqa: E731
     monkeypatch.setattr(d, "_modeller", lambda c: (Isle(), evet_diyen, Isle(), lambda **_: None))
     p = d.denetci_yukle("cpu")(Image.new("RGB", (704, 1280)), [("eylem", "a", True), ("kol", "b", False), ("el", 2, True), ("el", 4, True),
-                                                                      ("ayak", 2, True)])
-    assert p == pytest.approx([0.731, 0.269, 0.0, 1.0, 1.0], abs=1e-3)
+                                                                      ("ayak", 2, True), ("el", 2, d.PATILI)])
+    assert p == pytest.approx([0.731, 0.269, 0.0, 1.0, 1.0, 0.0], abs=1e-3)
+    assert sorulan[-1] == d.PATILI_METIN and d.PATILI_METIN not in sorulan[:-1]
 
 
 def _ciz(monkeypatch, denet, sahneler, tmp_path, deneme=4, puan=0.7, istek=None, son_kare=False, degisim=0.3):
@@ -2363,4 +2368,14 @@ def test_esyanin_karaltisi_ikinci_kisi_degildir(cumle, sayilir):
 def test_yerin_adi_ve_isik_sozu_baska_kisi_degildir(dunya, olay, sayilir):
     """Kunduracının atölyesinde geçen dört sahnede ve Diyojen'in yansıyan ışıkla aydınlanan yüzünde kişi ile el hiç sayılmıyordu."""
     turler = {t for t, *_ in d.sahne_sorulari(f"A man in his thirties with short dark hair, wearing a grey coat. {dunya}", f"{olay} Medium wide shot.")}
+    assert ({"kisi", "el"} <= turler) is sayilir
+
+
+@pytest.mark.parametrize("cumle, sayilir", [
+    ("The cat's eyes half-open, revealing deep amber pupils.", True), ("He draws a line with the wooden ruler.", True), ("His muddy trainers splash through the puddle.", True),
+    ("A tin soldier falls from the shelf.", True), ("The sled's runners cut the snow.", True), ("The black queen falls over on the chess board.", True),
+    ("The pupils listen to the lesson.", False), ("A soldier falls to the ground.", False), ("The old queen looks at him.", False), ("The runner passes him.", False)])
+def test_kisi_adina_benzeyen_esya_baska_kisi_degildir(cumle, sayilir):
+    """197. deneme (31 Aralık): kedinin "deep amber pupils"i öğrenci sanıldı, kadının sahnesinde kişi sayısı hiç sorulmadı."""
+    turler = {t for t, *_ in d.sahne_sorulari(f"A man in his thirties with short dark hair, wearing a grey coat. {DUNYA}.", f"He walks slowly. {cumle} Medium wide shot.")}
     assert ({"kisi", "el"} <= turler) is sayilir
