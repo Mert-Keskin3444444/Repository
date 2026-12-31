@@ -321,9 +321,9 @@ def _insan(tarif: str) -> int:
         return 0        # deniz kızının iki ayağı aranmaz
     if k._isiyle_anilan(ilk)[0]:        # "the captain, a red koi"
         return 0
-    if not k.COGUL.match(ilk):
-        return int(not _YANINDA.search(ilk))        # "a young mother holding her baby son" tek kişi değildir
-    return 2 if re.match(r"(?:Two|Twin|A (?:pair|couple))\b", ilk, re.I) else 0
+    if n := k.cogul(ilk):
+        return 2 if n == 2 else 0
+    return int(not _YANINDA.search(ilk))        # "a young mother holding her baby son" tek kişi değildir
 
 
 # İkinci kişi olabilen küçük hayvanların yaklaşık boyu, cm. Kedi, köpek ve daha büyükleri portreleriyle de kendi boyunda çiziliyor
@@ -357,7 +357,7 @@ def _karisik_sorulari(bas: str, ikinci: str) -> list[tuple[str, str | int, bool]
 
 def portre_orani(bas: str, ikinci: str) -> float:
     """İkinci kişi kahramandan çok küçük bir hayvansa portresinin örnek görselde kaplayacağı pay (otonom_kareler.kucult), değilse 1.0."""
-    if k.minik_olcek(bas) or k.COGUL.match(ikinci) or _insan(ikinci) or _BOYU_BASKA.search(ikinci) or _BOYU_BASKA.search(k._ad_obegi(bas)):
+    if k.minik_olcek(bas) or k.cogul(ikinci) or _insan(ikinci) or _BOYU_BASKA.search(ikinci) or _BOYU_BASKA.search(k._ad_obegi(bas)):
         return 1.0
     kucuk, buyuk = _boyu(ikinci), 165 if _insan(bas) else _boyu(bas)
     # Yarıya inen portre boyu az değiştiriyor ama türü karıştırıyor: tilkinin yanındaki kızılgerdana tilki yüzü çizildi, tam portreyle düzeldi
@@ -448,7 +448,7 @@ def _kisi_sorulari(n: int, hayvan: bool = False, ayak: bool = True, pati: bool =
     """"el" sorusunun üçüncü alanı: eller sayılmakla kalmaz, her biri bir bileğe de düşmeli mi. pati: hayvan kadrajda geçiyor; kucaktaki yavrunun
     sarkan patisi 0,28 ile sahipsiz el sanıldı, sayımın 0,33 eşiğine ulaşmadı."""
     # Hayvanın patisi de el ve ayak sayılabiliyor
-    return [("kisi", KAC_KISI[n], True)] + ([] if hayvan else [("el", 2 * n, not pati)] + [("ayak", 2 * n, True)] * ayak)
+    return [("kisi", KAC_KISI.get(n, UC_KISI), True)] + ([] if hayvan else [("el", 2 * n, not pati)] + [("ayak", 2 * n, True)] * ayak)
 
 
 def _tur(bas: str) -> str:
@@ -914,7 +914,7 @@ def boy_plani(bas: str, ozel: str, ikinci: str = "", nesne: str = "") -> tuple[l
         return None
     for kim in filter(None, (bas, ikinci)):
         insan = _insan(kim)
-        if insan != 1 and (k.COGUL.match(kim) or not k.gercek_beden(kim)):
+        if insan != 1 and (k.cogul(kim) or not k.gercek_beden(kim)):
             return None
         soz = f"{k.IKI_KISI}." if insan else f"a {k._ad(kim)}."
         kimler[soz] = kimler.get(soz, 0) + 1
@@ -1008,6 +1008,11 @@ def _uclu_sorulari(bas: str, ozel: str, ikinci: str, ucuncu: str, ikili: list, o
     return kalan[:1] + sayi + list(dict.fromkeys(kalan[1:] + ters)) + _herkesin_cinsi(ozel, _tarifi(bas), ikinci, ucuncu)
 
 
+# "One of the apprentices holds the lamp": iki çıraktan kaçının karede olduğu belli değildir, kişi sayısı sorulmaz
+_BIRI = re.compile(r"\b(?:one|either|neither|each) of (?:the|them)\b|\bone (?:boy|girl|man|woman|child|twin|brother|sister)\b|\bthe (?:first|second|other|younger|older|elder|taller|smaller) "
+                   r"(?:one|boy|girl|man|woman|child|twin|brother|sister|[a-z]+(?:er|or|ist|man|ice))\b", re.I)
+
+
 def sahne_sorulari(bas: str, ozel: str, ikinci: str = "", nesne: str = "", son: str = "", ucuncu: str = "") -> list[tuple[str, str | int, bool]]:
     """Sahnenin soruları. Ayrıntı planında kahraman görünmeyebilir: yalnız ayrıntının kendi hareketi sorulur, kahramanın koşusu değil."""
     if ucuncu and ikinci and bas:
@@ -1039,16 +1044,16 @@ def sahne_sorulari(bas: str, ozel: str, ikinci: str = "", nesne: str = "", son: 
         genel = re.match(r"(?:\w+,?\s+)?the\s+(?:[\w-]+\s+){0,2}?(?:man|woman|boy|girl|child|kid|lady|animal|creature|beast)\b(?!['’])", eylem, re.I)
         kahramanin = kahramanin or genel and any(re.search(x, genel[0], re.I) for x in k._genel_ad(bas, ikinci))
         return ([] if kahramanin else s) + _nesne_sorulari(ozel, nesne, True) + _sizma_sorulari(bas, ozel, "", True)
-    sayi, ek = _insan(bas), _insan(ikinci) if ikinci else 0
+    sayi, ek = _insan(bas), _insan(ikinci) if ikinci and not (k.cogul(ikinci) and _BIRI.search(ozel)) else 0
     if uzakta := _yalniz_yonu(bas, ozel, ikinci):
         sayi = 0
     belli = sayi and (not ikinci or ek or k.gercek_beden(ikinci))       # ikinci karakterin insan mı hayvan mı olduğu bilinmiyorsa sorulmaz
-    if belli and sayi + ek in KAC_KISI and not _baskasi(bas, ozel, ikinci):
+    if belli and sayi + ek <= 3 and not _baskasi(bas, ozel, ikinci):
         s += _saticisiz(bas, ozel, _kisi_sorulari(sayi + ek, bool(ikinci and not ek), not yakin and _ayak_sayilir(bas, ozel), _pati_var(bas, ozel)))
         s += _bassiz_sorusu(ozel)
         s += islak_sorusu(ozel, bas) if k._kadraj_no(ozel, bas) != len(k.KADRAJLAR) - 1 else []         # çok uzaktan görülmez
         s += _herkesin_cinsi(ozel, _tarifi(bas), ikinci) if ikinci else _cins_sorusu((k._cumleler(bas) or [""])[0]) + _cocuk_sorusu((k._cumleler(bas) or [""])[0])
-    elif belli and sayi + ek in KAC_KISI and _yalniz_yer(bas, ozel, ikinci):
+    elif belli and sayi + ek <= 3 and _yalniz_yer(bas, ozel, ikinci):
         s += [x for x in _kisi_sorulari(sayi + ek, bool(ikinci and not ek), not yakin and _ayak_sayilir(bas, ozel), _pati_var(bas, ozel)) if x[0] != "kisi"]
     if _tek_gozlu(bas) and not uzakta and k._kadraj_no(ozel, bas) not in (0, len(k.KADRAJLAR) - 1):       # arkadan ve çok uzaktan göz görünmez
         s.append(("goz", IKI_GOZ.format(k._ad(bas)), False))
@@ -1224,6 +1229,8 @@ def kesince_bozulan(denet, kare, kesik, soru: list[tuple[str, str | int, bool]])
 def onarim_metni(bas: str, soru: tuple[str, str | int, bool], ikinci: str = "") -> str:
     """Kusurlu kareye bakılarak yalnız kusuru düzelttiren metin; yüz, duruş ve yer aynı kalır. Boşsa kare düzeltilmez, baştan çizilir."""
     tur, ne, _ = soru
+    if ne in (6, UC_KISI):
+        return ""               # üç kişiden hangisinin fazla olduğu söylenemez
     ad, iki = k._ad(bas) or "character", ne in (4, KAC_KISI[2])
     if tur == "eylem":
         ne_olsun = f"Change the image so that it shows this: {ne[ne.index(chr(34)) + 1:-1]}"
