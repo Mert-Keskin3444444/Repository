@@ -468,6 +468,13 @@ test("sahnelerin adıyla andığı iş kahramanın tarifine yazılır, sahne zam
   assert.match(a.sahneler[0].prompt, /He hauls the heavy dough from the stall, shoulders straining as he groans/);
   assert.match(a.sahneler[1].prompt, /He stumbles while the boy lunges toward the baker's side/);
   assert.match(a.sahneler[2].prompt, /He and the boy pull the flour sack/);
+  // Çocuk çırak da böyledir (118. deneme); "Shin-deep in the stream, the apprentice places ..." cümlesinde özne yine odur.
+  const CIRAK = { karakter: "A 10-year-old boy, small and lean, tan skin, hazel eyes, messy short brown hair, wearing a coarse ochre linen tunic, dark brown cotton trousers and worn leather sandals", ikinci: { ad: "the neighbor man", tarif: "a sturdy man in his forties, short dark hair, wearing a charcoal wool vest and tan linen trousers" } };
+  const c = yaz(["Bent over the stall, the apprentice lifts the heavy dough, arms trembling", "The apprentice stumbles against the pillar, boots sliding", "The neighbor man helps the apprentice set the flour sack down"], CIRAK).sahneler.map((x) => x.prompt);
+  assert.ok(c.every((x) => x.startsWith("A 10-year-old boy, an apprentice, small and lean")), c[0].slice(0, 90));
+  assert.match(c[0], /Bent over the stall, he lifts the heavy dough/);
+  assert.match(c[1], /He stumbles against the pillar/);
+  assert.match(c[2], /The neighbor man helps the apprentice/);
   const degismez = (isler, ek) => assert.doesNotMatch(yaz(isler, ek).sahneler[0].prompt, /late 60s, an? \w+,/);
   degismez(["He runs through the hall, arms pumping", "The guard leaps over the stall, boots sliding", "The guard falls against the pillar, arms flailing"]);
   degismez(["The guard chases him through the hall, boots pounding", "The guard leaps over the stall, boots sliding", "The guard falls against the pillar, arms flailing"]);

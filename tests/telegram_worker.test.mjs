@@ -1689,9 +1689,20 @@ test("banka kartı videosu: etiket listesi, kahramansız başlangıç, koku, ses
   assert.match((await uret((p) => { p.baslik = "Düşen Banka Kartı 28.000 TL'yi 8 TL'ye Çevirdi!"; })).son, /sonucu baştan/);
 });
 
+test("sabit yorum özdeyişle açılmaz, kendi sorusu kalır", async () => {
+  const yorum = async (metin) => (await uret((p) => { p.ilk_yorum = metin; })).is.ilk_yorum;
+  assert.equal(await yorum("Bazen en büyük hazine, bir dosta ait olan tek hatıradır. Sizce kapının arkasında başka ne var?"), "Sizce kapının arkasında başka ne var?");
+  assert.equal(await yorum("Gerçek sevgi, en değerli olanından vazgeçebilmektir. Sizce feneri kim yaktı?"), "Sizce feneri kim yaktı?");
+  // Soru gelmiyorsa ya da ilk cümle filmin kendisini anlatıyorsa yorum olduğu gibi kalır.
+  for (const x of ["Bazen en küçük fener bütün kıyıyı aydınlatır.", "Bekçinin o fenere sarılması beni çok etkiledi. Sizce kapıyı kim çaldı?", "Bazı kapılar neden dışarı açılır? Siz ne dersiniz?", "Bazen en büyük hazine bir hatıradır. Ya siz?"]) assert.equal(await yorum(x), x);
+});
+
 test("kapak yazısı videonun kendi sözcüğünü taşımıyorsa kullanılmaz; bozuk aktarma cümlesi yakalanır", async () => {
   assert.equal((await uret((p) => { p.kapak = "BÜYÜK DİLEK"; })).is.kapak, "");
   assert.equal((await uret((p) => { p.kapak = "KAPIYI AÇMA!"; })).is.kapak, "KAPIYI AÇMA!");
+  // 86 kapağın 27'si "... SIRRI" diyordu: yeri söyleyen soruya çevrilir, sıfatı atılır, ötekiler yeniden istenir. Adı benzeyen söz serbesttir.
+  for (const [ham, son] of [["KAPININ ALTINDAKİ SIR", "KAPININ ALTINDA NE VAR?"], ["Kapının Altındaki Büyük Sır", "Kapının Altında Ne Var?"], ["GİZEMLİ PASLI KAPI", "PASLI KAPI"], ["KAPININ SIRRI", ""], ["KAPIDAKİ BÜYÜK MÜCADELE", ""], ["KAPIYI AÇAN UMUT", ""], ["SIRTINDA PASLI KAPI", "SIRTINDA PASLI KAPI"]])
+    assert.equal((await uret((p) => { p.kapak = ham; })).is.kapak, son, ham);
   const soz = (metin) => uret((p) => { p.sahneler[1].seslendirme = metin; });
   assert.match((await soz("Adam ofisten çıkarken yeni planını hayata geçirecek diye bağırdı.")).son, /bozuk aktarma/);
   assert.doesNotMatch((await soz("Adam ofisten çıkarken yeni planını hayata geçireceğim diye bağırdı.")).son, /⚠️/);
