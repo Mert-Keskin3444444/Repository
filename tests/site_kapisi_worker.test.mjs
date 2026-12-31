@@ -93,6 +93,21 @@ test("dışarıdan açılan öteki adresler de bir şey söylemez", async () => 
   assert.match(ayar, /\[assets\]\ndirectory = "\.\/public"\nbinding = "ASSETS"\nrun_worker_first = true\n/);
 });
 
+test("Google'ın istediği tanıtım ve gizlilik sayfaları key'siz açılır, siteden ve kayıttan söz etmez", async () => {
+  const b = kur();
+  b.env.bozuk = true; // kayda hiç bakılmaz
+  for (const [yol, oteki] of [["/uygulama", "/gizlilik"], ["/gizlilik", "/uygulama"]]) {
+    const r = await b.ac(yol), sayfa = await r.text();
+    assert.equal(r.status, 200, yol);
+    assert.match(r.headers.get("content-type"), /^text\/html/);
+    assert.ok(sayfa.includes(`href="${oteki}"`), yol);
+    assert.doesNotMatch(sayfa, /\/site|key'?l[ie]|Gizli konu|@/, yol);
+    const no = r.headers.get("content-security-policy").match(/'nonce-([0-9a-f]{32})'/)[1];
+    assert.ok(sayfa.includes(`<style nonce="${no}">`));
+  }
+  assert.deepEqual(b.verilen, []);
+});
+
 test("kurucu bağlantıyla ya da Telegram'dan girer, bütün siteyi görür; çerez başka sitenin isteğinde geçmez", async () => {
   const b = kur();
   for (const veri of [{ kod: await kod(b) }, { telegram: telegramVerisi(MERT) }]) {
