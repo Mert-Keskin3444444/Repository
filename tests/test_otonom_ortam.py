@@ -251,7 +251,7 @@ def test_iceride_ates_net_firtina_boguk():
 
 def test_kayitlar_serbest_kaynakli_ve_kucuk():
     kat = json.loads((o.DIZIN / "katalog.json").read_text(encoding="utf-8"))
-    assert {k["tur"] for k in kat} == {*o._KELIME, "araba", "kent", "ari"}
+    assert {k["tur"] for k in kat} == {*o._KELIME, "araba", "kent", "ari", "zil"}
     for k in kat:
         assert k["lisans"] in o.LISANSLAR and (k["lisans"] == "CC0-1.0" or k["yukleyen"] and "publicdomain" in k["beyan"])      # docs/ses_kutuphanesi.md
         assert re.match(r"https://(opengameart\.org/content|archive\.org/details)/", k["kaynak_url"]) and k["ad"]
@@ -590,6 +590,28 @@ def test_kovan_tasinirken_film_boyunca_vizildar():
     assert o.plan(p) == [[("kus", False, 0.0), ("ari", False, 0.0)]] * 3             # kuşların düzeyi değişmez, vızıltı eklenir
     assert o.plan([x.replace("The dusty farm path", "At night, the farm path") for x in p]) == [[("gece", False, 0.0)]] * 3
     assert not any("ari" in [a for a, _, _ in v] for v in o.plan([x.replace("He opens the lid", "Rain falls. He opens the lid") for x in p])[2:])
+
+
+@pytest.mark.parametrize("cumle,var", [
+    ("The goat's bell jingles softly.", True), ("The goat\u2019s hooves find balance, the tiny silver bell jingling with each careful move.", True), ("The bell on the lamb's collar chimes.", True),
+    ("He hears the tinkling of the goat's small bell.", True), ("The goat walks, its bell silent.", False), ("The shop door bell jingles as the dog enters.", False), ("The cow's bell clanks.", False),
+    ("The church bell rings as the dog runs.", False), ("The dog runs past the bell tower, its tags jingling.", False), ("The goat looks up. He rings the bell.", False), ("Soft light highlights the bell's shine on the goat's neck.", False)])
+def test_zil_yalniz_hayvanin_boynunda_calarken_duyulur(cumle, var):
+    assert o._zilli(cumle) == var
+
+
+def test_eski_kentin_avlusunda_ruzgar_degil_kent_ve_kecinin_zili_duyulur():
+    """bipddbg3 (31 Aralık 15:00): güneşli avluda taşların arasındaki yarık "ravine" diye yazıldı, film boyunca rüzgâr esti; yakından görünen zil sessizdi."""
+    k = "A man in his late thirties, sturdy build, weathered olive skin, wearing a brown wool coat and dark boots."
+    yer = "The ancient stone-paved courtyard of the old town stretches beneath a pale blue sky, warm midday sun casting soft shadows. A gentle breeze stirs the dust."
+    p = [f"{k} {yer} {e} Real live-action film frame, natural film grain." for e in (
+        "He steadies the plank across the dark ravine, both hands gripping its ends.",
+        "The goat's hooves find balance, the tiny silver bell jingling with each careful move.",
+        "He smiles while the goat's bell jingles softly.")]
+    kent, zil = ("kent", False, o.HAFIF_DB), ("zil", False, o.ZIL_DB)
+    assert o.plan(p) == [[kent], [kent, zil], [kent, zil]]
+    ucurum = [x.replace("courtyard of the old town", "plaza of the old town beside a deep gorge") for x in p]
+    assert [v[0][0] for v in o.plan(ucurum)] == ["ruzgar"] * 3
 
 
 @pytest.mark.parametrize("yer,icerde", [

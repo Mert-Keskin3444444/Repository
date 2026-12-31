@@ -213,9 +213,10 @@ _KARADA = re.compile(rf"\b(?:(?:floating|flying|hovering|sky) (?:[\w-]+ )?{_ADA_
     r"|(?:theme|amusement|water) park|scrap ?yard|(?:sand )?dunes|lakes?|lakeside|ponds?|canals?|pools?|bathtub|puddle|garage|trailer|boat ?(?:yard|shed|house)|(?:ships?|galleons?|(?:sail)?boats?|yachts?)\b[^.;]{0,30}\b(?:in|on|atop|across|into|of|through) (?:a|an|the) (?:[\w-]+ )?(?:deserts?|field|forest|mountain|hill|street|warehouse))\b", re.I)
 _PATLAYAN = r"^(?=[\s\S]*\b(?:volcan\w*|lava|magma|crater|flames?|fire|ash|smoke)\b)[\s\S]*\berupt\w*|\beruptions?\b"      # sandıktan çıkan gölge ve küreden çıkan ışık da "erupts" ile yazılır
 _DURGUN = re.compile(rf"{_PATLAYAN}|\b(?:windless|breezeless|(?:still|calm|motionless|stagnant) (?:[\w-]+ )?(?:air|night|morning|evening|day|weather)|no (?:breeze|wind)|not a (?:breath|leaf))\b", re.I)
-_MINIK = re.compile(r"\b(?:miniature|tiny(?! (?:[\w-]+ )?(?:legs?|paws?|feet|hands?|fingers?|claws?|wings?|flippers?|hoo(?:f|ves)|eyes?|nose|mouth|chest|body|steps?|smile|figure|scarf|plumes?|grains?|specks?|drops?|droplets?|particles?|beads?|tears?|cracks?|fragments?|shards?|splinters?|pieces|chips?|crumbs?|sparks?|bubbles?|ripples?|pebbles?|petals?|flakes?|feathers?|chick|scratch(?:es)?|dents?|marks?|holes?|gaps?|fib(?:er|re)s?|threads?|flames?|flowers?|le(?:af|aves)|stars?|crystals?|loa(?:f|ves)|kittens?|pupp(?:y|ies)|birds?|mouse|snail)\b)|toy|dollhouse|diorama|snow ?globes?|tea ?(?:glass|cup)|teacup|bottle|tabletop|(?:screen|poster|billboard|mural|projection)s?|on (?:a|the) (?:[\w-]+ )?(?:wall|table|desk|shelf|map))\b", re.I)
+_MINIK = re.compile(r"\b(?:miniature|tiny(?! (?:[\w-]+ )?(?:legs?|paws?|feet|hands?|fingers?|claws?|wings?|flippers?|hoo(?:f|ves)|eyes?|nose|mouth|chest|body|steps?|smile|figure|scarf|plumes?|grains?|specks?|drops?|droplets?|particles?|beads?|tears?|cracks?|fragments?|shards?|splinters?|pieces|chips?|crumbs?|sparks?|bubbles?|ripples?|pebbles?|petals?|flakes?|feathers?|chick|scratch(?:es)?|dents?|marks?|holes?|gaps?|fib(?:er|re)s?|threads?|flames?|flowers?|le(?:af|aves)|stars?|crystals?|loa(?:f|ves)|kittens?|pupp(?:y|ies)|birds?|mouse|snail|(?:[\w-]+ )?bells?)\b)|toy|dollhouse|diorama|snow ?globes?|tea ?(?:glass|cup)|teacup|bottle|tabletop|(?:screen|poster|billboard|mural|projection)s?|on (?:a|the) (?:[\w-]+ )?(?:wall|table|desk|shelf|map))\b", re.I)
 HAFIF_DB = -3.0
 UZAK_DB = -4.0
+ZIL_DB = -8.0       # seyrek ve sivri ses: tepesi etkin değerinin 28 dB üstündedir
 _SAHA = re.compile(r"\b(?:stadium|goalposts?|football|soccer|baseball|rugby)\b", re.I)      # çimi tarla sanılmasın
 _UZAY = re.compile(r"\b(?:space ?(?:stations?|ships?|craft)|spacecraft|starships?|(?:outer|interstellar|(?<!a )deep) space|through space(?! (?:of|between|under|behind|beside|left)\b)|(?:void|vastness|emptiness|blackness|darkness|depths|edge) of (?:open )?space|planets?|asteroids?|galax(?:y|ies)|mars|lunar|moon(?:'s)? surface|surface of the moon"
                    # "slow orbit" kameranın kişinin çevresinde dönmesidir
@@ -306,6 +307,13 @@ _IC_KARA = re.compile(r"\b(?:mountains?|forest|woods|desert|dunes|roads?|fields?
 _UCURUM = re.compile(r"\b(?:cliffs?|canyon|gorge|chasm|ravine)\b", re.I)
 _BASKA_HAVA = re.compile(r"\b(?:dry|dusty|desert|dunes|sun(?:ny|lit|light|shine)?|blue sky|starry|stars|snow\w*|moonli(?:t|ght)|planet|mars|space)\b", re.I)       # orada yağmur yağmıyor
 _KIYIDA = re.compile(r"\b(?:shores?|rocks?|waves?|foam|surf|(?:open|sea|choppy|dark|deep|cold|grey|gray) (?:[\w-]+ )?water|cliffs?|piers?|docks?|jetty|quay|breakwater|reef|sand(?:y|bank)?|ships?|boats?|rowboat|dinghy|raft|deck|hull)\b", re.I)
+
+
+# Duvarla çevrili avlunun taşlarındaki yarık uçurum değildir (bipddbg3: güneşli eski kent avlusunda rüzgâr uğulduyordu)
+def _avluda(yer: str) -> bool:
+    return bool(re.search(r"\bcourtyards?\b", yer, re.I)) and not _UCURUM.search(yer)
+
+
 # Yıkık, terk edilmiş dünyanın istasyonunda tren, çarşısında uğultu olmaz (yerel_18)
 _YIKIK_DUNYA = re.compile(r"\b(?:post-apocalyptic|apocalyptic|ruined|abandoned|deserted|derelict|war-torn|destroyed) (?:[\w-]+ ){0,2}(?:city|cities|metropol\w*|town|world|streets?|district|skyline|suburbs?)\b", re.I)
 _YAGMURDAN = re.compile(r"\b(?:soaked|drenched|rain-?soaked|dripping|sodden)\b", re.I)
@@ -420,6 +428,17 @@ def _arili(metinler: list[str]) -> list[bool]:
     return [a or any(acik) and bool(re.search(rf"\b{_KOVAN}", m, re.I)) for a, m in zip(acik, metinler)]
 
 
+# Hayvanın boynundaki küçük zil: "the goat's bell jingles softly". Kayıt tek bir keçinin zilidir; ineğin kalın çanı, kapı ve bisiklet zili o değildir
+_ZIL_TAKAN = r"\b(?:goats?|sheep|lambs?|rams?|ewes?|cats?|kittens?|dogs?|pupp(?:y|ies)|donkeys?|mules?|pony|ponies|foals?|llamas?|alpacas?|fox(?:es)?|rabbits?|collar|neck)\b"
+_ZILSIZ = r"\b(?:door|bicycle|bike|shop|sleigh|wind|church|tower|school|temple|alarm|cow|cattle|hand|ship|boat|phone|counter|muffled|silent|broken)['’]?s? ?(?:[\w-]+ )?bells?\b|\b(?:no|not|never|without|stops?|stopped|silent|still(?=[.,;])|quiet|instead|imagines?|remembers?)\b|n['’]t\b"
+_ZIL = re.compile(r"\bbells?\b(?! (?:tower|rope|pepper|jar))[^.,;]*?\b(?:jingl|tinkl|jangl|chim|clink)(?:e|es|ing|s)\b|\bbells? (?:\w+ly )?(?:rings?|ringing)\b|\b(?:jingl|tinkl|jangl)(?:e|es|ing) (?:(?:sound )?of )?(?:the|a|its|his|her) (?:[\w'’-]+ ){0,4}bells?\b", re.I)
+
+
+def _zilli(metin: str) -> bool:
+    """Sahnede hayvanın zili çalıyor mu. Zil, onu çaldıran söz ve hayvan aynı cümlede aranır."""
+    return any(_ZIL.search(c) and re.search(_ZIL_TAKAN, c, re.I) and not re.search(_ZILSIZ, c, re.I) for c in re.split(r"(?<=[.!?])\s+", metin))
+
+
 def _katalog() -> list[dict]:
     return json.loads((DIZIN / "katalog.json").read_text(encoding="utf-8"))
 
@@ -526,7 +545,7 @@ def plan(parca_promptlari: list[str]) -> list[list[tuple[str, bool, float]]]:
     for s, y, o in zip(sahneler, yerler, ozel):
         ayni = [bul[z] for z, v in zip(sahneler, yerler) if z != s and (v or dunya) == (y or dunya) and not _icerde(y or dunya)]
         kus = next((v for v in ayni if v and v[0][0] in ("kus", "gece", "kent")), None)
-        if kus and kus[0][0] == "kent" and _UCURUM.search(f"{y or dunya} {o}"):         # uçurumun başında kent sokağının güvercinleri değil rüzgâr duyulur
+        if kus and kus[0][0] == "kent" and _UCURUM.search(f"{y or dunya} {o}") and not _avluda(y or dunya):         # uçurumun başında kent sokağının güvercinleri değil rüzgâr duyulur
             bul.update({z: [("ruzgar", False, HAFIF_DB)] for z, v in zip(sahneler, yerler) if (v or dunya) == (y or dunya) and [x[0] for x in bul[z]] == ["kent"]})
         elif [x[0] for x in bul[s]] == ["ruzgar"] and kus and not _SERT.search(o):
             bul[s] = kus
@@ -537,6 +556,10 @@ def plan(parca_promptlari: list[str]) -> list[list[tuple[str, bool, float]]]:
     for s, m, var in zip(sahneler, metinler, _arili(metinler) if "ari" in kayitli else []):
         if var and not {x[0] for x in bul[s]} & {*_HAVA, "sualti", "araba", "gece"} and not any(k.search(m) for k in (_GECE, _KIS, _YANGIN, _UZAY)):
             bul[s] = [*bul[s], ("ari", False, 0.0)]
+    # Yakından görünen keçinin zili sallanıyor, hiç duyulmuyordu (bipddbg3)
+    for s, y, o in zip(sahneler, yerler, ozel):
+        if "zil" in kayitli and _zilli(o) and not {x[0] for x in bul[s]} & {"sualti", "araba"} and not _UZAY.search(f"{y or dunya} . {o}"):
+            bul[s] = [*bul[s], ("zil", False, ZIL_DB)]
     return [bul[p] for p in parca_promptlari]
 
 
