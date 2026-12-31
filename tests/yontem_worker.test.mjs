@@ -270,7 +270,7 @@ test("tek başına söylenen hayvan ve tarih konusu: hayvan kendi yürüyüşüy
     ["ateşin bulunuşu", /mağara ağzında/], ["Barbaros Hayrettin Paşa", /mahmuzludur/], ["Karagöz ile Hacivat", /Beyaz perde arkadan/], ["lale devri", /kaplumbağalar gezer/], ["hat sanatı", /kamış kalem/], ["telkari ustası", /gümüş tel/], ["keçe yapan usta", /yuvarlanır/],
   ]) assert.match(yontemBilgisi(konu), iz, konu);
   for (const konu of [
-    "robot kedi", "oyuncak ayı", "ninja kaplumbağa", "gelincik", "kedi köpek", "Büyük ayı", "tahta at", "sallanan at", "beyaz atlı", "ay ayı", "mayıs ayı", "ramazan ayı", "geçen ayı", "Ali Doğan", "Kaz dağları", "kitap kurdu", "elma kurdu", "yaralı köpek", "uçan at", "konuşan karga", "çöp balığı", "akrep burcu", "yarış atı","kağıt kuş", "su kaplumbağası", "hindi dolması", "tavuk çorbası", "at arabası",
+    "robot kedi", "oyuncak ayı", "ninja kaplumbağa", "gelincik", "kedi köpek", "Büyük ayı", "tahta at", "sallanan at", "beyaz atlı", "ay ayı", "mayıs ayı", "ramazan ayı", "geçen ayı", "Ali Doğan", "Kaz dağları", "kitap kurdu", "elma kurdu", "uçan at", "konuşan karga", "çöp balığı", "akrep burcu", "yarış atı","kağıt kuş", "su kaplumbağası", "hindi dolması", "tavuk çorbası", "at arabası",
     "Barbaros adlı çocuk", "Barbaros bulvarı", "Çanakkale köprüsü", "Çanakkale seramiği", "sezaryen", "Sezar salata", "Tesla otomobil",
   ]) assert.equal(yontemBilgisi(konu), "", konu);
 });
@@ -367,6 +367,17 @@ test("gündelik konu: yalnızlık, dönüş, benzerlik, nöbet, saat ve el eşya
     ["Dede saatinde uyudu", /kurma düğmesi/], ["Boğazı düğümlenen adam", /Halatın/], ["Fotoğraf çeken maymun", /düğmededir/], ["Yalnız yaşayan kurt", /tek tabak/]]) assert.doesNotMatch(yontemBilgisi(konu) || "", iz, konu);
 });
 
+// 32. paketin ikinci yarısı: 975'te boş kalan işlerin kendi satırı, noktasız yazılmış uzun konu.
+test("yanan ahır, ıslak kuş, kurabiye, yanlış mektup, okuma öğrenen nine kendi satırını alır; noktasız uzun konu eylemden bölünür", () => {
+  for (const [konu, iz] of [["Yanan ahırdan atları çıkaran çocuk", /gözlerini ıslak bezle bağlar/], ["Ahır yangınından atını çıkaran kız", /gözlerini ıslak bezle/], ["Martıyı denizden kurtaran çocuk", /iki avucunu altından/], ["Kurabiye pişiren anne", /merdaneyle/], ["Yanlış adrese giden mektup", /Zarf her sahnede aynı/], ["Yanlış kapı", /dar koridordur/],
+    ["Okumak isteyen nine", /yün hırkasıyla/], ["Okula dönen yaşlı adam", /yün hırkasıyla/], ["Tel örgünün iki yanında kalan kardeşler", /parmak uçları değer/], ["Tel örgüyü aşan geyik", /göğsüne toplar/], ["Kek pişiren anne", /ortası kabarır/], ["Babasının eski motosikletini tamir eden çocuk", /orta ayağı üstünde/],
+    ["Dede torununa uçurtma yapmayı öğretiyor", /iki elini makaranın/], ["Buza sıkışan gemi", /donmuş beyaz düzlüğün/], ["Yaralı kurdu iyileştiren adam", /ön ayağını yere basmaz/], ["yaralı köpek", /ön ayağını yere basmaz/], ["Siperde Noel", /sırtını duvara verip/], ["Köprü birazdan çökecek", /son düz parçadadır/],
+    ["bir adam varmış köyde tek başına yaşıyormuş bir gün kapısına yaralı bir kurt geliyor adam onu iyileştiriyor", /ön ayağını yere basmaz/], ["çocuk babasının eski motosikletini gizlice tamir ediyor babası görünce ağlıyor ona sarılıyor", /orta ayağı üstünde/],
+    ["gemi buzlara sıkışıyor mürettebat buzun üstünde futbol oynuyor sonra köpeklerle kurtuluyorlar evlerine dönüyorlar", /donmuş beyaz düzlüğün/]]) assert.match(yontemBilgisi(konu) || "", iz, konu);
+  for (const [konu, iz] of [["Kuşun denizden çıkardığı balık", /iki avucunu/], ["Kurabiye süsleyen çocuk", /merdaneyle/], ["Yanlış kapı seçen yarışmacı", /dar koridordur/], ["Okula başlayan çocuk", /yün hırkasıyla/], ["Dikenli telin arkasındaki kedi", /parmak uçları değer/], ["Motosiklet yarışı", /orta ayağı üstünde/], ["Motosikletli kurye", /orta ayağı üstünde/],
+    ["Kağıt gemi buzda kaldı", /donmuş beyaz düzlüğün/], ["Titanik buzdağına çarpıyor", /donmuş beyaz düzlüğün/], ["Yaralı köpek balığı", /ön ayağını yere basmaz/], ["Hendekte kalan araba", /sırtını duvara verip/], ["Siperlikli şapka", /sırtını duvara verip/], ["Teknenin motoru bozuldu", /orta ayağı üstünde/], ["Köprünün üstünde çöken adam", /son düz parçadadır/]]) assert.doesNotMatch(yontemBilgisi(konu) || "", iz, konu);
+});
+
 // Denetimin 975 okuması (31 Aralık): 444 konuda yirmi altı yanlış eşleşme. Kurtaran hayvan ağzına bez tutmaz, nine çocuk önlüğü giymez, uzay korsanı ahşap gemiye binmez.
 test("satır yalnız anlattığı işi alır: köprü, halat, yangın, korsan, okul, tel örgü ve pasta", () => {
   const yok = (iz, ...konular) => konular.forEach((k) => assert.doesNotMatch(yontemBilgisi(k) || "", iz, k));
@@ -374,7 +385,7 @@ test("satır yalnız anlattığı işi alır: köprü, halat, yangın, korsan, o
   yok(/son düz parçadadır/, "Köprüde çöken adam", "Köprünün altına çöken sis", "Yıkılmayan köprü", "Köprü yıkılmadı");
   var_(/son düz parçadadır/, "Yıkılan köprü", "Köprü çöküyor", "Köprünün yıkıldığı gün", "Köprüsü yıkılan köy", "Fırtına ağacı devirir köprü yıkılır");
   yok(/altına asılır/, "Kopan köprüde kalan sürü", "Kopan köprüde kalan keçi"); var_(/altına asılır/, "Kopan köprüyü halatla geçen postacı", "Köprünün halatına tutunan çocuk");
-  yok(/ıslak bez/, "Yanan evden çocuğu kurtaran köpek", "Yanan ahırdan atları çıkaran çocuk"); var_(/ıslak bez/, "Yanan evden köpeğini kurtaran çocuk");
+  yok(/ağzına ıslak bez/, "Yanan evden çocuğu kurtaran köpek", "Yanan ahırdan atları çıkaran çocuk"); var_(/ıslak bez/, "Yanan evden köpeğini kurtaran çocuk");
   yok(/ensesinden/, "Yavrusunu sudan çıkaran ayı", "Yavrusunu sudan çıkaran fil", "Martıyı denizden kurtaran çocuk", "Kuşu denizden kurtaran kız"); var_(/ensesinden/, "Köpeğini nehirden kurtaran adam", "Yavruyu dereden çıkaran çocuk");
   yok(/üç direkli/, "Uzay korsanı", "Emekli korsan", "korsan olmak isteyen çocuk"); var_(/üç direkli/, "Korsan gemisi", "Yaşlı korsan");
   yok(/sırtını dönüp koşmaz/, "Ayıdan kaçan arı", "Ayıdan kaçan tavşan"); yok(/Vagonun çatısı/, "Trenin üstünde uyuyan kedi", "Trenin üstünde oturan çocuk");
