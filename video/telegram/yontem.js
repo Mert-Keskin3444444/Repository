@@ -23,7 +23,7 @@ const YONTEMLER = [
   [["at(?:ı|ın|ının)\\s+göz\\p{L}*\\s+(?:\\p{L}+\\s+){0,2}(?:bağla|ört|kapat)\\p{L}*"], null, "Bez atın iki gözünün üstüne örtülüp çenesinin altından bağlanır; kahraman yularından tutup önünde yürür, at arkasından gelir. Dışarı çıkınca bez çözülür."],
   [["fırın\\p{L}*", "sandalye\\p{L}*\\s+(?:\\p{L}+\\s+){0,2}yak\\p{L}*"], null, "Sandalye baltayla parçalanır, tahtaları fırının ağzından içeri atılır; ateş yalnız fırının içindedir, büyüdükçe ekmekler kabarır."],
   [["meşale\\p{L}*|sopa\\p{L}*", "meşale\\p{L}*|yanan\\s+(?:bez|çaput)\\p{L}*"], null, "Bez sopanın ucuna sarılıdır, yalnız o uç yanar; ışık kahramanın yüzüne ve yanındaki duvara vurur, geçidin ilerisi karanlıktır."],
-  [["oca[ğk]\\p{L}*|köz\\p{L}*|demirci\\p{L}*", "körü[ğk]\\p{L}*"], null, "Körük ocağın yanında duran, iki tahta arasında deri bir torbadır; bastırınca ucundan hava çıkar, közler kızarır, alev ocağın içinde yükselir."],
+  [["oca[ğk]\\p{L}*|köz\\p{L}*|demirci\\p{L}*", "körü[ğk]\\p{L}*"], null, "Körük iki tahta arasında deri bir torbadır; ocağın yanında yerde durur, üstüne konmaz, ucu közlere bakar. Üst tahtaya bastıkça ucundan hava çıkar, közler kızarır, alev ocağın içinde yükselir."],
   [["tandır\\p{L}*", "yapıştır\\p{L}*"], null, "Tandır yere gömülü, ağzı yukarı bakan yuvarlak toprak fırındır; kahraman eğilip yassı hamuru iç duvara yapıştırır, hamur orada kabarır."],
   // deniz, kayık, su
   [["kayı[ğk]\\p{L}*|sandal(?!ye)\\p{L}*|tekne\\p{L}*", "balı[ğk]\\p{L}*\\s+(?:\\p{L}+\\s+){0,2}(?:dök\\p{L}*|boşalt\\p{L}*|at(?:ar|ıp|arak))", "batan|bat(?:ma|ıyor)\\p{L}*|hafifle\\p{L}*|ağırlaş\\p{L}*"], null, "Kayık ağırlıktan suya gömülmüştür, kenarı su hizasındadır; balıklar döküldükçe kayık yükselir."],
