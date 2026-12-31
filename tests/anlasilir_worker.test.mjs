@@ -1,7 +1,7 @@
 // Görüntü modeline giden metin tek okumada anlaşılır mı? Örnekler 31 Aralık 09:00 denemesinin (b5t229ac, "Kenan sel sularında") kendi metnidir.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { varilmayanYer, surenAtes, bosCikan, ucluKadraj, duzTas, ikiKezYanda, dolanEsya, tekBasina, kumesiz, sapindanTutan, tekKezOlcek, cocukKadraji, cozulenKosum, cuvalBezi, olmayanUcurum, olumsuzsuz, ucOzne, ustundenAlinan, ayagindaki, eldekiDurmaz, kaldirilanYuk, golgeKisi, kendiTasmasi, notsuz, havasizdaAcar, dostaVuran, kendiYani, adsizYavru, aletiElinde, boslukAdi, ustUcuElde, anlasilirSatiri, dogruKat, dusuncesiz, kayipEsya, kayissiz, kucaktaki, kurtarilmayan, olcusuz, renksiz, sadeEsya, sessiz, sozuBitir, suSeviyesi, tavanYukarida, tersineKurtaran, ulasilanEl, vurulanKarede, yerdekineSarilan, yeriDegisen, yerindekiAski } from "../video/telegram/anlasilir.js";
+import { gorunmeyenYoldas, varilmayanYer, surenAtes, bosCikan, ucluKadraj, duzTas, ikiKezYanda, dolanEsya, tekBasina, kumesiz, sapindanTutan, tekKezOlcek, cocukKadraji, cozulenKosum, cuvalBezi, olmayanUcurum, olumsuzsuz, ucOzne, ustundenAlinan, ayagindaki, eldekiDurmaz, kaldirilanYuk, golgeKisi, kendiTasmasi, notsuz, havasizdaAcar, dostaVuran, kendiYani, adsizYavru, aletiElinde, boslukAdi, ustUcuElde, anlasilirSatiri, dogruKat, dusuncesiz, kayipEsya, kayissiz, kucaktaki, kurtarilmayan, olcusuz, renksiz, sadeEsya, sessiz, sozuBitir, suSeviyesi, tavanYukarida, tersineKurtaran, ulasilanEl, vurulanKarede, yerdekineSarilan, yeriDegisen, yerindekiAski } from "../video/telegram/anlasilir.js";
 import { hamleCekirdegi, HAMLELER, karisikKonu, YALIN_KONU } from "../video/telegram/konu.js";
 
 const ADAM = "A man in his mid-forties, lean and weathered, dark brown eyes, short graying hair, wearing a faded charcoal work shirt, dark denim trousers and scuffed brown leather work boots";
@@ -553,4 +553,23 @@ test("konunun söylediği yere varılmayan hikâye geri döner; varılan, eş an
   // Denemek, istemek, yolda olmak varmak değildir: hikâye başka yerde bitebilir.
   for (const x of ["Balıkçı batan kayığını kıyıya çekmeye çalışır", "Çoban kuzuyu ağıla götürmek için iter", "Balıkçı sandalı karaya çekemez", "Kuş yavrusunu yuvasına taşırken fırtına çıkar", "Kadın küpü kapıya götürmek ister", "Usta kuleye çıkaramadığı ağır çanı kum yığarak yükseltir"]) assert.equal(varilmayanYer(x, [{ olay: "Halat kopar.", seslendirme: "Fırtına durmadı." }]), "", x);
   assert.equal(varilmayanYer("Balıkçı kayığı kıyıya çeker", [{ olay: "Halat kopar.", seslendirme: "Fırtına durmadı." }]), "kıyıya çeker");
+});
+
+test("konuda sayılan kardeş, torun, hayvan ya da komşu en az bir olayda görünür", () => {
+  const g = (konu, ...olaylar) => gorunmeyenYoldas(konu, olaylar.map((olay) => ({ olay, seslendirme: "Kardeşinin saklandığı kapı gün yüzüne çıktı." })));
+  const K = "Genç hamal, küçük kardeşi ve eşeğiyle eski kentin taş sokağında yolu kapatan devrilmiş ağacı eşeğe bağladığı halatla yana çeker";
+  // Kardeş yalnız sözde anılıyor: ekranda hiç yok.
+  assert.equal(g(K, "Genç hamal halatı tutar.", "Eşek ağır adımlarla ağacı sürükler."), "küçük kardeşi");
+  assert.equal(g(K, "Genç hamal ve kardeşi halatı çeker."), "eşeğiyle");
+  assert.equal(g("Çoban kız sürüyü ağıla sokar; son anda iki komşusu yardımına koşar", "Kız değneğini uzatır, koyunlar ağıla girer."), "iki komşusu");
+  // Başka sözle anılan da görünüyordur.
+  for (const x of [["Hamal halatı çeker.", "Kardeşi eşeğin yularını tutar."], ["Çocuk eşeği yürütür."], ["Üçü birlikte ağacı iter."]]) assert.equal(g(K, ...x), "", x.join(" "));
+  assert.equal(g("Çoban kız sürüyü ağıla sokar; son anda iki komşusu yardımına koşar", "İki köylü ağılın kapısını tutar, koyunlar girer."), "");
+  // Yanındaki canlı değilse, konu kimseyi saymıyorsa ya da olay İngilizceyse sorulmaz.
+  for (const k of ["Genç kadın, sabrı ve kararlılığıyla kapıyı açar", "Usta, çekici ve örsüyle demiri döver", "Ayşe, atkısı ve eldiveniyle karda yürür", "Köpek buzlu göle düşer", undefined]) assert.equal(g(k, "Buz çatırdar, su taşar."), "", k);
+  assert.equal(g(K, "He pulls the rope."), "");
+  assert.equal(gorunmeyenYoldas(K, undefined), "");
+  const b = Date.now();
+  g("genç hamal, " + "kardeşi ".repeat(20000) + "ve eşeğiyle", "ş ".repeat(50000));
+  assert.ok(Date.now() - b < 500);
 });
