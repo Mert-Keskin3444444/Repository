@@ -97,7 +97,7 @@ test("on iki sözcüğe kadar olan kısa konularda felaketin, mesleğin, hayvan�
     ["zamanda yolculuk yapan çocuk", /tek bir çağdadır/], ["görünmez adam", /yalnız yaptığı görünür/], ["küçülen çocuk", /bir parmak kadardır/], ["konuşan kedi", /kendi ağzıdır/], ["uçan halı ile gezen çocuk", /bağdaş kurar/],
   ]) assert.match(yontemBilgisi(konu), iz, konu);
   for (const konu of [
-    "Gelincik tarlasında kaçan tavşan", "Hırsız karga düğmeyi kaçırır", "oyuncak robot şehir maketini yıkıyor", "köpeği kurtaran çocuk", "batık gemiden çıkan sandık", "eski öğretmen köyüne döner", "minicik kedi yavrusu", "pazarda karpuz satan adam", "hemşire nöbette", "kestirme yoldan giden çocuk", "kâğıt uçak düşüyor", "çayırda koşan at", "kahveci dükkânı",
+    "Gelincik tarlasında kaçan tavşan", "Hırsız karga düğmeyi kaçırır", "oyuncak robot şehir maketini yıkıyor", "köpeği kurtaran çocuk", "batık gemiden çıkan sandık", "eski öğretmen köyüne döner", "minicik kedi yavrusu", "kestirme yoldan giden çocuk", "kâğıt uçak düşüyor", "çayırda koşan at", "kahveci dükkânı",
     "buzdolabı kapısı", "atkı ören nine", "masal gibi bir köy", "yaşlı ressam atölyesinde", "okuldan kaçan çocuk", "yaya geçidinde bekleyen dede", "selam veren asker", "baltayı bileyen adam", "çalgıcı sokakta bekler", "muzip çocuk", "kitap okuyan kız", "ikizkenar üçgen çizen öğrenci",
   ]) assert.equal(yontemBilgisi(konu), "", konu);
   // Uzun yazılan konunun kendi ayrıntısı vardır.
@@ -122,7 +122,7 @@ test("altmış kısa konu daha: kaza, zanaat, gök olayı, hayvan; benzer sözl�
     "ikiz gezegen", "kazak ören nine", "kadın kazandığı parayı dağıtıyor", "çocuk oyuncak arabayı itiyor", "kadın bebek arabasını itiyor", "çocuk kâğıt uçak yapıyor", "ayıp eden çocuk", "aslanlı kapı", "deveci pehlivan", "devekuşu koşuyor", "meteoroloji uzmanı",
     "evlilik yıldönümü", "deniz adlı kız ilk kez sahneye çıkıyor", "halatı çeken gemici", "kız kedisini arıyor", "camdan bakan kedi", "cama vuran kuş", "halıyı silkeleyen kadın", "ekmek arası köfte", "kahverengi at", "toplantı", "oyuncaklarını toplayan çocuk", "pamuk prenses",
     "robot süpürge", "klonlama deneyi", "kara delikanlı", "dağ evinde yaşlı adam", "leylak toplayan kız", "kirpikleri uzun kız", "filizlenen aşk", "dolu bardak", "bardak dolu yağmur suyu", "sevgi dolu yağmurlu gün", "gökkuşağı renkli şemsiye", "köpek kuyruğunun peşinde dönüyor",
-    "Selin annesini kurtarıyor", "Köpek kurtaran çocuk", "Kapıyı açan rüzgâr", "Arı kovanı bulan ayı", "Selçuk'ta deve güreşi", "zamanla büyüyen ağaç", "film çeken çocuk", "fildişi kolye", "fil dişi", "gorilla cam", "yunus emre", "yunus okula gidiyor", "bekçi köpeği", "kumdan kale", "hazine bakanı", "aslanlar uyuyor", "iki kedi kavga ediyor", "taklacı güvercin", "kedi ağaca tırmanıyor",
+    "Selin annesini kurtarıyor", "Köpek kurtaran çocuk", "Kapıyı açan rüzgâr", "Arı kovanı bulan ayı", "Selçuk'ta deve güreşi", "zamanla büyüyen ağaç", "film çeken çocuk", "fildişi kolye", "fil dişi", "gorilla cam", "yunus emre", "yunus okula gidiyor", "bekçi köpeği", "hazine bakanı", "aslanlar uyuyor", "iki kedi kavga ediyor", "taklacı güvercin", "kedi ağaca tırmanıyor",
   ]) assert.equal(yontemBilgisi(konu), "", konu);
 });
 
@@ -153,4 +153,48 @@ test("kahramanı hayvan olan gerçek olayların adı ve sözü gercek.js ile uyu
   for (const g of hayvanli) assert.match(g.konu.toLocaleLowerCase("tr"), gercekHayvani(g).iz, g.ad);
   for (const ad of ["Bertha Benz", "Moko", "Makasçı Jack", "Cırt cırtın doğuşu"]) assert.equal(gercekHayvani(GERCEK_OLAYLAR.find((g) => g.ad === ad)), null, ad);
   assert.equal(gercekHayvani(undefined), null);
+});
+
+test("Türkiye'nin düğünü, bayramı, oyunu ve zanaatı tanınır, benzer söz tanınmaz", () => {
+  for (const [konu, iz] of [
+    ["düğünde halay çeken köylüler", /mendil/], ["zeybek oynayan dede", /kartal kanadı/], ["horon tepen gençler", /Kemençeci/], ["cirit atan atlılar", /tahta ciriti/], ["kına gecesinde ağlayan gelin", /kırmızı tül/], ["ebru yapan kadın", /berrak su/], ["mehter takımı yürüyor", /üç adım/], ["sahur davulcusu sokakta", /tokmak/],
+    ["iftar sofrasında bekleyen çocuk", /hurma/], ["simit satan çocuk", /başının üstünde/], ["martılara simit atan kız", /vapurun yan korkuluğunda/], ["nalbant ata nal çakıyor", /tırnağın kenarına/], ["bayrak töreni", /beş köşeli yıldız/], ["kurban bayramında kaçan koç", /kan hiç gösterilmez/], ["köy kahvesinde tavla oynayan dedeler", /küçük zarı/],
+  ]) assert.match(yontemBilgisi(konu), iz, konu);
+  for (const konu of ["Fareler evde cirit atıyor", "Hamamböceği mutfakta", "Mangalda kül bırakmayan adam", "Can simidi atan denizci", "Beyaz bayrak sallayan asker", "Ebru okula geç kalıyor", "Çinli usta makarna yapıyor", "Kızı tavlayan adam", "Halayık odasında kedi", "Askerden dönen oğlunu bekleyen anne", "Dondurmacı arabası bozuluyor", "Ezan vakti sokakta yürüyen adam", "Bayram tatilinde trafik"]) assert.equal(yontemBilgisi(konu), "", konu);
+});
+
+test("her gün seçilen konular: söz kavgası dövüş, bilek güreşi güreş sanılmaz; benzer söz tanınmaz", () => {
+  for (const [konu, iz] of [
+    ["bilek güreşi yapan dede", /dirsekleri masaya/], ["kayınvalide gelin kavgası", /kimse kimseye vurmaz/], ["iki kardeş boks yapıyor", /Dövüşenler/], ["ayda yürüyen astronot", /simsiyah/], ["buz tutmuş gölde kayan çocuk", /çelik ağız/], ["tel üstünde yürüyen cambaz", /denge sırığını/], ["körün rehber köpeği", /tutamağı/], ["işaret diliyle anlaşan çift", /iki elle/],
+    ["tırtıl kelebek oluyor", /krizalit/], ["yağmur damlasının yolculuğu", /küre/], ["kan hücresinin yolculuğu", /yastıkçık/], ["trafik polisi ve ördekler", /tek sıra yavrular/], ["aynadaki yansıma gülümsüyor", /omzunun arkasından/], ["yıldız kayarken dilek", /ince, beyaz/], ["depremde enkazdan çıkan bebek", /battaniye/], ["selde çatıda bekleyen aile", /kiremitli/],
+    ["adalet dağıtan hakim", /tokmak kullanmaz/], ["kaplumbağa yarışı", /çizginin arkasında/], ["zengin adam fakir kılığında", /yalnız giysisi/], ["konuşan ağaç", /yürümez/], ["hapishaneden kaçan mahkum", /projektör/],
+  ]) assert.match(yontemBilgisi(konu), iz, konu);
+  for (const konu of ["ayda bir kez açan çiçek", "yıldız kayboluyor", "hakim olamadığı öfkesi", "hakime hanım çiçek suluyor", "dişi kedi mikrop kapıyor", "diş hekimi çürük dolduruyor", "kelebek toka takan kız", "kopya anahtar yapan çilingir", "polis hırsızı durduruyor", "sel gibi akan kalabalık", "deniz feneri maketi yapan çocuk", "konuşan taş plak"]) assert.equal(yontemBilgisi(konu), "", konu);
+});
+
+test("spor, yemek, hayvan, meslek ve oyun konularının işi tanınır; adı geçen eşyanın başka işi tanınmaz", () => {
+  for (const [konu, iz] of [
+    ["penaltı kaçıran futbolcu", /kireç nokta/], ["tenis maçı", /ağın iki yanında/], ["voleybol maçı son sayı", /fileyi/], ["jimnastikçi kız dengesini kaybediyor", /minder/], ["halterci ağırlığı kaldırıyor", /iki ucundaki/], ["golf topu göle düşüyor", /ceviz/], ["yüzme yarışında geride kalan çocuk", /kulvar/], ["bisiklet yarışında zinciri kopan çocuk", /pedal boşa/],
+    ["pizzacı hamuru havaya atıyor", /yumruğun sırtında/], ["pamuk şekerci", /pembe/], ["dev pasta yapan aşçı", /düz katlar/], ["acı biber yeme yarışması", /alev ve duman çıkmaz/], ["yumurtadan çıkan civciv", /ıslak/], ["inek doğum yapıyor", /Doğum anı gösterilmez/], ["yarasa mağarada", /baş aşağı/], ["kaz sürüsü göçü", /geniş bir V/],
+    ["helikopter kurtarması", /çelik halat/], ["berber koltuğunda", /ustura/], ["çiftçi traktörle tarla sürüyor", /sabanın/], ["saklambaç oynayan çocuklar", /ebeye görünmez/], ["uçurtma uçuran çocuk", /baklava/], ["salıncakta sallanan kız", /dizleri bükülür/], ["kumdan kale yapan çocuk", /hendek/], ["şişedeki mektup", /mantar/],
+    ["uykusunda yürüyen adam", /kollarını öne uzatmaz/], ["rüyasında uçan çocuk", /kanadı yoktur/], ["ejderha yumurtası", /karpuz/], ["taksici ve gizemli yolcu", /dikiz aynasında/], ["tilki ile karga", /peynir/], ["aslan ile fare", /ağın içinde/], ["ağustos böceği ile karınca", /tane yığını/], ["gemi buzdağına çarpıyor", /filikalar/],
+  ]) assert.match(yontemBilgisi(konu), iz, konu);
+  for (const konu of ["tenis topu yutan köpek", "pasta çalan fare", "makarna hamuru", "yumurta kıran aşçı", "sağ kolu kırılan adam", "sağanak yağmurda inek", "papağan balığı", "berberin kedisi", "şişe toplayan çocuk", "hemşirenin düğünü", "golf arabası", "ejderha meyvesi", "karga ile kartal", "uçakta unutulan bavul", "kaptan olan çocuk takım kuruyor"]) assert.equal(yontemBilgisi(konu), "", konu);
+});
+
+test("Türkiye'de ev, sokak ve çarşı işleri tanınır; aynı sözün başka anlamı tanınmaz", () => {
+  for (const [konu, iz] of [
+    ["kız isteme gecesi", /damat adayı/], ["döner kesen usta", /koni/], ["kestane satan adam", /kâğıt külah/], ["soba yakan nine", /dökme demir/], ["bakkal amca veresiye defteri", /terazi/], ["kolonya ikram eden kız", /iki avucunu/], ["marangoz", /talaş/], ["kaynakçı", /koyu camlı maske/], ["elektrikçi direkte", /geniş kayış/], ["çiğ köfte yoğuran adam", /bakır tepsi/],
+    ["yayık ayranı", /tereyağı/], ["hacca giden dede", /Kutsal yapı/], ["23 nisan çocuk bayramı", /okul bahçesi/], ["anneler günü sürprizi", /arkasında/], ["minibüste para uzatan adam", /elden ele/], ["elektrikler kesiliyor", /ay ışığında/], ["araba iten adamlar", /bagaj kapağında/], ["saat tamircisi", /cımbız/], ["çöpçü altın buluyor", /süpürge/],
+    ["terlik fırlatan anne", /kimseye değmez/], ["istanbulda kar yağıyor", /minare/], ["kör bıçak bileyen usta", /yuvarlak taş/], ["pazarda karpuz satan adam", /branda/],
+  ]) assert.match(yontemBilgisi(konu), iz, konu);
+  for (const konu of ["döner merdivende sıkışan adam", "kestane rengi at", "kaynak suyu", "hacı bekir lokumu", "hacıyatmaz", "pazar günü piknik", "dolmuşa binen kedi", "elektrikli bisiklet", "araba itfaiyesi", "ressam duvar boyuyor", "istanbulda kara kedi", "pazarlık yapan adam", "terli adam", "demirci çırağı uyuyor"]) assert.equal(yontemBilgisi(konu), "", konu);
+});
+
+test("gösteri, yolculuk ve doğadaki iş tanınır; oyuncak balon, salı günü, sandalye tanınmaz", () => {
+  for (const [konu, iz] of [
+    ["Kapadokya'da balon turu", /hasır sepet/], ["sıcak hava balonu", /hasır sepet/], ["tulum çalan yaylacı", /keçi derisi/], ["semazen dönüyor", /Sağ avuç göğe/], ["kukla ustası", /ince ipler/], ["karagöz oynatan usta", /gerili beyaz bez/], ["jonglör", /Üç top/], ["kuyudan su çeken kız", /çıkrık/], ["değirmende un öğüten adam", /ahşap çark/],
+    ["okyanus ortasında sal", /kütük sayısı/], ["iglo yapan adam", /kar blok/], ["kızak çeken köpekler", /ikişerli/], ["deveye binen turist", /arka bacakları/], ["buzda balık tutan dede", /yuvarlak bir delik/], ["altın arayan adam", /sığ tavayı/], ["gizli geçit", /menteşeli/], ["kayıkla nehir geçen köylü", /sırtı dönük/], ["uçak pilotu", /gaz kolunda/],
+  ]) assert.match(yontemBilgisi(konu), iz, konu);
+  for (const konu of ["balon patlatan çocuk", "elindeki balonu uçuran kız", "balon balığı", "sabun köpüğü", "tulum giyen işçi", "sema isimli kız", "salı günü denizde", "sandalye tamir eden adam nehirde", "dalışa geçen kartal", "altın bilezik arayan nine", "savaş pilotu", "mum ışığında yemek"]) assert.equal(yontemBilgisi(konu), "", konu);
 });

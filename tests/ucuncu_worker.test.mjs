@@ -179,7 +179,7 @@ test("ikizler: ikisine birden uyan söz ve çoğul yazılan iki kişi kusurdur",
 test("yazara konudaki yöntemin gerçekte nasıl yapıldığı söylenir, tanınmayan konuda söylenmez", () => {
   const ayar = { sahne: 3, sure: 15, yayin: "short" }, istek = (konu) => hikayeIstegi(konu, TARZLAR.duygu, ayar);
   assert.match(istek("Adam, ince buzdaki köpeğe merdivenin üstünde sürünerek ulaşır"), /Konudaki iş buysa gerçekte böyle yapılır, olaylar ve sözler buna uyar; konu başka bir işi anlatıyorsa bu satırı yok say: Merdiven dik durmaz/);
-  assert.doesNotMatch(istek("Bir postacı karda son mektubu yetiştirmeye çalışır"), /gerçekte böyle yapılır/);
+  assert.doesNotMatch(istek("Bir dede torununa eski saatini bırakır"), /gerçekte böyle yapılır/);
 });
 
 test("ucuncu alanı yalnız konu ya da hikâye üç canlı sayıyorsa istenir; konuşmalı videoda istenmez", () => {
@@ -557,4 +557,13 @@ test("kahramanı hayvan olan gerçek olayda başrol hayvanındır, film onu yapa
   const film = (karakter) => paketDogrula(paket(undefined, { karakter, ikinci: null, ucuncu: null, kurgu: hikaye.kurgu, sahneler: hikaye.sahneler.map((x) => ({ ...x, yer: "", ara: "", prompt: `The sheep lifts its head over the rim of the wicker basket and looks down. ${GERISI.replace(/\b[Hh]is\b/g, "its").replace("him", "it")}` })) }), 3, TARZLAR.tarih, KOYUN).kusurlar.join(" ");
   assert.match(film("A man in his late 20s, sturdy build, tan skin, short dark hair, wearing a long cream linen shirt, green wool breeches and worn brown leather boots"), /kahramanı olan hayvanı anlatmıyor/);
   assert.doesNotMatch(film("A white sheep with thick curly cream wool, a narrow black face, amber eyes, thin black legs and a red ribbon tied loosely around its neck"), /kahramanı olan hayvanı anlatmıyor/);
+});
+
+test("kutsal kişinin ya da Atatürk'ün konusunda yazardan onu kahraman yapması istenmez", () => {
+  const ayar = { sahne: 3, sure: 15, yayin: "short" };
+  for (const konu of ["Hz. Musa denizi yarıyor", "Atatürk'ü bekleyen çocuk"]) {
+    const x = hikayeIstegi(konu, TARZLAR.duygu, ayar);
+    assert.match(x, /"kahraman": olaya tanık olan kişi ya da hayvan/); assert.match(x, /yazılan olay aynen kalır/); assert.doesNotMatch(x, /başkasıyla değiştirme/);
+  }
+  assert.match(hikayeIstegi("Yaşlı balıkçı ağını onarıyor", TARZLAR.duygu, ayar), /"kahraman": konudaki kahraman ve/);
 });

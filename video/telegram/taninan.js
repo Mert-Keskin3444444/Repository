@@ -6,7 +6,7 @@
  * CAGLAR: konuda adı geçen kişi, masal kahramanı ya da çağ. Olay serbesttir, yalnız görünüş ve bilinen sonuç korunur.
  * Kalıplar izin listesidir: tanınmayan konuda hiçbir şey yazılmaz. Yaşayan kimse ve felaket kurbanının ölümü olgulara girmez.
  */
-import { gercekOlay } from "./gercek.js";
+import { GERCEK_OLAYLAR, gercekOlay } from "./gercek.js";
 const soz = (x) => new RegExp(`(?<!\\p{L})(?:${x})`, "u");
 const kucuk = (x) => String(x || "").toLocaleLowerCase("tr").replace(/[’`]/g, "'").replace(/â/g, "a").replace(/î/g, "i").replace(/\s+/g, " ").trim();
 
@@ -61,15 +61,110 @@ export const TANINANLAR = [
     olgular: ["Nasreddin Hoca eşeğine ters binmiş gidiyordu, herkes ona bakıyordu", "Görenler Hoca'nın şaşırdığını sandı", "Hoca düz binse arkasından gelenlere sırtını dönmüş olacaktı", "Onlar öne geçse bu kez Hoca'ya sırtlarını döneceklerdi", "Nasreddin Hoca, arkadan gelenlere sırtını dönmemek için ters binmişti"],
     kaynak: ["https://acikders.ankara.edu.tr/mod/resource/view.php?id=144385", "https://dergipark.org.tr/tr/pub/millifolklor/article/1245970"],
   },
+  {
+    ad: "Newton", cag: "newton elma ağacının altında", kalip: ["newton", "elma\\p{L}*|yer ?çekimi\\p{L}*"], serbest: "isaac|newton|elma|ağa[cç]|yer ?çek|yerçek|çekim|yer|düş|altında|bahçe|nasıl|bul|keşf|kafa|baş|genç",
+    olgular: ["Salgın yüzünden okulu kapanınca genç Newton annesinin çiftliğine döndü", "Bahçede elma ağaçlarının gölgesinde düşüncelere dalmıştı", "Newton'un önünde bir elma daldan kopup dümdüz yere indi", "Elma neden yana ya da yukarı değil de hep yere düşüyordu", "Newton elmayı yere çeken gücün Ay'ı da tuttuğunu düşündü"],
+    kaynak: ["https://history.com/news/did-an-apple-really-fall-on-isaac-newtons-head", "https://physicsworld.com/a/newtons-apple-the-birth-of-a/", "https://nationaltrust.org.uk/visit/nottinghamshire-lincolnshire/woolsthorpe-manor/history-of-woolsthorpe-manor"],
+  },
+  {
+    ad: "Diyojen", cag: "diyojen", kalip: ["diyojen|diogenes", "iskender\\p{L}*|gölge\\p{L}*"], serbest: "diyojen|diogenes|büyük|iskender|gölge|etme|başka|ihsan|iste|güneş|fıçı|küp|filozof|karşılaş|cevap|çekil|kral|genç|ne",
+    olgular: ["Filozof Diyojen yere uzanmış, sakin sakin güneşleniyordu", "Büyük İskender kalabalık askerleriyle onun yanına geldi", "İskender, Diyojen'e ne dilerse yapacağını söyledi", "Diyojen yerinden bile kalkmadan başını hafifçe kaldırdı", "Diyojen'in tek dileği vardı: güneşimin önünden çekil"],
+    kaynak: ["https://www.livius.org/sources/content/plutarch/plutarchs-alexander/alexander-and-diogenes/", "https://en.wikipedia.org/wiki/Diogenes_and_Alexander"],
+  },
+  {
+    ad: "İskender", cag: "büyük iskender", kalip: ["(?:büyük )?iskender(?!\\p{L}*(?:un|iye))", "bukefalos\\p{L}*|at(?:ı|ını|ına|la|ıyla)?(?!\\p{L})|gölge\\p{L}*"], serbest: "büyük|genç|küçük|iskender|bukefalos|at|vahşi|azgın|ehli|sakin|terbiye|gölge|kork|bin|çocuk|nasıl|siyah|kimse|baba|filip",
+    olgular: ["Çocuk İskender'in babasına satılık, azgın bir at getirdiler", "At şahlanıyor, kimseyi sırtına yaklaştırmıyordu", "İskender atın kendi gölgesinden korktuğunu fark etti", "Dizgini tutup atı güneşe doğru çevirdi, gölge arkada kaldı", "İskender sakinleşen atın sırtına atlayıp dörtnala sürdü"],
+    kaynak: ["https://www.livius.org/sources/content/plutarch/plutarchs-alexander/alexander-and-bucephalus/", "https://www.worldhistory.org/Bucephalus/"],
+  },
+  {
+    ad: "Graham Bell", cag: "graham bell", kalip: ["graham bell|bell(?='| ilk| telefon)", "telefon\\p{L}*"], serbest: "alexander|graham|bell|ilk|telefon|görüşme|konuşma|icat|icad|bul|nasıl|ara|watson|yardımcı|mucit",
+    olgular: ["Graham Bell atölyesinde sesi telden geçirecek bir alet yapıyordu", "Yardımcısı Watson telin öbür ucunda, yan odada bekliyordu", "Graham Bell aletin ağızlığına eğilip Watson'ı yanına çağırdı", "Watson duvarın ardından bu sesi aletten duydu", "Koşup gelen Watson, Graham Bell'e her sözü duyduğunu söyledi"],
+    kaynak: ["https://www.loc.gov/collections/alexander-graham-bell-papers/articles-and-essays/collection-highlights/", "https://history.ieee.org/programs/ieee-global-museum/the-telephonic-bell/", "https://blog.oup.com/2012/03/alexander-graham-bell-first-telephone-call/"],
+  },
+  {
+    ad: "Edison", cag: "edison", kalip: ["edison", "ampul\\p{L}*|lamba\\p{L}*"], serbest: "thomas|edison|ampul|lamba|ilk|icat|icad|bul|nasıl|dene|yan|ışık|elektrik|mucit|sabah|gece|bin|kez|başarısız",
+    olgular: ["Edison'un denediği teller camın içinde hemen yanıp kopuyordu", "Yüzlerce ayrı malzemeyi tek tek denedi", "Edison sonunda sıradan bir pamuk ipliğini fırında kömürleştirdi", "İpliği cam ampulün içine yerleştirip havasını boşalttı", "Edison'un ampulü o gece saatlerce sönmeden yandı"],
+    kaynak: ["https://ethw.org/Edison%27s_Incandescent_Lamp", "https://www.nps.gov/edis/forkids/the-electric-light-system-phonograph-motion-pictures.htm", "https://edison.rutgers.edu/life-of-edison/biographical-essays/lighting/the-carbon-filament-lamp"],
+  },
+  {
+    ad: "Galileo", cag: "galileo", kalip: ["galil(?:eo|e)(?!\\p{L}*n? denizi)", "teleskop\\p{L}*|jüpiter\\p{L}*|uydu\\p{L}*"], serbest: "galile|teleskop|jüpiter|uydu|ay|gök|yıldız|bak|gör|keşf|bul|ilk|nasıl|gece|dört|gezegen",
+    olgular: ["Galileo kendi yaptığı teleskobu bir kış gecesi Jüpiter'e çevirdi", "Gezegenin yanında üç küçük ışık noktası gördü", "Galileo her gece aynı yere bakıp noktaları deftere çizdi", "Noktalar her gece Jüpiter'in yanında yer değiştiriyordu", "Galileo'nun yıldız sandığı noktalar Jüpiter'in uydularıydı"],
+    kaynak: ["https://www.nasa.gov/history/410-years-ago-galileo-discovers-jupiters-moons", "https://education.nationalgeographic.org/resource/galileo-discovers-jupiters-moons/", "https://www.dlr.de/en/research-and-transfer/projects-and-missions/juice/the-large-moons-of-jupiter-galilean-moons/galilean-moons"],
+  },
+  {
+    ad: "Yunus Emre", cag: "yunus emre", kalip: ["yunus emre", "odun\\p{L}*|dergah\\p{L}*|taptuk\\p{L}*|tapduk\\p{L}*"], serbest: "yunus|emre|odun|dergah|tapt?duk|taptuk|tapduk|eğri|düz|düzgün|taşı|getir|kırk|yıl|sırt|orman|kapı|neden|hiç",
+    olgular: ["Yunus Emre dergâha her gün dağdan odun taşırdı", "Yıllar geçti, sırtındaki yükten bir gün bile yakınmadı", "Yunus Emre'nin getirdiği odunların içinde tek eğri dal yoktu", "Şeyhi Taptuk Emre ormanda hiç eğri odun yok mu diye sordu", "Yunus Emre bu kapıdan odunun bile eğrisi giremez dedi"],
+    kaynak: ["https://islamansiklopedisi.org.tr/yunus-emre", "https://dergipark.org.tr/en/download/article-file/2221122"],
+  },
+  {
+    ad: "Kral Midas", cag: "kral midas", kalip: ["midas", "altın\\p{L}*|dokun\\p{L}*|dilek\\p{L}*|dile\\p{L}*"], serbest: "kral|midas|altın|dokun|dilek|dile|her|şey|çevir|dönüş|efsane|yemek|ekmek|aç|kal|nehir|yıkan|açgözlü",
+    olgular: ["Kral Midas dokunduğu her şeyin altın olmasını diledi", "Eline aldığı dal bir anda altına döndü", "Kral Midas ekmeği tutunca o da sert altına dönüştü", "Aç kalan kral dileğinin geri alınması için yalvardı", "Kral Midas nehirde yıkandı, altın gücü akıp suya karıştı"],
+    kaynak: ["https://en.wikipedia.org/wiki/Midas", "https://interestingliterature.com/2021/03/king-midas-golden-touch-myth-summary-analysis/", "https://www.thecollector.com/king-midas-golden-touch/"],
+  },
+  {
+    ad: "Titanik", cag: "titanik", kalip: ["titani[kc]", "bat\\p{L}*|buz ?dağ\\p{L}*"], serbest: "titani|bat|buz|dağ|çarp|gemi|nasıl|neden|niye|niçin|ilk|yolculuk|sefer|gece|dev|okyanus|atlantik|gerçek|hikaye",
+    olgular: ["Titanik ilk yolculuğunda buzlu sulara hızını kesmeden girdi", "Gözcülerin dürbünü yoktu, buzdağını çok geç gördüler", "Titanik dönmeye çalıştı, buzdağı gövdesini suyun altında birkaç yerden açtı", "Su bölme bölme doldu, gemi ağır ağır öne eğildi", "Titanik'te yolcuların ancak yarısına yetecek kadar filika vardı"],
+    kaynak: ["https://www.history.com/articles/why-did-the-titanic-sink", "https://www.pbs.org/video/10-mistakes-that-sank-the-titanic-4cohho/", "https://www.nationalgeographic.com/history/history-magazine/article/despite-the-warning-iceberg-right-ahead-the-titanic-was-doomed"],
+  },
 ].map((x) => ({ ...x, kalip: x.kalip.map(soz), serbest: new RegExp(`^(?:${x.serbest})`, "u") }));
 
 // Kendi olayını yazan ("Fatih'in atı gece kampta kayboluyor") kendi hikâyesini ister: konudaki her sözcük o olayın sözüyse olay anlatılır, yabancı sözcük varsa yalnız çağı bilinir.
-const BAGLAR = /^(?:ve|ile|bir|bu|o|için|da|de|olarak|kadar|sonra|önce|ederken|ediyor|etti|eden|et\p{L}*|ol\p{L}*|anlat\p{L}*|hakkında|video\p{L}*|kısa|film\p{L}*|yılında|\d+)$/u;
+const BAGLAR = /^(?:ve|ile|bir|bu|o|için|da|de|olarak|kadar|sonra|önce|ederken|ediyor|etti|eden|et\p{L}*|ol\p{L}*|anlat\p{L}*|diyor|dedi|der|hakkında|video\p{L}*|kısa|film\p{L}*|yılında|\d+)$/u;
 /** Konu bilinen bir olayın kendisiyse o olay (gercek.js'teki kayıtların biçiminde), değilse undefined. */
 export const taninanOlay = (konu) => {
   const k = kucuk(konu), sozler = k.match(/[\p{L}\d]+(?:'\p{L}+)?/gu) || [];
   const x = sozler.length <= 12 && TANINANLAR.find((y) => y.kalip.every((r) => r.test(k)) && sozler.every((s) => y.serbest.test(s) || BAGLAR.test(s)));
   return x ? { ...x, konu: String(konu) } : undefined;
+};
+
+// "Haçiko", "penisilini kim buldu": olayı biliyoruz ama yalnız uzun konu cümlesiyle tanıyorduk; adını ya da sorusunu yazan Mert'e uydurma bir hikâye çıkıyordu.
+// Satır: [olayın adı, konuda geçmesi gereken, yanında geçebilecek sözler]. Yabancı söz varsa ("Haçiko adlı robot") konu Mert'indir.
+const ADIYLA = [
+  ["Haçiko", "ha(?:ç|ch)iko", "köpek|sadık|sahib|sahip|bekl|istasyon|tren|japon|tokyo|her|akşam|yıl"],
+  ["Togo", "togo", "köpek|kızak|alaska|ilaç|ilac|nome|serum|kasaba|buz"],
+  ["Bobbie", "bobbie", "köpek|eve|dön|kaybol|yürü"],
+  ["Pelorus Jack", "pelorus", "jack|yunus|gemi|kılavuz|yol|göster"],
+  ["Owney", "owney", "köpek|posta|postane|tren"],
+  ["Bertha Benz", "bertha", "benz|araba|otomobil|yolculuk|yolculuğ|uzun|sür"],
+  ["Cliff Young", "cliff young", "cliff|young|çiftçi|koş|yarış|maraton|patates"],
+  ["Blondin", "blondin", "ip|cambaz|niagara|şelale|yürü|geç|omlet"],
+  ["Postacı Cheval", "cheval", "postacı|saray|ideal|taş|yap"],
+  ["Louis Braille", "braille|körler alfabe|görme engelli\\p{L}* alfabe", "louis|körler|kör|görme|engelli|alfabe|yazı|okuma"],
+  ["Laennec", "laennec|stetoskop", "stetoskop|doktor|kağıt|rulo|kalp"],
+  ["Kar Tanesi Bentley", "bentley(?=.*kar)|kar tane\\p{L}*.*bentley", "kar|tane|bentley|wilson|fotoğraf|çek|çiftçi"],
+  ["Hoover", "hoover(?=.*fok)", "hoover|fok|konuş|insan|gibi"],
+  ["Vecihi Hürkuş", "vecihi", "hürkuş|uçak|uçağ|uç|pilot|türk|kendi|yap"],
+  ["Abebe Bikila", "bikila", "abebe|yalınayak|çıplak|ayak|maraton|roma|koş|kazan|olimpiyat"],
+  ["Cırt cırtın doğuşu", "cırt ?cırt|mestral", "cırt|bant|köpek|diken|tohum|mühendis|mestral|george|de"],
+  ["Dashrath Manjhi", "manjhi", "dashrath|dağ|tepe|del|yol|aç|köy|çekiç|tek|başına"],
+  ["Mary Anning", "mary anning", "mary|anning|fosil|kız|deniz|canavar|iktiyozor|dinozor"],
+  ["Alain Bombard", "bombard(?!ıman)", "alain|doktor|okyanus|bot|geç|tek|başına"],
+  ["Eratosthenes", "eratosten\\p{L}*|eratosthenes|dünya'?n[ıi]n (?:çevre|büyüklü[ğk])\\p{L}*", "dünya|çevre|büyüklü|ölç|hesapla|gölge|çubuk|eratost"],
+  ["Gertrude Ederle", "ederle", "gertrude|manş|yüz|kadın|geç"],
+  ["Joshua Slocum", "slocum", "joshua|kaptan|dünya|tek|başına|dolaş|yelken|tekne"],
+  ["Makasçı Jack", "(?:makasçı|babun) (?:jack|makasçı)|babun\\p{L}*.*(?:tren|demiryolu|istasyon)", "makasçı|babun|jack|tren|demiryolu|istasyon|çalış|maymun|işçi"],
+  ["Leeuwenhoek", "leeuwenhoek|(?:mikrop|bakteri)\\p{L}* (?:ilk )?kim", "mikrop|bakteri|ilk|gör|mercek|kumaş|tüccar|antonie|van"],
+  ["Maria Sibylla Merian", "merian", "maria|sibylla|böcek|kelebek|ressam|çiz"],
+  ["Nansen'in gemisi", "nansen", "gemi|kutup|buz|fram|kaşif|kaşifi|don"],
+  ["John Harrison", "john harrison|boylam\\p{L}*", "john|harrison|saat|marangoz|boylam|deniz|ölç|hesapla|sorun"],
+  ["Fleming'in küflü tabağı", "fleming|penisilin\\p{L}*|antibiyoti[kğ]\\p{L}*", "alexander|penisilin|antibiyoti|küf|tabak|tesadüf|şans|eseri"],
+  ["Nek Chand", "nek chand", "nek|chand|gizli|bahçe|kaya|orman|heykel"],
+  ["Balondaki koyun", "montgolfier|balon\\p{L}*(?=.*koyun)|ilk (?:sıcak hava )?balon\\p{L}*", "montgolfier|kardeş|sıcak|hava|balon|ilk|koyun|ördek|horoz|uç|uçuş|yolcu|versay"],
+].map(([ad, kalip, serbest]) => [GERCEK_OLAYLAR.find((x) => x.ad === ad), soz(kalip), new RegExp(`^(?:${serbest})`, "u")]);
+const SORAN_SOZ = /^(?:kim\p{L}*|ne\p{L}*|nasıl|neden|niye|niçin|ilk|ica[td]\p{L}*|bul\p{L}*|keş\p{L}*|yap(?:tı|an|ıldı|ılmış)|gerçek\p{L}*|hikaye\p{L}*|öykü\p{L}*|hayat\p{L}*|olay\p{L}*|ünlü|meşhur|tarih\p{L}*|edil\p{L}*)$/u;
+// Kişinin adı geçmeyen soru: "telefonu kim icat etti".
+const BULAN = "(?: ilk)? kim(?:ler)? (?:ica[td]|bul|keş|yap|gör|uçur|geliştir)\\p{L}*(?: et\\p{L}*)?", SORULAN = [
+  ["(?:ilk )?telefonu" + BULAN, "Graham Bell'in ilk telefonu"], ["(?:ilk )?ampulü" + BULAN, "Edison ampulü icat ediyor"], ["(?:ilk )?uçağı" + BULAN, "Wright kardeşlerin ilk uçuşu"],
+  ["yer ?çekimini" + BULAN, "Newton ve elma"], ["(?:suyun )?kaldırma kuvvetini" + BULAN, "Arşimet hamamda buldum diyor"], ["jüpiter'?in uydularını" + BULAN, "Galileo Jüpiter'in uydularını buluyor"],
+  ["ay'?a ilk (?:kim|kimler) (?:çık|git|ayak bas)\\p{L}*|ay'?a ilk (?:ayak basan|çıkan|giden)(?: insan| kişi)? kim\\p{L}*", "Ay'a ilk ayak basan insan"], ["everest'?e ilk (?:kim|kimler) (?:çık|tırman)\\p{L}*", "Everest'e ilk tırmanış"],
+  ["istanbul'?u? (?:nasıl|kim) feth\\p{L}*(?: et\\p{L}*)?", "İstanbul'un fethi"],
+].map(([a, b]) => [new RegExp(`^(?:${a})$`, "u"), b]);
+/** Konu bilinen bir olayın adı ya da sorusuysa o olayın kendi konu cümlesi; değilse "". */
+export const olayKonusu = (konu) => {
+  const k = kucuk(konu).replace(/[?!.,"]+/g, "").replace(/\s+(?:anlat|açıkla)$/, "").trim(), sozler = k.match(/[\p{L}\d]+(?:'\p{L}+)?/gu) || [];
+  if (!k || sozler.length > 10) return "";
+  const x = ADIYLA.find(([olay, kalip, serbest]) => olay && kalip.test(k) && sozler.every((s) => kalip.test(s) || serbest.test(s) || SORAN_SOZ.test(s) || BAGLAR.test(s)));
+  return x ? x[0].konu : SORULAN.find(([a]) => a.test(k))?.[1] || "";
 };
 
 /** [kalıp, görünüş, hikâye notu]. Görünüş görüntü yönetmenine gider, not yazara. İlk uyan geçerlidir: kişi önce, çağ sonra gelir. */
@@ -79,6 +174,63 @@ const MASAL = "Konu herkesin bildiği bir masaldır: kahramanın huyu ve masalı
 const DONEM = "Film konuda yazılan yıllarda geçer: eşya, taşıt, giysi ve konuşma o yıllarındır, bugünün eşyası geçmez.";
 const HOCA = "Nasreddin Hoca hazırcevap ve sevecendir; final onun beklenmedik ama kendi içinde mantıklı, güldüren cevabıdır, kimse aşağılanmaz.";
 export const CAGLAR = [
+  // ozgunAd'ın koyduğu özgün kahramanlar: bilinen kahramanın amblemi, rengi ve kılığı taşınmaz.
+  ["(?:maskeli tırmanıcı kahraman)", 'özgün kahraman: "a lean athletic man in a plain dark green padded suit, a smooth matte gray full-face mask with two round lenses and brown climbing gloves"; göğsünde amblem, ağ deseni, pelerin yok; duvara elleri ve ayaklarıyla tutunarak çıkar', ""],
+  ["(?:siyah pelerinli kahraman)", 'özgün kahraman: "a tall man in a plain charcoal gray suit, a simple black cloth eye mask and a long black cape"; kulaklı başlık, amblem, sarı kemer yok', ""],
+  ["(?:uçan kahraman)", 'özgün kahraman: "a tall man with short brown hair, a plain deep green suit and a long gray cape"; göğsünde harf ya da amblem yok; bir kolu ileride, bedeni yatay uçar', ""],
+  ["(?:taş tenli dev adam)", 'özgün dev: "a three-meter-tall muscular man with cracked gray stone-like skin and torn brown trousers"; yeşil ten yok', ""],
+  ["(?:zırhlı kahraman)", 'özgün kahraman: "a man in smooth dark blue metal armor with a plain rounded helmet"; kırmızı ve altın renk, göğsünde ışık yok', ""],
+  ["(?:buzdan yapılar kuran kız)", 'özgün kahraman: "a young woman with short dark brown hair, a long plain teal wool dress and a white fur collar"; sarı örgü ve parlak mavi elbise yok; buz elinin değdiği yerden büyür', ""],
+  ["(?:genç sihirbaz)", 'özgün kahraman: "a teenage boy with curly red hair, a long plain dark blue robe and a crooked wooden staff"; yuvarlak gözlük, alında yara izi, çizgili atkı yok', ""],
+  ["(?:kıvılcım saçan küçük hayvan)", 'özgün hayvan: "a knee-high furry teal creature with short round ears and a bushy white tail"; sarı renk ve şimşek biçimli kuyruk yok; kıvılcım tüylerinin arasından çıkar', ""],
+  ["(?:minik ormancılar)", 'özgün küçükler: "tiny palm-sized forest people with rosy skin, leaf-green tunics and acorn caps"; mavi ten ve beyaz başlık yok; boyları yanındaki mantarla ölçülür', ""],
+  ["(?:küçük tulumlu yaratık)", 'özgün yaratıklar: "knee-high round furry orange creatures with two eyes and small brown overalls"; sarı ten, tek göz ve gözlük yok', ""],
+  ["(?:bataklıkta yaşayan dev adam)", 'özgün dev: "a huge broad man with a mossy brown beard, a patched leather vest and bare muddy feet"; yeşil ten ve boru kulak yok', ""],
+  ["(?:denizden çıkan dev canavar)", 'özgün canavar: "a building-high sea creature with smooth dark blue skin, a long neck and wide webbed hands"; sırtında dikenli levha yok; boyu yanındaki binayla ölçülür', ""],
+  // Tarihe geçmiş kişiler: görünüşü, çağı ve yaptığı aletin gerçek biçimi. Yaşayan ya da yakın zamanda ölen kimse yazılmaz; kutsal kişinin kendisi ve Atatürk'ün yüzü çizilmez.
+  ["(?:hazreti(?!\\p{L}| mevlana)|hz(?![\\p{L}]|\\.? ?mevlana)|peygamber(?! ?(?:deve|çiçe))|nuh'?(?:un)? (?:gemi|tufan)|nuh tufan)", 'kutsal kişinin kendisi hiçbir karede çizilmez, tarif edilmez, eli ve gölgesi de görünmez; ana karakter olayı yaşayan bir çocuk, kadın, sakalsız genç ya da hayvandır, elinde asa yoktur. Kerpiç evli, taş kuyulu eski çöl kasabası, yün ve keten uzun giysi, yağ kandili; mö 1000, elektrik, cam pencere yok', "Konu kutsal bir kişiyi anıyor: o kişi hiçbir olayda görünmez ve konuşmaz. kahraman, olaya tanık olan sıradan bir kişi ya da hayvandır; bilinen olay değişmez, yeni söz ve mucize uydurulmaz. O kişinin yaptığı işi (asasını vurması, denizi yarması) çoban ya da başka biri de yapmaz: tanık yalnız olanı görür ve yaşar, örneğin sular iki yana açılır, tanık kuruyan yoldan koşarak geçer."],
+  ["(?:mustafa kemal|atatürk(?!\\p{L}* (?:cadde|bulvar|stad|park|orman|baraj|havaliman|lise|ortaokul|mahalle|anıt|heykel|büst|köşk|ev\\p{L}* müze)))", '1919-1938 Türkiye\'si: kalpak ya da kasket, koyu yün palto, yamalı ceket, başörtüsü, at arabası, buharlı tren, gaz lambası. Ana karakter onu gören sıradan biridir (asker, köylü, çocuk); kendisi en çok bir sahnede uzakta, sırtı dönük, koyu paltolu ve kalpaklı bir siluettir, yüzü çizilmez', "Konu Atatürk'ü anıyor: kahraman onu gören ya da bekleyen sıradan biridir (asker, köylü, çocuk). Ona söz, vaat, emir ya da armağan uydurulmaz, seslendirme onun ne dediğini söylemez; bilinen tarih değişmez."],
+  ["(?:mevlana(?!\\p{L}* (?:şeker|müze|meydan|cadde|mahalle|türbe|lise|pide)))", '13. yüzyıl Konya\'sı: taş ve kerpiç avlu, yün halı, yağ kandili. Mevlana "an elderly man with a white beard, a tall brown felt hat wrapped with a pale turban and a long dark blue robe"; sema eden "a tall honey-brown felt hat, a white long-sleeved robe with a wide skirt", etek dönünce açılır', TARIH],
+  ["(?:yunus emre(?!\\p{L}* (?:cadde|mahalle|enstitü|park|lise|köy)))", '13. yüzyıl Anadolu\'su: ahşap direkli dergâh, taş avlu, meşe ormanı, eşek, yağ kandili. Yunus Emre "a thin man with a short dark beard, a coarse brown wool robe, a rope belt and a beige felt cap"; sırtındaki yük iple bağlı "a neat bundle of perfectly straight logs"', TARIH],
+  ["(?:cezeri)", '1200 yılı Artuklu sarayı: turkuaz çini, oymalı ahşap, bakır levha, çekiç, eğe, yağ kandili. Usta "a man in his 50s with a gray beard, a beige turban and a dark green robe"; filli saat "a man-high clock shaped like a painted elephant carrying a small wooden tower on its back"; elektrik yok', TARIH],
+  ["(?:ali kuşçu|uluğ bey)", '15. yüzyıl Semerkant gözlemevi: turkuaz çinili yuvarlak yapı, kireçtaşından dev kavisli ölçü yayı, pirinç usturlap, parşömen, yağ kandili; sarık, uzun kaftan; teleskop, cam pencere yok, yıldızlara çıplak gözle bakılır', TARIH],
+  ["(?:ibn-?i? ?sina|farabi(?! lise)|biruni|harezmi)", '1020 yılı İslam şehri: tuğla avlu, ahşap raflarda toprak ve cam kavanoz, bakır havan, parşömen, kamış kalem, yağ kandili. Bilgin "a man in his 40s with a full black beard, a white turban and a long dark blue robe"; gözlük, metal alet dolabı yok', TARIH],
+  ["(?:selahaddin eyyubi|selahattin eyyubi|haçlı (?:sefer|ordu|asker))", '1187 Kudüs çevresi: sarı taş surlar, tozlu düzlük, zincir örgü zırh, konik çelik miğfer, yuvarlak kalkan, kavisli kılıç, mızrak, at ve deve; barut, tüfek, bayrak yazısı yok', TARIH],
+  ["(?:timur(?=.*(?:\\bfil|semerkant|ankara savaş|yıldırım|ordu|hükümdar))|yıldırım (?:bayezid|beyazıt|bayezit)(?!\\p{L}* (?:üniv|hast)))", '1402 Anadolu ovası: at, savaş fili, keçe çadır, pul zırh, sivri çelik miğfer, kavisli kılıç, ok ve yay; top, tüfek yok', TARIH],
+  ["(?:(?:4\\.|iv\\.?|dördüncü) murat|(?:4\\.|iv\\.?|dördüncü) murad|(?:kösem|mihrimah|nurbanu|turhan) sultan|muhteşem süleyman|sokollu)", 'klasik Osmanlı çağı, 1600\'ler: sarık, uzun kaftan, kuşak, çinili duvar, pirinç şamdan, kavisli kılıç; sultan hanımda uzun kadife kaftan, küçük yuvarlak başlık ve ince tül; fes, elektrik, cam ampul yok', ""],
+  ["(?:müteferrika)", '1727 İstanbul\'u: ahşap atölye, vidalı ahşap baskı makinesi, kurşun harf kasaları, ipe asılı kuruyan kâğıtlar, yağ kandili; sarık, uzun kaftan; elektrik yok', TARIH],
+  ["(?:abdülham[iı][dt](?!\\p{L}* (?:bey|amca|dede|usta|abi))|abdülaziz(?=.*(?:padişah|sultan|saray))|abdülmecid(?=.*(?:padişah|sultan|saray))|tanzimat (?:dönem|ferman))", '1880\'lerin Osmanlı sarayı: kırmızı fes, düğmeli koyu uzun ceket, gaz lambalı avize, ağır perde, atlı araba; sarık, kaftan, otomobil, elektrik teli yok', TARIH],
+  ["(?:nene hatun|aziziye tabya)", '1877 Erzurum kışı: kar, taş tabya, toprak siper, tüfek, yün palto, fes; Nene Hatun "a woman in her early 20s with a white headscarf, a thick dark red wool vest over a long blue dress, and leather shoes"; yaralı ve ölü gösterilmez', TARIH],
+  ["(?:sabiha gökçen(?!\\p{L}* (?:hava|havaliman)))", '1937 Türkiye\'si: toprak pist, açık kokpitli çift kanatlı uçak. Pilot "a woman in her 20s with short dark hair, a brown leather flying cap with goggles, a brown leather jacket and wool trousers"; jet, asfalt pist yok', TARIH],
+  ["(?:aşık veysel)", '1950\'lerin Sivas köyü: kerpiç ev, toprak yol, soba. Ozan "an elderly man with closed eyes, a deeply lined face, a gray flat cap and a dark gray jacket", dizinde hep aynı uzun saplı ahşap bağlama; gözleri hep kapalıdır; elektro saz, mikrofon yok', TARIH],
+  ["(?:leonardo da vinci|da vinci|mona lisa(?!\\p{L}* (?:tablosu çal|müze|poster)))", '1503 Floransa atölyesi: kuzey ışığı alan büyük pencere, ahşap sehpa, keten bez, ezilmiş boya kapları, mum. Usta "a tall man in his 50s with long wavy gray hair, a long gray beard, a dark red wool tunic and a soft flat cap"; Mona Lisa sade koyu giysili, elleri üst üste oturan bir kadındır', TARIH],
+  ["(?:mi[ck]h?elangelo|mikelanj)", '1510 İtalya\'sı: mermer tozlu atölye, keski, ahşap tokmak, yüksek ahşap iskele, mum. Usta "a wiry man in his 30s with dark curly hair, a short beard, a flattened nose and a dusty gray linen smock"; heykel örtülü bir bedendir', TARIH],
+  ["(?:marco polo|ipek yolu(?=.*(?:kervan|deve|tüccar|çöl)))", '1275 İpek Yolu: iki hörgüçlü deve kervanı, ipek topları, kum tepeleri, keçe çadır, yağ kandili. Gezgin "a man in his 20s with shoulder-length brown hair, a short beard, a long dark red wool coat and leather boots"; dürbün, kâğıt harita dükkânı yok', TARIH],
+  ["(?:kristof kolomb|kolomb(?=.*(?:gemi|amerika|okyanus|kara)))", '1492 Atlas Okyanusu: üç direkli küçük ahşap yelkenli, kare yelken, ip merdiven, pirinç pusula, fener. Kaptan "a man in his 40s with chin-length reddish-gray hair, no beard, a dark red wool coat and a soft black hat"; dürbün, dümen simidi, motor yok', TARIH],
+  ["(?:macellan(?! boğazı))", '1520 okyanusu: üç direkli ahşap yelkenli, yıpranmış kare yelken, ip merdiven, pirinç pusula, tahta fıçı. Kaptan "a stocky man in his 40s with a full dark beard, a dark green wool coat and a soft black hat"; dürbün, motor yok', TARIH],
+  ["(?:newton(?! metre)(?!\\p{L}* (?:adlı|topu|sarkaç)))", '1666 İngiltere kırsalı: gri taş çiftlik evi, elma ağaçları, tüy kalem, mum. Genç "a man in his early 20s with shoulder-length wavy brown hair, a long brown wool coat, a white neckcloth, knee breeches and buckled shoes"; elma başına değil önüne, dümdüz yere düşer', TARIH],
+  ["(?:galileo|galile(?!\\p{L}* deniz))", '1610 İtalya\'sı: taş balkon, mum, tüy kalem, defter. Bilgin "a man in his 40s with a full reddish-brown beard, a long black robe and a flat white collar"; teleskop "a long thin wooden tube covered in brown leather, on a simple wooden stand"; gözlem gece yapılır', TARIH],
+  ["(?:kopernik)", '1530 Polonya\'sı: tuğla kule odası, ahşap ölçü aletleri, parşömen, tüy kalem, mum. Bilgin "a man in his 50s with chin-length dark hair, no beard, and a dark red wool robe"; teleskop yok, gökyüzüne çıplak gözle bakar', TARIH],
+  ["(?:gutenberg)", '1450 Mainz atölyesi: vidalı ahşap baskı makinesi, kurşun harf dizili tepsiler, mürekkep keçesi, ipe asılı kâğıtlar, mum. Usta "a man in his 50s with a long forked gray beard, a fur-trimmed dark cap and a leather apron"', TARIH],
+  ["(?:shakespeare|şekspir)", '1600 Londra\'sı: ahşap karkaslı evler, taş yol, mum, tüy kalem, üstü açık yuvarlak ahşap tiyatro. Yazar "a man in his 30s with a high forehead, chin-length brown hair, a short beard and a black buttoned jacket with a plain white collar"', TARIH],
+  ["(?:mozart(?!\\p{L}* (?:çikolata|kugel|dinle)))", '1763 Avrupa sarayı: mum ışıklı salon, parlak ahşap zemin, siyah tuşlu ahşap klavsen. Mozart çocuksa "a small seven-year-old boy in a white powdered wig, a dark red embroidered coat, knee breeches and white stockings", yetişkinse aynı kılıkta ince yapılı bir adam; modern piyano yok', TARIH],
+  ["(?:beethoven(?!\\p{L}* (?:dinle)))", '1820 Viyana\'sı: dağınık oda, mum, nota kâğıtları, tüy kalem, ince ayaklı ahşap piyano. Besteci "a stocky man in his 50s with wild gray hair, a stern square face, a dark blue coat and a loose white neckcloth"; işitme için "a small brass ear trumpet"', TARIH],
+  ["(?:napolyon(?!\\p{L}* (?:pasta|kek|kiraz))|napoleon)", '1812 Avrupa\'sı: at, tek atışlı uzun tüfek, süngü, tekerlekli tunç top, uzun yün palto. Komutan "a stocky clean-shaven man in his 40s with a black two-cornered hat worn sideways and a plain gray overcoat", beyaz ata biner; ölü ve yaralı gösterilmez', TARIH],
+  ["(?:darwin(?!\\p{L}* (?:ödül|şehr)))", '1835 Pasifik adası: siyah lav kayaları, dev kaplumbağalar, üç direkli ahşap gemi, defter, kurşun kalem. Genç bilgin "a man in his 20s with light brown hair, long sideburns, no beard, a brown wool coat and a wide straw hat"', TARIH],
+  ["(?:jeanne d'?arc|jan ?dark)", '1429 Fransa\'sı: taş kale, çamurlu yol, at, düz çelik zırh, uzun kılıç, yağ kandili. Kahraman "a 17-year-old girl with short dark hair, plain steel plate armor and a white cloth banner on a wooden pole"; barut dumanı, yara yok', TARIH],
+  ["(?:graham bell|bell(?='| ilk telefon))", '1876 Boston atölyesi: gaz lambası, ahşap tezgâh, bakır tel, pil kavanozları. Mucit "a man in his late 20s with thick black side whiskers, a full black beard and a dark wool suit"; ilk telefon "a small wooden stand with a funnel-shaped mouthpiece and two copper wires", ahize ve tuş yok', TARIH],
+  ["(?:edison(?! adlı))", '1879 Amerika\'sı, iki katlı ahşap laboratuvar: raflarda cam şişeler, bakır tel, gaz lambası. Mucit "a clean-shaven man in his early 30s with side-parted brown hair, a gray wool suit and a loose black bow tie"; ilk ampul "a hand-blown pear-shaped glass bulb with one thin glowing thread inside"', TARIH],
+  ["(?:nikola tesla|tesla(?=.*(?:bobin|şimşek|laboratuvar|mucit|edison|alternatif|icad|icat))(?!.*(?:araba|otomobil|model)))", '1899 Amerika\'sı: yüksek tavanlı ahşap laboratuvar, dev bakır tel sarımlı kule. Mucit "a tall thin man in his 40s with dark center-parted hair, a thin mustache and a dark three-piece suit"; mor beyaz elektrik kıvılcımları bobinin tepesinden çıkar, insana değmez', TARIH],
+  ["(?:marie curie|madam curie)", '1898 Paris\'i: cam tavanlı eski ahşap baraka, taş zemin, cam kaplar, porselen kâse, gaz lambası. Bilgin "a woman in her early 30s with curly light brown hair pinned up, and a long plain black dress with a high collar"; cam şişe karanlıkta soluk mavi parlar', TARIH],
+  ["(?:einstein|aynştayn)", '1945 Amerika\'sı: kara tahta, tebeşir, kitap yığınlı ahşap masa, masa lambası. Bilgin "an elderly man with wild white hair, a thick gray mustache, a soft gray sweater and loose brown trousers"; bilgisayar, beyaz tahta yok; tahtadaki yazı okunmaz', TARIH],
+  ["(?:van gogh)", '1888 güney Fransa: sarı buğday tarlası, ayçiçekleri, ahşap taşınır şövale, boya tüpleri. Ressam "a thin man in his 30s with short red hair, a short red beard, a yellow straw hat and a worn blue work jacket"; kulağı ve yarası gösterilmez', TARIH],
+  ["(?:diyojen(?! adlı)|diogenes)", 'antik Yunan kenti: mermer sütunlu meydan, taş döşeme, sert güneş. Filozof "a thin elderly man with a long tangled gray beard, bare feet and a single worn brown cloth around his body"; evi yana yatırılmış, insan boyunda pişmiş toprak küptür; tahta fıçı, cam, kâğıt yok', TARIH],
+  ["(?:büyük iskender|iskender(?=.*(?:bukefalos|pers|ordu|diyojen|makedon)))", 'antik çağ, Makedonya: tunç göğüs zırhı, kırmızı kısa pelerin, uzun mızrak. İskender "a young man with wavy golden-brown hair, no beard, and a red cloak", çocuksa on iki yaşında, beyaz tunikli; atı iri ve simsiyahtır, üzengi yok', TARIH],
+  ["(?:sokrates|platon(?!ik)|aristo(?!krat)|pisagor|hipokrat(?! yemin)|homeros)", 'antik Yunan kenti: beyaz tunik ve omuza atılan yün kumaş, deri sandalet, mermer sütunlu avlu, balmumu tablet, zeytin ağacı. Bilge "an elderly man with a full white beard, a bald forehead and a plain cream wool cloth over one shoulder"; kâğıt, gözlük yok', TARIH],
+  ["(?:hannibal(?=.*(?:\\bfil|alp|roma|kartaca|dağ|ordu)))", 'antik çağ, Alp dağları: karlı dar geçit, savaş filleri, yün pelerin, tunç miğfer, yuvarlak kalkan, mızrak. Komutan "a man in his 30s with a short dark curly beard, a bronze breastplate and a dark red wool cloak"; barut, üzengi yok', TARIH],
+  ["(?:midas(?! ?(?:oto|stand|anıt)))", 'antik Frigya sarayı: taş temel, ahşap sütun, desenli yün halı, toprak kap. Kral "a stout man in his 50s with a curly gray beard, a thin gold crown and a long purple robe"; altına dönen eşya parlak sarı metaldir, biçimi aynı kalır, insan altına dönmez', "Konu bilinen bir efsanedir: efsanenin bilinen yanı ve sonu değişmez."],
+  ["(?:robin hood)", '1190 İngiltere\'si, sık meşe ormanı: "a lean young man with short brown hair, a trimmed beard, a hooded dark green wool tunic, brown trousers and a wooden longbow"; taş kale, at, meşale; tüfek yok', "Konu bilinen bir efsanedir: efsanenin bilinen yanı ve sonu değişmez."],
+  ["(?:kral arthur|excalibur|yuvarlak masa şövalye)", 'ortaçağ Britanya\'sı: sisli orman, taş kale, zincir örgü zırh, meşale. Arthur "a slim teenage boy with messy brown hair, a plain gray wool tunic and leather boots"; kılıç "a long straight steel sword with a simple gold handle, stuck upright in a mossy gray boulder"', "Konu bilinen bir efsanedir: efsanenin bilinen yanı ve sonu değişmez."],
   ["(?:fatih sultan|fatih(?!a)(?=.*(?:feth|fetih|gemi\\p{L}* (?:\\p{L}+ )?karadan|surlar|kuşat))|sultan mehmet|istanbul'?un fethi|ulubatlı hasan)", '1453 baharı: taş surlar, kürekli ahşap kadırgalar, tunç toplar, sarık, kaftan, zincir zırh, sivri çelik miğfer; tüfek yok. Karadan giden gemiyi yüzlerce asker halatla çeker, gemi yağlı kütükte kayar. Padişah "a 21-year-old man with a short dark beard, an aquiline nose, a large white turban and a crimson kaftan"', TARIH],
   ["(?:seyit onbaşı|koca seyit|çanakkale (?:savaş|zafer|cephe|geçilmez)|gelibolu(?=.*(?:savaş|siper|cephe|asker))|conkbayır|anzak)", '1915 Çanakkale: haki yün üniforma, kumaş başlık, dolak sarılı bacaklar, toprak siper, kıyıda toprak tabyada büyük demir top, ufukta gri çelik zırhlılar; çelik miğfer ve yeni silah yok', TARIH],
   ["(?:kurtuluş savaş|kuva-?y|milli mücadele|şerife bacı|kara fatma|sakarya (?:savaş|meydan)|büyük taarruz|kağnı\\p{L}* (?:\\p{L}+ ){0,2}?(?:cephane|mermi))", '1921 Anadolu\'su: tekerleği som ahşap kağnı, iki öküz, ahşap cephane sandıkları, baş örtüsü, yamalı yün yelek, şalvar, çarık, toprak yol; motorlu araç, elektrik direği yok', TARIH],
@@ -108,8 +260,35 @@ export const CAGLAR = [
   ["kız kulesi", '"a small white stone tower with a dark conical roof on a tiny rock islet in the middle of a wide blue strait"', ""],
   ["(?:ferhat (?:ile|ve) şirin|ferhat(?!.*kardeş)(?=.*(?:şirin için|dağ\\p{L}* del)))", 'eski Anadolu dağları: Ferhat "a strong young man with thick black hair and a short beard, a sweat-stained linen shirt", elinde ağır demir külünk, dik kaya duvarı, kayadan açılan su yolu', "Konu bilinen bir efsanedir: efsanenin bilinen yanı ve sonu değişmez."],
   ["(?:dinozor(?!\\p{L}* (?:kemi|fosil|iskelet|kostüm|oyunca|yumurta kolye))|tyrannosaurus|t-?rex|tireks|velociraptor|triceratops)", 'dinozorun gövdesi yere paralel durur, kalın kuyruğu denge için havada, derisi pullu; T. rex\'in kolları çok kısa ve iki parmaklıdır, üç boynuzlu dinozor dört ayağının üstündedir; boyu yanındaki ağaçla ölçülür, rengi ve derisi her sahnede aynı', ""],
+  // Masal ve klasik kahramanlar: çizgi film kılığıyla değil, eski kitaptaki görünüşüyle; telifli çizimlere benzemez.
+  ['(?:pinokyo)', 'eski bir İtalyan köyü, oymacı atölyesi. Kahraman "a small wooden puppet boy with a long thin wooden nose, visible peg joints at the elbows and knees, a pointed hat and a suit of flowered paper"; yüzü ve eli tahtadır, burnu yalan söyleyince uzar, bir sahnede kaç karışsa sonrakinde de odur', MASAL],
+  ['(?:rapunzel)', 'ormanın ortasında kapısız, merdivensiz, tepede tek penceresi olan taş kule. Kahraman "a young woman with one extremely long thick golden braid and a plain green linen dress"; örgü önce pencerenin demir kancasına dolanır, sonra yere kadar sarkar, tırmanan duvara basarak çıkar', MASAL],
+  ['(?:külkedisi|sindirella)', 'mum ışıklı eski bir ev ve saray merdiveni. Kahraman "a young woman with chestnut hair in a loose bun and a patched gray dress with soot on the apron"; baloda "a pale silver ball gown and clear glass slippers"; merdivende tek ayakkabı kalır, öteki ayağı çıplaktır', MASAL],
+  ['(?:hansel|gretel)', 'sık karanlık orman, çatısı pasta, penceresi şeker olan küçük ev. Kahramanlar "a small boy in a patched brown jacket and a small girl with two braids in a faded blue dress"; çocuklar her sahnede el eledir, kimse yakılmaz, yaralanmaz', MASAL],
+  ['(?:çizmeli kedi)', 'eski bir değirmen ve taş şato. Kahraman "a real tabby cat standing upright on its hind legs in tall brown leather boots, with a cloth bag over one shoulder"; bedeni kedi bedenidir, ön patisiyle torbanın ağzını tutar; sahibi yoksul genç bir değirmencidir', MASAL],
+  ['(?:pamuk prenses)', 'ormanda alçak kapılı ahşap kulübe. Kahraman "a young woman with long black hair, very pale skin and a plain dark red wool dress"; yedi cüce "seven short bearded miners in rough brown work clothes", her karede tam yedidir ya da üçü önde görünür; elma parlak kırmızıdır', MASAL],
+  ['(?:kibritçi kız)', 'karlı eski şehir sokağı, gece, evlerin camından sarı ışık. Kahraman "a little girl with a thin patched dress, an old brown shawl and a bundle of matches in her apron"; kibrit yanınca yalnız yüzü ve elleri aydınlanır; masal burada bir kapının açılmasıyla biter, ölüm gösterilmez', MASAL],
+  ['(?:bremen m[ıi]zıka)', 'gece ormanda penceresi ışıklı bir ev. Kahramanlar "a gray donkey, a brown dog, a tabby cat and a red rooster"; üst üste binince sıra hep budur: altta eşek, sırtında köpek, onun sırtında kedi, en üstte horoz; dördü de gerçek hayvandır, elleri ve giysisi yoktur', MASAL],
+  ['(?:çirkin ördek yavru)', 'sazlıklı göl kıyısı, dört mevsim. Kahraman "a large fluffy gray young swan with a dark beak among small yellow ducklings"; ötekilerden iri ve gridir; sonunda "a full-grown white swan with a long curved neck" olur ve kendini durgun suda görür', MASAL],
+  ['(?:üç (?:küçük|minik) domuz)', 'çayırda üç ev: biri sarı saman, biri ince dal, biri kırmızı tuğla. Kahramanlar "three small pink piglets", kurt "a big gray wolf"; kurt yanaklarını şişirip üfler, saman ev dağılır, tuğla ev yerinden oynamaz; kimse yenmez', MASAL],
+  ['(?:uyuyan güzel)', 'dikenli gül sarmaşığının bütünüyle kapladığı taş şato, içeride herkes uyur, eşya toz içindedir. Kahraman "a young woman asleep on a high bed in a long pale blue dress, hands folded on her waist"; gelen kişi elini tutup adını söyleyince uyanır, sarmaşık çekilir', MASAL],
+  ['(?:prenses (?:ve|ile) kurbağa|kurbağa prens)', 'saray bahçesinde taş kuyu. Kahraman "a girl in a simple pale green gown holding a golden ball the size of an apple"; kurbağa "a real small green frog", avuç kadardır, giysisi ve tacı yoktur, taşın üstünde oturup konuşur; top kuyuya düşer, onu ağzıyla değil kollarıyla iterek çıkarır', MASAL],
+  ['(?:kral çıplak|kralın yeni (?:giysi|elbise|kıyafet))', 'eski şehirde kalabalık tören caddesi. Kral hiçbir karede çıplak değildir: "a stout king in a crown and a long white undershirt down to his knees with white long underpants"; terziler boş elleriyle havada kumaş tutar gibi yapar; gerçeği kalabalıktan bir çocuk parmağıyla gösterir', MASAL],
+  ['(?:parmak çocuk)', 'eski köy evi. Kahraman "a tiny boy exactly as tall as a thumb, in a small brown tunic"; boyu her sahnede yanındaki kaşık, düğme ya da ayakkabıyla ölçülür, büyük insanlarla aynı karede onların avucundadır', MASAL],
+  ['(?:fasulye sırığı|sihirli fasulye)', 'küçük köy evi, arkasında buluta giren sırık. Kahraman "a thin boy in a patched green jacket"; sırık "a twisted green beanstalk as thick as a tree trunk with broad leaves", çocuk yaprak saplarına basarak tırmanır; bulutun üstündeki şatoda her eşya onun boyundan büyüktür', MASAL],
+  ['(?:kavalcı(?=.*(?:fare|sıçan|köy))|farel[ei] köy)', 'dar sokaklı, taş döşeli eski Alman kasabası. Kahraman "a tall thin man in a long coat, one half red and one half yellow, playing a wooden pipe"; fareler arkasında tek yöne akan kahverengi bir sel gibi yürür, o hep öndedir, kavalı iki eliyle ağzında tutar', MASAL],
+  ['(?:altın yumurtla)', 'eski bir köy kümesi, saman. Tavuk "a real plump brown hen", yumurta "one shiny solid gold egg of normal hen egg size"; her gün tek yumurta vardır, tavuk kesilmez ve yaralanmaz; altın yalnız yumurtadadır', MASAL],
+  ['(?:yalancı çoban)', 'köyün üstündeki yeşil tepe. Kahraman "a teenage shepherd boy in a brown felt vest with a wooden stick"; iki kez bağırınca köylüler tepeye koşar ve sürü sakin otlar; üçüncüde kurt gerçekten ağaçların arasındadır ve kimse gelmez; koyunlar kaçışır, hiçbiri parçalanmaz', MASAL],
+  ['(?:g[uü]lliver)', '1700\'lerin kumsalı. Kahraman "a full-size man with a brown ponytail, a long blue coat and knee breeches"; küçük insanlar onun orta parmağı kadardır, yüzlercedir; o sırtüstü yatar, bedeni ince iplerle küçük kazıklara bağlıdır, küçükler göğsünde yürür', MASAL],
+  ['(?:don ?kişot|sancho)', '1600\'lerin kuru İspanyol ovası, beyaz yel değirmenleri. Kahraman "a tall, very thin old man with a pointed gray beard, dented old armor and a long lance on a bony white horse"; yanındaki "a short round man in a brown vest on a small donkey"; değirmenin kanadı mızrağı kapar, adam sağ kalır', MASAL],
+  ['(?:frankens?tein)', '1790\'ların taş kulesi, mum ışığı, fırtına. Yaratık "a very tall man with pale yellowish skin, long straight black hair, thin stitched scars on his neck and a long dark coat"; bakışı üzgündür, saldırmaz; boynunda vida, düz kafa yoktur; bilgin "a thin young man in a white shirt"', MASAL],
+  ['(?:sherlock|holmes)', '1890\'ların sisli Londra\'sı: gaz lambası, atlı araba, ıslak taş yol. Kahraman "a tall thin man with a sharp nose, gray eyes, a long dark wool coat and a black top hat"; ipucunu büyüteçle bulur: camı eşyaya bir karış uzaktan, tek elle tutar; silah ve pipo yok', MASAL],
+  ['(?:robinson(?! caddesi))', '1660\'ların ıssız adası: kum, palmiye, kazıklı çitli kulübe. Kahraman "a sunburned man with a long brown beard, a goatskin jacket, goatskin knee breeches and a goatskin umbrella"; kumdaki ayak izi çıplak ve tektir, onu görünce donar; gemi enkazı uzakta kayalıktadır', MASAL],
+  ['(?:alice|alis)(?=.*(?:harika|tavşan|diyar|ayna|delik))', 'tuhaf büyüklükte bitkili bir bahçe. Kahraman "a girl with straight brown hair in a plain yellow knee-length dress and a white apron"; tavşan "a white rabbit in a small checked waistcoat with a pocket watch"; boyu değişirse yanındaki masadan okunur', MASAL],
+  ['(?:kaptan nemo|denizler altında)', '1860\'ların denizaltısı: perçinli demir gövde, kadife koltuk, pirinç göstergeler, büyük yuvarlak cam. Kahraman "a tall man with a short black beard and a dark blue naval coat"; dışarıda dev mürekkep balığı camı kolu ile sarar, içeride su yoktur', MASAL],
+  ['(?:heidi)', 'yazın Alp çayırı, ahşap dağ kulübesi, uzakta karlı doruklar, boynu çanlı keçiler. Kahraman "a small barefoot girl with short dark curly hair and a red dress"; dedesi "a tall old man with a thick gray beard and a brown vest"', MASAL],
   ["(?:kırmızı başlıklı)", 'kız "a little girl in a bright red hooded cloak with a wicker basket", sık çam ormanı, ahşap kulübe; kurt gerçek bir gri kurttur', MASAL],
-  ["(?:pinokyo|pamuk prenses|külkedisi|sindirella|rapunzel|hansel|çirkin ördek|kibritçi kız|çizmeli kedi|bremen mızıka)", 'eski bir Avrupa köyü ya da ormanı, elde dokunmuş sade giysiler, mum ve fener ışığı; kahraman bilinen çizgi filmdeki kılığıyla değil, masaldaki sade hâliyle çizilir', MASAL],
+  ["(?:çirkin ördek|bir varmış bir yokmuş|grimm masal|andersen masal)", 'eski bir Avrupa köyü ya da ormanı, elde dokunmuş sade giysiler, mum ve fener ışığı; kahraman bilinen çizgi filmdeki kılığıyla değil, masaldaki sade hâliyle çizilir', MASAL],
   // Kaynaklar: dergipark.org.tr (Osmanlı erkek modası; Anadolu'nun televizyonla tanışması, 1970-1985), en.wikipedia.org/wiki/Trams_in_Istanbul_(1871-1966), en.wikipedia.org/wiki/Ottoman_clothing.
   ["(?:(?:19)?[56]0|ellili|altmışlı)(?:'?l[ae]r(?![ıi]nd)\\p{L}*|(?:'?l[ıi])? yıllar\\p{L}*)", '1950\'lerin Türkiye\'si: yuvarlak hatlı otomobil, ahşap kasalı radyo, kömür sobası, kasket ya da fötr şapka, yelek, uzun pardösü, diz altı kloş elbise, cam şişe, kese kâğıdı; televizyon, plastik poşet, cep telefonu yok', DONEM],
   ["(?:(?:19)?[78]0|yetmişli|seksenli)(?:'?l[ae]r(?![ıi]nd)\\p{L}*|(?:'?l[ıi])? yıllar\\p{L}*)", '1970\'lerin Türkiye\'si: köşeli hatlı küçük otomobil, ahşap kasalı tüplü televizyon, çevirmeli ev telefonu, geniş yakalı gömlek, paçası genişleyen pantolon, örgü yelek, desenli duvar kâğıdı, soba; cep telefonu, düz ekran, LED ışık yok', DONEM],
@@ -158,17 +337,20 @@ const BUGUNKU = new RegExp(`(?<!\\p{L})(?:${["kostüm", "kılığı(?:nda|na|nda
   "satranç (?:taş|takım)", "lego", "puzzle", "yapboz", "film", "sinema", "tiyatro", "dizisi", "çizgi roman", "konser", "festival", "partisi", "cadılar bayram", "lunapark", "(?:adlı|adında|isimli|ismini|lakaplı)(?!\\p{L})", "adını (?:ver|koy)", "makyajı(?!n)", "saç model"].join("|")})`, "u");
 // Çağın kendisini bugüne taşıyan sözler: müzedeki mumya yine mumyadır, müzedeki Truva atı Tunç Çağı değildir.
 const BUGUNDEN = new RegExp(`(?<!\\p{L})(?:${["müze", "sergi", "arkeolog", "kazı(?:da|sı|cı|lar)", "turist", "tur rehber", "gezisi", "harabe", "kalıntı", "ören ?yeri", "üniversite", "lisesi", "okul", "öğretmen", "caddesi", "sokağı(?!n)", "mahallesi(?!n)", "bulvarı", "mehmet köprü", "hastane", "metro(?!\\p{L}*pol)", "otobüs", "taksi", "minibüs", "feribot", "belediye", "stadyum", "stadı", "otel", "plaj",
-  "telefon", "televizyon", "bilgisayar", "internet", "selfie", "öğrenci(?!\\p{L})"].join("|")})`, "u");
+  "telefon", "televizyon", "bilgisayar", "internet", "selfie", "kupası(?!n)", "turnuva", "öğrenci(?!\\p{L})"].join("|")})`, "u");
 // "Wright kardeşler gibi uçak yapan çocuk": ad yalnız benzetmedir, çocuk 1903'te yaşamaz. "Pompei'yi gezen aile" de bugündedir.
 const BENZEYEN = /^\p{L}*(?:['’]\p{L}+)?(?:(?:\s+\p{L}+)?\s+(?:gibi|misali|kadar)(?!\p{L})|(?<=[ıiuü])\s+(?:gez|ziyaret)\p{L}*)/u;
 // "Hitit tabletini bulan çocuk", "Osmanlı ustasının yaptığı köprüyü onaran adam": çağ yalnız eşyanın yaşıdır, kişi bugündedir. "Osmanlı döneminde saat onaran usta" o çağdadır.
+// "Köpek Beethoven kayboluyor": ünlü ad hayvana konmuştur. "Köpek Titanik'te kayboluyor" o çağdadır.
+const HAYVANIN_ADI = /(?<!\p{L})(?:köpe[kğ]|kedi|papağan|tavşan|kuş|eşe[kğ]|ine[kğ]|hamster|kaplumbağa)\p{L}*\s+$/u;
+const HAYVANA_KONAN = /^(?:einstein|beethoven|mozart|newton|edison|galile\p{L}*|tesla|darwin|(?:jül )?sezar|kleopatra|napolyon|sokrates|platon|aristo|diyojen|leonardo da vinci|da vinci|midas|titanik|barbaros|robin hood)(?!['\p{L}])/u;
 const YADIGAR = /^(?:(?![dt][ae]).{2}(?:\s+(?:altın|eski|taş|tunç|kayıp|gizli))?\s+(?:tablet|mezar|hazine|heykel|sikke|çömlek|vazo|yüzü[kğ]|kılı[cç]|sandı[kğ]|kita[bp]|harita|mektu[bp]|köprü|çeşme|han|hamam|konak|konağ|kalkan|para)\p{L}*|.{2}\s+(?:yap|yaz|dik|bırak|göm|sakla|doku|oy)\p{L}*(?:[ıiuü]|an|en)\s+\p{L}+)\s+(?:bul|onar|sat|ara(?!b)|tamir|restore|çal|kazı)\p{L}*/u;
 const KALMA = /(?<!\p{L})(?:adlı|adında|isimli|lakaplı|kalma|kalan|kalmış|mezunu|bulun(?:an|du|uyor)|tarzı|stili|mutfağı|yemekleri|müzesi|müzede|müzeye|kazı(?:da|sı|cı)|arkeolog|turist|harabe|kalıntı|antika\p{L}*|torunu|hakkında|anlat\p{L}*|dizisi|film(?:inde|inin|i\s+çek)\p{L}*|kostüm\p{L}*|parti(?:si|sinde)|temalı|marşı|motifi|kaset\p{L}*|plak\p{L}*|nostalji\p{L}*|muhtar\p{L}*|müziği|müzikleri|şarkıları|şarkısı)(?!\p{L})/u;
 /** Konuda adı geçen bilinen kişi, masal ya da çağ: { gorunum, hikaye }; yoksa null. */
 export const cagi = (konu) => {
   const k = taninanOlay(konu)?.cag || kucuk(konu), bilinen = Boolean(taninanOlay(konu)), kilik = !bilinen && BUGUNKU.test(k);
   // Yazılan yıl kesindir: "1970'lerde sinema makinisti" kılık ya da gösteri değildir. "1970'lerden kalma radyo" bugündedir.
-  const satir = CAGLAR.find(([r]) => { const m = k.match(r); return m && (bilinen || !BENZEYEN.test(k.slice(m.index + m[0].length)) && !YADIGAR.test(k.slice(m.index + m[0].length - 2))); }), yazili = satir?.[2] === DONEM && !KALMA.test(k), ad = (kilik && !yazili) || (satir?.[2] === DONEM && KALMA.test(k)) ? null : satir, bugun = !bilinen && !yazili && BUGUNDEN.test(k);
+  const satir = CAGLAR.find(([r]) => { const m = k.match(r); return m && (bilinen || !BENZEYEN.test(k.slice(m.index + m[0].length)) && !YADIGAR.test(k.slice(m.index + m[0].length - 2)) && !(HAYVANIN_ADI.test(k.slice(0, m.index)) && HAYVANA_KONAN.test(k.slice(m.index)))); }), yazili = satir?.[2] === DONEM && !KALMA.test(k), ad = (kilik && !yazili) || (satir?.[2] === DONEM && KALMA.test(k)) ? null : satir, bugun = !bilinen && !yazili && BUGUNDEN.test(k);
   // Bugünün içindeki masal kahramanı ("Nasreddin Hoca otobüse biniyor") görünüşünü korur, köyünü bırakır.
   const x = !ad || !bugun ? ad : [MASAL, HOCA].includes(ad[2]) && ad[1].includes('"') ? [ad[0], ad[1].replace(/[^"]*$/, ""), ""] : null, v = kilik || SANILAN.test(k) ? null : VARLIKLAR.find(([r]) => r.test(k));
   return x || v ? { gorunum: [x?.[1], v?.[1]].filter(Boolean).join(". "), hikaye: x?.[2] || "", adli: Boolean(x) } : null;
@@ -178,7 +360,7 @@ const ESKI_CAG = [[/tunç çağı|taş devri|eski (?:mısır|roma)|mö \d|antik/
 // Çağında henüz olmayan şey, Türkçe metinde: icat edildiği ya da o topraklara geldiği yıl. Domates, patates, mısır Amerika'dan sonra gelir; "Mısır" ülkesi ve "mısır" bitkisi yalnız "mısır tarlası, koçanı" ile ayrılır.
 const ICATLAR = [
   [2007, "akıllı telefon\\p{L}*|drone\\p{L}*|sosyal medya\\p{L}*"], [1994, "cep telefon\\p{L}*|internet\\p{L}*"], [1950, "bilgisayar\\p{L}*|naylon\\p{L}*"], [1935, "televizyon\\p{L}*"], [1920, "radyo\\p{L}*"], [1903, "uça[kğ](?!urtma)\\p{L}*|helikopter\\p{L}*"], [1900, "otobüs\\p{L}*"],
-  [1886, "otomobil\\p{L}*|kamyon\\p{L}*|motosiklet\\p{L}*"], [1882, "ampul\\p{L}*|elektri[kğ]\\p{L}*"], [1878, "telefon\\p{L}*"], [1840, "fotoğraf\\p{L}*|kamera\\p{L}*"], [1827, "kibrit\\p{L}*"], [1817, "bisiklet\\p{L}*"], [1825, "tren(?:in|i|e|de|den|le|ler\\p{L}*)?|lokomotif\\p{L}*"], [1783, "(?:sıcak\\s+hava|uçan)\\s+balon\\p{L}*"],
+  [1886, "otomobil\\p{L}*|kamyon\\p{L}*|motosiklet\\p{L}*"], [1879, "ampul\\p{L}*|elektri[kğ]\\p{L}*"], [1876, "telefon\\p{L}*"], [1840, "fotoğraf\\p{L}*|kamera\\p{L}*"], [1827, "kibrit\\p{L}*"], [1817, "bisiklet\\p{L}*"], [1825, "tren(?:in|i|e|de|den|le|ler\\p{L}*)?|lokomotif\\p{L}*"], [1783, "(?:sıcak\\s+hava|uçan)\\s+balon\\p{L}*"],
   [1608, "dürbün\\p{L}*|teleskop\\p{L}*"], [1550, "domates\\p{L}*|patates\\p{L}*|mısır\\s+(?:tarla|koçan|ekme|taneler)\\p{L}*|çikolata\\p{L}*|tütün\\p{L}*"], [1530, "tabanca\\p{L}*|tüfe[kğ]\\p{L}*"], [1290, "gözlü[kğ]\\p{L}*"], [1250, "barut\\p{L}*|top\\s+(?:atış|mermi|gülle)\\p{L}*"],
 ].map(([y, r]) => [y, new RegExp(`(?<!\\p{L})(?:${r})(?!\\p{L})`, "u")]);
 /** O yılda olmayan ilk şeyin adı; yoksa "". */
@@ -203,7 +385,7 @@ const CAG_DISI = [
   [1550, /\btomato(?:es)\b/gi, "onions"], [1550, /\btomato\b/gi, "onion"], [1550, /\bpotato(?:es)\b/gi, "turnips"], [1550, /\bpotato\b/gi, "turnip"], [1550, /\bcorn\s?(?=(?:field|stalk)s?\b)/gi, "wheat "],
   [1950, /\b(?:jeans|denim\s+(?:trousers|pants))\b/gi, "wool trousers"], [1950, /\b(?:t-?shirt|hoodie|sweatshirt)(s?)\b/gi, "linen shirt$1"], [1950, /\b(?:sneakers|trainers|running\s+shoes)\b/gi, "leather shoes"], [1950, /\bbaseball\s+cap(s?)\b/gi, "cloth cap$1"], [1950, /\bbackpack(s?)\b/gi, "cloth sack$1"],
   [1925, /\bzippers\b/gi, "rows of buttons"], [1925, /\bzipper\b/gi, "row of buttons"], [1925, /\bzipped\b/gi, "buttoned"], [1925, /\bneon\s+(?:light|sign)(s?)\b/gi, "oil lamp$1"], [1920, /\b(?:asphalt|tarmac)(?:ed)?\b/gi, "packed dirt"], [1915, /\bwrist\s?watch\b/gi, "pocket watch"],
-  [1910, /\bflashlight(s?)\b/gi, "oil lantern$1"], [1905, /\bheadlight(s?)\b/gi, "brass lamp$1"], [1885, /\bstreet\s?(?:light|lamp)(s?)\b/gi, "oil street lamp$1"], [1885, /\b(?:light\s*bulb|electric\s+(?:light|lamp|bulb))(s?)\b/gi, "oil lamp$1"], [1890, /\bcardboard\b/gi, "wooden"], [1850, /\bconcrete\b/gi, "stone"], [1700, /\b(?:steering|ship['’]s)\s+wheel(s?)\b/gi, "wooden tiller$1"],
+  [1910, /\bflashlight(s?)\b/gi, "oil lantern$1"], [1905, /\bheadlight(s?)\b/gi, "brass lamp$1"], [1885, /\bstreet\s?(?:light|lamp)(s?)\b/gi, "oil street lamp$1"], [1879, /\b(?:light\s*bulb|electric\s+(?:light|lamp|bulb))(s?)\b/gi, "oil lamp$1"], [1890, /\bcardboard\b/gi, "wooden"], [1850, /\bconcrete\b/gi, "stone"], [1700, /\b(?:steering|ship['’]s)\s+wheel(s?)\b/gi, "wooden tiller$1"],
 ];
 const MODERN = /\bmodern\s+(?=[a-z])/gi, ARABA_KOLU = /\bsteering\s+wheel\b/gi;
 // Yeni sözün başına im konur: "An asphalt road" "A packed dirt road", "a tomato" "an onion" olur; başka hiçbir "a", "an" değişmez.
@@ -240,8 +422,108 @@ export const cagaUygunHikaye = (h, konu = "") => {
 export const cagSatiri = (konu) => (cagi(konu)?.hikaye ? `${cagi(konu).hikaye}\n` : "");
 /** Görüntü yönetmenine: ünlü ad görüntü modeline gitmez, yerine görünüşü yazılır. */
 export const cagGorunumu = (konu) => (cagi(konu) ? `Konunun bilinen görünüşü, karakter, dünya ve bütün sahneler buna uyar: ${cagi(konu).gorunum}.${cagi(konu).adli ? " Bilinen kişinin adını hiçbir alanda yazma, görünüşünü anlat." : ""}\n` : "");
+// Kutsal kişi hiçbir karede çizilmez; Atatürk en çok bir sahnede, uzakta ve arkadan görünür: model yüzünü tutturamaz, yanlış yüz saygısızlık olur. Adın iyeliği ("Nuh'un gemisi", "Atatürk'ün treni") kişinin kendisi değildir.
+const KUTSAL = /(?<!\p{L})(?:hazreti(?!\p{L}| mevlana)|hz(?!\p{L}|\.? ?mevlana)|peygamber(?! ?(?:deve|çiçe))|nuh(?='?un? (?:gemi|tufan)))/u, KUTSAL_ADI = /(?:hazreti|hz\.?)\s*(\p{L}{2,})/u, ATATURK = /(?<!\p{L})(?:atatürk|mustafa kemal)/u;
+/** Yüzü çizilmeyecek kişi: { iz: adının kendisi, encok: görünebileceği olay sayısı }; yoksa null. */
+export const gizliKisi = (konu) => {
+  const k = kucuk(konu), kutsal = KUTSAL.test(k);
+  if (!kutsal && !(ATATURK.test(k) && cagi(konu))) return null;
+  const adlar = kutsal ? ["hz", "hazreti", "peygamber(?! ?(?:deve|çiçe))", "nuh(?!\\p{L})", k.match(KUTSAL_ADI)?.[1]?.replace(/$/, "(?!\\p{L})")] : ["atatürk", "mustafa kemal", "gazi paşa"];
+  return { iz: new RegExp(`(?<!\\p{L})(?:${adlar.filter(Boolean).join("|")})(?!\\p{L}*'?n?[ıiuü]n(?!\\p{L}))(?!\\.? \\p{L}+'n?[ıiuü]n(?!\\p{L}))`, "u"), encok: kutsal ? 0 : 1 };
+};
+// "Çoban asasını denizin dibine sertçe vurur ve dev su kütleleri iki yana açılır" (191. deneme, "Hz. Musa denizi yarıyor"): adı gizlenen kişinin işini çobana yaptırmak onu çizmektir. "Deniz ikiye ayrılır" yapanı göstermez.
+const ONUN_ISI = /(?<!\p{L})(?:asa(?:sı|sını|yı|nı|sıyla)?(?!\p{L})[^.]*(?<!\p{L})(?:vur(?!ul)|kaldır|savur|uzat|dokundur|sapla|indir)|(?:deniz|suy?|sular|nehr|nehir|ay)(?:[ıiuü]|ları|nı|ini)?\s(?:[^.]*\s)?(?:yar(?:ar|ıyor|ıp|dı|arak|an)(?!\p{L})|ikiye\s+(?:ayırır|ayırıyor|böl(?!ün)))|ölü\p{L}*[^.]*dirilt|suyun\s+(?:üstünde|üzerinde)\s+yürü|balığın\s+karnı|kuyuya\s+(?:at|düş)|ateşe\s+at)/u;
+/** Hikâyede onu göze sokan yer: "kahraman" ya da olay numaraları; yoksa "". */
+export const gizliGorunen = (konu, hikaye) => {
+  const g = gizliKisi(konu);
+  if (!g) return "";
+  if (g.iz.test(kucuk(hikaye?.kurgu?.kahraman))) return "kahraman alanında";
+  const olay = (hikaye?.sahneler || []).flatMap((x, i) => (g.iz.test(kucuk(x?.olay)) || (!g.encok && ONUN_ISI.test(kucuk(x?.olay))) ? [i + 1] : []));
+  return olay.length > g.encok ? `${olay.join(". ve ")}. olayda` : "";
+};
+// "Çünkü o çiçek, Atatürk'ün çocuklara verdiği sözün simgesiydi" (192. deneme): söylemediği söz yakıştırılmaz. Konuda Mert'in kendi yazdığı söz kalır.
+const SOZ_YAKISTIRAN = /(?<!\p{L})(?:atatürk|mustafa\s+kemal|gazi\s+paşa|hz\.?|hazreti|peygamber)[^.!?]{0,60}?(?<!\p{L})(?:söz(?:ü|ün|ünü|üyle)?(?!\p{L})|söz\s+ver|vaat|vaad|vasiyet|emr(?:i|etti|eder)|de(?:di|r|rdi|miş)(?!\p{L})|söyle(?:di|r|miş)|fısılda|mektub?u)/u;
+/** Ona yakıştırılan söz; yoksa "". */
+export const yakistirilanSoz = (konu, metinler) => (gizliKisi(konu) && !SOZ_YAKISTIRAN.test(kucuk(konu)) ? (metinler || []).map((x) => String(x || "")).find((x) => SOZ_YAKISTIRAN.test(kucuk(x))) || "" : "");
+/** İş emrinden onun kişi ve olay satırı düşer: "Hz. Musa denizi yarıyor" olayını yazar, ona tanık olan birinin gözünden kurar. */
+export const tanikli = (emir, konu) => {
+  const g = emir && gizliKisi(konu);
+  return g ? { ...emir, kisiler: (emir.kisiler || []).filter((x) => !g.iz.test(kucuk(x.ad))), olaylar: (emir.olaylar || []).filter((x) => !g.iz.test(kucuk(x))) } : emir;
+};
+// "Örümcek Adam Galata Kulesi'ne tırmanıyor": telifli kahraman ya da yaşayan ünlü çizilirse YouTube videoyu kaldırabilir, kişiye de yapmadığı iş yakıştırılır. Konu, aynı işi yapan özgün biriyle yazılır; işi, yeri ve olayı Mert'in yazdığı gibi kalır.
+const OZGUN = [
+  ["küçük gezegende yaşayan çocuk", "küçük prens(?!es)"], ["ormanda büyüyen genç adam", "tarzan"], ["hiç büyümeyen uçan çocuk", "peter pan"], ["siyah maskeli süvari", "zorro(?!\\p{L})"], ["maskeli tırmanıcı kahraman", "örümcek[ -]?adam|spider[ -]?man"], ["siyah pelerinli kahraman", "batman(?!\\p{L}*\\s+(?:şehri|ili|merkez|petrol|çay|üniv|valili|beledi|barajı|köprü))(?=.*(?:joker|gotham|robin|maske|pelerin|çatı|süper|kahraman|kurtar|uç|gece|suç|kötü))|yarasa adam"], ["uçan kahraman", "süpermen|superman|supergirl"], ["taş tenli dev adam", "(?:yeşil dev )?hulk(?! hogan)"],
+  ["zırhlı kahraman", "iron ?man|demir adam"], ["kalkanlı kahraman", "kaptan amerika|captain america"], ["pençeli kahraman", "wolverine"], ["maskeli savaşçı", "deadpool"], ["zırhlı dev", "thanos"], ["siyah zırhlı savaşçı", "darth vader"], ["ışıklı kılıç taşıyan savaşçı", "luke skywalker|jedi"], ["yaşlı büyücü", "gandalf|dumbledore"],
+  ["buzdan yapılar kuran kız", "elsa(?=.*(?:buz|kar(?!deş)|anna|olaf|şato))"], ["genç sihirbaz", "harry potter|hermione"], ["kıvılcım saçan küçük hayvan", "pikachu|pika[çc]u"], ["küçük evcil canavar", "pokemon"], ["minik ormancılar", "^şirinler|şirin baba|şirine"], ["küçük tulumlu yaratıklar", "min[iy]onlar"], ["küçük tulumlu yaratık", "min[iy]on(?!l)"],
+  ["bataklıkta yaşayan dev adam", "shrek"], ["denizden çıkan dev canavar", "godzilla"], ["dev goril", "king kong"], ["dönüşen dev robotlar", "transformers?"], ["dev robot", "optimus prime|bumblebee"], ["yüzü boyalı palyaço", "joker(?=.*(?:batman|gotham|gül|dans|metro|makyaj|merdiven))|pennywise"], ["sarı saçlı genç kız", "barbie(?! bebe)"],
+  ["küçük fare", "mickey mouse|mi[ck]+ey|miki fare|minnie mouse"], ["denizci ördek", "donald duck|vakvak amca"], ["kedi ile fare", "tom (?:ile|ve|and) jerry"], ["konuşan sarı sünger", "s[üu]nger ?bob"], ["korsan kaptan", "(?:kaptan )?jack sparrow"], ["turuncu giysili genç ninja", "naruto"], ["genç dövüşçü", "(?:son )?goku"], ["zıplayan tamirci", "s[üu]per mario|mario(?=.*(?:mantar|boru|luigi|prenses))"], ["çok hızlı koşan kirpi", "sonic"],
+  ["yavru köpek ekibi", "paw patrol"], ["küçük domuz", "peppa(?: pig)?"], ["küçük kız ile koca ayı", "maşa (?:ile|ve) koca ayı"], ["kasketli küçük çocuk", "pepee"], ["küçük köylü kız", "niloya"], ["aslan çocuk", "kral şakir"], ["küçük çocuk", "caillou|kayu(?!\\p{L})"], ["mahalleli çocuklar", "rafadan tayfa"], ["gür sakallı iri adam", "recep ivedik"], ["siyah takım elbiseli adam", "polat alemdar|john wick"], ["smokinli ajan", "james bond"], ["metal iskeletli robot", "terminat[oö]r"], ["siyah örgülü kız", "wednesday addams"],
+  // Yaşayan ya da yakınları yaşayan ünlüler: kendisi değil, aynı işi yapan özgün biri.
+  ["usta futbolcu", "(?:lionel )?messi|(?:cristiano )?ronaldo|neymar|mbapp?[eé]|haaland|arda güler|icardi|osimhen"], ["zengin mucit", "elon musk"], ["devlet adamı", "(?:recep )?tayyip erdoğan|(?:donald )?trump|(?:vladimir )?putin|joe biden"], ["neşeli genç yayıncı", "mr ?beast"], ["neşeli saf adam", "kemal sunal|inek şaban"], ["uzun saçlı şarkıcı", "barış manço|cem karaca"], ["usta saz ozanı", "neşet ertaş"],
+].map(([ad, r]) => [ad, new RegExp(`(?<!\\p{L})(?:${r})(?:['’]?(n?[ıiuü]n|[dt][ae]n|[dt][ae]|y?l[ae]|[yn]?[ae]|[yn]?[ıiuü]))?(?!\\p{L})(?!\\s+(?:adlı|adında|isimli|ismini|lakaplı))`, "u")]);
+/** Türkçe ek, yeni ada göre: "Elsa'nın" "kızın", "Batman'e" "kahramana" olur. */
+const ekle = (ad, ek) => {
+  if (!ek) return ad;
+  const u = ad.match(/[aıoueiöü](?=[^aıoueiöü]*$)/)?.[0] || "a", a = /[aıou]/.test(u) ? "a" : "e", i = { a: "ı", ı: "ı", o: "u", u: "u", e: "i", i: "i", ö: "ü", ü: "ü" }[u], acik = /[aıoueiöü]$/.test(ad), d = /[fstkçşhp]$/.test(ad) ? "t" : "d", iyelik = /(?:adamı|ozanı|ekibi)$/.test(ad);
+  const yumusak = /[aıoueiöü].*[aıoueiöü]k$/.test(ad) ? `${ad.slice(0, -1)}ğ` : ad, kay = iyelik ? "n" : acik ? "y" : "";
+  if (/^n?[ıiuü]n$/.test(ek)) return `${yumusak}${acik ? "n" : ""}${i}n`;
+  if (/^[dt][ae]n$/.test(ek)) return `${ad}${iyelik ? "nd" : d}${a}n`;
+  if (/^[dt][ae]$/.test(ek)) return `${ad}${iyelik ? "nd" : d}${a}`;
+  if (/^y?l[ae]$/.test(ek)) return `${ad}${acik ? "y" : ""}l${a}`;
+  return /[ae]$/.test(ek) ? `${yumusak}${kay}${a}` : `${yumusak}${kay}${i}`;
+};
+/** Konudaki telifli kahramanın ya da yaşayan ünlünün yerine aynı işi yapan özgün biri. */
+export const ozgunAd = (metin) => {
+  let x = String(metin ?? "");
+  for (const [ad, r] of OZGUN) {
+    for (let tur = 0; tur < 4; tur++) {
+      const m = x.toLocaleLowerCase("tr").match(r);
+      if (!m || HAYVANIN_ADI.test(x.slice(0, m.index).toLocaleLowerCase("tr"))) break;
+      const y = ekle(ad, m[1]), bas = !x.slice(0, m.index).trim() || /[.!?]\s*$/.test(x.slice(0, m.index));
+      x = x.slice(0, m.index) + (bas ? y.replace(/^\p{L}/u, (h) => h.toLocaleUpperCase("tr")) : y) + x.slice(m.index + m[0].length);
+    }
+  }
+  return metin == null ? metin : x;
+};
+// Türkiye'nin bilinen yerleri: model "Kapadokya"yı kızıl Amerika kanyonuna, "Pamukkale"yi kara, "Sultanahmet"i dört minareye çevirir.
+const YERLER = [
+  ["kapadokya|göreme|ürgüp|peri ?baca", "tall pale beige cone-shaped rock pillars with darker flat cap stones, small cave windows carved into the soft rock, dusty valleys between them"],
+  ["pamukkale", "bright white stone terraces on a hillside, each holding a shallow pale turquoise pool; the white is smooth stone, not snow, and people walk on it barefoot"],
+  ["nemrut dağ", "huge weathered stone heads, taller than a person, standing on a bare rocky mountain terrace below a cone-shaped hill of small broken stones"],
+  ["kapalı ?çarşı", "a long covered bazaar street under painted vaulted ceilings with small arched windows, narrow shops on both sides packed with lamps, carpets and copper"],
+  ["galata kulesi", "a tall round stone tower with a ring of arched windows near the top and a conical dark lead roof, rising above narrow streets"],
+  ["galata köprüsü", "a low wide road bridge over a busy inlet, a row of people with long fishing rods along its railing, domes and slender minarets on the hill behind"],
+  ["istanbul boğazı|boğaziçi(?! üniv)|boğaz köprüsü|boğaz'(?:da|ın|a|dan)|boğazda(?= (?:vapur|yunus|gemi|balık|tekne|sandal))", "a wide deep blue strait between green hills, old wooden waterside mansions, a white ferry and a long gray suspension bridge"],
+  ["ayasofya", "a huge old domed building with faded pinkish red walls, heavy stone buttresses and four tall minarets"],
+  ["sultanahmet camii?|mavi cami", "a gray stone mosque with a cascade of domes and exactly six slender pointed minarets"],
+  ["efes(?!\\p{L}*(?: ?(?:pilsen|spor|basket|bira))|\\p{L})", "the tall two-story marble front of an ancient library with columns and statues, a worn marble street and scattered ruins under a dry hill"],
+  ["sümela", "an old stone monastery clinging to a sheer cliff face high above a dense dark green forest, thin fog below it"],
+  ["uzungöl", "a long green mountain lake ringed by steep spruce forests, wooden houses with red roofs and a small mosque with two minarets on the shore"],
+  ["ağrı dağı", "one huge snow-capped volcanic cone standing alone above a wide dry plain, with a smaller bare cone beside it"],
+  ["akdamar", "a small reddish stone church with a cone-shaped dome on a rocky island in a wide deep blue lake"],
+  ["van göl", "a vast deep blue lake with bare brown hills and distant snowy mountains on its shore"],
+  ["mardin", "a hillside town of honey-colored carved stone houses stacked in terraces above a wide flat plain"],
+  ["safranbolu|beypazarı", "white plastered timber houses with rows of tall narrow windows, overhanging upper floors and red tile roofs along a cobbled street"],
+  ["harran(?! üniv)", "beehive-shaped mudbrick houses with tall cone domes on a flat dry plain"],
+  ["balıklı ?göl", "a long stone-edged pool full of gray carp beside arched stone walls and a domed mosque"],
+  ["ölüdeniz", "a calm turquoise lagoon behind a curved pale sandbar, steep pine-covered mountains around it"],
+  ["istiklal caddesi|nostaljik tramvay", "a crowded pedestrian street between tall old stone apartment buildings, one small red and cream old tram on rails in the middle"],
+  ["rumeli ?hisar", "a medieval stone fortress with three large round towers climbing a green hillside above a blue strait"],
+  ["haydarpaşa", "a grand old gray stone railway station with two round corner towers, standing at the edge of the sea"],
+  ["dolmabahçe", "a long white carved stone palace at the very edge of the water, with a tall ornate white gate"],
+  ["anıtkabir", "a monumental pale stone hall with tall square columns on all sides, a wide stairway, and a long stone-paved avenue lined with stone lions"],
+  ["tuz göl", "an endless flat white salt plain covered by a thin mirror-like film of water, pink near the horizon at sunset"],
+  ["van kedi", "a white long-haired cat with one blue eye and one amber eye"],
+].map(([r, g]) => [soz(r), g]);
+/** Konuda adı geçen gerçek yerin görünüşü, görüntü yazarına. En çok iki yer. */
+export const yerGorunumu = (konu) => {
+  const k = kucuk(konu), x = YERLER.filter(([r]) => r.test(k)).slice(0, 2).map(([, g]) => `"${g}"`);
+  return x.length ? `Konuda adı geçen gerçek yer ya da canlı böyle görünür; dunya, yer ve karakter alanlarında bu tarif geçer: ${x.join("; ")}.\n` : "";
+};
 const YASANMIS_SOZU = "Bu olay GERÇEKTEN YAŞANDI.";
 /** Rivayet, efsane ve fıkra "gerçekten yaşandı" diye anlatılmaz. */
 export const rivayetce = (metin, olay) => (olay?.rivayet ? metin.replace(YASANMIS_SOZU, `Bu, ${olay.rivayet}.`).replace("bu olay gerçekten yaşandı", `bu, ${olay.rivayet}`).replace("Bu hikâye gerçek bir olaydan esinlendi, görüntüler", `Kaynak: ${olay.rivayet}. Görüntüler`) : metin);
 
-export const TANINAN_IZI = [ICATLAR.join(), String(icatsiz), String(cagDisiSoz), String(hamYil), String(cagYili), ESKI_CAG.join(), CAG_DISI.join(), MODERN, ARABA_KOLU, String(imle), String(imsiz), String(cagaCevir), ILK_ARABA, KOSEDE_TEKER, SURER, CEKIM, String(ilkAraba), String(cagaUygun), JSON.stringify(DIREKSIYON), String(cagaUygunHikaye), JSON.stringify(TANINANLAR.map((x) => [x.ad, x.olgular, String(x.kalip), String(x.serbest)])), CAGLAR.map(String).join(), String(KALMA), VARLIKLAR.map(String).join(), String(taninanOlay), String(SANILAN), String(BUGUNKU), String(BUGUNDEN), String(BENZEYEN), String(YADIGAR), String(cagSatiri), String(cagGorunumu), String(rivayetce)].join();
+export const TANINAN_IZI = [ADIYLA.map((x) => [x[0]?.ad, x[1], x[2]].join()).join(), SORULAN.join(), String(SORAN_SOZ), String(olayKonusu), ICATLAR.join(), String(icatsiz), String(cagDisiSoz), String(hamYil), String(cagYili), ESKI_CAG.join(), CAG_DISI.join(), MODERN, ARABA_KOLU, String(imle), String(imsiz), String(cagaCevir), ILK_ARABA, KOSEDE_TEKER, SURER, CEKIM, String(ilkAraba), String(cagaUygun), JSON.stringify(DIREKSIYON), String(cagaUygunHikaye), JSON.stringify(TANINANLAR.map((x) => [x.ad, x.olgular, String(x.kalip), String(x.serbest)])), CAGLAR.map(String).join(), String(KALMA), VARLIKLAR.map(String).join(), String(taninanOlay), String(SANILAN), String(BUGUNKU), String(BUGUNDEN), String(BENZEYEN), String(YADIGAR), String(HAYVANIN_ADI), String(HAYVANA_KONAN), String(KUTSAL), String(KUTSAL_ADI), String(ATATURK), String(gizliKisi), String(ONUN_ISI), String(SOZ_YAKISTIRAN), String(gizliGorunen), String(tanikli), YERLER.join(), String(yerGorunumu), OZGUN.join(), String(ekle), String(ozgunAd), String(cagSatiri), String(cagGorunumu), String(rivayetce)].join();
+/** Yazımı düzelten sözlük için (yazim.js). */
+export const OZGUN_ADLAR = () => OZGUN.map(([ad, r]) => `${ad} ${r.source.replace(/\\p\{L\}[*+]?|\\[a-z][*+]?|\(\?[:=!<]+/g, " ").replace(/\[[^\]]*\]\??/g, " ")}`).join(" ");

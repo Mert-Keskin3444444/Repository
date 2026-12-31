@@ -31,10 +31,12 @@ import { bakildi } from "./onundeki.js";
 import { yaziyiAc } from "./soz_defteri.js";
 import { gorunumKomutu, kapakGeldi, kapakZamanlayici, imzaYaniti } from "./gorunum.js";
 import { YONTEM_IZI, gercekHayvani, yontemBilgisi } from "./yontem.js";
-import { TANINAN_IZI, cagDisiSoz, cagaUygun, cagaUygunHikaye, cagGorunumu, cagSatiri, rivayetce, taninanOlay } from "./taninan.js";
-import { cizgiTohumu, GERCEKLIK, hamleCekirdegi, HAMLELER, KALIPLAR, karisikKonu, karistir, sartliIsler, tarzTohumu, tohumKonu, yakininYasi, YALIN_KONU } from "./konu.js";
+import { TANINAN_IZI, cagDisiSoz, cagaUygun, cagaUygunHikaye, cagGorunumu, cagSatiri, gizliGorunen, gizliKisi, olayKonusu, ozgunAd, rivayetce, taninanOlay, tanikli, yakistirilanSoz, yerGorunumu } from "./taninan.js";
+import { duzgunYaz, YAZIM_IZI } from "./yazim.js";
+import { basligiUydur, soruBasligi, SORU_FINALI, SORU_IZI, SORU_SONU, soruBasamak, soruBilgisi, soruFilmi, soruGorunumu, soruHakemi, soruSatiri, yalnizSoru } from "./soru.js";
+import { cizgiTohumu, GERCEKLIK, hamleCekirdegi, HAMLELER, KALIPLAR, karisikKonu, karistir, sartliIsler, tarzTohumu, KONU_SADE_IZI, konuSade, tohumKonu, yakininYasi, YALIN_KONU } from "./konu.js";
 import { penceresiz, ayirtEden, gercekcilestir, GERCEKCILIK_KURALLARI, gercekciMi, gercekGok, gercekRenkli, giysiRengi, gokIstendi, gokMaddesi, havasizdaAcan, sadeUfuk, gunessiz, gunessizSahne, kapaliGok, tarzIsigi, ufuksuz, yeraltiGok, cikistakiGok, yuzIsigi } from "./gercekcilik.js";
-import { konanBalon, ipucuKalir, gorunmeyenUcus, inmisUcak, kacanaDogru, kayanGemi, tehlikeyeAtan, ondekiTakip, esyaCikanKisi, KISI_NO, numaraliKisi, adsizHayvan, KALP_SOZU, kalpSozu, KENDINDEN_KALAN, kendindenKalan, gorunmeyenYakin, gorunmeyenVarlik, sudanKurtarilan, catlaktakiCanli, TERS_HEDIYE, tersHediye, SIG_IS, KONULU, yarimKalanIs, gorunmeyenYoldas, varilmayanYer, bosCikan, tekBasina, tekKezOlcek, adsizYavru, ANLASILIR, ANLASILIR_KURALLARI, anlasilirSatiri, dostaVuran, havasizdaAcar, kurtarilmayan, olmayanUcurum, renksiz, sozuBitir, tersineKurtaran, yeriDegisen } from "./anlasilir.js";
+import { nazikDokunanHikaye, cumleliYaz, duserekBiten, rayinYaninda, yapilanMadde, bindigiyleGiden, konanBalon, ipucuKalir, gorunmeyenUcus, inmisUcak, kacanaDogru, kayanGemi, tehlikeyeAtan, ondekiTakip, esyaCikanKisi, KISI_NO, numaraliKisi, adsizHayvan, KALP_SOZU, kalpSozu, KENDINDEN_KALAN, kendindenKalan, gorunmeyenYakin, gorunmeyenVarlik, sudanKurtarilan, catlaktakiCanli, TERS_HEDIYE, tersHediye, SIG_IS, KONULU, yarimKalanIs, gorunmeyenYoldas, varilmayanYer, bosCikan, tekBasina, tekKezOlcek, adsizYavru, ANLASILIR, ANLASILIR_KURALLARI, anlasilirSatiri, dostaVuran, havasizdaAcar, kurtarilmayan, olmayanUcurum, renksiz, sozuBitir, tersineKurtaran, yeriDegisen } from "./anlasilir.js";
 import { kisitliSoz, adiylaAnilan, esyaDurusu, isiKarisan, degisenHal, tekHayvanAdi, yanOzelAdi, finaliKoru, tekElden, bosunaIceri, direksiyonda, surusSatiri, elindekiNesne, buharsizNefes, duzgunTarif, yasliAdam, tekMalzeme, dinenHava, aletiGorunmeyen, ipucuGecKalan, ipucuGorunmeyen, ipucuSatiri, izleneniCevir, esyaninAdi, geriGelen, bacakKadraji, tarzKopyasiz, tekMercek, yatanYer, sayiliCogul, dusmusHali, yonsuzDuran, kisitliKonu, yansiyanIsik, verilenParca, hayvaninAdi, guvertede, hayvanEsyasi, hayvanKadraji, ipliksiz, kamerasiz, kimyasalli, kirilanEsya, kisisiDusen, MANTIK_KURALLARI, parcaPlani, sonukLamba, devKaldiran, sariliUcan, sorulupGorunmeyen, takiliCark, yananLamba, yanindaOlan } from "./mantik.js";
 import { CIZGI_DUNYASI, CIZGI_KONUSU, cizgiDunyasi, cizilenMi, dokuMaddesi, gorunumAnahtarlari, gorunumKurali, tarzAdaylari, tarzAgirligi, TARZLAR, turler, TURLER, turuOlur, yabanciDoku } from "./tarz.js";
 import { GERCEK_FINALI, GERCEK_KISI_YER, GERCEK_NOTU, GERCEK_SONU, GERCEK_SURE, gercekBasamak, gercekGorunum, gercekMetni, gercekOlay as yazilanOlay, gercekSorusu, olguyaUydur, siradakiOlaylar, uydurma } from "./gercek.js";
@@ -505,7 +507,7 @@ async function fikirUret(env, tarzKey, adet, sure, { tur = "", ders = "", sart =
     dizineEkle(sayfa, x.fikir);
   };
   (p || []).slice(0, adet).forEach((ham, i) => {
-    const fikir = yakininYasi(tekSatir(ham).slice(0, 300));
+    const fikir = konuSade(tekSatir(ham).slice(0, 300));
     if (kelimeSay(fikir) >= 5 && !(tarif.cekirdek && karisikKonu(fikir)) && !kimyasalli(fikir) && !kisitliKonu(fikir) && yeniMi(fikir)) ekle({ fikir, tarz: tarzlar[i] });
   });
   for (let i = 0; secilen.length < adet && i < 200; i++) {
@@ -611,7 +613,7 @@ async function konuJurisi(env, adaylar, butce, iz, sorgu, hepsi = false, sart = 
       const benzer = pay.indexOf(Math.max(...pay));
       const duzeltilmis = pay[benzer] >= 0.5 && kelimeSay(tekSatir(a.fikir)) >= 5 && kisisiDusen(adaylar[benzer].fikir, a.fikir) === "";
       const no = duzeltilmis ? benzer : adaylar[Number(a?.no) - 1] ? Number(a.no) - 1 : i;
-      return { ...a, secim: no + 1, fikir: duzeltilmis ? yakininYasi(tekSatir(a.fikir)) : adaylar[no]?.fikir, puan: ["yarar", "acik", "cekim", "merak"].filter((k) => evet(a?.[k])).length + (sart && evet(a?.sart) ? 2 : 0) };
+      return { ...a, secim: no + 1, fikir: duzeltilmis ? konuSade(tekSatir(a.fikir)) : adaylar[no]?.fikir, puan: ["yarar", "acik", "cekim", "merak"].filter((k) => evet(a?.[k])).length + (sart && evet(a?.sart) ? 2 : 0) };
     })
     .filter((a) => a.fikir && (karisikKonu(adaylar[a.secim - 1].fikir) || !karisikKonu(a.fikir)) && !kimyasalli(a.fikir) && !kisitliKonu(a.fikir) && evet(a.yarar) && evet(a.acik) && !/^(?:hayır|false)/i.test(tekSatir(a.beden)))
     .sort((a, b) => b.puan - a.puan || a.secim - b.secim);
@@ -664,7 +666,7 @@ async function kararVer(env, butce, yayin, iz = []) {
   // Hepsi eskilere benziyorsa null döner, groqJson sıradaki modele yeni aday yazdırır.
   const yeniAdaylar = (x) => {
     const uygun = (Array.isArray(x?.adaylar) ? x.adaylar : [])
-      .map((a) => ({ ...a, fikir: tekSatir(a?.fikir).slice(0, 300) }))
+      .map((a) => ({ ...a, fikir: konuSade(tekSatir(a?.fikir).slice(0, 300)) }))
       .filter((a) => kelimeSay(a.fikir) >= 5 && !(tarif.cekirdek && karisikKonu(a.fikir)) && !kimyasalli(a.fikir) && !kisitliKonu(a.fikir) && konuYeni(dizin, a.fikir));
     return uygun.length ? uygun : null;
   };
@@ -761,8 +763,8 @@ const kodIzi = () => {
   const kurallar = [
     paketDogrula, hikayeIstegi, goruntuIstegi, YONETMEN, SENARIST, KONU_OLCUSU, JSON.stringify(TARZLAR), hikayeDogrula, tutarlilikDenetimi, goruntuyuDuzelt, siralayan, listesiz, SAHIPLI, GOSTERI, JSON.stringify(COZUM), IC_MEKAN, KISA_AD, YOLDAS, FIILLI, EDATLI, sozleriDuzelt, sesKusurlari, BEYLIK_ACILIS, BEYLIK_BASLIK, DOLGU_SOZ, aslindasiz, acilisSec, anlatimKusurlari, baslikKusuru, finaliSoyler, ornekHikaye,
     YAPISI, sahnePromptu, yerleriKur, OLAYIN_YERI, INSIDE_ACIK, YER_SIFATI, SIFAT_VIRGULU, AGIR_ESYA, itilir, YERINE, YANSIZ_SIFAT, ZIT_SIFAT, ANA_ZEMIN, KIR, baskaYerinEsyasi, OZDEYIS, BICIM_SOZ, SUS_ZARFI, String(suslu), COCUK_ESYASI, YALNIZ_YUZ, YUZU_GOSTEREN, EGILIP_ISLEYEN, YUZ_SOZU, KENDI_YAKINI, GOTUREN, ICINDEN_GECEN, HAYVANLA_GIDEN, HEP_GENIS, YERI, YERE_BIRAKAN, KISI_GELEN, String(tekduzeKir), SURUYU_GOTUREN, UZAKTA, OLAYA_BAKAN, String(yanindakiKadraj), YUZ_YA_DA_BAS, String(esyaKadraji), String(elleriGoster), ADA_SORU, String(adaSoran), String(yakininYasi), YER_ACIKLAMASI, SOYUT_YER, BEYLIK_KAPAK, YERDEKI_SIR, String(kapakYazisi), String(duzKapak), String(duzBaslik), SORU_ACILIS, String(sozKipi), String(acilisSec), ONCE_HAL, String(ESIKTEKI), DEMIRBAS, BITISIK, ADSIZ_SEY, oradaGecen, yerSozleri, YERI_SOYLEMEYEN, anaMekan, yerMetni, yerAdi, sonAdi, YER_ADI, TEK_YUZU, boyaCevir, ejderhaBedeni, biyiksiz, insanBedenli, giysisiz, adsiz, TARIF_HAREKETI, belsiz, BOYAYAN, anilmayanHayvan, anilmayanYakin, JSON.stringify(YAKIN_ADLARI.map(String)), anaYeriAnan, gecenYapi, ayCumlesi, AYSIZ, YAPI, YAPI_ESI, YAPI_DEGIL, merdivenYeri, DURAGAN, gercekHiz, HIZ_SOZU, OZNESIZ_YUKLEM, tarifKisalt, araPlanlari, cevreHareketi, CEVRE_CARPAN, tamlikEkle, yanKisiVar, AKRABA, baskaAkraba, MESLEK_ADI, IC_ESYA, DEV_ESYA, boyuSil, GENC_KAHRAMAN, TEK_MESLEK, GEC_YAS, gencYasi, GUNDUZ_LAMBASI, LAMBA_BASI, COGUL_BAS, BUYUK_SOZU, JSON.stringify(KONU_TASITI.map(String)), SOKAKLI, SOKAK_KORIDORU, YAPI_ANAN, sokakKoridoru, GELMEYEN, eksikTasit, CIFT, CIFT_KISI, ciftAdi, ciftSatiri, String(ucluFinal), String(kucaklasir), KUCAKLASMA, SARILAN, String(ciftAcilisi), String(ikisiBirden), TEKI_AYIRAN, CIFT_ISI, IKINCISI, YANCUMLE, zamirle, ilkiKahraman, YALIN_KISI, isiyle, JSON.stringify(CINS_ADI), cinsineUyan, YILDA, eksikCift, SESSIZ_HAVA, KAPALI_GOK, GUNES_INEN, SOLUK_GUN, TARZ_ISIGI, havasi, PARCA_BOYU, parcaBoyusuz, KAP, kapIcisiz, kiyida, SUYUN_ICI, icininYani, ACIK_HAVASI, KUMASI, DIS_YER, TINT, tintsiz, varilanYer, YATAY_ESYA, cinsiyetiAc, sifatBirlestir, ikinciKisi, kisiAdi, yanKisiler, yanindaki, yandakiler, kunyesi, kimKalir, otekiniCikar, kisiKimligi, sozUyar, tarifsizKisi, BUYUK_KARDES, baskaKardes, tarifsizHayvan, KISI_SOZU, sozYasi, yasAraligi, YAS_YAZISI, COGUL_KISI, IKISI_DE, KALABALIKTA, RESMI, ONUN_ESYASI, cekimPlani, anaNesne, ASILI_AD, HAVADA_KONU, tekVakit, sudaMi, suYeri, SUDA, SUYA, EYLEM, EYLEMSIZ_AD, HAYVAN, hayvanMi, hayvanYapar, KUS_DOKUNUS, ISLAK_GOVDE,
-    hayvanaTarif, tarzsizDunya, String(hepAyniYer), BIR_COCUK, String(ilkininYeri), KUYU_DIBI, KUYU_FILMI, String(kuyuDibi), YANDAKI, HER_YERDE, GIDER, hedefineGiden, DUNYA_KAPISI, KAPI_MADDESI, KAPIYI_ZORLAR, String(kapisiniIten), YONTEM_IZI, TANINAN_IZI, String(kisaKonu), String(VIDEO_OZETI), String(kendiSozu), UNLU_YOK, EMIR_KISISIZ, String(KISA_EMIR), String(ISTEK_PAYI), DUYGULU_GOZ, YAPI_ICI, ACIK_ZEMIN, ACIKTA_DURAN, disaridaDuran, disaridanGelen, INSAN_BOYU, EL_ESYASI, KUCUK_BOY, KOL_BOYU, AVUCA_SIGMAZ, AVUC_BOYU, ADSIZ_YAN, String(sekilsiz), String(ICINE_GIRILEN), String(SARKITILAN), BASAMAK_TASI, ASA, IP_ADI, KUP, String(ITILEN_TAS), BAGLI_IP, YERE_IS, HAYVANDA_IS, YAKLASAN, BUYUK_ESYA, YERLESIM, yerlesimsiz, ORTADA, ortadaDegil, CANLI_YERI, HEYKEL, YERDEKI_ESYA, YERDE_YATAN, DURDUGU_YER, YERINDE_CALISAN, yerindenOynar, SURU, YANLARINDA, ondakiEsya, sekilsiz, OTEKINE_BAKIS, canliyiAl, TEK_YAN, IZLI_YAN, PROTEZ, GOZ_BANDI, tekYanli, TEK_GOZ, YARATIK, tekGozlu, TASINAN, JSON.stringify(TASITLAR), BASKA_TASIT, tasitRengi, JSON.stringify(DOKUMA), RENK_ADI, dokumaRengi, ORTULU, ortusuz, UNLU_TEN, unsuzTen, KUCAKTA_PUSET, TAKI_KONUSU, EVCIL, yabanMi, takisiz, belgesel, MUCEVHER, TAKI, BONCUK, GECICI_HAL, halsizAd, YAKINI, AYRILAN, TARIFLENEN.length, GOVDESI, SURU, KUS_SOZU, KUS_ADI, AYIRT_EDEN, ACIK_YER, YAZILI, BOS_BASTA, BOS_SONDA, bosYersiz, COCUK_ONLUGU, YAS_EVRESI, ONLUKSUZ_YAS, YILINDA, ERGEN, yasli, HASARLI, ONARILMIS, onarilan, ACIK_KAT, cocukYasi, yazisizPaket, sandaldaKuru, SU_BASI, TEKNEDE, TEKNEDEN_ATAR, TEKNENIN_KENARI, SUDAN_TUTAR, tekKucak, IKI_KOLU, ELLE_IS,
-    String(heroKim), SOYUT_UC, BILINEN_SORU, RISK_SORUSU, String(bilinenSoru), YA_YUKLEM, BUYDU, String(sozYazimi), String(degilKokleri), KIM_KADIN, KIM_ERKEK, YETISKIN_BAS, YETISKIN_PARCASI, String(cocukTarifi), String(kimlikSatiri), YARATIK_TR, String(insanFilmi), KIMLIK, HAYVAN_KIMLIK, String(basrolHikaye), String(basrolGoruntu), String(kimlikCelisen), COGUL_KAHRAMAN, String(cogulAdi), ifadesiz, kahramanOzne, canliSay, CANLI_SOZU, OYUNCU_SIFAT, YAVRUSU, kahramanOne, renkleriAdla, RENK_MALZEME, kamerayaBakis, GOVDE_ISI, BAKIS_ISI, YUZE_SIGAR, AGIR_IS, GIDEN, govdeIsi, YARI_SUDA, uygunKamera, kameraYaz, YUZ_CEKIMI, govdeKadraji, AYAKTA, ayaksizYakin, String(ELDE_ISI), String(BUTUN_BEDEN), GUC, String(USTTEN_IS), BUYUK_SEY, yuzeSigan, ELSIZ, yakinEkle, yaninZamiri, yanAdi, araEsasi, duygusuz, yonDuzelt, String(yonEkle), YURUYEN, YON_VAR, YURUMEZ, hedefinYani, YANI, HEDEFE, HEDEF_SONU, YUZDE_DAMLA, IKISI_BUTUN, ZERRE, yineler, kapakYazisi, DUYGU, DUYGU_SIFAT, BOS_YUZ, YUZ_ANLAMI, DUYGULU_BAS, cekimiNetle, KAMERA_YORUMU, kameraHizi, HIZLI_IS, YOL_ALAN, KOSU_KAMERASI, YURUYUS_KAMERASI, DURUP_ISLEYEN, YERINDE_KALAN, YOL_ALDIRAN, String(cevabiSoyleyen), YERINDE, ELDE_IS, IS_KAMERASI, String(yaklas), YOLDA, YOL_SOZU, golgesiz, SAHIPSIZ_GOLGE, giysiDuzelt, sigdir, tarifiKisa, zamiri, gokSil, gokRengiDegisen, GOK_YONU, GOK_FIILI, GOK_BAGI, hareketOne, varisi, VARIS, BEDEN_ISI, yorumsuz, iklimeUydur, altGiysili, UST_PARCA, ALT_PARCA, BOYLU_UST, KOY_KADINI, SICAK_YER, SOGUK_YAGIS, YAGIS_GIYSISI, izsiz, HAYVAN_IZI, konuHayvani, hayvanSatiri, degisenDuyu, DUYU_SOZU, ALGI, kameradanCevir, tekOlcek, OLCEK_SOZU, genisAzalt, ISTENEN.gok, ISTENEN.bakis, ISTENEN.boydan, TAM_BOY, BOYDAN_KALAN, yassiz, YAS_SAYISI, ROBOT_YASI, robotYassiz, CIFT_SORU, JSON.stringify(UNLU_DUSEN.map(String)), IKI_AD, ayriKisiler,
+    hayvanaTarif, tarzsizDunya, String(hepAyniYer), BIR_COCUK, String(ilkininYeri), KUYU_DIBI, KUYU_FILMI, String(kuyuDibi), YANDAKI, HER_YERDE, GIDER, hedefineGiden, DUNYA_KAPISI, KAPI_MADDESI, KAPIYI_ZORLAR, String(kapisiniIten), YONTEM_IZI, TANINAN_IZI, YAZIM_IZI, SORU_IZI, KONU_SADE_IZI, String(kisaKonu), String(VIDEO_OZETI), String(kendiSozu), UNLU_YOK, EMIR_KISISIZ, String(KISA_EMIR), String(ISTEK_PAYI), DUYGULU_GOZ, YAPI_ICI, ACIK_ZEMIN, ACIKTA_DURAN, disaridaDuran, disaridanGelen, INSAN_BOYU, EL_ESYASI, KUCUK_BOY, KOL_BOYU, AVUCA_SIGMAZ, AVUC_BOYU, ADSIZ_YAN, String(sekilsiz), String(ICINE_GIRILEN), String(SARKITILAN), BASAMAK_TASI, ASA, IP_ADI, KUP, String(ITILEN_TAS), BAGLI_IP, YERE_IS, HAYVANDA_IS, YAKLASAN, BUYUK_ESYA, YERLESIM, yerlesimsiz, ORTADA, ortadaDegil, CANLI_YERI, HEYKEL, YERDEKI_ESYA, YERDE_YATAN, DURDUGU_YER, YERINDE_CALISAN, yerindenOynar, SURU, YANLARINDA, ondakiEsya, sekilsiz, OTEKINE_BAKIS, canliyiAl, TEK_YAN, IZLI_YAN, PROTEZ, GOZ_BANDI, tekYanli, TEK_GOZ, YARATIK, tekGozlu, TASINAN, JSON.stringify(TASITLAR), BASKA_TASIT, tasitRengi, JSON.stringify(DOKUMA), RENK_ADI, dokumaRengi, ORTULU, ortusuz, UNLU_TEN, unsuzTen, KUCAKTA_PUSET, TAKI_KONUSU, EVCIL, yabanMi, takisiz, belgesel, MUCEVHER, TAKI, BONCUK, GECICI_HAL, halsizAd, YAKINI, AYRILAN, TARIFLENEN.length, GOVDESI, SURU, KUS_SOZU, KUS_ADI, AYIRT_EDEN, ACIK_YER, YAZILI, BOS_BASTA, BOS_SONDA, bosYersiz, COCUK_ONLUGU, YAS_EVRESI, ONLUKSUZ_YAS, YILINDA, ERGEN, yasli, HASARLI, ONARILMIS, onarilan, ACIK_KAT, cocukYasi, yazisizPaket, sandaldaKuru, SU_BASI, TEKNEDE, TEKNEDEN_ATAR, TEKNENIN_KENARI, SUDAN_TUTAR, tekKucak, IKI_KOLU, ELLE_IS,
+    String(heroKim), SOYUT_UC, BILINEN_SORU, RISK_SORUSU, String(bilinenSoru), YA_YUKLEM, BUYDU, PEKI_YA, String(pekiYa), String(sozYazimi), String(degilKokleri), KIM_KADIN, KIM_ERKEK, YETISKIN_BAS, YETISKIN_PARCASI, String(cocukTarifi), String(kimlikSatiri), YARATIK_TR, String(insanFilmi), KIMLIK, HAYVAN_KIMLIK, String(basrolHikaye), String(basrolGoruntu), String(kimlikCelisen), COGUL_KAHRAMAN, String(cogulAdi), ifadesiz, kahramanOzne, canliSay, CANLI_SOZU, OYUNCU_SIFAT, YAVRUSU, kahramanOne, renkleriAdla, RENK_MALZEME, kamerayaBakis, GOVDE_ISI, BAKIS_ISI, YUZE_SIGAR, AGIR_IS, GIDEN, govdeIsi, YARI_SUDA, uygunKamera, kameraYaz, YUZ_CEKIMI, govdeKadraji, AYAKTA, ayaksizYakin, String(ELDE_ISI), String(BUTUN_BEDEN), GUC, String(USTTEN_IS), BUYUK_SEY, yuzeSigan, ELSIZ, yakinEkle, yaninZamiri, yanAdi, araEsasi, duygusuz, yonDuzelt, String(yonEkle), YURUYEN, YON_VAR, YURUMEZ, hedefinYani, YANI, HEDEFE, HEDEF_SONU, YUZDE_DAMLA, IKISI_BUTUN, ZERRE, yineler, kapakYazisi, DUYGU, DUYGU_SIFAT, BOS_YUZ, YUZ_ANLAMI, DUYGULU_BAS, cekimiNetle, KAMERA_YORUMU, kameraHizi, HIZLI_IS, YOL_ALAN, KOSU_KAMERASI, YURUYUS_KAMERASI, DURUP_ISLEYEN, YERINDE_KALAN, YOL_ALDIRAN, String(cevabiSoyleyen), YERINDE, ELDE_IS, IS_KAMERASI, String(yaklas), YOLDA, YOL_SOZU, golgesiz, SAHIPSIZ_GOLGE, giysiDuzelt, sigdir, tarifiKisa, zamiri, gokSil, gokRengiDegisen, GOK_YONU, GOK_FIILI, GOK_BAGI, hareketOne, varisi, VARIS, BEDEN_ISI, yorumsuz, iklimeUydur, altGiysili, UST_PARCA, ALT_PARCA, BOYLU_UST, KOY_KADINI, SICAK_YER, SOGUK_YAGIS, YAGIS_GIYSISI, izsiz, HAYVAN_IZI, konuHayvani, hayvanSatiri, degisenDuyu, DUYU_SOZU, ALGI, kameradanCevir, tekOlcek, OLCEK_SOZU, genisAzalt, ISTENEN.gok, ISTENEN.bakis, ISTENEN.boydan, TAM_BOY, BOYDAN_KALAN, yassiz, YAS_SAYISI, ROBOT_YASI, robotYassiz, CIFT_SORU, JSON.stringify(UNLU_DUSEN.map(String)), IKI_AD, ayriKisiler,
     ...KONUSMA_KURALLARI, ...GERCEKCILIK_KURALLARI, ...MANTIK_KURALLARI, ...ANLASILIR_KURALLARI, GERI_GELEN, KIRAN_OLAY, OLAYDA_VAR, IPUCU_YOK, ALETI_YOK, String(ELLE_CEKILEN), IPUCU_GEC, String(gorulenOlay), IKI_KISI, IKI_YALIN, String(tekeInen), FIIL_DEGIL, YAKIN_SOZU, String(ikiAdi),
   ].join("");
   let t = 7;
@@ -912,7 +914,10 @@ const CIFT_SORU = /(?<!\p{L})((?:nasıl|neden|niçin|niye)\s+(?!sonra(?!\p{L})|o
 // "Muhafız antik mühürü bırakıp ...": ek ünlüyle başlayınca orta hecenin ünlüsü düşer. "Omuz omuza", "ağız ağıza", "göğüs göğüse" kalıptır, yalın hâli önünde duran söz kalır.
 const UNLU_DUSEN = [["mühür", "mühr", "[üe]"], ["ömür", "ömr", "[üe]"], ["göğüs", "göğs", "[üe]"], ["nehir", "nehr", "[ie]"], ["şehir", "şehr", "[ie]"], ["zihin", "zihn", "[ie]"], ["beyin", "beyn", "[ie]"], ["fikir", "fikr", "[ie]"], ["isim", "ism", "[ie]"], ["resim", "resm", "[ie]"], ["şekil", "şekl", "[ie]"], ["vakit", "vakt", "[ie]"], ["ağız", "ağz", "ı"], ["burun", "burn", "u"], ["omuz", "omz", "u"], ["akıl", "akl", "ı"], ["sabır", "sabr", "[ıa]"]]
   .map(([uzun, kisa, ek]) => { const bas = `(?:${uzun[0]}|${uzun[0].toLocaleUpperCase("tr")})`, son = uzun.slice(1); return [new RegExp(`(?<!\\p{L}|${bas}${son}\\s)(${bas})${son}(?=${ek})`, "gu"), kisa.slice(1)]; });
-const sozYazimi = (soz) => UNLU_DUSEN.reduce((x, [r, k]) => x.replace(r, `$1${k}`), sozuBitir(soz).replace(CIFT_SORU, "$1")).replace(/[^.!?…]+\?["”’]?(?=\s|$)/gu, (c) => (sahteSoru(c) ? c.replace(BUYDU, (_, a, b, d, e) => (a ? `${a} mu${b}` : `${d} mi${e}`)) : c));
+// "Peki ya gökyüzündeki o gölgeydi?" (198. deneme): "peki ya" ya yalın adla ya "-ysa" ile sorulur. "Neydi" zaten sorudur, "buydu" aşağıda "bu muydu" olur.
+const PEKI_YA = /(peki ya (?:[^\s?.!,]+ ){0,6}?)(?!(?:ne|bu|şu|o|b?öyle|doğru)yd)([^\s?.!,]+?)yd([ıiuü])(?=["”’]?\?)/giu, KOSUL = { ı: "a", i: "e", u: "a", ü: "e" };
+const pekiYa = (soz) => soz.replace(PEKI_YA, (_, once, son, u) => (/ (?:o|bu|şu) $/iu.test(once) ? `${once}${son}` : `${once}${son}ys${KOSUL[u.toLocaleLowerCase("tr")]}`));
+const sozYazimi = (soz) => UNLU_DUSEN.reduce((x, [r, k]) => x.replace(r, `$1${k}`), pekiYa(sozuBitir(soz)).replace(CIFT_SORU, "$1")).replace(/[^.!?…]+\?["”’]?(?=\s|$)/gu, (c) => (sahteSoru(c) ? c.replace(BUYDU, (_, a, b, d, e) => (a ? `${a} mu${b}` : `${d} mi${e}`)) : c));
 // Sahnenin sözü birden çok cümle olabilir: "Neden mi? Çünkü fırtına yaklaşıyordu!" sözünde yalnız kendisi soru olan cümle işaret alır.
 const soruIsaretle = (soz) =>
   soz.replace(/[^.!?…]+[.!?…]+["”’]?(?=\s|$)/gu, (c) => (isaretsizSoru(c) ? c.replace(/[.!…]+(["”’]?)$/, "?$1") : c));
@@ -3365,7 +3370,7 @@ const cocukTarifi = (tarif, kahraman) => {
 // Model kahramanın kim olduğunu hikâyeden okur ama tarifi kalıptan yazar ("A man in his late 30s"): cinsi ya da yaşı belliyse istekte baştan söylenir.
 // Kahramanı hayvan olan gerçek olay: hikâye onu yapan ya da izleyen insanlara kaymaz.
 const basrolHikaye = (olay) => { const x = gercekHayvani(olay); return x ? `Bu filmin kahramanı: ${x.tr}. "kahraman" alanına yalnız o yazılır, her olayın öznesi odur ve her olayda bedeniyle görünür; insanlar ancak onun yanında geçer.\n` : ""; };
-const basrolGoruntu = (olay) => { const x = gercekHayvani(olay); return x ? `"karakter" filmin kahramanı olan hayvanın tarifidir, "A ... ${x.en} ..." diye başlar, insan tarifi yazılmaz; insan varsa "ikinci" alanındadır. Her prompt'un ilk cümlesinde ${x.en} kendi işini yapar.\n` : ""; };
+const basrolGoruntu = (olay) => { const x = gercekHayvani(olay); return x ? `"karakter" filmin kahramanı olan hayvanın tarifidir, "A ... ${x.en} ..." diye başlar, giysisi yoktur, insan tarifi yazılmaz; insan varsa "ikinci" alanındadır. Her prompt'un ilk cümlesinde ${x.en} kendi işini yapar.\n` : ""; };
 const kimlikSatiri = (kahraman) => {
   const k = heroKim(kahraman);
   if (!k || (!k.cins && !k.yas && !k.yil)) return "";
@@ -3556,6 +3561,7 @@ const ozlusuz = (x) => x.replace(OZDEYIS, "");
 /** istek: yalnız bir sahnesi değişen işte Mert'in yazdığı istek. */
 function paketDogrula(ham0, sahneSayisi, secilenStil, konu = "", istek = "") {
   const istenen = `${konu} ${istek}`.toLocaleLowerCase("tr");
+  ham0 = cumleliYaz(ham0);
   const sade = secilenStil?.karakter ? ingilizceSade(ham0) : iklimeUydur(ingilizceSade(ham0), istenen);
   // Yazarın metni bu sırayla temizlenir; ad en başta zamire döner, çünkü sonraki kurallar "He", "She" ile başlayan cümleyi arar.
   const temiz = [ipucuKalir, tekHayvanAdi, esyaDurusu, yanOzelAdi, isiKarisan, degisenHal, adiylaAnilan, tekElden, bosunaIceri, direksiyonda, duzgunTarif, sayiliCogul, dusmusHali, yatanYer, esyaninAdi, dinenHava, yansiyanIsik, verilenParca, hayvaninAdi, hayvanEsyasi, ipliksiz, kamerasiz, yonsuzDuran, yasliAdam, yananLamba, elindekiNesne, buharsizNefes, kameraYaz, ...ANLASILIR];
@@ -3626,7 +3632,7 @@ function paketDogrula(ham0, sahneSayisi, secilenStil, konu = "", istek = "") {
     // Model ara planı sahne promptunun sonuna da yazabiliyor: sahne iki ayrı çekim gibi çizilir.
     .map((x) => ({ ...x, prompt: cumlele(x.prompt).filter((c, i) => !i || !(/\bmacro insert shot\b/i.test(c) || (c.length > 20 && x.ara.includes(c.replace(/[.!?\s]+$/, ""))))).join(" ") }))
     .map((x) => ({ ...x, ara: gercekHiz(x.ara, konu), prompt: golgesiz(yorumsuz(yerinesiz(gercekHiz(x.prompt, konu))), `${konu} ${x.seslendirme}`) }))
-    .map((x) => ({ ...x, prompt: tekOlcek(kameraHizi(cekimiNetle(hayvan ? uzaktanTutsun(belsiz(uzuvsuz(biyiksiz(soyunan && !p?.ikinci?.ad ? giysisiz(x.prompt, tarif) : x.prompt, tarif)))) : x.prompt))) }))
+    .map((x) => ({ ...x, prompt: tekOlcek(kameraHizi(cekimiNetle(hayvan ? uzaktanTutsun(belsiz(uzuvsuz(biyiksiz(soyunan && ![p?.ikinci, p?.ucuncu].some((k) => k?.ad && !hayvanMi(tekSatir(k.tarif))) ? giysisiz(x.prompt, tarif) : x.prompt, tarif)))) : x.prompt))) }))
     .map((x) => ({ ...x, yer: x.yer && tekVakit(x.yer, vakit), ara: x.ara && tekVakit(x.ara, vakit), prompt: tekVakit(cumleAt(vakitSil(vakit === "gunduz" ? x.prompt.replace(LAMBA_BASI, (_, bas, kim) => bas + kim[0].toUpperCase() + kim.slice(1)) : x.prompt, vakit), vakitsiz), vakit) }))
     .map((x) => (kapaliGunduz && x.prompt ? { ...x, prompt: gunessizSahne(x.prompt) } : x))
     .map((x) => sokakKoridoru(x, duzDunya))
@@ -3781,6 +3787,8 @@ function paketDogrula(ham0, sahneSayisi, secilenStil, konu = "", istek = "") {
   if (gizli) kusurlar.push(`hikâyedeki hayvan (${gizli}) hiçbir sahnede görünmüyor; gölge, iz ya da "creature" değil, "${gizli}" diye görünür işiyle yazılsın`);
   const yakini = !konusanlar && !SECIMLI.test(konu) && !DIZI_BOLUMU.test(konu) && anilmayanYakin(konu, gorunen);
   if (yakini) kusurlar.push(`konudaki kişi (${yakini}) hiçbir sahnede görünmüyor; "${cikan.includes("ikinci") ? "ucuncu" : "ikinci"}" alanında tarif edilsin, en az iki sahnede görünür işiyle geçsin`);
+  const madde = istek ? null : yapilanMadde(p.sahneler.slice(0, sahneSayisi));
+  if (madde) kusurlar.push(`${madde.no}. sahnenin olayında bir şey ${madde.ad} yapılıyor ama karede yok; prompt'un ilk cümlesi onu yapılırken ya da bitmiş hâliyle, "${madde.en}" sözüyle göstersin`);
   const tasit = !istek && !SECIMLI.test(konu) && !DIZI_BOLUMU.test(konu) && eksikTasit(konu, sahneler.map((x) => x.seslendirme), [gorunen, karakter, dunya, ...yerler, tekSatir(p?.nesne?.ad), tekSatir(p?.nesne?.tarif)].join(" "));
   if (tasit) kusurlar.push(`sözlerin anlattığı "${tasit[0]}" görüntüde hiç yok; dunya alanında yeri, rengi ve malzemesiyle ("${tasit[1]}") yazılsın, en az bir sahnede olayın içinde görünsün`);
   const cift = !yakini && !istek && !p?.emir && !konusanlar && !SECIMLI.test(konu) && !DIZI_BOLUMU.test(konu) && eksikCift(konu, p?.kurgu?.kahraman, karakter, cikan.map((k) => tekSatir(p[k].tarif)), cekim);
@@ -4204,7 +4212,7 @@ const basamakIstegi = (n, konu) => {
 // "Deprem oluyor", "iki adam dövüşüyor": kim, nerede, ne uğruna yazmıyor. Yazar boşluğu soyut sözle dolduruyordu ("kaderleri değişecek"); eksik olanı somut şeylerle tamamlasın.
 const kisaKonu = (konu, emir) =>
   (emir ? emir.yer || emir.olaylar.length > 1 : kelimeSay(konu) > 6) ? "" :
-    "Konu kısa yazılmış: yazılan iş, kişi ve sayı aynen kalır, eksiğini sen somut şeylerle tamamla: kahramanın yaşı ve mesleği, belirli tek bir yer ve vakit, uğruna çabaladığı gözle görülen bir eşya ya da canlı. Kişi numarayla değil işiyle anılır (\"birinci adam\" değil \"yaşlı demirci\"). Bunlar kurguda ve olaylarda geçer.\n";
+    `Konu kısa yazılmış: ${gizliKisi(konu) ? "yazılan olay" : "yazılan iş, kişi ve sayı"} aynen kalır, ` + "eksiğini sen somut şeylerle tamamla: kahramanın yaşı ve mesleği, belirli tek bir yer ve vakit, uğruna çabaladığı gözle görülen bir eşya ya da canlı. Kişi numarayla değil işiyle anılır (\"birinci adam\" değil \"yaşlı demirci\"). Bunlar kurguda ve olaylarda geçer.\n";
 // Uzun iş emrinde istek Groq'un dakikasına sığmaz: işin yapılışı o zaman yazılmaz, emir zaten ayrıntılıdır.
 const KISA_EMIR = 900, ISTEK_PAYI = 1700;
 // Yaşayan birinin yüzüyle yapılan video onu yapmadığı bir şeyi yapmış gösterir; elle yazılan konuda adı geçebilir.
@@ -4218,30 +4226,30 @@ function hikayeIstegi(konu, stil, ayar, gecmis = [], ders = "") {
   const gercek = emir ? null : gercekOlay(konu);
   // Konuşmalı videoda yalnız kişi, olay, söz ve açılış kuralları değişir.
   const diyalog = konusurMu(ayar, tarzAnahtari(stil)) ? sozTuru(n, sozSiniri("konusma", n), { dizi: DIZI_BOLUMU.test(konu), secimli: SECIMLI.test(konu) }) : null;
-  const uc = !diyalog && ucKisili(konu, { emir }), yontem = gercek ? "" : yontemBilgisi(konu); // gerçek olayın görünüşü yalnız görüntü yazarına gider: hikâye beş bilgiden başkasını anlatmaz
+  const uc = !diyalog && ucKisili(konu, { emir }), soru = gercek ? null : ((x) => (doga && !x?.cevap ? null : x))(soruFilmi(konu, emir)), yontem = gercek || soru?.cevap ? "" : yontemBilgisi(konu); // gerçek olayın görünüşü yalnız görüntü yazarına gider: hikâye beş bilgiden başkasını anlatmaz
   return (
-    (n > 1 ? ((x) => (gercek || emir?.son || emir?.olaylar.length ? adaysizOrnek(x) : x))(diyalog ? ornekDiyalog(ton) : ornekHikaye(ton, tarzAnahtari(stil))) : "") +
+    (n > 1 ? ((x) => (gercek || soru || emir?.son || emir?.olaylar.length ? adaysizOrnek(x) : x))(diyalog ? ornekDiyalog(ton) : ornekHikaye(ton, tarzAnahtari(stil))) : "") +
     `Şimdi SENİN konun: "${konu}"\n` +
     (emir ? emirMetni(emir) : "") +
     (yontem && !(emir && emirMetni(emir).length > KISA_EMIR) ? `Konudaki iş buysa gerçekte böyle yapılır, olaylar ve sözler buna uyar; konu başka bir işi anlatıyorsa bu satırı yok say: ${yontem}\n` : "") +
     (emir ? "" : bilinenler(konu)) +
-    (gercek ? basrolHikaye(gercek) : cagSatiri(konu) + kisaKonu(konu, emir)) +
+    (gercek ? basrolHikaye(gercek) : soru ? soruSatiri(soru, doga) : cagSatiri(konu) + kisaKonu(konu, emir)) +
     (stil
       ? `Tarz: ${stil.ad} (${stil.yon})\n${stil.karakter ? `Kahraman sabit: ${stil.karakter}\n` : ""}`
       : "Tarz: konuya, duyguya ve kullanıcının istediği görünüme en uygun olanı sen seç:\n" + Object.entries(OTO_TARZLAR).filter(([k, t]) => t && !t.malzeme && (!diyalog || konusurMu(ayar, k))).map(([k, t]) => `- "${k}": ${t.yon}`).join("\n") + "\n" + (diyalog ? "" : gorunumAnahtarlari)) +
     bicimSatiri(ayar) +
-    (diyalog?.kisiler || "Konudaki kahraman, yanındaki kişi ya da hayvan, yer, olay ve olayın nedeni (koku, ses, ısı) aynen kalır, hepsi olaylarda görünür; başkasıyla değiştirme, konuda olmayan ikinci bir kahraman uydurma. ") + "Başlık, sözler ve anlatıcı aynı duyguyu taşısın.\n\n" +
+    (diyalog?.kisiler || (gizliKisi(konu) ? "Konudaki yer, olay ve olayın nedeni aynen kalır ve olaylarda görünür; kahraman konuda adı geçen kişi değil, ona tanık olandır, işi ve yaşı bellidir. " : "Konudaki kahraman, yanındaki kişi ya da hayvan, yer, olay ve olayın nedeni (koku, ses, ısı) aynen kalır, hepsi olaylarda görünür; başkasıyla değiştirme, konuda olmayan ikinci bir kahraman uydurma. ")) + "Başlık, sözler ve anlatıcı aynı duyguyu taşısın.\n\n" +
     tekrarUyarisi(gecmis) +
     ders +
     "Önce \"kurgu\"da hikâyeyi çöz, bütün metinleri ondan yaz. JSON alanları, bu sırayla:\n" +
     (stil ? "" : '"tarz": yukarıdaki tarz anahtarlarından biri.\n') +
-    '"kurgu": hikâye SONDAN başa kurulur; her alan en çok 12 kelimelik tek Türkçe cümle, sıra değişmez: {"kahraman": konudaki kahraman ve ' + (uc ? "öteki iki kişi ya da hayvan" : "varsa yanındaki kişi") + ', konudaki adlarıyla, "amac": kahramanın hemen şimdi istediği somut şey, "engel": yolunu kesen, gözle görülen ve her sahnede büyüyen şey, ' + (emir?.son ? EMIR_FINALI : gercek ? GERCEK_FINALI : doga ? DOGA_BILGISI : emir?.olaylar.length ? EMIR_ACIK_FINAL : FINAL_ADAYLARI) + '"ipucu": o gerçeğin ilk sahnede göz önünde duran ama sıradan sanılan görünür izi; üç adım öteden seçilen sade bir eşya, giysi ya da canlı (oyma, desen, yazı, küçük işaret değil), "yanilgi": ipucunu gören izleyicinin yanlış sanacağı şey, "soru": bu yüzden aklına takılan, cevabı final olan TEK soru, "bedel": kahraman başaramazsa kaybedeceği somut şey veya canlı, "donus": ' + (emir || gercek || doga ? "her şeyi tersine çeviren, birinin yaptığı ya da bir nesnenin başına gelen görünür olay" : "kahramanın bile bile yaptığı ve her şeyi tersine çeviren görünür iş") + '}. ' +
-    (emir?.son ? EMIR_SONU : gercek ? GERCEK_SONU : doga ? DOGA_DONUSU : emir?.olaylar.length ? EMIR_ACIK_SON : FINAL_DONUSLERI) +
+    '"kurgu": hikâye SONDAN başa kurulur; her alan en çok 12 kelimelik tek Türkçe cümle, sıra değişmez: {"kahraman": ' + (gizliKisi(konu) ? "olaya tanık olan kişi ya da hayvan" : "konudaki kahraman") + ' ve ' + (uc ? "öteki iki kişi ya da hayvan" : "varsa yanındaki kişi") + ', konudaki adlarıyla, "amac": kahramanın hemen şimdi istediği somut şey, "engel": yolunu kesen, gözle görülen ve her sahnede büyüyen şey, ' + (emir?.son ? EMIR_FINALI : gercek ? GERCEK_FINALI : soru ? SORU_FINALI : doga ? DOGA_BILGISI : emir?.olaylar.length ? EMIR_ACIK_FINAL : FINAL_ADAYLARI) + '"ipucu": o gerçeğin ilk sahnede göz önünde duran ama sıradan sanılan görünür izi; üç adım öteden seçilen sade bir eşya, giysi ya da canlı (oyma, desen, yazı, küçük işaret değil), "yanilgi": ipucunu gören izleyicinin yanlış sanacağı şey, "soru": bu yüzden aklına takılan, cevabı final olan TEK soru, "bedel": kahraman başaramazsa kaybedeceği somut şey veya canlı, "donus": ' + (emir || gercek || doga || soru ? "her şeyi tersine çeviren, birinin yaptığı ya da bir nesnenin başına gelen görünür olay" : "kahramanın bile bile yaptığı ve her şeyi tersine çeviren görünür iş") + '}. ' +
+    (emir?.son ? EMIR_SONU : gercek ? GERCEK_SONU : soru ? SORU_SONU : doga ? DOGA_DONUSU : emir?.olaylar.length ? EMIR_ACIK_SON : FINAL_DONUSLERI) +
     (/^(?:mitoloji|fantastik|anime|bilimkurgu|fener)$/.test(tarzAnahtari(stil)) || (!doga && !gercek && cizgiDunyasi(tarzAnahtari(stil))) ? GERCEK_YARATIK : "") +
     (cizgiDunyasi(tarzAnahtari(stil)) && !emir && !gercek ? CIZGI_DUNYASI : "") +
-    `Son sahneye kadar final gizlidir${gercek ? "" : ": önceki sözler yanılgıyı doğruymuş gibi anlatır"}; başlık, kapak, açıklama ve ilk yorum finalin sözcüklerini kullanmaz.\n` +
+    `Son sahneye kadar final gizlidir${gercek || soru ? "" : ": önceki sözler yanılgıyı doğruymuş gibi anlatır"}; başlık, kapak, açıklama ve ilk yorum finalin sözcüklerini kullanmaz.\n` +
     "Konu insan hikâyesi değilse (doğa, süreç, nesne) amaç ve engel o sürecin kendisidir: avını yakalamak, fırtınaya dayanmak, parçanın yerine oturması. Sakin konuda da bir olay ve ilerleme bulunsun; bilgi uydurma.\n" +
-    (diyalog ? "" : emir?.olaylar.length > 1 && n > 1 ? emirBasamak(emir, n) : gercek && n > 1 ? gercekBasamak(n, gercek) : basamakIstegi(n, konu)) +
+    (diyalog ? "" : emir?.olaylar.length > 1 && n > 1 ? emirBasamak(emir, n) : gercek && n > 1 ? gercekBasamak(n, gercek) : soru && n > 2 ? soruBasamak(n, soru) : basamakIstegi(n, konu)) +
     (diyalog
       ? diyalog.acilis
       : n > 1
@@ -4300,7 +4308,7 @@ function goruntuIstegi(konu, hikaye, stil, ayar) {
   // "İzleyici sandığın içinde korkunç bir canavar olduğunu sanır", "hastanede bir hayalet var mı?": seyircinin yanlış sandığı şey filmde yoktur, görüntü yazarı onu çizmesin.
   const { yanilgi, soru, ...kurgu } = hikaye.kurgu || {};
   // Kahramanın kimliği, işin karede duruşu: elle yazılan konu bunları hiç almıyordu. Uzun iş emrinde istek sığmaz, emir zaten ayrıntılıdır.
-  const bilgi = hikaye.sahneler.some((x) => konusanMi(x.konusan)) ? "" : kimlikSatiri(hikaye.kurgu?.kahraman) + ciftSatiri(hikaye.kurgu?.kahraman) + surusSatiri(konu, hikaye.sahneler.map((x) => x.olay || "")) + (yontemBilgisi(konu) ? `Konudaki iş buysa karede böyle durur, prompt'lar buna uyar; konu başka bir işi anlatıyorsa bu satırı yok say: ${yontemBilgisi(konu)}\n` : "") + anlasilirSatiri(konu, hikaye.sahneler.map((x) => x.olay || "")) + ipucuSatiri(hikaye.kurgu?.ipucu, hikaye.sahneler.map(gorulenOlay));
+  const bilgi = hikaye.sahneler.some((x) => konusanMi(x.konusan)) ? "" : kimlikSatiri(hikaye.kurgu?.kahraman) + ciftSatiri(hikaye.kurgu?.kahraman) + surusSatiri(konu, hikaye.sahneler.map((x) => x.olay || "")) + (soruGorunumu(soruFilmi(konu, ayar.emir)) || (yontemBilgisi(konu) ? `Konudaki iş buysa karede böyle durur, prompt'lar buna uyar; konu başka bir işi anlatıyorsa bu satırı yok say: ${yontemBilgisi(konu)}\n` : "")) + anlasilirSatiri(konu, hikaye.sahneler.map((x) => x.olay || "")) + ipucuSatiri(hikaye.kurgu?.ipucu, hikaye.sahneler.map(gorulenOlay));
   const isBilgisi = ayar.emir && emirGoruntu(ayar.emir).length + bilgi.length > ISTEK_PAYI ? "" : bilgi;
   return (
     `Konu: "${konu}"\n${ayar.emir ? emirGoruntu(ayar.emir) : ""}Hikâye:\n${JSON.stringify({ kurgu, sahneler: hikaye.sahneler })}\n\n` +
@@ -4312,6 +4320,7 @@ function goruntuIstegi(konu, hikaye, stil, ayar) {
       : "") +
     gorunumKurali(stil) +
     (yazilanOlay(konu) ? gercekGorunum(yazilanOlay(konu)) + basrolGoruntu(yazilanOlay(konu)) : cagGorunumu(konu)) +
+    yerGorunumu(konu) +
     (ayar.emir ? UNLU_YOK : "") +
     hayvanSatiri(ayar.emir ? konu : `${konu}. ${tekSatir(hikaye.kurgu?.kahraman)}`, uc) +
     isBilgisi +
@@ -4364,7 +4373,7 @@ function acilisSec(soz, adaylar, ton, n, kurgu, konu, eskiler = [], otekiler = [
 
 // Birinci turun yanıtı ikinciye verilecek kadar tam mı? Sahne sayısı fazlaysa kırpılır.
 function hikayeDogrula(p, n, konu = "", gecmis = [], ayar = {}) {
-  p = cagaUygunHikaye(konanBalon(inmisUcak(kayanGemi(p))), konu);
+  p = cagaUygunHikaye(rayinYaninda(bindigiyleGiden(konanBalon(inmisUcak(kayanGemi(nazikDokunanHikaye(p))))), konu), konu);
   const diyalog = konusurMu(ayar, tekSatir(p?.tarz).toLowerCase());
   // Etkileşimli bölümün son sözünü bot yazar, onu anlatıcı okur (etkilesim.js).
   const konusan = (x, i) => (diyalog ? { konusan: i === n - 1 && SECIMLI.test(konu) ? "anlatici" : konusanAdi(x?.konusan) || "anlatici" } : {});
@@ -4475,11 +4484,11 @@ const konununAraci = (konu, hikaye) => {
 };
 async function hikayeOku(env, konu, hikaye, tarz, iz, butce) {
   const n = hikaye.sahneler.length;
-  const gercek = gercekOlay(konu), dogrusu = gercek ? "" : yontemBilgisi(konu);
+  const gercek = gercekOlay(konu), soru = gercek ? null : soruBilgisi(konu), dogrusu = gercek || soru?.cevap ? "" : yontemBilgisi(konu);
   const x = await groqJson(
     env,
     "Sen acımasız bir senaryo editörüsün. SADECE geçerli JSON döndür.",
-    `Konu: "${konu}"\n${dogrusu ? `Konudaki iş buysa gerçekte böyle yapılır ve tersini gösteren sahne "olmaz" sayılır; konu başka bir işi anlatıyorsa bu satırı yok say: ${dogrusu}\n` : ""}${n * PARCA_SN} saniyelik kısa film:\n${hikaye.sahneler.map((x, i) => `${i + 1}. Görüntü: ${x.olay}\n   Söz: ${x.seslendirme}`).join("\n")}\n\n` +
+    `Konu: "${konu}"\n${soruHakemi(soru)}${dogrusu ? `Konudaki iş buysa gerçekte böyle yapılır ve tersini gösteren sahne "olmaz" sayılır; konu başka bir işi anlatıyorsa bu satırı yok say: ${dogrusu}\n` : ""}${n * PARCA_SN} saniyelik kısa film:\n${hikaye.sahneler.map((x, i) => `${i + 1}. Görüntü: ${x.olay}\n   Söz: ${x.seslendirme}`).join("\n")}\n\n` +
       "Bunu telefonda ilk kez gören biri gibi sırayla izle, sonra soruları cevapla. Konunun kendisi (kahramanı, eşyası, yeri, işi) ve anlatıcı sesi kusur değildir.\n" +
       '"istek": kahramanın konuda istediği şey, en çok 8 kelime.\n' +
       '"sonuc": son sahnede o istek ne durumda: elde ettiyse "oldu"; başka bir şey için bile bile vazgeçtiyse ve nedeni anlaşılıyorsa "vazgeçti"; film onu unuttuysa "boşta".\n' +
@@ -4507,6 +4516,10 @@ async function hikayeOku(env, konu, hikaye, tarz, iz, butce) {
   if (basrolsuz.length && !dolu("eksik")) x.eksik = `filmin kahramanı ${basrol.tr}, ${basrolsuz.join(". ve ")}. olayda hiç görünmüyor: her olayın öznesi odur, insanlar ancak yanında geçer.`;
   const ucus = DIZI_BOLUMU.test(konu) || SECIMLI.test(konu) ? "" : gorunmeyenUcus(`${konu} ${gercek ? gercek.olgular.join(". ") : ""}`, hikaye.sahneler);
   if (ucus && !dolu("eksik")) x.eksik = `konu bir uçuşu anlatıyor ama ${ucus} hiçbir olayda havada değil: bir olayda ${ucus} yerden kesilmiş, gökyüzünde uçarken bütünüyle görünür.`;
+  const gizli = gizliGorunen(konu, hikaye);
+  if (gizli) x.olmaz = `${gizli} ${gizliKisi(konu).encok ? "Atatürk filmin kahramanı gibi gösteriliyor: kahraman onu gören ya da bekleyen sıradan biridir (asker, köylü, çocuk), kendisi en çok bir olayda, uzakta ve sırtı dönük görünür" : "kutsal kişi görünüyor: o hiçbir olayda görünmez ve konuşmaz, onun yaptığı işi (asasını vurmak, denizi yarmak) başka biri de yapmaz; tanık olan sıradan kişi ya da hayvan yalnız olanı görür ve yaşar: sular kendiliğinden açılır, o kuruyan yoldan geçer"}.`;
+  const yakistirma = yakistirilanSoz(konu, [...hikaye.sahneler.map((s) => s.seslendirme), hikaye.kurgu?.final, hikaye.aciklama]);
+  if (yakistirma && !dolu("olmaz")) x.olmaz = `"${yakistirma}" O kişinin söylemediği bir söz ona yakıştırılıyor: söz ne dediğini, ne vaat ettiğini söylemez; onu bekleyenin ne yaptığını ve ne duyduğunu söyler.`;
   const cagDisi = cagDisiSoz(konu, hikaye.sahneler.flatMap((s) => [tekSatir(s.olay), tekSatir(s.seslendirme)]));
   if (cagDisi && !dolu("olmaz")) x.olmaz = `"${cagDisi}" bu çağda henüz yoktur: onun yerine o günün insanının gerçekten kullandığı şey yazılır.`;
   // "Kükürt, tenceredeki şifalı karışımı kaynatmak için tek çareydi": dört hikâyeyi okuyan hakem de kusur bulmadı. Konuyu Mert öyle yazdıysa kalır.
@@ -4534,6 +4547,8 @@ async function hikayeOku(env, konu, hikaye, tarz, iz, butce) {
   if (arabada && !dolu("olmaz")) x.olmaz = `"${arabada}" Hızla kaçan, kayan araba içindeki çocuğu korumaz, tehlikeye atar: arabada yalnız sürücü vardır, acelesinin nedeni yolun sonunda bekleyen, gözle görülen bir şeydir.`;
   const kacan = gercek ? "" : kacanaDogru(konu, [...hikaye.sahneler.flatMap((s) => [s.seslendirme, s.olay]), hikaye.baslik, hikaye.aciklama, hikaye.kurgu?.soru]);
   if (kacan && !dolu("olmaz")) x.olmaz = `"${kacan}" Kovalanan, kovalayandan kaçar, ona doğru koşmaz ve peşinden gitmez: söz kimin kimden kaçtığını doğru söyler, merak kaçanın elindeki şeyden ya da neden durduğundan gelir.`;
+  const dusen = gercek || DIZI_BOLUMU.test(konu) || SECIMLI.test(konu) ? "" : duserekBiten(konu, hikaye.sahneler);
+  if (dusen && !dolu("olmaz")) x.olmaz = `"${dusen}" Film kahraman düşerken bitiyor, ona ne olduğu görünmüyor: son olayda araç yere inmiştir, kahraman yanında ayakta durur ve sonucu gösterir.`;
   const bos = gercek ? "" : bosCikan(konu, [hikaye.kurgu?.final, hikaye.sahneler.at(-1)?.seslendirme]);
   if (bos && !dolu("olmaz")) x.olmaz = `"${bos}" Yol gösterilen ya da kurtarılan taşıt boş çıkarsa kahramanın işi boşa gider: içinde biri vardır, sürpriz onun kim olduğudur.`;
   const catlak = gercek ? "" : catlaktakiCanli(konu, [hikaye.kurgu?.final, hikaye.sahneler.at(-1)?.seslendirme, hikaye.sahneler.at(-1)?.olay]);
@@ -4688,9 +4703,18 @@ async function uretimPaketi(env, konu, tarz, ayar, butce = AI_BUTCE_MS, iz = [])
   hazirPaketler.delete(konu); // "Yeniden Yaz" aynı konuyu gerçekten yeniden yazdırır
   if (hazir?.imza === hazirImza(ayar)) return merakEkle(env, konu, ayar, hazir.paket, butce);
   if (env.YAZIM_NOTU) butce = Math.max(butce, SENARYO_SABIR_MS);
+  // Telifli kahraman ve yaşayan ünlü: aynı işi yapan özgün biri çizilir ve anlatılır (taninan.js).
+  // "cocuk ucurtma ucuruyo": harfleri tamamlanır, yoksa konuyu tanıyan kurallar susar (yazim.js).
+  konu = ozgunAd(duzgunYaz(konu));
+  if (ayar.istek) ayar = { ...ayar, istek: ozgunAd(duzgunYaz(ayar.istek, false)), ...(ayar.baglam ? { baglam: ozgunAd(duzgunYaz(ayar.baglam, false)) } : {}) };
   // Yaşanmış olayda kişilere söz yazmak uydurmak olur: anlatıcı anlatır.
-  // "İstanbul'un fethi" yazdıysa iş emri çıkarılmaz: olay bellidir, yalnız bilinenler anlatılır. Yanına kendi ayrıntısını yazdıysa hikâye onundur.
-  if (ayar.istek && taninanOlay(ayar.istek)) {
+  // "İstanbul'un fethi" ya da "gökyüzü neden mavi" yazdıysa iş emri çıkarılmaz: olay bellidir, yalnız bilinenler anlatılır. Yanına kendi ayrıntısını yazdıysa hikâye onundur.
+  // "Haçiko", "penisilini kim buldu": olayın kendi konu cümlesiyle anlatılır (taninan.js).
+  const bilinen = olayKonusu(ayar.istek || konu);
+  if (bilinen) {
+    konu = bilinen;
+    ayar = { ...ayar, istek: undefined };
+  } else if (ayar.istek && (taninanOlay(ayar.istek) || yalnizSoru(ayar.istek))) {
     konu = ayar.istek;
     ayar = { ...ayar, istek: undefined };
   }
@@ -4704,7 +4728,7 @@ async function uretimPaketi(env, konu, tarz, ayar, butce = AI_BUTCE_MS, iz = [])
   // Konuyu Mert yazdıysa (ayar.istek) önce onun yazısından iş emri çıkarılır: olaylar, son ve ayrıntılar onundur. Dizi ve etkileşimli bölümün
   // konusu kendi planından gelir.
   const bolum = DIZI_BOLUMU.test(konu) || SECIMLI.test(konu);
-  const emir = sabirli && ayar.istek && !bolum ? olaydanOzet(kendiSozu(await istekCoz(sor, ayar.istek, ayar.baglam ?? konu, { iz, butce: SABIR_MS + 1000, modeller: [CF_GEMMA, "openai/gpt-oss-120b"] }), ayar.istek)) : null;
+  const emir = sabirli && ayar.istek && !bolum ? tanikli(olaydanOzet(kendiSozu(await istekCoz(sor, ayar.istek, ayar.baglam ?? konu, { iz, butce: SABIR_MS + 1000, modeller: [CF_GEMMA, "openai/gpt-oss-120b"] }), ayar.istek)), ayar.istek) : null;
   if (emir) {
     // Süreyi Mert söylemediyse anlattığı olaylar sığacak kadar uzar.
     const sahne = ayar.sureSerbest ? sigacakSahne(emir, ayar.sahne) : ayar.sahne;
@@ -4803,6 +4827,7 @@ async function uretimPaketi(env, konu, tarz, ayar, butce = AI_BUTCE_MS, iz = [])
   // Son okuma tek anlatıcının metni içindir: karşılıklı konuşmada cevaplar bilerek yarım ve kesiktir.
   if (sabirli && !son.konusanlar) son = await sonOkuma(env, konu, son, bitis - Date.now(), iz, hikaye.kurgu, gecmis, emir);
   son = await kapakYaz(env, konu, son, bitis - Date.now(), iz, hikaye.kurgu, gecmis);
+  son = { ...son, baslik: (!emir && !gercek && soruBasligi(konu)) || basligiUydur(son.baslik, son.sahneler.map((x) => x.seslendirme)) };
   // AI düzeltmeye yetişemezse soru olmayan cümle yine de soru tonuyla okunmasın.
   const sonluk = (soz, i, d) => (i && i >= d.length - finalPayi(konu) ? aslindasiz(soz, sesSiniri(sesTonu(son), i, d.length)) : soz);
   // Söz turları yaşanmış olayı bozduysa sahne yine kendi bilgisini söyler; bilgisi olmayan ara sahneye sayı ya da konuşma katıldıysa yazarın sözü kalır.
