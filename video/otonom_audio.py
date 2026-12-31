@@ -583,7 +583,7 @@ def miks_yaz(satirlar, yer: Yerlesim, ruh: str, sahne_kesmeleri: list[float], ou
     """satirlar: [(no, wav, süre)]. Tam `yer.sure` uzunlukta, stereo, HEDEF_LUFS düzeyinde wav yazar; kullanılan müziği ve ortam sesini döndürür.
     parca_promptlari: 5 sn'lik parçaların promptları; sahnenin yerine uyan ortam sesi bunlardan seçilir.
     klipler: parça başına görüntü; yürüyen insanın adım sesleri görüntüyle aynı anda konur (otonom_ayak); çarpan kapı, düşen taş,
-    çatlayan duvar ve kırılan camın sesi de (otonom_olay). muzik_duzeyi: MUZIK_PAYI'ndaki ad; ortam ve olay sesleri ondan etkilenmez.
+    çatlayan duvar ve kırılan camın sesi de (otonom_olay). Anlatıcının söz ettiği ses cümlenin ardından duyulur (otonom_anlatilan). muzik_duzeyi: MUZIK_PAYI'ndaki ad; ortam ve olay sesleri ondan etkilenmez.
     basa_don: bitince kendiliğinden başa dönen Short. Müzik ve ortam sönmez, sonları başlarına bağlanır: dönüşte sessizlik duyulmaz.
     kendi_muzik: Mert'in yüklediği müzik dosyası; boşsa ya da açılamazsa kütüphane müziği çalar."""
     import muzik_kutuphanesi as mk
@@ -633,6 +633,16 @@ def miks_yaz(satirlar, yer: Yerlesim, ruh: str, sahne_kesmeleri: list[float], ou
         bilgi += f", olay sesi: {ozet}" if ozet else ""
     except Exception as exc:
         bilgi += f", olay sesi atlandı ({type(exc).__name__}: {str(exc)[:80]})"
+    try:
+        import otonom_anlatilan
+        import otonom_olay
+        anlatilan, ozet = otonom_anlatilan.plan(satirlar, yer.baslar, yer.tempo, yer.sure, list(parca_promptlari)) if parca_promptlari else ([], "")
+        if anlatilan:
+            mix = mix + otonom_olay.iz(ses, anlatilan, SR, mk.oku, otonom_anlatilan.DUZEY_DB)
+            olay = olay + anlatilan
+        bilgi += f", anlatılan ses: {ozet}" if ozet else ""
+    except Exception as exc:
+        bilgi += f", anlatılan ses atlandı ({type(exc).__name__}: {str(exc)[:80]})"
     # Söz sürerken geçiş sesi konmaz: hece hışırtının altında kalmasın (sesin kesmeden 0,3 sn öncesine kadarki başı duyulmayacak kadar kısık)
     # Kesmede eşya kırılıyorsa da konmaz: hışırtı kırılmayı örter
     sessiz = [k for k in (sahne_kesmeleri if nefes is None else sahne_kesmeleri[:-1])

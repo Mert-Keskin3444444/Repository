@@ -11,6 +11,7 @@ KOK = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(KOK / "video"), str(KOK / "video/runpod")]
 
 import muzik_kutuphanesi as mk  # noqa: E402
+import otonom_anlatilan  # noqa: E402
 import otonom_audio as oa  # noqa: E402
 import otonom_olay as olay  # noqa: E402
 
@@ -184,8 +185,8 @@ def test_kirilma_mikste_kesmenin_ustunde(tmp_path):
 
 def test_kayitlar():
     kat = olay._katalog()
-    assert {k["dosya"] for k in kat} == {f.name for f in olay.DIZIN.glob("*.opus")} and {k["tur"] for k in kat} == {*olay._OLAY, *olay._VURULAN, "seramik"}
-    assert sum(f.stat().st_size for f in olay.DIZIN.iterdir()) < 1.5e5
+    assert {k["dosya"] for k in kat} == {f.name for f in olay.DIZIN.glob("*.opus")} and {k["tur"] for k in kat} == {*olay._OLAY, *olay._VURULAN, "seramik", *otonom_anlatilan._KAYNAK, "yavru_kopek"}
+    assert sum(f.stat().st_size for f in olay.DIZIN.iterdir()) < 3.2e5
     for k in kat:
         assert k["lisans"] == "CC0-1.0" or k["yukleyen"] and "publicdomain" in k["beyan"]      # docs/ses_kutuphanesi.md
         x = mk.oku(str(olay.DIZIN / k["dosya"]))
@@ -193,6 +194,9 @@ def test_kayitlar():
         assert abs(20 * np.log10(en / olay.KAYIT_RMS)) < 1 and np.abs(x).max() < 0.95
         assert np.abs(x[:10]).max() < 0.03 and np.abs(x[-10:]).max() < 0.03                    # sessiz başlar ve biter
         for t in k["vurus"] if isinstance(k["vurus"], list) else [k["vurus"]]:
+            if k["tur"] in {*otonom_anlatilan._KAYNAK, "yavru_kopek"}:                                         # miyav ve cıvıltı yükselerek başlar
+                assert np.abs(x[int(t * SR):int((t + 0.3) * SR)]).max() > 0.3 * np.abs(x).max()
+                continue
             v = int(t * SR)
             assert np.abs(x[v:v + 4800]).max() > (0.4 if isinstance(k["vurus"], list) else 0.6) * np.abs(x).max()      # vuruş yazılan yerde
 
