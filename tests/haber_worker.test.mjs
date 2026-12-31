@@ -3,7 +3,7 @@ import "./ozelliksiz.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { haberSatiri, sonucuSoyle } from "../video/telegram/haber.js";
+import { haberSatiri, kalanHaberler, sonucuSoyle } from "../video/telegram/haber.js";
 
 const { default: worker } = await import("../video/telegram/cloudflare_worker.js");
 const YAYINDA = "✅ YAYINDA: Gizli Konu\nhttps://www.youtube.com/shorts/D-9gH8bfxiI\n⚠️ ilk yorum atılamadı (HTTP 403: gizli ayrıntı)\n📱 Short • 15 sn • 1080p60 • 24 dk sürdü • ~$1.77 • Kalan bakiye: $190.11";
@@ -11,10 +11,11 @@ const KUSUR = [{ kod: "yuz", sahne: [2] }];
 
 /** telegram(n), github(n): n. isteğe verilen yanıt; undefined olağan yanıttır, "kopuk" ağ hatasıdır. */
 function kur({ telegram = () => undefined, github = () => undefined, jeton = "gh", kv = {} } = {}) {
+  let yazma = 0;
   const store = new Map(Object.entries({ uret_kuyruk: [{ id: "a1", baslik: "Gizli Konu", deneme: true }], ...kv }).map(([k, v]) => [k, typeof v === "string" ? v : JSON.stringify(v)])), tg = [], haber = [];
   const env = {
     TELEGRAM_BOT_TOKEN: "T", TELEGRAM_USER_ID: "42", RUNPOD_API_KEY: "r", GITHUB_TOKEN: jeton,
-    CHAT_MEMORY: { get: async (k, o) => { const v = store.get(k) ?? null; return v && (o?.type || o) === "json" ? JSON.parse(v) : v; }, put: async (k, v) => void store.set(k, v), delete: async (k) => void store.delete(k) },
+    CHAT_MEMORY: { get: async (k, o) => { const v = store.get(k) ?? null; return v && (o?.type || o) === "json" ? JSON.parse(v) : v; }, put: async (k, v) => { yazma += k === "haber_kalan"; store.set(k, v); }, delete: async (k) => { yazma += k === "haber_kalan"; store.delete(k); } },
   };
   const yanitla = (y, olagan) => { if (y === "kopuk") throw new TypeError("fetch failed"); return y || olagan; };
   globalThis.fetch = async (url, init = {}) => {
@@ -25,7 +26,7 @@ function kur({ telegram = () => undefined, github = () => undefined, jeton = "gh
   };
   const bitti = (govde) => worker.fetch(new Request("https://w/kuyruk_api/done", { method: "POST", headers: { "x-mert-key": "r" }, body: JSON.stringify(govde) }), env, { waitUntil() {} });
   const o = { env, a: { GITHUB_REPO: "a/b", tgCall: async (_, metod, m) => (await fetch(`https://api.telegram.org/botT/${metod}`, { body: JSON.stringify(m) })).json().catch(() => ({})) } };
-  return { store, tg, haber, bitti, soyle: () => sonucuSoyle(o, { chat_id: "42", text: YAYINDA }), tur: () => worker.scheduled({}, env, { waitUntil() {} }), sonuclar: () => tg.filter((m) => m.text === YAYINDA).length };
+  return { store, tg, haber, bitti, kalan: () => kalanHaberler(o), yazma: () => yazma, soyle: () => sonucuSoyle(o, { chat_id: "42", text: YAYINDA }), tur: () => worker.scheduled({}, env, { waitUntil() {} }), sonuclar: () => tg.filter((m) => m.text === YAYINDA).length };
 }
 
 test("video yayınlanınca ekibe bir kez haber gider; konu, adres ve tutar yazılmaz", async () => {
@@ -86,4 +87,18 @@ test("gidemeyen ekip haberi de yinelenir; GitHub anahtarı yoksa bot aynı çal�
   const anahtarsiz = kur({ jeton: "" });
   await anahtarsiz.bitti({ id: "a1", message: YAYINDA });
   assert.deepEqual([anahtarsiz.haber.length, anahtarsiz.sonuclar(), anahtarsiz.store.has("haber_kalan")], [0, 1, false]);
+});
+
+test("kalıcı arıza KV'nin günlük yazma hakkını bitirmez: turda tek yazış, dört denemeden sonra bırakılır, 4xx hiç saklanmaz", async () => {
+  const b = kur({ github: () => new Response(null, { status: 502 }), kv: { haber_kalan: Array.from({ length: 10 }, (_, i) => ({ satir: `s${i}`, n: 1 })) } });
+  for (const [tur, gonderilen, yazilan] of [[1, 10, 1], [2, 20, 2], [3, 30, 3], [4, 30, 3], [5, 30, 3]]) {
+    await b.kalan();
+    assert.deepEqual([tur, b.haber.length, b.yazma()], [tur, gonderilen, yazilan]);
+  }
+  assert.ok(!b.store.has("haber_kalan"));
+  for (const status of [401, 403, 404, 422]) {
+    const r = kur({ github: () => new Response(null, { status }) });
+    await r.bitti({ id: "a1", message: YAYINDA });
+    assert.deepEqual([r.haber.length, r.yazma()], [1, 0]);
+  }
 });
