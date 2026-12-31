@@ -455,3 +455,10 @@ test("kamera cümlesinde aynı ölçek iki kez yazılmaz, farklı ölçek ve ba�
   assert.equal(t("He walks. Medium wide shot, the apprentice holds the torch, tracking shot, medium wide shot."), "He walks. Medium wide shot, the apprentice holds the torch, tracking shot.");
   for (const x of ["He walks. Medium wide shot, tracking shot, shallow depth of field.", "He walks. Wide shot, then a medium wide shot.", "He walks. Medium shot of the man, medium shot of the dog."]) assert.equal(t(x), x);
 });
+
+test("sokaktaki çukur uçurum diye yazılmaz; figür olarak boşluğa bakan, köprülü ve dağ yolu kalır", () => {
+  const f = (dunya, prompt) => { const y = boslukAdi(film(prompt, { dunya })); return `${y.dunya} | ${m(y)}`; };
+  assert.equal(f("The ancient stone street of a ruined city. The deep dark abyss lies on the left", "He heaves a beam toward the abyss."), "The ancient stone street of a ruined city. The deep dark pit lies on the left | He heaves a beam toward the pit.");
+  for (const [d, x] of [["A narrow street, a shop on the left", "He stares into the void."], ["A quiet office", "He stares into the abyss."]]) assert.equal(f(d, x), `${d} | ${x}`);
+  assert.match(f("A mountain road. The dark abyss lies on the left", "He runs beside the abyss."), /gorge/);
+});
