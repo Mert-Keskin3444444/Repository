@@ -77,7 +77,7 @@ test("üretim notlarından kesin kusurlar okunur, düzelen ve teknik olanlar ayr
   ]);
   assert.deepEqual(k, { gorunum: [5], fazla_kisi: [2], el: [5], donen: [1, 3], donuk: [4, 6] });
   assert.deepEqual(teknik, ["yazılı kapak üretilemedi", "yüz, hareket ve doku adımları bırakıldı, görüntü onlarsız yeniden büyütüldü"]);
-  assert.deepEqual(nottanKusur(undefined), { k: {}, teknik: [] });
+  assert.deepEqual(nottanKusur(undefined), { k: {}, teknik: [], kapanan: {}, karisik: {} });
 });
 
 test("video bitince kareler okunur, tek sessiz mesaj gelir, kareler saklanmaz; başka anahtarla gelen reddedilir", async () => {
