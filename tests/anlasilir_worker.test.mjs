@@ -1586,8 +1586,8 @@ test("seven ya da yoklayan el boğaza bastırmaz, boyna hafifçe konur (197. den
   assert.equal(o("Doktor elini atın boynuna sıkıca bastırarak nabzını sayar."), "Doktor elini atın boynuna hafifçe koyarak nabzını sayar.");
   for (const x of ["Usta mührü zarfın üstüne bastırır.", "Kadın elini yaraya bastırır.", "Kovboy atkısını boğazına sarar.", "Adam elini kalbine bastırır.", "Ekmek boğazına takılan adam öksürür."]) assert.equal(o(x), x);
   const e = (m) => nazikDokunan(kare(m)).sahneler[0].prompt;
-  assert.equal(e("She presses her fingers firmly against the grey cat's throat. The cat purrs."), "She gently rests her fingertips on the grey cat's neck. The cat purrs.");
-  assert.equal(e("He leans in, pressing his palm to its warm neck."), "He leans in, gently resting his palm on its neck.");
+  assert.equal(e("She presses her fingers firmly against the grey cat's throat. The cat purrs."), "She gently lays her fingertips on the grey cat's neck. The cat purrs.");
+  assert.equal(e("He leans in, pressing his palm to its warm neck."), "He leans in, gently laying his palm on its neck.");
   for (const x of ["He presses his hand against the cold window.", "He wraps the scarf around the boy's neck.", "She hangs the medal around the dog's neck.", "He presses his fingers against his own throat."]) assert.equal(e(x), x);
 });
 

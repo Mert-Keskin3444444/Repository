@@ -1510,7 +1510,7 @@ export const nazikDokunanHikaye = (p) => {
   const sahneler = p.sahneler.map((x) => { const y = typeof x?.olay === "string" ? duz(x.olay) : null; return y && y !== x.olay ? { ...x, olay: y } : x; });
   return sahneler.some((x, i) => x !== p.sahneler[i]) ? { ...p, sahneler } : p;
 };
-export const nazikDokunan = (p) => (dolu(p) ? her(p, (m) => m.replace(BOGAZA_ING, (_h, f, el, kim) => `${/ing$/i.test(f) ? "gently resting" : "gently rests"} ${el.replace(/fingers$/, "fingertips")} on ${kim} neck`)) : p);
+export const nazikDokunan = (p) => (dolu(p) ? her(p, (m) => m.replace(BOGAZA_ING, (_h, f, el, kim) => `${/ing$/i.test(f) ? "gently laying" : "gently lays"} ${el.replace(/fingers$/, "fingertips")} on ${kim} neck`)) : p);
 // "The grey cat's throat muscles ripple visibly under the skin" (197. deneme): kürklü hayvanda derinin altında oynayan kas çizdirir. Mırlayan kedi sakin durur.
 const KAS_DERI = /\b(?:throat|neck|facial|jaw|vocal|tiny)\s+(?:muscles?|tendons?|cords?)\s+(?:[\w-]+ly\s+)?(?:ripples?|bulges?|pulses?|pulsates?|vibrates?|twitch(?:es)?|contracts?|flutters?|quivers?|moves?|throbs?)\b/i;
 export const kasGorunmez = (p) => (dolu(p) ? her(p, (m) => { const c = cumleler(m), k = c.filter((z) => !(KAS_DERI.test(z) && !/^(?:He|She)\b/.test(z) && /\b(?:cat|dog|horse|kitten|puppy|animal|lion|its|fox|bird|frog|skin|fur)\b/i.test(z))); return k.length && k.length < c.length ? k.join(" ") : m; }) : p);
