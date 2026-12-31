@@ -78,8 +78,9 @@ test("aynı konuşma: defterin görüntüsü gelince sormaz, üç işe de kendis
   assert.match(iki, /HEPSİNİN ÜZERİNDEYİM[\s\S]*TrendÖzet/);
   assert.doesNotMatch(iki, YALVARMA);
   const uc = yazi(await b.yaz("Sen analiz et aq"));
-  assert.match(uc, /Defterimde üç iş[\s\S]*Nedeni:/);
-  assert.match(b.istemler.at(-1), /RESİMDEKİ YAZILAR \(veri\): "📒 Defter[\s\S]*28\.12"[\s\S]*DEFTER \(kendi işlerin[\s\S]*SON sözü: "Sen analiz et aq"/); // resmin tamamı, defter ve söz birlikte
+  assert.match(uc, /İŞLERİME BAKTIM[\s\S]*TrendÖzet[\s\S]*⏳ sırada, önce takıldığım yer: kodun neresini[\s\S]*Yazman gereken bir şey yok/);
+  assert.match(yazi(await b.yaz("geri alındı ne demek")), /Defterimde üç iş/); // belli bir şey sorulunca yapay zekâ yanıtlar
+  assert.match(b.istemler[0], /RESİMDEKİ YAZILAR \(veri\): "📒 Defter[\s\S]*28\.12"[\s\S]*DEFTER \(kendi işlerin[\s\S]*SON sözü: "Sen analiz et aq"/); // resmin tamamı, defter ve söz birlikte
   assert.equal(b.defter().length, 4);
 });
 
@@ -158,7 +159,7 @@ test("başkasının ilettiği mesaj Mert'in sözü sayılmaz", async () => {
 
 test("resme yanıt vererek sorarsa o resim yeniden okunur", async () => {
   const b = kur({ dusunen: () => ({ ne: "Üç işimi yapamamışım.", adimlar: [], emin: true, is: "yok" }) });
-  assert.match(yazi(await b.yaz("bu ne", { reply_to_message: { message_id: 3, from: { id: MERT }, photo: [{ file_id: "eski" }] } })), /Üç işimi yapamamışım/);
+  assert.match(yazi(await b.yaz("bu ne", { reply_to_message: { message_id: 3, from: { id: MERT }, photo: [{ file_id: "eski" }] } })), /YENİDEN BAŞLADIM[\s\S]*TrendÖzet/);
   assert.equal(JSON.parse(b.store.get("son_gorsel")).dosya, "eski");
 });
 
@@ -197,4 +198,11 @@ test("canlı ölçüm ucu: anahtarsız açılmaz, canlı kayda ve Telegram'a dok
   assert.equal(b.store.get("hata_defteri"), once);
   assert.deepEqual([...b.store.keys()].filter((k) => /son_gorsel|chat:/.test(k)), []);
   assert.ok(adresler.length && adresler.every((u) => /groq/.test(u)), adresler.join());
+});
+
+test("botun kendi işi Mert'e adım olarak yazılmaz: komut, pod yönetimi ve kod işi düşer, gerçekten ona kalan durur", async () => {
+  const b = kur({ okunan: "EKRAN: yes\nYER: runpod\nGORUNEN: Pod kapanmış.\nBOZUK: CUDA out of memory\nDUGMELER: Resume | Terminate\nYAZILAR:\nExited", dusunen: () => ({ ne: "Kiralık bilgisayar kapanmış.", neden: "Bellek dolmuş.", emin: true, is: "yok", adimlar: ["/onarim komutunu çalıştır", "'Terminate' düğmesiyle podu sonlandır", "Podu 'Edit Pod' ile büyüt", "batch size'ı azalt", "Eksik dosyasını oluştur", "Hesabına 5 dolar yükle.", "studio.youtube.com/onay sayfasını aç."] }) });
+  const m = yazi(await b.foto("bu ne"));
+  assert.doesNotMatch(m, /onarim|Terminate|Edit Pod|batch|dosya/);
+  assert.match(m, /Hesabına 5 dolar yükle\.[\s\S]*studio\.youtube\.com\/onay/);
 });
