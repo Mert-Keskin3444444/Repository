@@ -709,3 +709,12 @@ test("yer değiştiren kahramanın hedefi dünyanın bir yanındaysa yönü yaz�
   // Hedef iki yanda da varsa yön bilinmez.
   assert.match(yaz("He walks toward the forge", OCAK.replace("The pot lies", "The old forge lies")), /He walks toward the forge/);
 });
+
+test("hayvanın bel üstü çekimi 'medium' olur, 'medium' iki kez yazılmaz", () => {
+  const kartal = (cekim) => olc({ ...paket({ karakter: "An ancient golden eagle, sharp amber eyes, dark brown feathers, a small pale scar above the left eye", dunya: "A mountain pass, a wooden bridge lies on the left, grey cliffs stand on the right, soft daylight" }), sahneler: [0, 1, 2].map((i) => ({ yer: "", ara: "", seslendirme: paket().sahneler[i].seslendirme, prompt: `The eagle dives past the cliffs, wings beating hard. ${cekim} captures the motion` })) }, "doga", "Kartal vadiyi geçer").sahneler[0].prompt;
+  for (const x of ["Medium waist-up shot", "A waist-up medium shot", "A medium waist-up tracking shot", "Waist-up shot"]) {
+    const son = kartal(x);
+    assert.match(son, /medium (?:tracking )?shot captures/i, son);
+    assert.doesNotMatch(son, /waist|medium medium/i);
+  }
+});

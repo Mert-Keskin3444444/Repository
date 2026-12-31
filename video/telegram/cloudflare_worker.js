@@ -1077,7 +1077,7 @@ const BOYAYAN = /\b(?:like|as|into|of)\s+(?:[\w-]+\s+)?(?:molten|liquid)\s+(?:go
 // "Whiskers quivering" ejderhaya kedi yüzü getirdi.
 const BIYIKLI = /\b(?:cats?|kitten|lion(?:ess)?|tiger|leopard|panther|jaguar|cheetah|lynx|cub|fox|dog|puppy|hound|wolf|rabbit|hare|bunny|mouse|rat|hamster|squirrel|chipmunk|otter|seal|walrus|beaver|weasel|ferret|badger|raccoon|hedgehog|retriever|labrador|husky|collie|terrier|beagle|bulldog|poodle|corgi|dachshund|shepherd|sheepdog|meerkat)\b/i;
 // "Waist-up" insan gövdesi çağırır: kaplumbağanın beli yoktur.
-const belsiz = (metin) => metin.replace(/\bwaist-?up(?:\s+medium)?(?=\s+(?:[\w-]+\s+)?shot\b)/gi, (m) => (m[0] === "W" ? "Medium" : "medium"));
+const belsiz = (metin) => metin.replace(/\b(?:medium\s+)?waist-?up(?:\s+medium)?(?=\s+(?:[\w-]+\s+)?shot\b)/gi, (m) => (/^[A-Z]/.test(m) ? "Medium" : "medium"));
 const biyiksiz = (metin, tarif) => (BIYIKLI.test(tarif) ? metin : metin.replace(/\b(?:(?:long|fine|thin|white|silver|delicate)\s+){0,2}whiskers\b/gi, (m) => (/^[A-Z]/.test(m) ? "Nostrils" : "nostrils")));
 // Kahramanın ne olduğunu tarifin baş ismi söyler: "a chef holding a live lobster" aşçıdır, "a guard dog with a scar" köpektir.
 const TARIF_EKI = /[,;.]|\s(?:with|in|on|at|of|from|for|and|who|that|whose|holding|carrying|riding|wearing|standing|leading|named|called|covered|the size)\s/i;
