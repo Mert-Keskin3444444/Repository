@@ -185,7 +185,7 @@ def test_kirilma_mikste_kesmenin_ustunde(tmp_path):
 
 def test_kayitlar():
     kat = olay._katalog()
-    assert {k["dosya"] for k in kat} == {f.name for f in olay.DIZIN.glob("*.opus")} and {k["tur"] for k in kat} == {*olay._OLAY, *olay._VURULAN, "seramik", *otonom_anlatilan._KAYNAK, "yavru_kopek", "yikim", *olay.CAN_ARA}
+    assert {k["dosya"] for k in kat} == {f.name for f in olay.DIZIN.glob("*.opus")} and {k["tur"] for k in kat} == {*olay._OLAY, *olay._VURULAN, "seramik", *otonom_anlatilan._KAYNAK, "yavru_kopek", "yikim", "can", "el_cani"}
     assert sum(f.stat().st_size for f in olay.DIZIN.iterdir()) < 4e5
     for k in kat:
         assert k["lisans"] == "CC0-1.0" or k["yukleyen"] and "publicdomain" in k["beyan"]      # docs/ses_kutuphanesi.md
@@ -334,6 +334,10 @@ def test_iz_art_arda_ayni_vurusu_calmaz():
     ("She collapses into him, her face glowing with relief.", None),
     ("A small toy tower topples.", None),
     ("The tower rises above them.", None),
+    ("The ruler of the castle falls down on the grass.", None),
+    ("The old man near the stone wall collapses.", None),
+    ("The wall of the castle collapses.", "yikim"),
+    ("The guard at the gate shouts as the stone tower collapses.", "yikim"),
     # Çan
     ("He stands in the boat, swinging the brass bell with all his strength.", "el_cani"),
     ("He swings the brass bell with his right hand.", "el_cani"),
@@ -341,6 +345,12 @@ def test_iz_art_arda_ayni_vurusu_calmaz():
     ("The captain rings the old ship's bell.", "el_cani"),
     ("The boy pulls the heavy bell rope, causing the giant bell to swing.", "can"),
     ("The church bell tolls.", "can"),
+    ("The bell of the church rings.", "can"),
+    ("The distant bell of the village church tolls softly, while a lone gull circles above.", "uzak_can"),
+    ("The church bell tolls in the distance.", "uzak_can"),
+    ("The distant bell tower rises above the roofs.", None),
+    ("The distant bells never ring.", None),
+    ("The boy's bicycle bell rings far away.", None),
     ("The bell of the tower rings out. The great bell swings above him.", "can"),
     ("He lowers the brass bell onto his knees. The bell rocks once and settles.", None),
     ("He pulls the hemp rope with both arms wrapped around the brass bell.", None),
@@ -351,6 +361,10 @@ def test_iz_art_arda_ayni_vurusu_calmaz():
     ("He never rings the brass bell.", None),
     ("He chops the bell pepper and swings the basket.", None),
     ("The phone rings.", None),
+    ("He strikes a match near the bell.", None),
+    ("She strikes a pose beside the brass bell.", None),
+    ("He swings the lantern under the great bell.", None),
+    ("He strikes the old brass bell with a hammer.", "el_cani"),
 ])
 def test_coken_yapi_ve_can(eylem, beklenen):
     assert olay.olaylar([prompt(eylem), prompt("He stands still.")]) == [beklenen, None]
@@ -373,6 +387,18 @@ def test_cokme_patlamaya_can_salinima_konur(vuran, klip):
     assert "düzenli" not in ozet and all(min(abs(t - v) for t, _ in bulunan) < 0.1 for v in INEN)
     bulunan, ozet = olay.plan(c, [klip], 1.0, 5.0, OKU)                         # görüntü bir kez duruyor: çan düzenli çalar
     assert "düzenli" in ozet and len(bulunan) == 7 and all(0 < t < 4.8 for t, _ in bulunan)
+
+
+def test_uzaktaki_can_kisik_boguk_ve_goruntuden_bagimsiz(vuran):
+    """bvjcs0b9 (31 Aralık 21:00): son sahnede "The distant bell of the village church tolls softly" yazıyordu, çan hiç duyulmuyordu."""
+    bulunan, ozet = olay.plan([prompt("The distant bell of the village church tolls softly.")], [vuran], 1.0, 5.0, OKU)
+    assert bulunan == [(0.6, "uzak_can"), (3.0, "uzak_can")] and "uzaktan" in ozet
+    sessiz = np.zeros(6 * SR, np.float32)
+    yakin, uzak = (olay.iz(sessiz, [(1.0, ad)], SR, mk.oku)[:, 0] for ad in ("can", "uzak_can"))
+    f = np.fft.rfftfreq(len(yakin), 1 / SR)
+    guc = lambda x, a, b: float((np.abs(np.fft.rfft(x)[(f >= a) & (f < b)]) ** 2).sum())       # noqa: E731
+    assert 0.02 < guc(uzak, 100, 800) / guc(yakin, 100, 800) < 0.4 and guc(uzak, 4000, 12000) / guc(yakin, 4000, 12000) < 0.02
+    assert np.abs(olay.iz(sessiz, [(4.5, "can")], SR, mk.oku)[-50:]).max() < 0.002          # çınlama videonun sonunda kesilmez, söner
 
 
 def test_cokme_ve_can_mikste_duyulur_sozu_ortmez(klip, tmp_path):

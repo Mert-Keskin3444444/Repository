@@ -49,7 +49,7 @@ def adlar(yer, eylem=""):
     ("A wheat field, strong wind", ["ruzgar"]), ("A wheat field by a wide river at night", ["dere"]), ("A rice field in heavy rain", ["yagmur"]),
     ("A wheat field covered in snow", []), ("A burning wheat field at night", ["ates"]),
     ("A garden with roses in summer", ["kus"]), ("A city park in spring", ["kus"]), ("A park bench under autumn trees", ["kus"]), ("A bamboo grove in the morning", ["kus"]),
-    ("A farmyard with a barn at sunrise", ["kus"]), ("A quiet lakeside at dawn", ["kus"]), ("Rolling hills under a blue sky", ["kus"]),
+    ("A farmyard with a barn at sunrise", ["kus"]), ("A quiet lakeside at dawn", ["kiyi", "kus"]), ("Rolling hills under a blue sky", ["kus"]),
     ("A swamp at night", ["gece"]), ("A campfire in a clearing under the stars", ["ates", "gece"]), ("A campfire in a clearing", ["ates", "gece"]), ("A campfire at noon in a clearing", ["ates", "kus"]), ("A garden covered in snow", []),
     ("A narrow neon-lit city alley at night", ["trafik"]), ("A wide city street at dusk", ["trafik"]), ("A rooftop high above the city", ["trafik"]),
     ("A city rooftop in strong wind", ["ruzgar"]), ("A city street in heavy rain", ["yagmur"]), ("A burning city street", ["ates"]),
@@ -83,7 +83,7 @@ def adlar(yer, eylem=""):
     ("A train station bench. A closed suitcase lies beside her feet", ["gar"]), ("A train platform at dusk. A small toy bear lies on the bench", ["gar"]),
     # Açık denizde tekne, kovboy kasabası, sur, köprü, çatı ve köy de sessiz değildir
     ("A small fishing boat on dark open water at night. Waves slap against the hull", ["dalga"]), ("A wooden sailboat under a grey sky", ["dalga"]), ("A ship's bow cutting through icy water", ["dalga"]),
-    ("A fishing boat on a calm lake at dawn", ["kus"]), ("A fishing boat on a wide river", ["dere"]), ("A riverbank at dawn", ["dere"]),
+    ("A fishing boat on a calm lake at dawn", ["kiyi", "kus"]), ("A fishing boat on a wide river", ["kiyi"]), ("A riverbank at dawn", ["dere"]),
     ("A dusty western town at noon, wooden porches", ["ruzgar"]), ("An old western main street, tumbleweeds", ["ruzgar"]), ("The top of a castle tower at dawn", ["ruzgar"]), ("Castle battlements at dusk", ["ruzgar"]),
     ("A long suspension bridge in fog", ["ruzgar"]), ("A tiled rooftop under a full moon", ["ruzgar"]), ("The top of a crane high above the site", ["ruzgar"]), ("A hot air balloon basket above green hills", ["ruzgar"]),
     ("A city rooftop at night", ["trafik"]), ("A rope bridge in a jungle", ["kus"]), ("A suspension bridge in heavy rain", ["yagmur"]), ("A rooftop garden with roses", ["kus"]),
@@ -98,7 +98,7 @@ def adlar(yer, eylem=""):
     ("A tropical island under a clear blue sky", ["dalga"]), ("A rocky island, dark clouds above", ["dalga"]), ("A tropical island with green mountains", ["dalga"]), ("A lonely lighthouse on a cliff, seagulls flying around it", ["dalga"]),
     ("A pirate ship under a starry sky", ["dalga"]), ("A viking ship in a narrow fjord between tall mountains", ["dalga"]), ("A rocky island floating in the sky", ["ruzgar"]), ("A pirate ship on top of a mountain", ["ruzgar"]), ("A viking ship in the middle of a field", []),
     ("A rusty cargo ship lies in the middle of a desert", ["ruzgar"]), ("A pirate ship stranded among sand dunes", ["ruzgar"]), ("A town square. He runs into the clock tower", ["saat"]),
-    ("A cemetery at night with old stones", ["gece"]), ("A wooden boat on a calm lake at dawn", ["kus"]), ("A country road at night", ["gece"]), ("A mountain village in summer", ["kus"]),
+    ("A cemetery at night with old stones", ["gece"]), ("A wooden boat on a calm lake at dawn", ["kiyi", "kus"]), ("A country road at night", ["gece"]), ("A mountain village in summer", ["kus"]),
     ("Flames climb the wooden walls of the barn", ["ates"]), ("He warms his hands over a small fire", ["ates"]), ("A small fire burns in a rusty barrel", ["ates"]), ("A blacksmith's forge with glowing coals", ["ates"]),
 ])
 def test_yere_uyan_ses(yer, beklenen):
@@ -195,7 +195,7 @@ def test_plan_sahnenin_kendi_yerine_bakar():
 
 
 @pytest.mark.parametrize("yer, eylem, ses", [
-    ("A foggy harbor at night, thin clouds drifting across the moon", "", "dalga"), ("A stormy cliff at night, black clouds race over the moon", "", "firtina"),
+    ("A foggy harbor at night, thin clouds drifting across the moon", "", "kiyi"), ("A stormy cliff at night, black clouds race over the moon", "", "firtina"),
     ("A dark forest at night", "A bat flies across the moon.", "gece"), ("The open ocean at night", "Clouds slide over the moon.", "dalga"),
     ("A garden at night", "A cat sits with its eyes on the moon.", "gece"),
 ])
@@ -252,7 +252,7 @@ def test_iceride_ates_net_firtina_boguk():
 
 def test_kayitlar_serbest_kaynakli_ve_kucuk():
     kat = json.loads((o.DIZIN / "katalog.json").read_text(encoding="utf-8"))
-    assert {k["tur"] for k in kat} == {*o._KELIME, "araba", "kent", "ari", "zil"}
+    assert {k["tur"] for k in kat} == {*o._KELIME, "araba", "kent", "ari", "zil", "kiyi"}
     for k in kat:
         assert k["lisans"] in o.LISANSLAR and (k["lisans"] == "CC0-1.0" or k["yukleyen"] and "publicdomain" in k["beyan"])      # docs/ses_kutuphanesi.md
         assert re.match(r"https://(opengameart\.org/content|archive\.org/details)/", k["kaynak_url"]) and k["ad"]
@@ -593,6 +593,33 @@ def test_kovan_tasinirken_film_boyunca_vizildar():
     assert not any("ari" in [a for a, _, _ in v] for v in o.plan([x.replace("He opens the lid", "Rain falls. He opens the lid") for x in p])[2:])
 
 
+@pytest.mark.parametrize("yer,eylem,beklenen", [
+    ("Exterior of a quiet 18th-century riverbank, damp wooden planks.", "He shoves the boat.", ["kiyi"]), ("A wide river at dawn, a faint mist rises from the surface.", "He waits.", ["kiyi"]),
+    ("A riverbank at noon, a wooden boat on the mud.", "He pulls the rope.", ["kiyi"]), ("The calm gray sea below the pier.", "He rows.", ["kiyi"]), ("The foggy harbor of an old town.", "He walks.", ["kiyi"]),
+    ("A wooden pier on a lake at noon.", "He sits.", ["kiyi", "kus"]), ("A calm lake at night.", "He sits.", ["kiyi", "gece"]),
+    # Akan, dalgalı, donmuş, yağmurlu su ve oda içi
+    ("The riverbank with muddy slopes, the raging river lies on the left.", "He drags the boat.", ["dere"]), ("A quiet river.", "He slips into the roaring rapids.", ["dere"]), ("A calm mountain stream.", "He drinks.", ["dere"]),
+    ("A sandy beach at noon.", "The waves roll in.", ["dalga"]), ("The quiet harbor in heavy rain.", "He walks.", ["yagmur", "dalga"]), ("A quiet frozen river in winter.", "He walks.", []),
+    ("Inside a small kitchen, a painting of a calm lake.", "He eats.", [])])
+def test_durgun_su_dere_ve_dalga_gibi_duyulmaz(yer, eylem, beklenen):
+    assert adlar(yer, eylem) == beklenen
+
+
+def test_sisli_nehirde_ses_sahneden_sahneye_degismez_ve_ocak_disaridan_duyulmaz():
+    """bvjcs0b9 (31 Aralık 21:00): durgun nehirde ateş + dalga, ateş + dere, ateş + dalga çalıyor, ses tanıma modeli yağmur duyuyordu."""
+    k = "A young apprentice boy, about ten, pale skin, short messy black hair, wearing a rough linen shirt and worn leather boots."
+    yer = ("Exterior of a quiet 18th-century riverbank, damp wooden planks form a ramp for the heavy boat; the water glistens under a pale grey sky, a faint mist rises from the surface, "
+           "and the soft firelight from a nearby hearth flickers on the wet wood.")
+    p = [f"{k} {yer} {e} Real live-action period film frame, natural film grain." for e in (
+        "He shoves the massive boat forward; the shoreline stretches across the lower frame.", "He slides his fingers along the oily planks; a spray of water arcs from the hull.",
+        "He pulls the boat onto the sand; the hearth light is now a warm amber glow.")]
+    assert o.plan(p) == [[("kiyi", False, o._SES_DB["kiyi"])]] * 3
+    # otonom_ayni dışarıdaki ocağı yerde yanan küçük ateşe çevirir: o zaman görünür, suyun ardından duyulur
+    ates = [x.replace("the soft firelight from a nearby hearth flickers on the wet wood", "a small fire burns in a ring of stones on the ground beside the shed").replace("the hearth light", "the firelight") for x in p]
+    assert [[a for a, _, _ in v] for v in o.plan(ates)] == [["kiyi", "ates"]] * 3
+    assert adlar("A snowy yard at night, the glow of the fireplace in the window.") == [] and adlar("A campfire on the shore of a calm lake at night.")[0] == "ates"
+
+
 @pytest.mark.parametrize("cumle,var", [
     ("The goat's bell jingles softly.", True), ("The goat\u2019s hooves find balance, the tiny silver bell jingling with each careful move.", True), ("The bell on the lamb's collar chimes.", True),
     ("He hears the tinkling of the goat's small bell.", True), ("The goat walks, its bell silent.", False), ("The shop door bell jingles as the dog enters.", False), ("The cow's bell clanks.", False),
@@ -659,8 +686,8 @@ SISLI = "The misty harbor lies on the left, the wooden pier stands on the right.
     (SAGANAK, "Elsewhere, a steep wooden ladder leans against the terracotta tiles, in daylight.", "He climbs the wooden ladder.", ["yagmur"]),
     (DENIZ, "Elsewhere, on the wet black rocks.", "He pulls the grandson onto the wooden boat.", ["yagmur", "dalga"]),
     (DENIZ, "Elsewhere, out in the open water below the cliffs.", "He rows hard.", ["yagmur", "dalga"]),
-    (SISLI, "Inside the small round wooden boat.", "He pulls the heavy hemp rope.", ["dalga"]),
-    (SISLI, "Elsewhere, on the wet rocky shore.", "He grips the box.", ["dalga"]),
+    (SISLI, "Inside the small round wooden boat.", "He pulls the heavy hemp rope.", ["kiyi"]),
+    (SISLI, "Elsewhere, on the wet rocky shore.", "He grips the box.", ["kiyi"]),
     # Başka yer gerçekten başka bir yerse filmin sesi oraya taşınmaz
     (KASABA, "Elsewhere, in a quiet kitchen with a wooden table.", "He sits down.", []),
     (KASABA, "Elsewhere, at the bottom of the deep stone well, round stone walls close on every side.", "He looks up.", []),
