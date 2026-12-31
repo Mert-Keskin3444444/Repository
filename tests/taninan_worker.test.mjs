@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { GERCEK_OLAYLAR, olguyaUydur, uydurma } from "../video/telegram/gercek.js";
-import { CAGLAR, TANINANLAR, VARLIKLAR, cagGorunumu, cagSatiri, cagDisiSoz, cagYili, cagaUygun, cagaUygunHikaye, cagi, rivayetce, taninanOlay } from "../video/telegram/taninan.js";
+import { CAGLAR, TANINANLAR, VARLIKLAR, cagGorunumu, cagSatiri, cagDisiSoz, cagYili, cagaUygun, cagaUygunHikaye, cagi, gizliGorunen, rivayetce, taninanOlay, tanikli } from "../video/telegram/taninan.js";
 
 test("bilinen olayın iki ayrı siteden kaynağı, beş kısa bilgisi ve çağı var", () => {
   for (const x of TANINANLAR) {
@@ -145,4 +145,18 @@ test("yalnız yılları yazılan konu da kendi çağında geçer", () => {
 test("bugünde geçen konu eski çağa taşınmaz: benzetme, gezi, makyaj, öğrenci", () => {
   for (const konu of ["Pompei'yi gezen öğrenci", "Pompei'yi ziyaret eden aile", "piramitleri gezen aile", "Kleopatra makyajı yapan kız", "Wright kardeşler gibi uçak yapan çocuk", "Hezarfen gibi uçmak isteyen çocuk", "Titanik gibi batan gemi", "Olimpos'ta tatil", "Olimpos dağına tırmanan dağcı", "Atinalı garson", "Hitit tabletini bulan çocuk", "Osmanlı ustasının yaptığı köprüyü onaran adam", "Köy enstitüsü mezunu dede", "Osmanlı döneminde yazılan mektubu bulan kız", "Selçuklu hazinesini arayan çoban"]) assert.equal(cagYili(konu), null, konu);
   for (const [konu, yil] of [["Kleopatra makyajını yapıyor", 0], ["firavun piramidi geziyor", 0], ["Pompei yanıyor", 79], ["Evliya Çelebi İstanbul'u geziyor", 1630], ["padişah İstanbul'u geziyor", 1600], ["Mimar Sinan öğrencisine ders veriyor", 1550], ["Osmanlı döneminde medrese öğrencisi", 1700], ["1970'lerde öğrenci yurdu", 1970], ["Wright kardeşler uçuyor", 1903], ["Olimpos'ta Zeus şimşek atıyor", 0], ["Atinalı heykeltıraş mermeri yontuyor", 0], ["Hitit yazıcısı tablet yazıyor", 0], ["Osmanlı ustası köprüyü yapıyor", 1700], ["Osmanlı döneminde eski köprüyü onaran usta", 1700], ["Osmanlı mahallesinde kitap satan adam", 1700], ["Selçuklu kervansarayında hazine arayan hırsız", 1250], ["antik Yunan'da kılıcını arayan asker", 0], ["1950'lerde ev arayan aile", 1950]]) assert.equal(cagYili(konu), yil, konu);
+});
+
+test("tarihteki ünlü kişi kendi çağıyla tanınır; adını taşıyan köpek, pasta, cadde ve araba tanınmaz", () => {
+  for (const [konu, yil] of [["Leonardo da Vinci uçan makine çiziyor", 1503], ["Newton'un önüne elma düşüyor", 1666], ["Edison ampulü buluyor", 1879], ["Graham Bell ilk telefon konuşması", 1876], ["Hz. Mevlana sema dönüyor", 1250], ["Macellan boğazdan geçiyor", 1520], ["4. Murat kılık değiştiriyor", 1600], ["Köpek Titanik'te kayboluyor", 1912], ["Kedi viking gemisinde", 1000]]) assert.equal(cagYili(konu), yil, konu);
+  for (const konu of ["Tesla arabası çölde kalıyor", "Einstein adlı köpek", "Köpek Beethoven kayboluyor", "Mozart dinleyen çiçek", "Napolyon pastası yapan usta", "İskender kebap ustası", "Mevlana şekeri yapan usta", "Yunus Emre caddesinde simitçi", "Atatürk Barajı'nda balık tutan dede", "Timur okula geç kalıyor", "peygamber devesi ile karınca", "Midas oto yıkamada", "Eflatun renkli elbise", "Aristokrat kadın çay içiyor", "Galile Denizi'nde balıkçı", "Macellan Boğazı'nda fırtına", "Abdülhamit Bey dükkanını açıyor", "Dördüncü Murat Kupası"]) assert.equal(cagi(konu), null, konu);
+  for (const [konu, ad] of [["Newton'un başına elma düşüyor", "Newton"], ["Diyojen Büyük İskender'e gölge etme diyor", "Diyojen"], ["Büyük İskender vahşi atı ehlileştiriyor", "İskender"], ["Edison ampulü buluyor", "Edison"], ["Yunus Emre dergâha odun taşıyor", "Yunus Emre"], ["Kral Midas dokunduğu her şeyi altına çeviriyor", "Kral Midas"]]) assert.equal(taninanOlay(konu)?.ad, ad, konu);
+});
+
+test("kutsal kişi hiçbir olayda, Atatürk en çok bir olayda ve uzakta görünür", () => {
+  const film = (kahraman, ...olay) => ({ kurgu: { kahraman }, sahneler: olay.map((x) => ({ olay: x })) });
+  for (const [konu, hikaye] of [["Hz. Musa denizi yarıyor", film("Musa", "Deniz açılır.")], ["Hz. Musa denizi yarıyor", film("çoban çocuk", "Hz. Musa asasını kaldırır.")], ["Hz Yusuf kuyuda", film("kervancı", "Yusuf ipe tutunur.")], ["Nuh'un gemisi", film("güvercin", "Nuh güverteye çıkar.")], ["Atatürk Samsun'a çıkıyor", film("Atatürk", "Kalabalık bekler.")], ["Atatürk Samsun'a çıkıyor", film("çocuk", "Atatürk iskeleye iner.", "Atatürk yürür.")]]) assert.notEqual(gizliGorunen(konu, hikaye), "", konu);
+  for (const [konu, hikaye] of [["Hz. Musa denizi yarıyor", film("çoban çocuk", "Çocuk açılan denize bakar.", "Çocuk Musa'nın halkıyla yürür.")], ["Nuh'un gemisi", film("güvercin", "Güvercin Nuh'un gemisinden havalanır.")], ["Atatürk Samsun'a çıkıyor", film("balıkçı çocuk", "Çocuk iskeleye koşar.", "Çocuk uzaktaki Atatürk'e el sallar.")], ["Musa amca balık tutuyor", film("Musa amca", "Musa amca oltayı atar.")]]) assert.equal(gizliGorunen(konu, hikaye), "", konu);
+  assert.deepEqual(tanikli({ ozet: "x", kisiler: [{ ad: "Hz. Musa" }, { ad: "halk" }], olaylar: ["Hz. Musa denizi yarıyor."] }, "Hz. Musa denizi yarıyor"), { ozet: "x", kisiler: [{ ad: "halk" }], olaylar: [] });
+  assert.equal(tanikli(null, "Hz. Musa denizi yarıyor"), null);
 });

@@ -1446,3 +1446,9 @@ test("ana eşyanın adı hâl sözüyle başlasa da kuruyunca değişir", () => 
   assert.equal(p.nesne.ad, "leather strip");
   assert.equal(p.nesne.tarif, "a thin leather strip");
 });
+
+test("olay bir şeyi tahtadan, kardan ya da taştan yapıyorsa o madde karede de geçer (183. deneme)", async () => {
+  const { yapilanMadde } = await import("../video/telegram/anlasilir.js"), bak = (olay, prompt) => yapilanMadde([{ olay, prompt }])?.ad;
+  for (const [olay, prompt, ad] of [["Laennec tahtadan bir parça kullanarak dinleme aletini oluşturur.", "He presses the paper roll against her chest.", "tahtadan"], ["Çocuk kardan adam yapar.", "He builds a round man.", "kardan"], ["Usta taştan köprüyü yapar.", "He lifts a block.", "taştan"]]) assert.equal(bak(olay, prompt), ad, olay);
+  for (const [olay, prompt] of [["Çocuk kardan adam yapar.", "He pats the snow."], ["Kadın camdan bakarken yemek yapar.", "She cooks."], ["Kardan kurtulan kedi yapraklara basar.", "The cat walks."], ["Deve tahtadan yapılmış köprüden geçer.", "The camel walks."], ["Odundan duman çıkar.", "Smoke rises."]]) assert.equal(bak(olay, prompt), undefined, olay);
+});

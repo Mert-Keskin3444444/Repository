@@ -31,10 +31,10 @@ import { bakildi } from "./onundeki.js";
 import { yaziyiAc } from "./soz_defteri.js";
 import { gorunumKomutu, kapakGeldi, kapakZamanlayici, imzaYaniti } from "./gorunum.js";
 import { YONTEM_IZI, gercekHayvani, yontemBilgisi } from "./yontem.js";
-import { TANINAN_IZI, cagDisiSoz, cagaUygun, cagaUygunHikaye, cagGorunumu, cagSatiri, rivayetce, taninanOlay } from "./taninan.js";
+import { TANINAN_IZI, cagDisiSoz, cagaUygun, cagaUygunHikaye, cagGorunumu, cagSatiri, gizliGorunen, gizliKisi, rivayetce, taninanOlay, tanikli } from "./taninan.js";
 import { cizgiTohumu, GERCEKLIK, hamleCekirdegi, HAMLELER, KALIPLAR, karisikKonu, karistir, sartliIsler, tarzTohumu, tohumKonu, yakininYasi, YALIN_KONU } from "./konu.js";
 import { penceresiz, ayirtEden, gercekcilestir, GERCEKCILIK_KURALLARI, gercekciMi, gercekGok, gercekRenkli, giysiRengi, gokIstendi, gokMaddesi, havasizdaAcan, sadeUfuk, gunessiz, gunessizSahne, kapaliGok, tarzIsigi, ufuksuz, yeraltiGok, cikistakiGok, yuzIsigi } from "./gercekcilik.js";
-import { konanBalon, ipucuKalir, gorunmeyenUcus, inmisUcak, kacanaDogru, kayanGemi, tehlikeyeAtan, ondekiTakip, esyaCikanKisi, KISI_NO, numaraliKisi, adsizHayvan, KALP_SOZU, kalpSozu, KENDINDEN_KALAN, kendindenKalan, gorunmeyenYakin, gorunmeyenVarlik, sudanKurtarilan, catlaktakiCanli, TERS_HEDIYE, tersHediye, SIG_IS, KONULU, yarimKalanIs, gorunmeyenYoldas, varilmayanYer, bosCikan, tekBasina, tekKezOlcek, adsizYavru, ANLASILIR, ANLASILIR_KURALLARI, anlasilirSatiri, dostaVuran, havasizdaAcar, kurtarilmayan, olmayanUcurum, renksiz, sozuBitir, tersineKurtaran, yeriDegisen } from "./anlasilir.js";
+import { yapilanMadde, konanBalon, ipucuKalir, gorunmeyenUcus, inmisUcak, kacanaDogru, kayanGemi, tehlikeyeAtan, ondekiTakip, esyaCikanKisi, KISI_NO, numaraliKisi, adsizHayvan, KALP_SOZU, kalpSozu, KENDINDEN_KALAN, kendindenKalan, gorunmeyenYakin, gorunmeyenVarlik, sudanKurtarilan, catlaktakiCanli, TERS_HEDIYE, tersHediye, SIG_IS, KONULU, yarimKalanIs, gorunmeyenYoldas, varilmayanYer, bosCikan, tekBasina, tekKezOlcek, adsizYavru, ANLASILIR, ANLASILIR_KURALLARI, anlasilirSatiri, dostaVuran, havasizdaAcar, kurtarilmayan, olmayanUcurum, renksiz, sozuBitir, tersineKurtaran, yeriDegisen } from "./anlasilir.js";
 import { kisitliSoz, adiylaAnilan, esyaDurusu, isiKarisan, degisenHal, tekHayvanAdi, yanOzelAdi, finaliKoru, tekElden, bosunaIceri, direksiyonda, surusSatiri, elindekiNesne, buharsizNefes, duzgunTarif, yasliAdam, tekMalzeme, dinenHava, aletiGorunmeyen, ipucuGecKalan, ipucuGorunmeyen, ipucuSatiri, izleneniCevir, esyaninAdi, geriGelen, bacakKadraji, tarzKopyasiz, tekMercek, yatanYer, sayiliCogul, dusmusHali, yonsuzDuran, kisitliKonu, yansiyanIsik, verilenParca, hayvaninAdi, guvertede, hayvanEsyasi, hayvanKadraji, ipliksiz, kamerasiz, kimyasalli, kirilanEsya, kisisiDusen, MANTIK_KURALLARI, parcaPlani, sonukLamba, devKaldiran, sariliUcan, sorulupGorunmeyen, takiliCark, yananLamba, yanindaOlan } from "./mantik.js";
 import { CIZGI_DUNYASI, CIZGI_KONUSU, cizgiDunyasi, cizilenMi, dokuMaddesi, gorunumAnahtarlari, gorunumKurali, tarzAdaylari, tarzAgirligi, TARZLAR, turler, TURLER, turuOlur, yabanciDoku } from "./tarz.js";
 import { GERCEK_FINALI, GERCEK_KISI_YER, GERCEK_NOTU, GERCEK_SONU, GERCEK_SURE, gercekBasamak, gercekGorunum, gercekMetni, gercekOlay as yazilanOlay, gercekSorusu, olguyaUydur, siradakiOlaylar, uydurma } from "./gercek.js";
@@ -3781,6 +3781,8 @@ function paketDogrula(ham0, sahneSayisi, secilenStil, konu = "", istek = "") {
   if (gizli) kusurlar.push(`hikâyedeki hayvan (${gizli}) hiçbir sahnede görünmüyor; gölge, iz ya da "creature" değil, "${gizli}" diye görünür işiyle yazılsın`);
   const yakini = !konusanlar && !SECIMLI.test(konu) && !DIZI_BOLUMU.test(konu) && anilmayanYakin(konu, gorunen);
   if (yakini) kusurlar.push(`konudaki kişi (${yakini}) hiçbir sahnede görünmüyor; "${cikan.includes("ikinci") ? "ucuncu" : "ikinci"}" alanında tarif edilsin, en az iki sahnede görünür işiyle geçsin`);
+  const madde = istek ? null : yapilanMadde(p.sahneler.slice(0, sahneSayisi));
+  if (madde) kusurlar.push(`${madde.no}. sahnenin olayında bir şey ${madde.ad} yapılıyor ama karede yok; prompt'un ilk cümlesi onu yapılırken ya da bitmiş hâliyle, "${madde.en}" sözüyle göstersin`);
   const tasit = !istek && !SECIMLI.test(konu) && !DIZI_BOLUMU.test(konu) && eksikTasit(konu, sahneler.map((x) => x.seslendirme), [gorunen, karakter, dunya, ...yerler, tekSatir(p?.nesne?.ad), tekSatir(p?.nesne?.tarif)].join(" "));
   if (tasit) kusurlar.push(`sözlerin anlattığı "${tasit[0]}" görüntüde hiç yok; dunya alanında yeri, rengi ve malzemesiyle ("${tasit[1]}") yazılsın, en az bir sahnede olayın içinde görünsün`);
   const cift = !yakini && !istek && !p?.emir && !konusanlar && !SECIMLI.test(konu) && !DIZI_BOLUMU.test(konu) && eksikCift(konu, p?.kurgu?.kahraman, karakter, cikan.map((k) => tekSatir(p[k].tarif)), cekim);
@@ -4507,6 +4509,8 @@ async function hikayeOku(env, konu, hikaye, tarz, iz, butce) {
   if (basrolsuz.length && !dolu("eksik")) x.eksik = `filmin kahramanı ${basrol.tr}, ${basrolsuz.join(". ve ")}. olayda hiç görünmüyor: her olayın öznesi odur, insanlar ancak yanında geçer.`;
   const ucus = DIZI_BOLUMU.test(konu) || SECIMLI.test(konu) ? "" : gorunmeyenUcus(`${konu} ${gercek ? gercek.olgular.join(". ") : ""}`, hikaye.sahneler);
   if (ucus && !dolu("eksik")) x.eksik = `konu bir uçuşu anlatıyor ama ${ucus} hiçbir olayda havada değil: bir olayda ${ucus} yerden kesilmiş, gökyüzünde uçarken bütünüyle görünür.`;
+  const gizli = gizliGorunen(konu, hikaye);
+  if (gizli) x.olmaz = `${gizli} ${gizliKisi(konu).encok ? "Atatürk filmin kahramanı gibi gösteriliyor: kahraman onu gören ya da bekleyen sıradan biridir (asker, köylü, çocuk), kendisi en çok bir olayda, uzakta ve sırtı dönük görünür" : "kutsal kişi görünüyor: o hiçbir olayda görünmez ve konuşmaz, olayı ona tanık olan sıradan bir kişi ya da hayvan yaşar"}.`;
   const cagDisi = cagDisiSoz(konu, hikaye.sahneler.flatMap((s) => [tekSatir(s.olay), tekSatir(s.seslendirme)]));
   if (cagDisi && !dolu("olmaz")) x.olmaz = `"${cagDisi}" bu çağda henüz yoktur: onun yerine o günün insanının gerçekten kullandığı şey yazılır.`;
   // "Kükürt, tenceredeki şifalı karışımı kaynatmak için tek çareydi": dört hikâyeyi okuyan hakem de kusur bulmadı. Konuyu Mert öyle yazdıysa kalır.
@@ -4704,7 +4708,7 @@ async function uretimPaketi(env, konu, tarz, ayar, butce = AI_BUTCE_MS, iz = [])
   // Konuyu Mert yazdıysa (ayar.istek) önce onun yazısından iş emri çıkarılır: olaylar, son ve ayrıntılar onundur. Dizi ve etkileşimli bölümün
   // konusu kendi planından gelir.
   const bolum = DIZI_BOLUMU.test(konu) || SECIMLI.test(konu);
-  const emir = sabirli && ayar.istek && !bolum ? olaydanOzet(kendiSozu(await istekCoz(sor, ayar.istek, ayar.baglam ?? konu, { iz, butce: SABIR_MS + 1000, modeller: [CF_GEMMA, "openai/gpt-oss-120b"] }), ayar.istek)) : null;
+  const emir = sabirli && ayar.istek && !bolum ? tanikli(olaydanOzet(kendiSozu(await istekCoz(sor, ayar.istek, ayar.baglam ?? konu, { iz, butce: SABIR_MS + 1000, modeller: [CF_GEMMA, "openai/gpt-oss-120b"] }), ayar.istek)), ayar.istek) : null;
   if (emir) {
     // Süreyi Mert söylemediyse anlattığı olaylar sığacak kadar uzar.
     const sahne = ayar.sureSerbest ? sigacakSahne(emir, ayar.sahne) : ayar.sahne;
