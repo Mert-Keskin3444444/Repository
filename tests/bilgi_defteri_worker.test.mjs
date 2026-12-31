@@ -1,0 +1,53 @@
+// Bilgi defteri: her soru kendi bilgisini bulur, iş isteyen söz ve hikâye bilgi almaz, defterdeki sayılar kodla aynıdır.
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+import { VIDEO_AYAR } from "../video/telegram/ayar.js";
+import { BILGI, bilgiBul, bilgiMetni } from "../video/telegram/bilgi_defteri.js";
+import { KART_SAAT } from "../video/telegram/runpod.js";
+import { dizinKur } from "../video/telegram/soz_defteri.js";
+
+const kaynak = (ad) => readFileSync(new URL(`../video/telegram/${ad}`, import.meta.url), "utf8");
+const satiri = (soz) => BILGI.find(([sozler]) => sozler.split(" | ").some((s) => s.startsWith(soz)))[1];
+
+test("defterdeki her söz kendi satırını bulur", () => {
+  const ara = dizinKur(BILGI, 30);
+  for (const [sozler, bilgi] of BILGI) for (const soz of sozler.split("|").map((s) => s.trim())) assert.equal(ara(soz, 1)[0]?.karsilik, bilgi, soz);
+});
+
+test("başka türlü sorulan soru da doğru bilgiyi bulur", () => {
+  for (const [soru, soz] of [
+    ["video nasıl yapılıyo baştan sona anlatsana", "video nasıl"], ["neden daha uzun video yapamıyoz 1 dakika olsa", "neden daha uzun"], ["eller niye bozuk çıkıyo sen napıyosun", "eller neden"],
+    ["pod kapanınca videolar gidiyo mu", "pod kapanınca"], ["bizim videolar niye seedance gibi olmuyo", "neden seedance"], ["günde kaç video yükleyebiliyom", "günde kaç"],
+    ["videonun başı niye önemli bu kadar", "videonun başı"], ["hatanı bulunca kodunu nasıl düzeltiyosun", "hatanı nasıl"], ["kodunda kuyruk nerde tutuluyo nasıl okuyosun", "kuyruk nerede"],
+    ["niye para gidiyo pod kapalıyken", "pod saatlik"], ["kart yok diyo niye", "boş kart"], ["yapay zeka videoları yasaklanır mı", "yapay zeka videosu"], ["yuzler niye degisiyo sahnelerde", "yüzler neden"],
+    ["youtube ne zaman para vercek bana", "youtube ne zaman"], ["tiktoka niye direk atamıyosun", "tiktok nasıl"], ["seri üretimle otopilot aynı şey mi", "otopilot ne"],
+  ]) assert.equal(bilgiBul(soru)[0]?.karsilik, satiri(soz), soru);
+});
+
+test("iş isteyen söz, anlatılan hikâye ve durum sorusu bilgi almaz", () => {
+  for (const soz of [
+    "son videoyu sil", "ilk işi başa al", "kuyruktaki videoyu 20 saniye yap", "kaç param kaldı", "kuyrukta ne var", "pod açık mı", "2. sahnede kadının eli bozuk çıkmış", "yarın akşam 8de yayınla",
+    "birincinin sesi kadın olsun", "son video kaç izlendi", "otopilotu aç", "bana yeni video fikri ver", "youtube bağlı mı", "bugün kaç video çıktı", "eller bozuk çıkmış yine", "bugün hava nasıl", "naber nasılsın",
+    "yaşlı bir balıkçı neden denize küstüğünü torununa anlatıyor", "ormanda kaybolan bir çocuk ayı ile karşılaşıyor ve eve dönüyor", "bir adam pod gibi bir kapsülde uyanıyor nasıl çıkacağını bilmiyor",
+  ]) assert.equal(bilgiMetni(soz), "", soz);
+});
+
+test("bilgi kısa ve sadedir, en çok iki tanesi eklenir", () => {
+  for (const [, x] of BILGI) {
+    assert.ok(x.length <= 620, `${x.length}: ${x.slice(0, 50)}`);
+    assert.doesNotMatch(x, /\*\*|undefined|@|https?:|(?:^|\s)\/[a-z]/, x.slice(0, 50));
+  }
+  assert.ok(bilgiMetni("pod kapanınca videolar kaybolur mu").length < 1500);
+});
+
+test("defterdeki sayılar kodla aynıdır: kod değişince burası kırılır, bilgi de düzeltilir", () => {
+  const sureler = Object.keys(VIDEO_AYAR.sure.degerler).map(Number), sayi = (ad, desen) => Number(kaynak(ad).match(desen)[1]);
+  assert.match(satiri("neden daha uzun"), new RegExp(`en çok ${Math.max(...sureler)} saniye[\\s\\S]*en çok ${sayi("film.js", /EN_COK_SN = (\d+)/) / 60} dakikalık`));
+  assert.ok(satiri("pod saatlik").includes(`${KART_SAAT} dolar`));
+  assert.match(satiri("pod ne zaman kapanır"), new RegExp(`${sayi("kapanma.js", /VARSAYILAN_SN = (\d+)/)} saniye`));
+  assert.match(satiri("pod kapanınca"), new RegExp(`${sayi("cizmeden.js", /const GUN = (\d+)/)} gün`));
+  assert.match(satiri("kendi müziğimi"), new RegExp(`en çok ${sayi("muzigim.js", /EN_COK = (\d+)/)} müzik, dosya başına ${sayi("muzigim.js", /EN_BUYUK = (\d+)/)} MB`));
+  assert.match(satiri("fikir defteri"), new RegExp(`En çok ${sayi("fikir.js", /(?:EN_COK|SINIR)\w* = (\d+)/)} fikir`));
+  for (const n of ["500 abone", "1.000 abone", "3 milyon", "10 milyon", "20 milyon"]) assert.ok(satiri("youtube ne zaman para").includes(n), n);
+});

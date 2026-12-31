@@ -3,7 +3,7 @@ import "./ozelliksiz.mjs";
 import assert from "node:assert/strict";
 import { createHash, createHmac } from "node:crypto";
 import { test } from "node:test";
-import { asistanZamanlayici, istenenSahneler, kimliksiz, soylenenSira, yazilanSahne, YAZIYLA_BASILAN } from "../video/telegram/asistan.js";
+import { asistanZamanlayici, istenenSahneler, kimliksiz, kodlu, soylenenSira, yazilanSahne, YAZIYLA_BASILAN } from "../video/telegram/asistan.js";
 import { VIDEO_AYAR } from "../video/telegram/ayar.js";
 import { nesneTaklit } from "./nesne_taklit.mjs";
 import { degistiren, runpodTaklit } from "./runpod_taklit.mjs";
@@ -1319,4 +1319,74 @@ test("biten videonun yalnız sesi, altyazısı ya da müziği değişecekse gör
   await h.yaz("son videonun hikâyesi değişsin, kedi eve dönsün, korku sesiyle okusun");
   assert.equal(h.kuyruk().length, 1);
   assert.ok(YAZIYLA_BASILAN.test("/cizmeden g1 ses kadin") && !YAZIYLA_BASILAN.test("/cizmeden g1 sirala"));
+});
+
+test("bilgi sorusu iş sanılmaz: yalnız soru sorulunca araç verilmez, model yazamazsa bilginin kendisi gider", async () => {
+  for (const soru of ["video nasıl yapılıyo baştan sona anlatsana", "eller niye bozuk çıkıyo sen napıyosun bunun için", "pod kapanınca videolar gidiyo mu"]) {
+    const b = kur({ yanitlar: ["Önce senaryoyu yazarım, sonra sahneleri çizerim."] });
+    await b.yaz(soru);
+    const [istek] = b.kayit.ai;
+    assert.ok(!istek.tools, "araçsız");
+    assert.match(istek.messages.at(-1).content, new RegExp(`^${soru}[^]*Bot notu: Mert soru soruyor[^]*\n- \\p{L}`, "u"));
+    assert.doesNotMatch(istek.messages[1].content, /MERT BÖYLE SÖYLEYİNCE|BU KONUDA BİLDİKLERİN/);
+    assert.match(b.metinler(), /Önce senaryoyu yazarım/);
+    assert.equal(b.kayit.senaryo.length, 0);
+  }
+  for (const kotu of [undefined, "Bilmiyorum, el denetçisi puanlara bakıyor sanırım.", '{"islemler":[{"is":"sorun_bildir","metin":"eller bozuk"}]}']) {
+    const b = kur({ yanitlar: kotu ? [kotu] : [] });
+    await b.yaz("eller niye bozuk çıkıyo sen napıyosun bunun için");
+    assert.match(b.metinler(), /çizim modellerinin en zayıf yeridir/, String(kotu));
+    assert.equal(b.kayit.senaryo.length, 0);
+  }
+  // Öneri de istiyorsa araçlar durur; soruyu iş sanan çağrı geri döner, bilgi yeniden hatırlatılır.
+  for (const [soru, yanlis] of [["sence eller niye bozuk çıkıyo", { is: "sorun_bildir", metin: "el bozuk" }], ["sence video nasıl yapılıyo", { is: "video_ekle", konu: "Video nasıl yapılır" }], ["sence pod kapanınca videolar gidiyo mu", { is: "ekran", deger: "videolar" }]]) {
+    const b = kur({ yanitlar: [yap(yanlis), "Önce senaryoyu yazarım, sonra çizerim."] });
+    await b.yaz(soru);
+    assert.match(b.kayit.ai[0].messages[1].content, /BU KONUDA BİLDİKLERİN/);
+    assert.match(b.kayit.ai[1].messages.at(-1).content, /soru sordu[^]*bu bilgiden kur:\n- \p{L}/u);
+    assert.match(b.metinler(), /Önce senaryoyu yazarım/);
+    assert.equal(b.kayit.senaryo.length, 0);
+  }
+  // Emir veren sözde "neden", "nasıl" geçse de bilgi eklenmez, araçlar ve iş örnekleri durur
+  for (const emir of ["çocuklara neden uyumaları gerektiğini anlatan video hazırla", "dizi yap aynı karakterle devam etsin nasıl olursa olsun", "sesini benim sesimle değiştir nasıl yaparsan yap"]) {
+    const b = kur({ yanitlar: ["Tamam."] });
+    await b.yaz(emir);
+    assert.ok(b.kayit.ai[0].tools?.length, emir);
+    assert.doesNotMatch(JSON.stringify(b.kayit.ai[0].messages), /BU KONUDA BİLDİKLERİN|Bot notu/, emir);
+  }
+  const ikisi = kur({ yanitlar: ["Tamam."] });
+  await ikisi.yaz("ilkini sil, bir de söyle eller niye bozuk çıkıyor");
+  assert.ok(ikisi.kayit.ai[0].tools?.length);
+  assert.match(ikisi.kayit.ai[0].messages[1].content, /BU KONUDA BİLDİKLERİN \([^)]*istediği işleri yap, sorduğu kısmı da buradan yanıtla/);
+  assert.doesNotMatch(ikisi.kayit.ai[0].messages[1].content, /iş ya da video başlatma/);
+  // Aynı konuda açık emir verirse video yapılır
+  const b = kur({ yanitlar: [yap({ is: "video_ekle", konu: "Pod ne demek", sure: 10 })] });
+  await b.yaz("pod ne demek diye bir video yapsana");
+  assert.equal(b.kayit.senaryo.length > 0, true);
+});
+
+test("işle birlikte sorulan soru da yanıtlanır, zor mesajda önce büyük model düşünür", async () => {
+  const b = kur({ kv: { uret_kuyruk: [is("a1"), is("a2")] }, yanitlar: [arac("yap", { yanit: "10 doların var.", islemler: [{ is: "kuyruk_kalite", id: "a2", kalite: "4K60" }] })] });
+  await b.yaz("ikinciyi 4k yap, sonra kaç param var söyle");
+  assert.equal(b.kayit.ai[0].model, "openai/gpt-oss-120b");
+  assert.match(b.kayit.ai[0].messages[1].content, /BİRDEN ÇOK İSTEK/);
+  assert.match(b.metinler(), /4K[\s\S]*10 doların var\./);
+  assert.equal(b.kayit.ai.length, 1);
+  const c = kur({ yanitlar: [arac("yap", { yanit: "Şu an bakiyen yetiyor.", islemler: [] })] }); // yalnız yanıt geldiyse o yazılır
+  await c.yaz("param yeterse başlat yoksa söyle");
+  assert.match(c.metinler(), /Şu an bakiyen yetiyor/);
+  const d = kur({ yanitlar: ["İyiyim."] });
+  await d.yaz("naber");
+  assert.equal(d.kayit.ai[0].model, "openai/gpt-oss-20b");
+});
+
+test("istenen kod kopyalanan kutuda gelir, içindeki işaretler bozulmaz", async () => {
+  const b = kur({ yanitlar: ["İşte sayfan:\n```html\n<h1>**Merhaba**</h1>\n# not\n```\nTarayıcıda aç."] });
+  await b.yaz("bana basit bi html sayfa kodu yaz");
+  const m = b.kayit.tg.findLast((x) => x.text);
+  const { offset, length, type } = m.entities[0];
+  assert.deepEqual([type, m.text.slice(offset, offset + length)], ["pre", "<h1>**Merhaba**</h1>\n# not"]);
+  assert.match(m.text, /Tarayıcıda aç\.$/);
+  assert.deepEqual(kodlu("kodsuz ` yazı"), { text: "kodsuz ` yazı" });
+  assert.deepEqual(kodlu("```js\nx()"), { text: "x()", entities: [{ type: "pre", offset: 0, length: 3 }] }); // yarım kalan blok
 });
