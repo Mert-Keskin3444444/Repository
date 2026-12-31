@@ -11,7 +11,7 @@ sys.path[:0] = [str(KOK / "video"), str(KOK / "video/runpod")]
 
 import otonom_kareler as k  # noqa: E402
 import otonom_uretim as u  # noqa: E402
-from otonom_netlik import DERIN, cizilir, genc_yuz, hayvan_izi, koyu_gri, netlestir, pantolonlu, su_halkasi, tozsuz  # noqa: E402
+from otonom_netlik import DERIN, cizilir, genc_yuz, hayvan_izi, iki_yuz, koyu_gri, netlestir, pantolonlu, su_halkasi, tozsuz  # noqa: E402
 
 BULANIK = re.compile(r"shallow|blur|bokeh|out[- ]of[- ]focus|soft[- ]focus|tilt[- ]shift|rack focus", re.I)
 
@@ -24,6 +24,7 @@ BULANIK = re.compile(r"shallow|blur|bokeh|out[- ]of[- ]focus|soft[- ]focus|tilt[
     ("Close-up over the old man's blurred shoulder, the girl's face sharp.", "Close-up over the old man's shoulder, the girl's face sharp."),
     ("A blurred coil of rope sits in the corner beside an out-of-focus lantern.", "A coil of rope sits in the corner beside a lantern."),
     ("She stands against a heavily blurred background.", "She stands against a sharp background."),
+    ("The dark pine thicket is blurred in the distance.", "The dark pine thicket is in sharp focus in the distance."),
     ("The background is out of focus, the crowd is blurred behind him.", "The background in sharp focus, the crowd is in sharp focus behind him."),
     ("A quick rack focus to the key, with soft creamy bokeh.", f"A quick push-in to the key, with {DERIN}."),
     ("He sprints past with natural motion blur.", "He sprints past with crisp movement."),
@@ -147,6 +148,28 @@ def test_boyu_yazan_montun_altina_pantolon_yazilir():
         assert pantolonlu(ayni) == ayni
 
 
+@pytest.mark.parametrize("once,sonra", [
+    ("Second character: the Mira, 5-year-old girl with short brown hair, wearing a tiny red sweater and muddy shoes, small and fragile, clutching a worn stuffed rabbit.",
+     "Second character: the Mira, 5-year-old girl with short brown hair, wearing plain dark trousers, a tiny red sweater and muddy shoes, small and fragile, clutching a worn stuffed rabbit."),
+    ("A courier in his twenties, about 1.78 m tall, wearing a bright orange rain jacket.", "A courier in his twenties, about 1.78 m tall, wearing plain dark trousers, a bright orange rain jacket."),
+    ("A postwoman of 32, wearing a yellow parka and a red hat.", "A postwoman of 32, wearing plain dark trousers, a yellow parka and a red hat."),
+])
+def test_alti_yazmayan_insana_pantolon_yazilir(once, sonra):
+    """Çocuğun altında ne olduğu yazmıyordu: bir sahnede kırmızı etek, ötekinde bej şort çizildi (b5t229ac, 31 Aralık)."""
+    assert pantolonlu(once) == sonra and pantolonlu(sonra) == sonra
+
+
+@pytest.mark.parametrize("ayni", [
+    "A girl of seven, wearing a red sweater and a blue skirt.", "A man in his 40s, wearing a linen shirt and beige chinos.", "A woman wearing a red summer dress and a denim jacket.",
+    "The mouse, a tiny brown field mouse, wearing a miniature yellow knitted sweater.",
+    "A baby boy wearing a yellow knitted sweater.", "A woman in her forties, wearing a long flowing wool coat over a white blouse.",
+    "A boy of six, wearing a long oversized sweater, barefoot.", "A robot with a man's voice, wearing a red vest.",
+    "A man in his 40s, wearing a wet shirt and swimming goggles.", "A cat in his prime, wearing a silk vest.",
+])
+def test_alti_yazan_hayvan_ve_bebek_oldugu_gibi_kalir(ayni):
+    assert pantolonlu(ayni) == ayni
+
+
 def test_rengi_yazmayan_koyu_pantolon_koyu_gri_yazilir():
     """"Plain dark trousers" ana karede gri, yan portrede lacivert çizildi (30 Aralık): giysinin rengi filmin her karesinde aynı olsun."""
     for once, sonra in (("wearing plain dark trousers, a coat", "wearing plain dark grey trousers, a coat"), ("a coat, dark wool trousers and boots", "a coat, dark grey wool trousers and boots"),
@@ -233,6 +256,7 @@ def test_tarifteki_noktali_virgul_virgul_olur(metin, beklenen):
 
 
 @pytest.mark.parametrize("cumle, kalan", [
+    ("The dim light from the window illuminates the dust in the air.", ""),
     ("The light catches the floating dust motes in the air.", ""), ("Tiny dust motes dance in the shafts of pale blue light.", ""),
     ("Dust particles swirl in the stale air, catching the faint light.", ""), ("Dust particles dance in the heavy, hot air.", ""),
     ("The air is thick with dust motes in the warm, low-light atmosphere.", ""), ("The atmosphere is dusty and calm.", "The atmosphere is calm."),
@@ -259,3 +283,27 @@ def test_tozsuz_sahneler_ayri_okunur():
     assert [" ".join(x.split()) for x in tozsuz(" ||| ".join(f"{yer} {x}" for x in olaylar)).split("|||")] == [f"{temiz} {x}" for x in olaylar]
     assert tozsuz("Dust floats in the lamp light. Adventure film frame, sweeping natural landscape.") == "Adventure film frame, sweeping natural landscape."
     assert tozsuz("He sits.  Rain falls ||| He runs") == "He sits.  Rain falls ||| He runs"
+
+
+_KIZ = "Second character: the girl, a seven-year-old girl, blonde braided hair, a pale yellow cotton dress."
+
+
+@pytest.mark.parametrize(("ikinci", "olay", "cekim", "yeni"), [
+    # Köpekli çocuklar provası (31 Aralık): tek yüz istenince kız çizilmedi, örgüsü oğlana geçti
+    (_KIZ, "He and the girl strain against the gate, legs digging into the stone.", "A close-up of the face, handheld shot.", "A medium two-shot of both faces, handheld shot."),
+    (_KIZ, "The boy and the girl push the door.", "Close-up shot, eye level.", "Medium two-shot of both faces, eye level."),
+    (_KIZ, "They push the gate together.", "Close-up of their faces, low light.", "Medium two-shot of both faces, low light."),
+    (_KIZ, "He and the girl run.", "The camera holds an extreme close-up of his face, low light.", "The camera holds a medium two-shot of both faces, low light."),
+    # Kız başka iş görüyorsa, yalnız karede olduğu yazıyorsa, ikinci hayvansa ya da çekim zaten genişse olduğu gibi kalır
+    (_KIZ, "He strains against the gate. The girl watches him.", "A close-up of the face, handheld shot.", ""),
+    (_KIZ, "He kneels. He and the girl are both in the frame.", "Close-up of his face, eye level.", ""),
+    ("Second character: the dog, a small golden puppy.", "He and the dog run.", "Close-up of the face, eye level.", ""),
+    (_KIZ, "He and the girl run.", "Waist-up medium shot, eye level.", ""),
+    ("", "He and the girl run.", "Close-up of the face, eye level.", ""),
+])
+def test_iki_kisi_birlikte_is_gorurken_iki_yuz_istenir(ikinci, olay, cekim, yeni):
+    def sahne(x):
+        return " ".join(y for y in ("A boy in a teal tunic.", ikinci, olay, x, "Film frame.") if y)
+    tek = "A boy in a teal tunic. He sits alone. A close-up of the face, still."
+    assert iki_yuz(f"{sahne(cekim)} ||| {tek}") == f"{sahne(yeni or cekim)} ||| {tek}"
+    assert (yeni or cekim) in cizilir(sahne(cekim))

@@ -782,6 +782,9 @@ def test_portre_ve_nesne_dizinin_her_bolumunde_ayni_tohumla_cizilir(tmp_path, mo
 @pytest.mark.parametrize("cumle,beklenen", [
     ("He wears a grey work shirt with rolled sleeves, faded blue jeans and scuffed black leather boots.", "He wears a grey work shirt with rolled sleeves."),
     ("She wears leather boots, a green wool cloak and grey trousers.", "She wears a green wool cloak."),
+    ("He and the girl strain against the iron gate, shoulders heaving, legs digging into the stone.", "He and the girl strain against the iron gate, shoulders heaving."),
+    ("The old baker and his son lift the crate, boots in the snow.", "The old baker and his son lift the crate."),
+    ("The water laps at his boots, cold and relentless, urging him to act quickly.", ""),
     ("One thin plastic bank card, deep blue with a silver chip, lies on the wet concrete floor.", "One thin plastic bank card, deep blue with a silver chip."),
     ("A cramped room with cracked walls, a wet concrete floor, a rusted table and one vending machine, late afternoon.",
      "A cramped room with cracked walls, a rusted table and one vending machine, late afternoon."),
@@ -3640,6 +3643,9 @@ def test_virgulle_ayrilan_sifat_giysiden_kopmaz(giyer, giysiler):
 
 def test_seyrek_giysi_iki_kisilik_cumlede_gecer():
     assert k._giydikleri("A judoka in his twenties, wearing a white judogi with a black belt.", True) == ["a white judogi"]
+    # Kişiyi tanıtan tek parlak renk gömleğin eki diye düşünce kayış final karesinin özetinde hiç geçmedi (b5t229ac, 31 Aralık)
+    kayisli = "A man in his forties, wearing a faded charcoal work shirt with a bright green leather strap across his chest, dark denim trousers and brown boots."
+    assert k._giydikleri(kayisli, True) == ["a faded charcoal work shirt", "a bright green leather strap"]
     assert k._giydikleri("A dancer in her twenties with a dark bun, wearing a pale pink tutu, white tights and satin shoes.", False) == ["a pale pink tutu", "white tights", "satin shoes"]
     for tarif in ("A man in his thirties, wearing glasses and a hat.", "A baker in his fifties on a fleece blanket."):
         assert k._giydikleri(tarif, True) == []
