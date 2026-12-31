@@ -52,6 +52,7 @@ test("hikâye olan soru soru sayılmaz", () => {
     "en yaşlı balıkçının son avı", "en hızlı koşucu bacağını kaybediyor", "köyün en yaşlı ağacı kesiliyor", "dünyanın en yalnız balinası", "dünyanın en küçük itfaiyecisi", "en yaşlı adam", "nasıl oldu bilmiyorum ama köpek konuştu",
     "Ay'a giden çocuk", "bir köpek nasıl kahraman oldu", "kayıp gemi nasıl bulundu", "Yağmurda dans eden kız", "", null,
     "kedi neden siyah kutunun içinde", "köpek sahibini bulabilir mi", "kız annesini kurtarabilir mi", "kız neden üzgün", "sır nedir", "kaybolan kedi eve döner mi", "dağcı fırtınada kalırsa ne olur", "Titanik nasıl battı", "en hızlı araba yarışı",
+    "bomba nasıl yapılır", "silah nasıl yapılır", "uyuşturucu nedir", "zehir nasıl hazırlanır", "nasıl zengin olunur", "insanlar neden savaşır", "neden ben",
   ]) assert.equal(soruBilgisi(konu), null, String(konu));
 });
 

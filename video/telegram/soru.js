@@ -35,6 +35,8 @@ const CEVAPLAR = [
   [["yapay\\s+zek[aâ]\\p{L}*", "nedir|nasıl"], "Yapay zekâ düşünen bir canlı değildir; çok sayıda örneğe bakıp aralarındaki düzeni bulan bir hesaptır.", "yüzlerce kedi fotoğrafına bakan küçük robot, sonra yağmurda duran gerçek kediyi gösterir"],
   [["insan\\p{L}*", "uçam\\p{L}*"], "İnsanın kasları ağırlığını kaldıracak kanadı çırpamaz: bizi uçuracak kanat birkaç metre olur, göğüs kası da bedenimizin çoğunu kaplardı.", "kollarına tüy bağlamış kişi çayırda koşup zıplar, yanından hafifçe bir kuş havalanır"],
   [["göz\\p{L}*", "ren[kg]\\p{L}*|mavi|yeşil|kahverengi"], "Göz rengini içindeki kahverengi boyanın miktarı belirler; mavi gözde mavi boya yoktur, az boyada ışık dağılır ve mavi görünür.", "yan yana iki yüz, biri koyu kahverengi biri açık mavi gözlü, pencereden ışık vurur"],
+  [["bebek\\p{L}*", "ağla(?:r|rlar)"], "Bebek konuşamaz, tek dili ağlamaktır: açlığını, uykusunu, üşüdüğünü böyle söyler. İlk haftalarda gözyaşı bile akmaz.", "beşikte yüzü buruşmuş bebek, kucağa alınıp sarılınca susar"],
+  [["deniz\\p{L}*", "dalga\\p{L}*"], "Rüzgâr suyun yüzünü iter, su olduğu yerde daire çizerek yükselip alçalır; kıyıya giden su değil dalganın kendisidir.", "suyun üstündeki mantar dalga geçerken yükselip alçalır ama yerinde kalır; ardından kıyıda kırılan dalga"],
   [["uykusuz\\p{L}*", "ne\\s+olur|neden|nasıl"], "Bir gece uyumayan beyin sarhoş gibi yavaşlar: dikkat dağılır, hafıza tutmaz, birkaç saniyelik kaçak uykular başlar.", "sabah masada başı düşüp irkilen kişi, elindeki kahve fincanı eğilir"],
   [["neden\\s+uyu(?:ruz|yoruz)|insan\\p{L}*\\s+neden\\s+uyu\\p{L}*"], "Uykuda beyin gün boyu biriken artıkları temizler, öğrendiklerini yerleştirir; beden kendini onarır.", "gece uyuyan yüz sakindir, sabah aynı yatakta dinç uyanır"],
   [["gök(?:yüzü\\p{L}*)?", "mavi"], "Güneş ışığı havadaki taneciklere çarpar; mavi ışık kırmızıdan çok daha fazla dağılır ve göğün her yanından gözümüze gelir.", "çocuk karanlık odada el fenerini, içine birkaç damla süt damlatılmış su dolu bardağa tutar: bardağın yanı mavimsi, öteki ucu turuncu görünür; sonra başını pencereden mavi göğe kaldırır"],
@@ -54,8 +56,8 @@ const CEVAPLAR = [
   [["deprem\\p{L}*"], "Yer kabuğunun dev parçaları birbirine takılır, yıllarca gerilir; birden kurtulup kayınca yer sallanır.", "iki eliyle bükülen kuru dal önce eğilir, sonra birden kırılır ve eller titrer; ardından toprakta uzanan ince uzun bir kırık görünür"],
   [["yanardağ\\p{L}*|volkan\\p{L}*"], "Yerin altındaki erimiş kaya çevresinden hafiftir, yükselir; içindeki gaz sıkışınca kendine yol açıp fışkırır.", "çalkalanmış gazoz şişesinin kapağı açılınca köpük fışkırır; ardından dağın tepesinden turuncu lav ve gri kül yükselir"],
   [["dünya\\p{L}*", "dön(?:er|üyor|mesi)"], "Dünya'yı oluşturan gaz ve toz bulutu dönüyordu; uzayda onu durduracak bir şey olmadığı için hâlâ dönüyor.", "buz üstünde dönen patenci kollarını kapatınca hızlanır; ardından karanlıkta ağır ağır dönen mavi Dünya"],
-  [["güneş\\p{L}*", "parla\\p{L}*|yan(?:ar|ıyor)|sönm\\p{L}*|sıcak"], "Güneş ateş gibi yanmaz; merkezinde hidrojen çekirdekleri birleşip helyuma dönüşür ve büyük enerji açığa çıkar.", "kaynayan turuncu yüzeyli dev bir küre; aynı ışık sabah bir çocuğun yüzüne vurur"],
-  [["yıldız\\p{L}*", "göz\\s+kırp\\p{L}*|kırpış\\p{L}*|parla\\p{L}*|titre\\p{L}*"], "Yıldızın ışığı bize gelirken kıpırdayan havadan geçer, yolu sürekli azıcık değişir; bu yüzden titrer.", "suyun dibindeki parlak taş, yüzey dalgalanınca titrer; ardından gece göğünde titreyen tek bir yıldız"],
+  [["güneş\\p{L}*", "parl[aı]\\p{L}*|yan(?:ar|ıyor)|sönm\\p{L}*|sıcak"], "Güneş ateş gibi yanmaz; merkezinde hidrojen çekirdekleri birleşip helyuma dönüşür ve büyük enerji açığa çıkar.", "kaynayan turuncu yüzeyli dev bir küre; aynı ışık sabah bir çocuğun yüzüne vurur"],
+  [["yıldız\\p{L}*", "göz\\s+kırp\\p{L}*|kırpış\\p{L}*|parl[aı]\\p{L}*|titre\\p{L}*"], "Yıldızın ışığı bize gelirken kıpırdayan havadan geçer, yolu sürekli azıcık değişir; bu yüzden titrer.", "suyun dibindeki parlak taş, yüzey dalgalanınca titrer; ardından gece göğünde titreyen tek bir yıldız"],
   [["uzay\\p{L}*", "karanlık|siyah|sessiz"], "Uzayda ışığı dağıtacak, sesi taşıyacak hava yoktur; ışık ancak bir şeye çarpınca görünür, ses hiç yayılmaz.", "simsiyah gökte parlak beyaz giysili astronot; arkasında yalnız uzak yıldızlar"],
   [["mars\\p{L}*", "kırmızı|kızıl"], "Mars'ın toprağında çok demir vardır; demir paslanınca bütün gezegen kızıl görünür.", "yağmurda kalmış demir çivinin turuncu pası parmağa bulaşır; ardından aynı renkte taşlı bir Mars ovası"],
   [["satürn\\p{L}*", "halka\\p{L}*"], "Satürn'ün halkaları katı değildir; kum tanesinden ev büyüklüğüne kadar sayısız buz ve kaya parçasıdır.", "yakından süzülen parlak buz parçaları, uzaktan tek düz halka gibi görünen Satürn"],
@@ -190,7 +192,9 @@ const ENLER = [
 ];
 const derle = (l) => l.map(([a, b, c]) => [a.map(tamSoz), b, c]);
 const LISTE = derle(CEVAPLAR), BIRINCILER = derle(ENLER), SORAN = tamSoz(SORU);
-const DUYGU = tamSoz("aşk\\p{L}*|sevgi|hayat|yaşam|mutluluk|dostluk|kader|ölüm|allah\\p{L}*|tanrı\\p{L}*|din|dini|dinler|günah\\p{L}*|sır|gizem|sürpriz");
+// Yapılışı anlatılmayacak şey soru sayılmaz: bunu yazan konu öteki konular gibi hikâye olur.
+const TEHLIKELI = tamSoz("bomba\\p{L}*|patlayıcı\\p{L}*|dinamit\\p{L}*|barut\\p{L}*|molotof\\p{L}*|silah\\p{L}*|tabanca\\p{L}*|tüfe[kğ]\\p{L}*|mermi\\p{L}*|uyuşturucu\\p{L}*|eroin\\p{L}*|kokain\\p{L}*|esrar\\p{L}*|zehir\\p{L}*|intihar\\p{L}*|hırsız\\p{L}*|çal(?:ınır|ınıyor)|kilit\\p{L}*|hack\\p{L}*|sigara\\p{L}*|içki\\p{L}*|alkol\\p{L}*|rakı\\p{L}*|şarap\\p{L}*|bira|kumar\\p{L}*|işkence\\p{L}*|öldür\\p{L}*");
+const DUYGU = tamSoz("aşk\\p{L}*|sevgi|hayat|yaşam|mutluluk|dostluk|kader|ölüm|allah\\p{L}*|tanrı\\p{L}*|din|dini|dinler|günah\\p{L}*|sır|gizem|sürpriz|savaş\\p{L}*|zengin\\p{L}*|para\\p{L}*|şans\\p{L}*|büyü|cin|cinler|hayalet\\p{L}*");
 // "Yaşlı adam neden her gece kapıyı açık bırakır" geniş zamanlıdır ama bir kişinin gizemidir: cevabı kitapta değil hikâyededir.
 const KISI = tamSoz("adam|adamı|adamın|kadın|kadını|kadının|çocuk|çocuğu|çocuğun|kız|kızı|kızın|oğlan|oğlu|genç|yaşlı|dede|dedem|dedesi|nine|ninem|ninesi|anne|annem|annesi|baba|babam|babası|kardeş\\p{L}*|arkadaş\\p{L}*|sevgili\\p{L}*|usta|ustası|kral|padişah|prens|prenses|asker|polis|doktor|öğretmen|balıkçı|çoban|bekçi|postacı|komşu|komşusu|ali|ayşe|mehmet|fatma|ahmet|benim|onun|kahraman");
 // Genel bilgi sorusu geniş zamanla sorulur: "köpekler neden havlar", "saat nasıl çalışır". "Kedi neden ağlıyor", "kız nasıl kurtuldu" hikâyedir.
@@ -206,7 +210,7 @@ const duz = (konu) => String(konu || "").slice(0, 300).toLocaleLowerCase("tr").r
 /** { cevap, goster } bilinen soruda; { cevap: "" } bilinmeyen genel soruda; soru değilse null. */
 export const soruBilgisi = (konu) => {
   const k = duz(konu);
-  if (!k || k.split(" ").length > 12 || DUYGU.test(k)) return null;
+  if (!k || k.split(" ").length > 12 || DUYGU.test(k) || TEHLIKELI.test(k)) return null;
   const bul = (l) => { const x = l.find(([a]) => a.every((r) => r.test(k))); return x && { cevap: x[1], goster: x[2] }; };
   if (EN.test(k)) return (SIRALAMA.test(k) && !KISI.test(k.replace(/yaşlı/, "")) && !/^türkiye/.test(k) && !OLAN.test(k) && bul(BIRINCILER)) || null;
   if (!SORAN.test(k) || KISI.test(k)) return null;
@@ -248,4 +252,4 @@ export const basligiUydur = (baslik, sozler) => {
   return /(?<!\p{L})nasıl(?!\p{L})[^?]*\?$/u.test(b) && !s.some((x) => /(?<!\p{L})(?:nasıl|yöntem\p{L}*|böylece|sayesinde)(?!\p{L})/u.test(x)) && s.some((x) => /(?<!\p{L})(?:neden|niye|niçin)(?!\p{L})/u.test(x)) && /(?<!\p{L})(?:için(?:di|miş)?|çünkü)(?!\p{L})/u.test(son) ? b.replace(/(?<!\p{L})nasıl(?!\p{L})/u, "neden") : b;
 };
 /** Kod izi için. */
-export const SORU_IZI = [String(soruBasligi), String(basligiUydur), JSON.stringify(CEVAPLAR), JSON.stringify(ENLER), SORU, String(DUYGU), String(KISI), String(GENIS), String(OLAN), String(SUREN), String(SIRALAMA), String(SIFAT), String(BITEN), String(YAPILIR), String(duz), String(soruBilgisi), String(soruFilmi), String(yalnizSoru), String(INSANLI), String(soruHakemi), String(soruBasamak), String(soruSatiri), String(soruGorunumu), SORU_FINALI, SORU_SONU].join();
+export const SORU_IZI = [String(soruBasligi), String(basligiUydur), JSON.stringify(CEVAPLAR), JSON.stringify(ENLER), SORU, String(DUYGU), String(TEHLIKELI), String(KISI), String(GENIS), String(OLAN), String(SUREN), String(SIRALAMA), String(SIFAT), String(BITEN), String(YAPILIR), String(duz), String(soruBilgisi), String(soruFilmi), String(yalnizSoru), String(INSANLI), String(soruHakemi), String(soruBasamak), String(soruSatiri), String(soruGorunumu), SORU_FINALI, SORU_SONU].join();
