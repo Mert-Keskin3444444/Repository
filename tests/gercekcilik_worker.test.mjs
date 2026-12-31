@@ -92,6 +92,10 @@ test("kar fırtınasında ve gecede tarzın güneşi, kırda pencere ışığı,
   assert.match(isik("macera", "Interior of a vast stone chamber with cracked mosaics. The column lies on the left, the arch stands on the right"), /adventure film frame, motivated natural light, true-to-life colors/);
   assert.doesNotMatch(isik("western", DUNYA.replace("midday heat haze", "at night")), /desert sunlight/);
   assert.equal(tarzIsigi(TARZLAR.macera.gorsel, "A snowy valley under a clear blue sky"), TARZLAR.macera.gorsel);
+  // Eski kentin sokağında uçsuz bucaksız manzara istenmez; kıyı kasabasında, dağın eteğindeki kentte istenir.
+  assert.doesNotMatch(tarzIsigi(TARZLAR.macera.gorsel, "A narrow cobbled street in an ancient city, tall sandstone walls. The gate stands on the right"), /landscape/);
+  assert.match(tarzIsigi(TARZLAR.macera.gorsel, "A narrow cobbled street in an ancient city, tall sandstone walls. The gate stands on the right"), /film frame, warm natural sunlight/);
+  for (const d of ["A town square below snowy mountains", "A dirt road through a wheat field, the city far on the horizon"]) assert.match(tarzIsigi(TARZLAR.macera.gorsel, d), /sweeping natural landscape/, d);
   assert.doesNotMatch(tarzIsigi(TARZLAR.tarih.gorsel, "A wide battlefield, grey sky"), /window/);
   // Soğuk renkli dünyada yüze sıcak ışık vurmaz; serin esinti ışık değildir, sıcak lamba ve açık gök kalır.
   for (const d of ["A rocky shore under a pale grey morning sky. Misty with soft, diffused natural light and a muted blue-grey color palette", "Twilight sky with a soft pink glow, dim blue light casting long shadows"]) assert.match(tarzIsigi(TARZLAR.duygu.gorsel, d), /soft natural light/, d);
@@ -125,9 +129,9 @@ test("tarifi tek sahnede geçen köpek ikinci kişi olur ve her sahnede aynı ç
   };
   const KUSUR = "ikinci kişi var ama ikinci alanında tarifi yok";
   const x = olc(kopekli(" a scruffy terrier with wet matted brown fur,"), "duygu", KONU);
-  const [bir, iki, uc] = x.sahneler.map((s) => s.prompt), CUMLE = "Second character: the lead dog, a scruffy terrier with wet matted brown fur.";
+  const [bir, iki, uc] = x.sahneler.map((s) => s.prompt), CUMLE = "Second character: the dog, a scruffy terrier with wet matted brown fur.";
   assert.ok(!bir.includes("Second character") && iki.includes(CUMLE) && uc.includes(CUMLE), iki);
-  assert.ok(iki.includes("The lead dog scurries away") && !x.kusurlar.includes(KUSUR), String(x.kusurlar));
+  assert.ok(iki.includes("The dog scurries away") && !x.kusurlar.includes(KUSUR), String(x.kusurlar));
   assert.ok(uc.includes("features a small metal tag.") && !/engraved/.test(uc), uc);
   assert.ok(olc(kopekli(""), "duygu", KONU).kusurlar.includes(KUSUR));
   // Küçük robot da öyledir: "the robot's casing" onu gösterir, "the robot's toolbox" göstermez.
@@ -191,6 +195,16 @@ test("dünyanın hedefine giden sahne içeride sayılmaz, final taşınmaz; elde
   // Otobüsün kendi içinde yaptığı iş orada kalır; kürek gerçekten insan boyundadır.
   assert.match(yaz("He pulls the violin case from under a bus seat, back bending hard").sahneler[1].prompt, /Inside the hollowed-out bus shell/);
   assert.match(yaz("He lifts the long oar over the seats", "the long oar", "man-high").metin, /man-high/);
+});
+
+test("açılmamış kapıyı iten sahne kapının önündedir; açıldıktan sonraki ve başka kapıdaki sahne kendi yerinde kalır", () => {
+  // 98. deneme: arkeolog ikinci sahnede kapıya omuz veriyor, kapı üçüncü sahnede açılıyordu; ikinci sahne kapının ardındaki geçitte yazılmıştı.
+  const KENT = "Ancient ruins of a desert city, sandy ground with scattered limestone pebbles, weathered sandstone walls. The ancient stone gate stands on the right, the vast desert expanse lies on the left. Pale blue midday sky, dry dusty air with fine sand";
+  const yaz = (iki, uc = "He heaves the gate open, his shoulders dropping") => olc({ ...paket({ dunya: KENT }), sahneler: [["", "He drops the empty backpack onto the sandy ground and lunges toward the ancient stone gate"], ["Inside the narrow stone passage", iki], ["", uc]]
+    .map(([yer, x]) => ({ yer, ara: "", seslendirme: "Arkeolog kapıyı omzuyla itti ve durmadan yüklendi!", prompt: `${x}. Fine dust drifts past his face. Waist-up medium tracking shot, 35mm lens.` })) }, "macera", "Arkeolog eski kent kapısını omzuyla iter").sahneler[1].prompt;
+  assert.match(yaz("He pushes against the heavy gate with his entire weight, back bending hard"), /Ancient ruins of a desert city/);
+  for (const x of ["He pushes the gate wide open and steps through, back bending hard", "He walks along the wall, his palm on the cold stone", "He pushes against the wooden door with his shoulder, back bending hard"]) assert.match(yaz(x), /Inside the narrow stone passage/, x);
+  assert.match(yaz("He pushes against the heavy gate with his entire weight", "He sits on the sandy ground, his shoulders dropping"), /Inside the narrow stone passage/);
 });
 
 test("dünyada anılan kıyının yanı ayrı yer değildir, uzaktakinin yanı ayrıdır; köprü kol boyunda yazılmaz", () => {
@@ -327,6 +341,21 @@ test("yerin iki sıfatı arasındaki virgül adını bölmez: aynı atölye ayr�
   assert.deepEqual(yaz("Inside the dry, stone well", "Interior of a dry, narrow stone well with a round well mouth high above, pale daylight on the damp walls, moss and grey stones"), [true, true, true]);
   // Sıfatları aynı olsa da başka oda ayrı yerdir.
   assert.deepEqual(yaz("Inside the dim, rustic wine cellar")[1], false);
+});
+
+test("kuyunun başındaki oda bütün sahnelerde aynıdır, kuyunun dibi kendi duvarları ve ışığıyla yazılır", () => {
+  // 96. deneme: "Yaşlı köylü sarığını çözüp kuyudaki torununa sarkıtır".
+  const KUYU = "Interior of a stone well-room, damp limestone walls, mossy floor, a deep dark circular stone well stands on the right, the heavy iron bucket lies on the left, dim grey daylight filtering through a small high slit";
+  const yaz = (yerler, dunya = KUYU) => olc({ ...paket({ dunya }), sahneler: ["He unwinds the long cloth from his head, shoulders working", "He lowers the long cloth hand over hand, heels digging in", "He pulls the long cloth tight around the boy, arms shaking"]
+    .map((x, i) => ({ yer: yerler[i], ara: "", seslendirme: "Köylü sarığını çözdü ve karanlığa doğru sarkıttı!", prompt: `${x}. Dust drifts past his face. Waist-up medium tracking shot, 35mm lens.` })) }, "sinematik", "Köylü sarığını kuyuya sarkıtır").sahneler.map((x) => x.prompt);
+  const ODA = "Inside the small round stone room, damp limestone walls", oda = yaz([ODA, ODA, "Elsewhere, in the dark depths of the well"]);
+  for (const x of oda.slice(0, 2)) assert.match(x, /circular stone well stands on the right/);
+  assert.match(oda[2], /Elsewhere, at the bottom of the deep stone well, round stone walls close on every side, pale daylight falling from the opening far above\./);
+  assert.doesNotMatch(oda[2], /stands on the right/);
+  // Kuyunun başı ve bütünü kuyuda geçen film olduğu gibi kalır; başka bir oda ilk sahnenin yeri diye ana mekân olmaz.
+  for (const y of ["Elsewhere, beside the old stone well in the yard", "Elsewhere, leaning over the depths of the old well", "Inside the old stone well house with wooden beams"]) assert.doesNotMatch(yaz(["", "", y])[2], /at the bottom of the deep/, y);
+  assert.doesNotMatch(yaz(["", "", "Inside the dark bottom of the well"], "Interior of a dry, narrow stone well, moss and grey stones, pale daylight")[2], /Elsewhere/);
+  assert.match(yaz(["Inside the cramped attic room", "Inside the cramped attic room", ""], "Interior of a rustic house, oak table on the left, the door stands on the right, daylight")[1], /Inside the cramped attic room/);
 });
 
 test("itilen sandık avuç kadar yazılmaz; yerine başkası çıkan eşya adıyla anılıp çizilmez", () => {

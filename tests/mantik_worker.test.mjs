@@ -5,12 +5,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
-import { bosunaIceri, tekElden, direksiyonda, surusSatiri, yanOzelAdi, finaliKoru, buharsizNefes, elindekiNesne, adiylaAnilan, duzgunTarif, yasliAdam, tekMalzeme, bacakKadraji, dinenHava, ipucuGecKalan, ipucuGorunmeyen, ipucuSatiri, geriGelen, guvertede, hayvanEsyasi, hayvanKadraji, hayvaninAdi, ipliksiz, kamerasiz, kimyasalli, kirilanEsya, kisisiDusen, kisitliKonu, esyaninAdi, devKaldiran, sariliUcan, parcaPlani, sonukLamba, sorulupGorunmeyen, takiliCark, tarzKopyasiz, tekMercek, yatanYer, sayiliCogul, dusmusHali, verilenParca, yananLamba, yanindaOlan, yansiyanIsik, yonsuzDuran } from "../video/telegram/mantik.js";
+import { esyaDurusu, tekHayvanAdi, bosunaIceri, tekElden, direksiyonda, surusSatiri, yanOzelAdi, finaliKoru, buharsizNefes, elindekiNesne, adiylaAnilan, duzgunTarif, yasliAdam, tekMalzeme, bacakKadraji, dinenHava, ipucuGecKalan, ipucuGorunmeyen, ipucuSatiri, geriGelen, guvertede, hayvanEsyasi, hayvanKadraji, hayvaninAdi, ipliksiz, kamerasiz, kimyasalli, kirilanEsya, kisisiDusen, kisitliKonu, esyaninAdi, devKaldiran, sariliUcan, parcaPlani, sonukLamba, sorulupGorunmeyen, takiliCark, tarzKopyasiz, tekMercek, yatanYer, sayiliCogul, dusmusHali, verilenParca, yananLamba, yanindaOlan, yansiyanIsik, yonsuzDuran } from "../video/telegram/mantik.js";
+import { karisikKonu, sartliIsler } from "../video/telegram/konu.js";
 
 const KAYNAK = new URL("../video/telegram/cloudflare_worker.js", import.meta.url);
 const kopya = join(tmpdir(), `mantik_worker_${process.pid}.mjs`);
-writeFileSync(kopya, readFileSync(KAYNAK, "utf8").replace(/from "\.\//g, `from "${new URL("./", KAYNAK).href}`) + "\nexport { paketDogrula, goruntuIstegi, hikayeOku, takimKonusu, konuJurisi, TARZLAR, GERI_GELEN };\n");
-const { paketDogrula, goruntuIstegi, hikayeOku, takimKonusu, konuJurisi, TARZLAR, GERI_GELEN } = await import(pathToFileURL(kopya).href).finally(() => rmSync(kopya, { force: true }));
+writeFileSync(kopya, readFileSync(KAYNAK, "utf8").replace(/from "\.\//g, `from "${new URL("./", KAYNAK).href}`) + "\nexport { paketDogrula, goruntuIstegi, hikayeOku, takimKonusu, konuJurisi, TARZLAR, GERI_GELEN, insanFilmi };\n");
+const { paketDogrula, goruntuIstegi, hikayeOku, takimKonusu, konuJurisi, TARZLAR, GERI_GELEN, insanFilmi } = await import(pathToFileURL(kopya).href).finally(() => rmSync(kopya, { force: true }));
 
 const KONU = "Yaşlı demirci, ocağındaki alevi söndürmemek için kükürt şişesiyle mendili tek hamlede sarmalayıp şişeyi kırarak son damla yanan kükürdü tencerenin altına itti.";
 const DEMIRCI = "A weathered old blacksmith in his late seventies, lean and slightly stooped, deep-set brown eyes, a thin white beard, wearing a coarse charcoal wool shirt with a high collar, a faded brown leather apron, rough brown trousers and sturdy black leather boots";
@@ -132,6 +133,15 @@ test("hikâyeyi okuyan hakem kusur bulmasa da kimyasalı ve filmde olmayan soruy
   assert.deepEqual((await groqla(hakem, () => hikayeOku(ENV(), KONU, hikaye, "duygu", [], 9000)))[0].kusurlar, ["soru"]);
   const [geri] = await groqla(() => ({ ...hakem(), geri: "3. sahnede kırılan şişe yeniden dökülüyor" }), () => hikayeOku(ENV(), KONU, { sahneler: hikaye.sahneler.map((x) => ({ ...x, seslendirme: "Demirci ocağın başında durdu." })) }, "duygu", [], 9000));
   assert.deepEqual(geri.kusurlar, ["geri"]);
+  // İşin gerçekte nasıl yapıldığı hakeme de söylenir (94. deneme: buzun üstüne yatırılan merdivenin "tepesine" çıkılıyordu).
+  const BUZ = "Adam, ince buzdaki köpeğe merdivenin üstünde sürünerek ulaşır", [, [buz]] = await groqla(hakem, () => hikayeOku(ENV(), BUZ, hikaye, "duygu", [], 9000));
+  assert.match(buz, /Konudaki iş buysa gerçekte böyle yapılır ve tersini gösteren sahne "olmaz" sayılır; konu başka bir işi anlatıyorsa bu satırı yok say: Merdiven dik durmaz/);
+  assert.doesNotMatch(istek, /gerçekte böyle yapılır/);
+  const [cati] = await groqla(hakem, () => hikayeOku(ENV(), BUZ, { sahneler: [{ olay: "Adam buzun üzerindeki köpeğe uzanır.", seslendirme: "Buz çatlıyordu." }, { olay: "Adam sürünür.", seslendirme: "Adam durmadı." }, { olay: "Adam köpeğe sarılır.", seslendirme: "Evinin çatısındaki köpeğini böyle kurtarmıştı!" }] }, "duygu", [], 9000));
+  assert.match(cati.notlar[0], /böyle bir yer yok/);
+  const kare = (konu) => goruntuIstegi(konu, { kurgu: { kahraman: "adam" }, sahneler: Array(3).fill({ olay: "Adam ilerler.", seslendirme: "Adam ilerledi!" }) }, TARZLAR.duygu, { sahne: 3, sure: 15, yayin: "short" });
+  assert.match(kare(BUZ), /Konudaki iş buysa karede böyle durur, prompt'lar buna uyar; konu başka bir işi anlatıyorsa bu satırı yok say: Merdiven dik durmaz/);
+  assert.doesNotMatch(kare("Yaşlı demirci ocağını söndürmemeye çalışır"), /buysa karede/);
 });
 
 test("yazarın yazdığı deneme konusu editörden geçer: dört aday yazılır, sağlamı seçilir; zehirli konu adaya giremez, acelede tek konu yazılır", async () => {
@@ -155,7 +165,11 @@ test("yazarın yazdığı deneme konusu editörden geçer: dört aday yazılır,
   const [, sartsiz] = await groqla(yanit, () => takimKonusu(ENV({ YAZIM_NOTU: "yazar" }), "duygu", { ...ayar, deneme: undefined }));
   assert.ok(/farklı türde olsun/.test(sartsiz[0]) && /En çok iki kişi/.test(sartsiz[0]) && /İlham/.test(sartsiz[0]) && !/şart/.test(sartsiz[0].split("Şu eski")[0]), sartsiz[0]);
   const [, ucKisi] = await groqla(yanit, () => takimKonusu(ENV({ YAZIM_NOTU: "yazar" }), "macera", { ...ayar, takimTarz: "macera", deneme: "Aynı sahnelerde iki insan ve bir hayvan birlikte görünsün." }));
-  assert.match(ucKisi[0], /istenen kişi sayısı tam olsun \(özne "iki çırak ve köpekleri"/);
+  assert.match(ucKisi[0], /istenen kişi sayısı tam olsun \(özne "\[kişi\], \[ondan yaşça çok farklı yakını\] ve \[hayvanı\]yla \[yer\] \.\.\."/);
+  assert.match(ucKisi[0], /işi baştaki kişi yapar/); // "iki arkeolog ve köpekleri": birbirine benzeyen iki kişi karışıyordu
+  // "Eski kentin taş zemininde buz tutan deliğe merdiven serip köpeğe doğru sürünür": rastgele yöntem şartın yerine uymuyordu.
+  assert.equal(ucKisi[0].match(/Yapılan iş aynen şudur, kişileri sen bul: \[kişi\], \[yakını\] ve (?:eşekleriyle|köpekleriyle|atlarıyla|keçileriyle) eski kentin taş sokağında /g)?.length, 4);
+  assert.ok(!/Olay iskeleti|gerçek yöntem olsun/.test(ucKisi[0]) && /nedenini koru, başka iş, eşya ya da tehlike ekleme/.test(ucKisi[0]), ucKisi[0]);
   // Örnek kişi yazılınca model sekiz konunun beşinde onu aynen kopyaladı: kalıp verilir. "Aynı karede görünsün" sözü konuya geçmez.
   const [, yasli] = await groqla(yanit, () => takimKonusu(ENV({ YAZIM_NOTU: "yazar" }), "tarih", { ...ayar, takimTarz: "tarih", deneme: "Kahraman bir çocuk ya da yaşlı bir insan olsun; sonunda üç kişi aynı karede görünsün." }));
   assert.match(yasli[0], /"\[yaşı\] yaşındaki \[işi\]" kalıbıyla .* "kare" ve "görülür" yazılmaz/);
@@ -311,6 +325,10 @@ test("yerdeki köpek bel üstü çekimde görünmez: çekim dize iner; kucaktaki
   assert.equal(yaz("The cat, a small ginger tabby with soft fur, approaches him. The cat drags the empty food bowl across the tiles. Waist-up medium shot."), "The cat, a small ginger tabby with soft fur, approaches him. The cat drags the empty food bowl across the tiles. Medium wide shot."); // denetim, 82. senaryo
   assert.equal(yaz("The puppy shakes the water from its coat. Waist-up medium shot."), "The puppy shakes the water from its coat. Medium wide shot.");
   assert.equal(yaz("The dog wags its tail on the dry padding. A waist-up medium tracking shot."), "The dog wags its tail on the dry padding. A medium wide tracking shot.");
+  // Bütün bedenle yapılan işin yanında yerde hayvan varsa yüz çekimi de dize iner (98. deneme); duran, bakan kahramanın yüzü ve işin yakını kalır.
+  assert.equal(yaz("He pushes against the stone with his entire weight. The dog trots toward the crack. Close-up of the face, handheld shot."), "He pushes against the stone with his entire weight. The dog trots toward the crack. Medium wide shot, handheld shot.");
+  assert.equal(yaz("Soaked, he pulls a sack over the chest. The dog shivers beside him. A close-up of the face, handheld shot."), "Soaked, he pulls a sack over the chest. The dog shivers beside him. A medium wide shot, handheld shot.");
+  for (const x of ["He stares at the gate. The dog trots toward the crack. Close-up of the face.", "The dog runs to the gate. Close-up of the face.", "He pushes the gate. The dog trots past. Close-up of the work being done, 35mm.", "He pushes the gate. The dog trots past. Close-up on the dog's paws.", "He pushes the gate. The gate creaks. Close-up of the face."]) assert.equal(yaz(x), x);
   for (const x of [
     "He kneels beside the dog. The dog wags its tail. A waist-up medium shot.", "He pulls the tiny kitten into his chest. The kitten watches him. Waist-up medium shot.", "The cat sits on the wooden workbench. A waist-up medium shot.",
     "He pulls the old dog close, one arm around each of them. The dog stands still. Waist-up medium shot.", "He rows hard while the dog sits near. Waist-up medium shot.", "The dog trots beside him. A close-up of the face.", "The dog runs ahead. A medium close-up shot.",
@@ -713,6 +731,9 @@ test("spor salonunda ağızdan buhar çıkmaz, sıçrayanın ayakları görünü
   // 88. yerel senaryo: kadın basketbolcu son saniyede sayı atıyor.
   const SALON = "Interior of a large basketball arena, polished oak floor, midday light from high skylights";
   const yaz = (dunya, prompt) => buharsizNefes({ dunya, sahneler: [{ prompt }] }).sahneler[0].prompt;
+  // 30 Aralık canlı paketi: yanan demirci ocağının başında ağızdan buhar çıkıyordu; soğuk gecede kalır.
+  assert.equal(yaz("Interior of a modest stone forge, pale gray afternoon", "He walks toward the glowing forge. His face stays fixed on the flame, breath visible in the cool air."), "He walks toward the glowing forge. His face stays fixed on the flame.");
+  assert.equal(yaz("A snowy forest at night", "He feeds the crackling fire, breath visible in the cold air."), "He feeds the crackling fire, breath visible in the cold air.");
   assert.equal(yaz(SALON, "She dribbles the ball toward the hoop, her breath heavy and visible. Her damp forehead shines."), "She dribbles the ball toward the hoop, her breath heavy. Her damp forehead shines.");
   assert.equal(yaz(SALON, "His breathing is heavy and visible."), "His breathing is heavy.");
   for (const [dunya, prompt] of [["Interior of a frozen warehouse, midday", "Her breath heavy and visible."], [SALON, "His breathing is heavy and visible in the cold air."], ["A rocky ridge under a pale sky", "Her breath heavy and visible."], [SALON, "The ball is heavy and visible."]]) assert.equal(yaz(dunya, prompt), prompt);
@@ -806,4 +827,59 @@ test("tek sopayı iki çocuk birden savurmaz; birlikte itilen taş kalır; sokak
   assert.equal(x.prompt, "He stares at the glass. His hands tremble.");
   for (const olay of ["Çocuk karanlık odaya girer ve yere bakar.", "Çocuk evin içinde yere çöküp bekler.", "Çocuk mutfağa kaçıp yere çöker."]) assert.equal(yer(olay).yer, ODA, olay);
   assert.equal(yer("Çocuklar korkuyla yere bakarken tozlar sızar.", { dunya: "Interior of a farmhouse, a yard behind the window" }).yer, ODA);
+});
+
+test("denemenin şartına uyan işler tek ve yalındır, yapay zekâ susunca konu onlardan kurulur", async () => {
+  await import("../video/telegram/cloudflare_worker.js"); // önce işçi: takim.js ile otopilot.js birbirini yükler
+  const { DENEME_KONUSU } = await import("../video/telegram/takim.js");
+  for (const [tarz, sart] of Object.entries(DENEME_KONUSU)) {
+    const s = sartliIsler(sart);
+    assert.ok(s.isler.length >= 12 && new Set(s.isler).size === s.isler.length, tarz);
+    for (const is of s.isler) assert.ok(!karisikKonu(is), is);
+    for (let i = 0; i < 200; i++) {
+      const konu = s.tohum();
+      assert.ok(!karisikKonu(konu) && !/undefined|\[|\s{2}/.test(konu), konu);
+      if (tarz === "macera") assert.match(konu, /^\p{Lu}\p{L}+(?: \p{L}+)?, (?:\p{L}+ ){1,2}ve (?:eşekleriyle|köpekleriyle|atlarıyla|keçileriyle) eski kentin taş sokağında /u);
+    }
+  }
+  // Çekilmiş iş arkaya geçer, liste kısalmaz; şart tanınmıyorsa eski yöntem listesi kullanılır.
+  const hepsi = sartliIsler(DENEME_KONUSU.duygu).isler, eski = hepsi[0], l = sartliIsler(DENEME_KONUSU.duygu, (x) => x !== eski).isler;
+  assert.deepEqual([l.length, l.at(-1)], [hepsi.length, eski]);
+  assert.equal(sartliIsler("Kahraman bir robot olsun."), null);
+  assert.equal(sartliIsler(""), null);
+});
+
+test("kuş ve hayvan bedeni kuralları insan kahramana yazılmaz, yanındaki hayvana tek cümle yeter", () => {
+  for (const [konu, kahraman, tur] of [
+    ["Dağcı zirveye tırmanır", "Dağcı", "insan"], ["Yaşlı köylü sarığını sarkıtır", "Yaşlı köylü ve kuyudaki torunu", "insan"], ["Balıkçı ağını örer", "Kadın balıkçı", "insan"],
+    ["Çoban atını kurtarır", "Çoban", "yaninda"], ["Arkeolog kapıyı iter", "Arkeolog, dedesi ve köpeği", "yaninda"], ["Kurt adama yaklaşır", "Yaşlı adam ve kurt", "yaninda"],
+    ["Dolunay", "Kurt adam", ""], ["Kedi aşçı pizza yapar", "Şef kedi Pamuk", ""], ["Robot kapıyı açar", "Küçük robot", ""], ["Kıyıda", "Deniz kızı", ""], ["Kıyıda", "", ""],
+  ]) assert.equal(insanFilmi(konu, kahraman), tur, kahraman);
+  const istek = (konu, kahraman) => goruntuIstegi(konu, { kurgu: { kahraman }, sahneler: Array(3).fill({ olay: "Dağcı ipe asılır.", seslendirme: "Dağcı ipe asıldı!" }) }, TARZLAR.macera, { sahne: 3, sure: 15, yayin: "short" });
+  assert.doesNotMatch(istek("Dağcı zirveye tırmanır", "Dağcı"), /hayvan ya da yaratıksa|Yandaki hayvan/);
+  const yan = istek("Çoban atını kurtarır", "Çoban");
+  assert.ok(/Yandaki hayvan kendi bedeniyle yazılır/.test(yan) && !/hayvan ya da yaratıksa/.test(yan));
+  assert.match(istek("Kedi aşçı pizza yapar", "Şef kedi Pamuk"), /Kahraman hayvan ya da yaratıksa türünün gerçek anatomisini/);
+});
+
+test("tek köpekli filmde 'lead dog' yazılmaz; sürüde, kızakta ve ikinci köpekte kalır", () => {
+  const f = (prompt, ek = {}) => tekHayvanAdi({ karakter: "A man", dunya: "A frozen lake", ikinci: null, sahneler: [{ prompt, yer: "", ara: "" }], ...ek });
+  const x = f("He hauls the small dog, both arms wrapped around the lead dog.", { ucuncu: { ad: "the lead dog", tarif: "a white dog" } });
+  assert.equal(x.sahneler[0].prompt, "He hauls the small dog, both arms wrapped around the dog.");
+  assert.equal(x.ucuncu.ad, "the dog");
+  for (const y of ["The lead dog pulls the sled.", "The lead dog runs ahead of the pack.", "The lead dog barks at the second dog.", "The lead horse rears, the horses follow."]) assert.equal(f(y).sahneler[0].prompt, y);
+  assert.equal(f("The lead climber pulls the rope.").sahneler[0].prompt, "The lead climber pulls the rope.");
+  assert.equal(tekHayvanAdi(null), null);
+});
+
+test("yer alanına yazılan eşyanın duruşu dünyanın cümlesi olur, sahne başka yer sayılmaz", () => {
+  // 94. deneme: üç sahnenin de yeri "The long metal ladder lies horizontally across the thin ice." idi.
+  const GOL = "The frozen lake lies on the left, the small wooden house stands on the right. The thin ice covers the dark water under a pale grey winter sky", DURUR = "The long metal ladder lies horizontally across the thin ice";
+  const f = (yerler, dunya = GOL) => esyaDurusu({ dunya, sahneler: yerler.map((yer) => ({ yer, prompt: "He crawls." })) });
+  const x = f([`${DURUR}.`, `Elsewhere, ${DURUR.toLowerCase()}`, `${DURUR}.`]);
+  assert.equal(x.dunya, `${GOL}. ${DURUR}.`);
+  assert.deepEqual(x.sahneler.map((y) => y.yer), ["", "", ""]);
+  // Tek sahnedeki duruş, dünyada olmayan zemin ve gerçek yer kalır.
+  for (const y of [["", `${DURUR}.`, ""], ["", "A steep wooden ladder leans against the terracotta tiles.", "A steep wooden ladder leans against the terracotta tiles."], ["", "Inside the narrow stone passage", "Inside the narrow stone passage"], ["Elsewhere, on the far shore of the frozen lake", "Elsewhere, on the far shore of the frozen lake", ""]]) assert.deepEqual(f(y).sahneler.map((z) => z.yer), y);
+  assert.equal(esyaDurusu(undefined), undefined);
 });

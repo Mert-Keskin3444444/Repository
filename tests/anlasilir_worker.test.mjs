@@ -1,7 +1,7 @@
 // Görüntü modeline giden metin tek okumada anlaşılır mı? Örnekler 31 Aralık 09:00 denemesinin (b5t229ac, "Kenan sel sularında") kendi metnidir.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { anlasilirSatiri, dogruKat, dusuncesiz, kayipEsya, kayissiz, kucaktaki, olcusuz, renksiz, sadeEsya, sozuBitir, suSeviyesi, ulasilanEl, vurulanKarede, yerindekiAski } from "../video/telegram/anlasilir.js";
+import { aletiElinde, anlasilirSatiri, dogruKat, dusuncesiz, kayipEsya, kayissiz, kucaktaki, kurtarilmayan, olcusuz, renksiz, sadeEsya, sessiz, sozuBitir, suSeviyesi, tavanYukarida, tersineKurtaran, ulasilanEl, vurulanKarede, yerdekineSarilan, yeriDegisen, yerindekiAski } from "../video/telegram/anlasilir.js";
 import { hamleCekirdegi, HAMLELER, karisikKonu, YALIN_KONU } from "../video/telegram/konu.js";
 
 const ADAM = "A man in his mid-forties, lean and weathered, dark brown eyes, short graying hair, wearing a faded charcoal work shirt, dark denim trousers and scuffed brown leather work boots";
@@ -135,8 +135,8 @@ test("virgülle biten söz virgülsüz biter; kilitli kapıyı açmak ve pencere
   assert.equal(sozuBitir("Ama o gün,"), "Ama o gün.");
   assert.equal(sozuBitir("Su yükseliyor ve,"), "Su yükseliyor!");
   assert.equal(sozuBitir("Peki kapı açılacak mı?"), "Peki kapı açılacak mı?");
-  for (const x of ["Çilingir kilitli kapıyı açıyor", "Pencerenin arkasında kalan kedi miyavlar", "Dalgıç gemi enkazına iner", "Kadın kapağı sıkışan kavanozu açar", "Şemsiyesiz kız yağmurun altında kalır"]) assert.equal(anlasilirSatiri(x, []), "", x);
-  for (const x of ["İtfaiyeci enkazın altında kalan kızı çıkarır", "Çocuk asansörde kilitli kalır", "Madenci göçükten arkadaşını çıkarır", "Çoban yarıkta sıkışan kuzuyu çeker", "Kapının arkasında kalan köpeği kurtarır"]) assert.match(anlasilirSatiri(x, []), /Mahsur kalan/, x);
+  for (const x of ["Çilingir kilitli kapıyı açıyor", "Pencerenin arkasında kalan kedi miyavlar", "Dalgıç gemi enkazına iner", "Köylü kuyudaki suyu çeker", "Kadın kapağı sıkışan kavanozu açar", "Şemsiyesiz kız yağmurun altında kalır"]) assert.equal(anlasilirSatiri(x, []), "", x);
+  for (const x of ["İtfaiyeci enkazın altında kalan kızı çıkarır", "Çocuk asansörde kilitli kalır", "Dede sarığını kuyudaki torununa sarkıtır", "Kuyuya düşen küçük köpeği kurtarır", "Madenci göçükten arkadaşını çıkarır", "Çoban yarıkta sıkışan kuzuyu çeker", "Kapının arkasında kalan köpeği kurtarır"]) assert.match(anlasilirSatiri(x, []), /Mahsur kalan/, x);
 });
 
 test("aranan kolye dünyada yerde yatmaz, kayıp şehir kalır; siyah beyaz filmde renk yerine ton yazılır", () => {
@@ -152,4 +152,83 @@ test("aranan kolye dünyada yerde yatmaz, kayıp şehir kalır; siyah beyaz film
   const z = renksiz(film("He peels an orange beside an amber glass bottle, an orange scarf on his arm, and holds the golden key.", { nesne: { ad: "the golden key", tarif: "a golden key with a round head" } }), NOIR);
   assert.equal(m(z), "He peels an orange beside a pale glass bottle, a pale scarf on his arm, and holds the pale key.");
   assert.deepEqual(z.nesne, { ad: "the pale key", tarif: "a pale key with a round head" });
+});
+
+test("sel sularında kurtarılan suya indirilmez; tekneye, sala indirmek ve selsiz film kalır", () => {
+  const t = (konu, ...olaylar) => tersineKurtaran(konu, olaylar);
+  const kopek = "Kenan, yukarıdaki boşlukta titreyen küçük köpek yavrusunu yakalayıp aşağı çeker.";
+  assert.equal(t("Çatı ustası Kenan, selin bastığı evde çatıyı içeriden baltayla delip çıkar", "Kenan baltayı vurur.", kopek), kopek);
+  for (const x of [["Selin damdaki kediyi indirir", "Selin kediyi aşağı indirir."], ["Sel basan köyde baba kızını kurtarır", "Baba kızını aşağı, tekneye indirir."], ["Sel basan köyde baba kızını kurtarır", "Baba kızını sudan yukarı çeker."], ["Sel basan evde Ali kapıyı açar", "Ali perdeyi aşağı çeker."]]) assert.equal(t(...x), "", x[1]);
+});
+
+test("ses çizilmez: duvarda yankılanan 'crack' düşer, gerçek çatlak kalır; boy ölçüsü rakamla yazılmaz", () => {
+  // Denetimin iki cümlesi: sesi çıkaran cümle yarım kalmaz, baştaki "and" düşer.
+  assert.equal(m(sessiz(film("He lets out a cry ringing with joy. He runs."))), "He lets out a cry ringing with joy. He runs.");
+  assert.equal(m(sessiz(film("A sharp crack reverberates through the stone walls, and he jumps back."))), "He jumps back.");
+  assert.equal(m(sessiz(film("She gives a scream echoing through the hall. She hears a low hum filling the room."))), "She gives a scream echoing through the hall. She hears a low hum filling the room.");
+  assert.equal(m(sessiz(film("As he pulls the rope, a loud creak echoes through the tower. Dust falls."))), "He pulls the rope. Dust falls.");
+  // 25-30 Aralık canlı paketlerinin kendi cümleleri.
+  const yaz = (x) => m(sessiz(film(x)));
+  assert.equal(yaz("His jaw tightens, eyes narrow, and a sharp crack reverberates through the stone walls. He runs."), "His jaw tightens, eyes narrow. He runs.");
+  assert.equal(yaz("The dragon hovers, quartz crystals trembling, a soft hum filling the air."), "The dragon hovers, quartz crystals trembling.");
+  assert.equal(yaz("Mist drifts, while distant thunder rolls faintly. He climbs."), "Mist drifts. He climbs.");
+  for (const x of ["A deep crack runs across the wall. He runs.", "The thunder rolls over the hills as he runs.", "The barrel rolls down the hill.", "The crowd fills the hall."]) assert.equal(yaz(x), x);
+  const boy = (karakter) => olcusuz({ karakter }).karakter;
+  assert.equal(boy("A weathered old blacksmith in his late seventies, standing about five foot eight, lean and slightly stooped, brown eyes, white beard"), "A weathered old blacksmith in his late seventies, lean and slightly stooped, brown eyes, white beard");
+  assert.equal(boy("A man in his late thirties, 6’1” tall, muscular build, weather-worn face, deep green eyes, short hair"), "A man in his late thirties, muscular build, weather-worn face, deep green eyes, short hair");
+  assert.equal(boy("A man in his mid-30s, 180 cm, lean build, short dark hair, brown eyes, light stubble, grey shirt"), "A man in his mid-30s, lean build, short dark hair, brown eyes, light stubble, grey shirt");
+  for (const x of ["A compact robot about 30 cm tall, slender metallic frame with rounded joints and bright teal eyes that glow softly", "A 6 foot long green snake with yellow eyes, smooth scales, a narrow head, and a rattle on its thick tail"]) assert.equal(boy(x), x);
+});
+
+test("odada bel boyu su seldir, tavan sağda durmaz, balta vuruş sahnesinde elden kaybolmaz", () => {
+  // 93. deneme: "Çatı ustası Kenan, selin bastığı evde çatıyı içeriden baltayla delip çıkar".
+  const EV = "Interior of a rustic wooden house, ceiling made of dark cedar planks. The rising muddy water lies on the left, the wooden ceiling stands on the right. Dim natural light";
+  const BALTA = { ad: "the heavy steel axe", tarif: "a large, arm-long tool with a dark steel blade" };
+  const vur = "Waist-deep in the water, he swings the heavy steel axe upward toward the dark cedar ceiling. Splinters fly. The ceiling stands on the right, the rising water on the left. A three-quarter front tracking shot.";
+  const p = [suSeviyesi, aletiElinde, tavanYukarida, vurulanKarede].reduce((x, k) => k(x), film([{ prompt: vur, yer: "Inside the rustic wooden house" }, "Waist-deep in the water, he strikes the broken ceiling to widen the gap. Shards fall."], { dunya: EV, nesne: BALTA }));
+  assert.equal(p.dunya, "Interior of a rustic wooden house, the whole house flooded waist-deep with murky brown water from wall to wall, ceiling made of dark cedar planks. Dim natural light");
+  assert.equal(m(p), "Waist-deep in the water, he swings the heavy steel axe upward toward the dark cedar ceiling. Splinters fly. Medium wide shot from the side, 35mm lens, eye-level, gentle push-in, the dark cedar ceiling just above him and in the frame.");
+  assert.equal(m(p, 1), "Waist-deep in the water, he strikes the broken ceiling to widen the gap, the heavy steel axe in both hands. Shards fall.");
+  // Havuzda yüzen, hamamda oturan, ayrı yerde suya giren kahramanın filmini su basmaz.
+  for (const q of [film("Waist-deep in the water, he pushes the float.", { dunya: "Interior of an indoor swimming pool, blue tiles" }), film([{ prompt: "Waist-deep in the river, he lifts the net.", yer: "Elsewhere, out in the cold river below the pier" }, "He mends the net."], { dunya: "Interior of a wooden boathouse, nets on the walls" })]) assert.deepEqual(suSeviyesi(q), q);
+  // Yumruğuyla, omzuyla vuran ya da baltayı hiç almamış kahramana balta verilmez.
+  for (const q of ["He strikes the door with his shoulder. Dust falls.", "He strikes the wooden door. Dust falls."]) assert.equal(m(aletiElinde(film(q, { nesne: BALTA }))), q);
+  assert.equal(m(aletiElinde(film(["He lifts the heavy steel axe.", "He hits the drum with his palms."], { nesne: BALTA })), 1), "He hits the drum with his palms.");
+  const t = (dunya) => tavanYukarida(film("He runs.", { dunya })).dunya;
+  for (const x of ["A stone courtyard, the well lies on the left, the tower stands on the right. The sky is grey.", "Interior of a hall with a painted ceiling, the door stands on the right."]) assert.equal(t(x), x);
+});
+
+test("kurtarılacak kişi son sahnede kuyunun dibinde, enkazın altında bırakılmaz", () => {
+  const AMAC = "Yaşlı köylü sarığını çözüp kuyudaki torununa sarkıtır Kuyudaki torununu yukarı çekmek";
+  const kalan = "Kuyunun dibinde, sarığın yumuşak kumaşına sıkıca sarılmış titreyen küçük bir çocuk huzurla gözlerini kapatıyor.";
+  assert.equal(kurtarilmayan(AMAC, ["Köylü sarığını çözer.", kalan]), kalan);
+  assert.ok(kurtarilmayan("İtfaiyeci enkazdan köpeği çıkarır", ["Köpek enkazın altında battaniyeye sarılmış halde uyur."]));
+  for (const son of ["Çocuk, sarığa tutunup kuyunun dibinden gün ışığına çıkar.", "Dede, kuyunun içinde asılı kalan torununu iki eliyle yukarı çeker.", "Dede ile torunu kuyunun başında birbirine sarılır.", "Köylü, sarığı kuyunun içine sallar."]) assert.equal(kurtarilmayan(AMAC, [kalan, son]), "", son);
+  assert.equal(kurtarilmayan("Kız buzun altındaki yavru foku kurtarır", ["Kız, buzun altında kalan yavru foku nefes deliğine doğru iter."]), "");
+  // Kurtarma olmayan filmde suyun altındaki, mağaranın içindeki kişi yerindedir.
+  for (const [amac, son] of [["Dalgıç kadın batık gemide inci arar", "Kadın suyun altında istiridyeyi açar ve inciyi görür."], ["İki arkadaş mağarada mahsur kalan altını arar", "Adam mağaranın içinde sandığın üstünde oturur."], ["Arkeolog mührü kurtarır", "Mühür enkazın altında parlar."]]) assert.equal(kurtarilmayan(amac, [son]), "", son);
+  assert.equal(kurtarilmayan(undefined, undefined), "");
+});
+
+test("ayakta duran adamın kolu yerdeki köpeğe yetişmez: çocuğa ve köpeğe diz çöküp sarılır, yetişkinin yanında köpek bacağına yaslanır", () => {
+  // 98. deneme: "Arkeolog, dedesi ve köpeği", son sahne bel üstü çekimdi, köpek göğüs boyunda çizilirdi.
+  const f = (x, karakter = "A man in his late 30s, muscular build") => m(yerdekineSarilan(film(x, { karakter })));
+  assert.equal(f("The gate swings wide. He pulls the grandfather and the dog close on the sand, one arm around each of them. The empty backpack lies nearby. Waist-up medium shot, tracking shot."), "The gate swings wide. He pulls the grandfather into a hug on the sand, and the dog leans against his leg. The empty backpack lies nearby. Medium wide shot, tracking shot.");
+  assert.equal(f("The first warrior pulls the second warrior and the wolf close, one arm around each of them.", "A woman in her 30s"), "The first warrior pulls the second warrior into a hug, and the wolf leans against her leg.");
+  assert.equal(f("The old fisherman pulls the grandson and the lead dog close on the boat, one arm around each of them."), "The old fisherman kneels on the boat, pulling the grandson and the lead dog close, one arm around each of them.");
+  assert.equal(f("He pulls the lead dog close on the stone floor, one arm around the shivering animal. Waist-up medium shot."), "He kneels on the stone floor, pulling the lead dog close, one arm around the shivering animal. Waist-up medium shot.");
+  // Kahramanın kendisi çocuksa ikinci çocuğa ayakta sarılır.
+  assert.equal(f("He pulls the dog and the second boy close, one arm around each of them.", "A boy, ten years old"), "He pulls the second boy into a hug, and the dog leans against his leg.");
+  for (const x of ["He kneels and pulls the boy and the dog close, one arm around each of them.", "The robot pulls the boy and the girl close on the sandy bank, one arm around each of them.", "She pulls the lamb into her chest.", "She holds the cat close, her gaze drifting to a photograph.", "He holds the lantern and the dog leash close, one arm around each of them."]) assert.equal(f(x), x);
+});
+
+test("söz, filmde gördüğümüz canlıyı hiç görünmeyen başka yere koymaz", () => {
+  const BUZ = "Adam, ince buzdaki köpeğe merdivenin üstünde sürünerek ulaşır", film3 = (soz) => [{ olay: "Genç adam, buzun üzerine yatırılmış merdivende sürünür.", seslendirme: "Merdiven buzun üstündeydi!" }, { olay: "Gözleri buzun üzerindeki titreyen köpeğe kilitlenir.", seslendirme: "Buz çatlıyordu." }, { olay: "Adam köpeğe sarılır.", seslendirme: soz }];
+  const SOZ = "Kendi evinin çatısındaki köpeğini kurtarmak için merdiveni kullanmıştı!"; // 94. deneme
+  assert.deepEqual(yeriDegisen(BUZ, film3(SOZ)), { soz: SOZ, yer: "çatı" });
+  for (const x of ["Buzdaki köpek, yıllar önce kaybolan köpeğiydi!", "Aslında evdeki kızına söz vermişti!", "Rüyasındaki köpek buydu!", "Fotoğraftaki köpek tam karşısındaydı!", "Köpek ona yıllar önce çatıdan bakmıştı!"]) assert.equal(yeriDegisen(BUZ, film3(x)), null, x);
+  // Yeri hiç söylenmemiş canlı ve konuda geçen yer kusur değildir.
+  assert.equal(yeriDegisen("Kadın kaybolan köpeğini arar", [{ olay: "Kadın koşar.", seslendirme: "Kuyudaki köpek onundu!" }]), null);
+  assert.equal(yeriDegisen("Usta, çatıdaki kediye uzanır", [{ olay: "Usta merdivene tırmanır.", seslendirme: "Çatıdaki kedi onun değildi!" }]), null);
+  assert.equal(yeriDegisen(undefined, undefined), null);
 });
