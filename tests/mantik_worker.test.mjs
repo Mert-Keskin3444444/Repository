@@ -168,7 +168,7 @@ test("yazarın yazdığı deneme konusu editörden geçer: dört aday yazılır,
   assert.match(ucKisi[0], /istenen kişi sayısı tam olsun \(özne "\[kişi\], \[ondan yaşça çok farklı yakını\] ve \[hayvanı\]yla \[yer\] \.\.\."/);
   assert.match(ucKisi[0], /işi baştaki kişi yapar/); // "iki arkeolog ve köpekleri": birbirine benzeyen iki kişi karışıyordu
   // "Eski kentin taş zemininde buz tutan deliğe merdiven serip köpeğe doğru sürünür": rastgele yöntem şartın yerine uymuyordu.
-  assert.equal(ucKisi[0].match(/Yapılan iş aynen şudur, kişileri sen bul: \[kişi\], \[yakını\] ve (?:eşekleriyle|köpekleriyle|atlarıyla|keçileriyle) eski kentin taş sokağında /g)?.length, 4);
+  assert.equal(ucKisi[0].match(/Yapılan iş aynen şudur, kişileri sen bul: \[kişi\], \[yakını\] ve (?:eşeğiyle|köpeğiyle|atıyla|keçisiyle) eski kentin taş sokağında /g)?.length, 4);
   assert.ok(!/Olay iskeleti|gerçek yöntem olsun/.test(ucKisi[0]) && /nedenini koru, başka iş, eşya ya da tehlike ekleme/.test(ucKisi[0]), ucKisi[0]);
   // Örnek kişi yazılınca model sekiz konunun beşinde onu aynen kopyaladı: kalıp verilir. "Aynı karede görünsün" sözü konuya geçmez.
   const [, yasli] = await groqla(yanit, () => takimKonusu(ENV({ YAZIM_NOTU: "yazar" }), "tarih", { ...ayar, takimTarz: "tarih", deneme: "Kahraman bir çocuk ya da yaşlı bir insan olsun; sonunda üç kişi aynı karede görünsün." }));
@@ -597,6 +597,9 @@ test("dünyadaki eşya ana nesneyle aynıysa onun adını alır; rengi, malzemes
   // El kadar ana nesne ile dünyadaki büyüğü iki ayrı eşyadır (denetim, #831).
   for (const [d, ad, tarif] of [["The giant clock rises above the square.", "the pocket clock"], ["The large boat rests on the shore.", "the toy boat"], ["The large key rests on the wall.", "the brass key", "palm-sized, polished brass"]]) assert.equal(yaz(d, ad, tarif), d);
   assert.equal(yaz("Interior of a temple. The giant column lies on the left, the altar stands on the right.", "the marble column"), "Interior of a temple. The marble column lies on the left, the altar stands on the right.");
+  assert.equal(yaz("A shore. The waves lie on the left, the broken wooden boat stands on the right.", "the small wooden boat", "a small, battered wooden boat with peeling white paint, palm-sized in scale"), "A shore. The waves lie on the left, the small wooden boat stands on the right.");
+  assert.equal(yaz("A tunnel. The rusted iron valve stands on the right.", "the rusty valve", "an arm-long iron wheel, orange with rust"), "A tunnel. The rusty valve stands on the right.");
+  for (const [d, ad, tarif] of [["A shore. The broken wooden boat stands on the right.", "the wooden toy boat", "a small carved boat"], ["The broken wooden boat stands on the right.", "the small red boat", "a freshly painted red boat"], ["The rusted iron gate stands on the right.", "the wooden gate", "a heavy oak gate"]]) assert.equal(yaz(d, ad, tarif), d);
   assert.equal(yaz("A square. The well lies on the left, a massive old statue stands on the right.", "the old bronze statue"), "A square. The well lies on the left, the old bronze statue stands on the right.");
   for (const [d, ad] of [["The red door stands on the left.", "the stone door"], ["The giant column lies on the left, a broken column stands on the right.", "the marble column"], ["The tall columns stand on the left.", "the marble column"], ["The giant column of smoke rises.", "the marble column"], ["The giant altar stands on the left.", "the marble column"], ["The massive wooden chest lies on the left.", "the wooden chest"]]) assert.equal(yaz(d, ad), d);
 });
@@ -839,7 +842,7 @@ test("denemenin şartına uyan işler tek ve yalındır, yapay zekâ susunca kon
     for (let i = 0; i < 200; i++) {
       const konu = s.tohum();
       assert.ok(!karisikKonu(konu) && !/undefined|\[|\s{2}/.test(konu), konu);
-      if (tarz === "macera") assert.match(konu, /^\p{Lu}\p{L}+(?: \p{L}+)?, (?:\p{L}+ ){1,2}ve (?:eşekleriyle|köpekleriyle|atlarıyla|keçileriyle) eski kentin taş sokağında /u);
+      if (tarz === "macera") assert.match(konu, /^\p{Lu}\p{L}+(?: \p{L}+)?, (?:\p{L}+ ){1,2}ve (?:eşeğiyle|köpeğiyle|atıyla|keçisiyle) eski kentin taş sokağında /u);
     }
   }
   // Çekilmiş iş arkaya geçer, liste kısalmaz; şart tanınmıyorsa eski yöntem listesi kullanılır.

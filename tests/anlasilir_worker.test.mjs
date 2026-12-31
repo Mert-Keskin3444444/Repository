@@ -1,7 +1,7 @@
 // Görüntü modeline giden metin tek okumada anlaşılır mı? Örnekler 31 Aralık 09:00 denemesinin (b5t229ac, "Kenan sel sularında") kendi metnidir.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { golgeKisi, notsuz, havasizdaAcar, dostaVuran, kendiYani, adsizYavru, aletiElinde, boslukAdi, ustUcuElde, anlasilirSatiri, dogruKat, dusuncesiz, kayipEsya, kayissiz, kucaktaki, kurtarilmayan, olcusuz, renksiz, sadeEsya, sessiz, sozuBitir, suSeviyesi, tavanYukarida, tersineKurtaran, ulasilanEl, vurulanKarede, yerdekineSarilan, yeriDegisen, yerindekiAski } from "../video/telegram/anlasilir.js";
+import { eldekiDurmaz, golgeKisi, kendiTasmasi, notsuz, havasizdaAcar, dostaVuran, kendiYani, adsizYavru, aletiElinde, boslukAdi, ustUcuElde, anlasilirSatiri, dogruKat, dusuncesiz, kayipEsya, kayissiz, kucaktaki, kurtarilmayan, olcusuz, renksiz, sadeEsya, sessiz, sozuBitir, suSeviyesi, tavanYukarida, tersineKurtaran, ulasilanEl, vurulanKarede, yerdekineSarilan, yeriDegisen, yerindekiAski } from "../video/telegram/anlasilir.js";
 import { hamleCekirdegi, HAMLELER, karisikKonu, YALIN_KONU } from "../video/telegram/konu.js";
 
 const ADAM = "A man in his mid-forties, lean and weathered, dark brown eyes, short graying hair, wearing a faded charcoal work shirt, dark denim trousers and scuffed brown leather work boots";
@@ -349,4 +349,14 @@ test("yürüyen gölge sonradan görünen kişinin karaltısıdır, duvara düş
   for (const x of ["The shadow of the wall reaches the well.", "A long shadow falls across the floor.", "A dark shadow moves across the wall.", "The shadow disappears into the light."]) assert.equal(s(x), x);
   assert.equal(s("A large shadow rushes toward him.", { ad: "the dog", tarif: "a big black dog with a red collar" }), "A large shadow rushes toward him.");
   assert.equal(s("A large shadow rushes toward him.", null), "A large shadow rushes toward him.");
+});
+
+test("elindeki eşya bir de karenin ortasında durmaz, köpek kendi boynundaki tasmayı koklamaz", () => {
+  const kutu = (x, ad = "the wooden box") => m(eldekiDurmaz(film(x, { nesne: { ad, tarif: "a palm-sized mahogany box" } })));
+  assert.equal(kutu("He grips the wooden box on the rocks. The dark mahogany wooden box sits prominently in the center of the frame. Rain falls."), "He grips the wooden box on the rocks. Rain falls.");
+  for (const x of ["He kneels before the wooden box. The wooden box sits in the center of the frame.", "He holds the wooden box. The wooden box is cracked.", "He holds the rope. The wooden box sits in the center of the frame.", "He holds the wooden box. The wooden table stands in the center of the room."]) assert.equal(kutu(x), x);
+  const kopek = (x, tarif = "a golden retriever dog, wearing an old brown leather collar") => m(kendiTasmasi(film(x, { ikinci: { ad: "the dog", tarif } })));
+  assert.equal(kopek("The dog trots beside him, sniffing the old brown leather collar with curiosity."), "The dog trots beside him, sniffing the ground with curiosity.");
+  for (const x of ["He picks up the lost collar, sniffing the collar.", "The dog sniffs the wooden box."]) assert.equal(kopek(x), x);
+  assert.equal(kopek("The dog sniffs the old leather collar on the table.", "a golden retriever dog, thick fur"), "The dog sniffs the old leather collar on the table.");
 });
