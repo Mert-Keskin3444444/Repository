@@ -459,7 +459,7 @@ const ornekKimlik = (d, id, metin) => (Object.hasOwn(ORNEK_KIMLIK, id) && ORNEK_
 /** "ikinciyi", "3.yü", "2. videoyu", "sondakini": kuyruktaki tek işi söylüyorsa o iş. Adet ("3 işi"), saat, "hariç", "sondan" ve birden çok sıra null döner: bot sorsun. */
 const SIRALAR = ["birinci", "ikinci", "üçüncü", "dördüncü", "beşinci", "altıncı", "yedinci", "sekizinci", "dokuzuncu", "onuncu"];
 const SIRA_DEGIL = /(?<!\p{L})(?:(?:ilk|son)\s+(?:\d+|iki\p{L}*|üç\p{L}*|dörd\p{L}*|dört|beş\p{L}*)|hariç|haricinde\p{L}*|dışında\p{L}*|sondan|değil|olarak|kadar|önce(?:ki|si)\p{L}*|sonra(?:ki|sı)\p{L}*)(?!\p{L})|(?:(?<!\p{L})ilk|nc[iıuü]|\d\s*\.?)\s*(?:,|(?:ve|ile|veya|ya\s?da)(?!\p{L}))/u;
-const SIRA_SOZU = new RegExp(`(?<![\\p{L}\\d.,:])(?<!saat\\s+)(?:(\\d{1,2})\\s*\\.?\\s*['’]?\\s*(?:y?[iıuü]|n?[iıuü]n)(?!\\p{L})|(\\d{1,2})\\s*\\.\\s*${"IS"}|(${SIRALAR.join("|")})(?:s?[iıuü]n[iıuü]n?|y[iıuü]|n[iıuü]n|\\s+${"IS"})(?!\\p{L})|(ilk(?:ini|inin|\\s+${"IS"})|(?:en )?baştaki\\p{L}*)(?!\\p{L})|((?:en )?son(?:uncu|daki)\\p{L}*)|(ortadaki\\p{L}*))`.replaceAll("IS", "(?:video|iş|sıra)(?!t|l)\\p{L}*"), "gu");
+const SIRA_SOZU = new RegExp(`(?<![\\p{L}\\d.,:])(?<!saat\\s+)(?:(\\d{1,2})(?:\\s*\\.)?(?:\\s*['’])?\\s*(?:y?[iıuü]|n?[iıuü]n)(?!\\p{L})|(\\d{1,2})\\s*\\.\\s*${"IS"}|(${SIRALAR.join("|")})(?:s?[iıuü]n[iıuü]n?|y[iıuü]|n[iıuü]n|\\s+${"IS"})(?!\\p{L})|(ilk(?:ini|inin|\\s+${"IS"})|(?:en )?baştaki\\p{L}*)(?!\\p{L})|((?:en )?son(?:uncu|daki)\\p{L}*)|(ortadaki\\p{L}*))`.replaceAll("IS", "(?:video|iş|sıra)(?!t|l)\\p{L}*"), "gu");
 export function soylenenSira(n, metin) {
   const x = metin.toLocaleLowerCase("tr"), yerler = new Set();
   if (SIRA_DEGIL.test(x)) return 0;
