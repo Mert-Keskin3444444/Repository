@@ -217,14 +217,14 @@ def bakisli(kadraj: str, eylem: str) -> str:
     Kadraj cümlesi olmayan (kamerası yürüyen, geniş) sahnede yüzün yönü ayrı cümledir: kalası uzatan adam orada da üç saniye kameraya baktı (bipddbg3)."""
     import otonom_hareket as h
 
-    m = re.search(r"\beyes stay on (what (his|her|their) hands are doing|[^.,;]+)", eylem)
-    bakilan, kimin = (m[1], m[2] or (h.baktigi(eylem) or ("", ""))[1]) if m else h.baktigi(eylem) or ("", "")
+    m = re.search(r"\b(?:(the [\w -]+?['’]s) )?eyes stay on (what (his|her|their|the) hands are doing|[^.,;]+)", eylem, re.I)
+    bakilan, kimin = (m[2], m[1] or m[3] or (h.baktigi(eylem) or ("", ""))[1]) if m else h.baktigi(eylem) or ("", "")
     if not bakilan or len(bakilan.split()) > 8 or re.search(r"\b(?:camera|lens|viewer|reflection|mirror)\b", bakilan, re.I):
         return kadraj
     # Kamera önden çekerken "the narrow gap ahead" kameranın olduğu yerdir; "the goat's progress" değil keçinin kendisi görünür
     yer = "down toward the work" if bakilan.startswith("what ") else "toward " + re.sub(r"\s+(?:up |just |straight |right )?ahead$|['’]s?\s+(?:every\s+)?(?:progress|movements?|moves?|motion|path|course|steps?|descent|approach)$", "", bakilan)
     if ": the face and" not in kadraj:
-        return f"{kadraj} {kimin.capitalize() or 'The'} face stays turned {yer} from start to end."
+        return f"{kadraj} {kimin[:1].upper()}{kimin[1:] or 'The'} face stays turned {yer} from start to end."
     return re.sub(r": the face and\b", f": the face, turned {yer}, and", kadraj, count=1)
 
 
@@ -293,7 +293,8 @@ def isler_yap(prompt: str, parca: int, kareler: str, tohum: int, etiket: str, ou
     son = [sonlar[s] if sahne[i + 1:i + 2] != [s] else None for i, s in enumerate(sahne)]
     metin = [mekani_sabitle((kisa if s else tam)[p]).replace(MEKAN, NET + MEKAN, 1) for p, s in zip(promptlar, son)]
     metin = [kamerayi_kilitle(m) if s or k or p in duran else m for m, p, s, k in zip(metin, promptlar, son, konusan)]
-    metin = [m.replace(MEKAN, (SIRTTAN if p in arkadan else bakisli(yakin.get(p, ""), "" if k else m.split(MEKAN)[0])) + MEKAN, 1)
+    yandaki = otonom_hareket.yandakilerin_yuzu(promptlar)
+    metin = [m.replace(MEKAN, (SIRTTAN if p in arkadan else bakisli(yakin.get(p, ""), "" if k else m.split(MEKAN)[0]) + ("" if k else yandaki.get(p, ""))) + MEKAN, 1)
              for m, p, k in zip(metin, promptlar, konusan)]       # konuşanın bakışını konuşma metni yazar
     olay = [" ".join(otonom_hareket._cumleler(m.split(MEKAN)[0])) for m in metin]
     anlatim = [otonom_konusma.anlatim(m, k["kisi"]) if k else "" for m, k in zip(metin, konusan)]
