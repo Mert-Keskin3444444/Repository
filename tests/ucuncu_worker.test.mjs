@@ -190,7 +190,7 @@ test("ucuncu alanı yalnız konu ya da hikâye üç canlı sayıyorsa istenir; k
   }
   for (const [konu, n] of [["Kaptan fırtınada ikizleri kurtarır", 3], ["Genç balıkçı, yaşlı balıkçıyı ve köpeğini kurtarır", 3], ["Doktor, hasta ve hemşire vapurda mahsur kalır", 3], ["Kız, hasta annesine ilaç götürür", 2], ["Yaşlı balıkçı ağını atar, balıkçı eve döner", 1], ["Doktor hastaneye yetişir", 1],
     // "Atıyla", "ejderhadan" ek almış ayrı canlılardır; "kaptan kız" ve "genç kadın dalgıç" tek kişidir.
-    ["Genç postacı kadın atıyla yanan köprüden yaralı kovboyu kurtarır", 3], ["İki arkeolog ve sadık köpekleri sarsılan sütunu omuzlar", 3], ["Yaşlı oduncu, alevler yaklaşınca yanındaki köylü ile korucuyla beraber durur", 3], ["Arkeolog kumun altındaki kapıyı açar", 1], ["Şövalye atıyla ejderhadan prensesi kurtarır", 4], ["Çoban köpeğiyle kaybolan turisti bulur", 3], ["Kaptan kız fırtınada koşar", 1], ["Genç kadın dalgıç batık gemide balinayı kurtarır", 2], ["Yaşlı kaptan teknesiyle açılır", 1], ["Balıkçı ahtapotla dost olur", 2], ["Çoban kurtla arkadaş olur, dostunu kurtarır", 3]]) assert.equal(canliSay(konu), n, konu);
+    ["Genç postacı kadın atıyla yanan köprüden yaralı kovboyu kurtarır", 3], ["İki arkeolog ve sadık köpekleri sarsılan sütunu omuzlar", 3], ["İki defineci ve küçük köpeği uçurumun kenarına asılır", 3], ["Eczacı, komşusuna oyuncak bir korsanlık haritası verir", 2], ["Mimarinin sırrını çözen berber", 1], ["Yaşlı oduncu, alevler yaklaşınca yanındaki köylü ile korucuyla beraber durur", 3], ["Arkeolog kumun altındaki kapıyı açar", 1], ["Şövalye atıyla ejderhadan prensesi kurtarır", 4], ["Çoban köpeğiyle kaybolan turisti bulur", 3], ["Kaptan kız fırtınada koşar", 1], ["Genç kadın dalgıç batık gemide balinayı kurtarır", 2], ["Yaşlı kaptan teknesiyle açılır", 1], ["Balıkçı ahtapotla dost olur", 2], ["Çoban kurtla arkadaş olur, dostunu kurtarır", 3]]) assert.equal(canliSay(konu), n, konu);
   assert.match(istek(TEK, hikaye("postacı, yaşlı kadın ve köpeği")), /"ucuncu"/);
   assert.match(istek(TEK, hikaye(), { ...ayar, emir: { kisiler: [{ ad: "a" }, { ad: "b" }, { ad: "c" }], ayrinti: [], istemez: [], olaylar: [] } }), /"ucuncu"/);
   assert.doesNotMatch(istek(KONU, hikaye("", "kahraman")), /"ucuncu"/);
@@ -378,6 +378,13 @@ test("olayın içindeki hayvan dünyanın düzeninden düşer; kuzu, koyun, inek
     ["Aşçı kuzu çevirme yapar", ""], ["Kuzum dedi yaşlı kadın", ""], ["Dağcı çadırı kurdu ve bekledi", ""], ["Bu tuzağı sen mi kurdun", ""], ["Balıkçı küçük koyun kıyısında oturur", ""], ["Kuzeni ile yarışan çocuk", ""], ["Asansör inerken durur", ""], ["Dedektif tabancanın horozunu çeker", ""], ["Kuğulu Park'ta buluşan çift", ""], ["Mektubu masaya koyun", ""], ["İnek sütü satan adam", ""],
     ["Terzi köprüde sıkışan küçük kuşu kurtarır", "bird"], ["Çocuk yaralı bir kartalı ve kuş yuvasını bulur", "eagle"], ["Fırıncı kuş sesiyle uyanır", ""], ["Dağcı uçuruma kuş bakışı bakar", ""], ["Dokumacı kuşak örer", ""], ["Kuşkulu bekçi kapıyı dinler", ""],
   ]) assert.equal(hayvani(konu), hayvan, konu);
+  // Köpeğin ağzındaki top aynı anda yerde yatmaz; yerden alınmayan ve avuca sığmayan küre kalır.
+  const TOP = { ad: "the lost sphere", tarif: "a palm-sized, bright yellow rubber ball with a textured bumpy surface" }, YATAN = "The lost sphere lies on the stone floor";
+  const toplu = (son, nesne = TOP) => olc(paket(["He walks down the dusty path", "He climbs over the fallen trunk", son], { ikinci: null, ucuncu: null, nesne, dunya: `${ZEYTINLIK}${YATAN}. Afternoon sun, pale dusty sky` }), "Yaşlı köylü kayıp küreyi arar").dunya;
+  assert.doesNotMatch(toplu("The man grips the lost sphere, jaw set"), /sphere/);
+  assert.doesNotMatch(toplu("The lost sphere glints in his hands as he kneels"), /sphere/);
+  assert.match(toplu("He stares at the lost sphere, jaw set"), new RegExp(YATAN));
+  assert.match(toplu("The man grips the lost sphere, jaw set", { ...TOP, tarif: "a massive, man-high transparent glass sphere with swirling refractions" }), new RegExp(YATAN));
   // Konu hayvanı anmasa da hikâyenin kahramanı "Yaşlı balıkçı ve yaralı martı" ise tarifi istenir.
   assert.match(goruntuIstegi("Yaşlı balıkçı fırtınada bir cana sarılır", { kurgu: { kahraman: "Yaşlı balıkçı ve yaralı martı" }, sahneler: SOZLER.map((x) => ({ olay: x, seslendirme: x })) }, TARZLAR.sinematik, { sahne: 4, sure: 20, yayin: "short" }), /Konudaki hayvan \(gull\)/);
 });
@@ -394,6 +401,11 @@ test("çiftin ilki kahramandır, zamirle anılır; ikincisi yalnız finalde gör
   assert.match(a.sahneler[0].prompt, /\. He hauls the rope toward the chest/);
   assert.match(a.sahneler[2].prompt, /He lifts the lid while the second warrior holds the wolf beside his knee/);
   assert.ok(!a.kusurlar.includes("kahramanın eylemi olmayan sahne"), a.kusurlar.join());
+  // "The two adventurers scramble": ikinci adıyla anılmayınca tarifi o sahneye yazılmıyordu (31 Aralık).
+  const ikili = p([isler[0], "The two warriors run across the plaza, shoulders heaving", isler[2]]);
+  assert.match(ikili.sahneler[1].prompt, /He and the second warrior run across the plaza/);
+  assert.equal(yanlari(ikili)[1], "second warrior");
+  assert.match(p([isler[0], isler[1], "He looks at the two warriors carved on the arch, holding the wolf beside him"]).sahneler[2].prompt, /the two warriors carved/);
   const TEK = 'iki savaşçı yalnız bir sahnede birlikte; bu sahnede de "the second warrior" kahramanla aynı işi yan yana yapsın';
   assert.deepEqual(a.nerede[TEK], [{ no: 1, soz: "" }]);
   assert.ok(!p([isler[0].replace("The first warrior hauls", "He and the second warrior haul"), ...isler.slice(1)]).kusurlar.includes(TEK));
