@@ -13,6 +13,7 @@ _DURUR = (r"(?:stand|l[iy]|sit|hang|slid|pass|drift|ris|loom|lean|rest|sweep|fla
           r"(?:e?s|ing)?|hung|stood|sat|lay|slid|swung|swings?")
 _HAFIF = r"(?:(?:an?|the|very|extremely|soft|creamy|warm|gentle|smooth|dreamy|cinematic|slight|slightly|subtle|natural|heavy|strong|realistic)[ -]+)*"
 _KURAL = [(re.compile(aranan, re.I), yeni) for aranan, yeni in (
+    (rf"\b({_ARKA}) (?:melts?|dissolves?|fades?|falls?|turns?|blurs?) (?:away )?into {_HAFIF}(?:bokeh|blur)\b", r"\1 in sharp focus"),
     (rf"\b{_HAFIF}(?:shallow|narrow|thin|razor[- ]thin|tilt[- ]shift|limited|selective)[ -]+(?:cinematic )?(?:depth[- ]of[- ]field|dof)\b", DERIN),
     (r"\bbokeh (?=(?:lights?|lamps?|circles?|orbs?)\b)", ""),
     (rf"\b{_HAFIF}(?:background )?bokeh(?: (?:background|effect))?\b", DERIN),
@@ -20,14 +21,17 @@ _KURAL = [(re.compile(aranan, re.I), yeni) for aranan, yeni in (
     (r"\b(?:soft|shallow|selective)[ -]focus\b", "sharp focus"),
     (r"\b(?:rack|pull)[ -]focus\b", "push-in"),
     (rf"\b{_HAFIF}motion[ -]blur\b", "crisp movement"),
-    (rf"\b({_ARKA}) (?:is |are |falls? |goes |melts? |dissolves? |fades? |in(?:to)? |an? |out )*{_ZARF}(?:soft )?(?:{_BULANIK}|blurs?|(?<=in )focus)\b", r"\1 in sharp focus"),
+    (rf"\b({_ARKA}) (?:is |are |falls? |goes |melts? |dissolves? |fades? |remains? |stays? |sits? |looks? |appears? |rests? |kept |in(?:to)? |an? |out )*{_ZARF}(?:soft )?(?:{_BULANIK}|blurs?|(?<=in )focus)\b", r"\1 in sharp focus"),
+    # "The background remains dark and out of focus" bulanık kalıyordu, "The barn remains out of focus" yarım cümle oluyordu ("The barn remains.", 31 Aralık)
+    (rf"\b({_ARKA} (?:[\w-]+ ){{1,3}}?[\w-]+),? and {_ZARF}{_BULANIK}(?=\s*[,.;]|\s+(?:behind|beyond|as|while|in)\b|\s*$)", r"\1"),
+    (rf"(?<!vision )(?<!sight )(?<!eyes )(?<!view )\b((?:remain|stay)(?:s|ing)?) {_ZARF}{_BULANIK}(?=\s*[,.;]| (?:in|at|behind|beyond|as|while)\b)", r"\1 in sharp focus"),
     (rf"\b{_ZARF}{_BULANIK} ({_ARKA})\b", r"sharp \1"),
     # "over the girl's blurred shoulder", "A blurred coil of rope": sıfat düşer, eşya kalır. "Her vision is blurred" olaydır, dokunulmaz.
     (rf"\ban? {_ZARF}{_BULANIK} (?=[aeiou])", "an "),
     (rf"\ban? {_ZARF}{_BULANIK} (?=\w)", "a "),
     (rf"(\b(?:the|his|her|their|its|some|of|\w+['’]s) ){_ZARF}{_BULANIK} (?=\w)", r"\1"),
     # Yazara "önde bulanık tek bir şey" dendiği için "A stalagmite stands blurred in front" yazılıyor: şey önde kalır, buğusu gider.
-    (rf"\b({_DURUR}) {_ZARF}{_BULANIK}(?= (?:in|at|near|across|along|behind|beyond|beside|against|close|over|on)\b|\s*[,.;])", r"\1"),
+    (rf"(?<!vision )(?<!sight )(?<!eyes )(?<!view )\b({_DURUR}) {_ZARF}{_BULANIK}(?= (?:in|at|near|across|along|behind|beyond|beside|against|close|over|on)\b|\s*[,.;])", r"\1"),
     # Cümle başındaki "Blurred ripples cross the near foreground". "Blurred by tears, her eyes ..." olaydır.
     (rf"(?:(?<=^)|(?<=[.!?] )){_BULANIK} (?!(?:by|with|and|in|from|behind|beyond|but|at)\b)(\w)", r"\1"),
     (rf"\b(is|are) {_ZARF}{_BULANIK} (?=(?:behind|beyond|in the (?:back|fore)ground)\b)", r"\1 in sharp focus "),
