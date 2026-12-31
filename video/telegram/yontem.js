@@ -4,7 +4,8 @@
  * Video modeli de metindeki yanlışı aynen çizer. Her satır: konuda hepsi birlikte geçmesi gereken sözler, geçmemesi gereken söz (ya da null), işin doğrusu.
  * Tanınmayan konuda hiçbir şey yazılmaz.
  */
-const tamSoz = (x) => new RegExp(`(?<!\\p{L})(?:${x})(?!\\p{L})`, "u");
+// \p{L} sınıfının ilk derlenmesi 250 kalıpta 300 ms sürüyordu, botun yayını hız sınavında kaldı; yazı zaten küçük harfe çevrilip gelir, Türkçe harfler yeter.
+const HARF = "[a-zâçéğıîöşüû]", tamSoz = (x) => new RegExp(`(?<!${HARF})(?:${x.replaceAll("\\p{L}", HARF)})(?!${HARF})`, "u");
 // Kırk küsur kısa konu daha ("gemi batıyor", "itfaiyeci çocuğu kurtarıyor", "at yarışı"): felakette kimsenin öldüğü, yaralandığı gösterilmez, hayvan işini hayvan gibi yapar. Uzun konunun kendi ayrıntısı vardır: yalnız on iki sözcüğe kadar olan konuda sorulur.
 const KISA_ISLER = [
   [["gelin(?!ci|lik|e(?!\\p{L}))\\p{L}*", "kaç(?:[aeıiuü]r(?:ken)?|[ae]n|[ıiuü]yor\\p{L}*|[ıiuü]p|[ae]r[ae]k|m[ae]k|m[ae]y[aeıi]|[dt][ıiuü])"], null, "Gelinliğin eteği uzundur: koşan gelin eteğini iki eliyle dizine kadar toplar, ayakkabısı görünür, duvağı ve eteği hareketin gerisinden uçuşur. Gelinlik her sahnede aynı beyaz gelinliktir; eteğin ucu kapıya, dala, basamağa takılabilir."],
