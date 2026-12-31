@@ -33,7 +33,8 @@ HIZ = 8.0                   # kareden kareye piksel (468x832'de): bunun altını
 PAY = 0.06                  # pencerenin en az bu kadarı hızlıysa o kare çizilir
 EN_AZ, GECIS = 3, 2         # en kısa bölüm (kare); iki ucunda asıl kareye yumuşak geçiş (kare)
 EN_AZ_GUC = 0.4             # bunun altındaki yer (karanlık kumaş, kararan son) göze batmıyor, çizilmez
-KAMERA = 0.5                # karenin yarısından çoğu hızlıysa kamera dönüyordur: bütün kare çizilemez, dokunulmaz
+KAMERA = 0.5                # karenin yarısından çoğu hızlıysa kamera dönüyordur: bütün kare çizilemez, yalnız yüz ve el izlenir
+TEN_PAY = 9, 41             # o karelerde tenin çevresinden plana ve maskeye giren pay (yarım boyda, 468x832'de piksel)
 ORNEK_UZAK = 60             # örnek kare bölümden en çok bu kadar uzakta aranır
 BASTAN = 24                 # sahnenin başına her zaman bakılır: orası çizilen kareden başlar, nettir. Koşan adamın son saniyesi örneksiz kalıyordu
 PENCERE = (144, 288)        # çizilen karenin en küçük ve en büyük kenarı (kaynak pikseli)
@@ -66,6 +67,14 @@ def _ten(k):
     import cv2
     y, cr, cb = cv2.split(cv2.cvtColor(k, cv2.COLOR_BGR2YCrCb))
     return (y > 60) & (cr > 138) & (cr < 172) & (cb > 85) & (cb < 128)
+
+
+def _ten_yakini(k, pay: int):
+    """Yarım boyda, tenin ve çevresinin yeri."""
+    import cv2
+    pay = max(3, round(pay * max(k.shape[:2]) / 832)) | 1
+    ten = cv2.resize(_ten(k).astype(np.uint8), (k.shape[1] // 2, k.shape[0] // 2), interpolation=cv2.INTER_NEAREST)
+    return cv2.dilate(cv2.morphologyEx(ten, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8)), np.ones((pay, pay), np.uint8)) > 0
 
 
 def _onem(kareler):
@@ -142,8 +151,10 @@ def sahne_plani(kareler) -> list[dict]:
     akis = _akislar(kareler)
     hiz = _hizlar(akis) / olcek
     hizli, oynayan = hiz > HIZ, hiz > 0.6 * HIZ
-    kamera = hizli.mean((1, 2)) > KAMERA
-    hizli[kamera] = oynayan[kamera] = False
+    for i in np.flatnonzero(hizli.mean((1, 2)) > KAMERA):
+        yakin = _ten_yakini(kareler[i], TEN_PAY[0])
+        hizli[i] &= yakin
+        oynayan[i] &= yakin
     en_kucuk, en_buyuk = int(PENCERE[0] * olcek), int(min(PENCERE[1] * olcek, h, w))
     agirlik = np.clip(hiz - HIZ / 2, 0, 12) * _onem(kareler)
     enerji = lambda i: cv2.boxFilter(agirlik[i] * hizli[i], -1, (en_kucuk // 2,) * 2, borderType=cv2.BORDER_CONSTANT)
@@ -424,10 +435,14 @@ def _maskeler(kareler, yol, boy: int):
     import cv2
     h, w = kareler[0].shape[:2]
     genis, p, cikti = max(3, boy // 12) | 1, boy // 14, []
-    for (x, y), v in zip(yol, _hizlar(_akislar(kareler)) * 832 / max(h, w)):
+    for kare, (x, y), v in zip(kareler, yol, _hizlar(_akislar(kareler)) * 832 / max(h, w)):
+        kamera = float(np.clip(5 * ((v > HIZ).mean() - KAMERA) + 0.5, 0, 1))        # sınırın iki yanında kademeli, kareden kareye yanıp sönmesin
         v = cv2.resize(v, (w, h), interpolation=cv2.INTER_LINEAR)[y:y + boy, x:x + boy]
         m = cv2.morphologyEx(np.clip(2 * v / HIZ - 1, 0, 1), cv2.MORPH_CLOSE, np.ones((genis, genis), np.uint8))
         m = cv2.GaussianBlur(cv2.dilate(m, np.ones((9, 9), np.uint8)), (0, 0), 3)
+        if kamera:                                                # akan arka planın ortasında net bir pencere görünmesin
+            yakin = cv2.resize(_ten_yakini(kare, TEN_PAY[1]).astype(np.float32), (w, h), interpolation=cv2.INTER_LINEAR)
+            m *= 1 - kamera * (1 - cv2.GaussianBlur(yakin, (0, 0), 12)[y:y + boy, x:x + boy])
         k = np.zeros((boy, boy), np.float32)
         k[0 if y == 0 else p:boy if y + boy >= h else boy - p, 0 if x == 0 else p:boy if x + boy >= w else boy - p] = 1     # karenin kenarında erimez
         cikti.append(m * cv2.GaussianBlur(k, (0, 0), p / 2, borderType=cv2.BORDER_REPLICATE))

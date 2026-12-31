@@ -84,6 +84,26 @@ def test_duran_yavas_ve_kamerasi_donen_sahneye_dokunulmaz(kareler):
     assert h.sahne_plani(kareler) == []
 
 
+def test_kamera_savrulurken_yalniz_ten_cizilir():
+    """Kamera da akınca karenin yarısından çoğu hızlı sayılıyor, koşan adamın savrulan yumruğu o anda leke kalıyordu."""
+    kareler, duran, x = _sahne(HAREKET), _sahne([0] * 28, kamera=12), 10
+    for i, v in enumerate(HAREKET):                         # el savrulurken arka plan da akar
+        x += v
+        el = (kareler[i][180:180 + KUTU, x:x + KUTU] * (np.array([95, 125, 190]) / 160)).clip(0, 255).astype(np.uint8)
+        kareler[i] = duran[max(0, min(i, 19) - 7)].copy()
+        kareler[i][180:180 + KUTU, x:x + KUTU] = el
+    hiz = h._hizlar(h._akislar(kareler)) * 2
+    assert (hiz[10:18] > h.HIZ).mean((1, 2)).min() > h.KAMERA
+    p, = h.sahne_plani(kareler)
+    assert p["ilk"] <= 8 and p["ilk"] + len(p["yol"]) >= 19
+    for i, (x, y) in zip(range(p["ilk"], 19), p["yol"]):
+        assert x <= 10 + sum(HAREKET[:i + 1]) + 8 <= x + p["boy"]
+    for i, m in zip(range(9, 19), h._maskeler(kareler[9:19], [(20, 112)] * 10, 200)):
+        el = 10 + sum(HAREKET[:i + 1]) - 20
+        assert m[76:124, el + 8:el + KUTU - 8].mean() > 0.9, i
+        assert m[16:24, 20:180].max() < 0.1 and m[176:184, 20:180].max() < 0.1, i     # akan arka planın ortasında net pencere yok
+
+
 def test_net_ornek_yoksa_cizilmez():
     assert h.sahne_plani(_sahne([10] * 14)) == []
 
