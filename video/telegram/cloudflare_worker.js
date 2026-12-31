@@ -1869,7 +1869,7 @@ const kiyida = (yer, sahne, karakter, ikinci) =>
 const ACIK_HAVASI = "(?:sea|ocean|harbou?r|street|forest|city|village|river|lake|valley|mountains?|waves)";
 const icininYani = (yazilan) => {
   // "Forge" hem demirci atölyesi hem ocaktır: atölyenin içinde sağda duran forge ocaktır, ikinci atölye sanılıp silinmesin (30 Aralık denemesi).
-  const dunya = !/^(?:the\s+|an?\s+)?interior\s+of\b[^.,;]*\b(?:forge|smithy|blacksmith\S*|workshop)\b/i.test(yazilan) ? yazilan : yazilan.replace(/\bthe\s+((?:[\w-]+\s+){0,2}?)forge(?=\s+(?:lies|stands|sits|rises|is)\s+on\s+the\s+(?:left|right)\b)/i, "the $1forge hearth");
+  const dunya = !/^(?:the\s+|an?\s+)?interior\s+of\b[^.,;]*\b(?:forge|smithy|blacksmith\S*|workshop)\b/i.test(yazilan) ? yazilan : yazilan.replace(/\b(the)\s+((?:[\w-]+\s+){0,2}?)forge(?=\s+(?:lies|stands|sits|rises|is)\s+on\s+the\s+(?:left|right)\b)/gi, "$1 $2forge hearth");
   const ad = dunya.match(/^(?:the\s+|an?\s+)?interior\s+of\b/i) && [...yerAdi(dunya)].at(-1);
   if (!ad) return dunya;
   const kendi = new RegExp(`(?:,\\s+(?:and\\s+|while\\s+)?|\\s+and\\s+)?\\bthe\\s+(?:[\\w-]+\\s+){0,3}?${ad}(?:\\s+(?:structure|building|interior|itself))?\\s+(?:lies|stands|sits|rises|is)\\s+on\\s+the\\s+(?:left|right)(?=[,.;]|$)`, "i");
