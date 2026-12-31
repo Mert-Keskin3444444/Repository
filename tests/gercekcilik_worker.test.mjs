@@ -1109,3 +1109,10 @@ test("odanın içine tarz cümlesi sokak, yağmur ve bozkır yazmaz; susuz yerde
   assert.match(t("doga", "The endless dunes, the distant mirage of water glimmering faintly"), /fine natural texture$/);
   assert.match(t("doga", "A shallow river bends through the reeds"), /water detail$/);
 });
+
+test("kayık yaklaşırken çekim yüzde kalmaz; bekleyen adamın ve duran kayığın yüz çekimi kalır", () => {
+  const film = (iki) => olc({ ...paket({ karakter: "A 75-year-old man, tall and lean, short silver hair, wearing a long indigo wool tunic and dark charcoal linen trousers", dunya: "A misty shore. The dark sea lies on the left, the black rocks stand on the right" }),
+    sahneler: ["He hauls heavy logs across the sand. Medium wide shot, 35mm lens", iki, "He pulls the rope. Medium wide shot, 35mm lens"].map((x, i) => ({ yer: "", ara: "", seslendirme: paket().sahneler[i].seslendirme, prompt: x })) }, "tarih", "Taş ustası sisli kıyıda dönen kayığı bekler").sahneler[1].prompt;
+  assert.match(film("He watches the waves, eyes fixed on the mist. A small wooden boat slowly drifts closer, its silhouette sharpening. A close-up of the face, handheld shot, focusing on his intense expression"), /medium wide shot, handheld shot\./i);
+  for (const x of ["He watches the waves, eyes fixed on the mist. The wind lifts his hair. A close-up of the face, handheld shot", "He watches the waves, eyes wet. The old boat lies on the sand behind him. A close-up of the face, handheld shot"]) assert.match(film(x), /close-up of the face/i, x);
+});

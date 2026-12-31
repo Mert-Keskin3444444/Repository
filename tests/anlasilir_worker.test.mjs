@@ -1,7 +1,7 @@
 // Görüntü modeline giden metin tek okumada anlaşılır mı? Örnekler 31 Aralık 09:00 denemesinin (b5t229ac, "Kenan sel sularında") kendi metnidir.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { bosCikan, ucluKadraj, duzTas, ikiKezYanda, dolanEsya, tekBasina, kumesiz, sapindanTutan, tekKezOlcek, cocukKadraji, cozulenKosum, cuvalBezi, olmayanUcurum, olumsuzsuz, ucOzne, ustundenAlinan, ayagindaki, eldekiDurmaz, kaldirilanYuk, golgeKisi, kendiTasmasi, notsuz, havasizdaAcar, dostaVuran, kendiYani, adsizYavru, aletiElinde, boslukAdi, ustUcuElde, anlasilirSatiri, dogruKat, dusuncesiz, kayipEsya, kayissiz, kucaktaki, kurtarilmayan, olcusuz, renksiz, sadeEsya, sessiz, sozuBitir, suSeviyesi, tavanYukarida, tersineKurtaran, ulasilanEl, vurulanKarede, yerdekineSarilan, yeriDegisen, yerindekiAski } from "../video/telegram/anlasilir.js";
+import { surenAtes, bosCikan, ucluKadraj, duzTas, ikiKezYanda, dolanEsya, tekBasina, kumesiz, sapindanTutan, tekKezOlcek, cocukKadraji, cozulenKosum, cuvalBezi, olmayanUcurum, olumsuzsuz, ucOzne, ustundenAlinan, ayagindaki, eldekiDurmaz, kaldirilanYuk, golgeKisi, kendiTasmasi, notsuz, havasizdaAcar, dostaVuran, kendiYani, adsizYavru, aletiElinde, boslukAdi, ustUcuElde, anlasilirSatiri, dogruKat, dusuncesiz, kayipEsya, kayissiz, kucaktaki, kurtarilmayan, olcusuz, renksiz, sadeEsya, sessiz, sozuBitir, suSeviyesi, tavanYukarida, tersineKurtaran, ulasilanEl, vurulanKarede, yerdekineSarilan, yeriDegisen, yerindekiAski } from "../video/telegram/anlasilir.js";
 import { hamleCekirdegi, HAMLELER, karisikKonu, YALIN_KONU } from "../video/telegram/konu.js";
 
 const ADAM = "A man in his mid-forties, lean and weathered, dark brown eyes, short graying hair, wearing a faded charcoal work shirt, dark denim trousers and scuffed brown leather work boots";
@@ -470,6 +470,7 @@ test("kamera cümlesi \"grup\" demez, kimin göründüğü sahnede yazılıdır;
   const t = (x) => m(kumesiz(film(x)));
   assert.equal(t("The goat trots. A medium wide shot, tracking shot, focusing on the group."), "The goat trots. A medium wide shot, tracking shot.");
   assert.equal(t("They run. Front tracking shot, sharp focus on the trio, eye-level."), "They run. Front tracking shot, eye-level.");
+  assert.equal(t("He points. A waist-up medium shot, tracking shot, keeping the trio in the frame."), "He points. A waist-up medium shot, tracking shot.");
   for (const x of ["He sews. Close-up shot, focusing on the pair of gloves.", "He walks. Medium shot, focusing on his face.", "The group walks along the road. Wide shot."]) assert.equal(t(x), x);
 });
 
@@ -505,6 +506,8 @@ test("üç kişi ve dev taş ya da at bel üstü çekime sığmaz; diz çöken, 
   assert.equal(t(`${X} A pile of loose dirt sits at the edge of the frame.`), `${X.replace("Waist-up medium", "Medium wide")} A pile of loose dirt sits at the edge of the frame.`);
   const AT = "He leads the horse, the boy walks beside them. Waist-up medium shot.";
   assert.equal(t(AT, { ikinci: { ad: "the boy", tarif: "a boy" }, ucuncu: { ad: "the horse", tarif: "a brown horse" }, nesne: null }), AT.replace("Waist-up medium", "Medium wide"));
+  const KAYIK = "He points at the water, the first neighbor pulls the old wooden boat, the second neighbor holds a rope. Waist-up medium shot.";
+  assert.equal(t(KAYIK, { nesne: null }), KAYIK.replace("Waist-up medium", "Medium wide"));
   for (const [x, ek] of [[X, { nesne: { ad: "the box", tarif: "a small wooden box" } }], [X, { ucuncu: null }], ["He pushes the stone block with the first neighbor. Waist-up medium shot.", {}], ["He kneels by the stone block, the first neighbor and the second neighbor beside him. Waist-up medium shot.", {}], ["He hugs the first neighbor by the stone block, the second neighbor near them. Waist-up medium shot.", {}], [X.replace("Waist-up medium shot", "Close-up of the face"), {}]]) assert.equal(t(x, ek), x);
 });
 
@@ -524,4 +527,14 @@ test("yol gösterilen kayık boş çıkmaz; konusu boş araba olan, boş sandık
   const t = performance.now();
   bosCikan(`${K} ${"kayık ".repeat(5000)}`, ["kayık aslında ".repeat(5000), "boş ".repeat(9000)]);
   assert.ok(performance.now() - t < 500);
+});
+
+test("konunun yaktığı büyük ateş son sahnede yok olmaz; sönen ateş, başka yer, yüz çekimi ve ateşsiz konu kalır", () => {
+  const K = "Taş ustası kıyıda büyük bir ateş yakıp dönen kayığa yol gösterir", ADAM = { karakter: "A 75-year-old man, tall and lean" };
+  const t = (x, konu = K, ek = ADAM) => surenAtes(film(x, ek), konu).sahneler.at(-1).prompt;
+  const ILK = "He piles logs and the fire catches. Medium wide shot.";
+  assert.equal(t([ILK, "He points at the boat. The neighbor holds a rope. Medium wide shot, tracking shot."]), "He points at the boat. The neighbor holds a rope. The same large fire still burns on the ground near him. Medium wide shot, tracking shot.");
+  for (const [x, konu] of [[[ILK, "He points at the boat, firelight on his face, flames behind him. Wide shot."], K], [[ILK, "The fire dies down. He sits. Wide shot.", "He sleeps. Wide shot."], K], [[ILK, "He smiles. Close-up of the face."], K], [[ILK, "He points at the boat. Wide shot."], "Taş ustası dönen kayığa el sallar"], [["He runs. Wide shot.", "He points at the boat. Wide shot."], K]]) assert.equal(t(x, konu), x.at(-1), x.at(-1));
+  const baska = surenAtes({ ...film([ILK, "He eats. Wide shot."], ADAM), sahneler: [{ prompt: ILK }, { prompt: "He eats. Wide shot.", yer: "Inside a small hut" }] }, K);
+  assert.equal(baska.sahneler[1].prompt, "He eats. Wide shot.");
 });
