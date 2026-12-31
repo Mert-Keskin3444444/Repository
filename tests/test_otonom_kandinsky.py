@@ -89,9 +89,9 @@ def test_klibe_kare_ortaminin_pythonu_bakar(monkeypatch, tmp_path):
     assert bakan() == f"/root/yerel{py}"
 
 
-def _cosmoslu(tmp_path, monkeypatch, dusen=0, biten=0, parca=2, prompt=PROMPT, erken=False, **ek):
+def _cosmoslu(tmp_path, monkeypatch, dusen=0, biten=0, parca=2, prompt=PROMPT, erken=False, hazir=True, sakla=lambda isler: None, **ek):
     """uret(), Cosmos hazırken. dusen: ilk kaç Cosmos koşusu düşer; biten: düşen koşunun bitirdiği parça."""
-    monkeypatch.setitem(sys.modules, "cosmos", types.SimpleNamespace(hazir=lambda: True, SURUM="s1", ORTAM={"HF_HOME": "/x"}, __file__="/w/cosmos.py"))
+    monkeypatch.setitem(sys.modules, "cosmos", types.SimpleNamespace(hazir=lambda: hazir, sakla=sakla, SURUM="s1", ORTAM={"HF_HOME": "/x"}, __file__="/w/cosmos.py"))
     [monkeypatch.delenv(ad, raising=False) for ad in ("MERT_KANDINSKY_AYAR", "MERT_KANDINSKY_ALAN")]       # kalite_kiyas ortama yazıp bırakıyor
     monkeypatch.setattr(k.time, "sleep", lambda _: None)
     cagri, notlar = [], []
@@ -128,6 +128,17 @@ def test_cosmos_duserse_kandinsky_cizer(tmp_path, monkeypatch, kurulu, erken):
     out, cagri, notlar = _cosmoslu(tmp_path, monkeypatch, dusen=2, erken=erken)
     assert out == ["kandinsky"] * 2 and cagri == [("cosmos", erken, [False, False]), ("kandinsky", False, [False, True])]       # hiç parça çizemeyen motor bir daha denenmez
     assert "UYARI: Cosmos3 çizemedi, görüntü Kandinsky ile çizildi" in notlar and "2x5 sn Kandinsky" in notlar
+
+
+def test_kurulmamis_cosmos_icin_sahneler_ayrilir(tmp_path, monkeypatch, kurulu, capsys):
+    """Kurulunca üretimin vereceği metinle denenir: son kare yok, kamera onun yüzünden kilitli değil. Ayırma düşerse video düşmez."""
+    ayrilan = []
+    assert _cosmoslu(tmp_path, monkeypatch, hazir=False, sakla=ayrilan.append)[0] == ["kandinsky"] * 2
+    assert [(i["son"], i["tohum"], k.KILIT in i["metin"]) for i in ayrilan[0]] == [(None, 7, False), (None, 8, False)] and len(ayrilan) == 1
+    [y.unlink() for y in tmp_path.glob("*.mp4")]
+    assert _cosmoslu(tmp_path, monkeypatch, hazir=False, sakla=ayrilan.append, yalniz=[1])[0] == ["kandinsky"] and len(ayrilan) == 1        # tek sahnenin yeniden çizimi
+    [y.unlink() for y in tmp_path.glob("*.mp4")]
+    assert _cosmoslu(tmp_path, monkeypatch, hazir=False, sakla=lambda isler: 1 / 0)[0] == ["kandinsky"] * 2 and "ZeroDivisionError" in capsys.readouterr().out
 
 
 def test_yarida_dusen_cosmos_kalani_cizer_iki_motor_karismaz(tmp_path, monkeypatch, kurulu):

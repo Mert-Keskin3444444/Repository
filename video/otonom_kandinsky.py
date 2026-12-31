@@ -449,6 +449,12 @@ def uret(prompt: str, parca: int, kareler: str, tohum: int, etiket: str, out_dir
             ozet = re.search(r"ÖZET: (.+)", cikti)
             notlar.append(f"görüntü {len(isler)}x5 sn Kandinsky" + (f" ({ozet.group(1)})" if ozet else ""))
             notlar += re.findall(r"^\[klip_denetimi\] NOT: (.+)", cikti, re.M)
+            if yalniz is None and not any(konusma):
+                try:                            # Cosmos kurulunca aynı sahnelerle bir kez denenir
+                    import cosmos as siradaki
+                    siradaki.sakla(listele(siradaki))
+                except Exception as exc:
+                    print(f"[otonom_kandinsky] Cosmos denemesi için ayrılamadı: {type(exc).__name__}: {exc}", flush=True)
             return yollar
         notlar.append(f"Kandinsky denemesi {deneme} başarısız (rc={rc}): {cikti[-300:]}")
         if deneme == 1:
