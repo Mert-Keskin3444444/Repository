@@ -176,6 +176,47 @@ def test_acilan_agzin_yeri_videodaki_gibi_kalir(monkeypatch):
         np.testing.assert_allclose(sonra[i][dis], once[i][dis], atol=1e-6)
 
 
+def test_kalkan_basta_eski_goz_alinda_gorunmez(monkeypatch):
+    """30 Aralık, alz5c0g9: demirci başını kaldırınca çizilen karenin gözleri alnına konuyor, dört göz görünüyordu. Bakılan yer yalnız bu karenin gözüydü."""
+    monkeypatch.setattr(d, "YUZ_EN", (60, 80))
+    ten = np.dstack([_desen(H, W, 5, 120, 150)] * 3).astype(np.uint8)
+    kareler, yuz = [], []
+    for y in (170, 140):                                      # baş kalktı, gözler 30 piksel yukarıda
+        k = ten.copy()
+        [cv2.circle(k, (100 + dx, y), 6, (30, 30, 30), -1, cv2.LINE_AA) for dx in (-20, 20)]
+        kareler.append(cv2.GaussianBlur(k, (0, 0), 1))
+        yuz.append(d._yuz_yerleri((55, y - 40, 90, 120, *(v for dx, dy in ((-20, 0), (20, 0), (0, 30), (-18, 55), (18, 55)) for v in (100 + dx, y + dy)), .9)))
+    zincir = [(1, d._yerler(H, W), np.ones((H, W)))]          # akış başın kalktığını görmedi
+    (_, _, g), = d._agiz_goz(kareler, yuz, 0, zincir)
+    for dx in (-20, 20):
+        assert g[137:144, 100 + dx - 3:100 + dx + 4].mean() < .1                              # bu karenin gözü
+        assert g[167:174, 100 + dx - 3:100 + dx + 4].mean() < .1                              # eski gözün düştüğü yer
+    assert g[195:205, 60:70].min() > .95 and g[:90].min() == 1
+
+
+def test_kipirdayan_kumasin_dokusu_elenmez(plan, tmp_path, monkeypatch):
+    """Video modeli kumaşın ince ayrıntısını her karede biraz başka çiziyor, akış birkaç onda bir piksel titriyor. Titreme esneme sayılınca yürüyen
+    kişinin kazağına çizilen doku ulaşmıyordu."""
+    r = np.random.default_rng(5)
+    kareler = []
+    for i in range(13):
+        o = 1 + 0.004 * i
+        m = np.float32([[o, 0, 4 - W * (o - 1) / 2], [0, o, -H * (o - 1) / 2]])
+        k = cv2.warpAffine(GENIS[:, 100:100 + W + 20], m, (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT)
+        ince = cv2.GaussianBlur(r.standard_normal((H, W)).astype(np.float32), (0, 0), 1.5)
+        kareler.append(np.dstack([k + ince / ince.std() * 6] * 3).clip(0, 255).astype(np.uint8))
+    klasor = tmp_path / "kumas"
+    d.planla(_video(tmp_path / "kumas.avi", kareler), str(klasor))
+    son = json.loads((klasor / "plan.json").read_text())["sahneler"][0]
+    t = d._Tasima(str(klasor))
+    f = [t.al(a, c, c, (H, W), "cpu")[1][0, 0, 60:-60, 40:-40].mean().item() for a, c in itertools.pairwise(son)]
+    with np.load(klasor / f"t_{son[0]}_{son[1]}.npz") as z:
+        ham = torch.from_numpy(z["kayma"][-1]).float().permute(2, 0, 1)[None] / 128
+        import warnings
+        warnings.warn(f"KUMAS {son} yeni {f} eski esneme {d._esnemeyen(ham)[..., 30:-30, 20:-20].mean().item():.2f} guven {z['guven'][-1][30:-30, 20:-20].mean() / 255:.2f}")
+    assert min(f) > 0.8, (son, f)
+
+
 def test_kenardaki_yuz_ve_yuzsuz_kare_bozulmaz():
     kareler = _sahne(3, 0)
     gri, geri, _ = _gri(kareler)
@@ -601,6 +642,43 @@ def test_insan_bas_ve_el_gercek_fotograf_modelinden_gecer(gercekli, cizici, caps
     assert np.abs(acik - 8 - INCE[yer[1:]].mean()).max() < 2                  # rengi ilk gerçek çizimden gelir, sonrakilerde birikmez
     arka = np.s_[:, 30:-30, 30:INSAN - 20]
     assert np.abs((y[arka] - ham[arka]).mean((1, 2, 3))).max() < 2            # arka plan videonun renginde kalır
+
+
+def test_kisinin_kumasi_her_cizimde_yumusamaz(gercekli, monkeypatch):
+    """30 Aralık, alz5c0g9: kazağın dokusu yarım saniyede üçte bire indi, çünkü insan her çizimde videonun yumuşak hâlinden baştan çiziliyordu."""
+    from PIL import Image, ImageFilter
+    tmp_path, video, say = gercekli
+    klasor, _ = _planla(tmp_path, video)
+    asil = otonom_gercek.hazirla
+
+    def hazirla(*a):
+        c = asil(*a)
+        dokun = c.dokun
+
+        def yumusak(kare, ad, tohum, guc):                    # ilk çizim keskin, sonrakiler yumuşak
+            ilk = not any(x[0] == "sahne" for x in say.cagri)
+            y = dokun(kare, ad, tohum, guc)
+            return y if ad[0] != "sahne" or ilk else Image.fromarray((np.asarray(kare.filter(ImageFilter.GaussianBlur(2)), np.float32) + 8).clip(0, 255).astype(np.uint8))
+        c.dokun = yumusak
+        return c
+    monkeypatch.setattr(otonom_gercek, "hazirla", hazirla)
+    assert d.ciz(str(klasor), "cpu", 1e6) == (3, 0)
+    cizilen = [cv2.imread(str(klasor / f"o_{i}.png")) for i in sorted(int(x.stem[2:]) for x in klasor.glob("o_*.png"))]
+    doku = lambda k: _ince(k)[300:360, INSAN - 10:110].std()                                  # gövde; _ince kenardan 30 piksel atar     # noqa: E731
+    assert len(cizilen) == 3 and min(map(doku, cizilen[1:])) > 0.75 * doku(cizilen[0]), [*map(doku, cizilen)]
+
+
+def test_taninan_basta_ve_guvensiz_yerde_yeni_cizim_kullanilir():
+    e = torch.full((1, 3, 200, 100), 0.5)
+    ince = torch.from_numpy(INCE[:200, :100].copy())[None, None] / 255
+    onceki, yeni, bas = e + ince, e.clone(), d._bas_yerleri([[0.2, 0.1, 0.8, 0.4]], e)
+    assert bas[0, 0, 50, 50] == 1 and bas[0, 0, 120:].max() == 0
+    guven = torch.ones(1, 1, 200, 100)
+    guven[..., 160:, :] = 0.3
+    y = d._keskini_kalsin(yeni, onceki, guven, bas, 0.3)
+    fark = lambda *s: (y - e)[(0, 0, *s)].std().item() / ince[(0, 0, *s)].std().item()          # noqa: E731
+    assert fark(slice(100, 150), slice(None)) > 0.9 and fark(slice(40, 60), slice(35, 65)) < 0.1 and fark(slice(170, 200), slice(None)) < 0.1
+    assert torch.equal(d._keskini_kalsin(onceki, yeni, guven, bas, 0.3), onceki)               # yenisi daha keskinse o kullanılır
 
 
 def test_el_yargic_begenene_kadar_yeniden_cizilir_iyilesmeyen_cizim_atilir(gercekli):
