@@ -93,6 +93,9 @@ test("kar fırtınasında ve gecede tarzın güneşi, kırda pencere ışığı,
   assert.doesNotMatch(isik("western", DUNYA.replace("midday heat haze", "at night")), /desert sunlight/);
   assert.equal(tarzIsigi(TARZLAR.macera.gorsel, "A snowy valley under a clear blue sky"), TARZLAR.macera.gorsel);
   assert.doesNotMatch(tarzIsigi(TARZLAR.tarih.gorsel, "A wide battlefield, grey sky"), /window/);
+  // "Bruised slate grey" gök de kapalıdır (49. deneme); aralığından güneş süzülen bulutlu gök kalır.
+  assert.match(tarzIsigi(TARZLAR.macera.gorsel, "A cobblestone street. The sky is a heavy, bruised slate grey, filled with thick clouds"), /motivated natural light/);
+  for (const d of ["A gorge. The sky is a heavy grey sky with gaps. Warm natural sunlight filters through", "A gorge under a pale grey sky with bright gaps in the clouds", "A dark pine forest, blue sky above"]) assert.equal(tarzIsigi(TARZLAR.macera.gorsel, d), TARZLAR.macera.gorsel, d);
   // Fırtınalı kıyıda duygu tarzının sıcak ışığı göğün ışığıyla çelişir; içeride, lambanın yanında ve açık havada kalır.
   assert.match(tarzIsigi(TARZLAR.duygu.gorsel, "Stormy rocky coastline with black basalt stones. A heavy grey sky with driving rain. Dim, cool natural light"), /handheld movement, soft natural light, natural skin tones/);
   assert.match(tarzIsigi(TARZLAR.duygu.gorsel, "Black basalt rocks and wet pebbles. The sky is a heavy, bruised charcoal grey. Dim, moody twilight light"), /soft natural light/);
@@ -767,5 +770,7 @@ test("gündüz açık havada kapanış karesinin fonu siyah olmaz; geceye, loş 
   const yaz = (dunya, yer = "") => olc(paket({ dunya }, { yer, prompt: `He runs down the long dune, boots sliding in the sand. ${FON}. Waist-up medium tracking shot, 35mm lens.` }), "tarih").sahneler[0].prompt;
   const CIFTLIK = "A dusty farm path lies on the left, the old wooden barn stands on the right. The ground is dry, cracked earth under a pale grey sky";
   assert.match(yaz(CIFTLIK), /The background remains out of focus/);
+  const kilise = olc(paket({ dunya: CIFTLIK }, { prompt: "He runs down the long dune, boots sliding in the sand. A single strand of coarse hair caught on a stone edge is visible. The barn stands dark in the background. A single strand of white hair drifts near his temple. Waist-up medium tracking shot, 35mm lens." }), "tarih").sahneler[0].prompt;
+  assert.ok(/The barn stands in the background\. A single strand of white hair drifts near his temple/.test(kilise) && !/coarse hair/.test(kilise), kilise);
   for (const dunya of [`${CIFTLIK} at night, moonlit clouds`, "Interior of an old barn, wooden beams and dusty straw, a wooden table lies on the left, pale light through the cracks"]) assert.match(yaz(dunya), /remains dark and out of focus/, dunya);
 });

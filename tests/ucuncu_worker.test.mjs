@@ -254,8 +254,10 @@ test("kanal sahibi üçünü aynı sahnede isterse sahne ikisinin de tarifini ta
   // Tek başına göründüğü sahnede aynı tarifle yine ikincidir.
   assert.ok(p.sahneler[1].prompt.includes(`Second character: ${kunye(TORUN)}. `));
   assert.ok(p.sahneler.slice(0, 3).every((x) => !x.prompt.includes("Third character")));
-  // Kendisi istemediyse ara sahneye yalnız biri girer.
-  assert.ok(!olc(paket([ILK[0], UCU, ILK[2], ILK[3]])).sahneler.some((x) => x.prompt.includes("Third character")));
+  // Kendisi istemediyse ara sahne kusurludur, yalnız biri kalsın istenir. Düzeltilemeyip ikisi de anılıyorsa öteki tarifsiz çizilmez.
+  const ara = olc(paket([ILK[0], UCU, ILK[2], ILK[3]]));
+  assert.deepEqual(ara.nerede[IKI_YAN].map((x) => x.no), [2]);
+  assert.deepEqual(ara.sahneler.map((x) => x.prompt.includes("Third character")), [false, true, false, false]);
   const istek = goruntuIstegi(KONU, { kurgu: {}, sahneler: SOZLER.map((seslendirme) => ({ olay: "Bir iş olur.", seslendirme })) }, TARZLAR.sinematik, { sahne: 4, sure: 20, yayin: "short", emir: { ...EMIR, kisiler: [{ ad: "dede" }, { ad: "torun" }, { ad: "köpek" }] } });
   assert.match(istek, /İş emri üçünü aynı sahnede istiyorsa o sahnede ikisi de kısa adıyla anılır, yeri ve işi ayrı ayrı yazılır; o prompt \d+-\d+ kelime olur\./);
 });
@@ -385,6 +387,15 @@ test("olayın içindeki hayvan dünyanın düzeninden düşer; kuzu, koyun, inek
   assert.doesNotMatch(toplu("The lost sphere glints in his hands as he kneels"), /sphere/);
   assert.match(toplu("He stares at the lost sphere, jaw set"), new RegExp(YATAN));
   assert.match(toplu("The man grips the lost sphere, jaw set", { ...TOP, tarif: "a massive, man-high transparent glass sphere with swirling refractions" }), new RegExp(YATAN));
+  // İlk göründüğü sahnede yerinden oynatılan sütun ve sandık dünyada bir kez daha yatmaz; önce yanına gidilen, halatla çekilen, yalnız itilmeye çalışılan kalır.
+  const SUTUN = { ad: "the marble column", tarif: "a man-high white marble pillar with grey veins" }, YERI = "The marble column lies on the left, the temple altar stands on the right";
+  const sutunlu = (ilk, yeri = YERI, orta = "He heaves the marble column upward, jaw set") => olc(paket([ilk, orta, "He slams the marble column down into the crack"], { ikinci: null, ucuncu: null, nesne: SUTUN, dunya: `An ancient marble temple hall with a cracked stone floor. ${yeri}. Afternoon sun, pale dusty sky` }), "Fırıncı mermer sütunu çatlağa taşır").dunya;
+  assert.match(sutunlu("He heaves the marble column upward from left to right toward the altar"), /floor\. The temple altar stands on the right\. Afternoon/);
+  assert.doesNotMatch(sutunlu("He pushes the marble column aside from left to right toward the altar", "The marble column lies on the left, resting on a damp stone step"), /column/);
+  for (const ilk of ["He runs from right to left toward the marble column", "He hauls the heavy rope from right to left toward the marble column", "He pushes the marble column with his shoulder, boots sliding", "He pulls a heavy sack over the marble column"]) assert.match(sutunlu(ilk), /The marble column lies on the left/, ilk);
+  // Çekilen kapı yerinde durur.
+  const kapi = olc(paket(["He pulls the bronze door back from left to right, shoulders heaving", "He steps through the bronze door", "He closes the bronze door"], { ikinci: null, ucuncu: null, nesne: { ad: "the bronze door", tarif: "a man-high bronze door with a round handle" }, dunya: "An ancient marble temple hall with a cracked stone floor. The bronze door stands on the left, the temple altar stands on the right. Afternoon sun, pale dusty sky" }), "Fırıncı tapınağın kapısını açar").dunya;
+  assert.match(kapi, /The bronze door stands on the left/);
   // Konu hayvanı anmasa da hikâyenin kahramanı "Yaşlı balıkçı ve yaralı martı" ise tarifi istenir.
   assert.match(goruntuIstegi("Yaşlı balıkçı fırtınada bir cana sarılır", { kurgu: { kahraman: "Yaşlı balıkçı ve yaralı martı" }, sahneler: SOZLER.map((x) => ({ olay: x, seslendirme: x })) }, TARZLAR.sinematik, { sahne: 4, sure: 20, yayin: "short" }), /Konudaki hayvan \(gull\)/);
 });
@@ -483,5 +494,24 @@ test("kahramanın yanına çöktüğü hayvan ara sahneden düşmez, 'iki mahzun
   assert.match(a.sahneler[2].prompt, /fox.*second hunter/s);
   // Hayvanı kahramanın cümlesi anmıyorsa ara sahnede yine az görünen kalır.
   assert.equal(yanlari(film([isler[0], isler[1].replace("the trapped animal", "the stone wall"), isler[2]]))[1], "second hunter");
+  // Tilki o sahneden çıkınca bakılan "turuncu şey" de çıkar; tilki duruyorsa söz kalır.
+  const bakis = "He and the second hunter run across the cobblestones, eyes fixed on the fleeing orange shape";
+  assert.match(film([`${bakis}. The fox darts ahead`, isler[1], isler[2]]).sahneler[0].prompt, /run across the cobblestones, eyes fixed straight ahead\./);
+  assert.match(film([`${isler[0]}. His eyes stay fixed on the fleeing orange shape`, isler[1], isler[2]]).sahneler[0].prompt, /fixed on the fleeing orange shape/);
+  // Tilki çıkarken ağzındaki ana nesne kalır, tasmasına bakan göz ileriye döner.
+  const agzinda = `${bakis.replace(/, eyes.*/, "")}, boots skidding. His eyes dart toward the rusty rifles held firmly in the fox's mouth. Dust rises from the dry ground`, tasma = "He clings to the stone edge, arms trembling. His eyes are wide and fixed on the fox's leather collar. The second hunter grips his shoulder tightly. The fox bristles against the cold stone";
+  const top = [film([agzinda, isler[1], isler[2]]).sahneler[0].prompt, film([isler[0], tasma, isler[2]]).sahneler[1].prompt];
+  assert.match(top[0], /His eyes dart toward the rusty rifles\./);
+  assert.match(top[1], /His eyes are wide and fixed straight ahead\./);
+  assert.ok(!/fox/.test(top[0] + top[1]), top[0] + top[1]);
+  // Olay ikisini anlatıyorsa finali tek kişi yapmaz; söz birini ayırıyorsa ya da film çift filmi değilse dokunulmaz.
+  const son = (olay, prompt = "He pulls the fox upward onto the stable stone ground, shoulders heaving", kahraman = "iki mahzun avcı ve tilki") => {
+    const y = paket([`${bakis}`, tasma, prompt], { karakter: AVCI, ikinci: IKINCI, ucuncu: TILKI });
+    return olc({ ...y, kurgu: { ...y.kurgu, kahraman }, sahneler: y.sahneler.map((x, i) => (i === 2 ? { ...x, olay } : x)) }, "İki mahzun avcı tele takılan tilkiyi dar geçitten kurtarır").sahneler[2].prompt;
+  };
+  const finali = son("Adamlar tilkiyi güvenle yukarı çeker.");
+  assert.match(finali, /\. He and the second hunter pull the fox upward onto the stable stone ground/);
+  assert.ok(finali.includes("the second hunter, a younger man in his 20s") && finali.includes("Third character: the fox, "), finali);
+  for (const x of [son("Avcılardan biri tilkiyi yukarı çeker."), son("Avcı tilkiyi yukarı çeker."), son("Adamlar tilkiyi yukarı çeker.", undefined, "yaşlı avcı ve tilki"), son("Adamlar tilkiyi yukarı çeker.", "He pulls the fox upward with his brother, alone on the ledge"), son("Adamlar atkılarıyla tilkiyi örter.", "He pulls the yellow scarf from his neck, covering the fox"), son("Adamlar tilkiyi kucaklar.", "He lifts the fox against his chest, eyes glistening")]) assert.ok(!/He and the second hunter pull/.test(x), x);
   for (const kim of ["yaşlı avcı", "iki av tüfeği"]) assert.match(film(isler, kim).sahneler[0].prompt, /(?:The first hunter|He) runs/, kim);
 });

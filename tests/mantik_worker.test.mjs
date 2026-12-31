@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
-import { bacakKadraji, dinenHava, ipucuGorunmeyen, ipucuSatiri, geriGelen, guvertede, hayvanEsyasi, hayvanKadraji, hayvaninAdi, ipliksiz, kamerasiz, kimyasalli, kirilanEsya, kisisiDusen, kisitliKonu, esyaninAdi, devKaldiran, sariliUcan, parcaPlani, sonukLamba, sorulupGorunmeyen, takiliCark, tarzKopyasiz, tekMercek, yatanYer, sayiliCogul, dusmusHali, verilenParca, yananLamba, yanindaOlan, yansiyanIsik, yonsuzDuran } from "../video/telegram/mantik.js";
+import { bacakKadraji, dinenHava, ipucuGecKalan, ipucuGorunmeyen, ipucuSatiri, geriGelen, guvertede, hayvanEsyasi, hayvanKadraji, hayvaninAdi, ipliksiz, kamerasiz, kimyasalli, kirilanEsya, kisisiDusen, kisitliKonu, esyaninAdi, devKaldiran, sariliUcan, parcaPlani, sonukLamba, sorulupGorunmeyen, takiliCark, tarzKopyasiz, tekMercek, yatanYer, sayiliCogul, dusmusHali, verilenParca, yananLamba, yanindaOlan, yansiyanIsik, yonsuzDuran } from "../video/telegram/mantik.js";
 
 const KAYNAK = new URL("../video/telegram/cloudflare_worker.js", import.meta.url);
 const kopya = join(tmpdir(), `mantik_worker_${process.pid}.mjs`);
@@ -563,21 +563,55 @@ test("finalin dayandığı ipucu eşyası olayda yazıyorsa karede de görünür
     ["Kaptanın pusulası", "Kaptan pusulasını arıyor."], ["Kaptanın pusulası", "Kaptan pusulasını arıyordu."], ["Kaptanın pusulası", "Kaptan pusulasının arayışında yürür."], ["Kaptanın pusulası", "Kaptan pusulasını bulamaz."], ["Kaptanın pusulası", "Kaptan pusulasını bulamayınca durur."],
     ["Kadının yüzüğü", "Kadın yüzüğünün çalındığını anlar."], ["Kadının yüzüğü", "Kadın çalınan yüzüğün izini sürer."], ["Kızın kolyesi", "Kız kolyenin olmadığını görür."], ["Çocuğun atkısı", "Çocuk atkısını özler."], ["Evin anahtarı", "Adam elektrik anahtarına basar."],
     ["Dedenin kitabı", "Kız kitaplığın önünde durur."], ["Avcının bıçağı", "Avcı bıçak sırtı kayalıkta yürür."], ["Adamın gözlüğü", "Gözlüklü adam kapıya koşar."], ["Madencinin feneri", "Çocuk Fenerbahçe formasıyla koşar."], ["Kadının yüzüğü", "Kadın yüzük parmağını sarar."],
+    ["Heykelin kırık ucu", "Heykeltıraş taşı yontar."], ["Kuşun yuvası", "Top yokuştan yuvarlanır."], ["Kuşun tüyü", "Tüy gibi hafif kız koşar."], ["Kuşun tüyü", "Adamın tüyleri ürperir."], ["Eski kase", "Kız kaseti takar."], ["Eski zarf", "İki gün zarfında köye varır."],
   ]) assert.equal(ipucuGorunmeyen(ipucu, olay, KOSAR), "", olay);
-  for (const [ipucu, olay, ad] of [["Kulenin çanı", "Çırak çanı çalar.", "the bell"], ["Kapının zili", "Postacı zili çalar.", "the bell"], ["Kaptanın pusulası", "Kaptan arada bir pusulasına bakar.", "the compass"], ["Dedenin kitabı", "Kız kitabı göğsüne bastırır.", "the book"], ["Avcının bıçağı", "Avcı arabadan bıçağını alır.", "the knife"]]) assert.equal(ipucuGorunmeyen(ipucu, olay, KOSAR), ad, olay);
+  for (const [ipucu, olay, ad] of [["Kulenin çanı", "Çırak çanı çalar.", "the bell"], ["Kapının zili", "Postacı zili çalar.", "the bell"], ["Kaptanın pusulası", "Kaptan arada bir pusulasına bakar.", "the compass"], ["Dedenin kitabı", "Kız kitabı göğsüne bastırır.", "the book"], ["Avcının bıçağı", "Avcı arabadan bıçağını alır.", "the knife"], ["Kumaşın altındaki kuş yuvası", "Kumaşın altındaki yuva görünür.", "the nest"], ["Sütundan sızan tüy", "Arkeolog tüyü fark eder.", "the feather"]]) assert.equal(ipucuGorunmeyen(ipucu, olay, KOSAR), ad, olay);
   assert.equal(ipucuGorunmeyen("Yoksul kızın kolyesi", "Yoksul kız kolyesini sıkar.", KOSAR), "the necklace");
   // Görüntü yazarı baştan uyarılır; yine unutursa o sahne düzeltmeye gider.
-  assert.match(ipucuSatiri(TUFEK, [KOSU, "Tüfeklerini yere fırlatırlar.", "Tilkiyi çekerler."]), /^İpucu eşyası \(rifle\) 1\. ve 2\. sahnenin olayında geçiyor/);
-  assert.equal(ipucuSatiri("Kovanın içindeki ses", [KOSU]), "");
+  assert.match(ipucuSatiri(TUFEK, [KOSU, "Tüfeklerini yere fırlatırlar.", "Tilkiyi çekerler."]), /^Finalin ipucu \("Avcıların elindeki boş ve paslı av tüfekleri"\) .*: 1\. ve 2\. sahnenin prompt'u onu İngilizce adı/);
+  // Hiçbir olayın yazmadığı ipucu ilk sahneye konur; sözlükte olmayan eşya sözünden tanınır. Ses, koku, aranan eşya ve olaysız hikâye satır istemez.
+  assert.match(ipucuSatiri("Çuvalın altından sarkan eski bir köpek tasması", ["Muhafız sandığı iter.", "Çuvalı köpeğin üstüne çeker."]), /hiçbir olay onu yazmıyor, bu yüzden 1\. sahnenin/);
+  assert.match(ipucuSatiri("Çırağın elindeki renkli iplik yumağı", ["Çırak korkuluğa yaslanır.", "Çırak yumağını kavrar."]), /durur: 2\. sahnenin/);
+  assert.match(ipucuSatiri("Tarladaki eski pulluk", ["Çiftçi pulluğa asılır."]), /durur: 1\. sahnenin/);
+  for (const [ipucu, ...olay] of [["Kovanın içindeki ses", KOSU], ["Saatin içinden gelen tıkırtı", KOSU], ["Kızın kaybettiği mektup", "Kız kayıp mektubu arar."], ["Kadının asmaların dibine sakladığı kedi yavrusu", KOSU], [TUFEK, "", ""], ["", KOSU], [undefined, KOSU]]) assert.equal(ipucuSatiri(ipucu, olay), "", ipucu);
+  // Hiçbir olayın yazmadığı ipucu ilk kez finalde görünüyorsa cevapla birlikte gelir (49. deneme).
+  const TASMA = "Çuvalın altından sarkan eski bir köpek tasması", OLAYLAR = ["Muhafız sandığı iter.", "Çuvalı köpeğin üstüne çeker.", "Çuvalı kaldırır."];
+  assert.equal(ipucuGecKalan(TASMA, OLAYLAR, "A tunic with a high collar. He pushes the chest."), "the leather collar");
+  for (const [ipucu, olaylar, onceki] of [
+    [TASMA, OLAYLAR, "An old leather collar hangs from the sack."], [TASMA, ["Muhafız tasmayı bulur.", ...OLAYLAR], "He runs."], ["Çuvaldan gelen zil sesi", OLAYLAR, "He runs."], ["Kızın kaybettiği mektup", OLAYLAR, "He runs."], ["Sandığın içindeki eski mektup", OLAYLAR, "He runs."], ["Paltonun altına sakladığı mektup", OLAYLAR, "He runs."], ["Tarladaki pulluk", OLAYLAR, "He runs."], [TASMA, ["", "", ""], "He runs."], [undefined, OLAYLAR, ""],
+  ]) assert.equal(ipucuGecKalan(ipucu, olaylar, onceki), "", String(ipucu));
+  // Ölüm, suskunluk, durma karede eşya değildir; aynı seslerle biten tasma, düğme, parmaklık ve listede olmayan kafes yazılır. Halatın izi halat değildir.
+  for (const x of ["Annesinin ölümü", "Yaşlı kadının suskunluğu", "Saatin durması", "Dedesine olan özlemi", "Çocuğun hastalığı", "Babasının anısı", "Kadının boş bakışları", "Kedinin hep aynı yöne baktığı", "Ustanın sabrı"]) assert.equal(ipucuSatiri(x, OLAYLAR), "", x);
+  for (const x of ["Yerdeki ekmek kırıntıları", "Masadaki boş kafes", "Kapıdaki halat izi", "Köpeğin boynundaki tasması", "Çocuğun kopan düğmesi", "Kapının paslı parmaklığı", "Teknenin balığı", "Ceketin yaması", "Odadaki sandığı", "Kedinin yastığı"]) assert.match(ipucuSatiri(x, ["Adam koşar.", "Adam durur.", "Adam bakar."]), /1\. sahnenin prompt'u/, x);
+  assert.equal(ipucuGecKalan("Kapıdaki halat izi", ["Adam koşar.", "Adam durur."], ""), "");
+  assert.equal(ipucuGecKalan("Kapıdaki kopuk halat", ["Adam koşar.", "Adam durur."], ""), "the rope");
   const film = (olay, prompt = SAHNELER[0], ek = {}) => { const p = paket([prompt, ...SAHNELER.slice(1)], ek); p.kurgu = { ...p.kurgu, ipucu: "Demircinin boynundaki eski madalya" }; p.sahneler[0].olay = olay; return p; };
   const OLAY = "Demirci boynundaki madalyayı sıkıp ocağa koşar.", eksik = olc(film(OLAY)), [KUSUR] = Object.entries(eksik.nerede).find(([, n]) => n[0].soz === "the medal") || [];
   assert.match(KUSUR || "", /ipucu eşyası/);
   assert.deepEqual(eksik.nerede[KUSUR], [{ no: 1, soz: "the medal" }]);
   for (const p of [film("Demirci ocağa koşar."), film(OLAY, `${SAHNELER[0]} A tarnished silver medal swings on his chest.`), film(OLAY, undefined, { karakter: DEMIRCI.replace(/\.?$/, "; a tarnished silver medal around his neck.") })]) assert.ok(!olc(p).kusurlar.includes(KUSUR), JSON.stringify(olc(p).kusurlar));
+  const gec = olc(film("Demirci ocağa koşar."));
+  assert.deepEqual(gec.nerede["hikâyenin ipucu finalden önce hiçbir prompt'ta görünmüyor"], [{ no: 1, soz: "the medal" }]);
+  assert.ok(!eksik.kusurlar.some((k) => /finalden önce/.test(k)));
   // Olay yazılmayınca yerine anlatıcının sözü geçer: "Boynundaki madalya ona yetiyordu" karede madalya istemez.
   const sozlu = film(OLAY); sozlu.sahneler[0].olay = sozlu.sahneler[0].seslendirme = "Boynundaki madalya ona yetiyordu, ocağa doğru koştu!";
   assert.ok(!olc(sozlu).kusurlar.includes(KUSUR));
   const istek = (ipucu) => goruntuIstegi("Yaşlı demirci ocağını canlandırır", { kurgu: { kahraman: "yaşlı demirci", ipucu }, sahneler: [{ olay: OLAY, seslendirme: "a" }, { olay: "Ocak yanar.", seslendirme: "b" }, { olay: "Güler.", seslendirme: "c" }] }, TARZLAR.duygu, { sahne: 3, sure: 5, boyut: "1080x1920" });
-  assert.match(istek("Demircinin boynundaki eski madalya"), /İpucu eşyası \(medal\) 1\. sahnenin/);
-  assert.doesNotMatch(istek("Sönmeyen kor"), /İpucu eşyası/);
+  assert.match(istek("Demircinin boynundaki eski madalya"), /Finalin ipucu \("Demircinin boynundaki eski madalya"\) .* 1\. sahnenin/);
+  assert.doesNotMatch(istek("Ocağın kokusu"), /Finalin ipucu/);
+});
+
+test("kovalanan hayvan 'turuncu şekil' diye anılmaz: yalnızsa adıyla yazılır, yanında başkası varsa bakış ileriye döner", () => {
+  const TILKI = { ad: "the fox", tarif: "a small wild fox with thick orange fur" }, AVCI = { ad: "the second hunter", tarif: "a younger man in his 20s, lean build" };
+  const yaz = (prompt, ek = { ikinci: AVCI, ucuncu: TILKI }) => hayvaninAdi({ karakter: "A man in his late 40s, sturdy build", ...ek, sahneler: [{ prompt }] }).sahneler[0].prompt;
+  assert.equal(yaz("He runs, eyes fixed on the fleeing orange shape."), "He runs, eyes fixed on the fleeing fox.");
+  assert.equal(yaz("He and the second hunter run, eyes fixed on the fleeing orange shape ahead."), "He and the second hunter run, eyes fixed straight ahead.");
+  assert.equal(yaz("His gaze is locked on the trapped animal, jaw set.", { ikinci: TILKI }), "His gaze is locked on the trapped fox, jaw set.");
+  for (const x of ["He runs, eyes fixed on the fleeing orange shape. The fox darts ahead.", "His eyes stay fixed on the distant shape of the ship.", "He runs, eyes fixed on the horizon."]) assert.equal(yaz(x), x);
+  // Köpekli filmde "the creature" karşıdaki yaratık olabilir: kaçtığı yazmıyorsa söz kalır.
+  const KOPEK = { ikinci: { ad: "the dog", tarif: "a large shaggy brown sheepdog" } };
+  assert.equal(yaz("He raises the torch, eyes fixed on the creature.", KOPEK), "He raises the torch, eyes fixed on the creature.");
+  assert.equal(yaz("He runs, eyes fixed on the fleeing animal.", KOPEK), "He runs, eyes fixed on the fleeing dog.");
+  const kayikci = { ikinci: AVCI };
+  assert.equal(yaz("He rows, eyes fixed on the dark shape.", kayikci), "He rows, eyes fixed on the dark shape.");
 });

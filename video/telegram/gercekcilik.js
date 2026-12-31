@@ -110,7 +110,7 @@ const ACIK_GOK = /\bclear (?:[\w-]+ )?sk(?:y|ies)\b|(?<!\b(?:dark|slate|steel|ch
 const SICAK_KAYNAK = /\b(?:warm\w*|amber|golden|orange|sunset|sunrise|sun|sunlight|sunlit|fires?|flames?|embers?|candles?|lanterns?|lamps?|torch(?:es)?|hearth|furnace|forge|lights)\b/i, TARZ_SICAK = /(,\s*soft )warm(?= light\b)/i;
 export const tarzIsigi = (gorsel, dunya, gece) => {
   const kapaliYer = /^interior\b/i.test(dunya) || YERALTI.test(String(dunya).split(/\.\s/)[0]);
-  if (gece || kapaliYer || (KAPALI.test(dunya) && !ACIK_HAVA.test(dunya))) gorsel = gorsel.replace(TARZ_GUNESI, "$1motivated natural light");
+  if (gece || kapaliYer || ((KAPALI.test(dunya) || SERT_GOK.test(dunya)) && !ACIK_HAVA.test(dunya))) gorsel = gorsel.replace(TARZ_GUNESI, "$1motivated natural light");
   if (kapaliYer) gorsel = gorsel.replace(GENIS_MANZARA, "");
   else if (SERT_GOK.test(dunya) && !ACIK_GOK.test(dunya) && !SICAK_KAYNAK.test(dunya)) gorsel = gorsel.replace(TARZ_SICAK, "$1natural");
   return kapaliYer || /\b(?:windows?|(?:camp|bon)?fires?|torch(?:es)?|candles?|lanterns?|lamps?|hearth|furnace|forge)\b/i.test(dunya) ? gorsel : gorsel.replace(OCAK_ISIGI, "motivated natural light");
@@ -206,6 +206,7 @@ export const baslikli = (p, istenen) => {
 
 // "The background remains dark and out of focus" (31 Aralık), oysa dünya gri gündüz göğü altında bir çiftlik: kapanış karesi stüdyodaki gibi siyah fonda çizilir.
 const KARANLIK_FON = /\b(background\s+(?:remains|is|stays|sits))\s+(?:completely\s+|very\s+)?(?:dark|black)\s+and\s+(?=out\s+of\s+focus|blurr|soft)/gi;
+const KARARAN_YAPI = /\b(stands?|looms?|rises?|sits?)\s+dark\s+(?=in\s+the\s+(?:distant\s+)?background\b)/gi; // "The cathedral stands dark in the background"
 const LOS_DUNYA = /^interior\b|\b(?:dark(?:ness|ened)?|dim(?:ly)?|dusk|twilight|night|midnight|moonl\w+|candle\w*|torch\w*|cave|tunnel|underground|cellar|basement)\b/i;
 // Parlak rengi Mert kendisi istediyse kalır; "üç canlı", "alevler" renk değildir.
 const PARLAK_ISTEK = /fosforlu|(?:canlı|parlak|neon|doygun|alev)\s+(?:renk|kırmızı|turuncu|sarı|yeşil|mavi|pembe|mor)|cırtlak/;
@@ -216,7 +217,7 @@ export const gercekcilestir = (ham, stil, istenen, sabit) => {
   const renk = !gercekRenkli(stil) || PARLAK_ISTEK.test(istenen) ? (x) => x : boyasiz;
   const sonuk = PARLAK_KONU.test(istenen) ? renk : (x) => (typeof x === "string" ? renk(x).replace(PARLAYAN_GIYSI, "") : x);
   const kisi = (k) => (k?.tarif ? { ...k, tarif: sonuk(k.tarif) } : k);
-  const fon = (metin, yer) => (typeof metin === "string" && p.dunya && !LOS_DUNYA.test(p.dunya) && !String(yer || "").trim() ? metin.replace(KARANLIK_FON, "$1 ") : metin);
+  const fon = (metin, yer) => (typeof metin === "string" && p.dunya && !LOS_DUNYA.test(p.dunya) && !String(yer || "").trim() ? metin.replace(KARANLIK_FON, "$1 ").replace(KARARAN_YAPI, "$1 ") : metin);
   const sahne = (x) => (x && typeof x === "object" ? { ...x, prompt: fon(renk(yumusakGolge(x.prompt)), x.yer), yer: renk(x.yer), ara: renk(x.ara) } : x);
   return {
     ...p,
@@ -225,4 +226,4 @@ export const gercekcilestir = (ham, stil, istenen, sabit) => {
   };
 };
 
-export const GERCEKCILIK_KURALLARI = [KARANLIK_FON, LOS_DUNYA, boyasiz, BOYA_SOZU, yumusakGolge, YUZ_GOLGESI, gercekGok, ONDEKI, ARDINDAN, DOLDURAN, gokIstendi, GOK_ISTEGI, ALCAK_GUNES, KAPALI, GECE, BOYALI_DUNYA, GOK_BOYASI, ufuksuz, UFUK, sadeUfuk, BOYALI_UFUK, PARLAYAN_GIYSI, PARLAK_KONU, gercekRenkli, JSON.stringify(AYIRT_EDEN), giysiRengi, gokMaddesi, yuzIsigi, PARLAK_ISTEK, yeraltiGok, YERALTI, YERUSTU, tarzIsigi, SERT_GOK, ACIK_GOK, SICAK_KAYNAK, TARZ_SICAK, ACIK_HAVA, TARZ_GUNESI, OCAK_ISIGI, hayaletsiz, HAYALET, HAYALET_CUMLE, HAYALET_ISTEK, HAYALLI_TARZ, baslikli, HAVASIZ, HAVASIZ_ZEMIN, UZAY_KONUSU, ICERI, BASLIKLI, INSAN_ADI, INSAN_DISI, BASLIK_ISTEK, maskesiz, MASKE_ISTEK, MASKE_ALTI, MASKE_PARCASI, MASKE_ARDI, kalinGiysili, SIRT, YAKA, AYRI_GIYIM, INCE_GIYSI, KALIN, GIYSI_RENGI, INCE_SOZ, gercekcilestir];
+export const GERCEKCILIK_KURALLARI = [KARANLIK_FON, KARARAN_YAPI, LOS_DUNYA, boyasiz, BOYA_SOZU, yumusakGolge, YUZ_GOLGESI, gercekGok, ONDEKI, ARDINDAN, DOLDURAN, gokIstendi, GOK_ISTEGI, ALCAK_GUNES, KAPALI, GECE, BOYALI_DUNYA, GOK_BOYASI, ufuksuz, UFUK, sadeUfuk, BOYALI_UFUK, PARLAYAN_GIYSI, PARLAK_KONU, gercekRenkli, JSON.stringify(AYIRT_EDEN), giysiRengi, gokMaddesi, yuzIsigi, PARLAK_ISTEK, yeraltiGok, YERALTI, YERUSTU, tarzIsigi, SERT_GOK, ACIK_GOK, SICAK_KAYNAK, TARZ_SICAK, ACIK_HAVA, TARZ_GUNESI, OCAK_ISIGI, hayaletsiz, HAYALET, HAYALET_CUMLE, HAYALET_ISTEK, HAYALLI_TARZ, baslikli, HAVASIZ, HAVASIZ_ZEMIN, UZAY_KONUSU, ICERI, BASLIKLI, INSAN_ADI, INSAN_DISI, BASLIK_ISTEK, maskesiz, MASKE_ISTEK, MASKE_ALTI, MASKE_PARCASI, MASKE_ARDI, kalinGiysili, SIRT, YAKA, AYRI_GIYIM, INCE_GIYSI, KALIN, GIYSI_RENGI, INCE_SOZ, gercekcilestir];
