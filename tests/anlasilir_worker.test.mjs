@@ -199,6 +199,7 @@ test("kurtarılacak kişi son sahnede kuyunun dibinde, enkazın altında bırak�
   assert.equal(kurtarilmayan(AMAC, ["Köylü sarığını çözer.", kalan]), kalan);
   assert.ok(kurtarilmayan("İtfaiyeci enkazdan köpeği çıkarır", ["Köpek enkazın altında battaniyeye sarılmış halde uyur."]));
   for (const son of ["Çocuk, sarığa tutunup kuyunun dibinden gün ışığına çıkar.", "Dede, kuyunun içinde asılı kalan torununu iki eliyle yukarı çeker.", "Dede ile torunu kuyunun başında birbirine sarılır.", "Köylü, sarığı kuyunun içine sallar."]) assert.equal(kurtarilmayan(AMAC, [kalan, son]), "", son);
+  assert.equal(kurtarilmayan("Kız buzun altındaki yavru foku kurtarır", ["Kız, buzun altında kalan yavru foku nefes deliğine doğru iter."]), "");
   // Kurtarma olmayan filmde suyun altındaki, mağaranın içindeki kişi yerindedir.
   for (const [amac, son] of [["Dalgıç kadın batık gemide inci arar", "Kadın suyun altında istiridyeyi açar ve inciyi görür."], ["İki arkadaş mağarada mahsur kalan altını arar", "Adam mağaranın içinde sandığın üstünde oturur."], ["Arkeolog mührü kurtarır", "Mühür enkazın altında parlar."]]) assert.equal(kurtarilmayan(amac, [son]), "", son);
   assert.equal(kurtarilmayan(undefined, undefined), "");

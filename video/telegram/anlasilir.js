@@ -252,7 +252,7 @@ export const tersineKurtaran = (konu, olaylar) => {
 const KURTARIR = /(?<!\p{L})(?:kurtar|yukarı\s+(?:doğru\s+)?çek|(?:dışarı|oradan|kuyudan|sudan|enkazdan|çukurdan|yangından)\s+(?:\p{L}+\s+){0,2}?(?:çıkar|çek|al)|sarkıt|imdadına)\p{L}*/u;
 const TEHLIKE_ICI = /(?<!\p{L})(?:kuyunun|çukurun|uçurumun|yarığın|enkazın|göçüğün|çığın|karın|buzun|suyun|selin|mağaranın)\s+(?:\p{L}+\s+)?(?:dibinde|içinde|altında)(?!\p{L})/u;
 const KURTULAN = /(?<!\p{L})(?:çocu|torun|kız(?!ıl|gın)|oğl|kardeş|adam|kadın|yavru|köpe|kedi|kuzu|keçi|at(?:ı|ın|ını)?(?!\p{L})|tay|işçi|madenci|yolcu|dağcı|dost|arkadaş)\p{L}*/u;
-const CIKIYOR = /(?<!\p{L})(?:çık|çek|yukarı|kurtul|kurtar|kucağ|kucak|taşı|yüzey|tırman|kaldır|kıyı|gün\s+ışığı|yakala|kavra)\p{L}*/u;
+const CIKIYOR = /(?<!\p{L})(?:çık|çek|yukarı|kurtul|kurtar|kucağ|kucak|taşı|yüzey|tırman|kaldır|kıyı|gün\s+ışığı|yakala|kavra|deliğ|nefes\s+al|it(?:er|iyor|ip|erek)(?!\p{L}))\p{L}*/u;
 /** Kurtarılacak kişi son olayda hâlâ kuyunun dibinde, enkazın altındaysa o olay; yoksa "". */
 export const kurtarilmayan = (amac, olaylar) => {
   const son = String((olaylar || []).at(-1) || ""), k = son.toLocaleLowerCase("tr");

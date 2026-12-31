@@ -4027,7 +4027,7 @@ async function goruntuyuDuzelt(env, yazilan, konu, ayar, paket, butce, iz, model
       `Kusurlar:\n${kusurYaz(paket, kusur)}\n\n` +
       "Yalnız bu kusurları gider; olay, sıra ve öteki sözler kelimesi kelimesine kalsın. Prompt'ta görünen kişi sahneden çıkmasın, son sahne olayının anlattığı işi göstersin. Tarifler İngilizcedir. " +
       (paket.konusanlar ? "konusan alanı olan sahnede o kişi sözünü ekranda söyler: ilk cümlenin öznesi o kalsın, \"speaks\" silinmesin, eli ve eşyası ağzına yaklaşmasın. " : "") +
-      `Yazdığın her prompt ${sahneBoyu(paket.stil)} olsun. ` +
+      `Yazdığın her prompt ${sahneBoyu(paket.stil)}${ham.ikinci ? ` (ikinci kişinin geçtiği sahnede ${sahneBoyu(paket.stil, true)})` : ""} olsun. ` +
       'yer: sahne dunya\'nın anlattığından başka ya da kapalı bir yerde geçiyorsa o yeri rengi ve eşyasıyla anlatan, "Inside" ya da "Elsewhere" ile başlayan, noktasız tek cümle; dunya\'nın anlattığı yerdeyse boş.\n' +
       `JSON: {"sahneler": [yalnız düzelttiğin sahneler: {"no": numarası, "yer": "...", "prompt": "..."}]${!genel ? "}" : ', değiştirdiysen "karakter", "dunya", "ikinci",' + (ham.ucuncu || kusur.some((k) => /"?ucuncu"? alanı/.test(k)) ? ' "ucuncu",' : "") + ' "nesne" alanları da verildiği biçimde}'}. Değişmeyen hiçbir şeyi yazma.`,
     {
