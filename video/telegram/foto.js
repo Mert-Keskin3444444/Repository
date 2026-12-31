@@ -10,6 +10,7 @@
  * Kayıtlar: kahramanlar [{ id, ad, tanim, tur, karakter, dosya, kucuk, ts, tarz: videodan gelende }], foto_bekleyen:<id> { dosya, kucuk, yazi } (30 gün),
  * kahraman_aday [{ id: iş, baslik, konu, karakter, tarz }], kahraman_resim:<iş> base64 JPEG (30 gün).
  */
+import { YALIN_KONU } from "./konu.js";
 import { baytlar } from "./kv.js";
 import { cfSor, groqSor } from "./model.js";
 import { ANA, ciz, dugme, e, kisa } from "./panel.js";
@@ -169,7 +170,7 @@ async function fikirBul(o, k, tarz) {
   const uygun = (x) => {
     const d = (Array.isArray(x?.fikirler) ? x.fikirler : [])
       .map((f) => ({ fikir: a.tekSatir(f?.fikir).slice(0, 300), tarz: a.tekSatir(f?.tarz).toLowerCase(), puan: Number(f?.puan) || 0 }))
-      .filter((f) => f.fikir.split(" ").length >= 8);
+      .filter((f) => f.fikir.split(" ").length >= 5);
     return d.length ? d : null;
   };
   const fikirler = await a.groqJson(
@@ -178,7 +179,7 @@ async function fikirBul(o, k, tarz) {
     `Filmin kahramanı belli: ${k.ad}, ${k.tanim}. Görünüşü: ${k.karakter}.\n` +
       "Onunla 5 özgün, kurmaca kısa film fikri çıkar. Her fikirde başrol odur, işi kendi bedeniyle yapar" +
       `; ${{ hayvan: "insan gibi konuşmaz, eşya kullanmaz, kıyafet giymez", kisi: "işini konuşarak değil yaparak halleder, görünüşü ve kıyafeti değişmez" }[k.tur] || "canlanmıştır ama biçimi ve boyu değişmez"}.\n` +
-      `Her öğe: {"fikir": 15-30 kelimelik tek Türkçe cümle (${k.ad} adıyla kahraman, belirli mekân ve günün vakti, somut amaç, görünür engel, sonunu merak ettiren dönüm), "tarz": aşağıdaki anahtarlardan biri, "puan": 1-10 izlenme gücü}.\n` +
+      `Her öğe: {"fikir": ${YALIN_KONU} (kahraman ${k.ad} adıyla yazılır), "tarz": aşağıdaki anahtarlardan biri, "puan": 1-10 izlenme gücü}.\n` +
       `${a.konuTarifi({ konusma: "kapali" }).olcu}\nGerçek kişi, marka ve telifli karakter geçmesin.\nTarzlar:\n${tarzlar.map((t) => `- ${t}: ${a.TARZLAR[t].yon}`).join("\n")}\n` +
       `Şu eski konulara benzemesin:\n${hafiza.gecmis.slice(-12).join("\n") || "-"}\n\nJSON: {"fikirler":[...]}`,
     { maxTokens: 1500, temperature: 0.9, butce: env.YAZIM_NOTU ? 90000 : 9000, modeller: a.KONU_MODELLER, gecerli: uygun }
