@@ -1452,3 +1452,18 @@ test("olay bir şeyi tahtadan, kardan ya da taştan yapıyorsa o madde karede de
   for (const [olay, prompt, ad] of [["Laennec tahtadan bir parça kullanarak dinleme aletini oluşturur.", "He presses the paper roll against her chest.", "tahtadan"], ["Çocuk kardan adam yapar.", "He builds a round man.", "kardan"], ["Usta taştan köprüyü yapar.", "He lifts a block.", "taştan"]]) assert.equal(bak(olay, prompt), ad, olay);
   for (const [olay, prompt] of [["Çocuk kardan adam yapar.", "He pats the snow."], ["Kadın camdan bakarken yemek yapar.", "She cooks."], ["Kardan kurtulan kedi yapraklara basar.", "The cat walks."], ["Deve tahtadan yapılmış köprüden geçer.", "The camel walks."], ["Odundan duman çıkar.", "Smoke rises."]]) assert.equal(bak(olay, prompt), undefined, olay);
 });
+
+test("bindiği araçta duran onu dışarıdan izlemez, araç onunla birlikte gider (184. deneme)", async () => {
+  const { bindigiyleGiden } = await import("../video/telegram/anlasilir.js"), yaz = (olay) => bindigiyleGiden({ sahneler: [{ olay }] }).sahneler[0].olay;
+  assert.equal(yaz("Koyun, ördek ve horozla birlikte dev balonun sepetinde dururken, sıcak havayla şişen balonun yükselişini izler."), "Koyun, ördek ve horozla birlikte dev balonun sepetinde durur, balon onunla birlikte yerden kesilip yükselir.");
+  assert.equal(yaz("Çocuk geminin güvertesinde oturup geminin gidişini izler."), "Çocuk geminin güvertesinde oturur, gemi onunla birlikte ilerler.");
+  for (const olay of ["Çocuk iskelede durup geminin gidişini izler.", "Kadın geminin güvertesinde dururken balonun yükselişini izler.", "Adam balonun yanında durup balonun yükselişini izler.", "Koyun sepette başını uzatır."]) assert.equal(yaz(olay), olay);
+});
+
+test("balonla ya da uçakla yükselen canlı aracının içindedir, bulutların arasında tek başına uçmaz (184. deneme)", async () => {
+  const { sepettekiUcan } = await import("../video/telegram/anlasilir.js");
+  const yaz = (olay, prompt) => sepettekiUcan({ nesne: { ad: "the hot air balloon" }, sahneler: [{ olay, prompt }] }).sahneler[0].prompt;
+  assert.equal(yaz("Koyun sepetin kenarına tutunurken yükselir.", "The sheep rises rapidly through the soft clouds, its wool blowing. Soft light."), "The sheep stands inside the wicker basket of the hot air balloon as it rises through the soft clouds, its wool blowing. Soft light.");
+  assert.equal(yaz("Pilot kokpitte yükselir.", "He soars above the clouds."), "He sits inside the cockpit of the plane as it rises above the clouds.");
+  for (const [olay, prompt] of [["Kartal bulutların arasında süzülür.", "The eagle soars through the clouds."], ["Koyun sepette durur.", "The balloon rises through the clouds."], ["Koyun sepette durur.", "The sheep rises in the basket through the clouds."], ["Ejderha sepeti taşır.", "The dragon flies over the clouds."], ["Çocuk sepete elma koyar.", "He walks across the field under the sky."]]) assert.equal(yaz(olay, prompt), prompt);
+});
