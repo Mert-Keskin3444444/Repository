@@ -783,12 +783,44 @@ def yasiyla_anilan(metin: str) -> str:
     return _YASLA_ANILAN.sub(lambda m: f"{m[1]}{'A young' if m['genc'] else 'An old'} {m[2]}", metin)
 
 
+# Uçan makinenin iskelesine tırmanan kahramana "moving back in front of him at walking speed" kamerası yazılmıştı: biri tırmanan, biri yürüyen iki adam çizildi (193. deneme,
+# 1 Ocak). Dik bir şeye tırmananın önünde geri yürünecek yer yoktur; yandan çekilince tek kişi çıktı.
+_DIK = (r"(?:ladder|scaffold(?:ing|s)?|rope(?!\s+bridge)|mast|rigging|wall|tree|trunk|branch(?:es)?|tower|cliff(?:\s+face)?|rock\s+face|rock\s+wall|boulders?|fence|gate|pole|pillar|column|beam|girder|frame|"
+        r"net|chain|vines?|drainpipe|pipe|statue|machine|crane|crates?|shelf|shelves|bookcase|chimney|lamppost|well\s+shaft|shaft|ice\s+wall|glacier\s+wall|facade|trellis|haystack)")
+_TIRMANIR = re.compile(
+    rf"(?:^|(?<=[.!?|]\s))(?P<o>He|She|(?:The|A|His|Her)\s+(?:[\w'’-]+\s+){{1,3}}?)\s*(?:(?:\w+ly|now|still)\s+){{0,2}}"
+    rf"(?:climb|clamber|scale|scal|shinn?(?:y|ie)|ascend|descend)(?:s|es|ing)?\s+(?P<yon>(?:up|down|onto|over|along)\s+)?"
+    rf"(?P<ne>(?:the|an?|his|her)\s+(?:(?!(?:and|with|from|of|to|toward|towards|stairs?|staircase|steps?)\b)[\w'’-]+\s+){{0,3}}{_DIK})\b(?!\s+(?:steps?|stairs?|path|trail|road))", re.I)
+_GERI_YURUYEN = re.compile(
+    r"(?<=[.!?]\s)[^.!?|]*?\bshot\b[^.!?|]*?,?\s+(?:the\s+camera\s+)?(?:mov|glid|pull|track|retreat|drift|back|walk)(?:s|es|ing)\s+(?:back(?:wards?)?\s+)?"
+    r"(?:just\s+)?(?:in\s+front|ahead)\s+of\s+(?:him|her|it|them)(?:\s+at\s+(?:(?:his|her|its|their|an?|the)\s+)?(?:same\s+)?[\w-]+\s+(?:speed|pace))?[^.!?|]*[.!?]", re.I)
+
+
+def tirmanan(metin: str) -> str:
+    """Dik bir şeye tırmananın önünden geri çekilen yürüyüş kamerası yandan, onunla yükselen kamera olur."""
+    def sahne(x: str) -> str:
+        t, k = _TIRMANIR.search(x), _GERI_YURUYEN.search(x)
+        if not t or not k:
+            return x
+        kim = t["o"].strip()
+        onu = (("her", "her") if re.search(r"\b(?:she|woman|girl|mother|daughter|sister|grandmother)$", kim, re.I) else
+               ("his", "him") if re.search(r"\b(?:he|man|boy|father|son|brother|grandfather|sailor|soldier|knight)$", kim, re.I) else ("its", "it"))
+        iner = re.match(r"down\b", t["yon"] or "", re.I) or re.search(r"\bdescend", t[0], re.I)
+        uzuv = "all its feet" if onu[0] == "its" else "both hands and both feet"
+        ne = re.sub(r"^(?:an?|his|her)\s+", "the ", t["ne"], flags=re.I)
+        return f"{x[:k.start()]}Medium wide shot from the side, eye-level, {onu[0]} whole face and whole body in the frame, {uzuv} on {ne[0].lower()}{ne[1:]}, the camera {'sinking' if iner else 'rising'} slowly with {onu[1]}.{x[k.end():]}"
+
+    return "|||".join(map(sahne, metin.split("|||"))) if _GERI_YURUYEN.search(metin) else metin
+
+
 def cizilir(metin: str) -> str:
-    """Sahne metni, modelin yanlış çizdiği sözler düzeltilmiş: su halkası, hayvanın izi, genç kişiyi yaşlandıran sözler, montun altı, alt giysinin rengi, kuru havuz,
-    gömlek yakası, sönük fener, tarifteki noktalı virgül, ışıkta uçuşan toz, iki kişinin ve hayvanla yüz yüze gelenin yakın çekimi, kundaktaki bebeğin giysisi, ayakkabı ve rengi, hayvanın
-    boynuzu ve boynundaki çan, tarife geçen renk notu, kucağa alınan çocuğun hayvanı tutan eli, çeşmenin önünde diz çöken, ağır bir şeyi iten, noktalı boy ölçüsü, "wearing" yazmayan giysi sıralaması,
-    yattığı yerden kalkmayan, elindeki eşyayı bırakmayan, kucağında bir şey olan kahraman, yaşıyla anılan kahraman."""
-    for kural in (tam_boy, giyen, yasiyla_anilan, elinde_kalir, kucakta_oturan, yatan_kalir, agir_is, havuz_disinda, havadaki_el, takili_esya, boynuzlu, renk_notu, virgullu,
-                  hayvanla_yuz_yuze, iki_yuz, tozsuz, kuru_cukur, gomlek_yakasi, sonuk_lamba, kundakli, su_halkasi, hayvan_izi, genc_yuz, pantolonlu, ayakkabili, ayak_renkli, koyu_gri):
+    """Sahne metni, modelin yanlış çizdiği sözler düzeltilmiş: su halkası, hayvanın izi, genç kişiyi yaşlandıran sözler, montun altı, alt giysinin rengi, kuru havuz, gömlek
+    yakası, sönük fener, tarifteki noktalı virgül, ışıkta uçuşan toz, iki kişinin ve hayvanla yüz yüze gelenin yakın çekimi, kundaktaki bebeğin giysisi, ayakkabı ve
+    rengi, hayvanın boynuzu ve boynundaki çan, tarife geçen renk notu, kucağa alınan çocuğun hayvanı tutan eli, çeşmenin önünde diz çöken, ağır bir şeyi iten, dik bir
+    şeye tırmanan, noktalı boy ölçüsü, "wearing" yazmayan giysi sıralaması, yattığı yerden kalkmayan, elindeki eşyayı bırakmayan, kucağında bir şey olan kahraman,
+    yaşıyla anılan kahraman."""
+    for kural in (tam_boy, giyen, yasiyla_anilan, elinde_kalir, kucakta_oturan, yatan_kalir, agir_is, tirmanan, havuz_disinda, havadaki_el, takili_esya, boynuzlu,
+                  renk_notu, virgullu, hayvanla_yuz_yuze, iki_yuz, tozsuz, kuru_cukur, gomlek_yakasi, sonuk_lamba, kundakli, su_halkasi, hayvan_izi, genc_yuz,
+                  pantolonlu, ayakkabili, ayak_renkli, koyu_gri):
         metin = kural(metin)
     return metin
