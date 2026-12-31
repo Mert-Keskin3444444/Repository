@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import re
 
-from otonom_kareler import (AYRINTI, GIYDI, GIYDIGI, IKINCI, KAMERA, NESNE, UCUNCU, _BASLIK_ADI, _CIKARIR, _KAMERAYA, ONSUZ, _ad, _ad_obegi, _cumleler, _kadraj_no, _ozel_ad, cikardigi, giysi_sozu,
+from otonom_kareler import (AYRINTI, GIYDI, GIYDIGI, IKINCI, KAMERA, NESNE, UCUNCU, _BASLIK_ADI, _CIKARIR, _KAMERAYA, ONSUZ, _ad, _ad_obegi, _cumleler, _kadraj_no, _ozel_ad, _yan_adlari, _yan_ozu, cikardigi, giysi_sozu,
                             ikinci_ayir, nesne_ayir, tek_olcek, ucuncu_ayir, yerlere_ayir)
 
 _VERIR = r"\b(?:wrap|drap|put|plac|lay|throw|slip|set|pull|tuck|tug|fasten|button|settl)\w*\s+(?:{giysi})\s+(?:[\w-]+\s+)?(?:around|over|on|onto|about|across)\s+(?P<kime>[^,.;]+)"
@@ -253,10 +253,36 @@ def kayisi_belli(metin: str) -> str:
     return _KAYIS.sub(lambda m: f"{m['bas']}{m['kayis']} running in one single diagonal line over the outside of {m['kim']} clothes from one shoulder down to the opposite hip", metin)
 
 
+# "The soft firelight from a nearby hearth flickers on the wet wood" yazan nehir kıyısında ateş kayığın içinde ve kalasların üstünde yandı (bvjcs0b9, 31 Aralık
+# 21:00): ocak evin eşyasıdır, dışarıda yeri yazılmayınca model ateşi bulduğu ağaca koyar.
+_OCAKLI = re.compile(r"\b(?:hearth|fire ?place)s?\b", re.I)
+_OCAK_CUMLESI = re.compile(r"\b(?:the\s+|an?\s+)?(?:(?:soft|warm|faint|dim|gentle|golden|amber|orange|flickering|low|dull|steady|distant)\s+)*(?:firelight|fire|light|glow|flames?|embers)\s+(?:of|from|in)\s+"
+                           r"(?:an?|the)\s+(?:[\w-]+\s+){0,3}?(?:hearth|fire ?place)\b[^,.;]*", re.I)
+_OCAK_ISIGI = re.compile(r"\b(?:hearth|fire ?place)(?:['’]s)?(\s+(?:light|fire)\b)?", re.I)
+_ACIKTA = re.compile(r"^(?:the\s+)?exterior\b|\b(?:outdoors?|open[- ]air|river ?banks?|shore(?:line)?|beach|meadow|forest|clearing|field|street|courtyard|harbou?r|dock|pier|"
+                     r"under\s+(?:an?|the)\s+(?:[\w-]+,?\s+){0,4}sky)\b", re.I)
+_KAPALI = re.compile(r"\b(?:interior|inside|indoors?|room|kitchen|hall|tavern|forge|smithy|blacksmith|kiln|oven|bakery|walls?\s+of\s+the)\b", re.I)
+_YAPI = {"shed", "hut", "cabin", "cottage", "house", "barn", "workshop", "mill", "boathouse", "tent", "inn", "tower", "stable", "wall", "farmhouse", "shack", "lodge"}
+
+
+def disarida_ates(sahneler: list[str]) -> list[str]:
+    """Dışarıda geçen filmde ocağın ışığı yerdeki küçük ateştir, yeri de yazılır: "a small fire burns in a ring of stones on the ground beside the shed"."""
+    if not any(map(_OCAKLI.search, sahneler)):
+        return sahneler
+    bas = yerlere_ayir(nesne_ayir(ikinci_ayir(ucuncu_ayir(sahneler)[0])[0])[0])[0]
+    dunya = " ".join(_cumleler(bas)[1:])
+    if not dunya or not _ACIKTA.search(dunya) or _KAPALI.search(dunya):
+        return sahneler
+    yapi = next((x for x in map(_yan_ozu, _yan_adlari(bas)) if x in _YAPI), "")
+    ates = "a small fire burns in a ring of stones on the ground " + (f"beside the {yapi}" if yapi else "a few steps away")
+    yeni = _OCAK_CUMLESI.sub(ates, dunya, count=1)
+    return [_OCAK_ISIGI.sub(lambda m: "firelight" if m[1] and "light" in m[1].lower() else "fire", s.replace(dunya, yeni)) for s in sahneler]
+
+
 def sahne_hafizasi(prompt: str) -> str:
-    """Bütün senaryonun metni: çapraz kayış tek biçimde, yalnız anılan kişi sahneden çıkmış, görülen el karede."""
+    """Bütün senaryonun metni: çapraz kayış tek biçimde, dışarıdaki ateş yerinde, yalnız anılan kişi sahneden çıkmış, görülen el karede."""
     eski = [s.strip() for s in prompt.split("|||") if s.strip()]
-    sahneler = [kayisi_belli(s) for s in eski]
+    sahneler = [kayisi_belli(s) for s in disarida_ates(eski)]
     if len(sahneler) > 1:
         sahneler = uzanan_el(sahnede_olmayan(sahneler))
     return " ||| ".join(sahneler) if sahneler != eski else prompt
