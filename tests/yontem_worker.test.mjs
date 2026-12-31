@@ -162,3 +162,12 @@ test("Türkiye'nin düğünü, bayramı, oyunu ve zanaatı tanınır, benzer sö
   ]) assert.match(yontemBilgisi(konu), iz, konu);
   for (const konu of ["Fareler evde cirit atıyor", "Hamamböceği mutfakta", "Mangalda kül bırakmayan adam", "Can simidi atan denizci", "Beyaz bayrak sallayan asker", "Ebru okula geç kalıyor", "Çinli usta makarna yapıyor", "Kızı tavlayan adam", "Halayık odasında kedi", "Askerden dönen oğlunu bekleyen anne", "Dondurmacı arabası bozuluyor", "Ezan vakti sokakta yürüyen adam", "Bayram tatilinde trafik"]) assert.equal(yontemBilgisi(konu), "", konu);
 });
+
+test("her gün seçilen konular: söz kavgası dövüş, bilek güreşi güreş sanılmaz; benzer söz tanınmaz", () => {
+  for (const [konu, iz] of [
+    ["bilek güreşi yapan dede", /dirsekleri masaya/], ["kayınvalide gelin kavgası", /kimse kimseye vurmaz/], ["iki kardeş boks yapıyor", /Dövüşenler/], ["ayda yürüyen astronot", /simsiyah/], ["buz tutmuş gölde kayan çocuk", /çelik ağız/], ["tel üstünde yürüyen cambaz", /denge sırığını/], ["körün rehber köpeği", /tutamağı/], ["işaret diliyle anlaşan çift", /iki elle/],
+    ["tırtıl kelebek oluyor", /krizalit/], ["yağmur damlasının yolculuğu", /küre/], ["kan hücresinin yolculuğu", /yastıkçık/], ["trafik polisi ve ördekler", /tek sıra yavrular/], ["aynadaki yansıma gülümsüyor", /omzunun arkasından/], ["yıldız kayarken dilek", /ince, beyaz/], ["depremde enkazdan çıkan bebek", /battaniye/], ["selde çatıda bekleyen aile", /kiremitli/],
+    ["adalet dağıtan hakim", /tokmak kullanmaz/], ["kaplumbağa yarışı", /çizginin arkasında/], ["zengin adam fakir kılığında", /yalnız giysisi/], ["konuşan ağaç", /yürümez/], ["hapishaneden kaçan mahkum", /projektör/],
+  ]) assert.match(yontemBilgisi(konu), iz, konu);
+  for (const konu of ["ayda bir kez açan çiçek", "yıldız kayboluyor", "kör bıçak bileyen usta", "hakim olamadığı öfkesi", "hakime hanım çiçek suluyor", "dişi kedi mikrop kapıyor", "diş hekimi çürük dolduruyor", "kelebek toka takan kız", "kopya anahtar yapan çilingir", "polis hırsızı durduruyor", "sel gibi akan kalabalık", "deniz feneri maketi yapan çocuk", "konuşan taş plak"]) assert.equal(yontemBilgisi(konu), "", konu);
+});

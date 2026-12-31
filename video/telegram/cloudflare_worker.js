@@ -4511,7 +4511,7 @@ async function hikayeOku(env, konu, hikaye, tarz, iz, butce) {
   const ucus = DIZI_BOLUMU.test(konu) || SECIMLI.test(konu) ? "" : gorunmeyenUcus(`${konu} ${gercek ? gercek.olgular.join(". ") : ""}`, hikaye.sahneler);
   if (ucus && !dolu("eksik")) x.eksik = `konu bir uçuşu anlatıyor ama ${ucus} hiçbir olayda havada değil: bir olayda ${ucus} yerden kesilmiş, gökyüzünde uçarken bütünüyle görünür.`;
   const gizli = gizliGorunen(konu, hikaye);
-  if (gizli) x.olmaz = `${gizli} ${gizliKisi(konu).encok ? "Atatürk filmin kahramanı gibi gösteriliyor: kahraman onu gören ya da bekleyen sıradan biridir (asker, köylü, çocuk), kendisi en çok bir olayda, uzakta ve sırtı dönük görünür" : "kutsal kişi görünüyor: o hiçbir olayda görünmez ve konuşmaz, olayı ona tanık olan sıradan bir kişi ya da hayvan yaşar"}.`;
+  if (gizli) x.olmaz = `${gizli} ${gizliKisi(konu).encok ? "Atatürk filmin kahramanı gibi gösteriliyor: kahraman onu gören ya da bekleyen sıradan biridir (asker, köylü, çocuk), kendisi en çok bir olayda, uzakta ve sırtı dönük görünür" : "kutsal kişi görünüyor: o hiçbir olayda görünmez ve konuşmaz, onun yaptığı işi (asasını vurmak, denizi yarmak) başka biri de yapmaz; tanık olan sıradan kişi ya da hayvan yalnız olanı görür ve yaşar: sular kendiliğinden açılır, o kuruyan yoldan geçer"}.`;
   const cagDisi = cagDisiSoz(konu, hikaye.sahneler.flatMap((s) => [tekSatir(s.olay), tekSatir(s.seslendirme)]));
   if (cagDisi && !dolu("olmaz")) x.olmaz = `"${cagDisi}" bu çağda henüz yoktur: onun yerine o günün insanının gerçekten kullandığı şey yazılır.`;
   // "Kükürt, tenceredeki şifalı karışımı kaynatmak için tek çareydi": dört hikâyeyi okuyan hakem de kusur bulmadı. Konuyu Mert öyle yazdıysa kalır.
