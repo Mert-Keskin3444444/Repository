@@ -19,7 +19,9 @@ git -C "$K" fetch -q origin "$SURUM"
 git -C "$K" checkout -q "$SURUM"
 cd "$K"
 # Kendi setup betiği SageAttention da derliyor; podun CUDA 12'siyle derlenmez ve INT8 yolu onu kullanmaz.
-uv sync -q --frozen --no-dev --inexact --extra consumer --extra int8
+# KANDINSKY_EKLER="hopper": H100'ün 16 bitlik yolu (FlashAttention 3), yalnız kalite_kiyas'ın kandinsky16 kolu kurar, ayrı klasöre
+read -ra ekler <<< "${KANDINSKY_EKLER:-consumer int8}"
+uv sync -q --frozen --no-dev --inexact "${ekler[@]/#/--extra=}"
 .venv/bin/python - <<'PY'
 import sys, torch
 sys.exit(0 if torch.cuda.is_available() else f"[kandinsky_kurulum] sürücü CUDA {torch.version.cuda} için eski, kart görünmüyor")

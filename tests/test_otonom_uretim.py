@@ -7,6 +7,7 @@ import shutil
 import subprocess
 import sys
 import threading
+import time
 import types
 import wave
 from pathlib import Path
@@ -213,7 +214,12 @@ def test_buyutme_calismazsa_sebep_nota_yazilir_ve_kesmeler_iletilir(tmp_path, mo
     assert u.altmis_fps("k.mp4", "1080p", str(tmp_path), calistir, notlar, [120, 240])
     assert notlar[0].startswith("ESRGAN ağırlığı RealESRGAN_x2plus.pth yoktu, indirilemedi")
     assert "CUDA yok" in notlar[1] and notlar[1].startswith("DİKKAT") and notlar[2] == "60 fps RIFE"
-    assert {c[c.index("--crf") + 1] for c in komutlar if any(str(x).endswith("hd60.py") for x in c)} == {"8"}     # bir kez daha kodlanacak
+    assert {c[c.index("--crf") + 1] for c in komutlar if any(str(x).endswith("hd60.py") for x in c)} == {"4"}     # bir kez daha kodlanacak
+    assert {c[c.index("--preset") + 1] for c in komutlar if any(str(x).endswith("hd60.py") for x in c)} == {"ultrafast"}
+    komutlar.clear()
+    monkeypatch.setattr(u.kodlayici, "nvenc_var", lambda *_: True)      # A40: kartın kendi kodlayıcısı, eski ayar
+    u.altmis_fps("k.mp4", "1080p", str(tmp_path), calistir, notlar, [120, 240])
+    assert {(c[c.index("--crf") + 1], c[c.index("--preset") + 1]) for c in komutlar if any(str(x).endswith("hd60.py") for x in c)} == {("8", "slow")}
     assert all(c[c.index("--kesmeler") + 1] == "120,240" for c in komutlar if any(str(x).endswith(("hd60.py", "rife_interp.py")) for x in c))
 
 
@@ -275,13 +281,18 @@ def yeniden(tmp_path, monkeypatch):
             if "ciz" in cmd:
                 assert cmd[0] == str(env / "bin/python") and ortam["HF_HUB_OFFLINE"] == "1"
                 komutlar["ciz"] = cmd
-                return ciz, cikan
+                son, dosya = time.time() + 10, Path(cmd[cmd.index("--plan-dosyasi") + 1])      # gerçek program gibi: model yüklüyken planları bekler
+                while not dosya.exists():
+                    assert time.time() < son
+                    time.sleep(.005)
+                komutlar["planı biten"] = json.loads(dosya.read_text())
+                return (ciz, cikan) if komutlar["planı biten"] else (0, "")
             komutlar[Path(cmd[1]).name] = cmd
             if "--hizli-yama" in cmd:
                 Path(cmd[cmd.index("--hizli-yama") + 1], "sonuc.json").write_text(sonuc)
             return int(Path(cmd[1]).stem in dusen), net if "hd60.py" in cmd[1] else ""
         u.altmis_fps("k.mp4", coz, str(tmp_path), calistir, notlar, [120, 240], gercekci)
-        return sorted(komutlar), [n for n in notlar if "60 fps" not in n and "giderildi" not in n], komutlar
+        return sorted(set(komutlar) - {"planı biten"}), [n for n in notlar if "60 fps" not in n and "giderildi" not in n], komutlar
     return kos
 
 
@@ -300,8 +311,9 @@ def test_en_hizli_yerler_ve_doku_tek_yuklemede_yeniden_cizdirilir(yeniden, tmp_p
     assert yeniden(sonuc='{"kare": 6, "atilan": 2}')[1][0] == "en hızlı yerler yeniden çizildi: 6 kare (tutmayan 2 çizim atıldı)"
     assert yeniden(sonuc='{"kare": 0, "atilan": 0, "hata": "error: x"}')[1][0] == "DİKKAT: en hızlı yerlerin çizimi videoya konulamadı: error: x"
     _, _, k = yeniden(hizli=0)                                      # hızlı yer yok: yalnız doku çizilir
-    assert "--hizli" not in k["ciz"] and "--hizli-yama" not in k["hd60.py"] and "--doku" in k["hd60.py"]
-    assert yeniden(hizli=0, doku=0, net="HAREKET_NET=0,0")[:2] == (["hd60.py", "planla doku", "planla hizli"], [])     # çizecek yer yoksa model yüklenmez
+    assert k["planı biten"] == ["doku"] and "--hizli-yama" not in k["hd60.py"] and "--doku" in k["hd60.py"]
+    adimlar, notlar, k = yeniden(hizli=0, doku=0, net="HAREKET_NET=0,0")
+    assert (adimlar, notlar, k["planı biten"]) == (HEPSI, [], []) and "--doku" not in k["hd60.py"]     # çizecek yer yoksa program çizmeden kapanır
 
 
 def test_yuzler_kare_adiminin_portrelerine_dondurulur(yeniden, tmp_path, monkeypatch):

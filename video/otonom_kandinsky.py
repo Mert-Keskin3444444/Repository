@@ -27,7 +27,7 @@ from pathlib import Path
 DIZIN = os.environ.get("KANDINSKY_DIZIN", "/workspace/apps/kandinsky-6")
 EV = os.environ.get("KANDINSKY_HOME", "/workspace/hf/kandinsky")
 ORTAM = {"KANDINSKY_HOME": EV, "HF_HOME": "/workspace/hf", "TORCHINDUCTOR_CACHE_DIR": "/workspace/cache/inductor_kandinsky"}
-AYAR = ("rtx-4090", "pro-distill", "int8")
+AYAR = tuple((os.environ.get("MERT_KANDINSKY_AYAR") or "rtx-4090,pro-distill,int8").split(","))     # başkasını yalnız kalite_kiyas verir
 # Resimden video için eğitilen yol. Varsayılanında damıtılmış model resmi yok sayıp metinden çizer.
 RESIM_YOLU = "tail_cond_first_frame"
 # Kandinsky zaten gerçek hızda oynar. Wan için yazılan "kamera eylemle gider" sözü onda kamerayı gezdirip mekânı yeniden çizdiriyordu.
@@ -61,6 +61,8 @@ _CEKIM = re.compile(r"(?!(?:he|she|it|they|his|her|its|their)\b)(?:.*\b(?:extrem
 _TARZ_KAMERASI = re.compile(r",\s*(?:(?:gentle|subtle|slight|soft|slow|smooth|natural|light|loose|steady|intimate)\s+)*(?:handheld|hand-held|camera|steadicam)\s+"
                             r"(?:camera\s+)?(?:movements?|motions?|sway|shake|drift|work|feel|energy)\b(?=\s*[,.])", re.I)
 KART_MIB = 45000                # tepe 44 GB: A40 (46068) yeter, 24 GB'lık kart yetmez
+BOL_KART_MIB, BOL_BELLEK = 70000, 100 << 30     # H100 (81559 MiB, podunda en az 125 GB bellek): bkz. bol_yer
+ERKEN_BEKLE = 5400              # erken açılan program iş gelmezse en çok bu kadar bekler (sn)
 KARE, FPS = 121, 24             # Wan parçalarıyla aynı: son kare devam için ayrılır, 120 kare = 5 sn
 
 
@@ -88,6 +90,35 @@ def kart_yeter() -> bool:
         return not cikti or int(cikti[0]) >= KART_MIB
     except (OSError, ValueError, subprocess.SubprocessError):
         return True
+
+
+def cizim_alani() -> int:
+    """Modelin çizdiği alan, piksel; 0: kendi boyu (480x864). Yalnız kalite_kiyas'ın büyük boy kolları verir, üretimde ayarlanmaz."""
+    return int(os.environ.get("MERT_KANDINSKY_ALAN") or 0)
+
+
+def bol_yer() -> bool:
+    """Kart ve podun belleği H100'deki kadar bol mu? O zaman çizim ağı parçalar arasında kartta kalır, model kareler çizilirken açılır ve
+    bütün dosyaları birden okunur. A40'ta (48 GB, podu 50 GB) üçü de taşar. MERT_BOL_YER=0 kapatır. Okunamazsa dar sayılır."""
+    if os.environ.get("MERT_BOL_YER", "1") == "0":
+        return False
+    try:
+        kart = subprocess.run(["nvidia-smi", "--query-gpu=memory.total", "--format=csv,noheader,nounits"],
+                              capture_output=True, text=True, timeout=20).stdout.split()
+        return bool(kart) and min(map(int, kart)) >= BOL_KART_MIB and pod_bellegi() >= BOL_BELLEK
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return False
+
+
+def pod_bellegi(kok: str = "/sys/fs/cgroup", sistem: str = "/proc/meminfo") -> int:
+    """Podun kullanabileceği bellek, bayt. /proc/meminfo bütün makineyi gösterir, podun sınırı cgroup'tadır."""
+    toplam = int(re.search(r"MemTotal:\s+(\d+)", Path(sistem).read_text(encoding="utf-8"))[1]) << 10
+    for ad in ("memory.max", "memory/memory.limit_in_bytes"):             # cgroup v2, v1
+        try:
+            return min(toplam, int(Path(kok, ad).read_text(encoding="utf-8")))
+        except (OSError, ValueError):                                     # v2'de sınır yoksa "max" yazar
+            continue
+    return toplam
 
 
 def mekani_sabitle(metin: str) -> str:
@@ -155,13 +186,14 @@ def uydurulan_yuzler(yuzler: list, parca_sn: float, arkadan: list[bool]) -> list
     return donen
 
 
-def onden_oku(cizim_agi: bool) -> None:
+def onden_oku(cizim_agi: bool | None) -> None:
     """Çizim ağının (33 GB) ya da ondan önce gereken modellerin (19 GB) dosyalarını arka planda belleğe alır. İkisi birden 50 GB'lık
-    poda sığmaz: çizim ağı, metin modeli işini bitirince okunur."""
+    poda sığmaz: çizim ağı, metin modeli işini bitirince okunur. None (bol_yer): hepsi, önce gereken önce."""
     import otonom_render
 
     dosyalar = glob.glob(os.path.join(EV, "weights/models--kandinskylab--Kandinsky-6.0-Pro-distill-5s-INT8*/snapshots/*/*/*.safetensors"))
-    threading.Thread(target=otonom_render.dosyalari_oku, args=([y for y in dosyalar if ("/transformer/" in y) == cizim_agi],),
+    threading.Thread(target=otonom_render.dosyalari_oku, args=([y for y in sorted(dosyalar, key=lambda y: "/transformer/" in y)
+                                                                   if cizim_agi in (None, "/transformer/" in y)],),
                      daemon=True).start()
 
 
@@ -195,7 +227,7 @@ def isler_yap(prompt: str, parca: int, kareler: str, tohum: int, etiket: str, ou
     metin = [otonom_konusma.metne_ekle(m, k["kisi"], k["soz"]) if k else m for m, k in zip(metin, konusan)]
     kaynak = [hashlib.sha1(Path(k).read_bytes()).hexdigest() for k in ilk + [k for k in son if k]]
     sesler = [[[k["kisi"]["ses"], a] if k else None for k, a in zip(konusan, anlatim)]] if any(konusan) else []
-    ozet = hashlib.sha1(json.dumps(["kandinsky", AYAR, RESIM_YOLU, metin, kaynak, tohum, *sesler]).encode()).hexdigest()[:8]
+    ozet = hashlib.sha1(json.dumps(["kandinsky", AYAR, RESIM_YOLU, metin, kaynak, tohum, *sesler, *filter(None, [cizim_alani()])]).encode()).hexdigest()[:8]
     return [{"metin": metin[i], "kare": None if i and promptlar[i - 1] == p else k, "son": son[i], "tohum": tohum + i,
              **({"sirttan": True} if p in arkadan else {}),
              **({"ses": konusan[i]["ses"], "sira": konusan[i]["sira"], "anlatim": anlatim[i]} if konusan[i] else {}),
@@ -203,14 +235,46 @@ def isler_yap(prompt: str, parca: int, kareler: str, tohum: int, etiket: str, ou
             for i, (p, k) in enumerate(zip(promptlar, ilk))]
 
 
+def _program(liste: str, ses_bitti, indir: bool, derle: bool, *ek: str) -> tuple[list[str], dict]:
+    return ([python(), str(Path(__file__).resolve()), "--isler", liste, "--ses-bitti", str(ses_bitti), *ek],
+            {**ORTAM, "MERT_ANA_PYTHON": sys.executable, "HF_HUB_OFFLINE": "0" if indir else "1", "KANDINSKY_DERLE": "1" if derle else "0"})
+
+
+class Erken:
+    """Sahne kareleri çizilirken açılan program: modeli yükler ve işini bekler. H100'deki ilk videoda kareler bittikten sonra açılması
+    54 sn sürmüştü (30 Aralık). Yalnız bol_yer'de: metin modeli (16 GB) kareleri çizen modellerle ve sesle aynı kartta durur.
+    Açılan her program sonunda birak ya da uret ile serbest kalmalı, yoksa pod boşa açık kalır."""
+
+    def __init__(self, klasor: str, parca: int, calistir):
+        self.liste, self._basla = os.path.join(klasor, "kandinsky.json"), Path(klasor, "kandinsky.basla")
+        for eski in (Path(self.liste), self._basla):              # yarım kalan işin dosyaları programı erken başlatmasın
+            eski.unlink(missing_ok=True)
+        cmd, ortam = _program(self.liste, Path(klasor, "ses_bitti"), False, True, "--basla", str(self._basla))
+        self._son: list = []
+        self._is = threading.Thread(target=lambda: self._son.append(calistir(cmd, ERKEN_BEKLE + 1200 + 1500 * parca, ortam)), daemon=True)
+        self._is.start()
+
+    def birak(self) -> None:
+        """İş listesi yazılmadıysa program çizmeden kapanır; yazıldıysa çizmeye başlar."""
+        self._basla.touch()
+
+    def ciz(self) -> tuple[int, str] | None:
+        """İş listesi yazıldıktan sonra: (kod, çıktı). Program iş gelmeden düştüyse None, o deneme sayılmaz."""
+        dustu = not self._is.is_alive()
+        self.birak()
+        self._is.join()
+        return None if dustu else self._son[0] if self._son else (1, "program açılamadı")
+
+
 def uret(prompt: str, parca: int, kareler: str, tohum: int, etiket: str, out_dir: str, klasor: str, calistir, notlar,
-         indir: bool = False, sesi_bekle=lambda: None, konusma=(), yalniz=None) -> list[str]:
+         indir: bool = False, sesi_bekle=lambda: None, konusma=(), yalniz=None, erken: Erken | None = None) -> list[str]:
     """Bütün parçaları çizer, yollarını döndürür. Konuşan parçaları önce S2V çizer; kalanları Kandinsky 6 tamamlar. İkinci deneme yalnız eksikleri, son kare vermeden ve çizim ağını
     derlemeden çizer; yine olmazsa boş liste (iş Wan ile sürer).
     indir: eksik ağırlık insin mi? Üretimde inmez: eksikse hemen düşer, kart onlarca GB'ı beklemez.
     sesi_bekle: aynı kartta okunan sesin bitmesini bekler. Metin modeli (16 GB) sesle (9 GB) karta sığar, onun işi ses sürerken biter;
     çizim ağıyla tepe 44 GB'tır, çizim ses bitince başlar. konusma: bkz. isler_yap; ses dosyalarını sesi_bekle yazar.
-    yalniz: tek sahnenin parça numaraları (0'dan, art arda). Metin bütün sahnelere bakılarak kurulur, yalnız bu parçalar çizilir (otonom_yeniden)."""
+    yalniz: tek sahnenin parça numaraları (0'dan, art arda). Metin bütün sahnelere bakılarak kurulur, yalnız bu parçalar çizilir (otonom_yeniden).
+    erken: kareler çizilirken açılmış program; ilk denemeyi o yapar."""
     import otonom_konusma
 
     isler = isler_yap(prompt, parca, kareler, tohum, etiket, out_dir, konusma)
@@ -226,9 +290,11 @@ def uret(prompt: str, parca: int, kareler: str, tohum: int, etiket: str, out_dir
     if any(konusma):
         otonom_konusma.uret(isler, liste, str(ses_bitti), calistir, notlar)
     for deneme in (1, 2):
-        rc, cikti = calistir([python(), str(Path(__file__).resolve()), "--isler", liste, "--ses-bitti", str(ses_bitti)], 1200 + 1500 * parca,
-                              {**ORTAM, "MERT_ANA_PYTHON": sys.executable, "HF_HUB_OFFLINE": "0" if indir else "1",
-                               "KANDINSKY_DERLE": "1" if deneme == 1 else "0"})
+        sonuc = erken.ciz() if erken and deneme == 1 else None
+        if sonuc is None:
+            cmd, ortam = _program(liste, ses_bitti, indir, deneme == 1)
+            sonuc = calistir(cmd, 1200 + 1500 * parca, ortam)
+        rc, cikti = sonuc
         if rc == 0 and all(map(os.path.isfile, yollar)):
             ozet = re.search(r"ÖZET: (.+)", cikti)
             notlar.append(f"görüntü {parca}x5 sn Kandinsky" + (f" ({ozet.group(1)})" if ozet else ""))
@@ -255,7 +321,9 @@ def boru_hatti():
                                  "text_embedder": cfg.text_embedder.model_copy(update={"release_after_encode": True}),
                                  "beautifier": cfg.beautifier.model_copy(update={"name": "none"})})
     pipe = factory._build_pipeline(cfg, "cuda", None, offload_strategy="module")
-    otonom_kandinsky_hiz.geri_yazma(pipe)
+    pipe.max_area = cizim_alani() or pipe.max_area
+    # İkinci deneme (derlemesiz) belleği en az kullanan yoldur: orada bol kartta da her ağ işi bitince iner. 16 bitlik ağ (58 GB) hep iner.
+    otonom_kandinsky_hiz.geri_yazma(pipe, kartta_kal="int8" in AYAR and os.environ.get("KANDINSKY_DERLE", "1") != "0" and bol_yer())
     return pipe
 
 
@@ -288,13 +356,14 @@ def ciz(isler: list[dict], yukle=boru_hatti, karti_bekle=lambda: None) -> str:
     eksik = [i for i in isler if not os.path.isfile(i["yol"])]
     if not eksik:
         return "bütün parçalar hazırdı"
-    t0 = time.time()
-    onden_oku(cizim_agi=False)
+    t0, bol = time.time(), bol_yer()
+    onden_oku(cizim_agi=None if bol else False)
     pipe = yukle()
     acilis = time.time() - t0           # programın kendisi (kitaplıklar, ağların kuruluşu); kalanı metin modelinin yüklenmesi ve işi
     onceden = otonom_kandinsky_hiz.metinleri_kodla(pipe, [i["metin"] for i in eksik])
     ag = otonom_kandinsky_hiz.derle(pipe) if os.environ.get("KANDINSKY_DERLE", "1") != "0" else {"durum": "derlemesiz"}
-    onden_oku(cizim_agi=True)
+    if not bol:
+        onden_oku(cizim_agi=True)
     yukleme, t0 = time.time() - t0, time.time()
     karti_bekle()
     bekleme, t0 = time.time() - t0, time.time()
@@ -331,8 +400,23 @@ def ciz(isler: list[dict], yukle=boru_hatti, karti_bekle=lambda: None) -> str:
            f" çizim ağı {ag['durum']}"
 
 
+def erken_ciz(liste: str, basla: str, karti_bekle=lambda: None, yukle=boru_hatti, en_cok: float = ERKEN_BEKLE) -> str:
+    """Modeli yükler, sonra basla dosyasını bekler (Erken). O gelince iş listesi yoksa çizmeden biter."""
+    t0 = time.time()
+    onden_oku(cizim_agi=None)
+    pipe = yukle()
+    print(f"[otonom_kandinsky] model kareler çizilirken açıldı: {time.time() - t0:.0f} sn", flush=True)
+    while not os.path.exists(basla):
+        if time.time() - t0 > en_cok:
+            return "iş gelmedi"
+        time.sleep(.2)
+    return ciz(json.loads(Path(liste).read_text(encoding="utf-8")), yukle=lambda: pipe, karti_bekle=karti_bekle) if os.path.isfile(liste) else "iş yok"
+
+
 if __name__ == "__main__":
     # Bu klasördeki adlar (tts, renk...) modelin kendi paketlerini gölgelemesin: klasör aramada sona alınır
     sys.path.append(sys.path.pop(0))
     isler_, ses_ = (sys.argv[sys.argv.index(ad) + 1] for ad in ("--isler", "--ses-bitti"))
-    print("[otonom_kandinsky] ÖZET:", ciz(json.loads(Path(isler_).read_text(encoding="utf-8")), karti_bekle=lambda: sesi_bekle(ses_)), flush=True)
+    basla_ = sys.argv[sys.argv.index("--basla") + 1] if "--basla" in sys.argv else ""
+    print("[otonom_kandinsky] ÖZET:", erken_ciz(isler_, basla_, lambda: sesi_bekle(ses_)) if basla_ else
+          ciz(json.loads(Path(isler_).read_text(encoding="utf-8")), karti_bekle=lambda: sesi_bekle(ses_)), flush=True)
