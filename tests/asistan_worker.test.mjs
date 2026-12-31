@@ -1433,10 +1433,25 @@ test("yalnız hesap sorulunca araç verilmez, hesabı kod yapar; model yazamazsa
   assert.ok(!istek.tools, JSON.stringify(istek.messages.at(-1)).slice(0, 400));
   assert.match(istek.messages.at(-1).content, /Hesap yapıldı:\n- 20:00 için bir video en geç \d\d:\d\d/);
   assert.match(b.metinler(), /En geç 19:10/);
+  const yanlis = kur({ kv: { uretim_gecmis: gecmis }, yanitlar: ["19:48'de başlatırsan 20:00'de yayınlanır."] });
+  await yanlis.yaz(soru);
+  assert.match(yanlis.metinler(), /en geç 19:10'de/, "uydurma saat yerine kodun hesabı");
+  assert.doesNotMatch(yanlis.metinler(), /19:48/);
   const sus = kur({ kv: { uretim_gecmis: gecmis } });
   await sus.yaz(soru);
   assert.match(sus.metinler(), /20:00 için bir video en geç/);
   const h = kur({ kv: { uretim_gecmis: gecmis }, yanitlar: ["HİKÂYE", yap({ is: "video_ekle", konu: "Çölde kaybolan adam" })] });
   await h.yaz("adam çölde kaç gün yürüdüğünü unutuyor sonunda para dolu bir sandık buluyor");
   assert.ok(h.kayit.ai.at(-1).tools?.length && h.kayit.senaryo.length > 0);
+});
+
+test("iki videoya iki saat söylenirse her biri kendi saatinde çıkar, birer saat ara verilmez", async () => {
+  const b = kur({ yanitlar: [yap({ is: "video_ekle", konu: "Kedi yağmurda", sure: 20 }, { is: "video_ekle", konu: "Köpek karda", sure: 20 })] });
+  await b.yaz("yarın 18:00 de kedi yağmurda 21:00 de köpek karda videosu çıksın ikisi de 20 saniye");
+  assert.match(b.metinler(), /Kedi yağmurda[^]*Yarın 18:00[^]*Köpek karda[^]*Yarın 21:00/);
+  // Tek videoda söylenen iki saat hikâyenindir: yayın saati uydurulmaz
+  const c = kur({ yanitlar: [yap({ is: "video_ekle", konu: "Sabah uyanan, gece eve dönen balıkçı" })] });
+  await c.yaz("sabah 6 da uyanan balıkçı, gece 11 de eve dönen balıkçı hikayesi yap youtube da paylaş");
+  assert.doesNotMatch(c.metinler(), /🗓|gizli kalır/);
+  assert.ok(!c.kuyruk()[0]?.yayin_ani);
 });
