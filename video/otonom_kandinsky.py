@@ -197,9 +197,10 @@ def yakin_kalan(sahneler: list[str], kilitli=()) -> dict[str, str]:
         eylem = " ".join(c for c in h._cumleler(o) if not h._KAMERA.search(c))
         yalniz = k.yalniz_ikinci(ortak, o, ikinci)
         insan = _insan(ikinci if yalniz else h._cumleler(ortak)[0]) if ortak else 0
+        olcek = k._kadraj_no(metin, ortak)
         kalan = ("" if not insan or _AYRILIR.search(eylem) or _DONER.search(o) else "both faces" if ikinci and not yalniz and _insan(ikinci) else
-                 "the face and both working hands" if k._kadraj_no(metin, ortak) == k.YAKIN_YUZ and k._IKI_ELIN_ISI.search(k.iki_elle(ortak, o)) else
-                 "the face and the shoulders" if k._kadraj_no(metin, ortak) == k.YAKIN_YUZ else "the face and the chest")
+                 "the face and both working hands" if olcek in k.ELLER_KADRAJDA and k._IKI_ELIN_ISI.search(k.iki_elle(ortak, o)) else
+                 "the face and the shoulders" if olcek == k.YAKIN_YUZ else "the face and the chest")
         sonuc[s] = KADRAJDA.format(kalan) if kalan else ""
     return sonuc
 
