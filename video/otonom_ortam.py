@@ -182,6 +182,10 @@ _KENTSIZ = re.compile(r"\b(?:neon\w*|skyscrapers?|high-rises?|traffic|cars?|taxi
                       r"|^\s*(?:an?|the) (?:[\w-]+ ){0,3}(?:\w*shop|store|caf(?:e|é)|house|bakery|tavern|inn|church|mosque|restaurant)\b"
                       r"|\b(?:steps?|walks?|goes|slips?|runs?|hurries|climbs?|comes) (?:in|into|inside) (?:the|an?|his|her|their) (?:[\w-]+ ){0,2}"
                       r"(?:house|\w*shop|room|hall|hallway|kitchen|cellar|church|mosque|tower|caf(?:e|é)|building|bakery|store|tavern|inn|library|tunnel|cave|well)\b", re.I)
+# Sakin mahalle sokağında da gündüz kuş ve güvercin duyulur (yerel_84: camı kıran çocukların sokağı sessizdi). Büyük şehrin sokağında uzak trafik kalır
+_MAHALLE = re.compile(r"\b(?:(?:suburban|residential|leafy|tree-lined|small-town|neighbou?rhood) (?:(?!in\b|on\b|of\b|with\b|and\b)[\w-]+ ){0,2}(?:streets?|alley(?:way)?s?|lanes?|cul-de-sac|sidewalks?|yards?|playgrounds?)"
+                      r"|(?:front|back) ?yards?|schoolyards?|(?:playgrounds?|suburbs?|suburbia))\b(?! (?:shed|shop|office|model|map|painting|poster)\b)", re.I)
+_DURAN_ARABA = re.compile(r"\bparked (?:[\w-]+ )?cars?\b|\bcars? (?:is |are )?parked\b", re.I)
 # Kendi sesi olmayan açık, yüksek ve ıssız yerde hafif rüzgâr eser; ıssız ada, fener ve açık denizdeki gemide dalga duyulur
 _ACIKLIK = re.compile(r"\b(?:(?<!silicon )(?<!uncanny )valleys?(?! (?:girls?|of the shadow)\b)|volcano(?:es)?(?! (?:lair|model|project)\b)|(?<!paper )(?<!toy )windmills?(?!-)|plateaus?|wastelands?|salt flats?|badlands"
     r"|(?:vast|endless|open|flat|frozen|snowy|icy|barren|grassy|green|empty|windmill|desolate) (?:[\w-]+ )?plains?(?!-)(?! (?!(?:at|with|under|in|on|where|full|beneath|below|covered|dotted|near|by|of|and|that|as|during|stretch\w*)\b)\w)|(?:snow|ice) ?fields?(?! of\b)|(?:snowy|snow-covered|icy|frozen) (?:[\w-]+ )?(?:fields?|hills?|hilltops?|mountains?|landscape|wilderness)"
@@ -203,7 +207,7 @@ _ADA_ADI = r"(?:islands?|lighthouses?|ships?|galleons?|decks?|(?:sail)?boats?|ya
 _KARADA = re.compile(rf"\b(?:(?:floating|flying|hovering|sky) (?:[\w-]+ )?{_ADA_ADI}|{_ADA_ADI} (?:(?!with|under|beneath|beside|near|and)[\w-]+ ){{0,3}}(?:in|through|across|above|among|over|into) the (?:sky|clouds|air)|airships?|hangar|dry ?dock|museum|bottle"
     r"|(?:theme|amusement|water) park|scrap ?yard|(?:sand )?dunes|lakes?|lakeside|ponds?|canals?|pools?|bathtub|puddle|garage|trailer|boat ?(?:yard|shed|house)|(?:ships?|galleons?|(?:sail)?boats?|yachts?)\b[^.;]{0,30}\b(?:in|on|atop|across|into|of|through) (?:a|an|the) (?:[\w-]+ )?(?:deserts?|field|forest|mountain|hill|street|warehouse))\b", re.I)
 _DURGUN = re.compile(r"\b(?:windless|breezeless|(?:still|calm|motionless|stagnant) (?:[\w-]+ )?(?:air|night|morning|evening|day|weather)|no (?:breeze|wind)|not a (?:breath|leaf)|erupt\w*)\b", re.I)
-_MINIK = re.compile(r"\b(?:miniature|tiny(?! (?:[\w-]+ )?(?:legs?|paws?|feet|hands?|fingers?|claws?|wings?|flippers?|hoo(?:f|ves)|eyes?|nose|mouth|chest|body|steps?|smile|figure|scarf|plumes?|grains?|specks?|drops?|droplets?|particles?|beads?|tears?|cracks?)\b)|toy|dollhouse|diorama|snow ?globes?|tea ?(?:glass|cup)|teacup|bottle|tabletop|(?:screen|poster|billboard|mural|projection)s?|on (?:a|the) (?:[\w-]+ )?(?:wall|table|desk|shelf|map))\b", re.I)
+_MINIK = re.compile(r"\b(?:miniature|tiny(?! (?:[\w-]+ )?(?:legs?|paws?|feet|hands?|fingers?|claws?|wings?|flippers?|hoo(?:f|ves)|eyes?|nose|mouth|chest|body|steps?|smile|figure|scarf|plumes?|grains?|specks?|drops?|droplets?|particles?|beads?|tears?|cracks?|fragments?|shards?|splinters?|pieces|chips?|crumbs?|sparks?|bubbles?|ripples?|pebbles?|petals?|flakes?|feathers?|chick)\b)|toy|dollhouse|diorama|snow ?globes?|tea ?(?:glass|cup)|teacup|bottle|tabletop|(?:screen|poster|billboard|mural|projection)s?|on (?:a|the) (?:[\w-]+ )?(?:wall|table|desk|shelf|map))\b", re.I)
 HAFIF_DB = -3.0
 UZAK_DB = -4.0
 _SAHA = re.compile(r"\b(?:stadium|goalposts?|football|soccer|baseball|rugby)\b", re.I)      # çimi tarla sanılmasın
@@ -335,7 +339,8 @@ def sahne_sesleri(yer: str, eylem: str = "") -> list[tuple[str, bool, float]]:
         sec = ["kalabalik", "gar"]
     if "ates" in var:                               # ateş önde, yerin sesi arkada; dışarıda yağmur ateşi bastırır
         sec = [sec[0], "ates"] if sec[0] and not icerde else ["ates", sec[0] or sec[1]]
-    kent = not (icerde or any(sec) or yangin) and _KENT.search(yeri) and not _KENTSIZ_YER.search(yer) and not any(k.search(metin) for k in (_KENTSIZ, _GECE, _KIS, _MINIK))
+    mahalle = not _SEHIR.search(icinde) and _MAHALLE.search(yeri)
+    kent = not (icerde or any(sec) or yangin) and (_KENT.search(yeri) or mahalle) and not _KENTSIZ_YER.search(yer) and not any(k.search(_DURAN_ARABA.sub(" ", metin) if mahalle else metin) for k in (_KENTSIZ, _GECE, _KIS, _MINIK))
     if (not icerde and not any(sec) and not kent and _SEHIR.search(icinde)
             and not yangin and not any(k.search(metin) for k in (_ESKI_SEHIR, _SUSKUN))):
         return [("trafik", True, UZAK_DB)]

@@ -610,3 +610,15 @@ def test_eski_kentte_gecide_giren_kahramanin_ardinda_meydanin_sesi_surer():
     assert o.plan(p) == [[("kent", False, o.HAFIF_DB)]] * 3
     assert o.plan([p[0], p[1].replace("narrow stone passage", "secret passage"), p[2]])[1] == []
     assert o.plan([x.replace("historical city square", "ruined ancient city square") for x in p]) == [[]] * 3            # yıkıntının sesi yok
+
+
+@pytest.mark.parametrize("yer,eylem,ses", [
+    ("A dusty neighborhood street with cracked asphalt and low brick walls.", "The pane shatters. Tiny glass fragments glisten on the ground.", "kent"),
+    ("The front yard of a small wooden house.", "A boy throws a ball to his sister.", "kent"),
+    ("A quiet residential street, two parked cars by the kerb.", "He walks home.", "kent"),
+    ("A quiet residential street, cars rushing past.", "He walks home.", None),
+    ("A quiet residential street at night.", "He walks home.", None),
+    ("A residential street in the city.", "He walks home.", "trafik"),
+    ("Interior of a suburban house.", "She sits by the window.", None)])
+def test_sakin_mahalle_sokagi_sessiz_kalmaz(yer, eylem, ses):
+    assert [a for a, _, _ in o.sahne_sesleri(yer, eylem)] == [ses] * bool(ses)
