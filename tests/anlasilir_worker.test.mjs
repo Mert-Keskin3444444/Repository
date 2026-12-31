@@ -1,7 +1,7 @@
 // Görüntü modeline giden metin tek okumada anlaşılır mı? Örnekler 31 Aralık 09:00 denemesinin (b5t229ac, "Kenan sel sularında") kendi metnidir.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { havasizdaAcar, adsizYavru, aletiElinde, boslukAdi, ustUcuElde, anlasilirSatiri, dogruKat, dusuncesiz, kayipEsya, kayissiz, kucaktaki, kurtarilmayan, olcusuz, renksiz, sadeEsya, sessiz, sozuBitir, suSeviyesi, tavanYukarida, tersineKurtaran, ulasilanEl, vurulanKarede, yerdekineSarilan, yeriDegisen, yerindekiAski } from "../video/telegram/anlasilir.js";
+import { havasizdaAcar, dostaVuran, adsizYavru, aletiElinde, boslukAdi, ustUcuElde, anlasilirSatiri, dogruKat, dusuncesiz, kayipEsya, kayissiz, kucaktaki, kurtarilmayan, olcusuz, renksiz, sadeEsya, sessiz, sozuBitir, suSeviyesi, tavanYukarida, tersineKurtaran, ulasilanEl, vurulanKarede, yerdekineSarilan, yeriDegisen, yerindekiAski } from "../video/telegram/anlasilir.js";
 import { hamleCekirdegi, HAMLELER, karisikKonu, YALIN_KONU } from "../video/telegram/konu.js";
 
 const ADAM = "A man in his mid-forties, lean and weathered, dark brown eyes, short graying hair, wearing a faded charcoal work shirt, dark denim trousers and scuffed brown leather work boots";
@@ -309,4 +309,11 @@ test("ufkun ve zeminin sağı solu olmaz; kırık zemin yerini söyler", () => {
   assert.equal(f("The savanna. The horizon lies on the left, the acacia grove stands on the right. A clear sky."), "The savanna, the acacia grove stands on the right. A clear sky.");
   assert.equal(f("The hoop stands on the right, the court floor lies on the left."), "The hoop stands on the right.");
   for (const x of ["The cracked marble floor lies on the left, the stone arch stands on the right.", "The floor lamp stands on the left, the sofa sits on the right."]) assert.equal(f(x), x);
+});
+
+test("dost olunacak canlıya vurulmaz, bedeninden parça sökülmez; batan dikeni çıkarmak ve ağrıyan dişi çekmek yardımdır", () => {
+  const KONU = "Küçük kız ile ejderha arkadaş oluyor";
+  for (const x of ["Küçük kız, mağaranın içinde dev ejderhanın parlayan mavi puluna sert bir taşla vurarak onu yerinden çıkarmaya çalışır.", "Kız ejderhanın kuyruğundan bir pul koparır.", "Çocuk köpeğe sopayla vurur.", "Kız ejderhanın pulunu söker."]) assert.equal(dostaVuran(KONU, ["Kız mağaraya girer.", x]), x);
+  for (const x of ["Kız ejderhanın kanadına batan dikeni söker.", "Kız ejderhanın kanadına saplanan oku söker.", "Kız ejderhanın ağrıyan dişini çeker.", "Çocuk köpeğin patisindeki dikeni çıkarır.", "Güneş ejderhanın pullarına vurur.", "Ejderhanın kanadı kapıya vurur.", "Kız ejderhanın ayağına dolanan zinciri taşla vurarak kırar.", "Kız ejderhanın boynundaki zinciri baltayla keser.", "Çoban koyunun tüylerini kırpar.", "Kız köpeğin tırnaklarını keser.", "Kız ejderhanın pullarını kazıyıp temizler.", "Kız ejderhaya sopayla ateşi gösterir.", "Çocuk, atın ayağına takılan çiviyi çekiçle vurarak çıkarır."]) assert.equal(dostaVuran(KONU, [x]), "", x);
+  assert.equal(dostaVuran("Şövalye ejderhayla savaşır", ["Şövalye ejderhaya kılıçla vurur."]), "");
 });

@@ -370,6 +370,23 @@ export const havasizdaAcar = (konu, olaylar) => {
   if (!HAVASIZ_TR.test(`${k} ${l.join(" ").toLocaleLowerCase("tr")}`) || BASLIK_ACAR.test(k) || /başlıksız|kasksız|uzaylı/u.test(k)) return "";
   return l.find((x) => { const y = x.toLocaleLowerCase("tr"); return BASLIK_ACAR.test(y) && !HAVALI_YER.test(y); }) || "";
 };
+// "Küçük kız ile ejderha arkadaş oluyor" (87. deneme): kız ejderhanın puluna taşla vurup onu söktü, ejderha da ona dost oldu. "Ağrıyan dişini çeker", "patisindeki dikeni söker" yardımdır.
+const DOST_OLUR = /(?<!\p{L})(?:arkadaş|dost(?!u\s+(?:yok|değil))|barış(?!\s+manço)|sev(?:gi|er|ir|di|en)|kurtar|yardım|iyileş|evcil|sahiplen|büyüt)\p{L}*/u;
+const HAYVAN_KOKU = "ejderha|köpe[kğ]|kedi|kurt(?!ar|ul)|aslan|kaplan|ayı|fil|at|eşe[kğ]|keçi|kuzu|koyun|kuş|kartal|baykuş|balina|yunus|geyi[kğ]|tilki|canavar|yaratı[kğ]|dev|robot|dinozor|timsah|yılan|kaplumbağa|unicorn|grifon";
+const SAGLAM_DEGIL = "kırık|kırılan|batık|batan|çürük|ağrıyan|sallanan|iltihaplı|ölü|kopan|kopuk|dökülen|çatlak|düşen|buzlanan|kirli|çamurlu";
+const UZVU = "(?:pul|diş|tırna|tüy|boynuz|kanad|kuyruğ|deris|pençes)\\p{L}*", ALETLE = "(?:taşla|sopayla|sopasıyla|kılıçla|kılıcıyla|baltayla|baltasıyla|çekiçle|bıçakla|mızrakla|yumru\\p{L}+|tekme)", ONUN = `(?<!\\p{L})(?:${HAYVAN_KOKU})(?:n[ıiuü]n|[ıiuü]n)\\s+(?:(?!${SAGLAM_DEGIL})\\p{L}+\\s+){0,4}?`, ARA = "\\s+(?:(?!batan|saplan|sıkış|dolan|takıl|yapış|bağl)\\p{L}+\\s+)";
+const DOSTA_VURMA = new RegExp([
+  `${ONUN}${UZVU}n[ıiuü]${ARA}{0,4}?(?:sök(?:er|üp|üyor|tü|meye)|kopar|yol(?:ar|up|uyor)|kır(?:ar|ıp|ıyor)|kazı(?!.*temizl))`,
+  `${ONUN}(?:kanad|kuyruğ|boynuz|deris)\\p{L}*n[ıiuü]${ARA}{0,4}?kes(?:er|ip|iyor|meye)`,
+  `${ONUN}${UZVU}n[dt][ae]n${ARA}{0,3}?(?:sök(?:er|üp|üyor)|kopar|yol(?:ar|up|uyor))`,
+  `${ONUN}${UZVU}n[ae]\\s+(?:\\p{L}+\\s+){0,2}?${ALETLE}\\s+(?:\\p{L}+\\s+)?(?:vur|indir|savur)`,
+  `(?<!\\p{L})(?:${HAYVAN_KOKU})y?[ae]\\s+(?:\\p{L}+\\s+){0,3}?${ALETLE}\\s+(?:\\p{L}+\\s+)?(?:vur|at(?:ar|ıp|ıyor)|sapla|savur|indir|saldır)`,
+].join("|"), "u");
+/** Dostluk ya da kurtarma filminde kahramanın dostuna vurduğu, ondan parça söktüğü olay; yoksa "". */
+export const dostaVuran = (konu, olaylar) => {
+  const k = String(konu || "").toLocaleLowerCase("tr");
+  return !DOST_OLUR.test(k) || DOSTA_VURMA.test(k) ? "" : (olaylar || []).map((x) => String(x || "")).find((x) => DOSTA_VURMA.test(x.toLocaleLowerCase("tr"))) || "";
+};
 // "Kendi evinin çatısındaki köpeğini kurtarmak için merdiveni kullanmıştı!" (94. deneme): bütün film boyunca köpek buzun üstündeydi. Söz, gördüğümüz canlıyı
 // hiçbir sahnede ve konuda olmayan başka bir yere koyuyorsa izleyici filmi anlamaz.
 const YER_KOKU = "çatı|kuyu|bodrum|mahzen|ağa[cç]|uçurum|nehir|nehr|dere|mağara|tünel|köprü|kule|gemi|tekne|ahır|bahçe|ev(?!r|l)|soka[kğ]|orman|dağ|tepe|çukur|kafes|göl|deniz|kıyı|iskele|çöl|barına[kğ]|hastane|okul|değirmen|buz|enkaz|vagon|asansör";
@@ -396,4 +413,4 @@ export const adsizYavru = (konu, sahneler) => {
   const kucuk = (x) => String(x || "").toLocaleLowerCase("tr"), hepsi = (sahneler || []).flatMap((x) => [x?.olay, x?.seslendirme]).map((x) => String(x || ""));
   return YAVRUSU_BELLI.test([konu, ...hepsi].map(kucuk).join(" ")) ? "" : hepsi.find((x) => BIR_YAVRU.test(kucuk(x))) || "";
 };
-export const ANLASILIR_KURALLARI = [HAVASIZ_TR, HAVALI_YER, BASLIK_ACAR, String(havasizdaAcar), BOSLUK, BOSLUK_YERI, KUYULU, YAR, IPLIK, SARKILAN, ASAGIDA, YUKARI_CIKMIS, KAPALI_YER, String(boslukAdi), String(ustUcuElde), TUTAR, YAVRU_TR, BIR_YAVRU, YAVRUSU_BELLI, String(adsizYavru), YERDEKI_CANLI, String(YERI_BELLI), String(yeriDegisen), SARILAN_HAYVAN, IKISINE, TEKINE, HAYVAN_SONU, KUCUK_KISI, COKTU, KURTARIR, TEHLIKE_ICI, KURTULAN, CIKIYOR, String(kurtarilmayan), ...ANLASILIR.map(String), KAYIP_ESYA, RENK_SOZU, String(renksiz), DUSUNCE, DUSUNURKEN, YORUM, HISSI, BASKIN, DERINLIK.join(), SIG, SIG_ZEMIN, SUYU_YANDA, BASAN_YER, KURUDA, CIKAR, KATLAR.join(), USTUNDE_KISI, RESIMLI_ESYA, RENK, OLCU_SOZU, RAKAM_BOY, SES_PARCASI, SES_CIKARAN, TAKILAN, UZANAN_EL, KUCUK, YETISKINI_CEKER, KUCAKTA, COCUK_ADI, KAYIS, ASILAN, ALET, ISLAK_BAS, VURUR, HEDEF, SAVRULAN, ALETSIZ, TAVAN_YANDA, HAVUZ, ASILI, String(sozuBitir), SU_TR, SET_CEKER, NEHIRDE, EVDE, KENDI_MAHSUR, BASKASI_MAHSUR, SUYA_BATAN, ACIKTA_MAHSUR, ORTULU, YIKINTI, MAHSUR_TR, String(anlasilirSatiri), ASAGI_CEKER, SUDA_GUVENLI, String(tersineKurtaran)].map(String);
+export const ANLASILIR_KURALLARI = [DOST_OLUR, DOSTA_VURMA, HAVASIZ_TR, HAVALI_YER, BASLIK_ACAR, String(havasizdaAcar), BOSLUK, BOSLUK_YERI, KUYULU, YAR, IPLIK, SARKILAN, ASAGIDA, YUKARI_CIKMIS, KAPALI_YER, String(boslukAdi), String(ustUcuElde), TUTAR, YAVRU_TR, BIR_YAVRU, YAVRUSU_BELLI, String(adsizYavru), YERDEKI_CANLI, String(YERI_BELLI), String(yeriDegisen), SARILAN_HAYVAN, IKISINE, TEKINE, HAYVAN_SONU, KUCUK_KISI, COKTU, KURTARIR, TEHLIKE_ICI, KURTULAN, CIKIYOR, String(kurtarilmayan), ...ANLASILIR.map(String), KAYIP_ESYA, RENK_SOZU, String(renksiz), DUSUNCE, DUSUNURKEN, YORUM, HISSI, BASKIN, DERINLIK.join(), SIG, SIG_ZEMIN, SUYU_YANDA, BASAN_YER, KURUDA, CIKAR, KATLAR.join(), USTUNDE_KISI, RESIMLI_ESYA, RENK, OLCU_SOZU, RAKAM_BOY, SES_PARCASI, SES_CIKARAN, TAKILAN, UZANAN_EL, KUCUK, YETISKINI_CEKER, KUCAKTA, COCUK_ADI, KAYIS, ASILAN, ALET, ISLAK_BAS, VURUR, HEDEF, SAVRULAN, ALETSIZ, TAVAN_YANDA, HAVUZ, ASILI, String(sozuBitir), SU_TR, SET_CEKER, NEHIRDE, EVDE, KENDI_MAHSUR, BASKASI_MAHSUR, SUYA_BATAN, ACIKTA_MAHSUR, ORTULU, YIKINTI, MAHSUR_TR, String(anlasilirSatiri), ASAGI_CEKER, SUDA_GUVENLI, String(tersineKurtaran)].map(String);

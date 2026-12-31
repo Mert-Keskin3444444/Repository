@@ -33,7 +33,7 @@ import { gorunumKomutu, kapakGeldi, kapakZamanlayici, imzaYaniti } from "./gorun
 import { YONTEM_IZI, yontemBilgisi } from "./yontem.js";
 import { cizgiTohumu, GERCEKLIK, hamleCekirdegi, HAMLELER, KALIPLAR, karisikKonu, karistir, sartliIsler, tarzTohumu, tohumKonu, YALIN_KONU } from "./konu.js";
 import { ayirtEden, gercekcilestir, GERCEKCILIK_KURALLARI, gercekciMi, gercekGok, gercekRenkli, giysiRengi, gokIstendi, gokMaddesi, havasizdaAcan, sadeUfuk, gunessiz, kapaliGok, tarzIsigi, ufuksuz, yeraltiGok, yuzIsigi } from "./gercekcilik.js";
-import { adsizYavru, ANLASILIR, ANLASILIR_KURALLARI, anlasilirSatiri, havasizdaAcar, kurtarilmayan, renksiz, sozuBitir, tersineKurtaran, yeriDegisen } from "./anlasilir.js";
+import { adsizYavru, ANLASILIR, ANLASILIR_KURALLARI, anlasilirSatiri, dostaVuran, havasizdaAcar, kurtarilmayan, renksiz, sozuBitir, tersineKurtaran, yeriDegisen } from "./anlasilir.js";
 import { adiylaAnilan, esyaDurusu, isiKarisan, degisenHal, tekHayvanAdi, yanOzelAdi, finaliKoru, tekElden, bosunaIceri, direksiyonda, surusSatiri, elindekiNesne, buharsizNefes, duzgunTarif, yasliAdam, tekMalzeme, dinenHava, ipucuGecKalan, ipucuGorunmeyen, ipucuSatiri, izleneniCevir, esyaninAdi, geriGelen, bacakKadraji, tarzKopyasiz, tekMercek, yatanYer, sayiliCogul, dusmusHali, yonsuzDuran, kisitliKonu, yansiyanIsik, verilenParca, hayvaninAdi, guvertede, hayvanEsyasi, hayvanKadraji, ipliksiz, kamerasiz, kimyasalli, kirilanEsya, kisisiDusen, MANTIK_KURALLARI, parcaPlani, sonukLamba, devKaldiran, sariliUcan, sorulupGorunmeyen, takiliCark, yananLamba, yanindaOlan } from "./mantik.js";
 import { CIZGI_DUNYASI, CIZGI_KONUSU, cizgiDunyasi, cizilenMi, dokuMaddesi, gorunumAnahtarlari, gorunumKurali, tarzAdaylari, tarzAgirligi, TARZLAR, turler, TURLER, turuOlur, yabanciDoku } from "./tarz.js";
 import { GERCEK_FINALI, GERCEK_KISI_YER, GERCEK_NOTU, GERCEK_SONU, GERCEK_SURE, gercekBasamak, gercekGorunum, gercekMetni, gercekOlay, gercekSorusu, olguyaUydur, siradakiOlaylar, uydurma } from "./gercek.js";
@@ -1313,7 +1313,7 @@ const sozUyar = (m, k, esnek = false) => {
 };
 // "The photo of the grandmother" ve "the grandmother's house" onun orada olduğunu söylemez, "the grandmother's hand" söyler.
 const RESMI = /\b(?:photo\w*|portrait|painting|picture|statue|sculpture|mural|poster|drawing|carving|memory|voice)\s+of\s+(?:the|an?|his|her|their)\s+(?:[\w-]+\s+){0,3}?[\w-]+(?=\s*(?:[,.;!?]|$)|\s+(?:in|on|to|from|at|and|as|with|against|into|while)\b)/gi;
-const ONUN_ESYASI = "(?!['’]s\\s+(?!(?:[\\w-]+\\s+){0,2}(?:hands?|arms?|fingers?|fingertips|palms?|wrists?|shoulders?|face|eyes?|head|hair|cheeks?|neck|chest|back|side|lap|knees?|legs?|feet|foot|body|paws?|muzzle|snout|mouth|jaws|teeth|beak|lips|forehead|mane|hooves|claws|nose|ears?|fur|tail|wings?)\\b))";
+const ONUN_ESYASI = "(?!['’]s\\s+(?!(?:[\\w-]+\\s+){0,2}(?:hands?|arms?|fingers?|fingertips|palms?|wrists?|shoulders?|face|eyes?|head|hair|cheeks?|neck|chest|back|side|lap|knees?|legs?|feet|foot|body|paws?|muzzle|snout|mouth|jaws|teeth|beak|lips|forehead|mane|hooves|claws|nose|ears?|fur|tail|wings?|skin|scales?|hide|horns?)\\b))";
 const SAHIPLI_SOZ = new RegExp(`^${ONUN_ESYASI}`, "i");
 // "She holds the twins by the hands", "hugs both children", "pulls them both close": ikisi de oradadır.
 const COGUL_KISI = /\b(?:(?:the|both|his|her|its|their|two)\s+)+(?:[\w-]+\s+)?(twins|siblings|children|kids|girls|boys|brothers|sisters|sons|daughters|grandchildren|women|men)\b(?!['’]|-)/gi;
@@ -1443,7 +1443,7 @@ const tarifsizKisi = (p, karakter, sahneler) => {
 };
 // "Dede, torunu ve köpekleri" konusunda tarifi yazılmayan köpek her sahnede başka tüyle çizilir. Bir kez görünen hayvan sayılmaz.
 const TARIFLENEN = [...HAYVAN_ADLARI, [KUS_SOZU, "bird", /eagle|hawk|falcon|crow|raven|\bowl|gull|rooster|\bhen\b|chick|duck|swan|goose|parrot|penguin|pigeon|dove|sparrow|robin|stork|swallow|canary|finch|feather|plumage|\bbeak/], [/(?<!\p{L})robot(?!ik)/u, "robot", /android|droid|automaton|machine|mechanical|metal(?:lic)? (?:body|shell)/]];
-const GOVDESI = "['’]s?\\s+(?:[\\w-]+\\s+){0,2}(?:head|face|eyes?|body|back|neck|chest|middle|waist|belly|sides?|arms?|legs?|paws?|fur|feathers?|coat|muzzle|ears?|tail|wings?|beak|mane|casing|shell|frame|collar)\\b";
+const GOVDESI = "['’]s?\\s+(?:[\\w-]+\\s+){0,2}(?:head|face|eyes?|body|back|neck|chest|middle|waist|belly|sides?|arms?|legs?|paws?|fur|feathers?|coat|muzzle|ears?|tail|wings?|beak|mane|casing|shell|frame|collar|skin|scales?|hide|horns?)\\b";
 // "The flock, a group of fluffy white sheep" sürünün tarifidir: uçurumdan çekilen kuzu iki sahnede tarifsiz kaldı, tarifi var sayıldı.
 const SURU = /^[^,.]*\b(?:flock|herd|pack|swarm),/i;
 const tarifsizHayvan = (konu, bilinen, sahneler) => {
@@ -2153,7 +2153,7 @@ const KOSU_KAMERASI = /((?:^|,\s*|\s+)(?:the|a)\s+(?:camera|shot)\s+(?:(?:is|kee
 // "He opens the small wooden box on the pedestal ... moving back in front of him at walking speed" (31 Aralık): kutuyu açan, diz çöken yürümez.
 const DURUP_ISLEYEN = /^(?:[^.]{0,60}?,\s+)?(?:he|she|they|the\s+(?:[\w-]+\s+){1,4}?)\s*(?:(?:is|are|now|still|\w+ly)\s+){0,2}(?:kneel|crouch|squat|sits?\b|li(?:e|es)\b|knead|sews?\b|stitch|hammer|carv|polish|paint|pours?\b|ti(?:e|es)\b|opens?\s[^.,]{0,50}\b(?:box|chest|crate|case|casket|drawer|lid|envelope|letter|book|locket|tin|jar|bottle|package|parcel|bag|sack)\b)/i;
 // Kayıkta da olsa diz çöküp sarılan, sütuna bütün ağırlığıyla yüklenen, işini bitirip geri çekilen yürümez: kamera önünden yürüyüş hızıyla kaçmaz (4, 58, 97. denemeler).
-const YERINDE_KALAN = /^(?:[^.]{0,60}?,\s+)?(?:he|she|it|they|the\s+(?:[\w-]+\s+){1,4}?)\s*(?:(?:now|still|finally|\w+ly)\s+){0,2}(?:(?:kneels?|sits?|crouch(?:es)?)\b[^.]*?\b(?:(?:pull|hold|draw|hug)(?:s|ing|ging)\s+[^.,]*\bclose|embrac\w+|cradl\w+|hugging)\b|(?:heaves?|throws?|presses|leans?)\s+(?:his|her|its|their)\s+(?:(?:entire|whole|full|body)\s+)?(?:weight|body|shoulders?)\s+against\b|(?:settles?|sits?|slumps?|sinks?)\s+(?:back|down)\b(?!\s+(?:the|into\s+the\s+(?:water|sea|river))\b)|(?:pulls?|takes?)\s+(?:his|her|their|the)\s+(?:own\s+)?(?:[\w-]+\s+){1,3}off\b)/i;
+const YERINDE_KALAN = /^(?:[^.]{0,60}?,\s+)?(?:he|she|it|they|the\s+(?:[\w-]+\s+){1,4}?)\s*(?:(?:now|still|finally|\w+ly)\s+){0,2}(?:(?:kneels?|sits?|crouch(?:es)?)\b[^.]*?\b(?:(?:pull|hold|draw|hug)(?:s|ing|ging)\s+[^.,]*\bclose|embrac\w+|cradl\w+|hugging)\b|(?:heaves?|throws?|presses|leans?)\s+(?:his|her|its|their)\s+(?:(?:entire|whole|full|body)\s+)?(?:weight|body|shoulders?)\s+against\b|(?:settles?|sits?|slumps?|sinks?)\s+(?:back|down)\b(?!\s+(?:the|into\s+the\s+(?:water|sea|river))\b)|(?:pulls?|takes?)\s+(?:his|her|their|the)\s+(?:own\s+)?(?:[\w-]+\s+){1,3}off\b|(?![^.]*\b(?:reins|handlebars?|horse|camel|sled|boat|raft|kayak|cart|car|truck|train|bike|bicycle|motorcycle|wheel|(?:walk|step|runn?|rid|driv|crawl|climb|wad|swim|mov|head)(?:s|es|ing)|through|across|along)\b)(?:(?:holds?|clutch(?:es)?|cradles?|grips?)\s+[^.,]+,\s*(?:leaning|kneeling|crouching|sitting|standing|bending)\b|leans?\s+(?:\w+ly\s+)?(?:over|down)\b))/i;
 // Attaki, saldaki, trendeki kahraman otururken de yol alır.
 const YOL_ALDIRAN = /\b(?:walk|march|strid|crawl|step|cross|drift|float|head(?:s|ing)\b|mov|travel|follow|wander|climb|paddl)\w*|\b(?:horse|horseback|camel|donkey|elephant|saddle|raft|boat|rowboat|canoe|kayak|ship|deck|sled|sleigh|cart|wagon|carriage|car|truck|bus|train|tram|bike|bicycle|scooter|wheelchair|cockpit|plane|wheel|escalator|elevator|conveyor)s?\b/i;
 const YURUYUS_KAMERASI = new RegExp(KOSU_KAMERASI.source.replace("running speed", "(?:walking|steady|slow|same|heavy)\\s+(?:speed|pace)").replace("(?:his|her|its|their)", "(?:his|her|its|their|an?|the)"), "i");
@@ -4269,6 +4269,8 @@ async function hikayeOku(env, konu, hikaye, tarz, iz, butce) {
   if (kalan && !dolu("olmaz")) x.olmaz = `"${kalan}" Kurtarılacak kişi hâlâ tehlikenin içinde: ısınması ya da sarılması yetmez, son olayda oradan çıkarılmış görünür.`;
   const acan = gercek ? "" : havasizdaAcar(konu, hikaye.sahneler.map((s) => tekSatir(s.olay)));
   if (acan && !dolu("olmaz")) x.olmaz = `"${acan}" Dışarıda hava yok: başlık orada hiç açılmaz, ağza maske ya da hortum uzatılmaz. Hayvan da kendi cam başlığının içindedir ya da ikisi kubbeye girer.`;
+  const vuran = gercek ? "" : dostaVuran(`${konu} ${tekSatir(hikaye.kurgu?.final)}`, hikaye.sahneler.map((s) => tekSatir(s.olay)));
+  if (vuran && !dolu("olmaz")) x.olmaz = `"${vuran}" Kahraman dost olacağı canlıya vurmaz, bedeninden parça koparmaz: ona yemek, ilaç ya da sıcak bir el uzatır, batan dikeni çıkarır, sıkıştığı yeri açar.`;
   const baskaYer = gercek ? null : yeriDegisen(konu, hikaye.sahneler);
   if (baskaYer && !dolu("olmaz")) x.olmaz = `"${baskaYer.soz}" Filmin hiçbir sahnesinde böyle bir yer yok: söz, gördüğümüz canlıyı başka yere koymaz, durduğu yeri söyler.`;
   const yavru = gercek ? "" : adsizYavru(konu, hikaye.sahneler);
