@@ -107,6 +107,8 @@ export const duzgunYaz = (metin, konusma = true) => {
 };
 // "Oğluydi", "köylüymis": ünlüden sonra gelen ekin ünlüsü hep son ünlüye uyar (200. deneme). Kaynaştırma "y"sinden sonrası olduğu için tek istisnası "haydi"dir.
 const UYUM = { a: "ı", "ı": "ı", e: "i", i: "i", o: "u", u: "u", "ö": "ü", "ü": "ü" };
-export const ekUyumu = (metin) => (typeof metin === "string" ? metin.replace(/(?<=\p{L})(?<!(?<!\p{L})[Hh])([aıeiouöü])y(?:(d)([ıiuü])|(m)([ıiuü])[sş])(?=(?:[mnk]|n[ıiuü]z|l[ae]r)?(?!\p{L}))/gu, (_, u, d, _1, m) => `${u}y${d || m}${UYUM[u]}${m ? "ş" : ""}`) : metin);
+// "Dönmesini bekleyerek bekler" (208. deneme), "koşarak koşar": aynı fiilin iki kez söylendiği yerde ilki düşer.
+const AYNI_FIIL = /(?<!\p{L})(\p{L}{3,}?)([ae]?)y?[ae]r[ae]k\s+(?=\1(?:\2|)(?:[aeıiuü]?r|[ıiuü]yor|[dt][ıiuü]|y?[ae]c[ae][kğ])(?:l[ae]r|d[ıiuü]|m[ıiuü]ş|[mnk])*(?!\p{L}))(?!bakır(?!\p{L}))/gu;
+export const ekUyumu = (metin) => (typeof metin === "string" ? metin.replace(/(?<=\p{L})(?<!(?<!\p{L})[Hh])([aıeiouöü])y(?:(d)([ıiuü])|(m)([ıiuü])[sş])(?=(?:[mnk]|n[ıiuü]z|l[ae]r)?(?!\p{L}))/gu, (_, u, d, _1, m) => `${u}y${d || m}${UYUM[u]}${m ? "ş" : ""}`).replace(AYNI_FIIL, "") : metin);
 /** Kod izi için. */
-export const YAZIM_IZI = [String(katla), String(baslangic), String(YABANCI), String(ekle), EK, INCE_EK, AD_IS, IYELIK, JSON.stringify(YUMUSAK), String(tamSozcuk), SIK, SADE, String(sozcuk), String(konusmaDili), String(duzgunYaz), String(ekUyumu)].join();
+export const YAZIM_IZI = [String(katla), String(baslangic), String(YABANCI), String(ekle), EK, INCE_EK, AD_IS, IYELIK, JSON.stringify(YUMUSAK), String(tamSozcuk), SIK, SADE, String(sozcuk), String(konusmaDili), String(duzgunYaz), String(ekUyumu), AYNI_FIIL].join();

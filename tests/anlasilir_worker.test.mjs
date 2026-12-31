@@ -1659,6 +1659,9 @@ test("olayda geçen hayvan kareye yeriyle girer; sesi, izi, kabı, heykeli ya da
   assert.match(y("Çoban uzaktaki kurda bakar.", "He grips his staff."), /Far away, a [^.]*wolf[^.]* walks in profile, small in the distance/);
   // 969 denetimi: suda yaşayan yüzer, uyuyan yatar, leylek durur; daldaki maymun, baykuş ve damdaki kedi uzak kuralına girmez.
   assert.match(y("Kız uzaktaki balinayı izler.", "She stands on the shore.", {}, "A girl, ten years old"), /Far away, a [^.]*whale[^.]* swims at the surface, its curved back above the water, small in the distance, wide open water between her and the whale\./);
+  // Kaplumbağa çoğu zaman karadadır: yalnız su anılıyorsa yüzer.
+  assert.match(y("Adam uzaktaki kaplumbağaya bakar.", "He kneels on the dry grass."), /walks in profile, small in the distance, wide empty ground/);
+  assert.match(y("Adam sahilde uzaktaki kaplumbağaya bakar.", "He kneels."), /swims at the surface[^.]*wide open water/);
   assert.match(y("Avcı uzaktaki uyuyan aslana bakar.", "He crouches."), /lion[^.]* lies asleep in profile, small in the distance/);
   assert.match(y("Avcı savanadaki uyuyan aslana bakar.", "He crouches."), /Far away on the open plain, [^.]*lion[^.]* lies asleep in profile/);
   for (const o of ["Çoban uzaktaki köyde köpeğine sarılır.", "Adam uzaktaki ağacın dalındaki maymunu izler.", "Adam uzaktaki baykuşa bakar.", "Kız uzaktaki çatıda duran kediye bakar.", "Adam uzaktaki uçan leyleği izler."]) assert.doesNotMatch(y(o, "He looks."), /Far away|walks in profile/, o);

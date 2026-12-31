@@ -1695,6 +1695,7 @@ test("banka kartı videosu: etiket listesi, kahramansız başlangıç, koku, ses
     ["Female elder, slim build", "An elderly woman, slim build"],
     ["Male slender, 180 cm", "A man, slender"], // boy ölçüsü çizilmez
     ["Female soldier, early 30s", "A woman working as a soldier in her early 30s"],
+    ["A man in his 10, slim build, tan skin", "A boy, 10 years old, slim build, tan skin"], ["A young woman in her 12 years, pale skin", "A 12-year-old girl, pale skin"], ["A man in his 45, lean build", "A man, 45 years old, lean build"], ["A man in his 40s, lean build", "A man in his 40s, lean build"], ["A boy in his teens, lean build", "A boy in his teens, lean build"],
     ["Male lion, golden mane", "A male lion, golden mane"],
     ["Female android, white ceramic skin", "A female android, white ceramic skin"],
   ]) assert.equal((await uret((p) => { p.karakter = tarif + ek; })).is.karakter, beklenen + (/lion/.test(tarif) ? ek.replace(/, a grey cotton shirt.*/, "") : ek)); // hayvana giysi yazılmaz
