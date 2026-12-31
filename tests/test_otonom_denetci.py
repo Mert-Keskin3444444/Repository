@@ -2224,3 +2224,26 @@ def test_akli_sac_akiyla_sorulur(sac, soru):
     """Kemal'in "short black hair with a few gray strands" saçı yalnız siyah soruldu: dört portre elendi, akı kaybolan sahne seçildi (31 Aralık)."""
     tarif = f"A man in his late thirties, sturdy build, dark brown eyes, {sac}, wearing a long brown wool coat."
     assert ("gorunum", f"Does the man have {soru}?", True) in d.yuz_portre_sorulari(tarif)
+
+
+def test_elden_ele_gecen_esya_cocugun_yuzunu_ortuyor_mu_sorulur():
+    dede, oglan, kaptan = "A man in his early seventies, lean, with a short white beard.", "the Yusuf, an 8-year-old boy with messy black hair.", "the captain, a tall woman in her forties with dark hair."
+    gemi = "the wooden ship model, a hand-carved sailing ship model with one red sail."
+    soru = ("bas", d.ORTULEN_YUZ.format("boy"), False)
+
+    def sor(olay, *yan):
+        return d.sahne_sorulari(dede, olay, yan[0], gemi, "", *yan[1:])
+    verir = "The captain takes the ship model from the old man and smiles. Yusuf jumps with joy beside them. Medium wide shot, slow push-in."
+    assert sor(verir, oglan, kaptan).count(soru) == sor(verir, kaptan, oglan).count(soru) == 1
+    assert soru in sor("The old man hands the ship model to Yusuf. Waist-up medium shot, both faces in the frame.", oglan)
+    assert soru not in sor(verir, kaptan) and soru not in sor("The old man walks along the pier with Yusuf. Medium wide shot.", oglan)
+    assert soru not in sor("Yusuf throws the ship model into the air and it lands on his head. Medium wide shot.", oglan)
+    assert soru not in sor("Yusuf hides behind the ship model. The old man smiles. Medium wide shot.", oglan)           # yüzünü olay örtüyor
+    assert soru not in sor(verir, oglan, "the friend, a 9-year-old boy with red hair.")                                 # hangi oğlan belli değil
+    # Ölçülen kareler: örtülen en az 0,35, görünen en çok 0,13 "evet"
+    assert 1 - .35 < d.ESIK["bas"] < 1 - .13
+
+
+def test_adiyla_yazilan_yan_karakter_de_cocuktur():
+    assert all(map(k.cocuk_mu, ("the Yusuf, an 8-year-old boy with black hair", "the Yusuf, 8-year-old boy with black hair", "the boy, a boy of seven", "the little grandson, a boy of seven")))
+    assert not any(map(k.cocuk_mu, ("the Emre, a 19-year-old soldier", "the Elif, a tall woman with a girl of six")))

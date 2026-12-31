@@ -78,6 +78,8 @@ def test_iki_kisinin_ortak_kadraji_uzatilan_esyayi_ve_cocugu_kesmez():
     oda, olay = f"{USTA} A small clock shop.", "She holds out a small wooden flute to the boy. Waist-up medium shot, both faces in the frame."
     m = k.sahne_promptu(oda, olay, son, k.KIMLIK, cocuk)
     assert k.IKILI_KADRAJ in m and "below the chest" not in m and "outside the frame" in k.IKILI_KADRAJ
+    uclu = k.sahne_promptu(oda, olay, son, k.KIMLIK, cocuk, ucuncu="the captain, a tall man with a grey beard, wearing a navy coat")
+    assert "exactly three characters in the frame" in uclu and "all three whole heads" in uclu and "exactly two characters" not in uclu and "both faces" not in uclu
     # Yanındaki yoksa ya da insan değilse eski kadraj
     assert k.IKILI_KADRAJ not in k.sahne_promptu(oda, olay, son)
     assert k.IKILI_KADRAJ not in k.sahne_promptu(oda, olay.replace("the boy", "the dog"), son, k.KIMLIK, "the dog, a brown dog with floppy ears")
