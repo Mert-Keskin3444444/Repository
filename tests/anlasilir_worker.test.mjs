@@ -1,7 +1,7 @@
 // Görüntü modeline giden metin tek okumada anlaşılır mı? Örnekler 31 Aralık 09:00 denemesinin (b5t229ac, "Kenan sel sularında") kendi metnidir.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { havasizdaAcar, dostaVuran, kendiYani, adsizYavru, aletiElinde, boslukAdi, ustUcuElde, anlasilirSatiri, dogruKat, dusuncesiz, kayipEsya, kayissiz, kucaktaki, kurtarilmayan, olcusuz, renksiz, sadeEsya, sessiz, sozuBitir, suSeviyesi, tavanYukarida, tersineKurtaran, ulasilanEl, vurulanKarede, yerdekineSarilan, yeriDegisen, yerindekiAski } from "../video/telegram/anlasilir.js";
+import { notsuz, havasizdaAcar, dostaVuran, kendiYani, adsizYavru, aletiElinde, boslukAdi, ustUcuElde, anlasilirSatiri, dogruKat, dusuncesiz, kayipEsya, kayissiz, kucaktaki, kurtarilmayan, olcusuz, renksiz, sadeEsya, sessiz, sozuBitir, suSeviyesi, tavanYukarida, tersineKurtaran, ulasilanEl, vurulanKarede, yerdekineSarilan, yeriDegisen, yerindekiAski } from "../video/telegram/anlasilir.js";
 import { hamleCekirdegi, HAMLELER, karisikKonu, YALIN_KONU } from "../video/telegram/konu.js";
 
 const ADAM = "A man in his mid-forties, lean and weathered, dark brown eyes, short graying hair, wearing a faded charcoal work shirt, dark denim trousers and scuffed brown leather work boots";
@@ -324,4 +324,13 @@ test("içinde durulan yer kendi sağında durmaz: atölyenin içinde ikinci atö
   assert.equal(yaz("Interior of a large wooden barn filled with thick black smoke, the burning barn stands on the right, the open field lies on the left"), "Interior of a large wooden barn filled with thick black smoke, the open field lies on the left");
   assert.equal(yaz("The deck of a massive wooden galley, dark oak planks, the ocean lies on the left, the ship stands on the right; a stormy grey sky above"), "The deck of a massive wooden galley, dark oak planks, the ocean lies on the left; a stormy grey sky above");
   for (const d of ["The deck of a wooden galley, the enemy ship stands on the right", "The deck of a steel trawler, the small lifeboat hangs on the left, the wheelhouse stands on the right", "Interior of a small workshop, the wooden workbench stands on the right", "A quiet village square, the village inn stands on the right", "A wooden workshop beside the sea, the workshop stands on the right", "Interior of a hospital corridor, the opposite corridor lies on the left", "Interior of a modest stone forge, the glowing forge stands on the right"]) assert.equal(yaz(d), d);
+});
+
+test("yönetmen notu (Micro detail:, marking the end of the scene, highlighting his resolve) resme gitmez, görünen ayrıntı kalır", () => {
+  const n = (x) => m(notsuz(film(x)));
+  assert.equal(n("Micro detail: a single drop of water rolls down the eagle's wing. The camera holds."), "A single drop of water rolls down the eagle's wing. The camera holds.");
+  assert.equal(n("She sits on the bench, marking the end of the scene."), "She sits on the bench.");
+  assert.equal(n("Light catches the edge of his scar, highlighting his resolve."), "Light catches the edge of his scar.");
+  assert.equal(n("The camera pushes in tightly on the card, emphasizing the transformation."), "The camera pushes in tightly on the card.");
+  for (const x of ["The sky glows faintly with a silver rim, highlighting the eagle's feathers.", "He signals the end of the race with a red flag.", "She walks to the board, marking the end of the line with chalk.", "He pulls the lever, closing the scene door behind him.", "The sign reads: closed."]) assert.equal(n(x), x);
 });

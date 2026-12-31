@@ -18,6 +18,14 @@ const DUSUNURKEN = /^(he|she|it|they)\b[^.!?]*,\s*(?:(?:while|still)\s+)?((?!(?:
 // "The water laps at his boots, cold and relentless, urging him to act quickly": yalnız suyun kendisi görünür.
 const YORUM = /,\s*(?:and\s+)?(?:urging|driving|telling|forcing|reminding|compelling|spurring|warning)\s+(?:him|her|them|it)\b[^.;]*|,\s*(?:(?!from\b)\w+\s+and\s+)?(?:relentless|merciless|unforgiving|unstoppable)(?=[,.;]|$)|,\s*(?:but|and|yet)\s+(?:his|her|their)\s+(?:attention|focus|mind|thoughts?|resolve|determination|hopes?|will|instincts?|courage)\s+[a-z]+[^.;]*|\s+(?:despite|against)\s+the\s+(?:roaring|deafening|silent)\s+[\w-]+(?=[,.;]|$)/giu;
 const HISSI = /^(?:he|she|they)\s+(?:feels?|senses?)\s+[^,;]*?,\s*(?:and|while|as)\s+(?=\S)/iu;
+// Yönetmen notu resme çizilmez: "Micro detail: a drop of water rolls down", ", marking the end of the scene", ", highlighting his resolve" (31 Aralık, gerçek paketler).
+const FILM_NOTU = /^(?:(?:micro|key|fine|extra|small)[- ]?details?|details?|lighting|atmosphere|mood|action|visuals?)\s?:\s+(?=\S)/iu;
+const FILM_SONU = /,\s*(?:and\s+)?(?:(?:marking|signall?ing|ending|closing|concluding)\s+the\s+(?:end|close|start|beginning|climax|scene|shot|film|story|sequence)(?:\s+of\s+(?:the|this)\s+(?:scene|shot|film|video|story|sequence|journey))?|(?:emphasi[sz]ing|underlining|underscoring|symboli[sz]ing|highlighting)\s+(?:the|his|her|its|their)\s+(?:[a-z]+\s+){0,2}(?:change|resolve|determination|tension|danger|urgency|transformation|struggle|courage|bravery|importance|contrast|moment|drama|hope|fear|loneliness|height\s+and\s+the\s+speed\s+of\s+(?:his|her|its|their)\s+[a-z]+))(?=[,.;]|$)/giu;
+export const notsuz = (p) =>
+  !dolu(p) ? p : her(p, (m) => cumleler(m).map((x) => {
+    const y = x.replace(FILM_NOTU, "").replace(FILM_SONU, "");
+    return y === x || y.split(/\s+/).length < 3 ? x : buyuk(y).replace(/([^.!?])$/, "$1.");
+  }).join(" "));
 export const dusuncesiz = (p) =>
   !dolu(p) ? p : her(p, (m) => {
     const c = cumleler(m).map((x) => (KAMERALI.test(x) ? x : buyuk(x.replace(HISSI, "").replace(YORUM, "").replace(/([^.!?])$/, "$1."))));
@@ -320,7 +328,7 @@ export const ustUcuElde = (p) => {
     return y;
   });
 };
-export const ANLASILIR = [dusuncesiz, sessiz, kayipEsya, olcusuz, sadeEsya, yerindekiAski, kayissiz, dogruKat, suSeviyesi, kucaktaki, ulasilanEl, aletiElinde, tavanYukarida, kendiYani, vurulanKarede, yerdekineSarilan, boslukAdi, ustUcuElde];
+export const ANLASILIR = [notsuz, dusuncesiz, sessiz, kayipEsya, olcusuz, sadeEsya, yerindekiAski, kayissiz, dogruKat, suSeviyesi, kucaktaki, ulasilanEl, aletiElinde, tavanYukarida, kendiYani, vurulanKarede, yerdekineSarilan, boslukAdi, ustUcuElde];
 
 // "Zaman daralıyor ve" diye biten söz, altyazıda ve seste yarım kalır. Üç noktayla bilerek kesilen söz durur.
 const ASILI = /[,\s]+(?:ve|veya|ya da|fakat|çünkü|ama)\s*(?:\.(?!\.)|!|$)/iu;
@@ -427,4 +435,4 @@ export const adsizYavru = (konu, sahneler) => {
   const kucuk = (x) => String(x || "").toLocaleLowerCase("tr"), hepsi = (sahneler || []).flatMap((x) => [x?.olay, x?.seslendirme]).map((x) => String(x || ""));
   return YAVRUSU_BELLI.test([konu, ...hepsi].map(kucuk).join(" ")) ? "" : hepsi.find((x) => BIR_YAVRU.test(kucuk(x))) || "";
 };
-export const ANLASILIR_KURALLARI = [DOST_OLUR, DOSTA_VURMA, ICI, GUVERTE, String(kendiYaniKalibi), HAVASIZ_TR, HAVALI_YER, BASLIK_ACAR, String(havasizdaAcar), BOSLUK, BOSLUK_YERI, KUYULU, YAR, IPLIK, SARKILAN, ASAGIDA, YUKARI_CIKMIS, KAPALI_YER, String(boslukAdi), String(ustUcuElde), TUTAR, YAVRU_TR, BIR_YAVRU, YAVRUSU_BELLI, String(adsizYavru), YERDEKI_CANLI, String(YERI_BELLI), String(yeriDegisen), SARILAN_HAYVAN, IKISINE, TEKINE, HAYVAN_SONU, KUCUK_KISI, COKTU, KURTARIR, TEHLIKE_ICI, KURTULAN, CIKIYOR, String(kurtarilmayan), ...ANLASILIR.map(String), KAYIP_ESYA, RENK_SOZU, String(renksiz), DUSUNCE, DUSUNURKEN, YORUM, HISSI, BASKIN, DERINLIK.join(), SIG, SIG_ZEMIN, SUYU_YANDA, BASAN_YER, KURUDA, CIKAR, KATLAR.join(), USTUNDE_KISI, RESIMLI_ESYA, RENK, OLCU_SOZU, RAKAM_BOY, SES_PARCASI, SES_CIKARAN, TAKILAN, UZANAN_EL, KUCUK, YETISKINI_CEKER, KUCAKTA, COCUK_ADI, KAYIS, ASILAN, ALET, ISLAK_BAS, VURUR, HEDEF, SAVRULAN, ALETSIZ, TAVAN_YANDA, HAVUZ, ASILI, String(sozuBitir), SU_TR, SET_CEKER, NEHIRDE, EVDE, KENDI_MAHSUR, BASKASI_MAHSUR, SUYA_BATAN, ACIKTA_MAHSUR, ORTULU, YIKINTI, MAHSUR_TR, String(anlasilirSatiri), ASAGI_CEKER, SUDA_GUVENLI, String(tersineKurtaran)].map(String);
+export const ANLASILIR_KURALLARI = [FILM_NOTU, FILM_SONU, DOST_OLUR, DOSTA_VURMA, ICI, GUVERTE, String(kendiYaniKalibi), HAVASIZ_TR, HAVALI_YER, BASLIK_ACAR, String(havasizdaAcar), BOSLUK, BOSLUK_YERI, KUYULU, YAR, IPLIK, SARKILAN, ASAGIDA, YUKARI_CIKMIS, KAPALI_YER, String(boslukAdi), String(ustUcuElde), TUTAR, YAVRU_TR, BIR_YAVRU, YAVRUSU_BELLI, String(adsizYavru), YERDEKI_CANLI, String(YERI_BELLI), String(yeriDegisen), SARILAN_HAYVAN, IKISINE, TEKINE, HAYVAN_SONU, KUCUK_KISI, COKTU, KURTARIR, TEHLIKE_ICI, KURTULAN, CIKIYOR, String(kurtarilmayan), ...ANLASILIR.map(String), KAYIP_ESYA, RENK_SOZU, String(renksiz), DUSUNCE, DUSUNURKEN, YORUM, HISSI, BASKIN, DERINLIK.join(), SIG, SIG_ZEMIN, SUYU_YANDA, BASAN_YER, KURUDA, CIKAR, KATLAR.join(), USTUNDE_KISI, RESIMLI_ESYA, RENK, OLCU_SOZU, RAKAM_BOY, SES_PARCASI, SES_CIKARAN, TAKILAN, UZANAN_EL, KUCUK, YETISKINI_CEKER, KUCAKTA, COCUK_ADI, KAYIS, ASILAN, ALET, ISLAK_BAS, VURUR, HEDEF, SAVRULAN, ALETSIZ, TAVAN_YANDA, HAVUZ, ASILI, String(sozuBitir), SU_TR, SET_CEKER, NEHIRDE, EVDE, KENDI_MAHSUR, BASKASI_MAHSUR, SUYA_BATAN, ACIKTA_MAHSUR, ORTULU, YIKINTI, MAHSUR_TR, String(anlasilirSatiri), ASAGI_CEKER, SUDA_GUVENLI, String(tersineKurtaran)].map(String);
