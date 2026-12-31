@@ -4227,7 +4227,7 @@ function hikayeIstegi(konu, stil, ayar, gecmis = [], ders = "") {
     '"baslik_adaylari": üç ayrı açıdan (soru, karşıtlık, şaşırtan ayrıntı) üç kısa Türkçe başlık.\n' +
     '"baslik": adayların en güçlüsü; 30-60 karakter, en önemli sözcük başta, tamamlanmış ve doğal Türkçe; videodaki kişi ya da eşyayla tuhaf olanı söyler, işi düz anlatmaz ("... örüyor"), sonucu söylemez; hashtag, tamamı büyük harf, videoda olmayan vaat ve boş övgü (gizemli, inanılmaz, sırrı, büyük) yok.\n' +
     '"kapak": kapağa yazılacak 2-4 kelime (en çok 28 harf); videodaki nesneyle soru ya da uyarı ("İPE DOKUNMA!"), sonu ele vermesin; "sır", "gizem" yok.\n' +
-    '"aciklama": 2-3 tam cümlelik Türkçe açıklama; ilk cümle tek başına merak ettirsin ve aranacak anahtar sözcüğü içersin, sonunda izleyicinin kendinden cevap vereceği belirli bir soru olsun; sonu ele verme; hashtag yok.\n' +
+    '"aciklama": 2-3 tam cümlelik Türkçe açıklama; ilk cümle merak ettirir ve aranacak sözcüğü içerir, yalnız son cümle izleyicinin kendinden cevap vereceği belirli bir sorudur; sonu ele verme; hashtag yok.\n' +
     '"hashtagler": 5 hashtag (dizi): 2 geniş kitleli, 3 konuya özel.\n' +
     '"ilk_yorum": kanalın sabit yorumu: bu videodaki bir eşyayı ya da anı soran 1-2 samimi cümle; "Bazen en ...", "siz olsanız", "abone olun" yok.'
   );
