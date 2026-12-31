@@ -111,7 +111,7 @@ def test_yere_uyan_ses(yer, beklenen):
     "Thundering horses", "Hooves thunder past", "Rain has just stopped, puddles on the street", "The storm has passed", "A storm is approaching on the horizon",
     "Distant thunder", "Storm clouds gather", "A space station above a stormy planet", "The storm chaser's garage", "Lightning crackles around her fingers",
     "A village by a frozen river", "An aquarium with coral reef decorations", "A deep-sea lab",
-    "Coast Guard headquarters", "An abandoned highway", "A frozen sea", "An air traffic control tower",
+    "Coast Guard headquarters", "An abandoned highway", "An air traffic control tower",
     "An empty restaurant after closing time", "An abandoned train car", "A deserted market square", "A quiet café at dawn", "A crowd of stars above him", "A crowd of tall pines",
     "The stock market chart on a wall", "A toy train on the carpet", "A gold bar on the table", "A chocolate bar", "A bar of light on the floor", "He trains in a gym",
     "A train station entrance", "A silent crowd watches", "A phone with a progress bar", "A steam train in a field", "He pulls the bar out of the window", "He lifts the bar over his head", "The eagle crowds the nest", "Two boys crowd around a phone",
@@ -165,7 +165,7 @@ def test_camdan_suzulen_su_dere_degildir():
 
 
 def test_acik_havada_gok_gurlemez():
-    assert adlar("An abandoned sky-city, midday with bright sun, clear sky", "Its wings beat with distant thunder") == []
+    assert adlar("An abandoned sky-city, midday with bright sun, clear sky", "Its wings beat with distant thunder") == ["ruzgar"]
 
 
 def test_iceride_hava_boguk_ve_kisik_magara_net():
@@ -450,6 +450,37 @@ def test_su_basmis_odada_su_sonraki_sahnede_susmaz():
     for biter in ("The water has drained and he sits down.", "The next morning he sweeps the floor.", "He climbs out through the roof window."):
         assert _film(sel, (oda, biter))[1] == [], biter
     assert _film(sel, ("Elsewhere, in a quiet kitchen with a wooden table.", "He sits down."))[1] == []
+
+
+@pytest.mark.parametrize("yer,eylem,ses", [
+    # "slow orbit" kameranın dönmesidir: tek sahnede yağmur, şelale ya da deniz altı sesi kesiliyordu
+    ("An attic apartment on a rainy evening", "They look out at the rain. Medium shot, slow orbit.", ["yagmur"]), ("A sandy seabed with a sunken ship", "A shark glides past. Wide shot, slow orbit.", ["sualti"]),
+    ("A rainy street", "The camera orbits around the man.", ["yagmur"]), ("A rainy street", "A sweeping orbit shot circles him.", ["yagmur"]),
+    ("A ship in low earth orbit, rain of sparks", "", []), ("A rainy dome", "An orbital station turns overhead.", []), ("A rainy world", "The probe orbits the red planet.", []),
+    # Boş olan şapkadır, pazar değil
+    ("A crowded night market street", "He looks into the empty top hat.", ["kalabalik"]), ("A market street, empty and closed", "", []),
+    ("A flat plain of sea ice", "It shuffles against the wind.", ["ruzgar"]), ("A flat plain of sea ice", "The penguin pushes into the crowd of its huddle.", ["ruzgar"]),
+    ("A town square", "The crowd cheers as a flock of birds rises.", ["kalabalik"]), ("A frozen sea in Alaska, blowing snow", "The dog leads the team.", ["ruzgar"]), ("A frozen sea", "", ["ruzgar"]),
+    ("The open English Channel, cold grey waves", "She swims.", ["dalga"]), ("A white studio", "Her hair falls in dark waves over her shoulders.", []), ("An abandoned sky-city of rusted towers", "", ["ruzgar"]),
+    ("A small railway station in the eighteen-nineties", "The dog waits on the platform.", []),
+])
+def test_tek_sahnede_kesilen_ya_da_yanlis_calan_ses(yer, eylem, ses):
+    assert adlar(yer, eylem) == ses
+
+
+def test_ayni_acik_yerde_ses_sahneden_sahneye_degismez():
+    bahce, orman, cati = "A quiet village garden with a low wall.", "A snowy pine forest at dusk.", "A flat rooftop of a high-rise in a futuristic city."
+    assert _film((bahce, "She rides a bicycle."), (bahce, "She walks as the grass moves in the wind."), (bahce, "She sits down.")) == [["kus"]] * 3
+    assert _film((bahce, "She rides a bicycle."), (bahce, "A howling wind bends the trees."))[1] == ["ruzgar"]      # sert rüzgâr kuşu bastırır
+    assert _film((orman, "The fox trots through the snow."), (orman, "The fox turns into the wind."), (orman, "The fox lies down.")) == [["ruzgar"]] * 3
+    assert _film((cati, "Her scarf whips in the wind."), (cati, "She presses the button.")) == [["ruzgar"]] * 2
+    assert _film((orman, "The fox turns into the wind."), ("Inside a warm wooden cabin.", "The fox sleeps."))[1] == []
+    assert _film((orman, "The fox turns into the wind."), (orman, "The air is calm, no wind, the fox lies down."))[1] == []
+
+
+def test_yazarin_kesintisiz_tiresi_ve_egik_kesmesi_okunur():
+    p = [f"{HERO} Interior of a cramped attic room. He {x}. {STIL}" for x in ("stands waist\u2011deep in black water", "looks up")]
+    assert [a for a, _, _ in o.plan(p)[0]] == ["su"]
 
 
 def test_odadaki_ocak_sonraki_sahnede_susmaz():
