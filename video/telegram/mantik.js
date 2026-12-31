@@ -175,6 +175,17 @@ export function verilenParca(p) {
     sahneler: p.sahneler.map((x, i) => (i >= ilk || !metin[i] || new RegExp(`\\b${son}\\b`, "i").test(metin[i]) ? x : { ...x, prompt: metin[i].replace(/(?<=[.!?])\s+|$/, (b) => ` ${cumle}${b}`) })),
   };
 }
+// "Eyes fixed on the tiny creature": filmin yavru kedisidir ama adıyla anılmadığı için tarifi o sahneye yazılmaz, her karede başka hayvan çizilir.
+// Filmde tek yan hayvan varsa ve sahne onu hiç anmıyorsa adı yazılır; devin, yılanın "giant creature" sözüne dokunulmaz.
+const YAN_HAYVAN = "dog|puppy|cat|kitten|horse|foal|bird|goat|lamb|calf|rabbit|wolf|fox|cub|deer|fawn|sheep|donkey|owl|crow|dove|pigeon|seagull|hedgehog|turtle|tortoise";
+const ADSIZ_HAYVAN = /\b(the)\s+((?:tiny|little|small|frightened|trembling|shivering|poor|young|soaked|wet|injured|wounded|helpless)\s+)+(?:creature|animal)\b/gi;
+export function hayvaninAdi(p) {
+  if (!Array.isArray(p?.sahneler)) return p;
+  const adlar = [p.ikinci, p.ucuncu].map((k) => String(k?.ad || "").trim().replace(/^(?:the|an?|his|her)\s+/i, "")).filter((x) => new RegExp(`\\b(?:${YAN_HAYVAN})$`, "i").test(x));
+  if (adlar.length !== 1 || new RegExp(`\\b(?:${YAN_HAYVAN})\\b`, "i").test(String(p.karakter || "").split(",")[0])) return p;
+  const son = new RegExp(`\\b${adlar[0].split(/\s+/).at(-1)}\\b`, "i");
+  return { ...p, sahneler: p.sahneler.map((x) => (typeof x?.prompt === "string" && !son.test(x.prompt) ? { ...x, prompt: x.prompt.replace(ADSIZ_HAYVAN, `$1 ${adlar[0]}`) } : x)) };
+}
 // Yazar tarz satırını her prompt'un sonuna kopyalayınca aynı cümle iki kez gidiyor, sahnenin payından 160 harf yiyordu.
 export function tarzKopyasiz(p, gorsel) {
   const bas = String(gorsel || "").split(",")[0].trim().toLowerCase();
@@ -251,4 +262,4 @@ const KISI_KOKLERI = ["iki(?=\\s)", "üç(?=\\s)", "köpe[kğ]", "kedi", "kurt(?
 /** Eski cümlede olup yenisinde olmayan ilk kişi ya da sayı; hepsi duruyorsa "". */
 export const kisisiDusen = (eski, yeni) => KISI_KOKLERI.map((r) => kucuk(eski).match(r)?.[0]).find((x, i) => x && !KISI_KOKLERI[i].test(kucuk(yeni))) || "";
 
-export const MANTIK_KURALLARI = [kimyasalli, ZEHIR, KATILAN, YENEN, KATAR, ONLEYEN, kirilanEsya, JSON.stringify(KIRAR.map(String)), ONARIR, BOZUK, PARCA, BASKASI, geriGelen, parcaPlani, RENK, MALZEME, KIRILMAZ, sorulupGorunmeyen, JSON.stringify(ISLER), MECAZ, ATAR, sonukLamba, SONUK, yananLamba, YAKAR, kamerasiz, KAMERALI, ipliksiz, DIKIS_IPLIGI, hayvanEsyasi, HAYVANIN, HAYVAN_ESYASI, hayvanKadraji, YERDEKI, YUKARIDA, ALCALDI, BEL_USTU, bacakKadraji, tarzKopyasiz, verilenParca, PARCA_ADI, USTU, BAGLI, KULLANIR, yonsuzDuran, DURAN_YON, BACAK_ISI, BINEN, SUDA, guvertede, TEKNELI, TEKNE, GUVERTE, takiliCark, TAKILI, DONEN, yanindaOlan, UZAKTAKI, YAN_CANLILAR, CIFT_OLAY, YAN_INSAN, kisisiDusen].map(String);
+export const MANTIK_KURALLARI = [kimyasalli, ZEHIR, KATILAN, YENEN, KATAR, ONLEYEN, kirilanEsya, JSON.stringify(KIRAR.map(String)), ONARIR, BOZUK, PARCA, BASKASI, geriGelen, parcaPlani, RENK, MALZEME, KIRILMAZ, sorulupGorunmeyen, JSON.stringify(ISLER), MECAZ, ATAR, sonukLamba, SONUK, yananLamba, YAKAR, kamerasiz, KAMERALI, ipliksiz, DIKIS_IPLIGI, hayvanEsyasi, HAYVANIN, HAYVAN_ESYASI, hayvanKadraji, YERDEKI, YUKARIDA, ALCALDI, BEL_USTU, bacakKadraji, tarzKopyasiz, verilenParca, hayvaninAdi, YAN_HAYVAN, ADSIZ_HAYVAN, PARCA_ADI, USTU, BAGLI, KULLANIR, yonsuzDuran, DURAN_YON, BACAK_ISI, BINEN, SUDA, guvertede, TEKNELI, TEKNE, GUVERTE, takiliCark, TAKILI, DONEN, yanindaOlan, UZAKTAKI, YAN_CANLILAR, CIFT_OLAY, YAN_INSAN, kisisiDusen].map(String);

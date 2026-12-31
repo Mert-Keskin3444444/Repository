@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
-import { bacakKadraji, geriGelen, guvertede, hayvanEsyasi, hayvanKadraji, ipliksiz, kamerasiz, kimyasalli, kirilanEsya, kisisiDusen, parcaPlani, sonukLamba, sorulupGorunmeyen, takiliCark, tarzKopyasiz, verilenParca, yananLamba, yanindaOlan, yonsuzDuran } from "../video/telegram/mantik.js";
+import { bacakKadraji, geriGelen, guvertede, hayvanEsyasi, hayvanKadraji, hayvaninAdi, ipliksiz, kamerasiz, kimyasalli, kirilanEsya, kisisiDusen, parcaPlani, sonukLamba, sorulupGorunmeyen, takiliCark, tarzKopyasiz, verilenParca, yananLamba, yanindaOlan, yonsuzDuran } from "../video/telegram/mantik.js";
 
 const KAYNAK = new URL("../video/telegram/cloudflare_worker.js", import.meta.url);
 const kopya = join(tmpdir(), `mantik_worker_${process.pid}.mjs`);
@@ -389,4 +389,11 @@ test("kuzuya bağlanan atkı kahramanın boynunda ikinci kez çizilmez: tariften
     film("She ties the violet scarf to the branch.", undefined, KIZ.replace(" wrapped loosely around her neck", "")),
     film("She hauls the rope upward.", undefined, KIZ, "the rope"),
   ]) assert.deepEqual(verilenParca(p), p);
+});
+
+test("adıyla anılmayan yavru kedi adını alır; adı geçen sahne, iki hayvanlı film ve dev yaratık kalır", () => {
+  const KEDI = { ad: "the cat", tarif: "a tiny soaked ginger kitten" };
+  const film = (prompt, ek = {}) => hayvaninAdi({ karakter: "A woman in her late 70s, petite and frail", ikinci: null, ucuncu: KEDI, sahneler: [{ prompt }], ...ek }).sahneler[0].prompt;
+  assert.equal(film("She sews the button, eyes fixed on the tiny creature."), "She sews the button, eyes fixed on the cat.");
+  for (const [x, ek] of [["The cat blinks. She holds the tiny creature.", {}], ["The giant creature rises.", {}], ["She lifts the tiny creature.", { ikinci: { ad: "the dog", tarif: "a brown dog" } }], ["He lifts the small creature.", { karakter: "A stray dog, brown fur" }]]) assert.equal(film(x, ek), x);
 });
