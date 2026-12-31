@@ -4,6 +4,7 @@
  * Satır: [konuda geçmesi gereken sözler], doğru cevap, cevabın karede nasıl göründüğü. Cevaplar yerleşik ders kitabı bilgisidir; kesin bilinmeyen "kesin bilinmiyor" diye yazılır.
  */
 import { tamSoz } from "./yontem.js";
+import { deyimler } from "./deyim.js";
 
 const SORU = "neden|niye|niçin|nasıl|nedir|sebebi|nedeni|m[ıiuü]|ne\\s+olur";
 const CEVAPLAR = [
@@ -218,7 +219,8 @@ export const soruBilgisi = (konu) => {
   return x || (GENIS.test(k) || SIFAT.test(k) ? { cevap: "", goster: "", yapilis: YAPILIR.test(k) } : null);
 };
 /** Bu soruyu film cevaplar mı: Mert sonu ya da olayları kendi yazdıysa onun hikâyesi geçerlidir. */
-export const soruFilmi = (konu, emir) => (emir && (emir.son || emir.olaylar?.length > 1) ? null : soruBilgisi(konu));
+// "Timsah gözyaşları nedir": gözyaşının değil deyimin anlamı sorulur; anlamını yaşatan bir hikâye olur.
+export const soruFilmi = (konu, emir) => (emir && (emir.son || emir.olaylar?.length > 1) || deyimler(konu).length ? null : soruBilgisi(konu));
 // Doğa belgeselinde deney yapan çocuk olmaz.
 const INSANLI = tamSoz("çocu[kğ]\\p{L}*|kişi\\p{L}*|usta\\p{L}*|el|eli|elini|eldiven\\p{L}*|parma[kğ]\\p{L}*|bardak\\p{L}*|işçi\\p{L}*|avuç\\p{L}*|kucakta");
 /** Yalnız soruyu yazdıysa iş emri çıkarılmaz: özetleyen model "gökyüzü neden mavi"yi başka sözle yazınca soru tanınmıyordu. Yanında isteği varsa ("çizgi film olsun") emir kalır. */
@@ -252,4 +254,4 @@ export const basligiUydur = (baslik, sozler) => {
   return /(?<!\p{L})nasıl(?!\p{L})[^?]*\?$/u.test(b) && !s.some((x) => /(?<!\p{L})(?:nasıl|yöntem\p{L}*|böylece|sayesinde)(?!\p{L})/u.test(x)) && s.some((x) => /(?<!\p{L})(?:neden|niye|niçin)(?!\p{L})/u.test(x)) && /(?<!\p{L})(?:için(?:di|miş)?|çünkü)(?!\p{L})/u.test(son) ? b.replace(/(?<!\p{L})nasıl(?!\p{L})/u, "neden") : b;
 };
 /** Kod izi için. */
-export const SORU_IZI = [String(soruBasligi), String(basligiUydur), JSON.stringify(CEVAPLAR), JSON.stringify(ENLER), SORU, String(DUYGU), String(TEHLIKELI), String(KISI), String(GENIS), String(OLAN), String(SUREN), String(SIRALAMA), String(SIFAT), String(BITEN), String(YAPILIR), String(duz), String(soruBilgisi), String(soruFilmi), String(yalnizSoru), String(INSANLI), String(soruHakemi), String(soruBasamak), String(soruSatiri), String(soruGorunumu), SORU_FINALI, SORU_SONU].join();
+export const SORU_IZI = [String(soruFilmi), String(soruBasligi), String(basligiUydur), JSON.stringify(CEVAPLAR), JSON.stringify(ENLER), SORU, String(DUYGU), String(TEHLIKELI), String(KISI), String(GENIS), String(OLAN), String(SUREN), String(SIRALAMA), String(SIFAT), String(BITEN), String(YAPILIR), String(duz), String(soruBilgisi), String(soruFilmi), String(yalnizSoru), String(INSANLI), String(soruHakemi), String(soruBasamak), String(soruSatiri), String(soruGorunumu), SORU_FINALI, SORU_SONU].join();

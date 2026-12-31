@@ -1,3 +1,4 @@
+import { soruFilmi } from "../video/telegram/soru.js";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { pathToFileURL } from "node:url";
@@ -16,6 +17,10 @@ test("deyim anlamıyla anlatılır, hayvanı ve eşyası konu sayılmaz", () => 
     ["Günah keçisi ilan edilen çırak", /suçlanan/], ["Damlaya damlaya göl olur", /birikim/], ["Terzi kendi söküğünü dikemez", /kendine/], ["Kabak yine onun başına patladı", /suç/], ["Atı alan Üsküdar'ı geçti", /fırsat/], ["Ailenin kara koyunu eve dönüyor", /ayrı düşen/], ["Akrep burcu falcı", /burcu/], ["İki gözü iki çeşme gelin", /ağlayan/]]) assert.match(anlam(konu), a, konu);
   // Gerçek anlamıyla söylenen söz deyim değildir.
   for (const x of ["Gözünden yaş düşen kız", "Ateş püsküren ejderha", "Damdan düşen çocuk", "Kutup buzları eriyor", "Kulağı küpeli korsan", "Sahile vuran balık", "Kanadı kırılan kuş", "Çekirdekten yetişen avokado ağacı", "Göz boyası süren kız", "Kimsede diş bile kalmadı", "Beyaz yakalı gömlek giyen garson", "Yer yarıldı, araba çukura düştü", "Timsahlar gölde yüzüyor", "Yılan yumurtadan çıkıyor", "Eli uzunca bir adam", "Kurt sürüsü köye iniyor"]) assert.deepEqual(deyimler(x), [], x);
+  // Denetimin karşı örnekleri (960): aynı söz, gerçek iş.
+  for (const x of ["Yavru ejderha ateş püskürmeyi öğrenir", "Ateş püsküren küçük ejderha", "Ejderha köye ateş püskürür", "Ateş püsküren robot", "Ateş püskürten cambaz", "Sirkte ateş püsküren adam", "At gözlüğü takan fayton atı", "Atlara neden at gözlüğü takılır?", "Bülbül gibi öten oyuncak kuş", "Tilki gibi giyinen çocuk", "Kaplumbağa gibi kabuğu olan robot", "Beyaz yakalı siyah önlüklü öğrenci", "Mavi yakalı köpek", "Balıkçı sazan gibi atlayan balığı yakalar",
+    "Kuzu gibi meleyen çocuk", "Tüyleri diken diken olan kedi", "Aslan payını sırtlana kaptırıyor", "Burnu havada koklayan köpek", "Yerin dibine giren madenci", "Kolu kanadı kırılan martı"]) assert.deepEqual(deyimler(x), [], x);
+  for (const x of ["Ateş püsküren müdür", "At gözlüğü takan patron", "Tilki gibi kurnaz tüccar", "Mavi yakalı işçi grevde", "Beyaz yakalı bir çalışan köye dönüyor", "Kaplumbağa gibi yavaş garson", "Yerin dibine giren damat", "Bülbül gibi konuşan hırsız"]) assert.equal(deyimler(x).length, 1, x);
   assert.equal(deyimsiz("Timsah gözyaşları döken politikacı").trim(), "döken politikacı");
   assert.equal(deyimsiz("Yaşlı balıkçı ağını çeker"), "Yaşlı balıkçı ağını çeker");
   for (const x of ["Timsah gözyaşları döken politikacı", "Akrep burcu falcı", "Ailenin kara koyunu eve dönüyor", "Bir taşla iki kuş vuran esnaf", "Kurt gibi acıkan çocuk"]) assert.equal(hayvanSatiri(x), "", x);
@@ -28,6 +33,10 @@ test("iki yazar da deyimin anlamını alır; deyimsiz konuda istek uzamaz", () =
   const konu = "Timsah gözyaşları döken politikacı", hikaye = { kurgu: { kahraman: "Politikacı" }, sahneler: Array(3).fill({ olay: "Politikacı mendille gözünü siler.", seslendirme: "Gözünde tek damla yaş yoktu!" }) };
   assert.match(hikayeIstegi(konu, TARZLAR.duygu, { sahne: 3 }, [], ""), /"Timsah gözyaşları" kalıp sözdür, anlamı: üzülmediği hâlde yalandan ağlamak/);
   assert.match(goruntuIstegi(konu, hikaye, TARZLAR.duygu, { sahne: 3 }), /"Timsah gözyaşları" kalıp sözdür \(üzülmediği hâlde yalandan ağlamak\): sözün kendi hayvanı/);
+  // Bilgi sorusunda sözün kendisi sorulur, görüntü yazarına da deyim satırı gitmez.
+  assert.doesNotMatch(goruntuIstegi("Atlara neden at gözlüğü takılır?", hikaye, TARZLAR.duygu, { sahne: 3 }), /sözün kendi hayvanı/);
+  // Deyimin anlamı soruluyorsa cevap deyimin anlamıdır ("Gözyaşı gözü yıkar" değil).
+  assert.equal(soruFilmi("Timsah gözyaşları nedir", null), null); assert.ok(soruFilmi("Gözyaşı neden tuzlu", null));
   assert.equal(deyimSatiri("Yaşlı balıkçı ağını çeker") + deyimGoruntu("Yaşlı balıkçı ağını çeker"), "");
   assert.ok(deyimSatiri("Dut yemiş bülbül gibi susan, iki gözü iki çeşme, burnu havada gelin").length < 620);
   assert.equal(kansizTer({ sahneler: [{ olay: "Adam düğümleri kan ter içinde çözer.", seslendirme: "Kan ter içinde kaldı!" }, { olay: "Kan ter içinde koşar." }] }).sahneler.map((x) => x.olay + (x.seslendirme || "")).join("|"), "Adam düğümleri ter içinde çözer.Kan ter içinde kaldı!|Ter içinde koşar.");
