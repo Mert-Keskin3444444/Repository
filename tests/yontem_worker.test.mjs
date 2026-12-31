@@ -39,10 +39,22 @@ test("denemenin duygu ve tarih şartlarındaki işlerin hepsi tanınır; üzüm 
   ]) assert.equal(yontemBilgisi(x), "", x);
 });
 
+test("elle yazılan en olağan kısa konuların işi tanınır, benzer sözlü konular tanınmaz", () => {
+  for (const [konu, iz] of [
+    ["iki adam dövüşüyor", /kol boyu mesafe/], ["İki güreşçi meydanda güreşiyor", /tek bir tutuş/], ["deprem oluyor", /masanın altına/], ["aslan ceylanı kovalıyor", /^Avcı önce/], ["dinozor çocuğu kovalıyor", /^Kaçan önde/], ["Araba uçurumun kenarında kovalanır", /^Araba her sahnede/],
+    ["kırmızı araba yağmurda drift atıyor polis kovalıyor", /^Araba her sahnede/], ["dev dalga şehre çarpıyor", /su kıyıdan geri çekilir/], ["yanardağ patlıyor", /Lav ağır akar/], ["çift yağmurda dans ediyor", /yavaşça döner/], ["çocuk son dakikada gol atıyor", /Tek top/],
+    ["bebek ilk adımını atıyor", /bir yaşındadır/], ["pilot fırtınada uçağı indiriyor", /arka tekerlekler/], ["genç kız son treni yakalıyor", /raydan ayrılmaz/], ["süper kahraman uçuyor", /kostümü özgündür/], ["çocuk pastadaki mumları üflüyor", /dik saplıdır/], ["çocuklar kardan adam yapıyor", /kar topudur/],
+  ]) assert.match(yontemBilgisi(konu), iz, konu);
+  for (const konu of [
+    "iki kardeş kavga edip barışır", "horoz dövüşünü ayıran çocuk", "kedi ile köpek kavga ediyor", "depremden sonra enkazda köpek arar", "lavanta tarlasında bir kız", "kurbağa golf sahasında", "at arabası yarışı", "çocuk oyuncak arabasını yarıştırır", "balıkçı dev dalgada kıyıya kürek çeker",
+    "çocuk kâğıttan uçak yapıp pistte uçurur", "emekli boksör torununa çorba pişirir", "fırıncı pastayı vitrine koyar", "kurtarılan tavşan yakalanır",
+  ]) assert.equal(yontemBilgisi(konu), "", konu);
+});
+
 test("aynı eşyanın geçtiği başka işe yöntem yazılmaz", () => {
   for (const x of [
     "Kadın buz tutan merdivenden dikkatle iner", "Adam merdivenle çatıya çıkıp buz sarkıtlarını kırar", "Balıkçı çizmesiyle sandala biner", "Çoban, buz tutan gölde sürünün peşinden koşar", "Oduncu kütükleri arabaya taşır", "Çocuk atın gözlerine bakıp korkusunu yener",
-    "Demir kapılı tekne iskeleye yanaşır", "Tekne açık denizde fırtınaya yakalanır, kaptan kıyıya döner", "Kaptan dümen odasının kapısını açar", "Araba uçurumun kenarında kovalanır", "Uçurtma uçurumdan düşer, çocuk onu yakalar", "Baba salıncağın ipini ağaca bağlar",
+    "Demir kapılı tekne iskeleye yanaşır", "Tekne açık denizde fırtınaya yakalanır, kaptan kıyıya döner", "Kaptan dümen odasının kapısını açar", "Uçurtma uçurumdan düşer, çocuk onu yakalar", "Baba salıncağın ipini ağaca bağlar",
     "Siyah atın yanında yangından kaçar", "Kadın kapıyı omzuyla iterek kapalı tutar", "Adam çantasını kum fırtınasından korur", "Fırıncı sandalyede uyuyakalır", "Tilki avcının ceketini kaçırır", "Kedi halının üstünde uyur", "Eşek saman çuvallarını taşır", "Adam mumyayı alevlerden kurtarır",
     "Yılkı atının kuyruğunu tarar", "Çocuk çukura fidan dikip toprak atar", "Kadın tekneye demir almak için tersaneye gider", "Karanlıkta koyunlar merdivenden iner", "Bir adam atını ağaca bağlar ve ateş yakar", "Küpeştenin kenarında dönen martı", "", undefined, null,
     // Denetimin sekiz konusu
