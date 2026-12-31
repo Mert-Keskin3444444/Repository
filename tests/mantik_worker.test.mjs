@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
-import { bosunaIceri, tekElden, direksiyonda, surusSatiri, yanOzelAdi, finaliKoru, buharsizNefes, elindekiNesne, adiylaAnilan, duzgunTarif, yasliAdam, tekMalzeme, bacakKadraji, dinenHava, ipucuGecKalan, ipucuGorunmeyen, ipucuSatiri, geriGelen, guvertede, hayvanEsyasi, hayvanKadraji, hayvaninAdi, ipliksiz, kamerasiz, kimyasalli, kirilanEsya, kisisiDusen, kisitliKonu, esyaninAdi, devKaldiran, sariliUcan, parcaPlani, sonukLamba, sorulupGorunmeyen, takiliCark, tarzKopyasiz, tekMercek, yatanYer, sayiliCogul, dusmusHali, verilenParca, yananLamba, yanindaOlan, yansiyanIsik, yonsuzDuran } from "../video/telegram/mantik.js";
+import { esyaDurusu, tekHayvanAdi, bosunaIceri, tekElden, direksiyonda, surusSatiri, yanOzelAdi, finaliKoru, buharsizNefes, elindekiNesne, adiylaAnilan, duzgunTarif, yasliAdam, tekMalzeme, bacakKadraji, dinenHava, ipucuGecKalan, ipucuGorunmeyen, ipucuSatiri, geriGelen, guvertede, hayvanEsyasi, hayvanKadraji, hayvaninAdi, ipliksiz, kamerasiz, kimyasalli, kirilanEsya, kisisiDusen, kisitliKonu, esyaninAdi, devKaldiran, sariliUcan, parcaPlani, sonukLamba, sorulupGorunmeyen, takiliCark, tarzKopyasiz, tekMercek, yatanYer, sayiliCogul, dusmusHali, verilenParca, yananLamba, yanindaOlan, yansiyanIsik, yonsuzDuran } from "../video/telegram/mantik.js";
 import { karisikKonu, sartliIsler } from "../video/telegram/konu.js";
 
 const KAYNAK = new URL("../video/telegram/cloudflare_worker.js", import.meta.url);
@@ -860,4 +860,26 @@ test("kuş ve hayvan bedeni kuralları insan kahramana yazılmaz, yanındaki hay
   const yan = istek("Çoban atını kurtarır", "Çoban");
   assert.ok(/Yandaki hayvan kendi bedeniyle yazılır/.test(yan) && !/hayvan ya da yaratıksa/.test(yan));
   assert.match(istek("Kedi aşçı pizza yapar", "Şef kedi Pamuk"), /Kahraman hayvan ya da yaratıksa türünün gerçek anatomisini/);
+});
+
+test("tek köpekli filmde 'lead dog' yazılmaz; sürüde, kızakta ve ikinci köpekte kalır", () => {
+  const f = (prompt, ek = {}) => tekHayvanAdi({ karakter: "A man", dunya: "A frozen lake", ikinci: null, sahneler: [{ prompt, yer: "", ara: "" }], ...ek });
+  const x = f("He hauls the small dog, both arms wrapped around the lead dog.", { ucuncu: { ad: "the lead dog", tarif: "a white dog" } });
+  assert.equal(x.sahneler[0].prompt, "He hauls the small dog, both arms wrapped around the dog.");
+  assert.equal(x.ucuncu.ad, "the dog");
+  for (const y of ["The lead dog pulls the sled.", "The lead dog runs ahead of the pack.", "The lead dog barks at the second dog.", "The lead horse rears, the horses follow."]) assert.equal(f(y).sahneler[0].prompt, y);
+  assert.equal(f("The lead climber pulls the rope.").sahneler[0].prompt, "The lead climber pulls the rope.");
+  assert.equal(tekHayvanAdi(null), null);
+});
+
+test("yer alanına yazılan eşyanın duruşu dünyanın cümlesi olur, sahne başka yer sayılmaz", () => {
+  // 94. deneme: üç sahnenin de yeri "The long metal ladder lies horizontally across the thin ice." idi.
+  const GOL = "The frozen lake lies on the left, the small wooden house stands on the right. The thin ice covers the dark water under a pale grey winter sky", DURUR = "The long metal ladder lies horizontally across the thin ice";
+  const f = (yerler, dunya = GOL) => esyaDurusu({ dunya, sahneler: yerler.map((yer) => ({ yer, prompt: "He crawls." })) });
+  const x = f([`${DURUR}.`, `Elsewhere, ${DURUR.toLowerCase()}`, `${DURUR}.`]);
+  assert.equal(x.dunya, `${GOL}. ${DURUR}.`);
+  assert.deepEqual(x.sahneler.map((y) => y.yer), ["", "", ""]);
+  // Tek sahnedeki duruş, dünyada olmayan zemin ve gerçek yer kalır.
+  for (const y of [["", `${DURUR}.`, ""], ["", "A steep wooden ladder leans against the terracotta tiles.", "A steep wooden ladder leans against the terracotta tiles."], ["", "Inside the narrow stone passage", "Inside the narrow stone passage"], ["Elsewhere, on the far shore of the frozen lake", "Elsewhere, on the far shore of the frozen lake", ""]]) assert.deepEqual(f(y).sahneler.map((z) => z.yer), y);
+  assert.equal(esyaDurusu(undefined), undefined);
 });
