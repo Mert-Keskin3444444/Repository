@@ -190,6 +190,20 @@ export const tavanYukarida = (p) => {
   if (!dolu(p)) return p;
   return { ...her(p, (m) => (m.search(TAVAN_YANDA) >= 0 ? sil(m) : m)), ...(typeof p.dunya === "string" && p.dunya.search(TAVAN_YANDA) >= 0 ? { dunya: sil(p.dunya) } : {}) };
 };
+// "Interior of a rustic seaside workshop ... The workshop stands on the right" (41, 57, 61. denemeler): içinde durulan yer kendi sağında olmaz, model atölyenin içine
+// ikinci bir atölye diker. "The deck of a galley ... the ship stands on the right" (91) da öyle. Başka gemi, komşu ev kalır.
+const ICI = /^(?:the\s+|an?\s+)?interior\s+of\s+(?:the\s+|an?\s+)?((?:(?!(?:with|in|at|under|filled|lit|during|on|near|by|of|where|overlooking|inside)\b)[\w'’-]+\s*)+)/i, GUVERTE = /^(?:the\s+|an?\s+)?(?:[\w-]+\s+){0,4}?deck\s+of\b/i;
+const kendiYaniKalibi = (dunya) => {
+  const ilk = dunya.split(/[,.;]/)[0].trim(), ad = GUVERTE.test(ilk) ? "ship|galley|vessel|boat|ferry|trawler|sailboat|yacht|deck" : ilk.match(ICI)?.[1].trim().split(/\s+/).at(-1).replace(/[^\w-]/g, "");
+  // "Interior of a stone forge ... the glowing forge stands on the right" ocaktır: adı yerin adıyla aynı olan eşya kalır.
+  return ad && !/^(?:forge|bar|stage|altar|booth)$/i.test(ad) ? new RegExp(`(^|[;,.]\\s*)(?:and\\s+)?the\\s+(?:(?!(?:other|second|next|opposite|enemy|distant|neighbou?r\\w*|rescue|small|toy|model|adjacent)\\b)[\\w-]+\\s+){0,2}?(?:${ad})\\s+(?:stands?|lies|sits|rests?|looms|rises|is)\\s+on\\s+the\\s+(?:left|right)(?:\\s+side)?\\s*(?=[,;.]|$)`, "gi") : null;
+};
+export const kendiYani = (p) => {
+  const d = typeof p?.dunya === "string" ? p.dunya : "", kalip = d && kendiYaniKalibi(d);
+  if (!kalip || d.search(kalip) < 0) return p;
+  const y = d.replace(kalip, (_, b) => (b.trim() === "." ? "." : "")).replace(/([.;,])\s*(?=[.;,])/g, "").replace(/^[\s,;.]+/, "").replace(/(^|[.!?]\s+)([a-z])/g, (_, b, h) => b + h.toUpperCase());
+  return y.trim().length > 20 ? { ...p, dunya: y } : p;
+};
 export const vurulanKarede = (p) =>
   !dolu(p) ? p : her(p, (m) => {
     const c = cumleler(m), k = c.findLastIndex((x) => KAMERALI.test(x) && /\bshot\b|\bframing\b/i.test(x));
@@ -306,7 +320,7 @@ export const ustUcuElde = (p) => {
     return y;
   });
 };
-export const ANLASILIR = [dusuncesiz, sessiz, kayipEsya, olcusuz, sadeEsya, yerindekiAski, kayissiz, dogruKat, suSeviyesi, kucaktaki, ulasilanEl, aletiElinde, tavanYukarida, vurulanKarede, yerdekineSarilan, boslukAdi, ustUcuElde];
+export const ANLASILIR = [dusuncesiz, sessiz, kayipEsya, olcusuz, sadeEsya, yerindekiAski, kayissiz, dogruKat, suSeviyesi, kucaktaki, ulasilanEl, aletiElinde, tavanYukarida, kendiYani, vurulanKarede, yerdekineSarilan, boslukAdi, ustUcuElde];
 
 // "Zaman daralıyor ve" diye biten söz, altyazıda ve seste yarım kalır. Üç noktayla bilerek kesilen söz durur.
 const ASILI = /[,\s]+(?:ve|veya|ya da|fakat|çünkü|ama)\s*(?:\.(?!\.)|!|$)/iu;
@@ -413,4 +427,4 @@ export const adsizYavru = (konu, sahneler) => {
   const kucuk = (x) => String(x || "").toLocaleLowerCase("tr"), hepsi = (sahneler || []).flatMap((x) => [x?.olay, x?.seslendirme]).map((x) => String(x || ""));
   return YAVRUSU_BELLI.test([konu, ...hepsi].map(kucuk).join(" ")) ? "" : hepsi.find((x) => BIR_YAVRU.test(kucuk(x))) || "";
 };
-export const ANLASILIR_KURALLARI = [DOST_OLUR, DOSTA_VURMA, HAVASIZ_TR, HAVALI_YER, BASLIK_ACAR, String(havasizdaAcar), BOSLUK, BOSLUK_YERI, KUYULU, YAR, IPLIK, SARKILAN, ASAGIDA, YUKARI_CIKMIS, KAPALI_YER, String(boslukAdi), String(ustUcuElde), TUTAR, YAVRU_TR, BIR_YAVRU, YAVRUSU_BELLI, String(adsizYavru), YERDEKI_CANLI, String(YERI_BELLI), String(yeriDegisen), SARILAN_HAYVAN, IKISINE, TEKINE, HAYVAN_SONU, KUCUK_KISI, COKTU, KURTARIR, TEHLIKE_ICI, KURTULAN, CIKIYOR, String(kurtarilmayan), ...ANLASILIR.map(String), KAYIP_ESYA, RENK_SOZU, String(renksiz), DUSUNCE, DUSUNURKEN, YORUM, HISSI, BASKIN, DERINLIK.join(), SIG, SIG_ZEMIN, SUYU_YANDA, BASAN_YER, KURUDA, CIKAR, KATLAR.join(), USTUNDE_KISI, RESIMLI_ESYA, RENK, OLCU_SOZU, RAKAM_BOY, SES_PARCASI, SES_CIKARAN, TAKILAN, UZANAN_EL, KUCUK, YETISKINI_CEKER, KUCAKTA, COCUK_ADI, KAYIS, ASILAN, ALET, ISLAK_BAS, VURUR, HEDEF, SAVRULAN, ALETSIZ, TAVAN_YANDA, HAVUZ, ASILI, String(sozuBitir), SU_TR, SET_CEKER, NEHIRDE, EVDE, KENDI_MAHSUR, BASKASI_MAHSUR, SUYA_BATAN, ACIKTA_MAHSUR, ORTULU, YIKINTI, MAHSUR_TR, String(anlasilirSatiri), ASAGI_CEKER, SUDA_GUVENLI, String(tersineKurtaran)].map(String);
+export const ANLASILIR_KURALLARI = [DOST_OLUR, DOSTA_VURMA, ICI, GUVERTE, String(kendiYaniKalibi), HAVASIZ_TR, HAVALI_YER, BASLIK_ACAR, String(havasizdaAcar), BOSLUK, BOSLUK_YERI, KUYULU, YAR, IPLIK, SARKILAN, ASAGIDA, YUKARI_CIKMIS, KAPALI_YER, String(boslukAdi), String(ustUcuElde), TUTAR, YAVRU_TR, BIR_YAVRU, YAVRUSU_BELLI, String(adsizYavru), YERDEKI_CANLI, String(YERI_BELLI), String(yeriDegisen), SARILAN_HAYVAN, IKISINE, TEKINE, HAYVAN_SONU, KUCUK_KISI, COKTU, KURTARIR, TEHLIKE_ICI, KURTULAN, CIKIYOR, String(kurtarilmayan), ...ANLASILIR.map(String), KAYIP_ESYA, RENK_SOZU, String(renksiz), DUSUNCE, DUSUNURKEN, YORUM, HISSI, BASKIN, DERINLIK.join(), SIG, SIG_ZEMIN, SUYU_YANDA, BASAN_YER, KURUDA, CIKAR, KATLAR.join(), USTUNDE_KISI, RESIMLI_ESYA, RENK, OLCU_SOZU, RAKAM_BOY, SES_PARCASI, SES_CIKARAN, TAKILAN, UZANAN_EL, KUCUK, YETISKINI_CEKER, KUCAKTA, COCUK_ADI, KAYIS, ASILAN, ALET, ISLAK_BAS, VURUR, HEDEF, SAVRULAN, ALETSIZ, TAVAN_YANDA, HAVUZ, ASILI, String(sozuBitir), SU_TR, SET_CEKER, NEHIRDE, EVDE, KENDI_MAHSUR, BASKASI_MAHSUR, SUYA_BATAN, ACIKTA_MAHSUR, ORTULU, YIKINTI, MAHSUR_TR, String(anlasilirSatiri), ASAGI_CEKER, SUDA_GUVENLI, String(tersineKurtaran)].map(String);

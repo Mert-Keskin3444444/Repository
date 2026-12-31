@@ -1002,3 +1002,15 @@ test("iki kişiyi tek tarifle yazan adda bir kişi kalır, eksik kişi yazara s�
   // Tarifi kısa kalan hayvan sahnede yazıldığı gibi durur.
   assert.match(yaz(null, ["He walks along the dark path", "He lowers the lamp to the ground", "The cat, a grey tabby, approaches him"]).metin, /The cat, a grey tabby, approaches him/);
 });
+
+test("güverteden denize atlayan kahraman finalde beline kadar suyla güverteye konmaz; iki kolla sarılan vazo avuca sığmaz", () => {
+  const DENIZ = "Elsewhere, in the churning white foam below the ship";
+  const vazolu = (yerler, cumleler) => olc({ ...paket({ dunya: "The deck of a massive wooden galley, dark oak planks with salt crust, the ocean lies on the left; a stormy grey sky above, foamy waves crashing against the hull", nesne: { ad: "the golden vase", tarif: "a palm-sized, heavy golden vase with intricate swirling engravings and a polished surface" } }), sahneler: cumleler.map((x, i) => ({ yer: yerler[i], ara: "", seslendirme: "Denizci altın vazoyu dalgalardan korumaya çalıştı!", prompt: `${x}. Salt spray drifts past. Waist-up medium shot, 35mm lens.` })) }, "mitoloji", "Denizci altın vazoyu fırtınadan korur");
+  const a = vazolu(["", DENIZ, DENIZ], ["He grips the golden vase with both of his arms wrapped around it", "He plunges into the dark water, clutching the golden vase", "Waist-deep in the water, he holds the golden vase as the waves calm"]);
+  assert.match(a.sahneler[2].prompt, /Elsewhere, in the churning white foam below the ship/);
+  assert.doesNotMatch(a.sahneler[2].prompt, /The deck of a massive wooden galley/);
+  assert.ok(!a.kusurlar.some((k) => /ana mekâna hiç dönmüyor/.test(k)), a.kusurlar.join());
+  assert.match(a.metin, /the golden vase, a heavy golden vase with intricate/);
+  // Sudan çıkmış kahraman güverteye döner.
+  assert.match(vazolu(["", DENIZ, "Elsewhere, on the wet planks near the mast"], ["He grips the golden vase", "He plunges into the dark water, clutching the golden vase", "He kneels on the deck, the golden vase in his lap"]).sahneler[2].prompt, /The deck of a massive wooden galley/);
+});

@@ -1,7 +1,7 @@
 // Görüntü modeline giden metin tek okumada anlaşılır mı? Örnekler 31 Aralık 09:00 denemesinin (b5t229ac, "Kenan sel sularında") kendi metnidir.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { havasizdaAcar, dostaVuran, adsizYavru, aletiElinde, boslukAdi, ustUcuElde, anlasilirSatiri, dogruKat, dusuncesiz, kayipEsya, kayissiz, kucaktaki, kurtarilmayan, olcusuz, renksiz, sadeEsya, sessiz, sozuBitir, suSeviyesi, tavanYukarida, tersineKurtaran, ulasilanEl, vurulanKarede, yerdekineSarilan, yeriDegisen, yerindekiAski } from "../video/telegram/anlasilir.js";
+import { havasizdaAcar, dostaVuran, kendiYani, adsizYavru, aletiElinde, boslukAdi, ustUcuElde, anlasilirSatiri, dogruKat, dusuncesiz, kayipEsya, kayissiz, kucaktaki, kurtarilmayan, olcusuz, renksiz, sadeEsya, sessiz, sozuBitir, suSeviyesi, tavanYukarida, tersineKurtaran, ulasilanEl, vurulanKarede, yerdekineSarilan, yeriDegisen, yerindekiAski } from "../video/telegram/anlasilir.js";
 import { hamleCekirdegi, HAMLELER, karisikKonu, YALIN_KONU } from "../video/telegram/konu.js";
 
 const ADAM = "A man in his mid-forties, lean and weathered, dark brown eyes, short graying hair, wearing a faded charcoal work shirt, dark denim trousers and scuffed brown leather work boots";
@@ -316,4 +316,12 @@ test("dost olunacak canlıya vurulmaz, bedeninden parça sökülmez; batan diken
   for (const x of ["Küçük kız, mağaranın içinde dev ejderhanın parlayan mavi puluna sert bir taşla vurarak onu yerinden çıkarmaya çalışır.", "Kız ejderhanın kuyruğundan bir pul koparır.", "Çocuk köpeğe sopayla vurur.", "Kız ejderhanın pulunu söker."]) assert.equal(dostaVuran(KONU, ["Kız mağaraya girer.", x]), x);
   for (const x of ["Kız ejderhanın kanadına batan dikeni söker.", "Kız ejderhanın kanadına saplanan oku söker.", "Kız ejderhanın ağrıyan dişini çeker.", "Çocuk köpeğin patisindeki dikeni çıkarır.", "Güneş ejderhanın pullarına vurur.", "Ejderhanın kanadı kapıya vurur.", "Kız ejderhanın ayağına dolanan zinciri taşla vurarak kırar.", "Kız ejderhanın boynundaki zinciri baltayla keser.", "Çoban koyunun tüylerini kırpar.", "Kız köpeğin tırnaklarını keser.", "Kız ejderhanın pullarını kazıyıp temizler.", "Kız ejderhaya sopayla ateşi gösterir.", "Çocuk, atın ayağına takılan çiviyi çekiçle vurarak çıkarır."]) assert.equal(dostaVuran(KONU, [x]), "", x);
   assert.equal(dostaVuran("Şövalye ejderhayla savaşır", ["Şövalye ejderhaya kılıçla vurur."]), "");
+});
+
+test("içinde durulan yer kendi sağında durmaz: atölyenin içinde ikinci atölye, güvertenin yanında ikinci gemi çizilmez", () => {
+  const yaz = (dunya) => kendiYani({ dunya, sahneler: [] }).dunya;
+  assert.equal(yaz("Interior of a rustic seaside workshop with wooden walls. The stormy ocean lies on the left, the workshop stands on the right. Dim light"), "Interior of a rustic seaside workshop with wooden walls. The stormy ocean lies on the left. Dim light");
+  assert.equal(yaz("Interior of a large wooden barn filled with thick black smoke, the burning barn stands on the right, the open field lies on the left"), "Interior of a large wooden barn filled with thick black smoke, the open field lies on the left");
+  assert.equal(yaz("The deck of a massive wooden galley, dark oak planks, the ocean lies on the left, the ship stands on the right; a stormy grey sky above"), "The deck of a massive wooden galley, dark oak planks, the ocean lies on the left; a stormy grey sky above");
+  for (const d of ["The deck of a wooden galley, the enemy ship stands on the right", "The deck of a steel trawler, the small lifeboat hangs on the left, the wheelhouse stands on the right", "Interior of a small workshop, the wooden workbench stands on the right", "A quiet village square, the village inn stands on the right", "A wooden workshop beside the sea, the workshop stands on the right", "Interior of a hospital corridor, the opposite corridor lies on the left", "Interior of a modest stone forge, the glowing forge stands on the right"]) assert.equal(yaz(d), d);
 });

@@ -1636,7 +1636,7 @@ const ICINE_GIRILEN = (ad, sahneler) => {
 const boyuSil = (m, ve) => (ve && m.startsWith(",") ? "," : ""); // "silk, arm-long and incredibly light" "silk, incredibly light" kalır
 const BUYUK_ESYA = /^(?!.*\b(?:toy|model|miniature|paper|tiny|small|little)\b).*\b(?:bridge|boat|ship|sailboat|car|truck|bus|train|tractor|wagon|carriage|sled|sleigh|bicycle|motorcycle|plane|airplane|helicopter|balloon|rocket|spaceship|house|cabin|hut|tower|lighthouse|windmill|gate|door|tree|statue|well|raft)$/i;
 // "A heavy, palm-sized bell" iki kolla sarılıp göğse çekiliyordu: kucaklanan, sırtlanan, sürüklenen eşya avuca sığmaz.
-const TASINAN = (son) => new RegExp(`\\bboth\\s+(?:of\\s+(?:his|her|its)\\s+)?arms\\b[^.;]{0,30}\\b${son}\\b|\\b(?:hauls?|heaves?|drags?|hoists?|shoulders)\\s+(?:the|his|her|its)\\s+(?:[\\w-]+\\s+){0,2}${son}\\b`, "i");
+const TASINAN = (son) => new RegExp(`\\bboth\\s+(?:of\\s+(?:his|her|its)\\s+)?arms\\b[^.;]{0,30}\\b${son}\\b|\\b${son}\\b[^.;,]{0,12}\\b(?:with|in)\\s+both\\s+(?:of\\s+)?(?:(?:his|her|its)\\s+)?arms\\b|\\b(?:hauls?|heaves?|drags?|hoists?|shoulders)\\s+(?:the|his|her|its)\\s+(?:[\\w-]+\\s+){0,2}${son}\\b`, "i");
 // "A wooden sled, roughly man-high": yatay duran eşyanın insan boyu olan yanı uzunluğudur; "man-high" kızağı ayakta duran bir kapı gibi çizdirir.
 const KUMASI = /\b(?!(?:with|from|made|this|that)\b)[a-z]{3,}\s+(?:canvas|silk|cloth|fabric|linen|velvet|parchment)\b/i;
 // "The massive silk fabric, a colossal sheet ..., arm-long": iki ölçü çelişir, köprüyü örten kumaş kol boyunda çizilir.
@@ -1656,7 +1656,7 @@ function anaNesne(nesne, karakter, konu = "", sahneler = []) {
   const tamAd = tekSatir(nesne?.ad).replace(/^(?:the|an?)\s+/i, "").replace(/[^\w' -]/g, "").trim();
   const ad = HAVADA_KONU.test(konu.toLocaleLowerCase("tr")) ? tamAd : tamAd.replace(ASILI_AD, "");
   const agir = itilir(ad, sahneler), yazilan = tekSatir(nesne?.tarif).replace(agir ? /^(an?\s+)?(?:small|tiny|little),?\s+/i : /$^/, "$1");
-  const tarif = parcaAt(boyaCevir(yazilan).replace(AVUCA_SIGMAZ.test(ad) ? AVUC_BOYU : /$^/, boyuSil).replace(/\bman-(?:high|tall|sized)\b/gi, (m) => (YATAY_ESYA.test(ad) ? "man-long" : KOL_BOYU.test(ad) ? "arm-long" : m)).replace(agir || BUYUK_ESYA.test(ad) || ICINE_GIRILEN(ad, sahneler) || DEV_ESYA.test(`${ad} ${tekSatir(nesne?.tarif)}`) || sahneler.some((x) => TASINAN(ad.split(/\s+/).at(-1)).test(x)) ? KUCUK_BOY : EL_ESYASI.test(ad) && !/dev|kocaman|büyü/i.test(konu) ? INSAN_BOYU : /$^/, boyuSil).replaceAll("|||", " ").replace(/[.!?]+(?=\s|$)/g, ","), (x) => NESNE_HALI.test(x.replace(ORTU, ""))).replace(/[.,\s]*$/, "").replace(GORUNUS_DEGIL, "").trim();
+  const tarif = parcaAt(boyaCevir(yazilan).replace(AVUCA_SIGMAZ.test(ad) ? AVUC_BOYU : /$^/, boyuSil).replace(/\bman-(?:high|tall|sized)\b/gi, (m) => (YATAY_ESYA.test(ad) ? "man-long" : KOL_BOYU.test(ad) ? "arm-long" : m)).replace(agir || BUYUK_ESYA.test(ad) || ICINE_GIRILEN(ad, sahneler) || DEV_ESYA.test(`${ad} ${tekSatir(nesne?.tarif)}`) || sahneler.some((x) => TASINAN(ad.split(/\s+/).at(-1)).test(x)) ? KUCUK_BOY : EL_ESYASI.test(ad) && !/dev|kocaman|büyü/i.test(konu) ? INSAN_BOYU : /$^/, boyuSil).replace(/^(an?)\s*,\s+(?=[a-z])/i, "$1 ").replaceAll("|||", " ").replace(/[.!?]+(?=\s|$)/g, ","), (x) => NESNE_HALI.test(x.replace(ORTU, ""))).replace(/[.,\s]*$/, "").replace(GORUNUS_DEGIL, "").trim();
   const son = ad.split(/\s+/).at(-1);
   if (!ad || kelimeSay(ad) > 4 || kelimeSay(tarif) < 5 || new RegExp(`\\b${son}\\b`, "i").test(tarifBasi(karakter))) return null;
   // "The torn sail cloth" ikinci sahnede "the cream canvas" diye anılıyor, tarif o sahneye yazılmıyordu: kahramanın giymediği renkli kumaş eşyanın kendisidir.
@@ -2039,7 +2039,8 @@ function yerleriKur(sahneler, dunya, karakter, ikinciler, kisiler = karakter) {
     return ayni || yer;
   });
   // Ana görsel en az iki sahnenin ortak mekânından çizilir: hepsi başka yerdeyse hikâye sonda ana mekâna döner.
-  const anaYok = sahneler.length >= 3 && yerler.slice(1).every(Boolean);
+  const denizde = (i) => /^Elsewhere/.test(yerler[i]) && Boolean(suYeri(sahneler[i].prompt, dunya, karakter, ikinciler[i]));
+  const anaYok = sahneler.length >= 3 && yerler.slice(1).every(Boolean) && !yerler.slice(1).every((_, i) => denizde(i + 1));
   // Dönecek sahne, yazılan yerin eşyasını anmayan son sahnedir: vagonun koltuğunda biten final kasabanın ortasına taşınmasın.
   // Yerini adıyla anan sahne ("igniting the village hearth" köy meydanında) en son taşınır; kırda geçen filmin aynı çukurda süren komşusu da birlikte döner.
   if (anaYok) {
@@ -2050,6 +2051,8 @@ function yerleriKur(sahneler, dunya, karakter, ikinciler, kisiler = karakter) {
     // Dışarıda geçen filmde kendi odasının eşyasını anan sahne taşınmaz: üç ayrı yer, sokağın ortasındaki yataktan iyidir.
     const disarida = !kapali(dunya.split(/[.;]/)[0]) || (DIS_YER.exec(yerMetni(dunya)) || []).some((k) => sonAdi(k, yerMetni(dunya))), kalir = (y, i) => {
       if (/^Elsewhere, at the bottom of the deep \w+ well/.test(y)) return true;
+      // "Waist-deep in the water, he holds the golden vase" (91. deneme): güverteden denize atlayan, final diye beline kadar suyla güverteye konmaz.
+      if (denizde(i)) return true;
       if (!disarida || !/^inside\b/i.test(y)) return false;
       const ad = y.replace(YER_BASI, "").match(IC_DUNYA)?.[0] || y.match(/\bwell$/i)?.[0];
       return IC_ESYA.test(sahneler[i].prompt) || (!!ad && new RegExp(`\\b${ad}\\b`, "i").test(sahneler[i].prompt)) || (kapali(y) && oradaGecen(sahneler[i].prompt, y, dunya, kisiler));
