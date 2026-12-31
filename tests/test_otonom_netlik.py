@@ -11,9 +11,9 @@ sys.path[:0] = [str(KOK / "video"), str(KOK / "video/runpod")]
 
 import otonom_kareler as k  # noqa: E402
 import otonom_uretim as u  # noqa: E402
-from otonom_netlik import (agir_is, ayak_renkli, ayakkabili, boynuzlu, dokmeden, DERIN, cizilir, elinde_kalir,  # noqa: E402
-                           genc_yuz, giyen, havadaki_el, havuz_disinda, hayvan_izi, hayvanla_yuz_yuze, iki_yuz, koyu_gri, kucakta_oturan, netlestir, pantolonlu, renk_notu, tirmanan,  # noqa: E402
-                           su_halkasi, takili_esya, tam_boy, tozsuz, virgullu, yasiyla_anilan, yatan_kalir)
+from otonom_netlik import (agir_is, ayak_renkli, ayakkabili, boynuzlu, damlali_su, dokmeden, DERIN, cizilir, elinde_kalir,  # noqa: E402
+                           genc_yuz, giyen, havadaki_el, havuz_disinda, hayvan_izi, hayvandan_sonra, hayvanla_yuz_yuze, iki_yuz, koyu_gri, kucakta_oturan, netlestir, pantolonlu, renk_notu, tirmanan,  # noqa: E402
+                           su_halkasi, takili_esya, tam_boy, tozsuz, ustunde_duran, virgullu, yasiyla_anilan, yatan_kalir)
 
 BULANIK = re.compile(r"shallow|blur|bokeh|out[- ]of[- ]focus|soft[- ]focus|tilt[- ]shift|rack focus", re.I)
 
@@ -692,3 +692,46 @@ def test_dik_seye_tirmananin_onunden_yurunmez(olay, onu, yeni):
 def test_yuruyerek_cikanin_kamerasi_kalir(olay):
     metin = f"{_KIRMIZILI}. {olay} {_GERI_KAMERA.format('him')}"
     assert tirmanan(metin) == metin
+
+
+@pytest.mark.parametrize("olay,yeni", [
+    ("The peregrine falcon dives. The wind from the falcon's passage stirs the yellow scarf around his neck. A feather drifts past his shoulder.",
+     "The peregrine falcon dives. The wind from the falcon's passage stirs the yellow scarf around the man's neck. A feather drifts past the man's shoulder."),
+    ("The dog barks. His scarf flutters. He runs. The wind moves his coat.", "The dog barks. The man's scarf flutters. He runs. The wind moves his coat."),
+    ("Second character: the dog, a small dog with a blue scarf. The dog runs. The wind lifts his scarf. A leaf lands on his shoulder.",
+     "Second character: the dog, a small dog with a blue scarf. The dog runs. The wind lifts his scarf. A leaf lands on the man's shoulder."),
+])
+def test_hayvanin_ardindan_kisinin_boynu_adiyla_yazilir(olay, yeni):
+    """Kuş cümlesinin ardından gelen "around his neck" ile sarı atkı bir de şahinin boynuna çizildi (198. deneme)."""
+    assert hayvandan_sonra(f"{_KIRMIZILI}. {olay}") == f"{_KIRMIZILI}. {yeni}"
+
+
+@pytest.mark.parametrize("metin", [
+    f"{_KIRMIZILI}. Second character: the boy, a small boy. The dog runs. The wind lifts his hat.",
+    f"{_KIRMIZILI}. The bull charges. Medium shot, his whole face and both hands in the frame.",
+    f"{_KIRMIZILI}. The horse stops. The woman takes the reins. Rain falls on her shoulders.",
+    "A small brown dog with a red scarf. The cat jumps. The wind lifts his scarf.",
+])
+def test_kimin_oldugu_belli_olan_zamir_kalir(metin):
+    assert hayvandan_sonra(metin) == metin
+
+
+def test_masadaki_bardak_yerde_yazilmaz():
+    """"The glass lies on the left, a desk stands on the right" ile "The glass sits on the desk" bir aradayken bardak yerde, diz boyunda çizildi (196. deneme)."""
+    olay = "He leans forward. The glass of water sits on the dark oak desk."
+    y = ustunde_duran(f"A boy. A dim bedroom. The glass of water lies on the left, a wooden desk stands on the right. {olay} ||| A boy. A dim bedroom. "
+                      "The glass of water lies on the left, a wooden desk stands on the right. He sits.")
+    assert y.count("The glass of water stands on a wooden desk on the right.") == 2 and olay in y and "on the left" not in y
+    ayri = "A boy. The vase stands on the left, an old piano stands on the right. He lifts the vase from the table."
+    assert ustunde_duran(ayri) == ayri
+
+
+@pytest.mark.parametrize("eski,yeni", [
+    ("a clear glass filled with water and a few drops of thick white milk, palm-sized",
+     "a clear glass filled with clear see-through water, one thin wispy cloud of white milk drifting in the middle of it, palm-sized"),
+    ("a jar of water with two drops of blue ink", "a jar of clear see-through water, one thin wispy cloud of blue ink drifting in the middle of it"),
+    ("a glass full of milk and a few drops of water", "a glass full of milk and a few drops of water"),
+])
+def test_birkac_damla_sut_suyu_sut_yapmaz(eski, yeni):
+    """Bardak ağzına kadar süt çizildi (196. deneme)."""
+    assert damlali_su(eski) == yeni

@@ -2782,6 +2782,16 @@ def test_oyuncak_boyu_esya_ana_kareye_konmaz(nesne, olay, tasinir):
     assert ("key object" in k.ana_prompt(bas, ["It walks.", olay], "Film.", nesne)) is not tasinir
 
 
+@pytest.mark.parametrize("nesne, olay, tasinir", [
+    ("the bread dough, a round pale ball of dough", "She kneads the bread dough on the wooden table.", True), ("the thin white bandage, a cotton strip", "She is wrapping the thin white bandage around the wing.", True),
+    ("the rusty metal box, a small box", "He hauls the rusty metal box upward from the mud.", True), ("the fishing net, a green net", "He mends the fishing net.", True),
+    ("the rowing boat, a long blue boat", "He hauls the rowing boat onto the sand.", False), ("the oak table, a long table", "She polishes the oak table.", False),
+    ("the glass of water, a clear glass", "He leans toward the glass of water.", False), ("the iron stove, a small stove", "She wraps a shawl around the iron stove.", False)])
+def test_elde_islenen_esya_ana_kareye_konmaz(nesne, olay, tasinir):
+    """Yoğrulan hamur ana karede arkadaki masada da durdu, ilk sahnede iki hamur çizildi (201. deneme)."""
+    assert k.elde_tasinir(f"A tall woman in a green dress. {DUNYA}.", ["She walks.", olay], nesne) is tasinir
+
+
 @pytest.mark.parametrize("kahraman, olay, soz", [
     ("A newspaper boy of eleven, wearing a cap", "His inky finger slides across the page. Extreme close-up of his finger, 100mm macro lens.", "The hand in the shot is the small, smooth hand of a child."),
     ("A ten-year-old girl in a coat", "She cups both hands. Macro shot of her hands holding the coin.", "The hands in the shot are the small, smooth hands of a child."),
