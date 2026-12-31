@@ -278,7 +278,7 @@ export async function gorselSozu(o, metin, gecmis) {
     const ek = await resmeSor(o, x.dosya, y.bak);
     if (ek) y = (await yorumla(o, x, metin, { defter, gecmis, ek, takip: true })) || y;
   }
-  const isler = x.yer === "telegram" && DEFTER_SATIRI.test(x.yazilar) ? resimdekiIsler(x.yazilar, defter) : [];
+  const isler = DEFTER_SATIRI.test(x.yazilar) ? resimdekiIsler(x.yazilar, defter) : [];
   const defterli = isler.length > 0 || DEFTER_SATIRI.test(x.yazilar) || y.is === "onar", genel = isler.length > 0 && !TEK_SORU.test(metin);
   let not = "";
   if ((y.is === "onar" || (y.soruyor && defterli) || genel) && defter.some(yapamadi)) {

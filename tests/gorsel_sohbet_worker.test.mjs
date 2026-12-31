@@ -84,6 +84,12 @@ test("aynı konuşma: defterin görüntüsü gelince sormaz, üç işe de kendis
   assert.equal(b.defter().length, 4);
 });
 
+test("okuyan model ekranın Telegram olduğunu seçemese de defterin görüntüsü tanınır", async () => {
+  const b = kur({ okunan: EKRAN.replace("YER: telegram", "YER: diger"), dusunen: () => ({ ne: "Bir liste.", adimlar: [], emin: true, is: "yok" }) });
+  assert.match(yazi(await b.foto()), /YENİDEN BAŞLADIM/);
+  assert.match(yazi(await b.yaz("Sen analiz et")), /İŞLERİME BAKTIM[\s\S]*TrendÖzet/);
+});
+
 test("resim eski bir andan kalmaysa ve işler bitmişse şimdiki hâllerini yazar", async () => {
   const b = kur({ defter: DEFTER.map((k) => ({ ...k, durum: k.durum === "birakildi" ? "eklendi" : k.durum })) });
   assert.match(yazi(await b.foto("bunları niye yapmadın")), /BU GÖRÜNTÜDEN SONRA DEĞİŞTİ[\s\S]*✅ eklendi • [\s\S]*TrendÖzet/);
