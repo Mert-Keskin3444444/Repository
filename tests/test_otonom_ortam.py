@@ -824,3 +824,18 @@ def test_firtinaya_cikinca_firtina_duvarin_ardinda_kalmaz():
 ])
 def test_ruzgarli_yer_eser(yer, ses):
     assert _film((yer, "She holds the string."), (yer, "She smiles.")) == [ses] * 2
+
+
+@pytest.mark.parametrize("yer,eylem,ses", [
+    ("A white-water river between high walls of rock, a yellow rubber raft with six people in helmets.", "The raft lifts its nose.", ["dere"]),
+    ("A wide calm river in the morning mist, a narrow racing boat.", "The rowers lean back together.", ["kiyi"]),
+    ("A wrestling field of green grass surrounded by thousands of spectators.", "He grips his opponent.", ["kalabalik"]),
+    ("A football stadium at night, bright floodlights, packed stands.", "He places the ball on the spot.", ["kalabalik"]),
+    ("A football stadium at night, empty stands.", "He places the ball on the spot.", []),
+    ("An old opera house stage, golden balconies filled with spectators.", "She sings.", []),
+    ("A town square, a stone wall with a photograph of thousands of people.", "He looks at it.", []),
+    ("High in the open blue sky above green fields and small clouds.", "He falls face down with arms spread.", ["ruzgar"]),
+    ("A round threshing floor of packed earth, two oxen pulling a heavy board.", "He holds the reins.", ["kus"]),
+])
+def test_gunluk_konularin_yerleri(yer, eylem, ses):
+    assert [a for a, *_ in o.sahne_sesleri(yer, eylem)] == ses
