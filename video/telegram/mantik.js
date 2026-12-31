@@ -233,7 +233,7 @@ export function verilenParca(p) {
   const cumle = `The ${ad} is ${parca[1]}.`;
   return {
     ...p, karakter: p.karakter.replace(parca[0], ""),
-    sahneler: p.sahneler.map((x, i) => (i >= ilk || !metin[i] || new RegExp(`\\b${son}\\b`, "i").test(metin[i]) ? x : { ...x, prompt: metin[i].replace(/(?<=[.!?])\s+|$/, (b) => ` ${cumle}${b}`) })),
+    sahneler: p.sahneler.map((x, i) => (i >= ilk || !metin[i] || new RegExp(`\\b${son}\\b`, "i").test(metin[i]) ? x : { ...x, prompt: araya(metin[i], cumle) })),
   };
 }
 // "Eyes fixed on the tiny creature": filmin yavru kedisidir ama adıyla anılmadığı için tarifi o sahneye yazılmaz, her karede başka hayvan çizilir.
@@ -263,14 +263,16 @@ export function esyaninAdi(p) {
 const ISIK_VEREN = /\b(?:lamps?|lanterns?|candles?|fires?|flames?|embers?|coals?|torch(?:es)?|bulbs?|moon|sun|stars?|eyes?|windows?|screens?|crystals?|orbs?|neon|signs?|metal|iron|glass|lava|fireflies|firefly|jellyfish|sky|horizon|portals?|runes?|spheres?)\b/i;
 const VURAN_ISIK = /(^|[.!?]\s+)((?:the|his|her|its|their|a|an)\s+(?:[\w'’-]+\s+){0,4}?[\w'’-]+)\s+glow(s?)\s+(?:(?:softly|gently|warmly|faintly|quietly)\s+)?(?:in|under)\s+(?=the\s+(?:[\w-]+\s+){0,3}(?:light|candlelight|sunlight|lamplight|moonlight|firelight|daylight)\b)/gi;
 export const yansiyanIsik = (p) => (Array.isArray(p?.sahneler) ? { ...p, sahneler: p.sahneler.map((x) => (typeof x?.prompt === "string" ? { ...x, prompt: x.prompt.replace(VURAN_ISIK, (m, bas, ne, tek) => (ISIK_VEREN.test(ne) ? m : `${bas}${ne} ${tek ? "is" : "are"} lit by `)) } : x)) } : p);
+// Cümle ilk cümleden sonra girer; metin noktasız bitiyorsa önce nokta konur ("He ties the rope A storm rages", denetim, #850).
+const araya = (metin, cumle) => metin.trim().replace(/[^.!?]$/, "$&.").replace(/(?<=[.!?])\s+|$/, (b) => ` ${cumle}${b}`);
 // "Fırtına dindiğinde balıkçı sepetteki yavruya sarılır", oysa dünya "under a relentless storm, with sea spray misting the air": dünya her sahneye girdiği için
 // finalde de fırtına çizilir (31 Aralık). Finalde dinen hava dünyadan çıkar, onu önceki dış sahneler kendi cümlesiyle söyler. Islak zemin ve gri gök kalır.
-const DINDI = /(?<!\p{L})(?<!(?:iç|kalb|yüreğ|ruh|zihn|kafas|göğs|gözler|aralar)\p{L}{1,2}[dt][ae]ki\s)(?:fırtına|yağmur|sağanak|tipi|kar(?: yağışı)?)\s+(?:nihayet\s+|sonunda\s+|artık\s+)?(?:din|kesil|durul|dur|bit)(?:ince|unca|di|du|ti|er|ir|ur|iyor|uyor|miş|muş|diğinde|duğunda|tiğinde)(?!\p{L})/iu;
+const DINDI = /(?<!\p{L})(?<!(?:[iİ]ç|kalb|yüreğ|ruh|zihn|kafas|göğs|gözler|aralar)\p{L}{1,2}[dt][ae]ki\s)(?:fırtına|yağmur|sağanak|tipi|kar(?: yağışı)?)\s+(?:nihayet\s+|sonunda\s+|artık\s+)?(?:din|kesil|durul|dur|bit)(?:ince|unca|di|du|ti|er|ir|ur|iyor|uyor|miş|muş|diğinde|duğunda|tiğinde)(?!\p{L})/iu;
 const DINDI_EN = /\b(?:storm|rain|downpour|blizzard|snowfall)\s+(?:(?:has|have|had)\s+)?(?:now\s+|finally\s+)?(?:subsided|passed|ended|stopped|cleared|calmed|eased|died\s+down)\b|\bafter\s+the\s+(?:storm|rain|downpour|blizzard)\b/i;
 const YAGAN = "storm|thunderstorm|rainstorm|rain|downpour|blizzard|snowstorm|snowfall";
 const HAVA_EKI = [
   /,?\s*(?:\s(?:with|and)\s+)?(?:the\s+)?(?:(?:heavy|driving|thick|cold|fine|hard|relentless|salty)\s+)*(?:sea\s+spray|spray|rain|sleet|raindrops|hail|snow|snowflakes)\s+(?:misting|lashing|pouring|falling|whipping|driving|beating|streaking|pounding|filling|hammering|blowing|swirling|drumming)\b[^,.;]*/gi,
-  new RegExp(`\\s+(?:under|in|during|amid)\\s+(?:(?:an?|the)\\s+)?(?:[\\w-]+,?\\s+){0,3}?(?:${YAGAN})\\b(?!\\s+(?:clouds?|sky|light))`, "gi"),
+  new RegExp(`\\s+(?:under|in|during|amid)\\s+(?:(?:an?|the)\\s+)?(?:[\\w-]+,?\\s+){0,3}?(?:${YAGAN})\\b(?!\\s+(?:clouds?|sky|light|and)\\b)`, "gi"),
 ];
 const YAGIS_CUMLESI = new RegExp(`^(?:(?:an?|the)\\s+)?(?:[\\w-]+,?\\s+){0,3}?(?:${YAGAN})\\s+(?!clouds?\\b|sky\\b|and\\b|drains?\\b)[a-z]+s\\b`, "i");
 const YAGAN_VAR = new RegExp(`\\b(?:${YAGAN})\\b(?!\\s+(?:puddles|drains?|barrels?|gutters?)|-)`, "i");
@@ -290,9 +292,9 @@ export function dinenHava(p) {
     sahneler: s.map((x, i) => {
       const metin = String(x?.prompt || "");
       if (!metin) return x;
-      if (i === s.length - 1) return DINDI_EN.test(metin) || /\bcalm|\bstill\s+(?:air|sea|water)\b/i.test(metin) ? x : { ...x, prompt: metin.replace(/(?<=[.!?])\s+|$/, (b) => ` The ${tur === "snow" ? "snow" : tur} has passed, the air is still.${b}`) };
+      if (i === s.length - 1) return DINDI_EN.test(metin) || /\bcalm|\bstill\s+(?:air|sea|water)\b/i.test(metin) ? x : { ...x, prompt: araya(metin, `The ${tur} has passed, the air is still.`) };
       if (/^\s*(?:the\s+)?in(?:side|terior)\b/i.test(String(x?.yer || "")) || /\b(?:storm\w*|wind|gusts?|rain\w*|spray|downpour|blizzard|snow\w*)\b/i.test(metin)) return x;
-      return { ...x, prompt: metin.replace(/(?<=[.!?])\s+|$/, (b) => ` ${FIRTINA_SAHNESI[tur]}${b}`) };
+      return { ...x, prompt: araya(metin, FIRTINA_SAHNESI[tur]) };
     }),
   };
 }
@@ -403,4 +405,4 @@ const KISI_KOKLERI = ["iki(?=\\s)", "üç(?=\\s)", "köpe[kğ]", "kedi", "kurt(?
 /** Eski cümlede olup yenisinde olmayan ilk kişi ya da sayı; hepsi duruyorsa "". */
 export const kisisiDusen = (eski, yeni) => KISI_KOKLERI.map((r) => kucuk(eski).match(r)?.[0]).find((x, i) => x && !KISI_KOKLERI[i].test(kucuk(yeni))) || "";
 
-export const MANTIK_KURALLARI = [String(dinenHava), DINDI, DINDI_EN, HAVA_EKI.join(), YAGIS_CUMLESI, YAGAN_VAR, JSON.stringify(FIRTINA_SAHNESI), sayiliCogul, COGUL_AD, dusmusHali, DUSTUGU_YER, String(yatanYer), DUZ_YER, tekMercek, esyaninAdi, BOY_SIFATI, devKaldiran, DEV_YUK, YUK_ALETI, EL_KADAR, sariliUcan, KUS_TR, KUSUN, ARADA, ...KANAT_SARAN, KUS_UCAR, KENDI_UCAR, IYILESIR, String(eldeYonsuz), EL_ISI_YONU, BASKA_OZNE, YER_DEGISTIREN, KISITLI, kimyasalli, ZEHIR, KATILAN, YENEN, KATAR, ONLEYEN, kirilanEsya, JSON.stringify(KIRAR.map(String)), ONARIR, BOZUK, PARCA, BASKASI, geriGelen, parcaPlani, RENK, MALZEME, KIRILMAZ, sorulupGorunmeyen, JSON.stringify(ISLER), MECAZ, ATAR, sonukLamba, SONUK, yananLamba, YAKAR, kamerasiz, KAMERALI, ipliksiz, DIKIS_IPLIGI, hayvanEsyasi, HAYVANIN, HAYVAN_ESYASI, hayvanKadraji, YERDEKI, YUKARIDA, ALCALDI, BEL_USTU, bacakKadraji, tarzKopyasiz, verilenParca, hayvaninAdi, yansiyanIsik, ISIK_VEREN, VURAN_ISIK, YAN_HAYVAN, ADSIZ_HAYVAN, PARCA_ADI, USTU, BAGLI, BEDENI, BASKASINA, yonsuzDuran, DURAN_YON, BACAK_ISI, BINEN, SUDA, guvertede, TEKNELI, TEKNE, GUVERTE, takiliCark, TAKILI, DONEN, yanindaOlan, UZAKTAKI, YAN_CANLILAR, CIFT_OLAY, YAN_INSAN, kisisiDusen].map(String);
+export const MANTIK_KURALLARI = [String(dinenHava), String(araya), DINDI, DINDI_EN, HAVA_EKI.join(), YAGIS_CUMLESI, YAGAN_VAR, JSON.stringify(FIRTINA_SAHNESI), sayiliCogul, COGUL_AD, dusmusHali, DUSTUGU_YER, String(yatanYer), DUZ_YER, tekMercek, esyaninAdi, BOY_SIFATI, devKaldiran, DEV_YUK, YUK_ALETI, EL_KADAR, sariliUcan, KUS_TR, KUSUN, ARADA, ...KANAT_SARAN, KUS_UCAR, KENDI_UCAR, IYILESIR, String(eldeYonsuz), EL_ISI_YONU, BASKA_OZNE, YER_DEGISTIREN, KISITLI, kimyasalli, ZEHIR, KATILAN, YENEN, KATAR, ONLEYEN, kirilanEsya, JSON.stringify(KIRAR.map(String)), ONARIR, BOZUK, PARCA, BASKASI, geriGelen, parcaPlani, RENK, MALZEME, KIRILMAZ, sorulupGorunmeyen, JSON.stringify(ISLER), MECAZ, ATAR, sonukLamba, SONUK, yananLamba, YAKAR, kamerasiz, KAMERALI, ipliksiz, DIKIS_IPLIGI, hayvanEsyasi, HAYVANIN, HAYVAN_ESYASI, hayvanKadraji, YERDEKI, YUKARIDA, ALCALDI, BEL_USTU, bacakKadraji, tarzKopyasiz, verilenParca, hayvaninAdi, yansiyanIsik, ISIK_VEREN, VURAN_ISIK, YAN_HAYVAN, ADSIZ_HAYVAN, PARCA_ADI, USTU, BAGLI, BEDENI, BASKASINA, yonsuzDuran, DURAN_YON, BACAK_ISI, BINEN, SUDA, guvertede, TEKNELI, TEKNE, GUVERTE, takiliCark, TAKILI, DONEN, yanindaOlan, UZAKTAKI, YAN_CANLILAR, CIFT_OLAY, YAN_INSAN, kisisiDusen].map(String);

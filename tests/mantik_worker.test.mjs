@@ -395,8 +395,10 @@ test("finalde dinen fırtına dünyadan çıkar, önceki dış sahnelerde kendi 
   assert.equal(y.dunya, "An ancient cobblestone street. The gate stands on the right. The sky is a heavy grey, filled with thick clouds.");
   assert.ok(/back bending\. Heavy rain pours down\./.test(y.sahneler[0].prompt) && /The rain has passed, the air is still\. Medium shot\./.test(y.sahneler[2].prompt), JSON.stringify(y.sahneler));
   assert.equal(dinenHava(film("A white mountain pass, snow swirling in the air. A fierce blizzard hides the peaks.", "Tipi dinince kız kulübeye varır")).dunya, "A white mountain pass.");
+  const noktasiz = dinenHava({ dunya: SOKAK, sahneler: [{ prompt: "He ties the rope" }, { olay: "Yağmur dindiğinde güler", prompt: "He smiles" }] });
+  assert.deepEqual(noktasiz.sahneler.map((s) => s.prompt), ["He ties the rope. Heavy rain pours down.", "He smiles. The rain has passed, the air is still."]);
   assert.equal(dinenHava(film(SOKAK, "Yağmur dinince kapıyı açar", undefined, "Inside the gatehouse")).sahneler[0].prompt, "He hauls the rope, back bending. Medium shot.");
-  for (const p of [film(SOKAK, "Yağmur altında muhafız kapıyı açar"), film(SOKAK, "Kaptan fırtınayı geçince karaya çıkar"), film(SOKAK, "Kızın içindeki fırtına diner"), film("Interior of a cabin, rain lashing the window.", "Yağmur dindiğinde kız dışarı bakar"),
+  for (const p of [film(SOKAK, "Yağmur altında muhafız kapıyı açar"), film(SOKAK, "Kaptan fırtınayı geçince karaya çıkar"), film(SOKAK, "Kızın içindeki fırtına diner"), film(SOKAK, "İçindeki fırtına dindi, muhafız gülümser"), film("A road under a light rain and thick fog. The gate stands on the left.", "Yağmur dindiğinde muhafız güler"), film("Interior of a cabin, rain lashing the window.", "Yağmur dindiğinde kız dışarı bakar"),
     film("A dry field under a clear blue sky.", "Yağmur dindiğinde çiftçi güler"), film("A violent storm rages over the cliffs. The boat lies on the left.", "Fırtına dindiğinde balıkçı güler"), { sahneler: null }, { dunya: SOKAK, sahneler: [{ prompt: "He runs." }] }]) assert.equal(dinenHava(p), p);
 });
 
@@ -407,6 +409,7 @@ test("kuzuya bağlanan atkı kahramanın boynunda ikinci kez çizilmez: tariften
   assert.equal(x.karakter, "A shepherd girl of sixteen with long dark brown hair, wearing a teal wool tunic and brown boots.");
   assert.equal(x.sahneler[0].prompt, "She runs through the snow. The violet scarf is wrapped loosely around her neck. Medium shot.");
   assert.doesNotMatch(x.sahneler[2].prompt, /scarf/);
+  assert.equal(verilenParca({ ...film("She ties the violet scarf to the branch."), sahneler: [{ prompt: "She runs through the snow" }, { prompt: "She ties the violet scarf to the branch." }] }).sahneler[0].prompt, "She runs through the snow. The violet scarf is wrapped loosely around her neck.");
   for (const p of [
     film("She pulls the violet scarf tighter around her neck."), film("The wind lifts the violet scarf behind her."),
     film("She ties the violet scarf to the branch.", "She walks home, the scarf around her neck again."),
