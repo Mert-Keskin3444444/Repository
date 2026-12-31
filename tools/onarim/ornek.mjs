@@ -62,6 +62,7 @@ export function ornekHaller(ts = Date.parse("2026-12-28T09:00:00Z")) {
   return [
     ["kayıt boşken", { kv: { uret_kuyruk: [], uretim_gecmis: [], yayin_plani: [], kanal_gunluk: [] } }],
     ["hepsi bugün üretilmişken", { kv: { uretim_gecmis: gecmis.map((k, i) => ({ ...k, ts: ts - i * 600000 })) } }],
+    ["bakiye okunamazken", { dis: Array(6).fill({ url: `${POD}billing/balance`, metot: "GET", durum: 403, govde: JSON.stringify({ error: "forbidden" }) }) }],
     ["üretim sürerken", { kv: { uretim_durum: { id: kuyruk[0].id, baslik: kuyruk[0].baslik, asama: "çizim: parça 1/2", ts: ts - 60000 } }, dis: Array(6).fill(acik) }],
   ];
 }

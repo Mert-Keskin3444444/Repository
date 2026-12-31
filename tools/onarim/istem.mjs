@@ -44,7 +44,7 @@ export const BICIM = `Reply with edit blocks only, in exactly this format:
 NEDEN: one short Turkish sentence for the bot's owner, no technical words
 DOSYA: panel.js
 <<<<<<< BUL
-lines copied character by character from the given source, 1-8 lines, unique in that file
+only the 1-8 lines that change, copied character by character from the given source, unique in that file; never the whole function
 =======
 the new lines
 >>>>>>> KOY

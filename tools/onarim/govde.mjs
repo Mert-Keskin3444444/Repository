@@ -92,8 +92,8 @@ export function yerindeDegisen(kod) {
     if (ad ? /\.\s*[\w$]+$/.test(sol) || Object.hasOwn(globalThis, ad) : !(/[\]}]$/.test(sol) && BILDIRIM.test(c.slice(0, es.get(sol.length - 1))))) yaz(m.index);
   }
   for (const m of c.matchAll(/\+\+|--/g)) if (!/(?<![\w$.]|\.\s*)[\w$]+$/.test(once(m.index)) && !/^[\w$]+(?!\s*[\w$.?[(])/.test(sonra(m.index + 2))) yaz(m.index, m.index + 2);
-  // Hesaplanan adla çağrı: x[ad](3).
-  for (const [ac, kapa] of es) if (c[ac] === "[" && kapa > ac && uye(ac) && /^(?:\?\.\s*)?[(`]/.test(sonra(kapa + 1))) yaz(ac, kapa);
-  for (const m of c.matchAll(/\u0001|(?<![\w$.])(?:delete|Reflect|Proxy|with|eval|globalThis)(?![\w$])|\.\s*(?:call|apply|bind|prototype|constructor|__\w+)(?![\w$])|(?<![\w$.])Object(?!\s*\.\s*(?:keys|values|entries|fromEntries|hasOwn)\s*\()|(?<![\w$.])for\s*(?:await\s*)?\(\s*(?!const\b|let\b)/g)) yaz(m.index, m.index + m[0].length);
+  // Hesaplanan adla çağrı: x[ad](3); parçadan kurulan ad: x[["pu", "sh"].join("")].
+  for (const [ac, kapa] of es) if (c[ac] === "[" && kapa > ac && uye(ac) && (/^(?:\?\.\s*)?[(`]/.test(sonra(kapa + 1)) || /\b(?:join|concat|fromCharCode)\b|`/.test(c.slice(ac, kapa)))) yaz(ac, kapa);
+  for (const m of c.matchAll(/\u0001|(?<![\w$.])new\s+Promise(?![\w$])|(?<![\w$.])(?:delete|Reflect|Proxy|with|eval|globalThis)(?![\w$])|\.\s*(?:call|apply|bind|prototype|constructor|__\w+)(?![\w$])|(?<![\w$.])Object(?!\s*\.\s*(?:keys|values|entries|fromEntries|hasOwn)\s*\()|(?<![\w$.])for\s*(?:await\s*)?\(\s*(?!const\b|let\b)/g)) yaz(m.index, m.index + m[0].length);
   return bulunan;
 }

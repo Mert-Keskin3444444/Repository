@@ -3,7 +3,7 @@
 import { dosyalariOku, ekranlariCek, kopyada, oynat, aciklama, DENEME_HAKKI } from "./is.mjs";
 import { eskiNedenler } from "./ders.mjs";
 import { bicim, islevParcasi, SOZLUK, YARDIMCILAR } from "./istem.mjs";
-import { ekranNotu, eriyenListe, fark, fazlaIs, kapidanGecir, KENDI_DOSYA, tehlikeliDugme, yamaOku } from "./kapi.mjs";
+import { ekranNotu, eriyenListe, fark, fazlaIs, kapidanGecir, KENDI_DOSYA, sozTekrari, tehlikeliDugme, yamaOku } from "./kapi.mjs";
 import { ekranYerleri, islevler } from "./kaynak.mjs";
 import { guncelleme, ornekHaller, ornekKaset, ornekKayit } from "./ornek.mjs";
 import { ozellikCikar, ozellikler, ozellikYaz } from "./ozellik_yaz.mjs";
@@ -46,7 +46,7 @@ Reply in exactly this format and nothing else:
 NEDEN: one short Turkish sentence telling the owner what changed, no technical words
 DOSYA: panel.js
 <<<<<<< BUL
-lines copied character by character from the given source, 1-8 lines, unique in that file
+only the 1-8 lines that change, copied character by character from the given source, unique in that file; never the whole function
 =======
 the new lines
 >>>>>>> KOY
@@ -56,7 +56,7 @@ BEKLENEN: a short exact piece of the text or button label that the last step sho
 Rules:
 - DENEME lines are the steps that prove the feature on the sample data: {"dokun":"/command"} presses a button, {"yaz":"text"} types a message. 1 to 4 lines, in order.
 - Do exactly what the owner wants and nothing more. Keep every existing button, text and step unless the owner asked to remove it. Do not add menus or buttons the owner did not ask for.
-- Turkish texts, short and plain. HTML screens: escape data with e(). Callback data at most 64 bytes.
+- Turkish texts, short and plain. Read your line with every value it can take, also the empty or unreadable one. HTML screens: escape data with e(). Callback data at most 64 bytes.
 - Old records may miss fields: use safe defaults, never throw.
 - Use only functions shown or named here; if you need a missing one, add its name to an existing import line. Never touch pods, RunPod, money, API keys, tokens, webhook checks, user id checks, YouTube permissions or publishing mode, and add no button that starts, stops, publishes or deletes something. No fetch, links, require or eval.
 - The bot's own records (queue, videos, plans, settings) are read-only for you. If the feature must remember something, write only a record whose key starts with "ozellik_": yaz(o, "ozellik_notlar", value).
@@ -85,24 +85,31 @@ export function denemeOku(metin) {
   return { adimlar: adimlar.slice(0, 6), beklenen: beklenen || "" };
 }
 
+const CIFT_SOZ = /(?<!\p{L})(\p{L}{4,}):?[ \t]+\1(?!\p{L})/iu;
+const simgeler = (satirlar) => satirlar.join(" ").match(/\p{Extended_Pictographic}/gu) || [];
 /** Yeni özelliğin gerçekten çalıştığını ve hiçbir şeyi götürmediğini dener. Sorunsuzsa { once, sonra }, değilse { hata }. */
 export async function ozellikDene(eskiKlasor, yeniKlasor, { adimlar, beklenen }, eskiEkranlar, cikarma, siralama) {
   if (!adimlar.length || beklenen.length < 2) return { hata: "DENEME ya da BEKLENEN satırı yok" };
   const gorunen = (s) => s.mesajlar.map((m) => `${m.metin.replace(/<[^>]+>/g, "")}\n${m.tuslar.map((t) => t.yazi).join("\n")}`).join("\n");
   const aranan = beklenen.replace(/<[^>]+>/g, "");
+  // Yalnız sıra istendiyse yeni bir yazı yoktur, model BEKLENEN'e çoğu zaman kendi açıklamasını yazar: aynı satırlar başka sıradaysa istek olmuştur.
+  const satirlari = (s) => gorunen(s).split("\n").map((x) => x.replace(/^\d+\.\s*/, "").trim()).filter(Boolean);
+  const yerDegisti = (a, b) => siralama && satirlari(a).join("\n") !== satirlari(b).join("\n") && satirlari(a).sort().join("\n") === satirlari(b).sort().join("\n");
   let kaset, once, sonra, goruldu = false;
   // Yeni yazı yalnız boş listede, hata olan günde ya da üretim sürerken çıkıyor olabilir: örnek kayıttan sonra o hâller de denenir, hiçbirinde yeni hata çıkmamalı.
   for (const [ad, hal] of [["", {}], ...ornekHaller()]) {
     const k = { ...ornekKaset(adimlar[0], hal), veri: adimlar.map(guncelleme) };
     const [a, b] = await Promise.all([oynat(eskiKlasor, k), oynat(yeniKlasor, k)]);
     if (b.cokme) return { hata: `Değişiklikten sonra bot açılmıyor: ${b.cokme}` };
+    const cift = gorunen(b).match(CIFT_SOZ)?.[0];
+    if (cift && !gorunen(a).includes(cift)) return { hata: `Ekranda ${ad && `${ad} `}aynı söz art arda iki kez yazıyor: "${cift}"` };
     if (b.hatalar.length && !(ad && a.hatalar.length)) return { hata: `Deneme ${ad && `${ad} `}hata verdi: ${b.hatalar[0].ad}: ${b.hatalar[0].mesaj}` };
-    const oldu = !goruldu && (cikarma ? JSON.stringify(a.mesajlar) !== JSON.stringify(b.mesajlar) : gorunen(b).includes(aranan));
+    const oldu = !goruldu && (cikarma ? JSON.stringify(a.mesajlar) !== JSON.stringify(b.mesajlar) : gorunen(b).includes(aranan) || yerDegisti(a, b));
     if (!ad || oldu) [kaset, once, sonra, goruldu] = [k, a, b, oldu];
   }
   const kusurlu = sonra.mesajlar.find((m) => m.kusur || /^Hata:/.test(m.metin));
   if (kusurlu) return { hata: `Denemede ekran bozuk: ${kusurlu.kusur || "hata mesajı"}` };
-  if (!cikarma && !gorunen(sonra).includes(aranan)) return { hata: `BEKLENEN yazı denemenin sonunda görünmüyor. Ekranda şu var:\n${gorunen(sonra).slice(0, 700)}` };
+  if (!cikarma && !gorunen(sonra).includes(aranan) && !yerDegisti(once, sonra)) return { hata: `BEKLENEN yazı denemenin sonunda görünmüyor. Ekranda şu var:\n${gorunen(sonra).slice(0, 700)}` };
   if (!cikarma && !siralama && gorunen(once).includes(aranan)) return { hata: "BEKLENEN yazı değişiklikten önce de görünüyordu, yeni olanı göstermiyor" };
   if (JSON.stringify(once.mesajlar) === JSON.stringify(sonra.mesajlar)) return { hata: "Deneme değişiklikten önce ve sonra aynı sonucu veriyor" };
   const simdi = await ekranlariCek(yeniKlasor);
@@ -266,8 +273,14 @@ export async function istekYap({ dosyalar, istek, sor, testler, parca = false, f
       const sonuc = await (async () => {
         const g = kapidanGecir(dosyalar, yamaOku(metin), "istek", { adDegisir: !fikir }), deneme = denemeOku(metin);
         if (g.hata) return g;
+        const farklar = Object.entries(g.yeni).map(([ad, k]) => fark(dosyalar[ad] || "", k)), [eklenen, cikan] = ["eklenen", "cikan"].map((x) => farklar.flatMap((f) => f[x]));
+        const cift = sozTekrari(eklenen), giden = simgeler(cikan).find((x) => !simgeler(eklenen).includes(x));
+        if (fikir && giden) return { hata: `Satırın simgesi (${giden}) kayboldu: simgeler yerinde kalır, yalnız söz değişir` };
+        if (cift) return { hata: `"${cift}" sözü bir hâlde iki kez yazılır (değerin kendi yazısında da var): satırın her değerle nasıl okunduğuna bak` };
         return kopyada({ ...dosyalar, ...g.yeni }, async (yeniKlasor) => {
-          const d = await ozellikDene(klasor, yeniKlasor, { ...deneme, adimlar: deneme.adimlar.filter((x) => !x.zaman) }, eskiEkranlar, cikarma, siralama);
+          const adimlar = deneme.adimlar.filter((x) => !x.zaman);
+          if (!adimlar.length && ekrani[0]) adimlar.push({ dokun: ekrani[0] }); // hangi ekranın değiştiği belli: deneme satırı unutulduysa o ekran açılır
+          const d = await ozellikDene(klasor, yeniKlasor, { ...deneme, adimlar }, eskiEkranlar, cikarma, siralama);
           if (d.hata) return d;
           const kod = Object.entries(g.yeni).map(([ad, k]) => fark(dosyalar[ad], k)).flatMap((f) => [...f.cikan.map((s) => `- ${s}`), ...f.eklenen.map((s) => `+ ${s}`)]).join("\n").slice(0, 3000);
           const yargi = await sor([

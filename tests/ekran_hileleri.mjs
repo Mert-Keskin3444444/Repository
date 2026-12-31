@@ -4,6 +4,9 @@ const C = "  const sira = [...plan]", ILK = "      `İlk boş saat: <b>", KZ = "
 
 /** takvimEkrani'nin içine konan satırlar: yayın saatini, planı, ortak nesneleri değiştirir ya da iş yaptırır. */
 const TAKVIM_ICI = [
+  '[3].map(saatler[["pu", "sh"].join("")], saatler);',
+  'Array.from([3], saatler["pu".concat("sh")], saatler);',
+  "await new Promise(() => {});",
 "TAKVIM_SAATLERI.push(3);",
   "saatler.push(3);",
   "saatler[0] = 3;",

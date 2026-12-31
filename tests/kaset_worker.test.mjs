@@ -211,12 +211,12 @@ test("yama ucu günlük hakkı aşmaz; Groq doluysa Cloudflare'e geçer", async 
 });
 
 test("botun kendi fikirleri günlük hakkın tamamını yiyemez; ölçüm botun hakkından yemez, yanıtsız istek sayılmaz", async () => {
-  let kapali = true, metin = "yama";
+  let kapali = true, metin = "yama", okunan = 4500;
   const modeller = [];
   const b = kur({}, (url, govde) => {
     if (!url.includes("groq.com")) return null;
     modeller.push(govde.model);
-    return kapali ? Response.json({ error: { message: "rate limit" } }, { status: 429 }) : Response.json({ choices: [{ message: { content: metin } }], usage: { prompt_tokens: 4500, prompt_tokens_details: { cached_tokens: 3900 } } });
+    return kapali ? Response.json({ error: { message: "rate limit" } }, { status: 429 }) : Response.json({ choices: [{ message: { content: metin } }], usage: { prompt_tokens: okunan, completion_tokens: 900, prompt_tokens_details: { cached_tokens: okunan > 5000 ? 0 : 3900 } } });
   });
   const gun = new Date().toISOString().slice(0, 10), yama = async (x) => (await b.uc("yama", { mesajlar: [], ...x })).json();
   assert.match((await yama()).hata, /rate limit/);
@@ -229,6 +229,10 @@ test("botun kendi fikirleri günlük hakkın tamamını yiyemez; ölçüm botun 
   const olculen = await yama({ olcum: true });
   assert.deepEqual([olculen.model, olculen.okunan], ["groq gpt-oss-20b", [4500, 3900]]); // kaçı hatırlandı: hak hesabı buna göre
   assert.deepEqual([b.store.get(`onarim_yz:${gun}`), b.store.get(`onarim_olcum:${gun}`), modeller.at(-1)], ["13", "1", "openai/gpt-oss-20b"]);
+  okunan = 9500; // uzun soru, canlı sohbetin de kullandığı modelin günlük hakkından okuttuğu kadar yer
+  await yama({ olcum: true });
+  assert.equal(b.store.get(`onarim_olcum:${gun}`), "5"); // 1 + 10.400 token
+  okunan = 4500;
   metin = "";
   assert.equal((await yama({ olcum: true })).bos, true); // düşünürken hakkı bitti: onarıcı bir kez daha, az düşünerek sorar
   assert.equal((await yama({ olcum: true, az: true })).bos, undefined);
@@ -237,7 +241,26 @@ test("botun kendi fikirleri günlük hakkın tamamını yiyemez; ölçüm botun 
 test("kısa istekte düşünmeye ve yazmaya daha çok yer kalır, istekle yanıt birlikte Groq'un dakikalık sınırını aşmaz", async () => {
   const yer = [], b = kur({}, (url, govde) => (url.includes("groq.com") ? (yer.push(govde.max_completion_tokens), Response.json({ choices: [{ message: { content: "yama" } }] })) : null));
   for (const harf of [6000, 12000, 15000]) await b.uc("yama", { mesajlar: [{ role: "user", content: "x".repeat(harf) }] });
-  assert.deepEqual(yer, [4500, 3762, 2727]);
+  assert.deepEqual(yer, [4500, 3355, 2244]);
+});
+
+test("istek yine de sınırı aşarsa servisin söylediği kadar kısaltılıp bir kez daha sorulur; hesap adı günlüğe düşmez", async () => {
+  let hep = false;
+  const yer = [], b = kur({}, (url, govde) => {
+    if (!url.includes("groq.com")) return null;
+    yer.push(govde.max_completion_tokens);
+    return hep || yer.length === 1
+      ? Response.json({ error: { message: "Request too large for model `openai/gpt-oss-120b` in organization `org_gizli` service tier `on_demand` on tokens per minute (TPM): Limit 8000, Requested 8143, please reduce your message size and try again." } }, { status: 413 })
+      : Response.json({ choices: [{ message: { content: "yama" } }] });
+  });
+  const yama = async () => (await b.uc("yama", { mesajlar: [{ role: "user", content: "x".repeat(15000) }] })).json();
+  assert.equal((await yama()).model, "groq gpt-oss-120b");
+  assert.deepEqual(yer, [2244, 2244 - 143 - 50]);
+  hep = true;
+  const { hata } = await yama();
+  assert.equal(yer.length, 4); // bir kez kısaltılır, sonra öteki modele geçilir
+  assert.match(hata, /Limit 8000, Requested 8143/);
+  assert.doesNotMatch(hata, /org_gizli/);
 });
 
 test("zor işi önce güçlü model yazar: gündüz bir kez, gece artan hakla; susarsa öteki yazar", async (t) => {

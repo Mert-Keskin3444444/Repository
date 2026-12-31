@@ -114,7 +114,7 @@ const GECE_HAKKI = 2; // yapılamayan iş en çok bu kadar gece yeniden denenir
 /** Güçlü model günde kaç kez yazar: Cloudflare'in bedava hakkını senaryo ve önizleme de yer, gündüz bir kez; hakkın yenilenmesine dört saat kala artanı kullanılır. */
 const gucluHakki = (ts = Date.now()) => (new Date(ts).getUTCHours() < 20 ? 1 : 3);
 const KENDI_PAYI = 12; // kendi fikirleri bundan çok yazdırmaz: kalan Mert'in isteklerine ve hatalara durur
-const GUNLUK_OLCUM = 40; // ölçüm başka bir modelle yapılır, botun hakkından yemez
+const GUNLUK_OLCUM = 40; // yaklaşık 2.500 token'lık birim; ölçüm onarımın hakkından yemez
 const deftere = async (kv) => (await kv.get(DEFTER, "json").catch(() => null)) || [];
 const bugun = () => new Date().toISOString().slice(0, 10);
 
@@ -184,10 +184,15 @@ async function yamaYazdir(env, { mesajlar, yargic, uzun, kendi, olcum, az, guclu
   const govde = { messages: mesajlar, temperature: 0.2, reasoning_effort: az ? "low" : "medium", ...(olcum && araclar && { tools: araclar, tool_choice: "auto", disable_tool_validation: true }) }; // araclar: asistanın sohbeti ölçülürken
   const oku = (d) => d?.choices?.[0]?.message?.content || d?.response || d?.output?.flatMap((x) => x.content || []).find((c) => c.type === "output_text")?.text || "";
   const denenen = [];
-  // Groq istekle yanıtı birlikte sayar, dakikada 8.000 token'ı aşan isteği hiç işlemez. Türkçe ve kod yaklaşık 2,9 harf/token.
-  const yanitHakki = araclar ? 2200 : Math.max(2400, Math.min(4500, 7900 - Math.ceil(mesajlar.reduce((n, m) => n + m.content.length, 0) / 2.9))); // 2200: canlı asistanın sınırı (asistan.js MODELLER)
+  // Groq istekle yanıtı birlikte sayar, dakikada 8.000 token'ı aşan isteği hiç işlemez. Ölçülen en sık kod isteği 2,71 harf/token (gpt-oss'un kendi sayacıyla, 14 istek).
+  const yanitHakki = araclar ? 2200 : Math.max(1900, Math.min(4500, 7800 - Math.ceil(mesajlar.reduce((n, m) => n + m.content.length, 0) / 2.7))); // 2200: canlı asistanın sınırı (asistan.js MODELLER)
   const gemma = ["cloudflare gemma-4-26b", async () => env.AI && (await cfSor(env, "@cf/google/gemma-4-26b-a4b-it", { messages: mesajlar, max_tokens: 1500 }, { messages: mesajlar, max_tokens: 1500 })).d];
-  const groq = (ad) => [`groq ${ad}`, async () => (await groqSor(env, { ...govde, model: `openai/${ad}`, max_completion_tokens: yanitHakki }, 60000)).d];
+  const groq = (ad) => [`groq ${ad}`, async () => {
+    const gonder = async (hak) => (await groqSor(env, { ...govde, model: `openai/${ad}`, max_completion_tokens: hak }, 60000)).d;
+    const d = await gonder(yanitHakki), [, sinir, istenen] = String(d?.error?.message || "").match(/too large.*Limit (\d+), Requested (\d+)/s) || [];
+    const kalan = yanitHakki - (istenen - sinir) - 50; // tahmin tutmadıysa servis fazlasını söyler: yanıta o kadar az yer bırakılıp bir kez daha sorulur
+    return kalan > 1000 && kalan < yanitHakki ? gonder(kalan) : d;
+  }];
   const cf120 = ["cloudflare gpt-oss-120b", async () => env.AI && (await cfSor(env, "@cf/openai/gpt-oss-120b", { ...govde, max_tokens: 6000 }, { messages: mesajlar, max_tokens: 6000 })).d];
   // Kod yazmakta gpt-oss-120b'den iyi, ama bir yanıtı ücretsiz günlük hakkın yaklaşık onda birini yer. Hakkı dolduysa ya da susarsa ötekiler yazar.
   const gucluSayaci = `onarim_guclu:${bugun()}`, gucluN = guclu ? Number((await kv.get(gucluSayaci, "text")) || 0) : Infinity;
@@ -205,13 +210,15 @@ async function yamaYazdir(env, { mesajlar, yargic, uzun, kendi, olcum, az, guclu
     const d = await sor().catch((h) => ({ error: { message: String(h?.message || h) } }));
     const metin = oku(d);
     if (d && !d.error && !sayildi) {
-      await kv.put(sayac, String(n + 1), { expirationTtl: 2 * 86400 }); // servisin hiç işlemediği istek haktan sayılmaz
+      // Servisin hiç işlemediği istek haktan sayılmaz. Ölçüm canlı sohbetin modelini paylaşır, onun günlük 200.000 token'ı var: uzun soru okuttuğu kadar sayılır, en çok yarısını yer.
+      const yenen = olcum && d.usage ? (d.usage.prompt_tokens || 0) - (d.usage.prompt_tokens_details?.cached_tokens || 0) + (d.usage.completion_tokens || 0) : 0;
+      await kv.put(sayac, String(n + Math.max(1, Math.round(yenen / 2500))), { expirationTtl: 2 * 86400 });
       sayildi = true;
     }
     const cagri = d?.choices?.[0]?.message?.tool_calls;
     // Düşünürken hakkı biten model yamayı yarıda keser ("DOSYA:" deyip kalır): boş yanıt gibi bir kez daha, az düşünerek sorulur.
     if (metin || cagri?.length) return { model, metin, ...(cagri?.length && { cagri }), ...(olcum && d.usage && { okunan: [d.usage.prompt_tokens, d.usage.prompt_tokens_details?.cached_tokens || 0] }), ...(!uzun && !yargic && !az && d.choices?.[0]?.finish_reason === "length" && { bos: true }) };
-    denenen.push(`${model}: ${String(d?.error?.message || "boş yanıt").slice(0, 160)}`);
+    denenen.push(`${model}: ${String(d?.error?.message || "boş yanıt").replace(/ in organization `[^`]*`| service tier `[^`]*`/g, "").slice(0, 200)}`); // hesap adı herkese açık günlüğe düşmesin
   }
   return { hata: denenen.join(" | "), ...(sayildi && !az && { bos: true }) };
 }
