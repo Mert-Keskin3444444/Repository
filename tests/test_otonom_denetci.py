@@ -1434,6 +1434,16 @@ def test_kare_ancak_taninan_kisilere_ve_esyaya_gore_kesilir():
     # Yan yana iki kişi kareyi boydan boya dolduruyor
     assert _yaklas([(0.46, [219, 278, 257, 335]), (0.37, [132, 281, 177, 328])], [k.IKI_KISI],
                    a_person=[(0.42, [142, 263, 333, 551]), (0.34, [10, 240, 141, 555])]) is None
+    # Dökümhane provası (31 Aralık): torunun omzu sağ kenara değiyordu, halat gibi yarısı yeter sayıldı ve yüzü kesik kaldı
+    assert _yaklas([(0.5, [252, 308, 321, 386]), (0.6, [109, 119, 192, 214])], [k.IKI_KISI], a_person=[(0.45, [1, 74, 225, 634]), (0.31, [214, 264, 351, 637])]) is None
+    # Kenara değen kişi dar yer kaplıyorsa kesim onu bütün alır
+    assert _yaklas([(0.5, [262, 208, 310, 270]), (0.6, [169, 199, 222, 264])], [k.IKI_KISI], a_person=[(0.45, [141, 174, 235, 634]), (0.31, [244, 184, 351, 637])]) == (352, 640)
+
+
+def test_kenara_degen_kopegin_basi_kesilmez():
+    yuz, kopek, ip = (0.61, [150, 140, 206, 216]), [(0.8, [205, 330, 351, 560])], [(0.8, [1, 330, 351, 400])]
+    assert _yaklas([yuz], ["a dog"], a_dog=kopek) == (352, 640) and _yaklas([yuz], ["the rope"], the_rope=ip) == (352, 640)
+    assert _yaklas([yuz], ["a dog"], a_dog=ip) is None          # kareyi boydan boya dolduran hayvan kesilemez, halat kesilir
 
 
 def _pay(kutu, yuz):
