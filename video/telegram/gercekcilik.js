@@ -105,7 +105,7 @@ const TARZ_GUNESI = /(,\s*)(?:[\w-]+\s+){0,3}sunlight\b/i, OCAK_ISIGI = /\bnatur
 // "A heavy grey sky with driving rain ... Dim, cool natural light" altında duygu tarzının "soft warm light" sözü: yüz sıcak, deniz soğuk ışıkta çizilir.
 // Dışarıda, kapalı gökte ve sıcak bir ışık kaynağı anılmıyorsa tarz da göğün ışığına uyar.
 // "A dark pine forest, blue sky above" kapalı gök değildir (denetim, #831): koyuluk göğün kendi sıfatı olmalı.
-const SERT_GOK = /\b(?:storm\w*|torrential|driving rain|heavy rain|blizzard|overcast|(?:heavy|leaden|slate|charcoal|bruised|dark)(?:[\s,-]+(?:and|heavy|leaden|slate|charcoal|bruised|dark|low|grey|gray|black|blue|purple|cloudy|clouded|rainy|winter|evening|morning|cold|steel|iron))*[\s,-]+sky|sky\s+(?:(?:is|hangs?|looms?|turns?|grows?|low|low and|thick and)\s+){0,3}(?:heavy|leaden|slate|bruised|dark))\b/i;
+const SERT_GOK = /\b(?:storm\w*|torrential|driving rain|heavy rain|blizzard|overcast|(?:heavy|leaden|slate|charcoal|bruised|dark)(?:[\s,-]+(?:and|heavy|leaden|slate|charcoal|bruised|dark|low|grey|gray|black|blue|purple|cloudy|clouded|rainy|winter|evening|morning|cold|steel|iron))*[\s,-]+sky|sky\s+(?:(?:is|hangs?|looms?|turns?|grows?|an?|low|low and|thick and|thick|deep|very)[\s,]+){0,4}(?:heavy|leaden|slate|bruised|dark))\b/i;
 const ACIK_GOK = /\bclear (?:[\w-]+ )?sk(?:y|ies)\b|(?<!\b(?:dark|slate|steel|charcoal|grey|gray|leaden)[\s-])\bblue sk(?:y|ies)\b|\bsunny\b/i;
 const SICAK_KAYNAK = /\b(?:warm\w*|amber|golden|orange|sunset|sunrise|sun|sunlight|sunlit|fires?|flames?|embers?|candles?|lanterns?|lamps?|torch(?:es)?|hearth|furnace|forge|lights)\b/i, TARZ_SICAK = /(,\s*soft )warm(?= light\b)/i;
 export const tarzIsigi = (gorsel, dunya, gece) => {
