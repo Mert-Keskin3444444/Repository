@@ -1,0 +1,26 @@
+name: Video Haberi
+
+# Bot bir videoyu bitirdiğinde ya da bitiremediğinde haberini "Video haberleri" PR'ının altına yazar: PR'ı izleyen ekip aynı dakikada uyanır.
+# Haberi bot yollar (feat/evrim-motoru dalında video/telegram/haber.js). Satırda yalnız işin sonucu yazar; konu, başlık ve bağlantı yazılmaz.
+# repository_dispatch yalnız varsayılan daldan çalıştığı için bu dosya main'de durur.
+on:
+  repository_dispatch:
+    types: [video-haberi]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  yaz:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Haberi PR'a yaz
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SATIR: ${{ github.event.client_payload.satir }}
+        run: |
+          no=$(gh api "repos/$GITHUB_REPOSITORY/pulls?state=open&head=$GITHUB_REPOSITORY_OWNER:claude/video-haberleri" --jq '.[0].number // empty')
+          if [ -z "$no" ]; then echo "::error::Açık 'Video haberleri' PR'ı yok (dal claude/video-haberleri), haber yazılamadı"; exit 1; fi
+          jq -n --arg satir "${SATIR:0:500}" '{body: $satir}' | gh api "repos/$GITHUB_REPOSITORY/issues/$no/comments" --input - --jq .html_url
