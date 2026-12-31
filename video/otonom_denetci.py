@@ -515,7 +515,7 @@ def _tek_sorulari(bas: str) -> list[tuple[str, str | int, bool]]:
         return []
     adlar = dict.fromkeys((m[1] or m[2]).lower() for m in _TEK.finditer(_tarifi(bas)))
     return [("tek", FAZLA.format(_cogul(x), k._ad(bas) if _insan(bas) else "head of the character" if x in ("feather", "horn", "antenna") else "character"), False)
-            for x in adlar]
+            for x in adlar if not (x == "collar" and _insan(bas))]     # gömleğin yakası iki parçadır: "Are there two collars on the boy?" sekiz sağlam kareyi eledi
 
 
 def _sizma_sorulari(bas: str, ozel: str, ikinci: str, ayrinti: bool) -> list[tuple[str, str | int, bool]]:
@@ -979,6 +979,31 @@ def _agiz_sorusu(bas: str, ozel: str, *kisiler: str) -> list[tuple[str, str | in
     return [("bas", AGIZDAKI.format(c, "his" if c in ("man", "boy") else "her"), False) for c in dict.fromkeys(filter(None, cinsler))]
 
 
+# Yakın planda çocuğun saçına mavi, ip gibi halkalar çizildi (31 Aralık, 21:00 videosu): 0,91. Kısa saçlı 11 erkek ve çocukta en çok 0,44; örgülü ve uzun saçlı
+# kadında sağlam saç da 0,73'e çıktı, onlara sorulmaz.
+SACTAKI_IP = "Is there a string or a wire in the {}'s hair?"
+_SACA_TAKILI = re.compile(rf"\b(?:{_SAC}|ribbons?|beads?|bands?|headbands?|hairbands?|bandanas?|wreath|threads?|strings?|wires?|straw|twigs?|leaves|seaweed|cobwebs?|long|shoulder-length|bald|shaved|"
+                          r"hats?|caps?|helmets?|hoods?|turbans?|headscar(?:f|ves)|berets?|crown|goggles|headphones|headlamp)\b", re.I)
+
+
+def _sac_sorusu(bas: str, ozel: str) -> list[tuple[str, str | int, bool]]:
+    """Kısa saçlı erkeğin ya da çocuğun saçında ip gibi teller mi var? Saçına bir şey takılı, saçı örtülü ya da uzaktan görünene sorulmaz."""
+    if (kim := _cinsi(bas)) not in ("man", "boy") or _insan(bas) != 1 or not re.search(r"\bhair\b", bas, re.I) or _SACA_TAKILI.search(f"{_tarifi(bas)} {ozel}") \
+            or k._kadraj_no(ozel, bas) in (0, k.AYRINTI) or _COK_UZAKTAN.search(ozel) or k._SIRTI_DONUK.search(ozel):
+        return []
+    return [("islak", SACTAKI_IP.format(kim), False)]
+
+
+# Kayığı iten çocuk kayığın içinde çizildi (aynı video): 0,79; kıyıda durup iten iki karede 0,08 ve 0,17
+_DISINDA = re.compile(r"\bcharacters? on the ground outside the (\w+)\.")
+
+
+def _disinda_sorusu(bas: str, ozel: str) -> list[tuple[str, str | int, bool]]:
+    """Kayığı, arabayı iten kişi (otonom_netlik.agir_is) itmesi gereken şeyin içinde mi?"""
+    m = _DISINDA.search(ozel)
+    return [("eylem", f"Is the {k._ad(bas)} standing inside a {m[1]}?", False)] if m and _insan(bas) == 1 else []
+
+
 def _uzuv_sorusu(bas: str, ikinci: str = "") -> list[tuple[str, str | int, bool]]:
     return [("uzuv", UZUV.format(k._ad(bas)), False)] if k._uzuvsuz(bas) and not ikinci and not k.COGUL.match(bas) else []
 
@@ -1232,7 +1257,7 @@ def sahne_sorulari(bas: str, ozel: str, ikinci: str = "", nesne: str = "", son: 
     """Sahnenin soruları. Ayrıntı planında kahraman görünmeyebilir: yalnız ayrıntının kendi hareketi sorulur, kahramanın koşusu değil."""
     if ucuncu and ikinci and bas:
         s = _uclu_sorulari(bas, ozel, ikinci, ucuncu, sahne_sorulari(bas, ozel, ikinci, nesne, son), sahne_sorulari(bas, ozel, ucuncu, nesne, son))
-        s = [x for i, x in enumerate(s) if x[0] != "eylem" or not i] + _oteki_isler(bas, k.tek_olcek(ozel, bas), ikinci, ucuncu)
+        s = [x for i, x in enumerate(s) if x[0] != "eylem" or not i and '"' in x[1]] + _oteki_isler(bas, k.tek_olcek(ozel, bas), ikinci, ucuncu) + _disinda_sorusu(bas, ozel)
         s = [x for x in s if x[0] != "bas"] + _ortulen_yuz(bas, k.tek_olcek(ozel, bas), (bas, ikinci, ucuncu), nesne) + _kucaktaki(ozel, _tarifi(bas), ikinci, ucuncu) + _agiz_sorusu(bas, k.tek_olcek(ozel, bas), _tarifi(bas), ikinci, ucuncu)
         return [("eylem", re.sub(r'"(.+)"', lambda m: f'"{_adi_kim(m[1], bas, ikinci, ucuncu)}"', x[1]), *x[2:]) if x[0] == "eylem" else x for x in s]
     if not bas:         # tek sahnelik işte tarif olaydan ayrılamaz: ilk cümle kahramanın boyunu anlatır
@@ -1291,7 +1316,7 @@ def sahne_sorulari(bas: str, ozel: str, ikinci: str = "", nesne: str = "", son: 
                                 k._kadraj_no(ozel, bas) == len(k.KADRAJLAR) - 1, _giydirilen(ikinci, ozel))
             + (_gorunum_sorulari(ikinci, _anilan(ikinci, bas) or _kim(ikinci), ozel, genis=k._kadraj_no(ozel, bas) == len(k.KADRAJLAR) - 1, altta=_giydirilen(_tarifi(bas), ozel))
                if ikinci and not uzakta else []) + ([] if uzakta or not ikinci else _oteki_isler(bas, ozel, ikinci) + _ortulen_yuz(bas, ozel, (bas, ikinci), nesne) + _kucaktaki(ozel, _tarifi(bas), ikinci))
-            + ([] if uzakta else _agiz_sorusu(bas, ozel, _tarifi(bas), ikinci)))
+            + ([] if uzakta else _agiz_sorusu(bas, ozel, _tarifi(bas), ikinci) + _sac_sorusu(bas, ozel) + _disinda_sorusu(bas, ozel)))
 
 
 def _duran(cumle: str, ad: str) -> bool:
@@ -1468,6 +1493,8 @@ def onarim_metni(bas: str, soru: tuple[str, str | int, bool], ikinci: str = "") 
         return ""               # üç kişiden hangisinin fazla olduğu söylenemez
     ad, iki = k._ad(bas) or "character", ne in (4, KAC_KISI[2])
     if tur == "eylem":
+        if '"' not in ne:
+            return ""           # kayığın içindeki kişi yerinde düzeltilmez, kare baştan çizilir
         ne_olsun = f"Change the image so that it shows this: {ne[ne.index(chr(34)) + 1:-1]}"
     elif tur == "goz":
         # "Remove the other eye" iki gözü de sildi; gözün tarifi yazılmayınca kehribar göz beyaz oldu

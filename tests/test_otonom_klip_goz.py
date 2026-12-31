@@ -40,7 +40,10 @@ def test_kameraya_bakmasi_istenene_sorulmaz():
     ([.04, .71, .68, .7, .5, .32], [.96, .9, .8, .6, .5, .4], ["bakis"]),            # sonda balta hâlâ yarı görünür
     ([.04, .1, .1, .1, .1, .1], [.96, .9, .76, .5, .32, .41], ["esya"]),             # balta kancaya döndü
     ([.9, .9, .93, .93, .87, .9], [], ["bakis"]),
-    ([.95, .9, .1, .1, .7, .2], [.9] * 6, []),                                       # yalnız göz kayması
+    ([0, 0, 0, .44, .44, .76], [.96] * 6, ["bakis"]),                                # 31 Aralık 21.00: son iki saniye kameraya baktı
+    ([.01, .01, .03, .74, .3, .64], [], ["bakis"]),                                  # 15.00: torununu kaldıran adam kameraya gülümsedi
+    ([.03, .32, .18, .05, .27, .01], [], []),                                        # yürürken kameranın yanından bakıyor
+    ([.95, .7, .1, .1, .3, .2], [.9] * 6, []),                                       # yalnız göz kayması
     ([0] * 6, [.3, .4, .3, .2, .1, .1], []),                                         # eşya baştan görünmüyor: söylenecek söz yok
     ([0] * 6, [.9, .9, .1, .1, .9, .9], []),                                         # el bir an önünü kapattı
 ])
@@ -66,9 +69,9 @@ def test_goz_bir_kez_acilir_ve_klipleri_sirayla_yanitlar(monkeypatch, tmp_path):
                                   "    return lambda g, soru: g.getpixel((0, 0))[0] / 100 if 'camera' in soru else .9\n")
     bakan = KLIP.copy()
     bakan[30:] = 80
-    assert goz.bak(bakan, METIN) == ["bakis"]
+    assert goz.bak(bakan, METIN) == ["bakis"] and goz.son_bakis() >= goz.BAKIS
     surec = goz._GOZ.surec
-    assert goz.bak(KLIP, METIN) == []
+    assert goz.bak(KLIP, METIN) == [] and goz.son_bakis() < goz.BAKIS       # iki çizimden az bakanı seçilir
     assert goz._GOZ.surec is surec
     goz._GOZ.kapat()
 

@@ -50,6 +50,7 @@ from otonom_acik import acik_hafizasi  # noqa: E402
 from otonom_islak import islak_hafizasi  # noqa: E402
 from otonom_kirik import kirik_hafizasi  # noqa: E402
 from otonom_netlik import cizilir, netlestir  # noqa: E402
+from otonom_noktala import noktala  # noqa: E402
 
 CIKTI = os.environ.get("MERT_OUT_DIR", "/workspace/outputs")
 PARCA_SN = oa.PARCA_SN
@@ -961,6 +962,9 @@ def uret_video(is_id: str, prompt: str, seslendirme: str, sure: int, res: str, t
     basta: sonu başta gösteren açılış; orada okunacak söz ya da True (otonom_basta). Üç sahneden kısa ve konuşmalı videoda yapılmaz.
     kurgu_kalsin: ara klasör silinmez, "kurgu" ile döner; onu çağıran siler."""
     notlar: list[str] = []
+    if (noktali := noktala(prompt)) != prompt:
+        prompt = noktali
+        notlar.append("senaryonun noktalı virgülle bağladığı cümleler ayrıldı")
     prompt = cizilir(prompt)
     if (net := netlestir(prompt)) != prompt:
         prompt = net
@@ -985,7 +989,7 @@ def uret_video(is_id: str, prompt: str, seslendirme: str, sure: int, res: str, t
     # Sahne bir parçadan uzunsa ara planın hangi parçaya gireceği belirsizdir. Konuşan yüzün üstüne ara plan girmez.
     sahneler = render.sahnelere_ayir(prompt)
     secilen = kurgu_.ara_sec(ara_cekimler, parca, kurgu) if len(sahneler) == parca else []
-    secilen = [(no, netlestir(cizilir(p))) for no, p in secilen if not konusma[no]]
+    secilen = [(no, netlestir(cizilir(noktala(p)))) for no, p in secilen if not konusma[no]]
     kirik, secilen = kirik_hafizasi(prompt, secilen)
     if kirik != prompt:
         prompt, sahneler = kirik, render.sahnelere_ayir(kirik)

@@ -662,3 +662,18 @@ def test_konusmayanin_klibinde_ses_yalniz_ortamdir(tmp_path):
     ses = {"kisi": {"kim": "kahraman", "ses": "erkek_genc1", "ad": ""}, "soz": "Gel.", "satir": 0, "sira": 0, "ses": "a.wav"}
     konusan = _metinler(tmp_path, olay, konusma=[ses])[0]
     assert k.SESSIZ not in konusan and konusan.count("<AUDCAP>") == 1
+
+
+@pytest.mark.parametrize("eylem, esya", [
+    ("Water drips across the wet boards. Macro insert shot of the oil-slicked planks, eye-level, gentle push-in.", "the oil-slicked planks"),
+    ("The brass bell swings hard and its clapper strikes the dented lip. Macro insert shot of the brass bell with a dent on its lip, eye-level.", "the brass bell"),
+    ("Dust pours down. Macro insert shot of the round grey stone on ochre rock, eye-level.", "the round grey stone"),
+    ("The plank cracks under the load. Macro insert shot of the oak plank, eye-level.", ""),
+    ("Rain strikes the puddle. Macro insert shot of the puddle on grey paving stones, eye-level.", ""),
+    ("Rain beats on the cloth. Macro insert shot of the red umbrella cloth, eye-level.", ""),
+    ("He grips the oak plank. Close-up shot of the plank.", "")])
+def test_ara_planda_sert_esya_bicimini_korur(tmp_path, eylem, esya):
+    """Islak tahtanın yakın planında tahta su gibi aktı, üstünde yapraklar belirdi (31 Aralık, bvjcs0b9, 7,6. saniye)."""
+    assert k.kati(eylem) == (k.KATI.format(esya) if esya else "")
+    m = _metinler(tmp_path, [eylem, "He walks along the wall."])
+    assert (k.KATI.format(esya or "the ") in m[0]) == bool(esya) and "The solid shape" not in m[1]

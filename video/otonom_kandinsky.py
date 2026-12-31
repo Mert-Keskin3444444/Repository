@@ -54,6 +54,14 @@ _AYRILIR = re.compile(r"\b(?:turn(?:s|ing)? (?:away|a?round|back)|(?:walk|run|sp
 SESSIZ = " <AUDCAP>Only the natural sounds of the place and of the movement, no voices, no music.<ENDAUDCAP>"
 _SES_CIKARIR = re.compile(r"\b(?:(?:speak|say|talk|tell|shout|scream|yell|cry|call|sing|hum|whisper|laugh|giggl|chuckl|sob|moan|groan|grunt|gasp|pray|chant|cheer|argu|answer|mutter|murmur|whistl|beg|plead|"
                           r"announc|greet|roar|bark|howl|growl|meow|neigh|chirp)(?:s|es|ed|ing|ging|ming)?|said|told|sang|sung|cries|cried|repl(?:y|ies|ied|ying)|reads? aloud|voices?|words?)\b(?!-)", re.I)
+# Yakından gösterilen tahta su gibi aktı, üstünde yapraklar belirdi (31 Aralık, bvjcs0b9, 7,6. saniye): kişisiz ara planın sert eşyasının biçimini
+# koruyacağı söylenir. Olayda kırılan, eriyen, açılan ya da yontulan bir şey varsa söylenmez.
+KATI = " The solid shape and the surface of {} stay exactly the same from start to end."
+_KATI = re.compile(r"\binsert shot of (the (?:(?!(?!(?:ring|string|spring|king|wing|railing|ceiling)\b)\w+ing\b|(?:on|in|with|under|against|beside|over|as|while|at|near|behind|between|covered|filled|full)\b)[\w'’-]+ ?){1,8})", re.I)
+_SERT = re.compile(r"\b(?:wood(?:en)?|oak|pine|walnut|timbers?|planks?|boards?|logs?|beams?|hull|deck|crates?|stones?|rocks?|granite|marble|bricks?|cobble(?:stone)?s?|steel|iron|brass|bronze|copper|silver|gold(?:en)?|tin|metal|"
+                   r"anvil|hammer|bell|blade|chain|wheel|gears?|lock|key|hinge|lantern|clock|compass|glass|clay|ceramic|porcelain)\b(?! (?:light|glow|dust|sparks?|chips?|shavings?|honey|oil|juice|liquid))", re.I)
+_BOZULUR = re.compile(r"\b(?:break|crack|split|splinter|snap|shatter|smash|burst|explod|crumbl|crush|melt|bend|twist|warp|fold|unfold|open|clos|carv|chisel|saw|cut|slic|chop|peel|tear|burn|char|collaps|mould|mold|bloom|grow)"
+                      r"(?:s|es|ing|ning|ping|ting)?\b(?!-)|\bblows? up\b", re.I)      # "the dented lip", "one bent rib" eşyanın kendi hâlidir
 # Sahnenin kendisi dönmesini istiyorsa söylenmez; "turns the key" dönmek değildir
 _DONER = re.compile(r"\b(?:turn(?:s|ing|ed)?\b(?! (?:the|an?|its|this|that) )|(?:spin(?:s|ning)?|(?:whirl|pivot|swivel)(?:s|ing)?)\b|wheel(?:s|ing) (?:a?round|about)|"
                     r"(?:look|glanc|star|peer|gaz|smil)\w* (?:back\b|over (?:his|her|its|their|one) shoulder|(?:in)?to the (?:camera|lens)|at the (?:camera|viewer|lens))|"
@@ -228,6 +236,12 @@ def bakisli(kadraj: str, eylem: str) -> str:
     return re.sub(r": the face and\b", f": the face, turned {yer}, and", kadraj, count=1)
 
 
+def kati(eylem: str) -> str:
+    """Kişisiz ara planda ("Macro insert shot of the oak planks") sert eşyanın biçimini koruyacağını söyleyen cümle ya da ""."""
+    m = _KATI.search(eylem)
+    return KATI.format(m[1].strip()) if m and _SERT.search(m[1]) and not _BOZULUR.search(eylem[:m.start()]) else ""
+
+
 def sirttan(sahneler: list[str]) -> set[str]:
     """Kahramanın sırttan göründüğü (omuz üstü ya da arkadan çekilen) ve sahnede dönmesi istenmeyen sahneler."""
     import otonom_hareket as h
@@ -294,7 +308,8 @@ def isler_yap(prompt: str, parca: int, kareler: str, tohum: int, etiket: str, ou
     metin = [mekani_sabitle((kisa if s else tam)[p]).replace(MEKAN, NET + MEKAN, 1) for p, s in zip(promptlar, son)]
     metin = [kamerayi_kilitle(m) if s or k or p in duran else m for m, p, s, k in zip(metin, promptlar, son, konusan)]
     yandaki = otonom_hareket.yandakilerin_yuzu(promptlar)
-    metin = [m.replace(MEKAN, (SIRTTAN if p in arkadan else bakisli(yakin.get(p, ""), "" if k else m.split(MEKAN)[0]) + ("" if k else yandaki.get(p, ""))) + MEKAN, 1)
+    metin = [m.replace(MEKAN, (SIRTTAN if p in arkadan else bakisli(yakin.get(p, ""), "" if k else m.split(MEKAN)[0]) + ("" if k else yandaki.get(p, ""))
+                       + kati(m.split(MEKAN)[0])) + MEKAN, 1)
              for m, p, k in zip(metin, promptlar, konusan)]       # konuşanın bakışını konuşma metni yazar
     olay = [" ".join(otonom_hareket._cumleler(m.split(MEKAN)[0])) for m in metin]
     anlatim = [otonom_konusma.anlatim(m, k["kisi"]) if k else "" for m, k in zip(metin, konusan)]

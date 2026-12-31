@@ -226,6 +226,7 @@ def test_cizim_dongusune_bagli(monkeypatch, tmp_path, capsys):
 
 
 def test_not_uretim_kaydina_girer(monkeypatch, tmp_path):
+    monkeypatch.setenv("MERT_GORSEL_ENV", str(tmp_path / "yok"))                  # kare ortamı kurulu makinede de aynı yanıt
     yol, notlar = tmp_path / "p.mp4", []
     monkeypatch.setattr(k, "isler_yap", lambda *_: [{"metin": "m", "yol": str(yol), "tohum": 1}])
 
@@ -317,3 +318,34 @@ def test_klip_gozunun_bulgusu_yeniden_cizdirir_hatasi_klibi_bozuk_saymaz(olc, mo
     assert x.en_iyi(ciz, 2, "parça 2/3", metin="m2")[1] == "ses2" and "kart dolu" in x.ozet()
     x.en_iyi(ciz, 3, "parça 3/3")                                                 # metni verilmeyen klibe gözle bakılmaz
     assert sorulan == ["m1", "m1", "m2"] and cagri == [1, 1001, 2, 3]
+
+
+@pytest.mark.parametrize("ilk,yeni,secilen", [(3.09, 1.64, "ses1001"), (2.0, 1.7, "ses1"), (1.64, 3.09, "ses1")])
+def test_iki_cizim_de_kameraya_bakiyorsa_az_bakan_kalir(olc, monkeypatch, ilk, yeni, secilen):
+    import otonom_kalite
+    import otonom_klip_goz
+    sira, son = [ilk, yeni], []
+    monkeypatch.setattr(otonom_klip_goz, "bak", lambda c, m: (son.append(sira.pop(0)), ["bakis"])[1])
+    monkeypatch.setattr(otonom_klip_goz, "son_bakis", lambda: son[-1])
+    monkeypatch.setattr(d, "basi_kalmali", lambda m: False)
+    x = d.Denetim()
+    ciz, _ = olc([], [])
+    assert x.en_iyi(ciz, 1, "parça 3/4", metin="m")[1] == secilen
+    if secilen == "ses1001":
+        assert x.notlar == ["parça 3/4 üretim sırasında yeniden çizildi (kişi işini bırakıp kameraya bakıyor), kameraya bakış azaldı, bitmedi, "
+                            "kalan kusur: kişi işini bırakıp kameraya bakıyor"]
+    else:
+        assert x.notlar == ["DİKKAT: parça 3/4 kusurlu kaldı (kişi işini bırakıp kameraya bakıyor), ikinci çizim de düzeltmedi"]
+    assert [k["kod"] for k in otonom_kalite.kusurlar(x.notlar, 4, 4)] == ["bakis"]     # iki durumda da kalan kusur bildirilir
+
+
+def test_az_bakan_cizim_baska_kusur_getirirse_secilmez(olc, monkeypatch):
+    import otonom_klip_goz
+    sira = [(3.0, ["bakis"]), (1.6, ["esya", "bakis"])]
+    son = []
+    monkeypatch.setattr(otonom_klip_goz, "bak", lambda c, m: (son.append(sira.pop(0)), son[-1][1])[1])
+    monkeypatch.setattr(otonom_klip_goz, "son_bakis", lambda: son[-1][0])
+    monkeypatch.setattr(d, "basi_kalmali", lambda m: False)
+    x = d.Denetim()
+    ciz, _ = olc([], [])
+    assert x.en_iyi(ciz, 1, "parça 1/1", metin="m")[1] == "ses1" and "düzeltmedi" in x.notlar[0]

@@ -14,6 +14,7 @@ sys.path.insert(0, str(KOK / "video"))
 
 import otonom_denetci as d  # noqa: E402
 import otonom_kareler as k  # noqa: E402
+import otonom_netlik as n  # noqa: E402
 import otonom_uretim as u  # noqa: E402
 
 ADAM = "A tall man in a grey coat"
@@ -400,6 +401,9 @@ def test_tek_olan_esya_iki_mi():
     assert tek(LIRA) == ["Are there two feathers on the head of the character?"]
     assert tek(POSTACI) == ["Are there two braids on the postwoman?"]
     assert tek(f"{ADAM}, a single vibrant crimson scarf around his neck. {DUNYA}.") == ["Are there two scarves on the man?"]
+    # gömleğin yakası iki parçadır (31 Aralık 21.00: sekiz sağlam kare "iki yakalı" diye elendi); köpeğin tasması yine sorulur
+    assert tek(f"{ADAM}, wearing a linen shirt; a single bright orange wool collar stands out against the muted earth tones. {DUNYA}.") == []
+    assert tek(f"A small brown dog, a single red collar around its neck. {DUNYA}.") == ["Are there two collars on the character?"]
     for bas in ("A girl with two long braids and a wool hat", "A man with one green eye and one blue eye, a bag of apples", "A robot with one arm and a cloak",
                 "Two brothers, each with a single feather"):
         assert tek(f"{bas}. {DUNYA}.") == []
@@ -2314,3 +2318,30 @@ def test_agizda_cikan_cop_sorulur():
 def test_isimden_sonra_yazilan_yas_da_sorulur(tarif, sorulan):
     """"a woman of seventy" yazan ninenin genç çizildiği hiç sorulmuyordu (21.00 provası, 31 Aralık)."""
     assert d._yas_sorulari(tarif) == sorulan
+
+
+def test_kisa_sactaki_ip_sorulur():
+    """31 Aralık 21:00 videosu: yakın plandaki çocuğun saçında mavi, ip gibi halkalar vardı."""
+    oglan = "A young boy, about ten, short messy black hair, wearing a linen shirt."
+
+    def sor(olay, bas=oglan, *yan):
+        return [x for x in d.sahne_sorulari(bas, olay, *yan) if "string or a wire" in str(x[1])]
+    assert sor("He slides his fingers along the planks. A close-up of the face.") == [("islak", d.SACTAKI_IP.format("boy"), False)]
+    assert sor("He looks up. Medium shot.", "A man in his late thirties with short black hair, wearing a brown wool coat.") == [("islak", d.SACTAKI_IP.format("man"), False)]
+    # Örgülü, uzun ve örtülü saça, saçına bir şey takılana, sırtı dönük ve uzaktakine, insan olmayana sorulmaz
+    for bas in ("A woman of forty with short brown hair, wearing a coat.", "A man in his thirties with long black hair, wearing a coat.", "An old man with grey hair, wearing a wool cap and a coat.",
+                "A young boy, about ten, black hair tied with a red ribbon.", "A white goat with short hair."):
+        assert not sor("He looks up. Medium shot.", bas), bas
+    for olay in ("Dry leaves fall on him as he looks up. Medium shot.", "He crosses the field. Extreme wide shot.", "He walks away from the camera. Medium wide shot."):
+        assert not sor(olay), olay
+
+
+def test_kayigi_iten_kisi_kayigin_icinde_mi():
+    """Aynı video: "He shoves the massive boat" sahnesinde çocuk kayığın içinde duruyordu (0,79); kıyıda itenler 0,08 ve 0,17."""
+    oglan, dede = "A young boy, about ten, short black hair, wearing a linen shirt.", "the grandfather, a man of seventy with a white beard, wearing a blue wool coat."
+    olay = n.agir_is(f"{oglan} He shoves the massive boat forward. Three-quarter front tracking shot.").removeprefix(f"{oglan} ")
+    soru = ("eylem", "Is the boy standing inside a boat?", False)
+    assert soru in d.sahne_sorulari(oglan, olay) and soru in d.sahne_sorulari(oglan, olay, dede)
+    assert d.sahne_sorulari(oglan, olay, dede, "", "", "the farmer, a man of forty with a black mustache, wearing a green vest.").count(soru) == 1
+    assert d.onarim_metni(oglan, soru) == ""                                       # yerinde düzeltilmez, baştan çizilir
+    assert soru not in d.sahne_sorulari(oglan, "He stands in the boat and waves. Medium shot.")

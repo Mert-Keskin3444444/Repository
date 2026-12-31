@@ -11,7 +11,7 @@ sys.path[:0] = [str(KOK / "video"), str(KOK / "video/runpod")]
 
 import otonom_kareler as k  # noqa: E402
 import otonom_uretim as u  # noqa: E402
-from otonom_netlik import (ayakkabili, boynuzlu, dokmeden, DERIN, cizilir, genc_yuz, havadaki_el, havuz_disinda, hayvan_izi, iki_yuz, koyu_gri, netlestir, pantolonlu, renk_notu,  # noqa: E402
+from otonom_netlik import (agir_is, ayakkabili, boynuzlu, dokmeden, DERIN, cizilir, genc_yuz, havadaki_el, havuz_disinda, hayvan_izi, iki_yuz, koyu_gri, netlestir, pantolonlu, renk_notu,  # noqa: E402
                            su_halkasi, takili_esya, tozsuz)
 
 BULANIK = re.compile(r"shallow|blur|bokeh|out[- ]of[- ]focus|soft[- ]focus|tilt[- ]shift|rack focus", re.I)
@@ -445,3 +445,47 @@ def test_cesmenin_basinda_diz_coken_suya_girmez(once, sonra):
     """Yana dönük sokak sahnesinde adam iki tohumun ikisinde de çeşmenin havuzuna, suya diz çöktü (31 Aralık)."""
     assert havuz_disinda(once) == (sonra or once)
     assert havuz_disinda(havuz_disinda(once)) == (sonra or once)
+
+
+KISI = "A young apprentice boy, about ten, wearing a linen shirt. A quiet riverbank, the shore on the left."
+
+
+@pytest.mark.parametrize("olay,ne,disinda", [
+    ("He shoves the massive boat forward, his face tight. Three-quarter front tracking shot showing the whole face, handheld.", "boat", True),    # 21:00 videosu, 31 Aralık
+    ("He pulls the boat onto the sand. His shoulders slump. Waist-up medium shot, handheld.", "boat", True),
+    ("He pushes the muddy wheel of the ox cart with both hands. Full-body shot, eye-level.", "cart", True),
+    ("She pushes the broken car down the road. Medium shot.", "car", True),
+    ("The boy drags the wooden sled up the snowy hill. A wide shot, slow push-in.", "sled", True),
+    ("He strains and pushes the boulder up the hill. Close-up of the face. The camera shakes.", "boulder", False),
+    ("The waves rise as he drags the heavy anchor across the deck. Close-up shot.", "anchor", False),
+])
+def test_agir_seyi_iten_yandan_ve_butun_gorunur(olay, ne, disinda):
+    y = agir_is(f"{KISI} {olay}")
+    assert f"Medium wide shot from the side: the whole {ne} and the whole character in the frame, seen in profile" in y
+    assert (f"the character on the ground outside the {ne}." in y) == disinda
+    assert y.count("shot") == 1 and "lose-up" not in y and agir_is(y) == y
+    assert y.startswith(f"{KISI} {olay.split('.')[0]}.")
+
+
+@pytest.mark.parametrize("olay", [
+    "The wind pushes the boat toward the shore. Medium shot.",                     # iten kişi değil
+    "The horse pulls the cart. Medium shot.",
+    "He pulls the car over to the curb. Medium shot.",                             # sürüyor
+    "He sits in the boat and pushes the boat off. Medium shot.",
+    "He pushes the boat off the shore with an oar. Medium shot.",
+    "He pushes the toy car across the floor. Close-up shot.",
+    "He pushes the car door open. Medium shot.",
+    "He pulls the boat's rope. Medium shot.",
+    "He pushes the cart. Wide shot from behind.",                                  # yönü zaten yazılı
+    "He pulls the thick waxed thread through the sole of the small shoe. Close-up shot.",
+    "He pushes the wooden crate. Medium shot.",                                    # ağır olduğu yazmıyor
+    "He pushes the boat into the water.",                                          # çekim cümlesi yok
+])
+def test_agir_olmayan_iste_cekim_degismez(olay):
+    assert agir_is(f"{KISI} {olay}") == f"{KISI} {olay}"
+
+
+def test_agir_isi_birlikte_yapanlarin_hepsi_karede():
+    y = cizilir(f"{KISI} The two friends haul the fishing boat onto the beach. Medium two-shot, handheld. ||| {KISI} He looks at the sea. Close-up shot.")
+    assert "the whole boat and every character in the frame, seen in profile, the characters on the ground outside the boat." in y
+    assert y.endswith("He looks at the sea. Close-up shot.")                       # öteki sahne değişmez

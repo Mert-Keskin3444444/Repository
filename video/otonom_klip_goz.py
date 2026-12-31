@@ -21,8 +21,8 @@ import threading
 import numpy as np
 
 ANLAR = (.03, .2, .4, .6, .8, .96)      # klibin bakılan anları (sürenin payı)
-BAKIS = .6                              # kameraya bakıyor sayılan kare
-BAKIS_KARE = 3                          # son beş anın kaçında bakarsa kusur: ~3 saniye. Kısa bir göz kayması kusur değildir
+BAKIS = 1.5                             # son beş anın toplamı buna ulaşırsa kusur: ~2 saniye bakış. Kısa bir göz kayması kusur değildir.
+#                                         Son beş filmde kameraya bakan beş klip 1,64-3,87, öteki on iki klip en çok 1,00
 ESYA = (.75, .45)                       # başta en az, sonda en çok bu kadar görünen eşya başka şeye dönmüştür (ya da yitmiştir)
 YER_GB = 14                             # kartta boş yer: model 9 GB
 SURE = 150                              # ilk soru modelin açılışını da bekler, sn
@@ -47,14 +47,14 @@ def karar(olculen: dict[str, list[float]]) -> list[str]:
     """Her soruya ANLAR'da verilen olasılıklardan kusurlar."""
     bakis, esya = olculen.get("bakis") or [], olculen.get("esya") or []
     return (["esya"] if esya and max(esya[:2]) >= ESYA[0] and max(esya[-2:]) <= ESYA[1] else []) + \
-           (["bakis"] if sum(p >= BAKIS for p in bakis[1:]) >= BAKIS_KARE else [])
+           (["bakis"] if sum(bakis[1:]) >= BAKIS else [])
 
 
 class _Goz:
     """Gören modelin süreci: satır başına bir JSON istek, bir JSON yanıt."""
 
     def __init__(self):
-        self.surec, self.kapali = None, False
+        self.surec, self.kapali, self.bakis = None, False, 0.
 
     def sor(self, kareler: np.ndarray, soru: list[str]) -> list[list[float]]:
         ilk = self.surec is None
@@ -86,9 +86,14 @@ class _Goz:
 _GOZ = _Goz()
 
 
+def son_bakis() -> float:
+    """En son bakılan klipte kameraya bakış ne kadar sürdü (0-5; BAKIS ve üstü kusur). İki çizim de kusurluysa az bakanı seçmek için."""
+    return _GOZ.bakis
+
+
 def bak(c: np.ndarray, metin: str) -> list[str]:
     """Klibin (T, H, W, 3) uint8 kusurları: "esya", "bakis". Göz ilk hatada kapanır, sonraki klipler sorulmadan geçer."""
-    s = sorular(metin)
+    s, _GOZ.bakis = sorular(metin), 0.
     if not s or _GOZ.kapali or not os.environ.get("MERT_ANA_PYTHON") or os.environ.get("MERT_KLIP_GOZ") == "0":
         return []
     try:
@@ -97,6 +102,7 @@ def bak(c: np.ndarray, metin: str) -> list[str]:
         _GOZ.kapat()
         raise
     olculen = {ad: satir for (ad, _), satir in zip(s, p)}
+    _GOZ.bakis = sum(olculen.get("bakis", [])[1:])
     print("[klip_goz] " + " | ".join(f"{ad} {' '.join(f'{x:.2f}' for x in y)}" for ad, y in olculen.items()), flush=True)
     return karar(olculen)
 

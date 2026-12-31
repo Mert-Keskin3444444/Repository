@@ -266,6 +266,13 @@ def test_sure_yetmezse_onemsiz_bolum_butunuyle_atlanir(plan, cizici):
     assert h.ciz(str(klasor), "cpu", 1e6) == (2, 0) and cizici.kod == 1        # metin kodu saklandı, model yeniden yüklenmedi
 
 
+def test_arkada_yazilamayan_cizim_yutulmaz(plan, cizici, monkeypatch):
+    klasor, _, _ = plan
+    monkeypatch.setattr(sys.modules["otonom_kareler"], "rengi_koru", lambda yeni, eski: 1 / 0)
+    with pytest.raises(ZeroDivisionError):
+        h.ciz(str(klasor), "cpu", 1e6)
+
+
 def test_cizecek_yer_yoksa_model_yuklenmez(tmp_path, cizici):
     (tmp_path / "plan.json").write_text("[]")
     assert h.ciz(str(tmp_path), "cpu") == (0, 0) and cizici.kod == 0
