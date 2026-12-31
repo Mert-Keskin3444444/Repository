@@ -42,3 +42,8 @@ test("aynı eşyanın geçtiği başka işe yöntem yazılmaz", () => {
   for (const x of ["taş ".repeat(4000), " ".repeat(20000), `kütük ${"a".repeat(20000)}`, "ip kıyı ".repeat(3000)]) yontemBilgisi(x);
   assert.ok(Date.now() - bas < 500);
 });
+
+test("havası olmayan yerin doğrusu bilinir, Mars tanrısı ve Ay'a bakan kurt onu almaz", () => {
+  for (const x of ["Astronot Mars'ta köpek buluyor", "Mars yüzeyinde fidan büyüten kadın", "Ay'da kaybolan robot evine döner", "Uzay boşluğunda süzülen astronot halata tutunur"]) assert.match(yontemBilgisi(x), /başlık dışarıda hiç açılmaz/, x);
+  for (const x of ["Mars tanrısı kalkanını kaldırır", "Ay'a bakan kurt ulur", "Marş söyleyen çocuk", "Astronot Mars'ta kaskını çıkarıp nefes alır"]) assert.equal(yontemBilgisi(x), "", x);
+});

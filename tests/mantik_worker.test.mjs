@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
-import { esyaDurusu, isiKarisan, tekHayvanAdi, bosunaIceri, tekElden, direksiyonda, surusSatiri, yanOzelAdi, finaliKoru, buharsizNefes, elindekiNesne, adiylaAnilan, duzgunTarif, yasliAdam, tekMalzeme, bacakKadraji, dinenHava, ipucuGecKalan, ipucuGorunmeyen, ipucuSatiri, geriGelen, guvertede, hayvanEsyasi, hayvanKadraji, hayvaninAdi, ipliksiz, kamerasiz, kimyasalli, kirilanEsya, kisisiDusen, kisitliKonu, esyaninAdi, devKaldiran, sariliUcan, parcaPlani, sonukLamba, sorulupGorunmeyen, takiliCark, tarzKopyasiz, tekMercek, yatanYer, sayiliCogul, dusmusHali, verilenParca, yananLamba, yanindaOlan, yansiyanIsik, yonsuzDuran } from "../video/telegram/mantik.js";
+import { degisenHal, esyaDurusu, isiKarisan, tekHayvanAdi, bosunaIceri, tekElden, direksiyonda, surusSatiri, yanOzelAdi, finaliKoru, buharsizNefes, elindekiNesne, adiylaAnilan, duzgunTarif, yasliAdam, tekMalzeme, bacakKadraji, dinenHava, ipucuGecKalan, ipucuGorunmeyen, ipucuSatiri, geriGelen, guvertede, hayvanEsyasi, hayvanKadraji, hayvaninAdi, ipliksiz, kamerasiz, kimyasalli, kirilanEsya, kisisiDusen, kisitliKonu, esyaninAdi, devKaldiran, sariliUcan, parcaPlani, sonukLamba, sorulupGorunmeyen, takiliCark, tarzKopyasiz, tekMercek, yatanYer, sayiliCogul, dusmusHali, verilenParca, yananLamba, yanindaOlan, yansiyanIsik, yonsuzDuran } from "../video/telegram/mantik.js";
 import { karisikKonu, sartliIsler } from "../video/telegram/konu.js";
 
 const KAYNAK = new URL("../video/telegram/cloudflare_worker.js", import.meta.url);
@@ -232,7 +232,7 @@ test("olayda kahramanla birlikte iş gören kişi ya da hayvan prompt'ta yoksa k
   };
   const [KUSUR] = Object.entries(film("Demirci ve torunu tencereyi ocağa iter.").nerede).find(([, n]) => n[0].soz === "the grandson") || [];
   assert.match(KUSUR || "", /olayında kahramanla birlikte iş gören/);
-  for (const p of [film("Demirci tencereyi ocağa iter."), film(undefined), film("Demirci ve torunu tencereyi ocağa iter.", yalniz.replace("He pushes", "He and the grandson push")), film("Demirci ve torunu tencereyi ocağa iter.", yalniz.replace(/A waist-up.*/, "A close-up of the face, 50mm lens, eye-level."))])
+  for (const p of [film("Demirci tencereyi ocağa iter."), film(undefined), film("Demirci ve torunu tencereyi ocağa iter.", yalniz.replace("He pushes", "He and the grandson push")), film("Demirci ve torunu tencereyi ocağa iter.", "He stares at the glowing forge, jaw tight, shoulders rising with each breath. A close-up of the face, 50mm lens, eye-level.")])
     assert.ok(!p.kusurlar.includes(KUSUR), p.kusurlar.join());
 });
 
@@ -922,4 +922,15 @@ test("tarifli oğlandan başka 'a small child' tarifsiz kişidir, 'like a child'
   const var_ = (x) => olc(p(x)).kusurlar.some((k) => /bir kişi daha var/.test(k));
   assert.equal(var_("The smith holds the lantern toward a small child. The boy stands near them, looking at the flame. The orange light trembles on the wall. Waist-up medium shot, 35mm lens, eye-level."), true);
   assert.equal(var_("The smith holds the lantern toward the boy. The boy laughs like a small child. The orange light trembles on the wall. Waist-up medium shot, 35mm lens, eye-level."), false);
+});
+
+test("olayın değiştirdiği hâl dünyada kalmaz: onarılan tank, açılan sandık son karede eski hâliyle çizilmez", () => {
+  const f = (dunya, ...m) => { const y = degisenHal({ dunya, sahneler: m.map((x) => (typeof x === "string" ? { yer: "", prompt: x } : x)) }); return [y.dunya, ...y.sahneler.map((x) => x.prompt)]; };
+  const ODA = "Interior of a dim engine room. The leaking fuel tank lies on the left, the engine core stands on the right";
+  assert.deepEqual(f(ODA, "The robot runs to the fuel tank.", { yer: "Inside the dim engine room", prompt: "The robot steps back. The leaking fuel tank is now silent and dry." }),
+    ["Interior of a dim engine room. The fuel tank lies on the left, the engine core stands on the right", "The robot runs to the leaking fuel tank.", "The robot steps back. The fuel tank is now silent and dry."]);
+  assert.deepEqual(f("An unlit lantern hangs on the left", "He reaches for the unlit lantern.", "The lantern glows in his hand."), ["A lantern hangs on the left", "He reaches for the unlit lantern.", "The lantern glows in his hand."]);
+  for (const x of [["The closed iron gate stands on the right", "He pushes the gate.", "He tries to open the gate."], ["The closed iron gate stands on the right", "He runs.", { yer: "Inside the old tower", prompt: "The gate of the tower opens." }], ["The burning house stands on the right", "She runs to the house.", "She carries the boy away from the house."],
+    ["The broken bridge lies on the left", "He runs.", "The bridge sways."], ["The gate stands on the right", "He runs.", "The gate opens."]]) assert.deepEqual(f(...x), [x[0], ...x.slice(1).map((y) => y.prompt || y)], x[0]);
+  assert.deepEqual(degisenHal({}), {});
 });
