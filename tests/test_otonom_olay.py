@@ -185,8 +185,8 @@ def test_kirilma_mikste_kesmenin_ustunde(tmp_path):
 
 def test_kayitlar():
     kat = olay._katalog()
-    assert {k["dosya"] for k in kat} == {f.name for f in olay.DIZIN.glob("*.opus")} and {k["tur"] for k in kat} == {*olay._OLAY, *olay._VURULAN, "seramik", *otonom_anlatilan._KAYNAK, "yavru_kopek"}
-    assert sum(f.stat().st_size for f in olay.DIZIN.iterdir()) < 3.2e5
+    assert {k["dosya"] for k in kat} == {f.name for f in olay.DIZIN.glob("*.opus")} and {k["tur"] for k in kat} == {*olay._OLAY, *olay._VURULAN, "seramik", *otonom_anlatilan._KAYNAK, "yavru_kopek", "yikim", *olay.CAN_ARA}
+    assert sum(f.stat().st_size for f in olay.DIZIN.iterdir()) < 4e5
     for k in kat:
         assert k["lisans"] == "CC0-1.0" or k["yukleyen"] and "publicdomain" in k["beyan"]      # docs/ses_kutuphanesi.md
         x = mk.oku(str(olay.DIZIN / k["dosya"]))
@@ -244,7 +244,7 @@ def test_miks(klip, tmp_path):
     ("The old man hammers a copper bowl on the anvil.", "ors"),
     ("He swings the sledgehammer into the stone wall.", None),          # taş, çivi, zil: kaydı yok
     ("He hammers the nail into the plank.", None),
-    ("He strikes the bell with the hammer.", None),
+    ("He strikes the bell with the hammer.", "el_cani"),
     ("He chops vegetables.", None),
     ("He pounds on a heavy wooden door.", None),                        # yumruk, balta değil
     ("He swings the axe into the frozen log.", None),
@@ -304,7 +304,7 @@ def test_balta_goruntuyle_kilitlenirse_duyulur(vuran, klip, tmp_path):
     ses_yaz(klip + ".ses.wav", vurus_sesi([(1.7, 0.2)]))                                            # bir kez savrulan balta: 31 Aralık, b5t229ac
     assert olay.plan(p, [klip, klip], 1.0, 5.0, OKU) == ([], "2. sahne odun yok (üst üste vuruş yok)")
     Path(klip + ".ses.wav").unlink()
-    assert "olay" not in oa.miks_yaz([], yer, "korku", [5.0], b, 1, [prompt("He strikes the bell with the hammer.")] * 2, [vuran, vuran], muzik_duzeyi="yok")
+    assert "olay" not in oa.miks_yaz([], yer, "korku", [5.0], b, 1, [prompt("He strikes the stone wall with the hammer.")] * 2, [vuran, vuran], muzik_duzeyi="yok")
 
 
 def test_iz_art_arda_ayni_vurusu_calmaz():
@@ -314,3 +314,75 @@ def test_iz_art_arda_ayni_vurusu_calmaz():
     for u, v in ((a, b), (b, c)):
         assert np.abs(np.correlate(u, v[2400:-2400], "valid")).max() < 0.6 * np.linalg.norm(u) * np.linalg.norm(v)
     assert np.abs(x[int(1.5 * SR):int(1.9 * SR)]).max() < 1e-3          # her vuruş kendi sonunda biter, sonraki vuruş ardına takılmaz
+
+
+@pytest.mark.parametrize("eylem,beklenen", [
+    ("Behind them, the massive stone bridge collapses with a heavy, grinding thud, sending clouds of grey dust into the air.", "yikim"),
+    ("He and the dog scramble from right to left toward the drop as the bridge collapses.", "yikim"),       # taş olduğu yer tarifinden anlaşılır
+    ("Large stone blocks crash onto the ground behind them.", "yikim"),
+    ("Stones crash down from the cliff behind her.", "yikim"),
+    ("The lighthouse begins to crumble, stones falling into the sea below.", "yikim"),
+    ("The ceiling caves in.", "yikim"),
+    # Yıkılmış, ahşap, küçük, suya düşen, olmayan çöküş; yığılan insan
+    ("The collapsed arch dominates the background.", None),
+    ("The crumbling arch looms behind him.", None),
+    ("The burning log bridge collapses into the water.", None),
+    ("The wooden bridge collapses.", None),
+    ("The snow wall crumbles around his weight.", None),
+    ("Loose stones tumble into the river from the ledge.", None),
+    ("The arch almost collapses.", None),
+    ("She collapses into him, her face glowing with relief.", None),
+    ("A small toy tower topples.", None),
+    ("The tower rises above them.", None),
+    # Çan
+    ("He stands in the boat, swinging the brass bell with all his strength.", "el_cani"),
+    ("He swings the brass bell with his right hand.", "el_cani"),
+    ("He runs down the steps, the brass bell swinging in his right hand.", "el_cani"),
+    ("The captain rings the old ship's bell.", "el_cani"),
+    ("The boy pulls the heavy bell rope, causing the giant bell to swing.", "can"),
+    ("The church bell tolls.", "can"),
+    ("The bell of the tower rings out. The great bell swings above him.", "can"),
+    ("He lowers the brass bell onto his knees. The bell rocks once and settles.", None),
+    ("He pulls the hemp rope with both arms wrapped around the brass bell.", None),
+    ("The cat walks past a small brass bell.", None),
+    ("Sunlight glints off the silver bell.", None),
+    ("The small silver bell rings on the cat's collar.", None),
+    ("She rings the doorbell. He rings the bicycle bell.", None),
+    ("He never rings the brass bell.", None),
+    ("He chops the bell pepper and swings the basket.", None),
+    ("The phone rings.", None),
+])
+def test_coken_yapi_ve_can(eylem, beklenen):
+    assert olay.olaylar([prompt(eylem), prompt("He stands still.")]) == [beklenen, None]
+
+
+def test_cokme_patlamaya_can_salinima_konur(vuran, klip):
+    p = [prompt("He stands still."), prompt("The massive stone arch collapses behind him."), prompt("The massive stone arch collapses behind him.")]
+    Path(klip + ".ses.wav").unlink(missing_ok=True)
+    assert olay.plan(p, [klip] * 3, 1.1, 5.0, OKU) == ([(5.5, "yikim")], "2. sahne çökme sahnenin başında")       # ikinci parçada yeniden çökmez
+    x = np.random.default_rng(1).normal(0, 1, 5 * SR).astype(np.float32) * 0.004
+    x[int(1.5 * SR):int(3.5 * SR)] *= 40
+    ses_yaz(klip + ".ses.wav", x)
+    (t, tur), = olay.plan(p, [klip] * 3, 1.0, 5.0, OKU)[0]
+    assert tur == "yikim" and abs(t - 6.5) < 0.1
+    ses_yaz(klip + ".ses.wav", vurus_sesi([(1.7, 0.2)]))                        # tek kısa vuruş çöküntü değildir
+    assert olay.plan(p, [klip] * 3, 1.0, 5.0, OKU)[0] == [(5.0, "yikim")]
+    Path(klip + ".ses.wav").unlink()
+    c = [prompt("He swings the brass bell with his right hand.")]
+    bulunan, ozet = olay.plan(c, [vuran], 1.0, 5.0, OKU)
+    assert "düzenli" not in ozet and all(min(abs(t - v) for t, _ in bulunan) < 0.1 for v in INEN)
+    bulunan, ozet = olay.plan(c, [klip], 1.0, 5.0, OKU)                         # görüntü bir kez duruyor: çan düzenli çalar
+    assert "düzenli" in ozet and len(bulunan) == 7 and all(0 < t < 4.8 for t, _ in bulunan)
+
+
+def test_cokme_ve_can_mikste_duyulur_sozu_ortmez(klip, tmp_path):
+    yer, m = oa.Yerlesim([], 1.0, 1.0, 0.0, 10.0), str(tmp_path / "m.wav")
+    for eylem, bas, son in (("The massive stone arch collapses behind him.", 5.0, 7.5), ("He swings the brass bell with his right hand.", 5.2, 9.5)):
+        assert "olay sesi: 2. sahne ç" in oa.miks_yaz([], yer, "korku", [5.0], m, 1, [prompt("He stands still."), prompt(eylem)], [klip, klip], muzik_duzeyi="yok")
+        x = mk.oku(m)
+        guc = lambda a, b: float(np.sqrt((x[int(a * SR):int(b * SR)] ** 2).mean()))       # noqa: E731
+        assert guc(bas, son) > 5 * guc(1.0, 4.5)
+    soz = np.zeros(6 * SR, np.float32)
+    soz[:] = np.sin(np.arange(6 * SR) * 0.03) * 0.2
+    y = olay.iz(soz, [(1.0, "yikim"), (1.5, "el_cani")], SR, mk.oku)
+    assert 20 * np.log10(np.sqrt((y[SR:3 * SR] ** 2).mean()) / 0.1414) < -12
