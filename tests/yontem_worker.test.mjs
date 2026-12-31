@@ -47,7 +47,7 @@ test("elle yazılan en olağan kısa konuların işi tanınır, benzer sözlü k
   ]) assert.match(yontemBilgisi(konu), iz, konu);
   for (const konu of [
     "iki kardeş kavga edip barışır", "horoz dövüşünü ayıran çocuk", "kedi ile köpek kavga ediyor", "depremden sonra enkazda köpek arar", "lavanta tarlasında bir kız", "kurbağa golf sahasında", "at arabası yarışı", "çocuk oyuncak arabasını yarıştırır", "balıkçı dev dalgada kıyıya kürek çeker",
-    "çocuk kâğıttan uçak yapıp pistte uçurur", "emekli boksör torununa çorba pişirir", "fırıncı pastayı vitrine koyar", "kurtarılan tavşan yakalanır",
+    "çocuk kâğıttan uçak yapıp pistte uçurur", "emekli boksör torununa çorba pişirir", "fırıncı pastayı vitrine koyar", "kurtarılan tavşan yakalanır", "Volkanın eteğinde üzüm toplayan kadın", "Arılar dans ediyor",
   ]) assert.equal(yontemBilgisi(konu), "", konu);
 });
 

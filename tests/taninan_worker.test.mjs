@@ -62,3 +62,20 @@ test("fıkra ve efsane gerçekten yaşandı diye anlatılmaz", () => {
   assert.equal(rivayetce(m, fetih), m);
   assert.equal(rivayetce("Bu hikâye gerçek bir olaydan esinlendi, görüntüler yapay zekâyla çizildi.", hoca), "Kaynak: bir Nasreddin Hoca fıkrası. Görüntüler yapay zekâyla çizildi.");
 });
+
+test("bugün geçen konu tarih olmaz: ad, semt, maket, kostüm, yemek ve müze çağını getirmez", () => {
+  for (const konu of [
+    "Fatih'in yeni bisikleti çalınıyor", "Küçük Fatih'in kaybolan kedisi", "İstanbul Fatih'te simit satan çocuk", "Fatih Sultan Mehmet Köprüsü'nde trafik", "Ferhat ile kardeşi dağda mahsur", "Sezar salatası", "Apollo adlı köpek", "Köpeği Apollo kayboluyor",
+    "Cadılar Bayramı", "Titanik maketi yapan dede", "Truva atı müzede", "Truva'da kazı yapan arkeolog", "Padişah lokumu", "Korsan kostümlü çocuk", "Vampir yarasa mağarada", "Şövalye satranç taşı oyan usta", "Barbaros ile kardeşi balık tutuyor",
+    "Osman Bey dükkânını kapatıyor", "Kuvars taşı bulan çocuk", "Selçuklu'da kaybolan köpek", "Gelibolu'da balık tutan dede", "Karagöz ailesi piknikte", "Kağıttan piramit yapan çocuk", "Zombi gibi yürüyen adam", "Lunaparktaki korsan gemisi",
+  ]) assert.equal(cagi(konu), null, konu);
+  for (const [konu, iz] of [
+    ["Fatih İstanbul'u fethediyor", /1453/], ["Ferhat dağları deliyor", /külünk/], ["Jül Sezar Roma'ya giriyor", /tunik/], ["Apollo 11 Ay'a iniyor", /1969/], ["Pompei sokaklarında kaçan fırıncı", /lav akmaz/], ["Padişah çarşıyı geziyor", /kaftan/],
+    ["Mimar Sinan köprüsünü yapıyor", /iskele/], ["Gelibolu cephesinde asker mektup yazıyor", /1915/], ["Heykeltıraş firavunun heykelini yontuyor", /keten/], ["Mumya müzede canlanıyor", /keten şerit/], ["Kız Kulesi'nde evlenme teklifi", /rocky|rock islet/],
+  ]) assert.match(cagi(konu)?.gorunum || "", iz, konu);
+  // Bugünün içindeki masal kahramanı görünüşünü korur, köyünü bırakır.
+  const hoca = cagi("Nasreddin Hoca otobüse biniyor");
+  assert.match(hoca.gorunum, /large round white turban/);
+  assert.doesNotMatch(hoca.gorunum, /elektrik yok|kerpiç/);
+  assert.equal(hoca.hikaye, "");
+});

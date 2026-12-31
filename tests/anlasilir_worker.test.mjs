@@ -1122,3 +1122,23 @@ test("konudaki insan robot ya da heykel çıkmaz, sözde kişi numarayla anılma
   for (const x of ["Kadın ikinci çocuğunu bekliyordu.", "Yaşlı adam yarışta birinci oldu.", "İkinci kapıyı açan adam dondu."]) assert.ok(!numaraliKisi(x), x);
   esyaCikanKisi("adam ".repeat(3000), ["adam ".repeat(3000), "adam aslında ".repeat(200) + "robot"]);
 });
+
+test("on sekizinci paket: denetimin ters örnekleri eski kuralları yanlış yerde çalıştırmaz", () => {
+  const f = (prompt, ek = {}) => ({ karakter: "A man in his 40s", dunya: "A meadow. The boat lies on the right.", sahneler: [prompt].flat().map((x) => ({ prompt: x })), ...ek }), ilk = (p) => p.sahneler[0].prompt;
+  // Kopan, elden kaçan uçurtmanın ipi gergin değildir.
+  for (const x of ["He runs. The kite flies away over the trees.", "She opens her hand. The kite slips free and rises."]) assert.equal(ilk(ucurtmaIpi(f(x), "Çocuk uçurtma uçurur")), x);
+  assert.match(ilk(ucurtmaIpi(f("She lifts her arm. The red kite soars above the field."), "Çocuk uçurtma uçurur")), /taut string runs from her hands/);
+  // Dalgada yükselen tekne uçmaz, dünyada kalır.
+  const tekne = f(["He grips the oar.", "The boat rises on the wave."], { nesne: { ad: "wooden boat", tarif: "a small boat" } });
+  assert.equal(havalanan(tekne).dunya, tekne.dunya);
+  // Çamurdan çekilen koyun sürülmez; göl evine çekilen kayık "dry ground house" olmaz.
+  for (const x of ["She pulls the sheep out of the mud.", "He pulls the lost sheep free from the thorns."]) assert.equal(ilk(suruSuren(f(x))), x);
+  assert.match(ilk(suruSuren(f("She pushes the sheep from right to left."))), /She herds the sheep/);
+  const K = "Yaşlı adam kayığı karaya çeker";
+  assert.equal(ilk(karayaCeken(f("He pulls the boat toward the lake house."), K)), "He pulls the boat toward the lake house.");
+  assert.match(ilk(karayaCeken(f("He drags the boat toward the water's edge with both hands."), K)), /up toward the dry ground with both hands\./);
+  // Balığı kıyıya çeken balıkçı işini yapar; benzetilen melek filmde aranmaz, köye inen melek aranır.
+  assert.equal(sudanKurtarilan("Balıkçı fırtınada denize açılır", ["Balıkçı büyük balığı dalgaların arasından kıyıya çeker."]), "");
+  assert.equal(gorunmeyenVarlik("Melek gibi bir hemşire yaşlı adama bakıyor", [{ olay: "Hemşire yaşlı adamın elini tutar, gülümser." }]), "");
+  assert.equal(gorunmeyenVarlik("Melek köye iniyor", [{ olay: "Köylüler göğe bakar, ışığı görür." }]), "melek");
+});
