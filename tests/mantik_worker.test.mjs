@@ -564,13 +564,14 @@ test("elle yapılan işe yürüyüş yönü yazılmaz; yer değiştirenin, taş�
   assert.equal(yaz("He kneels on the wet basalt rocks, struggling to wrap the old net around the injured bird from right to left toward the sea. His jaw is set."), "He kneels on the wet basalt rocks, struggling to wrap the old net around the injured bird. His jaw is set.");
   assert.equal(yaz("He sands a rusted metal piece from right to left toward the workbench, his shoulders tensing."), "He sands a rusted metal piece, his shoulders tensing.");
   assert.equal(yaz("He hammers the glowing horseshoe from left to right toward the anvil."), "He hammers the glowing horseshoe.");
+  assert.equal(yaz("He leans over the tilted wooden chair, wrapping the leather strip around the fractured leg from left to right toward the workbench."), "He leans over the tilted wooden chair, wrapping the leather strip around the fractured leg.");
   assert.equal(yaz("She pulls a silver needle through the thick weave, leaning forward from left to right toward the stone house."), "She pulls a silver needle through the thick weave, leaning forward.");
   assert.equal(yaz("He moves the silver needle through the inner layers of the torn blanket from right to left toward the wooden table."), "He moves the silver needle through the inner layers of the torn blanket.");
   assert.equal(yaz("She draws the fine brush across the canvas from left to right toward the lamp, jaw set."), "She draws the fine brush across the canvas, jaw set.");
   for (const x of [
     "He pushes the file cabinet from right to left toward the door.", "He pushes the needle aside and rushes from right to left toward the door.",
     "He runs from right to left toward the cracked arch, boots thudding.", "He sits in the kayak, paddling from left to right toward the falls.", "She kneels on the sled, sliding from left to right toward the frozen gate.",
-    "He kneels and pushes the crate from right to left toward the ramp.", "He crouches behind the wall as the enemy patrol from left to right toward the gate.", "He hauls the thick rope from right to left toward the chest.", "He crouches low, crawling from left to right toward the door.", "She sews the sail. The boat drifts from left to right toward the pier.",
+    "He kneels and pushes the crate from right to left toward the ramp.", "He crouches behind the wall as the enemy patrol from left to right toward the gate.", "He hauls the thick rope from right to left toward the chest.", "He crouches low, crawling from left to right toward the door.", "He leans over the handlebars, racing from left to right toward the gate.", "She bends over the oars, rowing from left to right toward the pier.", "She sews the sail. The boat drifts from left to right toward the pier.",
     "She sits on the galloping horse from left to right toward the hill.", "He sits on the cart from left to right toward the village.", "He sits tall in the saddle, trotting from left to right toward the gate.",
   ]) assert.equal(yaz(x), x);
 });
@@ -950,6 +951,10 @@ test("olayın değiştirdiği hâl dünyada kalmaz: onarılan tank, açılan san
   assert.deepEqual(f("An unlit lantern hangs on the left", "He reaches for the unlit lantern.", "The lantern glows in his hand."), ["A lantern hangs on the left", "He reaches for the unlit lantern.", "The lantern glows in his hand."]);
   for (const x of [["The closed iron gate stands on the right", "He pushes the gate.", "He tries to open the gate."], ["The closed iron gate stands on the right", "He runs.", { yer: "Inside the old tower", prompt: "The gate of the tower opens." }], ["The burning house stands on the right", "She runs to the house.", "She carries the boy away from the house."],
     ["The broken bridge lies on the left", "He runs.", "The bridge sways."], ["The gate stands on the right", "He runs.", "The gate opens."]]) assert.deepEqual(f(...x), [x[0], ...x.slice(1).map((y) => y.prompt || y)], x[0]);
+  // Onarılan sandalye (133. deneme): elden geçen eşya bir de sabit yerinde durmaz, son karede devrik çizilmez; kahramanın dokunmadığı köprü yerinde kalır.
+  assert.deepEqual(f("A wooden workshop. The broken chair lies on the left, the workbench stands on the right.", "He leans over the tilted wooden chair, wrapping the strip around the leg.", "He pulls the strip tighter.", "He places the now sturdy chair beside the uncle. The chair stands perfectly upright."),
+    ["A wooden workshop. The workbench stands on the right.", "He leans over the broken tilted wooden chair, wrapping the strip around the leg.", "He pulls the strip tighter.", "He places the now sturdy chair beside the uncle. The chair stands perfectly upright."]);
+  assert.equal(f("The broken bridge lies on the left, the mill stands on the right.", "She runs past the mill.", "She waves her arms.", "The bridge is repaired, sunlight on the planks.")[0], "The bridge lies on the left, the mill stands on the right.");
   assert.deepEqual(degisenHal({}), {});
 });
 
