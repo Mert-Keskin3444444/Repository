@@ -348,6 +348,12 @@ def test_nesne_cumlesi_yarim_kalmaz():
     assert "rolled into a tight narrow tube" in oh._nesne_cumlesi("the paper tube, a sheet of paper rolled into a tight narrow tube.", "He holds the paper tube.", "")
 
 
+@pytest.mark.parametrize("tarif, kalan", [("a curved steel katana with a green cloth-wrapped handle", "a green cloth-wrapped handle"), ("a small gold-filled locket on a thin chain", "a small gold-filled locket"),
+                                          ("a clear glass jar filled with sand", "a clear glass jar.")])
+def test_tireli_sifatin_parcasi_hal_sayilmaz(tarif, kalan):
+    assert kalan in oh._nesne_cumlesi(f"the thing, {tarif}.", "He holds the thing.", "")
+
+
 DEMIRCI = ("A weathered old blacksmith in his late seventies, standing about five foot eight, lean and slightly stooped, deep-set brown eyes, a thin white beard framing a lined face, "
            "hair sparse and gray, wearing a coarse charcoal wool shirt with a small folded collar, faded brown leather apron bearing a single orange patch on the left chest, "
            "rough brown trousers, sturdy black leather boots with worn soles.")

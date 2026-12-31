@@ -109,8 +109,8 @@ EYLEM_SOZCUK, KISI_SOZCUK, GORUNUM_SOZCUK, YER_SOZCUK = 70, 90, 45, 60
 # Ana nesnenin tarifi klibe giden metinde yoktu: balıkçının sandalındaki branda metinde geçmeyince 2,3. saniyede kayboldu (25 Aralık,
 # gerçek kart); ilk karesinde kısa ve kalın çizilen kehribar şişe klip içinde uzun bir bira şişesine döndü (30 Aralık, alz5c0g9, 0,05 ve 1,5. saniye). MERT_NESNE_METNI=0 kapatır.
 _BOYU = re.compile(r",?\s*\b(?:(?:about|roughly|nearly|almost) )?(?:as [\w-]+ as|the size of|no (?:bigger|larger) than)\b[^,.]*", re.I)
-# Tarifteki hâl sözü ilk karede zaten görünür, sahne onu her fiille bozabilir ("reads the letter", "the lantern glows"): hiç yazılmaz.
-_HALI = re.compile(r"\s*\b(?:(?:tightly|firmly|still|half|partly|neatly|carefully)[ -])?(?:(?:sealed|filled|wrapped|packed)(?: (?:with|in|by) (?!(?:with|and (?:an?|its|two))\b)[^\s,.]+(?: (?!(?:with|and (?:an?|its|two))\b)(?=\w)[^\s,.]+)*)?|"
+# Tarifteki hâl sözü ilk karede zaten görünür, sahne onu her fiille bozabilir ("reads the letter", "the lantern glows"): hiç yazılmaz. Tireli sıfatın parçası hâl değildir ("cloth-wrapped handle").
+_HALI = re.compile(r"\s*(?<![\w-])\b(?:(?:tightly|firmly|still|half|partly|neatly|carefully)[ -])?(?:(?:sealed|filled|wrapped|packed)(?: (?:with|in|by) (?!(?:with|and (?:an?|its|two))\b)[^\s,.]+(?: (?!(?:with|and (?:an?|its|two))\b)(?=\w)[^\s,.]+)*)?|"
                    r"stuffed(?: full)?|closed|open(?:ed)?|shut|(?:un)?(?:locked|lit|folded|rolled|opened)(?: up)?(?! into\b)|glowing|burning|flickering|intact|unbroken|empty|full(?! moon))(?= |,|\.|$)", re.I)
 _BOL = re.compile(r"[,.;]|\b(?:with|on|in|of|and|at|for|by|over|under|that|its|an?|the|one|two|[\w-]+ed)\b", re.I)
 _PARCA_DEGIL = set("half side sides end ends top bottom back front edge edges middle center surface size shape color pattern light hand".split())
