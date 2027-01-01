@@ -1912,6 +1912,28 @@ def test_iki_isli_cumlenin_son_isi(cumle, son):
     assert d.son_is(cumle) == son
 
 
+@pytest.mark.parametrize("cumle, yalin", [
+    ("The sick child reaches for the pouch with both hands.", "The child reaches for the pouch with both hands."),
+    ("She carefully lays her fingertips on the cat's neck, feeling the rapid vibration.", "She lays her fingertips on the cat's neck."),
+    ("He watches the descent, shoulders dropping in sudden realization.", "He watches the descent."),
+    ("The girl watches from below, her shoulders relaxing with a sudden, joyful relief.", "The girl watches from below."),
+    ("He pulls the bow across the strings, producing a sharp, resonant note.", "He pulls the bow across the strings."),
+    ("He stands in the light, shoulders dropping as tiny birds fly up.", "He stands in the light as tiny birds fly up."),
+    ("He holds the map with both hands, trembling slightly.", "He holds the map with both hands, trembling."),
+    # karede görünen söz kalır
+    ("A burst of water erupts from the sand, soaking the small fox.", ""), ("He runs from left to right, clutching the tightly closed box.", ""),
+    ("She smiles with her eyes wide open.", ""), ("He walks in the rain with care packages.", ""), ("", "")])
+def test_karede_gorunmeyen_soz_sorudan_cikar(cumle, yalin):
+    """Doğru kare "the sick child", "in sudden realization" yüzünden kalıyordu: karede görünmeyen söz aranmaz (1 Ocak)."""
+    assert d.yalin_is(cumle) == yalin
+    assert d.baska_soz(cumle) == ([yalin] if yalin else [])
+
+
+def test_iki_isin_sonuncusu_da_yalin_sorulur():
+    assert d.baska_soz("He jumps off the bicycle and quickly runs up the stairway.") == [
+        "He quickly runs up the stairway.", "He jumps off the bicycle and runs up the stairway.", "He runs up the stairway."]
+
+
 def test_iki_isten_yalniz_sonunu_gosteren_kare_geri_cevrilmez(monkeypatch):
     """Tek kare iki işten birini gösterir: bütün cümle kalırsa son iş sorulur, geçerse ikinci soru sorulmaz (27 Aralık)."""
     torch = pytest.importorskip("torch")

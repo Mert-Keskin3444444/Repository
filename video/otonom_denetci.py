@@ -1195,6 +1195,32 @@ def son_is(cumle: str) -> str:
     return f"{m[1].strip()} {m[3]}" if m else ""
 
 
+# Karede görünmeyen söz: "the sick child", "carefully", "in sudden realization", "producing a resonant note". Kare bunları gösteremez, soru yine de onları arar.
+_GORUNMEZ_SIFAT = re.compile(r"\b(?:sick|ill|lost|stray|lonely|brave|curious|kind|poor|tired|weary|exhausted|hungry|faithful|loyal|beloved|missing|orphaned|worried|anxious|grateful)\s+(?=[a-z])", re.I)
+_GORUNMEZ_ZARF = re.compile(
+    r"\s+(?:very\s+)?(?:carefully|gently|slowly|quickly|rapidly|frantically|proudly|rhythmically|precariously|powerfully|violently|heavily|firmly|tightly|slightly|softly|steadily|deeply|sharply|suddenly|"
+    r"neatly|quietly|silently|cautiously|desperately|eagerly|fiercely|furiously|gracefully|instinctively|nervously|patiently|swiftly|tenderly|urgently|weakly|wildly|calmly|briskly|delicately|joyfully|"
+    r"methodically|precisely|hurriedly|reverently|solemnly|intently|anxiously|hesitantly|effortlessly|meticulously|repeatedly|finally|instantly|immediately)\b(?!\s+(?:lit|worn|closed|open|shut|dressed))", re.I)
+_GORUNMEZ_DUYGU = re.compile(
+    r"\s+(?:in|with)\s+(?:(?:a|an|all|his|her|its|their|sudden|quiet|deep|pure|silent|desperate|soft|joyful|great|visible)\s*,?\s+)*(?:realization|relief|joy|strength|determination|fear|wonder|awe|disbelief|hope|"
+    r"despair|care|sadness|grief|pride|focus|concentration|sleep|effort|urgency|resolve|anticipation|satisfaction)\b(?=[,.;!?]|$|\s+(?:as|while|and|when|before|after|at|on|under|beside)\b)", re.I)
+_GORUNMEZ_KUYRUK = re.compile(
+    r",\s+(?:and\s+)?(?:(?:feeling|listening|thinking|remembering|sensing|hearing|realizing|hoping|soaking\s+in)\b[^,;.]*|producing\b[^;.]*?\b(?:note|sound|music|melody|hum|tone|rhythm)s?\b|"
+    r"(?:(?:his|her|its|their)\s+)?(?:eyes|gaze)\s+(?:searching|scanning|darting)\b[^,;.]*|(?:(?:his|her|its|their)\s+)?shoulders\s+(?:dropping|relaxing)\b(?:(?!\s+(?:as|while)\s)[^,;.])*(?:,\s+\w+\s+\w+(?=[.!?]?$))?)", re.I)
+
+
+def yalin_is(cumle: str) -> str:
+    """Olay cümlesinin karede görünen hâli; görünmeyen sözü yoksa "". """
+    c = _GORUNMEZ_SIFAT.sub("", _GORUNMEZ_ZARF.sub("", _GORUNMEZ_DUYGU.sub("", _GORUNMEZ_KUYRUK.sub("", cumle))))
+    return "" if c == cumle else re.sub(r"\s+([,.])", r"\1", re.sub(r"\s{2,}", " ", c)).strip()
+
+
+def baska_soz(cumle: str) -> list[str]:
+    """Olay cümlesi kalınca sorulan öteki yazımları: art arda iki işin sonuncusu, görünmeyen sözleri çıkmış hâlleri."""
+    son = son_is(cumle)
+    return [x for x in dict.fromkeys((son, yalin_is(cumle), yalin_is(son))) if x]
+
+
 def _yalniz_yonu(bas: str, ozel: str, ikinci: str) -> bool:
     """Yüzün yakın planında ikinci kişi yalnız bakılan ya da gidilen yön mü ("She turns her face toward the old caretaker"): kadrajda olması gerekmez.
     Tek yüzlü doğru kareye "tam iki kişi" sorulunca kare geri çevrilir, yakın plana ikinci bir yüz sığdırılan kare seçilirdi."""
@@ -1812,8 +1838,9 @@ def denetci_yukle(cihaz: str):
                     dogru.append(float(uzuv_dogru(g, tur, s, evet)))
                 else:
                     p = evet_mi(kucuk, s)
-                    if tur == "eylem" and p < ESIK[tur] and (son := son_is(s.partition('"')[2].rstrip('"'))):
-                        p = max(p, evet_mi(kucuk, EYLEM.format(son)))
+                    for oteki in baska_soz(s.partition('"')[2].rstrip('"')) if tur == "eylem" else ():
+                        if p < ESIK[tur]:
+                            p = max(p, evet_mi(kucuk, EYLEM.format(oteki)))
                     dogru.append(p if evet else 1 - p)
         return dogru
 
