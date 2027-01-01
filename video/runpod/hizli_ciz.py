@@ -43,6 +43,7 @@ PENCERE = (144, 288)        # çizilen karenin en küçük ve en büyük kenarı
 # En hızlı yerden başlanır, süreye sığmayan bölüm yalnız netleştirilmiş kalır. Çakıl (30 sn, çok hareketli) 28 bölüm, 141 resimdir; resim başına
 # ~2 sn tahminiyle eski 120 sn bunun yarısına yetmezdi.
 SURE = float(os.environ.get("MERT_HIZLI_CIZ_SN", "300"))
+LEVHA = 3                   # en kötü bu kadar tutmayan çizim (girdi, ilk çizim, ikinci çizim alt alta) arşive gider: neden tutmadığı yalnız orada görünür
 UYUM = 0.90                 # çizimle girdinin 24x24 parlaklık benzerliği; sağlam 40 çizimde en az 0,947
 
 
@@ -199,7 +200,7 @@ def sahne_plani(kareler) -> list[dict]:
             tepe[j] = cv2.minMaxLoc(enerji(j))[1::2]
         ornekler = _ornekler(kareler, hiz, bas, son, yol, boy) if b - a >= EN_AZ and guc / (son - bas) > EN_AZ_GUC else None
         if ornekler:
-            plan.append({"ilk": bas, "boy": boy, "yol": yol, "ornekler": ornekler, "puan": round(guc / (son - bas), 3)})
+            plan.append({"ilk": bas, "boy": boy, "yol": yol, "ornekler": ornekler, "yedekler": _yedekler(kareler, hiz, bas, yol, boy, ornekler), "puan": round(guc / (son - bas), 3)})
     return plan
 
 
@@ -264,6 +265,33 @@ def _ornekler(kareler, hiz, bas: int, son: int, yol, boy: int):
     return [secilen[min(dolu, key=lambda d: abs(d - i))] for i in range(len(secilen))] if dolu else None
 
 
+def _yedekler(kareler, hiz, bas: int, yol, boy: int, ornekler) -> list:
+    """Her üçlüye, çizimi girdisine benzemezse denenecek ikinci örnek: (kare, x, y) ya da None. İlk örnek önce keskinliğe bakar ve başka bir kadrajdan
+    gelebilir; bu, üçlüye en çok benzeyen yerdir ve ondan yalnız biraz net olması yeter. Bölümün içindeki yavaş kareler de adaydır."""
+    import cv2
+    n, (h, w) = len(kareler), kareler[0].shape[:2]
+    k = max(1, round(9 * max(h, w) / 832))
+    kucult = lambda g: cv2.resize(g, (max(1, g.shape[1] // k), max(1, g.shape[0] // k)), interpolation=cv2.INTER_AREA)
+    kes = lambda i, x, y: kareler[i][y:y + boy, x:x + boy]
+    kucukler = {i: kucult(kareler[i]) for i in range(max(0, bas - ORNEK_UZAK), min(n, bas + len(yol) + ORNEK_UZAK))}
+    cikti = []
+    for g, ornek in enumerate(ornekler):
+        orta = min(3 * g + 1, len(yol) - 1)
+        kalip, net, adaylar = kucult(kes(bas + orta, *yol[orta])), _keskin(kes(bas + orta, *yol[orta])), []
+        for i in kucukler:
+            if 2 <= abs(i - bas - orta) <= ORNEK_UZAK and min(kalip.std(), kucukler[i].std()) >= 1:
+                benzer, (x, y) = cv2.minMaxLoc(cv2.matchTemplate(kucukler[i], kalip, cv2.TM_CCOEFF_NORMED))[1::2]
+                adaylar.append((benzer, (i, min(x * k, w - boy), min(y * k, h - boy))))
+        puanlar = []
+        for benzer, (i, x, y) in sorted(adaylar, reverse=True)[:12]:
+            hizli = float((hiz[i, y // 2:(y + boy) // 2, x // 2:(x + boy) // 2] > HIZ).mean())
+            kat = _keskin(kes(i, x, y)) / max(net, 1e-3)
+            if benzer > 0.2 and kat > 1.05 and (abs(i - ornek[0]) > 2 or max(abs(x - ornek[1]), abs(y - ornek[2])) > boy // 8):
+                puanlar.append((benzer * (1 - 0.8 * hizli) * min(kat, 1.3), (i, x, y)))
+        cikti.append(max(puanlar)[1] if puanlar else None)
+    return cikti
+
+
 def _kes(kare, x: int, y: int, boy: int):
     import cv2
     return cv2.resize(kare[y:y + boy, x:x + boy], (BOLME, BOLME), interpolation=cv2.INTER_CUBIC)
@@ -287,7 +315,7 @@ def planla(video: str, klasor: str, kesmeler=()) -> int:
         planlar = list(havuz.map(lambda s: sahne_plani(kareler[s[0]:s[1]]), araliklar))
     for (a, _), plan in zip(araliklar, planlar):
         for p in plan:
-            bolumler.append({**p, "ilk": p["ilk"] + a, "ornekler": [(i + a, x, y) for i, x, y in p["ornekler"]]})
+            bolumler.append({**p, "ilk": p["ilk"] + a, **{ad: [o and (o[0] + a, *o[1:]) for o in p[ad]] for ad in ("ornekler", "yedekler")}})
     bolumler.sort(key=lambda p: -p["puan"])                       # süre yetmezse en hızlı yerler çizilmiş olsun
     Path(klasor).mkdir(parents=True, exist_ok=True)
 
@@ -300,6 +328,8 @@ def planla(video: str, klasor: str, kesmeler=()) -> int:
             bolme = [_kes(kareler[i], x, y, p["boy"])] + [_kes(kareler[p["ilk"] + i], *p["yol"][i], p["boy"]) for i in sira]
             ad = f"{no:03d}_{g // 3:03d}.png"
             cv2.imwrite(os.path.join(klasor, "g_" + ad), np.vstack([np.hstack(bolme[:2]), np.hstack(bolme[2:])]))
+            if yedek := p["yedekler"][g // 3]:
+                cv2.imwrite(os.path.join(klasor, "y_" + ad), _kes(kareler[yedek[0]], *yedek[1:], p["boy"]))
             p["resimler"].append(ad)
 
     with ThreadPoolExecutor(pay) as havuz:
@@ -341,10 +371,20 @@ def ciz(klasor: str, cihaz: str = "cuda", sure: float = SURE, boru=None) -> tupl
     kod = metin_kodu(k, cihaz)
     boru, bas, cizilen, atlanan, resim = boru or k.cizici_yukle(cihaz), time.time(), 0, 0, 0
 
-    def bitir(o, g, ad: str) -> None:
-        for kutu in [(x, y, x + BOLME, y + BOLME) for y in (0, BOLME) for x in (0, BOLME)]:
+    kutular = [(x, y, x + BOLME, y + BOLME) for y in (0, BOLME) for x in (0, BOLME)]
+    dosya = lambda on, ad: os.path.join(klasor, on + ad)
+
+    def duzelt(o, g) -> float:
+        """Çizimin rengini girdisine döndürür; üç karesinin girdisiyle en düşük uyumu."""
+        for kutu in kutular:
             o.paste(k.rengi_koru(o.crop(kutu), g.crop(kutu)), kutu)             # model her bölmeyi ayrı ayrı açıp sarartabiliyor
-        o.save(os.path.join(klasor, "o_" + ad), compress_level=1)
+        # uyum() ile aynı ölçü; cv2 bu ortama ayrı bir kurulumla gelir, çizim ona bağlı kalmasın
+        return min(_benzer(*(np.asarray(r.crop(kutu).convert("L").resize((24, 24), Image.BOX), np.float32).ravel() for r in (o, g))) for kutu in kutular[1:])
+
+    def bitir(o, g, ad: str) -> tuple[float, str]:
+        benzer = duzelt(o, g)
+        o.save(dosya("o_", ad), compress_level=1)
+        return benzer, ad
 
     # Renk ve yazma (resim başına ~0,2 sn) arkada sürer, kart sıradaki resme hemen başlar: 31 Aralık'ta 250 resim 226 sn sürdü (bvjcs0b9)
     with ThreadPoolExecutor(4) as havuz:
@@ -360,9 +400,28 @@ def ciz(klasor: str, cihaz: str = "cuda", sure: float = SURE, boru=None) -> tupl
                 biten.append(havuz.submit(bitir, k.ciz(boru, kod, 2 * BOLME, 2 * BOLME, 7, cihaz, [g]), g, ad))
                 resim += 1
             cizilen += 1
-        for b in biten:                         # yazma hatası yutulmaz
-            b.result()
-    print(f"[zaman] hızlı yer çizimi: {resim} resim {time.time() - bas:.1f} sn", flush=True)
+        sonuclar = [b.result() for b in biten]  # yazma hatası yutulmaz
+    tutmayan = sorted(s for s in sonuclar if s[0] < UYUM)
+    for sira, (benzer, ad) in enumerate(tutmayan):
+        if (gecen := time.time() - bas) * (1 + 1 / resim) > sure:
+            break
+        resim += 1
+        g, ilk = (Image.open(dosya(on, ad)).convert("RGB") for on in ("g_", "o_"))
+        levha = [g.copy(), ilk]
+        if yedek := os.path.isfile(dosya("y_", ad)):
+            g.paste(Image.open(dosya("y_", ad)).convert("RGB"), (0, 0))
+        o = k.ciz(boru, kod, 2 * BOLME, 2 * BOLME, 7 if yedek else 8, cihaz, [g])
+        yeni = duzelt(o, g)
+        print(f"[hizli_ciz] {ad} {'ikinci örnekle' if yedek else 'başka tohumla'} yeniden çizildi: uyum {benzer:.2f} -> {yeni:.2f}", flush=True)
+        if yeni > benzer:
+            g.save(dosya("g_", ad), compress_level=1)
+            o.save(dosya("o_", ad), compress_level=1)
+        if sira < LEVHA:
+            son = Image.new("RGB", (2 * BOLME, 6 * BOLME))
+            for i, r in enumerate([*levha, o]):
+                son.paste(r, (0, i * 2 * BOLME))
+            son.save(dosya("hizli_", ad), compress_level=1)
+    print(f"[zaman] hızlı yer çizimi: {resim} resim ({len(tutmayan)} tutmayan) {time.time() - bas:.1f} sn", flush=True)
     return cizilen, atlanan
 
 
@@ -399,11 +458,14 @@ def _sertlik(ornek, cizilen) -> list[float]:
     return [float(np.clip(1.1 * a.std() / max(b.std(), 1e-3), 0.3, 1)) for a, b in zip(_bantlar(ornek)[:3], _bantlar(cizilen)[:3])]
 
 
+def _benzer(a, b) -> float:
+    return float(np.corrcoef(a, b)[0, 1]) if a.std() > 1 and b.std() > 1 else 0.0
+
+
 def uyum(yeni, eski) -> float:
     """İki resmin geniş ölçekli parlaklık benzerliği (1 aynı)."""
     import cv2
-    a, b = (cv2.resize(cv2.cvtColor(x, cv2.COLOR_BGR2GRAY), (24, 24), interpolation=cv2.INTER_AREA).ravel().astype(np.float32) for x in (eski, yeni))
-    return float(np.corrcoef(a, b)[0, 1]) if a.std() > 1 and b.std() > 1 else 0.0
+    return _benzer(*(cv2.resize(cv2.cvtColor(x, cv2.COLOR_BGR2GRAY), (24, 24), interpolation=cv2.INTER_AREA).ravel().astype(np.float32) for x in (eski, yeni)))
 
 
 def yuz_sayar():

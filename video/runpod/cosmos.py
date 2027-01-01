@@ -702,7 +702,7 @@ def ciz(isler: list[dict], hat, karti_bekle=lambda: None, yer_bekle=_karti_bekle
                     if len(c) != KARE:
                         raise RuntimeError(f"{KARE} kare beklenirken {len(c)} kare üretildi")
                     return c, None
-                c, _ = denetim.en_iyi(klip, i["tohum"], f"parça {no}/{len(isler)}", i.get("sirttan", False), i["metin"])
+                c, _ = denetim.en_iyi(klip, i["tohum"], f"parça {no}/{len(isler)}", i.get("sirttan", False), i["metin"], son=i.get("bitis"))
                 for y in yazilan:               # yazım hatası yutulmaz
                     y.result()
                 Image.fromarray(c[-1]).save(i["yol"] + ".son.png")

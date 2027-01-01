@@ -839,3 +839,19 @@ def test_ruzgarli_yer_eser(yer, ses):
 ])
 def test_gunluk_konularin_yerleri(yer, eylem, ses):
     assert [a for a, *_ in o.sahne_sesleri(yer, eylem)] == ses
+
+
+@pytest.mark.parametrize("yer,eylem,ses", [
+    ("The small wooden dock stretches over gentle rippling water under a pale blue sky.", "He presses the cloth into the crack of the boat's hull.", ["kiyi"]),
+    ("The small wooden dock stretches over gentle rippling water under a pale blue sky.", "The rising water recedes back into the sea.", ["kiyi"]),
+    ("An old pier of grey planks above dark green water, ropes and a rusty ring.", "He ties the rope.", ["kiyi"]),
+    ("A small rowboat on still water among tall reeds.", "He lifts the oar.", ["kiyi"]),
+    ("A wooden pier stretches over the water. The open sea lies on the left.", "He ties the rope.", ["dalga"]),      # denizin dalgası denizindir
+    ("A wooden dock over rushing water below a dam.", "He ties the rope.", []),
+    ("A boat shed yard of packed earth, a bucket of water beside an upturned boat.", "He sands the hull.", []),
+    ("A wooden dock over gentle water in heavy rain.", "He ties the rope.", ["yagmur"]),
+    ("A wooden dock over frozen water, snow on the planks.", "He ties the rope.", []),
+    ("A quiet kitchen, a toy boat on the water of a small basin.", "She smiles.", []),
+])
+def test_adi_konmamis_suyun_ustundeki_iskele(yer, eylem, ses):
+    assert [a for a, *_ in o.sahne_sesleri(yer, eylem)] == ses

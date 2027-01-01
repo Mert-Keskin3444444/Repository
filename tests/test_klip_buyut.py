@@ -407,6 +407,26 @@ def test_h100de_cizen_model_plan_cikarken_yuklenir(tmp_path, monkeypatch, plan, 
     assert notlar == (["DİKKAT: en hızlı yerler yeniden çizilemedi: cv2 yok"] if plan[0] else [])
 
 
+def test_tutmayan_cizim_ilk_karelerin_yaninda_arsive_gider(tmp_path, monkeypatch):
+    """Bir çizimin neden tutmadığı yalnız resminde görünür; kart kapanınca resim de giderdi."""
+    import arsiv_gonder
+    import cv2
+    (tmp_path / "gorsel/bin").mkdir(parents=True)
+    (tmp_path / "gorsel/bin/python").touch()
+    monkeypatch.setenv("MERT_GORSEL_ENV", str(tmp_path / "gorsel"))
+    monkeypatch.setattr("otonom_render.ilerleme_bildir", lambda _: None)
+
+    def calistir(cmd, sure, ortam):
+        if cmd[2] == "planla":
+            return 0, "HIZLI_KARE=9"
+        os.makedirs(cmd[-1])
+        cv2.imwrite(os.path.join(cmd[-1], "hizli_014_000.png"), np.full((2304, 768, 3), 90, np.uint8))
+        return 0, "HIZLI_CIZIM=3,0"
+    assert kb._hizli_ciz("x.mp4", str(tmp_path), "6", calistir, [], "gpu-python")
+    arsiv_gonder.kareleri_sakla(str(tmp_path / "v.mp4"), str(tmp_path))
+    assert list(json.loads((tmp_path / "v.mp4.kareler.json").read_text())) == ["hizli_014_000"]
+
+
 def test_hizli_notu_nedeni_yazar(tmp_path):
     assert "konulamadı: sonucu okunamadı" in kb._hizli_notu(str(tmp_path))
     (tmp_path / "sonuc.json").write_text('{"kare": 0, "atilan": 0, "hata": "error: x"}')
