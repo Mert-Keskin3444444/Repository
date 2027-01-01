@@ -2518,3 +2518,44 @@ def test_satranc_tasi_ve_yenidogan_baskasi_degildir():
     sorular = d.sahne_sorulari(bebek, "The three of them lie on the bed, the newborn asleep between the father and the mother. Wide shot, eye-level.", baba, "", "", anne)
     assert {"kisi", "el"} <= {x[0] for x in sorular}
     assert "kisi" in {x[0] for x in d.sahne_sorulari(bebek, "The whole family laughs. Wide shot, eye-level.", baba, "", "", anne)}
+
+
+def test_discinin_aynasi_kisi_sorusunu_dusurmez():
+    disci, cocuk = "A dentist, a woman in her 30s, wearing a light blue tunic.", "the boy, a boy of eight, wearing jeans."
+    assert not d._baskasi(disci, "The boy sits in the chair, she looks at his teeth with a small mirror.", cocuk)
+    assert d._baskasi(disci, "She looks at the boy in the mirror.", cocuk)
+
+
+def test_ikiye_kirilan_esya_iki_tane_sanilmaz():
+    bas, kaykay = "A boy of fifteen, wearing a yellow t-shirt. A skate park.", "the skateboard, a worn wooden skateboard with red wheels."
+    assert d.cift_sorulari(bas, "He rolls down the ramp on his skateboard.", kaykay)
+    for olay in ("The skateboard snaps in two.", "He holds the two halves of the skateboard.", "The skateboard breaks apart.", "He saws the skateboard in half."):
+        assert not d.cift_sorulari(bas, olay, kaykay), olay
+    assert d.cift_sorulari(bas, "He falls in the grass with his skateboard.", kaykay)
+
+
+@pytest.mark.parametrize("tarif, yapma", [
+    ("the teddy bear, a brown teddy bear with one button eye.", True), ("the bear, a stuffed bear.", True), ("the cat, a porcelain cat.", True), ("the horse, a white rocking horse.", True),
+    ("the horse, an iron grey horse.", False), ("the dog, a small white toy poodle.", False), ("the cat, a black cat sitting on a rocking chair.", False), ("the bear, a huge brown bear.", False)])
+def test_oyuncak_ayi_gercek_ayi_sanilmaz(tarif, yapma):
+    """"The teddy bear hugs the robot" filminde metin "a real living bear covered in fur" istiyordu (1 Ocak)."""
+    assert d.k._yapma(tarif) == yapma
+    assert bool(d.k.gercek_beden(tarif)) == (not yapma and "poodle" not in tarif)
+    assert d._insan("A gingerbread man with icing buttons.") == 0
+
+
+def test_cikarilan_yagmurluk_ustunde_aranmaz():
+    """Aynı karede hem "yağmurluk giyiyor mu: hayır" hem "mavi yağmurluk giyiyor mu: evet" soruluyordu (1 Ocak)."""
+    kiz, tilki = "A girl of nine, red curly hair, wearing a blue raincoat and yellow rubber boots. A forest path.", "the fox, a small injured red fox."
+    def yagmurluk(olay):
+        return [x[2] for x in d.sahne_sorulari(kiz, f"{olay} Medium wide shot, eye-level.", tilki, "", "Film look.") if "raincoat" in str(x[1]) and x[0] in ("cikan", "gorunum")]
+    assert yagmurluk("She wraps the fox in her raincoat.") == [False]
+    assert yagmurluk("She feeds the fox.") == [True]
+
+
+def test_tahta_cocuk_gercek_cocuk_sayilmaz():
+    tahta = "the wooden boy, a wooden puppet boy with a long nose."
+    assert d._insan(tahta) == 0 and d.k.makine_mi(tahta)
+    assert d._insan("the wood carver's boy, a boy of six in a red coat.") == 1
+    assert "in the middle of its face" not in d.k._makine("x", "the teddy bear, a brown teddy bear with one button eye.")
+

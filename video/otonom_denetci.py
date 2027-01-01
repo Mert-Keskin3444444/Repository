@@ -93,7 +93,7 @@ _YAN = re.compile(r"[,;:]|\b(?:and|but|then|as|while|until|before|after|when)\b"
 TUR = "Is the main character in this image {}?"
 KARISIK = "Does the {} have the face of {} {} instead of a beak?"
 # Adı iki sözcük olan tür ve canlı olmayan hayvan: "guinea pig" domuz, "sea lion" aslan değildir, "robot dog" gerçek köpek değildir
-_IKILI = re.compile(r"(?:guinea|sea|prairie|red|flying|bearded|komodo|mountain|honey|polar|snow|arctic|water|robot\w*|mechanical|clockwork|toy|stuffed|plush|paper|origami|"
+_IKILI = re.compile(r"(?:guinea|sea|prairie|red|flying|bearded|komodo|mountain|honey|polar|snow|arctic|water|robot\w*|mechanical|clockwork|toy|teddy|rocking|gummy|gingerbread|sock|stuffed|plush|paper|origami|"
                     r"stone|wooden|clay|skelet\w+|ghost\w*)$")
 _TURLER = (k._HAYVAN_ADI | k._YARATIKLAR | {"centaur", "minotaur", "troll", "goblin", "fairy", "mermaid", "genie", "skeleton", "zombie", "alien", "faun", "satyr",
                                                 "ogre", "werewolf", "yeti", "cyclops", "gargoyle"}) - {"droid", "automaton"}
@@ -123,6 +123,9 @@ NESNE = "Can you see {} in this image?"
 CIFT = "Are there two {} in this image?"
 _BOLUNEN = re.compile(r"(?:rope|cord|cable|chain|wire|thread|string|ribbon|hose|net|cloth|fabric|smoke|light|water|fire|flame|snow|sand|dust|blood|track|trail|path|door|gate|wall|"
                       r"bridge|rail|fence|branch|root|vine|cloud|[^s]s)$", re.I)
+# "The skateboard snaps in two" (1 Ocak): iki parçası görünen kaykay iki kaykay sanılırdı
+_IKIYE_BOLUNUR = re.compile(r"\b(?:snap|break|broke|split|crack|tear|torn|cut|saw|fall|shatter)\w*\s+(?:[\w'’-]+\s+){0,4}?(?:(?:in|into)\s+(?:two|half|halves|three|pieces|parts)|apart|to\s+pieces)\b|"
+                            r"\b(?:two|both|the)\s+(?:broken\s+|torn\s+)?(?:halves|pieces|parts)\b", re.I)
 _BASKA_ESYA = r"two|three|four|both|pair|another|second|other|twin|identical|matching|every|each|many|several|dozens|hundreds|rows?|piles?|stacks?|shel(?:f|ves)"
 _YANSIMA = re.compile(r"\b(?:mirror\w*|reflect\w*|photo\w*|pictures?|paint\w*|posters?|drawing|murals?|screens?|copy|copies|replicas?|duplicat\w*)\b", re.I)
 _YOK = re.compile(r"\b(?:lost|missing|gone|without|empty|vanish\w*|disappear\w*|search\w*|look\w* for|remember\w*|memor\w+|dream\w*|sinks?|sank|sinking|buried|bur(?:y|ies)|"
@@ -478,6 +481,7 @@ def _baskasi(bas: str, ozel: str, ikinci: str = "", yer: bool = True) -> bool:
         ozel = re.sub(r"\b(?:the (?:(?:old|elderly|aged|older|young|happy|loving|tired|smiling|little) ){0,2}(?:newlyweds|couple|duo|spouses|two of them|pair of them)|both of them)\b", "both", ozel, flags=re.I)
         # "The siblings chase the goat" (1 Ocak): tarifinde erkek kardeş ya da kız kardeş yazan ikinci kişi ile kahramandır
         ozel = re.sub(r"(?<!with )(?<!to )\bthe (?:(?:two|young|little|old) ){0,2}(?:siblings|twins|cousins|friends|travell?ers|companions)\b(?!['’])", "both", ozel, flags=re.I)
+    ozel = re.sub(r"\b(teeth|mouth)\b([^.;]{0,40}?)\bmirror\b", r"\1\2tool", ozel, flags=re.I)          # dişçinin aynası kimseyi göstermez
     # "The coach puts a hand on the boy's shoulder": el, adı yazılan kişinindir; "a hand lands on his shoulder" başkasınındır
     ozel = re.sub(rf"\b({_EL_KOYAR}\s+)a(?=\s+(?:\w+\s+)?(?:hand|arm)\b)", r"\1the", ozel, flags=re.I)
     if ikinci and _insan(ikinci) == 1:          # "The two climbers plant the flag": kahramanla arkadaşıdır
@@ -839,9 +843,11 @@ def _gorunum_sorulari(tarif: str, kim: str, ozel: str = "", arkadan: bool = Fals
     elif insan and not genis and "sac" not in g and (m := k._KEL.search(tarif)) and "shave" in m[0].lower() and not re.search(
             r"\b(?:hat|cap|beanie|beret|turban|helmet|hood(?:ed)?|headscarf|towel|wig)\b", ozel, re.I):
         g["sac"] = "a shaved head"
+    cikan = k.cikardigi(tarif, "", ozel)            # "She wraps the fox in her raincoat": yağmurluk artık üstünde aranmaz
     akli = f" streaked with {'white' if 'white' in ak[0].lower() else 'gray'}" if ak and g.get("sac", "").endswith("hair") else ""
     return [("gorunum", KIL.format(kim, x + akli * (tur == "sac")) if tur in ("sac", "sakal") else GIYSILI.format(kim, _sade(x)), True) for tur, x in g.items()
-            if (insan or hayvan and tur in ("ust", "bas")) and tur not in altta and not _degisir(x, tur, ozel)]
+            if (insan or hayvan and tur in ("ust", "bas")) and tur not in altta and not _degisir(x, tur, ozel)
+            and not any(re.search(rf"\b{y}\b", x, re.I) for y in cikan)]
 
 
 # "In his late 20s" yazan dağcı ak sakallı ve kırk yaşında çizildi, bütün sahnelere öyle geçti (25 Aralık). On üç karede doğru yaşta 0,78-0,97,
@@ -1219,7 +1225,7 @@ def cift_sorulari(bas: str, ozel: str, nesne: str) -> list[tuple[str, str | int,
     """Ana eşya karede iki tane mi çizilmiş? Metinde aynı eşyadan başkası, aynası ya da resmi varsa sorulmaz."""
     adi = re.sub(r"^(?:the|an?|his|her|its|their)\s+", "", re.split(r"\b(?:is|with|made|on|has|of)\b", _esya_gorunen(nesne))[0].strip(), flags=re.I)
     son = (re.findall(r"[\w-]+", adi) or [""])[-1].lower()
-    if len(son) < 3 or _BOLUNEN.search(son) or k._gecer(nesne, " ".join(k._cumleler(bas)[1:])) or _YANSIMA.search(f"{bas} {ozel}"):
+    if len(son) < 3 or _BOLUNEN.search(son) or _IKIYE_BOLUNUR.search(ozel) or k._gecer(nesne, " ".join(k._cumleler(bas)[1:])) or _YANSIMA.search(f"{bas} {ozel}"):
         return []
     cogul = re.sub(r"(?<=[^aeiou])y$", "ie", re.sub(r"(?<=[ae])f$|(?<=i)fe$", "ve", son)) + ("es" if re.search(r"(?:s|x|z|ch|sh)$", son) else "s")
     if re.search(rf"\b(?:{re.escape(cogul)}|(?:{_BASKA_ESYA})\s+(?:[\w-]+\s+){{0,3}}{re.escape(son)})\b", f"{ozel} {nesne}", re.I):

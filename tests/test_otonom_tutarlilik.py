@@ -160,6 +160,27 @@ def test_kahraman_ayni_isin_baska_adiyla_anilinca_tarifteki_adini_alir():
     assert ozel(balerin, "The dancer bows.") == "The ballerina bows."
     assert ozel(balerin, "The other dancers bow with the dancer.") == "The other dancers bow with the dancer."
     assert ozel(balerin, "The dancer bows.", "Second character: the partner, a male dancer in his 20s, wearing black tights. ").endswith("The dancer bows.")
+    # Kaptanın denizcisi kaptana dönüyordu: "The captain puts his cap on the captain's head"
+    kaptan, denizci = "A captain in his 50s, wearing a navy uniform.", "Second character: the sailor, a man in his 20s, wearing a navy jumper. "
+    assert ozel(kaptan, "The captain puts his cap on the sailor's head.", denizci) == "The captain puts his cap on the sailor's head."
+    sahneler = [f"{kaptan} An empty stage. {x} {STIL}." for x in (f"{denizci}The sailor waves.", "The sailor is gone.")]
+    assert k.yerlere_ayir(sahneler)[2][1] == "The sailor is gone."
+    assert ozel(kaptan, "The skipper looks at the sea.", denizci) == "The captain looks at the sea."
+
+
+@pytest.mark.parametrize("olay, elde", [
+    ("He wrings water out of his cap.", True), ("He fans himself with his cap.", True), ("He catches the raindrops in his cap.", True), ("He shakes the snow off his cap.", True),
+    ("The wind blows his cap away.", True), ("A coin drops into his cap on the ground.", True), ("A monkey steals his cap.", True), ("His cap floats on the water.", True), ("He drinks water from his cap.", True),
+    ("Snow settles on his cap.", False), ("He adjusts his cap.", False), ("Rain pours down from his cap.", False), ("He puts a feather in his cap.", False), ("He walks in his cap through the snow.", False)])
+def test_eldeki_sapkanin_esi_basta_kalmaz(olay, elde):
+    """"He wrings water out of his cap" (1 Ocak): şapka hem elinde hem başında yazılıyordu."""
+    bas = "An old sailor in his 70s, white beard, wearing a thick blue sweater and a black wool cap. The deck of a ship."
+    assert ("The head of the sailor is bare." in k.sahne_promptu(bas, f"{olay} Medium wide shot, eye-level.", "Film look.", k.KIMLIK)) == elde
+    assert not k._kalabalik(olay, bas)[1]
+
+
+def test_esyanin_adi_virgulsuz_tarifte_de_taninir():
+    assert k._adi("a small golden mask.") == "mask" and k._gecer("a small golden mask.", "She lifts the mask out of the sand.")
 
 
 def test_cocuklar_ve_ogretmenler_de_kalabalik_sayilir():
@@ -4346,6 +4367,21 @@ TORUNU = "the grandson, a 9-year-old boy with short brown hair, wearing an orang
 def test_ikisi_birlikte_olan_sahne_yan_kisiyi_unutmaz(olay, birlikte):
     s = [f"{GOL_BALIKCISI}Second character: {TORUNU} He hands the rod to his grandson. A medium shot.", GOL_BALIKCISI + olay]
     assert k.ikinci_ayir(s)[1] == [TORUNU, TORUNU if birlikte else ""]
+
+
+@pytest.mark.parametrize("kahraman, yan, olay, birlikte", [
+    ("A dentist, a woman in her 30s, wearing a blue tunic.", "the boy, a boy of eight, wearing jeans.", "She gives him a high five.", True),
+    ("A dentist, a woman in her 30s, wearing a blue tunic.", "the boy, a boy of eight, wearing jeans.", "She reads his letter.", False),
+    ("A dentist, a woman in her 30s, wearing a blue tunic.", "the boy, a boy of eight, wearing jeans.", "She thinks about him.", False),
+    ("A man of forty, wearing a grey coat.", "the wife, a woman in her 30s, wearing a red dress.", "He lifts her into the air.", True),
+    ("A man of forty, wearing a grey coat.", "the wife, a woman in her 30s, wearing a red dress.", "He looks at her photo.", False),
+    ("A woman of forty, wearing a grey coat.", "the daughter, a girl of eight, wearing jeans.", "She tickles her, they both laugh.", True),
+    ("A woman of forty, wearing a grey coat.", "the daughter, a girl of eight, wearing jeans.", "She and the dog look at each other.", False),
+    ("A man of forty, wearing a grey coat.", "the son, a boy of eight, wearing jeans.", "He shows him the sea.", False)])          # ikisi de erkek: zamir kimi anlattığını söylemez
+def test_yan_kisi_zamirle_anilinca_sahnede_kalir(kahraman, yan, olay, birlikte):
+    """"She gives him a high five" (1 Ocak): çocuğun adı geçmeyen sahnede dişçi tek başına çiziliyordu."""
+    s = [f"{kahraman} A bright room. Second character: {yan} The {yan.split(',')[0][4:]} waves. A medium shot.", f"{kahraman} A bright room. {olay} A medium shot."]
+    assert k.ikinci_ayir(s)[1][1] == (yan if birlikte else "")
 
 
 def test_ikisi_kim_belli_degilse_yan_kisi_eklenmez():
