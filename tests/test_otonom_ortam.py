@@ -884,3 +884,22 @@ KUYU, CIFTLIK = "Interior of a stone well chamber, damp earthen floor, rough sto
 ])
 def test_kuyunun_ici_damlar_dokulen_su_nehir_degildir(yer, eylem, ses):
     assert [a for a, *_ in o.sahne_sesleri(yer, eylem)] == ses
+
+
+@pytest.mark.parametrize("yer,eylem,ses", [
+    ("The rocky shoreline lies on the left, the dark churning sea lies on the right.", "The stormy sea churns violently in the distance.", ["dalga"]),
+    ("The wet wooden floor of a small rowing boat. The stormy sea lies on the left.", "He pulls the oars.", ["dalga", "ruzgar"]),
+    ("The wet wooden floor of a small rowing boat. The stormy sea lies on the left.", "Rain lashes his face.", ["firtina", "dalga"]),
+    ("A fishing boat deck in a heavy storm, the stormy sea around it.", "He pulls the rope.", ["firtina", "dalga"]),
+    ("The deck of a ship on a stormy sea.", "Lightning strikes the mast.", ["firtina", "dalga"]),
+    ("A busy city street in the morning, a red tram, tall brick houses.", "He sits on the tram step with the cat in his lap.", ["trafik"]),
+    ("A busy city street in the morning, tall brick houses.", "He sits on the red tram with the cat in his lap.", ["tren"]),
+])
+def test_firtinali_deniz_gok_gurultusu_degildir(yer, eylem, ses):
+    assert [a for a, *_ in o.sahne_sesleri(yer, eylem)] == ses
+
+
+def test_filmde_firtina_varsa_penceredeki_deniz_de_firtinadadir():
+    atolye, kiyi = "Interior of a seaside workshop, an oak bench. The stormy sea shows through the windows.", "Elsewhere, on the shore beside the stormy sea."
+    assert _film((atolye, "He sews the sail."), (kiyi, "He braces for the impact of the storm.")) == [["firtina", "dalga"]] * 2
+    assert _film((atolye, "He sews the sail."), (kiyi, "He holds the sail.")) == [["dalga"], ["dalga", "ruzgar"]]
