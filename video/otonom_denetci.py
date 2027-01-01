@@ -1181,12 +1181,15 @@ def _gozden_kayip(metin: str, nesne: str) -> bool:
     """Eşya bu olayda kaybolmuş, saklanmış ya da kırılmış mı? Söz eşyanın geçtiği yan cümlede aranır: "his mouth falling open", "her lips moving without a pause",
     "he sinks down on the step" yüzünden beş gerçek senaryoda görünen eşya ya da ikizi hiç sorulmuyordu. Boş kap, kırık fener ve damla yine görünür."""
     ad = rf"{re.escape(k._adi(nesne))}(?:e?s)?"
+    tam_ad = re.escape(re.sub(r"^(?:the|an?|his|her)\s+", "", nesne.split(",")[0].strip(" ."), flags=re.I))
     for yan in re.split(r"[,;.]|\b(?:and|while|as|then|but|before|until)\b", metin):
         onunla = re.search(rf"\b{ad}\b", yan, re.I)
-        yan = re.sub(rf"\b(?:broken|empty|torn|burning)\s+(?=(?:[\w-]+\s+){{0,2}}?(?:{ad}|rope|string|strap|chain|ribbon)\b)|\bdrops?\s+of\b|\b(?:throw|toss|hurl|drop)\w*\s+\w+sel(?:f|ves)\b", "", yan, flags=re.I)
+        yan = re.sub(rf"\b(?:broken|empty|torn|burning)\s+(?=(?:[\w-]+\s+){{0,4}}?(?:{ad}|rope|string|strap|chain|ribbon)\b)|\bdrops?\s+of\b|\b(?:throw|toss|hurl|drop)\w*\s+\w+sel(?:f|ves)\b", "", yan, flags=re.I)
         yan = re.sub(r"\bburn\w*", "", yan, flags=re.I) if _ISIK_ESYA.search(ad) else yan          # yanan fener görünür
         if re.match(rf"\s*(?:he|she|the\s+(?!{ad}\b)[\w-]+)\s+(?:drops?|falls?|slips?)\s+(?:in|into|down|onto|over)\b.*\bon\s+(?:the|his|her)\s+(?:[\w-]+\s+){{0,2}}?{ad}\b", yan, re.I):
             continue            # "She drops into the bowl on the skateboard" (1 Ocak): inen kendisidir, kaykay altındadır
+        # "He opens the pocket watch", "ties the sapling with a strip of cloth torn from his shirt" (1 Ocak): eşyanın kendi adı ve başka şeyin yırtığı onu gizlemez
+        yan = re.sub(rf"\b{tam_ad}\b|\btorn\s+from\b", "", yan, flags=re.I)
         if (onunla or re.match(r"\s*(?:it|which)\b", yan, re.I)) and _YOK.search(yan):
             return True
     return False
@@ -1313,7 +1316,7 @@ _INSANSI = re.compile(r"\b(?:human\w*|androids?|droids?|life-sized|puppet|marion
 def _isi_var(ozel: str, yan: str) -> bool:
     """Yan karakterin olayda kendi işi var mı: "The hunter kneels ...", "... while the wolf growls"."""
     adi = f"(?:{'|'.join(map(re.escape, k.adlari(yan)))})"
-    isi = re.compile(rf"^(?:the\s+)?(?:[\w-]+\s+){{0,2}}?{adi}\b|\b(?:and|while|as)\s+the\s+(?:[\w-]+\s+){{0,2}}?{adi}\b", re.I)
+    isi = re.compile(rf"^(?:(?:the|an?)\s+)?(?:[\w-]+\s+){{0,2}}?{adi}\b|\b(?:and|while|as)\s+the\s+(?:[\w-]+\s+){{0,2}}?{adi}\b", re.I)
     return any(isi.search(o) for o in k.olaylar(ozel))
 
 
