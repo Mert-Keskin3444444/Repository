@@ -744,11 +744,14 @@ const HAZIR_GUNLUK_DENEME = 4; // havuz boşsa yazar aynı özenle yazar: birimi
 const HAZIR_YENILEME = 2;
 const HAZIR_ARTAN_SAAT = 21; // UTC, hak 00:00'da yenilenir
 const HAZIR_OMUR_MS = 7 * GUN_MS;
-const hazirOku = async (env) => {
+// Eski senaryoyu yeni kurallardan geçirmek, yeni açılan botta bir saniyeyi aşan işlemci ister: bunu yalnız yazar ve zamanlayıcı yapar. Yetkili /saglik da
+// ölçtürüyordu, 62. paketin yayını "HTTP 503" ile üç kez geri alındı (1 Ocak 2027). olcmeden: liste olduğu gibi döner, kural izi de hesaplanmaz.
+const hazirOku = async (env, olcmeden = false) => {
   const [h, verilen] = await Promise.all([kvGet(env, "hazir_rastgele", null, "json"), kvGet(env, "hazir_verilen", [], "json")]);
   // KV başka bölgede bir dakika eski kalabilir: zamanlayıcının geri yazdığı eski listeden aynı senaryo ikinci kez verilmesin.
   const liste = (h?.liste || []).filter((x) => Date.now() - x.ts < (x.paket.ham ? HAZIR_OMUR_MS : GUN_MS) && !verilen.includes(x.ts));
-  return { gun: "", deneme: 0, son: "", ...h, verilen, liste: liste.map(kuralaUydur).filter(Boolean), eskidi: liste.some((x) => x.kod !== kodIzi()) };
+  const ilk = { gun: "", deneme: 0, son: "", ...h, verilen };
+  return olcmeden ? { ...ilk, liste, eskidi: false } : { ...ilk, liste: liste.map(kuralaUydur).filter(Boolean), eskidi: liste.some((x) => x.kod !== kodIzi()) };
 };
 // Kod her birleştiğinde havuzu boşaltmak günün denemelerini tüketiyordu (25 Aralık: üç hazır senaryo, geriye tek deneme). Kural değişince
 // senaryonun ham hâli yeni kurallardan geçirilir, geçemeyen atılır. Ham hâli saklanmamış ilk senaryolar bir gün olduğu gibi kalır.
@@ -798,7 +801,7 @@ const hazirImza = (ayar) => JSON.stringify([ayar.yayin, Number(ayar.sure), ayar.
 const hazirPaketler = new Map(); // konu → {imza, paket}: ajansKarari'nin verdiği konunun senaryosu aynı istekte hemen istenir
 async function hazirKarar(env, yayin) {
   if (!env.CHAT_MEMORY) return null;
-  const [h, ayar, birakilan] = await Promise.all([hazirOku(env), sihirbazAyar(env), kvGet(env, "zevk", [], "json")]);
+  const [h, ayar, birakilan] = await Promise.all([hazirOku(env, !env.YAZIM_NOTU), sihirbazAyar(env), kvGet(env, "zevk", [], "json")]); // yazara ulaşılamayan istekte senaryo eski kurallarıyla verilir
   // Az önce bırakılanın eşi hemen ardından gelmesin.
   const ayni = (k) => Number((gercekOlay(k.karar.fikir) ? YASANMIS : k.karar.tarz) === birakilan.at(-1));
   // Anlatıcı için seçilmiş konu (hayvan, tek başına kahraman) konuşmalı videoya, konuşmalınınki anlatıcıya verilmez.
@@ -7909,7 +7912,7 @@ export default {
       const nobetSaati = (x) => (x ? new Date(x.ts).toISOString() : "");
       // Dışarıdan yalnız ayakta olduğu ve son turunun saati görülür: dış nöbetçi (video/nobetci) zamanlayıcının durduğunu bu saatten anlar.
       if (!(await onarimYetkisi(request, env))) return Response.json({ ok: true, nobet: nobetSaati(await kvGet(env, "nobetci", null, "json")) });
-      const [koruma, dogrulandi, yayin_modu, hazir, runpod, yazar, ortak, koc, nobet, dis_nobet, ders, runpod_yetki, baglanti] = await Promise.all([kvGet(env, "webhook_koruma", "kurulmadi"), kvGet(env, "webhook_dogrulandi"), yayinModu(env), hazirOku(env), kvGet(env, "runpod_yol", ""), kvGet(env, "yazar_gun", ""), ortakCalisiyor(env), kvGet(env, "koc", null, "json"), kvGet(env, "nobetci", null, "json"), kvGet(env, "dis_nobet", ""), kvGet(env, "kanal_dersi", null, "json"), v2Yetkisi(env), baglantiDurumu(panelOrtami(env)).catch((h) => `okunamadı (${h.name})`)]);
+      const [koruma, dogrulandi, yayin_modu, hazir, runpod, yazar, ortak, koc, nobet, dis_nobet, ders, runpod_yetki, baglanti] = await Promise.all([kvGet(env, "webhook_koruma", "kurulmadi"), kvGet(env, "webhook_dogrulandi"), yayinModu(env), hazirOku(env, true), kvGet(env, "runpod_yol", ""), kvGet(env, "yazar_gun", ""), ortakCalisiyor(env), kvGet(env, "koc", null, "json"), kvGet(env, "nobetci", null, "json"), kvGet(env, "dis_nobet", ""), kvGet(env, "kanal_dersi", null, "json"), v2Yetkisi(env), baglantiDurumu(panelOrtami(env)).catch((h) => `okunamadı (${h.name})`)]);
       const otopilot = await otopilotDurumu(panelOrtami(env, env.TELEGRAM_USER_ID)).catch((h) => `okunamadı (${h.name})`);
       return Response.json({ ok: true, otopilot, webhook_koruma: koruma, telegram_anahtarla_ulasti: Boolean(dogrulandi), yayin_modu, runpod, runpod_yetki, yazar, ortak, koc: kocDurumu(koc, ders?.hata), baglanti, nobet: nobetSaati(nobet), dis_nobet, hazir_senaryo: hazir.liste.length, hazir_puan: hazir.liste.map((x) => x.puan ?? null), hazirlik: `${hazir.gun} ${hazir.deneme}. deneme: ${hazir.son}` });
     }
