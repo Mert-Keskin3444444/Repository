@@ -2249,7 +2249,7 @@ _YARATIKLAR = set("dragon unicorn griffin gryphon phoenix pegasus golem yeti rob
                   "crab lobster snail bee bumblebee beetle ladybug butterfly moth dragonfly ant spider snake dinosaur elephant rhino rhinoceros hippo hippopotamus monkey gorilla chimpanzee "
                   "orangutan lemur sloth giraffe zebra kangaroo koala panda pig piglet boar mole bat porcupine armadillo carp koi goldfish trout salmon tuna clownfish angelfish pufferfish "
                   "swordfish piranha eel stingray jellyfish squid starfish shrimp narwhal orca manatee salamander newt cobra python viper cricket grasshopper mantis wasp firefly "
-                  "caterpillar worm scorpion".split())
+                  "caterpillar worm scorpion mammoth".split())
 
 
 def _isiyle_anilan(ilk: str) -> tuple[str, str]:
@@ -4772,7 +4772,9 @@ def canli_hayvan(tarif: str) -> bool:
     return bool(gercek_beden(tarif) or _ad(tarif) in _GERCEK_YARATIK and not _yapma(tarif) and not re.search(r"\b(?:humanoid|anthropomorphic|robot\w*|mechanical|clockwork|toy|statue|plush|stuffed|half[- ]human)\b", tarif, re.I))
 
 
-_GERCEK_YARATIK = _YARATIKLAR - set("dragon unicorn griffin gryphon phoenix pegasus golem yeti robot android droid automaton snowman scarecrow dinosaur".split())
+_GERCEK_YARATIK = _YARATIKLAR - set("dragon unicorn griffin gryphon phoenix pegasus golem yeti robot android droid automaton snowman scarecrow dinosaur".split()) | {
+    # "the pup, a small dark pup" (kurt ve yavrusu, 1 Ocak): türü yazmayan yavru da hayvandır
+    "calf", "pup", "cub", "joey", "hatchling", "fledgling", "nestling", "eaglet", "owlet"}
 
 
 def _ortusuz(metin: str) -> str:
