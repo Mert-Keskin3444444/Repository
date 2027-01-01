@@ -502,9 +502,13 @@ def _baskasi(bas: str, ozel: str, ikinci: str = "", yer: bool = True) -> bool:
                   r"(?:voices?|laughter|shouts?|cries|singing|songs?|footsteps|screams?|cheers|chatter|applause)\b", "sounds", ozel, flags=re.I)
     ozel = re.sub(r"\b(?:waves|calls|shouts|smiles|nods)\s+(?:\w+ly\s+)?(?:to|at)\s+someone\s+(?:outside|below|down\s+there|in\s+the\s+distance|off-?screen)\b", "waves", ozel, flags=re.I)
     ozel = re.sub(r"\b(like|as)\s+(?:an?|the)\s+(?:[\w-]+\s+){0,2}?(?:child|baby|boy|girl|man|woman|king|queen|prince|princess|soldier|dancer|doctor|thief|ghost|statue|teacher|mother|father|school(?:boy|girl)|giant|"
-                  r"hero|sailor|clown|puppet|monk|wizard|beggar|general|warrior|student|conductor|champion|ballerina|pirate|knight)\b(?!['’])(?!\s+(?:who|"
+                  r"hero|sailor|clown|puppet|monk|wizard|beggar|general|warrior|student|conductor|champion|ballerina|pirate|knight|gentleman|lady|partner|bride|groom|friend|sultan|emperor|empress|guest|guard|acrobat|"
+                  r"schoolboy|schoolgirl|toddler|tourist|stranger|priest|nurse|hunter|captain)\b(?!['’])(?!\s+(?:who|"
                   r"walks|runs|sits|stands|comes)\b)",
                   r"\1 that", ozel, flags=re.I)          # "It cries like a child" (fok yavrusu, 1 Ocak): benzetmedeki çocuk karede değildir
+    # "A dark tomb in the Valley of the Kings" (mezar soyguncusunun oğlu, 1 Ocak): yer adı, krallar karede değildir
+    yeri = re.compile(r"\b(Valley|Temple|Bridge|Gate|Hall|Tower|Square|Street|Palace|House|Isle|Island|Bay|Cape|Church|Mosque|Tomb|Well)\s+of\s+(?:the\s+)?(?:[A-Z][\w-]+\s+)?[A-Z][\w-]+")
+    bas, ozel = yeri.sub(r"\1", bas), yeri.sub(r"\1", ozel)
     bas = re.sub(r"\b(?:Viking|Samurai|Roman|Aztec|Spartan)(?=\s+(?:age|era|times|ship|longship|village|hall|camp|settlement|empire|city|temple|boat|harbou?r)\b)", "old", bas, flags=re.I)          # "a beach in the Viking age" (1 Ocak)
     # "a statue of a cat on the right" (tapınak avlusu, 1 Ocak): hayvanın heykeli insana benzemez, kâtiple çırağının bütün kişi soruları düşüyordu
     heykel = re.compile(r"\b(?:statue|sculpture|carving|relief|mural|painting|picture|drawing|photo|portrait)s?\s+of\s+(?:an?\s+|the\s+)?([\w-]+(?:\s+[a-z]+)?)\b", re.I)
@@ -524,6 +528,9 @@ def _baskasi(bas: str, ozel: str, ikinci: str = "", yer: bool = True) -> bool:
     ozel = re.sub(r"\b(teeth|mouth)\b([^.;]{0,40}?)\bmirror\b", r"\1\2tool", ozel, flags=re.I)          # dişçinin aynası kimseyi göstermez
     # "The coach puts a hand on the boy's shoulder": el, adı yazılan kişinindir; "a hand lands on his shoulder" başkasınındır
     ozel = re.sub(rf"\b({_EL_KOYAR}\s+)a(?=\s+(?:\w+\s+)?(?:hand|arm)\b)", r"\1the", ozel, flags=re.I)
+    # "He carves a figure smaller than a match" (bebek evi ustası, 1 Ocak): yontulan, kişi değildir
+    ozel = re.sub(r"\b(carves|whittles|sews|models|molds|shapes|glues|varnishes)\s+(?:an?|the)\s+(?:(?:tiny|small|little|wooden|clay|wax|cloth|paper)\s+)*(?:figure|figurine|doll|puppet|angel|soldier|mermaid|man|woman)\b(?!['’])",
+                  r"\1 a toy", ozel, flags=re.I)
     # "The widow pours tea with a steady hand" (samurayın dul eşi, 1 Ocak): el, işi yapanındır; kişi ve el soruları düşüyordu
     ozel = re.sub(r"\b(with\s+)(?:an?|one)(?=\s+(?!(?:severed|cut-off|wooden|metal|robotic|plastic|stone|mannequin|strange|stranger)\b)(?:[\w-]+\s+){0,2}?(?:hand|arm|palm|fist|finger|thumb|knuckle|foot|knee|elbow|"
                   r"shoulder)\b(?!\s+(?:on|around|over)\s+(?:his|her|their)\b))", r"\1the", ozel, flags=re.I)

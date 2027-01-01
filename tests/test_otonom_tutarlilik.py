@@ -2892,6 +2892,15 @@ def test_tarifte_yazmayan_cins_zamirden_yazilir(tarif, olaylar, yeni):
     assert all(x.startswith(yeni) for x in sonuc) and [x.replace(" male", "").replace(" female", "") for x in sonuc] == sahneler if yeni else sonuc == sahneler
 
 
+@pytest.mark.parametrize("olay, ek", [("The navigator shakes his head.", "A male Polynesian"), ("The navigator takes off her necklace.", "A female Polynesian"), ("The navigator wipes his brow.", "A Polynesian"),
+                                      ("The navigator hugs his grandson.", "A Polynesian")])
+def test_torunu_hep_yaninda_olan_kahramanin_cinsi_yazilir(olay, ek):
+    """Yıldız okuyan kılavuz (1 Ocak): her sahnede torunu da var, cinsi yazılmıyordu; ana görsel yalnız tariften çizilir. "his brow" torununki de olabilir."""
+    bas = "A Polynesian navigator of seventy-three, long white hair, wearing a bark cloth wrap and a shell necklace. A canoe at dusk."
+    torun = "Second character: the grandson, a restless boy of twelve, wearing a grass skirt."
+    assert k.cinsini_yaz([f"{bas} {torun} The grandson waves. {olay}", f"{bas} {torun} The grandson rows."])[0].startswith(ek)
+
+
 def test_insanin_metninde_post_ve_tuy_gecmez(tmp_path, monkeypatch):
     """"Hair, fur or feathers" sözü sihirbazın portresinde başına tüy, yeninin ucuna kürk çizdirdi. Hayvan kahramanda söz durur."""
     cizimler = _yan_cizim(monkeypatch)
