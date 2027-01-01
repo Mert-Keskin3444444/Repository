@@ -1256,6 +1256,8 @@ def test_uc_kisilik_filmde_zamirle_anilan_robot_ve_aslan_sahnededir():
     ("A beggar, an old woman, wearing ragged grey clothes. A narrow street. She smiles.", "wearing plain brown leather shoes, ragged grey clothes"),
     ("A Mongol girl, a girl of thirteen, wearing a blue deel. The steppe. She smiles.", "wearing plain brown leather boots, a blue deel"),
     ("An architect, an old man, wearing a long white robe. A dusty pyramid building site. He shapes the model from mud.", "wearing plain brown leather sandals, a long white robe"),
+    ("An Egyptian queen, a woman in her 40s, wearing a white pleated dress. A palace terrace. She smiles.", "wearing plain brown leather sandals, a white pleated dress"),
+    ("A general, a strong man, wearing a leather breastplate and a blue helmet. A field. He smiles.", "leather shoes, a leather breastplate"),
     ("A senator, an old man, wearing a white toga. An ancient Roman forum. He speaks.", "wearing plain brown leather sandals, a white toga"),
     ("A shepherd boy, a boy of ten, wearing a brown tunic. A hill at night. He sleeps by the fire.", "leather boots, a brown tunic")])
 def test_taytli_kral_ve_zirhli_muhafizin_ayakkabisi_yazilir(metin, soz):
@@ -1284,3 +1286,188 @@ def test_tarihi_filmde_kartal_katir_ve_ikinci_kisi_sahnededir():
         == ["0", "01", "01", "01"]
     kole = ("A slave boy, a boy of twelve, wearing a dirty loincloth.", ("the overseer, a big man with a whip, wearing a white kilt.", "the architect, an old man with a walking stick, wearing a long white robe."))
     assert [x[0] for x in _uclu(*kole, [("The overseer raises his whip.", (0,)), ("The architect grabs his arm and stops him.", (1,)), ("The architect shows him the plans.", (1,))])] == ["0", "01", "1"]
+
+
+def test_yatakta_yatan_yan_kisi_hekimin_ayakkabisini_sildirmez():
+    """Veba hekimi (uydurma film, 1 Ocak): hasta yatakta, hekim ve çırağı ayakta; üçünün de ayağında ne olduğu yazmıyordu."""
+    bas = "An apprentice, a boy of fifteen, wearing a black cloak and a wide hat. A dark alley."
+    hekim, anne = "Second character: the doctor, a tall man, wearing a long black coat.", "Third character: the mother, a weak woman in her 30s, wearing a white nightgown."
+    yeni = cizilir(f"{bas} {hekim} The doctor knocks on a door. ||| {bas} {hekim} {anne} The mother lies in bed and coughs. ||| {bas} {hekim} {anne} The doctor kneels by her bed.")
+    assert yeni.count("wearing plain brown leather shoes, a black cloak") == 3 and yeni.count("wearing plain brown leather shoes, a long black coat") == 3 and yeni.count("wearing a white nightgown") == 2
+    yeni = cizilir(f"{bas} {hekim} {anne.replace('a white nightgown', 'a blue sweater and trousers')} The mother lies in her bed and coughs.")
+    assert "wearing a blue sweater" in yeni and "shoes, a black cloak" in yeni
+
+
+def test_gulen_ogulun_taktigi_migfer_generalindir():
+    kralice = ("An Egyptian queen, a woman in her 40s, wearing a white dress.", ("the son, a boy of four, wearing a small white kilt.", "the general, a strong man in his 40s, wearing a leather breastplate and a blue helmet."))
+    assert [x[0] for x in _uclu(*kralice, [("She holds her son on her lap.", (0,)), ("The general kneels and offers her a scroll.", (1,)),
+                                               ("The son pulls off his helmet and puts it on.", (0,)), ("The son grabs his wooden horse.", (0,))])] \
+        == ["0", "1", "01", "0"]
+
+
+def test_geri_getirilen_ve_asilan_esya_ile_guguklu_saat():
+    """"The girl brings it back", "He lifts the grandson to hang it on the wall", "The cuckoo jumps out" (uydurma filmler, 1 Ocak): asa ve saat karede yoktu, guguk canlı kuş sanılıyordu."""
+    bas, asa = "A storyteller, an old man, wearing a brown robe. A village square.", "Key object: the staff, a tall wooden staff."
+    esek = "Second character: the donkey, a small brown donkey."
+    yeni = cizilir(f"{bas} {asa} He leans on the staff. ||| {bas} {esek} {asa} The donkey steals the staff and runs. ||| {bas} The girl brings it back and he pats her head.").split(" ||| ")
+    assert "The girl brings the staff back" in yeni[2] and asa in yeni[2]
+    bas, saat = "A watchmaker, an old man, wearing a black vest and a white shirt. A small workshop.", "Key object: the clock, an old wooden cuckoo clock."
+    yeni = cizilir(f"{bas} {saat} He opens the back of the clock. ||| {bas} The cuckoo jumps out and they both laugh. ||| {bas} {saat} He cleans the clock. ||| {bas} He lifts the grandson to hang it on the wall.").split(" ||| ")
+    assert "The little carving of the clock jumps out" in yeni[1] and saat in yeni[1] and "to hang the clock on the wall" in yeni[3] and saat in yeni[3]
+
+
+@pytest.mark.parametrize("bas, esya, olaylar, yeni", [
+    ("A chef, a man in his 30s, wearing a white jacket. A kitchen.", "the knife, a long Japanese knife.", ("He sharpens the knife on a wet stone.", "He slices a tomato so thin that light passes through."),
+     "He slices a tomato with the knife so thin that"),
+    ("A mother, a woman in her 20s, wearing blue jeans. A kitchen.", "the cake, a small chocolate cake.", ("She spreads the cream on the cake.", "She licks her finger.", "She sticks three candles into it."), "candles into the cake."),
+    ("A mother, a woman in her 20s, wearing blue jeans. A kitchen.", "the cake, a small chocolate cake.", ("She spreads the cream on the cake.", "She licks her finger and looks at the clock.", "She carries it into the dark bedroom."),
+     "carries the cake into"),
+    ("A guide, a man in his 40s, wearing an orange jacket. A snowy ridge.", "the rope, a red climbing rope.", ("He ties a knot in the rope.", "He anchors it around a rock."), "He anchors the rope around a rock."),
+    ("A guide, a man in his 40s, wearing an orange jacket. A snowy ridge.", "the rope, a red climbing rope.", ("He ties a knot in the rope.", "He climbs down the icy wall."), "climbs down the icy wall on the rope."),
+    ("A boxer, a man in his 60s, wearing a grey hoodie. A gym.", "the gloves, a pair of red boxing gloves.", ("He takes the gloves out of a bag.", "He laces them slowly with his teeth."), "laces the gloves slowly"),
+    ("A boxer, a man in his 60s, wearing a grey hoodie. A gym.", "the gloves, a pair of red boxing gloves.", ("He takes the gloves out of a bag.", "He hits the heavy bag and dust flies."), "hits the heavy bag with the gloves and"),
+    ("A nurse, a woman in her 30s, wearing blue scrubs. A corridor.", "the letter, a folded paper letter.", ("She reads the letter.", "Tears fall on the paper."), "Tears fall on the letter."),
+    ("A cook, an old man, wearing a white coat. A sushi bar.", "the fish, a silver mackerel.", ("He washes the fish.", "He cuts it with one long stroke."), "He cuts the fish with one long stroke."),
+    ("A tailor, a woman in her 50s, wearing a black dress. A sewing room.", "the jacket, a grey jacket.", ("The jacket hangs by the window.", "She cuts the last thread with her teeth."), "the last thread of the jacket with her teeth"),
+    ("A widower, a man in his 70s, wearing a brown cardigan. A kitchen.", "the teapot, a blue teapot.", ("He fills the teapot.", "He puts two cups on the table.", "He pours tea into both cups."),
+     "pours tea into both cups from the teapot."),
+    ("A musician, an old man, wearing a brown coat. A subway entrance.", "the accordion, a red accordion.", ("He wipes the accordion.", "He smiles and plays louder."), "plays the accordion louder."),
+    ("A potter, a woman in her 50s, wearing a blue dress. A courtyard.", "the bowl, a wide clay bowl.", ("The bowl collapses under her hands.", "She laughs and starts again."), "starts again on the bowl."),
+    ("A father, a man in his 60s, wearing a black suit. A bedroom.", "the tie, a dark blue silk tie.", ("He struggles with the tie.", "He finally makes a perfect knot."), "a perfect knot in the tie.")])
+def test_el_isi_filminde_alet_ve_esya_her_sahnede_adiyla(bas, esya, olaylar, yeni):
+    """Tek yetişkinli el işi filmleri (1 Ocak): bıçaksız doğranan domates, boşluğa dikilen mum, ipsiz inilen buz duvarı."""
+    son = cizilir(" ||| ".join(f"{bas} {'Key object: ' + esya + ' ' if esya.partition(',')[0] in o.lower() else ''}{o} Medium shot, eye-level." for o in olaylar)).split(" ||| ")[-1]
+    assert yeni in son and f"Key object: {esya}" in son
+
+
+@pytest.mark.parametrize("olaylar", [("He sharpens the knife.", "He cuts his finger and wraps it in a cloth."),
+                                     ("He sharpens the knife.", "He cuts the rope with an axe."), ("He sharpens the knife.", "He finds a letter.", "He holds it up.")])
+def test_baska_aletle_kesen_ve_baska_esyayi_tutan_kisiye_bicak_verilmez(olaylar):
+    bas = "A sailor, a man in his 30s, wearing a white shirt. A ship deck."
+    son = cizilir(" ||| ".join(f"{bas} {'Key object: the knife, a long knife. ' if 'the knife' in o else ''}{o} Medium shot, eye-level." for o in olaylar)).split(" ||| ")[-1]
+    assert "knife" not in son
+
+
+def test_tekerlekli_sandalye_basketbolcusu_sandalyesindedir():
+    """Sandalye yalnız işinin adında geçiyordu (uydurma film, 1 Ocak): oyuncu ayakta çiziliyordu."""
+    bas = "A wheelchair basketball player, a woman in her 20s, wearing a yellow jersey and black shorts. An empty indoor court."
+    yeni = cizilir(f"{bas} She spins the ball on her finger. ||| {bas} She falls sideways and lies on the floor. ||| {bas} She climbs back into the chair and smiles.").split(" ||| ")
+    assert "She sits in her sports wheelchair." in yeni[0] and "Her sports wheelchair lies on its side next to her." in yeni[1] and "back into the sports wheelchair" in yeni[2] and "white sneakers" in yeni[0]
+
+
+IS_ADIYLA = [
+    ("A river ranger, a man in his 50s, wearing a green shirt. A river. Second character: the boy, a ten-year-old boy, wearing a red shirt. Third character: the elephant, a young grey elephant.",
+     ("The boy clings to a branch.", "The ranger throws him a rope.", "The elephant walks into the water and stretches out its trunk to him."), ("the boy", "the boy", "trunk to the boy")),
+    ("A monk, a young man, wearing an orange robe. A bridge. Second character: the merchant, a fat man, wearing a green robe. Third character: the monkey, a small brown monkey.",
+     ("The merchant chases the monkey.", "The monk grabs him by the wrist.", "The monkey drops the purse."), ("the merchant", "the merchant", "the monkey")),
+    ("A nomad, an old man, wearing a blue robe. Dunes. Second character: the pilot, a woman in her 30s, wearing a brown jacket. Third character: the camel, a tall brown camel.",
+     ("The pilot crawls out of the plane.", "He helps her climb onto the camel.", "He leads the camel."), ("the pilot", "the pilot", "the camel")),
+    ("A cave explorer, a man in his 40s, wearing grey overalls. A cave. Second character: the girl, an eight-year-old girl, wearing a yellow raincoat. Third character: the bat, a small brown bat.",
+     ("The bat flies over the girl.", "They follow the bat toward the light.", "The girl waves at the bat."), ("the girl", "the girl", "the bat")),
+    ("A mail carrier, a man in his 20s, wearing a blue uniform. A road. Second character: the widow, an old woman, wearing a black dress. Third character: the wolf, a lean grey wolf.",
+     ("The wolf blocks his way.", "He breaks his bread in two and throws it half.", "The widow strokes the wolf."), ("the wolf", "throws the wolf half", "the widow")),
+]
+
+
+@pytest.mark.parametrize("bas, olaylar, beklenen", IS_ADIYLA)
+def test_kahraman_isiyle_anilinca_yanindaki_sahnededir(bas, olaylar, beklenen):
+    """"The ranger throws him a rope" (uydurma macera filmleri, 1 Ocak): "him" kahramanın kendisi sanılıyor, oğlan sahneye girmiyordu."""
+    tarif, *yan = re.split(r" (?=(?:Second|Third) character:)", bas)
+    adlar = [re.search(r": the ([\w-]+),", y)[1] for y in yan]
+    yeni = cizilir(" ||| ".join(" ".join([tarif, *(y for y, a in zip(yan, adlar) if re.search(rf"\b{a}\b", o)), o]) for o in olaylar)).split(" ||| ")
+    for sahne, soz in zip(yeni, beklenen):
+        assert soz in sahne, sahne
+    assert all(f": {b}," in y for b, y in zip(beklenen[:2], yeni) if b.count(" ") == 1)
+
+
+KAYIKTA = ("A man in his forties, short hair, wearing a navy work shirt with a single amber stripe on the left cuff, denim overalls, and brown boots. The small wooden dock stretches over gentle rippling water under a pale sky. "
+           "The dock planks are weathered gray wood. The water lies on the left, the dock stands on the right. Key object: the soaked cloth, a damp, feather-covered cloth, pale gray with a few brown hairs, slightly frayed.")
+
+
+def test_kayikta_gecen_filmin_dunyasi_kayiktir():
+    """1 Ocak 09:00 videosu: olaylar kayıkta, dünya cümlesi iskelede; kayık ikinci sahnede yok oldu, bez tahtanın üstüne çizildi, şerit her sahnede başka yerdeydi."""
+    olay = ["He presses the soaked cloth deep into the crack of the boat’s hull and water splashes back.",
+            "He slides a heavy wooden board over the soaked cloth, the cloth bulging and tiny feathers puffing from its surface, gentle sway of the vessel.",
+            "He pulls the oars and smiles."]
+    yeni = cizilir(" ||| ".join(f"{KAYIKTA} {x}" for x in olay)).split(" ||| ")
+    assert all("rowboat" in x and "dock" not in x and "amber" not in x and "hairs" not in x and "feather" not in x for x in yeni), yeni
+    assert "He kneels on both knees" in yeni[0] and "long dark crack" in yeni[0] and "The board lies flat on top of the cloth" in yeni[1] and "out on gentle rippling water under a pale sky." in yeni[2]
+
+
+def test_kayiktaki_catlagi_tikayan_diz_coker():
+    """Deneme çizimi: "He lunges forward" yazınca adam ana karedeki gibi oturup kaldı. Duruşu yazılmışsa ya da yalnız bakıyorsa diz çöktürülmez."""
+    def ilk(is_):
+        return cizilir(f"{KAYIKTA} {is_} Water rises. ||| {KAYIKTA} He pulls the oars.").split(" ||| ")[0]
+    assert "He kneels on both knees" in ilk("He lunges forward, both arms pressing the soaked cloth deep into the crack of the boat’s hull.")
+    for x in ("He crouches and presses the soaked cloth into the crack of the boat’s hull.", "He looks at the water inside the crack of the boat’s hull."):
+        assert "both knees" not in ilk(x) and "long dark crack" in ilk(x), x
+
+
+@pytest.mark.parametrize("olaylar", [("He ties the boat to the dock.", "He pulls the oars.", "He climbs into the boat."), ("He sits on the dock.", "He looks at the water.", "He closes the crack of the boat’s hull.")])
+def test_iskelede_gecen_filmin_dunyasi_degismez(olaylar):
+    assert "The small wooden dock stretches over" in cizilir(" ||| ".join(f"{KAYIKTA} {x}" for x in olaylar))
+
+
+MACERA = [
+    ("A diver, a woman in her 20s, wearing a black wetsuit. A reef. Second character: the photographer, a man in his 40s, wearing a blue wetsuit. Third character: the dolphin, a grey dolphin.",
+     ("The photographer waves at the dolphin.", "The diver cuts the net and frees his foot."), "the photographer,"),
+    ("A surfer, a young man, wearing a green wetsuit. A beach. Second character: the girl, a six-year-old girl, wearing a pink dress. Third character: the turtle, a small sea turtle.",
+     ("The girl finds the turtle upside down on the sand.", "The surfer turns it over gently."), "turns the turtle over"),
+    ("A surfer, a young man, wearing a green wetsuit. A beach. Second character: the girl, a six-year-old girl, wearing a pink dress. Third character: the turtle, a small sea turtle.",
+     ("The girl lifts the turtle.", "A gull dives at it and the girl shields it with her body."), "dives at the turtle"),
+    ("A surfer, a young man, wearing a green wetsuit. A beach. Second character: the girl, a six-year-old girl, wearing a pink dress. Third character: the turtle, a small sea turtle.",
+     ("The girl lifts the turtle.", "The surfer and the girl watch it swim away."), "watch the turtle swim"),
+    ("A guard, a woman in her 30s, wearing silver armor. A forest. Second character: the princess, a seven-year-old girl, wearing a white dress. Third character: the bear, a huge brown bear.",
+     ("The princess picks a flower.", "The bear rises on its hind legs in front of them."), "the princess,"),
+    ("A driver, a man in his 50s, wearing an orange jacket. A road. Second character: the grandmother, an old woman, wearing a long brown coat. Third character: the cat, a fat orange cat.",
+     ("The grandmother waves a lantern.", "The cat sleeps on the dashboard while they drive through the snow."), "the grandmother,"),
+    ("An astronaut, a woman in her 40s, wearing a white spacesuit. A planet. Second character: the engineer, a young man, wearing a white spacesuit. Third character: the alien, a small green alien.",
+     ("The engineer waves at the alien.", "It leads them to a hidden spring."), "The alien leads them"),
+]
+
+
+@pytest.mark.parametrize("bas, olaylar, beklenen", MACERA)
+def test_macera_filminde_zamirle_anilan_sahnededir(bas, olaylar, beklenen):
+    """Yunuslu, kaplumbağalı, ayılı, kedili uydurma filmler (1 Ocak): adı geçmeyen kişi ya da hayvan karede yoktu."""
+    tarif, *yan = re.split(r" (?=(?:Second|Third) character:)", bas)
+    adlar = [re.search(r": the ([\w-]+),", y)[1] for y in yan]
+    assert beklenen in cizilir(" ||| ".join(" ".join([tarif, *(y for y, a in zip(yan, adlar) if re.search(rf"\b{a}\b", o)), o]) for o in olaylar)).split(" ||| ")[1]
+
+
+@pytest.mark.parametrize("olaylar, yeni", [
+    (("She kneads the dough with her fists.", "She slashes a cross into the dough with a blade.", "She slides it into the stone oven on a long paddle."), "She slides the dough into the stone oven"),
+    (("He turns the glowing glass at the end of a long pipe.", "He blows into the pipe and the glass swells.", "He shapes it with wet paper in his bare hand."), "He shapes the glass with wet paper"),
+    (("The door is old.", "He finds a silver coin.", "He polishes it on his sleeve."), "He polishes the silver coin on his sleeve"),
+    (("The wind howls.", "The rain falls on the roof.", "He likes it."), "He likes it."),
+    (("The wind howls.", "He lifts a stone and a shovel.", "He drops it."), "He drops it."),
+    (("He opens the old piano.", "A string snaps and cuts his finger.", "He sits down and plays a chord."), "plays a chord on the piano."),
+])
+def test_onceki_sahnenin_esyasi_adiyla_yazilir(olaylar, yeni):
+    """Her kare yalnız kendi metniyle çizilir: ana eşya olmayan hamur, cam ve para "it" diye kalınca sahnede yoktu (uydurma el işi filmleri, 1 Ocak)."""
+    bas = "A worker, a man in his 60s, wearing a grey vest and a white shirt. An empty hall."
+    assert yeni in cizilir(" ||| ".join(f"{bas if o.startswith(('He', 'The', 'A ')) else bas.replace('a man', 'a woman')} {o}" for o in olaylar)).split(" ||| ")[2]
+
+
+def test_botun_tabani_ve_civi_cakan_cekic():
+    bas = "A cobbler, an old man, wearing a leather apron and a checked shirt. A tiny shop."
+    yeni = cizilir(" ||| ".join(f"{bas} Key object: the boots, a pair of worn black boots. {x}" for x in ("He opens the boots.", "He hammers tiny nails into the new sole.", "He brushes them until they shine."))).split(" ||| ")
+    assert "into the new sole of the boots." in yeni[1] and "He brushes the boots until" in yeni[2]
+    yeni = cizilir(" ||| ".join(f"{bas} Key object: the hammer, a heavy steel hammer. {x}" for x in ("He lifts the hammer.", "He nails down a new tile."))).split(" ||| ")
+    assert "nails down a new tile with the hammer." in yeni[1]
+
+
+def test_onlari_cikaran_ne_cikardigi_yazilir():
+    bas = "An old fisherman, in his 70s, wearing a yellow raincoat and rubber boots. A hospital corridor."
+    def sahne(*x):
+        return cizilir(" ||| ".join(f"{bas} {y} Medium shot, eye-level." for y in x)).split(" ||| ")[-1]
+    assert "He takes off his boots and tiptoes" in sahne("The nurse blocks his way and points at his muddy boots.", "He takes them off and tiptoes to the bed.")
+    assert "them off" in sahne("He carries two boxes.", "He takes them off and tiptoes to the bed.")
+
+
+@pytest.mark.parametrize("olay", ["The baker opens the cellar door and lets them in.", "Her brother's baker friend smiles.", "The baker opens the boxes and takes them out."])
+def test_ikisini_iceri_alanin_yaninda_ikisi_de_var(olay):
+    """"The baker opens the cellar door and lets them in": kardeş karede yoktu."""
+    bas = "A girl, eleven years old, wearing a blue school uniform. A bombed street."
+    kardes, firinci = "Second character: the brother, a four-year-old boy, wearing a knitted sweater.", "Second character: the baker, an old man with a mustache, wearing a white apron."
+    son = cizilir(f"{bas} {kardes} She carries her brother on her back. Medium shot. ||| {bas} {firinci} {olay} Medium shot. ||| {bas} She smiles. Medium shot.").split(" ||| ")[1]
+    assert ("the brother, a four-year-old boy" in son) is ("lets them in" in olay)
