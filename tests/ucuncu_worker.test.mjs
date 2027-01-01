@@ -608,3 +608,20 @@ test("çekimin 'both of them whole in the frame' sözü henüz gelmemiş üçün
   for (const c of ["Medium wide shot, eye-level, gentle push-in, both of them whole in the frame", "Medium wide shot from the side, eye-level, both of them in the frame", "Wide shot, both of them fully visible in the frame"]) assert.equal(ucuncu.geciyor(`${ILK[1]}. ${c}.`), false, c);
   for (const c of ["He hugs both of them", "He pulls them both close", "He looks at both of them in the doorway"]) assert.equal(ucuncu.geciyor(`He climbs onto the quay. ${c}.`), true, c);
 });
+
+test("yan hayvan türüyle anılınca da odur: frigatebird, the bird, the black bird, the seabird (denetim notu)", () => {
+  const KUS = { ad: "frigatebird", tarif: "a large black seabird with long pointed wings, a forked tail and a hooked grey beak" };
+  const ilk = ["He holds the granddaughter's hand under the mast", "He opens the cage and the black bird climbs into the dark", "He looks up as the seabird circles above the mast", "He lifts the granddaughter onto the quay with both arms"];
+  const y = yanKisiler({ ikinci: TORUN, ucuncu: KUS }, BALIKCI, ilk);
+  assert.deepEqual(ilk.map((x) => [y.ikinci.geciyor(x), y.ucuncu.geciyor(x)]), [[true, false], [false, true], [false, true], [true, false]]);
+  const tek = yanKisiler({ ikinci: KUS }, BALIKCI, ilk).ikinci;
+  assert.ok(tek.geciyor("The bird rattles its cage."));
+  // Arka plandaki başka kuş, kafes, oyuncak ve kuş sürüsü o değildir.
+  for (const x of ["A bird flies across the sky.", "He hangs the bird cage on a hook.", "He holds the wooden bird.", "The birds scatter from the roof."]) assert.ok(!tek.geciyor(x), x);
+  const elci = yanKisiler({ ikinci: { ad: "envoy", tarif: "an Egyptian envoy in his forties, shaved head, wearing a white linen robe and a wide gold collar" } }, BALIKCI, []).ikinci;
+  for (const x of ["The Egyptian enters and takes the tablet.", "He hands the tablet to the Egyptian."]) assert.ok(elci.geciyor(x), x);
+  for (const x of ["The Egyptian statues stand in a row.", "He studies the Egyptian tablet."]) assert.ok(!elci.geciyor(x), x);
+  // Öteki kişi de kuşsa "the bird" ikisinden hangisi belli değildir.
+  const iki = yanKisiler({ ikinci: { ad: "the crow", tarif: "a small black crow with glossy feathers, a bent left wing and bright black eyes" }, ucuncu: KUS }, BALIKCI, []);
+  assert.ok(!iki.ikinci.geciyor("The bird lands on the rail.") && !iki.ucuncu.geciyor("The bird lands on the rail."));
+});

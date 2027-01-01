@@ -138,3 +138,33 @@ test("kapağın metinde geçmeyen, içinde tek harf eksik sözcüğü düzelir; 
   for (const k of ["OYUNCAKTA NE VAR?", "ANNEYE BAK!", "KAPIYA BAK!", "KARAKOLDA NE VAR?", "ALDATAN KİM?"]) assert.equal(kapakImlasi(k, O), k);
 });
 
+
+test("harfi yarım basılan konu tamamlanır: köpek kop-ek değildir, evine donuyor dönüyordur, su ise donar (59. paket)", () => {
+  for (const [a, b] of [
+    ["güzel bir kopek", "güzel bir köpek"],
+    ["kopek yavrusunu sırtında tasıyor", "köpek yavrusunu sırtında taşıyor"],
+    ["kadın koprude karsı kıyıya bakıyor", "kadın köprüde karşı kıyıya bakıyor"],
+    ["adam evine donuyor kapı acık", "adam evine dönüyor kapı açık"],
+    ["dagcı cıga yakalanıyor", "dağcı çığa yakalanıyor"],
+    ["cocuk denizde sise buluyor", "çocuk denizde şişe buluyor"],
+    ["ressam kor oluyor", "ressam kör oluyor"],
+    ["yaslı kadın kapıda bekliyor", "yaşlı kadın kapıda bekliyor"],
+    ["gol donuyor", "göl donuyor"],
+    ["su donuyor", "su donuyor"],
+  ]) assert.equal(duzgunYaz(a), b);
+  for (const x of ["yaslı kadın mezarlıkta ağlıyor", "gemi sise giriyor", "çocuk çöpleri topluyor", "su çarkı dönüyor", "asker sırtını duvara yaslıyor", "fırında kor ateş yanıyor"]) assert.equal(duzgunYaz(x), x);
+});
+
+test("306. deneme: mi ile biten söz ünlemle değil soru işaretiyle biter", () => {
+  const S = (x) => soruIsareti({ sahneler: [{ seslendirme: x }] }).sahneler[0].seslendirme;
+  assert.equal(S("Peki, bu küçük kutu kardeşleri birbirine düşürecek kadar kıymetli mi!"), "Peki, bu küçük kutu kardeşleri birbirine düşürecek kadar kıymetli mi?");
+  assert.equal(S("Gördüğü gerçek miydi!"), "Gördüğü gerçek miydi?");
+  for (const x of ["Kim bilebilirdi ki!", "Kutudan bir mızıka çıktı!", "Olur mu hiç!"]) assert.equal(S(x), x);
+});
+
+test("307. deneme: neresi olduğu söylenmeyen son söz Burası ile başlar", () => {
+  const S = (x) => soruIsareti({ sahneler: [{ seslendirme: x }] }).sahneler[0].seslendirme;
+  assert.equal(S("Babasının işten dönmesini beklediği o duraktı."), "Burası babasının işten dönmesini beklediği duraktı.");
+  assert.equal(S("Annesinin her akşam oturduğu o banktı!"), "Burası annesinin her akşam oturduğu banktı!");
+  for (const x of ["Burası babasının beklediği o duraktı.", "Babasının beklediği kişi o adamdı.", "Aradığı yer o duraktı.", "Babasının onardığı o saatti."]) assert.equal(S(x), x);
+});
