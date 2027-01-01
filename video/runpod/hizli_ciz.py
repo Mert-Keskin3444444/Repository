@@ -29,6 +29,12 @@ import numpy as np
 METIN = ("Four moments of one shot. The top left panel is already sharp. Make the other three panels just as sharp: remove all of their motion "
          "blur and show the same subject with exactly the same details, materials and textures as in the top left panel. Keep the pose, position, "
          "framing, colors, lighting and background of every panel exactly the same.")
+# Karanlıkta bölmelerin sınırı görünmeyince model dört bölmeyi üç sütuna yayıyordu (1 Ocak, dazzpn08, kuyudaki ip: uyum 0,1). Düzen yazılıp araya açık çizgi
+# konunca üç resimde de dört bölme yerinde kaldı; biri tuttu (0,97), ikisinde örnekteki kova alt bölmeye sızdı (0,87 ve 0,94). Yalnız çizgi ya da yalnız söz
+# yetmedi (0,1-0,7). Sınırı görünen resimde kullanılmaz: orada köpeğin pençesini insan eline çevirdi.
+DUZENLI = METIN.replace("Four moments of one shot.", "A square picture divided into exactly four equal square panels, two columns and two rows: four moments of one shot.")
+CIZGI = 4                   # çizginin yarı kalınlığı; çizimden iki piksel fazlası silinir
+SINIR = 0.4                 # bölme sınırının bundan azı görünüyorsa: ip 0,17-0,31, eski 1311 resmin yüzde 99'unda üstünde
 BOLME = 384                 # bir karenin çizildiği boy; 256'da taş kumaşa, parmaklar birbirine karıştı
 HIZ = 8.0                   # kareden kareye piksel (468x832'de): bunun altını hareket_netlik temizliyor
 KESKIN_HIZ = 12.0           # 720x1280 çizen motorun (Cosmos3) sınırı: 8-11 pikselde el, yüz ve kumaş net çıkıyor (31 Aralık, bvjcs0b9), yeniden çizmek boşuna değiştirirdi
@@ -45,6 +51,7 @@ PENCERE = (144, 288)        # çizilen karenin en küçük ve en büyük kenarı
 SURE = float(os.environ.get("MERT_HIZLI_CIZ_SN", "300"))
 LEVHA = 3                   # denemelerin hiçbiri tutmayınca en kötü bu kadarı (girdi ve bütün çizimleri alt alta) arşive gider: neden tutmadığı yalnız orada görünür
 UYUM = 0.90                 # çizimle girdinin 24x24 parlaklık benzerliği; sağlam 40 çizimde en az 0,947
+SIKI = 0.95                 # çizgiyle çizilenin sınırı: kovanın sızdığı çizim 0,94'tü
 
 
 # --- 1: hızlı yerleri bulur ---
@@ -359,6 +366,22 @@ def metin_kodu(k, cihaz: str, metin: str = METIN):
     return kod
 
 
+def _sinir(resim) -> float:
+    """Yan yana bölmelerin arasındaki sınırın ne kadarı görünüyor (0-1); iki sınırın az görüneni."""
+    from PIL import Image
+    r, m = np.asarray(resim.convert("RGB").resize((96, 96), Image.BOX), np.float32), 48
+    return float(min((np.abs(x[m - 1] - x[m]).mean(1) > 12).mean() for x in (r, r.transpose(1, 0, 2))))
+
+
+def _cizgiye(resim, kaynak=None, yari: int = CIZGI):
+    """Bölmelerin arasına açık çizgi çeker; kaynak verilirse çizginin yerine onun pikselleri döner."""
+    from PIL import Image
+    resim = resim.copy()
+    for kutu in ((BOLME - yari, 0, BOLME + yari, 2 * BOLME), (0, BOLME - yari, 2 * BOLME, BOLME + yari)):
+        resim.paste(kaynak.crop(kutu) if kaynak else Image.new("RGB", (kutu[2] - kutu[0], kutu[3] - kutu[1]), (235, 235, 235)), kutu)
+    return resim
+
+
 def ciz(klasor: str, cihaz: str = "cuda", sure: float = SURE, boru=None) -> tuple[int, int]:
     """(çizilen bölüm, süreye sığmayan bölüm). Süre modelin yüklenmesinden sonra sayılır; yarım bölüm bırakılmaz. boru: yüklü model."""
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -368,7 +391,7 @@ def ciz(klasor: str, cihaz: str = "cuda", sure: float = SURE, boru=None) -> tupl
     bolumler = json.loads(Path(klasor, "plan.json").read_text(encoding="utf-8"))
     if not bolumler:
         return 0, 0
-    kod = metin_kodu(k, cihaz)
+    kod, duzenli = metin_kodu(k, cihaz), metin_kodu(k, cihaz, DUZENLI)
     boru, bas, cizilen, atlanan, resim = boru or k.cizici_yukle(cihaz), time.time(), 0, 0, 0
 
     kutular = [(x, y, x + BOLME, y + BOLME) for y in (0, BOLME) for x in (0, BOLME)]
@@ -405,19 +428,22 @@ def ciz(klasor: str, cihaz: str = "cuda", sure: float = SURE, boru=None) -> tupl
     levhalar = 0
     for benzer, ad in tutmayan:
         g, ilk = (Image.open(dosya(on, ad)).convert("RGB") for on in ("g_", "o_"))
-        levha, yedek = [g.copy(), ilk], os.path.isfile(dosya("y_", ad))
-        for tohum in (7, 8) if yedek else (8, 9):       # önce ikinci örnek; o da tutmazsa iyi olan örnekle başka tohum
+        levha, ayrik = [g, ilk], _sinir(g) < SINIR
+        # Önce neden giderilir: sınırı görünmeyen bölmeler ayrılır. Sonra ikinci örnek, sonra iyi olan örnekle başka tohum
+        denemeler = [("bölmeler ayrılarak", 7)] * ayrik + [("ikinci örnekle", 7)] * os.path.isfile(dosya("y_", ad)) + [("başka tohumla", t) for t in (8, 9)]
+        for ne, tohum in denemeler[:2]:
             if (gecen := time.time() - bas) * (1 + 1 / resim) > sure:
                 break
             resim += 1
             girdi = g.copy()
-            if tohum == 7:
+            if ne == "ikinci örnekle":
                 girdi.paste(Image.open(dosya("y_", ad)).convert("RGB"), (0, 0))
-            o = k.ciz(boru, kod, 2 * BOLME, 2 * BOLME, tohum, cihaz, [girdi])
+            o = k.ciz(boru, duzenli if ayrik else kod, 2 * BOLME, 2 * BOLME, tohum, cihaz, [_cizgiye(girdi) if ayrik else girdi])
+            o = _cizgiye(o, girdi, CIZGI + 2) if ayrik else o
             yeni = duzelt(o, girdi)
             levha.append(o)
-            print(f"[hizli_ciz] {ad} {'ikinci örnekle' if tohum == 7 else 'başka tohumla'} yeniden çizildi: uyum {benzer:.2f} -> {yeni:.2f}", flush=True)
-            if yeni > benzer:
+            print(f"[hizli_ciz] {ad} {ne} yeniden çizildi: uyum {benzer:.2f} -> {yeni:.2f}", flush=True)
+            if yeni > benzer and (not ayrik or yeni >= SIKI):
                 g, benzer = girdi, yeni
                 g.save(dosya("g_", ad), compress_level=1)
                 o.save(dosya("o_", ad), compress_level=1)
