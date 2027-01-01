@@ -476,6 +476,8 @@ def _baskasi(bas: str, ozel: str, ikinci: str = "", yer: bool = True) -> bool:
     if ikinci or k.COGUL.match(bas):         # "focus on both men": kahramanla ikinci kişinin kendisidir, kişi ve el soruları bu yüzden düşmesin
         ozel = re.sub(r"\b(?:both|the (?:two|pair))(?: of)?(?: the)?(?: (?:old|young|little|small|elderly))? (?:men|women|people|boys|girls|children|kids|elders|friends|brothers|sisters|lovers|figures)\b", "both", ozel, flags=re.I)
         ozel = re.sub(r"\b(?:the (?:(?:old|elderly|aged|older|young|happy|loving|tired|smiling|little) ){0,2}(?:newlyweds|couple|duo|spouses|two of them|pair of them)|both of them)\b", "both", ozel, flags=re.I)
+        # "The siblings chase the goat" (1 Ocak): tarifinde erkek kardeş ya da kız kardeş yazan ikinci kişi ile kahramandır
+        ozel = re.sub(r"(?<!with )(?<!to )\bthe (?:(?:two|young|little|old) ){0,2}(?:siblings|twins|cousins|friends|travell?ers|companions)\b(?!['’])", "both", ozel, flags=re.I)
     # "The coach puts a hand on the boy's shoulder": el, adı yazılan kişinindir; "a hand lands on his shoulder" başkasınındır
     ozel = re.sub(rf"\b({_EL_KOYAR}\s+)a(?=\s+(?:\w+\s+)?(?:hand|arm)\b)", r"\1the", ozel, flags=re.I)
     if ikinci and _insan(ikinci) == 1:          # "The two climbers plant the flag": kahramanla arkadaşıdır

@@ -1038,3 +1038,13 @@ _YARISCI = "A racer, a woman in her 20s, short blonde hair{}, wearing a yellow t
 def test_tekerlekli_sandalye_her_sahnede_yazilir(bir, iki, sandalye):
     yeni = tekerlekli(_YARISCI.format("", bir, "", iki))
     assert yeni == _YARISCI.format(sandalye, bir, sandalye, iki) and tekerlekli(yeni) == yeni
+
+
+@pytest.mark.parametrize("giyen, ayak", [
+    ("knight, a man in his 30s, wearing {}chainmail under a blue tabard", "plain brown leather boots, "), ("nurse, a woman in her 30s, wearing {}white scrubs", "plain white sneakers, "),
+    ("mechanic, a man in his 30s, wearing {}blue overalls and a cap", "plain dark brown leather boots, "), ("baby, a baby boy, wearing {}blue overalls", ""),
+    ("farmer, a man in his 50s, wearing {}denim overalls over a shirt and black boots", "")])
+def test_tanimliksiz_baslayan_giyside_de_ayakkabi_yazilir(giyen, ayak):
+    """"Wearing white scrubs", "wearing chainmail": "a" ile başlamayan giyside ayakkabı hiç yazılmıyordu (1 Ocak)."""
+    film = "A boy of eight, wearing a brown tunic and brown leather shoes. A castle yard. Second character: the {}. He waves."
+    assert ayakkabili(film.format(giyen.format(""))) == film.format(giyen.format(ayak))

@@ -2501,7 +2501,8 @@ def test_kiz_kardes_ikinci_kopek_sayilmaz():
 
 @pytest.mark.parametrize("olay, baskasi", [
     ("The coach puts a hand on the boy's shoulder and points at the goal.", False), ("The coach throws an arm around him.", False), ("He holds out a hand to the coach.", False),
-    ("A hand lands on his shoulder.", True), ("He holds a hand.", True), ("The two footballers hug.", False), ("The two friends laugh.", False), ("The two soldiers look at him.", True)])
+    ("A hand lands on his shoulder.", True), ("He holds a hand.", True), ("The two footballers hug.", False), ("The two friends laugh.", False), ("The siblings chase the goat.", False),
+    ("He waves to the friends.", True), ("The two soldiers look at him.", True)])
 def test_elini_uzatan_ve_ikisi_baskasi_degildir(olay, baskasi):
     """"The coach puts a hand on his shoulder": sahipsiz el sanılıp kişi, el ve ayak soruları hiç sorulmuyordu (1 Ocak)."""
     bas, koc = "A footballer, a teenage boy of sixteen, wearing a red jersey. A muddy pitch.", "the coach, a man in his 50s, wearing a navy tracksuit."

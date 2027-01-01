@@ -197,6 +197,7 @@ _GIYSIYE_GORE = (
     (re.compile(r"\b(?:leather|blacksmith['’]?s?|welding|canvas\s+work)\s+apron\b|\btool\s+belt\b|\b(?:beekeep\w*|hazmat|welding)\s+(?:suit|jacket|outfit)\b", re.I), "plain dark brown leather boots"),      # tişörtlü cam ustası
     (re.compile(r"\b(?:track ?suits?|sweat ?(?:pants|suit)|joggers|leggings|hoodie|(?:gym|athletic|basketball|volleyball|tennis|running|track|cycling|cheerleader|sports?)\s+(?:[\w-]+\s+)?(?:shorts|jersey|shirt|kit|uniform|"
                 r"clothes|outfit|top|jacket|wear)|sportswear|activewear|t-?shirts?)\b", re.I), "plain white sneakers"),
+    (re.compile(r"\b(?:scrubs|nurse['’]?s?\s+uniform)\b", re.I), "plain white sneakers"), (re.compile(r"\b(?:overalls|dungarees|coveralls)\b", re.I), "plain dark brown leather boots"),
     (re.compile(r"\b(?:wedding|bridal|bride['’]?s?)\s+(?:dress|gown)\b", re.I), "plain white shoes"),
     (re.compile(r"\b(?:tuxedo|frock coat|tailcoat|top hat|(?:evening|ball|cocktail|black)\s+(?:[\w-]+\s+)?(?:dress|gown)|(?:business|three-piece|black|charcoal|formal)\s+(?:[\w-]+\s+)?suit)\b", re.I), "plain black leather shoes"))
 
@@ -223,8 +224,9 @@ def ayakkabili(metin: str) -> str:
 
     def yaz(m: re.Match) -> str:
         c = m[0]
-        giyer = re.search(r"\bwearing\s+(?=(?:an?|plain (?:dark(?: grey)?|black) trousers)\b)", c)
-        if not giyer or _AYAKTA_VAR.search(c) or not (_KISA_UST.search(c, giyer.end()) or _ALTI_VAR.search(c, giyer.end()) or re.search(r"\b\w*(?:coat|cloak)\b", c[giyer.end():], re.I)):
+        # "Wearing white scrubs", "wearing chainmail under a blue tabard" (1 Ocak): tanımlıksız başlayan giysi
+        giyer = re.search(r"\bwearing\s+(?=(?:an?|plain (?:dark(?: grey)?|black) trousers)\b|(?:[\w-]+\s+){0,3}?(?:scrubs|overalls|dungarees|coveralls|fatigues|jeans|trousers|chainmail)\b)", c)
+        if not giyer or _AYAKTA_VAR.search(c) or not (_KISA_UST.search(c, giyer.end()) or _ALTI_VAR.search(c, giyer.end()) or re.search(r"\b(?:\w*(?:coat|cloak)|chainmail|tabard)\b", c[giyer.end():], re.I)):
             return c
         if not _INSAN_SOZU.search(c[:giyer.start()]) or _INSAN_DEGIL.search(c[:giyer.start()]) or _ALTI_ACIK.search(c):
             return c
