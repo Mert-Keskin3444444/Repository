@@ -4357,13 +4357,13 @@ export const belirenCanli = (konu, kurgu, sahneler) => {
   return CANLI_IZI.test(once) ? "" : [BELIREN_HAYVAN, BELIREN_COCUK].map((r) => (r.test(once) ? "" : son.match(r)?.[0] || "")).find(Boolean) || "";
 };
 // "Aslanı yakalamak için kasten kaçıyordu." (309. deneme), "Otobüsün içindeki küçük köpeğini görmek için" (258. deneme): sürprizin dayandığı hayvan hiçbir olayda görünmüyordu, seyirci sözü doğrulayamaz.
-const SOZDEKI_HAYVAN = K.gu`(?<!\p{L})(?:aslan|kaplan|kurt(?=(?:u|un|a|lar|tan|ları|ların|lara)?(?!\p{L}))|kurd(?=(?:u|un|a)(?!\p{L}))|ayı(?=(?:yı|nın|ya|lar|dan|ları)?(?!\p{L}))|ejderha|yılan|timsah|köpek\s?balı[kğ]|boğa(?!z)|köpe[kğ]|kedi|tilki|keçi|kuzu|eşe[kğ]|geyi[kğ]|martı|baykuş|balina|ahtapot|maymun)\p{L}*(?!\s+(?:gibi|kadar|değil|misali|sanki)(?!\p{L}))`;
+const SOZDEKI_HAYVAN = K.gu`(?<!\p{L})(aslan|kaplan(?!d[ıi](?!r)|m[ıa]|ır|ıyor|arak|ıp|an)|kurt(?=(?:u|un|a|lar|tan|ları|ların|lara)?(?!\p{L}))|kurd(?=(?:u|un|a)(?!\p{L}))|ayı(?=(?:yı|nın|ya|lar|dan|ları|sı|sını|sının|cık|cığı)(?!\p{L}))|(?<=(?<!\p{L})(?:bir|boz|dev|yavru|aç|iri|anne|kutup)\s)ayı(?!\p{L})|ejderha|yılan|timsah|köpek\s?balı[kğ]|boğa(?=(?:yı|nın|ya|lar|dan|ları|sı|sını|sının)?(?!\p{L}))|köpe[kğ]|kedi|tilki|keçi|kuzu|eşe[kğ]|geyi[kğ]|martı|baykuş|balina|ahtapot|maymun)\p{L}*(?!\s+(?:gibi|kadar|değil|misali|sanki)(?!\p{L}))`;
 /** Son sözün andığı ama hiçbir olayda, konuda ve kahramanda geçmeyen hayvan; yoksa "". */
 export const gorunmeyenHayvan = (konu, kurgu, sahneler) => {
   const kucuk = (x) => String(x || "").slice(0, 400).toLocaleLowerCase("tr"), sade = (x) => x.replace(/ğ/g, "k").replace(/kurd/g, "kurt"), s = sahneler || [];
   if (s.length < 2 || !s.every((x) => String(x?.olay || "").trim())) return "";
   const gorulen = sade([konu, kurgu?.kahraman, ...s.map((x) => x?.olay)].map(kucuk).join(" | "));
-  return [...kucuk(s.at(-1)?.seslendirme).matchAll(SOZDEKI_HAYVAN)].map((m) => m[0]).find((x) => !gorulen.includes(sade(x).slice(0, 4))) || "";
+  return [...kucuk(s.at(-1)?.seslendirme).matchAll(SOZDEKI_HAYVAN)].find((m) => !gorulen.includes(sade(m[1])))?.[0] || "";
 };
 // "Dolaptan çıkan el", son söz "Küçük kardeşi gece su içmek için uyanmıştı." (310. deneme): uyanmak dolabın içinde durmayı açıklamaz, sorunun cevabı havada kalır.
 const GIZLI_YER = K.u`(?<!\p{L})(?:(?<!dönme\s)dola[pb](?!l)\p{L}*|gardıro[pb]\p{L}*|yatağ\p{L}*\s+alt\p{L}*|bodrum\p{L}*|tavan\s+aras\p{L}*|perde\p{L}*\s+(?:ard|arka)\p{L}*|duvar\p{L}*\s+(?:iç|ard|arka)\p{L}*)`, GIZLI_IZ = K.u`(?<!\p{L})(?:el(?=(?:i|in|e|ler|den)?(?!\p{L}))|parma[kğ]|ses|gölge|kıpır|nefes|tıkır|göz(?=(?:ü|ler|leri)?(?!\p{L}))|ayak)\p{L}*`;

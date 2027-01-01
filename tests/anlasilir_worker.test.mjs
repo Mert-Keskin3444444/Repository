@@ -3670,8 +3670,10 @@ test("309 ve 258. deneme: son sözün andığı hayvan hiçbir olayda görünmü
   const S = (...x) => x.map(([olay, seslendirme]) => ({ olay, seslendirme }));
   assert.equal(gorunmeyenHayvan("kurban kaçtı", { kahraman: "genç kadın" }, S(["Kadın ormanda koşar.", "a"], ["Kadın bıçağını savurur.", "Aslanı yakalamak için kasten kaçıyordu."])), "aslanı");
   assert.equal(gorunmeyenHayvan("Yağmurda otobüs bekleyen kız", {}, S(["Kız durakta bekler.", "a"], ["Otobüs kapısını açar.", "Otobüsün içindeki küçük köpeğini görmek için sabırsızlanıyordu."])), "köpeğini");
+  assert.equal(gorunmeyenHayvan("Kız", {}, S(["Kız uyanır.", "a"], ["Kız kapıyı açar.", "Ayıyı uzak tutmak içindi."])), "ayıyı");
   for (const [konu, kahraman, olay, soz] of [["Çoban", "çoban", "Köpek kızın kucağına atlar.", "Köpeğini bulmuştu."], ["Aslanı kurtaran çocuk", "çocuk", "Çocuk ağı keser.", "Aslan ona dokunmadı."], ["Asker", "asker", "Asker kapıyı açar.", "Aslan gibi savaştı."], ["Kız", "kız", "Kız elini uzatır.", "O bir yılan değil, bir halattı."],
-    ["Dede", "dede", "Dede bağlamayı çalar.", "Dedesiyle kurduğu bağı özlemişti."], ["Kurtçuk", "kız", "Kurdun yavrusu kızın eline yaklaşır.", "Kurtlar ona güvenmişti."]]) assert.equal(gorunmeyenHayvan(konu, { kahraman }, S(["Kapı açılır.", "a"], [olay, soz])), "", soz);
+    ["Dede", "dede", "Dede bağlamayı çalar.", "Dedesiyle kurduğu bağı özlemişti."], ["Kurtçuk", "kız", "Kurdun yavrusu kızın eline yaklaşır.", "Kurtlar ona güvenmişti."],
+    ["Bal", "arıcı", "Ayı ağaca tırmanır.", "Ayıyı aç bırakan uzun kıştı."], ["Usta", "usta", "Usta kubbeyi siler.", "Kaplandı altınla."], ["Kız", "kız", "Kız göğe bakar.", "Ayı ilk kez görüyordu."], ["Kız", "kız", "Kız pencereyi açar.", "Onu boğan yalnızlıktı."]]) assert.equal(gorunmeyenHayvan(konu, { kahraman }, S(["Kapı açılır.", "a"], [olay, soz])), "", soz);
 });
 
 test("309. deneme: kaçan, alınan, beslenen kurban bayramın hayvanıdır ve adı açık yazılır; suç, korku, ormanda kaçan kurban insandır", () => {
