@@ -97,7 +97,7 @@ test("resim eski bir andan kalmaysa ve işler bitmişse şimdiki hâllerini yaza
 
 test("resim atılmadan söylenen aynı istek de defterden bulunur; nedeni sorulunca iş başlatılmaz", async () => {
   for (const soz of ["yapamadıklarını yap artık", "şu yapamadım dediğin işleri hallet", "başaramadığın işleri düzelt", "hata defterindekileri düzelt", "kendini onar", "burdaki yapamadıklarından bahsediyorum"]) assert.equal(onarimSozu(soz), "/onarim dene", soz);
-  for (const soz of ["neleri yapamadın", "neden yapamadın bunları", "yapamadığın işler neler", "niye düzeltemedin"]) assert.equal(onarimSozu(soz), "/onarim neden", soz);
+  for (const soz of ["neleri yapamadın", "neden yapamadın bunları", "yapamadığın işler neler", "niye düzeltemedin", "niye düzeltemiyosun", "hangi hataları düzeltemedin", "neyi çözemiyorsun"]) assert.equal(onarimSozu(soz), "/onarim neden", soz);
   for (const soz of ["yapamadığım işler için motivasyon videosu", "bunu ben yapamadım", "yapamadıklarını videoda anlat", "kendini onaran robot videosu", "sen yaparsın", "kendini onarabiliyor musun", "bakiye kaç"]) assert.equal(onarimSozu(soz), "", soz);
   const b = kur();
   assert.match(yazi(await b.yaz("neleri yapamadın")), /YAPAMADIKLARIM[\s\S]*Nedeni: kodun neresini/);

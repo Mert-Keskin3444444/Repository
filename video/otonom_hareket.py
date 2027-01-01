@@ -287,7 +287,8 @@ def baktigi(eylem: str) -> tuple[str, str] | None:
 
 # "eyes bright with relief" gözün hâlidir, yeri değil: sahnenin tek bakış sözü buysa kişi yine kameraya bakıyordu (31 Aralık, bipddbg3, son üç saniye)
 _GOZUN_HALI = re.compile(r"\b(?:eyes?|gaze|face)\s+(?:(?:is|are|still|now|\w+ly)\s+)*(?:bright|wide(?:ns?|ning|ned)?|narrow(?:s|ing|ed)?(?!\s+to\b)|shin(?:es?|ing)|gleam(?:s|ing)?|glisten(?:s|ing)?|sparkl(?:es?|ing)|glow(?:s|ing)?|lit|alight|"
-                         r"tense|calm|soft(?:ens?|ening|ened)?|brighten(?:s|ing|ed)?|light(?:s|ing)?\s+up|full|filled|flushed|pale|wet|damp|determined)\b(?!\s+(?:as|at|on|upon|toward\w*|by|from)\b)", re.I)
+                         r"tense|calm|soft(?:ens?|ening|ened)?|brighten(?:s|ing|ed)?|light(?:s|ing)?\s+up|full|filled|flushed|pale|wet|damp|determined)\b(?!\s+(?:as|at|on|upon|toward\w*|by|from)\b)|"
+                         r"\b(?:smiles?|grins?|relief|joy|tears?|sweat|light|glow|shadows?|water|rain|snow|dust|soot)\b[^.,;]*?\b(?:across|over|on|down|to|up)\s+(?:his|her|their)\s+(?:[\w-]+\s+)?(?:face|eyes)\b", re.I)
 # Kucağına aldığına, tuttuğuna, beslediğine bakar; kaçtığına ya da peşinden gittiğine değil
 _ONU = r"((?:(?:the|his|her|their|an?)\s+(?:[\w-]+\s+){0,2}?)?(?:ADLAR))\b"
 _KISIYE_IS = (
@@ -379,8 +380,8 @@ def _bakisli(eylem: str, sahne: str, kahraman: str, yalniz: bool, yanindakiler=(
     c = _cumleler(eylem)
     is_ = next((i for i, x in enumerate(c) if not _KAMERA.search(x) and _isi(x, kahraman)), None)
     # yanında biri varken yalnız kendi cümleleri okunur: "Yusuf smiles up at her" kadının bakışı değildir
-    kendi = [_yaninda_ne_yapiyor(x, yanindakiler) for x in c if not _KAMERA.search(x)]
-    govde = _GOZUN_HALI.sub(" ", " ".join(kendi))
+    sozu = [_yaninda_ne_yapiyor(x, yanindakiler) for x in c if not _KAMERA.search(x)]
+    govde = _GOZUN_HALI.sub(" ", " ".join(sozu))
     hepsi = [_yaninda_ne_yapiyor(x, yanindakiler) for x in _cumleler(_temizle(sahne)) if not _KAMERA.search(x)]
     tamami = _GOZUN_HALI.sub(" ", " ".join(hepsi))
     if is_ is None or _BAKIS.search(govde):
@@ -394,18 +395,53 @@ def _bakisli(eylem: str, sahne: str, kahraman: str, yalniz: bool, yanindakiler=(
     ozne = not onun and re.match(rf"The\s+(?:[\w-]+\s+){{0,2}}?{re.escape((adlari(kahraman) or ['-'])[0])}\b", c[is_], re.I)
     kimin = f"{ozne[0]}'s" if ozne else onun_eli
     isleri = [_yaninda_ne_yapiyor(x, yanindakiler) for x in c if not _KAMERA.search(x) and _isi(x, kahraman)]
+    elinin = onun_eli.lower() if onun_eli in ("Her", "His", "Their") else "the"
     if kime:
         c.insert(is_ + 1, f"{kimin} eyes stay on {kime}.")
+        return " ".join(c)
+    if not goren or _insan(kahraman) != 1:
+        return " ".join(c)
     # yalnız kendi işine bakılır: "Drops run down his moustache" koşmak değildir
-    elif (onun or ozne) and goren and (yalniz or yanindakiler) and not _ELE_BAKMAZ.search(" ".join(isleri)) and _insan(kahraman) == 1:
-        is_ = next((i for k in (_EL_ISI, _ELIYLE) for i, x in enumerate(c) if not _KAMERA.search(x) and _isi(x, kahraman) and k.search(_yaninda_ne_yapiyor(x, yanindakiler))), None)
-        if is_ is None:
-            agir = next(((i, m[1]) for i, x in enumerate(c) if not _KAMERA.search(x) and _isi(x, kahraman) and (m := _CEKTIGI.search(_yaninda_ne_yapiyor(x, yanindakiler)))), None)
-            if agir:
-                c.insert(agir[0] + 1, f"{kimin} eyes stay on the {agir[1].lower()}.")
+    if (onun or ozne) and (yalniz or yanindakiler) and not _ELE_BAKMAZ.search(" ".join(isleri)):
+        kendi = [(i, _yaninda_ne_yapiyor(x, yanindakiler)) for i, x in enumerate(c) if not _KAMERA.search(x) and _isi(x, kahraman)]
+        isi = next((i for k in (_EL_ISI, _ELIYLE) for i, x in kendi if k.search(x)), None)
+        if isi is not None:
+            c.insert(isi + 1, f"{kimin} eyes stay on what {elinin} hands are doing.")
             return " ".join(c)
-        c.insert(is_ + 1, f"{kimin} eyes stay on what {onun_eli.lower() if onun_eli in ('Her', 'His', 'Their') else 'the'} hands are doing.")
+        if agir := next(((i, m[1]) for i, x in kendi if (m := _CEKTIGI.search(x))), None):
+            c.insert(agir[0] + 1, f"{kimin} eyes stay on the {agir[1].lower()}.")
+            return " ".join(c)
+    benim = _onun(kahraman)
+    sabit = _SABIT_BAKIS.search(" ".join(sozu))
+    yer = sabit[1] if sabit else _yanindakine(" ".join(isleri), " ".join(x for x in c if not _KAMERA.search(x)), yanindakiler)
+    if yer and (onun_eli == benim or benim.startswith("The ") and onun_eli != "Their"):          # "She reaches the tractor": erkek kahramanın işi değildir
+        if is_ and not yer.startswith("what ") and not _yaninda_ne_yapiyor(c[is_ - 1], yanindakiler):
+            kimin = f"The {(adlari(kahraman) or ['person'])[0]}'s"                           # "The grandson swims closer. He ...": "His eyes" torunun sanılmasın
+        c.insert(is_ + 1, f"{kimin} eyes stay on {yer.format(elinin)}.")
     return " ".join(c)
+
+
+# Hiçbir yere baktığı yazılmayan kişi kameraya döner. "His shoulders relax, a relieved smile spreads across his face" yazan son sahnede adam bir saniyede
+# doğrulup döndü, dört saniye poz verdi; paltosunun görünmeyen önü de uydurulunca düğmeler çift sıra oldu (1 Ocak, cy4ya4ut). Elindeki işe, işi yoksa
+# yanındakine bakar. Kameraya konuşan, yol alan, kulak veren, sarılan, yükünü arkasından çeken kişi sayılmaz
+_BASKASINA = re.compile(r"\b(?:camera|viewer|audience|crowd|mirror|steer\w*|gallop\w*|trot\w*|mount\w*|dismount\w*|behind (?:him|her|them)|above (?:his|her|their) head|overhead|sky|horizon|listen\w*|hug(?:s|ging)?|embrac(?:es?|ing)|"
+                        r"row(?:s|ing)?|mov(?:es?|ing) (?:together|towards?|from|across|through|along)|(?:push|pull|haul|drag)\w* (?:the|an?|his|her) (?:[\w-]+ ){0,3}?(?:sled|sledge|sleigh|cart|wagon|bicycle|bike|stroller|wheelchair|wheelbarrow|suitcase))\b", re.I)
+# "eyes narrowed against the wind, fixed on the horizon": gözün hâliyle yeri aynı cümlede, aralarında virgül var
+_SABIT_BAKIS = re.compile(r"\b(?:fixed|locked|trained|riveted) (?:up)?on ((?:the|his|her|their|an?) [^,.;{}]+?)(?= (?:that|which|while|as|and|with|before)\b|[,.;]|$)", re.I)
+_ELDE = re.compile(rf"\b(?:(push|press|pull|wedg|knot|haul|thrust|brac|heav|shov|lift|hoist|secur|ti(?=e)|ty(?=i)|fasten|plug|seal|drag|squeez|wrap|tighten)(?:s|es|ing|ging)?|(grip|grasp|hold|clutch)(?:s|es|ing|ping)?|"
+                   rf"reach(?:es|ing)? (?:out |down |up )?(?:towards?|into|for))\s+(?:the|an?|his|her|their)\s+(?!(?:[\w-]+\s+){{0,2}}?{_BEDENI}\b){_KENDINE}((?:[\w-]+\s+){{0,3}}[\w-]+)", re.I)
+
+
+def _yanindakine(isleri: str, olay: str, adlar) -> str:
+    """Yönü yazılmamış kişinin bakacağı yer: elindeki iş ("what {} hands are doing"), işi onunlaysa ya da işi yoksa olayda ilk anılan yanındaki ("the dog"); yoksa ""."""
+    if _YUZU_GEZER.search(isleri) or _BASKASINA.search(isleri):
+        return ""
+    adi = re.compile(rf"\b(?:{'|'.join(map(re.escape, adlar))})\b(?!-)", re.I) if adlar else None
+    yani = adi.search(olay) if adi else None
+    for m in _ELDE.finditer(isleri):                # bir şeyi yalnız tutan kişi yanındakine bakar
+        if not (adi and adi.search(m[3])) and not (m[2] and yani):
+            return "what {} hands are doing"
+    return "" if not yani else yani[0] if yani[0][0].isupper() else f"the {yani[0].lower()}"
 
 
 # Yürüyen, konuşan, uzağı gösteren kişinin yüzü klip boyunca aynı yere dönük kalmaz

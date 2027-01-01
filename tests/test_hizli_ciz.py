@@ -274,9 +274,10 @@ def test_sure_yetmezse_onemsiz_bolum_butunuyle_atlanir(plan, cizici):
     assert h.ciz(str(klasor), "cpu", 1e6) == (2, 0) and cizici.kod == 1        # metin kodu saklandı, model yeniden yüklenmedi
 
 
-@pytest.mark.parametrize("ikinci_tutar", [True, False])
-def test_tutmayan_cizim_ikinci_ornekle_bir_kez_daha_denenir(plan, cizici, monkeypatch, capsys, ikinci_tutar):
-    """21:00 videosunda (31 Aralık) 250 çizimin 41'i girdisine benzemediği için atıldı, o eller bulanık kaldı."""
+@pytest.mark.parametrize("tutan,deneme", [("ikinci örnek", 1), ("başka tohum", 2), ("", 2)])
+def test_tutmayan_cizim_once_ikinci_ornekle_sonra_baska_tohumla_denenir(plan, cizici, monkeypatch, capsys, tutan, deneme):
+    """21:00 videosunda (31 Aralık) 250 çizimin 41'i girdisine benzemediği için atıldı, o eller bulanık kaldı. 1 Ocak 15:00'te ikinci örnek beşin üçünü kurtardı;
+    kalan ikisinden biri köpeğin hayalet gibi duran kuyruğuydu."""
     klasor, _, bolumler = plan
     ad, kotu = bolumler[0]["resimler"][0], []
     yedek = np.full((h.BOLME, h.BOLME, 3), (10, 200, 90), np.uint8)
@@ -287,18 +288,20 @@ def test_tutmayan_cizim_ikinci_ornekle_bir_kez_daha_denenir(plan, cizici, monkey
     def ciz(boru, kod, w, yuk, tohum, cihaz, referanslar):
         o = duz(boru, kod, w, yuk, tohum, cihaz, referanslar)
         ikinci = np.asarray(referanslar[0])[5, 5].tolist() == [90, 200, 10]
-        if not kotu or ikinci and not ikinci_tutar:
+        if not kotu or ikinci and tutan != "ikinci örnek" or tohum == 8 and not tutan:
             kotu.append(1)
             return o.rotate(180)
         return o
     monkeypatch.setattr(kare, "ciz", ciz)
     toplam = sum(len(b["resimler"]) for b in bolumler)
-    assert h.ciz(str(klasor), "cpu", 1e6) == (2, 0) and cizici.resim == toplam + 1
-    assert f"{ad} ikinci örnekle yeniden çizildi" in capsys.readouterr().out
+    assert h.ciz(str(klasor), "cpu", 1e6) == (2, 0) and cizici.resim == toplam + deneme
+    yazi = capsys.readouterr().out
+    assert f"{ad} ikinci örnekle yeniden çizildi" in yazi and (f"{ad} başka tohumla yeniden çizildi" in yazi) == (deneme == 2)
     g, o = (cv2.imread(str(klasor / (on + ad))) for on in ("g_", "o_"))
-    assert (g[:h.BOLME, :h.BOLME] == (yedek if ikinci_tutar else ilk_girdi[:h.BOLME, :h.BOLME])).all()
-    assert (g[h.BOLME:] == ilk_girdi[h.BOLME:]).all() and (h.uyum(o[h.BOLME:], g[h.BOLME:]) > h.UYUM) == ikinci_tutar
-    assert cv2.imread(str(klasor / ("hizli_" + ad))).shape == (6 * h.BOLME, 2 * h.BOLME, 3)
+    assert (g[:h.BOLME, :h.BOLME] == (yedek if tutan == "ikinci örnek" else ilk_girdi[:h.BOLME, :h.BOLME])).all()
+    assert (g[h.BOLME:] == ilk_girdi[h.BOLME:]).all() and (h.uyum(o[h.BOLME:], g[h.BOLME:]) > h.UYUM) == bool(tutan)
+    levha = klasor / ("hizli_" + ad)                # yalnız bulanık kalan yerin resimleri arşive gider: girdi ve üç çizim
+    assert levha.exists() != bool(tutan) and (tutan or cv2.imread(str(levha)).shape == (8 * h.BOLME, 2 * h.BOLME, 3))
 
 
 def test_ikinci_ornek_sure_bitince_denenmez(plan, cizici, monkeypatch):

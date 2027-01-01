@@ -855,3 +855,10 @@ def test_gunluk_konularin_yerleri(yer, eylem, ses):
 ])
 def test_adi_konmamis_suyun_ustundeki_iskele(yer, eylem, ses):
     assert [a for a, *_ in o.sahne_sesleri(yer, eylem)] == ses
+
+
+def test_acilan_kent_kapisinin_icinde_sokak_susmaz():
+    sokak = "The ancient stone gate stands at the edge of a narrow cobblestone street in the old city."
+    ic = "Inside the dim interior of the ancient gate, a narrow stone chamber with faint light, in daylight."
+    assert _film((sokak, "He leans against the gate."), (sokak, "He shifts his grip."), (ic, "He smiles.")) == [["kent"]] * 3
+    assert _film((sokak, "He leans against the gate."), ("Inside the dim interior of the old house, a narrow room.", "He smiles."))[1] == []

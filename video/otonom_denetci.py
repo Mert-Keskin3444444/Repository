@@ -503,6 +503,10 @@ def _baskasi(bas: str, ozel: str, ikinci: str = "", yer: bool = True) -> bool:
         # "The siblings chase the goat" (1 Ocak): tarifinde erkek kardeş ya da kız kardeş yazan ikinci kişi ile kahramandır
         ozel = re.sub(r"(?<!with )(?<!to )\bthe (?:(?:two|young|little|old) ){0,2}(?:siblings|twins|cousins|friends|travell?ers|companions)\b(?!['’])", "both", ozel, flags=re.I)
     ozel = re.sub(r"\b(light|lights|lamps?|lanterns?|sky|sun|moon|neon|clouds?|glow|stars|fire)\s+mirrors?\s+(?=in\b|on\b)", r"\1 shines ", ozel, flags=re.I)          # "Light mirrors in the puddles" (basketbol sahası, 1 Ocak): ayna yoktur
+    # "The chrome mirrors the last light" (motorcu, 1 Ocak): fiildir; "his dark glasses mirror the window" da öyle
+    ozel = re.sub(r"\b(?!(?:the|an?|his|her|its|this|that|old|big|small|tall|cracked|dusty|broken|hand|wall|bathroom|magic|rearview|round|and|or|in|of)\b)([a-z]+)\s+mirrors?\s+(?=(?:the|its|his|her|an?)\b)", r"\1 shows ", ozel, flags=re.I)
+    if k.canli_hayvan(bas) or ikinci and k.canli_hayvan(ikinci):          # "The chick runs toward its mother" (penguen, 1 Ocak): annesi de hayvandır
+        ozel = re.sub(r"\bits\s+(?:own\s+)?(?:mother|father|parents?|brothers?|sisters?|siblings?|family)\b", "the animal", ozel, flags=re.I)
     ozel = re.sub(r"\b(teeth|mouth)\b([^.;]{0,40}?)\bmirror\b", r"\1\2tool", ozel, flags=re.I)          # dişçinin aynası kimseyi göstermez
     # "The coach puts a hand on the boy's shoulder": el, adı yazılan kişinindir; "a hand lands on his shoulder" başkasınındır
     ozel = re.sub(rf"\b({_EL_KOYAR}\s+)a(?=\s+(?:\w+\s+)?(?:hand|arm)\b)", r"\1the", ozel, flags=re.I)
@@ -686,8 +690,10 @@ def _cinsi(tarif: str) -> str:
     if (m := re.match(r"(?:an?\s+|the\s+)?(fe)?male\b(?:\s+(?:[\w-]+\s+){0,2}?(child|kid|toddler|teen\w*)\b)?", ilk, re.I)) and _insan(tarif):
         return "" if m[2] and "teen" in m[2].lower() else ("girl" if m[1] else "boy") if m[2] else "woman" if m[1] else "man"
     # "A lion tamer's son, nine years old" (1 Ocak): sahnede "the boy" diye anılınca başkası sanılıp kişi ve el soruları düşüyordu
-    if (m := re.match(r"(?:an?|the)\s+(?:[\w'’-]+\s+){0,4}?(?:(grandson|son|nephew|prince)|(?:granddaughter|daughter|niece|princess)),", ilk, re.I)) and re.search(
-            r"\b(?:[3-9]|1[0-5]|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen)[- ]years?[- ]old\b", ilk, re.I):
+    if (m := re.match(r"(?:an?|the)\s+(?:[\w'’-]+\s+){0,4}?(?:(grandson|son|nephew|prince)|(?:granddaughter|daughter|niece|princess))(?:,|\s+of\s+(?=[\w]+\b,?))", ilk, re.I)) and re.search(
+            r"\b(?:[3-9]|1[0-5]|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen)[- ]years?[- ]old\b"
+            r"|^[^,]*\b(?:prince|princess|son|daughter|nephew|niece)\s+of\s+(?:[3-9]|1[0-5]|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen)(?=\s*[,.]|\s+with\b|"
+            r"$)", ilk, re.I):          # "A young prince of eleven" (1 Ocak)
         return "boy" if m[1] else "girl"
     if m := re.match(r"(?:an?|the)\s+(?:(?!(?:with|in|of|and)\b)[\w'’-]+\s+){0,3}?(boy|girl)\s+[a-z]+(?=\s*(?:[,.]|$))", ilk, re.I):          # "A boy king, nine years old" (1 Ocak)
         return m[1].lower()

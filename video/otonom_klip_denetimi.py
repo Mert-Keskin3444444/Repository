@@ -11,6 +11,7 @@ ciz() Kandinsky'nin python'unda çalışır, orada yüz bulucu yoktur: yüz dene
 """
 from __future__ import annotations
 
+import inspect
 import os
 import re
 import subprocess
@@ -178,6 +179,25 @@ def _sonu_bakiyor(c: np.ndarray) -> bool:
     return min(goz._GOZ.sor(np.stack([c[int(a * (len(c) - 1))] for a in SON_ANLAR]), [goz.BAKIYOR])[0]) >= SON_BAKIS
 
 
+_YERI_BELLI = re.compile(r"\b(?:face stays|faces stay|keep their faces|face,) turned\b", re.I)
+
+
+def bakisli_metin(metin: str) -> str:
+    """Kameraya bakılan klibin ikinci çiziminde kişinin nereye bakacağı yazılır: sahnede başka biri ya da hayvan varsa ona, yoksa çevresine.
+    1 Ocak'ta (cy4ya4ut) gülümseyen adamın metninde bakacağı yer yoktu, tohum değişince de dört saniye kameraya baktı. Klip gözünün ölçtüğü son üç videoda bakışın
+    yeri yazılı klipler kameraya ya hiç ya da yalnız son anda baktı. Metinde yeri yazılıysa metin değişmez."""
+    is_ = metin.partition("The place never changes")[0]
+    kisi = re.search(r"\b(he|his|him|she|her|they|their)\b", is_, re.I)
+    if not kisi or _YERI_BELLI.search(is_):
+        return metin
+    onun = {"h": "His", "s": "Her", "t": "Their"}[kisi[0][0].lower()] if kisi[0].lower() != "her" else "Her"
+    adlar = re.findall(r"\b(?:Second|Third) character:\s*((?:the|his|her|their|an?)\s+[\w' -]{2,40}?)\s*[,.;]", metin, re.I)
+    yaninda = next((a for a in adlar if re.search(rf"\b{re.escape(a.split()[-1])}\b", is_, re.I)), "")
+    cumle = f"{onun} face and eyes stay turned toward {yaninda or 'the scene around ' + {'His': 'him', 'Her': 'her', 'Their': 'them'}[onun]} from start to end. "
+    yer = len(is_) if len(is_) < len(metin) else metin.find("<AUDCAP>") if "<AUDCAP>" in metin else len(metin)
+    return f"{metin[:yer].rstrip()} {cumle}{metin[yer:]}".strip()
+
+
 def _agirlik(kusur: list[str]) -> int:
     sira = list(ADLAR)[::-1]
     return sum(2 ** sira.index(k) for k in kusur)
@@ -208,7 +228,7 @@ class Denetim:
         return f"DİKKAT: klip denetimi eksik kaldı: {self.klip} klibin {self.eksik} tanesinde bakış çalışmadı, {is_} ({'; '.join(h[:120] for h in dict.fromkeys(self.hatalar))})"[:400]
 
     def en_iyi(self, ciz, tohum: int, ad: str, sirttan: bool = False, metin: str = "", son: bool | None = None):
-        """ciz(tohum) -> (kareler, ses). metin: klibin kendi metni. son: filmin bittiği klip mi;
+        """ciz(tohum) -> (kareler, ses); metin adlı bir girdisi de varsa kameraya bakılan klibin ikinci çizimine düzeltilmiş metin verilir. metin: klibin kendi metni. son: filmin bittiği klip mi;
         verilmezse addan ("parça 3/3") anlaşılır. Kusurlu klip bir kez yeniden çizilir; ikinci çizim daha iyi değilse ya da düşerse ilki kalır."""
         ilk = ciz(tohum)
         if os.environ.get("MERT_KLIP_DENETIMI", "1") == "0":        # aynı tohumla kıyas koşularında kapatılır
@@ -238,7 +258,10 @@ class Denetim:
         ilk_bakis = _bakis() if "bakis" in kusur else 0.0           # ikinci bakış bunun üstüne yazar
         self.bildir(f"{ad} yeniden çiziliyor, {neden}")
         try:
-            yeni = ciz(tohum + TOHUM_KAY)
+            yeni_metin = bakisli_metin(metin) if "bakis" in kusur and "metin" in inspect.signature(ciz).parameters else metin
+            if yeni_metin != metin:
+                print(f"[klip_denetimi] {ad}: ikinci çizimin metnine bakacağı yer yazıldı", flush=True)
+            yeni = ciz(tohum + TOHUM_KAY, metin=yeni_metin) if yeni_metin != metin else ciz(tohum + TOHUM_KAY)
             yeni_kusur = self._bak(yeni[0], sirttan, bas, metin, son)
             # Aynı kusurlar kaldı ama kişi kameraya belirgin daha az bakıyor: bvjcs0b9'un son klibinde ilk çizim 3,09, ikinci 1,64
             azaldi = "bakis" in kusur and _agirlik(yeni_kusur) == _agirlik(kusur) and _bakis() < ilk_bakis - BAKIS_FARK

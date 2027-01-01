@@ -672,7 +672,15 @@ def ciz(isler: list[dict], hat, karti_bekle=lambda: None, yer_bekle=_karti_bekle
             return r.convert("RGB")
     ilk = resim(kare(eksik[0]))
     w, h = (UZUN, KISA) if ilk.width > ilk.height else (KISA, UZUN)
-    hat.hazirla([{"metin": metin_yap(i["metin"], w, h), "resim": resim(i["kare"]) if i["kare"] else ilk, "w": w, "h": h, "kare": KARE} for i in eksik])
+
+    def girdi(i: dict, metin: str) -> dict:
+        return {"metin": metin_yap(metin, w, h), "resim": resim(i["kare"]) if i["kare"] else ilk, "w": w, "h": h, "kare": KARE}
+
+    # Kameraya bakılan klibin ikinci çizimi, bakacağı yer yazılmış metinle yapılır: o metin de şimdi işlenir, listenin sonunda durur
+    duzelten = getattr(otonom_klip_denetimi, "bakisli_metin", lambda metin: metin)
+    duzgun = [(n, duzelten(i["metin"])) for n, i in enumerate(eksik) if duzelten(i["metin"]) != i["metin"]]
+    hat.hazirla([girdi(i, i["metin"]) for i in eksik] + [girdi(eksik[n], m) for n, m in duzgun])
+    ikinci = {(n, m): len(eksik) + k for k, (n, m) in enumerate(duzgun)}
     metin_sn, t = time.time() - bas, time.time()
     anlat("metinler hazır")
     karti_bekle()
@@ -697,8 +705,8 @@ def ciz(isler: list[dict], hat, karti_bekle=lambda: None, yer_bekle=_karti_bekle
             for n, i in simdi:
                 no = isler.index(i) + 1
 
-                def klip(tohum, n=n, i=i):
-                    c = hat.coz(cizilen.pop(n) if tohum == i["tohum"] and n in cizilen else cizdir([(n, tohum, kareler[n])])[0])
+                def klip(tohum, n=n, i=i, metin=None):
+                    c = hat.coz(cizilen.pop(n) if tohum == i["tohum"] and n in cizilen else cizdir([(ikinci.get((n, metin), n), tohum, kareler[n])])[0])
                     if len(c) != KARE:
                         raise RuntimeError(f"{KARE} kare beklenirken {len(c)} kare üretildi")
                     return c, None

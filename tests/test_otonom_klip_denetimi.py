@@ -370,3 +370,35 @@ def test_film_kameraya_bakarak_bitmez(olc, monkeypatch, ad, toplam, sonu, tohuml
     x.en_iyi(lambda t: (cagri.append(t), (_klip(24), None))[1], 1, ad, metin="m")
     assert cagri == tohumlar and sorulan == ([(3, [goz.BAKIYOR])] if sonu else [])
     assert x.notlar == ([f"{ad} üretim sırasında yeniden çizildi (kişi işini bırakıp kameraya bakıyor), düzeldi"] if len(tohumlar) > 1 else []) and not x.hatalar
+
+
+_YER = "The place never changes: same. A man. Second character: the dog, a Labrador. Third character: her aunt, old."
+
+
+@pytest.mark.parametrize("metin,eklenen", [
+    (f"He feels the gate give way. The dog's ears perk up. {_YER} <AUDCAP>x<ENDAUDCAP>", "His face and eyes stay turned toward the dog from start to end. The place never"),
+    (f"She smiles in relief. {_YER}", "Her face and eyes stay turned toward the scene around her from start to end. The place never"),   # köpek bu klipte yok
+    (f"Her aunt smiles at her. {_YER}", "Her face and eyes stay turned toward her aunt from start to end."),
+    ("He smiles. <AUDCAP>x<ENDAUDCAP>", "He smiles. His face and eyes stay turned toward the scene around him from start to end. <AUDCAP>"),
+    ("He smiles.", "around him from start to end."),
+    (f"He rows. His face stays turned toward the shore from start to end. {_YER}", None),
+    (f"He rows. The framing never changes: the face, turned toward the kitten, stays in view. {_YER}", None),
+    ("The gate opens slowly.", None),
+])
+def test_kameraya_bakan_klibin_metnine_bakacagi_yer_yazilir(metin, eklenen):
+    y = d.bakisli_metin(metin)
+    assert (y == metin) if eklenen is None else (eklenen in y and len(y) > len(metin) and d.bakisli_metin(y) != metin)
+    import otonom_klip_goz
+    assert not otonom_klip_goz._ISTENEN.search(y)
+
+
+@pytest.mark.parametrize("kusur,metinli,giden", [("bakis", True, "dog"), ("bakis", False, None), ("esya", True, None)])
+def test_ikinci_cizime_duzeltilmis_metin_gider(monkeypatch, kusur, metinli, giden):
+    bulunan, cagri, sorulan = [[kusur], []], [], []
+    monkeypatch.setattr(d, "_kusurlar", lambda c, s, h, b, metin, son: (sorulan.append(metin), bulunan.pop(0))[1])
+    metin = f"He smiles at the dog. {_YER}"
+    ciz = (lambda t, metin=None: (cagri.append((t, metin)), ("klip", None))[1]) if metinli else (lambda t: (cagri.append((t, None)), ("klip", None))[1])
+    x = d.Denetim()
+    x.en_iyi(ciz, 1, "parça 1/2", metin=metin)
+    assert [t for t, _ in cagri] == [1, 1001] and cagri[0][1] is None and (giden in cagri[1][1] if giden else cagri[1][1] is None)
+    assert sorulan == [metin] * 2 and "düzeldi" in x.notlar[0]       # denetim filmin kendi metnine göre sorar

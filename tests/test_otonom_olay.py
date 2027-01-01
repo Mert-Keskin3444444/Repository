@@ -338,6 +338,14 @@ def test_iz_art_arda_ayni_vurusu_calmaz():
     ("The old man near the stone wall collapses.", None),
     ("The wall of the castle collapses.", "yikim"),
     ("The guard at the gate shouts as the stone tower collapses.", "yikim"),
+    # Omuzlanan kapı açılır, tünel mağaraya çıkar: çökme değil (cy4ya4ut)
+    ("He finally feels the gate give way, his shoulders relax.", None),
+    ("The stone gate finally gives way and swings inward.", None),
+    ("The tunnel gives way to a vast cavern.", None),
+    ("The stone wall gives way under his palm, revealing a hidden room.", None),
+    ("The stone bridge gives way beneath them.", "yikim"),
+    ("The ancient gate collapses behind him.", "yikim"),
+    ("The gate gives way as the stone tower collapses.", "yikim"),
     # Çan
     ("He stands in the boat, swinging the brass bell with all his strength.", "el_cani"),
     ("He swings the brass bell with his right hand.", "el_cani"),
