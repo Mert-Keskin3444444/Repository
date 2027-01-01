@@ -58,6 +58,7 @@ def test_denetci_kaski_sorar_sacini_sormaz():
     ("He wraps himself in a thick wool blanket.", "thick wool blanket"), ("He ties a red scarf around his neck.", "red scarf"), ("He dons a long black cape.", "long black cape"),
     ("He slips into the white robe and smiles.", "white robe"), ("Wearing a golden crown, he bows to the crowd.", "golden crown"), ("He puts on the straw hat and the brown leather gloves.", "straw hat and the brown leather gloves"),
     ("He pulls the red glove onto his left hand.", "red glove on his left hand"), ("He lowers the steel visor and nods.", "steel visor"), ("He raises the grey hood against the wind.", "grey hood up"), ("He puts on a fake beard and a wide black hat.", "wide black hat"), ("He tries on his father's old straw hat and spins around.", "old straw hat"),
+    ("He grabs his yellow helmet and heavy coat from the truck, puts them on and runs.", "yellow helmet and the heavy coat"), ("He climbs into the white spacesuit and locks the helmet.", "white spacesuit and the helmet"),
     ("He pulls the steel helmet down over his head and snaps the visor shut.", "steel helmet"), ("A sailor helps him into a heavy brass helmet.", "heavy brass helmet")])
 def test_giyilen_sonraki_sahnede_de_ustundedir(giyer, soz):
     assert yazilan(giyer, "He looks at the rocky island.", "He waves.", kim=DALGIC, dunya=DENIZ) == ["", *[f"The diver wears the {soz}."] * 2]
@@ -66,14 +67,14 @@ def test_giyilen_sonraki_sahnede_de_ustundedir(giyer, soz):
 @pytest.mark.parametrize("is_", [
     "He puts on a brave face.", "He puts on a show for the crowd.", "He puts on the kettle.", "He puts on weight.", "He puts on a mask of indifference.", "He picks up the kettle and puts it on the stove.", "He pulls on his coat sleeve.",
     "He puts the hat on the wooden bench.", "He ties the scarf to the mast.", "He holds the mask in his hands.", "An old man puts on a grey hat.", "He watches the old man as he puts on a grey hat.", "He throws the coat over his arm.", "An old man stands on the shore. He puts on a grey hat.",
-    "He puts on the black wetsuit.", "He takes the hat off.", "He raises the hood and steam pours out.", "He puts the map on the hood of the old truck.", "He tries to put on the hat.", "He tries on the hat, shakes his head and puts it back on the shelf.", "He tries on the hat and leaves it on the bench."])
+    "He puts on the black wetsuit.", "He takes the hat off.", "He raises the hood and steam pours out.", "He puts the map on the hood of the old truck.", "He tries to put on the hat.", "He tries on the hat, shakes his head and puts it back on the shelf.", "He tries on the hat and leaves it on the bench.", "He locks the helmet in a steel box.", "He picks up the hat and the coat and throws them into the boat."])
 def test_giysi_ya_da_giyen_o_degilse_yazilmaz(is_):
     assert yazilan(is_, "He looks at the rocky island.", "He waves.", kim=DALGIC, dunya=DENIZ) == [""] * 3
 
 
 @pytest.mark.parametrize("cikar", [
     "He takes the mask off.", "He pulls the mask from his face.", "He takes the mask off and drops it into the sea.", "He hands the mask to a sailor.", "A wave tears the mask from his face.", "His mask slips off and sinks.",
-    "The mask lies beside him.", "He holds the mask under his arm.", "He puts the mask on the wooden bench.", "He pushes the mask up onto his forehead.", "He spreads the mask over the sail."])
+    "The mask lies beside him.", "He holds the mask under his arm.", "He puts the mask on the wooden bench.", "He pushes the mask up onto his forehead.", "He spreads the mask over the sail.", "The mask shatters under his boot.", "He smashes the mask against a rock."])
 def test_cikan_dusen_verilen_giysi_birakilir(cikar):
     assert yazilan("He puts on the yellow mask.", "He looks at the rocky island.", cikar, "He waves.", kim=DALGIC, dunya=DENIZ) == ["", "The diver wears the yellow mask.", "", ""]
 
