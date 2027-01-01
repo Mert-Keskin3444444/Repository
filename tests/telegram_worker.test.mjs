@@ -3624,6 +3624,21 @@ test("sabit kahramanlı videoda (Pıt, dizinin sonraki bölümü) ikinci kişi d
   assert.match((await uret(null)).editor, /ikinci kişi var ama/);
 });
 
+test("bebek ve ufaklık diye anılan küçük yan kişi de tarifiyle çizilir; bebek arabası, yavru keçi ve büyük çocuk bebek sayılmaz (denetim, #1043)", async () => {
+  const var_mi = async (cumle, tarif) => {
+    const p = { ...paket(3), ikinci: { ad: "the grandson", tarif } };
+    p.sahneler[1].prompt += ` ${cumle}`;
+    const b = kur({ groq: () => p });
+    await b.dokun("/uret Pıt torunu uyutur");
+    return b.kuyruk()[0].sahne_promptlari[1].includes("Second character: the grandson");
+  };
+  const KUCUK = "a 2-year-old toddler boy with short brown hair, a green wool vest, grey trousers and soft boots", BUYUK = "a 15-year-old boy with short brown hair, a green wool vest, grey trousers and muddy boots";
+  for (const x of ["The baby sleeps beside the warm stove.", "The infant reaches for the red blanket.", "He lifts the little one onto the chair."]) assert.equal(await var_mi(x, KUCUK), true, x);
+  assert.equal(await var_mi("The baby stroller stands near the door.", KUCUK), false);
+  assert.equal(await var_mi("The baby goat sleeps near the door.", KUCUK), false);
+  assert.equal(await var_mi("The baby sleeps beside the warm stove.", BUYUK), false);
+});
+
 test("izletme gücü: masal girişi ve soyut son yeniden yazdırılır, somut sürpriz olduğu gibi kalır", async () => {
   const uret = async (ilk, son) => {
     const p = paket(3);

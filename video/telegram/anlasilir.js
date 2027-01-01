@@ -3794,8 +3794,8 @@ const KORUR_ISI = K.u`(?<!\p{L})(?:ört|sar(?!s)|kaldır|kucak|taşı(?!n(?:\s|$
 export const korunanYerinde = (kurgu, sahneler) => {
   const kucuk = (x) => String(x || "").toLocaleLowerCase("tr"), son = sahneler?.at(-1), olay = kucuk(son?.olay);
   if (!YANINA_BIRAKIR.test(olay) || KORUR_ISI.test(olay)) return "";
-  const canli = new RegExp(`^(?:${CANLI_KOKU}|hayvan|aslan|ayı|insan|anne|baba|dost)`, "u"), adlar = [...kucuk(`${kurgu?.final || ""}. ${son?.seslendirme || ""}`).matchAll(KORUNAN)].filter((m) => !canli.test(m[1])).map((m) => m[1].slice(0, Math.max(3, m[1].length - 1)));
-  // "Köpeği kurtarmak için koştu", sonda köpeğin yanına çöküyor: kurtulmuş canlının yanında durulur. Daha önce alınan, örtülen, taşınan şey de artık güvendedir.
+  const canli = new RegExp(`^(?:${CANLI_KOKU}|hayvan|aslan|ayı|insan|anne|baba|dost|ağa[cç]|fida|çiçe|filiz|tohu|ekin?$|bitki|orma|bahçe)`, "u"), adlar = [...kucuk(`${kurgu?.final || ""}. ${son?.seslendirme || ""}`).matchAll(KORUNAN)].filter((m) => !canli.test(m[1])).map((m) => m[1].slice(0, Math.max(3, m[1].length - 1)));
+  // "Köpeği kurtarmak için koştu", sonda köpeğin yanına çöküyor: kurtulmuş canlının yanında durulur. Ağaç ve fidan da örtülüp taşınmaz, dibine su dökülür. Daha önce alınan, örtülen, taşınan şey de artık güvendedir.
   const once = (sahneler || []).slice(0, -1).map((x) => kucuk(x?.olay));
   return adlar.filter((ad) => !once.some((x) => new RegExp(`(?<!\\p{L})${ad}\\p{L}*\\s+(?:\\p{L}+\\s+){0,4}?(?:ört|sar|kaldır|kucakla|taşı|çıkar|al(?:ır|ıp|arak|ıyor)|çek|götür|kapat|bağla)`, "u").test(x))).some((ad) => new RegExp(`(?<!\\p{L})${ad}\\p{L}*\\s+(?:hemen\\s+)?(?:yanına|önüne|kenarına|dibine|yakınına)(?!\\p{L})`, "u").test(olay)) ? String(son.olay) : "";
 };

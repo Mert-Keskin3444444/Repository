@@ -3064,7 +3064,9 @@ test("korunan şeyin yanına bir şey bırakmak onu korumaz (261. deneme)", asyn
   assert.ok(f("Kuş yuvasını korumak için dalgalara göğüs geriyordu", "Balıkçı boş kafesi küçük kuş yuvasının yanına usulca bırakır."));
   for (const [final, olay] of [["Fidanı korumak için koşmuştu", "Kadın fidanın üstüne cam kavanozu kapatır."], ["Kediyi kurtarmak için gelmişti", "Kız kediyi kucağına alıp annesinin yanına bırakır."], ["Yuvayı korumak için gelmişti", "Balıkçı yuvanın önüne taştan bir duvar örer."], ["Aslında eski dostunu arıyordu", "Adam çiçeği mezarın yanına bırakır."],
     // Kurtulan canlının yanında durulur (denetim, #1042).
-    ["Köpeği kurtarmak için koştu", "Adam köpeğin yanına çöker, köpek elini yalar."], ["Yavrusunu korumak için koştu", "Kurt yavrusunun yanına uzanır."]]) assert.equal(f(final, olay), "", olay);
+    ["Köpeği kurtarmak için koştu", "Adam köpeğin yanına çöker, köpek elini yalar."], ["Yavrusunu korumak için koştu", "Kurt yavrusunun yanına uzanır."],
+    // Ağaç örtülüp taşınmaz (denetim, #1043).
+    ["Kuruyan ağacı kurtarmak için yürümüştü", "Adam ağacın dibine çöker, matarasındaki son suyu döker."], ["Fidanı kurtarmak için geldi", "Kız fidanın yanına oturup suyu boşaltır."]]) assert.equal(f(final, olay), "", olay);
   // Önceki sahnede kaldırılan yuva artık güvendedir.
   assert.equal(A.korunanYerinde({ final: "Yuvayı korumak için geldi" }, [{ olay: "Balıkçı yuvayı ağacın dalına kaldırır." }, { olay: "Balıkçı yuvanın yanına oturur.", seslendirme: "" }]), "");
 });

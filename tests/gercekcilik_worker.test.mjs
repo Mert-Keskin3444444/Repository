@@ -1400,6 +1400,16 @@ test("kilitli kapıyı dışarıdan kıran kişi içeriye konmaz, içeride masay
   assert.match(film("He kneels beside the stove, strikes the lock of the cage and frees the trapped cat. Medium wide shot, eye-level.")[1], /Inside the small stone entryway/);
 });
 
+test("dışarıda bulunan eşya içerinin dünyasına yazılmaz; baştan görünen fener yerinde kalır (270. deneme)", () => {
+  const FENER = { ad: "the small lantern", tarif: "a small metal lantern, matte black finish, with a glass lens and a sturdy handle" };
+  const film = (sahneler, son) => olc({ ...paket({ dunya: "Interior of a weathered nylon tent, the ground is frozen rocky soil. The small lantern lies on the left, the tent fabric stands on the right. Nighttime, cold blue and grey tones.", nesne: FENER }), sahneler: sahneler.map((x, i) => ({ yer: "", ara: "", seslendirme: paket().sahneler[i].seslendirme, olay: i === 2 ? son : "Dağcı çadırın içinde bekler.", prompt: `${x}. Medium wide shot, 50mm lens.` })) }, "duygu", "Dağcı çadırının üstüne düşen dev gölgeyi görür").dunya;
+  const SON = "He looks through the narrow opening at the small lantern glowing on the snow";
+  const disarida = film(["He holds his breath inside the sleeping bag", "He pulls the zipper downward with trembling fingers", SON], "Dağcı çadırın hemen dışındaki küçük fenerin dibinde duran tilkiyi görür.");
+  assert.doesNotMatch(disarida, /lantern/);
+  assert.match(disarida, /The tent fabric stands on the right/);
+  for (const [ilk, son] of [["The small lantern glows beside his sleeping bag", "Dağcı çadırın hemen dışındaki tilkiyi görür."], ["He holds his breath inside the sleeping bag", "Dağcı küçük feneri yakar."]]) assert.match(film([ilk, "He pulls the zipper downward with trembling fingers", SON], son), /small lantern lies on the left/, son);
+});
+
 test("bel planında iş yapan iki kişinin ikisi de karededir; sürünen ve uzaktaki kişide çekim açılır, yalnız kişide kalır (269. deneme)", () => {
   const COCUK = { ad: "the little boy", tarif: "a 6-year-old boy, messy dark hair, pale face, wearing a faded blue cotton shirt and grey linen shorts" }, HEYKEL = { ad: "the statue man", tarif: "an adult man coated in thick matte grey stone paint, grey coat and grey trousers" }, KOMSU = { ad: "the old neighbor", tarif: "an elderly man in his 70s, thin white hair, wearing a grey wool cardigan and brown trousers" };
   const son = (is, ikinci = null, kamera = "Waist-up medium shot, 50mm lens") => olc({ ...paket({ dunya: "Interior of a rustic stone cottage, earthen floor. The wooden table stands on the right, the hearth lies on the left. Warm lamp light.", ikinci }), sahneler: ["He walks into the cottage, snow on his shoulders", "He rubs his hands by the hearth", is].map((x, i) => ({ yer: "", ara: "", seslendirme: paket().sahneler[i].seslendirme, prompt: `${x}. ${i === 2 ? kamera : "Medium wide shot, 50mm lens"}` })) }, "duygu", "Yorgun bir öğretmen küçük çocuğa bakar").sahneler[2].prompt;
