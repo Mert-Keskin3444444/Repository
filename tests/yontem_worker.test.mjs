@@ -1427,3 +1427,13 @@ test("62. paket: otobüs, cami, bayram, sokak ve deniz konuları kendi satırın
     assert.doesNotMatch(konununIsi(konu), olmaz, konu);
   for (const konu of ["içi yanan anne", "otelde çalışan kız", "gece yürüyen robot", "zengin adam", "botunu kaybeden çocuk", "Köprüde bekleyen kadın"]) assert.equal(konununIsi(konu), "", konu);
 });
+
+test("62. paket: hapis, kulübe, rüya ve düş ülkesi konuları kendi satırını bulur; aynı sözün öbür anlamı satırı almaz", () => {
+  for (const [konu, soz] of [["abisi hapiste olan çocuk", /^Görüş günü/], ["köpek insan gibi konuşuyor", /^Hayvan gerçek bedenindedir/], ["kızını ilk kez gören baba", /^Gören kapıda/], ["karlı kulübede katil", /^Dışarıda tipi/], ["her gece aynı rüya", /^Rüya ile uyanık/], ["uyanınca yıl 2100", /^Uyanan eski/], ["arı kovanı düşüyor", /^Kovan daldan/],
+    ["ayakkabısı onu okula götürüyor", /^Ayakkabı ayaktan/], ["yerçekimi bir günlüğüne gidiyor", /^Ayaklar yerden/], ["camdan yapılmış şehir", /^Duvarlar, merdivenler/], ["çikolata fabrikasında kaybolan çocuk", /^Fabrikanın içi/], ["insanların kuyruğu olsa", /^Herkes sıradan/], ["kedilerin yönettiği şehir", /^Hayvanlar gerçek/], ["her şeyi unutan şehir", /^Sokakta herkes/], ["dalgıç batık gemide hazine buluyor", /^Batık geminin/], ["Kuryenin son teslimatı", /^Motosikletin/], ["cenazede gülen çocuk", /^Herkes koyu giysilidir/]]) {
+    assert.match(konununIsi(konu), soz, konu); assert.ok(yontemBilgisi(konu).length <= 345, konu);
+  }
+  for (const [konu, olmaz] of [["arıcı kovanı açıyor", /^Kovan daldan/], ["konuşan papağan", /^Hayvan gerçek/], ["komadan uyanan adam", /^Uyanan eski/], ["camdan dışarı bakan kız", /^Duvarlar/], ["buzdan ev yapan adam", /^Duvarlar, merdivenler/], ["ayakkabı boyacısı çocuk", /^Ayakkabı ayaktan/], ["doğum gününü unutan baba", /^Sokakta herkes/], ["kralın kedisi", /^Hayvanlar gerçek/], ["Tavuk yolun karşısına geçiyor", /^Kişi kaldırımın/], ["pazarda kaybolan çocuk", /^Fabrikanın/]])
+    assert.doesNotMatch(konununIsi(konu), olmaz, konu);
+  for (const konu of ["yabancı turist karda", "karda kulübe", "yerçekimini bulan adam", "köyünü unutan oğul", "köpeğin kuyruğu var", "ayakkabısını kaybeden kız"]) assert.equal(konununIsi(konu), "", konu);
+});
