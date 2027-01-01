@@ -2228,3 +2228,44 @@ def test_yetmis_ucuncu_tur_cins_adi_ve_ilk_gorunen():
     # başka bir kadın da varsa adsız kadın o olabilir
     son = cizilir(f"{usta} Second character: {dul} The depot door opens. An elderly woman stands in the light. Another woman waits outside. ||| {usta} Second character: {dul} The widow smiles.").split(" ||| ")[0]
     assert "An elderly woman stands in the light." in son
+
+
+def test_yetmis_dorduncu_tur_es_adlar_ve_ikizler():
+    """Benzetmeyle, malzemesiyle ve gövdesinin adıyla anılan eşya, ucundan çekilen battaniye, iri usta, yalnız "them" diye anılan ikizler (74. tur uydurma filmler, 1 Ocak)."""
+    adam, kadin, kapi = ("A man in his thirties, wearing a yellow raincoat, black trousers and rubber boots. A flooded street at dawn.", "the old woman, a woman in her eighties with white hair, wearing a grey shawl and a long black dress.",
+                         "Key object: the door, a wooden door painted green.")
+    son = cizilir(f"{adam} {kapi} He pushes the green door in front of him like a raft. Rain whips his face. ||| {adam} Second character: {kadin} The old woman leans out. He lays her down on the wood. |||"
+                  f" {adam} Second character: {kadin} He pulls the raft toward the church tower. The old woman holds a candle.").split(" ||| ")
+    assert "He lays her down on the door." in son[1] and "He pulls the door toward the church tower." in son[2] and all(kapi in x for x in son)
+    hekim, korucu, battaniye = ("A tall woman in her forties, wearing a green dress and brown boots. A muddy waterhole.", "the ranger, a man in his fifties with glasses, wearing a khaki uniform and black boots.", "Key object: the blanket, a striped woven blanket.")
+    son = cizilir(f"{hekim} Second character: {korucu} {battaniye} The ranger pushes the blanket under the branch. She digs with her hands. |||"
+                  f" {hekim} Second character: {korucu} They pull at both ends, their heels digging into the ground. The ranger falls. ||| {hekim} Second character: {korucu} In the end the ranger laughs.").split(" ||| ")
+    assert battaniye in son[1] and "They pull at both ends of the blanket" in son[1] and "blanket" not in son[2]
+    kiz, usta, piskopos, heykel = ("A girl of ten, wearing a brown dress, a white apron and wooden clogs. A cathedral building site in the rain.", "the stonemason, a broad man in his forties with a dusty beard, wearing a grey tunic and brown boots.",
+                                   "the bishop, a thin man in his sixties, wearing a purple robe and black shoes.", "Key object: the figure, a small stone angel with one broken wing.")
+    son = cizilir(f"{kiz} {heykel} She picks up the small stone angel from the mud. The mason throws a beam onto the heap. She hides the figure under her shawl. |||"
+                  f" {kiz} Second character: {usta} Third character: {piskopos} The bishop turns to the stonemason. The big man shakes his head and points at the girl. |||"
+                  f" {kiz} Second character: {piskopos} The mason lifts her onto his shoulders. She sets the angel into the niche. The bishop folds his hands.").split(" ||| ")
+    assert "She picks up the figure from the mud." in son[0] and "stonemason" in _kisiler(son[0]) and "The stonemason shakes his head" in k._es_adiyla(son[1], usta)
+    # ikisi de iri ise "the big man" hangisi bilinmez
+    assert "The big man shakes his head" in k._es_adiyla(son[1].replace("a thin man in his sixties", "a stout man in his sixties"), usta)
+    assert set(_kisiler(son[2])) == {"bishop", "stonemason"} and heykel in son[2] and "sets the figure into the niche" in son[2]
+    nine, ikizler, tren = ("A grandmother in her seventies, wearing a purple cardigan, a long grey skirt and brown shoes. A cozy attic with trunks and old toys.",
+                           "the twins, two boys of six with red curly hair, wearing green sweaters, jeans and socks.", "Key object: the train, a tin toy train with a red engine.")
+    son = cizilir(f"{nine} Second character: {ikizler} The twins pull at the lid. She winds up the red engine with a tiny key. ||| {nine} Second character: {ikizler} The toy runs under the cupboard. Both boys crawl after it. |||"
+                  f" {nine} {tren} She sits between them on the floor, an arm around each. The train circles around their legs.").split(" ||| ")
+    assert all(tren in x and _kisiler(x) == ["twins"] for x in son) and "winds up the train" in son[0] and "The train runs under the cupboard." in son[1]
+
+
+@pytest.mark.parametrize("tarif, olay, beklenen", [
+    ("the rusty baseball bat, a heavy, arm-long iron baseball bat with deep orange rust.", "The heavy iron bat strikes the ball.", "The heavy iron bat strikes the ball."),
+    ("the lighthouse lens, a massive, multi-layered glass lighthouse lens with heavy brass frames.", "The massive glass structure groans.", "The massive glass structure groans."),
+    ("the medicine, a small dark brown leather pouch, worn at the edges.", "The light hits the strap of the pouch.", "The light hits the strap of the medicine pouch."),
+    ("the violin, an unfinished violin without strings.", "He stretches the strings over the bridge.", "He stretches the strings of the violin over the bridge."),
+    ("the ladder, a tall wooden ladder.", "In the end only the roof is still red.", "In the end only the roof is still red."),
+])
+def test_esyanin_sifati_adi_sayilmaz(tarif, olay, beklenen):
+    """Virgülden önceki sıfat eşyanın adı sanılıp "the rusty baseball bat iron bat" yazıyordu; kabın sözü kalır, "without strings" diye tarif edilen kemana "the strings" denmez (gerçek bot metinleri, 1 Ocak)."""
+    adam = "A man in his forties, wearing a grey shirt, blue trousers and brown boots. A dusty yard."
+    ad = tarif.split(",")[0]
+    assert beklenen in cizilir(f"{adam} Key object: {tarif} He holds {ad} with both hands. ||| {adam} {olay} He breathes out. ||| {adam} Key object: {tarif} He puts down {ad}.").split(" ||| ")[1]

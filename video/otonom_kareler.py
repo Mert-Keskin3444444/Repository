@@ -1279,6 +1279,10 @@ def _es_adiyla(metin: str, ikinci: str) -> str:
             kadin = _DISIL.search(tarif)
             if not re.search(rf"\b(?:an?|another|two|other|some)\s+young\s+(?:[\w-]+\s+)?{'(?:wom[ae]n|lad(?:y|ies))' if kadin else 'm[ae]n'}\b", metin.replace(tarif.rstrip('. '), " "), re.I):
                 metin = re.sub(rf"\b(the)\s+young\s+{'(?:woman|lady)' if kadin else 'man'}\b", rf"\1 {m[1].strip()}", metin, flags=re.I)
+        # "The big man shakes his head and points at the girl" (taş ustası, piskopos ve kız, 1 Ocak): iki erkekten tarifinde iri yazan
+        iri = re.compile(r"\b(?:big|huge|large|giant|burly|stout|heavy|fat|broad|broad-shouldered|hefty|massive|stocky|heavyset)\b,?\s+(?:[\w-]+,?\s+){0,2}?(?:man|woman)\b", re.I)
+        if iri.search(tarif) and not any(iri.search(x) for x in ciftleri) and not re.search(r"\b(?:an?|another|two|other)\s+(?:big|huge|large|giant|burly|stout|heavy|fat)\s+(?:wo)?m[ae]n\b", metin.replace(tarif.rstrip(". "), " "), re.I):
+            metin = re.sub(rf"\b(the)\s+(?:big|huge|large|giant|burly|stout|heavy|fat)\s+{'woman' if _DISIL.search(tarif) else 'man'}\b", rf"\1 {m[1].strip()}", metin, flags=re.I)
         # "The old lady dances with the bride" (1 Ocak): iki kadından yaşlı olanı ikinci kişidir
         ninesi = _DISIL.search(tarif)
         if _YASLI_SOZU.search(tarif) and not _YASLI_SOZU.search(oteki) and not re.search(rf"\b(?:an?|another|two|other)\s+(?:old|elderly|aged)\s+{'(?:wom[ae]n|lad(?:y|ies))' if ninesi else 'm[ae]n'}\b", metin.replace(tarif, " "), re.I):
@@ -2173,7 +2177,7 @@ _MESLEK_ESI = [x.split() for x in ("ballerina dancer", "chef cook", "doctor phys
                                    "sculptor artist", "carpenter craftsman woodworker joiner", "blacksmith smith craftsman", "potter artisan craftsman", "singer vocalist performer", "fisherman angler", "shepherd herdsman",
                                    "teacher professor", "boxer fighter", "knight warrior swordsman", "samurai warrior swordsman", "explorer adventurer", "postman mailman courier", "firefighter fireman", "sailor seaman",
                                    "captain sailor seaman skipper",
-                                   "baker cook", "jester fool clown", "violinist musician", "pianist musician", "guitarist musician", "farmer villager", "clown performer entertainer", "acrobat performer", "magician illusionist performer")]
+                                   "baker cook", "jester fool clown", "stonemason mason", "violinist musician", "pianist musician", "guitarist musician", "farmer villager", "clown performer entertainer", "acrobat performer", "magician illusionist performer")]
 
 
 def _kahraman_esi(metin: str, yanlar: str = "") -> str:
