@@ -2357,3 +2357,15 @@ test("örgü oturarak örülür, kucaktaki bebek kucaktadır, Türkçe ad İngil
   assert.equal(q.ucuncu.ad, "the baby"); assert.equal(q.sahneler[0].prompt, "She covers the sleeping baby.");
   for (const ad of ["the neighbor", "Anne", "the grandson"]) { const p = { ikinci: { ad, tarif: "a woman in her 40s" }, sahneler: [{ prompt: "She waves." }] }; assert.equal(turkceAdli(p).ikinci.ad, ad); }
 });
+
+test("gözü bezle bağlanan at, bez çözülene ya da final gelene kadar gözü bağlı görünür (61. deneme)", async () => {
+  const { gozuBagli } = await import("../video/telegram/anlasilir.js");
+  const film = (...s) => ({ karakter: "A man in his 70s, a farmer", ikinci: { ad: "the horse", tarif: "a large chestnut horse" }, sahneler: s.map(([olay, prompt]) => ({ olay, prompt })) }), B = "A folded cloth is tied over the horse's eyes.";
+  const say = (p) => gozuBagli(p).sahneler.map((x) => x.prompt.includes(B));
+  const a = film(["Çiftçi bez parçasıyla atın gözlerini kapatarak dumandan geçer.", "He runs through the smoke, pulling the horse. His jaw is clenched."], ["Çiftçi atı sürükler.", "He hauls the horse through the smoke."], ["At dışarıda durur.", "He stands beside the horse on the grass."]);
+  assert.equal(gozuBagli(a).sahneler[0].prompt, `He runs through the smoke, pulling the horse. ${B} His jaw is clenched.`);
+  assert.deepEqual(say(a), [true, true, false]);
+  assert.deepEqual(say(film(["Çiftçi ceketiyle atın gözlerini bağlar.", "He ties his jacket around the horse's head."], ["Çiftçi bezi çözer.", "He unties the cloth from the horse."], ["At koşar.", "The horse runs."])), [true, false, false]);
+  for (const olay of ["Adam atın gözlerinin içine bakar.", "Adam ölen atın gözlerini kapatır.", "Adam atın gözlerini silerek yarasını sarar.", "Adam atın yelesini örer.", "Çocuk gözlerini kapatır, at bekler."]) assert.deepEqual(say(film([olay, "He stands beside the horse."], ["At durur.", "The horse stands."])), [false, false], olay);
+  assert.deepEqual(say(film(["Çiftçi bezle atın gözlerini örter.", "He pulls the horse. The horse is blindfolded with a cloth."])), [false]);
+});
