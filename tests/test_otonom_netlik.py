@@ -806,17 +806,25 @@ def test_toz_kar_kisi_ve_kirilan_oldugu_gibi_duser(ayni):
     assert dusen_esya(ayni) == ayni
 
 
-def test_ustunde_surunulen_merdiven_yerde_yatar():
-    """224. deneme: iki ayağı açık, dik duran merdivenin üstünden aşan adam çizildi."""
-    sahne = "The frozen lake lies on the left. He crawls face-down along the silver aluminum ladder toward the hole of dark water. The dog looks at him."
-    assert yatik_merdiven(sahne) == ("The frozen lake lies on the left. He crawls face-down along the silver aluminum ladder toward the hole of dark water. The silver aluminum ladder lies flat "
-                                     "on the ground, stretched out full length under the body. The dog looks at him.")
-    assert "The ladder lies flat on the ice," in yatik_merdiven("The ice is thin. Lying on the ladder, he grips the collar.")
+@pytest.mark.parametrize("olay, cizilen", [
+    ("He crawls face-down along the silver aluminum ladder toward the hole of dark water from right to left.",
+     "He lies flat on his stomach on top of the silver aluminum ladder, stretched out low along the ice, both arms reaching forward toward the hole of dark water. "
+     "The silver aluminum ladder lies flat on the ice, under the body."),
+    ("Lying face-down on the ladder, he grips the dog's collar.",
+     "He lies flat on his stomach on top of the ladder, his chest, belly and legs down on it, and grips the dog's collar. The ladder lies flat on the ice, under the body."),
+    ("She inches on her belly across the plank toward the cat, eyes wide.",
+     "She lies flat on her stomach on top of the plank, stretched out low along the ice, both arms reaching forward toward the cat, eyes wide. The plank lies flat on the ice, under the body."),
+    ("The firefighter crawls along the ladder toward the hole.", "The firefighter crawls along the ladder toward the hole. The ladder lies flat on the ice, under the body."),
+    ("He crawls along the ladder and grabs the dog.", "He crawls along the ladder and grabs the dog. The ladder lies flat on the ice, under the body.")])
+def test_ustunde_surunulen_merdiven_yerde_yatar(olay, cizilen):
+    """224. deneme: iki ayağı açık, dik duran merdivenin üstünden aşan adam çizildi; "crawls" ikinci bir köpek de getirdi."""
+    sahne = f"The ice is thin. {olay} The dog looks up."
+    assert yatik_merdiven(sahne) == f"The ice is thin. {cizilen} The dog looks up."
     assert yatik_merdiven(yatik_merdiven(sahne)) == yatik_merdiven(sahne)
-    assert yatik_merdiven(f"He runs. ||| {sahne}").startswith("He runs. ||| The frozen")
+    assert yatik_merdiven(f"He runs. ||| {sahne}") == f"He runs. ||| {yatik_merdiven(sahne)}"
 
 
 @pytest.mark.parametrize("ayni", ["He climbs the ladder to the roof.", "The ladder lies abandoned on the ice.", "He lies on the boardwalk.", "The cat crawls along the wall beside the ladder.",
-                                  "He crawls along the ladder, which lies flat on the ice. The ladder lies flat on the ice."])
+                                  "He crawls along the ladder, which lies flat on the ice. The ladder lies flat on the ice.", "She crawls across the floor."])
 def test_tirmanilan_merdiven_dik_kalir(ayni):
     assert yatik_merdiven(ayni) == ayni
