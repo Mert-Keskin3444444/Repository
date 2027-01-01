@@ -38,6 +38,9 @@ MEKAN = " The place never changes: everything in the background stays exactly wh
 # O sahnede kapı açılıyor, taş kayıyor, köprü çöküyorsa bu söz olayın tersini söylüyordu: omuzla itilen kapı iki sahnede de, boşalan kiriş son sahnede hiç
 # kıpırdamadı (1 Ocak, cy4ya4ut; 31 Aralık, b5t229ac). Kıpırdayan şey ayrı tutulur; adı olayda zaten geçtiği için kareye yeni eşya girmez.
 OYNAYAN = " The place never changes: only the {}, everything else in the background stays exactly where it is and looks the same from start to end."
+# İlk kare kapıyı açılmış çizmiş olabilir ("The gate now stands ajar, revealing ...": cy4ya4ut'un son karesi): orada yeniden açılması istenmez, yalnız sabit sayılmaz
+AYRI = " The place never changes: everything in the background except the {} stays exactly where it is and looks the same from start to end."
+_ACILMIS = re.compile(r"\b(?:reveal(?:s|ing)?|expos(?:es|ing)|(?:stands?|is|are|now|lies|hangs?) (?:now |slightly |half[- ]|wide )?(?:open|ajar)|(?:through|past|into) the (?:now[- ]|half[- ])?open)\b", re.I)
 _KAPI = r"(?:gates?|doors?|hatch(?:es)?|trapdoors?|shutters?|windows?|drawbridge|portcullis|curtains)"
 _YAPI = (rf"(?:{_KAPI}|boulders?|rocks?|stones?|slabs?|walls?|ceiling|roof|bridge|pillars?|columns?|beams?|planks?|logs?|trees?|branch(?:es)?|ice|cliff|ledge|scaffold(?:ing)?|fence|statues?|tower|lighthouse|house|building|"
          r"barricade|panel|vault|portal|dam)")
@@ -392,7 +395,7 @@ def isler_yap(prompt: str, parca: int, kareler: str, tohum: int, etiket: str, ou
                        + kati(m.split(MEKAN)[0])) + MEKAN, 1)
              for m, p, k in zip(metin, promptlar, konusan)]       # konuşanın bakışını konuşma metni yazar
     olay = [" ".join(otonom_hareket._cumleler(m.split(MEKAN)[0])) for m in metin]
-    metin = [m.replace(MEKAN, OYNAYAN.format(x), 1) if (x := oynayan(o)) else m for m, o in zip(metin, olay)]
+    metin = [m.replace(MEKAN, AYRI.format(x.split()[0]) if _ACILMIS.search(o) else OYNAYAN.format(x), 1) if (x := oynayan(o)) else m for m, o in zip(metin, olay)]
     anlatim = [otonom_konusma.anlatim(m, k["kisi"]) if k else "" for m, k in zip(metin, konusan)]
     metin = [otonom_konusma.metne_ekle(m, k["kisi"], k["soz"]) if k else m if _SES_CIKARIR.search(o) else m + SESSIZ for m, k, o in zip(metin, konusan, olay)]
     kaynak = [hashlib.sha1(Path(k).read_bytes()).hexdigest() for k in ilk + [k for k in son if k]]

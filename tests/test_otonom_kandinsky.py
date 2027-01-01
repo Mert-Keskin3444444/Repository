@@ -436,6 +436,12 @@ def test_oynayan_kapi_yer_sabit_sozunden_ayri_tutulur(tmp_path, eylem, oynar):
     assert m.count("The place never changes") == 1 and (k.OYNAYAN.format(oynar) in m if oynar else k.MEKAN in m)
 
 
+def test_ilk_karede_acik_cizilen_kapinin_yeniden_acilmasi_istenmez(tmp_path):
+    """"The gate now stands ajar" yazan sahnenin ilk karesinde kapı zaten açıktı (1 Ocak, cy4ya4ut, 10. saniye)."""
+    m = _metinler(tmp_path, ["He finally feels the gate give way. The gate now stands ajar, revealing a dark interior. Medium shot.", "He finally feels the gate give way. Medium shot."])
+    assert k.AYRI.format("gate") in m[0] and k.OYNAYAN.format("gate swings open") in m[1]
+
+
 class _Tensor:
     """torch gerektirmeyen (3, T, H, W) sahte çıktı."""
     def __init__(self, d): self.d = d
