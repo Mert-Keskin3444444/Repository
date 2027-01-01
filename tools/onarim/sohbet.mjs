@@ -1,6 +1,7 @@
 // Botla kendi sistemimizden konuşma: Mert'in Telegram hesabı gerekmez, canlı bota ve sohbetine dokunulmaz. Botun kodunun kopyası uydurma kayıtla
 // kafeste çalışır, ağa çıkmaz: yapay zekâya sorduğu dışarı alınır, yanıtı canlıda da ilk sorulan küçük model verir ve kasete konup mesaj baştan oynatılır.
 // Kullanım (olcum.mjs, secim): "sohbet" ya da "yaz: ilk mesaj | yanıtına göre ikinci mesaj". Düğmeye basmak için düğmenin yazısı yazılır.
+import { konuIstemi } from "../../video/telegram/bilgi_defteri.js";
 import { kopyada, oynat } from "./is.mjs";
 import { ornekKaset } from "./ornek.mjs";
 
@@ -50,6 +51,8 @@ export function yazilmisSay(kv, ts, islemler) {
 
 const mesajYaz = (m) => [m.metin.replace(/<[^>]+>/g, ""), m.tuslar.length && `[${m.tuslar.map((t) => t.yazi).join("] [")}]`].filter(Boolean).join("\n");
 
+/** Botun, sorunun hangi bilgi konusuna girdiğini sorduğu kısa çağrı (bilgi_defteri.js konuIstemi); yönergesi asistanınkinden başkadır. */
+const konuSorusu = (x) => x.messages[0].content === konuIstemi("")[0].content;
 /** Model işi çağırmak yerine {"islemler": [...]} diye yazabiliyor, bot onu okuyup yapıyor (asistan.js yazilanCagri). Burada da iş sayılır, yoksa doğru yapılan iş yanlış görünür. */
 const yaziyiCagir = (m) => {
   if (m.tool_calls?.length || !/"(?:islemler|is)"\s*:/.test(m.content)) return m;
@@ -71,7 +74,8 @@ export async function birMesaj(klasor, yaz, sor, { kv, tuslar = [], ts = Date.pa
     const isler = sohbet.flatMap((m) => (m.tool_calls || []).map((c) => `${c.function?.name} ${c.function?.arguments}`.slice(0, 300)));
     const cagrilar = sohbet.flatMap((m) => m.tool_calls || []);
     if (ilkIs && cagrilar.some((c) => !["bak", "ara"].includes(c.function?.name))) return { yanit: "", isler, cagrilar, kusur: "", kv, tuslar };
-    const senaryo = sohbet.length > 0 && soru && soru.messages[0].content !== s.sorulan[0].messages[0].content; // yönergesi başka: soran asistan değil, senaryoyu yazan
+    const asistan = (s.sorulan || []).slice(0, sohbet.length).find((x) => !konuSorusu(x));
+    const senaryo = asistan && soru && !konuSorusu(soru) && soru.messages[0].content !== asistan.messages[0].content; // yönergesi başka: soran asistan değil, senaryoyu yazan
     if (!soru || senaryo || sohbet.length >= EN_COK_SORU) {
       const yazilan = senaryo && yazilmisSay(s.kv, ts, cagrilar.flatMap((c) => { try { return JSON.parse(c.function.arguments).islemler || []; } catch { return []; } }));
       const yanit = s.cokme ? "" : s.mesajlar.filter((m) => !yazilan || !/senaryoyu tamamlayamadı|Senaryo (?:yeniden )?yazılıyor|şu an yanıt veremedi/.test(m.metin)).map(mesajYaz).concat(yazilan ? "(sınav: senaryo yazılmış sayıldı)" : []).join("\n---\n").slice(0, 1500);

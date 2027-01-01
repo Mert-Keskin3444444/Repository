@@ -96,9 +96,10 @@ export const BILGI = [
   ["fikir defteri ne | aklıma gelen fikirleri nereye yazayım | fikirlerimi saklar mısın | fikir yazınca ne oluyor | fikir defteri ne işe yarıyor",
     "\"Fikir: ...\" diye yazdığın cümle deftere girer, video başlatmaz ve para harcamaz. Otopilot ya da seri üretim sıradaki konuyu önce oradan alır. En çok 50 fikir durur."],
   ["fotoğraftan video olur mu | kedimin fotoğrafından film | resmimi atsam video yapar mısın | kendi kahramanımı eklemek | fotoğraf atsam film yapar mısın | resimden video nasıl oluyor",
-    "Olur. Evcil hayvanının, oyuncağının, bir çizimin ya da ürünün fotoğrafını sohbete at; kahraman olarak saklanır ve videolarda ona bakılarak çizilir. Net, tek ve önden çekilmiş fotoğraf en iyi sonucu verir."],
+    "Hayvan, oyuncak, çizim ya da ürün fotoğrafından olur; gerçek insan görünen fotoğraftan (sen, ailen, bir ünlü) olmaz. Fotoğrafı sohbete at: kahraman olarak saklanır ve videolarda ona bakılarak çizilir. Net, tek ve önden çekilmiş fotoğraf en iyi sonucu verir."],
   ["yapay zeka yoğun diyor neden | neden cevap vermedin | niye geç cevap yazıyorsun | hakkın bitti ne demek | günlük hak ne",
-    "Konuşurken ve senaryo yazarken ücretsiz yapay zekâ kullanırım; onun dakikalık ve günlük hakkı var. Dolunca sıradaki modele geçerim, hepsi doluysa kısa süre bekletirim. Video üretimi bundan etkilenmez, çünkü o podda çalışır. Ekranlar ve düğmeler her zaman çalışır."],
+    "Konuşurken ve senaryo yazarken ücretsiz yapay zekâ kullanırım; onun dakikalık ve günlük hakkı var. Dolunca sıradaki modele geçerim, hepsi doluysa kısa süre bekletirim. Video üretimi bundan etkilenmez, çünkü o podda çalışır. Ekranlar, düğmeler ve kayıttan yanıtladığım sorular (kaç video çıktı, harcama, pod, sıra) her zaman çalışır.",
+    /^(?![^]*(?:yorum|izleyici|takip[cç]i))[^]*(?<!\p{L})(?:ni[yç]e|neden)\s+(?:bana\s+)?(?:(?:ge[cç]\s+)?(?:cevap|yan[ıi]t)\s+(?:ver(?:m[iı]|i)yor?s?[uü]n|vermedin|yazm[ıi]yor?s?[uü]n)|yazm[ıi]yor?s?[uü]n|sustun)(?!\p{L})/iu],
   ["sen nerede çalışıyorsun | bilgisayarım kapalıyken çalışır mısın | telefonum kapalıyken devam eder misin | seni kim ayakta tutuyor | sen kapanırsan ne olur",
     "Cloudflare'in sunucularında çalışırım; telefonun ve bilgisayarın kapalıyken de sürerim. 15 dakikada bir kendi işlerime bakarım. Yeni sürümüm bozuk çıkarsa kendiliğinden eskisine dönerim, tamamen susarsam dışarıdaki nöbetçi beni yeniden uyandırır. Ayarların her pazar yedeklenir."],
 
@@ -118,9 +119,6 @@ export const BILGI = [
     "Ayarların, kuyruk, üretim geçmişi, diziler ve öğrendiklerim haftada bir tek dosya olarak bu sohbete gelir; Yedek ekranından istediğin an da alırsın. Geri yüklemek için dosyayı sohbete göndermen yeter, önce ne değişeceğini gösteririm. Dosyada şifre ve hesap bağlantısı yoktur."],
   ["ses niye robot gibi | anlatıcı niye yapay duruyor | ses neden doğal değil | sesi nasıl değiştiririm | anlatan ses niye kötü",
     "Anlatımı açık bir ses modeli (VoxCPM2) okur; stüdyo sesi kadar doğal değildir. Anlatıcıyı ayarlardan değiştirebilir ya da Kendi Sesin ekranında kendi sesini ekleyebilirsin. Yanlış okunan kelimeyi Okunuş Defteri'ne yazarsan sonraki videolarda düzgün okunur."],
-  ["yanıtın niye gecikiyor | botun yanıtı neden geç geliyor",
-    "Yanıtı ücretsiz bir yapay zekâ yazar. Yoğunken ya da günlük hakkı dolunca yedeğe geçerim, yanıt o zaman gecikir ya da kısa kalır. Kaç video çıktığı, harcama, pod ve sıra gibi kayıtta duran şeyleri yapay zekâsız hemen söylerim.",
-    /^(?![^]*(?:yorum|izleyici|takip[cç]i))[^]*(?<!\p{L})(?:ni[yç]e|neden)\s+(?:bana\s+)?(?:(?:ge[cç]\s+)?(?:cevap|yan[ıi]t)\s+(?:ver(?:m[iı]|i)yor?s?[uü]n|vermedin|yazm[ıi]yor?s?[uü]n)|yazm[ıi]yor?s?[uü]n|sustun)(?!\p{L})/iu],
   ["ses niye kısık | sesi niye az çıkıyor | videonun sesi düşük niye | sesi nasıl yükseltirim",
     "Her videonun sesi bitişte aynı yüksekliğe (-14 LUFS) getirilir; ölçülemezse olduğu gibi kalır. Kısık gelen videoda önce telefonun ve uygulamanın sesine bak, yine kısıksa hangi video olduğunu yaz, kusur olarak kaydederim."],
   ["altyazı niye kayık | altyazı sesle aynı gitmiyor niye | altyazılar nasıl hizalanıyor | altyazı neden geç geliyor",
@@ -159,6 +157,27 @@ export function bilgileri(metin, ogrenilen = []) {
   const l = bilgiBul(metin, ogrenilen);
   return !l.length || (benzerSozler(metin, 1)[0]?.puan || 0) * 0.8 > l[0].puan ? [] : l;
 }
+
+/**
+ * Konuyu yapay zekâya seçtiren istem. Benzerlik sözlere bakar: "reels e nasıl atıcaz"ı TikTok'a, "parmaklar niye saçma"yı ellere bağlayamıyordu (32 yeni sorudan 9'u; seçtirince 24'ü).
+ * Uzun bölüm hiç değişmez ve baştadır: Groq onu önbellekten okur, günlük haktan düşmez.
+ */
+const KONULAR = `Topics a Turkish video-making bot can explain to its owner, each with sample questions:
+${BILGI.map(([x], i) => `${i + 1}. ${x.split("|").slice(0, 3).map((y) => y.trim()).join(" / ")}`).join("\n")}
+
+The owner writes one message in everyday Turkish, with typos and slang. Which topic would answer it? Match by meaning, not by words. Reply with that number only. Reply 0 when no topic is about what he asks: small talk, the plot of a story, his own life, other products, a current number or state, one particular video.`;
+export const konuIstemi = (metin) => [{ role: "system", content: KONULAR }, { role: "user", content: metin }];
+/** Seçilen konunun bilgisi, bilgiBul'un biçiminde; 0 ya da anlaşılmayan yanıtta []. */
+export function konuOku(cevap) {
+  const x = BILGI[Number(String(cevap || "").match(/^\W*(\d{1,3})(?!\d)/)?.[1] || 0) - 1];
+  return x ? [{ soz: bilgiAdi(x[0]), karsilik: x[1], puan: 0 }] : [];
+}
+/** Emin olunan benzerlik; altındaki eşleşmeyi yapay zekâ da onaylar. */
+export const KESIN = 0.7;
+/** Konusu yapay zekâya sorulacak söz mü? Rica eden ("kapatabilir misin"), tek videoyu, o anki hâli ya da sahneyi soran ve bir iki sözlük mesaj değil. */
+const RICA = /(?<!\p{L})\p{L}+(?:[aeıiuü]r|[ae]bil[ıi]r)\s?m[ıi]s[ıi]n(?:[ıi]z)?(?!\p{L})/iu, TEK_VIDEO = /(?<!\p{L})(?:bu|[sş]u|o|son(?:uncu)?|ilk|[oö]nceki|\d+\.?)\s+(?:video|sahne|klip|ba[sş]l[ıi]|i[sş](?!\p{L}))|(?<!\p{L})(?:hikaye|hik[aâ]ye)(?:de|deki|nin)(?!\p{L})/iu;
+const ANLIK = /(?<!\p{L})(?:s[ıi]rada|kuyrukta|bakiye\p{L}*|[sş]u ?an|[sş]imdi|bug[uü]n|d[uü]n|yar[ıi]n|demin|az [oö]nce)(?!\p{L})/iu;
+export const konuSorulur = (metin) => SORU.test(metin) && !ANLIK.test(metin) && !RICA.test(metin) && !TEK_VIDEO.test(metin) && metin.trim().split(/\s+/).length >= 3 && metin.length <= 160;
 const maddeler = (l) => l.map((x) => `- ${x.karsilik}`).join("\n");
 
 /** İş de isteyen (isli) ya da öneri soran mesajın yönergesine eklenecek yazı; bilinen bir konu değilse "". */
@@ -171,4 +190,4 @@ export function bilgiMetni(metin, isli = false, ogrenilen = []) {
  * Yalnız bilgi soran mesajın arkasına yazılan not. Küçük model bilgiyi yönergede görünce atlıyor, kendi cümlesiyle anlatınca bozuyordu
  * ("El modelleri en zayıf yer"); sorunun hemen arkasında durup cümleleri seçmesi istenince beş sorunun beşini de doğru yanıtladı.
  */
-export const soruNotu = (l) => `\n\n[Bot notu: Mert soru soruyor, iş istemiyor. Yanıtı şu doğrulanmış bilgide:\n${maddeler(l)}\nSorduğunu yanıtlayan cümleleri seç, onları değiştirmeden ya da çok az değiştirerek düz yazıyla yaz (en çok 5 cümle, madde numarası yok). İlk cümle sorusunun yanıtı olsun. Burada olmayanı ekleme, "bilmiyorum" deme.]`;
+export const soruNotu = (l, secilen = false) => `\n\n[Bot notu: Mert soru soruyor, iş istemiyor. Yanıtı şu doğrulanmış bilgide:\n${maddeler(l)}\nSorduğunu yanıtlayan cümleleri seç, onları değiştirmeden ya da çok az değiştirerek düz yazıyla yaz (en çok 5 cümle, madde numarası yok). İlk cümle sorusunun yanıtı olsun. Burada olmayanı ekleme, "bilmiyorum" deme.${secilen ? " Bu bilgi sorduğu şeyi yanıtlamıyorsa başka hiçbir şey yazma, yalnız 0 yaz." : ""}]`;
