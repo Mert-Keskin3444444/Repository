@@ -683,6 +683,8 @@ def _cinsi(tarif: str) -> str:
     if (m := re.match(r"(?:an?|the)\s+(?:[\w'’-]+\s+){0,4}?(?:(grandson|son|nephew|prince)|(?:granddaughter|daughter|niece|princess)),", ilk, re.I)) and re.search(
             r"\b(?:[3-9]|1[0-5]|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen)[- ]years?[- ]old\b", ilk, re.I):
         return "boy" if m[1] else "girl"
+    if m := re.match(r"(?:an?|the)\s+(?:(?!(?:with|in|of|and)\b)[\w'’-]+\s+){0,3}?(boy|girl)\s+[a-z]+(?=\s*(?:[,.]|$))", ilk, re.I):          # "A boy king, nine years old" (1 Ocak)
+        return m[1].lower()
     yas = _YASI_BELLI.search(ilk)
     return "" if not yas or "teens" in yas[0].lower() else {"his": "man", "her": "woman"}.get(yas[0].split()[1].lower(), "")
 
