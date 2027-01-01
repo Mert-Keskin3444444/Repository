@@ -485,7 +485,7 @@ test("benzer söz yanlış satır uyandırmaz: hız sınırı, dost olan aslan, 
 });
 
 test("benzetme, kılık, desen ve ad konuya eşya sokmaz; kapandaki hayvan, tanınmayan asker baba, kaçan otobüs kendi satırını alır", () => {
-  for (const konu of ["Ejderha kostümü giyen çocuk", "Yılan derisi çanta alan kadın", "Arı kovanı gibi kalabalık pazar", "Zürafa şeklinde bulut", "Kaleci eldiveni takan nine", "Dalgıç saati takan adam", "Oğlunun düğününe yetişen baba", "Denizde yüzen piyano", "Karanlıktan korkan dev", "Bu tuzağı sen mi kurdun", "Yaz tatilinde köye giden çocuklar", "Saç örgüsünü kestiren kız", "aç kalan aslan ceylanı yemiyor", "Uykusuz bekçi"]) assert.equal(yontemBilgisi(konu) || "", "", konu);
+  for (const konu of ["Ejderha kostümü giyen çocuk", "Yılan derisi çanta alan kadın", "Arı kovanı gibi kalabalık pazar", "Zürafa şeklinde bulut", "Kaleci eldiveni takan nine", "Dalgıç saati takan adam", "Oğlunun düğününe yetişen baba", "Denizde yüzen piyano", "Karanlıktan korkan dev", "Bu tuzağı sen mi kurdun", "Saç örgüsünü kestiren kız", "aç kalan aslan ceylanı yemiyor", "Uykusuz bekçi"]) assert.equal(yontemBilgisi(konu) || "", "", konu);
   for (const [konu, iz] of [["Vampir dizisi çeken yönetmen", /^Çekim yerinde/], ["Deprem haberi sunan spiker", /^Muhabir/], ["Noel baba kostümlü adam", /^Noel Baba/], ["Kurt kapana sıkışır, avcı onu kurtarır", /^Hayvan yan yatmıştır/], ["Kaçak avcıların tuzaklarını bozan kız", /^Demir kapan/],
     ["Savaştan dönen babayı tanımayan çocuk", /^Dönen kişi/], ["Babasını tanımayan dede", /^Unutan kişi/], ["Otobüsü kaçıran öğretmen", /^Otobüs duraktan/], ["Deprem çantası hazırlayan aile", /^Çanta sağlam/], ["İskeleden düşen çocuğu kurtaran balıkçı", /^Düşüş gösterilmez/], ["Kör kedi ile sağır köpek", /^Görmeyen hayvanın/], ["yaşlı kadın her gece pencereye mum koyuyor", /^Mum pencerenin/], ["denizin ortasında benzini biten tekne", /^Motor öksürüp/], ["adam uyanıyor herkes kaybolmuş şehir bomboş", /^Sokak aynı/], ["küçük kız ormanda konuşan bir ağaç buluyor", /^Ağaç gerçek/], ["Sokakta dans eden nine", /^Tek başına dans/], ["Yağmurda dans eden çift", /^Dans tek ve yavaş/]]) assert.match(yontemBilgisi(konu), iz, konu);
 });
@@ -1275,4 +1275,22 @@ test("masal ve hayal konuları kendi görünüşünü alır, yakın sözler alma
   const { konununYontemi } = await import("../video/telegram/yontem.js");
   for (const [konu, desen] of [["nefes alan heykel", /küçük bir buhar/], ["köyün delisi doğruyu söylüyo", /eşsiz giyinir/], ["çölde buz satan adam", /örtünün altında damlar/], ["kayıp eşya bürosu", /tek eldivenler/], ["kokuları toplayan kız", /ince bir buğu/], ["herkesin unuttuğu adam", /bakışı ona değmez/], ["görünmez komşu", /yaptığından anlaşılır/], ["iki dünya arasında köprü", /yarısı gündüz/], ["devin yatağında uyuyan çocuk", /halat kalınlığında/], ["cin şişeden çıkmak istemiyo", /dar ağzından/], ["ateş çocuk su kız", /beyaz buhar girer/], ["ay ışığından elbise", /gümüş iplik/], ["geçmişteki kendine mektup", /aynı insandır/], ["gelecekten gelen torun", /dikişsiz gri ceket/]]) assert.match(konununYontemi(konu) || "", desen, konu);
   for (const [konu, desen] of [["cinayet lambası", /dar ağzından/], ["lambasını arayan çocuk", /dar ağzından/], ["sokakta bilet satan adam", /örtünün altında/], ["fırtınada kum savruluyo", /örtünün altında/], ["cüzdanını kaybeden adam", /tek eldivenler/]]) assert.doesNotMatch(konununYontemi(konu) || "", desen, konu);
+});
+
+test("yol, cami ve efe satırı yalnız kendi konusunu alır (55. paket denetimi)", async () => {
+  const { konununYontemi } = await import("../video/telegram/yontem.js");
+  for (const k of ["yol kenarında muhtar kavun satıyor", "köylüler yolda yürüyor"]) assert.doesNotMatch(konununYontemi(k), /^Yol taşlı/, k);
+  for (const k of ["muhtar köye yol yaptırıyor", "köylüler kendi yolunu yapıyor", "köyüne yol açan adam"]) assert.match(konununYontemi(k), /^Yol taşlı/, k);
+  for (const k of ["camide kuşluk namazı", "imam kuş cenneti parkına gidiyor"]) assert.equal(konununYontemi(k), "", k);
+  assert.match(konununYontemi("camiye giren kuş"), /^Yağmurda ıslanan küçük hayvan/);
+  assert.equal(konununYontemi("efeler ilçesinde pazar"), ""); assert.match(konununYontemi("efeler dağdan iniyor"), /^Efenin başında/);
+});
+
+test("yangın, kaza, koli, eski kamyon, kurtla büyüyen çocuk ve ötekiler kendi satırını alır (56. paket)", async () => {
+  const { konununYontemi } = await import("../video/telegram/yontem.js");
+  for (const [k, iz] of [["apartmanda yangın çıkıyo", /^Duman önce kapının altından/], ["gökdelende yangın", /^Duman önce kapının altından/], ["ev yanıyo", /^Alev pencereden/], ["yangın", /^Alev pencereden/], ["ahırda yangın", /^Ateş samandan/], ["trende yangın", /^Duman vagonun/], ["polis kıza çarpıyo", /^Çarpma anı gösterilmez/], ["tramvay kazası", /^Tramvay kendi rayından/],
+    ["köyden gelen koli", /^Koli ipli/], ["babasının eski kamyonu", /^Araç eskidir/], ["son dolmuşu kaçıran kız", /^Araç kalkmıştır/], ["gece çalışan fırıncı", /^Saat gecenin üçüdür/], ["kayıp dağcıyı arayan ekip", /^Ekip tek sıra/], ["çölde bulunan uçak", /^Gövdenin yarısı kuma/], ["ölen karısından mektup alan adam", /^Zarf sararmıştır/], ["düğünde kavga çıkıyo", /^Müzik bir anda susar/],
+    ["trafikte doğum yapan kadın", /^Doğum anı gösterilmez/], ["bahçede gömülü kutu", /^Kürek toprağa/], ["karşı apartmandaki ışık", /^İki bina arasında/], ["kedisine konuşan adam", /^Konuşan alçak/], ["yaz tatilinde köye giden çocuk", /^Çocuk şehir ayakkabısıyla/], ["tarlada bulunan mermi", /^Saban bir şeye/], ["denizde üç gün kalan balıkçı", /^Tekne ufukta/], ["ünlü şarkıcının eski evi", /^Ev kişinin bıraktığı/],
+    ["saniyeleri çalan saat", /^Saat iri, pirinç/], ["hayalini erteleyen kadın", /^Ertelenen iş/], ["bayramlık ayakkabı", /^Yeni ayakkabı kutusunda/], ["ödünç alınan gelinlik", /^Giysi başkasının/], ["kurtla büyüyen çocuk", /^Çocuk dört ayak üstünde/]]) assert.match(konununYontemi(k), iz, k);
+  for (const k of ["her gece çalan saat", "ev yanında park", "topa çarpan çocuk", "köye mektup yaz", "yangın tüpü"]) assert.doesNotMatch(konununYontemi(k), /^(?:Saat iri|Alev pencereden|Çarpma anı|Çocuk şehir|Duman önce kapının)/, k);
 });

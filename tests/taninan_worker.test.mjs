@@ -315,3 +315,7 @@ test("ortaçağ kralının kolunda saat olmaz; bir saat sonra, kum saati ve sonr
   const q = cagaUygun({ karakter: "A young king in a patched coat", dunya: "", sahneler: [{ prompt: "A gold watch gleams. He hides the wristwatch." }] }, K);
   assert.equal(q.sahneler[0].prompt, "A gold bracelet gleams. He hides the bracelet.");
 });
+
+test("Efeler ilçesi bugünün yeridir, dağdaki efe kendi çağındadır (55. paket denetimi)", () => {
+  assert.doesNotMatch(cagGorunumu("efeler ilçesinde pazar") || "", /Ege dağları/); assert.match(cagGorunumu("efeler dağdan iniyor") || "", /1900'lerin Ege dağları/);
+});
