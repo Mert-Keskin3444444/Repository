@@ -1273,7 +1273,7 @@ test("çöldeki kahramana yağmurluk giydirilmez; yağan, soğuk ya da konusu ya
     return is;
   };
   const col = await giy(COL);
-  assert.match(col.karakter, /wearing a linen coat with a wide flat collar, leather boots and a crimson scarf/);
+  assert.match(col.karakter, /wearing a cream linen coat with a wide flat collar, leather boots and a crimson scarf/);
   assert.match(col.sahne_promptlari[1], /his linen coat flapping/);
   assert.doesNotMatch(col.sahne_promptlari.join(), /raincoat|rubber/);
   for (const [dunya, konu] of [[COL.replace("heat wavering", "cold rain falling"), "kapı"], ["A misty pine forest with one round moss-covered stone door taller than a man, warm light", "kapı"], [COL, "çölde yağmurluk giyen adam"]]) assert.match((await giy(dunya, konu)).karakter, /oilskin raincoat/, dunya);
@@ -1296,7 +1296,7 @@ test("boyu yazan montun altı anlatılmamışsa pantolon yazılır: göçebe ya�
     assert.ok(is.sahne_promptlari.every((x) => x.startsWith(is.karakter)), "bütün sahnelerde aynı tarif");
   }
   // Altı yazılmış, bacağı da örten, boyu yazmayan giysi ve altını sahnenin anlattığı kahraman olduğu gibi kalır.
-  for (const [giysi, sahne] of [["wearing a knee-length linen coat, loose cotton trousers and ankle boots"], ["wearing a long brown robe under a long cloak"], ["wearing a blue wool jacket and ankle boots"], ["wearing a long-sleeved shirt and a crimson scarf"], ["wearing a knee-length linen coat and ankle boots", "Water soaks his faded blue jeans."]]) assert.equal((await giy(giysi, sahne)).karakter, `${BAS}, ${giysi}`);
+  for (const [giysi, sahne] of [["wearing a knee-length cream linen coat, loose cotton trousers and ankle boots"], ["wearing a long brown robe under a long cloak"], ["wearing a blue wool jacket and ankle boots"], ["wearing a long-sleeved shirt and a crimson scarf"], ["wearing a knee-length cream linen coat and ankle boots", "Water soaks his faded blue jeans."]]) assert.equal((await giy(giysi, sahne)).karakter, `${BAS}, ${giysi}`);
   const iki = (await uret((p) => {
     p.ikinci = { ad: "the caretaker", tarif: "A gaunt bald man of seventy with sunken eyes, wearing a long black coat buttoned to the neck and white gloves" };
     p.sahneler[1].prompt = `The caretaker opens the stone door. ${p.sahneler[1].prompt}`;
