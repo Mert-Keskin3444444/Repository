@@ -2417,3 +2417,15 @@ def test_kabin_adi_verilen_esyada_gorunen_kap_sorulur():
                       # kimin olduğu ve kaybolduğu karede görünmez: doğru düğme 0,53, tarifiyle 0,94
                       ("the father's button, a small round polished brass button, scratched", "a small round polished brass button"), ("the lost key, a long rusty iron key", "a long rusty iron key")):
         assert d.portre_sorulari(nesne) == [("nesne", f"Can you see {ad} in this image?", True)]
+
+
+@pytest.mark.parametrize("kahraman", ["A small elephant wearing a captain's hat.", "A chimpanzee wearing a small astronaut suit without a helmet.", "A frog in a tiny doctor's coat.", "A monkey with a soldier's helmet."])
+def test_insan_kiligindaki_hayvan_kisi_sayilmaz(kahraman):
+    """"astronaut", "captain" hayvanın giysisini anlatır: "Is there exactly one person?" doğru kareyi düşürüyordu (1 Ocak)."""
+    tur = {s[0] for s in d.sahne_sorulari(f"{kahraman} A wooden ship deck.", "It presses a big red button.")}
+    assert not tur & {"kisi", "cins"}
+
+
+@pytest.mark.parametrize("kahraman", ["A lion tamer in his 40s wearing a red coat.", "A boy in a dinosaur costume.", "A crane operator in an orange vest."])
+def test_hayvanla_calisan_ve_hayvan_kiligindaki_insan_kisi_sayilir(kahraman):
+    assert d._insan(kahraman) == 1

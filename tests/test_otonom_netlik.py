@@ -899,6 +899,14 @@ def test_tezgahi_olan_usta_esyayi_onunde_onarir(esya, olay, cumle):
     assert tezgahta(yeni) == yeni
 
 
+def test_ucurtmanin_citasi_resim_cercevesi_sanilmaz():
+    film = _USTA.format("the kite, a red paper kite", "He ties the string to the wooden frame of the kite.")
+    yeni = tezgahta(film)
+    assert "He ties the string to the kite. He sits at the wooden workbench, the kite lying on it" in yeni and "frame of" not in yeni
+    resim = _USTA.format("the picture, an old oil painting", "He polishes the wooden frame of the picture.")
+    assert "the wooden frame of the picture" in tezgahta(resim)
+
+
 def test_masasiz_yerde_tezgah_uydurulmaz():
     film = _USTA.format("the cane, a dark walnut walking cane", "He brushes glue onto the cane.").replace("the wooden workbench stands on the right", "an old boat lies on the right")
     assert tezgahta(film) == film

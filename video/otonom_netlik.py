@@ -977,9 +977,14 @@ _MASAYA_SIGAR = re.compile(r"\b(?:cane|walking\s+stick|crutch|umbrella|parasol|k
                            r"compass|glasses|binoculars|(?:toy|model)\s+[\w-]+)$", re.I)
 
 
+# "Ties the string to the wooden frame of the kite": masaya boş bir resim çerçevesi, içine ikinci bir uçurtma çizildi (uçurtma provası, 1 Ocak)
+_CITASI = re.compile(r"\b(?:the|its)\s+(?:[\w-]+\s+){0,2}?frame\s+of\s+(?=(?:the|his|her)\s+(?:[\w-]+\s+){0,2}?(?:kite|umbrella|parasol|lantern|lampshade)\b)", re.I)
+
+
 def tezgahta(metin: str) -> str:
     """"He brushes glue onto the broken end of the cane ..." -> "... He sits at the wooden workbench, the cane lying on it right under his hands."."""
     def sahne(x: str) -> str:
+        x = _CITASI.sub("", x)
         c = re.split(r"(?<=[.!?])\s+", x.strip())
         i = next((j for j, y in enumerate(c) if j and re.match(r"(?:He|She|They|It|His|Her|The\s+[\w-]+\s+(?:walks|runs|enters))\b", y)), None)
         esya = re.search(r"\bKey object:\s+the\s+([^,.;|]+)", x, re.I)
