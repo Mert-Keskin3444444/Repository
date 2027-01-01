@@ -6478,7 +6478,8 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
                 kusurlu = ("yuz", benzemeyen) if benzemeyen else "ten"          # oyuncak gibi yüz düzeltilmez, başka tohumla çizilir
             if dusuk and (kusurlu is not None or renk > RENK_KABUL or not (portreli and taninan(adaylar[-1], kisiler[i]))):
                 kusurlar[-1] = kusurlar[-1] or "benzerlik"
-                n.append(puan - 2.02)           # benzerliği tutan her kareden sonra gelir; aralarından metne en çok uyan seçilir
+                # Benzerliği tutan her kareden sonra gelir; aralarından metne en çok uyan, eşitlikte ana kareye en çok benzeyen seçilir
+                n.append(puan - 2.02 + max(0.0, p[-1]) / 1000)
                 continue
             if renk > RENK_KABUL:
                 # Havai fişek ya da neon rengi gerçekten yayabilir: hiçbir deneme sınırı tutmazsa yine de metne en çok uyan seçilsin, benzerliğe
