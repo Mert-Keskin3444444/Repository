@@ -3425,3 +3425,10 @@ test("atölyede aynı tezgâh iki yanda çizilmez; gözdeki büyüteç karede g�
   assert.match(B("Usta gözüne siyah büyüteç takar.", "She bends over the ring. The lamp glows."), /in front of her right eye/);
   for (const [o, m] of [["Çırak büyüteçle dişliye bakar.", "The boy leans forward."], ["Çırak gözündeki büyüteçle bakar.", "The boy leans in, a loupe over his eye."], ["Gözündeki yaşı siler.", "He wipes his eye."]]) assert.equal(B(o, m), m);
 });
+
+test("giysinin yırtığından ya da altından parlayan ipucu o karede yazılır (294. deneme)", () => {
+  const B = (olay, prompt) => olayinEsyasi({ karakter: "", dunya: "", sahneler: [{ olay, prompt }] }).sahneler[0].prompt;
+  assert.equal(B("Kalabalık bir adamı iterken, ceketin yırtık kısmından parlayan altın saat güneş ışığını yansıtır.", "He bumps into a passerby. Soft light."), "He bumps into a passerby. A watch glints through the tear in his jacket. Soft light.");
+  assert.equal(B("Paltosunun altından görünen gümüş anahtarı fark eder.", "She walks on. Soft light."), "She walks on. A silver key glints from under her coat. Soft light.");
+  for (const [o, m] of [["Yastığın altından görünen mektuba bakar.", "He stops. Light."], ["Ceketin altından çıkan kedi miyavlar.", "He stops."], ["Ceketin yırtığından parlayan yüzüğü görür.", "He stops. The ring glints."]]) assert.equal(B(o, m), m);
+});
