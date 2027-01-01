@@ -1348,3 +1348,8 @@ test("köşeli ayraç görüntü metnine girmez (119. deneme)", () => {
   const { metin } = olc(paket({ karakter: ADAM.replace("sand-colored linen coat", "[cobalt blue] linen coat") }));
   assert.ok(/cobalt blue linen coat/.test(metin) && !/[[\]]/.test(metin), metin.slice(0, 400));
 });
+
+test("sıfatların arasındaki virgül cümleyi bölmez: battaniye adsız kalmaz (237. deneme)", () => {
+  const { metin } = olc(paket({ sahneler: [0, 1, 2].map((i) => ({ yer: "", ara: "", seslendirme: "Battaniyeyi sepetin üstüne çekiyor!", prompt: `He pulls a thick, worn dark ${["brown", "green", "grey"][i]} blanket over the basket with a faint smell of bread, snow falling around him. Medium wide shot, eye-level.` })) }));
+  assert.ok(!/pulls a thick\./.test(metin), metin.slice(0, 600)); assert.ok(/a thick, worn dark brown blanket/.test(metin), metin.slice(0, 600));
+});
