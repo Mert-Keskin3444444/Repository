@@ -141,7 +141,8 @@ const GUNLUK_YZ = 20, GUNLUK_YARGI = 16; // Groq'un günlük hakkı senaryo yaz�
 const GECE_HAKKI = 2; // yapılamayan iş en çok bu kadar gece yeniden denenir
 /** Güçlü model günde kaç kez yazar: Cloudflare'in bedava hakkını senaryo ve önizleme de yer, gündüz bir kez; hakkın yenilenmesine dört saat kala artanı kullanılır. */
 const gucluHakki = (ts = Date.now()) => (new Date(ts).getUTCHours() < 20 ? 1 : 3);
-const KENDI_PAYI = 12; // kendi fikirleri bundan çok yazdırmaz: kalan Mert'in isteklerine ve hatalara durur
+/** Kendi bulduğu iş gündüz bundan çok yazdırmaz: kalan Mert'in isteklerine ve hatalara durur. Son dört saatte artan hak nasılsa yanacak: gündüz iki fikir yazan bot, yapamadığını gece yeniden denemeye hak bulamıyordu. Üçü yine Mert'e durur. */
+const kendiPayi = (ts = Date.now()) => (new Date(ts).getUTCHours() < 20 ? 12 : GUNLUK_YZ - 3);
 const GUNLUK_GORSEL = 24; // resimden anlama ölçümünde söz sayısı: üç resmin bir turu 7 söz
 const GUNLUK_OLCUM = 40; // yaklaşık 2.500 token'lık birim; ölçüm onarımın hakkından yemez
 const ALISTIRMA_PAYI = 12; // elle başlatılan sınav bu kadarını bırakır: 31 Aralık 2026'da sınav hakkın tamamını yedi, bot o gün kendi alıştırmasını yapamadı
@@ -222,7 +223,7 @@ async function jetonHaberi(o) {
 async function yamaYazdir(env, { mesajlar, yargic, uzun, kendi, olcum, alistirma, az, guclu, araclar }) {
   const kv = env.CHAT_MEMORY, sayac = `onarim_${olcum ? "olcum" : yargic ? "yargi" : "yz"}:${bugun()}`;
   const n = Number((await kv.get(sayac, "text")) || 0);
-  if (n >= (olcum ? GUNLUK_OLCUM - (alistirma ? 0 : ALISTIRMA_PAYI) : yargic ? GUNLUK_YARGI : kendi ? KENDI_PAYI : GUNLUK_YZ)) return { hata: "günlük hak doldu", dolu: true };
+  if (n >= (olcum ? GUNLUK_OLCUM - (alistirma ? 0 : ALISTIRMA_PAYI) : yargic ? GUNLUK_YARGI : kendi ? kendiPayi() : GUNLUK_YZ)) return { hata: "günlük hak doldu", dolu: true };
   const govde = { messages: mesajlar, temperature: 0.2, reasoning_effort: az ? "low" : "medium", ...(olcum && araclar && { tools: araclar, tool_choice: "auto", disable_tool_validation: true }) }; // araclar: asistanın sohbeti ölçülürken
   const oku = (d) => d?.choices?.[0]?.message?.content || d?.response || d?.output?.flatMap((x) => x.content || []).find((c) => c.type === "output_text")?.text || "";
   const denenen = [];
