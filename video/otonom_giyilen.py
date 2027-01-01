@@ -29,32 +29,31 @@ _BEDENDE = {
     "bas": "heads?|hair|brows?|foreheads?|ears|eyes|faces?", "yuz": "faces?|eyes?|nose|mouth|ears|heads?", "boyun": "necks?|throat|shoulders|heads?|hair|face|mouth|nose|chin|chest", "taki": "necks?|chest",
     "ust": "shoulders|back|body|chest|arms|necks?|waist", "sirt": "back|shoulders?", "el": "hands?|fingers?|fists?|wrists?", "ayak": "feet|foot|legs?"}
 # Niteliğin yerinde yüklem duramaz: "The boy drops goggles". "glass", "enormous" gibi sıfatlar -s ile biter ama geniş zaman değildir.
-_ARADA_OLMAZ = r"(?!(?:and|or|of|with|in|on|to|from|for|over|around|into|the|an?|his|her|its|their|as|while|off|up|down|back|own)\b|[\w-]*[^su\W]s\s|[\w-]*[^o\W]us\s)"
+_ARADA_OLMAZ = r"(?!(?:and|or|of|with|in|on|to|from|for|over|around|into|the|an?|his|her|its|their|as|while|off|up|down|back|own)\b|[\w-]*[^su\W]s\s|[\w-]*[^o\W]us\s|[\w-]+['’]s\s)"
 _SIFAT = (r"(?:red|blue|green|yellow|orange|purple|pink|brown|black|white|gr[ae]y|silver|gold|golden|bronze|copper|navy|beige|cream|dark|light|bright|thick|thin|heavy|old|new|worn|torn|dirty|clean|long|short|tall|wide|small|big|large|warm|"
           r"leather|wool|woollen|knitted|cotton|silk|velvet|rubber|metal|steel|iron|brass|wooden|straw|glass|fur|surgical|safety|protective)")
 # "pulls on her coat sleeve", "the cap rack", "a mask of indifference" giysi değildir
 _GIYSI = re.compile(
-    rf"\b(?:(?:(?:the|an?|his|her|its|their|one|both)\s+|(?P<iyesi>(?:(?:the|his|her|their)\s+)?(?:[\w-]+\s+){{0,2}}[\w-]+['’]s)\s+)(?:own\s+)?(?P<nasil>(?:{_ARADA_OLMAZ}[\w'’-]+,?\s+){{0,5}}?)|(?P<sade>(?:{_SIFAT},?\s+){{0,3}}))"
+    rf"\b(?:(?:(?:the|an?|his|her|its|their|one|both)\s+|(?P<iyesi>(?:(?:the|his|her|their)\s+)?(?:{_ARADA_OLMAZ}[\w-]+\s+){{0,2}}[\w-]+['’]s)\s+)(?:own\s+)?(?P<nasil>(?:{_ARADA_OLMAZ}[\w'’-]+,?\s+){{0,5}}?)|(?P<sade>(?:{_SIFAT},?\s+){{0,3}}))"
     rf"(?P<ne>{'|'.join(f'(?P<{yer}>{x})' for yer, x in _TAKILAN.items())})\b(?!['’-]|\s+(?:sleeves?|collar|straps?|pockets?|buttons?|hem|laces?|rack|hook|box|stand|strings?|cords?|edge|corner|brim|tail|buckle|zipper|"
     r"shop|bag|case|tree|peg|hanger|of\s+(?:calm|indifference|courage|bravery|confidence|joy|fear|sorrow|grief|pain|anger|ice|mud|snow|dust|sweat|foam|clouds?|leaves|light))\b)", re.I)
 
 
+def _genis(f: str) -> str:
+    """"put" -> "puts", "carry" -> "carries", "press" -> "presses"."""
+    return f"{f[:-1]}ies" if f.endswith("y") and f[-2] not in "aeo" else f + ("es" if re.search(r"(?:s|sh|ch|x|z)$", f) else "s")
+
+
 def _cekimler(*fiiller: str) -> str:
     """"put" -> "puts|putting": geniş zaman ve -ing. Yalın hâl başkasına verilen emirdir ya da addır, alınmaz."""
-    def cek(f: str) -> str:
-        if f.endswith("y") and f[-2] not in "aeo":
-            return f"{f[:-1]}ies|{f}ing"
-        if f.endswith("ie"):
-            return f"{f}s|{f[:-2]}ying"
-        if f.endswith("e"):
-            return f"{f}s|{f[:-1]}ing"
-        return f"{f}{'es' if re.search(r'(?:s|sh|ch|x|z)$', f) else 's'}|{f}{f[-1]}?ing"
-    return r"\b(?:" + "|".join(map(cek, fiiller)) + ")"
+    def ing(f: str) -> str:
+        return f"{f[:-2]}ying" if f.endswith("ie") else f"{f[:-1]}ing" if f.endswith("e") else f"{f}ing" if f.endswith("y") else f"{f}{f[-1]}?ing"
+    return r"\b(?:" + "|".join(f"{_genis(f)}|{ing(f)}" for f in fiiller) + ")"
 
 
-_TAKMAK = ("put pull slip throw tug strap buckle clip tie draw slide jam fit place set lower wrap drape fasten clasp hang loop wind settle lay press push drop swing sling knot secure snap flip toss fling lift raise spread").split()
+_TAKMAK = ("put pull slip throw tug strap buckle clip tie draw slide jam fit place set lower wrap drape fasten clasp hang loop wind settle lay press push drop swing sling knot secure snap flip toss fling lift raise spread try").split()
 _ALMAK = ("remove lose discard shed untie unbuckle unclasp unfasten unstrap unwrap unwind unlace hand give pass offer lend hold clutch carry grab snatch steal catch pick take wave tear whip peel strip rip yank kick "
-          "shake shrug knock blow sweep hurl").split()
+          "shake shrug knock blow sweep hurl leave").split()
 _TAKAR, _ALIR = _cekimler(*_TAKMAK), _cekimler(*_ALMAK)
 _YALIN = "|".join([*_TAKMAK, *_ALMAK, "don", "wear", "button", "zip", "help", "dress", "cover"])
 _BIRI = r"(?:(?P<{0}kendi>himself|herself|itself|themselves)|(?P<{0}zamir>him|her|them)|(?P<{0}kisi>(?:the|his|her)\s+(?:[\w-]+\s+){{0,3}}?[\w-]+))"
@@ -102,7 +101,7 @@ _COGULU = re.compile(r"(?:s|scarves)$", re.I)
 def _acik(metin: str, cogullar: str = "") -> str:
     """"They put on their masks" -> "They puts on ...", "She picks up the mask and puts it on" -> "... puts the mask on": yalnız okumak için. Arada başka bir şey alındıysa dokunulmaz."""
     if re.search(rf"\b(?:they|both{cogullar})\b", metin, re.I):
-        metin = re.sub(rf"(\b(?:they|both|and|then{cogullar})\s+|,\s+)((?:(?:both|\w+ly|then)\s+)?)({_YALIN})\b", lambda m: m[0] + ("es" if re.search(r"(?:sh|ch|ss)$", m[3]) else "s"), metin, flags=re.I)
+        metin = re.sub(rf"(\b(?:they|both|and|then{cogullar})\s+|,\s+)((?:(?:both|\w+ly|then)\s+)?)({_YALIN})\b", lambda m: m[1] + m[2] + _genis(m[3]), metin, flags=re.I)
     parcalar, bas = [], 0
     for m in re.finditer(rf"(?:{_TAKAR}|{_ALIR})\s+(?:on\s+|off\s+)?(?P<onu>it|them)\b", metin, re.I):
         onceki = [*_GIYSI.finditer(metin, 0, m.start())][-1:]
@@ -336,6 +335,8 @@ def giyilen_hafizasi(prompt: str) -> str:
                 for ad in kimden:
                     ustunde[ad] = {y: z for y, z in ustunde.get(ad, {}).items() if not (y == ne if ne else z[0] == x.yer)}
                 continue
+            if x.nasil:                                                 # giydiği şapkanın nitelikleri, filmdeki başka bir şapkanınkinden önce gelir
+                sifatlar[ne] = [y for y in sifatlar.get(ne, []) if set(x.nasil.split()) <= set(y.split())] + [x.nasil]
             for ad in ustunde if x.kimler != x.yapan else ():           # başkasına geçen giysi öncekinin üstünde kalmaz
                 ustunde[ad].pop(ne, None)
             for ad in x.kimler:

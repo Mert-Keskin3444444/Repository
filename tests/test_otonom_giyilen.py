@@ -57,7 +57,7 @@ def test_denetci_kaski_sorar_sacini_sormaz():
     ("He pulls the yellow mask over his face.", "yellow mask"), ("He picks up the glass mask from the bench and puts it on.", "glass mask"), ("He puts the orange life vest on and sits down.", "orange life vest"),
     ("He wraps himself in a thick wool blanket.", "thick wool blanket"), ("He ties a red scarf around his neck.", "red scarf"), ("He dons a long black cape.", "long black cape"),
     ("He slips into the white robe and smiles.", "white robe"), ("Wearing a golden crown, he bows to the crowd.", "golden crown"), ("He puts on the straw hat and the brown leather gloves.", "straw hat and the brown leather gloves"),
-    ("He pulls the red glove onto his left hand.", "red glove on his left hand"), ("He lowers the steel visor and nods.", "steel visor"), ("He raises the grey hood against the wind.", "grey hood up"), ("He puts on a fake beard and a wide black hat.", "wide black hat"),
+    ("He pulls the red glove onto his left hand.", "red glove on his left hand"), ("He lowers the steel visor and nods.", "steel visor"), ("He raises the grey hood against the wind.", "grey hood up"), ("He puts on a fake beard and a wide black hat.", "wide black hat"), ("He tries on his father's old straw hat and spins around.", "old straw hat"),
     ("He pulls the steel helmet down over his head and snaps the visor shut.", "steel helmet"), ("A sailor helps him into a heavy brass helmet.", "heavy brass helmet")])
 def test_giyilen_sonraki_sahnede_de_ustundedir(giyer, soz):
     assert yazilan(giyer, "He looks at the rocky island.", "He waves.", kim=DALGIC, dunya=DENIZ) == ["", *[f"The diver wears the {soz}."] * 2]
@@ -66,7 +66,7 @@ def test_giyilen_sonraki_sahnede_de_ustundedir(giyer, soz):
 @pytest.mark.parametrize("is_", [
     "He puts on a brave face.", "He puts on a show for the crowd.", "He puts on the kettle.", "He puts on weight.", "He puts on a mask of indifference.", "He picks up the kettle and puts it on the stove.", "He pulls on his coat sleeve.",
     "He puts the hat on the wooden bench.", "He ties the scarf to the mast.", "He holds the mask in his hands.", "An old man puts on a grey hat.", "He watches the old man as he puts on a grey hat.", "He throws the coat over his arm.", "An old man stands on the shore. He puts on a grey hat.",
-    "He puts on the black wetsuit.", "He takes the hat off."])
+    "He puts on the black wetsuit.", "He takes the hat off.", "He tries to put on the hat.", "He tries on the hat, shakes his head and puts it back on the shelf.", "He tries on the hat and leaves it on the bench."])
 def test_giysi_ya_da_giyen_o_degilse_yazilmaz(is_):
     assert yazilan(is_, "He looks at the rocky island.", "He waves.", kim=DALGIC, dunya=DENIZ) == [""] * 3
 
@@ -87,6 +87,11 @@ def test_anildigi_sahnede_yazilmaz_ama_ustunde_kalir(anar):
 def test_baskasina_giydirilen_onundur():
     isler = ("He puts on the straw hat.", "He puts the straw hat on the boy.", "He looks at the boy and the boy laughs.", "He waves.")
     assert yazilan(*isler, kim=DALGIC, dunya=DENIZ, yan=COCUGU) == ["", "", "The boy wears the straw hat.", ""]
+
+
+def test_baska_sapkanin_rengi_karismaz():
+    f = yazilan("A wide black sailor hat rolls along the shore.", "He puts on a red hat.", "He waves.", kim=DALGIC, dunya=DENIZ)
+    assert f == ["", "", "The diver wears the red hat."]
 
 
 def test_kimin_basi_oldugu_belirsizse_yazilmaz():
@@ -140,7 +145,8 @@ def test_kisi_sahnede_yoksa_ve_metin_uzunsa_yazilmaz():
 
 def test_cogul_kahraman():
     ikiz = "Two young divers, two men with short black hair, wearing black wetsuits."
-    assert yazilan("The divers pull on their yellow masks.", "They look at the rocky island.", "They wave.", kim=ikiz, dunya=DENIZ)[1] == "The divers wear the yellow masks."
+    for is_ in ("The divers pull on their yellow masks.", "They laugh and try on their yellow masks."):
+        assert yazilan(is_, "They look at the rocky island.", "They wave.", kim=ikiz, dunya=DENIZ)[1] == "The divers wear the yellow masks."
 
 
 def test_kalip_uzun_cumlede_kilitlenmez():
