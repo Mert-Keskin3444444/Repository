@@ -1210,11 +1210,42 @@ def _isaret_ayir(kalip: re.Pattern, sahneler: list[str]) -> tuple[list[str], lis
 _COCUK_SOZU = re.compile(r"\b(?:child|kid|girl|boy|teen\w*|toddler|baby|(?:\d|1\d|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\w+teen)[- ]years?[- ]old)\b", re.I)
 
 
+# "The soft blue wool settles over the infant's chest" (228. prova, 1 Ocak): ikinci kişi "the baby" iken "infant", torun iken "the child" başka biri sanıldı; kişi, el ve yüz
+# soruları hiç sorulmuyor, kareye ikinci bir çocuk da girebiliyordu. Kahramanın olamayacağı söz ikinci kişinin adına döner.
+_YASLI_SOZU = re.compile(r"\b(?:(?<!year-)(?<!year )(?<!years )(?<!years-)old|older|elderly|aged|[6-9]\ds|(?:six|seven|eigh|nine)ties)\b", re.I)
+_ES_ONU = r"(?:(?:little|small|young|tiny|old|elderly)\s+)*((?:sleeping|tired|frightened|scared|sick|poor|smiling|laughing|crying|weeping|shivering|sad|happy|curious|excited)\s+)?"
+
+
+def _es_adiyla(metin: str, ikinci: str) -> str:
+    from otonom_denetci import _insan
+
+    m, tarif, kim = re.match(r"the\s+([^,]{2,40}),", ikinci, re.I), (_cumleler(ikinci) or [""])[0], (_cumleler(metin) or [""])[0]
+    if not m or cogul(ikinci) or cogul(kim) or _insan(ikinci) != 1:
+        return metin
+    oteki = " ".join([kim, *re.findall(r"(?:Second|Third) character:([^.]*)", metin)])
+    cocuk, sozler = _COCUK_SOZU.search(oteki), []
+    if bebek(tarif):
+        sozler = ["infant", "newborn", "baby"] * (not bebek(oteki)) + ["child", "little one"] * (not cocuk)
+    elif _COCUK_SOZU.search(tarif):
+        sozler = ["child", "kid", "youngster", "teenager", "teen", "little one"] * (not cocuk) + ["baby"] * bool(re.search(r"\btoddler\b", ikinci.split(",")[0], re.I) and not bebek(oteki))
+    else:
+        sozler = ["elder"] * bool(_YASLI_SOZU.search(tarif) and not _YASLI_SOZU.search(oteki)) + ["lady"] * bool(_DISIL.search(tarif) and not _DISIL.search(oteki)) \
+            + ["gentleman"] * bool(_ERIL.search(tarif) and not _ERIL.search(oteki)) + ["girl"] * bool(re.search(r"\byoung woman\b", tarif, re.I) and not _DISIL.search(oteki))
+    for soz in sozler:
+        belirli = rf"\b(the)\s+{_ES_ONU}{soz}\b(?!\s+(?:elephant|goat|bird|bear|deer|seal|animal|carriage|blanket|bed|seat|chair|clothes|shoes)\b)"
+        cogulu = {"child": "children", "baby": "babies", "lady": "ladies", "gentleman": "gentlemen"}.get(soz, f"{soz}s")
+        if re.search(rf"\b{soz}\b", m[1], re.I) or len(re.findall(belirli, metin, re.I)) != len(re.findall(rf"\b(?:{soz}|{cogulu})\b", metin, re.I)):
+            continue
+        metin = re.sub(belirli, lambda x: f"{x[1]} {x[2] or ''}{m[1].strip()}", metin, flags=re.I)
+    return metin
+
+
 def ikinciyi_adiyla(metin: str, ikinci: str) -> str:
     """İkinci kişi "the granddaughter, a girl of six" ise sahnedeki "the girl" -> "the granddaughter": kucaklama, kaldırma, bakılan kişi kuralları
     onu adından tanır (29 Aralık). Kahraman da o sözle anılabiliyorsa ya da başka bir "girl" varsa metin aynen döner."""
     from otonom_denetci import _insan
 
+    metin = _es_adiyla(metin, ikinci)
     m = re.match(r"(the\s+[^,]{2,40}),\s+(?:an?|one)\s+([^,.]*)", ikinci, re.I)
     tur = m and re.search(r"\b(girl|boy|man|woman|child|toddler|baby)\b", m[2], re.I)
     kim = (_cumleler(metin) or [""])[0]
@@ -1699,16 +1730,31 @@ def cinsini_yaz(sahneler: list[str]) -> list[str]:
     return [s.replace(ad, yeni, 1) for s in sahneler]
 
 
+# İlk sahne atölyede, sonraki ikisi "Elsewhere, on the muddy lake shore" (226. prova, 1 Ocak): atölye tek sahnede geçtiği için ortak çıkmıyor, ana kare yersiz çiziliyor,
+# denetçi olayın yerine "Interior of a rustic wooden workshop" cümlesini soruyordu. Dünya, kişiyi anan ilk cümleye kadar olan baştır.
+_DUNYA_BITER = re.compile(r"\b(?:he|she|they|his|her|him|their|them)\b|^(?:it|its)\b", re.I)
+
+
+def _tek_sahnenin_dunyasi(ozel: str, kahraman: str, *kisiler: str) -> str:
+    c = _cumleler(ozel)
+    adlar = "|".join(re.escape(a) for a in adlari(kahraman) if a)
+    son = next((i for i, x in enumerate(c) if _DUNYA_BITER.search(x) or adlar and re.search(rf"\b(?:{adlar})\b", x, re.I) or any(_gecer(k, x) for k in kisiler if k)), 0)
+    return " ".join(c[:son])
+
+
 def yerlere_ayir(sahneler: list[str]) -> tuple[str, str, list[str], str, list[str]]:
     """(kahraman, ortak baş, özel kısımlar, ortak son, yerler). Yer: ana mekânda "", başka yerde sahnenin yer cümlesi.
     Ortak baş yalnız ana mekândaki sahnelerden çıkar; başka yerdeki sahne dünya tarifini taşımaz. İkinci kişinin ve
     ana nesnenin tarifi hiçbir kısımda yer almaz: her sahnede geçerse ortak başa, oradan da ana görsele sızardı."""
     cizim = _cizim_filmi(sahneler)
+    kisiler = [*ikinci_ayir(sahneler)[1], *ucuncu_ayir(sahneler)[1]]
     sahneler = [dumansiz(gurlemesiz(simseksiz(benzetmesiz(s, cizim)))) for s in nesne_ayir(ikinci_ayir(ucuncu_ayir(sahneler)[0])[0])[0]]
     kahraman, ozel, son = ortak_ayir(sahneler)
     yerler = [_cumleler(o)[0] if kahraman and BASKA_YER.match(o) else "" for o in ozel]
     ana = [i for i, y in enumerate(yerler) if not y]
     ek, kisa, _ = ortak_ayir([ozel[i] for i in ana])
+    if len(ana) == 1 and all(y.startswith("Elsewhere") for y in yerler if y) and len(yerler) > 1 and (ek := _tek_sahnenin_dunyasi(ozel[ana[0]], kahraman, *kisiler)):
+        kisa = [ozel[ana[0]][len(ek):].strip()]
     # Dünya tarifi bütün sahnelerde varsa ek boş çıkar: "Inside" ile başlayan sahne metni yer cümlesi değil, eylemdir.
     # Ana mekânda en az iki sahne yoksa dünya tarifi eylemden ayrılamaz. İkisinde de ayrım yapılmaz.
     if len(ana) == len(ozel) or not ek:
@@ -3772,6 +3818,13 @@ def _ustu(cumle: str) -> str:
     return metin[:1].upper() + metin[1:] + (cumle[-1] if metin and cumle[-1] in ".!?" else "")
 
 
+def _ustu_dunya(cumle: str) -> str:
+    """"The unraveled sweater lies on the floor by the hearth." bel üstü karede "The unraveled sweater." diye kalıyordu (228. prova, 1 Ocak): yerde duran eşya o kadrajda görünmez, yazılmaz."""
+    y = _ustu(cumle)
+    kalan = y.rstrip(".!? ")
+    return "" if y != cumle and cumle.startswith(kalan) and re.match(r"\s+(?:lies|lying|stands?|standing|rests?|resting|sits|sitting)\b", cumle[len(kalan):], re.I) else y
+
+
 _BEDENI = (r"crown|heads?|necks?|backs?|chests?|bell(?:y|ies)|shoulders?|eyes?|ears?|horns?|tails?|wings?|paws?|claws?|muzzle|snout|beak|fur|hide|scales|hips?|"
            r"waists?|wrists?")
 
@@ -4433,7 +4486,7 @@ def gercek_sozu(bas: str, ozel: str, son: str, ikinci: str = "", ucuncu: str = "
         ozel = " ".join(y for y in [_ustu(eylem[0]) or eylem[0], *map(_ustu, eylem[1:])] if y)
         if not bacagi_gorunur(bas, " ".join(eylem)):
             kendi = [y for y in map(_ustu, kendi) if y] or kendi
-        dunya, ikinci, ucuncu = [y for y in map(_ustu, dunya) if y], _ustu(ikinci) or ikinci, _ustu(ucuncu) or ucuncu
+        dunya, ikinci, ucuncu = [y for y in map(_ustu_dunya, dunya) if y], _ustu(ikinci) or ikinci, _ustu(ucuncu) or ucuncu
     elif GIZLI_ALT.search(ozel) or aractaki(bas, ozel, no, yakin)[1]:
         kendi = [y for y in map(_ustu, kendi) if y] or kendi
     # "a snowstorm outside the window on the left": pencere kadrajda yokken kar odanın içine, adamın yüzünün önüne yağdı (31 Aralık, bebek provası)
@@ -4538,9 +4591,9 @@ def sahne_promptu(bas: str, ozel: str, son: str, kimlik: str = KIMLIK, ikinci: s
     altli: list[str] = []
     if yakin:
         dunya, tam = _dunya(ortak), ortak
-        ortak = [y for y in map(_ustu, ortak) if y] or ortak
+        ortak = [y for c in ortak if (y := (_ustu_dunya if c in dunya else _ustu)(c))] or ortak
         if not arac and bacagi_gorunur(bas, ozel):
-            altli = [y for y in (_ustu(c) if c in dunya else c for c in tam) if y]
+            altli = [y for y in (_ustu_dunya(c) if c in dunya else c for c in tam) if y]
         # Eylem cümlesi hiç düşmez: "one boot after another" gidince bel üstü istenen tırmanış gerçekten yakından çizildi
         eylem = _cumleler(ozel)
         ozel = " ".join(y for y in [_ustu(eylem[0]) or eylem[0], *map(_ustu, eylem[1:])] if y)

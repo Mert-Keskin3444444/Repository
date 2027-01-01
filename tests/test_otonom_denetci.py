@@ -2457,3 +2457,13 @@ def test_tek_kisilik_masa_ve_asansordeki_yabanci_baskasi_degildir():
     assert not d._baskasi(terzi, "He sews a small piece of fabric. Medium shot.") and not d._baskasi(kadin, soru.format("the"), yasli)
     assert d._baskasi(kadin, soru.format("a"), yasli) and d._baskasi(kadin, "The stranger looks at her. Medium shot.")
 
+
+@pytest.mark.parametrize("olay", ["The child claps.", "The kid jumps over the puddle."])
+def test_tek_cocuk_kahraman_cocuk_diye_anilinca_sayilir(olay):
+    bas = "A 10-year-old girl, brown hair, wearing a red coat. A workshop."
+    assert not d._baskasi(bas, olay) and d._baskasi(bas, "Another child claps.")
+
+
+def test_iki_yaslinin_birlikte_anilmasi_baska_kisi_degildir():
+    bas, yan = "An elderly man in his 70s, wearing a green sweater. A workshop.", "the old friend, an elderly man in his 70s, wearing a cap."
+    assert not d._baskasi(bas, "Both elders laugh. The two old friends hug.", yan)

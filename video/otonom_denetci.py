@@ -466,7 +466,7 @@ def _baskasi(bas: str, ozel: str, ikinci: str = "", yer: bool = True) -> bool:
     """Kahraman ve ikinci kişi dışında biri ya da insana benzeyen bir şey (heykel, resim, ayna) görünebilir mi. yer=False: "busy harbor" sayılmaz."""
     ozel = re.sub(rf"\bsome(?:one|thing) {k.DISARIDA}\b", "it", ozel)        # otonom_kareler.bakilan_ikinci: kadrajda değil
     if ikinci or k.COGUL.match(bas):         # "focus on both men": kahramanla ikinci kişinin kendisidir, kişi ve el soruları bu yüzden düşmesin
-        ozel = re.sub(r"\b(?:both|the (?:two|pair))(?: of)?(?: the)? (?:men|women|people|boys|girls|children|kids|friends|brothers|sisters|lovers|figures)\b", "both", ozel, flags=re.I)
+        ozel = re.sub(r"\b(?:both|the (?:two|pair))(?: of)?(?: the)?(?: (?:old|young|little|small|elderly))? (?:men|women|people|boys|girls|children|kids|elders|friends|brothers|sisters|lovers|figures)\b", "both", ozel, flags=re.I)
     ozel = _esyasiz(_kendileri(ozel, bas, ikinci))
     if _insan(bas):         # "He feeds the baby elephant", "the guard dog barks": hayvandır, kişi sayısı değişmez
         ozel = _YAVRU.sub(lambda m: "the animal" if _hayvan(f"A {m[1]}.") else m[0], ozel)
@@ -482,6 +482,8 @@ def _baskasi(bas: str, ozel: str, ikinci: str = "", yer: bool = True) -> bool:
         adlar.add(_sahnedeki_adi(bas, ozel, ikinci))
     if ikinci and _insan(ikinci) == 1:          # "seeking comfort from the stranger" (215. prova): asansördeki yaşlı adamın kendisidir; "a stranger" yine başkasıdır
         adlar.add("stranger")
+    if _insan(bas) == 1 and k._COCUK_SOZU.search(ilk) and not k._COCUK_SOZU.search((k._cumleler(ikinci) or [""])[0]):       # tek çocuk kahraman "the child", "the kid" diye de anılır
+        adlar.update(("child", "kid", "youngster"))
     adlar.update(k._yakinligi(bas, ikinci))         # "The granddaughter hugs her grandfather": kahramanın kendisidir, kişi ve el soruları düşmesin
     # "He sees her at the end of the pier": kahramanın olmayan zamir başka birini gösterir
     zamir = not ikinci and ((erkek and not kadin and re.search(r"\b(?:she|her)\b", ozel, re.I)) or

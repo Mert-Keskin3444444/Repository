@@ -351,7 +351,13 @@ _KOYU_ALT = re.compile(r"\bdark(?:-colou?red)?(?=,?\s+(?:(?:wool|wool+en|cotton|
 
 def koyu_gri(metin: str) -> str:
     """"plain dark trousers" -> "plain dark grey trousers": rengi yazmayan koyu alt giysi sahneden sahneye renk değiştirmesin."""
-    return _KOYU_ALT.sub(lambda m: f"{m[0][:4]} grey", metin)
+    def yaz(m: re.Match) -> str:
+        # "wearing ... dark brown canvas trousers ... Mud splatters against the dark canvas trousers" (226. prova, 1 Ocak): olaydaki pantolon tarifteki kahverengi pantolondur, gri değil
+        tur = re.match(r"[^.!?|]*?\b(trousers|pants|skirt)\b", metin[m.end():], re.I)
+        anilan = re.search(r"\b(?:the|his|her)\s+(?:[\w-]+\s+)?$", metin[:m.start()], re.I)
+        renkli = anilan and tur and re.search(rf"\b(?!(?:dark|pale)\b){_RENK_SOZU}(?:\s+(?!(?:and|with|over|under)\b)[\w-]+){{0,2}}?\s+{tur[1]}\b", metin, re.I)
+        return m[0] if renkli else f"{m[0][:4]} grey"
+    return _KOYU_ALT.sub(yaz, metin)
 
 
 # "A shallow basin of dry clay sits on the left": klein kenarı yuvarlak bir çanak çizdi, kart onu suyla doldurdu, susuz adamın yanında havuz durdu (Susuz Göçebe, 29 Aralık).

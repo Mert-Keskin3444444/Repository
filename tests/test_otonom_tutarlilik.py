@@ -85,6 +85,46 @@ def test_baska_yerdeki_sahne_ana_mekani_tasimaz():
         assert k.yerlere_ayir(x) == (b, b, o, s, [""] * 2)
 
 
+def test_yalniz_ilk_sahnesi_ana_mekanda_olan_filmin_mekani_da_ayrilir():
+    """226. prova, 1 Ocak: atölye tek sahnede geçtiği için ana kare yersiz çiziliyor, denetçi olay yerine "Interior of a rustic wooden workshop" cümlesini soruyordu."""
+    kadin, atolye, gol = "A woman in her 30s, wearing a tunic.", "Interior of a wooden workshop. The workbench stands on the left.", "Elsewhere, on the muddy lake shore."
+    film = [f"{kadin} {atolye} She sands the boat. {STIL}.", f"{kadin} {gol} She pushes the boat. {STIL}.", f"{kadin} {gol} She smiles. {STIL}."]
+    kahraman, bas, ozel, _, yerler = k.yerlere_ayir(film)
+    assert (kahraman, bas, ozel[0], yerler) == (kadin, f"{kadin} {atolye}", "She sands the boat.", ["", gol, gol])
+    # İkinci kişinin olayı dünyaya karışmaz, olayı ayrılamayan sahne olduğu gibi kalır
+    film[0] = f"{kadin} {atolye} Second character: the boy, a boy of six, wearing a cap. The boy sands the boat. {STIL}."
+    assert k.yerlere_ayir(film)[1] == f"{kadin} {atolye}"
+    film[0] = f"{kadin} The boat floats. {STIL}."
+    assert k.yerlere_ayir(film)[1] == kadin
+
+
+def test_bel_ustu_karede_yerde_duran_esyanin_yarim_cumlesi_kalmaz():
+    bas = "An elderly woman in her 70s, wearing a navy blue dress. A wooden cottage. The unraveled sweater lies on the floor by the hearth."
+    metin = k.sahne_promptu(bas, "She knits. Waist-up medium shot, eye-level.", f"{STIL}.", k.KIMLIK)
+    assert "sweater" not in metin and "A wooden cottage." in metin
+    assert "The unraveled sweater lies on the floor" in k.sahne_promptu(bas, "She knits. Medium wide shot, eye-level.", f"{STIL}.", k.KIMLIK)
+
+
+@pytest.mark.parametrize("ikinci, once, sonra", [
+    ("the baby, a newborn infant, wrapped in a cloth.", "The wool settles over the infant's chest.", "The wool settles over the baby's chest."),
+    ("the grandson, a 5-year-old boy, wearing a shirt.", "He lifts the laughing child. The kid waves.", "He lifts the laughing grandson. The grandson waves."),
+    ("the nurse, a woman in her 30s, wearing a uniform.", "The lady helps him.", "The nurse helps him."),
+    # Başka çocuk, çoğul, hayvan yavrusu ve adın kendisi değişmez
+    ("the grandson, a 5-year-old boy, wearing a shirt.", "Another child waves at the child.", "Another child waves at the child."),
+    ("the baby, a newborn infant, wrapped in a cloth.", "The children sing to her.", "The children sing to her."),
+    ("the boy, a 5-year-old boy, wearing a shirt.", "The boy feeds the baby elephant.", "The boy feeds the baby elephant.")])
+def test_ikinci_kisi_es_anlamli_sozle_anilinca_kendi_adini_alir(ikinci, once, sonra):
+    bas = "An elderly man in his 70s, wearing a green sweater."
+    assert k.ikinciyi_adiyla(f"{bas} {once}", ikinci) == f"{bas} {sonra}"
+
+
+def test_cocuk_kahramanin_sahnesinde_cocuk_sozu_ikinci_kisiye_gecmez():
+    metin = "A 10-year-old girl, wearing a red coat. The child waves. The elder nods."
+    assert k.ikinciyi_adiyla(metin, "the grandfather, an elderly man in his 70s, wearing a cap.") == metin.replace("The elder", "The grandfather")
+    ikizler = "An elderly man in his 70s. Third character: the boy, a boy of six. The child waves."
+    assert k.ikinciyi_adiyla(ikizler, "the granddaughter, a girl of eight, wearing a dress.") == ikizler
+
+
 @pytest.mark.parametrize("adet", [2, 3])
 def test_eski_duzende_inside_ile_baslayan_eylem_yeni_yer_sayilmaz(adet):
     eylem = ["He runs. Dust rises", "Inside the workshop, he leaps over the bench. Tools fall", "He stops. Wind blows"][:adet]

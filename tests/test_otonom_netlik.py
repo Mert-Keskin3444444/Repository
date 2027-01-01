@@ -173,6 +173,13 @@ def test_alti_yazan_hayvan_ve_bebek_oldugu_gibi_kalir(ayni):
     assert pantolonlu(ayni) == ayni
 
 
+def test_olaydaki_koyu_pantolon_tarifteki_rengini_korur():
+    """226. prova, 1 Ocak: kahverengi pantolonlu kadının sahnesine "dark grey canvas trousers" yazılıyordu."""
+    film = "A woman, wearing a linen tunic, dark brown canvas trousers and boots. She pushes. Mud splatters against the dark canvas trousers."
+    assert koyu_gri(film) == film
+    assert koyu_gri("A man, wearing black boots and dark trousers. He wipes his dark trousers.") == "A man, wearing black boots and dark grey trousers. He wipes his dark grey trousers."
+
+
 def test_rengi_yazmayan_koyu_pantolon_koyu_gri_yazilir():
     """"Plain dark trousers" ana karede gri, yan portrede lacivert çizildi (30 Aralık): giysinin rengi filmin her karesinde aynı olsun."""
     for once, sonra in (("wearing plain dark trousers, a coat", "wearing plain dark grey trousers, a coat"), ("a coat, dark wool trousers and boots", "a coat, dark grey wool trousers and boots"),
