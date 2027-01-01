@@ -31,7 +31,7 @@ test("sıralama konusunda birinci doğrudur", () => {
 });
 
 test("bilinmeyen genel soru uydurulmaz, bilinmeyen diye söylenir", () => {
-  for (const konu of ["dikiş makinesi nasıl çalışır", "çan neden çınlar", "su neden buharlaşır"]) assert.equal(soruBilgisi(konu)?.cevap, "", konu);
+  for (const konu of ["dikiş makinesi nasıl çalışır", "çan neden çınlar", "kumaş neden solar"]) assert.equal(soruBilgisi(konu)?.cevap, "", konu);
   assert.match(soruSatiri(soruBilgisi("dikiş makinesi nasıl çalışır")), /ders kitaplarında yazan sebeptir; kesin bilinmiyorsa öyle söylenir/);
 });
 
@@ -357,6 +357,14 @@ test("yirmi altı hayvan sorusu daha doğru cevabını bulur; tek hayvanın baş
     ["güvercin neden kafasını sallar", "sabitler"], ["karga ceviz nasıl kırar", "yüksekten"], ["serçe neden zıplar", "iki ayağıyla"], ["saksağan parlak şey çalar mı", "denemelerde"], ["goril neden göğsüne vurur", "kilometreye"], ["maymun muz sever mi", "yabani muz"], ["tilki neden kurnaz", "Masallar"], ["tavşan havuç sever mi", "ot ve yaprak"], ["sincap fındığını nasıl bulur", "orman diker"], ["kunduz neden baraj yapar", "gölet"], ["gergedan boynuzu neden var", "tırnağımızdaki"], ["hamster neden çarkta koşar", "kilometrelerce"],
     ["akvaryum balığı neden ölür", "fanusta"], ["denizyıldızı kolu çıkar mı", "yenisi"], ["kirpi balığı neden şişer", "su doldurup"]]) assert.match(soruBilgisi(k)?.cevap || "", new RegExp(soz), k);
   for (const k of ["kedim sütü neden döktü", "eşek neden gitmedi", "karga yüzüğü nereye sakladı", "tilki neden ağlıyor", "goril kafesten nasıl kaçtı"]) assert.ok(!soruBilgisi(k)?.cevap, `${k}: ${soruBilgisi(k)?.cevap}`);
+});
+
+test("yiyecek soruları doğru cevabını bulur, nasıl pişirildiği yine yapılır (65. paket)", () => {
+  for (const [k, soz] of [["pilav neden lapa olur", "nişasta"], ["yoğurt neden ekşi", "bakteriler"], ["turşu neden ekşi", "Tuzlu suda"], ["tuz neden eriyince kaybolur", "dağılır"], ["şeker neden yapışkan", "koyu bir sıvıya"], ["çikolata neden erir", "kakao yağı"], ["patates neden yeşillenir", "zararlı"], ["su neden buharlaşır", "tanecikleri"], ["su neden tuzlu değil", "yağmur tuzsuz"], ["yağ neden suda yüzer", "hafiftir"], ["zeytinyağı neden donar", "berraklaşır"], ["kola neden siyah", "karamel"], ["sakız yutulursa ne olur", "Yedi yıl"],
+    ["sakız neden tatsızlaşır", "çözülmez"], ["sucuk neden kırmızı", "biber"], ["peynir neden küflenir", "küf tozu"], ["pizza neden yuvarlak", "Hamur topu"], ["simit neden susamlı", "pekmez"], ["pamuk şeker neden pembe", "gıda boyasından"], ["karpuz neden kırmızı", "likopen"], ["havuç neden turuncu", "Hollanda"], ["portakal neden turuncu", "serin gecelerde"], ["nar neden taneli", "kuş tatlı"], ["çilek neden dışında çekirdekli", "asıl meyveleridir"], ["ananas dilimizi neden yakar", "proteini"], ["kivi neden tüylü", "Çin'dir"],
+    ["ceviz neden beyne benzer", "kıvrıl"], ["fındık nerede yetişir", "Giresun"], ["çay nerede yetişir", "Rize"], ["kakao nereden gelir", "Batı Afrika"], ["vanilya nereden gelir", "orkide"], ["tarçın nereden gelir", "iç kabuğudur"], ["safran neden pahalı", "çiğdem"], ["şeker nereden gelir", "pancar"], ["su nereden gelir", "buhar bulut"], ["yemek neden soğur", "buhar"], ["konserve neden bozulmaz", "ısıtılır"], ["baharat neden pahalıydı", "keşiflerin"]]) assert.match(soruBilgisi(k)?.cevap || "", new RegExp(soz), k);
+  for (const k of ["lokum nasıl yapılır", "tereyağı nasıl yapılır", "pilav nasıl yapılır"]) { const s = soruBilgisi(k); assert.ok(s?.yapilis && !s.cevap, k); }
+  for (const k of ["çorba neden döküldü", "pizza neden gelmedi", "annem yemeği neden yemedi", "çayı kim içti"]) assert.ok(!soruBilgisi(k)?.cevap, `${k}: ${soruBilgisi(k)?.cevap}`);
 });
 
 test("beden ve koku soruları cevabını bulur: kaş ne işe yarar, burun neden kanar, çimen neden kokar (65. paket)", () => {
