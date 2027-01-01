@@ -58,6 +58,13 @@ test("poddaki denetçinin sahnede bulduğu her kusurun botta karşılığı vard
   assert.deepEqual(nottanKusur(["denetçinin geçiremediği: 1. sahne ten, 2. sahne bacak, 3. sahne pati"]).k, { ten: [1], gorunum: [2], el: [3] });
 });
 
+test("kareden silinemeyen uydurma yazı kusurdur, silinen değildir", () => {
+  assert.deepEqual(nottanKusur(["karelerde 1 uydurma yazı silindi, 2 silinemedi"]).k, { yazi: [] });
+  assert.deepEqual(nottanKusur(["karelerde 3 uydurma yazı silindi"]), { k: {}, teknik: [], kapanan: {}, karisik: {} });
+  // Podun yazdığı söz değişirse kusur sessizce kaybolur
+  assert.match(readFileSync(new URL("../video/otonom_uretim.py", import.meta.url), "utf8"), /uydurma yazı silindi" \+ \(f", \{yazi\[1\]\} silinemedi"/);
+});
+
 test("başı kadrajdan çıkan klip nottan okunur, düzelen yazılmaz", () => {
   const { k, teknik } = nottanKusur(["DİKKAT: parça 2/3 kusurlu kaldı (kahramanın başı kadrajdan çıkıyor), ikinci çizim de düzeltmedi",
     "parça 1/3 üretim sırasında yeniden çizildi (kahramanın başı kadrajdan çıkıyor), düzeldi"]);
