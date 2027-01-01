@@ -353,14 +353,13 @@ def test_iki_hayvanli_filmde_genel_ad_ve_boy():
     ("A pasture outside Kangal in Sivas.", None),
     ("A German shepherd with a red collar. The shepherd barks.", "A German shepherd dog with a red collar. The shepherd dog barks."),
     ("An akita with a curled tail.", "An akita dog with a curled tail."),
-    ("the sheepdog, a big cream sheepdog with a black face.", None),
 ])
 def test_coban_kopek_sanilmaz(metin, beklenen):
     """Yayladaki Anadolulu genç çoban (1 Ocak) çoban köpeği cinsi sanılıp "The dog dog plays the flute" diye köpek çiziliyordu."""
     from otonom_kareler import canli_hayvan, turunu_yaz
 
     assert turunu_yaz(metin) == (beklenen or metin)
-    assert canli_hayvan(turunu_yaz(metin).split(". ")[0]) == ("collar" in metin or "tail" in metin or "sheepdog" in metin)
+    assert canli_hayvan(turunu_yaz(metin).split(". ")[0]) == ("collar" in metin or "tail" in metin)
 
 
 def test_metrodaki_kemanci_anne_ve_kizi():

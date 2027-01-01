@@ -200,7 +200,7 @@ _INSAN_COBAN = re.compile(r"\b(?:german|belgian|dutch|australian|anatolian)\s+sh
 _CINS_ARDI = (r"(?=\s*(?:[,.;!?]|$|['’]s\b)|\s+(?:with|who|that|which|whose|named|called|is|was|has|and|or|but|as|while|in|on|at|from|of|to|into|onto|under|over|beside|behind|near|through|across|"
               r"along|against|wearing|(?:\w+ly\s+)?\w*[^\Ws]s)\b)")
 CINSLER = (
-    (re.compile(rf"\b(?<!\bin\s)(?<!\bnear\s)(?<!\bof\s)(?<!\bfrom\s)(?<!\boutside\s)({_CINSI})(?<!sheepdog)(?<!wolfdog)(?<!bulldog){_CINS_ARDI}", re.I), r"\1 dog"),           # "a village near Akita" kenttir
+    (re.compile(rf"\b(?<!\bin\s)(?<!\bnear\s)(?<!\bof\s)(?<!\bfrom\s)(?<!\boutside\s)({_CINSI}){_CINS_ARDI}", re.I), r"\1 dog"),           # "a village near Akita" kenttir
     (re.compile(rf"\b((?<=\ba\s)siamese|(?<=\bthe\s)siamese|tabby|calico|(?<!\bthe\s)tomcat|maine\s+coon|ragdoll\b(?=[^.]*\b(?:cat|fur|whiskers|paws?|ears|purrs?)\b)|sphynx\b(?=[^.]*\b(?:cat|fur|whiskers|paws?|"
                 rf"ears)\b)){_CINS_ARDI}", re.I), r"\1 cat"),
     (re.compile(rf"\b((?:barn|tree|cliff)\s+swallow|(?:blue|steller['’]?s)\s+jay|(?:sky|wood|meadow)?lark){_CINS_ARDI}", re.I), r"\1 bird"),

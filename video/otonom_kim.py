@@ -255,7 +255,7 @@ def lakabiyla(metin: str) -> str:
         otekiler = " ".join(z for b, z in herkes if b != a)
         if (lakap, turler) in turu:
             olayi = " ".join(x for c in sahneler for x in c if x != bas and not _YAN_TARIFI.match(x))
-            sozler = [z for z in lakap.split("|") if z.replace("(?:ian)?", "") != ad.split()[-1].lower() and not re.search(rf"\b{z}s?\b", otekiler, re.I) and not re.search(
+            sozler = [z for z in lakap.split("|") if z.replace("(?:ian)?", "") != ad.lower() and not re.search(rf"\b{z}s?\b", otekiler, re.I) and not re.search(
                 rf"\b(?:an?|another|two|three|other|some|stray|wild)\s+(?:[\w-]+\s+)?{z}s?\b|\b{z}s\b", olayi, re.I)]
             if not sozler:
                 continue
