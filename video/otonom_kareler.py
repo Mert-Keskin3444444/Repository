@@ -205,6 +205,9 @@ CINSLER = (
     (re.compile(rf"\b(?<!\bin\s)(?<!\bnear\s)(?<!\bof\s)(?<!\bfrom\s)(?<!\boutside\s)({_CINSI}){_CINS_ARDI}", re.I), r"\1 dog"),           # "a village near Akita" kenttir
     (re.compile(rf"\b((?<=\ba\s)siamese|(?<=\bthe\s)siamese|tabby|calico|(?<!\bthe\s)tomcat|maine\s+coon|ragdoll\b(?=[^.]*\b(?:cat|fur|whiskers|paws?|ears|purrs?)\b)|sphynx\b(?=[^.]*\b(?:cat|fur|whiskers|paws?|"
                 rf"ears)\b)){_CINS_ARDI}", re.I), r"\1 cat"),
+    # "the swallow, a small dark blue swallow with a forked tail" (mozaik ustası, 1 Ocak): hayvan sayılmıyor, üç kişilik karede kişi sorusu düşüyordu
+    (re.compile(r"\b(?<=[a-z]\s)((?<!\bthe\s)swallow(?=\s+with\s+[^.,]*\b(?:tail|wings?|feathers?|breast|beak)\b)|"
+                r"(?:black|red)\s+kite(?=\s+with\s+[^.,]*\b(?:forked\s+tail|feathers?|beak|talons)\b))(?![^.]*\b(?:paper|string)\b)", re.I), r"\1 bird"),
     (re.compile(rf"\b((?:barn|tree|cliff)\s+swallow|(?:blue|steller['’]?s)\s+jay|(?:sky|wood|meadow)?lark){_CINS_ARDI}", re.I), r"\1 bird"),
     # Türün adındaki renk boya sanıldı: "a yellow baboon" limon sarısı çizildi (29 Aralık). "A blue monkey with grey fur" türdür, "a small blue monkey" mavi oyuncak olabilir
     (re.compile(r"\b(?:yellow|olive)\s+(?=baboons?\b)", re.I), ""),
@@ -219,7 +222,7 @@ def turunu_yaz(metin: str) -> str:
     insan = _INSAN_COBAN.search(metin)
     for kalip, yerine in CINSLER:
         metin = kalip.sub(lambda m, y=yerine: m[0] if insan and m[0].lower().endswith("shepherd") else m.expand(y) if isinstance(y, str) else y(m), metin)
-    for ad, tur in re.findall(r"\w (shepherd|setter|dane|swallow|jay) (dog|bird)\b", metin, re.I):         # tarifte "A German shepherd dog", olayda "The shepherd"
+    for ad, tur in re.findall(r"\w (shepherd|setter|dane|swallow|jay|kite) (dog|bird)\b", metin, re.I):         # tarifte "A German shepherd dog", olayda "The shepherd"
         metin = re.sub(rf"\b(the {ad})\b(?! {tur}\b)", rf"\1 {tur}", metin, flags=re.I)
     return metin
 
@@ -1277,7 +1280,7 @@ _ES_ONU = (r"(?:(?:little|small|young|tiny|old|elderly|big|tall|burly|wiry|fat|t
            r"((?:sleeping|tired|frightened|scared|sick|poor|smiling|laughing|crying|weeping|shivering|sad|happy|curious|excited)\s+)?")
 
 
-_HAYVAN_ESI = [x.split() for x in ("dog pup puppy hound terrier mutt pooch retriever shepherd collie", "cat kitten kitty feline tomcat", "horse mare stallion steed pony gelding", "donkey mule",
+_HAYVAN_ESI = [x.split() for x in ("dog pup puppy hound terrier mutt pooch retriever shepherd collie", "cat kitten kitty feline tomcat", "horse mare stallion steed pony gelding", "donkey mule", "octopus mollusk mollusc cephalopod",
                                    "chamois goat buck", "ibex goat buck", "goat buck billy nanny", "turkey gobbler", "rooster cockerel", "hen chicken", "pig hog sow boar piglet", "rabbit bunny hare", "hare rabbit",
                                    "bison buffalo", "buffalo bison", "reindeer caribou", "moose elk", "snake serpent viper", "cobra snake serpent", "python snake serpent", "crocodile croc", "alligator gator", "chimpanzee chimp",
                                    "goose gander gosling", "duck drake duckling", "aardvark anteater", "puppy dog pup", "kitten cat kitty", 
@@ -2315,10 +2318,10 @@ def _tek_sahnenin_dunyasi(ozel: str, kahraman: str, *kisiler: str) -> str:
 
 
 # "The dancer bows" balerinin filminde (1 Ocak): ikinci bir dansçı çizdirebilir, denetçi de kişileri saymaz. Aynı işi anlatan söz kahramanın tarifteki adına döner.
-_MESLEK_ESI = [x.split() for x in ("ballerina dancer", "chef cook", "doctor physician surgeon medic", "physician doctor healer", "policeman policewoman cop officer constable",
+_MESLEK_ESI = [x.split() for x in ("ballerina dancer", "chef cook", "doctor physician surgeon medic", "physician doctor healer", "policeman policewoman cop officer constable bobby patrolman",
                                    "astronaut cosmonaut spacewoman spaceman", "pilot aviator airman balloonist", "painter artist",
                                    "astronomer scholar stargazer", "griot musician singer storyteller bard", "envoy diplomat ambassador emissary",
-                                   "sculptor artist", "carpenter craftsman woodworker joiner",
+                                   "sculptor artist", "artist mosaicist painter", "courier cyclist rider messenger", "carpenter craftsman woodworker joiner",
                                    "blacksmith smith craftsman", "soldier veteran warrior fighter",
                                    "king ruler monarch sovereign", "queen ruler monarch sovereign", "pupil student schoolboy schoolgirl apprentice",
                                    "emperor ruler monarch sovereign", "sultan ruler", "scholar academic",
@@ -2331,7 +2334,7 @@ _MESLEK_ESI = [x.split() for x in ("ballerina dancer", "chef cook", "doctor phys
                                    "monk friar scribe brother churchman clergyman", "overseer foreman supervisor official", "butler servant valet footman",
                                    "abbot churchman clergyman", "potter artisan craftsman", "merchant trader dealer", "trader merchant dealer", "master craftsman builder", "maker craftsman artisan craftswoman artist",
                                    "singer vocalist performer", "fisherman angler sailor seaman", "shepherd herdsman",
-                                   "teacher professor", "boxer fighter champ champion veteran pugilist",
+                                   "teacher professor coach instructor", "boxer fighter champ champion veteran pugilist",
                                    "knight warrior swordsman", "samurai warrior swordsman", "explorer adventurer caver", "postman mailman courier", "firefighter fireman firewoman rescuer", "sailor seaman",
                                    "captain sailor seaman skipper commander officer seafarer mariner",
                                    "bishop clergyman cleric priest prelate churchman", "calligrapher scribe", "biologist scientist researcher", "bookbinder binder", "angler fisherman",
@@ -2343,7 +2346,9 @@ _MESLEK_ESI = [x.split() for x in ("ballerina dancer", "chef cook", "doctor phys
                                    "violinist musician busker fiddler", "pianist musician", "guitarist musician busker", "musician busker", "accordionist musician busker",
                                    "jarl chieftain warlord chief nobleman", "chieftain chief warlord jarl", "chief chieftain warlord", "farmer villager", "clown performer entertainer", "acrobat performer",
                                    "magician illusionist performer conjurer entertainer trickster", "researcher scientist biologist", "scientist researcher",
-                                   "veterinarian vet", "ranger warden gamekeeper boatman", "prince ruler highness", "princess ruler highness", "dancer performer ballerina", "thief burglar robber", "pickpocket thief",
+                                   "veterinarian vet doctor",
+                                   "navigator wayfinder steersman helmsman", "nun sister", "ranger warden gamekeeper boatman",
+                                   "prince ruler highness", "princess ruler highness", "dancer performer ballerina", "thief burglar robber", "pickpocket thief",
                                    "detective inspector investigator", "lumberjack woodcutter logger",
                                    "surgeon doctor", "hiker wanderer", "climber mountaineer", "mountaineer climber", "biker rider motorcyclist", "cyclist rider", "jockey rider", "welder worker",
                                    "miner worker", "seamstress tailor dressmaker", "tailor dressmaker", "zookeeper keeper", "handler rescuer trainer", "coach trainer", "rescuer handler",
@@ -2370,7 +2375,8 @@ _MESLEK_ESI = [x.split() for x in ("ballerina dancer", "chef cook", "doctor phys
                                    "shieldmaiden warrior fighter", "eunuch courtier official chamberlain attendant", "cowboy wrangler",
                                    "sheriff lawman", "viking norseman warrior", "juggler performer entertainer", "puppeteer performer", "photographer "
                                    "cameraman", "journalist reporter", "reporter journalist", "writer author novelist", "author writer novelist", "composer musician maestro", "drummer musician", "trumpeter musician", "saxophonist "
-                                   "musician", "cellist musician", "accordionist musician", "falconer handler", "priest clergyman cleric", "paramedic medic", "pharmacist apothecary", "fisherwoman angler", "stuntman daredevil")]
+                                   "musician", "cellist musician", "accordionist musician", "falconer handler", "priest clergyman cleric", "paramedic medic", "pharmacist apothecary", "fisherwoman angler", "stuntman daredevil",
+                                   "bagpiper piper musician", "student pupil learner trainee", "apprentice pupil student novice trainee disciple", "uncle relative", "aunt relative", "cousin relative", "constable policeman officer bobby")]
 
 
 # sıfatı ve tarifteki izi: "the blind man" bulanık gözlü, "the bald man" kazınmış başlı kişidir
@@ -5031,6 +5037,8 @@ def kahramani_adiyla(bas: str, ozel: str, ikinci: str) -> str:
 # _YARATIKLAR'ın doğada yaşayanları
 def canli_hayvan(tarif: str) -> bool:
     """Tür bedeni cümlesi olmayan hayvan da (fil, maymun, yarasa, yunus) hayvandır: yanda fil olunca "Two people and one real living elephant" yazılmıyor, kişi sayısı hiç sorulmuyordu (1 Ocak)."""
+    if _ad(tarif) in ("swallow", "kite", "jay", "lark"):
+        tarif = turunu_yaz(tarif)
     return bool(gercek_beden(tarif) or _ad(tarif) in _GERCEK_YARATIK and not _yapma(tarif) and not re.search(r"\b(?:humanoid|anthropomorphic|robot\w*|mechanical|clockwork|toy|statue|plush|stuffed|half[- ]human)\b", tarif, re.I))
 
 
