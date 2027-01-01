@@ -500,3 +500,36 @@ def test_acilip_kapanan_kapi():
 @pytest.mark.parametrize("bekler", ["The gate will not open.", "The gate never opens.", "He pushes, but the gate does not open."])
 def test_acilmayan_kapi_acik_yazilmaz(bekler):
     assert not [s for s in _kapi("He leans against the gate.", bekler, "He sits down.") if ACIK in s]
+
+
+TUCCAR = "A merchant in his fifties, short grey beard, wearing a long white robe and a blue turban. A dusty market street at noon."
+YALINAYAK = "Second character: the boy, a child of about eight, short black hair, wearing a yellow tunic and brown leather sandals."
+
+
+def _sandal(giyis, verir="The boy takes off his sandals and offers them."):
+    f = a.giysi_hafizasi(" ||| ".join(f"{TUCCAR} {YALINAYAK} {x} Medium wide shot, eye-level. Natural film grain."
+                                      for x in ("The boy walks beside the merchant.", verir, "The merchant looks at the boy.", giyis, "The boy smiles at the merchant.")))
+    assert a.giysi_hafizasi(f) == f
+    return f.split(" ||| ")[3:]
+
+
+@pytest.mark.parametrize("giyis", [
+    "The merchant sets the sandals in front of the small feet. He puts them on without stopping.", "The merchant sets the sandals down. The boy steps into them.", "The merchant sets the sandals down. He slides his feet into them.",
+    "The merchant kneels with the sandals. The boy giggles. He puts them on."])
+def test_geri_giyilen_sandal_sahibinindir(giyis):
+    """Timbuktu (denetimin 95. turu): çocuk sandalını hem giyiyor hem "The boy is without the sandals." yazıyordu."""
+    assert not [s for s in _sandal(giyis) if "without the sandals" in s or "merchant wears" in s]
+
+
+@pytest.mark.parametrize("giyis, verir", [
+    ("The merchant sets the sandals down. The merchant puts them on.", ""), ("The merchant picks up the sandals. He puts them on.", ""), ("The boy offers the sandals to the merchant. He puts them on.", ""),
+    ("The sandals gleam. He puts them on.", "The boy takes off his sandals and gives them to the merchant.")])
+def test_sandali_tuccar_giyerse_omzuna_sarilmaz(giyis, verir):
+    f = _sandal(giyis, *filter(None, [verir]))
+    assert all("The boy is without the sandals." in s and "wrapped around" not in s for s in f) and "The merchant wears the brown leather sandals." in f[1]
+
+
+def test_sapka_iki_cumle_once_ciksa_da_geri_giyilir():
+    bas = f"A guard in his fifties, short grey beard, wearing a navy coat and a red cap. A snowy gate at dusk. {YALINAYAK}"
+    f = a.giysi_hafizasi(" ||| ".join(f"{bas} {x} Medium wide shot, eye-level. Natural film grain." for x in ("The guard takes off his cap. The boy laughs. He puts it back on.", "The guard laughs.", "The boy smiles.")))
+    assert "without the cap" not in f
