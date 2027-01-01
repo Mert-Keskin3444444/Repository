@@ -1299,7 +1299,19 @@ test("gazi hayattadır, hacca gidemeyen uğurlanmaz; mesaj, kamera, baca, kayıp
   const { konununYontemi } = await import("../video/telegram/yontem.js");
   for (const [k, iz] of [["gazi dede", /^Gazi hayattadır/], ["şehit annesi", /^Kayıp, geride/], ["umreye gidemeyen nine", /^Valiz kapının/], ["hacca giden dede", /^Uğurlanan yaşlı/], ["urfada sıra gecesi", /^Geniş taş odada/], ["kandil gecesi", /^Minarelerin çevresi/], ["cuma namazı", /^Saf düz/], ["cenaze namazı", /^Avluda herkes/], ["19 mayıs", /^Stadyumun/],
     ["telefonuna mesaj gelen kadın", /^Telefon masada titrer/], ["telefonu bırakan genç", /^Telefon çekmeceye/], ["ünlü olmak isteyen çocuk", /^Çocuk aynanın/], ["tiktok videosu çeken dede", /^Telefon bardağa/], ["kamerası açık unutulan öğrenci", /^Dizüstü/], ["bacaya sıkışan hırsız", /^Bacadan yalnız/], ["hırsız bebeği buluyo", /^Hırsızın dar fener/], ["kayıp kolye", /^Boyunda kolyenin/],
-    ["haber spikeri", /^Spiker geniş/], ["hava durumu sunan spiker", /^Sunucu büyük ve sade/], ["canlı yayında muhabir", /^Muhabir/], ["sabah ezanında uyanan şehir", /^Gök lacivertten/], ["yabancı ülkede kaybolan dede", /^Sokak tabelaları/], ["köye gelen ilk araba", /^Araba tozlu/], ["gölün dibindeki kilise", /^Su yeşil/], ["vitrindeki manken göz kırpıyo", /^Manken beyaz/],
+    ["haber spikeri", /^Spiker geniş/], ["hava durumu sunan spiker", /^Sunucu büyük haritanın yanında/], ["canlı yayında muhabir", /^Muhabir/], ["sabah ezanında uyanan şehir", /^Gök lacivertten/], ["yabancı ülkede kaybolan dede", /^Sokak tabelaları/], ["köye gelen ilk araba", /^Araba tozlu/], ["gölün dibindeki kilise", /^Su yeşil/], ["vitrindeki manken göz kırpıyo", /^Manken beyaz/],
     ["yıllar sonra konuşan çocuk", /^Çocuk susarken/], ["gerçek annesini bulan kız", /^İki yüz aynı/], ["asansörde doğum", /^Doğum gösterilmez/]]) assert.match(konununYontemi(k), iz, k);
-  for (const k of ["Ay'dan gelen mesaj", "gerçek anne sevgisi", "gaziantepte kahvaltı"]) assert.equal(konununYontemi(k), "", k);
+  for (const k of ["Ay'dan gelen mesaj", "gerçek anne sevgisi"]) assert.equal(konununYontemi(k), "", k);
+  assert.match(konununYontemi("gaziantepte kahvaltı"), /^Masa sabah ışığını/); // şehir adı gazi sayılmaz, kahvaltı kendi satırını alır
+  for (const [konu, bas] of [
+    ["ninemin dikiş makinesi", /^Makine siyah dökme/], ["babamın son sözü", /^Yatan kişi yastığa/], ["annemin şarkısı", /^Şarkı ağızdan/],
+    ["kardeşim kayboldu", /^Az önce tutulan el/], ["ben astronot olsam", /^Hayal ile oda/], ["bir gün uyanıyorum herkes yok olmuş", /^Şehir az önce/],
+    ["herkesin sustuğu gün", /^Ağızlar açılır/], ["ağaçta yaşayan aile", /^Ev kalın gövdenin/], ["aynadan çıkan kadın", /^Aynanın yüzü/],
+    ["ormandaki ses", /^Ses görünmez/], ["tren son durağı geçiyo", /^Vagon boşalmış/], ["takvimde olmayan gün", /^Duvarda yaprakları/], ["bitmeyen gece", /^Saat sabahı geçer/],
+  ]) assert.match(konununYontemi(konu), bas, konu);
+  // Karşı örnekler: benzer söz başka konudadır
+  for (const [konu, olmaz] of [
+    ["aynaya bakan kadın", /^Aynanın yüzü/], ["kar meleği yapan çocuk", /^Meleğin iki beyaz/], ["Ormanda kesilen ses", /^Ses görünmez/],
+    ["savaşta susan şehir", /^Ağızlar açılır/], ["annesinin elbisesini diken kız", /^Makine siyah/],
+  ]) assert.doesNotMatch(konununYontemi(konu), olmaz, konu);
 });
