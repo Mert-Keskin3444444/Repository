@@ -439,7 +439,7 @@ export const sutunIple = (p) => (!dolu(p) || /\b(?:giant|ogre|troll|god|goddess|
   .replace(SUTUN_KALDIRIR, (_, kim, ek, ne, yol, beden) => `${kim} haul${ek ? "s" : ""} down on a thick rope that runs over a pulley on a tall wooden tripod${beden}, and ${ne} tied to the other end rises slowly upright.`)
   .replace(SUTUN_INDIRIR, (_, kim, ne, yer) => `${kim} lets a thick rope slide slowly through both hands, and ${ne} hanging from the pulley comes down ${yer} `))));
 // "The neighbor man and the horse trotting beside them stand together in the open field" (61. deneme), "He turns the key ... The dog trots beside him, sniffing the ground" (62. deneme): yerinde duran adamın yanında hayvan koşmaz, o da durur.
-const TIRISTA = /\btrot(s|ting)\s+(?:closely\s+|happily\s+|quietly\s+)?beside\s+(him|her|them|it)\b/i, YOL_ALIR = /\b(?:r[ua]n(?:s|ning)?|walk|strid|rush|hurr|sprint|dash|jog|rid(?:e|ing)|lead|march|trudg|hik|cross|flee|rac(?:e|ing)|cycl|pedal|trek|wander|stroll|follow|chas|drag|haul|pull|push|carr|climb|descend|head|approach|arriv|return|enter|leav|travel|wade|gallop)\w*|\b(?:mov|step)\w*\s+(?:from|toward|through|along|across|down|up|forward|past)|\bfrom\s+(?:left|right)\s+to\b|\btracking\s+shot\b/i;
+const TIRISTA = /\btrot(s|ting)\s+(?:closely\s+|happily\s+|quietly\s+)?beside\s+(him|her|them|it)\b/i, YOL_ALIR = /\b(?:r[ua]n(?:s|ning)?|walk|strid|rush|hurr|sprint|dash|jog|rid(?:e|ing)|lead|march|trudg|hik|cross|flee|rac(?:e|ing)|cycl|pedal|trek|wander|stroll|follow|chas|drag|haul|pull|push|carr|climb|descend|head|approach|arriv|return|enter|leav|travel|wade|gallop)\w*|\b(?:roll|coast|glid|cruis|speed|skat|ski|slid)(?:e?s|ing)?\b|\b(?:mov|step)(?:e?s|ing|e)?\s+(?:\w+ly\b|on\b|ahead\b|from|toward|through|along|across|down|up|forward|past)|\bfrom\s+(?:left|right)\s+to\b|\btracking\s+shot\b/i;
 export const duraninHayvani = (p) => (!dolu(p) ? p : her(p, (m) => {
   const c = cumleler(m), k = c.findIndex((z) => TIRISTA.test(z));
   if (k < 0 || c.slice(0, 3).some((z) => YOL_ALIR.test(z.replace(TIRISTA, "")) && !/\b(?:key|lever|handle|rope|cord)\b/i.test(z))) return m;
@@ -450,7 +450,7 @@ const TURKCE_ESYA = [["(?:turkish\\s+)?(?:baglama|bağlama|saz)(?:\\s+(?:lute|in
 export const turkceEsya = (p) => {
   if (!dolu(p)) return p;
   return TURKCE_ESYA.reduce((q, [tr, en, bicim]) => {
-    const yaz = (x) => (typeof x === "string" ? x.replace(tr, en) : x), butun = [q.nesne?.ad, q.nesne?.tarif, q.dunya, ...q.sahneler.flatMap((x) => [x?.prompt, x?.ara, x?.yer])].join(" ");
+    const yaz = (x) => (typeof x === "string" ? x.replace(tr, (e, yer, hep) => (/^\p{Lu}/u.test(e) && /(?:^|[.!?]\s+)$/.test(hep.slice(0, yer)) ? en[0].toUpperCase() + en.slice(1) : en)).replace(new RegExp(`\\b(a)n(?=\\s+${en}\\b)`, "gi"), "$1") : x), butun = [q.nesne?.ad, q.nesne?.tarif, q.dunya, ...q.sahneler.flatMap((x) => [x?.prompt, x?.ara, x?.yer])].join(" ");
     if (yaz(butun) === butun) return q;
     const tarif = yaz(q.nesne?.tarif), adinda = yaz(q.nesne?.ad) !== q.nesne?.ad;
     return { ...q, dunya: yaz(q.dunya), nesne: q.nesne && { ...q.nesne, ad: yaz(q.nesne.ad), tarif: adinda && bicim && typeof tarif === "string" && !/\b(?:neck|pear|upright)\b/i.test(tarif) ? `${tarif.replace(/[.\s]+$/, "")}, ${bicim}` : tarif }, sahneler: q.sahneler.map((x) => (x ? { ...x, prompt: yaz(x.prompt), ara: yaz(x.ara), yer: yaz(x.yer) } : x)) };
