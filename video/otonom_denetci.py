@@ -356,8 +356,14 @@ _KENDI_ISI = _adlar("rider bellhop editor dj fencer whaler harpooner carrier str
                     "brunette passenger busboy tween preteen octogenarian nonagenarian centenarian podcaster youtuber psychic expert saddler farrier wheelwright thatcher scaffolder "
                     "sherpa headmaster principal dean orderly optician ascetic yogi sharpshooter mate aristocrat count laundress husband wife crier stoker concierge smokejumper "
                     "gunner bugler cowhand wrangler toreador vaulter hurdler marathoner triathlete powerlifter newsreader newscaster paparazzo gaffer cutler quilter riveter "
-                    "abbess legionary apothecary bootlegger coder milliner shiner bootblack twin angel") + (
+                    "abbess legionary apothecary bootlegger coder milliner shiner bootblack twin angel shipbuilder engraver armorer armourer embalmer knitter caver spelunker typesetter gaucho "
+                    "codebreaker cooper furrier beachcomber deminer sapper") + (
                     r"|(?:ski|base|bungee|long|high|triple|smoke|show|stunt)[- ]jumper|(?:organ|knife|scissors)[- ]grinder|rickshaw[- ]puller|(?:news|tv|television)[- ]anchor")
+
+
+# "A Viking shipbuilder named Leif, about forty-four, braided red beard, ... wearing" (2 Ocak): işi listede olmayan kahraman insan sayılmıyor, kişi sorusu sorulmuyordu; adı, yaşı, saçı ya da sakalı ve giysisi olan insandır
+_GORUNUSLU = re.compile(r"An?\s(?![^,]*\b(?:robot\w*|android|cyborg|droid|puppet|marionette|doll|mannequin|snowman|scarecrow|statue|figurine|toy|ghost|alien|monster|yeti|troll|golem|ogre|goblin|creature|beast|cat|dog)\b)[^,]{3,60}?\snamed\s"
+                        r"[^,]+,\s+(?:about|around|aged|nearly|almost|in\s+(?:his|her)|[\w-]+\s+years?)\b[^.]*\b(?:\w*hair(?:ed)?|\w*beard(?:ed)?|stubble|mo?ustache|skin|cheeks|wrinkles?|wrinkled|freckle[sd]?|bald|eyebrows)\b[^.]*\bwearing\b", re.I)
 
 
 def _adsiz(tarif: str) -> str:
@@ -372,7 +378,7 @@ def _insan(tarif: str) -> int:
         rf",\s+an?\s+(?:[\w-]+\s+)?(?:young|old|elderly|middle-aged|teenage|tall|retired)\s+(?:[\w-]+\s+){{0,2}}?(?:{_MESLEK})(?=\s*[,.]|\s+(?:in|with|wearing)\b)", ilk, re.I)
     if (k._ad(ilk) in _TUM_HAYVAN or _isi_olan_hayvan(ilk)) and not re.search(r"\b(?:humanoid|half[- ]human)\b", ilk, re.I):
         return 0
-    if not (_INSAN.search(ilk) or k.bebek(ilk) or _YASI_BELLI.search(ilk) or isli) or k.gercek_beden(tarif) or k.melez_beden(tarif) or k._makine(k.ANATOMI, tarif) != k.ANATOMI:
+    if not (_INSAN.search(ilk) or k.bebek(ilk) or _YASI_BELLI.search(ilk) or isli or _GORUNUSLU.match(ilk)) or k.gercek_beden(tarif) or k.melez_beden(tarif) or k._makine(k.ANATOMI, tarif) != k.ANATOMI:
         return 0        # deniz kızının iki ayağı aranmaz
     if k._isiyle_anilan(ilk)[0]:        # "the captain, a red koi"
         return 0
