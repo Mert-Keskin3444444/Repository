@@ -7,14 +7,14 @@ import { say } from "./panel.js";
 
 const GUN_MS = 86400000, BEKLEME_MS = 5000, EN_COK = 4;
 // "Videoyu nereden izlicem", "izlerim" Mert'in kendisidir; yalnız başkasının izlediğini söyleyen biçimler sayılır.
-const IZLE = String.raw`(?<!\p{L})(?:izl[iı]yo(?:r(?:lar)?|lar)?(?:ki)?|izleyen\p{L}*|izleyici\p{L}*|izleni\p{L}*|izlenm\p{L}*|izledi(?:ler)?|izlemi[sş](?:ler)?|seyred[ie]\p{L}*|kitle\p{L}*|abone\p{L}*|bak[ıi]yor?lar|bak[ıi]yor?\s+millet|tut(?:tu|mu[sş]|uyo\p{L}*))(?!\p{L})`;
+const IZLE = String.raw`(?<![a-zA-ZÀ-ɏ])(?:izl[iı]yo(?:r(?:lar)?|lar)?(?:ki)?|izleyen[a-zA-ZÀ-ɏ]*|izleyici[a-zA-ZÀ-ɏ]*|izleni[a-zA-ZÀ-ɏ]*|izlenm[a-zA-ZÀ-ɏ]*|izledi(?:ler)?|izlemi[sş](?:ler)?|seyred[ie][a-zA-ZÀ-ɏ]*|kitle[a-zA-ZÀ-ɏ]*|abone[a-zA-ZÀ-ɏ]*|bak[ıi]yor?lar|bak[ıi]yor?\s+millet|tut(?:tu|mu[sş]|uyo[a-zA-ZÀ-ɏ]*))(?![a-zA-ZÀ-ɏ])`;
 const IZLIYOR = new RegExp(IZLE, "u");
-const EK = String.raw`(?:den|dan|de|da|ler\p{L}*)?`, ULKELER = "t[uü]rkiye|almanya|avrupa|amerika|azerbaycan|hollanda|fransa|ingiltere|rusya|arabistan";
-const YER = new RegExp(String.raw`(?<!\p{L})(?:hangi\s+(?:[uü]lke|memleket|[sş]ehir|yer)${EK}|ner(?:e)?den|nerelerden|nereli(?:ler)?|(?:[uü]lke|[sş]ehir)\p{L}*\s+(?:g[oö]re|da[gğ][ıi]l[ıi]m\p{L}*|s[ıi]rala\p{L}*)|yurt\s*d[ıi][sş][ıi]\p{L}*|yabanc[ıi](?:lar\p{L}*|\s*m[ıi])|(?:${ULKELER})\p{L}*\s*(?:m[ıi]|izleyen\s+(?:var|[cç]ok)))(?!\p{L})`, "u");
-const YAS = /(?<!\p{L})(?:(?:ka[cç]|hangi|ne)\s+ya[sş]\p{L}*|ya[sş](?:[ıi]|lar[ıi])?\s+(?:ka[cç]|ne)(?!\p{L})|izleyen\p{L}*\s+ya[sş]\p{L}*|ya[sş]\s*(?:gru[bp]|aral[ıi][gğk]|ortalama|da[gğ][ıi]l[ıi]m)\p{L}*|(?:[cç]ocuk|gen[cç]|ya[sş]l[ıi])\p{L}*\s*m[ıiuü](?!\p{L}))/u;
-const CINS = /(?<!\p{L})(?:kad[ıi]n|bayan|bay|k[ıi]z|erkek)(?:lar|ler)?\s*m[ıi](?!\p{L})/u;
-const KIM = new RegExp(String.raw`^(?:(?:peki|ya|bu|bizi|videolar\p{L}*|kanal\p{L}*)\s+)*kim(?:ler)?\s+(?:bizi\s+)?(?!izl(?:ice|iye|eye))(?:izl|seyr|bak)\p{L}*|(?<!\p{L})(?:izleyen|izleyici|kitle|abone)\p{L}*\s+(?:kitle\p{L}*\s+)?kim(?:ler)?(?!\p{L})`, "u");
-const DEGIL = /(?<!\p{L})(?:yorum|yazm[ıi][sş]|demi[sş]|diye|dedi|diyor|sahne|hik[aâ]ye|senaryo|televizyon|belli|ge[cç]sin|olsun|oynas[ıi]n)\p{L}*/u; // "izleyenler ne yazmış" yorumlardır, öteki sahne tarifidir
+const EK = String.raw`(?:den|dan|de|da|ler[a-zA-ZÀ-ɏ]*)?`, ULKELER = "t[uü]rkiye|almanya|avrupa|amerika|azerbaycan|hollanda|fransa|ingiltere|rusya|arabistan";
+const YER = new RegExp(String.raw`(?<![a-zA-ZÀ-ɏ])(?:hangi\s+(?:[uü]lke|memleket|[sş]ehir|yer)${EK}|ner(?:e)?den|nerelerden|nereli(?:ler)?|(?:[uü]lke|[sş]ehir)[a-zA-ZÀ-ɏ]*\s+(?:g[oö]re|da[gğ][ıi]l[ıi]m[a-zA-ZÀ-ɏ]*|s[ıi]rala[a-zA-ZÀ-ɏ]*)|yurt\s*d[ıi][sş][ıi][a-zA-ZÀ-ɏ]*|yabanc[ıi](?:lar[a-zA-ZÀ-ɏ]*|\s*m[ıi])|(?:${ULKELER})[a-zA-ZÀ-ɏ]*\s*(?:m[ıi]|izleyen\s+(?:var|[cç]ok)))(?![a-zA-ZÀ-ɏ])`, "u");
+const YAS = /(?<![a-zA-ZÀ-ɏ])(?:(?:ka[cç]|hangi|ne)\s+ya[sş][a-zA-ZÀ-ɏ]*|ya[sş](?:[ıi]|lar[ıi])?\s+(?:ka[cç]|ne)(?![a-zA-ZÀ-ɏ])|izleyen[a-zA-ZÀ-ɏ]*\s+ya[sş][a-zA-ZÀ-ɏ]*|ya[sş]\s*(?:gru[bp]|aral[ıi][gğk]|ortalama|da[gğ][ıi]l[ıi]m)[a-zA-ZÀ-ɏ]*|(?:[cç]ocuk|gen[cç]|ya[sş]l[ıi])[a-zA-ZÀ-ɏ]*\s*m[ıiuü](?![a-zA-ZÀ-ɏ]))/u;
+const CINS = /(?<![a-zA-ZÀ-ɏ])(?:kad[ıi]n|bayan|bay|k[ıi]z|erkek)(?:lar|ler)?\s*m[ıi](?![a-zA-ZÀ-ɏ])/u;
+const KIM = new RegExp(String.raw`^(?:(?:peki|ya|bu|bizi|videolar[a-zA-ZÀ-ɏ]*|kanal[a-zA-ZÀ-ɏ]*)\s+)*kim(?:ler)?\s+(?:bizi\s+)?(?!izl(?:ice|iye|eye))(?:izl|seyr|bak)[a-zA-ZÀ-ɏ]*|(?<![a-zA-ZÀ-ɏ])(?:izleyen|izleyici|kitle|abone)[a-zA-ZÀ-ɏ]*\s+(?:kitle[a-zA-ZÀ-ɏ]*\s+)?kim(?:ler)?(?![a-zA-ZÀ-ɏ])`, "u");
+const DEGIL = /(?<![a-zA-ZÀ-ɏ])(?:yorum|yazm[ıi][sş]|demi[sş]|diye|dedi|diyor|sahne|hik[aâ]ye|senaryo|televizyon|belli|ge[cç]sin|olsun|oynas[ıi]n)[a-zA-ZÀ-ɏ]*/u; // "izleyenler ne yazmış" yorumlardır, öteki sahne tarifidir
 
 /** Hangi dökümü soruyor: { yer, sehir, yas, cins, fikir: yanında öneri de istiyor } ya da null. */
 export function izleyiciSorusu(metin) {
@@ -23,7 +23,7 @@ export function izleyiciSorusu(metin) {
   if (KIM.test(x)) return { yer: true, yas: true, cins: true };
   if (!IZLIYOR.test(x)) return null;
   const s = { yer: YER.test(x), sehir: /[sş]ehir/u.test(x), yas: YAS.test(x), cins: CINS.test(x) };
-  return s.yer || s.yas || s.cins ? { ...s, fikir: /(?<!\p{L})(?:yaps|[cç]eks|[oö]ner|sence)\p{L}*/u.test(x) } : null;
+  return s.yer || s.yas || s.cins ? { ...s, fikir: /(?<![a-zA-ZÀ-ɏ])(?:yaps|[cç]eks|[oö]ner|sence)[a-zA-ZÀ-ɏ]*/u.test(x) } : null;
 }
 
 /** Raporun satırları; okunamadıysa null. */

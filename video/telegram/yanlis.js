@@ -47,7 +47,7 @@ const mesajEkrani = (m) => {
   return (tuslar.some((d) => /^\+?\/(?:is_sil|tekrar) /.test(d.callback_data)) && kart) || dugmeEkrani(yenile?.callback_data) || adindan(sade(String(m?.text || "").split("\n")[0]));
 };
 
-const SOZ = /^(?:bu(?:rada| ekran(?:da)?)? )?(?:(?:hata|yanlış(?:lık)?|sorun|bozukluk) var|ekran (?:yanlış|hatalı|bozuk)|(?:yanlış|hatalı|bozuk) ekran)(?![\p{L}])(?! m[ıi])(\s*:)?[\s:;,.!-]*/u;
+const SOZ = /^(?:bu(?:rada| ekran(?:da)?)? )?(?:(?:hata|yanlış(?:lık)?|sorun|bozukluk) var|ekran (?:yanlış|hatalı|bozuk)|(?:yanlış|hatalı|bozuk) ekran)(?![a-zA-ZÀ-ɏ])(?! m[ıi])(\s*:)?[\s:;,.!-]*/u;
 /** "Hata var: ..." ise { soz, acik }. acik: iki noktayla ya da ekran diyerek yazılmış, başka bir şey sanılamaz. "Hata var mı?" sorudur, null döner. */
 export function sikayet(metin) {
   const duz = String(metin).replace(/\s+/g, " ").trim();
