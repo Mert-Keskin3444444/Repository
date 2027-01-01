@@ -217,3 +217,9 @@ test("iki bilinen kişinin filminde ikisi de bilinen görünüşüyledir (194. d
   assert.equal(ikinciUnlu(tek, "Diyojen küpünde uyuyor"), tek);
   for (const k of ["Fatih Sultan Mehmet gemileri karadan yürütüyor", "Newton'ın başına elma düşüyor", "Genç balıkçı kayığını onarıyor"]) assert.ok(!cagi(k)?.iki, k);
 });
+
+test("yirmi üç yeni ad kendi çağında ve kılığında durur; aynı adlı bugünkü kişi, hayvan, dizi ve otobüs durmaz", () => {
+  for (const [konu, iz] of [["Lagari Hasan Çelebi roketle uçuyor", /^1633/], ["Pasteur kuduz aşısını buluyor", /^1885/], ["Yuri Gagarin uzayda", /1961/], ["Malazgirt savaşı", /^1071/], ["Mecnun çölde Leyla'yı arıyor", /çölü/], ["Kerem ile Aslı", /Anadolu/], ["İkarus güneşe uçuyor", /Girit/], ["Gılgamış ölümsüzlük otunu arıyor", /Uruk/], ["Herkül aslanla dövüşüyor", /lion skin/],
+    ["Aşil'in topuğu", /Tunç Çağı/], ["Alaaddin'in sihirli lambası", /brass oil lamp/], ["Ali Baba ve kırk haramiler", /woodcutter/], ["Sinbad denizde", /Basra/], ["Romeo ve Juliet", /Verona/], ["Hamlet", /Danimarka/], ["Houdini zincirleri çözüyor", /^1910/], ["Anne Frank'ın günlüğü", /^1943/], ["Gandhi tuz yürüyüşünde", /^1930/], ["Alan Turing şifreyi çözüyor", /^1941/], ["Ada Lovelace", /^1843/], ["Drakula", /Transilvanya/], ["Battal Gazi", /8\. yüzyıl/], ["Graham Bell ilk telefonu açıyor", /^1876/]]) assert.match(cagi(konu)?.gorunum || "", iz, konu);
+  for (const konu of ["Kerem ile Aslı okulda", "Kerem aslında korkuyordu", "Leyla ile Mecnun dizisini izleyen nine", "Alaaddin köyde muhtar oluyor", "Ali baba bahçede çalışıyor", "Atilla abi kavga ediyor", "Alparslan sınavı kazanıyor", "Köpek Herkül kayboluyor", "Ikarus otobüsüyle yolculuk", "Aşil tendonu kopan futbolcu", "Anne Frankfurt'a gidiyor", "Bell marka telefonu kırılan kız", "Drakula kostümü giyen çocuk"]) assert.equal(cagi(konu), null, konu);
+});

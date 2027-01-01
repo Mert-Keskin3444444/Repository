@@ -94,3 +94,8 @@ test("çalan can çandır, cam ormanı çam ormanıdır, resital reşital olmaz"
   for (const [k, y] of [["katedralin cani caliyor", "katedralin çanı çalıyor"], ["kilisenin can kulesi", "kilisenin çan kulesi"], ["cam ormaninda kaybolan cocuk", "çam ormanında kaybolan çocuk"], ["piyano resitali veren kiz", "piyano resitali veren kız"], ["cam kirigi eline batti", "cam kırığı eline battı"], ["cani calismak istemeyen cocuk", "canı çalışmak istemeyen çocuk"]]) assert.equal(duzgunYaz(k), y);
   assert.equal(duzgunYaz("Piyano resitaline geç kalan kız"), "Piyano resitaline geç kalan kız");
 });
+
+test("harfsiz konuda ölümsüz kral, sıra dışı, çiğ köfte, Çin Seddi, acıkan ayı, sis doğru okunur", () => {
+  for (const [k, y] of [["olumsuz kral", "ölümsüz kral"], ["olumsuz dusunceler", "olumsuz düşünceler"], ["sira disi bir ogretmen", "sıra dışı bir öğretmen"], ["yasa disi yaris", "yasa dışı yarış"], ["disi kurt yavrusunu ariyor", "dişi kurt yavrusunu arıyor"], ["cig kofte yiyen adam", "çiğ köfte yiyen adam"], ["cig altinda kalan kopek", "çığ altında kalan köpek"],
+    ["cin seddinde kosan cocuk", "Çin seddinde koşan çocuk"], ["cin lambadan cikti", "cin lambadan çıktı"], ["kirk haramiler", "kırk haramiler"], ["acikan ayi", "acıkan ayı"], ["sislerin icinden gelen gemi", "sislerin içinden gelen gemi"]]) assert.equal(duzgunYaz(k), y);
+});

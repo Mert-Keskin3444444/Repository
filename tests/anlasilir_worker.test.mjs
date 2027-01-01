@@ -1786,8 +1786,10 @@ test("geniş çekim karede kim varsa onu adıyla ister: babunun sahnesinde yüz 
   assert.equal(son("He pulls the grandson and the dog into the boat.", [TORUN, KOPEK]), "all of them whole in the frame");
   assert.equal(son("The dog climbs the steps. The grandson watches from a step above.", [TORUN, KOPEK]), "the dog and the grandson both whole in the frame");
   assert.equal(son("The seal presses its nose against the glass. The grandson stands nearby.", [TORUN], ""), "it and the grandson both whole in the frame");
-  // Kahraman mı torun mu belli değilse, beden suyun içinde ya da öteki kareye sığmayacak kadar büyükse söz değişmez.
-  for (const [t, y] of [["The grandson huddles on the granite. He looks toward the boat.", [TORUN]], ["He stands waist-deep in the water beside the dog.", [KOPEK]], ["He faces the dragon.", [{ ad: "dragon", insan: false }]], ["He faces the snake.", [{ ad: "snake", insan: false, dev: true }]], ["He looks at the distant dog.", [KOPEK]], ["He walks.", []]]) assert.equal(son(t, y), AYNI, t);
+  // İşi yapan öteki kişiyse en azından o bütün görünür: "yüz ve iki el" kimin olduğu belli değildi (215. deneme).
+  assert.equal(son("The grandson huddles on the granite. He looks toward the boat.", [TORUN]), "the grandson whole in the frame");
+  // Beden suyun içinde ya da öteki kareye sığmayacak kadar büyükse söz değişmez.
+  for (const [t, y] of [["He stands waist-deep in the water beside the dog.", [KOPEK]], ["He faces the dragon.", [{ ad: "dragon", insan: false }]], ["He faces the snake.", [{ ad: "snake", insan: false, dev: true }]], ["He looks at the distant dog.", [KOPEK]], ["He walks.", []]]) assert.equal(son(t, y), AYNI, t);
   // Kahraman "the elderly man" diye anılınca ve kamera kimseyi söylemeyince de aynı kural geçerlidir.
   assert.equal(son("The elderly man lunges forward. The dog slips on the stones.", [KOPEK]), "him and the dog both whole in the frame");
   assert.equal(kimlerKadrajda("He runs toward the dog. Medium wide tracking shot from the side, moving beside him at running speed, eye-level.", "him", [KOPEK]), "He runs toward the dog. Medium wide tracking shot from the side, moving beside him at running speed, eye-level, him and the dog both whole in the frame.");
@@ -2124,4 +2126,22 @@ test("iki eli dolu kişi üçüncü elle başka şey kaldırmaz (216. deneme)", 
   assert.equal(yaz("Haydutlar kılıçlarını çekmek üzereyken, samuray iki eliyle tuttuğu kılıçları kınından çıkarmadan aynayı havaya kaldırır."), "Haydutlar kılıçlarını çekmek üzereyken, samuray kılıçları kınından çıkarmadan aynayı havaya kaldırır.");
   for (const o of ["Adam iki eliyle tuttuğu aynayı havaya kaldırır.", "Kız iki eliyle tuttuğu mumu söndürmeden yürür.", "Paslı vanayı iki eliyle çevirmeye çalışır, vana dönmez."]) assert.equal(yaz(o), o);
   const bos = { sahneler: [{ olay: "Kedi uyur." }] }; assert.equal(doluEl(bos), bos); assert.equal(doluEl(undefined), undefined);
+});
+
+test("belindeki kılıç tarife girer, ötekinin zırhı malzeme değiştirmez, tepki veren grup karededir (216. deneme)", async () => {
+  const { belindeki, giysiUyar, oburuGorunur, kimlerKadrajda } = await import("../video/telegram/anlasilir.js");
+  const film = { karakter: "An elderly man in his 70s, wearing a navy kimono and straw sandals.", ikinci: { ad: "the bandits", tarif: "a group of muscular men in dark leather lacquered armor, wearing dark grey tunics" }, nesne: { ad: "the silver mirror", tarif: "a polished mirror" }, sahneler: [
+    { olay: "Samuray yürür.", prompt: "He walks toward the path, holding the silver mirror. Medium wide shot, eye-level." },
+    { olay: "Samuray aynayı kaldırır.", prompt: "He raises the silver mirror, keeping the swords sheathed at his waist. The bandits' heavy iron armor glints as they approach. Medium wide shot, eye-level." },
+    { olay: "Haydutlar geri çekilir.", prompt: "He holds the mirror up. The bandits recoil, shielding their eyes. Waist-up medium shot, eye-level." }] };
+  assert.equal(belindeki(film).karakter, "An elderly man in his 70s, wearing a navy kimono and straw sandals, with two sheathed swords at his waist.");
+  const kilicli = { ...film, karakter: "A man with a long sword at his belt." }; assert.equal(belindeki(kilicli), kilicli);
+  const kilicsiz = { ...film, sahneler: film.sahneler.slice(0, 1) }; assert.equal(belindeki(kilicsiz), kilicsiz);
+  assert.match(giysiUyar(film).sahneler[1].prompt, /The bandits' armor glints/);
+  const ayni = { ...film, sahneler: [{ olay: "", prompt: "The bandits' dark leather armor creaks. The bandits' grey tunics flap." }] }; assert.equal(giysiUyar(ayni).sahneler[0].prompt, ayni.sahneler[0].prompt);
+  assert.match(oburuGorunur(film).sahneler[2].prompt, /Medium wide shot, eye-level, gentle push-in, all of them whole in the frame\.$/);
+  const k = "Medium wide shot, eye-level, gentle push-in, the whole face and both hands in the frame.";
+  assert.match(kimlerKadrajda(`The old man reaches out and grasps the woman's trembling hand. Her expression shifts. ${k}`, "her", [{ ad: "the old man", insan: true }]), /her and the old man both whole in the frame\.$/);
+  assert.match(kimlerKadrajda(`The neighbor boy runs toward the cake. He looks up. ${k}`, "her", [{ ad: "the neighbor boy", insan: true }]), /, the neighbor boy whole in the frame\.$/);
+  assert.match(kimlerKadrajda(`The grandson wraps the turban. The boy's face rests against it. ${k}`, "him", [{ ad: "the grandson", insan: true }]), /, the grandson whole in the frame\.$/);
 });
