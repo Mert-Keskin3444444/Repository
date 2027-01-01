@@ -1578,18 +1578,18 @@ const ikisiBirden = (p) => {
   // Çiftin kendi çoğulu aranır ("çocuklar"); "omuzlar", "başlar" tekil yüklemdir.
   const cogul = new RegExp(`(?<!\\p{L})(?:${cift}(?:lar|ler)|iki ${cift}|ikisi|adamlar|kadınlar)(?!\\p{L})`, "u");
   const kisi = ikinci.replace(/^(?:the|an?)\s+/i, ""), bas = new RegExp(`^The ${kisi}\\s+(?=${CIFT_ISI.source.slice(CIFT_ISI.source.indexOf("((?:run"))})`, "i");
-  const kadin = DISI.test(tarifBasi(tekSatir(p.karakter)));
+  const kadin = DISI.test(tarifBasi(tekSatir(p.karakter))), isi = (x) => cumlele(x).filter((z) => !KAMERA.test(z)).join(" "); // "him and the fox both whole in the frame" kameranın sözüdür
   // "Adamlar güvenle yukarı çekilirken" yazan finalde yalnız "He pulls the dog upward" vardı (31 Aralık, 67. deneme): iki sahne yan yana duran öteki adam sonda yok oldu.
   // Finalde üç kişi buluşabilir, iş bilinen bir bedensel işse ikisi birlikte yapar.
   const finalde = (x) => {
     const olay = tekSatir(x?.olay).toLocaleLowerCase("tr"), metin = x?.prompt;
-    if (typeof metin !== "string" || !cogul.test(olay) || TEKI_AYIRAN.test(olay) || konusanMi(x.konusan) || !CIFT_ISI.test(metin) || /\b(?:his|her)\b/i.test(cumlele(metin)[0].split(/[,;]/)[0]) || new RegExp(`\\b(?:${kisi.split(/\s+/).at(-1)}s?|other|both|they|them|their|first|alone)\\b`, "i").test(metin)) return x;
+    if (typeof metin !== "string" || !cogul.test(olay) || TEKI_AYIRAN.test(olay) || konusanMi(x.konusan) || !CIFT_ISI.test(metin) || /\b(?:his|her)\b/i.test(cumlele(metin)[0].split(/[,;]/)[0]) || new RegExp(`\\b(?:${kisi.split(/\s+/).at(-1)}s?|other|both|they|them|their|first|alone)\\b`, "i").test(isi(metin))) return x;
     return { ...x, prompt: metin.replace(CIFT_ISI, (_, kim, is) => `${kim} and the ${kisi} ${yalinFiil(is)}`).replace(/^([^.]*,\s+)(?:one arm|both arms|arms)(?=\s+(?:wrapped\s+)?around\b)/i, "$1their arms") };
   };
   const cevir = (x, i) => {
     if (i && i === p.sahneler.length - 1 && !bas.test(tekSatir(x?.prompt))) return finalde(x);
     const olay = tekSatir(x?.olay).toLocaleLowerCase("tr"), metin = x?.prompt;
-    if (typeof metin !== "string" || !cogul.test(olay) || TEKI_AYIRAN.test(olay) || konusanMi(x.konusan) || !bas.test(metin) || /\b(?:him|her(?!\s+\w)|them|both|other|first|alone)\b/i.test(cumlele(metin)[0]) || /\b(?:they|both|the first)\b|\bhe\b[^.]*\bhim\b|\bshe\b[^.]*\bher\b(?!\s+\w)/i.test(metin)) return x;
+    if (typeof metin !== "string" || !cogul.test(olay) || TEKI_AYIRAN.test(olay) || konusanMi(x.konusan) || !bas.test(metin) || /\b(?:him|her(?!\s+\w)|them|both|other|first|alone)\b/i.test(cumlele(metin)[0]) || /\b(?:they|both|the first)\b|\bhe\b[^.]*\bhim\b|\bshe\b[^.]*\bher\b(?!\s+\w)/i.test(isi(metin))) return x;
     return { ...x, prompt: metin.replace(bas, "He ").replace(CIFT_ISI, (_, kim, is) => `${kadin ? "She" : kim} and the ${kisi} ${yalinFiil(is)}`) };
   };
   return { ...p, sahneler: p.sahneler.map(cevir) };
