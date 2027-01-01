@@ -175,7 +175,8 @@ HAYVANLAR = (
      "albatross emu quail pheasant wren bird songbird parakeet osprey blackbird bluebird cockatoo cockatiel budgie lovebird goldfinch kestrel hoopoe condor puffin partridge "
      "cuckoo starling jackdaw egret ibis cormorant buzzard hornbill turkey "
      "cygnet gosling petrel skua guillemot bittern kookaburra cockerel bantam dodo frigatebird "
-     "shoebill cassowary gander loon grouse spoonbill oystercatcher curlew lapwing sandpiper tern gannet quetzal oriole mynah myna lyrebird roadrunner bullfinch chaffinch nuthatch thrush plover lorikeet"),
+     "shoebill cassowary gander loon grouse spoonbill oystercatcher curlew lapwing sandpiper tern gannet quetzal oriole mynah myna lyrebird roadrunner bullfinch chaffinch nuthatch thrush plover lorikeet "
+     "toucanet wagtail chickadee siskin linnet skylark nightjar corncrake woodcock avocet jacana moorhen mallard wigeon eider merganser guineafowl peahen peafowl hoatzin secretarybird"),
     ("fur", ", standing on all fours", "wolf fox dog sheepdog wolfdog bulldog colt filly heifer vixen leveret bullock zebu dromedary gnu hartebeest eland springbok bushpig genet hyrax ratel dhole numbat bilby "
      "bandicoot loris bushbaby puppy cat kitten lion lioness tiger tigress bear horse stallion mare foal deer stag "
      "doe fawn rabbit hare mouse rat squirrel hedgehog leopard panther cheetah lynx badger otter raccoon goat sheep ram lamb cow bull "
@@ -183,9 +184,10 @@ HAYVANLAR = (
      "beaver poodle terrier corgi jaguar cougar puma dingo ewe ox yak wombat meerkat mongoose opossum possum anteater platypus "
      # "the shoebill, a tall grey shoebill", "the marmot, a fat brown marmot" (1 Ocak): hayvan sayılmıyor, "the bird" ve "the animal" tanınmıyor, kişi sorusu düşüyordu
      "okapi tapir capybara wallaby quokka ibex chamois mouflon markhor vicuna guanaco saiga oryx impala kudu wildebeest caribou bobcat caracal serval ocelot marmot gopher chinchilla marten stoat "
-     "wolverine dormouse vole lemming polecat fennec jackrabbit pika coati civet aardvark warthog"),
+     "wolverine dormouse vole lemming polecat fennec jackrabbit pika coati civet aardvark warthog "
+     "tanuki jerboa muskrat nutria quoll aardwolf hog peccary burro hinny tamarin shrew nyala duiker gerenuk steenbok waterbuck reedbuck blackbuck nilgai gaur banteng tahr muntjac chital sambar wapiti"),
     # Duruşu yazılmaz: "low horizontal body on four clawed legs" sahneye ikinci, küçük bir ejderha çizdirdi
-    ("scales", "", "dragon lizard crocodile alligator gecko iguana chameleon"),
+    ("scales", "", "dragon lizard crocodile alligator gecko iguana chameleon skink caiman gharial tuatara"),
     ("leathery skin under a hard shell", "", "turtle tortoise"),
 )
 
@@ -1281,7 +1283,7 @@ _ES_ONU = (r"(?:(?:little|small|young|tiny|old|elderly|big|tall|burly|wiry|fat|t
 
 
 _HAYVAN_ESI = [x.split() for x in ("dog pup puppy hound terrier mutt pooch retriever shepherd collie", "cat kitten kitty feline tomcat", "horse mare stallion steed pony gelding", "donkey mule", "octopus mollusk mollusc cephalopod",
-                                   "chamois goat buck", "ibex goat buck", "goat buck billy nanny", "turkey gobbler", "rooster cockerel", "hen chicken", "pig hog sow boar piglet", "rabbit bunny hare", "hare rabbit",
+                                   "chamois goat buck", "ibex goat buck", "goat buck billy nanny", "turkey gobbler", "rooster cockerel", "hen chicken", "pig hog sow boar piglet swine", "hog pig swine sow boar", "rabbit bunny hare", "hare rabbit",
                                    "bison buffalo", "buffalo bison", "reindeer caribou", "moose elk", "snake serpent viper", "cobra snake serpent", "python snake serpent", "crocodile croc", "alligator gator", "chimpanzee chimp",
                                    "goose gander gosling", "duck drake duckling", "aardvark anteater", "puppy dog pup", "kitten cat kitty", 
                                    "foal colt filly horse", "whale calf", "elephant calf pachyderm", "dolphin calf", "seal pup", "deer fawn doe buck stag", "wolf cub pup", "bear cub",
@@ -2324,7 +2326,7 @@ def _tek_sahnenin_dunyasi(ozel: str, kahraman: str, *kisiler: str) -> str:
 _MESLEK_ESI = [x.split() for x in ("ballerina dancer", "chef cook", "doctor physician surgeon medic", "physician doctor healer", "policeman policewoman cop officer constable bobby patrolman",
                                    "astronaut cosmonaut spacewoman spaceman", "pilot aviator airman balloonist", "painter artist",
                                    "astronomer scholar stargazer", "griot musician singer storyteller bard", "envoy diplomat ambassador emissary",
-                                   "sculptor artist", "artist mosaicist painter", "courier cyclist rider messenger", "carpenter craftsman woodworker joiner",
+                                   "sculptor artist", "artist mosaicist painter", "courier cyclist rider messenger biker motorcyclist", "carpenter craftsman woodworker joiner",
                                    "blacksmith smith craftsman", "soldier veteran warrior fighter",
                                    "king ruler monarch sovereign", "queen ruler monarch sovereign", "pupil student schoolboy schoolgirl apprentice",
                                    "emperor ruler monarch sovereign", "sultan ruler", "scholar academic",
@@ -2334,9 +2336,9 @@ _MESLEK_ESI = [x.split() for x in ("ballerina dancer", "chef cook", "doctor phys
                                    "lord aristocrat", "warrior fighter samurai swordsman", 
                                    "gladiator fighter warrior", "guard sentry watchman guardsman soldier warrior", "architect builder", "slave rower oarsman prisoner captive", "messenger runner courier",
                                    "leader caravaneer caravanner guide",
-                                   "monk friar scribe brother churchman clergyman", "overseer foreman supervisor official", "butler servant valet footman",
+                                   "monk friar scribe brother churchman clergyman cleric novice", "overseer foreman supervisor official", "butler servant valet footman",
                                    "abbot churchman clergyman", "potter artisan craftsman", "merchant trader dealer", "trader merchant dealer", "master craftsman builder", "maker craftsman artisan craftswoman artist",
-                                   "singer vocalist performer", "fisherman angler sailor seaman", "shepherd herdsman",
+                                   "singer vocalist performer songstress diva", "fisherman angler sailor seaman", "shepherd herdsman",
                                    "teacher professor coach instructor", "boxer fighter champ champion veteran pugilist",
                                    "knight warrior swordsman", "samurai warrior swordsman", "explorer adventurer caver", "postman mailman courier", "firefighter fireman firewoman rescuer", "sailor seaman",
                                    "captain sailor seaman skipper commander officer seafarer mariner",
@@ -2354,7 +2356,7 @@ _MESLEK_ESI = [x.split() for x in ("ballerina dancer", "chef cook", "doctor phys
                                    "prince ruler highness", "princess ruler highness", "dancer performer ballerina", "thief burglar robber", "pickpocket thief",
                                    "detective inspector investigator", "lumberjack woodcutter logger",
                                    "surgeon doctor", "hiker wanderer", "climber mountaineer", "mountaineer climber", "biker rider motorcyclist", "cyclist rider", "jockey rider", "welder worker",
-                                   "miner worker", "seamstress tailor dressmaker", "tailor dressmaker", "zookeeper keeper", "handler rescuer trainer", "coach trainer", "rescuer handler",
+                                   "miner worker collier pitman coalman", "seamstress tailor dressmaker", "tailor dressmaker", "zookeeper keeper", "handler rescuer trainer", "coach trainer", "rescuer handler",
                                    # "The showman lifts her into the saddle" (atlıkarıncacı), "The shipwright swings the blade" (Viking gemi ustası), "The scribe clasps his tonsured head" (keşiş, 1 Ocak)
                                    "operator showman", "shipbuilder shipwright boatbuilder", "shipwright shipbuilder boatbuilder", "boatbuilder shipwright shipbuilder", "walker acrobat performer", "driver racer trucker",
                                    "fishmonger seller vendor trader merchant", "trainee rookie apprentice recruit novice cadet", "robber thief burglar looter", "cartographer mapmaker",
@@ -2377,7 +2379,7 @@ _MESLEK_ESI = [x.split() for x in ("ballerina dancer", "chef cook", "doctor phys
                                    "engineer technician builder", "collector official officer taxman", "admiral commander seaman captain officer sailor",
                                    "shieldmaiden warrior fighter", "eunuch courtier official chamberlain attendant", "cowboy wrangler",
                                    "sheriff lawman", "viking norseman warrior", "juggler performer entertainer", "puppeteer performer", "photographer "
-                                   "cameraman", "journalist reporter", "reporter journalist", "writer author novelist", "author writer novelist", "composer musician maestro", "drummer musician", "trumpeter musician", "saxophonist "
+                                   "cameraman", "journalist reporter", "reporter journalist", "writer author novelist", "author writer novelist", "composer musician maestro", "drummer musician percussionist", "trumpeter musician", "saxophonist "
                                    "musician", "cellist musician", "accordionist musician", "falconer handler", "priest clergyman cleric", "paramedic medic", "pharmacist apothecary", "fisherwoman angler", "stuntman daredevil",
                                    "bagpiper piper musician", "clown joker jester comedian buffoon", "colleague workmate coworker teammate", "bride fiancee newlywed", "student pupil learner trainee", "apprentice pupil student novice trainee disciple", "uncle relative", "aunt relative", "cousin relative", "constable policeman officer bobby")]
 
