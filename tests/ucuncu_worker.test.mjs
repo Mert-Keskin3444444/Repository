@@ -666,3 +666,14 @@ test("adıyla anılmayan yan kişi de tanınır: zamiri, çoğulu, sıfatı ve g
   assert.deepEqual(el.map((x) => gizli.geciyor(x)), [true, false, false]);
   assert.ok(!el.some((x) => rahmetli.geciyor(x)));
 });
+
+test("filmdeki tek yan hayvan 'the animal' ve 'its tail' ile, tek yan insan 'his companion' ve 'the other man' ile tanınır (64. paket)", () => {
+  const USTA = "A carpenter, about forty-five, short grey hair, wearing a brown leather apron and a white linen shirt";
+  const kopek = { ad: "dog", tarif: "a large brown sheepdog with floppy ears, a white chest and a worn green collar" }, musteri = { ad: "customer", tarif: "a tall man of about sixty, bald head, grey moustache, wearing a black wool coat and polished shoes" }, kizi = { ad: "daughter", tarif: "a girl of about nine, two brown braids, freckled face, wearing a yellow dress and white sandals" };
+  const bak = ([ikinci, ucuncu], sahneler) => { const y = yanKisiler({ ikinci, ucuncu }, USTA, Object.keys(sahneler)); for (const [x, beklenen] of Object.entries(sahneler)) assert.equal(`${y.ikinci.geciyor(x) ? "2" : ""}${y.ucuncu?.geciyor(x) ? "3" : ""}`, beklenen, x); };
+  bak([kopek], { "The animal limps toward him.": "2", "Its tail sweeps the dust.": "2", "The creature lifts its head and sniffs his hand.": "2", "A crow lands on the sill. Its wings fold.": "", "He carves the wooden animal with a small knife.": "", "He sharpens the blade, its edge flashing.": "", "He hammers a nail. It bends.": "" });
+  bak([musteri], { "The stranger nods and sets down the chair.": "2", "The other man kneels by the crate.": "2", "His companion lifts the lamp.": "2", "He nods.": "", "The visitor's letter lies on the bench.": "", "The villagers greet their friends. The stranger passes.": "" });
+  bak([kizi], { "The stranger nods and sets down the chair.": "", "The other man kneels by the crate.": "", "Her braids swing as she laughs.": "2", "He lifts her onto the bench.": "2", "He carves her name into the wood.": "", "He remembers her laugh.": "" });
+  // "She hugs" ile başlayan sahne marangozun değil kızınındır: kahramanın cinsi filmin "his" sözünden okunur.
+  bak([kizi, kopek], { "The animal limps toward him.": "3", "She hugs the animal.": "23", "Its tail sweeps the dust.": "3", "She lifts the hammer.": "2", "His friend waves from the road.": "2" });
+});
