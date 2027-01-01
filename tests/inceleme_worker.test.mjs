@@ -56,6 +56,7 @@ test("poddaki denetçinin sahnede bulduğu her kusurun botta karşılığı vard
   // kayma: son karede sorulur, kare yeniden kurulur; bos: kişisiz yer resmi; bozuk: yüz portresi. Üçü de sahnenin kusuru diye yazılmaz.
   for (const tur of turler.filter((x) => !["kayma", "bos", "bozuk"].includes(x))) assert.ok(KUSURLAR[DENETCI[tur]]?.ad, tur);
   assert.deepEqual(nottanKusur(["denetçinin geçiremediği: 1. sahne ten, 2. sahne bacak, 3. sahne pati"]).k, { ten: [1], gorunum: [2], el: [3] });
+  assert.deepEqual(nottanKusur(["denetçinin geçiremediği: 1. sahne ters"]).k, { karisan: [1] }); // kişi değişmedi, giysiler karıştı
 });
 
 test("kareden silinemeyen uydurma yazı kusurdur, silinen değildir", () => {
