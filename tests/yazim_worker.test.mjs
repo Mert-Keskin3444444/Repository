@@ -83,3 +83,9 @@ test("konuşma dilindeki gelecek zaman eylemin ünlüsünü yutmaz (977 denetimi
   for (const [k, y] of [["başlıcak dedi", "başlayacak dedi"], ["ağlıcak gibi", "ağlayacak gibi"], ["dinlicek kimse", "dinleyecek kimse"], ["oynıcak çocuk", "oynayacak çocuk"], ["okucak kız", "okuyacak kız"], ["yürücek yol", "yürüyecek yol"], ["görücek gün", "görecek gün"], ["gidicem köye", "gideceğim köye"], ["yapıcaz çocuklar", "yapacağız çocuklar"], ["öğretcem sana", "öğreteceğim sana"], ["aglicak gibi duran kiz", "ağlayacak gibi duran kız"]]) assert.equal(duzgunYaz(k), y);
   for (const k of ["sıcak çorba", "hocam çok güzel", "kucağında çocuk", "kızcağız üşüdü", "periyodu uzun yıldız"]) assert.equal(duzgunYaz(k), k);
 });
+
+test("iste- kökü bozulmaz, iki okunuşlu söz ek alınca da yazıldığı gibi kalır, -sın eki -şın olmaz (977 denetimi, ikinci tur)", () => {
+  for (const [k, y] of [["sorun istemiyorum", "sorun istemiyorum"], ["bunu istemeyen cocuk", "bunu istemeyen çocuk"], ["isteyen adam", "isteyen adam"], ["iste o kadin", "işte o kadın"], ["kopyalıcam", "kopyalayacağım"], ["yakalıcak", "yakalayacak"], ["kalıcam burada çocuk", "kalacağım burada çocuk"]]) assert.equal(duzgunYaz(k), y);
+  for (const k of ["yasalar çok değişti", "yasaya karşı gelen kadın", "maliye müfettişi şaşırdı", "buyurun küçük hanım", "ahiret düşüncesi", "köyün doğusunda", "sen uzmanısın", "sen dostusun gözüm", "editörüsün", "senaristisin güzel", "işi aksamada çözen şef"]) assert.equal(duzgunYaz(k), k);
+  assert.equal(duzgunYaz("kirmizi çiçek"), "kırmızı çiçek");
+});
