@@ -1471,9 +1471,13 @@ test("kar meleği yukarıdan görünür ve kanat çizdirmez; bakılan ayak izi v
   assert.match(melek, /arms spreading wide to press a wide snow-angel shape into the snow\./);
   assert.match(melek, /High-angle medium wide shot from straight above, the whole body and the shape in the snow in the frame/);
   assert.ok(!/angel wings/.test(melek), melek);
+  // Melek gibi yüz kanat değildir; biçimi yapan kişi değilse kar meleği sayılmaz.
+  assert.match(kur("She makes an angelic face in the snow. Medium wide shot, eye-level."), /makes an angelic face in the snow/);
+  assert.match(kur("She watches. The snow forms angel wings on the statue. Medium wide shot, eye-level."), /The snow forms angel wings on the statue/);
   const iz = kur("She kneels in the snow, eyes fixed on a second set of footprints beside her own. She reaches out a gloved hand toward the mysterious trail. Close-up of the face, 50mm lens, gentle handheld movement.");
   assert.match(iz, /Medium wide shot from slightly above, the whole body and the footprints on the ground in the frame/);
   assert.match(iz, /reaches out a hand toward/); // tarifinde eldiven yok
+  for (const [karakter, cumle] of [["A surgeon in her 40s, light skin, short dark hair, green scrubs and a surgical cap.", "She reaches out a gloved hand toward the open tray."], ["A burglar in his 30s, short dark hair, a plain black sweater and dark trousers.", "He reaches out a gloved hand toward the safe."], ["A boxer in his 20s, short black hair, red shorts and white boots.", "He raises his gloved fists."]]) assert.match(kur(`${cumle} Medium wide shot, eye-level.`, { karakter }), /gloved (?:hand|fists)/, karakter);
   const ayi = kur("She stops at the small teddy bear, looking up at the father. The small teddy bear sits bright and soft against the white ground. Waist-up medium shot, 50mm lens, static camera.");
   assert.match(ayi, /Medium wide shot, 50mm lens, static camera, the whole body and the small teddy bear on the ground in the frame\./);
   // Elindeki oyuncak bel planında kalır, kanatlı gerçek melek melek kalır.
