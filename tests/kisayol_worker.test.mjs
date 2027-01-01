@@ -39,3 +39,10 @@ test("açık emir kısayoldan geçmeyi sürdürür", () => {
     ["menüyü aç", "/panel"], ["komut listesi", "/panel"], ["benim video nerede", "/sonvideolar"], ["çalışan pod var mı", "/podlar"], ["sunucu neden kapalı", "/podlar"], ["pod ne alemde", "/podlar"], ["yeni pod kur", "/yeni_pod"], ["podu kapat", "/kapat"], ["boşta 10 dakika kalsın", "/kapanma 600 sn"], ["iş bittikten sonra 2 dk dur", "/kapanma 120 sn"], ["23'ten 8'e kadar beni rahatsız etme", "/sessiz 23'ten 8'e kadar beni rahatsız etme"], ["gece 12 ile 8 arası sessiz ol", "/sessiz gece 12 ile 8 arası sessiz ol"], ["podu aç", "/ac"], ["saatlik kaç dolar", "/gpulist"], ["kaç dolar kaldı", "/bakiye"],
   ]) assert.equal(detectNaturalIntent(soz), komut, soz);
 });
+
+test("haftalık ve aylık özet karneyi açar, günlük özet yerinde kalır (49. paket)", () => {
+  for (const soz of ["haftalık özet", "haftanın özeti", "haftalık rapor", "haftanın raporu"]) assert.equal(detectNaturalIntent(soz), "/karne", soz);
+  for (const soz of ["aylık özet", "ayın özeti", "aylık rapor"]) assert.equal(detectNaturalIntent(soz), "/karne 30", soz);
+  for (const soz of ["özet", "günlük özet"]) assert.equal(detectNaturalIntent(soz), "/ozet", soz);
+  for (const soz of ["Ay'ın yüzeyinde yürüyen robotun özeti", "haftalık filmi hazırla"]) assert.notEqual(detectNaturalIntent(soz), "/karne 30", soz);
+});

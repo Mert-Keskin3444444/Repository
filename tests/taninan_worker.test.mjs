@@ -250,3 +250,8 @@ test("eski Roma ve ortaçağ köyü: gündelik kişi zırh değil tunik giyer, i
   for (const [konu, iz] of [["Haçlı kuşatması", /Kudüs/], ["Ampulün icadı", /1879/], ["Uçağı icat eden kardeşler", /1903/], ["İlk uçağın icadı", /1903/]]) assert.match(cagGorunumu(konu), iz, konu);
   for (const konu of ["Roma'da tatil", "Roma'da dondurma yiyen çift", "Romanya'da bir köy", "Roman okuyan kız", "İlk uçak yolculuğum", "Kayıp uçağı bulan çoban", "Ampulü değiştiren adam"]) assert.equal(cagGorunumu(konu), "", konu);
 });
+
+test("bulunan ya da açılan firavun mezarı bugünün insanlarıyla geçer, firavunun kendi filmi eski Mısır'da kalır (49. paket)", () => {
+  for (const konu of ["Firavunun mezarı açılıyor", "Firavun mezarını bulan arkeolog", "Firavunun mezarına giren hırsızlar bugün"]) assert.doesNotMatch(cagGorunumu(konu), /keten|MÖ/iu, konu);
+  for (const konu of ["Firavunun tahtı", "Firavun piramidi yaptırıyor"]) assert.notEqual(cagGorunumu(konu), "", konu);
+});

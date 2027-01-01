@@ -576,3 +576,29 @@ test("sırtta taşınan köpek, torun yanlarında yürüdü diye sahneden çıkm
   for (const k of ["The heavy weight of the dog shifts against his shoulders.", ""]) { const x = film(k); assert.match(x, /The dog lies across his shoulders, behind the neck/); assert.match(x, /Third character: the dog, a large shaggy brown sheepdog/); assert.match(x, /Second character: the granddaughter/); }
   assert.doesNotMatch(film("").replace(/a (?:close-up|waist-up)/gi, ""), /The dog lies across[^]*close-up/i);
 });
+
+test("konu üçünü birlikte söylüyorsa ilk sahnedeki üçlü kusur sayılmaz, ara sahnedeki sayılır; istek de ilk ve son sahneyi üçlü ister (1 Ocak 15:00 videosu, 49. paket)", () => {
+  const ikisi = "He kneels on the quay and holds the dog while the granddaughter leans against his shoulder, arms shaking", UCLU = "Yaşlı balıkçı, torunu ve köpeğiyle fırtınada sandalı kıyıya çeker";
+  const nerede = (konu, ...x) => (olc(paket(x), konu).nerede[IKI_YAN] || []).map((y) => y.no);
+  assert.deepEqual(nerede(UCLU, ikisi, ILK[1], ILK[2], ILK[3]), []);
+  assert.deepEqual(nerede(KONU, ikisi, ILK[1], ILK[2], ILK[3]), [1]);
+  assert.deepEqual(nerede(UCLU, ikisi, ILK[1], ikisi, ILK[3]), [3]);
+});
+
+test("fırıncının kızının babası ikinci kişidir: kız kahraman adından, baba gündelik adından tanınır (49. paket)", () => {
+  const KIZI = "A baker's daughter of ten, two braids, freckled face, wearing a yellow wool dress, white apron and brown leather shoes";
+  const kusurlu = (karakter, ilk) => olc(paket([ilk, "She stirs the dough with both hands", "She carries the tray to the window", "She sets the bread on the sill"].map((x) => (/^A man/.test(karakter) ? x.replace(/^She/, "He") : x)), { karakter, ikinci: null, ucuncu: null }), "Fırıncının kızı ilk ekmeğini pişirir").kusurlar.includes(TARIFSIZ_KISI);
+  for (const x of ["Her dad lifts the heavy tray beside her", "She waits. He lifts the heavy tray above her head", "The big man lifts the heavy tray beside her"]) assert.ok(kusurlu(KIZI, x), x);
+  for (const x of ["She lifts the heavy tray", "The girl lifts the heavy tray", "She dusts the photo of her dad"]) assert.ok(!kusurlu(KIZI, x), x);
+  assert.ok(!kusurlu("A man in his forties, tall, short brown hair, wearing a grey coat, black trousers and brown leather boots, holding his daughter's photo", "He lifts the heavy tray"));
+});
+
+test("yan kişinin tarifi birkaç sözcük uzun diye ceketi ya da bütün giysisi düşmez; giysisiz uzun tarif yine kısalır (49. paket)", () => {
+  const torun = (tarif) => olc(paket(ILK, { ikinci: { ad: "the granddaughter", tarif } })).sahneler[1].prompt.match(/Second character: the granddaughter, [^.]+\./)[0];
+  const A = "a woman in her late thirties with a black ponytail and a wind-burned face, wearing a yellow rescue jacket, black trousers and grey climbing boots";
+  assert.equal(torun(A), `Second character: the granddaughter, ${A}.`);
+  const B = "a girl of seven with two long black braids, a round freckled face, pale green eyes and a bandage around her left hand, wearing a white cotton shirt and brown wool trousers";
+  assert.match(torun(B), /wearing a white cotton shirt and brown wool trousers\.$/);
+  const C = "a girl of seven with two long black braids, a round freckled face with a small nose, an upright posture with calm hands, a gentle voice, a quiet way of walking and a shy smile";
+  assert.ok(torun(C).split(/\s+/).length < 30, torun(C));
+});
