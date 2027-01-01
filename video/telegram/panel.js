@@ -189,6 +189,7 @@ export async function gecmiseYaz(o, is, body) {
   const metin = String(body.message || "");
   const [, dk, usd] = metin.match(/(\d+) dk sürdü • ~\$([\d.]+)/) || [];
   const videoId = body.yayin?.videoId || (metin.match(/(?:youtu\.be\/|shorts\/|[?&]v=)([\w-]{11})/) || [])[1] || "";
+  const neden = (metin.match(/^Neden: (.+)$/m) || [])[1];
   const kayit = {
     id: String(body.id),
     baslik: is?.baslik || body.yayin?.baslik || kisa(metin.split("\n")[0].replace(/^.*?:\s*/, ""), 90),
@@ -205,6 +206,7 @@ export async function gecmiseYaz(o, is, body) {
     ...(is?.dizi ? { dizi: { id: is.dizi.id, bolum: is.dizi.bolum } } : {}),
     ...(is?.yeniden ? { yeniden: is.yeniden, ...(is.yayin_ani ? {} : { takvim_disi: true }) } : {}), // çizmeden düzeltildi (cizmeden.js): Mert saat vermediyse herkese kendisi açar
     ...(body.kapi ? { kapi: true, takvim_disi: true, kusur: body.kusur.slice(0, 12) } : {}), // kusurlu, Mert'in kararını bekliyor (kalite_kapisi.js)
+    ...(body.tekrar && neden ? { neden: kisa(neden, 160) } : {}), // asistan "niye yüklenemedi" sorusuna bununla yanıt verir
   };
   if (is) {
     const { yeniden, ...yedek } = is; // yeniden üretilirse baştan çizilsin
