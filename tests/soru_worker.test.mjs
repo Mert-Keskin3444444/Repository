@@ -212,3 +212,22 @@ test("kaç ayda, nedir ve içinde ne var soruları da cevabını alır; Ay'da il
   for (const [konu, desen] of [["mars'a kaç ayda gidilir", /yedi ay/], ["marsa gitmek kaç ay sürer", /yedi ay/], ["aya kaç günde gidilir", /üç gün/], ["ninja nedir", /tiyatrodan/], ["büyük piramidin içinde ne var", /duvarları süssüzdür/], ["ayda nasıl yürünür", /altıda bire/]]) assert.match(soruBilgisi(konu)?.cevap || "", desen, konu);
   assert.doesNotMatch(soruBilgisi("ay'da yürüyen ilk insan kim")?.cevap || "", /altıda/);
 });
+
+test("Türkiye, tarih ve beden soruları cevabını alır; kaybolan şeyi soran konu hikâye kalır (55. paket)", () => {
+  for (const [konu, desen] of [
+    ["uyurken neden konuşuruz", /anlamsızdır/], ["damarlar neden mavi görünür", /damarda da kırmızıdır/], ["ses kaydında sesimiz neden farklı", /kafatası kemiğinden/], ["neden sivilce çıkar", /gözeneği tıkar/], ["zehirli mantar nasıl anlaşılır", /Yalnız uzman/],
+    ["şimşek neden zikzak", /yön değiştirir/], ["güneş ne zaman sönecek", /beş milyar yıl/], ["arılar neden ölür sokunca", /çengellidir/], ["telefon neden ısınır", /ısıya döner/], ["tuz nerden gelir", /buharlaşan/], ["sfenksin burnu nerde", /Napolyon/],
+    ["yara neden kaşınır", /onarım hücreleri/], ["gözyaşı neden tuzlu", /kandan süzülür/], ["hezarfen uçtu mu", /yalnız Evliya/], ["nasreddin hoca gerçekten yaşadı mı", /Akşehir/], ["truva atı gerçek mi", /kanıt yok/], ["mısırlılar kediye neden tapardı", /Bastet/],
+    ["gladyatörler ölümüne mi dövüşürdü", /hakemi vardı/], ["vikingler amerikayı keşfetti mi", /Newfoundland/], ["kolomb amerikayı ilk mi buldu", /milyonlarca insan/], ["orta çağda insanlar yıkanmaz mıydı", /hamamları/], ["osmanlıda kahve neden yasaktı", /1633/],
+    ["korsanların hazinesi var mıydı", /paylaşıp/], ["moai heykelleri nasıl taşındı", /yürütülebildiğini/], ["göbeklitepe ne zaman yapıldı", /on bir bin beş yüz/], ["efes neden terk edildi", /limanını doldurdu/], ["kapadokya peri bacaları nasıl oluştu", /sert şapka/],
+    ["pamukkale neden beyaz", /kireç/], ["van gölü canavarı gerçek mi", /kanıt bulunmadı/], ["van kedisinin gözleri neden farklı", /kehribar/], ["kangal köpeği kurtla savaşır mı", /göze almadan/], ["ağrı dağında gemi var mı", /doğrulanmadı/], ["istanbul boğazı nasıl oluştu", /ırmak vadisiydi/],
+    ["kız kulesi neden yapıldı", /denetlemek/], ["ayasofya kaç yaşında", /537/], ["topkapı sarayında kaç kişi yaşardı", /dört bine/], ["nazar boncuğu neden mavi", /geri çevirsin/], ["en büyük dinozor", /titanozor/], ["area 51 de ne var", /gizli uçak/],
+  ]) { const c = soruBilgisi(konu)?.cevap || ""; assert.match(c, desen, konu); assert.ok(c.length <= 240, konu); }
+  for (const konu of ["köpeğim nerde", "annem nerde", "adamın burnu nerde", "telefon neden çalıyo", "uykusunda konuşan kız kime kızıyo", "sarayda kaç kişi var", "dağda ne var", "zehirli mantar yiyen adam", "kız kulesinde yaşayan kız kim"]) assert.equal(soruBilgisi(konu)?.cevap || "", "", konu);
+});
+
+test("alışveriş, yol ve ücret sorusu oluşum cevabı almaz; aynı sözün bilgi sorusu cevabını korur (55. paket denetimi)", () => {
+  for (const k of ["altın fiyatı nereden bakılır", "altın nereden alınır", "altınım nerede", "tuz nerede satılır", "tuz nereden alınır", "topkapı sarayı giriş ne kadar", "kapadokya nasıl gidilir", "pamukkaleye nasıl gidilir", "nazar boncuğu nereden alınır", "ayasofya kaçta açılır", "ayasofya ne zaman kapanıyor", "kız kulesi giriş ücreti"]) assert.ok(!soruBilgisi(k)?.cevap, `${k} => ${soruBilgisi(k)?.cevap}`);
+  for (const [k, iz] of [["altın nereden gelir", /ölü yıldızlar/], ["altın nasıl oluşur", /ölü yıldızlar/], ["tuz nereden gelir", /sığ havuzda/], ["tuz nasıl elde edilir", /sığ havuzlara/], ["ayasofya ne zaman cami oldu", /1453'te/], ["ayasofya neden müze oldu", /1934'teki/], ["ayasofya kaç yaşında", /537'de/], ["topkapı sarayını kim yaptırdı", /Fatih Sultan Mehmet/], ["topkapı sarayında kaç kişi yaşardı", /dört bine yakın/],
+    ["kapadokya nasıl oluştu", /Yanardağ külü/], ["pamukkale neden beyaz", /kireç/], ["nazar boncuğu neden mavi", /mavi gözün/], ["telefonum sıcak ne yapayım", /Kılıfı çıkarıp/], ["mozart kaç yaşında öldü", /otuz beş yaşındayken/], ["mozart kaç yaşında beste yaptı", /beş yaşında besteledi/], ["mars'a kaç ayda gidilir", /yedi ay/]]) assert.match(soruBilgisi(k)?.cevap || "", iz, k);
+});

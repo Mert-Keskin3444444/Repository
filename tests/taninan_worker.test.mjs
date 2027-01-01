@@ -295,7 +295,7 @@ test("Türk tarihi ve uzak ülke konuları kendi çağında geçer; bugünün s�
 
 test("Osmanlı, kale ve köle konuları kendi çağında; bugünkü savaş, turist ve benzetme geçmişe çekilmez (54. paket)", () => {
   for (const [konu, desen] of [
-    ["Osmanlı okçusu", /1700'lerin Osmanlı/], ["17. yüzyıl Osmanlı meyhanesinde hamal", /1700'lerin Osmanlı/], ["Saray yolunda koşan Osmanlı haberci çocuk", /1700'lerin Osmanlı/], ["surların önünde nöbet tutan asker", /ortaçağ: yüksek taş surlu/],
+    ["Osmanlı okçusu", /1700'lerin Osmanlı/], ["17. yüzyıl Osmanlı meyhanesinde hamal", /1700'lerin Osmanlı/], ["Saray yolunda koşan Osmanlı haberci çocuk", /1700'lerin Osmanlı/], ["osmanlı postacısı", /1700'lerin Osmanlı/], ["piramit işçisinin oğlu", /eski Mısır/], ["surların önünde nöbet tutan asker", /ortaçağ: yüksek taş surlu/],
     ["kalede nöbet tutan asker", /ortaçağ/], ["Kılıcını bileyen asker", /ortaçağ/], ["Kaleden kaçan esir", /ortaçağ/], ["celladın son günü", /ortaçağ/], ["Zincirleri kıran köle", /yara ve kırbaç gösterilmez/],
     ["istanbul'a gelen ilk tren", /1880'lerin/], ["çin seddi'nde nöbet tutan asker", /15\. yüzyıl Çin'i/], ["siperde mektup yazan asker", /1915/],
   ]) assert.match(cagGorunumu(konu), desen, konu);
@@ -305,4 +305,17 @@ test("Osmanlı, kale ve köle konuları kendi çağında; bugünkü savaş, turi
   ]) assert.equal(cagGorunumu(konu), "", konu);
   for (const konu of ["ay'da yürüyen ilk insan kim", "ayda yürüyen ilk insan", "aya ilk giden insan"]) assert.equal(olayKonusu(konu), "Ay'a ilk ayak basan insan", konu);
   assert.equal(olayKonusu("ayda yürüyen adam"), "");
+});
+
+test("ortaçağ kralının kolunda saat olmaz; bir saat sonra, kum saati ve sonraki çağlar serbesttir (294. deneme)", () => {
+  const K = "kral kılık değiştirip halkın arasına giriyo";
+  for (const m of ["Bir asker kralın bileğindeki saati fark eder.", "Ceketin altından parlayan altın saat görünür.", "Kral kol saatini çıkarır.", "Cebinden köstekli saatini çıkarır."]) assert.match(cagDisiSoz(K, [m]), /saat/, m);
+  for (const m of ["Kral bir saat bekler.", "Masadaki kum saati akar.", "Kralın bileğinde altın bilezik parlar, bir saat sonra döner.", "Kolundaki ağrı bir saatte geçer.", "Kolunu saatlerce tutar."]) assert.equal(cagDisiSoz(K, [m]), "", m);
+  assert.equal(cagDisiSoz("1950'lerde terzi", ["Bileğindeki saate bakar"]), ""); assert.equal(cagDisiSoz("sultanın kızı", ["Cebinden altın saatini çıkarır"]), "");
+  const q = cagaUygun({ karakter: "A young king in a patched coat", dunya: "", sahneler: [{ prompt: "A gold watch gleams. He hides the wristwatch." }] }, K);
+  assert.equal(q.sahneler[0].prompt, "A gold bracelet gleams. He hides the bracelet.");
+});
+
+test("Efeler ilçesi bugünün yeridir, dağdaki efe kendi çağındadır (55. paket denetimi)", () => {
+  assert.doesNotMatch(cagGorunumu("efeler ilçesinde pazar") || "", /Ege dağları/); assert.match(cagGorunumu("efeler dağdan iniyor") || "", /1900'lerin Ege dağları/);
 });
