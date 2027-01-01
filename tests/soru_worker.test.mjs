@@ -261,3 +261,15 @@ test("tarih, beden, hayvan ve uzay soruları cevabını bulur; benzer sözlü ba
   for (const k of ["virüs bulaşan bilgisayar nasıl temizlenir", "kalbi duran adam", "aslan ile kaplan dost oluyo", "ikiz kardeşini bulan kız", "ilk filmini çeken genç", "ilk bilgisayarım", "bitcoin nasıl alınır", "para nasıl basılır", "bermudada kaybolan uçak", "acı haber nedir"]) assert.ok(!soruBilgisi(k)?.cevap, k);
   assert.doesNotMatch(soruBilgisi("ilaç neden acı")?.cevap || "", /Biber/);
 });
+
+test("58. paket: altmış birincilik ve yirmi altı merak sorusu cevabını bulur; hikâye olan birincilik soru sayılmaz", () => {
+  for (const [konu, soz] of [["en kalabalık şehir", /Cakarta/], ["en kalabalık ülke", /Hindistan/], ["en derin göl", /Baykal/], ["en uzun insan", /Wadlow/], ["dünyanın en zengin insanı kim", /Mansa Musa/], ["en kısa savaş", /1896/], ["en eski şehir", /Eriha/], ["en küçük gezegen", /Merkür/], ["en küçük hayvan", /yarasa/],
+    ["en yüksek köprü", /625/], ["en zor dil", /Tek bir birinci yoktur/], ["dünyanın çekirdeğinde ne var", /demir top/], ["dünya dönmeyi durdurursa ne olur", /rüzgâr/], ["insanlar yok olursa ne olur", /ağaçlar/], ["yılanlar duyar mı", /çenesini yere/], ["plüton neden gezegen değil", /2006/], ["mona lisanın kaşı neden yok", /fırça izleri/],
+    ["tuvalet kağıdından önce ne kullanılırdı", /sünger/], ["cam neyden yapılır", /kumdan/], ["şubat neden 28 gün", /Roma/]]) assert.match(soruBilgisi(konu)?.cevap || "", soz, konu);
+  // geçmişte kalan birincinin filmi o günde geçer
+  for (const konu of ["en zengin insan", "en kısa savaş", "en uzun insan"]) assert.equal(soruBilgisi(konu).bulus, true, konu);
+  assert.equal(soruBilgisi("en parlak yıldız").bulus, undefined);
+  for (const konu of ["en hızlı araba yarışı", "en güçlü insanın hikayesi", "en zengin adamın oğlu", "dünyanın en yalnız balinası", "dünyanın en yalnız ağacı", "en uzun yolculuk", "en büyük aşk", "en yakın arkadaş", "en derin sır", "sınıfın en uzun çocuğu", "en pahalı tabloyu çalan hırsız", "insanlar yok oldu", "plüton gezegeninde yaşayan çocuk", "sivrisinek beni ısırdı", "savaş", "bölge müdürü 51 yaşında"])
+    assert.equal(soruBilgisi(konu)?.cevap || "", "", konu);
+  for (const [, cevap, goster] of soruSatirlari()) { assert.ok(cevap.length <= 240, cevap); assert.ok(goster.length <= 260, goster); assert.doesNotMatch(cevap + goster, /"/); }
+});
