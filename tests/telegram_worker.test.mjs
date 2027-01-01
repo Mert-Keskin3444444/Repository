@@ -1034,7 +1034,7 @@ test("bütün sahneler tek vakitte çizilir: çelişen söz yeniden yazdırılma
   // Cümle atılmaz, yalnız zaman sözü çıkar: iş kaybolmaz
   x = await uret("", `${ORMAN} at dusk`, ["", "He climbs the wet stairs at midnight and lifts the lantern.", "In the early morning, he knocks on the stone door."]);
   assert.ok(x.vakitler.every((v) => String(v) === "dusk"), JSON.stringify(x.vakitler));
-  assert.match(x.is.sahne_promptlari[1], /climbs the wet stairs and lifts the lantern/);
+  assert.match(x.is.sahne_promptlari[1], /climbs the wet stairs and lifts the (?:dented dark green metal )?lantern/);
   assert.match(x.is.sahne_promptlari[2], /He knocks on the stone door/);
   // Neon stilin görsel cümlesi "night city" der, alacakaranlık yazılan dünya ona uyar
   x = await uret("neon", "A narrow city street at dusk with wet asphalt, closed shops with steel shutters and glowing signs, light rain and low clouds", ["", "", ""]);

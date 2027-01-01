@@ -3192,7 +3192,7 @@ const AMAC_ACIK = K.u`\p{L}(?:m[ae]k|m[ae]s[ıi])\s+(?:için|zorunda|istiyor|ist
 const AMAC_SOZU = K.u`(?<!\p{L})(?:iste(?:r|di)|istiyor|gerek|ulaş|yetiş|uğraş|çalış|koru|ara(?:r|dı)|arıyor|bekliyor|özl|söz ver|için|uğruna)`, AMACI_SORAN = K.u`(?<!\p{L})(?:neyi|kimi|neden|niçin|niye|ne ara\p{L}*|bir şey(?:ler)?(?:i|e)?|sanki)(?!\p{L})`;
 const amacSoyler = (x) => ((y) => AMAC_ACIK.test(y) || (AMAC_SOZU.test(y) && !AMACI_SORAN.test(y)))(x.toLocaleLowerCase("tr"));
 const HER_VIDEO_SORUSU = "her videoya uyan soru (\"Peki, neden bu kadar uğraşıyor?\" değil, kahramanın ne istediğini söyleyen soru: \"Kardeşi donmadan bu kapı açılır mı?\")";
-const BOS_NEDEN = K.u`(?<!\p{L})(?:neden|niçin|niye|sebebi\s+ne\p{L}*|amacı\s+ne\p{L}*)(?!\p{L})`, BOS_OVGU = K.u`(?<!\p{L})(?:bu\s+kadar|böyle(?:sine)?|(?:büyük\s+bir\s+)?(?:titizlik|özen|telaş|hırs|kararlılık)l[ae]|canı\s+pahasına|risk\p{L}*)(?!\p{L})`;
+const BOS_NEDEN = K.u`(?<!\p{L})(?:neden|niçin|niye|sebebi\s+ne\p{L}*|amacı\s+ne\p{L}*)(?!\p{L})`, BOS_OVGU = K.u`(?<!\p{L})(?:bu\s+kadar|böylesine|(?:büyük\s+bir\s+)?(?:titizlik|özen|telaş|hırs|kararlılık)l[ae]|canı\s+pahasına|risk\p{L}*)(?!\p{L})`;
 const herVideoSorusu = (x) => ((y) => /\?/.test(y) && BOS_NEDEN.test(y) && BOS_OVGU.test(y) && !AMAC_ACIK.test(y))(x.toLocaleLowerCase("tr"));
 // "Suyun bulanması merdiveni gizler, ama asıl tehlike dibe iner." (1 Ocak 21:00): tehlike inmez, merdiven sulanmaz.
 const ANLAMSIZ_IS = "anlamı olmayan iş (tehlike dibe inmez, merdiven sulanmaz; sahnede kimin ne yaptığını söyle)";
@@ -4538,21 +4538,21 @@ function hikayeIstegi(konu, stil, ayar, gecmis = [], ders = "") {
       ? "1. sahne eylemin ortasında, en çarpıcı görüntüyle açılsın, ipucu orada görünsün. Her olay öncekinin SONUCUYLA başlasın ve durumu değiştirsin; aynı hareket iki kez olmasın; kırılan, yanan, dökülen eşya sonra kullanılmasın. Dönüş sondan bir önceki, final son sahnede; finalin andığı kişi görünür; son görüntü ilkini başka gözle hatırlatsın. "
       : "") +
     (emir ? (emir.kisiler.length ? EMIR_KISI_YER : EMIR_KISISIZ) : gercek ? GERCEK_KISI_YER : `${uc ? 'Kahraman ve konudaki öteki iki kişi ya da hayvan, başkası yok; kahraman her olaydadır, öteki ikisinin HER BİRİ en az bir olayda iş yapar ama son olaydan önce aynı olayda birlikte geçmezler (KÖTÜ: "torununu ve köpeğini sandala çeker"; İYİ: bir olayda "köpeğini sudan çıkarır", sonrakinde "torununu sandala çeker"); üçü yalnız SON olayda buluşabilir (yan yana oturur, el ele yürür)' : "Kahraman ve en çok bir kişi daha"}; en çok iki mekân; vakit, hava ve kıyafet değişmez`) + "; okunacak yazı, rakam veya ekran yok.\n" +
-    `- seslendirme: çekimli fiille biten, tamamlanmış tek Türkçe cümle. Kısası sahneyi sessiz bırakır, uzunu sığmaz: ${
+    `- seslendirme: çekimli fiille biten, tamamlanmış tek Türkçe cümle. Kısası sessiz kalır, uzunu sığmaz: ${
       ton ? sozSiniri(ton, n) : `cümle başına ${kacKelime(SES_HARF_OTO)}; macera ve sinematik seste ${kacKelime(SES_HARF.sinematik)}, masalda ${kacKelime(SES_HARF.masal)}${n > 1 ? "; ilk ve son cümle bir kelime daha kısa" : ""}. 5-6 kelimelik söz yazma.`
     } ` +
     "Görüntü zaten gösteriyor: söz görüneni TEKRARLAMAZ, görünmeyeni söyler (bedel, kalan süre, sır, yanılgı, karar). KÖTÜ: \"Kartal çocuğu yakalayıp kayanın üstüne bıraktı.\" İYİ: \"Köy yıllardır o pençelerden korkuyordu, şimdi çocuk tam altındaydı.\" " +
     (n > 1
       ? "Her söz kendi basamağındaki yeni bilgiyi söyler; sözler art arda okununca, görüntüsüz de anlaşılan tek bir hikâye olur, hepsi aynı anlatıcının ağzından ve aynı zaman kipinde. İlk söz, acilis_adaylari içinden en şaşırtanın harfi harfine aynısıdır. Ortadakiler öncekine \"ama\" ya da \"bu yüzden\" diye bağlanır, umudu bir artırır bir yıkar, cevabı vermez. Son cümle finali düz bir haber gibi söyleyen, ipucunu açıklayan SOMUT sürprizdir; işi yapan kahramandır (eşya kimseyi taşımaz, kurtarmaz) ve o iş son olayda görünür; \"Aslında\" ya da \"Meğer\" ile başlamaz; ders, özet ve \"umut doğdu\", \"efsane oldu\" gibi soyut kapanış yok. " +
         (DIZI_BOLUMU.test(konu) ? "Bu bir dizi bölümü olduğu için finali sondan ikinci söz söyler, son söz sonraki bölüme tek somut merak bırakır. " : "") +
-        "Kalıplar farklı olsun; ortada bir cümle, kahramanın ne istediğini ya da neyi kaybedeceğini de söyleyen gerçek bir soru (İYİ: \"Kardeşi donmadan bu kapı açılır mı?\" KÖTÜ: \"Peki, neden bu kadar uğraşıyor?\"; karede olanı sormaz), en az biri ünlem olsun. Virgülden sonra tek başına sıfat veya zarf ekleme (YANLIŞ: \"Baykuş bir ayna bulur, eski.\").\n"
+        "Kalıplar farklı olsun; ortadaki söz kahramanın ne istediğini de söyleyen bir soru (\"Kardeşi donmadan kapı açılır mı?\"; \"Peki, neden uğraşıyor?\" değil), en az biri ünlem olsun. Virgülden sonra tek başına sıfat veya zarf ekleme (YANLIŞ: \"Baykuş bir ayna bulur, eski.\").\n"
       : "Tek cümle amacı ve engeli duyursun, merak uyandırsın.\n")) +
-    '"baslik_adaylari": üç ayrı açıdan (soru, karşıtlık, şaşırtan ayrıntı) üç kısa Türkçe başlık.\n' +
-    '"baslik": adayların en güçlüsü; 30-60 karakter, en önemli sözcük başta, tamamlanmış ve doğal Türkçe; videodaki kişi ya da eşyayla tuhaf olanı söyler, işi düz anlatmaz ("... örüyor"), sonucu söylemez; hashtag, tamamı büyük harf, videoda olmayan vaat ve boş övgü (gizemli, inanılmaz, sırrı, büyük) yok.\n' +
+    '"baslik_adaylari": üç ayrı açıdan (soru, karşıtlık, şaşırtan ayrıntı) üç kısa başlık.\n' +
+    '"baslik": adayların en güçlüsü; 30-60 karakter, en önemli sözcük başta, doğal Türkçe; videodaki kişi ya da eşyayla tuhaf olanı söyler, işi düz anlatmaz ("... örüyor"), sonucu söylemez; hashtag, tamamı büyük harf, videoda olmayan vaat ve boş övgü (gizemli, inanılmaz, sırrı, büyük) yok.\n' +
     '"kapak": kapağa yazılacak 2-4 kelime (en çok 28 harf); videodaki nesneyle soru ya da uyarı ("İPE DOKUNMA!"), sonu ele vermesin; "sır", "gizem" yok.\n' +
-    '"aciklama": 2-3 tam cümlelik Türkçe açıklama; ilk cümle merak ettirir ve aranacak sözcüğü içerir, yalnız son cümle izleyicinin kendinden cevap vereceği belirli bir sorudur; sonu ele verme; hashtag yok.\n' +
-    '"hashtagler": 5 hashtag (dizi): 2 geniş kitleli, 3 konuya özel.\n' +
-    '"ilk_yorum": kanalın sabit yorumu: bu videodaki bir eşyayı ya da anı soran 1-2 samimi cümle; "Bazen en ...", "siz olsanız", "abone olun" yok.'
+    '"aciklama": 2-3 tam cümle; ilk cümle merak ettirir ve aranacak sözcüğü içerir, yalnız son cümle izleyicinin kendinden cevap vereceği belirli bir sorudur; sonu ele verme; hashtag yok.\n' +
+    '"hashtagler": 5 hashtag (dizi): 2 genel, 3 konuya özel.\n' +
+    '"ilk_yorum": sabit yorum; bu videodaki bir eşyayı ya da anı soran 1-2 samimi cümle; "Bazen en ...", "siz olsanız", "abone olun" yok.'
   );
 }
 
