@@ -19,7 +19,7 @@ const podDeseni = (hal, arada = "") => new RegExp(String.raw`(?:${PODLAR}|^makin
 const ACIK_HAL = String.raw`a[cç][ıi]k|a[cç][ıi]ld[ıi]|[cç]al[ıi][sş][ıi]yo\p{L}*?|duruyo\p{L}*?`;
 const POD_ACIK = podDeseni(ACIK_HAL), POD_KAPALI = podDeseni("kapal[ıi]|kapand[ıi]|kapanm[ıi][sş]|kapat[ıi]ld[ıi]|kapatt[ıi]n|durdu", String.raw`(?:(?:${ACIK_HAL})${SORU_EKI}\s+(?:yoksa\s+)?)?`);
 const PARA_YIYOR = new RegExp(String.raw`(?<!\p{L})para\s+(?:yiyo|gidiyo|yaz[ıi]yo|harc[ıi]yo)\p{L}*?${SORU_EKI}`, "u");
-const SIRA_SORU = new RegExp(String.raw`(?<!\p{L})(?:s[ıi]rada|kuyrukta)\s+(?:(?:ne(?:ler)?|hangi\p{L}*)\s*(?:\p{L}+\s+)?(?:var|bekliyo\p{L}*|kald[ıi])(?!\p{L})|(?:bi[r]?\s*)?[sş]ey\s+(?:\p{L}+\s+)?var${SORU_EKI})|(?<!\p{L})kuyruk\s+bo[sş]${SORU_EKI}`, "u");
+const SIRA_SORU = new RegExp(String.raw`(?<!\p{L})(?:s[ıi]rada|kuyrukta)\s+(?:(?:ne(?:ler)?|hangi\p{L}*)\s*(?:\p{L}+\s+)?(?:var|bekliyo\p{L}*|kald[ıi])(?!\p{L})|ka[cç]\s+(?:tane\s+)?(?:(?:i[sş]|video)\s+)?(?:var|bekliyo\p{L}*|kald[ıi])(?!\p{L})|(?:bi[r]?\s*)?[sş]ey\s+(?:\p{L}+\s+)?var${SORU_EKI})|(?<!\p{L})kuyruk\s+bo[sş]${SORU_EKI}`, "u");
 const podSorusu = (x) => POD_ACIK.test(x) || POD_KAPALI.test(x) || PARA_YIYOR.test(x);
 // "Bi video yüklenememiş niye": küçük model nedeni "internet bağlantın" diye uyduruyordu. Fotoğraf, ses ve öteki hesapların yüklemesi bu soru değildir.
 const YUKLEME = /(?<!\p{L})y[uü]kle(?:(?:ne?|ye)?me(?:mi[sş]|d[iı]|z)|(?:ne?|ye)?m[iı]yo)\p{L}*/u, NIYE = /(?<!\p{L})(?:ni[yç]e|neden|ni[cç]in|sebe[pb]\p{L}*|ne oldu|noldu)(?!\p{L})/u;

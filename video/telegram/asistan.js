@@ -1241,11 +1241,14 @@ async function kisaYol(o, metin, gecmis) {
   if (x.length < 100 && /(?:yanlış|kötü|bozuk|garip)\s+(?:oku|söylü|telaffuz)|okunuş|telaffuz|söyleniş/.test(x) && /(?:ner[e]?den?|nasıl)\s+(?:düzel|değiş|ayarla|öğret)/.test(x)) return "/telaffuz";
   if (x.length > 120 || /video|sahne|hik[aâ]ye/.test(x)) return "";
   if (IZIN_TAKILDI.test(x) && (await bekleyenIzin(o.env))) return "/youtube_bagla durum";
-  if (/(?<!\p{L})yede[kğ]/u.test(x) && !/(?<!\p{L})geri/u.test(x) && /(?<!\p{L})(?:al|ver|indir|gönder|çıkar)(?!an|[ıi]p|d[ıi]|m[ıi]ş)/u.test(x)) return "/yedek al";
+  if (/(?<!\p{L})yede[kğ](?!\s(?:bir?\s)?(?:plan|parça|fikir|konu|senaryo|son|sahne))/u.test(x) && !/(?<!\p{L})geri/u.test(x) && /(?<!\p{L})(?:al|ver|indir|gönder|çıkar)(?!an|[ıi]p|d[ıi]|m[ıi]ş|[ıi]yo)/u.test(x)) return "/yedek al";
   if (/para kazan(?!an)/.test(x) && /ne zaman|ne kadar|kaç|kald[ıi]|başla/.test(x)) return "/kazanc";
   if (x.length > 60) return "";
   const [platform] = x.match(PLATFORM) || [];
-  if (platform === "youtube" && /bağl(?:[ıi]|and[ıi]|anm[ıi]ş)\s?m[ıi]/.test(x)) return "/youtube_bagla durum";
+  // "Bağlantısı koptu mu" durumu sorar: bağlama ekranı, bağlı hesabı yeniden bağlatıyordu.
+  if (platform === "youtube" && (/bağl(?:[ıi]|and[ıi]|anm[ıi]ş)\s?m[ıi]/.test(x) || gunSorusu(metin) === "baglanti")) return "/youtube_bagla durum";
+  // "Instagram'a gitti mi" videoyu sorar: araya yalnız hesap, bağlantı, oturum ya da anahtar girebilir.
+  if (platform && /(?:tiktok|instagram|buffer|groq|runpod|github)(?: [iıu]n)?(?: (?:bağlant[ıi]|hesa[bp]|oturum|anahtar)\p{L}*)?(?: h[aâ]l[aâ])? (?:kop(?:tu|muş|uk)|gitti|kapand[ıi]|duruyor?)\s?m[ıiu](?!\p{L})/u.test(x)) return /groq|runpod|github/.test(platform) ? "/sistem" : "/sosyal";
   if (platform && /bağla(?!nan|nd|nm|ma[mdz]|nt[ıi] (?:koy|ekle|at|yaz))|anahtar(?! kelime)|oturum(?:u)? aç/.test(x)) return BAGLANTI[platform];
   const oldu = OLDU_MU.test(x);
   if (!oldu && !BAGLA_SOZU.test(x)) return "";
@@ -1360,15 +1363,15 @@ export async function asistanYanitla(o, yazi) {
   const izleyen = env.YETKI || VIDEO_EMRI.test(metin) ? null : izleyiciSorusu(metin), gunluk = env.YETKI || izleyen ? "" : gunSorusu(metin);
   const ogrendi = await dersOku(o).catch(() => ({ dersler: [] })), tur_ = turleri(metin), bildigi = env.YETKI || izleyen || gunluk || (VIDEO_EMRI.test(metin) && !tur_.cok) ? [] : bilgileri(metin, ogrendi.bilgiler), acEmri = /(?<!\p{L})(?:aç(?![ıi][klş])|göster|getir|gör[eü])/iu.test(metin), ekranAcar = (deger) => acEmri || benzerSozler(metin).some((x) => x.puan > 0.6 && typeof x.karsilik !== "string" && x.karsilik.some((y) => !deger || (y.is === "ekran" && y.deger === deger)));
   const hesapV = { bakiye: d.h?.bakiye || 0, ...((tur_.hesap || tur_.durum || gunluk) && (await hesapVerisi(o, d))) }, kayitta = [...(tur_.durum && !env.YETKI ? durumlar(metin, hesapV) : []), ...(izleyen ? await izleyiciler(o, izleyen) : [])];
-  if (gunluk && gunluk !== "onay") kayitta.splice(0, Infinity, ...(await gunCevabi(o, gunluk, metin, hesapV)));
+  if (gunluk && !["onay", "baglanti"].includes(gunluk)) kayitta.splice(0, Infinity, ...(await gunCevabi(o, gunluk, metin, hesapV)));
   const cikan = [...kayitta, ...(tur_.hesap && !gunluk && !env.YETKI ? hesaplar(metin, hesapV) : [])];
   // "Pod kapandı mı" söz defterinde pod ekranına da benziyor; sorduğunun yanıtı tek cümledir, ekran ancak "aç, göster" derse açılır.
   const yalnizSoru = !(tur_.durum === "pod" || izleyen ? acEmri : ekranAcar()) && !["kosul", "cok", "kod", "oneri", "itiraz", "kanal"].some((t) => tur_[t] && !(t === "kanal" && izleyen && !izleyen.fikir));
   // "Bugün kaç video yapabiliriz" paranın hesabıdır, günlük sınır bilgisi değil; "günde kaç video yüklemeliyim" bilgidir.
-  const sayilacak = tur_.hesap && (/\d/.test(metin) || (/ka[cç]\s+(?:tane\s+)?video\s+(?:daha\s+)?(?:yapabil|yapar[ıi]z|[cç][ıi]kar(?:t?abil|[ıi]r[ıi]z)?|[uü]retebil|[uü]retir[iı]z)/iu.test(metin) && !/g[uü]nde(?!\p{L})/iu.test(metin)));
+  const sayilacak = tur_.hesap && (/\d/.test(metin) || /ka[cç]\s+dakika(?:da|ya)?\s+(?:bit|s[uü]r|haz[ıi]r|[cç][ıi]k|ol)/iu.test(metin) || (/ka[cç]\s+(?:tane\s+)?video\s+(?:daha\s+)?(?:yapabil|yapar[ıi]z|[cç][ıi]kar(?:t?abil|[ıi]r[ıi]z)?|[uü]retebil|[uü]retir[iı]z)/iu.test(metin) && !/g[uü]nde(?!\p{L})/iu.test(metin)));
   const yalnizBilgi = bildigi.length > 0 && yalnizSoru && !sayilacak;
   const yalnizHesap = !yalnizBilgi && cikan.length > 0 && yalnizSoru && !VIDEO_EMRI.test(metin) && (Boolean(izleyen) || hesapSorusuMu(metin));
-  const hazirYanit = gunluk ? kayitta.length > 0 : kayitta.length > 0 && yalnizHesap && metin.split(/\s+/).length <= 9; // kısa durum sorusunun yanıtı koddadır, yapay zekâya sorulmaz
+  const hazirYanit = gunluk && gunluk !== "baglanti" ? kayitta.length > 0 : kayitta.length > 0 && yalnizHesap && metin.split(/\s+/).length <= 9; // kısa durum sorusunun yanıtı koddadır, yapay zekâya sorulmaz
   const sohbetMi = (tur_.duygu || tur_.kanal) && !ekranAcar();
   const bilgi = bildigi.length && !yalnizBilgi ? bilgiMetni(metin, tur_.cok, ogrendi.bilgiler) : "";
   const ekler = env.YETKI ? [] : [yalnizHesap ? "" : yolMetni(tur_, metin, { ...hesapV, kanal: tur_.kanal ? [await kanalVerisi(o), ...(izleyen ? kayitta : [])].filter(Boolean).join("\n") : "" }), bilgi, await onundekiMetni(env, d, env.YANITLANAN || kisaYanit(metin, gecmis)).catch(() => ""), dersMetni({ dersler: ogrendi.dersler.filter((x) => !x.kendi || !celisir(x)) }, metin), await defterMetni(env, metin).catch(() => ""), bildigi.length && !tur_.cok ? "" : sozMetni(metin)].filter(Boolean); // bilgi sorusunda iş örnekleri küçük modeli işe itiyor
