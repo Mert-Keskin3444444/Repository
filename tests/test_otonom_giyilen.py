@@ -104,6 +104,15 @@ def test_anildigi_sahnede_yazilmaz_ama_ustunde_kalir(anar):
     assert yazilan("He puts on the straw hat.", anar, "He waves.", kim=DALGIC, dunya=DENIZ) == ["", "", "The diver wears the straw hat."]
 
 
+@pytest.mark.parametrize("isi, sonra", [
+    ("She picks up the glossy red motorcycle helmet. She puts it on.", True), ("She lifts the glossy red motorcycle helmet. She takes a breath and puts it on.", True),     # giyme ikinci cümlede
+    ("She puts on the glossy red motorcycle helmet. She takes it off at the door.", False), ("She puts on the glossy red motorcycle helmet. The wind takes it.", False),
+    ("She puts on the glossy red motorcycle helmet. She picks up a parcel. She sets it on the seat.", True),                                                             # "it" pakettir
+    ("She puts on the glossy red motorcycle helmet. She takes it slow.", True), ("She puts on the glossy red motorcycle helmet. She adjusts the helmet.", True)])
+def test_onceki_cumlede_anilan_giysi(isi, sonra):
+    assert ("helmet" in yazilan(isi, "She rides past the glass towers.")[1]) is sonra
+
+
 def test_baskasina_giydirilen_onundur():
     isler = ("He puts on the straw hat.", "He puts the straw hat on the boy.", "He looks at the boy and the boy laughs.", "He waves.")
     assert yazilan(*isler, kim=DALGIC, dunya=DENIZ, yan=COCUGU) == ["", "", "The boy wears the straw hat.", ""]
