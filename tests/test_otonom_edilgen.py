@@ -9,7 +9,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "video"))
 
 import otonom_kareler as k  # noqa: E402
 from otonom_denetci import _insan  # noqa: E402
-from otonom_edilgen import el_kadar_uzak, etkene, kolun_sahibi, sozsuz  # noqa: E402
+from otonom_edilgen import el_kadar_uzak, etkene, gerceklesmeyen, kolun_sahibi, sozsuz  # noqa: E402
 from otonom_netlik import cizilir  # noqa: E402
 
 KADRAJ = "Medium wide shot, eye-level, gentle push-in."
@@ -162,3 +162,119 @@ def test_icerideki_simsek_odaya_bulut_cizdirmez():
     assert k.simseksiz("Lightning flashes through the shutters as she wrings a cloth.") == "Dim stormy light comes through the shutters as she wrings a cloth."
     assert "through the window" in k.simseksiz("A small café with wooden tables and a counter. Lightning flashes. She looks up.")
     assert "Dark storm clouds fill the sky" in k.simseksiz("A windswept field. Lightning flashes. She looks up.")
+
+
+FENER_BOYACISI = "A lighthouse painter named Ilona, about forty-one, sunburned nose, blonde hair under a bandana, wearing a white T-shirt, blue dungarees and grey canvas shoes. A tall striped lighthouse on a windy cliff."
+BOYACI_CIRAGI = "the apprentice, a lanky boy of seventeen with freckles and curly red hair, wearing a yellow hoodie, jeans and white sneakers."
+
+
+@pytest.mark.parametrize("once, sonra", [
+    ("The apprentice does not dare to look down.", "The apprentice stares straight ahead."),
+    ("The brush falls. Before she can scream, his hand closes around her wrist.", "The brush falls. His hand closes around her wrist."),
+    ("He shakes his head before she can ask for the price.", "He shakes his head."),
+    ("Instead of shouting, he slides a roll across the counter.", "He slides a roll across the counter."),
+    ("He could simply climb out. Instead he wades back.", "He wades back."),
+    ("She switches off every light. For a long moment nothing happens. Then the door opens.", "She switches off every light. Then the door opens."),
+    ("He reads the spell a third time and still doesn't understand a word of it.", "He reads the spell a third time."),
+    ("Her eyes fill, because her husband used to stand exactly like that.", "Her eyes fill."),
+    ("Nobody on the bench dares to breathe, except the apprentice, who is chewing a mango.", "The apprentice is chewing a mango."),
+    ("She doesn't want any of the new ones. She kneels.", "She kneels."),
+    ("The apprentice laughs, and she cannot help joining in.", "The apprentice laughs, and she is joining in."),
+    ("Nobody has ever seen her smile. She opens her notebook.", "She opens her notebook."),
+    # olan iş, tek cümle ve sonucu söylenen istek kalır
+    ("Nothing happens.", "Nothing happens."),
+    ("She does not want to let go, so she bites the rope.", "She does not want to let go, so she bites the rope."),
+    ("The apprentice waits until the paint can falls.", "The apprentice waits until the paint can falls."),
+    ("She wants to paint the last patch.", "She wants to paint the last patch."),
+])
+def test_olmayan_is_kareye_yazilmaz(once, sonra):
+    """Görüntü modeli "yapabilirdi", "yapmadan önce", "yerine" demeyi bilmez, sözdeki işi çizer (123. tur, 2 Ocak)."""
+    film = " ||| ".join(f"{FENER_BOYACISI} Second character: {BOYACI_CIRAGI} {x} {KADRAJ}" for x in ("The apprentice holds the rope.", once))
+    son = gerceklesmeyen(film).split(" ||| ")[1]
+    assert f"{BOYACI_CIRAGI} {sonra} {KADRAJ}" in son
+
+
+def test_yalniz_it_diye_gecen_hayvan_karededir():
+    """"The grandson offers the meat with trembling fingers. At last it eats" (kartal, 2 Ocak)."""
+    dul = "A Mongolian widow named Saran, about fifty-five, grey-streaked black braids, wearing a dark blue deel, a fur hat and brown felt boots. A snow-covered steppe."
+    kartal = "the eagle, a large golden eagle with dark brown feathers, a yellow beak and leather jesses."
+    torun = "the grandson, a shy boy of ten with red cheeks, wearing a brown sheepskin coat, grey trousers and black boots."
+    son = _sahneler(dul, [kartal, torun], "The eagle turns its head away. The grandson watches.", "The grandson offers the meat with trembling fingers. At last it eats.")
+    assert "At last the eagle eats." in son[1] and kartal in son[1]
+    # başka hayvan anılıyorsa "it" odur
+    son = _sahneler(dul, [kartal, torun], "The eagle turns its head away. The grandson watches.", "The grandson feeds a goat. It eats greedily.")
+    assert "It eats greedily." in son[1] and kartal not in son[1]
+
+
+def test_kemerinden_esya_sarkan_kisi_karededir():
+    """"the key that swings from the drummer's belt" (kürekçi köle, 2 Ocak): kemer havada asılı kalıyordu."""
+    kurekci = "A Roman galley slave named Marcus, about twenty-nine, shaved head, muscular, wearing a torn grey loincloth and bare feet. The dark lower deck of a Roman warship."
+    davulcu = "the drummer, a fat man of about fifty with a gold earring, wearing a brown leather tunic and sandals."
+    son = _sahneler(kurekci, [davulcu], "He keeps staring at the key that swings from the drummer's belt.", "The drummer lies under a fallen beam.")
+    assert "the drummer, a fat man of about fifty" in son[0]
+
+
+def test_turuyle_gelen_tek_hayvan():
+    """"A huge black bird glides past her wing" (pilot ve akbaba, 2 Ocak): tarifi yazılmıyor, iki sahnede iki ayrı kuş çiziliyordu."""
+    pilot = "A pilot of a tiny biplane named Lucía, about thirty, short curly brown hair under a leather flying cap, wearing a brown leather jacket, beige trousers and brown boots. The open cockpit of a red biplane above snowy peaks."
+    akbaba = "the condor, a huge black condor with a white collar."
+    son = _sahneler(pilot, [akbaba], "A huge black bird glides past her wing.", "The condor tilts its wings.")
+    assert "The condor glides past her wing." in son[0] and akbaba in son[0]
+    son = _sahneler(pilot, [akbaba], "A small white bird glides past her wing.", "The condor tilts its wings.")          # rengi uymayan başka kuştur
+    assert "A small white bird glides" in son[0] and akbaba not in son[0]
+
+
+def test_cocuk_kahramana_oglan_denince():
+    """"A street child named Tomi ... The boy climbs onto the old man's shoulders" (fenerci, 2 Ocak): oğlan kahramandır, üçüncü kişi değil."""
+    tomi = "A street child named Tomi, about eight, tousled black hair, wearing a patched brown jacket, short grey trousers and brown shoes. A foggy London street in 1890."
+    fenerci = "the lamplighter, a tall old man with long white sideburns, wearing a black coat, a top hat and black boots."
+    son = _sahneler(tomi, [fenerci], "Every evening he waits at the corner. The lamplighter raises the pole.", "The boy climbs onto the lamplighter's shoulders.")
+    assert "The child climbs onto the lamplighter's shoulders." in son[1]
+
+
+SATRANC_USTASI = ("A chess grandmaster named Viktor, about seventy, thick white eyebrows, wearing a brown tweed jacket, dark blue trousers and black shoes. A smoky chess club, green lamps, rows of wooden tables.")
+RAKIBI = "the challenger, a skinny boy of fifteen with a shaved head, wearing a black hoodie, blue jeans and white sneakers."
+
+
+@pytest.mark.parametrize("olay, beklenen", [
+    ("He makes his move. The other leans forward and grins. Medium shot, side view, static.", "The challenger leans forward and grins."),
+    ("The grandmaster yawns. Rain streams down the window. Medium shot, side view, both of them whole in the frame.", "The grandmaster yawns."),
+    ("He slips on the wet floor, his hoodie soaked. Medium shot, side view, static.", "The challenger slips on the wet floor, his hoodie soaked."),
+    ("He stands behind him and rubs his hands. Medium shot, side view, static.", "He stands behind him and rubs his hands."),
+])
+def test_filmin_obur_kisisi_karededir(olay, beklenen):
+    """Satranç ustası ve çocuk, İskoç çoban ve oğlu, çellist ve annesi (125. tur, 2 Ocak): adı yazılmayan öteki kişi karede yoktu, yerine rastgele biri çiziliyordu."""
+    film = cizilir(f"{SATRANC_USTASI} Second character: {RAKIBI} The challenger taps his foot. Medium shot, eye-level, static. ||| {SATRANC_USTASI} {olay}")
+    sahne = film.split("|||")[1]
+    assert beklenen in sahne and "Second character: the challenger" in sahne
+    assert cizilir(film) == film
+
+
+@pytest.mark.parametrize("olay", [
+    "He makes his move. One of them smiles. The other leans forward. Medium shot, side view, static.",
+    "A waiter brings tea. He stands behind him. Medium shot, side view, both of them whole in the frame.",
+    "He pulls the blanket around him and waits. Medium shot, side view, static.",
+])
+def test_obur_kisi_belli_degilse_eklenmez(olay):
+    sahne = cizilir(f"{SATRANC_USTASI} Second character: {RAKIBI} The challenger taps his foot. Medium shot, eye-level, static. ||| {SATRANC_USTASI} {olay}").split("|||")[1]
+    assert "Second character" not in sahne
+
+
+def test_kahraman_sonra_adiyla_gelirse_bastaki_he_otekidir():
+    bas = "A dwarf king named Borin, about one hundred and fifty, a long red beard, wearing a golden crown, a dark green tunic and heavy brown boots. A torch-lit throne room, stone columns."
+    yan = "the jester, a tiny man of about thirty with a pointed chin, wearing a red and yellow checkered costume and curled red shoes."
+    film = cizilir(f"{bas} Second character: {yan} The jester picks up the crown. Medium shot, eye-level, static. ||| {bas} He marches up and down, sticking out his belly. A rumble rises from the king's chest. "
+                     "Medium shot, side view, both of them whole in the frame.")
+    assert "The jester marches up and down" in film and film.count("Second character: the jester") == 2
+
+
+def test_onceki_sahnenin_ipi_kopar():
+    film = cizilir(f"{SATRANC_USTASI} The grandmaster leans on the old rope. Medium shot, eye-level, static. ||| {SATRANC_USTASI} It snaps. He falls on his back. Medium shot, side view, static.")
+    assert "The rope snaps." in film and "It snaps" not in film
+
+
+def test_yasli_el_sahnede_olmayan_yaslinindir():
+    bas = "A clown named Nilo, about thirty-four, a red foam nose, short black hair, wearing a yellow jacket, striped trousers and huge red shoes. A quiet hospital room, a bed by the window."
+    yan = "the patient, a frail man of about ninety with sunken cheeks, wearing a light blue hospital gown."
+    film = cizilir(f"{bas} Second character: {yan} The patient stares at the ceiling. Medium shot, eye-level, static. ||| {bas} A bony hand reaches out. Now it is the clown who cannot stop laughing. Medium shot, side view, static.")
+    assert "The patient's bony hand reaches out." in film and "the clown is laughing" in film and film.count("Second character: the patient") == 2
