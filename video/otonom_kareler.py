@@ -3102,7 +3102,10 @@ _TEZGAH_ESYASI = re.compile(r"\b(?:cane|walking stick|crutch|umbrella|parasol|ki
 # "He shaves the old man's cheek with the razor", "She puts the lamp on the sill": alet eldedir, yeri değişen eşya da ana karedeki yerinde durmaz
 _ALET_ESYA = re.compile(r"\b(?:knife|dagger|razor|shovel|spade|hoe|rake|pickaxe|axe|hatchet|hammer|mallet|saw|chisel|file|scissors|shears|pliers|wrench|screwdriver|needle|(?:paint)?brush|pen|pencil|quill|broom|"
                         r"comb|spoon|ladle|key|cane|stick|flashlight|torch|lantern|oar|paddle|fishing rod|whip|sword|bow|hose|bucket|cloth|towel|rag)$", re.I)
-_YERI_DEGISIR = r"(?:(?:put|plac|lay|hang|bring|hand|offer|deliver|set|serv|wav)(?:e?s|ing)|putting|setting)"
+_YERI_DEGISIR = r"(?:(?:put|plac|lay|hang|bring|hand|offer|deliver|set|serv|wav|kick)(?:e?s|ing)|putting|setting)"
+# "Pours green tea from the teapot": kap adı anılmadan eldedir
+_KAPTAN_DOKER = r"\b(?:pour|drink|sip|drip|spill|scoop)(?:s|ing|ping|ped)?\b[^.;]*?\b(?:from|out of)\s+(?:the|his|her)\s+(?:[\w-]+\s+){0,3}?"
+_EL_KABI = re.compile(r"\b(?:teapot|kettle|jug|pitcher|bottle|cup|mug|flask|glass|jar|can|canteen|ladle|bowl|waterskin|goblet|vial|bucket|pail)s?$", re.I)
 _ASILI_ESYA = re.compile(r"\b(?:wall|grandfather|longcase|tower|station|hanging|street|ceiling|floor|mounted|phone|sand|window|post|mail|letter)\b", re.I)
 
 
@@ -3142,6 +3145,8 @@ def elde_tasinir(bas: str, ozel: list[str], nesne: str) -> bool:
     if _elinde_islenir(nesne, ozel):
         return True
     if _ALET_ESYA.search(_ad_obegi(nesne)) and any(re.search(rf"^(?:He|She)\b[^.;]*?\bwith\s+(?:the|his|her)\s+(?:[\w-]+\s+){{0,3}}?{re.escape(_adi(nesne))}\b(?!-)", c, re.I) for o in ozel for c in olaylar(o)):
+        return True
+    if _EL_KABI.search(_ad_obegi(nesne)) and any(re.search(_KAPTAN_DOKER + rf"{re.escape(_adi(nesne))}\b", c, re.I) for o in ozel for c in olaylar(o)):
         return True
     if re.search(r"\bwatering can\b", _ad_obegi(nesne), re.I) and any(re.search(r"\bwater(?:s|ing)\b(?!\s+can\b)", c, re.I) for o in ozel for c in olaylar(o)):
         return True
