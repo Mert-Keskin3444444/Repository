@@ -746,6 +746,10 @@ test("atölyenin içinde ikinci atölye ve odanın ortasında deniz çizilmez, k
   assert.match(yaz(undefined, { dunya: "Interior of a dim, quiet living room with dark oak floorboards. The window stands on the right, the street lies on the left. Midnight, deep indigo sky" })[0], /the street shows through the window\. Midnight/);
   // Gece otobüsünün içinde şehir meydanı durmaz, camların dışındadır (307. deneme).
   assert.match(yaz(undefined, { dunya: "Interior of a dim moving bus with worn blue velvet seats. The dark city square lies on the left, the bus interior stands on the right. Nighttime, pitch-black sky visible through windows", yer: "" })[0], /velvet seats\. The dark city square shows through the windows on the left\. Nighttime/);
+  // Buz pistinin içinde, sağda ikinci bir salon binası durmaz (308. deneme); raf ve çark kalır.
+  assert.match(yaz(undefined, { dunya: "Interior of a vast ice rink with a milky white surface. The deep dark crack lies on the left, the massive glass arena structure stands on the right. Midday, pale winter light", yer: "" })[0], /The deep dark crack lies on the left\. Midday/);
+  assert.match(yaz(undefined, { dunya: "Interior of a small rustic workshop, plank floor. The anvil stands on the left, the tall shelf structure stands on the right. Midday, pale winter light", yer: "" })[0], /the tall shelf structure stands on the right/);
+  assert.match(yaz(undefined, { dunya: "Interior of a rustic stone mill courtyard, muddy ground. The well stands on the left, the tall brick building stands on the right. Midday, pale winter light", yer: "" })[0], /the tall brick building stands on the right/);
   const kamara = yaz(undefined, { dunya: "Interior of a rustic wooden ship cabin, aged oak walls. The ocean waves lie on the left, the massive wooden helm stands on the right. Late afternoon, a pale grey sky visible through the porthole" })[0];
   assert.match(kamara, /The massive wooden helm stands on the right\. Late afternoon, the ocean and a pale grey sky visible through the porthole/); assert.doesNotMatch(kamara, /ocean waves lie|shows through/);
   assert.match(yaz(undefined, { dunya: "Interior of a rustic wooden ship cabin, aged oak walls. The ocean waves lie on the left, the massive wooden helm stands on the right. Late afternoon" })[0], /The ocean shows through the windows on the left, the massive wooden helm/);
@@ -1575,4 +1579,23 @@ test("1 Ocak videoları: her videoya uyan ikinci söz, inen tehlike ve sulanan m
   assert.match(k("Suyun bulanması merdiveni gizler, ama asıl tehlike dibe iner.", "Kardeşi donmadan bu buzlu kapı açılabilir mi?", SON), /anlamı olmayan iş/);
   assert.match(k(ILK, "Kardeşi donmadan bu buzlu kapı açılabilir mi?", "Çocuk, ıslak ipiyle susuz kalmış köpeği serinletiyor!"), /anlamı olmayan iş/);
   for (const x of ["Tehlike her adımda biraz daha büyüyor, yol ise bitmiyordu!", "Korku içine işlemişti, yine de merdivenden aşağı indi!"]) assert.doesNotMatch(k(x, "Kardeşi donmadan bu buzlu kapı açılabilir mi?", SON), /anlamı olmayan iş/, x);
+});
+
+test("308. deneme: işin kendi tehlikesi işin sebebi değildir; 'tek sebebi neydi' her videoya uyan sorudur", () => {
+  const k = (...soz) => JSON.stringify(sesKusurlari(soz, "sinematik", undefined, "buz pateni yapan kız")), ILK = "Buzdaki derin çatlağa rağmen kız durmadan kayıyordu!", NEDEN = "Kız neden çatlağın üstünden geçmek zorunda?";
+  for (const x of ["Düşerse, babasının ona aldığı o gümüş madalyayı kaybedecekti.", "Çünkü kayarsa bacağı bir daha kırılacaktı.", "Dengesini kaybederse elindeki vazo kırılacaktı."]) assert.match(k(ILK, NEDEN, x), /işin kendi tehlikesini söylüyor/, x);
+  // bedel başkasına düşüyorsa sebeptir; neden sorulmayan filmde tehlike söylenebilir
+  for (const x of ["Batarsa, karşı köye ilaç hiç ulaşmayacaktı.", "Karşı kıyıdaki küçük kardeşi onu bekliyordu.", "Sütun çökerse, köpeğin saklandığı tünel kapanacaktı!"]) assert.doesNotMatch(k(ILK, NEDEN, x), /işin kendi tehlikesini/, x);
+  assert.doesNotMatch(k(ILK, "Çatlak her saniye biraz daha açılıyordu.", "Düşerse, gümüş madalyasını kaybedecekti."), /işin kendi tehlikesini/);
+  assert.match(k(ILK, "Peki, bu tehlikeli dansın tek sebebi neydi?", "Karşı kıyıdaki küçük kardeşi onu bekliyordu."), /her videoya uyan soru/);
+});
+
+test("işi çalgısını söyleyen kişi çaldığı, telini ya da yayını tuttuğu sahnede çalgının tarifi girer; oyun, ışık teli ve papyon girmez (denetim, 110. tur)", () => {
+  const KEMANCI = "A 26-year-old violinist, slim build, short black hair, brown eyes, wearing a long grey wool coat over a dark blue sweater, black trousers and worn brown boots";
+  const KEMAN = { ad: "the violin", tarif: "an old violin with a missing string, dark varnished wood and a worn black chin rest" };
+  const yaz = (ilk, karakter = KEMANCI, ek = {}) => olc({ ...paket({ karakter, nesne: KEMAN, ...ek }), sahneler: ["He raises the violin to his shoulder", ilk, "He lowers the violin into its open case"].map((x, i) => ({ yer: "", ara: "", seslendirme: paket().sahneler[i].seslendirme, prompt: `${x}. Medium wide shot, eye-level, gentle push-in.` })) }).sahneler[1].prompt;
+  for (const x of ["He plays with closed eyes as people walk past", "A string snaps and curls beside his cheek", "He turns one peg and listens", "He puts the bow into the small bare hand of the child"]) assert.match(yaz(x), /Key object: the violin, an old violin with a missing string/, x);
+  for (const x of ["He climbs the stairs toward the street", "He plays with the small dog beside the bench", "He fixes the string of lights above the door", "He straightens his bow tie"]) assert.doesNotMatch(yaz(x), /Key object/, x);
+  // keman yapan usta çalmaz
+  assert.doesNotMatch(yaz("He plays a slow tune on the radio", KEMANCI.replace("violinist", "violin maker")), /Key object/);
 });

@@ -1365,3 +1365,20 @@ test("59. paket: korku, bilim kurgu ve gündelik konular kendi satırını bulur
   assert.match(konununIsi("alarm çalıyor uyanamıyor"), /^Çalar saat/);
   for (const konu of ["kahve kapsülü", "çocuk deney yapıyor", "yarı açık pencere", "Köprüde bekleyen kadın", "dolaptan kedi çıkıyor"]) assert.equal(konununIsi(konu), "", konu);
 });
+
+test("60. paket: iki olaylı gündelik konular kendi satırını bulur; aynı sözün öbür anlamı satırı almaz", () => {
+  for (const [konu, soz] of [["usta ile çırağın son günü", /önlüğünü ağır ağır çözer/], ["madenden çıkan baba", /^Demir kafes/], ["garson kız milyarder çıkıyor", /aynı iş giysisiyledir/], ["volkanın içine düşen adam", /^Kraterin kenarı/], ["iki köpek bir kemik", /^Tek parça yiyecek/],
+    ["simitçi dede ve martı", /^Simitçinin başında/], ["kadın bebeğini trende unutuyor", /^Boş kalan kol/], ["babası gemiyle gidiyor kız her gün iskelede", /^Gemi uzaklaştıkça/], ["adam her sabah iki çay söylüyor biri boş kalıyor", /karşılıklı iki bardak/],
+    ["adam oğlunun maçına yetişemiyor", /boş tek koltuğa/], ["küçük kız itfaiyeci olmak istiyor", /kask büyüktür/], ["kız piyanoyu çöpte buluyor", /^Duvar piyanosu/], ["çocuk denize mesaj atıyor cevap geliyor", /yeşil cam şişeye/], ["hayvanat bahçesinden fil kaçıyor", /^Kaçan hayvan/],
+    ["adam son treni kaçırıyor istasyonda uyuyor", /^Bekleme salonu/], ["kadın kocasının telefonunda kendi fotoğrafını buluyor", /arkası kameraya dönüktür/], ["çocuk babasının arabasını çiziyor", /tek bir çizik/], ["babam her gün geç geliyor", /^Mutfakta tek lamba/],
+    ["kral kızını dilenciyle evlendiriyor", /^İki dünya/], ["sevgililer yıllar sonra aynı ağacın altında", /kalp oyuğu/], ["yaşlı kadın ilk kez okula gidiyor", /^Yaşlı öğrenci/], ["sınıfta gülünen çocuk", /^Gülünen çocuk/],
+    ["kurban pazarı", /^Çitlerle bölünmüş/], ["derbi günü", /^Sokak iki renge/], ["hoca sınıfa giriyor", /^Kapının kolu iner/], ["dayı dayak yiyor", /^Vuruş gösterilmez/], ["sokak röportajı", /^Genç röportajcı/], ["maç yapan çocuklar", /^Kale iki taşla/], ["balkondan halı silken kadın", /^Halı balkon demirinden/], ["çaycı aslında patron", /aynı iş giysisiyledir/],
+    ["adamın telefonu suya düşüyor içinde annesinin sesi var", /^Telefon elden kayar/]]) assert.match(konununIsi(konu), soz, konu);
+  // aynı sözün öbür anlamı: kâğıda çizilen araba, çalınan piyano, fil kaçakçısı, albümdeki fotoğraf
+  assert.doesNotMatch(konununIsi("çocuk arabayı kağıda çiziyor"), /çizik vardır/);
+  assert.match(konununIsi("piyano çalan çocuk"), /^Piyanist/);
+  assert.match(konununIsi("fil kaçakçıları yakalanıyor"), /^Filin tek hortumu/);
+  assert.match(konununIsi("eski fotoğraf albümü"), /^Eski fotoğraf/);
+  assert.doesNotMatch(konununIsi("dilenci aslında milyoner çıkıyor"), /önlüğü lekeli/);
+  for (const konu of ["Aşka düşen kız", "Saat kulesinden düşen kız", "dedem okula beni bırakıyor", "Köprüde bekleyen kadın"]) assert.equal(konununIsi(konu), "", konu);
+});

@@ -2778,6 +2778,16 @@ test("çok kısa yazılan konu eksiğini tamamlar, iş emri olan konu da işin d
   assert.ok(k.includes("1) İki adam dövüşüyor.") && !k.includes("dövüşüyor çok heyecanlı olsun."));
   const [c] = await yazdir("köpek kediyi kovalıyor, sonra kedi ağaca çıkıyor", { ...bos, kisiler: [{ ad: "köpek" }, { ad: "kedi" }], olaylar: ["Kedi köpeği kovalıyor.", "Kedi korkup ağaca çıkıyor."], ozet: "Bir kedinin köpeği kovalaması ve ağaca çıkması anlatılıyor." });
   assert.ok(c.includes("1) Köpek kediyi kovalıyor.\n2) Kedi korkup ağaca çıkıyor.") && !c.includes("Kedi köpeği"));
+  // Özet yalnız videoyu tarif ediyorsa konu onun kendi cümlesidir: "gece" ve "Atatürk'ü bekleyen" düşmez (299, 307. denemeler). Sipariş cümlesinde olaylar kalır.
+  const [n] = await yazdir("gece otobüste uyuyan çocuk", { ...bos, kisiler: [{ ad: "çocuk" }], olaylar: ["Çocuk otobüste uyuyor."], ozet: "Gece vaktinde bir otobüste uyuyan bir çocuğun hikâyesi anlatılıyor." });
+  assert.ok(n.includes('SENİN konun: "Gece otobüste uyuyan çocuk."'));
+  const [a] = await yazdir("annem beni tanımadı", { ...bos, ozet: "Anlatıcının annesinin onu tanıyamadığı durumun işlendiği bir video isteniyor." });
+  assert.ok(a.includes('SENİN konun: "Annem beni tanımadı."') && a.includes("nazik ama yabancı bir yüzle"));
+  const [v] = await yazdir("kedi ağaçtan inemiyor videosu yap", { ...bos, kisiler: [{ ad: "kedi" }], olaylar: ["Kedi ağaçtan inemiyor."], ozet: "Kedinin ağaçtan inemediğini anlatan bir video." });
+  assert.ok(v.includes('SENİN konun: "Kedi ağaçtan inemiyor."'));
+  // İşin satırı önce onun cümlesinde aranır: özet cümleyi çevirince ip köprü çığa kayıyordu (231. deneme).
+  const [q, qg] = await yazdir("Çığ altında kalan köye ip köprüden erzak taşıyan genç kız", { ...bos, kisiler: [{ ad: "genç kız" }], olaylar: ["Genç kız ip köprü üzerinden erzak taşır."], ozet: "Çığ altında kalan bir köyde, genç bir kız ip köprü üzerinden erzak taşıyarak köye yardım etmeye çalışıyor." });
+  assert.ok(q.includes("İp köprüyü iki yandan") && qg.includes("İp köprüyü iki yandan"));
   // Kişisi yazılmayan konuda "başkası eklenmez" denmez: olayı yaşayan biri gerekir.
   const [d] = await yazdir("deprem oluyor evde", { ...bos, olaylar: ["Evde deprem oluyor."], ozet: "Bir evde deprem oluyor." });
   assert.ok(d.includes("tek bir kahraman ve belirli tek bir yer seç") && !d.includes("Kişiler ve yerler iş emrindekilerdir"));

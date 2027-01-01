@@ -338,6 +338,16 @@ const COCUK_YASI = "(?:[5-9]|1[0-5]|(?:altı|yedi|sekiz|dokuz|on(?: (?:bir|iki|�
 const YETISKIN_ISI = tembel(() => new RegExp(`(?<![\\p{L}\\d])${COCUK_YASI}( yaşındaki?(?: bir)? (?:(?!çocu|kız|oğlan|çırak)\\p{L}+ ){0,2}?)((?:kuyu kazıcısı|kuyucu|madenci|oduncu|demirci|kaynakçı|cerrah|doktor|hemşire|veteriner|pilot|makinist|kaptan|itfaiyeci|asker|şoför|kamyoncu|dağcı|dalgıç|cankurtaran|elektrikçi|mühendis|öğretmen|polis|dedektif|arkeolog|inşaat işçisi|duvarcı|çatı ustası|çatı tamircisi|taş ustası|baraj bekçisi|avcı|kervancı|nalbant|bekçi|hamal)${ISIN_SONU})`, "iu"));
 const ZANAAT = tembel(() => new RegExp(`((?<![\\p{L}\\d])${COCUK_YASI} yaşındaki?(?: bir)? (?:(?!çocu|kız|oğlan|çırak)\\p{L}+ ){0,2}?)(değirmenci|fırıncı|terzi|aşçı|bahçıvan|saatçi|çömlekçi|marangoz|arıcı|kunduracı|ayakkabıcı|bakırcı|dokumacı|halıcı|kuyumcu|camcı|berber|eczacı)${ISIN_SONU}`, "iu"));
 export const cocugunIsi = (fikir) => String(fikir || "").replace(YETISKIN_ISI, (_, ara, is) => `${/genç/i.test(ara) ? 22 : 35}${ara}${is}`).replace(ZANAAT, "$1$2 çırağı");
+// "Kurban kaçtı" (309. deneme): satırı kaçan boğayı anlattığı hâlde model kurbanı insan sandı, film ormanda kaçan bir kadın oldu. Kaçan, satılan, beslenen kurban bayramın hayvanıdır; suç, korku ve
+// kaza konusunda kurban insandır, oraya dokunulmaz.
+const KURBAN_ADI = K.giu`(?<!\p{L})kurban(ımız|ları|lar|ı|ın)?(?!\p{L})(?!\s+(?:bayram|pazar|ol(?:mak|duğ|ur|an|ay|uyor|du)|ver|git|et(?!in)|ed|gelen))`, KURBAN_ISI = K.iu`(?<!\p{L})(?:kaç(?!ır)|firar|ipini|denize|çatıya|trafi[kğ]e|koval|yakal|peşin|besl|ot\s+ver|ahır|satın|getir|al(?:dı|ıyor|an|ır)(?!\p{L}))\p{L}*`;
+const INSAN_KURBAN = K.iu`(?<!\p{L})(?:katil|cinayet|cani|manya[kğ]|sapık|seri|vampir|zombi|canavar|hayalet|cin(?:ler|i|e)?(?!\p{L})|ayin|büyü(?!k)|tarikat|zindan|bodrum|hücre|dedekti[fv]|polis|rehine|kaçıran|kaçırıl|tapına[kğ]|piramit|sunak|ejderha|deprem|savaş|kaza(?!n)|dolandır|şaka|moda|insan|adam|kadın|kız|çocu[kğ]un?u?\s+kurban|genç|ruh|korku|mağara|orman)\p{L}*`, KURBAN_HAYVANI = K.iu`(?<!\p{L})(?:koç|koyun|dana|boğa|ine[kğ]|keçi|deve|tosun|hayvan|kurbanlı[kğ])\p{L}*`;
+/** "Kurban kaçtı" → "Kurbanlık boğa kaçtı"; kurbanın insan olduğu konuya dokunmaz. */
+export const kurbanlik = (metin, tarz = "") => {
+  const x = String(metin || "");
+  if (/^(?:korku|noir)$/.test(tarz) || x.length > 160 || !KURBAN_ISI.test(x) || INSAN_KURBAN.test(x) || KURBAN_HAYVANI.test(x)) return x;
+  return x.replace(KURBAN_ADI, (m, ek = "") => `${m[0]}urbanlık boğa${{ "ı": "yı", "ın": "nın", "ımız": "mız" }[ek] ?? ek}`);
+};
 /** Botun kendi yazdığı konunun son hâli; saçmaysa boş döner ve aday sayılmaz. Mert'in cümlesi buradan geçmez. */
 export const konuSade = (fikir, cizgi = false) => (sacmaKonu(fikir, cizgi) ? "" : yakininYasi(cocugunIsi(bilinenYerli(fikir))));
-export const KONU_SADE_IZI = () => [[...BILINEN_YER].join(), String(YERDE), String(romaSayisi), String(bilinenYerli), EK_NESNE, ARADA_GEC, ELDE_YAPILAN, CANLIYA, String(SACMA), String(TUTULMAZI_TUTAN), String(sacmaKonu), COCUK_YASI, String(YETISKIN_ISI), String(ZANAAT), String(cocugunIsi), String(konuSade)].join();
+export const KONU_SADE_IZI = () => [[...BILINEN_YER].join(), String(YERDE), String(romaSayisi), String(bilinenYerli), EK_NESNE, ARADA_GEC, ELDE_YAPILAN, CANLIYA, String(SACMA), String(TUTULMAZI_TUTAN), String(sacmaKonu), COCUK_YASI, String(YETISKIN_ISI), String(ZANAAT), String(cocugunIsi), String(konuSade), KURBAN_ADI, KURBAN_ISI, INSAN_KURBAN, KURBAN_HAYVANI, String(kurbanlik)].join();
