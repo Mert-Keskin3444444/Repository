@@ -117,3 +117,86 @@ def test_fotograf_gosteren_yan_kisi_sahnededir():
     bas = "A barista, a young man of nineteen, wearing a green apron and black jeans. A coffee shop."
     film = [f"{bas} Second character: the old woman, a woman in her 80s, wearing a pink coat. He sets the cup in front of the old woman. Wide shot.", f"{bas} She shows him an old photo of a young man. Wide shot."]
     assert "pink coat" in k.ikinci_ayir(film)[1][1]
+
+
+def test_yalniz_son_sahnede_yalinayak_dans_eden():
+    """"They dance barefoot in the mud" (1 Ocak): baba ile kızın ayağı öteki sahnelerde hiç yazılmıyordu."""
+    bas = "A farmer, a man in his 40s, wearing a straw hat, a checked shirt and blue jeans. A dry field."
+    film = netlik.ayakkabili(_film(bas, "He looks at the sky.", "He dances barefoot in the mud."))
+    assert film.count("leather shoes") + film.count("leather boots") == 2
+    tarif = film.split(". A dry")[0] + ". A dry field."
+    assert k.cikani_yaz(tarif, "He dances barefoot in the mud.")[0].startswith("A farmer, a man in his 40s, barefoot, wearing a straw hat")
+    assert "leather" not in netlik.ayakkabili(_film(bas, "He walks barefoot to the well.", "He dances barefoot in the mud."))
+
+
+@pytest.mark.parametrize("bas, olay, soz", [
+    ("A swordsmith, a man in his 50s, wearing a white headband and a dark blue kimono. A forge.", "He hammers the blade.", "wearing woven straw sandals, a white headband"),
+    ("A hiker, a man in his 30s, wearing an orange jacket and black trousers. A pine forest.", "He walks.", "leather boots, an orange jacket"),
+    ("A snowboarder, a woman in her 20s, wearing a pink ski jacket and white ski pants. A snowy mountain.", "She straps the board to her boots.", "wearing black ski boots, a pink ski jacket")])
+def test_ayakkabi_ise_uyar(bas, olay, soz):
+    assert soz in netlik.ayakkabili(f"{bas} {olay}")
+
+
+def test_ayni_cinsten_iki_kiside_zamir_otekini_gosterir():
+    """"She kneels and wraps a blanket around her legs" (1 Ocak): tekerlekli sandalyedeki nine sahnede yoktu."""
+    hemsire, nine = "A nurse, a woman in her 20s, wearing light blue scrubs. A corridor.", "the grandmother, a woman in her 80s, wearing a white gown."
+    usta, cirak = "A baker, a man in his 50s, wearing a white apron. A bakery.", "the apprentice, a young man of twenty, wearing a grey shirt."
+
+    def sahnede(bas, yan, olay):
+        return bool(k.ikinci_ayir([f"{bas} Second character: {yan} The {k._ad(yan)} sits by the window. Wide shot.", f"{bas} {olay} Wide shot."])[1][1])
+    assert all(sahnede(hemsire, nine, x) for x in ("She kneels and wraps a blanket around her legs.", "She kisses her forehead.", "She slowly gives her the letter.", "She hugs her tightly."))
+    assert all(sahnede(usta, cirak, x) for x in ("He hands him the key.", "He kisses his forehead."))
+    assert not any(sahnede(hemsire, nine, x) for x in ("She ties her hair.", "She wraps her coat around her shoulders.", "She sits and rubs her hands.", "She remembers her."))
+    assert not any(sahnede(usta, cirak, x) for x in ("He wipes his hands.", "He watches the flour fall around him.", "He sees himself in the window."))
+
+
+def test_buyuk_bir_ayi_sorulur_ve_gazetenin_sayfasi():
+    assert any(t == "tur" and "a bear" in str(s) for t, s, _ in d.sahne_sorulari("A hiker, a man in his 30s, wearing an orange jacket. A forest.", "A huge mother bear steps out of the fog behind him.", "", "", "", ""))
+    film = _film("A paperboy, a boy of twelve, wearing a grey cap. A street.", "Key object: the newspaper, a folded newspaper. He waves the newspaper.", "He runs.", "He points at the photo of a thief on the front page.",
+                 "He lifts it out of the mud.")
+    sahneler = netlik.anilmayan_esya(film).split(" ||| ")
+    assert "on the front page of the newspaper." in sahneler[2] and "He lifts the newspaper out of the mud." in sahneler[3] and "newspaper" not in sahneler[1]
+
+
+@pytest.mark.parametrize("olay, beklenen", [
+    ("He holds the shoe to the light and remembers his daughter.", "He holds the shoe to the light with a wistful, distant look."),
+    ("He thinks of his late wife.", "He stares into the distance, lost in thought."), ("She closes her eyes, thinking about him.", "She closes her eyes, lost in thought."),
+    ("He remembers the melody.", "He remembers the melody."), ("He misses the train.", "He misses the train."),
+    ("Second character: the girl Mira, a girl of five. He thinks of Mira, his daughter.", "Second character: the girl Mira, a girl of five. He thinks of Mira, his daughter.")])
+def test_orada_olmayani_anan_sahneye_o_kisi_cizilmez(olay, beklenen):
+    assert netlik.anan(olay) == beklenen
+
+
+@pytest.mark.parametrize("esya, olay, beklenen", [
+    ("the letter, a folded letter", "He sits on a sack and reads it.", "reads the letter."), ("the violin, a pale wood violin", "He glues the broken neck and ties it.", "the broken neck of the violin"),
+    ("the violin, a pale wood violin", "He plays the first note with closed eyes.", "plays the first note on the violin with"), ("the watch, a silver watch", "The hands begin to move.", "The hands of the watch begin to move."),
+    ("the sapling, a small green sapling", "He pours water on the roots.", "the roots of the sapling.")])
+def test_isinden_taninan_esya_adiyla_yazilir(esya, olay, beklenen):
+    ad = esya.split(",")[0]
+    bas = "A man of fifty, wearing a grey shirt and brown trousers. A workshop."
+    assert beklenen in netlik.anilmayan_esya(_film(bas, f"Key object: {esya}. He looks at {ad}.", olay)).split(" ||| ")[1]
+    ayni = _film(bas, f"Key object: {esya}. He looks at {ad}.", "He wraps a scarf around his neck and rubs his hands.")
+    assert netlik.anilmayan_esya(ayni) == ayni
+
+
+@pytest.mark.parametrize("olay, esya, sorulur", [
+    ("He opens the pocket watch with a tiny screwdriver.", "the pocket watch, a silver pocket watch", True), ("He ties the sapling to a stick with a strip of cloth torn from his shirt.", "the sapling, a small sapling", True),
+    ("He stitches the torn sole of the shoe.", "the shoe, a small red shoe", True), ("He puts the ring in his pocket.", "the ring, a gold ring", False), ("The wind tears the map from his hands.", "the map, an old map", False)])
+def test_esyanin_kendi_adi_onu_gizlemez(olay, esya, sorulur):
+    bas = "A man of fifty, wearing a grey shirt and brown trousers. A workshop."
+    assert any(t == "nesne" for t, _, _ in d.sahne_sorulari(bas, olay, "", esya, "", "")) is sorulur
+
+
+def test_yirtik_boyunca_delik_acilan_eyer_adiyla_yazilir():
+    """"She punches holes along the tear with an awl" (uydurma film, 1 Ocak): eyer o sahnede adıyla geçmiyor, denetçi de sormuyordu."""
+    bas, eyer = "A saddle maker, a woman in her 50s, wearing a leather apron. A workshop.", "Key object: the saddle, an old brown leather saddle with a torn seat."
+    film = f"{bas} {eyer} She touches the saddle. ||| {bas} She punches holes along the tear with an awl. ||| {bas} She looks over the hole in the fence."
+    yeni = netlik.anilmayan_esya(film).split(" ||| ")
+    assert yeni[1] == f"{bas} {eyer} She punches holes along the tear in the saddle with an awl." and yeni[2] == film.split(" ||| ")[2]
+
+
+def test_gelinin_ayakkabisi_beyazdir():
+    """Kahverengi deri ayakkabılı gelin (uydurma film, 1 Ocak)."""
+    film = "An old woman, silver hair, wearing a black dress. A room. Second character: the bride, a woman in her 20s, wearing a plain white dress. The bride kneels."
+    yeni = netlik.ayakkabili(film)
+    assert "wearing plain white shoes, a plain white dress" in yeni and "wearing plain black leather shoes, a black dress" in yeni

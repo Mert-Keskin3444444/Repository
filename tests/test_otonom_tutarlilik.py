@@ -4422,7 +4422,8 @@ def test_ikisi_birlikte_olan_sahne_yan_kisiyi_unutmaz(olay, birlikte):
     ("A man of forty, wearing a grey coat.", "the wife, a woman in her 30s, wearing a red dress.", "He looks at her photo.", False),
     ("A woman of forty, wearing a grey coat.", "the daughter, a girl of eight, wearing jeans.", "She tickles her, they both laugh.", True),
     ("A woman of forty, wearing a grey coat.", "the daughter, a girl of eight, wearing jeans.", "She and the dog look at each other.", False),
-    ("A man of forty, wearing a grey coat.", "the son, a boy of eight, wearing jeans.", "He shows him the sea.", False)])          # ikisi de erkek: zamir kimi anlattığını söylemez
+    ("A man of forty, wearing a grey coat.", "the son, a boy of eight, wearing jeans.", "He shows him the sea.", True),          # ikisi de erkek: fiilin hemen ardındaki "him" kahramanın kendisi olamaz
+    ("A man of forty, wearing a grey coat.", "the son, a boy of eight, wearing jeans.", "He closes the door behind him.", False)])
 def test_yan_kisi_zamirle_anilinca_sahnede_kalir(kahraman, yan, olay, birlikte):
     """"She gives him a high five" (1 Ocak): çocuğun adı geçmeyen sahnede dişçi tek başına çiziliyordu."""
     s = [f"{kahraman} A bright room. Second character: {yan} The {yan.split(',')[0][4:]} waves. A medium shot.", f"{kahraman} A bright room. {olay} A medium shot."]
@@ -4647,6 +4648,7 @@ def test_insan_olmayan_kahramanin_yanindaki_ve_zaman_sozuyle_acilan_sahne(bas, y
 
 @pytest.mark.parametrize("olay, var", [
     ("She sniffs the lens and sits down next to him.", True), ("He lowers the camera and they watch the sunset side by side.", True), ("It licks his hand.", True), ("At night, it curls up at his feet.", True),
+    ("He strokes it gently.", True), ("He feeds it a piece of meat.", True), ("He picks it up.", False), ("He feeds it into the fire.", False),
     ("He sits down in the grass.", False), ("It falls into the water.", False), ("She is gone.", False)])
 def test_zamirle_anilan_hayvan_sahnededir(olay, var):
     """Fotoğrafçının yanına oturan dişi aslan iki sahnede de yoktu (uydurma film, 1 Ocak)."""

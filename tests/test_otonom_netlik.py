@@ -11,7 +11,7 @@ sys.path[:0] = [str(KOK / "video"), str(KOK / "video/runpod")]
 
 import otonom_kareler as k  # noqa: E402
 import otonom_uretim as u  # noqa: E402
-from otonom_netlik import aile_adiyla, arabanin_icinde, aletle_isler, tekerlekli, dusen_esya, hep_birlikte, ikiye_bolen, yatik_merdiven  # noqa: E402
+from otonom_netlik import aile_adiyla, arabanin_icinde, aletle_isler, tekerlekli, dusen_esya, eksik_yan, hep_birlikte, ikiye_bolen, yatik_merdiven  # noqa: E402
 from otonom_netlik import (tezgahta, yerindeki_esya, agir_is, sargili_hayvan, ayak_renkli, ayakkabili, boynuzlu, damlali_su, esli_giysi, dokmeden, DERIN, cizilir, gelip_sarilan, lifsiz, elinde_kalir,  # noqa: E402
                            genc_yuz, giyen, havadaki_el, havuz_disinda, hayvan_izi, hayvandan_sonra, hayvanla_yuz_yuze, iki_yuz, koyu_gri, kucakta_oturan, netlestir, pantolonlu, renk_notu, tirmanan,  # noqa: E402
                            su_halkasi, takili_esya, tam_boy, tozsuz, ustunde_duran, virgullu, yasiyla_anilan, yatan_kalir)
@@ -1148,3 +1148,38 @@ def test_sahadaki_ve_tapinaktaki_ayakkabi(film, ayak):
     """Kalecinin dalışı yüzme sanılıyor, iki çocuk da ayakkabısız kalıyordu; keşişe deri ayakkabı yazılıyordu (uydurma filmler, 1 Ocak)."""
     yeni = cizilir(f"{film} Wide full-body shot, eye-level.")
     assert f"wearing {ayak}," in yeni if ayak else not re.search(r"shoes|boots|sandals|cleats", yeni)
+
+
+_LIMAN = "An old fisherman, a man of 70, white beard, wearing a blue coat and grey trousers. A stone harbor. {} Medium wide shot, eye-level."
+_KIZ_TARIF, _KOPEK_TARIF = "the girl, a girl of nine, long black hair, wearing a yellow dress.", "the dog, a small white terrier."
+_FIRINCI_TARIF = "the baker, a large man with a brown beard, wearing a white apron and dark trousers."
+
+
+@pytest.mark.parametrize("oteki,once,sahne,beklenen", [
+    (_KOPEK_TARIF, "1 The girl waves.", "2 The dog finds them asleep in the boat.", "12"),
+    (_KOPEK_TARIF, "12 The girl drops his keys in the snow near the dog.", "2 The dog finds them under the bench.", "2"),
+    (_KOPEK_TARIF, "1 The girl waves.", "2 The dog buries the bones and sits on them.", "2"),
+    (_KOPEK_TARIF, "12 The girl pets the dog.", " They walk home along the pier.", "12"),
+    (_KOPEK_TARIF, "1 The girl waves.", "2 They sit on the pier and the dog sleeps.", "12"),
+    (_KOPEK_TARIF, "1 The girl waves.", "2 They run along the pier.", "2"),
+    (_FIRINCI_TARIF, "12 The girl hides behind the baker.", " He hands her a warm bun.", "1"),
+    (_FIRINCI_TARIF, "12 The girl hides behind the baker.", "2 The baker gives her a bun.", "12"),
+    (_FIRINCI_TARIF, "12 The girl hides behind the baker.", "2 The baker gives him a bun.", "2"),
+    (_FIRINCI_TARIF, "1 The girl waves.", "2 The baker brings bread and the three of them eat.", "12"),
+    (_FIRINCI_TARIF, "1 The girl waves.", "2 The baker shows him the three loaves of bread.", "2"),
+    (_FIRINCI_TARIF, "1 The girl waves.", "2 The baker lifts two loaves and carries them to the cart.", "2"),
+    (_FIRINCI_TARIF, "12 The girl hides.", " He holds her photo and cries.", ""),
+    (_KOPEK_TARIF, "2 The dog grabs his hat and runs away.", "1 The girl chases it down the steps.", "12"),
+    (_KOPEK_TARIF, "2 The dog finds a bone.", "1 The girl picks it up.", "1"),
+    ("the baby, a baby wrapped in a white cloth.", "12 The girl hands the baby to him.", "2 He holds the baby and smiles, she stands beside him.", "12"),
+])
+def test_uc_karakterli_filmde_zamirle_anilan_sahneye_yazilir(oteki, once, sahne, beklenen):
+    """"The dog leads them to the garden": iki yan karakterli filmde adı geçmeyen çocuk karede yoktu (üç karakterli uydurma filmler, 1 Ocak)."""
+    def yaz(x):
+        kim, olay = x.split(" ", 1)
+        return _LIMAN.format(" ".join([f"{sira} character: {t}" for sira, t in zip(("Second", "Third"), [t for no, t in (("1", _KIZ_TARIF), ("2", oteki)) if no in kim])] + [olay]))
+
+    yeni = eksik_yan(" ||| ".join(map(yaz, (once, sahne))))
+    son = yeni.split(" ||| ")[1]
+    assert "".join(no for no, t in (("1", _KIZ_TARIF), ("2", oteki)) if t in son) == beklenen
+    assert son.count("Second character:") == bool(beklenen) and son.count("Third character:") == (len(beklenen) == 2) and eksik_yan(yeni) == yeni

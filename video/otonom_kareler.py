@@ -1419,6 +1419,52 @@ _USTUNDEKI = r"(?:pin|hem|adjust|straighten|fasten|zip|button|unbutton|tie|lace|
 _UZAKTA_ANAR = re.compile(r"\b(?:think|miss|remember|wait|dream|search|look(?:s|ing)?\s+for|call|phon|writ|letter|photo|portrait|picture|video|memor|voice|grave|imagin|gone|disappear|vanish)\w*", re.I)
 
 
+# "The goat grabs his hat and trots away. ||| She chases it down the steps", "The foal stumbles. ||| He strokes it" (1 Ocak): bir önceki sahnede anılan hayvan bu sahnede yalnız "it" ise karede yoktu
+_ONU_SEVER = re.compile(r"\b(?:(?:chas|strok|cuddl|pet|pat|hug|feed|calm|rid|sooth|sadd?l|groom|milk|sheer|comfort|kiss|tam)(?:e?s|les|es|ing|ting)?|(?:run|rush|race|hurr|sprint|dash|call|crawl)\w*\s+(?:after|to|toward|towards)|"
+                        r"(?:scratch|rub|tickl)\w*\s+(?=it\s+(?:behind|under|on))|(?:wrap|throw|put)\w*\s+(?:his|her|both)\s+arms\s+around)\s+it\b(?!\s+(?:into|onto|through|open|shut)\b)", re.I)
+
+
+def onunki(olay: str, onceki: str, yan: str) -> bool:
+    """Olay, önceki sahnede anılan hayvanı "it" diye mi anlatıyor?"""
+    return bool(re.search(rf"\bthe\s+(?:[\w-]+\s+){{0,2}}?{re.escape(_ad(yan))}\b", onceki, re.I) and _ONU_SEVER.search(olay))
+
+
+def onunla(bas: str, yan: str, olay: str) -> bool:
+    """"She gives him a high five" (1 Ocak): adı geçmeyen tek yan kişi zamirle anılınca sahnede yoktu, kadın tek başına çiziliyordu."""
+    from otonom_denetci import _baskasi, _insan
+
+    kiz, oglan = bool(_DISIL.search(yan)), bool(_ERIL.search(yan))
+    zamir = _ONA.get((bool(_DISIL.search(bas)), bool(_ERIL.search(bas)), kiz, oglan))
+    # "She drags him onto the beach" (deniz kızı), "The dog licks his face" (köpek): insan olmayan kahramanın sahnesinde "him" kendisi değildir
+    if _insan(bas) != 1 and _insan(yan) == 1 and kiz != oglan and (melez_beden(bas) or gercek_beden(bas) or makine_mi(bas)):
+        onu = _ONA[(True, False, False, True) if oglan else (False, True, True, False)]
+        oznesi = re.match(rf"(?:{'|'.join(['the', *(['he'] if kiz else ['she'])])})\b", olay, re.I) and not re.match(rf"the\s+(?:[\w-]+\s+){{0,2}}?{re.escape(_ad(yan))}\b", olay, re.I)
+        m = oznesi and onu.search(olay, olay.find(" ", 4) if olay[:4].lower() == "the " else 0)
+        return bool(m and not (" " in m[0] and re.search(r"\b(?:shakes?|lowers?|raises?|lifts?|turns?|tilts?|cocks?|buries|hides?|opens?|closes?|wags?|folds?|stretch\w*)\s+$", olay[:m.start()], re.I))
+                    and not _UZAKTA_ANAR.search(olay) and not _baskasi(bas, olay, yan))
+    # "She sniffs the lens and sits down next to him", "he lowers the camera and they watch the sunset side by side" (dişi aslanlı uydurma film, 1 Ocak): aslan iki sahnede de yoktu
+    if _insan(bas) == 1 and gercek_beden(yan):
+        kadin = bool(_DISIL.search(bas))
+        o = re.match(r"(?:(?:At|In|On|By|After|Then|Finally|Suddenly)\b[^,.]{0,30},\s+)?(it|he|she)\s+(?:\w+ly\s+)?(?:" + _HAYVAN_YAPAR + r")(?:e?s)\b", olay, re.I)
+        return bool((o and o[1].lower() in ("it", "he" if kadin else "she") or _IKISI_ARADA.search(olay) or _SONRA_IKISI.search(olay)) and not _baskasi(bas, olay, yan))
+    # "She kneels and wraps a blanket around her legs", "He gives him the key" (1 Ocak): aynı cinsten iki kişide nesne olan zamir ötekidir, yan kişi sahnede yoktu
+    if _insan(bas) == _insan(yan) == 1 and (kiz, oglan) in ((True, False), (False, True)) and (kiz, oglan) == (bool(_DISIL.search(bas)), bool(_ERIL.search(bas))) and (
+            not _UZAKTA_ANAR.search(olay) or re.match(r"(?:he|she)\s+(?:\w+ly\s+)?(?:shows|hands|gives|passes|offers)\s+(?:him|her)\s+(?:the|an?|his|her)\b", olay, re.I)):
+        o, onun, onu = ("she", "her", r"her(?=\s*(?:[.,;!]|$)|\s+(?:an?|the|to|in|on|with|from|up|down|by|into|and|as|while|home|away|high|close|tightly|gently|until|before|after)\b)") if kiz else ("he", "his", "him(?!self)")
+        beden = rf"{onun}\s+(?:legs|knees|feet|shoulders|lap|hands?)"
+        # "closes the door behind him", "the flour falls around him" kendisidir: yalnız fiilin hemen ardındaki zamir ötekini gösterir
+        if re.match(rf"{o}\b(?:[^.]*?\b(?:and|then)\s+|\s+)(?:\w+ly\s+)?[a-z]+s\s+{onu}", olay, re.I) or re.search(
+                rf"^{o}\b[^.]*?\b(?:kiss(?:es)?\s+{onun}\s+(?:forehead|cheeks?|hands?)|kneels?\b[^.]*\b(?:around|over|on)\s+{beden})\b", olay, re.I):
+            return not _baskasi(bas, olay, yan)
+    once = m[0] if (m := re.match(r".*?(?=\b(?:and|as|while|until|then|before)\s+they\b)", olay, re.I)) else ""
+    cogul_ozne = re.search(r"\b(?:the|two|three|his|her|some|many)\s+(?:[\w-]+\s+){0,2}?[a-z]+s\s+(?![\w-]*s\b)[a-z]+", once, re.I)           # "The dogs bark and they run"
+    ikili = (_IKISI_ARADA.search(olay) or _SONRA_IKISI.search(olay) and not cogul_ozne) and not (_HAYVAN_ADI | YAVRU) & set(re.findall(r"[a-z]+", olay.lower()))         # "She tickles her, they both laugh"
+    ustunde = zamir and re.search(_USTUNDEKI.format("her" if kiz else "his"), olay, re.I)
+    gosterir = re.match(rf"{'he' if kiz is False and oglan else 'she'}\s+(?:\w+ly\s+)?(?:shows?|hands?|gives?|passes|offers?|tells?)\s+(?:him|her)\b", olay, re.I)        # "She shows him a photo"
+    resimsiz = re.sub(r"\b(?:an?|the|his|her|their)\s+(?:[\w-]+\s+){0,5}?(?:photo\w*|portrait|picture|drawing)\b(?:\s+of\s+[^.!?]*)?", "it", olay, flags=re.I) if gosterir else olay
+    return bool(_insan(bas) == _insan(yan) == 1 and (ikili or ustunde or zamir and zamir.search(olay) and (gosterir or not _UZAKTA_ANAR.search(olay))) and not _baskasi(bas, resimsiz, yan))
+
+
 def _ikisi_birlikte(sahneler: list[str], tarifler: list[str]) -> list[str]:
     """"They lift a big silver fish out of the water together": bot yan kişiyi yalnız adının geçtiği sahneye yazar. Bu sahnede balıkçı tek başına çiziliyor, denetçi de
     "tam bir kişi" soruyordu (31 Aralık, metin provası). Kahraman tek, yan kişi filmde hep aynıysa ve sahnenin olayı "They" ile açılıyorsa onun da tarifi verilir."""
@@ -1432,33 +1478,7 @@ def _ikisi_birlikte(sahneler: list[str], tarifler: list[str]) -> list[str]:
     ilk = [next((c for c in x if c not in ortak), "") for x in cumleler]
     yan, bas = next(iter(kim)), (_cumleler(sahneler[0]) or [""])[0]
 
-    def onunla(t: str, olay: str) -> bool:
-        """"She gives him a high five" (1 Ocak): adı geçmeyen tek yan kişi zamirle anılınca sahnede yoktu, kadın tek başına çiziliyordu."""
-        from otonom_denetci import _baskasi, _insan
-
-        kiz, oglan = bool(_DISIL.search(yan)), bool(_ERIL.search(yan))
-        zamir = _ONA.get((bool(_DISIL.search(bas)), bool(_ERIL.search(bas)), kiz, oglan))
-        # "She drags him onto the beach" (deniz kızı), "The dog licks his face" (köpek): insan olmayan kahramanın sahnesinde "him" kendisi değildir
-        if _insan(bas) != 1 and _insan(yan) == 1 and kiz != oglan and (melez_beden(bas) or gercek_beden(bas) or makine_mi(bas)):
-            onu = _ONA[(True, False, False, True) if oglan else (False, True, True, False)]
-            oznesi = re.match(rf"(?:{'|'.join(['the', *(['he'] if kiz else ['she'])])})\b", olay, re.I) and not re.match(rf"the\s+(?:[\w-]+\s+){{0,2}}?{re.escape(_ad(yan))}\b", olay, re.I)
-            m = oznesi and onu.search(olay, olay.find(" ", 4) if olay[:4].lower() == "the " else 0)
-            return bool(m and not (" " in m[0] and re.search(r"\b(?:shakes?|lowers?|raises?|lifts?|turns?|tilts?|cocks?|buries|hides?|opens?|closes?|wags?|folds?|stretch\w*)\s+$", olay[:m.start()], re.I))
-                        and not _UZAKTA_ANAR.search(olay) and not _baskasi(bas, olay, yan))
-        # "She sniffs the lens and sits down next to him", "he lowers the camera and they watch the sunset side by side" (dişi aslanlı uydurma film, 1 Ocak): aslan iki sahnede de yoktu
-        if _insan(bas) == 1 and gercek_beden(yan):
-            kadin = bool(_DISIL.search(bas))
-            o = re.match(r"(?:(?:At|In|On|By|After|Then|Finally|Suddenly)\b[^,.]{0,30},\s+)?(it|he|she)\s+(?:\w+ly\s+)?(?:" + _HAYVAN_YAPAR + r")(?:e?s)\b", olay, re.I)
-            return bool((o and o[1].lower() in ("it", "he" if kadin else "she") or _IKISI_ARADA.search(olay) or _SONRA_IKISI.search(olay)) and not _baskasi(bas, olay, yan))
-        once = m[0] if (m := re.match(r".*?(?=\b(?:and|as|while|until|then|before)\s+they\b)", olay, re.I)) else ""
-        cogul_ozne = re.search(r"\b(?:the|two|three|his|her|some|many)\s+(?:[\w-]+\s+){0,2}?[a-z]+s\s+(?![\w-]*s\b)[a-z]+", once, re.I)           # "The dogs bark and they run"
-        ikili = (_IKISI_ARADA.search(olay) or _SONRA_IKISI.search(olay) and not cogul_ozne) and not (_HAYVAN_ADI | YAVRU) & set(re.findall(r"[a-z]+", olay.lower()))         # "She tickles her, they both laugh"
-        ustunde = zamir and re.search(_USTUNDEKI.format("her" if kiz else "his"), olay, re.I)
-        gosterir = re.match(rf"{'he' if kiz is False and oglan else 'she'}\s+(?:\w+ly\s+)?(?:shows?|hands?|gives?|passes|offers?|tells?)\s+(?:him|her)\b", olay, re.I)        # "She shows him a photo"
-        resimsiz = re.sub(r"\b(?:an?|the|his|her|their)\s+(?:[\w-]+\s+){0,5}?(?:photo\w*|portrait|picture|drawing)\b(?:\s+of\s+[^.!?]*)?", "it", olay, flags=re.I) if gosterir else olay
-        return bool(_insan(bas) == _insan(yan) == 1 and (ikili or ustunde or zamir and zamir.search(olay) and (gosterir or not _UZAKTA_ANAR.search(olay))) and not _baskasi(bas, resimsiz, yan))
-
-    return [t or (yan if _IKISI.match(c) or onunla(t, c) else "") for t, c in zip(tarifler, ilk)]
+    return [t or (yan if _IKISI.match(c) or onunla(bas, yan, c) or gercek_beden(yan) and onunki(c, o, yan) else "") for t, c, o in zip(tarifler, ilk, ["", *ilk])]
 
 
 def ikinci_ayir(sahneler: list[str]) -> tuple[list[str], list[str]]:
@@ -1729,6 +1749,12 @@ def yenisini_giyer(tarif: str, oteki: str, ozel: str) -> str:
     """Tarifin başına ya da ayağına bu sahnede başkası giyilen eskisi düşmüş hâli. "She tries on the red dancing shoes" yazan sahnede müşterinin tarifinde "plain black leather boots", kask
     takan bekçinin tarifinde "a red cap" kalıyordu (uydurma film, 1 Ocak): iki ayakkabı da, iki şapka da isteniyordu. "Puts on her shoes" kendi ayakkabısıdır."""
     tarif = yeni_kilik(tarif, oteki, ozel) if tarif else tarif
+    if tarif and (m := re.search(r"(?:^|[.!?,]\s+|\b(?:and|then)\s+)((?:they|he|she|the\s+(?:[\w-]+\s+){0,2}?[\w-]+))\s+(?:\w+\s+){0,4}?barefoot\b", ozel, re.I)):
+        kim, kiz = m[1].split()[-1].lower(), bool(_DISIL.search(tarif))             # "They dance barefoot in the mud": tarifteki çizme bu sahnede yok
+        if (kim == "they" or kim == _ad(tarif) or kim == ("she" if kiz else "he") and not (oteki and bool(_DISIL.search(oteki)) is kiz)) and "barefoot" not in tarif.lower():
+            for eski in dict.fromkeys(x[0] for x in re.finditer(rf"\b{_AYNI_YER['ayak']}\b", tarif, re.I)):
+                tarif = giysisiz(tarif, eski)
+            tarif = re.sub(r"\bwearing\b", "barefoot, wearing", tarif, count=1)
     if not tarif or not re.search(rf"\b{_AYNI_YER['bas']}\b|\b{_AYNI_YER['ayak']}\b", ozel, re.I):
         return tarif
     from otonom_giyilen import giyim
