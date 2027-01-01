@@ -909,6 +909,7 @@ def test_masasiz_yerde_tezgah_uydurulmaz():
     ("a blue boxing robe and red boxing gloves", "plain black boxing boots"), ("a brown suit and a striped tie", "plain brown leather shoes"),
     ("a white wedding dress with a lace coat", "plain white shoes"), ("a black top hat and a black frock coat", "plain black leather shoes"), ("a black suit jacket and trousers", "plain black leather shoes"),
     ("a green hoodie and white running shoes", ""),
+    ("a blue football uniform with shoulder pads", "black cleats"), ("a grey school uniform with a red tie", "plain black leather shoes"), ("a green army uniform", "plain brown leather boots"),
     ("a yellow raincoat over a grey hoodie and black trousers", "plain brown leather boots")])
 def test_ayakkabi_giysinin_turune_uyar(giysi, ayak):
     film = f"A man in his 30s, short beard, wearing {giysi}. A brick hall. He raises one hand."
@@ -918,3 +919,12 @@ def test_ayakkabi_giysinin_turune_uyar(giysi, ayak):
 
 def test_karda_spor_giyen_cizme_giyer():
     assert "plain brown leather boots" in ayakkabili("A man in his 30s, wearing a grey tracksuit. A street under deep snow. He raises one hand.")
+
+
+def test_projektor_sel_degildir_ve_kayikta_balik_ceken_kayigin_disina_konmaz():
+    stat = "A man of 18, short brown hair, wearing a blue football uniform and a white helmet. A stadium at night, bright floodlights. He raises one hand."
+    assert "wearing black cleats, a blue football uniform" in ayakkabili(stat)
+    for olay in ("He hauls the fish over the side of the boat with both arms.", "She pulls the net into the boat.", "He drags the sack toward the cart."):
+        film = f"An old man in his 70s, wearing a yellow coat. {olay} Medium wide shot, eye-level."
+        assert agir_is(film) == film
+    assert "outside the cart" in agir_is("An old man in his 70s, wearing a yellow coat. He pushes the back of the cart. Medium wide shot, eye-level.")

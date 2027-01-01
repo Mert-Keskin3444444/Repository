@@ -175,11 +175,14 @@ _AYAKTA_VAR = re.compile(r"\b(?:\w*shoes?|boots?|booties|sandals?|slippers?|snea
 _AYAGI_ACIK = re.compile(r"\b(?:bare(?:foot\w*| feet|[- ]footed| foot| toes)|toes|swim\w*|dives?|diving|beach|surf\w*|sauna|hammam|bath(?:tub|room|house|es|ing)?|shower|bed|mattress|asleep|sleeps?|sleeping|yoga|"
                          r"judo|karate|sumo|wrestl\w*|ballet|gymnast\w*|mosque|tatami|prehistoric|stone age|cave ?m[ae]n|tribal|wheelchair)\b", re.I)
 _BOTLU = re.compile(r"\b(?:hunters?|soldiers?|explorers?|fisherm[ae]n|motorc\w+|riders?|knights?|climbers?|mountaineers?|cowboys?|farmers?|shepherds?|pirates?|sailors?|firefighters?|miners?|lumberjacks?|"
-                    r"fur|rubber|khaki|parka|uniform|waterproof|raincoat|snow\w*|blizzard|mud\w*|flood\w*)\b", re.I)
+                    r"fur|rubber|khaki|parka|(?<!school )"
+                    r"(?<!nurse )(?<!nurse['’]s )(?<!waiter )(?<!waiter['’]s )(?<!maid['’]s )(?<!hotel )(?<!chef['’]s )(?<!cheerleader )(?<!sports )uniform|waterproof|raincoat|snow(?!drop|[- ]white)\w*|blizzard|mud(?!-?brick)\w*|flood(?!light)\w*)\b", re.I)
 # Eşofmanlı antrenöre, boksöre ve geline kahverengi deri ayakkabı yazılıyordu (film okuması, 1 Ocak): ayakkabı giysinin türüne uyar
 _GIYSIYE_GORE = (
     (re.compile(r"\bboxing\s+(?:[\w-]+\s+)?(?:robe|shorts|trunks|gloves|gear)\b", re.I), "plain black boxing boots"),
-    (re.compile(r"\b(?:track ?suits?|sweat ?(?:pants|suit)|joggers|leggings|hoodie|(?:gym|athletic|basketball|football|soccer|running|track|cycling|sports?)\s+(?:[\w-]+\s+)?(?:shorts|jersey|shirt|kit|uniform|"
+    (re.compile(r"\b(?:football|soccer|rugby|baseball)\s+(?:[\w-]+\s+)?(?:uniform|kit|jersey|shorts|strip)\b", re.I), "black cleats"),
+    (re.compile(r"\bschool\s+uniform\b", re.I), "plain black leather shoes"),
+    (re.compile(r"\b(?:track ?suits?|sweat ?(?:pants|suit)|joggers|leggings|hoodie|(?:gym|athletic|basketball|volleyball|tennis|running|track|cycling|cheerleader|sports?)\s+(?:[\w-]+\s+)?(?:shorts|jersey|shirt|kit|uniform|"
                 r"clothes|outfit|top|jacket|wear)|sportswear|activewear)\b", re.I), "plain white sneakers"),
     (re.compile(r"\b(?:wedding|bridal|bride['’]?s?)\s+(?:dress|gown)\b", re.I), "plain white shoes"),
     (re.compile(r"\b(?:tuxedo|frock coat|tailcoat|top hat|(?:evening|ball|cocktail)\s+(?:dress|gown)|(?:business|three-piece|black|charcoal|formal)\s+(?:[\w-]+\s+)?suit)\b", re.I), "plain black leather shoes"))
@@ -195,7 +198,7 @@ def ayakkabili(metin: str) -> str:
     if _AYAGI_ACIK.search(_TARIF_CUMLESI.sub(lambda m: re.sub(r"\bbare(?:foot\w*| feet|[- ]footed)\b", "", m[0], flags=re.I), metin)):
         return metin
     olayda = {x.lower() for x in _OLAYDAKI_AYAK.findall(_TARIF_CUMLESI.sub(" ", metin))}
-    karli = re.search(r"\b(?:snow\w*|blizzard|mud|muddy|flood\w*|swamp|marsh)\b", metin, re.I) and not re.search(r"\bwindow", metin, re.I)      # pencerenin dışındaki kar
+    karli = re.search(r"\b(?:snow(?!drop|[- ]white)\w*|blizzard|mud|muddy|flood(?!light)\w*|swamp|marsh)\b", metin, re.I) and not re.search(r"\bwindow", metin, re.I)      # pencerenin dışındaki kar
 
     tur = olayda.pop() if len(olayda) == 1 else "sandals" if _ILK_CAG.search(metin) and not karli else ""
     # Onarılan ya da verilen ayakkabı filmin eşyasıysa kahramanınki ona benzemez: ikisi de kahverengi olunca onarılan çift onun ayağında çizilirdi
@@ -211,7 +214,7 @@ def ayakkabili(metin: str) -> str:
             return c
         if not _INSAN_SOZU.search(c[:giyer.start()]) or _INSAN_DEGIL.search(c[:giyer.start()]) or _ALTI_ACIK.search(c):
             return c
-        ozel = "" if tur or karli or _BOTLU.search(c) else next((ayak for k, ayak in _GIYSIYE_GORE if k.search(c, giyer.end())), "")
+        ozel = "" if tur or karli or _BOTLU.search(re.sub(r"\b(?:football|soccer|rugby|baseball|basketball|volleyball)\s+uniform\b", " ", c, flags=re.I)) else next((ayak for k, ayak in _GIYSIYE_GORE if k.search(c, giyer.end())), "")
         return f"{c[:giyer.end()]}{ozel or f'plain {renk} leather ' + (tur or ('boots' if _BOTLU.search(c) or karli else 'shoes'))}, {c[giyer.end():]}"
     return re.sub(r"(?:[^.!?|]|\.(?=\d))+", yaz, metin)
 
@@ -615,7 +618,8 @@ def havuz_disinda(metin: str) -> str:
 # yürütüldü, kayık film boyunca hiç itilmedi. Yandan ve bütünüyle istenince üç çizimin üçünde kıyıda durup kayığı itti.
 _BINILEN = r"boat|rowboat|canoe|raft|dinghy|kayak|skiff|barge|cart|wagon|carriage|chariot|sled|sledge|sleigh|minecart|car|van|truck|lorry|bus|jeep|taxi|tractor|motorcycle|motorbike"
 _MOTORLU = r"car|van|truck|lorry|bus|jeep|taxi|tractor|motorcycle|motorbike"
-_AGIR_IS = re.compile(rf"\b(?P<fiil>shov|push|pull|drag|haul|heav|tow|lug)(?P<cekim>e?s|ing|e?)\s+(?:the|an?|his|her|their)\s+(?:(?!(?:and|or|with|from|toy|model|small|tiny|little|miniature|paper)\b)[\w'’-]+\s+){{0,3}}?"
+_AGIR_IS = re.compile(rf"\b(?P<fiil>shov|push|pull|drag|haul|heav|tow|lug)(?P<cekim>e?s|ing|e?)\s+(?:the|an?|his|her|their)\s+"
+                      r"(?:(?!(?:and|or|with|from|over|into|onto|in|on|across|out|off|up|down|through|along|towards?|to|at|by|under|behind|past|aboard|toy|model|small|tiny|little|miniature|paper)\b)[\w'’-]+\s+){0,3}?"
                       rf"(?:(?:wheels?|stern|bow|back|side|rear|end|hull)\s+of\s+(?:the|an?|his|her|their)\s+(?:[\w-]+\s+){{0,2}}?)?(?P<ne>{_BINILEN}|boulder|tree\s+trunk|cannon|millstone"
                       r"|(?:(?<=massive\s)|(?<=huge\s)|(?<=giant\s)|(?<=heavy\s)|(?<=enormous\s)|(?<=fallen\s)|(?<=trembling\s))(?:stone|rock|log|beam|block|statue|crate|chest|barrel|wardrobe|piano|anchor))\b"
                       r"(?!['’]|-|\s+(?:doors?|windows?|seats?|keys?|horns?|hoods?|trunks?|wheels?|ropes?|hooks?|mirrors?|lids?|over\b))(?![^.!?;]*\b(?:oars?|paddles?|poles?)\b)", re.I)
