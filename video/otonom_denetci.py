@@ -512,6 +512,8 @@ def _baskasi(bas: str, ozel: str, ikinci: str = "", yer: bool = True) -> bool:
     bas = re.sub(r"\b(?:Viking|Samurai|Roman|Aztec|Spartan)(?=\s+(?:age|era|times|ship|longship|village|hall|camp|settlement|empire|city|temple|boat|harbou?r)\b)", "old", bas, flags=re.I)          # "a beach in the Viking age" (1 Ocak)
     # "A painting table stands on the left" (porselen ressamı, 1 Ocak): tablo değil masadır, filmin hiçbir sahnesinde kişi sorulmuyordu
     bas, ozel = (re.sub(r"\b(?:painting|drawing)(?=\s+(?:tables?|desks?|boards?|studio|workshop|room|class|lesson|brush(?:es)?|tools|supplies|kit|apron)\b)", "work", x, flags=re.I) for x in (bas, ozel))
+    # "The bishop taps his staff on the floor" (mozaik ustası, 1 Ocak): asasıdır, çalışanları değil
+    ozel = re.sub(r"\b(?:his|her|the)\s+(?:(?:long|wooden|golden|gold|silver|heavy|tall|old|crooked|carved)\s+)?staff\b(?!\s+(?:members?|room|meeting)\b)", "the stick", ozel, flags=re.I)
     # "a statue of a cat on the right" (tapınak avlusu, 1 Ocak): hayvanın heykeli insana benzemez, kâtiple çırağının bütün kişi soruları düşüyordu
     heykel = re.compile(r"\b(?:statue|sculpture|carving|relief|mural|painting|picture|drawing|photo|portrait)s?\s+of\s+(?:an?\s+|the\s+)?([\w-]+(?:\s+[a-z]+)?)\b", re.I)
     bas, ozel = (heykel.sub(lambda m: "stone" if any(re.sub(r"s$", "", y) in _TUM_HAYVAN for y in m[1].lower().split()) else m[0], x) for x in (bas, ozel))

@@ -845,3 +845,215 @@ def test_cama_dokunan_parmak_durbune_dokunmaz():
     durbun = "Key object: the telescope, a cardboard telescope wrapped in silver foil."
     son = cizilir(f"{bas} {durbun} He points the telescope at the window. His finger taps the glass. ||| {bas} {durbun} He lowers the telescope.").split(" ||| ")
     assert "His finger taps the glass." in son[0]
+
+
+MOZAIKCI = "A Byzantine mosaic artist of thirty-eight, a thin woman with a grey streak in her black hair, wearing a brown wool dress and leather sandals. A half-finished church in Ravenna."
+PISKOPOS = "the bishop, a stout man with a white beard, wearing a purple robe and leather sandals."
+KIRLANGIC = "the swallow, a small dark blue swallow with a forked tail."
+KARTALCI = "A Mongolian eagle hunter's granddaughter of thirteen, a round-faced girl with two long braids, wearing a fox fur hat, a blue quilted coat and brown felt boots. A snowy steppe under high mountains."
+KARTALCI_DEDE = "the grandfather, a bow-legged man of eighty with a thin white beard, wearing a sheepskin coat and brown felt boots."
+ALTIN_KARTAL = "the eagle, a huge golden eagle with a leather hood."
+BACACI = "A Victorian chimney sweep of ten, a skinny boy with soot on his face, wearing a torn black jacket, patched trousers and worn brown boots. A foggy street in London."
+POLIS = "the policeman, a tall man with huge sideburns, wearing a dark blue uniform, a tall helmet and black boots."
+SARMAN = "the cat, a fat ginger cat with a white chest."
+MARSLI = "An astronaut of forty-two, a woman with short brown hair, wearing a white spacesuit and white boots. A dusty red plain on Mars, black rocks."
+GEZGIN = "the robot, a small four-wheeled robot with one blue lens and a bent antenna."
+
+
+@pytest.mark.parametrize("bas, yanlar, ilk, olay, beklenen, gelen", [
+    (KARTALCI, [KARTALCI_DEDE, ALTIN_KARTAL], "The grandfather unties the strap. The eagle shifts on the perch.", "The golden hunter lands on her arm. The grandfather smiles.", "The eagle lands on her arm.", ALTIN_KARTAL),
+    (BACACI, [POLIS, SARMAN], "The policeman lifts his lantern. The cat purrs.", "The ginger one climbs down the uniform. The policeman waits.", "The cat climbs down the uniform.", SARMAN),
+    (BACACI, [POLIS, SARMAN], "The policeman lifts his lantern. The cat purrs.", "The urchin grins with white teeth.", "The sweep grins with white teeth.", ""),
+    (MARSLI, [GEZGIN], "The robot rolls after her.", "The one-eyed helper drives down the slope and stops with its wheel. She crawls toward it.", "The robot drives down the slope", GEZGIN),
+])
+def test_hayvan_ve_robot_yaptigi_isten_taninir(bas, yanlar, ilk, olay, beklenen, gelen):
+    """110. tur (1 Ocak): koluna konan "golden hunter" kartaldır, tekerleğiyle durduran "helper" robottur; karede yoktular."""
+    son = _botta(bas, yanlar, ilk, olay)
+    assert beklenen in son[1] and (not gelen or gelen.rstrip(".") in son[1])
+
+
+@pytest.mark.parametrize("bas, yanlar, ilk, olay", [
+    (KARTALCI, [KARTALCI_DEDE], "The grandfather unties the strap.", "The golden hunter lands on her arm."),          # filmde hayvan yok
+    (BACACI, [POLIS], "The policeman lifts his lantern.", "The ginger one climbs down the wall."),
+    (MARSLI, [GEZGIN], "The robot rolls after her. A helper waves from the hill.", "The helper waves with its claw."),          # adsız bir yardımcı daha var
+])
+def test_kimse_uymuyorsa_soz_kalir(bas, yanlar, ilk, olay):
+    assert olay in _botta(bas, yanlar, ilk, olay)[1]
+
+
+def test_kirlangic_hayvandir_asa_kalabalik_degildir():
+    """Mozaik ustası (1 Ocak): "swallow" hayvan sayılmıyor, "taps his staff" da çalışanlar sanılıyordu; üç kişilik karede kişi sayısı hiç sorulmuyordu. Uzun kuyruklu kırmızı uçurtma kuş değildir."""
+    assert k.canli_hayvan(KIRLANGIC) and k.canli_hayvan("the kite, a black kite with a forked tail.") and not k.canli_hayvan("the kite, a red kite with a long tail.")
+    olay = "The artist presses a gold cube into the wet plaster. The bishop taps his staff on the floor. Medium wide shot."
+    assert any(q[0] == "kisi" for q in sahne_sorulari(MOZAIKCI, olay, PISKOPOS))
+    assert not any(q[0] == "kisi" for q in sahne_sorulari(MOZAIKCI, olay.replace("taps his staff on the floor", "greets the staff members"), PISKOPOS))
+
+
+@pytest.mark.parametrize("bas, yanlar, ilk, olay, beklenen", [
+    (MOZAIKCI, [PISKOPOS], "The bishop waits.", "The bishop waits. The mosaicist spreads her arms.", "The artist spreads her arms."),
+    (BACACI, [POLIS], "The policeman waits.", "The policeman waits. The bobby turns in a circle.", "The policeman turns in a circle."),
+])
+def test_mozaikci_ve_londra_polisi_kendi_adiyla(bas, yanlar, ilk, olay, beklenen):
+    assert beklenen in k.yerlere_ayir(_botta(bas, yanlar, ilk, olay))[2][1]
+
+
+@pytest.mark.parametrize("esya, ilk, olay, beklenen", [
+    ("the parcel, a flat parcel in brown paper tied with blue string.", "She carries the parcel.", "She unties the blue string.", "the blue string of the parcel"),
+    ("the horse, a small glass horse with a blue mane.", "She sets the glass horse on the table.", "She hides the broken leg behind her back.", "the broken leg of the horse"),
+    ("the horse, a small glass horse with a blue mane.", "She sets the glass horse on the table.", "The foal stands a little crooked.", "The horse stands a little crooked."),
+    ("the plant, a tiny green bean plant in a glass jar.", "She carries the plant.", "She holds the sprout up to the sun.", "She holds the plant up to the sun."),
+    ("the plant, a tiny green bean plant in a glass jar.", "She carries the plant.", "She stops the glass with her boot.", "She stops the plant in its glass jar with her boot."),
+])
+def test_paketin_ipi_atin_bacagi_fidenin_kavanozu(esya, ilk, olay, beklenen):
+    son = cizilir(f"{MARSLI} Key object: {esya} {ilk} ||| {MARSLI} {olay}").split(" ||| ")
+    assert beklenen in son[1] and f"Key object: {esya}" in son[1]
+
+
+def test_araya_giren_tarif_son_cumleyi_atlatmaz():
+    """Mars'taki fasulye fidesi (1 Ocak): kavanozun sahnesine tarif girince sıradaki son cümle hiç okunmuyordu, fide ikinci bir bitki sanılıyordu."""
+    bas = "A gardener of sixty, a thin woman with white hair, wearing a green apron and brown boots. A red desert."
+    son = cizilir(f"{bas} Key object: the plant, a tiny green bean plant in a glass jar. She waters the plant. ||| {bas} The jar rolls down the slope. The seedling shakes inside.").split(" ||| ")[1]
+    assert "The plant in its jar rolls" in son and "The plant shakes inside." in son
+
+
+def test_penceredeki_cam_kavanoz_degildir():
+    bas = "A gardener of sixty, a thin woman with white hair, wearing a green apron and brown boots. A kitchen with one window on the left."
+    assert "She taps the glass." in cizilir(f"{bas} Key object: the plant, a tiny green bean plant in a glass jar. She waters the plant. ||| {bas} She taps the glass.").split(" ||| ")[1]
+
+
+DALGIC_NINE = "A Korean haenyeo diver of sixty-eight, a sturdy woman with deep wrinkles and silver hair, wearing a black rubber suit and black fins. A rocky shore on Jeju Island, grey sea."
+DALGIC_TORUN = "the granddaughter, a shy girl of eleven with a round face, wearing a red swimsuit, a white cap and black fins."
+AHTAPOT = "the octopus, a small brown octopus with long curling arms."
+METRO_KEMANCISI = "A subway violinist of twenty-six, a pale man with round glasses, wearing a grey coat, black jeans and worn brown shoes. A tiled subway passage in winter."
+DINLEYEN = "the boy, a boy of five with a runny nose, wearing a blue snowsuit and red mittens."
+HAYVANAT = "A zoo veterinarian of forty-one, a woman with a limp and a blonde ponytail, wearing a green uniform and brown boots. A snow-covered zoo at night."
+BAKICI = "the keeper, a shy man with a red beard, wearing a grey overall and black rubber boots."
+ZURAFA = "the giraffe, a newborn giraffe with wet fur and long thin legs."
+ISTASYON = "A train conductor's widow of seventy-two, a thin woman with a hearing aid and a grey bun, wearing a brown coat, a green scarf and black shoes. A small village station at dusk."
+GAR_SEFI = "the stationmaster, a young man with a thin mustache, wearing a dark blue uniform, a red cap and black shoes."
+FIRINCI_NAPOLI = "A night-shift baker of thirty-five, a big man with flour in his beard, wearing a white T-shirt, a checked apron and white clogs. A narrow bakery in Naples."
+RAHIBE = "the nun, a tiny old woman with thick glasses, wearing a grey habit, a white veil and brown sandals."
+
+
+@pytest.mark.parametrize("bas, yanlar, ilk, olay, beklenen, gelen", [
+    (DALGIC_NINE, [DALGIC_TORUN, AHTAPOT], "The granddaughter stares at the waves. The octopus clings to a stone.", "The little swimmer takes a breath and dives.", "The granddaughter takes a breath and dives.", DALGIC_TORUN),
+    (DALGIC_NINE, [DALGIC_TORUN, AHTAPOT], "The granddaughter stares at the waves. The octopus clings to a stone.", "The eight-armed creature slides into a crack.", "The octopus slides into a crack.", AHTAPOT),
+    (METRO_KEMANCISI, [DINLEYEN], "The boy stops.", "The little listener takes off one red mitten.", "The boy takes off one red mitten.", DINLEYEN),
+    (HAYVANAT, [BAKICI, ZURAFA], "The keeper holds the lamp. The giraffe lies on the ground.", "The long-legged baby stands.", "The giraffe stands.", ZURAFA),
+    (ISTASYON, [GAR_SEFI], "The stationmaster sweeps the platform.", "The train roars past. The elderly passenger holds her scarf to her lips.", "The widow holds her scarf to her lips.", ""),
+    (FIRINCI_NAPOLI, [RAHIBE], "The nun knocks on the window.", "The nun waits. The giant catches the bread in his apron.", "The baker catches the bread in his apron.", ""),
+    (FIRINCI_NAPOLI, [RAHIBE], "The nun knocks on the window.", "He opens the door. The sister holds up ten fingers.", "The nun holds up ten fingers.", RAHIBE),
+])
+def test_kucuk_yuzucu_yasli_yolcu_ve_digerleri(bas, yanlar, ilk, olay, beklenen, gelen):
+    """111. tur (1 Ocak): filmin tek çocuğu "the little swimmer", tek yaşlısı "the elderly passenger" diye anılınca tarifi kareye girmiyor, kişi sorusu düşüyordu."""
+    son = _botta(bas, yanlar, ilk, olay)
+    assert beklenen in son[1] and (not gelen or gelen.split(", wearing")[0].rstrip(".") in son[1])
+
+
+@pytest.mark.parametrize("bas, yanlar, ilk, olay", [
+    (METRO_KEMANCISI, [DINLEYEN], "The boy stops. A little listener waves from the stairs.", "The little listener takes off one mitten."),          # adsız başka bir çocuk
+    (ISTASYON, [GAR_SEFI], "The stationmaster sweeps the platform.", "The little swimmer dives."),          # filmde çocuk yok
+    (ISTASYON, [GAR_SEFI], "An elderly passenger gets off. The stationmaster sweeps the platform.", "The elderly passenger holds her bag."),
+])
+def test_baska_biri_varsa_takma_ad_kalir(bas, yanlar, ilk, olay):
+    assert olay in _botta(bas, yanlar, ilk, olay)[1]
+
+
+def test_uc_kisilik_karede_adsiz_kalan_ucuncudur():
+    """Koreli dalgıç nine ve torunu (1 Ocak): "The novice whistles back" torundur; kahramanın adı geçmeyen sahnede söz değişmez, çünkü o da olabilir."""
+    ilk = f"The granddaughter stares at the waves. The octopus clings to a stone. {UC_BUTUN}"
+    son = _botta(DALGIC_NINE, [DALGIC_TORUN, AHTAPOT], ilk, f"The diver laughs. The octopus waves one arm. The novice whistles back. {UC_BUTUN}", f"The octopus hides. The beginner coughs. {UC_BUTUN}")
+    assert "The granddaughter whistles back." in son[1] and DALGIC_TORUN.split(", wearing")[0] in son[1] and UC_BUTUN in son[1]
+    assert "The beginner coughs." in son[2]
+
+
+@pytest.mark.parametrize("bas, olay, beklenen", [
+    (METRO_KEMANCISI, "The violinist plays with closed eyes.", "The violinist plays the violin with closed eyes."),
+    (METRO_KEMANCISI, "He plays softly. A coin falls.", "He plays the violin softly."),
+    (METRO_KEMANCISI, "A string snaps and whips his cheek.", "A string of the violin snaps"),
+    (METRO_KEMANCISI, "He looks at the three strings.", "the three strings of the violin."),
+    (METRO_KEMANCISI, "He plays cards with the boy.", "He plays cards with the boy."),
+    (METRO_KEMANCISI, "He lifts the violin. He plays with closed eyes.", "He plays with closed eyes."),          # adı sahnede var
+    (METRO_KEMANCISI.replace("violinist", "pianist"), "The pianist plays with closed eyes.", "The pianist plays the piano with closed eyes."),
+    (METRO_KEMANCISI.replace("violinist", "gambler"), "He plays with closed eyes.", "He plays with closed eyes."),
+])
+def test_calgicinin_calgisi_yazilir(bas, olay, beklenen):
+    """Metro kemancısı (1 Ocak): keman hiçbir sahnede adıyla geçmiyor, elinde ne olduğu belli değildi."""
+    assert beklenen in cizilir(f"{bas} The passage is empty. ||| {bas} {olay}").split(" ||| ")[1]
+
+
+@pytest.mark.parametrize("esya, ilk, olay, beklenen", [
+    ("the carpet, a small blue carpet with a white peacock in the middle.", "She unrolls the carpet.", "A torch falls, and the fringe catches fire.", "the fringe of the carpet catches fire"),
+    ("the carpet, a small blue carpet with a white peacock in the middle.", "She unrolls the carpet.", "She turns the rug over.", "She turns the carpet over."),
+    ("the carpet, a small blue carpet with a white peacock in the middle.", "She unrolls the carpet.", "She sews a second small bird into the burnt spot.", "the burnt spot of the carpet"),
+    ("the watch, a silver pocket watch with a cracked glass.", "She holds the watch to her ear.", "He grabs the silver chain and rolls onto the platform.", "the silver chain of the watch"),
+])
+def test_halinin_sacagi_saatin_zinciri(esya, ilk, olay, beklenen):
+    son = cizilir(f"{ISTASYON} Key object: {esya} {ilk} ||| {ISTASYON} {olay}").split(" ||| ")
+    assert beklenen in son[1] and f"Key object: {esya}" in son[1]
+
+
+GAYDACI = "A Scottish bagpiper of sixty-three, a red-faced man with white side whiskers, wearing a green kilt, a black jacket, white socks and black shoes. A misty hill in the Highlands."
+COBAN_KOPEGI = "the sheepdog, a black and white sheepdog with one blue eye."
+GAYDA = "Key object: the bagpipes, old bagpipes with a green tartan bag."
+SUSI_CIRAGI = "A Japanese sushi apprentice of twenty, a nervous man with a cut on his thumb, wearing a white coat, black trousers and white clogs. A tiny sushi bar in Osaka at night."
+SUSI_USTASI = "the master, an old man with bushy eyebrows, wearing a grey kimono and straw sandals."
+ASCI_KOLE = "A Roman slave cook of thirty, a round woman with flour on her cheeks, wearing a grey tunic and leather sandals. A kitchen in Pompeii, a hot hearth."
+EFENDISI = "the master, a fat bald man with rings, wearing a white toga and red sandals."
+CATI_BAHCIVANI = "A rooftop gardener of seventy-four, a tiny woman with a hump and a straw hat, wearing a flowered dress and yellow boots. A flat roof in Hong Kong between towers."
+DAGITICI = "the delivery man, a tired man of thirty with dark circles under his eyes, wearing a red uniform, a helmet and black sneakers."
+DOMATES = "Key object: the tomato, a huge crooked red tomato on a green stem."
+KULE_COCUGU = "A clock tower guard's son of seven, a chubby boy with a runny nose, wearing a blue wool coat and black shoes. A church tower in a snowy town."
+TEK_BACAKLI = "the father, a one-legged man of fifty with a grey braid, wearing a dark uniform and one black boot."
+KUZGUN = "the raven, a large black raven with a silver ring on its leg."
+KAMYONCU = "A Siberian truck driver of forty-seven, a heavy man with a gold tooth, wearing a brown leather jacket and felt boots. An ice road across a frozen lake."
+OTOSTOPCU = "the hitchhiker, a young woman with a freckled face, wearing a yellow ski suit and white boots."
+HASKI = "the husky, a grey husky with blue eyes."
+
+
+@pytest.mark.parametrize("bas, yanlar, ilk, olay, beklenen, gelen", [
+    (SUSI_CIRAGI, [SUSI_USTASI], "The master watches.", "The bushy eyebrows go up.", "The master's bushy eyebrows go up.", SUSI_USTASI),
+    (SUSI_CIRAGI, [SUSI_USTASI], "The master watches.", "The sushi chef takes the plate out of his hand.", "The master takes the plate", SUSI_USTASI),
+    (SUSI_CIRAGI, [SUSI_USTASI], "The master watches.", "The master ties the cloth on the youngster.", "on the apprentice.", SUSI_USTASI),
+    (ASCI_KOLE, [EFENDISI], "The master sniffs at the pots.", "The nobleman clings to her sleeve.", "The master clings to her sleeve.", EFENDISI),
+    (ASCI_KOLE, [EFENDISI], "The master sniffs at the pots.", "The cook lifts her owner into a boat.", "lifts her master into a boat.", EFENDISI),
+    (CATI_BAHCIVANI, [DAGITICI], "The delivery man steps out.", "The courier holds the box over the plants.", "The delivery man holds the box", DAGITICI),
+    (KULE_COCUGU, [TEK_BACAKLI, KUZGUN], "The father winds the rope. The raven sits in the window.", "The veteran pulls at the lever.", "The father pulls at the lever.", TEK_BACAKLI),
+    (KULE_COCUGU, [TEK_BACAKLI, KUZGUN], "The father winds the rope. The raven sits in the window.", "The black wings beat in his face.", "The raven's black wings beat", KUZGUN),
+    (KAMYONCU, [OTOSTOPCU, HASKI], "The hitchhiker raises her thumb. The husky sits in the snow.", "The blue-eyed passenger sleeps.", "The husky sleeps.", HASKI),
+])
+def test_parcasiyla_ya_da_isiyle_anilan(bas, yanlar, ilk, olay, beklenen, gelen):
+    """112. tur (1 Ocak): yalnız kaşıyla, kanadıyla ya da öteki işiyle anılan kişi ve hayvan kareye girmiyordu."""
+    son = _botta(bas, yanlar, ilk, olay)
+    assert beklenen in son[1] and gelen.split(", wearing")[0].rstrip(".") in son[1]
+
+
+@pytest.mark.parametrize("bas, yanlar, ilk, olay", [
+    (KULE_COCUGU, [TEK_BACAKLI], "A veteran waits at the door. The father winds the rope.", "The veteran pulls at the lever."),          # başka bir gazi
+    (CATI_BAHCIVANI, [DAGITICI], "The delivery man steps out. A courier waves from below.", "The courier holds the box over the plants."),
+    (SUSI_CIRAGI, [SUSI_USTASI], "The master watches.", "The red wings of the lantern move."),
+    (KULE_COCUGU, [TEK_BACAKLI], "The father winds the rope.", "The father coughs. The runner slaps him on the shoulder."),          # vuran çocuğun kendisidir
+])
+def test_parcasi_ya_da_isi_baskasininsa_soz_kalir(bas, yanlar, ilk, olay):
+    assert olay in _botta(bas, yanlar, ilk, olay)[1]
+
+
+def test_filmin_tek_kopegi_cinsiyle_de_anilir():
+    """Gaydacının çoban köpeği (1 Ocak): "The collie chases it" cümlesinde köpek kendini kovalıyordu, kovalanan faredir."""
+    son = _botta(GAYDACI, [COBAN_KOPEGI], "The sheepdog covers its ears.", "A mouse jumps out. The collie chases it around the stone.")
+    assert "The dog chases it around the stone." in son[1] and "one blue eye" in son[1]
+    assert "the collie dog" in _botta(GAYDACI, [COBAN_KOPEGI], "The sheepdog covers its ears. A collie barks.", "He waves at the collie.")[1]
+
+
+@pytest.mark.parametrize("bas, esya, ilk, olay, beklenen", [
+    (GAYDACI, GAYDA, "He blows into the bagpipes.", "The instrument roars over the valley.", "The bagpipes roar over the valley."),
+    (GAYDACI, GAYDA, "He blows into the bagpipes.", "He shakes the green bag.", "the green bag of the bagpipes."),
+    (CATI_BAHCIVANI, DOMATES, "She ties the tomato to a stick.", "He holds a box over the big fruit.", "over the tomato."),
+    (CATI_BAHCIVANI, DOMATES, "She ties the tomato to a stick.", "She weighs the red giant in her hands.", "She weighs the tomato in her hands."),
+    (CATI_BAHCIVANI, DOMATES, "She ties the tomato to a stick.", "She cuts the crooked thing in half.", "She cuts the tomato in half."),
+    (CATI_BAHCIVANI, "Key object: the ring, a yellow rubber diving ring.".replace("yellow", "blue"), "She throws the ring.", "She puts one hand on the blue rubber.", "one hand on the ring."),
+    (SUSI_CIRAGI, "Key object: the knife, a long thin knife with a dark wooden handle.", "The apprentice draws the knife through the tuna.", "The apprentice tries again.", "tries again with the knife."),
+])
+def test_dev_domates_gayda_ve_halka_adiyla_yazilir(bas, esya, ilk, olay, beklenen):
+    son = cizilir(f"{bas} {esya} {ilk} ||| {bas} {olay}").split(" ||| ")
+    assert beklenen in son[1] and esya in son[1]

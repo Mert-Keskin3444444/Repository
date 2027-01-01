@@ -25,8 +25,10 @@ _TAKILAN = {
     "sirt": "backpacks?|rucksacks?|parachutes?",
     "el": "gloves?|mittens?|gauntlets?",
     "ayak": "boots|shoes|sneakers|sandals|slippers|skates|snowshoes|flippers|fins"}
+# "The grandfather puts the fox hat back on her braids." (denetimin 110. turu): saçın başka adları da baştır
+_SAC = "hair|curls|braids?|plaits?|locks|dreadlocks|tresses|pigtails?|ponytails?|bun|scalp"
 _BEDENDE = {
-    "bas": "heads?|hair|brows?|foreheads?|ears|eyes|faces?", "yuz": "faces?|eyes?|nose|mouth|ears|heads?", "boyun": "necks?|throat|shoulders|heads?|hair|face|mouth|nose|chin|chest", "taki": "necks?|chest",
+    "bas": f"heads?|{_SAC}|brows?|foreheads?|ears|eyes|faces?", "yuz": "faces?|eyes?|nose|mouth|ears|heads?", "boyun": f"necks?|throat|shoulders|heads?|{_SAC}|face|mouth|nose|chin|chest", "taki": "necks?|chest",
     "ust": "shoulders|back|body|chest|arms|necks?|waist", "sirt": "back|shoulders?", "el": "hands?|fingers?|fists?|wrists?", "ayak": "feet|foot|legs?"}
 # Niteliğin yerinde yüklem duramaz: "The boy drops goggles". "glass", "enormous" gibi sıfatlar -s ile biter ama geniş zaman değildir.
 _ARADA_OLMAZ = r"(?!(?:and|or|of|with|in|on|to|from|for|over|around|into|the|an?|his|her|its|their|as|while|off|up|down|back|own)\b|[\w-]*[^su\W]s\s|[\w-]*[^o\W]us\s|[\w-]+['’]s\s)"
@@ -36,7 +38,7 @@ _SIFAT = (r"(?:red|blue|green|yellow|orange|purple|pink|brown|black|white|gr[ae]
 _GIYSI = re.compile(
     rf"\b(?:(?:(?:the|an?|his|her|its|their|one|both)\s+|(?P<iyesi>(?:(?:the|his|her|their)\s+)?(?:{_ARADA_OLMAZ}[\w-]+\s+){{0,2}}[\w-]+['’]s)\s+)(?:own\s+)?(?P<nasil>(?:{_ARADA_OLMAZ}[\w'’-]+,?\s+){{0,5}}?)|(?P<sade>(?:{_SIFAT},?\s+){{0,3}}))"
     rf"(?P<ne>{'|'.join(f'(?P<{yer}>{x})' for yer, x in _TAKILAN.items())})\b(?!['’-]|\s+(?:sleeves?|collar|straps?|pockets?|buttons?|hem|laces?|rack|hook|box|stand|strings?|cords?|edge|corner|brim|tail|buckle|zipper|"
-    r"shop|bag|case|tree|peg|hanger|of\s+(?:the|an?|his|her|their)\s+(?:[\w-]+\s+){0,2}?(?:car|taxi|cab|truck|van|jeep|bus|stove|tree|bottle|hill)|of\s+(?:calm|indifference|courage|bravery|confidence|joy|fear|sorrow|grief|pain|anger|ice|mud|snow|dust|sweat|foam|clouds?|leaves|light))\b)", re.I)
+    r"shop|bag|case|tree|peg|hanger|of\s+(?:the|an?|his|her|their)\s+(?:[\w-]+\s+){0,2}?(?:car|taxi|cab|truck|van|jeep|bus|stove|tree|bottle|hill|head)|of\s+(?:calm|indifference|courage|bravery|confidence|joy|fear|sorrow|grief|pain|anger|ice|mud|snow|dust|sweat|foam|clouds?|leaves|light))\b)", re.I)
 
 
 def _genis(f: str) -> str:
@@ -76,7 +78,7 @@ _AYARLAR = re.compile(_cekimler("button", "zip", "fasten", "buckle", "lace", "ti
 _KILITLER = re.compile(_cekimler("lock", "seal", "latch", "secure", "fasten") + r"\s*$", re.I)               # "locks the helmet": uzay giysisinin kaskı
 _DURUR = r"(?=\s*[,.;!]|\s*$|\s+(?:and|then|before|after|while|until|without|because|so|once|when|as|with|again|quickly|tightly|under|against|over|in|at|for)\b)"
 _USTUNE = re.compile(
-    r"\s+(?:(?:back|down|up|low|tight|tightly|snugly|firmly|gently|carefully|slowly|warmly)\s+){0,2}(?:on|onto|over|around|about|across)\s+(?:(?P<iye>his|her|its|their)\s+(?P<oz>own\s+)?(?:(?!and\b)\w+\s+){0,2}?(?P<beden>\w+)|"
+    r"\s+(?:(?:back|down|up|low|tight|tightly|snugly|firmly|gently|carefully|slowly|warmly)\s+){0,2}(?:on|onto|over|around|about|across)\s+(?:(?:the\s+)?(?:top|crown|back)\s+of\s+)?(?:(?P<iye>his|her|its|their)\s+(?P<oz>own\s+)?(?:(?!and\b)\w+\s+){0,2}?(?P<beden>\w+)|"
     r"(?P<sahip>(?:(?:the|his|her|their)\s+)?(?:[\w-]+\s+){0,3}?[\w-]+)['’]s\s+(?:\w+\s+){0,2}?(?P<beden2>\w+)|(?P<kendi>himself|herself|itself|themselves)|(?P<zamir>him|her|them)|(?P<kisi>the\s+(?:[\w-]+\s+){0,3}?[\w-]+))"
     r"(?=\s*[,.;!]|\s*$|\s+(?:and|as|while|with|before|then|to|in|at|until|so|against|from|under)\b)", re.I)
 _CIKAN_FIIL = re.compile(rf"(?:(?:{_TAKAR}|{_ALIR})(?:\s+(?:up|off|back|out\s+of|down))?(?:\s+(?:him|her|them|the\s+(?:[\w-]+\s+){{0,2}}?[\w-]+))?|{_DISINA}|\bwithout)\s*$", re.I)
@@ -85,7 +87,7 @@ _TUTAR = re.compile(rf"(?:{_cekimler('hold', 'clutch', 'grip', 'press', 'push', 
 _YERINDE = re.compile(r"\s+(?:(?:down|tight)\b|in\s+place\b|(?:on|onto|to|against|over)\s+(?:his|her|its|the)\s+(?:head|face|hair|ears|shoulders)\b|(?:against|in)\s+the\s+(?:wind|gale|storm|rain))", re.I)
 _DUSER = re.compile(
     r"\s+(?:(?:back\s+)?off\b|(?:breaks?|shatters?|melts?|burns?|dissolves?|vanish(?:es)?|disappears?)\b|from\s+(?:his|her|its|the)\b|(?:falls|flies|blows|tumbles|slips|slides|rolls|drops|comes|sails|lands|floats|sinks|lies|rests|sits|hangs|waits|lying|resting|hanging|floating)\b"
-    r"(?!\s+(?:\w+ly\s+)?(?:on|over|around|down|across|low|askew|crooked)\b(?:\s+(?:on|over)\b)?\s*(?:(?:his|her|its|one)\s+(?:\w+\s+)?(?:head|eyes?|face|brow|ears|neck|shoulders|back|chest)\b|[,.;]|$))|"
+    r"(?!\s+(?:\w+ly\s+)?(?:on|over|around|down|across|low|askew|crooked)\b(?:\s+(?:on|over)\b)?\s*(?:(?:his|her|its|one)\s+(?:\w+\s+)?(?:head|" + _SAC + r"|eyes?|face|brow|ears|neck|shoulders|back|chest)\b|[,.;]|$))|"
     r"(?:in|under|on)\s+(?:his|her|its|both|one)\s+(?:\w+\s+)?(?:hands?|arms?|lap|fists?|knees?|grip)\b|(?:beside|next\s+to|near)\s+(?:him|her|it|the)\b)", re.I)
 _CIPLAK = (("bas", re.compile(r"\bbare-?\s?head(?:ed)?\b", re.I)), ("ayak", re.compile(r"\bbarefoot\b|\bbare\s+(?:feet|foot|toes)\b", re.I)), ("el", re.compile(r"\bbare\s+(?:hands?|fingers?|knuckles)\b", re.I)))
 
