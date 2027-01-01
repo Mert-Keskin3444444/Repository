@@ -32,9 +32,10 @@ import { defterMetni, onarimSozu } from "./onarim.js";
 import { bilemedi, dersMetni, dersOku, ogren } from "./ogren.js";
 import { onundekiMetni } from "./onundeki.js";
 import { bilgileri, bilgiMetni, soruNotu } from "./bilgi_defteri.js";
-import { hesaplar, hesapNotu, hesapSorusuMu, kanalOzeti, sayilarTutar, turleri, yayinlariOku, yolMetni, zorMu } from "./dusunme_yolu.js";
+import { durumlar, hesaplar, hesapNotu, hesapSorusuMu, kanalOzeti, sayilarTutar, turleri, yayinlariOku, yolMetni, zorMu } from "./dusunme_yolu.js";
 import { benzerSozler, celisir, harfDuzelt, KUYRUKTAKI, ORNEK_SOZLER, sadele, SON, SON_ISTENEN, SON_YT, sozMetni, yaziyiAc } from "./soz_defteri.js";
 import { gunluSaat, TAKVIM_SAATLERI, kalanPlanNotu, yayinOku, yayinsiz } from "./takvim.js";
+import { sozdenEkran } from "./yanlis.js";
 
 // [model, düşünme, yanıt sınırı]. Sınıra düşünme de girer: uzun yazıda 1500 yetmiyor, yanıt yarıda kesiliyordu. qwen'in dakikalık yanıt hakkı
 // 1000 token'dır, fazlasını isteyen çağrı hiç işlenmez.
@@ -794,7 +795,9 @@ const ISLER = {
     ne: `bozukluğu kaydeder, düzeltir (id: biten videonun kaydı, belirsizse boş; sahne; deger: ${[...SORULAN, "ses", "ekran"].join("/")})`,
     hazirla: (o, v, d) => {
       const soz = String(v.yazi || v.metin || "").slice(0, 400), x = kusurOku(soz), deger = String(v.deger || ""), kod = deger.split(/\W+/).filter((k) => Object.hasOwn(KUSURLAR, k));
-      if (deger === "ekran" && !x.nolar.length) return { ekran: `/kusur ekran ${soz}` };
+      // "Kuyrukta süre yanlış yazıyo": model türünü yazmayınca son videonun kusuru soruluyordu.
+      const ekranda = !deger && !x.kodlar.length && !x.sesli && !x.video && sozdenEkran(soz);
+      if ((deger === "ekran" || ekranda) && !x.nolar.length) return { ekran: `/kusur ekran ${soz}` };
       const k = uretilen(d, v.id), bekleyen = !k && kuyrukta(d, v.id);
       if (bekleyen) return { hata: `${adi(bekleyen)} daha üretilmedi. Senaryosunda ne değişsin, onu yaz.` };
       const nolar = x.nolar.length ? x.nolar : Number(v.sahne) > 0 ? [Math.round(v.sahne)] : [];
@@ -920,7 +923,9 @@ const ISLER = {
     hazirla: (o, v, d) => {
       const k = d.gecmis.find((x) => x.id === String(v.id) && x.durum === "yuklenemedi");
       const n = d.kuyruk.length;
-      return k ? { metin: `📤 Pod açılacak ve ${n ? "önce bu video yüklenecek" : "yalnız yükleme tekrarlanacak"}: ${tirnak(k.baslik)}${n ? `\nSonra kuyruktaki ${n} iş üretilecek.` : ""}`, komut: `/yukle_tekrar ${k.id}`, onay: "📤 Podu Aç ve Yükle" } : { hata: "Yükleme bekleyen böyle bir video yok." };
+      // "Niye yüklenememiş" diye sorana önce nedeni söylenir, düğme arkasından gelir.
+      const neden = k && /(?<!\p{L})(?:ni[yç]e|neden|sebe[pb]\p{L}*)(?!\p{L})/iu.test(v.yazi || "") ? `Video hazır ama YouTube'a yüklenemedi${k.neden ? `: ${k.neden}` : d.yt?.kapali ? ", çünkü YouTube bağlı değil" : ". Nedenini o an yazmıştım, kaydımda durmuyor"}.\n\n` : "";
+      return k ? { metin: `${neden}📤 Pod açılacak ve ${n ? "önce bu video yüklenecek" : "yalnız yükleme tekrarlanacak"}: ${tirnak(k.baslik)}${n ? `\nSonra kuyruktaki ${n} iş üretilecek.` : ""}`, komut: `/yukle_tekrar ${k.id}`, onay: "📤 Podu Aç ve Yükle" } : { hata: "Yükleme bekleyen böyle bir video yok." };
     },
   },
   bagla: {
@@ -1276,7 +1281,8 @@ const YAPTIM = /(?:ekle|sil|yayınla|başlat|durdur|aç|kapat|değiştir|ayarla|
 /** Hesap sorusunun dayandığı sayılar (dusunme_yolu.js): kuyruktaki her iş kendi ayarındaki videoların ortalamasıyla sayılır. */
 async function hesapVerisi(o, d) {
   const ort = ortalama(d.gecmis), isler = d.kuyruk.map((k) => ortalama(d.gecmis, k)).filter(Boolean), kira = await oku(o, "disk_kira").catch(() => null);
-  return { bakiye: d.h?.bakiye || 0, dk: ort?.dk, usd: ort?.usd, kuyruk: { adet: isler.length, dk: isler.reduce((t, k) => t + k.dk, 0), usd: isler.reduce((t, k) => t + k.usd, 0) }, uretiyor: Boolean(d.u), kira: kira?.usd || 0 };
+  return { bakiye: d.h?.bakiye || 0, dk: ort?.dk, usd: ort?.usd, kuyruk: { adet: isler.length, dk: isler.reduce((t, k) => t + k.dk, 0), usd: isler.reduce((t, k) => t + k.usd, 0) }, uretiyor: Boolean(d.u), kira: kira?.usd || 0,
+    acik: d.h && d.h.acik.map((p) => Number(p.costPerHr) || 0), sirada: d.kuyruk.map((k) => kisa(k.baslik || k.konu, 60)), uretilen: d.u && { ad: kisa(d.u.baslik, 60), yuzde: yuzde(d.u.asama) } };
 }
 // "Neden 1 dakikalık video yapamıyoruz" bilgi sorusudur; "1 dakikalık video yap" emirdir: emre bilgi eklenmez, küçük model işi soru sanıyor.
 const VIDEO_EMRI = /(?<!\p{L})(?:yap|[çc]ek|haz[ıi]rla|olu[şs]tur|[üu]ret|ekle|ba[şs]lat|de[ğg]i[şs]tir|yazd[ıi]r|yaz|devam et|kur)(?:al[ıi]m|elim|sana|sene|[ıi]ver|iver|ar m[ıi]s[ıi]n|er misin|[ıi]r m[ıi]s[ıi]n|ir misin)?(?!\p{L})/iu;
@@ -1349,11 +1355,15 @@ export async function asistanYanitla(o, yazi) {
   // Aynı söze ikinci kez takılmasın: benzer sözün dersi, eski mesajlardan önce gelir. Son iki mesaj ve yazının kendisi dersten önemlidir.
   const acikMetin = yaziyiAc(metin) || metin; // model çözemezse ekran "kyrk" değil "kuyruk" diye aranır
   // Üçü de yalnız bu mesaj için eklenir, önemlisi önce: önündeki video, kendi sözünden öğrenilen ders, söz defterindeki benzerler.
-  const ogrendi = await dersOku(o).catch(() => ({ dersler: [] })), tur_ = turleri(metin), bildigi = env.YETKI || (VIDEO_EMRI.test(metin) && !tur_.cok) ? [] : bilgileri(metin, ogrendi.bilgiler), ekranAcar = (deger) => /(?<!\p{L})(?:aç|göster|getir|gör[eü])/iu.test(metin) || benzerSozler(metin).some((x) => x.puan > 0.6 && typeof x.karsilik !== "string" && x.karsilik.some((y) => !deger || (y.is === "ekran" && y.deger === deger)));
-  const hesapV = { bakiye: d.h?.bakiye || 0, ...(tur_.hesap && (await hesapVerisi(o, d))) }, cikan = tur_.hesap && !env.YETKI ? hesaplar(metin, hesapV) : [];
-  const yalnizSoru = !ekranAcar() && !["kosul", "cok", "kod", "oneri", "itiraz", "kanal"].some((t) => tur_[t]);
+  const ogrendi = await dersOku(o).catch(() => ({ dersler: [] })), tur_ = turleri(metin), bildigi = env.YETKI || (VIDEO_EMRI.test(metin) && !tur_.cok) ? [] : bilgileri(metin, ogrendi.bilgiler), acEmri = /(?<!\p{L})(?:aç(?![ıi][klş])|göster|getir|gör[eü])/iu.test(metin), ekranAcar = (deger) => acEmri || benzerSozler(metin).some((x) => x.puan > 0.6 && typeof x.karsilik !== "string" && x.karsilik.some((y) => !deger || (y.is === "ekran" && y.deger === deger)));
+  const hesapV = { bakiye: d.h?.bakiye || 0, ...((tur_.hesap || tur_.durum) && (await hesapVerisi(o, d))) }, kayitta = tur_.durum && !env.YETKI ? durumlar(metin, hesapV) : [];
+  const cikan = [...kayitta, ...(tur_.hesap && !env.YETKI ? hesaplar(metin, hesapV) : [])];
+  // "Pod kapandı mı" söz defterinde pod ekranına da benziyor; sorduğunun yanıtı tek cümledir, ekran ancak "aç, göster" derse açılır.
+  const yalnizSoru = !(tur_.durum === "pod" ? acEmri : ekranAcar()) && !["kosul", "cok", "kod", "oneri", "itiraz", "kanal"].some((t) => tur_[t]);
   const yalnizBilgi = bildigi.length > 0 && yalnizSoru && !(tur_.hesap && /\d/.test(metin));
   const yalnizHesap = !yalnizBilgi && cikan.length > 0 && yalnizSoru && !VIDEO_EMRI.test(metin) && hesapSorusuMu(metin);
+  const hazirYanit = kayitta.length > 0 && yalnizHesap && metin.split(/\s+/).length <= 9; // kısa durum sorusunun yanıtı koddadır, yapay zekâya sorulmaz
+  const sohbetMi = (tur_.duygu || tur_.kanal) && !ekranAcar();
   const bilgi = bildigi.length && !yalnizBilgi ? bilgiMetni(metin, tur_.cok, ogrendi.bilgiler) : "";
   const ekler = env.YETKI ? [] : [yalnizHesap ? "" : yolMetni(tur_, metin, { ...hesapV, kanal: tur_.kanal ? await kanalVerisi(o) : "" }), bilgi, await onundekiMetni(env, d, env.YANITLANAN || kisaYanit(metin, gecmis)).catch(() => ""), dersMetni({ dersler: ogrendi.dersler.filter((x) => !x.kendi || !celisir(x)) }, metin), await defterMetni(env, metin).catch(() => ""), bildigi.length && !tur_.cok ? "" : sozMetni(metin)].filter(Boolean); // bilgi sorusunda iş örnekleri küçük modeli işe itiyor
   let harf = sabit + istek.content.length + ekler.join("").length + onceki.reduce((t, m) => t + m.content.length, 0);
@@ -1392,6 +1402,7 @@ export async function asistanYanitla(o, yazi) {
     // "Video nasıl yapılıyor, anlatsana" sözünü küçük model o konuda yeni bir video sanıyordu.
     // "Eller niye bozuk çıkıyor" da son videonun kusuru diye kaydediliyordu: hangi video ya da sahne olduğu yazılmadıysa sorudur.
     const soruya = (v) => HIKAYELI.includes(v?.is) || (v?.is === "sorun_bildir" && !/sahne|(?:bu|şu|son|o) video/iu.test(metin)) || (bilgi && v?.is === "ekran" && !ekranAcar(v.deger));
+    if (sohbetMi && liste.every((v) => v?.is === "ekran")) return ["Ekran açılmadı: Mert ekran istemedi, seninle konuşuyor. İş çağırmadan, sayıları da söyleyerek yazıyla yanıtla."];
     if (soruMu && liste.every(soruya)) return [`Hiçbir iş yapılmadı, kayıt da açılmadı: Mert iş istemedi, soru sordu. İş çağırmadan sorusunu yazıyla yanıtla.${bilgi ? ` Yanıtını önceki tahmininden değil bu bilgiden kur:${bilgi.slice(bilgi.indexOf("\n- "))}` : ""}`];
     const hatalar = [];
     let olan = 0;
@@ -1455,7 +1466,10 @@ export async function asistanYanitla(o, yazi) {
   }
 
   // Ekibin bildiği sorunun ve kodun yaptığı hesabın yanıtı hazırdır. Araç verilmez: istek üçte birine iner, model soruyu iş sanamaz. Yazamazsa bilginin ya da hesabın kendisi gider, bot susmaz.
-  if (yalnizBilgi || yalnizHesap) {
+  if (hazirYanit) {
+    satirlar.push(cikan.join(" "));
+    bitti = true;
+  } else if (yalnizBilgi || yalnizHesap) {
     const m = await sor(env, [sistem, durum, ...onceki, { ...istek, content: istek.content + (yalnizBilgi ? soruNotu(bildigi) : hesapNotu(cikan)) }], null, dusunmeSonu, BILGI_MODELLERI);
     const cevap = m ? kimliksiz(sade(m.content), d).trim() : "", olur = cevap.length > (yalnizBilgi ? 30 : 5) && !/^[{[]/.test(cevap) && !bilemedi(cevap) && !YAPAMAM.test(cevap) && (yalnizBilgi || sayilarTutar(cevap, `${cikan.join("\n")}\n${durum.content}\n${metin}`));
     if (yalnizBilgi || !/^\W*H[İI]K[AÂ]YE/iu.test(cevap)) {

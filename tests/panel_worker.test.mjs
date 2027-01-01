@@ -270,12 +270,12 @@ test("biten iş süresi, maliyeti ve adresiyle geçmişe düşer; yinelenen bild
   assert.equal(y.json("uret_kuyruk")[0].yayin_ani, undefined);
 
   const t = kur({ pods: [pod], kv: { uret_kuyruk: [is("z")] } });
-  await t.bitti({ id: "z", message: "⚠️ VİDEO HAZIR: B\n📱 Short • 20 dk sürdü • ~$0.20", tekrar: is("z", { hazir_video: "/v.mp4" }) });
-  assert.equal(t.json("uretim_gecmis")[0].durum, "yuklenemedi");
+  await t.bitti({ id: "z", message: "⚠️ VİDEO HAZIR, YOUTUBE'A YÜKLENEMEDİ: B\nNeden: YouTube oturumu düştü\n📱 Short • 20 dk sürdü • ~$0.20", tekrar: is("z", { hazir_video: "/v.mp4" }) });
+  assert.deepEqual([t.json("uretim_gecmis")[0].durum, t.json("uretim_gecmis")[0].neden], ["yuklenemedi", "YouTube oturumu düştü"]);
   await t.dokun("/yukle_tekrar z");
   const yeni = t.json("uret_kuyruk")[0];
   await t.bitti({ id: yeni.id, message: `✅ YAYINDA: B\nhttps://youtu.be/${VID}\n1 dk sürdü • ~$0.01` });
-  assert.deepEqual(t.json("uretim_gecmis").map((x) => [x.durum, x.dk]), [["yayinda", 21]]);
+  assert.deepEqual(t.json("uretim_gecmis").map((x) => [x.durum, x.dk, "neden" in x]), [["yayinda", 21, false]]);
 });
 
 test("süren üretimin yaklaşık bitiş saati geçmişteki benzerlerinden yazılır", async () => {

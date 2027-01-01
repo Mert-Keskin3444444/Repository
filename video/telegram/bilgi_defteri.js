@@ -103,7 +103,8 @@ export const BILGI = [
 
   // Botun kodu ve onarımı
   ["hatanı nasıl düzeltiyorsun | kendi kodunu nasıl onarıyorsun | kendini nasıl tamir ediyorsun | bozulunca ne yapıyorsun | kod yazabiliyor musun gerçekten",
-    "Hata olunca o anki dokunuşu ve hata yerini saklarım. Onarıcım kodumun kopyasında aynı ekranı yeniden açar, hatayı kendi gözüyle görür, düzeltmeyi yazar, sonra aynı ekranı ve bütün testleri koşar; ikinci bir model değişikliği okur. Hepsi geçerse yeni sürüm yayına girer ve sana yazarım, beğenmezsen Geri Al dersin. Pod açma, para, anahtar, giriş ve yayın koduna kendim dokunamam."],
+    "Hata olunca o anki dokunuşu ve hata yerini saklarım. Onarıcım kodumun kopyasında aynı ekranı yeniden açar, hatayı kendi gözüyle görür, düzeltmeyi yazar, sonra aynı ekranı ve bütün testleri koşar; ikinci bir model değişikliği okur. Hepsi geçerse yeni sürüm yayına girer ve sana yazarım, beğenmezsen Geri Al dersin. Pod açma, para, anahtar, giriş ve yayın koduna kendim dokunamam.",
+    /(?<!\p{L})kend(?:i|ini)\s+(?:(?:kendini|kodunu|hatan[ıi]|hatalar[ıi]n[ıi]|nas[ıi]l|ger[cç]ekten)\s+){0,2}(?:d[uü]zelt|onar|tamir\s+ed)\p{L}*(?:s[uü]n|\s+m[ıiuü]s[ıiuü]n)(?!\p{L})/iu],
   ["sana yeni özellik ekletebilir miyim | istediğim şeyi kendine ekler misin | kendini nasıl geliştiriyorsun | yeni bir şey öğrenebiliyor musun",
     "Ne istediğini düz yazıyla yaz, kendi koduma eklemeyi denerim: önce küçük parçalara bölerim, yazarım, kopyamda denerim, testler geçerse yayınlarım. Olmazsa gece bir daha denerim, yine olmazsa dürüstçe söylerim. Para, yayın, silme ve giriş işlerine dokunan istekleri kendim yazamam."],
   ["kuyruk nerede tutuluyor | kuyruğu nasıl okuyorsun kodunda | kayıtların nerede | verileri nerede saklıyorsun | veritabanın var mı",
@@ -114,10 +115,11 @@ export const BILGI = [
     "Mert'in video botuyum: senaryo yazar, video üretir, yayınlar, sayıları okur, kendi hatamı onarırım. Claude ya da ChatGPT değilim, daha küçük ve ücretsiz bir modelle düşünürüm. Eksiğimi ekibin yazdığı bilgi defteri, sözlük ve denetimlerle kapatırım; emin olmadığım yerde bunu söylerim."],
 ];
 
-const SORU = /[?]|(?<!\p{L})(?:ni[yç]e|neden|nas[ıi]l|ne(?:dir|ler|yi|ye|rede\p{L}*|reden|rde)?|ka[cç]\p{L}*|hangi\p{L}*|kim\p{L}*|anlat\p{L}*|a[çc][ıi]kla\p{L}*|[öo][ğg]ret\p{L}*|bilgi|merak|fark\p{L}*|[öo]neri\p{L}*|[öo]nemli|sence|m[ıiuü](?:s[ıi]n|y[ıiuü]z|y[dm]\p{L}+)?|ol(?:ur|sa|maz)|yapam\p{L}+|yapsam|ats[ae]\p{L}*|laz[ıi]m)(?!\p{L})/iu;
+const SORU = /[?]|(?<!\p{L})(?:ni[yç]e|neden|nas[ıi]l|ne(?:dir|ler|yi|ye|rede\p{L}*|reden|rde)?|ka[cç]\p{L}*|hangi\p{L}*|kim\p{L}*|anlat\p{L}*|a[çc][ıi]kla\p{L}*|[öo][ğg]ret\p{L}*|bilgi|merak|fark\p{L}*|[öo]neri\p{L}*|[öo]nemli|sence|m[ıiuü](?:s[ıiuü]n|y[ıiuü]z|y[dm]\p{L}+)?|ol(?:ur|sa|maz)|yapam\p{L}+|yapsam|ats[ae]\p{L}*|laz[ıi]m)(?!\p{L})/iu;
 const ara = dizinKur(BILGI, 30);
 const EN_AZ = 0.45, YAKIN = 0.8; // ikinci bilgi, birincinin en az bu payı kadar benziyorsa eklenir
 
+// Satırın üçüncü öğesi: benzerlikle karışan sorunun kesin deseni. "Videoyu düzeltebiliyor musun", "kendini düzeltebiliyor musun"a çok benziyor ama başka sorudur.
 const adla = new Map(BILGI.map(([s, x]) => [bilgiAdi(s), x]));
 const KENDI_EN_AZ = 0.6, SORUSUZ = 0.75; // öğrenilen soruluş kısa bir listede arandığı için daha sıkı bakılır; tıpatıp benzeyende soru sözü aranmaz
 
@@ -128,7 +130,9 @@ export function bilgiAdi(sozler) {
 
 /** Soruya uyan bilgiler: [{ soz, karsilik, puan }]; soru değilse ya da bilinen bir konu değilse []. ogrenilen: alıştırmada öğrendiği soruluşlar [{ soz, bilgi }]. */
 export function bilgiBul(metin, ogrenilen = []) {
-  const soru = SORU.test(metin), kendi = ogrenilen.filter((x) => adla.has(x?.bilgi) && x.soz).map((x) => [String(x.soz).replaceAll("|", " "), adla.get(x.bilgi)]);
+  const soru = SORU.test(metin), kesin = soru && BILGI.find(([, , desen]) => desen?.test(metin));
+  if (kesin) return [{ soz: bilgiAdi(kesin[0]), karsilik: kesin[1], puan: 1 }];
+  const kendi = ogrenilen.filter((x) => adla.has(x?.bilgi) && x.soz).map((x) => [String(x.soz).replaceAll("|", " "), adla.get(x.bilgi)]);
   const bulunan = [
     ...(kendi.length ? dizinKur(kendi, 30)(metin, 2).filter((x) => x.puan >= (soru ? KENDI_EN_AZ : SORUSUZ)) : []),
     ...(soru ? ara(metin, 2).filter((x) => x.puan >= EN_AZ) : []),

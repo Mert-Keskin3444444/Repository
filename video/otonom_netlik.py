@@ -979,15 +979,31 @@ def dusen_esya(metin: str) -> str:
     return _DUSEN.sub(lambda m: f"{m['ne']} is in mid-air, falling {m['nerden']} toward {m['nere']}", metin)
 
 
+# "He crawls face-down along the silver aluminum ladder" (224. deneme, 1 Ocak): merdiven iki ayağı açık, dik çizildi, adam üstünden aştı.
+_UZANAN = re.compile(r"\b(?:crawl(?:s|ing)|inch(?:es|ing)|l(?:ies|ying))\b[^.;!?|]{0,60}?\b(?:on|along|across|over)\s+(?:the|his|her)\s+"
+                     r"(?P<ad>(?:(?!(?:and|beside|near|with|to|towards?|from|by|under|behind|at|in|on|against)\b)[\w-]+\s+){0,4}?(?:ladder|plank|board))\b[^.!?|]*[.!?]", re.I)
+
+
+def yatik_merdiven(metin: str) -> str:
+    """Üstünde sürünülen merdiven ya da kalas yerde boylu boyunca yatar."""
+    def bir(sahne: str) -> str:
+        m = _UZANAN.search(sahne)
+        if not m or re.search(rf"\b{re.escape(m['ad'].split()[-1])}\b[^.]{{0,40}}\blies\s+(?:flat|stretched)\b", sahne, re.I):
+            return sahne
+        yer = next((y for y in ("ice", "snow", "mud", "sand") if re.search(rf"\b{y}\b", sahne[max(0, m.start() - 700):m.end() + 300], re.I)), "ground")
+        return f"{sahne[:m.end()]} The {m['ad']} lies flat on the {yer}, stretched out full length under the body.{sahne[m.end():]}"
+    return " ||| ".join(map(bir, metin.split(" ||| "))) if _UZANAN.search(metin) else metin
+
+
 def cizilir(metin: str) -> str:
     """Sahne metni, modelin yanlış çizdiği sözler düzeltilmiş: su halkası, hayvanın izi, genç kişiyi yaşlandıran sözler, montun altı, alt giysinin rengi, kuru havuz, gömlek
     yakası, sönük fener, tarifteki noktalı virgül, ışıkta uçuşan toz, iki kişinin ve hayvanla yüz yüze gelenin yakın çekimi, kundaktaki bebeğin giysisi, ayakkabı ve
     rengi, hayvanın boynuzu ve boynundaki çan, tarife geçen renk notu, kucağa alınan çocuğun hayvanı tutan eli, çeşmenin önünde diz çöken, ağır bir şeyi iten, dik bir
     şeye tırmanan, noktalı boy ölçüsü, "wearing" yazmayan giysi sıralaması, yattığı yerden kalkmayan, elindeki eşyayı bırakmayan, kucağında bir şey olan kahraman,
     yaşıyla anılan kahraman, hayvanın ardından anılan omuz ve atkı, masanın üstündeki eşyanın dünyadaki yeri, suya damlayan süt, "paired with" diye eklenen ayakkabı, hayvanın sargısı,
-    aletle işlenen eşya, ikiye bölünen ekmek, düşen küçük eşya."""
+    aletle işlenen eşya, ikiye bölünen ekmek, düşen küçük eşya, üstünde sürünülen merdiven."""
     for kural in (tam_boy, giyen, esli_giysi, yasiyla_anilan, elinde_kalir, kucakta_oturan, yatan_kalir, agir_is, tirmanan, havuz_disinda, havadaki_el, takili_esya, boynuzlu,
                   renk_notu, virgullu, hayvanla_yuz_yuze, iki_yuz, tozsuz, kuru_cukur, gomlek_yakasi, sonuk_lamba, kundakli, su_halkasi, hayvan_izi, genc_yuz,
-                  pantolonlu, ayakkabili, ayak_renkli, koyu_gri, ustunde_duran, damlali_su, hayvandan_sonra, sargili_hayvan, aletle_isler, ikiye_bolen, dusen_esya):
+                  pantolonlu, ayakkabili, ayak_renkli, koyu_gri, ustunde_duran, damlali_su, hayvandan_sonra, sargili_hayvan, aletle_isler, ikiye_bolen, dusen_esya, yatik_merdiven):
         metin = kural(metin)
     return metin

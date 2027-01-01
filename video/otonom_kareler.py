@@ -3060,11 +3060,19 @@ _GIYSI_ESYA = re.compile(r"\b(?:gloves?|mittens?|gauntlets?|shoes?|boots?|slippe
                          r"cloaks?|capes?|coats?|jackets?|glasses|goggles|wristwatch|medals?|sash|wig|veil)$", re.I)
 
 
+_UZATILAN = re.compile(r"\b(?:ladder|plank|board|stretcher)s?$", re.I)
+
+
 def elde_tasinir(bas: str, ozel: list[str], nesne: str) -> bool:
     """Eşya bir sahnede ele alınıyorsa ana kareye konmaz: dağcının ipi ana karede bacaklarının arasından sarktı, sonraki sahne onu kopyalayıp
     eline ikinci bir ip verdi. Eşyanın görünüşünü zaten her sahnede kendi portresi taşır. Giyilen, sabit ve büyük eşya ana karede kalır."""
     # Sonradan giyilen eşya: ikinci sahnede takılan kırmızı eldiven ana karede iki elde birden çizildi, boksör bütün filmde (ip atlarken bile) onunla kaldı
     if nesne and bas and ozel and _GIYSI_ESYA.search(_ad_obegi(nesne)) and not _GIYILI.search(nesne) and not _gecer(nesne, f"{bas} {ozel[0]}"):
+        return True
+    # Buzda üstüne yatılan merdiven ana karede ayakta çizildi: sahnede de ayakta kaldı, adam sürüneceğine üstünden aştı (1 Ocak)
+    ustunde = (r"\b(?:l(?:ies|ying)|crawl(?:s|ing)|inch(?:es|ing))\b[^.;]{0,60}?\b(?:on|along|across|over)\s+(?:the|his|her|its)\s+"
+               rf"(?:(?!(?:and|beside|near|with|to|towards?|from|by|under|behind|at|in|on|against)\b)[\w-]+\s+){{0,4}}?{re.escape(_adi(nesne))}\b")
+    if nesne and _UZATILAN.search(_adi(nesne)) and any(re.search(ustunde, o, re.I) for o in ozel):
         return True
     ortak = _cumleler(bas)
     dunya = _dunya(ortak)

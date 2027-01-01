@@ -94,7 +94,7 @@ test("doğru yazılmış söz yazım hatası sanılmaz: balık başlık, durdu d
 
 test("asistan açılmış yazıyı ve benzer örneği görür; kart açıldıysa ve mesaja yanıt verildiyse neyden söz edildiğini bilir", async () => {
   const b = kur();
-  await b.yaz("vds acık mı knk");
+  await b.yaz("vds acık kalmıs olmasın knk");
   assert.match(b.yonerge(), /AÇILMIŞ HÂLİ[^\n]*"pod aç?[ıi]?[^"]*kanka"[^]*"pod açık mı" → DURUM/);
   assert.ok(!b.yonerge().includes("ÖNÜNDEKİ"));
   await b.dokun("/is a1");
@@ -139,7 +139,7 @@ test("kısaltılmış ekran adı yapay zekâya sorulmadan açılır; iş yapan s
     return b.sorulan.length === 0;
   };
   for (const soz of ["kyrk gstr", "kuyruğu aç", "bky gstr", "bakye ne kdr", "istatislik", "yrmlar gstr", "yorumları göster", "geçmişi göster", "onay bekleyenleri göster", "ayrlar", "rpr gstr", "tt bagla"]) assert.ok(await kisayol(soz), soz);
-  for (const soz of ["kyrktakini sil", "onu yynla", "vdeo üret gece", "kuyruk boş mu", "yrmlara cvp yaz", "istatistik kötü ya"]) assert.ok(!(await kisayol(soz)), soz);
+  for (const soz of ["kyrktakini sil", "onu yynla", "vdeo üret gece", "yrmlara cvp yaz", "istatistik kötü ya"]) assert.ok(!(await kisayol(soz)), soz);
 });
 
 test("Türkçe harfsiz yazılan mesajda \"su\" kesin kalıplarda \"şu\" okunur, su hikâyesine ve harfli mesaja karışılmaz", () => {

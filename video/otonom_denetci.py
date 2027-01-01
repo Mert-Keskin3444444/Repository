@@ -1087,9 +1087,29 @@ def ana_sorulari(bas: str) -> list[tuple[str, str | int, bool]]:
     return s + _uzuv_sorusu(bas) + _bacak_sorusu(bas) + _kimse_sorusu(bas) + _yas_sorulari(kahraman) + _ikiz_sorulari(bas, "") + _tek_sorulari(bas) + _gorunum_sorulari(_tarifi(bas), _anilan(kahraman) or _tur(bas) or k._ad(bas) or "character")
 
 
+_KAP = r"(?:pouch|bag|satchel|backpack|rucksack|sack|purse|wallet|box|case|tin|chest|crate|basket|bottle|jar|vial|flask|phial|tube|envelope|package|packet|parcel|bundle|casket|canister|pendant|locket)"
+
+
+_GORUNMEZ_SAHIP = re.compile(r"\b(?:lost|missing|stolen|forgotten|secret|precious|beloved|family|last|final)\s+(?=[a-z])|['’]s\b", re.I)
+
+
+def _esya_gorunen(nesne: str) -> str:
+    """Ana eşyanın görselde tanınacak adı. "the medicine, a small dark brown leather pouch": doğru çizilmiş keseye "the medicine" sorulunca 0,01-0,10,
+    "a small dark brown leather pouch" sorulunca 0,76-0,96 çıkıyordu (1 Ocak, 223. prova); kare boşuna yeniden çizilirdi.
+    "The father's button" da öyle: kimin olduğu karede görünmez, doğru düğme 0,53 (eşik 0,55), "a small round polished brass button" 0,94."""
+    ad = re.split(r",|\b(?:is|with|made|on|has)\b", nesne)[0].strip().rstrip(".")
+    kendi = re.escape(ad.split()[-1]) if ad and _GORUNMEZ_SAHIP.search(ad) else ""
+    if re.search(rf"\b{_KAP}\b", ad, re.I) and not kendi:
+        return ad
+    tarif = re.match(rf"((?:an?|one)\s+(?:(?!(?:in|on|of|with|and|or|from|for|inside|holding|under|to|at|by)\b)[\w'-]+\s+){{0,7}}?(?:{kendi or _KAP}))"
+                     r"(?=\s*(?:$|[,.;(])|\s+(?:with|in|on|that|which|and|tied|worn|sealed|wrapped|from|by|at|under|hanging|closed|open|bound|covered|decorated|engraved|made|about|as|no)\b)",
+                     k._virgulsuz(nesne.partition(",")[2].strip()), re.I)
+    return tarif[1] if tarif else ad
+
+
 def portre_sorulari(nesne: str) -> list[tuple[str, str | int, bool]]:
     """Ana eşyanın kendi görselinin sorusu."""
-    return [("nesne", NESNE.format(re.split(r",|\b(?:is|with|made|on|has)\b", nesne)[0].strip().rstrip(".")), True)]
+    return [("nesne", NESNE.format(_esya_gorunen(nesne)), True)]
 
 
 _ISIK_ESYA = re.compile(r"\b(?:lamp|lantern|candle|torch|match|lighter|firework|sparkler|incense|cigar)", re.I)
@@ -1124,7 +1144,7 @@ def boy_plani(bas: str, ozel: str, ikinci: str = "", nesne: str = "") -> tuple[l
             return None
         soz = f"{k.IKI_KISI}." if insan else f"a {k._ad(kim)}."
         kimler[soz] = kimler.get(soz, 0) + 1
-    return list(kimler.items()), [re.split(r",|\b(?:is|with|made|on|has)\b", nesne)[0].strip().rstrip(".")] if nesne and k._gecer(nesne, ozel) else []
+    return list(kimler.items()), [_esya_gorunen(nesne)] if nesne and k._gecer(nesne, ozel) else []
 
 
 def yakin_plan(bas: str, ozel: str, ikinci: str = "", nesne: str = "") -> tuple[str, list[str]] | None:
@@ -1137,14 +1157,14 @@ def yakin_plan(bas: str, ozel: str, ikinci: str = "", nesne: str = "") -> tuple[
             or yaninda and not (ikinci_insan and insan or k.gercek_beden(yaninda))      # ikincinin ne olduğu bilinmiyor
             or k.minik_olcek(bas, "")):                         # parmak boyundaki kahramanın boyunu çevresindeki eşya gösterir
         return None
-    esya = [re.split(r",|\b(?:is|with|made|on|has)\b", nesne)[0].strip().rstrip(".")] if nesne and k._gecer(nesne, ozel) else []
+    esya = [_esya_gorunen(nesne)] if nesne and k._gecer(nesne, ozel) else []
     return (k.INSAN_YUZU if insan else f"the head of a {k._ad(bas)}.",
             esya + ([k.IKI_KISI] if ikinci_insan else [f"a {k._ad(yaninda)}"] if yaninda else []))
 
 
 def cift_sorulari(bas: str, ozel: str, nesne: str) -> list[tuple[str, str | int, bool]]:
     """Ana eşya karede iki tane mi çizilmiş? Metinde aynı eşyadan başkası, aynası ya da resmi varsa sorulmaz."""
-    adi = re.sub(r"^(?:the|an?|his|her|its|their)\s+", "", re.split(r",|\b(?:is|with|made|on|has|of)\b", nesne)[0].strip().rstrip("."), flags=re.I)
+    adi = re.sub(r"^(?:the|an?|his|her|its|their)\s+", "", re.split(r"\b(?:is|with|made|on|has|of)\b", _esya_gorunen(nesne))[0].strip(), flags=re.I)
     son = (re.findall(r"[\w-]+", adi) or [""])[-1].lower()
     if len(son) < 3 or _BOLUNEN.search(son) or k._gecer(nesne, " ".join(k._cumleler(bas)[1:])) or _YANSIMA.search(f"{bas} {ozel}"):
         return []
@@ -1182,6 +1202,34 @@ def son_is(cumle: str) -> str:
     """Aynı kişinin art arda iki işini anlatan cümlenin yalnız son işi: "He runs up the stone stairway"; öyle değilse ""."""
     m = _IKI_IS.match(cumle.strip())
     return f"{m[1].strip()} {m[3]}" if m else ""
+
+
+# Karede görünmeyen söz: "the sick child", "carefully", "in sudden realization", "producing a resonant note". Kare bunları gösteremez, soru yine de onları arar:
+# doğru kareler 0,10 ve 0,16 alıp geri çevriliyordu, söz çıkınca 0,65 ve 0,80; başka sahnenin karesi 27 çiftte eşiğin altında kaldı. İlk virgülde kesmek denendi,
+# yanlış kareye 0,97 verdi. Kısa kalan cümle ("He watches the descent.") her kareye uyar, sorulmaz (1 Ocak).
+_GORUNMEZ_SIFAT = re.compile(r"\b(?:sick|ill|lost|stray|lonely|brave|curious|kind|poor|tired|weary|exhausted|hungry|faithful|loyal|beloved|missing|orphaned|worried|anxious|grateful)\s+(?=[a-z])", re.I)
+_GORUNMEZ_ZARF = re.compile(
+    r"\s+(?:very\s+)?(?:carefully|gently|slowly|quickly|rapidly|frantically|proudly|rhythmically|precariously|powerfully|violently|heavily|firmly|tightly|slightly|softly|steadily|deeply|sharply|suddenly|"
+    r"neatly|quietly|silently|cautiously|desperately|eagerly|fiercely|furiously|gracefully|instinctively|nervously|patiently|swiftly|tenderly|urgently|weakly|wildly|calmly|briskly|delicately|joyfully|"
+    r"methodically|precisely|hurriedly|reverently|solemnly|intently|anxiously|hesitantly|effortlessly|meticulously|repeatedly|finally|instantly|immediately)\b(?!\s+(?:lit|worn|closed|open|shut|dressed))", re.I)
+_GORUNMEZ_DUYGU = re.compile(
+    r"\s+(?:in|with)\s+(?:(?:a|an|all|his|her|its|their|sudden|quiet|deep|pure|silent|desperate|soft|joyful|great|visible)\s*,?\s+)*(?:realization|relief|joy|strength|determination|fear|wonder|awe|disbelief|hope|"
+    r"despair|care|sadness|grief|pride|focus|concentration|sleep|effort|urgency|resolve|anticipation|satisfaction)\b(?=[,.;!?]|$|\s+(?:as|while|and|when|before|after|at|on|under|beside)\b)", re.I)
+_GORUNMEZ_KUYRUK = re.compile(
+    r",\s+(?:and\s+)?(?:(?:feeling|listening|thinking|remembering|sensing|hearing|realizing|hoping|soaking\s+in)\b[^,;.]*|producing\b[^;.]*?\b(?:note|sound|music|melody|hum|tone|rhythm)s?\b|"
+    r"(?:(?:his|her|its|their)\s+)?(?:eyes|gaze)\s+(?:searching|scanning|darting)\b[^,;.]*|(?:(?:his|her|its|their)\s+)?shoulders\s+(?:dropping|relaxing)\b(?:(?!\s+(?:as|while)\s)[^,;.])*(?:,\s+\w+\s+\w+(?=[.!?]?$))?)", re.I)
+
+
+def yalin_is(cumle: str) -> str:
+    """Olay cümlesinin karede görünen hâli; görünmeyen sözü yoksa ya da çıkınca geriye bir şey kalmıyorsa ""."""
+    c = _GORUNMEZ_SIFAT.sub("", _GORUNMEZ_ZARF.sub("", _GORUNMEZ_DUYGU.sub("", _GORUNMEZ_KUYRUK.sub("", cumle))))
+    return "" if c == cumle or len(c.split()) < 6 else re.sub(r"\s+([,.])", r"\1", re.sub(r"\s{2,}", " ", c)).strip()
+
+
+def baska_soz(cumle: str) -> list[str]:
+    """Olay cümlesi kalınca sorulan öteki yazımları: art arda iki işin sonuncusu, görünmeyen sözleri çıkmış hâlleri."""
+    son = son_is(cumle)
+    return [x for x in dict.fromkeys((son, yalin_is(cumle), yalin_is(son))) if x]
 
 
 def _yalniz_yonu(bas: str, ozel: str, ikinci: str) -> bool:
@@ -1801,8 +1849,9 @@ def denetci_yukle(cihaz: str):
                     dogru.append(float(uzuv_dogru(g, tur, s, evet)))
                 else:
                     p = evet_mi(kucuk, s)
-                    if tur == "eylem" and p < ESIK[tur] and (son := son_is(s.partition('"')[2].rstrip('"'))):
-                        p = max(p, evet_mi(kucuk, EYLEM.format(son)))
+                    for oteki in baska_soz(s.partition('"')[2].rstrip('"')) if tur == "eylem" else ():
+                        if p < ESIK[tur]:
+                            p = max(p, evet_mi(kucuk, EYLEM.format(oteki)))
                     dogru.append(p if evet else 1 - p)
         return dogru
 
