@@ -472,7 +472,7 @@ def uretim(model, tmp_path, monkeypatch):
         def __init__(self, bildir, parca):
             assert parca == 4
 
-        def en_iyi(self, ciz, tohum, ad, sirttan, metin):
+        def en_iyi(self, ciz, tohum, ad, sirttan, metin, son=None):
             c = ciz(tohum)
             olay.append(ad)
             return ciz(tohum + 50) if tohum in kusurlu else c
