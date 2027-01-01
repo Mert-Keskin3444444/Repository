@@ -207,3 +207,8 @@ test("beden, gökyüzü, hayvan ve efsane soruları doğru cevabını alır; bir
   assert.equal(soruBilgisi("tesla ne icat etti")?.bulus, true);
   assert.match(soruBilgisi("yaprak neden dökülür").cevap, /^Kışın kök/);
 });
+
+test("kaç ayda, nedir ve içinde ne var soruları da cevabını alır; Ay'da ilk yürüyen ağırlık sorusu değildir (54. paket)", () => {
+  for (const [konu, desen] of [["mars'a kaç ayda gidilir", /yedi ay/], ["marsa gitmek kaç ay sürer", /yedi ay/], ["aya kaç günde gidilir", /üç gün/], ["ninja nedir", /tiyatrodan/], ["büyük piramidin içinde ne var", /duvarları süssüzdür/], ["ayda nasıl yürünür", /altıda bire/]]) assert.match(soruBilgisi(konu)?.cevap || "", desen, konu);
+  assert.doesNotMatch(soruBilgisi("ay'da yürüyen ilk insan kim")?.cevap || "", /altıda/);
+});

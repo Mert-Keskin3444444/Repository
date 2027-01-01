@@ -1246,3 +1246,9 @@ test("meslek ve hayat anı konuları: satırı olmayan konu kalmasın, eski sat�
     ["kız defterine yazar", "Yazarın masası"], ["adam kalemle mektup yazar", "Yazarın masası"], ["polis hırsızı yakalıyo", "Polis çocuğun"], ["metroda unutulan çiçek", "Kitap bankın"], ["cüzdanı sahibine veren çocuk", "Bulunan kolye"], ["bayram sabahı", "Bayram sofrası kalabalıktır ama herkes tek"], ["denizi ilk kez gören nine", "İlk karşılaşmada"], ["çanakkalede tatil yapan aile", "Yıl 1915"], ["şerife bacı", "Şerif geniş"], ["okuldan ıslık çalarak dönen çocuk", "Islıklı okun"],
   ]) assert.ok(!konununYontemi(konu).startsWith(olmaz), `${konu}: ${olmaz}`);
 });
+
+test("karakol önünde bekleyen nezarette değildir, öğretmenine rastlayan sınıfta değildir, surdaki nöbetçi tüfekli değildir (54. paket)", async () => {
+  const { yontemBilgisi } = await import("../video/telegram/yontem.js");
+  for (const [konu, desen] of [["karakolun önünde bekleyen anne", /karşı kaldırımında/], ["attan korkan çocuk", /üç adım uzakta/], ["eski öğretmenini ziyaret eden kadın", /gözlüğünü indirip/], ["evde yalnız kalan dede", /iki bardak koyar/], ["asker akşam nöbete gider", /kalın parkalı/]]) assert.match(yontemBilgisi(konu) || "", desen, konu);
+  for (const [konu, desen] of [["surların önünde nöbet tutan asker", /tüfeği/], ["karakolda bekleyen anne", /bağcıkları/], ["otobüste eski öğretmeniyle karşılaşan adam", /direksiyon/], ["yıllar sonra öğretmen olan çocuk", /gözlüğünü indirip/], ["müzeyi ziyaret eden öğretmen", /gözlüğünü indirip/], ["evde yalnız kalan çocuk", /iki bardak/], ["attan düşen çocuk", /üç adım uzakta/]]) assert.doesNotMatch(yontemBilgisi(konu) || "", desen, konu);
+});

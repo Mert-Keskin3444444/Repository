@@ -292,3 +292,17 @@ test("Türk tarihi ve uzak ülke konuları kendi çağında geçer; bugünün s�
   ]) assert.match(cagGorunumu(konu), desen, konu);
   for (const konu of ["çanakkalede tatil yapan aile", "efe okula gidiyo", "efe dağda kayboluyo", "sabiha gökçen havalimanında", "bizans parası bulan çocuk", "buz devri filmi izleyen çocuk", "romada dondurma yiyen kız", "çatalhöyükte kazı yapan arkeolog", "mısır tarlasında çalışan kız"]) assert.equal(cagGorunumu(konu), "", konu);
 });
+
+test("Osmanlı, kale ve köle konuları kendi çağında; bugünkü savaş, turist ve benzetme geçmişe çekilmez (54. paket)", () => {
+  for (const [konu, desen] of [
+    ["Osmanlı okçusu", /1700'lerin Osmanlı/], ["17. yüzyıl Osmanlı meyhanesinde hamal", /1700'lerin Osmanlı/], ["Saray yolunda koşan Osmanlı haberci çocuk", /1700'lerin Osmanlı/], ["surların önünde nöbet tutan asker", /ortaçağ: yüksek taş surlu/],
+    ["kalede nöbet tutan asker", /ortaçağ/], ["Kılıcını bileyen asker", /ortaçağ/], ["Kaleden kaçan esir", /ortaçağ/], ["celladın son günü", /ortaçağ/], ["Zincirleri kıran köle", /yara ve kırbaç gösterilmez/],
+    ["istanbul'a gelen ilk tren", /1880'lerin/], ["çin seddi'nde nöbet tutan asker", /15\. yüzyıl Çin'i/], ["siperde mektup yazan asker", /1915/],
+  ]) assert.match(cagGorunumu(konu), desen, konu);
+  for (const konu of [
+    "ukrayna'da siperde asker", "siperde drone bekleyen asker", "köle gibi çalışan adam", "telefonun kölesi olan genç", "kale kapısında duran turist", "surların dibinde çay satan adam", "surların üstünde gezen turist", "asker kılıç balığı yiyo",
+    "osmanlı sokak lezzetleri", "osmanlıca öğrenen çocuk", "kalesini kaybeden kaleci", "penaltı bekleyen kaleci kale kapısında", "cellat çeşmesi",
+  ]) assert.equal(cagGorunumu(konu), "", konu);
+  for (const konu of ["ay'da yürüyen ilk insan kim", "ayda yürüyen ilk insan", "aya ilk giden insan"]) assert.equal(olayKonusu(konu), "Ay'a ilk ayak basan insan", konu);
+  assert.equal(olayKonusu("ayda yürüyen adam"), "");
+});
