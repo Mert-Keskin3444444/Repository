@@ -1833,6 +1833,42 @@ _ADAM, _KADIN = "A {}, a man in his 50s, wearing a brown wool coat. A wide hall.
     ("An old farmer, 75 years old, bent back, wearing a faded blue shirt. A dry field.", ["the granddaughter, a girl of seven, wearing a white dress.", "the donkey, a grey donkey."],
      ["12 The donkey pulls the plow. He wipes his neck. The granddaughter waits.", "0 He gives the last cup to the animal. She looks at the empty jug."], ["granddaughter", "donkey"], ""),
     (_KADIN.format("tattoo artist"), ["the sailor, a man in his 80s, wearing a striped shirt."], ["1 The sailor rolls up his sleeve.", "0 She wipes the skin with a cloth."], ["sailor"], "the sailor's skin"),
+    (_ADAM.format("ferryman"), ["the bride, a young woman with freckles, wearing a white wedding dress.", "the goose, a loud white goose."],
+     ["12 The bride runs down the bank. The goose hisses.", "1 The bride takes off her veil.", "2 The wedding guests stand on the other bank. They row the last meters with one oar. The goose arrives first."], ["bride", "goose"], ""),
+    (_ADAM.format("old tailor"), ["the groom, a nervous young man with big ears, wearing a white shirt.", "the grandmother, a tiny old woman, wearing a black coat."],
+     ["12 The groom stands on the stool. The grandmother shakes her head.", "12 The grandmother looks at the groom.", "0 He turns in front of the mirror. It fits. She reaches up and pinches his cheek, and the tailor wipes his glasses."],
+     ["groom", "grandmother"], ""),
+    (_ADAM.format("sand sculptor"), ["the boy, a boy of five, wearing red swimming trunks.", "the dog, a wet black dog."],
+     ["12 The boy squats. The dog shakes itself.", "12 The boy digs a trench and the dog digs too.", "0 The sea takes one tower after the other. They sit side by side in the wet sand."], ["boy", "dog"], ""),
+    ("A mother bear, a huge brown bear with a pale muzzle. A mountain forest.", ["the cub, a small brown cub.", "the forester, a woman in her 30s, wearing a green jacket."],
+     ["1 The cub puts its head into the jar.", "2 The forester climbs down. She holds a stone in her hand.", "0 The glass cracks. It shakes its head and runs to its mother. The bear looks at her for a long time and then turns around."],
+     ["cub", "forester"], ""),
+    ("A clockwork soldier, a small tin soldier with a key in its back. A child's bedroom.", ["the ballerina, a porcelain ballerina in a pink skirt.", "the spider, a big black spider."],
+     ["12 The ballerina stands on one leg. The spider lowers itself on a thread.", "1 It wraps her foot in silk. The ballerina cannot turn."], ["ballerina", "spider"], "The spider wraps her foot in silk."),
+    ("A lighthouse keeper's daughter, a girl of eight with two braids, wearing a yellow raincoat. A rocky island.", ["the father, a tall man, wearing a blue sweater.", "the seal, a grey seal pup."],
+     ["1 The father climbs the stairs.", "2 The seal lies between the stones with a rope around its neck. She calls up to him.", "0 He kneels and cuts it with his knife. It does not move. She rubs its back with her sleeve."],
+     ["father", "seal"], "He kneels and cuts the rope with his knife. The seal does not move."),
+    (_ADAM.format("beekeeper"), ["the granddaughter, a girl of six with two braids, wearing a yellow dress.", "the bear, a young brown bear."],
+     ["1 The granddaughter covers her ears.", "12 The bear comes out of the bushes. The granddaughter grabs his sleeve.", "2 The bear licks the grass. They watch from behind the shed."], ["granddaughter", "bear"], ""),
+    (_KADIN.format("surgeon"), ["the nurse, a young man with round glasses, wearing blue scrubs.", "the boy, a boy of seven, wearing a hospital gown."],
+     ["12 The boy lies on the table. The nurse pushes the lamp aside.", "1 He counts backwards from ten. The nurse takes the mask out of his hands."], ["nurse", "boy"], ""),
+    (_ADAM.format("sign painter"), ["the baker, a round woman in her 50s, wearing a white apron.", "the cat, a fat orange cat."],
+     ["2 The cat sits on the lowest step. He asks it politely to move. It closes its eyes.", "1 He climbs over it with the bucket in his hand. The baker comes out with a plate."], ["cat", "baker"], "He climbs over the cat with the bucket"),
+    (_ADAM.format("mountain guide"), ["the client, a thin man in his 60s, wearing a blue jacket.", "the raven, a large black raven."],
+     ["12 The guide checks the client's harness. The raven watches from a rock.", "2 The snow breaks away under him. The guide throws himself on the other side of the ridge. The raven flies up."], ["client", "raven"], ""),
+    (_KADIN.format("shepherd"), ["the brother, a boy of twelve, wearing a grey vest.", "the wolf, a grey wolf with a torn ear."],
+     ["12 The brother counts the sheep. The wolf stands on the ridge. It turns around.", "2 In the evening they sit by the fire. Somewhere far away the wolf howls back."], ["brother"], ""),
+    (_ADAM.format("diver"), ["the captain, a woman in her 60s, wearing a white shirt.", "the turtle, a large green sea turtle."],
+     ["1 The captain starts the stopwatch.", "2 A turtle hangs in an old net. It paddles with one flipper.", "0 He cuts one rope after the other. His air is running out."], ["turtle"], ""),
+    (_ADAM.format("diver"), ["the captain, a woman in her 60s, wearing a white shirt.", "the turtle, a large green sea turtle."],
+     ["2 The turtle hangs in an old net.", "1 The captain grabs him by the arm. Behind him it breathes in, looks at both of them and dives."], ["turtle", "captain"], "Behind him the turtle breathes in"),
+    ("A chess champion, a girl of eleven, wearing a grey dress. A big hall.", ["the opponent, a man in his 50s with a bow tie, wearing a black suit.", "the grandfather, an old man with a cane, wearing a brown sweater."],
+     ["12 The opponent rubs his chin. The grandfather stands behind the rope.", "0 He moves his queen. She does not look at the board, she looks at him."], ["opponent"], ""),
+    ("A snowman, a tall snowman with a carrot nose. A small garden in winter.", ["the girl, a girl of five, wearing a blue snowsuit.", "the rabbit, a hungry brown rabbit."],
+     ["1 The girl kisses his cold cheek.", "2 The rabbit comes through the fence. It looks up at his nose.", "0 He bends down and lets it eat. The carrot crunches."], ["rabbit"], "He bends down and lets the rabbit eat."),
+    (_ADAM.format("wildlife photographer"), ["the ranger, a tall woman with short hair, wearing a green uniform.", "the elephant, a huge old elephant."],
+     ["12 The ranger points. The elephant stands behind them.", "0 It puts it down in the grass and walks away. She laughs.", "0 In the tent they look at the last picture."],
+     ["ranger"], "The elephant puts it down in the grass and walks away."),
     (_ADAM.format("storm chaser"), ["the daughter, a girl of seventeen, wearing a grey hoodie.", "the dog, a small black dog."],
      ["12 The dog barks at the daughter.", "1 The daughter runs.", "0 Silence. She films it, then she lowers the camera and hugs him."], ["daughter"], ""),
     ("A lion tamer's son, nine years old, wearing a gold vest. A circus tent.", ["the lion, an old lion.", "the lion tamer, a man in his 50s, wearing a red tailcoat."],
@@ -1939,6 +1975,28 @@ def test_it_salyangozun_kendisiyse_esya_yazilmaz_bas_asagi_mektup():
     (_ADAM.format("puppeteer"), "the puppet, a wooden knight on strings.",
      ["The puppet bows.", "The mayor points at the road with his stick. He lowers the knight.", "He takes off his hat and puts it on its head.", "He points with a stick."],
      ["", "with his stick. He lowers the knight puppet.", "puts it on the puppet's head.", None]),
+    (_ADAM.format("ferryman"), "the oar, a long worn wooden oar.", ["He leans on the oar.", "The goose steps aside.", "In the middle of the river it breaks. He looks at the two halves."],
+     ["", None, "In the middle of the river the oar breaks."]),
+    (_ADAM.format("glass blower"), "the pipe, a long iron blowpipe.", ["He turns the pipe in the fire.", "He hides his face in his hands.", "He blows again. This time it stays round.", "He blows on his hands."],
+     ["", None, "He blows into the pipe again.", None]),
+    (_ADAM.format("retired boxer"), "the gloves, a pair of old red boxing gloves.", ["He takes the gloves off the wall.", "He kneels in front of her and laces them. They are far too big."],
+     ["", "He kneels in front of her and laces the gloves."]),
+    (_ADAM.format("sand sculptor"), "the castle, a sand castle with seven towers.", ["He builds the castle.", "He smooths the last tower with a spoon."], ["", "He smooths the last tower of the castle with a spoon."]),
+    (_KADIN.format("snow plow driver"), "the plow, a yellow snow plow.", ["The plow pushes through the white.", "She climbs down.", "Morning. It drives slowly into the village with the truck behind it."],
+     ["", None, "The plow drives slowly into the village"]),
+    (_ADAM.format("mountain guide"), "the rope, a green climbing rope.", ["He pulls the rope twice.", "The snow breaks away under him. It snaps tight.", "Nobody moves. Then it jerks three times."],
+     ["", "The rope snaps tight.", "Then the rope jerks three times."]),
+    (_ADAM.format("window washer"), "the sponge, a big yellow sponge.", ["He dips the sponge into the bucket.", "The wind pushes him against the glass. It slips out of his hand and falls twenty floors. He shows her his thumb.",
+                                                                              "In the evening he waits. She comes out of the elevator and hands it to him, dry and clean."],
+     ["", "The sponge slips out of his hand", "hands the sponge to him"]),
+    (_ADAM.format("bus driver"), "the bus, a red city bus.", ["The bus stops at the last stop.", "He waves. He closes the door, opens it again and sighs.",
+                                                                "He drives more slowly in the curves.", "He sleeps in his bed at home. The door is open."],
+     ["", "He closes the door of the bus", "He drives the bus more slowly", None]),
+    (_KADIN.format("violin maker"), "the violin, an unfinished violin without varnish.", ["The violin hangs over the workbench.", "She shakes her head.", "She takes it down and lays it in his arms."],
+     ["", None, "She takes the violin down"]),
+    (_ADAM.format("gardener"), "the scarf, a long red knitted scarf.", ["He ties the scarf around his neck.", "He has no hat and no scarf. He looks at the tracks."], ["", None]),
+    ("A chess champion, a girl of eleven, wearing a grey dress. A big hall.", "the clock, a wooden chess clock.", ["The girl presses the clock.", "She puts the knight down very softly. Then she hits it."], ["", "Then she hits the clock."]),
+    (_KADIN.format("surgeon"), "the rabbit, a worn cloth rabbit.", ["She puts a tiny mask on the rabbit too.", "At seven his eyes close. The nurse takes it out of his arms."], ["", "The nurse takes the rabbit out of his arms."]),
     (_KADIN.format("astronaut"), "the photo, a small photo of a dog.", ["The photo floats away.", "The capsule shakes and burns. She presses it against her chest."], ["", "She presses the photo against her chest."]),
 ])
 def test_ana_esya_it_diye_anilinca(bas, esya, sahneler, olaylar):
@@ -1946,6 +2004,18 @@ def test_ana_esya_it_diye_anilinca(bas, esya, sahneler, olaylar):
     for x, olay in zip(son.split(" ||| "), olaylar):
         assert ("Key object:" in x) is (olay is not None) and (olay or "") in x, x
     assert cizilir(son) == son
+
+
+def test_hayvanli_filmde_devrilen_kovan_ve_uzatilan_boru():
+    """"It knocks it over": deviren ayı, devrilen kovandır; "She holds it out to him": uzatılan kurt değil borudur (69-70. tur, 1 Ocak)."""
+    bas, torun, ayi, kovan = _ADAM.format("beekeeper"), "Second character: the granddaughter, a girl of six, wearing a yellow dress.", "Second character: the bear, a young brown bear.", "Key object: the hive, a blue wooden beehive."
+    son = cizilir(f"{bas} {torun} {kovan} The granddaughter stands beside the hive. ||| {bas} {ayi} The bear sniffs the air. ||| {bas} It knocks it over with one paw. Honey runs into the grass. ||| "
+                  f"{bas} {ayi} The bees find it. The bear runs down the hill. She sets it upright again.").split(" ||| ")
+    assert "knocks the hive over" in son[2] and kovan in son[2] and "She sets the hive upright again." in son[3] and "The bees find it." in son[3]
+    bas, kardes, kurt, boru = _KADIN.format("shepherd"), "Second character: the brother, a boy of twelve, wearing a grey vest.", "Third character: the wolf, a grey wolf.", "Key object: the horn, a curved ram's horn."
+    son = cizilir(f"{bas} {boru} She lifts the horn to her lips. ||| {bas} {kardes} {kurt} The wolf stands on the ridge. The brother hides. She takes a deep breath and blows once more. |||"
+                  f" {bas} {kardes} The brother sits by the fire. She holds it out to him.").split(" ||| ")
+    assert "blows into the horn once more" in son[1] and "She holds the horn out to him." in son[2]
 
 
 def test_hayvanli_filmde_esya_ve_indirilen_tufek():
