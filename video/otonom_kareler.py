@@ -1239,6 +1239,9 @@ _COCUK_SOZU = re.compile(r"\b(?:child|kid|girl|boy|teen\w*|toddler|baby|(?:\d|1\
 # "The soft blue wool settles over the infant's chest" (228. prova, 1 Ocak): ikinci kişi "the baby" iken "infant", torun iken "the child" başka biri sanıldı; kişi, el ve yüz
 # soruları hiç sorulmuyor, kareye ikinci bir çocuk da girebiliyordu. Kahramanın olamayacağı söz ikinci kişinin adına döner.
 _YASLI_SOZU = re.compile(r"\b(?:(?<!year-)(?<!year )(?<!years )(?<!years-)old|older|elderly|aged|retired|[6-9]\ds|[6-9]\d(?=[- ]years?[- ]old)|(?<=aged )[6-9]\d|(?:six|seven|eigh|nine)ty|(?:six|seven|eigh|nine)ties)\b", re.I)
+_DEV_YAPAR = (r"['’]s\b|[.,;!?]|\s+(?:\w+ly\s+)?(?:and|who|rises|stands|sits|lifts|laughs|grins|smiles|nods|bends|kneels|shakes|steps|walks|turns|looks|grabs|takes|holds|stops|frowns|growls|roars|leans|raises|lowers|points|puts|"
+              r"wipes|scratches|stares|waves|bows|cries|sighs|hands|gives|carries|pulls|pushes|opens|closes|slams|blinks|crouches|reaches|shrugs|whispers|snores|sleeps)\b")
+_ERGEN_YAS = re.compile(r"\b(?:1[6-9]|sixteen|seventeen|eighteen|nineteen)\b", re.I)
 _GENC_YAS = re.compile(r"\b(?:young|twent(?:y|ies)|2\d(?:s|[- ]years?[- ]old)?|(?:1[89]|eighteen|nineteen)[- ]years?[- ]old)\b", re.I)
 _ES_ONU = r"(?:(?:little|small|young|tiny|old|elderly)\s+)*((?:sleeping|tired|frightened|scared|sick|poor|smiling|laughing|crying|weeping|shivering|sad|happy|curious|excited)\s+)?"
 
@@ -1270,6 +1273,11 @@ def _es_adiyla(metin: str, ikinci: str) -> str:
         sozler = ["infant", "newborn", "baby"] * (not bebek(oteki)) + ["child", "little one"] * (not cocuk)
     elif _COCUK_SOZU.search(tarif):
         sozler = ["child", "kid", "youngster", "teenager", "teen", "little one"] * (not cocuk) + ["baby"] * bool(re.search(r"\btoddler\b", ikinci.split(",")[0], re.I) and not bebek(oteki))
+        # "The young man waves. She puts an arm around his shoulders" (on yedisindeki tayfa, 1 Ocak)
+        genc = "woman" if _DISIL.search(tarif) else "man"
+        if _ERGEN_YAS.search(tarif) and not re.search(rf"\byoung\s+(?:[\w-]+\s+)?{genc}\b", oteki, re.I) and not re.search(rf"\b(?:an?|another|two|other)\s+young\s+{genc}\b", metin, re.I) and not any(
+                _GENC_YAS.search(x) and (_DISIL if genc == "woman" else _ERIL).search(x) for x in (kim, *re.findall(r"(?:Second|Third) character:([^.]*)", metin)) if x.strip() != tarif.rstrip(". ")):
+            metin = re.sub(rf"\b(the)\s+young\s+{genc}\b", rf"\1 {m[1].strip()}", metin, flags=re.I)
     else:
         sozler = ["elder", "senior"] * bool(_YASLI_SOZU.search(tarif) and not _YASLI_SOZU.search(oteki)) + ["lady"] * bool(_DISIL.search(tarif) and not _DISIL.search(oteki)) \
             + ["gentleman"] * bool(_ERIL.search(tarif) and not _ERIL.search(oteki)) + ["girl"] * bool(re.search(r"\byoung woman\b", tarif, re.I) and not _DISIL.search(oteki))
@@ -1279,6 +1287,13 @@ def _es_adiyla(metin: str, ikinci: str) -> str:
             kadin = _DISIL.search(tarif)
             if not re.search(rf"\b(?:an?|another|two|other|some)\s+young\s+(?:[\w-]+\s+)?{'(?:wom[ae]n|lad(?:y|ies))' if kadin else 'm[ae]n'}\b", metin.replace(tarif.rstrip('. '), " "), re.I):
                 metin = re.sub(rf"\b(the)\s+young\s+{'(?:woman|lady)' if kadin else 'man'}\b", rf"\1 {m[1].strip()}", metin, flags=re.I)
+            # "The giant rises slowly behind the anvil" (iri demirci, 1 Ocak): devlerin olmadığı filmde iri yarı kişidir
+        # "The big man shakes his head and points at the girl" (taş ustası, piskopos ve kız, 1 Ocak): iki erkekten tarifinde iri yazan
+        iri = re.compile(r"\b(?:big|huge|large|giant|burly|stout|heavy|fat|broad|broad-shouldered|hefty|massive|stocky|heavyset)\b,?\s+(?:[\w-]+,?\s+){0,2}?(?:man|woman)\b", re.I)
+        if iri.search(tarif) and not any(iri.search(x) for x in ciftleri) and not re.search(r"\b(?:an?|another|two|other)\s+(?:big|huge|large|giant|burly|stout|heavy|fat)\s+(?:wo)?m[ae]n\b", metin.replace(tarif.rstrip(". "), " "), re.I):
+            metin = re.sub(rf"\b(the)\s+(?:big|huge|large|giant|burly|stout|heavy|fat)\s+{'woman' if _DISIL.search(tarif) else 'man'}\b", rf"\1 {m[1].strip()}", metin, flags=re.I)
+            metin = metin if re.search(r"\bgiants\b|\bgiant\s+(?:[\w-]+\s+)?(?:man|woman|creature|monster)\b|\b(?:an?|"
+                                       r"another)\s+giant\b", metin, re.I) else re.sub(rf"\b(the)\s+giant(?={_DEV_YAPAR})", rf"\1 {m[1].strip()}", metin, flags=re.I)
         # "The old lady dances with the bride" (1 Ocak): iki kadından yaşlı olanı ikinci kişidir
         ninesi = _DISIL.search(tarif)
         if _YASLI_SOZU.search(tarif) and not _YASLI_SOZU.search(oteki) and not re.search(rf"\b(?:an?|another|two|other)\s+(?:old|elderly|aged)\s+{'(?:wom[ae]n|lad(?:y|ies))' if ninesi else 'm[ae]n'}\b", metin.replace(tarif, " "), re.I):
@@ -2170,10 +2185,12 @@ def _tek_sahnenin_dunyasi(ozel: str, kahraman: str, *kisiler: str) -> str:
 
 # "The dancer bows" balerinin filminde (1 Ocak): ikinci bir dansçı çizdirebilir, denetçi de kişileri saymaz. Aynı işi anlatan söz kahramanın tarifteki adına döner.
 _MESLEK_ESI = [x.split() for x in ("ballerina dancer", "chef cook", "doctor physician surgeon medic", "policeman policewoman cop", "astronaut cosmonaut spacewoman spaceman", "pilot aviator airman", "painter artist",
-                                   "sculptor artist", "carpenter craftsman woodworker joiner", "blacksmith smith craftsman", "potter artisan craftsman", "singer vocalist performer", "fisherman angler", "shepherd herdsman",
+                                   "sculptor artist", "carpenter craftsman woodworker joiner",
+                                   "blacksmith smith craftsman", "soldier veteran", "potter artisan craftsman", "singer vocalist performer", "fisherman angler", "shepherd herdsman",
                                    "teacher professor", "boxer fighter", "knight warrior swordsman", "samurai warrior swordsman", "explorer adventurer", "postman mailman courier", "firefighter fireman", "sailor seaman",
                                    "captain sailor seaman skipper",
-                                   "baker cook", "jester fool clown", "violinist musician", "pianist musician", "guitarist musician", "farmer villager", "clown performer entertainer", "acrobat performer", "magician illusionist performer")]
+                                   "baker cook", "jester fool clown", "stonemason mason",
+                                   "violinist musician", "pianist musician", "guitarist musician", "farmer villager", "clown performer entertainer", "acrobat performer", "magician illusionist performer")]
 
 
 def _kahraman_esi(metin: str, yanlar: str = "") -> str:

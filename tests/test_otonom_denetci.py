@@ -2628,3 +2628,11 @@ def test_benzetmedeki_cocuk_ve_kizin_annesi():
     assert d.adindan_cinsi("A medieval baker's son, eleven years old, flour in his brown hair, wearing a patched tunic.") == "boy"
     usta = "A chess master, a man in his 70s, wearing a grey suit. A smoky café."
     assert d._baskasi(usta, "He lifts her onto the table and everybody claps.", "the girl, a girl of ten, wearing a sailor dress.")
+
+
+def test_benzetmedeki_ogrenci_karede_sayilmaz():
+    """"He hides the trumpet behind his back like a schoolboy" (hastanedeki yaşlı asker, 1 Ocak): benzetmedeki çocuk yüzünden kişi, el ve ayak soruları düşüyordu."""
+    bas = "A nurse, a woman in her twenties, wearing a light blue uniform dress and white shoes. A hospital corridor at night."
+    asker = "the soldier, a thin man in his nineties with a grey beard, wearing striped pajamas and brown slippers"
+    assert not d._baskasi(bas, "The nurse puts a finger to her lips. He hides the trumpet behind his back like a schoolboy.", asker)
+    assert d._baskasi(bas, "The nurse puts a finger to her lips. A schoolboy stands at the door.", asker)
