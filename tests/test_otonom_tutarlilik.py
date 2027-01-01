@@ -1314,7 +1314,9 @@ def test_duran_sahnede_hareketin_ortasi_istenmez():
                  "He sits by the roaring fire in the evening, reading a letter.", "He gazes at the sea, his hands deep in his pockets."):
         assert k.duruyor(adam, olay), olay
         m = k.sahne_promptu(adam, f"{olay} Full-body wide shot.", "Epic film look.")
-        assert k.DURGUN in m and "mid-action" not in m and "mid-motion" not in m, olay
+        # "settled in place" ayakta duranı yere oturtuyordu (uzaktaki atlılara bakan kapı bekçisi, iki tohumda da, 1 Ocak): yalnız oturan ve sarılan için
+        oturan = bool(re.search(r"\b(?:sits|hugs)\b", olay))
+        assert (k.DURGUN if oturan else k.DURGUN.replace("settled in place", "still")) in m and "mid-action" not in m and "mid-motion" not in m, olay
     for olay in ("He hugs the dog and runs down the pier.", "He sits at the oars, rowing hard.", "He stands up from the chair.", "He runs up the steps.",
                  "He stands on the pedals, legs driving.", "The old clock stands on the shelf.", "The dog sits beside him as he hauls the rope.",
                  "He sits up in bed.", "Wide shot, 24mm lens.", "He stands at the wheel, turning it hard against the storm.",
