@@ -546,8 +546,8 @@ test("koşu kamerası yalnız koşanındır, sahipsiz gölge çizilmez, karın a
     return { metin: x.sahneler[0].prompt, kusurlar: x.kusurlar };
   };
   const KAZAR = "He kneels on the frozen slope, digging into the thick snow from right to left toward the deep drifts. His breath forms thick clouds in the cold air";
-  assert.match(yaz(KAZAR).metin, /showing the whole face, gentle push-in, crisp detail\./);
-  assert.match(yaz("He pulls the grandson and the dog close on the bench, one arm around each of them", { kamera: "Medium wide shot, 35mm, tracking shot moving back in front of him at running speed" }).metin, /35mm, tracking shot, gentle push-in, him and the dog both whole in the frame\./);
+  assert.match(yaz(KAZAR).metin, /Medium wide shot, eye-level, gentle push-in, the whole face and both hands in the frame\./); // kazan adamın elleri de karededir (35. paket)
+  assert.match(yaz("He pulls the grandson and the dog close on the bench, one arm around each of them", { kamera: "Medium wide shot, 35mm, tracking shot moving back in front of him at running speed" }).metin, /Medium wide shot, eye-level, gentle push-in, him and the dog both whole in the frame\./);
   assert.match(yaz("He kneels and claws at the ice, digging down into the snow").metin, /gentle push-in/);
   assert.match(yaz("He braces his trembling legs against the rock, straining to hold the rope").metin, /gentle push-in/); // fıçıyı tutan hamal koşu kamerasıyla çekilecekti
   // Elinin altındaki işi yapan yerindedir; aynı fiiller yolda geçiyorsa (yön, bacak, adım) kamera kalır (denetim, #831).
@@ -561,12 +561,12 @@ test("koşu kamerası yalnız koşanındır, sahipsiz gölge çizilmez, karın a
   for (const x of ["He runs down the long slope, boots sliding in the snow", "Soaked, he sprints through the deep snow, legs driving", "He drives the dog sled across the ice, leaning low", "He clutches the rope, jaw set. He runs toward the drifts"]) assert.match(yaz(x).metin, /moving back in front of him at running speed/, x);
   // Kutuyu açanın, diz çökenin önünden yürüyüş hızıyla kaçılmaz; atta, salda, trende oturan ya da yürürken bir şey açan yol alır.
   const YURUYUS = { kamera: "Three-quarter front tracking shot showing the whole face, moving back in front of him at walking speed" };
-  for (const x of ["He opens the small wooden box on the stone pedestal, his expression softening into realization", "He kneels in the deep snow, digging with both hands"]) assert.match(yaz(x, YURUYUS).metin, /whole face(?: and both hands in the frame)?, gentle push-in\./, x);
-  for (const x of ["He heaves his entire weight against the ancient column from left to right, shoulders straining", "He kneels on the wooden boat, pulling the boy close with one arm", "He settles back as the lamp glows, shoulders dropping", "He pulls his wool cap off and bows his head", "He holds the glowing crystal in both hands, leaning toward the massive head", "He leans over the sleeping baby, breath held"]) assert.match(yaz(x, YURUYUS).metin, /whole face(?: and both hands in the frame)?, gentle push-in\./, x);
+  for (const x of ["He opens the small wooden box on the stone pedestal, his expression softening into realization", "He kneels in the deep snow, digging with both hands"]) assert.match(yaz(x, YURUYUS).metin, /whole face(?: and both hands in the frame)?, gentle push-in\.|gentle push-in, (?:the whole face and both hands|him and the boy both whole) in the frame\./, x);
+  for (const x of ["He heaves his entire weight against the ancient column from left to right, shoulders straining", "He kneels on the wooden boat, pulling the boy close with one arm", "He settles back as the lamp glows, shoulders dropping", "He pulls his wool cap off and bows his head", "He holds the glowing crystal in both hands, leaning toward the massive head", "He leans over the sleeping baby, breath held"]) assert.match(yaz(x, YURUYUS).metin, /whole face(?: and both hands in the frame)?, gentle push-in\.|gentle push-in, (?:the whole face and both hands|him and the boy both whole) in the frame\./, x);
   for (const x of ["He leans his shoulder into the wind and walks along the ridge", "He pulls the scarf close to his chin, boots digging into the mud", "He sits back on the horse as it trots along the shore", "He sinks into the water and swims toward the raft", "He grips the reins, leaning forward as the horse tears across the plain", "He leans down over the handlebars, legs pumping", "He holds the lamp high, bending low as he moves down the tunnel"]) assert.match(yaz(x, YURUYUS).metin, /moving back in front of him at walking speed/, x);
   for (const x of ["He opens the wooden door and steps into the hall", "He opens the umbrella as the crowd surges", "He opens his arms and heads for the finish line", "He sits on the horse, crossing the shallow river", "He sits on the wooden raft, both hands on the pole", "He looks at the folded map, brows tight", "He kneels, then crawls under the beam"]) assert.match(yaz(x, YURUYUS).metin, /moving back in front of him at walking speed/, x);
   assert.match(yaz("He pulls the loaded sled along the ridge, legs driving", { kamera: YURUYUS.kamera.replace("walking", "pulling") }).metin, /in front of him at walking speed/);
-  assert.match(yaz("He rolls out dough on the wooden counter, flour puffing", { kamera: YURUYUS.kamera.replace("walking", "working") }).metin, /showing the whole face, gentle push-in/);
+  assert.match(yaz("He rolls out dough on the wooden counter, flour puffing", { kamera: YURUYUS.kamera.replace("walking", "working") }).metin, /showing the whole face, gentle push-in|shot, eye-level, gentle push-in, the whole face and both hands in the frame/);
   const GOLGE = `${KAZAR}. A single patch of dark shadow sits in the center`;
   assert.ok(!/shadow/.test(yaz(GOLGE).metin) && !/shadow/.test(yaz(`${KAZAR}. A dark shadow falls across the snowy slope`).metin));
   assert.match(yaz(GOLGE, { ses: "Üzerine düşen dev gölge kimindi, dağcı bilmiyordu!" }).metin, /dark shadow sits in the center/);
@@ -710,9 +710,11 @@ test("atölyenin içinde ikinci atölye ve odanın ortasında deniz çizilmez, k
   const a = yaz();
   assert.match(a[0], /iron tools\. The stormy sea shows through the windows on the left\. Twilight/);
   assert.match(a[1], /Key object: the torn sail cloth/);
+  // Fener odasının içinde ikinci deniz feneri ve odanın solunda okyanus yoktur (230. deneme).
+  assert.match(yaz(undefined, { dunya: "Interior of a lighthouse lantern room, circular glass walls, metal floor plates. The dark, churning ocean lies on the left, the white stone lighthouse tower stands on the right. Nighttime, stormy grey sky", yer: "" })[0], /metal floor plates\. The dark, churning ocean shows through the windows on the left\. Nighttime/);
   assert.match(a[2], /Elsewhere, on the shore beside the stormy sea below the workshop/);
   // "Sail cloth" ve "crashing waves" koşu değildir: elinde kumaş tutan adamın önünden kamera koşmaz.
-  assert.match(a[2], /tracking shot, gentle push-in/);
+  assert.match(a[2], /(?<!tracking )shot, eye-level, gentle push-in/);
   // Penceresi yazılmayan yerin denizi, başka adlı eşya ve dışarıda geçen dünya olduğu gibi kalır.
   assert.match(yaz(undefined, { dunya: ATOLYE.replace("violent wind rattling the windowpanes", "violent wind") })[0], /The stormy sea lies on the left\. Twilight/);
   assert.match(yaz(undefined, { dunya: ATOLYE.replace("the workshop stands on the right", "the workshop door stands on the right") })[0], /shows through the windows on the left, the workshop door stands on the right/);
@@ -909,7 +911,7 @@ test("sopa savuran kahraman koşmaz; tarifteki sopa ana nesneyle aynıysa bir ke
   const SOPA = { ad: "the rusted baseball bat", tarif: "an arm-long heavy iron baseball bat, covered in thick orange rust" };
   const yaz = (is, karakter = ADAM, nesne = SOPA) => olc({ ...paket({ karakter, nesne }), sahneler: [is, "He lowers the rusted baseball bat, shoulders dropping", "He drags the crate across the clay, back bending hard"].map((x, i) => ({ yer: "", ara: "", seslendirme: paket().sahneler[i].seslendirme, prompt: `${x}. A three-quarter front tracking shot showing the whole face, moving back in front of him at running speed` })) });
   const x = yaz("He swings the rusted baseball bat toward the left, his body twisting with the force. A faint, crackling static sound seems to vibrate through the air", `${ADAM}; he carries a heavy, rusted iron baseball bat`);
-  assert.match(x.sahneler[0].prompt, /showing the whole face, gentle push-in/);
+  assert.match(x.sahneler[0].prompt, /gentle push-in, the whole face and both hands in the frame/);
   assert.ok(!/he carries|static sound/.test(x.metin), x.metin);
   assert.match(yaz("He runs across the clay, swinging the rusted baseball bat").sahneler[0].prompt, /at running speed/);
   assert.match(yaz("He lowers the rusted baseball bat, shoulders dropping", `${ADAM}; he carries a canvas bag on his back`).metin, /he carries a canvas bag/);
@@ -1187,8 +1189,8 @@ test("elle yapılan iş: yüz çekimi iki eli de alır, çocuk ayakkabısı ikin
 test("yüz çekimi işi ve yanındakini kesmez: eğilip çalışanın elleri, büyük işte bütün iş, dokunulan ya da yanında duran kişi kadrajdadır", () => {
   const COCUK = { ad: "the little boy", tarif: "a 6-year-old boy, messy dark hair, pale face, wearing a faded blue cotton shirt and grey linen shorts" }, KOPEK = { ad: "the dog", tarif: "a small brown dog with short fur and a white chest" };
   const orta = (is, ikinci = null, kamera = "Close-up of the face, 50mm lens, handheld movement") => olc({ ...paket({ dunya: "Interior of a rustic stone cottage, earthen floor. The wooden table stands on the right, the hearth lies on the left. Warm lamp light.", ikinci }), sahneler: ["He walks into the cottage, snow on his shoulders", is, "He sits down by the hearth, shoulders sinking"].map((x, i) => ({ yer: "", ara: "", seslendirme: paket().sahneler[i].seslendirme, prompt: `${x}. His brow furrows. ${i === 1 ? kamera : "Medium wide shot, 50mm lens"}` })) }, "duygu", "Yorgun bir öğretmen küçük çocuğa bakar").sahneler[1].prompt;
-  assert.match(orta("He leans over the tilted chair, wrapping the leather strip around the fractured leg", null, "Three-quarter front tracking shot showing the whole face, 50mm lens"), /Three-quarter front medium shot showing the whole face and both hands in the frame/);
-  assert.match(orta("He kneels on the earthen floor, pressing the dough against the wall of the oven", null, "Three-quarter front tracking shot showing the whole face, 50mm lens"), /Three-quarter front medium wide shot showing the whole face and both hands in the frame/);
+  assert.match(orta("He leans over the tilted chair, wrapping the leather strip around the fractured leg", null, "Three-quarter front tracking shot showing the whole face, 50mm lens"), /Close-up shot, eye-level, gentle push-in, the whole face and both hands in the frame/);
+  assert.match(orta("He kneels on the earthen floor, pressing the dough against the wall of the oven", null, "Three-quarter front tracking shot showing the whole face, 50mm lens"), /Medium wide shot, eye-level, gentle push-in, the whole face and both hands in the frame/);
   assert.match(orta("He pulls the leather strip tighter, jaw set"), /Close-up shot, the whole face and both hands in the frame/);
   assert.match(orta("He carefully applies clear, viscous resin into the deep cracks of the broken bowl, his movements heavy with intent"), /Close-up shot, the whole face and both hands in the frame/);
   assert.match(orta("He leans toward the sleeping little boy, watching his slow breathing", COCUK), /Waist-up medium shot, both faces in the frame, 50mm lens/);
@@ -1300,4 +1302,14 @@ test("ikinci kişi hayvansa ve iş onunsa kadraj onu ister, tarif yarım kalmaz 
   assert.match(x[0], /he has a weathered face\b/);
   // İfade tarife yazılınca üç sahnede de aynı yüz donar.
   assert.doesNotMatch(olc(paket({ karakter: "A man in his late 30s, short dark hair, wearing a navy blue jacket and black rubber boots; his expression is intense and desperate." })).metin, /his expression is intense/);
+});
+
+test("yazarın ezberden yazdığı takip çekimi, yerinde çalışan kişinin önünden kaçmaz; giden, araç süren, hızı söylenen ve konusunda kamerayı isteyen kalır (35. paket)", () => {
+  const yaz = (is, { kamera = "Three-quarter front tracking shot showing the whole face, 50mm lens, handheld movement", konu = "Köyün ustası işini yapar", ...ek } = {}) => olc({ ...paket(ek), sahneler: paket().sahneler.map((s, i) => (i ? s : { ...s, prompt: `${is}. His brow furrows with focus. ${kamera}.` })) }, "duygu", konu).sahneler[0].prompt;
+  for (const x of ["He pulls the torn net taut with one hand, knotting the twine with the other", "He kneads the dough vigorously on the wooden table, his shoulders heaving", "He hauls the thick rope hand over hand, shoulders heaving", "He settles the final gear into place, and the clock starts ticking"]) { const y = yaz(x); assert.ok(!/tracking/i.test(y) && /eye-level, gentle push-in, the whole face and both hands in the frame\./.test(y), y); }
+  assert.ok(!/tracking/i.test(yaz("He pulls the knife back, his shoulders dropping", { kamera: "Waist-up medium shot, 50mm lens, tracking shot moving back in front of him" })));
+  for (const x of ["He runs across the clay toward the crate", "He drives the vintage tractor through the deep snow", "He rows the small wooden boat through crashing waves", "He descends the stone stairs rapidly, boots striking the hard steps"]) assert.match(yaz(x), /tracking/i, x);
+  for (const x of ["He wanders through the ruined hall", "He makes his way through the crowd", "He heads toward the lit window", "He carries the sack up the stone stairs"]) assert.match(yaz(x), /tracking shot/i, x); // denetim, #991
+  assert.match(yaz("He darts between the grey trees", { kamera: "Three-quarter front tracking shot showing the whole face, moving back in front of him at running speed" }), /at running speed/);
+  assert.match(yaz("He kneads the dough on the wooden table", { konu: "Kamera ustanın önünde dolaşsın, hamur yoğursun" }), /tracking shot/i);
 });
