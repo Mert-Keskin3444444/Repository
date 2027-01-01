@@ -2369,3 +2369,18 @@ test("gözü bezle bağlanan at, bez çözülene ya da final gelene kadar gözü
   for (const olay of ["Adam atın gözlerinin içine bakar.", "Adam ölen atın gözlerini kapatır.", "Adam atın gözlerini silerek yarasını sarar.", "Adam atın yelesini örer.", "Çocuk gözlerini kapatır, at bekler."]) assert.deepEqual(say(film([olay, "He stands beside the horse."], ["At durur.", "The horse stands."])), [false, false], olay);
   assert.deepEqual(say(film(["Çiftçi bezle atın gözlerini örter.", "He pulls the horse. The horse is blindfolded with a cloth."])), [false]);
 });
+
+test("sökülen saat önce bütündür, tornavida iğne olmaz, sarkacı olmayan saatin akrebi döner (229. deneme)", async () => {
+  const { sokulenBirlesir, saatinIcinde } = await import("../video/telegram/anlasilir.js");
+  const film = (olay, prompt, dunya = "A workshop. The wall clock lies on the workbench in pieces. The tools stand on the left.", nesne = { ad: "the wall clock", tarif: "a circular wooden wall clock with brass gears" }) => ({ karakter: "A man", dunya, nesne, sahneler: [{ olay, prompt }, { olay: "Saat çalışır.", prompt: "He smiles. The pendulum begins to swing steadily back and forth." }] });
+  const a = sokulenBirlesir(film("Saatçi duvar saatini küçük tornavidasıyla söküp parçaları ayırıyor.", "He carefully pries apart the broken parts of the wall clock from left to right toward the workbench. The small needle slips."), "Duvar saatini söken saatçi");
+  assert.equal(a.dunya, "A workshop. The wall clock lies on the workbench. The tools stand on the left.");
+  assert.equal(a.sahneler[0].prompt, "He carefully takes the wall clock apart with a small screwdriver. The small screwdriver slips.");
+  assert.equal(a.sahneler[1].prompt, "He smiles. The hands of the wall clock begin to turn.");
+  const sarkacli = sokulenBirlesir(film("Saatçi saati söker.", "He takes the back off.", undefined, { ad: "the grandfather clock", tarif: "a tall clock with a brass pendulum" }));
+  assert.match(sarkacli.sahneler[1].prompt, /The pendulum begins to swing/);
+  for (const o of ["Çocuk yapbozu birleştirir.", "Fırtına çadırı sökülmüş halde bırakır.", "Kaptan saate bakar."]) { const f = film(o, "He leans over the wall clock."); assert.deepEqual(sokulenBirlesir(f), f, o); }
+  assert.equal(sokulenBirlesir(film("Usta tornavidayla söküp ibreyi takar.", "He sets the needle on the dial.")).sahneler[0].prompt, "He sets the needle on the dial.");
+  const g = saatinIcinde({ dunya: "A workshop. The wall clock lies on the workbench.", sahneler: [{ olay: "Saatçi yayları birleştirir.", prompt: "He assembles the tiny gears and springs using tweezers." }] }, "saatçi");
+  assert.equal(g.sahneler[0].prompt, "He assembles the tiny gears and springs of the open wall clock using tweezers.");
+});
