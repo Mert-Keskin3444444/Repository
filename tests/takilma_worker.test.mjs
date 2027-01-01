@@ -31,6 +31,19 @@ const sure = (f, yazi) => {
   return Math.min(performance.now() - t, (user + system) / 1000);
 };
 
+// Ağır bir CI makinesi bizimkinden 6 kat yavaştı: ağır görünen, aynı anda ölçülen belli bir işle kıyaslanır. Payı en çok 8 kat, çünkü gerçekten kilitlenen işlev saniyelerce sürer.
+const OLCU_ISI = 10, RAKAM = "1".repeat(3000);
+const yavaslik = () => Math.min(8, Math.max(1, Math.min(...[1, 2, 3].map(() => sure((y) => /(\d+)\s*olcu/.test(y), RAKAM))) / OLCU_ISI));
+const agirMi = (f, yazi, sinir = SINIR) => sure(f, yazi) > sinir && sure(f, yazi) > sinir * yavaslik();
+
+test("ağır işlev ölçüsü makinenin yavaşlığını ve durmasını bağışlar, kilitlenmeyi bağışlamaz", () => {
+  const calis = (ms) => () => { for (const t = performance.now(); performance.now() - t < ms;); };
+  const dur = (ms) => () => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+  assert.equal(agirMi(calis(5), "", 40), false);
+  assert.equal(agirMi(dur(120), "", 40), false);
+  assert.equal(agirMi(calis(40 * 8 + 60), "", 40), true);
+});
+
 test("uzun ve tekrarlı yazı botun hiçbir kalıbını ve söz okuyan işlevini kilitlemez", async () => {
   const agir = [], ag = globalThis.fetch;
   let kalip = 0, islev = 0;
@@ -49,7 +62,7 @@ test("uzun ve tekrarlı yazı botun hiçbir kalıbını ve söz okuyan işlevini
       else if (typeof x === "function" && new RegExp(`^(?:function \\w+)?\\(?(?:n, )?(?:${SOZ_ADI})\\b`).test(x)) (f = /^function \w+\(n, /.test(x) ? (y) => x(5, y) : (y) => x(y, 6)), islev++;
       else continue;
       // Makine bir an yavaşlayabilir: ağır görünen bir kez daha ölçülür.
-      const takilan = YAZILAR.find(([y]) => sure(f, y) > SINIR && sure(f, y) > SINIR);
+      const takilan = YAZILAR.find(([y]) => agirMi(f, y));
       if (takilan) agir.push(`${dosya}: ${ad}, ${takilan[1]}`);
     }
   }
