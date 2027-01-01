@@ -7,6 +7,8 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "video"))
 
+import otonom_kareler as k  # noqa: E402
+from otonom_ayni import giysi_hafizasi  # noqa: E402
 from otonom_denetci import sahne_sorulari  # noqa: E402
 from otonom_kim import _yasi_kac, kadraji_say, onarimi_biten, once_gelen, tam_adi, tarifiyle_anilan  # noqa: E402
 from otonom_netlik import cizilir  # noqa: E402
@@ -718,3 +720,128 @@ def test_sonda_takilan_parca_bastan_yerinde_durmaz(sonu, takilir):
     assert ("wedding cake with a sugar rose on top" in son[0]) is not takilir
     assert "around the edge of the cake" in son[1] or "the cake" in son[1].split("fine white line")[1]
     assert ("She sets the sugar rose on top of the cake with tweezers" in son[3] and "Key object: the cake" in son[3]) is takilir
+
+
+DEMIRYOLCU = "A mountain railway worker of forty-four, a broad man with a red beard, wearing an orange jacket, grey trousers and brown work boots. A snowy railway line at dusk, a stone tunnel."
+OGRENCI = "the schoolgirl, a girl of nine with two blonde braids, wearing a blue wool coat, a yellow hat and black boots."
+KECI = "the chamois, a young brown chamois with short curved horns."
+KORUCU = "A desert ranger of thirty-six, a lean woman with a black ponytail, wearing a khaki shirt, khaki trousers and brown boots. A canyon in Namibia, red cliffs."
+IZCI = "the grandfather, a San tracker of seventy with deep wrinkles, wearing a leather cape and sandals."
+DOMUZ = "the aardvark, a young aardvark with long ears and a pink snout."
+MARANGOZ_OGLU = "An Ottoman ship carpenter's son of ten, a boy with big ears, wearing a white shirt, baggy blue trousers and leather slippers. The shipyard of Gallipoli, half-built galleys."
+KAPTANIDERYA = "the admiral, a big man with a white turban and a grey beard, wearing a green kaftan, a gold belt and leather boots."
+PAPAGAN = "the parrot, a small green parrot with a curved red beak."
+SAVASCI = "A Viking shieldmaiden of thirty, a tall woman with a long red braid, wearing a brown leather tunic, grey trousers and fur boots. A frozen fjord, a longship stuck in the ice."
+CUCE = "the blacksmith, a dwarf of fifty with a bald head and a black beard, wearing a leather apron, brown trousers and iron-tipped boots."
+AK_KURT = "the wolf, a huge white wolf with a torn ear."
+RESSAM = "A Ming dynasty porcelain painter of nineteen, a slim young man with a topknot, wearing a grey robe and brown cloth shoes. A porcelain workshop, kilns. A painting table stands on the left."
+PORSELEN_USTASI = "the master, an old woman with a bent back and white hair, wearing a dark green robe and brown cloth shoes."
+HAREMAGASI = "the eunuch, a plump man of fifty with smooth cheeks, wearing a red silk robe and a black hat."
+MUHENDIS = "A Roman bridge engineer of forty-seven, a stern man with short grey hair, wearing a white tunic, a brown cloak and laced brown boots. A wide river in Dacia, wooden piles."
+KOLE = "the slave, a Dacian man of thirty with a blond beard, wearing a torn grey shirt, brown trousers and no shoes."
+YUZBASI = "the centurion, a broad officer with a crested helmet, wearing a red tunic, iron armor and sandals."
+BEKCI_KIZI = "A lighthouse keeper's daughter of eleven, a freckled girl with wild black curls, wearing a yellow raincoat, blue jeans and green rubber boots. A rocky island in a storm."
+FENER_BALIKCISI = "the fisherman, a broad man of forty with a wool cap, wearing a grey sweater, orange trousers and black boots."
+HOPI_NINE = "A Hopi weaver of sixty, a woman with grey hair, wearing a red blouse, a black skirt and white moccasins. A mesa village, stone houses."
+HOPI_TORUNU = "the grandson, a boy of seven with a bowl haircut, wearing a white cotton shirt, brown trousers and brown moccasins."
+HINDI = "the turkey, a big bronze turkey with a red wattle."
+
+
+@pytest.mark.parametrize("bas, yanlar, ilk, olay, beklenen, gelen", [
+    (DEMIRYOLCU, [OGRENCI, KECI], "The schoolgirl points at the tunnel. The chamois stands still.", "He grabs the kid around the belly.", "He grabs the chamois around the belly.", KECI),
+    (DEMIRYOLCU, [OGRENCI, KECI], "The schoolgirl points at the tunnel. The chamois stands still.", "The little climber licks the worker's beard.", "The chamois licks the worker's beard.", KECI),
+    (KORUCU, [IZCI, DOMUZ], "The grandfather points. The aardvark digs.", "The tracker kneels and smells the sand.", "The grandfather kneels and smells the sand.", IZCI),
+    (KORUCU, [IZCI, DOMUZ], "The grandfather points. The aardvark digs.", "The long-eared digger runs.", "The aardvark runs.", DOMUZ),
+    (KORUCU, [IZCI, DOMUZ], "The grandfather points. The aardvark digs.", "The ranger washes the pink snout.", "The ranger washes the aardvark's pink snout.", DOMUZ),
+    (KORUCU, [IZCI, DOMUZ], "The grandfather points. The aardvark digs.", "The little one sneezes.", "The aardvark sneezes.", DOMUZ),
+    (KORUCU, [IZCI, DOMUZ], "The grandfather points. The aardvark digs.", "The ancient one pulls himself out.", "The grandfather pulls himself out.", IZCI),
+    (MARANGOZ_OGLU, [KAPTANIDERYA, PAPAGAN], "The admiral stops. The parrot lands.", "The white-turbaned man shades his eyes.", "The admiral shades his eyes.", KAPTANIDERYA),
+    (MARANGOZ_OGLU, [KAPTANIDERYA, PAPAGAN], "The admiral stops. The parrot lands.", "The seaman counts the oars.", "The admiral counts the oars.", KAPTANIDERYA),
+    (MARANGOZ_OGLU, [KAPTANIDERYA, PAPAGAN], "The admiral stops. The parrot lands.", "The bearded giant bows.", "The admiral bows.", KAPTANIDERYA),
+    (SAVASCI, [CUCE, AK_KURT], "The blacksmith counts. The wolf watches.", "The dwarf sits by the fire.", "The blacksmith sits by the fire.", CUCE),
+    (SAVASCI, [CUCE, AK_KURT], "The blacksmith counts. The wolf watches.", "The torn-eared one takes his piece from her hand.", "The wolf takes his piece from her hand.", AK_KURT),
+    (RESSAM, [PORSELEN_USTASI, HAREMAGASI], "The master watches. The eunuch claps his hands.", "The plump official bends closer.", "The eunuch bends closer.", HAREMAGASI),
+    (RESSAM, [PORSELEN_USTASI, HAREMAGASI], "The master watches. The eunuch claps his hands.", "The courtier bows to the old woman. She points her cane at the boy.", "She points her cane at the painter.", HAREMAGASI),
+    (MUHENDIS, [KOLE, YUZBASI], "The slave shakes his head. The centurion pushes him.", "The barefoot man jumps into the current.", "The slave jumps into the current.", KOLE),
+    (MUHENDIS, [KOLE, YUZBASI], "The slave shakes his head. The centurion pushes him.", "The Roman holds the other end.", "The engineer holds the other end.", ""),
+    (MUHENDIS, [KOLE, YUZBASI], "The slave shakes his head. The centurion pushes him.", "The blond one ties the trunk.", "The slave ties the trunk.", KOLE),
+    (BEKCI_KIZI, [FENER_BALIKCISI], "The fisherman holds the door.", "The keeper's girl waves with both arms.", "The girl waves with both arms.", ""),
+    (HOPI_NINE, [HOPI_TORUNU, HINDI], "The grandson holds the yarn. The turkey picks at it.", "The thief lays its head on his knee.", "The turkey lays its head on his knee.", HINDI),
+])
+def test_baska_sozle_anilan_kendi_adini_alir(bas, yanlar, ilk, olay, beklenen, gelen):
+    """108 ve 109. tur (1 Ocak): adı yerine işi, lakabı ya da görünüşüyle anılan kişi ve hayvan karede yoktu ya da denetçi onu yabancı sanıyordu."""
+    son = _botta(bas, yanlar, ilk, olay)
+    assert beklenen in son[1]
+    assert not gelen or gelen.split(", wearing")[0].rstrip(".") in son[1]
+
+
+@pytest.mark.parametrize("bas, yanlar, ilk, olay, beklenen", [
+    (DEMIRYOLCU, [OGRENCI, KECI], "The schoolgirl points at the tunnel. The chamois stands still.", "The chamois shivers. The young goat lifts its head.", "The chamois lifts its head."),
+    (SAVASCI, [CUCE], "The blacksmith counts.", "The blacksmith waits. The warrior drops to her stomach.", "The shieldmaiden drops to her stomach."),
+    (MUHENDIS, [KOLE], "The slave shakes his head.", "The slave waits. The builder opens the collar.", "The engineer opens the collar."),
+    (HOPI_NINE, [HINDI], "The turkey picks at it.", "The turkey turns. The gobbler runs off with the yarn in its beak.", "The turkey runs off with the yarn in its beak."),
+])
+def test_es_anlamlisi_kendi_adina_doner(bas, yanlar, ilk, olay, beklenen):
+    """"lifts the chamois's head", "in the turkey's beak" (1 Ocak): eş anlamlısı bilinmeyen hayvan, sahnede ikinci bir canlı sanılıyordu."""
+    assert beklenen in k.yerlere_ayir(_botta(bas, yanlar, ilk, olay))[2][1]
+
+
+@pytest.mark.parametrize("bas, yanlar, ilk, olay", [
+    (MARANGOZ_OGLU, [KAPTANIDERYA], "The admiral stops. A bearded giant follows him.", "The bearded giant bows."),          # adsız biri daha var
+    (KORUCU, [IZCI], "The grandfather points at the jeep.", "The long-eared digger runs."),          # kimsenin kulağı uzun yazmıyor
+    (HOPI_NINE, [HOPI_TORUNU], "The grandson holds the yarn.", "The thief lays its head on his knee."),          # filmde hayvan yok
+    (DEMIRYOLCU, [OGRENCI, KECI], "The schoolgirl holds a climber's rope. A climber waves.", "The climber lifts its strap."),
+])
+def test_kimin_oldugu_belli_olmayan_soz_degismez(bas, yanlar, ilk, olay):
+    assert olay in _botta(bas, yanlar, ilk, olay)[1]
+
+
+def test_ucan_sapka_sahibinindir():
+    """Kız öğrencinin sarı şapkası (1 Ocak): adı geçmeyen sahnede uçtu, sonraki sahnede yine başındaydı."""
+    son = giysi_hafizasi(" ||| ".join(_botta(DEMIRYOLCU, [OGRENCI, KECI], "The schoolgirl points. The chamois stands still.", "The train roars past. The yellow hat flies away.", "The schoolgirl laughs.")))
+    assert "The schoolgirl's yellow hat flies away." in son.split(" ||| ")[1] and "The schoolgirl is without the hat." in son.split(" ||| ")[2]
+
+
+def test_uc_kisilik_kadrajda_adsiz_kalan_hayvandir():
+    """Mağara dalgıcı (1 Ocak): "The guide floats between them", yol gösteren semenderdir; insan kalıyorsa ("The rescuer") söz değişmez."""
+    bas = "A cave diver of thirty-three, a muscular man with a shaved head, wearing a black wetsuit and black fins. A flooded cave in Mexico, blue water."
+    foto, semender = "the photographer, a woman of twenty-five with curly hair, wearing a red wetsuit and red fins.", "the axolotl, a small pale pink axolotl with feathery red gills."
+    son = _botta(bas, [foto, semender], f"The photographer raises her camera. The axolotl waves its gills. {UC_BUTUN}", f"She pulls off her mask. The guide floats between them. The bald man bows his head. {UC_BUTUN}")
+    assert "The axolotl floats between them." in son[1] and semender.rstrip(".") in son[1]
+    son = _botta(bas, [foto, semender], f"The photographer raises her camera. The axolotl waves its gills. {UC_BUTUN}", f"The guide swims ahead. The axolotl turns. He waves. {UC_BUTUN}")
+    assert "The guide swims ahead." in son[1]
+
+
+def test_feneri_gorunen_bekci_de_karededir():
+    """Emekli vatman (1 Ocak): "The watchman's flashlight catches him ... both of them whole": ikinci kişi tarifsiz kalıyordu."""
+    bas = "A retired tram driver of seventy-eight, a short man with a neat white mustache, wearing a dark blue uniform and polished black shoes. A tram depot on a winter night."
+    bekci = "the watchman, a young man with a round face, wearing a green parka, grey trousers and brown boots."
+    son = _botta(bas, [bekci], f"The old driver climbs over the fence. {IKI_BUTUN}", f"The watchman scratches his neck. The pensioner points at the red tram. {IKI_BUTUN}")
+    assert "The tram driver points at the red tram." in son[1]
+    film = cizilir(f"{bas} The watchman's flashlight catches him. He raises both hands. {IKI_BUTUN} ||| {bas} Second character: {bekci} The watchman scratches his neck. {IKI_BUTUN}").split(" ||| ")
+    assert bekci in film[0]
+
+
+@pytest.mark.parametrize("esya, ilk, olay, beklenen", [
+    ("the vase, a tall white vase with a blue dragon.", "The painter lifts the vase.", "The painter draws the last claw of the dragon.", "the last claw of the dragon on the vase"),
+    ("the vase, a tall white vase with a blue dragon.", "The painter lifts the vase.", "His nose almost touches the glaze.", "touches the glaze of the vase"),
+    ("the vase, a tall white vase with a blue dragon.", "The painter lifts the vase.", "A dragon flies over the roof. The painter stares at the dragon.", "stares at the dragon."),          # gerçek ejderha
+    ("the axe, a long battle axe with silver runes.", "He swings the axe into the ice.", "He holds out the long handle.", "the long handle of the axe"),
+    ("the atlas, a large worn atlas with a torn green cloth spine.", "He opens the atlas.", "A paper boat falls out of the last page.", "the last page of the atlas"),
+    ("the atlas, a large worn atlas with a torn green cloth spine.", "He opens the atlas.", "He hugs the heavy volume with both arms.", "He hugs the atlas with both arms."),
+    ("the trumpet, a tiny dented silver trumpet.", "He takes the trumpet from the trunk.", "He plays three notes to the empty benches.", "plays three notes on the trumpet"),
+    ("the puppet, a small wolf hand puppet with one missing button eye.", "He pulls the puppet out of a suitcase.", "He slips his hand inside and the wolf opens its jaws.", "the wolf puppet opens its jaws"),
+    ("the puppet, a small wolf hand puppet with one missing button eye.", "He pulls the puppet out of a suitcase.", "He holds the button against the grey fur.", "the grey fur of the puppet"),
+])
+def test_parcasiyla_anilan_esya_karede(esya, ilk, olay, beklenen):
+    bas = "A painter of sixty, a thin man with a grey beard, wearing a grey robe and brown shoes. A small workshop with a wooden bench."
+    son = cizilir(f"{bas} Key object: {esya} {ilk} ||| {bas} {olay}").split(" ||| ")
+    assert beklenen in son[1] and (f"Key object: {esya}" in son[1]) is ("stares" not in beklenen)
+
+
+def test_cama_dokunan_parmak_durbune_dokunmaz():
+    """Hasta oğlan (1 Ocak): "His finger taps the glass" pencere camıdır, dürbün sanılıyordu."""
+    bas = "A boy of six, a pale boy, wearing yellow pajamas. A children's ward at night. A window with city lights on the right."
+    durbun = "Key object: the telescope, a cardboard telescope wrapped in silver foil."
+    son = cizilir(f"{bas} {durbun} He points the telescope at the window. His finger taps the glass. ||| {bas} {durbun} He lowers the telescope.").split(" ||| ")
+    assert "His finger taps the glass." in son[0]
