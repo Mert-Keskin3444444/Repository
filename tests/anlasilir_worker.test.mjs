@@ -3547,3 +3547,14 @@ test("301. deneme: son söz eşyaya yapamayacağı bir iş yüklemez", () => {
   for (const soz of ["Kum saati ilacın süresini tutuyordu.", "Saat babasının son nefesinde durmuştu.", "Hemşire kalp atışını sayıyordu, saat elindeydi.", "Radyo hayatını değiştirdi.", "Kutuda annesinin mektubu vardı."]) assert.equal(esyayaCan("geri sayım", {}, s(soz)), "", soz);
   assert.equal(esyayaCan("büyülü saat", {}, s(kotu)), "");
 });
+
+test("302. deneme: ses sözü karede görünen harekete döner, kuyruktaki ses düşer", () => {
+  const y = (c) => sessiz({ sahneler: [{ prompt: `He kneels by the chest. ${c} His eyes stay on the lock. Medium shot, 35mm lens.` }] }).sahneler[0].prompt.replace("He kneels by the chest. ", "").replace(" His eyes stay on the lock. Medium shot, 35mm lens.", "");
+  for (const [once, sonra] of [["The needle pierces the cloth with a rhythmic, soft thud.", "The needle pierces the cloth."], ["The bellows drop, creating a hollow thud.", "The bellows drop, creating a hollow thud."], ["It taps the glass rhythmically with its snout, creating a hollow thud.", "It taps the glass rhythmically with its snout."],
+    ["The leather creaks softly under his touch.", "The leather bends softly under his touch."], ["The ladder creaks under her small frame.", "The ladder strains under her small frame."], ["The metal door creaks and resists her pull.", "The metal door resists her pull."], ["The door creaks on its metal hinges.", "The door moves on its metal hinges."],
+    ["The tall grass rustles slightly against his jacket.", "The tall grass sways slightly against his jacket."], ["He runs, his boots thudding against the gravel.", "He runs, his boots pounding against the gravel."], ["The cat climbs, its claws clicking softly on the oak.", "The cat climbs, its claws tapping softly on the oak."],
+    ["The heavy iron switch clicks firmly into place.", "The heavy iron switch locks firmly into place."], ["The thread creaks under the tension, straining against the leather.", "The thread strains under the tension, pulling against the leather."],
+    // insanın inlemesi, kırığın izi ve ses olmayan söz durur
+    ["He groans under the weight.", "He groans under the weight."], ["The axe lands with a deep crack in the trunk.", "The axe lands with a deep crack in the trunk."], ["The lid opens with a slow pull.", "The lid opens with a slow pull."]]) assert.equal(y(once), sonra, once);
+  assert.doesNotMatch(sessiz({ sahneler: [{ prompt: "The giraffe walks through the grass. Each step creates a soft thud in the quiet grass. Its neck sways. Its ears twitch. Wide shot." }] }).sahneler[0].prompt, /thud|Each step/);
+});
