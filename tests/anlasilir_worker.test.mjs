@@ -3597,6 +3597,11 @@ test("1 Ocak 21:00 videosu: çekilen ip ve inen kova mekânda ikinci kez durmaz,
   assert.equal(tarifteYer(bakar), bakar, "ele alınmayan eşya durduğu yerde kalır");
   assert.equal(mekandakiEsya(bakar), bakar);
   assert.match(mekandakiEsya({ ...p, sahneler: [{ prompt: "The hemp rope slides smoothly through his fingers." }] }).dunya, /bucket hangs from a rope/);
+  // 314. deneme: iki köpeğin çektiği kemik dünya alanında da yerde duruyordu, son sahnede yuvadayken çayırda bir kemik daha kalıyordu.
+  const CAYIR = { karakter: "A black dog and a white dog", dunya: "An outdoor grassy meadow with patches of wild clover and dry earth. The bone lies on the center of the green grass. The thicket of brambles stands on the right.", sahneler: [{ prompt: "The black dog and the white dog pull the bone from opposite sides." }] };
+  assert.doesNotMatch(mekandakiEsya(CAYIR).dunya, /bone/);
+  const yatan = { ...CAYIR, sahneler: [{ prompt: "The black dog sniffs the bone." }] };
+  assert.equal(mekandakiEsya(yatan), yatan);
 });
 
 test("1 Ocak 21:00 videosu: su döktüğü karede kap boş yazılmaz; dökülüp boşalan kap boş kalır", () => {

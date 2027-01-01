@@ -1600,6 +1600,22 @@ test("işi çalgısını söyleyen kişi çaldığı, telini ya da yayını tutt
   assert.doesNotMatch(yaz("He plays a slow tune on the radio", KEMANCI.replace("violinist", "violin maker")), /Key object/);
 });
 
+test("ana eşya parçasıyla, kabıyla ya da eş adıyla anıldığı sahnede de tarifini alır; aynı söz başka eşyanınsa almaz (denetim, #1100)", () => {
+  const yaz = (ad, tarif, ilk, karakter) => olc({ ...paket(karakter ? { karakter } : {}), nesne: { ad, tarif }, sahneler: [`He lifts ${ad} from the table`, ilk, `He puts ${ad} on the shelf`].map((x, i) => ({ yer: "", ara: "", seslendirme: paket().sahneler[i].seslendirme, prompt: `${x}. Medium wide shot, eye-level, gentle push-in.` })) }).sahneler[1].prompt;
+  const PUSULA = ["the compass", "a small brass compass with a cracked glass face and a worn leather cord"], FIDAN = ["the sapling", "a tiny green sapling with two leaves in a tall glass jar"], BILET = ["the train ticket", "a small rectangular paper slip, pale cream color, slightly crumpled edges"], KUTU = ["the music box", "a small wooden music box with brass corners and a red lining"];
+  for (const [[ad, tarif], x] of [[PUSULA, "The needle swings slowly toward the north"], [FIDAN, "He holds the tall jar against his chest"], [FIDAN, "The small plant bends in the wind"], [BILET, "He reaches for the pale cream paper slip"], [KUTU, "He lifts the lid with two fingers"]]) assert.match(yaz(ad, tarif, x), new RegExp(`Key object: ${ad}`), x);
+  for (const [[ad, tarif], x] of [[PUSULA, "He walks along the wall toward the window"], [KUTU, "He lifts the lid of the copper pot"], [FIDAN, "He fills the glass with water"], [BILET, "He folds his coat over the chair"]]) assert.doesNotMatch(yaz(ad, tarif, x), /Key object/, x);
+  assert.doesNotMatch(yaz(...PUSULA, "The needle pierces the cloth", "A 50-year-old tailor with short grey hair and brown eyes, wearing a white shirt and a brown vest, a silver needle pinned on the collar"), /Key object/);
+});
+
+test("durup bakan hayvanın kamerası da durur; koşan, yürüyen hayvanınki gider (314. deneme)", () => {
+  const KOPEK = "A large dog with short black fur, a muscular build, a white patch on the chest and bright brown eyes", IKI = "A black dog with short sleek fur and a white dog with thick fluffy fur, both with wet noses and bright eyes";
+  const yaz = (x, karakter = KOPEK) => olc({ ...paket({ karakter }), nesne: null, sahneler: ["The dog runs across the meadow", "The dog sniffs the ground", x].map((y, i) => ({ yer: "", ara: "", seslendirme: paket().sahneler[i].seslendirme, prompt: `${y}. Medium shot, tracking shot, moving back in front of it at walking speed.` })) }, "viral", "iki köpek bir kemik").sahneler[2].prompt;
+  for (const [x, k] of [["The black dog and the white dog stare into the small hole in the thicket", IKI], ["The dog stares at the closed gate"], ["The dog sits beside the empty bowl"], ["The dog freezes, ears raised"]]) { assert.doesNotMatch(yaz(x, k), /walking speed/, x); assert.match(yaz(x, k), /gentle push-in/, x); }
+  assert.match(yaz("The black dog and the white dog stare into the small hole in the thicket", IKI), /both whole in the frame/);
+  for (const x of ["The dog walks along the fence from left to right", "The dog stares ahead, then trots toward the gate", "The dog sits in the cart as it rolls down the road"]) assert.match(yaz(x), /at (?:walking|running) speed/, x);
+});
+
 test("lambaya uzanan kadının çekimi yalnız yüz değildir, eller de kareye girer; çocuğa uzanan el bu kurala girmez (310. deneme)", () => {
   const yaz = (x) => olc({ ...paket(), sahneler: ["He opens the door", x, "He closes the door"].map((y, i) => ({ yer: "", ara: "", seslendirme: paket().sahneler[i].seslendirme, prompt: `${y}. Close-up of the face, 50mm lens, eye-level, push-in shot.` })) }).sahneler[1].prompt;
   assert.match(yaz("He reaches for the lamp on the nightstand with trembling hands, fingers stretching toward the switch"), /Medium wide shot, the whole face and both hands in the frame/);
