@@ -196,3 +196,13 @@ def test_kalip_uzun_cumlede_kilitlenmez():
     for _ in range(40):
         g.giyim(" ".join(zar.choice(sozler) for _ in range(120)) + ".", kisiler)
     assert time.perf_counter() - t < 8
+
+
+def test_eline_alan_giyer():
+    """Kahraman da erkek olsa "The boy picks up a hat. He puts it on." çocuğundur; yalnız "He" kahramandır."""
+    from otonom_giyilen import giyim
+
+    k = {"guard": "A guard, a man in his fifties, short grey beard, wearing a navy coat", "boy": "the boy, a child of about eight, short black hair, wearing a grey sweater"}
+    assert giyim("The boy picks up a hat. He puts it on.", k)[-1].kimler == ["boy"]
+    assert giyim("The boy picks up a hat and hands it over. He puts it on.", k)[-1].kimler == ["guard"]
+    assert giyim("The boy laughs. He puts on a hat.", k)[-1].kimler == ["guard"]
