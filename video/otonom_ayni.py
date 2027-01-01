@@ -385,9 +385,15 @@ _TAS_KAPI = re.compile(r"\b(?:stone|city|town|castle|fortress|citadel|temple|pal
 _KANATLI = re.compile(r"\b(?:doors?|leaf|leaves|wood|wooden|oak|timber|iron|bronze|brass|steel|metal|golden|bars?|barred|portcullis|grille|lattice|open|opened|ruins?|ruined|broken)\b", re.I)
 _KAPIYI_ITER = (r"\b(?:push|shov|thrust|heav|lean|strain|press|forc|ram|throw|slam|brac|struggl)\w*\s+(?:(?!(?:and|then|while|as|but)\b)[\w'’-]+,?\s+){0,7}?")
 _KAPIYI = re.compile(rf"(?P<is>{_KAPIYI_ITER}(?:(?:against|at|on|into|open)\s+)?)the\s+(?P<sifat>(?:[\w-]+\s+){{0,3}}?)(?P<kapi>gate(?:way)?)\b(?!['’])", re.I)
-_KAPI_ACILIR = re.compile(r"\bgate(?:way)?\b(?:(?!\b(?:not|never|refuses?|cannot|without|until|before|if)\b|n['’]t\b)[^.;]){0,30}?\b(?:ajar|gives?\s+way|giving\s+way|swings?|opens?|opening|yields?|parts?)\b|\b(?:opens?|opening|unlocks?)\s+the\s+(?:[\w-]+\s+){0,3}?gate(?:way)?\b|"
+# Önceki sahnede itilen kapı bu sahnede anılmaz: "his book sliding down his shoulder as he leans harder" yürüyen adam çizdirdi (1 Ocak, 15:00)
+_DAHA_ITER = re.compile(r"\b(?:push|shov|heav|lean|strain|press)(?:es|s|ing)?\s+(?:even\s+|still\s+)?(?:harder|again|once\s+more)\b(?!\s+(?:against|at|on|onto|into|with|over|back|down|toward|towards|for|to|the|his|her|its)\b)", re.I)
+_KAPI_ACILIR = re.compile(r"\bgate(?:way)?\b(?:(?!\b(?:not|never|refuses?|cannot|without|until|before|if)\b|n['’]t\b)[^.;]){0,30}?\b(?:ajar|gives?\s+way|giving\s+way|swings?(?!\s+(?:[\w-]+ly\s+)?(?:shut|closed|to)\b)|opens?|opening|yields?|parts?)\b|\b(?:opens?|opening|unlocks?)\s+the\s+(?:[\w-]+\s+){0,3}?gate(?:way)?\b|"
                           r"\b(?:push|shov|swing|forc|pull|heav|throw)\w*\s+(?:open\s+the\s+(?:[\w-]+\s+){0,3}?gate(?:way)?|the\s+(?:[\w-]+\s+){0,3}?gate(?:way)?\s+(?:wide\s+)?open)\b", re.I)
+_KAPI_SONRA = re.compile(r",?\s+(?=(?:and|until|but|as|while|till)\s+(?:[\w-]+ly\s+)?the\s+(?:[\w-]+\s+){0,3}?gate(?:way)?\b)", re.I)
 _KAPI_ARALIK = re.compile(r"\bthe\s+(?:[\w-]+\s+){0,2}?gate(?:way)?\s+(?:(?:now|finally|slowly)\s+)?(?:stands?|is|hangs?|swings?|creaks?)\s+(?:slowly\s+|wide\s+)?(?:ajar|open)\b", re.I)
+# "He pushes the gate shut with his shoulder." açık kanadı kapatır: kanat o sahneye kadar açıktır (denetimin 84. turu)
+_KAPATIR = re.compile(r"\b(?:(?:push|pull|slam|swing|shov|heav|forc|drag|haul|press|throw)\w*\s+(?:(?:shut|closed)\s+the\s+(?:[\w-]+\s+){0,3}?gate(?:way)?|the\s+(?:[\w-]+\s+){0,3}?gate(?:way)?\s+(?:[\w-]+ly\s+)?(?:shut|closed))|(?:clos|shut)(?:s|es|ing|ting)\s+the\s+(?:[\w-]+\s+){0,3}?gate(?:way)?|"
+                      r"the\s+(?:[\w-]+\s+){0,3}?gate(?:way)?\s+(?:[\w-]+ly\s+)?(?:slams?|swings?|falls?|bangs?|closes)(?:\s+(?:[\w-]+ly\s+)?(?:shut|closed))?)\b", re.I)
 _KAPIDAN_GECER = re.compile(r"\b(?:through|past|inside|beyond|under|beneath|out\s+of)\s+the\s+(?:[\w-]+\s+){0,3}?gate(?:way)?\b", re.I)
 _YAKIN = re.compile(r"\b(?:close-?\s?up|macro|detail|over[- ]the[- ]shoulder|front(?:al)?\s+(?:view|shot)|facing\s+(?:the\s+)?camera|face)\b", re.I)
 _ELI_DOLU = re.compile(r"\b(?:hold|grip|carr(?:y|ies)|clutch|cradl|grasp)\w*\b|\bin\s+(?:his|her|its)\s+(?:other\s+|free\s+)?(?:hand|arms?)\b|\bunder\s+(?:his|her|its)\s+arm\b", re.I)
@@ -402,26 +408,36 @@ def kapali_kapi(sahneler: list[str]) -> list[str]:
     dunya = next((c for c in _cumleler(sahneler[0])[1:] if _TAS_KAPI.search(c) and not any(c in o for o in ozel) and all(c in s for s, y in zip(sahneler, yerler) if not y)), "")
     if not kahraman or not dunya or any(_KANATLI.search(c) for c in _cumleler(sahneler[0].split(ozel[0][:40])[0])[1:] if re.search(r"\bgate|\barch", c, re.I)):
         return sahneler
-    iten = next((i for i, o in enumerate(ozel) if _KAPIYI.search(o)), None)
+    iten = next((i for i, o in enumerate(ozel) if _KAPIYI.search(o) or _KAPATIR.search(o)), None)
     acilan = next((i for i, o in enumerate(ozel) if _KAPI_ACILIR.search(o)), len(ozel))
+    kapanan = next((i for i, o in enumerate(ozel) if i != acilan and _KAPATIR.search(o)), len(ozel))
     if iten is None or any(_KAPIDAN_GECER.search(o) or re.search(r"\bdoors?\b", o, re.I) for o in ozel[:iten + 1]):
         return sahneler
     kemer = "The arch" if re.search(r"\barch", dunya, re.I) else "The arch of the gate"
-    ikinciler, yeni = ikinci_ayir(sahneler)[1], []
+    sifat = m["sifat"] if (m := _KAPIYI.search(ozel[iten])) else ""
+    ikinciler, yeni, acik = ikinci_ayir(sahneler)[1], [], kapanan < acilan
     for i, (s, o) in enumerate(zip(sahneler, ozel)):
+        if iten < i <= acilan and i < kapanan and not yerler[i] and not _KAPIYI.search(o) and (m := _DAHA_ITER.search(o)):
+            s, o = (x.replace(m[0], f"{m[0]} against the {sifat}gate", 1) for x in (s, o))
         s = s.replace(dunya, f"{dunya} {kemer} is completely closed off by {KANATLAR}, like a solid wooden wall.")
-        cumleler = _cumleler(o)
-        if i <= acilan and (c := next((c for c in cumleler if _KAPIYI.search(c)), "")):
-            donuk = _KAPIYI.sub(lambda m: f"{m['is']}the {'shut ' * (i < acilan)}oak doors of the {m['sifat']}{m['kapi']}", c, count=1)
-            if not any(map(_YAKIN.search, cumleler)):
+        cumleler, aranan = _cumleler(o), _KAPATIR if i == kapanan else _KAPIYI
+        if (i == kapanan or not acik) and (c := next((c for c in (*cumleler, *_cumleler(s)[1:]) if c in s and aranan.search(c)), "")):
+            if i == kapanan:
+                m = aranan.search(c)
+                donuk = c[:m.start()] + re.sub(r"\b(the)\s+((?:[\w-]+\s+){0,3}?gate(?:way)?)\b", r"\1 last open oak door of the \2", c[m.start():], count=1, flags=re.I)
+                iter_ = re.match(r"push|shov|heav|forc|press", m[0], re.I)
+            else:
+                donuk, iter_ = _KAPIYI.sub(lambda m: f"{m['is']}the {'shut ' * (i != acilan and not _KAPATIR.search(c))}oak doors of the {m['sifat']}{m['kapi']}", c, count=1), True
+            if iter_ and not any(map(_YAKIN.search, cumleler)):
                 donuk = _kapiya_doner(donuk, kahraman, ikinciler[i], bool(_ELI_DOLU.search(o)))
             s = s.replace(c, donuk)
-        if i >= acilan and (i > acilan or not yerler[i] or _KAPI_ARALIK.search(o)):
+        if i == acilan or acik and i != kapanan:
             aralik = f"One of the two dark oak doors with black iron bands in the arch of the gate {'now ' if i == acilan else ''}stands {'ajar' if i == acilan else 'open'}"
             if i == acilan and (m := _KAPI_ARALIK.search(s)):
-                s = s[:m.start()] + aralik + s[m.end():]
-            elif i == acilan or not yerler[i]:
+                s = s[:m.start()] + (aralik if s[:m.start()].rstrip()[-1:] in ".!?" else "one" + aralik[3:]) + s[m.end():]
+            elif not yerler[i]:
                 s = _ekle(s, son, aralik + ".")
+        acik = i == acilan or acik and i != kapanan
         yeni.append(s)
     return yeni
 
@@ -433,7 +449,8 @@ def _kapiya_doner(cumle: str, kahraman: str, ikinci: str, dolu: bool) -> str:
     if ikinci and _cinsi(ikinci) and re.search(rf"\b(?:{_ad(ikinci)}|both(?!\s+(?:hands|palms|arms|fists|shoulders|feet))|they|together)\b", cumle, re.I):
         o = {"he": "He", "she": "She"}.get(_cinsi(kahraman), f"The {_ad(kahraman)}")
         return f"{cumle} {o} and the {_ad(ikinci)} stand side by side right at the doors, both facing the wood with their palms flat on it, seen from behind at an angle."
-    return f"{cumle.rstrip('.!')}, facing the wood with {'one palm' if dolu else 'both palms'} flat on it, seen from behind at an angle."
+    bas, son = (cumle[:m.start()], f", {cumle[m.end():]}") if (m := _KAPI_SONRA.search(cumle)) else (cumle.rstrip(".!"), ".")
+    return f"{bas}, facing the wood with {'one palm' if dolu else 'both palms'} flat on it, seen from behind at an angle{son}"
 
 
 def sahne_hafizasi(prompt: str) -> str:
