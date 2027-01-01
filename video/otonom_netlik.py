@@ -938,6 +938,31 @@ def aletle_isler(metin: str) -> str:
     return " ||| ".join(map(sahne, metin.split(" ||| ")))
 
 
+# "He splices the frayed end of the rope, twisting the three strands together with his fingers" (d1 provası, 1 Ocak): iki el halatın yanında, boşlukta birbirine değdi. Halat iki elin üstünde, parmaklar çevresinde yazılınca eller işi tuttu.
+# Bir yere bağlanan, dolanan, geçirilen ip ("ties the rope around the post") zaten doğru çiziliyor, ona dokunulmaz.
+_INCE_UZUN = r"(?:rope|cord|string|twine|thread|yarn|ribbon|strap|rein|wire|cable|chain|wick|vine|reed|straw|wool|strand|knot|line|hose|whip)s?"
+_ELDE_ISLEYEN = re.compile(r"^(?P<o>He|She)\s+(?:(?:[\w-]+ly|then)\s+)?(?:splices|braids|plaits|weaves|twists|untwists|untangles|unravels|unties|unknots|knots|mends|untwines|twines|loosens|picks\s+at|works\s+at)\s+"
+                           rf"(?:(?:the|a|an|his|her)\s+(?:[\w-]+,?\s+){{0,3}}?(?:ends?|strands?|loops?|knots?|middle|length)\s+(?:of|in)\s+)?(?:the|a|an|his|her|two|three)\s+(?:(?!(?:and|or|of|in|on|to|by|with|hair)\b)[\w'’-]+,?\s+){{0,4}}?"
+                           rf"(?P<ne>{_INCE_UZUN})(?:\s+(?:together|apart|open|loose|free|tight))?(?:\s+with\s+(?:both\s+(?:his\s+|her\s+)?hands|(?:his|her)\s+(?:[\w-]+\s+)?(?:fingers|hands)))?(?:,\s+[^.!?|]*)?[.!]$", re.I)
+_TUTUYOR = re.compile(r"\b(?:holds?|holding|grips?|gripping|grasps?|clutch\w*|in\s+(?:both\s+)?(?:his|her)\s+(?:lap|hands?|palms?|fingers)|between\s+(?:his|her)\s+\w+|one\s+hand|the\s+other\s+hand)\b", re.I)
+
+
+def elde_isleyen(metin: str) -> str:
+    """Halat, ip, zincir gibi ince uzun eşyayı elleriyle işleyen kişinin parmakları eşyanın çevresindedir."""
+    def sahne(x: str) -> str:
+        c = re.split(r"(?<=[.!?])\s+", x.strip())
+        i = next((j for j, y in enumerate(c) if _ELDE_ISLEYEN.match(y)), None)
+        if i is None or "fingers closed around" in x or any(_TUTUYOR.search(y) for y in c if re.match(r"(?:He|She|His|Her|Both)\b", y)):
+            return x
+        m = _ELDE_ISLEYEN.match(c[i])
+        ne, onun = m["ne"].lower(), ("his", "her")[m["o"].lower() == "she"]
+        cogul = ne.endswith("s")
+        c.insert(i + 1, f"The {ne} {'lie' if cogul else 'lies'} across both {onun} hands, {onun} fingers closed around {'them' if cogul else 'it'}.")
+        return " ".join(c)
+
+    return " ||| ".join(map(sahne, metin.split(" ||| ")))
+
+
 # "She breaks the warm golden bread in half with both hands" (201. deneme, 1 Ocak): ekmek bir elinde bütün, öbür elinde yarım çizildi. Bölünmüş hâli ve iki eldeki iki yarım yazılınca doğru çıktı.
 _IKIYE_BOLER = re.compile(r"^(?P<bas>(?P<o>He|She)\b(?:[^.!?|:]*?\s+(?:and|then))?)\s+(?:(?:[\w-]+ly|then)\s+)?(?:breaks|tears|splits|pulls|rips)\s+(?:the|an?|his|her|their)\s+"
                           r"(?P<ne>(?:(?!(?:piece|bit|chunk|slice|and|of|from)\b)[\w-]+,?\s+){0,5}?(?:bread(?:\s+(?:roll|loaf))?|loaf(?:\s+of\s+bread)?|rolls?|bun|flatbread|simit|bagel|baguette|pita))\s+"
@@ -1011,6 +1036,6 @@ def cizilir(metin: str) -> str:
     aletle işlenen eşya, ikiye bölünen ekmek, düşen küçük eşya, üstünde sürünülen merdiven."""
     for kural in (tam_boy, giyen, esli_giysi, yasiyla_anilan, elinde_kalir, kucakta_oturan, yatan_kalir, agir_is, tirmanan, havuz_disinda, havadaki_el, takili_esya, boynuzlu,
                   renk_notu, virgullu, hayvanla_yuz_yuze, iki_yuz, tozsuz, kuru_cukur, gomlek_yakasi, sonuk_lamba, kundakli, su_halkasi, hayvan_izi, genc_yuz,
-                  pantolonlu, ayakkabili, ayak_renkli, koyu_gri, ustunde_duran, damlali_su, hayvandan_sonra, sargili_hayvan, aletle_isler, ikiye_bolen, dusen_esya, yatik_merdiven):
+                  pantolonlu, ayakkabili, ayak_renkli, koyu_gri, ustunde_duran, damlali_su, hayvandan_sonra, sargili_hayvan, aletle_isler, elde_isleyen, ikiye_bolen, dusen_esya, yatik_merdiven):
         metin = kural(metin)
     return metin
