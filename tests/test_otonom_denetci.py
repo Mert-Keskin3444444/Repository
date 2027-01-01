@@ -2646,3 +2646,43 @@ def test_isigin_yansidigi_su_birikintisi_ayna_sayilmaz():
     assert any(t[0] == "kisi" for t in sorular), sorular
     aynali = ozel.replace("Light mirrors in the puddles.", "He looks at his reflection in the mirror.")
     assert not any(t[0] == "kisi" for t in d.sahne_sorulari(bas, aynali, "", "", "", ""))
+
+
+def test_kaygan_tastaki_kova_kaybolmus_sayilmaz():
+    """ "climbs over the slippery rocks with the bucket" (78-3, 1 Ocak): "slip" sözü yüzünden elindeki kova hiç sorulmuyordu."""
+    kova = "the bucket, a yellow plastic bucket with a white handle."
+    assert d._nesne_sorulari("She climbs over the slippery rocks with the bucket pressed to her belly.", kova)
+    assert not d._nesne_sorulari("The bucket slips from her hand.", kova)
+
+
+def test_kucuk_kopek_filmdeki_yavru_kopektir():
+    yan = "the puppy, a shivering brown puppy with one white paw."
+    assert "The puppy sniffs" in k._es_adiyla("A boy of seven with black curly hair. The puppy barks. The little dog sniffs at the hand.", yan).replace("little ", "")
+
+
+def test_viking_caginda_yabanci_aranmaz():
+    """ "in the Viking age" (79-6, 1 Ocak): çağın adı bir insan sanılıyor, kişi sorusu düşüyordu."""
+    bas = "A girl of twelve, two thick red braids, wearing a brown leather tunic, woolen trousers and fur boots. A stormy beach in the Viking age."
+    assert not d._baskasi(bas, "The girl smiles.")
+    assert d._baskasi(bas.replace("in the Viking age", "full of Vikings"), "The girl smiles.")
+
+
+def test_sarisin_adam_ve_kirmizi_yelekli_rakiptir():
+    yan = "the rival, a muscular man in his thirties with a blond ponytail, wearing a red running vest, white shorts and blue running shoes."
+    bas = "A marathon runner in his late twenties, short black hair, wearing a green running vest and black shorts. Second character: " + yan
+    assert "pulls the rival up" in k._es_adiyla(f"{bas} He pulls the blond man up.", yan)
+    assert "The rival grabs his thigh" in k._es_adiyla(f"{bas} The man in the red vest grabs his thigh.", yan)
+    assert "the man in the green vest" in k._es_adiyla(f"{bas} She waves at the man in the green vest.", yan)
+
+
+def test_sarilan_battaniye_de_sorulur():
+    assert d._GIYDIRILEN_CUMLE.match("The son is wrapped in the soft blue blanket.")["liste"] == "soft blue blanket"
+
+
+def test_ucurumdan_cikan_el_arkadasinindir():
+    """ "A yellow boot appears below the edge, then a hand in a grey glove" (80-7, 1 Ocak): yabancı sayılınca kişi ve el soruları düşüyordu."""
+    bas = "A mountaineer in his mid-forties, wearing a red down jacket, black snow pants and orange climbing boots. A steep icy ridge."
+    yan = "the partner, a woman in her thirties with a long black braid, wearing a green down jacket, grey snow pants and yellow climbing boots."
+    ozel = "A yellow boot appears below the edge, then a hand in a grey glove. He grabs her wrist."
+    assert not d._baskasi(bas, ozel, yan)
+    assert d._baskasi(bas, "A hand lands on his shoulder.", "")

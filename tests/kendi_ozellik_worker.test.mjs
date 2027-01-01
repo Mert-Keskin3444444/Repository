@@ -135,7 +135,7 @@ test("özelliğin eli kısadır: iş yaptıran düğme, uzun düğme, büyük ka
   await dokun("/kotu cok");
   assert.equal(tg.filter((m) => /mesaj \d/.test(m.text)).length, 8);
   // Yeni bir yetenek eklenirken burası bilerek değiştirilir: anahtar, env ve başka kayıt özelliğe verilmez.
-  assert.match(await dokun("/kotu el"), /ara bildir dugme e ekranDugmesi goster gundem gunu izle izlenme kanal kisa kuyruk oku para plan sakla say simdi sor tarih uretim vakit videolar yazdir/);
+  assert.match(await dokun("/kotu el"), /ara bildir dugme e ekranDugmesi goster gundem gunu izle izlenme kanal kisa kuyruk oku para plan sakla say simdi sonraki sor tarih uretim vakit videolar yazdir/);
   assert.deepEqual([...store.keys()].filter((k) => !/^(ozellik_|hata_|onarim_)/.test(k)).filter((k) => /kuyruk|gecmis|plan|ayar/.test(k)), []);
 });
 
@@ -156,7 +156,8 @@ test("yazıdaki vakit okunur", () => {
   const oku = (m) => { const v = OZ.vakitOku(m, Date.parse("2026-12-28T09:00:20Z")); return v && [new Date(v.ts + 3 * 3600000).toISOString().slice(0, 16), v.metin]; };
   assert.deepEqual(oku("18:30 videoya bak"), ["2026-12-28T18:30", "videoya bak"]);
   assert.deepEqual(oku("yarın 9'da Ali'yi ara"), ["2026-12-29T09:00", "Ali'yi ara"]);
-  assert.deepEqual(oku("saat 9’da su iç"), ["2026-12-29T09:00", "su iç"]);
+  assert.deepEqual(oku("saat 9’da su iç"), ["2026-12-28T21:00", "su iç"]); // öğlen 12'de yazılan "9", yarın sabah değil en yakın gelecek 9'dur
+  assert.deepEqual(oku("saat 09:00 da su iç"), ["2026-12-29T09:00", "su iç"]);
   assert.deepEqual(oku("05.01 saat 10:00 rapor"), ["2027-01-05T10:00", "rapor"]);
   assert.deepEqual(oku("3 video 18.00 yayınla"), ["2026-12-28T18:00", "3 video yayınla"]);
   for (const m of ["videoya bak", "25:10 x", "3 video yap"]) assert.equal(oku(m), null, m);

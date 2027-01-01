@@ -2378,3 +2378,176 @@ def test_adi_gecmeyen_yasli_adam_tarifi_yazilan_babadir():
     assert "character: The groom" in yeni[2], yeni[2]          # babayı indiren damattır, sahnede durur
     resim = film.replace("The groom carries an old man on his back.", "The groom draws an old man on the wall.")
     assert "draws an old man" in cizilir(resim)
+
+
+_COBAN = "A shepherd boy of ten, skinny, shaggy blond hair, grey eyes, wearing a brown sheepskin vest, a linen shirt, patched trousers and leather sandals. A mountain pasture above the clouds at dawn in ancient times."
+_DEDE = "Second character: the grandfather, a bent man in his eighties with a long white beard, wearing a grey wool cloak, a brown tunic and sandals."
+_YARALI_ASKER = "character: the soldier, a broad man in his thirties with a scar on his chin, wearing a bronze breastplate, a red cloak and high sandals."
+
+
+def test_yarali_savasci_sonraki_sahnedeki_askerdir():
+    """Borazan çalan çoban çocuk (78-2, 1 Ocak): "A wounded warrior" ve "The old shepherd" karede tarifsizdi, yaradaki kol dedenin sanılıyordu."""
+    film = " ||| ".join([f"{_COBAN} {_DEDE} The boy blows into the horn. His grandfather chuckles. Wide shot, eye-level, static shot.",
+                         f"{_COBAN} {_DEDE} A wounded warrior staggers up the slope and sinks to his knees. The grandfather catches him by the shoulders. Wide shot, eye-level, static shot.",
+                         f"{_COBAN} Second {_YARALI_ASKER} The soldier points down at the valley. Wide shot, eye-level, static shot.",
+                         f"{_COBAN} Second {_YARALI_ASKER} The soldier kneels before the boy. The old shepherd wipes his eyes. Wide shot, eye-level, static shot."])
+    yeni = cizilir(film).split(" ||| ")
+    assert "The wounded soldier staggers up the slope" in yeni[1] and "the soldier, a broad man" in yeni[1]
+    assert "The grandfather wipes his eyes." in yeni[3] and "the grandfather, a bent man" in yeni[3]
+    baska = film.replace("The old shepherd", "An old shepherd")
+    assert "An old shepherd wipes" in cizilir(baska)
+
+
+def test_hukumdar_kraldir():
+    asci = "A royal cook in her fifties, plump, chestnut hair under a white linen cap, wearing a brown woolen dress, a white apron and wooden clogs. A huge medieval castle kitchen."
+    kral = "Second character: the king, a tall man in his forties with a dark beard, wearing a purple robe, a golden crown and black boots."
+    film = " ||| ".join(f"{asci} {kral if i == 2 else ''} {'The ruler stands in the doorway.' if i == 1 else 'The king laughs.' if i else 'She stirs the soup.'} Wide shot, eye-level, static shot." for i in range(3))
+    assert "The king stands in the doorway." in cizilir(film).split(" ||| ")[1]
+
+
+def test_ilk_gorunen_ahtapot_ve_kolu():
+    """ "Something orange moves", "One arm curls around her finger" (78-3, 1 Ocak): insan kolu çizilirdi."""
+    bas = _KADIN.format("marine biologist")
+    yan = "Second character: the octopus, a small orange octopus with curled arms."
+    film = " ||| ".join([f"{bas} She steps from rock to rock. Something orange moves in a shrinking pool. Wide shot, eye-level, static shot.",
+                         f"{bas} {yan} The octopus presses itself into a crack. One arm curls around her finger. Wide shot, eye-level, static shot.",
+                         f"{bas} {yan} The octopus lets go. Wide shot, eye-level, static shot."])
+    yeni = cizilir(film).split(" ||| ")
+    assert yan in yeni[0] and "The octopus moves in a shrinking pool." in yeni[0]
+    assert "One arm of the octopus curls around her finger." in yeni[1]
+    assert "Something green moves" in cizilir(film.replace("Something orange", "Something green"))
+
+
+def test_robotun_kutusu_ve_kolu_robotundur():
+    """Teslimat robotu (78-4, 1 Ocak): "the white box" robotun taşıdığı bir kutu, "the metal hand" sahipsiz bir el çizdirirdi."""
+    robot = "A delivery robot with a boxy white body, a round blue display face, two short arms and three wheels on each side. A steep old town in autumn rain."
+    cocuk = "Second character: the boy, a boy of seven with black curly hair, wearing a yellow raincoat, blue jeans and red rubber boots."
+    sahne = "The boy looks at the machine. One wheel grabs the edge and lifts the white box onto the next step. He pats the white lid."
+    yeni = cizilir(" ||| ".join(f"{robot} {cocuk} {sahne if i == 1 else 'The boy waves at the robot.'} Wide shot, eye-level, static shot." for i in range(3))).split(" ||| ")[1]
+    assert "looks at the robot." in yeni and "One wheel of the robot grabs the edge and lifts the robot onto the next step." in yeni and "pats the robot's white lid." in yeni
+    dikis = cizilir(" ||| ".join(f"{robot} {cocuk} An old sewing machine stands on the left. The boy looks at the machine. He gives him a box. Wide shot, eye-level, static shot." for i in range(3)))
+    assert "looks at the machine" in dikis
+
+
+@pytest.mark.parametrize("esya, olay, olan", [
+    ("the map, a hand-drawn paper map with red ink lines.", "The sheet sails through the air and lands on the lake.", "The map sails through the air"),
+    ("the pie, a round golden pie with a pastry crown on top.", "The pastry steams between them.", "The pie steams between them."),
+    ("the bucket, a yellow plastic bucket with a white handle.", "She climbs over the rocks with the full pail pressed to her belly.", "with the bucket pressed to her belly"),
+    ("the horn, a curved ram's horn with a leather strap.", "She clutches the instrument to her chest.", "She clutches the horn to her chest."),
+    ("the coat, an unfinished dark green wool coat with brass buttons.", "She pushes the fabric under the needle.", "She pushes the fabric of the coat under the needle."),
+])
+def test_yetmis_sekizinci_tur_esya_es_adlari(esya, olay, olan):
+    bas, ad = _KADIN.format("cook"), esya.split(",")[0]
+    film = " ||| ".join(f"{bas} {'' if i == 1 else f'Key object: {esya} '}{olay if i == 1 else f'She looks at {ad}.'} Wide shot, eye-level, static shot." for i in range(3))
+    yeni = cizilir(film).split(" ||| ")[1]
+    assert olan in yeni and f"Key object: {esya}" in yeni, yeni
+
+
+def test_ciplak_yumrukla_vurana_eldiven_giydirilmez():
+    bas = _KADIN.format("boxer")
+    eldiven = "Key object: the gloves, a pair of cracked red leather boxing gloves. "
+    film = " ||| ".join(f"{bas} {eldiven if i else ''}{'She looks at the gloves.' if i else 'She hits the bag with bare fists, her knuckles red.'} Wide shot, eye-level, static shot." for i in range(3))
+    assert "bare fists, her knuckles" in cizilir(film)
+
+
+_TAVSAN, _BAYKUS = "the hare, a white snow hare with black ear tips.", "the owl, a large grey owl with yellow eyes."
+
+
+@pytest.mark.parametrize("bas, yanlar, olay, olan", [
+    ("A red fox with a thick white-tipped tail and amber eyes.", [_TAVSAN, _BAYKUS], "The hunter creeps closer, belly in the snow.", "The fox creeps closer, belly in the snow."),
+    ("A red fox with a thick white-tipped tail and amber eyes.", [_TAVSAN, _BAYKUS], "The great bird dives with open claws.", "The owl dives with open claws."),
+    ("A red fox with a thick white-tipped tail and amber eyes.", [_TAVSAN], "The white one thumps its hind leg.", "The hare thumps its hind leg."),
+])
+def test_avci_buyuk_kus_ve_beyaz_olan(bas, yanlar, olay, olan):
+    """Yalnız hayvanlı film (79-4, 1 Ocak): "The hunter" kareye bir insan avcı koyardı."""
+    tarif = " ".join(f"{s} character: {y}" for s, y in zip(("Second", "Third"), yanlar))
+    film = " ||| ".join(f"{bas} {tarif} {olay if i == 1 else 'The fox looks at the hare.'} Wide shot, eye-level, static shot." for i in range(3))
+    assert olan in cizilir(film).split(" ||| ")[1]
+
+
+def test_avci_insan_olan_filmde_kalir():
+    film = " ||| ".join("A red fox with a thick tail. Second character: the man, an old man in his sixties, wearing a green coat and brown boots. The hunter creeps closer. Wide shot, eye-level, static shot." for _ in range(3))
+    assert "The hunter creeps closer" in cizilir(film)
+
+
+def test_yenisi_alinan_kopan_teldir():
+    """ "turns the peg. It snaps ... He takes a new one" (79-7, 1 Ocak): yeni burgu değil yeni tel."""
+    bas = _ADAM.format("violin maker")
+    film = " ||| ".join(f"{bas} {'He stretches the first string over the bridge and turns the peg. It snaps and whips across his hand. He takes a new one from the drawer.' if i == 1 else 'He smiles.'} Medium shot." for i in range(3))
+    assert "takes a new string from the drawer" in cizilir(film)
+
+
+def test_vikingin_kizinin_filminde_viking_babasidir():
+    kiz = "A Viking girl of twelve, strong, freckled fair skin, two thick red braids, wearing a brown leather tunic, woolen trousers and fur boots. A stormy beach under black cliffs in the Viking age."
+    baba = "Second character: the father, a huge man in his forties with a braided red beard, wearing a chainmail shirt, brown trousers and leather boots."
+    film = " ||| ".join(f"{kiz} {'' if i == 1 else baba} {'The Viking lifts the girl onto his shoulders.' if i == 1 else 'The father looks at his daughter.'} Wide shot, eye-level, static shot." for i in range(3))
+    yeni = cizilir(film).split(" ||| ")[1]
+    assert "The father lifts the girl onto his shoulders." in yeni and "the father, a huge man" in yeni
+    assert "A Viking steps out" in cizilir(film.replace("The Viking lifts the girl onto his shoulders.", "A Viking steps out of the ship. The Viking laughs."))
+
+
+@pytest.mark.parametrize("esya, olay, olan", [
+    ("the flashlight, a heavy black metal flashlight.", "The torch flickers and dies.", "The flashlight flickers and dies."),
+    ("the flashlight, a heavy black metal flashlight.", "The beam flares up again.", "The beam of the flashlight flares up again."),
+    ("the tomato, a single ripe red tomato on a green vine.", "Her nose almost touches the red fruit.", "Her nose almost touches the tomato."),
+    ("the wok, a large blackened iron wok.", "The pan tilts toward the flames.", "The wok tilts toward the flames."),
+    ("the axe, a short iron axe with a carved handle.", "She rams the weapon into the sand.", "She rams the axe into the sand."),
+])
+def test_yetmis_dokuzuncu_tur_esya_es_adlari(esya, olay, olan):
+    bas, ad = _KADIN.format("watchman"), esya.split(",")[0]
+    film = " ||| ".join(f"{bas} {'' if i == 1 else f'Key object: {esya} '}{olay if i == 1 else f'She looks at {ad}.'} Wide shot, eye-level, static shot." for i in range(3))
+    yeni = cizilir(film).split(" ||| ")[1]
+    assert olan in yeni and f"Key object: {esya}" in yeni, yeni
+
+
+def test_tahtaya_kalemle_yazilmaz():
+    """Köy okulu (80-0, 1 Ocak): kara tahtaya kurşun kalemle yazdırılıyordu; "a stub", "the pupil" kalem ve çocuktur."""
+    bas = _KADIN.format("village teacher")
+    cocuk = "Second character: the boy, a thin boy of nine with a shaved head, wearing a torn brown sweater, grey trousers and rubber shoes."
+    kalem = "Key object: the pencil, a short yellow pencil with a chewed end."
+    film = " ||| ".join([f"{bas} {cocuk} {kalem} She writes on the blackboard. The boy looks at the pencil. Wide shot, eye-level, static shot.",
+                         f"{bas} {cocuk} He holds a stub so short that it slips from his fingers. Wide shot, eye-level, static shot.",
+                         f"{bas} The pupil stands on tiptoe at the blackboard and writes a big word. Wide shot, eye-level, static shot."])
+    yeni = cizilir(film).split(" ||| ")
+    assert "writes on the blackboard." in yeni[0]
+    assert "He holds the pencil so short" in yeni[1] and kalem in yeni[1]
+    assert "The boy stands on tiptoe" in yeni[2] and "the boy, a thin boy of nine" in yeni[2] and "with the pencil" not in yeni[2]
+
+
+def test_kirlangic_bros_kus_diye_anilir():
+    bas = _ADAM.format("goldsmith")
+    bros = "Key object: the brooch, a golden brooch shaped like a swallow with a blue stone."
+    film = " ||| ".join(f"{bas} {bros if i != 1 else ''} {'He turns the bird toward the lamp.' if i == 1 else 'He looks at the brooch.'} A real swallow darts past the window. Medium shot." for i in range(3))
+    yeni = cizilir(film).split(" ||| ")[1]
+    assert "turns the brooch toward the lamp" in yeni and bros in yeni and "A real swallow darts past" in yeni
+
+
+def test_ejderhaya_yaratik_dedeye_ihtiyar_denir():
+    kiz = "Second character: the girl, a fearless girl of six with short brown hair, wearing a red dress, white socks and brown shoes."
+    ejder = "A dragon with emerald green scales, a long tail and golden eyes. A misty mountain valley."
+    film = " ||| ".join(f"{ejder} {kiz} {'The girl stands in front of the scaly beast. The creature yawns.' if i == 1 else 'The girl laughs.'} Wide shot, eye-level, static shot." for i in range(3))
+    yeni = cizilir(film).split(" ||| ")[1]
+    assert "in front of the dragon." in yeni and "The dragon yawns." in yeni
+    dede = "A grandfather in his late seventies, white mustache, wearing a brown cardigan, corduroy trousers and brown shoes. A small train station."
+    film = " ||| ".join(f"{dede} {kiz} {'The old railwayman drops onto his knees.' if i == 1 else 'The girl laughs.'} Wide shot, eye-level, static shot." for i in range(3))
+    assert "The grandfather drops onto his knees." in cizilir(film)
+    assert "An old railwayman waves" in cizilir(film.replace("The girl laughs.", "An old railwayman waves."))
+
+
+def test_sari_ceketli_adam_sonraki_sahnedeki_balikcidir():
+    bas = _KADIN.format("baker")
+    yan = "Second character: the fisherman, a broad man in his late sixties with a white full beard, wearing a yellow oilskin coat, a knitted blue cap and high black boots."
+    film = " ||| ".join([f"{bas} She stands on the pier. Wide shot, eye-level, static shot.", f"{bas} A man in a yellow coat stands at the oars, ice in his beard. Wide shot, eye-level, static shot.",
+                         f"{bas} {yan} The fisherman climbs up the ladder. Wide shot, eye-level, static shot."])
+    yeni = cizilir(film).split(" ||| ")[1]
+    assert "The fisherman stands at the oars" in yeni and "the fisherman, a broad man" in yeni
+    assert "A man in a red coat stands" in cizilir(film.replace("A man in a yellow coat", "A man in a red coat"))
+
+
+def test_robot_kopegin_metal_sirti():
+    bas = _KADIN.format("hacker")
+    yan = "Second character: the robot, a knee-high robot dog with a grey metal body and one blue camera eye."
+    film = " ||| ".join([f"{bas} {yan} The robot lies under the desk. Medium shot.", f"{bas} She unscrews the flap on the metal back. Medium shot.", f"{bas} The mechanical dog staggers to its feet. Medium shot."])
+    yeni = cizilir(film).split(" ||| ")
+    assert "on the robot's metal back" in yeni[1] and yan in yeni[1]
+    assert "The robot staggers to its feet." in yeni[2] and yan in yeni[2]

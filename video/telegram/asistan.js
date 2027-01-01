@@ -36,10 +36,11 @@ import { izleyiciler, izleyiciSorusu } from "./izleyici.js";
 import { gunCevabi, gunSorusu } from "./gun_sorusu.js";
 import { hatirlatmaKomutu, hatirlatmaParcasi } from "./hatirlat_sozu.js";
 import { hesapCevabi } from "./hesap_sozu.js";
+import { kodDevami, kodIstek, kodTuru, kodYazisi, tehlikeliyiSoyle } from "./kod_sozu.js";
 import { konuIstegi, konuOner, konuOnerKomutu, onerilenler, oneriMi, oneriNotu } from "./konu_oner.js";
 import { onundekiMetni } from "./onundeki.js";
 import { bilgileri, bilgiMetni, KESIN, konuIstemi, konuOku, konuSorulur, soruNotu } from "./bilgi_defteri.js";
-import { disFiyat, durumlar, hesaplar, hesapNotu, hesapSorusuMu, kanalOzeti, sayilarTutar, turleri, yayinlariOku, yolMetni, zorMu } from "./dusunme_yolu.js";
+import { disFiyat, durumlar, hesaplar, hesapNotu, hesapSorusuMu, kanalOzeti, konusuzVideolar, sayilarTutar, turleri, yayinlariOku, yolMetni, zorMu } from "./dusunme_yolu.js";
 import { benzerSozler, celisir, harfDuzelt, KUYRUKTAKI, ORNEK_SOZLER, sadele, SON, SON_ISTENEN, SON_YT, sozMetni, yaziyiAc } from "./soz_defteri.js";
 import { gunluSaat, TAKVIM_SAATLERI, kalanPlanNotu, yayinOku, yayinsiz } from "./takvim.js";
 import { sozdenEkran } from "./yanlis.js";
@@ -49,6 +50,7 @@ import { kisaZaman as saat, tamZaman } from "./zaman_yaz.js";
 // 1000 token'dır, fazlasını isteyen çağrı hiç işlenmez.
 const MODELLER = [["openai/gpt-oss-20b", "medium", 2200], ["openai/gpt-oss-120b", "low", 2200], ["qwen/qwen3.8-27b", "none", 900]];
 // Çok işli, koşullu ya da öneri isteyen mesajda önce büyük model düşünür; ötekilerde küçük model yeter, büyüğün hakkı senaryoyla ortaktır.
+const KOD_MODELLER = [["openai/gpt-oss-120b", "medium", 2600], ["openai/gpt-oss-20b", "medium", 2600], ["qwen/qwen3.8-27b", "none", 1500]];
 const ZOR_MODELLER = [["openai/gpt-oss-120b", "medium", 2200], MODELLER[0], MODELLER[2]];
 const YEDEK_MODEL = "@cf/google/gemma-4-26b-a4b-it"; // Groq'un üç hakkı da doluysa: Cloudflare'in ayrı hakkı
 const OMUR_MS = 28000;
@@ -1399,7 +1401,9 @@ export async function asistanYanitla(o, yazi) {
   // "Bugün kaç video yapabiliriz" paranın hesabıdır, günlük sınır bilgisi değil; "günde kaç video yüklemeliyim" bilgidir.
   const sayilacak = tur_.hesap && (/\d/.test(metin) || /ka[cç]\s+dakika(?:da|ya)?\s+(?:bit|s[uü]r|haz[ıi]r|[cç][ıi]k|ol)/iu.test(metin) || (/ka[cç]\s+(?:tane\s+)?video\s+(?:daha\s+)?(?:yapabil|yapar[ıi]z|[cç][ıi]kar(?:t?abil|[ıi]r[ıi]z)?|[uü]retebil|[uü]retir[iı]z)/iu.test(metin) && !/g[uü]nde(?![a-zA-ZÀ-ɏ])/iu.test(metin)));
   // Benzerlikle bulunamayan ya da zayıf bulunan konuyu küçük model seçer. Yanıt gelmezse eldeki kalır.
-  const secilir = !env.YETKI && !env.YANITLANAN && !izleyen && !gunluk && !cikan.length && !tur_.duygu && !tur_.yukleme && yalnizSoru && !VIDEO_EMRI.test(metin) && !(bildigi[0]?.puan >= KESIN) && !disFiyat(metin) && konuSorulur(metin);
+  const konusuz = env.YETKI || d.kuyruk.some((k) => !k.yayin_ani) ? 0 : konusuzVideolar(metin, yayinOku); // kuyrukta saati yazılmamış video varsa söz onlar için olabilir
+  const sonYanit = gecmis.findLast((m) => m.role === "model")?.parts?.[0]?.text, kodu = env.YETKI || gunluk || izleyen ? "" : kodTuru(metin) || (kodDevami(metin, sonYanit) ? "devam" : "");
+  const secilir = !env.YETKI && !kodu && !env.YANITLANAN && !izleyen && !gunluk && !cikan.length && !tur_.duygu && !tur_.yukleme && yalnizSoru && !VIDEO_EMRI.test(metin) && !(bildigi[0]?.puan >= KESIN) && !disFiyat(metin) && konuSorulur(metin);
   // Dünyayı soran mesajda ("iPhone kaç para", "maç kaç kaç") aramayı kod yapar: küçük model aramadan fiyat uyduruyordu.
   // Hava ve deprem haberden değil ölçümden yanıtlanır (canli_bilgi.js).
   const disaridan = !env.YETKI && !izleyen && !gunluk && !cikan.length && !tur_.duygu && !tur_.yukleme && yalnizSoru && !VIDEO_EMRI.test(metin) && !(bildigi[0]?.puan >= KESIN), olcum = disaridan && (canliSoru(metin) || canliDevam(metin, onceki.findLast((m) => m.role === "user")?.content)), olculen = olcum ? await canliCevap(olcum) : "";
@@ -1519,6 +1523,9 @@ export async function asistanYanitla(o, yazi) {
     if (!takilan) satirlar.push(`Kayıtlarımda YouTube'a yüklenemeyen video görünmüyor.${son ? ` Son biten video ${tirnak(son.baslik)}, durumunu Geçmiş'te görürsün: /gecmis` : ""}`);
     else await yap([{ is: "yukle_tekrar", id: takilan.id }]);
     bitti = true;
+  } else if (konusuz) {
+    await yap(Array.from({ length: konusuz }, () => ({ is: "video_ekle" }))); // konuyu senaryo yazarı seçer, "hangi konu" diye sorulmaz
+    bitti = true;
   } else if (gunluk === "onay") {
     await yap([{ is: "ekran", deger: "onaylar" }]); // düğmeleri oradadır
     bitti = true;
@@ -1528,6 +1535,12 @@ export async function asistanYanitla(o, yazi) {
   } else if (olculen) {
     satirlar.push(olculen);
     bitti = true;
+  } else if (kodu) {
+    const m = await sor(env, kodIstek(metin, kodu, kodu === "devam" ? gecmis : []), null, dusunmeSonu, KOD_MODELLER), cevap = kodYazisi(m?.content);
+    if (cevap.length > 20 && !/^[{[]/.test(cevap)) {
+      satirlar.push(tehlikeliyiSoyle(cevap));
+      bitti = true;
+    }
   } else if (disari) {
     const bulunan = await internette(a, aramaSozu(metin)).catch(() => ""), m = mansetMi(bulunan) ? null : await sor(env, disIstek(metin, bulunan, onceki), null, dusunmeSonu, BILGI_MODELLERI), cevap = m ? disYanit(sade(m.content).trim(), metin, bulunan) : "";
     satirlar.push(cevap.length > 5 && !/^[{[]/.test(cevap) ? cevap : disYedek(bulunan));
