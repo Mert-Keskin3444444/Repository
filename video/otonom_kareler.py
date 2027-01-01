@@ -1153,7 +1153,10 @@ PROMPT_HARF = 2220
 
 # "He sprints straight toward the camera", "She lifts her old camera": çekim tarifi değil, eylemdir
 _KAMERAYA = re.compile(r"\b(?:towards?|to|at|into|past|from|behind|under|over|near|beside|facing)\s+(?:the\s+)?camera\b"
-                       r"|\b(?:his|her|their)\s+(?:\w+\s+){0,2}camera\b", re.I)
+                       r"|\b(?:his|her|their)\s+(?:\w+\s+){0,2}camera\b"
+                       # "She films it, then she lowers the camera and hugs him" (fırtına avcısının kızı, 1 Ocak): eldeki makine çekim sözü değildir, cümle olay sayılmıyordu
+                       r"|\b(?:lowers?|raises?|lifts?|holds?|grabs?|drops?|picks?\s+up|puts?\s+down|takes?(?:\s+out)?|hands?|gives?|fix(?:es)?|repairs?|cleans?|loads?|opens?|carr(?:y|ies)|winds?|steals?|sets?\s+up|hides?)\s+"
+                       r"(?:(?:him|her)\s+)?(?:up\s+|down\s+)?(?:the|an?)\s+(?:[\w-]+\s+){0,2}camera\b", re.I)
 
 
 def _cumleler(metin: str) -> list[str]:
@@ -1273,6 +1276,11 @@ def _es_adiyla(metin: str, ikinci: str) -> str:
         ninesi = _DISIL.search(tarif)
         if _YASLI_SOZU.search(tarif) and not _YASLI_SOZU.search(oteki) and not re.search(rf"\b(?:an?|another|two|other)\s+(?:old|elderly|aged)\s+{'(?:wom[ae]n|lad(?:y|ies))' if ninesi else 'm[ae]n'}\b", metin.replace(tarif, " "), re.I):
             metin = re.sub(rf"\b(the)\s+(?:(?:little|tiny|kind|frail)\s+)?(?:old|elderly|aged)\s+{'(?:woman|lady)' if ninesi else 'man'}\b", rf"\1 {m[1].strip()}", metin, flags=re.I)
+    # "the landlord, a fat man in his 50s. ... The fat man stops with one foot in the air" (kuklacının kızı, 1 Ocak): yalnız onun tarifindeki sıfatla anılan da odur
+    if not hayvan and (t := re.match(r"(?:an?|the)\s+((?:[a-z-]+,?\s+){1,3}?)(man|woman|boy|girl|lady)\b", tarif.split(",", 1)[-1].strip(), re.I)):
+        for sifat in re.findall(r"[a-z-]+", t[1].lower()):
+            if sifat not in ("old", "elderly", "young", "little", "small", "aged") and not re.search(rf"\b{re.escape(sifat)}\s+(?:[\w-]+\s+)?{t[2]}\b", oteki.replace(tarif.rstrip(". "), " "), re.I):
+                metin = re.sub(rf"\b(the)\s+{re.escape(sifat)}\s+{t[2]}\b(?!['’]s\s+best)", rf"\1 {m[1].strip()}", metin, flags=re.I)
     sozler += [y for x in _MESLEK_ESI if x[0] == m[1].split()[-1].lower() for y in x[1:] if not re.search(rf"\b{y}\b", oteki, re.I)] if not hayvan else []
     if (kisalt := _AILE_KISA.get(m[1].split()[-1].lower())) and not re.search(rf"\b{kisalt}\b", oteki):         # "Dad lifts her over the puddle"
         metin = re.sub(rf"\b(?:((?:[Hh]er|[Hh]is|[Tt]heir|[Tt]he)\s+)(?i:{kisalt})|{kisalt})\b", lambda x: (x[1] or f"{'The' if re.search(r'(?:^|[.!?] )$', metin[:x.start()]) else 'the'} ") + m[1].strip(), metin)
@@ -2270,6 +2278,9 @@ def _ad_obegi(kahraman: str) -> str:
     ilk = _isiyle_anilan(ilk)[1] or ilk
     ilk = re.sub(r"^(?:an?|the)\s+(?:[\w-]+\s+)?(?:pair|couple|trio|group|family|pack)\s+of\s+", "", ilk, flags=re.I)
     ilk = _virgulsuz(ilk)
+    # "A toy maker's grandson, seven years old" (1 Ocak): oyuncak ustanın işidir; torun oyuncak sanılıp ona da insan bedeni değil "tarif edilen parçalar" isteniyordu
+    if (m := re.match(r"((?:an?|the|his|her)\s+)?(?:[\w-]+\s+){0,3}?[\w-]+(?=['’]s\s)", ilk, re.I)) and MAKINELER.search(m[0]) and MAKINE_ISI.search(m[0]):
+        ilk = (m[1] or "") + ilk[m.end() + 2:].lstrip()
     bas = re.match(r"\s*(?:(?:an?|the|one|two|three)\s+)?[\w-]+", ilk, re.I)
     son = _AD_BITER.search(ilk, bas.end()) if bas else None
     return re.sub(r"\s+(?:and|or)$", "", (ilk[:son.start()] if son else ilk).strip(" .!?"))
@@ -3339,7 +3350,8 @@ def kaldirdigi_yaz(bas: str, ozel: str, ikinci: str, yakin: bool = False) -> str
 
 
 # "A fisherwoman, 35 years old" (uydurma film, 1 Ocak) cinsiyetsiz sayılınca kurtardığı oğlan iki sahnede yoktu
-_ERIL, _DISIL = (re.compile(rf"\b(?:{x})\b", re.I) for x in (r"(?:fisher|fire|police|post|mail|business|sales|sports|cave|crafts|horse|boat|ferry|milk|camera|gentle|herds|hunts|lumber|mountain|noble|sea|swords|"
+_ERIL, _DISIL = (re.compile(rf"\b(?:{x})\b(?!(?<!\bhe)(?<!\bshe)['’]s\b)", re.I) for x in (          # "An old fisherman's widow", "the king's daughter" (1 Ocak): cinsiyeti tamlayan söylemez
+r"(?:fisher|fire|police|post|mail|business|sales|sports|cave|crafts|horse|boat|ferry|milk|camera|gentle|herds|hunts|lumber|mountain|noble|sea|swords|"
                                                             r"watch|work|trades|guards|rifle|"
                                                             r"night\s*watch)?m[ae]n|(?:cow|school|stable|shepherd|paper|altar)?boys?|(?:step|grand)?(?:brother|father|son)|uncle|nephew|grandpa|husband|king|prince|"
                                                             r"(?:bride)?groom|emperor|sultan|monk|waiter|wizard|duke|"
