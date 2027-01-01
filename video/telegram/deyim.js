@@ -1,7 +1,7 @@
 // Deyimler ve atasözleri. "Timsah gözyaşları döken politikacı" konusunda hayvan tablosu filme timsah istiyordu, "Babasını dört gözle bekleyen kız" dört gözlü çizilebilirdi.
 // Söz anlamıyla anlatılır: hikâye o anlamı yaşanan bir olayla gösterir, sözün hayvanı, eşyası ve hareketi kareye girmez.
 // Kalıpta boşluk her aralığı, ~ ekleri karşılar. Üçüncü alan: konunun kalanında bu varsa söz gerçek anlamıyladır ("ateş püsküren ejderha", "at gözlüğü takan fayton atı"). Çoğu kez gerçek anlamıyla söylenen söz ("ateşle oynayan") buraya yazılmaz.
-import { K } from "./tembel.js";
+import { K, tembel } from "./tembel.js";
 const DEYIMLER = [
   // Hayvanlı
   ["timsah gözyaş~", "üzülmediği hâlde yalandan ağlamak"], ["yılan hikâyesi~|yılan hikayesi~", "bir türlü bitmeyen, uzadıkça uzayan iş"], ["eşek şakası~", "karşısındakini inciten kaba şaka"], ["devede kulak", "bütüne göre çok küçük parça"],
@@ -126,7 +126,7 @@ const SOYUTLAR = [
   ["(?:(?:su|ekmek|yemek|gıda|enerji|elektrik) )?(?:tasarruf~|israf~)|savurganlı[kğ]~", "Tasarruf boşa giden bir şeyin durdurulmasından okunur; sonda o azıcık şeyin neye yettiği görünür.", ["damlayan musluğun altındaki kovayla çiçek sulamak", "artan ekmeği kuşlara ufalamak", "küçülen kazağı söküp atkı örmek"]],
   ["trafik kuralları~|trafik bilinci~|trafik güvenliği~", "Kural, son anda durulan bir adımdan okunur; çarpma, kaza ve yara gösterilmez.", ["topunun peşinden koşarken kaldırımda durup iki yana bakmak", "yaya geçidinde elini kaldırıp aracın durmasını beklemek", "kemer takılmadan arabayı çalıştırmamak"]],
   ["evlili[kğ]~|evlilik hayatı~", "Evlilik iki kişinin aynı küçük işi yıllarca birlikte yapmasından okunur; ikisi de filmdedir, yaşlanınca yüzlerinin biçimi değişmez.", ["her sabah aynı çaydanlıktan iki bardak doldurmak", "birinin gerdiği ipe ötekinin çamaşır asması", "birlikte diktikleri fidanın gölgesinde oturmak"]],
-  ["aile|aile olmak|aile bağ~|aile birliği~", "Aile aynı işe uzanan birkaç elden okunur, karede en çok üç kişi vardır; eksik olan sonda gelir.", ["yağmurda damlayan çatının altına kovaları birlikte dizmek", "boş kalan sandalyeye geç gelen ağabeyin oturması", "kopan salıncağı birlikte bağlamak"]],
+  ["aile|kalabalık (?:bir )?aile|ailem|aile olmak|aile bağ~|aile birliği~", "Aile aynı işe uzanan birkaç elden okunur, karede en çok üç kişi vardır; eksik olan sonda gelir.", ["yağmurda damlayan çatının altına kovaları birlikte dizmek", "boş kalan sandalyeye geç gelen ağabeyin oturması", "kopan salıncağı birlikte bağlamak"]],
   ["okul hayatı~|okul yılları~|okul anıları~|öğrencili[kğ]~", "Okul hayatı tek bir günden ve tek bir eşyadan okunur; öğrencinin giysisi ve oturduğu sıra değişmez.", ["tek kalemini ikiye bölüp arkadaşına vermek", "ıslanan çantasını sobanın yanında kurutmak", "ağaca takılan topu son zilde indirmek"]],
   ["(?:hayat~|yaşam~|ömr~) (?:anlamı~|değeri~|amacı~|kıymeti~)|hayat|yaşam|ömür", "Hayatın anlamı sözle sorulmaz: kahraman uzakta büyük bir şey ararken her gün yaptığı küçük işin kime yaradığını görür.", ["tepeye çıkınca kendi yaktığı fenerin bir kayığa yol gösterdiğini görmek", "her gün suladığı fidanın gölgesinde bir yolcunun dinlenmesi", "yıllarca onardığı köprüden çocukların geçmesi"]],
   ["başarı~|azim|azm(?:i|e|in|etmek)|azimli~|motivasyon~|vazgeçme(?:mek|me~)|pes etme(?:mek|me~)|kararlılı[kğ]~|çalışkanlı[kğ]~", "Azim, iki kez bozulan işin üçüncüde olmasıdır: her denemede neyi değiştirdiği görünür, başarı eşyanın çalışmasıyla anlaşılır.", ["yıkılan kuleyi daha geniş tabanla yeniden kurmak", "düşen uçurtmanın kuyruğunu uzatıp havalandırmak", "su alan kayığın tahtasını üçüncü kez değiştirmek"]],
@@ -272,6 +272,30 @@ const HUYLULAR = [
 // Huyun sahibi bir kişi ya da masal kişisidir; eşya ve yer ("yalnız ağaç", "terk edilmiş ev") buraya girmez.
 const HUY_SAHIBI = "(?:adam|kadın|kız|oğlan|çocuk|genç|dede|nine|anne|baba|aile|kardeş|abla|ağabey|amca|teyze|komşu|arkadaş|dost|asker|çiftçi|balıkçı|çoban|köylü|işçi|usta|çırak|öğretmen|öğrenci|doktor|hemşire|aşçı|terzi|postacı|tüccar|zengin|kral|kraliçe|prens|prenses|padişah|sultan|şövalye|korsan|cadı|dev|robot|öğrenciler|çocuklar|kardeşler|çift|gelin|damat|oğul|esnaf|bakkal|şoför|kaptan|ressam|müzisyen|yazar|yolcu|gezgin|patron|müdür|hırsız)";
 let huyHazir = null;
+// "Adam ve köpeği", "kedi ve fare", "ateş ve su", "iki kardeş": konu iki ad söyler, aralarında ne olduğunu söylemez. Yazar çoğu kez birini ikinci sahnede unutuyordu.
+const IKILI_SIFAT = "(?:(?:bir|yaşlı|genç|küçük|minik|ihtiyar|fakir|zengin|kör|yalnız|cesur|yaralı|sadık|yavru|vahşi|beyaz|siyah|kara|boz|köylü|eski|yeni|evli|kalabalık|güzel|aç|sokak) ){0,2}";
+const IKILI_ADLAR = {
+  insan: "adam|kadın|kız|oğlan|çocuk|genç|dede|nine|anne|baba|abla|ağabey|amca|teyze|kardeş|arkadaş|dost|balıkçı|çoban|avcı|çiftçi|astronot|kral|kraliçe|prens|prenses|şövalye|asker|doktor|öğretmen|öğrenci|usta|çırak|postacı|kaptan|denizci|korsan|bekçi|itfaiyeci|polis|hırsız|köylü|robot|uzaylı|bebek|torun|bebeği|oğlu|kızı|torunu|kardeşi|annesi|babası|dedesi|ninesi|karısı|kocası|arkadaşı|komşusu|ustası|çırağı|robotu|hasta|zengin|fakir|soytarı|denizkızı|deniz kızı|cin|dev|cüce|cadı|peri",
+  hayvan: "köpek|köpeği|kedi|kedisi|at|atı|kurt|kurdu|ayı|ayısı|aslan|aslanı|martı|martısı|kuş|kuşu|geyik|geyiği|fare|faresi|tavşan|tavşanı|kaplumbağa|kaplumbağası|arı|tilki|karga|kargası|kartal|kartalı|yılan|balık|balığı|balina|yunus|eşek|eşeği|deve|devesi|koyun|koyunu|kuzu|kuzusu|keçi|keçisi|inek|ineği|tavuk|horoz|horozu|ördek|kelebek|karınca|ağustos böceği|örümcek|fil|fili|maymun|maymunu|papağan|papağanı|baykuş|penguen|tay|tayı|sincap|kirpi|kaplan|timsah|serçe|leylek",
+  doga: "deniz|dağ|ağaç|ağacı|orman|nehir|göl|ay|güneş|yıldız|yağmur|kar|rüzgâr|rüzgar|ateş|su|çiçek|çiçeği|gül|bulut|toprak|fırtına|çöl|gece|gündüz|gökyüzü|buz|mum|taş",
+};
+const IKILILER = {
+  insanhayvan: ["Hayvan konuşmaz ve gerçek boyundadır. Biri ötekini önce yanlış anlar, sonra biri ötekinin işine yarar; aralarındaki uzaklık her sahnede azalır. Yırtıcı hayvana sarılınmaz, iş bakışla ve bırakılan eşyayla olur.", ["önünü kesip yoldan çevirdiği sahibini çökecek köprüden uzak tutmak", "karda kaybolunca önündeki ayak izlerini izleyip eve varmak", "her sabah bıraktığı ekmeğin yerinde bir gün bir hediye bulmak"]],
+  insaninsan: ["Biri bir şey ister, öteki karşı çıkar ya da yanlış anlar; ortada ikisinin de tuttuğu tek bir eşya vardır. Sonda aynı işi birlikte yaparlar ve ikisi de son karededir.", ["babadan kalan tek saati paylaşamayıp sonunda birlikte kurmak", "aynı duvarın iki yanını ayrı ayrı örüp ortada buluşmak", "ötekinin gizlice yaptığı işi görüp yarısını üstlenmek"]],
+  hayvanhayvan: ["Boyları arasındaki oran her sahnede aynıdır, ikisi de kendi hayvanı gibi yürür ve tutar. Biri ister ya da kovalar, öteki küçük bir akılla kurtulur; sonda kovalayan ötekinin yardımına muhtaç kalır.", ["ağa takılan iri hayvanın ipini küçüğün kemirmesi", "aynı ekmeğin iki ucunu çekip sonunda ikiye bölmek", "yağmurda tek kuru kovuğu paylaşmak"]],
+  insandoga: ["Doğa konuşmaz ama her sahnede biraz değişir. Kişi ondan bir şey ister, önce alamaz; sonda aldığının bir parçasını ona geri verir.", ["günlerce boş dönüp tuttuğu ilk büyük balığı yavruları olduğu için bırakmak", "gölgesinde büyüdüğü ağacı susuz yazda kova kova sulamak", "fırtınada sığındığı kayanın dibine sonra bir fener koymak"]],
+  dogadoga: ["İki karşıt şey aynı karede yan yanadır ve aralarında tek bir insan vardır: birini korumak için ötekini taşır ya da uzak tutar. İkisi konuşmaz, yüzleri yoktur.", ["karın ortasında son közü avucunun siperinde taşımak", "sıcak küllerin üstüne düşen ilk yağmurda filizi görmek", "gün batarken doğan ayı aynı suda göstermek"]],
+};
+const IKI_TANE = tembel(() => new RegExp(`^(?:iki|üç|iki küçük|iki yaşlı|iki eski|iki küs) (?:(?:${IKILI_ADLAR.insan}|düşman|yabancı|komşu|rakip|yaşlı|ihtiyar)(?:lar|ler)?|(${IKILI_ADLAR.hayvan}))$|^(?:yeni evli |evli |genç |yaşlı )çift$|^(?:anne|ana|baba|dede|nine|abla) (?:kız|oğul|torun|kardeş)$|^komşular$|^mahalle(?:li|miz)?$`, "u"));
+/** Konu yalnız iki ad ise türü ("insanhayvan"); değilse "". */
+const ikiliTuru = (z) => {
+  const iki = z.match(IKI_TANE);
+  if (iki) return iki[1] ? "hayvanhayvan" : "insaninsan";
+  const m = z.split(/ (?:ve|ile) /u);
+  if (m.length !== 2) return "";
+  const [x, y] = m.map((t) => Object.keys(IKILI_ADLAR).find((k) => new RegExp(`^${IKILI_SIFAT}(?:${IKILI_ADLAR[k]})$`, "u").test(t)));
+  return !x || !y ? "" : Object.keys(IKILILER).find((k) => k === x + y || k === y + x) || "";
+};
 // "Bir baba ve kızı": iki yakının adı tek başına konudur, bağları bir emekten okunur.
 const IKI_YAKIN = K.u`^(?:(?:bir|yaşlı|genç|küçük)\s+){0,2}(?:baba|anne|dede|nine|abla|ağabey|amca|teyze)\s+(?:ve|ile)\s+(?:küçük\s+)?(?:kızı|oğlu|torunu|kardeşi|çocuğu|yeğeni)$`;
 const huylu = (z) => {
@@ -290,16 +314,19 @@ export const soyutlar = (konu) => {
   const somut = parca.length === 1 && !BOYU_YAZILI.test(ham) && [parca[0], parca[0].replace(KONU_KUYRUGU, "")].map((z) => somutHazir.find(([r]) => r.test(z))).find(Boolean);
   if (somut) return [{ ilke: somut[1], isler: somut[2], somut: true }];
   const y = parca.map((z) => bul(z) || bul(z.replace(KONU_KUYRUGU, "")) || (KONU_KUYRUGU.test(z) && ((x) => bul(x.replace(/[ıiuü]n$/u, "")) || bul(x.replace(/n[ıiuü]n$/u, "")))(z.replace(KONU_KUYRUGU, ""))) || bul(z.replace(KIME, "")) || ((x) => x && Object.assign([...x], { kisili: true }))(DUYGU_SAHIBI.test(z) && bul(z.replace(DUYGU_SAHIBI, ""))));
+  const ikili = IKI_YAKIN.test(ham.trim().replace(/\s+/g, " ")) ? "" : ikiliTuru(ham.trim().replace(/\s+/g, " "));
+  if (ikili) return [{ ilke: IKILILER[ikili][0], isler: IKILILER[ikili][1], somut: true, ikili: true }];
   if (!y.every(Boolean)) { const ad = huylu(String(konu || "").toLocaleLowerCase("tr").replace(/[^\p{L}\s]/gu, " ").trim().replace(/\s+/g, " ")), x = ad && bul(ad); return x ? [{ ilke: x[1], isler: x[2], huy: true, ...(IKI_YAKIN.test(String(konu).toLocaleLowerCase("tr").trim()) ? { bag: true } : {}) }] : []; }
   return [...new Set(y)].map((x) => ({ ilke: x[1], isler: x[2], ...(x.kisili ? { kisili: true } : {}) }));
 };
 /** Hikâye yazarına. */
 export const soyutSatiri = (konu, sec = (d) => d[Math.floor(Math.random() * d.length)]) => {
   const x = soyutlar(konu);
+  if (x[0]?.ikili) return `Konu yalnız adları söylüyor, aralarında ne olduğunu yazmıyor: hepsi ilk ve son olayda aynı yerdedir ve olay onların arasında geçer. ${x[0].ilke} Bu türden bir iş örneği: ${sec(x[0].isler)}. Örneği aynen yazma, başka bir iş kur.\n`;
   if (x[0]?.somut) return `Konu tek bir şeyin ya da kişinin adıdır: o her sahnede görünür, olay onunla başlar ve onunla biter. ${x[0].ilke} Bu türden bir iş örneği: ${sec(x[0].isler)}. Örneği aynen yazma, kahramanına ve tarza uyan başka bir iş kur.\n`;
   return x.length ? `Konu ${x.some((y) => y.bag) ? "iki yakının bağıdır: ikisi de filmdedir, olaylarda adlarıyla görünür; bu bağı" : x.some((y) => y.huy) ? "bir kişinin huyu ya da hâlidir: o kişi her sahnede kahramandır, konudaki başka söz de aynen kalır; bu hâli" : x.some((y) => y.kisili) ? "bir kişinin duygusudur: o kişi her sahnede kahramandır; duyguyu" : "yalnız bir duygunun ya da kavramın adıdır; onu"} sen tek, somut ve gözle görülen bir olaya çevir. ${x.map((y) => y.ilke).join(" ")} Bu türden bir iş örneği: ${sec(x.at(-1).isler)}. Örneği aynen yazma, kahramanına uyan başka bir iş kur. Kimse kendi bedeninden ya da takma uzvundan parça kesip vermez; verilen, vazgeçilen şey elde tutulan bir eşyadır. Bu ad olaylarda ve sözlerde geçmez, yalnız başlıkta geçebilir.\n` : "";
 };
 /** "Düğümleri kan ter içinde çözer": olay cümlesindeki kan, karede yara olur. Yalnız olay değişir, söz kalır. */
 export const kansizTer = (p) => (Array.isArray(p?.sahneler) ? { ...p, sahneler: p.sahneler.map((x) => (typeof x?.olay === "string" ? { ...x, olay: x.olay.replace(/(?<!\p{L})kan(\s+ter\s+içinde)/giu, (y, k) => (y[0] === "K" ? k.trim().replace(/^t/, "T") : k.trim())) } : x)) } : p);
 /** Kod izi için. */
-export const DEYIM_IZI = () => DEYIMLER.flat().join("") + String(derle) + String(deyimler) + String(deyimsiz) + String(deyimSatiri) + String(deyimGoruntu) + String(kansizTer) + HUYLULAR.flat().join("") + HUY_SAHIBI + String(huylu) + String(IKI_YAKIN) + SOYUTLAR.flat(2).join("") + SOMUTLAR.flat(2).join("") + BASKA_ADI + BOYU_YAZILI + DOLGU + KONU_SUSU + KONU_KUYRUGU + KIME + DUYGU_SAHIBI + String(soyutlar) + String(soyutSatiri);
+export const DEYIM_IZI = () => DEYIMLER.flat().join("") + String(derle) + String(deyimler) + String(deyimsiz) + String(deyimSatiri) + String(deyimGoruntu) + String(kansizTer) + HUYLULAR.flat().join("") + HUY_SAHIBI + String(huylu) + String(IKI_YAKIN) + SOYUTLAR.flat(2).join("") + SOMUTLAR.flat(2).join("") + IKILI_SIFAT + JSON.stringify([IKILI_ADLAR, IKILILER]) + IKI_TANE + String(ikiliTuru) + BASKA_ADI + BOYU_YAZILI + DOLGU + KONU_SUSU + KONU_KUYRUGU + KIME + DUYGU_SAHIBI + String(soyutlar) + String(soyutSatiri);

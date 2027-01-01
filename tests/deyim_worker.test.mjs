@@ -82,3 +82,13 @@ test("tek sözcüklük kavram ve tek bir şeyin adı olan konu da somut işe çe
   assert.match(hikayeIstegi("kedi", TARZLAR.duygu, { sahne: 3 }), /Konu tek bir şeyin/);
   for (const t of ["doga", "asmr"]) assert.doesNotMatch(hikayeIstegi("kedi", TARZLAR[t], { sahne: 3 }), /Konu tek bir şeyin/, t);
 });
+
+test("yalnız iki ad söyleyen konuda ikisi de olayın içindedir: adam ve köpeği, kedi ve fare, ateş ve su, iki kardeş; işi yazılan konuya karışılmaz (57. paket)", () => {
+  const ilk = (d) => d[0];
+  for (const [k, iz] of [["Adam ve köpeği", /gerçek boyundadır/], ["kız ve kurt", /sarılınmaz/], ["yaşlı balıkçı ile martı", /gerçek boyundadır/], ["kedi ve fare", /Boyları arasındaki oran/], ["iki kedi", /Boyları arasındaki oran/], ["çocuk ve ağaç", /Doğa konuşmaz/], ["yaşlı adam ve deniz", /Doğa konuşmaz/], ["Ateş ve su", /tek bir insan vardır/], ["iki kardeş", /birlikte yaparlar/], ["yeni evli çift", /birlikte yaparlar/], ["anne kız", /birlikte yaparlar/], ["komşular", /birlikte yaparlar/]]) {
+    const s = soyutSatiri(k, ilk);
+    assert.match(s, new RegExp(`^Konu yalnız adları söylüyor.*${iz.source}`), k); assert.ok(s.length < 620, `${k}: ${s.length}`);
+  }
+  for (const k of ["Adam köpeğini arıyor", "kız ve atı yarışı kazanıyor", "iki kardeş küsüyor", "deniz ve özgürlük", "çocuk ve kutu", "iki ekmek", "anne sütü", "mahalle bakkalı", "ateş ve su arasında kalan kız", "iki adam dövüşüyor"]) assert.deepEqual(soyutlar(k), [], k);
+  assert.match(soyutSatiri("Bir baba ve kızı", ilk), /^Konu iki yakının bağıdır/);
+});
